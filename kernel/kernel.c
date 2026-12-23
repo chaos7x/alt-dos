@@ -6598,6 +6598,48 @@ int nifsmod;
 
 static unsigned ld_new;                 /* Bit n: Blockgeraet n neu       */
 
+/* Treiber d ist weg (entladen oder INIT gescheitert): alles zurueck, was
+   er ueber DevHlp angemeldet oder geholt hat, dann sein Platz */
+static void drv_drop(int d)
+{
+    int k;
+
+    for (k = 3; k < 16; k++)            /* IRQ, falls noch eingehaengt   */
+        if (irq_unset(d, k) == 0) {
+            pic_mask |= 1u << k;
+            pic_update();
+        }
+    res_free(d, 0, 0);
+    for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
+        if ((kseg_own[k] & 0x7F) == d + 1) {
+            unsigned long b = desc_base(&gdt[KSEG_IDX(k)]);
+            unsigned np = (unsigned)(((b & 0xFFF) + sel_limit(KSEG_IDX(k) * 8) + 0x1000UL) >> 12);
+            if (kseg_own[k] & 0x80) {   /* eingeblendete Register      */
+                unsigned short w[8];
+                win_save(w);
+                pg_mmio_free(b, np);
+                win_restore(w);
+            } else
+                mem_free(b >> 12, np);
+            gdt[KSEG_IDX(k)].access = 0;
+            kseg_own[k] = 0;
+        }
+    if (aud_drv == d)
+        aud_reset();
+    net_drop(d);
+    vdd_drop(d);
+    if (mou_drv == d) {
+        vio_mou_unreg();
+        mou_drv = -1;
+    }
+    if (gfx_drv == d) {
+        gfx_drv = -1;
+        vesa_xmodes(KDATA, 0, 0);       /* seine Zusatzmodi (DH_GFXMODE) */
+    }
+    drv_free(d);
+    drv[d].used = 0;
+}
+
 /* Treiber oder IFS-Modul laden und initialisieren;
    -> Anzahl Einheiten (IFS: 1) oder -1 */
 static int load_driver(const char *line, int is_ifs)
@@ -6687,11 +6729,7 @@ static int load_driver(const char *line, int is_ifs)
     if (req.status != DRV_OK || (req.units == 0 && is_ifs)) {
         /* nichts gefunden: Treiber wieder entfernen (DRV_OK mit 0
            Einheiten: Treiber ohne Blockgeraete, z. B. MOUSE.SYS) */
-        drv_free(d);
-        drv[d].used = 0;
-        res_free(d, 0, 0);              /* Belegungsliste                */
-        net_drop(d);
-        vdd_drop(d);
+        drv_drop(d);
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, is_ifs ? ": Initialisierung fehlgeschlagen\n"
@@ -6923,38 +6961,7 @@ static unsigned drv_unload(int d)
     for (k = 0; k < NXG; k++)
         if (xg_drv[k] == d)
             xg_grp[k] = 0;
-    for (k = 3; k < 16; k++)            /* IRQ, falls noch eingehaengt   */
-        if (irq_unset(d, k) == 0) {
-            pic_mask |= 1u << k;
-            pic_update();
-        }
-    res_free(d, 0, 0);
-    for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
-        if ((kseg_own[k] & 0x7F) == d + 1) {
-            unsigned long b = desc_base(&gdt[KSEG_IDX(k)]);
-            unsigned np = (unsigned)(((b & 0xFFF) + sel_limit(KSEG_IDX(k) * 8) + 0x1000UL) >> 12);
-            if (kseg_own[k] & 0x80) {   /* eingeblendete Register      */
-                unsigned short w[8];
-                win_save(w);
-                pg_mmio_free(b, np);
-                win_restore(w);
-            } else
-                mem_free(b >> 12, np);
-            gdt[KSEG_IDX(k)].access = 0;
-            kseg_own[k] = 0;
-        }
-    if (aud_drv == d)
-        aud_reset();
-    net_drop(d);
-    vdd_drop(d);
-    if (mou_drv == d) {
-        vio_mou_unreg();
-        mou_drv = -1;
-    }
-    if (gfx_drv == d)
-        gfx_drv = -1;
-    drv_free(d);
-    drv[d].used = 0;
+    drv_drop(d);
     return 0;
 }
 
