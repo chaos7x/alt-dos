@@ -12,7 +12,8 @@ Veraendert (deshalb eigene Namen - "Liberation" ist ein reservierter Name
 der OFL): nur die Zeichen der Codepages (Westeuropa, Mitteleuropa,
 Griechisch, Kyrillisch, Rahmen und Symbole von CP437/850), ohne die
 OpenType-Layouttabellen. Erzeugt mit tools/mkfonts.py (fontTools) aus dem
-Debian-Paket fonts-liberation.
+Debian-Paket fonts-liberation. Dazu eine eigene Tabelle "ATwd" mit
+den Breiten der gehinteten Zeichen (gui/ttf.c).
 
 Die Oberflaeche nimmt sie, wenn ein Programm Arial, Helvetica, Times New
 Roman, Times, Courier New usw. verlangt und die Schrift nicht da ist

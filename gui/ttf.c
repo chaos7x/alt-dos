@@ -67,6 +67,10 @@ static struct rfont rf[NRF];
 /* Zeichen -> Glyphennummer je Platz, fern (DGROUP ist knapp) */
 static WORD __far rf_gid[NRF][NCH];
 #define RGID(r)      rf_gid[(r) - rf]
+/* Tabelle ATwd gelesen: Vorschub ohne Rastern, die Abweichungen vom
+   linearen Wert stehen (+ 128) auf dem Platz von hdmx (tt_widths) */
+static BYTE __far rf_wd[NRF];
+#define RWD(r)       rf_wd[(r) - rf]
 /* Rasterschrift (.FON): upem = 0; statt der Zeichennummern (gid) stehen
    in gid[] die Angaben zur geladenen FNT-Ressource (im Glyphensegment ab
    GC_HEAD, dahinter die umgesetzten Zeichen) */
@@ -1424,12 +1428,57 @@ static int t1_realize(int face, short lfh, BYTE bold)
     return i;
 }
 
+/* Tabelle ATwd der eigenen Schriften (tools/mkfonts.py): Vorschub der
+   gehinteten Zeichen je Groesse als Abweichung vom gerundeten linearen
+   Wert, nur wo es eine gibt. Ohne sie musste die Oberflaeche fuer die
+   Breiten jedes Zeichen hinten und rastern - WRITE fragt beim ersten
+   Tastendruck alle 224 ab, auf dem 286 rund 10 s (23.12.2026).
+   Aufbau (Motorola-Folge): Version 1, Anzahl, je Eintrag ppem (0 = jede
+   Groesse), Lage, Laenge; die Daten zaehlen ab Glyphe 0: Bits 7-2 so
+   viele ohne Abweichung, Bits 1-0: 0 = -1, 1 = +1, 2 = naechstes Byte
+   (mit Vorzeichen), 3 = keine, weiter hinter den uebersprungenen */
+static void tt_widths(struct rfont *r)
+{
+    static BYTE __far rec[256], __far dif[1024];
+    DWORD t = tbl("ATwd", 0);
+    BYTE FAR *w;
+    WORD n, i, k, len, o, g = 0;
+    if (!t || !r->xsel || f_rd16(t) != 1 || r->ngl > sizeof(dif))
+        return;
+    n = f_rd16(t + 2);
+    for (i = 0; i < n; i++) {
+        k = f_rd16(t + 4 + i * 6);
+        if (!k || k == r->ppem)
+            break;
+    }
+    if (i == n)
+        return;
+    o = f_rd16(t + 6 + i * 6); len = f_rd16(t + 8 + i * 6);
+    if (len > sizeof(rec) || (len && f_rd(t + o, rec, len)))
+        return;
+    fmemset(dif, 128, sizeof(dif));
+    for (i = 0; i < len; i++) {
+        BYTE b = rec[i];
+        g += b >> 2;
+        if ((b & 3) == 3)
+            continue;
+        if (g >= r->ngl)
+            return;
+        dif[g++] = (BYTE)((b & 3) == 0 ? 127 : (b & 3) == 1 ? 129 : rec[++i] + 128);
+    }
+    w = ti_hdmx(r->xsel);
+    for (k = 0; k < 224; k++)
+        w[k] = RGID(r)[k] < r->ngl ? dif[RGID(r)[k]] : 128;
+    RWD(r) = 1;
+}
+
 /* TrueType-Hinting einrichten (ttint.c): fpgm, prep, cvt, maxp, hdmx.
    Scheitert etwas, bleibt die Schrift ungehintet (xsel = 0). */
 static void tt_hint(struct rfont *r)
 {
     DWORD fp, pp, cv, mx, hd, lf = 0, lp = 0, lc = 0, hl;
     WORD k;
+    RWD(r) = 0;
     if (f_open(r->face))
         return;
     fp = tbl("fpgm", &lf); pp = tbl("prep", &lp); cv = tbl("cvt ", &lc);
@@ -1469,7 +1518,8 @@ static void tt_hint(struct rfont *r)
                     w[k] = pb[0];
             break;
         }
-    }
+    } else
+        tt_widths(r);
 }
 
 /* Pixelgroesse aus lfHeight: > 0 Zellenhoehe, < 0 Zeichenhoehe (em) */
@@ -2072,7 +2122,7 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
             PX(i) -= (short)ph[0];
     }
     if (r->xsel) {                              /* gehintet: hdmx/pp2    */
-        BYTE hw = ti_hdmx(r->xsel)[c];
+        BYTE hw = RWD(r) ? 0 : ti_hdmx(r->xsel)[c];
         if (hw)
             adv = hw + r->bold;
         else if (gid && ph_ok)
@@ -2144,7 +2194,8 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
    Punkten je em ohne Rastern: hdmx, sonst linear wie ungehintet -
    PowerPoint 4 misst Text in Groessen bis 183 Punkte je em und liess
    dafuer jede Glyphe hinten und rastern (auf dem 386 Minuten je Folie;
-   Windows 3.1 rechnet in diesen Groessen ebenfalls linear) */
+   Windows 3.1 rechnet in diesen Groessen ebenfalls linear). Mit der
+   Tabelle ATwd in jeder Groesse, fuer die sie Angaben hat (tt_widths) */
 #define TT_LINADV 48
 WORD tt_adv(int ri, BYTE ch)
 {
@@ -2156,13 +2207,15 @@ WORD tt_adv(int ri, BYTE ch)
         return g->adv;
     }
     g = (const struct ttg FAR *)MKFP(r->sel, c * sizeof(struct ttg));
-    if (!g->ok && !IS_RASTER(r) && !r->kind && r->ppem >= TT_LINADV &&
-        !f_open(r->face)) {
-        if (r->xsel && ti_hdmx(r->xsel)[c])
+    if (!g->ok && !IS_RASTER(r) && !r->kind &&
+        (r->ppem >= TT_LINADV || (r->xsel && RWD(r))) && !f_open(r->face)) {
+        if (r->xsel && !RWD(r) && ti_hdmx(r->xsel)[c])
             return ti_hdmx(r->xsel)[c] + r->bold;
         gid = RGID(r)[c];
         adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
         adv = (WORD)scl(r, (short)adv) + r->bold;
+        if (r->xsel && RWD(r))
+            adv += (WORD)ti_hdmx(r->xsel)[c] - 128;
         return adv > 255 ? 255 : adv;
     }
     tt_glyph(ri, ch, &g);
