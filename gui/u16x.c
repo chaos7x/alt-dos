@@ -145,7 +145,7 @@ WORD API DragDetect(HWND h, POINT p) { (void)h; (void)p; return 0; }
 BOOL API AnyPopup(void)
 {
     short i;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && !ww[i].internal &&
             (ww[i].style & 0x80000000UL) && ww[i].owner)
             return 1;

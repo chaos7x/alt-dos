@@ -136,7 +136,7 @@ int dlg_dwlproc(HWND h, int set, DWORD FAR *v)
 static HWND child_n(HWND d, short n)
 {
     short i, k = 0;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == d && k++ == n)
             return HW(i);
     return 0;
@@ -144,7 +144,7 @@ static HWND child_n(HWND d, short n)
 static short child_idx(HWND d, HWND c)
 {
     short i, k = 0;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == d) {
             if (HW(i) == c)
                 return k;
@@ -155,7 +155,7 @@ static short child_idx(HWND d, HWND c)
 static short child_cnt(HWND d)
 {
     short i, k = 0;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == d)
             k++;
     return k;
@@ -189,7 +189,7 @@ static void btn_space(HWND c)                   /* Knopf wie per Leertaste */
 static HWND def_button(HWND d)
 {
     short i;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].parent == d &&
             (WORD)send_msg(HW(i), WM_GETDLGCODE, 0, 0) & DLGC_DEFPUSH)
             return HW(i);               /* wie Windows: DLGC_DEFPUSHBUTTON,
