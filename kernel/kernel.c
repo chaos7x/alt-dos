@@ -2671,14 +2671,27 @@ unsigned proc_run(unsigned long id)
 }
 
 static int bc_due(void);
+static int bc_late(void);
 static void bc_flush(void);
 static void bc_regrow(void);
 static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size);
+/* will ausser dem laufenden Task jemand rechnen? */
+static int others_ready(void)
+{
+    unsigned long now = get_ticks();
+    int t;
+    for (t = 0; t < NTASK; t++)
+        if (t != current && task[t].state == T_READY && task[t].wake <= now)
+            return 1;
+    return 0;
+}
+
 static void sleep_ticks(unsigned n)
 {
     if (klock < 0 || klock == current) {
         klock_enter();                  /* Leerlauf: verzoegerte Daten   */
-        if (bc_due())                   /* schreiben, wenn Frist um;     */
+        if (bc_due() &&                 /* schreiben, wenn Frist um;     */
+            (bc_late() || !others_ready())) /* nicht, wenn wer rechnet  */
             bc_flush();
         bc_regrow();                    /* abgegebene Stuecke zurueck    */
         klock_leave();
@@ -3331,7 +3344,7 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
     else {
         klock_enter();
         r = fapi_inner(fn, usel, a1, a2, a3);
-        if (bc_due())
+        if (bc_late())
             bc_flush();                 /* Frist um: verzoegerte Daten   */
         fd_sync();                      /* Spurpuffer der Diskette: nach */
         klock_leave();                  /* jedem Aufruf auf der Scheibe  */
@@ -5268,6 +5281,15 @@ static void bc_flush(void)
 static int bc_due(void)
 {
     return bc_ndirty && get_ticks() - bc_since >= bc_delay;
+}
+
+/* Am Ende eines FAPI-Aufrufs erst nach der doppelten Frist: im Leerlauf
+   (sleep_ticks) schreibt der Kernel schon nach der einfachen. Sonst zahlte
+   ein Programmstart, der gerade auf die Frist fiel, fuer die Daten davor
+   (NOTEPAD auf dem P3B-F 40 statt 31 ms). */
+static int bc_late(void)
+{
+    return bc_ndirty && get_ticks() - bc_since >= 2UL * bc_delay;
 }
 
 static int bc_writeback(int dev)
