@@ -7,6 +7,8 @@ Win16-Programme und auch nicht eingebaut in GUI.EXE, sondern als eigene
 FX-Prozesse, die mit GUI.EXE über IPC sprechen – wie Programme mit dem
 Presentation Manager von OS/2.
 
+Für Programmierer: alle Funktionen mit Beispielen in `docs/GUI-REFERENZ.md`.
+
 ## Schichten
 
 ```

@@ -198,8 +198,8 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
 - **SDK, DDK und Programmierdoku** (Entscheidung des Nutzers,
   22.12.2026: Konzept jetzt, Paket zur 6.7): Schnittstellen aufräumen,
   Paket mit Beispielen und Treibervorlagen, Referenz für FAPI und GUI –
-  `docs/SDK-DDK.md`. Aufräumen, Paket und FAPI-Referenz erledigt (23.12.2026),
-  offen sind GUI-Referenz und Treiberhandbuch.
+  `docs/SDK-DDK.md`. Aufräumen, Paket, FAPI- und GUI-Referenz erledigt
+  (23.12.2026), offen ist das Treiberhandbuch.
 
 Schon auf `main` (Stand 21.12.2026, nicht im Zweig `6.6`, siehe
 `docs/VERSIONEN.md`): USB-DDI mit Tastatur/Maus (`docs/USB.md`),

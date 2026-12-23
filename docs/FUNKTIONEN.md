@@ -2081,7 +2081,8 @@ Bibliotheken, MKFX für DOS, Windows und Linux, sechs Beispiele und sechs
 Treibervorlagen mit Makefiles für Open Watcom. Damit entstehen Programme
 und Treiber ohne den Quellbaum, auch in AT-DOS selbst (Open Watcom in der
 DOS-Box). Dazu die Referenz aller FAPI-Aufrufe (`docs/FAPI-REFERENZ.md`,
-im Archiv `dok\fapi.txt`). Das Archiv liegt am Release `latest`, Einstieg ist
+im Archiv `dok\fapi.txt`) und der Oberfläche (`docs/GUI-REFERENZ.md`,
+`dok\gui.txt`). Das Archiv liegt am Release `latest`, Einstieg ist
 `LIESMICH.TXT`, Einzelheiten `docs/SDK-DDK.md`.
 
 ## FAPI (Stand 21.12.2026)

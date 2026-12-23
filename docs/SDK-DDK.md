@@ -5,8 +5,8 @@ Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
 (Freigabe von 6.6 erfolgt) sind S1 und S2 erledigt: die ganze
 Aufräumliste ist auf `main` umgesetzt. Ebenfalls seit 23.12.2026 baut
-`build.sh` das Paket (S3), und die FAPI-Referenz ist fertig (erster Teil
-von S4); offen sind GUI-Referenz und Treiberhandbuch (S4) und die
+`build.sh` das Paket (S3), und FAPI- und GUI-Referenz sind fertig (S4);
+offen sind das Treiberhandbuch (S4) und die
 Auslieferung mit 6.7 (S5). Bestand und Probe unten beschreiben den Stand
 vom 22.12.2026.
 
@@ -20,8 +20,8 @@ vom 22.12.2026.
   bauen und liefen in AT-DOS 6.6 (QEMU). Beim Programm war dafür Handarbeit nötig.
 - Die größte Lücke war die **Doku**: alle 117 FAPI-Aufrufe standen nur in
   einer Tabelle, ohne Fehlerwerte und Beispiele. Seit 23.12.2026 gibt es
-  `docs/FAPI-REFERENZ.md`. Offen ist die Oberfläche: von den 172
-  Funktionen der GUI-Bibliothek nennt die Doku 21.
+  `docs/FAPI-REFERENZ.md` und für die Oberfläche `docs/GUI-REFERENZ.md`.
+  Offen ist das Treiberhandbuch.
 - Vor der 6.7 waren neun Stellen aufzuräumen, alle sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
@@ -197,7 +197,7 @@ ATSDK\
   DDK\H\           drv.h, drvlib.h, net.h, pdi.h, ifsmod.h, usbddi.h, vdd.h …
   DDK\LIB\         DCRT0.OBJ, DCRT0FX2.OBJ
   DDK\VORLAGE\     je Klasse ein Gerüst mit MAKEFILE
-  DOK\             fapi.txt (FAPI-Referenz); GUI-Referenz, Treiberhandbuch folgen
+  DOK\             fapi.txt, gui.txt (Referenzen); Treiberhandbuch folgt
 ```
 
 Bibliotheken als 286-Code, damit ein Programm auf 5.x und 6.x läuft.
@@ -251,7 +251,8 @@ Drei Texte, als Markdown im Repository und im Paket:
   Programmart wofür, Grenzen, Fehlersuche (Spur in `DMESG`,
   Panikbild, Map-Datei lesen).
 - **FAPI-Referenz** (`docs/FAPI-REFERENZ.md`, erledigt 23.12.2026) und
-  **GUI-Referenz** (offen): je Aufruf ein Eintrag.
+  **GUI-Referenz** (`docs/GUI-REFERENZ.md`, erledigt 23.12.2026): je Aufruf
+  ein Eintrag.
 - **Treiberhandbuch**: Lebenslauf eines Treibers, DevHlp-Referenz,
   Regeln für Interrupts und Sperren (heute verstreut in `CLAUDE.md`),
   je Klasse ein Kapitel aus `docs/DDI.md`, Prüfen in 86Box.
@@ -280,6 +281,18 @@ Beispiele sich nicht übersetzen lässt. `tests/sdk/reftest.c`
 (`build/reftest.exe`) prüft 178 Aussagen am laufenden System (QEMU, 0
 Fehler). `tools/mksdk.py` macht daraus `dok\fapi.txt`.
 **Ein neuer öffentlicher Aufruf braucht einen Eintrag dort.**
+
+Stand der GUI-Referenz: alle 194 Funktionen aus `apps/atgui.h` mit 12
+Beispielen, im Archiv `dok\gui.txt`. Beschrieben ist vor allem, was anders
+ist als unter Windows 3.1 (gesammelte Aufrufe, Rückruf mitten im Aufruf,
+Kopien statt Zeiger, gemeinsame Grenzen). `tools/refcheck.py` prüft sie
+ebenso; Internes ist in `atgui.h` mit `@INTERN` gekennzeichnet.
+`tests/sdk/guitest.c` (`build/guitest.exe`, Start `GUI GUITEST.EXE /X`)
+prüft 172 Aussagen (QEMU, 0 Fehler). Dabei gefunden und behoben: ein
+gesammelter Aufruf mit einem Text über rund 3.800 Zeichen (etwa
+`GuiSetWindowText`) ging verloren, und mit ihm alle, die davor gesammelt
+waren. Neu in `atgui.h`: `GWL_*`, `GWW_*`, `PM_*`, Rasteroperationen,
+Nummern für `GuiGetDeviceCaps`, weitere `SWP_*`.
 
 ## Zusagen
 
@@ -346,7 +359,7 @@ gelangen, bekommen dieselbe Zeile; alles andere bleibt bei
 | S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
 | S2 | Bibliotheken und `mkfx` in C (6, 7 und 9 erledigt 23.12.2026) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) (erledigt 23.12.2026) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
-| S4 | Referenzen und Handbücher (FAPI-Referenz erledigt 23.12.2026) | Prüfwerkzeug: kein Aufruf ohne Eintrag |
+| S4 | Referenzen und Handbücher (FAPI- und GUI-Referenz erledigt 23.12.2026) | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
 
 S4 ist der größte Brocken und kann neben S2 und S3 wachsen.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Haelt docs/FAPI-REFERENZ.md und die Header zusammen (docs/SDK-DDK.md).
+"""Haelt docs/FAPI-REFERENZ.md, docs/GUI-REFERENZ.md und die Header zusammen
+(docs/SDK-DDK.md).
 
 1. Jeder oeffentliche C-Name aus apps/fapi.h und apps/fapios2.h steht genau
    einmal als Aufruf ("- `r = Name(...)`: ...") in der Referenz, mit der
@@ -9,6 +10,8 @@
 2. Genannte FAPI_ERR_*, Strukturen und Konstanten gibt es in den Headern.
 3. Die Beispiele (```c) werden einzeln uebersetzt, wenn ein Ordner fuer die
    Zwischendateien angegeben ist (wcc muss im PATH sein).
+4. Dasselbe fuer die Oberflaeche: Prototypen aus apps/atgui.h (ausser
+   @INTERN) gegen docs/GUI-REFERENZ.md, dort ohne Nummern.
 Aufruf: tools/refcheck.py [BAU]
 """
 import os, re, subprocess, sys
@@ -59,9 +62,16 @@ for m, par, body in re.findall(r'^FIO_API unsigned (Dos\w+)\(([^)]*)\)\n\{(.*?)\
         names[m] = (f[0], zahl(par))
 
 doc = read('docs/FAPI-REFERENZ.md')
-beispiele = [(doc.count('\n', 0, m.start()) + 2, m.group(1))
-             for m in re.finditer(r'^```c\n(.*?)^```$', doc, re.M | re.S)]
-text = re.sub(r'^```c\n.*?^```$', '', doc, flags=re.M | re.S)
+
+
+def zerlege(datei, d, kopf):
+    """Beispiele (Datei, Zeile, Einbindungen, Text) und Text ohne sie"""
+    return ([(datei, d.count('\n', 0, m.start()) + 2, kopf, m.group(1))
+             for m in re.finditer(r'^```c\n(.*?)^```$', d, re.M | re.S)],
+            re.sub(r'^```c\n.*?^```$', '', d, flags=re.M | re.S))
+
+
+beispiele, text = zerlege('FAPI-REFERENZ.md', doc, '#include "fapi.h"\n')
 
 seen = {}
 for ein in re.split(r'^### ', text, flags=re.M)[1:]:
@@ -111,18 +121,56 @@ for n in sorted(set(re.findall(r'\b((?:Dos|Vio|Kbd|Mou|Aud|Fm|Midi|Awe)[A-Z]\w+)
     if n not in names and n != 'DosSetSigHandler':
         err.append('%s gibt es nicht' % n)
 
+# ---- Oberflaeche ----
+atgui = read('apps/atgui.h')
+gnames = {}
+for m, par, rest in re.findall(r'^[A-Za-z][\w ]*?[ *]+((?:Gui|Dlg)\w+)\(([^;{]*?)\);(.*)$',
+                               atgui, re.M):
+    if '@INTERN' not in rest:
+        gnames[m] = zahl(par)
+gdoc = read('docs/GUI-REFERENZ.md')
+gbeisp, gtext = zerlege('GUI-REFERENZ.md', gdoc, '#include "fapi.h"\n#include "atgui.h"\n')
+beispiele += gbeisp
+gseen = {}
+for ein in re.split(r'^### ', gtext, flags=re.M)[1:]:
+    kopf, rest = ein.split('\n## ')[0].split('\n', 1)
+    for n, par in re.findall(r'^- `(?:\w+ = )?((?:Gui|Dlg)\w+)\(([^)`]*)\)`', rest, re.M):
+        if n not in gnames:
+            err.append('%s: %s gibt es in atgui.h nicht' % (kopf, n))
+        elif zahl(par) != gnames[n]:
+            err.append('%s: %s hat im Header %d Parameter' % (kopf, n, gnames[n]))
+        if n in gseen:
+            err.append('%s steht zweimal' % n)
+        gseen[n] = kopf
+        if n not in kopf.split(', '):
+            err.append('%s: Ueberschrift nennt %s nicht' % (kopf, n))
+    for n in re.findall(r'\b(?:Gui|Dlg)\w+', kopf):
+        if gseen.get(n) != kopf:
+            err.append('%s: kein Aufruf fuer %s' % (kopf, n))
+for n in sorted(set(gnames) - set(gseen)):
+    err.append('%s fehlt in der GUI-Referenz' % n)
+for n in sorted(set(re.findall(r'\b(?:Gui|Dlg)[A-Z]\w+', gdoc)) - set(gnames)):
+    err.append('%s gibt es nicht (GUI-Referenz)' % n)
+gkopf = kopfzeilen + atgui + read('include/guiproto.h')
+for w in sorted(set(re.findall(r'\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b(?!\*)', gdoc)) - {'HKEY_LOCAL_MACHINE'}):
+    if not re.search(r'#define %s\b' % w, gkopf):
+        err.append('Konstante %s gibt es nicht (GUI-Referenz)' % w)
+for w in sorted(set(re.findall(r'\b([A-Z][A-Z0-9]*_[A-Z]*)\*', gtext))):
+    if not re.search(r'#define %s[A-Z0-9]' % w, gkopf):
+        err.append('Konstanten %s* gibt es nicht (GUI-Referenz)' % w)
+
 if bau and not err:
     c = os.path.join(bau, 'refcheck.c')
     o = os.path.join(bau, 'refcheck.o')
-    for zeile, b in beispiele:
+    for datei, zeile, kopf, b in beispiele:
         with open(c, 'w', encoding='latin-1') as f:
-            f.write('#include "fapi.h"\n#line %d "FAPI-REFERENZ.md"\n%s' % (zeile, b))
+            f.write('%s#line %d "%s"\n%s' % (kopf, zeile, datei, b))
         r = subprocess.run(['wcc', '-q', '-ms', '-2', '-s', '-zl', '-zls', '-d0', '-ox', '-wx',
                             '-we', '-dFAPI_LIB', '-i=' + os.path.join(root, 'apps'),
                             '-i=' + os.path.join(root, 'include'), '-fo=' + o, c],
                            cwd=bau, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if r.returncode:
-            err.append('Beispiel in Zeile %d:\n%s' % (zeile, r.stdout))
+            err.append('Beispiel in %s, Zeile %d:\n%s' % (datei, zeile, r.stdout))
     for x in (c, o):
         if os.path.exists(x):
             os.unlink(x)
@@ -131,5 +179,5 @@ if err:
     for e in err:
         print('refcheck: ' + e)
     sys.exit(1)
-print('refcheck: %d Namen in der FAPI-Referenz, %d Beispiele%s' %
-      (len(seen), len(beispiele), ' uebersetzt' if bau else ''))
+print('refcheck: %d Namen in der FAPI-Referenz, %d in der GUI-Referenz, %d Beispiele%s' %
+      (len(seen), len(gseen), len(beispiele), ' uebersetzt' if bau else ''))

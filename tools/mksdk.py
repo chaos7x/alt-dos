@@ -56,6 +56,7 @@ dazu('ddk/src', 'drivers/dcrt0.asm')
 DATEIEN['sdk.mif'] = 'sdk/paket/sdk.mif'
 DATEIEN['ddk/ddk.mif'] = 'sdk/paket/ddk.mif'
 DATEIEN['dok/fapi.txt'] = 'docs/FAPI-REFERENZ.md'
+DATEIEN['dok/gui.txt'] = 'docs/GUI-REFERENZ.md'
 DATEIEN['liesmich.txt'] = 'sdk/paket/liesmich.txt'
 DATEIEN['lizenz/gpl2.txt'] = 'LICENSE'
 DATEIEN['lizenz/ecosausn.txt'] = 'LICENSES/eCos-exception-2.0.txt'

@@ -507,11 +507,15 @@ rm -f $B/sdk/util.lib $B/sdk/atgui.lib $B/sdk/netbios.lib
 wlib -q -n -b $B/sdk/util.lib +$B/sdk/util.obj
 wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj
 wlib -q -n -b $B/sdk/netbios.lib +$B/sdk/nbapi.obj
-# prueft Aussagen der Referenz am laufenden System (nur bauen)
+# pruefen Aussagen der Referenzen am laufenden System (nur bauen)
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/reftest.o tests/sdk/reftest.c
 wlink $ALINK name $B/reftest.bin option map=$B/reftest.map file $B/crt0.o file $B/reftest.o \
       library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true
 mkfx $B/stub.bin $B/reftest.bin $B/reftest.map $B/reftest.exe
+wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/guitest.o tests/sdk/guitest.c
+wlink $ALINK name $B/guitest.bin option map=$B/guitest.map file $B/crt0.o file $B/guitest.o \
+      library $B/sdk/atgui.lib library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true
+mkfx --lfn --gui --stack=8192 $B/stub.bin $B/guitest.bin $B/guitest.map $B/guitest.exe
 wcl -q -mh -bt=dos -ox -fo=$B/sdk/mkfxdos.obj -fe=$B/sdk/mkfx.exe tools/mkfx.c
 wcl386 -q -bt=nt -l=nt -ox -fo=$B/sdk/mkfxnt.obj -fe=$B/sdk/mkfxnt.exe tools/mkfx.c
 INCLUDE=$WATCOM/lh wcl386 -q -bt=linux -l=linux -ox -fo=$B/sdk/mkfxlnx.obj -fe=$B/sdk/mkfx tools/mkfx.c

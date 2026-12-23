@@ -132,6 +132,12 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define WS_EX_DLGMODALFRAME 0x00000001L
 #define WS_EX_NOPARENTNOTIFY 0x00000004L
 #define WS_EX_TOPMOST 0x00000008L
+#define GWL_WNDPROC (-4)                /* GuiGet/SetWindowLong           */
+#define GWL_STYLE (-16)
+#define GWL_EXSTYLE (-20)
+#define GWW_HWNDPARENT (-8)             /* GuiGet/SetWindowWord           */
+#define GWW_ID (-12)
+#define DWL_MSGRESULT 0                 /* Antwort einer Dialogprozedur   */
 #define CS_VREDRAW 0x0001
 #define CS_HREDRAW 0x0002
 #define CS_DBLCLKS 0x0008
@@ -237,6 +243,10 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define SWP_NOSIZE 0x0001
 #define SWP_NOMOVE 0x0002
 #define SWP_NOZORDER 0x0004
+#define SWP_NOREDRAW 0x0008
+#define SWP_NOACTIVATE 0x0010
+#define SWP_SHOWWINDOW 0x0040
+#define SWP_HIDEWINDOW 0x0080
 #define SW_SHOWMINIMIZED 2
 #define SW_SHOWMAXIMIZED 3
 #define SW_SHOW 5
@@ -299,6 +309,20 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define COLOR_HIGHLIGHTTEXT 14
 #define COLOR_APPWORKSPACE 12
 #define SRCCOPY 0x00CC0020L
+#define PATCOPY 0x00F00021L
+#define PATINVERT 0x005A0049L
+#define DSTINVERT 0x00550009L
+#define BLACKNESS 0x00000042L
+#define WHITENESS 0x00FF0062L
+#define HORZRES 8                       /* GuiGetDeviceCaps               */
+#define VERTRES 10
+#define BITSPIXEL 12
+#define PLANES 14
+#define NUMCOLORS 24
+#define LOGPIXELSX 88
+#define LOGPIXELSY 90
+#define FW_NORMAL 400
+#define FW_BOLD 700
 #define SM_CXSCREEN 0
 #define SM_CYSCREEN 1
 #define SM_CXICON 11
@@ -442,6 +466,8 @@ long  GuiDefFrameProc(HWND h, HWND client, WORD m, WORD wp, DWORD lp);
 long  GuiDefMDIChildProc(HWND h, WORD m, WORD wp, DWORD lp);
 
 /* ---- Nachrichten ----------------------------------------------------- */
+#define PM_NOREMOVE 0x0000
+#define PM_REMOVE 0x0001
 BOOL  GuiGetMessage(MSG *m, HWND h, WORD lo, WORD hi);
 BOOL  GuiPeekMessage(MSG *m, HWND h, WORD lo, WORD hi, WORD remove);
 BOOL  GuiTranslateMessage(const MSG *m);
@@ -585,7 +611,7 @@ WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
 BOOL  GuiTaskInfo(WORD i, void *g);     /* struct gtask (guiproto.h) */
 BOOL  GuiEndTask(WORD i, BOOL hart);
 void  GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf);
-BOOL  GuiHelpReq(void *buf, WORD n);      /* Auftrag von WinHelp() */
+BOOL  GuiHelpReq(void *buf, WORD n);      /* @INTERN Auftrag von WinHelp() */
 short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
                            WORD start, WORD n, const void __far *bits, WORD nbits,
                            const void __far *bi, WORD nbi);   /* zusammen <= 16 KB */
