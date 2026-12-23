@@ -286,7 +286,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   in Bildern (SHG), Kopieren und Drucken des
   Themas; Win16-Programme rufen sie über `WinHelp()` (F1) auf, die
   Aufträge holt WINHELP mit der Kernfunktion `GnHelpReq` ab; Aufruf von
-  Hand `WINHELP datei [-i nummer | -k stichwort]` – `docs/WINHELP.md`
+  Hand `WINHELP datei [-i nummer | -k stichwort]`; Makros der Themen
+  (Office-Ratgeber) seit 23.12.2026 – `docs/WINHELP.md`
 - Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
   Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
   ihn (läuft er schon, kommt er nach vorn; ebenso Strg+Esc, Alt+Tab
