@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Stellt dem Text eines vorhandenen Releases einen Hinweis voran (z. B.
+# "Ersetzt durch 6.6"). Dateien, Tag, Zweig und Kennzeichnung als neueste
+# Version bleiben unveraendert. Von Hand gestartet (Actions).
+name: Release-Hinweis
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release, das den Hinweis bekommt (z. B. v6.5)
+        required: true
+      ersatz:
+        description: Release, das es ersetzt (z. B. v6.6)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  hinweis:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REL: ${{ inputs.release }}
+      ERS: ${{ inputs.ersatz }}
+    steps:
+      - name: Hinweis voranstellen
+        run: |
+          for t in "$REL" "$ERS"; do
+            case "$t" in
+              v[0-9]*) ;;
+              *) echo "Ungueltiger Name: $t"; exit 1 ;;
+            esac
+            gh release view "$t" --json tagName --jq .tagName
+          done
+          gh release view "$REL" --json body --jq .body > alt.md
+          if grep -q '^\*\*Ersetzt durch ' alt.md; then
+            echo "Hinweis steht schon da."; exit 0
+          fi
+          {
+            echo "**Ersetzt durch ${ERS#v}:** Die aktuelle Version ist [AT-DOS ${ERS#v}](https://github.com/$GH_REPO/releases/tag/$ERS). Dieses Release bleibt zum Nachschlagen erhalten."
+            echo
+            cat alt.md
+          } > neu.md
+          gh release edit "$REL" --notes-file neu.md

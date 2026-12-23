@@ -42,7 +42,8 @@ freigeben“): Zweig `6.6` = Stand der Freigabe (geprüfte Testfassung
 Build 2246, fb679a9b, danach nur CI und Doku), ein Push dorthin baut per
 CI das Release `v6.6` (als neuestes markiert, löscht `test-6.6`);
 `v6.5.1` baut seitdem mit `--latest=false`. Release 6.5 ist als „ersetzt
-durch 6.6“ gekennzeichnet, Tag und Zweig bleiben. Text des Releases mit
+durch 6.6“ gekennzeichnet (Workflow `release-hinweis.yml`), Tag und
+Zweig bleiben. Text des Releases mit
 allen Änderungen von 6.5 zu 6.6: `docs/releases/6.6.md` (die CI liest
 ihn von dort). Vom Nutzer geprüft auf 386, 386SX, DX-33 und DX4-100
 (86Box). Fehlerbehebungen für 6.6 auf `6.6` und `main` (bei Bedarf 6.6.1).
