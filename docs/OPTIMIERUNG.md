@@ -236,6 +236,41 @@ seitdem im selben Segment wie der Lader und wird nie verworfen;
 build.sh prüft das. QEMU 4 MB, Excel mit Mappe: vorher 2 von 2 Starts
 hängen, danach 0 von 9; 86Box 386DX/40 4 MB läuft durch.
 
+## Messung Office in 86Box (23.12.2026)
+
+Aufbau wie bei Excel, 640×480×8: Word 6 (`BEISPIE6.DOC`), PowerPoint 4,
+Access 2.0 (`NWIND.MDB`, Tabelle Artikel). Mittel in ms je Vorgang,
+Starts Einzelwert. „vorher“ = main d619a872 (mit B21/B22), „jetzt“ = mit B23.
+
+| Vorgang | Windows | vorher | jetzt |
+|---|---:|---:|---:|
+| Word: 1. Start / 2. Start | 778 / 618 | 1.109 / 865 | 1.084 / 848 |
+| Word: Dokument öffnen | 1.399 | 1.029 | 973 |
+| Word: Bild ab (Median) | 9,5 | 26,5 | 20,8 |
+| Word: Bild auf (Median) | 5,4 | 22,6 | 17,5 |
+| Word: Pfeil nach unten (Median) | 2,2 | 16,6 | 6,4 |
+| Word: Tippen | 2,7 | 11,9 | 7,3 |
+| PowerPoint: 1. Start / 2. Start | 848 / 667 | 742 / 569 | 636 / 446 |
+| PowerPoint: Datei öffnen | 914 | 814 | 718 |
+| PowerPoint: Folie vor | 27,5 | 137,0 | 58,2 |
+| PowerPoint: Folie zurück | 18,0 | 149,9 | 41,4 |
+| Access: 1. Start / 2. Start | 1.627 / 1.589 | 889 / 671 | 869 / 668 |
+| Access: Datenbank öffnen | 1.773 | 871 | 856 |
+| Access: Bild ab | 9,1 | 13,8 | 15,6 |
+| Access: Bild auf | 5,3 | 35,5 | 22,4 |
+| Access: Pfeil nach unten | 4,5 | 23,3 | 11,6 |
+| Access: Pfeil nach rechts | 3,4 | 23,4 | 9,8 |
+
+Starten und Öffnen: Word startet langsamer, sonst ist alles schneller als
+unter Windows. Der Rest beim Zeichnen hat keinen einzelnen Grund mehr:
+
+- **Grundsätzlich bedingt** (bleibt): die GUI zeichnet per CPU in ein
+  Schattenbild und kopiert es über den Bus auf die Karte (rund 36 Takte je
+  Doppelwort, ein ganzer Schirm 640×480×8 rund 11 ms). Windows zeichnet
+  über den Matrox-Treiber direkt auf der Karte.
+- **Breit verteilt**: Zeichenausgabe per CPU, Ausschneiden, Suche und
+  Nachrichten der Hauptschleife, je 1–5 %.
+
 ## Reihenfolge (Vorschlag)
 
 1. Messplatz: PowerPoint „neue Folie“ in QEMU 4 MB mit Zählern
