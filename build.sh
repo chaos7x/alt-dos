@@ -760,6 +760,7 @@ for n in $(seq 2 $NFD); do
     mkdir -p $B/cdtree/DISK$n
     mcopy -s -n -m -Q -i $B/dos5-$n.img ::* $B/cdtree/DISK$n/
 done
+python3 tools/precheck.py $B/cdtree || exit 1
 python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
     --label "ATDOS_$(cat VERSION | tr . _)" || exit 1
 

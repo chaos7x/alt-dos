@@ -211,6 +211,7 @@ extern struct ifsmodent ifsmod[];       /* kernel.c                       */
 extern int nifsmod;
 int __far kf_boot_vol(void);
 int __far kf_load_driver(const char *l, int ifs);
+void __far kf_cd_drives(void);
 void __far kf_vio_kputs(int s, const char *t);
 
 static char cup(char c) { return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
@@ -255,7 +256,14 @@ const char * __far cfg_drvpath(const char *v)
     if (!ifs_open(PRE_DRIVE, w, &f))
         return v;                       /* vorgeladen                   */
     if ((d = kf_boot_vol()) < 0) {
-        mount_mods();                   /* HPFS: Modul schon geladen?   */
+        if (boot_hpfs == 4) {           /* Setup-CD: jetzt schon einhaengen */
+            for (t = 0; t < (unsigned)nifsmod && !(ifsmod[t].classes & IFS_CLASS_CD); t++)
+                ;
+            if (t == (unsigned)nifsmod)
+                kf_load_driver("ISO9660.IFS", 1);
+            kf_cd_drives();
+        } else
+            mount_mods();               /* HPFS: Modul schon geladen?   */
         if ((d = kf_boot_vol()) < 0)
             return v;
     }

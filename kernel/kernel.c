@@ -6960,6 +6960,7 @@ static int cfg_dupifs(const char *v)
 /* fuer blkmnt.c (KTEXT3): cfg_drvpath, cfg_hpfs_mod */
 int __far kf_boot_vol(void) { return find_boot_vol(); }
 int __far kf_load_driver(const char *l, int ifs) { return load_driver(l, ifs); }
+void __far kf_cd_drives(void) { cd_drives(); }
 
 static void config_sys(void)
 {

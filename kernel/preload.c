@@ -326,14 +326,19 @@ cfg:
 
     /* DEVICE=- und IFS=-Zeilen: nur den Dateinamen, Argumente bleiben in CONFIG.SYS */
     /* Reihenfolge wie OS/2: erst BASEDEV= (Platten), bei Start von HPFS
-       dann HPFS.IFS - ohne beide ist C: nicht lesbar -, danach DEVICE=/
-       IFS=. Was nicht mehr passt, laedt der Kernel von der Startpartition
+       dann HPFS.IFS - ohne beide ist C: nicht lesbar -, dann eine aktive
+       Zeile IFS=HPFS.IFS (bis 23.12.2026 an ihrer Stelle hinter allen
+       DEVICE=: auf dem P3B-F war der Bereich dann voll, beim Start der
+       Setup-CD fehlte HPFS.IFS und die FAT-Platte wurde C:; vom Nutzer
+       gemeldet, build.sh prueft das mit tools/precheck.py), danach
+       DEVICE=/IFS=. Was nicht mehr passt, laedt der Kernel von der Startpartition
        (config_sys, cfg_drvpath) */
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
-    for (pass = 0; pass < 2; pass++) {
-    if (pass && boot_hpfs) {            /* HPFS.IFS/ISO9660.IFS ohne IFS= */
-        static const char hn[12] = "HPFS    IFS", cn[12] = "ISO9660 IFS";
+    for (pass = 0; pass < 3; pass++) {
+    static const char hn[12] = "HPFS    IFS";
+    if (pass == 1 && boot_hpfs) {       /* HPFS.IFS/ISO9660.IFS ohne IFS= */
+        static const char cn[12] = "ISO9660 IFS";
         load(boot_hpfs == 4 ? cn : hn);
     }
     for (i = 0; i < n; ) {
@@ -385,8 +390,12 @@ cfg:
                     for (k = 0; s < i && c[s] != ' ' && k < sizeof(path) - 1; )
                         path[k++] = c[s++];
                     path[k] = 0;
-                    if (to83(path, name) == 0)
-                        load(name);
+                    if (to83(path, name) == 0) {
+                        for (k = 0; pass == 1 && k < 11 && name[k] == hn[k]; k++)
+                            ;               /* Durchgang 1: nur HPFS.IFS */
+                        if (pass != 1 || k == 11)
+                            load(name);
+                    }
                 }
             }
         }
