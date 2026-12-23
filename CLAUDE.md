@@ -1257,7 +1257,8 @@ atgui.c/.h, `gui/clipbd.c` (`GnClipPut`/`GnClipGet`/`GnClipSize`),
 `gui/native.txt` (Nummern gleich halten: erst die Einträge davor
 übernehmen), `UnregisterClass` in user.c mit Besitzer. Alles 286-Code;
 Prüfung mit CLIPTEST/CLIPW16.
-(154) erledigt 23.12.2026 – Systemsteuerung Stufe 3 (main 4c54ee97):
+(154) erledigt 23.12.2026 – Systemsteuerung Stufe 3 (main 4c54ee97,
+29dac338 ODBC aus Office):
 fremde `.CPL`-Module, `apps/ctl_cpl.c`, Win16-Helfer `gui/cplrun.c`,
 Prüfmodul `gui/demo/cpltest.c`; Quelle wie main.
 (155) erledigt 23.12.2026 (Programme bei vollem Speicher): Tabellen, die
