@@ -730,9 +730,9 @@ WORD API MapVirtualKey(WORD code, WORD type)
 static const char *const kn[] = {
     "\x0E" "R\xFC" "cktaste", "\x0F" "Tab", "\x1C" "Eingabe", "\x2A" "Umschalt",
     "\x1D" "Strg", "\x38" "Alt", "\x01" "Esc", "\x39" "Leertaste", "\x49" "Bild auf",
-    "\x51" "Bild ab", "\x4F" "Ende", "\x47" "Pos1", "\x4B" "Nach links",
-    "\x48" "Nach oben", "\x4D" "Nach rechts", "\x50" "Nach unten", "\x52" "Einfg",
-    "\x53" "Entf", 0
+    "\x51" "Bild ab\0\0", "\x4F" "Ende", "\x47" "Pos1", "\x4B" "Nach links",
+    "\x48" "Nach oben", "\x4D" "Nach rechts", "\x50" "Nach unten", "\x52" "Einfg\0",
+    "\x53" "Entf\0\0", 0
 };
 short API GetKeyNameText(DWORD lp, LPSTR buf, short n)
 {

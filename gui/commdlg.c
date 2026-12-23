@@ -1014,9 +1014,9 @@ BOOL API ChooseColor(BYTE FAR *p)
 
 static const char *fstyle[] = { "Standard", "Kursiv", "Fett", "Fett Kursiv" };
 static const BYTE fsizes[] = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 0 };
-static const char *cname[16] = { "Schwarz", "Dunkelrot", "Dunkelgr\xFCn", "Oliv", "Dunkelblau",
-    "Violett", "Blaugr\xFCn", "Grau", "Silber", "Rot", "Hellgr\xFCn", "Gelb", "Blau",
-    "Magenta", "T\xFCrkis", "Wei\xDF" };
+static const char *cname[16] = { "Schwarz", "Dunkelrot", "Dunkelgr\xFCn", "Oliv\0", "Dunkelblau",
+    "Violett", "Blaugr\xFCn", "Grau", "Silber", "Rot", "Hellgr\xFCn", "Gelb\0\0", "Blau",
+    "Magenta", "T\xFCrkis", "Wei\xDF\0" };
 static const DWORD crgb[16] = { 0x000000L, 0x000080L, 0x008000L, 0x008080L, 0x800000L,
     0x800080L, 0x808000L, 0x808080L, 0xC0C0C0L, 0x0000FFL, 0x00FF00L, 0x00FFFFL, 0xFF0000L,
     0xFF00FFL, 0xFFFF00L, 0xFFFFFFL };

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/print.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Dokument"
+msgstr "Document"
+
+msgid " an \000\000"
+msgstr " on "
+
+msgid "Letter 8 1/2 x 11 Zoll"
+msgstr "Letter 8 1/2 x 11 in"
+
+msgid "Automatisch"
+msgstr "Automatic"
+
+msgid "Die Seitenangabe liegt nicht im gültigen Bereich."
+msgstr "The page range is not valid."
+
+msgid "Drucken"
+msgstr "Print"

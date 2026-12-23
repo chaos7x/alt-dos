@@ -1,0 +1,290 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/commdlg.c und gui/res/commdlg.rc, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Alle Dateien (*.*)"
+msgstr "All Files (*.*)"
+
+msgid "\nDatei nicht gefunden."
+msgstr "\nFile not found."
+
+msgid "Öffnen"
+msgstr "Open"
+
+msgid " ist schon vorhanden.\nErsetzen?"
+msgstr " already exists.\nReplace it?"
+
+msgid "Speichern unter"
+msgstr "Save As"
+
+msgid "Laufwerk nicht bereit."
+msgstr "Drive not ready."
+
+msgid "Laufwerke"
+msgstr "Drives"
+
+msgid "Standard"
+msgstr "Regular"
+
+msgid "Kursiv"
+msgstr "Italic"
+
+msgid "Fett"
+msgstr "Bold"
+
+msgid "Fett Kursiv"
+msgstr "Bold Italic"
+
+msgid "Schwarz"
+msgstr "Black"
+
+msgid "Dunkelrot"
+msgstr "Maroon"
+
+msgid "Dunkelgrün"
+msgstr "Green"
+
+msgid "Oliv\000"
+msgstr "Olive"
+
+msgid "Dunkelblau"
+msgstr "Navy"
+
+msgid "Violett"
+msgstr "Purple"
+
+msgid "Blaugrün"
+msgstr "Teal"
+
+msgid "Grau"
+msgstr "Gray"
+
+msgid "Silber"
+msgstr "Silver"
+
+msgid "Rot"
+msgstr "Red"
+
+msgid "Hellgrün"
+msgstr "Lime"
+
+msgid "Gelb\000\000"
+msgstr "Yellow"
+
+msgid "Blau"
+msgstr "Blue"
+
+msgid "Magenta"
+msgstr "Magenta"
+
+msgid "Türkis"
+msgstr "Aqua"
+
+msgid "Weiß\000"
+msgstr "White"
+
+msgid "Westlich"
+msgstr "Western"
+
+msgid "Datei&name:"
+msgstr "File &Name:"
+
+msgid "&Verzeichnisse:"
+msgstr "&Directories:"
+
+msgid "Datei&typ:"
+msgstr "File &Types:"
+
+msgid "&Laufwerke:"
+msgstr "Dri&ves:"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "&Schreibschutz"
+msgstr "&Read Only"
+
+msgid "Speichern"
+msgstr "Save"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "&Alles"
+msgstr "&All"
+
+msgid "&Anwenden"
+msgstr "&Apply"
+
+msgid "&Bis:"
+msgstr "&To:"
+
+msgid "&Von:"
+msgstr "&From:"
+
+msgid "&Blau:"
+msgstr "Bl&ue:"
+
+msgid "&Rot:"
+msgstr "&Red:"
+
+msgid "&Grün:"
+msgstr "&Green:"
+
+msgid "&Ton:"
+msgstr "Hu&e:"
+
+msgid "&Sätt:"
+msgstr "&Sat:"
+
+msgid "H&ell:"
+msgstr "&Lum:"
+
+msgid "&Farbe:"
+msgstr "&Color:"
+
+msgid "&Durchgestrichen"
+msgstr "Stri&keout"
+
+msgid "&Unterstrichen"
+msgstr "&Underline"
+
+msgid "&Einrichten..."
+msgstr "&Setup..."
+
+msgid "&Ersetzen"
+msgstr "&Replace"
+
+msgid "A&lles ersetzen"
+msgstr "Replace &All"
+
+msgid "Ersetzen &durch:"
+msgstr "Re&place with:"
+
+msgid "Ersetzen"
+msgstr "Replace"
+
+msgid "&Exemplare:"
+msgstr "&Copies:"
+
+msgid "Exemplare so&rtieren"
+msgstr "Collate Cop&ies"
+
+msgid "&Größe:"
+msgstr "&Size:"
+
+msgid "&Hochformat"
+msgstr "P&ortrait"
+
+msgid "&Querformat"
+msgstr "&Landscape"
+
+msgid "&Oben"
+msgstr "&Up"
+
+msgid "&Unten"
+msgstr "&Down"
+
+msgid "&Optionen..."
+msgstr "&Options..."
+
+msgid "&Seiten"
+msgstr "Pa&ges"
+
+msgid "&Standarddrucker"
+msgstr "&Default Printer"
+
+msgid "Standarddrucker"
+msgstr "Default Printer"
+
+msgid "&Weitersuchen"
+msgstr "&Find Next"
+
+msgid "&Zufuhr:"
+msgstr "Sou&rce:"
+
+msgid "Ausrichtung"
+msgstr "Orientation"
+
+msgid "Bestimmter &Drucker:"
+msgstr "Specific &Printer:"
+
+msgid "Darstellung"
+msgstr "Effects"
+
+msgid "Druck&qualität:"
+msgstr "Print &Quality:"
+
+msgid "Druckbereich"
+msgstr "Print Range"
+
+msgid "Drucken"
+msgstr "Print"
+
+msgid "Drucker"
+msgstr "Printer"
+
+msgid "Drucker:"
+msgstr "Printer:"
+
+msgid "Druckereinrichtung"
+msgstr "Print Setup"
+
+msgid "Farbe &hinzufügen"
+msgstr "&Add to Custom"
+
+msgid "Farbe"
+msgstr "Color"
+
+msgid "Farben &definieren >>"
+msgstr "&Define Colors >>"
+
+msgid "Gr&undfarben:"
+msgstr "&Basic Colors:"
+
+msgid "Selbs&t definierte Farben:"
+msgstr "&Custom Colors:"
+
+msgid "Groß-/Klein&schreibung"
+msgstr "Match &Case"
+
+msgid "Nu&r ganzes Wort suchen"
+msgstr "Match &Whole Word"
+
+msgid "S&uchen nach:"
+msgstr "Fi&nd What:"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Suchrichtung"
+msgstr "Direction"
+
+msgid "In Da&tei drucken"
+msgstr "Print to Fi&le"
+
+msgid "Mar&kierung"
+msgstr "S&election"
+
+msgid "Muster"
+msgstr "Sample"
+
+msgid "Papier"
+msgstr "Paper"
+
+msgid "Schrift&art:"
+msgstr "&Font:"
+
+msgid "Schrift&stil:"
+msgstr "Font St&yle:"
+
+msgid "Schriftart"
+msgstr "Font"
+
+msgid "Skr&ipt:"
+msgstr "Sc&ript:"
+
+msgid "[keiner]"
+msgstr "[none]"
+
+msgid "|Bas&is"
+msgstr "|S&olid"

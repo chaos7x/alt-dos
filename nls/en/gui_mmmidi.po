@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/mmmidi.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Das MIDI-Gerät ist noch beschäftigt."
+msgstr "The MIDI device is still busy."
+
+msgid "AT-DOS MIDI-Anschluss"
+msgstr "AT-DOS MIDI Port"
+
+msgid "AT-DOS FM-Synthese"
+msgstr "AT-DOS FM Synth"

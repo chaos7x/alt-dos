@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/mci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Klang (Wave)\000MIDI-Sequenzer\000CD-Audio\000Video (AVI)\000"
+msgstr "Sound (Wave)\000MIDI Sequencer\000CD Audio\000Video (AVI)\000"
+
+msgid "Ungültige Gerätekennung."
+msgstr "Invalid device ID."
+
+msgid "Unbekanntes Schlüsselwort."
+msgstr "Unknown keyword."
+
+msgid "Unbekannter Befehl."
+msgstr "Unknown command."
+
+msgid "Fehler im Gerät oder Treiber."
+msgstr "Device or driver error."
+
+msgid "Ungültiger Gerätename."
+msgstr "Invalid device name."
+
+msgid "Nicht genügend Arbeitsspeicher."
+msgstr "Not enough memory."
+
+msgid "Das Gerät ist bereits geöffnet."
+msgstr "The device is already open."
+
+msgid "Es fehlt ein Wert."
+msgstr "Missing value."
+
+msgid "Die Funktion wird nicht unterstützt."
+msgstr "The function is not supported."
+
+msgid "Die Datei wurde nicht gefunden."
+msgstr "File not found."
+
+msgid "Ungültige oder beschädigte Datei."
+msgstr "Invalid or damaged file."
+
+msgid "Die Dateierweiterung ist keinem Gerät zugeordnet."
+msgstr "No device is assigned to this file extension."
+
+msgid "Gerätetyp angeben."
+msgstr "Specify a device."
+
+msgid "Der Wert liegt außerhalb des Bereichs."
+msgstr "The value is out of range."
+
+msgid "Ungültiges Zeitformat."
+msgstr "Invalid time format."
+
+msgid "Der Gerätename fehlt."
+msgstr "Missing device name."
+
+msgid "Der Wave-Ausgang wird schon benutzt."
+msgstr "Wave output is already in use."
+
+msgid "Der MIDI-Ausgang wird schon benutzt."
+msgstr "MIDI output is already in use."
+
+msgid "Kein MIDI-Ausgang vorhanden."
+msgstr "No MIDI output available."
+
+msgid "Der Alias wird schon benutzt."
+msgstr "The alias is in use."
+
+msgid "Eine Zahl wurde erwartet."
+msgstr "A number was expected."
+
+msgid "Das Gerät ist nicht installiert."
+msgstr "The device is not installed."
+
+msgid "Unbekannter MCI-Fehler."
+msgstr "Unknown MCI error."
+
+msgid "Der Wave-Eingang wird schon benutzt."
+msgstr "Wave input is already in use."
+
+msgid "Die Datei wurde nicht gespeichert."
+msgstr "The file was not saved."
+
+msgid "Kein Wave-Eingang für dieses Format."
+msgstr "No wave input for this format."
+
+msgid "Für dieses Videoformat gibt es keinen Dekompressor."
+msgstr "There is no decompressor for this video format."

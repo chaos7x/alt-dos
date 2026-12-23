@@ -5,6 +5,8 @@
     nls.py bau BUILD SPRACHE PROGRAMM...    BUILD/nls/PROGRAMM.SPRACHE erzeugen
                                             (Sprachteil fuer mkfx.py --lang)
     nls.py offen BUILD SPRACHE PROGRAMM...  fehlende Texte als .po ausgeben
+    nls.py ne BUILD SPRACHE,... NAME        NE-Programm BUILD/NAME.exe (GUI.EXE):
+                                            Sprachteile an die Datei haengen
 
 Im Quelltext stehen die deutschen Texte. nls/SPRACHE/QUELLE.po (gettext-
 Format, UTF-8) ordnet ihnen die Uebersetzung zu, je Quelldatei eine Datei.
@@ -14,6 +16,10 @@ Laden ein (kernel/nls.c). Eine Uebersetzung darf deshalb nicht laenger
 sein als der deutsche Text (sonst Abbruch; im Quelltext mit "\\0" am Ende
 Platz schaffen). Texte ohne Eintrag bleiben deutsch und werden nur gezaehlt.
 msgstr gleich msgid heisst: geprueft, bleibt so.
+
+GUI.EXE (NE) hat viele Segmente und Texte in ANSI (Windows-1252): die Liste
+heisst dort {Segment, Stelle, Laenge, Bytes}, die Dateien nls/SPRACHE/
+gui_QUELLE.po, und eingesetzt wird beim Laden je Segment (kernel/neload.c).
 """
 import os
 import re
@@ -23,7 +29,7 @@ import sys
 TOK = re.compile(rb'/\*.*?\*/|//[^\n]*|\'(?:\\.|[^\'\\\n])*\'|"(?:\\.|[^"\\])*"'
                  rb'|\s+|[A-Za-z_]\w*|.', re.S)
 ESC = {'n': 10, 'r': 13, 't': 9, 'a': 7, 'b': 8, 'f': 12, 'v': 11}
-CP = 'cp437'
+CP = 'cp437'            # Zeichensatz der Texte; gui_*.po: cp1252
 
 
 def c_dec(s):
@@ -76,7 +82,7 @@ def is_text(s):
 # ---- .po -------------------------------------------------------------------
 # CP437-Steuerzeichen (Kaesten, Pfeile unter 20h) stehen als \xNN in der .po
 
-def po_enc(b):
+def po_enc(b, cp=CP):
     o = ''
     for c in b:
         ch = chr(c)
@@ -85,25 +91,29 @@ def po_enc(b):
         elif ch in '"\\':
             o += '\\' + ch
         else:
-            o += bytes([c]).decode(CP)
+            try:
+                o += bytes([c]).decode(cp)
+            except UnicodeDecodeError:          # CP437 in GUI.EXE (Konsole)
+                o += '\\%03o' % c
     return o
 
 
-def po_str(b):
-    e = po_enc(b)
+def po_str(b, cp=CP):
+    e = po_enc(b, cp)
     if len(e) < 70 or '\\n' not in e[:-2]:
         return '"%s"' % e
     parts = re.findall(r'.*?\\n|.+$', e)
     return '""\n' + '\n'.join('"%s"' % p for p in parts)
 
 
-def po_dec(s):
-    return c_dec(s.encode(CP))
+def po_dec(s, cp=CP):
+    return c_dec(s.encode(cp))
 
 
 def po_read(path):
     """.po -> {deutsch: uebersetzt}"""
     d, key, val, where = {}, None, None, None
+    cp = 'cp1252' if os.path.basename(path).startswith('gui_') else CP
 
     def flush():
         if key and val:
@@ -113,9 +123,9 @@ def po_read(path):
         m = re.match(r'(msgid|msgstr)?\s*"(.*)"$', l)
         if m:
             try:
-                b = po_dec(m[2])
+                b = po_dec(m[2], cp)
             except UnicodeEncodeError as e:
-                sys.exit('%s:%d: Zeichen nicht in CP437: %s' % (path, no, e))
+                sys.exit('%s:%d: Zeichen nicht in %s: %s' % (path, no, cp, e))
             if m[1] == 'msgid':
                 flush()
                 key, val, where = b, b'', 'id'
@@ -266,7 +276,115 @@ def program(build, lang, t):
     return ent, missing, bad
 
 
+# ---- GUI.EXE (NE) --------------------------------------------------------------
+
+NL_SIG, NL_POS = b'NL', 0x34    # MZ-Kopf: "NL", Anzahl, Dateiposition der Liste
+
+
+def ne_segs(d):
+    """NE-Datei -> [(Dateiposition, Laenge)] je Segment"""
+    ne = struct.unpack_from('<I', d, 0x3C)[0]
+    if d[ne:ne + 2] != b'NE':
+        sys.exit('nls.py: keine NE-Datei')
+    n, tab, al = (struct.unpack_from('<H', d, ne + o)[0] for o in (0x1C, 0x22, 0x32))
+    out = []
+    for i in range(n):
+        s, l = struct.unpack_from('<HH', d, ne + tab + 8 * i)
+        out.append((s << al, (l or 65536) if s else 0))
+    return out
+
+
+def ne_const(mapfile):
+    """Bereiche mit Daten (CONST und ferne Daten): {Segment: [(von, bis)]}"""
+    out = {}
+    for l in open(mapfile, errors='replace'):
+        m = re.match(r'(\S+)\s+(\S+)\s+(\S+)\s+([0-9a-f]{4}):([0-9a-f]{4})\s+([0-9a-f]{8})\s*$', l)
+        if m and (m[1] == 'CONST' or m[2] == 'FAR_DATA'):
+            a = int(m[5], 16)
+            out.setdefault(int(m[4], 16), []).append((a, a + int(m[6], 16)))
+    return out
+
+
+def ne_lang(build, name, lang, img, segs):
+    """Liste einer Sprache; jeder Text der .po muss im Programm stehen"""
+    data, used = ne_const('%s/%s.map' % (build, name)), [bytearray(len(s) + 1) for s in segs]
+    pre = 'nls/%s/%s_' % (lang.lower(), name)
+    ent, bad, trans, src = [], [], {}, {}
+
+    def put(old, new, end, who, opt=0):
+        hit = 0
+        for k, s in enumerate(segs):
+            i = s.find(old + end)
+            while i >= 0:
+                kon = any(a <= i < b for a, b in data.get(k + 1, ()))
+                rest = i > 0 and 32 <= s[i - 1] < 127   # Ende eines laengeren Textes
+                if not any(used[k][i:i + len(old)]) and not (rest and end) and (
+                        len(old) >= 6 or kon and (i == 0 or s[i - 1] == 0 or old[0] < 32)):
+                    used[k][i:i + len(old) + len(end)] = b'\1' * (len(old) + len(end))
+                    hit += 1
+                    if new != old:
+                        ent.append((k + 1, i, new + end))
+                i = s.find(old + end, i + 1)
+        if not hit and not opt:
+            bad.append('%s: nicht im Programm: %s' % (who, po_enc(old[:60], 'cp1252')))
+    for f in sorted(os.listdir(os.path.dirname(pre))):
+        if not f.startswith(name + '_'):
+            continue
+        p = os.path.join(os.path.dirname(pre), f)
+        for a, b in po_read(p).items():
+            if trans.setdefault(a, b) != b:
+                bad.append('%s: zwei Uebersetzungen: %s' % (p, po_enc(a, 'cp1252')))
+            src.setdefault(a, p)
+    # Dialogvorlagen als Ganzes: ein kuerzerer Text verschiebt alles dahinter
+    rc, inrc = '%s/res/commdlg.rc' % name, set()
+    if os.path.exists(rc):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import rc2dlg
+
+        def tr(s):
+            b = s.encode('cp1252')
+            if b not in trans and is_text(b.replace(b'&', b'')):
+                bad.append('%s: ohne Uebersetzung: %s' % (rc, s))
+            inrc.add(b)
+            return trans.get(b, b).decode('cp1252')
+        for (n, a), (_, b) in zip(rc2dlg.dialogs(rc), rc2dlg.dialogs(rc, tr)):
+            if len(b) > len(a):
+                bad.append('%s: %s zu lang (%d statt %d)' % (rc, n, len(b), len(a)))
+            put(bytes(a), bytes(b), b'', rc)
+    for a in sorted(trans, key=len, reverse=True):
+        if len(trans[a]) <= len(a):
+            put(a, trans[a], b'\0', src[a], a in inrc)
+        elif a not in inrc:
+            bad.append('%s: %d statt %d Zeichen: %s' % (src[a], len(trans[a]), len(a), po_enc(a, 'cp1252')))
+    if bad:
+        sys.exit('nls.py: %s\n  ' % name + '\n  '.join(bad))
+    ent.sort()
+    return b''.join(struct.pack('<HHH', k, o, len(t)) + t for k, o, t in ent) + b'\0\0', len(ent)
+
+
+def ne_add(build, langs, name):
+    """Sprachteile anhaengen: {Kuerzel, Laenge, Dateiposition} je Sprache"""
+    f = '%s/%s.exe' % (build, name)
+    d = bytearray(open(f, 'rb').read())
+    if any(d[NL_POS:NL_POS + 8]):
+        sys.exit('nls.py: %s: Sprachteil schon da oder Platz im Kopf belegt' % f)
+    segs = [bytes(d[p:p + l]) for p, l in ne_segs(d)]
+    parts = [(l,) + ne_lang(build, name, l, d, segs) for l in langs]
+    d += bytes(-len(d) % 16)
+    pos = len(d) + 8 * len(parts)
+    struct.pack_into('<2sHI', d, NL_POS, NL_SIG, len(parts), len(d))
+    for l, p, n in parts:
+        d += struct.pack('<2sHI', l.upper().encode(), len(p), pos)
+        pos += len(p)
+        print('  %s: %s, %d Stellen, %d Byte' % (l, name.upper(), n, len(p)))
+    for l, p, n in parts:
+        d += p
+    open(f, 'wb').write(d)
+
+
 def main():
+    if len(sys.argv) == 5 and sys.argv[1] == 'ne':
+        return ne_add(sys.argv[2], sys.argv[3].split(','), sys.argv[4])
     if len(sys.argv) < 5 or sys.argv[1] not in ('bau', 'offen'):
         sys.exit(__doc__)
     cmd, build, lang, progs = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]

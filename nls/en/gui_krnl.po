@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/krnl.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Laufwerk ?: ist nicht bereit."
+msgstr "Error on ?: disk not ready."
+
+msgid "Fehler"
+msgstr "Error"
+
+msgid "%s hat eine Schutzverletzung verursacht (Ausnahme %d bei %04X:%04X, Fehlercode %04X) und wurde beendet."
+msgstr "%s caused a protection fault (exception %d at %04X:%04X, error code %04X) and was terminated."
+
+msgid "GUI: Ausnahme %d bei %04X:%04X (Fehlercode %04X, Task %d, Thread %d)"
+msgstr "GUI: exception %d at %04X:%04X (error code %04X, task %d, thread %d)"
+
+msgid "Oberfläche"
+msgstr "GUI"

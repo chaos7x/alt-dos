@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/ddeprog.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Gruppe "
+msgstr "Group "
+
+msgid "Hauptgruppe|10|10|430|220|0"
+msgstr "Main|10|10|430|220|0"
+
+msgid "Dateien|WINFILE.EXE||0"
+msgstr "Files|WINFILE.EXE||0"
+
+msgid "Notizen|NOTEPAD.EXE||0"
+msgstr "Notepad|NOTEPAD.EXE||0"
+
+msgid "Befehlszeile|CMD.EXE|PROGMAN.EXE|3"
+msgstr "Command Line|CMD.EXE|PROGMAN.EXE|3"
+
+msgid "DOS-Box|COMMAND.COM|PROGMAN.EXE|4"
+msgstr "DOS Box|COMMAND.COM|PROGMAN.EXE|4"
+
+msgid "Systeminfo|SYSINFO.EXE||0"
+msgstr "SystemInfo|SYSINFO.EXE||0"
+
+msgid "Systemsteuerung|CONTROL.EXE||0"
+msgstr "Control Panel|CONTROL.EXE||0"
+
+msgid "Druck-Manager|DRUCKMAN.EXE||0"
+msgstr "Print Manager|DRUCKMAN.EXE||0"
+
+msgid "Zubehör|60|160|360|160|0\000\000\000\000"
+msgstr "Accessories|60|160|360|160|0"
+
+msgid "Uhr|CLOCK.EXE||0\000\000"
+msgstr "Clock|CLOCK.EXE||0"
+
+msgid "Rechner|CALC.EXE||0\000\000\000"
+msgstr "Calculator|CALC.EXE||0"
+
+msgid "Klangrecorder|KLANGREC.EXE||0\000"
+msgstr "Sound Recorder|KLANGREC.EXE||0"
+
+msgid "CD-Spieler|CDSPIEL.EXE||0"
+msgstr "CD Player|CDSPIEL.EXE||0"
+
+msgid "Medienwiedergabe|MEDIA.EXE||0"
+msgstr "Media Player|MEDIA.EXE||0"
+
+msgid "Programme"
+msgstr "Programme"
+
+msgid "Gruppen"
+msgstr "Gruppen"

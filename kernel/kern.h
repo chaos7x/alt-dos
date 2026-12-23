@@ -559,6 +559,8 @@ void __far v86_copy(int t, unsigned long lin, unsigned sel, unsigned off, unsign
 void __far v86_xfer(int t, unsigned long lin, unsigned sel, unsigned off, unsigned n, int rd);
 void __far v86_destroy(int t);
 unsigned __far v86_exc(struct v86_frame *f);           /* 0 = erledigt  */
+void __far nls_ne(unsigned seg, unsigned long size, unsigned p, unsigned end);
+unsigned __far nls_lang(void);
 unsigned __far nls_patch(unsigned res_off, unsigned fsize,  /* nls.c (KTEXT5) */
                          unsigned image_off, unsigned image_size);
 unsigned __far joy_fapi(unsigned usel, unsigned off);  /* v86.c, Gameport */

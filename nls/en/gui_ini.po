@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/ini.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "WIN.INI\000sounds\000SystemDefault\000glocke.wav,Standard\000SystemExclamation\000hinweis.wav,Hinweis\000SystemStart\000atstart.wav,Oberfläche starten\000SystemExit\000atende.wav,Oberfläche beenden\000SystemHand\000stopp.wav,Kritischer Abbruch\000SystemQuestion\000frage.wav,Frage\000SystemAsterisk\000stern.wav,Sternchen\000\000"
+msgstr "WIN.INI\000sounds\000SystemDefault\000glocke.wav,Default\000SystemExclamation\000hinweis.wav,Exclamation\000SystemStart\000atstart.wav,Start GUI\000SystemExit\000atende.wav,Exit GUI\000SystemHand\000stopp.wav,Critical Stop\000SystemQuestion\000frage.wav,Question\000SystemAsterisk\000stern.wav,Asterisk\000\000"

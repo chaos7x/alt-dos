@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/mmsystem.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Kein Fehler."
+msgstr "No error."
+
+msgid "Unbekannter Fehler."
+msgstr "Unknown error."
+
+msgid "Ungültige Gerätekennung."
+msgstr "Invalid device ID."
+
+msgid "Treiber nicht aktiviert."
+msgstr "Driver not enabled."
+
+msgid "Gerät ist bereits belegt."
+msgstr "Device already in use."
+
+msgid "Ungültige Zugriffsnummer."
+msgstr "Invalid handle."
+
+msgid "Kein Treiber installiert."
+msgstr "No driver installed."
+
+msgid "Nicht genügend Arbeitsspeicher."
+msgstr "Not enough memory."
+
+msgid "Funktion wird nicht unterstützt."
+msgstr "Function not supported."
+
+msgid "Fehlernummer außerhalb des Bereichs."
+msgstr "Error number out of range."
+
+msgid "Ungültiges Flag."
+msgstr "Invalid flag."
+
+msgid "Ungültiger Parameter."
+msgstr "Invalid parameter."
+
+msgid "Das Format wird nicht unterstützt."
+msgstr "The format is not supported."
+
+msgid "Es wird noch abgespielt."
+msgstr "Still playing."
+
+msgid "Der Puffer ist nicht vorbereitet."
+msgstr "The buffer is not prepared."
+
+msgid "AT-DOS Aufnahme (FAPI)"
+msgstr "AT-DOS Record (FAPI)"

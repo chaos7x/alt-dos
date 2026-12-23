@@ -162,7 +162,7 @@ struct nectx {
     unsigned char   h[64];              /* NE-Kopf                        */
     unsigned long   neoff;
     pg_t            tu;                 /* Tabellen ab dem NE-Kopf        */
-    unsigned        tn, tlen;
+    unsigned        tn, tlen, nlen;     /* nlen: Sprachteil hinter tlen   */
     unsigned char   mod[NEMODS];        /* Modulverweis -> Platz          */
     char            path[128];          /* Pfad dieser Stufe              */
 };
@@ -174,6 +174,7 @@ static unsigned char rb[256];           /* Relokationen (32 je Stueck)    */
 static char np[IFS_PATHLEN];
 
 #define H16(c, o) ((c)->h[o] | ((unsigned)(c)->h[(o) + 1] << 8))
+#define NL_POS     0x34                 /* MZ-Kopf: "NL", Anzahl, Position */
 #define NE_ENTTAB  0x04
 #define NE_CBENT   0x06
 #define NE_FLAGS   0x0C
@@ -775,7 +776,7 @@ static int reloc(struct nectx *c, int m, unsigned k, unsigned long rpos)
 static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
 {
     struct nectx *c;
-    unsigned long fo, sz;
+    unsigned long fo, sz, npos = 0;
     unsigned k, ns, al, fl, len, mn, i, tlen, auto_s, nmod, exe_ss;
     int err = EXEC_ERR_FORMAT, r;
     if (nd + 1 >= NEDEPTH)
@@ -801,6 +802,22 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         goto out;
     c->neoff = c->h[0x3C] | ((unsigned long)c->h[0x3D] << 8) |
                ((unsigned long)c->h[0x3E] << 16) | ((unsigned long)c->h[0x3F] << 24);
+    /* uebersetzte Texte (tools/nls.py ne): Liste der Sprache LANG= suchen */
+    c->nlen = 0;
+    i = nls_lang();
+    if (i && c->h[NL_POS] == 'N' && c->h[NL_POS + 1] == 'L') {
+        k = H16(c, NL_POS + 2);
+        npos = H16(c, NL_POS + 4) | ((unsigned long)H16(c, NL_POS + 6) << 16);
+        for (; k; k--, npos += 8) {
+            if (nread(&c->f, npos, KDATA, (unsigned)c->h, 8))
+                break;
+            if (H16(c, 0) == i) {
+                c->nlen = H16(c, 2);
+                npos = H16(c, 4) | ((unsigned long)H16(c, 6) << 16);
+                break;
+            }
+        }
+    }
     if (nread(&c->f, c->neoff, KDATA, (unsigned)c->h, 64) || c->h[0] != 'N' || c->h[1] != 'E')
         goto out;
     fl = H16(c, NE_FLAGS);
@@ -822,7 +839,9 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
     if (tlen < H16(c, NE_IMPTAB) || tlen > 0xF000U)
         goto out;
     c->tlen = tlen;
-    c->tn = PAGES(tlen);
+    if (c->nlen > 0xF000U - tlen)
+        c->nlen = 0;
+    c->tn = PAGES(tlen + c->nlen);
     c->tu = kf_mem_get(c->tn);
     if (!c->tu) {
         err = EXEC_ERR_NOMEM;
@@ -831,6 +850,8 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
     tmap(c);
     if (nread(&c->f, c->neoff, SCRATCH, 0, tlen))
         goto out;
+    if (c->nlen && nread(&c->f, npos, SCRATCH, tlen, c->nlen))
+        c->nlen = 0;                            /* dann eben deutsch      */
 
     /* 1. importierte Module (laden ueberschreibt SCRATCH: danach tmap) */
     for (i = 0; i < nmod; i++) {
@@ -905,6 +926,10 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
                     goto out;
             } else if (nread(&c->f, fo, SCRATCH2, 0, (unsigned)dl))
                 goto out;
+        }
+        if (fo && c->nlen) {
+            tmap(c);
+            nls_ne(k + 1, sz, tlen, tlen + c->nlen);
         }
         /* 3. Relokationen gleich je Segment (sie brauchen von anderen
            Segmenten nur die Selektoren), danach in den Programmbereich:

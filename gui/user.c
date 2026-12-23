@@ -5913,7 +5913,7 @@ static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
     return DefWindowProc(h, m, wp, lp);
 }
 
-static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "&Wiederholen", "&Ignorieren", "&Ja", "&Nein" };
+static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "&Wiederholen", "&Ignorieren", "&Ja\0", "&Nein" };
 
 /* Zeilen wie Windows an Wortgrenzen umbrechen, damit das Fenster auf
    den Bildschirm passt (Write meldet einen Satz ueber 90 Zeichen) */

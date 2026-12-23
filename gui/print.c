@@ -1230,7 +1230,7 @@ static void prn_text(LPSTR b, short dev)
     else
         dev_port(dev, q);
     fstrcpy(b, pdv[dev].name);
-    fstrcat_(b, " an ");
+    fstrcat_(b, " an \0\0");
     fstrcat_(b, q);
 }
 

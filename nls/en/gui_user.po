@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/user.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Wiederherstellen"
+msgstr "&Restore"
+
+msgid "&Verschieben"
+msgstr "&Move"
+
+msgid "&Größe ändern"
+msgstr "&Size"
+
+msgid "Mi&nimieren"
+msgstr "Mi&nimize"
+
+msgid "Ma&ximieren"
+msgstr "Ma&ximize"
+
+msgid "S&chließen\tStrg+F4"
+msgstr "&Close\tCtrl+F4"
+
+msgid "S&chließen\tAlt+F4"
+msgstr "&Close\tAlt+F4"
+
+msgid "&Nächstes\tStrg+F6"
+msgstr "Nex&t\tCtrl+F6"
+
+msgid "&Wechseln zu...\tStrg+Esc"
+msgstr "S&witch To...\tCtrl+Esc"
+
+msgid "wijn"
+msgstr "riyn"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "Abbruch"
+msgstr "Abort"
+
+msgid "&Wiederholen"
+msgstr "&Retry"
+
+msgid "&Ignorieren"
+msgstr "&Ignore"
+
+msgid "&Ja\000"
+msgstr "&Yes"
+
+msgid "&Nein"
+msgstr "&No"
+
+msgid "Fehler"
+msgstr "Error"

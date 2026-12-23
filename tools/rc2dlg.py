@@ -106,7 +106,7 @@ def unq(s):
     return s[1:-1]
 
 
-def dialog(name, head, body):
+def dialog(name, head, body, tr=lambda s: s):
     x, y, cx, cy = [num(v) for v in head]
     st, cap, font, items = 0, '', None, []
     lines = []
@@ -124,7 +124,7 @@ def dialog(name, head, body):
         if kw == 'STYLE':
             st = style(rest)
         elif kw == 'CAPTION':
-            cap = unq(rest.strip())
+            cap = tr(unq(rest.strip()))
         elif kw == 'FONT':
             f = toks(rest)
             font = (num(f[0]), unq(f[1]))
@@ -132,13 +132,13 @@ def dialog(name, head, body):
             continue
         elif kw == 'CONTROL':
             f = toks(rest)
-            txt, iid, cls = unq(f[0]), num(f[1]), unq(f[2])
+            txt, iid, cls = tr(unq(f[0])), num(f[1]), unq(f[2])
             s = style(f[3], SYM['WS_CHILD'] | SYM['WS_VISIBLE'])
             items.append((txt, iid, cls, s, [num(v) for v in f[4:8]]))
         elif kw in STMT:
             cls, base, hastxt = STMT[kw]
             f = toks(rest)
-            txt = unq(f.pop(0)) if hastxt else ''
+            txt = tr(unq(f.pop(0))) if hastxt else ''
             iid = num(f[0])
             pos = [num(v) for v in f[1:5]]
             s = style(f[5] if len(f) > 5 else '', base | SYM['WS_CHILD'] | SYM['WS_VISIBLE'])
@@ -165,17 +165,23 @@ def dialog(name, head, body):
     return b
 
 
-def main():
-    src = open(sys.argv[1], encoding='utf-8').read()
+def dialogs(path, tr=lambda s: s):
+    """[(Name, Bytes)]; tr uebersetzt die Texte (tools/nls.py)"""
+    src = open(path, encoding='utf-8').read()
     src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+    return [(m.group(1), dialog(m.group(1), m.group(2).split(','), m.group(3).split('\n'), tr))
+            for m in re.finditer(r'^(\w+)\s+DIALOG\s+([^\n]*)\n(.*?)^\}', src, re.S | re.M)]
+
+
+def main():
     out = ['/* erzeugt von tools/rc2dlg.py aus %s - nicht von Hand aendern */' % sys.argv[1]]
-    for m in re.finditer(r'^(\w+)\s+DIALOG\s+([^\n]*)\n(.*?)^\}', src, re.S | re.M):
-        b = dialog(m.group(1), m.group(2).split(','), m.group(3).split('\n'))
-        out.append('const unsigned char __far dlg_%s[%d] = {' % (m.group(1), len(b)))
+    for name, b in dialogs(sys.argv[1]):
+        out.append('const unsigned char __far dlg_%s[%d] = {' % (name, len(b)))
         for i in range(0, len(b), 16):
             out.append('  ' + ','.join('%d' % c for c in b[i:i + 16]) + ',')
         out.append('};')
     open(sys.argv[2], 'w').write('\n'.join(out) + '\n')
 
 
-main()
+if __name__ == '__main__':
+    main()

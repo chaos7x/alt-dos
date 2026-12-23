@@ -645,6 +645,8 @@ for f in pcl ps; do
         exit 1
     fi
 done
+# Uebersetzte Texte der Oberflaeche selbst (nls/*/gui_*.po, docs/MEHRSPRACHIG.md)
+python3 tools/nls.py ne $B $(ls nls | paste -sd,) gui || exit 1
 # gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
 if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
     echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"

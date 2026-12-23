@@ -35,6 +35,30 @@ static unsigned lang_get(void)
     return 0;
 }
 
+unsigned __far nls_lang(void)
+{
+    return lang_get();
+}
+
+/* NE-Programm (GUI.EXE, neload.c ne_do): Texte des Segments `seg` (1..,
+   Inhalt im Fenster SCRATCH2, size Byte) einsetzen. Die Liste liegt im
+   Fenster SCRATCH bei p..end: {Segment, Stelle, Laenge, Bytes}, Ende mit
+   Segment 0 (tools/nls.py ne_lang) */
+void __far nls_ne(unsigned seg, unsigned long size, unsigned p, unsigned end)
+{
+    while (end - p > 6) {
+        unsigned s = *(unsigned __far *)MK_FP(SCRATCH, p);
+        unsigned off = *(unsigned __far *)MK_FP(SCRATCH, p + 2);
+        unsigned len = *(unsigned __far *)MK_FP(SCRATCH, p + 4);
+        p += 6;
+        if (!s || len > end - p || s > seg)
+            return;                     /* nach Segmenten geordnet       */
+        if (s == seg && (unsigned long)off + len <= size)
+            far_copy(SCRATCH2, off, SCRATCH, p, len);
+        p += len;
+    }
+}
+
 /* Texte einsetzen; alle Werte aus der Datei gegen fsize bzw. image_size
    geprueft, damit eine kaputte Datei nur sich selbst schadet.
    -> Sprachkuerzel oder 0 (nichts ersetzt) */

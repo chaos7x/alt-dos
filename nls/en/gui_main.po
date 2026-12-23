@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/main.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"GUI [Programm.EXE [Argumente]]\r\n"
+"Startet ein Windows-3.x-Programm in der Oberflaeche. Ohne Angabe\r\n"
+"die Shell aus SYSTEM.INI im Windows-Verzeichnis ([boot] shell=,\r\n"
+"Vorgabe PROGMAN.EXE, die eigene Shell aus X:\\DOS).\r\n"
+"GUI /REG Datei.REG  traegt eine .REG-Datei in die\r\n"
+"Registrierungsdatenbank ein (wie REGEDIT /S).\r\n"
+msgstr ""
+"GUI [program.EXE [arguments]]\r\n"
+"Runs a Windows 3.x program in the GUI. Without a program it starts\r\n"
+"the shell from SYSTEM.INI in the Windows directory ([boot] shell=,\r\n"
+"default PROGMAN.EXE, the built-in shell from X:\\DOS).\r\n"
+"GUI /REG file.REG  imports a .REG file into the registry\r\n"
+"(like REGEDIT /S).\r\n"
+
+msgid "GUI: .REG-Datei nicht lesbar oder kein Speicher\r\n"
+msgstr "GUI: cannot read .REG file or out of memory\r\n"
+
+msgid "Registrierungsdatenbank aktualisiert\r\n"
+msgstr "Registry updated\r\n"
+
+msgid "GUI: zu wenig Speicher f\201r die Grafik\r\n"
+msgstr "GUI: not enough memory for graphics\r\n"
+
+msgid ""
+"GUI: zu wenig Arbeitsspeicher f\201r die Shell. Abhilfe: Auslagerungsdatei\r\n"
+"(SWAPPATH= in CONFIG.SYS), siehe GUI.LOG\r\n"
+msgstr ""
+"GUI: not enough memory for the shell. Remedy: a swap file\r\n"
+"(SWAPPATH= in CONFIG.SYS), see GUI.LOG\r\n"
+
+msgid "GUI: Programm nicht geladen (siehe GUI.LOG)\r\n"
+msgstr "GUI: program not loaded (see GUI.LOG)\r\n"
+
+msgid "Anwendungsfehler"
+msgstr "Program Error"
+
+msgid "Oberfläche"
+msgstr "GUI"
+
+msgid ""
+"Zu wenig Arbeitsspeicher für die eingestellte Auflösung. Die Oberfläche läuft daher mit 640 x 480 Punkten und 16 Farben.\n"
+"\n"
+"Mehr Platz schafft eine Auslagerungsdatei (SWAPPATH= in CONFIG.SYS)."
+msgstr ""
+"Not enough memory for the selected resolution. The GUI therefore runs at 640 x 480 pixels with 16 colors.\n"
+"\n"
+"A swap file (SWAPPATH= in CONFIG.SYS) provides more room."

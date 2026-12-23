@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/user2.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\016Rücktaste"
+msgstr "\016Backspace"
+
+msgid "\017Tab"
+msgstr "\017Tab"
+
+msgid "\034Eingabe"
+msgstr "\034Enter"
+
+msgid "*Umschalt"
+msgstr "*Shift"
+
+msgid "\035Strg"
+msgstr "\035Ctrl"
+
+msgid "9Leertaste"
+msgstr "9Space"
+
+msgid "IBild auf"
+msgstr "IPage Up"
+
+msgid "QBild ab\000\000"
+msgstr "QPage Down"
+
+msgid "OEnde"
+msgstr "OEnd"
+
+msgid "GPos1"
+msgstr "GHome"
+
+msgid "KNach links"
+msgstr "KLeft"
+
+msgid "HNach oben"
+msgstr "HUp"
+
+msgid "MNach rechts"
+msgstr "MRight"
+
+msgid "PNach unten"
+msgstr "PDown"
+
+msgid "REinfg\000"
+msgstr "RInsert"
+
+msgid "SEntf\000\000"
+msgstr "SDelete"

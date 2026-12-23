@@ -86,7 +86,7 @@ auch im Codesegment Texte stehen dürfen.
 | 1 | Mechanik; CMD, DOS-Befehle, FDISK, FORMAT, CHKDSK für FAT | 23.12.2026, QEMU |
 | 2 | übrige Textprogramme: CHKDSK/CONVERT für die anderen Dateisysteme, EDIT, FM, LESS, MSD, Packer, Textwerkzeuge, Netz, SSH, Domäne, SETUP | 23.12.2026, QEMU |
 | 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | 23.12.2026, QEMU |
-| 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü) | offen |
+| 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü, Klang- und MCI-Meldungen) | 23.12.2026, QEMU |
 | 5 | Kernel (Startmeldungen, Statuszeile, Panik), Treiber, CONFIG.SYS-Texte | offen |
 
 Die Prüfprogramme in `\DEMO` bleiben deutsch. Gebundene Programme zeigen
@@ -102,15 +102,42 @@ UNDELETE, DEFRAG, PS, FREE, DF; EDIT, MSD, FM und NET auch deutsch. Von
 den Netz- und Domänenprogrammen nur die Meldungen ohne Netz. Stufe 3:
 alle Programme der Oberfläche englisch angesehen (Menüs, Bereiche der
 Systemsteuerung), die wichtigsten auch deutsch; SETUP von der CD deutsch
-und englisch neu, deutsch über eine englische Installation.
+und englisch neu, deutsch über eine englische Installation. Stufe 4:
+Systemmenü, Meldungsfenster, alle Standarddialoge (Öffnen, Speichern
+unter, Drucken, Druckereinrichtung, Farbe, Schriftart, Suchen, Ersetzen),
+auch mit 2 MB; Öffnen, Speichern und Meldungsfenster auch deutsch.
 
 SETUP startet sich nach der Wahl von Englisch selbst neu
 (`EXEC_REPLACE`), weil der Kernel die Texte nur beim Laden einsetzt.
-Knöpfe von Meldungsfenstern (Ja/Nein), Datei-Dialoge und das Systemmenü
-kommen aus GUI.EXE und bleiben bis Stufe 4 deutsch. Die Gruppen des
+Die Gruppen des
 Programm-Managers bekommen ihren Namen beim ersten Start und behalten ihn
 danach (sie stehen in der INI-Datei); die Autostart-Gruppe findet er unter
 beiden Namen.
+
+## GUI.EXE (Stufe 4)
+
+GUI.EXE ist ein NE-Programm mit 16 Segmenten; `mkfx` und `FXR_LANG`
+greifen dort nicht. Stattdessen:
+
+- Übersetzungen in `nls/en/gui_QUELLE.po`, Texte in ANSI (Windows-1252).
+  `gui_commdlg.po` gilt auch für die Dialogvorlagen `gui/res/commdlg.rc`:
+  sie werden als Ganzes ausgetauscht (ein kürzerer Text verschiebt alles
+  dahinter), nur die ganze Vorlage darf nicht länger werden.
+- `tools/nls.py ne` hängt nach dem Linken je Sprache eine Liste {Segment,
+  Stelle, Länge, Bytes} an die Datei; ihre Position steht im MZ-Kopf bei
+  34h (`"NL"`, Anzahl, Position).
+- `ne_do` (`kernel/neload.c`) liest die Liste der Sprache aus `LANG=` in
+  den Zwischenpuffer der Tabellen und setzt die Texte je Segment ein
+  (`nls_ne`), bevor es in den Programmbereich wandert. Nach dem Laden ist
+  der Puffer wieder frei; Englisch kostet 7,6 KB in der Datei und keinen
+  Speicher im laufenden Programm.
+- Steht ein Eintrag der .po nicht (mehr) im Programm, bricht der Bau ab.
+  Texte, die nur im Zweig für `5.x` stehen (`#else` von `CPU386`), gehören
+  daher in die .po von `5.x`.
+- Bleiben deutsch: GUI.LOG, Druckernamen (Schlüssel in WIN.INI),
+  Länderangaben in `[intl]` (Land ist nicht Sprache).
+- `krnl.c` setzt in „Laufwerk ?: …“ den Buchstaben an Stelle 9 ein; das
+  `?` muss in jeder Übersetzung dort stehen.
 
 ## Setup-Disketten
 
