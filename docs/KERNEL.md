@@ -157,6 +157,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   RTL8139 mit WGET, DOS-Box, GUI mit Auslagerung, Last mit BUSY, EDIT,
   LESS, `C:\PROC`, ohne PROCFS) und 86Box (386DX/40 4 MB mit AHA-154xC,
   P3B-F).
+  Fund über INTERRUPTS: `bc_wb` (Cache-Rückschreiben) schickte beim Start
+  jeden Sektor einzeln, die 8-MB-Auslagerungsdatei entstand so in 16.384
+  Aufträgen. Kann der Treiber mehrere Sektoren (`DRV_CNT_WMULTI`), gehen
+  benachbarte eines 2-KB-Blocks jetzt zusammen (4.126 Aufträge; 386DX/40
+  mit AHA-154xC in 86Box: 15.436 -> 4.254 Interrupts, Start etwa 2,5 s
+  kürzer); nach einem Fehler wieder einzeln. Mit eigener Ablage des Tasks (`WBUF`, 512
+  Byte) bleibt es beim einzelnen Sektor.
   Ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
   knapp): `SET PROCFS=C:\PROC` legt PROCFS auf den verdeckten Platz
   `VOL_HID` hinter Z: (ifs.h: `NVOL` = `NDRIVE` + 1; `vol[]`,

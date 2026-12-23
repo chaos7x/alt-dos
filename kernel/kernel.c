@@ -5889,14 +5889,17 @@ static int bc_writeback(int dev);
    die Kernelsperre abgeben; das Geaendert-Bit wird vorher geloescht - wer
    waehrenddessen in den Block schreibt, setzt es neu, und es wird spaeter
    geschrieben. Ohne eigene Ablage direkt aus dem Cache-Fenster (bc_wsel ist
-   gemeinsam, also mit Sperre). */
+   gemeinsam, also mit Sperre) - dort benachbarte Sektoren in einem Auftrag,
+   wenn der Treiber es kann (used & 4 = DRV_CNT_WMULTI; seit 23.12.2026,
+   die Auslagerungsdatei von 8 MB entstand vorher in 16.384 Auftraegen). Bei
+   einem Fehler der zweite Versuch wieder Sektor fuer Sektor. */
 static void bc_wb(unsigned i)
 {
     struct bce __far *e = BCE(i);
     int dev = e->dev, own = current >= 0 && ctx_room(current);
     struct blkdev *b = &blk[dev];
     struct drv_req *r = DRQB(dev);
-    unsigned s, tries, bit;
+    unsigned s, tries, bit, n;
 
     e->ref |= 0x80;
     drv_lock(DLB(dev));
@@ -5905,6 +5908,7 @@ static void bc_wb(unsigned i)
         if (!(e->dirty & bit))
             continue;
         e->dirty &= ~bit;
+        n = 1;
         for (tries = 0; tries < 2; tries++) {
             bc_win(i);
             r->cmd = DRV_WRITE;
@@ -5928,10 +5932,17 @@ static void bc_wb(unsigned i)
                 r->buf_phys = BC_LIN(i) + (s << 9);
                 r->buf_sel = bc_wsel;
                 r->buf_off = s << 9;
+                if (!tries && (drv[b->drv].used & 4) &&
+                    !(bc_bsel && BC_LIN(i) + 2048 > 0xFFFE00UL))
+                    for (; s + n < 4 && (e->dirty & (1 << (s + n))); n++)
+                        e->dirty &= ~(1 << (s + n));
+                r->count = (unsigned char)n;
                 drv_request(b->drv, r);
             }
             if (r->status == DRV_OK)
                 break;
+            for (; n > 1; n--)          /* die anderen einzeln           */
+                e->dirty |= 1 << (s + n - 1);
         }
         if (r->status != DRV_OK) {
             vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
@@ -5939,6 +5950,7 @@ static void bc_wb(unsigned i)
                 e->valid &= ~bit;
         }
         blk_dirty[dev] = 1;
+        s += n - 1;
     }
     drv_unlock(DLB(dev));
     e->ref &= 0x7F;
