@@ -1210,6 +1210,17 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **WRITE: erster Tastendruck** (23.12.2026, auf `main` B18): die
+  eigenen Schriften bringen die Breiten der gehinteten Zeichen in einer
+  Tabelle `ATwd` mit (`tt_widths` in gui/ttf.c, erzeugt von
+  tools/mkfonts.py auf `main`), statt jedes Zeichen dafür zu rastern.
+  86Box SCAT 286/25: 10,2 -> 0,5 s. 88.704 Breiten gleich wie vorher,
+  RUNALL 16/256 Farben unverändert.
+- **Behoben: Daten blieben bei ruhender Oberfläche im Speicher**
+  (23.12.2026): die GUI wartet an ihrer Schlange, dort schrieb niemand
+  den Platten-Cache. Eine eben gespeicherte Datei war nach hartem
+  Ausschalten leer, auch Minuten später. Jetzt nach 5 s wie sonst
+  (`idle_write`, `docs/DATEISYSTEME.md`; auch in 5.6).
 - **Programmstart mit 256 Farben** (23.12.2026, auf `main` B17 in
   `docs/OPTIMIERUNG.md`): Flächen ab 8 Bit je Punkt werden am Stück
   gefüllt (`fillpx`/`rect_pat` in gui/gdi.c), `blit8` prüft die Bank nur
