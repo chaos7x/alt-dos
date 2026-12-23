@@ -185,13 +185,14 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media schoner ctlsys"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
 wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
+wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
 wcc $CFLAGS -fo=$B/tlsstub.o apps/tlsstub.c    # CURL ohne TLS
 wcc $CFLAGS -fo=$B/tz.o apps/tz.c              # Zeitzone (SNTP, NET TIME)
@@ -236,6 +237,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o" ;; esac
     case " $LZHAPPS " in *" $t "*) U="$U file $B/lzh.o file $B/arcutil.o" ;; esac
+    case " fdisk cfdisk " in *" $t "*) U="$U file $B/partlib.o" ;; esac   # Partitionstabellen
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
@@ -653,6 +655,8 @@ add_extra "$HDDOS" "DOS/"
 add_extra "$B/task_play.exe PLAY.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_aweload.exe AWELOAD.EXE" "DOS/"
 # MSD seit 22.12.2026 ebenso (Diskette 1 war auf 512 Byte voll; wie main)
 add_extra "$B/task_msd.exe MSD.EXE" "DOS/"
+# CFDISK (5.7, wie main 6.7): FDISK bleibt auf Diskette 1
+add_extra "$B/task_cfdisk.exe CFDISK.EXE" "DOS/"
 # Registrierung (Rueckport von main 6.6, 15.12.2026): REG und GPUPDATE in
 # \DOS, der Dienst REGSRV (startet bei Bedarf) in \DOS\SYSTEM
 add_extra "$B/task_reg.exe REG.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_regedit.exe REGEDIT.EXE" "DOS/"

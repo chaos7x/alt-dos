@@ -1277,6 +1277,10 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **CFDISK** (23.12.2026, Entscheidung des Nutzers: 6.7 und 5.7):
+  Partitionsprogramm im Vollbild nach Art von cfdisk, alle Platten auf
+  einer Seite, neue Aufteilung meist ohne Neustart gültig
+  (`docs/WERKZEUGE.md` „CFDISK“); FDISK bleibt.
 - **CMD im Fenster** (23.12.2026, Entscheidung des Nutzers; Merkliste
   (115), nicht in 5.6): Textprogramme der FAPI laufen in der GUI in einem
   Fenster (CONHOST.EXE, wie 6.x), Alt+Eingabe schaltet zwischen Fenster

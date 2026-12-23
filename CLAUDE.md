@@ -1339,6 +1339,11 @@ Kinder wandern mit), ScrollDC ab 256 Farben, `tt_adv` merkt Breiten, `NRF`
 16 (main 32), `np_c`/`pal_gen`, `pend_any` 2, Pause der Hauptschleife je
 Sekunde, `rtc_user` (hier ein gemeinsamer Merker statt `TRTC` je Task);
 build.sh prüft GUI-Codesegmente auf 64 KB; R_USER `USER.Scroll.Aus.*`.
+(170) erledigt 23.12.2026 (main 1bd16fe2, 74484bc8, nur 5.7): CFDISK,
+`apps/partlib.c` gemeinsam mit FDISK, `DRVL_RESCAN` (Partitionstabelle
+ohne Neustart neu einlesen), `QFS_HIDDEN`. Hier ohne FAT32 und ext2
+(`#ifdef CPU386`), CFDISK.EXE auf Diskette 2. `partlib.*` und
+`task_cfdisk.c` sind auf beiden Zweigen gleich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
@@ -1451,6 +1456,8 @@ nachtragen, im selben Commit.
   im 2-KB-Stack, Rückruf mit WT_DESCEND/WT_REMOVED). In `build.sh` in
   `UTILAPPS` eintragen; util.c setzt `FAPI_NO_IMPL` (fapi.h definiert
   sonst `puts` doppelt). Ältere Programme haben eigene Kopien.
+  Partitionstabellen nur über `partlib.c` (FDISK und CFDISK, 23.12.2026,
+  `docs/WERKZEUGE.md` „CFDISK“).
 - `tools/` – `stub.asm` (DOS-Stub), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
   `mkkbl.py` (alle Tastaturbelegungen: `.KBL`-Dateien und `kbd_gr.h` für den
   Kernel – Belegungen nur dort ändern)

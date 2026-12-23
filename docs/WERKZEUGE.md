@@ -325,3 +325,40 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   `tools/snapshow.py`): EDIT, FM (Betrachter, Befehlszeile über COMSPEC),
   LESS, GRAFIK in allen drei Modi. Unter AT-DOS unverändert.
   Strg+C und Maus unter DOS noch nicht geprüft.
+
+## CFDISK (5.7, 23.12.2026)
+
+Wunsch des Nutzers: ein Partitionsprogramm nach Art von cfdisk, alles auf
+einer Seite. Nur die Bedienung ist nachgebildet, der Code ist eigen
+(`apps/task_cfdisk.c`, `CFDISK.EXE` in `\DOS`). FDISK bleibt, weil es
+sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
+
+- **Gemeinsame Logik** `apps/partlib.c`/`partlib.h`: MBR und EBR-Kette
+  lesen und schreiben, freie Lücken, Typen, Startcode, Buchstaben. FDISK
+  und CFDISK linken sie; neue Regeln für Partitionen nur dort. Einträge,
+  die sich nicht ändern, behalten ihre CHS-Werte und ihren EBR (vorher
+  schrieb FDISK die ganze Kette neu) – wichtig für Platten von Linux mit
+  1-MB-Ausrichtung. Ist die Kette länger als `MAXLOG` (24), wird die
+  Platte nie geschrieben.
+- **Ablauf:** Änderungen stehen nur im Speicher. „Schreiben“ sperrt die
+  Platte (`DosOpenDisk`), vergleicht eine Prüfsumme der Tabelle (hat ein
+  anderes Programm sie geändert, bricht es ab), schreibt erst die EBRs,
+  dann den MBR, leert die Signaturen neuer ext-Partitionen und ruft
+  `DosRescanDisk`.
+- **Neu einlesen im Kernel** (`part_rescan`, `kernel/blkmnt.c`): erst nur
+  vergleichen, welche Laufwerke es noch gibt (Startsektor, Größe, Typ);
+  wird ein wegfallendes benutzt (offene Datei, aktuelles Laufwerk, SUBST,
+  JOIN), ändert sich nichts und es kommt `FAPI_ERR_INUSE`. Sonst fallen
+  die alten weg und neue füllen die Lücken ab C:. Beim nächsten Start
+  werden die Buchstaben wie immer in Plattenreihenfolge vergeben, sie
+  können dann also anders lauten. `DosOpenDisk` mit Sperre meldet die
+  Laufwerke jetzt vorher sauber ab (Sauber-Kennung), damit nach dem
+  Ändern niemand mehr in eine alte Partition schreibt.
+- **Auf `5.x`** ohne FAT32 und ext2 (`#ifdef CPU386`), Quellen sonst wie
+  auf `main`; `CFDISK.EXE` liegt auf Diskette 2, FDISK auf Diskette 1.
+- **Prüfung:** QEMU (FAT16 und HPFS anlegen, sofort formatieren und
+  beschreiben, JOIN, benutztes Laufwerk löschen -> Neustart, Linux-
+  Aufteilung mit `sfdisk -d` verglichen; FDISK alt gegen neu mit gleichen
+  Tasten: Bilder gleich, Abbilder bis auf erhaltene EBRs gleich) und
+  86Box SCAT-286 mit 4 MB (Start von Diskette, zweite IDE-Platte: anlegen,
+  FORMAT, COPY, löschen ohne Neustart, `fsck.fat` sauber).
