@@ -1272,6 +1272,13 @@ a3ee48f6: `chain_run`, `TLDTLO`, `try_alloc`) ist hier sinngemäß schon da
 (`fat_walk`, `ldt_lo`, `full_lo`); `sa_trim` gibt es nur auf main.
 Dazu der Hänger bei wenig Speicher: `exports` liegt beim Lader
 (`np_load`, main 5fbc7489), Prüfung in build.sh.
+(157) SDK/DDK-Archiv (main 2acfc3e4, 23.12.2026): `tools/mksdk.py`,
+`sdk/paket/`, `tests/sdk/paket.sh`, Abschnitt „SDK- und DDK-Archiv“ in
+build.sh. Nichts eigenes für 5.x nötig: Bibliotheken und Beispiele sind
+286-Code, das Archiv aus `main` gilt für beide Linien. Mit S5 (6.7) die
+Beispiele auf 5.7 laufen lassen und die Header angleichen
+(`docs/SDK-DDK.md` „Zusagen“); die SPDX-Zeile mit der eCos-Ausnahme beim
+nächsten Rückport der SDK-Dateien mitnehmen (main f9023afa).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
