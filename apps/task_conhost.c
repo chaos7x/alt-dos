@@ -101,7 +101,10 @@ static void draw_all(HDC dc)
         cur_on = 0;
         return;
     }
-    if (!bsel)
+    /* Programm schon zu Ende (kurzer Befehl, vor dem ersten Bild): der
+       Kernel hat den Puffer freigegeben, darin steht Fremdes. poll()
+       schliesst das Fenster gleich */
+    if (!bsel || FAPI_FAILED(VioWin(VW_INFO, ses, &vi)))
         return;
     for (r = 0; r < rows; r++)
         cells(dc, r, 0, 80);
