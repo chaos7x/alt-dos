@@ -847,6 +847,18 @@ neu (`rv_pass`); 96 KB bleiben für das Abbild frei. Reicht es auch so
 nicht, meldet RBOX das als Speichermangel (`FAPI_ERR_FULL`) und nennt
 SWAPPATH=. 86Box SCAT 4 MB, ET4000/W32i 256 Farben, SB16, NE2000, TCP/IP,
 SWAPPATH 2048: vorher die Meldung, jetzt Box mit VER/DIR, Alt+Esc, EXIT.
+Zweiter Nachtrag (23.12.2026): die Meldung kam bei 4 MB immer noch, wenn
+die GUI erst nach einer Pause von Hand gestartet wurde. Im Leerlauf füllt
+der Platten-Cache den Speicher oben, `mem_alloc` nimmt dann erst den freien
+Speicher unter 640 KB, und rund 350 KB Code von GUI.EXE lagen unten.
+Segmente mit Code zog `rv_pass` nicht um. Jetzt (1) ziehen NE-Code (GUI.EXE,
+Win16), DLLs (`ne_at`/`ne_moved`) und der Startstummel mit um, (2) kommen
+NE-Code und DMA-Puffer gleich nach oben, der Cache gibt dafür Platz ab
+(`mem_alloc_hi`), (3) nennt DMESG, was trotzdem fest unten liegt
+(`RBOX: fest …`: Einheit, Anzahl, Deskriptor). 86Box SCAT 4 MB mit
+AHA-154x, CD, SB16, NE2000, TCP/IP, GUI nach 55 s von Hand gestartet, auch
+mit absichtlich unten geladenem Code: Box, Alt+Esc, EXIT, Ende der GUI,
+Auslagerungsdatei danach leer. Umzug von DLLs nur durchgesehen.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-

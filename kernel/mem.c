@@ -183,6 +183,22 @@ unsigned mem_alloc(unsigned units)
     return u;
 }
 
+/* Fuer alles, was liegen bleibt (Programmcode der GUI, DMA-Puffer): erst
+   ueber 1 MB, notfalls gibt der Platten-Cache dort Platz ab, und nur wenn
+   das nicht reicht unter 640 KB. mem_alloc nimmt sonst den freien
+   Speicher unten, bevor es den Cache anfasst - der 286 braucht ihn aber
+   leer fuer die DOS-Box */
+unsigned mem_alloc_hi(unsigned units)
+{
+    unsigned u = 0;
+    if (units == 0)
+        return 0;
+    while ((units > free_units || !(u = try_range(units, hint, mem_end))) &&
+           mem_reclaim && mem_reclaim(units))
+        ;
+    return u ? u : mem_alloc(units);
+}
+
 int mem_is_free(unsigned from, unsigned to)
 {
     unsigned u;

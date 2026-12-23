@@ -64,6 +64,7 @@ void __far kf_klog(unsigned sel, unsigned off, unsigned n);
 #define klog(s, o, n) kf_klog((s), (o), (n))
 
 pg_t __far kf_mem_get(unsigned n);
+pg_t __far kf_mem_get_hi(unsigned n);
 unsigned __far kf_seg_alloc(int t, unsigned size);
 unsigned __far kf_seg_free(int t, unsigned sel);
 extern unsigned alloc_units;
@@ -410,6 +411,32 @@ unsigned long __far ne_pages(void)
     return n;
 }
 
+/* rbox.c raeumt den Speicher unter 640 KB (rv_pass), wie shr_at/shr_moved:
+   Block i der DLLs (gemeinsame Segmente, Vorlagen der Instanzdaten) bzw.
+   der Stummel -> erste Einheit und Groesse; 0 = keiner. Die LDT-Eintraege
+   der Programme sind Aliase, die legt rbox.c um */
+#define NE_NBLK (NEMOD * NESEG)
+unsigned __far ne_at(unsigned i, unsigned *units)
+{
+    struct neseg __far *g;
+    *units = 1;
+    if (i == NE_NBLK)
+        return ne_stubpg;
+    if (i > NE_NBLK || !ne_sel || !M(i / NESEG)->used || i % NESEG >= M(i / NESEG)->nseg)
+        return 0;
+    g = &M(i / NESEG)->seg[i % NESEG];
+    *units = g->pages;
+    return g->pg;
+}
+
+void __far ne_moved(unsigned i, unsigned pg)
+{
+    if (i == NE_NBLK)
+        ne_stubpg = pg;
+    else
+        M(i / NESEG)->seg[i % NESEG].pg = pg;
+}
+
 /* Benutzer weg: frei, ausser ein anderer Task laedt gerade (ne_lk) */
 static void mod_drop(int m)
 {
@@ -443,8 +470,8 @@ static pg_t mem_get_code(unsigned n)
 {
     pg_t u, a;
     if (n < 128)
-        return kf_mem_get(n);
-    u = kf_mem_get(n + 15);
+        return kf_mem_get_hi(n);
+    u = kf_mem_get_hi(n + 15);
     if (!u)
         return kf_mem_get(n);
     a = (u + 15) & ~15u;
