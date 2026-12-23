@@ -1353,6 +1353,12 @@ Neu in 5.7:
   Geändert wird nur die betroffene Zeile der CONFIG.SYS, die alte Fassung
   ist `CONFIG.BAK`. QEMU 4 MB und 16 MB mit NE2000: Werte nach dem
   Neustart wirksam.
+- **Systemsteuerung, Stufe 3** (23.12.2026, Merkliste (154)): fremde
+  Win16-Module (`.CPL`) aus `\DOS\SYSTEM` und `[MMCPL]` der CONTROL.INI
+  als weitere Symbole. Der Helfer `CPLRUN.EXE` liest sie einmal je Datei
+  ein und öffnet sie; ohne `.CPL` startet er nie. Win32- und beim Laden
+  abstürzende Module bleiben draußen. QEMU 4 und 16 MB mit dem Prüfmodul
+  `\DEMO\CPLTEST.CPL`.
 - **OS/2-1.x-Schicht** (Entscheidung des Nutzers, 22.12.2026; Merkliste
   (124)–(129), `docs/OS2-1X.md`): Textprogramme für OS/2 1.x und
   gebundene Family-API-Programme laufen nativ. DOSCALLS, VIOCALLS,

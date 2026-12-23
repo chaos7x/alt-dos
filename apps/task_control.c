@@ -13,6 +13,7 @@
  *   Desktop       Muster, Hintergrundbild, Bildschirmschoner, Blinkrate
  *   Anschluesse   COM1-COM4 -> WIN.INI [ports] + DosComCtl
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
+ *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
  *   Schriftarten  TrueType-Schriften in \DOS\FONTS, Core Fonts laden
  *   Drucker       Standarddrucker, Anschluss je Drucker -> WIN.INI [windows]
@@ -28,16 +29,17 @@
 #define NAPP    13
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
-#define COLS    4
-#define ROWS    ((NAPP + COLS - 1) / COLS)
+#define NALL    (NAPP + ncx)            /* eigene + fremde (.CPL)         */
+#define ROWS    ((NALL + cols - 1) / cols)
 #define SH      22                      /* Statuszeile                    */
 #define ID_ITEM 100                     /* Menue: 100 + Bereich           */
 #define ID_ENDE 200
 #define ID_INFO 201
 
 static HWND hmain;
+static HMENU mset;                       /* Menue Einstellungen            */
 static HICON ico[NAPP];
-static short sel;
+static short sel, cols = 4;              /* Symbole je Zeile, 5 ab 25      */
 static char windir[80], line[300], tmp[300];
 static BYTE tpl[2200];
 
@@ -1534,9 +1536,12 @@ static void a_druck(void)
 static void run_app(const char *cmd)            /* Bereich als eigenes Programm */
 {
     if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
-        GuiMessageBox(hmain, "CTLSYS.EXE l\xE4\xDF" "t sich nicht starten.",
+        GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Diskette 6).",
                       "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
 }
+
+#include "ctl_cpl.c"                    /* fremde Module (.CPL)           */
+
 static void open_app(short i)
 {
     switch (i) {
@@ -1553,13 +1558,14 @@ static void open_app(short i)
     case 10: a_port(); break;
     case 11: run_app("CTLSYS.EXE SYSTEM"); break;
     case 12: run_app("CTLSYS.EXE NETZWERK"); break;
+    default: cpl_open(hmain, i - NAPP); break;
     }
 }
 
 static void cell(short i, RECT *r)
 {
-    r->left = (i % COLS) * CW;
-    r->top = (i / COLS) * CH;
+    r->left = (i % cols) * CW;
+    r->top = (i / cols) * CH;
     r->right = r->left + CW;
     r->bottom = r->top + CH;
 }
@@ -1570,26 +1576,32 @@ static void paint(HWND h)
     HDC dc = GuiBeginPaint(h, &ps);
     RECT r, t;
     short i;
+    const char *nm;
+    HICON ic;
     GuiGetClientRect(h, &r);
     GuiFillRect(dc, &r, GuiGetStockObject(WHITE_BRUSH));
     GuiSetBkMode(dc, TRANSPARENT);
-    for (i = 0; i < NAPP; i++) {
+    for (i = 0; i < NALL; i++) {
         cell(i, &r);
-        if (ico[i])
-            GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 6, ico[i]);
+        nm = i < NAPP ? app_name[i] : cx[i - NAPP].name;
+        ic = i < NAPP ? ico[i] : cx[i - NAPP].ico;
+        if (ic)
+            GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 6, ic);
         t = r;
         t.top += 42;
         t.bottom = t.top + 16;
         if (i == sel) {
-            short w = (short)LOWORD(GuiGetTextExtent(dc, app_name[i], -1)) + 4;
+            short w = (short)LOWORD(GuiGetTextExtent(dc, nm, -1)) + 4;
             RECT q = t;
+            if (w > CW)
+                w = CW;
             q.left = t.left + (CW - w) / 2;
             q.right = q.left + w;
             GuiFillRect(dc, &q, GuiGetStockObject(BLACK_BRUSH));
             GuiSetTextColor(dc, 0xFFFFFFUL);
         } else
             GuiSetTextColor(dc, 0x000000UL);
-        GuiDrawTextB(dc, app_name[i], -1, &t, DT_CENTER | DT_SINGLELINE);
+        GuiDrawTextB(dc, nm, -1, &t, DT_CENTER | DT_SINGLELINE);
     }
     GuiGetClientRect(h, &r);                    /* Statuszeile            */
     i = r.bottom - SH;
@@ -1599,14 +1611,14 @@ static void paint(HWND h)
           GuiGetSysColor(20));
     r.left = 8; r.top = i + 4; r.bottom -= 2;
     GuiSetTextColor(dc, GuiGetSysColor(COLOR_BTNTEXT));
-    GuiDrawTextB(dc, app_info[sel], -1, &r, DT_SINGLELINE | DT_VCENTER);
+    GuiDrawTextB(dc, sel < NAPP ? app_info[sel] : cx[sel - NAPP].info, -1, &r, DT_SINGLELINE | DT_VCENTER);
     GuiEndPaint(h, &ps);
 }
 
 static void select(HWND h, short i)
 {
     RECT r;
-    if (i < 0 || i >= NAPP || i == sel)
+    if (i < 0 || i >= NALL || i == sel)
         return;
     cell(sel, &r);
     GuiInvalidateRect(h, &r, 0);
@@ -1620,8 +1632,45 @@ static void select(HWND h, short i)
 
 static short hit(short x, short y)
 {
-    short i = (y / CH) * COLS + x / CW;
-    return x >= 0 && x < COLS * CW && y >= 0 && y < ROWS * CH && i < NAPP ? i : -1;
+    short i = (y / CH) * cols + x / CW;
+    return x >= 0 && x < cols * CW && y >= 0 && y < ROWS * CH && i < NALL ? i : -1;
+}
+
+/* Fenster auf die Zahl der Bereiche bringen */
+static void fit(HWND h)
+{
+    RECT w, c;
+    short x, y, m;
+    cols = NALL > 24 ? 5 : 4;
+    GuiGetWindowRect(h, &w);
+    GuiGetClientRect(h, &c);
+    x = (w.right - w.left) - c.right + cols * CW;
+    y = (w.bottom - w.top) - c.bottom + ROWS * CH + SH;
+    m = GuiGetSystemMetrics(0) - x;             /* ganz auf dem Schirm    */
+    if (w.left > m) w.left = m > 0 ? m : 0;
+    m = GuiGetSystemMetrics(1) - y;
+    if (w.top > m) w.top = m > 0 ? m : 0;
+    GuiSetWindowPos(h, 0, w.left, w.top, x, y, SWP_NOZORDER);
+}
+/* fremde Module suchen, Menue und Fenster nachziehen */
+static void cpl_show(HWND h)
+{
+    static short nmenu;
+    short i;
+    for (i = 0; i < ncx; i++)
+        GuiDestroyIcon(cx[i].ico);
+    cpl_scan(h);
+    while (nmenu)
+        GuiDeleteMenu(mset, NAPP + --nmenu, MF_BYPOSITION);
+    for (; nmenu < ncx && nmenu < 24 - NAPP; nmenu++) { /* mehr passt nicht */
+        scpy(line, cx[nmenu].name, sizeof(line));
+        scat(line, "...");
+        GuiInsertMenu(mset, NAPP + nmenu, MF_BYPOSITION, ID_ITEM + NAPP + nmenu, line);
+    }
+    if (sel >= NALL)
+        sel = 0;
+    fit(h);
+    GuiInvalidateRect(h, 0, 0);
 }
 
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -1645,12 +1694,12 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_KEYDOWN:
         if (wp == VK_LEFT) select(h, sel - 1);
         else if (wp == VK_RIGHT) select(h, sel + 1);
-        else if (wp == VK_UP) select(h, sel - COLS);
-        else if (wp == VK_DOWN) select(h, sel + COLS);
+        else if (wp == VK_UP) select(h, sel - cols);
+        else if (wp == VK_DOWN) select(h, sel + cols);
         else if (wp == VK_RETURN) open_app(sel);
         return 0;
     case WM_COMMAND:
-        if (wp >= ID_ITEM && wp < ID_ITEM + NAPP) {
+        if (wp >= ID_ITEM && wp < ID_ITEM + NALL) {
             select(h, wp - ID_ITEM);
             open_app(wp - ID_ITEM);
         } else if (wp == ID_ENDE)
@@ -1658,6 +1707,14 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         else if (wp == ID_INFO)
             GuiMessageBox(h, "Systemsteuerung f\xFCr AT-DOS\n\nEinstellungen der "
                           "Oberfl\xE4" "che und des Systems.", "Info", MB_OK);
+        return 0;
+    case WM_CPLRUN:
+        if (wp == 1) {                          /* Modul gelesen          */
+            cpl_busy = 0;
+            cpl_show(h);
+        } else
+            GuiMessageBox(h, "Der Bereich l\xE4\xDF" "t sich nicht \xF6" "ffnen.",
+                          "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     case WM_DESTROY:
         GuiPostQuitMessage(0);
@@ -1668,8 +1725,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 
 void main(void)
 {
-    HMENU mb, m1, m2;
-    RECT w, c;
+    HMENU mb, m2;
     short i;
     if (!GuiInit("CONTROL")) {
         puts("CONTROL l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
@@ -1687,28 +1743,26 @@ void main(void)
             ico[i] = GuiLoadIcon(IDI_APPLICATION);
     }
     mb = GuiCreateMenu();
-    m1 = GuiCreatePopupMenu();
+    mset = GuiCreatePopupMenu();
     for (i = 0; i < NAPP; i++) {
         scpy(line, app_name[i], sizeof(line));
         scat(line, "...");
-        GuiAppendMenu(m1, 0, ID_ITEM + i, line);
+        GuiAppendMenu(mset, 0, ID_ITEM + i, line);
     }
-    GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m1, 0, ID_ENDE, "&Beenden");
-    GuiAppendMenu(mb, MF_POPUP, m1, "&Einstellungen");
+    GuiAppendMenu(mset, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(mset, 0, ID_ENDE, "&Beenden");
+    GuiAppendMenu(mb, MF_POPUP, mset, "&Einstellungen");
     m2 = GuiCreatePopupMenu();
     GuiAppendMenu(m2, 0, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
     hmain = GuiCreateWindow(0, "Systemsteuerung", "Systemsteuerung",
                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                            120, 60, COLS * CW + 8, ROWS * CH + SH + 50, 0, mb, 0);
-    GuiGetWindowRect(hmain, &w);
-    GuiGetClientRect(hmain, &c);
-    GuiSetWindowPos(hmain, 0, 0, 0, (w.right - w.left) - c.right + COLS * CW,
-                    (w.bottom - w.top) - c.bottom + ROWS * CH + SH, SWP_NOMOVE | SWP_NOZORDER);
+                            120, 60, cols * CW + 8, ROWS * CH + SH + 50, 0, mb, 0);
+    fit(hmain);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
+    cpl_show(hmain);
     GuiRun();
     GuiTerm();
     DosExit(0);

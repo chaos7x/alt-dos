@@ -1254,6 +1254,9 @@ atgui.c/.h, `gui/clipbd.c` (`GnClipPut`/`GnClipGet`/`GnClipSize`),
 `gui/native.txt` (Nummern gleich halten: erst die Einträge davor
 übernehmen), `UnregisterClass` in user.c mit Besitzer. Alles 286-Code;
 Prüfung mit CLIPTEST/CLIPW16.
+(154) erledigt 23.12.2026 – Systemsteuerung Stufe 3 (main 4c54ee97):
+fremde `.CPL`-Module, `apps/ctl_cpl.c`, Win16-Helfer `gui/cplrun.c`,
+Prüfmodul `gui/demo/cpltest.c`; Quelle wie main.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

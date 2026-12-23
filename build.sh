@@ -366,6 +366,23 @@ python3 tools/w16imp.py $B/hallow.o $B/w16crt.o > $B/hallow.lnk
 wlink option quiet format windows name $B/hallow.exe \
       option stack=8192, heapsize=1024 option nodefaultlibs \
       file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk
+# CPLRUN.EXE: Helfer der Systemsteuerung fuer fremde .CPL (Diskette 6),
+# CPLTEST.CPL: Pruefmodul dazu (nur Platte, \DEMO)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
+    -fo=$B/cplrun.o gui/cplrun.c
+python3 tools/w16imp.py $B/cplrun.o $B/w16crt.o > $B/cplrun.lnk
+wlink option quiet format windows name $B/cplrun.exe \
+      option stack=8192, heapsize=1024 option nodefaultlibs \
+      file $B/w16crt.o,$B/cplrun.o @$B/cplrun.lnk
+nasm -f obj -o $B/w16dll.o gui/demo/w16dll.asm
+wcc -q -bt=windows -zW -zu -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
+    -fo=$B/cpltest.o gui/demo/cpltest.c
+python3 tools/w16imp.py $B/cpltest.o $B/w16dll.o > $B/cpltest.lnk
+wlink option quiet format windows dll name $B/cpltest.cpl \
+      option heapsize=1024 option nodefaultlibs \
+      file $B/w16dll.o,$B/cpltest.o @$B/cpltest.lnk
+wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/cpltest.res gui/demo/cpltest.rc
+wrc -q -bt=windows $B/cpltest.res $B/cpltest.cpl
 # Pruefprogramm der Win16-Ergaenzungen nach Wine (nur Platte)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/w16test.o gui/demo/w16test.c
@@ -631,11 +648,11 @@ add_extra "$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c50
 add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 # freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1, aus 6.6)
 for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do add_extra "$f $(basename $f | tr a-z A-Z)" "DOS/FONTS/"; done
-add_extra "$B/hallow.exe HALLOW.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/mmtest.exe MMTEST.EXE" "DEMO/"
+add_extra "$B/hallow.exe HALLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/mmtest.exe MMTEST.EXE" "DEMO/"
 # Multimedia (Rueckport von main 6.6, 17.12.2026, Merkliste (88)/(89)/(93)):
 # Klangrecorder, CD-Spieler, CDPLAY und die Systemklaenge im Windows-
 # Verzeichnis (WIN.INI [sounds], CONTROL "Klang")
-add_extra "$B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/task_schoner.exe SCHONER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV" "DOS/"
+add_extra "$B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/task_schoner.exe SCHONER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/cplrun.exe CPLRUN.EXE  $B/GLOCKE.WAV GLOCKE.WAV  $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV  $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV" "DOS/"
 # Zubehoer aus osFree (Rueckport main 6.7, Merkliste (118)) und GW-BASIC
 # (MIT, gwbasic/README.txt) fuer die Kompatibilitaetsbox (122)
 add_extra "$B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE" "DOS/"
