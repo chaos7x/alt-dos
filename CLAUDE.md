@@ -1347,6 +1347,13 @@ ohne Neustart neu einlesen), `QFS_HIDDEN`. Hier ohne FAT32 und ext2
 (171) erledigt 23.12.2026 (main 05bab735, d76a3a4d, OPTIMIERUNG B24, nur
 5.7): Word-Start – `mono_row` (Farbe -> Schwarzweiß je Zeile), DSna in 256
 Farben am Stück, `QFS_NOPROBE` für `GetDriveType` und INT 21h 4408h.
+(172) offen (main 96e01e95, 701e5147, 6.6 65a831fe, 7dd77258; Fehler,
+auch für 5.6.1 zu prüfen): mehrere Office-Programme zugleich –
+Klassentabelle wächst (`cl_grow`, hier in `UnregisterClass` nach einer
+weiteren Schleife mit `NCLS` sehen), `NMOD` 64, `MSEGS` 8; `RealizePalette`
+nur im aktiven Programm als Vordergrund (`user_palfg`), sonst hängt
+PowerPoint bei 256 Farben, sobald Excel offen ist. Reiner C-Code ohne
+386-Befehle.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
