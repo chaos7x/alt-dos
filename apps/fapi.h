@@ -70,6 +70,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosLoadDriver(l, f) fapi_call(FAPI_DRIVER, DRVL_LOAD, (unsigned short)(l), (f))
 #define DosUnloadDriver(n)  fapi_call(FAPI_DRIVER, DRVL_UNLOAD, (unsigned short)(n), 0)
 #define DosLoop(w, a, b)    fapi_call(FAPI_LOOP, (w), (unsigned short)(a), (unsigned short)(b))   /* LOOP_*, struct fapi_loopinfo */
+#define DosRescanDisk(n)    fapi_call(FAPI_DRIVER, DRVL_RESCAN, (n), 0)   /* Partitionen neu einlesen */
 #define DosDrvInfo(i, p)    fapi_call(FAPI_DRIVER, DRVL_INFO, (i), (unsigned short)(p))   /* struct fapi_drvinfo */
 #define DosDrvDdi(i, p)     fapi_call(FAPI_DRIVER, DRVL_DDI, (i), (unsigned short)(p))    /* struct drv_info (drv.h) */
 #define DosGetCp()          fapi_call(FAPI_CODEPAGE, 0, 0, 0)

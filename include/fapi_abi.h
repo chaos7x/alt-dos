@@ -263,6 +263,18 @@ struct fapi_sysinfo {
                                        FAPI_ERR_NOTREADY (Treiber ohne
                                        DRV_INFO), FAPI_ERROR (Platz frei
                                        oder ungueltig) - docs/DDI.md   */
+#define DRVL_RESCAN         4       /* CX = Platte wie bei DosDiskInfo: Partitions-
+                                       tabelle neu einlesen (6.7, CFDISK).
+                                       Unveraenderte Partitionen behalten ihr
+                                       Laufwerk, geloeschte werden abgemeldet,
+                                       neue bekommen die naechsten freien
+                                       Buchstaben -> 0, FAPI_ERR_DENIED (die
+                                       Startpartition ist weg oder anders),
+                                       FAPI_ERR_INUSE (Laufwerk einer weg-
+                                       gefallenen Partition wird benutzt, oder
+                                       Platte gesperrt), beide Male bleibt
+                                       alles beim Alten; FAPI_ERROR (keine
+                                       solche Platte) */
 struct fapi_drvinfo {
     char           name[13];        /* "" = Platz frei                  */
     unsigned char  kind;            /* 0 frei, 1 Treiber, 2 IFS-Modul   */
@@ -1587,6 +1599,9 @@ struct fapi_fsinfo {
     unsigned char  disk;            /* Platte + 1 fuer DosDiskInfo (6.3,
                                        FORMAT: BIOS-Geometrie), 0 = keine */
 };
+#define QFS_HIDDEN          0x100   /* BX | : auch Laufwerke, die JOIN oder
+                                       MOUNT= in ein Verzeichnis eingehaengt
+                                       hat (MOUNT= ab 26, DosQJoin) - 6.7  */
 #define FSI_REMOVABLE       0x01
 #define FSI_READONLY        0x02
 #define FSI_DIRTY           0x04    /* beim Einhaengen nicht sauber abgemeldet */

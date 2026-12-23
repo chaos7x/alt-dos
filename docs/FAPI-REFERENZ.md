@@ -744,7 +744,8 @@ nicht formatiert. `flags` nennt mit `FSI_REMOVABLE` Disketten, `FSI_REMDISK`
 Wechselplatten, `FSI_READONLY` CDs, `FSI_REMOTE` Netzlaufwerke,
 `FSI_NOMEDIA` ein leeres Laufwerk und `FSI_DIRTY`, dass die Platte nicht
 sauber abgemeldet war. Ein leeres Laufwerk ist hier kein Fehler. So zählt
-man die Laufwerke auf:
+man die Laufwerke auf (`d | QFS_HIDDEN`, ab 6.7, fragt auch nach
+Laufwerken, die JOIN oder `MOUNT=` als Verzeichnis eingehängt hat):
 
 ```c
 /* Bit n = Laufwerk 'A' + n gibt es */
