@@ -5141,7 +5141,10 @@ HWND API SetFocus(HWND h)
     if (h && (w = wptr(h)) == 0)
         return 0;
     if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
-        !(t->style & WS_CHILD) && t->visible) {     /* unsichtbar: nicht (R_DLG) */
+        !(t->style & WS_CHILD) && (t->visible || t == w)) {
+        /* unsichtbar: nicht (R_DLG), ausser es ist selbst gemeint - Word 6
+           macht so "Tips und Tricks" aktiv, bevor es den Dialog zeigt; ohne
+           das ging danach jede Taste ins Leere */
         activate(HW(t - ww));
         /* gab das Aktivieren einem Kind den Fokus schon, bleibt es dabei
            (R_DLG); beim Hauptfenster selbst setzt Windows 3.1 ihn noch
