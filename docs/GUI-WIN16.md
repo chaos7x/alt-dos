@@ -840,6 +840,15 @@ und Fenstergröße“.
 Gebaut (in QEMU geprüft mit Notepad aus Windows 3.1 und den eigenen
 FX-Programmen):
 
+- **Zeiger im Speicher wie Windows 3.1** (23.12.2026, vom Nutzer
+  gemeldet): der Office-Manager MSOFFICE.EXE stürzte ab, sobald die Maus
+  auf seiner Leiste stehen blieb („Ausnahme 0“). Er liest über
+  LockResource(GetCursor()) die Form des Zeigers, um die Kurzhilfe
+  darunter zu setzen, und teilte bei unserem eigenen Kopf durch 0. Jetzt
+  steht dort ein CURSORICONINFO (12 Byte, dann UND- und XOR-Maske), wie
+  bei Symbolen schon länger; Eigenes liegt hinter den Masken. R_USER
+  „USER.Cursor.CurInfo.*“, Soll aus Windows 3.11; QEMU (Kurzhilfe, Word
+  und PowerPoint über die Leiste) und 86Box P3B-F.
 - **Mauszeiger mit Formen** (`gui/cursor.c`): vorher gab es nur den Pfeil,
   LoadCursor lieferte immer 5001h. Jetzt ist ein Zeiger ein Segment (Kennung
   `CU`, Hotspot, Zeilen, je 32 Zeilen UND-/XOR-Maske); eingebaut sind die

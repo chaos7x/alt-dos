@@ -6,14 +6,19 @@
  * Code; die eingebauten Formen sind ein eigener Entwurf (16x16, erzeugt
  * mit einem kleinen Python-Skript aus Pixelbildern).
  *
- * Ein Zeiger = Segment mit Kopf (Kennung 'CU', Hotspot x/y, Zeilen) und
- * je 32 Zeilen UND- und XOR-Maske zu 4 Byte (links = hoechstes Bit). Das
- * Zeichnen macht gdi.c (gdi_setshape kopiert die Form).
+ * Ein Zeiger = Segment im Format CURSORICONINFO wie unter Windows 3.1
+ * (Kopf 12 Byte: Hotspot x/y, Breite, Hoehe, Byte je Zeile, Ebenen, Bit;
+ * dann je 32 Zeilen UND- und XOR-Maske zu 4 Byte, links = hoechstes Bit).
+ * Programme lesen das ueber LockResource(GetCursor()): der Office-Manager
+ * sucht so die Unterkante des Zeigers fuer seine Kurzhilfe und teilte bei
+ * unserem alten Kopf durch 0. Dahinter Eigenes: Kennung und belegte
+ * Zeilen. Das Zeichnen macht gdi.c (gdi_setshape kopiert die Form).
  */
 #include "gui.h"
 
 #define CU_MAGIC 0x5543
-#define CU_SIZE  264
+#define CU_SIZE  272
+#define CU_TAIL  268                    /* Kennung, Zeilen */
 #define NSYSC    11
 
 /* Pfeil, I-Balken, Sanduhr, Kreuz, Pfeil hoch, Groesse (vier Richtungen),
@@ -82,7 +87,7 @@ static short cur_cnt;                   /* ShowCursor                     */
 static int cu_ok(WORD c)
 {
     return c && cu_verr(c) && cu_lsl(c) >= CU_SIZE - 1 &&
-           *(WORD FAR *)MKFP(c, 0) == CU_MAGIC;
+           *(WORD FAR *)MKFP(c, CU_TAIL) == CU_MAGIC;
 }
 static WORD cu_new(short hx, short hy, short h)
 {
@@ -91,14 +96,17 @@ static WORD cu_new(short hx, short hy, short h)
     if (!s)
         return 0;
     p = MKFP(s, 0);
-    p[0] = CU_MAGIC;
-    p[1] = hx; p[2] = hy; p[3] = h > 32 ? 32 : h;
-    fmemset(MKFP(s, 8), 0xFF, 128);     /* UND: durchsichtig             */
-    fmemset(MKFP(s, 136), 0, 128);
+    p[0] = hx; p[1] = hy;
+    p[2] = p[3] = 32; p[4] = 4;
+    p[5] = 0x0101;                      /* 1 Ebene, 1 Bit                */
+    p[CU_TAIL / 2] = CU_MAGIC;
+    p[CU_TAIL / 2 + 1] = h > 32 ? 32 : h;
+    fmemset(MKFP(s, 12), 0xFF, 128);    /* UND: durchsichtig             */
+    fmemset(MKFP(s, 140), 0, 128);
     return s;
 }
-#define CU_AND(s, r) ((BYTE FAR *)MKFP(s, 8 + (r) * 4))
-#define CU_XOR(s, r) ((BYTE FAR *)MKFP(s, 136 + (r) * 4))
+#define CU_AND(s, r) ((BYTE FAR *)MKFP(s, 12 + (r) * 4))
+#define CU_XOR(s, r) ((BYTE FAR *)MKFP(s, 140 + (r) * 4))
 
 static int is_sys(WORD c)
 {
