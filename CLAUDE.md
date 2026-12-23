@@ -1195,6 +1195,18 @@ Pfad. Nur 5.7, nicht 5.6 (eingefroren).
 neben Office fehlten die Core Fonts aus `\DOS\FONTS`. `gui/ttf.c`
 `fc_room`: Tabelle wächst bis 240; auch auf 5.6 (Fehlerbehebung). QEMU.
 
+(146) Cache schreibt benachbarte Sektoren eines Blocks in einem Auftrag
+(main f0bc899): `bc_wb` in kernel.c schickt hier ebenfalls jeden Sektor
+einzeln, IDE und AHA154X melden `DRV_CNT_WMULTI` schon. Vor allem beim
+Anlegen der Auslagerungsdatei spürbar. Prüfen: SCAT in 86Box, CHKDSK.
+
+(147) PROCFS nach Linux (main fcbf5e3): nicht als Ganzes übernehmen –
+18 KB Code, die auf 5.x immer im Speicher blieben (kein PTEXT-Verfahren),
+frei sind _TEXT 3,0, KTEXT2 1,8, KTEXT3 19,3 KB (c00afa5). Vorschlag
+stattdessen: `MEM /D` mit der Belegung unter 640 KB (Besitzer, fest oder
+verschiebbar nach den Regeln von `seg_movable`/rbox.c). Noch nicht
+entschieden.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
