@@ -1292,6 +1292,10 @@ DosPower haben hier nur eine Nummer, der Kernel antwortet FAPI_ERROR), und
 Text über rund 3.800 Zeichen verwarf sonst das ganze Bündel); 286-Code.
 (`docs/SDK-DDK.md` „Zusagen“); die SPDX-Zeile mit der eCos-Ausnahme beim
 nächsten Rückport der SDK-Dateien mitnehmen (main f9023afa).
+(160) Setup-CD, `HPFS.IFS` früher vorladen (main 5fa36d95, 23.12.2026):
+`kernel/preload.c` (dritter Durchgang), `cfg_drvpath` hängt die CD bei
+vollem Vorladebereich früher ein, `tools/precheck.py` in build.sh. Hier
+heißt der Merker `boot_hpfs` (4 = CD); 286-Code. `docs/HPFS-NTFS.md`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
