@@ -815,6 +815,7 @@ static unsigned qfsinfo(unsigned d, unsigned off)
     char *p = (char *)&fi;
     for (i = 0; i < sizeof(fi); i++)
         p[i] = 0;
+    d &= ~QFS_NOPROBE;
     if (d >= 26)
         return FAPI_ERROR;
     if (is_cdrom(d)) {
