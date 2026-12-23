@@ -225,10 +225,24 @@ BOOL API IsWindowVisible(HWND h);
 void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT FAR *clip)
 {
     WORD i;
+    RECT c;
+    const RECT FAR *q = r;                      /* was sich bewegt        */
     if (!IsWindowVisible(h))
         return;
     ct_off();
-    if (!clip && win_scroll(h, dx, dy, r, 1))   /* Bits verschieben */
+    /* clip: nur darin aendern sich Bits (Access rollt so die Tabelle unter
+       den Spaltenkoepfen). Vorher wurde dann alles neu gezeichnet (B23) */
+    if (clip) {
+        c = *clip;
+        if (r) {
+            if (r->left > c.left) c.left = r->left;
+            if (r->top > c.top) c.top = r->top;
+            if (r->right < c.right) c.right = r->right;
+            if (r->bottom < c.bottom) c.bottom = r->bottom;
+        }
+        q = &c;
+    }
+    if (win_scroll(h, dx, dy, q, 1, !r))        /* Bits verschieben */
         return;
     if (!r)                                     /* nur ohne r: Kinder mit */
         for (i = 0; i < ww_top; i++) {
@@ -241,7 +255,8 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
             ScreenToClient(h, &p);
             SetWindowPos(HW(i), 0, p.x + dx, p.y + dy, 0, 0, 0x0015);  /* NOSIZE|NOZORDER|NOACTIVATE */
         }
-    InvalidateRect(h, r, 1);
+    if (!q || q->left < q->right && q->top < q->bottom)
+        InvalidateRect(h, q, 1);
 }
 void API InvalidateRgn(HWND h, WORD rgn, BOOL erase)
 {
@@ -271,7 +286,7 @@ short API ScrollWindowEx(HWND h, short dx, short dy, const RECT FAR *r,
     RECT a;
     (void)fl;
     ct_off();
-    if (!clip && win_scroll(h, dx, dy, r, 1))
+    if (!clip && win_scroll(h, dx, dy, r, 1, 0))
         a = ws_upd;
     else {
         ScrollWindow(h, dx, dy, r, clip);
@@ -681,9 +696,15 @@ WORD API GetNumTasks(void)
             n++;
     return n;
 }
+static struct fapi_meminfo mi;
+/* freier Hauptspeicher in KB, ohne Auslagerungsdatei; 0 = unbekannt */
+DWORD free_kb(void)
+{
+    fmemset(&mi, 0, sizeof mi);
+    return NK_FAILED(DosMemInfo(&mi)) ? 0 : mi.free_kb32;
+}
 DWORD API GetFreeSpace(WORD fl)
 {
-    static struct fapi_meminfo mi;
     (void)fl;
     fmemset(&mi, 0, sizeof mi);
     if (NK_FAILED(DosMemInfo(&mi)))
@@ -696,6 +717,8 @@ DWORD API GetFreeSpace(WORD fl)
     return (mi.free_kb32 > 0x3FFFFFUL ? 0x3FFFFFUL : mi.free_kb32) << 10;
 }
 BOOL API IsRomModule(WORD h) { (void)h; return 0; }
+WORD  API GlobalAlloc(WORD f, DWORD size);
+WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
 DWORD API LockResource(WORD h) { return GlobalLock(h); }
 
@@ -1134,5 +1157,103 @@ BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
     for (i = 0; i < n; i++)
         if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
             break;
+    return 1;
+}
+
+/* ValidateRect: nur den angegebenen Teil fuer gueltig erklaeren. Der
+   Aenderungsbereich ist ein Rechteck (upd): deckt r ihn ganz, ist nichts
+   mehr zu zeichnen; deckt r eine ganze Seite, schrumpft er; sonst bleibt
+   er (Word 6 unterklasst seine Kombinationsfelder und uebergibt dabei ein
+   Rechteck in Bildschirmkoordinaten - vorher galt dann das ganze Feld als
+   gezeichnet und blieb leer) */
+void API ValidateRect(HWND h, const RECT FAR *r)
+{
+    struct wnd FAR *w = wptr(h);
+    RECT FAR *u;
+    if (!w || !w->need_paint)
+        return;
+    if (!r) {
+        w->need_paint = 0;
+        return;
+    }
+    u = &w->upd;
+    if (r->left >= u->right || r->right <= u->left ||
+        r->top >= u->bottom || r->bottom <= u->top)
+        return;                                 /* trifft ihn nicht       */
+    if (r->left <= u->left && r->right >= u->right) {
+        if (r->top <= u->top && r->bottom >= u->bottom) {
+            w->need_paint = 0;
+            return;
+        }
+        if (r->top <= u->top)
+            u->top = r->bottom;
+        else if (r->bottom >= u->bottom)
+            u->bottom = r->top;
+    } else if (r->top <= u->top && r->bottom >= u->bottom) {
+        if (r->left <= u->left)
+            u->left = r->right;
+        else if (r->right >= u->right)
+            u->right = r->left;
+    }
+}
+
+/* DeferWindowPos sammelt wie Windows und setzt erst in EndDeferWindowPos
+   alle Lagen (vorher sofort; Excel 5 ordnet so In-Place in Word 6 seine
+   Leisten und Bildlaufleisten an). Block: Anzahl, Platz, je Eintrag 7 Worte
+   (Fenster, Nachfolger, x, y, cx, cy, Flags); gleiches Fenster zweimal
+   wird zusammengefasst wie bei Wine (dlls/user/winpos.c, 2002) */
+WORD  API GlobalReAlloc(WORD h, DWORD size, WORD flags);
+WORD API BeginDeferWindowPos(short n)
+{
+    WORD hd, FAR *b;
+    if (n < 0)
+        return 0;
+    if (n < 4)
+        n = 4;
+    if (!(hd = GlobalAlloc(0x42, 4 + (DWORD)n * 14)))
+        return 0;
+    b = (WORD FAR *)GlobalLock(hd);
+    b[0] = 0;
+    b[1] = n;
+    return hd;
+}
+WORD API DeferWindowPos(WORD hd, HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
+{
+    WORD FAR *b, FAR *e, i;
+    if (!hd || !wptr(h) || !(b = (WORD FAR *)GlobalLock(hd)))
+        return 0;
+    for (i = 0; i < b[0]; i++) {
+        e = b + 2 + i * 7;
+        if (e[0] != h)
+            continue;
+        if (!(f & 0x0004)) { e[1] = after; e[6] &= ~0x0004; }   /* SWP_NOZORDER */
+        if (!(f & 0x0002)) { e[2] = x; e[3] = y; e[6] &= ~0x0002; }  /* NOMOVE */
+        if (!(f & 0x0001)) { e[4] = cx; e[5] = cy; e[6] &= ~0x0001; } /* NOSIZE */
+        e[6] |= f & 0x00E0;                     /* FRAMECHANGED/SHOW/HIDE */
+        if (!(f & 0x0010))                      /* SWP_NOACTIVATE weg  */
+            e[6] &= ~0x0010;
+        return hd;
+    }
+    if (b[0] == b[1]) {
+        WORD n = b[1] + 8;
+        if (!GlobalReAlloc(hd, 4 + (DWORD)n * 14, 0x42) || !(b = (WORD FAR *)GlobalLock(hd)))
+            return 0;
+        b[1] = n;
+    }
+    e = b + 2 + b[0]++ * 7;
+    e[0] = h; e[1] = after; e[2] = x; e[3] = y; e[4] = cx; e[5] = cy; e[6] = f;
+    return hd;
+}
+BOOL API EndDeferWindowPos(WORD hd)
+{
+    WORD FAR *b, i, n;
+    if (!hd || !(b = (WORD FAR *)GlobalLock(hd)))
+        return 0;
+    n = b[0];
+    for (i = 0; i < n; i++) {
+        WORD FAR *e = (WORD FAR *)GlobalLock(hd) + 2 + i * 7;
+        SetWindowPos(e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
+    }
+    GlobalFree(hd);
     return 1;
 }

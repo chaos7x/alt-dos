@@ -1323,14 +1323,22 @@ meldet den Fehler im GUI.LOG. Steckt auch in 5.6.
 (166) erledigt 23.12.2026 (main bb7e7e4b, a476f1d5): SetWindowPos
 versteckt ohne zu deaktivieren (Access 2.0), Mauszeiger im Speicher als
 CURSORICONINFO (Office-Manager stürzte mit Ausnahme 0 ab); steckt auch in
-5.6. Der LDT-Vorrat für DLLs (main d242042c) entfällt hier: feste 1024 (167), vorher 512
+5.6. Der LDT-Vorrat für DLLs (main d242042c) entfällt hier: feste 816 (167), vorher 512
 Einträge, vergeben wird von unten. Geprüft: RUNALL in QEMU, 86Box SCAT-286.
-(167) erledigt 23.12.2026 (nur 5.x und 5.6.1, nichts von main): 1024 LDT-
-Einträge je Task ab 3 MB (Höchstwert, LDTD = 64 KB) und INT 21h 5Ch meldet
-Erfolg – damit laufen Word 6 und Excel 5 ab 8 MB (`docs/VERSIONEN.md`).
+(167) erledigt 23.12.2026 (nur 5.x und 5.6.1, nichts von main): mehr LDT-
+Einträge je Task ab 3 MB – 5.6.1 1024 (NTASK 8), 5.x 816 (NTASK 10), denn
+alle LDTs zusammen müssen in LDTD (64 KB) passen; mit 1024 startete 5.x auf
+dem 286 nicht (#GP in `ldt_init`, QEMU zeigt es nicht). Dazu meldet INT 21h
+5Ch Erfolg – damit laufen Word 6 und Excel 5 ab 8 MB (`docs/VERSIONEN.md`).
 (168) erledigt 23.12.2026 (main e6acb1e0): SetFocus auf ein unsichtbares
 Hauptfenster macht es aktiv – Word 6 nahm nach „Tips und Tricks“ keine
 Tasten an; auch in 5.6.1.
+(169) erledigt 23.12.2026 (main 6.7, OPTIMIERUNG B23): Word, PowerPoint und
+Access schneller – ScrollWindow mit Ausschnitt (`win_scroll` mit `kids`,
+Kinder wandern mit), ScrollDC ab 256 Farben, `tt_adv` merkt Breiten, `NRF`
+16 (main 32), `np_c`/`pal_gen`, `pend_any` 2, Pause der Hauptschleife je
+Sekunde, `rtc_user` (hier ein gemeinsamer Merker statt `TRTC` je Task);
+build.sh prüft GUI-Codesegmente auf 64 KB; R_USER `USER.Scroll.Aus.*`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

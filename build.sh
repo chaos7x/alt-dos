@@ -360,6 +360,21 @@ if ! awk '$1=="w16ldr_TEXT"{a=substr($4,1,4)} $1=="exports_TEXT"{b=substr($4,1,4
     echo "FEHLER: gui.map - exports_TEXT liegt nicht im Segment von w16ldr_TEXT"
     exit 1
 fi
+# ein Codesegment mit genau 64 KB baut wlink ohne Meldung, GUI.EXE faellt dann
+# beim ersten Aufruf mit Ausnahme 12 bei xxxx:FFFF um
+if ! python3 - $B/gui.map <<'EOF'
+import re, sys
+bad = 0
+for l in open(sys.argv[1], encoding='latin-1'):
+    m = re.match(r'(\w+_TEXT)\s+CODE\s+AUTO\s+\w+:(\w+)\s+(\w+)', l)
+    if m and int(m.group(2), 16) + int(m.group(3), 16) > 0xFFF0:
+        print('FEHLER: gui.map - Codesegment mit %s reicht ueber FFF0h' % m.group(1))
+        bad = 1
+sys.exit(bad)
+EOF
+then
+    exit 1
+fi
 # gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
 if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
     echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"

@@ -27,7 +27,10 @@ BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b);
 static WNDPROC desk_proc;               /* GWL_WNDPROC (0: DefWindowProc) */
 static DWORD desk_style = 0x96000000UL; /* WS_POPUP|VISIBLE|CLIPSIBLINGS|CLIPCHILDREN */
 static WORD zmax;
-BYTE pend_any = 1;                      /* need_paint/need_ncpaint irgendwo (Suche noetig) */
+/* need_paint/need_ncpaint irgendwo: 1 = Suche noetig, 2 = seit der letzten
+   Suche nichts Neues, nur Programme haben ihr WM_PAINT noch nicht geholt */
+BYTE pend_any = 1;
+static short pw_i = -1;                 /* paint_win: letzter Treffer (nur bei 2) */
 static WORD pend_gen;                   /* win_gen bei der letzten Zaehlung (pend_pt)  */
 static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI); */
                                         /* Obermenge, jede Runde neu gezaehlt   */
@@ -993,6 +996,11 @@ static int pend_tree(struct wnd FAR *w)
             return 1;
     return 0;
 }
+static int rin(const RECT FAR *a, const RECT FAR *b)    /* a ganz in b */
+{
+    return a->left >= b->left && a->top >= b->top && a->right <= b->right &&
+           a->bottom <= b->bottom;
+}
 static int move_bits(struct wnd FAR *w, const RECT FAR *o)
 {
     const RECT FAR *n = &w->wr;
@@ -1041,6 +1049,8 @@ static WORD size_kind;                  /* wParam von WM_SIZE        */
 static BYTE wm_quiet, wm_force;         /* win_move fuer SetWindowPos:   */
                                         /* ohne WM_MOVE/WM_SIZE; immer   */
                                         /* WM_NCCALCSIZE                 */
+static HWND wm_still;                   /* Kind, dessen Bits win_scroll  */
+                                        /* schon verschoben hat          */
 static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
 {
     RECT old = w->wr;
@@ -1071,7 +1081,9 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         win_gen++;
     }
     children_move(w, dx, dy);
-    if (w->visible && (sz || !move_bits(w, &old))) {
+    if (h == wm_still)
+        wm_still = 0;
+    else if (w->visible && (sz || !move_bits(w, &old))) {
         expose_kid(w, &old);
         self_new(w);
     }
@@ -1669,10 +1681,17 @@ static struct wnd FAR *paint_win(int t)
     if (pend_gen == win_gen &&
         (!pend_any || !(pend_pt & (t < 15 ? 1u << t : 0x8000u))))
         return 0;
-    for (i = 0; i < ww_top; i++)
+    /* Access fragt je Taste hunderte Male, waehrend sein WM_PAINT wartet:
+       ohne Neues bleibt der erste Treffer der erste (B23) */
+    i = pend_any == 2 && pend_gen == win_gen && pw_i >= 0 && ww[pw_i].task == t ? pw_i : 0;
+    for (; i < ww_top; i++)
         if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible &&
-            vis_all(&ww[i]))                    /* nicht unter verstecktem */
-            return &ww[i];                      /* Elternteil (Access-Liste) */
+            vis_all(&ww[i])) {                  /* nicht unter verstecktem */
+            pw_i = i;                           /* Elternteil (Access-Liste) */
+            return &ww[i];
+        }
+    if (pend_any)
+        pend_any = 1;                           /* gezeichnet: neu zaehlen */
     return 0;
 }
 
@@ -3236,8 +3255,9 @@ void user_paint_pending(void)
        ohne Sicht zaehlen nicht mit (paint_win zeichnet sie nicht) - Excel 5
        haelt mehrere versteckte ungueltige, damit suchte jede Runde alle
        Plaetze ab. Werden sie sichtbar, aendert sich win_gen. */
-    if (!pend_any && !desk_need && pend_gen == win_gen)
+    if (pend_any != 1 && !desk_need && pend_gen == win_gen)
         return;
+    pw_i = -1;
     pend_gen = win_gen;
     pend_any = 0;
     if (desk_need) {
@@ -3310,7 +3330,9 @@ void user_paint_pending(void)
         }
         pend_pt = m;
     }
-    pend_any = pend_pt != 0;
+    /* wartet nur noch WM_PAINT von Programmen, sucht erst die naechste
+       Aenderung wieder (vorher jede Runde alle Fenster, B23) */
+    pend_any = pend_pt & 0x8000u ? 1 : pend_pt ? 2 : 0;
 }
 
 /* ---- Exporte USER ----------------------------------------------------- */
@@ -4204,43 +4226,6 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
             invalidate(c, &q, 1);
         }
 }
-/* ValidateRect: nur den angegebenen Teil fuer gueltig erklaeren. Der
-   Aenderungsbereich ist ein Rechteck (upd): deckt r ihn ganz, ist nichts
-   mehr zu zeichnen; deckt r eine ganze Seite, schrumpft er; sonst bleibt
-   er (Word 6 unterklasst seine Kombinationsfelder und uebergibt dabei ein
-   Rechteck in Bildschirmkoordinaten - vorher galt dann das ganze Feld als
-   gezeichnet und blieb leer) */
-void API ValidateRect(HWND h, const RECT FAR *r)
-{
-    struct wnd FAR *w = wptr(h);
-    RECT FAR *u;
-    if (!w || !w->need_paint)
-        return;
-    if (!r) {
-        w->need_paint = 0;
-        return;
-    }
-    u = &w->upd;
-    if (r->left >= u->right || r->right <= u->left ||
-        r->top >= u->bottom || r->bottom <= u->top)
-        return;                                 /* trifft ihn nicht       */
-    if (r->left <= u->left && r->right >= u->right) {
-        if (r->top <= u->top && r->bottom >= u->bottom) {
-            w->need_paint = 0;
-            return;
-        }
-        if (r->top <= u->top)
-            u->top = r->bottom;
-        else if (r->bottom >= u->bottom)
-            u->bottom = r->top;
-    } else if (r->top <= u->top && r->bottom >= u->bottom) {
-        if (r->left <= u->left)
-            u->left = r->right;
-        else if (r->right >= u->right)
-            u->right = r->left;
-    }
-}
-
 struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
 static short paint_open;                /* offene BeginPaint (user_busy) */
 
@@ -6306,18 +6291,22 @@ BOOL API GetUpdateRect(HWND h, LPRECT r, BOOL erase)
    verschieben und nur die frei gewordenen Streifen ungueltig machen -> 1.
    Nur wenn der Bereich ganz sichtbar ist, nichts aussteht (sonst muesste
    der ungueltige Bereich mitwandern) und keine Kinder darin liegen; sonst
-   0 - der Aufrufer zeichnet alles neu. Ein Byte-Vielfaches oder nur
+   0 - der Aufrufer zeichnet alles neu. kids: ScrollWindow ohne Rechteck,
+   die Kinder wandern mit. Liegt eines vorher und nachher ganz im Bereich,
+   ist sein Bild schon verschoben und es wird nur umgesetzt (B23: das
+   Eingabefeld in der Tabelle von Access). Ein Byte-Vielfaches oder nur
    senkrecht geht ueber gdi_scroll, alles andere ueber gdi_move (6.6
    Stufe 2). ws_upd = Huelle der frei gewordenen Streifen (Client). */
 int gdi_scroll(short x0, short y0, short x1, short y1, short dx, short dy);
 int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy);
 RECT __far ws_upd;
-int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
+int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase, int kids)
 {
     struct wnd FAR *w = wptr(h);
     struct clip c;
     RECT s, st;
     short i;
+    DWORD cc = 0;
     if (!w || !w->visible || w->need_paint || (!dx && !dy))
         return 0;
     if (r) {
@@ -6332,18 +6321,40 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
     if (s.left >= s.right || s.top >= s.bottom ||
         (dx < 0 ? -dx : dx) >= s.right - s.left || (dy < 0 ? -dy : dy) >= s.bottom - s.top)
         return 0;
+    if (kids)                           /* Kinder wandern mit: ihr Platz */
+        w->style ^= cc = w->style & WS_CLIPCHILDREN;    /* zaehlt mit     */
     clip_window(h, 1, (struct clip FAR *)&c);
+    w->style |= cc;
     if (c.n != 1 || c.r[0].left > s.left || c.r[0].top > s.top ||
         c.r[0].right < s.right || c.r[0].bottom < s.bottom)
         return 0;
-    for (i = 0; i < ww_top; i++)
-        if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
-            ww[i].parent == h && rover(&ww[i].wr, &s))
-            return 0;
+    for (i = 0; i < ww_top; i++) {
+        struct wnd FAR *k = &ww[i];
+        if (k->used && k->visible && (k->style & WS_CHILD) && k->parent == h) {
+            st = k->wr;
+            if (kids)
+                OffsetRect(&st, dx, dy);
+            if ((rover(&k->wr, &s) || rover(&st, &s)) &&
+                (!kids || !rin(&k->wr, &s) || !rin(&st, &s) || pend_tree(k)))
+                return 0;
+        }
+    }
     if (!gdi_scroll(s.left, s.top, s.right, s.bottom, dx, dy) &&
         !gdi_move(dx < 0 ? s.left - dx : s.left, dy < 0 ? s.top - dy : s.top,
                   dx > 0 ? s.right - dx : s.right, dy > 0 ? s.bottom - dy : s.bottom, dx, dy))
         return 0;
+    OffsetRect(&s, -w->cr.left, -w->cr.top);
+    for (i = 0; kids && i < ww_top; i++) {
+        struct wnd FAR *k = &ww[i];
+        if (!k->used || !(k->style & WS_CHILD) || k->parent != h || (w = wptr(h)) == 0)
+            continue;
+        st = s;
+        OffsetRect(&st, w->cr.left, w->cr.top);
+        wm_still = rover(&k->wr, &st) ? HW(i) : 0;
+        wpos_geo(HW(i), k->wr.left - w->cr.left + dx, k->wr.top - w->cr.top + dy,
+                 0, 0, 0x0015, 0);              /* NOSIZE|NOZORDER|NOACTIVATE */
+        wm_still = 0;
+    }
     for (i = 0; i < 2; i++) {           /* senkrechter, waagerechter Streifen */
         st = s;
         if (!i) {
@@ -6353,8 +6364,6 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
             if (!dx) continue;
             if (dx < 0) st.left = s.right + dx; else st.right = s.left + dx;
         }
-        st.left -= w->cr.left; st.right -= w->cr.left;
-        st.top -= w->cr.top; st.bottom -= w->cr.top;
         if (!i || !dy)
             ws_upd = st;
         else
@@ -6461,67 +6470,6 @@ HWND API SetParent(HWND h, HWND np)
             expose(&was);
     }
     return old;
-}
-/* DeferWindowPos sammelt wie Windows und setzt erst in EndDeferWindowPos
-   alle Lagen (vorher sofort; Excel 5 ordnet so In-Place in Word 6 seine
-   Leisten und Bildlaufleisten an). Block: Anzahl, Platz, je Eintrag 7 Worte
-   (Fenster, Nachfolger, x, y, cx, cy, Flags); gleiches Fenster zweimal
-   wird zusammengefasst wie bei Wine (dlls/user/winpos.c, 2002) */
-DWORD API GlobalLock(WORD h);
-WORD  API GlobalReAlloc(WORD h, DWORD size, WORD flags);
-WORD API BeginDeferWindowPos(short n)
-{
-    WORD hd, FAR *b;
-    if (n < 0)
-        return 0;
-    if (n < 4)
-        n = 4;
-    if (!(hd = GlobalAlloc(0x42, 4 + (DWORD)n * 14)))
-        return 0;
-    b = (WORD FAR *)GlobalLock(hd);
-    b[0] = 0;
-    b[1] = n;
-    return hd;
-}
-WORD API DeferWindowPos(WORD hd, HWND h, HWND after, short x, short y, short cx, short cy, WORD f)
-{
-    WORD FAR *b, FAR *e, i;
-    if (!hd || !wptr(h) || !(b = (WORD FAR *)GlobalLock(hd)))
-        return 0;
-    for (i = 0; i < b[0]; i++) {
-        e = b + 2 + i * 7;
-        if (e[0] != h)
-            continue;
-        if (!(f & 0x0004)) { e[1] = after; e[6] &= ~0x0004; }   /* SWP_NOZORDER */
-        if (!(f & 0x0002)) { e[2] = x; e[3] = y; e[6] &= ~0x0002; }  /* NOMOVE */
-        if (!(f & 0x0001)) { e[4] = cx; e[5] = cy; e[6] &= ~0x0001; } /* NOSIZE */
-        e[6] |= f & 0x00E0;                     /* FRAMECHANGED/SHOW/HIDE */
-        if (!(f & 0x0010))                      /* SWP_NOACTIVATE weg  */
-            e[6] &= ~0x0010;
-        return hd;
-    }
-    if (b[0] == b[1]) {
-        WORD n = b[1] + 8;
-        if (!GlobalReAlloc(hd, 4 + (DWORD)n * 14, 0x42) || !(b = (WORD FAR *)GlobalLock(hd)))
-            return 0;
-        b[1] = n;
-    }
-    e = b + 2 + b[0]++ * 7;
-    e[0] = h; e[1] = after; e[2] = x; e[3] = y; e[4] = cx; e[5] = cy; e[6] = f;
-    return hd;
-}
-BOOL API EndDeferWindowPos(WORD hd)
-{
-    WORD FAR *b, i, n;
-    if (!hd || !(b = (WORD FAR *)GlobalLock(hd)))
-        return 0;
-    n = b[0];
-    for (i = 0; i < n; i++) {
-        WORD FAR *e = (WORD FAR *)GlobalLock(hd) + 2 + i * 7;
-        SetWindowPos(e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
-    }
-    GlobalFree(hd);
-    return 1;
 }
 HWND API GetTopWindow(HWND h)
 {
