@@ -1281,8 +1281,8 @@ Programms, das noch nie gelaufen war – #TS im Kernel beim ersten
 Taskwechsel (QEMU, 4 MB). Beide stecken auch in 5.6.
 (163) erledigt 23.12.2026 – leere Hilfe im Office-Ratgeber (main
 3407eacf, WINHELP führt Makros der Themen aus), auch auf `5.6`.
-(164) Nur auf `5.6`: Platz für dreistellige Versionen in `hdboot.asm` und
-der Titelzeile (vio.c `TCOL`); erst für eine 5.7.1 nötig.
+(164) erledigt 26.12.2026 (auch 5.7.1): Platz für dreistellige Versionen in `hdboot.asm` und
+der Titelzeile (vio.c `TCOL`).
 (165) erledigt 23.12.2026 (main 472a29a9, Programm-Manager verschwand
 still): `ifs_notready` gilt nur unter der Kernelsperre, `gwait` in
 `apps/atgui.c` endet nur noch, wenn eine Schlange wirklich weg ist, und
