@@ -2165,7 +2165,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 48 | DosSetDateTime  | BX = Datum, Uhrzeit (FAT-Format) → Echtzeituhr stellen |
 | 49 | DosLabel        | BX = Laufwerk, CX = Ausgabe (Bezeichnung, Seriennummer), DX = neue Bezeichnung oder 0 |
 | 46 | DosQChildRC     | → Rückgabewert des zuletzt beendeten Kindes (255 = Ausnahme oder Strg+C); BX = 1: dazu Bit 8 = vom System abgebrochen |
-| 45 | DosQFSInfo      | BX = Laufwerk, CX = Puffer: Dateisystem-Name, Sektoren, Sektorgröße, Flags; BX \| `QFS_HIDDEN` (100h, 6.7) auch für Laufwerke, die JOIN oder `MOUNT=` als Verzeichnis eingehängt hat |
+| 45 | DosQFSInfo      | BX = Laufwerk, CX = Puffer: Dateisystem-Name, Sektoren, Sektorgröße, Flags; BX \| `QFS_HIDDEN` (100h, 6.7) auch für Laufwerke, die JOIN oder `MOUNT=` als Verzeichnis eingehängt hat, `QFS_NOPROBE` (200h, 6.7) ohne nach der Diskette zu sehen |
 | 50 | VioSetMode      | BX = 1 Vollbild (alle Zeilen ohne Titel- und Statusleiste), 0 normal → Zeilenzahl; der normale Inhalt wird gesichert und am Ende wiederhergestellt |
 | 51 | VioSetCurPos    | BX = Zeile << 8 \| Spalte (Zeile FFh = Cursor aus); BX = FFFEh fragt ab → Zeile << 8 \| Spalte, Bit 15 = aus (seit 21.12.2026) |
 | 52 | KbdShift        | → Umschalttasten jetzt: 1 Umschalt, 2 Strg, 4 Alt, 8 AltGr |

@@ -743,9 +743,13 @@ kein solches Laufwerk.
 nicht formatiert. `flags` nennt mit `FSI_REMOVABLE` Disketten, `FSI_REMDISK`
 Wechselplatten, `FSI_READONLY` CDs, `FSI_REMOTE` Netzlaufwerke,
 `FSI_NOMEDIA` ein leeres Laufwerk und `FSI_DIRTY`, dass die Platte nicht
-sauber abgemeldet war. Ein leeres Laufwerk ist hier kein Fehler. So zählt
-man die Laufwerke auf (`d | QFS_HIDDEN`, ab 6.7, fragt auch nach
-Laufwerken, die JOIN oder `MOUNT=` als Verzeichnis eingehängt hat):
+sauber abgemeldet war. Ein leeres Laufwerk ist hier kein Fehler.
+`d | QFS_HIDDEN` (ab 6.7) fragt auch nach Laufwerken, die JOIN oder `MOUNT=`
+als Verzeichnis eingehängt hat. Der Aufruf sieht nach, ob eine Diskette
+eingelegt ist; bei leerem Laufwerk dauert das rund 0,3 s. Wer nur die Art
+des Laufwerks wissen will, nimmt `d | QFS_NOPROBE` (ab 6.7): Dann bleibt das
+Diskettenlaufwerk in Ruhe, und `fsname`, `sectors` und `FSI_NOMEDIA` nennen
+den letzten bekannten Stand. So zählt man die Laufwerke auf:
 
 ```c
 /* Bit n = Laufwerk 'A' + n gibt es */

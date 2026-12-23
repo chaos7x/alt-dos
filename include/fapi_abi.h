@@ -1602,6 +1602,10 @@ struct fapi_fsinfo {
 #define QFS_HIDDEN          0x100   /* BX | : auch Laufwerke, die JOIN oder
                                        MOUNT= in ein Verzeichnis eingehaengt
                                        hat (MOUNT= ab 26, DosQJoin) - 6.7  */
+#define QFS_NOPROBE         0x200   /* BX | : Diskettenlaufwerk nicht ansehen
+                                       (leer kostet das 0,3 s); fsname,
+                                       sectors und FSI_NOMEDIA sind dann der
+                                       letzte bekannte Stand - 6.7        */
 #define FSI_REMOVABLE       0x01
 #define FSI_READONLY        0x02
 #define FSI_DIRTY           0x04    /* beim Einhaengen nicht sauber abgemeldet */

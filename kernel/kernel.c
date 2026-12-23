@@ -4670,15 +4670,19 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_QFSINFO: {
         struct fapi_fsinfo __far *fi;
         const char *nm;
-        int dv;
+        int dv, np;
         k = a1 & QFS_HIDDEN;                    /* auch JOIN und MOUNT=  */
-        a1 &= ~QFS_HIDDEN;
-        if (a1 >= (k ? NVOL : NDRIVE) || IS_PRE(a1) || !vol_present(a1) ||
+        np = a1 & QFS_NOPROBE;                  /* Diskette nicht ansehen */
+        a1 &= ~(QFS_HIDDEN | QFS_NOPROBE);
+        if (a1 >= (k ? NVOL : NDRIVE) || IS_PRE(a1))
+            return FAPI_ERROR;
+        np = np && a1 < 2 && vol[a1].present && IS_FLOPPY(vol[a1].blk);
+        if ((!np && !vol_present(a1)) ||
             (!k && join_hidden(a1)) || !user_ok(usel, a2, sizeof(*fi), 1))
             return FAPI_ERROR;
         fi = MK_FP(usel, a2);
         dv = vol[a1].blk;
-        if (IS_FLOPPY(dv) && !vol[a1].locked && blk_media(dv) == 1)
+        if (!np && IS_FLOPPY(dv) && !vol[a1].locked && blk_media(dv) == 1)
             vol_reset(a1);                  /* andere Diskette: neu      */
         if (IS_REM(dv) && !vol[a1].locked && vol_check(a1))
             ifs_notready = 0;               /* Wechselplatte: nur FSI_NOMEDIA */
