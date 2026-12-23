@@ -390,6 +390,24 @@ unsigned __far swap_make_run(unsigned n)
     return ok;
 }
 
+/* eine Seite fuer eine Box (lo = unter 2 GB, Seitentabellen); ist nichts
+   frei, zuerst kalte Seiten der Programme auslagern, dann die der Boxen -
+   0 = nichts mehr zu holen. Bis 6.6 gaben nur die Boxen selbst ab: hatten
+   Programme den Speicher belegt, scheiterte der Box-Start, und eine
+   laufende Box, von der gerade nichts mehr im Speicher stand, bekam ihre
+   Seite nicht zurueck (Abbruch, im Kernel eine Panik; 23.12.2026).
+   Mehrere Versuche: beim Schreiben nimmt ein anderer die Seite mitunter
+   gleich wieder weg. */
+pg_t __far box_page(int lo)
+{
+    pg_t p;
+    unsigned k = 0;
+    while ((p = lo ? mem_alloc(1) : mem_alloc_hi(1)) == 0 && k++ < 16 &&
+           (sa_out(8) || swap_out(8)))
+        ;
+    return p;
+}
+
 /* reservierte DPMI-Seite beim ersten Zugriff holen und nullen -> 1 */
 static int lazy_in(int t, unsigned long lp)
 {
@@ -399,9 +417,9 @@ static int lazy_in(int t, unsigned long lp)
     e = pte_at(t, lp, &pt);
     if (!pt || (e & (PTE_P | PTE_SWP)) || !(e & PTE_LAZY))
         return pt != 0 && (e & PTE_P);
-    if (!(p = mem_alloc_hi(1)) && (!sw_sel || !swap_out(8) || !(p = mem_alloc_hi(1))))
+    if (!(p = box_page(0)))
         return 0;
-    e = pte_at(t, lp, &pt);             /* swap_out kann schlafen        */
+    e = pte_at(t, lp, &pt);             /* box_page kann schlafen        */
     if ((e & PTE_P) || !(e & PTE_LAZY)) {
         mem_free(p, 1);
         return (e & PTE_P) != 0;
@@ -424,7 +442,7 @@ static int page_in(int t, unsigned long lp)
     e = pte_at(t, lp, &pt);
     if (!(e & PTE_SWP))
         return (e & PTE_LAZY) ? lazy_in(t, lp) : pt != 0 && (e & PTE_P);
-    if (!(p = mem_alloc_hi(1)) && (!swap_out(8) || !(p = mem_alloc_hi(1))))
+    if (!(p = box_page(0)))
         return 0;
     s = (unsigned)(e >> 12);
     if (slot_io(s, 0)) {

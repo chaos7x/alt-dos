@@ -698,6 +698,10 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
 - Auslagerung seitenweise auch für Programme (Programmbereich 1–2 GB,
   Seiten erst beim ersten Zugriff, kalte Seiten in `SWAPPER.DAT`); die
   Segment-Auslagerung bleibt nur auf `5.x` – Word 6 und Excel 5 auf 4 MB
+- DOS-Boxen bei vollem Speicher (6.6.1): der Kernel lagert dafür auch
+  Programme aus, statt den Start abzulehnen oder die Box abzubrechen; dabei
+  behoben: nach einem gescheiterten Box-Start konnten andere Programme
+  Daten verlieren
 - Win16: Laden bei Bedarf wie Windows (LOADONCALL) – Codesegmente ohne
   PRELOAD liest die Oberfläche erst beim ersten Aufruf (Segment „nicht
   vorhanden“, der Kernel meldet den Zugriff über FAPI_SEGCTL `SEG_NPHND`);

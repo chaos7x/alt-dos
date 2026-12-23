@@ -31,6 +31,7 @@ extern unsigned short e820_n, e801_lo, e801_hi, mem_ext_kb, mem_conv_kb;
 void          __far mem_init(pg_t low, unsigned conv_kb); /* low: erste freie Seite hinter dem Kernel */
 pg_t          __far mem_alloc(unsigned pages);      /* -> erste Seite, 0 = kein Speicher */
 pg_t          __far mem_alloc_low(unsigned pages);  /* unter 16 MB (ISA-DMA)   */
+pg_t          __far box_page(int lo);  /* swap.c: eine Seite fuer eine Box */
 pg_t          __far mem_alloc_hi(unsigned pages);   /* bevorzugt ueber MEM_LOW_PG */
 pg_t          __far mem_alloc_top(void);            /* eine Seite von oben (Cache) */
 extern unsigned char mem_low_req;                   /* mem_alloc_low wartet     */

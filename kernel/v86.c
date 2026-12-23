@@ -156,22 +156,18 @@ static unsigned char idle_ms[NBOX];    /* Maus der letzten Abfrage (Summe) */
 static unsigned char idle_tk[NBOX];    /* Takt, zu dem idle_n zaehlt      */
 
 unsigned long v86_pages;                /* Seiten aller Boxen (MEM)      */
-/* reicht der Speicher nicht (auch nicht nach dem Cache), lagert swap_out
-   selten benutzte Seiten der Boxen aus (Auslagerungsdatei) */
+/* reicht der Speicher nicht (auch nicht nach dem Cache), lagert box_page
+   (swap.c) selten benutzte Seiten der Programme und Boxen aus */
 static pg_t vp_alloc(void)
 {
-    pg_t p = mem_alloc(1);
-    if (!p && swap_out(16))
-        p = mem_alloc(1);
+    pg_t p = box_page(1);
     if (p)
         v86_pages++;
     return p;
 }
 static pg_t vp_alloc_hi(void)           /* Box-Speicher: auch ueber 2 GB */
 {
-    pg_t p = mem_alloc_hi(1);
-    if (!p && swap_out(16))
-        p = mem_alloc_hi(1);
+    pg_t p = box_page(0);
     if (p)
         v86_pages++;
     return p;
@@ -399,12 +395,16 @@ static pg_t cap_pg;
 static unsigned char cap_rows, cap_len_r[ROWS];
 static unsigned cap_len;                /* 0 = nichts gemerkt            */
 
-static void cap_free(void)
-{
+static void cap_free(void)              /* Seite bleibt, solange es Boxen */
+{                                       /* gibt: beim Ende einer Box darf */
+    int t;                              /* niemand auslagern              */
+    cap_len = 0;
+    for (t = 0; t < NBOX; t++)
+        if (pd_box[t])
+            return;
     if (cap_pg)
         mem_free(cap_pg, 1);
     cap_pg = 0;
-    cap_len = 0;
 }
 
 static unsigned cap_get(unsigned i)
@@ -421,7 +421,7 @@ static void capture(int t)
     unsigned r, c, last, crow, v;
 
     cap_free();
-    if ((cap_pg = mem_alloc(1)) == 0)
+    if (!cap_pg && (cap_pg = mem_alloc(1)) == 0)
         return;                         /* kein Speicher: Text geht verloren */
     scratch2_map(PG_LIN(pt_box[t]), 4095);
     e = get32(SCRATCH2, 0xB8);
@@ -666,6 +666,12 @@ unsigned long __far v86_create(int t, unsigned kb)
         return 0;
     }
     pd_box[t] = p;
+    if (!cap_pg && (p = box_page(1)) != 0) {    /* fuer capture: bis 6.6 ging */
+        if (cap_pg)                     /* der Text (auch "> Datei") bei  */
+            mem_free(p, 1);             /* vollem Speicher verloren       */
+        else
+            cap_pg = p;
+    }
     /* Seitenverzeichnis: 0 = eigene Tabelle, ab 512 wie der Kernel */
     for (i = 0; i < 1024; i++) {
         e = 0;
@@ -678,10 +684,14 @@ unsigned long __far v86_create(int t, unsigned kb)
         put32(SCRATCH2, i, e);
     }
     sa_box_pd(SCRATCH2);                /* Programmbereich (nur Ring 0)   */
-    /* Seitentabelle: erst leer und ROM, dann eigene Seiten */
+    /* Seitentabelle: erst leer und ROM, dann eigene Seiten. F0 bleibt leer,
+       bis die eigene BIOS-Seite da ist: v86_destroy gibt diesen Eintrag
+       frei - reichte der Speicher unten nicht, galt bis 6.6 die Seite des
+       ROMs danach als freier Speicher, und was ein Programm dorthin
+       schrieb, war weg (23.12.2026) */
     scratch2_map(PG_LIN(pt_box[t]), 4095);
     for (i = 0; i < 1024; i++)
-        put32(SCRATCH2, i, i >= 0xC0 && i < 0x100 ? PG_LIN(i) | PTE_ROM : 0);
+        put32(SCRATCH2, i, i >= 0xC0 && i < 0x100 && i != 0xF0 ? PG_LIN(i) | PTE_ROM : 0);
     for (i = 0; i <= n + 1; i++) {      /* n: Ersatzseite, n+1: BIOS-Seite */
         p = vp_alloc_hi();
         if (!p) {
@@ -4673,7 +4683,7 @@ static void xms(struct v86_frame *f, int t)
             pg_t q = own_page_hi();
             if (!q) {
                 while (p--) {
-                    vp_free(pte_get(t, at + p) >> 12);
+                    pte_drop(pte_get(t, at + p));   /* auch ausgelagert  */
                     pte_set(t, at + p, PG_LIN(at + p) | PTE_ROM);
                     BCLR(umb_used[t], at + p);
                 }

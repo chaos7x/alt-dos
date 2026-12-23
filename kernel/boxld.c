@@ -27,6 +27,7 @@ extern unsigned char ems_nf[];
 
 void __far kf_tss_init(int t, unsigned long cr3);       /* kernel.c */
 void __far kf_task_end(int t);
+int __far dem_box_mem(void);            /* dem.c */
 void __far kf_kseg_free(unsigned sel);
 unsigned long __far kf_mem_avail_kb(void);              /* k2thunk.c */
 #define tss_init(t, c)  kf_tss_init((t), (c))
@@ -216,7 +217,7 @@ int __far load_img(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = v86_create(t, box_kb);
+    cr3 = dem_box_mem() ? v86_create(t, box_kb) : 0;
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
@@ -256,7 +257,7 @@ int __far load_cm(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = v86_create(t, box_kb);
+    cr3 = dem_box_mem() ? v86_create(t, box_kb) : 0;
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
