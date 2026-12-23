@@ -1491,7 +1491,7 @@ struct fapi_xcpt_info {
     unsigned short thread;              /* 0 Hauptthread, 1 anderer       */
     unsigned long  cr2;                 /* #PF: Adresse                   */
 };
-#define FAPI_VIOWIN         0x6F    /* Textsitzung im Fenster (6.6, Wirt
+#define FAPI_VIOWIN         0x6F    /* Textsitzung im Fenster (5.7, Wirt
                                        CONHOST in der GUI): BX = VW_*, CX =
                                        Sitzung (EXEC_WINDOW), DX = Puffer */
 #define VW_INFO             0       /* -> struct fapi_viowin bei DX        */
@@ -1501,6 +1501,9 @@ struct fapi_xcpt_info {
 #define VW_FULL             3       /* Sitzung ins Vollbild (Alt+Eingabe) */
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */
+#define VW_MOUSE            5       /* Maus im Fenster: CX = Sitzung |
+                                       Tasten (MOU_*) << 8, DX = Zeile << 8 |
+                                       Spalte                             */
 #define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
                                        POWER.EXE): BX = PWR_*, CX = Puffer,
                                        DX = Groesse */
@@ -1689,7 +1692,7 @@ struct fapi_gdir {
 };
 #define KEY_TASKMGR         0x01FF
 #define KEY_CTRLALTDEL      0x02FF
-#define EXEC_WINDOW         4       /* eigene Sitzung im Fenster (6.6): nicht
+#define EXEC_WINDOW         4       /* eigene Sitzung im Fenster (5.7): nicht
                                        nach vorn, Tasten ueber FAPI_VIOWIN;
                                        Ergebnis 8000h | Sitzung          */
 #define EXEC_REPLACE        5       /* wie execve: das neue Programm tritt an

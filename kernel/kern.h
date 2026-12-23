@@ -19,7 +19,8 @@
 #define DMABUF      0x38            /* DMA-Puffer fuer Laufwerke           */
 #define SCRATCH2    0x40            /* zweites Fenster, z. B. fuer Kopien   */
 
-#define NTASK       8               /* Tasks und Sitzungen hoechstens       */
+#define NTASK       10              /* Tasks und Sitzungen hoechstens (8 -> 10,
+                                       5.7: ein Fenster mit CMD braucht 2)  */
 #define TSS_IDX(i)  (9 + (i))
 #define LDT_IDX(i)  (9 + NTASK + (i))
 #define SCR_IDX(i)  (9 + 2 * NTASK + (i))   /* Bildschirmpuffer je Sitzung */
@@ -34,9 +35,9 @@
 #define NKSEG       40              /* eigene Kernelsegmente (kseg_alloc); 5.6: 24 -> 40, mit W32.SYS (3 PHYSMAP) und AHA154X war die Warteschlange der GUI nicht mehr anzulegen */
 #define KSEG_IDX(i) (9 + 3 * NTASK + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 3 * NTASK + 2 * NDRV + NKSEG)
-#define KCODE2      0x2E8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KCODE2      0x318           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define KCODE3_IDX  (KCODE2_IDX + 1)  /* 5.6: IPC, NE-Lader          */
-#define KCODE3      0x2F0           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3      0x320           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define LDTD_IDX    (KCODE3_IDX + 1)  /* 5.6: Fenster auf die LDTs aller Tasks */
 #define LDTD        (LDTD_IDX * 8)
 #define NGDT        (LDTD_IDX + 1)
@@ -217,7 +218,14 @@ void __far vio_close(int s);
 void __far vio_title(int s, const char *title);
 void __far vio_focus(int s);
 void __far vio_next(void);
-int __far vio_fg(void);
+int __far vio_fg(void);                /* Sitzung mit den Tasten           */
+int __far vio_front(void);             /* Sitzung auf dem Bildschirm       */
+void __far vio_winexec(int s, int t, int host);     /* 5.7: Sitzung im Fenster */
+int  __far vio_winkey(void);                        /* Alt+Eingabe zustaendig? */
+void __far vio_unwin(void);                         /* Tasten zurueck an die GUI */
+void __far vio_winfull(void);                       /* Alt+Eingabe ausfuehren  */
+unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask);
+extern signed char kwin;               /* Fenster-Sitzung mit dem Fokus, -1 */
 int __far vio_used(int s);
 void __far vio_cls(int s);
 void __far vio_tty(int s, unsigned sel, unsigned off, unsigned len);

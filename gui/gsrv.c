@@ -714,7 +714,7 @@ static char fx_cmd[FAPI_ARGLEN + FAPI_PATHLEN];
 int fx_start(LPCSTR path, LPCSTR args)
 {
     int k = fx_kind(path);
-    WORD n, a;
+    WORD n, a, w = 0;                           /* w: Laenge von CONHOST */
     if (k < 0)
         return EXEC_ERR_NOTFOUND;               /* keine Datei          */
     n = fstrlen(path);
@@ -734,8 +734,19 @@ int fx_start(LPCSTR path, LPCSTR args)
     fx_show = 0;
     for (a = 0; a < n; a++)                     /* WinExec kommt ANSI   */
         fx_cmd[a] = ansi2oem((BYTE)fx_cmd[a]);
+#ifdef CPU386
     if (k != 2) {           /* Text-/DOS-Programm: im Fenster ueber CONHOST
                                (6.6), ohne CONHOST in eigener Sitzung   */
+#else
+    /* 5.7: nur Textprogramme. Die DOS-Box (RBOX, Real Mode) braucht den
+       ganzen Bildschirm, DOS-Programme allein lehnt der Kernel ab */
+    w = fstrlen(path);
+    while (w && path[w - 1] != '\\' && path[w - 1] != ':')
+        w--;
+    a = fstricmp(path + w, "RBOX.EXE");
+    w = 0;
+    if (k == 1 && a) {
+#endif
         static char ch[] = "C:\\DOS\\CONHOST.EXE ";
         WORD l = sizeof(ch) - 1;
         ch[0] = gui_drive();
@@ -744,11 +755,17 @@ int fx_start(LPCSTR path, LPCSTR args)
             fmemmove(fx_cmd + l, fx_cmd, n + 1);
             fmemcpy(fx_cmd, ch, l);
             fx_cmd[l - 1] = ' ';
+            w = l;
             k = 2;
         }
         ch[l - 1] = ' ';
     }
     a = DosExecPgm(fx_cmd, k == 2 ? EXEC_DETACH : EXEC_ASYNC);
+    if (a && w) {                       /* kein Platz fuer den Wirt des  */
+        fmemmove(fx_cmd, fx_cmd + w, n + 1);    /* Fensters: eigene Sitzung */
+        k = 1;
+        a = DosExecPgm(fx_cmd, EXEC_ASYNC);
+    }
     if (a)                              /* EXEC_ERR_* (1..5) oder NK_ERROR */
         return a <= EXEC_ERR_DLL ? a : 2;   /* (GUI.EXE meldet NOMEM eigens) */
     if (k == 2) {

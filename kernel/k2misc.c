@@ -54,7 +54,7 @@ void __far mem_detail(struct fapi_meminfo __far *p)
     }
     p->drv_kb = U2K(dp);
     p->ktab_kb = U2K(kp);
-    p->task_kb = U2K(((unsigned long)NTASK * NLDT * 8 + 255) >> 8);   /* LDTD */
+    p->task_kb = U2K((((unsigned long)(NTASK * NLDT) << 3) + 255) >> 8);   /* LDTD */
     p->ses_kb = U2K(sp);
     p->pgt_kb = 0;                              /* 286: kein Paging      */
     p->dll_kb = U2K(ne_pages());

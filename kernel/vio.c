@@ -39,6 +39,14 @@
 
 struct session ses[NTASK];              /* mit vgagfx.c (KCODE2) geteilt */
 int fg = -1;
+int kfg = -1;                           /* Tasten, Ton, Strg+C: fg, oder die
+                                           Fenster-Sitzung (kwin) in der GUI */
+signed char kwin = -1;                  /* Sitzung im Fenster mit dem Fokus */
+static void kfg_upd(void)
+{
+    kfg = kwin >= 0 && ses[kwin].used && ses[kwin].wtask >= 0 &&
+          ses[kwin].wses == fg ? kwin : fg;
+}
 static unsigned char dlo = 0xFF, dhi; /* geaenderte Pufferzeilen dlo..dhi
                                          der Vordergrund-Sitzung (FF = keine) */
 unsigned char cur_dirty;
@@ -223,14 +231,16 @@ static void cursor(void)
 
 static void title_bar(void)
 {
-    static char n[] = "Sitzung ?";
+    static char n[] = "Sitzung ??";
     vfill(0, TITLE_ATTR);
     vputs(0, 1, "AT-DOS " ATDOS_VER, TITLE_ATTR);
     if (fg >= 0) {
-        n[8] = (char)('1' + fg);
+        unsigned v = fg + 1;            /* 5.7: bis 10 Sitzungen        */
+        n[8] = (char)(v >= 10 ? '1' : '0' + v);
+        n[9] = (char)(v >= 10 ? '0' + v - 10 : 0);
         vputs(0, 12, "\xB3", TITLE_ATTR);
         vputs(0, 14, n, TITLE_ATTR);
-        vputs(0, 24, ses[fg].title, TITLE_ATTR);
+        vputs(0, 24 + (v >= 10), ses[fg].title, TITLE_ATTR);
     }
 }
 
@@ -406,6 +416,7 @@ int __far vio_open(const char *title)
     ses[s].gfx = 0;
     ses[s].gfx_sel = 0;
     ses[s].gfx_dir = 0;
+    ses[s].wtask = -1;
     ses[s].gfx_save = 0;
     ses[s].attr = ATTR;
     ses[s].ansi = 1;                /* wie OS/2: ANSI ist an          */
@@ -442,11 +453,15 @@ void __far vio_close(int s)
         ses[s].gfx_save = 0;
     }
     ses[s].used = 0;
+    ses[s].wtask = -1;
+    if (kwin == s)
+        kwin = -1;
     gdt[SCR_IDX(s)].access = 0;
     if (s == fg) {
         fg = -1;
         vio_next();
     }
+    kfg_upd();
 }
 
 int __far vio_used(int s)
@@ -461,7 +476,15 @@ void __far vio_rehw(void)
     redraw();
 }
 
+/* Sitzung, die Tasten, Strg+C und den Ton bekommt: die vorn, oder in der
+   GUI die Sitzung im Fenster mit dem Fokus (Bildschirm bleibt fg) */
 int __far vio_fg(void)
+{
+    return kfg;
+}
+
+/* Sitzung auf dem Bildschirm (Codepage, RBOX) */
+int __far vio_front(void)
 {
     return fg;
 }
@@ -472,6 +495,7 @@ void __far vio_focus(int s)
         return;
     gfx_out();                      /* Grafik der alten Sitzung sichern */
     fg = s;
+    kfg_upd();
     kbd_flush();
     if (cp_ses[s] != cp_hwi) {      /* Codepage der Sitzung: Zeichensatz */
         cp_hw(cp_ses[s]);           /* und Tasten umstellen              */
@@ -756,6 +780,7 @@ int __far vio_gui_key(unsigned k)
     kbd_buf[kbd_head] = k;
     kbd_head = n;
     gk_fwd[i] = 1;
+    vio_unwin();                    /* auch aus einem CMD-Fenster        */
     gk_at[i] = get_ticks();
     if (i)                          /* Programm gibt nie ab: IRQ 0      */
         gk_cad = 1100;
@@ -918,6 +943,121 @@ void __far vio_task_end(int s, int t)
     }
     if (s >= 0 && ses[s].used && !ses[s].top && ses[s].owner == t)
         vio_setmode(s, 0, -1);
+    for (s = 0; s < NTASK; s++)             /* Fensterwirt endet: Sitzung */
+        if (ses[s].used && ses[s].wtask == t) { /* laeuft normal weiter */
+            ses[s].wtask = -1;
+            if (kwin == s)
+                kwin = -1;
+        }
+    kfg_upd();
+}
+
+/* ---- Textsitzung im Fenster (5.7, aus 6.6) ----------------------------
+   Der Wirt (CONHOST, ein FX-Programm der GUI) startet ein Programm mit
+   EXEC_WINDOW in einer eigenen Sitzung, die nicht nach vorn kommt. Er
+   liest ihren Puffer ueber einen Alias (VW_GETBUF) und zeichnet ihn; hat
+   sein Fenster den Fokus, bekommt die Sitzung die Tasten (kfg), der
+   Bildschirm bleibt bei der GUI. Alt+Eingabe schaltet ins Vollbild und
+   zurueck, wie im erweiterten Modus von Windows 3.x. */
+void __far vio_winexec(int s, int t, int host)
+{
+    ses[s].wtask = (signed char)t;
+    ses[s].wses = (unsigned char)host;
+    kwin = (signed char)s;
+    kfg_upd();
+}
+
+/* Alt+Eingabe aus dem Tastatur-Interrupt: gilt es einer Fenster-Sitzung? */
+int __far vio_winkey(void)
+{
+    return kfg != fg || (fg >= 0 && ses[fg].wtask >= 0);
+}
+
+/* Tasten der Oberflaeche (Strg+Esc, Alt+Tab, Alt+Leertaste, Strg+Alt+Entf,
+   Strg+Umschalt+Esc) aus dem Tastatur-Interrupt: hat gerade ein Fenster
+   die Tasten, bekommt die GUI sie zurueck und liest diese selbst; CONHOST
+   holt sie sich mit dem Fokus wieder. Vorher landeten sie als Zeichen im
+   Programm des Fensters. */
+void __far vio_unwin(void)
+{
+    if (kfg != fg) {
+        kwin = -1;
+        kfg = fg;
+    }
+}
+
+/* Alt+Eingabe (Scheduler): Fenster -> Vollbild, Vollbild -> Fenster */
+void __far vio_winfull(void)
+{
+    if (kfg != fg && kfg >= 0)
+        vio_focus(kfg);
+    else if (fg >= 0 && ses[fg].wtask >= 0 && ses[ses[fg].wses].used) {
+        kwin = (signed char)fg;
+        vio_focus(ses[fg].wses);
+    }
+}
+
+static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col);
+
+/* FAPI_VIOWIN fuer den Task t; p zeigt auf den Puffer des Aufrufers
+   (VW_INFO, VW_FONT, Groesse geprueft). -> 0 / FAPI_ERROR */
+unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask)
+{
+    unsigned on, b;
+    if (sub == VW_FONT) {
+        unsigned char __far *d = p;
+        unsigned short w[8];
+        unsigned c;
+        win_save(w);
+        if (cp_fontlin)
+            scratch_map(cp_fontlin, 4095);
+        else
+            scratch_map(seg_lin(vga_font16), 4095);
+        for (c = 0; c < 4096; c++)
+            d[c] = *(unsigned char __far *)MK_FP(SCRATCH, c);
+        win_restore(w);
+        return 0;
+    }
+    on = s & 0x8000;
+    b = (s >> 8) & 7;                       /* VW_MOUSE: Tasten         */
+    s &= sub == VW_MOUSE ? 0xFF : 0x7FFF;
+    if (s >= NTASK || !ses[s].used || ses[s].wtask != t)
+        return FAPI_ERROR;
+    if (sub == VW_INFO) {
+        struct fapi_viowin __far *v = p;
+        int i;
+        v->rows = ses[s].rows;
+        v->cols = SCOLS;
+        v->row = ses[s].row;
+        v->col = ses[s].col;
+        v->hidecur = ses[s].hidecur;
+        v->gfx = ses[s].gfx;
+        v->focus = kfg == (int)s;
+        v->full = fg == (int)s;
+        v->task = (unsigned)ftask;
+        for (i = 0; i < 13; i++)
+            v->title[i] = ses[s].title[i];
+        return 0;
+    }
+    if (sub == VW_FOCUS) {
+        if (on)                             /* CX Bit 15: an            */
+            kwin = (signed char)s;
+        else if (kwin == (int)s)
+            kwin = -1;
+        kfg_upd();
+        return 0;
+    }
+    if (sub == VW_FULL) {
+        kwin = (signed char)s;
+        vio_focus(s);
+        return 0;
+    }
+    if (sub == VW_MOUSE) {
+        on = (unsigned)(unsigned long)p;      /* DX: Zeile << 8 | Spalte */
+        vio_wmouse(s, b, on >> 8, on & 0xFF);
+        return 0;
+    }
+    return sub == VW_GETBUF ? 0 : FAPI_ERROR;
 }
 
 /* ---- Maus --------------------------------------------------------------- */
@@ -1246,6 +1386,45 @@ static int mou_scale(int d)
             d += d;
     }
     return d;
+}
+
+/* Maus im Fenster einer Textsitzung (VW_MOUSE, aus 6.6): der Wirt (CONHOST)
+   meldet Zelle und Tasten unter dem Mauszeiger der GUI; Programme mit
+   MouOpen bekommen ein Ereignis wie von vio_mou_event. */
+static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
+{
+    unsigned f, n;
+    struct session *p = &ses[s];
+    struct mouev *e;
+    if (p->mou_owner < 0 || p->gfx)
+        return;                             /* kein Mausprogramm        */
+    if (row >= p->rows)
+        row = p->rows - 1;
+    if (col >= SCOLS)
+        col = SCOLS - 1;
+    f = irq_off();
+    if (p->mq_n) {                          /* gleiche Zelle und Tasten */
+        e = &mq[s][(p->mq_head + p->mq_n - 1) % MQ_LEN];
+        if (e->b == b && e->row == row && e->col == col) {
+            irq_restore(f);
+            return;
+        }
+    }
+    if (p->mq_n == MQ_LEN && mq[s][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == b)
+        n = (p->mq_head + MQ_LEN - 1) % MQ_LEN;
+    else if (p->mq_n == MQ_LEN) {
+        irq_restore(f);
+        return;
+    } else
+        n = (p->mq_head + p->mq_n++) % MQ_LEN;
+    e = &mq[s][n];
+    e->b = (unsigned char)b;
+    e->row = (unsigned char)row;
+    e->col = (unsigned char)col;
+    e->x = (unsigned short)(col * 8);
+    e->y = (unsigned short)((row + p->top) * 16);
+    e->t = (unsigned short)ticks;
+    irq_restore(f);
 }
 
 void __far vio_mou_show(int s, int on)

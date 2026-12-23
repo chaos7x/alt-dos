@@ -528,7 +528,7 @@ static void ldt_init(void)
     unsigned u, i, n;
     if ((unsigned long)mem_conv_kb + mem_ext_kb < 3072)
         nldt = NLDT_MIN;
-    n = UNITS((unsigned long)NTASK * NLDT * 8);
+    n = UNITS((unsigned long)(NTASK * NLDT) << 3);
     u = mem_alloc(n);
     if (!u)
         panic("Kein Speicher fuer die LDTs.");
@@ -2002,7 +2002,7 @@ static int cp_set(int s, unsigned cp)
     if (i == 0xFF || s < 0 || s >= NTASK)
         return -1;
     cp_ses[s] = (unsigned char)i;
-    if (s == vio_fg() && i != cp_hwi) {
+    if (s == vio_front() && i != cp_hwi) {  /* (im Fenster: VW_FONT)   */
         cp_hw(i);
         vio_refont();
     }
@@ -2190,9 +2190,10 @@ static int task_create(const char *cmd, int session, int parent, int from)
     task[t].hold = 0;
     task[t].want_lock = 0;
     for (i = 0; i < 3; i++) {                   /* Standard-Handles erben */
-        task[t].std[i] = from >= 0 ? task[from].std[i] : CONS;
-        of_ref(task[t].std[i]);
-    }
+        task[t].std[i] = from >= 0 && !(task[from].nocon && task[from].session != session) ?
+                         task[from].std[i] : CONS;  /* neue Sitzung eines los- */
+        of_ref(task[t].std[i]);                 /* geloesten Aufrufers     */
+    }                                           /* (CONHOST): Konsole      */
     task[t].nocon = exec_nocon ||               /* DETACH, auch die Kinder */
         (from >= 0 && task[from].nocon && task[from].session == session);
     exec_nocon = 0;
@@ -2542,8 +2543,12 @@ static void sched(int keep)
     for (;;) {
         run_flag = 0;
         if (kbd_switch_req) {
+            unsigned char k = kbd_switch_req;
             kbd_switch_req = 0;
-            vio_next();
+            if (k == 2)
+                vio_winfull();          /* Alt+Eingabe (5.7)            */
+            else
+                vio_next();
         }
         if (kbd_break_req) {
             kbd_break_req = 0;
@@ -3319,7 +3324,7 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_SIGRETURN: case FAPI_YIELD: case FAPI_SLEEP:
     case FAPI_SHUTDOWNHOLD: case FAPI_MOUOPEN: case FAPI_MOUREADEVENT:
     case FAPI_MOUSHOWPTR: case FAPI_CLIPPUT: case FAPI_CLIPGET:
-    case FAPI_VIOGETBUF: case FAPI_VIOSHOWBUF: case FAPI_VIOSETGFX:
+    case FAPI_VIOGETBUF: case FAPI_VIOSHOWBUF: case FAPI_VIOSETGFX: case FAPI_VIOWIN:
     case FAPI_VIOGETPHYSBUF: case FAPI_VIOSETPAL: case FAPI_VIOSETPLANE:
     case FAPI_VIOSETPAGE: case FAPI_AUDIO:     /* Ton wartet auf die Karte */
     case FAPI_QTICKS: case FAPI_NET: case FAPI_UFS:          /* Netz: eigene Sperren  */
@@ -3486,11 +3491,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return EXEC_ERR_NOTFOUND;
         a3 = a2 & EXEC_PID;                     /* PID zurueck (5.7)     */
         a2 &= ~EXEC_PID;
-        if (a2 == EXEC_WINDOW)                  /* Fenster (6.6) gibt es  */
-            return FAPI_ERROR;                  /* hier nicht; lief sonst
-                                                   unsichtbar synchron in
-                                                   der Sitzung der GUI    */
-        if (a2 == EXEC_ASYNC) {
+        if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
             int ns = vio_open("");
             if (ns < 0)
                 return EXEC_ERR_NOMEM;
@@ -3504,6 +3505,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 return -t;
             }
             vio_title(ns, task[t].name);
+            if (a2 == EXEC_WINDOW) {            /* 5.7: im Fenster der GUI */
+                vio_winexec(ns, current, s);
+                return 0x8000 | ns;
+            }
             vio_focus(ns);
             return a3 ? EXEC_PIDRET | (t + 1) : 0;
         }
@@ -4608,6 +4613,19 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         vio_mou_show(s, a1);
         return 0;
 
+    case FAPI_VIOWIN:                           /* 5.7: Sitzung im Fenster */
+        k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 : 0;
+        if (k && !user_ok(usel, a3, k, 1))
+            return FAPI_ERROR;
+        for (t = 0; t < NTASK && !(task[t].state != T_FREE &&
+                                   task[t].session == (int)(a2 & 0x7FFF)); t++)
+            ;
+        if (vio_win(a1, a2, MK_FP(usel, a3), current, t))
+            return FAPI_ERROR;
+        if (a1 != VW_GETBUF)
+            return 0;
+        s = a2 & 0x7FFF;                        /* Alias wie VIOGETBUF   */
+        /* weiter */
     case FAPI_VIOGETBUF:                        /* LVB wie bei OS/2 1.x  */
         return kf_seg_alias(current, vio_buf_lin(s), SBYTES - 1);
 

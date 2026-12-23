@@ -34,6 +34,8 @@ struct session {
     unsigned char gfx_dir;          /* Direktzeichnen (VIOPL_DIRECT, 6.6) */
     unsigned char gfx_lost;         /* ... beim Wegschalten mitten im Zeichnen */
     unsigned      gfx_lsel, gfx_loff;   /* ... struct fapi_gdir des Programms */
+    signed char   wtask;            /* im Fenster (5.7): Wirt (CONHOST), -1 = nein */
+    unsigned char wses;             /* ... Sitzung des Wirts (GUI)      */
 };
 
 /* Grafikpuffer: 13h 64 KB Bild, 12h/X vier Ebenen zu 38400 Byte; Palette dahinter */
@@ -47,6 +49,7 @@ struct session {
 
 extern struct session ses[NTASK];
 extern int fg;
+extern int kfg;                         /* Sitzung mit den Tasten (fg oder Fenster) */
 extern unsigned char cur_dirty, hw_lines, mou_nbtn;
 extern int mx, my;
 extern unsigned char hw_gfx;            /* vgagfx.c: Karte steht auf 0 Text, 12h, 13h, X */

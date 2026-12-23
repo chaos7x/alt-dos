@@ -1060,7 +1060,8 @@ Weitere Funde aus der Prüfung des Nutzers (17.12.2026, Build 240.339):
   das als EXEC_SYNC – CMD lief unsichtbar in der Sitzung der GUI und
   bekam deren Maus-/Tastenreste. Jetzt lehnt der Kernel EXEC_WINDOW ab,
   CONHOST.EXE gehört nicht mehr zu 5.x, die GUI startet Textprogramme in
-  eigener Sitzung (QEMU: CMD in Sitzung 2, GUI-Ende sauber).
+  eigener Sitzung (QEMU: CMD in Sitzung 2, GUI-Ende sauber). Seit 5.7
+  gibt es CONHOST und EXEC_WINDOW auch hier (siehe „Neu in 5.7“).
 - SYSINFO nennt auf dem 286 den 287XL (387-Kern) wie MSD.
 
 Nachgezogen aus 6.6 (17.12.2026 abends, Merkliste (87)–(99) ohne die
@@ -1241,6 +1242,29 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **CMD im Fenster** (23.12.2026, Entscheidung des Nutzers; Merkliste
+  (115), nicht in 5.6): Textprogramme der FAPI laufen in der GUI in einem
+  Fenster (CONHOST.EXE, wie 6.x), Alt+Eingabe schaltet zwischen Fenster
+  und Vollbild um, die Maus geht an das Programm. Grafik und die DOS-Box
+  (RBOX, Real Mode) brauchen das Vollbild: Grafik zeigt im Fenster einen
+  Hinweis, RBOX schaltet selbst um und kehrt nach EXIT ins Fenster zurück.
+  Startet CONHOST nicht (Speicher, Tasks), bekommt das Programm wie bisher
+  eine eigene Sitzung.
+  Kernel: `EXEC_WINDOW`, `FAPI_VIOWIN`, in vio.c getrennt `fg` (Sitzung auf
+  dem Bildschirm, `vio_front`) und `kfg` (Sitzung mit den Tasten,
+  `vio_fg`), `kwin` = Fenster mit den Tasten. Tasten der GUI (Strg+Esc,
+  Alt+Tab, Alt+Leertaste, Strg+Alt+Entf) nehmen dem Fenster die Tasten
+  (`vio_unwin`, kbd.c `gui_key`). Ein Fenster belegt zwei Tasks, daher
+  NTASK 8 -> 10; Selektoren KCODE2/KCODE3 318h/320h, MEMMAP_SEL 1D8h.
+  Kosten, 86Box SCAT 286/25, 4 MB, 256 Farben: 44 KB je Fenster (CONHOST;
+  der Code ist beim zweiten geteilt), Kerneldaten +4,7 KB fest, 200 Zeilen
+  Ausgabe 1,97 s (Vollbild 1,47 s), Rechenprogramm im Fenster 4 %
+  langsamer. Ohne Tastatur fragt CONHOST nach 1 s Ruhe nur noch alle
+  0,5 s (Task-Manager: 20 statt 42 % Last, ohne Fenster 13 %).
+  Grenze bei 4 MB: aus dem Fenster startet die DOS-Box nur mit
+  `SWAPPATH=` (SETUP schaltet es bis 4 MB ein), sonst meldet sie zu wenig
+  Speicher. QEMU (8 MB) und 86Box SCAT (4 MB, 16 und 256 Farben, zwei
+  Fenster, RBOX hin und zurück, `PROTECTONLY=NO`).
 - **Schriftliste gemerkt** (23.12.2026, auf `main` B19): das erste
   Programm mit TrueType-Text sucht die Schriften nicht mehr jedes Mal neu;
   die Liste steht in `X:\DOS\SYSTEM\FONTS.LST` (darf gelöscht werden).

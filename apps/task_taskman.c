@@ -19,7 +19,7 @@
 #include "util.h"
 #include "polcli.h"
 
-#define NT      8                       /* Plaetze (NTASK im Kernel)      */
+#define NT      10                      /* Plaetze (NTASK im Kernel)      */
 
 static struct fapi_proc pr[NT];
 static unsigned char used[NT];

@@ -1063,7 +1063,11 @@ unsigned __far rb_run(void)
             rb_dpend = 0;
             rb_quiet = 1;
         }
-        while (vio_fg() != kf_cur_ses()) {
+        while (vio_front() != kf_cur_ses()) {
+            if (vio_fg() == kf_cur_ses()) { /* CMD im Fenster der GUI (5.7): */
+                vio_winfull();              /* die Box braucht den ganzen */
+                continue;                   /* Bildschirm                 */
+            }
             if (vio_frozen) {               /* waehrend eines Dienstes   */
                 rb_save_screen();           /* weggeschaltet: Bild der   */
                 vio_frozen = 0;             /* Box sichern (der Stummel  */
@@ -1155,9 +1159,12 @@ unsigned __far rb_run(void)
         kf_vio_rehw();
         kf_kbd_flush();
     }
-    if (r == RB_SWITCH)
+    if (r == RB_SWITCH) {
         kbd_switch_req = 1;
-    else if (r == RB_EXIT) {
+        kwin = -1;                          /* sonst holte sie sich den   */
+    } else if (r == RB_EXIT) {              /* Bildschirm gleich zurueck  */
+        if (vio_winkey())                   /* Sitzung aus einem Fenster: */
+            kbd_switch_req = 2;             /* dorthin zurueck            */
         rb_free();
         if (rb_kind_was == 2)
             r |= d << 8;                    /* Rueckgabewert in AH   */

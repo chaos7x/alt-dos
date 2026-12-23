@@ -27,6 +27,8 @@ static struct fapi_viowin vi;
 static WORD shadow[MAXR * 80];          /* zuletzt gezeichnet              */
 static BYTE rows = 25, full, gfx, alive = 1;
 static BYTE cur_on, cur_r, cur_c, blink, bcnt;
+static BYTE hasfoc;                     /* Fenster hat den Fokus           */
+static BYTE mbtn;                       /* Maustasten im Fenster (MOU_*)   */
 static char args[FAPI_ARGLEN + 2], title[64];
 static HFONT oem;
 
@@ -107,6 +109,22 @@ static void draw_all(HDC dc)
     cur_on = 0;
 }
 
+/* Takt der Abfrage: 0,1 s; ohne Tastatur und nach 1 s ohne neue Ausgabe
+   0,5 s - jeder Weckruf kostet auch einen Umlauf der Oberflaeche (SCAT
+   286/25: ein ruhendes Fenster im Hintergrund nahm ~30 % der Zeit) */
+static WORD tms = 100;
+static BYTE still;
+
+static void rate(WORD ms)
+{
+    if (ms == 100)
+        still = 0;
+    if (ms != tms) {
+        tms = ms;
+        GuiSetTimer(hmain, 1, ms);
+    }
+}
+
 static void poll(void)
 {
     HDC dc;
@@ -152,9 +170,15 @@ static void poll(void)
         WORD *q = shadow, n = rows * 80;
         while (n && *p == *q)
             p++, q++, n--;
-        if (!n)
+        if (!n) {
+            if (!hasfoc && ++still >= 10) {
+                still = 10;
+                rate(500);
+            }
             return;
+        }
     }
+    rate(100);
     dc = GuiGetDC(hmain);
     GuiSelectObject(dc, oem);
     GuiSetBkMode(dc, OPAQUE);
@@ -215,6 +239,28 @@ static void kill_all(void)
     }
 }
 
+/* Maus im Fenster an die Sitzung (Programme mit MouOpen, INT 33h der
+   DOS-Box): Zelle unter dem Zeiger und Tasten; bei gedrueckter Taste
+   bleibt die Maus beim Fenster (Ziehen ueber den Rand) */
+static void mouse(HWND h, WORD b, DWORD lp)
+{
+    short x = (short)(WORD)lp, y = (short)(WORD)(lp >> 16);
+    if (!alive || gfx || full)
+        return;
+    if (b && !mbtn)
+        GuiSetCapture(h);
+    else if (!b && mbtn)
+        GuiReleaseCapture();
+    mbtn = (BYTE)b;
+    x = x < 0 ? 0 : x / CW;
+    y = y < 0 ? 0 : y / CH;
+    if (x > 79)
+        x = 79;
+    if (y >= rows)
+        y = rows - 1;
+    fapi_call(FAPI_VIOWIN, VW_MOUSE, ses | (b << 8), (WORD)(y << 8 | x));
+}
+
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     PAINTSTRUCT ps;
@@ -237,17 +283,48 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiEndPaint(h, &ps);
         return 0;
     case WM_SETFOCUS:
+        hasfoc = 1;
+        rate(100);
         VioWin(VW_FOCUS, ses | 0x8000, 0);
         return 0;
     case WM_KILLFOCUS:
+        hasfoc = 0;
         VioWin(VW_FOCUS, ses, 0);
         return 0;
-    case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_CHAR:
+    case WM_SYSCOMMAND: {               /* Systemmenue, Verschieben: die  */
+        long r;                         /* Tasten braucht solange die GUI */
+        if (alive)
+            VioWin(VW_FOCUS, ses, 0);
+        r = GuiDefWindowProc(h, m, wp, lp);
+        if (alive && hasfoc)
+            VioWin(VW_FOCUS, ses | 0x8000, 0);
+        return r;
+    }
+    case WM_SYSKEYDOWN:
+        if (wp == VK_SPACE)             /* Alt+Leertaste: Systemmenue     */
+            break;
+        /* weiter */
+    case WM_KEYDOWN: case WM_CHAR:
         VioWin(VW_FOCUS, ses | 0x8000, 0);  /* Tasten kamen hier an: */
         return 0;                           /* zurueck an die Sitzung */
-    case WM_LBUTTONDOWN:
-        if (gfx)
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
+        if (gfx) {
             VioWin(VW_FULL, ses, 0);
+            return 0;
+        }
+        mouse(h, mbtn | MOU_LEFT, lp);
+        return 0;
+    case WM_RBUTTONDOWN:
+        mouse(h, mbtn | MOU_RIGHT, lp);
+        return 0;
+    case WM_LBUTTONUP:
+        mouse(h, mbtn & ~MOU_LEFT, lp);
+        return 0;
+    case WM_RBUTTONUP:
+        mouse(h, mbtn & ~MOU_RIGHT, lp);
+        return 0;
+    case WM_MOUSEMOVE:
+        mouse(h, wp & (MOU_LEFT | MOU_RIGHT), lp);
         return 0;
     case WM_CLOSE:
         if (alive && GuiMessageBox(h, "Das Programm l\xE4uft noch. Beenden?",

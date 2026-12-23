@@ -231,6 +231,15 @@ static unsigned char kp_dec(void)
     return '.';
 }
 
+/* Taste der Oberflaeche, waehrend ein Fenster (CONHOST) die Tasten hat:
+   Strg+Esc, Alt+Tab, Alt+Leertaste - wie im Fenster einer DOS-Anwendung
+   unter Windows 3.x. Im Vollbild gehoeren sie dem Programm. */
+static int gui_key(unsigned code)
+{
+    return vio_fg() != vio_front() &&
+           ((ctrl && !alt && code == 0x01) || (alt && !ctrl && (code == 0x0F || code == 0x39)));
+}
+
 void kbd_irq(unsigned sc)
 {
     unsigned char rel = (unsigned char)(sc & 0x80), c, base;
@@ -292,8 +301,14 @@ void kbd_irq(unsigned sc)
             kbd_tm_req = 1;             /* GUI im Vordergrund: ihr eigener) */
         return;
     }
+    if (gui_key(code))
+        vio_unwin();                /* danach wie gewohnt in den Puffer */
     if (alt && code == 0x01) {      /* Alt+Esc                          */
         kbd_switch_req = 1;
+        return;
+    }
+    if (alt && code == 0x1C && vio_winkey()) {  /* Alt+Eingabe: Sitzung   */
+        kbd_switch_req = 2;         /* im Fenster <-> Vollbild (5.7)    */
         return;
     }
     if (ctrl && code == 0x2E && !ctrlc_key()) { /* Strg+C (GUI: eine Taste) */
