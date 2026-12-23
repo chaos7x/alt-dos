@@ -273,7 +273,7 @@ void main(void)
         row("Frei", fr, total);
         row("Gesamt", total, total);
         if (ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {
-            put("Verf\x81gbar                          ");
+            put("Verf\x81gbar                         ");
             put_num(fr + ci.kb - ci.min_kb, 10);
             put("K   (frei + Cache, den er abgibt)\n");
         }
@@ -324,7 +324,7 @@ void main(void)
     line();
     row("Gesamt", total, total);
     if (ci.max_kb > ci.min_kb && ci.kb > ci.min_kb) {   /* dynamischer Cache */
-        put("Verf\x81gbar                          ");
+        put("Verf\x81gbar                         ");
         put_num(fr + ci.kb - ci.min_kb, 10);
         put("K   (frei + Cache, den er abgibt)\n");
     }
