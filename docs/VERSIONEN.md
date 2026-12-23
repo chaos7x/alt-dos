@@ -4,6 +4,21 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.6.1 zur Prüfung (Entscheidung des Nutzers, 23.12.2026: „5.6.1
+vorbereiten“): Zweig `5.6` = 5.6 plus Korrekturen von `5.x` (24d8e9e3
+SEG_REALLOC auf 64 KB und Code nie gelaufener Programme, 581928e2
+Programme bei vollem Speicher, 30cc66b6 „Anzeige“ löschte den Bildschirm)
+und von `main` (3407eacf leere Hilfe im Office-Ratgeber), dazu Platz für
+„5.6.1“ in Bootsektor und Titelzeile. Ein Push dorthin baut per CI nur
+noch die Testfassung `test-5.6.1` (Vorabversion); das Release `v5.6`
+bleibt stehen. Nach der Freigabe durch den Nutzer wird aus dem Schritt
+`v5.6.1`. Text: `docs/releases/5.6.1.md`. Jeder Fehler mit v5.6 in QEMU
+nachgestellt (4 MB: 8 KB fremder Speicher überschrieben, #TS-Panik beim
+Programmstart, NOTEPAD ohne Fenster, „Anzeige“ schwarz bei 16 Farben) und
+mit 5.6.1 nicht mehr aufgetreten; RUNALL wie v5.6; 86Box SCAT 286/25,
+4 MB. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
+fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
+
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
 hält refs = 1 bis zum Ende des Schließens (Eintrag wurde sonst derweil
