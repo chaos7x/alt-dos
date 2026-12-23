@@ -19,9 +19,10 @@
  * (Fenster verschieben, Rollen). Die Oberflaeche ruft ihn ueber
  * DosDevIOCtl (MGA_* in include/fapi_abi.h); jede Operation stellt den
  * Zustand der Einheit vollstaendig ein (nach einem Sitzungswechsel hat
- * das BIOS oder Windows in der DOS-Box alles umgestellt) und wartet, bis
- * sie fertig ist - die Oberflaeche schreibt danach wieder selbst in den
- * Bildspeicher.
+ * das BIOS oder Windows in der DOS-Box alles umgestellt). Gewartet wird
+ * am Ende nur, solange der Aufrufer nicht DDI_SYNC benutzt (ab Grafik-
+ * DDI 1.2): dann laeuft die Einheit neben der CPU her, und die
+ * Oberflaeche wartet erst, bevor sie selbst in den Bildspeicher schreibt.
  *
  * Register nach den Unterlagen von Matrox (MGA-2064W/1064SG/2164W) und
  * dem XFree86-Treiber mga (MIT) nachgelesen, die Aufteilung der BARs in
@@ -98,6 +99,8 @@ static unsigned g_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)              */
 static unsigned scr_w, scr_h, pp;       /* Bild, Punkte je Zeile          */
 static unsigned long macc;              /* MACCESS fuer den Modus         */
 static unsigned char ready;             /* MGA_SETUP angenommen           */
+static unsigned char nowait;            /* Aufrufer wartet mit DDI_SYNC   */
+static unsigned char pend;              /* Auftraege laufen vielleicht noch */
 static char line[100];
 static unsigned char iob[sizeof(struct mga_cursor)];   /* Programm (Kopie) */
 
@@ -126,6 +129,7 @@ static unsigned long c_addr;            /* Mystique: Stelle des Zeigers   */
 static int idle(void)
 {
     unsigned n, t0;
+    pend = 0;
     for (n = 0; n < 4000; n++)
         if (!((unsigned)(mrd(MK_FP(mm, STATUS)) >> 16) & 1))
             return 0;
@@ -136,6 +140,25 @@ static int idle(void)
             return 1;
         }
     return 0;
+}
+
+/* n Plaetze in der Warteschlange (Millennium 32) frei? Haengt die
+   Einheit, merkt es idle() */
+static void room(unsigned n)
+{
+    unsigned t;
+    for (t = 0; t < 4000 && ((unsigned)mrd(MK_FP(mm, FIFOSTATUS)) & 0x7F) < n; t++)
+        ;
+}
+
+/* Auftrag abgeschickt: warten, wenn der Aufrufer DDI_SYNC nicht kennt */
+static unsigned done(void)
+{
+    if (nowait) {
+        pend = 1;
+        return DRV_OK;
+    }
+    return idle() ? DRV_ERR_IO : DRV_OK;
 }
 
 /* steht die Karte im MGA-Modus (hohe Aufloesung des BIOS)? Index
@@ -153,6 +176,7 @@ static int mga_mode(void)
 /* Zustand der Einheit fuer den Modus der Oberflaeche */
 static void state(void)
 {
+    room(16);                           /* reicht fuer den ganzen Auftrag */
     W(MACCESS, macc);
     W(PITCH, pp);
     W(YDSTORG, 0);
@@ -247,6 +271,8 @@ static void cur_show(void)
 {
     if (!c_ok || !front || !c_have || !mga_mode())
         return;
+    if (pend)                           /* Mystique: Bild im Bildspeicher */
+        idle();
     cur_load();
     cur_pos();
 }
@@ -256,6 +282,9 @@ static unsigned setup(void)
     struct mga_setup *s = (struct mga_setup *)iob;
     unsigned b = s->bpp == 8 ? 1 : s->bpp == 32 ? 4 : 2;
     ready = 0;
+    nowait = 0;
+    if (pend)
+        idle();
     if ((s->bpp != 8 && s->bpp != 15 && s->bpp != 16 && s->bpp != 32) ||
         !s->w || !s->h || s->pitch % b)
         return DRV_ERR_CMD;
@@ -311,7 +340,7 @@ static unsigned fill(void)
     W(FCOL, c);
     W(FXBNDRY, ((unsigned long)(f->x + f->w) << 16) | f->x);
     W(YDSTLEN + EXEC, ((unsigned long)f->y << 16) | f->h);
-    return idle() ? DRV_ERR_IO : DRV_OK;
+    return done();
 }
 
 static unsigned copy(void)
@@ -342,7 +371,7 @@ static unsigned copy(void)
     W(AR3, start);
     W(FXBNDRY, ((unsigned long)(k->dx + w) << 16) | k->dx);
     W(YDSTLEN + EXEC, ((unsigned long)dy << 16) | h);
-    return idle() ? DRV_ERR_IO : DRV_OK;
+    return done();
 }
 
 /* DDI_ROWS: je Zeile ein Auftrag, aber ohne zwischendurch auf die Einheit
@@ -352,7 +381,7 @@ static unsigned copy(void)
 static void rows(struct drv_ioc __far *q)
 {
     const struct ddi_rows __far *r = MK_FP(q->sel, q->off);
-    unsigned x, y, w, h, i, n = q->len, t;
+    unsigned x, y, w, h, i, n = q->len;
     unsigned long a;
 
     q->status = DRV_ERR_CMD;
@@ -370,13 +399,12 @@ static void rows(struct drv_ioc __far *q)
     for (i = 1; i < h; i++, a += pp) {
         if (!(r->bits[i >> 3] & (1 << (i & 7))))
             continue;
-        for (t = 0; t < 4000 && ((unsigned)mrd(MK_FP(mm, FIFOSTATUS)) & 0x7F) < 3; t++)
-            ;                           /* haengt sie, merkt es idle()   */
+        room(3);
         W(AR0, a + w - 1);
         W(AR3, a);
         W(YDSTLEN + EXEC, ((unsigned long)(y + i) << 16) | 1);
     }
-    q->status = idle() ? DRV_ERR_IO : DRV_OK;
+    q->status = done();
 }
 
 static void ioctl(struct drv_ioc __far *q)
@@ -389,11 +417,16 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_XMODE |
+                     DDIC_SYNC |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x102B, "MGA.SYS");
         return;
     case MGA_SETUP:
         q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();
+        return;
+    case DDI_SYNC:
+        nowait = 1;
+        q->status = pend && idle() ? DRV_ERR_IO : DRV_OK;
         return;
     case MGA_CURSOR: {
         struct mga_cursor *c = (struct mga_cursor *)iob;
@@ -433,7 +466,7 @@ static void ioctl(struct drv_ioc __far *q)
             q->status = DRV_ERR_CMD;
             return;
         }
-        if (!ready || !devhlp(DH_GFXFG, 0, 0, 0) || !mga_mode() || idle()) {
+        if (!ready || !devhlp(DH_GFXFG, 0, 0, 0) || !mga_mode() || (!pend && idle())) {
             q->status = DRV_ERR_NOTREADY;   /* Sitzung hinten, Textmodus */
             return;
         }
@@ -884,10 +917,14 @@ void strategy(void)
         ioctl((struct drv_ioc __far *)r);
         break;
     case DRV_SUSPEND:                   /* Zustand stellt jede Operation  */
-    case DRV_RESUME:                    /* selbst ein                    */
+        if (pend)                       /* selbst ein                     */
+            idle();
+    case DRV_RESUME:
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
+        if (pend)
+            idle();
         if (r->unit && ((unsigned)r->lba & 0x3FFC) == GFX_XMODE)
             xm_set((unsigned)r->blocks[1]);     /* eigener Modus           */
         if (r->unit)                    /* VESA-Modus vorn: Rate          */
@@ -904,6 +941,8 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:
+        if (pend)
+            idle();
         if (c_ok)
             cur_off();
         devhlp(DH_GFXREG, 0, 0, 0);

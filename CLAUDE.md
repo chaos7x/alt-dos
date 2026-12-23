@@ -818,7 +818,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   des Nutzers) erledigt (23.12.2026, 86Box P3B-F, `docs/TREIBER.md`
   „S3“; Diskette 5), dazu Grafik-DDI 1.2 `DDI_SYNC`: die Karte arbeitet
   neben der CPU, `b8_bank` in gdi.c wartet vor jedem Zugriff auf den
-  Bildspeicher (`docs/DDI.md`); MGA/W32/CIRRUS warten noch je Auftrag.
+  Bildspeicher (`docs/DDI.md`); MGA.SYS ebenso (23.12.2026);
+  W32/CIRRUS warten weiter je Auftrag (in 86Box nichts zu gewinnen).
   **Kür** (Entscheidung des Nutzers, 13.12.2026: erst, wenn alles
   andere abgeschlossen ist): Treiber für alles, was 86Box enthält und
   wofür es freie Vorlagen gibt – Grafik Stufe 1 Bankwechsel je Chip in

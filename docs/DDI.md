@@ -174,8 +174,11 @@ Treiber `drivers/gfxddi.h`.
   in der Reihenfolge. Jedes neue `DDI_SETUP` schaltet zurück auf
   Warten. Vor einem Sitzungswechsel (`DRV_GFX`), Schlaf und Entladen
   wartet der Treiber. Alte Treiber mit neuer GUI und umgekehrt: alles
-  wie bisher. Bisher nur `S3VIRGE.SYS`; MGA, W32 und CIRRUS warten
-  weiter. In der GUI genügt eine Stelle: `b8_bank` in `gui/gdi.c`
+  wie bisher. `S3VIRGE.SYS` und
+  `MGA.SYS` können es; W32 und CIRRUS warten weiter je Auftrag: 86Box
+  rechnet deren Aufträge ohne Zeitbedarf schon beim Startbefehl
+  (`vid_et4000w32.c`, `vid_cl54xx.c`), ein Gewinn ließe sich dort nicht
+  messen. In der GUI genügt eine Stelle: `b8_bank` in `gui/gdi.c`
   kommt vor jedem Zugriff auf den Bildspeicher (256 Farben und mehr)
   vorbei und ruft `acc_sync`, wenn noch etwas läuft.
 - **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich

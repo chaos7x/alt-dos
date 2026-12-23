@@ -1219,6 +1219,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     hängend, der Treiber lehnt dann alles ab). Die Pitch muss ein
     Vielfaches von 32 Punkten sein, sonst lehnt `MGA_SETUP` ab und die
     GUI arbeitet wie ohne Treiber.
+    Seit 23.12.2026 (6.7) wartet er am Ende nur noch, wenn der Aufrufer
+    `DDI_SYNC` nicht benutzt: mit der GUI arbeitet die Karte neben der
+    CPU, vor jedem Auftrag müssen nur 16 Plätze der Warteschlange frei
+    sein. Vor Sitzungswechsel, Schlaf, Entladen und dem Laden der
+    Zeigerform wartet er. 86Box P3B-F, Millennium II, ms je Vorgang
+    vorher/nachher:
+
+    | Vorgang | 640×480×256 | 1024×768×16 | 1024×768×32 |
+    |---|---|---|---|
+    | Rollen | 3,6 / 2,7 | 5,6 / 5,1 | 5,7 / 5,1 |
+    | Verschieben | 1,7 / 1,0 | 2,0 / 1,2 | 3,0 / 2,4 |
+    | Füllen | 1,7 / 1,3 | 3,0 / 2,6 | 9,8 / 9,3 |
+    | Fenster mit Text | 16,3 / 14,3 | 32,3 / 30,6 | 60,8 / 60,6 |
+    | Fenster mit Steuerelementen | 21,8 / 18,9 | 28,1 / 24,6 | 57,0 / 51,8 |
+
+    Bild mit und ohne Treiber punktgleich: Millennium II 800×600×256
+    und 1024×768×32, Mystique 800×600×16, Millennium mit Film (AVI) in
+    1024×768×16; Wechsel zur Textsitzung und zurück mit Mystique und
+    Millennium II gleich.
   - Neuer DevHlp `DH_GFXFG` (37): 1, wenn die Sitzung des aufrufenden
     Tasks vorn ist und die Karte ihr Grafikbild hält. Ohne die Prüfung
     zeichnete die GUI im Hintergrund (Uhr) in das Bild einer anderen
