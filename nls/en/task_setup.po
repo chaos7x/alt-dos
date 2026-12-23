@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_setup.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Fehler beim Kopieren von"
+msgstr "Error copying"
+
+msgid "in Laufwerk"
+msgstr "in drive"

@@ -1,0 +1,590 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_cmd.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "HKCU\\Software\\Policies\\Microsoft\\Windows\\System"
+msgstr "HKCU\\Software\\Policies\\Microsoft\\Windows\\System"
+
+msgid "Die Eingabeaufforderung wurde vom Administrator deaktiviert.\n"
+msgstr "The command prompt has been disabled by the administrator.\n"
+
+msgid "Einige Makros wurden nicht übernommen (Syntax oder kein Platz).\n"
+msgstr "Some macros were not loaded (syntax or no space left).\n"
+
+msgid "Das Makro ist zu lang.\n"
+msgstr "The macro is too long.\n"
+
+msgid ""
+"DOSKEY ist eingebaut: Pfeiltasten, Pos1/Ende, Einfg/Entf, F3, Esc, Tab.\n"
+"DOSKEY /HISTORY        zeigt die letzten Befehle\n"
+"DOSKEY name=text       legt ein Makro an ($1-$9, $*, $T, $G, $L, $B, $$)\n"
+"DOSKEY name=           löscht es\n"
+"DOSKEY /MACROS         zeigt alle Makros\n"
+"DOSKEY /MACROFILE=d    lädt Makros aus einer Datei (Zeilen name=text)\n"
+msgstr ""
+"DOSKEY is built in: arrow keys, Home/End, Ins/Del, F3, Esc, Tab.\n"
+"DOSKEY /HISTORY        shows the last commands\n"
+"DOSKEY name=text       defines a macro ($1-$9, $*, $T, $G, $L, $B, $$)\n"
+"DOSKEY name=           deletes it\n"
+"DOSKEY /MACROS         shows all macros\n"
+"DOSKEY /MACROFILE=f    loads macros from a file (lines name=text)\n"
+
+msgid "Makrodatei nicht gefunden - "
+msgstr "Macro file not found - "
+
+msgid "Ungültiger Schalter - "
+msgstr "Invalid switch - "
+
+msgid "Syntax: DOSKEY name=text\n"
+msgstr "Syntax: DOSKEY name=text\n"
+
+msgid "Kein Platz mehr für Makros (4 KB).\n"
+msgstr "No more room for macros (4 KB).\n"
+
+msgid "Nicht genügend Speicher für Makros.\n"
+msgstr "Not enough memory for macros.\n"
+
+msgid "Laufwerk nicht bereit - keine CD eingelegt.\n"
+msgstr "Drive not ready - no CD inserted.\n"
+
+msgid "Laufwerk nicht bereit - kein Medium eingelegt.\n"
+msgstr "Drive not ready - no medium inserted.\n"
+
+msgid "Laufwerk nicht bereit - keine Diskette eingelegt.\n"
+msgstr "Drive not ready - no diskette inserted.\n"
+
+msgid "\n Verzeichnis von "
+msgstr "\n Directory of "
+
+msgid "Weiter mit beliebiger Taste . . ."
+msgstr "Press any key to continue .."
+
+msgid " Datei(en),"
+msgstr " file(s),"
+
+msgid " Bytes\n"
+msgstr " bytes\n"
+
+msgid ""
+"Zeigt Dateien und Unterverzeichnisse eines Verzeichnisses an.\n"
+"\n"
+"DIR [Laufwerk:][Pfad][Dateiname] [/P] [/W] [/B] [/S] [/L] [/A[[:]Attribute]]\n"
+"    [/O[[:]Sortierfolge]]\n"
+"\n"
+"  /P  hält nach jeder Bildschirmseite an\n"
+"  /W  breites Format (Verzeichnisse in [ ])\n"
+"  /B  nur Namen (mit /S: volle Pfade)\n"
+"  /S  auch alle Unterverzeichnisse\n"
+"  /L  Namen in Kleinbuchstaben\n"
+"  /A  auch versteckte und Systemdateien; Attribute: H versteckt,\n"
+"      S System, D Verzeichnis, R schreibgeschützt, A Archiv,\n"
+"      - davor = nicht\n"
+"  /O  sortiert: N Name, E Endung, S Größe, D Datum/Zeit,\n"
+"      G Verzeichnisse zuerst, - davor kehrt um; /O allein = GN\n"
+"\n"
+"Schalter lassen sich in der Umgebungsvariablen DIRCMD voreinstellen;\n"
+"/-O hebt die Sortierung wieder auf.\n"
+msgstr ""
+"Lists the files and subdirectories of a directory.\n"
+"\n"
+"DIR [drive:][path][filename] [/P] [/W] [/B] [/S] [/L] [/A[[:]attributes]]\n"
+"    [/O[[:]sort order]]\n"
+"\n"
+"  /P  pauses after each screenful\n"
+"  /W  wide format (directories in [ ])\n"
+"  /B  names only (with /S: full paths)\n"
+"  /S  all subdirectories as well\n"
+"  /L  names in lower case\n"
+"  /A  hidden and system files too; attributes: H hidden,\n"
+"      S system, D directory, R read-only, A archive,\n"
+"      - prefix = not\n"
+"  /O  order: N name, E extension, S size, D date/time,\n"
+"      G directories first, - prefix reverses; /O alone = GN\n"
+"\n"
+"Switches may be preset in the environment variable DIRCMD;\n"
+"/-O cancels the sorting again.\n"
+
+msgid "Ungültiges Laufwerk.\n"
+msgstr "Invalid drive.\n"
+
+msgid "Verzeichnis nicht gefunden.\n"
+msgstr "Directory not found.\n"
+
+msgid "\n Datenträger in Laufwerk "
+msgstr "\n Volume in drive "
+
+msgid " ist "
+msgstr " is "
+
+msgid " hat keine Bezeichnung"
+msgstr " has no label"
+
+msgid "\n Datenträgernummer: "
+msgstr "\n Serial number: "
+
+msgid "Datei nicht gefunden.\n\n"
+msgstr "File not found.\n\n"
+
+msgid "\n     Anzahl angezeigter Dateien:\n"
+msgstr "\n     Number of files shown:\n"
+
+msgid " Verzeichnis(se),"
+msgstr " dir(s),"
+
+msgid " MB frei\n\n"
+msgstr " MB free\n\n"
+
+msgid " Bytes frei\n\n"
+msgstr " bytes free\n\n"
+
+msgid "Ungültiges Verzeichnis.\n"
+msgstr "Invalid directory.\n"
+
+msgid "Syntax: TYPE Dateiname\n"
+msgstr "Syntax: TYPE filename\n"
+
+msgid "Datei wird gerade von einem anderen Programm benutzt.\n"
+msgstr "File is being used by another program.\n"
+
+msgid "Datei nicht gefunden.\n"
+msgstr "File not found.\n"
+
+msgid "Befehl oder Dateiname nicht gefunden.\n"
+msgstr "Bad command or file name.\n"
+
+msgid "Nicht genügend Arbeitsspeicher.\n"
+msgstr "Not enough memory.\n"
+
+msgid "Kein FAPI-Programm.\n"
+msgstr "Not a FAPI program\n"
+
+msgid "Zu viele Programme gleichzeitig.\n"
+msgstr "Too many programs running.\n"
+
+msgid "Bibliothek (DLL) fehlt oder passt nicht - siehe DMESG.\n"
+msgstr "Library (DLL) missing or does not fit - see DMESG.\n"
+
+msgid "Programm konnte nicht gestartet werden.\n"
+msgstr "Program could not be started.\n"
+
+msgid "Datenträger ist schreibgeschützt.\n"
+msgstr "Disk is write-protected.\n"
+
+msgid "Datenträger oder Verzeichnis voll.\n"
+msgstr "Disk or directory full.\n"
+
+msgid "Datei oder Verzeichnis existiert bereits.\n"
+msgstr "File or directory already exists.\n"
+
+msgid "Zugriff verweigert.\n"
+msgstr "Access denied.\n"
+
+msgid "Datei oder Verzeichnis wird gerade benutzt.\n"
+msgstr "File or directory is in use.\n"
+
+msgid "Laufwerk oder Gerät nicht bereit (keine Diskette oder CD, Drucker aus?).\n"
+msgstr "Drive or device not ready (no diskette or CD, printer off?).\n"
+
+msgid "Datei oder Pfad nicht gefunden.\n"
+msgstr "File or path not found.\n"
+
+msgid "Datei kann nicht auf sich selbst kopiert werden.\n"
+msgstr "File cannot be copied onto itself.\n"
+
+msgid "Überschreiben von "
+msgstr "Overwrite "
+
+msgid " (Ja/Nein/Alle)? "
+msgstr " (Yes/No/All)? "
+
+msgid "Lesefehler.\n"
+msgstr "Read error.\n"
+
+msgid ": Überprüfung fehlgeschlagen.\n"
+msgstr ": verification failed.\n"
+
+msgid "Inhalt der Zieldatei ging vor dem Kopieren verloren.\n"
+msgstr "Contents of target file lost before copy.\n"
+
+msgid ": Datei nicht gefunden.\n"
+msgstr ": file not found.\n"
+
+msgid " Datei(en) kopiert\n"
+msgstr " file(s) copied\n"
+
+msgid ""
+"Syntax: COPY [/Y|/-Y] [/V] [/A|/B] Quelle [/A|/B] [Ziel [/A|/B]]\n"
+"        COPY A+B [Ziel]\n"
+msgstr ""
+"Syntax: COPY [/Y|/-Y] [/V] [/A|/B] source [/A|/B] [dest [/A|/B]]\n"
+"        COPY A+B [dest]\n"
+
+msgid "Bei mehreren Dateien muss das Ziel ein Verzeichnis sein.\n"
+msgstr "With several files the target must be a directory.\n"
+
+msgid ", Löschen (J/N)? "
+msgstr ", delete (Y/N)? "
+
+msgid "Gelöscht: "
+msgstr "Deleted: "
+
+msgid "Syntax: DEL [/P] [/Q] [/S] Datei (auch * und ?)\n"
+msgstr "Syntax: DEL [/P] [/Q] [/S] file (also * and ?)\n"
+
+msgid "Alle Dateien im Verzeichnis werden gelöscht! Sind Sie sicher (J/N)? "
+msgstr "All files in the directory will be deleted! Are you sure (Y/N)? "
+
+msgid "Keine Datei gefunden.\n"
+msgstr "No file found.\n"
+
+msgid "Syntax: RD Verzeichnis\n"
+msgstr "Syntax: RD directory\n"
+
+msgid "Syntax: MD Verzeichnis\n"
+msgstr "Syntax: MD directory\n"
+
+msgid "Verzeichnis ist nicht leer.\n"
+msgstr "Directory is not empty.\n"
+
+msgid "Verzeichnis kann nicht erstellt werden.\n"
+msgstr "Unable to create directory.\n"
+
+msgid "Syntax: REN Datei Neuer_Name (auch * und ?)\n"
+msgstr "Syntax: REN file new_name (also * and ?)\n"
+
+msgid "Der neue Name darf keinen Pfad enthalten.\n"
+msgstr "The new name must not contain a path.\n"
+
+msgid ""
+"Interne Befehle:\n"
+"  DIR [Pfad] [/A[:HSDRA]] [/P] [/W] [/B] [/O[:NESDG]]  Dateien anzeigen\n"
+"                  (DIR /? zeigt die Schalter, DIRCMD voreinstellen)\n"
+"  CD [/D] [Pfad]  Verzeichnis wechseln oder anzeigen (/D und CDD: mit Laufwerk)\n"
+"  PUSHD Pfad / POPD / DIRS  Verzeichnis merken, zurück, Stapel zeigen\n"
+"  C:              Laufwerk wechseln\n"
+"  TYPE Datei      Textdatei ausgeben\n"
+"  COPY [/Y|/-Y] [/V] [/A|/B] Quelle [Ziel]  Dateien kopieren (* und ?,\n"
+"                  COPYCMD voreinstellen)\n"
+"  DEL [/P] [/Q] [/S] Datei  Dateien löschen (auch * und ?)\n"
+"  MD / RD Verz.   Verzeichnis anlegen / entfernen\n"
+"  REN Datei Name  Datei oder Verzeichnis umbenennen\n"
+"  SHUTDOWN [/H|/R] [/NOW] [/T:n]  herunterfahren (/R neu starten, /NOW ohne\n"
+"                  Frage, /T:n nach n s, Esc bricht ab), auch POWEROFF\n"
+"  REBOOT          neu starten (wie SHUTDOWN /R)\n"
+"  CLS             Bildschirm löschen\n"
+"  VER / VOL       Version / Datenträgerbezeichnung anzeigen\n"
+"  DATE / TIME [/T] Datum / Uhrzeit anzeigen und stellen\n"
+"  DOSKEY /HISTORY letzte Befehle; Pfeil auf/ab holt sie zurück, F3, Einfg\n"
+"  DOSKEY n=text   Makro anlegen ($1-$9, $*, $T); /MACROS zeigt alle\n"
+"  ECHO Text       Text ausgeben\n"
+"  START Programm  Programm in eigener Sitzung starten, DETACH: im Hintergrund\n"
+"  EXEC Programm   Programm statt CMD (wie bash), Fenster bleibt\n"
+"  SET [Name=Wert] Umgebung anzeigen/setzen, PATH [Pfade], PROMPT [Text]\n"
+"  SET /A Ausdruck rechnen, SET /P Name=Frage einlesen, SET /E Name=Befehl\n"
+"  HISTORY [n], ALIAS [n=text], WHICH Name, BEEP [Hz [ms]], TITLE [Text]\n"
+"  Stapeldateien:  ECHO [ON|OFF], ECHO., @, REM, PAUSE, GOTO [:EOF], CALL,\n"
+"                  SHIFT, %0-%9, %NAME%, IF [/I] [NOT] ERRORLEVEL|EXIST|\n"
+"                  DEFINED|a==b|a EQU/NEQ/LSS/LEQ/GTR/GEQ b, CALL [/Y],\n"
+"                  FOR [/D] [/R] [/L] [/F] %%v IN (Satz) DO, SETLOCAL/ENDLOCAL\n"
+"  a & b, a && b, a || b  nacheinander / nur bei Erfolg / nur bei Fehler\n"
+"  TRUENAME, BREAK, VERIFY, CHCP, CTTY, KEYS [ON|OFF|LIST], LH\n"
+"  EXIT            Befehlsinterpreter beenden\n"
+"Programme in \\DOS (HELP Befehl zeigt die Hilfe dazu):\n"
+"  ANSI ATTRIB CHKDSK CHOICE COMP COMPRESS CUT DEFRAG DELTREE DISKCOMP\n"
+"  DISKCOPY EDIT EXPAND FC FDISK FIND FM FORMAT GREP HEAD JOIN KEYB LABEL\n"
+"  LESS MEM MODE MORE MOVE MSD PRINT REPLACE SCANDISK SORT SUBST SYS TAIL\n"
+"  TR TREE UNDELETE UNIQ WC XCOPY\n"
+"Andere Eingaben starten das gleichnamige Programm, z. B. MEM.\n"
+"Alt+Esc wechselt die Sitzung, Strg+C bricht ein Programm ab,\n"
+"Strg+Alt+Entf schließt alle Dateien und startet neu.\n"
+msgstr ""
+"Internal commands:\n"
+"  DIR [path] [/A[:HSDRA]] [/P] [/W] [/B] [/O[:NESDG]]  list files\n"
+"                  (DIR /? shows the switches, preset with DIRCMD)\n"
+"  CD [/D] [path]  change or show directory (/D and CDD: with drive)\n"
+"  PUSHD path / POPD / DIRS  save directory, go back, show stack\n"
+"  C:              change drive\n"
+"  TYPE file       print a text file\n"
+"  COPY [/Y|/-Y] [/V] [/A|/B] source [dest]  copy files (* and ?,\n"
+"                  preset with COPYCMD)\n"
+"  DEL [/P] [/Q] [/S] file  delete files (also * and ?)\n"
+"  MD / RD dir     create / remove directory\n"
+"  REN file name   rename file or directory\n"
+"  SHUTDOWN [/H|/R] [/NOW] [/T:n]  shut down (/R restart, /NOW without\n"
+"                  asking, /T:n after n s, Esc cancels), also POWEROFF\n"
+"  REBOOT          restart (like SHUTDOWN /R)\n"
+"  CLS             clear screen\n"
+"  VER / VOL       show version / volume label\n"
+"  DATE / TIME [/T] show and set date / time\n"
+"  DOSKEY /HISTORY last commands; Up/Down recalls them, F3, Ins\n"
+"  DOSKEY n=text   define macro ($1-$9, $*, $T); /MACROS shows all\n"
+"  ECHO text       print text\n"
+"  START program   start program in its own session, DETACH: background\n"
+"  EXEC program    program replaces CMD (like bash), window stays\n"
+"  SET [name=value] show/set environment, PATH [paths], PROMPT [text]\n"
+"  SET /A expression calculate, SET /P name=prompt read, SET /E name=command\n"
+"  HISTORY [n], ALIAS [n=text], WHICH name, BEEP [Hz [ms]], TITLE [text]\n"
+"  Batch files:    ECHO [ON|OFF], ECHO., @, REM, PAUSE, GOTO [:EOF], CALL,\n"
+"                  SHIFT, %0-%9, %NAME%, IF [/I] [NOT] ERRORLEVEL|EXIST|\n"
+"                  DEFINED|a==b|a EQU/NEQ/LSS/LEQ/GTR/GEQ b, CALL [/Y],\n"
+"                  FOR [/D] [/R] [/L] [/F] %%v IN (set) DO, SETLOCAL/ENDLOCAL\n"
+"  a & b, a && b, a || b  in sequence / only on success / only on error\n"
+"  TRUENAME, BREAK, VERIFY, CHCP, CTTY, KEYS [ON|OFF|LIST], LH\n"
+"  EXIT            quit the command interpreter\n"
+"Programs in \\DOS (HELP command shows their help):\n"
+"  ANSI ATTRIB CHKDSK CHOICE COMP COMPRESS CUT DEFRAG DELTREE DISKCOMP\n"
+"  DISKCOPY EDIT EXPAND FC FDISK FIND FM FORMAT GREP HEAD JOIN KEYB LABEL\n"
+"  LESS MEM MODE MORE MOVE MSD PRINT REPLACE SCANDISK SORT SUBST SYS TAIL\n"
+"  TR TREE UNDELETE UNIQ WC XCOPY\n"
+"Any other input starts the program of that name, e.g. MEM.\n"
+"Alt+Esc switches sessions, Ctrl+C stops a program,\n"
+"Ctrl+Alt+Del closes all files and restarts.\n"
+
+msgid " Datenträger in Laufwerk "
+msgstr " Volume in drive "
+
+msgid " Datenträgernummer: "
+msgstr " Serial number: "
+
+msgid "So"
+msgstr "Su"
+
+msgid "Di"
+msgstr "Tu"
+
+msgid "Mi"
+msgstr "We"
+
+msgid "Do"
+msgstr "Th"
+
+msgid "Aktuelles Datum: "
+msgstr "Current date: "
+
+msgid "\nNeues Datum eingeben ("
+msgstr "\nEnter new date ("
+
+msgid "Ungültiges Datum\n"
+msgstr "Invalid date\n"
+
+msgid "Aktuelle Uhrzeit: "
+msgstr "Current time: "
+
+msgid "\nNeue Uhrzeit eingeben: "
+msgstr "\nEnter new time: "
+
+msgid "Ungültige Uhrzeit\n"
+msgstr "Invalid time\n"
+
+msgid " (alternative Zeitlinie), 80386, 16-Bit Protected Mode\nBuild "
+msgstr " (alternate timeline), 80386, 16-bit protected mode\nBuild "
+
+msgid "), FAPI-Version "
+msgstr "), FAPI version "
+
+msgid "Kein Platz mehr in der Umgebung.\n"
+msgstr "Environment is full.\n"
+
+msgid "Division durch null.\n"
+msgstr "Division by zero.\n"
+
+msgid "Ungültiger Ausdruck.\n"
+msgstr "Invalid expression.\n"
+
+msgid "Syntax: SET /P Name=[Frage]\n"
+msgstr "Syntax: SET /P name=[text]\n"
+
+msgid "Syntax: SET /E Name=Befehl\n"
+msgstr "Syntax: SET /E name=cmd\n"
+
+msgid "Syntaxfehler.\n"
+msgstr "Syntax error.\n"
+
+msgid " [J,N]? "
+msgstr " [Y,N]? "
+
+msgid "J\n"
+msgstr "Y\n"
+
+msgid "Sprungmarke nicht gefunden.\n"
+msgstr "Label not found.\n"
+
+msgid "Zu viele verschachtelte Stapeldateien.\n"
+msgstr "Too many nested batch files.\n"
+
+msgid "Stapeldatei nicht gefunden.\n"
+msgstr "Batch file not found.\n"
+
+msgid "Stapelverarbeitung abbrechen (J/N)? "
+msgstr "Terminate batch job (Y/N)? "
+
+msgid "Datei nicht gefunden - "
+msgstr "File not found - "
+
+msgid "FOR zu tief geschachtelt (3).\n"
+msgstr "FOR nested too deeply (3).\n"
+
+msgid "Ungültige FOR /F-Optionen.\n"
+msgstr "Invalid FOR /F options.\n"
+
+msgid "Syntaxfehler (FOR [/D] [/R [Pfad]] [/L] [/F \"Optionen\"] %v IN (Satz) DO Befehl).\n"
+msgstr "Syntax error (FOR [/D] [/R [path]] [/L] [/F \"options\"] %v IN (set) DO command).\n"
+
+msgid "Zu viele verschachtelte SETLOCAL.\n"
+msgstr "Too many nested SETLOCAL.\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid " ist eingeschaltet.\n"
+msgstr " is on.\n"
+
+msgid " ist ausgeschaltet.\n"
+msgstr " is off.\n"
+
+msgid "Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n"
+msgstr "Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n"
+
+msgid "Ungültiges Gerät.\n"
+msgstr "Invalid device\n"
+
+msgid ""
+"Notstart (F5): ohne CONFIG.SYS (nur BASEDEV=) und ohne AUTOEXEC.CMD.\n"
+"Startdateien bearbeiten, z. B. EDIT C:\\CONFIG.SYS, dann neu starten.\n"
+msgstr ""
+"Clean start (F5): no CONFIG.SYS (only BASEDEV=) and no AUTOEXEC.CMD.\n"
+"Edit the startup files, e.g. EDIT C:\\CONFIG.SYS, then restart.\n"
+
+msgid "Vorgemerkte Prüfung/Umwandlung (AUTOCHK.LST) läuft erst beim nächsten normalen Start.\n"
+msgstr "Scheduled check/conversion (AUTOCHK.LST) will run at the next normal start.\n"
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid ": wurde nicht ordnungsgemäß abgemeldet - CHKDSK "
+msgstr ": was not dismounted properly - CHKDSK "
+
+msgid "Umwandlung beim Start: "
+msgstr "Conversion at startup: "
+
+msgid "Neustart ...\n"
+msgstr "Restart ...\n"
+
+msgid ": wurde nicht ordnungsgemäß abgemeldet.\n"
+msgstr ": was not dismounted properly.\n"
+
+msgid "Prüfung beim Start: "
+msgstr "Check at startup: "
+
+msgid "Befehlszeile zu lang.\n"
+msgstr "Command too long.\n"
+
+msgid "Das Programm läuft im Hintergrund (DETACH).\n"
+msgstr "The program runs in background (DETACH).\n"
+
+msgid "Alle Programme beenden und neu starten (J/N)? "
+msgstr "Close all programs and restart (Y/N)? "
+
+msgid "Alle Programme beenden und herunterfahren (J/N)? "
+msgstr "Close all programs and shut down (Y/N)? "
+
+msgid "\rNeustart in "
+msgstr "\rRestart in "
+
+msgid "\rHerunterfahren in "
+msgstr "\rShutdown in "
+
+msgid " s - Esc bricht ab "
+msgstr " s - Esc cancels "
+
+msgid "\rAbgebrochen.                                  \n"
+msgstr "\rCancelled.                                  \n"
+
+msgid "Verzeichnisstapel voll (8).\n"
+msgstr "Directory stack full (8).\n"
+
+msgid "Verzeichnisstapel leer.\n"
+msgstr "Directory stack empty.\n"
+
+msgid "Syntax: WHICH Name [...]\n"
+msgstr "Syntax: WHICH name [...]\n"
+
+msgid ": Makro (DOSKEY/ALIAS)\n"
+msgstr ": macro (DOSKEY/ALIAS)\n"
+
+msgid ": interner Befehl\n"
+msgstr ": internal cmd.\n"
+
+msgid " (Stapeldatei)\n"
+msgstr " (batch file)\n"
+
+msgid " (DOS-Stapeldatei, DOS-Box)\n"
+msgstr " (DOS batch file, DOS box)\n"
+
+msgid " (DOS-Programm, DOS-Box)\n"
+msgstr " (DOS program, DOS box)\n"
+
+msgid ": nicht gefunden\n"
+msgstr ": not found\n"
+
+msgid "Syntax: BEEP [Hz (37-32767) [ms]]\n"
+msgstr "Syntax: BEEP [Hz (37-32767) [ms]]\n"
+
+msgid "ECHO ist eingeschaltet.\n"
+msgstr "ECHO is on.\n"
+
+msgid "ECHO ist ausgeschaltet.\n"
+msgstr "ECHO is off.\n"
+
+msgid "Kein Pfad\n"
+msgstr "No path\n"
+
+msgid "Eine beliebige Taste drücken . . ."
+msgstr "Press any key to continue . . ."
+
+msgid "Codeseite "
+msgstr "Codepage "
+
+msgid " ist nicht vorbereitet (CODEPAGE= in der CONFIG.SYS).\n"
+msgstr " is not prepared (CODEPAGE= in CONFIG.SYS).\n"
+
+msgid "Aktive Codeseite: "
+msgstr "Active code page: "
+
+msgid "\nVorbereitete Codeseiten:"
+msgstr "\nPrepared code pages:"
+
+msgid "Syntax: EXEC Programm [Argumente]\n"
+msgstr "Syntax: EXEC program [arguments]\n"
+
+msgid "Syntax: DETACH Programm [Argumente]\n"
+msgstr "Syntax: DETACH program [arguments]\n"
+
+msgid "Syntax: START Programm [Argumente]\n"
+msgstr "Syntax: START program [arguments]\n"
+
+msgid "Dieser Befehlsinterpreter ist permanent (/P) und kann nicht beendet werden.\n"
+msgstr "This command interpreter is permanent (/P) and cannot be closed.\n"
+
+msgid "Zu viele Teile in der Pipe.\n"
+msgstr "Too many parts in pipe.\n"
+
+msgid "Zu viele offene Dateien (FILES=).\n"
+msgstr "Too many open files (FILES=).\n"
+
+msgid "Keine Pipe mehr frei.\n"
+msgstr "No free pipe left.\n"
+
+msgid "DisableCMD"
+msgstr "DisableCMD"
+
+msgid "Weiter mit einer Taste ..."
+msgstr "Press any key ..."
+
+msgid "CMD.EXE - Befehlsinterpreter für AT-DOS "
+msgstr "CMD.EXE - command interpreter, AT-DOS "
+
+msgid "\nHILFE zeigt die verfügbaren Befehle.\n\n"
+msgstr "\nHELP lists the available commands.\n\n"
+
+msgid "AUTOEXEC.CMD ausführen"
+msgstr "Run AUTOEXEC.CMD"

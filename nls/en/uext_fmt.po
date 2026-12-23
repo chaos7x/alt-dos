@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/uext_fmt.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Zu wenig Arbeitsspeicher.\n"
+msgstr "Not enough memory.\n"
+
+msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\n"
+msgstr "The drive cannot be locked (files open?).\n"
+
+msgid " Prozent geprüft"
+msgstr " percent checked"
+
+msgid "Schreibfehler.\n"
+msgstr "Write error.\n"

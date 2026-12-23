@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat32_defrag.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Die FAT-Kopien sind verschieden - zuerst CHKDSK /F.\n"
+msgstr "The FAT copies differ - run CHKDSK /F first.\n"
+
+msgid "Dateien: "
+msgstr "Files: "
+
+msgid ", davon fragmentiert: "
+msgstr ", fragmented: "
+
+msgid "  zusammengelegt: Cluster "
+msgstr "  merging: cluster "
+
+msgid " Datei(en) verschoben"
+msgstr " file(s) moved"

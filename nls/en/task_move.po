@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_move.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Überschreiben "
+msgstr "Overwrite "
+
+msgid " (Ja/Nein/Alle)? "
+msgstr " (Yes/No/All)? "
+
+msgid "J\r\n"
+msgstr "Y\r\n"
+
+msgid " [Fehler]\r\n"
+msgstr " [error]\r\n"
+
+msgid ""
+"Verschiebt Dateien und benennt Verzeichnisse um.\r\n"
+"\r\n"
+"MOVE [/Y | /-Y] Quelle Ziel\r\n"
+"\r\n"
+"  /Y   vorhandene Ziele ohne Frage ersetzen\r\n"
+msgstr ""
+"Moves files and renames directories.\r\n"
+"\r\n"
+"MOVE [/Y | /-Y] source target\r\n"
+"\r\n"
+"  /Y   replace existing targets without asking\r\n"
+
+msgid "Syntax: MOVE [/Y] Quelle Ziel\r\n"
+msgstr "Syntax: MOVE [/Y] source dest\r\n"
+
+msgid "Ziel muss ein Verzeichnis sein.\r\n"
+msgstr "Target must be a directory.\r\n"
+
+msgid "Datei nicht gefunden - "
+msgstr "File not found - "

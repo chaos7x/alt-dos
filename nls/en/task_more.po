@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_more.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Datei nicht gefunden.\n"
+msgstr "File not found.\n"
+
+msgid "-- Mehr --"
+msgstr "-- More --"

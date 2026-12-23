@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_convert.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Der Datenträger ist schreibgeschützt.\r\n"
+msgstr "The disk is write-protected.\r\n"
+
+msgid "AUTOCHK.LST kann nicht geschrieben werden.\r\n"
+msgstr "AUTOCHK.LST cannot be written.\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_reg.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " (J/N)? "
+msgstr " (Y/N)? "
+
+msgid "Abgebrochen."
+msgstr "Cancelled."

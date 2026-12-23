@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat_defrag.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Die FAT-Kopien sind verschieden - zuerst CHKDSK /F.\n"
+msgstr "The FAT copies differ - run CHKDSK /F first.\n"
+
+msgid "Zu wenig Arbeitsspeicher.\n"
+msgstr "Not enough memory.\n"
+
+msgid "Dateien: "
+msgstr "Files: "
+
+msgid ", davon fragmentiert: "
+msgstr ", fragmented: "
+
+msgid "  zusammengelegt: Cluster "
+msgstr "  merging: cluster "
+
+msgid " Datei(en) verschoben"
+msgstr " file(s) moved"
+
+msgid " fragmentierte Datei(en) blieben (kein freier Bereich gross genug)"
+msgstr " fragmented file(s) left (no free area large enough)"

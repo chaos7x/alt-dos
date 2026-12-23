@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_at.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Di"
+msgstr "Tu"
+
+msgid "Mi"
+msgstr "We"
+
+msgid "Do"
+msgstr "Th"
+
+msgid "So"
+msgstr "Su"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "

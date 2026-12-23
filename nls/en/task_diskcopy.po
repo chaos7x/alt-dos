@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_diskcopy.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Drücken Sie eine beliebige Taste, um fortzusetzen . . ."
+msgstr "Press any key to continue . . ."
+
+msgid " in Laufwerk "
+msgstr " in drive "
+
+msgid " einlegen\r\n"
+msgstr " insert\r\n"
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid " kann nicht geöffnet werden.\r\n"
+msgstr " cannot be opened.\r\n"
+
+msgid " Seite "
+msgstr " Side "
+
+msgid ", Spur "
+msgstr ", Trk "
+
+msgid "Formatieren während des Kopierens\r\n"
+msgstr "Formatting while copying\r\n"
+
+msgid "Die Zieldiskette ist schreibgeschützt.\r\n"
+msgstr "Target diskette is write-protected.\r\n"
+
+msgid "Die Zieldiskette kann nicht formatiert werden (Format passt nicht zum Laufwerk?).\r\n"
+msgstr "The target diskette cannot be formatted (format does not suit the drive?).\r\n"
+
+msgid "Schreibfehler auf Laufwerk "
+msgstr "Write error on drive "
+
+msgid "Quelldiskette"
+msgstr "Source disk"
+
+msgid "Zieldiskette"
+msgstr "Target disk"
+
+msgid "Die Quelldiskette ist nicht lesbar oder hat ein unbekanntes Format.\r\n"
+msgstr "The source diskette is unreadable or has an unknown format.\r\n"
+
+msgid "Zu wenig Arbeitsspeicher.\r\n"
+msgstr "Not enough memory.\r\n"
+
+msgid "Die Quelldiskette kann nicht gelesen werden.\r\n"
+msgstr "The source diskette cannot be read.\r\n"
+
+msgid "Kopieren von "
+msgstr "Copying "
+
+msgid " Spuren, "
+msgstr " tracks, "
+
+msgid " Sektoren pro Spur, "
+msgstr " sectors per track, "
+
+msgid " Seite(n)\r\n\r\n"
+msgstr " side(s)\r\n\r\n"
+
+msgid "Lesen von der Quelldiskette . . .\r\n"
+msgstr "Reading source diskette . . .\r\n"
+
+msgid "Lesefehler auf Laufwerk "
+msgstr "Read error on drive "
+
+msgid "Schreiben auf die Zieldiskette . . .\r\n"
+msgstr "Writing to target diskette . . .\r\n"
+
+msgid "Überprüfung fehlgeschlagen auf Laufwerk "
+msgstr "Verification failed on drive "
+
+msgid "\r\nDatenträger-Seriennummer: "
+msgstr "\r\nVolume serial number: "
+
+msgid "\r\nDie Zieldiskette ist möglicherweise unbrauchbar.\r\n"
+msgstr "\r\nThe target diskette may be unusable.\r\n"
+
+msgid ""
+"Kopiert den Inhalt einer Diskette auf eine andere Diskette.\r\n"
+"\r\n"
+"DISKCOPY [Laufwerk1: [Laufwerk2:]] [/V]\r\n"
+"\r\n"
+"  /V   Überprüft, ob die Daten richtig kopiert wurden.\r\n"
+"\r\n"
+"Laufwerk1 und Laufwerk2 können gleich sein. Ist die Zieldiskette\r\n"
+"nicht oder anders formatiert, wird sie beim Kopieren formatiert.\r\n"
+msgstr ""
+"Copies the contents of one diskette to another diskette.\r\n"
+"\r\n"
+"DISKCOPY [drive1: [drive2:]] [/V]\r\n"
+"\r\n"
+"  /V   Verifies that the data was copied correctly.\r\n"
+"\r\n"
+"Drive1 and drive2 may be the same. If the target diskette is\r\n"
+"unformatted or has another format, it is formatted on copying.\r\n"
+
+msgid "Ungültige Laufwerksangabe.\r\n"
+msgstr "Invalid drive specified.\r\n"
+
+msgid "Ungültige Laufwerksangabe.\r\nDISKCOPY kopiert nur Disketten.\r\n"
+msgstr "Invalid drive specified.\r\nDISKCOPY only copies diskettes.\r\n"
+
+msgid "\r\nMöchten Sie die Diskette noch einmal kopieren (J/N)? "
+msgstr "\r\nDo you want to copy the diskette again (Y/N)? "

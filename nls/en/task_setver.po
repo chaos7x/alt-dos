@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_setver.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Die Versionstabelle ist leer.\r\n"
+msgstr "The version table is empty\r\n"
+
+msgid ""
+"Setzt die Versionsnummer, die AT-DOS-Boxen einem DOS-Programm melden.\r\n"
+"\r\n"
+"SETVER [Laufwerk:Pfad] [Dateiname n.nn]\r\n"
+"SETVER [Laufwerk:Pfad] Dateiname /DELETE [/QUIET]\r\n"
+"\r\n"
+"  Dateiname   Name des Programms (ohne Pfad)\r\n"
+"  n.nn        zu meldende DOS-Version (2.00 bis 9.99)\r\n"
+"  /DELETE /D  Eintrag löschen\r\n"
+"  /QUIET      keine Meldung beim Löschen\r\n"
+"\r\n"
+"Ohne Angaben zeigt SETVER die Tabelle. Sie gilt für danach\r\n"
+"gestartete DOS-Boxen.\r\n"
+msgstr ""
+"Sets the version number that AT-DOS boxes report to a DOS program.\r\n"
+"\r\n"
+"SETVER [drive:path] [filename n.nn]\r\n"
+"SETVER [drive:path] filename /DELETE [/QUIET]\r\n"
+"\r\n"
+"  filename    name of the program (without path)\r\n"
+"  n.nn        DOS version to report (2.00 to 9.99)\r\n"
+"  /DELETE /D  delete entry\r\n"
+"  /QUIET      no message on deleting\r\n"
+"\r\n"
+"Without parameters SETVER shows the table. It applies to DOS\r\n"
+"boxes started from now on.\r\n"
+
+msgid "SETVER: Ungültiger Schalter.\r\n"
+msgstr "SETVER: Invalid switch.\r\n"
+
+msgid "SETVER: Dateiname fehlt.\r\n"
+msgstr "SETVER: Name missing.\r\n"
+
+msgid "SETVER: Ungültiger Dateiname.\r\n"
+msgstr "SETVER: Invalid filename.\r\n"
+
+msgid "SETVER: Eintrag nicht in der Versionstabelle.\r\n"
+msgstr "SETVER: Entry not found in version table.\r\n"
+
+msgid "SETVER: Ungültige Versionsnummer (2.00 bis 9.99).\r\n"
+msgstr "SETVER: Invalid version number (2.00 to 9.99).\r\n"
+
+msgid "SETVER: Versionstabelle ist voll.\r\n"
+msgstr "SETVER: Version table is full.\r\n"
+
+msgid "SETVER: Kann "
+msgstr "SETVER: Can "
+
+msgid " nicht schreiben.\r\n"
+msgstr " not write.\r\n"
+
+msgid ""
+"Versionstabelle erfolgreich aktualisiert.\r\n"
+"Die Änderung gilt für DOS-Boxen, die ab jetzt gestartet werden.\r\n"
+msgstr ""
+"Version table successfully updated.\r\n"
+"The change applies to DOS boxes started from now on.\r\n"
+
+msgid ""
+"\r\n"
+"HINWEIS: Wenn ein Programm mit der gemeldeten Version nicht\r\n"
+"richtig arbeitet, kann es Daten verlieren oder beschädigen.\r\n"
+msgstr ""
+"\r\n"
+"NOTE: If a program does not work correctly with the\r\n"
+"reported version, it may lose or damage data.\r\n"

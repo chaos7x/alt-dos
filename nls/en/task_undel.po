@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_undel.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Ungültiges Laufwerk.\r\n"
+msgstr "Invalid drive.\r\n"
+
+msgid " fehlt).\r\n"
+msgstr " none).\r\n"
+
+msgid "Prüfprogramm kann nicht gestartet werden.\r\n"
+msgstr "Check program cannot be started.\r\n"

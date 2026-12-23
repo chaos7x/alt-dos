@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/uext_tofat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schreibfehler - das Laufwerk ist beschädigt.\n"
+msgstr "Write error - the drive is damaged.\n"

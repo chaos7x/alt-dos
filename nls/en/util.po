@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/util.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "J\r\n"
+msgstr "Y\r\n"

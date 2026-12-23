@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/uhpfs_conv.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schreibfehler."
+msgstr "Write error."
+
+msgid "Lesefehler."
+msgstr "Read error."

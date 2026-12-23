@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_attrib.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Zugriff verweigert - "
+msgstr "Access denied - "
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid ""
+"Zeigt oder ändert Dateiattribute.\r\n"
+"\r\n"
+"ATTRIB [+R|-R] [+A|-A] [+S|-S] [+H|-H] [[Laufwerk:][Pfad]Datei] [/S]\r\n"
+"\r\n"
+"  +  Attribut setzen     -  Attribut löschen\r\n"
+"  R  Schreibgeschützt   A  Archiv   S  System   H  Versteckt\r\n"
+"  /S auch in allen Unterverzeichnissen\r\n"
+msgstr ""
+"Shows or changes file attributes.\r\n"
+"\r\n"
+"ATTRIB [+R|-R] [+A|-A] [+S|-S] [+H|-H] [[drive:][path]file] [/S]\r\n"
+"\r\n"
+"  +  set attribute        -  clear attribute\r\n"
+"  R  read-only          A  archive  S  system   H  hidden\r\n"
+"  /S in all subdirectories as well\r\n"
+
+msgid "Datei nicht gefunden - "
+msgstr "File not found - "

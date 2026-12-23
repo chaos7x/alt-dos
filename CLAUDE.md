@@ -183,7 +183,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Emulation, Micro-FSD für ISO 9660 (B200h wie HPFS), Ersatz-BPB „CD“ bei
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
   „Taste drücken“ bei startfähiger Platte; ISO aus `tools/mkiso.py`
-  (Stamm = Diskette 1, `\DISK2`–`\DISK5`), `docs/FUNKTIONEN.md` „Setup-CD“
+  (Stamm = Diskette 1, `\DISK2`–`\DISK6`), `docs/FUNKTIONEN.md` „Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das
   Pseudo-Dateisystem `BOOT` stellt sie während `CONFIG.SYS` als `Z:` bereit.
@@ -926,7 +926,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   (MBR folgt der EBR-Kette, FDISK aktiv per Buchstabe, SYS berichtigt
   Byte 28) erledigt (12.12.2026); offen Stufe 4; Idee 7.0: FAT als Modul aus dem
   Kernel, Abschnitt in `docs/HPFS-NTFS.md`);
-  mehrsprachige Programme (LANG=),
+  mehrsprachige Programme (`SET LANG=EN`, ab 6.7, `docs/MEHRSPRACHIG.md`:
+  Stufe 1 erledigt 23.12.2026; neue deutsche Texte in `nls/en/*.po`
+  nachtragen, Übersetzung nie länger als das Original),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
   (`docs/BUILD-32.md`, `docs/LEITLINIEN.md`); Grafik und Subsysteme
@@ -1075,4 +1077,5 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), Dauervorgabe RAM und Prozessorlast mit teuren Stellen und Vorbildern aus Linux und NT, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
+| `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
 | `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste 1–6 und 9 umgesetzt 23.12.2026): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

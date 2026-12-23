@@ -9,7 +9,7 @@
  *   DOS, DOS-Box    wcl -q -mh -bt=dos -fe=mkfx.exe mkfx.c
  *
  *   mkfx [--driver] [--lfn] [--gui] [--stack=N] [--bind=DSTUB.BIN,DSTUB.MAP]
- *        [--res=A.ICO,B.ICO] STUB.BIN IMAGE.BIN IMAGE.MAP AUSGABE.EXE [STACK]
+ *        [--res=A.ICO,B.ICO] [--lang=EN=DATEI] STUB.BIN IMAGE.BIN IMAGE.MAP AUSGABE.EXE [STACK]
  *
  * Zahlen sind durchweg unsigned long und werden byteweise abgelegt, damit
  * weder int-Groesse noch Bytefolge des Rechners eine Rolle spielen. -mh
@@ -29,7 +29,9 @@ typedef unsigned long u32;
 #define FX_HDR2R    22UL        /* Version 2 mit Ressourcenteil            */
 #define FILE_MAX    0xFF00UL    /* groesste Datei, die der Kernel laedt    */
 #define FXR_ICON    1
+#define FXR_LANG    2
 #define MAXRES      64
+#define MAXLANG     8           /* Sprachen (--lang)                       */
 #define IMG_MAX     0x21000UL   /* Code und Daten je 64 KB + Kopf          */
 #define STUB_MAX    0x10000UL
 
@@ -176,14 +178,16 @@ static int group(const char *mapf, const char *name, u32 *off, u32 *len)
 
 /* ---- Ressourcenteil ------------------------------------------------------ */
 static char *res[MAXRES];
-static int nres;
+static int nres;                /* Symbole, dahinter Sprachteile (tools/nls.py) */
+static char *lang[MAXLANG];     /* "EN=DATEI"                              */
+static int nlang;
 
-static u32 icon_len(const char *f)
+static u32 icon_len(const char *f, int ico)
 {
     static const u8 sig[4] = { 0, 0, 1, 0 };
     FILE *fp = xopen(f, "rb");
     long n;
-    if (fread(cbuf, 1, 4, fp) != 4 || memcmp(cbuf, sig, 4))
+    if (ico && (fread(cbuf, 1, 4, fp) != 4 || memcmp(cbuf, sig, 4)))
         die(f, "keine .ICO-Datei", 0, 0);
     fseek(fp, 0L, SEEK_END);
     n = ftell(fp);
@@ -191,7 +195,7 @@ static u32 icon_len(const char *f)
     return (u32)n;
 }
 
-/* "RS", Anzahl, Eintraege, dann die .ICO-Dateien je auf Paragraph;
+/* "RS", Anzahl, Eintraege, dann die Dateien je auf Paragraph;
    schreiben = 0: nur die Groesse */
 static u32 res_part(int schreiben)
 {
@@ -199,17 +203,19 @@ static u32 res_part(int schreiben)
     u8 e[12];
     size_t k;
     FILE *fp;
-    int i;
+    int i, nico = nres - nlang;
     if (schreiben) {
         wr16(e, 0x5352);
         wr16(e + 2, nres);
         put(e, 4);
     }
     for (i = 0; i < nres; i++) {
-        n = icon_len(res[i]);
+        k = i < nico;                   /* sonst Sprachteil                */
+        n = icon_len(res[i], (int)k);
         if (schreiben) {
-            wr16(e, FXR_ICON);
-            wr16(e + 2, i);
+            wr16(e, k ? FXR_ICON : FXR_LANG);
+            wr16(e + 2, k ? (u32)i : (u32)(u8)lang[i - nico][0] |
+                                     (u32)(u8)lang[i - nico][1] << 8);
             wr32(e + 4, pos);
             wr32(e + 8, n);
             put(e, 12);
@@ -235,7 +241,7 @@ static u32 res_part(int schreiben)
 static void usage(void)
 {
     fputs("mkfx [--driver] [--lfn] [--gui] [--stack=N] [--bind=STUB.BIN,STUB.MAP]\n"
-          "     [--res=A.ICO,B.ICO] STUB.BIN IMAGE.BIN IMAGE.MAP AUSGABE.EXE [STACK]\n",
+          "     [--res=A.ICO,B.ICO] [--lang=EN=DATEI] STUB.BIN IMAGE.BIN IMAGE.MAP AUSGABE.EXE [STACK]\n",
           stderr);
     exit(1);
 }
@@ -276,9 +282,20 @@ int main(int argc, char **argv)
                     die(p, "mehr als %lu Symbole", MAXRES, 0);
                 res[nres++] = p;
             }
+        } else if (!strncmp(p, "--lang=", 7)) {
+            p += 7;
+            if (strlen(p) < 4 || p[2] != '=')
+                usage();
+            if (nlang == MAXLANG)
+                die(p, "mehr als %lu Sprachen", MAXLANG, 0);
+            lang[nlang++] = p;
         } else
             usage();
     }
+    if (nres + nlang > MAXRES)
+        die("--lang", "mehr als %lu Ressourcen", MAXRES, 0);
+    for (i = 0; i < nlang; i++)
+        res[nres++] = lang[i] + 3;
     if (na < 4)
         usage();
     image_f = arg[1];

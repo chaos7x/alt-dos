@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sftp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Fehler"
+msgstr "error"
+
+msgid " Byte in "
+msgstr " b. in "
+
+msgid ": Datei nicht gefunden.\r\n"
+msgstr ": file not found.\r\n"
+
+msgid "Lesefehler.\r\n"
+msgstr "Read error.\r\n"
+
+msgid "Verzeichnis nicht gefunden.\r\n"
+msgstr "Directory not found.\r\n"

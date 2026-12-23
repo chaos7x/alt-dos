@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat32_fmt.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\r\n"
+msgstr "The drive cannot be locked (files open?).\r\n"
+
+msgid "Schreibfehler.\r\n"
+msgstr "Write error.\r\n"
+
+msgid "Datenträgerbezeichnung (11 Zeichen, EINGABETASTE für keine)? "
+msgstr "Volume label (11 characters, ENTER for none)? "
+
+msgid " Prozent geprüft"
+msgstr " percent checked"

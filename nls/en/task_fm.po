@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_fm.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Fehler"
+msgstr "error"
+
+msgid "Abgebrochen."
+msgstr "Cancelled."
+
+msgid "Ungültiges Laufwerk."
+msgstr "Invalid drive."
+
+msgid "Laufwerk nicht bereit - keine CD eingelegt."
+msgstr "Drive not ready - no CD inserted."
+
+msgid "Laufwerk nicht bereit - kein Medium eingelegt."
+msgstr "Drive not ready - no medium inserted."
+
+msgid "Laufwerk nicht bereit - keine Diskette eingelegt."
+msgstr "Drive not ready - no diskette inserted."
+
+msgid "Nicht genügend Arbeitsspeicher."
+msgstr "Not enough memory."

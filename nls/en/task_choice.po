@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_choice.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "JN"
+msgstr "YN"
+
+msgid "CHOICE: Ungültige Zeitangabe, Format /T:t,nn\r\n"
+msgstr "CHOICE: Invalid timeout, use /T:c,nn\r\n"
+
+msgid ""
+"Wartet auf die Auswahl einer Taste.\r\n"
+"\r\n"
+"CHOICE [/C[:]Tasten] [/N] [/S] [/T[:]t,nn] [Text]\r\n"
+"\r\n"
+"  /C  erlaubte Tasten (Vorgabe JN)   /N  ohne [J,N]?\r\n"
+"  /S  Groß/klein unterscheiden      /T  nach nn s Taste t\r\n"
+"ERRORLEVEL ist die Nummer der Taste in der Liste.\r\n"
+msgstr ""
+"Waits for the choice of a key.\r\n"
+"\r\n"
+"CHOICE [/C[:]keys] [/N] [/S] [/T[:]c,nn] [text]\r\n"
+"\r\n"
+"  /C  allowed keys (default YN)     /N  without [Y,N]?\r\n"
+"  /S  case sensitive                /T  key c after nn s\r\n"
+"ERRORLEVEL is the number of the key in the list.\r\n"
+
+msgid "CHOICE: Vorgabetaste fehlt in /C\r\n"
+msgstr "CHOICE: default key not in /C\r\n"

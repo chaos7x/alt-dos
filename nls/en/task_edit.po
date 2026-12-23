@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_edit.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Der Datenträger ist schreibgeschützt."
+msgstr "The disk is write-protected."
+
+msgid "JN"
+msgstr "JN"

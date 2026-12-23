@@ -1,0 +1,382 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_fdisk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Aktuelle Festplatte: "
+msgstr "Current fixed disk: "
+
+msgid "drücken, um zu den FDISK-Optionen zurückzukehren"
+msgstr "to return to the FDISK options"
+
+msgid "J"
+msgstr "Y"
+
+msgid "JN"
+msgstr "YN"
+
+msgid "UNBEKANNT"
+msgstr "UNKNOWN"
+
+msgid "PRI HPFS"
+msgstr "PRI HPFS"
+
+msgid "Linux"
+msgstr "Linux"
+
+msgid "PRI DOS"
+msgstr "PRI DOS"
+
+msgid "EXT DOS"
+msgstr "EXT DOS"
+
+msgid "Nicht-DOS"
+msgstr "Non-DOS"
+
+msgid "Partition   Status   Typ       Bezeichnung   MByte   System    benutzt"
+msgstr "Partition   Status   Type      Volume Label  Mbytes  System    Usage"
+
+msgid "Keine Partitionen definiert"
+msgstr "No partitions defined"
+
+msgid "Speicherplatz auf Festplatte insgesamt: "
+msgstr "Total disk space is "
+
+msgid " MByte (1 MByte = 1048576 Byte)"
+msgstr " Mbytes (1 MB = 1048576 bytes)"
+
+msgid "Lw  Bezeichnung   MByte   System    benutzt  Status"
+msgstr "Drv Volume Label  Mbytes  System    Usage    Status"
+
+msgid "Welches Dateisystem soll die neue Partition erhalten?"
+msgstr "Which file system should the new partition have?"
+
+msgid "1. FAT    bis 2 GB, auch für MS-DOS und Windows lesbar"
+msgstr "1. FAT    up to 2 GB, MS-DOS and Windows can read it"
+
+msgid "2. FAT32  ab 512 MB, kleinere Zuordnungseinheiten (nicht für"
+msgstr "2. FAT32  from 512 MB, smaller allocation units (not for"
+
+msgid "          MS-DOS 6 und älter, Windows 95 erst ab OSR2)"
+msgstr "          MS-DOS 6 or older, Windows 95 from OSR2 on)"
+
+msgid "3. HPFS   lange Namen, schnell bei großen Verzeichnissen (wie OS/2)"
+msgstr "3. HPFS   long names, fast with large directories (like OS/2)"
+
+msgid "4. ext2   Linux-Dateisystem (ext2 oder ext3, auch unter Linux lesbar)"
+msgstr "4. ext2   Linux file system (ext2 or ext3, also readable by Linux)"
+
+msgid "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS, ext: /FS:EXT2 oder EXT3)."
+msgstr "Then use FORMAT (HPFS: FORMAT x: /FS:HPFS, ext: /FS:EXT2 or EXT3)."
+
+msgid "Geben Sie Ihre Wahl ein:"
+msgstr "Enter choice:"
+
+msgid "Fehler beim Schreiben der Partitionstabelle."
+msgstr "Error writing the partition table."
+
+msgid "Unzulässige Eingabe, bitte eine gültige Größe eingeben."
+msgstr "Invalid entry, please enter a valid size."
+
+msgid "Erstellen einer erweiterten DOS-Partition"
+msgstr "Create Extended DOS Partition"
+
+msgid "Erstellen einer primären DOS-Partition"
+msgstr "Create Primary DOS Partition"
+
+msgid "Die Partitionstabelle ist voll."
+msgstr "The partition table is full."
+
+msgid "Erweiterte DOS-Partition ist bereits vorhanden."
+msgstr "Extended DOS Partition already exists."
+
+msgid "Kein Speicherplatz zum Erstellen einer DOS-Partition vorhanden."
+msgstr "No space to create a DOS partition."
+
+msgid "Soll der maximal verfügbare Speicherplatz für eine primäre"
+msgstr "Do you wish to use the maximum available size for a"
+
+msgid "DOS-Partition verwendet und diese Partition aktiviert werden (J/N)"
+msgstr "Primary DOS Partition and make the partition active (Y/N)"
+
+msgid "Verfügbarer Speicherplatz für Partition: "
+msgstr "Maximum space available for partition: "
+
+msgid "MByte ("
+msgstr "MB ("
+
+msgid "Geben Sie die Partitionsgröße in MByte oder Prozent des"
+msgstr "Enter partition size in Mbytes or percent of"
+
+msgid "Festplattenspeichers (%) ein, um eine erweiterte DOS-Partition"
+msgstr "disk space (%) to create an Extended DOS Partition"
+
+msgid "Festplattenspeichers (%) ein, um eine primäre DOS-Partition"
+msgstr "disk space (%) to create a Primary DOS Partition"
+
+msgid "Erweiterte DOS-Partition erstellt"
+msgstr "Extended DOS Partition created"
+
+msgid "Primäre DOS-Partition erstellt"
+msgstr "Primary DOS Partition created"
+
+msgid "drücken, um fortzufahren"
+msgstr "to continue"
+
+msgid "Erstellen logischer DOS-Laufwerke in der erweiterten DOS-Partition"
+msgstr "Create Logical DOS Drive(s) in the Extended DOS Partition"
+
+msgid "Es gibt keine erweiterte DOS-Partition."
+msgstr "There is no Extended DOS Partition."
+
+msgid "Gesamtgröße der erweiterten DOS-Partition: "
+msgstr "Total Extended DOS Partition size: "
+
+msgid " MByte"
+msgstr " Mbyte"
+
+msgid "Der gesamte verfügbare Speicherplatz in der erweiterten DOS-"
+msgstr "All available space in the Extended DOS"
+
+msgid "Partition ist logischen Laufwerken zugeordnet."
+msgstr "Partition is assigned to logical drives."
+
+msgid "Verfügbarer Speicherplatz für logische Laufwerke: "
+msgstr "Maximum space available for logical drive: "
+
+msgid "Geben Sie die Größe des logischen Laufwerks in MByte oder"
+msgstr "Enter logical drive size in Mbytes or"
+
+msgid "Prozent der erweiterten Partition (%) ein"
+msgstr "percent of the extended partition (%)"
+
+msgid "Erstellen einer DOS-Partition oder eines logischen DOS-Laufwerks"
+msgstr "Create DOS Partition or Logical DOS Drive"
+
+msgid "Wählen Sie eine der folgenden Optionen:"
+msgstr "Choose one of the following:"
+
+msgid "1. Erstellen einer primären DOS-Partition"
+msgstr "1. Create Primary DOS Partition"
+
+msgid "2. Erstellen einer erweiterten DOS-Partition"
+msgstr "2. Create Extended DOS Partition"
+
+msgid "3. Erstellen logischer DOS-Laufwerke in der erweiterten DOS-Partition"
+msgstr "3. Create Logical DOS Drive(s) in the Extended DOS Partition"
+
+msgid "Festlegen der aktiven Partition"
+msgstr "Set Active Partition"
+
+msgid "Partition (Nummer) oder logisches Laufwerk (Buchstabe) aktivieren"
+msgstr "Activate partition (number) or logical drive (letter)"
+
+msgid "Geben Sie die Nummer der Partition ein, die aktiviert werden soll"
+msgstr "Enter the number of the partition you want to make active"
+
+msgid "Unzulässige Eingabe."
+msgstr "Invalid entry."
+
+msgid "Nur DOS-Laufwerke können aktiviert werden."
+msgstr "Only DOS drives can be made active."
+
+msgid "Startcode des MBR durch den von AT-DOS ersetzen (J/N)"
+msgstr "Replace the MBR boot code by that of AT-DOS (Y/N)"
+
+msgid "Nur primäre DOS-Partitionen können aktiviert werden."
+msgstr "Only primary DOS partitions can be made active."
+
+msgid "Logisches Laufwerk "
+msgstr "Logical drive "
+
+msgid "wurde aktiviert."
+msgstr "made active."
+
+msgid "Partition "
+msgstr "Partition "
+
+msgid "Geben Sie die Datenträgerbezeichnung ein"
+msgstr "Enter Volume Label"
+
+msgid "Datenträgerbezeichnung stimmt nicht überein."
+msgstr "Volume label does not match."
+
+msgid "Sind Sie sicher (J/N)"
+msgstr "Are you sure (Y/N)"
+
+msgid "Löschen der primären DOS-Partition"
+msgstr "Delete Primary DOS Partition"
+
+msgid "Löschen der erweiterten DOS-Partition"
+msgstr "Delete Extended DOS Partition"
+
+msgid "Löschen einer Nicht-DOS-Partition"
+msgstr "Delete Non-DOS Partition"
+
+msgid "Zuerst die logischen Laufwerke in der erweiterten Partition löschen."
+msgstr "First delete the logical drives in the Extended DOS Partition."
+
+msgid "ACHTUNG! Die Daten in der gelöschten erweiterten DOS-Partition"
+msgstr "WARNING! Data in the deleted Extended DOS Partition"
+
+msgid "gehen verloren."
+msgstr "will be lost"
+
+msgid "Möchten Sie fortfahren (J/N)"
+msgstr "Do you want to go on (Y/N)"
+
+msgid "ACHTUNG! Die Daten in der gelöschten primären DOS-Partition"
+msgstr "WARNING! Data in the deleted Primary DOS Partition"
+
+msgid "ACHTUNG! Die Daten in der gelöschten Nicht-DOS-Partition"
+msgstr "WARNING! Data in the deleted Non-DOS Partition"
+
+msgid "Welche primäre Partition möchten Sie löschen"
+msgstr "What primary partition do you want to delete"
+
+msgid "Welche Nicht-DOS-Partition möchten Sie löschen"
+msgstr "What Non-DOS partition do you want to delete"
+
+msgid "Erweiterte DOS-Partition gelöscht"
+msgstr "Extended DOS Partition deleted"
+
+msgid "Partition gelöscht"
+msgstr "Partition deleted"
+
+msgid "Löschen logischer DOS-Laufwerke in der erweiterten DOS-Partition"
+msgstr "Delete Logical DOS Drive(s) in the Extended DOS Partition"
+
+msgid "Keine logischen DOS-Laufwerke definiert."
+msgstr "No logical DOS drives defined."
+
+msgid "ACHTUNG! Die Daten im gelöschten logischen DOS-Laufwerk gehen verloren."
+msgstr "WARNING! Data in a deleted Logical DOS Drive will be lost."
+
+msgid "Welches Laufwerk (Buchstabe oder Nummer) möchten Sie löschen"
+msgstr "What drive (letter or number) do you want to delete"
+
+msgid "Logisches DOS-Laufwerk gelöscht"
+msgstr "Logical DOS Drive deleted"
+
+msgid "Löschen einer DOS-Partition oder eines logischen DOS-Laufwerks"
+msgstr "Delete DOS Partition or Logical DOS Drive"
+
+msgid "1. Löschen der primären DOS-Partition"
+msgstr "1. Delete Primary DOS Partition"
+
+msgid "2. Löschen der erweiterten DOS-Partition"
+msgstr "2. Delete Extended DOS Partition"
+
+msgid "3. Löschen logischer DOS-Laufwerke in der erweiterten DOS-Partition"
+msgstr "3. Delete Logical DOS Drive(s) in the Extended DOS Partition"
+
+msgid "4. Löschen einer Nicht-DOS-Partition"
+msgstr "4. Delete Non-DOS Partition"
+
+msgid "Anzeigen der Partitionierungsdaten"
+msgstr "Display Partition Information"
+
+msgid "Die erweiterte DOS-Partition enthält logische DOS-Laufwerke."
+msgstr "The Extended DOS Partition contains Logical DOS Drives."
+
+msgid "Sollen die Daten der logischen Laufwerke angezeigt werden (J/N)"
+msgstr "Do you want to display the logical drive information (Y/N)"
+
+msgid "Anzeigen der Daten der logischen DOS-Laufwerke"
+msgstr "Display Logical DOS Drive Information"
+
+msgid "Wechseln der aktuellen Festplatte"
+msgstr "Change Current Fixed Disk Drive"
+
+msgid "Festpl.   Lw   MByte    frei  benutzt"
+msgstr "Disk      Drv  Mbytes   Free   Usage"
+
+msgid "(1 MByte = 1048576 Byte)"
+msgstr "(1 MB = 1048576 bytes)"
+
+msgid "Geben Sie die Nummer der Festplatte ein (1-"
+msgstr "Enter fixed disk drive number (1-"
+
+msgid "Unzulässige Eingabe, bitte 1-"
+msgstr "Invalid entry, please use 1-"
+
+msgid " eingeben."
+msgstr " ."
+
+msgid "AT-DOS Version "
+msgstr "AT-DOS Version "
+
+msgid "Festplatten-Setup-Programm"
+msgstr "Fixed Disk Setup Program"
+
+msgid "FDISK-Optionen"
+msgstr "FDISK Options"
+
+msgid "1. Erstellen einer DOS-Partition oder eines logischen DOS-Laufwerks"
+msgstr "1. Create DOS Partition or Logical DOS Drive"
+
+msgid "2. Festlegen der aktiven Partition"
+msgstr "2. Set Active Partition"
+
+msgid "3. Löschen einer Partition oder eines logischen DOS-Laufwerks"
+msgstr "3. Delete Partition or Logical DOS Drive"
+
+msgid "4. Anzeigen der Partitionierungsdaten"
+msgstr "4. Display Partition Information"
+
+msgid "5. Wechseln der aktuellen Festplatte"
+msgstr "5. Change Current Fixed Disk Drive"
+
+msgid "ACHTUNG! Keine Partition ist aktiv - Festplatte 1 kann nicht gestartet"
+msgstr "WARNING! No partitions are set active - disk 1 is not startable"
+
+msgid "werden, bis eine Partition aktiviert wurde."
+msgstr "unless a partition is set active."
+
+msgid "(Festplatte wird benutzt - nur Anzeige möglich)"
+msgstr "(disk in use - display only)"
+
+msgid "drücken, um FDISK zu beenden"
+msgstr "to exit FDISK"
+
+msgid "Keine Festplatte gefunden.\r\n"
+msgstr "No fixed disks present.\r\n"
+
+msgid ""
+"\r\n"
+"                Festplattenspeicher übersicht\r\n"
+"\r\n"
+"    Festpl.   Lw   MByte    frei  benutzt\r\n"
+msgstr ""
+"\r\n"
+"                Fixed Disk Drive Status\r\n"
+"\r\n"
+"    Disk      Drv  Mbytes   Free   Usage\r\n"
+
+msgid "\r\n    (1 MByte = 1048576 Byte)\r\n"
+msgstr "\r\n    (1 MB = 1048576 bytes)\r\n"
+
+msgid "Die erste Festplatte ist nicht verfügbar.\r\n"
+msgstr "The first fixed disk is not available.\r\n"
+
+msgid "Fehler beim Schreiben.\r\n"
+msgstr "Error on writing.\r\n"
+
+msgid "Startcode der ersten Festplatte erneuert.\r\n"
+msgstr "Boot code of the first fixed disk renewed\r\n"
+
+msgid "Die Festplatte ist nicht lesbar.\r\n"
+msgstr "The fixed disk is unreadable.\r\n"
+
+msgid "Die Festplatte wird gerade benutzt (offene Dateien)."
+msgstr "The fixed disk is currently in use (open files)."
+
+msgid "Sie MÜSSEN das System neu starten, damit die Änderungen wirksam"
+msgstr "You MUST restart your system for your changes to take effect."
+
+msgid "werden. Alle Laufwerke, die Sie erstellt oder geändert haben, müssen"
+msgstr "Any drives you have created or changed must be formatted"
+
+msgid "nach dem Neustart formatiert werden."
+msgstr "AFTER you restart."
+
+msgid "Das System wird neu gestartet."
+msgstr "System will now restart."

@@ -75,6 +75,9 @@ PROTSHELL=CMD.EXE /P
 REM SET NAME=WERT legt Variablen fuer alle Sitzungen an, z. B.:
 REM SET TEMP=D:\TEMP
 
+REM Sprache der Programme: DE (Vorgabe) oder EN (Texte in Englisch):
+REM SET LANG=EN
+
 REM Programme gleichzeitig (16-96, wie THREADS= bei OS/2); ohne Angabe
 REM 32 unter 8 MB, 64 unter 32 MB, sonst 96
 REM TASKS=64

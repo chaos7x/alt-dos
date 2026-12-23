@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_defrag.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Der Datenträger ist schreibgeschützt.\r\n"
+msgstr "The disk is write-protected.\r\n"
+
+msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\r\n"
+msgstr "The drive cannot be locked (files open?).\r\n"
+
+msgid " fehlt).\r\n"
+msgstr " none).\r\n"
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid "Prüfprogramm kann nicht gestartet werden.\r\n"
+msgstr "Check program cannot be started.\r\n"

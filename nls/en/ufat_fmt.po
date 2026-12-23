@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat_fmt.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Prozent formatiert"
+msgstr " percent formatted"
+
+msgid "\r\nDie Diskette ist schreibgeschützt.\r\n"
+msgstr "\r\nThe diskette is write-protected.\r\n"
+
+msgid ""
+"\r\n"
+"Format wird vom Laufwerk nicht unterstützt, oder Spur 0 ist unbrauchbar.\r\n"
+msgstr "\r\nFormat not supported by the drive, or track 0 is unusable.\r\n"
+
+msgid "\r\nSpur 0 ist unbrauchbar - Diskette nicht verwendbar.\r\n"
+msgstr "\r\nTrack 0 is unusable - diskette cannot be used.\r\n"
+
+msgid "\r100 Prozent formatiert\r\n"
+msgstr "\r100 percent formatted\r\n"
+
+msgid "Dieses Laufwerk kann nicht formatiert werden.\r\n"
+msgstr "This drive cannot be formatted.\r\n"
+
+msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\r\n"
+msgstr "The drive cannot be locked (files open?).\r\n"
+
+msgid "Unbekanntes Diskettenformat (/F:360, 720, 1200, 1440, 2880).\r\n"
+msgstr "Unknown diskette format (/F:360, 720, 1200, 1440, 2880).\r\n"
+
+msgid "Schnellformatierung nur im vorhandenen Format.\r\n"
+msgstr "Quick format only in the existing format.\r\n"
+
+msgid "Die Partition passt nicht zum Partitionstyp (FDISK).\r\n"
+msgstr "Partition does not match the partition type (FDISK).\r\n"
+
+msgid "Zu wenig Arbeitsspeicher für die FAT.\r\n"
+msgstr "Not enough memory for the FAT.\r\n"
+
+msgid "Datenträger wird geprüft ...\r\n"
+msgstr "Checking disk ...\r\n"
+
+msgid " Prozent geprüft"
+msgstr " percent checked"
+
+msgid "Datenträgerbezeichnung (11 Zeichen, EINGABETASTE für keine)? "
+msgstr "Volume label (11 characters, ENTER for none)? "
+
+msgid "Bootsektor nicht schreibbar - Formatierung abgebrochen.\r\n"
+msgstr "Boot sector not writable - format terminated.\r\n"
+
+msgid "Formatierung abgeschlossen.\r\n\r\n"
+msgstr "Format complete.\r\n\r\n"
+
+msgid "\r\nDatenträger-Seriennummer: "
+msgstr "\r\nVolume serial number: "

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_label.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Erstellt, ändert oder löscht die Bezeichnung eines Datenträgers.\r\n"
+"\r\n"
+"LABEL [Laufwerk:][Bezeichnung]\r\n"
+msgstr ""
+"Creates, changes or deletes the volume label of a disk.\r\n"
+"\r\n"
+"LABEL [drive:][label]\r\n"
+
+msgid "Ungültiges Laufwerk.\r\n"
+msgstr "Invalid drive.\r\n"
+
+msgid "Datenträger in Laufwerk "
+msgstr "Volume in drive "
+
+msgid ": ist "
+msgstr ": is "
+
+msgid ": hat keine Bezeichnung"
+msgstr ": has no label"
+
+msgid "Datenträger-Seriennummer: "
+msgstr "Volume serial number: "
+
+msgid "Datenträgerbezeichnung (11 Zeichen, EINGABETASTE für keine)? "
+msgstr "Volume label (11 characters, ENTER for none)? "
+
+msgid "\r\nAktuelle Bezeichnung löschen (J/N)? "
+msgstr "\r\nDelete current label (Y/N)? "
+
+msgid "Ungültige Zeichen in der Bezeichnung (höchstens 11).\r\n"
+msgstr "Invalid characters in volume label (at most 11).\r\n"
+
+msgid "Datenträger ist schreibgeschützt.\r\n"
+msgstr "Disk is write-protected.\r\n"
+
+msgid "Bezeichnung kann nicht geschrieben werden.\r\n"
+msgstr "Volume label cannot be written.\r\n"

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat_scan.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Oberflächentest ...\n"
+msgstr "Surface scan ...\n"
+
+msgid "\rDefekter Cluster "
+msgstr "\rBad cluster "
+
+msgid " (frei) - gesperrt.\n"
+msgstr " (free) - blocked.\n"
+
+msgid " (Datei) - Inhalt verlegt, Cluster gesperrt.\n"
+msgstr " (file) - data moved, cluster blocked.\n"
+
+msgid " (Dateianfang) - nicht verlegt; Datei sichern und löschen.\n"
+msgstr " (start of file) - not moved; back up and delete the file.\n"
+
+msgid " unlesbare(r) Sektor(en), "
+msgstr " unreadable sector(s), "
+
+msgid " Cluster gesperrt, "
+msgstr " clusters blocked, "
+
+msgid " verlegt.\n"
+msgstr " moved.\n"
+
+msgid "Keine fehlerhaften Sektoren gefunden.\n"
+msgstr "No bad sectors found.\n"

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_dmesg.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt die Meldungen des Kernels (nach dem Vorbild von dmesg).\r\n"
+"\r\n"
+"DMESG [-c] [-C] [-n Zeilen]\r\n"
+"\r\n"
+"  -c  zeigen, danach löschen     -C  nur löschen\r\n"
+"  -n  nur die letzten n Zeilen\r\n"
+"Der Kernel hält die letzten 8 KB seiner Meldungen (Start, Treiber,\r\n"
+"abgebrochene Programme und DOS-Boxen) mit der Zeit seit dem Start.\r\n"
+msgstr ""
+"Shows the messages of the kernel (modelled on dmesg).\r\n"
+"\r\n"
+"DMESG [-c] [-C] [-n lines]\r\n"
+"\r\n"
+"  -c  show, then clear           -C  only clear\r\n"
+"  -n  only the last n lines\r\n"
+"The kernel keeps the last 8 KB of its messages (startup, drivers,\r\n"
+"aborted programs and DOS boxes) with the time since startup.\r\n"
+
+msgid "dmesg: ungültiger Schalter - "
+msgstr "dmesg: invalid switch - "

@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_diskcomp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " in Laufwerk "
+msgstr " in drive "
+
+msgid " einlegen\r\n"
+msgstr " insert\r\n"
+
+msgid "Drücken Sie eine beliebige Taste, um fortzusetzen . . ."
+msgstr "Press any key to continue . . ."
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid " kann nicht geöffnet werden.\r\n"
+msgstr " cannot be opened.\r\n"
+
+msgid "Vergleichsfehler auf Seite "
+msgstr "Compare error on side "
+
+msgid ", Spur "
+msgstr ", Trk "
+
+msgid "ERSTE Diskette"
+msgstr "FIRST diskette"
+
+msgid "ZWEITE Diskette"
+msgstr "SECOND disk"
+
+msgid "Die erste Diskette ist nicht lesbar oder hat ein unbekanntes Format.\r\n"
+msgstr "The first diskette is unreadable or has an unknown format.\r\n"
+
+msgid "Vergleiche "
+msgstr "Comparing "
+
+msgid " Spuren, "
+msgstr " tracks, "
+
+msgid " Sektoren pro Spur, 2 Seite(n)\r\n\r\n"
+msgstr " sectors per track, 2 sides\r\n\r\n"
+
+msgid "Lesefehler auf der ersten Diskette:\r\n"
+msgstr "Read error on first diskette:\r\n"
+
+msgid "Laufwerks- oder Diskettentypen sind nicht kompatibel.\r\n"
+msgstr "Drive or diskette types are not compatible.\r\n"
+
+msgid "Lesefehler auf der zweiten Diskette:\r\n"
+msgstr "Read error on second diskette:\r\n"
+
+msgid "Vergleich OK\r\n"
+msgstr "Compare OK\r\n"
+
+msgid ""
+"Vergleicht den Inhalt zweier Disketten.\r\n"
+"\r\n"
+"DISKCOMP [Laufwerk1: [Laufwerk2:]]\r\n"
+msgstr ""
+"Compares the contents of two diskettes.\r\n"
+"\r\n"
+"DISKCOMP [drive1: [drive2:]]\r\n"
+
+msgid "Ungültige Laufwerksangabe - nur Diskettenlaufwerke.\r\n"
+msgstr "Invalid drive specified - diskette drives only.\r\n"
+
+msgid "Nicht genügend Arbeitsspeicher.\r\n"
+msgstr "Not enough memory.\r\n"
+
+msgid "\r\nWeitere Disketten vergleichen (J/N)? "
+msgstr "\r\nCompare more diskettes (Y/N)? "

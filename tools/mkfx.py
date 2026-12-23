@@ -13,6 +13,9 @@ einen eigenen Stack ergaenzt, bei Offset 2 steht der Abstand zum FX-Kopf.
 --res=A.ICO,B.ICO: Symbole als Ressourcenteil hinter das Abbild (nur
 Version 2, FX_FLAG_RES); A.ICO ist Symbol 0 (ExtractIcon), B.ICO Symbol 1.
 
+--lang=EN=DATEI: uebersetzte Texte (tools/nls.py) als Ressource FXR_LANG,
+der Kernel setzt sie beim Laden ein (LANG=EN, docs/MEHRSPRACHIG.md).
+
 Die BSS-Groesse wird aus der Watcom-Map gelesen (Ende von DGROUP minus
 Dateigroesse des Abbilds). Format siehe include/fx.h.
 """
@@ -26,19 +29,25 @@ FX_HDR2 = 18            # Version 2 (Programme, IFS-Module): + code_size
 FX_HDR2R = 22           # Version 2 mit Ressourcenteil: + res_off
 FILE_MAX = 0xFF00       # groesste Datei, die der Kernel laedt (load_image)
 FXR_ICON = 1
+FXR_LANG = 2
 
 
-def res_part(icons):
+def res_part(icons, langs):
     """Ressourcenteil: "RS", Anzahl, Eintraege (Typ, Kennung, Offset,
-    Laenge), dann die .ICO-Dateien je auf Paragraph (include/fx.h)"""
+    Laenge), dann die .ICO-Dateien und Sprachteile je auf Paragraph
+    (include/fx.h)"""
     data = [open(f, 'rb').read() for f in icons]
     for f, d in zip(icons, data):
         if d[:4] != b'\0\0\1\0':
             sys.exit('%s: keine .ICO-Datei' % f)
+    kind = [(FXR_ICON, i) for i in range(len(data))]
+    for l, f in langs:
+        kind.append((FXR_LANG, ord(l[0]) | ord(l[1]) << 8))
+        data.append(open(f, 'rb').read())
     off = (4 + 12 * len(data) + 15) & ~15
     ent, body = b'', b''
     for i, d in enumerate(data):
-        ent += struct.pack('<HHII', FXR_ICON, i, off + len(body), len(d))
+        ent += struct.pack('<HHII', kind[i][0], kind[i][1], off + len(body), len(d))
         body += d + b'\0' * (-len(d) & 15)
     head = struct.pack('<HH', 0x5352, len(data)) + ent
     return head + b'\0' * (off - len(head)) + body
@@ -95,6 +104,7 @@ def main():
 
     res = [a[6:] for a in sys.argv if a.startswith('--res=')]
     res = res[0].split(',') if res and res[0] else []
+    langs = [a[7:].split('=') for a in sys.argv if a.startswith('--lang=')]
     bind = [a[7:] for a in sys.argv if a.startswith('--bind=')]
     if bind:
         dstub, dmap = bind[0].split(',')
@@ -150,20 +160,21 @@ def main():
             sys.exit('%s: Abbild + BSS + Stack = %d Bytes, mehr als 64 KB'
                      % (image_f, total))
 
-    if res and not code_size:
+    nres = len(res) + len(langs)
+    if nres and not code_size:
         sys.exit('%s: Ressourcen nur in Version 2' % out_f)
-    fx_hdr = (FX_HDR2R if res else FX_HDR2) if code_size else FX_HDR
+    fx_hdr = (FX_HDR2R if nres else FX_HDR2) if code_size else FX_HDR
     fx_off = (MZ_HDR + len(stub) + 15) & ~15
     if bind:
         struct.pack_into('<H', stub, 2, fx_off - MZ_HDR)
         stub = bytes(stub)
     image_off = (fx_off + fx_hdr + 15) & ~15    # Abbild auf Paragraph (DOS-Stub)
 
-    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0) | (32 if res else 0)
+    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0) | (32 if nres else 0)
     if code_size:
         fx = struct.pack('<2sHHHHHHHH', b'CH', 2, image_off, len(image),
                          bss, stack, 0, flags, code_size)
-        if res:     # Platz bis image_off: Kopf ist ohnehin aufgefuellt
+        if nres:    # Platz bis image_off: Kopf ist ohnehin aufgefuellt
             fx += b'\0\0\0\0'       # res_off, unten eingetragen
     else:
         fx = struct.pack('<2sHHHHHHH', b'CH', 1, image_off, len(image),
@@ -173,14 +184,14 @@ def main():
     body += b'\0' * (image_off - MZ_HDR - len(body)) + image
     size = MZ_HDR + len(body)
     tail = b''
-    if res:                     # hinter dem Abbild, ausserhalb des MZ-Bilds
+    if nres:                    # hinter dem Abbild, ausserhalb des MZ-Bilds
         pad = -size & 15
         res_off = size + pad
-        tail = b'\0' * pad + res_part(res)
+        tail = b'\0' * pad + res_part(res, langs)
         p = fx_off - MZ_HDR + 18
         body = body[:p] + struct.pack('<I', res_off) + body[p + 4:]
         if res_off + len(tail) - pad > FILE_MAX:
-            sys.exit('%s: mit Symbolen %d Bytes, der Kernel laedt hoechstens %d'
+            sys.exit('%s: mit Symbolen und Sprachen %d Bytes, der Kernel laedt hoechstens %d'
                      % (out_f, res_off + len(tail) - pad, FILE_MAX))
     if bind:                    # DOS: Platz fuer das Datensegment (V2) bzw.
         end = code_size + total if code_size else 0x10000   # das ganze
@@ -208,7 +219,7 @@ def main():
           % (out_f.split('/')[-1], 'Code %5d, ' % code_size if code_size else '',
              len(image) - code_size, bss, stack, total,
              ', DOS-Stub %d' % len(stub) if bind else '') +
-          (', %d Symbol(e) %d Bytes' % (len(res), len(tail)) if res else ''))
+          (', %d Symbol(e)/Sprache(n) %d Bytes' % (nres, len(tail)) if nres else ''))
 
 
 if __name__ == '__main__':

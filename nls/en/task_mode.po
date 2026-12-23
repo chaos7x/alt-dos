@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_mode.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"\r\n"
+"Status für Gerät CON:\r\n"
+"----------------------\r\n"
+"Spalten=80\r\n"
+"Zeilen="
+msgstr ""
+"\r\n"
+"Status for device CON:\r\n"
+"----------------------\r\n"
+"Columns=80\r\n"
+"Lines="
+
+msgid "\r\n\r\nTastatur:\r\nWiederholrate="
+msgstr "\r\n\r\nKeyboard:\r\nRepeat rate="
+
+msgid " Zeichen/s)\r\nVerzögerung="
+msgstr " chars/s)\r\nDelay="
+
+msgid "\r\nStatus für Gerät "
+msgstr "\r\nStatus of device "
+
+msgid "Von einem Treiber belegt (serielle Maus?)\r\n"
+msgstr "In use by a driver (serial mouse?)\r\n"
+
+msgid "Wiederholen="
+msgstr "Retry="
+
+msgid "P (endlos)"
+msgstr "P (always)"
+
+msgid "\r\nDrucker: "
+msgstr "\r\nPrinter: "
+
+msgid "Fehler/aus"
+msgstr "error/off"
+
+msgid "kein Papier"
+msgstr "no paper"
+
+msgid "belegt"
+msgstr "busy"
+
+msgid "bereit"
+msgstr "ready"
+
+msgid "Baud="
+msgstr "Baud="
+
+msgid "\r\nParität="
+msgstr "\r\nParity="
+
+msgid "Keine"
+msgstr "None"
+
+msgid "Gerade"
+msgstr "Even"
+
+msgid "Ungerade"
+msgstr "Odd"
+
+msgid "Markierung"
+msgstr "Mark"
+
+msgid "Leer"
+msgstr "Spc."
+
+msgid "\r\nDatenbits="
+msgstr "\r\nData bits="
+
+msgid "\r\nStoppbits="
+msgstr "\r\nStop bits="
+
+msgid "\r\nWiederholen="
+msgstr "\r\nRetry="
+
+msgid ""
+"Stellt Geräte ein.\r\n"
+"\r\n"
+"MODE CON[:] [COLS=80] [LINES=n]    n = 25, 43 oder 50 (43/50 nur VGA)\r\n"
+"MODE CON[:] [RATE=r] [DELAY=d]     Tastatur: r 1-32 (32 = schnell), d 1-4\r\n"
+"MODE CO80 | BW80 | 80              80 Spalten, 25 Zeilen\r\n"
+"MODE COMn[:] b[,p[,d[,s[,P]]]]     z. B. MODE COM1:9600,N,8,1\r\n"
+"MODE COMn BAUD=b PARITY=p DATA=d STOP=s RETRY=P\r\n"
+"MODE LPTn[:] [80|132][,[6|8][,P]]  Spalten, Zeilen je Zoll, endlos warten\r\n"
+"MODE [Gerät]                       Zustand anzeigen\r\n"
+msgstr ""
+"Configures devices.\r\n"
+"\r\n"
+"MODE CON[:] [COLS=80] [LINES=n]    n = 25, 43 or 50 (43/50 only VGA)\r\n"
+"MODE CON[:] [RATE=r] [DELAY=d]     keyboard: r 1-32 (32 = fast), d 1-4\r\n"
+"MODE CO80 | BW80 | 80              80 columns, 25 lines\r\n"
+"MODE COMn[:] b[,p[,d[,s[,P]]]]     e.g. MODE COM1:9600,N,8,1\r\n"
+"MODE COMn BAUD=b PARITY=p DATA=d STOP=s RETRY=P\r\n"
+"MODE LPTn[:] [80|132][,[6|8][,P]]  columns, lines per inch, wait endless\r\n"
+"MODE [device]                      show status\r\n"
+
+msgid "Baudrate fehlt (z. B. MODE COM1:9600,N,8,1)."
+msgstr "No baud rate (e.g. MODE COM1:9600,N,8,1)."
+
+msgid "Ungültige Baudrate."
+msgstr "Invalid baud rate."
+
+msgid "Ungültige Baudrate (110 bis 115200)."
+msgstr "Invalid baud rate (110 to 115200)."
+
+msgid "Parität muss N, E, O, M oder S sein."
+msgstr "Parity must be N, E, O, M or S."
+
+msgid "Datenbits müssen 5 bis 8 sein."
+msgstr "Data bits must be 5 to 8."
+
+msgid "Stoppbits müssen 1 oder 2 sein."
+msgstr "Stop bits must be 1 or 2."
+
+msgid "Die Schnittstelle wird von einem Treiber benutzt (serielle Maus?)."
+msgstr "The port is being used by a driver (serial mouse?)."
+
+msgid "Diese Schnittstelle gibt es nicht."
+msgstr "This port does not exist."
+
+msgid "Diesen Druckeranschluss gibt es nicht."
+msgstr "This printer port does not exist."
+
+msgid "Spalten müssen 80 oder 132 sein."
+msgstr "Columns must be 80 or 132."
+
+msgid "Zeilen je Zoll müssen 6 oder 8 sein."
+msgstr "Lines per inch must be 6 or 8."
+
+msgid "MODE: Drucker nicht bereit - Einstellung nicht gesendet.\r\n"
+msgstr "MODE: Printer not ready - setting not sent.\r\n"
+
+msgid "MODE: Zeilenzahl kann nicht geändert werden (Vollbild?).\r\n"
+msgstr "MODE: Number of lines cannot be changed (full screen?).\r\n"
+
+msgid "MODE: Diese Zeilenzahl kann die Grafikkarte nicht (43 und 50 nur mit VGA).\r\n"
+msgstr "MODE: The graphics card cannot show that many lines (43 and 50 need VGA).\r\n"
+
+msgid "Zeilen müssen 25, 43 oder 50 sein."
+msgstr "Lines must be 25, 43 or 50."
+
+msgid "RATE muss zwischen 1 und 32 liegen."
+msgstr "RATE must be 1 to 32."
+
+msgid "DELAY muss zwischen 1 und 4 liegen."
+msgstr "DELAY must be 1 to 4."
+
+msgid "Nur 80 Spalten möglich."
+msgstr "Only 80 columns."
+
+msgid "MODE: Ungültiger Parameter - "
+msgstr "MODE: Invalid parameter - "
+
+msgid "Wiederholrate kann nicht eingestellt werden."
+msgstr "Repeat rate cannot be set."

@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat_e2v.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "EA DATA SF "
+msgstr "EA DATA SF "
+
+msgid "Keine langen Namen im EA-Format (EA DATA. SF fehlt).\n"
+msgstr "No long names in EA format (EA DATA. SF missing).\n"
+
+msgid "Lange Namen aus EA DATA. SF in VFAT-Einträge übertragen (J/N)? "
+msgstr "Convert long names from EA DATA. SF to VFAT entries (Y/N)? "
+
+msgid "Nicht möglich (Verzeichnis über 512 KB oder zu wenig Platz) - nichts geändert.\n"
+msgstr "Not possible (directory over 512 KB or too little space) - nothing changed.\n"
+
+msgid " lange Namen nach VFAT übertragen, EA DATA. SF gelöscht.\n"
+msgstr " long names converted to VFAT, EA DATA. SF deleted.\n"
+
+msgid ""
+"Im Stammverzeichnis steht kein langer Name: damit AT-DOS neue lange\n"
+"Namen auch als VFAT schreibt, LONGNAMES=VFAT in die CONFIG.SYS setzen.\n"
+msgstr ""
+"The root directory holds no long name: to make AT-DOS write new long\n"
+"names as VFAT too, put LONGNAMES=VFAT into CONFIG.SYS.\n"
+
+msgid "Die langen Namen stehen schon in EA DATA. SF.\n"
+msgstr "The long names are already in EA DATA. SF.\n"
+
+msgid "Zu viele lange Namen für EA DATA. SF (512 KB) - nichts geändert.\n"
+msgstr "Too many long names for EA DATA. SF (512 KB) - no change.\n"
+
+msgid "Verzeichnis über 512 KB oder Lesefehler - nichts geändert.\n"
+msgstr "Directory over 512 KB or read error - nothing changed.\n"
+
+msgid "Schreibfehler.\n"
+msgstr "Write error.\n"
+
+msgid ""
+"Keine VFAT-Namen gefunden. Leere EA DATA. SF angelegt - neue lange\n"
+"Namen kommen damit auch bei LONGNAMES=AUTO ins EA-Format.\n"
+msgstr ""
+"No VFAT names found. Empty EA DATA. SF created - new long names\n"
+"will use the EA format even with LONGNAMES=AUTO.\n"
+
+msgid " lange Namen nach EA DATA. SF übertragen"
+msgstr " long names moved to EA DATA. SF"
+
+msgid " mit Zeichen außerhalb CP437 - bleiben erhalten)"
+msgstr " with characters outside CP437 - are kept)"
+
+msgid "Windows 95/98 sieht die Namen danach nicht mehr. Fortfahren (J/N)? "
+msgstr "Windows 95/98 will no longer see the names. Continue (Y/N)? "
+
+msgid "Schreibfehler - das Laufwerk ist beschädigt.\n"
+msgstr "Write error - the drive is damaged.\n"
+
+msgid "Fertig. In der CONFIG.SYS LONGNAMES=EA oder AUTO setzen.\n"
+msgstr "Done. Set LONGNAMES=EA or AUTO in CONFIG.SYS.\n"

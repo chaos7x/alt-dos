@@ -165,6 +165,9 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
   mit 7.0.
 - **Trennung von Kernel und Subsystemen** (vorgemerkt 22.12.2026, nur
   6.x), Abschnitt unten.
+- **Mehrsprachige Programme** (Wunsch des Nutzers, 23.12.2026, aus 7.0
+  vorgezogen, 6.7 und später): `SET LANG=EN`, Stufen in
+  `docs/MEHRSPRACHIG.md`.
 - **Schnellere Videoausgabe** – erledigt 22.12.2026 für 6.7 und 5.7
   (Auftrag des Nutzers): Bilder gehen ohne Umweg über eine Bitmap in den
   Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim

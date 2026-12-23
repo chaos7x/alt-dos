@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ufat32.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "J\n"
+msgstr "Y\n"
+
+msgid ""
+"Fehler gefunden, Parameter F wurde nicht angegeben.\n"
+"Korrekturen werden nicht auf den Datenträger geschrieben.\n"
+"\n"
+msgstr ""
+"Errors found, F parameter not specified.\n"
+"Corrections will not be written to disk.\n"
+"\n"
+
+msgid "Erste Zuordnungseinheit ungültig, Eintrag abgeschnitten."
+msgstr "First allocation unit is invalid, entry truncated."
+
+msgid "Ungültige Zuordnungseinheit, Datei abgeschnitten."
+msgstr "Invalid allocation unit, file truncated."
+
+msgid "Fehler beim Schreiben eines Verzeichnisses.\n"
+msgstr "Error writing a directory.\n"
+
+msgid "Verzeichnis ist querverbunden (Schleife), Eintrag entfernt."
+msgstr "Directory is cross-linked (loop), entry removed."
+
+msgid "Verzeichnis ist querverbunden (Schleife), nicht durchsucht."
+msgstr "Directory is cross-linked (loop), not searched."
+
+msgid "Ungültiges Unterverzeichnis."
+msgstr "Invalid subdirectory."
+
+msgid "Zuordnungsfehler, Größe angepaßt."
+msgstr "Allocation error, size adjusted."
+
+msgid " verlorene Zuordnungseinheiten in "
+msgstr " lost allocation units found in "
+
+msgid " Ketten gefunden.\n"
+msgstr " chains.\n"
+
+msgid " Byte Speicherplatz würden freigegeben.\n\n"
+msgstr " bytes disk space would be freed.\n\n"
+
+msgid "Verlorene Ketten in Dateien umwandeln (J/N)? "
+msgstr "Convert lost chains to files (Y/N)? "
+
+msgid " Datei(en) FILEnnnn.CHK im Stammverzeichnis angelegt.\n"
+msgstr " file(s) FILEnnnn.CHK created in the root directory.\n"
+
+msgid "Die Kopien der FAT sind verschieden"
+msgstr "The copies of the FAT differ"
+
+msgid " - Kopie wird aus der ersten erneuert.\n"
+msgstr " - renewing copy from the first.\n"
+
+msgid "Datenträger-Seriennummer: "
+msgstr "Volume serial number: "
+
+msgid " Byte Speicherplatz insgesamt"
+msgstr " bytes total disk space"
+
+msgid " Byte in fehlerhaften Sektoren"
+msgstr " bytes in bad sectors"
+
+msgid " Byte in \000"
+msgstr " bytes in "
+
+msgid " versteckten Dateien"
+msgstr " hidden files"
+
+msgid " Verzeichnissen"
+msgstr " directories"
+
+msgid " Benutzerdateien"
+msgstr " user files"
+
+msgid " Byte verfügbar"
+msgstr " bytes free"
+
+msgid " Byte in jeder Zuordnungseinheit"
+msgstr " bytes in each allocation unit"
+
+msgid " Zuordnungseinheiten insgesamt"
+msgstr " total allocation units"
+
+msgid " Zuordnungseinheiten verfügbar"
+msgstr " available allocation units"
+
+msgid " Byte Arbeitsspeicher insgesamt"
+msgstr " total bytes memory"
+
+msgid " Byte Arbeitsspeicher frei"
+msgstr " bytes free memory"
+
+msgid "Das Laufwerk ist gesperrt oder in Benutzung.\n"
+msgstr "The drive is locked or in use.\n"
+
+msgid "Laufwerk kann nicht geöffnet werden.\n"
+msgstr "Drive cannot be opened.\n"
+
+msgid "Ungültiger Bootsektor.\n"
+msgstr "Invalid boot sector.\n"
+
+msgid "Fehler beim Schreiben der FAT.\n"
+msgstr "Error writing the FAT.\n"
+
+msgid "Keine Fehler gefunden.\n"
+msgstr "No errors found.\n"

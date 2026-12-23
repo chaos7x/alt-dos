@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_expand.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Datei nicht gefunden - "
+msgstr "File not found - "
+
+msgid "Datei nicht gefunden.\r\n"
+msgstr "File not found.\r\n"

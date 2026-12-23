@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat32_conv.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "EA DATA SF "
+msgstr "EA DATA SF "
+
+msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\n"
+msgstr "The drive cannot be locked (files open?).\n"
+
+msgid "Zu wenig Arbeitsspeicher.\n"
+msgstr "Not enough memory.\n"
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid " lange Namen nach VFAT übertragen, EA DATA. SF gelöscht.\n"
+msgstr " long names converted to VFAT, EA DATA. SF deleted.\n"
+
+msgid "Schreibfehler - das Laufwerk ist beschädigt.\n"
+msgstr "Write error - the drive is damaged.\n"

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_7zdec.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "J\r\n"
+msgstr "Y\r\n"
+
+msgid ": nicht gefunden\r\n"
+msgstr ": not found\r\n"

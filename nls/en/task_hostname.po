@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_hostname.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "HKLM\\SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName"
+msgstr "HKLM\\SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName"
+
+msgid "Rechnername "
+msgstr "Host name "
+
+msgid " (TCPIP.SYS nicht geladen: nur Datei und Umgebung).\r\n"
+msgstr " (TCPIP.SYS not loaded: file and environment only).\r\n"
+
+msgid "HOSTNAME [Name | /LOAD [/Q]]"
+msgstr "HOSTNAME [Name | /LOAD [/Q]]"
+
+msgid "COMSPEC fehlt."
+msgstr "No COMSPEC."
+
+msgid "Keine Datei HOSTNAME - Name bleibt.\r\n"
+msgstr "No file HOSTNAME - name unchanged\r\n"
+
+msgid "HOSTNAME: Name in der Datei ungültig (A-Z, 0-9, -, bis 31 Zeichen)."
+msgstr "HOSTNAME: invalid name in the file (A-Z, 0-9, -, up to 31 chars)."
+
+msgid "Name nur aus A-Z, 0-9 und - (nicht vorn), bis 31 Zeichen."
+msgstr "Name: only A-Z, 0-9 and - (not first), up to 31 chars."
+
+msgid "Kann die Datei HOSTNAME nicht schreiben."
+msgstr "Cannot write the file HOSTNAME."
+
+msgid "ComputerName"
+msgstr "ComputerName"
+
+msgid "Kein Rechnername (TCPIP.SYS nicht geladen)."
+msgstr "No host name (TCPIP.SYS not loaded)."

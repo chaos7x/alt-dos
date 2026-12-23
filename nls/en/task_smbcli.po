@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_smbcli.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "nicht gefunden"
+msgstr "not found"
+
+msgid "Fehler "
+msgstr "error "
+
+msgid ": nicht gefunden\r\n"
+msgstr ": not found\r\n"

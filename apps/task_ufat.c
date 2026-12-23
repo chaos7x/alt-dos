@@ -809,10 +809,10 @@ static void summary(const unsigned char *bs)
     if (nbad)
         line(shl((unsigned long)nbad, cshift), " Byte in fehlerhaften Sektoren", 0, 0);
     if (nhidden)
-        line(shl(chidden, cshift), " Byte in ", nhidden, " versteckten Dateien");
+        line(shl(chidden, cshift), " Byte in \0", nhidden, " versteckten Dateien");
     if (ndirs)
-        line(shl(cdirs, cshift), " Byte in ", ndirs, " Verzeichnissen");
-    line(shl(cfiles, cshift), " Byte in ", nfiles, " Benutzerdateien");
+        line(shl(cdirs, cshift), " Byte in \0", ndirs, " Verzeichnissen");
+    line(shl(cfiles, cshift), " Byte in \0", nfiles, " Benutzerdateien");
     line(shl((unsigned long)nfree, cshift), " Byte verf\x81gbar", 0, 0);
     puts("\n");
     line(csz, " Byte in jeder Zuordnungseinheit", 0, 0);

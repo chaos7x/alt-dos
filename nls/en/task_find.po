@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_find.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "FIND: Ungültiger Schalter\r\n"
+msgstr "FIND: invalid switch\r\n"
+
+msgid "Syntax: FIND [/V] [/C] [/N] [/I] \"Text\" [Datei ...]\r\n"
+msgstr "Syntax: FIND [/V] [/C] [/N] [/I] \"text\" [file ...]\r\n"
+
+msgid "FIND: Datei nicht gefunden - "
+msgstr "FIND: file not found - "

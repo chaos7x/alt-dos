@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_net.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid "Zugriff verweigert."
+msgstr "Access denied."
+
+msgid " ist "
+msgstr " is "

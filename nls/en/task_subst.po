@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_subst.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Ordnet einem Pfad eine Laufwerksbezeichnung zu.\r\n"
+"\r\n"
+"SUBST [Laufwerk1: [Laufwerk2:]Pfad]\r\n"
+"SUBST Laufwerk1: /D\r\n"
+"\r\n"
+"  Laufwerk1:        Laufwerk, das dem Pfad zugeordnet werden soll\r\n"
+"  [Laufwerk2:]Pfad  Laufwerk und Pfad, die Laufwerk1 zugeordnet werden\r\n"
+"  /D                hebt eine Zuordnung auf\r\n"
+"\r\n"
+"SUBST ohne Parameter zeigt die aktuellen Zuordnungen.\r\n"
+msgstr ""
+"Assigns a drive letter to a path.\r\n"
+"\r\n"
+"SUBST [drive1: [drive2:]path]\r\n"
+"SUBST drive1: /D\r\n"
+"\r\n"
+"  drive1:        drive to be assigned to the path\r\n"
+"  [drive2:]path  drive and path that drive1 stands for\r\n"
+"  /D             removes an assignment\r\n"
+"\r\n"
+"SUBST without parameters shows the current assignments.\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Das Laufwerk ist das aktuelle Laufwerk eines Programms.\r\n"
+msgstr "The drive is the current drive of a program.\r\n"
+
+msgid "Ungültiger Parameter - keine Zuordnung für dieses Laufwerk.\r\n"
+msgstr "Invalid parameter - drive is not assigned.\r\n"
+
+msgid "Falsche Anzahl von Parametern\r\n"
+msgstr "Wrong number of parameters\r\n"
+
+msgid "Zu viele Parameter\r\n"
+msgstr "Too many options\r\n"
+
+msgid "Laufwerk ist bereits zugeordnet (SUBST "
+msgstr "Drive is already assigned (SUBST "
+
+msgid ": /D hebt die Zuordnung auf).\r\n"
+msgstr ": /D removes it).\r\n"
+
+msgid "Ungültiger Parameter - Laufwerk vorhanden oder Pfad nicht gefunden.\r\n"
+msgstr "Invalid parameter - drive exists or path not found.\r\n"

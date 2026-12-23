@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ftp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Bytes "
+msgstr " bytes "
+
+msgid "J\r\n"
+msgstr "Y\r\n"
+
+msgid "Ungültiges Laufwerk.\r\n"
+msgstr "Invalid drive.\r\n"
+
+msgid "Verzeichnis nicht gefunden.\r\n"
+msgstr "Directory not found.\r\n"
+
+msgid "Verzeichnis: "
+msgstr "Directory: "

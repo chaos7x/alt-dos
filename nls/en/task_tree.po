@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tree.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt die Verzeichnisstruktur eines Laufwerks oder Pfads.\r\n"
+"\r\n"
+"TREE [Laufwerk:][Pfad] [/F] [/A]\r\n"
+"\r\n"
+"  /F  auch die Dateien anzeigen\r\n"
+"  /A  ASCII- statt Rahmenzeichen\r\n"
+msgstr ""
+"Shows the directory structure of a drive or path.\r\n"
+"\r\n"
+"TREE [drive:][path] [/F] [/A]\r\n"
+"\r\n"
+"  /F  show the files too\r\n"
+"  /A  ASCII instead of line characters\r\n"
+
+msgid "Ungültiger Pfad - "
+msgstr "Invalid path - "
+
+msgid "Verzeichnisliste\r\n"
+msgstr "Directory list\r\n"
+
+msgid "Datenträger-Seriennummer ist "
+msgstr "Volume serial number is "
+
+msgid "Keine Unterverzeichnisse vorhanden\r\n"
+msgstr "No subdirectories exist\r\n"

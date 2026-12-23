@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_replace.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Zugriff verweigert - "
+msgstr "Access denied - "
+
+msgid "Ersetze "
+msgstr "Replace "
+
+msgid "Füge hinzu "
+msgstr "Adding "
+
+msgid "? (J/N) "
+msgstr "? (Y/N) "
+
+msgid "Fehler beim Kopieren - "
+msgstr "Error copying - "
+
+msgid ""
+"Ersetzt Dateien.\r\n"
+"\r\n"
+"REPLACE [Laufwerk1:][Pfad1]Dateien [Laufwerk2:][Pfad2] [/A] [/P] [/R] [/W]\r\n"
+"REPLACE [Laufwerk1:][Pfad1]Dateien [Laufwerk2:][Pfad2] [/P] [/R] [/S] [/W] [/U]\r\n"
+"\r\n"
+"  /A  nur neue Dateien hinzufügen       /P  vor jeder Datei fragen\r\n"
+"  /R  auch schreibgeschützte ersetzen   /S  auch in Unterverzeichnissen\r\n"
+"  /W  auf eine Diskette warten          /U  nur ältere ersetzen\r\n"
+msgstr ""
+"Replaces files.\r\n"
+"\r\n"
+"REPLACE [drive1:][path1]files [drive2:][path2] [/A] [/P] [/R] [/W]\r\n"
+"REPLACE [drive1:][path1]files [drive2:][path2] [/P] [/R] [/S] [/W] [/U]\r\n"
+"\r\n"
+"  /A  only add new files                /P  ask before each file\r\n"
+"  /R  replace read-only files too      /S  in subdirectories too\r\n"
+"  /W  wait for a diskette               /U  replace only older files\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Quellpfad erforderlich\r\n"
+msgstr "Source path required\r\n"
+
+msgid "Ungültige Kombination von Parametern\r\n"
+msgstr "Invalid parameter combination\r\n"
+
+msgid "Drücken Sie eine beliebige Taste, um fortzusetzen . . ."
+msgstr "Press any key to continue . . ."
+
+msgid "Pfad nicht gefunden - "
+msgstr "Path not found - "
+
+msgid "Keine Dateien gefunden - "
+msgstr "No files found - "
+
+msgid "Keine Datei hinzugefügt\r\n"
+msgstr "No files added\r\n"
+
+msgid "Keine Datei ersetzt\r\n"
+msgstr "No files replaced\r\n"
+
+msgid " Datei(en) hinzugefügt\r\n"
+msgstr " file(s) added\r\n"
+
+msgid " Datei(en) ersetzt\r\n"
+msgstr " file(s) replaced\r\n"

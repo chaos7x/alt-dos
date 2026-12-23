@@ -80,6 +80,12 @@ struct fx_header {
 #define FX_RES_SIG      0x5352      /* "RS"                              */
 #define FXR_ICON        1           /* ganze .ICO-Datei; der n-te Eintrag
                                        dieses Typs = Symbol n (ExtractIcon) */
+#define FXR_LANG        2           /* uebersetzte Texte (6.7, docs/MEHRSPRACHIG.md):
+                                       id = Sprachkuerzel ('E' | 'N' << 8);
+                                       Liste {Offset im Abbild, Laenge, Bytes},
+                                       Ende Offset FFFFh. Der Lader setzt sie
+                                       bei LANG=EN ein, bevor das Programm
+                                       laeuft; keine laenger als das Original */
 struct fx_res {
     unsigned short sig;             /* FX_RES_SIG                       */
     unsigned short count;           /* Eintraege                        */

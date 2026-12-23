@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_packdisk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Datei nicht gefunden.\r\n"
+msgstr "File not found.\r\n"
+
+msgid "Keine Fehler gefunden.\r\n"
+msgstr "No errors found.\r\n"
+
+msgid "Laufwerk "
+msgstr "Drive "

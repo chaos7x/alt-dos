@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_chkdsk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "J\n"
+msgstr "Y\n"
+
+msgid "AUTOCHK.LST kann nicht geschrieben werden.\n"
+msgstr "AUTOCHK.LST cannot be written.\n"
+
+msgid "Das Laufwerk wird beim nächsten Neustart geprüft.\n"
+msgstr "The drive will be checked at the next restart.\n"
+
+msgid ""
+"Prüft einen Datenträger und zeigt einen Statusbericht an.\n"
+"\n"
+"CHKDSK [Laufwerk:] [/F] [/V] [/R]\n"
+"\n"
+"  /F  Fehler auf dem Datenträger beheben\n"
+"  /V  jede Datei mit Pfad anzeigen\n"
+"  /R  fehlerhafte Sektoren suchen, Lesbares retten (mit /F)\n"
+"\n"
+"Geprüft wird mit U<Dateisystem>.EXE (z. B. UFAT.EXE) aus dem PATH.\n"
+msgstr ""
+"Checks a disk and displays a status report.\n"
+"\n"
+"CHKDSK [drive:] [/F] [/V] [/R]\n"
+"\n"
+"  /F  fix errors on the disk\n"
+"  /V  show every file with its path\n"
+"  /R  look for bad sectors, recover data (with /F)\n"
+"\n"
+"The check is done by U<file system>.EXE (e.g. UFAT.EXE) from the PATH.\n"
+
+msgid "Ungültiges Laufwerk.\n"
+msgstr "Invalid drive.\n"
+
+msgid "Laufwerk nicht bereit - keine CD eingelegt.\n"
+msgstr "Drive not ready - no CD inserted.\n"
+
+msgid "Laufwerk nicht bereit - kein Medium eingelegt.\n"
+msgstr "Drive not ready - no medium inserted.\n"
+
+msgid "Laufwerk nicht bereit - keine Diskette eingelegt.\n"
+msgstr "Drive not ready - no diskette inserted.\n"
+
+msgid "CHKDSK kann Netzlaufwerke nicht prüfen.\n"
+msgstr "CHKDSK cannot check network drives.\n"
+
+msgid "CHKDSK kann CD-ROM-Laufwerke nicht prüfen.\n"
+msgstr "CHKDSK cannot check CD-ROM drives.\n"
+
+msgid "Das Laufwerk ist nicht formatiert (FORMAT).\n"
+msgstr "The drive is not formatted (FORMAT).\n"
+
+msgid "Für das Dateisystem "
+msgstr "For file system "
+
+msgid " gibt es kein Prüfprogramm ("
+msgstr " there is no check program ("
+
+msgid "Der Datenträger ist schreibgeschützt.\n"
+msgstr "The disk is write-protected.\n"
+
+msgid ""
+"Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf\n"
+"geöffnet sind. Soll es beim nächsten Neustart geprüft werden (J/N)? "
+msgstr ""
+"The drive cannot be locked because files on it are\n"
+"open. Check it at the next restart (Y/N)? "
+
+msgid "Der Typ des Dateisystems ist "
+msgstr "The type of file system is "
+
+msgid " kann nicht gestartet werden ("
+msgstr " cannot be started ("
+
+msgid "nicht gefunden"
+msgstr "not found"
+
+msgid "kein Speicher"
+msgstr "no memory"
+
+msgid "ungültiges Format"
+msgstr "invalid format"
+
+msgid "zu viele Programme"
+msgstr "too many programs"
+
+msgid "Fehler"
+msgstr "error"

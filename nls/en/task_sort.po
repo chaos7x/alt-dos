@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sort.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Sortiert die Eingabe zeilenweise.\r\n"
+"\r\n"
+"SORT [/R] [/+n] [< Eingabe] [> Ausgabe]\r\n"
+"\r\n"
+"  /R   absteigend      /+n  ab Spalte n vergleichen\r\n"
+msgstr ""
+"Sorts the input by lines.\r\n"
+"\r\n"
+"SORT [/R] [/+n] [< input] [> output]\r\n"
+"\r\n"
+"  /R   descending      /+n  compare from column n\r\n"
+
+msgid "SORT: Nicht genug Arbeitsspeicher\r\n"
+msgstr "SORT: Not enough memory\r\n"
+
+msgid "SORT: Eingabe zu groß\r\n"
+msgstr "SORT: Input too large\r\n"

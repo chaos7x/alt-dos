@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_keyb.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Zeichen"
+msgstr " chars."
+
+msgid " der Belegung fehlt in Codepage "
+msgstr " of layout missing in code page "
+
+msgid " der Belegung fehlen in Codepage "
+msgstr " of layout missing in code page "
+
+msgid " (CHCP 850 o. ä.).\n"
+msgstr " (CHCP 850 etc.).\n"
+
+msgid "Aktuelle Tastaturbelegung: "
+msgstr "Current keyboard layout: "
+
+msgid "Codepage nicht vorbereitet (CODEPAGE= in der CONFIG.SYS).\n"
+msgstr "Code page not prepared (CODEPAGE= in CONFIG.SYS).\n"
+
+msgid "Tastaturbelegung: GR (eingebaut)\n"
+msgstr "Keyboard layout: GR (built in)\n"
+
+msgid "Belegungsdatei "
+msgstr "Layout file "
+
+msgid " nicht gefunden.\n"
+msgstr " not found.\n"
+
+msgid "Ungültige Belegungsdatei.\n"
+msgstr "Invalid layout file.\n"
+
+msgid "Tastaturbelegung: "
+msgstr "Keyboard layout: "

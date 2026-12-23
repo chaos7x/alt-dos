@@ -1137,7 +1137,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     struct ifs_file f;
     unsigned long base, seg;
     pg_t tu, u;
-    unsigned tn, n, fx, csz;
+    unsigned tn, n, fx, csz, lang;
     int err = 0, k;
 
     if (ifs_open(drive, path, &f))
@@ -1177,6 +1177,10 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     }
 
     ld_cu = ld_cn = ld_shared = 0;
+    lang = 0;                           /* Texte in der Sprache von LANG= */
+    if (h->flags & FX_FLAG_RES)         /* einsetzen (nls.c)             */
+        lang = nls_patch((unsigned)h->res_off, (unsigned)f.size,
+                         h->image_off, h->image_size);
     n = UNITS(seg);
     if (!(h->flags & FX_FLAG_DRIVER)) { /* Programm: Seiten im Programm- */
         /* sa_new/sa_fill koennen schlafen (auslagern); derweil laedt oder
@@ -1190,7 +1194,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
             u = 0;
         }
         if (u && csz) {                 /* V2: Code teilen/laden         */
-            unsigned long key = path_key(drive, path);
+            unsigned long key = path_key(drive, path) + lang;
             for (k = 0; k < NTASK; k++)
                 if (task[k].state != T_FREE && task[k].code_unit &&
                     TCKEY(k) == key && TCFSIZE(k) == f.size)

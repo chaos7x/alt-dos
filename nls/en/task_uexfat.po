@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_uexfat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Fehler gefunden, Parameter F wurde nicht angegeben.\n"
+"Korrekturen werden nicht auf den Datenträger geschrieben.\n"
+"\n"
+msgstr ""
+"Errors found, F parameter not specified.\n"
+"Corrections will not be written to disk.\n"
+"\n"
+
+msgid " gefunden.\n"
+msgstr " found.\n"
+
+msgid " versteckten Dateien"
+msgstr " hidden files"
+
+msgid " Verzeichnissen"
+msgstr " directories"
+
+msgid " Benutzerdateien"
+msgstr " user files"
+
+msgid "Das Laufwerk ist gesperrt oder in Benutzung.\n"
+msgstr "The drive is locked or in use.\n"
+
+msgid "Der Datenträger ist schreibgeschützt.\n"
+msgstr "The disk is write-protected.\n"
+
+msgid "Laufwerk kann nicht geöffnet werden.\n"
+msgstr "Drive cannot be opened.\n"
+
+msgid "Keine Fehler gefunden.\n"
+msgstr "No errors found.\n"

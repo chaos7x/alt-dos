@@ -735,10 +735,10 @@ static void summary(void)
     if (nbad)
         cline(nbad, " Byte in fehlerhaften Sektoren", 0, 0);
     if (nhidden)
-        cline(chidden, " Byte in ", nhidden, " versteckten Dateien");
+        cline(chidden, " Byte in \0", nhidden, " versteckten Dateien");
     if (ndirs)
-        cline(cdirs, " Byte in ", ndirs, " Verzeichnissen");
-    cline(cfiles, " Byte in ", nfiles, " Benutzerdateien");
+        cline(cdirs, " Byte in \0", ndirs, " Verzeichnissen");
+    cline(cfiles, " Byte in \0", nfiles, " Benutzerdateien");
     cline(nfree, " Byte verf\x81gbar", 0, 0);
     puts("\n");
     line(shl(1, cshift), " Byte in jeder Zuordnungseinheit", 0, 0);

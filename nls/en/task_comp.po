@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_comp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Vergleiche "
+msgstr "Comparing "
+
+msgid " und "
+msgstr " and "
+
+msgid "Datei nicht gefunden - "
+msgstr "File not found - "
+
+msgid "Vergleichsfehler in Zeile "
+msgstr "Compare error in line "
+
+msgid "Vergleichsfehler bei OFFSET "
+msgstr "Compare error at OFFSET "
+
+msgid "\r\nDatei1 = "
+msgstr "\r\nFile1 = "
+
+msgid "\r\nDatei2 = "
+msgstr "\r\nFile2 = "
+
+msgid "10 Unterschiede - Vergleich beendet\r\n"
+msgstr "10 mismatches - ending compare\r\n"
+
+msgid "Die Dateien sind unterschiedlich groß.\r\n"
+msgstr "The files have different sizes.\r\n"
+
+msgid "Dateien stimmen überein.\r\n"
+msgstr "Files compare OK.\r\n"
+
+msgid ""
+"Vergleicht den Inhalt zweier Dateien oder Dateigruppen.\r\n"
+"\r\n"
+"COMP [Daten1] [Daten2] [/D] [/A] [/L] [/N=Anzahl] [/C]\r\n"
+"\r\n"
+"  /D  Unterschiede dezimal     /A  Unterschiede als Zeichen\r\n"
+"  /L  Zeilennummern            /N=n  nur die ersten n Zeilen\r\n"
+"  /C  Groß-/Kleinschreibung egal\r\n"
+msgstr ""
+"Compares the contents of two files or sets of files.\r\n"
+"\r\n"
+"COMP [data1] [data2] [/D] [/A] [/L] [/N=number] [/C]\r\n"
+"\r\n"
+"  /D  differences in decimal   /A  differences as characters\r\n"
+"  /L  line numbers             /N=n  only the first n lines\r\n"
+"  /C  ignore case\r\n"
+
+msgid "Name der ersten zu vergleichenden Datei: "
+msgstr "Name of first file to compare: "
+
+msgid "Name der zweiten zu vergleichenden Datei: "
+msgstr "Name of second file to compare: "

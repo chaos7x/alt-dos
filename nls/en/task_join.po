@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_join.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Verbindet ein Laufwerk mit einem Verzeichnis eines anderen Laufwerks.\r\n"
+"\r\n"
+"JOIN [Laufwerk1: [Laufwerk2:]Pfad]\r\n"
+"JOIN Laufwerk1: /D\r\n"
+"\r\n"
+"  Laufwerk1:        Laufwerk, das mit dem Pfad verbunden werden soll\r\n"
+"  [Laufwerk2:]Pfad  leeres Verzeichnis, unter dem Laufwerk1 erscheint\r\n"
+"  /D                hebt eine Verbindung auf\r\n"
+"\r\n"
+"JOIN ohne Parameter zeigt die aktuellen Verbindungen.\r\n"
+msgstr ""
+"Joins a drive to a directory of another drive.\r\n"
+"\r\n"
+"JOIN [drive1: [drive2:]path]\r\n"
+"JOIN drive1: /D\r\n"
+"\r\n"
+"  drive1:        drive to be joined to the path\r\n"
+"  [drive2:]path  empty directory under which drive1 appears\r\n"
+"  /D             removes a join\r\n"
+"\r\n"
+"JOIN without parameters shows the current joins.\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Das Laufwerk wird benutzt (aktuelles Verzeichnis darin oder offene Dateien).\r\n"
+msgstr "The drive is in use (current directory on it or open files).\r\n"
+
+msgid "Ungültiger Parameter - das Laufwerk ist nicht verbunden.\r\n"
+msgstr "Invalid parameter - the drive is not joined.\r\n"
+
+msgid "Falsche Anzahl von Parametern\r\n"
+msgstr "Wrong number of parameters\r\n"
+
+msgid "Zu viele Parameter\r\n"
+msgstr "Too many options\r\n"
+
+msgid "Laufwerk ist bereits verbunden (JOIN "
+msgstr "Drive is already joined (JOIN "
+
+msgid ": /D hebt die Verbindung auf).\r\n"
+msgstr ": /D removes the join).\r\n"
+
+msgid "Das Verzeichnis ist nicht leer.\r\n"
+msgstr "The directory is not empty.\r\n"
+
+msgid ""
+"Das Laufwerk wird benutzt (aktuelles Laufwerk, offene Dateien,\r\n"
+"SUBST oder JOIN darauf).\r\n"
+msgstr ""
+"The drive is in use (current drive, open files,\r\n"
+"SUBST or JOIN on it).\r\n"
+
+msgid ""
+"Verbindung nicht möglich - Laufwerk fehlt, ist das Startlaufwerk,\r\n"
+"oder der Pfad ist ungültig (nicht der Stamm, anderes Laufwerk).\r\n"
+msgstr ""
+"Cannot join - drive missing or is the startup drive, or the\r\n"
+"path is invalid (must not be the root, must be another drive).\r\n"

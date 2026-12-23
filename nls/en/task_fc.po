@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_fc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " ist länger als "
+msgstr " is longer than "
+
+msgid "Vergleichen der Dateien "
+msgstr "Comparing files "
+
+msgid " und "
+msgstr " and "
+
+msgid "FC: Datei zu groß für den Textvergleich, /B benutzen\r\n"
+msgstr "FC: File too large for text comparison, use /B\r\n"
+
+msgid "FC: Nicht genug Arbeitsspeicher\r\n"
+msgstr "FC: Not enough memory\r\n"
+
+msgid " wird gerade von einem anderen Programm geschrieben\r\n"
+msgstr " is being written by another program\r\n"
+
+msgid " kann nicht geöffnet werden\r\n"
+msgstr " cannot be opened\r\n"
+
+msgid "FC: Keine Unterschiede gefunden\r\n"
+msgstr "FC: No differences found\r\n"
+
+msgid ""
+"Vergleicht zwei Dateien.\r\n"
+"\r\n"
+"FC [/B] [/C] [/N] [/nnnn] Datei1 Datei2\r\n"
+"\r\n"
+"Datei1 darf * und ? enthalten; Datei2 ist dann ein Verzeichnis\r\n"
+"oder ein Muster (z. B. *.BAK).\r\n"
+"\r\n"
+"  /B  binär    /C  ohne Groß/klein    /N  Zeilennummern\r\n"
+"  /nnnn  gleiche Zeilen bis zur Synchronisation (Vorgabe 2)\r\n"
+msgstr ""
+"Compares two files.\r\n"
+"\r\n"
+"FC [/B] [/C] [/N] [/nnnn] file1 file2\r\n"
+"\r\n"
+"File1 may contain * and ?; file2 is then a directory\r\n"
+"or a pattern (e.g. *.BAK).\r\n"
+"\r\n"
+"  /B  binary   /C  ignore case        /N  line numbers\r\n"
+"  /nnnn  equal lines until resynchronised (default 2)\r\n"
+
+msgid "FC: Zu wenige Dateinamen angegeben\r\n"
+msgstr "FC: Too few file names given\r\n"
+
+msgid "FC: Keine Dateien gefunden: "
+msgstr "FC: No files found: "

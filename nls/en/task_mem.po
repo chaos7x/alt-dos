@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_mem.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Weiter mit beliebiger Taste . . ."
+msgstr "Press any key to continue .."
+
+msgid ""
+"\n"
+"Programme im Speicher:\n"
+"\n"
+"  Name          Sitzung      Code     Daten  AllocSeg    Gesamt\n"
+"  ------------  -------  --------  --------  --------  --------\n"
+msgstr ""
+"\n"
+"Programs in memory:\n"
+"\n"
+"  Name          Session      Code      Data  AllocSeg     Total\n"
+"  ------------  -------  --------  --------  --------  --------\n"
+
+msgid "    (DOS-Box)\n"
+msgstr "    (DOS box)\n"
+
+msgid "    (DOS-Box, geparkt)\n"
+msgstr "    (DOS box, parked)\n"
+
+msgid ""
+"  ------------  -------  --------  --------  --------  --------\n"
+"  Summe                "
+msgstr ""
+"  ------------  -------  --------  --------  --------  --------\n"
+"  Total                "
+
+msgid "\n  * Code mit anderen Sitzungen geteilt (Summe: einmal).\n"
+msgstr "\n  * Code shared with other sessions (total: once).\n"
+
+msgid "  DLLs, gemeinsame Segmente und DOS-Boxen stehen in der Tabelle.\n"
+msgstr "  DLLs, shared segments and DOS boxes are in the table.\n"
+
+msgid ""
+"Zeigt den Arbeitsspeicher von AT-DOS.\n"
+"\n"
+"MEM [/F] [/C] [/P]\n"
+"\n"
+"  ohne            kurze Übersicht\n"
+"  /F  (/FULL)     alle Bereiche einzeln, Speicherarten, Cache\n"
+"  /C  (/CLASSIFY) Programme im Speicher: Code, Daten, AllocSeg\n"
+"  /P  (/PAGE)     nach jeder Bildschirmseite anhalten\n"
+"\n"
+"In der DOS-Box zeigt MEM den DOS-Speicher der Box (MEM von\n"
+"FreeDOS aus \\DOS\\MDOS).\n"
+msgstr ""
+"Shows the memory of AT-DOS.\n"
+"\n"
+"MEM [/F] [/C] [/P]\n"
+"\n"
+"  none            short overview\n"
+"  /F  (/FULL)     all areas, types of memory, cache\n"
+"  /C  (/CLASSIFY) programs in memory: code, data, AllocSeg\n"
+"  /P  (/PAGE)     pause after each screenful\n"
+"\n"
+"Inside a DOS box, MEM shows the DOS memory of the box (MEM of\n"
+"FreeDOS from \\DOS\\MDOS).\n"
+
+msgid "Ungültiger Schalter - "
+msgstr "Invalid switch - "
+
+msgid "DosMemInfo fehlgeschlagen.\n"
+msgstr "DosMemInfo failed.\n"
+
+msgid "\nSpeicher von AT-DOS                     Größe   Anteil\n"
+msgstr "\nMemory of AT-DOS                         Size   Share\n"
+
+msgid "Kernel und Kernel-Tabellen"
+msgstr "Kernel and kernel tables"
+
+msgid "Treiber und Dateisysteme"
+msgstr "Drivers and file systems"
+
+msgid "Programme, DLLs, AllocSeg"
+msgstr "Programs, DLLs, AllocSeg"
+
+msgid "Platten-Cache"
+msgstr "Disk cache"
+
+msgid "DOS-Boxen"
+msgstr "DOS boxes"
+
+msgid "System (Tasks, Bildschirm, BIOS)"
+msgstr "System (tasks, screen, BIOS)"
+
+msgid "Belegt"
+msgstr "In use"
+
+msgid "Frei"
+msgstr "Free"
+
+msgid "Gesamt"
+msgstr "Total"
+
+msgid "Verfügbar                         "
+msgstr "Available                         "
+
+msgid "K   (frei + Cache, den er abgibt)\n"
+msgstr "K   (free + cache it can give up)\n"
+
+msgid "\nKonventionell "
+msgstr "\nConventional "
+
+msgid "K, frei "
+msgstr "K, free "
+
+msgid " - Auslagerungsdatei "
+msgstr " - swap file "
+
+msgid "K, belegt "
+msgstr "K, used "
+
+msgid "\nMEM /F zeigt alle Bereiche einzeln, MEM /C die Programme.\n"
+msgstr "\nMEM /F shows all areas in detail, MEM /C the programs.\n"
+
+msgid "Kernel (Code und Daten)"
+msgstr "Kernel (code and data)"
+
+msgid "Kernel-Tabellen"
+msgstr "Kernel tables"
+
+msgid "Taskverwaltung (Stapel, LDT ...)"
+msgstr "Tasks (stacks, LDT ...)"
+
+msgid "Sitzungen (Bildschirm, Grafik)"
+msgstr "Sessions (screen, graphics)"
+
+msgid "Seitentabellen"
+msgstr "Page tables"
+
+msgid "Programme (Code und Daten)"
+msgstr "Programs (code and data)"
+
+msgid "Angefordert (AllocSeg)"
+msgstr "Allocated (AllocSeg)"
+
+msgid "Gemeinsame Segmente"
+msgstr "Shared segments"
+
+msgid "BIOS, Startbereich, Sonstiges"
+msgstr "BIOS, boot area, other"
+
+msgid "BIOS, Boot, Puffer"
+msgstr "BIOS, boot, buffer"
+
+msgid "\nBereich                       Gesamt        Frei\n"
+msgstr "\nArea                           Total        Free\n"
+
+msgid "Konventionell (bis 640 KB)"
+msgstr "Conventional (to 640 KB)"
+
+msgid "Erweitert (ab 1 MB)       "
+msgstr "Extended (1 MB up)       "
+
+msgid "Systembereich 640 KB - 1 MB (Video, ROMs) ist ausgespart.\n"
+msgstr "System area 640 KB - 1 MB (video, ROMs) is left out.\n"
+
+msgid "Auslagerungsdatei         "
+msgstr "Swap file         "
+
+msgid "\nPlatten-Cache (CACHE=)  "
+msgstr "\nDisk cache (CACHE=)  "
+
+msgid ", dynamisch "
+msgstr ", dynamic "
+
+msgid "\n  Schreiben             "
+msgstr "\n  writing             "
+
+msgid "verzögert "
+msgstr "delayed "
+
+msgid "sofort"
+msgstr "now"
+
+msgid "\n  Treffer               "
+msgstr "\n  hits               "

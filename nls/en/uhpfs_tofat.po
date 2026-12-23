@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/uhpfs_tofat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Ungültiges Laufwerk oder schreibgeschützt.\r\n"
+msgstr "Invalid drive or write-protected.\r\n"
+
+msgid "Schreibfehler - das Laufwerk ist beschädigt.\r\n"
+msgstr "Write error - the drive is damaged.\r\n"

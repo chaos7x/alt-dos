@@ -889,6 +889,11 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   meldet Version, Fähigkeiten und Farbtiefen. Die GUI kennt keine
   Treibernamen mehr, eine neue Karte braucht nur einen Treiber.
   Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`
+- Programme in Englisch (6.7, 23.12.2026): `SET LANG=EN` in der
+  CONFIG.SYS oder an der Eingabeaufforderung; ohne die Zeile deutsch. Der
+  Kernel setzt die Texte beim Laden ein, das kostet keinen Speicher.
+  Bisher übersetzt: CMD, die DOS-Befehle, FDISK, FORMAT, CHKDSK –
+  `docs/MEHRSPRACHIG.md`
 - Schnellere Videos (6.7, 22.12.2026): Bilder gehen ohne Umweg in den
   Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim
   Vergrößern gleiche Zeilen selbst (`DDI_ROWS`); je Bild 20- bis 85-mal
@@ -2602,20 +2607,21 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd5.img (je 1,44 MB),
+    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd6.img (je 1,44 MB),
                     #    build/atdos-cd.iso, build/atdos-hd.img und build/atdos-hd600.vhd
 
 Verteilt wird AT-DOS wie MS-DOS 6 auf **Setup-Disketten** – inzwischen
-fünf – oder als Setup-CD (unten). Aufteilung (Stand 21.12.2026,
+sechs – oder als Setup-CD (unten). Aufteilung (Stand 23.12.2026,
 maßgeblich sind die Listen in build.sh):
 
 | Diskette | Inhalt |
 |---|---|
 | 1 `atdos-fd.img` | startfähig, zugleich Notfalldiskette: System, Grundwerkzeuge, SETUP, Treiber für Platten, Ton, Box und gängige Netzkarten, ISO 9660, HPFS und ext |
-| 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, Domänenanmeldung, LOOP/PACKDISK, `\DEMO` |
-| 3 `atdos-fd3.img` | GUI.EXE, PROGMAN, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
-| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED, CURL …), weitere Netzkarten, VirtIO-Dienste, MGA |
+| 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
+| 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
+| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
+| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
@@ -2660,7 +2666,7 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
-`\DISK5` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
+`\DISK6` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
 `\DISK2\SETUP.ID` und kopiert alles ohne Diskettenwechsel. Die CD
 startet per El Torito **ohne Diskettenabbild** wie Windows NT: der
 Startblock `boot/cdboot.asm` (2 KB, 286-Code) liest ISO 9660 per INT 13h/42h

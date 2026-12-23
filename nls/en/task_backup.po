@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_backup.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " in Laufwerk "
+msgstr " in drive "
+
+msgid "Ungültiger Schalter - "
+msgstr "Invalid switch - "

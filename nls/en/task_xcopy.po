@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_xcopy.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Überschreiben "
+msgstr "Overwrite "
+
+msgid " (Ja/Nein/Alle)? "
+msgstr " (Yes/No/All)? "
+
+msgid "J\r\n"
+msgstr "Y\r\n"
+
+msgid " (J/N)? "
+msgstr " (Y/N)? "
+
+msgid "Fehler beim Kopieren nach "
+msgstr "Error copying to "
+
+msgid " (Quelle wird von einem anderen Programm geschrieben)\r\n"
+msgstr " (source is being written by another program)\r\n"
+
+msgid " (unzureichender Speicherplatz)\r\n"
+msgstr " (not enough disk space)\r\n"
+
+msgid " (Quelle nicht lesbar)\r\n"
+msgstr " (cannot read source)\r\n"
+
+msgid " (Ziel nicht anlegbar)\r\n"
+msgstr " (cannot create)\r\n"
+
+msgid " (Lesefehler)\r\n"
+msgstr " (read error)\r\n"
+
+msgid " (Schreibfehler)\r\n"
+msgstr " (write error)\r\n"
+
+msgid " (Fehler beim Schließen)\r\n"
+msgstr " (error on close)\r\n"
+
+msgid ""
+"Kopiert Dateien und Verzeichnisbäume.\r\n"
+"\r\n"
+"XCOPY Quelle [Ziel] [/A | /M] [/P] [/S [/E]] [/I] [/K] [/Y | /-Y]\r\n"
+"\r\n"
+"  /A  nur Dateien mit Archiv-Attribut\r\n"
+"  /M  wie /A, Archiv-Attribut der Quelle danach löschen\r\n"
+"  /P  vor jeder Datei fragen\r\n"
+"  /S  Unterverzeichnisse (außer leeren)   /E  auch leere\r\n"
+"  /I  fehlendes Ziel ist ein Verzeichnis (wie NT; Ziel\\ ebenso)\r\n"
+"  /K  Attribute behalten (sonst wird Schreibschutz entfernt)\r\n"
+"  /Y  vorhandene Ziele ohne Frage überschreiben\r\n"
+msgstr ""
+"Copies files and directory trees.\r\n"
+"\r\n"
+"XCOPY source [dest] [/A | /M] [/P] [/S [/E]] [/I] [/K] [/Y | /-Y]\r\n"
+"\r\n"
+"  /A  only files with the archive attribute\r\n"
+"  /M  like /A, then clear the archive attribute of the source\r\n"
+"  /P  ask before each file\r\n"
+"  /S  subdirectories (except empty ones)   /E  empty ones too\r\n"
+"  /I  missing target is a directory (like NT; also dest\\)\r\n"
+"  /K  keep attributes (otherwise read-only is cleared)\r\n"
+"  /Y  overwrite existing targets without asking\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Zu wenige Parameter\r\n"
+msgstr "Too few parameters\r\n"
+
+msgid "Gibt "
+msgstr "Is "
+
+msgid ""
+" einen Dateinamen oder ein Verzeichnis an\r\n"
+"(D = Datei, V = Verzeichnis)? "
+msgstr " a file name or a directory\r\n(F = file, D = directory)? "
+
+msgid "DV"
+msgstr "FD"
+
+msgid "Zyklische Kopie nicht möglich\r\n"
+msgstr "Cannot copy cyclically\r\n"
+
+msgid "Quelldateien werden gelesen...\r\n\r\n"
+msgstr "Reading source files...\r\n\r\n"
+
+msgid " Datei(en) kopiert\r\n"
+msgstr " file(s) copied\r\n"

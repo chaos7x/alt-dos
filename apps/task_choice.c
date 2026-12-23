@@ -10,7 +10,7 @@
 #include "fapi.h"
 #include "util.h"
 
-static char args[FAPI_ARGLEN], keys[40] = "JN";
+static char args[FAPI_ARGLEN], keys[40];
 
 static int find(char c, int cs)
 {
@@ -27,6 +27,7 @@ void main(void)
     int noprompt = 0, cs = 0, r;
     unsigned secs = 0, ticks, i, k;
 
+    scopy(keys, "JN", sizeof(keys));     /* uebersetzt: "YN" (nls/)        */
     DosGetArgs(args);
     for (a = skip(args); *a == '/'; a = next_word(a)) {
         char o = up(a[1]), *v = a + 2;

@@ -231,9 +231,10 @@ void main(void)
             puts(d_arg);
             puts(" einen Dateinamen oder ein Verzeichnis an\r\n(D = Datei, V = Verzeichnis)? ");
             for (;;) {
+                const char *dv = "DV";    /* uebersetzt: "FD" (nls/)     */
                 c = (unsigned)up((char)KbdCharIn());
-                if (c == 'D') { puts("D\r\n"); to_file = 1; break; }
-                if (c == 'V') { puts("V\r\n"); break; }
+                if (c == dv[0]) { putc(dv[0]); puts("\r\n"); to_file = 1; break; }
+                if (c == dv[1]) { putc(dv[1]); puts("\r\n"); break; }
                 if (c == 0) DosExit(2);
             }
         }

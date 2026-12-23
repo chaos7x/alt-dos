@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/country.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "MMxTTxJJ"
+msgstr "MMxDDxYY"
+
+msgid "TTxMMxJJ"
+msgstr "DDxMMxYY"
+
+msgid "JJxMMxTT"
+msgstr "YYxMMxDD"

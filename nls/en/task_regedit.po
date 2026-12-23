@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_regedit.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Gelöscht: "
+msgstr "Deleted: "
+
+msgid "Zugriff verweigert."
+msgstr "Access denied."

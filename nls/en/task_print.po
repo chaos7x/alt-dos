@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_print.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " nicht gefunden.\r\n"
+msgstr " not found.\r\n"
+
+msgid ": Datei nicht gefunden.\r\n"
+msgstr ": file not found.\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "

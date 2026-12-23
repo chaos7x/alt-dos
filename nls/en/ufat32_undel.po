@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat32_undel.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Verzeichnis nicht gefunden.\n"
+msgstr "Directory not found.\n"
+
+msgid "Verzeichnis: "
+msgstr "Directory: "
+
+msgid "\nDateiangaben: "
+msgstr "\nFile spec: "
+
+msgid "Keine gelöschten Dateien gefunden.\n"
+msgstr "No deleted files found.\n"
+
+msgid " gelöschte Datei(en) gefunden, davon "
+msgstr " deleted file(s) found, of these "
+
+msgid " wiederherstellbar.\n\n"
+msgstr " recoverable.\n\n"
+
+msgid "   Kann nicht wiederhergestellt werden (Cluster belegt).\n\n"
+msgstr "   Cannot be recovered (cluster in use).\n\n"
+
+msgid "   Wiederherstellen (J/N)? "
+msgstr "   Undelete (Y/N)? "
+
+msgid "   Erstes Zeichen für ?"
+msgstr "   First letter for ?"
+
+msgid "   Eine Datei mit diesem Namen gibt es schon.\n"
+msgstr "   A file with this name already exists.\n"
+
+msgid "   Fehler beim Lesen des Verzeichnisses.\n"
+msgstr "   Error reading the directory.\n"
+
+msgid "   Fehler beim Schreiben des Verzeichnisses.\n"
+msgstr "   Error writing the directory.\n"
+
+msgid "   Fehler beim Schreiben der FAT.\n"
+msgstr "   Error writing the FAT.\n"
+
+msgid "   Datei wiederhergestellt.\n\n"
+msgstr "   File recovered.\n\n"
+
+msgid " Datei(en) wiederhergestellt.\n"
+msgstr " file(s) recovered.\n"

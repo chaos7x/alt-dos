@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ssh.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Zugriff verweigert.\r\n"
+msgstr "Access denied.\r\n"

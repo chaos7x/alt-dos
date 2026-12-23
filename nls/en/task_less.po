@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_less.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  (ENDE)"
+msgstr "  (END)"
+
+msgid "Muster nicht gefunden  (Taste)"
+msgstr "Pattern not found  (key)"
+
+msgid "  LESS - Tasten (nach dem Vorbild von GNU less)"
+msgstr "  LESS - keys (modelled on GNU less)"
+
+msgid "  Leertaste  f  Bild-ab      eine Seite vor"
+msgstr "  Space  f  PgDn            next page"
+
+msgid "  b  Bild-auf               eine Seite zurück"
+msgstr "  b  PgUp                   back one page"
+
+msgid "  Eingabe  j  Pfeil-ab      eine Zeile vor"
+msgstr "  Enter  j  Down            one line down"
+
+msgid "  k  y  Pfeil-auf           eine Zeile zurück"
+msgstr "  k  y  Up                  back one line"
+
+msgid "  d  u                      halbe Seite vor / zurück"
+msgstr "  d  u                      half a page down / up"
+
+msgid "  g  <  Pos1                Anfang      G  >  Ende   Ende"
+msgstr "  g  <  Home                top         G  >  End    end"
+
+msgid "  123g                      zu Zeile 123"
+msgstr "  123g                      to line 123"
+
+msgid "  Pfeil-links / -rechts     seitlich schieben"
+msgstr "  Left / Right              scroll sideways"
+
+msgid "  /Text  ?Text              vorwärts / rückwärts suchen"
+msgstr "  /text  ?text              search forward / back"
+
+msgid "  n  N                      weitersuchen / in Gegenrichtung"
+msgstr "  n  N                      repeat / opposite direction"
+
+msgid "  -N  -i                    Zeilennummern / Groß-klein egal"
+msgstr "  -N  -i                    line numbers / ignore case"
+
+msgid "  =                         Position anzeigen"
+msgstr "  =                         show position"
+
+msgid "  q                         beenden"
+msgstr "  q                         quit"
+
+msgid "Weiter mit beliebiger Taste"
+msgstr "Press any key"
+
+msgid ": Datei nicht gefunden\r\n"
+msgstr ": file not found\r\n"
+
+msgid "Aufruf: LESS [-N] [-i] Datei   oder   Befehl | LESS\r\n"
+msgstr "Usage: LESS [-N] [-i] file   or   command | LESS\r\n"
+
+msgid "LESS: nicht genügend Arbeitsspeicher\r\n"
+msgstr "LESS: not enough memory\r\n"
+
+msgid "Eingabe zu groß - nur der Anfang wird gezeigt"
+msgstr "Input too large - only the start is shown"
+
+msgid "Zeilennummern an"
+msgstr "Line numbers on"
+
+msgid "Zeilennummern aus"
+msgstr "Line numbers off"
+
+msgid "Groß/klein egal"
+msgstr "Ignore case"
+
+msgid "Groß/klein beachten"
+msgstr "Match case"

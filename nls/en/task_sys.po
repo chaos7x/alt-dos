@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sys.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Fehler beim Kopieren von "
+msgstr "Error copying "
+
+msgid ""
+"Überträgt AT-DOS auf einen Datenträger.\r\n"
+"\r\n"
+"SYS [Quelle:] Ziel: [/A]\r\n"
+"\r\n"
+"  /A  auch alle Programme aus \\DOS, die DOS-Box (\\DOS\\MDOS) und die\r\n"
+"      Klangbänke, \\DOS\\FONTS und \\DEMO kopieren\r\n"
+msgstr ""
+"Transfers AT-DOS to a disk.\r\n"
+"\r\n"
+"SYS [source:] target: [/A]\r\n"
+"\r\n"
+"  /A  also copies all programs in \\DOS, the DOS box (\\DOS\\MDOS), the\r\n"
+"      sound banks, \\DOS\\FONTS and \\DEMO\r\n"
+
+msgid "Aufruf: SYS [Quelle:] Ziel: [/A]\r\n"
+msgstr "Usage: SYS [source:] dest: [/A]\r\n"
+
+msgid "Ziel ist kein FAT-, HPFS-, ext- oder exFAT-Datenträger (zuerst FORMAT).\r\n"
+msgstr "Target is not a FAT, HPFS, ext or exFAT disk (use FORMAT first).\r\n"
+
+msgid "Bootsektor nicht lesbar.\r\n"
+msgstr "Boot sector not readable\r\n"
+
+msgid "Startfähig sind nur FAT16-/FAT32-/HPFS-/ext-/exFAT-Partitionen und Disketten.\r\n"
+msgstr "Only FAT16/FAT32/HPFS/ext/exFAT partitions and diskettes can boot.\r\n"
+
+msgid ""
+"Die Diskette ist nicht leer. ATDOS.SYS muss am Anfang liegen:\r\n"
+"FORMAT "
+msgstr "The diskette is not empty. ATDOS.SYS must be at its start:\r\nFORMAT "
+
+msgid ": /S benutzen.\r\n"
+msgstr ": /S instead.\r\n"
+
+msgid ""
+" fehlt in \\DOS\\SYSTEM der Quelle (Setup-Diskette 5) - ohne\r\n"
+"das Modul startet AT-DOS nicht von diesem Datenträger.\r\n"
+msgstr ""
+" missing in \\DOS\\SYSTEM of the source (setup disk 5) - AT-DOS\r\n"
+"does not start from this disk without the module.\r\n"
+
+msgid ""
+"Startcode nicht geschrieben (exFAT-Start nur in der Fassung mit\r\n"
+"Schreiben: UEXFAT.EXE, EXFATBOO.BIN in \\DOS\\SYSTEM).\r\n"
+msgstr ""
+"Boot code not written (exFAT start only in the edition with\r\n"
+"writing: UEXFAT.EXE, EXFATBOO.BIN in \\DOS\\SYSTEM).\r\n"
+
+msgid "Startcode nicht geschrieben (UEXT.EXE, EXTBOOT.BIN in \\DOS\\SYSTEM).\r\n"
+msgstr "Boot code not written (UEXT.EXE, EXTBOOT.BIN in \\DOS\\SYSTEM).\r\n"
+
+msgid "System übertragen\r\n"
+msgstr "System copied\r\n"
+
+msgid "HPFSBOOT.BIN fehlt oder ist kaputt - Bootblock nicht geändert.\r\n"
+msgstr "HPFSBOOT.BIN missing or damaged - boot block not changed.\r\n"
+
+msgid "Laufwerk kann nicht gesperrt werden - Bootsektor nicht geändert.\r\n"
+msgstr "Drive cannot be locked - boot sector not changed.\r\n"
+
+msgid "Partitionsanfang im Bootsektor berichtigt.\r\n"
+msgstr "Partition start in boot sector corrected.\r\n"
+
+msgid "Bootsektor nicht schreibbar.\r\n"
+msgstr "Cannot write boot sector.\r\n"
+
+msgid "Bootblock nicht schreibbar.\r\n"
+msgstr "Cannot write boot block.\r\n"
+
+msgid "Sektor 2 nicht schreibbar.\r\n"
+msgstr "Cannot write sector 2.\r\n"
+
+msgid "Kopie des Bootsektors nicht schreibbar.\r\n"
+msgstr "Cannot write copy of boot sector.\r\n"

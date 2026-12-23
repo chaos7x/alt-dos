@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_deltree.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Verzeichnis \""
+msgstr "Directory \""
+
+msgid "Datei \""
+msgstr "File \""
+
+msgid "\" und alle Unterverzeichnisse löschen? [J/N] "
+msgstr "\" and all its subdirectories: delete? [Y/N] "
+
+msgid "\" löschen? [J/N] "
+msgstr "\": delete? [Y/N] "
+
+msgid " wird gelöscht...\r\n"
+msgstr " deleting...\r\n"
+
+msgid ""
+"Löscht ein Verzeichnis mit allen Dateien und Unterverzeichnissen.\r\n"
+"\r\n"
+"DELTREE [/Y] [Laufwerk:]Pfad [[Laufwerk:]Pfad ...]\r\n"
+"\r\n"
+"  /Y  ohne Rückfrage\r\n"
+msgstr ""
+"Deletes a directory with all files and subdirectories.\r\n"
+"\r\n"
+"DELTREE [/Y] [drive:]path [[drive:]path ...]\r\n"
+"\r\n"
+"  /Y  without asking\r\n"
+
+msgid "Das Stammverzeichnis wird nicht gelöscht.\r\n"
+msgstr "The root directory is not deleted.\r\n"
+
+msgid "Nicht gefunden - "
+msgstr "Not found - "
+
+msgid "Syntax: DELTREE [/Y] [Laufwerk:]Pfad\r\n"
+msgstr "Syntax: DELTREE [/Y] [drive:]path\r\n"

@@ -455,8 +455,8 @@ static int field(int r, const char *text, const char *def, const char *allow)
             continue;
         }
         c = (unsigned char)up((char)c);
-        if (c == 'Y')
-            c = 'J';
+        if ((c == 'Y' || c == 'J') && allow[1] == 'N')
+            c = (unsigned char)allow[0];        /* "JN", englisch "YN"     */
         for (i = 0; allow[i] && (unsigned char)allow[i] != c; i++)
             ;
         if (!allow[i])
@@ -476,8 +476,8 @@ static int yn(int r, const char *text, int def)
     for (;;) {
         if (field(r, text, def ? "J" : "N", "JN") < 0)
             return -1;
-        if (lb[0] == 'J' && !lb[1]) return 1;
-        if (lb[0] == 'N' && !lb[1]) return 0;
+        if (lb[0] && !lb[1])
+            return lb[0] != 'N';
     }
 }
 

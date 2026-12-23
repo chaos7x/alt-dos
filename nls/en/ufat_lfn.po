@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat_lfn.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " verwaister langer Name (VFAT)"
+msgstr " orphaned long name (VFAT)"
+
+msgid " verwaiste lange Namen (VFAT)"
+msgstr " orphaned long names (VFAT)"
+
+msgid " entfernt.\n"
+msgstr " removed.\n"
+
+msgid " gefunden.\n"
+msgstr " found.\n"
+
+msgid " verwaister langer Name"
+msgstr " orphaned long name"
+
+msgid " verwaiste lange Namen"
+msgstr " orphaned long names"
+
+msgid " in EA DATA. SF entfernt.\n"
+msgstr " removed in EA DATA. SF.\n"
+
+msgid " in EA DATA. SF gefunden.\n"
+msgstr " found in EA DATA. SF.\n"

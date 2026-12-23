@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_cdplay.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\r\nGesamt "
+msgstr "\r\nTotal "

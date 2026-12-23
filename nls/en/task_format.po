@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_format.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Ungültige Größe - "
+msgstr "Invalid size - "
+
+msgid ""
+"Formatiert einen Datenträger.\r\n"
+"\r\n"
+"FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/F:Größe] [/FS:Dateisystem]\r\n"
+"\r\n"
+"  /V  Datenträgerbezeichnung      /Q  Schnellformatierung\r\n"
+"  /S  Systemdateien übertragen  /FS Dateisystem: FAT, FAT32, HPFS, EXT2, EXT3\r\n"
+"                                 (Vorgabe nach dem Partitionstyp aus FDISK)\r\n"
+"  /F  Diskettenformat: 360, 720, 1.2, 1.44, 2.88\r\n"
+msgstr ""
+"Formats a disk.\r\n"
+"\r\n"
+"FORMAT drive: [/V[:label]] [/Q] [/S] [/F:size] [/FS:file system]\r\n"
+"\r\n"
+"  /V  volume label                /Q  quick format\r\n"
+"  /S  copy system files         /FS file system: FAT, FAT32, HPFS, EXT2, EXT3\r\n"
+"                                 (default: by partition type from FDISK)\r\n"
+"  /F  diskette format: 360, 720, 1.2, 1.44, 2.88\r\n"
+
+msgid "Ungültiger Parameter - "
+msgstr "Invalid parameter - "
+
+msgid "Laufwerksangabe fehlt.\r\n"
+msgstr "Drive missing.\r\n"
+
+msgid "Das Startlaufwerk kann nicht formatiert werden.\r\n"
+msgstr "The startup drive cannot be formatted.\r\n"
+
+msgid "Ungültiges Laufwerk oder schreibgeschützt.\r\n"
+msgstr "Invalid drive or write-protected.\r\n"
+
+msgid "ext4 und andere ext-Varianten legt nur Linux an (mke2fs).\r\n"
+msgstr "ext4 and other ext variants need Linux (mke2fs).\r\n"
+
+msgid "Das Dateisystem "
+msgstr "File system "
+
+msgid " kann nicht angelegt werden ("
+msgstr " cannot be created ("
+
+msgid " fehlt).\r\n"
+msgstr " none).\r\n"
+
+msgid "Neue Diskette in Laufwerk "
+msgstr "Insert new diskette in "
+
+msgid ": einlegen\r\nund danach die EINGABETASTE drücken..."
+msgstr ":\r\nand press ENTER when ready..."
+
+msgid "ACHTUNG: ALLE DATEN AUF DEM LAUFWERK "
+msgstr "WARNING: ALL DATA ON DRIVE "
+
+msgid ": GEHEN VERLOREN!\r\nFormatierung durchführen (J/N)? "
+msgstr ": WILL BE LOST!\r\nProceed with format (Y/N)? "
+
+msgid "Schnellformatierung ...\r\n"
+msgstr "Quick format ...\r\n"
+
+msgid "Formatierung ...\r\n"
+msgstr "Formatting ...\r\n"
+
+msgid "Prüfprogramm kann nicht gestartet werden.\r\n"
+msgstr "Check program cannot be started.\r\n"
+
+msgid "SYS.EXE fehlt - System nicht übertragen.\r\n"
+msgstr "SYS.EXE missing - system not copied.\r\n"

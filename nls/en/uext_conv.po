@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/uext_conv.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schreibfehler."
+msgstr "Write error."
