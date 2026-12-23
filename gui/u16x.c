@@ -1145,7 +1145,7 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
 #define WH_MSGFILTER (-1)
 #define WH_SYSMSGFILTER 6
 static struct { short id; WORD task; DWORD proc; WORD h; } hk[NHK];
-static WORD hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
+WORD __far hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
 static WORD hk_seq = 0x6000;
 
 DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)

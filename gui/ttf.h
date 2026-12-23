@@ -22,6 +22,11 @@ int   tt_realize(int face, short lfh, BYTE bold);   /* Bit 0 fett, 1 kursiv nach
 const struct ttm FAR *tt_metrics(int rf);
 const BYTE FAR *tt_glyph(int rf, BYTE ch, const struct ttg FAR * FAR *g);
 WORD  tt_adv(int rf, BYTE ch);
+WORD  tt_sum(int rf, LPCSTR s, WORD n);         /* Summe der Vorschuebe  */
+/* Zeichentabelle (Eintrag TT_IX(ch), gueltig nur mit .ok), 0 = Raster-
+   schrift: nur ueber tt_glyph */
+const struct ttg FAR *tt_tab(int rf);
+#define TT_IX(ch) ((ch) < 32 ? 0 : (ch) - 32)
 extern WORD tt_rqwt;            /* lfWeight der Anfrage (Rasterschriften) */
 short tt_overhang(int rf);
 BYTE  tt_synth(int rf);         /* Raster: Bit 0 fett, 1 kursiv nachgebildet */      /* Rasterschrift: nachgebildeter Ueberhang */

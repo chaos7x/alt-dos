@@ -275,12 +275,14 @@ BOOL API IsSharedSelector(WORD s) { (void)s; return 0; }
 
 /* ---- grosse Bloecke (GlobalAlloc ueber 64 KB) ---------------------------- */
 #define NHUGE 32
-static WORD  hg_sel[NHUGE];
+static WORD  hg_sel[NHUGE], hg_n;
 static DWORD hg_size[NHUGE];
 
 static int hg_at(WORD h)
 {
     int i;
+    if (!hg_n)                          /* laeuft bei jedem GlobalFree    */
+        return -1;
     h = h | 7;
     for (i = 0; i < NHUGE; i++)
         if (hg_sel[i] && hg_sel[i] == h)
@@ -302,6 +304,7 @@ WORD g_huge(DWORD size)
     if (NK_FAILED(s))
         return 0;
     hg_sel[i] = s | 7;
+    hg_n++;
     hg_size[i] = size;
     return s;
 }
@@ -316,6 +319,7 @@ int g_hfree(WORD h)
     for (k = 0; k < n; k++)
         fapi_call(NK_FREESEG, hg_sel[i] + k * 8, 0, 0);
     hg_sel[i] = 0;
+    hg_n--;
     return 1;
 }
 DWORD g_hsize(WORD h)

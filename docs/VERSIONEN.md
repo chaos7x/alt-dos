@@ -1213,6 +1213,18 @@ Neu in 5.7:
 - **Schriftliste gemerkt** (23.12.2026, auf `main` B19): das erste
   Programm mit TrueType-Text sucht die Schriften nicht mehr jedes Mal neu;
   die Liste steht in `X:\DOS\SYSTEM\FONTS.LST` (darf gelöscht werden).
+- GUI, zweite Durchsicht nach Profil (23.12.2026, Einzelheiten auf main
+  `docs/OPTIMIERUNG.md` B20): kurze Runde der Hauptschleife, schräge
+  Linien und runde Formen, Text mit 256 Farben, Verschieben und Rollen,
+  `GlobalAlloc`. 86Box SCAT 286/25, 16 Farben: PeekMessage 1,71 -> 0,39 ms,
+  Linien 10,9 -> 1,5 ms, Ellipse 43 -> 17,5 ms, TrueType-Text 14,1 ->
+  10,3 ms, CALC 803 -> 557 ms; 256 Farben mit W32.SYS: Neuzeichnen 161 ->
+  100 ms, Rollen 83 -> 35 ms, CALC 1.009 -> 814 ms. Bilder alt gegen neu
+  punktgleich (QEMU 4/8/16 Bit, 86Box 16 und 256 Farben), RUNALL
+  unverändert.
+- Kernel `mem.c`: `kl_lo` merkt je Blockgröße unter 60 KB, wo frühestens
+  Platz ist – kleine Anforderungen suchen nicht mehr jedes Mal von vorn.
+  86Box SCAT, QEMU RUNALL.
   Sie gilt, wenn `[fonts]` in WIN.INI und `\DOS\FONTS` unverändert sind;
   `\DOS\SYSTEM`, `\DOS` und `\PSFONTS` vergleicht `tt_idle` (gui/ttf.c)
   danach im Leerlauf. 86Box SCAT 286/25, 256 Farben, erster WRITE-Start

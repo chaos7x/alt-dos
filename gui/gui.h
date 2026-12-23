@@ -73,6 +73,8 @@ long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */
 int srv_init(void);
 void srv_poll(void);
 void srv_idle(int ran);
+extern BYTE srv_act, mm_fake;           /* gsrv.c, user.c: kurze Runde    */
+DWORD API GetTickCount(void);
 int  srv_pending(void);
 int  px_waiting(int t);
 int  px_ready(int t);
@@ -171,6 +173,7 @@ void hook_getmsg(MSG FAR *m, BOOL rem);             /* WH_GETMESSAGE */
 BOOL hook_cbt(short code, WORD wp, DWORD lp);       /* WH_CBT allgemein */
 void hook_task_end(int t);                    /* Haken der Task weg */
 BOOL hook_msgf(MSG FAR *m, short code);             /* WH_(SYS)MSGFILTER */
+extern WORD __far hk_cwp, __far nip;                                /* u16x.c, oleip.c */
 extern BYTE __far hk_cwp_skip;                      /* DispatchMessage */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp);
 void ole_menu_cwp(HWND h, WORD m, WORD wp, DWORD lp);   /* oleip.c */

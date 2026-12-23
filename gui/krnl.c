@@ -793,18 +793,23 @@ void API FatalAppExit(WORD f, LPCSTR msg)
 static WORD gdisc[NDISC];
 /* mit GMEM_DISCARDABLE angelegt (GlobalFlags meldet 0100h) */
 static WORD gdable[NDISC];
+static BYTE gdable_n, gdisc_n;          /* so viele sind belegt           */
 static void dable_set(WORD h, int on)
 {
     int i, f = -1;
+    if (!on && !gdable_n)               /* laeuft bei jedem GlobalAlloc   */
+        return;
     for (i = 0; i < NDISC; i++) {
         if (gdable[i] == (h | 7)) {
-            if (!on) gdable[i] = 0;
+            if (!on) { gdable[i] = 0; gdable_n--; }
             return;
         }
         if (!gdable[i] && f < 0) f = i;
     }
-    if (on && f >= 0)
+    if (on && f >= 0) {
         gdable[f] = h | 7;
+        gdable_n++;
+    }
 }
 static int dable_at(WORD h)
 {
@@ -817,6 +822,8 @@ static int dable_at(WORD h)
 static int disc_at(WORD h)
 {
     int i;
+    if (!gdisc_n)
+        return -1;
     for (i = 0; i < NDISC; i++)
         if (gdisc[i] && gdisc[i] == (h | 7))
             return i;
@@ -826,12 +833,15 @@ static void disc_set(WORD h, int on)
 {
     int i = disc_at(h);
     if (!on) {
-        if (i >= 0)
+        if (i >= 0) {
             gdisc[i] = 0;
+            gdisc_n--;
+        }
     } else if (i < 0)
         for (i = 0; i < NDISC; i++)
             if (!gdisc[i]) {
                 gdisc[i] = h | 7;
+                gdisc_n++;
                 break;
             }
 }

@@ -1501,7 +1501,8 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w;
     int t = cur_task, o;
-    hook_cwp((HWND FAR *)&h, (WORD FAR *)&m, (WORD FAR *)&wp, (DWORD FAR *)&lp);
+    if (hk_cwp_skip || hk_cwp || nip)   /* laeuft bei jeder Nachricht    */
+        hook_cwp((HWND FAR *)&h, (WORD FAR *)&m, (WORD FAR *)&wp, (DWORD FAR *)&lp);
     if ((w = wptr(h)) == 0)
         return 0;
     /* eingebaute Fenster direkt - ausser ein Programm hat die Prozedur
@@ -1703,7 +1704,7 @@ int user_task_hung(int t)
         return 0;
     if (!(k->qh != k->qt || k->sent == 1 || paint_win(t)))
         return 0;
-    return GetTickCount() - k->poll > 5000UL;
+    return k->poll != 0xFFFFFFFFUL && GetTickCount() - k->poll > 5000UL;
 }
 
 int timer_due_peek(int t)
@@ -1713,8 +1714,8 @@ int timer_due_peek(int t)
     BYTE got = 0;
     for (i = 0; i < tm_hi; i++)
         if (tm[i].ms && tm[i].task == t) {
-            if (!got) {                 /* Uhr erst bei Bedarf (FAPI)     */
-                now = ticks();
+            if (!got) {                 /* Stand vom Anfang der Runde     */
+                now = tick32;
                 got = 1;
             }
             if ((long)(now - tm[i].due) >= 0)
@@ -1939,7 +1940,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
     if (t < 0)
         return 0;
     k = &wt[t];
-    k->poll = GetTickCount();           /* Task-Manager: lebt noch         */
+    k->poll = 0xFFFFFFFFUL;             /* Task-Manager: lebt noch - die Zeit
+                                   traegt die Hauptschleife ein (FAPI-Aufruf) */
     /* bekommt ein Task immer sofort Nachrichten, kaeme die Hauptschleife
        nie dran (Server der FX-Programme, Eingabe, andere Tasks - PROGMAN
        hungerte so Programme aus): nach 16 Nachrichten ohne Abgabe einmal
@@ -2471,7 +2473,7 @@ static void mod_sync(HWND h, WORD sh);
    Excel 5 holt sich so in der Leerlaufschleife (SetCapture,
    ReleaseCapture) eine Mausnachricht, in der Windows-Spur kommen sie an
    derselben Stelle; ohne sie blieb nach dem Schriftfeld die Sanduhr */
-static BYTE mm_fake;
+BYTE mm_fake;
 /* zweiter Klick ein Doppelklick? Wie Windows 3.1: innerhalb der
    Doppelklickzeit (Eintreffen, mev_t) und im Rechteck SM_CXDOUBLECLK x
    SM_CYDOUBLECLK (4 x 4) um den ersten */
