@@ -261,6 +261,10 @@ Starts Einzelwert. „vorher“ = main d619a872 (mit B21/B22), „jetzt“ = mit
 | Access: Pfeil nach unten | 4,5 | 23,3 | 11,6 |
 | Access: Pfeil nach rechts | 3,4 | 23,4 | 9,8 |
 
+1024×768×16 (Windows / vorher / jetzt): Word Bild ab 20,4 / 75,6 / 61,8,
+Tippen 2,0 / 21,6 / 14,1; PowerPoint Folie vor 25,0 / 133,0 / 58,1; Access
+Pfeil nach rechts 2,1 / 28,8 / 16,5.
+
 Starten und Öffnen: Word startet langsamer, sonst ist alles schneller als
 unter Windows. Der Rest beim Zeichnen hat keinen einzelnen Grund mehr:
 
