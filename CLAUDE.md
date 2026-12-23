@@ -1236,11 +1236,14 @@ MODE, CTTY, `gui/u16x.c` `NCOMM` 9, `DRV_VERSION` 0101h. `USBSER.SYS`
 (386-Code) nur zusammen mit der USB-DDI; dort auch die schnellen Plätze
 (`NFAST`) und das Rounding-Bit der Daueraufträge in OHCI.SYS mitnehmen.
 (151) Mehrsprachige Programme (`SET LANG=EN`, main b2e5440d, c0191e67,
-0cfc1517, 23.12.2026, `docs/MEHRSPRACHIG.md` dort): `kernel/nls.c`
+0cfc1517, f1220a93, d38a868a, 60ca92bb, 23.12.2026,
+`docs/MEHRSPRACHIG.md` dort): `kernel/nls.c`
 (16-Bit-Code, in `load_image` vor dem Verteilen des Abbilds),
 `tools/nls.py`, `nls/en/*.po`, `mkfx.py`/`mkfx.c` `--lang`,
 Ressource `FXR_LANG`, `FX_LOADMAX` (Symbole dürfen hinter 65.280 Byte
-liegen), Sprachfrage in SETUP. Braucht je Programm 10–20 % mehr
+liegen), Sprachfrage in SETUP; GUI.EXE (`nls_ne` in neload.c), Kernel
+(`nls_ktab` in cfgboot.c, `boot_lang` in preload.c), Treiber
+(`nls.py drv`, `drv_*.po`). Braucht je Programm 10–20 % mehr
 Diskettenplatz (main hat dafür Diskette 6). Ob 5.7 es bekommt, ist noch
 nicht entschieden; Quelltext übernehmen geht auch ohne die .po-Dateien.
 (152) erledigt 23.12.2026 – Systemsteuerung Stufe 2 (main 68c271eb und
