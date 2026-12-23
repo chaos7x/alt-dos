@@ -5076,6 +5076,13 @@ kein Fenster aktiv (Titelleiste grau, Tasten gingen ins Leere). Jetzt
 wie Windows (`sw_nored` Bit 1, R_MSG „USER.Expose.SwpHide.*“, Soll aus
 Windows 3.11). Geprüft in QEMU (RUNALL, NWIND.MDB) und 86Box P3B-F.
 
+Word 6 nahm nach „Tips und Tricks“ keine Taste mehr an (23.12.2026): Es
+ruft SetFocus auf den noch unsichtbaren Dialog und zeigt ihn erst danach
+mit SWP_NOACTIVATE. SetFocus auf ein unsichtbares Hauptfenster selbst
+macht es jetzt aktiv (auf seine Kinder weiter nicht, R_DLG); schließt der
+Dialog, bekommt Word dadurch WM_ACTIVATE und setzt den Fokus zurück.
+Geprüft in QEMU mit Word 6 und RUNALL, nicht gegen Windows gemessen.
+
 Zweiter Nachtrag 18.12.2026 (Video des Nutzers, 86Box, Build 2005,
 Formular „Artikel und Lieferanten“): das Feld blieb trotzdem leer, kurz
 fehlten auch alle Texte. Ursache: der Klick in die offene Liste machte
