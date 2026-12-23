@@ -404,19 +404,21 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 
     switch (a1) {
     case NPIPE_MAKE:                    /* a2 = Name, a3 = NP_*           */
-        if (ipc_name(usel, a2, np_name, np_pre, 6))
-            return FAPI_ERROR;
-        if (!np_sel) {
-            np_sel = kseg_alloc(NNP * sizeof(struct knp));
-            if (!np_sel)
+        /* kseg_tab kann schlafen: danach neu suchen, Name zuletzt        */
+        if (!kseg_tab(&np_sel, NNP * sizeof(struct knp)))
+            return FAPI_ERR_FULL;
+        for (;;) {
+            for (i = 0; i < NNP && P(i)->used; i++)
+                ;
+            if (i == NNP)
+                return FAPI_ERR_FULL;
+            if (np_bs[i])
+                break;                  /* (A4: nicht alle 32 KB vorweg) */
+            if (!kseg_tab(&np_bs[i], 2 * NPBUF))
                 return FAPI_ERR_FULL;
         }
-        for (i = 0; i < NNP && P(i)->used; i++)
-            ;
-        if (i == NNP)
-            return FAPI_ERR_FULL;
-        if (!np_bs[i] && !(np_bs[i] = kseg_alloc(2 * NPBUF)))
-            return FAPI_ERR_FULL;       /* (A4: nicht alle 32 KB vorweg) */
+        if (ipc_name(usel, a2, np_name, np_pre, 6))
+            return FAPI_ERROR;
         p = P(i);
         r = kf_np_new((unsigned)i, 0);
         if (r == 0xFFFF)

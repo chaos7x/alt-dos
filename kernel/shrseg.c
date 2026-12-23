@@ -37,6 +37,33 @@ struct kshr {
     char          name[FAPI_PATHLEN];   /* "" = ohne Namen (nur GIVE)     */
 };
 
+unsigned __far kf_mem_get(unsigned n);                          /* kernel.c */
+unsigned __far kf_seg_free(int t, unsigned sel);
+void __far kf_klock_enter(void);
+void __far kf_klock_leave(void);
+
+/* Tabelle des Kernels fuer einen FAPI-Aufruf beim ersten Bedarf anlegen
+   (genullt), Selektor nach *slot -> Selektor, 0 = nichts frei. kseg_alloc
+   allein schafft keinen Platz: bei vollem Speicher bekam das erste
+   Programm mit gemeinsamem Segment keine Tabelle und endete ohne Fenster
+   und ohne Meldung (NOTEPAD auf main, 23.12.2026). Kann schlafen: nur aus
+   Aufrufen, und was der Aufrufer vorher in statischen Puffern oder
+   Tabellen gefunden hat, gilt danach nicht mehr */
+unsigned __far kseg_tab(unsigned *slot, unsigned long bytes)
+{
+    unsigned p, n = (unsigned)((bytes + MEM_UNIT - 1) >> 8);
+    if (*slot || (*slot = kseg_alloc(bytes)) != 0)
+        return *slot;
+    kf_klock_enter();
+    if ((p = kf_mem_get(n)) != 0) {
+        mem_free(p, n);
+        if (!*slot)                     /* derweil von einem anderen?    */
+            *slot = kseg_alloc(bytes);
+    }
+    kf_klock_leave();
+    return *slot;
+}
+
 static unsigned shr_sel;                /* Tabelle, 0 = noch keine        */
 static char sh_name[FAPI_PATHLEN];
 
@@ -143,27 +170,30 @@ unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 
     switch (a1) {
     case SHRSEG_ALLOC:                  /* a2 = Groesse, a3 = Name oder 0 */
-        sh_name[0] = 0;
-        if (a3) {
-            if (ipc_name(usel, a3, sh_name, pre, 10))
-                return FAPI_ERROR;
-            if (by_name(sh_name) >= 0)
-                return FAPI_ERR_EXIST;
-        }
-        if (!shr_sel) {
-            shr_sel = kseg_alloc((unsigned long)NSHR * sizeof(struct kshr));
-            if (!shr_sel)
-                return FAPI_ERR_FULL;
-            zero_seg(shr_sel, NSHR * sizeof(struct kshr) / 2);
-        }
-        for (i = 0; i < NSHR && S(i)->used; i++)
-            ;
-        if (i == NSHR)
+        /* erst der Speicher (kann auslagern, also schlafen), dann Name
+           und Platz: sonst bekamen zwei Programme denselben Platz */
+        if (!kseg_tab(&shr_sel, (unsigned long)NSHR * sizeof(struct kshr)))
             return FAPI_ERR_FULL;
         sel = kf_seg_alloc(current, a2);
         if (sel == FAPI_ERROR)
             return FAPI_ERR_FULL;
-        k = S(i);                       /* ab hier kein Schlafpunkt mehr  */
+        sh_name[0] = 0;                 /* ab hier kein Schlafpunkt mehr  */
+        j = 0;
+        if (a3) {
+            if (ipc_name(usel, a3, sh_name, pre, 10))
+                j = FAPI_ERROR;
+            else if (by_name(sh_name) >= 0)
+                j = FAPI_ERR_EXIST;
+        }
+        for (i = 0; i < NSHR && S(i)->used; i++)
+            ;
+        if (!j && i == NSHR)
+            j = FAPI_ERR_FULL;
+        if (j) {
+            kf_seg_free(current, sel);
+            return j;
+        }
+        k = S(i);
         LDT(current, sel >> 3)->rsv |= D_ALIAS;
         k->used = 1;
         k->refs = 1;

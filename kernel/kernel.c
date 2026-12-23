@@ -6985,6 +6985,8 @@ unsigned __far kf_sig_waiting(void)
 unsigned __far kf_seg_alloc(int t, unsigned size) { return seg_alloc(t, size); }
 /* NE-Lader (neload.c, KTEXT3) */
 unsigned __far kf_mem_get(unsigned n) { return mem_get(n); }
+void __far kf_klock_enter(void) { klock_enter(); }     /* kseg_tab        */
+void __far kf_klock_leave(void) { klock_leave(); }
 unsigned __far kf_mem_get_hi(unsigned n)    /* Code (neload.c)           */
 {
     unsigned u = mem_alloc_hi(n);

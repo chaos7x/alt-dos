@@ -73,6 +73,7 @@ void srv_init(void);
 void srv_poll(void);
 void srv_idle(int ran);
 int  srv_pending(void);
+extern BYTE nm_note;                    /* FX-Programm abgewiesen: Meldung */
 int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);
