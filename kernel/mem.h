@@ -9,6 +9,7 @@
 
 void     mem_init(unsigned low, unsigned conv_kb, unsigned ext_kb); /* low: erste freie Einheit hinter dem Kernel */
 unsigned mem_alloc(unsigned units);             /* -> erste Einheit, 0 = Fehler */
+unsigned mem_alloc_hi(unsigned units);          /* ebenso, moeglichst ueber 1 MB */
 void     mem_free(unsigned start, unsigned units);
 void     mem_reserve(unsigned from, unsigned to);  /* [from, to) belegen */
 int      mem_is_free(unsigned from, unsigned to);  /* [from, to) ganz frei */

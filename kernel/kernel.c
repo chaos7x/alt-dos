@@ -422,7 +422,7 @@ unsigned kseg_dma(unsigned bytes, unsigned long *lin)
 
     for (i = 0; i < NKSEG && gdt[KSEG_IDX(i)].access; i++)
         ;
-    if (i == NKSEG || !(u = mem_alloc(2 * n)))
+    if (i == NKSEG || !(u = mem_alloc_hi(2 * n)))
         return 0;
     a = (unsigned long)u << 8;
     s = u;
@@ -7090,6 +7090,11 @@ unsigned __far kf_sig_waiting(void)
 unsigned __far kf_seg_alloc(int t, unsigned size) { return seg_alloc(t, size); }
 /* NE-Lader (neload.c, KTEXT3) */
 unsigned __far kf_mem_get(unsigned n) { return mem_get(n); }
+unsigned __far kf_mem_get_hi(unsigned n)    /* Code (neload.c)           */
+{
+    unsigned u = mem_alloc_hi(n);
+    return u ? u : mem_get(n);
+}
 unsigned __far kf_seg_free(int t, unsigned sel) { return seg_free(t, sel); }
 void __far kf_klog(unsigned sel, unsigned off, unsigned n) { klog(sel, off, n); }
 int __far kf_user_str(unsigned sel, unsigned off, char *buf, int max) { return user_str(sel, off, buf, max); }

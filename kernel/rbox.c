@@ -149,6 +149,9 @@ extern unsigned long cp_fontlin;        /* lineare Adresse darin      */
 void __far kf_blk_flush(void);
 unsigned __far shr_at(unsigned i, unsigned *units);   /* shrseg.c */
 void __far shr_moved(unsigned i, unsigned pg);
+unsigned __far ne_at(unsigned i, unsigned *units);    /* neload.c */
+void __far ne_moved(unsigned i, unsigned pg);
+#define RV_NNE  (6 * 32 + 1)            /* neload.c NE_NBLK + 1          */
 #define NBYTES ((SLINES_MAX - 2) * SCOLS * 2)    /* wie vio.c */
 static unsigned char rv_took[(640U * 4 - RB_LO + 7) / 8];
 #define RV_BIT(u)   rv_took[((u) - RB_LO) >> 3]
@@ -167,9 +170,18 @@ static void rv_take(unsigned hi)            /* freie Einheiten festhalten */
 /* Block s mit k Einheiten umziehen, in Stuecken zu 32 KB: die Grafik-
    sicherung der GUI hat 259 (256 Farben) bzw. 603 Einheiten, k * MEM_UNIT
    lief ueber 64 KB - auf dem 286 #GP, in QEMU still falsch kopiert */
-static unsigned rv_move(unsigned s, unsigned k)
+static unsigned rv_move(unsigned s, unsigned k, int code)
 {
-    unsigned nu = mem_alloc(k), o, n;
+    unsigned nu = 0, o, n;
+    if (code && k >= 128 && (n = mem_alloc(k + 15)) != 0) {
+        nu = (n + 15) & ~15u;           /* 4-KB-Grenze wie mem_get_code  */
+        if (nu > n)
+            mem_free(n, nu - n);
+        if (nu < n + 15)
+            mem_free(nu + k, n + 15 - nu);
+    }
+    if (!nu)
+        nu = mem_alloc(k);
     if (!nu) {
         if (k > rv_short)
             rv_short = k;
@@ -225,7 +237,7 @@ static unsigned rv_buf(unsigned s, unsigned k, unsigned hi)
     if (!s || s >= hi || s + k <= RB_LO)
         return s;
     f = irq_off();
-    if ((nu = rv_move(s, k)) != 0) {
+    if ((nu = rv_move(s, k, 0)) != 0) {
         rv_alias(s, k, nu);
         mem_free(s, k);
         s = nu;
@@ -238,12 +250,15 @@ static unsigned rv_buf(unsigned s, unsigned k, unsigned hi)
 static void rv_pass(unsigned hi)            /* ein Durchgang             */
 {
     unsigned i, k, s, nu;
-    int t, j;
+    int t, j, code;
     struct desc __far *d;
 
     for (j = 0; j < 32; j++)                /* gemeinsame Segmente (D_ALIAS) */
         if ((s = shr_at(j, &k)) != 0 && (nu = rv_buf(s, k, hi)) != s)
             shr_moved(j, nu);
+    for (j = 0; j < RV_NNE; j++)            /* DLLs                      */
+        if ((s = ne_at(j, &k)) != 0 && (nu = rv_buf(s, k, hi)) != s)
+            ne_moved(j, nu);
     for (j = 0; j < NTASK; j++) {
         if (!ses[j].used)
             continue;
@@ -273,7 +288,7 @@ static void rv_pass(unsigned hi)            /* ein Durchgang             */
             continue;                       /* unten, laedt der Ruecksprung */
         s = task[t].code_unit;              /* Code (auch geteilt)       */
         if (s && s < hi && s + task[t].code_cnt > RB_LO &&
-            (nu = rv_move(s, task[t].code_cnt)) != 0) {
+            (nu = rv_move(s, task[t].code_cnt, 1)) != 0) {
             for (j = 0; j < NTASK; j++)
                 if (task[j].state != T_FREE && task[j].code_unit == s) {
                     task[j].code_unit = nu;
@@ -284,15 +299,20 @@ static void rv_pass(unsigned hi)            /* ein Durchgang             */
         }
         for (i = 1; i < NLDT; i++) {
             d = LDT(t, i);
-            if (!(d->access & 0x80) || (d->access & 0x18) != 0x10 ||
-                (d->rsv & D_ALIAS) || (!task[t].img_unit && i == 1))
+            /* Code von NE-Programmen (GUI.EXE, Win16) zieht ebenso um:
+               CS laedt der Ruecksprung neu. Mit P = 0 (SEG_ABSENT) behaelt
+               er seinen Speicher, ausgelagerte Daten haben keinen */
+            code = (d->access & 0x18) == 0x18;
+            if ((!(d->access & 0x80) && !code) || !(d->access & 0x10) ||
+                (code && i == 1) ||
+                (d->rsv & D_ALIAS) || (!task[t].img_unit && i == 1 && !code))
                 continue;
             if (i == 1 && !task[t].code_unit && !task[t].code_gone &&
                 (LDT(t, 0)->access & 0x80))
                 continue;                   /* Version 1: Code im Block  */
             s = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
             k = i == 1 ? task[t].img_cnt : (d->limit >> 8) + 1;
-            if (s >= hi || s + k <= RB_LO || !(nu = rv_move(s, k)))
+            if (s >= hi || s + k <= RB_LO || !(nu = rv_move(s, k, code)))
                 continue;
             rv_base(d, nu);
             rv_alias(s, k, nu);             /* Win16: Alias-Selektoren   */
@@ -331,6 +351,54 @@ static void rb_vacate(unsigned hi)
             mem_free(u, 1);
 }
 
+/* Was unten liegen blieb, ins Protokoll (DMESG): erste Einheit, Anzahl,
+   dann der Deskriptor darueber - G = GDT-Eintrag, Lnn = LDT des Tasks */
+static void rv_hex(char *p, unsigned v)
+{
+    int i;
+    for (i = 3; i >= 0; i--, v >>= 4)
+        p[i] = "0123456789ABCDEF"[v & 15];
+}
+
+static void rv_report(unsigned hi)
+{
+    static char l[] = "RBOX: fest 0000 0000 L00 0000 Zugriff 00\n";
+    unsigned u, n, i, b, lines = 0;
+    int t;
+    struct desc __far *d;
+
+    for (u = RB_LO; u < hi && lines < 24; u += n) {
+        n = 1;
+        if (mem_is_free(u, u + 1))
+            continue;
+        while (u + n < hi && !mem_is_free(u + n, u + n + 1))
+            n++;
+        rv_hex(l + 11, u);
+        rv_hex(l + 16, n);
+        for (t = -1; t < NTASK; t++) {
+            if (t >= 0 && task[t].state == T_FREE)
+                continue;
+            for (i = t < 0 ? 1 : 0; i < (t < 0 ? NGDT : NLDT); i++) {
+                d = t < 0 ? (struct desc __far *)&gdt[i] : LDT(t, i);
+                b = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
+                if (!(d->access & 0x80) || b < u || b >= u + n || lines >= 24)
+                    continue;
+                l[21] = t < 0 ? 'G' : 'L';
+                l[22] = (char)('0' + (t < 0 ? 0 : t / 10));
+                l[23] = (char)('0' + (t < 0 ? 0 : t % 10));
+                rv_hex(l + 25, i);
+                l[38] = "0123456789ABCDEF"[d->access >> 4];
+                l[39] = "0123456789ABCDEF"[d->access & 15];
+                kf_klog(KDATA, (unsigned)l, sizeof(l) - 1);
+                lines++;
+            }
+        }
+        l[21] = '-';
+        kf_klog(KDATA, (unsigned)l, sizeof(l) - 1);
+        lines++;
+    }
+}
+
 /* gemeinsamer Teil: Speicher belegen, Stummel und Zustandsblock, IVT und
    BIOS-Daten sichern */
 static unsigned rb_common(void)
@@ -347,8 +415,10 @@ static unsigned rb_common(void)
     if (!rb_hold) {                         /* PROTECTONLY=NO: schon da  */
         if (!mem_is_free(RB_LO, hi))
             rb_vacate(hi);
-        if (!mem_is_free(RB_LO, hi))
+        if (!mem_is_free(RB_LO, hi)) {
+            rv_report(hi);
             return rv_short ? FAPI_ERR_FULL : FAPI_ERR_INUSE;
+        }
         mem_reserve(RB_LO, hi);
         rb_hold = rb_perm;                  /* wie OS/2 1.x: bleibt fest */
     }
