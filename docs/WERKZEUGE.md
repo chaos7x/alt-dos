@@ -826,3 +826,41 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   sonst X:\DOS\TASKMAN.EXE vom Startlaufwerk in neuer Sitzung. In QEMU
   mit HANG.COM (`CLI; JMP $` in der Box vorn) geprüft: Taste, Box
   beendet, CMD macht weiter. Vom Nutzer auf dem P3B-F bestätigt.
+
+## CFDISK (6.7, 23.12.2026)
+
+Wunsch des Nutzers: ein Partitionsprogramm nach Art von cfdisk, alles auf
+einer Seite. Nur die Bedienung ist nachgebildet, der Code ist eigen
+(`apps/task_cfdisk.c`, `CFDISK.EXE` in `\DOS`). FDISK bleibt, weil es
+sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
+
+- **Gemeinsame Logik** `apps/partlib.c`/`partlib.h`: MBR und EBR-Kette
+  lesen und schreiben, freie Lücken, Typen, Startcode, Buchstaben. FDISK
+  und CFDISK linken sie; neue Regeln für Partitionen nur dort. Einträge,
+  die sich nicht ändern, behalten ihre CHS-Werte und ihren EBR (vorher
+  schrieb FDISK die ganze Kette neu) – wichtig für Platten von Linux mit
+  1-MB-Ausrichtung. Ist die Kette länger als `MAXLOG` (24), wird die
+  Platte nie geschrieben.
+- **Ablauf:** Änderungen stehen nur im Speicher. „Schreiben“ sperrt die
+  Platte (`DosOpenDisk`), vergleicht eine Prüfsumme der Tabelle (hat ein
+  anderes Programm sie geändert, bricht es ab), schreibt erst die EBRs,
+  dann den MBR, leert die Signaturen neuer ext-Partitionen und ruft
+  `DosRescanDisk`.
+- **Neu einlesen im Kernel** (`part_rescan`, `kernel/blkmnt.c`): erst nur
+  vergleichen, welche Laufwerke es noch gibt (Startsektor, Größe, Typ);
+  wird ein wegfallendes benutzt (offene Datei, aktuelles Laufwerk, SUBST,
+  JOIN), ändert sich nichts und es kommt `FAPI_ERR_INUSE`. Sonst fallen
+  die alten weg und neue füllen die Lücken ab C:. Beim nächsten Start
+  werden die Buchstaben wie immer in Plattenreihenfolge vergeben, sie
+  können dann also anders lauten. `DosOpenDisk` mit Sperre meldet die
+  Laufwerke jetzt vorher sauber ab (Sauber-Kennung), damit nach dem
+  Ändern niemand mehr in eine alte Partition schreibt.
+- **Prüfung** (QEMU, nur Plattenabbilder; reine Logik): leere Platte mit
+  FAT32, HPFS und ext2, sofort formatiert und beschrieben (`fsck.fat`,
+  `hpfsck`, `e2fsck` sauber); Linux-Aufteilung ergänzt und gelöscht
+  (`sfdisk -d`); GPT und 28 logische Laufwerke nur ansehen; benutztes
+  Laufwerk gelöscht -> Neustart; JOIN; Start von Diskette, logisches
+  Laufwerk aktiv, `FORMAT /S`, Start davon; 50 Zeilen, Maus, `LANG=EN`.
+  FDISK alt gegen neu mit gleichen Tasten: Bilder und Abbilder gleich,
+  beim Löschen auf der Linux-Platte unterscheiden sich nur die jetzt
+  erhaltenen EBRs.

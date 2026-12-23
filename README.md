@@ -69,7 +69,8 @@ Darüber hinaus:
   CONFIG.SYS erscheinen dann in ihr.
 - **Werkzeuge**: über hundert Befehle – von den bekannten DOS-Befehlen über
   Packprogramme (ZIP, 7z, ARJ, LHA …) bis zu Linux-artigen Helfern
-  (`GREP`, `LESS`, `TOP` …).
+  (`GREP`, `LESS`, `TOP` …). Ab 6.7 teilt `CFDISK` Festplatten übersichtlich
+  auf einer Seite auf, meist ohne Neustart.
 
 Die vollständige, technische Liste steht in
 [docs/FUNKTIONEN.md](docs/FUNKTIONEN.md).

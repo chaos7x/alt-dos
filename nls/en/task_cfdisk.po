@@ -1,0 +1,435 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_cfdisk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  Neu   "
+msgstr "  New   "
+
+msgid "Löschen "
+msgstr " Delete "
+
+msgid " Aktiv  "
+msgstr " Active "
+
+msgid "  Typ   "
+msgstr "  Type  "
+
+msgid "Schreiben"
+msgstr "  Write  "
+
+msgid " Hilfe  "
+msgstr "  Help  "
+
+msgid "  Ende  "
+msgstr "  Quit  "
+
+msgid "NLATSHE"
+msgstr "NDATWHQ"
+
+msgid "Neue Partition im freien Platz anlegen"
+msgstr "Create new partition in free space"
+
+msgid "Partition aus der Tabelle nehmen"
+msgstr "Remove partition from the table"
+
+msgid "Von dieser Partition starten (oder nicht mehr)"
+msgstr "Boot from this partition (or no longer)"
+
+msgid "Partitionstyp ändern (die Daten bleiben, wie sie sind)"
+msgstr "Change partition type (the data stays as it is)"
+
+msgid "Alle Änderungen auf die Festplatten schreiben"
+msgstr "Write all changes to the fixed disks"
+
+msgid "Hilfe anzeigen"
+msgstr "Show help"
+
+msgid "Programm beenden, ohne zu schreiben"
+msgstr "Quit the program without writing"
+
+msgid "FAT16 bis 32 MB"
+msgstr "FAT16 to 32 MB"
+
+msgid "FAT16 (LBA)"
+msgstr "FAT16 (LBA)"
+
+msgid "FAT32 (LBA)"
+msgstr "FAT32 (LBA)"
+
+msgid "Linux"
+msgstr "Linux"
+
+msgid "Linux Swap"
+msgstr "Linux Swap"
+
+msgid "Erweitert"
+msgstr "Extended"
+
+msgid "Erweitert (LBA)"
+msgstr "Extended (LBA)"
+
+msgid "Linux erweitert"
+msgstr "Linux extended"
+
+msgid "OS/2 Bootmanager"
+msgstr "OS/2 Boot Mgr"
+
+msgid "Diagnose"
+msgstr "Diagnose"
+
+msgid "Unix"
+msgstr "Unix"
+
+msgid "NetWare"
+msgstr "NetWare"
+
+msgid "OpenBSD"
+msgstr "OpenBSD"
+
+msgid "Solaris Start"
+msgstr "Solaris boot"
+
+msgid "Solaris"
+msgstr "Solaris"
+
+msgid "GPT-Schutz"
+msgstr "GPT guard"
+
+msgid "Unbekannt"
+msgstr "Unknown"
+
+msgid "ext4"
+msgstr "ext4"
+
+msgid "ext3"
+msgstr "ext3"
+
+msgid "ext2"
+msgstr "ext2"
+
+msgid ","
+msgstr "."
+
+msgid "Festplatte "
+msgstr "Disk "
+
+msgid "nicht lesbar"
+msgstr "not readable"
+
+msgid "GPT, nur ansehen"
+msgstr "GPT, view only"
+
+msgid "zu viele Laufwerke, nur ansehen"
+msgstr "too many drives, view only"
+
+msgid "(geändert)"
+msgstr "(changed)"
+
+msgid "Freier Platz"
+msgstr "Free space"
+
+msgid " Sektoren ("
+msgstr " sectors ("
+
+msgid "Größe"
+msgstr "Size"
+
+msgid " Zylinder, "
+msgstr " cyl., "
+
+msgid " Köpfe, "
+msgstr "heads, "
+
+msgid " Sektoren je Spur"
+msgstr " sect. per track"
+
+msgid "Aufteilung"
+msgstr "Geometry"
+
+msgid "Treiber"
+msgstr "Driver"
+
+msgid "Platten mit GPT kann AT-DOS nicht bearbeiten."
+msgstr "AT-DOS cannot edit disks with GPT."
+
+msgid "Der Startcode wird beim Schreiben erneuert."
+msgstr "The boot code is replaced on writing."
+
+msgid " Sektoren"
+msgstr " sectors"
+
+msgid "in der erweiterten Partition, für logische Laufwerke"
+msgstr "in the extended partition, for logical drives"
+
+msgid "logisches Laufwerk"
+msgstr "logical drive"
+
+msgid "enthält die logischen Laufwerke"
+msgstr "holds the logical drives"
+
+msgid "primäre Partition"
+msgstr "primary partition"
+
+msgid ", aktiv"
+msgstr ", boot"
+
+msgid "Partitionstyp"
+msgstr "Type"
+
+msgid "noch keins"
+msgstr "none yet"
+
+msgid "unbekannt oder nicht formatiert"
+msgstr "unknown or not formatted"
+
+msgid ", Bezeichnung "
+msgstr ", label "
+
+msgid ", Nummer "
+msgstr ", no. "
+
+msgid "Dateisystem"
+msgstr "File system"
+
+msgid "neu, noch nicht geschrieben"
+msgstr "new, not yet written"
+
+msgid "keiner"
+msgstr "none"
+
+msgid "Einhängepunkt"
+msgstr "Mount point"
+
+msgid " von "
+msgstr " of "
+
+msgid "Frei"
+msgstr "Free"
+
+msgid " - Partitionen der Festplatten"
+msgstr " - Fixed Disk Partitions"
+
+msgid "Anfang"
+msgstr " Start"
+
+msgid "Ende"
+msgstr " End"
+
+msgid "Typ"
+msgstr "Typ"
+
+msgid "Laufwerk"
+msgstr "Drive"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Weiter mit EINGABE"
+msgstr "ENTER to continue"
+
+msgid "Nein"
+msgstr "No"
+
+msgid " Ja "
+msgstr "Yes"
+
+msgid "Auf dieser Festplatte sind Dateien offen, zum Beispiel die"
+msgstr "Files are open on this disk, for example the swap"
+
+msgid "Auslagerungsdatei. Sie läßt sich deshalb nur ansehen;"
+msgstr "file. It can therefore only be viewed;"
+
+msgid "zum Ändern von der Setup-Diskette oder Setup-CD starten."
+msgstr "to change it, boot from the setup disk or setup CD."
+
+msgid "Die Festplatte ist nicht lesbar."
+msgstr "The disk is not readable."
+
+msgid "FAT    bis 2 GB, auch für MS-DOS und Windows"
+msgstr "FAT    up to 2 GB, also MS-DOS and Windows"
+
+msgid "FAT32  große Partitionen, ab Windows 95 OSR2"
+msgstr "FAT32  large partitions, Windows 95 OSR2+"
+
+msgid "HPFS   lange Namen, wie OS/2"
+msgstr "HPFS   long names, like OS/2"
+
+msgid "ext2   Linux (ext2 oder ext3)"
+msgstr "ext2   Linux (ext2 or ext3)"
+
+msgid "Primäre Partition"
+msgstr "Primary partition"
+
+msgid "Logisches Laufwerk"
+msgstr "Logical drive"
+
+msgid "Alle vier Plätze der Partitionstabelle sind belegt."
+msgstr "All four entries of the partition table are used."
+
+msgid "Weitere Laufwerke gehen nur in einer erweiterten Partition."
+msgstr "More drives need an extended partition."
+
+msgid "Mehr logische Laufwerke sind nicht möglich."
+msgstr "No more logical drives are possible."
+
+msgid " Art der Partition "
+msgstr " Partition kind "
+
+msgid " Dateisystem "
+msgstr " File system "
+
+msgid " Größe "
+msgstr " Size "
+
+msgid "MByte, GByte (z. B. 2G) oder Prozent (z. B. 50%)"
+msgstr "MBytes, GBytes (e.g. 2G) or percent (e.g. 50%)"
+
+msgid "Größe:"
+msgstr "Size:"
+
+msgid "Diese Größe ist nicht möglich."
+msgstr "This size is not possible."
+
+msgid "Die erweiterte Partition mit allen logischen Laufwerken löschen?"
+msgstr "Delete the extended partition with all logical drives?"
+
+msgid "Von diesem Laufwerk kann AT-DOS nicht starten."
+msgstr "AT-DOS cannot boot from this drive."
+
+msgid "Logische Laufwerke startet nur der Startcode von AT-DOS."
+msgstr "Only the AT-DOS boot code boots logical drives."
+
+msgid "Den Startcode der Festplatte beim Schreiben ersetzen?"
+msgstr "Replace the boot code of the disk on writing?"
+
+msgid "Andere Nummer"
+msgstr "Other number"
+
+msgid " Partitionstyp "
+msgstr " Type "
+
+msgid "Nummer (hexadezimal):"
+msgstr "Number (hexadecimal):"
+
+msgid "Diese Nummer ist nicht möglich."
+msgstr "This number is not possible."
+
+msgid "Darauf sind inzwischen Dateien offen."
+msgstr "Files have been opened on it."
+
+msgid "Ein anderes Programm hat die Tabelle geändert."
+msgstr "Another program has changed the table."
+
+msgid "Fehler beim Schreiben."
+msgstr "Error while writing."
+
+msgid "Es gibt nichts zu schreiben."
+msgstr "There is nothing to write."
+
+msgid " Schreiben "
+msgstr " Write "
+
+msgid "Geschrieben werden Festplatte "
+msgstr "Writing to disks "
+
+msgid "Geschrieben wird Festplatte "
+msgstr "Writing to disk "
+
+msgid "Daten in gelöschten und geänderten Partitionen gehen verloren."
+msgstr "Data in deleted and changed partitions will be lost."
+
+msgid "Achtung: Auf Festplatte 1 ist keine Partition aktiv."
+msgstr "Warning: no partition is active on disk 1."
+
+msgid "Zum Schreiben "
+msgstr "To write type "
+
+msgid "JA\000"
+msgstr "YES"
+
+msgid " eingeben:"
+msgstr ":"
+
+msgid " nicht geschrieben:"
+msgstr " not written:"
+
+msgid "Geschrieben. Die Änderungen gelten erst nach einem Neustart,"
+msgstr "Written. The changes take effect after a restart,"
+
+msgid "weil ein geändertes Laufwerk noch benutzt wird. Er folgt beim"
+msgstr "because a changed drive is still in use. It follows"
+
+msgid "Beenden dieses Programms."
+msgstr "when you quit."
+
+msgid "Geschrieben. Die neue Aufteilung gilt sofort."
+msgstr "Written. The new layout is in effect now."
+
+msgid "Neue Partitionen jetzt mit FORMAT formatieren."
+msgstr "Format new partitions with FORMAT now."
+
+msgid " Hilfe "
+msgstr " Help "
+
+msgid "Oben stehen alle Festplatten mit ihren Partitionen und dem"
+msgstr "The list shows all disks with their partitions and"
+
+msgid "freien Platz, darunter die Einzelheiten zur gewählten Zeile."
+msgstr "free space, the box below details of the selected line."
+
+msgid "Pfeil auf/ab     Zeile wählen"
+msgstr "Up/Down          select line"
+
+msgid "Pfeil links/re.  Befehl wählen, EINGABE führt ihn aus"
+msgstr "Left/Right       select command, ENTER runs it"
+
+msgid "Buchstabe        Befehl sofort ausführen:"
+msgstr "Letter           run command at once:"
+
+msgid "  N Neu   L Löschen   A Aktiv   T Typ   S Schreiben   E Ende"
+msgstr "  N New   D Delete   A Active   T Type   W Write   Q Quit"
+
+msgid "Bis zum Schreiben ändert sich auf den Festplatten nichts. Danach"
+msgstr "Nothing changes on the disks until you write. After that,"
+
+msgid "bekommen neue Partitionen einen Laufwerksbuchstaben und müssen"
+msgstr "new partitions get a drive letter and must be"
+
+msgid "mit FORMAT formatiert werden. Unveränderte Partitionen behalten"
+msgstr "formatted with FORMAT. Unchanged partitions keep"
+
+msgid "ihre Daten."
+msgstr "their data."
+
+msgid "Logische Laufwerke liegen in der erweiterten Partition; CFDISK"
+msgstr "Logical drives live in the extended partition; CFDISK"
+
+msgid "legt sie beim ersten logischen Laufwerk selbst an."
+msgstr "creates it with the first logical drive."
+
+msgid "Die Änderungen sind noch nicht geschrieben."
+msgstr "The changes are not written yet."
+
+msgid "Trotzdem beenden und sie verwerfen?"
+msgstr "Quit anyway and discard them?"
+
+msgid "Der Computer startet jetzt neu."
+msgstr "The computer restarts now."
+
+msgid "Keine Festplatte gefunden.\r\n"
+msgstr "No fixed disk found.\r\n"
+
+msgid "Festplatten werden gelesen ..."
+msgstr "Reading fixed disks ..."
+
+msgid ""
+"Teilt Festplatten in Partitionen auf (Vollbild).\r\n"
+"\r\n"
+"CFDISK\r\n"
+"\r\n"
+"Geschrieben wird erst nach \"Schreiben\" und einer Rückfrage.\r\n"
+msgstr ""
+"Divides fixed disks into partitions (full screen).\r\n"
+"\r\n"
+"CFDISK\r\n"
+"\r\n"
+"Nothing is written until you confirm \"Write\".\r\n"

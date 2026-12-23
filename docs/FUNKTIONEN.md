@@ -1548,6 +1548,18 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   DR-DOS 7: erweiterte Partition und EBR des Laufwerks 80h) – der
   AT-DOS-MBR folgt dann der EBR-Kette; FDISK bietet an, fremden
   MBR-Startcode zu ersetzen.
+- `CFDISK` (6.7) teilt Festplatten im Vollbild auf, Bedienung nach Art von
+  cfdisk unter Linux: alle Platten mit Partitionen und freiem Platz auf
+  einer Seite, unten Typ, Dateisystem, Bezeichnung, Einhängepunkt
+  (Buchstabe, JOIN-Verzeichnis) und freier Platz. Neu (FAT, FAT32, HPFS,
+  ext2; logische Laufwerke legen die erweiterte Partition selbst an),
+  Löschen, Aktiv, Typ (auch als Hexzahl); Tasten oder Maus, 25 bis 50
+  Zeilen. Geschrieben wird erst nach „Schreiben“ und Eintippen von `JA`,
+  danach gilt die Aufteilung **ohne Neustart** (`DRVL_RESCAN`); nur wenn
+  ein geändertes Laufwerk benutzt wird, startet CFDISK beim Beenden neu.
+  Platten mit offenen Dateien (Auslagerungsdatei), GPT oder mehr als 24
+  logischen Laufwerken nur zum Ansehen. FDISK bleibt daneben; beide
+  nutzen `apps/partlib.c` (`docs/WERKZEUGE.md` „CFDISK“).
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor. `ATDOS.SYS` schreibt SYS auf Platten am

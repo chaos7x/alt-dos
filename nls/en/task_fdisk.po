@@ -13,9 +13,6 @@ msgstr "Y"
 msgid "JN"
 msgstr "YN"
 
-msgid "UNBEKANNT"
-msgstr "UNKNOWN"
-
 msgid "PRI HPFS"
 msgstr "PRI HPFS"
 

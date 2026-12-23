@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/partlib.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "UNBEKANNT"
+msgstr "UNKNOWN"

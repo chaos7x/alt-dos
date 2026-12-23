@@ -288,6 +288,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   im 2-KB-Stack, Rückruf mit WT_DESCEND/WT_REMOVED). In `build.sh` in
   `UTILAPPS` eintragen; util.c setzt `FAPI_NO_IMPL` (fapi.h definiert
   sonst `puts` doppelt). Ältere Programme haben eigene Kopien.
+  Partitionstabellen nur über `partlib.c` (FDISK und CFDISK, 23.12.2026,
+  `docs/WERKZEUGE.md` „CFDISK“).
 - `tools/` – `stub.asm` (DOS-Stub), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
   `mkfx.c` (dasselbe in C fürs SDK, build.sh vergleicht beide – Änderungen
   am Format in beiden),
