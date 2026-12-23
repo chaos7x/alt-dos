@@ -26,6 +26,7 @@ static WNDPROC desk_proc;               /* GWL_WNDPROC (0: DefWindowProc) */
 static DWORD desk_style = 0x96000000UL; /* WS_POPUP|VISIBLE|CLIPSIBLINGS|CLIPCHILDREN */
 static WORD zmax;
 BYTE pend_any = 1;                      /* need_paint/need_ncpaint irgendwo (Suche noetig) */
+static WORD pend_gen;                   /* win_gen bei der letzten Zaehlung (pend_pt)  */
 static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI); */
                                         /* Obermenge, jede Runde neu gezaehlt   */
 static HWND active, focus, capture;
@@ -1674,7 +1675,8 @@ static int timer_due(int t, MSG FAR *out)
 static struct wnd FAR *paint_win(int t)
 {
     short i;
-    if (!pend_any || !(pend_pt & (t < 15 ? 1u << t : 0x8000u)))
+    if (pend_gen == win_gen &&
+        (!pend_any || !(pend_pt & (t < 15 ? 1u << t : 0x8000u))))
         return 0;
     for (i = 0; i < NWND; i++)
         if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible &&
@@ -3239,8 +3241,13 @@ void user_input(void)
 void user_paint_pending(void)
 {
     short i;
-    if (!pend_any && !desk_need)        /* nichts ungueltig: keine Suche */
-        return;                         /* (lief bei jedem Fernaufruf)   */
+    /* nichts ungueltig: keine Suche (lief bei jedem Fernaufruf). Fenster
+       ohne Sicht zaehlen nicht mit (paint_win zeichnet sie nicht) - Excel 5
+       haelt mehrere versteckte ungueltige, damit suchte jede Runde alle
+       Plaetze ab. Werden sie sichtbar, aendert sich win_gen. */
+    if (!pend_any && !desk_need && pend_gen == win_gen)
+        return;
+    pend_gen = win_gen;
     pend_any = 0;
     if (desk_need) {
         HDC dc = dc_get(0, 0, 0);
@@ -3278,7 +3285,7 @@ void user_paint_pending(void)
                     lst[j] = lst[j - 1];
                 lst[j] = (BYTE)i;
             }
-            if (w->need_paint)
+            if (w->need_paint && vis_all(w))
                 m |= w->task >= 0 && w->task < 15 ? 1u << w->task : 0x8000u;
         }
         if (!n) {
@@ -3307,7 +3314,7 @@ void user_paint_pending(void)
                 continue;
             if (w->need_ncpaint)
                 m |= 0x8000u;
-            if (w->need_paint)
+            if (w->need_paint && vis_all(w))
                 m |= w->task >= 0 && w->task < 15 ? 1u << w->task : 0x8000u;
         }
         pend_pt = m;
@@ -4265,7 +4272,8 @@ int user_busy(void)
     if (!pend_any)
         return 0;
     for (i = 0; i < NWND; i++)
-        if (ww[i].used && ww[i].visible && (ww[i].need_paint || ww[i].need_ncpaint))
+        if (ww[i].used && ww[i].visible && (ww[i].need_paint || ww[i].need_ncpaint) &&
+            vis_all(&ww[i]))
             return 1;
     return 0;
 }

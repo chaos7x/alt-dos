@@ -1864,7 +1864,10 @@ static void dos_int1(void FAR *rv)
             /* MSCDEX: CD-Laufwerke sind die mit 2048-Byte-Bloecken */
             static struct fapi_fsinfo fi;
             WORD d, n = 0, first = 0;
-            for (d = 0; d < 26; d++) {
+            /* ab C: - Diskettenlaufwerke sind nie CDs, und DosQFSInfo saehe
+               dort jedes Mal nach dem Medium (Excel 5 fragt beim Start
+               72-mal: ~0,5 s auf dem P3B-F, 23.12.2026) */
+            for (d = 2; d < 26; d++) {
                 if (r->ax == 0x150B && d != r->cx)
                     continue;
                 if (NK_FAILED(DosQFSInfo(d, &fi)))
