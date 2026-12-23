@@ -1214,7 +1214,9 @@ Kernel- und Schnittstellenversion; ältere Kernel antworten FFFFh),
 öffentlich/intern (`@INTERN`) und fehlende Namen in `apps/fapi.h`,
 Prüfungen `tools/sdkcheck.py` und `tests/sdk/groessen.c`. Alles
 286-tauglich, Programme bleiben bytegleich; Liste und Größen an die
-Header von 5.x anpassen.
+Header von 5.x anpassen. Dazu Punkt 5 (main 93d9c3b6):
+`include/fapiver.h`, `fapi_err.h` ohne `natapi.h`, jeder Header allein
+einbindbar (`tests/sdk/header.sh`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
