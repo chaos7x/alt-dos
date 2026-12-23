@@ -396,6 +396,10 @@ unter neben die Datei.
   statt „Koprozessor 387“, Version aus `ATDOS_VER` („6.6“ statt „6.60“),
   BIOS-Text ganz, Fensterbreite nach der längsten Zeile. QEMU
   `-cpu pentium3`.
+  Seit 23.12.2026 (vom Nutzer gemeldet: 43 % CPU im Hintergrund):
+  DosSysInfo nur einmal beim Start – der Kernel sucht dafür das ganze
+  BIOS-ROM ab, vorher alle 2 s neu; als Symbol ruht SYSINFO ganz. 86Box
+  386DX/40: in 60 s 6 s Rechenzeit → unter 1 s.
 
 Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
 /3=11,666666666666, Systeminfo mit allen Zeilen.

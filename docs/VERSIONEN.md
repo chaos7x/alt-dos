@@ -69,7 +69,9 @@ ebenfalls als 6.6, ist aber weiter):
   Aufnahme, CD-Audio, AVI samt Cinepak und MSVIDEO), virtuelle Netzkarte
   `VNE2000.SYS`, Maus im Fenster der DOS-Box, kleinere Kernel-Tabellen,
   Setup-CD, Rückfrage zum MBR und zum Aktiv-Kennzeichen, Startstapel,
-  Hänger beim Office-Setup, Korrekturen aus Access 2.0.
+  Hänger beim Office-Setup, Korrekturen aus Access 2.0; seit 23.12.2026
+  Task-Manager „Leistung“ (Säulen im Feld, ohne Flackern) und Systeminfo
+  (Threads keine DOS-Boxen, BIOS-Suche nur einmal).
 - **Nur auf `main`** (Ziel 6.7): Start von ext2/ext3 und exFAT und CONVERT
   FAT <-> ext (`EXT.IFS`, in `6.6` noch `EXT2.IFS`), Grafik-DDI `DISPLAY$`
   und `DRV_INFO`, Druckmodule (`.PDR`), PCMCIA, USB-DDI (USBD, OHCI, EHCI,
