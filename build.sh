@@ -96,6 +96,25 @@ done
 sh tests/sdk/header.sh $B || exit 1
 rm -f $B/groessen.o
 
+# FX-Dateien baut mkfx.py; die C-Fassung fuer das SDK (tools/mkfx.c) muss
+# jedes Mal dieselbe Datei liefern
+MKFXC=
+if cc -O1 -o $B/mkfx tools/mkfx.c 2>/dev/null; then
+    MKFXC=$B/mkfx
+else
+    echo "Hinweis: kein C-Compiler (cc), tools/mkfx.c nicht verglichen"
+fi
+mkfx() {
+    python3 tools/mkfx.py "$@" || exit 1
+    [ -n "$MKFXC" ] || return 0
+    MKA=
+    for MKO in "$@"; do
+        case $MKO in *.exe|*.sys|*.ifs) MKA="$MKA $B/mkfxc.out"; MKZ=$MKO ;; *) MKA="$MKA $MKO" ;; esac
+    done
+    $MKFXC $MKA >/dev/null && cmp $B/mkfxc.out $MKZ ||
+        { echo "FEHLER: mkfx.c und mkfx.py verschieden ($MKZ)"; exit 1; }
+}
+
 echo "Bootsektoren"
 nasm -f bin boot/boot.asm -o $B/boot.bin
 nasm -f bin boot/hdboot.asm -o $B/hdboot.bin
@@ -494,7 +513,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = regsrv ] && L="$L --stack=4096"
     R=$(icons_of $t)
     [ -n "$R" ] && L="$L --res=$R"
-    python3 tools/mkfx.py $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
+    mkfx $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
 done
 
 echo "Treiber"
@@ -504,14 +523,14 @@ for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
           file $B/dcrt0.o file $B/drv_$t.o 2>&1 | grep -v W1014 || true
-    python3 tools/mkfx.py --driver $B/stub.bin $B/drv_$t.bin $B/drv_$t.map $B/drv_$t.sys
+    mkfx --driver $B/stub.bin $B/drv_$t.bin $B/drv_$t.map $B/drv_$t.sys
 done
 # VCGA.SYS = VEGA.SYS mit -DCGA (Grafikmodul der DOS-Box fuer die CGA)
 wcc $KCFLAGS -zu -DCGA -fo=$B/drv_vcga.o drivers/vega.c
 python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_vcga.o || exit 1
 wlink $LINK name $B/drv_vcga.bin option map=$B/drv_vcga.map \
       file $B/dcrt0.o file $B/drv_vcga.o 2>&1 | grep -v W1014 || true
-python3 tools/mkfx.py --driver $B/stub.bin $B/drv_vcga.bin $B/drv_vcga.map $B/drv_vcga.sys
+mkfx --driver $B/stub.bin $B/drv_vcga.bin $B/drv_vcga.map $B/drv_vcga.sys
 
 echo "Netzwerk"
 # $CFLAGS wie Programme (main 386, 5.x 286): NE2000.SYS und TCPIP.SYS gibt es auch auf 5.x
@@ -521,7 +540,7 @@ for t in tcpip ne2000; do
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
-    python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
+    mkfx --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
 # WD8003.SYS und 3C503.SYS: DP8390 mit gemeinsamem Speicher, eine Quelle
 # (3C503 mit -DEL2), 286-tauglich wie NE2000.SYS
@@ -531,7 +550,7 @@ for t in wd8003 3c503; do
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
-    python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
+    mkfx --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
 # 3C509.SYS: 3Com EtherLink III ISA (3C509/3C509B), Port-E/A mit FIFO;
 # PCNETISA.SYS: PCnet-ISA/ISA+/ISA II/32 aus drivers/pcnet.c mit -DISA
@@ -541,7 +560,7 @@ for t in 3c509 pcnetisa; do
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
-    python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
+    mkfx --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
 
 echo "Dateisysteme (IFS)"
@@ -556,7 +575,7 @@ for t in iso9660 hpfs ext exfat; do
     wcc $KCFLAGS -zu $X -fo=$B/ifs_$t.o ifs/$t.c
     wlink $DLINK name $B/ifs_$t.bin option map=$B/ifs_$t.map \
           file $B/dcrt0x.o file $B/ifs_$t.o 2>&1 | grep -v W1014 || true
-    python3 tools/mkfx.py --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs
+    mkfx --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs
 done
 
 echo "GUI (Win16)"

@@ -284,6 +284,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `UTILAPPS` eintragen; util.c setzt `FAPI_NO_IMPL` (fapi.h definiert
   sonst `puts` doppelt). Ältere Programme haben eigene Kopien.
 - `tools/` – `stub.asm` (DOS-Stub), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
+  `mkfx.c` (dasselbe in C fürs SDK, build.sh vergleicht beide – Änderungen
+  am Format in beiden),
   `mkkbl.py` (alle Tastaturbelegungen: `.KBL`-Dateien und `kbd_gr.h` für den
   Kernel – Belegungen nur dort ändern)
 - `osfree/` – Win16-Zubehör aus osFree (Kartei, Reversi, Minesweeper,
@@ -1071,4 +1073,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), Dauervorgabe RAM und Prozessorlast mit teuren Stellen und Vorbildern aus Linux und NT, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL) |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
-| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste 1–5 umgesetzt 23.12.2026): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |
+| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste 1–5 und 9 umgesetzt 23.12.2026): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

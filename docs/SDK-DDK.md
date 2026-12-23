@@ -18,7 +18,7 @@ nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 - Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
   einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
   Funktionen der GUI-Bibliothek nennt die Doku 21.
-- Vor der 6.7 sind neun Stellen aufzuräumen, fünf davon sind erledigt (Abschnitt „Aufräumen vor
+- Vor der 6.7 sind neun Stellen aufzuräumen, sechs davon sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
 - Ein eigenes SDK für Win16, OS/2 1.x oder DOS braucht es nicht.
@@ -156,8 +156,12 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
    einem ersten Abnehmer umsetzen oder in DDK 1.0 ausdrücklich
    ausnehmen; Box-Module in die Klassentabelle von `docs/DDI.md`
    aufnehmen. `DH_NETCTL` und `DH_NETINFO` sind beschrieben (23.12.2026).
-9. **`mkfx` ohne Python.** Als kleines C-Programm, das unter Linux,
-   Windows und in AT-DOS selbst läuft. Dann genügt Open Watcom.
+9. **`mkfx` ohne Python – erledigt (23.12.2026).** `tools/mkfx.c`,
+   reines ANSI C, dieselben Argumente wie `mkfx.py`. `build.sh` baut
+   jede FX-Datei mit beiden Fassungen und bricht bei einem Unterschied
+   ab. Als DOS-Programm (`wcl -mh -bt=dos`) in der DOS-Box von AT-DOS
+   geprüft: Programm mit Symbol, gebundenes Programm und Treiber sind
+   bytegleich (QEMU). Unter Windows noch nicht ausprobiert.
 
 ## Aufbau des Pakets
 
