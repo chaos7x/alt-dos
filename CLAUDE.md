@@ -1316,6 +1316,10 @@ Taskwechsel (QEMU, 4 MB). Beide stecken auch in 5.6.
 3407eacf, WINHELP führt Makros der Themen aus), auch auf `5.6`.
 (164) Nur auf `5.6`: Platz für dreistellige Versionen in `hdboot.asm` und
 der Titelzeile (vio.c `TCOL`); erst für eine 5.7.1 nötig.
+(165) erledigt 23.12.2026 (main 472a29a9, Programm-Manager verschwand
+still): `ifs_notready` gilt nur unter der Kernelsperre, `gwait` in
+`apps/atgui.c` endet nur noch, wenn eine Schlange wirklich weg ist, und
+meldet den Fehler im GUI.LOG. Steckt auch in 5.6.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
