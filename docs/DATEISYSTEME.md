@@ -307,7 +307,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Verdrängen, nach Ablauf der Frist (`bc_due`: am Ende jedes FAPI-Aufrufs
   mit Sperre und in `sleep_ticks`, also auch beim Warten auf Tasten) und
   in `blk_flush` (SHUTDOWN, Strg+Alt+Entf, Entsperren nach CHKDSK/FORMAT/
-  FDISK). `bc_wb` schreibt direkt aus dem Cache (buf_phys/buf_sel aufs
+  FDISK).
+  Seit 23.12.2026 schreibt der Leerlauf (`sleep_ticks`) nach der Frist,
+  aber nicht neben einem Task, der gerade rechnet (`others_ready`), und das Ende
+  eines FAPI-Aufrufs erst nach der doppelten Frist (`bc_late`): sonst
+  zahlte ein Programmstart für die Daten davor. Ungeschrieben bleiben
+  Daten auf einem ausgelasteten Rechner damit bis zu 10 statt 5 s
+  (Vorgabe `CACHE=n,5`), im Leerlauf wie bisher. `bc_since` rückt mit jeder
+  Runde von `bc_flush_some` nach.
+  `bc_wb` schreibt direkt aus dem Cache (buf_phys/buf_sel aufs
   Fenster), DMABUF bleibt unberührt. Vorausgelesenes überschreibt nie
   verzögert Geschriebenes. Disketten sofort (eigener Spurpuffer), ihre
   Einträge fliegen bei Wechsel raus. Sauber-Bit (`mark_in_use`,

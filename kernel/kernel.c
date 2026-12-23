@@ -2844,16 +2844,30 @@ unsigned proc_run(unsigned long id)
 }
 
 static int bc_due(void);
+static int bc_late(void);
 static void bc_flush(void);
 static void bc_regrow(void);
 static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size);
+/* will ausser dem laufenden Task jemand rechnen? */
+static int others_ready(void)
+{
+    unsigned long now = get_ticks();
+    int t;
+    for (t = 0; t < task_top; t++)
+        if (t != current && task[t].state == T_READY && task[t].wake <= now)
+            return 1;
+    return 0;
+}
+
 static void sleep_ticks(unsigned n)
 {
     if (klock < 0 || klock == current) {
         klock_enter();                  /* Leerlauf: verzoegerte Daten   */
-        if (bc_due() && !others_in_op())    /* schreiben, wenn Frist um - */
-            bc_flush_some(4);           /* nur ein Stueck: wer auf Tasten
-                                           wartet, soll sie bald sehen  */
+        if (bc_due() && !others_in_op() &&  /* schreiben, wenn Frist um - */
+            (bc_late() || !others_ready())) /* nicht neben einem, der     */
+            bc_flush_some(4);           /* rechnet. Nur ein Stueck: wer auf
+                                           Tasten wartet, soll sie bald
+                                           sehen                        */
         bc_regrow();                    /* abgegebene Stuecke zurueck    */
         klock_leave();
     }
@@ -3673,7 +3687,7 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
     else {
         klock_enter();
         r = fapi_inner(fn, usel, a1, a2, a3);
-        if (bc_due())                   /* Frist um: verzoegerte Daten,  */
+        if (bc_late())                  /* Frist um: verzoegerte Daten,  */
             bc_flush_some(4);           /* je Aufruf ein Stueck (Phase 6:
                                            sonst schreibt ein Task, der nur
                                            den Prompt will, fuer alle)   */
@@ -5281,7 +5295,7 @@ unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned
     fapi_kcall = 1;                     /* KDATA/Fenster mit RPL 0; fapi_inner
                                            nimmt es beim Eintritt zurueck */
     r = fapi_inner(fn, usel, a1, a2, a3);
-    if (bc_due())
+    if (bc_late())
         bc_flush_some(4);
     fd_sync_own();
     klock_leave();
@@ -5647,7 +5661,7 @@ struct bce {
 };
 unsigned              bc_n, bc_ndirty;
 static unsigned       bc_wsel, bc_hand, bc_delay;
-static unsigned long  bc_since, bc_grow_t;
+static unsigned long  bc_since, bc_round, bc_grow_t;
 static unsigned bc_fmiss;               /* bc_flush_some: Fehlgriffe     */
 /* Daten in einzelnen Seiten (4 KB = 2 Bloecke, 25.11.2026; vorher Stuecke
    zu 16 KB): bei Speichermangel gibt mem_alloc saubere Seiten zurueck
@@ -6023,13 +6037,19 @@ static unsigned bc_fpos;
    und er blieb bis zum naechsten Schreiben im Speicher (86Box, 16.12.2026:
    Teile einer unter PowerPoint kopierten Datei fehlten nach dem Abschalten
    noch Minuten spaeter). Ein Block, der gerade geschrieben wird (ref-Bit
-   80h), zaehlt nicht als Fehlgriff. */
+   80h), zaehlt nicht als Fehlgriff. bc_since rueckt mit jeder Runde nach:
+   kommen laufend neue Daten, fiele bc_ndirty nie auf 0, und die Frist
+   waere von da an immer abgelaufen (22.12.2026). */
 #define BC_FSCAN 256
 static void bc_flush_some(unsigned max)
 {
     unsigned n;
     for (n = 0; n < BC_FSCAN && max; n++) {
         unsigned i = bc_fpos;
+        if (!i) {                       /* Runde um: was vor ihrem Beginn */
+            bc_since = bc_round;        /* geaendert war, ist geschrieben */
+            bc_round = get_ticks();
+        }
         if (++bc_fpos >= bc_n)
             bc_fpos = 0;
         if (BCE(i)->dev >= 0 && BCE(i)->dirty) {
@@ -6050,6 +6070,15 @@ static void bc_flush_some(unsigned max)
 static int bc_due(void)
 {
     return bc_ndirty && get_ticks() - bc_since >= bc_delay;
+}
+
+/* Am Ende eines FAPI-Aufrufs erst nach der doppelten Frist: im Leerlauf
+   (sleep_ticks) schreibt der Kernel schon nach der einfachen. Sonst zahlte
+   ein Programmstart, der gerade auf die Frist fiel, fuer die Daten davor
+   (NOTEPAD auf dem P3B-F 40 statt 31 ms). */
+static int bc_late(void)
+{
+    return bc_ndirty && get_ticks() - bc_since >= 2UL * bc_delay;
 }
 
 static int bc_writeback(int dev)
@@ -6325,7 +6354,7 @@ int blk_write(int dev, unsigned long lba)
         if (i != BC_END) {
             if (!BCE(i)->dirty) {
                 if (!bc_ndirty)
-                    bc_since = get_ticks();
+                    bc_since = bc_round = get_ticks();
                 bc_ndirty++;
             }
             BCE(i)->dirty |= bit;
