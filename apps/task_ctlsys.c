@@ -7,7 +7,7 @@
  *                     Sprache der Programme (SET LANG=, nur 6.x)
  *   CTLSYS NETZWERK   Zustand der Karten, DHCP erneuern/freigeben; feste
  *                     Adresse, DNS, Firewall, IPv6 in der Zeile
- *                     DEVICE=TCPIP.SYS, Rechnername ueber HOSTNAME.EXE
+ *                     DEVICE=TCPIP.SYS, Rechnername (/HOST:, HOSTNAME.EXE)
  * Was in der CONFIG.SYS steht, gilt ab dem naechsten Start; die alte
  * Fassung wird CONFIG.BAK.
  */
@@ -164,7 +164,9 @@ static struct fapi_fsinfo fi;
 static char sw_dir[80], sw_drv[26], sw_old;
 static short sw_mode, sw_n, sw_cur, ca_own, lang;
 static WORD sw_kb, ca_min, ca_max, ca_s;        /* FFFFh = nicht genannt  */
+#ifdef CPU386
 static const char *const lang_t[2] = { "Deutsch", "Englisch" };
+#endif
 
 static WORD dec(const char **p)
 {
@@ -214,8 +216,12 @@ static void sys_load(void)
             sw_kb = dec(&s);
         }
     }
-    if (sw_kb == 0xFFFF || !sw_kb) {    /* Vorgabe: doppelter RAM         */
+    if (sw_kb == 0xFFFF || !sw_kb) {    /* Vorgabe wie der Kernel         */
+#ifdef CPU386
         sw_kb = mi.swap_kb ? (WORD)mi.swap_kb : mi.total_kb > 4096 ? 8192 : mi.total_kb * 2;
+#else
+        sw_kb = mi.swap_kb ? (WORD)mi.swap_kb : 2048;   /* wie SETUP       */
+#endif
         if (sw_kb < SW_MIN)
             sw_kb = SW_MIN;
     }
@@ -427,7 +433,7 @@ static void a_sys(void)
 {
     struct dlgb d;
     short y;
-    static char sold[100], cold[40], lold[20];
+    static char sold[100], cold[40];
     title = "System";
     if (!cfg_load()) {
         warn(0, "Die CONFIG.SYS l\xE4\xDFt sich nicht lesen.", 0);
@@ -511,11 +517,7 @@ static void a_sys(void)
         cfg_put("CACHE", cold);
     }
 #ifdef CPU386
-    if (lang) {
-        scpy(lold, "SET LANG=EN", sizeof(lold));
-        cfg_put("SET LANG", lold);
-    } else
-        cfg_put("SET LANG", 0);
+    cfg_put("SET LANG", lang ? "SET LANG=EN" : 0);
 #endif
     finish(0, mi.swap_kb && (sw_mode == SW_NONE || (sw_mode == SW_OWN && sw_drv[sw_cur] != sw_old))
               ? " Die bisherige Datei \\SWAP\\SWAPPER.DAT l\xE4\xDFt sich danach l\xF6schen." : 0);
@@ -526,7 +528,7 @@ static struct fapi_netif ni;
 static struct fapi_netcmd nc;
 static short n_if, n_cur, n_dhcp, n_fw, n_v6, n_dom;
 static BYTE n_ip[4], n_mask, n_gw[4], n_dns[2][4];
-static char n_host[32], n_keep[130], n_dev[80], ts[48];
+static char n_host[32], n_hsw[32], n_keep[130], n_dev[80], ts[48];
 static WORD t_s, t_e;                   /* Zeile von TCPIP.SYS            */
 
 static char *cat4(char *d, const BYTE *a)
@@ -636,6 +638,10 @@ static short tcp_load(void)
                 a++;
                 rd4(&a, n_dns[1]);
             }
+        } else if ((a = sw(s, "/HOST:")) != 0) {
+            for (k = 0; a[k] && a[k] != ' ' && k < 31; k++)
+                n_hsw[k] = a[k];
+            n_hsw[k] = 0;
         } else if (sw(s, "/NOFW"))
             n_fw = 0;
         else if (sw(s, "/NOIPV6"))
@@ -893,12 +899,16 @@ static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
             scpy(ts, n_host, sizeof(ts));
             if (!n_dom)
                 GuiGetDlgItemText(h, 27, n_host, sizeof(n_host));
-            if (!n_dom && !s_eq(ts, n_host)) {  /* gilt gleich            */
+            if (!n_dom && !s_eq(ts, n_host)) {
+                /* /HOST: fuer den naechsten Start; HOSTNAME.EXE setzt den
+                   Namen gleich und schreibt die Datei HOSTNAME, die ein
+                   HOSTNAME /LOAD in der AUTOEXEC.CMD vorzieht (5.x hat das
+                   Programm nur auf der Platte: fehlt es, reicht /HOST:) */
+                scpy(n_hsw, n_host, sizeof(n_hsw));
                 scpy(line, "C:\\DOS\\HOSTNAME.EXE ", 60);
                 line[0] = cfg_path[0];
                 scat(line, n_host);
-                if (DosExecPgm(line, EXEC_DETACH))
-                    warn(h, "Der Rechnername lie\xDF sich nicht setzen (HOSTNAME.EXE fehlt).", 0);
+                DosExecPgm(line, EXEC_DETACH);
             }
         case IDCANCEL:
             GuiEndDialog(h, wp);
@@ -987,6 +997,10 @@ static void a_net(void)
             scat(line, ",");
             cat4(line, n_dns[1]);
         }
+    }
+    if (n_hsw[0]) {
+        scat(line, " /HOST:");
+        scat(line, n_hsw);
     }
     if (!n_fw)
         scat(line, " /NOFW");

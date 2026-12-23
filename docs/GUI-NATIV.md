@@ -916,7 +916,8 @@ Bereiche „System“ und „Netzwerk“ in einem eigenen Programm `CTLSYS.EXE`
 - **Netzwerk**: Zustand je Karte (Verbindung, Adresse, Gateway, DNS), DHCP
   erneuern und freigeben. Adresse, DNS, Firewall und IPv6 stehen in der
   Zeile `DEVICE=TCPIP.SYS`; Schalter, die der Dialog nicht kennt, bleiben.
-  Den Rechnernamen setzt `HOSTNAME.EXE` sofort; ist der Rechner in einer
+  Der Rechnername steht dort als `/HOST:`, dazu setzt ihn `HOSTNAME.EXE`
+  sofort (und schreibt `\DOS\SYSTEM\HOSTNAME`); ist der Rechner in einer
   Domäne (`DOMAIN.KEY`), ist das Feld gesperrt. Ohne TCPIP.SYS Hinweis auf
   `SETUP /HW`.
 
