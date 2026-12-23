@@ -1176,6 +1176,8 @@ wenn W32.SYS/CIRRUS.SYS `DDI_SYNC` können (heute nur `S3VIRGE.SYS`, 386
 und PCI, bleibt auf 6.7); für die gemeinsame Schnittstelle trotzdem
 mitnehmen. Die Startpanik-Korrektur (3b709020) betrifft 5.x nicht (kein
 `kinit_done`).
+(143) erledigt 23.12.2026 – SYSINFO sucht das BIOS-ROM nur einmal ab
+(main 0e3c9c88, auch 5.6).
 
 (143) Kinder versteckter Fenster machen darunter nichts ungültig (main
 5d2c9df3, 6.6 785f011a, 23.12.2026): gui/user.c `expose_kid` – sonst

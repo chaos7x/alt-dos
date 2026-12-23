@@ -16,6 +16,7 @@ static HWND hmain;
 static char ln[12][96];
 static short nl;
 static struct fapi_sysinfo si;
+static char si_ok;
 static struct fapi_meminfo mi;
 static struct fapi_proc2 pr;
 /* cpu = 3: auf main genau der 386 (486 meldet 4), auf 5.x (ohne CPU386)
@@ -184,7 +185,13 @@ static void collect(void)
     cat(s, "AT-DOS " ATDOS_VER);           /* "6.6" statt "6.60"   */
     (void)v;
     cat(s, "  (Build " ATDOS_BUILD ", " ATDOS_REV ", " ATDOS_DATE ")");
-    DosSysInfo(&si);
+    /* nur einmal: Prozessor und BIOS aendern sich nicht, und der Kernel
+       sucht dafuer jedes Mal das ganze BIOS-ROM ab - auf dem 386DX/40
+       0,2 s alle 2 s, auch im Hintergrund (vom Nutzer gemeldet) */
+    if (!si_ok) {
+        DosSysInfo(&si);
+        si_ok = 1;
+    }
     s = line();
     cat(s, "Prozessor: ");
 #ifdef CPU386
@@ -319,6 +326,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         static char old[12][96];
         short on = nl, k;
         RECT r;
+        if (GuiIsIconic(h))             /* als Symbol sieht man nichts   */
+            return 0;
         for (i = 0; i < nl; i++)
             for (k = 0; (old[i][k] = ln[i][k]) != 0; k++)
                 ;
