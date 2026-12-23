@@ -485,9 +485,18 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Arbeitsspeicher, um das Programm zu starten“ (`GQ_NOMEM`, `nm_note`).
   Geprüft: QEMU 2 und 4 MB mit 0 bis 24 belegten Blöcken, SEMTEST,
   SHRTEST, NPTEST, IPCTEST; 86Box 386DX/40 4 MB und 386SX/40 2 MB, je
-  sieben Programme gleichzeitig. Offen: `NWND` (96 Fenster für alle
-  Programme zusammen) – ist die Tabelle voll, fehlen einem Programm Knöpfe
-  (Meldung nur im GUI.LOG).
+  sieben Programme gleichzeitig.
+  Fenstertabelle wächst (23.12.2026): bis 6.6 gab es fest 96 Fenster für
+  alle Programme zusammen, darüber fehlten einem Programm Knöpfe. `ww`,
+  Texte (`ltx_sel`) und Fensterbytes (`wx_sel`) stehen jetzt in drei
+  Segmenten, beginnen mit 64 Plätzen und wachsen in Schritten von 32 bis
+  `NWMAX` 256 (`w_grow` in user2.c, `SEG_REALLOC` – der Selektor bleibt,
+  Zeiger auf Fenster gelten weiter). Kostet am Anfang 13 KB weniger als
+  vorher, je Schritt 13 KB. Schleifen laufen nur bis `ww_top` (höchster
+  je belegter Platz). Mehr als 256 geht so nicht (Texte: 256 × 256 Byte
+  = ein Segment). `EnumWindows` usw. liegen dafür in user2.c, user_TEXT
+  ist voll. Geprüft: QEMU 2/4/16 MB und 86Box 386SX/40 2 MB,
+  386DX/40 4 MB mit 255 Fenstern (vorher 95), Win16-Vergleich unverändert.
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit

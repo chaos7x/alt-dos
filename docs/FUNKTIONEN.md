@@ -786,6 +786,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Programme aus, statt den Start abzulehnen oder die Box abzubrechen; dabei
   behoben: nach einem gescheiterten Box-Start konnten andere Programme
   Daten verlieren
+- Bis zu 256 Fenster und Steuerelemente für alle Programme zusammen (6.7/5.7,
+  vorher 96): die Tabelle wächst bei Bedarf (`docs/SPEICHER.md`)
 - Programmstart bei vollem Speicher (6.7/5.7): der Kernel schafft auch für
   seine eigenen Tabellen Platz; reicht es trotzdem nicht, meldet die
   Oberfläche das, statt dass ein Programm still verschwindet
