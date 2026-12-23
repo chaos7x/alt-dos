@@ -3704,6 +3704,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_PROC: {                           /* Taskmanager           */
         struct fapi_proc __far *pi = MK_FP(usel, a3);
+        if (a1 == PROC_MEMMAP)                  /* MEM /D (memmap.c)     */
+            return a2 && a2 <= 4096 && user_ok(usel, a3, a2 * sizeof(struct fapi_memblk), 1) ?
+                   mm_map((struct fapi_memblk __far *)pi, a2) : FAPI_ERROR;
+        if (a1 == PROC_MEMNAME)
+            return user_ok(usel, a3, MB_NAMELEN, 1) ?
+                   mm_name(a2 >> 8, a2 & 255, (char __far *)pi) : FAPI_ERROR;
         if (a2 >= NTASK)
             return FAPI_ERROR;
         t = (int)a2;
@@ -4976,7 +4982,8 @@ struct bce {
     unsigned char valid, dirty, ref;    /* Bit s: Sektor lba + s         */
     unsigned      next;                 /* Hash-Kette                    */
 };
-static unsigned       bc_msel, bc_wsel, bc_n, bc_hand, bc_ndirty, bc_delay;
+unsigned              bc_wsel;          /* memmap.c                      */
+static unsigned       bc_msel, bc_n, bc_hand, bc_ndirty, bc_delay;
 static unsigned long  bc_since, bc_grow_t;
 /* Daten in Stuecken zu 16 KB (8 Bloecke, 64 Einheiten), einzeln belegt:
    bei Speichermangel gibt mem_alloc saubere Stuecke zurueck (bc_reclaim),
@@ -4986,7 +4993,8 @@ static unsigned long  bc_since, bc_grow_t;
 #define BC_CHB      8                   /* Bloecke je Stueck             */
 #define BC_CHU      64                  /* Einheiten je Stueck (16 KB)   */
 #define BC_MAXCH    512                 /* 8 MB                          */
-static unsigned       bc_unit[BC_MAXCH], bc_nch, bc_present, bc_growing;
+unsigned              bc_unit[BC_MAXCH], bc_nch;        /* memmap.c        */
+static unsigned       bc_present, bc_growing;
 #define BC_LIN(i)   (((unsigned long)bc_unit[(i) >> 3] << 8) + ((unsigned)((i) & 7) << 11))
 unsigned char         bc_sync;          /* fat.c: sofort schreiben       */
 unsigned long         bc_hits, bc_miss;

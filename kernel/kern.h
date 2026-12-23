@@ -306,6 +306,8 @@ int __far ctrlc_key(void);              /* Vordergrund ignoriert Strg+C (GUI) */
 struct fapi_meminfo;
 struct fapi_proc;
 void __far mem_detail(struct fapi_meminfo __far *p);   /* k2misc.c (MEM) */
+unsigned __far mm_map(struct fapi_memblk __far *p, unsigned max);   /* memmap.c */
+unsigned __far mm_name(unsigned kind, unsigned idx, char __far *b);
 void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
                       unsigned flags, unsigned long run);
 /* NE-Lader (neload.c, KTEXT3, aus 6.5): Startwerte einer NE-EXE */

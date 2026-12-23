@@ -425,11 +425,19 @@ unsigned __far ne_at(unsigned i, unsigned *units)
     *units = 1;
     if (i == NE_NBLK)
         return ne_stubpg;
-    if (i > NE_NBLK || !ne_sel || !M(i / NESEG)->used || i % NESEG >= M(i / NESEG)->nseg)
+    if (i > NE_NBLK)
+        return 0xFFFFU;                 /* hinter dem letzten (memmap.c) */
+    if (!ne_sel || !M(i / NESEG)->used || i % NESEG >= M(i / NESEG)->nseg)
         return 0;
     g = &M(i / NESEG)->seg[i % NESEG];
     *units = g->pages;
     return g->pg;
+}
+
+/* MEM /D (memmap.c): Modulname, NEMOD = Stummel */
+const char __far * __far ne_name(unsigned m)
+{
+    return m < NEMOD && ne_sel && M(m)->used ? M(m)->name : 0;
 }
 
 void __far ne_moved(unsigned i, unsigned pg)

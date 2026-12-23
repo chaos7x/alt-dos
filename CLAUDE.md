@@ -1200,12 +1200,14 @@ neben Office fehlten die Core Fonts aus `\DOS\FONTS`. `gui/ttf.c`
 einzeln, IDE und AHA154X melden `DRV_CNT_WMULTI` schon. Vor allem beim
 Anlegen der Auslagerungsdatei spürbar. QEMU, 86Box SCAT.
 
-(147) PROCFS nach Linux (main fcbf5e3): nicht als Ganzes übernehmen –
+(147) erledigt 23.12.2026 (als `MEM /D`) – PROCFS nach Linux (main fcbf5e3): nicht als Ganzes übernehmen –
 18 KB Code, die auf 5.x immer im Speicher blieben (kein PTEXT-Verfahren),
-frei sind _TEXT 3,0, KTEXT2 1,8, KTEXT3 19,3 KB (c00afa5). Vorschlag
-stattdessen: `MEM /D` mit der Belegung unter 640 KB (Besitzer, fest oder
-verschiebbar nach den Regeln von `seg_movable`/rbox.c). Noch nicht
-entschieden.
+frei waren _TEXT 3,0, KTEXT2 1,8, KTEXT3 19,3 KB (c00afa5).
+Stattdessen (Entscheidung des Nutzers) `MEM /D`: Belegung unter 640 KB
+mit Besitzer, fest/beweglich/abgebbar (`kernel/memmap.c`, KTEXT3,
+`PROC_MEMMAP`/`PROC_MEMNAME`, nur 5.x). Ändern sich die Regeln in
+`rv_pass` (rbox.c), dort nachziehen. `apps/task_mem.c` hat den Teil unter
+`#ifdef PROC_MEMMAP`, auf main fällt er weg.
 
 (148) SDK/DDK-Schnittstellen Stufe S1 (main 4a1df493, 23.12.2026):
 `#pragma pack(push, 1)` in den gemeinsamen Headern (`fapi_abi.h`,

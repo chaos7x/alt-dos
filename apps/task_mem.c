@@ -5,10 +5,11 @@
  * MS-DOS (in der DOS-Box laeuft dessen MEM aus \DOS\MDOS, wie \OS2\MDOS
  * bei OS/2).
  *
- *   MEM [/F] [/C] [/P]
+ *   MEM [/F] [/C] [/D] [/P]
  *     ohne            kurze Uebersicht (passt auf einen Bildschirm)
  *     /F  (/FULL)     alle Bereiche einzeln, Speicherarten, Cache
  *     /C  (/CLASSIFY) Programme im Speicher mit Code, Daten, AllocSeg
+ *     /D  (/DEBUG)    Bloecke unter 640 KB mit Besitzer (nur 5.7)
  *     /P  (/PAGE)     nach jeder Bildschirmseite anhalten
  *
  * Gleiche Quelle fuer 6.x und 5.x. Ein Kernel ohne MEMINFO_V65 laesst die
@@ -197,6 +198,142 @@ static void classify(void)
     put("  DLLs, gemeinsame Segmente und DOS-Boxen stehen in der Tabelle.\n");
 }
 
+#ifdef PROC_MEMMAP
+/* ---- /D: Bloecke unter 640 KB (5.7) ----------------------------------- */
+#define NBLK    1024                    /* 8 KB; mehr hat auch die GUI nicht */
+static struct fapi_memblk bl[NBLK];
+
+/* nach Adresse ordnen (Shellsort: die GUI hat Hunderte Segmente) */
+static void sort_blk(unsigned n)
+{
+    struct fapi_memblk t;
+    unsigned g, i, j;
+    for (g = n >> 1; g; g >>= 1)
+        for (i = g; i < n; i++) {
+            t.start = bl[i].start;
+            t.units = bl[i].units;
+            *(unsigned short *)&t.kind = *(unsigned short *)&bl[i].kind;
+            *(unsigned short *)&t.idx = *(unsigned short *)&bl[i].idx;
+            for (j = i; j >= g && bl[j - g].start > t.start; j -= g) {
+                bl[j].start = bl[j - g].start;
+                bl[j].units = bl[j - g].units;
+                *(unsigned short *)&bl[j].kind = *(unsigned short *)&bl[j - g].kind;
+                *(unsigned short *)&bl[j].idx = *(unsigned short *)&bl[j - g].idx;
+            }
+            bl[j].start = t.start;
+            bl[j].units = t.units;
+            *(unsigned short *)&bl[j].kind = *(unsigned short *)&t.kind;
+            *(unsigned short *)&bl[j].idx = *(unsigned short *)&t.idx;
+        }
+}
+
+static void put_hex5(unsigned long v)
+{
+    char b[6];
+    int i;
+    for (i = 4; i >= 0; i--, v >>= 4)
+        b[i] = "0123456789ABCDEF"[(unsigned)v & 15];
+    b[5] = 0;
+    put(b);
+}
+
+/* Summen in Einheiten: frei, zieht um, Cache, fest */
+static unsigned sum[4], big;
+
+static void blk_row(unsigned from, unsigned to, unsigned kind, unsigned idx, unsigned fl,
+                    unsigned cnt)
+{
+    static const char *const kn[] = {
+        "frei", "BIOS-Daten, Startbereich", "Kernel", "Kernel-Tabelle", "Treiber",
+        "Bildschirm", "Code", "Daten", "Angefordert", "DLL", "Gemeinsames Segment",
+        "Platten-Cache", "DOS-Box", "Sonstiges"
+    };
+    static char nm[MB_NAMELEN + 1];
+    unsigned n = to - from, w = 0;
+    const char *k = kn[kind <= MB_OTHER ? kind : MB_OTHER];
+
+    sum[kind == MB_FREE ? 0 : fl & MBF_MOVE ? 1 : fl & MBF_DROP ? 2 : 3] += n;
+    if (kind == MB_FREE && n > big)
+        big = n;
+    put("  ");
+    put_hex5((unsigned long)from << 8);
+    putc('-');
+    put_hex5(((unsigned long)to << 8) - 1);
+    put_num((unsigned long)n << 8, 9);
+    put("  ");
+    col(kind == MB_FREE ? "" : fl & MBF_MOVE ? "beweglich" : fl & MBF_DROP ? "abgebbar" : "fest", 11);
+    nm[0] = 0;
+    if (kind >= MB_DRV && kind <= MB_SHR)
+        DosProc(PROC_MEMNAME, kind << 8 | idx, nm);
+    if (nm[0]) {
+        while (nm[w])
+            w++;
+        put(nm);
+        put(w < 14 ? "" : " ");
+        spaces(14 - w);
+    }
+    put(k);
+    if (cnt > 1) {
+        put(" (");
+        put_num(cnt, 0);
+        putc(')');
+    }
+    put("\n");
+}
+
+static void kb_line(const char *s, unsigned u)
+{
+    put(s);
+    put_num((u + 2) >> 2, 6);
+    put("K\n");
+}
+
+static void map_low(void)
+{
+    unsigned n, i, j, at = 0, end, cnt;
+
+    n = DosProc(PROC_MEMMAP, NBLK, bl);
+    if (n == FAPI_ERROR) {
+        put("\nMEM /D: dieser Kernel nennt die Bl\x94" "cke nicht.\n");
+        return;
+    }
+    put("\nSpeicher unter 640 KB:\n\n"
+        "  Adresse         Bytes  Art        Besitzer\n"
+        "  -----------  --------  ---------  ----------------------------------\n");
+    if (n > NBLK)
+        n = NBLK;
+    sort_blk(n);
+    for (i = 0; i < n; i = j) {
+        if (bl[i].start > at)           /* belegt, aber ohne Namen       */
+            blk_row(at, bl[i].start, MB_OTHER, 0, 0, 1);
+        end = bl[i].start + bl[i].units;
+        cnt = 1;
+        /* gleiche Nachbarn in einer Zeile: "Angefordert (12)" */
+        for (j = i + 1; j < n && bl[j].start == end && bl[j].kind == bl[i].kind &&
+                        bl[j].flags == bl[i].flags && bl[j].idx == bl[i].idx; j++) {
+            end += bl[j].units;
+            cnt++;
+        }
+        if (end > 2560)                 /* reicht nur nicht darunter     */
+            end = 2560;
+        if (bl[i].start < at)           /* doppelt genannt               */
+            bl[i].start = at;
+        if (end > bl[i].start) {
+            blk_row(bl[i].start, end, bl[i].kind, bl[i].idx, bl[i].flags, cnt);
+            at = end;
+        }
+    }
+    if (at < 2560)
+        blk_row(at, 2560, MB_OTHER, 0, 0, 1);
+    put("\n");
+    kb_line("  Frei                          ", sum[0]);
+    kb_line("    gr\x94\xE1ter freier Block       ", big);
+    kb_line("  Beweglich (zieht nach oben um)", sum[1]);
+    kb_line("  Cache (wird abgegeben)        ", sum[2]);
+    kb_line("  Fest                          ", sum[3]);
+}
+#endif
+
 void main(void)
 {
     static struct fapi_meminfo mi;
@@ -205,6 +342,9 @@ void main(void)
     unsigned long used, total, fr, rest, boxes, swk, sk, apps, grp;
     char *a;
     int cls = 0, det, full = 0;
+#ifdef PROC_MEMMAP
+    int map = 0;
+#endif
 
     DosGetArgs(args);
     for (a = args; *a; a++)
@@ -216,12 +356,23 @@ void main(void)
             page = 1;
         else if ((a[1] | 0x20) == 'f')
             full = 1;
+#ifdef PROC_MEMMAP
+        else if ((a[1] | 0x20) == 'd')
+            map = 1;
+#endif
         else if (a[1] == '?') {
             put("Zeigt den Arbeitsspeicher von AT-DOS.\n\n"
+#ifdef PROC_MEMMAP
+                "MEM [/F] [/C] [/D] [/P]\n\n"
+#else
                 "MEM [/F] [/C] [/P]\n\n"
+#endif
                 "  ohne            kurze \x9A" "bersicht\n"
                 "  /F  (/FULL)     alle Bereiche einzeln, Speicherarten, Cache\n"
                 "  /C  (/CLASSIFY) Programme im Speicher: Code, Daten, AllocSeg\n"
+#ifdef PROC_MEMMAP
+                "  /D  (/DEBUG)    Bl\x94" "cke unter 640 KB: Besitzer, fest oder beweglich\n"
+#endif
                 "  /P  (/PAGE)     nach jeder Bildschirmseite anhalten\n\n"
                 "In der DOS-Box zeigt MEM den DOS-Speicher der Box (MEM von\n"
                 "FreeDOS aus \\DOS\\MDOS).\n");
@@ -240,6 +391,12 @@ void main(void)
             rows--;
     }
 
+#ifdef PROC_MEMMAP
+    if (map) {                          /* nur die Karte                 */
+        map_low();
+        return;
+    }
+#endif
     if (DosMemInfo(&mi) == FAPI_ERROR) {
         put("DosMemInfo fehlgeschlagen.\n");
         return;

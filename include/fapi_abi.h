@@ -960,6 +960,37 @@ struct fapi_proc3 {
     unsigned char  rsv;
 };
 #define PROC_INFO3          3
+/* PROC_MEMMAP (4, 5.7: MEM /D; nur 5.x, main antwortet FAPI_ERROR):
+   CX = Plaetze in DX = struct fapi_memblk[] -> Zahl der Bloecke unter
+   640 KB (auch mehr als CX: dann fehlen welche), ungeordnet. Was weder
+   frei noch genannt ist, kennt der Kernel nicht mit Namen.
+   PROC_MEMNAME (5): CX = kind << 8 | idx, DX = char[MB_NAMELEN] */
+#define PROC_MEMMAP         4
+#define PROC_MEMNAME        5
+struct fapi_memblk {
+    unsigned short start, units;    /* Einheiten zu 256 Byte            */
+    unsigned char  kind;            /* MB_*                             */
+    unsigned char  flags;           /* MBF_*                            */
+    unsigned char  idx;             /* Task, Treiber, Sitzung, DLL ...  */
+    unsigned char  rsv;
+};
+#define MB_NAMELEN          32
+#define MB_FREE             0
+#define MB_BIOS             1       /* BIOS-Daten, Startbereich, Puffer */
+#define MB_KERNEL           2
+#define MB_KSEG             3       /* Kernel-Tabelle                   */
+#define MB_DRV              4       /* Treiber oder IFS-Modul           */
+#define MB_SES              5       /* Bildschirminhalt einer Sitzung   */
+#define MB_CODE             6       /* Programm: Code                   */
+#define MB_DATA             7       /* ... Daten und Stapel             */
+#define MB_ALLOC            8       /* ... angefordert (DosAllocSeg)    */
+#define MB_DLL              9
+#define MB_SHR              10      /* gemeinsames Segment              */
+#define MB_CACHE            11
+#define MB_BOX              12      /* DOS-Box                          */
+#define MB_OTHER            13      /* nur in MEM: Rest                 */
+#define MBF_MOVE            1       /* zieht um, wenn die DOS-Box Platz braucht */
+#define MBF_DROP            2       /* wird bei Bedarf abgegeben        */
 #define PROC_SELF           1       /* der aufrufende Task              */
 #define PROC_PROT           2       /* nicht beendbar                   */
 struct fapi_sysinfo {

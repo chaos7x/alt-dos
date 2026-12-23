@@ -122,10 +122,20 @@ void __far shr_unref(unsigned pg)
    eintragen (die Alias-Eintraege legt rbox.c selbst um) */
 unsigned __far shr_at(unsigned i, unsigned *units)
 {
-    if (!shr_sel || i >= NSHR || !S(i)->used)
+    if (i >= NSHR)
+        return 0xFFFFU;                 /* hinter dem letzten (memmap.c) */
+    if (!shr_sel || !S(i)->used)
         return 0;
     *units = S(i)->units;
     return S(i)->pg;
+}
+
+/* MEM /D (memmap.c): Name ohne \SHAREMEM\, 0 = keiner */
+const char __far * __far shr_name(unsigned i)
+{
+    if (!shr_sel || i >= NSHR || !S(i)->used || !S(i)->name[0])
+        return 0;
+    return S(i)->name + 10;
 }
 
 void __far shr_moved(unsigned i, unsigned pg)

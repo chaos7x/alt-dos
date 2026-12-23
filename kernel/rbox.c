@@ -110,6 +110,26 @@ static void rb_ivt_hi(void)
         RBW(RB_IVHI - 0x300 + i) = RBS(i);
 }
 
+/* memmap.c (MEM /D): Speicher der Box, i-tes Stueck -> erste Einheit und
+   Groesse, 0 = nicht belegt, FFFFh = hinter dem letzten */
+unsigned __far rb_at(unsigned i, unsigned *units)
+{
+    if (i == 0) {
+        *units = (unsigned)((rb_lin + RB_SIZE) / MEM_UNIT) - RB_LO;
+        return rb_task >= 0 ? RB_LO : 0;
+    }
+    if (i == 1) {
+        *units = (unsigned)RB_GFX_UNITS;
+        return rb_gfx_u;
+    }
+    if ((i -= 2) < RB_NEMB) {
+        *units = emb_n[i];
+        return emb_on[i] ? emb_u[i] : 0;
+    }
+    *units = RB_CU;
+    return (i -= RB_NEMB) < RB_CHUNKS ? rb_cu[i] : 0xFFFFU;
+}
+
 /* vbe12.c: IVT von vor der Box (0 = keine Box, die IVT ist unberuehrt) */
 unsigned long __far rb_ivt_lin(void)
 {
@@ -151,7 +171,6 @@ unsigned __far shr_at(unsigned i, unsigned *units);   /* shrseg.c */
 void __far shr_moved(unsigned i, unsigned pg);
 unsigned __far ne_at(unsigned i, unsigned *units);    /* neload.c */
 void __far ne_moved(unsigned i, unsigned pg);
-#define RV_NNE  (6 * 32 + 1)            /* neload.c NE_NBLK + 1          */
 #define NBYTES ((SLINES_MAX - 2) * SCOLS * 2)    /* wie vio.c */
 static unsigned char rv_took[(640U * 4 - RB_LO + 7) / 8];
 #define RV_BIT(u)   rv_took[((u) - RB_LO) >> 3]
@@ -256,8 +275,8 @@ static void rv_pass(unsigned hi)            /* ein Durchgang             */
     for (j = 0; j < 32; j++)                /* gemeinsame Segmente (D_ALIAS) */
         if ((s = shr_at(j, &k)) != 0 && (nu = rv_buf(s, k, hi)) != s)
             shr_moved(j, nu);
-    for (j = 0; j < RV_NNE; j++)            /* DLLs                      */
-        if ((s = ne_at(j, &k)) != 0 && (nu = rv_buf(s, k, hi)) != s)
+    for (j = 0; (s = ne_at(j, &k)) != 0xFFFFU; j++)     /* DLLs, Stummel */
+        if (s && (nu = rv_buf(s, k, hi)) != s)
             ne_moved(j, nu);
     for (j = 0; j < NTASK; j++) {
         if (!ses[j].used)

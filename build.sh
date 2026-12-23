@@ -114,8 +114,8 @@ KOBJ="$B/start.o"
 K2MODS="floppy vgagfx rbox fat loop net ufs k2misc panic"
 # KTEXT3 (5.6): IPC, NE-Lader, seit 17.12.2026 vio.c (Platz in _TEXT,
 # wie main KTEXT4) und seit 22.12.2026 audio.c (KTEXT2 voll) (KCODE3)
-K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12 vio audio"
-for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt vbe12 k2thunk; do
+K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12 vio audio memmap"
+for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt vbe12 memmap k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2 -os" ;; esac   # selten: klein statt schnell
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3 -os" ;; esac
