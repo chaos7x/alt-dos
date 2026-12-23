@@ -59,6 +59,34 @@ static void t_rect(void)
     lg_num("PtInRect.unten", PtInRect(&a, p));
 }
 
+/* Zeiger als CURSORICONINFO im Speicher: der Office-Manager liest so die
+   Form von GetCursor() fuer seine Kurzhilfe */
+static void t_curinfo(void)
+{
+    static BYTE ab[128], xb[128];
+    HCURSOR c;
+    WORD FAR *p;
+    int i;
+    for (i = 0; i < 128; i++) { ab[i] = (BYTE)i; xb[i] = (BYTE)(0x80 + i); }
+    lg_group("USER.Cursor");
+    c = CreateCursor(inst, 3, 5, 32, 32, ab, xb);
+    p = (WORD FAR *)LockResource(c);
+    lg_yes("CurInfo.lock", p != NULL);
+    if (p) {
+        lg_num("CurInfo.hotx", p[0]); lg_num("CurInfo.hoty", p[1]);
+        lg_num("CurInfo.breite", p[2]); lg_num("CurInfo.hoehe", p[3]);
+        lg_num("CurInfo.zeile", p[4]); lg_hex("CurInfo.ebenen", p[5]);
+        lg_hex("CurInfo.and", p[6 + 10]); lg_hex("CurInfo.xor", p[6 + 64 + 10]);
+        UnlockResource(c);
+    }
+    DestroyCursor(c);
+    p = (WORD FAR *)LockResource(LoadCursor(0, IDC_ARROW));
+    if (p) {
+        lg_num("CurInfo.pfeil.breite", p[2]); lg_num("CurInfo.pfeil.hoehe", p[3]);
+        lg_num("CurInfo.pfeil.zeile", p[4]); lg_hex("CurInfo.pfeil.ebenen", p[5]);
+    }
+}
+
 static void t_str(void)
 {
     static char s[40];
@@ -911,7 +939,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     inst = hi;
     lg_open(hi, "R_USER");
     t_rect();
-    t_str();
+    t_curinfo(); t_str();
     t_class();
     t_cls2();
     t_wnd();
