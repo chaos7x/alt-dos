@@ -5059,6 +5059,14 @@ Windows 3.1 (R_MSG „USER.Expose.nr.*“, `sw_nored` in `gui/user.c`).
 Geprüft in QEMU: Kategorie und Lieferant zeigen nach der Auswahl den
 neuen Wert.
 
+Nachtrag 23.12.2026: Beim Laden einer Datenbank versteckt Access sein
+Hauptfenster mit `SetWindowPos` (SWP_HIDEWINDOW) und zeigt es über
+WM_SETREDRAW wieder. Unter Windows 3.1 bleibt es dabei aktiv und behält
+den Fokus, auch WM_SHOWWINDOW kommt nur von ShowWindow; bei uns war danach
+kein Fenster aktiv (Titelleiste grau, Tasten gingen ins Leere). Jetzt
+wie Windows (`sw_nored` Bit 1, R_MSG „USER.Expose.SwpHide.*“, Soll aus
+Windows 3.11). Geprüft in QEMU (RUNALL, NWIND.MDB) und 86Box P3B-F.
+
 Zweiter Nachtrag 18.12.2026 (Video des Nutzers, 86Box, Build 2005,
 Formular „Artikel und Lieferanten“): das Feld blieb trotzdem leer, kurz
 fehlten auch alle Texte. Ursache: der Klick in die offene Liste machte

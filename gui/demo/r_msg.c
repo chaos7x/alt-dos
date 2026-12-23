@@ -540,6 +540,29 @@ static void t_expose(HINSTANCE hi)
         upd("nr.popup.G", g);
         DestroyWindow(q);
     }
+    /* oberstes Fenster ueber SetWindowPos verstecken und wieder zeigen:
+       es bleibt aktiv und behaelt den Fokus (Access 2.0 beim Laden) */
+    {
+        HWND q = CreateWindow("R_Log", "", WS_OVERLAPPEDWINDOW,
+                              90, 90, 120, 90, 0, 0, hi, NULL);
+        HWND k = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE,
+                              5, 5, 30, 20, q, (HMENU)1, hi, NULL);
+        ShowWindow(q, SW_SHOW); SetFocus(k); pump();
+        SetWindowPos(q, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE |
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        pump();
+        lg_yes("SwpHide.sichtbar", IsWindowVisible(q));
+        lg_yes("SwpHide.aktiv", GetActiveWindow() == q);
+        lg_yes("SwpHide.fokus", GetFocus() == k);
+        SetWindowPos(q, 0, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE |
+                     SWP_NOSIZE | SWP_NOZORDER);
+        pump();
+        lg_yes("SwpHide.zeigen.aktiv", GetActiveWindow() == q);
+        lg_yes("SwpHide.zeigen.fokus", GetFocus() == k);
+        ShowWindow(q, SW_HIDE); pump();
+        lg_yes("SwpHide.sw.aktiv", GetActiveWindow() == q);
+        DestroyWindow(q); pump();
+    }
     /* Liste ohne SWP_NOREDRAW versteckt, danach gibt das Programm sein
        Fenster per ValidateRect frei (Access 2.0 "Gesuchter Artikel"
        nach dem Wechsel des Datensatzes): bleibt das Bild der Liste? */
