@@ -88,5 +88,6 @@ unsigned __far kf_kseg_alloc(unsigned long bytes);
 #define blk_media(d)                kf_blk_media(d)
 #define blk_nomedia(d)              kf_blk_nomedia(d)
 #define kseg_alloc(b)               kf_kseg_alloc(b)
+unsigned __far kseg_tab(unsigned *slot, unsigned long bytes);   /* shrseg.c */
 
 #endif

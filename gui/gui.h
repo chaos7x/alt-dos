@@ -76,6 +76,7 @@ void srv_idle(int ran);
 extern BYTE srv_act, mm_fake;           /* gsrv.c, user.c: kurze Runde    */
 DWORD API GetTickCount(void);
 int  srv_pending(void);
+extern BYTE nm_note;                    /* FX-Programm abgewiesen: Meldung */
 int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);

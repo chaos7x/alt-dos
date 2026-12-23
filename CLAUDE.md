@@ -1257,6 +1257,12 @@ Prüfung mit CLIPTEST/CLIPW16.
 (154) erledigt 23.12.2026 – Systemsteuerung Stufe 3 (main 4c54ee97):
 fremde `.CPL`-Module, `apps/ctl_cpl.c`, Win16-Helfer `gui/cplrun.c`,
 Prüfmodul `gui/demo/cpltest.c`; Quelle wie main.
+(155) erledigt 23.12.2026 (Programme bei vollem Speicher): Tabellen, die
+ein FAPI-Aufruf bei Bedarf anlegt, über `kseg_tab` (shrseg.c, auf `main`
+segpg.c) – schafft erst Platz, kann schlafen, also Namen und Plätze erst
+danach suchen; `GQ_NOMEM`: abgewiesene FX-Programme enden mit Meldung statt
+unsichtbar zu warten; GUI hält Kopf und Puffer zum Nachladen ihres Codes
+vor (`gx_ts`, `gx_buf`; `np_res` nur mit CPU386). QEMU 3/4 MB, IPC-Tests.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

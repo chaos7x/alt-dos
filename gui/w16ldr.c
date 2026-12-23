@@ -782,6 +782,14 @@ static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
    Excel 5 lasen vorher 3,2/3,5 MB beim Start. */
 BYTE w16_lazy = 1;                      /* SET GUILAZY=0 schaltet ab      */
 static BYTE np_busy;
+/* Zugesagter Speicher, den np_load fuer Kopf und Puffer hergibt: ein
+   Codesegment eines laufenden Programms muss sich immer nachladen lassen,
+   sonst endet die Oberflaeche. Kostet keine Seite, solange niemand
+   hineinschreibt (386; 5.x belegt Segmente ganz: kein Vorrat) */
+#ifdef CPU386
+#define NP_RES 0x4000
+static WORD np_res;
+#endif
 
 /* Eigene Codesegmente von GUI.EXE verwerfbar (6.6, docs/OPTIMIERUNG.md
    A3, wie Windows bei Code aus der EXE): bei Speichermangel gibt der
@@ -794,6 +802,13 @@ static BYTE np_busy;
 static WORD gx_lo, gx_hi;               /* LDT-Indizes [gx_lo, gx_hi)    */
 static int gx_reload(WORD sel);
 #define GX_SEGTAB(s) (W(nh + 0x22) + ((s) - 1) * 8)     /* in tsel       */
+/* Beim Nachladen selbst nichts mehr anfordern: war die Zusage (RAM und
+   Auslagerungsdatei) gerade ausgeschoepft, endete die ganze Oberflaeche
+   mitten im Betrieb (2 MB mit sieben Programmen, 23.12.2026). Kopf und
+   Segmenttabelle von GUI.EXE (gx_ts) und der Puffer fuer Relokationen
+   (gx_buf) bleiben daher von Anfang an da. */
+static WORD gx_ts, gx_buf, gx_tab, gx_sh;
+#define GXW(o) (*(WORD FAR *)MKFP(gx_ts, gx_tab + (s - 1) * 8 + (o)))
 
 static int gx_open(void)
 {
@@ -818,13 +833,20 @@ void gx_discard(void)
 {
     WORD i, lo = (SELOF((void FAR *)np_load) >> 3) + 1;
     WORD hi = SELOF((void FAR *)win_flags) >> 3;
-    if (!w16_lazy || hi <= lo || gx_open()) {
+    if (!w16_lazy || hi <= lo || gx_open() || !(gx_buf = seg_new(8 * 32))) {
         gx_close();
         return;
     }
+#ifdef CPU386
+    np_res = seg_new(NP_RES);
+#endif
+    gx_tab = W(nh + 0x22);
+    gx_sh = W(nh + 0x32) ? W(nh + 0x32) : 9;
     for (i = lo; i < hi && i - 1 <= W(nh + 0x1C); i++)
         if (!(TW(GX_SEGTAB(i - 1) + 4) & 1) && TW(GX_SEGTAB(i - 1)))
             fapi_call(NK_SEGCTL, SEG_DISCARD, (i << 3) | 7, 0);
+    gx_ts = tsel;                       /* gx_close laesst sie stehen    */
+    tsel = 0;
     gx_close();
     gx_lo = lo;
     gx_hi = hi;
@@ -834,17 +856,19 @@ void gx_discard(void)
 static int gx_reload(WORD sel)
 {
     WORD s = (sel >> 3) - 1, sh, o, len, fl, n, k, j, src, rf, off, a, b, v, nxt, lim;
-    WORD rs = 0;
     BYTE FAR *r;
     BYTE FAR *d;
     unsigned long rp;
     int rc = 1;
-    if (gx_open())
+    sh = gx_sh;
+    o = GXW(0);
+    len = GXW(2);
+    fl = GXW(4);
+    if (NK_FAILED(fapi_call(NK_MODULE, MODULE_NAME, 0, (WORD)(void *)lpath)))
         goto out;
-    sh = W(nh + 0x32) ? W(nh + 0x32) : 9;
-    o = TW(GX_SEGTAB(s));
-    len = TW(GX_SEGTAB(s) + 2);
-    fl = TW(GX_SEGTAB(s) + 4);
+    lh = DosOpen(lpath);
+    if (NK_FAILED(lh))
+        goto out;
     fapi_call(NK_SEGCTL, SEG_TODATA, sel, 0);
     lim = lsl_p(sel);
     if (lseek((unsigned long)o << sh) ||
@@ -856,15 +880,15 @@ static int gx_reload(WORD sel)
     d = MKFP(sel, 0);
     if (fl & 0x100) {
         rp = ((unsigned long)o << sh) + (len ? len : 0x10000UL);
-        if (!(rs = seg_new(8 * 32)) || lseek(rp) || lread_sel(rs, 0, 2))
+        if (lseek(rp) || lread_sel(gx_buf, 0, 2))
             goto out;
-        n = *(WORD FAR *)MKFP(rs, 0);
+        n = *(WORD FAR *)MKFP(gx_buf, 0);
         while (n) {
             k = n > 32 ? 32 : n;
-            if (lread_sel(rs, 0, k * 8))
+            if (lread_sel(gx_buf, 0, k * 8))
                 goto out;
             n -= k;
-            for (r = MKFP(rs, 0); k--; r += 8) {
+            for (r = MKFP(gx_buf, 0); k--; r += 8) {
                 src = r[0];
                 rf = r[1];
                 off = *(WORD FAR *)(r + 2);
@@ -909,9 +933,8 @@ static int gx_reload(WORD sel)
     }
     rc = 0;
 out:
-    if (rs)
-        seg_del(rs);
-    gx_close();
+    if (!NK_FAILED(lh))
+        lh_close();
     sel = ((s + 1) << 3) | 7;
     fapi_call(NK_SEGCTL, SEG_TOCODE, sel, 0);
     fapi_call(NK_SEGCTL, SEG_DISCARD, sel, 0);
@@ -927,16 +950,10 @@ int np_load(WORD sel)
         DosSleep(1);
     np_busy = 1;
     if ((sel >> 3) >= gx_lo && (sel >> 3) < gx_hi) {   /* GUI.EXE selbst */
-        WORD olh = lh, otsel = tsel, otbase = tbase, sv;
+        WORD olh = lh;
         unsigned long olpos = lpos;
-        int rc = 1;
-        if ((sv = seg_new(64)) != 0) {
-            fmemcpy(MKFP(sv, 0), (void FAR *)nh, 64);
-            rc = gx_reload(sel);
-            fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
-            seg_del(sv);
-        }
-        lh = olh; tsel = otsel; tbase = otbase; lpos = olpos;
+        int rc = gx_reload(sel);                /* nh, tsel bleiben      */
+        lh = olh; lpos = olpos;
         np_busy = 0;
         if (rc) {
             static const char __far gx_err[] = "GUI.EXE: Segment nicht nachgeladen ";
@@ -963,6 +980,12 @@ found:
         WORD olh = lh, otsel = tsel, otbase = tbase, onm = nmiss, otr = tr_sel, oto = tr_off, sv;
         unsigned long olpos = lpos;
         int rc;
+#ifdef CPU386
+        if (np_res) {                           /* Vorrat fuer Kopf und  */
+            seg_del(np_res);                    /* Puffer freigeben      */
+            np_res = 0;
+        }
+#endif
         sv = seg_new(64);
         if (!sv)
             goto bad;
@@ -976,6 +999,9 @@ found:
         fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
         seg_del(sv);
         lh = olh; tsel = otsel; tbase = otbase; nmiss = onm; lpos = olpos;
+#ifdef CPU386
+        np_res = seg_new(NP_RES);
+#endif
         if (rc)
             goto bad;
     }
