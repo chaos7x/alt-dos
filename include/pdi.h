@@ -18,6 +18,8 @@
 #ifndef PDI_H
 #define PDI_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define PDI_VER_MAJ   1
 #define PDI_VER_MIN   0
 #define PDI_VERSION   ((PDI_VER_MAJ << 8) | PDI_VER_MIN)
@@ -101,5 +103,7 @@ struct pdi_req {
 };
 
 typedef short (__far __pascal *PDIFN)(struct pdi_req __far *r);
+
+#pragma pack(pop)
 
 #endif

@@ -2,7 +2,10 @@
 # SDK, DDK und Programmierdoku
 
 Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
-Bestandsaufnahme und Aufbau, **noch kein Code**. Gebaut wird zur 6.7.
+Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
+(Freigabe von 6.6 erfolgt) läuft S1: die Pflichtpunkte 1 bis 4 der
+Aufräumliste sind auf `main` umgesetzt, das Paket selbst gibt es noch
+nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 
 ## Kurzfassung
 
@@ -15,7 +18,7 @@ Bestandsaufnahme und Aufbau, **noch kein Code**. Gebaut wird zur 6.7.
 - Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
   einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
   Funktionen der GUI-Bibliothek nennt die Doku 21.
-- Vor der 6.7 sind neun Stellen aufzuräumen (Abschnitt „Aufräumen vor
+- Vor der 6.7 sind neun Stellen aufzuräumen, vier davon sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
 - Ein eigenes SDK für Win16, OS/2 1.x oder DOS braucht es nicht.
@@ -102,29 +105,35 @@ weil beide Proben keine Hardware ansprechen.
 
 ## Aufräumen vor der 6.7
 
-Nach Wichtigkeit. 1 bis 4 sind Pflicht, weil sie sich nach der
+Nach Wichtigkeit. 1 bis 4 waren Pflicht, weil sie sich nach der
 Veröffentlichung nur noch mit einem Bruch ändern lassen.
 
-1. **Packung der Strukturen festschreiben.** `fapi_abi.h`, `drv.h` und
-   `ifsmod.h` verlassen sich auf den Schalter `-zp1`. Mit der Vorgabe
-   von Watcom sind neun Strukturen anders groß (z. B. `fapi_dirent_s`
-   280 statt 278 Byte, `drv_req` 156 statt 155), und das Programm
-   übergibt still falsche Daten. Abhilfe: `#pragma pack(push, 1)` und
-   `pop` in den Headern; auch `drvlib.h` stellt die Packung heute nicht
-   wieder her.
-2. **Öffentlich und intern trennen.** Die 21 Aufrufe der Klasse V (z. B. `FAPI_UFS`)
-   und einzelne andere wie `FAPI_SEGCTL` und `FAPI_NBQ` sind vor allem
-   für mitgelieferte Programme gedacht. Jeder Aufruf bekommt eine
-   Kennzeichnung öffentlich oder intern; nur öffentliche kommen in die
-   Referenz und werden zugesagt. Auch intern bleibt die Nummer belegt.
-3. **Namen festlegen.** Tabelle, `fapi.h` und `fapios2.h` abgleichen; für
-   jeden öffentlichen Aufruf genau ein Name, nach der Regel OS/2-1.x-Name.
-   Heute ohne Makro in `fapi.h`: `KLOG`, `NET`, `RANDOM`, `UFS`,
-   `SEGCTL`, `VIOWIN`, `CDAUDIO`, `NBQ`, `FHINFO`, `CWAIT`.
-4. **Treiber müssen den Kernel fragen können.** Beim Laden erfährt ein
-   Treiber weder Kernel- noch DDI-Version. Vorschlag: ein neuer DevHlp
-   für beides; ältere Kernel antworten auf Unbekanntes schon heute mit
-   FFFFh, das genügt zur Unterscheidung.
+1. **Packung der Strukturen festschreiben – erledigt (23.12.2026).**
+   Vorher verließen sich `fapi_abi.h`, `drv.h` und `ifsmod.h` auf den
+   Schalter `-zp1`; mit der Vorgabe von Watcom waren neun Strukturen
+   anders groß (z. B. `fapi_dirent_s` 280 statt 278 Byte, `drv_req` 156
+   statt 155), und das Programm übergab still falsche Daten. Jetzt setzen
+   alle gemeinsamen Header `#pragma pack(push, 1)` und stellen den alten
+   Wert wieder her. `tests/sdk/groessen.c` prüft 117 Strukturen bei jedem
+   Bau mit `-zp1`, `-zp2`, `-zp4` und `-zp8`.
+2. **Öffentlich und intern trennen – erledigt (23.12.2026).** 99 der 117
+   Aufrufe sind öffentlich. Intern (`@INTERN` in `fapi_abi.h`, „(intern)“
+   in der Tabelle) sind 18: `SIGRETURN`, `DISKINFO`, `OPENDISK`,
+   `FMTTRACK`, `SUBST`, `QSUBST`, `JOIN`, `QJOIN`, `CACHEINFO`, `BUSINFO`,
+   `DRIVER`, `LOOP`, `KLOG`, `UFS`, `UNINAME`, `SEGCTL`, `VIOWIN`, `NBQ`.
+   Die Wahl ist vorsichtig: ein interner Aufruf lässt sich später
+   öffentlich machen, umgekehrt wäre es ein Bruch. Auch intern bleibt die
+   Nummer belegt.
+3. **Namen festlegen – erledigt (23.12.2026).** Jeder öffentliche Aufruf
+   hat einen C-Namen, nach Möglichkeit den von OS/2 1.x. Neu in `fapi.h`:
+   `DosNet`, `DosRandom`, `DosCdAudio`, die Warteschlangen
+   (`DosCreateQueue` bis `DosQueryQueue`) und Zeitgeber (`DosTimerAsync`,
+   `Start`, `Stop`); `DosCWait`, `DosQFileInfo` und `DosSetFileInfo`
+   stehen in `fapios2.h`. `tools/sdkcheck.py` hält Header und Tabelle
+   zusammen und bricht sonst den Bau ab.
+4. **Treiber fragen den Kernel – erledigt (23.12.2026).** `DH_VERSION`
+   (48) liefert Kernel- und DDI-Version, ältere Kernel antworten FFFFh
+   (`docs/DDI.md` „Der gemeinsame Rahmen“).
 5. **Header einzeln nutzbar machen.** Versionsnummer für das SDK als
    festen Header mitgeben (Zielversion wählbar, statt aus `VERSION`),
    Fehlernummern von `natapi.h` lösen, `usbddi.h`, `nbapi.h`,
@@ -140,7 +149,7 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
 8. **Lücken im DDK entscheiden.** `DH_COMREG` (seriell) entweder mit
    einem ersten Abnehmer umsetzen oder in DDK 1.0 ausdrücklich
    ausnehmen; Box-Module in die Klassentabelle von `docs/DDI.md`
-   aufnehmen; `DH_NETCTL` und `DH_NETINFO` beschreiben.
+   aufnehmen. `DH_NETCTL` und `DH_NETINFO` sind beschrieben (23.12.2026).
 9. **`mkfx` ohne Python.** Als kleines C-Programm, das unter Linux,
    Windows und in AT-DOS selbst läuft. Dann genügt Open Watcom.
 
@@ -234,13 +243,13 @@ mit einer Ausnahme versehen.
 | Stufe | Inhalt | Prüfung |
 |---|---|---|
 | S0 | dieses Konzept | erledigt 22.12.2026 |
-| S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
+| S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage (1–4 erledigt 23.12.2026), Header | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
 | S2 | Bibliotheken und `mkfx` in C (6, 7, 9) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
 | S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
 
-S1 beginnt erst nach der Freigabe von 6.6. S4 ist der größte Brocken und kann neben S2 und S3 wachsen.
+S4 ist der größte Brocken und kann neben S2 und S3 wachsen.
 Der Zeitpunkt passt: 6.7 ist der Abschluss der 16-Bit-Linie, danach
 ändern sich die Schnittstellen nicht mehr (`docs/FAHRPLAN.md`,
 Schritt 5).

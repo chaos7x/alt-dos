@@ -6734,6 +6734,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return vdd_reg(drv_of(dsel), dsel, bx);
     if (fn == DH_VDDSVC)
         return vdd_svc(drv_of(dsel), dsel, bx);
+    if (fn == DH_VERSION)                       /* 6.7: DHV_*           */
+        return bx == DHV_KERNEL ? FAPI_VERSION : bx == DHV_DDI ? DRV_VERSION : 0xFFFF;
     if (fn == DH_KBDEVENT)                      /* 6.7: USB-Tastatur    */
         return kbd_event(bx);
     if ((fn >= DH_NETREG && fn <= DH_NETKICK) ||    /* Netzwerk (net.c),    */

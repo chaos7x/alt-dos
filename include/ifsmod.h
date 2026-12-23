@@ -19,6 +19,8 @@
 #ifndef IFSMOD_H
 #define IFSMOD_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define IFS_PATHLEN 261             /* kanonischer Pfad intern (260 + 0)  */
 #define IFS_NAMELEN 256             /* Name in Verzeichniseintraegen      */
 
@@ -131,5 +133,7 @@ struct ifs_req {
     unsigned long  ftime;           /* schreibende Auftraege: jetzt, FAT-
                                        Datum << 16 | Uhrzeit             */
 };
+
+#pragma pack(pop)
 
 #endif

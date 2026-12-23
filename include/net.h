@@ -56,7 +56,7 @@
 #define NF_CSUM4        0x0040      /* spaeter: Pruefsummen IPv4           */
 #define NF_CSUM6        0x0080      /* spaeter: Pruefsummen IPv6           */
 
-#pragma pack(1)
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 struct net_reg {                    /* Karte -> DH_NETREG                 */
     unsigned short version;         /* 1                                   */
     unsigned short size;            /* sizeof(struct net_reg)              */
@@ -151,6 +151,6 @@ struct net_tap {
                                        sel:off setzen, 0:0 = verwerfen     */
     unsigned short done_off;        /* IRQ: ES:BX = net_pkt, Rahmen fertig */
 };
-#pragma pack()
+#pragma pack(pop)
 
 #endif

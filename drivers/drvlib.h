@@ -9,7 +9,7 @@
 #include <i86.h>
 #include "../include/drv.h"
 
-#pragma pack(1)
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 extern unsigned short req_sel, req_off;
 extern void __far *devhlp_ptr;
@@ -158,5 +158,7 @@ char *scat(char *d, const char *s)
     *d = 0;
     return d;
 }
+
+#pragma pack(pop)
 
 #endif

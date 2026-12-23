@@ -46,6 +46,18 @@ fortlaufend, nie neu vergeben). Programme erreichen einen Treiber über
 beantworten `DRV_DEINIT`, `DRV_SUSPEND`/`DRV_RESUME`. Das bleibt so –
 die Klassen unten setzen darauf auf.
 
+**Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
+`DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.0).
+Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
+Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
+gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
+
+**Packung**: die Kopfdateien setzen `#pragma pack(push, 1)` selbst, ein
+Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
+`tests/sdk/groessen.c` hält die Größe aller gemeinsamen Strukturen fest
+(Teil von build.sh); wächst eine davon hinten, dort nachtragen.
+
 ## Klassen
 
 | Klasse | Schnittstelle | Ist | Maßnahme |
@@ -60,6 +72,15 @@ die Klassen unten setzen darauf auf.
 | Seriell | im Kernel (16550, `FAPI_COMCTL`), VIOSER über `DRV_IOCTL` | kein Treibermodell | Entwurf `DH_COMREG` (unten) |
 | USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID) | `docs/USB.md` |
 | Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
+
+### Netz
+
+Neben den Aufrufen für Kartentreiber (`docs/NETZWERK.md`) gibt es zwei für
+den Protokollstapel: `DH_NETINFO` (BX = Nummer der Karte, CX = `struct
+net_reg` im DS → 0, 1 = keine Karte) liefert die Anmeldung einer Karte,
+`DH_NETCTL` (BX = `struct net_ctl` im DS, `ifc` = Karte) reicht einen
+Auftrag an deren Steuerroutine weiter (→ deren Ergebnis, 1 = keine Karte
+oder keine Routine).
 
 ### Massenspeicher
 
@@ -408,6 +429,9 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
    festgeschrieben, keine Codeänderung (oben).
 
 ## Rückport 5.x
+
+`DH_VERSION` und Packung (23.12.2026): `include/drv.h` u. a.,
+kernel.c `devhlp_dispatch`, `tools/sdkcheck.py`, `tests/sdk/groessen.c`.
 
 `DRV_INFO`: `include/drv.h`, `drivers/drvinfo.h`, die neun
 Plattentreiber, `kernel/apm.c` (`drv_info_load`/`drv_info_user`),

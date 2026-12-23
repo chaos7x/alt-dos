@@ -38,7 +38,7 @@
 #define USB_DDI_VER     0x0100      /* 1.0                                */
 #define USBD_IDC        "USBD$   "  /* Name fuer DH_ATTACHDD (8 Zeichen) */
 
-#pragma pack(1)
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 /* Gemeinsamer Aufrufblock (ES:BX bei jedem IDC-Aufruf) */
 struct usb_call {
@@ -197,6 +197,6 @@ struct usb_dev {
                                        1 = nicht meins                    */
 #define CL_DETACH       2           /* arg = Geraet: abgezogen            */
 
-#pragma pack()
+#pragma pack(pop)
 
 #endif

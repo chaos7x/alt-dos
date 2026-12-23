@@ -1614,7 +1614,6 @@ static void bind(void)
     sasl_bind();
 }
 
-#define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 
 /* Adresse eines DCs nach krb_kdc (Name per DNS, Zahlenadresse direkt) */
 static int dc_addr(const char *n)

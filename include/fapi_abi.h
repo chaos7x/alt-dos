@@ -10,9 +10,22 @@
  *
  *     AX = Funktionsnummer, BX/CX/DX = Argumente, Rueckgabe in AX
  *     Zeiger-Argumente sind near und beziehen sich auf das DS des Aufrufers.
+ *
+ * Oeffentlich ist jeder Aufruf, der nicht hier als intern steht: er
+ * behaelt Nummer, Bedeutung und Strukturen (docs/SDK-DDK.md). Interne
+ * Aufrufe gehoeren den mitgelieferten Werkzeugen und Diensten; ihre
+ * Nummer bleibt belegt, ihre Form darf sich aendern. Die Zeilen
+ * "@INTERN" liest tools/sdkcheck.py - Format beibehalten.
+ *
+ * @INTERN FAPI_SIGRETURN FAPI_DISKINFO FAPI_OPENDISK FAPI_FMTTRACK
+ * @INTERN FAPI_SUBST FAPI_QSUBST FAPI_JOIN FAPI_QJOIN FAPI_CACHEINFO
+ * @INTERN FAPI_BUSINFO FAPI_DRIVER FAPI_LOOP FAPI_KLOG FAPI_UFS
+ * @INTERN FAPI_UNINAME FAPI_SEGCTL FAPI_VIOWIN FAPI_NBQ
  */
 #ifndef FAPI_ABI_H
 #define FAPI_ABI_H
+
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 #define FAPI_GATE           0x23    /* GDT-Eintrag 4, RPL 3            */
 
@@ -1768,6 +1781,8 @@ struct fapi_cwait {
     unsigned short rcab;            /* aus: Rueckgabewert, Bit 8 = vom
                                        System abgebrochen (wie QCHILDRC 1) */
 };
+
+#pragma pack(pop)
 
 /* FAPI-Fehler -> OS/2-Fehlernummer fuer die OS/2-1.x-Schicht und
    apps/fapios2.h; allg fuer FAPI_ERROR. Die Tabelle selbst steht in

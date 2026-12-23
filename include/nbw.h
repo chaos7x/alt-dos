@@ -26,6 +26,8 @@
 #ifndef NBW_H
 #define NBW_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define NBW_NAME        "\\SHAREMEM\\NETBIOS"
 #define NBW_MAGIC       0x574E          /* "NW"                           */
 #define NBW_SLOTS       16
@@ -63,5 +65,7 @@ struct nbw_hdr {
     struct nbw_cli c[NBW_NCLI];         /* c[0] ungenutzt (GUI: oben)     */
     struct nbw_slot s[NBW_SLOTS];
 };
+
+#pragma pack(pop)
 
 #endif

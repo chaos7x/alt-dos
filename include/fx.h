@@ -28,6 +28,8 @@
 #ifndef FX_H
 #define FX_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define FX_SIG0     'C'
 #define FX_SIG1     'H'
 #define FX_VERSION  1               /* ein Segment (Treiber)             */
@@ -88,5 +90,7 @@ struct fx_res_ent {
     unsigned long  off;             /* ab Anfang des Ressourcenteils    */
     unsigned long  len;             /* Bytes                            */
 };
+
+#pragma pack(pop)
 
 #endif

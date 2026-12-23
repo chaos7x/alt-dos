@@ -16,6 +16,8 @@
 #ifndef DRV_H
 #define DRV_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define DRV_SIG         "DRV1"
 
 struct drv_header {
@@ -225,6 +227,20 @@ struct drv_req {
                                        wechsel und DOS-Boxen. -> AL = LEDs
                                        (1 Rollen, 2 Num, 4 Feststell), AH
                                        = Wiederholrate wie Befehl F3h     */
+#define DH_VERSION      48          /* 6.7: BX = DHV_KERNEL -> AX = Version
+                                       des Kernels wie DosGetVersion (Haupt
+                                       << 8 | Neben * 10), DHV_DDI -> AX =
+                                       DRV_VERSION des Kernels. Kernel vor
+                                       6.7 kennen den Aufruf nicht und
+                                       antworten wie auf jede unbekannte
+                                       Nummer FFFFh. Geht schon in INIT und
+                                       aus der Interruptroutine           */
+#define DHV_KERNEL      0
+#define DHV_DDI         1
+#define DRV_VERSION     0x0100      /* dieser Kopfdatei: Haupt << 8 | Neben.
+                                       Neben steigt mit jedem neuen DRV_*,
+                                       DH_* oder Feld, Haupt nur bei einem
+                                       Bruch (docs/DDI.md)                */
 struct idc_ent {                    /* DH_ATTACHDD                        */
     unsigned short ip, cs, ds;
 };
@@ -435,5 +451,7 @@ struct drv_ioc {
 #define AR_READ         14          /* sel:off, len -> result = Bytes (wartet
                                        auf den ersten vollen Abschnitt)  */
 #define AR_RECSTOP      15          /* -> result = verlorene Abschnitte  */
+
+#pragma pack(pop)
 
 #endif

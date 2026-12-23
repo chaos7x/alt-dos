@@ -14,6 +14,8 @@
 #ifndef VDD_H
 #define VDD_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define DH_VDDREG       32          /* BX = struct vdd_reg (DS) -> 0 ok   */
 #define DH_VDDSVC       33          /* BX = struct vdd_svc (DS) -> AX     */
 
@@ -217,5 +219,7 @@ struct vdd_svc {
                                        (dann steht dort die Ersatzseite).
                                        Kann schlafen                     */
 #define VDD_HK_ADLIB    16          /* ADLIB_COPY=ON                     */
+
+#pragma pack(pop)
 
 #endif

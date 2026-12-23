@@ -14,6 +14,8 @@
 #ifndef REGPROTO_H
 #define REGPROTO_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define REG_PIPE            "\\PIPE\\REGISTRY"
 #define REG_MSGMAX          2046        /* Nachricht der Pipe (NP_MSG)      */
 #define REG_CHUNK           1024        /* Daten je Nachricht                */
@@ -115,5 +117,7 @@ struct reg_keyinfo {
     unsigned long nval, maxvname, maxvdata;
     unsigned short nclass;      /* Klasse folgt (Zeichen)                 */
 };
+
+#pragma pack(pop)
 
 #endif
