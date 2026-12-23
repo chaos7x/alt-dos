@@ -1133,6 +1133,9 @@ void __far sv_fbank(unsigned b) { sv_setbank(b); }
 int __far sv_fok(int s) { return ses[s].used && vga_ok; }
 void __far sv_fprep(void)               /* Chip kennen, danach Text neu  */
 {
+    gfx_out();                          /* Grafik vorn (GUI zeichnet     */
+                                        /* direkt): Bild sichern, redraw */
+                                        /* in sv_ftext holt es zurueck   */
     if (sv_chip == SV_UNK)
         sv_probe();
 }
