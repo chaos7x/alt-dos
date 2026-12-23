@@ -382,6 +382,8 @@ static void km_i(int s, const char __far *t)
     }
 }
 
+void kd_cli(void);
+#pragma aux kd_cli = "cli";
 void __far kinit_done(void)
 {
     unsigned long a = (KCODEI_LIN + (pfs_drive >= 0 ? kptext_size : 0)
@@ -392,6 +394,10 @@ void __far kinit_done(void)
         kinit_pg = (unsigned)(e - a);   /* MEM: nicht mehr Kernel        */
     }
     gdt[KIDATA_IDX].access = 0;
+    kd_cli();                           /* bis kt_boot_end: ein Takt, der noch
+                                       hier unterbricht, kaeme mit IRET nicht
+                                       mehr in dieses Segment zurueck (#GP,
+                                       Fehlercode KCODEI)                   */
     if (pfs_drive < 0)                  /* PROCFS an: KCODEI bleibt dafuer */
         gdt[KCODEI_IDX].access = 0;     /* zuletzt: das RETF von mem_free kam
                                        noch hierher zurueck (Selektor 0368h
