@@ -46,7 +46,10 @@ beim Nachladen von Win16-Code bei wenig Speicher, 9291bcfa IRQ und Speicher
 gescheiterter Treiber freigeben (von Hand übertragen, ohne die 6.7-Dienste),
 leere Hilfe im Office-Ratgeber (WINHELP, Makros der Themen), f772ad2b
 GUI-Programme bei vollem Speicher ohne Fenster, 472a29a9 Programm-Manager
-verschwand still, wenn ein anderes Programm ein leeres Laufwerk abfragte;
+verschwand still, wenn ein anderes Programm ein leeres Laufwerk abfragte,
+d242042c LDT-Vorrat für DLLs (PowerPoint, Druckmodul; von Hand übertragen),
+bb7e7e4b SetWindowPos versteckt ohne zu deaktivieren (Access), a476f1d5
+Mauszeiger als CURSORICONINFO (Office-Manager);
 dazu Platz für „6.6.1“ in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
