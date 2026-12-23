@@ -116,7 +116,7 @@ struct nemod {
 extern unsigned ldt_lo[];               /* kernel.c, ldt_free            */
 unsigned char ne_sh[128];               /* LDT-Eintraege der DLLs         */
 #if NLDT_MAX > 1024
-#error ne_sh und LDTD reichen nur fuer 1024 LDT-Eintraege
+#error ne_sh reicht nur fuer 1024 LDT-Eintraege
 #endif
 static unsigned ne_sel;                 /* Kernelsegment der Modultabelle,
                                            erst mit der ersten DLL (ne_tab) */

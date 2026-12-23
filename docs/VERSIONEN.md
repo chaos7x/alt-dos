@@ -25,8 +25,9 @@ Office-Manager zeigt die Kurzhilfe, v5.6 stürzt ab (QEMU, 86Box SCAT 4 MB);
 Access lädt, verlangt ohne eigenes Setup aber eine Personalisierung,
 daher bb7e7e4b weiter nur mit der Testreihe.
 Dazu auf 5.6.1 und 5.7 (Entscheidung des Nutzers, 23.12.2026: Word, Excel
-und Access sollen laufen): 1024 statt 512 LDT-Einträge je Task ab 3 MB
-(`NLDT_MAX`, LDTD damit genau 64 KB, 32 KB mehr RAM; Bedarf der GUI-LDT:
+und Access sollen laufen): 1024 (5.7: 816, dort sind es
+10 statt 8 Tasks) statt 512 LDT-Einträge je Task ab 3 MB (`NLDT_MAX`,
+alle LDTs zusammen höchstens 64 KB in LDTD; Bedarf der GUI-LDT:
 Word 6 611, Access 2.0 595, Excel 5 519) und INT 21h 5Ch meldet Erfolg,
 weil der 5.x-Kernel FAPI_FILELOCK nicht kennt (Word brach mit „SHARE.EXE
 laden“ ab). SetFocus auf ein unsichtbares Hauptfenster macht es aktiv

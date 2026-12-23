@@ -8,9 +8,12 @@
 #include "ifs.h"
 
 /* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
-#define NLDT_MAX    1024            /* 5.6.1: LDT-Eintraege je Task; Word 6 braucht
-                                       611, Access 2.0 595. Hoechstwert: LDTD
-                                       (NTASK * NLDT * 8) ist damit genau 64 KB */
+#define NLDT_MAX    816             /* LDT-Eintraege je Task; Word 6 braucht 611,
+                                       Access 2.0 595. NTASK * NLDT * 8 muss in
+                                       LDTD (64 KB) passen; 5.6.1 mit NTASK 8: 1024 */
+#if NTASK * NLDT_MAX > 8192
+#error LDTs aller Tasks passen nicht in LDTD (64 KB)
+#endif
 #define NLDT_MIN    256             /* unter 3 MB RAM (vorher 64 unter 3,5 MB) */
 extern unsigned nldt;               /* ldt_init: nach Speichergroesse      */
 #define NLDT        nldt
