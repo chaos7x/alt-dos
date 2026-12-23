@@ -128,7 +128,12 @@ sonst aus dem Programm (Win16 und seit 17.12.2026 FX mit Ressourcenteil,
 Alte Einträge mit .ICO-Namen (bis 17.12.2026 lagen die Symbole als
 Dateien in `\DOS`), deren Datei fehlt, nehmen das Symbol aus dem Programm
 (`old_ico` in task_progman.c: FENSTER/DOS/STANDARD → PROGMAN.EXE,
-CP* → CONTROL.EXE, sonst NAME.EXE). In QEMU geprüft: neue Vorgaben, alte
+CP* → CONTROL.EXE, sonst NAME.EXE). Seit 23.12.2026 auch
+Einträge mit Pfad (`C:\DOS\…ICO`, `C:\DOS\GUI\…ICO`) und die Namen der
+ersten Fassungen (UHR, RECHNER, NOTIZEN, DATEIEN, PROGRAMM); liegt das
+Windows-Verzeichnis noch in `\DOS\GUI`, sucht PROGMAN die Programme wie
+beim Laden (PATH). Anlass: SETUP löscht die alten Dateien beim
+Aktualisieren (`docs/FUNKTIONEN.md` „Programmformat“). In QEMU geprüft: neue Vorgaben, alte
 INI ohne .ICO-Dateien, fremdes Programm (Standard), `PROGMAN.EXE,3`. Ohne INI zwei Gruppen
 (Hauptgruppe, Zubehör). Gruppen lassen sich nur verkleinern, Schließen des
 Rahmens beendet die Oberfläche (ExitWindows; die Kunden bekommen GQ_QUIT).

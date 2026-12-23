@@ -1473,6 +1473,64 @@ static void copy_disk(unsigned n)       /* Diskette n (1: Stamm und      */
     sub[0] = 0;
 }
 
+/* ---- Alte Symboldateien ---- */
+/* Bis 17.12.2026 lagen die Symbole der eigenen GUI-Programme als .ICO in
+   \DOS (davor \DOS\GUI), seitdem stecken sie im Programm. Beim
+   Aktualisieren raeumt Setup sie weg (Wunsch des Nutzers, 23.12.2026) -
+   aber nur, was Byte fuer Byte von uns ist: Groesse und CRC-32 jeder
+   Fassung, die tools/mkicons.py je erzeugt hat. Eigene oder geaenderte
+   Symbole gleichen Namens bleiben. */
+#define ICO_LEN 766
+static const struct { const char *name; unsigned long crc; } old_ico[] = {
+    { "CALC", 0xC249E376UL }, { "CDSPIEL", 0x1C3D928EUL },
+    { "CLOCK", 0xA0147F22UL }, { "CONTROL", 0x42852225UL },
+    { "CPANZ", 0xA9385E34UL }, { "CPDRUCK", 0xF6368D51UL },
+    { "CPFARBE", 0x38C6B3E6UL }, { "CPKLANG", 0xD0E4936CUL },
+    { "CPLAND", 0x00864712UL }, { "CPMAUS", 0xB002ACB5UL },
+    { "CPSCHR", 0x4B5952B1UL }, { "CPTAST", 0xEE686C61UL },
+    { "CPZEIT", 0x340B7370UL }, { "DATEIEN", 0xA5F47007UL },
+    { "DOS", 0x9225F447UL }, { "FENSTER", 0x96539CC1UL },
+    { "GRUPPE", 0xB82A6B51UL }, { "GRUPPE", 0x2DB22D5BUL },
+    { "KLANGREC", 0x217E4CE6UL }, { "MEDIA", 0x91D6ACAEUL },
+    { "NOTEPAD", 0xCA8F1AD3UL }, { "NOTIZEN", 0xCA8F1AD3UL },
+    { "PROGMAN", 0xFAC9DB7DUL }, { "PROGRAMM", 0xFAC9DB7DUL },
+    { "RECHNER", 0xC249E376UL }, { "STANDARD", 0x35852D8DUL },
+    { "SYSINFO", 0x180FDD66UL }, { "UHR", 0xA0147F22UL },
+    { "WINFILE", 0xA5F47007UL },
+    { 0, 0 }
+};
+
+static unsigned long ico_crc(void)      /* CRC-32 ueber buf[0..ICO_LEN)  */
+{
+    unsigned long c = 0xFFFFFFFFUL;
+    unsigned i, k;
+    for (i = 0; i < ICO_LEN; i++) {
+        c ^= buf[i];
+        for (k = 0; k < 8; k++)
+            c = (c & 1) ? (c >> 1) ^ 0xEDB88320UL : c >> 1;
+    }
+    return ~c;
+}
+
+static void old_icons(void)
+{
+    static const char *const dirs[2] = { "DOS\\", "DOS\\GUI\\" };
+    unsigned d, i, h, n;
+    for (d = 0; d < 2; d++)
+        for (i = 0; old_ico[i].name; i++) {
+            mk(path, dst, dirs[d]);
+            scat(path, old_ico[i].name, sizeof(path));
+            scat(path, ".ICO", sizeof(path));
+            h = DosOpen(path);
+            if (FAPI_FAILED(h))
+                continue;
+            n = DosRead(h, buf, ICO_LEN + 1);
+            DosClose(h);
+            if (n == ICO_LEN && ico_crc() == old_ico[i].crc)
+                DosDelete(path);
+        }
+}
+
 static void insert_disk(unsigned n)
 {
     static char t[4];
@@ -1731,6 +1789,8 @@ void main(void)
         insert_disk(k);
         copy_disk(k);
     }
+    if (update)                         /* Symbole stecken im Programm   */
+        old_icons();
     if (nhw && isa_probe(dst)) {        /* Treiber spaeterer Disketten  */
         late_found = net_pick ? net_pick->name : "";
         if (write_config(1)) {

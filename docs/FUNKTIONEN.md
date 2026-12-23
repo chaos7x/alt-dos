@@ -2014,6 +2014,15 @@ SYSTEM-Verzeichnis, PATH). Symbole: PROGMAN.EXE 0 Programm-Manager,
 KLANGREC, CDSPIEL, MEDIA je eins. Spart Diskette 3 die 22 .ICO-Dateien
 (je 766 Byte, 22 Cluster).
 
+SETUP löscht beim Aktualisieren die alten .ICO-Dateien aus `\DOS` und
+`\DOS\GUI` (Wunsch des Nutzers, 23.12.2026; 6.7 und 5.7) – nur die
+mitgelieferten: Name, Größe und CRC-32 müssen zu einer Fassung passen, die
+`tools/mkicons.py` je erzeugt hat (`old_ico` in task_setup.c). Eigene und
+geänderte Symbole bleiben, auch unter gleichem Namen. Programmgruppen mit
+alten Verweisen behalten ihre Symbole (`docs/GUI-NATIV.md`). Geprüft in
+QEMU: Aktualisieren von der Setup-CD, Windows-Verzeichnis `\DOS` und
+`\DOS\GUI`, `fsck.fat` sauber.
+
 ## FAPI (Stand 21.12.2026)
 
 Dateinamen und Pfade nehmen bis 260 Zeichen an (wie bei OS/2), auch wenn FAT
