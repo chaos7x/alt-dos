@@ -77,6 +77,8 @@ unsigned char mou_kind, mou_irqn;       /* Art (INT 33h 24h) und IRQ     */
 int mx, my;                             /* Mickeys                       */
 static unsigned char mbtn;              /* Tasten jetzt                  */
 static int mou_adx, mou_ady;            /* DOS-Box: Mickeys ungekuerzt   */
+static unsigned mou_acc;                /* 0 = 1:1, s. MOU_ACCEL (fapi_abi.h) */
+static int mou_scale(int d);
 static signed char mou_as = -1;         /* ... fuer diese Sitzung        */
 static signed char wm_s = -1;           /* Box im Fenster (VW_MOUSE)     */
 static unsigned char wm_br, wm_bc;      /* ... Zeigerzelle laut Box      */
@@ -1267,6 +1269,10 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
         mou_adx += dx;
         mou_ady += dy;
     }
+    if (gm && mou_acc) {                    /* Systemsteuerung, Maus    */
+        dx = mou_scale(dx);
+        dy = mou_scale(dy);
+    }
     mx += dx;
     my += dy;
     if (mx < 0) mx = 0;
@@ -1486,6 +1492,25 @@ void __far vio_mou_close(int s, int t)
     ses[s].mou_owner = -1;
     ses[s].mou_show = 0;
     cur_dirty = 1;
+}
+
+/* FAPI_MOUSHOWPTR ab BX = 2 (6.7): Beschleunigung der Zeigerbewegung in
+   der Grafik (MOU_ACCEL), Sitzung vorn? (MOU_ISFG) */
+unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v)
+{
+    if (fn == MOU_ACCEL)
+        mou_acc = v;
+    return s >= 0 && s == fg;
+}
+static int mou_scale(int d)
+{
+    int a = d < 0 ? -d : d;
+    if (a > (int)(mou_acc & 127)) {
+        d += d;
+        if ((mou_acc & 0x8000) && a > (int)((mou_acc >> 7) & 127))
+            d += d;
+    }
+    return d;
 }
 
 void __far vio_mou_show(int s, int on)

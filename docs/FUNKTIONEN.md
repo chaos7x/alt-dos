@@ -278,9 +278,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   die Maus wirkt im Fenster wie im Vollbild (Programme mit MouOpen und
   INT 33h der DOS-Box, z. B. MSD; `VW_MOUSE`, 18.12.2026)
 - Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
-  Farben (sechs Schemata), Maus (Doppelklick, Tasten tauschen), Tastatur
-  (Verzögerung, Wiederholrate), Datum/Uhrzeit, Land (COUNTRY= in der
-  CONFIG.SYS), Klang (Ereignissen Klänge zuordnen wie Windows 3.1, eigene
+  Farben (Schemata, seit 6.7 auch eigene, jedes Element einzeln), Desktop
+  (6.7: Hintergrundbild, Muster, Bildschirmschoner mit `SCHONER.SCR`,
+  Blinkrate), Maus (seit 6.7 Zeigergeschwindigkeit, Doppelklick, Tasten
+  tauschen), Tastatur (Verzögerung, Wiederholrate), Datum/Uhrzeit,
+  Ländereinstellungen (WIN.INI `[intl]` und COUNTRY= in der CONFIG.SYS),
+  Anschlüsse (6.7: COM1–COM4, `[ports]`), Klang (Ereignissen Klänge zuordnen wie Windows 3.1, eigene
   Systemklänge, Lautstärke; `docs/MULTIMEDIA.md`), Schriftarten (Anzeigenamen wie
   Windows 3.1 aus der Schriftdatei bzw. WIN.INI `[fonts]`, TrueType in
   `\DOS\FONTS`, Core Fonts laden), Drucker (Standarddrucker, Anschluss
@@ -2117,7 +2120,7 @@ und Header auseinanderlaufen. Namen mit OS/2-Signatur stehen in
 | 55 | DosShutdownHold | nach SIG_SHUTDOWN: Herunterfahren aufhalten, weil das Programm den Benutzer fragt; Sitzung kommt nach vorn, der Kernel wartet bis zum Programmende (sonst 5 s) |
 | 56 | MouOpen         | → Anzahl Maustasten (0 = keine Maus); Ereignisse für die eigene Sitzung an, Zeiger zunächst aus |
 | 57 | MouReadEvent    | BX = Puffer (Tasten, Zeile, Spalte; mit MOU_XY zusätzlich x, y), CX = MOU_WAIT (1) warten \| MOU_XY (2) 8 statt 4 Byte \| MOU_TIME (4, 6.6) 10 Byte, dazu Takt beim Eintreffen (100 Hz, untere 16 Bit) → 0 Ereignis, 1 keins; Zeile/Spalte als Textzelle der Sitzung, Zeile FFh = Titel-/Statusleiste; x/y in Grafiksitzungen in Bildpunkten (12h 640×480, 13h 320×200), sonst Mickeys (8 je Spalte, 16 je Zeile) |
-| 58 | MouShowPtr      | BX = 1 Mauszeiger zeigen (invertierte Zelle), 0 verbergen |
+| 58 | MouShowPtr      | BX = 1 Mauszeiger zeigen (invertierte Zelle), 0 verbergen; seit 6.7 BX = 2 (`MOU_ACCEL`) Beschleunigung setzen (CX = Stufe 0–2 << 14 \| Schwelle 2 << 7 \| Schwelle 1, 0 = aus), BX = 3 (`MOU_ISFG`) nur fragen; beide liefern 1, wenn die Sitzung vorn ist |
 | 59 | DosClipPut      | BX = Selektor (0 = eigenes Datensegment), CX = Offset, DX = Länge → gespeichert (bis 16 KB); Zwischenablage für alle Sitzungen |
 | 60 | DosClipGet      | BX = Selektor (0 = eigenes), CX = Offset, DX = Platz → Länge des Inhalts |
 | 61 | VioGetBuf       | → Selektor auf den Bildschirmpuffer der eigenen Sitzung (logischer Puffer wie bei OS/2 1.x; Zelle = Zeichen \| Attribut << 8, Zeile r ab r·160) |

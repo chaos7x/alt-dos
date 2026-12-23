@@ -4986,6 +4986,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_MOUSHOWPTR:
+        if (a1 > 1)                             /* 6.7: MOU_ACCEL/_ISFG   */
+            return vio_mou_ctl(s, a1, a2);
         vio_mou_show(s, a1);
         return 0;
 

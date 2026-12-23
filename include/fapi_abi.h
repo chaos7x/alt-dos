@@ -1473,7 +1473,15 @@ struct fapi_label {
                                        100 Hz, untere 16 Bit wie FAPI_QTICKS)
                                        - Doppelklick nach dem Eintreffen,
                                        nicht nach dem Abholen */
-#define FAPI_MOUSHOWPTR     0x3A    /* BX = 1 Zeiger zeigen, 0 verbergen */
+#define FAPI_MOUSHOWPTR     0x3A    /* BX = 1 Zeiger zeigen, 0 verbergen;
+                                       6.7/5.7: MOU_ACCEL, MOU_ISFG */
+#define MOU_ACCEL           2       /* Zeiger in der Grafik beschleunigen:
+                                       CX = Stufe << 14 | Schwelle 2 << 7 |
+                                       Schwelle 1 (Mickeys je Meldung, bis
+                                       127); Stufe 0 aus, 1 ueber Schwelle 1
+                                       doppelt, 2 dazu ueber Schwelle 2
+                                       vierfach (wie MouseSpeed) */
+#define MOU_ISFG            3       /* -> 1 = eigene Sitzung vorn, sonst 0 */
 /* Zwischenablage des Kernels, fuer alle Sitzungen gemeinsam (auch die
    Konsolenmaus legt markierten Text hier ab). Zeilenende CR LF oder LF. */
 #define FAPI_CLIPPUT        0x3B    /* BX = Selektor (0 = eigenes Datensegment),
