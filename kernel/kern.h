@@ -283,6 +283,7 @@ struct drv_req;
 void __far pf_disk(int d, struct drv_req *r, unsigned long t0);
 int __far procfs_boot(char *path, unsigned max);  /* procfs.c: P: oder C:\\PROC */
 unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format */
+void __far rtc_user(unsigned long __far *p);    /* FAPI_GETDATETIME        */
 int __far rtc_set(unsigned date, unsigned time);    /* 0 = ok              */
 void __far rom_str(unsigned long lin, unsigned len, char __far *out, unsigned max);
 struct fapi_sysinfo;

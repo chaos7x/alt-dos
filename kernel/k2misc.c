@@ -61,6 +61,8 @@ void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used, unsigned 
     }
 }
 
+extern int current;
+
 /* ---- Echtzeituhr (CMOS) ------------------------------------------------ */
 static unsigned cmos(unsigned r)
 {
@@ -98,6 +100,21 @@ unsigned long __far rtc_stamp(void)
            ((h << 11) | (m << 5) | (s >> 1));
 }
 
+/* FAPI_GETDATETIME. Die Uhr zaehlt hier in 2 s; neun CMOS-Register kosten
+   je Zugriff rund 1 us, und Word fragt in seiner Leerlaufschleife staendig
+   (ein Zehntel der Rechenzeit): je Task 50 ms gemerkt (B23) */
+void __far rtc_user(unsigned long __far *p)
+{
+    unsigned long __far *c = TRTC(current);
+    unsigned long now = get_ticks(), st;
+    if (!c[0] || now - c[1] >= 5) {
+        st = rtc_stamp();
+        c[0] = (st >> 16) | (st << 16);         /* Datum zuerst          */
+        c[1] = now;
+    }
+    *p = c[0];
+}
+
 static unsigned to_bcd(unsigned v, unsigned bin)
 {
     return bin ? v : ((v / 10) << 4) | (v % 10);
@@ -109,6 +126,8 @@ int __far rtc_set(unsigned date, unsigned time)
     unsigned y = 1980 + (date >> 9), mo = (date >> 5) & 15, dd = date & 31;
     unsigned h = time >> 11, mi = (time >> 5) & 63, sc = (time & 31) << 1;
     unsigned bin = cmos(0x0B) & 4, b = cmos(0x0B), f;
+
+    TRTC(current)[0] = 0;
 
     if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || h > 23 || mi > 59 || sc > 59)
         return -1;

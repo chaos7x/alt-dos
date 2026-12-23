@@ -119,6 +119,7 @@ extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 #define TSIGCS(t)   (*(unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 36))  /* CS, DS beim Aufruf */
 #define TSIGDS(t)   (*(unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 38))  /* von DosSetSigHandler */
 #define TXCPT(t)    ((unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 40))   /* SEG_XCPTHND: IP, CS, SP, SS (CS 0 = aus) */
+#define TRTC(t)     ((unsigned long __far *)MK_FP(TD_SEL(t), TD_CS + 52))    /* FAPI_GETDATETIME: Datum/Zeit (0 = keine), Takt dazu */
 #define TSEL40(t)   (*(unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 48))  /* SEG_SEL40: Ersatz fuer Selektor 0040h (0 = aus) */
 #define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 32))  /* gleiches Programm? */
 #define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 36))

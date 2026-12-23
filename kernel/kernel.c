@@ -4918,12 +4918,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_GETDATETIME: {
-        static unsigned long st;
         if (!user_ok(usel, a1, 4, 1))
             return FAPI_ERROR;
-        st = rtc_stamp();
-        st = (st >> 16) | (st << 16);           /* Datum zuerst          */
-        far_copy(usel, a1, KDATA, (unsigned)&st, 4);
+        rtc_user((unsigned long __far *)MK_FP(usel, a1));
         return 0;
     }
 
