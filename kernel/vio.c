@@ -220,13 +220,14 @@ static void cursor(void)
 static void title_bar(void)
 {
     static char n[] = "Sitzung ?";
+    enum { TCOL = sizeof("AT-DOS " ATDOS_VER) + 1 };    /* "5.6" / "5.6.1" */
     vfill(0, TITLE_ATTR);
     vputs(0, 1, "AT-DOS " ATDOS_VER, TITLE_ATTR);
     if (fg >= 0) {
         n[8] = (char)('1' + fg);
-        vputs(0, 12, "\xB3", TITLE_ATTR);
-        vputs(0, 14, n, TITLE_ATTR);
-        vputs(0, 24, ses[fg].title, TITLE_ATTR);
+        vputs(0, TCOL, "\xB3", TITLE_ATTR);
+        vputs(0, TCOL + 2, n, TITLE_ATTR);
+        vputs(0, TCOL + 12, ses[fg].title, TITLE_ATTR);
     }
 }
 

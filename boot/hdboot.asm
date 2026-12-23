@@ -234,7 +234,7 @@ puts:   lodsb
 
 kname     db "ATDOS   SYS"
 msg_load  db "AT-DOS ", ATDOS_VER, " wird geladen", 13, 10, 0
-msg_nokrn db "ATDOS.SYS fehlt", 0
+msg_nokrn db "kein ATDOS.SYS", 0          ; kurz: Platz fuer "5.6.1"
 msg_err   db "Lesefehler", 0
 
 fat_lba  equ 0x7B00             ; Variablen unterhalb des Bootsektors
