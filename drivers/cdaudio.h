@@ -11,6 +11,7 @@
  */
 #ifndef CDAUDIO_H
 #define CDAUDIO_H
+#include "drvlib.h"
 #include "../include/fapi_abi.h"
 
 /* LBA -> MSF (Block 0 = 00:02:00), ohne 32-Bit-Division */

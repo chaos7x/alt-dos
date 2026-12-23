@@ -92,6 +92,8 @@ for z in 1 2 4 8; do
     wcc -q -ms -2 -zl -zls -zp$z -d0 -wx -we -i=$B -fo=$B/groessen.o tests/sdk/groessen.c ||
         { echo "FEHLER: Struktur mit -zp$z anders gross (tests/sdk/groessen.c)"; exit 1; }
 done
+# jeder Header fuer SDK und DDK laesst sich allein einbinden
+sh tests/sdk/header.sh $B || exit 1
 rm -f $B/groessen.o
 
 echo "Bootsektoren"

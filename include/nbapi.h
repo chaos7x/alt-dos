@@ -22,7 +22,12 @@
  */
 #ifndef NBAPI_H
 #define NBAPI_H
+#include "fapi_abi.h"
 #include "nbw.h"
+
+#ifndef NBA_F
+#error "Vor nbapi.h NBA_F(fn, a1, a2, a3) definieren (siehe oben)"
+#endif
 
 #define NBA_NERR_NETNOTSTARTED  2102    /* Dienst NETBIOS.EXE laeuft nicht */
 #define NBA_NERR_BUFTOOSMALL    2123

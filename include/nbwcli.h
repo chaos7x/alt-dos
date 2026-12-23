@@ -23,7 +23,15 @@
  */
 #ifndef NBWCLI_H
 #define NBWCLI_H
+#include "fapi_abi.h"
 #include "nbw.h"
+
+/* liefert der Einbinder (oben) */
+static unsigned nbw_semop(unsigned fn, unsigned long sem);
+static unsigned nbw_getseg(void);
+#ifndef NBW_NOCLI
+static int nbw_alive(unsigned pid);
+#endif
 
 #define NBWC_RET    1
 #define NBWC_BUF    4

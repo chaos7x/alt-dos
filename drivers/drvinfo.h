@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.6 - DRV_INFO fuer Treiber (DDI, docs/DDI.md). Nach drvlib.h
- * einbinden. Nur 286-Befehle (die Treiber laufen auch auf 5.x).
+ * AT-DOS 6.6 - DRV_INFO fuer Treiber (DDI, docs/DDI.md). Bindet drvlib.h
+ * ein. Nur 286-Befehle (die Treiber laufen auch auf 5.x).
  */
 #ifndef DRVINFO_H
 #define DRVINFO_H
+#include "drvlib.h"
 
 /* DRV_INFO beantworten (DDI, docs/DDI.md): r->buf_sel:buf_off zeigt auf
    eine genullte struct drv_info im Kernel */

@@ -3,7 +3,7 @@
 
 Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
-(Freigabe von 6.6 erfolgt) läuft S1: die Pflichtpunkte 1 bis 4 der
+(Freigabe von 6.6 erfolgt) ist S1 erledigt: die Punkte 1 bis 5 der
 Aufräumliste sind auf `main` umgesetzt, das Paket selbst gibt es noch
 nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 
@@ -18,7 +18,7 @@ nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 - Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
   einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
   Funktionen der GUI-Bibliothek nennt die Doku 21.
-- Vor der 6.7 sind neun Stellen aufzuräumen, vier davon sind erledigt (Abschnitt „Aufräumen vor
+- Vor der 6.7 sind neun Stellen aufzuräumen, fünf davon sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
 - Ein eigenes SDK für Win16, OS/2 1.x oder DOS braucht es nicht.
@@ -134,11 +134,17 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
 4. **Treiber fragen den Kernel – erledigt (23.12.2026).** `DH_VERSION`
    (48) liefert Kernel- und DDI-Version, ältere Kernel antworten FFFFh
    (`docs/DDI.md` „Der gemeinsame Rahmen“).
-5. **Header einzeln nutzbar machen.** Versionsnummer für das SDK als
-   festen Header mitgeben (Zielversion wählbar, statt aus `VERSION`),
-   Fehlernummern von `natapi.h` lösen, `usbddi.h`, `nbapi.h`,
-   `drvinfo.h`, `gfxddi.h` und `modutil.h` binden selbst ein, was sie
-   brauchen.
+5. **Header einzeln nutzbar machen – erledigt (23.12.2026).** Die
+   Version steht in `include/fapiver.h`: im Quellbaum aus `VERSION`, im
+   Paket legt S3 dort eine Fassung mit fester Nummer ab; wer für eine
+   ältere Version übersetzt, gibt `-dFAPI_VERSION=0x063C` vor.
+   `fapi_err.h` braucht `natapi.h` nicht mehr, ein Programm kommt mit
+   `fapi.h`, `fapi_abi.h`, `fapi_err.h` und `fapiver.h` aus. `usbddi.h`,
+   `usblib.h`, `drvinfo.h`, `gfxddi.h`, `cdaudio.h`, `modutil.h`,
+   `nbapi.h` und `nbwcli.h` binden selbst ein, was sie brauchen;
+   `nbapi.h` verlangt vorher nur `NBA_F`. `tests/sdk/header.sh`
+   übersetzt bei jedem Bau jeden der 25 Header allein. `usblib.h` braucht
+   `-3` (32-Bit-Zugriffe auf den DMA-Speicher).
 6. **Code aus den Headern nehmen.** `puts` und die Signalweiche aus
    `fapi.h`, die Funktionen aus `fapios2.h` in eine kleine Bibliothek
    `FAPI.LIB`. Dazu gehören die 32-Bit-Rechenhilfen, damit `long`
@@ -163,7 +169,7 @@ Setup-Disketten kommt es nicht, dort ist kein Platz.
 ATSDK\
   LIESMICH.TXT     erstes Programm in fünf Schritten
   BIN\             MKFX, Stub
-  H\               fapi_abi.h, fapi.h, fapios2.h, atgui.h, fx.h, atver.h
+  H\               fapi_abi.h, fapi.h, fapios2.h, atgui.h, fx.h, fapiver.h
   LIB\             CRT0.OBJ, FAPI.LIB, UTIL.LIB, ATGUI.LIB
   SRC\             Quellen der Bibliotheken
   BEISPIEL\        je ein Ordner mit MAKEFILE (wmake)
@@ -243,7 +249,7 @@ mit einer Ausnahme versehen.
 | Stufe | Inhalt | Prüfung |
 |---|---|---|
 | S0 | dieses Konzept | erledigt 22.12.2026 |
-| S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage (1–4 erledigt 23.12.2026), Header | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
+| S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
 | S2 | Bibliotheken und `mkfx` in C (6, 7, 9) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
 | S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |

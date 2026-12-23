@@ -14,6 +14,8 @@
  */
 #ifndef MODUTIL_H
 #define MODUTIL_H
+#include "../drivers/drvlib.h"
+#include "../include/ifsmod.h"
 
 void far_cpy(void __far *dst, const void __far *src, unsigned n);
 #pragma aux far_cpy = "push ds" "mov ds,dx" "rep movsb" "pop ds" \

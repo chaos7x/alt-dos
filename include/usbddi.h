@@ -34,6 +34,7 @@
  */
 #ifndef USBDDI_H
 #define USBDDI_H
+#include "drv.h"
 
 #define USB_DDI_VER     0x0100      /* 1.0                                */
 #define USBD_IDC        "USBD$   "  /* Name fuer DH_ATTACHDD (8 Zeichen) */

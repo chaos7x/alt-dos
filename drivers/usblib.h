@@ -2,10 +2,12 @@
 /*
  * AT-DOS 6.7 - Hilfen fuer USB-Treiber (USB-DDI, include/usbddi.h):
  * IDC-Aufrufe zwischen Treibern, ferne Einspruenge (dcrt0 fent0..4),
- * Doppelwoerter im DMA-Speicher. Nach drvlib.h einbinden.
+ * Doppelwoerter im DMA-Speicher. Bindet drvlib.h ein. Ab 386
+ * (rd32/wr32, wcc -3).
  */
 #ifndef USBLIB_H
 #define USBLIB_H
+#include "drvlib.h"
 #include "../include/usbddi.h"
 
 typedef unsigned (*fent_t)(void __far *);
