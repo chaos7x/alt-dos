@@ -26,6 +26,7 @@
 extern int current;
 pg_t __far kf_mem_get(unsigned n);
 unsigned __far kf_seg_alloc(int t, unsigned size);              /* kernel.c */
+unsigned __far kf_seg_free(int t, unsigned sel);
 unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit);
 void __far kf_shr_memfree(pg_t pg, unsigned units);
 int __far ipc_name(unsigned usel, unsigned off, char *nm, const char __far *pre, unsigned pl);
@@ -129,27 +130,30 @@ unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 
     switch (a1) {
     case SHRSEG_ALLOC:                  /* a2 = Groesse, a3 = Name oder 0 */
-        sh_name[0] = 0;
-        if (a3) {
-            if (ipc_name(usel, a3, sh_name, pre, 10))
-                return FAPI_ERROR;
-            if (by_name(sh_name) >= 0)
-                return FAPI_ERR_EXIST;
-        }
-        if (!shr_sel) {
-            shr_sel = kseg_alloc((unsigned long)NSHR * sizeof(struct kshr));
-            if (!shr_sel)
-                return FAPI_ERR_FULL;
-            zero_seg(shr_sel, NSHR * sizeof(struct kshr) / 2);
-        }
-        for (i = 0; i < NSHR && S(i)->used; i++)
-            ;
-        if (i == NSHR)
+        /* erst der Speicher (kann auslagern, also schlafen), dann Name
+           und Platz: sonst bekamen zwei Programme denselben Platz */
+        if (!kseg_tab(&shr_sel, (unsigned long)NSHR * sizeof(struct kshr)))
             return FAPI_ERR_FULL;
         sel = kf_seg_alloc(current, a2);
         if (sel == FAPI_ERROR)
             return FAPI_ERR_FULL;
-        k = S(i);                       /* ab hier kein Schlafpunkt mehr  */
+        sh_name[0] = 0;                 /* ab hier kein Schlafpunkt mehr  */
+        j = 0;
+        if (a3) {
+            if (ipc_name(usel, a3, sh_name, pre, 10))
+                j = FAPI_ERROR;
+            else if (by_name(sh_name) >= 0)
+                j = FAPI_ERR_EXIST;
+        }
+        for (i = 0; i < NSHR && S(i)->used; i++)
+            ;
+        if (!j && i == NSHR)
+            j = FAPI_ERR_FULL;
+        if (j) {
+            kf_seg_free(current, sel);
+            return j;
+        }
+        k = S(i);
         LDT(current, sel >> 3)->rsv |= D_ALIAS;
         k->used = 1;
         k->refs = 1;

@@ -303,14 +303,14 @@ BOOL GuiInit(const char *name)
     qname[i] = 0;
     wq.order = QUE_FIFO;
     if (DosQueue(QUEUE_CREATE, &wq, qname))
-        return 0;
+        goto nomem;
     hq_own = wq.hq;
     guii_csel = DosAllocShrSeg(GN_SEGSIZE, 0);
     if (FAPI_FAILED(guii_csel))
-        return 0;
+        goto nomem;
     gs = DosGiveSeg(guii_csel, rq.pid);
     if (FAPI_FAILED(gs))
-        return 0;
+        goto nomem;
     h = (struct gnhdr __far *)FP(0);
     h->magic = GN_MAGIC;
     h->version = GN_VERSION;
@@ -329,6 +329,10 @@ BOOL GuiInit(const char *name)
     px = h->px;
     hinst = h->hinst;
     return 1;
+nomem:
+    /* nicht still verschwinden: die Oberflaeche meldet es */
+    qsend(GQ_NOMEM, 0);
+    return 0;
 }
 
 void GuiTerm(void)

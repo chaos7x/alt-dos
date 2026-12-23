@@ -217,6 +217,29 @@ static int sa_init(void)
     return 0;
 }
 
+/* Tabelle des Kernels fuer einen FAPI-Aufruf beim ersten Bedarf anlegen
+   (genullt), Selektor nach *slot -> Selektor, 0 = nichts frei. kseg_alloc
+   allein lagert nicht aus: bei vollem Speicher bekam das erste Programm
+   mit gemeinsamem Segment keine Tabelle und endete ohne Fenster und ohne
+   Meldung (NOTEPAD, 23.12.2026). Kann schlafen: nur aus Aufrufen, und was
+   der Aufrufer vorher in statischen Puffern oder Tabellen gefunden hat,
+   gilt danach nicht mehr */
+unsigned __far kseg_tab(unsigned *slot, unsigned long bytes)
+{
+    pg_t p;
+    unsigned n = PAGES(bytes);
+    if (*slot || (*slot = kseg_alloc(bytes)) != 0)
+        return *slot;
+    kf_klock_enter();
+    if ((p = kf_mem_get(n)) != 0) {
+        mem_free(p, n);
+        if (!*slot)                     /* derweil von einem anderen?    */
+            *slot = kseg_alloc(bytes);
+    }
+    kf_klock_leave();
+    return *slot;
+}
+
 /* Seitentabelle fuer Tabelle i (physisch), bei Bedarf anlegen */
 static pg_t sa_ptab(unsigned i, int make)
 {

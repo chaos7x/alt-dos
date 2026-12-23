@@ -145,19 +145,12 @@ struct cwz {
 #define CWZ(i)      ((struct cwz __far *)MK_FP(que_sel, NQUE * sizeof(struct que) + \
                                            (i) * sizeof(struct cwz)))
 
-/* Segment beim ersten Bedarf anlegen -> 0 = kein Speicher */
+/* Segment beim ersten Bedarf anlegen -> 0 = kein Speicher. Kann schlafen:
+   vor dem Lesen von Namen rufen */
+#define IPC_SZ  ((unsigned long)NQUE * sizeof(struct que) + NCW * sizeof(struct cwz))
 static unsigned ipc_seg(void)
 {
-    unsigned j;
-    if (!que_sel) {
-        que_sel = kseg_alloc((unsigned long)NQUE * sizeof(struct que) +
-                             NCW * sizeof(struct cwz));
-        for (j = 0; que_sel && j < NQUE; j++)
-            Q(j)->used = Q(j)->gen = 0;
-        for (j = 0; que_sel && j < NCW; j++)
-            CWZ(j)->used = 0;
-    }
-    return que_sel;
+    return kseg_tab(&que_sel, IPC_SZ);
 }
 
 static int q_find(const char *nm)
@@ -303,6 +296,8 @@ static unsigned q_open(unsigned usel, unsigned noff, struct fapi_queue __far *p,
     struct que __far *q;
     unsigned j;
     int i;
+    if (create && !ipc_seg())
+        return FAPI_ERR_FULL;
     if (ipc_name(usel, noff, qn_name, pre, 8))
         return FAPI_ERROR;
     i = q_find(qn_name);
@@ -311,8 +306,6 @@ static unsigned q_open(unsigned usel, unsigned noff, struct fapi_queue __far *p,
             return FAPI_ERR_EXIST;
         if (p->order > QUE_PRIORITY)
             return FAPI_ERROR;
-        if (!ipc_seg())
-            return FAPI_ERR_FULL;
         for (i = 0; i < NQUE && Q(i)->used; i++)
             ;
         if (i == NQUE)
@@ -422,8 +415,8 @@ static unsigned prty_fapi(struct fapi_prty __far *p, unsigned op)
 void __far cw_end(int t, int p, unsigned rcab)
 {
     unsigned i, f;
-    if (p >= 0)
-        ipc_seg();
+    if (p >= 0 && !que_sel)             /* hier nicht schlafen            */
+        que_sel = kseg_alloc(IPC_SZ);
     if (!que_sel)
         return;
     f = irq_off();

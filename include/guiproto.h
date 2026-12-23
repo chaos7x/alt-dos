@@ -31,6 +31,9 @@
 #define GQ_BATCH    3               /* Daten = Anfang | Ende << 16        */
 #define GQ_PROCRET  4               /* Rahmen der Fernprozedur fertig     */
 #define GQ_BYE      5
+#define GQ_NOMEM    6               /* kein Speicher fuer die Verbindung:
+                                       der Server meldet es, das Programm
+                                       endet (23.12.2026)                 */
 /* Server -> Kunde */
 #define GQ_REPLY    0x81            /* Aufruf fertig (Rahmen)             */
 #define GQ_PROC     0x82            /* Fernprozedur aufrufen (Rahmen)     */

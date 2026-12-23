@@ -82,7 +82,8 @@ Arbeitsspeichers belegt (6.7 und 5.7, `docs/GUI-NATIV.md` „Anzeige“).
 Der Gewinn kommt also beim Umschalten mit Pausen, nicht beim Starten von
 Programmen (dort wird vor allem gelesen). Bei 4 MB blieb in zwei von vier
 Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
-`sa_idle` – die Ursache ist offen.
+`sa_idle` – Ursache gefunden und behoben (23.12.2026,
+`docs/SPEICHER.md` „Programme bei vollem Speicher“).
 
 ## B. Rechenzeit der Win16-Schicht (PowerPoint: ~10 s)
 

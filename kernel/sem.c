@@ -322,18 +322,14 @@ static unsigned sys_open(unsigned usel, unsigned noff, struct fapi_sem __far *p,
     unsigned j;
     int i;
 
+    if (create && !kseg_tab(&sem_sel, (unsigned long)NSEM * sizeof(struct ksem)))
+        return FAPI_ERR_FULL;           /* kann schlafen: vor dem Namen   */
     if (get_name(usel, noff, sm_name))
         return FAPI_ERROR;
     i = find(sm_name);
     if (create) {
         if (i >= 0)
             return FAPI_ERR_EXIST;
-        if (!sem_sel) {
-            sem_sel = kseg_alloc((unsigned long)NSEM * sizeof(struct ksem));
-            if (!sem_sel)
-                return FAPI_ERR_FULL;
-            zero_seg(sem_sel, NSEM * sizeof(struct ksem) / 2);
-        }
         for (i = 0; i < NSEM && K(i)->used; i++)
             ;
         if (i == NSEM)
