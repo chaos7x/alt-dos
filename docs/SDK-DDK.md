@@ -3,7 +3,7 @@
 
 Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
-(Freigabe von 6.6 erfolgt) ist S1 erledigt: die Punkte 1 bis 5 der
+(Freigabe von 6.6 erfolgt) ist S1 erledigt, S2 bis auf Punkt 7: die Punkte 1 bis 6 und 9 der
 Aufräumliste sind auf `main` umgesetzt, das Paket selbst gibt es noch
 nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 
@@ -18,7 +18,7 @@ nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 - Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
   einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
   Funktionen der GUI-Bibliothek nennt die Doku 21.
-- Vor der 6.7 sind neun Stellen aufzuräumen, sechs davon sind erledigt (Abschnitt „Aufräumen vor
+- Vor der 6.7 sind neun Stellen aufzuräumen, sieben davon sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
 - Ein eigenes SDK für Win16, OS/2 1.x oder DOS braucht es nicht.
@@ -145,10 +145,16 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
    `nbapi.h` verlangt vorher nur `NBA_F`. `tests/sdk/header.sh`
    übersetzt bei jedem Bau jeden der 25 Header allein. `usblib.h` braucht
    `-3` (32-Bit-Zugriffe auf den DMA-Speicher).
-6. **Code aus den Headern nehmen.** `puts` und die Signalweiche aus
-   `fapi.h`, die Funktionen aus `fapios2.h` in eine kleine Bibliothek
-   `FAPI.LIB`. Dazu gehören die 32-Bit-Rechenhilfen, damit `long`
-   ohne Watcom-Bibliothek geht.
+6. **Code aus den Headern nehmen – erledigt (23.12.2026).** Mit
+   `#define FAPI_LIB` deklarieren `fapi.h` und `fapios2.h` nur noch,
+   der Code kommt aus `FAPI.LIB` (`sdk/`: `puts`, Signalweiche,
+   OS/2-Signaturen, Malnehmen und Teilen mit `long`). Die Bibliothek ist
+   286-Code und gilt für 5.x und 6.x. Im Quellbaum bleibt es ohne den
+   Schalter beim Code im Header, die Programme sind dadurch bytegleich;
+   das Paket setzt ihn von selbst (S3). Prüfprogramm aus zwei C-Dateien:
+   `tests/sdk/libtest.c`, wird bei jedem Bau übersetzt; in QEMU gelaufen
+   (über 5.000 zufällige Rechnungen und alle Grenzwerte, OS/2-Aufrufe,
+   Strg+C): 0 Fehler.
 7. **Oberfläche ergänzen.** Zwischenablage (`OpenClipboard` bis
    `GetClipboardData`) und `UnregisterClass` haben in `atgui.h` keine
    Entsprechung.
@@ -254,7 +260,7 @@ mit einer Ausnahme versehen.
 |---|---|---|
 | S0 | dieses Konzept | erledigt 22.12.2026 |
 | S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
-| S2 | Bibliotheken und `mkfx` in C (6, 7, 9) | beide `mkfx` liefern dasselbe Abbild |
+| S2 | Bibliotheken und `mkfx` in C (6 und 9 erledigt 23.12.2026, offen 7) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
 | S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |

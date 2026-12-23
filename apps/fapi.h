@@ -208,18 +208,29 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosOpenDisk(n, m)   F2(FAPI_OPENDISK, (n), (m))
 #define VioWrtStrAtt(r, c, s, a) fapi_call(FAPI_VIOWRTSTRATT, (unsigned short)(s), ((r) << 8) | (c), (a))
 
-#ifndef FAPI_NO_IMPL                    /* util.c: nur Deklarationen  */
+/* puts und die Signalweiche stehen normalerweise als Code hier im Header
+   (Programme aus einer C-Datei). Mit FAPI_LIB kommen sie aus FAPI.LIB
+   (sdk/, docs/SDK-DDK.md) und jede C-Datei darf fapi.h einbinden;
+   FAPI_NO_IMPL (util.c) deklariert nur puts. */
+#if defined(FAPI_LIB) || !defined(FAPI_NO_IMPL)
 /* Signale: Der Kernel springt in sig_tramp (AX = Signal), die ruft den
    Handler und meldet sich mit DosSigReturn zurueck. */
 typedef void (*sig_fn)(unsigned sig);
+#define DosSetSigHandler(fn, mask) \
+    (sig_user = (fn), F2(FAPI_SETSIGHANDLER, (unsigned short)sig_tramp, (mask)))
+#endif
+
+#ifdef FAPI_LIB
+extern sig_fn sig_user;
+void sig_tramp(unsigned sig);
+void puts(const char *s);
+#elif !defined(FAPI_NO_IMPL)
 sig_fn sig_user;
 void sig_tramp(unsigned sig)
 {
     sig_user(sig);
     fapi_call(FAPI_SIGRETURN, 0, 0, 0);
 }
-#define DosSetSigHandler(fn, mask) \
-    (sig_user = (fn), F2(FAPI_SETSIGHANDLER, (unsigned short)sig_tramp, (mask)))
 
 /* Zeichenkette mit Nullbyte auf die Standardausgabe (Handle 1: Konsole,
    Datei oder Pipe - je nach Umleitung) */

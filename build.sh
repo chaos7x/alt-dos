@@ -469,6 +469,21 @@ PYEOF
 
 echo "Programme (FX mit DOS-Stub)"
 nasm -f bin tools/stub.asm -o $B/stub.bin
+# FAPI.LIB fuer das SDK (sdk/, docs/SDK-DDK.md): puts, Signalweiche, OS/2-
+# Signaturen, Rechnen mit long; 286-Code fuer 5.x und 6.x. Das Pruef-
+# programm libtest.exe bindet sie so ein wie ein fremdes Programm
+rm -f $B/fapi.lib
+nasm -f obj sdk/lmath.asm -o $B/lib_lmath.o
+for t in puts sig os2; do
+    wcc -q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B -fo=$B/lib_$t.o sdk/$t.c
+done
+wlib -q -n -b $B/fapi.lib +$B/lib_puts.o +$B/lib_sig.o +$B/lib_os2.o +$B/lib_lmath.o
+for t in libtest libtes2; do
+    wcc -q -ms -2 -s -zl -zls -zp2 -d0 -ox -wx -we -i=$B -fo=$B/$t.o tests/sdk/$t.c
+done
+wlink $ALINK name $B/libtest.bin option map=$B/libtest.map \
+      file $B/crt0.o file $B/libtest.o file $B/libtes2.o library $B/fapi.lib 2>&1 | grep -v W1014 || true
+mkfx $B/stub.bin $B/libtest.bin $B/libtest.map $B/libtest.exe
 nasm -f bin apps/hallo.asm -o $B/hallo.com   # Test der DOS-Boxen (V86)
 nasm -f bin apps/boxtest.asm -o $B/boxtest.com
 nasm -f bin tools/bioscmp.asm -o $B/bioscmp.com          # Vergleichstest (docs/BOX-BIOS.md)

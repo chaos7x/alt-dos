@@ -3,7 +3,7 @@
  * OS/2-Namen fuer FAPI-Programme (6.6, sanfte Angleichung an die Family
  * API von OS/2 1.x, docs/FUNKTIONEN.md "OS/2-Namen"). Nach apps/fapi.h
  * einbinden, nur wer sie braucht (es sind kleine Funktionen, keine
- * Makros). Name, Parameter und Fehlernummern wie bei OS/2 1.x
+ * Makros; mit FAPI_LIB kommen sie aus FAPI.LIB, sdk/os2.c). Name, Parameter und Fehlernummern wie bei OS/2 1.x
  * (Ergebnisse ueber Zeiger, 0 = NO_ERROR, Fehler aus FAPI_OS2ERR); die
  * Funktionen gehen ueber dieselben FAPI-Nummern wie die alten Namen.
  *
@@ -39,7 +39,38 @@ unsigned fapi_far(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned 
     __value [__ax] \
     __modify [__bx __cx __dx __si];
 
-static unsigned fio_far(unsigned fn, unsigned h, void __far *buf, unsigned cb,
+/* FILESTATUS (DosQFileInfo/DosSetFileInfo Stufe 1, 22 Byte): Anlage,
+   Zugriff, Schreiben je Datum/Uhrzeit, Groesse, belegt, Attribut */
+struct os2_filestatus {
+    unsigned short fdateCreation, ftimeCreation;
+    unsigned short fdateLastAccess, ftimeLastAccess;
+    unsigned short fdateLastWrite, ftimeLastWrite;
+    unsigned long  cbFile, cbFileAlloc;
+    unsigned short attrFile;
+};
+#define DosReadFar(h, buf, cb, pgot)   fio_far(FAPI_READ, (h), (buf), (cb), (pgot))
+#define DosWriteFar(h, buf, cb, pput)  fio_far(FAPI_WRITE, (h), (buf), (cb), (pput))
+#define DCWW_WAIT       0           /* DosCWait                           */
+#define DCWW_NOWAIT     1
+
+#ifdef FAPI_LIB
+#define FIO_API
+#else
+#define FIO_API static
+#endif
+FIO_API unsigned fio_far(unsigned fn, unsigned h, void __far *buf, unsigned cb,
+                         unsigned *done);
+FIO_API unsigned DosChgFilePtr(unsigned h, long dist, unsigned type, unsigned long *pnew);
+FIO_API unsigned DosMakePipe(unsigned *phr, unsigned *phw, unsigned cb);
+FIO_API unsigned DosDupHandle(unsigned h, unsigned *pnew);
+FIO_API unsigned DosScanEnv(const char *name, char **pval);
+FIO_API unsigned DosQFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs, unsigned cb);
+FIO_API unsigned DosSetFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs, unsigned cb);
+FIO_API unsigned DosCWait(unsigned scope, unsigned wait, unsigned short *res,
+                          unsigned *ppid, unsigned pid);
+
+#if !defined(FAPI_LIB) || defined(FAPI_LIB_BUILD)
+FIO_API unsigned fio_far(unsigned fn, unsigned h, void __far *buf, unsigned cb,
                         unsigned *done)
 {
     unsigned s = (unsigned)((unsigned long)buf >> 16), o = (unsigned)(unsigned long)buf;
@@ -58,11 +89,9 @@ static unsigned fio_far(unsigned fn, unsigned h, void __far *buf, unsigned cb,
     *done = n;
     return 0;
 }
-#define DosReadFar(h, buf, cb, pgot)   fio_far(FAPI_READ, (h), (buf), (cb), (pgot))
-#define DosWriteFar(h, buf, cb, pput)  fio_far(FAPI_WRITE, (h), (buf), (cb), (pput))
 
 /* DosChgFilePtr: type 0 Anfang, 1 hier, 2 Ende */
-static unsigned DosChgFilePtr(unsigned h, long dist, unsigned type, unsigned long *pnew)
+FIO_API unsigned DosChgFilePtr(unsigned h, long dist, unsigned type, unsigned long *pnew)
 {
     unsigned long pos = (unsigned long)dist;
     unsigned r = fapi_call(FAPI_SEEK, h, (unsigned short)&pos, type);
@@ -73,7 +102,7 @@ static unsigned DosChgFilePtr(unsigned h, long dist, unsigned type, unsigned lon
 }
 
 /* DosMakePipe (Groesse fest im Kernel) */
-static unsigned DosMakePipe(unsigned *phr, unsigned *phw, unsigned cb)
+FIO_API unsigned DosMakePipe(unsigned *phr, unsigned *phw, unsigned cb)
 {
     unsigned hh[2], r;
     (void)cb;
@@ -86,7 +115,7 @@ static unsigned DosMakePipe(unsigned *phr, unsigned *phw, unsigned cb)
 }
 
 /* DosDupHandle: *pnew = FFFFh -> neues Handle, sonst Ziel (wie Dup2) */
-static unsigned DosDupHandle(unsigned h, unsigned *pnew)
+FIO_API unsigned DosDupHandle(unsigned h, unsigned *pnew)
 {
     unsigned r;
     if (*pnew == 0xFFFF) {
@@ -103,7 +132,7 @@ static unsigned DosDupHandle(unsigned h, unsigned *pnew)
 /* DosScanEnv: Wert der Variablen; *pval zeigt in einen eigenen Puffer
    (gilt bis zum naechsten Aufruf) */
 static char scanenv_buf[FAPI_PATHLEN];
-static unsigned DosScanEnv(const char *name, char **pval)
+FIO_API unsigned DosScanEnv(const char *name, char **pval)
 {
     if (fapi_call(FAPI_GETENV, (unsigned short)name, (unsigned short)scanenv_buf,
                   sizeof(scanenv_buf)) >= FAPI_ERR_FIRST)
@@ -112,16 +141,8 @@ static unsigned DosScanEnv(const char *name, char **pval)
     return 0;
 }
 
-/* DosQFileInfo/DosSetFileInfo Stufe 1 (FILESTATUS, 22 Byte: Anlage,
-   Zugriff, Schreiben je Datum/Uhrzeit, Groesse, belegt, Attribut) */
-struct os2_filestatus {
-    unsigned short fdateCreation, ftimeCreation;
-    unsigned short fdateLastAccess, ftimeLastAccess;
-    unsigned short fdateLastWrite, ftimeLastWrite;
-    unsigned long  cbFile, cbFileAlloc;
-    unsigned short attrFile;
-};
-static unsigned DosQFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs, unsigned cb)
+/* DosQFileInfo/DosSetFileInfo Stufe 1 (FILESTATUS) */
+FIO_API unsigned DosQFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs, unsigned cb)
 {
     struct fapi_fhinfo fh;
     unsigned r;
@@ -138,7 +159,7 @@ static unsigned DosQFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs
     fs->attrFile = fh.attr & 0x3F;
     return 0;
 }
-static unsigned DosSetFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs, unsigned cb)
+FIO_API unsigned DosSetFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *fs, unsigned cb)
 {
     struct fapi_fhinfo fh;
     unsigned r;
@@ -158,9 +179,7 @@ static unsigned DosSetFileInfo(unsigned h, unsigned lvl, struct os2_filestatus *
 /* DosCWait auf Kinder, die mit DosExecPgm(cmd, EXEC_BG | EXEC_PID) bzw.
    EXEC_DETACH | EXEC_PID gestartet sind (PID = Ergebnis & ~EXEC_PIDRET).
    res[0]: 0 normal, 1 vom System abgebrochen; res[1]: Rueckgabewert */
-#define DCWW_WAIT       0
-#define DCWW_NOWAIT     1
-static unsigned DosCWait(unsigned scope, unsigned wait, unsigned short *res,
+FIO_API unsigned DosCWait(unsigned scope, unsigned wait, unsigned short *res,
                          unsigned *ppid, unsigned pid)
 {
     struct fapi_cwait cw;
@@ -177,5 +196,7 @@ static unsigned DosCWait(unsigned scope, unsigned wait, unsigned short *res,
     *ppid = cw.pid;
     return 0;
 }
+
+#endif  /* Code */
 
 #endif

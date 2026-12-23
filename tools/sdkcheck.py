@@ -51,7 +51,7 @@ for m, body in later:
     if f:
         names[m] = f[0]
 os2 = read('apps/fapios2.h')
-for m, body in re.findall(r'^static unsigned (Dos\w+)\(.*?\n\{(.*?)\n\}', os2, re.M | re.S):
+for m, body in re.findall(r'^FIO_API unsigned (Dos\w+)\(.*?\n\{(.*?)\n\}', os2, re.M | re.S):
     f = [x for x in re.findall(r'FAPI_[A-Z0-9_]+', body) if x in num]
     if f:
         names[m] = f[0]
