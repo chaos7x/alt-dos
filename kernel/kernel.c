@@ -597,25 +597,38 @@ pg_t __far kf_mem_get(unsigned n);
    ist die LDT voll, waechst sie. Gesucht wird ab dem Merker TLDTLO (wie
    ldt_lo auf 5.x): Excel haelt ueber 200 Segmente, jede Anforderung lief
    alle durch. Freigeben senkt ihn; vergisst es eine Stelle, findet der
-   zweite Durchgang den Eintrag vor dem Wachsen doch noch. */
+   zweite Durchgang den Eintrag vor dem Wachsen doch noch.
+   Das oberste Achtel der Anfangsgroesse (448-511 bzw. 56-63) bleibt den
+   gemeinsamen Segmenten der DLLs (sh_alloc, neload.c: nur unter 512 und
+   in allen Tasks frei). PowerPoint belegt sonst alle 512, und DosLoadModule
+   scheitert danach fuer jeden Task (Druckmodul: kein Drucker). Vergeben
+   werden sie nur, wenn die LDT nicht mehr wachsen kann. */
 #define LDT_NONE 0xFFFFu
 static unsigned ldt_free(int t)
 {
-    unsigned idx = TLDTLO(t), n;
+    unsigned idx = TLDTLO(t), n, top = nldt > 512 ? 512 : nldt;
+    unsigned res = top - (top >> 3);
     if (idx < LDT_FIRST_FREE)
         idx = LDT_FIRST_FREE;
     for (;;) {
-        for (n = LDTN(t); idx < n; idx++)
-            if (LDT(t, idx)->access == 0 && !NE_SH(idx)) {
+        for (n = LDTN(t); idx < n; idx++) {
+            if (idx >= res && idx < top)
+                idx = top;                      /* kann hinter n liegen  */
+            if (idx < n && LDT(t, idx)->access == 0 && !NE_SH(idx)) {
                 TLDTLO(t) = idx;
                 return idx;
             }
+        }
         if (TLDTLO(t) > LDT_FIRST_FREE) {
             idx = TLDTLO(t) = LDT_FIRST_FREE;
             continue;
         }
-        if (kf_ldt_grow(PR(t)))
-            return LDT_NONE;
+        if (kf_ldt_grow(PR(t))) {
+            if (res == 0xFFFF)
+                return LDT_NONE;
+            idx = res;                          /* letzte Reserve        */
+            res = 0xFFFF;
+        }
     }
 }
 
