@@ -1384,9 +1384,9 @@ static void bcpy(void *d, const void *q, WORD n)    /* statt Struct-Zuweisung */
         *a++ = *b++;
 }
 
-static void push_back(void)
+static void push_pos(const char *file, DWORD tpos, short scroll)
 {
-    if (cur_topic == HLP_NONE)
+    if (tpos == HLP_NONE)
         return;
     if (nbk == NBACK) {
         short i;
@@ -1394,10 +1394,14 @@ static void push_back(void)
             bcpy(&bk[i - 1], &bk[i], sizeof(bk[0]));
         nbk--;
     }
-    scopy(bk[nbk].file, cur_file, sizeof(bk[0].file));
-    bk[nbk].tpos = cur_topic;
-    bk[nbk].scroll = vw[V_TXT].scroll;
+    scopy(bk[nbk].file, file, sizeof(bk[0].file));
+    bk[nbk].tpos = tpos;
+    bk[nbk].scroll = scroll;
     nbk++;
+}
+static void push_back(void)
+{
+    push_pos(cur_file, cur_topic, vw[V_TXT].scroll);
 }
 
 static void add_hist(void)
@@ -1485,12 +1489,38 @@ static void caption(void)
     GuiSetWindowText(hmain, line);
 }
 
+/* Makros aus einem Thema oder Argument ausfuehren: Kopie je Stufe, weil ein
+   Sprung darin das naechste Thema mit eigenen Makros zeigt */
+#define NMAC   4
+#define MACSZ  512
+static void run_macros(const char __far *m);
+static WORD mac_sel, mac_n;
+static WORD nshow;                  /* gezeigte Themen                    */
+static BYTE entry;                  /* Makros des Themas selbst laufen    */
+
+static char __far *mac_slot(void)
+{
+    if (!mac_sel) {
+        mac_sel = DosAllocSeg(NMAC * MACSZ);
+        if (FAPI_FAILED(mac_sel))
+            mac_sel = 0;
+    }
+    return mac_sel && mac_n < NMAC ? (char __far *)FPB(mac_sel, mac_n * MACSZ) : 0;
+}
+static void run_slot(char __far *d)
+{
+    mac_n++;
+    run_macros((const char __far *)d);
+    mac_n--;
+}
+
 /* Thema mit Kopf tpos zeigen (scroll: -1 = an den Satz para) */
 static void show_pos(DWORD tpos, DWORD para, short scroll, int hist)
 {
     HB __far *l = hlp_link(tpos);
     char __far *t;
-    WORD n;
+    char __far *em;
+    WORD n, i, k = 0;
     if (!l || l[20] != TL_TOPICHDR) {
         GuiMessageBeep(0);
         return;
@@ -1500,6 +1530,16 @@ static void show_pos(DWORD tpos, DWORD para, short scroll, int hist)
     cur_topic = tpos;
     n = hlp_text(l, &t);
     fcopy(cur_title, t, n + 1 < sizeof(cur_title) ? n + 1 : sizeof(cur_title));
+    /* hinter dem Titel stehen die Makros des Themas, je mit 0 am Ende */
+    for (i = 0; i < n && t[i]; i++)
+        ;
+    em = i + 1 < n ? mac_slot() : 0;
+    if (em) {
+        for (i++; i < n && k < MACSZ - 1; i++)
+            em[k++] = t[i] ? t[i] : ';';
+        em[k] = 0;
+    }
+    nshow++;
     vw[V_TXT].scroll = 0;
     relayout();
     if (para != HLP_NONE && para != tpos) {
@@ -1514,6 +1554,15 @@ static void show_pos(DWORD tpos, DWORD para, short scroll, int hist)
             set_scroll(vw[V_TXT].ypara - 4);
     } else if (scroll > 0)
         set_scroll(scroll);
+    if (k) {
+        BYTE old = entry;
+        WORD was = nshow;
+        entry = 1;                  /* Sprung ersetzt dieses Thema        */
+        run_slot(em);
+        entry = old;
+        if (nshow != was)
+            return;
+    }
     add_hist();
     update_buttons();
 }
@@ -1526,7 +1575,7 @@ static int show_off(DWORD off, int hist)
                       MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
-    show_pos(tp, pp, 0, hist);
+    show_pos(tp, pp, 0, hist && !entry);
     return 1;
 }
 
@@ -1536,7 +1585,6 @@ static void show_contents(int hist)
 }
 
 /* ---- Dateien ------------------------------------------------------------------- */
-static void run_macros(const char __far *m);
 
 static int exists_ansi(const char *ansi)
 {
@@ -1748,6 +1796,63 @@ static void popup(DWORD off, short x, short y)
 }
 
 /* ---- Makros ---------------------------------------------------------------------- */
+/* Hilfedateien der Office-Programme, wie OHELP.DLL (IsWinWordHelp(),
+   GetWinWordHelp() ... in den Office-Hilfen): neben dem Programm aus
+   [Extensions] der WIN.INI, sonst im Office-Verzeichnis */
+static const struct { const char *nm, *ext, *dir, *hlp; } offh[4] = {
+    { "WINWORDHELP()", "doc", "WINWORD", "WINWORD.HLP" },
+    { "EXCELHELP()", "xls", "EXCEL", "MAINXL.HLP" },
+    { "POWERHELP()", "ppt", "POWERPNT", "POWERPNT.HLP" },
+    { "ACCESSHELP()", "mdb", "ACCESS", "MSACC20.HLP" }
+};
+
+/* s = Is...Help() bzw. Get...Help() (pre) -> Pfad in out */
+static int office_help(const char *s, const char *pre, char *out, WORD n)
+{
+    short i, k;
+    char *b;
+    for (k = 0; pre[k]; k++)
+        if (up(s[k]) != pre[k])
+            return 0;
+    for (i = 0; i < 4 && !same(s + k, offh[i].nm); i++)
+        ;
+    if (i == 4)
+        return 0;
+    GuiGetProfile("WIN.INI", "Extensions", offh[i].ext, "", out, n);
+    for (b = out; *b && *b != ' '; b++)
+        ;
+    *b = 0;
+    b = base_name(out);
+    if (b != out) {
+        *b = 0;
+        scat(out, offh[i].hlp, n);
+        if (exists_ansi(out))
+            return 1;
+    }
+    scopy(out, cur_file, n);                    /* daneben, dann Unter-  */
+    *base_name(out) = 0;                        /* und Nachbarverzeichnis */
+    scat(out, offh[i].hlp, n);
+    if (exists_ansi(out))
+        return 1;
+    for (k = 0; k < 2; k++) {
+        scopy(out, cur_file, n);
+        b = base_name(out);
+        *b = 0;
+        if (k) {
+            if (b == out)
+                break;
+            b[-1] = 0;
+            *base_name(out) = 0;
+        }
+        scat(out, offh[i].dir, n);
+        scat(out, "\\", n);
+        scat(out, offh[i].hlp, n);
+        if (exists_ansi(out))
+            return 1;
+    }
+    return 0;
+}
+
 /* Argumente: `text', "text" oder bis , bzw. ) */
 #define NARG 4
 static char marg[NARG][160];
@@ -1791,6 +1896,12 @@ static const char __far *parse_args(const char __far *p, short *na)
                 if (same(marg[n], "qchPath")) {
                     scopy(marg[n], cur_file, sizeof(marg[0]));
                     k = slen(marg[n]);
+                } else {
+                    static char f[128];
+                    if (office_help(marg[n], "GET", f, sizeof(f))) {
+                        scopy(marg[n], f, sizeof(marg[0]));
+                        k = slen(marg[n]);
+                    }
                 }
             }
         }
@@ -1832,7 +1943,19 @@ static int mfile(const char *f, int pop)        /* Datei des Makros     */
         if (*w == '>') { *w = 0; break; }
     if (!fn[0])
         return hlp_isopen();
-    return pop ? open_other(fn) : open_file(fn, 0);
+    if (pop)
+        return open_other(fn);
+    {
+        static char of[128];
+        DWORD tpos = cur_topic;
+        short sc = vw[V_TXT].scroll;
+        int ok;
+        scopy(of, cur_file, sizeof(of));
+        ok = open_file(fn, 0);
+        if (ok && cur_topic == HLP_NONE && !entry)
+            push_pos(of, tpos, sc);             /* andere Datei: Zurueck */
+        return ok;
+    }
 }
 
 static void search_dlg(const char *key);
@@ -1910,6 +2033,19 @@ static void macro1(const char *nm, short na, POINT *pt)
         for (i = 0; na >= 1 && i < nubtn; i++)
             if (same(ubtn_id[i], marg[0]))
                 GuiEnableWindow(hbtn[ID_BTN - ID_INHALT + i], u[0] == 'E');
+    } else if (same(u, "CBB") || same(u, "CHANGEBUTTONBINDING")) {
+        for (i = 0; na >= 2 && i < nubtn; i++)
+            if (same(ubtn_id[i], marg[0]))
+                scopy(ubtn_mac[i], marg[1], sizeof(ubtn_mac[0]));
+    } else if (same(u, "IF") || same(u, "IFTHEN")) {
+        static char f[128];
+        char __far *d;
+        if (na >= 2 && office_help(marg[0], "IS", f, sizeof(f)) && (d = mac_slot()) != 0) {
+            for (i = 0; marg[1][i]; i++)
+                d[i] = marg[1][i];
+            d[i] = 0;
+            run_slot(d);
+        }
     } else if (same(u, "EP") || same(u, "EXECPROGRAM")) {
         if (na >= 1)
             GuiWinExec(marg[0], na >= 2 ? (WORD)num_arg(marg[1]) : SW_SHOWNORMAL);
