@@ -1285,6 +1285,11 @@ für beide Linien und nennt je Aufruf „ab 5.x / 6.y“: beim Rückport nur die
 Angaben berichtigen, die sich dadurch ändern (DosFileLock, DosJoystick und
 DosPower haben hier nur eine Nummer, der Kernel antwortet FAPI_ERROR), und
 `reftest.exe` auf dem 286 laufen lassen.
+(159) GUI-Referenz und lange Texte (main 4a872c3a, 23.12.2026):
+`docs/GUI-REFERENZ.md`, `tests/sdk/guitest.c`, neue Konstanten in
+`apps/atgui.h`. Mitnehmen ist vor allem die Korrektur in `apps/atgui.c`
+(`BATCHT`: gesammelte Aufrufe mit Texten ab 280 Zeichen gehen einzeln, ein
+Text über rund 3.800 Zeichen verwarf sonst das ganze Bündel); 286-Code.
 (`docs/SDK-DDK.md` „Zusagen“); die SPDX-Zeile mit der eCos-Ausnahme beim
 nächsten Rückport der SDK-Dateien mitnehmen (main f9023afa).
 
