@@ -278,7 +278,7 @@ static void g_uptime(void)
 
 static void g_meminfo(void)
 {
-    unsigned long so, si;
+    unsigned long so, si, vo, vr;
     PF("RAM:         %8lu KB\n", mem_ram_kb());
     PF("Gesamt:      %8lu KB\n", mem_total_kb());
     PF("Frei:        %8lu KB\n", mem_free_kb());
@@ -289,6 +289,8 @@ static void g_meminfo(void)
     swap_ops(&so, &si);                 /* Auslagerung: Seiten/Auftraege */
     PF("Ausgelagert: %8lu Seiten, %lu ohne Schreiben, %lu Auftraege, %lu Laeufe\n",
        sa_outs, sa_clean, so, sa_runs);
+    sa_vinfo(&vo, &vr);
+    PF("Auf Vorrat:  %8lu Seiten, %lu Auftraege\n", vo, vr);
     PF("Zurueck:     %8lu Seiten, %lu vorausgelesen, %lu Auftraege\n",
        sa_ins, sa_pre, si);
     PF("Verworfen:   %8lu Codesegmente\n", sa_drops);
@@ -640,8 +642,9 @@ static void g_stat(void)
 
 static void g_vmstat(void)
 {
-    unsigned long so, si;
+    unsigned long so, si, vo, vr;
     swap_ops(&so, &si);
+    sa_vinfo(&vo, &vr);
     PF("nr_free_pages %lu\nnr_file_pages %u\nnr_dirty_blocks %u\n",
        mem_free_kb() >> 2, bc_present, bc_ndirty);
     PF("nr_anon_pages %lu\nnr_lazy_pages %lu\nnr_box_pages %lu\n",
@@ -651,6 +654,7 @@ static void g_vmstat(void)
        sa_ins, sa_pre, sa_outs, sa_clean);
     PF("swap_reads %lu\nswap_writes %lu\nswap_runs %lu\npgdiscard_code %lu\n",
        si, so, sa_runs, sa_drops);
+    PF("pswpout_ahead %lu\nswap_writes_ahead %lu\n", vo, vr);
     PF("cache_hit %lu\ncache_miss %lu\n", bc_hits, bc_miss);
 }
 

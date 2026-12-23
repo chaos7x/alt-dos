@@ -453,6 +453,9 @@ void __far sa_free(unsigned long lp);
 int __far sa_resize(unsigned long lp, unsigned n);  /* -1 kein Platz */
 int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, unsigned n);
 int __far sa_pf(unsigned long a);                   /* Seitenfehler       */
+int __far sa_due(void);                 /* Auslagern auf Vorrat: faellig?  */
+void __far sa_idle(void);               /* ein Schritt davon im Leerlauf   */
+void __far sa_vinfo(unsigned long *out, unsigned long *runs);
 unsigned __far sa_out(unsigned n);                  /* n Seiten auslagern */
 int __far sa_is(const struct desc __far *d);
 unsigned long __far sa_lp(const struct desc __far *d);

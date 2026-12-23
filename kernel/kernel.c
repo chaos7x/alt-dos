@@ -2877,6 +2877,8 @@ static void idle_write(void)
                                            Tasten wartet, soll sie bald
                                            sehen                        */
         bc_regrow();                    /* abgegebene Stuecke zurueck    */
+        if (sa_due() && !others_in_op() && !others_ready())
+            sa_idle();                  /* Auslagern auf Vorrat (6.7)    */
         klock_leave();
     }
 }
@@ -3700,7 +3702,7 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         /* die ruhende Oberflaeche wartet an ihrer Schlange, nicht in
            sleep_ticks (5.x: verzoegerte Daten blieben liegen, bis
            wieder jemand auf eine Datei zugriff, 23.12.2026) */
-        if (fn == FAPI_QUEUE && r && bc_due())
+        if (fn == FAPI_QUEUE && r && (bc_due() || sa_due()))
             idle_write();
     } else {
         klock_enter();

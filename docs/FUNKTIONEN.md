@@ -769,6 +769,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - Auslagerung seitenweise auch für Programme (Programmbereich 1–2 GB,
   Seiten erst beim ersten Zugriff, kalte Seiten in `SWAPPER.DAT`); die
   Segment-Auslagerung bleibt nur auf `5.x` – Word 6 und Excel 5 auf 4 MB
+- Auslagerung auf Vorrat (6.7): im Leerlauf schreibt der Kernel kalte,
+  geänderte Seiten schon in die Auslagerungsdatei; wird der Speicher knapp,
+  sind sie ohne Warten frei (`docs/SPEICHER.md`)
 - DOS-Boxen bei vollem Speicher (6.7): der Kernel lagert dafür auch
   Programme aus, statt den Start abzulehnen oder die Box abzubrechen; dabei
   behoben: nach einem gescheiterten Box-Start konnten andere Programme

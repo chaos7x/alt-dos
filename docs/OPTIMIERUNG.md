@@ -29,6 +29,7 @@ nennt nur, was offen ist. Spalte **5.x**: lohnt den Rückport.
 | A7 | Kernel-Tabellen, zweite Runde | Nach A6 bei 2 MB (von Platte, QEMU): Kernel 348 KB, Kernel-Tabellen ~120 KB ohne PROCFS-Puffer. Davon fest beim Start: SUBST/JOIN-Pfade 14,6 KB (56 × 261 Byte) mit dem Kernelprotokoll in einem Segment (22,8 KB, 6 Seiten), Puffer der anonymen Pipes 8 KB – beides brauchen viele Rechner nie. | **Erledigt** (21.12.2026, Nutzer: „Sparen beim Kernel für 6.x noch entscheidend“): Pfade in eigenem Segment `pt_sel`, erst beim ersten SUBST/JOIN bzw. verdeckten Platz (`pt_get`; `SET PROCFS=C:\PROC` und `MOUNT=` legen es beim Start an), Protokoll allein in `subst_sel` (`KLOG_OFF` 0); Pipe-Puffer mit der ersten Pipe (`FAPI_PIPE`). Nach dem Start 24 KB weniger (2 und 4 MB). Geprüft in QEMU (2/4 MB: Pipe, SUBST, JOIN mit CD, PROCFS als Ordner, DMESG) und 86Box (386DX/40 4 MB, 386SX/40 2 MB, AHA-154xC: dieselben Schritte, FC gleich, `fsck.fat` sauber). | keins | ja |
 | A8 | DOS-Box-Code erst mit der ersten Box | KTEXT3 (`v86.c`, 64 KB) lag fest im Speicher, auch wenn nie eine Box läuft – bei 2–4 MB ein großer Posten. | **Erledigt** (21.12.2026, Konzept `docs/BOXCODE-BEDARF.md`, Nutzer: „Freigeben macht bei knappem RAM Sinn“, Schalter in der CONFIG.SYS gewünscht): `kernel/boxcode.c`, unter 16 MB mit Auslagerungsdatei. MEM „Kernel und Kernel-Tabellen“ ohne Box 56 KB weniger (4 MB QEMU 476 -> 420 KB, 86Box 2 MB 404 KB), ebenso viel mehr konventioneller Speicher frei (KTEXT3 liegt unter 640 KB). Geprüft in QEMU (2/4 MB: Box, Abgeben nach 30 s, Box neu, `BOXCODE=RESIDENT`; Win16-Testreihe mit 8 MB wie bisher) und 86Box (386DX/40 4 MB, 386SX/40 2 MB, AHA-154xC: COMMAND.COM-Box, Abgeben, zwei Boxen, FC gleich, `fsck.fat` sauber). | keins | nein (5.x hat keine Boxen) |
 | A9 | Schattenbild der GUI ab 256 Farben (`gui/gdi.c` `s8_alloc`) | Messung 22.12.2026 (QEMU 32 MB, nur Programm-Manager): GUI.EXE 640×480×16 Farben 1,4 MB (direkt auf die Karte, kein Schattenbild), 800×600 High Color 2,3 MB, 1024×768 True Color 4,48 MB – davon 3 MB Schattenbild (Breite × Höhe × Byte je Punkt), 0,67 MB Code, ~0,8 MB Daten (davon ~220 KB nur reserviert). Der Nutzer sah 4,5 MB im Task-Manager (486 DX4/100, 32 MB); der zählt wie MEM /C die Segmentgrößen. | **Vorgemerkt für 6.7** (Karte 22.12.2026, „Vormerken und erst messen“, `docs/FAHRPLAN.md`): ab 256 Farben ohne Schattenbild direkt auf die Karte zeichnen wie bei 16 Farben, zuerst nur mit Beschleuniger (MGA, W32, Cirrus); vorher Tempo messen (Lesen aus dem Bildspeicher), gebaut wird nur, wenn es stimmt. Hängt mit der schnelleren Videoausgabe 6.7/5.7 zusammen (`docs/MULTIMEDIA.md`). Kleiner Nebenvorschlag: Systemsteuerung „Anzeige“ bietet bei wenig RAM keine großen Modi mit vielen Farben an. | mittel–hoch | **entschieden 22.12.2026: Schattenbild bleibt**, Nebenvorschlag umgesetzt (6.7 und 5.7, Abschnitt „A9: Messung“) |
+| A10 | `kernel/segpg.c` `sa_idle` | Ausgelagert wurde erst, wenn keine Seite mehr frei war; der Anforderer wartete auf das Schreiben. | Im Leerlauf auf Vorrat schreiben (Vorbild NT). **Erledigt** (23.12.2026, nur 6.7, `docs/SPEICHER.md` „Auslagern auf Vorrat“), Messung unten. | mittel | nein (5.x lagert Segmente aus) |
 
 ### A9: Messung (22.12.2026)
 
@@ -65,6 +66,23 @@ Emulatorwerte, die Wartezeiten der echten Karten können abweichen.
 begrenzen“.** Das Schattenbild bleibt; die Systemsteuerung bietet nur
 noch Modi an, deren Schattenbild höchstens ein Achtel des
 Arbeitsspeichers belegt (6.7 und 5.7, `docs/GUI-NATIV.md` „Anzeige“).
+
+### A10: Messung (23.12.2026)
+
+86Box, AHA-154x, gleicher Stand mit und ohne `sa_idle`:
+
+| Test | ohne | mit | |
+|---|---|---|---|
+| Speichertest 386DX/40, 4 MB (6 Gruppen zu 512 KB reihum beschreiben, 4 s Pause) | 5,76 s, höchstens 0,59 s | 4,56 s, höchstens 0,50 s | -21 % |
+| Speichertest 386SX/40, 2 MB (5 Gruppen zu 384 KB, 3 s Pause) | 4,82 s, höchstens 0,64 s | 3,24 s, höchstens 0,44 s | -33 % |
+| Oberfläche 386SX/40, 2 MB: zwischen 6 Programmen wechseln (vier Laufpaare, Summe) | 52,4 s | 46,4 s | -11 % (je Paar -3 bis -21 %) |
+| Oberfläche 386SX/40, 2 MB: 6 Programme starten (vier Laufpaare, Summe) | 57,3 s | 57,7 s | kein Unterschied |
+| Oberfläche 386DX/40, 4 MB: Programmwechsel | – | – | keine klare Aussage |
+
+Der Gewinn kommt also beim Umschalten mit Pausen, nicht beim Starten von
+Programmen (dort wird vor allem gelesen). Bei 4 MB blieb in zwei von vier
+Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
+`sa_idle` – die Ursache ist offen.
 
 ## B. Rechenzeit der Win16-Schicht (PowerPoint: ~10 s)
 

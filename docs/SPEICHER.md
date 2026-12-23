@@ -426,6 +426,26 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   4 fehlerfrei, 2.261 Seiten vorausgelesen (wie vorher). Offen für
   später: Kernelspeicher bei Mangel saubere Benutzerseiten abgeben
   lassen (wie den Cache), dann kann die Grenze fallen.
+  Auslagern auf Vorrat (23.12.2026, nur 6.7, Entscheidung des Nutzers
+  „Bauen und messen“; Vorbild: Modified Page Writer von NT,
+  `docs/OPTIMIERUNG.md` A10): bis 6.6 schrieb erst `sa_out`, wenn keine
+  Seite mehr frei war, und wer Speicher brauchte, wartete darauf. Jetzt
+  schreibt `sa_idle` (aufgerufen aus `idle_write`) im Leerlauf kalte,
+  geänderte Seiten vorab in ihren Platz der Datei und löscht das
+  Dirty-Bit. Die Seite selbst bleibt da; der behaltene Platz (A1) ersetzt
+  die Standby-Liste von NT, `sa_out` gibt sie später ohne Schreiben ab.
+  Regeln: nur wenn weniger als 1/8 des RAMs verfügbar ist (512 KB bis
+  4 MB, `sa_want`), höchstens 64 Seiten Vorrat, je Aufruf ein Auftrag bis
+  4 Seiten, frühestens alle 4 Takte, ein Achtel der Datei bleibt frei. Der
+  Zeiger läuft dem von `sa_out` voraus. Reihenfolge: Dirty-Bit weg (auch
+  im TLB), dann kopieren und schreiben – wer die Seite derweil ändert,
+  macht sie wieder „geändert“. Der Zustand (26 Byte) liegt im
+  Kernelsegment `sa_sel`, kein weiterer Speicher. Zähler: „Auf Vorrat“ in
+  `P:\MEMINFO`, `pswpout_ahead`/`swap_writes_ahead` in `P:\VMSTAT`.
+  Grenzen: ohne Leerlauf bringt es nichts; ein Teil der vorab
+  geschriebenen Seiten wird umsonst geschrieben. Kein Kontingent je
+  Prozess (GUI und alle Win16-Programme sind ein Prozess) – das volle
+  Verfahren ist ein Thema für 7.x. Kein Rückport (5.x lagert Segmente aus).
   Boxen bei vollem Speicher (23.12.2026, Funde beim Prüfen; alle Fehler
   schon in 6.6): (1) Scheiterte `v86_create` mittendrin an Speicher, gab
   `v86_destroy` den Eintrag F0h frei, der da noch auf das BIOS-ROM zeigte –

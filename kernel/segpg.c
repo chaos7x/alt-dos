@@ -90,7 +90,17 @@ static unsigned sa_sel;
 #define SA_BM(s)  (((unsigned char __far *)MK_FP(sa_sel, 0))[(s) >> 3])
 #define SA_PT(i)  (((pg_t __far *)MK_FP(sa_sel, 2048))[i])
 #define SA_DB(s)  (((unsigned char __far *)MK_FP(sa_sel, 3072))[(s) >> 3])
-#define SA_SIZE   (3072UL + 2048)
+#define SA_SIZE   (3072UL + 2048 + sizeof(struct sa_vst))
+/* Auslagern auf Vorrat (6.7, sa_idle). Hier statt in DGROUP, die ist voll */
+struct sa_vst {
+    unsigned long next, lap;            /* fruehestens wieder, Rundenbeginn */
+    unsigned      hand, hpg, left;      /* Zeiger: Platz, Seite; Rest der
+                                           Runde in Plaetzen             */
+    unsigned      cold;                 /* kalte Seiten dieser Runde     */
+    unsigned      age;                  /* so viele noch altern lassen   */
+    unsigned long out, runs;            /* vorab geschrieben, Auftraege  */
+};
+#define SV  ((struct sa_vst __far *)MK_FP(sa_sel, 5120))
 static unsigned sa_hint, sa_hand;
 static unsigned char sa_hpg;
 unsigned sa_used;                       /* Plaetze                       */
@@ -723,6 +733,180 @@ static unsigned sa_disc(unsigned long lp0)
     return n;
 }
 
+/* ---- Auslagern auf Vorrat (6.7, Vorbild: Modified Page Writer von NT) ----
+   Bis 6.6 schrieb erst sa_out, wenn schon keine Seite mehr frei war - wer
+   Speicher brauchte, wartete auf bis zu 17 Seiten. sa_idle schreibt im
+   Leerlauf kalte, geaenderte Seiten vorab in ihren Platz der Datei und
+   loescht ihr Dirty-Bit; die Seite selbst bleibt da (eine Warteliste wie
+   bei NT braucht es so nicht). Sie laeuft dem Zeiger von sa_out voraus:
+   der findet die naechsten SA_VMAX Seiten in seiner gewohnten Reihenfolge
+   schon geschrieben (ein Versuch, sa_out unveraenderte Seiten vorziehen
+   zu lassen, brachte mit der Oberflaeche nichts). Zugriffsbits loescht sie nur, wenn weniger als
+   SA_VMAX kalte Seiten da sind - das taete sonst sa_out selbst.
+   Nur wenn wenig Speicher verfuegbar ist (sa_want), je Aufruf hoechstens
+   ein Auftrag (SW_RUN Seiten). */
+#define SA_VMAX   64u                   /* Vorrat in Seiten (256 KB)     */
+#define SA_VLOOK  48u                   /* Seiten je Aufruf ansehen      */
+#define SA_VTICK  4                     /* Takte zwischen zwei Aufrufen  */
+#define SA_VLONG  91                    /* Ruhe, wenn genug bereit liegt */
+#define SA_VLAP   36                    /* so lange dauert eine Runde min-
+                                           destens: was in dieser Zeit nie-
+                                           mand anfasst, gilt als kalt   */
+/* 16 freie Plaetze am Stueck ab s (durch 16 teilbar)? */
+#define SA_NONE(s) (!((s) & 15) && !*(unsigned __far *)MK_FP(sa_sel, (s) >> 3))
+
+/* billige Vorpruefung fuer den Leerlauf (kernel.c idle_write) */
+int __far sa_due(void)
+{
+    return sa_sel && ps_sel && sa_res && (long)(get_ticks() - SV->next) >= 0;
+}
+
+/* weniger als 1/8 des Speichers (512 KB bis 4 MB) verfuegbar? */
+static int sa_want(void)
+{
+    unsigned long r = mem_ram_kb() >> 3;
+    return kf_mem_avail_kb() < (r < 512 ? 512UL : r > 4096 ? 4096UL : r);
+}
+
+/* n Plaetze weiter */
+static void sa_vstep(struct sa_vst __far *v, unsigned n)
+{
+    v->hand = (v->hand + n) & (SA_SLOTS - 1);
+    v->hpg = 0;
+    v->left = v->left > n ? v->left - n : 0;
+}
+
+/* ein Schritt im Leerlauf, unter der Kernelsperre */
+void __far sa_idle(void)
+{
+    struct sa_vst __far *v;
+    unsigned short w[8];
+    unsigned s, look, m, i, k, step;
+    unsigned long lp, e, e2, tk, uk, now;
+    pg_t pt, f[SW_RUN];
+    int sl, aged = 0;
+
+    if (!sa_due() || current < 0)
+        return;
+    v = SV;
+    if (!sa_want()) {
+        v->next = get_ticks() + SA_VLONG;
+        v->left = 0;
+        return;
+    }
+    v->next = get_ticks() + SA_VTICK;
+    if (swap_excl(1))
+        return;
+    win_save(w);
+    for (look = 0; look < SA_VLOOK; ) {
+        if (!v->left) {                 /* neue Runde ab dem Zeiger      */
+            now = get_ticks();
+            v->age = v->cold < SA_VMAX ? SA_VMAX - v->cold : 0;
+            v->next = !v->age ? now + SA_VLONG :
+                      now - v->lap < SA_VLAP ? v->lap + SA_VLAP : now + SA_VTICK;
+            v->lap = v->next;
+            v->cold = 0;
+            v->hand = sa_hand;
+            v->hpg = sa_hpg;
+            v->left = SA_SLOTS;
+            break;
+        }
+        s = v->hand;
+        step = SA_NONE(s) ? 16 :
+               !(SA_BM(s) & (1 << (s & 7))) || (SA_DB(s) & (1 << (s & 7)));
+        if (step) {                     /* frei oder verwerfbar          */
+            sa_vstep(v, step);
+            continue;
+        }
+        lp = SA_LP + ((unsigned long)s << 4) + v->hpg;
+        if (++v->hpg >= 16)
+            sa_vstep(v, 1);
+        look++;
+        e = sa_pte(lp, &pt);
+        if (!pt || !(e & PTE_P))
+            continue;
+        if (e & PTE_A) {
+            if (v->age) {               /* zu wenig kalte: altern        */
+                v->age--;
+                sa_put(pt, lp, e & ~PTE_A);
+                aged = 1;
+            }
+            continue;
+        }
+        if ((pg_t)(e >> 12) >= ps_n || v->cold >= SA_VMAX)
+            continue;
+        k = PS((pg_t)(e >> 12));
+        if (k && !(e & PTE_D)) {        /* steht schon in der Datei      */
+            v->cold++;
+            continue;
+        }
+        /* Lauf: Folgeseiten, ebenso kalt und geaendert; mit Platz nur,
+           wenn auch die Plaetze aufeinander folgen */
+        f[0] = (pg_t)(e >> 12);
+        for (m = 1; m < SW_RUN && ((lp + m) & 15); m++) {
+            e2 = sa_pte(lp + m, &pt);
+            f[m] = (pg_t)(e2 >> 12);
+            if ((e2 & (PTE_P | PTE_A)) != PTE_P || f[m] >= ps_n)
+                break;
+            i = PS(f[m]);
+            if (k ? (i != k + m || !(e2 & PTE_D)) : i != 0)
+                break;
+        }
+        if (k)
+            sl = (int)(k - 1);
+        else {
+            /* ein Achtel der Datei bleibt fuer echten Bedarf; behaltene
+               Plaetze dafuer nicht aufgeben (sa_unkeep) */
+            swap_info(&tk, &uk);
+            tk >>= 2;
+            uk = (uk >> 2) + sa_kept + m;
+            if (uk + (tk >> 3) > tk || (sl = swap_run_alloc(m)) < 0) {
+                v->next = get_ticks() + SA_VLONG;
+                break;
+            }
+            for (i = 0; i < m; i++) {
+                PS(f[i]) = (unsigned)sl + i + 1;
+                sa_kept++;
+            }
+        }
+        /* erst Dirty-Bit weg (auch aus dem TLB), dann kopieren und
+           schreiben: wer die Seite waehrend des Schreibens aendert, setzt
+           es neu, und sie gilt wieder als geaendert */
+        for (i = 0; i < m; i++) {
+            e2 = sa_pte(lp + i, &pt);
+            sa_put(pt, lp + i, e2 & ~PTE_D);
+        }
+        sa_inv(lp, m);
+        if (swap_run_io((unsigned)sl, f, m, 1)) {
+            /* Schreibfehler: Platz weg, dann gilt die Seite als nie
+               geschrieben. Gehoert der Rahmen inzwischen jemand anderem,
+               ist sein Eintrag ein anderer */
+            for (i = 0; i < m; i++)
+                if (PS(f[i]) == (unsigned)sl + i + 1)
+                    ps_drop(f[i]);
+            v->next = get_ticks() + SA_VLONG;
+            break;
+        }
+        v->cold += m;
+        v->out += m;
+        v->runs++;
+        if (v->hand == s && (v->hpg += m - 1) >= 16)    /* hinter dem    */
+            sa_vstep(v, 1);                             /* Lauf weiter   */
+        break;                          /* ein Auftrag je Aufruf         */
+    }
+    if (aged)
+        sa_tlb();
+    win_restore(w);
+    swap_excl(0);
+}
+
+/* fuer P:\MEMINFO */
+void __far sa_vinfo(unsigned long *out, unsigned long *runs)
+{
+    *out = sa_sel ? SV->out : 0;
+    *runs = sa_sel ? SV->runs : 0;
+}
+
 /* n Seiten des Programmbereichs auslagern (Uhr ueber das Zugriffsbit);
    -> ausgelagert */
 unsigned __far sa_out(unsigned n)
@@ -835,6 +1019,8 @@ unsigned __far sa_out(unsigned n)
         if (m > 1)
             sa_runs++;
     }
+    if (ps_sel)                                     /* Vorrat angebrochen   */
+        SV->next = get_ticks() + SA_VTICK;
     win_restore(w);
     swap_excl(0);
     kf_klock_leave();
