@@ -232,12 +232,30 @@ static unsigned rb_sel;
 static struct fapi_lock rlk;            /* Auftrag an NK_FILELOCK       */
 #define RBX(t)  ((struct rbx __far *)MK_FP(rb_sel, (unsigned)(t) * sizeof(struct rbx)))
 
+/* Kernelsegment dafuer, vor dem Anlegen der ersten Box (boxld.c, darf
+   schlafen) -> 1 da. kseg_alloc lagert nicht aus: ohne die Seiten vorher
+   freizuraeumen, lehnte das DEM jeden Auftrag ab, und die Box endete ohne
+   Meldung, bevor ihr Programm lief */
+#define RB_SIZE ((unsigned long)NBOX * sizeof(struct rbx))
+pg_t __far kf_mem_get(unsigned n);              /* kernel.c */
+int __far dem_box_mem(void)
+{
+    pg_t p;
+    if (!rb_sel && !(rb_sel = kseg_alloc(RB_SIZE)) &&
+        (p = kf_mem_get(PAGES(RB_SIZE))) != 0) {
+        mem_free(p, PAGES(RB_SIZE));
+        if (!rb_sel)
+            rb_sel = kseg_alloc(RB_SIZE);
+    }
+    return rb_sel != 0;
+}
+
 /* neue Box: Tabellen leer -> 0, -1 kein Kernelsegment frei */
 int __far dem_box_init(int t)
 {
     unsigned i;
     if (!rb_sel)
-        rb_sel = kseg_alloc((unsigned long)NBOX * sizeof(struct rbx));
+        rb_sel = kseg_alloc(RB_SIZE);
     if (!rb_sel)
         return -1;
     for (i = 0; i < NSH; i++)

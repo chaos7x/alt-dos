@@ -61,9 +61,7 @@ static void vm_tlb(int t)               /* Tabelle der laufenden Box geaendert *
 /* genullte Seite: lo = unter 2 GB (Seitentabelle) -> 0 kein Speicher */
 static pg_t vm_page(int lo)
 {
-    pg_t p = lo ? mem_alloc(1) : mem_alloc_hi(1);
-    if (!p && swap_out(16))
-        p = lo ? mem_alloc(1) : mem_alloc_hi(1);
+    pg_t p = box_page(lo);
     if (p) {
         v86_pages++;
         scratch_map(PG_LIN(p), 4095);

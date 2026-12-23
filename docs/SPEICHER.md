@@ -426,6 +426,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   4 fehlerfrei, 2.261 Seiten vorausgelesen (wie vorher). Offen für
   später: Kernelspeicher bei Mangel saubere Benutzerseiten abgeben
   lassen (wie den Cache), dann kann die Grenze fallen.
+  Boxen bei vollem Speicher (23.12.2026, Funde beim Prüfen; alle Fehler
+  schon in 6.6): (1) Scheiterte `v86_create` mittendrin an Speicher, gab
+  `v86_destroy` den Eintrag F0h frei, der da noch auf das BIOS-ROM zeigte –
+  die ROM-Seite galt danach als freier Speicher, und was ein Programm
+  dorthin schrieb, war weg (stille Datenfehler). F0h bleibt jetzt leer,
+  bis die eigene Seite da ist. (2) Boxen bekamen Speicher nur aus anderen
+  Boxen (`swap_out`): hatten Programme alles belegt, hieß es „Nicht genügend
+  Arbeitsspeicher“, und eine laufende Box bekam ihre ausgelagerte Seite
+  nicht zurück (Abbruch mit #PF, im Kernel eine Panik). `box_page` (swap.c)
+  lagert jetzt zuerst kalte Seiten der Programme aus. (3) Das
+  Kernelsegment des DEM (`rb_sel`) entstand erst in der Box und nur aus
+  freien Seiten; ohne es lehnte das DEM alles ab, und die Box endete ohne
+  Meldung. `dem_box_mem` räumt vor dem Anlegen der Box Platz frei. (4) Die
+  Seite für den letzten Text einer Box wird mit der Box angelegt, vorher
+  ging er bei vollem Speicher verloren. (5) Halb gelungene UMB-Anforderung:
+  ausgelagerte Seiten gab der Rückweg falsch frei. Geprüft: QEMU 4 MB und
+  86Box 386DX/40 4 MB: 4 MB Prüfdaten in Bewegung (jedes Wort verglichen)
+  und daneben DOS-Programme nacheinander, vorher 15 falsche Seiten bzw.
+  Panik, jetzt fehlerfrei; 386SX/40 2 MB ebenso mit einer Box und SWPTEST.
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit
