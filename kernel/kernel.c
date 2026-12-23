@@ -6206,6 +6206,14 @@ static unsigned drives_busy(unsigned long m, int d)
 /* ufs.c (KTEXT2): Laufwerk in Benutzung, Kernelsegment freigeben */
 unsigned __far kf_drv_busy(int d) { return drives_busy(1UL << d, -1); }
 
+/* rb_vacate (rbox.c): ein Schritt Speicher schaffen wie mem_get, n > 0
+   Einheiten am Stueck gesucht -> 1, wenn sich etwas getan hat */
+unsigned __far kf_mem_shrink(unsigned n)
+{
+    return (n && seg_compact(n)) || code_drop() || seg_out();
+}
+unsigned __far kf_mem_free_kb(void) { return mem_free_kb(); }
+
 void __far kf_kseg_free(unsigned sel)
 {
     struct desc *g = &gdt[sel >> 3];

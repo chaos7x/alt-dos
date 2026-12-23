@@ -837,6 +837,16 @@ QEMU 4 MB; 86Box SCAT 286 ET4000/W32i 640×480×256: 4 MB mit PROTECTONLY
 YES und NO, 16 MB mit YES – Box über das Symbol, VER/DIR, Alt+Esc und
 Symbol hin und zurück, EXIT, zweiter Start neben offenen Notizen; MEM
 nach dem Ende der GUI mit und ohne Box gleich (QEMU).
+Nachtrag (23.12.2026, vom Nutzer gemeldet, auch in 5.6): mit Ton- und
+Netztreibern und 4 MB kam „Speicher unter 640 KB ist belegt“ weiter. Unten
+lag mehr, als oben frei war (Systeminfo „verfügbar 311 KB“), und
+`rb_vacate` verschob nur. Jetzt schafft es Platz wie `mem_get`
+(`kf_mem_shrink`: zusammenschieben, Code ruhender Programme verwerfen,
+Datensegmente in die Auslagerungsdatei) und beginnt den Durchgang danach
+neu (`rv_pass`); 96 KB bleiben für das Abbild frei. Reicht es auch so
+nicht, meldet RBOX das als Speichermangel (`FAPI_ERR_FULL`) und nennt
+SWAPPATH=. 86Box SCAT 4 MB, ET4000/W32i 256 Farben, SB16, NE2000, TCP/IP,
+SWAPPATH 2048: vorher die Meldung, jetzt Box mit VER/DIR, Alt+Esc, EXIT.
 Loop/DoubleSpace/DriveSpace/PACKDISK erledigt: `kernel/loop.c` aus 6.1
 unverändert bis auf die Laufwerkssperren (vk_owner weg – auf 5.x läuft
 alles unter klock) und `blk[].grp`; übersetzt mit `-2` ohne 32-Bit-
