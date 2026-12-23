@@ -1168,6 +1168,14 @@ in native.txt, `gdi_move` ohne 2D-Einheit bei 256 Farben, `eqs`; alles
 286-Code). Der SYSINFO-Teil (Threads) betrifft 5.x nicht. `ScrollWindow`
 steht in native.txt auf 5.x direkt hinter mciGetErrorString – GnSetHotKey/
 GnExecDir (Programm-Manager 21.12.) beim Rückport dahinter anhängen.
+(142) Grafik-DDI 1.2 `DDI_SYNC` (main 8f4f4f74, 23.12.2026): die Karte
+arbeitet neben der CPU, `b8_bank` ruft `acc_sync` vor jedem Zugriff auf
+den Bildspeicher; `include/fapi_abi.h`, `gui/gdi.c` (`acc_run`,
+`acc_fill`/`acc_move` Karte zuerst, `rfill`), alles 286-Code. Hilft erst,
+wenn W32.SYS/CIRRUS.SYS `DDI_SYNC` können (heute nur `S3VIRGE.SYS`, 386
+und PCI, bleibt auf 6.7); für die gemeinsame Schnittstelle trotzdem
+mitnehmen. Die Startpanik-Korrektur (3b709020) betrifft 5.x nicht (kein
+`kinit_done`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
