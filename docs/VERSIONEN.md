@@ -89,6 +89,12 @@ Reihenfolge. Auf `main` läuft das über `gdi_move` (aac42462, mit dem
 Umbau fürs Tempo, der nicht in 6.6 kommt). QEMU: Bild mit 16 und 256
 Farben und High Color punktgleich mit `main`, RUNALL unverändert.
 
+Nachgezogen in `6.6` (23.12.2026, vom Nutzer gemeldet): Task-Manager
+„Leistung“ – Säulen bleiben im Feld, kein Flackern (af857807; `gdi_move`
+ohne 2D-Einheit gehört dazu); Systeminfo zählt Threads nicht mehr als
+DOS-Boxen und sucht das BIOS-ROM nur einmal ab. 86Box 386DX/40 8 MB,
+ET4000/W32i, 800×600 High Color bei 100 % Last; QEMU.
+
 AT-DOS 6.5 zur Prüfung (Entscheidung des Nutzers, 01.12.2026: „Mach erst
 einmal die 6.5 zum Test fertig“): Titel/VER „AT-DOS 6.5“, `FAPI_VERSION`
 0632h (VER zeigt „6.50“), Bootsektoren „6.5“. Ein Push auf `6.5` baut per
