@@ -1296,6 +1296,12 @@ nächsten Rückport der SDK-Dateien mitnehmen (main f9023afa).
 `kernel/preload.c` (dritter Durchgang), `cfg_drvpath` hängt die CD bei
 vollem Vorladebereich früher ein, `tools/precheck.py` in build.sh. Hier
 heißt der Merker `boot_hpfs` (4 = CD); 286-Code. `docs/HPFS-NTFS.md`.
+(161) Treiber aufräumen und Treiberhandbuch (main 9291bcfa, 63b1cd7e,
+23.12.2026): `drv_drop` in kernel.c (gescheitertes `DRV_INIT` und
+Entladen nehmen alle Anmeldungen zurück), `net_drop`, `comx_drop`;
+IDC, `DH_POLL` und `DH_COMREG` erst mit (150) bzw. der USB-DDI, dann aber
+zwingend. `docs/TREIBER-HANDBUCH.md` (Nummern, die es hier nicht gibt,
+kennzeichnen), `tests/sdk/drvtest.c`, Vorlage `platte`, `refcheck.py`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
