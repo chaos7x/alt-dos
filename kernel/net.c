@@ -479,4 +479,10 @@ void __far net_drop(int d)
     }
     if (tap_drv == d + 1 || (tap_drv && !nif_drv[tap.ifc]))
         tap_drv = 0;
+    for (i = 0; i < NIDC; i++)          /* IDC-Namen, Nachlauf           */
+        if (idc_drv[i] == d + 1)
+            idc_drv[i] = 0;
+    for (i = 0; i < NDPOLL; i++)
+        if (dp_drv[i] == d + 1)
+            dp_drv[i] = 0;
 }

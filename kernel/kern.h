@@ -376,6 +376,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 void __far ufs_task_end(int t);
 /* comreg.c (KTEXT5): COM5-9 von Treibern (include/comddi.h), n = 4..8 */
 unsigned __far comx_reg(int d, unsigned dsel, unsigned bx, unsigned port);
+void __far comx_drop(int d);
 int __far comx_ok(unsigned n);
 int __far comx_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
 unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set);

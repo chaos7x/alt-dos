@@ -53,6 +53,16 @@ Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
 
+**Aufräumen** (seit 6.7, 23.12.2026): scheitert `DRV_INIT` oder wird der
+Treiber entladen, nimmt der Kernel alles zurück, was der Treiber über
+DevHlp angemeldet hat (`drv_drop` in kernel.c: Interrupts, Segmente,
+MMIO, Netz, IDC, Nachlauf, seriell, Box-Modul, Maus, Grafik, Ton). Vorher
+blieben nach einem gescheiterten INIT Interrupts, IDC-Namen und
+`DH_POLL` stehen und zeigten in freien Speicher (Panik, nachgestellt mit
+`tests/sdk/drvtest.c` `/F`). Eine neue Anmeldung gehört dort hinein.
+
+Für Treiberautoren ausführlich: `docs/TREIBER-HANDBUCH.md`.
+
 **Packung**: die Kopfdateien setzen `#pragma pack(push, 1)` selbst, ein
 Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 `tests/sdk/groessen.c` hält die Größe aller gemeinsamen Strukturen fest

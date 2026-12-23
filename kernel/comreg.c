@@ -62,6 +62,14 @@ unsigned __far comx_reg(int d, unsigned dsel, unsigned bx, unsigned port)
     return i + 4;
 }
 
+void __far comx_drop(int d)             /* Treiber d ist weg              */
+{
+    unsigned i;
+    for (i = 0; i < NCX; i++)
+        if (cx[i].drv == d + 1)
+            cx[i].drv = 0;
+}
+
 int __far comx_ok(unsigned n)           /* n = 4..8: gibt es den Anschluss? */
 {
     return n - 4 < NCX && cx[n - 4].drv;

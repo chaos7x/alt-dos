@@ -365,7 +365,7 @@ struct gfx_xmode {
                                        Adresse unten/oben: Register eines
                                        Geraets (PCI-Speicher-BAR) ohne Cache
                                        einblenden -> AX = Selektor, 0 = kein
-                                       Platz (16 Seiten fuer alle Treiber).
+                                       Platz (32 Seiten fuer alle Treiber).
                                        Gilt in jedem Adressraum, auch in der
                                        Interruptroutine. DEVLOAD /U gibt es
                                        frei. */
