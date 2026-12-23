@@ -313,7 +313,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   nativ, bei fehlender DLL/Funktion als DOS-Programm in der Box
   (`dos_session`-Bits `DS_BOUND`/`DS_FORCE` in kernel.c, `BOUND=BOX`)
 - `sdk/` – Quellen von `FAPI.LIB` (`#define FAPI_LIB`, nur 286-Befehle,
-  `docs/SDK-DDK.md`), Prüfprogramm `tests/sdk/libtest.c`
+  `docs/SDK-DDK.md`), Prüfprogramm `tests/sdk/libtest.c`; `sdk/paket/` =
+  Beispiele und Treibervorlagen des Archivs `atdos-sdk-X.Y.zip`
+  (`tools/mksdk.py`), `tests/sdk/paket.sh` baut sie nur aus dem Archiv
 - `include/fx.h` – Programmformat: MZ-Stub, `e_lfanew` -> FX-Kopf
 - `include/fapi_abi.h` – FAPI-Funktionsnummern, gemeinsam für Kernel und Apps
 
@@ -564,7 +566,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   oder `@INTERN` in `fapi_abi.h` (`tools/sdkcheck.py`, auch für neue
   `DH_*`: in `docs/` beschreiben, `DRV_VERSION` erhöhen); neue gemeinsame
   Strukturen in `tests/sdk/groessen.c`, neue Header für Programme oder
-  Treiber in `tests/sdk/header.sh` eintragen; die Subsysteme (`os2/`, `kernel/dem.c`,
+  Treiber in `tests/sdk/header.sh` und `tools/mksdk.py` (Archiv) eintragen; die Subsysteme (`os2/`, `kernel/dem.c`,
   `redir.c`, `gui/`) schreiben N- und D-Aufrufe und Fehler nur als
   `NK_*`/`NKD_*`/`NK_E_*` (native API 6.x, Stufen N0–N4 seit 21.12.2026,
   `docs/NATIVE-API-6X.md`). Regel N5 (Entscheidung des Nutzers,
@@ -1085,4 +1087,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
-| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste umgesetzt 23.12.2026, offen S3–S5): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |
+| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste und Paket umgesetzt 23.12.2026, offen S4 Referenz, S5 Auslieferung): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

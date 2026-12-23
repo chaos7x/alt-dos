@@ -1,0 +1,77 @@
+AT-DOS @VERSION@ - SDK und DDK
+
+Zum Schreiben von Programmen (SDK) sowie Treibern, Dateisystemen, Druck-
+und Box-Modulen (DDK, Ordner ddk) für AT-DOS. Gebraucht wird der
+C-Compiler Open Watcom 2.0 (DOS, Windows oder Linux, kostenlos:
+github.com/open-watcom/open-watcom-v2); NASM nur für eigenen Assembler.
+Bibliotheken und Startcode sind 286-Code: Programme laufen auf AT-DOS 5.x
+und 6.x, soweit die ältere Version die benutzten Aufrufe schon kennt.
+
+
+Das erste Programm
+
+1. Open Watcom einrichten, sodass "wcc" und "wmake" gefunden werden.
+2. Das Archiv auspacken, zum Beispiel nach C:\ATSDK.
+3. In den Ordner beispiel\hallo gehen und "wmake" aufrufen.
+4. HALLO.EXE nach AT-DOS kopieren und starten.
+5. Für ein eigenes Programm den Ordner kopieren, im Makefile PROG und
+   OBJS ändern und SDK auf den Weg zum SDK setzen (mit /).
+
+Das geht auch in AT-DOS selbst: die DOS-Fassung von Open Watcom läuft in
+der DOS-Box. Dort "wmaker" statt "wmake" nehmen (wmake belegt den
+geschützten Modus, der Compiler findet dann keinen Platz mehr) und
+WATCOM, INCLUDE und PATH vorher setzen.
+
+Die Programme sind FX-Dateien mit einem kleinen DOS-Kopf: unter MS-DOS
+gestartet melden sie nur, dass sie AT-DOS brauchen.
+
+
+Was wo liegt
+
+sdk.mif       Regeln für wmake, werden von jedem Makefile eingebunden
+h             Header: fapi.h (Aufrufe), fapi_abi.h (dieselben mit
+              Beschreibung, Nummern, Strukturen), fapi_err.h (Fehler),
+              fapios2.h (Aufrufe mit OS/2-Signatur), util.h (Hilfen),
+              atgui.h (Oberfläche), nbapi.h (NetBIOS)
+lib           crt0.obj, fapi.lib, util.lib, atgui.lib, netbios.lib,
+              stub.bin (DOS-Kopf)
+bin           mkfx baut aus dem Ergebnis des Linkers die FX-Datei:
+              mkfx.exe (DOS), mkfxnt.exe (Windows), mkfx (Linux)
+src           Quellen dazu, mit Makefile
+beispiel      hallo, kopie, vollbild (Text und Maus), thread
+              (Semaphoren), fenster (Menü und Dialog), drucken
+ddk\h         Header für Treiber: drv.h (Anforderungen, DevHlp) und je
+              Klasse net.h, ifsmod.h, pdi.h, vdd.h, usbddi.h, comddi.h
+ddk\lib       Startcode für Treiber (dcrt0) und Dateisysteme (dcrt0fx2)
+ddk\vorlage   treiber (Gerüst mit Prüfprogramm), netz (Netzkarte ohne
+              Hardware, beantwortet PING), dateisys (tar-Archiv als
+              Laufwerk), drucker (Seiten als PBM-Bild), box (Gerät für
+              DOS-Programme), grafik (Gerüst für eine 2D-Einheit)
+lizenz        GPL und die Ausnahme für Programme
+
+
+Worauf man achten muss
+
+- Es gibt keine C-Laufzeitbibliothek: kein printf, malloc, fopen. Rechnen
+  mit long geht (fapi.lib), Gleitkomma nicht.
+- main ist "void main(void)"; den Rückgabewert setzt DosExit(n).
+- Der Stapel hat 2 KB (Oberfläche 8 KB, ändern mit FXFLAGS = --stack=N).
+  Puffer deshalb static anlegen.
+- Code und Daten haben je höchstens 64 KB; mehr Speicher gibt
+  DosAllocSeg als Fernzeiger.
+- Texte im Textmodus sind Codepage 437 bzw. 850, in der Oberfläche ANSI.
+- Treiber: SS ist nicht DS. Adressen lokaler Variablen nie weitergeben.
+  Ein Fehler im Treiber hält den ganzen Rechner an: zuerst in einer
+  virtuellen Maschine ausprobieren.
+
+
+Lizenz
+
+Alles hier steht unter der GPL, Version 2 oder neuer. Für die Dateien, die
+in ein Programm gelangen (h, lib, src, beispiel, sdk.mif), gilt zusätzlich
+die Ausnahme eCos-exception-2.0: das eigene Programm darf jede Lizenz haben.
+Nur Änderungen an den SDK-Dateien selbst bleiben GPL. Für den Ordner ddk
+und für mkfx gilt sie nicht: Treiber und Module, die damit entstehen,
+stehen unter der GPL.
+
+Der vollständige Quelltext von AT-DOS: github.com/chaos7x/alt-dos

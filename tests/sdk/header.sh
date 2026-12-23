@@ -22,7 +22,7 @@ pruef() {                               # Datei, Schalter ...
 for h in fapiver fapi_abi fapi_err natapi fx guiproto regproto nbw; do
     pruef include/$h.h
 done
-for h in fapi fapios2 atgui; do
+for h in fapi fapios2 atgui nbapi; do
     pruef apps/$h.h
 done
 # nbapi.h (mit nbwcli.h) ist Quelltext: der Einbinder liefert den Aufruf

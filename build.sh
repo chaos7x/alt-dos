@@ -488,6 +488,30 @@ done
 wlink $ALINK name $B/libtest.bin option map=$B/libtest.map \
       file $B/crt0.o file $B/libtest.o file $B/libtes2.o library $B/fapi.lib 2>&1 | grep -v W1014 || true
 mkfx $B/stub.bin $B/libtest.bin $B/libtest.map $B/libtest.exe
+# SDK- und DDK-Archiv (docs/SDK-DDK.md): Bibliotheken als 286-Code (laufen
+# auf 5.x und 6.x), mkfx fuer DOS, Windows und Linux; danach baut
+# tests/sdk/paket.sh alle Beispiele und Vorlagen nur aus dem Archiv
+echo "SDK/DDK"
+mkdir -p $B/sdk
+SFLAGS="-q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -dFAPI_LIB -i=$B"
+nasm -f obj apps/crt0.asm -o $B/sdk/crt0.obj
+nasm -f obj drivers/dcrt0.asm -o $B/sdk/dcrt0.obj
+nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/sdk/dcrt0fx2.obj
+cp $B/stub.bin $B/fapi.lib $B/sdk/
+for t in util atgui guiclip nbapi; do
+    wcc $SFLAGS -fo=$B/sdk/$t.obj apps/$t.c
+done
+rm -f $B/sdk/util.lib $B/sdk/atgui.lib $B/sdk/netbios.lib
+wlib -q -n -b $B/sdk/util.lib +$B/sdk/util.obj
+wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj
+wlib -q -n -b $B/sdk/netbios.lib +$B/sdk/nbapi.obj
+wcl -q -mh -bt=dos -ox -fo=$B/sdk/mkfxdos.obj -fe=$B/sdk/mkfx.exe tools/mkfx.c
+wcl386 -q -bt=nt -l=nt -ox -fo=$B/sdk/mkfxnt.obj -fe=$B/sdk/mkfxnt.exe tools/mkfx.c
+INCLUDE=$WATCOM/lh wcl386 -q -bt=linux -l=linux -ox -fo=$B/sdk/mkfxlnx.obj -fe=$B/sdk/mkfx tools/mkfx.c
+SDKZIP=$B/atdos-sdk-$(cat VERSION).zip
+python3 tools/mksdk.py $B $SDKZIP
+tests/sdk/paket.sh $SDKZIP $B/sdktest
+
 nasm -f bin apps/hallo.asm -o $B/hallo.com   # Test der DOS-Boxen (V86)
 nasm -f bin apps/boxtest.asm -o $B/boxtest.com
 nasm -f bin tools/bioscmp.asm -o $B/bioscmp.com          # Vergleichstest (docs/BOX-BIOS.md)

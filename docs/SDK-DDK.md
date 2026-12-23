@@ -4,14 +4,16 @@
 Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
 (Freigabe von 6.6 erfolgt) sind S1 und S2 erledigt: die ganze
-Aufräumliste ist auf `main` umgesetzt, das Paket selbst gibt es noch
-nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
+Aufräumliste ist auf `main` umgesetzt. Ebenfalls seit 23.12.2026 baut
+`build.sh` das Paket (S3); offen sind die Referenzen (S4) und die
+Auslieferung mit 6.7 (S5). Bestand und Probe unten beschreiben den Stand
+vom 22.12.2026.
 
 ## Kurzfassung
 
 - Die Teile sind fast alle da: Header, Startcode, Stub, Hilfsbibliothek,
-  Beispiele und Treibervorlagen. Es fehlt das **Paket**: heute kann
-  niemand ein Programm bauen, ohne den ganzen Quellbaum zu haben.
+  Beispiele und Treibervorlagen. Das **Paket** `atdos-sdk-6.7.zip` macht
+  daraus etwas, womit man ohne den Quellbaum baut (seit 23.12.2026).
 - Die Probe außerhalb des Quellbaums ist gelungen: ein kleines
   FX-Programm und ein kleiner Treiber ließen sich mit kopierten Dateien
   bauen und liefen in AT-DOS 6.6 (QEMU). Beim Programm war dafür Handarbeit nötig.
@@ -182,16 +184,18 @@ Setup-Disketten kommt es nicht, dort ist kein Platz.
 
 ```
 ATSDK\
-  LIESMICH.TXT     erstes Programm in fünf Schritten
-  BIN\             MKFX, Stub
-  H\               fapi_abi.h, fapi.h, fapios2.h, atgui.h, fx.h, fapiver.h
-  LIB\             CRT0.OBJ, FAPI.LIB, UTIL.LIB, ATGUI.LIB (mit guiclip)
-  SRC\             Quellen der Bibliotheken
+  LIESMICH.TXT     Einstieg: erstes Programm, Grenzen, Lizenz
+  SDK.MIF          gemeinsame Regeln für wmake
+  BIN\             MKFX für DOS, Windows und Linux
+  H\               fapi_abi.h, fapi.h, fapios2.h, atgui.h, fx.h, fapiver.h …
+  LIB\             CRT0.OBJ, STUB.BIN, FAPI.LIB, UTIL.LIB, ATGUI.LIB, NETBIOS.LIB
+  SRC\             Quellen der Bibliotheken mit MAKEFILE
   BEISPIEL\        je ein Ordner mit MAKEFILE (wmake)
+  DDK\DDK.MIF      gemeinsame Regeln für Treiber
   DDK\H\           drv.h, drvlib.h, net.h, pdi.h, ifsmod.h, usbddi.h, vdd.h …
   DDK\LIB\         DCRT0.OBJ, DCRT0FX2.OBJ
   DDK\VORLAGE\     je Klasse ein Gerüst mit MAKEFILE
-  DOK\             FAPI-Referenz, GUI-Referenz, Treiberhandbuch
+  DOK\             FAPI-Referenz, GUI-Referenz, Treiberhandbuch (kommt mit S4)
 ```
 
 Bibliotheken als 286-Code, damit ein Programm auf 5.x und 6.x läuft.
@@ -199,6 +203,43 @@ Bibliotheken als 286-Code, damit ein Programm auf 5.x und 6.x läuft.
 Semaphore, Fenster mit Menü und Dialog, Drucken. **Vorlagen im DDK**:
 leerer Treiber, Netzkarte, Druckmodul, nur lesendes Dateisystem,
 Grafikbeschleuniger, Box-Modul.
+
+### Umsetzung (23.12.2026)
+
+- **Quellen**: `sdk/paket/` (Regeln, Beispiele, Vorlagen, LIESMICH);
+  `tools/mksdk.py` stellt sie mit Headern und Bibliotheken zusammen.
+  Alle Namen sind 8.3, Texte in CP437 mit CR/LF. Das Werkzeug bricht ab,
+  wenn ein Header etwas einbindet, das im Archiv fehlt. **Ein neuer
+  Header für Programme oder Treiber gehört in die Liste dort.**
+- **Prüfung bei jedem Bau**: `tests/sdk/paket.sh` entpackt das Archiv in
+  ein leeres Verzeichnis (`build/sdktest`) und baut Beispiele, Vorlagen
+  und Bibliotheken nur daraus; jede Warnung ist ein Fehler. Programme mit
+  selbst gebauten Bibliotheken sind bytegleich mit denen aus `LIB\`.
+- **Die CI** legt das Archiv zum Stand von `main` (Release `latest`).
+- **Bauen in AT-DOS**: alle sechs Beispiele und sechs Vorlagen ließen
+  sich mit der DOS-Fassung von Open Watcom in der DOS-Box übersetzen
+  (`wmaker` statt `wmake`: der andere belegt selbst den geschützten
+  Modus, der Compiler meldet dann „DPMI host error“). 11 der 13 Dateien
+  sind bytegleich mit denen vom Linux-Rechner, bei KOPIE und THREAD
+  tauschen nur zwei nicht vorbelegte Felder den Platz. Die Regeln
+  übergeben die Schalter über eine Datei, weil DOS Befehlszeilen bei
+  126 Zeichen abschneidet.
+
+Gelaufen in QEMU:
+
+| Teil | Geprüft |
+|---|---|
+| Hallo, Kopieren, Threads | Ausgabe, Rückgabewert, Kopie inhaltsgleich, 200 Zahlen durch den Ring |
+| Vollbild, Fenster | Tastatur und Maus; Menü, Dialog, Farbe |
+| Drucken + `PBM.PDR` | Seite in eine Datei gedruckt, Bild angesehen |
+| `LEER.SYS` | laden, Gerät ansprechen, `DEVLOAD /L`, entladen |
+| `SPIEGEL.SYS` (Netz) | `PING` auf den gespielten Nachbarn 4/4 |
+| `TARFS.IFS` | Verzeichnisse, lange Namen, 100.000-Byte-Datei gleich |
+| `ZAEHLER.SYS` (Box-Modul) | Port in der Box, danach entladen |
+| `GRAFIK.SYS` | lädt und meldet „keine passende Karte“ – ein Gerüst, der Teil für die Karte steht als Lücke im Quelltext |
+
+Keine der Vorlagen spricht echte Hardware an; mit 86Box geprüft wird in
+S5. `MKFX` für Windows ist gebaut, aber noch nicht ausprobiert.
 
 ## Doku
 
@@ -291,7 +332,7 @@ gelangen, bekommen dieselbe Zeile; alles andere bleibt bei
 | S0 | dieses Konzept | erledigt 22.12.2026 |
 | S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
 | S2 | Bibliotheken und `mkfx` in C (6, 7 und 9 erledigt 23.12.2026) | beide `mkfx` liefern dasselbe Abbild |
-| S3 | Paket, Beispiele, Vorlagen (8) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
+| S3 | Paket, Beispiele, Vorlagen (8) (erledigt 23.12.2026) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
 | S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
 

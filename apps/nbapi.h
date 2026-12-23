@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * NetBios* fuer FAPI-Programme (apps/nbapi.c, Kern include/nbapi.h):
  * Namen, Parameter und Fehlernummern wie NETAPI.DLL des LAN Manager fuer

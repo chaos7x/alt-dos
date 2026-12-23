@@ -2074,6 +2074,15 @@ alten Verweisen behalten ihre Symbole (`docs/GUI-NATIV.md`). Geprüft in
 QEMU: Aktualisieren von der Setup-CD, Windows-Verzeichnis `\DOS` und
 `\DOS\GUI`, `fsck.fat` sauber.
 
+## SDK und DDK
+
+`build.sh` baut `build/atdos-sdk-6.7.zip` (6.7, seit 23.12.2026): Header,
+Bibliotheken, MKFX für DOS, Windows und Linux, sechs Beispiele und sechs
+Treibervorlagen mit Makefiles für Open Watcom. Damit entstehen Programme
+und Treiber ohne den Quellbaum, auch in AT-DOS selbst (Open Watcom in der
+DOS-Box). Das Archiv liegt am Release `latest`, Einstieg ist
+`LIESMICH.TXT`, Einzelheiten `docs/SDK-DDK.md`.
+
 ## FAPI (Stand 21.12.2026)
 
 Dateinamen und Pfade nehmen bis 260 Zeichen an (wie bei OS/2), auch wenn FAT

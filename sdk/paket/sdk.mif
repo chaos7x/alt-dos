@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
+#
+# AT-DOS-SDK: gemeinsame Regeln fuer wmake (Open Watcom). Ein Makefile setzt
+#
+#   SDK  = Weg zum SDK (mit /, das nehmen wcc und wlink ueberall)
+#   PROG = Name des Programms ohne .EXE
+#   OBJS = seine Objektdateien
+#   GUI  = 1         Programm der Oberflaeche (atgui.h)        \
+#   LIBS = datei.lib weitere Bibliotheken                       } nach Bedarf
+#   FXFLAGS = ...    weitere Schalter fuer mkfx (--stack=N, --res=X.ICO)
+#   CPU  = -3        386-Code (laeuft dann nicht auf 5.x)      /
+#
+# und bindet diese Datei am Ende ein.
+
+!ifndef CPU
+CPU = -2
+!endif
+
+# mkfx gibt es dreimal: DOS, Windows (32 Bit) und Linux
+!ifdef __UNIX__
+MKFX = $(SDK)/bin/mkfx
+!else
+!ifdef __NT__
+MKFX = $(SDK:/=\)\bin\mkfxnt.exe
+!else
+MKFX = $(SDK:/=\)\bin\mkfx.exe
+!endif
+!endif
+
+# -s -zl -zls: keine Laufzeitbibliothek. Threads mit einem Stapel in einem
+# eigenen Segment brauchen dazu -zu. Die Header packen ihre Strukturen selbst.
+CFLAGS = -q -ms $(CPU) -s -zl -zls -d0 -ox -wx -we -i=$(SDK)/h
+
+L = $(SDK)/lib
+!ifdef GUI
+GUILIB = $L/atgui.lib
+FXGUI  = --gui --stack=8192
+!endif
+
+$(PROG).exe : $(OBJS)
+    %write  $(PROG).lnk option quiet format dos option nodefaultlibs disable 1014
+    %append $(PROG).lnk option map=$(PROG).map
+    %append $(PROG).lnk order clname CODE clname BEGDATA clname DATA clname BSS
+    %append $(PROG).lnk name $(PROG).bin
+    %append $(PROG).lnk file $L/crt0.obj
+    @for %i in ($(OBJS)) do @%append $(PROG).lnk file %i
+    @for %i in ($(LIBS) $(GUILIB) $L/util.lib $L/fapi.lib) do @%append $(PROG).lnk library %i
+    wlink @$(PROG).lnk
+    $(MKFX) --lfn $(FXGUI) $(FXFLAGS) $L/stub.bin $(PROG).bin $(PROG).map $@
+
+# Schalter ueber eine Datei: DOS schneidet Befehlszeilen bei 126 Zeichen ab
+.c.obj : .AUTODEPEND
+    @%write $(PROG).opt $(CFLAGS)
+    wcc @$(PROG).opt -fo=$@ $<
+
+.asm.obj :
+    nasm -f obj -o $@ $<
+
+clean : .SYMBOLIC
+    rm -f $(OBJS) $(PROG).opt $(PROG).lnk $(PROG).bin $(PROG).map $(PROG).exe

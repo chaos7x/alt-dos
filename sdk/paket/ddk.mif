@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# AT-DOS-DDK: gemeinsame Regeln fuer wmake (Open Watcom). Ein Makefile setzt
+#
+#   SDK  = Weg zum SDK (mit /)
+#   PROG = Name ohne Endung
+#   OBJS = Objektdateien
+#   ART  = sys       Treiber oder Box-Modul (Vorgabe)
+#          ifs       Dateisystem-Modul
+#          pdr       Druckmodul
+#   CPU  = -2        286-Code, laeuft auf 5.x und 6.x (Vorgabe);
+#          -3        386-Code (32-Bit-Ports fuer PCI, usblib.h), nur 6.x
+#
+# und bindet diese Datei am Ende ein.
+
+!ifndef CPU
+CPU = -2
+!endif
+!ifeq CPU -3
+CPUDEF = -dCPU386
+!endif
+!ifndef ART
+ART = sys
+!endif
+
+!ifdef __UNIX__
+MKFX = $(SDK)/bin/mkfx
+!else
+!ifdef __NT__
+MKFX = $(SDK:/=\)\bin\mkfxnt.exe
+!else
+MKFX = $(SDK:/=\)\bin\mkfx.exe
+!endif
+!endif
+
+L = $(SDK)/ddk/lib
+# -zu: SS ist der Kernelstapel, nicht DS
+CFLAGS = -q $(CPU) $(CPUDEF) -s -zl -zls -d0 -ox -wx -we -zu -i=$(SDK)/ddk/h -i=$(SDK)/h
+
+!ifeq ART pdr
+# NE-DLL ohne Datensegment: Texte im Code (-zc), DS bleibt das des Aufrufers
+CFLAGS += -mc -zc -zdp -wcd=202
+$(PROG).pdr : $(OBJS)
+    %write  $(PROG).lnk option quiet format os2 dll option nodefaultlibs
+    %append $(PROG).lnk option map=$(PROG).map name $@
+    @for %i in ($(OBJS)) do @%append $(PROG).lnk file %i
+    wlink @$(PROG).lnk
+!else
+CFLAGS += -ms
+!ifeq ART ifs
+# FX 2: Code und Daten getrennt, je bis 64 KB
+START = dcrt0fx2.obj
+FORM1 = format dos
+FORM2 = clname CODE clname ICODE clname BEGDATA clname DATA clname BSS
+!else
+# FX 1: ein Segment bis 64 KB, Startcode (ICODE) am Ende
+START = dcrt0.obj
+FORM1 = format raw bin option offset=0
+FORM2 = clname CODE clname DATA clname BSS clname ICODE
+!endif
+$(PROG).$(ART) : $(OBJS)
+    %write  $(PROG).lnk option quiet $(FORM1) option nodefaultlibs disable 1014
+    %append $(PROG).lnk option map=$(PROG).map name $(PROG).bin
+    %append $(PROG).lnk order $(FORM2)
+    %append $(PROG).lnk file $L/$(START)
+    @for %i in ($(OBJS)) do @%append $(PROG).lnk file %i
+    wlink @$(PROG).lnk
+    $(MKFX) --driver $(SDK)/lib/stub.bin $(PROG).bin $(PROG).map $@
+!endif
+
+# Schalter ueber eine Datei: DOS schneidet Befehlszeilen bei 126 Zeichen ab
+.c.obj : .AUTODEPEND
+    @%write $(PROG).opt $(CFLAGS)
+    wcc @$(PROG).opt -fo=$@ $<
+
+.asm.obj :
+    nasm -f obj -o $@ $<
+
+clean : .SYMBOLIC
+    rm -f *.obj *.opt *.lnk *.bin *.map $(PROG).$(ART)
