@@ -467,8 +467,8 @@ Punkt für Punkt strecken, kopieren.
    und GD5434 ist kein nutzbarer Skalierer mit Farbumrechnung belegt; für die Millennium
    bildet 86Box einen nach (ILOAD_SCALE), ob ihn die echte 2064W so
    kann, ist ungeklärt. Er würde zudem das Schattenbild umgehen und
-   bei 17 ms je Vollbild kaum noch etwas bringen. S3 Trio3D: kein
-   eigener Treiber, läuft über Stufe 1.
+   bei 17 ms je Vollbild kaum noch etwas bringen. S3 Trio3D/2X
+   und ViRGE: `DDI_ROWS` über `S3VIRGE.SYS` (23.12.2026).
 
 Auf dem 286 bremst jetzt das Rechnen, nicht mehr die Karte: 160×120
 schafft rund 3–4 Bilder/s (vorher 0,4), davon ist Entpacken der größere Teil.

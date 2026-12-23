@@ -814,12 +814,17 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   GD5434, `docs/TREIBER.md` „Cirrus“; Diskette 5; CONFIG.SYS-Texte zu
   MGA/W32 gekürzt, Diskette 1 hat 162 Byte bis zum nächsten Cluster).
   ET4000AX braucht keinen (kein Beschleuniger).
+  S3 `S3VIRGE.SYS` (Trio3D/2X, ViRGE, DX, VX, GX2; nur 6.7, Entscheidung
+  des Nutzers) erledigt (23.12.2026, 86Box P3B-F, `docs/TREIBER.md`
+  „S3“; Diskette 5), dazu Grafik-DDI 1.2 `DDI_SYNC`: die Karte arbeitet
+  neben der CPU, `b8_bank` in gdi.c wartet vor jedem Zugriff auf den
+  Bildspeicher (`docs/DDI.md`); MGA/W32/CIRRUS warten noch je Auftrag.
   **Kür** (Entscheidung des Nutzers, 13.12.2026: erst, wenn alles
   andere abgeschlossen ist): Treiber für alles, was 86Box enthält und
   wofür es freie Vorlagen gibt – Grafik Stufe 1 Bankwechsel je Chip in
   `hwbank()` (Trident 8900, OAK, Paradise, Video7, ET3000, ältere
   S3/ATI; auf 5.x dann VESA nur zur Moduswahl), Stufe 2 eigene Treiber
-  mit 2D-Einheit/Zeiger (S3 801–Trio64, ATI Mach32/64, Trident
+  mit 2D-Einheit/Zeiger (S3 801–Trio64 – andere Einheit als ViRGE –, ATI Mach32/64, Trident
   TGUI9440); ebenso die relevanten Plattencontroller, die noch fehlen.
   Vorlagen: X.Org (MIT, übernehmbar mit Vermerk), Linux (GPLv2-only),
   VGADOC/Datenblätter; 86Box nur lesen. Ohne echte Karte nur „geprüft

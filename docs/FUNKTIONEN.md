@@ -879,6 +879,12 @@ das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
   Mauszeiger in Hardware, in 256 Farben, High Color und (ab GD5434) True
   Color; nur Ports und das Fenster bei A0000h, ohne linearen Bildspeicher.
   Einzelheiten in `docs/TREIBER.md`
+- S3 Trio3D/2X, ViRGE, ViRGE/DX, ViRGE/VX, ViRGE/GX2 (6.7):
+  `DEVICE=S3VIRGE.SYS` gibt der GUI die 2D-Einheit der Karte (Rechtecke
+  füllen, Bereiche kopieren, Filmzeilen verdoppeln) und den Mauszeiger in
+  Hardware, in 256 Farben, High und True Color; die Karte arbeitet neben
+  der CPU (`DDI_SYNC`). SETUP erkennt sie über die PCI-Kennung.
+  Einzelheiten in `docs/TREIBER.md`
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
@@ -2576,7 +2582,7 @@ maßgeblich sind die Listen in build.sh):
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, Domänenanmeldung, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, PROGMAN, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED, CURL …), weitere Netzkarten, VirtIO-Dienste, MGA |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`

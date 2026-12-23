@@ -1195,6 +1195,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Geprüft in 86Box: asus386 GD5434 (0007), arb1374 W32i (0007), P3B-F
   Millennium II AGP (000F), je 800×600×256 mit Zeiger in Hardware;
   QEMU (cirrus, linearer Bildspeicher) zeichnet wie ohne Treiber.
+  Seit 23.12.2026 auch `S3VIRGE.SYS` (0307), dazu `DDI_SYNC`.
   Regeln für neue Treiber: `docs/DDI.md`.
 - Matrox `MGA.SYS` (6.6, 11.12.2026, Wunsch des Nutzers – er nutzt eine
   Millennium II): 2D-Einheit der Millennium (2064W, 102B:0519), Mystique
@@ -1493,6 +1494,64 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     und nimmt den größeren von diesem und dem gemeldeten Wert – auf 5.x
     meldet die Oberfläche im Chipweg nur 512 KB. 86Box asus386 GD5434
     (4 MB, VESA 640×480×256): Zeiger und Muster richtig wie vorher.
+- S3 `S3VIRGE.SYS` (6.7, 23.12.2026, Entscheidung des Nutzers; nur
+  `main`): 2D-Einheit und Mauszeiger der Trio3D/2X (5333:8A13) sowie der
+  ViRGE (5631), ViRGE/VX (883D), DX (8A01) und GX2 (8A10), die dieselbe
+  Einheit haben. Die Trio3D ohne „/2X“ (8904) ist bewusst nicht
+  eingetragen, die älteren S3 (801 bis Trio64) haben eine andere Einheit.
+  Register nach dem X.Org-Treiber xf86-video-s3virge (MIT) und der
+  Nachbildung in 86Box (`vid_s3_virge.c`, nur gelesen), eigene Umsetzung:
+  - Den Modus stellt das VESA-BIOS ein. Register im neuen MMIO 16 MB
+    hinter dem Bildspeicher, 12 KB eingeblendet; braucht PCI/AGP und
+    einen 386, daher kein Rückport nach `5.x`.
+  - `DDI_FILL`, `DDI_COPY`, `DDI_ROWS`, `DDI_CURSOR`/`DDI_CURPOS`,
+    `DDI_SYNC` (Fähigkeiten 0307h). Die Einheit kennt 8, 16 und 24 Bit je
+    Punkt; 32 Bit laufen als doppelt so viele 16-Bit-Punkte, Füllen dann
+    mit einem senkrechten Streifenmuster. Passt der Zeilenabstand nicht
+    in das Register (höchstens 4.088 Byte, 1024×768×32 hat 4.096), gibt
+    es einen Auftrag je Zeile mit neuer Basis.
+  - Die Karte arbeitet neben der CPU (`DDI_SYNC`, `docs/DDI.md`): die
+    erste Fassung wartete nach jedem Auftrag und war beim Füllen mit
+    3,6 statt 1,4 ms langsamer als ohne Treiber. Freie Plätze der
+    Warteschlange werden mitgezählt, der Zustand (langsames Lesen über
+    den Bus) wird nur gelesen, wenn keiner mehr bekannt frei ist.
+  - Senkrecht überlappende Kopien (Rollen) laufen ab 4 Zeilen Versatz in
+    Streifen von der Höhe des Versatzes: so überlappt keine einzelne
+    Kopie, und 86Box kopiert zeilenweise statt Punkt für Punkt.
+  - Zeiger 64×64 über CR45h–4Fh und CR55h, Bild im letzten KB des
+    Bildspeichers. Die BIOS von ViRGE, DX und VX stellen den Modus mit
+    dem Fenster bei A0000h ein, der lineare Bildspeicher ist dann aus
+    (der Zeiger war ein schwarzer Block): CR58h schaltet ihn für das
+    Laden kurz ein, mit gesperrten Interrupts.
+  - Auf Diskette 5 (`HDSYS5`), SETUP trägt sie bei erkannter Karte ein;
+    von Hand `DEVICE=S3VIRGE.SYS`.
+  - Geprüft in 86Box (P3B-F, Pentium II/233), Bildvergleich mit und ohne
+    Treiber (Fenster, Text, Rollen, Verschieben, Zeiger): 0 abweichende
+    Bildpunkte mit Trio3D/2X AGP in 640×480×256, 1024×768×16,
+    1024×768×32 und 640×480×32, mit ViRGE, DX, VX und GX2 in 800×600×16,
+    VX 1024×768×256, GX2 640×480×32. Prüfbau mit umgekehrter Füllfarbe
+    (`-DS3V_TEST`): die Flächen kommen von der Karte (Trio3D/2X, DX).
+    Sitzungswechsel, DOS-Box und zurück, `SETUP /HW`. QEMU ohne
+    S3-Karte: der Treiber meldet sich ab, die GUI läuft wie vorher.
+    Film (AVI, Cinepak 160×120, auf 600×430 und 480×340 vergrößert,
+    `DDI_ROWS`) in 1024×768×16: ebenfalls 0. Gegenprobe der geänderten
+    GUI mit `MGA.SYS` (Millennium II, 800×600×256): 0. Nicht geprüft:
+    ViRGE/GX, Schlaf (APM).
+  - Zeiten in ms je Vorgang (Trio3D/2X, 86Box; die Einheit läuft dort in
+    einem Thread des Wirtsrechners, die Werte schwanken mit dessen Last):
+
+    | Vorgang | 640×480×256 ohne/mit | 1024×768×16 | 1024×768×32 |
+    |---|---|---|---|
+    | Rollen | 5,5 / 2,6 | 10,0 / 4,8 | 11,9 / 5,2 |
+    | Fenster mit Text | 15,9 / 13,2 | 34,8 / 27,2 | 67,6 / 55,6 |
+    | Fenster mit Steuerelementen | 21,1 / 17,5 | 28,0 / 21,4 | 60,4 / 52,5 |
+    | Verschieben | 1,1 / 1,0 | 1,7 / 1,3 | 2,5 / 2,7 |
+    | Füllen | 1,4 / 1,3 | 2,8 / 2,8 | 9,8 / 9,8 |
+
+    Der Rest der Zeit ist fast ganz das Schattenbild im RAM (50–80 %
+    Kopieren und Füllen im Speicher), der Anteil des Treibers liegt
+    unter 10 %. Windows 3.1 ohne Schattenbild rollt in 640×480×256 in
+    0,5 ms.
 
 - x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
   für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des

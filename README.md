@@ -58,7 +58,8 @@ Darüber hinaus:
   Anmeldung an einer Windows-Domäne.
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
   USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten, Soundkarten, Grafikkarten bis
-  1024×768 in Echtfarben. Auch in modernen virtuellen Maschinen (QEMU,
+  1024×768 in Echtfarben (Karten von Matrox, Tseng, Cirrus und S3 helfen
+  beim Zeichnen mit). Auch in modernen virtuellen Maschinen (QEMU,
   Proxmox, VirtualBox) läuft es.
 - **Viele Dateisysteme**: neben FAT (wie MS-DOS und Windows 95) auch FAT32,
   HPFS (OS/2), Linux-Partitionen (ext2 und ext3 lesen und schreiben, ext4

@@ -52,7 +52,7 @@ die Klassen unten setzen darauf auf.
 |---|---|---|---|
 | Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
-| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS) | siehe unten |
+| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Maus | `DH_MOUREG`/`DH_MOUEVENT` | einheitlich (MOUSE.SYS: PS/2, seriell, Bus) | Maus-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
@@ -120,7 +120,7 @@ NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`). Neue Karten (zu
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 
-### Grafik (2D) – Version 1.1, umgesetzt
+### Grafik (2D) – Version 1.2, umgesetzt
 
 Kopfdatei `include/fapi_abi.h` (Abschnitt „Grafik-DDI“), Hilfe für
 Treiber `drivers/gfxddi.h`.
@@ -144,10 +144,11 @@ Treiber `drivers/gfxddi.h`.
   | 5 | `DDI_CURPOS` | `struct ddi_curpos` | Zeiger an x, y (x = −32768: aus) |
   | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text), Linie |
   | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
+  | 11 | `DDI_SYNC` (ab 1.2) | – | warten, bis die Einheit fertig ist; schaltet das Arbeiten ohne Warten ein |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
-  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`;
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`;
   vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`, `DDIC_LINE`),
   `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
   Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
@@ -164,6 +165,19 @@ Treiber `drivers/gfxddi.h`.
   (`drivers/gfxddi.h`) geschenkt; wer je Kopie auf die Karte warten
   müsste, schreibt eine eigene Fassung (`DDI_ROWS_OWN`, `rows()` in
   `drivers/mga.c`). Ohne `DDIC_ROWS` schreibt die GUI alle Zeilen selbst.
+- **`DDI_SYNC`** (1.2, 23.12.2026): bis 1.1 wartet jeder Auftrag, bis
+  die Karte fertig ist – die CPU steht so lange. Meldet der Treiber
+  `DDIC_SYNC` und ruft der Aufrufer nach `DDI_SETUP` einmal `DDI_SYNC`,
+  dürfen `DDI_FILL`, `DDI_COPY` und `DDI_ROWS` vor dem Ende
+  zurückkehren. Der Aufrufer ruft `DDI_SYNC` dafür selbst, bevor er in
+  den Bildspeicher schreibt oder liest; Aufträge untereinander bleiben
+  in der Reihenfolge. Jedes neue `DDI_SETUP` schaltet zurück auf
+  Warten. Vor einem Sitzungswechsel (`DRV_GFX`), Schlaf und Entladen
+  wartet der Treiber. Alte Treiber mit neuer GUI und umgekehrt: alles
+  wie bisher. Bisher nur `S3VIRGE.SYS`; MGA, W32 und CIRRUS warten
+  weiter. In der GUI genügt eine Stelle: `b8_bank` in `gui/gdi.c`
+  kommt vor jedem Zugriff auf den Bildspeicher (256 Farben und mehr)
+  vorbei und ruft `acc_sync`, wenn noch etwas läuft.
 - **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich
   zeichnen?), `DRV_GFX` (Bild kommt/geht, Zeiger herstellen),
   `DH_GFXMODE` (eigene Modi). Lehnt der Treiber hinten ab
@@ -407,5 +421,6 @@ HDSYS3), `gui/pdi.c`, `gui/pdev.h`, `gui/print.c`, `fd_e` in
 6.5 vorhanden).
 
 Grafik-DDI: `include/fapi_abi.h`, `drivers/gfxddi.h`, `kernel/apm.c`
-(`DISPLAY$`), W32.SYS/CIRRUS.SYS, `gui/gdi.c` `acc_setup` – alles
-286-tauglich. Merkliste in der CLAUDE.md von `5.x`.
+(`DISPLAY$`), W32.SYS/CIRRUS.SYS, `gui/gdi.c` `acc_setup`, seit
+23.12.2026 `acc_sync` (`DDI_SYNC`) – alles 286-tauglich (S3VIRGE.SYS
+nicht: 386-Befehle, PCI). Merkliste in der CLAUDE.md von `5.x`.

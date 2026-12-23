@@ -105,6 +105,9 @@ REM DEVICE=W32.SYS
 @treiber CIRRUS.SYS GRAFIK ISA
 REM Cirrus GD5426-5480: 2D-Einheit und Zeiger der Oberflaeche
 REM DEVICE=CIRRUS.SYS
+@treiber S3VIRGE.SYS GRAFIK PCI 5333:8A13,5333:8A01,5333:8A10,5333:5631,5333:883D
+REM S3 Trio3D/2X und ViRGE: 2D-Einheit und Zeiger der Oberflaeche
+REM DEVICE=S3VIRGE.SYS
 @treiber EMU387.SYS CPU NOFPU
 REM x87-Emulator fuer Rechner ohne 387 (Gleitkomma in Programmen, Win16 und
 REM DOS-Boxen). /NB nicht in DOS-Boxen, /F auch mit 387 (zum Pruefen)

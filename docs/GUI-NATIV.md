@@ -1478,6 +1478,15 @@ Ebenso seit 15.12.2026 als dritter Name `CIRRUS.SYS` (Cirrus GD54xx,
 GUI.LOG „2D-Einheit (CIRRUS.SYS), Bit …“, Zeiger in Hardware in allen
 Farbtiefen).
 
+Seit 23.12.2026 arbeitet die Karte neben der CPU, wenn der Treiber es
+kann (`DDI_SYNC`, `docs/DDI.md`, bisher `S3VIRGE.SYS`): `acc_fill` und
+`acc_move` schicken den Auftrag zuerst, danach füllt bzw. verschiebt die
+CPU das Schattenbild; gewartet wird erst, wenn sie selbst wieder auf die
+Karte schreibt (`b8_bank` -> `acc_sync`, Merker `acc_run`). Wer neue
+Wege auf den Bildspeicher baut, muss über `b8_bank` gehen. Meldet
+`DDI_SYNC` einen Fehler (Einheit hängt), kopiert die GUI alles neu aus
+dem Schatten.
+
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 
 Kann `MGA.SYS` den Zeiger zeichnen (`MGA_CURSOR` gelingt in `acc_setup`),
