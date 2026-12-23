@@ -183,6 +183,23 @@ Office-Hilfen (14.12.2026, Hilfedateien von Office 4.3c):
   Format nachgelesen in Wine (`winhlp32/hlpfile.c`, LGPL, nur als
   Anschauung), eigener Code.
 
+- Makros eines Themas (23.12.2026, vom Nutzer gemeldet: Office-Ratgeber
+  blieb leer): hinter dem Titel im Themenkopf stehen, je mit 0 am Ende,
+  Makros, die beim Anzeigen laufen (`show_pos`). MSOFFCUE.HLP und
+  MSOFFWEL.HLP (Office 4.3c) beginnen mit einem leeren Thema, das nur
+  `JI("msoffcue.hlp>big",…)` enthält. Zweite Fenster gibt es nicht, der
+  Sprung ersetzt das Thema im Hauptfenster; `CloseWindow` und `HelpOnTop`
+  werden übergangen. Ein so übersprungenes Thema kommt nicht in „Zurück“
+  und „Bisher“ (sonst führte „Zurück“ gleich wieder vorwärts). Bis 4
+  Stufen, je 512 Byte in einem eigenen Segment. In Popups laufen sie nicht.
+  Dazu `ChangeButtonBinding`/`CBB` und `IfThen`, dieses nur mit
+  `IsWinWordHelp()`, `IsExcelHelp()`, `IsPowerHelp()`, `IsAccessHelp()`;
+  `Get…Help()` liefert den Pfad (eigener Ersatz für OHELP.DLL: neben dem
+  Programm aus `[Extensions]` der WIN.INI, neben der Hilfedatei, im
+  Unter- oder Nachbarverzeichnis). Fehlt das Programm, geschieht nichts.
+  „Zurück“ führt nach einem Makro-Sprung auch in die vorige Datei. Geprüft
+  in QEMU mit MSOFFCUE, MSOFFWEL, WINWORD, MAINXL, VBA_XL und MPLAYER.HLP.
+
 Offen (Thema am 15.12.2026 vom Nutzer abgeschlossen, Reste bei Bedarf
 später): Metadateien, Themen über 32.000 Bildpunkte, Bilder links/rechts umflossen, Fenster aus
 `|SYSTEM` (Größe/Lage, zweite Fenster).
