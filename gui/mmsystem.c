@@ -1673,10 +1673,16 @@ WORD API timeKillEvent(WORD id)
 /* faellige Zeitgeber der Task t: 1 = einer steht an (rufen: run = 1) */
 static int te_due(int t, int run)
 {
-    WORD i, now = mm_qticks();
-    int any = 0;
+    WORD i, now = 0;
+    int any = 0, got = 0;
     for (i = 0; i < NTE; i++) {
-        if (!te[i].on || te[i].t != (BYTE)t || (int)(now - te[i].due) < 0)
+        if (!te[i].on || te[i].t != (BYTE)t)
+            continue;
+        if (!got) {                     /* Uhr nur bei Bedarf (FAPI)      */
+            now = mm_qticks();
+            got = 1;
+        }
+        if ((int)(now - te[i].due) < 0)
             continue;
         any = 1;
         if (!run)

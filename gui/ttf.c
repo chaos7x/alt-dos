@@ -2501,3 +2501,20 @@ WORD tt_adv(int ri, BYTE ch)
     tt_glyph(ri, ch, &g);
     return g->adv;
 }
+const struct ttg FAR *tt_tab(int ri)
+{
+    return IS_RASTER(&rf[ri]) ? 0 : (const struct ttg FAR *)MKFP(rf[ri].sel, 0);
+}
+WORD tt_sum(int ri, LPCSTR s, WORD n)
+{
+    const struct ttg FAR *t = tt_tab(ri), FAR *g;
+    WORD w = 0;
+    for (; n; n--, s++)
+        if (t && (g = t + TT_IX((BYTE)*s))->ok)
+            w += g->adv;
+        else {
+            w += tt_adv(ri, (BYTE)*s);
+            t = tt_tab(ri);
+        }
+    return w;
+}

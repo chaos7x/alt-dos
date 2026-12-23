@@ -64,7 +64,7 @@ struct omd {
 };
 #define NIP 8
 static struct { WORD h; HWND frame; int task; } ip[NIP];   /* angehaengt */
-static WORD nip;
+WORD __far nip;                               /* auch user.c send_msg          */
 
 static const char __far s_set[] = "OLE: Menuedeskriptor am Rahmen ";
 static const char __far s_cmd[] = "OLE: Menuebefehl an den Server ";

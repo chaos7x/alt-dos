@@ -276,7 +276,8 @@ WORD API WinExec(LPCSTR cmd, WORD show);
 void gui_main(void)
 {
     char *p, *q;
-    int any, t, isprg, busy = 0, ran;
+    int any, t, isprg, busy = 0, ran = 0, kurz;
+    DWORD now, voll = 0;
     WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
     {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
@@ -450,8 +451,22 @@ void gui_main(void)
             if (WinExec(k_tmquit, 1) < 32)
                 break;
         }
-        srv_poll();
-        user_input();
+        /* Kurze Runde: im selben Hundertstel lief schon eine ganze, und
+           nur Programme arbeiten (leeres PeekMessage gibt hierher ab) -
+           Eingabe, Ton, Netz und andere Prozesse kommen erst mit dem
+           naechsten Takt wieder dran. Hat gerade ein FX-Programm gerufen,
+           bleiben Auftraege und DosYield, sonst wartete es je Aufruf
+           einen Takt */
+        now = GetTickCount();
+        kurz = ran && now == voll && !mm_fake && !st_snd;
+        voll = now;
+        if (!kurz) {
+            if (srv_act)
+                srv_act--;
+            srv_poll();
+            user_input();
+        } else if (srv_act)
+            srv_poll();
         user_paint_pending();
         if (xc_msg[0]) {                        /* Schutzverletzung: Task */
             static const char __far cap[] = "Anwendungsfehler";
@@ -470,6 +485,8 @@ void gui_main(void)
                 continue;
             }
             any = 1;
+            if (wt[t].poll == 0xFFFFFFFFUL)
+                wt[t].poll = now;
             if (wt[t].state == WT_RUN && user_task_has_work(t)) {
                 task_run(t);
                 busy = 1;
@@ -510,6 +527,11 @@ void gui_main(void)
         }
         if (!any && !srv_pending())
             break;
+        if (kurz && ran) {
+            if (srv_act)
+                DosYield();
+            continue;
+        }
         mm_pump_b(ran);
         sys_timers();                           /* SYSTEM.CreateSystemTimer */
         ws_poll();                              /* WINSOCK: Async-Meldungen */

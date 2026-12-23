@@ -498,6 +498,7 @@ int srv_init(void)
 }
 
 /* einen gelesenen Eintrag (sq) verteilen */
+BYTE srv_act;                           /* Kunde hat eben gerufen (main.c) */
 static void srv_route(void)
 {
     int t;
@@ -505,6 +506,7 @@ static void srv_route(void)
     struct px FAR *p;
     c = sq.request & 0xFF;
     t = sq.request >> 8;
+    srv_act = 2;
     if (c == GQ_CONNECT) {
         px_cpid = sq.pid;               /* sq wird in px_connect neu belegt */
         px_connect((WORD)(sq.data >> 16));

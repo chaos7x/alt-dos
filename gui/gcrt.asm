@@ -1281,6 +1281,156 @@ bd_col_:
         pop     ds
         retf
 
+; void g8_bits(src, d, n, cc): 1-Bit-Glyphe durchsichtig auf 256 Farben,
+; n Zeilen. Bit fuer Bit, fertig, sobald der Rest leer ist - Zeichen sind
+; duenn. _g8b: Bytes je Zeile | Maske des letzten << 8, Sprung am Ende
+extern _g8b
+global g8_bits_
+g8_bits_:
+        push    bp
+        push    ds
+        mov     bx, [_g8b]
+        mov     bp, [_g8b+2]
+        mov     ds, dx
+        cld
+.r:     mov     dl, bl
+.b:     lodsb
+        dec     dl
+        jnz     .v
+        and     al, bh
+.v:     or      al, al
+        jz      .x
+%assign gi 0
+%rep 8
+        add     al, al
+        jnc     $+6                     ; der Befehl hat 4 Bytes
+        mov     [byte es:di+gi], ah
+        jz      .x
+%assign gi gi+1
+%endrep
+.x:     add     di, 8
+        or      dl, dl
+        jz      .z
+        jmp     .b
+.z:     add     di, bp
+        dec     cx
+        jz      .e
+        jmp     .r
+.e:     pop     ds
+        pop     bp
+        retf
+
+; Zeichen 8x16 in den Zeilenpuffer (84 Bytes je Zeile), DX:SI Bild, ES:DI
+; Ziel, CX Schieben nach links (1-7) als Wort bzw. ohne
+global tx_or16_
+tx_or16_:
+        push    ds
+        mov     ds, dx
+        cld
+%assign gi 0
+%rep 16
+        lodsb
+        xor     ah, ah
+        shl     ax, cl
+        xchg    al, ah
+        or      [word es:di+gi*84], ax
+%assign gi gi+1
+%endrep
+        pop     ds
+        retf
+global tx_or8_
+tx_or8_:
+        push    ds
+        mov     ds, dx
+        cld
+%assign gi 0
+%rep 16
+        lodsb
+        or      [es:di+gi*84], al
+%assign gi gi+1
+%endrep
+        pop     ds
+        retf
+global tx_set8_
+tx_set8_:
+        push    ds
+        mov     ds, dx
+        cld
+%assign gi 0
+%rep 8
+        lodsw
+        mov     [es:di+gi*168], al
+        mov     [es:di+gi*168+84], ah
+%assign gi gi+1
+%endrep
+        pop     ds
+        retf
+
+; void fl_vga(p, n, e, maske): schraege Linie im Schreibmodus 3 (gdi.c
+; fline). ES:DI Byte, CX Punkte, BX Abweichung, DL Maske, DH sammelt.
+; _fl_a: Hauptrichtung y, nach links, Zeilenschritt, ai, ad
+extern _fl_a
+%macro FL_X 2                           ; Drehbefehl, Uebertrag zum Byte
+%%l:    or      dh, dl
+        add     bx, si
+        jg      %%y
+        %1      dl, 1
+        jc      %%b
+        loop    %%l
+        jmp     fl_end
+%%b:    xchg    [es:di], dh
+        xor     dh, dh
+        %2      di, 1
+        loop    %%l
+        jmp     fl_end
+%%y:    xchg    [es:di], dh
+        xor     dh, dh
+        add     di, ax
+        sub     bx, bp
+        %1      dl, 1
+        %2      di, 0
+        loop    %%l
+        jmp     fl_end
+%endmacro
+%macro FL_Y 2
+%%l:    mov     dh, dl
+        xchg    [es:di], dh
+        add     di, ax
+        add     bx, si
+        jg      %%x
+        loop    %%l
+        jmp     fl_ret
+%%x:    sub     bx, bp
+        %1      dl, 1
+        %2      di, 0
+        loop    %%l
+        jmp     fl_ret
+%endmacro
+global fl_vga_
+fl_vga_:
+        push    si
+        push    bp
+        xor     dh, dh
+        mov     ax, [_fl_a+4]
+        mov     si, [_fl_a+6]
+        mov     bp, [_fl_a+8]
+        cmp     word [_fl_a], 0
+        jne     .y
+        cmp     word [_fl_a+2], 0
+        jne     .xl
+        FL_X    ror, adc
+.xl:    FL_X    rol, sbb
+.y:     cmp     word [_fl_a+2], 0
+        jne     .yl
+        FL_Y    ror, adc
+.yl:    FL_Y    rol, sbb
+fl_end: or      dh, dh
+        jz      fl_ret
+        xchg    [es:di], dh
+fl_ret: pop     bp
+        pop     si
+        retf
+
 ; void shlrow(src, dst, n, 8 - sh): n Bytes um sh (1-7) Bits nach links,
 ; liest n + 1 Bytes. Wortweise: CL = 8 - sh, CH = 0FFh << sh, DH = Rest
 ; des letzten Bytes, schon an seinem Platz
