@@ -30,6 +30,16 @@ Prüfung freier Ports las den PnP-Lese-Port mit und verlor so IRQ/DMA der
 Karte; in 86Box mit der PCnet-ISA+ geprüft („ISA-PnP: ADV55AA 220h,
 IRQ 5, DMA 3“).
 
+AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
+freigeben“): Zweig `6.6` = Stand der Freigabe (geprüfte Testfassung
+Build 2246, fb679a9b, danach nur CI und Doku), ein Push dorthin baut per
+CI das Release `v6.6` (als neuestes markiert, löscht `test-6.6`);
+`v6.5.1` baut seitdem mit `--latest=false`. Release 6.5 ist als „ersetzt
+durch 6.6“ gekennzeichnet, Tag und Zweig bleiben. Text des Releases mit
+allen Änderungen von 6.5 zu 6.6: `docs/releases/6.6.md` (die CI liest
+ihn von dort). Vom Nutzer geprüft auf 386, 386SX, DX-33 und DX4-100
+(86Box). Fehlerbehebungen für 6.6 auf `6.6` und `main` (bei Bedarf 6.6.1).
+
 AT-DOS 6.6 zur Prüfung (16.12.2026, `docs/FAHRPLAN.md` Schritt 3): Zweig
 `6.6` = Stand von `main`, ein Push dorthin baut per CI die Testfassung
 `test-6.6` (Vorabversion, nicht neueste) mit allen fünf Disketten, IDE-

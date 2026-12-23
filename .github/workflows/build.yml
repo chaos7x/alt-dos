@@ -67,9 +67,8 @@ jobs:
             --title "Aktueller Stand, Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
             --notes "Weiterarbeit nach AT-DOS 6.5 (Zweig main, auf dem Weg zu 6.6), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Das fertige 6.5.1 im Release v6.5.1 (6.5 mit Korrektur der ISA-PnP-Erkennung), 6.5 in v6.5, 6.4 in v6.4, 6.3 in v6.3, 6.2 in v6.2, 6.1 in v6.1, 6.0 in v6.0. Braucht einen 386 (AT-DOS 5.0 für den 286: Release v5.0). atdos-fd.img: Setup-Diskette 1 (startfähig, Notfalldiskette, SETUP richtet AT-DOS auf der Festplatte ein), atdos-fd2.img: Setup-Diskette 2 (DOS-Box, Packprogramme, Zeichensätze, Demos), atdos-fd3.img: Setup-Diskette 3 (Oberfläche, COMMAND.COM 4.0 für die DOS-Box), atdos-fd4.img: Setup-Diskette 4 (freie Schriften AT Sans/Serif/Mono, weitere Treiber), atdos-fd5.img: Setup-Diskette 5 (Dateisysteme HPFS, ext2/3/4, exFAT). atdos-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen). atdos-vhd.zip: dieselbe Platte mit 600 MB als dynamische VHD (1219/16/63, FAT16; 86Box, VirtualBox, Hyper-V, QEMU -drive format=vpc), CONVERT C: /FS:HPFS macht HPFS daraus. atdos-cd.iso: startfähige Setup-CD wie bei Windows NT/2000 (alle Disketten auf einer CD, El Torito ohne Diskettenabbild; im BIOS von CD starten, bei installiertem System 5 s Taste drücken)."
 
-      - name: Testfassung "test-6.6" veroeffentlichen (Zweig 6.6)
-        # Vor der Freigabe: Vorabversion, nicht neueste. Nach der Freigabe
-        # durch den Nutzer wird daraus der Schritt fuer v6.6 (--latest).
+      - name: Release "v6.6" veroeffentlichen (Zweig 6.6)
+        # Text (Aenderungen von 6.5 zu 6.6) in docs/releases/6.6.md
         if: github.ref == 'refs/heads/6.6' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,10 +76,11 @@ jobs:
           (cd build && zip -q atdos-hd.zip atdos-hd.img && zip -q atdos-vhd.zip atdos-hd600.vhd)
           BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
           gh release delete test-6.6 --yes --cleanup-tag 2>/dev/null || true
-          gh release create test-6.6 build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-fd4.img build/atdos-fd5.img build/atdos-hd.zip build/atdos-vhd.zip build/atdos-cd.iso \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "AT-DOS 6.6 zur Pruefung, Build $BNO" \
-            --notes "Testfassung von AT-DOS 6.6 (Zweig 6.6) vor der Freigabe, fuer den 386 und neuer. Neu gegenueber 6.5: schnellere Oberflaeche (Zeichnen direkt in den Bildspeicher, Grafikbeschleuniger Matrox, Tseng ET4000/W32, Cirrus), viel mehr Windows-3.1-Programme (Office 4.3c mit OLE 2 und In-Place-Bearbeitung, VBA in Excel 5, CorelDRAW 5, Lotus 1-2-3, WordPerfect 6.0, Hilfe WINHELP, Drucken auch auf PostScript mit Druck-Manager, 256 Farben), Registry mit REGEDIT, HPFS auch als Startlaufwerk, ext2/ext3 lesend und schreibend, exFAT lesend, USB-Sticks (UHCI), weitere Netzkarten, Domaene mit Gruppenrichtlinien, VirtIO 1.0, APM-Schlaf, Setup mit Hardware-Erkennung, x87-Emulator EMU387.SYS fuer Rechner ohne Koprozessor, schnellere Auslagerung. atdos-fd.img bis atdos-fd5.img: Setup-Disketten 1 bis 5 (Diskette 1 startet SETUP). atdos-hd.zip: startfaehige IDE-Platte (130/16/63, im BIOS als Typ User eintragen). atdos-vhd.zip: dieselbe Platte mit 600 MB als dynamische VHD (1219/16/63). atdos-cd.iso: startfaehige Setup-CD wie bei Windows NT/2000 (alle Disketten auf einer CD, El Torito ohne Diskettenabbild; im BIOS von CD starten, bei installiertem System 5 s Taste druecken)."
+          gh release delete v6.6 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v6.6 build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-fd4.img build/atdos-fd5.img build/atdos-hd.zip build/atdos-vhd.zip build/atdos-cd.iso \
+            --target "$GITHUB_SHA" --latest \
+            --title "AT-DOS 6.6, Build $BNO" \
+            --notes-file docs/releases/6.6.md
 
       - name: Release "v6.5.1" veroeffentlichen (Zweig 6.5.1)
         if: github.ref == 'refs/heads/6.5.1' && github.event_name != 'pull_request'
@@ -91,7 +91,7 @@ jobs:
           BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
           gh release delete v6.5.1 --yes --cleanup-tag 2>/dev/null || true
           gh release create v6.5.1 build/atdos-fd.img build/atdos-fd2.img build/atdos-fd3.img build/atdos-hd.zip \
-            --target "$GITHUB_SHA" --latest \
+            --target "$GITHUB_SHA" --latest=false \
             --title "AT-DOS 6.5.1, Build $BNO" \
             --notes "AT-DOS 6.5.1 (Zweig 6.5.1) = 6.5 mit Korrektur: ISA-PnP fuehrte mit jeder PnP-Karte beim Kaltstart zur Kernel-Panik (seit 6.3). Sonst wie 6.5 (mit der Oberflaeche) fuer den 386 und neuer = 6.4 plus: IPC wie OS/2 1.x (DosLoadModule, Semaphoren, gemeinsame Segmente, Named Pipes, Threads, Warteschlangen, Prioritaeten, Zeitgeber), bis 96 Tasks (TASKS= in der CONFIG.SYS), weniger Kernelsperre, MEM /C /P /F; Oberflaeche GUI.EXE (Befehl GUI, Setup-Diskette 3 bzw. Platte) mit eigenen Programmen als FX-Prozesse: Programme (Shell), Dateien, Notizen, Uhr, Rechner, Systeminfo; dazu Win16-Programme (Programme aus Windows 3.1 wie Notepad, Write, Programm-Manager, Datei-Manager, Systemsteuerung; Ton ueber MMSYSTEM, TrueType-Schriften, COREFONT laedt die Core Fonts). atdos-fd.img/atdos-fd2.img/atdos-fd3.img: Setup-Disketten 1 bis 3. atdos-hd.zip: startfaehige IDE-Platte (130/16/63, im BIOS als Typ User eintragen)."
 
