@@ -30,6 +30,12 @@ static unsigned      hint = MEM_HIGH_START;
 static unsigned      full_lo;   /* zwischen dem Byte mit hint und diesem Byte
                                    der Bitmap ist keins ganz frei         */
 
+/* Merker je Groesse n < KL_N: vor kl_lo[n] beginnt ab 1 MB kein freies
+   Stueck von n Einheiten. Sonst lief jede Anforderung (GlobalAlloc) durch
+   alle kleineren Luecken davor (23.12.2026) */
+#define KL_N 15
+static unsigned      kl_lo[KL_N];
+
 /* erstes Byte ungleich FFh in n > 0 Bytes ab p -> Restzahl samt diesem
    Byte, 0 = alle FFh. Der belegte Teil der Karte ist bei 4 MB bis 2 KB
    lang; in C kostete jede Suche auf dem 286/25 gut 2 ms */
@@ -61,6 +67,9 @@ static void take_range(unsigned u, unsigned n)
 static void release_range(unsigned from, unsigned to)   /* [from, to) */
 {
     unsigned u;
+    for (u = 1; u < KL_N; u++)          /* kann mit Freiem davor         */
+        if (from < kl_lo[u] + (KL_N - 1))       /* zusammenwachsen       */
+            kl_lo[u] = from > KL_N ? from - (KL_N - 1) : 0;
     if (to > MEM_HIGH_START) {
         u = (from > MEM_HIGH_START ? from : MEM_HIGH_START) >> 3;
         if (u < full_lo)
@@ -199,10 +208,16 @@ found:
 
 static unsigned try_alloc(unsigned units)
 {
-    unsigned u;
+    unsigned u, k;
     if (units == 0 || units > free_units)
         return 0;
-    u = try_range(units, hint, mem_end);
+    u = hint;
+    if (units < KL_N && kl_lo[units] > u)
+        u = kl_lo[units];
+    u = u < mem_end ? try_range(units, u, mem_end) : 0;
+    for (k = units; k < KL_N; k++)      /* davor passt auch nichts Groesseres */
+        if (kl_lo[k] < (u ? u : mem_end))
+            kl_lo[k] = u ? u : mem_end;
     return u ? u : try_range(units, 1, MEM_HIGH_START);
 }
 
