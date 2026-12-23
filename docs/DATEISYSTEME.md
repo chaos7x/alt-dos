@@ -309,7 +309,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   in `blk_flush` (SHUTDOWN, Strg+Alt+Entf, Entsperren nach CHKDSK/FORMAT/
   FDISK).
   Seit 23.12.2026 schreibt der Leerlauf (`sleep_ticks`) nach der Frist,
-  aber nicht neben einem Task, der gerade rechnet (`others_ready`), und das Ende
+  aber nicht neben einem Task, der gerade rechnet (`others_ready`), auch
+  wenn die Oberfläche an ihrer leeren Schlange wartet (`idle_write`;
+  auf 5.x blieben Daten dort beliebig lange nur im Speicher), und das Ende
   eines FAPI-Aufrufs erst nach der doppelten Frist (`bc_late`): sonst
   zahlte ein Programmstart für die Daten davor. Ungeschrieben bleiben
   Daten auf einem ausgelasteten Rechner damit bis zu 10 statt 5 s
