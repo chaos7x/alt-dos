@@ -1177,6 +1177,12 @@ und PCI, bleibt auf 6.7); für die gemeinsame Schnittstelle trotzdem
 mitnehmen. Die Startpanik-Korrektur (3b709020) betrifft 5.x nicht (kein
 `kinit_done`).
 
+(143) Kinder versteckter Fenster machen darunter nichts ungültig (main
+5d2c9df3, 6.6 785f011a, 23.12.2026): gui/user.c `expose_kid` – sonst
+bleiben in Access ab der zweiten Auswahl Teile der Liste stehen; R_MSG
+USER.Expose.sb.kind.* (Soll + Gegenproben). Reiner GUI-Code (-2).
+Prüfen: „Gesuchter Artikel“ dreimal rollen und wählen (keine Reste).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
