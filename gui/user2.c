@@ -677,8 +677,12 @@ WORD API GetDriveType(WORD d)
 {
     static struct fapi_fsinfo fi;
     WORD r;
+    if (d > 25)
+        return 0;
     fmemset(&fi, 0, sizeof fi);
-    r = DosQFSInfo(d, &fi);
+    /* ohne nach dem Medium zu sehen, wie Windows: Word fragt beim Start
+       nach A:, eine leere Diskette kostete 0,3 s */
+    r = DosQFSInfo(d | QFS_NOPROBE, &fi);
     if (NK_FAILED(r))
         return 0;
     if (fi.flags & FSI_REMOTE)

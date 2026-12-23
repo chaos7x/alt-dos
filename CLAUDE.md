@@ -1344,6 +1344,9 @@ build.sh prüft GUI-Codesegmente auf 64 KB; R_USER `USER.Scroll.Aus.*`.
 ohne Neustart neu einlesen), `QFS_HIDDEN`. Hier ohne FAT32 und ext2
 (`#ifdef CPU386`), CFDISK.EXE auf Diskette 2. `partlib.*` und
 `task_cfdisk.c` sind auf beiden Zweigen gleich.
+(171) erledigt 23.12.2026 (main 05bab735, d76a3a4d, OPTIMIERUNG B24, nur
+5.7): Word-Start – `mono_row` (Farbe -> Schwarzweiß je Zeile), DSna in 256
+Farben am Stück, `QFS_NOPROBE` für `GetDriveType` und INT 21h 4408h.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
