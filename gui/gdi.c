@@ -118,7 +118,7 @@ static short dx0 = 32767, dy0, dx1, dy1;   /* geaenderter Bereich       */
 /* ... als Liste bis NDR Rechtecke (6.6, fuer die 2D-Einheit: eine von
    ihr gefuellte Flaeche soll nicht in der Huelle anderer Aenderungen
    doch wieder kopiert werden); ndr = DR_ALL: nur die Huelle gilt */
-#define NDR 8
+#define NDR 24                          /* 8 reichten Excel nicht: Gitterlinien */
 #define DR_ALL 0xFF
 static short __far drl[NDR * 4];
 static BYTE __far ndr;
@@ -494,7 +494,11 @@ void gdi_dirty(short x0, short y0, short x1, short y1)
             DWORD au = mulw((x1 > r[2] ? x1 : r[2]) - (x0 < r[0] ? x0 : r[0]),
                             (y1 > r[3] ? y1 : r[3]) - (y0 < r[1] ? y0 : r[1]));
             DWORD g = au > ar + an ? au - ar - an : 0;
-            if (g < best) { best = g; bi = i; }
+            if (g < best) {
+                best = g; bi = i;
+                if (!g)                 /* besser geht es nicht          */
+                    break;
+            }
         }
         if (bi >= 0 && (best <= 2048 || ndr >= NDR)) {
             last = bi;
