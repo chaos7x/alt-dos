@@ -60,7 +60,7 @@ bleiben vorerst beim alten Weg; kein Schattenbild mehr (~150 KB). VioDirect
 erledigt 17.12.2026 (`docs/VERSIONEN.md` „Nachträge“, `gdir_t1`). (2) die Win16-API seit fa0d81a (Registrierung
 REGEDIT4, TrueType-Ressourcen, VER, WM_ENTERIDLE, UnicodeToAnsi,
 timeSetEvent, 128 Menüs, COMBOLBOX, GUITRACEDLL) per Cherry-Pick; Excel 5
-selbst nicht (braucht 2048 LDT-Einträge und mehr Speicher). (3) GUI.EXE-
+selbst läuft seit 23.12.2026 mit 8 MB, siehe (167). (3) GUI.EXE-
 DGROUP entlastet (main 11af576: `ww[]`/`dcv[]` fern, Zeiger `struct wnd
 FAR *`/`struct dcs FAR *`; reiner GUI-Commit, auf 5.x ebenso -2). (4) Dialogschrift
 wie Windows 3.1 (main 1b4a16e: DS_SETFONT, Basiseinheiten, WM_SETFONT
@@ -1323,8 +1323,14 @@ meldet den Fehler im GUI.LOG. Steckt auch in 5.6.
 (166) erledigt 23.12.2026 (main bb7e7e4b, a476f1d5): SetWindowPos
 versteckt ohne zu deaktivieren (Access 2.0), Mauszeiger im Speicher als
 CURSORICONINFO (Office-Manager stürzte mit Ausnahme 0 ab); steckt auch in
-5.6. Der LDT-Vorrat für DLLs (main d242042c) entfällt hier: feste 512
+5.6. Der LDT-Vorrat für DLLs (main d242042c) entfällt hier: feste 1024 (167), vorher 512
 Einträge, vergeben wird von unten. Geprüft: RUNALL in QEMU, 86Box SCAT-286.
+(167) erledigt 23.12.2026 (nur 5.x und 5.6.1, nichts von main): 1024 LDT-
+Einträge je Task ab 3 MB (Höchstwert, LDTD = 64 KB) und INT 21h 5Ch meldet
+Erfolg – damit laufen Word 6 und Excel 5 ab 8 MB (`docs/VERSIONEN.md`).
+(168) erledigt 23.12.2026 (main e6acb1e0): SetFocus auf ein unsichtbares
+Hauptfenster macht es aktiv – Word 6 nahm nach „Tips und Tricks“ keine
+Tasten an; auch in 5.6.1.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

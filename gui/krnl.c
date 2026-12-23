@@ -2092,13 +2092,17 @@ static void dos_int1(void FAR *rv)
            immer erfolgreich, auf NET-USE-Laufwerken beim Server) */
         static struct fapi_lock lk;
         if ((r->ax & 0xFF) > 1) { err(r, 1); return; }
+        if (r->bx >= NFH) { err(r, 6); return; }
         lk.ofs = MAKELONG(r->dx, r->cx);
         lk.len = MAKELONG(r->di, r->si);
         lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
         x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
         if (x == NK_E_LOCKED) err(r, 0x21);
+#ifdef CPU386
         else if (NK_FAILED(x)) err(r, 6);
-        else ok(r);
+#endif                                          /* 5.x: der Kernel kennt den    */
+        else ok(r);                             /* Aufruf nicht - lokal gilt die
+                                                   Sperre immer, wie dort       */
         return;
     }
     case 0x68: case 0x6A:                       /* Datei festschreiben:    */

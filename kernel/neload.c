@@ -114,7 +114,10 @@ struct nemod {
 #define NE_TABMAX (NEMSZ - NE_TABOFF)
 
 extern unsigned ldt_lo[];               /* kernel.c, ldt_free            */
-unsigned char ne_sh[64];                /* LDT-Eintraege der DLLs (512)   */
+unsigned char ne_sh[128];               /* LDT-Eintraege der DLLs         */
+#if NLDT_MAX > 1024
+#error ne_sh und LDTD reichen nur fuer 1024 LDT-Eintraege
+#endif
 static unsigned ne_sel;                 /* Kernelsegment der Modultabelle,
                                            erst mit der ersten DLL (ne_tab) */
 static unsigned nex_sel;                /* NEX() aller Tasks (ne_init)    */

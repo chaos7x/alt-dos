@@ -20,7 +20,21 @@ Programmstart, NOTEPAD ohne Fenster, Programm-Manager weg nach Abfrage
 eines leeren Laufwerks, „Anzeige“ schwarz bei 16 Farben) und
 mit 5.6.1 nicht mehr aufgetreten; RUNALL wie v5.6; 86Box SCAT 286/25,
 4 MB. Die beiden Office-Korrekturen (a476f1d5, bb7e7e4b) hier nur mit den
-neuen Fällen der Testreihe geprüft, mit Office selbst auf 6.6. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
+neuen Fällen der Testreihe geprüft. Mit Office 4.3c selbst (23.12.2026):
+Office-Manager zeigt die Kurzhilfe, v5.6 stürzt ab (QEMU, 86Box SCAT 4 MB);
+Access lädt, verlangt ohne eigenes Setup aber eine Personalisierung,
+daher bb7e7e4b weiter nur mit der Testreihe.
+Dazu auf 5.6.1 und 5.7 (Entscheidung des Nutzers, 23.12.2026: Word, Excel
+und Access sollen laufen): 1024 statt 512 LDT-Einträge je Task ab 3 MB
+(`NLDT_MAX`, LDTD damit genau 64 KB, 32 KB mehr RAM; Bedarf der GUI-LDT:
+Word 6 611, Access 2.0 595, Excel 5 519) und INT 21h 5Ch meldet Erfolg,
+weil der 5.x-Kernel FAPI_FILELOCK nicht kennt (Word brach mit „SHARE.EXE
+laden“ ab). SetFocus auf ein unsichtbares Hauptfenster macht es aktiv
+(main e6acb1e0) – sonst nahm Word nach „Tips und Tricks“ keine Taste mehr an.
+QEMU: Word und Excel laufen samt Eingabe mit 8 MB (Excel mit SWAPPATH),
+PowerPoint mit 6 MB; mit weniger enden sie mit einer Schutzverletzung,
+weil der Speicher fehlt. 86Box SCAT 286/25 mit 8 MB (5.6.1): Word nimmt
+Text an, Excel Zahlen. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
 fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,

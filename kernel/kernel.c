@@ -518,7 +518,7 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
     if (c) vio_kputs(s, c);
 }
 
-/* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 = 32 KB,
+/* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 = 64 KB,
    unter 3 MB RAM 256 Eintraege je Task (16 KB). Vorher 64 unter 3,5 MB:
    die GUI traegt alle Win16-Programme in ihrer eigenen LDT, mit 64
    Eintraegen schlugen schon Symbole und Bitmaps fehl (QEMU -m 4 meldet

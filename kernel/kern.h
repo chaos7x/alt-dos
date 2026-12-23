@@ -339,7 +339,7 @@ unsigned __far ne_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                        unsigned a3, unsigned short *fr);
 unsigned __far ne_r3int(int t, unsigned *f);   /* start.asm r3_try: Ausnahme aus Ring 3 */
 extern unsigned long ne_ihnd[];
-extern unsigned char ne_sh[64];         /* LDT-Eintraege der DLLs (alle Tasks) */
+extern unsigned char ne_sh[128];        /* LDT-Eintraege der DLLs (alle Tasks) */
 #define NE_SH(i) (ne_sh[(i) >> 3] & (1 << ((i) & 7)))
 unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);     /* npipe.c */
 unsigned __far np_open(const char *buf);
