@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/kernel.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Taste drücken: Neustart - das Protokoll kommt dann nach \\DOS\\SYSTEM\\PANIC.LOG"
+msgstr "Press any key to restart - the log will be saved to \\DOS\\SYSTEM\\PANIC.LOG"
+
+msgid "■ Programme werden beendet ...\n"
+msgstr "■ Closing programs ...\n"
+
+msgid "\n■ Dateien werden geschlossen ...\n"
+msgstr "\n■ Closing files ...\n"
+
+msgid ""
+"\n"
+"  Alle Dateien sind geschlossen.\n"
+"  Der Rechner kann jetzt ausgeschaltet werden.\n"
+"  (Strg+Alt+Entf startet neu.)\n"
+msgstr ""
+"\n"
+"  All files are closed.\n"
+"  It is now safe to turn off the computer.\n"
+"  (Ctrl+Alt+Del restarts.)\n"
+
+msgid "Alle Programme beendet - System angehalten."
+msgstr "All programs have ended - system halted."
+
+msgid "#DE Division durch Null"
+msgstr "#DE Divide by zero"
+
+msgid "#UD Ungueltiger Befehl"
+msgstr "#UD Invalid opcode"
+
+msgid "#DF Doppelfehler"
+msgstr "#DF Double fault"
+
+msgid "#TS Ungueltiges TSS"
+msgstr "#TS Invalid TSS"
+
+msgid "#NP Segment nicht vorhanden"
+msgstr "#NP Segment not present"
+
+msgid "#SS Stackfehler"
+msgstr "#SS Stack fault"
+
+msgid "#GP Allgemeine Schutzverletzung"
+msgstr "#GP General protection fault"
+
+msgid "#PF Seitenfehler"
+msgstr "#PF Page fault"
+
+msgid "#NM Kein Koprozessor"
+msgstr "#NM No coprocessor"
+
+msgid "#MF Koprozessorfehler"
+msgstr "#MF Coproc. error"
+
+msgid "DOS-Box abgebrochen: "
+msgstr "DOS box was aborted: "
+
+msgid "Ausnahme\000"
+msgstr "Exception"
+
+msgid " bei xxxx:xxxx (Fehlercode xxxxh)"
+msgstr " at  xxxx:xxxx (error code xxxxh)"
+
+msgid " bei xxxx:xxxx, Adresse xxxxxxxxh"
+msgstr " at  xxxx:xxxx, address xxxxxxxxh"
+
+msgid "\nProgramm abgebrochen.\n"
+msgstr "\nProgram aborted.\n"
+
+msgid "\n■ Cache: Schreibfehler, Daten verloren!\n"
+msgstr "\n■ Cache: write error, data lost!\n"
+
+msgid ": nicht gefunden\n"
+msgstr ": not found\n"
+
+msgid ": kein Speicher\n"
+msgstr ": no memory\n"
+
+msgid ": kein Treiber\n"
+msgstr ": no driver\n"
+
+msgid ": Initialisierung fehlgeschlagen\n"
+msgstr ": initialization failed\n"
+
+msgid ": kein Gerät gefunden\n"
+msgstr ": no device found\n"
+
+msgid "■ CD-ROM ohne Dateisystem (IFS=ISO9660.IFS fehlt)\n"
+msgstr "■ CD-ROM has no file system (IFS=ISO9660.IFS)\n"
+
+msgid ": geht nicht\n"
+msgstr ": failed\n"
+
+msgid "■ fehlt: "
+msgstr "■ error: "
+
+msgid "■ CONFIG.SYS größer als 16 KB - übergangen\n"
+msgstr "■ CONFIG.SYS larger than 16 KB - skipped\n"
+
+msgid "■ CONFIG.SYS: Umgebung voll\n"
+msgstr "■ CONFIG.SYS: no env space\n"
+
+msgid "■ CONFIG.SYS: unbekannt: "
+msgstr "■ CONFIG.SYS: unknown: "
+
+msgid ", Paging an ("
+msgstr ", paging on ("
+
+msgid ", Paging aus\n"
+msgstr ", paging off\n"
+
+msgid "■ Laufwerk A: Diskette "
+msgstr "■ Drive A: diskette "
+
+msgid "■ Start von Festplatte, "
+msgstr "■ Boot from hard disk, "
+
+msgid " Datei(en) vorgeladen\n"
+msgstr " file(s) preloaded\n"
+
+msgid "■ Startlaufwerk C:\n"
+msgstr "■ Boot drive C:\n"
+
+msgid "■ Startlaufwerk: Setup-CD (ISO 9660)\n"
+msgstr "■ Boot drive: Setup CD (ISO 9660)\n"
+
+msgid ", nehme CMD.EXE /P\n"
+msgstr ", use CMD.EXE /P\n"
+
+msgid "■ A20 frei, "
+msgstr "■ A20 on, "
+
+msgid "■ A20 GESPERRT, nur unter 1 MB, "
+msgstr "■ A20 LOCKED, below 1 MB only, "
+
+msgid " MB Arbeitsspeicher frei"
+msgstr " MB of memory free"
+
+msgid " KB Arbeitsspeicher frei"
+msgstr " KB of memory free"
+
+msgid "■ Umwandlung vorgemerkt - ohne Auslagerungsdatei und LOOP=\n"
+msgstr "■ Conversion scheduled - no swap file and LOOP=\n"
+
+msgid "■ Prüfung beim Start - Auslagerungsdatei und LOOP= erst danach\n"
+msgstr "■ Checking disks at startup - swap file and LOOP= afterwards\n"
+
+msgid "kein Speicher fuer die LDTs"
+msgstr "no memory for the LDTs"
+
+msgid "Kein Speicher fuer die erste Sitzung."
+msgstr "No memory for the first session."
+
+msgid "Kein Speicher für die Umgebung."
+msgstr "No memory for the environment."
+
+msgid "Diskettencontroller antwortet nicht."
+msgstr "Diskette controller not responding."
+
+msgid "Diskette A: hat kein lesbares FAT-Dateisystem."
+msgstr "Diskette A: has no readable FAT file system."
+
+msgid "Startpartition nicht gefunden - Treiber in CONFIG.SYS?"
+msgstr "Boot partition not found - driver in CONFIG.SYS?"
+
+msgid "Kein Speicher für die Dateitabelle (FILES=)."
+msgstr "No memory for the file table (FILES=)."
+
+msgid "Kein Befehlsinterpreter."
+msgstr "No command interpreter."
+
+msgid "nicht gefunden"
+msgstr "not found"
+
+msgid "kein Speicher"
+msgstr "no memory"
+
+msgid "kein FAPI-Programm"
+msgstr "no FAPI program"
+
+msgid "keine Task frei"
+msgstr "no free task"
+
+msgid "  Startpartition ist nicht FAT16/FAT32\n"
+msgstr "  Boot partition is not FAT16/FAT32\n"
+
+msgid "  Vorladebereich voll - Rest von der Startpartition\n"
+msgstr "  Preload area full - rest from the boot partition\n"
+
+msgid "  BIOS-Lesefehler beim Vorladen\n"
+msgstr "  BIOS read error on preload\n"
+
+msgid " - Laufwerk nicht gefunden\n"
+msgstr " - drive not found\n"
+
+msgid " - unsauber, erst CHKDSK; bleibt "
+msgstr " - dirty, run CHKDSK; stays "
+
+msgid " - Pfad falsch oder Verzeichnis nicht leer\n"
+msgstr " - wrong path or directory not empty\n"
+
+msgid " - war "
+msgstr " - was "
+
+msgid "  schon geladen\n"
+msgstr "  loaded\n"
+
+msgid " Seitentabelle)\n"
+msgstr " page table)\n"
+
+msgid " Seitentabellen)\n"
+msgstr " page tables)\n"

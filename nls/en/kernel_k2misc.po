@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/k2misc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "■ Laufwerk B: Diskette "
+msgstr "■ Drive B: diskette "
+
+msgid "■ Laufwerk A: Diskette "
+msgstr "■ Drive A: diskette "
+
+msgid "Wechselplatte, "
+msgstr "Removable, "
+
+msgid "Wechselplatte, kein Medium"
+msgstr "Removable, no medium"
+
+msgid "logisch "
+msgstr "logical "
+
+msgid "Partition "
+msgstr "Partition "
+
+msgid ", nicht formatiert, "
+msgstr ", not formatted, "
+
+msgid ", Einheit "
+msgstr ", unit "
+
+msgid "■ Laufwerk "
+msgstr "■ Drive "

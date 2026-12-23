@@ -5,6 +5,7 @@
     nls.py bau BUILD SPRACHE PROGRAMM...    BUILD/nls/PROGRAMM.SPRACHE erzeugen
                                             (Sprachteil fuer mkfx.py --lang)
     nls.py offen BUILD SPRACHE PROGRAMM...  fehlende Texte als .po ausgeben
+    nls.py kernel BUILD SPRACHE,...         BUILD/kernel.bin: Tabelle fuellen
     nls.py ne BUILD SPRACHE,... NAME        NE-Programm BUILD/NAME.exe (GUI.EXE):
                                             Sprachteile an die Datei haengen
 
@@ -382,7 +383,62 @@ def ne_add(build, langs, name):
     open(f, 'wb').write(d)
 
 
+# ---- Kernel --------------------------------------------------------------------
+
+def kernel(build, langs):
+    """nls_ktab (kernel/cfgboot.c) fuellen: Texte in DGROUP und IDATA"""
+    img, grp = bytearray(open(build + '/kernel.bin', 'rb').read()), {}
+    for l in open(build + '/kernel.map', errors='replace'):
+        m = re.match(r'(CGROUPD|DGROUP)\s+([0-9a-f]{4}):([0-9a-f]{4})\s+([0-9a-f]{8})\s*$', l)
+        if m:
+            a = int(m[2], 16) * 16 + int(m[3], 16)
+            grp[2 if m[1] == 'CGROUPD' else 1] = (a, min(a + int(m[4], 16), len(img)))
+    size = int(re.search(r'#define NLS_KTAB (\d+)', open('kernel/cfgboot.c', encoding='latin-1').read())[1])
+    tab = img.find(b'NLS-KTAB\0')
+    if tab < 0 or not grp[2][0] <= tab < grp[2][1]:
+        sys.exit('nls.py: nls_ktab nicht in IDATA')
+    out, bad = b'', []
+    for lang in langs:
+        d, n, used, rest = b'', 0, bytearray(len(img)), []
+        files = sorted(f for f in os.listdir('nls/' + lang) if f.startswith('kernel_'))
+        todo = []
+        for f in files:
+            po = po_read('nls/%s/%s' % (lang, f))
+            todo += [(a, b, f) for a, b in po.items()]
+            rest += [s for s in lits_of('kernel/%s.c' % f[7:-3])
+                     if is_text(s) and s not in po and not re.search(rb'\b(push|mov) ', s)]
+        for a, b, f in sorted(set(todo), key=lambda t: -len(t[0])):
+            hit = 0
+            if len(b) > len(a) or len(b) > 254:
+                bad.append('%s: %d statt %d Zeichen: %s' % (f, len(b), len(a), po_enc(a)))
+            for g, (s, e) in sorted(grp.items()):
+                i = img.find(a + b'\0', s, e)
+                while i >= 0:
+                    if not any(used[i:i + len(a)]) and (i == s or not 32 <= img[i - 1] < 127):
+                        used[i:i + len(a) + 1] = b'\1' * (len(a) + 1)
+                        hit += 1
+                        n += 1
+                        d += struct.pack('<BBH', g, len(b) + 1, i - s) + b + b'\0'
+                    i = img.find(a + b'\0', i + 1, e)
+            # derselbe Text in zwei Dateien: einmal reicht
+            if not hit and not any(a == x and f != y for x, _, y in todo):
+                bad.append('%s: nicht im Kernel: %s' % (f, po_enc(a)))
+        out += struct.pack('<2sH', lang.upper().encode(), len(d)) + d
+        print('  %s: Kernel, %d Stellen, %d Byte' % (lang, n, len(d)))
+        if rest:
+            print('  noch deutsch: ' + ', '.join(po_enc(s) for s in rest))
+    out += b'\0\0'
+    if len(out) > size:
+        bad.append('nls_ktab zu klein (%d Byte noetig, NLS_KTAB in kernel/cfgboot.c)' % len(out))
+    if bad:
+        sys.exit('nls.py: Kernel\n  ' + '\n  '.join(bad))
+    img[tab:tab + size] = out.ljust(size, b'\0')
+    open(build + '/kernel.bin', 'wb').write(img)
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == 'kernel':
+        return kernel(sys.argv[2], sys.argv[3].split(','))
     if len(sys.argv) == 5 and sys.argv[1] == 'ne':
         return ne_add(sys.argv[2], sys.argv[3].split(','), sys.argv[4])
     if len(sys.argv) < 5 or sys.argv[1] not in ('bau', 'offen'):

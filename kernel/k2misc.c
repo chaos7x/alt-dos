@@ -512,7 +512,8 @@ void __far list_drives(int fd_ok, int boot_session)
             while (msg[n])
                 n++;
             scopy(msg + n, (const char __far *)km_23, sizeof(msg) - n);
-            n += 10;
+            while (msg[n])
+                n++;
             msg[n++] = (char)('0' + b->unit);
             msg[n++] = ')';
         }

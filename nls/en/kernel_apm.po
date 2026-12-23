@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/apm.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\n■ APM: Akku fast leer.\n"
+msgstr "\n■ APM: Battery low.\n"
+
+msgid "\n■ APM: Bereitschaft/Schlaf abgelehnt (POWER EVENTS OFF).\n"
+msgstr "\n■ APM: standby/suspend rejected (POWER EVENTS OFF).\n"

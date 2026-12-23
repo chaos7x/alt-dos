@@ -22,6 +22,7 @@
 #include "../include/fapi_abi.h"
 #include "task.h"
 #include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
+#define NLS_KTAB 3400                   /* tools/nls.py prueft den Platz  */
 #pragma code_seg("ITEXT", "CODE")   /* ganze Datei nur beim Start (INIT-SEGMENT.md) */
 static const char __based(__segname("IDATA")) kc_7[] = "\n\xFE F5: Notstart - ohne CONFIG.SYS und "
               "AUTOEXEC.CMD (nur BASEDEV=)\n";
@@ -60,6 +61,31 @@ void k4_hlt(void);
 #pragma aux k4_hlt = "sti" "hlt";
 
 static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+
+/* Uebersetzte Kerneltexte (nls/en/kernel_*.po, docs/MEHRSPRACHIG.md): die
+   Tabelle traegt tools/nls.py nach dem Linken ein, sie wird mit IDATA nach
+   dem Start frei. Je Sprache {Kuerzel, Laenge}, darin {1 = DGROUP,
+   2 = IDATA; Laenge; Stelle; Bytes}, Ende mit Kuerzel 0 */
+const unsigned char __based(__segname("IDATA")) nls_ktab[NLS_KTAB] = "NLS-KTAB";
+void __far cfg_lang(unsigned lang)
+{
+    unsigned p = (unsigned)nls_ktab, e, n, i, off;
+    #define K8(o)  (*(unsigned char __far *)MK_FP(KIDATA, o))
+    #define K16(o) (*(unsigned __far *)MK_FP(KIDATA, o))
+    while (lang && K16(p)) {
+        e = p + 4 + K16(p + 2);
+        if (K16(p) == lang)
+            for (p += 4; p < e; p += 4 + n) {
+                char __far *d;
+                n = K8(p + 1);
+                off = K16(p + 2);
+                d = MK_FP(K8(p) == 1 ? KDATA : KIDATA, off);
+                for (i = 0; i < n; i++)
+                    d[i] = K8(p + 4 + i);
+            }
+        p = e;
+    }
+}
 
 /* Eine Sekunde Zeit fuer F5/F8 (wie "MS-DOS wird gestartet ..."); vor
    dem Kernel getippt hat start.asm schon gemerkt */

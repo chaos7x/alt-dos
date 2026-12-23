@@ -203,6 +203,27 @@ static int find(const char *n, unsigned long *clus, unsigned long *size)
     return find_chain(dc, n, 0, clus, size);
 }
 
+/* "SET LANG=xx" in der CONFIG.SYS (docs/MEHRSPRACHIG.md): Kuerzel wie
+   lang_get in nls.c, 0 = keine. Gilt schon fuer die ersten Startmeldungen */
+unsigned boot_lang;
+static unsigned lang_line(const char __far *c, unsigned n)
+{
+    static const char sl[] = "SET LANG=";
+    unsigned i, k, r = 0;
+    for (i = 0; i < n; i++) {
+        while (i < n && (c[i] == ' ' || c[i] == '\t'))
+            i++;
+        for (k = 0; k < 9 && i < n && (c[i] == sl[k] || (k != 3 && k != 8 && c[i] == (sl[k] | 0x20))); k++)
+            i++;
+        if (k == 9 && i + 1 < n && c[i] > ' ' && c[i + 1] > ' ')
+            r = (unsigned)(c[i] & 0xDF) | (unsigned)(c[i + 1] & 0xDF) << 8;
+        while (i < n && c[i] != '\n')
+            i++;
+    }
+    return r;
+}
+unsigned __far lang_cfg(const char __far *c, unsigned n) { return lang_line(c, n); }
+
 /* schon vorgeladen? (doppelte DEVICE=/IFS=-Zeile, HPFS.IFS) */
 static int have(const char *n)
 {
@@ -333,6 +354,7 @@ void preload(void)
     }
 
 cfg:
+    boot_lang = 0;
     if (*(unsigned __far *)MK_FP(0x40, 0x13) >= 600) {
         pre_seg = 0x8000;           /* linear 80000h bis vor die EBDA      */
         pre_max = (*(unsigned __far *)MK_FP(0x40, 0x13) << 6) - 0x8000;
@@ -347,6 +369,7 @@ cfg:
        (config_sys, cfg_drvpath) */
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
+    boot_lang = lang_line(c, n);
     for (pass = 0; pass < 2; pass++) {
     if (pass && boot_mufs) {            /* HPFS/EXT/EXFAT.IFS auch ohne IFS= */
         static const char hn[12] = "HPFS    IFS", xn[12] = "EXFAT   IFS",

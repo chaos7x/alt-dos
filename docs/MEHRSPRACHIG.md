@@ -87,7 +87,8 @@ auch im Codesegment Texte stehen dürfen.
 | 2 | übrige Textprogramme: CHKDSK/CONVERT für die anderen Dateisysteme, EDIT, FM, LESS, MSD, Packer, Textwerkzeuge, Netz, SSH, Domäne, SETUP | 23.12.2026, QEMU |
 | 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | 23.12.2026, QEMU |
 | 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü, Klang- und MCI-Meldungen) | 23.12.2026, QEMU |
-| 5 | Kernel (Startmeldungen, Statuszeile, Panik), Treiber, CONFIG.SYS-Texte | offen |
+| 5 | Kernel (Startmeldungen, Titel- und Statuszeile, Absturzmeldungen) | 23.12.2026, QEMU |
+| 6 | Treiber und IFS-Module, Texte in CONFIG.SYS/CONFIG.TXT | offen |
 
 Die Prüfprogramme in `\DEMO` bleiben deutsch. Gebundene Programme zeigen
 unter MS-DOS und in der DOS-Box weiter die deutschen Texte: dort lädt
@@ -138,6 +139,23 @@ greifen dort nicht. Stattdessen:
   Länderangaben in `[intl]` (Land ist nicht Sprache).
 - `krnl.c` setzt in „Laufwerk ?: …“ den Buchstaben an Stelle 9 ein; das
   `?` muss in jeder Übersetzung dort stehen.
+
+## Kernel (Stufe 5)
+
+- `nls/en/kernel_QUELLE.po`, CP437. `tools/nls.py kernel` füllt nach dem
+  Linken die Tabelle `nls_ktab` (`kernel/cfgboot.c`, Größe `NLS_KTAB`,
+  heute 3,2 KB von 3,4 KB); sie liegt in IDATA und wird nach dem Start mit
+  dem übrigen Startcode frei.
+- `preload()` liest `SET LANG=` schon aus der vorgeladenen CONFIG.SYS
+  (`boot_lang`), `kmain` setzt die Texte vor der ersten Zeile ein. Beim
+  Start von Diskette geht das erst, wenn die CONFIG.SYS gelesen ist: die
+  Zeilen davor bleiben deutsch.
+- Eine spätere Änderung von `LANG` (Eingabeaufforderung, Systemsteuerung)
+  gilt für den Kernel ab dem nächsten Start.
+- Texte, in die der Kernel an fester Stelle Werte einträgt („Sitzung ??“,
+  „ bei xxxx:xxxx …“), brauchen in der Übersetzung dieselben Stellen; feste
+  Längen (`klog(…, 42)`) ebenso.
+- Nicht übersetzt: PROCFS, die Meldungen „NE: …“ des Laders.
 
 ## Setup-Disketten
 

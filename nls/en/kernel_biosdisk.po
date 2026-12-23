@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/biosdisk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "■ Startlaufwerk über INT 13h - Geräte über INT 13h laufen langsamer, Treiber in BASEDEV= prüfen\n"
+msgstr "■ Boot drive via INT 13h - devices run slower via INT 13h, check the drivers in BASEDEV=\n"

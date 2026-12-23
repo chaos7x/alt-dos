@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/v86.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\nDOS-Box abgebrochen: "
+msgstr "\nDOS box aborted: "
+
+msgid "EMS-Rahmen "
+msgstr "EMS frame "
+
+msgid "EMS: kein 64-KB-Rahmen frei, oberer Speicher frei:"
+msgstr "EMS: no free 64 KB frame, upper memory free:"

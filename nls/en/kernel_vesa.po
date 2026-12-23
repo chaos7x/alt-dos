@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/vesa.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VESA: Matrox-Speicher aus dem Grafikmodus\n"
+msgstr "VESA: Matrox memory from graphics mode   \n"
+
+msgid "VESA: Matrox bleibt bei 2 MB\n"
+msgstr "VESA: Matrox stays at 2 MB  \n"

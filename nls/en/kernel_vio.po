@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/vio.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Sitzung ??"
+msgstr "Session ??"
+
+msgid "Alt+Esc: Sitzung wechseln │ Strg+C: Abbruch │"
+msgstr "Alt+Esc: Switch session │ Ctrl+C: Break │"
+
+msgid "Notstart, "
+msgstr "Safe, "
+
+msgid "seit "
+msgstr "up "
+
+msgid " Tag"
+msgstr " day"
+
+msgid " Tagen"
+msgstr " days"
+
+msgid " Std."
+msgstr " hrs"
+
+msgid " Min."
+msgstr " min"

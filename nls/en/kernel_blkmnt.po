@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/blkmnt.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "USB-Stick eingehängt"
+msgstr "USB stick mounted"
+
+msgid "USB-Stick abgemeldet"
+msgstr "USB stick removed"

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/panic.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "----- Absturz, gemeldet beim Start am "
+msgstr "----- Crash, reported at startup on "
+
+msgid "■ Letzter Lauf endete mit: "
+msgstr "■ Last run ended with: "
+
+msgid "  Protokoll: "
+msgstr "  Log: "
+
+msgid "  Protokoll konnte nicht geschrieben werden.\n"
+msgstr "  The log could not be written.\n"
+
+msgid "Laufender Task: "
+msgstr "Current task: "
+
+msgid "Letzte Kernelmeldungen:\r\n"
+msgstr "Last kernel messages:\r\n"

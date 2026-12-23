@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/cfgboot.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\n■ F5: Notstart - ohne CONFIG.SYS und AUTOEXEC.CMD (nur BASEDEV=)\n"
+msgstr "\n■ F5: safe boot - no CONFIG.SYS and AUTOEXEC.CMD (BASEDEV= only)\n"
+
+msgid "■ F5: Notstart, F8: Startdateien schrittweise"
+msgstr "■ F5: safe boot, F8: startup files one by one"
+
+msgid "J\n"
+msgstr "Y\n"
+
+msgid " [J,N]? "
+msgstr " [Y,N]? "

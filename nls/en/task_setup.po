@@ -345,7 +345,7 @@ msgid "Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...)."
 msgstr "command prompt (FDISK, FORMAT, CHKDSK, EDIT, ...)."
 
 msgid "Sie brauchen alle   Setup-Disketten. Diskette 1 ist zugleich eine"
-msgstr "You need all        Setup diskettes. Diskette 1 is also an"
+msgstr "You will need all   Setup diskettes. Diskette 1 is also an"
 
 msgid "Notfalldiskette: mit F3 kommen Sie zur Eingabeaufforderung (FDISK,"
 msgstr "emergency diskette: F3 takes you to the command prompt"

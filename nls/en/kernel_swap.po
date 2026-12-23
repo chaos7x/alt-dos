@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/swap.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "■ Keine Auslagerungsdatei (Laufwerk, Platz?)\n"
+msgstr "■ No swap file (drive, space?)\n"
+
+msgid "■ Auslagerungsdatei "
+msgstr "■ Swap file "
+
+msgid "  (wenig RAM; SWAPPATH=OFF in CONFIG.SYS schaltet sie ab)\n"
+msgstr "  (low RAM; SWAPPATH=OFF in CONFIG.SYS turns it off)\n"

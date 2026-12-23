@@ -5465,7 +5465,7 @@ static const char *exc_name(unsigned v)
     case 7:  return "#NM Kein Koprozessor";
     case 16: return "#MF Koprozessorfehler";
     }
-    return "Ausnahme";
+    return "Ausnahme\0";
 }
 
 unsigned long read_cr2(void);
@@ -8139,6 +8139,10 @@ static void config_sys(void)
 
     cfg_wait();                         /* F5/F8 (cfgboot.c)             */
     size = read_cfg("\\CONFIG.SYS");
+    if (size > 0 && !boot_lang && (boot_lang = lang_cfg(MK_FP(cfg_sel, 0), size)) != 0) {
+        cfg_lang(boot_lang);            /* Start von Diskette             */
+        vio_refont();                   /* Titel- und Statuszeile        */
+    }
     cfg_pnp(size);                      /* vor der ersten DEVICE=-Zeile  */
     if (size < 0)
         return;
@@ -8522,6 +8526,7 @@ void __far kmain(void)
     if (s0 < 0)
         pn_i(ks_65);
     boot_session = s0;
+    cfg_lang(boot_lang);                /* SET LANG= (preload.c)          */
     vio_focus(s0);
     outb(0x3D4, 0x0A); outb(0x3D5, 0x0D);       /* Cursor: Unterstrich   */
     outb(0x3D4, 0x0B); outb(0x3D5, 0x0E);
