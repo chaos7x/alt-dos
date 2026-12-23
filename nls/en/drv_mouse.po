@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/mouse.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  PS/2-Maus am Tastaturcontroller, IRQ 12\n"
+msgstr "  PS/2 mouse, keyboard controller, IRQ 12\n"
+
+msgid "  MOUSE.SYS: PS/2-Maus gefunden, aber IRQ 12 belegt\n"
+msgstr "  MOUSE.SYS: PS/2 mouse found, but IRQ 12 in use\n"
+
+msgid "  Busmaus (Microsoft InPort) an "
+msgstr "  Bus mouse (MS InPort) at "
+
+msgid "  Busmaus (Logitech) an "
+msgstr "  Bus mouse (Logi) at "
+
+msgid " belegt\n"
+msgstr " in use\n"
+
+msgid "  MOUSE.SYS: keine Maus gefunden"
+msgstr "  MOUSE.SYS: no mouse found"
+
+msgid ", keine COM-Schnittstelle vorhanden"
+msgstr ", no COM port present"
+
+msgid ", COM-Schnittstelle nicht vorhanden"
+msgstr ", COM port not present"
+
+msgid ", ohne Antwort: COM"
+msgstr ", no reply: COM"
+
+msgid "1 und COM2"
+msgstr "1 and COM2"
+
+msgid "  Serielle Maus (Logitech, 3 Tasten) an COM"
+msgstr "  Serial mouse (Logitech, 3 buttons), COM"
+
+msgid "  Serielle Maus (Microsoft, 2 Tasten) an COM"
+msgstr "  Serial mouse (Microsoft, 2 buttons), COM"
+
+msgid "Busmaus\000\000"
+msgstr "Bus mouse"
+
+msgid "Serielle Maus"
+msgstr "Serial mouse"
+
+msgid "PS/2-Maus\000"
+msgstr "PS/2 mouse"

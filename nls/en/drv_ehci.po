@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ehci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  EHCI.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  EHCI.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  EHCI.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  EHCI.SYS: no room to map the registers\n"
+
+msgid "  EHCI.SYS: kein Speicher\n"
+msgstr "  EHCI.SYS: no memory\n"
+
+msgid "  USB-Host EHCI (PCI "
+msgstr "  USB-Host EHCI (PCI "
+
+msgid " Anschlüsse"
+msgstr " ports"
+
+msgid " (BIOS gibt ihn nicht frei)"
+msgstr " (BIOS does not release it)"
+
+msgid "  EHCI.SYS: kein EHCI-Controller gefunden\n"
+msgstr "  EHCI.SYS: no EHCI controller found\n"
+
+msgid "  EHCI.SYS: IRQ belegt, Abfragebetrieb\n"
+msgstr "  EHCI.SYS: IRQ in use, polling mode\n"
+
+msgid "USB-2.0-Host (EHCI)"
+msgstr "USB-2.0-Host (EHCI)"
+
+msgid ") an "
+msgstr ") at "

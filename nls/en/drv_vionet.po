@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vionet.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  VIONET.SYS: keine VirtIO-Netzwerkkarte gefunden\n"
+msgstr "  VIONET.SYS: no VirtIO network card found\n"
+
+msgid "  VIONET.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n"
+msgstr "  VIONET.SYS: registers not reachable (BAR over 4 GB?)\n"
+
+msgid "  VIONET.SYS: Warteschlange zu groß\n"
+msgstr "  VIONET.SYS: queue too large\n"
+
+msgid "  VIONET.SYS: kein Speicher für die Puffer\n"
+msgstr "  VIONET.SYS: no memory for the buffers\n"
+
+msgid "  VIONET.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  VIONET.SYS: no room for another network card\n"
+
+msgid "  VirtIO-Netz (PCI "
+msgstr "  VirtIO net (PCI "

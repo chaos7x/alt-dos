@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vega.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ".SYS: keine passende Grafikkarte (oder schon ein Grafikmodul)\n"
+msgstr ".SYS: no suitable graphics card (or module already loaded)\n"
+
+msgid "  Grafik der DOS-Boxen auf der CGA (Register mitgeschrieben)\n"
+msgstr "  Graphics of the DOS boxes on the CGA (registers shadowed)\n"
+
+msgid "  Grafik der DOS-Boxen auf der EGA (Register mitgeschrieben)\n"
+msgstr "  Graphics of the DOS boxes on the EGA (registers shadowed)\n"

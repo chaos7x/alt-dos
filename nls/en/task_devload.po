@@ -8,7 +8,7 @@ msgid "Treiber        Art      Geräte  Laufwerke\r\n"
 msgstr "Driver         Type     Units   Drives\r\n"
 
 msgid "Treiber  "
-msgstr "Driver  "
+msgstr "Driver   "
 
 msgid ""
 "Lädt einen Gerätetreiber oder ein Dateisystem zur Laufzeit.\r\n"

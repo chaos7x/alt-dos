@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/mga.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", Takt nicht aus der PLL - Rate bleibt\n"
+msgstr ", clock not from the PLL - unchanged\n"
+
+msgid ", Pixeltakt "
+msgstr ", dot clock "
+
+msgid ", gemessen "
+msgstr ", measured "
+
+msgid "MGA.SYS: 1152x864 ohne PLL-Takt\n"
+msgstr "MGA.SYS: 1152x864 w/o PLL clock\n"
+
+msgid "Millennium"
+msgstr "Millennium"
+
+msgid "Mystique"
+msgstr "Mystique"
+
+msgid "Millennium II"
+msgstr "Millennium II"
+
+msgid "Millennium II AGP"
+msgstr "Millennium II AGP"
+
+msgid "  MGA.SYS: /R:nn erwartet 50 bis 160 Hz - Rate bleibt\n"
+msgstr "  MGA.SYS: /R:nn expects 50 to 160 Hz - unchanged\n"
+
+msgid "  MGA.SYS: keine Matrox Millennium/Mystique gefunden\n"
+msgstr "  MGA.SYS: no Matrox Millennium/Mystique found\n"
+
+msgid "  MGA.SYS: Register nicht erreichbar (BAR ist kein Speicher)\n"
+msgstr "  MGA.SYS: registers not reachable (BAR is not memory)\n"
+
+msgid "  MGA.SYS: Register nicht erreichbar (BAR leer)\n"
+msgstr "  MGA.SYS: registers not reachable (BAR=0)\n"
+
+msgid "  MGA.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  MGA.SYS: no room to map the registers\n"
+
+msgid "  MGA.SYS: Register antworten nicht\n"
+msgstr "  MGA.SYS: registers don't respond\n"
+
+msgid "  Matrox "
+msgstr "  Matrox "
+
+msgid "Mystique 220"
+msgstr "Mystique 220"
+
+msgid "), Register bei "
+msgstr "), registers at "
+
+msgid "h, 2D-Einheit fuer die Oberflaeche"
+msgstr "h, 2D engine for the GUI"
+
+msgid "Matrox Millennium/Mystique"
+msgstr "Matrox Millennium/Mystique"

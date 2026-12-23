@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/usbstor.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "USB-Speicher"
+msgstr "USB storage"
+
+msgid "  USB-Speicher "
+msgstr "  USB storage "
+
+msgid ", schreibgeschützt"
+msgstr ", write-protected"
+
+msgid "  USBSTOR.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  USBSTOR.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  USBSTOR.SYS: kein Speicher\n"
+msgstr "  USBSTOR.SYS: no memory\n"
+
+msgid "  USB-Massenspeicher (USBSTOR.SYS), 4 Einheiten\n"
+msgstr "  USB mass storage (USBSTOR.SYS), 4 units\n"
+
+msgid "USB-Massenspeicher"
+msgstr "USB mass storage"

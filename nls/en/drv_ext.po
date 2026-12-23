@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# ifs/ext.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "EXT.IFS: Journal nachgespielt\n"
+msgstr "EXT.IFS: journal replayed\n"
+
+msgid "EXT.IFS: Journal nicht nachgespielt (mit Linux e2fsck prüfen) - nur lesend\n"
+msgstr "EXT.IFS: journal not replayed (check with Linux e2fsck) - read-only\n"
+
+msgid "  ext2, ext3, ext4 (Linux) für Plattenpartitionen, nur lesend (/RO)\n"
+msgstr "  ext2, ext3, ext4 (Linux) for disk partitions, read-only (/RO)\n"
+
+msgid "  ext2, ext3, ext4 (Linux) für Plattenpartitionen (ext2/ext3 schreibend)\n"
+msgstr "  ext2, ext3, ext4 (Linux) for disk partitions (writes ext2/ext3)\n"

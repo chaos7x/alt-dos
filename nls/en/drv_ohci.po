@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ohci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Anschlüsse"
+msgstr " ports"
+
+msgid "  OHCI.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  OHCI.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  OHCI.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  OHCI.SYS: no room to map the registers\n"
+
+msgid "  OHCI.SYS: kein Speicher\n"
+msgstr "  OHCI.SYS: no memory\n"
+
+msgid "  USB-Host OHCI (PCI "
+msgstr "  USB-Host OHCI (PCI "
+
+msgid " (vom BIOS übernommen)"
+msgstr " (taken from BIOS)"
+
+msgid "  OHCI.SYS: kein OHCI-Controller gefunden\n"
+msgstr "  OHCI.SYS: no OHCI controller found\n"
+
+msgid "  OHCI.SYS: IRQ belegt, Abfragebetrieb\n"
+msgstr "  OHCI.SYS: IRQ in use, polling mode\n"
+
+msgid "USB-Host (OHCI)"
+msgstr "USB-Host (OHCI)"
+
+msgid ") an "
+msgstr ") at "

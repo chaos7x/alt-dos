@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vcom.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VCOM.SYS: Anmeldung beim Kernel gescheitert\n"
+msgstr "VCOM.SYS: kernel registration failed\n"
+
+msgid "  COM1-4 und LPT1-3 der DOS-Boxen (Ausgabe über COMn/LPTn)\n"
+msgstr "  COM1-4 and LPT1-3 of the DOS boxes (via COMn/LPTn)\n"

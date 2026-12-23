@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/emu387.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  EMU387.SYS: 387 vorhanden, Emulator nicht geladen\n"
+msgstr "  EMU387.SYS: 387 present, emulator not loaded\n"
+
+msgid "  EMU387.SYS: schon ein Emulator geladen\n"
+msgstr "  EMU387.SYS: emulator already loaded\n"
+
+msgid "  x87-Emulator geladen"
+msgstr "  x87 emulator loaded"
+
+msgid " (/F: 387 abgeschaltet)"
+msgstr " (/F: 387 disabled)"
+
+msgid "x87-Emulator"
+msgstr "x87 emulator"

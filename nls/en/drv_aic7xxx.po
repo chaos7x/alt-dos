@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/aic7xxx.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Wechselplatte "
+msgstr ": removable "
+
+msgid ": Festplatte "
+msgstr ": hard disk "
+
+msgid ": MO-Laufwerk "
+msgstr ": MO drive "
+
+msgid ": Gerät "
+msgstr ": unit "
+
+msgid " (kein Medium)"
+msgstr " (no medium)"
+
+msgid " (nicht bereit)"
+msgstr " (not ready)"
+
+msgid " belegt, Abfragebetrieb"
+msgstr " in use, polling mode"
+
+msgid " nicht benutzt (/NOIRQ)"
+msgstr " not used (/NOIRQ)"
+
+msgid " ungültig, Abfragebetrieb"
+msgstr " invalid, polling mode"
+
+msgid "AHA-2940 (AIC-7870)"
+msgstr "AHA-2940 (AIC-7870)"
+
+msgid "AHA-3940 (AIC-7870)"
+msgstr "AHA-3940 (AIC-7870)"
+
+msgid "AHA-2944 (AIC-7870)"
+msgstr "AHA-2944 (AIC-7870)"
+
+msgid "AHA-2940 Ultra (AIC-7880)"
+msgstr "AHA-2940 Ultra (AIC-7880)"
+
+msgid "AHA-3940 Ultra (AIC-7880)"
+msgstr "AHA-3940 Ultra (AIC-7880)"
+
+msgid "AHA-2944 Ultra (AIC-7880)"
+msgstr "AHA-2944 Ultra (AIC-7880)"
+
+msgid "  AIC7XXX.SYS: kein Adaptec AIC-7870/7880 gefunden\n"
+msgstr "  AIC7XXX.SYS: no Adaptec AIC-7870/7880 found\n"
+
+msgid "  AIC7XXX.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  AIC7XXX.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  AIC7XXX.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  AIC7XXX.SYS: ports already used by another driver\n"
+
+msgid "  Adaptec "
+msgstr "  Adaptec "
+
+msgid ", Wide"
+msgstr ", Wide"
+
+msgid ", Trennen"
+msgstr ", discon."
+
+msgid " (Wide)"
+msgstr " (Wide)"
+
+msgid "Adaptec AIC-7xxx (SCSI)"
+msgstr "Adaptec AIC-7xxx (SCSI)"

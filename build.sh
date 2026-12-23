@@ -605,6 +605,9 @@ for t in iso9660 hpfs ext exfat; do
     mkfx --driver $B/stub.bin $B/ifs_$t.bin $B/ifs_$t.map $B/ifs_$t.ifs
 done
 
+# Uebersetzte Texte der Treiber und Module (nls/*/drv_*.po)
+python3 tools/nls.py drv $B $(ls nls | paste -sd,) $B/drv_*.sys $B/net_*.sys $B/ifs_*.ifs || exit 1
+
 echo "GUI (Win16)"
 # GUI.EXE (NE, Modell medium, SS != DS) und das Win16-Beispiel HALLOW.EXE
 # (ohne Laufzeitbibliothek, Importe aus gui/ordinals.txt) - docs/GUI-WIN16.md

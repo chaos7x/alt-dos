@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/aha154x.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AHA154X.SYS: Interrupt bleibt aus, Abfragebetrieb\n"
+msgstr "AHA154X.SYS: no interrupts, polling mode\n"
+
+msgid "BusLogic BT-"
+msgstr "BusLogic BT-"
+
+msgid "BusLogic BT-54x"
+msgstr "BusLogic BT-54x"
+
+msgid ", Firmware "
+msgstr ", Firmware "
+
+msgid "Adaptec AHA-1540/1542A/B"
+msgstr "Adaptec AHA-1540/1542A/B"
+
+msgid "Adaptec AHA-1542C"
+msgstr "Adaptec AHA-1542C"
+
+msgid "Adaptec AHA-1542CF"
+msgstr "Adaptec AHA-1542CF"
+
+msgid "Adaptec AHA-1542CP"
+msgstr "Adaptec AHA-1542CP"
+
+msgid "Adaptec 154x"
+msgstr "Adaptec 154x"
+
+msgid "  AHA154X: Mailbox-Initialisierung fehlgeschlagen\n"
+msgstr "  AHA154X: mailbox initialization failed\n"
+
+msgid " an Port "
+msgstr " at port "
+
+msgid ": Wechselplatte "
+msgstr ": removable "
+
+msgid ": Festplatte "
+msgstr ": hard disk "
+
+msgid ": MO-Laufwerk "
+msgstr ": MO drive "
+
+msgid ": Gerät "
+msgstr ": unit "
+
+msgid " (kein Medium)"
+msgstr " (no medium)"
+
+msgid " (nicht bereit)"
+msgstr " (not ready)"
+
+msgid "  AHA154X: IRQ "
+msgstr "  AHA154X: IRQ "
+
+msgid " belegt, Abfragebetrieb\n"
+msgstr " in use, polling mode\n"
+
+msgid "AHA154X.SYS: Schreibfehler, SCSI-ID "
+msgstr "AHA154X.SYS: write error, SCSI ID "
+
+msgid "AHA154X.SYS: Lesefehler, SCSI-ID "
+msgstr "AHA154X.SYS: read error, SCSI ID "
+
+msgid ", Sektor "
+msgstr ", sector "
+
+msgid "Gerät antwortet nicht"
+msgstr "device not responding"
+
+msgid "Check Condition"
+msgstr "Check Condition"
+
+msgid "Zeitüberschreitung"
+msgstr "timeout"
+
+msgid "Fehler"
+msgstr "error"
+
+msgid ", Host "
+msgstr ", Host "
+
+msgid "h, Ziel "
+msgstr "h, dest "
+
+msgid "h, Versuch "
+msgstr "h, attempt "
+
+msgid ", Abfrage\n"
+msgstr ", poll\n"
+
+msgid "Adaptec AHA-154x (SCSI)"
+msgstr "Adaptec AHA-154x (SCSI)"

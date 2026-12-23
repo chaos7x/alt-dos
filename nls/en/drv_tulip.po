@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/tulip.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  TULIP.SYS: keine DEC 21x4x (Tulip) gefunden\n"
+msgstr "  TULIP.SYS: no DEC 21x4x (Tulip) found\n"
+
+msgid "  TULIP.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  TULIP.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  TULIP.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  TULIP.SYS: ports already used by another driver\n"
+
+msgid "  TULIP.SYS: kein Speicher für die Puffer\n"
+msgstr "  TULIP.SYS: no memory for the buffers\n"
+
+msgid "  TULIP.SYS: keine gültige MAC im SROM\n"
+msgstr "  TULIP.SYS: no valid MAC in the SROM\n"
+
+msgid "  TULIP.SYS: Karte nimmt den Adressfilter nicht an\n"
+msgstr "  TULIP.SYS: card rejects the address filter\n"
+
+msgid "  TULIP.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  TULIP.SYS: no room for another network card\n"
+
+msgid " Tulip ("
+msgstr " Tulip ("
+
+msgid ") an "
+msgstr ") at "

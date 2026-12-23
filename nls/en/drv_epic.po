@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/epic.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", kein Kabel"
+msgstr ", no cable"
+
+msgid ", 100 Mbit"
+msgstr ", 100 Mbit"
+
+msgid ", 10 Mbit"
+msgstr ", 10 Mbit"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  EPIC.SYS: keine SMC EPIC/100 (83C170/175) gefunden\n"
+msgstr "  EPIC.SYS: no SMC EPIC/100 (83C170/175) found\n"
+
+msgid "  EPIC.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  EPIC.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  EPIC.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  EPIC.SYS: ports already used by another driver\n"
+
+msgid "  EPIC.SYS: kein Speicher für die Puffer\n"
+msgstr "  EPIC.SYS: no memory for the buffers\n"
+
+msgid "  EPIC.SYS: keine gültige MAC im EEPROM\n"
+msgstr "  EPIC.SYS: no valid MAC in the EEPROM\n"
+
+msgid "  EPIC.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  EPIC.SYS: no room for another network card\n"
+
+msgid ") an "
+msgstr ") at "

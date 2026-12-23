@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/pcnet.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "PCnet"
+msgstr "PCnet"
+
+msgid "Am79C960 PCnet-ISA"
+msgstr "Am79C960 PCnet-ISA"
+
+msgid "Am79C961 PCnet-ISA+"
+msgstr "Am79C961 PCnet-ISA+"
+
+msgid "Am79C961A PCnet-ISA II"
+msgstr "Am79C961A PCnet-ISA II"
+
+msgid "Am79C965 PCnet-32"
+msgstr "Am79C965 PCnet-32"
+
+msgid "keine AMD PCnet-ISA gefunden\n"
+msgstr "no AMD PCnet-ISA found\n"
+
+msgid "keine AMD PCnet-PCI gefunden\n"
+msgstr "no AMD PCnet-PCI found\n"
+
+msgid "BAR 0 ist kein I/O-Bereich\n"
+msgstr "BAR 0 is not an I/O range\n"
+
+msgid "Ports gehören schon einem anderen Treiber\n"
+msgstr "ports already used by another driver\n"
+
+msgid "Karte antwortet nicht wie eine PCnet\n"
+msgstr "card does not respond like a PCnet\n"
+
+msgid "unbekannter ISA-Chip\n"
+msgstr "unknown ISA chip\n"
+
+msgid "kein Speicher für die Puffer\n"
+msgstr "no memory for the buffers\n"
+
+msgid "PCnet-ISA gefunden, Initialisierung läuft auf keinem DMA-Kanal durch (/D:n)\n"
+msgstr "PCnet-ISA found, initialization fails on every DMA channel (/D:n)\n"
+
+msgid "Initialisierung läuft nicht durch\n"
+msgstr "initialization does not finish\n"
+
+msgid "kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "no room for another network card\n"
+
+msgid " nicht gefunden (/I:n)"
+msgstr " not found (/I:n)"
+
+msgid ") an "
+msgstr ") at "
+
+msgid " an "
+msgstr " at "

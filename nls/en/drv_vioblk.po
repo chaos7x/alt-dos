@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vioblk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", schreibgeschützt"
+msgstr ", write-protected"
+
+msgid ": kein Speicher\n"
+msgstr ": no memory\n"
+
+msgid "  VirtIO-Platte (PCI "
+msgstr "  VirtIO disk (PCI "
+
+msgid ": Warteschlange zu groß\n"
+msgstr ": queue too large\n"
+
+msgid "  VIOBLK.SYS: keine VirtIO-Platte gefunden\n"
+msgstr "  VIOBLK.SYS: no VirtIO disk found\n"
+
+msgid "  VIOBLK.SYS: IRQ belegt, Abfragebetrieb\n"
+msgstr "  VIOBLK.SYS: IRQ in use, polling mode\n"
+
+msgid "VirtIO-Platte"
+msgstr "VirtIO disk"

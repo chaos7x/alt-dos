@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# net/fw.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " an Port "
+msgstr " at port "
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "Firewall: "
+msgstr "Firewall: "
+
+msgid " nach "
+msgstr " to "
+
+msgid " von "
+msgstr " of "
+
+msgid " gesperrt (ausgehend)"
+msgstr " blocked (outgoing)"
+
+msgid " abgewiesen"
+msgstr " rejected"
+
+msgid " weitere"
+msgstr " more"

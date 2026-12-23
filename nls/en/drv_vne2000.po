@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vne2000.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VNE2000.SYS: Schalter ungültig (/P:200-3E0 /I:2-7 /N:0-3)\n"
+msgstr "VNE2000.SYS: bad switches (/P:200-3E0 /I:2-7 /N:0-3)\n"
+
+msgid "VNE2000.SYS: Anmeldung beim Kernel gescheitert\n"
+msgstr "VNE2000.SYS: kernel registration failed\n"
+
+msgid "  NE2000 der DOS-Boxen an "
+msgstr "  NE2000 of DOS boxes at "
+
+msgid ", Netz über Karte "
+msgstr ", net via card "
+
+msgid ", noch ohne Karte "
+msgstr ", no card yet "
+
+msgid "NE2000 der DOS-Boxen"
+msgstr "NE2000 of DOS boxes"

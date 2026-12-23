@@ -255,7 +255,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_OTHER, DRVB_PCI, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
-                     "VirtIO Ballon", io, 0, 0xFF, 0xFFFF);
+                     "VirtIO Ballon\0", io, 0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

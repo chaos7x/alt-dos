@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vioser.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": kein Speicher\n"
+msgstr ": no memory\n"
+
+msgid "  VIOSER.SYS: kein virtio-serial gefunden\n"
+msgstr "  VIOSER.SYS: no virtio-serial found\n"
+
+msgid "  VIOSER.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n"
+msgstr "  VIOSER.SYS: registers not reachable (BAR over 4 GB?)\n"
+
+msgid "  VirtIO-Seriell (PCI "
+msgstr "  VirtIO serial (PCI "
+
+msgid ": ohne Ports (nur Konsole)\n"
+msgstr ": no ports (console only)\n"
+
+msgid "    Port "
+msgstr "    Port "
+
+msgid "(ohne Namen)"
+msgstr "(no name)"
+
+msgid "VirtIO seriell"
+msgstr "VirtIO serial"

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/e1000.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  E1000.SYS: keine Intel PRO/1000 (8254x) gefunden\n"
+msgstr "  E1000.SYS: no Intel PRO/1000 (8254x) found\n"
+
+msgid "  E1000.SYS: Register nicht erreichbar (BAR 0)\n"
+msgstr "  E1000.SYS: registers not reachable (BAR 0)\n"
+
+msgid "  E1000.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  E1000.SYS: no room to map the registers\n"
+
+msgid "  E1000.SYS: Karte reagiert nicht auf Reset\n"
+msgstr "  E1000.SYS: card does not react to reset\n"
+
+msgid "  E1000.SYS: kein Speicher für die Puffer\n"
+msgstr "  E1000.SYS: no memory for the buffers\n"
+
+msgid "  E1000.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  E1000.SYS: no room for another network card\n"
+
+msgid "  Intel PRO/1000 (8086:"
+msgstr "  Intel PRO/1000 (8086:"
+
+msgid ") an "
+msgstr ") at "

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/virtio.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", VirtIO 1.0)"
+msgstr ", VirtIO 1.0)"
+
+msgid ") an "
+msgstr ") at "

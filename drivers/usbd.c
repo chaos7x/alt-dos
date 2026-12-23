@@ -553,7 +553,7 @@ static const char *cls_name(unsigned c, unsigned pr)
     if (c == 9)
         return "Hub";
     if (c == 3)
-        return pr == 1 ? "Tastatur" : pr == 2 ? "Maus" : "Eingabeger\x84t";
+        return pr == 1 ? "Tastatur" : pr == 2 ? "Maus\0" : "Eingabeger\x84t";
     if (c == 1)
         return "Audio";
     if (c == 7)

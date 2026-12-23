@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ne2000.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "belegt"
+msgstr "in use"
+
+msgid "nicht benutzt"
+msgstr "not used"
+
+msgid "nicht gefunden (/I:n)"
+msgstr "not found (/I:n)"
+
+msgid "NE2000 ohne PROM-Kennung"
+msgstr "NE2000 without PROM ID"
+
+msgid "  NE2000.SYS: keine NE1000/NE2000-kompatible Karte gefunden\n"
+msgstr "  NE2000.SYS: no NE1000/NE2000 compatible card found\n"
+
+msgid "  NE2000.SYS: kein Platz für eine weitere Netzwerkkarte (oder Kernel ohne Netz)\n"
+msgstr "  NE2000.SYS: no room for another network card (or kernel without net)\n"
+
+msgid " an "
+msgstr " at "

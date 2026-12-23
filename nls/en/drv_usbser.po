@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/usbser.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  USB-seriell (FTDI): COM"
+msgstr "  USB serial (FTDI): COM"
+
+msgid " abgezogen\n"
+msgstr " removed\n"
+
+msgid "  USBSER.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  USBSER.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  USBSER.SYS: kein Speicher\n"
+msgstr "  USBSER.SYS: no memory\n"
+
+msgid "  USB-seriell-Adapter (USBSER.SYS), FTDI, ab COM5\n"
+msgstr "  USB serial adapter (USBSER.SYS), FTDI, COM5 up\n"
+
+msgid "USB-seriell (FTDI)"
+msgstr "USB serial (FTDI)"

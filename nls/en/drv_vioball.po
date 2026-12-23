@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vioball.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  VIOBAL.SYS: kein virtio-balloon gefunden\n"
+msgstr "  VIOBAL.SYS: no virtio-balloon found\n"
+
+msgid "  VIOBAL.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n"
+msgstr "  VIOBAL.SYS: registers not reachable (BAR over 4 GB?)\n"
+
+msgid "  VirtIO-Balloon (PCI "
+msgstr "  VirtIO-Balloon (PCI "
+
+msgid ": kein Speicher\n"
+msgstr ": no memory\n"
+
+msgid ", Statistik"
+msgstr ", stats"
+
+msgid ", abgegeben "
+msgstr ", given up "
+
+msgid "VirtIO Ballon\000"
+msgstr "VirtIO balloon"

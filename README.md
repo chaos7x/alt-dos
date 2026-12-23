@@ -65,7 +65,8 @@ Darüber hinaus:
   HPFS (OS/2), Linux-Partitionen (ext2 und ext3 lesen und schreiben, ext4
   nur lesen), exFAT (nur lesen), CDs; lange Dateinamen.
 - **Deutsch oder Englisch** (ab 6.7): Das Setup fragt nach der Sprache;
-  die Meldungen der Treiber beim Start sind noch deutsch.
+  Programme, Oberfläche und Meldungen beim Start erscheinen dann in ihr
+  (die Erklärungen in der CONFIG.SYS sind noch deutsch).
 - **Werkzeuge**: über hundert Befehle – von den bekannten DOS-Befehlen über
   Packprogramme (ZIP, 7z, ARJ, LHA …) bis zu Linux-artigen Helfern
   (`GREP`, `LESS`, `TOP` …).

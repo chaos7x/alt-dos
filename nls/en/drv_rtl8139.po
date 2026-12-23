@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/rtl8139.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", kein Kabel"
+msgstr ", no cable"
+
+msgid ", 100 Mbit"
+msgstr ", 100 Mbit"
+
+msgid ", 10 Mbit"
+msgstr ", 10 Mbit"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  RTL8139.SYS: keine Realtek RTL8139 gefunden\n"
+msgstr "  RTL8139.SYS: no Realtek RTL8139 found\n"
+
+msgid "  RTL8139.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  RTL8139.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  RTL8139.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  RTL8139.SYS: ports already used by another driver\n"
+
+msgid "  RTL8139.SYS: kein Speicher für die Puffer\n"
+msgstr "  RTL8139.SYS: no memory for the buffers\n"
+
+msgid "  RTL8139.SYS: Karte reagiert nicht auf Reset\n"
+msgstr "  RTL8139.SYS: card does not react to reset\n"
+
+msgid "  RTL8139.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  RTL8139.SYS: no room for another network card\n"
+
+msgid "  RTL8139 (PCI "
+msgstr "  RTL8139 (PCI "
+
+msgid ") an "
+msgstr ") at "

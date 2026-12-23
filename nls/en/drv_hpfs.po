@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# ifs/hpfs.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  HPFS (High Performance File System) für Plattenpartitionen\n"
+msgstr "  HPFS (High Performance File System) for disk partitions\n"

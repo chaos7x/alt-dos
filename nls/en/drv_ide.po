@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ide.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt, Abfragebetrieb\n"
+msgstr " in use, polling mode\n"
+
+msgid ", Sektor "
+msgstr ", sector "
+
+msgid "h, Versuch "
+msgstr "h, attempt "
+
+msgid ", Abfrage\n"
+msgstr ", poll\n"
+
+msgid "IDE.SYS: IRQ 15 bleibt aus, Abfragebetrieb\n"
+msgstr "IDE.SYS: IRQ 15 is silent, polling mode\n"
+
+msgid "IDE.SYS: IRQ 14 bleibt aus, Abfragebetrieb\n"
+msgstr "IDE.SYS: IRQ 14 is silent, polling mode\n"
+
+msgid "  IDE-Busmaster an "
+msgstr "  IDE bus DMA at "
+
+msgid "Platte ohne Namen"
+msgstr "unnamed disk"
+
+msgid "  IDE primär Slave: "
+msgstr "  IDE prim. slave: "
+
+msgid "  IDE primär Master: "
+msgstr "  IDE prim. master: "
+
+msgid "  IDE sekundär Slave: "
+msgstr "  IDE second. slave: "
+
+msgid "  IDE sekundär Master: "
+msgstr "  IDE second. master: "
+
+msgid "kein IDENTIFY, Geometrie unbekannt\n"
+msgstr "no IDENTIFY, geometry unknown\n"
+
+msgid "kein IDENTIFY, BIOS-Geometrie passt nicht\n"
+msgstr "no IDENTIFY, BIOS geometry mismatch\n"
+
+msgid "MFM-Platte"
+msgstr "MFM disk"
+
+msgid "RLL-Platte"
+msgstr "RLL disk"
+
+msgid "MFM/RLL-Platte"
+msgstr "MFM/RLL disk"
+
+msgid "ATAPI-Gerät "
+msgstr "ATAPI unit "
+
+msgid " (nicht unterstützt)\n"
+msgstr " (not supported)\n"
+
+msgid " MB (CHS, BIOS)\n"
+msgstr " MB (CHS, BIOS)\n"
+
+msgid "  IDE sekundär: IRQ "
+msgstr "  IDE second.: IRQ "
+
+msgid "  IDE primär: IRQ "
+msgstr "  IDE prim.: IRQ "
+
+msgid "  Einheit "
+msgstr "  unit "
+
+msgid ": Busmaster-DMA"
+msgstr ": bus master"
+
+msgid ", Multiword-DMA "
+msgstr ", Multiword-DMA "
+
+msgid "IDE.SYS: Schreibfehler, Einheit "
+msgstr "IDE.SYS: write error, unit "
+
+msgid "IDE.SYS: Lesefehler, Einheit "
+msgstr "IDE.SYS: read error, unit "
+
+msgid "h, Schritt "
+msgstr "h, step "
+
+msgid ", Status "
+msgstr ", Status "
+
+msgid "h, Fehler "
+msgstr "h, error "
+
+msgid "IDE.SYS: Busmaster-DMA aus, weiter mit PIO\n"
+msgstr "IDE.SYS: bus master DMA off, using PIO\n"

@@ -580,7 +580,7 @@ void strategy(void)
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_INPUT, base || bus ? DRVB_ISA : DRVB_OTHER,
                      DRVF_IRQ | DRVF_SUSPEND | DRVF_DEINIT,
-                     bus ? "Busmaus" : base ? "Serielle Maus" : "PS/2-Maus", base, irq, 0xFF, 0xFFFF);
+                     bus ? "Busmaus\0\0" : base ? "Serielle Maus" : "PS/2-Maus\0", base, irq, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

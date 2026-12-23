@@ -168,7 +168,9 @@ def main():
     if bind:
         struct.pack_into('<H', stub, 2, fx_off - MZ_HDR)
         stub = bytes(stub)
-    image_off = (fx_off + fx_hdr + 15) & ~15    # Abbild auf Paragraph (DOS-Stub)
+    # Abbild auf Paragraph (DOS-Stub); Treiber mit Platz fuer res_off: dort
+    # haengt tools/nls.py drv die Sprachteile an
+    image_off = (fx_off + (FX_HDR2R if driver else fx_hdr) + 15) & ~15
 
     flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0) | (32 if nres else 0)
     if code_size:

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/cirrus.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  CIRRUS.SYS: keine Cirrus-Karte gefunden\n"
+msgstr "  CIRRUS.SYS: no Cirrus card found\n"
+
+msgid "  CIRRUS.SYS: Cirrus-Karte ohne BitBLT\n"
+msgstr "  CIRRUS.SYS: Cirrus without BitBLT\n"
+
+msgid "  CIRRUS.SYS: kein Platz zum Einblenden des Fensters\n"
+msgstr "  CIRRUS.SYS: no room to map the window\n"
+
+msgid "  Cirrus Logic "
+msgstr "  Cirrus Logic "
+
+msgid "), BitBLT fuer die Oberflaeche\n"
+msgstr "), BitBLT for the GUI\n"
+
+msgid "Cirrus Logic GD54xx"
+msgstr "Cirrus Logic GD54xx"

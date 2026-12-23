@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ncr8xx.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Wechselplatte "
+msgstr ": removable "
+
+msgid ": Festplatte "
+msgstr ": hard disk "
+
+msgid ": MO-Laufwerk "
+msgstr ": MO drive "
+
+msgid ": Gerät "
+msgstr ": unit "
+
+msgid " (kein Medium)"
+msgstr " (no medium)"
+
+msgid " (nicht bereit)"
+msgstr " (not ready)"
+
+msgid " belegt, Abfragebetrieb"
+msgstr " in use, polling mode"
+
+msgid " nicht benutzt (/NOIRQ)"
+msgstr " not used (/NOIRQ)"
+
+msgid " ungültig, Abfragebetrieb"
+msgstr " invalid, polling mode"
+
+msgid "  NCR8XX.SYS: kein NCR 53C8xx gefunden\n"
+msgstr "  NCR8XX.SYS: no NCR 53C8xx found\n"
+
+msgid "  NCR8XX.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  NCR8XX.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  NCR8XX.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  NCR8XX.SYS: ports already used by another driver\n"
+
+msgid "NCR/Symbios 53C8xx (SCSI)"
+msgstr "NCR/Symbios 53C8xx (SCSI)"
+
+msgid ") an "
+msgstr ") at "

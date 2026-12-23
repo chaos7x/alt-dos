@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/e100.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", kein Kabel"
+msgstr ", no cable"
+
+msgid ", 100 Mbit"
+msgstr ", 100 Mbit"
+
+msgid ", 10 Mbit"
+msgstr ", 10 Mbit"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  E100.SYS: keine Intel PRO/100 (8255x) gefunden\n"
+msgstr "  E100.SYS: no Intel PRO/100 (8255x) found\n"
+
+msgid "  E100.SYS: BAR 1 ist kein I/O-Bereich\n"
+msgstr "  E100.SYS: BAR 1 is not an I/O range\n"
+
+msgid "  E100.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  E100.SYS: ports already used by another driver\n"
+
+msgid "  E100.SYS: kein Speicher für die Puffer\n"
+msgstr "  E100.SYS: no memory for the buffers\n"
+
+msgid "  E100.SYS: keine gültige MAC im EEPROM\n"
+msgstr "  E100.SYS: no valid MAC in the EEPROM\n"
+
+msgid "  E100.SYS: Karte nimmt die Einstellungen nicht an\n"
+msgstr "  E100.SYS: card rejects the settings\n"
+
+msgid "  E100.SYS: Karte nimmt die MAC nicht an\n"
+msgstr "  E100.SYS: card rejects the MAC\n"
+
+msgid "  E100.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  E100.SYS: no room for another network card\n"
+
+msgid ") an "
+msgstr ") at "

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/el3.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  3C509.SYS: keine 3Com EtherLink III (3C509) gefunden\n"
+msgstr "  3C509.SYS: no 3Com EtherLink III (3C509) found\n"
+
+msgid "  3C509.SYS: Karte im EISA-Betrieb (3C5X9CFG) - nicht unterstützt\n"
+msgstr "  3C509.SYS: card in EISA mode (3C5X9CFG) - not supported\n"
+
+msgid "  3C509.SYS: Ports der Karte sind belegt (/P:xxx angeben)\n"
+msgstr "  3C509.SYS: the card's ports are in use (use /P:xxx)\n"
+
+msgid "  3C509.SYS: Ports gehören einem anderen Treiber\n"
+msgstr "  3C509.SYS: ports used by another driver\n"
+
+msgid "  3C509.SYS: Karte antwortet an der neuen Basis nicht\n"
+msgstr "  3C509.SYS: no response at the new base address\n"
+
+msgid "  3C509.SYS: kein Platz für eine weitere Netzwerkkarte (oder Kernel ohne Netz)\n"
+msgstr "  3C509.SYS: no room for another network card (or kernel without net)\n"
+
+msgid "belegt"
+msgstr "in use"
+
+msgid "nicht benutzt"
+msgstr "not used"
+
+msgid "nicht gefunden (/I:n)"
+msgstr "not found (/I:n)"
+
+msgid "  3C509 an "
+msgstr "  3C509 at "

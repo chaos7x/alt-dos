@@ -25,6 +25,8 @@ static unsigned lang_get(void)
 {
     char __far *e = current < 0 ? (char __far *)MK_FP(env_sel, 0) :
                     (char __far *)MK_FP(TD_SEL(PR(current)), TD_ENV);
+    if (current < 0 && boot_lang)       /* Treiber beim Start: gilt auch, */
+        return boot_lang;               /* wenn SET LANG= weiter unten steht */
     while (*e) {
         if (e[0] == 'L' && e[1] == 'A' && e[2] == 'N' && e[3] == 'G' &&
             e[4] == '=' && e[5] && e[6])

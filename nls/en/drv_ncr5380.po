@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ncr5380.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Wechselplatte "
+msgstr ": removable "
+
+msgid ": Festplatte "
+msgstr ": hard disk "
+
+msgid ": MO-Laufwerk "
+msgstr ": MO drive "
+
+msgid ": Gerät "
+msgstr ": unit "
+
+msgid " (kein Medium)"
+msgstr " (no medium)"
+
+msgid " (nicht bereit)"
+msgstr " (not ready)"
+
+msgid ", Sektor "
+msgstr ", sector "
+
+msgid "NCR5380.SYS: Blockbetrieb gescheitert, weiter mit PIO\n"
+msgstr "NCR5380.SYS: block mode failed, using PIO\n"
+
+msgid "  NCR 53C400 (Trantor T130B) an Port "
+msgstr "  NCR 53C400 (Trantor T130B) at port "
+
+msgid "h, Blockbetrieb\n"
+msgstr "h, block mode\n"
+
+msgid "NCR5380.SYS: Schreibfehler, SCSI-ID "
+msgstr "NCR5380.SYS: write error, SCSI ID "
+
+msgid "NCR5380.SYS: Lesefehler, SCSI-ID "
+msgstr "NCR5380.SYS: read error, SCSI ID "
+
+msgid "h, Gerät antwortet nicht"
+msgstr "h, device not responding"
+
+msgid "h, Check Condition"
+msgstr "h, Check Condition"
+
+msgid "h, Busfehler"
+msgstr "h, bus error"
+
+msgid ", Versuch "
+msgstr ", try "
+
+msgid "NCR 53C400 (Trantor T130B)"
+msgstr "NCR 53C400 (Trantor T130B)"

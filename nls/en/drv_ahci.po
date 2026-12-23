@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ahci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Wechselplatte "
+msgstr ": removable "
+
+msgid ": Festplatte "
+msgstr ": hard disk "
+
+msgid ": Gerät "
+msgstr ": unit "
+
+msgid " (kein Medium)"
+msgstr " (no medium)"
+
+msgid "  AHCI.SYS: kein AHCI-Controller gefunden\n"
+msgstr "  AHCI.SYS: no AHCI controller found\n"
+
+msgid "  AHCI.SYS: Register nicht erreichbar (BAR 5)\n"
+msgstr "  AHCI.SYS: registers not reachable (BAR 5)\n"
+
+msgid "  AHCI.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  AHCI.SYS: no room to map the registers\n"
+
+msgid " Ports"
+msgstr " Ports"
+
+msgid " belegt, Abfragebetrieb"
+msgstr " in use, polling mode"
+
+msgid " nicht benutzt (/NOIRQ)"
+msgstr " not used (/NOIRQ)"
+
+msgid " ungültig, Abfragebetrieb"
+msgstr " invalid, polling mode"
+
+msgid "  Port "
+msgstr "  Port "
+
+msgid "AHCI (SATA)"
+msgstr "AHCI (SATA)"
+
+msgid ") an "
+msgstr ") at "

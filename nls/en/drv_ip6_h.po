@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# net/ip6.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "IPv6: Adresse schon vergeben: "
+msgstr "IPv6: address already used: "

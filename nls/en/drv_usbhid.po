@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/usbhid.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  USBHID.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  USBHID.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  USBHID.SYS: kein Speicher\n"
+msgstr "  USBHID.SYS: no memory\n"
+
+msgid "  USB-Tastatur und -Maus (USBHID.SYS)\n"
+msgstr "  USB keyboard and mouse (USBHID.SYS)\n"
+
+msgid "USB-Tastatur/-Maus (HID)"
+msgstr "USB keybd./mouse (HID)"

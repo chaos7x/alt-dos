@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# net/tcpip.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  TCPIP.SYS: /IP:a.b.c.d/n erwartet\n"
+msgstr "  TCPIP.SYS: /IP:a.b.c.d/n expected\n"
+
+msgid "  TCPIP.SYS: kein Speicher für den Empfangsring\n"
+msgstr "  TCPIP.SYS: no memory for the receive ring\n"
+
+msgid "  TCP/IP: IPv4 und IPv6, "
+msgstr "  TCP/IP: IPv4 and IPv6, "
+
+msgid "  TCP/IP: IPv4, "
+msgstr "  TCP/IP: IPv4, "
+
+msgid "Adresse "
+msgstr "address "
+
+msgid "Adresse per DHCP"
+msgstr "address via DHCP"
+
+msgid ", Rechner "
+msgstr ", host "
+
+msgid ", Firewall an"
+msgstr ", firewall on"
+
+msgid ", Firewall aus"
+msgstr ", firewall off"
+
+msgid "  TCPIP.SYS: es ist schon ein Netzwerkstapel geladen\n"
+msgstr "  TCPIP.SYS: a network stack is already loaded\n"

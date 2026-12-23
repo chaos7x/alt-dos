@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/viorng.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": kein Speicher\n"
+msgstr ": no memory\n"
+
+msgid "  VIORNG.SYS: kein virtio-rng gefunden\n"
+msgstr "  VIORNG.SYS: no virtio-rng found\n"
+
+msgid "  VIORNG.SYS: Register nicht erreichbar (BAR ueber 4 GB?)\n"
+msgstr "  VIORNG.SYS: registers not reachable (BAR over 4 GB?)\n"
+
+msgid "  VirtIO-Zufall (PCI "
+msgstr "  VirtIO RNG (PCI "
+
+msgid "VirtIO Zufall"
+msgstr "VirtIO RNG"

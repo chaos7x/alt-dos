@@ -88,7 +88,8 @@ auch im Codesegment Texte stehen dürfen.
 | 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | 23.12.2026, QEMU |
 | 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü, Klang- und MCI-Meldungen) | 23.12.2026, QEMU |
 | 5 | Kernel (Startmeldungen, Titel- und Statuszeile, Absturzmeldungen) | 23.12.2026, QEMU |
-| 6 | Treiber und IFS-Module, Texte in CONFIG.SYS/CONFIG.TXT | offen |
+| 6 | Treiber und IFS-Module | 23.12.2026, QEMU und 86Box |
+| – | Erklärungen (REM) in CONFIG.SYS und CONFIG.TXT | offen |
 
 Die Prüfprogramme in `\DEMO` bleiben deutsch. Gebundene Programme zeigen
 unter MS-DOS und in der DOS-Box weiter die deutschen Texte: dort lädt
@@ -156,6 +157,28 @@ greifen dort nicht. Stattdessen:
   „ bei xxxx:xxxx …“), brauchen in der Übersetzung dieselben Stellen; feste
   Längen (`klog(…, 42)`) ebenso.
 - Nicht übersetzt: PROCFS, die Meldungen „NE: …“ des Laders.
+
+## Treiber und IFS-Module (Stufe 6)
+
+- `nls/en/drv_QUELLE.po`, CP437; Texte aus gemeinsamen Headern
+  (`drvlib.h`, `virtio.h` …) stehen nur einmal, alle .po gelten für alle
+  Treiber. `tools/nls.py drv` hängt nach dem Bauen an jede `.SYS`/`.IFS`
+  den Sprachteil an (`FXR_LANG` wie bei Programmen, zusammen 15 KB) und
+  bricht ab, wenn ein Text in keinem Treiber vorkommt, zu lang ist oder
+  zweimal verschieden übersetzt wurde.
+- Der Lader setzt sie ein, bevor der Treiber läuft, auch bei DEVLOAD.
+  Beim Start gilt `boot_lang` – `SET LANG=` darf in der CONFIG.SYS also
+  hinter den `DEVICE=`-Zeilen stehen.
+- Treiber mit dem Bauschalter `EXFAT_RW` und fremde Treiber ohne
+  Sprachteil laufen unverändert.
+- Geprüft: QEMU, 37 Treiber und Module englisch und deutsch geladen
+  (mit Karte RTL8139, UHCI samt Maus, SB16, AHCI, sonst die Meldung
+  „nicht gefunden“); 86Box 386DX/40 mit 4 MB englisch gestartet (AHA-154xC),
+  dazu CIRRUS.SYS und NE2000.SYS. Meldungen für Fehler im Betrieb und
+  die übrigen Karten nicht angesehen.
+- Offen: die REM-Erklärungen in CONFIG.SYS und CONFIG.TXT. Das sind keine
+  Programmtexte, sondern Dateien zum Bearbeiten: SETUP müsste je Sprache
+  eine eigene Fassung mitbringen.
 
 ## Setup-Disketten
 

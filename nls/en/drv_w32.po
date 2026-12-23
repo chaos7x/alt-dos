@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/w32.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  W32.SYS: keine Tseng-Karte gefunden\n"
+msgstr "  W32.SYS: no Tseng card found\n"
+
+msgid "  W32.SYS: ET4000 ohne W32 (kein Beschleuniger)\n"
+msgstr "  W32.SYS: ET4000 w/o W32 (no accelerator)\n"
+
+msgid "  W32.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  W32.SYS: no room to map the registers\n"
+
+msgid "ET4000/W32-Reihe"
+msgstr "ET4000/W32 type"
+
+msgid "  Tseng "
+msgstr "  Tseng "
+
+msgid "), Beschleuniger fuer die Oberflaeche\n"
+msgstr "), accelerator for the GUI\n"
+
+msgid "Tseng ET4000/W32"
+msgstr "Tseng ET4000/W32"

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vioscsi.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Wechselplatte "
+msgstr ": removable "
+
+msgid ": Festplatte "
+msgstr ": hard disk "
+
+msgid ": MO-Laufwerk "
+msgstr ": MO drive "
+
+msgid ": Gerät "
+msgstr ": unit "
+
+msgid " (kein Medium)"
+msgstr " (no medium)"
+
+msgid " (nicht bereit)"
+msgstr " (not ready)"
+
+msgid ": kein Speicher\n"
+msgstr ": no memory\n"
+
+msgid ": Warteschlange zu groß\n"
+msgstr ": queue too large\n"
+
+msgid "Controller "
+msgstr "Controller "
+
+msgid "Ziel "
+msgstr "dest "
+
+msgid " (mehr als 8 Einheiten)"
+msgstr " (more than 8 units)"
+
+msgid "  VirtIO-SCSI (PCI "
+msgstr "  VirtIO-SCSI (PCI "
+
+msgid "  VIOSCSI.SYS: kein VirtIO-SCSI-Controller gefunden\n"
+msgstr "  VIOSCSI.SYS: no VirtIO SCSI controller found\n"
+
+msgid "  VIOSCSI.SYS: keine Platte und kein CD-ROM am Controller\n"
+msgstr "  VIOSCSI.SYS: no disk and no CD-ROM on the controller\n"
+
+msgid "  VIOSCSI.SYS: IRQ belegt, Abfragebetrieb\n"
+msgstr "  VIOSCSI.SYS: IRQ in use, polling mode\n"
+
+msgid "VirtIO-SCSI"
+msgstr "VirtIO-SCSI"

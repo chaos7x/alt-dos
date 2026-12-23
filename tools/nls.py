@@ -6,6 +6,8 @@
                                             (Sprachteil fuer mkfx.py --lang)
     nls.py offen BUILD SPRACHE PROGRAMM...  fehlende Texte als .po ausgeben
     nls.py kernel BUILD SPRACHE,...         BUILD/kernel.bin: Tabelle fuellen
+    nls.py drv BUILD SPRACHE,... DATEI...   Treiber und IFS-Module (FX): Sprachteile
+                                            anhaengen
     nls.py ne BUILD SPRACHE,... NAME        NE-Programm BUILD/NAME.exe (GUI.EXE):
                                             Sprachteile an die Datei haengen
 
@@ -383,6 +385,70 @@ def ne_add(build, langs, name):
     open(f, 'wb').write(d)
 
 
+# ---- Treiber und IFS-Module ------------------------------------------------------
+
+def drivers(build, langs, files):
+    """FXR_LANG an fertige Treiber haengen (Kopf hat Platz fuer res_off, mkfx).
+    Alle drv_*.po gelten fuer alle: Texte aus drvlib.h & Co. nur einmal"""
+    import mkfx
+    bad, lists = [], {f: [] for f in files}
+    data = {f: bytearray(open(f, 'rb').read()) for f in files}
+    for lang in langs:
+        trans, src, hit, size = {}, {}, set(), 0
+        for p in sorted(os.listdir('nls/' + lang)):
+            if p.startswith('drv_'):
+                for a, b in po_read('nls/%s/%s' % (lang, p)).items():
+                    if trans.setdefault(a, b) != b:
+                        bad.append('%s: zwei Uebersetzungen: %s' % (p, po_enc(a)))
+                    if len(b) > len(a):
+                        bad.append('%s: %d statt %d Zeichen: %s' % (p, len(b), len(a), po_enc(a)))
+                    src.setdefault(a, p)
+        order = sorted(trans, key=len, reverse=True)
+        for f, d in data.items():
+            fx = struct.unpack_from('<I', d, 0x3C)[0]
+            sig, _, ioff, isize = struct.unpack_from('<2sHHH', d, fx)
+            if sig != b'CH' or ioff - fx < 22:
+                sys.exit('nls.py: %s: kein FX-Treiber mit Platz fuer res_off' % f)
+            img, used, ent = bytes(d[ioff:ioff + isize]), bytearray(isize), []
+            for a in order:
+                i = img.find(a + b'\0')
+                while i >= 0:
+                    v = img[i - 1] if i else 0
+                    if not any(used[i:i + len(a)]) and (v == 0 or len(a) >= 12 or len(a) >= 6 and not 32 <= v < 127):
+                        used[i:i + len(a) + 1] = b'\1' * (len(a) + 1)
+                        hit.add(a)
+                        if trans[a] != a:
+                            ent.append((i, trans[a] + b'\0'))
+                    i = img.find(a + b'\0', i + 1)
+            if ent:
+                l = b''.join(struct.pack('<HH', a, len(n)) + n for a, n in sorted(ent)) + b'\xff\xff'
+                out = '%s/nls/%s.%s' % (build, os.path.basename(f), lang)
+                open(out, 'wb').write(l)
+                lists[f].append((lang.upper(), out))
+                size += len(l)
+        bad += ['%s: in keinem Treiber: %s' % (src[a], po_enc(a)) for a in order if a not in hit]
+        print('  %s: Treiber und Module, %d Texte, %d Byte' % (lang, len(hit), size))
+        rest = [po_enc(s) for g in ('drivers', 'net', 'ifs') for p in sorted(os.listdir(g))
+                if p[-2:] in ('.c', '.h') for s in lits_of(g + '/' + p)
+                if is_text(s) and s not in trans and not re.search(rb'\b(mov|push|pop|out|in|rep|cli|cld|xchg|abcdef|rr_moved)\b|abcdef|,16mov', s)]
+        if rest:
+            print('  noch deutsch: ' + ', '.join(rest))
+    if bad:
+        sys.exit('nls.py: Treiber\n  ' + '\n  '.join(bad))
+    for f, d in data.items():
+        if not lists[f]:
+            continue
+        fx = struct.unpack_from('<I', d, 0x3C)[0]
+        d += bytes(-len(d) % 16)
+        flags = struct.unpack_from('<H', d, fx + 14)[0]
+        struct.pack_into('<H', d, fx + 14, flags | 0x20)        # FX_FLAG_RES
+        struct.pack_into('<I', d, fx + 18, len(d))
+        d += mkfx.res_part([], lists[f])[0]
+        if len(d) > mkfx.FILE_MAX:
+            sys.exit('nls.py: %s: mit Sprachen %d Byte' % (f, len(d)))
+        open(f, 'wb').write(d)
+
+
 # ---- Kernel --------------------------------------------------------------------
 
 def kernel(build, langs):
@@ -437,6 +503,8 @@ def kernel(build, langs):
 
 
 def main():
+    if len(sys.argv) > 4 and sys.argv[1] == 'drv':
+        return drivers(sys.argv[2], sys.argv[3].split(','), sys.argv[4:])
     if len(sys.argv) == 4 and sys.argv[1] == 'kernel':
         return kernel(sys.argv[2], sys.argv[3].split(','))
     if len(sys.argv) == 5 and sys.argv[1] == 'ne':

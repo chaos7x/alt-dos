@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/dp83815.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  DP83815.SYS: keine NatSemi DP83815/816 gefunden\n"
+msgstr "  DP83815.SYS: no NatSemi DP83815/816 found\n"
+
+msgid "  DP83815.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  DP83815.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  DP83815.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  DP83815.SYS: ports already used by another driver\n"
+
+msgid "  DP83815.SYS: kein Speicher für die Puffer\n"
+msgstr "  DP83815.SYS: no memory for the buffers\n"
+
+msgid "  DP83815.SYS: Karte reagiert nicht auf Reset\n"
+msgstr "  DP83815.SYS: card does not react to reset\n"
+
+msgid "  DP83815.SYS: keine gültige MAC im EEPROM\n"
+msgstr "  DP83815.SYS: no valid MAC in the EEPROM\n"
+
+msgid "  DP83815.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  DP83815.SYS: no room for another network card\n"
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", kein Kabel"
+msgstr ", no cable"
+
+msgid ", 100 Mbit"
+msgstr ", 100 Mbit"
+
+msgid ", 10 Mbit"
+msgstr ", 10 Mbit"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid ") an "
+msgstr ") at "

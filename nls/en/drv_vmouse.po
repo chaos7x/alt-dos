@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vmouse.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VMOUSE.SYS: Anmeldung gescheitert\n"
+msgstr "VMOUSE.SYS: registration failed\n"
+
+msgid "  Maus der DOS-Boxen (INT 33h, PS/2-BIOS)\n"
+msgstr "  DOS box mouse (INT 33h, PS/2 BIOS)\n"

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vems.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VEMS.SYS: Anmeldung beim Kernel gescheitert\n"
+msgstr "VEMS.SYS: kernel registration failed\n"
+
+msgid "  EMS 4.0 der DOS-Boxen (Rahmen 64 KB, bis 32 MB je Box)\n"
+msgstr "  EMS 4.0 of DOS boxes (64 KB frame, up to 32 MB each)\n"

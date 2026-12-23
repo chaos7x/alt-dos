@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/usbd.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", Anschluß "
+msgstr ", port "
+
+msgid "  USB: zu viele Hubs\n"
+msgstr "  USB: too many hubs\n"
+
+msgid "  USB: Hubs zu tief geschachtelt\n"
+msgstr "  USB: hubs nested too deeply\n"
+
+msgid "  USB-Hub mit "
+msgstr "  USB hub: "
+
+msgid " Anschlüssen an "
+msgstr " ports at "
+
+msgid "Massenspeicher"
+msgstr "mass storage"
+
+msgid "Tastatur"
+msgstr "keyboard"
+
+msgid "Maus\000"
+msgstr "mouse"
+
+msgid "Eingabegerät"
+msgstr "input device"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Drucker"
+msgstr "printer"
+
+msgid "  USB: zu viele Geräte\n"
+msgstr "  USB: too many units\n"
+
+msgid "  USB: Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt, "
+msgstr "  USB: full/low speed behind a USB 2.0 hub (split) not supported, "
+
+msgid "Klasse "
+msgstr "class "
+
+msgid " Mbit/s) an "
+msgstr " Mbit/s) at "
+
+msgid "  USB: Gerät meldet sich nicht an, "
+msgstr "  USB: device does not respond, "
+
+msgid "  USB: abgezogen, "
+msgstr "  USB: removed, "
+
+msgid "  USBD.SYS: kein Speicher\n"
+msgstr "  USBD.SYS: no memory\n"
+
+msgid "  USBD.SYS: schon geladen\n"
+msgstr "  USBD.SYS: is loaded\n"
+
+msgid "  USB-Kern (USBD.SYS, USB-DDI 1.0)\n"
+msgstr "  USB core (USBD.SYS, USB DDI 1.0)\n"
+
+msgid "USB-Kern"
+msgstr "USB core"

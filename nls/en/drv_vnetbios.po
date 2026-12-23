@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vnetbios.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VNETBIOS.SYS: Anmeldung beim Kernel gescheitert\n"
+msgstr "VNETBIOS.SYS: kernel registration failed\n"
+
+msgid "NetBIOS der DOS-Boxen"
+msgstr "NetBIOS for DOS boxes"

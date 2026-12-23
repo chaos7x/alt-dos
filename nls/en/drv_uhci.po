@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/uhci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Anschlüsse"
+msgstr " ports"
+
+msgid "  UHCI.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  UHCI.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  UHCI.SYS: kein Speicher\n"
+msgstr "  UHCI.SYS: no memory\n"
+
+msgid "  USB-Host UHCI (PCI "
+msgstr "  USB-Host UHCI (PCI "
+
+msgid " (BIOS-Nachbildung abgeschaltet)"
+msgstr " (BIOS emulation turned off)"
+
+msgid "  UHCI.SYS: kein UHCI-Controller gefunden\n"
+msgstr "  UHCI.SYS: no UHCI controller found\n"
+
+msgid "  UHCI.SYS: IRQ belegt, Abfragebetrieb\n"
+msgstr "  UHCI.SYS: IRQ in use, polling mode\n"
+
+msgid "USB-Host (UHCI)"
+msgstr "USB-Host (UHCI)"
+
+msgid ") an "
+msgstr ") at "

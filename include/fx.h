@@ -10,7 +10,7 @@
  *          der sie unter MS-DOS ausfuehrt
  *   e_lfanew  FX-Kopf (struct fx_header), Signatur "CH"
  *   image_off Programmabbild (Code und Daten, ein Segment, ab Offset 0)
- *   res_off   Ressourcenteil (nur Version 2 mit FX_FLAG_RES, seit 6.6/5.6):
+ *   res_off   Ressourcenteil (nur mit FX_FLAG_RES, seit 6.6/5.6):
  *             hinter dem Abbild, vom Lader nicht gelesen
  *
  * Die Signatur folgt dem Vorbild von MZ (Mark Zbikowski): das Kuerzel des
@@ -70,7 +70,8 @@ struct fx_header {
        initialisierte Daten; Datensegment = Daten + bss_size + stack_size,
        beide Segmente ab Offset 0, entry im Code */
     unsigned short code_size;
-    /* ab Version 2 mit FX_FLAG_RES: Dateioffset des Ressourcenteils (hinter
+    /* mit FX_FLAG_RES (Version 2, seit 6.7 auch Treiber der Version 1 -
+       code_size ist dort 0): Dateioffset des Ressourcenteils (hinter
        dem Abbild, Paragraph); aeltere Dateien haben hier Nullen (Kopf wird
        auf den naechsten Paragraphen aufgefuellt), aeltere Lader lesen es
        nicht */

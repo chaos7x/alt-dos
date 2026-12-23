@@ -379,7 +379,8 @@ int main(int argc, char **argv)
     fx_off = align16(MZ_HDR + stub_len);
     if (bind)
         wr16(stub + 2, fx_off - MZ_HDR);
-    image_off = align16(fx_off + fx_hdr);       /* Paragraph (DOS-Stub)   */
+    /* Paragraph (DOS-Stub); Treiber mit Platz fuer res_off (nls.py drv)  */
+    image_off = align16(fx_off + (driver ? FX_HDR2R : fx_hdr));
     size = image_off + len;
     if (nres) {
         u32 lend = 0;

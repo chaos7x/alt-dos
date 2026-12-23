@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# ifs/iso9660.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  ISO 9660, Joliet, ISO 9660:1999 und Rock Ridge für CD-ROMs, nur lesend\n"
+msgstr "  ISO 9660, Joliet, ISO 9660:1999 and Rock Ridge for CD-ROMs, read-only\n"

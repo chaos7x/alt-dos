@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/pcmcia.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  PCMCIA.SYS: CardBus-Bruecke auf 16-Bit-Altbetrieb (3E0h) gestellt\n"
+msgstr "  PCMCIA.SYS: CardBus bridge set to 16-bit legacy mode (3E0h)\n"
+
+msgid "  PCMCIA.SYS: Sockel "
+msgstr "  PCMCIA.SYS: socket "
+
+msgid "leer"
+msgstr "none"
+
+msgid "Karte meldet sich nicht bereit"
+msgstr "card does not become ready"
+
+msgid "kein lesbares CIS (Speicherkarte?), ausgeschaltet"
+msgstr "no readable CIS (memory card?), turned off"
+
+msgid "Funktion "
+msgstr "function "
+
+msgid "ATA-Karte, aber beide IDE-Kanäle belegt"
+msgstr "ATA card, but both IDE channels used"
+
+msgid "Netzkarte, keine passende Konfiguration oder kein freier Port"
+msgstr "network card, no suitable configuration or no free port"
+
+msgid "Modem/serielle Karte"
+msgstr "modem/serial card"
+
+msgid "Kartenart "
+msgstr "card type "
+
+msgid " wird nicht unterstützt, ausgeschaltet"
+msgstr " is not supported, turned off"
+
+msgid "Karte nach dem Einrichten nicht bereit"
+msgstr "card not ready after setup"
+
+msgid "ATA an "
+msgstr "ATA at "
+
+msgid "Netz an "
+msgstr "net at "
+
+msgid ", Index "
+msgstr ", Index "
+
+msgid "  PCMCIA.SYS: kein 82365SL-kompatibler Controller gefunden\n"
+msgstr "  PCMCIA.SYS: no 82365SL compatible controller found\n"
+
+msgid "  PCMCIA.SYS: kein Platz für das Speicherfenster\n"
+msgstr "  PCMCIA.SYS: no room for the memory window\n"
+
+msgid "  PCMCIA.SYS: Speicher bei "
+msgstr "  PCMCIA.SYS: memory at "
+
+msgid "h belegt, anderes Fenster mit /M:xxxx\n"
+msgstr "h in use, other window with /M:xxxx\n"
+
+msgid "  PCMCIA.SYS (ungetestet): "
+msgstr "  PCMCIA.SYS (untested): "
+
+msgid " Sockel, Kennung "
+msgstr " sockets, ID "
+
+msgid "PCMCIA 82365SL (ungetestet)"
+msgstr "PCMCIA 82365SL (untested)"

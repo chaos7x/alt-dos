@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# ifs/exfat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  exFAT für Plattenpartitionen und USB-Sticks"
+msgstr "  exFAT for disk partitions and USB sticks"
+
+msgid " (nur lesend)"
+msgstr " (read-only)"

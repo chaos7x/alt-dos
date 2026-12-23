@@ -1721,11 +1721,11 @@ void strategy(void)
             st_tab[k].dev = 0xFFFF;
         r->units = IFS_CLASS_DISK;
         r->status = DRV_OK;
-#ifdef EXFAT_RW
-        dputs("  exFAT f\x81r Plattenpartitionen und USB-Sticks\n");
-#else
-        dputs("  exFAT f\x81r Plattenpartitionen und USB-Sticks (nur lesend)\n");
+        dputs("  exFAT f\x81r Plattenpartitionen und USB-Sticks");
+#ifndef EXFAT_RW
+        dputs(" (nur lesend)");
 #endif
+        dputs("\n");
         return;
     }
     request();

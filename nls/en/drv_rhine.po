@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/rhine.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid ", kein Kabel"
+msgstr ", no cable"
+
+msgid ", 100 Mbit"
+msgstr ", 100 Mbit"
+
+msgid ", 10 Mbit"
+msgstr ", 10 Mbit"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid "  RHINE.SYS: keine VIA Rhine gefunden\n"
+msgstr "  RHINE.SYS: no VIA Rhine found\n"
+
+msgid "  RHINE.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  RHINE.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  RHINE.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  RHINE.SYS: ports already used by another driver\n"
+
+msgid "  RHINE.SYS: kein Speicher für die Puffer\n"
+msgstr "  RHINE.SYS: no memory for the buffers\n"
+
+msgid "  RHINE.SYS: Karte reagiert nicht auf Reset\n"
+msgstr "  RHINE.SYS: card does not react to reset\n"
+
+msgid "  RHINE.SYS: keine gültige MAC im EEPROM\n"
+msgstr "  RHINE.SYS: no valid MAC in the EEPROM\n"
+
+msgid "  RHINE.SYS: kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "  RHINE.SYS: no room for another network card\n"
+
+msgid "VIA-Rhine"
+msgstr "VIA-Rhine"
+
+msgid ") an "
+msgstr ") at "
