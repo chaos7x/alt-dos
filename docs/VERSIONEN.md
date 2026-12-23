@@ -50,7 +50,8 @@ verschwand still, wenn ein anderes Programm ein leeres Laufwerk abfragte,
 d242042c LDT-Vorrat für DLLs (PowerPoint, Druckmodul; von Hand übertragen),
 bb7e7e4b SetWindowPos versteckt ohne zu deaktivieren (Access), a476f1d5
 Mauszeiger als CURSORICONINFO (Office-Manager),
-Ausnahme 13 der GUI beim Nachladen eigenen Codes mit 2 MB;
+Ausnahme 13 der GUI beim Nachladen eigenen Codes mit 2 MB,
+e6acb1e0 Tasten in Word nach „Tips und Tricks“;
 dazu Platz für „6.6.1“ in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
