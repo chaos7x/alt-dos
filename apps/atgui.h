@@ -309,6 +309,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define VK_SUBTRACT 0x6D
 #define VK_BACK 0x08
 #define VK_TAB 0x09
+#define VK_SPACE 0x20
 #define VK_RETURN 0x0D
 #define VK_SHIFT 0x10
 #define VK_CONTROL 0x11

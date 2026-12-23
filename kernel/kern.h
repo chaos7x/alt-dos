@@ -456,6 +456,7 @@ void __far vio_setmode(int s, int full, int owner);   /* owner: Task oder -1 */
 void __far vio_task_end(int s, int t);    /* Vollbild des Tasks zuruecknehmen   */
 void __far vio_winexec(int s, int t, int host);     /* 6.6: Sitzung im Fenster */
 int  __far vio_winkey(void);                        /* Alt+Eingabe zustaendig? */
+void __far vio_unwin(void);                         /* Tasten zurueck an die GUI */
 void __far vio_winfull(void);                       /* Alt+Eingabe ausfuehren  */
 unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask);
 void __far vio_setcur(int s, int row, int col);       /* row 0xFF = verbergen */

@@ -27,6 +27,7 @@ static struct fapi_viowin vi;
 static WORD shadow[MAXR * 80];          /* zuletzt gezeichnet              */
 static BYTE rows = 25, full, gfx, alive = 1;
 static BYTE cur_on, cur_r, cur_c, blink, bcnt;
+static BYTE hasfoc;                     /* Fenster hat den Fokus           */
 static BYTE mbtn;                       /* Maustasten im Fenster (MOU_*)   */
 static char args[FAPI_ARGLEN + 2], title[64];
 static HFONT oem;
@@ -263,12 +264,27 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiEndPaint(h, &ps);
         return 0;
     case WM_SETFOCUS:
+        hasfoc = 1;
         VioWin(VW_FOCUS, ses | 0x8000, 0);
         return 0;
     case WM_KILLFOCUS:
+        hasfoc = 0;
         VioWin(VW_FOCUS, ses, 0);
         return 0;
-    case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_CHAR:
+    case WM_SYSCOMMAND: {               /* Systemmenue, Verschieben: die  */
+        long r;                         /* Tasten braucht solange die GUI */
+        if (alive)
+            VioWin(VW_FOCUS, ses, 0);
+        r = GuiDefWindowProc(h, m, wp, lp);
+        if (alive && hasfoc)
+            VioWin(VW_FOCUS, ses | 0x8000, 0);
+        return r;
+    }
+    case WM_SYSKEYDOWN:
+        if (wp == VK_SPACE)             /* Alt+Leertaste: Systemmenue     */
+            break;
+        /* weiter */
+    case WM_KEYDOWN: case WM_CHAR:
         VioWin(VW_FOCUS, ses | 0x8000, 0);  /* Tasten kamen hier an: */
         return 0;                           /* zurueck an die Sitzung */
     case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
