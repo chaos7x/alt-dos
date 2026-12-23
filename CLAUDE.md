@@ -1207,6 +1207,15 @@ stattdessen: `MEM /D` mit der Belegung unter 640 KB (Besitzer, fest oder
 verschiebbar nach den Regeln von `seg_movable`/rbox.c). Noch nicht
 entschieden.
 
+(148) SDK/DDK-Schnittstellen Stufe S1 (main 4a1df493, 23.12.2026):
+`#pragma pack(push, 1)` in den gemeinsamen Headern (`fapi_abi.h`,
+`drv.h`, `ifsmod.h`, `fx.h`, `net.h` …), DevHlp `DH_VERSION` (48,
+Kernel- und Schnittstellenversion; ältere Kernel antworten FFFFh),
+öffentlich/intern (`@INTERN`) und fehlende Namen in `apps/fapi.h`,
+Prüfungen `tools/sdkcheck.py` und `tests/sdk/groessen.c`. Alles
+286-tauglich, Programme bleiben bytegleich; Liste und Größen an die
+Header von 5.x anpassen.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
