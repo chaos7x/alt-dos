@@ -481,24 +481,33 @@ static void sa_drop(unsigned long e, unsigned long lp)
 /* Seiten ab k des Platzes lp frei (k = 0: alles, Platz frei) */
 static void sa_trim(unsigned long lp, unsigned k)
 {
-    unsigned i, s = (unsigned)((lp - SA_LP) >> 4);
+    unsigned i, o, inv = 0, s = (unsigned)((lp - SA_LP) >> 4);
     unsigned long e;
     unsigned short w[8];
     pg_t pt;
     if (!sa_sel || lp < SA_LP || s >= SA_SLOTS)
         return;
-    win_save(w);
-    for (i = k; i < 16; i++) {
-        e = sa_pte(lp + i, &pt);
-        if (!pt)
-            break;
-        if (e) {
-            sa_put(pt, lp + i, 0);
+    /* ein Platz liegt ganz in einer Seitentabelle: Fenster nur einmal
+       setzen (sa_drop darf es verstellen); aus dem TLB muessen nur Seiten,
+       die da waren - ein Win16-Programm gibt beim Ende Hunderte Plaetze
+       frei, die meisten Eintraege sind leer */
+    if ((pt = SA_PT(s >> 6)) != 0) {
+        win_save(w);
+        scratch2_map(PG_LIN(pt), 4095);
+        for (i = k, o = (unsigned)(lp & 0x3FF) + k; i < 16; i++, o++) {
+            e = rd32(SCRATCH2, o);
+            if (!e)
+                continue;
+            wr32(SCRATCH2, o, 0);
+            if (e & PTE_P)
+                inv = 1;
             sa_drop(e, lp + i);
+            scratch2_map(PG_LIN(pt), 4095);
         }
+        if (inv)
+            sa_inv(lp + k, 16 - k);
+        win_restore(w);
     }
-    sa_inv(lp + k, 16 - k);
-    win_restore(w);
     if (!k && (SA_BM(s) & (1 << (s & 7)))) {
         SA_BM(s) &= (unsigned char)~(1 << (s & 7));
         SA_DB(s) &= (unsigned char)~(1 << (s & 7));

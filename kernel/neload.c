@@ -1082,6 +1082,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         LDT(t, i)->access = 0;
         LDT(t, i)->rsv = 0;
     }
+    TLDTLO(t) = 0;
     ne_floor = 2;
     NEX(t)->envsel = NEX(t)->cmdoff = 0;
     r = ne_do(t, drive, path, -1, st);
@@ -1098,6 +1099,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         for (i = 2; i < LDTN(t); i++)           /* Aliase wieder weg      */
             if (LDT(t, i)->rsv & D_ALIAS)
                 LDT(t, i)->access = 0, LDT(t, i)->rsv = 0;
+        TLDTLO(t) = 0;
         for (m = 0; ne_sel && m < NEMOD; m++)   /* dabei geladen, ohne Benutzer */
             if (M(m)->used && !M(m)->refs)
                 mod_free(m);
@@ -1263,6 +1265,7 @@ static void ne_detach(int t)
             LDT(t, i)->access = 0;
             LDT(t, i)->rsv = 0;
         }
+        TLDTLO(t) = 0;
         task[t].nemods &= ~(1u << m);
         mod_drop(m);
     }

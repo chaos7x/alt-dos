@@ -247,6 +247,48 @@ static clus_t next_cluster(int d, clus_t c)
     return valid(&vol[d], val) ? val : FAT_END;
 }
 
+/* n Cluster weiter in der Kette (FAT_END: vorher zu Ende). Bei FAT16/32
+   gleich im geladenen FAT-Sektor, statt je Cluster ueber fat_raw: Excel
+   liest seine 4-MB-Datei Segment fuer Segment, jeder Sprung zurueck lief
+   Hunderte Cluster vor (ein Viertel der Ladezeit auf dem P3B-F). */
+static clus_t chain_run(int d, clus_t c, unsigned n)
+{
+    struct volume *v = &vol[d];
+    while (n) {
+        if (!valid(v, c))
+            return FAT_END;
+        if (!v->fat16) {
+            c = next_cluster(d, c);
+            n--;
+        } else if (IS32(v)) {
+            unsigned long __far *q;
+            unsigned long b = c >> 7;
+            if (fat_load(d, b))
+                return FAT_END;
+            q = (unsigned long __far *)fcache;
+            do {
+                c = q[(unsigned)c & 127] & 0x0FFFFFFFUL;
+                if (!valid(v, c))
+                    return FAT_END;
+            } while (--n && c >> 7 == b);
+        } else {
+            unsigned __far *q;
+            unsigned k = (unsigned)c, top = (unsigned)v->clusters + 1;
+            unsigned char b = (unsigned char)(k >> 8);
+            if (fat_load(d, b))
+                return FAT_END;
+            q = (unsigned __far *)fcache;
+            do {
+                k = q[(unsigned char)k];
+                if (k < 2 || k > top)
+                    return FAT_END;
+            } while (--n && (unsigned char)(k >> 8) == b);
+            c = k;
+        }
+    }
+    return c;
+}
+
 static void fat_set(int d, clus_t c, clus_t val)
 {
     struct volume *v = &vol[d];
@@ -1262,12 +1304,19 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         }
     }
     while (pos - cpos >= csz) {                 /* zum Cluster vorlaufen */
+        unsigned long k = (pos - cpos) >> sh;
+        if (k > 0x4000)
+            k = 0x4000;
+        if (skx_mine(d, f)) {                   /* nur bis zum naechsten */
+            n = (1U << skx_shift) - ((unsigned)(cpos >> sh) & ((1U << skx_shift) - 1));
+            if (k > n)                          /* Merkpunkt             */
+                k = n;
+        }
+        c = chain_run(d, c, (unsigned)k);
         if (!valid(v, c))
             return -1;
-        c = next_cluster(d, c);
-        cpos += csz;
-        if (valid(v, c))
-            skx_note(d, f, c, cpos, sh);
+        cpos += k << sh;
+        skx_note(d, f, c, cpos, sh);
     }
     while (done < len) {
         if (!valid(v, c))

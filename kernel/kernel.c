@@ -594,15 +594,26 @@ static pg_t mem_get(unsigned n)
 int __far kf_ldt_grow(int p);                   /* shrseg.c */
 pg_t __far kf_mem_get(unsigned n);
 /* freier LDT-Eintrag (nicht einer der DLLs, neload.c) oder LDT_NONE;
-   ist die LDT voll, waechst sie */
+   ist die LDT voll, waechst sie. Gesucht wird ab dem Merker TLDTLO (wie
+   ldt_lo auf 5.x): Excel haelt ueber 200 Segmente, jede Anforderung lief
+   alle durch. Freigeben senkt ihn; vergisst es eine Stelle, findet der
+   zweite Durchgang den Eintrag vor dem Wachsen doch noch. */
 #define LDT_NONE 0xFFFFu
 static unsigned ldt_free(int t)
 {
-    unsigned idx = LDT_FIRST_FREE, n;
+    unsigned idx = TLDTLO(t), n;
+    if (idx < LDT_FIRST_FREE)
+        idx = LDT_FIRST_FREE;
     for (;;) {
         for (n = LDTN(t); idx < n; idx++)
-            if (LDT(t, idx)->access == 0 && !NE_SH(idx))
+            if (LDT(t, idx)->access == 0 && !NE_SH(idx)) {
+                TLDTLO(t) = idx;
                 return idx;
+            }
+        if (TLDTLO(t) > LDT_FIRST_FREE) {
+            idx = TLDTLO(t) = LDT_FIRST_FREE;
+            continue;
+        }
         if (kf_ldt_grow(PR(t)))
             return LDT_NONE;
     }
@@ -666,6 +677,8 @@ void ldt_drop(int t, unsigned sel)
         return;
     LDT(t, idx)->access = 0;
     LDT(t, idx)->rsv = 0;
+    if (idx < TLDTLO(t))
+        TLDTLO(t) = idx;
 }
 
 static unsigned seg_free(int t, unsigned sel)
@@ -678,6 +691,8 @@ static unsigned seg_free(int t, unsigned sel)
     d = LDT(t, idx);
     if (d->access == 0)
         return FAPI_ERROR;
+    if (idx < TLDTLO(t))
+        TLDTLO(t) = idx;
     if (d->rsv & D_ALIAS) {
         unsigned long pg = desc_base(d) >> 12;
         d->rsv = 0;
@@ -1512,6 +1527,7 @@ static int load_program(int t, int drive, const char *path)
         LDT(t, n)->access = 0;
         LDT(t, n)->rsv = 0;
     }
+    TLDTLO(t) = 0;
     sa_desc(LDT(t, 0), ld_cu ? ld_cu : u,       /* Programmbereich       */
             (ld_cu ? h.code_size : h.image_size) - 1, ACC_UCODE, 0);
     sa_desc(LDT(t, 1), u, (unsigned)(seg - 1), ACC_UDATA, 0);

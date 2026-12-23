@@ -130,6 +130,7 @@ extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 /* Eintraege der LDT des Prozesses (waechst nach Bedarf, kernel.c ldt_grow);
    freie Plaetze zeigen auf die leere Seite -> 0 */
 #define LDTN(t)     (*(unsigned __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 44))
+#define TLDTLO(t)   (*(unsigned __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 46))  /* darunter kein freier LDT-Eintrag (ldt_free) */
 extern unsigned nldt;
 extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
 #ifndef NLDT

@@ -59,7 +59,7 @@ pg_t (*mem_reclaim)(unsigned pages);
 static pg_t try_alloc(unsigned n, pg_t from, pg_t to)
 {
     pg_t p, start = 0;
-    unsigned run = 0;
+    unsigned run = 0, seen = 0;
 
     for (p = from; p < to; p++) {
         if (((unsigned)p & 7) == 0 && BYTE(p) == 0xFF && p + 8 <= to) {
@@ -71,8 +71,16 @@ static pg_t try_alloc(unsigned n, pg_t from, pg_t to)
             run = 0;
             continue;
         }
-        if (run == 0)
+        if (run == 0) {
             start = p;
+            if (!seen) {                /* bis hierher ist alles belegt: */
+                seen = 1;               /* naechstes Mal nicht noch ein- */
+                if (from == hint)       /* mal durchsuchen               */
+                    hint = p;
+                else if (from == hint_hi)
+                    hint_hi = p;
+            }
+        }
         if (++run == n) {
             for (p = start; p < start + n; p++)
                 BYTE(p) |= (unsigned char)BIT(p);
