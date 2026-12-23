@@ -1190,6 +1190,10 @@ Prüfen: „Gesuchter Artikel“ dreimal rollen und wählen (keine Reste).
 Größe und CRC-32 mitgelieferte), PROGMAN findet alte Verweise auch mit
 Pfad. Nur 5.7, nicht 5.6 (eingefroren).
 
+(145) erledigt 23.12.2026 – mehr als 48 Schriftschnitte (main 0e5d22fe):
+neben Office fehlten die Core Fonts aus `\DOS\FONTS`. `gui/ttf.c`
+`fc_room`: Tabelle wächst bis 240; auch auf 5.6 (Fehlerbehebung). QEMU.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
