@@ -486,6 +486,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Geprüft: QEMU 2 und 4 MB mit 0 bis 24 belegten Blöcken, SEMTEST,
   SHRTEST, NPTEST, IPCTEST; 86Box 386DX/40 4 MB und 386SX/40 2 MB, je
   sieben Programme gleichzeitig.
+  Nachladen eigener Codesegmente bei zwei Threads (23.12.2026): die
+  Oberfläche hat neben der Hauptschleife einen Thread für den Ton. Beim
+  Nachladen war das Segment kurz ein Datensegment, und wer auf `np_busy`
+  gewartet hatte, lud es gleich noch einmal; rief der andere Thread
+  hinein, gab das Ausnahme 13 (Fehlercode 004C) statt #NP, und die
+  Oberfläche endete. Jetzt bleibt das Segment P = 0, bis es fertig ist,
+  geladen wird über einen Alias (`gx_al`), `np_load` prüft nach dem
+  Warten, ob es schon da ist, und `gx_reload` fasst die Dateivariablen
+  des Win16-Laders nicht mehr an. Geprüft: 86Box 386SX/40 2 MB, vorher
+  Ende beim ersten oder zweiten Programm, danach zwölf Starts ohne
+  Fehler. 5.x hat keine Threads und verwirft keinen GUI-Code.
   Fenstertabelle wächst (23.12.2026): bis 6.6 gab es fest 96 Fenster für
   alle Programme zusammen, darüber fehlten einem Programm Knöpfe. `ww`,
   Texte (`ltx_sel`) und Fensterbytes (`wx_sel`) stehen jetzt in drei
