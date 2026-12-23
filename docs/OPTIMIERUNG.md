@@ -104,6 +104,8 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B18 | Breiten der TrueType-Zeichen (`gui/ttf.c` `tt_widths`/`tt_adv`, `tools/mkfonts.py`, `fonts/`) | Fragt ein Programm alle Breiten ab (`GetCharWidth`), musste die Oberfläche jedes der 224 Zeichen hinten und rastern, denn den eigenen Schriften fehlte eine `hdmx`-Tabelle: WRITE stand beim ersten Tastendruck auf dem 286 rund 10 s (Schirm und Drucker mit 300 dpi, 42 Punkte je em). | **Erledigt** (23.12.2026, 6.7): eigene Tabelle `ATwd` in AT Sans/Serif/Mono, nur die Abweichungen vom linearen Wert für 22 Größen (zusammen rund 15 KB, `hdmx` wäre rund 100 KB). 86Box SCAT 286/25: erster Tastendruck in WRITE 10,2 -> 0,5 s. Alle Breiten der 12 Schriften in 8–40 Punkten je em (88.704 Werte) gleich wie vorher, RUNALL 16/256 Farben unverändert. Setup-Diskette 4 hat danach noch 3,5 KB frei. | niedrig | **auf 5.x** |
 | B19 | Schriftsuche beim ersten TrueType-Text (`gui/ttf.c` `tt_scan`, `lst_load`, `tt_idle`) | Das erste Programm mit TrueType-Text wartete auf die Suche: `\DOS\SYSTEM` und `\DOS` Eintrag für Eintrag (ohne Treffer), dann die 12 Dateien in `\DOS\FONTS` öffnen – auf dem 286/25 735 ms von 2.371 ms des ersten WRITE-Starts (Windows 1.386 ms). | **Erledigt** (23.12.2026, 6.7): Ergebnis in `X:\DOS\SYSTEM\FONTS.LST` (Gesichter, Größe und Datum der Dateien, Prüfsumme). Sie gilt, wenn `[fonts]` in WIN.INI und `\DOS\FONTS` unverändert sind; die übrigen Verzeichnisse vergleicht `tt_idle` danach im Leerlauf (neue Schriften gelten sofort, bei Abweichung wird die Liste ungültig). Von Diskette ohne Liste. 86Box, erster WRITE-Start, 256 Farben: SCAT 286/25 2.371 -> 1.730 ms, 386DX/40 4 MB 2.125 -> 1.450 ms. QEMU: Schrift neu/gelöscht in `\DOS\FONTS`, `\DOS\SYSTEM` und WIN.INI, Liste beschädigt – richtig erkannt; RUNALL unverändert. | niedrig | **auf 5.x** |
 | B20 | Zweite Durchsicht von `gui/` nach Profil je Vorgang (`gui/main.c`, `gdi.c`, `gcrt.asm`, `krnl.c`, `ttf.c`, `user.c`, `mmsystem.c`) | Auf dem 286/25 noch langsamer als Windows 3.1: Nachrichtenabfrage, schräge Linien, Neuzeichnen, Rollen, Text, `GlobalAlloc`. | **Erledigt** (23.12.2026, 6.7 und 5.7): kurze Runde der Hauptschleife (im selben 1/100 s nach einer ganzen Runde laufen nur die Programme; Dienst und Kernel erst, wenn ein FX-Kunde gerufen hat); `fline` rechnet Ein- und Austritt am Clipping aus, statt jeden Punkt zu prüfen, und zeichnet mit 16 Farben im Schreibmodus 3; Ränder und Füllungen mit weniger Portzugriffen; runde Formen ohne Clipping am Stück; Textzeilen mit 256 Farben je Lauf; Breiten der TrueType-Zeichen aus einer Tabelle je Schrift; Verschieben gleicher Bitlage in Blöcken zu 32 Zeilen; Zähler für verschiebbare und verwerfbare Blöcke statt Suchlauf in `GlobalAlloc`. 86Box SCAT 286/25, 16 Farben: PeekMessage 1,71 -> 0,39 ms, Linien 10,9 -> 1,5 ms, Ellipse 43 -> 17,5 ms, TrueType-Text 14,1 -> 10,3 ms, Rollen 65 -> 55 ms, CALC 803 -> 557 ms; 256 Farben (W32i): Neuzeichnen 161 -> 100 ms, Rollen 83 -> 35 ms, CALC 1.009 -> 814 ms. 386DX/40, 256 Farben: Neuzeichnen 76 -> 50 ms, TrueType-Text 11,2 -> 5,2 ms, CALC 423 -> 284 ms; P3B-F mit Millennium: CALC 34 -> 25 ms, NOTEPAD 22 -> 20 ms, WRITE 2. Start 66 -> 71 ms (nicht geklärt). Geprüft: Zufallsbilder (Linien, Formen, Text, Rollen, Fenster, Bitmaps) alt gegen neu punktgleich, QEMU mit 4, 8 und 16 Bit je Punkt und 86Box-286 mit 16 und 256 Farben; RUNALL unverändert. Rest: neue TrueType-Größe (Hinting, 1,8x Windows) und WRITE-Start verteilen sich auf viele kleine Stellen. | niedrig–mittel | **auf 5.x** |
+| B21 | Excel 5 auf dem P3B-F gegen Windows 3.11 (`gui/krnl.c`, `user.c`, `gdi.c`) | Excel fragt beim Start 72-mal nach CD-Laufwerken (INT 2Fh 1500h/150Bh), jede Runde sah auch bei A: und B: nach dem Medium; mehrere versteckte ungültige Fenster hielten `pend_any` dauernd gesetzt, damit suchte jede Runde der Hauptschleife alle Fensterplätze ab; beim Rollen zeichnet Excel jede Gitterlinie einzeln, die Liste mit 8 Rechtecken lief voll und wuchs zur halben Tabelle zusammen. | **Erledigt** (23.12.2026, 6.7 und 5.7): Suche nach CDs ab C:, `pend_gen` (versteckte Fenster zählen erst, wenn `win_gen` sich ändert), Liste mit 24 Rechtecken. Werte unter „Messung Excel“. Geprüft: RUNALL unverändert, Zufallsbilder und Excel nach dem Rollen punktgleich (QEMU 8/16 Bit, 86Box P3B-F mit MGA.SYS, 386DX/40 4 MB). | niedrig | **auf 5.x** |
+| B22 | Laden großer Win16-Programme im Kernel (`fat.c` `chain_run`, `kernel.c` `ldt_free`, `mem.c` `try_alloc`, `segpg.c` `sa_trim`) | Rund ein Viertel der Ladezeit von Excel ging in Suchläufe: Clusterkette je Cluster über `fat_raw`, freier LDT-Platz und freie Seite jedes Mal von vorn, TLB-Leeren je Seite ohne Seite. | **Erledigt** (23.12.2026, 6.7): Kette direkt im geladenen FAT-Sektor (FAT16/32), Merker `TLDTLO` im Taskbereich, `try_alloc` rückt den Merker nach, `sa_trim` setzt das Fenster einmal. Geprüft: je 4.000 Lesungen kreuz und quer auf zerstückelten Dateien (FAT12/16/32) mit Inhaltsvergleich, Excel mit 4, 5 und 8 MB (QEMU), 86Box P3B-F und 386DX/40 4 MB. | niedrig | sinngemäß schon da (`fat_walk`, `ldt_lo`, `full_lo`) |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -202,6 +204,36 @@ Stichproben – verworfener Code von PowerPoint aus dem Platten-Cache).
 Die Streuung kommt also aus dem Speicher (A3/A4), die Rechenzeit der
 GUI verteilt sich danach flach (Muster `pat_core`, Füllen `dfill`/
 `rfill`, `clip_window`+`inval_kids` je 1–3 %).
+
+## Messung Excel in 86Box (23.12.2026)
+
+P3B-F (Pentium II/233, Millennium II), Excel 5 aus Office 4.3c mit
+`PRODUKTE.XLS`, je Lauf eine VM allein, Zeit über RDTSC, Median bzw.
+Einzelwert in ms. „vorher“ = main 0cfc1517, „jetzt“ = mit B21 und B22.
+Windows for Workgroups 3.11 mit dem Matrox-Treiber und SMARTDRV.
+
+| Vorgang | 640×480×8 Windows | vorher | jetzt | 1024×768×16 Windows | vorher | jetzt |
+|---|---:|---:|---:|---:|---:|---:|
+| 1. Start | 613 | 1.233 | 473 | 608 | 1.341 | 527 |
+| 2. Start | 428 | 1.129 | 289 | 422 | 1.228 | 353 |
+| Mappe öffnen | 887 | 1.105 | 544 | 899 | 1.238 | 613 |
+| Bild ab | 1,3 | 8,9 | 6,8 | 1,8 | 13,6 | 12,8 |
+| Bild auf | 1,5 | 9,5 | 7,3 | 2,1 | 19,8 | 15,8 |
+| Zahl eingeben | 1,4 | 11,6 | 10,2 | 1,5 | 4,3 | 4,3 |
+| Neu zeichnen | 6,9 | 27,7 | 26,7 | 7,8 | 64,6 | 42,0 |
+
+Starten und Öffnen sind schneller als unter Windows, Zeichnen bleibt
+langsamer (Schattenbild im RAM, bleibt nach Entscheidung des Nutzers).
+Der allererste Excel-Start eines Systems dauert länger (rund 1,2 statt
+0,5 s): Excel trägt sich dabei einmal in die Registry ein (~1.100
+Aufrufe).
+
+Nebenfund bei 4 MB: `np_load` konnte auf sich selbst warten, wenn der
+Kernel das Segment mit `exp_find` verworfen hatte (A3) – die GUI stand
+dann beim Nachladen eines Win16-Segments für immer. `exports` liegt
+seitdem im selben Segment wie der Lader und wird nie verworfen;
+build.sh prüft das. QEMU 4 MB, Excel mit Mappe: vorher 2 von 2 Starts
+hängen, danach 0 von 9; 86Box 386DX/40 4 MB läuft durch.
 
 ## Reihenfolge (Vorschlag)
 

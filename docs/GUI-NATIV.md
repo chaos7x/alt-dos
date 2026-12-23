@@ -1633,7 +1633,8 @@ Karte erledigt die Einheit dasselbe, der Bereich muss dann nicht mehr
   geht es wie ohne Treiber über `gdi_dirty`.
 
 Damit das wirkt, merkt `gdi_dirty` statt eines umfassenden Rechtecks eine
-Liste von bis zu 8 (`drl`, `ndr`, `DR_ALL` = ganzer Bildschirm): ein neues
+Liste von bis zu 24 (`drl`, `ndr`, `DR_ALL` = ganzer Bildschirm; bis
+23.12.2026 8, zu wenig für die Gitterlinien von Excel): ein neues
 Rechteck geht in das, dessen Fläche dabei am wenigsten wächst, sofern
 der Zuwachs höchstens 2048 Punkte beträgt oder die Liste voll ist;
 `dr_blit` kopiert die Liste. Vorher deckte die Vereinigung jedes Mal die
