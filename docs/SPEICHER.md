@@ -508,6 +508,16 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   = ein Segment). `EnumWindows` usw. liegen dafür in user2.c, user_TEXT
   ist voll. Geprüft: QEMU 2/4/16 MB und 86Box 386SX/40 2 MB,
   386DX/40 4 MB mit 255 Fenstern (vorher 95), Win16-Vergleich unverändert.
+  Ebenso die Fensterklassen (23.12.2026, vom Nutzer gemeldet: Word, Excel
+  und PowerPoint zusammen, PowerPoint zeigte nur ein leeres Meldungsfenster,
+  Access „nicht genügend Speicher“): fest 96 Klassen für alle Programme,
+  „Klassentabelle voll“ im GUI.LOG. `cls` beginnt mit `NCLS` 96 und wächst
+  um 32 bis 512 (`cl_grow` in user2.c). Dazu `NMOD` 64 statt 32 (29 belegt)
+  und `MSEGS` 8 statt 4 (256 Menüs, 128 belegt). Bedarf mit Word 6, Excel 5,
+  PowerPoint 4, Access 2 und Office-Manager: 157 Fenster, 128 Menüs, 29
+  Module. Kosten: rund 5 KB (Module), der Rest erst bei Bedarf. Geprüft in
+  QEMU (reine Programmlogik): alle fünf zusammen mit Eingabe in Word, Excel
+  und PowerPoint, Win16-Vergleich bytegleich.
   Win16 nach Wine (07.12.2026, Auftrag des Nutzers: „Das was wine
   unterstützt.“; Stand in `docs/GUI-WIN16.md` „Win16 nach Wine“):
   Ordinalzahlen aus den 16-Bit-Specs von Wine 2002 (`ordinals.txt` mit
