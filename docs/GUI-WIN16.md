@@ -865,7 +865,9 @@ nach der Spezifikation (Apple TrueType Reference, OpenType `glyf`/`cmap`):
 
 - `gui/ttf.c`: sucht beim ersten Gebrauch `*.TTF` in `WINDIR\SYSTEM`,
   `WINDIR` und `X:\DOS\FONTS` (dorthin legt COREFONT die Core Fonts),
-  bis 24 Dateien; Familie aus `name` (ID 1), Stil aus `head.macStyle`,
+  bis 240 Schriftschnitte (bis 23.12.2026 48: mit Office und den Core Fonts
+  fehlten die letzten aus `X:\DOS\FONTS`, z. B. Times New Roman; die Tabelle
+  wächst jetzt in Schritten von 48, `fc_room`); Familie aus `name` (ID 1), Stil aus `head.macStyle`,
   feste Breite aus `post`, Symbol aus `cmap` 3/0. Zu einer LOGFONT
   (Familie, Fett/Kursiv, Höhe – positiv Zellhöhe, negativ Geviert) wählt
   `tt_find` die beste Datei; fehlt der fette Schnitt, wird fett simuliert

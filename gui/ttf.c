@@ -27,7 +27,12 @@ WORD  API GetWindowsDirectory(LPSTR buf, WORD n);
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 
 /* ---- Gesichter ------------------------------------------------------ */
-#define NFACE   48
+/* Die Tabelle waechst mit den Schriften (fc_room). Vorher war bei 48
+   Schluss: mit den Schriften von Office und den Core Fonts fehlten die
+   letzten aus \DOS\FONTS (Times New Roman, Verdana ...). Obergrenze: fc_n,
+   fh_face (0FEh/0FFh besonders) und rfont.face sind Bytes */
+#define NFACE   240
+#define FC_STEP 48
 struct face {
     char  fam[32];              /* Familienname (name-Tabelle ID 1)     */
     char  path[64];
@@ -40,10 +45,37 @@ struct face {
     WORD  upem;                 /* Type 1: 1/FontMatrix                 */
     short ya, yd;               /* Type 1: FontBBox oben, unten         */
 };
-static WORD fc_sel;             /* Segment: struct face[NFACE]          */
+static WORD fc_sel;             /* Segment: struct face[fc_cap]         */
+static WORD fc_cap;
 static BYTE fc_n, fc_done;
 static WORD __far fc_ad[NFACE];  /* winAscent+winDescent bei 1000 ppem, 0 = noch nicht */
 #define FC(i)   ((struct face FAR *)MKFP(fc_sel, (i) * sizeof(struct face)))
+
+/* Tabelle auf n Plaetze zu sz Byte vergroessern (used belegt); 0 = kein
+   Speicher, die alte bleibt */
+static int tab_grow(WORD *sel, WORD *cap, WORD used, WORD n, WORD sz)
+{
+    WORD s;
+    if (n <= *cap)
+        return 1;
+    s = seg_new(n * sz);
+    if (!s)
+        return 0;
+    if (*sel) {
+        if (used)
+            fmemcpy(MKFP(s, 0), MKFP(*sel, 0), used * sz);
+        seg_del(*sel);
+    }
+    *sel = s;
+    *cap = n;
+    return 1;
+}
+/* Platz fuer ein weiteres Gesicht? FC()-Zeiger davor gelten nicht mehr */
+static int fc_room(void)
+{
+    return fc_n < fc_cap ||
+           (fc_n < NFACE && tab_grow(&fc_sel, &fc_cap, fc_n, fc_cap + FC_STEP, sizeof(struct face)));
+}
 
 /* ---- verwirklichte Schriften ---------------------------------------- */
 #define NRF     8               /* PowerPoint 4 nutzt reihum 6-7 Groessen */
@@ -217,7 +249,7 @@ static int add_ttf(LPCSTR path)
 {
     struct face FAR *f;
     WORD i;
-    if (fc_n >= NFACE || fstrlen(path) > 63)
+    if (!fc_room() || fstrlen(path) > 63)
         return -1;
     for (i = 0; i < fc_n; i++)                  /* schon bekannt         */
         if (!fstricmp(FC(i)->path, path))
@@ -348,7 +380,7 @@ static void add_fon(LPCSTR path)
         return;
     }
     fon_cnt = n;
-    for (k = 0; k < n && fc_n < NFACE; k++) {
+    for (k = 0; k < n && fc_room(); k++) {
         struct face FAR *f;
         BYTE st;
         WORD wgt;
@@ -431,7 +463,7 @@ static int add_t1(LPCSTR pfb, LPCSTR pfm)
     struct face FAR *f;
     struct t1info FAR *fi = T1I;
     WORD i;
-    if (fc_n >= NFACE || fstrlen(pfb) > 63)
+    if (!fc_room() || fstrlen(pfb) > 63)
         return -1;
     for (i = 0; i < fc_n; i++)
         if (!fstricmp(FC(i)->path, pfb))
@@ -464,7 +496,7 @@ static void scan_dir(LPCSTR dir)
     for (n = 0; dir[n] && n < 60; n++)
         pat[n] = dir[n];
     pat[n] = 0;
-    for (i = 0; fc_n < NFACE; i++) {
+    for (i = 0; fc_room(); i++) {
         x = fapi_call(FAPI_FINDENTRY, (WORD)&e, i, (WORD)pat);
         if (FAPI_FAILED(x))
             break;
@@ -630,7 +662,7 @@ void tt_scan(void)
     if (fc_done)
         return;
     fc_done = 1;
-    fc_sel = seg_new(NFACE * sizeof(struct face));
+    tab_grow(&fc_sel, &fc_cap, 0, FC_STEP, sizeof(struct face));
     ws = seg_new(W_END);
     if (!fc_sel || !ws)
         return;
@@ -726,7 +758,7 @@ int tt_mkfot(LPCSTR fot, LPCSTR ttf, LPCSTR dir)
     WORD i, n, o, rt, w, upem, asc, desc, avg, mx, wt, h, ln, ne = 0x80;
     BYTE ital, sym, fixed, pf;
     tt_scan();
-    if (!ws || !fc_sel || fc_n >= NFACE)
+    if (!ws || !fc_sel || !fc_room())
         return -1;
     /* TTF lesen: ueber einen freien Gesichtsplatz (f_open) */
     if (dir && dir[0]) {
@@ -917,7 +949,7 @@ static int tt_find1(LPCSTR fam, BYTE style);
    WIN.INI [FontSubstitutes]. Windows liest den Abschnitt auch nur beim
    Start. Gilt, solange keine Schrift dazukommt (fc_n) */
 #define NTFC    8
-static struct { char fam[32]; BYTE style, n; signed char r; } __far tfc[NTFC];
+static struct { char fam[32]; BYTE style, n; short r; } __far tfc[NTFC];
 static BYTE tfc_next;
 static int tt_find2(LPCSTR fam, BYTE style);
 int tt_find(LPCSTR fam, BYTE style)
@@ -935,7 +967,7 @@ int tt_find(LPCSTR fam, BYTE style)
     k = tfc_next++ % NTFC;
     fstrncpy(tfc[k].fam, fam, sizeof(tfc[k].fam));
     tfc[k].style = style;
-    tfc[k].r = (signed char)r;
+    tfc[k].r = (short)r;
     tfc[k].n = (BYTE)(fc_n + 1);
     return r;
 }
