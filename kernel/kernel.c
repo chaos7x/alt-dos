@@ -4223,8 +4223,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].pipe = (unsigned char)(a2 == DRV_OPEN_LOCK);
         if (a2 == DRV_OPEN_LOCK)
             for (d = 0; d < NDRIVE; d++)
-                if (vol_present(d) && vol[d].blk == dev)
+                if (vol_present(d) && vol[d].blk == dev) {
+                    ifs_clean(d);               /* sauber abmelden, bevor
+                                       sich die Partition aendern kann */
                     vol[d].locked = 1;
+                }
         return k + HBASE;
     }
 
@@ -4280,7 +4283,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         struct fapi_fsinfo __far *fi;
         const char *nm;
         int dv;
-        if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || join_hidden(a1) ||
+        k = a1 & QFS_HIDDEN;                    /* auch JOIN             */
+        a1 &= ~QFS_HIDDEN;
+        if (a1 >= NDRIVE || IS_PRE(a1) || !vol_present(a1) || (!k && join_hidden(a1)) ||
             !user_ok(usel, a2, sizeof(*fi), 1))
             return FAPI_ERROR;
         if (a3 == 1 && !user_ok(usel, a2, sizeof(struct fapi_fsinfo2), 1))
@@ -6537,6 +6542,8 @@ static void loop_boot(void)
     }
 }
 
+unsigned __far part_rescan(int dev);    /* blkmnt.c                       */
+
 static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 {
     static unsigned char busy;
@@ -6559,6 +6566,20 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         di->rsv = 0;
         di->drives = drv[d].used ? drv_mask(d) : 0;
         return 0;
+    }
+    if (a1 == DRVL_RESCAN) {            /* Partitionstabelle neu einlesen */
+        if ((d = disk_blk(a2)) < 0)
+            return FAPI_ERROR;
+        if (busy)
+            return FAPI_ERR_INUSE;
+        for (k = 1; k < NFILE; k++)     /* noch gesperrt (DosOpenDisk)?  */
+            if (files[k].refs && files[k].kind == OF_DASD && files[k].pipe &&
+                files[k].f.attr == DASD_DISK && files[k].f.drive == d)
+                return FAPI_ERR_INUSE;
+        busy = 1;
+        i = part_rescan(d);
+        busy = 0;
+        return i;
     }
     if (user_str(usel, a2, dl_buf, FAPI_ARGLEN))
         return FAPI_ERROR;

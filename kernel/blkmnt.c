@@ -8,6 +8,7 @@
  */
 #include "kern.h"
 #include "ifs.h"
+#include "../include/fapi_abi.h"
 #include "k2.h"                         /* KTEXT3, k2.h zuletzt           */
 
 extern signed char subst_drv[NDRIVE];   /* kernel.c                      */
@@ -26,9 +27,25 @@ int next_drive = 2;
    mods_only: nur diese, FAT ist schon eingehaengt (mount_mods) */
 static unsigned char mods_only;
 
+/* Neu einlesen im Betrieb (DRVL_RESCAN): scan_on = nur vergleichen, welche
+   Laufwerke es auf der Platte noch gibt (Bit je Laufwerk in scan_seen) */
+static unsigned char scan_on;
+static unsigned long scan_seen;
+
 static void mount_ent(int dev, unsigned long st, unsigned long sz,
                       unsigned char t, unsigned part)
 {
+    int v;
+    for (v = 2; st && v < NDRIVE; v++)    /* schon eingehaengt?            */
+        if ((vol[v].used || vol[v].present) && vol[v].blk == dev && vol[v].start == st) {
+            if (scan_on && vol[v].psize == sz && vol[v].ptype == t)
+                scan_seen |= 1UL << v;
+            else if (!scan_on)
+                vol[v].part = (unsigned char)part;
+            return;
+        }
+    if (scan_on)
+        return;
     if (IS_FATPART(t)) {
         if (!mods_only)
             mount_one(dev, st, sz, t, part);
@@ -140,6 +157,42 @@ void __far mount_disk(int dev)
     }
 }
 
+
+/* Partitionstabelle der Platte dev im Betrieb neu einlesen (DRVL_RESCAN,
+   CFDISK): Laufwerke, deren Partition nicht mehr (oder anders) in der
+   Tabelle steht, abmelden, neue einhaengen; Unveraendertes behaelt seinen
+   Buchstaben. Wird eines der wegfallenden benutzt, bleibt alles beim
+   Alten. Wechselplatten haengt schon vol_reset beim Schliessen um. */
+unsigned __far kf_drv_busy(int d);      /* kernel.c                       */
+
+unsigned __far part_rescan(int dev)
+{
+    unsigned long m = 0;
+    unsigned r;
+    int v;
+
+    if (blk[dev].bsize != 512 || IS_REM(dev))
+        return 0;
+    if (blk_read(dev, 0))
+        return FAPI_ERROR;
+    scan_seen = 0;
+    scan_on = 1;
+    next_drive = 2;
+    mount_disk(dev);
+    scan_on = 0;
+    for (v = 2; v < NDRIVE; v++)
+        if ((vol[v].used || vol[v].present) && vol[v].blk == dev && !((scan_seen >> v) & 1)) {
+            if ((r = kf_drv_busy(v)) != 0)
+                return r;
+            m |= 1UL << v;
+        }
+    for (v = 2; v < NDRIVE; v++)
+        if ((m >> v) & 1)
+            vol_drop(v);
+    next_drive = 2;                     /* Luecken zuerst                 */
+    mount_disk(dev);
+    return 0;
+}
 
 /* 6.6: nach dem Laden eines IFS-Moduls (IFS= nach DEVICE=, DEVLOAD) die
    Partitionen aller Platten noch einmal den Modulen anbieten */

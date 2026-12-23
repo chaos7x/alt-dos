@@ -224,6 +224,18 @@ struct fapi_rbmem {
                                        Ton offen), FAPI_ERR_DENIED (Start-
                                        laufwerk), FAPI_ERR_NOTREADY (der
                                        Treiber kennt DRV_DEINIT nicht) */
+#define DRVL_RESCAN         4       /* CX = Platte wie bei DosDiskInfo: Partitions-
+                                       tabelle neu einlesen (5.7, CFDISK).
+                                       Unveraenderte Partitionen behalten ihr
+                                       Laufwerk, geloeschte werden abgemeldet,
+                                       neue bekommen die naechsten freien
+                                       Buchstaben -> 0, FAPI_ERR_DENIED (die
+                                       Startpartition ist weg oder anders),
+                                       FAPI_ERR_INUSE (Laufwerk einer weg-
+                                       gefallenen Partition wird benutzt, oder
+                                       Platte gesperrt), beide Male bleibt
+                                       alles beim Alten; FAPI_ERROR (keine
+                                       solche Platte) */
 #define DRVL_IFS            1
 struct fapi_drvinfo {
     char           name[13];        /* "" = Platz frei                  */
@@ -1299,6 +1311,8 @@ struct fapi_fsinfo2 {
     unsigned short spc;             /* Sektoren je Cluster, 0 = kein FAT */
     unsigned long  clusters;        /* Cluster im Datenbereich          */
 };
+#define QFS_HIDDEN          0x100   /* BX | : auch Laufwerke, die JOIN in
+                                       ein Verzeichnis eingehaengt hat - 5.7  */
 #define FSI_REMOVABLE       0x01
 #define FSI_READONLY        0x02
 #define FSI_DIRTY           0x04    /* beim Einhaengen nicht sauber abgemeldet */
