@@ -41,6 +41,9 @@ freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
 CI das Release `v6.6` (neueste, löscht `test-6.6`); `v6.5.1` seitdem mit
 `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ gekennzeichnet.
 Release-Text (Änderungen gegenüber der Vorversion) in `docs/releases/`.
+**6.6.1 in Prüfung** (Entscheidung des Nutzers, 23.12.2026): ein Push auf
+`6.6` baut seitdem nur `test-6.6.1` (Vorabversion), `v6.6` bleibt stehen;
+Freigabe als `v6.6.1` nur auf Wort des Nutzers (`docs/VERSIONEN.md`).
 **`6.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
 dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 6.6.1); alles Neue nur auf `main` für 6.7. Rückport nach 5.x weiter wie
