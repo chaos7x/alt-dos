@@ -745,7 +745,7 @@ unsigned subst_sel;                     /* DMESG-Ring (auch panic.c, procfs.c);
 /* Pfade von SUBST (NDRIVE) und JOIN (NVOL) in einem eigenen Segment, erst
    beim ersten SUBST/JOIN (21.12.2026; vorher 14 KB fest im Segment des
    Protokolls, auch ohne SUBST) */
-static unsigned pt_sel;
+unsigned pt_sel;                        /* auch procfs.c                 */
 #define join_sel pt_sel
 static unsigned pt_get(void)
 {
@@ -790,7 +790,7 @@ static unsigned subst_real(unsigned d)
    keins), Pfad (kanonisch gross, "\\CDROM") im Kernelsegment join_sel.
    Pfade unter dem Verzeichnis gehen an X:, X: selbst ist nicht mehr
    erreichbar. Gegenstueck zu subst_map, laeuft danach. */
-static signed char join_drv[NVOL];
+signed char join_drv[NVOL];             /* auch procfs.c */
 #define JOIN_OFF (NDRIVE * IFS_PATHLEN)        /* in pt_sel hinter SUBST */
 /* Protokoll der Kernelmeldungen (DMESG): Ring im selben Segment hinter
    den Pfaden (kein eigener GDT-Platz), jede Zeile mit [h:mm:ss] */
@@ -2750,8 +2750,11 @@ static void sched_in(int keep)
             tk = &task[t];
             run_pref = -1;
             tk->seen = now;
-            if (t != current)
+            if (t != current) {
+                if (kst_sel)            /* PROCFS: STAT                  */
+                    ((struct kst __far *)MK_FP(kst_sel, 0))->ctxt++;
                 switch_to(t);
+            }
             /* hier laeuft der gewaehlte Task weiter */
             tk = &task[current];
             if (tk->want_lock) {
@@ -5560,7 +5563,10 @@ static unsigned char xg_slot(int d, unsigned g)  /* -> blk[].grp */
 
 static void drv_request(int d, struct drv_req *r)  /* Sperre wird gehalten */
 {
+    unsigned long t0 = get_ticks();
     drv_call(DRVC_SEL(d), DRVD_SEL(d), drv[d].entry, (unsigned)r);
+    if (kst_sel)                        /* PROCFS: DISKSTATS             */
+        pf_disk(d, r, t0);
 }
 
 /* ufs.c (Netzlaufwerk): auf die Antwort des Dienstes warten - wie im

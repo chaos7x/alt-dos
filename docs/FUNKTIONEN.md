@@ -1424,7 +1424,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   beim Neustart löscht, über die vorbereitete Datei `PANIC.DAT`, die
   direkt über den Plattentreiber beschrieben wird – wie das Absturzabbild
   von NT)
-- PROCFS-Laufwerk ( 23.11.2026, Vorbild `/proc` von Linux): der
+- PROCFS-Laufwerk (23.11.2026, Vorbild `/proc` von Linux): der
   Zustand des Kernels als Textdateien, nur lesend, jede Datei beim
   Öffnen frisch erzeugt – `VERSION`, `UPTIME`, `MEMINFO` (seit 16.12.2026
   mit Zählern der Auslagerung: Seiten und Plattenaufträge hinaus/zurück,
@@ -1435,7 +1435,26 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   `BLKDEV`, `DRIVES`, `FILES` (Dateitabelle), `BOXES` (virtueller PIC,
   Takt, DPMI, XMS je DOS-Box), `DMESG`. Gedacht für Fehlersuche und
   Stapeldateien (`TYPE P:LOCKS` aus einer zweiten Sitzung, wenn etwas
-  hängt; `COPY P:*.* A:\` für eine Fehlermeldung). Ab Werk aus,
+  hängt; `COPY P:*.* A:\` für eine Fehlermeldung). Seit 23.12.2026 (6.7)
+  nach dem Aufbau von Linux ausgebaut (Namen und Gliederung, eigener Code):
+  - Rechner: `CPUINFO`, `INTERRUPTS` (Zähler je IRQ und Treiber), `IOPORTS`
+    (Ports aus den I/O-Rechten der Treiber), `DMA`, `IOMEM` (BIOS-Speicher-
+    karte, Kernelteile, Treiber mit Adresse), `FILESYSTEMS`, `MOUNTS`,
+    `MODULES` (DLLs mit Verweisen und Segmenten)
+  - Last: `LOADAVG` (1/5/15 Minuten, laufende/alle Tasks, letzte Nummer),
+    `STAT` (Takte zu 1/100 s in der Reihenfolge von Linux: Programme, 0,
+    Kernel, Leerlauf, …, DOS-Boxen als letzte Zahl; Interrupts, Task-
+    wechsel), `VMSTAT` (Seiten, Auslagerung, Cache-Treffer), `SWAPS`,
+    `DISKSTATS` (Aufträge, Sektoren und Zeit je Laufwerk)
+  - je Prozess ein Verzeichnis mit seiner Nummer, dazu `SELF` für den
+    Aufrufer: `STATUS`, `CMDLINE`, `ENVIRON`, `CWD`, `FD` (offene Handles),
+    `MAPS` (Segmente mit Selektor, Größe, Rechten, Seiten im RAM und
+    ausgelagert, bei DLLs Name und Segmentnummer – damit findet man zu
+    CS:IP einer Schutzverletzung die Stelle)
+  - Netz: `NET\DEV`, `NET\TCP`, `NET\UDP`, `NET\ARP` (leer ohne TCPIP.SYS)
+
+  Die Dateigröße steht wie bei Linux mit 0 im Verzeichnis. Programme der
+  DOS-Box erreichen lange Namen gekürzt (`INTERRUP`, `DISKSTAT`). Ab Werk aus,
   eingeschaltet mit `SET PROCFS=P:` (beliebiger Buchstabe) in der CONFIG.SYS;
   `SET PROCFS=C:\PROC` (12.12.2026) hängt es ohne Laufwerksbuchstaben als
   Verzeichnis ein (wie JOIN, das Verzeichnis legt der Start leer und mit

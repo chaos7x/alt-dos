@@ -136,6 +136,27 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Laufwerk). Erstes Codesegment 65.452, DGROUP 63.152. Geprüft QEMU
   (alle Dateien, DIR/TYPE/COPY/FIND, aus der Box, Schreiben abgewiesen)
   und 86Box 386DX/40.
+  Ausbau nach Linux (Wunsch des Nutzers, 23.12.2026, 6.7; Dateien in
+  `docs/FUNKTIONEN.md`): kein 24-KB-Puffer mehr. Die Funktionen `g_*`
+  schreiben den ganzen Text, `ch()` behält davon nur das Fenster von
+  3,5 KB ab der Leseposition (`K->win`), `full()` bricht lange Listen
+  dahinter ab; DMESG kommt direkt aus dem Ring. Puffer und Zähler liegen
+  zusammen in einer Seite (`struct kst` in kern.h, Selektor `kst_sel`,
+  angelegt von `procfs_boot`). Gezählt wird nur bei `kst_sel` != 0:
+  IRQs in start.asm (`ICNT`), Takte in `stat_tick` (KTEXT5, Ring 3,
+  Kernel, Leerlauf über `idle_ip`, Box), Taskwechsel in `sched_in`,
+  Plattenaufträge in `drv_request` (`pf_disk`), alle 500 Takte
+  `pf_load_` (Last wie Linux, Festkomma mit 11 Bit, ohne
+  32-Bit-Multiplikation). Ohne PROCFS bleibt davon je ein Vergleich, PTEXT
+  wird wie bisher frei. RAM mit PROCFS: ~18 KB Code + 4 KB statt vorher
+  7 + 24 KB. Verzeichnisse als Knoten (`find`: `N_ROOT`, `N_PID`,
+  `N_NET`), Größe 0 wie Linux. Lehren: `static const char KS a[], b[]` –
+  `__based` gilt nur für den ersten Namen; `__based`-Zeiger als Parameter
+  oder in `?:` lesen aus DS, daher `CSP(x)`; neue Texte über `W(i)`, weil
+  DGROUP 61.440 Byte nicht überschreiten darf. Geprüft QEMU (2–16 MB, IDE,
+  RTL8139 mit WGET, DOS-Box, GUI mit Auslagerung, Last mit BUSY, EDIT,
+  LESS, `C:\PROC`, ohne PROCFS) und 86Box (386DX/40 4 MB mit AHA-154xC,
+  P3B-F).
   Ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
   knapp): `SET PROCFS=C:\PROC` legt PROCFS auf den verdeckten Platz
   `VOL_HID` hinter Z: (ifs.h: `NVOL` = `NDRIVE` + 1; `vol[]`,

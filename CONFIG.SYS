@@ -48,7 +48,7 @@ REM nur bestimmte mit AUTOCHECK=CD, keine mit AUTOCHECK= (leer)
 REM AUTOCHECK=CD
 REM Zustand des Kernels als Textdateien (wie /proc), ab Werk aus;
 REM SET PROCFS=X: legt es auf Laufwerk X:, SET PROCFS=C:\PROC ohne
-REM Buchstaben als Verzeichnis (wie JOIN, legt es leer an)
+REM Buchstaben als Verzeichnis (wie JOIN, legt es leer an); kostet 22 KB
 REM SET PROCFS=P:
 REM Partition nach Bezeichnung (oder Seriennummer XXXX-XXXX) ohne eigenen
 REM Buchstaben als Verzeichnis einhaengen (wie /home, bis zu drei Zeilen;

@@ -272,6 +272,27 @@ int __far sa_is(const struct desc __far *d)
     return d->access && b >= 0x40 && b < 0x80;
 }
 
+/* PROCFS: wie viele der n Seiten ab lp im Speicher (*in) bzw. in der
+   Auslagerungsdatei (*out) stehen; der Rest kommt beim ersten Zugriff */
+void __far sa_pfs(unsigned long lp, unsigned n, unsigned *in, unsigned *out)
+{
+    unsigned short w[8];
+    unsigned long e;
+    pg_t pt;
+    *in = *out = 0;
+    if (!sa_sel)
+        return;
+    win_save(w);
+    while (n--) {
+        e = sa_pte(lp++, &pt);
+        if (e & PTE_P)
+            ++*in;
+        else if (e & PTE_SWP)
+            ++*out;
+    }
+    win_restore(w);
+}
+
 /* lineare Seite des Platzes aus einem Deskriptor des Programmbereichs */
 unsigned long __far sa_lp(const struct desc __far *d)
 {

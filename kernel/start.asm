@@ -76,7 +76,7 @@ extern fpu_emu_
 extern _gdtr, _idtr
 extern v86_exc_, k3_tick_, _fault_vm, k3_trap_, swap_pf_
 extern _kpit_div, _kpit_acc
-extern _prof_sel, _prof_i
+extern _prof_sel, _prof_i, _kst_sel, pf_load_
 
 ; ---------------------------------------------------------------------------
 segment _TEXT
@@ -807,6 +807,13 @@ irq0:
         dec     byte [kpend]
 .tick:  add     word [_ticks], 1
         adc     word [_ticks+2], 0
+        cmp     word [_kst_sel], 0          ; PROCFS: Rechenzeit und Last
+        je      .nst
+        push    bp
+        mov     bp, sp                      ; Rahmen wie bei prof_tick
+        call    KCODE5:stat_tick
+        pop     bp
+.nst:
         cmp     word [_reboot_count], 0     ; Strg+Alt+Entf angefordert und
         je      .norb                       ; niemand gibt ab: nach 5 s
         dec     word [_reboot_count]        ; trotzdem neu starten
@@ -870,6 +877,21 @@ irq0:
         pop     ax
         iretd
 
+; PROCFS INTERRUPTS: IRQ zaehlen (kern.h struct kst: irq[] vorn), nur
+; mit PROCFS=. BX = IRQ * 4, DS = KDATA
+icnt:   push    es
+        mov     es, [_kst_sel]
+        inc     dword [es:bx]
+        pop     es
+        ret
+%macro ICNT 1
+        cmp     word [_kst_sel], 0
+        je      %%n
+        mov     bx, %1 * 4
+        call    icnt
+%%n:
+%endmacro
+
 ; IRQ 6: Diskettencontroller fertig - Flag setzen, wartenden Task wecken
 irq6:
         pushad
@@ -879,6 +901,7 @@ irq6:
         mov     ds, ax
         mov     es, ax
         mov     byte [_fdc_irq], 1
+        ICNT    6
         call    fdc_isr_
         mov     al, 0x20
         out     0x20, al
@@ -930,7 +953,8 @@ irq1:
         in      al, 0x64                ; Byte von der Maus (AUX)?
         test    al, 0x20                ; dann gehoert es IRQ 12
         jnz     .aux
-.key:   in      al, 0x60
+.key:   ICNT    1
+        in      al, 0x60
         xor     ah, ah
         push    ax
         ENTMIX                          ; (Scancode und Zeitpunkt)
@@ -997,7 +1021,12 @@ irq_common:                             ; PUSHAD liegt schon (irqN)
         mov     ds, bx
         mov     es, bx
         ENTMIX
+        cmp     word [_kst_sel], 0
+        je      .nct
         mov     bx, ax
+        shl     bx, 2
+        call    icnt
+.nct:   mov     bx, ax
         add     bx, bx
         cmp     word [_irq_hcs+bx], 0
         je      .eoi                    ; niemand zustaendig
@@ -1297,7 +1326,8 @@ global idle_wait_
 idle_wait_:
         sti
         hlt
-        ret
+idle_ip:                                ; hierher kehrt der Interrupt zurueck,
+        ret                             ; der den Leerlauf beendet (stat_tick)
 
 ; void zero_seg(unsigned sel, unsigned words)
 global zero_seg_
@@ -1948,6 +1978,44 @@ kstack_top:
 
 segment _BSSEND
 bss_end:
+
+; PROCFS STAT/LOADAVG (irq0, je Kerneltakt; BP = Rahmen wie prof_tick,
+; Flags bei +14): wessen Takt war das? kern.h struct kst: cpu[] bei 64
+; (Programme, Kernel, Leerlauf, Boxen), lcnt bei 80
+segment KTEXT5
+stat_tick:
+        push    es
+        push    bx
+        mov     es, [_kst_sel]
+        mov     bx, 64 + 12
+        test    byte [bp+16], 2         ; VM: DOS-Box
+        jnz     .z
+        mov     bx, 64
+        test    byte [bp+10], 3         ; Ring 3
+        jnz     .z
+        mov     bx, 64 + 4
+        cmp     word [bp+10], KCODE     ; HLT in idle_wait?
+        jne     .z
+        cmp     word [bp+6], idle_ip wrt CGROUP
+        jne     .z
+        mov     bx, 64 + 8
+.z:     inc     dword [es:bx]
+        dec     word [es:80]
+        jnz     .r
+        mov     word [es:80], 500       ; alle 5 s wie Linux
+        pushad
+        push    fs
+        push    gs
+        mov     ax, ds
+        mov     es, ax
+        cld
+        call    KCODEI:pf_load_
+        pop     gs
+        pop     fs
+        popad
+.r:     pop     bx
+        pop     es
+        retf
 
 ; Stichprobe fuer SET PROFILE= (irq0, BP = Rahmen: CS bei +10, IP bei +6),
 ; 16380 Eintraege im Ring prof_sel; AX darf irq0 hier verlieren

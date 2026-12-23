@@ -392,6 +392,34 @@ static void mod_free(int m)
     p->used = 0;
 }
 
+/* PROCFS: DLL auf Platz m -> 1 belegt, 0 frei, -1 Ende */
+int __far ne_pfs(unsigned m, const char __far **path, unsigned *refs, unsigned *nseg)
+{
+    if (!ne_sel || m >= NEMOD)
+        return -1;
+    if (!M(m)->used)
+        return 0;
+    *path = M(m)->path;
+    *refs = M(m)->refs;
+    *nseg = M(m)->nseg;
+    return 1;
+}
+
+/* PROCFS: LDT-Eintrag idx gehoert zu Segment *seg (ab 1) einer DLL -> 1 */
+int __far ne_pfseg(unsigned idx, const char __far **name, unsigned *seg)
+{
+    unsigned m, k;
+    if (ne_sel && NE_SH(idx))
+        for (m = 0; m < NEMOD; m++)
+            for (k = 0; M(m)->used && k < M(m)->nseg; k++)
+                if (M(m)->seg[k].idx == idx) {
+                    *name = M(m)->name;
+                    *seg = k + 1;
+                    return 1;
+                }
+    return 0;
+}
+
 /* MEM: Seiten aller geladenen DLLs (in image_units enthalten) */
 unsigned long __far ne_pages(void)
 {

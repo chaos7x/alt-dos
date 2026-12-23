@@ -259,6 +259,28 @@ unsigned kseg_alloc(unsigned long bytes);
 void reboot_request(void);          /* Strg+Alt+Entf: erst Daten sichern   */
 extern volatile unsigned reboot_count;
 /* k2misc.c (KTEXT2) */
+/* Zaehler und Textfenster von PROCFS (procfs.c): eine Seite, nur mit
+   PROCFS= angelegt; kst_sel = 0 -> niemand zaehlt. start.asm (stat_tick,
+   icnt) kennt die Abstaende von irq, cpu und lcnt */
+struct kdisk { unsigned long rd, rdsec, wr, wrsec, ticks; };
+#define KST_BUF     3584
+struct kst {
+    unsigned long irq[16];              /* 0: Interrupts je IRQ (0 fehlt)  */
+    unsigned long cpu[4];               /* 64: Takte: Programme, Kernel,
+                                           Leerlauf, DOS-Boxen            */
+    unsigned      lcnt;                 /* 80: Takte bis zum Lastwert      */
+    unsigned      rsv;
+    unsigned long load[3];              /* Last * 2048 (1, 5, 15 Minuten)  */
+    unsigned long ctxt;                 /* Taskwechsel                     */
+    struct kdisk  disk[16];             /* je Blockgeraet (NBLK)           */
+    unsigned long win, pos;             /* Fenster ab, Schreibstelle       */
+    unsigned long ser, own;             /* Oeffnungen; wem das Fenster gehoert */
+    unsigned      count;                /* 1 = Laenge gefragt (OPEN)       */
+    char          buf[KST_BUF];
+};
+extern unsigned kst_sel;
+struct drv_req;
+void __far pf_disk(int d, struct drv_req *r, unsigned long t0);
 int __far procfs_boot(char *path, unsigned max);  /* procfs.c: P: oder C:\\PROC */
 unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format */
 int __far rtc_set(unsigned date, unsigned time);    /* 0 = ok              */
