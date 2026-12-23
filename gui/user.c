@@ -3399,16 +3399,25 @@ void user_mod_free(WORD hinst)
             cl[i].used = 0;
 }
 
+static short find_class(LPCSTR nm, WORD hinst);
+/* wie Windows: nur eine Klasse des eigenen Moduls (bei Programmen der
+   Oberflaeche: der eigenen Instanz) und nur, wenn es kein Fenster davon
+   mehr gibt - vorher verlor auch ein anderes Programm mit gleichnamiger
+   Klasse die seine */
 BOOL API UnregisterClass(LPCSTR nm, WORD hinst)
 {
-    short i;
-    (void)hinst;
-    for (i = 0; i < NCLS; i++)
-        if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm)) {
-            cl[i].used = 0;
-            return 1;
-        }
-    return 0;
+    short i, k;
+    if (cur_task >= 0 && (!hinst || mod_of_inst(hinst) < 0 && !px_is_inst(hinst)))
+        hinst = wt[cur_task].hinst;
+    i = find_class(nm, hinst);
+    if (i < 0 || cl[i].internal || cl[i].hinst != hinst &&
+        (px_is_inst(hinst) || !same_mod(cl[i].hinst, hinst)))
+        return 0;
+    for (k = 0; k < NWND; k++)
+        if (ww[k].used && ww[k].cls == i + 1)
+            return 0;
+    cl[i].used = 0;
+    return 1;
 }
 
 static short find_class(LPCSTR nm, WORD hinst)

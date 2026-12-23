@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * atguiint.h - Innenleben von atgui.c fuer weitere Teile der Kunden-
+ * bibliothek (guiclip.c). Nicht fuer Programme: die nehmen atgui.h.
+ *
+ * Ein Aufruf: CALL(Name), je Argument gw/gl/gfdat/gbuf in der Reihenfolge
+ * des Prototyps, dann RW() bzw. gcall(). Ergebnisse aus gbuf(n) stehen
+ * danach bei FP(Offset), bis zum naechsten Aufruf.
+ */
+#ifndef ATGUIINT_H
+#define ATGUIINT_H
+
+/* Namen mit Praefix nach aussen, damit sie keinem Programm im Weg sind */
+#define slen  guii_slen
+#define gb    guii_gb
+#define gw    guii_gw
+#define gbuf  guii_gbuf
+#define gfdat guii_gfdat
+#define gcall guii_gcall
+
+extern WORD guii_csel;                          /* gemeinsames Segment    */
+WORD  slen(const char __far *s);
+void  gb(WORD fn, WORD nw, BYTE batch);         /* Rahmen beginnen        */
+void  gw(WORD v);                               /* ein Wort               */
+WORD  gbuf(WORD n);                             /* Platz fuer Ergebnisse  */
+WORD  gfdat(const void __far *p, WORD n);       /* Daten mitnehmen        */
+DWORD gcall(void);                              /* schicken, Ergebnis     */
+
+#define FP(o)     ((BYTE __far *)(((DWORD)guii_csel << 16) | (WORD)(o)))
+#define CALL(n)   gb(GA_##n, GA_NW_##n, 0)
+#define RW()      ((WORD)gcall())
+
+#endif

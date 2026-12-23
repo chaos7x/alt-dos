@@ -358,12 +358,13 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media schoner ctlsys"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media schoner ctlsys cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
+wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
 wcc $CFLAGS -fo=$B/tz.o apps/tz.c
@@ -419,6 +420,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
+    [ $t = cliptest ] && U="$U file $B/guiclip.o"       # Zwischenablage (docs/SDK-DDK.md)
     [ $t = nbftest ] && U="$U file $B/nbapi.o"         # NetBios* (docs/NETBIOS-BOX.md)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     X=""; [ $t = uexfat ] && X="$XFRW"
@@ -676,6 +678,13 @@ python3 tools/w16imp.py $B/nbw16.o $B/w16crt.o > $B/nbw16.lnk
 wlink option quiet format windows name $B/nbw16.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/nbw16.o @$B/nbw16.lnk
+# Win16-Gegenstelle zu CLIPTEST (nur Platte, docs/SDK-DDK.md)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/clipw16.o gui/demo/clipw16.c
+python3 tools/w16imp.py $B/clipw16.o $B/w16crt.o > $B/clipw16.lnk
+wlink option quiet format windows name $B/clipw16.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/clipw16.o @$B/clipw16.lnk
 # Win16-Zubehoer aus osFree (osfree/README.md: Kartei, Reversi,
 # Minesweeper, Paintbrush; BSD-3-Clause bzw. LGPL-2.1+), ohne die
 # Watcom-Bibliotheken: osfree/w16libc.c + w16math.asm (eigener Code)
@@ -1071,7 +1080,7 @@ TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
-TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
+TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
 mdir -a c: | sed 's/^/  /'

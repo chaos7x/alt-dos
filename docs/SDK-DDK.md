@@ -3,8 +3,8 @@
 
 Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
-(Freigabe von 6.6 erfolgt) ist S1 erledigt, S2 bis auf Punkt 7: die Punkte 1 bis 6 und 9 der
-Aufräumliste sind auf `main` umgesetzt, das Paket selbst gibt es noch
+(Freigabe von 6.6 erfolgt) sind S1 und S2 erledigt: die ganze
+Aufräumliste ist auf `main` umgesetzt, das Paket selbst gibt es noch
 nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 
 ## Kurzfassung
@@ -18,7 +18,7 @@ nicht. Bestand und Probe unten beschreiben den Stand vom 22.12.2026.
 - Die größte Lücke ist die **Doku**: alle 117 FAPI-Aufrufe stehen in
   einer Tabelle, aber ohne Fehlerwerte und Beispiele. Von den 172
   Funktionen der GUI-Bibliothek nennt die Doku 21.
-- Vor der 6.7 sind neun Stellen aufzuräumen, sieben davon sind erledigt (Abschnitt „Aufräumen vor
+- Vor der 6.7 waren neun Stellen aufzuräumen, alle sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
 - Ein eigenes SDK für Win16, OS/2 1.x oder DOS braucht es nicht.
@@ -53,7 +53,7 @@ darf sich ändern.
 | OS/2-Signaturen | `apps/fapios2.h` | vorhanden |
 | Startcode | `apps/crt0.asm` | vorhanden |
 | Hilfsfunktionen | `apps/util.c`, `util.h` | vorhanden, Namen ohne Präfix |
-| Oberfläche | `apps/atgui.h`, `atgui.c`, `gui/native.txt` | 172 Funktionen, Zwischenablage fehlt |
+| Oberfläche | `apps/atgui.h`, `atgui.c`, `gui/native.txt` | 172 Funktionen, Zwischenablage fehlt (seit 23.12.2026 189, mit `guiclip.c`) |
 | Dateiformat | `include/fx.h`, `tools/mkfx.py`, `tools/stub.asm` | vorhanden, braucht Python |
 | Beispiele | `apps/task_a.c`, `task_gtest.c` u. a. | vorhanden, nur über `build.sh` zu bauen |
 
@@ -155,9 +155,13 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
    `tests/sdk/libtest.c`, wird bei jedem Bau übersetzt; in QEMU gelaufen
    (über 5.000 zufällige Rechnungen und alle Grenzwerte, OS/2-Aufrufe,
    Strg+C): 0 Fehler.
-7. **Oberfläche ergänzen.** Zwischenablage (`OpenClipboard` bis
-   `GetClipboardData`) und `UnregisterClass` haben in `atgui.h` keine
-   Entsprechung.
+7. **Oberfläche ergänzen – erledigt (23.12.2026).** Zwischenablage
+   (16 Aufrufe `Gui…Clipboard…`, eigener Teil `apps/guiclip.c`, damit
+   ihn nur Programme tragen, die ihn brauchen) und
+   `GuiUnregisterClass`. Daten werden kopiert statt als Griff übergeben,
+   auch über 64 KB; Text gibt es immer als ANSI und OEM. Beschreibung in
+   `docs/GUI-NATIV.md` „Zwischenablage“, Beispiel und Prüfprogramm
+   `apps/task_cliptest.c`.
 8. **Lücken im DDK – erledigt (23.12.2026).** `DH_COMREG` (seriell) ist
    mit einem ersten Abnehmer umgesetzt (Entscheidung des Nutzers:
    USB-seriell, `USBSER.SYS`), `DRV_VERSION` dafür 0101h; Box-Module
@@ -181,7 +185,7 @@ ATSDK\
   LIESMICH.TXT     erstes Programm in fünf Schritten
   BIN\             MKFX, Stub
   H\               fapi_abi.h, fapi.h, fapios2.h, atgui.h, fx.h, fapiver.h
-  LIB\             CRT0.OBJ, FAPI.LIB, UTIL.LIB, ATGUI.LIB
+  LIB\             CRT0.OBJ, FAPI.LIB, UTIL.LIB, ATGUI.LIB (mit guiclip)
   SRC\             Quellen der Bibliotheken
   BEISPIEL\        je ein Ordner mit MAKEFILE (wmake)
   DDK\H\           drv.h, drvlib.h, net.h, pdi.h, ifsmod.h, usbddi.h, vdd.h …

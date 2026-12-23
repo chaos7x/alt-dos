@@ -213,6 +213,23 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define WM_COPY 0x0301
 #define WM_PASTE 0x0302
 #define WM_CLEAR 0x0303
+/* Zwischenablage (guiclip.c) */
+#define WM_RENDERFORMAT 0x0305          /* wp = Format: jetzt liefern     */
+#define WM_RENDERALLFORMATS 0x0306      /* Besitzer geht: alles liefern   */
+#define WM_DESTROYCLIPBOARD 0x0307
+#define WM_DRAWCLIPBOARD 0x0308
+#define WM_CHANGECBCHAIN 0x030D
+#define CF_TEXT 1                       /* ANSI, Zeilenende CR LF         */
+#define CF_BITMAP 2                     /* Griff                          */
+#define CF_METAFILEPICT 3
+#define CF_SYLK 4
+#define CF_DIF 5
+#define CF_TIFF 6
+#define CF_OEMTEXT 7                    /* Codepage der DOS-Programme     */
+#define CF_DIB 8
+#define CF_PALETTE 9                    /* Griff                          */
+#define CF_RIFF 11
+#define CF_WAVE 12
 
 /* ShowWindow, MessageBox, Menues */
 #define SW_HIDE 0
@@ -347,6 +364,7 @@ void  GuiAnsiToOem(const char *s, char *d);
 /* ---- Fenster --------------------------------------------------------- */
 WORD  GuiRegisterClass(const char *name, GUIPROC proc, WORD style,
                        HBRUSH bg, HICON icon, WORD cbwnd);
+BOOL  GuiUnregisterClass(const char *name);     /* 0: noch Fenster davon   */
 void  GuiCreateChild(const char *cls, const char *title, DWORD style,
                      short x, short y, short cx, short cy, HWND parent, WORD id);
 HWND  GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style,
@@ -583,6 +601,32 @@ short GuiEndDoc(HDC dc);
    und Ergebnis (ANSI, voller Pfad) */
 BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
                     char *file, WORD n);
+
+/* ---- Zwischenablage (guiclip.c, mit einbinden) -------------------------
+   Schreiben: Open, Empty, SetClipboardData je Format, Close. Lesen: Open,
+   GetClipboardData, Close. Die Daten werden kopiert, der eigene Puffer
+   bleibt frei. Text gibt es immer als CF_TEXT und CF_OEMTEXT (die Ober-
+   flaeche setzt um), auch aus FAPI-Programmen und der DOS-Box. */
+BOOL  GuiOpenClipboard(HWND h);                 /* 0: hat ein anderer     */
+BOOL  GuiCloseClipboard(void);
+BOOL  GuiEmptyClipboard(void);                  /* leeren, Besitzer werden */
+BOOL  GuiSetClipboardData(WORD fmt, const void __far *p, WORD n);
+/* ab 64 KB in Stuecken: off steigend ab 0, zusammen total Byte; in der
+   Ablage steht es nach dem letzten Stueck */
+BOOL  GuiSetClipboardPart(WORD fmt, DWORD total, DWORD off, const void __far *p, WORD n);
+DWORD GuiGetClipboardSize(WORD fmt);            /* Byte, 0 = nicht da; Text mit 0
+                                           am Ende, sonst ggf. aufgerundet */
+WORD  GuiGetClipboardData(WORD fmt, DWORD off, void __far *buf, WORD n);  /* -> Byte */
+/* CF_BITMAP/CF_PALETTE: Griff; Set mit h = 0: erst bei WM_RENDERFORMAT */
+WORD  GuiSetClipboardHandle(WORD fmt, WORD h);
+WORD  GuiGetClipboardHandle(WORD fmt);
+BOOL  GuiIsClipboardFormatAvailable(WORD fmt);
+WORD  GuiEnumClipboardFormats(WORD fmt);        /* 0 = erstes / Ende      */
+short GuiCountClipboardFormats(void);
+WORD  GuiRegisterClipboardFormat(const char *name);
+HWND  GuiGetClipboardOwner(void);
+HWND  GuiSetClipboardViewer(HWND h);            /* -> naechster der Kette */
+BOOL  GuiChangeClipboardChain(HWND h, HWND next);
 
 /* Text abfragen: buf ist Vorgabe und Ergebnis (ANSI), 1 = OK */
 BOOL  GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n);

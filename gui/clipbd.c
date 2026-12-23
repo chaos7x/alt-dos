@@ -28,6 +28,7 @@ WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
 BOOL  API GlobalUnlock(WORD h);
+DWORD API GlobalSize(WORD h);
 LONG  API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
 BOOL  API DeleteObject(HGDIOBJ o);
 
@@ -353,6 +354,99 @@ short API CountClipboardFormats(void)
     if (!c_open)
         sync();
     return cfn;
+}
+
+/* ---- eigene Programme (FX-Kunden, apps/guiclip.c) --------------------
+   Sie erreichen die globalen Bloecke hier nicht: Daten werden in Stuecken
+   kopiert. Bloecke ueber 64 KB liegen in Kacheln im Abstand 8 */
+static WORD p_h, p_fmt;                         /* Block im Aufbau        */
+
+static int is_obj(WORD f) { return f == CF_BITMAP || f == CF_PALETTE || f == CF_DSPBITMAP; }
+static int is_txt(WORD f) { return f == CF_TEXT || f == CF_OEMTEXT; }
+
+/* Stueck n Byte zwischen p und dem Block ab off (Kachelgrenze beachten) */
+static void part(WORD h, DWORD off, BYTE FAR *p, WORD n, int put)
+{
+    WORD sel = SELOF((void FAR *)GlobalLock(h)), o, k;
+    while (n) {
+        BYTE FAR *q;
+        o = LOWORD(off);
+        q = MKFP(sel + HIWORD(off) * 8, o);
+        k = o && n > (WORD)(0 - o) ? (WORD)(0 - o) : n;
+        if (put)
+            fmemcpy(q, p, k);
+        else
+            fmemcpy(p, q, k);
+        p += k;
+        off += k;
+        n -= k;
+    }
+    GlobalUnlock(h);
+}
+
+/* total Byte anlegen (off = 0), Stuecke fuellen, nach dem letzten in die
+   Ablage. Text bekommt immer eine 0 dahinter */
+BOOL API GnClipPut(WORD f, DWORD total, DWORD off, const void FAR *p, WORD n)
+{
+    if (!off) {
+        if (p_h)
+            GlobalFree(p_h);
+        p_h = 0;
+    }
+    if (!held() || !f || is_obj(f) || !total || total > 0x3FFFF0UL ||
+        off > total || n > total - off)
+        return 0;
+    if (!off) {
+        p_h = GlobalAlloc(0x2042, total + (is_txt(f) ? 1 : 0));
+        p_fmt = f;
+    }
+    if (!p_h || p_fmt != f)
+        return 0;
+    part(p_h, off, (BYTE FAR *)p, n, 1);
+    if (off + n < total)
+        return 1;
+    if (!SetClipboardData(f, p_h)) {
+        GlobalFree(p_h);
+        p_h = 0;
+        return 0;
+    }
+    p_h = 0;
+    return 1;
+}
+
+/* Laenge der Daten: Text samt 0, sonst Groesse des Blocks */
+static DWORD clen(WORD f, WORD h)
+{
+    DWORD n = GlobalSize(h);
+    if (is_txt(f)) {
+        char FAR *q = (char FAR *)GlobalLock(h);
+        WORD i, m = n > 0xFFF0UL ? 0xFFF0u : (WORD)n;
+        if (!q)
+            return 0;
+        for (i = 0; i < m && q[i]; i++)
+            ;
+        GlobalUnlock(h);
+        n = i < m ? i + 1 : i;
+    }
+    return n;
+}
+
+DWORD API GnClipSize(WORD f)
+{
+    WORD h = is_obj(f) ? 0 : GetClipboardData(f);
+    return h ? clen(f, h) : 0;
+}
+
+WORD API GnClipGet(WORD f, DWORD off, BYTE FAR *p, WORD n)
+{
+    WORD h = is_obj(f) ? 0 : GetClipboardData(f);
+    DWORD len = h ? clen(f, h) : 0;
+    if (off >= len)
+        return 0;
+    if (n > len - off)
+        n = (WORD)(len - off);
+    part(h, off, p, n, 0);
+    return n;
 }
 
 /* Betrachterkette: nur der erste steht hier, jeder merkt sich den naechsten */

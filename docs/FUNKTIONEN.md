@@ -213,7 +213,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   kostet in QEMU ~0,1 ms. Texte ANSI, `GuiOemToAnsi` für FAPI-Namen. Endet
   ein Programm hart, verschwinden seine Fenster. `mkfx --gui` markiert
   solche Programme, die GUI startet sie ohne eigene Sitzung. Test
-  `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`
+  `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`. Seit 23.12.2026 (6.7)
+  mit Zwischenablage (`apps/guiclip.c`: Text, eigene Formate, Blöcke über
+  64 KB, auf Abruf) und `GuiUnregisterClass`, Test `\DEMO\CLIPTEST.EXE`
 - Shell „Programme“ (`PROGMAN.EXE`, bis 03.12.2026 `PROGRAMM.EXE`, 6.5,
   eigener Entwurf, FX-Prozess; die eigenen GUI-Programme tragen die
   Dateinamen von Windows 3.1, damit Aufrufe aus Windows-Programmen sie

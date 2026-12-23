@@ -87,7 +87,7 @@ ebenfalls als 6.6, ist aber weiter):
   FAT <-> ext (`EXT.IFS`, in `6.6` noch `EXT2.IFS`), Grafik-DDI `DISPLAY$`
   und `DRV_INFO`, Druckmodule (`.PDR`), PCMCIA, USB-DDI (USBD, OHCI, EHCI,
   USBSTOR, USBHID), USB-seriell als COM5 aufwärts (USBSER), Programm-Manager mit .GRP-Import, Eigenschaftsdialog,
-  Autostart und [Restrictions], osFree-Zubehör, GW-BASIC, DOS-Box-Code
+  Autostart und [Restrictions], osFree-Zubehör, GW-BASIC, Zwischenablage für eigene GUI-Programme, DOS-Box-Code
   nur bei Bedarf, XMS/EMS mit Auslagerung (22.12.2026), NetBIOS (`VNETBIOS.SYS`, `NETBIOS.EXE`, `NETAPI.DLL`),
   OS/2-1.x-Schicht, FAPI-Angleichung an OS/2, native API.
 

@@ -189,3 +189,14 @@ ScrollWindow
 SystemParametersInfo
 SetCaretBlinkTime
 ShowCursor
+# Zwischenablage fuer eigene Programme (23.12.2026)
+GnClipPut
+GnClipGet
+GnClipSize
+IsClipboardFormatAvailable
+EnumClipboardFormats
+CountClipboardFormats
+GetClipboardOwner
+SetClipboardViewer
+ChangeClipboardChain
+RegisterClipboardFormat

@@ -369,6 +369,57 @@ Geprüft in QEMU: Datei mit CP437-Umlauten und LF-Zeile laden, tippen,
 Suchen (Fund markiert), Speichern (Bytes wieder CP437, CR LF), Speichern
 unter neben die Datei.
 
+## Zwischenablage für eigene Programme (6.7, 23.12.2026)
+
+`atgui.h` hat die Zwischenablage von Windows, bis auf einen Unterschied:
+Win16-Programme geben Griffe globaler Blöcke her, ein FX-Prozess erreicht
+die Blöcke der Oberfläche aber nicht. Daten werden deshalb **kopiert**.
+
+```
+if (GuiOpenClipboard(h)) {                /* ablegen */
+    GuiEmptyClipboard();
+    GuiSetClipboardData(CF_TEXT, text, n);
+    GuiCloseClipboard();
+}
+if (GuiOpenClipboard(h)) {                /* lesen, 0 = kein Text da */
+    n = GuiGetClipboardData(CF_TEXT, 0, buf, sizeof(buf));
+    GuiCloseClipboard();
+}
+```
+
+- Text ist in beiden Zeichensätzen da (`CF_TEXT` ANSI, `CF_OEMTEXT`),
+  gleich ob er aus einem Win16-, einem FAPI-Programm (`DosClipPut`) oder
+  der DOS-Box kommt. Beim Ablegen hängt der Server eine 0 an.
+- `GuiGetClipboardData(fmt, off, buf, n)` liest ab `off` und liefert die
+  Zahl der Byte. `GuiGetClipboardSize` nennt die Größe, bei Text samt 0,
+  sonst wie `GlobalSize` ggf. aufgerundet.
+- Blöcke ab 64 KB legt `GuiSetClipboardPart` in Stücken ab (bis 4 MB,
+  `off` steigend ab 0); in der Ablage stehen sie nach dem letzten Stück.
+- Bitmaps und Paletten gehen als Griff (`GuiSetClipboardHandle`,
+  `GuiGetClipboardHandle`), sie leben ohnehin in der Oberfläche.
+  `GuiSetClipboardHandle(fmt, 0)` heißt „auf Abruf“: die Daten will erst
+  `WM_RENDERFORMAT` haben, dort mit `GuiSetClipboardData` liefern.
+- Eigene Formate (`GuiRegisterClipboardFormat`), Aufzählen, Besitzer und
+  Betrachterkette wie unter Windows. Daten überleben das Ende des
+  Programms, das sie abgelegt hat.
+
+Die Aufrufe stehen in `apps/guiclip.c`, getrennt von `atgui.c` (0,5 KB,
+die sonst jedes GUI-Programm mitschleppte); in build.sh wie bei
+`cliptest` dazubinden. Innenleben für solche Teile: `apps/atguiint.h`.
+Server: `GnClipPut`, `GnClipGet`, `GnClipSize` in `gui/clipbd.c`.
+
+`GuiUnregisterClass(name)` meldet eine Klasse der eigenen Instanz ab und
+gibt 0 zurück, solange es ein Fenster davon gibt. `UnregisterClass` im
+Kern beachtet dafür jetzt den Besitzer (auch für Win16): vorher nahm es
+die erste Klasse mit dem Namen, auch die eines anderen Programms, und
+auch bei offenen Fenstern.
+
+Geprüft in QEMU mit `\DEMO\CLIPTEST.EXE` und der Win16-Gegenstelle
+`CLIPW16.EXE` (Text, 100.000 Byte hin, 70.001 zurück, Format auf Abruf in
+beide Richtungen, DosClipPut/DosClipGet, Klassen): 0 Fehler. Die
+Win16-Testreihe (RUNALL) ist unverändert, offen nur die bekannten
+Ellipsenreste von R_GDI.
+
 ## Uhr, Rechner, Systeminfo
 
 - UHR: Zifferblatt, Zeiger über eine Sinustabelle (×127, alles 16 Bit),
