@@ -986,8 +986,8 @@ static void p_maps(int t)
             PF("%4u %5u  ", in, out);
         } else
             PF("%4u     -  ", n);
-        if (d->rsv & D_ALIAS) P0("Alias");
-        else if (ne_pfseg(i, &nm, &seg)) PF("%S:%u", nm, seg);
+        if (ne_pfseg(i, &nm, &seg)) PF("%S:%u", nm, seg);   /* DLL-Code: D_ALIAS */
+        else if (d->rsv & D_ALIAS) P0("Alias");
         else if (i == 0) P0("Programm, Code");
         else if (i == 1) P0("Programm, Daten");
         else P0("-");
