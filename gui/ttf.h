@@ -12,6 +12,7 @@ struct ttg {                    /* ein Zeichen im Speicher              */
     BYTE  adv, ok;
 };
 void  tt_scan(void);
+void  tt_idle(void);            /* gemerkte Schriftliste pruefen (Leerlauf) */
 int   tt_nface(void);
 LPCSTR tt_facename(int i);
 BYTE  tt_facestyle(int i);      /* Bit 0 fett, 1 kursiv, 4 feste Breite, 5 Symbol */

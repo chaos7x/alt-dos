@@ -1210,6 +1210,15 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **Schriftliste gemerkt** (23.12.2026, auf `main` B19): das erste
+  Programm mit TrueType-Text sucht die Schriften nicht mehr jedes Mal neu;
+  die Liste steht in `X:\DOS\SYSTEM\FONTS.LST` (darf gelöscht werden).
+  Sie gilt, wenn `[fonts]` in WIN.INI und `\DOS\FONTS` unverändert sind;
+  `\DOS\SYSTEM`, `\DOS` und `\PSFONTS` vergleicht `tt_idle` (gui/ttf.c)
+  danach im Leerlauf. 86Box SCAT 286/25, 256 Farben, erster WRITE-Start
+  nach dem Start der Oberfläche: 2.371 -> 1.730 ms. QEMU: Schriften
+  neu/gelöscht, Liste beschädigt, WIN.INI geändert; RUNALL 16/256 Farben
+  unverändert.
 - **WRITE: erster Tastendruck** (23.12.2026, auf `main` B18): die
   eigenen Schriften bringen die Breiten der gehinteten Zeichen in einer
   Tabelle `ATwd` mit (`tt_widths` in gui/ttf.c, erzeugt von
