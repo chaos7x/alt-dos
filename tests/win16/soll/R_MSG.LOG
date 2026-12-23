@@ -204,6 +204,12 @@ USER.Expose.nr.show.P leer
 USER.Expose.nr.show.C leer
 USER.Expose.nr.show.sichtbar ja
 USER.Expose.nr.popup.G leer
+USER.Expose.SwpHide.sichtbar nein
+USER.Expose.SwpHide.aktiv ja
+USER.Expose.SwpHide.fokus ja
+USER.Expose.SwpHide.zeigen.aktiv ja
+USER.Expose.SwpHide.zeigen.fokus ja
+USER.Expose.SwpHide.sw.aktiv nein
 USER.Expose.popup.hide.G ja
 USER.Expose.popup.valid.Bild FFFFFF
 USER.Expose.sb.hide.G nein
