@@ -20,7 +20,7 @@ Subsysteme, die einander gleichgestellt sind:
 | AT-DOS 16 | FX 2 | FAPI-Programme aus 5.x/6.x |
 | DOS-Box | MZ/COM | V86 |
 | OS/2 (optional) | LX | |
-| Linux/POSIX (später, optional) | ELF | eigenes Subsystem, siehe Abschnitt 4 |
+| Linux/POSIX (Ziel der 7.x, Zeitpunkt offen) | ELF | eigenes Subsystem, siehe Abschnitt 4 |
 
 Natives Format des Systems selbst bleibt ELF mit GCC/binutils/gdb, PE
 nur für Win32 und den UEFI-Startlader (`docs/FAHRPLAN.md`).

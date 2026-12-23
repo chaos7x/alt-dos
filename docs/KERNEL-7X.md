@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Anforderungen an den Kernel von AT-DOS 7.x
 
-Stand 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
+Stand 23.12.2026; Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
 neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, noch kein Code
 und kein Entwurf. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
 Kernel auf – Win32 (PE), WOW (NE), AT-DOS 16 (FX 2, FAPI), DOS-Box
-(MZ/COM), ggf. OS/2 (LX) und später POSIX/Linux (ELF). Leitbild und
+(MZ/COM), ggf. OS/2 (LX) und POSIX/Linux (ELF). POSIX ist seit dem
+23.12.2026 ein echtes Ziel (Abschnitt „POSIX und MultiUser“). Leitbild und
 Schichten der Grafik: `docs/GRAFIK-7X.md`.
 
 **Lehre aus NT:** Das POSIX-Subsystem von NT blieb schwach, bis WSL kam,
@@ -127,7 +128,7 @@ Entscheidung des Nutzers (19.12.2026, „So machen wir es“):
 Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
  ├─ FAPI32   hauseigene AT-DOS-API  ── darauf FAPI16 für FX-2-Programme
  ├─ Win32                           ── darauf WOW für Win16
- ├─ POSIX/libc (später)
+ ├─ POSIX/libc (Ziel der 7.x, Zeitpunkt offen)
  └─ DOS-Box über DEM
 ```
 
@@ -197,6 +198,78 @@ Einzelheiten (Vorschlag, beim Entwurf zu prüfen):
 - **Offen**: wo die Tabelle liegt. Sie muss vor Registry und
   Subsystemen lesbar sein (`AUTOCHK.EXE`) und für beide Seiten des
   A/B-Starts gelten.
+
+## Einhängen im Baum und Netzfreigaben
+
+Der Nutzer (23.12.2026):
+
+- **Laufwerke wie unter Windows 10**: Die Buchstaben bleiben. Jede
+  Platte lässt sich zusätzlich oder nur als Ordner einhängen.
+- **NFS** würde er „mitunter sogar im Baum einhängen“.
+- **Offen**: von Haus aus nur `C:` vergeben und alles andere als Ordner
+  zeigen. Der Nutzer hat das erwogen, aber nicht entschieden („Man
+  braucht diese noch etwas“).
+
+Vorschlag, beim Entwurf zu prüfen:
+
+- Der Buchstabe ist nur ein Verweis auf das Volume. Ein Ordner im Baum
+  ist ein zweiter Verweis auf dasselbe Volume, beide sind gleichwertig.
+- NFS- und SMB-Freigaben hängen auf demselben Weg im Baum wie Platten.
+  Für Win32-, FAPI- und DOS-Programme bleibt der Netzbuchstabe möglich.
+- **Der Start wartet nie auf einen Server.** Der Einhängepunkt entsteht
+  sofort, verbunden wird beim ersten Zugriff. Fehlt der Server, endet
+  der Zugriff nach einer Frist mit einem Fehler. Das kostet im Leerlauf
+  nichts, weil niemand den Server abfragt.
+- **SMB meldet sich je Benutzer an**: Zwei Benutzer greifen über
+  denselben Einhängepunkt mit ihrem eigenen Konto zu.
+
+## POSIX und MultiUser
+
+Der Nutzer (23.12.2026):
+
+- **POSIX** findet er „mittlerweile auch wichtig“. Es ist damit ein Ziel
+  der 7.x, nicht mehr nur eine Möglichkeit für später. Offen sind
+  Zeitpunkt und Umfang.
+- **MultiUser** ist vorgemerkt, auch wenn es anfangs niemand nutzt:
+  je Benutzer eine eigene GUI-Sitzung, Anmeldung und Einstellungen,
+  Rechte je Prozess und Datei. Der Kernel sieht es von Anfang an vor.
+
+Vorschlag für die erste Kernelfassung:
+
+- Jeder Prozess verweist auf eine Kennung (Benutzer, Gruppen,
+  Vorrechte). Kindprozesse erben den Verweis, die Kennung selbst liegt
+  nur einmal im Speicher.
+- Geprüft wird beim Öffnen, nicht bei jedem Lesen oder Schreiben. Das
+  Handle trägt danach die erlaubten Zugriffe.
+- Solange es nur einen Benutzer gibt, läuft alles unter einer festen
+  Kennung, aber schon über denselben Weg.
+- Jede Sitzung hat eigene Fenster, Zwischenablage und Netzbuchstaben.
+  Eine Sitzung kostet Speicher erst, wenn sich jemand anmeldet.
+
+## Rechte im Dateisystem
+
+Der Nutzer (23.12.2026):
+
+- Er nutzt „immer die rechte im filesystem“, nicht die der Freigabe.
+- Kein eigenes Rechteformat: „Ich würde die posix oder ntfs rechte
+  nehmen.“
+
+Vorschlag, beim Entwurf zu prüfen:
+
+- **Im Kernel ein Modell nach Art der NTFS-Rechte** (Besitzer, Gruppe,
+  Liste mit Erlauben und Verbieten). Es passt zu Domäne und Samba;
+  POSIX-Rechte lassen sich darauf abbilden, umgekehrt geht dabei etwas
+  verloren.
+- **Jedes Dateisystem speichert seine eigene Form**: NTFS die Listen,
+  ext2/3/4 Besitzer, Gruppe und Modus.
+- **FAT und HPFS** bekommen feste Rechte beim Einhängen, für das ganze
+  Volume.
+- **Im Netz prüft der Server.** AT-DOS zeigt und übersetzt nur.
+- **exFAT**: NTFS-Rechte über einen Herstellereintrag,
+  `docs/EXFAT-BOOT.md` „Rechte auf exFAT“.
+
+Offen ist, wie Benutzernummern (POSIX) und SIDs (NTFS, Domäne)
+einander zugeordnet werden.
 
 ## Werkzeuge und Startprüfung
 

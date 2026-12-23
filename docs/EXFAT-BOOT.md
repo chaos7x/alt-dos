@@ -269,6 +269,41 @@ das direkt per INT 13h auf die Partition geht, kann exFAT nicht lesen
   als Nachschlagewerk, eigener 16-Bit-Code. `fuse-exfat`
   (relan, GPL, Version vor Gebrauch prüfen) ebenso.
 
+## Rechte auf exFAT (Idee für 7.x, 23.12.2026)
+
+Der Nutzer möchte Rechte auch auf exFAT, ohne eigenes Rechteformat
+(NTFS oder POSIX). Den folgenden Vorschlag hält er für „ein gutes
+Konzept“. Beauftragt ist nichts, der genaue Aufbau ist offen.
+
+**Was es gibt** (Spezifikation von Microsoft): TexFAT aus Windows CE
+kennt „security descriptors“, der Aufbau ist aber nicht veröffentlicht.
+Dass er NTFS ähnelt, ist nur eine Vermutung. Dokumentiert ist dagegen
+der Herstellereintrag (Vendor Extension, Abschnitt 7.8, Typ E0h) im
+Eintragssatz einer Datei: eigene GUID (16 Byte) und **14 Byte frei**.
+Wer die GUID nicht kennt, darf den Eintrag nicht ändern und soll ihn
+übergehen (Abschnitt 8.2).
+
+**Vorschlag, nach dem Prinzip von `$Secure` bei NTFS:**
+
+- Im Herstellereintrag steht nur eine Nummer (4 Byte).
+- Die NTFS-Rechtelisten selbst liegen in einer gemeinsamen Datei auf dem
+  Volume, jede Liste nur einmal. Viele Dateien teilen sich eine Nummer.
+- Das kostet 32 Byte je Datei auf der Platte und im Speicher nur die
+  Listen, die gerade gebraucht werden.
+- Der Stamm hat keinen Eintragssatz. Seine Rechte müssen deshalb in der
+  gemeinsamen Datei stehen.
+
+**Grenzen:**
+
+- Andere Systeme beachten die Rechte nicht. Sie schützen nur unter
+  AT-DOS, nicht gegen jemanden, der den Datenträger mitnimmt.
+- Kopiert ein anderes System eine Datei, fehlt der Kopie der Eintrag.
+  Dateien ohne Eintrag brauchen daher Vorgaberechte.
+- CHKDSK muss die gemeinsame Datei prüfen und verwaiste Nummern auf die
+  Vorgabe setzen.
+- Rechte schreiben heißt auf exFAT schreiben: Das bleibt wegen der
+  Patente hinter `EXFAT_RW`.
+
 ## Einordnung 5.x / 6.x / 7.0
 
 - **Zeitlinie**: exFAT stammt von 2006, passt also nicht in die Zeit
