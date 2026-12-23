@@ -1216,7 +1216,10 @@ Prüfungen `tools/sdkcheck.py` und `tests/sdk/groessen.c`. Alles
 286-tauglich, Programme bleiben bytegleich; Liste und Größen an die
 Header von 5.x anpassen. Dazu Punkt 5 (main 93d9c3b6):
 `include/fapiver.h`, `fapi_err.h` ohne `natapi.h`, jeder Header allein
-einbindbar (`tests/sdk/header.sh`).
+einbindbar (`tests/sdk/header.sh`). Punkt 9 (main 5f9e354d):
+`tools/mkfx.c`, Vergleich in build.sh. Punkt 6 (main 4dde7d2f):
+`FAPI.LIB` (`sdk/`, 286-Code, Schalter `FAPI_LIB` in `fapi.h` und
+`fapios2.h`), Prüfprogramm `tests/sdk/libtest.c`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
