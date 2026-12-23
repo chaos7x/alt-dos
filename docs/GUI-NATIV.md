@@ -523,11 +523,22 @@ ist das Fenster einer DOS-Anwendung im erweiterten Modus von Windows 3.x
 
 Grenzen: Fenster 640 × Zeilen·16 Punkte (bei 640×480 bleibt wenig Platz;
 43/50 Zeilen ragen unten hinaus), kein Markieren/Einfügen, Tasten nur, solange das Fenster den Fokus hat
-(Tastenkürzel der GUI wirken dann nicht – Mausklick daneben oder Alt+Esc).
+(Tastenkürzel der GUI wirken dann nicht – Mausklick daneben oder Alt+Esc;
+seit 23.12.2026 gehören Strg+Esc, Alt+Tab, Alt+Leertaste, Strg+Alt+Entf
+und Strg+Umschalt+Esc auch dann der GUI, siehe unten).
 Geprüft: QEMU (CMD und COMMAND.COM im Fenster, DIR, Alt+Eingabe hin und
 zurück, BGTEST schaltet ins Vollbild, EXIT schließt, „DOS-Box“ aus
 PROGMAN) und 86Box 386DX/40 mit 16 MB und Cirrus GD5434 (COMMAND.COM im
 Fenster, Tippen, Vollbild und zurück, EXIT).
+
+**Tasten der GUI im Fenster** (23.12.2026, auch 6.6): Hatte ein Fenster von
+CONHOST die Tasten, kamen Strg+Alt+Entf und Strg+Umschalt+Esc bei niemandem
+an, Strg+Esc, Alt+Tab und Alt+Leertaste landeten im Programm. Jetzt nimmt
+der Kernel dem Fenster vorher die Tasten (`vio_unwin` in vio.c, `gui_key` in
+kbd.c), CONHOST holt sie sich mit dem Fokus wieder; im Systemmenü und beim
+Verschieben hat sie die GUI (WM_SYSCOMMAND). Im Vollbild gehört alles außer
+Alt+Esc/Alt+Eingabe weiter dem Programm. Geprüft: QEMU und 86Box 386DX/40
+(CMD und DOS-Box im Fenster, danach weiter tippen).
 
 **Maus im Fenster** (18.12.2026, vom Nutzer gemeldet: MSD in der DOS-Box
 und im CMD-Fenster ohne Maus, im Vollbild mit): Die Sitzung im Fenster ist

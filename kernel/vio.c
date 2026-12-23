@@ -804,6 +804,7 @@ int __far vio_gui_key(unsigned k)
     kbd_bufsh[kbd_head] = 0;
     kbd_head = n;
     gk_fwd[i] = 1;
+    vio_unwin();                    /* auch aus einem CMD-Fenster        */
     gk_at[i] = get_ticks();
     return 1;
 }
@@ -996,6 +997,19 @@ void __far vio_winexec(int s, int t, int host)
 int __far vio_winkey(void)
 {
     return kfg != fg || (fg >= 0 && ses[fg].wtask >= 0);
+}
+
+/* Tasten der Oberflaeche (Strg+Esc, Alt+Tab, Alt+Leertaste, Strg+Alt+Entf,
+   Strg+Umschalt+Esc) aus dem Tastatur-Interrupt: hat gerade ein Fenster
+   die Tasten, bekommt die GUI sie zurueck und liest diese selbst; CONHOST
+   holt sie sich mit dem Fokus wieder. Vorher landeten sie als Zeichen im
+   Programm des Fensters. */
+void __far vio_unwin(void)
+{
+    if (kfg != fg) {
+        kwin = -1;
+        kfg = fg;
+    }
 }
 
 /* Alt+Eingabe (Scheduler): Fenster -> Vollbild, Vollbild -> Fenster */

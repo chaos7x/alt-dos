@@ -260,6 +260,15 @@ static unsigned char kp_dec(void)
     return '.';
 }
 
+/* Taste der Oberflaeche, waehrend ein Fenster (CONHOST) die Tasten hat:
+   Strg+Esc, Alt+Tab, Alt+Leertaste - wie im Fenster einer DOS-Anwendung
+   unter Windows 3.x. Im Vollbild gehoeren sie dem Programm. */
+static int gui_key(unsigned code)
+{
+    return vio_fg() != vio_front() &&
+           ((ctrl && !alt && code == 0x01) || (alt && !ctrl && (code == 0x0F || code == 0x39)));
+}
+
 void kbd_irq(unsigned sc)
 {
     unsigned char rel = (unsigned char)(sc & 0x80), c, base;
@@ -269,7 +278,7 @@ void kbd_irq(unsigned sc)
         return;
     if (!(alt && code == 0x01) &&   /* Alt+Esc (Sitzungswechsel) und     */
         !(alt && code == 0x1C && vio_winkey()) &&   /* Alt+Eingabe (Fenster) */
-        !(ctrl && shift && code == 0x01))   /* Strg+Umschalt+Esc (Task- */
+        !(ctrl && shift && code == 0x01) && !gui_key(code))   /* Strg+Umschalt+Esc (Task- */
         k3_key(sc);                /* manager) gehoeren dem Kernel, sonst
                                        DOS-Box: Port 60h */
     if (sc == 0xE0) {
@@ -328,6 +337,8 @@ void kbd_irq(unsigned sc)
             kbd_tm_req = 1;         /* GUI im Vordergrund: ihr eigener)  */
         return;
     }
+    if (gui_key(code))
+        vio_unwin();                /* danach wie gewohnt in den Puffer */
     if (alt && code == 0x01) {      /* Alt+Esc                          */
         kbd_switch_req = 1;
         return;
