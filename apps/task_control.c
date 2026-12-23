@@ -60,7 +60,11 @@ static const char *const app_info[NAPP] = {
     "W\xE4hlt Standarddrucker und Druckeranschluss.",
     "Hintergrundbild, Muster, Bildschirmschoner.",
     "Stellt die seriellen Anschl\xFCsse ein.",
+#ifdef CPU386
     "Auslagerungsdatei, Platten-Cache, Sprache.",
+#else
+    "Auslagerungsdatei, Platten-Cache.",
+#endif
     "IP-Adresse, DNS, Rechnername, Firewall." };
 
 #include "ctl_util.c"                   /* Hilfen, auch fuer CTLSYS.EXE   */
