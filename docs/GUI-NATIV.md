@@ -1761,7 +1761,8 @@ Zeilen über `bmrow`/`bandrow`; als Ziel setzt `tgt` `tb[0] = 0` und
 `tb[1]` = Tabelle (row8), als Quelle ebenso (`srow8`). Kein Byte mehr in
 DGROUP. Die Uhr behält ihre Bitmap, solange die Größe gilt (vorher je
 Sekunde neu: zwei Segmente anfordern, 93 KB nullen), und zeichnet ohne
-Bitmap direkt. CONHOST fragt weiter alle 100 ms, holt einen DC aber nur
+Bitmap direkt. CONHOST fragt weiter alle 100 ms (seit 23.12.2026 ohne Tasten und
+nach 1 s Ruhe alle 500 ms), holt einen DC aber nur
 noch, wenn sich Text oder Cursor geändert haben; der Cursor blinkt je
 0,5 s statt je 100 ms. Geprüft in QEMU (1024×768×16, Uhr allein und neben
 Befehlszeile, DOS-Box, Systemsteuerung, Rechner).

@@ -112,6 +112,22 @@ static void draw_all(HDC dc)
     cur_on = 0;
 }
 
+/* Takt der Abfrage: 0,1 s; ohne Tastatur und nach 1 s ohne neue Ausgabe
+   0,5 s - jeder Weckruf kostet auch einen Umlauf der Oberflaeche (SCAT
+   286/25: ein ruhendes Fenster im Hintergrund nahm ~30 % der Zeit) */
+static WORD tms = 100;
+static BYTE still;
+
+static void rate(WORD ms)
+{
+    if (ms == 100)
+        still = 0;
+    if (ms != tms) {
+        tms = ms;
+        GuiSetTimer(hmain, 1, ms);
+    }
+}
+
 static void poll(void)
 {
     HDC dc;
@@ -157,9 +173,15 @@ static void poll(void)
         WORD *q = shadow, n = rows * 80;
         while (n && *p == *q)
             p++, q++, n--;
-        if (!n)
+        if (!n) {
+            if (!hasfoc && ++still >= 10) {
+                still = 10;
+                rate(500);
+            }
             return;
+        }
     }
+    rate(100);
     dc = GuiGetDC(hmain);
     GuiSelectObject(dc, oem);
     GuiSetBkMode(dc, OPAQUE);
@@ -265,6 +287,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_SETFOCUS:
         hasfoc = 1;
+        rate(100);
         VioWin(VW_FOCUS, ses | 0x8000, 0);
         return 0;
     case WM_KILLFOCUS:
