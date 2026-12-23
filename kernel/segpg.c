@@ -260,6 +260,20 @@ static unsigned long sa_pte(unsigned long lp, pg_t *pt)
     return rd32(SCRATCH2, (unsigned)(lp & 0x3FF));
 }
 
+/* physische Adresse zu einer linearen im Programmbereich, 0 = die Seite ist
+   gerade nicht da (vgagfx.c: Merker eines anderen Programms, ohne einen
+   Seitenfehler auszuloesen). Gilt bis zum naechsten Auslagern */
+unsigned long __far sa_phys(unsigned long lin)
+{
+    unsigned short w[8];
+    unsigned long e;
+    pg_t pt;
+    win_save(w);
+    e = sa_pte(lin >> 12, &pt);
+    win_restore(w);
+    return e & PTE_P ? (e & ~0xFFFUL) | (lin & 0xFFF) : 0;
+}
+
 static void sa_put(pg_t pt, unsigned long lp, unsigned long e)
 {
     scratch2_map(PG_LIN(pt), 4095);

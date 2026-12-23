@@ -404,7 +404,9 @@ static void gdir_ports(int s, int on)
 
 /* Merker des Programms (struct fapi_gdir) ueber SCRATCH2 - der Kernel
    laeuft dabei meist im Zusammenhang eines anderen Tasks, also ueber den
-   Deskriptor in dessen LDT. 0 = nicht erreichbar (ausgelagert) */
+   Deskriptor in dessen LDT. Seine Daten liegen im Programmbereich (linear
+   1-2 GB), SCRATCH2 nimmt physische Adressen. 0 = gerade nicht erreichbar
+   (ausgelagert) */
 static struct fapi_gdir __far *gdir_lk(int s)
 {
     struct desc __far *d;
@@ -417,9 +419,13 @@ static struct fapi_gdir __far *gdir_lk(int s)
         return 0;
     b = d->base_lo | ((unsigned long)d->base_hi << 16) |
         ((unsigned long)(d->rsv & 0xFF00) << 16);
-    if (k_alias)
-        b -= KALIAS;
-    scratch2_map(b + ses[s].gfx_loff, 3);
+    if (sa_is(d)) {
+        if ((ses[s].gfx_loff + (unsigned)b & 0xFFF) > 0xFFC ||
+            (b = sa_phys(b + ses[s].gfx_loff)) == 0)
+            return 0;                       /* ueber eine Seitengrenze bzw. */
+    } else                                  /* Seite nicht da               */
+        b += ses[s].gfx_loff - (k_alias ? KALIAS : 0);
+    scratch2_map(b, 3);
     return MK_FP(SCRATCH2, 0);
 }
 
@@ -431,8 +437,20 @@ int __far vio_gdir_bg(int t)
     int s;
     for (s = 0; s < NSES; s++)
         if (ses[s].used && ses[s].gfx_dir && ses[s].gfx_task == t) {
-            if (s == fg && hw_gfx == ses[s].gfx)
+            if (s == fg && hw_gfx == ses[s].gfx) {
+                if (ses[s].gfx_lost == 2) {     /* gfx_in kam nicht an den  */
+                    ses[s].gfx_lost = 3;        /* Merker: gleich noch      */
+                    return s;                   /* einmal, mit Interrupts   */
+                }
+                if (ses[s].gfx_lost == 3) {     /* (Seitenfehler erlaubt)   */
+                    struct fapi_gdir __far *g = MK_FP(ses[s].gfx_lsel, ses[s].gfx_loff);
+                    g->gen++;
+                    g->lost = 1;
+                    ses[s].gfx_lost = 0;
+                    gdir_ports(s, 1);
+                }
                 return -1;
+            }
             ses[s].gfx_lost = 1;
             return s;
         }
@@ -956,13 +974,15 @@ int __far gfx_in(void)
     dac_io(1, 0, 256, MK_FP(SCRATCH, 0));
     if (ses[fg].gfx_dir) {                  /* Direktzeichnen: Ports frei, */
         struct fapi_gdir __far *g;          /* Zurueckholen zaehlen        */
-        gdir_ports(fg, 1);
         if ((g = gdir_lk(fg)) != 0) {
             g->gen++;
             if (ses[fg].gfx_lost)
                 g->lost = 1;
             ses[fg].gfx_lost = 0;
-        }
+            gdir_ports(fg, 1);
+        } else                              /* Merker ausgelagert: Ports    */
+            ses[fg].gfx_lost = 2;           /* zu lassen, der erste Zugriff */
+                                            /* holt es nach (vio_gdir_bg)   */
     }
     win_restore(w);
     gfx_alias(fg);

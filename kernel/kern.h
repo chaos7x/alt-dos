@@ -404,6 +404,7 @@ int __far sa_pf(unsigned long a);                   /* Seitenfehler       */
 unsigned __far sa_out(unsigned n);                  /* n Seiten auslagern */
 int __far sa_is(const struct desc __far *d);
 unsigned long __far sa_lp(const struct desc __far *d);
+unsigned long __far sa_phys(unsigned long lin);
 void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,
                    unsigned char acc, unsigned rsvbits);
 void __far sa_box_pd(unsigned sel);
