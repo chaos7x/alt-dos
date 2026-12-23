@@ -1320,6 +1320,11 @@ der Titelzeile (vio.c `TCOL`); erst für eine 5.7.1 nötig.
 still): `ifs_notready` gilt nur unter der Kernelsperre, `gwait` in
 `apps/atgui.c` endet nur noch, wenn eine Schlange wirklich weg ist, und
 meldet den Fehler im GUI.LOG. Steckt auch in 5.6.
+(166) erledigt 23.12.2026 (main bb7e7e4b, a476f1d5): SetWindowPos
+versteckt ohne zu deaktivieren (Access 2.0), Mauszeiger im Speicher als
+CURSORICONINFO (Office-Manager stürzte mit Ausnahme 0 ab); steckt auch in
+5.6. Der LDT-Vorrat für DLLs (main d242042c) entfällt hier: feste 512
+Einträge, vergeben wird von unten. Geprüft: RUNALL in QEMU, 86Box SCAT-286.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
