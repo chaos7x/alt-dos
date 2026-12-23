@@ -2077,12 +2077,13 @@ QEMU: Aktualisieren von der Setup-CD, Windows-Verzeichnis `\DOS` und
 ## SDK und DDK
 
 `build.sh` baut `build/atdos-sdk-6.7.zip` (6.7, seit 23.12.2026): Header,
-Bibliotheken, MKFX für DOS, Windows und Linux, sechs Beispiele und sechs
+Bibliotheken, MKFX für DOS, Windows und Linux, sechs Beispiele und sieben
 Treibervorlagen mit Makefiles für Open Watcom. Damit entstehen Programme
 und Treiber ohne den Quellbaum, auch in AT-DOS selbst (Open Watcom in der
 DOS-Box). Dazu die Referenz aller FAPI-Aufrufe (`docs/FAPI-REFERENZ.md`,
 im Archiv `dok\fapi.txt`) und der Oberfläche (`docs/GUI-REFERENZ.md`,
-`dok\gui.txt`). Das Archiv liegt am Release `latest`, Einstieg ist
+`dok\gui.txt`) sowie das Handbuch für Treiber und Module
+(`docs/TREIBER-HANDBUCH.md`, im Archiv `ddk\treiber.txt`). Das Archiv liegt am Release `latest`, Einstieg ist
 `LIESMICH.TXT`, Einzelheiten `docs/SDK-DDK.md`.
 
 ## FAPI (Stand 21.12.2026)

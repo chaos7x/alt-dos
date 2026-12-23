@@ -12,6 +12,10 @@
    Zwischendateien angegeben ist (wcc muss im PATH sein).
 4. Dasselbe fuer die Oberflaeche: Prototypen aus apps/atgui.h (ausser
    @INTERN) gegen docs/GUI-REFERENZ.md, dort ohne Nummern.
+5. docs/TREIBER-HANDBUCH.md gegen die Header des DDK: jedes DH_* und jeder
+   Befehl DRV_* hat einen Abschnitt mit seiner Nummer, jedes DH_* einen
+   Aufruf, jeder Auftrag der Klassen (AR_*, IFSM_* ...) ist genannt,
+   Nummern in Klammern, Konstanten, Strukturen und Hilfsfunktionen stimmen.
 Aufruf: tools/refcheck.py [BAU]
 """
 import os, re, subprocess, sys
@@ -159,14 +163,68 @@ for w in sorted(set(re.findall(r'\b([A-Z][A-Z0-9]*_[A-Z]*)\*', gtext))):
     if not re.search(r'#define %s[A-Z0-9]' % w, gkopf):
         err.append('Konstanten %s* gibt es nicht (GUI-Referenz)' % w)
 
+# ---- Treiber ----
+dh = ''.join(read(p) for p in
+             ['include/%s.h' % n for n in 'drv net vdd comddi usbddi ifsmod pdi fx'.split()] +
+             ['drivers/%s.h' % n for n in
+              'drvlib drvinfo netlib gfxddi usblib cdaudio'.split()] +
+             ['pdr/pdrlib.h', 'ifs/modutil.h']) + abi
+dn = {n: int(v, 0) for n, v in
+      re.findall(r'^#define (\w+)[ \t]+(0x[0-9A-Fa-f]+|\d+)\b', dh, re.M)}
+ddoc = read('docs/TREIBER-HANDBUCH.md')
+dbeisp, dtext = zerlege('TREIBER-HANDBUCH.md', ddoc, '#include "drvlib.h"\n')
+befehle = {n for n in dn if n.startswith('DH_') or n in re.findall(
+    r'\bDRV_[A-Z]+\b', re.search(r'#define DRV_INIT.*?#define DRV_MAXUNITS', dh, re.S).group(0))}
+befehle -= {'DRV_OK', 'DRV_MAXUNITS'}
+dseen = set()
+for ein in re.split(r'^### ', dtext, flags=re.M)[1:]:
+    kopf, rest = ein.split('\n## ')[0].split('\n', 1)
+    n = kopf.split(', ')
+    if not set(n) <= befehle:
+        err.append('%s: kein Befehl aus den Treiber-Headern' % kopf)
+        continue
+    m = re.match(r'\s*Nummern? ([0-9, und]+)', rest)
+    if not m or [int(x) for x in re.findall(r'\d+', m.group(1))] != [dn[x] for x in n]:
+        err.append('%s: Nummern sind %s' % (kopf, [dn[x] for x in n]))
+    for x in n:
+        if x in dseen:
+            err.append('%s steht zweimal' % x)
+        dseen.add(x)
+        if x.startswith('DH_') and not re.search(r'^- `devhlp\(%s(, [^,`]+){3}\)`' % x, rest, re.M):
+            err.append('%s: Zeile mit dem Aufruf fehlt' % x)
+for x in sorted(befehle - dseen):
+    err.append('%s fehlt im Treiberhandbuch' % x)
+for n, v in re.findall(r'`(\w+)` \((\d+|[0-9A-F]+h)\)', dtext):
+    if n in dn and dn[n] != (int(v[:-1], 16) if v.endswith('h') else int(v)):
+        err.append('%s ist %d (Treiberhandbuch: %s)' % (n, dn[n], v))
+auftraege = [n for n in dn if re.match(r'(AR|NC|CM|IFSM|VS|UD|CL|HC)_', n) or
+             re.match(r'DDI_(?!VER)', n) or re.match(r'PDI_(?!OK|ERR|VER|OUT|BPR)', n)]
+for n in sorted(auftraege):
+    if not re.search(r'`%s`' % n, dtext):
+        err.append('%s fehlt im Treiberhandbuch' % n)
+for w in sorted(set(re.findall(r'\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b(?!\*)', dtext)) - {'MK_FP'}):
+    if not re.search(r'#define %s\b' % w, dh):
+        err.append('Konstante %s gibt es nicht (Treiberhandbuch)' % w)
+for w in sorted(set(re.findall(r'\b([A-Z][A-Z0-9]*_[A-Z]*)\*', dtext))):
+    if not re.search(r'#define %s[A-Z0-9]' % w, dh):
+        err.append('Konstanten %s* gibt es nicht (Treiberhandbuch)' % w)
+for w in sorted(set(re.findall(r'struct\s+([a-z]+_[a-z0-9_]+)', dtext))):
+    if not re.search(r'struct %s \{' % w, dh):
+        err.append('struct %s gibt es nicht (Treiberhandbuch)' % w)
+for w in sorted(set(re.findall(r'`([a-z][a-z_0-9]+)\(', dtext)) - {'strategy', 'init'}):
+    if not re.search(r'\b%s\(' % w, dh):
+        err.append('Hilfe %s() gibt es nicht (Treiberhandbuch)' % w)
+
 if bau and not err:
     c = os.path.join(bau, 'refcheck.c')
     o = os.path.join(bau, 'refcheck.o')
-    for datei, zeile, kopf, b in beispiele:
+    for datei, zeile, kopf, b in beispiele + dbeisp:
+        extra = (['-zu', '-i=' + os.path.join(root, 'drivers')]
+                 if datei == 'TREIBER-HANDBUCH.md' else [])
         with open(c, 'w', encoding='latin-1') as f:
             f.write('%s#line %d "%s"\n%s' % (kopf, zeile, datei, b))
         r = subprocess.run(['wcc', '-q', '-ms', '-2', '-s', '-zl', '-zls', '-d0', '-ox', '-wx',
-                            '-we', '-dFAPI_LIB', '-i=' + os.path.join(root, 'apps'),
+                            '-we', '-dFAPI_LIB', *extra, '-i=' + os.path.join(root, 'apps'),
                             '-i=' + os.path.join(root, 'include'), '-fo=' + o, c],
                            cwd=bau, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if r.returncode:
@@ -179,5 +237,6 @@ if err:
     for e in err:
         print('refcheck: ' + e)
     sys.exit(1)
-print('refcheck: %d Namen in der FAPI-Referenz, %d in der GUI-Referenz, %d Beispiele%s' %
-      (len(seen), len(gseen), len(beispiele), ' uebersetzt' if bau else ''))
+print('refcheck: %d Namen in der FAPI-Referenz, %d in der GUI-Referenz, %d im Treiberhandbuch, '
+      '%d Beispiele%s' % (len(seen), len(gseen), len(dseen) + len(auftraege),
+                          len(beispiele + dbeisp), ' uebersetzt' if bau else ''))

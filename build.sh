@@ -587,6 +587,11 @@ for t in aha154x ahci aic7xxx ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 
           file $B/dcrt0.o file $B/drv_$t.o 2>&1 | grep -v W1014 || true
     mkfx --driver $B/stub.bin $B/drv_$t.bin $B/drv_$t.map $B/drv_$t.sys
 done
+# prueft Aussagen des Treiberhandbuchs am laufenden System (nur bauen)
+wcc $KCFLAGS -zu -fo=$B/drvtest.o tests/sdk/drvtest.c
+wlink $LINK name $B/drvtest.bin option map=$B/drvtest.map \
+      file $B/dcrt0.o file $B/drvtest.o 2>&1 | grep -v W1014 || true
+mkfx --driver $B/stub.bin $B/drvtest.bin $B/drvtest.map $B/drvtest.sys
 # VCGA.SYS = VEGA.SYS mit -DCGA (Grafikmodul der DOS-Box fuer die CGA)
 wcc $KCFLAGS -zu -DCGA -fo=$B/drv_vcga.o drivers/vega.c
 python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_vcga.o || exit 1

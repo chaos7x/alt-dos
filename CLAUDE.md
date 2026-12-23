@@ -565,7 +565,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `tools/nkcheck.py` den Bau ab), dazu einen C-Namen in `apps/fapi.h`
   oder `@INTERN` in `fapi_abi.h` (`tools/sdkcheck.py`; öffentliche
   Aufrufe außerdem in `docs/FAPI-REFERENZ.md`, `tools/refcheck.py`, auch für neue
-  `DH_*`: in `docs/` beschreiben, `DRV_VERSION` erhöhen); neue gemeinsame
+  `DH_*`/`DRV_*`: `docs/TREIBER-HANDBUCH.md`, `DRV_VERSION` erhöhen); neue gemeinsame
   Strukturen in `tests/sdk/groessen.c`, neue Header für Programme oder
   Treiber in `tests/sdk/header.sh` und `tools/mksdk.py` (Archiv) eintragen; die Subsysteme (`os2/`, `kernel/dem.c`,
   `redir.c`, `gui/`) schreiben N- und D-Aufrufe und Fehler nur als
@@ -1090,4 +1090,5 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
 | `docs/FAPI-REFERENZ.md` | Referenz aller öffentlichen FAPI-Aufrufe für Programmierer: C-Aufruf, Ergebnis, Fehler, Beispiele (im SDK `dok\fapi.txt`, geprüft von `tools/refcheck.py`, `tests/sdk/reftest.c`) |
 | `docs/GUI-REFERENZ.md` | Referenz aller Funktionen für Programme der Oberfläche (`apps/atgui.h`, im SDK `dok\gui.txt`, geprüft von `tools/refcheck.py`, `tests/sdk/guitest.c`) – neue `Gui...`-Funktion dort eintragen oder in `atgui.h` mit `@INTERN` kennzeichnen |
-| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste und Paket umgesetzt 23.12.2026, FAPI- und GUI-Referenz ebenso; offen S4 Treiberhandbuch, S5 Auslieferung): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |
+| `docs/TREIBER-HANDBUCH.md` | Handbuch für Treiber und Module (DDK, im Archiv `ddk\treiber.txt`): Regeln, Zusammenhänge, alle `DRV_*`, `DH_*` und Aufträge je Klasse; geprüft von `tools/refcheck.py`, `tests/sdk/drvtest.c` – neue Nummer dort eintragen, sonst bricht der Bau ab |
+| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste und Paket umgesetzt 23.12.2026, Referenzen und Treiberhandbuch ebenso; offen S5 Auslieferung): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

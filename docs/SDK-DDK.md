@@ -5,9 +5,8 @@ Stand 22.12.2026, Auftrag des Nutzers („Jetzt Konzept, Paket zur 6.7“):
 Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
 (Freigabe von 6.6 erfolgt) sind S1 und S2 erledigt: die ganze
 Aufräumliste ist auf `main` umgesetzt. Ebenfalls seit 23.12.2026 baut
-`build.sh` das Paket (S3), und FAPI- und GUI-Referenz sind fertig (S4);
-offen sind das Treiberhandbuch (S4) und die
-Auslieferung mit 6.7 (S5). Bestand und Probe unten beschreiben den Stand
+`build.sh` das Paket (S3), und Referenzen und Treiberhandbuch sind fertig (S4);
+offen ist die Auslieferung mit 6.7 (S5). Bestand und Probe unten beschreiben den Stand
 vom 22.12.2026.
 
 ## Kurzfassung
@@ -21,7 +20,7 @@ vom 22.12.2026.
 - Die größte Lücke war die **Doku**: alle 117 FAPI-Aufrufe standen nur in
   einer Tabelle, ohne Fehlerwerte und Beispiele. Seit 23.12.2026 gibt es
   `docs/FAPI-REFERENZ.md` und für die Oberfläche `docs/GUI-REFERENZ.md`.
-  Offen ist das Treiberhandbuch.
+  Das Treiberhandbuch ist `docs/TREIBER-HANDBUCH.md`.
 - Vor der 6.7 waren neun Stellen aufzuräumen, alle sind erledigt (Abschnitt „Aufräumen vor
   der 6.7“), damit wir nichts veröffentlichen, was wir später brechen
   müssen.
@@ -197,13 +196,13 @@ ATSDK\
   DDK\H\           drv.h, drvlib.h, net.h, pdi.h, ifsmod.h, usbddi.h, vdd.h …
   DDK\LIB\         DCRT0.OBJ, DCRT0FX2.OBJ
   DDK\VORLAGE\     je Klasse ein Gerüst mit MAKEFILE
-  DOK\             fapi.txt, gui.txt (Referenzen); Treiberhandbuch folgt
+  DOK\             fapi.txt, gui.txt (Referenzen); DDK\treiber.txt Handbuch
 ```
 
 Bibliotheken als 286-Code, damit ein Programm auf 5.x und 6.x läuft.
 **Beispiele**: Hallo, Datei kopieren, Vollbild mit Maus, Threads und
 Semaphore, Fenster mit Menü und Dialog, Drucken. **Vorlagen im DDK**:
-leerer Treiber, Netzkarte, Druckmodul, nur lesendes Dateisystem,
+leerer Treiber, Platte (Speicher als Laufwerk), Netzkarte, Druckmodul, nur lesendes Dateisystem,
 Grafikbeschleuniger, Box-Modul.
 
 ### Umsetzung (23.12.2026)
@@ -235,6 +234,7 @@ Gelaufen in QEMU:
 | Vollbild, Fenster | Tastatur und Maus; Menü, Dialog, Farbe |
 | Drucken + `PBM.PDR` | Seite in eine Datei gedruckt, Bild angesehen |
 | `LEER.SYS` | laden, Gerät ansprechen, `DEVLOAD /L`, entladen |
+| `RAMPLATT.SYS` (Platte) | `COPY`, `MD`, `CHKDSK` sauber, `FC` gleich, entladen |
 | `SPIEGEL.SYS` (Netz) | `PING` auf den gespielten Nachbarn 4/4 |
 | `TARFS.IFS` | Verzeichnisse, lange Namen, 100.000-Byte-Datei gleich |
 | `ZAEHLER.SYS` (Box-Modul) | Port in der Box, danach entladen |
@@ -253,7 +253,8 @@ Drei Texte, als Markdown im Repository und im Paket:
 - **FAPI-Referenz** (`docs/FAPI-REFERENZ.md`, erledigt 23.12.2026) und
   **GUI-Referenz** (`docs/GUI-REFERENZ.md`, erledigt 23.12.2026): je Aufruf
   ein Eintrag.
-- **Treiberhandbuch**: Lebenslauf eines Treibers, DevHlp-Referenz,
+- **Treiberhandbuch** (`docs/TREIBER-HANDBUCH.md`, erledigt 23.12.2026,
+  im Archiv `DDK\TREIBER.TXT`): Lebenslauf eines Treibers, DevHlp-Referenz,
   Regeln für Interrupts und Sperren (heute verstreut in `CLAUDE.md`),
   je Klasse ein Kapitel aus `docs/DDI.md`, Prüfen in 86Box.
 
@@ -293,6 +294,17 @@ gesammelter Aufruf mit einem Text über rund 3.800 Zeichen (etwa
 `GuiSetWindowText`) ging verloren, und mit ihm alle, die davor gesammelt
 waren. Neu in `atgui.h`: `GWL_*`, `GWW_*`, `PM_*`, Rasteroperationen,
 Nummern für `GuiGetDeviceCaps`, weitere `SWP_*`.
+
+Stand des Treiberhandbuchs: alle `DRV_*` und `DH_*` mit Nummer, Kontext
+(darf es schlafen, geht es im Interrupt) und Aufruf, dazu die Aufträge
+aller Klassen und fünf Beispiele. Es steht im Archiv unter `ddk`, weil es
+wie das übrige DDK reine GPL ist. `tools/refcheck.py` bricht den Bau ab,
+wenn eine Nummer fehlt oder nicht stimmt oder ein Beispiel sich mit den
+Schaltern des DDK nicht übersetzen lässt. `tests/sdk/drvtest.c`
+(`build/drvtest.sys`) prüft 35 Aussagen am laufenden Kernel (QEMU und
+86Box P3B-F, 0 Fehler), mit `/F` das Aufräumen nach gescheitertem INIT.
+Dabei gefunden und behoben: `docs/DDI.md` „Aufräumen“.
+**Eine neue `DRV_*`-, `DH_*`- oder Klassennummer braucht einen Eintrag dort.**
 
 ## Zusagen
 
@@ -359,7 +371,7 @@ gelangen, bekommen dieselbe Zeile; alles andere bleibt bei
 | S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
 | S2 | Bibliotheken und `mkfx` in C (6, 7 und 9 erledigt 23.12.2026) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) (erledigt 23.12.2026) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
-| S4 | Referenzen und Handbücher (FAPI- und GUI-Referenz erledigt 23.12.2026) | Prüfwerkzeug: kein Aufruf ohne Eintrag |
+| S4 | Referenzen und Handbücher (erledigt 23.12.2026) | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
 
 S4 ist der größte Brocken und kann neben S2 und S3 wachsen.

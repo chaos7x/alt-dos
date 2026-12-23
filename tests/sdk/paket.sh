@@ -29,6 +29,7 @@ for b in beispiel/*; do
 done
 V=ddk/vorlage
 bau $V/treiber leer.sys leertest.exe
+bau $V/platte ramplatt.sys
 bau $V/netz spiegel.sys
 bau $V/dateisys tarfs.ifs
 bau $V/drucker pbm.pdr

@@ -42,10 +42,12 @@ dok           fapi.txt: alle Aufrufe mit Ergebnis, Fehlern und Beispielen,
               gui.txt: ebenso für Programme der Oberfläche
 beispiel      hallo, kopie, vollbild (Text und Maus), thread
               (Semaphoren), fenster (Menü und Dialog), drucken
+ddk\treiber.txt  Treiberhandbuch: Regeln, alle Aufträge und Dienste
 ddk\h         Header für Treiber: drv.h (Anforderungen, DevHlp) und je
               Klasse net.h, ifsmod.h, pdi.h, vdd.h, usbddi.h, comddi.h
 ddk\lib       Startcode für Treiber (dcrt0) und Dateisysteme (dcrt0fx2)
-ddk\vorlage   treiber (Gerüst mit Prüfprogramm), netz (Netzkarte ohne
+ddk\vorlage   treiber (Gerüst mit Prüfprogramm), platte (Speicher
+              als Laufwerk), netz (Netzkarte ohne
               Hardware, beantwortet PING), dateisys (tar-Archiv als
               Laufwerk), drucker (Seiten als PBM-Bild), box (Gerät für
               DOS-Programme), grafik (Gerüst für eine 2D-Einheit)
