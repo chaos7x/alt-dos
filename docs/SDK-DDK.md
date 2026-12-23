@@ -254,10 +254,34 @@ GPL-2.0-or-later; der Zusatz kommt mit dem Paket.
   Druck- oder Box-Module baut, stellt sie unter die GPL.
 - Kernel, Treiber und Werkzeuge bleiben reine GPL.
 
-Vor der ersten Auslieferung (S3) zu tun: Wortlaut des Zusatzes festlegen
-und mit dem Nutzer abstimmen, SPDX-Zeile der betroffenen Dateien
-ergänzen und prüfen, ob darin fremder Code steckt; der ließe sich nicht
-mit einer Ausnahme versehen.
+**Wortlaut** (Vorschlag 23.12.2026, wartet auf den Nutzer): kein eigener
+Text, sondern die bekannte Ausnahme `eCos-exception-2.0` aus der
+SPDX-Liste. Sie passt genau auf unseren Fall, weil sie außer dem
+Einbinden auch Makros und Inline-Funktionen aus Headern nennt, und
+Lizenzprüfer erkennen sie. SPDX-Zeile der SDK-Dateien:
+`GPL-2.0-or-later WITH eCos-exception-2.0`.
+
+> As a special exception, if other files instantiate templates or use
+> macros or inline functions from this file, or you compile this file and
+> link it with other works to produce a work based on this file, this file
+> does not by itself cause the resulting work to be covered by the GNU
+> General Public License. However the source code for this file must still
+> be made available in accordance with section (3) of the GNU General
+> Public License.
+>
+> This exception does not invalidate any other reasons why a work based on
+> this file might be covered by the GNU General Public License.
+
+Sinngemäß: Wer die SDK-Dateien einbindet, wählt die Lizenz seines
+Programms frei; nur der Quelltext der SDK-Datei selbst muss verfügbar
+bleiben (für unveränderte Dateien soll im Paket stehen, wo er liegt),
+auch wenn jemand sie verändert.
+
+Geprüft (23.12.2026): In den SDK-Dateien (`apps/fapi.h`, `fapios2.h`,
+`crt0.asm`, `util.*`, `atgui*`, `guiclip.c`, `sdk/`, `tools/stub.asm`,
+Programm-Header unter `include/`) ist keine fremde Herkunft vermerkt.
+Nach der Entscheidung bekommen sie die SPDX-Zeile, der Text kommt nach
+`LICENSES/`.
 
 ## Stufen
 
@@ -265,7 +289,7 @@ mit einer Ausnahme versehen.
 |---|---|---|
 | S0 | dieses Konzept | erledigt 22.12.2026 |
 | S1 | Aufräumen 1–5: Packung, öffentlich/intern, Namen, Versionsabfrage, Header (erledigt 23.12.2026) | Bau vorher/nachher bytegleich, wo nur Header betroffen sind |
-| S2 | Bibliotheken und `mkfx` in C (6 und 9 erledigt 23.12.2026, offen 7) | beide `mkfx` liefern dasselbe Abbild |
+| S2 | Bibliotheken und `mkfx` in C (6, 7 und 9 erledigt 23.12.2026) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
 | S4 | Referenzen und Handbücher | Prüfwerkzeug: kein Aufruf ohne Eintrag |
 | S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
