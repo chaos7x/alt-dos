@@ -467,6 +467,7 @@ static unsigned cmos(unsigned r)
 
 /* rtc_stamp/rtc_set: kernel/k2misc.c (KTEXT2) */
 int __far rtc_set(unsigned date, unsigned time);
+void __far rtc_user(unsigned long __far *p);
 
 /* Warmstart wie Strg+Alt+Entf unter MS-DOS: Kennung 1234h an 0040:0072,
    damit das BIOS den Speichertest ueberspringt, dann CPU-Reset */
@@ -518,7 +519,7 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
     if (c) vio_kputs(s, c);
 }
 
-/* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 = 64 KB,
+/* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 < 64 KB,
    unter 3 MB RAM 256 Eintraege je Task (16 KB). Vorher 64 unter 3,5 MB:
    die GUI traegt alle Win16-Programme in ihrer eigenen LDT, mit 64
    Eintraegen schlugen schon Symbole und Bitmaps fehl (QEMU -m 4 meldet
@@ -4533,12 +4534,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_GETDATETIME: {
-        static unsigned long st;
         if (!user_ok(usel, a1, 4, 1))
             return FAPI_ERROR;
-        st = rtc_stamp();
-        st = (st >> 16) | (st << 16);           /* Datum zuerst          */
-        far_copy(usel, a1, KDATA, (unsigned)&st, 4);
+        rtc_user((unsigned long __far *)MK_FP(usel, a1));
         return 0;
     }
 

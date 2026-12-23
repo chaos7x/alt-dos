@@ -312,6 +312,21 @@ unsigned long __far rtc_stamp(void)
            ((h << 11) | (m << 5) | (s >> 1));
 }
 
+/* FAPI_GETDATETIME. Die Uhr zaehlt hier in 2 s; neun CMOS-Register kosten
+   je Zugriff rund 1 us, und Word fragt in seiner Leerlaufschleife staendig
+   (ein Zehntel der Rechenzeit): 50 ms gemerkt (B23) */
+static unsigned long rtc_c[2];                  /* Datum/Zeit, Takt       */
+void __far rtc_user(unsigned long __far *p)
+{
+    unsigned long now = get_ticks(), st;
+    if (!rtc_c[0] || now - rtc_c[1] >= 5) {
+        st = rtc_stamp();
+        rtc_c[0] = (st >> 16) | (st << 16);     /* Datum zuerst          */
+        rtc_c[1] = now;
+    }
+    *p = rtc_c[0];
+}
+
 static unsigned to_bcd(unsigned v, unsigned bin)
 {
     return bin ? v : ((v / 10) << 4) | (v % 10);
@@ -336,6 +351,7 @@ int __far rtc_set(unsigned date, unsigned time)
     outb(0x70, 0x09); outb(0x71, to_bcd(y % 100, bin));
     outb(0x70, 0x32); outb(0x71, to_bcd(y / 100, bin));
     outb(0x70, 0x0B); outb(0x71, b & 0x7F);     /* weiterlaufen          */
+    rtc_c[0] = 0;
     irq_restore(f);
     return 0;
 }
