@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 5.7 in Arbeit (Zweig `5.x`); 5.6 zur Prüfung (Zweig `5.6`, Testfassung `test-5.6`): IPC, NE-Lader und grafische Oberfläche aus 6.5 auf dem 286, 256 Farben auf ET4000 und Cirrus
+# alt-dos – AT-DOS 5.7 in Arbeit (Zweig `5.x`); fertig ist 5.6 (Zweig `5.6`, Release `v5.6`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -45,12 +45,12 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 
 ## Was läuft
 
-- IPC wie OS/2 1.x (5.6, in Arbeit, aus 6.5): Semaphoren (RAM und
+- IPC wie OS/2 1.x (5.6, aus 6.5): Semaphoren (RAM und
   `\SEM\`), gemeinsame Segmente (`\SHAREMEM\`), Named Pipes (`\PIPE\`),
   Warteschlangen (`\QUEUES\`), Prioritäten und Zeitgeber – im dritten
   Codesegment KTEXT3. Threads gibt es auf dem 286 nicht (ein Thread je
   Task). Tests `\DEMO\SEMTEST`, `SHRTEST`, `NPTEST`, `IPCTEST` (Diskette 2 und Platte).
-- NE-Lader (5.6, in Arbeit, aus 6.3/6.5): Programme und DLLs im NE-Format
+- NE-Lader (5.6, aus 6.3/6.5): Programme und DLLs im NE-Format
   (OS/2 1.x, Windows; Open Watcom `format os2`), Importe über Ordinalzahl
   und Namen, Start-Routinen der DLLs, Ressourcen (DosGetResource),
   DosLoadModule/DosGetProcAddr und FAPI_SEGCTL für den Lader der GUI

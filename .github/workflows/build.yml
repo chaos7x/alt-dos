@@ -63,9 +63,11 @@ jobs:
           gh release create v5.x build/dos5*.img build/atdos-hd.zip build/atdos-cd.iso \
             --target "$GITHUB_SHA" --prerelease \
             --title "AT-DOS 5.7 in Arbeit (Zweig 5.x), Build $BNO" \
-            --notes "Weiterarbeit an 5.7 (Zweig 5.x). 5.6 steht zur Pruefung im Release test-5.6 (Zweig 5.6, nur noch Fehlerbehebungen). Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. Das fertige 5.5 steht im Release v5.5 (Zweig 5.5), 5.4 in v5.4, 5.3.2 in v5.3.2, 5.3.1 in v5.3.1, 5.3 in v5.3, 5.2 in v5.2, 5.1 in v5.1, 5.0 in v5.0."
+            --notes "Weiterarbeit an 5.7 (Zweig 5.x). Das fertige 5.6 steht im Release v5.6 (Zweig 5.6). Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. 5.5 steht in v5.5, 5.4 in v5.4, 5.3.2 in v5.3.2, 5.3.1 in v5.3.1, 5.3 in v5.3, 5.2 in v5.2, 5.1 in v5.1, 5.0 in v5.0."
 
-      - name: Testfassung "test-5.6" veroeffentlichen (Zweig 5.6)
+      - name: Release "v5.6" veroeffentlichen (Zweig 5.6)
+        # Text (Aenderungen von 5.5 zu 5.6) in docs/releases/5.6.md;
+        # neueste Version bleibt die 6.x-Linie
         if: github.ref == 'refs/heads/5.6' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,10 +75,11 @@ jobs:
           (cd build && zip -q atdos-hd.zip atdos-hd.img)
           BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
           gh release delete test-5.6 --yes --cleanup-tag 2>/dev/null || true
-          gh release create test-5.6 build/dos5*.img build/atdos-hd.zip build/atdos-cd.iso \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "AT-DOS 5.6 zur Pruefung, Build $BNO" \
-            --notes "AT-DOS 5.6 zur Pruefung (Zweig 5.6) fuer den 286 = 5.5 plus IPC wie OS/2 1.x, NE-Lader mit DLLs und die Oberflaeche von 6.6 (GUI-Rueckport 16./17.12.2026): Programm-Manager, Dateimanager, Editor, Uhr, Rechner, Systemsteuerung, Task-Manager, Druck-Manager, Hilfe, Registrierungs-Editor, OLE 2, Win16-Programme (Win16-Code bei Bedarf geladen, Absturzschutz); 256 Farben (640x480) auf ET4000 und Cirrus mit 2D-Einheit und Hardware-Zeiger (W32.SYS, CIRRUS.SYS), sonst VGA mit 16 Farben direkt in den Bildspeicher (SET GUICOLORS=16 erzwingt 16); x87-Emulator EMU387.SYS fuer Rechner ohne 287; HPFS; Setup mit Hardware-Erkennung. Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. atdos-hd.zip: startfaehige IDE-Platte (130/16/63, Typ User). atdos-cd.iso: Setup-CD wie bei Windows NT/2000 (alle Disketten auf einer CD; El Torito, im BIOS von CD starten - der SCAT kann das nicht, dort SETUP von Diskette 1 mit der CD als Quelle). Fuer den 386: AT-DOS 6.x."
+          gh release delete v5.6 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v5.6 build/dos5*.img build/atdos-hd.zip build/atdos-cd.iso \
+            --target "$GITHUB_SHA" --latest=false \
+            --title "AT-DOS 5.6, Build $BNO" \
+            --notes-file docs/releases/5.6.md
 
       - name: Release "v5.2" veroeffentlichen (Zweig 5.2)
         if: github.ref == 'refs/heads/5.2' && github.event_name != 'pull_request'

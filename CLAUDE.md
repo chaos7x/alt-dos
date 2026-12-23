@@ -27,14 +27,15 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.6 zur Prüfung (Zweig 5.6, test-5.6), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
+## Aktueller Stand: AT-DOS 5.6 fertig (Zweig `5.6`, Release `v5.6`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
 
-**`5.6` ist eingefroren** (Entscheidung des Nutzers, 22.12.2026, wie `6.6`):
-Stand 564b440e, dorthin nur noch Fehlerbehebungen, einzeln per
-`cherry-pick -x` von `5.x` – nicht mehr per Nachziehen auf den Stand von
-`5.x`. Alles Neue nur auf `5.x`, es zählt zur 5.7. Der Zweig `5.6` baut
-weiter die Testfassung `test-5.6`; `v5.6` erst nach Freigabe durch den
-Nutzer.
+AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
+freigeben“): ein Push auf `5.6` baut per CI das Release `v5.6`
+(`--latest=false`, neueste ist `v6.6`), Text in `docs/releases/5.6.md`.
+**`5.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
+dorthin nur Fehlerbehebungen, einzeln per `cherry-pick -x` von `5.x`
+(bei Bedarf 5.6.1) – nicht per Nachziehen auf den Stand von `5.x`. Alles
+Neue nur auf `5.x`, es zählt zur 5.7.
 
 Erledigt (15.12.2026, vom Nutzer gemeldet 03.12.2026, Build 240.184):
 Hänger der GUI nach dem Wechsel aus der Kompatibilitätsbox – `ldt_set`
