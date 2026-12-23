@@ -5,9 +5,9 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.5.1** (fertig, zum Herunterladen). **6.6** ist in der
-Prüfung – die Testfassung `test-6.6` liegt zum Ausprobieren bereit. Gearbeitet
-wird schon an **6.7**.
+Aktuelle Version: **6.6** (fertig, zum Herunterladen), für den 286 **5.6**.
+Was neu ist, steht in [docs/releases/6.6.md](docs/releases/6.6.md). Gearbeitet
+wird an **6.7**.
 
 ## Die Idee dahinter
 
@@ -104,18 +104,18 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.5.1** ist die
-fertige Version, **test-6.6** die Testfassung von 6.6 vor der Freigabe,
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.6** ist die
+fertige Version, **v5.6** die für den 286,
 **latest** der neueste Zwischenstand auf dem Weg zu 6.7 (kann Fehler enthalten).
 
 Was im Release liegt:
 
 - `atdos-hd.zip` – eine fertig eingerichtete Festplatte. **Am einfachsten.**
-- `atdos-vhd.zip` (in *latest* und *test-6.6*) – dieselbe Platte als VHD mit 600 MB,
+- `atdos-vhd.zip` (ab 6.6) – dieselbe Platte als VHD mit 600 MB,
   für VirtualBox, Hyper-V, 86Box und QEMU.
 - `atdos-fd.img`, `atdos-fd2.img`, … – die Setup-Disketten, wie früher bei
   MS-DOS. Diskette 1 startet und richtet AT-DOS auf einer Festplatte ein.
-- `atdos-cd.iso` (in *latest* und *test-6.6*) – die Setup-CD wie bei Windows NT/2000:
+- `atdos-cd.iso` (ab 6.6) – die Setup-CD wie bei Windows NT/2000:
   alle Disketten auf einer CD, man startet direkt von ihr. Ist AT-DOS schon
   eingerichtet, fragt die CD kurz nach einer Taste und startet sonst von
   der Festplatte.
@@ -161,10 +161,10 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 
 | Version | Für | Stand |
 |---|---|---|
-| 5.x | 286 | eigene Linie für den 286, wird weiter gepflegt |
+| 5.x | 286 | eigene Linie für den 286, aktuell **5.6** mit der Oberfläche aus 6.6 |
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
-| **6.6** | 386 | **zur Prüfung** (test-6.6): schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
+| **6.6** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 | 386 | in Arbeit (in *latest* schon enthalten): USB-Tastatur und -Maus, Textprogramme für OS/2 1.x, mehr Zubehör; danach Abschluss der 16-Bit-Linie |
 | 7.0 | 386 und neuer | geplant: 32 Bit |
 

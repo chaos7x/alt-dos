@@ -34,17 +34,17 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.5 fertig (Zweig `6.5`, Release `v6.5`), 6.6 zur Prüfung (Zweig `6.6`), Weiterarbeit auf `main` (6.7, Titel/VER seit 22.12.2026 „6.7“, `FAPI_VERSION` 0646h)
+## Aktueller Stand: AT-DOS 6.6 fertig (Zweig `6.6`, Release `v6.6`), Weiterarbeit auf `main` (6.7, Titel/VER seit 22.12.2026 „6.7“, `FAPI_VERSION` 0646h)
 
-6.6 zur Prüfung (16.12.2026, Fahrplan Schritt 3): Zweig `6.6` baut per CI
-die Testfassung `test-6.6`; Gesamttest und Funde in `docs/VERSIONEN.md`.
-`v6.6` erst nach Freigabe durch den Nutzer. Vorher kommt noch Multimedia
-(Entscheidung des Nutzers, 17.12.2026: Klang wie Windows 3.1, Aufnahme,
-CD-Audio, AVI; auch per Rückport in 5.6) – `docs/MULTIMEDIA.md`.
-**`6.6` ist eingefroren** (Entscheidung des Nutzers, 22.12.2026): dorthin
-nur noch Fehlerbehebungen (per `cherry-pick -x` von `main`) und die schon
-zugesagte getrennte Cache-Anzeige im Task-Manager; alles Neue nur auf
-`main` für 6.7. Rückport nach 5.x weiter wie bisher.
+AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
+freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
+CI das Release `v6.6` (neueste, löscht `test-6.6`); `v6.5.1` seitdem mit
+`--latest=false`, Release 6.5 als „ersetzt durch 6.6“ gekennzeichnet.
+Release-Text (Änderungen gegenüber der Vorversion) in `docs/releases/`.
+**`6.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
+dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
+6.6.1); alles Neue nur auf `main` für 6.7. Rückport nach 5.x weiter wie
+bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`).
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
@@ -52,7 +52,7 @@ Stand der Freigabe mit der Oberfläche, ein Push dorthin baut per CI das
 Release `v6.5` (als neuestes markiert, löscht `test-6.5`); `v6.4` baut
 seitdem mit `--latest=false`. Fehlerbehebungen für 6.5 auf `6.5` und
 `main` (bei Bedarf 6.5.1). **6.5.1** (09.12.2026, Zweig `6.5.1`, Release
-`v6.5.1`, jetzt neueste; `v6.5` mit `--latest=false`) = 6.5 mit der
+`v6.5.1`; `v6.5` mit `--latest=false`) = 6.5 mit der
 ISA-PnP-Korrektur, `docs/VERSIONEN.md`. Auf `main` der Umbau der Zeichenschicht für
 6.6: Stufe 1 erledigt (03.12.2026, `docs/GUI-NATIV.md` „Direkt in den
 Bildspeicher“: `VioDirect`, Ports vorn, Warten hinten, GUI ohne
@@ -1022,7 +1022,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | Dokument | Inhalt |
 |---|---|
 | `docs/FUNKTIONEN.md` | Technische Gesamtliste (früher im README): Was läuft, Programmformat, FAPI-Tabelle, Treiber, Bauen, Start von Platte |
-| `docs/VERSIONEN.md` | Freigaben 5.x–6.5, Meilensteine, Plan 6.0, Setup-Disketten |
+| `docs/VERSIONEN.md` | Freigaben 5.x–6.6, Meilensteine, Plan 6.0, Setup-Disketten |
 | `docs/KERNEL.md` | Codesegmente, Zeitscheibe/präemptiv, Panik/PROCFS, RUN=, F8, 287, Programme als 386-Code |
 | `docs/SPEICHER.md` | Paging, Speicher bis 4 GB, Auslagerung, Programmbereich, 2-MB-Sparen |
 | `docs/SPEICHERKARTE.md` | Speicherkarte physisch/linear |

@@ -16,7 +16,8 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.6** (Datei `VERSION`), freigegeben ist 6.5.1.
+`main` ist AT-DOS **6.7** (Datei `VERSION`), freigegeben sind 6.6 und,
+für den 286, 5.6 (23.12.2026).
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
 (`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,
@@ -24,9 +25,8 @@ DDE und eine lange Liste echter Programme laufen (`docs/GUI-WIN16.md`).
 Die Kompatibilität ist damit kaum noch das Hauptproblem; offen sind vor
 allem einzelne Programmfehler und das Tempo.
 
-Stand 21.12.2026: Schritt 1 und 2 sind bis auf Reste durch, Schritt 3
-steht vor der Freigabe – 6.6 liegt als `test-6.6` mit Multimedia bereit,
-der Rückport nach 5.6 läuft –, Schritt 4 ist erledigt (PCMCIA
+Stand 23.12.2026: Schritt 1 und 2 sind bis auf Reste durch, Schritt 3
+ist erledigt (`v6.6` und `v5.6` freigegeben), Schritt 4 ist erledigt (PCMCIA
 ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
 
 ## Die Schritte
@@ -104,7 +104,7 @@ auch im Alltag schlagen.
 Fachdokumente: `docs/SPEICHER.md`, `docs/GUI-NATIV.md` (Zeichenschicht,
 Tempo), `docs/KERNEL.md` (Codesegmente).
 
-### 3. 6.6 freigeben und Rückport nach 5.x
+### 3. 6.6 freigeben und Rückport nach 5.x (erledigt 23.12.2026)
 
 - **Multimedia vor der Freigabe** (Entscheidung des Nutzers, 17.12.2026,
   vorher Schritt 4): Klang der Systemsteuerung wie Windows 3.1,

@@ -8,8 +8,8 @@ der Verlauf der Versionen in [VERSIONEN.md](VERSIONEN.md).
 
 Zweige (Stand 21.12.2026): `main` = Weiterarbeit der 386-Linie; sie meldet
 sich als 6.6, enthält aber schon Teile, die für 6.7 vorgesehen sind (was
-davon nicht in der Testfassung `test-6.6` steckt, nennt
-[VERSIONEN.md](VERSIONEN.md)). `6.6` = Testfassung `test-6.6`,
+davon nicht im Release `v6.6` steckt, nennt
+[VERSIONEN.md](VERSIONEN.md)). `6.6` = Release `v6.6`,
 `6.0` bis `6.5.1` = freigegebene Fassungen (neueste: `v6.5.1`; ein Push baut
 das jeweilige Release). `5.x` = Weiterarbeit der 286-Linie (freigegeben:
 `5.0` bis `5.5`, 5.6 zur Prüfung).
