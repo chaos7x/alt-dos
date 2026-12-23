@@ -629,6 +629,24 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   FAT; Setup von fünf Disketten auf HPFS und auf FAT, Neustart),
   86Box 386DX/40 4 MB AHA-154xC (Diskette 1: C: HPFS Einheit 0, D:
   FAT16 Einheit 1, CHKDSK C:; Start von HPFS über das SCSI-BIOS).
+- **Buchstaben beim Start der Setup-CD, zweiter Fund** (23.12.2026, vom
+  Nutzer gemeldet: Build 2312, P3B-F mit AIC7XXX – HPFS wieder nicht
+  C:). `HPFS.IFS` stand beim Vorladen an letzter Stelle; mit den
+  gewachsenen Treibern (englische Meldungen) und der größeren CONFIG.SYS
+  war der Vorladebereich auf dem P3B-F vorher voll: „HPFS.IFS: nicht
+  gefunden“, FAT16 von Einheit 1 wurde C:. In QEMU (639 KB
+  konventionell) passte es gerade noch. Jetzt lädt `preload.c` eine
+  aktive Zeile `IFS=HPFS.IFS` gleich nach BASEDEV= (und `ISO9660.IFS`)
+  vor. Was nicht mehr passt, holt `cfg_drvpath` nun auch beim CD-Start
+  nach: es hängt die CD dafür früher ein (vorher „nicht gefunden“).
+  `tools/precheck.py` bricht den Bau ab, wenn CONFIG.SYS, BASEDEV=-
+  Treiber, `ISO9660.IFS` und `HPFS.IFS` der Setup-CD nicht mehr in die
+  88 KB passen, die auch bei 600 KB konventionell da sind (Stand 83.584
+  Byte). Zweig 6.6 (6.6.1) ist nicht betroffen, dort passt alles.
+  Geprüft: 86Box P3B-F 256 MB, AHA-2944UW, HPFS Einheit 0, FAT16
+  Einheit 1, ZIP, SCSI-CD (Fehler mit Build 2312 nachgestellt, jetzt C:
+  HPFS, D: FAT16, VMOUSE.SYS von der CD nachgeladen); QEMU CD-Start mit
+  IDE, Start von FAT16 und von HPFS.
 - **Neunter Bereich einer Datei** (18.12.2026, vom Nutzer in 86Box
   gemeldet: P3B-F, AHA-2940U mit Karten-BIOS, `test-6.6` Build 1961,
   HPFS 1 GB auf Einheit 0 – nach „AT-DOS 6.6 wird geladen (HPFS)“ stand

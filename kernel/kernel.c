@@ -8074,7 +8074,14 @@ static const char *cfg_drvpath(const char *v)
     if (!ifs_open(PRE_DRIVE, w, &f))
         return v;                       /* vorgeladen                   */
     if ((d = find_boot_vol()) < 0) {
-        mount_mods();                   /* HPFS: Modul schon geladen?   */
+        if (boot_mufs == 4) {           /* Setup-CD: jetzt schon einhaengen */
+            for (t = 0; t < nifsmod && !(ifsmod[t].classes & IFS_CLASS_CD); t++)
+                ;
+            if (t == nifsmod)
+                load_driver("ISO9660.IFS", 1);
+            cd_drives();
+        } else
+            mount_mods();               /* HPFS: Modul schon geladen?   */
         if ((d = find_boot_vol()) < 0)
             return v;
     }
