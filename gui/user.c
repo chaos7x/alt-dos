@@ -3710,7 +3710,8 @@ BOOL API ShowWindow(HWND h, short cmd)
         return was;
     if (cmd == 0) {                             /* SW_HIDE              */
         if (was) {                              /* wie Windows zuerst   */
-            send_msg(h, WM_SHOWWINDOW, 0, 0);
+            if (!(nr & 2))
+                send_msg(h, WM_SHOWWINDOW, 0, 0);
             wpos_msg(h, 0x0046, 0x0097);        /* HIDE|NOACTIVATE|NOZ.. */
             if ((w = wptr(h)) == 0)
                 return was;
@@ -3720,11 +3721,11 @@ BOOL API ShowWindow(HWND h, short cmd)
             w->visible = 0; win_gen++;
             mm_fake = 1;                        /* Zeiger neu (R_MSG UnterMaus) */
             sb_flush();
-            if (!nr && sb_h == h && sb_sel && rsame(&sb_r, &w->wr) &&
+            if (!(nr & 1) && sb_h == h && sb_sel && rsame(&sb_r, &w->wr) &&
                 gdi_save(&sb_r, 1, sb_sel)) {   /* CS_SAVEBITS: Bild zurueck */
                 sb_sel = 0;                     /* (R_MSG Expose.sb)     */
                 sb_h = 0;
-            } else if (!nr) {                   /* SWP_NOREDRAW: Bild bleibt */
+            } else if (!(nr & 1)) {             /* SWP_NOREDRAW: Bild bleibt */
                 expose_kid(w, &w->wr);          /* (R_MSG Expose.nr)     */
                 erase_now();                    /* Grund gleich loeschen */
                 if ((w = wptr(h)) == 0)
@@ -3734,6 +3735,8 @@ BOOL API ShowWindow(HWND h, short cmd)
                 sb_drop();
             wpos_msg(h, 0x0047, 0x1897);
             if ((w = wptr(h)) == 0)
+                return was;
+            if (nr & 2)
                 return was;
             if (focus && wptr(focus) && top_of(wptr(focus)) == w)
                 focus = 0;
@@ -3750,7 +3753,8 @@ BOOL API ShowWindow(HWND h, short cmd)
         w->sbdone = 0;                          /* CS_SAVEBITS: wie Windows */
         if (sb_cls(w))                          /* vor dem ersten Zeichnen */
             sb_take(w);                         /* (Kinder zeichnen evtl. */
-        send_msg(h, WM_SHOWWINDOW, 1, 0);       /* vor dem Fenster selbst) */
+        if (!(nr & 2))
+            send_msg(h, WM_SHOWWINDOW, 1, 0);   /* vor dem Fenster selbst) */
         wpos_msg(h, 0x0046, sf);
         if ((w = wptr(h)) == 0)
             return 0;
@@ -3760,13 +3764,13 @@ BOOL API ShowWindow(HWND h, short cmd)
                                                    Bewegung ans Fenster unter
                                                    dem Zeiger (R_MSG UnterMaus,
                                                    SDK-Beispiel INPUT) */
-        if (!nr) {                      /* SWP_NOREDRAW: nichts ungueltig */
+        if (!(nr & 1)) {                /* SWP_NOREDRAW: nichts ungueltig */
             w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
             invalidate(w, 0, 1);
         }
         {                               /* Windows 3.1 (R_MSG "Expose.show"): */
             struct wnd FAR *p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
-            if (p && p->visible && !nr) {   /* auch Elternfenster darunter */
+            if (p && p->visible && !(nr & 1)) { /* auch Elternfenster darunter */
                 RECT r = w->wr;
                 r.left -= p->cr.left; r.right -= p->cr.left;
                 r.top -= p->cr.top; r.bottom -= p->cr.top;
@@ -4104,7 +4108,11 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
        2.0 versteckt sein Eingabefeld (OKttbx) nach der Auswahl aus einer
        Aufklappliste so und zeichnet den Feldinhalt nicht neu - vorher
        machten wir die Stelle im Formular ungueltig, das Feld blieb leer */
-    sw_nored = (f & 8) ? 1 : 0;
+    /* Bit 1: ueber SetWindowPos meldet Windows 3.1 kein WM_SHOWWINDOW, und
+       beim Verstecken bleiben aktives Fenster und Fokus (R_MSG "Expose.SwpHide.*").
+       Access 2.0 versteckt so beim Laden sein Hauptfenster - vorher war
+       danach kein Fenster mehr aktiv */
+    sw_nored = (f & 8) ? 3 : 2;
     if (f & 0x40) ShowWindow(h, (f & 0x10) ? 8 : 5);
     if (f & 0x80) ShowWindow(h, 0);
     sw_nored = 0;
