@@ -1272,6 +1272,8 @@ struct fapi_proc3 {
     unsigned char  rsv;
 };
 #define PROC_INFO3          3
+/* 4 und 5 belegt: PROC_MEMMAP/PROC_MEMNAME auf 5.x (MEM /D) - hier
+   FAPI_ERROR, nicht anders vergeben */
 #define PROC_SELF           1       /* der aufrufende Task              */
 #define PROC_PROT           2       /* nicht beendbar                   */
 #define BUS_PCI             0       /* struct fapi_pcidev               */
