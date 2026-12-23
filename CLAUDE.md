@@ -1278,6 +1278,13 @@ Dazu der Hänger bei wenig Speicher: `exports` liegt beim Lader
 build.sh. Nichts eigenes für 5.x nötig: Bibliotheken und Beispiele sind
 286-Code, das Archiv aus `main` gilt für beide Linien. Mit S5 (6.7) die
 Beispiele auf 5.7 laufen lassen und die Header angleichen
+(158) FAPI-Referenz (main 6bd3f448, 23.12.2026): `docs/FAPI-REFERENZ.md`,
+`tools/refcheck.py`, `tests/sdk/reftest.c`, `mdtext` in `tools/mksdk.py`,
+Makros AudRecOpen/AudRead/AudRecClose in `apps/fapi.h`. Die Referenz gilt
+für beide Linien und nennt je Aufruf „ab 5.x / 6.y“: beim Rückport nur die
+Angaben berichtigen, die sich dadurch ändern (DosFileLock, DosJoystick und
+DosPower haben hier nur eine Nummer, der Kernel antwortet FAPI_ERROR), und
+`reftest.exe` auf dem 286 laufen lassen.
 (`docs/SDK-DDK.md` „Zusagen“); die SPDX-Zeile mit der eCos-Ausnahme beim
 nächsten Rückport der SDK-Dateien mitnehmen (main f9023afa).
 
