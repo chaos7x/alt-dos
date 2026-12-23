@@ -1302,6 +1302,12 @@ Entladen nehmen alle Anmeldungen zurück), `net_drop`, `comx_drop`;
 IDC, `DH_POLL` und `DH_COMREG` erst mit (150) bzw. der USB-DDI, dann aber
 zwingend. `docs/TREIBER-HANDBUCH.md` (Nummern, die es hier nicht gibt,
 kennzeichnen), `tests/sdk/drvtest.c`, Vorlage `platte`, `refcheck.py`.
+(162) erledigt 23.12.2026 (Fenstertabelle wächst, 64 bis 256 statt fest
+96; Quelle wie main). Dabei zwei alte Fehler nur in 5.x behoben:
+`SEG_REALLOC` auf 64 KB belegte nur 4 KB (16 Einheiten zu 256 Byte statt
+4 KB) und überschrieb fremden Speicher; `code_drop` verwarf den Code eines
+Programms, das noch nie gelaufen war – #TS im Kernel beim ersten
+Taskwechsel (QEMU, 4 MB). Beide stecken auch in 5.6.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

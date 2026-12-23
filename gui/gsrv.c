@@ -656,7 +656,7 @@ WORD API GnTaskInfo(WORD i, struct gtask FAR *g)
     g->pid = px_is(i) ? PX(i)->pid : 0xFFFF;
     g->hung = (BYTE)user_task_hung(i);
     fstrncpy(g->name, wt[i].name, 9);
-    for (k = 0; k < NWND; k++) {        /* erstes sichtbares Hauptfenster */
+    for (k = 0; k < ww_top; k++) {        /* erstes sichtbares Hauptfenster */
         struct wnd FAR *w = &ww[k];
         if (w->used && w->visible && w->task == (int)i &&
             !(w->style & 0x40000000UL) && !w->owner) {     /* WS_CHILD */
