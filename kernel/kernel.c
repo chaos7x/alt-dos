@@ -7469,7 +7469,12 @@ static void __far kt_scopy(char *d, const char *s, int m) { scopy(d, s, m); }
 /* Ende des Starts: kmain liegt in ITEXT - erst hier im ersten Segment den
    Startcode freigeben (kinit_done kehrt hierher zurueck), dann der
    Scheduler; zurueck nach kmain geht es nie */
-static void __far kt_boot_end(void) { kinit_done(); sched_start(); }
+static void __far kt_boot_end(void)
+{
+    kinit_done();                       /* kehrt mit gesperrten Interrupts   */
+    k_sti();                            /* zurueck                           */
+    sched_start();
+}
 #define set_desc kt_set_desc
 #define rd16 kt_rd16
 #define blk_read kt_blk_read

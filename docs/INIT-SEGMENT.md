@@ -396,6 +396,12 @@ Segment) für die 31 Laufzeitfunktionen, die der Startcode nah ruft, und
 - Ende des Starts über `kt_boot_end` im ersten Segment: erst
   `kinit_done`, dann `sched_start` – kinit_done darf nicht nach kmain
   zurückkehren, das liegt selbst in ITEXT.
+  Seit 23.12.2026 mit gesperrten Interrupts zwischen `access = 0` und
+  der Rückkehr (`kd_cli`, `k_sti` in `kt_boot_end`): ein Takt genau dort
+  konnte mit IRET nicht mehr nach KCODEI zurück – „KERNEL PANIC: #GP …
+  bei 0008:0691 (Fehlercode 02C8h)“ beim Start, sehr selten (einmal in
+  QEMU gesehen). Mit einer Warteschleife an der Stelle kam die Panik
+  jedes Mal, mit der Sperre nie.
 - Beim Real-Mode-Teil (preload, gdt_build) bleibt es: er läuft mit
   CS = 1000h vor dem Umschalten.
 
