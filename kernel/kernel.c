@@ -2648,7 +2648,8 @@ static int bc_due(void);
 static void bc_flush(void);
 static void bc_regrow(void);
 static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size);
-static void sleep_ticks(unsigned n)
+/* Leerlauf (DosSleep, Warten auf Tasten, Schlange der Oberflaeche leer) */
+static void idle_write(void)
 {
     if (klock < 0 || klock == current) {
         klock_enter();                  /* Leerlauf: verzoegerte Daten   */
@@ -2657,6 +2658,11 @@ static void sleep_ticks(unsigned n)
         bc_regrow();                    /* abgegebene Stuecke zurueck    */
         klock_leave();
     }
+}
+
+static void sleep_ticks(unsigned n)
+{
+    idle_write();
     task[current].wake = get_ticks() + n;
     schedule_next();
 }
@@ -3297,9 +3303,14 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
        es ueberschreiben (so bekam DosWrite die Laenge eines anderen) */
     unsigned a3 = fapi_dx, r;
     ifs_notready = 0;
-    if (fapi_nolock(fn, a1))
+    if (fapi_nolock(fn, a1)) {
         r = fapi_inner(fn, usel, a1, a2, a3);
-    else {
+        /* die ruhende Oberflaeche wartet an ihrer Schlange, nicht in
+           sleep_ticks: verzoegerte Daten blieben sonst liegen, bis
+           wieder jemand auf eine Datei zugriff (23.12.2026) */
+        if (fn == FAPI_QUEUE && r && bc_due())
+            idle_write();
+    } else {
         klock_enter();
         r = fapi_inner(fn, usel, a1, a2, a3);
         if (bc_due())

@@ -20,7 +20,11 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Verdrängen, nach Ablauf der Frist (`bc_due`: am Ende jedes FAPI-Aufrufs
   mit Sperre und in `sleep_ticks`, also auch beim Warten auf Tasten) und
   in `blk_flush` (SHUTDOWN, Strg+Alt+Entf, Entsperren nach CHKDSK/FORMAT/
-  FDISK). `bc_wb` schreibt direkt aus dem Cache (buf_phys/buf_sel aufs
+  FDISK).
+  Seit 23.12.2026 auch, wenn die Oberfläche an ihrer leeren Schlange
+  wartet (`idle_write`); vorher blieben Daten bei ruhender Oberfläche
+  nur im Speicher.
+  `bc_wb` schreibt direkt aus dem Cache (buf_phys/buf_sel aufs
   Fenster), DMABUF bleibt unberührt. Vorausgelesenes überschreibt nie
   verzögert Geschriebenes. Disketten sofort (eigener Spurpuffer), ihre
   Einträge fliegen bei Wechsel raus. Sauber-Bit (`mark_in_use`,
