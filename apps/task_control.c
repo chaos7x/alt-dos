@@ -12,6 +12,7 @@
  *   Laendereinst. WIN.INI [intl], COUNTRY= in der CONFIG.SYS
  *   Desktop       Muster, Hintergrundbild, Bildschirmschoner, Blinkrate
  *   Anschluesse   COM1-COM4 -> WIN.INI [ports] + DosComCtl
+ *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
  *   Schriftarten  TrueType-Schriften in \DOS\FONTS, Core Fonts laden
  *   Drucker       Standarddrucker, Anschluss je Drucker -> WIN.INI [windows]
@@ -24,7 +25,7 @@
 #include "atgui.h"
 #include "country.h"
 
-#define NAPP    11
+#define NAPP    13
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
 #define COLS    4
@@ -42,7 +43,8 @@ static BYTE tpl[2200];
 
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit",
-    "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse" };
+    "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse",
+    "System", "Netzwerk" };
 /* Erklaerung in der Statuszeile */
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
@@ -55,77 +57,13 @@ static const char *const app_info[NAPP] = {
     "Zeigt, l\xE4" "dt und entfernt Schriftarten.",
     "W\xE4hlt Standarddrucker und Druckeranschluss.",
     "Hintergrundbild, Muster, Bildschirmschoner.",
-    "Stellt die seriellen Anschl\xFCsse COM1 bis COM4 ein." };
+    "Stellt die seriellen Anschl\xFCsse ein.",
+    "Auslagerungsdatei, Platten-Cache, Sprache.",
+    "IP-Adresse, DNS, Rechnername, Firewall." };
 
-/* ---- kleine Hilfen ------------------------------------------------------ */
-static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
-static void scpy(char *d, const char *s, short n)
-{
-    while (--n > 0 && *s)
-        *d++ = *s++;
-    *d = 0;
-}
-static void scat(char *d, const char *s) { scpy(d + slen(d), s, 300); }
-static char *num(char *d, WORD v)
-{
-    char t[6];
-    short n = 0;
-    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n) *d++ = t[--n];
-    *d = 0;
-    return d;
-}
-static WORD atou(const char *s)
-{
-    WORD v = 0;
-    while (*s == ' ') s++;
-    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
-    return v;
-}
-static short upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c; }
+#include "ctl_util.c"                   /* Hilfen, auch fuer CTLSYS.EXE   */
+#include "ctl_cfg.c"                    /* CONFIG.SYS aendern             */
 
-static void okcancel(struct dlgb *d, short y, short w)
-{
-    DlgItem(d, w / 2 - 54, y, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
-    DlgItem(d, w / 2 + 4, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
-            "Abbrechen");
-}
-static void lb_add(HWND h, short id, const char *s)
-{
-    GuiSendMessageStr(GuiGetDlgItem(h, id), LB_ADDSTRING, 0, s);
-}
-static short lb_cur(HWND h, short id)
-{
-    return (short)GuiSendDlgItemMessage(h, id, LB_GETCURSEL, 0, 0);
-}
-/* Regler (waagerechte Bildlaufleiste) */
-static void sb_init(HWND h, short id, short lo, short hi, short v)
-{
-    HWND c = GuiGetDlgItem(h, id);
-    GuiSetScrollRange(c, SB_CTL, lo, hi, 0);
-    GuiSetScrollPos(c, SB_CTL, v, 1);
-}
-/* WM_HSCROLL im Dialog: neue Stellung des Reglers (lo..hi), -1 = keiner */
-static short sb_move(HWND h, WORD wp, DWORD lp, short lo, short hi, short page)
-{
-    HWND c = HIWORD(lp);
-    short v = GuiGetScrollPos(c, SB_CTL);
-    (void)h;
-    switch (wp) {
-    case SB_LINEUP: v--; break;
-    case SB_LINEDOWN: v++; break;
-    case SB_PAGEUP: v -= page; break;
-    case SB_PAGEDOWN: v += page; break;
-    case SB_THUMBPOSITION: case SB_THUMBTRACK: v = (short)LOWORD(lp); break;
-    case SB_LEFT: v = lo; break;
-    case SB_RIGHT: v = hi; break;
-    default: return -1;
-    }
-    if (v < lo) v = lo;
-    if (v > hi) v = hi;
-    GuiSetScrollPos(c, SB_CTL, v, 1);
-    return v;
-}
 static void win_int(const char *key, WORD v)
 {
     num(tmp, v);
@@ -423,99 +361,18 @@ static const char *const land_name[CTRY_N] = {
     "Australien", "T\xFCrkei", "Portugal", "Finnland", "Tschechien", "Slowakei" };
 static short l_sel;
 
-/* COUNTRY=nnn in X:\CONFIG.SYS ersetzen oder anhaengen (bis 60 KB; eine
-   groessere Datei bleibt unberuehrt - frueher wurde sie hinter 8 KB
-   abgeschnitten und so zurueckgeschrieben) */
+/* COUNTRY=nnn in der CONFIG.SYS ersetzen oder anhaengen */
 static short cfg_country(WORD code)
 {
-    WORD h, n, sel, i, ls, k;
-    char __far *b;
-    static char path[] = "C:\\CONFIG.SYS";
     static char nl[24];
-    if (!FAPI_FAILED(DosGetEnv("COMSPEC", tmp, sizeof(tmp))) && tmp[1] == ':')
-        path[0] = tmp[0];
-    sel = DosAllocSeg(0);
-    if (FAPI_FAILED(sel))
-        return 0;
-    b = (char __far *)((unsigned long)sel << 16);
-    n = 0;
-    h = DosOpen(path);
-    if (!FAPI_FAILED(h)) {
-        for (;;) {                              /* ueber DS-Puffer lesen */
-            WORD r = DosRead(h, tmp, 256);
-            if (FAPI_FAILED(r) || !r)
-                break;
-            if (n > 61440U) {                   /* zu gross: nichts aendern */
-                DosClose(h);
-                DosFreeSeg(sel);
-                return 0;
-            }
-            for (i = 0; i < r; i++)
-                b[n + i] = tmp[i];
-            n += r;
-        }
-        DosClose(h);
-    }
     scpy(nl, "COUNTRY=", sizeof(nl));
     if (code < 100) scat(nl, "0");
     if (code < 10) scat(nl, "0");
     num(nl + slen(nl), code);
-    k = slen(nl);
-    for (ls = 0; ls < n; ) {                    /* Zeile COUNTRY= suchen */
-        for (i = ls; i < n && (b[i] == ' ' || b[i] == '\t'); i++)
-            ;
-        if (n - i >= 8) {
-            static const char key[] = "COUNTRY";
-            short j;
-            for (j = 0; j < 7 && upc(b[i + j]) == key[j]; j++)
-                ;
-            if (j == 7) {
-                WORD e = i + 7, rest;
-                while (e < n && b[e] == ' ') e++;
-                if (e < n && b[e] == '=') {
-                    for (e = ls; e < n && b[e] != '\r' && b[e] != '\n'; e++)
-                        ;
-                    rest = n - e;               /* Zeile ls..e ersetzen  */
-                    if (k > e - ls) {           /* laenger: nach hinten  */
-                        WORD d2 = k - (e - ls);
-                        for (j = (short)rest - 1; j >= 0; j--)
-                            b[e + d2 + j] = b[e + j];
-                        n += d2;
-                    } else {
-                        WORD d2 = (e - ls) - k;
-                        for (j = 0; j < (short)rest; j++)
-                            b[ls + k + j] = b[e + j];
-                        n -= d2;
-                    }
-                    for (j = 0; j < (short)k; j++)
-                        b[ls + j] = nl[j];
-                    goto write;
-                }
-            }
-        }
-        while (ls < n && b[ls] != '\n')
-            ls++;
-        ls++;
-    }
-    if (n && b[n - 1] != '\n') { b[n++] = '\r'; b[n++] = '\n'; }
-    for (i = 0; i < k; i++)
-        b[n++] = nl[i];
-    b[n++] = '\r'; b[n++] = '\n';
-write:
-    h = DosCreate(path);
-    if (FAPI_FAILED(h)) {
-        DosFreeSeg(sel);
+    if (!cfg_load())
         return 0;
-    }
-    for (i = 0; i < n; i += k) {                /* ueber DS-Puffer        */
-        k = n - i > 256 ? 256 : n - i;
-        for (ls = 0; ls < k; ls++)
-            tmp[ls] = b[i + ls];
-        DosWrite(h, tmp, k);
-    }
-    DosClose(h);
-    DosFreeSeg(sel);
-    return 1;
+    cfg_put("COUNTRY", nl);
+    return cfg_save() == CFG_OK;
 }
 
 /* ---- Klang -------------------------------------------------------------- */
@@ -1674,6 +1531,12 @@ static void a_druck(void)
 }
 
 /* ---- Hauptfenster ------------------------------------------------------- */
+static void run_app(const char *cmd)            /* Bereich als eigenes Programm */
+{
+    if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
+        GuiMessageBox(hmain, "CTLSYS.EXE l\xE4\xDF" "t sich nicht starten.",
+                      "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
+}
 static void open_app(short i)
 {
     switch (i) {
@@ -1688,6 +1551,8 @@ static void open_app(short i)
     case 8: a_druck(); break;
     case 9: a_desk(); break;
     case 10: a_port(); break;
+    case 11: run_app("CTLSYS.EXE SYSTEM"); break;
+    case 12: run_app("CTLSYS.EXE NETZWERK"); break;
     }
 }
 

@@ -331,6 +331,38 @@ def i_cpport():
     return p
 
 
+def i_cpsys():
+    """System: Rechner mit offenem Gehaeuse, Speicherriegel"""
+    p = Pic()
+    p.rect(2, 8, 29, 24, LGRY, BLK)             # Gehaeuse
+    p.rect(5, 11, 17, 21, DGRY, BLK)            # Einblick
+    for x in (7, 10, 13):                       # Riegel
+        p.rect(x, 13, x + 1, 19, DGRN)
+    p.rect(20, 11, 27, 13, WHT, BLK)            # Laufwerk
+    p.hline(21, 26, 12, BLK)
+    p.rect(20, 16, 27, 18, WHT, BLK)
+    p.px(26, 21, RED)                           # Leuchten
+    p.px(23, 21, GRN)
+    p.rect(5, 25, 8, 27, DGRY, BLK)             # Fuesse
+    p.rect(23, 25, 26, 27, DGRY, BLK)
+    return p
+
+
+def i_cpnetz():
+    """Netzwerk: zwei Bildschirme an einem Kabel"""
+    p = Pic()
+    for x in (1, 18):
+        p.rect(x, 4, x + 12, 13, LGRY, BLK)
+        p.rect(x + 2, 6, x + 10, 11, DCYN, BLK)
+        p.rect(x + 4, 14, x + 8, 15, DGRY)
+        p.rect(x + 1, 16, x + 11, 18, LGRY, BLK)
+        p.vline(x + 6, 19, 25, BLK)
+    p.rect(2, 26, 29, 27, DBLU)
+    p.rect(6, 25, 8, 28, DBLU)
+    p.rect(23, 25, 25, 28, DBLU)
+    return p
+
+
 def i_cpdruck():
     p = Pic()
     p.rect(8, 2, 23, 12, WHT, BLK)              # Blatt oben
@@ -395,7 +427,7 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
-    'CPDESK': i_cpdesk, 'CPPORT': i_cpport,
+    'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
     'CDSPIEL': i_cdspiel, 'MEDIA': i_media,
 }

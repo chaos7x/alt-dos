@@ -865,7 +865,7 @@ Wunsch des Nutzers (mit einem Bild der Systemsteuerung von Windows 3.1:
 - **Aufteilung**: Farben, Desktop, Ländereinstellungen und Anschlüsse in
   `apps/ctl_win.c` (von task_control.c eingebunden). Statuszeile mit einer
   Erklärung zum gewählten Bereich. CONTROL.EXE hat 59.200 Byte, die Grenze
-  für FX-Dateien ist 65.280 – Stufe 2 braucht ein zweites Programm.
+  für FX-Dateien ist 65.280 – Stufe 2 liegt deshalb in CTLSYS.EXE.
 - **Desktop** in `gui/desk.c`: GUI.EXE zeichnet Bild und Muster selbst
   (`desk_paint`), auch für Win16 (SetDeskWallPaper, SetDeskPattern,
   SystemParametersInfo). BMP mit 1, 4, 8 und 24 Bit, OS/2-Kopf, kleine
@@ -893,6 +893,37 @@ Kernel fand den Merker `fapi_gdir` nicht, weil Programmdaten im
 Programmbereich (linear 1–2 GB) liegen, SCRATCH2 aber physische Adressen
 nimmt. Jetzt über `sa_phys` (segpg.c); ist die Seite ausgelagert, bleiben
 die Ports zu, und der erste Zugriff holt es nach (`vio_gdir_bg`).
+
+### Ausbau 6.7, Stufe 2 (23.12.2026)
+
+Bereiche „System“ und „Netzwerk“ in einem eigenen Programm `CTLSYS.EXE`
+(`apps/task_ctlsys.c`, 25 KB, Diskette 6); CONTROL startet es mit
+`SYSTEM` bzw. `NETZWERK`. Gemeinsame Hilfen in `apps/ctl_util.c`.
+
+- **CONFIG.SYS ändern** (`apps/ctl_cfg.c`, auch für COUNTRY= in den
+  Ländereinstellungen): nur die betroffene Zeile, der Rest bleibt Byte für
+  Byte. Gibt es die Zeile noch nicht, kommt sie hinter ihr Beispiel
+  (`REM SWAPPATH=…`), „Automatisch“ nimmt sie wieder heraus. Vorher
+  `CONFIG.BAK`; über 16 KB (`CFG_MAX`) wird nichts geschrieben. Danach
+  bietet der Dialog den Neustart an (ExitWindows, alle Programme werden
+  gefragt).
+- **System**: Auslagerungsdatei (Automatisch, Keine, eigene mit Laufwerk
+  und Größe; angeboten werden nur Laufwerke, die der Kernel nimmt: feste
+  Platten mit FAT und das Startlaufwerk), Platten-Cache (`CACHE=min,s,max`),
+  Sprache der Programme (`SET LANG=`, `docs/MEHRSPRACHIG.md`), dazu der
+  Zustand von jetzt. Auf 5.x ohne Sprache, und „Keine“ ist dort die
+  Vorgabe (keine SWAPPATH-Zeile).
+- **Netzwerk**: Zustand je Karte (Verbindung, Adresse, Gateway, DNS), DHCP
+  erneuern und freigeben. Adresse, DNS, Firewall und IPv6 stehen in der
+  Zeile `DEVICE=TCPIP.SYS`; Schalter, die der Dialog nicht kennt, bleiben.
+  Den Rechnernamen setzt `HOSTNAME.EXE` sofort; ist der Rechner in einer
+  Domäne (`DOMAIN.KEY`), ist das Feld gesperrt. Ohne TCPIP.SYS Hinweis auf
+  `SETUP /HW`.
+
+Geprüft in QEMU: 4 MB ohne Netz (SWAPPATH, CACHE und LANG gesetzt, nach dem
+Neustart wirksam, zurück auf Automatisch = CONFIG.SYS wie vorher), 16 MB mit
+RTL8139 (feste Adresse, DNS und Name nach dem Neustart in IPCONFIG, zurück
+auf DHCP, Freigeben und Erneuern), Land gewechselt.
 
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).

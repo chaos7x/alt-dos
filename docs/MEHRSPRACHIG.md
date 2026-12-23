@@ -10,7 +10,8 @@ Englisch ist die erste weitere Sprache.
 `SET LANG=EN` in der CONFIG.SYS schaltet die Programme auf Englisch, ohne
 die Zeile (oder mit einer Sprache, die ein Programm nicht hat) sind sie
 deutsch. An der Eingabeaufforderung gilt `SET LANG=EN` bzw. `DE` für
-alles, was diese Sitzung danach startet. Unabhängig davon sind
+alles, was diese Sitzung danach startet. In der Oberfläche:
+Systemsteuerung, „System“. Unabhängig davon sind
 `COUNTRY=` (Datum, Zahlen) und `KEYB` (Tastatur). Rückfragen nehmen in
 beiden Sprachen `J` und `Y`; XCOPY fragt englisch mit F/D statt D/V.
 
@@ -76,7 +77,7 @@ auch im Codesegment Texte stehen dürfen.
 |---|---|---|
 | 1 | Mechanik; CMD, DOS-Befehle, FDISK, FORMAT, CHKDSK für FAT | 23.12.2026, QEMU |
 | 2 | übrige Textprogramme: CHKDSK/CONVERT für die anderen Dateisysteme, EDIT, FM, LESS, MSD, Packer, Textwerkzeuge, Netz, SSH, Domäne, SETUP | 23.12.2026, QEMU |
-| 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | offen |
+| 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | Sprachwahl in der Systemsteuerung („System“) 23.12.2026, Rest offen |
 | 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü) | offen |
 | 5 | Kernel (Startmeldungen, Statuszeile, Panik), Treiber, CONFIG.SYS-Texte | offen |
 

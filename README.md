@@ -41,7 +41,7 @@ Darüber hinaus:
   nebeneinander.
 - **Grafische Oberfläche** (Befehl `GUI`) im Stil zwischen Windows 3.1 und
   OS/2, mit eigenen Programmen: Programmstarter, Dateiverwaltung, Editor,
-  Uhr, Rechner, Systemsteuerung, Task-Manager. Dazu Multimedia wie bei
+  Uhr, Rechner, Systemsteuerung (auch für Netzwerk und Speicher), Task-Manager. Dazu Multimedia wie bei
   Windows 3.1: Klänge zu Ereignissen, Klangrecorder, CD-Spieler und eine
   Medienwiedergabe für Videos (AVI), Musik und Audio-CDs.
 - **Programme für Windows 3.1** laufen direkt in dieser Oberfläche, ohne dass

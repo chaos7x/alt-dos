@@ -298,6 +298,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   15 s zum Bestätigen, sonst zurück; Ablage wie bei Windows NT in der
   Registry (`HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\
   Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution`)
+  Seit 6.7/5.7 auch „System“ (Auslagerungsdatei, Platten-Cache, Sprache
+  der Programme) und „Netzwerk“ (Adresse oder DHCP, DNS, Rechnername,
+  Firewall) in `CTLSYS.EXE` – beide ändern nur ihre Zeilen in der
+  CONFIG.SYS (alte Fassung `CONFIG.BAK`), `docs/GUI-NATIV.md`.
 - Klangrecorder (`KLANGREC.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess, Gruppe Zubehör): WAV öffnen, abspielen,
   aufnehmen (Audio-FAPI, 11025 Hz/8 Bit/mono, bis 512 KB), vor/nach der
