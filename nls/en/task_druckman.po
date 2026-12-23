@@ -1,5 +1,71 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_druckman.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "AT-DOS Laserdrucker"
+msgstr "AT-DOS Laserdrucker"
+
+msgid "AT-DOS Farbdrucker"
+msgstr "AT-DOS Farbdrucker"
+
+msgid "AT-DOS PostScript-Drucker"
+msgstr "AT-DOS PostScript-Drucker"
+
+msgid " KB"
+msgstr " KB"
+
+msgid "windows"
+msgstr "windows"
+
+msgid "device"
+msgstr "device"
+
+msgid " an "
+msgstr " on "
+
+msgid ":  (Standard)"
+msgstr ":  (Default)"
+
+msgid "devices"
+msgstr "devices"
+
+msgid "Drucker an "
+msgstr "Printer on "
+
+msgid "  [Druckt]"
+msgstr "  [Prints]"
+
+msgid "  [Angehalten]"
+msgstr "  [Paused]"
+
+msgid "  [Bereit]"
+msgstr "  [Ready]"
+
 msgid " von "
 msgstr " of "
+
+msgid "(Datei fehlt)"
+msgstr "(no file)"
+
+msgid "Bitte einen Druckauftrag wΣhlen."
+msgstr "Please select a print job."
+
+msgid "Druck-Manager"
+msgstr "Print Manager"
+
+msgid "Druckauftrag l÷schen?"
+msgstr "Delete print job?"
+
+msgid "&Anhalten"
+msgstr "&Pause"
+
+msgid "&Fortsetzen"
+msgstr "&Resume"
+
+msgid "&L÷schen"
+msgstr "&Delete"
+
+msgid "DRUCKMAN läuft nur in der Oberfläche (GUI); in der Befehlszeile: PRINT\r\n"
+msgstr "DRUCKMAN runs only in the desktop (GUI); on the command line: PRINT\r\n"
+
+msgid "DruckMan"
+msgstr "DruckMan"

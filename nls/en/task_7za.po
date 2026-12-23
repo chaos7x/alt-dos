@@ -64,4 +64,4 @@ msgid " Datei(en), "
 msgstr " file(s), "
 
 msgid " Byte\r\n"
-msgstr " b.\r\n"
+msgstr " Byte\r\n"

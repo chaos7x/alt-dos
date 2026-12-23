@@ -54,6 +54,7 @@ static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
 static int want_hpfs;                   /* danach in HPFS umwandeln      */
+static char lang[8];                    /* LANG=: "DE", "EN" oder ""      */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
 static void insert_disk(unsigned n);
 static unsigned on_cd;                  /* Quelle ist die Setup-CD       */
@@ -1223,6 +1224,40 @@ static int emit_all(unsigned h, unsigned tn)
     return r;
 }
 
+/* Sprache waehlen, solange LANG= nicht gesetzt ist. Die Texte setzt der
+   Kernel beim Laden ein (docs/MEHRSPRACHIG.md): fuer Englisch startet
+   Setup sich mit gleichen Argumenten neu. LANG gilt auch fuer den
+   Aufrufer, F3 landet dann an einer englischen Eingabeaufforderung. */
+static void ask_lang(const char *a)
+{
+    static char e[8] = "LANG=DE";
+    static char c[FAPI_PATHLEN];
+    unsigned k;
+    screen("D=Deutsch  E=English  F3=Setup beenden / Exit");
+    at(5, 4, "Sprache / Language");
+    at(7, 6, "D   Deutsch");
+    at(8, 6, "E   English");
+    at(10, 4, "Bitte D oder E dr\x81" "cken (EINGABE: Deutsch).");
+    at(11, 4, "Please press D or E.");
+    while ((k = key()) != 13 && k != 'D' && k != 'E')
+        if (k == K_F3)
+            leave();
+    if (k == 'E') {
+        e[5] = 'E';
+        e[6] = 'N';
+    }
+    DosSetEnv(e);
+    DosSetEnvCaller(e);
+    scopy(lang, e + 5, sizeof(lang));
+    if (k == 'E') {
+        mk(c, src, "DOS\\SETUP.EXE ");
+        scat(c, a, sizeof(c));
+        VioSetMode(0);
+        DosExecPgm(c, EXEC_REPLACE);    /* kehrt nur bei Fehler zurueck  */
+        VioSetMode(1);
+    }
+}
+
 /* CONFIG.SYS von from nach to2: Treiberteile neu aus CONFIG.TXT (txt).
    user: from ist eine schon benutzte Datei - aktive Treiberzeilen dort
    gelten als eigene (Schalter bleiben, beim Aktualisieren bleiben sie
@@ -1233,7 +1268,7 @@ static int emit_all(unsigned h, unsigned tn)
 static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
 {
     static char sec[16], nm[16];
-    unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0;
+    unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0, ldone = 0;
     int r = 0;
     struct hwe *x;
     if (nhw) {
@@ -1283,6 +1318,16 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         return -1;
     for (s0 = 0; s0 < n; s0 = i) {
         i = line_end((char *)buf, s0, n);
+        if (lang[0]) {                  /* gewaehlte Sprache: die erste  */
+            j = pre((char *)buf + s0, "REM SET LANG=") && lang[0] != 'D' && !ldone;
+            if (j || pre((char *)buf + s0, "SET LANG=")) {
+                r |= wr(h, "SET LANG=", 9);     /* Zeile, sonst jede aktive */
+                r |= wr(h, lang, 2);
+                r |= wr(h, "\r\n", 2);
+                ldone = 1;
+                continue;
+            }
+        }
         if (mig) {                      /* alte Datei ohne Marken       */
             if (cfg_drv((char *)buf + s0, nm) && hw_find(nm)) {
                 if (!done) {
@@ -1314,6 +1359,11 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     if (mig && !done) {                 /* gar keine Treiberzeile       */
         r |= wr(h, "\r\n", 2);
         r |= emit_all(h, tn);
+    }
+    if (lang[0] && lang[0] != 'D' && !ldone) {  /* alte Datei ohne LANG */
+        r |= wr(h, "\r\nSET LANG=", 11);
+        r |= wr(h, lang, 2);
+        r |= wr(h, "\r\n", 2);
     }
     if (mig)
         n_marks++;
@@ -1675,9 +1725,13 @@ void main(void)
     }
     mk(path, src, "DISK2\\SETUP.ID");
     on_cd = exists(path);
+    if (FAPI_FAILED(DosGetEnv("LANG", lang, sizeof(lang))))
+        lang[0] = 0;
     k = VioSetMode(1);
     if (!FAPI_FAILED(k) && k >= 25)
         rows = k;
+    if (!lang[0])
+        ask_lang(args);
 
     screen(start_mode ? "EINGABE=Weiter  F3=Zur Eingabeaufforderung"
                       : "EINGABE=Weiter  F3=Setup beenden");

@@ -1,29 +1,584 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_control.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Farben"
+msgstr "Colors"
+
+msgid "Anzeige"
+msgstr "Display"
+
+msgid "Maus\000"
+msgstr "Mouse"
+
+msgid "Tastatur"
+msgstr "Keyboard"
+
+msgid "Datum/Uhrzeit"
+msgstr "Date/Time"
+
+msgid "LΣndereinst."
+msgstr "Regional"
+
+msgid "Klang"
+msgstr "Sound"
+
+msgid "Schriftarten"
+msgstr "Fonts"
+
 msgid "Drucker"
 msgstr "Printer"
 
-msgid "Abbrechen"
-msgstr "Cancel"
+msgid "Desktop"
+msgstr "Desktop"
+
+msgid "Anschlⁿsse"
+msgstr "Ports"
+
+msgid "System"
+msgstr "System"
+
+msgid "Netzwerk"
+msgstr "Network"
+
+msgid "─ndert die Farben, speichert eigene Schemata."
+msgstr "Changes the colors, saves your own schemes."
+
+msgid "Stellt Aufl÷sung und Farben des Bildschirms ein."
+msgstr "Sets resolution and colors of the screen."
+
+msgid "Stellt Geschwindigkeit und Tasten der Maus ein."
+msgstr "Sets speed and buttons of the mouse."
+
+msgid "Stellt die Tastenwiederholung ein."
+msgstr "Sets the keyboard repeat."
+
+msgid "Stellt Datum und Uhrzeit des Rechners."
+msgstr "Sets date and time of the computer."
+
+msgid "LΣndereinstellungen: Datum, Zeit, Zahlen, WΣhrung."
+msgstr "Regional settings: date, time, numbers, currency."
+
+msgid "KlΣnge fⁿr Ereignisse und LautstΣrke."
+msgstr "Sounds for events and volume."
+
+msgid "Zeigt, lΣdt und entfernt Schriftarten."
+msgstr "Shows, loads and removes fonts."
+
+msgid "WΣhlt Standarddrucker und Druckeranschluss."
+msgstr "Selects default printer and printer port."
+
+msgid "Hintergrundbild, Muster, Bildschirmschoner."
+msgstr "Wallpaper, pattern, screen saver."
+
+msgid "Stellt die seriellen Anschlⁿsse ein."
+msgstr "Sets up the serial ports."
+
+msgid "Auslagerungsdatei, Platten-Cache, Sprache."
+msgstr "Swap file, disk cache, language."
+
+msgid "IP-Adresse, DNS, Rechnername, Firewall."
+msgstr "IP address, DNS, computer name."
+
+msgid "windows"
+msgstr "windows"
+
+msgid "AT-DOS (Vorgabe)"
+msgstr "AT-DOS (Default)"
+
+msgid "Ozean"
+msgstr "Ocean"
+
+msgid "Petrol"
+msgstr "Teal"
+
+msgid "Wⁿste"
+msgstr "Sand"
+
+msgid "Graustufen"
+msgstr "Grayscale"
+
+msgid "Hoher Kontrast"
+msgstr "High Contrast"
+
+msgid "Scrollbar"
+msgstr "Scrollbar"
+
+msgid "Background"
+msgstr "Background"
+
+msgid "ActiveTitle"
+msgstr "ActiveTitle"
+
+msgid "InactiveTitle"
+msgstr "InactiveTitle"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Window"
+msgstr "Window"
+
+msgid "WindowFrame"
+msgstr "WindowFrame"
+
+msgid "MenuText"
+msgstr "MenuText"
+
+msgid "WindowText"
+msgstr "WindowText"
+
+msgid "TitleText"
+msgstr "TitleText"
+
+msgid "ActiveBorder"
+msgstr "ActiveBorder"
+
+msgid "InactiveBorder"
+msgstr "InactiveBorder"
+
+msgid "AppWorkspace"
+msgstr "AppWorkspace"
+
+msgid "Hilight"
+msgstr "Hilight"
+
+msgid "HilightText"
+msgstr "HilightText"
+
+msgid "ButtonFace"
+msgstr "ButtonFace"
+
+msgid "ButtonShadow"
+msgstr "ButtonShadow"
+
+msgid "GrayText"
+msgstr "GrayText"
+
+msgid "ButtonText"
+msgstr "ButtonText"
+
+msgid "InactiveTitleText"
+msgstr "InactiveTitleText"
+
+msgid "ButtonHilight"
+msgstr "ButtonHilight"
+
+msgid "MouseThreshold1"
+msgstr "MouseThreshold1"
+
+msgid "MouseThreshold2"
+msgstr "MouseThreshold2"
+
+msgid "MouseSpeed"
+msgstr "MouseSpeed"
+
+msgid "&Doppelklickgeschwindigkeit:"
+msgstr "&Double-Click Speed:"
+
+msgid "Langsam"
+msgstr "Slow"
+
+msgid "Schnell"
+msgstr "Fast"
+
+msgid "&Zeigergeschwindigkeit:"
+msgstr "&Pointer Speed:"
+
+msgid "Linke und rechte &Taste vertauschen"
+msgstr "&Swap left and right buttons"
+
+msgid "DoubleClickSpeed"
+msgstr "DoubleClickSpeed"
+
+msgid "SwapMouseButtons"
+msgstr "SwapMouseButtons"
+
+msgid "&Verz÷gerung vor der Wiederholung:"
+msgstr "&Delay before repeat:"
+
+msgid "Lang"
+msgstr "Long"
+
+msgid "Kurz\000"
+msgstr "Short"
+
+msgid "&Wiederholrate:"
+msgstr "&Repeat Rate:"
+
+msgid "&Probieren:"
+msgstr "&Test:"
+
+msgid "KeyboardSpeed"
+msgstr "KeyboardSpeed"
+
+msgid "KeyboardDelay"
+msgstr "KeyboardDelay"
+
+msgid "&Datum ("
+msgstr "&Date ("
+
+msgid "&Uhrzeit:"
+msgstr "&Time:"
+
+msgid "Datum oder Uhrzeit ungⁿltig."
+msgstr "Date or time not valid."
+
+msgid "Kanada (franz÷sisch)"
+msgstr "Canada (French)"
+
+msgid "Lateinamerika"
+msgstr "Latin America"
+
+msgid "Russland"
+msgstr "Russia"
+
+msgid "Griechenland"
+msgstr "Greece"
+
+msgid "Niederlande"
+msgstr "Netherlands"
+
+msgid "Belgien"
+msgstr "Belgium"
+
+msgid "Frankreich"
+msgstr "France"
+
+msgid "Spanien"
+msgstr "Spain"
+
+msgid "Ungarn\000"
+msgstr "Hungary"
+
+msgid "Italien"
+msgstr "Italy"
+
+msgid "Schweiz\000\000\000\000"
+msgstr "Switzerland"
+
+msgid "Tschechoslowakei"
+msgstr "Czechoslovakia"
+
+msgid "╓sterreich"
+msgstr "Austria"
+
+msgid "Gro▀britannien"
+msgstr "United Kingdom"
+
+msgid "DΣnemark"
+msgstr "Denmark"
+
+msgid "Schweden"
+msgstr "Sweden"
+
+msgid "Norwegen"
+msgstr "Norway"
+
+msgid "Polen\000"
+msgstr "Poland"
+
+msgid "Deutschland"
+msgstr "Germany"
+
+msgid "Brasilien"
+msgstr "Brazil"
+
+msgid "Australien"
+msgstr "Australia"
+
+msgid "Tⁿrkei"
+msgstr "Turkey"
+
+msgid "Portugal"
+msgstr "Portugal"
+
+msgid "Finnland"
+msgstr "Finland"
+
+msgid "Tschechien"
+msgstr "Czech Rep."
+
+msgid "Slowakei"
+msgstr "Slovakia"
+
+msgid "COUNTRY="
+msgstr "COUNTRY="
 
 msgid "none"
 msgstr "none"
 
+msgid "<keine>"
+msgstr "<none>"
+
+msgid "sounds"
+msgstr "sounds"
+
+msgid "Beep"
+msgstr "Beep"
+
 msgid "yes"
 msgstr "yes"
+
+msgid "Keine Soundkarte (DEVICE=SB16.SYS)"
+msgstr "No sound card (DEVICE=SB16.SYS)"
+
+msgid "&Ereignisse:"
+msgstr "&Events:"
+
+msgid "&Dateien:"
+msgstr "&Files:"
+
+msgid "&SystemklΣnge aktivieren"
+msgstr "&Enable system sounds"
+
+msgid "&Test"
+msgstr "&Test"
+
+msgid "&Gesamt:"
+msgstr "&Master:"
+
+msgid "D&igital:"
+msgstr "D&igital:"
+
+msgid "&FM-Musik:"
+msgstr "&FM Music:"
+
+msgid "no"
+msgstr "no"
+
+msgid " (TrueType)"
+msgstr " (TrueType)"
+
+msgid "fonts"
+msgstr "fonts"
+
+msgid "(keine - Core Fonts laden)"
+msgstr "(none - load Core Fonts)"
+
+msgid "COREFONT.EXE fehlt (Setup-Diskette 3)."
+msgstr "COREFONT.EXE missing (setup disk 3)."
+
+msgid "Schriftart "
+msgstr "Font "
+
+msgid " aus WIN.INI [fonts] entfernen?"
+msgstr " - remove from WIN.INI?"
+
+msgid " entfernen?\nDie Datei "
+msgstr " - remove?\nThe file "
+
+msgid " wird gel÷scht."
+msgstr " is deleted."
+
+msgid "Die Datei ist in Benutzung (OberflΣche neu starten)."
+msgstr "The file is in use (restart the desktop)."
+
+msgid "&Installierte Schriftarten:"
+msgstr "&Installed Fonts:"
+
+msgid "&Laden..."
+msgstr "&Add..."
+
+msgid "&Entfernen"
+msgstr "&Remove"
+
+msgid "Neue Schriften gelten nach dem Neustart der OberflΣche."
+msgstr "New fonts take effect after a desktop restart."
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "16 Farben"
+msgstr "16 Colors"
+
+msgid "256 Farben"
+msgstr "256 Colors"
+
+msgid "High Color (16 Bit)"
+msgstr "High Color (16 Bit)"
+
+msgid "True Color (32 Bit)"
+msgstr "True Color (32 Bit)"
+
+msgid "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\VESA\\Device0"
+msgstr "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\VESA\\Device0"
+
+msgid " Bildpunkte"
+msgstr " Pixels"
+
+msgid " Sekunden bis zur alten Einstellung."
+msgstr " seconds until old setting."
+
+msgid "Diese Einstellung lΣ▀t sich mit der Grafikkarte nicht verwenden (oder es fehlt Arbeitsspeicher). Die alte Einstellung bleibt."
+msgstr "This setting cannot be used with the graphics card (or there is too little memory). The old setting stays in place."
+
+msgid "M÷chten Sie diese Einstellung beibehalten?"
+msgstr "Do you want to keep this setting?"
+
+msgid "15 Sekunden bis zur alten Einstellung."
+msgstr "15 seconds until old setting."
+
+msgid "&Ja\000"
+msgstr "&Yes"
+
+msgid "&Nein"
+msgstr "N&o"
+
+msgid "DefaultSettings.BitsPerPel"
+msgstr "DefaultSettings.BitsPerPel"
+
+msgid "DefaultSettings.XResolution"
+msgstr "DefaultSettings.XResolution"
+
+msgid "DefaultSettings.YResolution"
+msgstr "DefaultSettings.YResolution"
+
+msgid " Bit, "
+msgstr " bit, "
+
+msgid "Palette"
+msgstr "Palette"
+
+msgid "direkt"
+msgstr "direct"
+
+msgid " (Fenster)"
+msgstr " (Window)"
+
+msgid " (linear)"
+msgstr " (linear)"
+
+msgid "keine VESA-Modi (nur VGA)"
+msgstr "no VESA modes (VGA only)"
+
+msgid "Erweiterte Eigenschaften"
+msgstr "Advanced Properties"
 
 msgid "Grafikkarte:"
 msgstr "Video card:"
 
+msgid "&Modi der Karte (VESA):"
+msgstr "&Card Modes (VESA):"
+
+msgid "AnzBild"
+msgstr "AnzBild"
+
+msgid "AnzFarb"
+msgstr "AnzFarb"
+
+msgid "Standardbildschirm an "
+msgstr "Default monitor on "
+
+msgid "VESA "
+msgstr "VESA "
+
+msgid " KB)"
+msgstr " KB)"
+
 msgid "Bildschirm:"
 msgstr "Display:"
+
+msgid "Bildschirmbereich"
+msgstr "Screen Area"
+
+msgid "Weniger"
+msgstr "Less"
+
+msgid "Mehr"
+msgstr "More"
+
+msgid "Gr÷▀ere Modi brauchen mehr Arbeitsspeicher."
+msgstr "Larger modes need more memory."
+
+msgid "&Erweitert..."
+msgstr "A&dvanced..."
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "▄&bernehmen"
+msgstr "A&pply"
+
+msgid "AT-DOS Laserdrucker"
+msgstr "AT-DOS Laserdrucker"
+
+msgid "AT-DOS Farbdrucker"
+msgstr "AT-DOS Farbdrucker"
+
+msgid "AT-DOS PostScript-Drucker"
+msgstr "AT-DOS PostScript-Drucker"
+
+msgid " an "
+msgstr " on "
+
+msgid "device"
+msgstr "device"
 
 msgid "AT-DOS Laserdrucker,ATPCL,LPT1:"
 msgstr "AT-DOS Laserdrucker,ATPCL,LPT1:"
 
+msgid "devices"
+msgstr "devices"
+
+msgid "ATPCL,LPT1:"
+msgstr "ATPCL,LPT1:"
+
+msgid "Spooler"
+msgstr "Spooler"
+
+msgid "Standarddrucker:"
+msgstr "Default Printer:"
+
+msgid "&Installierte Drucker:"
+msgstr "&Installed Printers:"
+
+msgid "A&nschluss:"
+msgstr "P&ort:"
+
+msgid "Als &Standarddrucker"
+msgstr "As &Default Printer"
+
+msgid "&Druck-Manager verwenden (Spooler)"
+msgstr "&Use Print Manager (spooler)"
+
+msgid "ATPCL,"
+msgstr "ATPCL,"
+
+msgid "PrinterPorts"
+msgstr "PrinterPorts"
+
+msgid ",ATPCL,"
+msgstr ",ATPCL,"
+
+msgid "CTLSYS.EXE lΣ▀t sich nicht starten."
+msgstr "CTLSYS.EXE could not be started."
+
+msgid "Systemsteuerung"
+msgstr "Control Panel"
+
+msgid "CTLSYS.EXE SYSTEM"
+msgstr "CTLSYS.EXE SYSTEM"
+
+msgid "CTLSYS.EXE NETZWERK"
+msgstr "CTLSYS.EXE NETZWERK"
+
+msgid ""
+"Systemsteuerung fⁿr AT-DOS\n"
+"\n"
+"Einstellungen der OberflΣche und des Systems."
+msgstr "Control Panel for AT-DOS\n\nSettings of the desktop and the system."
+
+msgid "Info"
+msgstr "Info"
+
+msgid "CONTROL läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CONTROL runs only in the desktop (GUI).\r\n"
+
 msgid "&Beenden"
 msgstr "E&xit"
+
+msgid "&Einstellungen"
+msgstr "&Settings"
 
 msgid "&Info..."
 msgstr "&Info..."

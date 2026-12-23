@@ -20,7 +20,7 @@ msgid "index.htm"
 msgstr "index.htm"
 
 msgid " Byte"
-msgstr " b."
+msgstr " Byte"
 
 msgid "Schreiben fehlgeschlagen (Datenträger voll?)."
 msgstr "Writing failed (disk full?)."
@@ -143,7 +143,7 @@ msgid "Speichere in: "
 msgstr "Saving to: "
 
 msgid " Byte)"
-msgstr " b.)"
+msgstr " byte)"
 
 msgid "Verbindung vorzeitig beendet (mit -c fortsetzen)."
 msgstr "Connection ended early (continue with -c)."

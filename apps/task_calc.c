@@ -567,7 +567,7 @@ void main(void)
         puts("RECHNER l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
         DosExit(1);
     }
-    GuiRegisterClass("Rechner", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    GuiRegisterClass("Rechner\0\0\0", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
     GuiAppendMenu(m1, MF_STRING, ID_KOPIEREN, "&Kopieren\tStrg+C");
@@ -581,7 +581,7 @@ void main(void)
     GuiAppendMenu(mb, MF_POPUP, m1, "&Bearbeiten");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Optionen");
     GuiAppendMenu(mb, MF_POPUP, m3, "&Hilfe");
-    hmain = GuiCreateWindow(0, "Rechner", "Rechner", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
+    hmain = GuiCreateWindow(0, "Rechner\0\0\0", "Rechner\0\0\0", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
                             WS_MINIMIZEBOX, 190, 40, 270, 304, 0, mb, 0);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);

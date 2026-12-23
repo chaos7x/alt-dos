@@ -17,7 +17,7 @@ msgid "Zugriff verweigert"
 msgstr "access denied"
 
 msgid "Fehler"
-msgstr "error"
+msgstr "Error"
 
 msgid "Fehlerhafte Nachricht"
 msgstr "Bad message"

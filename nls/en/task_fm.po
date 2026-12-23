@@ -92,7 +92,7 @@ msgid "Verschieben / Umbenennen"
 msgstr "Move / Rename"
 
 msgid "Fehler"
-msgstr "error"
+msgstr "Error"
 
 msgid "Das Ziel ist kein Verzeichnis:"
 msgstr "The target is not a directory:"
@@ -161,7 +161,7 @@ msgid "Gehe"
 msgstr "Goto"
 
 msgid "Suchen"
-msgstr "Find"
+msgstr "Search"
 
 msgid "Unumbr"
 msgstr "Unwrap"

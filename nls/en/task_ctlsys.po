@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ctlsys.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Die CONFIG.SYS wⁿrde gr÷▀er als 16 KB. Es wurde nichts geΣndert."
+msgstr "CONFIG.SYS would be larger than 16 KB. Nothing was changed."
+
+msgid "Die CONFIG.SYS lie▀ sich nicht schreiben. Die alte Fassung steht in CONFIG.BAK."
+msgstr "CONFIG.SYS could not be written. The old version is in CONFIG.BAK."
+
+msgid "Die Sicherung CONFIG.BAK lie▀ sich nicht schreiben. Es wurde nichts geΣndert."
+msgstr "The backup CONFIG.BAK could not be written. Nothing was changed."
+
+msgid "Die ─nderungen gelten nach einem Neustart des Rechners."
+msgstr "The changes take effect after a restart."
+
+msgid "\n\nJetzt neu starten?"
+msgstr "\n\nRestart now?"
+
+msgid "Ein Programm hat das Beenden abgelehnt."
+msgstr "A program has refused to end."
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Englisch"
+msgstr "English"
+
+msgid "SET LANG"
+msgstr "SET LANG"
+
+msgid "Arbeitsspeicher: "
+msgstr "Memory: "
+
+msgid " KB, davon verfⁿgbar "
+msgstr " KB, of which free "
+
+msgid " KB"
+msgstr " KB"
+
+msgid "Zurzeit "
+msgstr "Now "
+
+msgid " KB, davon belegt "
+msgstr " KB, used of it "
+
+msgid "Zurzeit keine"
+msgstr "Now none"
+
+msgid " KB ("
+msgstr " KB ("
+
+msgid " bis "
+msgstr " to "
+
+msgid "Zurzeit keiner"
+msgstr "Now none"
+
+msgid "Gr÷▀e der Auslagerungsdatei: "
+msgstr "Size of the swap file: "
+
+msgid " KB."
+msgstr " KB."
+
+msgid "Auf dem Laufwerk sind nur "
+msgstr "The drive only has "
+
+msgid " KB frei."
+msgstr " KB free."
+
+msgid "Kleinste Cachegr÷▀e: mindestens 16 KB, h÷chstens der halbe Arbeitsspeicher."
+msgstr "Smallest cache size: at least 16 KB, at most half of the memory."
+
+msgid "Gr÷▀te Cachegr÷▀e: von der kleinsten bis "
+msgstr "Largest cache size: from the smallest to "
+
+msgid " KB, oder leer fⁿr automatisch."
+msgstr " KB, or empty for automatic."
+
+msgid "Verz÷gertes Schreiben: 0 bis 60 Sekunden (0 = sofort schreiben)."
+msgstr "Delayed writing: 0 to 60 seconds (0 = write at once)."
+
+msgid "System"
+msgstr "System"
+
+msgid "Die CONFIG.SYS lΣ▀t sich nicht lesen."
+msgstr "CONFIG.SYS could not be read."
+
+msgid "Auslagerungsdatei"
+msgstr "Swap File"
+
+msgid "&Automatisch"
+msgstr "&Automatic"
+
+msgid "&Keine"
+msgstr "&None"
+
+msgid "&Eigene auf"
+msgstr "&Own on"
+
+msgid "&Gr÷▀e:"
+msgstr "&Size:"
+
+msgid "Mehr Platz fⁿr Programme, aber langsamer als RAM."
+msgstr "More room for programs, but slower than RAM."
+
+msgid "Platten-Cache"
+msgstr "Disk Cache"
+
+msgid "A&utomatisch"
+msgstr "A&utomatic"
+
+msgid "&Von"
+msgstr "&Min"
+
+msgid "&bis"
+msgstr "Ma&x"
+
+msgid "KB, s&chreiben in"
+msgstr "KB, &write after"
+
+msgid "Sprache der &Programme:"
+msgstr "&Program Language:"
+
+msgid "Programme ohne ▄bersetzung bleiben deutsch."
+msgstr "Programs not translated stay German."
+
+msgid "Sys&teminfo..."
+msgstr "Sys&tem info.."
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "SWAPPATH=OFF"
+msgstr "SWAPPATH=OFF"
+
+msgid "SWAPPATH=C:"
+msgstr "SWAPPATH=C:"
+
+msgid "CACHE="
+msgstr "CACHE="
+
+msgid "SET LANG=EN"
+msgstr "SET LANG=EN"
+
+msgid " Die bisherige Datei \\SWAP\\SWAPPER.DAT lΣ▀t sich danach l÷schen."
+msgstr " The present file \\SWAP\\SWAPPER.DAT can be deleted after that."
+
+msgid "/IP:"
+msgstr "/IP:"
+
+msgid "/GW:"
+msgstr "/GW:"
+
+msgid "/DNS:"
+msgstr "/DNS:"
+
+msgid "/NOFW"
+msgstr "/NOFW"
+
+msgid "/NOIPV6"
+msgstr "/NOIPV6"
+
+msgid "Das Netzwerk ist nicht geladen."
+msgstr "The network is not loaded."
+
+msgid "Verbunden"
+msgstr "Connected"
+
+msgid "Kabel nicht verbunden"
+msgstr "Cable not connected"
+
+msgid " Mbit/s"
+msgstr " Mbit/s"
+
+msgid ", MAC "
+msgstr ", MAC "
+
+msgid "Adresse: noch keine (DHCP lΣuft)"
+msgstr "Address: none yet (DHCP running)"
+
+msgid "Adresse: "
+msgstr "Address: "
+
+msgid ", Maske "
+msgstr ", mask "
+
+msgid " (fest)"
+msgstr " (set)"
+
+msgid " (DHCP)"
+msgstr " (DHCP)"
+
+msgid "Gateway: "
+msgstr "Gateway: "
+
+msgid ", DNS: "
+msgstr ", DNS: "
+
+msgid "Die IP-Adresse ist ungⁿltig. Beispiel: 192.168.1.20"
+msgstr "The IP address is not valid. Example: 192.168.1.20"
+
+msgid "Die Subnetzmaske ist ungⁿltig. Beispiel: 255.255.255.0"
+msgstr "The subnet mask is not valid. Example: 255.255.255.0"
+
+msgid "Diese IP-Adresse steht fⁿr das ganze Netz und geht nicht fⁿr einen Rechner."
+msgstr "This IP address stands for the whole net and cannot be used for a computer."
+
+msgid "Das Gateway ist ungⁿltig oder liegt nicht im selben Netz wie die IP-Adresse. Ohne Gateway das Feld leer lassen."
+msgstr "The gateway is not valid or not in the same net as the IP address. Leave the field empty for no gateway."
+
+msgid "Die Adresse des DNS-Servers ist ungⁿltig."
+msgstr "The address of the DNS server is invalid."
+
+msgid "Rechnername: nur Buchstaben, Ziffern und Bindestrich, bis 31 Zeichen."
+msgstr "Computer name: only letters, digits and hyphen, up to 31 characters."
+
+msgid "Karte "
+msgstr "Card "
+
+msgid "(keine)"
+msgstr "(none)"
+
+msgid "C:\\DOS\\HOSTNAME.EXE "
+msgstr "C:\\DOS\\HOSTNAME.EXE "
+
+msgid "Der Rechnername lie▀ sich nicht setzen (HOSTNAME.EXE fehlt)."
+msgstr "The computer name could not be set (HOSTNAME.EXE missing)."
+
+msgid "Netzwerk"
+msgstr "Network"
+
+msgid ""
+"Auf diesem Rechner ist kein Netzwerk eingerichtet.\n"
+"\n"
+"SETUP /HW sucht Netzwerkkarten und trΣgt die Treiber in die CONFIG.SYS ein."
+msgstr ""
+"No network has been set up on this computer.\n"
+"\n"
+"SETUP /HW looks for network cards and enters the drivers into CONFIG.SYS."
+
+msgid "&Erneuern"
+msgstr "Re&new"
+
+msgid "Frei&geben"
+msgstr "Re&lease"
+
+msgid "IP-Adresse der Karte 0"
+msgstr "IP Address of Card 0"
+
+msgid "&Automatisch beziehen (DHCP)"
+msgstr "Obtain &automatically (DHCP)"
+
+msgid "&Fest:"
+msgstr "Fix&ed"
+
+msgid "&IP-Adresse:"
+msgstr "&IP Address:"
+
+msgid "&Subnetzmaske:"
+msgstr "&Subnet Mask:"
+
+msgid "Ga&teway:"
+msgstr "Ga&teway:"
+
+msgid "&DNS-Server:"
+msgstr "&DNS Server:"
+
+msgid "Leer: DNS-Server vom DHCP nehmen."
+msgstr "Empty: take DNS server from DHCP."
+
+msgid "&Rechnername:"
+msgstr "Compute&r:"
+
+msgid "(Mitglied der DomΣne)"
+msgstr "(domain member)"
+
+msgid "Fire&wall einschalten"
+msgstr "Fire&wall enabled"
+
+msgid "IPv&6 verwenden"
+msgstr "Use IPv&6"
+
+msgid " /IP:"
+msgstr " /IP:"
+
+msgid " /GW:"
+msgstr " /GW:"
+
+msgid " /DNS:"
+msgstr " /DNS:"
+
+msgid " /NOFW"
+msgstr " /NOFW"
+
+msgid " /NOIPV6"
+msgstr " /NOIPV6"
+
+msgid "Die Zeile DEVICE=TCPIP.SYS wⁿrde lΣnger als 127 Zeichen. Es wurde nichts geΣndert."
+msgstr "The line DEVICE=TCPIP.SYS would exceed 127 characters. Nothing was changed."
+
+msgid "CTLSYS läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CTLSYS runs only in the desktop (GUI).\r\n"

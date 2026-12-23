@@ -42,7 +42,7 @@ static char windir[80], line[300], tmp[300];
 static BYTE tpl[2200];
 
 static const char *const app_name[NAPP] = {
-    "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit",
+    "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
     "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse",
     "System", "Netzwerk" };
 /* Erklaerung in der Statuszeile */
@@ -180,7 +180,7 @@ static void a_maus(void)
             m_spd = i;
     ospd = m_spd;
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 60, 40, 200, 134,
-             "Maus");
+             "Maus\0");
     DlgItem(&d, 8, 6, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Doppelklickgeschwindigkeit:");
     DlgItem(&d, 8, 30, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Langsam");
     DlgItem(&d, 152, 30, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Schnell");
@@ -246,7 +246,7 @@ static void a_tast(void)
     DlgItem(&d, 8, 6, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Verz\xF6gerung vor der Wiederholung:");
     DlgItem(&d, 8, 18, 184, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
     DlgItem(&d, 8, 30, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Lang");
-    DlgItem(&d, 152, 30, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Kurz");
+    DlgItem(&d, 152, 30, 40, 10, 0xFFFF, SS_RIGHT, "STATIC", "Kurz\0");
     DlgItem(&d, 8, 46, 184, 10, 0xFFFF, SS_LEFT, "STATIC", "&Wiederholrate:");
     DlgItem(&d, 8, 58, 184, 10, 12, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
     DlgItem(&d, 8, 70, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "Langsam");
@@ -355,9 +355,9 @@ bad:
 /* ---- Land --------------------------------------------------------------- */
 static const char *const land_name[CTRY_N] = {
     "USA", "Kanada (franz\xF6sisch)", "Lateinamerika", "Russland", "Griechenland",
-    "Niederlande", "Belgien", "Frankreich", "Spanien", "Ungarn", "Italien",
-    "Schweiz", "Tschechoslowakei", "\xD6sterreich", "Gro\xDF" "britannien",
-    "D\xE4nemark", "Schweden", "Norwegen", "Polen", "Deutschland", "Brasilien",
+    "Niederlande", "Belgien", "Frankreich", "Spanien", "Ungarn\0", "Italien",
+    "Schweiz\0\0\0\0", "Tschechoslowakei", "\xD6sterreich", "Gro\xDF" "britannien",
+    "D\xE4nemark", "Schweden", "Norwegen", "Polen\0", "Deutschland", "Brasilien",
     "Australien", "T\xFCrkei", "Portugal", "Finnland", "Tschechien", "Slowakei" };
 static short l_sel;
 
@@ -1227,7 +1227,7 @@ static short anz_apply(HWND h)
             "M\xF6" "chten Sie diese Einstellung beibehalten?");
     DlgItem(&d, 8, 20, 184, 10, 11, SS_LEFT, "STATIC",
             "15 Sekunden bis zur alten Einstellung.");
-    DlgItem(&d, 46, 42, 50, 14, IDYES, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "&Ja");
+    DlgItem(&d, 46, 42, 50, 14, IDYES, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "&Ja\0");
     DlgItem(&d, 104, 42, 50, 14, IDNO, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Nein");
     if (GuiDialogBox(kt, d.n, h, d_keep, 0) != IDYES) {
         GuiChangeDisplay(COL_BITS(o_col), r_w[o_res], r_h[o_res]);

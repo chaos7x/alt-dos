@@ -1,0 +1,518 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_win.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Bildlaufleiste"
+msgstr "Scroll Bars"
+
+msgid "Desktop"
+msgstr "Desktop"
+
+msgid "Aktive Titelleiste"
+msgstr "Active Title Bar"
+
+msgid "Inaktive Titelleiste"
+msgstr "Inactive Title Bar"
+
+msgid "Menⁿ"
+msgstr "Menu"
+
+msgid "Fensterhintergrund"
+msgstr "Window Background"
+
+msgid "Fensterrahmen"
+msgstr "Window Frame"
+
+msgid "Menⁿtext\000"
+msgstr "Menu Text"
+
+msgid "Fenstertext"
+msgstr "Window Text"
+
+msgid "Titeltext\000"
+msgstr "Title Text"
+
+msgid "Aktiver Rand\000"
+msgstr "Active Border"
+
+msgid "Inaktiver Rand"
+msgstr "Inact. Border"
+
+msgid "Arbeitsbereich"
+msgstr "App Workspace"
+
+msgid "Hervorhebung"
+msgstr "Highlight"
+
+msgid "Hervorgehobener Text"
+msgstr "Highlighted Text"
+
+msgid "SchaltflΣche"
+msgstr "Button Face"
+
+msgid "Schatten der SchaltflΣche"
+msgstr "Button Shadow"
+
+msgid "Gesperrter Text"
+msgstr "Disabled Text"
+
+msgid "Text der SchaltflΣche"
+msgstr "Button Text"
+
+msgid "Inaktiver Titeltext"
+msgstr "Inactive Title Text"
+
+msgid "Licht der SchaltflΣche"
+msgstr "Button Highlight"
+
+msgid "color schemes"
+msgstr "color schemes"
+
+msgid "Inaktiv\000"
+msgstr "Inactive"
+
+msgid "Aktiv\000\000"
+msgstr "Active"
+
+msgid "Gesperrt"
+msgstr "Disabled"
+
+msgid "Hervorgehoben"
+msgstr "Highlighted"
+
+msgid "Farbschema speichern"
+msgstr "Save Color Scheme"
+
+msgid "&Name des Schemas:"
+msgstr "&Name of Scheme:"
+
+msgid "Diesen Namen hat ein mitgeliefertes Schema."
+msgstr "A built-in scheme has this name."
+
+msgid "Farben"
+msgstr "Colors"
+
+msgid "Farbschema \""
+msgstr "Scheme \""
+
+msgid "\" l÷schen?"
+msgstr "\" delete?"
+
+msgid "CpFarbe"
+msgstr "CpFarbe"
+
+msgid "CpWahl"
+msgstr "CpWahl"
+
+msgid "Farb&schema:"
+msgstr "&Scheme:"
+
+msgid "S&peichern..."
+msgstr "Sa&ve..."
+
+msgid "&L÷schen"
+msgstr "&Delete"
+
+msgid "&Teil (oder links anklicken):"
+msgstr "&Part (or click at left):"
+
+msgid "Grundfarben:\000"
+msgstr "Basic Colors:"
+
+msgid "&Rot:"
+msgstr "&Red:"
+
+msgid "&Grⁿn:\000"
+msgstr "&Green:"
+
+msgid "&Blau:"
+msgstr "&Blue:"
+
+msgid "colors"
+msgstr "colors"
+
+msgid "Grau 50 %"
+msgstr "Gray 50 %"
+
+msgid "Punkte"
+msgstr "Dots"
+
+msgid "SchrΣgstriche"
+msgstr "Diagonals"
+
+msgid "Gitter"
+msgstr "Grid"
+
+msgid "Ziegel"
+msgstr "Brick"
+
+msgid "Rauten"
+msgstr "Diamnd"
+
+msgid "Wellen"
+msgstr "Waves"
+
+msgid "Karos"
+msgstr "Plaid"
+
+msgid "Pluszeichen"
+msgstr "Plus Signs"
+
+msgid "Treppen"
+msgstr "Stairs"
+
+msgid "Querstreifen"
+msgstr "Horiz. Bars"
+
+msgid "K÷rner"
+msgstr "Grain"
+
+msgid "(None)"
+msgstr "(None)"
+
+msgid "Datei nicht gefunden."
+msgstr "File not found."
+
+msgid "Kein Windows-Bild (BMP)."
+msgstr "No Windows bitmap (BMP)."
+
+msgid ", belegt "
+msgstr ", uses "
+
+msgid " KB"
+msgstr " KB"
+
+msgid "AT-DOS (vier Arten)"
+msgstr "AT-DOS (four kinds)"
+
+msgid "Der Bildschirmschoner lΣ▀t sich nicht starten."
+msgstr "The screen saver could not be started."
+
+msgid "(Kein)"
+msgstr "(None)"
+
+msgid "Patterns"
+msgstr "Patterns"
+
+msgid "TileWallpaper"
+msgstr "TileWallpaper"
+
+msgid "boot"
+msgstr "boot"
+
+msgid "windows"
+msgstr "windows"
+
+msgid "ScreenSaveTimeOut"
+msgstr "ScreenSaveTimeOut"
+
+msgid "Hintergrundbild"
+msgstr "Wallpaper"
+
+msgid "Bilder (*.BMP)|*.BMP|Alle (*.*)|*.*"
+msgstr "Bitmaps (*.BMP)|*.BMP|All (*.*)|*.*"
+
+msgid "Bitte 1 bis 99 Minuten angeben."
+msgstr "Please enter 1 to 99 minutes."
+
+msgid "CursorBlinkRate"
+msgstr "CursorBlinkRate"
+
+msgid "Pattern"
+msgstr "Pattern"
+
+msgid "Wallpaper"
+msgstr "Wallpaper"
+
+msgid "CpMuster"
+msgstr "CpMuster"
+
+msgid "CpBlink"
+msgstr "CpBlink"
+
+msgid "Muster\000"
+msgstr "Pattern"
+
+msgid "&Name:"
+msgstr "&Name:"
+
+msgid "Rechts: Punkte anklicken"
+msgstr "Right: click the dots"
+
+msgid "&Datei:"
+msgstr "&File:"
+
+msgid "D&urchsuchen..."
+msgstr "&Browse..."
+
+msgid "&Kacheln"
+msgstr "&Tile"
+
+msgid "Bildschirmschoner"
+msgstr "Screen Saver"
+
+msgid "Na&me:"
+msgstr "Na&me:"
+
+msgid "&Einrichten..."
+msgstr "&Setup..."
+
+msgid "&Start in"
+msgstr "&Delay"
+
+msgid "Minuten"
+msgstr "Minutes"
+
+msgid "&Test"
+msgstr "&Test"
+
+msgid "&Blinkrate der Schreibmarke"
+msgstr "&Cursor Blink Rate"
+
+msgid "Langsam"
+msgstr "Slow"
+
+msgid "Schnell"
+msgstr "Fast"
+
+msgid "MM TT JJ"
+msgstr "MM DD YY"
+
+msgid "TT MM JJ"
+msgstr "DD MM YY"
+
+msgid "JJ MM TT"
+msgstr "YY MM DD"
+
+msgid "DM 1"
+msgstr "DM 1"
+
+msgid "1 DM"
+msgstr "1 DM"
+
+msgid "intl"
+msgstr "intl"
+
+msgid "iDate"
+msgstr "iDate"
+
+msgid "iTime"
+msgstr "iTime"
+
+msgid "iCurrency"
+msgstr "iCurrency"
+
+msgid "iCurrDigits"
+msgstr "iCurrDigits"
+
+msgid "iDigits"
+msgstr "iDigits"
+
+msgid "iMeasure"
+msgstr "iMeasure"
+
+msgid "sDate"
+msgstr "sDate"
+
+msgid "sTime"
+msgstr "sTime"
+
+msgid "sThousand"
+msgstr "sThousand"
+
+msgid "sDecimal"
+msgstr "sDecimal"
+
+msgid "sList"
+msgstr "sList"
+
+msgid "sCurrency"
+msgstr "sCurrency"
+
+msgid "sShortDate"
+msgstr "sShortDate"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "English"
+msgstr "English"
+
+msgid "24 Stunden"
+msgstr "24 Hours"
+
+msgid "12 Stunden"
+msgstr "12 Hours"
+
+msgid "Metrisch"
+msgstr "Metric"
+
+msgid "Angloamerikanisch"
+msgstr "English"
+
+msgid "Trennzeichen fⁿr Datum, Uhrzeit und Dezimalstellen dⁿrfen nicht leer sein."
+msgstr "The separators for date, time and decimal places must not be empty."
+
+msgid "LΣndereinstellungen"
+msgstr "Regional Settings"
+
+msgid "iCountry"
+msgstr "iCountry"
+
+msgid "&Land:\000\000\000"
+msgstr "&Country:"
+
+msgid "S&prache:"
+msgstr "Lan&g.:"
+
+msgid "Datum"
+msgstr "Date"
+
+msgid "&Folge:"
+msgstr "&Order:"
+
+msgid "&Trenner:\000\000"
+msgstr "S&eparator:"
+
+msgid "&Jahrhundert"
+msgstr "&Century"
+
+msgid "Uhrzeit"
+msgstr "Time"
+
+msgid "For&mat:"
+msgstr "For&mat:"
+
+msgid "T&renner:\000\000"
+msgstr "Sepa&rator:"
+
+msgid "Zahlen"
+msgstr "Number"
+
+msgid "T&ausendertrenner:"
+msgstr "1000 Se&parator:"
+
+msgid "&Dezimaltrenner:"
+msgstr "Dec&imal Point:"
+
+msgid "Dezimal&stellen:"
+msgstr "Dec&imals:"
+
+msgid "WΣhrung"
+msgstr "Money"
+
+msgid "S&ymbol:"
+msgstr "S&ymbol:"
+
+msgid "St&ellung:"
+msgstr "&Placing:"
+
+msgid "Dezimalstelle&n:"
+msgstr "Decima&ls:"
+
+msgid "L&istentrenner:\000"
+msgstr "&List Separator:"
+
+msgid "Ma▀&e:"
+msgstr "&Unit:"
+
+msgid "sCountry"
+msgstr "sCountry"
+
+msgid "dd"
+msgstr "dd"
+
+msgid "yy"
+msgstr "yy"
+
+msgid "sLongDate"
+msgstr "sLongDate"
+
+msgid "dddd, MMMM dd, yyyy"
+msgstr "dddd, MMMM dd, yyyy"
+
+msgid "dddd, d. MMMM yyyy"
+msgstr "dddd, d. MMMM yyyy"
+
+msgid "yyyy MMMM d"
+msgstr "yyyy MMMM d"
+
+msgid "dddd, d MMMM yyyy"
+msgstr "dddd, d MMMM yyyy"
+
+msgid "iTLZero"
+msgstr "iTLZero"
+
+msgid "iLzero"
+msgstr "iLzero"
+
+msgid "iNegCurr"
+msgstr "iNegCurr"
+
+msgid "Die Sprache gilt fⁿr alle Programme nach dem nΣchsten Start."
+msgstr "The language takes effect at the next start."
+
+msgid "CONFIG.SYS lΣ▀t sich nicht schreiben."
+msgstr "CONFIG.SYS could not be written."
+
+msgid "Das Land steht jetzt auch in der CONFIG.SYS: fⁿr Textprogramme gilt es nach dem nΣchsten Start."
+msgstr "The country is now in CONFIG.SYS too: for text programs it takes effect at the next start."
+
+msgid "Keine"
+msgstr "None"
+
+msgid "Ungerade"
+msgstr "Odd"
+
+msgid "Gerade"
+msgstr "Even"
+
+msgid "Markierung"
+msgstr "Mark"
+
+msgid "Leer\000"
+msgstr "Space"
+
+msgid "Kein"
+msgstr "None"
+
+msgid "Xon/Xoff"
+msgstr "Xon/Xoff"
+
+msgid "Hardware"
+msgstr "Hardware"
+
+msgid "ports"
+msgstr "ports"
+
+msgid "Belegt von einem Treiber (z. B. der Maus)."
+msgstr "In use by a driver (e.g. the mouse)."
+
+msgid "Diesen Anschluss gibt es im Rechner nicht."
+msgstr "This computer does not have this port."
+
+msgid "Vorhanden, Adresse "
+msgstr "Present, address "
+
+msgid "Anschlⁿsse"
+msgstr "Ports"
+
+msgid "&Anschluss:"
+msgstr "&Port:"
+
+msgid "&Baud:"
+msgstr "&Baud:"
+
+msgid "&Datenbits:"
+msgstr "&Data Bits:"
+
+msgid "&ParitΣt:"
+msgstr "P&arity:"
+
+msgid "&Stoppbits:"
+msgstr "&Stop Bits:"
+
+msgid "P&rotokoll:"
+msgstr "P&rotocol:"
+
+msgid "noems"
+msgstr "noems"

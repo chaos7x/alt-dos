@@ -905,11 +905,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   meldet Version, Fähigkeiten und Farbtiefen. Die GUI kennt keine
   Treibernamen mehr, eine neue Karte braucht nur einen Treiber.
   Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`
-- Programme in Englisch (6.7, 23.12.2026): `SET LANG=EN` in der
+- Programme in Englisch (6.7, 23.12.2026): Frage am Anfang von SETUP,
+  Systemsteuerung „System“ oder `SET LANG=EN` in der
   CONFIG.SYS oder an der Eingabeaufforderung; ohne die Zeile deutsch. Der
   Kernel setzt die Texte beim Laden ein, das kostet keinen Speicher.
-  Bisher übersetzt: alle Textprogramme von CMD bis SETUP, die Oberfläche
-  folgt –
+  Übersetzt: alle Textprogramme und die Programme der Oberfläche; GUI.EXE
+  selbst (Knöpfe, Datei-Dialoge) und die Startmeldungen folgen –
   `docs/MEHRSPRACHIG.md`
 - Schnellere Videos (6.7, 22.12.2026): Bilder gehen ohne Umweg in den
   Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim
@@ -2044,7 +2045,8 @@ kann hinter dem Abbild einen Ressourcenteil tragen (`FX_FLAG_RES`,
 `res_off` im Kopf, „RS“ + Einträge Typ/Kennung/Offset/Länge,
 `include/fx.h`); Typ `FXR_ICON` ist eine ganze .ICO-Datei. Der Lader
 liest ihn nicht (ältere Lader sehen nur Nullen im aufgefüllten Kopf),
-die Datei bleibt unter 65.280 Byte (`load_image`, mkfx prüft).
+Programm und Sprachteile bleiben unter 65.280 Byte (`load_image`, mkfx prüft),
+Symbole dürfen seit 6.7 dahinter liegen.
 `mkfx.py --res=A.ICO,B.ICO` hängt die Symbole an (build.sh `icons_of`);
 ExtractIcon (`gui/icon.c`) liest sie wie aus NE-Dateien – n-tes Symbol,
 0xFFFF = Anzahl – und sucht Namen ohne Pfad wie beim Laden (Windows-,

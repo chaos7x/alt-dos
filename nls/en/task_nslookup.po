@@ -110,7 +110,7 @@ msgid " nicht finden: "
 msgstr " not find: "
 
 msgid "Fehler"
-msgstr "error"
+msgstr "Error"
 
 msgid ""
 "Fragt DNS-Server ab.\r\n"

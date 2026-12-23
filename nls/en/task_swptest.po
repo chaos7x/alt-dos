@@ -2,4 +2,4 @@
 # apps/task_swptest.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid " Fehler\r\n"
-msgstr " error\r\n"
+msgstr " Error\r\n"

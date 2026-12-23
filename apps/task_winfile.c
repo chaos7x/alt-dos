@@ -1468,7 +1468,7 @@ static void cmd_xfer(int move)
     scopy(d1, line, sizeof(d1));
     dlg(move ? "Verschieben" : "Kopieren", 260, 90);
     dstatic(8, 6, 244, an);
-    dstatic(8, 22, 30, "Von:");
+    dstatic(8, 22, 30, "Von:\0");
     DlgItem(&db, 40, 20, 212, 12, 12, ES_AUTOHSCROLL | ES_READONLY | WS_BORDER, "EDIT", "");
     dstatic(8, 40, 30, "&Nach:");
     dedit(40, 38, 212, 11);
@@ -1558,7 +1558,7 @@ static void cmd_rename(void)
     }
     GuiOemToAnsi(base_name(sl), d1);
     GuiOemToAnsi(sl, line);
-    scopy(an, "Von: ", sizeof(an));
+    scopy(an, "Von: \0", sizeof(an));
     scat(an, line, sizeof(an));
     if (!ask("Umbenennen", "&Nach:", an) || !d1[0])
         return;

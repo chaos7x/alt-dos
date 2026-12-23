@@ -1,23 +1,101 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_taskmgr.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Task"
+msgstr "Task"
+
 msgid "Status"
 msgstr "State"
 
 msgid "Name"
 msgstr "Name"
 
+msgid "Art\000"
+msgstr "Type"
+
+msgid "Sitz."
+msgstr "Sess."
+
 msgid "Speicher"
 msgstr "Memory"
+
+msgid "PrioritΣt"
+msgstr "Priority"
+
+msgid "Leerlauf"
+msgstr "Idle"
+
+msgid "Echtzeit"
+msgstr "Realtime"
+
+msgid "Normal"
+msgstr "Normal"
 
 msgid "DOS-Box"
 msgstr "DOS box"
 
+msgid "geparkt"
+msgstr "parked"
+
+msgid " KB"
+msgstr " KB"
+
+msgid "Keine Rⁿckmeldung"
+msgstr "Not Responding"
+
+msgid "LΣuft\000\000"
+msgstr "Running"
+
+msgid "Anwendungen\000"
+msgstr "Applications"
+
+msgid "Prozesse\000"
+msgstr "Processes"
+
+msgid "Leistung\000\000\000"
+msgstr "Performance"
+
+msgid "Prozesse: "
+msgstr "Processes "
+
+msgid "CPU: "
+msgstr "CPU: "
+
 msgid "Speicher: "
 msgstr "Memory: "
 
+msgid "Speicherauslastung"
+msgstr "Memory Usage"
+
+msgid "CPU-Auslastung"
+msgstr "CPU Usage"
+
+msgid "Physischer Speicher (KB): gesamt "
+msgstr "Physical memory (KB): total "
+
+msgid ", frei "
+msgstr ", free "
+
+msgid "Platten-Cache (KB): "
+msgstr "Disk cache (KB): "
+
+msgid ", bei Bedarf frei "
+msgstr ", free on demand "
+
+msgid "Platten-Cache: keiner"
+msgstr "Disk cache: none"
+
+msgid "Auslagerungsdatei (KB): "
+msgstr "Swap file (KB): "
+
+msgid ", belegt "
+msgstr ", in use "
+
 msgid "Auslagerungsdatei: keine"
 msgstr "Swap file: none"
+
+msgid "   Threads: "
+msgstr "   Threads: "
 
 msgid "   DOS-Boxen: "
 msgstr "   DOS boxes: "
@@ -28,8 +106,104 @@ msgstr "Uptime: "
 msgid " Std. "
 msgstr " hrs "
 
+msgid " Min."
+msgstr " min."
+
+msgid "PrioritΣt &Leerlauf"
+msgstr "Priority &Idle"
+
+msgid "PrioritΣt &Normal"
+msgstr "Priority &Normal"
+
+msgid "PrioritΣt &Echtzeit"
+msgstr "Priority &Realtime"
+
+msgid "Prozess &beenden"
+msgstr "&End Process"
+
+msgid ""
+"AT-DOS Task-Manager\n"
+"\n"
+"Strg+Umschalt+Esc ÷ffnet ihn in der OberflΣche. HΣngt die OberflΣche selbst, erscheint der Text-Task-Manager."
+msgstr ""
+"AT-DOS Task Manager\n"
+"\n"
+"Ctrl+Shift+Esc opens it in the desktop. If the desktop itself hangs, the text mode Task Manager appears."
+
+msgid "Info"
+msgstr "Info"
+
+msgid "Neuer Task"
+msgstr "New Task"
+
+msgid "Programm ÷ffnen:"
+msgstr "Open program:"
+
+msgid "Das Programm lie▀ sich nicht starten."
+msgstr "The program could not be started."
+
+msgid "Die PrioritΣt lΣ▀t sich nicht Σndern."
+msgstr "Priority cannot be changed."
+
+msgid "Task-Manager"
+msgstr "Task Manager"
+
+msgid ""
+"\" reagiert nicht.\n"
+"\n"
+"Sofort beenden? Nicht gespeicherte Daten gehen verloren."
+msgstr "\" is not responding.\n\nEnd it now? Unsaved data will be lost."
+
+msgid "Task beenden"
+msgstr "End Task"
+
+msgid "Dieser Prozess geh÷rt zum System und lΣ▀t sich nicht beenden."
+msgstr "This process belongs to the system and cannot be ended."
+
+msgid "Prozess beenden"
+msgstr "End Process"
+
+msgid "Prozess "
+msgstr "Process "
+
+msgid ""
+" beenden?\n"
+"\n"
+"Nicht gespeicherte Daten gehen verloren; Programme, die er gestartet hat, enden mit."
+msgstr ""
+" - end it?\n"
+"\n"
+"Unsaved data will be lost; programs that it has started end with it."
+
+msgid "Task &beenden"
+msgstr "&End Task"
+
+msgid "&Neuer Task..."
+msgstr "&New Task..."
+
+msgid "Task-Manager &beenden"
+msgstr "E&xit Task Manager"
+
 msgid "&Datei"
 msgstr "&File"
+
+msgid "&Aktualisieren\tF5"
+msgstr "&Refresh\tF5"
+
+msgid "&Hoch (0,5 s)"
+msgstr "&High (0.5 s)"
+
+msgid "&Normal (1 s)"
+msgstr "&Normal (1 s)"
+
+msgid "Nie&drig (4 s)"
+msgstr "&Low (4 s)"
+
+msgid "An&gehalten"
+msgstr "&Paused"
+
+msgid "&Ansicht"
+msgstr "&View"
 
 msgid "&Info..."
 msgstr "&Info..."
@@ -37,8 +211,51 @@ msgstr "&Info..."
 msgid "&Hilfe"
 msgstr "&Help"
 
+msgid "Ein Programm hat das Beenden abgelehnt."
+msgstr "A program has refused to end."
+
+msgid "AT-DOS"
+msgstr "AT-DOS"
+
+msgid ""
+"Strg+Alt+Entf: Was m÷chten Sie tun?\n"
+"(Nochmals Strg+Alt+Entf: sofort neu starten)"
+msgstr ""
+"Ctrl+Alt+Del: What do you want to do?\n"
+"(Ctrl+Alt+Del again: restart now)"
+
+msgid "&Task-Manager"
+msgstr "&Task Manager"
+
+msgid "&Neu starten"
+msgstr "&Restart"
+
+msgid "&Herunterfahren"
+msgstr "&Shut Down"
+
 msgid "Abbrechen"
 msgstr "Cancel"
+
+msgid "TmSec"
+msgstr "TmSec"
+
+msgid "AT-DOS-Sicherheit"
+msgstr "AT-DOS Security"
+
+msgid ""
+"Ein Programm m÷chte nicht beendet werden, das System fΣhrt aber herunter.\n"
+"\n"
+"Erneut fragen (Ja) oder ohne Speichern beenden (Nein)?"
+msgstr ""
+"A program does not want to end, but the system is shutting down.\n"
+"\n"
+"Ask it again (Yes) or end it without saving (No)?"
+
+msgid "&Wechseln zu"
+msgstr "&Switch To"
+
+msgid "TASKMGR läuft nur in der Oberfläche (GUI), sonst TASKMAN.\r\n"
+msgstr "TASKMGR runs only in the desktop (GUI), or use TASKMAN.\r\n"
 
 msgid "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
 msgstr "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
@@ -48,3 +265,9 @@ msgstr "DisableTaskMgr"
 
 msgid "Der Task-Manager wurde vom Administrator deaktiviert."
 msgstr "The Task Manager was disabled by the administrator."
+
+msgid "TaskMgr"
+msgstr "TaskMgr"
+
+msgid "TmList"
+msgstr "TmList"

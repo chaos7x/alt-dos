@@ -372,14 +372,14 @@ static void defaults(void)
     add_item(0, "Systeminfo", "SYSINFO.EXE", "", 0);
     add_item(0, "Systemsteuerung", "CONTROL.EXE", "", 0);
     add_item(0, "Druck-Manager", "DRUCKMAN.EXE", "", 0);
-    scpy(g[1].name, "Zubeh\xF6r", sizeof(g[1].name));
+    scpy(g[1].name, "Zubeh\xF6r\0\0\0\0", sizeof(g[1].name));
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
-    add_item(1, "Uhr", "CLOCK.EXE", "", 0);
-    add_item(1, "Rechner", "CALC.EXE", "", 0);
-    add_item(1, "Klangrecorder", "KLANGREC.EXE", "", 0);
+    add_item(1, "Uhr\0\0", "CLOCK.EXE", "", 0);
+    add_item(1, "Rechner\0\0\0", "CALC.EXE", "", 0);
+    add_item(1, "Klangrecorder\0", "KLANGREC.EXE", "", 0);
     add_item(1, "CD-Spieler", "CDSPIEL.EXE", "", 0);
     add_item(1, "Medienwiedergabe", "MEDIA.EXE", "", 0);
-    add_item(1, "Kartei", "CARDFILE.EXE", "", 0);      /* osFree */
+    add_item(1, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
     add_item(1, "Paintbrush", "PBRUSH.EXE", "", 0);
     ng = 4;                             /* Autostart leer wie Windows 3.1 */
     scpy(g[2].name, "Autostart", sizeof(g[2].name));
@@ -1772,7 +1772,10 @@ static void autostart(void)
     short gi, k;
     char nm[24];
     GuiGetProfile(INI, "Settings", "Startup", "Autostart", nm, sizeof(nm));
-    if ((gi = find_grp(nm)) < 0 || GuiGetKeyState(VK_SHIFT) < 0)
+    /* angelegt vielleicht unter einer anderen Sprache (LANG=) */
+    if ((gi = find_grp(nm)) < 0 && (gi = find_grp("AUTOSTART")) < 0)
+        gi = find_grp("STARTUP");
+    if (gi < 0 || GuiGetKeyState(VK_SHIFT) < 0)
         return;
     for (k = 0; k < g[gi].n; k++) {
         BYTE m = o_minrun;
@@ -1950,7 +1953,7 @@ void main(void)
        Windows 3.1: Gruppen als Fenster mit kleinen Programmsymbolen
        (Symbol 1 aus PROGMAN.EXE), der Rahmen mit Symbol 0 - vorher das leere
        Fenster IDI_APPLICATION (vom Nutzer gemeldet, 17.12.2026) */
-    GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
+    GuiRegisterClass("PROGRAMME", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
                      own_icon(0), 0);
     GuiRegisterClass("PGruppe", grpproc, CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,
                      GuiGetStockObject(WHITE_BRUSH), own_icon(1), 0);
@@ -2013,7 +2016,7 @@ void main(void)
             v[3] = GuiGetSystemMetrics(SM_CYSCREEN);
             v[4] = 1;
         }
-        hframe = GuiCreateWindow(0, "Programme", "Programme",
+        hframe = GuiCreateWindow(0, "PROGRAMME", "Programme",
                                  WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                  v[0], v[1], v[2] - v[0], v[3] - v[1], 0, mb, 0);
         GuiGetProfile(INI, "Settings", "Order", "", line, sizeof(line));

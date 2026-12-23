@@ -101,7 +101,7 @@ msgid "Sicherung des Bootbereichs weicht ab"
 msgstr "Backup of boot region differs"
 
 msgid " Byte"
-msgstr " b."
+msgstr " Byte"
 
 msgid "Datenträger mit Seriennummer "
 msgstr "Disk with serial number "

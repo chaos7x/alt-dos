@@ -66,7 +66,7 @@ struct col { const char *h; short x, w; BYTE right; };
 static const struct col cola[] = {
     { "Task", 4, 246, 0 }, { "Status", 254, 150, 0 }, { 0, 0, 0, 0 } };
 static const struct col colp[] = {
-    { "Name", 4, 92, 0 }, { "PID", 98, 32, 1 }, { "Art", 140, 48, 0 },
+    { "Name", 4, 92, 0 }, { "PID", 98, 32, 1 }, { "Art\0", 140, 48, 0 },
     { "Sitz.", 190, 40, 1 }, { "CPU", 234, 36, 1 }, { "Speicher", 274, 72, 1 },
     { "Priorit\xE4t", 352, 70, 0 }, { 0, 0, 0, 0 } };
 
@@ -238,7 +238,7 @@ static void build_apps(void)
         r->key = i;
         r->prot = 0;
         set(r, 0, gt[i].title[0] ? gt[i].title : gt[i].name);
-        set(r, 1, gt[i].hung ? "Keine R\xFC" "ckmeldung" : "L\xE4uft");
+        set(r, 1, gt[i].hung ? "Keine R\xFC" "ckmeldung" : "L\xE4uft\0\0");
     }
     for (; i < NA; i++)
         gt[i].used = 0;
@@ -387,7 +387,7 @@ static void sunken(HDC dc, short l, short t, short r, short b)
     GuiSelectObjectB(dc, pn_black);     /* Vorgabe der DC                 */
 }
 
-static const char *tabname[3] = { "Anwendungen", "Prozesse", "Leistung" };
+static const char *tabname[3] = { "Anwendungen\0", "Prozesse\0", "Leistung\0\0\0" };
 static short tabx[4];
 
 static void tabs_layout(HDC dc)

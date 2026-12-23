@@ -27,30 +27,30 @@ STUB_STACK = 1536       # Stack des DOS-Stubs (Gate, DOS-Aufrufe)
 FX_HDR = 16             # Version 1 (Treiber, "format raw")
 FX_HDR2 = 18            # Version 2 (Programme, IFS-Module): + code_size
 FX_HDR2R = 22           # Version 2 mit Ressourcenteil: + res_off
-FILE_MAX = 0xFF00       # groesste Datei, die der Kernel laedt (load_image)
+FILE_MAX = 0xFF00       # so viel liest der Kernel (FX_LOADMAX); dahinter nur Symbole
 FXR_ICON = 1
 FXR_LANG = 2
 
 
 def res_part(icons, langs):
     """Ressourcenteil: "RS", Anzahl, Eintraege (Typ, Kennung, Offset,
-    Laenge), dann die .ICO-Dateien und Sprachteile je auf Paragraph
+    Laenge), dann die Sprachteile und .ICO-Dateien je auf Paragraph
     (include/fx.h)"""
     data = [open(f, 'rb').read() for f in icons]
     for f, d in zip(icons, data):
         if d[:4] != b'\0\0\1\0':
             sys.exit('%s: keine .ICO-Datei' % f)
-    kind = [(FXR_ICON, i) for i in range(len(data))]
-    for l, f in langs:
-        kind.append((FXR_LANG, ord(l[0]) | ord(l[1]) << 8))
-        data.append(open(f, 'rb').read())
+    kind = [(FXR_LANG, ord(l[0]) | ord(l[1]) << 8) for l, f in langs] + \
+           [(FXR_ICON, i) for i in range(len(data))]
+    data = [open(f, 'rb').read() for l, f in langs] + data
     off = (4 + 12 * len(data) + 15) & ~15
     ent, body = b'', b''
     for i, d in enumerate(data):
         ent += struct.pack('<HHII', kind[i][0], kind[i][1], off + len(body), len(d))
         body += d + b'\0' * (-len(d) & 15)
     head = struct.pack('<HH', 0x5352, len(data)) + ent
-    return head + b'\0' * (off - len(head)) + body
+    lend = off + sum(len(d) + 15 & ~15 for d in data[:len(langs)])
+    return head + b'\0' * (off - len(head)) + body, lend
 
 
 def group_end(mapfile):
@@ -187,12 +187,13 @@ def main():
     if nres:                    # hinter dem Abbild, ausserhalb des MZ-Bilds
         pad = -size & 15
         res_off = size + pad
-        tail = b'\0' * pad + res_part(res, langs)
+        part, lend = res_part(res, langs)   # lend: Ende der Sprachteile
+        tail = b'\0' * pad + part
         p = fx_off - MZ_HDR + 18
         body = body[:p] + struct.pack('<I', res_off) + body[p + 4:]
-        if res_off + len(tail) - pad > FILE_MAX:
-            sys.exit('%s: mit Symbolen und Sprachen %d Bytes, der Kernel laedt hoechstens %d'
-                     % (out_f, res_off + len(tail) - pad, FILE_MAX))
+        if res_off + lend > FILE_MAX:
+            sys.exit('%s: mit Sprachen %d Bytes, der Kernel laedt hoechstens %d'
+                     % (out_f, res_off + lend, FILE_MAX))
     if bind:                    # DOS: Platz fuer das Datensegment (V2) bzw.
         end = code_size + total if code_size else 0x10000   # das ganze
         extra = (image_off - MZ_HDR) + end - len(body)       # 64-KB-Segment

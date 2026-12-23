@@ -45,7 +45,7 @@
 #define ID_STOP     24
 #define ID_REC      25
 
-static const char app[] = "Klangrecorder";
+static const char app[] = "Klangrecorder\0";
 static const char FILTER[] = "Kl\xE4nge (*.WAV)|*.WAV|Alle Dateien (*.*)|*.*";
 
 static HWND hmain, hbar, hbtn[5];
@@ -355,7 +355,7 @@ static void paint(HWND h)
     e = cat(t, "Stelle: ");
     fmt_time(e, centi(cp));
     GuiTextOut(dc, WX, 8, t, -1);
-    e = cat(t, "L\xE4nge: ");
+    e = cat(t, "L\xE4nge: \0");
     fmt_time(e, centi(l));
     GuiTextOut(dc, WX + WW / 2 - 20, 8, t, -1);
     GuiGetClientRect(h, &r);                    /* Format unten          */

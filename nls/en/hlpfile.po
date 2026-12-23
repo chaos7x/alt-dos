@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/hlpfile.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "|Phrases"
+msgstr "|Phrases"
+
+msgid "Die Hilfedatei lΣ▀t sich nicht ÷ffnen."
+msgstr "The help file could not be opened."
+
+msgid "Das ist keine Hilfedatei von Windows."
+msgstr "This is not a Windows help file."
+
+msgid "|SYSTEM"
+msgstr "|SYSTEM"
+
+msgid "|TOPIC"
+msgstr "|TOPIC"
+
+msgid "Die Hilfedatei ist beschΣdigt (|SYSTEM/|TOPIC fehlt)."
+msgstr "The help file is damaged (|SYSTEM/|TOPIC missing)."
+
+msgid "|TOMAP"
+msgstr "|TOMAP"
+
+msgid "|FONT"
+msgstr "|FONT"
+
+msgid "|CTXOMAP"
+msgstr "|CTXOMAP"
+
+msgid "|CONTEXT"
+msgstr "|CONTEXT"
+
+msgid "|KWBTREE"
+msgstr "|KWBTREE"
+
+msgid "|KWDATA"
+msgstr "|KWDATA"
+
+msgid "|TTLBTREE"
+msgstr "|TTLBTREE"
+
+msgid "Zu wenig Speicher fⁿr die Hilfe."
+msgstr "Too little memory for Help."
+
+msgid "Helv"
+msgstr "Helv"

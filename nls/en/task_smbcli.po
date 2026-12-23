@@ -44,7 +44,7 @@ msgid "Signatur/Verschluesselung des Servers falsch, Verbindung getrennt"
 msgstr "Signature/encryption of the server wrong, connection closed"
 
 msgid "Fehler "
-msgstr "error "
+msgstr "Error "
 
 msgid "dir"
 msgstr "dir"
@@ -53,10 +53,10 @@ msgid " Einträge, "
 msgstr " entries, "
 
 msgid " Byte\r\n"
-msgstr " b.\r\n"
+msgstr " Byte\r\n"
 
 msgid " Byte"
-msgstr " b."
+msgstr " Byte"
 
 msgid "get: Datei fehlt\r\n"
 msgstr "get: no file\r\n"

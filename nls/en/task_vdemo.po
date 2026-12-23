@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_vdemo.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Kein passender VESA-Modus.\r\n"
+msgstr "No suitable VESA mode.\r\n"
+
+msgid "VESA-Modus läßt sich nicht einstellen.\r\n"
+msgstr "VESA mode could not be set.\r\n"

@@ -2,19 +2,61 @@
 # apps/task_calc.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "Fehler  "
-msgstr "error  "
+msgstr "Error  "
 
-msgid "Rechner"
-msgstr "Comp."
+msgid "sqrt"
+msgstr "sqrt"
+
+msgid ""
+"Rechner - Taschenrechner der AT-DOS-OberflΣche\n"
+"\n"
+"Punkt vor Strich und Klammern (Optionen),\n"
+"36 Stellen, davon 12 hinter dem Komma.\n"
+"\n"
+"Tasten: + - * / ^ ( ) = Eingabe Esc Entf\n"
+"% Prozent, @ Wurzel, R 1/x, F9 Vorzeichen,\n"
+"Strg+L/R/M/P Speicher l÷schen/abrufen/\n"
+"speichern/addieren."
+msgstr ""
+"Calculator of the AT-DOS desktop\n"
+"\n"
+"Multiplication first and brackets (Options),\n"
+"36 digits, 12 of them after the point.\n"
+"\n"
+"Keys: + - * / ^ ( ) = Enter Esc Del\n"
+"% percent, @ root, R 1/x, F9 sign,\n"
+"Ctrl+L/R/M/P memory clear/recall/\n"
+"store/add."
+
+msgid "Info"
+msgstr "Info"
+
+msgid "RECHNER läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "RECHNER runs only in the desktop (GUI).\r\n"
+
+msgid "Rechner\000\000\000"
+msgstr "Calculator"
+
+msgid "&Kopieren\tStrg+C"
+msgstr "&Copy\tCtrl+C"
+
+msgid "&Einfⁿgen\tStrg+V"
+msgstr "&Paste\tCtrl+V"
 
 msgid "&Beenden"
 msgstr "E&xit"
+
+msgid "&Punkt vor Strich"
+msgstr "&Mult./Div. First"
 
 msgid "&Info..."
 msgstr "&Info..."
 
 msgid "&Bearbeiten"
 msgstr "&Edit"
+
+msgid "&Optionen"
+msgstr "&Options"
 
 msgid "&Hilfe"
 msgstr "&Help"

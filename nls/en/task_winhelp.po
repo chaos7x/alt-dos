@@ -1,20 +1,126 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_winhelp.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Hilfedateien (*.HLP)|*.HLP|Alle Dateien (*.*)|*.*"
+msgstr "Help Files (*.HLP)|*.HLP|All Files (*.*)|*.*"
+
+msgid "Symbol"
+msgstr "Symbol"
+
+msgid "dllres:"
+msgstr "dllres:"
+
+msgid "[Bild]"
+msgstr "[Pict]"
+
 msgid "Hilfe"
 msgstr "Help"
 
+msgid "Das Thema gibt es in dieser Hilfedatei nicht."
+msgstr "The topic does not exist in this help file."
+
+msgid "Die Hilfedatei "
+msgstr "The help file "
+
+msgid " wurde nicht gefunden."
+msgstr " was not found."
+
+msgid "qchPath"
+msgstr "qchPath"
+
+msgid "(ohne Titel)"
+msgstr "(untitled)"
+
+msgid "Diese Hilfedatei hat keine Stichw÷rter."
+msgstr "This help file has no keywords."
+
 msgid "Suchen"
-msgstr "Find"
+msgstr "Search"
+
+msgid "Geben Sie ein Wort ein, oder wΣhlen Sie eines aus der Liste."
+msgstr "Type a word, or select one from the list."
 
 msgid "Abbrechen"
 msgstr "Cancel"
 
+msgid "Themen &anz."
+msgstr "&Show Top."
+
+msgid "&Themen:"
+msgstr "&Topics:"
+
+msgid "&Gehe zu"
+msgstr "&Go To"
+
+msgid "Bisher"
+msgstr "Histry"
+
+msgid "Es ist kein Drucker eingerichtet."
+msgstr "No printer has been installed."
+
+msgid "Thema drucken"
+msgstr "Print Topic"
+
+msgid "Das Thema lie▀ sich nicht drucken."
+msgstr "The topic could not be printed."
+
+msgid "Hilfedatei ÷ffnen"
+msgstr "Open Help File"
+
+msgid ""
+"Die Hilfe zur Hilfe (WINHELP.HLP) ist nicht installiert.\n"
+"Sie liegt Windows 3.1 bei; kopieren Sie sie in das Verzeichnis der OberflΣche, um sie hier zu lesen."
+msgstr ""
+"The help on help (WINHELP.HLP) is not installed.\n"
+"It comes with Windows 3.1; copy it into the directory of the desktop to read it here."
+
+msgid ""
+"Hilfe - zeigt Hilfedateien von Windows 3.x (.HLP)\n"
+"\n"
+"Teil der AT-DOS-OberflΣche. Bilder und Drucken folgen."
+msgstr ""
+"Help - shows help files of Windows 3.x (.HLP)\n"
+"\n"
+"Part of the AT-DOS desktop."
+
+msgid "Info"
+msgstr "Info"
+
+msgid "&Inhalt"
+msgstr "&Index"
+
 msgid "&Suchen"
 msgstr "&Search"
 
+msgid "&Zurⁿck"
+msgstr "&Back"
+
+msgid "&Bisher"
+msgstr "His&t."
+
+msgid "WINHELP läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "WINHELP runs only in the desktop (GUI).\r\n"
+
+msgid "Zu wenig Speicher fⁿr die Hilfe."
+msgstr "Too little memory for Help."
+
+msgid "HlpView"
+msgstr "HlpView"
+
+msgid "╓&ffnen..."
+msgstr "&Open..."
+
+msgid "Thema &drucken"
+msgstr "&Print Topic"
+
 msgid "&Beenden"
 msgstr "E&xit"
+
+msgid "&Kopieren\tStrg+C"
+msgstr "&Copy\tCtrl+C"
+
+msgid "Hilfe &benutzen"
+msgstr "&Using Help"
 
 msgid "&Info..."
 msgstr "&Info..."

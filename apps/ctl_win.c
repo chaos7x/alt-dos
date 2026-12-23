@@ -16,8 +16,8 @@
 #define NCOL 21
 static const char *const col_de[NCOL] = {
     "Bildlaufleiste", "Desktop", "Aktive Titelleiste", "Inaktive Titelleiste",
-    "Men\xFC", "Fensterhintergrund", "Fensterrahmen", "Men\xFCtext", "Fenstertext",
-    "Titeltext", "Aktiver Rand", "Inaktiver Rand", "Arbeitsbereich",
+    "Men\xFC", "Fensterhintergrund", "Fensterrahmen", "Men\xFCtext\0", "Fenstertext",
+    "Titeltext\0", "Aktiver Rand\0", "Inaktiver Rand", "Arbeitsbereich",
     "Hervorhebung", "Hervorgehobener Text", "Schaltfl\xE4" "che",
     "Schatten der Schaltfl\xE4" "che", "Gesperrter Text",
     "Text der Schaltfl\xE4" "che", "Inaktiver Titeltext", "Licht der Schaltfl\xE4" "che" };
@@ -98,7 +98,7 @@ static const BYTE pv[][5] = {           /* l, t, r, b, Farbe              */
     { 15, 25, 52, 28, 13 },
     { 40, 30, 62, 35, 20 }, { 41, 31, 62, 35, 16 }, { 41, 31, 61, 34, 15 } };
 static const struct { BYTE x, y, c; const char *t; } pt[] = {
-    { 8, 4, 19, "Inaktiv" }, { 30, 12, 9, "Aktiv" }, { 14, 16, 7, "Men\xFC" },
+    { 8, 4, 19, "Inaktiv\0" }, { 30, 12, 9, "Aktiv\0\0" }, { 14, 16, 7, "Men\xFC" },
     { 28, 16, 17, "Gesperrt" }, { 15, 21, 8, "Fenstertext" },
     { 16, 25, 14, "Hervorgehoben" }, { 47, 31, 18, "OK" } };
 #define NPV (sizeof(pv) / sizeof(pv[0]))
@@ -314,10 +314,10 @@ static void a_farben(void)
     LBL(144, 26, 106, "&Teil (oder links anklicken):");
     DlgItem(&d, 144, 37, 106, 90, 15, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
             "COMBOBOX", "");
-    LBL(144, 58, 106, "Grundfarben:");
+    LBL(144, 58, 106, "Grundfarben:\0");
     DlgItem(&d, 144, 70, 104, 28, 16, 0, "CpWahl", "");
     LBL(8, 134, 24, "&Rot:");
-    LBL(8, 147, 24, "&Gr\xFCn:");
+    LBL(8, 147, 24, "&Gr\xFCn:\0");
     LBL(8, 160, 24, "&Blau:");
     for (k = 0; k < 3; k++) {
         DlgItem(&d, 34, 134 + k * 13, 188, 10, 17 + k, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
@@ -734,7 +734,7 @@ static void a_desk(void)
     }
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 260, 210,
              "Desktop");
-    DlgItem(&d, 4, 2, 252, 50, 0xFFFF, BS_GROUPBOX, "BUTTON", "Muster");
+    DlgItem(&d, 4, 2, 252, 50, 0xFFFF, BS_GROUPBOX, "BUTTON", "Muster\0");
     LBL(10, 16, 34, "&Name:");
     DlgItem(&d, 46, 14, 84, 90, 11, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
     LBL(10, 34, 120, "Rechts: Punkte anklicken");
@@ -1023,18 +1023,18 @@ static void a_land(void)
     y0 = il.order;
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 262, 196,
              "L\xE4ndereinstellungen");
-    LBL(8, 8, 30, "&Land:");
+    LBL(8, 8, 30, "&Land:\0\0\0");
     DlgItem(&d, 40, 6, 116, 100, 11, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
     DlgItem(&d, 4, 22, 124, 46, 0xFFFF, BS_GROUPBOX, "BUTTON", "Datum");
     LBL(10, 35, 40, "&Folge:");
     DlgItem(&d, 52, 33, 70, 60, 12, CBS_DROPDOWNLIST | WS_TABSTOP, "COMBOBOX", "");
-    LBL(10, 53, 40, "&Trenner:");
+    LBL(10, 53, 40, "&Trenner:\0\0");
     il_ed(&d, 52, 51, 14, 13);
     DlgItem(&d, 70, 51, 54, 12, 14, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "&Jahrhundert");
     DlgItem(&d, 134, 22, 124, 46, 0xFFFF, BS_GROUPBOX, "BUTTON", "Uhrzeit");
     LBL(140, 35, 36, "For&mat:");
     DlgItem(&d, 178, 33, 74, 60, 15, CBS_DROPDOWNLIST | WS_TABSTOP, "COMBOBOX", "");
-    LBL(140, 53, 36, "T&renner:");
+    LBL(140, 53, 36, "T&renner:\0\0");
     il_ed(&d, 178, 51, 14, 16);
     LBL(196, 53, 18, "a/p:");
     il_ed(&d, 214, 51, 18, 17);
@@ -1053,7 +1053,7 @@ static void a_land(void)
     DlgItem(&d, 200, 96, 52, 60, 23, CBS_DROPDOWNLIST | WS_TABSTOP, "COMBOBOX", "");
     LBL(140, 114, 60, "Dezimalstelle&n:");
     il_ed(&d, 210, 112, 14, 24);
-    LBL(8, 138, 60, "L&istentrenner:");
+    LBL(8, 138, 60, "L&istentrenner:\0");
     il_ed(&d, 70, 136, 14, 25);
     LBL(134, 138, 34, "Ma\xDF&e:");
     DlgItem(&d, 170, 136, 88, 50, 26, CBS_DROPDOWNLIST | WS_TABSTOP, "COMBOBOX", "");
@@ -1111,7 +1111,7 @@ static void a_land(void)
 /* ---- Anschluesse ------------------------------------------------------------ */
 static const char *const baud_t[11] = { "110", "300", "600", "1200", "2400", "4800", "9600",
                                         "19200", "38400", "57600", "115200" };
-static const char *const par_t[5] = { "Keine", "Ungerade", "Gerade", "Markierung", "Leer" };
+static const char *const par_t[5] = { "Keine", "Ungerade", "Gerade", "Markierung", "Leer\0" };
 static const char *const stop_t[3] = { "1", "1.5", "2" };
 static const char *const prot_t[3] = { "Kein", "Xon/Xoff", "Hardware" };
 /* COM1-COM4 stehen immer da, weitere (ladbare serielle Treiber), soweit

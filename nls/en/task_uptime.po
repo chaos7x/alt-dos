@@ -53,7 +53,7 @@ msgid " Programm"
 msgstr " program"
 
 msgid " Programme"
-msgstr " programs"
+msgstr " Programs"
 
 msgid ",  Last: "
 msgstr ",  load: "

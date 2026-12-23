@@ -1,11 +1,75 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_cdspiel.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "CD-Spieler"
+msgstr "CD Player"
+
+msgid "Kein CD-Laufwerk"
+msgstr "No CD drive"
+
+msgid "Keine Audio-CD eingelegt"
+msgstr "No audio CD inserted"
+
+msgid "   Pause"
+msgstr "   Pause"
+
+msgid "Spielen"
+msgstr "Play"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Stopp"
+msgstr "Stop"
+
+msgid "Auswurf"
+msgstr "Eject"
+
+msgid ""
+"CD-Spieler der AT-DOS-OberflΣche\n"
+"\n"
+"Spielt Audio-CDs im CD-Laufwerk. Der Ton kommt\n"
+"ⁿber das CD-Kabel in die Soundkarte (LautstΣrke\n"
+"in der Systemsteuerung oder mit MIXER CD).\n"
+"\n"
+"Doppelklick auf eine Spur spielt sie. Die CD spielt\n"
+"weiter, wenn das Programm endet."
+msgstr ""
+"CD Player of the AT-DOS desktop\n"
+"\n"
+"Plays audio CDs in the CD drive. The sound comes\n"
+"through the CD cable into the sound card (volume\n"
+"in the Control Panel or with MIXER CD).\n"
+"\n"
+"Double-click a track to play it. The CD plays\n"
+"on when the program ends."
+
+msgid "CDSPIEL läuft nur in der Oberfläche (GUI). Ohne Oberfläche: CDPLAY.\r\n"
+msgstr "CDSPIEL runs only in the desktop (GUI). Without desktop: CDPLAY.\r\n"
+
+msgid "CdSpiel"
+msgstr "CdSpiel"
+
+msgid "&Spielen"
+msgstr "P&lay"
+
+msgid "&Pause"
+msgstr "&Pause"
+
+msgid "S&topp"
+msgstr "S&top"
+
+msgid "&Auswerfen"
+msgstr "&Eject"
+
 msgid "&Beenden"
 msgstr "E&xit"
 
 msgid "&Info..."
 msgstr "&Info..."
+
+msgid "&CD"
+msgstr "&CD"
 
 msgid "&Hilfe"
 msgstr "&Help"

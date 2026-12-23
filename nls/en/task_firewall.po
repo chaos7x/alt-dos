@@ -181,7 +181,7 @@ msgid "GESPERRT (POLICY OUT DENY)\r\n"
 msgstr "BLOCKED (POLICY OUT DENY)\r\n"
 
 msgid "frei\r\n"
-msgstr "open\r\n"
+msgstr "free\r\n"
 
 msgid "Einstellungen teils aus der Gruppenrichtlinie.\r\n"
 msgstr "Settings partly from the group policy.\r\n"

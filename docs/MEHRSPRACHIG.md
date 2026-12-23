@@ -7,11 +7,14 @@ Englisch ist die erste weitere Sprache.
 
 ## Für den Benutzer
 
+SETUP fragt am Anfang nach der Sprache (D oder E) und trägt sie ein.
+Später lässt sie sich in der Systemsteuerung unter „System“ ändern;
+beides schreibt `SET LANG=` in die CONFIG.SYS.
+
 `SET LANG=EN` in der CONFIG.SYS schaltet die Programme auf Englisch, ohne
 die Zeile (oder mit einer Sprache, die ein Programm nicht hat) sind sie
 deutsch. An der Eingabeaufforderung gilt `SET LANG=EN` bzw. `DE` für
-alles, was diese Sitzung danach startet. In der Oberfläche:
-Systemsteuerung, „System“. Unabhängig davon sind
+alles, was diese Sitzung danach startet. Unabhängig davon sind
 `COUNTRY=` (Datum, Zahlen) und `KEYB` (Tastatur). Rückfragen nehmen in
 beiden Sprachen `J` und `Y`; XCOPY fragt englisch mit F/D statt D/V.
 
@@ -65,11 +68,16 @@ auch im Codesegment Texte stehen dürfen.
   Ja/Nein immer auf `J` **und** `Y` prüfen. Beispiele: `bkey` in MSD, die
   Menüs von EDIT (Alt+Buchstabe aus dem Titel, `alt_menu`).
 - Texte, die ein Programm wieder einliest oder in Dateien schreibt
-  (INI-Schlüssel, Registrierung), nicht übersetzen.
+  (INI-Schlüssel, Registrierung), nicht übersetzen. Ebenso Fensterklassen,
+  die ein anderes Programm sucht (`PROGRAMME`, die GUI findet damit die
+  Shell): anders schreiben als den gleichlautenden Titel, denn gleiche
+  Texte werden überall im Programm ersetzt.
 - Texte neben Makros (`"AT-DOS " ATDOS_VER "..."`) gehen: im .po steht
   jedes Stück einzeln.
 - Weitere Sprache: Verzeichnis `nls/fr/` anlegen, mehr ist nicht nötig.
-  Alle Sprachen zusammen müssen mit dem Programm unter 65.280 Byte bleiben.
+  Alle Sprachen zusammen müssen mit dem Programm unter 65.280 Byte bleiben
+  (`FX_LOADMAX`); Symbole dürfen seit 23.12.2026 dahinter liegen (mkfx legt
+  die Sprachen davor), der Lader liest sie nicht.
 
 ## Stufen
 
@@ -77,7 +85,7 @@ auch im Codesegment Texte stehen dürfen.
 |---|---|---|
 | 1 | Mechanik; CMD, DOS-Befehle, FDISK, FORMAT, CHKDSK für FAT | 23.12.2026, QEMU |
 | 2 | übrige Textprogramme: CHKDSK/CONVERT für die anderen Dateisysteme, EDIT, FM, LESS, MSD, Packer, Textwerkzeuge, Netz, SSH, Domäne, SETUP | 23.12.2026, QEMU |
-| 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | Sprachwahl in der Systemsteuerung („System“) 23.12.2026, Rest offen |
+| 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | 23.12.2026, QEMU |
 | 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü) | offen |
 | 5 | Kernel (Startmeldungen, Statuszeile, Panik), Treiber, CONFIG.SYS-Texte | offen |
 
@@ -91,7 +99,18 @@ in der laufenden Sitzung; ohne `LANG` alles wie bisher. Stufe 2: EDIT mit
 Menüs und Speichern-Frage, FM (Hilfe, Löschen), MSD, LESS, HEXEDIT,
 TASKMAN, ZIP/UNZIP/7ZA/TAR/GZIP/LHA, AT, PRINT, NET, REG, CONVERT,
 UNDELETE, DEFRAG, PS, FREE, DF; EDIT, MSD, FM und NET auch deutsch. Von
-den Netz- und Domänenprogrammen nur die Meldungen ohne Netz.
+den Netz- und Domänenprogrammen nur die Meldungen ohne Netz. Stufe 3:
+alle Programme der Oberfläche englisch angesehen (Menüs, Bereiche der
+Systemsteuerung), die wichtigsten auch deutsch; SETUP von der CD deutsch
+und englisch neu, deutsch über eine englische Installation.
+
+SETUP startet sich nach der Wahl von Englisch selbst neu
+(`EXEC_REPLACE`), weil der Kernel die Texte nur beim Laden einsetzt.
+Knöpfe von Meldungsfenstern (Ja/Nein), Datei-Dialoge und das Systemmenü
+kommen aus GUI.EXE und bleiben bis Stufe 4 deutsch. Die Gruppen des
+Programm-Managers bekommen ihren Namen beim ersten Start und behalten ihn
+danach (sie stehen in der INI-Datei); die Autostart-Gruppe findet er unter
+beiden Namen.
 
 ## Setup-Disketten
 

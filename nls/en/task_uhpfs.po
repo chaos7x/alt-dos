@@ -131,7 +131,7 @@ msgid " Dnodes im Verzeichnisband falsch markiert.\n"
 msgstr " dnodes marked wrongly in directory band.\n"
 
 msgid " Byte"
-msgstr " b."
+msgstr " Byte"
 
 msgid "Datenträger "
 msgstr "Volume "

@@ -28,6 +28,10 @@
 #ifndef FX_H
 #define FX_H
 
+#define FX_LOADMAX  0xFF00U         /* so viel einer Datei liest der Lader; was
+                                       dahinter liegt, duerfen nur Symbole
+                                       sein (FX_FLAG_RES, seit 6.7)      */
+
 #pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 #define FX_SIG0     'C'

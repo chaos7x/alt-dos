@@ -87,4 +87,4 @@ msgid "zu viele Programme"
 msgstr "too many programs"
 
 msgid "Fehler"
-msgstr "error"
+msgstr "Error"

@@ -1,20 +1,184 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_media.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Medienwiedergabe"
+msgstr "Media Player"
+
+msgid " medienw"
+msgstr " medienw"
+
+msgid "Medien|*.AVI;*.WAV;*.MID;*.RMI|Video (AVI)|*.AVI|Klang (WAV)|*.WAV|MIDI|*.MID;*.RMI|Alle Dateien|*.*"
+msgstr "Media|*.AVI;*.WAV;*.MID;*.RMI|Video (AVI)|*.AVI|Sound (WAV)|*.WAV|MIDI|*.MID;*.RMI|All Files|*.*"
+
+msgid ""
+"Ein anderes Programm hat schon eine Datei dieser\n"
+"Art ge÷ffnet, vielleicht eine zweite Medienwiedergabe.\n"
+"Bitte dort erst schlie▀en."
+msgstr ""
+"Another program has already opened a file of this\n"
+"kind, maybe a second Media Player.\n"
+"Please close it there first."
+
+msgid "Unbekannter MCI-Fehler."
+msgstr "Unknown MCI error."
+
 msgid "status"
 msgstr "status"
+
+msgid "position"
+msgstr "position"
 
 msgid "mode"
 msgstr "mode"
 
+msgid "playing"
+msgstr "playing"
+
+msgid "paused"
+msgstr "paused"
+
+msgid "stopped"
+msgstr "stopped"
+
+msgid "seeking"
+msgstr "seeking"
+
 msgid "open"
 msgstr "open"
+
+msgid "seek"
+msgstr "seek"
+
+msgid "to start"
+msgstr "to start"
+
+msgid "play"
+msgstr "play"
+
+msgid "stop"
+msgstr "stop"
 
 msgid "close"
 msgstr "close"
 
+msgid "open \""
+msgstr "open \""
+
+msgid "\" alias"
+msgstr "\" alias"
+
+msgid "open cdaudio alias medienw shareable"
+msgstr "open cdaudio alias medienw shareable"
+
+msgid "capability"
+msgstr "capability"
+
+msgid "device type"
+msgstr "device type"
+
+msgid "avivideo"
+msgstr "avivideo"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "waveaudio"
+msgstr "waveaudio"
+
+msgid "Klang"
+msgstr "Sound"
+
+msgid "sequencer"
+msgstr "sequencer"
+
+msgid "cdaudio"
+msgstr "cdaudio"
+
 msgid "CD-Audio"
 msgstr "CD audio"
+
+msgid "set"
+msgstr "set"
+
+msgid "time format milliseconds"
+msgstr "time format milliseconds"
+
+msgid "length"
+msgstr "length"
+
+msgid "to "
+msgstr "to "
+
+msgid "Keine Datei ge÷ffnet (Datei, ╓ffnen)"
+msgstr "No file open (File, Open)"
+
+msgid "   spielt"
+msgstr "   plays"
+
+msgid "   Pause"
+msgstr "   Pause"
+
+msgid "   offen"
+msgstr "   open"
+
+msgid "   nicht bereit"
+msgstr "   not ready"
+
+msgid "Spielen"
+msgstr "Play"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Stopp"
+msgstr "Stop"
+
+msgid "Auswurf"
+msgstr "Eject"
+
+msgid "pause"
+msgstr "pause"
+
+msgid "door open"
+msgstr "door open"
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid ""
+"Medienwiedergabe der AT-DOS-OberflΣche\n"
+"\n"
+"Spielt Videos (AVI), KlΣnge (WAV), MIDI-Dateien\n"
+"und Audio-CDs ⁿber die MCI-GerΣte der OberflΣche.\n"
+"Videos erscheinen in einem eigenen Fenster.\n"
+"\n"
+"Aufruf auch als MEDIA Datei (spielt gleich)."
+msgstr ""
+"Media Player of the AT-DOS desktop\n"
+"\n"
+"Plays videos (AVI), sounds (WAV), MIDI files\n"
+"and audio CDs through the desktop's MCI devices.\n"
+"Videos appear in a window of their own.\n"
+"\n"
+"Also called as MEDIA file (plays at once)."
+
+msgid "MEDIA läuft nur in der Oberfläche (GUI). Ohne Oberfläche: PLAY.\r\n"
+msgstr "MEDIA runs only in the desktop (GUI). Without desktop: PLAY.\r\n"
+
+msgid "Medien"
+msgstr "Media"
+
+msgid "╓&ffnen..."
+msgstr "&Open..."
+
+msgid "&Audio-CD"
+msgstr "&Audio-CD"
+
+msgid "&Schlie▀en"
+msgstr "&Close"
+
+msgid "&Wiederholen"
+msgstr "&Repeat"
 
 msgid "&Beenden"
 msgstr "E&xit"

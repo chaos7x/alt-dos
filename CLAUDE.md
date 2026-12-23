@@ -326,7 +326,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   COMMAND-Sitzung kostet 42 statt 62 KB. Symbole der eigenen
   GUI-Programme stecken seit 17.12.2026 im Programm (Ressourcenteil
   hinter dem Abbild, `FX_FLAG_RES`, `mkfx.py --res`, build.sh
-  `icons_of`, ExtractIcon in gui/icon.c; Datei höchstens 65.280 Byte) –
+  `icons_of`, ExtractIcon in gui/icon.c; Programm samt Sprachteilen höchstens 65.280 Byte, Symbole dürfen seit 6.7 dahinter liegen) –
   keine .ICO-Dateien mehr auf den Disketten. Treiber bleiben Version 1
   (ein Segment, `format raw`); IFS-Module seit 12.12.2026 Version 2
   (`dcrt0.asm -DFX2`, `format dos`, Code in eigenen Seiten, Lader
@@ -929,7 +929,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Byte 28) erledigt (12.12.2026); offen Stufe 4; Idee 7.0: FAT als Modul aus dem
   Kernel, Abschnitt in `docs/HPFS-NTFS.md`);
   mehrsprachige Programme (`SET LANG=EN`, ab 6.7, `docs/MEHRSPRACHIG.md`:
-  Stufe 1 erledigt 23.12.2026; neue deutsche Texte in `nls/en/*.po`
+  Stufe 1–3 erledigt 23.12.2026; neue deutsche Texte in `nls/en/*.po`
   nachtragen, Übersetzung nie länger als das Original),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
 - **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg

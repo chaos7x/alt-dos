@@ -14,7 +14,7 @@ msgid "Strg+S"
 msgstr "Ctrl+S"
 
 msgid "Speichern &unter..."
-msgstr "Save &as..."
+msgstr "Save &As..."
 
 msgid "&Beenden"
 msgstr "E&xit"
@@ -44,7 +44,7 @@ msgid "Entf"
 msgstr "Del"
 
 msgid "&Suchen..."
-msgstr "&Find..."
+msgstr "&Search"
 
 msgid "&Weitersuchen"
 msgstr "Find &next"
@@ -104,7 +104,7 @@ msgid "Fehler beim Schreiben - Datenträger voll?"
 msgstr "Error on writing - disk full?"
 
 msgid "Speichern unter"
-msgstr "Save as"
+msgstr "Save As"
 
 msgid "Die Datei gibt es schon. Überschreiben?"
 msgstr "The file already exists. Overwrite it?"
@@ -146,7 +146,7 @@ msgid "Suchen nach:"
 msgstr "Search for:"
 
 msgid "Suchen"
-msgstr "Find"
+msgstr "Search"
 
 msgid "Ändern in:"
 msgstr "Change to:"

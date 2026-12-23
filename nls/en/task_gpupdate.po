@@ -275,7 +275,7 @@ msgid " (Typ "
 msgstr " (typ "
 
 msgid " Byte)"
-msgstr " b.)"
+msgstr " byte)"
 
 msgid "**del."
 msgstr "**del."

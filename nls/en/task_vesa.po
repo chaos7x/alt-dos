@@ -22,7 +22,7 @@ msgid " KB\r\n\r\n  Modus   Auflösung       Farben   Byte/Zeile  Zugriff\r\n"
 msgstr " KB\r\n\r\n  Mode    Resolution      Colors   Bytes/line  Access\r\n"
 
 msgid "      Fenster\r\n"
-msgstr "      Window\r\n"
+msgstr "      Fenster\r\n"
 
 msgid "      linear\r\n"
 msgstr "      linear\r\n"

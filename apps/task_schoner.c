@@ -239,7 +239,7 @@ static void einrichten(void)
     char z[2];
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 190, 78,
              "AT-DOS-Bildschirmschoner");
-    DlgItem(&d, 8, 10, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "&Art:");
+    DlgItem(&d, 8, 10, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "&Art:\0");
     DlgItem(&d, 50, 8, 132, 60, 11, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
     DlgItem(&d, 8, 30, 40, 10, 0xFFFF, SS_LEFT, "STATIC", "&Text:");
     DlgItem(&d, 50, 28, 132, 12, 12, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");

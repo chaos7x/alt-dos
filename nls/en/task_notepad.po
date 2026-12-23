@@ -1,26 +1,109 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_notepad.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Textdateien (*.TXT)|*.TXT|Alle Dateien (*.*)|*.*"
+msgstr "Text Files (*.TXT)|*.TXT|All Files (*.*)|*.*"
+
+msgid "Notizen - "
+msgstr "Notepad - "
+
+msgid "(unbenannt)"
+msgstr "(untitled)"
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file could not be opened."
+
+msgid "Notizen"
+msgstr "Notepad"
+
+msgid "Die Datei ist zu gro▀ fⁿr Notizen (ⁿber 60 KB) - nur der Anfang ist geladen, Speichern gesperrt."
+msgstr "The file is too big for Notepad (over 60 KB) - only the start is loaded, saving is locked."
+
+msgid "Die Datei lΣ▀t sich nicht anlegen."
+msgstr "The file cannot be created."
+
+msgid "Fehler beim Schreiben (DatentrΣger voll?)."
+msgstr "Error writing the file (disk full?)."
+
 msgid "Speichern unter"
-msgstr "Save as"
+msgstr "Save As"
+
+msgid "Der Text wurde geΣndert. Speichern?"
+msgstr "The text has changed. Save it?"
+
+msgid "\" nicht gefunden."
+msgstr "\" not found."
 
 msgid "Suchen"
-msgstr "Find"
+msgstr "Search"
+
+msgid "╓ffnen"
+msgstr "Open"
 
 msgid "Suchen nach:"
 msgstr "Search for:"
+
+msgid ""
+"Notizen - Texteditor der AT-DOS-OberflΣche\n"
+"\n"
+"Zeichensatz DOS (Codepage) oder Windows (ANSI)\n"
+"unter Optionen, F3 sucht weiter."
+msgstr ""
+"Notepad - text editor of the AT-DOS desktop\n"
+"\n"
+"Character set DOS (code page) or Windows\n"
+"(ANSI) in Options, F3 searches on."
+
+msgid "Info"
+msgstr "Info"
+
+msgid "NOTIZEN läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "NOTIZEN runs only in the desktop (GUI).\r\n"
+
+msgid "&Neu"
+msgstr "&New"
+
+msgid "╓&ffnen..."
+msgstr "&Open..."
 
 msgid "&Speichern"
 msgstr "&Save"
 
 msgid "Speichern &unter..."
-msgstr "Save &as..."
+msgstr "Save &As..."
 
 msgid "&Beenden"
 msgstr "E&xit"
 
+msgid "&RⁿckgΣngig\tStrg+Z"
+msgstr "&Undo\tCtrl+Z"
+
+msgid "&Ausschneiden\tStrg+X"
+msgstr "Cu&t\tCtrl+X"
+
+msgid "&Kopieren\tStrg+C"
+msgstr "&Copy\tCtrl+C"
+
+msgid "&Einfⁿgen\tStrg+V"
+msgstr "&Paste\tCtrl+V"
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "Alles &markieren"
+msgstr "Select &All"
+
 msgid "&Suchen..."
-msgstr "&Find..."
+msgstr "&Search"
+
+msgid "&Weitersuchen\tF3"
+msgstr "Find &Next\tF3"
+
+msgid "Zeichensatz &DOS (Codepage)"
+msgstr "Character Set &DOS"
+
+msgid "Zeichensatz &Windows (ANSI)"
+msgstr "Character Set &Windows"
 
 msgid "&Info..."
 msgstr "&Info..."
@@ -30,6 +113,9 @@ msgstr "&File"
 
 msgid "&Bearbeiten"
 msgstr "&Edit"
+
+msgid "&Optionen"
+msgstr "&Options"
 
 msgid "&Hilfe"
 msgstr "&Help"

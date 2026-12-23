@@ -27,7 +27,7 @@ typedef unsigned long u32;
 #define FX_HDR      16UL        /* Version 1 (Treiber, "format raw")       */
 #define FX_HDR2     18UL        /* Version 2 (Programme, IFS-Module)       */
 #define FX_HDR2R    22UL        /* Version 2 mit Ressourcenteil            */
-#define FILE_MAX    0xFF00UL    /* groesste Datei, die der Kernel laedt    */
+#define FILE_MAX    0xFF00UL    /* so viel liest der Kernel (FX_LOADMAX), dahinter nur Symbole */
 #define FXR_ICON    1
 #define FXR_LANG    2
 #define MAXRES      64
@@ -196,31 +196,34 @@ static u32 icon_len(const char *f, int ico)
 }
 
 /* "RS", Anzahl, Eintraege, dann die Dateien je auf Paragraph;
-   schreiben = 0: nur die Groesse */
-static u32 res_part(int schreiben)
+   (Sprachteile zuerst, res[0..nlang-1]); schreiben = 0: nur die Groesse,
+   *lend = Ende der Sprachteile */
+static u32 res_part(int schreiben, u32 *lend)
 {
     u32 off = align16(4 + 12UL * nres), pos = off, n;
     u8 e[12];
     size_t k;
     FILE *fp;
-    int i, nico = nres - nlang;
+    int i;
     if (schreiben) {
         wr16(e, 0x5352);
         wr16(e + 2, nres);
         put(e, 4);
     }
     for (i = 0; i < nres; i++) {
-        k = i < nico;                   /* sonst Sprachteil                */
+        k = i >= nlang;                 /* sonst Sprachteil                */
         n = icon_len(res[i], (int)k);
         if (schreiben) {
             wr16(e, k ? FXR_ICON : FXR_LANG);
-            wr16(e + 2, k ? (u32)i : (u32)(u8)lang[i - nico][0] |
-                                     (u32)(u8)lang[i - nico][1] << 8);
+            wr16(e + 2, k ? (u32)(i - nlang) : (u32)(u8)lang[i][0] |
+                                               (u32)(u8)lang[i][1] << 8);
             wr32(e + 4, pos);
             wr32(e + 8, n);
             put(e, 12);
         }
         pos += align16(n);
+        if (!k && lend)
+            *lend = pos;
     }
     if (schreiben) {
         zeros(off - (4 + 12UL * nres));
@@ -294,8 +297,10 @@ int main(int argc, char **argv)
     }
     if (nres + nlang > MAXRES)
         die("--lang", "mehr als %lu Ressourcen", MAXRES, 0);
+    memmove(res + nlang, res, nres * sizeof(res[0]));   /* Sprachen vorn  */
     for (i = 0; i < nlang; i++)
-        res[nres++] = lang[i] + 3;
+        res[i] = lang[i] + 3;
+    nres += nlang;
     if (na < 4)
         usage();
     image_f = arg[1];
@@ -377,11 +382,12 @@ int main(int argc, char **argv)
     image_off = align16(fx_off + fx_hdr);       /* Paragraph (DOS-Stub)   */
     size = image_off + len;
     if (nres) {
-        tail = res_part(0);
+        u32 lend = 0;
+        tail = res_part(0, &lend);
         res_off = align16(size);
-        if (res_off + tail > FILE_MAX)
-            die(out_f, "mit Symbolen %lu Bytes, der Kernel laedt hoechstens %lu",
-                res_off + tail, FILE_MAX);
+        if (res_off + lend > FILE_MAX)
+            die(out_f, "mit Sprachen %lu Bytes, der Kernel laedt hoechstens %lu",
+                res_off + lend, FILE_MAX);
     }
 
     memset(fx, 0, sizeof(fx));
@@ -432,7 +438,7 @@ int main(int argc, char **argv)
     if (nres) {
         k = res_off - size;
         zeros(k);
-        res_part(1);
+        res_part(1, 0);
         tail += k;
     }
     if (fclose(out)) {

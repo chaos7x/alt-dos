@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/regcli.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "push dsmov ds,si"
+msgstr "push dsmov ds,si"
+
+msgid "pop ds"
+msgstr "pop ds"

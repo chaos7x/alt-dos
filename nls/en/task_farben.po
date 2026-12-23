@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_farben.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "High Color (16 Bit)"
+msgstr "High Color (16 Bit)"
+
+msgid "256 Farben"
+msgstr "256 Colors"
+
+msgid "16 Farben (VGA)"
+msgstr "16 Colors (VGA)"
+
+msgid "FARBEN läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "FARBEN runs only in the desktop (GUI).\r\n"
+
+msgid "Farben"
+msgstr "Colors"

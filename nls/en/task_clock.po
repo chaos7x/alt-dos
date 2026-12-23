@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_clock.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Sonntag"
+msgstr "Sunday"
+
+msgid "Montag"
+msgstr "Monday"
+
+msgid "Dienstag"
+msgstr "Tuesday"
+
+msgid "Mittwoch\000"
+msgstr "Wednesday"
+
+msgid "Donnerstag"
+msgstr "Thursday"
+
+msgid "Freitag"
+msgstr "Friday"
+
+msgid "Samstag\000"
+msgstr "Saturday"
+
+msgid ". Januar"
+msgstr " January"
+
+msgid ". Februar"
+msgstr " February"
+
+msgid ". MΣrz"
+msgstr " March"
+
+msgid ". April"
+msgstr " April"
+
+msgid ". Mai"
+msgstr " May"
+
+msgid ". Juni"
+msgstr " June"
+
+msgid ". Juli"
+msgstr " July"
+
+msgid ". August"
+msgstr " August"
+
+msgid ". September"
+msgstr " September"
+
+msgid ". Oktober"
+msgstr " October"
+
+msgid ". November"
+msgstr " November"
+
+msgid ". Dezember"
+msgstr " December"
+
+msgid "UHR läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "UHR runs only in the desktop (GUI).\r\n"
+
+msgid "Uhr\000\000"
+msgstr "Clock"

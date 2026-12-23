@@ -1,6 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_winfile.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "EXE COM BAT CMD PIF"
+msgstr "EXE COM BAT CMD PIF"
+
+msgid "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID"
+msgstr "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID"
+
+msgid "Extensions"
+msgstr "Extensions"
+
+msgid "WAV MID"
+msgstr "WAV MID"
+
 msgid "Dateien"
 msgstr "Files"
 
@@ -8,10 +20,40 @@ msgid " von "
 msgstr " of "
 
 msgid " frei"
-msgstr " open"
+msgstr " free"
+
+msgid "Insgesamt "
+msgstr "Total "
+
+msgid " Datei(en) ("
+msgstr " file(s) ("
 
 msgid " Byte)"
-msgstr " b.)"
+msgstr " byte)"
+
+msgid " ausgewΣhlt"
+msgstr " selected"
+
+msgid "Fehler beim Lesen eines Verzeichnisses."
+msgstr "Error reading a directory."
+
+msgid "Datei ersetzen?\n\n"
+msgstr "Replace file?\n\n"
+
+msgid "\n\n(Abbrechen: alle weiteren ohne Frage ersetzen)"
+msgstr "\n\n(Cancel: replace all others without asking)"
+
+msgid "Fehler beim "
+msgstr "Result of "
+
+msgid " Fehler."
+msgstr " errors."
+
+msgid "Ein Ordner lΣ▀t sich nicht in sich selbst kopieren."
+msgstr "A folder cannot be copied into itself."
+
+msgid "Verschieben"
+msgstr "Move"
 
 msgid "Kopieren"
 msgstr "Copy"
@@ -19,14 +61,382 @@ msgstr "Copy"
 msgid "Abbrechen"
 msgstr "Cancel"
 
+msgid "Aktuelles Verzeichnis: "
+msgstr "Current Directory: "
+
+msgid "Von:\000"
+msgstr "From:"
+
+msgid "&Nach:"
+msgstr "&To:"
+
+msgid "Ungⁿltiges Ziel."
+msgstr "Invalid target."
+
+msgid "Das Ziel ist kein Verzeichnis."
+msgstr "The target is no directory."
+
+msgid "L÷schen: "
+msgstr "Delete: "
+
+msgid " EintrΣge)"
+msgstr " items)"
+
+msgid "Verzeichnis mit allem Inhalt l÷schen?\n\n"
+msgstr "Delete directory and all contents?\n\n"
+
+msgid "L÷schen"
+msgstr "Delete"
+
+msgid "Bitte nur einen Eintrag auswΣhlen."
+msgstr "Please select one item only."
+
+msgid "Von: \000"
+msgstr "From: "
+
+msgid "Umbenennen"
+msgstr "Rename"
+
+msgid "Fehler beim Umbenennen einer Datei."
+msgstr "Error renaming a file."
+
+msgid "Verzeichnis erstellen"
+msgstr "Create Directory"
+
+msgid "&Name:"
+msgstr "&Name:"
+
+msgid "Das Verzeichnis lie▀ sich nicht erstellen."
+msgstr "The directory could not be created."
+
 msgid " Byte"
-msgstr " b."
+msgstr " Byte"
+
+msgid "Eigenschaften"
+msgstr "Properties"
+
+msgid "Attribute"
+msgstr "Attribute"
+
+msgid "&Schreibgeschⁿtzt"
+msgstr "&Read Only"
+
+msgid "&Archiv"
+msgstr "&Archiv"
+
+msgid "&Versteckt"
+msgstr "&Hidden"
+
+msgid "S&ystem"
+msgstr "S&ystem"
+
+msgid "Setzen der Attribute"
+msgstr "Set Attributes"
+
+msgid "Das Programm lie▀ sich nicht starten."
+msgstr "The program could not be started."
+
+msgid ""
+"Diesem Dateityp ist keine Anwendung zugeordnet.\n"
+"Datei/Zuordnen legt eine fest."
+msgstr ""
+"No application is associated with this file.\n"
+"File/Associate sets one."
+
+msgid "Ausfⁿhren"
+msgstr "Run"
+
+msgid "&Befehlszeile:"
+msgstr "&Command Line:"
+
+msgid "Bitte eine Datei auswΣhlen."
+msgstr "Please select a file."
+
+msgid "Die Datei hat keine Erweiterung."
+msgstr "The file has no extension."
+
+msgid "Dateien mit der Erweiterung "
+msgstr "Files with extension "
+
+msgid "Zuordnen"
+msgstr "Zuordnen"
+
+msgid "&Zuordnen zu (leer = keine Zuordnung):"
+msgstr "&Associate with (empty = none):"
+
+msgid "Dateien auswΣhlen"
+msgstr "Select Files"
+
+msgid "&Datei(en):"
+msgstr "&File(s):"
+
+msgid "&AuswΣhlen"
+msgstr "&Select"
+
+msgid "A&bwΣhlen"
+msgstr "&Deselect"
+
+msgid "Schlie▀en"
+msgstr "Close"
 
 msgid "Suchen"
-msgstr "Find"
+msgstr "Search"
+
+msgid "&Suchen nach:"
+msgstr "&Search For:"
+
+msgid "&Beginnen in:"
+msgstr "Start &From:"
+
+msgid "&Alle Unterverzeichnisse durchsuchen"
+msgstr "Search &All Subdirectories"
+
+msgid "Der Startordner ist ungⁿltig."
+msgstr "The start folder is wrong."
+
+msgid "Es wurden keine entsprechenden Dateien gefunden."
+msgstr "No matching files were found."
+
+msgid "Suchergebnis: "
+msgstr "Found in: "
+
+msgid "Gehe ins Verzeichnis"
+msgstr "Go to Directory"
+
+msgid "&Verzeichnis:"
+msgstr "&Directory:"
+
+msgid "Dieses Verzeichnis gibt es nicht."
+msgstr "This directory does not exist."
+
+msgid "DatentrΣger benennen"
+msgstr "Label Disk"
+
+msgid "&Bezeichnung:"
+msgstr "&Label:"
+
+msgid "Fehler beim Benennen des DatentrΣgers."
+msgstr "Error labeling the disk."
+
+msgid "DatentrΣger formatieren"
+msgstr "Format Disk"
+
+msgid "DatentrΣger kopieren"
+msgstr "Copy Disk"
+
+msgid "&Laufwerk:"
+msgstr "&Drive:"
+
+msgid "&Quell- und Ziellaufwerk:"
+msgstr "&Source and Target Drive:"
+
+msgid "Alle Daten auf dem DatentrΣger gehen verloren. Fortfahren?"
+msgstr "All data on the disk will be lost. Continue?"
+
+msgid "Der ZieldatentrΣger wird ⁿberschrieben. Fortfahren?"
+msgstr "The target disk will be overwritten. Continue?"
+
+msgid "Laufwerk nicht bereit - kein DatentrΣger eingelegt."
+msgstr "Drive not ready - no disk inserted."
+
+msgid "Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler oder der Medienwiedergabe."
+msgstr "No files on this CD (audio CD?). Play it with the CD Player or the Media Player."
+
+msgid "Fehler beim AuswΣhlen des Laufwerks."
+msgstr "Error selecting the drive."
+
+msgid "Vorhanden:"
+msgstr "Existing:"
+
+msgid "Laufwerk auswΣhlen"
+msgstr "Select Drive"
+
+msgid "Sollen die folgenden Dateien verschoben werden?\n\n"
+msgstr "Do you want to move the following files?\n\n"
+
+msgid "Sollen die folgenden Dateien kopiert werden?\n\n"
+msgstr "Do you want to copy the following files?\n\n"
+
+msgid "\n\nnach "
+msgstr "\n\nto "
+
+msgid "Mausaktion bestΣtigen"
+msgstr "Confirm Mouse Action"
+
+msgid "Es sind schon zu viele Fenster offen."
+msgstr "Too many windows are open already."
+
+msgid "Zu wenig Speicher fⁿr ein weiteres Fenster."
+msgstr "Too little memory for another window."
+
+msgid "DFenster"
+msgstr "DFenster"
+
+msgid "DBaum"
+msgstr "DBaum"
+
+msgid "DListe"
+msgstr "DListe"
+
+msgid "Einstellungen"
+msgstr "Einstellungen"
+
+msgid "Ansicht"
+msgstr "Ansicht"
+
+msgid "Angaben"
+msgstr "Angaben"
+
+msgid "Sortierung"
+msgstr "Sortierung"
+
+msgid "Typen"
+msgstr "Typen"
+
+msgid "Bestaetigen"
+msgstr "Bestaetigen"
+
+msgid "Laufwerkleiste"
+msgstr "Laufwerkleiste"
+
+msgid "Statusleiste"
+msgstr "Statusleiste"
+
+msgid "Symbol"
+msgstr "Symbol"
+
+msgid "Speichern"
+msgstr "Speichern"
+
+msgid "Kennzeichnen"
+msgstr "Kennzeichnen"
+
+msgid "Muster"
+msgstr "Muster"
+
+msgid "Rahmen"
+msgstr "Rahmen"
 
 msgid "Fenster"
-msgstr "Window"
+msgstr "Fenster"
+
+msgid "Bestimmte Dateiangaben"
+msgstr "Partial Details"
+
+msgid "&Gr÷▀e"
+msgstr "&Size"
+
+msgid "Letztes &─nderungsdatum"
+msgstr "Last &Modified Date"
+
+msgid "Letzte ─nderungs&zeit"
+msgstr "Last Modified &Time"
+
+msgid "Datei&attribute"
+msgstr "File &Attribs"
+
+msgid "Angaben auswΣhlen"
+msgstr "Select Details"
+
+msgid "Dateitypen"
+msgstr "File Types"
+
+msgid "&Verzeichnisse"
+msgstr "&Directories"
+
+msgid "&Programme"
+msgstr "&Programs"
+
+msgid "&Dokumente"
+msgstr "&Documents"
+
+msgid "&Andere Dateien"
+msgstr "&Other Files"
+
+msgid "Versteckte/Systemdateien &zeigen"
+msgstr "&Show Hidden/System Files"
+
+msgid "BestΣtigen"
+msgstr "Confirm"
+
+msgid "&Datei l÷schen"
+msgstr "&File Delete"
+
+msgid "&Verzeichnis l÷schen"
+msgstr "&Directory Delete"
+
+msgid "Datei &ersetzen"
+msgstr "File &Replace"
+
+msgid "&Mausaktion"
+msgstr "&Mouse Act."
+
+msgid "DatentrΣger&befehle"
+msgstr "Disk &Commands"
+
+msgid ""
+"Dateien - Datei-Manager der AT-DOS-OberflΣche\n"
+"\n"
+"Nach dem Vorbild des Datei-Managers von Microsoft\n"
+"(Quelltext unter MIT-Lizenz) und der Fassung\n"
+"von H. Schinagl. Eigener Code, GPL-2.0-or-later."
+msgstr ""
+"Files - File Manager of the AT-DOS desktop\n"
+"\n"
+"Modelled on the File Manager by Microsoft\n"
+"(source under the MIT licence) and the version\n"
+"by H. Schinagl. Own code, GPL-2.0-or-later."
+
+msgid "╓&ffnen\tEingabetaste"
+msgstr "&Open\tEnter"
+
+msgid "Bearbeiten\tF12"
+msgstr "&Edit\tF12"
+
+msgid "&Verschieben...\tF7"
+msgstr "&Move...\tF7"
+
+msgid "&Kopieren...\tF8"
+msgstr "&Copy...\tF8"
+
+msgid "&In Zwischenablage\tStrg+C"
+msgstr "&To Clipboard\tCtrl+C"
+
+msgid "Ausschneiden in Zwischenablage\tStrg+X"
+msgstr "Cut to Clipboard\tCtrl+X"
+
+msgid "&Einfⁿgen\tStrg+V"
+msgstr "&Paste\tCtrl+V"
+
+msgid "&L÷schen...\tEntf"
+msgstr "&Delete...\tDel"
+
+msgid "&Umbenennen...\tF2"
+msgstr "Re&name...\tF2"
+
+msgid "Ei&genschaften...\tAlt+Eingabetaste"
+msgstr "Proper&ties...\tAlt+Enter"
+
+msgid "&Ausfⁿhren..."
+msgstr "&Run..."
+
+msgid "Zuord&nen..."
+msgstr "Assoc&iate"
+
+msgid "Ver&zeichnis erstellen...\tUmschalt+Strg+N"
+msgstr "Cr&eate Directory...\tShift+Ctrl+N"
+
+msgid "&Suchen...\tStrg+F"
+msgstr "Searc&h...\tCtrl+F"
+
+msgid "Dateien aus&wΣhlen..."
+msgstr "&Select Files..."
+
+msgid "&Cmd Shell\tStrg+K"
+msgstr "&Cmd Shell\tCtrl+K"
+
+msgid "&Gehe ins Verzeichnis...\tStrg+G"
+msgstr "&Go to Directory...\tCtrl+G"
 
 msgid "&Beenden"
 msgstr "E&xit"
@@ -34,5 +444,137 @@ msgstr "E&xit"
 msgid "&Datei"
 msgstr "&File"
 
+msgid "DatentrΣger &kopieren..."
+msgstr "&Copy Disk..."
+
+msgid "DatentrΣger &benennen..."
+msgstr "&Label Disk..."
+
+msgid "DatentrΣger &formatieren..."
+msgstr "&Format Disk..."
+
+msgid "Laufwerk aus&wΣhlen..."
+msgstr "&Select Drive..."
+
+msgid "Da&tentrΣger"
+msgstr "&Disk"
+
+msgid "&NΣchste Ebene einblenden\t+"
+msgstr "&Expand One Level\t+"
+
+msgid "&Zweig einblenden\t*"
+msgstr "Expand &Branch\t*"
+
+msgid "Alle &Ebenen einblenden\tStrg+*"
+msgstr "Expand &All\tCtrl+*"
+
+msgid "Zweig &ausblenden\t-"
+msgstr "&Collapse Branch\t-"
+
+msgid "&Verzweigungen kennzeichnen"
+msgstr "&Indicate Expandable"
+
+msgid "Struktur &und Verzeichnis"
+msgstr "T&ree and Directory"
+
+msgid "Nur &Struktur"
+msgstr "Tr&ee Only"
+
+msgid "Nur &Verzeichnis"
+msgstr "Directory &Only"
+
+msgid "Tei&len"
+msgstr "Sp&lit"
+
+msgid "&Name"
+msgstr "&Name"
+
+msgid "Alle &Dateiangaben"
+msgstr "&All File Details"
+
+msgid "&Bestimmte Dateiangaben..."
+msgstr "&Partial Details..."
+
+msgid "Nach N&ame"
+msgstr "&Sort Name"
+
+msgid "Nach &Typ"
+msgstr "By &Type"
+
+msgid "Nach &Gr÷▀e"
+msgstr "By Si&ze"
+
+msgid "Nach Datu&m"
+msgstr "By &Date"
+
+msgid "Nach Datum v&orwΣrts"
+msgstr "By Date &Forward"
+
+msgid "Angaben aus&wΣhlen..."
+msgstr "By F&ile Type..."
+
+msgid "&Ansicht"
+msgstr "&View"
+
+msgid "&BestΣtigen..."
+msgstr "C&onfirm..."
+
+msgid "Lauf&werkleiste"
+msgstr "&Drivebar"
+
+msgid "Status&leiste"
+msgstr "&Status Bar"
+
+msgid "&Symbol nach Programmstart"
+msgstr "&Minimize on Use"
+
+msgid "&Einstellungen beim Beenden speichern"
+msgstr "&Save Settings on Exit"
+
+msgid "Einstellungen jetzt speicher&n"
+msgstr "Save Settings &Now"
+
+msgid "&Optionen"
+msgstr "&Options"
+
+msgid "Neues &Fenster\tStrg+Umschalt+Eingabe"
+msgstr "New &Window\tCtrl+Shift+Enter"
+
+msgid "S&chlie▀en\tStrg+F4"
+msgstr "C&lose\tCtrl+F4"
+
+msgid "▄ber&lappend\tUmschalt+F5"
+msgstr "&Cascade\tShift+F5"
+
+msgid "&Untereinander"
+msgstr "Tile &Down"
+
+msgid "&Nebeneinander\tUmschalt+F4"
+msgstr "&Tile\tShift+F4"
+
+msgid "&Symbole anordnen"
+msgstr "&Arrange Icons"
+
+msgid "&Aktualisieren\tF5"
+msgstr "&Refresh\tF5"
+
+msgid "&Fenster"
+msgstr "&Window"
+
+msgid "&▄ber Dateien"
+msgstr "&About Files"
+
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "╓ffnen\tEingabe"
+msgstr "Open\tEnter"
+
+msgid "Aus&schneiden\tStrg+X"
+msgstr "Cu&t\tCtrl+X"
+
+msgid "Ei&genschaften...\tAlt+Eingabe"
+msgstr "&Properties...\tAlt+Enter"
+
+msgid "DATEIEN läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "DATEIEN runs only in the desktop (GUI).\r\n"

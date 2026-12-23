@@ -356,7 +356,7 @@ msgid "belegt  "
 msgstr "used  "
 
 msgid "frei    "
-msgstr "open    "
+msgstr "free    "
 
 msgid "Dateisystem (IFS=)"
 msgstr "File system (IFS=)"

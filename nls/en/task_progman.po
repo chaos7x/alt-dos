@@ -1,17 +1,77 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_progman.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Gruppe "
+msgstr "Group "
+
+msgid "Gruppen"
+msgstr "Gruppen"
+
+msgid "Hauptgruppe"
+msgstr "Main"
+
 msgid "Dateien"
 msgstr "Files"
+
+msgid "Notizen"
+msgstr "Notepad"
+
+msgid "Befehlszeile"
+msgstr "Command Line"
 
 msgid "Systeminfo"
 msgstr "SystemInfo"
 
-msgid "Rechner"
-msgstr "Comp."
+msgid "Systemsteuerung"
+msgstr "Control Panel"
+
+msgid "Druck-Manager"
+msgstr "Print Manager"
+
+msgid "Zubeh÷r\000\000\000\000"
+msgstr "Accessories"
+
+msgid "Uhr\000\000"
+msgstr "Clock"
+
+msgid "Rechner\000\000\000"
+msgstr "Calculator"
+
+msgid "Klangrecorder\000"
+msgstr "Sound Recorder"
+
+msgid "CD-Spieler"
+msgstr "CD Player"
+
+msgid "Medienwiedergabe"
+msgstr "Media Player"
+
+msgid "Kartei\000\000"
+msgstr "Cardfile"
+
+msgid "Paintbrush"
+msgstr "Paintbrush"
+
+msgid "Autostart"
+msgstr "StartUp"
+
+msgid "Spiele"
+msgstr "Games"
+
+msgid "Reversi"
+msgstr "Reversi"
+
+msgid "Minesweeper"
+msgstr "Minesweeper"
+
+msgid "\" lie▀ sich nicht starten."
+msgstr "\" could not be started."
 
 msgid "Programme"
-msgstr "programs"
+msgstr "Programs"
+
+msgid "PGruppe"
+msgstr "PGruppe"
 
 msgid "Abbrechen"
 msgstr "Cancel"
@@ -19,11 +79,304 @@ msgstr "Cancel"
 msgid "Keine"
 msgstr "None"
 
+msgid "Strg+"
+msgstr "Ctrl+"
+
+msgid "Umschalt+"
+msgstr "Shift+"
+
+msgid "Keins"
+msgstr "Keins"
+
+msgid "Strg"
+msgstr "Ctrl"
+
+msgid "Ctrl"
+msgstr "Strg"
+
+msgid "Umschalt"
+msgstr "Shift"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Umsch"
+msgstr "Umsch"
+
+msgid "Programme (*.EXE)|*.EXE|Stapeldateien (*.CMD)|*.CMD|Alle Dateien (*.*)|*.*"
+msgstr "Programs (*.EXE)|*.EXE|Batch Files (*.CMD)|*.CMD|All Files (*.*)|*.*"
+
+msgid "Programme (*.EXE)|*.EXE|Bibliotheken (*.DLL)|*.DLL|Symbole (*.ICO)|*.ICO|Alle Dateien (*.*)|*.*"
+msgstr "Programs (*.EXE)|*.EXE|Libraries (*.DLL)|*.DLL|Icons (*.ICO)|*.ICO|All Files (*.*)|*.*"
+
+msgid "Durchsuchen"
+msgstr "Browse"
+
+msgid "Anderes Symbol"
+msgstr "Change Icon"
+
+msgid "&Dateiname:"
+msgstr "&File Name:"
+
+msgid "Symbol:"
+msgstr "Icon:"
+
+msgid "D&urchsuchen..."
+msgstr "B&rowse..."
+
+msgid ""
+"Die Tastenkombination ist ungⁿltig. M÷glich sind\n"
+"Strg+Alt+Taste, Strg+Umschalt+Taste, Strg+Alt+Umschalt+Taste\n"
+"(Taste A-Z, 0-9 oder F1-F12) oder \"Keine\"."
+msgstr ""
+"The shortcut key is not valid. Possible are\n"
+"Ctrl+Alt+Key, Ctrl+Shift+Key, Ctrl+Alt+Shift+Key\n"
+"(key A-Z, 0-9 or F1-F12) or \"None\"."
+
+msgid "Eigenschaften"
+msgstr "Properties"
+
+msgid "&Beschreibung:"
+msgstr "&Description:"
+
+msgid "B&efehlszeile:"
+msgstr "Command &Line:"
+
+msgid "&Arbeitsverzeichnis:"
+msgstr "&Working Directory:"
+
+msgid "&Tastenkombination:"
+msgstr "&Shortcut Key:"
+
+msgid "Als &Symbol"
+msgstr "&Minimized"
+
+msgid "Anderes S&ymbol..."
+msgstr "Change &Icon..."
+
+msgid "Tastenkombination z. B. Strg+Alt+N; Arbeitsverzeichnis leer = keins"
+msgstr "Shortcut key e.g. Ctrl+Alt+N; empty working directory = none"
+
+msgid "Neu"
+msgstr "New"
+
+msgid "Programm&gruppe"
+msgstr "Program &Group"
+
+msgid "&Programm"
+msgstr "&Program"
+
+msgid "Diese Funktion ist vom Systemverwalter gesperrt."
+msgstr "This function was locked by the administrator."
+
+msgid "Es gibt schon zu viele Gruppen."
+msgstr "There are too many groups."
+
+msgid "Neue Gruppe"
+msgstr "New Group"
+
+msgid "&Name der Gruppe:"
+msgstr "&Group Name:"
+
+msgid "Bitte zuerst eine Gruppe auswΣhlen."
+msgstr "Please select a group first."
+
+msgid "Die Gruppe ist voll."
+msgstr "Group is full."
+
+msgid "Neues Programm"
+msgstr "New Program"
+
+msgid "Gruppe"
+msgstr "Group"
+
+msgid "Programmeigenschaften"
+msgstr "Program Properties"
+
+msgid "Programm \""
+msgstr "Program \""
+
+msgid "\" l÷schen?"
+msgstr "\" delete?"
+
+msgid "L÷schen"
+msgstr "Delete"
+
+msgid "Gruppe \""
+msgstr "Group \""
+
+msgid "\" mit allen EintrΣgen l÷schen?"
+msgstr "\" and all items - delete?"
+
+msgid "Programm kopieren"
+msgstr "Copy Program"
+
+msgid "Programm verschieben"
+msgstr "Move Program"
+
+msgid "Programm kopieren: "
+msgstr "Copy program: "
+
+msgid "Programm verschieben: "
+msgstr "Move program: "
+
+msgid "Aus Gruppe: "
+msgstr "From group: "
+
+msgid "&In Gruppe:"
+msgstr "&To Group:"
+
+msgid "Settings"
+msgstr "Settings"
+
+msgid "SaveSettings"
+msgstr "SaveSettings"
+
+msgid "AutoArrange"
+msgstr "AutoArrange"
+
+msgid "Window"
+msgstr "Window"
+
+msgid "Order"
+msgstr "Order"
+
+msgid "Ausfⁿhren"
+msgstr "Run"
+
+msgid "&Befehlszeile:"
+msgstr "&Command Line:"
+
+msgid "Group"
+msgstr "Group"
+
+msgid "Groups"
+msgstr "Groups"
+
+msgid "Programm-Manager (PROGMAN.INI)|PROGMAN.INI|Gruppendateien (*.GRP)|*.GRP|Alle Dateien (*.*)|*.*"
+msgstr "Program Manager (PROGMAN.INI)|PROGMAN.INI|Group Files (*.GRP)|*.GRP|All Files (*.*)|*.*"
+
+msgid "Windows-Gruppen ⁿbernehmen"
+msgstr "Import Windows Groups"
+
+msgid "▄bernommen: "
+msgstr "Imported: "
+
+msgid " neue Gruppe(n), "
+msgstr " new group(s), "
+
+msgid " Programm(e)."
+msgstr " program(s)."
+
+msgid "\nWeitere Gruppen passen nicht (h÷chstens 8)."
+msgstr "\nMore groups do not fit (at most 8)."
+
+msgid "Restrictions"
+msgstr "Restrictions"
+
+msgid "Startup"
+msgstr "Startup"
+
+msgid ""
+"Programme - Shell der AT-DOS-OberflΣche\n"
+"\n"
+"Doppelklick oder Eingabe startet ein Programm,\n"
+"Datei/Neu legt Gruppen und Programme an."
+msgstr ""
+"Programs - shell of the AT-DOS desktop\n"
+"\n"
+"Double-click or Enter starts a program,\n"
+"File/New creates groups and programs."
+
+msgid "Info"
+msgstr "Info"
+
+msgid "Die OberflΣche wird beendet."
+msgstr "This ends the desktop."
+
+msgid "PROGRAMM ist die Shell der Oberfläche - Start mit GUI.\r\n"
+msgstr "PROGRAMM is the shell of the desktop - start with GUI.\r\n"
+
+msgid "NoClose"
+msgstr "NoClose"
+
+msgid "NoSaveSettings"
+msgstr "NoSaveSettings"
+
+msgid "NoFileMenu"
+msgstr "NoFileMenu"
+
+msgid "EditLevel"
+msgstr "EditLevel"
+
+msgid "MS Sans Serif"
+msgstr "MS Sans Serif"
+
+msgid "&Neu..."
+msgstr "&New..."
+
+msgid "╓&ffnen\tEingabetaste"
+msgstr "&Open\tEnter"
+
+msgid "&Verschieben...\tF7"
+msgstr "&Move...\tF7"
+
+msgid "&Kopieren...\tF8"
+msgstr "&Copy...\tF8"
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "&Eigenschaften...\tAlt+Eingabetaste"
+msgstr "&Properties...\tAlt+Enter"
+
+msgid "&Ausfⁿhren..."
+msgstr "&Run..."
+
+msgid "&Windows-Gruppen ⁿbernehmen..."
+msgstr "&Import Windows Groups..."
+
+msgid "OberflΣche &beenden..."
+msgstr "E&xit Desktop..."
+
+msgid "&Automatisch anordnen"
+msgstr "&Auto Arrange"
+
+msgid "&Symbol nach Programmstart"
+msgstr "&Minimize on Use"
+
+msgid "&Einstellungen beim Beenden speichern"
+msgstr "&Save Settings on Exit"
+
+msgid "▄ber&lappend\tUmschalt+F5"
+msgstr "&Cascade\tShift+F5"
+
+msgid "&Nebeneinander\tUmschalt+F4"
+msgstr "&Tile\tShift+F4"
+
+msgid "&Symbole anordnen"
+msgstr "&Arrange Icons"
+
+msgid "&Inhalt"
+msgstr "&Index"
+
 msgid "&Suchen..."
-msgstr "&Find..."
+msgstr "&Search"
+
+msgid "&Hilfe benutzen"
+msgstr "&Using Help"
+
+msgid "&Lernprogramm"
+msgstr "&Tutorial"
 
 msgid "&Datei"
 msgstr "&File"
+
+msgid "&Optionen"
+msgstr "&Options"
+
+msgid "&Fenster"
+msgstr "&Window"
 
 msgid "&Hilfe"
 msgstr "&Help"

@@ -7,6 +7,24 @@ msgstr "AT-DOS 6 Setup"
 msgid "EINGABE=Weiter  F3=Setup beenden"
 msgstr "ENTER=Continue  F3=Quit Setup"
 
+msgid "D=Deutsch  E=English  F3=Setup beenden / Exit"
+msgstr "D=Deutsch  E=English  F3=Setup beenden / Exit"
+
+msgid "Sprache / Language"
+msgstr "Sprache / Language"
+
+msgid "D   Deutsch"
+msgstr "D   Deutsch"
+
+msgid "E   English"
+msgstr "E   English"
+
+msgid "Bitte D oder E drücken (EINGABE: Deutsch)."
+msgstr "Bitte D oder E drücken (EINGABE: Deutsch)."
+
+msgid "Please press D or E."
+msgstr "Please press D or E."
+
 msgid "\r\nWeiter mit der EINGABETASTE ..."
 msgstr "\r\nPress ENTER to continue ..."
 

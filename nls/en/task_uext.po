@@ -161,7 +161,7 @@ msgid "Freie Inodes im Superblock "
 msgstr "Free inodes in superblock "
 
 msgid " Byte"
-msgstr " b."
+msgstr " Byte"
 
 msgid "Datenträger mit Seriennummer "
 msgstr "Disk with serial number "

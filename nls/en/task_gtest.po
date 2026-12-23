@@ -7,6 +7,9 @@ msgstr "Text:"
 msgid "Abbrechen"
 msgstr "Cancel"
 
+msgid "Info"
+msgstr "Info"
+
 msgid "&Beenden"
 msgstr "E&xit"
 

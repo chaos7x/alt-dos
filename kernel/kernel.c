@@ -1138,25 +1138,40 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     struct ifs_file f;
     unsigned long base, seg;
     pg_t tu, u;
-    unsigned tn, n, fx, csz, lang;
+    unsigned tn, n, fx, csz, lang, len;
     int err = 0, k;
 
     if (ifs_open(drive, path, &f))
         return EXEC_ERR_NOTFOUND;
-    if (f.size < 64 || f.size > 0xFF00UL)
+    if (f.size < 64)
         return EXEC_ERR_FORMAT;
+    len = f.size > FX_LOADMAX ? FX_LOADMAX : (unsigned)f.size;
+    if (f.size > FX_LOADMAX) {          /* groesser: nur FX mit Ressourcen */
+        tu = mem_get(1);                /* (Symbole hinter FX_LOADMAX) -  */
+        if (tu == 0)                    /* erst der Kopf, damit DOS- und  */
+            return EXEC_ERR_NOMEM;      /* NE-Programme nicht umsonst     */
+        scratch_map(PG_LIN(tu), MEM_PAGE - 1);      /* gelesen werden     */
+        err = ifs_read(&f, 0, SCRATCH, 0, 64) != 64 || rd16(SCRATCH, 0) != 0x5A4D ||
+              rd16(SCRATCH, 0x3E) || (fx = rd16(SCRATCH, 0x3C)) > FX_LOADMAX - sizeof(*h) ||
+              ifs_read(&f, fx, SCRATCH, 0, sizeof(*h)) != sizeof(*h) ||
+              rd16(SCRATCH, 0) != (FX_SIG0 | FX_SIG1 << 8) ||
+              !(rd16(SCRATCH, 14) & FX_FLAG_RES);
+        mem_free(tu, 1);
+        if (err)
+            return EXEC_ERR_FORMAT;
+    }
 
-    tn = UNITS(f.size);                         /* Zwischenpuffer       */
+    tn = UNITS(len);                            /* Zwischenpuffer       */
     tu = mem_get(tn);
     if (tu == 0)
         return EXEC_ERR_NOMEM;
     scratch_map(PG_LIN(tu), tn * MEM_PAGE - 1);
-    if (ifs_read(&f, 0, SCRATCH, 0, (unsigned)f.size) != (int)f.size) {
+    if (ifs_read(&f, 0, SCRATCH, 0, len) != (int)len) {
         mem_free(tu, tn);
         return EXEC_ERR_NOTFOUND;
     }
     fx = rd16(SCRATCH, 0x3C);
-    if (rd16(SCRATCH, 0) != 0x5A4D || fx > (unsigned)f.size - sizeof(*h)) {
+    if (rd16(SCRATCH, 0) != 0x5A4D || fx > len - sizeof(*h)) {
         mem_free(tu, tn);
         return EXEC_ERR_FORMAT;
     }
@@ -1167,7 +1182,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     seg = (unsigned long)(h->image_size - csz) + h->bss_size + h->stack_size;
     if (h->sig[0] != FX_SIG0 || h->sig[1] != FX_SIG1 ||
         (h->version != FX_VERSION && h->version != FX_VERSION2) ||
-        (unsigned long)h->image_off + h->image_size > f.size ||
+        (unsigned long)h->image_off + h->image_size > len ||
         seg > 0x10000UL || h->image_size == 0 || csz > h->image_size ||
         (csz & 15) || h->entry > (csz ? csz : h->image_size) ||
         (h->version == FX_VERSION2 && csz == 0))
@@ -1180,7 +1195,7 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     ld_cu = ld_cn = ld_shared = 0;
     lang = 0;                           /* Texte in der Sprache von LANG= */
     if (h->flags & FX_FLAG_RES)         /* einsetzen (nls.c)             */
-        lang = nls_patch((unsigned)h->res_off, (unsigned)f.size,
+        lang = nls_patch(h->res_off > len ? len : (unsigned)h->res_off, len,
                          h->image_off, h->image_size);
     n = UNITS(seg);
     if (!(h->flags & FX_FLAG_DRIVER)) { /* Programm: Seiten im Programm- */

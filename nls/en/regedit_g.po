@@ -1,14 +1,199 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/regedit_g.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Registrierungs-Editor"
+msgstr "Registry Editor"
+
+msgid "Registrierungsdateien (*.REG)|*.REG|Alle Dateien|*.*"
+msgstr "Registry Files (*.REG)|*.REG|All Files|*.*"
+
+msgid "(Standard)"
+msgstr "(Default)"
+
+msgid "Der Schlⁿssel lΣ▀t sich nicht ÷ffnen."
+msgstr "The key could not be opened."
+
+msgid "Der Dienst REGSRV antwortet nicht."
+msgstr "The REGSRV service is silent."
+
+msgid "Nicht gefunden."
+msgstr "Not found."
+
+msgid "Zugriff verweigert."
+msgstr "Access denied."
+
+msgid "Der Name ist schon vergeben."
+msgstr "This name already exists."
+
+msgid "Ungⁿltiger Name."
+msgstr "Invalid name."
+
+msgid "Zu wenig Speicher."
+msgstr "Too little memory."
+
+msgid "Ungⁿltige Eingabe."
+msgstr "Invalid input."
+
+msgid "Fehler."
+msgstr "Error."
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "Verweise lassen sich hier nicht Σndern."
+msgstr "Links cannot be changed here."
+
+msgid "Wert:"
+msgstr "Data:"
+
+msgid "Wert (0x... hexadezimal, sonst dezimal):"
+msgstr "Data (0x... hexadecimal, else decimal):"
+
+msgid "Eine Zeichenfolge je Zeile:"
+msgstr "One string per line:"
+
+msgid "Bytes hexadezimal (00 1F A0 ...):"
+msgstr "Bytes in hex (00 1F A0 ...):"
+
+msgid "Neuer Wert"
+msgstr "New Value"
+
+msgid "Name:"
+msgstr "Name:"
+
+msgid "Neuer Schlⁿssel"
+msgstr "New Key"
+
+msgid "Hauptschlⁿssel lassen sich nicht l÷schen."
+msgstr "Root keys cannot be deleted."
+
+msgid "Schlⁿssel \""
+msgstr "Key \""
+
+msgid "\" samt allen Unterschlⁿsseln l÷schen?"
+msgstr "\" with all subkeys - delete?"
+
+msgid "Wert \""
+msgstr "Val. \""
+
+msgid "\" l÷schen?"
+msgstr "\" delete?"
+
+msgid "Schlⁿssel umbenennen"
+msgstr "Rename Key"
+
+msgid "Neuer Name:"
+msgstr "New name:"
+
+msgid "Wert umbenennen"
+msgstr "Rename Value"
+
+msgid "Registrierung importieren"
+msgstr "Import Registry"
+
+msgid "\r\n\r\nwurde in die Registrierung eingetragen."
+msgstr "\r\n\r\nwas entered into the registry."
+
+msgid "Alles exportieren"
+msgstr "Export All"
+
+msgid "Zweig exportieren"
+msgstr "Export Branch"
+
+msgid "Exportieren"
+msgstr "Export"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Suchen nach (Schlⁿssel, Wertnamen, Zeichenfolgen):"
+msgstr "Find what (keys, value names, strings):"
+
+msgid "Die Suche ist am Ende der Registrierung angekommen."
+msgstr "The search has reached the end of the registry."
+
+msgid ""
+"AT-DOS Registrierungs-Editor\r\n"
+"\r\n"
+"Bearbeitet die Registrierung ⁿber den Dienst REGSRV.\r\n"
+"REGEDIT /T zeigt dasselbe im Textmodus."
+msgstr ""
+"AT-DOS Registry Editor\r\n"
+"\r\n"
+"Edits the registry through the REGSRV service.\r\n"
+"REGEDIT /T shows the same in text mode."
+
+msgid "&Importieren..."
+msgstr "&Import..."
+
+msgid "&Zweig exportieren..."
+msgstr "Export &Branch..."
+
+msgid "&Alles exportieren..."
+msgstr "Export &All..."
+
 msgid "&Beenden"
 msgstr "E&xit"
 
+msgid "&Registrierung"
+msgstr "&Registry"
+
+msgid "─&ndern\tEingabe"
+msgstr "&Modify\tEnter"
+
+msgid "Neuer &Schlⁿssel\tF7"
+msgstr "New &Key\tF7"
+
+msgid "Neue &Zeichenfolge\tF6"
+msgstr "New &String Value\tF6"
+
+msgid "Neue &erweiterbare Zeichenfolge"
+msgstr "New &Expandable String Value"
+
+msgid "Neue &mehrteilige Zeichenfolge"
+msgstr "New &Multi-String Value"
+
+msgid "Neuer &DWORD-Wert"
+msgstr "New &DWORD Value"
+
+msgid "Neuer &QWORD-Wert"
+msgstr "New &QWORD Value"
+
+msgid "Neuer &BinΣrwert"
+msgstr "New &Binary Val."
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "&Umbenennen\tF2"
+msgstr "&Rename\tF2"
+
 msgid "&Bearbeiten"
 msgstr "&Edit"
+
+msgid "&Aktualisieren\tF5"
+msgstr "&Refresh\tF5"
+
+msgid "&Ansicht"
+msgstr "&View"
+
+msgid "&Suchen...\tStrg+F"
+msgstr "Searc&h...\tCtrl+F"
+
+msgid "&Weitersuchen\tF3"
+msgstr "Find &Next\tF3"
 
 msgid "&Suchen"
 msgstr "&Search"
 
 msgid "&Info..."
 msgstr "&Info..."
+
+msgid "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit"
+msgstr "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit"
+
+msgid "AtRegedit"
+msgstr "AtRegedit"
+
+msgid "LastKey"
+msgstr "LastKey"

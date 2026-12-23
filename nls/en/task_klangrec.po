@@ -1,23 +1,131 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_klangrec.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Klangrecorder\000"
+msgstr "Sound Recorder"
+
+msgid "KlΣnge (*.WAV)|*.WAV|Alle Dateien (*.*)|*.*"
+msgstr "Sounds (*.WAV)|*.WAV|All Files (*.*)|*.*"
+
+msgid "Die Klangkarte ist belegt oder kann dieses Format nicht."
+msgstr "The sound card is in use or cannot do this format."
+
+msgid "Die Aufnahme lΣ▀t sich nicht starten (Karte belegt oder Format nicht m÷glich)."
+msgstr "The recording could not be started (card in use or format not possible)."
+
+msgid "Stelle: "
+msgstr "Pos.: "
+
+msgid "LΣnge: \000"
+msgstr "Length: "
+
+msgid "Format: "
+msgstr "Format: "
+
+msgid " Hz, "
+msgstr " Hz, "
+
 msgid " Bit, stereo"
 msgstr " bit, stereo"
 
 msgid " Bit, mono"
 msgstr " bit, mono"
 
+msgid "(Unbenannt)"
+msgstr "(Untitled)"
+
+msgid "Der Klang ist zu lang (h÷chstens 512 KB)."
+msgstr "The sound is too long (at most 512 KB)."
+
+msgid "Nicht genⁿgend Arbeitsspeicher."
+msgstr "Not enough memory."
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen oder ist keine WAV-Datei (PCM, 8 oder 16 Bit)."
+msgstr "The file cannot be opened or is not a WAV file (PCM, 8 or 16 bit)."
+
+msgid "Die Datei lΣ▀t sich nicht anlegen."
+msgstr "The file cannot be created."
+
+msgid "Fehler beim Schreiben (DatentrΣger voll?)."
+msgstr "Error writing the file (disk full?)."
+
 msgid "Speichern unter"
-msgstr "Save as"
+msgstr "Save As"
+
+msgid "Der Klang wurde geΣndert. Speichern?"
+msgstr "The sound has changed. Save it?"
+
+msgid "Wiedergabe"
+msgstr "Play"
+
+msgid "Stopp"
+msgstr "Stop"
+
+msgid "Aufnahme"
+msgstr "Record"
+
+msgid "Der Speicher fⁿr die Aufnahme ist voll (512 KB)."
+msgstr "The memory for the recording is full (512 KB)."
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid ""
+"Klangrecorder der AT-DOS-OberflΣche\n"
+"\n"
+"Nimmt mit 11025 Hz, 8 Bit, mono auf (wie Windows 3.1),\n"
+"÷ffnet WAV-Dateien mit 8 oder 16 Bit bis 512 KB.\n"
+"Eine Aufnahme beginnt an der Stelle und ersetzt\n"
+"den Rest dahinter.\n"
+"\n"
+"Tasten: Leertaste Wiedergabe/Stopp, A Aufnahme,\n"
+"W Wiedergabe, S Stopp, Pos1/Ende, Pfeile ▒ 0,5 s."
+msgstr ""
+"Sound Recorder of the AT-DOS desktop\n"
+"\n"
+"Records at 11025 Hz, 8 bit, mono (like Windows 3.1),\n"
+"opens WAV files with 8 or 16 bit up to 512 KB.\n"
+"A recording starts at the position and replaces\n"
+"the rest behind it.\n"
+"\n"
+"Keys: Space play/stop, A record,\n"
+"W play, S stop, Home/End, arrows ▒ 0.5 s."
+
+msgid "KLANGREC läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "KLANGREC runs only in the desktop (GUI).\r\n"
+
+msgid "KlangRec"
+msgstr "KlangRec"
+
+msgid "&Neu"
+msgstr "&New"
+
+msgid "╓&ffnen..."
+msgstr "&Open..."
 
 msgid "&Speichern"
 msgstr "&Save"
 
 msgid "Speichern &unter..."
-msgstr "Save &as..."
+msgstr "Save &As..."
 
 msgid "&Beenden"
 msgstr "E&xit"
+
+msgid "&Vor der Stelle l÷schen"
+msgstr "Delete &Before Position"
+
+msgid "&Nach der Stelle l÷schen"
+msgstr "Delete &After Position"
+
+msgid "&Lauter (+25 %)"
+msgstr "&Louder (+25 %)"
+
+msgid "Lei&ser (-25 %)"
+msgstr "&Softer (-25%)"
+
+msgid "&Umkehren"
+msgstr "&Reverse"
 
 msgid "&Info..."
 msgstr "&Info..."
@@ -28,5 +136,11 @@ msgstr "&File"
 msgid "&Bearbeiten"
 msgstr "&Edit"
 
+msgid "&Effekte"
+msgstr "&Effects"
+
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "Keine Klangkarte gefunden (SB16.SYS in der CONFIG.SYS?)."
+msgstr "No sound card found (SB16.SYS in CONFIG.SYS?)."
