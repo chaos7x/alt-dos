@@ -74,15 +74,25 @@ static void gwait(WORD off)
         rq.elem = 0;
         rq.ms = 3000;
         r = DosQueue(QUEUE_READ, &rq, 0);
-        if (r == FAPI_ERR_TIMEOUT || r == FAPI_ERR_INTR) {
+        if (r) {
+            /* Frist oder Signal; auch jeder andere Fehler beendet das
+               Programm erst, wenn eine der beiden Schlangen wirklich weg
+               ist (23.12.2026: der Kernel meldete hier "Laufwerk nicht
+               bereit", und der Programm-Manager verschwand still) */
             struct fapi_queue t;
             t.hq = hq_srv;
             if (FAPI_FAILED(DosQueue(QUEUE_QUERY, &t, 0)))
                 DosExit(1);                     /* Oberflaeche ist weg    */
+            if (r != FAPI_ERR_TIMEOUT && r != FAPI_ERR_INTR) {
+                t.hq = hq_own;
+                if (FAPI_FAILED(DosQueue(QUEUE_QUERY, &t, 0))) {
+                    qsend(GQ_BYE, r);           /* Fehler ins GUI.LOG     */
+                    DosExit(1);
+                }
+                DosSleep(10);
+            }
             continue;
         }
-        if (r)
-            DosExit(1);
         if ((rq.request & 0xFF) == GQ_PROC) {
             doproc((WORD)rq.data);
             continue;
