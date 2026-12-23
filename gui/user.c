@@ -937,10 +937,16 @@ static void expose_kid(struct wnd FAR *w, const RECT FAR *s)
 {
     struct wnd FAR *p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
     RECT r;
-    if (!p || !p->visible) {
+    if (!p) {
         expose(s);
         return;
     }
+    if (!vis_all(p))            /* Eltern versteckt: war nicht zu sehen,  */
+        return;                 /* nichts wird frei. Access 2.0 zeigt und */
+                                /* aendert die Liste in noch versteckter  */
+                                /* ODCombo - das Formular darunter wurde  */
+                                /* ungueltig, der Grund der Liste nicht   */
+                                /* gesichert (R_MSG Expose.sb.kind)       */
     r = *s;
     r.left -= p->cr.left; r.right -= p->cr.left;
     r.top -= p->cr.top; r.bottom -= p->cr.top;

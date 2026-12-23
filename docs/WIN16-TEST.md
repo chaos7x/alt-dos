@@ -924,6 +924,11 @@ AT-DOS gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
 Dazu „GDI.NeuBitmap.*“: eine neue kompatible Bitmap gleicher Größe hat
 den Inhalt der eben gelöschten (grau), eine kleinere ist schwarz.
 
+Nachtrag 23.12.2026: „USER.Expose.sb.kind.*“ (Kind eines versteckten
+Popups mit CS_SAVEBITS verstecken, zeigen, ändern: darunter wird nichts
+ungültig, das Bild kommt danach zurück). Soll aus WfW 3.11, AT-DOS
+gleich, Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
+
 Vierter Nachtrag 21.12.2026: „USER.Durch.Bild.*“ – Klick in die
 Bildlaufleiste der offenen Liste P (MA_NOACTIVATE): P bekommt
 WM_MOUSEACTIVATE mit HTVSCROLL (7) und WM_LBUTTONDOWN (513), dazu

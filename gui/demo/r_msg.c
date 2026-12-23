@@ -617,6 +617,40 @@ static void t_expose(HINSTANCE hi)
         DestroyWindow(q);
         pump();
     }
+    /* Kind einer versteckten Liste aendern, zeigen, verstecken (Access 2.0
+       tut es vor jedem Aufklappen): darunter wird nichts ungueltig */
+    {
+        HWND q = CreateWindow("R_Sb", "", WS_POPUP | WS_BORDER,
+                              100, 100, 60, 40, g, 0, hi, NULL);
+        HWND k = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE, 0, 0, 58, 38,
+                              q, (HMENU)3, hi, NULL);
+        POINT o;
+        RECT r;
+        HDC dc;
+        o.x = 110; o.y = 110;
+        ScreenToClient(g, &o);
+        UpdateWindow(g); pump();
+        dc = GetDC(g);                          /* Grund schwarz, gueltig */
+        GetClientRect(g, &r);
+        FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
+        ReleaseDC(g, dc);
+        ShowWindow(k, SW_HIDE);
+        upd("sb.kind.hide.G", g);
+        ShowWindow(k, SW_SHOWNA);
+        upd("sb.kind.show.G", g);
+        MoveWindow(k, 0, 0, 58, 30, TRUE);
+        upd("sb.kind.move.G", g);
+        ShowWindow(q, SW_SHOWNA);
+        UpdateWindow(q); UpdateWindow(k); pump();
+        SetWindowPos(q, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE |
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        lg_yes("sb.kind.G", GetUpdateRect(g, NULL, FALSE));
+        dc = GetDC(g);
+        lg_hex("sb.kind.Bild", GetPixel(dc, o.x, o.y) & 0xFFFFFFL);
+        ReleaseDC(g, dc);
+        DestroyWindow(q);
+        pump();
+    }
     DestroyWindow(g);
     pump();
 }

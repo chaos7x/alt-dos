@@ -5164,6 +5164,18 @@ sind darauf beschnitten). Geprüft in QEMU 1024×768×32
 (Programm-Manager verkleinern/vergrößern vorher und nachher, Access
 Formular und Wiederherstellen aus dem Symbol), RUNALL unverändert.
 
+Achter Nachtrag 23.12.2026 (Video des Nutzers, Build 2215): ab der
+zweiten Auswahl in „Gesuchter Artikel“ blieben Teile der Liste über dem
+Formular stehen. Access ändert, zeigt und versteckt das Kindfenster der
+Liste, während `ODCombo` noch versteckt ist; `expose_kid` machte dabei
+alle Fenster darunter ungültig, obwohl nichts zu sehen war. Beim ersten
+Aufklappen lag die Liste noch in der Ecke oben links, ab dem zweiten an
+ihrem Platz: `sb_take` fand dort Ausstehendes und sicherte den Grund
+nicht, und Access löscht ihn nicht selbst. Kinder versteckter Eltern
+geben jetzt nichts mehr frei (R_MSG „USER.Expose.sb.kind.*“). Geprüft in
+QEMU 1024×768×32 (Liste rollen und wählen, dreimal, vorher und nachher),
+RUNALL unverändert.
+
 ## Doppelklick nach dem Zeitpunkt des Klicks (18.12.2026, 6.6)
 
 Vom Nutzer gemeldet (Video, Build 2005, 86Box): beim Verschieben sprang
