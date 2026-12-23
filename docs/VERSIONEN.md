@@ -1355,10 +1355,18 @@ Neu in 5.7:
   Neustart wirksam.
 - **Systemsteuerung, Stufe 3** (23.12.2026, Merkliste (154)): fremde
   Win16-Module (`.CPL`) aus `\DOS\SYSTEM` und `[MMCPL]` der CONTROL.INI
-  als weitere Symbole. Der Helfer `CPLRUN.EXE` liest sie einmal je Datei
+  (dort auch `.DLL`: ODBC aus Office) als weitere Symbole. Der Helfer
+  `CPLRUN.EXE` liest sie einmal je Datei
   ein und öffnet sie; ohne `.CPL` startet er nie. Win32- und beim Laden
   abstürzende Module bleiben draußen. QEMU 4 und 16 MB mit dem Prüfmodul
-  `\DEMO\CPLTEST.CPL`.
+  `\DEMO\CPLTEST.CPL`. Stufe 2 und 3 in 86Box auf dem 286 (25 MHz, 4 MB,
+  NE2000) durchgegangen: Auslagerungsdatei und feste Adresse nach dem
+  Neustart, DHCP freigeben/erneuern, ODBC und Prüfmodul.
+- **„Anzeige“ löschte den Bildschirm** (23.12.2026): beim ersten Öffnen
+  probiert der Kernel die Modi der Karte durch (`sv_listmodes`); das Bild
+  der GUI, die direkt zeichnet, war danach außerhalb des Fensters
+  schwarz. `sv_fprep` sichert es jetzt vorher (`gfx_out`). QEMU und 86Box
+  (ET4000/W32i). Der Fehler steckt auch in 5.6.
 - **OS/2-1.x-Schicht** (Entscheidung des Nutzers, 22.12.2026; Merkliste
   (124)–(129), `docs/OS2-1X.md`): Textprogramme für OS/2 1.x und
   gebundene Family-API-Programme laufen nativ. DOSCALLS, VIOCALLS,
