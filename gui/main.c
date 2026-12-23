@@ -10,6 +10,7 @@
  */
 #define GUI_MAIN
 #include "gui.h"
+#include "ttf.h"
 
 WORD gui_ds;
 WORD gcs_lo, gcs_hi;
@@ -517,6 +518,8 @@ void gui_main(void)
         bda_tick();                             /* KERNEL __0040H         */
         gdi_flush();
         reg_idle();
+        if (!ran)
+            tt_idle();
         srv_idle(ran);                          /* = DosSleep(10)       */
     }
     {   /* Klang zum Ende, ganz abspielen (Bild steht noch) */

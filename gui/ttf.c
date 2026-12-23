@@ -8,7 +8,8 @@
  * Punkt - Ausfallschutz), keine Hinweise (Hinting), schwarzweiss.
  *
  * Schriften sucht tt_scan in WINDIR\SYSTEM, WINDIR und X:\DOS\FONTS
- * (COREFONT); die Dateien kommen nie ins Repository. Eine verwirklichte
+ * (COREFONT); die Dateien kommen nie ins Repository. Das Ergebnis merkt
+ * X:\DOS\SYSTEM\FONTS.LST (siehe lst_load). Eine verwirklichte
  * Schrift (Gesicht, Pixelgroesse, Fett nachgebildet) haelt ihre Zeichen 32..255
  * (ANSI) in einem eigenen Segment, gezeichnet wird in gdi.c.
  */
@@ -128,6 +129,8 @@ static DWORD be32(const BYTE FAR *p) { return (DWORD)be16(p) << 16 | be16(p + 2)
 static BYTE __far td[TD_MAX * 16];      /* Tabellenverzeichnis der offenen Datei */
 static WORD td_n;
 static BYTE td_ok;
+static BYTE fc_lst;                     /* Gesichter aus FONTS.LST      */
+static void lst_kill(void);
 static int f_open(int face)
 {
     if (fh != 0xFFFF && fh_face == face)
@@ -138,6 +141,8 @@ static int f_open(int face)
     fh_face = fh == 0xFFFF ? 0xFF : (BYTE)face;
     fb_n = 0;
     td_ok = 0;                                  /* Verzeichnis neu lesen */
+    if (fh == 0xFFFF && fc_lst)                 /* gemerkte Datei weg    */
+        lst_kill();
     return fh == 0xFFFF ? -1 : 0;
 }
 static int f_rd(DWORD pos, void FAR *p, WORD n)
@@ -485,31 +490,98 @@ static int is_t1(LPCSTR n, WORD l)
     return l > 4 && (!fstricmp(n + l - 4, ".PFB") || !fstricmp(n + l - 4, ".PFA"));
 }
 
+/* Schriftdateien eines Verzeichnisses. ff_dir setzt es, ff_next liest
+   Eintrag i: -1 = Ende, 0 = keine Schrift, 1 = Schrift, 2 = ATM.INI
+   (Pfad in ff_pat, Verzeichniseintrag in ff_e) */
+static struct fapi_dirent ff_e;
+static char ff_pat[80];
+static WORD ff_n;
+static void ff_dir(LPCSTR dir)
+{
+    for (ff_n = 0; dir[ff_n] && ff_n < 60; ff_n++)
+        ff_pat[ff_n] = dir[ff_n];
+    ff_pat[ff_n] = 0;
+}
+static int ff_next(WORD i)
+{
+    static const char __far atm[] = "ATM.INI";
+    WORD x;
+    int k = 1;
+    ff_pat[ff_n] = 0;
+    x = fapi_call(NK_FINDENTRY, (WORD)&ff_e, i, (WORD)ff_pat);
+    if (NK_FAILED(x))
+        return -1;
+    x = fstrlen(ff_e.name);
+    if (x < 5 || (ff_e.attr & 0x10) || ff_n + x + 2 > 63)
+        return 0;
+    if (!is_ttx(ff_e.name, x) && !is_t1(ff_e.name, x) && fstricmp(ff_e.name + x - 4, ".FON")) {
+        if (fstricmp(ff_e.name, atm))
+            return 0;
+        k = 2;
+    }
+    ff_pat[ff_n] = '\\';
+    fstrncpy(ff_pat + ff_n + 1, ff_e.name, 62 - ff_n);
+    return k;
+}
+
+/* Gefundene Schriftdateien (Groesse, Datum) fuer FONTS.LST */
+#define NFREC   64
+struct frec {
+    char  path[64];
+    DWORD size;
+    WORD  date, time;
+    WORD  seen;                 /* beim Vergleich wiedergefunden         */
+};
+static WORD fr_sel;             /* Segment: struct frec[NFREC], 0 = keins */
+/* Merkliste von tt_find (dort erklaert) */
+#define NTFC    8
+static struct { char fam[32]; BYTE style, n; signed char r; } __far tfc[NTFC];
+static WORD fr_n;               /* > NFREC: zu viele, nicht merken       */
+#define FR(i)   ((struct frec FAR *)MKFP(fr_sel, (i) * sizeof(struct frec)))
+static void fr_add(void)
+{
+    if (!fr_sel || fr_n >= NFREC) {
+        fr_n = NFREC + 1;
+        return;
+    }
+    fmemset(FR(fr_n), 0, sizeof(struct frec));
+    fstrncpy(FR(fr_n)->path, ff_pat, 64);
+    FR(fr_n)->size = ff_e.size;
+    FR(fr_n)->date = ff_e.date;
+    FR(fr_n)->time = ff_e.time;
+    fr_n++;
+}
+/* ff_pat/ff_e unveraendert gemerkt? */
+static int fr_same(void)
+{
+    WORD i;
+    for (i = 0; i < fr_n; i++)
+        if (!FR(i)->seen && FR(i)->size == ff_e.size && FR(i)->date == ff_e.date &&
+            FR(i)->time == ff_e.time && !fstricmp(FR(i)->path, ff_pat)) {
+            FR(i)->seen = 1;
+            return 1;
+        }
+    return 0;
+}
+
 static void scan_dir(LPCSTR dir)
 {
-    static struct fapi_dirent e;
-    static char pat[80];
-    WORD i, n, x;
-    for (n = 0; dir[n] && n < 60; n++)
-        pat[n] = dir[n];
-    pat[n] = 0;
-    for (i = 0; fc_n < NFACE; i++) {
-        x = fapi_call(NK_FINDENTRY, (WORD)&e, i, (WORD)pat);
-        if (NK_FAILED(x))
-            break;
-        x = fstrlen(e.name);
-        if (x < 5 || (e.attr & 0x10) || n + x + 2 > 63 ||
-            (!is_ttx(e.name, x) && !is_t1(e.name, x) && fstricmp(e.name + x - 4, ".FON")))
+    WORD i, l;
+    int k;
+    ff_dir(dir);
+    for (i = 0; fc_n < NFACE && (k = ff_next(i)) >= 0; i++) {
+        if (!k)
             continue;
-        pat[n] = '\\';
-        fstrncpy(pat + n + 1, e.name, 62 - n);
-        if (!fstricmp(e.name + x - 4, ".FON"))
-            add_fon(pat);
-        else if (is_t1(e.name, x))
-            add_t1(pat, 0);
+        fr_add();
+        if (k == 2)
+            continue;
+        l = fstrlen(ff_pat);
+        if (!fstricmp(ff_pat + l - 4, ".FON"))
+            add_fon(ff_pat);
+        else if (is_t1(ff_pat, l))
+            add_t1(ff_pat, 0);
         else
-            add_ttf(pat);
-        pat[n] = 0;
+            add_ttf(ff_pat);
     }
     f_done();
 }
@@ -652,10 +724,164 @@ static void scan_atm(LPCSTR ini)
     seg_del(seg);
 }
 
+/* ---- Gemerkte Schriftliste X:\DOS\SYSTEM\FONTS.LST --------------------
+   Die Suche (vier Verzeichnisse Eintrag fuer Eintrag, jede Schrift
+   oeffnen) kostete beim ersten Programm mit TrueType-Text auf dem 286/25
+   0,7 s. Datei: Kopf, Gesichter in der Reihenfolge der Suche, gefundene
+   Dateien. Sie gilt, wenn [fonts] in WIN.INI und \DOS\FONTS unveraendert
+   sind; die uebrigen Verzeichnisse sieht tt_idle danach im Leerlauf
+   durch. Bei jeder Aenderung wird die Datei ungueltig (leer) und beim
+   naechsten Start der Oberflaeche neu gesucht. */
+struct lhdr {
+    char  magic[6];             /* "ATFL1" - bei neuer Bedeutung zaehlen */
+    WORD  fsz, fn, rsz, rn;     /* Groesse und Zahl: struct face, frec   */
+    WORD  ini, sum;             /* Pruefsummen: [fonts], Inhalt          */
+    char  win[64];              /* WINDIR                                */
+};
+static struct lhdr __far lh;
+static const char __far lst_nm[] = ":\\DOS\\SYSTEM\\FONTS.LST", lst_mg[] = "ATFL1";
+static BYTE ck_dir;             /* tt_idle: Verzeichnis, 0 = fertig      */
+static WORD ck_i;
+static void lst_name(char FAR *p)
+{
+    p[0] = gui_drive();
+    fstrncpy(p + 1, lst_nm, 30);
+}
+static void lst_kill(void)
+{
+    static char __far p[32];
+    WORD h;
+    fc_lst = 0;
+    lst_name(p);
+    h = _lcreat(p, 0);
+    if (h != 0xFFFF)
+        _lclose(h);
+}
+static WORD lst_sum(WORD c, const void FAR *v, WORD n)
+{
+    const BYTE FAR *p = v;
+    for (; n; n--)
+        c = (c << 1 | c >> 15) + *p++;
+    return c;
+}
+/* Verzeichnis k der Suche: 1 WINDIR\SYSTEM, 2 WINDIR, 3 X:\DOS\FONTS,
+   4 X:\PSFONTS (Ablage von ATM) */
+static void lst_dir(BYTE k, char FAR *d)
+{
+    static const char __far n1[] = "\\SYSTEM", n3[] = ":\\DOS\\FONTS", n4[] = ":\\PSFONTS";
+    WORD n;
+    if (k < 3) {
+        n = GetWindowsDirectory(d, 60);
+        if (k == 1)
+            fstrncpy(d + n, n1, 10);
+        return;
+    }
+    d[0] = gui_drive();
+    fstrncpy(d + 1, k == 3 ? (LPCSTR)n3 : (LPCSTR)n4, 14);
+}
+/* Pruefsumme ueber [fonts] in WIN.INI */
+static WORD lst_ini(void)
+{
+    static const char __far sec[] = "fonts", nix[] = "";
+    char FAR *k = (char FAR *)MKFP(ws, W_BUF), FAR *v = k + 4000;
+    WORD o, c = 0;
+    GetProfileString(sec, 0, nix, k, 4000);
+    for (o = 0; o < 4000 && k[o]; o += fstrlen(k + o) + 1) {
+        GetProfileString(sec, k + o, nix, v, 64);
+        c = lst_sum(c, k + o, fstrlen(k + o) + 1);
+        c = lst_sum(c, v, fstrlen(v) + 1);
+    }
+    return c;
+}
+static int lst_load(WORD ini)
+{
+    static char __far p[80];
+    WORD h, i, fb1, rb, n = 0;
+    int k, ok = 0;
+    if (!fr_sel)
+        return 0;
+    lst_name(p);
+    h = _lopen(p, 0);
+    if (h == 0xFFFF)
+        return 0;
+    if (_lread(h, &lh, sizeof(lh)) == sizeof(lh) && !fstricmp(lh.magic, lst_mg) &&
+        lh.fsz == sizeof(struct face) && lh.rsz == sizeof(struct frec) &&
+        lh.fn <= NFACE && lh.rn <= NFREC && lh.ini == ini) {
+        fb1 = lh.fn * sizeof(struct face);
+        rb = lh.rn * sizeof(struct frec);
+        ok = (!fb1 || _lread(h, FC(0), fb1) == fb1) && (!rb || _lread(h, FR(0), rb) == rb) &&
+             lst_sum(lst_sum(0, FC(0), fb1), FR(0), rb) == lh.sum;
+    }
+    _lclose(h);
+    lst_dir(2, p);
+    if (!ok || fstricmp(p, lh.win))
+        return 0;
+    fr_n = lh.rn;
+    lst_dir(3, p);                              /* \DOS\FONTS gleich     */
+    ff_dir(p);
+    for (i = 0; i < fr_n; i++) {
+        char FAR *q = FR(i)->path;
+        char c = 0;
+        if (fstrlen(q) > ff_n) {
+            c = q[ff_n];
+            q[ff_n] = 0;
+            if (c == '\\' && !fstricmp(q, p))
+                n++;
+            q[ff_n] = c;
+        }
+    }
+    for (i = 0; (k = ff_next(i)) >= 0; i++)
+        if (k) {
+            if (!fr_same())
+                return 0;
+            n--;
+        }
+    if (n)
+        return 0;
+    fc_n = (BYTE)lh.fn;
+    fc_lst = 1;
+    ck_dir = 1;
+    ck_i = 0;
+    return 1;
+}
+static void lst_save(WORD ini)
+{
+    static char __far p[32];
+    WORD h, fb1 = fc_n * sizeof(struct face), rb = fr_n * sizeof(struct frec);
+    if (!fr_sel || fr_n > NFREC || fc_n >= NFACE || gui_drive() < 'C')
+        return;
+    fmemset(&lh, 0, sizeof(lh));
+    fstrncpy(lh.magic, lst_mg, 6);
+    lh.fsz = sizeof(struct face);
+    lh.fn = fc_n;
+    lh.rsz = sizeof(struct frec);
+    lh.rn = fr_n;
+    lh.ini = ini;
+    lh.sum = lst_sum(lst_sum(0, FC(0), fb1), FR(0), rb);
+    lst_dir(2, lh.win);
+    lst_name(p);
+    h = _lcreat(p, 0);
+    if (h == 0xFFFF)
+        return;
+    fc_lst = _lwrite(h, (LPCSTR)&lh, sizeof(lh)) != sizeof(lh) ||
+             (fb1 && _lwrite(h, (LPCSTR)FC(0), fb1) != fb1) ||
+             (rb && _lwrite(h, (LPCSTR)FR(0), rb) != rb);
+    _lclose(h);
+    if (fc_lst)                                 /* Platte voll           */
+        lst_kill();
+}
+static void fr_free(void)
+{
+    if (fr_sel)
+        seg_del(fr_sel);
+    fr_sel = 0;
+    ck_dir = 0;
+}
+
 void tt_scan(void)
 {
     static char d[80];
-    WORD n;
+    WORD n, ini;
     if (fc_done)
         return;
     fc_done = 1;
@@ -663,25 +889,81 @@ void tt_scan(void)
     ws = seg_new(W_END);
     if (!fc_sel || !ws)
         return;
+    fr_sel = seg_new(NFREC * sizeof(struct frec));
+    ini = lst_ini();
+    if (lst_load(ini)) {
+        glogn("Schriften aus FONTS.LST: ", fc_n);
+        return;
+    }
+    fr_n = 0;
     scan_ini();                                 /* wie Windows: [fonts] */
-    n = GetWindowsDirectory(d, 60);
-    fstrncpy(d + n, "\\SYSTEM", 10);
+    lst_dir(1, d);
     scan_dir(d);
-    d[n] = 0;
+    n = GetWindowsDirectory(d, 60);
     fstrncpy(d + n, "\\ATM.INI", 10);       /* Adobe Type Manager    */
     scan_atm(d);
-    d[n] = 0;
-    scan_dir(d);
-    d[1] = ':'; d[2] = 0;
-    d[0] = gui_drive();
-    fstrncpy(d + 2, "\\DOS\\FONTS", 12);
-    scan_dir(d);
-    fstrncpy(d + 2, "\\PSFONTS", 10);        /* Ablage von ATM        */
-    scan_dir(d);
+    for (n = 2; n <= 4; n++) {
+        lst_dir((BYTE)n, d);
+        scan_dir(d);
+    }
     f_done();
+    lst_save(ini);
+    fr_free();
     glogn("Schriften gefunden: ", fc_n);        /* GUI.LOG: was geladen ist */
     for (n = 0; n < fc_n; n++)
         glogs("  ", ((struct face FAR *)MKFP(fc_sel, 0))[n].path);
+}
+
+static int f_there(LPCSTR p)
+{
+    WORD h = _lopen(p, 0);
+    if (h == 0xFFFF)
+        return 0;
+    _lclose(h);
+    return 1;
+}
+/* Leerlauf (main.c): gemerkte Liste mit den Verzeichnissen vergleichen,
+   je Aufruf vier Eintraege. Neue Schriften gelten sofort, verschwundene
+   fallen weg; die Reihenfolge stimmt nach der naechsten Suche wieder. */
+void tt_idle(void)
+{
+    static char __far d[80];
+    WORD i, n, chg = 0;
+    int k;
+    if (!ck_dir)
+        return;
+    lst_dir(ck_dir, d);
+    ff_dir(d);
+    for (n = 0; n < 4; n++) {
+        k = ff_next(ck_i++);
+        if (k < 0) {
+            ck_i = 0;
+            if (++ck_dir == 3)                  /* \DOS\FONTS: lst_load  */
+                ck_dir = 4;
+            break;
+        }
+        if (k && !fr_same()) {
+            chg = 1;
+            if (k == 1)
+                add_res(ff_pat);
+        }
+    }
+    if (ck_dir > 4) {
+        for (i = 0; i < fr_n; i++)
+            if (!FR(i)->seen) {
+                chg = 1;
+                for (n = 0; n < fc_n; n++)      /* Datei fehlt oder neu  */
+                    if (!fstricmp(FC(n)->path, FR(i)->path) && !f_there(FC(n)->path))
+                        FC(n)->fam[0] = 0;
+            }
+        fr_free();
+    }
+    if (chg) {
+        for (i = 0; i < NTFC; i++)
+            tfc[i].n = 0;
+        if (fc_lst)
+            lst_kill();
+    }
 }
 
 /* AddFontResource/RemoveFontResource (gdi.c): Name ohne Pfad im
@@ -945,8 +1227,6 @@ static int tt_find1(LPCSTR fam, BYTE style);
    Textbreite; fuer Ersatzschriften (Arial -> AT Sans) las das jedes Mal
    WIN.INI [FontSubstitutes]. Windows liest den Abschnitt auch nur beim
    Start. Gilt, solange keine Schrift dazukommt (fc_n) */
-#define NTFC    8
-static struct { char fam[32]; BYTE style, n; signed char r; } __far tfc[NTFC];
 static BYTE tfc_next;
 static int tt_find2(LPCSTR fam, BYTE style);
 int tt_find(LPCSTR fam, BYTE style)

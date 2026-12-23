@@ -888,7 +888,8 @@ Symbolen per Tastatur, ClipCursor.
 Wunsch des Nutzers („Systemsteuerung und TrueType-Fonts“), eigener Code
 nach der Spezifikation (Apple TrueType Reference, OpenType `glyf`/`cmap`):
 
-- `gui/ttf.c`: sucht beim ersten Gebrauch `*.TTF` in `WINDIR\SYSTEM`,
+- `gui/ttf.c`: sucht beim ersten Gebrauch (seit 23.12.2026 gemerkt in
+  `X:\DOS\SYSTEM\FONTS.LST`, `docs/OPTIMIERUNG.md` B19) `*.TTF` in `WINDIR\SYSTEM`,
   `WINDIR` und `X:\DOS\FONTS` (dorthin legt COREFONT die Core Fonts),
   bis 24 Dateien; Familie aus `name` (ID 1), Stil aus `head.macStyle`,
   feste Breite aus `post`, Symbol aus `cmap` 3/0. Zu einer LOGFONT

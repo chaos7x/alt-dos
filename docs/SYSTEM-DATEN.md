@@ -58,7 +58,7 @@ Zielbild vom Nutzer gutgeheißen und für 6.6 freigegeben (14.12.2026).
 | `\DOS` | Befehle und Werkzeuge, dazu WIN.INI, SYSTEM.INI, PROGRAMM.INI und die Symbole der Oberfläche | `GetWindowsDirectory` = `X:\DOS` |
 | `\DOS\SYSTEM` | was das System nachlädt (Treiber, IFS, U*.EXE, .KBL, Registry `CONFIG\`) **und** Win16-DLLs, die Programme mitbringen | `GetSystemDirectory` = `X:\DOS\SYSTEM` |
 | `\DOS\MDOS` | DOS-Box (ATDOSCM.SYS, FreeDOS-Abbild) | – |
-| `\DOS\FONTS` | mitgelieferte Schriften und COREFONT; Schriften von Programmen landen wie bei Windows 3.1 in `\DOS\SYSTEM` (beide werden durchsucht, `gui/ttf.c`) | – |
+| `\DOS\FONTS` | mitgelieferte Schriften und COREFONT; Schriften von Programmen landen wie bei Windows 3.1 in `\DOS\SYSTEM` (beide werden durchsucht, `gui/ttf.c`; das Ergebnis merkt `\DOS\SYSTEM\FONTS.LST`, darf gelöscht werden) | – |
 | `\DOS\SYSTEM32` (7.0) | 32-Bit-DLLs | `GetSystemDirectory` eines Win32-Programms |
 
 Befehle bleiben in `\DOS`, nicht wie bei NT in `SYSTEM32`. Treiber und
