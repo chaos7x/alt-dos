@@ -164,6 +164,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   mit AHA-154xC in 86Box: 15.436 -> 4.254 Interrupts, Start etwa 2,5 s
   kürzer); nach einem Fehler wieder einzeln. Mit eigener Ablage des Tasks (`WBUF`, 512
   Byte) bleibt es beim einzelnen Sektor.
+  DGROUP war bis auf 4 Byte voll (61.436 von 61.440, lokale Bauten
+  brachen ab): PROCFS-Texte liegen jetzt im Code, und die CMOS-Kopie der
+  Boxen (`cmos_sel` in v86.c, 1.152 Byte) ist ein eigenes Segment, das
+  erst entsteht, wenn eine Box Port 71h beschreibt. Danach 60.144 Byte,
+  1.296 frei. Geprüft QEMU und 86Box 386DX/40 (Schreiben und Rücklesen
+  aus der Box, CHKDSK).
   Ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
   knapp): `SET PROCFS=C:\PROC` legt PROCFS auf den verdeckten Platz
   `VOL_HID` hinter Z: (ifs.h: `NVOL` = `NDRIVE` + 1; `vol[]`,

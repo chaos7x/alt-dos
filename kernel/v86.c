@@ -120,10 +120,15 @@ static unsigned char pic_isr[NBOX][2];  /* OCW3: Lesen liefert ISR statt IRR */
 static unsigned alrm[NBOX];            /* INT 1Ah 06h: Weckzeit (DOS-Zeit) */
 static unsigned char alrm_on[NBOX];     /* 1 gesetzt, 2 erst nach Mitternacht */
 static unsigned alrm_tk[NBOX];          /* zuletzt geprueft (Kerneltakt)  */
-static unsigned char cmos_ov[NBOX][128], cmos_om[NBOX][16];  /* geschriebene
-                                           CMOS-Bytes (nur fuer die Box)    */    /* Port 70h der Box              */
+static unsigned cmos_sel;               /* von Boxen geschriebene CMOS-Bytes, je
+                                           Box CMOS_N Byte: 128 Werte, 16 Byte
+                                           Maske. Eigenes Segment, erst beim
+                                           ersten Schreiben (23.12.2026, vorher
+                                           1.152 Byte in DGROUP)            */
+#define CMOS_N      144
+#define CMOS_P(t)   ((unsigned char __far *)MK_FP(cmos_sel, (t) * CMOS_N))
 unsigned char noblink[NBOX];            /* INT 10h 1003h: Hintergrund hell (vio.c redraw) */
-static unsigned pit_c[NBOX];          /* (alt, ungenutzt)              */
+static unsigned pit_c[NBOX];          /* Zaehler ohne Messung (pit_in) */
 /* virtueller PIT: Kanal 0 mit der Rate des Programms, Zaehler nach
    echter Zeit (in PIT-Schritten, 1,193 MHz) */
 static unsigned pit_rl[NBOX];          /* Teiler Kanal 0, 0 = 65536     */
@@ -811,8 +816,9 @@ unsigned long __far v86_create(int t, unsigned kb)
     img_spt[t] = img_heads[t] = img_secs[t] = 0;
     idle_n[t] = 0;
     b2f[t] = 0;
-    for (i = 0; i < 16; i++)
-        cmos_om[t][i] = 0;
+    if (cmos_sel)
+        for (i = 0; i < 16; i++)
+            CMOS_P(t)[128 + i] = 0;
     alrm_on[t] = 0;
     shf_last[t] = 0xFFFF;
     vimr2[t] = 0xFF;                    /* wie nach dem BIOS: alle gesperrt */
@@ -3738,8 +3744,9 @@ static unsigned char port_in(int t, unsigned p)
             return (unsigned char)kb;
         if (cmos_idx[t] == 0x18 || cmos_idx[t] == 0x31)
             return (unsigned char)(kb >> 8);
-        if (cmos_om[t][cmos_idx[t] >> 3] & (1 << (cmos_idx[t] & 7)))
-            return cmos_ov[t][cmos_idx[t]];
+        if (cmos_sel &&
+            (CMOS_P(t)[128 + (cmos_idx[t] >> 3)] & (1 << (cmos_idx[t] & 7))))
+            return CMOS_P(t)[cmos_idx[t]];
         f = irq_off();
         outb(0x70, cmos_idx[t]);
         v = (unsigned char)inb(0x71);
@@ -3900,10 +3907,12 @@ static void port_out(int t, unsigned p, unsigned char v)
     case 0x71:                                  /* CMOS schreiben: nur in */
         o = cmos_idx[t];                        /* die Kopie der Box: die */
         if (o >= 0x0E || o == 1 || o == 3 || o == 5 || o == 0x0B) {
-            cmos_ov[t][o] = v;                  /* Uhr laeuft weiter, Weck- */
+            if (!cmos_sel && !(cmos_sel = kseg_alloc(NBOX * CMOS_N)))
+                break;                          /* kein Speicher: vergessen */
+            CMOS_P(t)[o] = v;                   /* Uhr laeuft weiter, Weck- */
                                                 /* register und Status B  */
                                                 /* liest die Box zurueck  */
-            cmos_om[t][cmos_idx[t] >> 3] |= (unsigned char)(1 << (cmos_idx[t] & 7));
+            CMOS_P(t)[128 + (o >> 3)] |= (unsigned char)(1 << (o & 7));
         }
         break;
     default:
