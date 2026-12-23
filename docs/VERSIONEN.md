@@ -41,7 +41,8 @@ AT-DOS 6.6.1 zur Prüfung (Entscheidung des Nutzers, 23.12.2026: „6.6.1
 vorbereiten“): Zweig `6.6` = 6.6 plus Korrekturen von `main`
 (3a1d7424 Farben nach Alt+Esc bei 16 Farben, 2ba35bac DOS-Boxen bei
 vollem Speicher samt Datenfehler, 50f208c9 Zeichensalat im Textfenster,
-0dcb86bf Tasten der GUI im CMD-/DOS-Box-Fenster; dazu Platz für „6.6.1“
+0dcb86bf Tasten der GUI im CMD-/DOS-Box-Fenster, 5fbc7489 Hänger der GUI
+beim Nachladen von Win16-Code bei wenig Speicher; dazu Platz für „6.6.1“
 in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
