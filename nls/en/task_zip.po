@@ -1,5 +1,68 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_zip.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "zip: "
+msgstr "zip: "
+
+msgid ": kann nicht gelesen werden\r\n"
+msgstr ": cannot be read\r\n"
+
+msgid "zip: zu viele Einträge\r\n"
+msgstr "zip: too many entries\r\n"
+
+msgid "angelegt: "
+msgstr "created: "
+
+msgid "gepackt:  "
+msgstr "packing:  "
+
+msgid "speichert:"
+msgstr "storing:"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid ""
+"Packt Dateien in ein ZIP-Archiv (Deflate wie PKZIP 2/Info-ZIP).\r\n"
+"\r\n"
+"ZIP [Optionen] Archiv[.ZIP] Datei...\r\n"
+"\r\n"
+"  -r  Verzeichnisse mit Inhalt     -j  ohne Verzeichnisnamen\r\n"
+"  -0  nur speichern  -1 schnell ... -9 am kleinsten (Vorgabe -6)\r\n"
+"  -q  still\r\n"
+"\r\n"
+"Ein vorhandenes Archiv wird ergänzt (gleiche Namen ersetzt).\r\n"
+msgstr ""
+"Packs files into a ZIP archive (Deflate like PKZIP 2/Info-ZIP).\r\n"
+"\r\n"
+"ZIP [options] archive[.ZIP] file...\r\n"
+"\r\n"
+"  -r  directories with contents      -j  without directory names\r\n"
+"  -0  store only  -1 fast ... -9 smallest (default -6)\r\n"
+"  -q  quiet\r\n"
+"\r\n"
+"An existing archive is added to (same names replaced).\r\n"
+
+msgid "zip: unbekannte Option "
+msgstr "zip: unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
+msgid ".zip"
+msgstr ".zip"
+
+msgid "zip: nicht genügend Arbeitsspeicher\r\n"
+msgstr "zip: not enough memory\r\n"
+
+msgid ": kein ZIP-Archiv - nicht verändert\r\n"
+msgstr ": not a ZIP archive - not changed\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "zip: Schreibfehler (Datenträger voll?) - Archiv unvollständig\r\n"
+msgstr "zip: write error (disk full?) - archive incomplete\r\n"
+
+msgid "zip: nichts zu tun\r\n"
+msgstr "zip: nothing to do\r\n"

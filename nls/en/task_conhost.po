@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_conhost.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Grafik lΣuft nur im Vollbild."
+msgstr "Graphics only in full screen."
+
+msgid "Klicken oder Alt+Eingabe drⁿcken."
+msgstr "Click or press Alt+Enter."
+
+msgid "Im Vollbild."
+msgstr "Full screen"
+
+msgid "Alt+Eingabe kehrt zurⁿck."
+msgstr "Alt+Enter returns."
+
+msgid "Das Programm lΣuft noch. Beenden?"
+msgstr "Program is still running. End?"
+
+msgid "CONHOST läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CONHOST runs only in the GUI.\r\n"
+
+msgid "Das Programm lΣ▀t sich nicht starten."
+msgstr "The program cannot be started."
+
+msgid "ConHost"
+msgstr "ConHost"

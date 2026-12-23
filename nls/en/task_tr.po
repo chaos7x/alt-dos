@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tr.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "upper"
+msgstr "upper"
+
+msgid "lower"
+msgstr "lower"
+
+msgid "digit"
+msgstr "digit"
+
+msgid "alpha"
+msgstr "alpha"
+
+msgid "alnum"
+msgstr "alnum"
+
+msgid "space"
+msgstr "space"
+
+msgid "punct"
+msgstr "punct"
+
+msgid ""
+"Ersetzt oder löscht Zeichen (nach dem Vorbild von GNU tr).\r\n"
+"\r\n"
+"TR [-c] [-d] [-s] Satz1 [Satz2]   (liest die Standardeingabe)\r\n"
+"\r\n"
+"  -d  Zeichen aus Satz1 löschen    -s  Wiederholungen zusammenfassen\r\n"
+"  -c  alle Zeichen außer Satz1\r\n"
+"Sätze: a-z, \\n"
+" \\r \\t \\NNN, [:upper:] [:lower:] [:digit:] [:space:] ...\r\n"
+"Beispiel: TYPE BRIEF.TXT | TR a-z A-Z\r\n"
+msgstr ""
+"Replaces or deletes characters (modelled on GNU tr).\r\n"
+"\r\n"
+"TR [-c] [-d] [-s] set1 [set2]   (reads standard input)\r\n"
+"\r\n"
+"  -d  delete characters in set1    -s  squeeze repeats\r\n"
+"  -c  all characters except set1\r\n"
+"Sets:  a-z, \\n"
+" \\r \\t \\NNN, [:upper:] [:lower:] [:digit:] [:space:] ...\r\n"
+"Example:  TYPE LETTER.TXT | TR a-z A-Z\r\n"
+
+msgid "TR: Satz fehlt (TR /? zeigt die Hilfe)\r\n"
+msgstr "TR: set missing (TR /? shows the help)\r\n"

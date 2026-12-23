@@ -1,8 +1,151 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_backup.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Fehler beim Schreiben der Sicherungsdateien.\r\n"
+msgstr "Error writing the backup files.\r\n"
+
+msgid "Eine beliebige Taste drücken, um fortzusetzen . . ."
+msgstr "Press any key to continue . . ."
+
+msgid "WARNUNG! Zu viele lange Namen auf diesem Datenträger - weitere nur als 8.3.\r\n"
+msgstr "WARNING! Too many long names on this disk - further ones only as 8.3.\r\n"
+
+msgid "WARNUNG! NAMES-Datei kann nicht angelegt werden.\r\n"
+msgstr "WARNING! NAMES file cannot be created.\r\n"
+
+msgid "Diskette Nummer: "
+msgstr "Diskette number: "
+
+msgid " /V:BACKUP /BACKUP"
+msgstr " /V:BACKUP /BACKUP"
+
+msgid "Letzte Sicherungsdiskette"
+msgstr "last backup diskette"
+
+msgid "Sicherungsdiskette "
+msgstr "backup diskette "
+
 msgid " in Laufwerk "
 msgstr " in drive "
 
+msgid ": einlegen\r\n"
+msgstr ": insert\r\n"
+
+msgid "WARNUNG! Dateien im Stammverzeichnis "
+msgstr "WARNING! Files in the root directory "
+
+msgid ":\\ des Ziellaufwerks werden gelöscht\r\n"
+msgstr ":\\ of target drive will be erased\r\n"
+
+msgid "Diskette nicht bereit oder nicht formatiert.\r\n"
+msgstr "Diskette not ready or not formatted.\r\n"
+
+msgid "Datensicherungsgerät "
+msgstr "Backup device "
+
+msgid ": ist voll\r\n"
+msgstr ": is full\r\n"
+
+msgid "Zieldatenträger kann nicht zum Sichern verwendet werden\r\n"
+msgstr "Target disk cannot be used for backup\r\n"
+
+msgid "Letzte Sicherungsdiskette nicht eingelegt\r\n"
+msgstr "Last backup diskette not inserted\r\n"
+
+msgid "EA DATA. SF"
+msgstr "EA DATA. SF"
+
+msgid "\r\nWARNUNG! Datei kann nicht gelesen werden: "
+msgstr "\r\nWARNING! Unable to read file: "
+
+msgid "Letzte Datei nicht gesichert\r\n"
+msgstr "Last file not backed up\r\n"
+
+msgid "WARNUNG! Pfad zu lang, übergangen: "
+msgstr "WARNING! Path too long, skipped: "
+
+msgid ""
+"Sichert eine oder mehrere Dateien von einem Datenträger auf einen anderen.\r\n"
+"\r\n"
+"BACKUP Quelle Ziellaufwerk: [/S] [/M] [/A] [/F[:Größe]]\r\n"
+"       [/D:Datum [/T:Zeit]] [/L[:[Laufwerk:][Pfad]Protokolldatei]]\r\n"
+"\r\n"
+"  Quelle        Zu sichernde(s) Laufwerk, Verzeichnis und/oder Dateien.\r\n"
+"  Ziellaufwerk: Laufwerk, auf dem Sicherungskopien angelegt werden sollen.\r\n"
+"  /S            Sichert auch Dateien in allen Unterverzeichnissen.\r\n"
+"  /M            Sichert nur seit der letzten Sicherung geänderte Dateien.\r\n"
+"  /A            Fügt neue Dateien zu denen auf dem Sicherungsdatenträger hinzu.\r\n"
+"  /F:Größe       Gibt die Größe der zu formatierenden Diskette an.\r\n"
+"  /D:Datum      Sichert nur die an oder nach dem Datum geänderten Dateien.\r\n"
+"  /T:Zeit       Sichert nur die an oder nach dem Zeitpunkt geänderten Dateien.\r\n"
+"  /L:Datei      Legt eine Protokolldatei an (Vorgabe Quelle:\\BACKUP.LOG).\r\n"
+"\r\n"
+"Lange Namen stehen in NAMES.nnn; RESTORE von MS-DOS stellt 8.3-Namen her.\r\n"
+msgstr ""
+"Backs up one or more files from one disk to another.\r\n"
+"\r\n"
+"BACKUP source destination-drive: [/S] [/M] [/A] [/F[:size]]\r\n"
+"       [/D:date [/T:time]] [/L[:[drive:][path]logfile]]\r\n"
+"\r\n"
+"  source        Drive, directory and/or files to back up.\r\n"
+"  destination-drive: Drive on which the backup copies are to be saved.\r\n"
+"  /S            Also backs up files in all subdirectories.\r\n"
+"  /M            Backs up only files changed since the last backup.\r\n"
+"  /A            Adds new files to those already on the backup disk.\r\n"
+"  /F:size       Specifies the size of the diskette to be formatted.\r\n"
+"  /D:date       Backs up only files changed on or after the date.\r\n"
+"  /T:time       Backs up only files changed at or after the time.\r\n"
+"  /L:file       Creates a log file (default source:\\BACKUP.LOG).\r\n"
+"\r\n"
+"Long names are kept in NAMES.nnn; RESTORE of MS-DOS restores 8.3 names.\r\n"
+
+msgid "Unzulässige Datumsangabe"
+msgstr "Invalid date"
+
+msgid "Unzulässige Zeitangabe"
+msgstr "Invalid time"
+
 msgid "Ungültiger Schalter - "
 msgstr "Invalid switch - "
+
+msgid "Ungültige Laufwerksangabe"
+msgstr "Invalid drive specified"
+
+msgid "Unzulässige Anzahl von Parametern"
+msgstr "Invalid number of parameters"
+
+msgid "Kein Quellaufwerk angegeben"
+msgstr "No source drive specified"
+
+msgid "Kein Ziellaufwerk angegeben"
+msgstr "No target drive given"
+
+msgid "Ungültiger Pfad"
+msgstr "Invalid path"
+
+msgid "Quell- und Ziellaufwerk sind identisch"
+msgstr "Source and target drive are the same"
+
+msgid "Fehler beim Öffnen der Protokolldatei"
+msgstr "Error opening the log file"
+
+msgid "Protokoll wird in Datei "
+msgstr "Logging to file "
+
+msgid " geschrieben\r\n"
+msgstr " .\r\n"
+
+msgid "Zieldatenträger kann nicht zum Sichern verwendet werden"
+msgstr "Target disk cannot be used for backup"
+
+msgid "WARNUNG! Dateien im Verzeichnis "
+msgstr "WARNING! Files in the directory "
+
+msgid " des Ziellaufwerks werden gelöscht\r\n"
+msgstr " of target drive will be erased\r\n"
+
+msgid "\r\n*** Sicherung der Dateien auf Laufwerk "
+msgstr "\r\n*** Backing up files to drive "
+
+msgid "WARNUNG! Keine Dateien zum Sichern gefunden\r\n"
+msgstr "WARNING! No files found to back up\r\n"

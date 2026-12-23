@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_uname.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt Systemname, Rechnername, Version und Prozessor.\r\n"
+"\r\n"
+"UNAME [-a] [-s] [-n] [-r] [-v] [-m]\r\n"
+msgstr ""
+"Shows system name, host name, version and processor.\r\n"
+"\r\n"
+"UNAME [-a] [-s] [-n] [-r] [-v] [-m]\r\n"
+
+msgid "Build "
+msgstr "Build "

@@ -251,6 +251,11 @@ def program(build, lang, t):
             continue
         a, e = img.rfind(b'\0', 0, i) + 1, img.index(b'\0', i)
         runs[a] = runs.get(a, img[a:e]).replace(s, trans[s], 1)
+    # im selben Lauf auch Texte, die es anderswo als ganzen Text gibt (OK_MSG)
+    for a in runs:
+        for s in sorted((k for k in whole if len(k) >= 10 and k in trans), key=len, reverse=True):
+            if s in img[a:img.index(b'\0', a)]:
+                runs[a] = runs[a].replace(s, trans[s], 1)
     for a, n in runs.items():
         old = img[a:img.index(b'\0', a)]
         if len(n) > len(old):

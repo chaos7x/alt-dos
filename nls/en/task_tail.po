@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tail.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Gibt das Ende von Dateien aus (nach dem Vorbild von GNU tail).\r\n"
+"\r\n"
+"TAIL [-n N | -N | -n +N] [-c N] [-f] [-q | -v] [Datei...]\r\n"
+"\r\n"
+"  -n N   die letzten N Zeilen (Vorgabe 10); -n +N ab Zeile N\r\n"
+"  -c N   die letzten N Bytes\r\n"
+"  -f     dranbleiben und Neues zeigen (Taste beendet)\r\n"
+"  -q     keine Kopfzeilen, -v immer Kopfzeilen\r\n"
+msgstr ""
+"Prints the end of files (modelled on GNU tail).\r\n"
+"\r\n"
+"TAIL [-n N | -N | -n +N] [-c N] [-f] [-q | -v] [file...]\r\n"
+"\r\n"
+"  -n N   the last N lines (default 10); -n +N from line N\r\n"
+"  -c N   the last N bytes\r\n"
+"  -f     stay and show new data (a key ends it)\r\n"
+"  -q     no headers, -v always headers\r\n"
+
+msgid "TAIL: ungültige Anzahl\r\n"
+msgstr "TAIL: invalid number\r\n"
+
+msgid "TAIL: unbekannter Schalter - "
+msgstr "TAIL: unknown switch - "
+
+msgid "TAIL: nicht genügend Arbeitsspeicher\r\n"
+msgstr "TAIL: not enough memory\r\n"
+
+msgid "TAIL: Datei nicht gefunden - "
+msgstr "TAIL: file not found - "

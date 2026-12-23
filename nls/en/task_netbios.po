@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_netbios.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "NETBIOS: WINS-Adresse ungueltig.\r\n"
+msgstr "NETBIOS: WINS address invalid.\r\n"
+
+msgid ""
+"NETBIOS [/WINS:a.b.c.d] [/Q]  - NetBIOS der DOS-Boxen ueber TCP/IP\r\n"
+"  (Dienst zu VNETBIOS.SYS; RUN=NETBIOS.EXE in CONFIG.SYS)\r\n"
+msgstr ""
+"NETBIOS [/WINS:a.b.c.d] [/Q]  - NetBIOS of DOS boxes over TCP/IP\r\n"
+"  (service to VNETBIOS.SYS; RUN=NETBIOS.EXE in CONFIG.SYS)\r\n"
+
+msgid "NETBIOS: kein Netz (TCPIP.SYS fehlt).\r\n"
+msgstr "NETBIOS: no net (TCPIP.SYS missing).\r\n"
+
+msgid "NETBIOS: kein Socket frei.\r\n"
+msgstr "NETBIOS: no socket free.\r\n"
+
+msgid "NETBIOS: UDP 137 ist belegt.\r\n"
+msgstr "NETBIOS: UDP 137 is in use.\r\n"
+
+msgid "NETBIOS: UDP 138 ist belegt.\r\n"
+msgstr "NETBIOS: UDP 138 is in use.\r\n"
+
+msgid "NETBIOS: TCP 139 ist belegt, Sitzungen nur abgehend.\r\n"
+msgstr "NETBIOS: TCP 139 is in use, outgoing sessions only.\r\n"
+
+msgid "NETBIOS: keine IPv4-Adresse.\r\n"
+msgstr "NETBIOS: no IPv4 address.\r\n"
+
+msgid "NETBIOS: Dienst laeuft schon.\r\n"
+msgstr "NETBIOS: service is running.\r\n"
+
+msgid "NETBIOS: Kernel ohne NetBIOS-Bruecke.\r\n"
+msgstr "NETBIOS: no NetBIOS bridge in kernel\r\n"
+
+msgid "NETBIOS: Dienst laeuft auf "
+msgstr "NETBIOS: service runs on "
+
+msgid ", Rechnername angemeldet.\r\n"
+msgstr ", computer name added.\r\n"
+
+msgid ", Rechnername nicht angemeldet.\r\n"
+msgstr ", computer name not added.\r\n"

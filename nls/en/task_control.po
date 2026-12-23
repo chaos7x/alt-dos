@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_control.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Drucker"
+msgstr "Printer"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "none"
+msgstr "none"
+
+msgid "yes"
+msgstr "yes"
+
+msgid "Grafikkarte:"
+msgstr "Video card:"
+
+msgid "Bildschirm:"
+msgstr "Display:"
+
+msgid "AT-DOS Laserdrucker,ATPCL,LPT1:"
+msgstr "AT-DOS Laserdrucker,ATPCL,LPT1:"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Hilfe"
+msgstr "&Help"

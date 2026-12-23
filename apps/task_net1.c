@@ -484,7 +484,7 @@ static void user_show(void)
     field("Benutzername", a_sam);
     field("Vollst\x84ndiger Name", a_disp);
     field("Kommentar", a_desc);
-    field("Konto aktiv", uac & 2 ? "Nein" : "Ja");
+    field("Konto aktiv", uac & 2 ? "Nein" : "Ja\0");
     e = ft_unix(a_exp);
     tfield("Konto abgelaufen", e);
     out("\r\n");
@@ -494,7 +494,7 @@ static void user_show(void)
     tfield("Kennwort l\x84uft ab", (uac & 0x10000UL) || nev || !pls ? 0 : pls + t);
     t = span_s(d_mina, &nev);
     tfield("Kennwort \x84nderbar", pls ? pls + t : 0);
-    field("Kennwort erforderlich", uac & 0x20 ? "Nein" : "Ja");
+    field("Kennwort erforderlich", uac & 0x20 ? "Nein" : "Ja\0");
     out("\r\n");
     field("Arbeitsstationen zugelassen", a_ws[0] ? a_ws : "Alle");
     field("Anmeldeskript", a_script);

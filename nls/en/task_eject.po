@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_eject.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Wirft das Medium eines Wechsellaufwerks aus (CD-ROM, ZIP, MO)\r\n"
+"oder meldet einen USB-Stick ab.\r\n"
+"\r\n"
+"EJECT Laufwerk:\r\n"
+msgstr ""
+"Ejects the medium of a removable drive (CD-ROM, ZIP, MO)\r\n"
+"or detaches a USB stick.\r\n"
+"\r\n"
+"EJECT drive:\r\n"
+
+msgid "Aufruf: EJECT Laufwerk:\r\n"
+msgstr "Usage: EJECT drive:\r\n"
+
+msgid ": abgemeldet, der USB-Stick kann jetzt entfernt werden.\r\n"
+msgstr ": detached, the USB stick can now be removed.\r\n"
+
+msgid "Medium ausgeworfen.\r\n"
+msgstr "Medium ejected.\r\n"
+
+msgid ": Auf dem Laufwerk sind noch Dateien geöffnet.\r\n"
+msgstr ": Files are still open on the drive.\r\n"
+
+msgid ": Kein Wechseldatenträger (oder der Treiber kann nicht auswerfen).\r\n"
+msgstr ": Not a removable disk (or the driver cannot eject).\r\n"
+
+msgid ": Auswerfen fehlgeschlagen.\r\n"
+msgstr ": Eject failed.\r\n"

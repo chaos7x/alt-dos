@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/net.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"

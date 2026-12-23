@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_whois.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "whois: "
+msgstr "whois: "
+
+msgid "refer:"
+msgstr "refer:"
+
+msgid "whois:"
+msgstr "whois:"
+
+msgid "Server nicht gefunden: "
+msgstr "Server not found: "
+
+msgid "kein Netz (TCPIP.SYS fehlt)"
+msgstr "no network (no TCPIP.SYS)"
+
+msgid "kein Socket frei"
+msgstr "no socket free"
+
+msgid "keine Verbindung zu "
+msgstr "no connection to "
+
+msgid ""
+"Fragt den Whois-Eintrag einer Domain, Adresse oder eines Netzes ab.\r\n"
+"\r\n"
+"WHOIS [-h Server] [-p Port] [-4|-6] Abfrage\r\n"
+"\r\n"
+"Ohne -h: zuerst whois.iana.org, dann der dort genannte Server.\r\n"
+msgstr ""
+"Queries the Whois record of a domain, an address or a network.\r\n"
+"\r\n"
+"WHOIS [-h server] [-p port] [-4|-6] query\r\n"
+"\r\n"
+"Without -h: first whois.iana.org, then the server named there.\r\n"
+
+msgid "Abfrage fehlt (WHOIS /? zeigt die Bedienung)"
+msgstr "Query missing (WHOIS /? shows the usage)"
+
+msgid "whois.iana.org"
+msgstr "whois.iana.org"

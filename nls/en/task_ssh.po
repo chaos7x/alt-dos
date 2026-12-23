@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ssh.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner [Befehl]\r\n"
+"  Am Zeilenanfang beendet ~. die Verbindung."
+msgstr ""
+"SSH [-p port] [-l user] [-4|-6] [-v] [-t] [user@]host [command]\r\n"
+"  At the start of a line ~. ends the connection."
+
+msgid "Kein Vollbild möglich."
+msgstr "No full screen."
+
+msgid "xterm"
+msgstr "xterm"
+
+msgid "pty-req"
+msgstr "pty-req"
+
+msgid "ssh: Kein Terminal auf dem Server."
+msgstr "ssh: No terminal on the server."
+
+msgid "exec"
+msgstr "exec"
+
+msgid "shell"
+msgstr "shell"
+
+msgid "ssh: Server verweigert die Shell."
+msgstr "ssh: Server denies the shell."
+
+msgid "Verbindung beendet.\r\n"
+msgstr "Connection ended.\r\n"
+
+msgid "Verbindung zu "
+msgstr "Connection "
+
+msgid " beendet.\r\n"
+msgstr " closed.\r\n"
+
+msgid "ssh: Server verweigert den Befehl."
+msgstr "ssh: Server denies the command."
+
+msgid "Benutzer: "
+msgstr "User: "

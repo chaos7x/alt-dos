@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_qemuga.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "org.qemu.guest_agent.0"
+msgstr "org.qemu.guest_agent.0"
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "guest-sync"
+msgstr "guest-sync"
+
+msgid "guest-sync-delimited"
+msgstr "guest-sync-delimited"
+
+msgid "guest-ping"
+msgstr "guest-ping"
+
+msgid "guest-info"
+msgstr "guest-info"
+
+msgid "guest-get-osinfo"
+msgstr "guest-get-osinfo"
+
+msgid "guest-get-host-name"
+msgstr "guest-get-host-name"
+
+msgid "guest-network-get-interfaces"
+msgstr "guest-network-get-interfaces"
+
+msgid "guest-shutdown"
+msgstr "guest-shutdown"
+
+msgid "guest-fsfreeze-status"
+msgstr "guest-fsfreeze-status"
+
+msgid "guest-fsfreeze-freeze"
+msgstr "guest-fsfreeze-freeze"
+
+msgid "guest-fsfreeze-freeze-list"
+msgstr "guest-fsfreeze-freeze-list"
+
+msgid "guest-fsfreeze-thaw"
+msgstr "guest-fsfreeze-thaw"
+
+msgid "atdos"
+msgstr "atdos"
+
+msgid "{\"return\": [{\"name\": \"lo\", \"hardware-address\": \"00:00:00:00:00:00\", \"ip-addresses\": [{\"ip-address-type\": \"ipv4\", \"ip-address\": \"127.0.0.1\", \"prefix\": 8}]}"
+msgstr "{\"return\": [{\"name\": \"lo\", \"hardware-address\": \"00:00:00:00:00:00\", \"ip-addresses\": [{\"ip-address-type\": \"ipv4\", \"ip-address\": \"127.0.0.1\", \"prefix\": 8}]}"
+
+msgid ", {\"name\": "
+msgstr ", {\"name\": "
+
+msgid "eth0"
+msgstr "eth0"
+
+msgid ", \"hardware-address\": \""
+msgstr ", \"hardware-address\": \""
+
+msgid "\", \"ip-addresses\": ["
+msgstr "\", \"ip-addresses\": ["
+
+msgid "{\"ip-address-type\": \""
+msgstr "{\"ip-address-type\": \""
+
+msgid "ipv4"
+msgstr "ipv4"
+
+msgid "ipv6"
+msgstr "ipv6"
+
+msgid "\", \"ip-address\": "
+msgstr "\", \"ip-address\": "
+
+msgid ", \"prefix\": "
+msgstr ", \"prefix\": "
+
+msgid "], \"statistics\": {\"rx-bytes\": 0, \"rx-packets\": "
+msgstr "], \"statistics\": {\"rx-bytes\": 0, \"rx-packets\": "
+
+msgid ", \"rx-errs\": "
+msgstr ", \"rx-errs\": "
+
+msgid ", \"rx-dropped\": "
+msgstr ", \"rx-dropped\": "
+
+msgid ", \"tx-bytes\": 0, \"tx-packets\": "
+msgstr ", \"tx-bytes\": 0, \"tx-packets\": "
+
+msgid ", \"tx-errs\": "
+msgstr ", \"tx-errs\": "
+
+msgid ", \"tx-dropped\": 0}}"
+msgstr ", \"tx-dropped\": 0}}"
+
+msgid "execute"
+msgstr "execute"
+
+msgid "{\"return\": "
+msgstr "{\"return\": "
+
+msgid "{\"return\": {}}"
+msgstr "{\"return\": {}}"
+
+msgid "{\"return\": {\"version\": \""
+msgstr "{\"return\": {\"version\": \""
+
+msgid "\", \"supported_commands\": ["
+msgstr "\", \"supported_commands\": ["
+
+msgid "{\"enabled\": true, \"name\": \""
+msgstr "{\"enabled\": true, \"name\": \""
+
+msgid "\", \"success-response\": "
+msgstr "\", \"success-response\": "
+
+msgid "false}"
+msgstr "false}"
+
+msgid "true}"
+msgstr "true}"
+
+msgid "{\"return\": {\"id\": \"atdos\", \"name\": \"AT-DOS\", \"pretty-name\": \"AT-DOS "
+msgstr "{\"return\": {\"id\": \"atdos\", \"name\": \"AT-DOS\", \"pretty-name\": \"AT-DOS "
+
+msgid "\", \"version\": \""
+msgstr "\", \"version\": \""
+
+msgid "\", \"version-id\": \""
+msgstr "\", \"version-id\": \""
+
+msgid "\", \"kernel-release\": \"Build "
+msgstr "\", \"kernel-release\": \"Build "
+
+msgid "\", \"kernel-version\": \""
+msgstr "\", \"kernel-version\": \""
+
+msgid "\", \"machine\": \"i386\"}}"
+msgstr "\", \"machine\": \"i386\"}}"
+
+msgid "{\"return\": {\"host-name\": "
+msgstr "{\"return\": {\"host-name\": "
+
+msgid "{\"return\": \"thawed\"}"
+msgstr "{\"return\": \"thawed\"}"
+
+msgid "{\"return\": 0}"
+msgstr "{\"return\": 0}"
+
+msgid "mode"
+msgstr "mode"
+
+msgid "reboot"
+msgstr "reboot"
+
+msgid "{\"error\": {\"class\": \"CommandNotFound\", \"desc\": \"The command "
+msgstr "{\"error\": {\"class\": \"CommandNotFound\", \"desc\": \"The command "
+
+msgid " has not been found\"}}"
+msgstr " has not been found\"}}"
+
+msgid "QEMUGA: kein Port "
+msgstr "QEMUGA: no port "
+
+msgid ""
+" (VIOSER.SYS geladen? In Proxmox\r\n"
+"unter Optionen den QEMU Guest Agent einschalten).\r\n"
+msgstr ""
+" (VIOSER.SYS loaded? In Proxmox\r\n"
+"turn on the QEMU Guest Agent under Options).\r\n"
+
+msgid "QEMUGA: Gastagent läuft.\r\n"
+msgstr "QEMUGA: agent is running\r\n"
+
+msgid "QEMUGA: Balloon wird bedient.\r\n"
+msgstr "QEMUGA: serving the balloon.\r\n"

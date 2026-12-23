@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_arp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid ""
+"Zeigt die Zuordnung von IP- zu Hardwareadressen (Nachbar-Cache).\r\n"
+"\r\n"
+"ARP [-a | -g] [-6] [Adresse]\r\n"
+"\r\n"
+"  -a, -g  Einträge zeigen (Vorgabe)\r\n"
+"  -6      IPv6-Nachbarn (Neighbor Discovery) zeigen\r\n"
+"\r\n"
+"Setzen und Löschen (-s, -d) gibt es nicht: TCPIP.SYS lernt die\r\n"
+"Nachbarn selbst.\r\n"
+msgstr ""
+"Shows the mapping of IP to hardware addresses (neighbor cache).\r\n"
+"\r\n"
+"ARP [-a | -g] [-6] [address]\r\n"
+"\r\n"
+"  -a, -g  show entries (default)\r\n"
+"  -6      show IPv6 neighbors (Neighbor Discovery)\r\n"
+"\r\n"
+"Setting and deleting (-s, -d) do not exist: TCPIP.SYS learns the\r\n"
+"neighbors itself.\r\n"
+
+msgid "ARP: Einträge setzen oder löschen kann TCPIP.SYS nicht.\r\n"
+msgstr "ARP: TCPIP.SYS cannot set or delete entries.\r\n"
+
+msgid "Kein Netz: TCPIP.SYS fehlt.\r\n"
+msgstr "No network: no TCPIP.SYS.\r\n"
+
+msgid "\r\nSchnittstelle: "
+msgstr "\r\nInterface: "
+
+msgid ""
+"\r\n"
+"  IPv6-Adresse                             Physische Adresse     Typ\r\n"
+msgstr ""
+"\r\n"
+"  IPv6 address                             Physical address     Type\r\n"
+
+msgid "\r\n  Internetadresse       Physische Adresse     Typ\r\n"
+msgstr "\r\n  Internet address      Physical address     Type\r\n"
+
+msgid "dynamisch"
+msgstr "dynamic"
+
+msgid "(unvollständig)"
+msgstr "(incomplete)"
+
+msgid "wird gefragt"
+msgstr "being asked"
+
+msgid "Keine ARP-Einträge gefunden.\r\n"
+msgstr "No ARP entries found.\r\n"
+
+msgid "\r\nDazu "
+msgstr "\r\nAlso "
+
+msgid " IPv4-Nachbar(n) - anzeigen mit ARP -a\r\n"
+msgstr " IPv4 neighbor(s) - show with ARP -a\r\n"
+
+msgid " IPv6-Nachbar(n) - anzeigen mit ARP -a -6\r\n"
+msgstr " IPv6 neighbor(s) - show with ARP -a -6\r\n"

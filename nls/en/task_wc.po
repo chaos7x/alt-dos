@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_wc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zählt Zeilen, Wörter und Bytes (nach dem Vorbild von GNU wc).\r\n"
+"\r\n"
+"WC [-l] [-w] [-c] [-m] [-L] [Datei...]\r\n"
+"\r\n"
+"  -l Zeilen  -w Wörter  -c Bytes  -m Zeichen  -L längste Zeile\r\n"
+msgstr ""
+"Counts lines, words and bytes (modelled on GNU wc).\r\n"
+"\r\n"
+"WC [-l] [-w] [-c] [-m] [-L] [file...]\r\n"
+"\r\n"
+"  -l lines  -w words  -c bytes  -m characters  -L longest line\r\n"
+
+msgid "WC: unbekannter Schalter - "
+msgstr "WC: unknown switch - "
+
+msgid "WC: Datei nicht gefunden - "
+msgstr "WC: file not found - "
+
+msgid "insgesamt"
+msgstr "total"

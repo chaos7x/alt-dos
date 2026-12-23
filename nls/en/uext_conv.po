@@ -1,5 +1,133 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/uext_conv.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Lesefehler in der FAT."
+msgstr "Read error in FAT."
+
+msgid "Zu wenig freier Platz für die ext-Verwaltungsdaten."
+msgstr "Too little free space for the ext system data."
+
+msgid "Zu viele Cluster müßten umziehen."
+msgstr "Too many clusters need moving"
+
+msgid "Fehler beim Umziehen eines Clusters."
+msgstr "Error moving a cluster."
+
+msgid "Verzeichniskette beschädigt - zuerst CHKDSK /F."
+msgstr "Directory chain damaged - run CHKDSK /F first"
+
+msgid "Lesefehler in einem Verzeichnis."
+msgstr "Read error in a directory."
+
+msgid "EA DATA. SF ist zu groß - zuerst CONVERT /LFN:VFAT."
+msgstr "EA DATA. SF is too large - run CONVERT /LFN:VFAT."
+
+msgid "Zu wenig Arbeitsspeicher für EA DATA. SF."
+msgstr "Not enough memory for EA DATA. SF."
+
+msgid "EA DATA. SF beschädigt - zuerst CHKDSK /F."
+msgstr "EA DATA. SF damaged - run CHKDSK /F."
+
+msgid "Lesefehler in EA DATA. SF."
+msgstr "Read error in EA DATA. SF."
+
+msgid "Schreibfehler in der Inode-Tabelle."
+msgstr "Write error in the inode table."
+
+msgid "Zu viele Dateien für die Inode-Tabellen."
+msgstr "Too many files for the inode tables."
+
 msgid "Schreibfehler."
 msgstr "Write error."
+
+msgid "Verzeichnis zu groß."
+msgstr "Directory too large."
+
+msgid "Zu viele Verzeichnisse."
+msgstr "Too many directories."
+
+msgid "Datei kürzer als ihre Größe - zuerst CHKDSK /F."
+msgstr "File shorter than its size - run CHKDSK /F."
+
+msgid "Im Stamm gibt es schon lost+found - bitte umbenennen."
+msgstr "The root already has lost+found - please rename it."
+
+msgid "Verzeichnis ohne Cluster - zuerst CHKDSK /F."
+msgstr "Directory without cluster - run CHKDSK /F"
+
+msgid "Umwandeln nach ext2/ext3 geht nur für FAT-Partitionen auf Festplatten.\n"
+msgstr "Only FAT partitions on fixed disks can be converted to ext2/ext3.\n"
+
+msgid "Kein lesbarer FAT-Bootsektor.\n"
+msgstr "No readable FAT boot sector\n"
+
+msgid ""
+"Die Zuordnungseinheiten sind kleiner als 1 KB - ext2 braucht mindestens\n"
+"1 KB. Umwandeln geht hier nicht.\n"
+msgstr ""
+"The allocation units are smaller than 1 KB - ext2 needs at least\n"
+"1 KB. Cannot convert.\n"
+
+msgid "Das Laufwerk ist für ext2 mit dieser Blockgröße zu groß.\n"
+msgstr "The drive is too large for ext2 with this block size.\n"
+
+msgid "FAT wird gelesen ...\n"
+msgstr "Reading FAT ...\n"
+
+msgid "Das Laufwerk hat fehlerhafte Cluster - Umwandeln geht nicht."
+msgstr "The drive has bad clusters - cannot convert."
+
+msgid "Zu viele Dateien für ext2 auf diesem Laufwerk.\n"
+msgstr "Too many files for ext2 on this drive.\n"
+
+msgid "Verwaltungsdaten werden eingeteilt ...\n"
+msgstr "Laying out the system data ...\n"
+
+msgid "Die FAT ist zu groß für eine ext2-Gruppe - Umwandeln geht nicht.\n"
+msgstr "The FAT is too large for an ext2 group - cannot convert.\n"
+
+msgid "Kein Platz für die Verwaltungsdaten einer ext2-Gruppe.\n"
+msgstr "No room for the system data of an ext2 group.\n"
+
+msgid " Cluster umgezogen.\n"
+msgstr " clusters moved.\n"
+
+msgid "Dateien und Verzeichnisse werden übertragen ...\n"
+msgstr "Transferring files and directories ...\n"
+
+msgid "Superblock wird geschrieben ...\n"
+msgstr "Writing the superblock ...\n"
+
+msgid "Der Startcode ließ sich nicht schreiben - danach SYS ausführen.\n"
+msgstr "The boot code could not be written - run SYS afterwards.\n"
+
+msgid "Hinweis: Partitionstabelle konnte nicht angepasst werden.\n"
+msgstr "Note: partition table could not be adjusted.\n"
+
+msgid "Umgewandelt in "
+msgstr "Converted to "
+
+msgid "ext3: "
+msgstr "ext3: "
+
+msgid "ext2: "
+msgstr "ext2: "
+
+msgid " Dateien, "
+msgstr " files, "
+
+msgid " Verzeichnisse, Blöcke zu "
+msgstr " directories, blocks of "
+
+msgid " Byte.\n"
+msgstr " bytes\n"
+
+msgid ""
+"Der Anfang der Partition ist um wenige Sektoren gewandert - bitte neu\n"
+"starten, erst danach ist das Laufwerk als ext2/ext3 da.\n"
+msgstr ""
+"The start of the partition moved by a few sectors - please\n"
+"restart, only then the drive is there as ext2/ext3.\n"
+
+msgid "Das Laufwerk ist unverändert FAT.\n"
+msgstr "The drive is unchanged FAT.\n"

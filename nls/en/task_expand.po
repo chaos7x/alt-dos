@@ -4,5 +4,50 @@
 msgid "Datei nicht gefunden - "
 msgstr "File not found - "
 
+msgid "Quelle und Ziel sind gleich - "
+msgstr "Source and target equal - "
+
+msgid "Ziel kann nicht angelegt werden - "
+msgstr "Target cannot be created - "
+
+msgid "  entpackt\r\n"
+msgstr "  unpacked\r\n"
+
+msgid "  kopiert\r\n"
+msgstr "  copied\r\n"
+
+msgid "Schreibfehler (Datenträger voll?) - "
+msgstr "Write error (disk full?) - "
+
+msgid ""
+"Entpackt komprimierte Dateien von Microsoft-Disketten (*.EX_ usw.).\r\n"
+"\r\n"
+"EXPAND [Laufwerk:][Pfad]Datei [...] Ziel\r\n"
+"\r\n"
+"  Ziel  Datei oder Verzeichnis; bei einem Verzeichnis bekommen die\r\n"
+"        Dateien ihren ursprünglichen Namen zurück.\r\n"
+msgstr ""
+"Unpacks compressed files from Microsoft disks (*.EX_ etc.).\r\n"
+"\r\n"
+"EXPAND [drive:][path]file [...] target\r\n"
+"\r\n"
+"  target  File or directory; with a directory the files get\r\n"
+"        their original names back.\r\n"
+
+msgid "Name der komprimierten Datei: "
+msgstr "Name of the compressed file: "
+
+msgid "Name für die entpackte Datei: "
+msgstr "Name for the unpacked file: "
+
+msgid "Ziel fehlt: EXPAND Quelle Ziel\r\n"
+msgstr "No target: EXPAND source dest\r\n"
+
+msgid "Mehrere Quelldateien: das Ziel muss ein Verzeichnis sein.\r\n"
+msgstr "Several source files: the target must be a directory.\r\n"
+
 msgid "Datei nicht gefunden.\r\n"
 msgstr "File not found.\r\n"
+
+msgid " Datei(en) entpackt\r\n"
+msgstr " file(s) unpacked\r\n"

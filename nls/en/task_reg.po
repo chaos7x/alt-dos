@@ -1,8 +1,101 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_reg.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "FEHLER: "
+msgstr "ERROR: "
+
+msgid "Der Dienst REGSRV laesst sich nicht starten."
+msgstr "The service REGSRV cannot be started."
+
+msgid "Der angegebene Registrierungsschluessel bzw. -wert wurde nicht gefunden."
+msgstr "The specified registry key or value was not found."
+
+msgid "Zugriff verweigert (Schluessel hat Unterschluessel oder ist geschuetzt)."
+msgstr "Access denied (key has subkeys or is protected)."
+
+msgid "Ungueltiger Schluesselname (HKLM, HKCU, HKCR, HKU, HKCC vorn)."
+msgstr "Invalid key name (HKLM, HKCU, HKCR, HKU, HKCC first)."
+
+msgid "Zu wenig Speicher im Dienst."
+msgstr "Service out of memory."
+
+msgid "Ungueltiger Parameter."
+msgstr "Invalid parameter."
+
+msgid "(Standard)"
+msgstr "(default)"
+
 msgid " (J/N)? "
 msgstr " (Y/N)? "
 
+msgid "Unbekannter Typ (REG_SZ, REG_EXPAND_SZ, REG_MULTI_SZ, REG_DWORD, REG_QWORD, REG_BINARY, REG_NONE)."
+msgstr "Unknown type (REG_SZ, REG_EXPAND_SZ, REG_MULTI_SZ, REG_DWORD, REG_QWORD, REG_BINARY, REG_NONE)."
+
+msgid "Der Vorgang wurde erfolgreich beendet."
+msgstr "The operation completed successfully."
+
+msgid "Der Wert existiert schon. Ueberschreiben"
+msgstr "The value already exists. Overwrite"
+
+msgid "Der Standardwert existiert schon. Ueberschreiben"
+msgstr "The default value already exists. Overwrite"
+
 msgid "Abgebrochen."
 msgstr "Cancelled."
+
+msgid "Den Registrierungswert loeschen"
+msgstr "Delete the registry value"
+
+msgid "Alle Werte des Schluessels loeschen"
+msgstr "Delete all values of the key"
+
+msgid "Den Registrierungsschluessel mit allen Unterschluesseln loeschen"
+msgstr "Delete the registry key with all its subkeys"
+
+msgid ""
+"REG - Registrierungsdatenbank (Dienst REGSRV)\r\n"
+"\r\n"
+"  REG QUERY  Schlüssel [/v Name | /ve] [/s]\r\n"
+"  REG ADD    Schlüssel [/v Name | /ve] [/t Typ] [/s Trenner] [/d Daten] [/f]\r\n"
+"  REG DELETE Schlüssel [/v Name | /ve | /va] [/f]\r\n"
+"  REG IMPORT Datei.REG\r\n"
+"  REG EXPORT Schlüssel Datei.REG [/y]\r\n"
+"  REG FLUSH  alles sofort schreiben\r\n"
+"\r\n"
+"Schlüssel: HKLM, HKCU, HKCR, HKU, HKCC (auch ausgeschrieben) und Pfad,\r\n"
+"z. B. HKLM\\SYSTEM\\CurrentControlSet\\Services. Typen: REG_SZ, REG_EXPAND_SZ,\r\n"
+"REG_MULTI_SZ (Trenner \\0 oder /s), REG_DWORD, REG_QWORD, REG_BINARY, REG_NONE.\r\n"
+msgstr ""
+"REG - registry database (service REGSRV)\r\n"
+"\r\n"
+"  REG QUERY  key [/v name | /ve] [/s]\r\n"
+"  REG ADD    key [/v name | /ve] [/t type] [/s separator] [/d data] [/f]\r\n"
+"  REG DELETE key [/v name | /ve | /va] [/f]\r\n"
+"  REG IMPORT file.REG\r\n"
+"  REG EXPORT key file.REG [/y]\r\n"
+"  REG FLUSH  write everything at once\r\n"
+"\r\n"
+"Key: HKLM, HKCU, HKCR, HKU, HKCC (also written in full) and path,\r\n"
+"e.g. HKLM\\SYSTEM\\CurrentControlSet\\Services. Types: REG_SZ, REG_EXPAND_SZ,\r\n"
+"REG_MULTI_SZ (separator \\0 or /s), REG_DWORD, REG_QWORD, REG_BINARY, REG_NONE.\r\n"
+
+msgid "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+msgstr "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+
+msgid "Zu wenig Speicher."
+msgstr "Not enough RAM."
+
+msgid "DisableRegistryTools"
+msgstr "DisableRegistryTools"
+
+msgid "Die Bearbeitung der Registrierung wurde vom Administrator deaktiviert."
+msgstr "Registry editing has been disabled by the administrator."
+
+msgid "Dateiname fehlt."
+msgstr "No file name."
+
+msgid "Schlüssel fehlt."
+msgstr "Key missing."
+
+msgid "Die Datei existiert. Ueberschreiben"
+msgstr "The file exists. Overwrite"

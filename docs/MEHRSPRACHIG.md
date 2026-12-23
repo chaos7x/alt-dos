@@ -61,7 +61,8 @@ auch im Codesegment Texte stehen dürfen.
   `sizeof("...")`), sonst stimmt sie in der anderen Sprache nicht.
 - Hängt eine Taste am Text, die Taste auch als Text ablegen:
   `const char *dv = "DV"` (übersetzt `"FD"`) und mit `dv[0]` vergleichen.
-  Ja/Nein immer auf `J` **und** `Y` prüfen.
+  Ja/Nein immer auf `J` **und** `Y` prüfen. Beispiele: `bkey` in MSD, die
+  Menüs von EDIT (Alt+Buchstabe aus dem Titel, `alt_menu`).
 - Texte, die ein Programm wieder einliest oder in Dateien schreibt
   (INI-Schlüssel, Registrierung), nicht übersetzen.
 - Texte neben Makros (`"AT-DOS " ATDOS_VER "..."`) gehen: im .po steht
@@ -74,7 +75,7 @@ auch im Codesegment Texte stehen dürfen.
 | Stufe | Inhalt | Stand |
 |---|---|---|
 | 1 | Mechanik; CMD, DOS-Befehle, FDISK, FORMAT, CHKDSK für FAT | 23.12.2026, QEMU |
-| 2 | übrige Werkzeuge: CHKDSK für die anderen Dateisysteme, CONVERT, EDIT, FM, Packer, Netz | offen |
+| 2 | übrige Textprogramme: CHKDSK/CONVERT für die anderen Dateisysteme, EDIT, FM, LESS, MSD, Packer, Textwerkzeuge, Netz, SSH, Domäne, SETUP | 23.12.2026, QEMU |
 | 3 | Programme der Oberfläche (FX), Sprachwahl in SETUP und Systemsteuerung | offen |
 | 4 | GUI.EXE (NE-Format: Dialoge, MessageBox-Knöpfe, Systemmenü) | offen |
 | 5 | Kernel (Startmeldungen, Statuszeile, Panik), Treiber, CONFIG.SYS-Texte | offen |
@@ -85,7 +86,11 @@ DOS sie, nicht der Kernel (Stub könnte es später nachholen).
 
 Geprüft in QEMU: Start mit `LANG=EN`, CMD, DIR, DATE, MEM, COPY, XCOPY,
 CHOICE, CHKDSK, FDISK /STATUS, KEYB, MODE; Umschalten mit `SET LANG=`
-in der laufenden Sitzung; ohne `LANG` alles wie bisher.
+in der laufenden Sitzung; ohne `LANG` alles wie bisher. Stufe 2: EDIT mit
+Menüs und Speichern-Frage, FM (Hilfe, Löschen), MSD, LESS, HEXEDIT,
+TASKMAN, ZIP/UNZIP/7ZA/TAR/GZIP/LHA, AT, PRINT, NET, REG, CONVERT,
+UNDELETE, DEFRAG, PS, FREE, DF; EDIT, MSD, FM und NET auch deutsch. Von
+den Netz- und Domänenprogrammen nur die Meldungen ohne Netz.
 
 ## Setup-Disketten
 

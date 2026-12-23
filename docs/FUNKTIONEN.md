@@ -895,7 +895,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - Programme in Englisch (6.7, 23.12.2026): `SET LANG=EN` in der
   CONFIG.SYS oder an der Eingabeaufforderung; ohne die Zeile deutsch. Der
   Kernel setzt die Texte beim Laden ein, das kostet keinen Speicher.
-  Bisher übersetzt: CMD, die DOS-Befehle, FDISK, FORMAT, CHKDSK –
+  Bisher übersetzt: alle Textprogramme von CMD bis SETUP, die Oberfläche
+  folgt –
   `docs/MEHRSPRACHIG.md`
 - Schnellere Videos (6.7, 22.12.2026): Bilder gehen ohne Umweg in den
   Grafikspeicher, Matrox, ET4000/W32 und Cirrus verdoppeln beim

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_seq.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Gibt eine Zahlenfolge aus.\r\n"
+"\r\n"
+"SEQ [-w] [-s Trenner] [Anfang [Schritt]] Ende\r\n"
+"\r\n"
+"  -w  mit führenden Nullen auf gleiche Breite\r\n"
+"  -s  Trenner statt Zeilenende\r\n"
+msgstr ""
+"Prints a sequence of numbers.\r\n"
+"\r\n"
+"SEQ [-w] [-s separator] [first [step]] last\r\n"
+"\r\n"
+"  -w  equal width with leading zeros\r\n"
+"  -s  separator instead of line end\r\n"
+
+msgid "seq: keine ganze Zahl: "
+msgstr "seq: not an integer: "
+
+msgid "seq: Operand fehlt (SEQ /? zeigt die Bedienung)\r\n"
+msgstr "seq: missing operand (SEQ /? shows the usage)\r\n"

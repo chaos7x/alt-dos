@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_klangrec.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Bit, stereo"
+msgstr " bit, stereo"
+
+msgid " Bit, mono"
+msgstr " bit, mono"
+
+msgid "Speichern unter"
+msgstr "Save as"
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid "Speichern &unter..."
+msgstr "Save &as..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Hilfe"
+msgstr "&Help"

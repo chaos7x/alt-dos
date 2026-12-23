@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_taskmgr.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Status"
+msgstr "State"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Speicher"
+msgstr "Memory"
+
+msgid "DOS-Box"
+msgstr "DOS box"
+
+msgid "Speicher: "
+msgstr "Memory: "
+
+msgid "Auslagerungsdatei: keine"
+msgstr "Swap file: none"
+
+msgid "   DOS-Boxen: "
+msgstr "   DOS boxes: "
+
+msgid "Laufzeit: "
+msgstr "Uptime: "
+
+msgid " Std. "
+msgstr " hrs "
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+msgstr "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+
+msgid "DisableTaskMgr"
+msgstr "DisableTaskMgr"
+
+msgid "Der Task-Manager wurde vom Administrator deaktiviert."
+msgstr "The Task Manager was disabled by the administrator."

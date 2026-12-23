@@ -360,7 +360,7 @@ quit:
             k = KbdCharIn() & 0xFF;
             if (k == 27)
                 continue;
-            if (up((char)k) == 'J' && !save())
+            if ((up((char)k) == 'J' || up((char)k) == 'Y') && !save())
                 continue;
         }
         break;

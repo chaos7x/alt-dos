@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sntp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "sntp: "
+msgstr "sntp: "
+
+msgid "HKLM\\Software\\Policies\\Microsoft\\W32Time\\Parameters"
+msgstr "HKLM\\Software\\Policies\\Microsoft\\W32Time\\Parameters"
+
+msgid "Type"
+msgstr "Type"
+
+msgid "NoSync"
+msgstr "NoSync"
+
+msgid "Zeitabgleich per Gruppenrichtlinie abgeschaltet (Type=NoSync).\r\n"
+msgstr "Time sync disabled by group policy (Type=NoSync).\r\n"
+
+msgid "NtpServer"
+msgstr "NtpServer"
+
+msgid "SNTP [Server] [/N] [/Q] [/W:s] [-4|-6]   (Zeitzone: SET TZ=CET-1CEST,M3.5.0,M10.5.0/3)\r\n"
+msgstr "SNTP [server] [/N] [/Q] [/W:s] [-4|-6]   (Timezone: SET TZ=CET-1CEST,M3.5.0,M10.5.0/3)\r\n"
+
+msgid "pool.ntp.org"
+msgstr "pool.ntp.org"
+
+msgid "Server nicht gefunden (Name oder Netz)."
+msgstr "Server not found (name or net)."
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Kein Socket frei."
+msgstr "No socket free."
+
+msgid "Senden fehlgeschlagen."
+msgstr "Sending failed."
+
+msgid "Keine Antwort vom Zeitserver."
+msgstr "No answer from time server."
+
+msgid "Der Server hat keine gültige Zeit (nicht synchronisiert)."
+msgstr "The server has no valid time (not synchronized)."
+
+msgid "Unsinnige Zeit vom Server."
+msgstr "Bad time from server."
+
+msgid "Zeit von "
+msgstr "Time of "
+
+msgid ", Stratum "
+msgstr ", stratum "
+
+msgid "\r\n  Abweichung der Uhr: "
+msgstr "\r\n  Clock offset: "
+
+msgid " s (Uhr hat 2-s-Schritte), Laufzeit "
+msgstr " s (clock has 2 s steps), run time "
+
+msgid "Die Uhr läßt sich nicht stellen."
+msgstr "The clock cannot be set."
+
+msgid "  Uhr gestellt.\r\n"
+msgstr "  Clock set.\r\n"

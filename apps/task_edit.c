@@ -433,10 +433,19 @@ static const struct item m_help[] = {
     { "&Tastenbelegung", "F1", C_KEYS }, { "&Info...", "", C_ABOUT },
     { 0, 0, -1 } };
 
-struct menu { const char *title; int col; unsigned char altsc; const struct item *it; };
+struct menu { const char *title; int col; const struct item *it; };
 static const struct menu menus[4] = {
-    { "&Datei", 1, 0x20, m_file }, { "&Bearbeiten", 9, 0x30, m_edit },
-    { "&Suchen", 22, 0x1F, m_search }, { "&Hilfe", 72, 0x23, m_help } };
+    { "&Datei", 1, m_file }, { "&Bearbeiten", 9, m_edit },
+    { "&Suchen", 22, m_search }, { "&Hilfe", 72, m_help } };
+
+/* Alt+Buchstabe des Menues m? Buchstabe aus dem Titel (Sprache, LANG=);
+ * Y und Z liegen je nach Belegung anders und kommen nicht vor */
+static int alt_menu(int m, unsigned sc)
+{
+    static const char keys[] = "QWERTZUIOP\0\0\0\0ASDFGHJKL\0\0\0\0\0YXCVBNM";
+    return sc >= 0x10 && sc < 0x10 + sizeof(keys) - 1 && keys[sc - 0x10] &&
+           keys[sc - 0x10] == hot_char(menus[m].title);
+}
 
 static void draw_bar(int active)
 {
@@ -590,7 +599,7 @@ static int menu_run(int m, int open)
                 continue;
             }
             for (i = 0; i < 4; i++)     /* Alt+Buchstabe: anderes Menue  */
-                if (sc == menus[i].altsc) {
+                if (alt_menu(i, sc)) {
                     m = i;
                     sel = 0;
                     open = 1;
@@ -1961,7 +1970,7 @@ static void key(unsigned k)
     if KEY_EXT(c, sc) {
         st = KbdShift();
         for (i = 0; i < 4; i++)
-            if (c == 0 && sc == menus[i].altsc) {
+            if (c == 0 && alt_menu((int)i, sc)) {
                 command(menu_run((int)i, 1));
                 return;
             }

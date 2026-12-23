@@ -1,5 +1,85 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_devload.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ", Port "
+msgstr ", port "
+
+msgid "Treiber        Art      Geräte  Laufwerke\r\n"
+msgstr "Driver         Type     Units   Drives\r\n"
+
+msgid "Treiber  "
+msgstr "Driver  "
+
+msgid ""
+"Lädt einen Gerätetreiber oder ein Dateisystem zur Laufzeit.\r\n"
+"\r\n"
+"DEVLOAD Treiber [Argumente]\r\n"
+"DEVLOAD /U Name\r\n"
+"DEVLOAD /L\r\n"
+"\r\n"
+"  Treiber  .SYS (wie DEVICE=) oder .IFS (wie IFS=); ohne Pfad\r\n"
+"           im aktuellen Verzeichnis, dann in \\DOS\\SYSTEM und \\DOS\r\n"
+"  /U       entlädt einen Treiber (z. B. /U NCR8XX), wenn auf seinen\r\n"
+"           Laufwerken nichts offen ist\r\n"
+"  /L       geladene Treiber und ihre Laufwerke\r\n"
+msgstr ""
+"Loads a device driver or a file system at run time.\r\n"
+"\r\n"
+"DEVLOAD driver [arguments]\r\n"
+"DEVLOAD /U name\r\n"
+"DEVLOAD /L\r\n"
+"\r\n"
+"  driver   .SYS (like DEVICE=) or .IFS (like IFS=); without path\r\n"
+"           in the current directory, then \\DOS\\SYSTEM and \\DOS\r\n"
+"  /U       unloads a driver (e.g. /U NCR8XX) if nothing is open\r\n"
+"           on its drives\r\n"
+"  /L       loaded drivers and their drives\r\n"
+
+msgid "Aufruf: DEVLOAD /U Name\r\n"
+msgstr "Usage: DEVLOAD /U name\r\n"
+
+msgid " entladen.\r\n"
+msgstr " unloaded.\r\n"
+
+msgid ""
+": auf seinen Laufwerken ist noch etwas offen (Dateien,\r\n"
+"  aktuelles Laufwerk eines Programms, SUBST/JOIN), der Ton läuft oder\r\n"
+"  TCPIP.SYS benutzt die Netzwerkkarte (erst DEVLOAD /U TCPIP)\r\n"
+msgstr ""
+": something is still open on its drives (files,\r\n"
+"  current drive of a program, SUBST/JOIN), sound is playing, or\r\n"
+"  TCPIP.SYS uses the network card (first DEVLOAD /U TCPIP)\r\n"
+
+msgid ": trägt das Startlaufwerk, bleibt geladen\r\n"
+msgstr ": holds the startup drive, stays loaded\r\n"
+
+msgid ""
+": kann gerade nicht entladen werden (der Treiber lehnt ab oder\r\n"
+"  kennt es nicht; TCPIP: Verbindungen noch offen, gleich nochmal)\r\n"
+msgstr ""
+": cannot be unloaded right now (the driver refuses or does not\r\n"
+"  support it; TCPIP: connections still open, try again)\r\n"
+
+msgid ": ist nicht geladen\r\n"
+msgstr ": is not loaded\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid "Laufwerke:"
+msgstr "Drives:"
+
+msgid ": ist schon geladen\r\n"
+msgstr ": already loaded\r\n"
+
+msgid ": kein Treiberplatz mehr frei\r\n"
+msgstr ": no driver slot left\r\n"
+
+msgid ": es wird gerade ein anderer Treiber geladen\r\n"
+msgstr ": another driver is being loaded\r\n"
+
+msgid ": nicht geladen\r\n"
+msgstr ": not loaded\r\n"
+
+msgid ": konnte nicht geladen werden\r\n"
+msgstr ": could not be loaded\r\n"

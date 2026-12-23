@@ -293,7 +293,7 @@ static void interactive(void)
             fill(rows - 2, 0x17);
             put_at(rows - 2, 2, q, 0x1F);
             k = KbdCharIn() & 0xFF;
-            if (up((char)k) != 'J')
+            if (up((char)k) != 'J' && up((char)k) != 'Y')
                 continue;
             r = kill_tree(sel);
             msg = r ? "Beenden fehlgeschlagen." : "Beendet.";

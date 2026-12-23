@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_notepad.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Speichern unter"
+msgstr "Save as"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Suchen nach:"
+msgstr "Search for:"
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid "Speichern &unter..."
+msgstr "Save &as..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Suchen..."
+msgstr "&Find..."
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Hilfe"
+msgstr "&Help"

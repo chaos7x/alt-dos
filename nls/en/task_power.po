@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_power.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "POWER: Kernel ohne Energieverwaltung (vor 6.6).\r\n"
+msgstr "POWER: kernel has no power management (< 6.6)\r\n"
+
+msgid "ausgeschaltet (APM=OFF in CONFIG.SYS)"
+msgstr "turned off (APM=OFF in CONFIG.SYS)"
+
+msgid "kein APM-BIOS gefunden"
+msgstr "no APM BIOS found"
+
+msgid ", verbunden"
+msgstr ", connected"
+
+msgid ", nicht verbunden"
+msgstr ", not connected"
+
+msgid "Stromversorgung: "
+msgstr "Power supply: "
+
+msgid "Akku"
+msgstr "Akku"
+
+msgid "Netz"
+msgstr "Line"
+
+msgid "Reserve"
+msgstr "Backup"
+
+msgid "unbekannt"
+msgstr "unknown"
+
+msgid "Akku:            "
+msgstr "Batt:            "
+
+msgid "gut"
+msgstr "OK"
+
+msgid "schwach"
+msgstr "low"
+
+msgid "kritisch"
+msgstr "critical"
+
+msgid "lädt"
+msgstr "chg."
+
+msgid ", noch "
+msgstr ", left "
+
+msgid "BIOS-Anforderungen: "
+msgstr "BIOS requests: "
+
+msgid "werden befolgt"
+msgstr "are followed"
+
+msgid "werden abgewiesen"
+msgstr "are rejected"
+
+msgid " (eine wartet)"
+msgstr " (one waiting)"
+
+msgid "Schlafphasen:    "
+msgstr "Sleeps:    "
+
+msgid ", zuletzt "
+msgstr ", last "
+
+msgid "Letztes BIOS-Ereignis: "
+msgstr "Last BIOS event: "
+
+msgid "Ohne Wiederaufnahme: "
+msgstr "Without resume: "
+
+msgid "Bereitschaft ...\r\n"
+msgstr "Standby ...\r\n"
+
+msgid "Schlaf ...\r\n"
+msgstr "Sleep ...\r\n"
+
+msgid "Wieder wach.\r\n"
+msgstr "Awake again.\r\n"
+
+msgid "POWER: kein APM-BIOS (oder APM=OFF).\r\n"
+msgstr "POWER: no APM BIOS (or APM=OFF).\r\n"
+
+msgid "POWER: das BIOS hat abgelehnt.\r\n"
+msgstr "POWER: the BIOS has refused.\r\n"
+
+msgid "POWER: Energieverwaltung gerade beschäftigt.\r\n"
+msgstr "POWER: power management is busy right now.\r\n"
+
+msgid "POWER: Fehler.\r\n"
+msgstr "POWER: Error.\r\n"
+
+msgid ""
+"Energieverwaltung über APM.\r\n"
+"\r\n"
+"POWER [STANDBY | SUSPEND | EVENTS ON|OFF]\r\n"
+"\r\n"
+"  (ohne)       Zustand: APM, Netz/Akku, Schlafphasen\r\n"
+"  STANDBY      Bereitschaft\r\n"
+"  SUSPEND      Schlaf; weiter nach dem Aufwachen (Taste,\r\n"
+"               Netzschalter - je nach BIOS)\r\n"
+"  EVENTS ON    Anforderungen des BIOS befolgen (Vorgabe)\r\n"
+"  EVENTS OFF   ... abweisen\r\n"
+msgstr ""
+"Power management by APM.\r\n"
+"\r\n"
+"POWER [STANDBY | SUSPEND | EVENTS ON|OFF]\r\n"
+"\r\n"
+"  (none)       State: APM, line/battery, sleeps\r\n"
+"  STANDBY      Standby\r\n"
+"  SUSPEND      Sleep; continues after waking up (key,\r\n"
+"               power switch - depends on BIOS)\r\n"
+"  EVENTS ON    follow the requests of the BIOS (default)\r\n"
+"  EVENTS OFF   ... reject\r\n"
+
+msgid "POWER: EVENTS ON oder EVENTS OFF\r\n"
+msgstr "POWER: EVENTS ON or EVENTS OFF\r\n"
+
+msgid "POWER: unbekannter Befehl (POWER /? zeigt die Hilfe)\r\n"
+msgstr "POWER: unknown command (POWER /? shows the help)\r\n"

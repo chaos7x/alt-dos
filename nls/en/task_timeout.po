@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_timeout.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Wartet die angegebene Zeit oder bis zu einem Tastendruck.\r\n"
+"\r\n"
+"TIMEOUT /T Sekunden [/NOBREAK]\r\n"
+"\r\n"
+"  /T        Sekunden (-1 = auf eine Taste warten), bis 99999\r\n"
+"  /NOBREAK  Tasten nicht beachten (nur Strg+C)\r\n"
+msgstr ""
+"Waits for the given time or until a key is pressed.\r\n"
+"\r\n"
+"TIMEOUT /T seconds [/NOBREAK]\r\n"
+"\r\n"
+"  /T        seconds (-1 = wait for a key), up to 99999\r\n"
+"  /NOBREAK  ignore keys (Ctrl+C only)\r\n"
+
+msgid "FEHLER: Ungültige Syntax. TIMEOUT /? zeigt die Bedienung.\r\n"
+msgstr "ERROR: Invalid syntax. TIMEOUT /? shows the usage.\r\n"
+
+msgid "Drücken Sie eine beliebige Taste . . ."
+msgstr "Press any key to continue . . ."
+
+msgid "\rWartezeit: "
+msgstr "\rWaiting: "
+
+msgid " Sekunden, Strg+C zum Beenden . . . "
+msgstr " seconds, Ctrl+C to quit . . . "
+
+msgid " Sekunden, weiter mit beliebiger Taste . . . "
+msgstr " seconds, press a key to continue . . . "

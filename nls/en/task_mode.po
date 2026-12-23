@@ -32,6 +32,9 @@ msgstr "Retry="
 msgid "P (endlos)"
 msgstr "P (always)"
 
+msgid "KEINE"
+msgstr "NONE"
+
 msgid "\r\nDrucker: "
 msgstr "\r\nPrinter: "
 
@@ -42,7 +45,7 @@ msgid "kein Papier"
 msgstr "no paper"
 
 msgid "belegt"
-msgstr "busy"
+msgstr "used"
 
 msgid "bereit"
 msgstr "ready"

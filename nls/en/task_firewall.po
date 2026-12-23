@@ -1,5 +1,261 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_firewall.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "HKLM\\Software\\Policies\\Microsoft\\WindowsFirewall"
+msgstr "HKLM\\Software\\Policies\\Microsoft\\WindowsFirewall"
+
+msgid "Gruppenrichtlinie, Regel "
+msgstr "Group policy, rule "
+
+msgid "Zeile "
+msgstr "line "
+
+msgid "Kein Netz: TCPIP.SYS ist nicht geladen.\r\n"
+msgstr "No network: TCPIP.SYS is not loaded.\r\n"
+
+msgid "ALLOW|DENY [IN|OUT] Programm Protokoll [Port[-Port]] [FROM|TO Netz/n | LOCAL | ANY]"
+msgstr "ALLOW|DENY [IN|OUT] program protocol [port[-port]] [FROM|TO net/n | LOCAL | ANY]"
+
+msgid "Protokoll: TCP, UDP, ICMP oder ANY"
+msgstr "Protocol: TCP, UDP, ICMP or ANY"
+
+msgid "Ungültiger Port (1-65535 oder von-bis)"
+msgstr "Invalid port (1-65535 or from-to)"
+
+msgid "Port fehlt (eingehend erlauben nur mit Port, alle: 1-65535)"
+msgstr "Port missing (inbound allow needs a port, all: 1-65535)"
+
+msgid "Ungültiges Netz (a.b.c.d/n, LOCAL oder ANY)"
+msgstr "Invalid net (a.b.c.d/n, LOCAL or ANY)"
+
+msgid "Ungültige Präfixlänge"
+msgstr "Invalid prefix length"
+
+msgid "Unerwartet am Ende der Regel"
+msgstr "Unexpected at end of rule"
+
+msgid "Kein Platz für weitere Regeln"
+msgstr "No room for more rules"
+
+msgid "\\DomainProfile"
+msgstr "\\DomainProfile"
+
+msgid "EnableFirewall"
+msgstr "EnableFirewall"
+
+msgid "DefaultOutboundAction"
+msgstr "DefaultOutboundAction"
+
+msgid "AllowLocalPolicyMerge"
+msgstr "AllowLocalPolicyMerge"
+
+msgid "\\DomainProfile\\Logging"
+msgstr "\\DomainProfile\\Logging"
+
+msgid "LogDroppedPackets"
+msgstr "LogDroppedPackets"
+
+msgid "Action"
+msgstr "Action"
+
+msgid "Active"
+msgstr "Active"
+
+msgid "Protocol"
+msgstr "Protocol"
+
+msgid "LPort"
+msgstr "LPort"
+
+msgid "RPort"
+msgstr "RPort"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Desc"
+msgstr "Desc"
+
+msgid "Profile"
+msgstr "Profile"
+
+msgid "EmbedCtxt"
+msgstr "EmbedCtxt"
+
+msgid "Edge"
+msgstr "Edge"
+
+msgid "Defer"
+msgstr "Defer"
+
+msgid "Feld nicht unterstützt - übersprungen"
+msgstr "Field not supported - skipped"
+
+msgid "Programmname länger als 8.3 - übersprungen"
+msgstr "Program name longer than 8.3 - skipped"
+
+msgid "Port der Gegenseite bzw. eigener Port nicht unterstützt - übersprungen"
+msgstr "Port of the other side or own port not supported - skipped"
+
+msgid "LocalSubnet"
+msgstr "LocalSubnet"
+
+msgid "Adressbereiche und -listen nicht unterstützt - übersprungen"
+msgstr "Address ranges and lists not supported - skipped"
+
+msgid "Ungültige Netzmaske - übersprungen"
+msgstr "Invalid net mask - skipped"
+
+msgid "\\FirewallRules"
+msgstr "\\FirewallRules"
+
+msgid "Von der Gruppenrichtlinie festgelegt"
+msgstr "Set by the group policy"
+
+msgid "LOG ON oder LOG OFF"
+msgstr "LOG ON or LOG OFF"
+
+msgid "TCPIP.SYS kennt keine Regeln für ausgehend (zu alt)"
+msgstr "TCPIP.SYS knows no outbound rules (too old)"
+
+msgid "POLICY OUT ALLOW oder POLICY OUT DENY"
+msgstr "POLICY OUT ALLOW or POLICY OUT DENY"
+
+msgid "Regel aus der Gruppenrichtlinie"
+msgstr "Rule from the group policy"
+
+msgid "Keine solche Regel"
+msgstr "No such rule"
+
+msgid "Unbekannter Befehl (ON, OFF, LOG, ALLOW, DENY, POLICY, DELETE, CLEAR, SAVE, /LOAD)"
+msgstr "Unknown command (ON, OFF, LOG, ALLOW, DENY, POLICY, DELETE, CLEAR, SAVE, /LOAD)"
+
 msgid " nicht gefunden.\r\n"
 msgstr " not found.\r\n"
+
+msgid " lässt sich nicht schreiben.\r\n"
+msgstr " cannot be written.\r\n"
+
+msgid "LOG OFF\r\n"
+msgstr "LOG OFF\r\n"
+
+msgid "POLICY OUT DENY\r\n"
+msgstr "POLICY OUT DENY\r\n"
+
+msgid "Firewall-Einstellung gesichert in "
+msgstr "Firewall settings saved in "
+
+msgid "Firewall: "
+msgstr "Firewall: "
+
+msgid " (Abgewiesenes ins DMESG)\r\n"
+msgstr " (rejected to DMESG)\r\n"
+
+msgid "Abgewiesen: "
+msgstr "Rejected: "
+
+msgid ", per Regel erlaubt: "
+msgstr ", allowed by rule: "
+
+msgid ""
+"\r\n"
+"\r\n"
+"Eingehend ist alles offen (FIREWALL ON schaltet sie wieder ein).\r\n"
+msgstr ""
+"\r\n"
+"\r\n"
+"Inbound everything is open (FIREWALL ON turns it on again).\r\n"
+
+msgid ""
+"\r\n"
+"\r\n"
+"Eingehend ohne Regel: nur Antworten auf eigene Anfragen und PING aus\r\n"
+"dem eigenen Netz. Ausgehend ohne Regel: "
+msgstr ""
+"\r\n"
+"\r\n"
+"Inbound without rule: only answers to own requests and PING from\r\n"
+"the own net. Outbound without rule: "
+
+msgid "GESPERRT (POLICY OUT DENY)\r\n"
+msgstr "BLOCKED (POLICY OUT DENY)\r\n"
+
+msgid "frei\r\n"
+msgstr "open\r\n"
+
+msgid "Einstellungen teils aus der Gruppenrichtlinie.\r\n"
+msgstr "Settings partly from the group policy.\r\n"
+
+msgid "Gruppenrichtlinie: nur ihre Regeln (keine eigenen).\r\n"
+msgstr "Group policy: only its rules (no own ones).\r\n"
+
+msgid "Keine Regeln (FIREWALL ALLOW|DENY ...).\r\n"
+msgstr "No rules (FIREWALL ALLOW|DENY ...).\r\n"
+
+msgid ""
+"Regeln (je Richtung gilt die erste passende):\r\n"
+"\r\n"
+"  Nr  Akt.  Ri   Programm      Proto  Ports        Netz                 Treffer\r\n"
+msgstr ""
+"Rules (per direction the first match counts):\r\n"
+"\r\n"
+"  No  Act.  Di   Program       Proto  Ports        Net                  Hits\r\n"
+
+msgid "aus  "
+msgstr "off  "
+
+msgid "ein  "
+msgstr "on  "
+
+msgid "alle"
+msgstr "all"
+
+msgid "eigenes Netz"
+msgstr "own net"
+
+msgid "\r\nG = aus der Gruppenrichtlinie (GPUPDATE, nicht änderbar).\r\n"
+msgstr "\r\nG = from the group policy (GPUPDATE, not changeable).\r\n"
+
+msgid ""
+"Zeigt und stellt die Firewall von TCPIP.SYS ein.\r\n"
+"\r\n"
+"FIREWALL [ON | OFF | LOG ON|OFF | CLEAR | DELETE n]\r\n"
+"FIREWALL ALLOW|DENY [IN] Programm Protokoll [Port[-Port]] [FROM Netz/n|LOCAL|ANY]\r\n"
+"FIREWALL ALLOW|DENY OUT Programm Protokoll [Port[-Port]] [TO Netz/n|LOCAL|ANY]\r\n"
+"FIREWALL POLICY OUT ALLOW|DENY\r\n"
+"FIREWALL SAVE [Datei]\r\n"
+"FIREWALL /LOAD [Datei] [/Q]\r\n"
+"\r\n"
+"  Programm  z. B. FTPD.EXE, * = jedes\r\n"
+"  Protokoll TCP, UDP, ICMP oder ANY\r\n"
+"  OUT       ausgehend: Zielport und Ziel (TO)\r\n"
+"  POLICY    ausgehend ohne passende Regel (ab Werk ALLOW)\r\n"
+"  SAVE      laufende Regeln in die Datei, Kommentare bleiben\r\n"
+"  /LOAD     Regeln neu aus der Datei (Vorgabe \\DOS\\SYSTEM\\FIREWALL.INI)\r\n"
+"  /Q        still, auch ohne Netz\r\n"
+"\r\n"
+"Je Richtung gilt die erste passende Regel. Ohne Regel ist eingehend\r\n"
+"alles zu ausser Antworten auf eigene Anfragen.\r\n"
+msgstr ""
+"Shows and sets the firewall of TCPIP.SYS.\r\n"
+"\r\n"
+"FIREWALL [ON | OFF | LOG ON|OFF | CLEAR | DELETE n]\r\n"
+"FIREWALL ALLOW|DENY [IN] program protocol [port[-port]] [FROM net/n|LOCAL|ANY]\r\n"
+"FIREWALL ALLOW|DENY OUT program protocol [port[-port]] [TO net/n|LOCAL|ANY]\r\n"
+"FIREWALL POLICY OUT ALLOW|DENY\r\n"
+"FIREWALL SAVE [file]\r\n"
+"FIREWALL /LOAD [file] [/Q]\r\n"
+"\r\n"
+"  program   e.g. FTPD.EXE, * = any\r\n"
+"  protocol  TCP, UDP, ICMP or ANY\r\n"
+"  OUT       outbound: target port and target (TO)\r\n"
+"  POLICY    outbound without a matching rule (default ALLOW)\r\n"
+"  SAVE      current rules to the file, comments are kept\r\n"
+"  /LOAD     rules anew from the file (default \\DOS\\SYSTEM\\FIREWALL.INI)\r\n"
+"  /Q        quiet, also without network\r\n"
+"\r\n"
+"Per direction the first match counts. Without a rule everything\r\n"
+"inbound is closed except answers to own requests.\r\n"
+
+msgid "Firewall-Regeln geladen.\r\n"
+msgstr "Firewall rules loaded.\r\n"

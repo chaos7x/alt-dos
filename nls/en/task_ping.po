@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ping.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Sendet ICMP-Echo-Anforderungen an einen Rechner.\r\n"
+"\r\n"
+"PING [-t] [-n Anzahl] [-l Größe] [-w Zeit] [-i TTL] [-4|-6] Ziel\r\n"
+"\r\n"
+"  -t      bis Strg+C senden\r\n"
+"  -n      Anzahl der Anforderungen (Vorgabe 4)\r\n"
+"  -l      Datenmenge in Byte (Vorgabe 32, höchstens 1472)\r\n"
+"  -w      Frist je Antwort in ms (Vorgabe 4000)\r\n"
+"  -i      Time To Live\r\n"
+msgstr ""
+"Sends ICMP echo requests to a computer.\r\n"
+"\r\n"
+"PING [-t] [-n count] [-l size] [-w time] [-i TTL] [-4|-6] target\r\n"
+"\r\n"
+"  -t      send until Ctrl+C\r\n"
+"  -n      number of requests (default 4)\r\n"
+"  -l      data size in bytes (default 32, at most 1472)\r\n"
+"  -w      timeout per reply in ms (default 4000)\r\n"
+"  -i      time to live\r\n"
+
+msgid "Wert für die Option fehlt.\r\n"
+msgstr "Option needs a value.\r\n"
+
+msgid "Ungültige Option.\r\n"
+msgstr "Bad option.\r\n"
+
+msgid "Die Größe darf höchstens 1472 Byte sein.\r\n"
+msgstr "The size may be at most 1472 bytes.\r\n"
+
+msgid "Kein Netz: TCPIP.SYS oder Netzwerkkarte fehlt, oder kein DNS-Server.\r\n"
+msgstr "No network: TCPIP.SYS or network card missing, or no DNS server.\r\n"
+
+msgid "Ping-Anforderung konnte Host \""
+msgstr "Ping request: could not find \""
+
+msgid "\" nicht finden. Überprüfen Sie den Namen, und versuchen Sie es erneut.\r\n"
+msgstr "\". Please check the name and try again.\r\n"
+
+msgid "\r\nPing wird ausgeführt für "
+msgstr "\r\nPinging "
+
+msgid " mit "
+msgstr " by "
+
+msgid " Bytes Daten:\r\n"
+msgstr " data bytes:\r\n"
+
+msgid "Kein Netz: TCPIP.SYS oder Netzwerkkarte fehlt, oder keine Adresse.\r\n"
+msgstr "No network: TCPIP.SYS or network card missing, or no address.\r\n"
+
+msgid "Zeitüberschreitung der Anforderung.\r\n"
+msgstr "Request timed out.\r\n"
+
+msgid "Von der Firewall gesperrt (FIREWALL).\r\n"
+msgstr "Blocked by the firewall (FIREWALL).\r\n"
+
+msgid "Fehler beim Senden.\r\n"
+msgstr "Error on sending.\r\n"
+
+msgid "Antwort von "
+msgstr "Reply from "
+
+msgid ": TTL beim Übertragen abgelaufen.\r\n"
+msgstr ": TTL expired in transit.\r\n"
+
+msgid ": Zielhost nicht erreichbar.\r\n"
+msgstr ": Host unreachable.\r\n"
+
+msgid ": Zielport nicht erreichbar.\r\n"
+msgstr ": Port unreachable.\r\n"
+
+msgid ": Zielnetz nicht erreichbar.\r\n"
+msgstr ": Net unreachable.\r\n"
+
+msgid ": Bytes="
+msgstr ": bytes="
+
+msgid " Zeit<10ms"
+msgstr " time<10ms"
+
+msgid " Zeit="
+msgstr " time="
+
+msgid "\r\nPing-Statistik für "
+msgstr "\r\nPing stats. for "
+
+msgid ":\r\n    Pakete: Gesendet = "
+msgstr ":\r\n    Packets: Sent = "
+
+msgid ", Empfangen = "
+msgstr ", Received = "
+
+msgid ", Verloren = "
+msgstr ", Lost = "
+
+msgid "% Verlust),\r\n"
+msgstr "% loss),\r\n"
+
+msgid "Ca. Zeitangaben in Millisek.:\r\n    Minimum = "
+msgstr "Round trip times in ms:\r\n    Minimum = "
+
+msgid "ms, Maximum = "
+msgstr "ms, Maximum = "
+
+msgid "ms, Mittelwert = "
+msgstr "ms, Average = "

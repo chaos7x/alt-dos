@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_winfile.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Dateien"
+msgstr "Files"
+
+msgid " von "
+msgstr " of "
+
+msgid " frei"
+msgstr " open"
+
+msgid " Byte)"
+msgstr " b.)"
+
+msgid "Kopieren"
+msgstr "Copy"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid " Byte"
+msgstr " b."
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Fenster"
+msgstr "Window"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Hilfe"
+msgstr "&Help"

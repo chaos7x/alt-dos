@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_kill.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Beendet Programme.\r\n"
+"\r\n"
+"KILL [-9|-15|-s Signal] PID|Name ...\r\n"
+"KILL -l\r\n"
+"\r\n"
+"  PID    Nummer aus PS oder TASKMAN\r\n"
+"  Name   Programmname (ohne Endung), beendet alle dieses Namens\r\n"
+"\r\n"
+"Beendet wird immer sofort und mit allem, was das Programm gestartet hat.\r\n"
+msgstr ""
+"Ends programs.\r\n"
+"\r\n"
+"KILL [-9|-15|-s signal] PID|name ...\r\n"
+"KILL -l\r\n"
+"\r\n"
+"  PID    number from PS or TASKMAN\r\n"
+"  name   program name (no extension), ends all with this name\r\n"
+"\r\n"
+"Ending is always immediate, with everything the program has started.\r\n"
+
+msgid "kill: ("
+msgstr "kill: ("
+
+msgid ") darf nicht beendet werden\r\n"
+msgstr ") must not be ended\r\n"
+
+msgid ") - kein solcher Prozess\r\n"
+msgstr ") - no such process\r\n"
+
+msgid "--help"
+msgstr "--help"
+
+msgid ""
+" 1) HUP   2) INT   9) KILL  15) TERM\r\n"
+"(AT-DOS beendet bei jedem Signal sofort)\r\n"
+msgstr ""
+" 1) HUP   2) INT   9) KILL  15) TERM\r\n"
+"(AT-DOS ends at once with any signal)\r\n"
+
+msgid "kill: "
+msgstr "kill: "
+
+msgid ": kein Prozess gefunden\r\n"
+msgstr ": no process found\r\n"

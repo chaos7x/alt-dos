@@ -10,8 +10,104 @@ msgstr ""
 "Corrections will not be written to disk.\n"
 "\n"
 
+msgid "   Cluster ausserhalb des Datenträgers: "
+msgstr "   Cluster outside the disk: "
+
+msgid "   Cluster doppelt belegt: "
+msgstr "   Cluster used twice: "
+
+msgid "   Kette führt auf einen fehlerhaften Cluster nach "
+msgstr "   Chain leads to a bad cluster after "
+
+msgid "Verzeichnisse zu tief verschachtelt - darunter nicht geprüft"
+msgstr "Directories nested too deeply - not checked below"
+
+msgid "Eintrag nicht lesbar"
+msgstr "Entry unreadable"
+
+msgid "Eintragssatz beschädigt (Strom-/Namenseinträge passen nicht) - nicht verändert"
+msgstr "Entry set damaged (stream/name entries do not match) - not changed"
+
+msgid "Namenseintrag fehlt - nicht verändert"
+msgstr "Name entry missing - not changed"
+
+msgid "Prüfwert des Namens (NameHash) falsch"
+msgstr "Name hash (NameHash) wrong"
+
+msgid "Gültige Länge größer als die Datei"
+msgstr "Valid length larger than file"
+
+msgid "Datei ohne Cluster, aber mit Länge - auf 0 gekürzt"
+msgstr "File without cluster but with length - set to 0"
+
+msgid "Verzeichnislänge passt nicht zur Clustergröße"
+msgstr "Directory length does not match cluster size"
+
+msgid "Kette kürzer als die Datei - Länge gekürzt"
+msgstr "Chain shorter than file - length reduced"
+
+msgid "Kette länger als die Datei oder ohne Ende - Ende gesetzt"
+msgstr "Chain longer than file or without end - end set"
+
+msgid "Prüfsumme des Eintragssatzes (SetChecksum) falsch"
+msgstr "Checksum of entry set (SetChecksum) wrong"
+
+msgid "(Belegungs-Bitmap)\n"
+msgstr "(alloc. bitmap)\n"
+
+msgid "(Großbuchstaben-Tabelle)\n"
+msgstr "(up-case table)\n"
+
+msgid "verwaister Folgeeintrag - gelöscht"
+msgstr "orphaned secondary entry - deleted"
+
+msgid "unbekannter Eintrag - übergangen"
+msgstr "unknown entry - skipped"
+
+msgid "Eintragssatz mit falscher Länge - übergangen"
+msgstr "Entry set with wrong length - skipped"
+
+msgid "Stammverzeichnis: Cluster doppelt belegt: "
+msgstr "Root directory: cluster used twice: "
+
+msgid "Zu wenig Speicher für die Großbuchstaben-Tabelle - NameHash nicht geprüft.\n"
+msgstr "Not enough memory for the up-case table - NameHash not checked.\n"
+
+msgid "Prüfsumme der Großbuchstaben-Tabelle falsch - NameHash nicht geprüft.\n"
+msgstr "Checksum of the up-case table wrong - NameHash not checked.\n"
+
+msgid "Belegungs-Bitmap fehlt.\n"
+msgstr "Alloc. bitmap missing\n"
+
+msgid "Belegungs-Bitmap nicht lesbar.\n"
+msgstr "Allocation bitmap unreadable.\n"
+
+msgid " verlorenen Clustern"
+msgstr " lost clusters"
+
 msgid " gefunden.\n"
 msgstr " found.\n"
+
+msgid " benutzte Cluster sind in der Bitmap frei"
+msgstr " used clusters are free in the bitmap"
+
+msgid "Prüfsumme des Bootbereichs falsch"
+msgstr "Checksum of boot region wrong"
+
+msgid ", Sicherung auch - nicht verändert.\n"
+msgstr ", backup as well - not changed.\n"
+
+msgid "Sicherung des Bootbereichs weicht ab"
+msgstr "Backup of boot region differs"
+
+msgid " Byte"
+msgstr " b."
+
+msgid "Datenträger mit Seriennummer "
+msgstr "Disk with serial number "
+
+msgid " Speicherplatz insgesamt (exFAT)"
+msgstr " total disk space (exFAT)"
 
 msgid " versteckten Dateien"
 msgstr " hidden files"
@@ -22,6 +118,9 @@ msgstr " directories"
 msgid " Benutzerdateien"
 msgstr " user files"
 
+msgid " verfügbar"
+msgstr " free"
+
 msgid "Das Laufwerk ist gesperrt oder in Benutzung.\n"
 msgstr "The drive is locked or in use.\n"
 
@@ -31,5 +130,35 @@ msgstr "The disk is write-protected.\n"
 msgid "Laufwerk kann nicht geöffnet werden.\n"
 msgstr "Drive cannot be opened.\n"
 
+msgid "Kein exFAT-Datenträger (Bootsektor passt nicht).\n"
+msgstr "Not an exFAT disk (boot sector does not fit).\n"
+
+msgid "Bootsektor nach dem Herstellen unbrauchbar.\n"
+msgstr "Boot sector unusable after repair.\n"
+
+msgid "Zwei FATs (TexFAT) werden nicht geprüft.\n"
+msgstr "Two FATs (TexFAT) are not checked.\n"
+
+msgid "Zu wenig Arbeitsspeicher für die Prüfung.\n"
+msgstr "Not enough memory for the check.\n"
+
+msgid "Der Datenträger wurde nicht sauber abgemeldet.\n"
+msgstr "The disk was not dismounted cleanly.\n"
+
+msgid "Der Datenträger meldet fehlerhafte Sektoren (MediaFailure).\n"
+msgstr "The disk reports bad sectors (MediaFailure).\n"
+
+msgid "Grundstrukturen beschädigt - Prüfung abgebrochen.\n"
+msgstr "Basic structures damaged - check aborted.\n"
+
+msgid "Schwere Fehler: die Bitmap wurde nicht verändert.\n"
+msgstr "Serious errors: the bitmap was not changed.\n"
+
 msgid "Keine Fehler gefunden.\n"
 msgstr "No errors found.\n"
+
+msgid "/F ist in dieser Fassung abgeschaltet (exFAT nur lesend), es wird nur geprüft.\n"
+msgstr "/F is turned off in this edition (exFAT read-only), checking only.\n"
+
+msgid "/BOOT ist in dieser Fassung abgeschaltet (exFAT nur lesend).\n"
+msgstr "/BOOT is turned off in this edition (exFAT read-only).\n"

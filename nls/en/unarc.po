@@ -1,8 +1,132 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/unarc.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "versch"
+msgstr "encr."
+
+msgid ": geht im nächsten Teil weiter\r\n"
+msgstr ": continues in the next part\r\n"
+
+msgid "gesp."
+msgstr "stor."
+
+msgid "lzs"
+msgstr "lzs"
+
+msgid "lhd"
+msgstr "lhd"
+
+msgid "Ersetzen "
+msgstr "Replace "
+
+msgid "? (J)a, (N)ein, (A)lle, (K)eine: "
+msgstr "? (Y)es, (N)o, (A)ll, (K)eep: "
+
 msgid "J\r\n"
 msgstr "Y\r\n"
 
+msgid ": enthält \"..\" -- übergangen\r\n"
+msgstr ": contains \"..\" -- skipped\r\n"
+
+msgid ": Packart "
+msgstr ": method "
+
+msgid " nicht unterstützt -- übergangen\r\n"
+msgstr " not supported -- skipped\r\n"
+
+msgid "   angelegt: "
+msgstr "   created: "
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "  entpackt: "
+msgstr "  unpacked: "
+
+msgid " gespeich.: "
+msgstr " stored: "
+
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid ": zu wenig Speicher\r\n"
+msgstr ": not enough RAM\r\n"
+
+msgid ": Daten fehlerhaft\r\n"
+msgstr ": data damaged\r\n"
+
+msgid ": Prüfsumme falsch (CRC)\r\n"
+msgstr ": wrong checksum (CRC)\r\n"
+
+msgid ""
+"Entpackt Archive von ARJ, ZOO und LHA/LHarc/LArc (Format wird erkannt).\r\n"
+"\r\n"
+msgstr ""
+"Unpacks archives of ARJ, ZOO and LHA/LHarc/LArc (format is detected).\r\n"
+"\r\n"
+
+msgid " [Befehl] [Optionen] Archiv["
+msgstr " [cmd] [options] archive["
+
+msgid ""
+"] [Ziel\\] [Name...]\r\n"
+"\r\n"
+"  x  entpacken (Vorgabe)   e  ohne Verzeichnisse   l/v  zeigen   t  prüfen\r\n"
+"  -l  Inhalt zeigen     -v  ausführlich zeigen     -t  prüfen\r\n"
+"  -d  Zielverzeichnis   -j  ohne Verzeichnisse entpacken\r\n"
+"  -o  ohne Frage überschreiben    -n  nie überschreiben\r\n"
+"  -q  still\r\n"
+msgstr ""
+"] [target\\] [name...]\r\n"
+"\r\n"
+"  x  unpack (default)      e  without directories   l/v  show    t  test\r\n"
+"  -l  show contents     -v  show in detail         -t  test\r\n"
+"  -d  target directory  -j  unpack without directories\r\n"
+"  -o  overwrite without asking    -n  never overwrite\r\n"
+"  -q  quiet\r\n"
+
+msgid ": unbekannte Option "
+msgstr ": unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
+msgid ".arj"
+msgstr ".arj"
+
+msgid ".zoo"
+msgstr ".zoo"
+
+msgid ".lzh"
+msgstr ".lzh"
+
+msgid ".lha"
+msgstr ".lha"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid ": kein ARJ-, ZOO- oder LHA-Archiv\r\n"
+msgstr ": not an ARJ, ZOO or LHA archive\r\n"
+
+msgid ""
+"     Länge  Datum      Zeit   Name\r\n"
+"  --------  ---------- -----  ----\r\n"
+msgstr ""
+"     Size  Date       Time   Name\r\n"
+"  --------  ---------- -----  ----\r\n"
+
+msgid "     Länge   gepackt  Ersparnis Art     Datum      Zeit   Name\r\n"
+msgstr "     Size    packed   Savings   Type    Date       Time   Name\r\n"
+
+msgid "Archiv: "
+msgstr "File: "
+
+msgid ": Archiv beschädigt\r\n"
+msgstr ": archive damaged\r\n"
+
+msgid " Einträge\r\n"
+msgstr " entries\r\n"
+
+msgid "Keine Fehler in "
+msgstr "No errors in "

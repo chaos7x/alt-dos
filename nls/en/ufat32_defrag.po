@@ -4,6 +4,9 @@
 msgid "Die FAT-Kopien sind verschieden - zuerst CHKDSK /F.\n"
 msgstr "The FAT copies differ - run CHKDSK /F first.\n"
 
+msgid "Belegung wird gelesen ...\n"
+msgstr "Reading allocation...\n"
+
 msgid "Dateien: "
 msgstr "Files: "
 
@@ -15,3 +18,6 @@ msgstr "  merging: cluster "
 
 msgid " Datei(en) verschoben"
 msgstr " file(s) moved"
+
+msgid " fragmentierte Datei(en) blieben (kein freier Bereich groß genug)"
+msgstr " fragmented file(s) left (no free area large enough)"

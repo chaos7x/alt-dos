@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_winhelp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Hilfe"
+msgstr "Help"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "&Suchen"
+msgstr "&Search"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Hilfe"
+msgstr "&Help"

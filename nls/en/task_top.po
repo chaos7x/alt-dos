@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_top.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "top - "
+msgstr "top - "
+
+msgid "  läuft seit "
+msgstr "  up "
+
+msgid "  Last: "
+msgstr "  Last: "
+
+msgid "Programme: "
+msgstr "Programs: "
+
+msgid " gesamt, "
+msgstr " total, "
+
+msgid " bereit, "
+msgstr " ready, "
+
+msgid " warten auf ein Kind, "
+msgstr " waiting for a child, "
+
+msgid " im Treiber"
+msgstr " in driver"
+
+msgid "Speicher: "
+msgstr "Memory: "
+
+msgid " frei, Programme "
+msgstr " free, programs "
+
+msgid ", DOS-Boxen "
+msgstr ", DOS boxes "
+
+msgid "Auslagerung: "
+msgstr "Swap: "
+
+msgid ", davon belegt "
+msgstr ", in use "
+
+msgid "keine"
+msgstr "none"
+
+msgid "  PID S TTY    KB   %CPU     TIME CMD"
+msgstr "  PID S TTY    KB   %CPU     TIME CMD"
+
+msgid " [DOS-Box, ruht]"
+msgstr " [DOS box, idle]"
+
+msgid " [Thread]"
+msgstr " [Thread]"
+
+msgid " [DOS-Box]"
+msgstr " [DOS box]"
+
+msgid " q Ende   k PID beenden   Leertaste aktualisieren"
+msgstr " q Quit   k end PID       Space refresh"
+
+msgid ""
+"Zeigt Programme nach Rechenzeit, laufend aktualisiert.\r\n"
+"\r\n"
+"TOP [-d Sekunden] [-b] [-n Runden]\r\n"
+"\r\n"
+"  -d  Abstand der Runden (Vorgabe 1 s, auch 0.5)\r\n"
+"  -b  ohne Vollbild auf die Standardausgabe\r\n"
+"  -n  nach so vielen Runden beenden\r\n"
+"\r\n"
+"Tasten: q Ende, k PID beenden, Leertaste aktualisieren.\r\n"
+msgstr ""
+"Shows programs by CPU time, updated continuously.\r\n"
+"\r\n"
+"TOP [-d seconds] [-b] [-n rounds]\r\n"
+"\r\n"
+"  -d  interval of the rounds (default 1 s, also 0.5)\r\n"
+"  -b  no full screen, to standard output\r\n"
+"  -n  quit after that many rounds\r\n"
+"\r\n"
+"Keys:   q quit, k end PID, Space refresh.\r\n"
+
+msgid " PID beenden (Nummer + Eingabe, Esc = nichts): "
+msgstr " End PID (number + Enter, Esc = none): "
+
+msgid " Beendet."
+msgstr " Ended."
+
+msgid " Beenden ging nicht."
+msgstr " Ending failed."

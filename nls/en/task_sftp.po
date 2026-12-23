@@ -1,17 +1,168 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_sftp.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "sftp: Antwort zu gross.\r\n"
+msgstr "sftp: answer too big.\r\n"
+
+msgid "sftp: Verbindung getrennt.\r\n"
+msgstr "sftp: connection closed.\r\n"
+
+msgid "Ende der Datei"
+msgstr "End of file"
+
+msgid "Datei oder Verzeichnis nicht gefunden"
+msgstr "File or directory not found"
+
+msgid "Zugriff verweigert"
+msgstr "access denied"
+
 msgid "Fehler"
 msgstr "error"
+
+msgid "Fehlerhafte Nachricht"
+msgstr "Bad message"
+
+msgid "Vom Server nicht unterstützt"
+msgstr "Not supported by server"
+
+msgid "sftp: Unerwartete Antwort.\r\n"
+msgstr "sftp: unexpected answer.\r\n"
 
 msgid " Byte in "
 msgstr " b. in "
 
+msgid ": Datei kann nicht angelegt werden.\r\n"
+msgstr ": file cannot be created.\r\n"
+
+msgid "Hole "
+msgstr "Get "
+
+msgid "Schreibfehler (Platte voll?).\r\n"
+msgstr "Write error (disk full?).\r\n"
+
 msgid ": Datei nicht gefunden.\r\n"
 msgstr ": file not found.\r\n"
+
+msgid "Sende "
+msgstr "Send "
 
 msgid "Lesefehler.\r\n"
 msgstr "Read error.\r\n"
 
+msgid "Keine passenden Dateien.\r\n"
+msgstr "No matching files.\r\n"
+
+msgid ""
+"ls [-l] [Pfad]   Inhalt (dir = ls -l)    cd Pfad    pwd\r\n"
+"lcd Pfad         lokales Verzeichnis     lpwd\r\n"
+"get Datei [lokal]   put Datei [fern]     mget Muster   mput Muster\r\n"
+"rm Datei   mkdir Verz.   rmdir Verz.   rename Alt Neu   chmod Modus Datei\r\n"
+"!Befehl          lokaler Befehl          bye, exit, quit: Ende\r\n"
+msgstr ""
+"ls [-l] [path]   contents (dir = ls -l)  cd path    pwd\r\n"
+"lcd path         local directory         lpwd\r\n"
+"get file [local]     put file [remote]    mget pattern  mput pattern\r\n"
+"rm file   mkdir dir     rmdir dir     rename old new   chmod mode file\r\n"
+"!command        local command           bye, exit, quit: end\r\n"
+
+msgid "bye"
+msgstr "bye"
+
+msgid "exit"
+msgstr "exit"
+
+msgid "quit"
+msgstr "quit"
+
+msgid "help"
+msgstr "help"
+
+msgid "pwd"
+msgstr "pwd"
+
+msgid "Fernes Verzeichnis: "
+msgstr "Remote directory: "
+
+msgid "lpwd"
+msgstr "lpwd"
+
+msgid "Lokales Verzeichnis: "
+msgstr "Local directory: "
+
+msgid "lcd"
+msgstr "lcd"
+
 msgid "Verzeichnis nicht gefunden.\r\n"
 msgstr "Directory not found.\r\n"
+
+msgid "Kein Verzeichnis.\r\n"
+msgstr "No directory.\r\n"
+
+msgid "dir"
+msgstr "dir"
+
+msgid "get"
+msgstr "get"
+
+msgid "put"
+msgstr "put"
+
+msgid "mget"
+msgstr "mget"
+
+msgid "mput"
+msgstr "mput"
+
+msgid "del"
+msgstr "del"
+
+msgid "rmdir"
+msgstr "rmdir"
+
+msgid "mkdir"
+msgstr "mkdir"
+
+msgid "rename"
+msgstr "rename"
+
+msgid "ren"
+msgstr "ren"
+
+msgid "chmod"
+msgstr "chmod"
+
+msgid "Unbekannter Befehl oder Angabe fehlt (help zeigt die Befehle).\r\n"
+msgstr "Unknown command or argument missing (help shows commands).\r\n"
+
+msgid "SFTP [-P Port] [-l Benutzer] [-4|-6] [-v] [-b Datei] [Benutzer@]Rechner\r\n"
+msgstr "SFTP [-P port] [-l user] [-4|-6] [-v] [-b file] [user@]host\r\n"
+
+msgid "Befehlsdatei nicht gefunden.\r\n"
+msgstr "Command file not found.\r\n"
+
+msgid "Benutzer: "
+msgstr "User: "
+
+msgid "Zu wenig Speicher.\r\n"
+msgstr "Not enough RAM.\r\n"
+
+msgid "sftp"
+msgstr "sftp"
+
+msgid "subsystem"
+msgstr "subsystem"
+
+msgid "sftp: Der Server bietet kein SFTP an.\r\n"
+msgstr "sftp: The server offers no SFTP.\r\n"
+
+msgid "sftp: Keine SFTP-Antwort.\r\n"
+msgstr "sftp: No SFTP answer.\r\n"
+
+msgid "Verbunden mit "
+msgstr "Connected to "
+
+msgid ". help zeigt die Befehle.\r\n"
+msgstr ". help shows commands.\r\n"
+
+msgid "sftp> "
+msgstr "sftp> "

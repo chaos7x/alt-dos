@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ipconfig.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Tag "
+msgstr " day "
+
+msgid " Tage "
+msgstr " days "
+
+msgid " (Std:Min:Sek)"
+msgstr " (h:min:sec)"
+
+msgid "\r\nEthernet-Adapter Karte "
+msgstr "\r\nEthernet adapter card "
+
+msgid "Medienstatus"
+msgstr "Media state"
+
+msgid "Medium getrennt\r\n"
+msgstr "Disconnected\r\n"
+
+msgid "Verbindungsspezifisches DNS-Suffix"
+msgstr "Connection-specific DNS suffix"
+
+msgid "Physische Adresse"
+msgstr "Physical address"
+
+msgid "Verbindung"
+msgstr "Connection"
+
+msgid " Mbit/s, vollduplex\r\n"
+msgstr " Mbit/s, fullduplex\r\n"
+
+msgid " Mbit/s\r\n"
+msgstr " Mbit/s\r\n"
+
+msgid "keine\r\n"
+msgstr "none\r\n"
+
+msgid "Anschluss"
+msgstr "Port"
+
+msgid "ohne IRQ (Abfrage)\r\n"
+msgstr "without IRQ (poll)\r\n"
+
+msgid "DHCP aktiviert"
+msgstr "DHCP enabled"
+
+msgid "Nein\r\n"
+msgstr "No\r\n"
+
+msgid "IPv4-Adresse"
+msgstr "IPv4 address"
+
+msgid "Subnetzmaske"
+msgstr "Subnet mask"
+
+msgid "Verbindungslokale IPv6-Adresse"
+msgstr "Link-local IPv6 address"
+
+msgid "IPv6-Adresse"
+msgstr "IPv6 address"
+
+msgid "(noch keine - DHCP läuft)\r\n"
+msgstr "(none yet - DHCP running)\r\n"
+
+msgid "Standardgateway"
+msgstr "Default gateway"
+
+msgid "DHCP-Server"
+msgstr "DHCP server"
+
+msgid "Lease läuft ab in"
+msgstr "Lease expires in"
+
+msgid "DNS-Server"
+msgstr "DNS server"
+
+msgid "Rahmen empfangen/gesendet"
+msgstr "Frames received/sent"
+
+msgid "Fehler empfangen/gesendet/verworfen"
+msgstr "Errors received/sent/dropped"
+
+msgid ""
+"Zeigt die Netzwerkeinstellungen an.\r\n"
+"\r\n"
+"IPCONFIG [/ALL] [/RELEASE [Karte]] [/RENEW [Karte]] [/WAIT[:s]]\r\n"
+"\r\n"
+"  /ALL      alle Angaben\r\n"
+"  /RELEASE  DHCP-Adresse zurückgeben\r\n"
+"  /RENEW    DHCP-Adresse neu anfordern\r\n"
+"  /WAIT:s   warten, bis eine IPv4-Adresse da ist (Vorgabe 30 s)\r\n"
+msgstr ""
+"Shows the network settings.\r\n"
+"\r\n"
+"IPCONFIG [/ALL] [/RELEASE [card]] [/RENEW [card]] [/WAIT[:s]]\r\n"
+"\r\n"
+"  /ALL      all details\r\n"
+"  /RELEASE  give back the DHCP address\r\n"
+"  /RENEW    request a new DHCP address\r\n"
+"  /WAIT:s   wait until there is an IPv4 address (default 30 s)\r\n"
+
+msgid "Ungültige Option.\r\n"
+msgstr "Bad option.\r\n"
+
+msgid "Kein Netz: TCPIP.SYS ist nicht geladen.\r\n"
+msgstr "No network: TCPIP.SYS is not loaded.\r\n"
+
+msgid "\r\nAT-DOS-IP-Konfiguration\r\n"
+msgstr "\r\nAT-DOS IP configuration\r\n"
+
+msgid "Hostname"
+msgstr "Hostname"
+
+msgid "\r\nKein Netz: TCPIP.SYS ist nicht geladen.\r\n"
+msgstr "\r\nNo network: TCPIP.SYS is not loaded.\r\n"
+
+msgid "\r\nKarte hat eine feste Adresse (/IP: bei TCPIP.SYS).\r\n"
+msgstr "\r\nCard has a fixed address (/IP: of TCPIP.SYS).\r\n"
+
+msgid "\r\nKeine Netzwerkkarte angemeldet (z. B. DEVICE=RTL8139.SYS).\r\n"
+msgstr "\r\nNo network card registered (e.g. DEVICE=RTL8139.SYS).\r\n"
+
+msgid "\r\nKeine Adresse nach der Wartezeit.\r\n"
+msgstr "\r\nNo address after the wait time.\r\n"

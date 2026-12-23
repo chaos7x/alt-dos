@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/tls.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Alert des Servers: "
+msgstr "Server alert: "
+
+msgid "Zertifikat ist für "
+msgstr "Cert. is for "
+
+msgid "Gültig bis "
+msgstr "Valid to "
+
+msgid "unbekannter Aussteller von "
+msgstr "unknown issuer of "
+
+msgid "extended master secret"
+msgstr "extended master secret"
+
+msgid "master secret"
+msgstr "master secret"
+
+msgid "key expansion"
+msgstr "key expansion"
+
+msgid "client finished"
+msgstr "client finished"
+
+msgid "server finished"
+msgstr "server finished"
+
+msgid "TLS: Verbindung abgebrochen oder keine Antwort."
+msgstr "TLS: connection aborted or no answer."
+
+msgid "TLS: unerwartete Antwort des Servers."
+msgstr "TLS: unexpected server answer."
+
+msgid "TLS: der Server hat die Verbindung abgelehnt."
+msgstr "TLS: the server refused the connection."
+
+msgid "TLS: kein gemeinsames Verfahren (nötig: ECDHE X25519 mit AES-128-GCM)."
+msgstr "TLS: no common cipher (needed: ECDHE X25519 with AES-128-GCM)."
+
+msgid "TLS: Prüfsumme falsch - Daten unterwegs verändert?"
+msgstr "TLS: wrong checksum - data changed in transit?"
+
+msgid "TLS: Prüfung des Servers fehlt noch - mit --no-check-certificate trotzdem."
+msgstr "TLS: server not checked yet - use --no-check-certificate anyway."
+
+msgid "TLS: der Server verlangt ein Client-Zertifikat."
+msgstr "TLS: the server requires a client certificate."
+
+msgid "TLS: Zertifikat nicht vertrauenswürdig (Aussteller unbekannt oder Kette ungültig)."
+msgstr "TLS: certificate not trusted (issuer unknown or chain invalid)."
+
+msgid "TLS: Zertifikat gilt nicht für diesen Rechner."
+msgstr "TLS: certificate is not for this host."
+
+msgid "TLS: Zertifikat abgelaufen oder noch nicht gültig (Uhr prüfen, SNTP)."
+msgstr "TLS: certificate expired or not yet valid (check clock, SNTP)."
+
+msgid "TLS: Signatur des Servers falsch."
+msgstr "TLS: wrong server signature."
+
+msgid "TLS: CA-Liste fehlt (\\DOS\\SYSTEM\\CACERT.PEM)."
+msgstr "TLS: no CA list (\\DOS\\SYSTEM\\CACERT.PEM)."
+
+msgid "TLS: zu wenig Speicher."
+msgstr "TLS: out of memory."
+
+msgid "TLS: Fehler."
+msgstr "TLS: error."

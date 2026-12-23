@@ -3,3 +3,18 @@
 
 msgid "Fehler  "
 msgstr "error  "
+
+msgid "Rechner"
+msgstr "Comp."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Hilfe"
+msgstr "&Help"

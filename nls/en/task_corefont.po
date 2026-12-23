@@ -1,8 +1,160 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_corefont.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "andale32.exe"
+msgstr "andale32.exe"
+
+msgid "0524fe42951adc3a7eb870e32f0920313c71f170c859b5f770d82b4ee111e970"
+msgstr "0524fe42951adc3a7eb870e32f0920313c71f170c859b5f770d82b4ee111e970"
+
+msgid "arial32.exe"
+msgstr "arial32.exe"
+
+msgid "85297a4d146e9c87ac6f74822734bdee5f4b2a722d7eaa584b7f2cbf76f478f6"
+msgstr "85297a4d146e9c87ac6f74822734bdee5f4b2a722d7eaa584b7f2cbf76f478f6"
+
+msgid "arialb32.exe"
+msgstr "arialb32.exe"
+
+msgid "a425f0ffb6a1a5ede5b979ed6177f4f4f4fdef6ae7c302a7b7720ef332fec0a8"
+msgstr "a425f0ffb6a1a5ede5b979ed6177f4f4f4fdef6ae7c302a7b7720ef332fec0a8"
+
+msgid "comic32.exe"
+msgstr "comic32.exe"
+
+msgid "9c6df3feefde26d4e41d4a4fe5db2a89f9123a772594d7f59afd062625cd204e"
+msgstr "9c6df3feefde26d4e41d4a4fe5db2a89f9123a772594d7f59afd062625cd204e"
+
+msgid "courie32.exe"
+msgstr "courie32.exe"
+
+msgid "bb511d861655dde879ae552eb86b134d6fae67cb58502e6ff73ec5d9151f3384"
+msgstr "bb511d861655dde879ae552eb86b134d6fae67cb58502e6ff73ec5d9151f3384"
+
+msgid "georgi32.exe"
+msgstr "georgi32.exe"
+
+msgid "2c2c7dcda6606ea5cf08918fb7cd3f3359e9e84338dc690013f20cd42e930301"
+msgstr "2c2c7dcda6606ea5cf08918fb7cd3f3359e9e84338dc690013f20cd42e930301"
+
+msgid "impact32.exe"
+msgstr "impact32.exe"
+
+msgid "6061ef3b7401d9642f5dfdb5f2b376aa14663f6275e60a51207ad4facf2fccfb"
+msgstr "6061ef3b7401d9642f5dfdb5f2b376aa14663f6275e60a51207ad4facf2fccfb"
+
+msgid "times32.exe"
+msgstr "times32.exe"
+
+msgid "db56595ec6ef5d3de5c24994f001f03b2a13e37cee27bc25c58f6f43e8f807ab"
+msgstr "db56595ec6ef5d3de5c24994f001f03b2a13e37cee27bc25c58f6f43e8f807ab"
+
+msgid "trebuc32.exe"
+msgstr "trebuc32.exe"
+
+msgid "5a690d9bb8510be1b8b4fe49f1f2319651fe51bbe54775ddddd8ef0bd07fdac9"
+msgstr "5a690d9bb8510be1b8b4fe49f1f2319651fe51bbe54775ddddd8ef0bd07fdac9"
+
+msgid "verdan32.exe"
+msgstr "verdan32.exe"
+
+msgid "c1cb61255e363166794e47664e2f21af8e3a26cb6346eb8d2ae2fa85dd5aad96"
+msgstr "c1cb61255e363166794e47664e2f21af8e3a26cb6346eb8d2ae2fa85dd5aad96"
+
+msgid "webdin32.exe"
+msgstr "webdin32.exe"
+
+msgid "64595b5abc1080fba8610c5c34fab5863408e806aafe84653ca8575bed17d75a"
+msgstr "64595b5abc1080fba8610c5c34fab5863408e806aafe84653ca8575bed17d75a"
+
+msgid "http://downloads.sourceforge.net/project/corefonts/the%20fonts/final/"
+msgstr "http://downloads.sourceforge.net/project/corefonts/the%20fonts/final/"
+
+msgid "https://downloads.sourceforge.net/project/corefonts/the%20fonts/final/"
+msgstr "https://downloads.sourceforge.net/project/corefonts/the%20fonts/final/"
+
+msgid "http://downloads.sourceforge.net/corefonts/"
+msgstr "http://downloads.sourceforge.net/corefonts/"
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "  kann nicht anlegen: "
+msgstr "  cannot create: "
+
+msgid "  zu wenig Speicher\r\n"
+msgstr "  out of memory\r\n"
+
+msgid ""
+"Die Schriften (Andale Mono, Arial, Arial Black, Comic Sans MS, Courier\r\n"
+"New, Georgia, Impact, Times New Roman, Trebuchet MS, Verdana, Webdings)\r\n"
+"gehoeren Microsoft und liegen AT-DOS nicht bei. COREFONT laedt die\r\n"
+"unveraenderten Pakete von SourceForge (Projekt corefonts) und\r\n"
+"entpackt sie. Es gilt der Lizenzvertrag von Microsoft fuer die\r\n"
+"\"Core fonts for the Web\" (in jedem Paket, Kurzfassung: Nutzung\r\n"
+"erlaubt, Weitergabe nur unveraendert, keine Gewaehr).\r\n"
+"\r\n"
+"Lizenz annehmen und installieren (J/N)? "
+msgstr ""
+"The fonts (Andale Mono, Arial, Arial Black, Comic Sans MS, Courier\r\n"
+"New, Georgia, Impact, Times New Roman, Trebuchet MS, Verdana, Webdings)\r\n"
+"belong to Microsoft and do not come with AT-DOS. COREFONT loads the\r\n"
+"unchanged packages from SourceForge (project corefonts) and\r\n"
+"unpacks them. The license agreement of Microsoft for the\r\n"
+"\"Core fonts for the Web\" applies (in each package, in short: use\r\n"
+"allowed, passing on only unchanged, no warranty).\r\n"
+"\r\n"
+"Accept the license and install (Y/N)? "
+
+msgid ""
+"COREFONT [/Y] [/S:Verzeichnis] [/K] [/Z:Ziel]\r\n"
+"Installiert die \"Core fonts for the Web\" von Microsoft\r\n"
+"(Download von SourceForge, Pruefung per SHA-256) nach X:\\DOS\\FONTS.\r\n"
+"  /Y  Lizenz ohne Rueckfrage annehmen\r\n"
+"  /S: Pakete (arial32.exe usw.) aus diesem Verzeichnis nehmen\r\n"
+"  /K  heruntergeladene Pakete behalten\r\n"
+"  /Z: anderes Zielverzeichnis\r\n"
+msgstr ""
+"COREFONT [/Y] [/S:directory] [/K] [/Z:target]\r\n"
+"Installs the \"Core fonts for the Web\" of Microsoft\r\n"
+"(download from SourceForge, checked by SHA-256) in X:\\DOS\\FONTS.\r\n"
+"  /Y  accept the license without asking\r\n"
+"  /S: take packages (arial32.exe etc.) from this directory\r\n"
+"  /K  keep downloaded packages\r\n"
+"  /Z: other target directory\r\n"
+
 msgid "J\r\n"
 msgstr "Y\r\n"
 
 msgid "Abgebrochen.\r\n"
 msgstr "Cancelled.\r\n"
+
+msgid "Zielverzeichnis fehlt und laesst sich nicht anlegen."
+msgstr "Target directory missing and cannot be created."
+
+msgid "neuer Versuch ... "
+msgstr "trying again ... "
+
+msgid "laden ... "
+msgstr "load ... "
+
+msgid "nicht geladen\r\n"
+msgstr "not loaded\r\n"
+
+msgid "Pruefsumme falsch oder Datei fehlt\r\n"
+msgstr "Wrong checksum or file missing\r\n"
+
+msgid "geprueft\r\n"
+msgstr "checked\r\n"
+
+msgid "  Paket nicht lesbar\r\n"
+msgstr "  Package unreadable\r\n"
+
+msgid " Schriften in "
+msgstr " fonts in "
+
+msgid " installiert, mit Fehlern.\r\n"
+msgstr " installed, with errors.\r\n"
+
+msgid " installiert.\r\n"
+msgstr " installed.\r\n"

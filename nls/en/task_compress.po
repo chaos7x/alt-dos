@@ -1,5 +1,41 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_compress.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Quelle und Ziel sind gleich - "
+msgstr "Source and target equal - "
+
 msgid "Datei nicht gefunden - "
 msgstr "File not found - "
+
+msgid "Ziel kann nicht angelegt werden - "
+msgstr "Target cannot be created - "
+
+msgid "  Schreibfehler (Datenträger voll?)\r\n"
+msgstr "  Write error (disk full?)\r\n"
+
+msgid " Bytes)\r\n"
+msgstr " bytes)\r\n"
+
+msgid ""
+"Packt Dateien ins SZDD-Format (entpacken mit EXPAND).\r\n"
+"\r\n"
+"COMPRESS [/R] Quelle [Ziel]\r\n"
+"\r\n"
+"  /R  Ziel heißt wie die Quelle, letztes Zeichen '_' (BRIEF.TX_);\r\n"
+"      Ziel kann dann ein Verzeichnis sein.\r\n"
+msgstr ""
+"Packs files in SZDD format (unpack with EXPAND).\r\n"
+"\r\n"
+"COMPRESS [/R] source [target]\r\n"
+"\r\n"
+"  /R  Target named like the source, last character '_' (LETTER.TX_);\r\n"
+"      target can then be a directory.\r\n"
+
+msgid "Syntax: COMPRESS [/R] Quelle [Ziel]\r\n"
+msgstr "Usage:  COMPRESS [/R] source target\r\n"
+
+msgid "Ziel fehlt: COMPRESS Quelle Ziel  oder  COMPRESS /R Quelle\r\n"
+msgstr "No target: COMPRESS source target  or  COMPRESS /R source\r\n"
+
+msgid " Datei(en) gepackt\r\n"
+msgstr " file(s) packed\r\n"

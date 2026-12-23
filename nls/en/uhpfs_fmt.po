@@ -1,6 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/uhpfs_fmt.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "\r\nKein Systemdatenträger - Taste drücken\r\n"
+msgstr "\r\nKein Systemdatenträger - Taste drücken\r\n"
+
+msgid "HPFS gibt es nur für Festplatten-Partitionen.\r\n"
+msgstr "HPFS is only for fixed disk partitions.\r\n"
+
+msgid "Das Laufwerk ist für HPFS zu klein (mindestens 1 MB).\r\n"
+msgstr "The drive is too small for HPFS (at least 1 MB).\r\n"
+
+msgid "Das Laufwerk ist für HPFS zu groß (höchstens 32 GB).\r\n"
+msgstr "The drive is too large for HPFS (at most 32 GB).\r\n"
+
 msgid "Zu wenig Arbeitsspeicher.\r\n"
 msgstr "Not enough memory.\r\n"
 
@@ -12,6 +24,27 @@ msgstr "Volume label (11 characters, ENTER for none)? "
 
 msgid " Prozent geprüft"
 msgstr " percent checked"
+
+msgid "\r\nZu viele oder fehlerhafte Sektoren am Anfang - abgebrochen.\r\n"
+msgstr "\r\nToo many or bad sectors at the start - aborted.\r\n"
+
+msgid "\r100 Prozent geprüft\r\n"
+msgstr "\r100 percent checked\r\n"
+
+msgid "Lege HPFS an...\r\n"
+msgstr "Creating HPFS\r\n"
+
+msgid "Kein Platz für die Verwaltungsdaten.\r\n"
+msgstr "No space for the system data.\r\n"
+
+msgid "Hinweis: Partitionstyp konnte nicht auf 07h gesetzt werden.\r\n"
+msgstr "Note: partition type could not be set to 07h.\r\n"
+
+msgid "Formatieren beendet (HPFS, "
+msgstr "Format complete (HPFS, "
+
+msgid " fehlerhafte Sektoren gesperrt.\r\n"
+msgstr " bad sectors blocked.\r\n"
 
 msgid "Schreibfehler.\r\n"
 msgstr "Write error.\r\n"

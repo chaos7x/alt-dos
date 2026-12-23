@@ -1,11 +1,113 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_ftp.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Verbindung vom Server geschlossen.\r\n"
+msgstr "Connection closed by server.\r\n"
+
+msgid "Nicht verbunden.\r\n"
+msgstr "Not connected.\r\n"
+
+msgid "PASS xxxx"
+msgstr "PASS xxxx"
+
+msgid "Verbindung unterbrochen.\r\n"
+msgstr "Connection lost.\r\n"
+
+msgid "anonymous"
+msgstr "anonymous"
+
+msgid "Benutzer ("
+msgstr "User ("
+
+msgid "atdos@"
+msgstr "atdos@"
+
+msgid "Kennwort: "
+msgstr "Password: "
+
+msgid "Anmeldung fehlgeschlagen.\r\n"
+msgstr "Login failed.\r\n"
+
+msgid "Schon verbunden mit "
+msgstr "Connected to "
+
+msgid ", erst CLOSE.\r\n"
+msgstr ", first CLOSE\r\n"
+
+msgid "Unbekannter Rechner "
+msgstr "Unknown host "
+
+msgid "Kein Netz (TCPIP.SYS fehlt).\r\n"
+msgstr "No network (no TCPIP.SYS).\r\n"
+
+msgid "Kein Socket frei.\r\n"
+msgstr "No socket free.\r\n"
+
+msgid "Keine Antwort (Zeitüberschreitung).\r\n"
+msgstr "No answer (timeout).\r\n"
+
+msgid "Verbindung abgelehnt.\r\n"
+msgstr "Connection refused.\r\n"
+
+msgid "Verbinden fehlgeschlagen.\r\n"
+msgstr "Connect failed.\r\n"
+
+msgid "Verbunden mit "
+msgstr "Connected to "
+
+msgid "Keine Datenverbindung vom Server (Firewall-Regel für FTP.EXE?).\r\n"
+msgstr "No data connection from server (firewall rule for FTP.EXE?).\r\n"
+
+msgid "ftp: "
+msgstr "ftp: "
+
 msgid " Bytes "
 msgstr " bytes "
 
+msgid " Sekunden"
+msgstr " seconds"
+
+msgid "Datenverbindung fehlgeschlagen.\r\n"
+msgstr "Data connection failed.\r\n"
+
+msgid "Schreiben fehlgeschlagen (Datenträger voll?).\r\n"
+msgstr "Writing failed (disk full?).\r\n"
+
+msgid "Datei läßt sich nicht anlegen: "
+msgstr "File cannot be created: "
+
+msgid "empfangen"
+msgstr "received"
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "
+
+msgid "gesendet"
+msgstr "sent"
+
+msgid "? (J/N/A) "
+msgstr "? (Y/N/A) "
+
 msgid "J\r\n"
 msgstr "Y\r\n"
+
+msgid "Ferne Dateien: "
+msgstr "Remote files "
+
+msgid "Keine Dateien für "
+msgstr "No files for "
+
+msgid "mget"
+msgstr "mget"
+
+msgid "Lokale Dateien: "
+msgstr "Local files: "
+
+msgid "mput"
+msgstr "mput"
+
+msgid "Datei läßt sich nicht anlegen.\r\n"
+msgstr "File cannot be created.\r\n"
 
 msgid "Ungültiges Laufwerk.\r\n"
 msgstr "Invalid drive.\r\n"
@@ -13,5 +115,220 @@ msgstr "Invalid drive.\r\n"
 msgid "Verzeichnis nicht gefunden.\r\n"
 msgstr "Directory not found.\r\n"
 
+msgid "Lokales Verzeichnis ist jetzt "
+msgstr "Local directory is now "
+
+msgid ""
+"Befehle (eindeutig abkürzbar):\r\n"
+"  open Rechner [Port]  close  user [Name]  bye/quit\r\n"
+"  ls [Fern [Lokal]]  dir [Fern [Lokal]]  cd Verz  cdup  pwd  lcd [Verz]\r\n"
+"  get/recv Fern [Lokal]  put/send Lokal [Fern]  mget Muster...  mput Muster...\r\n"
+"  delete Datei  mdelete Muster...  mkdir Verz  rmdir Verz  rename Alt Neu\r\n"
+"  binary  ascii  type [binary|ascii]  size Datei  quote/literal Text\r\n"
+"  prompt  hash  passive  verbose  debug  status  help/?\r\n"
+msgstr ""
+"Commands (may be abbreviated):\r\n"
+"  open host [port]  close  user [name]  bye/quit\r\n"
+"  ls [remote [local]]  dir [remote [local]]  cd dir  cdup  pwd  lcd [dir]\r\n"
+"  get/recv remote [local]  put/send local [remote]  mget pattern  mput pattern\r\n"
+"  delete file  mdelete pattern...  mkdir dir  rmdir dir  rename old new\r\n"
+"  binary  ascii  type [binary|ascii]  size file  quote/literal text\r\n"
+"  prompt  hash  passive  verbose  debug  status  help/?\r\n"
+
+msgid "open"
+msgstr "open"
+
+msgid "close"
+msgstr "close"
+
+msgid "disconnect"
+msgstr "disconnect"
+
+msgid "user"
+msgstr "user"
+
+msgid "dir"
+msgstr "dir"
+
+msgid "cdup"
+msgstr "cdup"
+
+msgid "lcd"
+msgstr "lcd"
+
+msgid "pwd"
+msgstr "pwd"
+
+msgid "get"
+msgstr "get"
+
+msgid "recv"
+msgstr "recv"
+
+msgid "put"
+msgstr "put"
+
+msgid "send"
+msgstr "send"
+
+msgid "delete"
+msgstr "delete"
+
+msgid "mdelete"
+msgstr "mdelete"
+
+msgid "mkdir"
+msgstr "mkdir"
+
+msgid "rmdir"
+msgstr "rmdir"
+
+msgid "rename"
+msgstr "rename"
+
+msgid "binary"
+msgstr "binary"
+
+msgid "ascii"
+msgstr "ascii"
+
+msgid "type"
+msgstr "type"
+
+msgid "prompt"
+msgstr "prompt"
+
+msgid "hash"
+msgstr "hash"
+
+msgid "passive"
+msgstr "passive"
+
+msgid "verbose"
+msgstr "verbose"
+
+msgid "debug"
+msgstr "debug"
+
+msgid "status"
+msgstr "status"
+
+msgid "quote"
+msgstr "quote"
+
+msgid "literal"
+msgstr "literal"
+
+msgid "size"
+msgstr "size"
+
+msgid "bye"
+msgstr "bye"
+
+msgid "quit"
+msgstr "quit"
+
+msgid "help"
+msgstr "help"
+
+msgid " aus.\r\n"
+msgstr " off\r\n"
+
+msgid "Ungültiger Befehl.\r\n"
+msgstr "Invalid command.\r\n"
+
+msgid "Mehrdeutiger Befehl.\r\n"
+msgstr "Ambiguous command.\r\n"
+
+msgid "Benutzer: "
+msgstr "User: "
+
+msgid "Fernes Verzeichnis: "
+msgstr "Remote directory: "
+
+msgid "Ferne Datei: "
+msgstr "Remote file: "
+
+msgid "Lokale Datei: "
+msgstr "Local file: "
+
 msgid "Verzeichnis: "
 msgstr "Directory: "
+
+msgid "Von: "
+msgstr "From "
+
+msgid "Nach: "
+msgstr "To: "
+
+msgid "bin"
+msgstr "bin"
+
+msgid "image"
+msgstr "image"
+
+msgid "asc"
+msgstr "asc"
+
+msgid "Unbekannte £bertragungsart.\r\n"
+msgstr "Unknown transfer type.\r\n"
+
+msgid "£bertragungsart: binär.\r\n"
+msgstr "Transfer type: binary\r\n"
+
+msgid "£bertragungsart: ASCII.\r\n"
+msgstr "Transfer type: ASCII.\r\n"
+
+msgid "Interaktiver Modus"
+msgstr "Interactive mode"
+
+msgid "Hash-Zeichen (je 2 KB)"
+msgstr "Hash marks (each 2 KB)"
+
+msgid "Passiver Modus"
+msgstr "Passive mode"
+
+msgid "Ausführlich"
+msgstr "Verbose"
+
+msgid "Befehle zeigen"
+msgstr "Show commands"
+
+msgid "£bertragungsart binär"
+msgstr "Transfer type binary"
+
+msgid "£bertragungsart ASCII"
+msgstr "Transfer type ASCII"
+
+msgid ", passiv"
+msgstr ", pasv"
+
+msgid ", aktiv"
+msgstr ", port"
+
+msgid ", fragt bei mget/mput"
+msgstr ", asks on mget/mput"
+
+msgid ", fragt nicht"
+msgstr ", no prompt"
+
+msgid ", ausführlich"
+msgstr ", verbose"
+
+msgid ", Hash"
+msgstr ", Hash"
+
+msgid ", Debug"
+msgstr ", Debug"
+
+msgid "Befehl: "
+msgstr "Comm.: "
+
+msgid "Skript nicht gefunden.\r\n"
+msgstr "Script not found.\r\n"
+
+msgid "FTP [-n] [-v] [-i] [-d] [-A] [-4|-6] [-s:Datei] [Rechner [Port]]\r\n"
+msgstr "FTP [-n] [-v] [-i] [-d] [-A] [-4|-6] [-s:file] [host [port]]\r\n"
+
+msgid "ftp> "
+msgstr "ftp> "

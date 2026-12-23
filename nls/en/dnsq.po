@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/dnsq.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "in-addr.arpa"
+msgstr "in-addr.arpa"
+
+msgid "ip6.arpa"
+msgstr "ip6.arpa"
+
+msgid "::ffff:"
+msgstr "::ffff:"

@@ -1,8 +1,230 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_edit.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "&Neu"
+msgstr "&New"
+
+msgid "&Öffnen..."
+msgstr "&Open..."
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid "Strg+S"
+msgstr "Ctrl+S"
+
+msgid "Speichern &unter..."
+msgstr "Save &as..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Ausschneiden"
+msgstr "Cu&t"
+
+msgid "Umschalt+Entf"
+msgstr "Shift+Del"
+
+msgid "&Kopieren"
+msgstr "&Copy"
+
+msgid "Strg+Einfg"
+msgstr "Ctrl+Ins"
+
+msgid "&Einfügen"
+msgstr "&Paste"
+
+msgid "Umschalt+Einfg"
+msgstr "Shift+Ins"
+
+msgid "&Löschen"
+msgstr "De&lete"
+
+msgid "Entf"
+msgstr "Del"
+
+msgid "&Suchen..."
+msgstr "&Find..."
+
+msgid "&Weitersuchen"
+msgstr "Find &next"
+
+msgid "Ä&ndern..."
+msgstr "&Change..."
+
+msgid "&Tastenbelegung"
+msgstr "&Keyboard"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Suchen"
+msgstr "&Search"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "UNBENANNT"
+msgstr "UNTITLED"
+
+msgid "AT-DOS Editor  <F1=Hilfe>  Alt: Menü"
+msgstr "AT-DOS Editor  <F1=Help>  Alt: Menu"
+
+msgid "< OK >   < Abbrechen >"
+msgstr "< OK >   < Cancel >"
+
+msgid "Öffnen"
+msgstr "Open"
+
+msgid "Dateiname:"
+msgstr "File name:"
+
+msgid "Dateien und Verzeichnisse:"
+msgstr "Files and directories:"
+
+msgid "(keine passenden Dateien)"
+msgstr "(no matching files)"
+
+msgid "Die Datei ist zu groß (höchstens 512 KB)."
+msgstr "The file is too large (512 KB at most)."
+
+msgid "Die Datei kann nicht angelegt werden."
+msgstr "The file cannot be created."
+
 msgid "Der Datenträger ist schreibgeschützt."
 msgstr "The disk is write-protected."
 
+msgid "Fehler beim Schreiben - Datenträger voll?"
+msgstr "Error on writing - disk full?"
+
+msgid "Speichern unter"
+msgstr "Save as"
+
+msgid "Die Datei gibt es schon. Überschreiben?"
+msgstr "The file already exists. Overwrite it?"
+
+msgid "< Ja >   < Nein >"
+msgstr "< Yes >  < No >"
+
 msgid "JN"
 msgstr "JN"
+
+msgid "Die Datei wurde geändert."
+msgstr "The file was changed."
+
+msgid "Jetzt speichern?"
+msgstr "Save it now?"
+
+msgid "< Ja >   < Nein >   < Abbrechen >"
+msgstr "< Yes >  < No >  < Cancel >"
+
+msgid "JN\033"
+msgstr "JN\033"
+
+msgid "Die Markierung ist zu groß für die"
+msgstr "The selection is too large for the"
+
+msgid "Zwischenablage (höchstens 64 KB)."
+msgstr "clipboard (64 KB at most)."
+
+msgid "Kein Speicher für die Zwischenablage."
+msgstr "No memory for the clipboard."
+
+msgid "Kein Platz mehr im Text (512 KB)."
+msgstr "No room left in text (512 KB)."
+
+msgid "Nicht gefunden:"
+msgstr "Not found:"
+
+msgid "Suchen nach:"
+msgstr "Search for:"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Ändern in:"
+msgstr "Change to:"
+
+msgid "Ändern"
+msgstr "Chang"
+
+msgid "Diese Stelle ändern?"
+msgstr "Change this one?"
+
+msgid "< Ja >  < Nein >  < Alle >  < Abbrechen >"
+msgstr "< Yes >  < No >  < All >  < Cancel >"
+
+msgid "JNA\033"
+msgstr "JNA\033"
+
+msgid "Änderungen vorgenommen:"
+msgstr "Changes made:"
+
+msgid "Pfeile, Pos1, Ende, Bild auf/ab   bewegen"
+msgstr "Arrows, Home, End, PgUp/PgDn      move"
+
+msgid "Strg+Pfeil links/rechts           Wort zurück/vor"
+msgstr "Ctrl+Left/Right                 word back/forward"
+
+msgid "Strg+Pos1 / Strg+Ende             Anfang/Ende des Textes"
+msgstr "Ctrl+Home / Ctrl+End              start/end of the text"
+
+msgid "Umschalt+Bewegung                 markieren"
+msgstr "Shift+movement                    select"
+
+msgid "Umschalt+Entf / Strg+Einfg        ausschneiden / kopieren"
+msgstr "Shift+Del / Ctrl+Ins              cut / copy"
+
+msgid "Umschalt+Einfg                    einfügen"
+msgstr "Shift+Ins                         paste"
+
+msgid "Entf                              Zeichen/Markierung löschen"
+msgstr "Del                               delete character/selection"
+
+msgid "Strg+Y                            Zeile ausschneiden"
+msgstr "Ctrl+Y                            cut line"
+
+msgid "Einfg                             Überschreiben ein/aus"
+msgstr "Ins                               overtype on/off"
+
+msgid "Strg+S                            speichern"
+msgstr "Ctrl+S                            save"
+
+msgid "F3                                weitersuchen"
+msgstr "F3                                find next"
+
+msgid "Alt oder F10                      Menü"
+msgstr "Alt or F10                        menu"
+
+msgid "Tastenbelegung"
+msgstr "Keyboard"
+
+msgid "Datei nicht gefunden:"
+msgstr "File not found:"
+
+msgid "AT-DOS Editor 1.0"
+msgstr "AT-DOS Editor 1.0"
+
+msgid "Teil von AT-DOS "
+msgstr "Part of AT-DOS "
+
+msgid "Das System wird heruntergefahren."
+msgstr "The system is shutting down."
+
+msgid "Geänderte Datei vorher speichern?"
+msgstr "Save the changed file first?"
+
+msgid "Bildschirm-Editor.\r\n\r\nEDIT [Datei]\r\n"
+msgstr "Full-screen editor.\r\n\r\nEDIT [file]\r\n"
+
+msgid "Nicht genug Speicher für EDIT.\r\n"
+msgstr "Not enough memory for EDIT.\r\n"
+
+msgid "Vollbild nicht verfügbar.\r\n"
+msgstr "Full screen not available\r\n"

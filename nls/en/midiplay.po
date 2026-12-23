@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/midiplay.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "FM-Synthese belegt"
+msgstr "FM synth is busy"
+
+msgid "kein Platz im Kernel für die FM-Register"
+msgstr "no room in kernel for the FM registers"
+
+msgid "keine FM-Synthese (OPL)"
+msgstr "no FM synthesizer (OPL)"
+
+msgid "nicht genügend Arbeitsspeicher"
+msgstr "not enough memory"
+
+msgid "keine MIDI-Datei - "
+msgstr "not a MIDI file - "
+
+msgid "SMPTE-Zeitbasis wird nicht unterstützt"
+msgstr "SMPTE time base is not supported"
+
+msgid "MIDI belegt"
+msgstr "MIDI busy"
+
+msgid "MIDI nicht möglich"
+msgstr "MIDI impossible"
+
+msgid "  MIDI über MPU-401, "
+msgstr "  MIDI on MPU-401, "
+
+msgid "  MIDI über FM (OPL3), "
+msgstr "  MIDI on FM (OPL3), "
+
+msgid "  MIDI über FM (OPL2), "
+msgstr "  MIDI on FM (OPL2), "
+
+msgid " Spur(en)\r\n"
+msgstr " track(s)\r\n"
+
+msgid "  IMF über FM (OPL2-Betrieb), "
+msgstr "  IMF on FM (OPL2 mode), "

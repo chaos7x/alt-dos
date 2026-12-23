@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sleep.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Wartet die angegebene Zeit.\r\n"
+"\r\n"
+"SLEEP Zahl[s|m|h] ...   (auch Dezimalstellen, z. B. 0.5)\r\n"
+msgstr ""
+"Waits for the given time.\r\n"
+"\r\n"
+"SLEEP number[s|m|h] ...   (also decimals, e.g. 0.5)\r\n"
+
+msgid "sleep: ungültige Zeit: "
+msgstr "sleep: invalid time: "
+
+msgid "sleep: Zeit fehlt\r\n"
+msgstr "sleep: no time\r\n"

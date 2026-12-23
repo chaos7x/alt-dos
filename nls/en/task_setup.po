@@ -1,8 +1,420 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_setup.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "AT-DOS 6 Setup"
+msgstr "AT-DOS 6 Setup"
+
+msgid "EINGABE=Weiter  F3=Setup beenden"
+msgstr "ENTER=Continue  F3=Quit Setup"
+
+msgid "\r\nWeiter mit der EINGABETASTE ..."
+msgstr "\r\nPress ENTER to continue ..."
+
+msgid "J=Startcode schreiben  N=So lassen  F3=Setup beenden"
+msgstr "Y=Write startup code  N=Leave it  F3=Quit Setup"
+
+msgid "Der Master Boot Record der ersten Festplatte hat keinen Startcode"
+msgstr "The master boot record of the first hard disk has no startup code"
+
+msgid "(die Partitionen wurden nicht mit FDISK angelegt). So startet der"
+msgstr "(the partitions were not created with FDISK). So the computer"
+
+msgid "Computer nach dem Setup nicht von der Festplatte."
+msgstr "will not start from the hard disk after Setup."
+
+msgid "Soll Setup den Standard-Startcode schreiben? Die Partitionstabelle"
+msgstr "Should Setup write the standard startup code? The partition table"
+
+msgid "bleibt unverändert."
+msgstr "remains unchanged."
+
+msgid "Bestehendes Dateisystem beibehalten (keine Änderungen)"
+msgstr "Keep the existing file system (no changes)"
+
+msgid "Laufwerk mit FAT formatieren"
+msgstr "Format the drive with FAT"
+
+msgid "Laufwerk mit FAT32 formatieren"
+msgstr "Format the drive with FAT32"
+
+msgid "Laufwerk mit HPFS formatieren"
+msgstr "Format the drive with HPFS"
+
+msgid "Laufwerk mit ext2 formatieren"
+msgstr "Format the drive with ext2"
+
+msgid "Laufwerk mit ext3 formatieren"
+msgstr "Format the drive with ext3"
+
+msgid "Laufwerk in HPFS umwandeln (Daten bleiben)"
+msgstr "Convert the drive to HPFS (data is kept)"
+
+msgid "Die Dateien auf dem Laufwerk bleiben erhalten."
+msgstr "The files on the drive are kept."
+
+msgid "FAT: lesen alle DOS-Versionen; Laufwerke bis 2 GB."
+msgstr "FAT: readable by all DOS versions; up to 2 GB."
+
+msgid "FAT32: große Laufwerke; lesen Windows 95 OSR2 und neuere."
+msgstr "FAT32: large drives; for Windows 95 OSR2 and later."
+
+msgid "HPFS (wie OS/2): lange Namen, schnell bei großen Verzeichnissen."
+msgstr "HPFS (like OS/2): long names, fast with big directories."
+
+msgid "ext2 (Linux): Linux liest und schreibt es."
+msgstr "ext2 (Linux): Linux reads and writes it."
+
+msgid "ext3 (Linux) mit Journal: nach einem Absturz schnell wieder sauber."
+msgstr "ext3 (Linux) with journal: quickly clean again after a crash."
+
+msgid "Setup richtet auf FAT ein und wandelt danach um (zurück mit CONVERT)."
+msgstr "Setup installs on FAT and converts afterwards (back with CONVERT)."
+
+msgid "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
+msgstr "ENTER=Continue  ESC=Other drive  F3=Quit Setup"
+
+msgid "EINGABE=Fortsetzen  F3=Setup beenden"
+msgstr "ENTER=Continue  F3=Quit Setup"
+
+msgid "Setup richtet AT-DOS auf diesem Laufwerk ein:"
+msgstr "Setup installs AT-DOS on this drive:"
+
+msgid "nicht formatiert"
+msgstr "not formatted"
+
+msgid " MB frei)"
+msgstr " MB free)"
+
+msgid "Wählen Sie ein Dateisystem für das Laufwerk aus der Liste. Mit den"
+msgstr "Select a file system for the drive from the list. Use the arrow"
+
+msgid "Pfeiltasten markieren, mit der EINGABETASTE bestätigen."
+msgstr "keys to highlight it and ENTER to confirm."
+
+msgid "Mit ESC wählen Sie ein anderes Laufwerk für AT-DOS."
+msgstr "Press ESC to select another drive for AT-DOS."
+
+msgid "EINGABE=Formatieren  ESC=Zurück  F3=Setup beenden"
+msgstr "ENTER=Format  ESC=Back  F3=Quit Setup"
+
+msgid "Setup formatiert Laufwerk "
+msgstr "Setup formats drive "
+
+msgid " jetzt mit "
+msgstr " now with "
+
+msgid " (Schnellformatierung)."
+msgstr " (quick format)."
+
+msgid "ACHTUNG: Alle Dateien auf dem Laufwerk gehen dabei verloren!"
+msgstr "WARNING: All files on the drive will be lost!"
+
+msgid "FORMAT fragt danach noch einmal - mit J beantworten."
+msgstr "FORMAT will ask again after this - answer Y."
+
+msgid " /Q /V:AT-DOS /FS:"
+msgstr " /Q /V:AT-DOS /FS:"
+
+msgid "Das ext-Laufwerk ließ sich nicht einrichten (EXT.IFS)."
+msgstr "The ext drive could not be set up (EXT.IFS)."
+
+msgid "EINGABE=FDISK starten  F5=Ohne diese Platte weiter  F3=Setup beenden"
+msgstr "ENTER=Start FDISK  F5=Continue without this disk  F3=Quit Setup"
+
+msgid "Festplatte "
+msgstr "Hard disk "
+
+msgid " MB) ist noch leer - ohne Partition."
+msgstr " MB) is still empty - no partition."
+
+msgid "Soll AT-DOS darauf eingerichtet werden, legen Sie mit FDISK eine"
+msgstr "To install AT-DOS on it, use FDISK to create a partition"
+
+msgid "Partition an (Menüpunkt 1; bei mehreren Platten erst mit Punkt 5"
+msgstr "(menu item 1; with several disks first select the disk with"
+
+msgid "die Platte wählen). Danach startet der Computer neu; lassen Sie"
+msgstr "item 5). Then the computer restarts; leave the"
+
+msgid "die Setup-CD im Laufwerk, Setup macht dann weiter."
+msgstr "Setup CD in the drive, Setup will then continue."
+
+msgid "die Setup-Diskette 1 im Laufwerk, Setup macht dann weiter."
+msgstr "Setup diskette 1 in the drive, Setup will then continue."
+
+msgid "Mit F5 nimmt Setup ein schon vorhandenes Laufwerk."
+msgstr "With F5 Setup uses a drive that already exists."
+
+msgid "F3=Setup beenden"
+msgstr "F3=Quit Setup"
+
+msgid "Setup hat keine Festplatte gefunden. Prüfen Sie die Verkabelung"
+msgstr "Setup found no hard disk. Check the cabling and"
+
+msgid "und die Treiber in CONFIG.SYS (IDE.SYS, SCSI-Treiber)."
+msgstr "the drivers in CONFIG.SYS (IDE.SYS, SCSI drivers)."
+
+msgid "EINGABE=FDISK starten  F3=Setup beenden"
+msgstr "ENTER=Start FDISK  F3=Quit Setup"
+
+msgid "Auf der Festplatte ist noch kein Laufwerk für AT-DOS eingerichtet."
+msgstr "There is no drive for AT-DOS on the hard disk yet."
+
+msgid "Setup startet jetzt FDISK. Legen Sie dort eine primäre DOS-Partition"
+msgstr "Setup now starts FDISK. Create a primary DOS partition there"
+
+msgid "an (Menüpunkt 1). Danach startet der Computer neu; lassen Sie die"
+msgstr "(menu item 1). Then the computer restarts; leave the"
+
+msgid "Setup-CD im Laufwerk, Setup macht dann weiter."
+msgstr "Setup CD in the drive, Setup then continues."
+
+msgid "Setup-Diskette 1 im Laufwerk, Setup macht dann weiter."
+msgstr "Setup diskette 1 in the drive, Setup continues."
+
+msgid "Auf welchem Laufwerk soll AT-DOS eingerichtet werden?"
+msgstr "On which drive should AT-DOS be installed?"
+
+msgid "Laufwerk (Buchstabe):"
+msgstr "Drive (letter):"
+
+msgid "Setup liest die PCI-Geräte ..."
+msgstr "Setup reads PCI devices ..."
+
+msgid "ESC=ISA-Suche überspringen"
+msgstr "ESC=Skip ISA search"
+
+msgid "Setup sucht Karten am ISA-Bus (Treiber werden probeweise geladen):"
+msgstr "Setup searches for cards on the ISA bus (drivers are tried):"
+
+msgid "Hängt der Rechner, starten Sie neu - Setup läßt diesen Treiber"
+msgstr "If the computer hangs, restart it - Setup will then skip"
+
+msgid "dann aus. Mit ESC überspringen Sie die ISA-Suche."
+msgstr "this driver. Press ESC to skip the ISA search."
+
+msgid "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
+msgstr "@ to @ENDE@: rewritten by SETUP /HW, all: \\DOS\\CONFIG.TXT\r\n"
+
+msgid "REM @TREIBER "
+msgstr "REM @TREIBER "
+
+msgid "REM @ENDE@"
+msgstr "REM @ENDE@"
+
+msgid "REM @ENDE@\r\n"
+msgstr "REM @ENDE@\r\n"
+
+msgid "SETUP /START"
+msgstr "SETUP /START"
+
+msgid "Kopiere "
+msgstr "Copying "
+
+msgid "EINGABE=Wiederholen  ESC=Überspringen  F3=Setup beenden"
+msgstr "ENTER=Retry  ESC=Skip  F3=Quit Setup"
+
 msgid "Fehler beim Kopieren von"
 msgstr "Error copying"
 
+msgid "Ist die Diskette eingelegt und das Ziel nicht voll?"
+msgstr "Is the diskette inserted and the target not full?"
+
+msgid "Setup kopiert die Dateien von der CD, Teil"
+msgstr "Setup copies the files from the CD, part"
+
+msgid "Setup kopiert die Dateien von Diskette"
+msgstr "Setup copies the files from diskette"
+
+msgid "Auf der Setup-CD fehlt ein Teil - ist es die richtige CD?"
+msgstr "A part is missing on the Setup CD - is it the right one?"
+
+msgid "Legen Sie die Diskette"
+msgstr "Insert diskette"
+
+msgid "AT-DOS 6 Setup-Diskette"
+msgstr "AT-DOS 6 Setup diskette"
+
 msgid "in Laufwerk"
 msgstr "in drive"
+
+msgid "ein und drücken Sie die EINGABETASTE."
+msgstr "and press the ENTER key."
+
+msgid "(nichts Besonderes - nur Standardgeräte)"
+msgstr "(nothing special - only standard ones)"
+
+msgid "\\DOS\\SYSTEM\\HW.LST fehlt - Setup kann die Hardware nicht suchen."
+msgstr "\\DOS\\SYSTEM\\HW.LST missing - Setup cannot detect hardware."
+
+msgid "EINGABE=CONFIG.SYS schreiben  F3=Abbrechen"
+msgstr "ENTER=Write CONFIG.SYS  F3=Cancel"
+
+msgid "Gefundene Treiber:"
+msgstr "Drivers found:"
+
+msgid "Setup schreibt die Treiberteile der CONFIG.SYS neu (zwischen"
+msgstr "Setup rewrites the driver parts of CONFIG.SYS (between"
+
+msgid "REM @TREIBER und REM @ENDE@); alles andere bleibt. Die bisherige"
+msgstr "REM @TREIBER and REM @ENDE@); all else is kept. The previous"
+
+msgid "Fassung heißt danach CONFIG.BAK."
+msgstr "version is named CONFIG.BAK."
+
+msgid "Beim letzten Lauf hing:"
+msgstr "Last run hung with:"
+
+msgid "Er bleibt aus (\\DOS\\SYSTEM\\SETUPHW.LOG löschen = neu versuchen)."
+msgstr "It stays off (delete \\DOS\\SYSTEM\\SETUPHW.LOG = try again)."
+
+msgid "CONFIG.SYS konnte nicht geschrieben werden."
+msgstr "CONFIG.SYS could not be written."
+
+msgid "EINGABE=Neu starten  F3=Zur Eingabeaufforderung"
+msgstr "ENTER=Restart  F3=To the command prompt"
+
+msgid "\\DOS\\CONFIG.TXT fehlt oder ist zu groß - die CONFIG.SYS bleibt"
+msgstr "\\DOS\\CONFIG.TXT is missing or too large - CONFIG.SYS remains"
+
+msgid "unverändert."
+msgstr "unchanged."
+
+msgid "CONFIG.SYS ist neu geschrieben. Die Treiber wirken nach dem Neustart."
+msgstr "CONFIG.SYS was rewritten. The drivers take effect after a restart."
+
+msgid ""
+"Richtet AT-DOS von den Setup-Disketten auf der Festplatte ein.\r\n"
+"\r\n"
+"SETUP [Quelle:]\r\n"
+"SETUP /HW\r\n"
+"\r\n"
+"  Quelle  Laufwerk mit der Setup-Diskette 1 (Vorgabe: Startlaufwerk)\r\n"
+"  /HW     Hardware neu suchen (nach einem Kartentausch) und die\r\n"
+"          Treiberteile der CONFIG.SYS neu schreiben\r\n"
+msgstr ""
+"Installs AT-DOS from the Setup diskettes on the hard disk.\r\n"
+"\r\n"
+"SETUP [source:]\r\n"
+"SETUP /HW\r\n"
+"\r\n"
+"  source  drive with Setup diskette 1 (default: startup drive)\r\n"
+"  /HW     detect the hardware again (after changing a card) and\r\n"
+"          rewrite the driver parts of CONFIG.SYS\r\n"
+
+msgid "SETUP läuft nur von der AT-DOS-Setup-Diskette 1 (SETUP.ID fehlt).\r\n"
+msgstr "SETUP runs only from AT-DOS Setup diskette 1 (no SETUP.ID).\r\n"
+
+msgid "EINGABE=Weiter  F3=Zur Eingabeaufforderung"
+msgstr "ENTER=Continue  F3=To the command prompt"
+
+msgid "Willkommen bei AT-DOS!"
+msgstr "Welcome to AT-DOS!"
+
+msgid "Setup richtet AT-DOS 6 auf der Festplatte Ihres Computers ein. Ist"
+msgstr "Setup installs AT-DOS 6 on the hard disk of your computer. If"
+
+msgid "schon ein AT-DOS darauf, wird es aktualisiert; CONFIG.SYS und"
+msgstr "there already is an AT-DOS on it, it is updated; CONFIG.SYS"
+
+msgid "AUTOEXEC.CMD bleiben dann erhalten."
+msgstr "and AUTOEXEC.CMD are then kept."
+
+msgid "Alle Dateien liegen auf der Setup-CD. Mit F3 kommen Sie zur"
+msgstr "All files are on the Setup CD. F3 takes you to the"
+
+msgid "Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...)."
+msgstr "command prompt (FDISK, FORMAT, CHKDSK, EDIT, ...)."
+
+msgid "Sie brauchen alle   Setup-Disketten. Diskette 1 ist zugleich eine"
+msgstr "You need all        Setup diskettes. Diskette 1 is also an"
+
+msgid "Notfalldiskette: mit F3 kommen Sie zur Eingabeaufforderung (FDISK,"
+msgstr "emergency diskette: F3 takes you to the command prompt"
+
+msgid "FORMAT, CHKDSK, EDIT, ...)."
+msgstr "(FDISK, FORMAT, EDIT, ...)."
+
+msgid "Weiter mit der EINGABETASTE."
+msgstr "Press ENTER to continue."
+
+msgid "Auf dem Ziellaufwerk ist nicht genug Platz frei."
+msgstr "There is not enough free space on the target."
+
+msgid "Benötigt (KB):"
+msgstr "Needed (KB):"
+
+msgid "Frei (KB):"
+msgstr "Free (KB):"
+
+msgid "EINGABE=Einrichten  F3=Setup beenden"
+msgstr "ENTER=Install     F3=Quit Setup"
+
+msgid "Setup ist bereit:"
+msgstr "Setup is ready:"
+
+msgid "Ziellaufwerk:"
+msgstr "Target drive:"
+
+msgid "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
+msgstr "The existing AT-DOS is updated: CONFIG.SYS keeps all of your"
+
+msgid "AT-DOS wird neu eingerichtet."
+msgstr "AT-DOS is newly installed."
+
+msgid "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK)."
+msgstr "lines, only the drivers are renewed (old version CONFIG.BAK)."
+
+msgid "CONFIG.SYS bekommt nur die Treiber, die ein Gerät gefunden haben"
+msgstr "CONFIG.SYS gets only the drivers that found a device"
+
+msgid "(alle mit Erklärung in \\DOS\\CONFIG.TXT). Erkannt:"
+msgstr "(all explained in \\DOS\\CONFIG.TXT). Detected:"
+
+msgid "Beim letzten Lauf hing"
+msgstr "Last run hung with:"
+
+msgid "- diesmal ausgelassen."
+msgstr "- skipped this time."
+
+msgid "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT)."
+msgstr "Then Setup converts the drive to HPFS (CONVERT)."
+
+msgid "Setup schreibt CONFIG.SYS und AUTOEXEC.CMD und überträgt das System ..."
+msgstr "Setup writes CONFIG.SYS and AUTOEXEC.CMD and transfers the system ..."
+
+msgid "CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden."
+msgstr "CONFIG.SYS/AUTOEXEC.CMD could not be written."
+
+msgid "SYS ist fehlgeschlagen - das Ziellaufwerk ist nicht startfähig."
+msgstr "SYS has failed - the target drive is not bootable."
+
+msgid "Setup wandelt das Ziellaufwerk in HPFS um ..."
+msgstr "Setup converts the target drive to HPFS ..."
+
+msgid " /FS:HPFS /AUTO"
+msgstr " /FS:HPFS /AUTO"
+
+msgid "Die Umwandlung in HPFS ist fehlgeschlagen - AT-DOS bleibt auf FAT."
+msgstr "The conversion to HPFS has failed - AT-DOS stays on FAT."
+
+msgid "AT-DOS ist eingerichtet."
+msgstr "AT-DOS is installed."
+
+msgid "Nach dem Kopieren erkannt und in CONFIG.SYS eingetragen:"
+msgstr "Detected after copying and added to CONFIG.SYS:"
+
+msgid "Drücken Sie die EINGABETASTE, um den Computer neu zu starten."
+msgstr "Press ENTER to restart the computer."
+
+msgid "Die CD kann im Laufwerk bleiben: ohne Tastendruck startet AT-DOS"
+msgstr "The CD may stay in the drive: without a key AT-DOS starts"
+
+msgid "nach 5 Sekunden von der Festplatte."
+msgstr "from the hard disk after 5 seconds."
+
+msgid "Entfernen Sie die Diskette aus dem Laufwerk und drücken Sie die"
+msgstr "Remove the diskette from the drive and press ENTER"
+
+msgid "EINGABETASTE, um den Computer von der Festplatte neu zu starten."
+msgstr "to restart the computer from the hard disk."

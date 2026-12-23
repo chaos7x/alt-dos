@@ -1,5 +1,117 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_md5sum.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "md5sum"
+msgstr "md5sum"
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid ": Lesefehler\r\n"
+msgstr ": read error\r\n"
+
 msgid ": Datei nicht gefunden\r\n"
 msgstr ": file not found\r\n"
+
+msgid ": FEHLER beim Öffnen oder Lesen\r\n"
+msgstr ": ERROR on opening or reading\r\n"
+
+msgid ": FEHLER\r\n"
+msgstr ": FAILED\r\n"
+
+msgid ": Zeile "
+msgstr ": line "
+
+msgid ": falsches Format\r\n"
+msgstr ": wrong format\r\n"
+
+msgid ": ungültiger Schalter - "
+msgstr ": invalid switch - "
+
+msgid "Bildet und prüft "
+msgstr "Makes and checks "
+
+msgid "-Prüfsummen (nach dem Vorbild von GNU "
+msgstr " checksums (modelled on GNU "
+
+msgid " [-b|-t] [--tag] [Datei...]\r\n"
+msgstr " [-b|-t] [--tag] [file...]\r\n"
+
+msgid ""
+" -c [--quiet] [--status] [-w] [--ignore-missing] [Liste...]\r\n"
+"\r\n"
+"  -b       Ausgabe \"Summe *Name\" (binär; gelesen wird immer binär)\r\n"
+"  --tag    Ausgabe \""
+msgstr ""
+" -c [--quiet] [--status] [-w] [--ignore-missing] [list...]\r\n"
+"\r\n"
+"  -b       output \"sum *name\" (binary; reading is always binary)\r\n"
+"  --tag    output \""
+
+msgid ""
+" (Name) = Summe\"\r\n"
+"  -c       Summen aus der Liste prüfen (auch Listen von Linux)\r\n"
+"  --quiet  kein OK melden          --status  gar nichts, nur ERRORLEVEL\r\n"
+"  -w       Zeilen mit falschem Format melden\r\n"
+"  --ignore-missing  fehlende Dateien übergehen\r\n"
+"Ohne Datei oder mit - die Standardeingabe; Platzhalter gehen.\r\n"
+"Beispiel: "
+msgstr ""
+" (name) = sum\"\r\n"
+"  -c       check sums from the list (also lists from Linux)\r\n"
+"  --quiet  do not report OK        --status  nothing at all, only ERRORLEVEL\r\n"
+"  -w       report lines with wrong format\r\n"
+"  --ignore-missing  skip missing files\r\n"
+"Without file or with - standard input; wildcards are allowed.\r\n"
+"Example: "
+
+msgid " *.EXE > LISTE.TXT, später "
+msgstr " *.EXE > LIST.TXT, later "
+
+msgid " -c LISTE.TXT\r\n"
+msgstr " -c LIST.TXT\r\n"
+
+msgid "--binary"
+msgstr "--binary"
+
+msgid "--text"
+msgstr "--text"
+
+msgid "--check"
+msgstr "--check"
+
+msgid "--quiet"
+msgstr "--quiet"
+
+msgid "--status"
+msgstr "--status"
+
+msgid "--warn"
+msgstr "--warn"
+
+msgid "--ignore-missing"
+msgstr "--ignore-missing"
+
+msgid "--tag"
+msgstr "--tag"
+
+msgid "--strict"
+msgstr "--strict"
+
+msgid ": keine gültigen Zeilen mit "
+msgstr ": no valid lines with "
+
+msgid "-Prüfsummen gefunden\r\n"
+msgstr "checksums found\r\n"
+
+msgid ": WARNUNG: "
+msgstr ": WARNING: "
+
+msgid " Zeile(n) mit falschem Format\r\n"
+msgstr " line(s) with wrong format\r\n"
+
+msgid " Datei(en) nicht lesbar\r\n"
+msgstr " file(s) not readable\r\n"
+
+msgid " Prüfsumme(n) passen NICHT\r\n"
+msgstr " checksum(s) do NOT match\r\n"

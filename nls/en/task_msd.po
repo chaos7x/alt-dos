@@ -1,5 +1,411 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_msd.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Computer..."
+msgstr "Computer..."
+
+msgid "Speicher..."
+msgstr "Memory..."
+
+msgid "Video..."
+msgstr "Video..."
+
+msgid "Betriebssystem..."
+msgstr "Operating system"
+
+msgid "Maus..."
+msgstr "Mouse"
+
+msgid "Laufwerke..."
+msgstr "Drives..."
+
+msgid "LPT-Anschlüsse..."
+msgstr "LPT ports..."
+
+msgid "COM-Anschlüsse..."
+msgstr "COM ports..."
+
+msgid "IRQ-Status..."
+msgstr "IRQ status..."
+
+msgid "Treiber..."
+msgstr "Drivers..."
+
+msgid "CSVBMLPOQT"
+msgstr "CMVOUDLPQR"
+
+msgid "Intel"
+msgstr "Intel"
+
+msgid "NCR/Symbios"
+msgstr "NCR/Symbios"
+
+msgid "Cirrus"
+msgstr "Cirrus"
+
+msgid "nVidia"
+msgstr "nVidia"
+
+msgid "Matrox"
+msgstr "Matrox"
+
+msgid "3dfx"
+msgstr "3dfx"
+
+msgid "Tseng"
+msgstr "Tseng"
+
+msgid "Trident"
+msgstr "Trident"
+
+msgid "Realtek"
+msgstr "Realtek"
+
+msgid "Adaptec"
+msgstr "Adaptec"
+
+msgid "BusLogic"
+msgstr "BusLogic"
+
+msgid "Ensoniq"
+msgstr "Ensoniq"
+
+msgid "Creative"
+msgstr "Creative"
+
+msgid "Bochs/QEMU"
+msgstr "Bochs/QEMU"
+
+msgid "virtio"
+msgstr "virtio"
+
+msgid "VirtualBox"
+msgstr "VirtualBox"
+
+msgid "VMware"
+msgstr "VMware"
+
+msgid "VGA (alt)"
+msgstr "VGA (old)"
+
+msgid "Gerät (alt)"
+msgstr "Dev. (old)"
+
+msgid "SCSI-Controller"
+msgstr "SCSI controller"
+
+msgid "IDE-Controller"
+msgstr "IDE controller"
+
+msgid "Diskettencontroller"
+msgstr "Floppy controller"
+
+msgid "Massenspeicher"
+msgstr "Mass storage"
+
+msgid "Netzwerk"
+msgstr "Network"
+
+msgid "VGA-Grafik"
+msgstr "VGA video"
+
+msgid "Grafik"
+msgstr "Video"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Multimedia"
+msgstr "Multimedia"
+
+msgid "Speicher"
+msgstr "Memory"
+
+msgid "Host-Brücke"
+msgstr "Host bridge"
+
+msgid "ISA-Brücke"
+msgstr "ISA bridge"
+
+msgid "PCI-PCI-Brücke"
+msgstr "PCI-PCI bridge"
+
+msgid "CardBus"
+msgstr "CardBus"
+
+msgid "Brücke"
+msgstr "Bridge"
+
+msgid "Kommunikation"
+msgstr "Communication"
+
+msgid "Systemgerät"
+msgstr "System dev."
+
+msgid "Serieller Bus"
+msgstr "Serial bus"
+
+msgid "unbekannt"
+msgstr "unknown"
+
+msgid "keins"
+msgstr "none"
+
+msgid "Prozessor:"
+msgstr "Processor:"
+
+msgid "80486 oder neuer"
+msgstr "80486 or newer"
+
+msgid "Koprozessor:"
+msgstr "Coprocessor:"
+
+msgid "keiner"
+msgstr "none"
+
+msgid "im Prozessor"
+msgstr "in the CPU"
+
+msgid "80287XL (387-Kern)"
+msgstr "80287XL (387 core)"
+
+msgid "BIOS-Datum:"
+msgstr "BIOS date:"
+
+msgid "BIOS-Modellbyte:"
+msgstr "BIOS model byte:"
+
+msgid "(kein Text gefunden)"
+msgstr "(no text found)"
+
+msgid " (APM=OFF: SHUTDOWN schaltet nicht aus)"
+msgstr " (APM=OFF: SHUTDOWN does not power off)"
+
+msgid " (SHUTDOWN schaltet aus)"
+msgstr " (SHUTDOWN powers off)"
+
+msgid "nicht vorhanden"
+msgstr "not present"
+
+msgid " min"
+msgstr " min"
+
+msgid "Laufzeit:"
+msgstr "Uptime:"
+
+msgid "ISA (AT)"
+msgstr "ISA (AT)"
+
+msgid "ISA und PCI"
+msgstr "ISA and PCI"
+
+msgid "Konventionell:"
+msgstr "Conventional:"
+
+msgid "Erweitert (ab 1 MB):"
+msgstr "Extended (from 1 MB)"
+
+msgid "Verwaltet:"
+msgstr "Managed:"
+
+msgid "Frei:"
+msgstr "Free:"
+
+msgid "vom DOS (HIMEM/EMM386, DOS-Box)"
+msgstr "by DOS (HIMEM/EMM386, DOS box)"
+
+msgid "Kernel:"
+msgstr "Kernel:"
+
+msgid "Programme:"
+msgstr "Programs:"
+
+msgid "nicht nötig (Protected Mode)"
+msgstr "not needed (protected mode)"
+
+msgid "Grafikkarte:"
+msgstr "Video card:"
+
+msgid "keine VGA (EGA/CGA/MDA)"
+msgstr "no VGA (EGA/CGA/MDA)"
+
+msgid "Video-BIOS:"
+msgstr "Video-BIOS:"
+
+msgid "Textzeilen:"
+msgstr "Text rows:"
+
+msgid "Modi (FAPI):"
+msgstr "Modes FAPI:"
+
+msgid "Text 25/43/50, 13h, 12h, Mode X"
+msgstr "Text 25/43/50, 13h, 12h, Mode X"
+
+msgid "Text 25"
+msgstr "Text 25"
+
+msgid "Betriebssystem:"
+msgstr "Operating sys.:"
+
+msgid "AT-DOS (alternative Zeitlinie)"
+msgstr "AT-DOS (alternate timeline)"
+
+msgid "FAPI-Version:"
+msgstr "FAPI version:"
+
+msgid "Betriebsart:"
+msgstr "Mode:"
+
+msgid "16-Bit Protected Mode, präemptiv"
+msgstr "16-bit protected mode,preemptive"
+
+msgid "16-Bit Protected Mode, kooperativ"
+msgstr "16-bit protected mode,cooperative"
+
+msgid "Maus:"
+msgstr "Mice:"
+
+msgid "keine (DEVICE=MOUSE.SYS in der CONFIG.SYS?)"
+msgstr "none (DEVICE=MOUSE.SYS in CONFIG.SYS?)"
+
+msgid "Tasten:"
+msgstr "Keys:"
+
+msgid "Treiber:"
+msgstr "Driver:"
+
+msgid "PS/2 (Tastaturcontroller)"
+msgstr "PS/2 (keyboard control)"
+
+msgid "seriell an COM"
+msgstr "serial on COM"
+
+msgid "Busmaus an "
+msgstr "Bus mouse "
+
+msgid "Anschluss:"
+msgstr "Port:"
+
+msgid "Diskette "
+msgstr "Floppy "
+
+msgid "Festplatte "
+msgstr "Hard disk "
+
+msgid "(kein Datenträger)"
+msgstr "(no medium)"
+
+msgid "Laufwerk B: "
+msgstr "Drive B: "
+
+msgid "Laufwerk A: "
+msgstr "Drive A: "
+
+msgid "Platte "
+msgstr "Disk "
+
+msgid "  nicht vorhanden"
+msgstr "  not present"
+
+msgid "Drucken im Hintergrund: PRINT Datei"
+msgstr "Background printing: PRINT file"
+
+msgid "Serielle Maus: MOUSE.SYS /COM1 bzw. /COM2"
+msgstr "Serial mouse: MOUSE.SYS /COM1 or /COM2"
+
+msgid "Zeitgeber (Kernel)"
+msgstr "Timer (kernel)"
+
+msgid "Tastatur (Kernel)"
+msgstr "Keyboard (kernel)"
+
+msgid "Kaskade zum 2. PIC"
+msgstr "Cascade to PIC 2"
+
+msgid "LPT2 / Soundkarte"
+msgstr "LPT2 / sound card"
+
+msgid "Diskette (Kernel)"
+msgstr "Floppy (kernel)"
+
+msgid "Echtzeituhr"
+msgstr "RTC clock"
+
+msgid "umgeleitet IRQ 2"
+msgstr "redirected IRQ 2"
+
+msgid "frei/Karte"
+msgstr "free/card"
+
+msgid "frei/Karte (Adaptec)"
+msgstr "free/card (Adaptec)"
+
+msgid "PS/2-Maus"
+msgstr "PS/2 mice"
+
+msgid "Koprozessor"
+msgstr "Coprocessor"
+
+msgid "IDE primär"
+msgstr "IDE prim."
+
+msgid "IDE sekundär"
+msgstr "IDE second."
+
 msgid "belegt  "
-msgstr "busy  "
+msgstr "used  "
+
+msgid "frei    "
+msgstr "open    "
+
+msgid "Dateisystem (IFS=)"
+msgstr "File system (IFS=)"
+
+msgid "Gerätetreiber (DEVICE=)"
+msgstr "Device driver (DEVICE=)"
+
+msgid "Keine Treiber geladen."
+msgstr "No drivers loaded."
+
+msgid "Fest im Kernel:"
+msgstr "In the kernel:"
+
+msgid "Diskette, Tastatur, Bildschirm, FAT12/16"
+msgstr "Floppy, keyboard, screen, FAT12/16"
+
+msgid "keine VGA"
+msgstr "no VGA"
+
+msgid " Tasten"
+msgstr " Keys"
+
+msgid "keine"
+msgstr "none"
+
+msgid " freigegeben"
+msgstr " enabled"
+
+msgid "MSD - AT-DOS Systemdiagnose"
+msgstr "MSD - AT-DOS Diagnostics"
+
+msgid "Buchstabe, Pfeile + Eingabe oder Maus wählen  -  ESC oder F3 beendet"
+msgstr "Letter, arrows + Enter or mouse select  -  ESC or F3 quits"
+
+msgid "MSD - AT-DOS Systemdiagnose\r\n"
+msgstr "MSD - AT-DOS Diagnostics\r\n"
+
+msgid ""
+"Zeigt Angaben über den Rechner und das System.\r\n"
+"\r\n"
+"MSD [/S]\r\n"
+"\r\n"
+"  /S  Bericht auf die Standardausgabe\r\n"
+msgstr ""
+"Shows information about the computer and the system.\r\n"
+"\r\n"
+"MSD [/S]\r\n"
+"\r\n"
+"  /S  Report to standard output\r\n"
+
+msgid "DosSysInfo fehlt im Kernel.\r\n"
+msgstr "DosSysInfo not in kernel.\r\n"

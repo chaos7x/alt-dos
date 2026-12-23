@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_head.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Gibt den Anfang von Dateien aus (nach dem Vorbild von GNU head).\r\n"
+"\r\n"
+"HEAD [-n N | -N] [-c N] [-q | -v] [Datei...]\r\n"
+"\r\n"
+"  -n N   die ersten N Zeilen (Vorgabe 10), auch -N\r\n"
+"  -c N   die ersten N Bytes\r\n"
+"  -q     keine Kopfzeilen, -v immer Kopfzeilen\r\n"
+msgstr ""
+"Prints the beginning of files (modelled on GNU head).\r\n"
+"\r\n"
+"HEAD [-n N | -N] [-c N] [-q | -v] [file...]\r\n"
+"\r\n"
+"  -n N   the first N lines (default 10), also -N\r\n"
+"  -c N   the first N bytes\r\n"
+"  -q     no headers, -v always headers\r\n"
+
+msgid "HEAD: ungültige Anzahl\r\n"
+msgstr "HEAD: invalid number\r\n"
+
+msgid "HEAD: unbekannter Schalter - "
+msgstr "HEAD: unknown switch - "
+
+msgid "HEAD: Datei nicht gefunden - "
+msgstr "HEAD: file not found - "

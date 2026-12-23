@@ -1,5 +1,135 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/uext_tofat.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Kein freier Cluster mehr."
+msgstr "No free cluster left."
+
+msgid "Inode nicht lesbar."
+msgstr "Inode unreadable."
+
+msgid "Lesefehler beim Kopieren - das Laufwerk ist unverändert ext2/ext3."
+msgstr "Read error on copying - the drive is unchanged ext2/ext3."
+
+msgid "Schreibfehler beim Kopieren - das Laufwerk ist unverändert ext2/ext3."
+msgstr "Write error on copying - the drive is unchanged ext2/ext3."
+
+msgid "Zu viele Einträge in einem Verzeichnis."
+msgstr "Too many entries in a directory."
+
+msgid "Schreibfehler - das Laufwerk ist unverändert ext2/ext3."
+msgstr "Write error - the drive is unchanged ext2/ext3."
+
+msgid "Stammverzeichnis zu groß für FAT16."
+msgstr "Root directory too large for FAT16."
+
+msgid "Verzeichnis läuft über."
+msgstr "Directory overflow."
+
+msgid "Zu viele Verzeichnisse auf einmal offen."
+msgstr "Too many directories open at once."
+
+msgid "Eine Datei ist größer als 4 GB - geht auf FAT nicht."
+msgstr "A file is larger than 4 GB - not possible on FAT."
+
+msgid "Namen unterscheiden sich nur in Groß-/Kleinschreibung: "
+msgstr "Names differ only in upper/lower case: "
+
+msgid "Erst unter Linux umbenennen - FAT unterscheidet das nicht."
+msgstr "Rename under Linux first - FAT does not distinguish."
+
+msgid "Verzeichnis-Inode nicht lesbar."
+msgstr "Directory inode unreadable."
+
+msgid "Verzeichnis beschädigt - zuerst CHKDSK /F ausführen."
+msgstr "Directory damaged - run CHKDSK /F first."
+
+msgid "Zurückwandeln nach FAT geht nur für ext2/ext3-Partitionen auf Festplatten.\n"
+msgstr "Only ext2/ext3 partitions on fixed disks can be converted to FAT.\n"
+
+msgid "Der Datenträger hat ext4-Merkmale - Umwandeln geht nur bei ext2/ext3.\n"
+msgstr "The disk has ext4 features - only ext2/ext3 can be converted.\n"
+
+msgid "Das Journal ist nicht leer - zuerst CHKDSK /F ausführen. Nichts geändert.\n"
+msgstr "The journal is not empty - run CHKDSK /F first. Nothing changed.\n"
+
+msgid "Der Eintrag in der Partitionstabelle wurde nicht gefunden. Nichts geändert.\n"
+msgstr "The entry in the partition table was not found. Nothing changed.\n"
+
+msgid "Der Superblock hat sich geändert - bitte noch einmal. Nichts geändert.\n"
+msgstr "The superblock has changed - please try again. Nothing changed.\n"
+
+msgid "Das Laufwerk ist für FAT16 zu groß - /FS:FAT32 nehmen.\n"
+msgstr "The drive is too large for FAT16 - use /FS:FAT32.\n"
+
+msgid "Das Laufwerk ist für FAT16 zu klein.\n"
+msgstr "The drive is too small for FAT16.\n"
+
+msgid "Das Laufwerk ist für FAT32 zu klein (unter 33 MB) - /FS:FAT16 nehmen.\n"
+msgstr "The drive is too small for FAT32 (below 33 MB) - use /FS:FAT16.\n"
+
+msgid "Das Laufwerk ist zu groß für die Umwandlung (FAT über 4 MB).\n"
+msgstr "The drive is too large to convert (FAT over 4 MB).\n"
+
+msgid "ext2/ext3 wird in FAT16 umgewandelt ...\n"
+msgstr "Converting ext2/ext3 to FAT16 ...\n"
+
+msgid "ext2/ext3 wird in FAT32 umgewandelt ...\n"
+msgstr "Converting ext2/ext3 to FAT32 ...\n"
+
+msgid "Das Stammverzeichnis hat zu viele Einträge für FAT16 - /FS:FAT32 nehmen."
+msgstr "The root directory has too many entries for FAT16 - use /FS:FAT32."
+
+msgid "Ein Verzeichnis ist zu groß für FAT."
+msgstr "A directory is too large for FAT."
+
+msgid ""
+" Verweise, Geräte, FIFOs oder Sockets kennt FAT nicht. Mit\n"
+"CONVERT ... /NOEA entfallen sie. Nichts geändert.\n"
+msgstr ""
+" FAT does not know links, devices, FIFOs or sockets.\n"
+"CONVERT ... /NOEA drops them. Nothing changed.\n"
+
+msgid "Zu wenig freier Platz: es fehlen "
+msgstr "Too little free space: missing "
+
+msgid " KB. Nichts geändert.\n"
+msgstr " KB. No change.\n"
+
+msgid "Schreibe FAT und Bootsektor ...\n"
+msgstr "Writing FAT and boot sector ...\n"
+
+msgid "Hinweis: Partitionstyp konnte nicht geändert werden.\n"
+msgstr "Note: partition type could not be changed.\n"
+
+msgid " Dateien und "
+msgstr " files and "
+
+msgid " Verzeichnisse umgewandelt, "
+msgstr " directories converted, "
+
+msgid " Cluster kopiert"
+msgstr " clust. copied"
+
+msgid " Verweise/Geräte entfallen"
+msgstr " links/devices dropped"
+
+msgid " Zeichen in Namen durch _ ersetzt"
+msgstr " characters in names replaced"
+
+msgid "Das Laufwerk ist jetzt FAT16.\n"
+msgstr "The drive is now FAT16.\n"
+
+msgid "Das Laufwerk ist jetzt FAT32.\n"
+msgstr "The drive is now FAT32.\n"
+
+msgid "Zu wenig Arbeitsspeicher für die Umwandlung. Nichts geändert.\n"
+msgstr "Not enough memory for the conversion. Nothing changed.\n"
+
+msgid "Lesefehler. Nichts geändert.\n"
+msgstr "Read error. No change.\n"
+
+msgid "Das Laufwerk ist unverändert ext2/ext3.\n"
+msgstr "The drive is unchanged ext2/ext3.\n"
+
 msgid "Schreibfehler - das Laufwerk ist beschädigt.\n"
 msgstr "Write error - the drive is damaged.\n"

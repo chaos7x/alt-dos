@@ -1,5 +1,138 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_gzip.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "gzip: "
+msgstr "gzip: "
+
+msgid " hat schon die Endung .gz -- unverändert\r\n"
+msgstr " already has the .gz ending -- unchanged\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid " existiert bereits; nicht überschrieben (-f)\r\n"
+msgstr " already exists; not overwritten (-f)\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid ": nicht genügend Arbeitsspeicher\r\n"
+msgstr ": not enough memory\r\n"
+
+msgid "erzeugt "
+msgstr "created "
+
+msgid "ersetzt durch "
+msgstr "replaced by "
+
+msgid ": Rest hinter den Daten übergangen\r\n"
+msgstr ": trailing garbage ignored\r\n"
+
+msgid ": kein gzip-Format\r\n"
+msgstr ": no gzip format\r\n"
+
+msgid ": unerwartetes Ende der Daten\r\n"
+msgstr ": unexpected end of data\r\n"
+
+msgid ": Daten fehlerhaft\r\n"
+msgstr ": data damaged\r\n"
+
+msgid ": Prüfsumme falsch (CRC)\r\n"
+msgstr ": wrong checksum (CRC)\r\n"
+
+msgid ".tar"
+msgstr ".tar"
+
+msgid ": unbekannte Endung -- übergangen\r\n"
+msgstr ": unknown ending -- ignored\r\n"
+
+msgid "     gepackt     entpackt  Ersparnis  Name\r\n"
+msgstr "     packed     unpacked  Savings  Name\r\n"
+
+msgid ""
+"Packt Dateien im gzip-Format (Endung .gz) bzw. entpackt sie.\r\n"
+"\r\n"
+"GZIP [Optionen] [Datei...]      GUNZIP [Optionen] [Datei...]\r\n"
+"\r\n"
+"  -d  entpacken              -c  auf die Standardausgabe\r\n"
+"  -k  Quelle behalten        -f  vorhandenes Ziel überschreiben\r\n"
+"  -l  Inhalt auflisten       -t  prüfen\r\n"
+"  -v  ausführlich            -q  still\r\n"
+"  -1  schnell ... -9  am kleinsten (Vorgabe -6)\r\n"
+"\r\n"
+"Ohne Datei: Standardeingabe -> Standardausgabe.\r\n"
+msgstr ""
+"Packs files in gzip format (ending .gz) or unpacks them.\r\n"
+"\r\n"
+"GZIP [options] [file...]      GUNZIP [options] [file...]\r\n"
+"\r\n"
+"  -d  unpack                 -c  to standard output\r\n"
+"  -k  keep the source        -f  overwrite an existing target\r\n"
+"  -l  list the contents      -t  test\r\n"
+"  -v  verbose                -q  quiet\r\n"
+"  -1  fast ... -9  smallest (default -6)\r\n"
+"\r\n"
+"Without a file: standard input -> standard output.\r\n"
+
+msgid "decompress"
+msgstr "decompress"
+
+msgid "uncompress"
+msgstr "uncompress"
+
+msgid "stdout"
+msgstr "stdout"
+
+msgid "to-stdout"
+msgstr "to-stdout"
+
+msgid "keep"
+msgstr "keep"
+
+msgid "force"
+msgstr "force"
+
+msgid "list"
+msgstr "list"
+
+msgid "test"
+msgstr "test"
+
+msgid "verbose"
+msgstr "verbose"
+
+msgid "quiet"
+msgstr "quiet"
+
+msgid "fast"
+msgstr "fast"
+
+msgid "best"
+msgstr "best"
+
+msgid "help"
+msgstr "help"
+
+msgid "gzip: unbekannte Option "
+msgstr "gzip: unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
+msgid "gzip: nicht genügend Arbeitsspeicher\r\n"
+msgstr "gzip: not enough memory\r\n"
+
+msgid "gzip: -l braucht einen Dateinamen\r\n"
+msgstr "gzip: -l needs a file name\r\n"
+
+msgid "gzip: gepackte Daten nicht auf den Bildschirm (-f erzwingt; Hilfe: -h)\r\n"
+msgstr "gzip: packed data not written to the screen (-f forces it; help: -h)\r\n"
+
+msgid "Standardeingabe"
+msgstr "standard input"
+
+msgid "  (zusammen)\r\n"
+msgstr "  (total)\r\n"

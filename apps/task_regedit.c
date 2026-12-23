@@ -1287,7 +1287,7 @@ static void draw_all(void);
 
 static int ask(const char *title, const char *l1, const char *l2, int ok_only)
 {
-    static const char *const yn[2] = { "Ja", "Nein" };
+    static const char *const yn[2] = { "Ja\0", "Nein" };
     static const char *const ok[1] = { "OK" };
     unsigned k;
     int r = (int)R / 2 - 3, b;

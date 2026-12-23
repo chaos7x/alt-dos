@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_wget.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "wget: "
+msgstr "wget: "
+
+msgid "https://"
+msgstr "https://"
+
+msgid "http://"
+msgstr "http://"
+
+msgid "ftp://"
+msgstr "ftp://"
+
+msgid "ftp:// bitte mit FTP holen."
+msgstr "ftp:// please use FTP."
+
+msgid "index.htm"
+msgstr "index.htm"
+
+msgid " Byte"
+msgstr " b."
+
+msgid "Schreiben fehlgeschlagen (Datenträger voll?)."
+msgstr "Writing failed (disk full?)."
+
+msgid "no-check-certificate"
+msgstr "no-check-certificate"
+
+msgid "ca-certificate="
+msgstr "ca-certificate="
+
+msgid ""
+"WGET [-O Datei|-] [-P Verz] [-c] [-q] [-S] [-T s] [-4|-6] [--no-check-certificate]\r\n"
+"     [--ca-certificate=Datei] http[s]://Rechner[:Port]/Pfad\r\n"
+msgstr ""
+"WGET [-O file|-] [-P dir] [-c] [-q] [-S] [-T s] [-4|-6] [--no-check-certificate]\r\n"
+"     [--ca-certificate=file] http[s]://host[:port]/path\r\n"
+
+msgid "URL fehlt (WGET /? zeigt die Schalter)."
+msgstr "URL missing (WGET /? shows switches)."
+
+msgid "URL nicht verstanden."
+msgstr "URL not understood."
+
+msgid "Datei gibt es schon (-O oder -c nehmen)."
+msgstr "File exists (use -O or -c)."
+
+msgid "Rechner nicht gefunden."
+msgstr "Host not found."
+
+msgid "Verbinde mit "
+msgstr "Connecting "
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Kein Socket frei."
+msgstr "No socket free."
+
+msgid "Keine Antwort (Zeitüberschreitung)."
+msgstr "No answer (timeout)."
+
+msgid "Verbindung abgelehnt."
+msgstr "Connection refused."
+
+msgid "Verbinden fehlgeschlagen."
+msgstr "Connect failed."
+
+msgid "verbunden.\r\n"
+msgstr "connected.\r\n"
+
+msgid "verschlüsselt (Server ungeprüft).\r\n"
+msgstr "encrypted (server unchecked).\r\n"
+
+msgid "verschlüsselt, Server geprüft.\r\n"
+msgstr "encrypted, server checked.\r\n"
+
+msgid " HTTP/1.1\r\nHost: "
+msgstr " HTTP/1.1\r\nHost: "
+
+msgid ""
+"\r\n"
+"User-Agent: Wget/1.0 (AT-DOS)\r\n"
+"Accept: */*\r\n"
+"Connection: close\r\n"
+msgstr ""
+"\r\n"
+"User-Agent: Wget/1.0 (AT-DOS)\r\n"
+"Accept: */*\r\n"
+"Connection: close\r\n"
+
+msgid "Range: bytes="
+msgstr "Range: bytes="
+
+msgid "Senden fehlgeschlagen."
+msgstr "Sending failed."
+
+msgid "HTTP-Anfrage gesendet, warte auf Antwort ... "
+msgstr "HTTP request sent, awaiting response ... "
+
+msgid "Keine gültige HTTP-Antwort."
+msgstr "No valid HTTP response."
+
+msgid "Location"
+msgstr "Location"
+
+msgid "Zu viele oder ungültige Weiterleitungen."
+msgstr "Too many or invalid redirects."
+
+msgid "Weitergeleitet nach "
+msgstr "Redirected to "
+
+msgid "Ziel der Weiterleitung nicht verstanden."
+msgstr "Target of redirect not understood."
+
+msgid "Datei ist schon vollständig.\r\n"
+msgstr "File is already complete.\r\n"
+
+msgid "Fehlerantwort des Servers."
+msgstr "Error reply from server."
+
+msgid "Transfer-Encoding"
+msgstr "Transfer-Encoding"
+
+msgid "chunked"
+msgstr "chunked"
+
+msgid "Content-Length"
+msgstr "Content-Length"
+
+msgid "Datei läßt sich nicht öffnen."
+msgstr "File cannot be opened."
+
+msgid "Setze fort ab Byte "
+msgstr "Continuing at byte "
+
+msgid "Datei läßt sich nicht anlegen."
+msgstr "File cannot be created."
+
+msgid "Speichere in: "
+msgstr "Saving to: "
+
+msgid " Byte)"
+msgstr " b.)"
+
+msgid "Verbindung vorzeitig beendet (mit -c fortsetzen)."
+msgstr "Connection ended early (continue with -c)."

@@ -1,8 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/ufat32_fmt.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "\r\nKein Systemdatenträger - Taste drücken\r\n"
+msgstr "\r\nKein Systemdatenträger - Taste drücken\r\n"
+
+msgid "FAT32 gibt es nur für Festplatten-Partitionen.\r\n"
+msgstr "FAT32 is only for fixed disk partitions.\r\n"
+
+msgid "Das Laufwerk ist für FAT32 zu klein (mindestens etwa 33 MB).\r\n"
+msgstr "The drive is too small for FAT32 (at least about 33 MB).\r\n"
+
+msgid "Das Laufwerk ist für FAT32 zu groß.\r\n"
+msgstr "The drive is too large for FAT32.\r\n"
+
 msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\r\n"
 msgstr "The drive cannot be locked (files open?).\r\n"
+
+msgid "Lege FAT32 an...\r\n"
+msgstr "Creating FAT32\r\n"
 
 msgid "Schreibfehler.\r\n"
 msgstr "Write error.\r\n"
@@ -12,3 +27,15 @@ msgstr "Volume label (11 characters, ENTER for none)? "
 
 msgid " Prozent geprüft"
 msgstr " percent checked"
+
+msgid "\r100 Prozent geprüft\r\n"
+msgstr "\r100 percent checked\r\n"
+
+msgid "Formatieren beendet (FAT32, "
+msgstr "Format complete (FAT32, "
+
+msgid " Byte je Zuordnungseinheit).\r\n"
+msgstr " bytes per allocation unit)\r\n"
+
+msgid " fehlerhafte Zuordnungseinheiten gesperrt.\r\n"
+msgstr " bad allocation units blocked.\r\n"

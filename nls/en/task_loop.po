@@ -1,5 +1,92 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_loop.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Abbild"
+msgstr "Image"
+
+msgid "Platte"
+msgstr "Disk"
+
+msgid "gepackt"
+msgstr "packed"
+
+msgid "Laufwerk  Art       Zugriff   Bereiche  Datei\r\n"
+msgstr "Drive     Type      Access    Extents   File\r\n"
+
+msgid "nur lesen "
+msgstr "read-only "
+
+msgid "schreiben "
+msgstr "write "
+
+msgid "Keine Datei als Laufwerk eingehängt.\r\n"
+msgstr "No file is mounted as a drive.\r\n"
+
+msgid ""
+"Hängt eine Datei als Laufwerk ein.\r\n"
+"\r\n"
+"LOOP [X:] Datei [/RO]\r\n"
+"LOOP X: /D\r\n"
+"LOOP\r\n"
+"\r\n"
+"  Datei  ISO (CD-Abbild), Disketten- oder Plattenabbild (IMG, IMA),\r\n"
+"         feste VHD, DoubleSpace/DriveSpace-Datei (DBLSPACE.nnn,\r\n"
+"         DRVSPACE.nnn)\r\n"
+"  X:     Laufwerksbuchstabe, ohne Angabe der nächste freie\r\n"
+"  /RO    nur lesend (ISO und Dateien auf CD immer)\r\n"
+"  /D     hängt das Laufwerk wieder aus\r\n"
+"In CONFIG.SYS: LOOP=[X:,]Datei[,/RO] (bis zu vier Zeilen)\r\n"
+msgstr ""
+"Mounts a file as a drive.\r\n"
+"\r\n"
+"LOOP [X:] file [/RO]\r\n"
+"LOOP X: /D\r\n"
+"LOOP\r\n"
+"\r\n"
+"  file   ISO (CD image), diskette or disk image (IMG, IMA),\r\n"
+"         fixed VHD, DoubleSpace/DriveSpace file (DBLSPACE.nnn,\r\n"
+"         DRVSPACE.nnn)\r\n"
+"  X:     drive letter, by default the next free one\r\n"
+"  /RO    read-only (ISO and files on CD always)\r\n"
+"  /D     dismounts the drive\r\n"
+"In CONFIG.SYS: LOOP=[X:,]file[,/RO] (up to four lines)\r\n"
+
+msgid "Ungültiges Laufwerk\r\n"
+msgstr "Invalid drive\r\n"
+
+msgid "Aufruf: LOOP X: /D\r\n"
+msgstr "Usage: LOOP X: /D\r\n"
+
+msgid ": ausgehängt.\r\n"
+msgstr ": dismounted\r\n"
+
+msgid ""
+": noch in Benutzung (offene Dateien, aktuelles Laufwerk,\r\n"
+"  SUBST/JOIN oder eine Datei darauf eingehängt)\r\n"
+msgstr ""
+": still in use (open files, current drive,\r\n"
+"  SUBST/JOIN or a file on it is mounted)\r\n"
+
+msgid ": ist kein eingehängtes Abbild\r\n"
+msgstr ": is not a mounted image\r\n"
+
+msgid ": wird gerade geschrieben\r\n"
+msgstr ": is being written\r\n"
+
+msgid ": der Laufwerksbuchstabe ist belegt\r\n"
+msgstr ": the drive letter is in use\r\n"
+
+msgid ": kein Platz mehr frei (höchstens 8 Abbilder)\r\n"
+msgstr ": no room left (at most 8 images)\r\n"
+
+msgid ": Datei zu stark zerstückelt - DEFRAG oder kopieren\r\n"
+msgstr ": file too fragmented - DEFRAG or copy it\r\n"
+
+msgid ": geht nicht (Datei nicht auf FAT oder CD, dynamische VHD)\r\n"
+msgstr ": not possible (file not on FAT or CD, dynamic VHD)\r\n"
+
+msgid ": kein Dateisystem im Abbild gefunden\r\n"
+msgstr ": no file system found in the image\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"

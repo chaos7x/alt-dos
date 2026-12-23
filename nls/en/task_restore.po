@@ -1,8 +1,119 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_restore.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Eine beliebige Taste drücken, um fortzusetzen . . ."
+msgstr "Press any key to continue . . ."
+
+msgid "\r\n*** Dateien gesichert am "
+msgstr "\r\n*** Files were backed up "
+
+msgid "\r\nSicherungsdiskette "
+msgstr "\r\nbackup diskette "
+
 msgid " in Laufwerk "
 msgstr " in drive "
 
+msgid ": einlegen\r\n"
+msgstr ": insert\r\n"
+
+msgid "Quelle enthält keine Sicherungsdateien\r\n"
+msgstr "Source has no backup files\r\n"
+
+msgid "WARNUNG! Disketten in falscher Reihenfolge\r\n"
+msgstr "WARNING! Diskettes in wrong order\r\n"
+
+msgid "WARNUNG! Datei "
+msgstr "WARNING! File "
+
+msgid "\r\nist schreibgeschützt\r\n"
+msgstr "\r\nis read-only\r\n"
+
+msgid "\r\nwurde nach der Sicherung geändert\r\n"
+msgstr "\r\nwas changed after the backup\r\n"
+
+msgid "Datei ersetzen (J/N)? "
+msgstr "Replace file (Y/N)? "
+
+msgid "*** Datei kann nicht wiederhergestellt werden ***\r\n"
+msgstr "*** Unable to restore file ***\r\n"
+
+msgid "Fehler beim Erstellen der Datei\r\n"
+msgstr "Error creating the file\r\n"
+
+msgid "Diskette: "
+msgstr "Diskette: "
+
+msgid ""
+"Stellt mit BACKUP gesicherte Dateien wieder her.\r\n"
+"\r\n"
+"RESTORE Laufwerk1: Laufwerk2:[Pfad[Dateiname]] [/S] [/P] [/B:Datum] [/A:Datum]\r\n"
+"  [/E:Zeitpunkt] [/L:Zeitpunkt] [/M] [/N] [/D]\r\n"
+"\r\n"
+"  Laufwerk1:  Laufwerk, auf dem sich die Sicherungsdateien befinden.\r\n"
+"  Laufwerk2:[Pfad[Dateiname]]\r\n"
+"              Wiederherzustellende Datei(en).\r\n"
+"  /S   Stellt Dateien in allen Unterverzeichnissen des Pfades wieder her.\r\n"
+"  /P   Fragt nach vor der Ersetzung schreibgeschützter oder seit der\r\n"
+"       Sicherung geänderter Dateien.\r\n"
+"  /B   Stellt nur an oder vor dem Datum geänderte Dateien wieder her.\r\n"
+"  /A   Stellt nur an oder nach dem Datum geänderte Dateien wieder her.\r\n"
+"  /E   Stellt nur an oder vor dem Zeitpunkt geänderte Dateien wieder her.\r\n"
+"  /L   Stellt nur an oder nach dem Zeitpunkt geänderte Dateien wieder her.\r\n"
+"  /M   Stellt nur seit der letzten Sicherung geänderte Dateien wieder her.\r\n"
+"  /N   Stellt nur im Zielpfad nicht mehr existierende Dateien wieder her.\r\n"
+"  /D   Listet die den Angaben entsprechenden gesicherten Dateien auf.\r\n"
+msgstr ""
+"Restores files that were backed up with BACKUP.\r\n"
+"\r\n"
+"RESTORE drive1: drive2:[path[filename]] [/S] [/P] [/B:date] [/A:date]\r\n"
+"  [/E:time] [/L:time] [/M] [/N] [/D]\r\n"
+"\r\n"
+"  drive1:  Drive on which the backup files are stored.\r\n"
+"  drive2:[path[filename]]\r\n"
+"           File(s) to restore.\r\n"
+"  /S   Restores files in all subdirectories in the path.\r\n"
+"  /P   Prompts before restoring read-only files or files changed\r\n"
+"       since the backup.\r\n"
+"  /B   Restores only files last changed on or before the date.\r\n"
+"  /A   Restores only files changed on or after the date.\r\n"
+"  /E   Restores only files last changed at or earlier than the time.\r\n"
+"  /L   Restores only files changed at or later than the time.\r\n"
+"  /M   Restores only files changed since the last backup.\r\n"
+"  /N   Restores only files that no longer exist on the target.\r\n"
+"  /D   Displays files on the backup disk that match specifications.\r\n"
+
+msgid "Unzulässige Datumsangabe"
+msgstr "Invalid date"
+
+msgid "Unzulässige Zeitangabe"
+msgstr "Invalid time"
+
 msgid "Ungültiger Schalter - "
 msgstr "Invalid switch - "
+
+msgid "Ungültige Laufwerksangabe"
+msgstr "Invalid drive specified"
+
+msgid "Unzulässige Anzahl von Parametern"
+msgstr "Invalid number of parameters"
+
+msgid "Kein Quellaufwerk angegeben"
+msgstr "No source drive specified"
+
+msgid "Kein Ziellaufwerk angegeben"
+msgstr "No target drive given"
+
+msgid "Ungültiger Pfad"
+msgstr "Invalid path"
+
+msgid "Quell- und Ziellaufwerk sind identisch"
+msgstr "Source and target drive are the same"
+
+msgid "\r\n*** Dateien werden von Laufwerk "
+msgstr "\r\n*** Restoring files: drive "
+
+msgid ": wiederhergestellt ***\r\n"
+msgstr ": ***\r\n"
+
+msgid "WARNUNG! Keine Dateien zum Wiederherstellen gefunden\r\n"
+msgstr "WARNING! No files were found to restore\r\n"

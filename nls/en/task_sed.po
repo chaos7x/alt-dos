@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sed.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "sed: "
+msgstr "sed: "
+
+msgid "Skript zu lang"
+msgstr "Long script"
+
+msgid "unvollständiger Befehl"
+msgstr "incomplete command"
+
+msgid "ungültiger regulärer Ausdruck"
+msgstr "invalid regular expression"
+
+msgid "zu viele Befehle"
+msgstr "command limit"
+
+msgid "y: ungleich lange Zeichenfolgen"
+msgstr "y: strings differ in length"
+
+msgid "unbekannter Befehl"
+msgstr "unknown command"
+
+msgid ""
+"Bearbeitet Text zeilenweise (Teilmenge von GNU sed).\r\n"
+"\r\n"
+"SED [-n] [-E] [-i[Endung]] [-e Skript]... [-f Datei] [Skript] [Datei ...]\r\n"
+"\r\n"
+"  -n  nur ausgeben, was p ausgibt\r\n"
+"  -E  erweiterte reguläre Ausdrücke ( ) | + ? {m,n}\r\n"
+"  -i  Dateien direkt ändern (mit Endung: Sicherung)\r\n"
+"Befehle: s/re/ersatz/[g][p][I][n]  y/abc/xyz/  d  p  q  =  a Text  i Text  c Text\r\n"
+"Adressen: Zeile, $, /re/, Bereich a,b, ! kehrt um.\r\n"
+msgstr ""
+"Edits text line by line (subset of GNU sed).\r\n"
+"\r\n"
+"SED [-n] [-E] [-i[suffix]] [-e script]... [-f file] [script] [file ...]\r\n"
+"\r\n"
+"  -n  print only what p prints\r\n"
+"  -E  extended regular expressions ( ) | + ? {m,n}\r\n"
+"  -i  change files directly (with suffix: backup)\r\n"
+"Commands: s/re/new/[g][p][I][n]  y/abc/xyz/  d  p  q  =  a text  i text  c text\r\n"
+"Addresses: line, $, /re/, range a,b, ! inverts.\r\n"
+
+msgid "Skriptdatei nicht gefunden"
+msgstr "Script file not found"
+
+msgid "--help"
+msgstr "--help"
+
+msgid "sed: Datei nicht gefunden: "
+msgstr "sed: file not found: "
+
+msgid "kann Zwischendatei nicht anlegen"
+msgstr "cannot create temporary file"

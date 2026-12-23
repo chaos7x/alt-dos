@@ -1,11 +1,409 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_packdisk.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Aufruf: PACKDISK /CREATE Datei MB [/DS3|/DBL] [/RATIO:n] [/V:Name]\r\n"
+msgstr "Usage: PACKDISK /CREATE file MB [/DS3|/DBL] [/RATIO:n] [/V:name]\r\n"
+
+msgid "Größe 1 bis 2047 MB.\r\n"
+msgstr "Size 1 to 2047 MB.\r\n"
+
+msgid "Größe 1 bis 512 MB (größer mit /DS3).\r\n"
+msgstr "Size 1 to 512 MB (larger with /DS3)\r\n"
+
+msgid "Zu wenig Platz für den Container.\r\n"
+msgstr "Too little space, container.\r\n"
+
+msgid "Die Datei gibt es schon: "
+msgstr "The file already exists: "
+
+msgid "Datei kann nicht angelegt werden: "
+msgstr "File cannot be created: "
+
+msgid "Lege den Datenbereich an ...\r\n"
+msgstr "Creating the data area ...\r\n"
+
+msgid "Container angelegt: "
+msgstr "Container created: "
+
+msgid " (wächst bis "
+msgstr " (grows to "
+
+msgid " (32-KB-Cluster)\r\n"
+msgstr " (32 KB clusters\r\n"
+
+msgid " (8-KB-Cluster, DoubleSpace)\r\n"
+msgstr " (8 KB clusters, DoubleSpace\r\n"
+
+msgid " (8-KB-Cluster)\r\n"
+msgstr " (8 KB clusters\r\n"
+
+msgid "Inneres Laufwerk:   "
+msgstr "Inner drive:   "
+
+msgid " (wie Windows 98 immer 2 GB)\r\n"
+msgstr " (always 2 GB, like Win 98)\r\n"
+
+msgid " bei Packrate "
+msgstr " at ratio "
+
+msgid "Einhängen mit: LOOP X: "
+msgstr "Mount with: LOOP X: "
+
+msgid "Schreibfehler (Datenträger voll?) - Container nicht angelegt.\r\n"
+msgstr "Write error (disk full?) - container not created.\r\n"
+
+msgid "Aufbau: Bootblock "
+msgstr "Layout: bootblock "
+
+msgid ", MDFAT ab "
+msgstr ", MDFAT at "
+
+msgid ", Daten "
+msgstr ", data "
+
+msgid ", dcluster "
+msgstr ", dcluster "
+
+msgid "frei, belegt markiert: Sektor "
+msgstr "free, marked used: sector "
+
+msgid "belegt, frei markiert: Sektor "
+msgstr "used, marked free: sector "
+
+msgid ", Cluster "
+msgstr ", Cluster "
+
+msgid "Gepackt, Kopf "
+msgstr "Packed, head "
+
+msgid " Cluster"
+msgstr " Cluster"
+
+msgid ", erster "
+msgstr ", first "
+
+msgid "Ungepackt: Bit21 0: "
+msgstr "Unpacked: bit21 0: "
+
+msgid "Aufruf: PACKDISK /CHECK Datei [/F] [/V]\r\n"
+msgstr "Usage: PACKDISK /CHECK file [/F] [/V]\r\n"
+
+msgid "Die Datei ist in Benutzung (eingehängt? Erst LOOP X: /D).\r\n"
+msgstr "The file is in use (mounted? First LOOP X: /D).\r\n"
+
+msgid "Die Datei ist schreibgeschützt - für /F erst ATTRIB -R.\r\n"
+msgstr "The file is read-only - for /F use ATTRIB -R first.\r\n"
+
 msgid "Datei nicht gefunden.\r\n"
 msgstr "File not found.\r\n"
+
+msgid "Kein komprimiertes Laufwerk (Kennung MSDSP/MSDBL fehlt).\r\n"
+msgstr "Not a compressed drive (signature MSDSP/MSDBL lost).\r\n"
+
+msgid "Warnung: Schlusssektor \"MDR\" fehlt.\r\n"
+msgstr "Warning: end sector \"MDR\" missing.\r\n"
+
+msgid "Bootblock des inneren Laufwerks unlesbar.\r\n"
+msgstr "Boot block of the inner drive unreadable.\r\n"
+
+msgid "Aufbau des Containers ungültig.\r\n"
+msgstr "Container layout is invalid.\r\n"
+
+msgid "Container zu groß.\r\n"
+msgstr "Container too big.\r\n"
+
+msgid "Zu wenig Speicher.\r\n"
+msgstr "Not enough RAM.\r\n"
+
+msgid "Prüfe "
+msgstr "Check "
+
+msgid " MB (DriveSpace-3-Format)"
+msgstr " MB (DriveSpace 3 format)"
+
+msgid " MB (DoubleSpace-Format)"
+msgstr " MB (DoubleSpace format)"
+
+msgid " MB (DriveSpace-6-Format)"
+msgstr " MB (DriveSpace 6 format)"
+
+msgid " Cluster innen ...\r\n"
+msgstr " clusters ins. ...\r\n"
+
+msgid "Datei "
+msgstr "File "
+
+msgid " Sektoren, Superblock:\r\n"
+msgstr " sectors, superblock:\r\n"
+
+msgid "Bootblock (Sektor "
+msgstr "Bootblock (sector "
+
+msgid "FAT (Sektor "
+msgstr "FAT (sector "
+
+msgid "Cluster "
+msgstr "Cluster "
+
+msgid ": Längen im MDFAT ungültig.\r\n"
+msgstr ": lengths in MDFAT invalid.\r\n"
+
+msgid ": Liste der Stücke unlesbar.\r\n"
+msgstr ": piece list unreadable.\r\n"
+
+msgid " Cluster belegt"
+msgstr " clusters used"
+
+msgid ", davon "
+msgstr ", of it "
+
+msgid " gepackt"
+msgstr " packed"
+
+msgid " zerstückelt\r\n"
+msgstr " fragmented\r\n"
+
+msgid " KB im Container belegt"
+msgstr " KB used in container"
+
+msgid " KB frei\r\n"
+msgstr " KB free\r\n"
+
+msgid "Packrate "
+msgstr "Ratio "
+
+msgid ", geschätzt frei "
+msgstr ", estimated free "
+
+msgid "Freigegeben: "
+msgstr "Freed: "
+
+msgid "Verlorene Cluster (im MDFAT, nicht im FAT): "
+msgstr "Lost clusters (in MDFAT, not in FAT): "
+
+msgid "BITFAT: belegte Sektoren als frei markiert: "
+msgstr "BITFAT: used sectors marked free: "
+
+msgid "BITFAT: freie Sektoren als belegt markiert: "
+msgstr "BITFAT: free sectors marked used: "
+
+msgid "Sektoren mehrfach belegt: "
+msgstr "Sectors used repeatedly: "
+
+msgid " (nicht behebbar)\r\n"
+msgstr " (cannot be fixed\r\n"
+
+msgid "Sektoren außerhalb des Datenbereichs: "
+msgstr "Sectors outside the data area: "
+
+msgid "BITFAT und MDFAT wurden berichtigt.\r\n"
+msgstr "BITFAT and MDFAT were corrected.\r\n"
 
 msgid "Keine Fehler gefunden.\r\n"
 msgstr "No errors found.\r\n"
 
+msgid "Mit /F beheben.\r\n"
+msgstr "Fix with /F\r\n"
+
+msgid "Container zu stark zerstückelt - DEFRAG und danach PACKDISK /COMPRESS erneut.\r\n"
+msgstr "Container too fragmented - DEFRAG, then PACKDISK /COMPRESS again.\r\n"
+
+msgid "Container schon eingehängt - erst LOOP X: /D.\r\n"
+msgstr "Container is mounted - first LOOP X: /D.\r\n"
+
+msgid "Container läßt sich nicht einhängen.\r\n"
+msgstr "Container cannot be mounted.\r\n"
+
+msgid "EA DATA. SF"
+msgstr "EA DATA. SF"
+
+msgid "Inneres Laufwerk voll (Packrate zu niedrig geschätzt) - Rest bleibt.\r\n"
+msgstr "Inner drive full (ratio estimated too low) - the rest stays.\r\n"
+
+msgid "  übersprungen: "
+msgstr "  skipped: "
+
+msgid " (in Benutzung oder nicht lesbar)\r\n"
+msgstr " (in use or unreadable)\r\n"
+
+msgid " (Fehler beim Kopieren)\r\n"
+msgstr " (error on copying)\r\n"
+
+msgid "  übersprungen (nicht löschbar): "
+msgstr "  skipped (cannot be deleted): "
+
+msgid " Dateien, "
+msgstr " files, "
+
+msgid " KB verschoben    "
+msgstr " KB moved    "
+
+msgid "Aufruf: PACKDISK /COMPRESS X: [/DS3|/DBL] [/RATIO:n] [/RESERVE:MB] [/Y]\r\n"
+msgstr "Usage: PACKDISK /COMPRESS X: [/DS3|/DBL] [/RATIO:n] [/RESERVE:MB] [/Y]\r\n"
+
+msgid "Nur FAT-Laufwerke lassen sich komprimieren.\r\n"
+msgstr "Only FAT drives can be compressed.\r\n"
+
+msgid "Das ist selbst ein Loop-Laufwerk.\r\n"
+msgstr "This is a loop drive itself.\r\n"
+
+msgid "Das Startlaufwerk läßt sich (noch) nicht komprimieren.\r\n"
+msgstr "The startup drive cannot be compressed (yet).\r\n"
+
+msgid "Container ist eingehängt und in Benutzung - erst LOOP X: /D.\r\n"
+msgstr "Container is mounted and in use - first LOOP X: /D.\r\n"
+
+msgid "Setze fort mit "
+msgstr "Continue at "
+
+msgid "Zu wenig freier Platz (mindestens 1 MB plus Rest /RESERVE).\r\n"
+msgstr "Too little free space (at least 1 MB plus rest /RESERVE).\r\n"
+
 msgid "Laufwerk "
 msgstr "Drive "
+
+msgid " komprimieren: Container bis "
+msgstr " compress: container up to "
+
+msgid ", DriveSpace 3"
+msgstr ", DriveSpace 3"
+
+msgid ", DoubleSpace"
+msgstr ", DoubleSpace"
+
+msgid ", DriveSpace 6"
+msgstr ", DriveSpace 6"
+
+msgid " (Laufwerk größer als 512 MB - /DS3 nimmt bis 2047 MB)"
+msgstr " (drive larger than 512 MB - /DS3 takes up to 2047 MB)"
+
+msgid ".\r\nDateien werden einzeln verschoben.\r\n"
+msgstr ".\r\nFiles are moved one by one.\r\n"
+
+msgid "Fortfahren (J/N)? "
+msgstr "Continue (Y/N)? "
+
+msgid "Container nicht lesbar: "
+msgstr "Container unreadable: "
+
+msgid "\rContainer jetzt "
+msgstr "\rContainer now "
+
+msgid ""
+"\r\n"
+"Kein Platz mehr zum Wachsen - der Rest bleibt auf dem Laufwerk.\r\n"
+msgstr "\r\nNo more room to grow - the rest stays on the drive.\r\n"
+
+msgid " Dateien verschoben ("
+msgstr " files moved ("
+
+msgid " übersprungen"
+msgstr " skipped"
+
+msgid ".\r\nEinhängen mit: LOOP X: "
+msgstr ".\r\nMount with: LOOP X: "
+
+msgid "\r\nbeim Start mit CONFIG.SYS: LOOP=X:,"
+msgstr "\r\nat startup by CONFIG.SYS: LOOP=X:,"
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "
+
+msgid "Kein DriveSpace-Container: "
+msgstr "No DriveSpace container: "
+
+msgid ": gleich\r\n"
+msgstr ": same\r\n"
+
+msgid " Byte anders\r\n"
+msgstr " bytes diff\r\n"
+
+msgid "Aufruf: PACKDISK /CMP Vorlage Datei\r\n"
+msgstr "Usage: PACKDISK /CMP master file\r\n"
+
+msgid "Vergleich (Vorlage/zweite Datei), Stellen hexadezimal:\r\n"
+msgstr "Comparison (master/second file), offsets hexadecimal:\r\n"
+
+msgid "Superblock"
+msgstr "Superblock"
+
+msgid "BITFAT 1. Sektor"
+msgstr "BITFAT sector 1"
+
+msgid "MDFAT 1. Sektor"
+msgstr "MDFAT sector 1"
+
+msgid "Bootblock"
+msgstr "Bootblk."
+
+msgid "Bootblock+"
+msgstr "Bootblk.+"
+
+msgid "Bootblock+1 bis +"
+msgstr "Bootblk.+1 to +"
+
+msgid ": sonst gleich\r\n"
+msgstr ": rest same\r\n"
+
+msgid "FAT 1. Sektor"
+msgstr "FAT sector 1"
+
+msgid "FAT 2. Sektor"
+msgstr "FAT sector 2"
+
+msgid "FAT letzter Sektor"
+msgstr "FAT last sector"
+
+msgid "Stamm 1. Sektor"
+msgstr "Root 1st sector"
+
+msgid "vorletzter Sektor"
+msgstr "last but one"
+
+msgid "letzter Sektor"
+msgstr "last sector"
+
+msgid ""
+"Legt komprimierte Laufwerke an und prüft sie.\r\n"
+"\r\n"
+"PACKDISK /CREATE Datei MB [/DS3|/DBL] [/RATIO:n] [/V:Name]\r\n"
+"PACKDISK /CHECK Datei [/F] [/V]\r\n"
+"PACKDISK /COMPRESS X: [/DS3|/DBL] [/RATIO:n] [/RESERVE:MB] [/Y]\r\n"
+"PACKDISK /CMP Vorlage Datei\r\n"
+"\r\n"
+"  /CREATE  leerer Container im DriveSpace-6.22-Format (bis 512 MB),\r\n"
+"           mit /DS3 im DriveSpace-3-Format (32-KB-Cluster, bis 2047 MB),\r\n"
+"           mit /DBL im DoubleSpace-Format von MS-DOS 6.0/6.20\r\n"
+"  /RATIO:n geschätzte Packrate n:1 für die Größe innen (Vorgabe 2)\r\n"
+"  /CHECK   MDFAT, BITFAT und FAT prüfen, Packrate zeigen\r\n"
+"  /F       Fehler in BITFAT/MDFAT beheben\r\n"
+"  /V       erste Abweichungen mit Cluster und MDFAT-Eintrag zeigen\r\n"
+"  /COMPRESS Dateien von X: in X:\\DRVSPACE.000 (/DBL: DBLSPACE.000)\r\n"
+"           verschieben (fortsetzbar),\r\n"
+"           /RESERVE:MB bleibt auf X: frei (Vorgabe 1)\r\n"
+"  /CMP     Verwaltungssektoren zweier Container vergleichen\r\n"
+"\r\n"
+"Schalter dürfen in beliebiger Reihenfolge stehen.\r\n"
+"Einhängen mit LOOP X: Datei, aushängen mit LOOP X: /D.\r\n"
+msgstr ""
+"Creates compressed drives and checks them.\r\n"
+"\r\n"
+"PACKDISK /CREATE file MB [/DS3|/DBL] [/RATIO:n] [/V:name]\r\n"
+"PACKDISK /CHECK file [/F] [/V]\r\n"
+"PACKDISK /COMPRESS X: [/DS3|/DBL] [/RATIO:n] [/RESERVE:MB] [/Y]\r\n"
+"PACKDISK /CMP master file\r\n"
+"\r\n"
+"  /CREATE  empty container in DriveSpace 6.22 format (up to 512 MB),\r\n"
+"           with /DS3 in DriveSpace 3 format (32 KB clusters, to 2047 MB),\r\n"
+"           with /DBL in the DoubleSpace format of MS-DOS 6.0/6.20\r\n"
+"  /RATIO:n estimated ratio n:1 for the inner size (default 2)\r\n"
+"  /CHECK   check MDFAT, BITFAT and FAT, show the ratio\r\n"
+"  /F       fix errors in BITFAT/MDFAT\r\n"
+"  /V       show first differences with cluster and MDFAT entry\r\n"
+"  /COMPRESS move files of X: into X:\\DRVSPACE.000 (/DBL:\r\n"
+"           DBLSPACE.000) (can be continued),\r\n"
+"           /RESERVE:MB stays free on X: (default 1)\r\n"
+"  /CMP     compare system sectors of two containers\r\n"
+"\r\n"
+"Switches may be given in any order.\r\n"
+"Mount with LOOP X: file, dismount with LOOP X: /D.\r\n"

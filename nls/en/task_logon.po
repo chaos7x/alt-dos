@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_logon.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Heimlaufwerk nicht verbunden: "
+msgstr "Home drive not connected: "
+
+msgid "\\DOS\\DOMJOIN.EXE /RENEW /Q"
+msgstr "\\DOS\\DOMJOIN.EXE /RENEW /Q"
+
+msgid "Maschinenkennwort nicht gewechselt (DOMJOIN /RENEW).\r\n"
+msgstr "Machine password not changed (DOMJOIN /RENEW).\r\n"
+
+msgid "sAMAccountName"
+msgstr "sAMAccountName"
+
+msgid "homeDirectory"
+msgstr "homeDirectory"
+
+msgid "homeDrive"
+msgstr "homeDrive"
+
+msgid "Antwort des DC ungültig."
+msgstr "DC answer invalid."
+
+msgid "\\DOS\\NET.EXE USE "
+msgstr "\\DOS\\NET.EXE USE "
+
+msgid "NET.EXE nicht gefunden (\\DOS)."
+msgstr "NET.EXE not found (\\DOS)."
+
+msgid "NET USE gescheitert."
+msgstr "NET USE failed."
+
+msgid "\\DOS\\NET.EXE USE /RESTORE"
+msgstr "\\DOS\\NET.EXE USE /RESTORE"
+
+msgid "LOGON [Name] [/NOHOME] [/NOGPO] [/Q]   an der Domäne anmelden"
+msgstr "LOGON [name] [/NOHOME] [/NOGPO] [/Q]   log on to the domain"
+
+msgid "Dieser Rechner ist keiner Domäne beigetreten (DOMJOIN)."
+msgstr "This computer has not joined a domain (DOMJOIN)."
+
+msgid "Domänencontroller nicht gefunden (Netz, DNS)."
+msgstr "Domain controller not found (network, DNS)"
+
+msgid "Anmeldung an der Domäne "
+msgstr "Logon to the domain "
+
+msgid "Benutzername: "
+msgstr "User name: "
+
+msgid "Kein Name angegeben."
+msgstr "No name given."
+
+msgid "Kennwort für "
+msgstr "Password for "
+
+msgid "Anmeldung gescheitert."
+msgstr "Logon failed."
+
+msgid "host"
+msgstr "host"
+
+msgid "Rechnerkonto "
+msgstr "Computer "
+
+msgid "$ beim DC nicht nutzbar: "
+msgstr "$ not usable at the DC: "
+
+msgid ""
+"Der DC konnte sich nicht ausweisen (Rechnerschlüssel passt nicht) -\r\n"
+"Anmeldung abgelehnt. Falscher DC oder Rechnerkonto neu angelegt (DOMJOIN)."
+msgstr ""
+"The DC could not prove its identity (machine key does not match) -\r\n"
+"logon refused. Wrong DC or computer account recreated (DOMJOIN)."
+
+msgid "Kann die Ablage nicht schreiben (%TEMP%)."
+msgstr "Cannot write the cache (%TEMP%)."
+
+msgid "Angemeldet als "
+msgstr "Logged on as "
+
+msgid "), Ticket gültig bis "
+msgstr "), ticket valid to "

@@ -1,8 +1,28 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_defrag.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ""
+"Ordnet Dateien auf einem Datenträger neu an.\r\n"
+"\r\n"
+"DEFRAG [Laufwerk:] [/F | /U] [/V]\r\n"
+"\r\n"
+"  /F  Dateien zusammenlegen und Lücken schließen (Vorgabe)\r\n"
+"  /U  nur fragmentierte Dateien zusammenlegen\r\n"
+"  /V  jede verschobene Datei melden\r\n"
+msgstr ""
+"Rearranges the files on a disk.\r\n"
+"\r\n"
+"DEFRAG [drive:] [/F | /U] [/V]\r\n"
+"\r\n"
+"  /F  join files and close gaps (default)\r\n"
+"  /U  join fragmented files only\r\n"
+"  /V  report every file moved\r\n"
+
 msgid "Ungültiger Parameter - "
 msgstr "Invalid parameter - "
+
+msgid "Dieses Laufwerk kann nicht defragmentiert werden.\r\n"
+msgstr "This drive cannot be defragmented.\r\n"
 
 msgid "Der Datenträger ist schreibgeschützt.\r\n"
 msgstr "The disk is write-protected.\r\n"
@@ -10,11 +30,17 @@ msgstr "The disk is write-protected.\r\n"
 msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\r\n"
 msgstr "The drive cannot be locked (files open?).\r\n"
 
+msgid "Für dieses Dateisystem gibt es kein DEFRAG ("
+msgstr "There is no DEFRAG for this file system ("
+
 msgid " fehlt).\r\n"
 msgstr " none).\r\n"
 
 msgid "Laufwerk "
 msgstr "Drive "
+
+msgid ": wird defragmentiert ...\r\n"
+msgstr ": defragmenting ...\r\n"
 
 msgid "Prüfprogramm kann nicht gestartet werden.\r\n"
 msgstr "Check program cannot be started.\r\n"

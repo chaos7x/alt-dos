@@ -1,11 +1,178 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_convert.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "CONFIG.SYS zu groß - IFS=EXT.IFS bitte von Hand eintragen.\r\n"
+msgstr "CONFIG.SYS too large - please add IFS=EXT.IFS yourself.\r\n"
+
+msgid "IFS=EXT.IFS in CONFIG.SYS eingeschaltet.\r\n"
+msgstr "IFS=EXT.IFS enabled in CONFIG.SYS.\r\n"
+
+msgid "REM --- HPFS (von CONVERT eingetragen): Dateisystem zuerst, wie OS/2 ---\r\n"
+msgstr "REM --- HPFS (von CONVERT eingetragen): Dateisystem zuerst, wie OS/2 ---\r\n"
+
+msgid "CONFIG.SYS zu groß - IFS=HPFS.IFS bitte von Hand vorn eintragen.\r\n"
+msgstr "CONFIG.SYS too large - add IFS=HPFS.IFS at the top yourself.\r\n"
+
+msgid "IFS=HPFS.IFS in CONFIG.SYS vorn eingetragen (wie OS/2).\r\n"
+msgstr "IFS=HPFS.IFS added at top of CONFIG.SYS (like OS/2).\r\n"
+
+msgid "Programm kann nicht gestartet werden: "
+msgstr "Program cannot be started: "
+
 msgid "Der Datenträger ist schreibgeschützt.\r\n"
 msgstr "The disk is write-protected.\r\n"
+
+msgid "Das Laufwerk kann nicht gesperrt werden.\r\n"
+msgstr "The drive cannot be locked.\r\n"
+
+msgid ""
+"Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf geöffnet\r\n"
+"sind (z. B. Startlaufwerk). Soll es beim nächsten Neustart umgewandelt\r\n"
+"werden (J/N)? "
+msgstr ""
+"The drive cannot be locked because files on it are open\r\n"
+"(e.g. startup drive). Should it be converted at the next\r\n"
+"restart (Y/N)? "
 
 msgid "AUTOCHK.LST kann nicht geschrieben werden.\r\n"
 msgstr "AUTOCHK.LST cannot be written.\r\n"
 
+msgid "Das Laufwerk wird beim nächsten Neustart umgewandelt.\r\n"
+msgstr "The drive will be converted at the next restart.\r\n"
+
+msgid ""
+"Wandelt das Dateisystem eines Laufwerks um, ohne Daten zu löschen.\r\n"
+"\r\n"
+"CONVERT Laufwerk: /FS:FAT32 | /FS:FAT16 [/LFN:VFAT | /LFN:EA] [/V]\r\n"
+"CONVERT Laufwerk: /FS:HPFS | /FS:FAT16 | /FS:FAT32 [/NOEA]  (HPFS)\r\n"
+"CONVERT Laufwerk: /FS:EXT2 | /FS:EXT3 bzw. /FS:FAT16 | /FS:FAT32 [/NOEA]  (ext)\r\n"
+"CONVERT Laufwerk: /LFN:VFAT | /LFN:EA\r\n"
+"\r\n"
+"  /FS:FAT32  FAT16-Partition in FAT32 umwandeln (ab AT-DOS 6.0;\r\n"
+"             kleinere Zuordnungseinheiten)\r\n"
+"  /FS:FAT16  FAT32-Partition bis etwa 2 GB zurück in FAT16 (größere\r\n"
+"             Zuordnungseinheiten, Dateien werden dazu neu geordnet)\r\n"
+"  /FS:HPFS   FAT- oder FAT32-Partition in HPFS umwandeln (6.6)\r\n"
+"             HPFS-Partition mit /FS:FAT16 oder /FS:FAT32 zurück\r\n"
+"  /NOEA      HPFS -> FAT: erweiterte Attribute aufgeben, ext -> FAT:\r\n"
+"             Verweise und Gerätedateien aufgeben\r\n"
+"  /FS:EXT2   FAT- oder FAT32-Partition in ext2 umwandeln (Linux;\r\n"
+"  /FS:EXT3   mit Journal), 6.6; ext2/ext3 mit /FS:FAT16 oder /FS:FAT32 zurück\r\n"
+"  /LFN:VFAT  lange Namen aus EA DATA. SF in VFAT-Einträge (wie\r\n"
+"             Windows 95/98)\r\n"
+"  /LFN:EA    lange VFAT-Namen nach EA DATA. SF (zurück)\r\n"
+"             Mit /FS: Form der langen Namen danach (sonst bei\r\n"
+"             FAT32 nach LONGNAMES=, bei FAT16 wie sie sind)\r\n"
+"  /V         Einzelheiten anzeigen\r\n"
+"\r\n"
+"Vorher wird das Laufwerk mit CHKDSK geprüft.\r\n"
+msgstr ""
+"Converts the file system of a drive without deleting data.\r\n"
+"\r\n"
+"CONVERT drive: /FS:FAT32 | /FS:FAT16 [/LFN:VFAT | /LFN:EA] [/V]\r\n"
+"CONVERT drive: /FS:HPFS | /FS:FAT16 | /FS:FAT32 [/NOEA]  (HPFS)\r\n"
+"CONVERT drive: /FS:EXT2 | /FS:EXT3 or /FS:FAT16 | /FS:FAT32 [/NOEA]  (ext)\r\n"
+"CONVERT drive: /LFN:VFAT | /LFN:EA\r\n"
+"\r\n"
+"  /FS:FAT32  convert a FAT16 partition to FAT32 (from AT-DOS 6.0;\r\n"
+"             smaller allocation units)\r\n"
+"  /FS:FAT16  FAT32 partition up to about 2 GB back to FAT16 (larger\r\n"
+"             allocation units, files are rearranged for this)\r\n"
+"  /FS:HPFS   convert a FAT or FAT32 partition to HPFS (6.6)\r\n"
+"             HPFS partition: back with /FS:FAT16 or /FS:FAT32\r\n"
+"  /NOEA      HPFS -> FAT: drop extended attributes, ext -> FAT:\r\n"
+"             drop links and device files\r\n"
+"  /FS:EXT2   convert a FAT or FAT32 partition to ext2 (Linux;\r\n"
+"  /FS:EXT3   with journal), 6.6; ext2/ext3 back with /FS:FAT16 or /FS:FAT32\r\n"
+"  /LFN:VFAT  long names from EA DATA. SF to VFAT entries (like\r\n"
+"             Windows 95/98)\r\n"
+"  /LFN:EA    long VFAT names to EA DATA. SF (and back)\r\n"
+"             With /FS: form of the long names afterwards (else\r\n"
+"             by LONGNAMES= for FAT32, unchanged for FAT16)\r\n"
+"  /V         show details\r\n"
+"\r\n"
+"The drive is checked with CHKDSK first.\r\n"
+
 msgid "Ungültiger Parameter - "
 msgstr "Invalid parameter - "
+
+msgid "Aufruf: CONVERT Laufwerk: /LFN:VFAT oder /LFN:EA\r\n"
+msgstr "Usage: CONVERT drive: /LFN:VFAT or /LFN:EA\r\n"
+
+msgid "Lange Namen umwandeln geht nur auf beschreibbaren FAT-Laufwerken.\r\n"
+msgstr "Long names can only be converted on writable FAT drives.\r\n"
+
+msgid " oder CHKDSK.EXE fehlt.\r\n"
+msgstr " or CHKDSK.EXE missing\r\n"
+
+msgid "Das Laufwerk wird geprüft ...\r\n"
+msgstr "Checking the drive ...\r\n"
+
+msgid "CHKDSK hat Fehler gefunden - zuerst CHKDSK /F ausführen.\r\n"
+msgstr "CHKDSK found errors - run CHKDSK /F first.\r\n"
+
+msgid "Aufruf: CONVERT Laufwerk: /FS:FAT32|FAT16 bzw. /LFN:VFAT|EA\r\n"
+msgstr "Usage: CONVERT drive: /FS:FAT32|FAT16 or /LFN:VFAT|EA\r\n"
+
+msgid "FAT32 gibt es erst ab AT-DOS 6.0.\r\n"
+msgstr "FAT32 needs AT-DOS 6.0 or later.\r\n"
+
+msgid "Ungültiges Laufwerk, Wechseldatenträger oder schreibgeschützt.\r\n"
+msgstr "Invalid drive, removable disk or write-protected.\r\n"
+
+msgid "UEXTCV.EXE oder CHKDSK.EXE fehlt (Setup-Diskette 5).\r\n"
+msgstr "UEXTCV.EXE or CHKDSK.EXE missing (setup disk 5).\r\n"
+
+msgid "CHKDSK hat Fehler gefunden - zuerst CHKDSK "
+msgstr "CHKDSK found errors - first run CHKDSK "
+
+msgid ": /F ausführen.\r\n"
+msgstr ": /F.\r\n"
+
+msgid "UHPFS.EXE oder CHKDSK.EXE fehlt.\r\n"
+msgstr "UHPFS.EXE or CHKDSK.EXE missing\r\n"
+
+msgid "Nur FAT32-Partitionen auf Festplatten lassen sich nach FAT16 umwandeln.\r\n"
+msgstr "Only FAT32 partitions on fixed disks can be converted to FAT16.\r\n"
+
+msgid "UFAT32.EXE oder CHKDSK.EXE fehlt.\r\n"
+msgstr "UFAT32.EXE or CHKDSK.EXE missing\r\n"
+
+msgid "UFAT.EXE fehlt - lange Namen nicht umgewandelt.\r\n"
+msgstr "UFAT.EXE missing - long names not converted.\r\n"
+
+msgid "Das Laufwerk ist bereits ext2/ext3.\r\n"
+msgstr "The drive is already ext2/ext3.\r\n"
+
+msgid "Nur FAT- und FAT32-Laufwerke lassen sich nach ext2/ext3 umwandeln.\r\n"
+msgstr "Only FAT and FAT32 drives can be converted to ext2/ext3.\r\n"
+
+msgid " /CONVERT /FS:EXT3"
+msgstr " /CONVERT /FS:EXT3"
+
+msgid "EXTBOOT.BIN fehlt - das Laufwerk wäre danach nicht startfähig.\r\n"
+msgstr "EXTBOOT.BIN missing - the drive would no longer be bootable.\r\n"
+
+msgid "Das Laufwerk ist bereits HPFS.\r\n"
+msgstr "The drive is already HPFS.\r\n"
+
+msgid "Nur FAT- und FAT32-Laufwerke lassen sich nach HPFS umwandeln.\r\n"
+msgstr "Only FAT and FAT32 drives can be converted to HPFS.\r\n"
+
+msgid "Umwandeln nach "
+msgstr "Converting to "
+
+msgid " wird nicht unterstützt (FAT32, FAT16, HPFS, EXT2 oder EXT3).\r\n"
+msgstr " is not supported (FAT32, FAT16, HPFS, EXT2 or EXT3).\r\n"
+
+msgid "Das Laufwerk ist bereits FAT32.\r\n"
+msgstr "The drive is already FAT32.\r\n"
+
+msgid "Nur FAT16-Laufwerke lassen sich umwandeln.\r\n"
+msgstr "Only FAT16 drives can be converted.\r\n"
+
+msgid " /CONVERT /V /EA"
+msgstr " /CONVERT /V /EA"
+
+msgid " /CONVERT /EA"
+msgstr " /CONVERT /EA"

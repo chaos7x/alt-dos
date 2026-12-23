@@ -1,5 +1,119 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_diff.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "\\ No newline at end of file"
+msgstr "\\ No newline at end of file"
+
+msgid "diff: "
+msgstr "diff: "
+
+msgid ": zu groß (höchstens 256 KB, 16.000 Zeilen)"
+msgstr ": too large (at most 256 KB, 16,000 lines)"
+
+msgid ": Datei oder Verzeichnis nicht gefunden"
+msgstr ": file or directory not found"
+
+msgid "Binärdateien "
+msgstr "Binary files "
+
 msgid " und "
 msgstr " and "
+
+msgid " sind verschieden."
+msgstr " differ."
+
+msgid "Dateien "
+msgstr "Files "
+
+msgid " sind identisch."
+msgstr " are identical."
+
+msgid ": nicht genügend Arbeitsspeicher"
+msgstr ": not enough memory"
+
+msgid "diff "
+msgstr "diff "
+
+msgid ": zu tief verschachtelt"
+msgstr ": nested too deeply"
+
+msgid "Nur in "
+msgstr "Only: "
+
+msgid "Gemeinsame Unterverzeichnisse: "
+msgstr "Common subdirectories: "
+
+msgid "Verzeichnis "
+msgstr "Directory "
+
+msgid "Datei "
+msgstr "File "
+
+msgid ""
+"Vergleicht Textdateien zeilenweise.\r\n"
+"\r\n"
+"DIFF [-u | -U n] [-q] [-s] [-i] [-b] [-w] [-r] [-N] [-a] Datei1 Datei2\r\n"
+"\r\n"
+"  -u, -U n  vereinheitlichte Form (für PATCH), n Zeilen Umgebung (3)\r\n"
+"  -q        nur melden, ob die Dateien verschieden sind\r\n"
+"  -s        auch gleiche Dateien melden\r\n"
+"  -i        Groß-/Kleinschreibung nicht beachten\r\n"
+"  -b        Folgen von Leerzeichen gelten als eines\r\n"
+"  -w        Leerzeichen ganz übergehen\r\n"
+"  -r        Verzeichnisse mit Unterverzeichnissen vergleichen\r\n"
+"  -N        fehlende Datei gilt als leer\r\n"
+"  -a        Binärdateien wie Text behandeln\r\n"
+"\r\n"
+"ERRORLEVEL: 0 gleich, 1 verschieden, 2 Fehler.\r\n"
+msgstr ""
+"Compares text files line by line.\r\n"
+"\r\n"
+"DIFF [-u | -U n] [-q] [-s] [-i] [-b] [-w] [-r] [-N] [-a] file1 file2\r\n"
+"\r\n"
+"  -u, -U n  unified format (for PATCH), n lines of context (3)\r\n"
+"  -q        only report whether the files differ\r\n"
+"  -s        also report identical files\r\n"
+"  -i        ignore upper/lower case\r\n"
+"  -b        runs of spaces count as one\r\n"
+"  -w        ignore spaces completely\r\n"
+"  -r        compare directories with subdirectories\r\n"
+"  -N        a missing file counts as empty\r\n"
+"  -a        treat binary files as text\r\n"
+"\r\n"
+"ERRORLEVEL: 0 same, 1 different, 2 error.\r\n"
+
+msgid "--help"
+msgstr "--help"
+
+msgid "--unified"
+msgstr "--unified"
+
+msgid "--brief"
+msgstr "--brief"
+
+msgid "--ignore-case"
+msgstr "--ignore-case"
+
+msgid "--recursive"
+msgstr "--recursive"
+
+msgid "--new-file"
+msgstr "--new-file"
+
+msgid "--text"
+msgstr "--text"
+
+msgid "diff: unbekannter Schalter -"
+msgstr "diff: unknown switch -"
+
+msgid "\r\nDIFF /? zeigt die Schalter.\r\n"
+msgstr "\r\nDIFF /? shows the switches\r\n"
+
+msgid "diff: Operand fehlt\r\n"
+msgstr "diff: no operand\r\n"
+
+msgid "diff: zu viele Operanden\r\n"
+msgstr "diff: extra operand\r\n"
+
+msgid "DIFF /? zeigt die Bedienung.\r\n"
+msgstr "DIFF /? shows the usage.\r\n"

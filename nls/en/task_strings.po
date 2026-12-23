@@ -1,5 +1,65 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_strings.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "{Standardeingabe}"
+msgstr "{standard input}"
+
+msgid "strings: "
+msgstr "strings: "
+
 msgid ": Datei nicht gefunden\r\n"
 msgstr ": file not found\r\n"
+
+msgid "strings: ungültiger Schalter - "
+msgstr "strings: invalid switch - "
+
+msgid "(Wert fehlt)"
+msgstr "(no value)"
+
+msgid ""
+"Findet lesbare Zeichenketten in Dateien (nach dem Vorbild von GNU strings).\r\n"
+"\r\n"
+"STRINGS [-a] [-f] [-n N] [-t d|o|x] [-o] [-w] [-e s|S|l|b] [Datei...]\r\n"
+"\r\n"
+"  -n N, -N  Mindestlänge (Vorgabe 4)\r\n"
+"  -t d|o|x  Stelle in der Datei dezimal/oktal/hex davor, -o = -t o\r\n"
+"  -f        Dateinamen davor\r\n"
+"  -w        auch CR, LF, FF und VT gehören zur Kette\r\n"
+"  -e s      7-Bit-ASCII (Vorgabe), S auch Bytes ab 80h,\r\n"
+"            l / b 16-Bit-Zeichen little / big endian (Unicode)\r\n"
+"  -a        ganze Datei (immer so)\r\n"
+"Ohne Datei oder mit - die Standardeingabe; Platzhalter gehen.\r\n"
+msgstr ""
+"Finds readable strings in files (modelled on GNU strings).\r\n"
+"\r\n"
+"STRINGS [-a] [-f] [-n N] [-t d|o|x] [-o] [-w] [-e s|S|l|b] [file...]\r\n"
+"\r\n"
+"  -n N, -N  minimum length (default 4)\r\n"
+"  -t d|o|x  print the offset decimal/octal/hex, -o = -t o\r\n"
+"  -f        print the file name\r\n"
+"  -w        CR, LF, FF and VT belong to the string too\r\n"
+"  -e s      7-bit ASCII (default), S also bytes from 80h,\r\n"
+"            l / b 16-bit characters little / big endian (Unicode)\r\n"
+"  -a        whole file (always)\r\n"
+"Without a file or with - standard input; wildcards are allowed.\r\n"
+
+msgid "--all"
+msgstr "--all"
+
+msgid "--data"
+msgstr "--data"
+
+msgid "--print-file-name"
+msgstr "--print-file-name"
+
+msgid "--include-all-whitespace"
+msgstr "--include-all-whitespace"
+
+msgid "--bytes="
+msgstr "--bytes="
+
+msgid "--radix="
+msgstr "--radix="
+
+msgid "--encoding="
+msgstr "--encoding="

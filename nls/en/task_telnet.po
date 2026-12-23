@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_telnet.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\r\n[Verbindung abgebrochen]"
+msgstr "\r\n[Connection aborted]"
+
+msgid "\r\n[Verbindung beendet]\r\n"
+msgstr "\r\n[Connection closed]\r\n"
+
+msgid "TELNET [-4|-6] [-b] [-e] Rechner [Port]   (Strg+] beendet)"
+msgstr "TELNET [-4|-6] [-b] [-e] host [port]   (Ctrl+] ends)"
+
+msgid "Port nicht verstanden."
+msgstr "Port not understood."
+
+msgid "Rechner nicht gefunden."
+msgstr "Host not found."
+
+msgid "Verbinde mit "
+msgstr "Connecting "
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Kein Socket frei."
+msgstr "No socket free."
+
+msgid "Keine Antwort (Zeitüberschreitung)."
+msgstr "No answer (timeout)."
+
+msgid "Verbindung abgelehnt."
+msgstr "Connection refused."
+
+msgid "Verbinden fehlgeschlagen."
+msgstr "Connect failed."
+
+msgid "Verbunden. Strg+] beendet.\r\n"
+msgstr "Connected. Ctrl+] ends.\r\n"
+
+msgid "\r\n[Verbindung vom Server geschlossen]"
+msgstr "\r\n[Connection closed by server]"

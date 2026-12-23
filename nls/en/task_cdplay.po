@@ -1,5 +1,54 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_cdplay.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ": Keine CD im Laufwerk.\r\n"
+msgstr ": No CD in the drive.\r\n"
+
+msgid ": Kein CD-Laufwerk mit Audio (Treiber kennt es nicht).\r\n"
+msgstr ": No CD drive with audio (driver does not know it).\r\n"
+
+msgid ": Fehler beim Zugriff auf die CD.\r\n"
+msgstr ": Error accessing the CD.\r\n"
+
+msgid "Unlesbares Inhaltsverzeichnis ("
+msgstr "Unreadable table of contents ("
+
+msgid " Byte:"
+msgstr " b.:"
+
+msgid ""
+"Spielt Audio-CDs im CD-ROM-Laufwerk.\r\n"
+"\r\n"
+"CDPLAY [Laufwerk:]               Inhalt und Zustand\r\n"
+"CDPLAY [Laufwerk:] n [m]         Spur n bis m spielen\r\n"
+"CDPLAY [Laufwerk:] STOP | PAUSE | WEITER | ZU\r\n"
+msgstr ""
+"Plays audio CDs in the CD-ROM drive.\r\n"
+"\r\n"
+"CDPLAY [drive:]                  Contents and state\r\n"
+"CDPLAY [drive:] n [m]            play track n to m\r\n"
+"CDPLAY [drive:] STOP | PAUSE | RESUME | CLOSE\r\n"
+
+msgid "Unbekannter Schalter (CDPLAY /? zeigt die Hilfe).\r\n"
+msgstr "Unknown switch (CDPLAY /? shows the help).\r\n"
+
+msgid "Kein CD-Laufwerk mit Audio gefunden.\r\n"
+msgstr "No CD drive with audio found.\r\n"
+
+msgid "Diese Spur gibt es nicht.\r\n"
+msgstr "There is no such track.\r\n"
+
+msgid ":\r\n\r\n Spur   Anfang  Länge\r\n"
+msgstr ":\r\n\r\n Track   Start Length\r\n"
+
+msgid "  Daten\r\n"
+msgstr "  data\r\n"
+
 msgid "\r\nGesamt "
 msgstr "\r\nTotal "
+
+msgid ", spielt Spur "
+msgstr ", plays track "
+
+msgid ", Pause bei Spur "
+msgstr ", paused at trk. "

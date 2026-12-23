@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_arj.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ".arj"
+msgstr ".arj"

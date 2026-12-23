@@ -1,5 +1,24 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_grep.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Binärdatei "
+msgstr "Binary "
+
+msgid " enthält Treffer\r\n"
+msgstr " matches\r\n"
+
 msgid ": Datei nicht gefunden\r\n"
 msgstr ": file not found\r\n"
+
+msgid ""
+"GREP: unbekannte Option\r\n"
+"Aufruf: GREP [-ivnclhHrRsE] MUSTER [DATEI ...]\r\n"
+msgstr ""
+"GREP: unknown option\r\n"
+"Usage: GREP [-ivnclhHrRsE] PATTERN [FILE ...]\r\n"
+
+msgid "Aufruf: GREP [-ivnclhHrRsE] MUSTER [DATEI ...]\r\n"
+msgstr "Usage: GREP [-ivnclhHrRsE] PATTERN [FILE ...]\r\n"
+
+msgid "(Standardeingabe)"
+msgstr "(standard input)"

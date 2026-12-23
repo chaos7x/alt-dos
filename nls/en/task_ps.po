@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ps.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt laufende Programme.\r\n"
+"\r\n"
+"PS [-e|-A] [-f] [-l] [-p PID[,PID...]]\r\n"
+"PS aux\r\n"
+"\r\n"
+"  -e, -A  alle Programme (sonst nur die der eigenen Sitzung)\r\n"
+"  -f      ausführlich (PPID, Zustand, Laufzeit, Befehlszeile)\r\n"
+"  -l      dazu Größe in KB und Art\r\n"
+"  -p      nur die genannten PIDs\r\n"
+msgstr ""
+"Shows running programs.\r\n"
+"\r\n"
+"PS [-e|-A] [-f] [-l] [-p PID[,PID...]]\r\n"
+"PS aux\r\n"
+"\r\n"
+"  -e, -A  all programs (else only those of the own session)\r\n"
+"  -f      full (PPID, state, run time, command line)\r\n"
+"  -l      also size in KB and type\r\n"
+"  -p      only the given PIDs\r\n"
+
+msgid "ps: unbekannter Schalter -"
+msgstr "ps: unknown switch -"
+
+msgid "S  PID PPID TTY    KB      TIME  ELAPSED CMD\r\n"
+msgstr "S  PID PPID TTY    KB      TIME  ELAPSED CMD\r\n"
+
+msgid "S  PID PPID TTY      TIME  ELAPSED CMD\r\n"
+msgstr "S  PID PPID TTY      TIME  ELAPSED CMD\r\n"
+
+msgid "S  PID TTY    KB      TIME CMD\r\n"
+msgstr "S  PID TTY    KB      TIME CMD\r\n"
+
+msgid "  PID TTY          TIME CMD\r\n"
+msgstr "  PID TTY          TIME CMD\r\n"

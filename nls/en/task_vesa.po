@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_vesa.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt die VESA-Grafikmodi der Karte, die AT-DOS nutzen kann\r\n"
+"(linearer Bildspeicher oder 64-KB-Fenster bei VBE 1.2).\r\n"
+"\r\n"
+"VESA\r\n"
+msgstr ""
+"Shows the VESA graphics modes of the card that AT-DOS can use\r\n"
+"(linear frame buffer or 64 KB window with VBE 1.2).\r\n"
+"\r\n"
+"VESA\r\n"
+
+msgid "Keine VESA-Karte mit nutzbaren Grafikmodi gefunden.\r\n"
+msgstr "No VESA card with usable graphics modes found.\r\n"
+
+msgid ", Bildspeicher "
+msgstr ", video memory "
+
+msgid " KB\r\n\r\n  Modus   Auflösung       Farben   Byte/Zeile  Zugriff\r\n"
+msgstr " KB\r\n\r\n  Mode    Resolution      Colors   Bytes/line  Access\r\n"
+
+msgid "      Fenster\r\n"
+msgstr "      Window\r\n"
+
+msgid "      linear\r\n"
+msgstr "      linear\r\n"

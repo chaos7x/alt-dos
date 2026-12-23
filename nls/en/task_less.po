@@ -8,25 +8,25 @@ msgid "Muster nicht gefunden  (Taste)"
 msgstr "Pattern not found  (key)"
 
 msgid "  LESS - Tasten (nach dem Vorbild von GNU less)"
-msgstr "  LESS - keys (modelled on GNU less)"
+msgstr "  LESS - Keys (modelled on GNU less)"
 
 msgid "  Leertaste  f  Bild-ab      eine Seite vor"
-msgstr "  Space  f  PgDn            next page"
+msgstr "  Space  f  PgDn            one page down"
 
 msgid "  b  Bild-auf               eine Seite zurück"
-msgstr "  b  PgUp                   back one page"
+msgstr "  b  PgUp                   one page back"
 
 msgid "  Eingabe  j  Pfeil-ab      eine Zeile vor"
 msgstr "  Enter  j  Down            one line down"
 
 msgid "  k  y  Pfeil-auf           eine Zeile zurück"
-msgstr "  k  y  Up                  back one line"
+msgstr "  k  y  Up                  one line back"
 
 msgid "  d  u                      halbe Seite vor / zurück"
 msgstr "  d  u                      half a page down / up"
 
 msgid "  g  <  Pos1                Anfang      G  >  Ende   Ende"
-msgstr "  g  <  Home                top         G  >  End    end"
+msgstr "  g  <  Home                Start       G  >  End    End"
 
 msgid "  123g                      zu Zeile 123"
 msgstr "  123g                      to line 123"
@@ -35,10 +35,10 @@ msgid "  Pfeil-links / -rechts     seitlich schieben"
 msgstr "  Left / Right              scroll sideways"
 
 msgid "  /Text  ?Text              vorwärts / rückwärts suchen"
-msgstr "  /text  ?text              search forward / back"
+msgstr "  /text  ?text              search forward / backward"
 
 msgid "  n  N                      weitersuchen / in Gegenrichtung"
-msgstr "  n  N                      repeat / opposite direction"
+msgstr "  n  N                      search again / other direction"
 
 msgid "  -N  -i                    Zeilennummern / Groß-klein egal"
 msgstr "  -N  -i                    line numbers / ignore case"
@@ -50,7 +50,7 @@ msgid "  q                         beenden"
 msgstr "  q                         quit"
 
 msgid "Weiter mit beliebiger Taste"
-msgstr "Press any key"
+msgstr "Press any key to continue"
 
 msgid ": Datei nicht gefunden\r\n"
 msgstr ": file not found\r\n"
@@ -71,7 +71,7 @@ msgid "Zeilennummern aus"
 msgstr "Line numbers off"
 
 msgid "Groß/klein egal"
-msgstr "Ignore case"
+msgstr "Ignoring case"
 
 msgid "Groß/klein beachten"
-msgstr "Match case"
+msgstr "Case sensitive"

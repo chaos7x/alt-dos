@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_patch.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Abschnitt #"
+msgstr "Hunk #"
+
+msgid " FEHLGESCHLAGEN bei "
+msgstr " FAILED at "
+
+msgid " erfolgreich bei "
+msgstr " succeeded at "
+
+msgid " (Versatz "
+msgstr " (offset "
+
+msgid " Zeile).\r\n"
+msgstr " line).\r\n"
+
+msgid " Zeilen).\r\n"
+msgstr " lines).\r\n"
+
+msgid "\\dev\\null"
+msgstr "\\dev\\null"
+
+msgid "Prüfe Datei "
+msgstr "Checking "
+
+msgid "Datei "
+msgstr "File "
+
+msgid " wird gepatcht\r\n"
+msgstr " is patched\r\n"
+
+msgid "patch: Datei nicht gefunden: "
+msgstr "patch: file not found: "
+
+msgid "patch: Datei zu groß: "
+msgstr "patch: file too big: "
+
+msgid ".rej"
+msgstr ".rej"
+
+msgid ".orig"
+msgstr ".orig"
+
+msgid "patch: kann nicht schreiben: "
+msgstr "patch: cannot write: "
+
+msgid " von "
+msgstr " of "
+
+msgid " Abschnitten FEHLGESCHLAGEN"
+msgstr " hunks FAILED"
+
+msgid " -- Ablehnungen in "
+msgstr " -- rejects in "
+
+msgid ""
+"Wendet Unterschiede (DIFF -u) auf Dateien an.\r\n"
+"\r\n"
+"PATCH [-p n] [-R] [-b] [--dry-run] [-i Patchdatei] [Datei]\r\n"
+"\r\n"
+"  -p n        n Pfadteile vorn weglassen\r\n"
+"  -R          umgekehrt anwenden (rückgängig machen)\r\n"
+"  -b          alte Fassung als Datei.orig behalten\r\n"
+"  --dry-run   nur prüfen, nichts ändern\r\n"
+"  -i          Patch aus dieser Datei (sonst Standardeingabe)\r\n"
+"\r\n"
+"ERRORLEVEL: 0 angewandt, 1 Abschnitte abgelehnt (Datei.rej), 2 Fehler.\r\n"
+msgstr ""
+"Applies differences (DIFF -u) to files.\r\n"
+"\r\n"
+"PATCH [-p n] [-R] [-b] [--dry-run] [-i patchfile] [file]\r\n"
+"\r\n"
+"  -p n        strip n leading path parts\r\n"
+"  -R          apply in reverse (undo)\r\n"
+"  -b          keep the old version as file.orig\r\n"
+"  --dry-run   only check, change nothing\r\n"
+"  -i          patch from this file (else standard input)\r\n"
+"\r\n"
+"ERRORLEVEL: 0 applied, 1 hunks rejected (file.rej), 2 error.\r\n"
+
+msgid "--help"
+msgstr "--help"
+
+msgid "--dry-run"
+msgstr "--dry-run"
+
+msgid "--reverse"
+msgstr "--reverse"
+
+msgid "--backup"
+msgstr "--backup"
+
+msgid "patch: unbekannter Schalter "
+msgstr "patch: unknown switch "
+
+msgid "patch: nicht genügend Arbeitsspeicher\r\n"
+msgstr "patch: not enough memory\r\n"
+
+msgid "patch: Patchdatei nicht gefunden: "
+msgstr "patch: patch file not found: "
+
+msgid "patch: kaputter Abschnitt: "
+msgstr "patch: bad hunk: "

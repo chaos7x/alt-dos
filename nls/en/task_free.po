@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_free.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt den Speicher kurz (ausführlich: MEM).\r\n"
+"\r\n"
+"FREE [-k | -m | -h]\r\n"
+msgstr "Shows memory briefly (details: MEM).\r\n\r\nFREE [-k | -m | -h]\r\n"
+
+msgid "                  gesamt      belegt        frei       Cache  verfügbar\r\n"
+msgstr "                  total        used        free       cache   available\r\n"
+
+msgid "Speicher:   "
+msgstr "Memory:   "
+
+msgid "\r\nAuslagerung:"
+msgstr "\r\nSwap:"

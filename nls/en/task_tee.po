@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tee.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Kopiert die Standardeingabe auf die Standardausgabe und in Dateien.\r\n"
+"\r\n"
+"... | TEE [-a] Datei ...\r\n"
+"\r\n"
+"  -a  an die Dateien anhängen\r\n"
+msgstr ""
+"Copies standard input to standard output and to files.\r\n"
+"\r\n"
+"... | TEE [-a] file ...\r\n"
+"\r\n"
+"  -a  append to the files\r\n"
+
+msgid "tee: kann nicht schreiben: "
+msgstr "tee: cannot write: "

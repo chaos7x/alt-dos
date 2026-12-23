@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_domjoin.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"DOMJOIN Name [/OU:DN]   Rechner der Domäne beitreten\r\n"
+"DOMJOIN /LEAVE          Domäne verlassen\r\n"
+"DOMJOIN /RENEW [/Q]     Maschinenkennwort wechseln\r\n"
+"DOMJOIN                 Stand zeigen\r\n"
+"Vorher KINIT mit einem Konto, das Rechner anlegen darf."
+msgstr ""
+"DOMJOIN name [/OU:DN]   join computer to a domain\r\n"
+"DOMJOIN /LEAVE          leave the domain\r\n"
+"DOMJOIN /RENEW [/Q]     change the machine password\r\n"
+"DOMJOIN                 show the state\r\n"
+"First KINIT with an account that may add computers."
+
+msgid "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+msgstr "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+msgid "CN=Computers"
+msgstr "CN=Computers"
+
+msgid "objectClass"
+msgstr "objectClass"
+
+msgid "computer"
+msgstr "computer"
+
+msgid "sAMAccountName"
+msgstr "sAMAccountName"
+
+msgid "userAccountControl"
+msgstr "userAccountControl"
+
+msgid "dNSHostName"
+msgstr "dNSHostName"
+
+msgid "msDS-SupportedEncryptionTypes"
+msgstr "msDS-SupportedEncryptionTypes"
+
+msgid "servicePrincipalName"
+msgstr "servicePrincipalName"
+
+msgid "unicodePwd"
+msgstr "unicodePwd"
+
+msgid "Rechnerkonto "
+msgstr "Computer "
+
+msgid " gibt es schon - Kennwort wird neu gesetzt.\r\n"
+msgstr " already exists - password is set anew.\r\n"
+
+msgid "Ein Konto mit diesem Namen steht an anderer Stelle (/OU:)."
+msgstr "An account of this name is in another place (/OU:)."
+
+msgid "Keine Berechtigung, Rechner anzulegen (KINIT mit einem anderen Konto)."
+msgstr "No permission to create computers (KINIT with another account)."
+
+msgid "Rechnerkonto nicht angelegt"
+msgstr "Computer account not added"
+
+msgid "host"
+msgstr "host"
+
+msgid "Probe-Anmeldung als "
+msgstr "Test logon as "
+
+msgid " gescheitert: "
+msgstr " failed: "
+
+msgid ""
+"Keine gültigen Kerberos-Tickets - erst KINIT mit einem Konto,\r\n"
+"das Rechner anlegen darf (z. B. KINIT Administrator@DOMÄNE)."
+msgstr ""
+"No valid Kerberos tickets - first KINIT with an account that\r\n"
+"may create computers (e.g. KINIT Administrator@DOMAIN)."
+
+msgid "Dieser Rechner ist keiner Domäne beigetreten."
+msgstr "This computer has not joined a domain."
+
+msgid "Rechner "
+msgstr "Comp. "
+
+msgid " in der Domäne "
+msgstr " in domain "
+
+msgid " (Realm "
+msgstr " (Realm "
+
+msgid ")\r\nKonto:  "
+msgstr ")\r\nAcct.:  "
+
+msgid "\r\nSeit:   "
+msgstr "\r\nSince   "
+
+msgid "\r\nKennwort gesetzt: "
+msgstr "\r\nPassword set: "
+
+msgid " (Wechsel unterbrochen - DOMJOIN /RENEW)"
+msgstr " (change interrupted - DOMJOIN /RENEW)"
+
+msgid "Rechnerkonto nicht gelöscht"
+msgstr "Computer account not erased"
+
+msgid " hat die Domäne "
+msgstr " has the domain "
+
+msgid " verlassen.\r\n"
+msgstr " left.\r\n"
+
+msgid "Domänencontroller nicht gefunden (Netz, DNS)."
+msgstr "Domain controller not found (network, DNS)"
+
+msgid "Anmeldung als "
+msgstr "Logon as "
+
+msgid "DOMAIN.KEY nicht schreibbar."
+msgstr "DOMAIN.KEY not writable."
+
+msgid "Kennwort nicht geändert"
+msgstr "Password not changed"
+
+msgid "Kennwort geändert, aber DOMAIN.KEY nicht schreibbar - das neue Kennwort steht dort als vorgemerkt."
+msgstr "Password changed, but DOMAIN.KEY not writable - the new password is stored there as pending."
+
+msgid "Probe-Anmeldung mit dem neuen Kennwort gescheitert: "
+msgstr "Test logon with the new password failed: "
+
+msgid "Maschinenkennwort von "
+msgstr "Machine password of "
+
+msgid " gewechselt.\r\n"
+msgstr " changed.\r\n"
+
+msgid "Rechnername höchstens 15 Zeichen."
+msgstr "Computer name max. 15 characters."
+
+msgid "Rechnername nur aus A-Z, 0-9 und -."
+msgstr "Computer name only A-Z, 0-9 and -."
+
+msgid "Beigetreten, aber DOMAIN.KEY nicht schreibbar."
+msgstr "Joined, but DOMAIN.KEY not writable."
+
+msgid " ist der Domäne "
+msgstr " has the domain "
+
+msgid " beigetreten (DC "
+msgstr " joined (DC "
+
+msgid ").\r\nKonto "
+msgstr ").\r\nAcct. "
+
+msgid ", Probe-Anmeldung als "
+msgstr ", test logon as "
+
+msgid "$ erfolgreich.\r\n"
+msgstr "$ OK.\r\n"

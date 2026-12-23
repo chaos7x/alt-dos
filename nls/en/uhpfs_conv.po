@@ -1,8 +1,107 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/uhpfs_conv.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Lesefehler in der FAT."
+msgstr "Read error in FAT."
+
+msgid "Zu wenig freier Platz für die HPFS-Verwaltungsdaten - nichts geändert."
+msgstr "Too little free space for the HPFS system data - nothing changed."
+
+msgid "Ein fehlerhafter Cluster liegt an einer festen Stelle des HPFS - nicht möglich."
+msgstr "A bad cluster lies in a fixed place of the HPFS - not possible."
+
+msgid "Zu viele Cluster zu verschieben."
+msgstr "Too many clusters to move."
+
+msgid "Zu wenig freier Platz - nichts geändert."
+msgstr "Too little free space - no change."
+
+msgid "Lese-/Schreibfehler beim Verschieben."
+msgstr "Read/write error on moving."
+
+msgid "Verzeichniskette beschädigt - zuerst CHKDSK /F."
+msgstr "Directory chain damaged - run CHKDSK /F first"
+
+msgid "Lesefehler in einem Verzeichnis."
+msgstr "Read error in a directory."
+
+msgid "EA DATA. SF ist zu groß - zuerst CONVERT /LFN:VFAT."
+msgstr "EA DATA. SF is too large - run CONVERT /LFN:VFAT."
+
+msgid "Zu wenig Arbeitsspeicher für EA DATA. SF."
+msgstr "Not enough memory for EA DATA. SF."
+
+msgid "EA DATA. SF beschädigt - zuerst CHKDSK /F."
+msgstr "EA DATA. SF damaged - run CHKDSK /F."
+
+msgid "Lesefehler in EA DATA. SF."
+msgstr "Read error in EA DATA. SF."
+
+msgid "Ein Verzeichnis hat zu viele Einträge für die Umwandlung."
+msgstr "A directory has too many entries for the conversion."
+
+msgid "Zwei Namen unterscheiden sich nur in Groß/Klein - nicht möglich."
+msgstr "Two names differ only in upper/lower case - not possible."
+
 msgid "Schreibfehler."
 msgstr "Write error."
 
 msgid "Lesefehler."
 msgstr "Read error."
+
+msgid "Verzeichnis zu groß."
+msgstr "Directory too large."
+
+msgid "Clusterkette einer Datei zu kurz - zuerst CHKDSK /F."
+msgstr "Cluster chain of a file too short - run CHKDSK /F."
+
+msgid "Querverbundene Dateien - zuerst CHKDSK /F."
+msgstr "Cross-linked files - run CHKDSK /F first."
+
+msgid "Eine Datei ist zu zerstückelt (mehr als 480 Teile) - zuerst DEFRAG."
+msgstr "A file is too fragmented (over 480 parts) - run DEFRAG first."
+
+msgid "Zu viele Verzeichnisse."
+msgstr "Too many directories."
+
+msgid "Verzeichnis ohne Cluster - zuerst CHKDSK /F."
+msgstr "Directory without cluster - run CHKDSK /F"
+
+msgid "Umwandeln nach HPFS geht nur für FAT-Partitionen auf Festplatten.\r\n"
+msgstr "Only FAT partitions on fixed disks can be converted to HPFS.\r\n"
+
+msgid "Kein lesbarer FAT-Bootsektor.\r\n"
+msgstr "No readable FAT boot sector\r\n"
+
+msgid "Das Laufwerk ist für HPFS zu klein.\r\n"
+msgstr "The drive is too small for HPFS.\r\n"
+
+msgid " wird in HPFS umgewandelt ...\r\n"
+msgstr " is being converted to HPFS.\r\n"
+
+msgid "Kein zusammenhängender Platz für das Verzeichnisband - nichts geändert."
+msgstr "No contiguous space for the directory band - nothing changed."
+
+msgid "Schreibe die Verwaltungsdaten ...\r\n"
+msgstr "Writing the system data ...\r\n"
+
+msgid " Dateien und "
+msgstr " files and "
+
+msgid " Verzeichnisse umgewandelt"
+msgstr " directories converted"
+
+msgid " Cluster verschoben"
+msgstr " clusters moved"
+
+msgid ".\r\nDas Laufwerk ist jetzt HPFS"
+msgstr ".\r\nThe drive is now HPFS"
+
+msgid " (startfähig, wenn AT-DOS darauf liegt).\r\n"
+msgstr " (bootable if AT-DOS is on it).\r\n"
+
+msgid "Das Laufwerk wurde nicht verändert.\r\n"
+msgstr "The drive was not changed.\r\n"
+
+msgid "Schreibfehler während des letzten Schritts - das Laufwerk ist beschädigt.\r\n"
+msgstr "Write error during the last step - the drive is damaged.\r\n"

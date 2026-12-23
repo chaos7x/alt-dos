@@ -1,8 +1,126 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_7zdec.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "7zdec: "
+msgstr "7zdec: "
+
+msgid ": enthält \"..\" -- übergangen\r\n"
+msgstr ": contains \"..\" -- skipped\r\n"
+
+msgid "Ersetzen "
+msgstr "Replace "
+
+msgid "? (J)a, (N)ein, (A)lle, (K)eine: "
+msgstr "? (Y)es, (N)o, (A)ll, (K)eep: "
+
 msgid "J\r\n"
 msgstr "Y\r\n"
 
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid ": Prüfsumme falsch (CRC)\r\n"
+msgstr ": wrong checksum (CRC)\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "  entpackt: "
+msgstr "  unpacked: "
+
+msgid ": zu wenig Speicher\r\n"
+msgstr ": not enough RAM\r\n"
+
+msgid ": LZMA mit lc+lp > 4 nicht unterstützt\r\n"
+msgstr ": LZMA with lc+lp > 4 not supported\r\n"
+
+msgid ": Daten zu kurz\r\n"
+msgstr ": data short\r\n"
+
+msgid ": Daten fehlerhaft\r\n"
+msgstr ": data damaged\r\n"
+
+msgid ": Packart nicht unterstützt (BCJ2, PPMd, AES ...) -- übergangen\r\n"
+msgstr ": method not supported (BCJ2, PPMd, AES ...) -- skipped\r\n"
+
+msgid ": Zwischendatei geht nicht\r\n"
+msgstr ": temp file not possible\r\n"
+
+msgid "  (Ordner größer als der Speicher: über eine Zwischendatei)\r\n"
+msgstr "  (folder larger than memory: using a temporary file)\r\n"
+
+msgid ""
+"     Länge  Datum      Zeit   Attr  Name\r\n"
+"  --------  ---------- -----  ----  ----\r\n"
+msgstr ""
+"     Size  Date       Time   Attr  Name\r\n"
+"  --------  ---------- -----  ----  ----\r\n"
+
+msgid " Einträge\r\n"
+msgstr " entries\r\n"
+
+msgid "   angelegt: "
+msgstr "   created: "
+
+msgid "7zdec: Archiv über 4 GB\r\n"
+msgstr "7zdec: archive > 4 GB\r\n"
+
+msgid "7zdec: Kopf zu groß\r\n"
+msgstr "7zdec: header size\r\n"
+
+msgid "7zdec: gepackter Kopf nicht lesbar\r\n"
+msgstr "7zdec: packed header not readable\r\n"
+
+msgid "7zdec: Kopf"
+msgstr "7zdec: head"
+
+msgid "7zdec: Archiv mit Zusatzströmen nicht unterstützt\r\n"
+msgstr "7zdec: archive with extra streams not supported\r\n"
+
+msgid "7zdec: Archiv hat zu viele Einträge\r\n"
+msgstr "7zdec: archive has too many entries\r\n"
+
+msgid ".lzma"
+msgstr ".lzma"
+
+msgid ""
+"Entpackt 7z-Archive (Copy, LZMA, LZMA2, BCJ, Delta) und .LZMA-Dateien.\r\n"
+"\r\n"
+"7ZDEC [Befehl] [Optionen] Archiv[.7Z] [Ziel\\] [Name...]\r\n"
+"\r\n"
+"  x  entpacken (Vorgabe)   e  ohne Verzeichnisse   l  zeigen   t  prüfen\r\n"
+"  -l  Inhalt zeigen     -t  prüfen     -d  Zielverzeichnis\r\n"
+"  -j  ohne Verzeichnisse entpacken\r\n"
+"  -o  ohne Frage überschreiben    -n  nie überschreiben\r\n"
+"  -q  still\r\n"
+msgstr ""
+"Unpacks 7z archives (Copy, LZMA, LZMA2, BCJ, Delta) and .LZMA files.\r\n"
+"\r\n"
+"7ZDEC [command] [options] archive[.7Z] [target\\] [name...]\r\n"
+"\r\n"
+"  x  unpack (default)      e  without directories   l  show    t  test\r\n"
+"  -l  show contents     -t  test       -d  target directory\r\n"
+"  -j  unpack without directories\r\n"
+"  -o  overwrite without asking    -n  never overwrite\r\n"
+"  -q  quiet\r\n"
+
+msgid "7zdec: unbekannte Option "
+msgstr "7zdec: unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid "7zdec: zu wenig Speicher\r\n"
+msgstr "7zdec: out of memory\r\n"
+
+msgid ": kein 7z-Archiv oder Kopf beschädigt\r\n"
+msgstr ": not a 7z archive or header damaged\r\n"
+
+msgid "Archiv: "
+msgstr "File: "
+
+msgid "Keine Fehler in "
+msgstr "No errors in "

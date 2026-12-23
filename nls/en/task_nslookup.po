@@ -1,5 +1,168 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_nslookup.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "\tinternet address = "
+msgstr "\tinternet address = "
+
+msgid "\tAAAA IPv6 address = "
+msgstr "\tAAAA IPv6 address = "
+
+msgid "\tnameserver = "
+msgstr "\tnameserver = "
+
+msgid "\tcanonical name = "
+msgstr "\tcanonical name = "
+
+msgid "\tname = "
+msgstr "\tname = "
+
+msgid "\tMX preference = "
+msgstr "\tMX preference = "
+
+msgid ", mail exchanger = "
+msgstr ", mail exchanger = "
+
+msgid "\ttext =\r\n\r\n\t"
+msgstr "\ttext =\r\n\r\n\t"
+
+msgid "\r\n\tprimary name server = "
+msgstr "\r\n\tprimary name server = "
+
+msgid "\r\n\tresponsible mail addr = "
+msgstr "\r\n\tresponsible mail addr = "
+
+msgid "\r\n\tserial  = "
+msgstr "\r\n\tserial  = "
+
+msgid "\r\n\trefresh = "
+msgstr "\r\n\trefresh = "
+
+msgid " Sekunden"
+msgstr " seconds"
+
+msgid "\r\n\tretry   = "
+msgstr "\r\n\tretry   = "
+
+msgid "\r\n\texpire  = "
+msgstr "\r\n\texpire  = "
+
+msgid "\r\n\tdefault TTL = "
+msgstr "\r\n\tdefault TTL = "
+
+msgid "\tSRV service location:"
+msgstr "\tSRV service location:"
+
+msgid "\r\n\t  priority       = "
+msgstr "\r\n\t  priority       = "
+
+msgid "\r\n\t  weight         = "
+msgstr "\r\n\t  weight         = "
+
+msgid "\r\n\t  port           = "
+msgstr "\r\n\t  port           = "
+
+msgid "\r\n\t  svr hostname   = "
+msgstr "\r\n\t  svr hostname   = "
+
+msgid "UnKnown"
+msgstr "UnKnown"
+
+msgid "Kein Netz (TCPIP.SYS fehlt).\r\n"
+msgstr "No network (no TCPIP.SYS).\r\n"
+
+msgid "Zeitüberschreitung bei DNS-Anforderung.\r\n    Das Zeitlimit beträgt "
+msgstr "DNS request timed out.\r\n    The timeout was "
+
+msgid " Sekunden.\r\n"
+msgstr " seconds.\r\n"
+
+msgid " wurde "
+msgstr " says "
+
+msgid " hat für "
+msgstr " has for "
+
+msgid " nicht gefunden: Non-existent domain\r\n"
+msgstr " not found: Non-existent domain\r\n"
+
+msgid " keine A- oder AAAA-Einträge\r\n"
+msgstr " no A or AAAA records\r\n"
+
+msgid "Nicht autorisierende Antwort:\r\n"
+msgstr "Non-authoritative answer:\r\n"
+
+msgid "Name:    "
+msgstr "Name:    "
+
+msgid "\r\nAddresses:  "
+msgstr "\r\nAddresses:  "
+
+msgid "\r\nAddress:  "
+msgstr "\r\nAddress:  "
+
+msgid "Aliases:  "
+msgstr "Aliases:  "
+
+msgid " kann "
+msgstr " can "
+
+msgid " nicht finden: "
+msgstr " not find: "
+
 msgid "Fehler"
 msgstr "error"
+
+msgid ""
+"Fragt DNS-Server ab.\r\n"
+"\r\n"
+"NSLOOKUP [-type=Typ] [-timeout=s] [-port=n] [-norecurse] Name [Server]\r\n"
+"NSLOOKUP Adresse [Server]\r\n"
+"\r\n"
+"  Typ   A AAAA NS CNAME SOA PTR MX TXT SRV CAA ANY (ohne: A und AAAA)\r\n"
+"  Ohne Server fragt NSLOOKUP den DNS-Server von TCPIP.SYS.\r\n"
+"  Mehr Einzelheiten zeigt DIG.\r\n"
+msgstr ""
+"Queries DNS servers.\r\n"
+"\r\n"
+"NSLOOKUP [-type=type] [-timeout=s] [-port=n] [-norecurse] name [server]\r\n"
+"NSLOOKUP address [server]\r\n"
+"\r\n"
+"  type  A AAAA NS CNAME SOA PTR MX TXT SRV CAA ANY (none: A and AAAA)\r\n"
+"  Without a server NSLOOKUP asks the DNS server of TCPIP.SYS.\r\n"
+"  DIG shows more details.\r\n"
+
+msgid "type"
+msgstr "type"
+
+msgid "querytype"
+msgstr "querytype"
+
+msgid "*** Unbekannter Typ: "
+msgstr "*** Unknown type: "
+
+msgid "timeout"
+msgstr "timeout"
+
+msgid "retry"
+msgstr "retry"
+
+msgid "port"
+msgstr "port"
+
+msgid "norecurse"
+msgstr "norecurse"
+
+msgid "recurse"
+msgstr "recurse"
+
+msgid "*** Unbekannte Option: "
+msgstr "*** Unknown option: "
+
+msgid "*** Server nicht gefunden: "
+msgstr "*** Server not found: "
+
+msgid "*** Kein DNS-Server bekannt (TCPIP.SYS, DHCP oder /DNS:)"
+msgstr "*** No DNS server known (TCPIP.SYS, DHCP or /DNS:)"
+
+msgid "Server:  "
+msgstr "Server:  "

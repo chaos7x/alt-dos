@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_dig.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"DNS-Abfrage wie dig.\r\n"
+"\r\n"
+"DIG [@Server] [-x Adresse] [-p Port] [-4|-6] Name [Typ]\r\n"
+"    [+short] [+tcp] [+norecurse] [+noall +answer] [+time=s] [+tries=n]\r\n"
+"\r\n"
+"  Typ   A AAAA NS CNAME SOA PTR MX TXT SRV CAA HINFO ANY TYPEnnn\r\n"
+"  -x    Rückwärtssuche (PTR) zu einer IPv4- oder IPv6-Adresse\r\n"
+"  Ohne @Server fragt DIG den DNS-Server von TCPIP.SYS.\r\n"
+msgstr ""
+"DNS query like dig.\r\n"
+"\r\n"
+"DIG [@server] [-x address] [-p port] [-4|-6] name [type]\r\n"
+"    [+short] [+tcp] [+norecurse] [+noall +answer] [+time=s] [+tries=n]\r\n"
+"\r\n"
+"  type  A AAAA NS CNAME SOA PTR MX TXT SRV CAA HINFO ANY TYPEnnn\r\n"
+"  -x    reverse lookup (PTR) of an IPv4 or IPv6 address\r\n"
+"  Without @server DIG asks the DNS server of TCPIP.SYS.\r\n"
+
+msgid "short"
+msgstr "short"
+
+msgid "tcp"
+msgstr "tcp"
+
+msgid "recurse"
+msgstr "recurse"
+
+msgid "all"
+msgstr "all"
+
+msgid "answer"
+msgstr "answer"
+
+msgid "authority"
+msgstr "authority"
+
+msgid "additional"
+msgstr "additional"
+
+msgid "question"
+msgstr "question"
+
+msgid "stats"
+msgstr "stats"
+
+msgid "cmd"
+msgstr "cmd"
+
+msgid "comments"
+msgstr "comments"
+
+msgid "time"
+msgstr "time"
+
+msgid "tries"
+msgstr "tries"
+
+msgid "retry"
+msgstr "retry"
+
+msgid ";; Ungueltige Option: "
+msgstr ";; Invalid option: "
+
+msgid "DIG: ungültige Adresse "
+msgstr "DIG: invalid address "
+
+msgid ";; Unbekannte Angabe: "
+msgstr ";; Unknown argument: "
+
+msgid ";; Server nicht gefunden: "
+msgstr ";; Server not found: "
+
+msgid ";; Kein DNS-Server bekannt (TCPIP.SYS, DHCP oder /DNS:)"
+msgstr ";; No DNS server known (TCPIP.SYS, DHCP or /DNS:)"
+
+msgid "\r\n;; global options: +cmd\r\n"
+msgstr "\r\n;; global options: +cmd\r\n"
+
+msgid ";; Kein Netz (TCPIP.SYS fehlt).\r\n"
+msgstr ";; No network (no TCPIP.SYS).\r\n"
+
+msgid ";; connection timed out; no servers could be reached\r\n"
+msgstr ";; connection timed out; no servers could be reached\r\n"
+
+msgid ";; Got answer:\r\n;; ->>HEADER<<- opcode: QUERY, status: "
+msgstr ";; Got answer:\r\n;; ->>HEADER<<- opcode: QUERY, status: "
+
+msgid "\r\n;; flags: qr"
+msgstr "\r\n;; flags: qr"
+
+msgid "\r\n;; QUESTION SECTION:\r\n"
+msgstr "\r\n;; QUESTION SECTION:\r\n"
+
+msgid "\r\n;; Query time: "
+msgstr "\r\n;; Query time: "
+
+msgid " msec\r\n;; SERVER: "
+msgstr " msec\r\n;; SERVER: "
+
+msgid "\r\n;; MSG SIZE  rcvd: "
+msgstr "\r\n;; MSG SIZE  rcvd: "

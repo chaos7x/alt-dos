@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/krb5.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "_kerberos._tcp."
+msgstr "_kerberos._tcp."
+
+msgid "Antwort des KDC zu gross oder abgebrochen."
+msgstr "KDC answer too big or cut off."
+
+msgid "Kein Netz (TCPIP.SYS fehlt) oder kein Socket frei."
+msgstr "No network (TCPIP.SYS missing) or no socket free."
+
+msgid "KDC nicht erreichbar (TCP-Port 88)."
+msgstr "KDC not reachable (TCP port 88)."
+
+msgid "Keine Antwort vom KDC."
+msgstr "No answer from KDC."
+
+msgid "Benutzer in der Domäne unbekannt."
+msgstr "User unknown in the domain."
+
+msgid "Dienst in der Domäne unbekannt (Rechnername?)."
+msgstr "Service unknown in the domain (host name?)"
+
+msgid "Anmeldung gesperrt (Richtlinie)."
+msgstr "Logon blocked (policy)."
+
+msgid "Der KDC kennt weder AES-256 noch RC4 für dieses Konto."
+msgstr "The KDC has neither AES-256 nor RC4 for this account."
+
+msgid "Konto gesperrt oder abgelaufen."
+msgstr "Account locked or expired."
+
+msgid "Kennwort abgelaufen."
+msgstr "Password expired."
+
+msgid "Kennwort falsch."
+msgstr "Wrong password."
+
+msgid "Uhrzeit weicht zu stark ab."
+msgstr "Clock differs too much."
+
+msgid "Falsche Domäne (Realm)."
+msgstr "Wrong domain (realm)."
+
+msgid "Der KDC hat abgelehnt."
+msgstr "The KDC has refused."
+
+msgid "Unverständliche Antwort des KDC."
+msgstr "Unintelligible KDC answer."
+
+msgid "Ticket fehlt oder ist zu gross."
+msgstr "Ticket missing or too big."
+
+msgid "Antwort mit unerwartetem Verfahren verschlüsselt."
+msgstr "Answer encrypted with an unexpected cipher."
+
+msgid "Antwort lässt sich nicht entschlüsseln (Kennwort falsch?)."
+msgstr "Answer cannot be decrypted (wrong password?)."
+
+msgid "Antwort unverständlich (entschlüsselt)."
+msgstr "Answer unintelligible (decrypted)."
+
+msgid "Sitzungsschlüssel weder AES-256 noch RC4."
+msgstr "Session key is neither AES-256 nor RC4."
+
+msgid "Antwort passt nicht zur Anfrage (Nonce)."
+msgstr "Answer does not match request (nonce)."
+
+msgid "krbtgt/"
+msgstr "krbtgt/"
+
+msgid "Name zu lang."
+msgstr "Name too long"
+
+msgid "Zu viele Iterationen verlangt."
+msgstr "Too many iterations required."
+
+msgid "Anfrage zu lang."
+msgstr "Query too long."
+
+msgid "Der KDC verlangt keine Vorauthentisierung (nicht unterstützt)."
+msgstr "The KDC requires no pre-authentication (not supported)."
+
+msgid "Ticket nicht mehr erneuerbar (KINIT)."
+msgstr "Ticket no longer renewable (KINIT)."
+
+msgid "Ticket zu gross."
+msgstr "Ticket too big."

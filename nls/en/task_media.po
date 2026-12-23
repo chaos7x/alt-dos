@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_media.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "status"
+msgstr "status"
+
+msgid "mode"
+msgstr "mode"
+
+msgid "open"
+msgstr "open"
+
+msgid "close"
+msgstr "close"
+
+msgid "CD-Audio"
+msgstr "CD audio"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Hilfe"
+msgstr "&Help"

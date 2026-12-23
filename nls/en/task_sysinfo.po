@@ -1,5 +1,152 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_sysinfo.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Pentium Pro"
+msgstr "Pentium Pro"
+
+msgid "Pentium II"
+msgstr "Pentium II"
+
+msgid "Celeron"
+msgstr "Celeron"
+
+msgid "Pentium III"
+msgstr "Pentium III"
+
+msgid "Pentium M"
+msgstr "Pentium M"
+
+msgid "Intel 486"
+msgstr "Intel 486"
+
+msgid "Pentium MMX"
+msgstr "Pentium MMX"
+
+msgid "Pentium"
+msgstr "Pentium"
+
+msgid "Intel P6"
+msgstr "Intel P6"
+
+msgid "Pentium 4"
+msgstr "Pentium 4"
+
+msgid "Intel"
+msgstr "Intel"
+
+msgid "AMD K6-III"
+msgstr "AMD K6-III"
+
+msgid "AMD Athlon"
+msgstr "AMD Athlon"
+
+msgid "Cyrix 5x86"
+msgstr "Cyrix 5x86"
+
+msgid "Cyrix 6x86"
+msgstr "Cyrix 6x86"
+
+msgid "Cyrix 6x86MX/MII"
+msgstr "Cyrix 6x86MX/MII"
+
+msgid " (Familie "
+msgstr " (family "
+
+msgid ", Modell "
+msgstr ", model "
+
+msgid "  (Build "
+msgstr "  (Build "
+
+msgid "Prozessor: "
+msgstr "Processor: "
+
+msgid ", FPU eingebaut"
+msgstr ", built-in FPU"
+
+msgid ", Koprozessor"
+msgstr ", coprocessor"
+
+msgid ", ohne FPU"
+msgstr ", no FPU"
+
+msgid "80486 oder neuer"
+msgstr "80486 or newer"
+
+msgid ", kein Koprozessor"
+msgstr ", no coprocessor"
+
+msgid ", Koprozessor 287"
+msgstr ", 287 coprocessor"
+
+msgid ", Koprozessor 387"
+msgstr ", 387 coprocessor"
+
+msgid "Arbeitsspeicher: "
+msgstr "Memory: "
+
+msgid " KB, frei "
+msgstr " KB, free "
+
+msgid ", verfⁿgbar "
+msgstr ", available "
+
+msgid "Auslagerungsdatei: "
+msgstr "Swap file: "
+
+msgid " KB, belegt "
+msgstr " KB, used "
+
+msgid "Auslagerungsdatei: keine"
+msgstr "Swap file: none"
+
+msgid "DOS-Boxen: "
+msgstr "DOS boxes: "
+
+msgid "Laufende Programme: "
+msgstr "Running programs: "
+
+msgid " (davon DOS-Boxen "
+msgstr " (DOS boxes "
+
+msgid "Laufzeit: "
+msgstr "Uptime: "
+
+msgid " Std. "
+msgstr " hrs "
+
+msgid "Bildschirm: "
+msgstr "Display: "
+
+msgid " Punkte, True Color (32 Bit)"
+msgstr " pixels, true color (32)"
+
+msgid " Punkte, True Color (24 Bit)"
+msgstr " pixels, true color (24)"
+
+msgid " Punkte, High Color (16 Bit)"
+msgstr " pixels, high color (16)"
+
+msgid " Punkte, 256 Farben"
+msgstr " pixels, 256 colors"
+
+msgid " Punkte, 16 Farben"
+msgstr " pixels, 16 colors"
+
+msgid "BIOS-Datum: "
+msgstr "BIOS date: "
+
 msgid "Laufwerk "
 msgstr "Drive "
+
+msgid " frei: "
+msgstr " free: "
+
+msgid "SYSINFO läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "SYSINFO runs only in the GUI.\r\n"
+
+msgid "SysInfo"
+msgstr "SysInfo"
+
+msgid "Systeminfo"
+msgstr "SystemInfo"

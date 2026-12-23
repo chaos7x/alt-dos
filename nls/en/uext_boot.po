@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/uext_boot.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Startcode nicht gefunden: "
+msgstr "Boot code not found: "
+
+msgid "Der Startcode (EXTBOOT.BIN) ist kaputt oder zu gross.\n"
+msgstr "The boot code (EXTBOOT.BIN) is damaged or too large\n"
+
+msgid "Kein ext2/ext3-Datenträger.\n"
+msgstr "Not an ext2/ext3 disk.\n"
+
+msgid "Der Datenträger hat ext4-Merkmale - von ext4 läßt sich nicht starten.\n"
+msgstr "The disk has ext4 features - cannot boot from ext4.\n"
+
+msgid "Das Journal läßt sich nicht nachspielen - zuerst CHKDSK /F.\n"
+msgstr "The journal cannot be replayed - run CHKDSK /F first.\n"
+
+msgid "Inode 5 nicht lesbar.\n"
+msgstr "Inode 5 unreadable.\n"
+
+msgid "Inode 5 trägt schon einen fremden Startlader - nicht verändert.\n"
+msgstr "Inode 5 already holds another boot loader - not changed.\n"
+
+msgid "Kein Platz für den Startlader.\n"
+msgstr "No room for the boot loader.\n"
+
+msgid "Startcode für ext2/ext3 geschrieben.\n"
+msgstr "Boot code for ext2/ext3 written.\n"
+
+msgid "Schreibfehler - Datenträger mit CHKDSK /F prüfen.\n"
+msgstr "Write error - check the disk with CHKDSK /F.\n"

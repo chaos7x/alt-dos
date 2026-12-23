@@ -1,11 +1,140 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_fm.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Name"
+msgstr "Name"
+
+msgid "Größe"
+msgstr "Size"
+
+msgid "Datum"
+msgstr "Date"
+
+msgid "Zeit"
+msgstr "Time"
+
+msgid "\020HOCH\021"
+msgstr "\020UP\021"
+
+msgid "\020VERZ\021"
+msgstr "\020DIR\021"
+
+msgid " Bytes in "
+msgstr " bytes in "
+
+msgid " markierten Datei"
+msgstr " marked file"
+
+msgid " markierten Dateien"
+msgstr " marked files"
+
+msgid "Hilfe"
+msgstr "Help"
+
+msgid "Zeigen"
+msgstr "View"
+
+msgid "Bearb."
+msgstr "Edit"
+
+msgid "Kopie"
+msgstr "Copy"
+
+msgid "UmbVer"
+msgstr "RenMov"
+
+msgid "Lösch."
+msgstr "Del"
+
+msgid "Ende"
+msgstr "End"
+
+msgid "Ja\000"
+msgstr "Yes"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "Den laufenden Vorgang abbrechen?"
+msgstr "Cancel the current operation?"
+
+msgid "Befehl konnte nicht gestartet werden.\r\n"
+msgstr "The command could not be started.\r\n"
+
+msgid "Alle"
+msgstr "All"
+
+msgid "Datei existiert"
+msgstr "File exists"
+
+msgid "Überschreiben?"
+msgstr "Overwrite?"
+
+msgid "Kopieren"
+msgstr "Copy"
+
+msgid "Löschen"
+msgstr "Delete"
+
+msgid " Einträge"
+msgstr " entries"
+
+msgid " verschieben nach:"
+msgstr " , move to:"
+
+msgid " kopieren nach:"
+msgstr " , copy to:"
+
+msgid "Verschieben / Umbenennen"
+msgstr "Move / Rename"
+
 msgid "Fehler"
 msgstr "error"
 
+msgid "Das Ziel ist kein Verzeichnis:"
+msgstr "The target is not a directory:"
+
+msgid "Hinweis"
+msgstr "Note"
+
 msgid "Abgebrochen."
 msgstr "Cancelled."
+
+msgid "Bereits Kopiertes bleibt erhalten."
+msgstr "What was copied is kept."
+
+msgid "Nicht alles ließ sich kopieren/verschieben."
+msgstr "Not everything could be copied/moved."
+
+msgid "löschen - Verzeichnisse mit ihrem ganzen Inhalt?"
+msgstr "delete - directories with all their contents?"
+
+msgid "löschen?"
+msgstr "delete?"
+
+msgid "Nicht alles ließ sich löschen."
+msgstr "Could not delete everything."
+
+msgid "Verzeichnis anlegen"
+msgstr "Create directory"
+
+msgid "Name des neuen Verzeichnisses:"
+msgstr "Name of the new directory:"
+
+msgid "Verzeichnis kann nicht angelegt werden:"
+msgstr "Directory cannot be created:"
+
+msgid "Laufwerk rechts"
+msgstr "Drive right"
+
+msgid "Laufwerk links"
+msgstr "Drive left"
+
+msgid "Laufwerksbuchstabe:"
+msgstr "Drive letter:"
 
 msgid "Ungültiges Laufwerk."
 msgstr "Invalid drive."
@@ -19,5 +148,132 @@ msgstr "Drive not ready - no medium inserted."
 msgid "Laufwerk nicht bereit - keine Diskette eingelegt."
 msgstr "Drive not ready - no diskette inserted."
 
+msgid "Text, Umbruch"
+msgstr "Text, wrap"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Umbr."
+msgstr "Wrap"
+
+msgid "Gehe"
+msgstr "Goto"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "Unumbr"
+msgstr "Unwrap"
+
+msgid "Nicht gefunden:"
+msgstr "Not found:"
+
+msgid "Gehe zu"
+msgstr "Go to"
+
+msgid "Offset (hex), z. B. 1F00:"
+msgstr "Offset (hex), e.g. 1F00:"
+
+msgid "Zeile, oder 0x... für einen Offset:"
+msgstr "Line, or 0x... for an offset:"
+
+msgid "Ansehen"
+msgstr "View"
+
+msgid "Datei kann nicht geöffnet werden:"
+msgstr "File cannot be opened:"
+
 msgid "Nicht genügend Arbeitsspeicher."
 msgstr "Not enough memory."
+
+msgid "Betrachter"
+msgstr "Viewer"
+
+msgid "Pfeile, Bild auf/ab, Pos1/Ende   blättern"
+msgstr "Arrows, PgUp/PgDn, Home/End      scroll"
+
+msgid "Pfeil links/rechts               waagerecht (ohne Umbruch)"
+msgstr "Left / right arrow               sideways (without wrap)"
+
+msgid "F2  Zeilenumbruch an/aus"
+msgstr "F2  line wrap on/off"
+
+msgid "F4  Hex-Ansicht / Text"
+msgstr "F4  hex view / text"
+
+msgid "F5  Gehe zu Zeile oder Offset (0x...)"
+msgstr "F5  go to line or offset (0x...)"
+
+msgid "F7  Suchen (Hex-Ansicht: Bytes wie 4D 5A), n weiter"
+msgstr "F7  search (hex view: bytes like 4D 5A), n next"
+
+msgid "F3, F10, Esc, q  zurück"
+msgstr "F3, F10, Esc, q  back"
+
+msgid "Bytes (hex), z. B. 4D 5A:"
+msgstr "Bytes (hex), e.g. 4D 5A:"
+
+msgid "Text:"
+msgstr "Text:"
+
+msgid "Tab           anderes Fenster"
+msgstr "Tab           other window"
+
+msgid "Eingabe       Verzeichnis öffnen, Programm starten,"
+msgstr "Enter         open directory, start program,"
+
+msgid "              sonst die Befehlszeile ausführen"
+msgstr "              else run the command line"
+
+msgid "Einfg         markieren      Grau + - *  alle/keine/umkehren"
+msgstr "Ins           mark          Grey + - *  all/none/swap"
+
+msgid "F3 / F4       Ansehen (Betrachter, F1 dort) / Bearbeiten (EDIT)"
+msgstr "F3 / F4       View (viewer, F1 there) / Edit (EDIT)"
+
+msgid "F5 / F6       Kopieren / Verschieben oder Umbenennen"
+msgstr "F5 / F6       Copy / Move or rename"
+
+msgid "F7 / F8       Verzeichnis anlegen / Löschen (auch Entf)"
+msgstr "F7 / F8       Create directory / Delete (also Del)"
+
+msgid "Alt+F1/F2     Laufwerk links / rechts"
+msgstr "Alt+F1/F2     Drive left / right"
+
+msgid "Strg+O        Bildschirm der Sitzung zeigen"
+msgstr "Ctrl+O        show screen of the session"
+
+msgid "Strg+R        neu einlesen   Strg+Eingabe  Name in die Befehlszeile"
+msgstr "Ctrl+R        reread    Ctrl+Enter  name to cmd line"
+
+msgid "Alt+.         versteckte und System-Dateien zeigen an/aus"
+msgstr "Alt+.         show hidden and system files on/off"
+
+msgid "F10           Ende (Esc leert die Befehlszeile)"
+msgstr "F10           Quit (Esc clears command line)"
+
+msgid "Maus: Klick wählt, zweiter Klick öffnet, rechts markiert,"
+msgstr "Mouse: click selects, second click opens, right marks,"
+
+msgid "      Klick auf die Tastenleiste löst die Taste aus."
+msgstr "      a click on the key bar triggers the key."
+
+msgid ""
+"AT-DOS Dateimanager: zwei Verzeichnisfenster, Funktionstasten.\r\n"
+"\r\n"
+"FM [Verzeichnis1 [Verzeichnis2]]\r\n"
+"\r\n"
+"Im Programm zeigt F1 die Tasten.\r\n"
+msgstr ""
+"AT-DOS file manager: two directory windows, function keys.\r\n"
+"\r\n"
+"FM [directory1 [directory2]]\r\n"
+"\r\n"
+"In the program, F1 shows the keys.\r\n"
+
+msgid "Vollbild nicht verfügbar.\r\n"
+msgstr "Full screen not available\r\n"
+
+msgid "Bildschirmpuffer nicht verfügbar.\r\n"
+msgstr "Screen buffer not available.\r\n"

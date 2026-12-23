@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tracert.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Verfolgt den Weg der Pakete zu einem Rechner.\r\n"
+"\r\n"
+"TRACERT [-d] [-h Hops] [-w ms] [-4 | -6] Ziel\r\n"
+"\r\n"
+"  -d       Adressen nicht in Namen auflösen\r\n"
+"  -h Hops  höchstens so viele Hops (Vorgabe 30)\r\n"
+"  -w ms    Wartezeit je Antwort (Vorgabe 4000)\r\n"
+"  -4, -6   nur IPv4 bzw. IPv6\r\n"
+msgstr ""
+"Traces the way of the packets to a computer.\r\n"
+"\r\n"
+"TRACERT [-d] [-h hops] [-w ms] [-4 | -6] target\r\n"
+"\r\n"
+"  -d       do not resolve addresses to names\r\n"
+"  -h hops  at most this many hops (default 30)\r\n"
+"  -w ms    timeout per reply (default 4000)\r\n"
+"  -4, -6   IPv4 or IPv6 only\r\n"
+
+msgid "Ungültige Option.\r\n"
+msgstr "Bad option.\r\n"
+
+msgid "Kein Netz: TCPIP.SYS oder Netzwerkkarte fehlt.\r\n"
+msgstr "No network: TCPIP.SYS or network card missing.\r\n"
+
+msgid "Der Zielname "
+msgstr "Target name "
+
+msgid " konnte nicht aufgelöst werden.\r\n"
+msgstr " could not be resolved.\r\n"
+
+msgid "\r\nRoutenverfolgung zu "
+msgstr "\r\nTracing route to "
+
+msgid "\r\nüber maximal "
+msgstr "\r\nover at most "
+
+msgid " Hops:\r\n\r\n"
+msgstr " hops:\r\n\r\n"
+
+msgid "\r\nKein Netz.\r\n"
+msgstr "\r\nNo net.\r\n"
+
+msgid "Zeitüberschreitung der Anforderung."
+msgstr "Request timed out."
+
+msgid ": Zielnetz nicht erreichbar."
+msgstr ": Net unreachable."
+
+msgid ": Zielhost nicht erreichbar."
+msgstr ": Host unreachable."
+
+msgid "\r\nAblaufverfolgung beendet.\r\n"
+msgstr "\r\nTrace complete.\r\n"

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_uniq.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Fasst gleiche aufeinanderfolgende Zeilen zusammen (nach GNU uniq).\r\n"
+"\r\n"
+"UNIQ [-c] [-d | -u] [-i] [Eingabe [Ausgabe]]\r\n"
+"\r\n"
+"  -c Anzahl voranstellen  -d nur doppelte  -u nur einmalige\r\n"
+"  -i Groß/klein egal      Beispiel: SORT < LISTE.TXT | UNIQ -c\r\n"
+msgstr ""
+"Merges equal consecutive lines (modelled on GNU uniq).\r\n"
+"\r\n"
+"UNIQ [-c] [-d | -u] [-i] [input [output]]\r\n"
+"\r\n"
+"  -c prefix the count      -d only repeated  -u only unique\r\n"
+"  -i ignore case        Example:  SORT < LIST.TXT | UNIQ -c\r\n"
+
+msgid "UNIQ: unbekannter Schalter - "
+msgstr "UNIQ: unknown switch - "
+
+msgid "UNIQ: Datei nicht gefunden - "
+msgstr "UNIQ: file not found - "
+
+msgid "UNIQ: Ausgabe kann nicht angelegt werden - "
+msgstr "UNIQ: output cannot be created - "

@@ -13,5 +13,137 @@ msgstr "Th"
 msgid "So"
 msgstr "Su"
 
+msgid "Heute"
+msgstr "Today"
+
+msgid "Morgen"
+msgstr "Tomrw"
+
+msgid "Jeden"
+msgstr "Each"
+
+msgid "Nächster"
+msgstr "Next"
+
+msgid "Es sind keine Einträge in der Liste vorhanden.\r\n"
+msgstr "There are no entries in the list.\r\n"
+
+msgid "Kennung  Tag                                     Zeit   Befehlszeile\r\n"
+msgstr "ID       Day                                     Time   Command line\r\n"
+
+msgid "Auftragskennung: "
+msgstr "Task ID: "
+
+msgid "\r\nPlanen:          "
+msgstr "\r\nPlan:          "
+
+msgid "\r\nZeit:            "
+msgstr "\r\nTime:            "
+
+msgid "\r\nNächster Lauf:   "
+msgstr "\r\nNext run:   "
+
+msgid "\r\nInteraktiv:      "
+msgstr "\r\nInteract.:      "
+
+msgid "Ja\000"
+msgstr "Yes"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "\r\nBefehl:          "
+msgstr "\r\nComm.:          "
+
+msgid "  Kennung "
+msgstr "  ID "
+
+msgid "  - nicht gestartet\r\n"
+msgstr "  - not started\r\n"
+
+msgid ":\\DOS\\AT.EXE /SERVICE"
+msgstr ":\\DOS\\AT.EXE /SERVICE"
+
+msgid "AT: Der Zeitplandienst kann nicht gestartet werden.\r\n"
+msgstr "AT: The schedule service cannot be started.\r\n"
+
+msgid ""
+"Plant Befehle und Programme für feste Zeiten.\r\n"
+"\r\n"
+"AT [\\\\Computer] [Kennung] [/DELETE [/YES]]\r\n"
+"AT [\\\\Computer] Zeit [/INTERACTIVE] [/EVERY:Tag[,...] | /NEXT:Tag[,...]]\r\n"
+"   \"Befehl\"\r\n"
+"\r\n"
+"  Kennung       Nummer eines geplanten Auftrags\r\n"
+"  /DELETE       löscht den Auftrag, ohne Kennung alle\r\n"
+"  /YES          ohne Rückfrage löschen\r\n"
+"  Zeit          hh:mm (24 Stunden, auch 8:00PM)\r\n"
+"  /INTERACTIVE  Befehl in einer eigenen Sitzung mit Tastatur\r\n"
+"  /EVERY:Tag    jeden genannten Wochentag (Mo Di Mi Do Fr Sa So,\r\n"
+"                auch M T W Th F S Su) oder Monatstag (1-31)\r\n"
+"  /NEXT:Tag     nur am nächsten genannten Tag\r\n"
+"  \"Befehl\"      Programm, Stapeldatei oder Befehl (läuft mit COMSPEC /C)\r\n"
+"\r\n"
+"Ohne /EVERY und /NEXT läuft der Befehl einmal (heute, sonst morgen).\r\n"
+"Die Aufträge stehen in \\DOS\\SYSTEM\\AT.LST, ausgeführt vom Dienst\r\n"
+"AT /SERVICE (RUN= in der CONFIG.SYS); Protokoll in \\DOS\\SYSTEM\\AT.LOG.\r\n"
+msgstr ""
+"Schedules commands and programs for fixed times.\r\n"
+"\r\n"
+"AT [\\\\computer] [ID] [/DELETE [/YES]]\r\n"
+"AT [\\\\computer] time [/INTERACTIVE] [/EVERY:day[,...] | /NEXT:day[,...]]\r\n"
+"   \"command\"\r\n"
+"\r\n"
+"  ID            number of a scheduled job\r\n"
+"  /DELETE       deletes the job, without ID all jobs\r\n"
+"  /YES          delete without asking\r\n"
+"  time          hh:mm (24 hours, also 8:00PM)\r\n"
+"  /INTERACTIVE  command in its own session with keyboard\r\n"
+"  /EVERY:day    each given weekday (M T W Th F S Su,\r\n"
+"                also Mon Tue Wed ...) or day of the month (1-31)\r\n"
+"  /NEXT:day     only on the next given day\r\n"
+"  \"command\"     program, batch file or command (run by COMSPEC /C)\r\n"
+"\r\n"
+"Without /EVERY and /NEXT the command runs once (today, else tomorrow).\r\n"
+"The jobs are kept in \\DOS\\SYSTEM\\AT.LST and run by the service\r\n"
+"AT /SERVICE (RUN= in CONFIG.SYS); log in \\DOS\\SYSTEM\\AT.LOG.\r\n"
+
+msgid "AT: Aufträge auf anderen Computern werden nicht unterstützt.\r\n"
+msgstr "AT: Jobs on other computers are not supported.\r\n"
+
 msgid "Ungültiger Parameter - "
 msgstr "Invalid parameter - "
+
+msgid ""
+"Dieser Vorgang löscht alle geplanten Aufträge.\r\n"
+"Möchten Sie den Vorgang fortsetzen (J/N)? "
+msgstr ""
+"This will delete all scheduled jobs.\r\n"
+"Do you want to continue (Y/N)? "
+
+msgid "Die AT-Auftragskennung ist nicht vorhanden.\r\n"
+msgstr "The AT job ID does not exist.\r\n"
+
+msgid "Ungültige Zeitangabe.\r\n"
+msgstr "Invalid time.\r\n"
+
+msgid "Ungültige Tagesangabe.\r\n"
+msgstr "Invalid day.\r\n"
+
+msgid "Es wurde kein Befehl angegeben.\r\n"
+msgstr "No command was given.\r\n"
+
+msgid "Der Befehl ist zu lang.\r\n"
+msgstr "The command is too long\r\n"
+
+msgid "Es sind schon zu viele Aufträge geplant.\r\n"
+msgstr "Too many jobs are already scheduled.\r\n"
+
+msgid "Neuer Auftrag mit Kennung = "
+msgstr "Added a new job with ID = "
+
+msgid " hinzugefügt.\r\n"
+msgstr " .\r\n"
+
+msgid " kann nicht geschrieben werden.\r\n"
+msgstr " cannot be written.\r\n"

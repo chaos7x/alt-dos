@@ -18,7 +18,7 @@ static struct fapi_sockinfo si;
 static const char *const st_name[] = {
     "GESCHLOSSEN", "ABH\x99REN", "SYN_GESENDET", "SYN_EMPFANGEN", "HERGESTELLT",
     "FIN_WARTEN_1", "FIN_WARTEN_2", "SCHLIESSEN_WARTEN", "SCHLIESSEND",
-    "LETZTES_ACK", "WARTEND"
+    "LETZTES_ACK", "WARTEND\0\0"
 };
 
 static int zero16(const unsigned char *a)

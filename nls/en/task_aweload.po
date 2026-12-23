@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_aweload.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "phdr"
+msgstr "phdr"
+
+msgid "pbag"
+msgstr "pbag"
+
+msgid "pgen"
+msgstr "pgen"
+
+msgid "inst"
+msgstr "inst"
+
+msgid "ibag"
+msgstr "ibag"
+
+msgid "igen"
+msgstr "igen"
+
+msgid "shdr"
+msgstr "shdr"
+
+msgid "ifil"
+msgstr "ifil"
+
+msgid "smpl"
+msgstr "smpl"
+
+msgid ""
+"AWELOAD [Datei]  Klangbank (SBK/SF2) für den Wavetable der AWE32/64 laden\r\n"
+"                 ohne Datei: \\DOS\\SYSTEM\\SFBANK\\SYNTHGM.SBK des Startlaufwerks,\r\n"
+"                 Name ohne Pfad: erst hier, dann in \\DOS\\SYSTEM\\SFBANK\r\n"
+"AWELOAD /U       Klangbank entfernen (MIDI wieder an den MPU-401)\r\n"
+msgstr ""
+"AWELOAD [file]   load a sound bank (SBK/SF2) for the AWE32/64 wavetable\r\n"
+"                 without file: \\DOS\\SYSTEM\\SFBANK\\SYNTHGM.SBK of the boot drive,\r\n"
+"                 name without path: here first, then \\DOS\\SYSTEM\\SFBANK\r\n"
+"AWELOAD /U       remove the sound bank (MIDI back to the MPU-401)\r\n"
+
+msgid "keine AWE32/AWE64 (EMU8000) gefunden"
+msgstr "no AWE32/AWE64 (EMU8000) found"
+
+msgid "AWELOAD: Klangbank entfernt\r\n"
+msgstr "AWELOAD: sound bank removed\r\n"
+
+msgid ""
+" nicht gefunden\r\n"
+"  Die Klangbank (SYNTHGM.SBK) liegt den Treiberdisketten der Karte bei;\r\n"
+"  abgelegt wird sie in \\DOS\\SYSTEM\\SFBANK des Startlaufwerks.\r\n"
+msgstr ""
+" not found\r\n"
+"  The sound bank (SYNTHGM.SBK) comes on the driver disks of the card;\r\n"
+"  it is stored in \\DOS\\SYSTEM\\SFBANK of the boot drive.\r\n"
+
+msgid "sfbk"
+msgstr "sfbk"
+
+msgid "keine SoundFont-Datei"
+msgstr "not a SoundFont file"
+
+msgid "Datei unvollständig oder zu groß (Abschnitt über 64 bzw. 256 KB)"
+msgstr "File incomplete or too large (chunk over 64 or 256 KB)"
+
+msgid "Datei unvollständig"
+msgstr "File incomplete"
+
+msgid "AWELOAD: zu wenig RAM auf der Karte - nur ROM-Klänge\r\n"
+msgstr "AWELOAD: too little RAM on card - ROM sounds only\r\n"
+
+msgid "Fehler beim Laden der Samples"
+msgstr "Error loading the samples"
+
+msgid "zu viele Zonen oder kein Kernelsegment frei"
+msgstr "too many zones or no kernel segment free"
+
+msgid "Treiber nimmt die Presets nicht"
+msgstr "Driver rejects the presets"
+
+msgid " (SoundFont 1)"
+msgstr " (SoundFont 1)"
+
+msgid " (SoundFont 2)"
+msgstr " (SoundFont 2)"
+
+msgid " Presets, "
+msgstr " presets, "
+
+msgid " Zonen"
+msgstr " zones"
+
+msgid " KB Samples im RAM der Karte"
+msgstr " KB samples in RAM of card"
+
+msgid " Zonen ohne Platz übergangen"
+msgstr " zones skipped (no room)"
+
+msgid "  Keine Klänge geladen - MIDI geht weiter an FM bzw. MPU-401.\r\n"
+msgstr "  No sounds loaded - MIDI still goes to FM or the MPU-401.\r\n"

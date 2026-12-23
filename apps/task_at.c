@@ -316,7 +316,7 @@ static void show(struct job *j)
     ctry_date(d, (unsigned)(((y - 1980) << 9) | (m << 5) | dd));
     puts(d);
     puts("\r\nInteraktiv:      ");
-    puts(j->flags & JF_INTER ? "Ja" : "Nein");
+    puts(j->flags & JF_INTER ? "Ja\0" : "Nein");
     puts("\r\nBefehl:          ");
     puts(j->cmd);
     puts("\r\n");

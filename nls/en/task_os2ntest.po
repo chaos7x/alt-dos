@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_os2ntest.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Speicher"
+msgstr "Memory"
+
+msgid "  geschrieben"
+msgstr "  ."

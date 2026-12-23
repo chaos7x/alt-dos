@@ -1,8 +1,435 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_gpupdate.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "objectSid"
+msgstr "objectSid"
+
+msgid "tokenGroups"
+msgstr "tokenGroups"
+
+msgid "gPLink"
+msgstr "gPLink"
+
+msgid "gPOptions"
+msgstr "gPOptions"
+
+msgid "displayName"
+msgstr "displayName"
+
+msgid "gPCFileSysPath"
+msgstr "gPCFileSysPath"
+
+msgid "flags"
+msgstr "flags"
+
+msgid "nTSecurityDescriptor"
+msgstr "nTSecurityDescriptor"
+
+msgid "sAMAccountName"
+msgstr "sAMAccountName"
+
+msgid "objectClass"
+msgstr "objectClass"
+
+msgid "Antwort des DC ungültig."
+msgstr "DC answer invalid."
+
+msgid "  Verknüpfung abgeschaltet: "
+msgstr "  Link disabled: "
+
+msgid "Ebene "
+msgstr "Level "
+
+msgid " (Vererbung deaktiviert)\r\n"
+msgstr " (inheritance blocked)\r\n"
+
+msgid "  geblockt: "
+msgstr "  blocked: "
+
+msgid "Kann in %TEMP% nicht schreiben."
+msgstr "Cannot write to %TEMP%."
+
+msgid "get \\"
+msgstr "get \\"
+
+msgid "\\Machine\\Registry.pol "
+msgstr "\\Machine\\Registry.pol "
+
+msgid "\\User\\Registry.pol "
+msgstr "\\User\\Registry.pol "
+
+msgid "\\User\\Preferences\\Drives\\Drives.xml "
+msgstr "\\User\\Preferences\\Drives\\Drives.xml "
+
+msgid "\\User\\Preferences\\Printers\\Printers.xml "
+msgstr "\\User\\Preferences\\Printers\\Printers.xml "
+
+msgid "quit"
+msgstr "quit"
+
+msgid "Kann SMBCLI.EXE nicht starten (\\DOS, CMD.EXE)."
+msgstr "Cannot start SMBCLI.EXE (\\DOS, CMD.EXE)."
+
+msgid "amp;"
+msgstr "amp;"
+
+msgid "quot;"
+msgstr "quot;"
+
+msgid "apos;"
+msgstr "apos;"
+
+msgid "bool"
+msgstr "bool"
+
+msgid "not"
+msgstr "not"
+
+msgid "sid"
+msgstr "sid"
+
+msgid "name"
+msgstr "name"
+
+msgid "Gruppe ohne SID: "
+msgstr "Group, no SID: "
+
+msgid "LogonUser"
+msgstr "LogonUser"
+
+msgid "UserName"
+msgstr "UserName"
+
+msgid "LogonDomain"
+msgstr "LogonDomain"
+
+msgid "DomainName"
+msgstr "DomainName"
+
+msgid "LogonServer"
+msgstr "LogonServer"
+
 msgid "ComputerName"
 msgstr "ComputerName"
 
+msgid "NET.EXE USE "
+msgstr "NET.EXE USE "
+
+msgid "Drucker "
+msgstr "Printer "
+
 msgid "Laufwerk "
 msgstr "Drive "
+
+msgid " nicht verbunden ("
+msgstr " not connected ("
+
+msgid " erstellen "
+msgstr " create "
+
+msgid " ersetzen "
+msgstr " replace "
+
+msgid " löschen  "
+msgstr " delete  "
+
+msgid " aktualisieren "
+msgstr " update "
+
+msgid " (ohne "
+msgstr " (no "
+
+msgid " - Element abgeschaltet"
+msgstr " - item disabled"
+
+msgid " - Zielgruppe trifft nicht zu"
+msgstr " - targeting does not match"
+
+msgid ": Pfad ist keine Freigabe ("
+msgstr ": path is not a share ("
+
+msgid "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows"
+msgstr "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows"
+
+msgid "Device"
+msgstr "Device"
+
+msgid "AT-DOS Laserdrucker,ATPCL,LPT1:"
+msgstr "AT-DOS Laserdrucker,ATPCL,LPT1:"
+
+msgid "Standarddrucker nicht gesetzt (Registrierung).\r\n"
+msgstr "Default printer not set (registry).\r\n"
+
+msgid "TCP/IP-Drucker "
+msgstr "TCP/IP printer "
+
+msgid "lokaler Drucker "
+msgstr "local printer "
+
+msgid " - übergangen (nur freigegebene Drucker)"
+msgstr " - skipped (shared printers only)"
+
+msgid " erstellen"
+msgstr " create"
+
+msgid " ersetzen"
+msgstr " replace"
+
+msgid " löschen"
+msgstr " delete"
+
+msgid " aktualisieren"
+msgstr " update"
+
+msgid " (alle Druckerverbindungen)"
+msgstr " (all printer connections)"
+
+msgid " auf "
+msgstr " at "
+
+msgid ", Standard"
+msgstr ", default"
+
+msgid "Drucker: Pfad ist keine Freigabe ("
+msgstr "Printer: path is not a share ("
+
+msgid ": LPT1-LPT3 sind belegt.\r\n"
+msgstr ": LPT1-LPT3 are in use.\r\n"
+
+msgid "  keine Druckerverbindungen\r\n"
+msgstr "  no printer connections\r\n"
+
+msgid "  keine Laufwerkszuordnungen\r\n"
+msgstr "  no drive mappings\r\n"
+
+msgid "SharedPrinter"
+msgstr "SharedPrinter"
+
+msgid "PortPrinter"
+msgstr "PortPrinter"
+
+msgid "LocalPrinter"
+msgstr "LocalPrinter"
+
+msgid "Drive"
+msgstr "Drive"
+
+msgid "disabled"
+msgstr "disabled"
+
+msgid "Properties"
+msgstr "Properties"
+
+msgid "action"
+msgstr "action"
+
+msgid "letter"
+msgstr "letter"
+
+msgid "path"
+msgstr "path"
+
+msgid "label"
+msgstr "label"
+
+msgid "port"
+msgstr "port"
+
+msgid "default"
+msgstr "default"
+
+msgid "deleteAll"
+msgstr "deleteAll"
+
+msgid "ipAddress"
+msgstr "ipAddress"
+
+msgid "comment"
+msgstr "comment"
+
+msgid "Filters"
+msgstr "Filters"
+
+msgid "/Filters"
+msgstr "/Filters"
+
+msgid "FilterCollection"
+msgstr "FilterCollection"
+
+msgid "/FilterCollection"
+msgstr "/FilterCollection"
+
+msgid "FilterGroup"
+msgstr "FilterGroup"
+
+msgid "FilterUser"
+msgstr "FilterUser"
+
+msgid "unbekannt: "
+msgstr "unknown: "
+
+msgid "(Standard)"
+msgstr "(default)"
+
+msgid " (Typ "
+msgstr " (typ "
+
+msgid " Byte)"
+msgstr " b.)"
+
+msgid "**del."
+msgstr "**del."
+
+msgid "**delvals"
+msgstr "**delvals"
+
+msgid " - alle Werte löschen"
+msgstr " - delete all values"
+
+msgid "**DeleteValues"
+msgstr "**DeleteValues"
+
+msgid "**DeleteKeys"
+msgstr "**DeleteKeys"
+
+msgid "**soft."
+msgstr "**soft."
+
+msgid " (nur wenn neu)"
+msgstr " (only if new)"
+
+msgid "  keine Registrierungsrichtlinien\r\n"
+msgstr "  no registry policies\r\n"
+
+msgid ": Registry.pol beschädigt - Rest übersprungen\r\n"
+msgstr ": Registry.pol damaged - rest skipped\r\n"
+
+msgid "Software\\Policies"
+msgstr "Software\\Policies"
+
+msgid "Software\\Microsoft\\Windows\\CurrentVersion\\Policies"
+msgstr "Software\\Microsoft\\Windows\\CurrentVersion\\Policies"
+
+msgid "Registrierungsrichtlinien (Computer):\r\n"
+msgstr "Registry policies (computer):\r\n"
+
+msgid "Registrierungsrichtlinien (Benutzer):\r\n"
+msgstr "Registry policies (user):\r\n"
+
+msgid "angewendet"
+msgstr "applied"
+
+msgid "Computerteil deaktiviert"
+msgstr "computer part disabled"
+
+msgid "Benutzerteil deaktiviert"
+msgstr "user part disabled"
+
+msgid "Sicherheitsfilter (nicht übernommen)"
+msgstr "security filter (not granted)"
+
+msgid "anderer SYSVOL-Pfad - übersprungen"
+msgstr "other SYSVOL path - skipped"
+
+msgid "nicht lesbar"
+msgstr "not readable"
+
+msgid "Rechner nicht in der Domäne (DOMAIN.KEY) - Computerteil entfällt.\r\n"
+msgstr "Computer not in a domain (DOMAIN.KEY) - no computer part.\r\n"
+
+msgid "Domänencontroller nicht gefunden (Netz, DNS)."
+msgstr "Domain controller not found (network, DNS)"
+
+msgid "Rechnerticket für "
+msgstr "Machine tkt for "
+
+msgid "Kein Rechnerticket für "
+msgstr "No machine ticket for "
+
+msgid " - Computerteil entfällt.\r\n"
+msgstr " - no computer part.\r\n"
+
+msgid "Kein Rechnerticket ("
+msgstr "No machine ticket ("
+
+msgid ") - Computerteil mit dem Ticket des Benutzers.\r\n"
+msgstr ") - computer part with the user's ticket.\r\n"
+
+msgid "Rechnerkonto "
+msgstr "Computer "
+
+msgid " nicht gefunden - Computerteil entfällt.\r\n"
+msgstr " not found - no computer part.\r\n"
+
+msgid "Rechner "
+msgstr "Comp. "
+
+msgid ""
+"Aufruf: GPUPDATE [/TARGET:COMPUTER|USER] [/R] [/V] [/Q]\r\n"
+"  Gruppenrichtlinien anwenden: Registrierungsrichtlinien (Computer und\r\n"
+"  Benutzer, Software\\Policies) und Laufwerkszuordnungen (Benutzer).\r\n"
+"  /TARGET  nur eine Seite   /R nur anzeigen, was gilt\r\n"
+"  /V jeden Schritt zeigen   /Q still"
+msgstr ""
+"Usage:  GPUPDATE [/TARGET:COMPUTER|USER] [/R] [/V] [/Q]\r\n"
+"  Applies group policies: registry policies (computer and user,\r\n"
+"  Software\\Policies) and drive mappings (user).\r\n"
+"  /TARGET  one side only   /R only show what applies\r\n"
+"  /V show each step        /Q quiet"
+
+msgid "Kein Kerberos-Ticket (erst LOGON oder KINIT)."
+msgstr "No Kerberos ticket (first LOGON or KINIT)."
+
+msgid "Gruppenrichtlinien "
+msgstr "Group policies "
+
+msgid "für "
+msgstr "of "
+
+msgid "des Rechners "
+msgstr "the computer "
+
+msgid "werden ermittelt"
+msgstr "being determined"
+
+msgid "werden aktualisiert"
+msgstr "being updated"
+
+msgid "Kein Benutzerticket (LOGON, KINIT) - nur der Computerteil.\r\n"
+msgstr "No user ticket (LOGON, KINIT) - computer part only.\r\n"
+
+msgid "Konto im Verzeichnis nicht gefunden."
+msgstr "Account not found in directory."
+
+msgid "Konto "
+msgstr "Acct. "
+
+msgid "Keine Gruppenrichtlinie anwendbar (kein Rechner- und kein Benutzerticket)."
+msgstr "No group policy can be applied (no machine and no user ticket)."
+
+msgid "Computerkonfiguration, Gruppenrichtlinienobjekte (in der Reihenfolge der Anwendung):\r\n"
+msgstr "Computer configuration, group policy objects (in order of application):\r\n"
+
+msgid "Benutzerkonfiguration, Gruppenrichtlinienobjekte (in der Reihenfolge der Anwendung):\r\n"
+msgstr "User configuration, group policy objects (in order of application):\r\n"
+
+msgid " [erzwungen]: "
+msgstr " [enforced]: "
+
+msgid "Keine Gruppenrichtlinie gilt für dieses Konto.\r\n"
+msgstr "No group policy applies to this account.\r\n"
+
+msgid "Laufwerkszuordnungen:\r\n"
+msgstr "Drive mappings:\r\n"
+
+msgid "Druckerverbindungen:\r\n"
+msgstr "Printer connections:\r\n"
+
+msgid "FIREWALL.EXE /LOAD /Q"
+msgstr "FIREWALL.EXE /LOAD /Q"
+
+msgid "Gruppenrichtlinien angewendet, nicht alle Laufwerke/Drucker verbunden.\r\n"
+msgstr "Group policies applied, not all drives/printers connected.\r\n"
+
+msgid "Gruppenrichtlinien angewendet.\r\n"
+msgstr "Group policies applied.\r\n"

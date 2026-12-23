@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/krbcrypt.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "kerberos"
+msgstr "kerberos"
+
+msgid "signaturekey"
+msgstr "signaturekey"

@@ -1,11 +1,288 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_smbcli.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Kein Kerberos-Ticket (erst KINIT)."
+msgstr "No Kerberos ticket (run KINIT)."
+
+msgid "cifs/"
+msgstr "cifs/"
+
+msgid "cifs"
+msgstr "cifs"
+
+msgid "Ticket zu gross."
+msgstr "Ticket too big."
+
+msgid "Server lehnt das Kerberos-Ticket ab."
+msgstr "Server rejects the Kerberos ticket."
+
 msgid "nicht gefunden"
 msgstr "not found"
+
+msgid "Zugriff verweigert"
+msgstr "access denied"
+
+msgid "gibt es schon"
+msgstr "exists"
+
+msgid "Verzeichnis nicht leer"
+msgstr "Directory not empty"
+
+msgid "ist ein Verzeichnis"
+msgstr "is a directory"
+
+msgid "ist kein Verzeichnis"
+msgstr "is no directory"
+
+msgid "wird benutzt"
+msgstr "is in use"
+
+msgid "Verbindung unterbrochen"
+msgstr "Connection lost"
+
+msgid "Signatur/Verschluesselung des Servers falsch, Verbindung getrennt"
+msgstr "Signature/encryption of the server wrong, connection closed"
 
 msgid "Fehler "
 msgstr "error "
 
+msgid "dir"
+msgstr "dir"
+
+msgid " Einträge, "
+msgstr " entries, "
+
+msgid " Byte\r\n"
+msgstr " b.\r\n"
+
+msgid " Byte"
+msgstr " b."
+
+msgid "get: Datei fehlt\r\n"
+msgstr "get: no file\r\n"
+
+msgid ": läßt sich nicht anlegen\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid ": Schreibfehler\r\n"
+msgstr ": write error\r\n"
+
+msgid "put: Datei fehlt\r\n"
+msgstr "put: no file\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid "Name fehlt\r\n"
+msgstr "No name\r\n"
+
+msgid "pwd"
+msgstr "pwd"
+
+msgid "get"
+msgstr "get"
+
+msgid "put"
+msgstr "put"
+
+msgid "del"
+msgstr "del"
+
+msgid "mkdir"
+msgstr "mkdir"
+
+msgid "rmdir"
+msgstr "rmdir"
+
+msgid "lcd"
+msgstr "lcd"
+
+msgid "lcd: Verzeichnis nicht gefunden\r\n"
+msgstr "lcd: directory not found\r\n"
+
+msgid "quit"
+msgstr "quit"
+
+msgid "exit"
+msgstr "exit"
+
+msgid "bye"
+msgstr "bye"
+
+msgid "help"
+msgstr "help"
+
+msgid ""
+"dir [Muster]  cd [Verz|..|\\]  pwd  get Datei [lokal]  put lokal [Datei]\r\n"
+"del Datei  md Verz  rd Verz  lcd [Verz]  quit\r\n"
+msgstr ""
+"dir [pattern]  cd [dir|..|\\]  pwd  get file [local]  put local [file]\r\n"
+"del file  md dir  rd dir  lcd [dir]  quit\r\n"
+
+msgid "Unbekannter Befehl (help zeigt alle)\r\n"
+msgstr "Unknown command (help shows all)\r\n"
+
+msgid "srvsvc"
+msgstr "srvsvc"
+
+msgid "Freigabeliste nicht lesbar (Pipe srvsvc)."
+msgstr "Share list not readable (pipe srvsvc)."
+
+msgid "Server nimmt den RPC-Dienst srvsvc nicht an."
+msgstr "Server rejects the RPC service srvsvc."
+
+msgid "Keine gültige Antwort von srvsvc."
+msgstr "No valid answer from srvsvc."
+
+msgid "Freigabeliste zu lang."
+msgstr "Share list too long."
+
+msgid "Lesefehler an der Pipe srvsvc."
+msgstr "Read error on pipe srvsvc."
+
+msgid "Der Server verweigert die Freigabeliste."
+msgstr "The server denies the share list."
+
+msgid "Freigegebene Ressourcen auf \\\\"
+msgstr "Shared resources at \\\\"
+
+msgid ""
+"\r\n"
+"\r\n"
+"\r\n"
+"\r\n"
+"Freigabename  Typ     Verwendet als  Kommentar\r\n"
+"\r\n"
+"-------------------------------------------------------------------------------\r\n"
+msgstr ""
+"\r\n"
+"\r\n"
+"\r\n"
+"\r\n"
+"Share name    Type    Used as        Comment\r\n"
+"\r\n"
+"-------------------------------------------------------------------------------\r\n"
+
+msgid "Platte"
+msgstr "Disk"
+
+msgid "Drucker"
+msgstr "Printer"
+
+msgid "Gerät"
+msgstr "Dev."
+
+msgid "Der Befehl wurde erfolgreich ausgeführt.\r\n"
+msgstr "The command completed successfully.\r\n"
+
+msgid "Kein Netz (TCPIP.SYS fehlt) oder kein Socket frei."
+msgstr "No network (TCPIP.SYS missing) or no socket free."
+
+msgid "Verbinden fehlgeschlagen (Port 445)."
+msgstr "Connect failed (port 445)."
+
+msgid "Server spricht kein SMB2/SMB3."
+msgstr "Server has no SMB2/SMB3."
+
+msgid "SMB 3.1.1 ohne SHA-512-Vorabpruefung."
+msgstr "SMB 3.1.1 without SHA-512 preauth."
+
+msgid "Verbunden mit "
+msgstr "Connected to "
+
+msgid ", signiert (GMAC)"
+msgstr ", signed (GMAC)"
+
+msgid ", signiert"
+msgstr ", signed"
+
+msgid "Anmeldung abgelehnt (Benutzer/Kennwort?)."
+msgstr "Logon rejected (user/password?)."
+
+msgid "SMBSigningKey"
+msgstr "SMBSigningKey"
+
+msgid "SMBC2SCipherKey"
+msgstr "SMBC2SCipherKey"
+
+msgid "SMBS2CCipherKey"
+msgstr "SMBS2CCipherKey"
+
+msgid "SmbSign"
+msgstr "SmbSign"
+
+msgid "ServerIn "
+msgstr "ServerIn "
+
+msgid "ServerOut"
+msgstr "ServerOut"
+
+msgid "Signatur des Servers falsch (Anmeldung)."
+msgstr "Server signature wrong (logon)."
+
+msgid "Server verlangt Verschluesselung, gemeinsames Verfahren fehlt."
+msgstr "Server requires encryption, no common cipher."
+
+msgid "Server verlangt Verschluesselung (erst ab SMB 3)."
+msgstr "Server requires encryption (only from SMB 3)."
+
+msgid "Freigabe gibt es nicht."
+msgstr "Share does not exist."
+
+msgid "Zugriff auf die Freigabe verweigert."
+msgstr "Access to the share denied."
+
+msgid "Freigabe nicht verbunden."
+msgstr "Share not connected."
+
+msgid "Freigabe verlangt Verschluesselung, nicht moeglich."
+msgstr "Share requires encryption, not possible."
+
+msgid "Aushandlung verfaelscht (VALIDATE_NEGOTIATE)."
+msgstr "Negotiation tampered (VALIDATE_NEGOTIATE)."
+
+msgid "Verschluesselt mit AES-256-"
+msgstr "Encrypted with AES-256-"
+
+msgid "Verschluesselt mit AES-128-"
+msgstr "Encrypted with AES-128-"
+
+msgid "smbcli: "
+msgstr "smbcli: "
+
+msgid ""
+"SMBCLI \\\\Rechner\\Freigabe [-U Benutzer[%Kennwort]] [-W Domäne]\r\n"
+"       [-k] [-c \"Befehl; Befehl\"] [-p Port] [-4|-6] [-m SMB2]\r\n"
+msgstr ""
+"SMBCLI \\\\computer\\share [-U user[%password]] [-W domain]\r\n"
+"       [-k] [-c \"command; command\"] [-p port] [-4|-6] [-m SMB2]\r\n"
+
+msgid "--serve braucht ein Laufwerk C: bis Z: oder LPT1: bis LPT3:."
+msgstr "--serve needs a drive C: to Z: or LPT1: to LPT3:."
+
+msgid "\\\\Rechner\\Freigabe fehlt (SMBCLI /? zeigt die Schalter)."
+msgstr "\\\\computer\\share missing (SMBCLI /? shows the switches)"
+
+msgid "Kennwort: "
+msgstr "Password: "
+
+msgid "Kennwort fehlt."
+msgstr "No password."
+
+msgid "Rechner nicht gefunden."
+msgstr "Host not found."
+
+msgid "Zu wenig Speicher."
+msgstr "Not enough RAM."
+
+msgid "Drucker ist schon umgeleitet."
+msgstr "Printer already redirected."
+
+msgid "Laufwerk ist schon belegt."
+msgstr "Drive already in use."
+
+msgid "Kein Platz für ein weiteres Netzlaufwerk."
+msgstr "No room for another network drive."
+
+msgid "smb:\\"
+msgstr "smb:\\"

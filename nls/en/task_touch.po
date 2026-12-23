@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_touch.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "touch: kann nicht anlegen: "
+msgstr "touch: cannot create: "
+
+msgid "touch: ungültiges Datum (TT.MM.JJJJ [hh:mm[:ss]])\r\n"
+msgstr "touch: invalid date (DD.MM.YYYY [hh:mm[:ss]])\r\n"
+
+msgid "touch: Bezugsdatei fehlt: "
+msgstr "touch: no reference file: "
+
+msgid ""
+"Setzt Datum und Uhrzeit von Dateien, legt fehlende leer an.\r\n"
+"\r\n"
+"TOUCH [-c] [-d TT.MM.JJJJ [hh:mm[:ss]]] [-r Bezug] Datei ...\r\n"
+"\r\n"
+"  -c  keine Datei anlegen\r\n"
+"  -d  diese Zeit statt jetzt\r\n"
+"  -r  Zeit der Datei Bezug nehmen\r\n"
+msgstr ""
+"Sets date and time of files, creates missing ones empty.\r\n"
+"\r\n"
+"TOUCH [-c] [-d DD.MM.YYYY [hh:mm[:ss]]] [-r ref] file ...\r\n"
+"\r\n"
+"  -c  do not create a file\r\n"
+"  -d  this time instead of now\r\n"
+"  -r  use the time of the file ref\r\n"
+
+msgid "touch: Datei fehlt (TOUCH /? zeigt die Bedienung)\r\n"
+msgstr "touch: file missing (TOUCH /? shows the usage)\r\n"

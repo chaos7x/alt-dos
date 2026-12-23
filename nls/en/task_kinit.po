@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_kinit.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Keine Kerberos-Tickets."
+msgstr "No Kerberos tickets."
+
+msgid "Ablage: "
+msgstr "Cache: "
+
+msgid "\r\nAnmeldung: "
+msgstr "\r\nLogon: "
+
+msgid "\r\n\r\n  Gültig bis           Dienst\r\n"
+msgstr "\r\n\r\n  Valid to            Service\r\n"
+
+msgid " (abgelaufen) "
+msgstr " (expired) "
+
+msgid "Tickets gelöscht.\r\n"
+msgstr "Tickets deleted.\r\n"
+
+msgid "Kennwort für "
+msgstr "Password for "
+
+msgid "Kein Kerberos-Ticket (erst KINIT)."
+msgstr "No Kerberos ticket (run KINIT)."
+
+msgid "Kann die Ablage nicht schreiben (%TEMP%)."
+msgstr "Cannot write the cache (%TEMP%)."
+
+msgid "Ticket erneuert, gültig bis "
+msgstr "Ticket renewed, valid to "
+
+msgid "KINIT [Name[@REALM]] [/KDC:Adresse] | KINIT /R"
+msgstr "KINIT [name[@REALM]] [/KDC:address] | KINIT /R"
+
+msgid "Kein Name angegeben (KINIT Name@REALM)."
+msgstr "No name given (KINIT name@REALM)."
+
+msgid "Keine Domäne angegeben (KINIT Name@REALM)."
+msgstr "No domain given (KINIT name@REALM)."
+
+msgid "KDC nicht gefunden (Name der Domäne oder /KDC:)."
+msgstr "KDC not found (name of the domain or /KDC:)."
+
+msgid "Angemeldet als "
+msgstr "Logged on as "
+
+msgid "), Ticket gültig bis "
+msgstr "), ticket valid to "

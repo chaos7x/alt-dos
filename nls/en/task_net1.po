@@ -1,5 +1,257 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_net1.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Der Befehl wurde erfolgreich ausgeführt.\r\n"
+msgstr "The command completed successfully.\r\n"
+
+msgid "Nie"
+msgstr "-"
+
+msgid "sAMAccountName"
+msgstr "sAMAccountName"
+
+msgid "member"
+msgstr "member"
+
+msgid "memberOf"
+msgstr "memberOf"
+
+msgid "description"
+msgstr "description"
+
+msgid "displayName"
+msgstr "displayName"
+
+msgid "userAccountControl"
+msgstr "userAccountControl"
+
+msgid "accountExpires"
+msgstr "accountExpires"
+
+msgid "pwdLastSet"
+msgstr "pwdLastSet"
+
+msgid "lastLogon"
+msgstr "lastLogon"
+
+msgid "lastLogonTimestamp"
+msgstr "lastLogonTimestamp"
+
+msgid "scriptPath"
+msgstr "scriptPath"
+
+msgid "profilePath"
+msgstr "profilePath"
+
+msgid "homeDirectory"
+msgstr "homeDirectory"
+
+msgid "userWorkstations"
+msgstr "userWorkstations"
+
+msgid "primaryGroupID"
+msgstr "primaryGroupID"
+
+msgid "objectSid"
+msgstr "objectSid"
+
+msgid "minPwdLength"
+msgstr "minPwdLength"
+
+msgid "maxPwdAge"
+msgstr "maxPwdAge"
+
+msgid "minPwdAge"
+msgstr "minPwdAge"
+
+msgid "pwdHistoryLength"
+msgstr "pwdHistoryLength"
+
+msgid "lockoutThreshold"
+msgstr "lockoutThreshold"
+
+msgid "lockoutDuration"
+msgstr "lockoutDuration"
+
+msgid "lockOutObservationWindow"
+msgstr "lockOutObservationWindow"
+
+msgid "forceLogoff"
+msgstr "forceLogoff"
+
+msgid "sAMAccountType"
+msgstr "sAMAccountType"
+
+msgid "objectClass"
+msgstr "objectClass"
+
+msgid "group"
+msgstr "group"
+
+msgid "Antwort des DC ungültig."
+msgstr "DC answer invalid."
+
+msgid "Suche abgelehnt"
+msgstr "Search refused"
+
+msgid " für \\\\"
+msgstr " at \\\\"
+
+msgid "Benutzerkonten"
+msgstr "User accounts"
+
+msgid ""
+"Der Benutzername konnte nicht gefunden werden.\r\n"
+"\r\n"
+"Weitere Hilfe erhalten Sie, wenn Sie NET HELPMSG 2221 eingeben."
+msgstr ""
+"The user name could not be found.\r\n"
+"\r\n"
+"More help is available by typing NET HELPMSG 2221."
+
+msgid "Benutzername"
+msgstr "User name"
+
+msgid "Vollständiger Name"
+msgstr "Full name"
+
+msgid "Kommentar"
+msgstr "Comment"
+
+msgid "Konto aktiv"
+msgstr "Active"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "Ja\000"
+msgstr "Yes"
+
+msgid "Konto abgelaufen"
+msgstr "Account expires"
+
+msgid "Letztes Setzen des Kennworts"
+msgstr "Password last set"
+
+msgid "Kennwort läuft ab"
+msgstr "Password expires"
+
+msgid "Kennwort änderbar"
+msgstr "Changeable"
+
+msgid "Kennwort erforderlich"
+msgstr "Password required"
+
+msgid "Arbeitsstationen zugelassen"
+msgstr "Workstations allowed"
+
+msgid "Alle"
+msgstr "All"
+
+msgid "Anmeldeskript"
+msgstr "Logon script"
+
+msgid "Benutzerprofil"
+msgstr "User profile"
+
+msgid "Basisverzeichnis"
+msgstr "Home directory"
+
+msgid "Letzte Anmeldung"
+msgstr "Last logon"
+
+msgid "Gruppenmitgliedschaften"
+msgstr "Group memberships"
+
+msgid "*Keine\r\n"
+msgstr "*None\r\n"
+
+msgid "Gruppenkonten"
+msgstr "Groups for"
+
+msgid ""
+"Der Gruppenname konnte nicht gefunden werden.\r\n"
+"\r\n"
+"Weitere Hilfe erhalten Sie, wenn Sie NET HELPMSG 2220 eingeben."
+msgstr ""
+"The group name could not be found.\r\n"
+"\r\n"
+"More help is available by typing NET HELPMSG 2220."
+
+msgid "Gruppenname"
+msgstr "Group name"
+
+msgid ""
+"\r\n"
+"\r\n"
+"Mitglieder\r\n"
+"\r\n"
+"-------------------------------------------------------------------------------\r\n"
+msgstr ""
+"\r\n"
+"\r\n"
+"Members\r\n"
+"\r\n"
+"-------------------------------------------------------------------------------\r\n"
+
+msgid "Abmeldung erzwingen nach (Sekunden):"
+msgstr "Force logoff after (seconds):"
+
+msgid "Minimales Kennwortalter (Tage):"
+msgstr "Minimum password age (days):"
+
+msgid "Maximales Kennwortalter (Tage):"
+msgstr "Maximum password age (days):"
+
+msgid "Unbegrenzt"
+msgstr "Unlimited"
+
+msgid "Minimale Kennwortlänge:"
+msgstr "Min. password length:"
+
+msgid "Länge der Kennwortchronik:"
+msgstr "Password history length:"
+
 msgid "Keine"
 msgstr "None"
+
+msgid "Sperrschwelle:"
+msgstr "Lockout limit:"
+
+msgid "Sperrdauer (Minuten):"
+msgstr "Lockout (minutes):"
+
+msgid "Beobachtungsfenster der Sperre (Minuten):"
+msgstr "Lockout observation window (minutes):"
+
+msgid "Computerrolle:"
+msgstr "Computer role:"
+
+msgid "NET1 USER|GROUP|ACCOUNTS ... /DOMAIN (Aufruf über NET)"
+msgstr "NET1 USER|GROUP|ACCOUNTS ... /DOMAIN (called by NET)"
+
+msgid ""
+"Konten ändern geht unter AT-DOS nicht (NET USER/GROUP/ACCOUNTS\r\n"
+"zeigen nur an, mit /DOMAIN)."
+msgstr ""
+"Changing accounts is impossible in AT-DOS (NET USER/GROUP/\r\n"
+"ACCOUNTS only show, by /DOMAIN)"
+
+msgid ""
+"AT-DOS hat keine lokalen Konten. Mit /DOMAIN zeigt NET die Konten\r\n"
+"und Regeln der Domäne (Kerberos-Ticket von LOGON oder KINIT)."
+msgstr ""
+"AT-DOS has no local accounts. With /DOMAIN NET shows accounts\r\n"
+"and rules of the domain (Kerberos ticket from LOGON or KINIT)."
+
+msgid "Kein Kerberos-Ticket (erst LOGON oder KINIT)."
+msgstr "No Kerberos ticket (first LOGON or KINIT)."
+
+msgid "Zu wenig Speicher."
+msgstr "Not enough RAM."
+
+msgid "Die Anforderung wird auf einem Domänencontroller der Domäne "
+msgstr "The request is processed at a domain controller of domain "
+
+msgid " bearbeitet.\r\n\r\n"
+msgstr " .\r\n\r\n"

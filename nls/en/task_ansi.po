@@ -1,5 +1,26 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_ansi.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ""
+"Schaltet die Auswertung von ANSI-Steuerfolgen (Farben, Cursor)\r\n"
+"in der Bildschirmausgabe dieser Sitzung ein oder aus.\r\n"
+"\r\n"
+"ANSI [ON | OFF]\r\n"
+"\r\n"
+"Ohne Parameter wird der aktuelle Zustand angezeigt.\r\n"
+msgstr ""
+"Turns the processing of ANSI escape sequences (colors, cursor)\r\n"
+"in the screen output of this session on or off.\r\n"
+"\r\n"
+"ANSI [ON | OFF]\r\n"
+"\r\n"
+"Without parameters the current state is shown.\r\n"
+
 msgid "Ungültiger Parameter - "
 msgstr "Invalid parameter - "
+
+msgid "ANSI-Steuerfolgen werden ausgewertet (ANSI ON).\r\n"
+msgstr "ANSI escape sequences are processed (ANSI ON).\r\n"
+
+msgid "ANSI-Steuerfolgen werden nicht ausgewertet (ANSI OFF).\r\n"
+msgstr "ANSI escape sequences are not processed (ANSI OFF).\r\n"

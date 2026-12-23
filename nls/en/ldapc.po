@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ldapc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Kein Netz (TCPIP.SYS fehlt) oder kein Socket frei."
+msgstr "No network (TCPIP.SYS missing) or no socket free."
+
+msgid "Domänencontroller nicht erreichbar (LDAP, TCP-Port 389)."
+msgstr "Domain controller not reachable (LDAP, TCP port 389)."
+
+msgid "LDAP-Anfrage zu lang."
+msgstr "LDAP request too long"
+
+msgid "Verbindung zum DC abgebrochen."
+msgstr "Connection to DC aborted."
+
+msgid "Keine Antwort vom DC."
+msgstr "No answer from DC."
+
+msgid "Antwort des DC zu groß oder abgebrochen."
+msgstr "DC answer too big or cut off."
+
+msgid "Antwort des DC nicht entschlüsselbar."
+msgstr "Cannot decrypt the DC's answer."
+
+msgid "Antwort des DC ungültig."
+msgstr "DC answer invalid."
+
+msgid "Unerwartete Antwort des DC."
+msgstr "Unexpected DC answer."
+
+msgid " (LDAP-Fehler "
+msgstr " (LDAP error "
+
+msgid "objectClass"
+msgstr "objectClass"
+
+msgid "defaultNamingContext"
+msgstr "defaultNamingContext"
+
+msgid "dnsHostName"
+msgstr "dnsHostName"
+
+msgid "Der DC nennt keine Domäne (rootDSE) - kein Active Directory?"
+msgstr "The DC names no domain (rootDSE) - no Active Directory?"
+
+msgid "ldap/"
+msgstr "ldap/"
+
+msgid "ldap"
+msgstr "ldap"
+
+msgid "Der DC gibt für LDAP nur einen RC4-Schlüssel aus - DOMJOIN braucht AES-256."
+msgstr "The DC issues only an RC4 key for LDAP - DOMJOIN needs AES-256."
+
+msgid "Ticket zu groß."
+msgstr "Ticket too big."
+
+msgid "Anmeldung am DC abgelehnt"
+msgstr "Logon at DC refused"
+
+msgid "Anmeldung am DC: keine Sicherheitsstufe angeboten."
+msgstr "Logon at DC: no security level offered."
+
+msgid "Anmeldung am DC: Angebot nicht prüfbar."
+msgstr "Logon at DC: offer cannot be checked."
+
+msgid "Der DC bietet keine verschlüsselte Verbindung an."
+msgstr "The DC offers no encrypted connection."

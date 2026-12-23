@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_route.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"ROUTE: eigene Routen kennt TCPIP.SYS nicht - die Tabelle ergibt sich\r\n"
+"aus den Adressen der Karten und dem Standard-Gateway.\r\n"
+msgstr ""
+"ROUTE: TCPIP.SYS has no routes of your own - the table follows from\r\n"
+"the addresses of the cards and the default gateway.\r\n"
+
+msgid "Zeigt die Routentabelle.\r\n\r\nROUTE PRINT [-4 | -6]\r\n"
+msgstr "Shows the routing table.\r\n\r\nROUTE PRINT [-4 | -6]\r\n"
+
+msgid "Schnittstellenliste\r\n"
+msgstr "Interface list\r\n"
+
+msgid "Kein Netz: TCPIP.SYS fehlt.\r\n"
+msgstr "No network: no TCPIP.SYS.\r\n"
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "\r\nIPv4-Routentabelle\r\n"
+msgstr "\r\nIPv4 route table\r\n"
+
+msgid ""
+"Aktive Routen:\r\n"
+"     Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik\r\n"
+msgstr ""
+"Active routes:\r\n"
+"     Network dest.   Netmask                Gateway    Interface     Metric\r\n"
+
+msgid "Auf Verbindung"
+msgstr "On-link"
+
+msgid "\r\nIPv6-Routentabelle\r\n"
+msgstr "\r\nIPv6 route table\r\n"
+
+msgid "Aktive Routen:\r\n If Metrik Netzwerkziel             Gateway\r\n"
+msgstr "Active routes:\r\n If Metric Network dest.            Gateway\r\n"
+
+msgid "Auf Verbindung\r\n"
+msgstr "On-link\r\n"

@@ -45,7 +45,7 @@ static const char *const bname[NB] = {
     "Computer...", "Speicher...", "Video...", "Betriebssystem...", "Maus...",
     "Laufwerke...", "LPT-Anschl\x81sse...", "COM-Anschl\x81sse...", "IRQ-Status...",
     "Treiber..." };
-static const char bkey[NB] = { 'C', 'S', 'V', 'B', 'M', 'L', 'P', 'O', 'Q', 'T' };
+static const char *const bkey = "CSVBMLPOQT";     /* mit den Texten uebersetzt */
 
 /* ---- Text bauen ------------------------------------------------------- */
 static char *ap(char *d, const char *s)    /* Zeilen hoechstens LW   */

@@ -10,8 +10,176 @@ msgstr ""
 "Corrections will not be written to disk.\n"
 "\n"
 
+msgid "Inode "
+msgstr "Inode "
+
+msgid ", richtig "
+msgstr ", must be "
+
+msgid "zeigt auf einen doppelt belegten Zeigerblock"
+msgstr "points to a pointer block used twice"
+
+msgid "zeigt auf einen doppelt belegten Block"
+msgstr "points to a block used twice"
+
+msgid "Superblock-Kopie überschneidet sich mit anderen Blöcken."
+msgstr "Superblock copy overlaps other blocks."
+
+msgid "Block-Bitmap einer Gruppe liegt falsch."
+msgstr "Block bitmap of a group misplaced."
+
+msgid "Inode-Bitmap einer Gruppe liegt falsch."
+msgstr "Inode bitmap of a group misplaced."
+
+msgid "Inode-Tabelle einer Gruppe liegt falsch."
+msgstr "Inode table of a group misplaced."
+
+msgid "Zeigerblock nicht lesbar"
+msgstr "Pointer block unreadable"
+
+msgid "zeigt auf Blöcke außerhalb des Datenträgers"
+msgstr "points to blocks outside the disk"
+
+msgid "EA-Block außerhalb des Datenträgers"
+msgstr "EA block outside the disk"
+
+msgid "hat Extents (ext4) - nur mit Linux e2fsck prüfbar"
+msgstr "has extents (ext4) - check with Linux e2fsck only"
+
+msgid "i_blocks ist"
+msgstr "i_blocks is"
+
+msgid "Verzeichnisgröße ist"
+msgstr "Directory size is"
+
+msgid "Größe ist"
+msgstr "Size is"
+
+msgid "Inode-Tabelle nicht lesbar."
+msgstr "Inode table unreadable."
+
+msgid "Das Stammverzeichnis fehlt (Inode 2 ist kein Verzeichnis)."
+msgstr "The root directory is missing (inode 2 is no directory)."
+
+msgid "gelöscht, aber ohne Löschzeit"
+msgstr "deleted, but no deletion time"
+
+msgid "hat eine ungültige Art (i_mode)"
+msgstr "has an invalid type (i_mode)"
+
+msgid "Zu viele Verzeichnisse für den Arbeitsspeicher."
+msgstr "Too many directories for the memory."
+
+msgid "Verzeichnis-Inode "
+msgstr "Directory inode "
+
+msgid ", Eintrag \""
+msgstr ", entry \""
+
+msgid "Eintrag beschädigt - Rest des Blocks wird gelöscht"
+msgstr "Entry damaged - rest of block is deleted"
+
+msgid "\"..\" fehlt"
+msgstr "\"..\" lost"
+
+msgid "\".\" fehlt"
+msgstr "\".\" lost"
+
+msgid "\".\" zeigt nicht auf das Verzeichnis selbst"
+msgstr "\".\" does not point to the directory itself"
+
+msgid "falsche Art im Eintrag"
+msgstr "wrong type in entry"
+
+msgid "zeigt auf einen freien oder ungültigen Inode - gelöscht"
+msgstr "points to a free or invalid inode - deleted"
+
+msgid "doppeltes \".\" oder \"..\" - gelöscht"
+msgstr "duplicate \".\" or \"..\" - deleted"
+
+msgid "ungültiges Zeichen im Namen - durch '.' ersetzt"
+msgstr "invalid character in name - replaced by '.'"
+
+msgid "zweiter Name für ein Verzeichnis - gelöscht"
+msgstr "second name for a directory - deleted"
+
+msgid ": \".\" oder \"..\" fehlt\n"
+msgstr ": \".\" or \"..\" lost\n"
+
+msgid ": htree-Index stimmt nicht - Index wird abgeschaltet\n"
+msgstr ": htree index is wrong - index will be turned off\n"
+
+msgid "Verzeichnisblock nicht lesbar."
+msgstr "Directory block unreadable."
+
+msgid " ist nicht erreichbar"
+msgstr " is unreachable"
+
+msgid " (Schleife)\n"
+msgstr " (loop)\n"
+
+msgid " - kein Platz in lost+found\n"
+msgstr " - no room in lost+found\n"
+
+msgid " - nach lost+found\n"
+msgstr " - to lost+found\n"
+
+msgid ": \"..\" zeigt auf "
+msgstr ": \"..\" points to "
+
+msgid "leer und ohne Namen - gelöscht"
+msgstr "empty, without name - deleted"
+
+msgid "hat keinen Namen - nach lost+found"
+msgstr "has no name - to lost+found"
+
+msgid "Verweiszähler ist"
+msgstr "Link count is"
+
+msgid "Block-Bitmap der Gruppe "
+msgstr "Block bitmap of group "
+
+msgid " Blöcke falsch markiert\n"
+msgstr " blocks marked wrong\n"
+
+msgid "Inode-Bitmap der Gruppe "
+msgstr "Inode bitmap of group "
+
+msgid " Inodes falsch markiert\n"
+msgstr " inodes marked wrong\n"
+
+msgid "Zähler der Gruppe "
+msgstr "Counts, group "
+
+msgid " falsch (frei Blöcke/Inodes, Verzeichnisse)\n"
+msgstr " wrong (free blocks/inodes, directories)\n"
+
+msgid "Freie Blöcke im Superblock "
+msgstr "Free blocks in superblock "
+
+msgid "Freie Inodes im Superblock "
+msgstr "Free inodes in superblock "
+
+msgid " Byte"
+msgstr " b."
+
+msgid "Datenträger mit Seriennummer "
+msgstr "Disk with serial number "
+
+msgid " Speicherplatz insgesamt (ext3)"
+msgstr " total disk space (ext3)"
+
+msgid " Speicherplatz insgesamt (ext2)"
+msgstr " total disk space (ext2)"
+
 msgid " Verzeichnissen"
 msgstr " directories"
+
+msgid " Dateien"
+msgstr " Files"
+
+msgid " verfügbar"
+msgstr " free"
 
 msgid "Das Laufwerk ist gesperrt oder in Benutzung.\n"
 msgstr "The drive is locked or in use.\n"
@@ -22,5 +190,46 @@ msgstr "The disk is write-protected.\n"
 msgid "Laufwerk kann nicht geöffnet werden.\n"
 msgstr "Drive cannot be opened.\n"
 
+msgid "Kein ext2/ext3-Datenträger (Superblock passt nicht).\n"
+msgstr "Not an ext2/ext3 disk (superblock does not fit).\n"
+
+msgid ""
+"Der Datenträger hat ext4-Merkmale oder eine ungewöhnliche Einteilung -\n"
+"prüfen mit Linux e2fsck.\n"
+msgstr ""
+"The disk has ext4 features or an unusual layout -\n"
+"check with Linux e2fsck.\n"
+
+msgid "Gruppendeskriptoren nicht lesbar.\n"
+msgstr "Group descriptors unreadable.\n"
+
+msgid ""
+"Das Journal ist nicht leer (Laufwerk in Benutzung oder nach einem Absturz);\n"
+"geprüft wird der Stand an Ort und Stelle.\n"
+msgstr ""
+"The journal is not empty (drive in use or after a crash);\n"
+"the state on disk is being checked.\n"
+
+msgid "Journal nicht lesbar.\n"
+msgstr "Journal unreadable.\n"
+
+msgid "Das Journal läßt sich nicht nachspielen - mit Linux e2fsck prüfen.\n"
+msgstr "The journal cannot be replayed - check with Linux e2fsck.\n"
+
+msgid "Der Datenträger wurde nicht sauber abgemeldet.\n"
+msgstr "The disk was not dismounted cleanly.\n"
+
+msgid "Zu wenig Arbeitsspeicher für die Prüfung.\n"
+msgstr "Not enough memory for the check.\n"
+
+msgid "Waisenliste nicht leer (Dateien wurden gelöscht, während sie offen waren)\n"
+msgstr "Orphan list not empty (files were deleted while they were open)\n"
+
+msgid "Schwere Fehler: Bitmaps und Zähler wurden nicht verändert.\n"
+msgstr "Serious errors: bitmaps and counts were not changed.\n"
+
 msgid "Keine Fehler gefunden.\n"
 msgstr "No errors found.\n"
+
+msgid "Aufruf: UEXTCV Laufwerk: /CONVERT [/FS:EXT3] | /TO16 | /TO32 [/NOEA]\n"
+msgstr "Usage: UEXTCV drive: /CONVERT [/FS:EXT3] | /TO16 | /TO32 [/NOEA]\n"

@@ -1,20 +1,132 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/ufat32_conv.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Fehlerhafte Kette: "
+msgstr "Bad chain: "
+
+msgid "Zu viele Verzeichnisse.\n"
+msgstr "Too many directories.\n"
+
 msgid "EA DATA SF "
 msgstr "EA DATA SF "
+
+msgid "Umwandeln geht nur für Festplatten-Partitionen.\n"
+msgstr "Only fixed disk partitions can be converted.\n"
+
+msgid "Das Laufwerk ist bereits FAT32.\n"
+msgstr "The drive is already FAT32.\n"
+
+msgid "Nur FAT16-Laufwerke lassen sich umwandeln.\n"
+msgstr "Only FAT16 drives can be converted.\n"
+
+msgid "Unbekannter Partitionstyp - nicht umgewandelt.\n"
+msgstr "Unknown partition type - not converted.\n"
 
 msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\n"
 msgstr "The drive cannot be locked (files open?).\n"
 
+msgid "Bootsektor nicht lesbar oder kein FAT16-Dateisystem.\n"
+msgstr "Boot sector unreadable or not a FAT16 file system.\n"
+
+msgid "Kein gültiges FAT16-Dateisystem.\n"
+msgstr "Not a valid FAT16 file system.\n"
+
 msgid "Zu wenig Arbeitsspeicher.\n"
 msgstr "Not enough memory.\n"
+
+msgid "Die FAT ist nicht lesbar.\n"
+msgstr "The FAT is unreadable.\n"
+
+msgid "Das Laufwerk ist für FAT32 zu klein (mindestens etwa 33 MB).\n"
+msgstr "The drive is too small for FAT32 (at least about 33 MB).\n"
+
+msgid "Aufbau des Laufwerks wird nicht unterstützt.\n"
+msgstr "Layout of the drive is not supported.\n"
+
+msgid "Fehlerhafte Sektoren im künftigen FAT-Bereich - nicht umwandelbar.\n"
+msgstr "Bad sectors in the future FAT area - cannot be converted.\n"
+
+msgid "Zu wenig freier Platz ("
+msgstr "Too little free space ("
+
+msgid " KB nötig).\n"
+msgstr " KB needed)\n"
 
 msgid "Laufwerk "
 msgstr "Drive "
 
+msgid ": FAT16 -> FAT32, Zuordnungseinheit "
+msgstr ": FAT16 -> FAT32, allocation unit "
+
+msgid " Zuordnungseinheiten.\n"
+msgstr " allocation units.\n"
+
+msgid "Reserviert "
+msgstr "Reserving "
+
+msgid " Sektoren, zu verlegen "
+msgstr " sectors, moving "
+
+msgid " Cluster.\n"
+msgstr " clust.\n"
+
+msgid "Lese-/Schreibfehler beim Verlegen - nichts geändert.\n"
+msgstr "Read/write error on moving - nothing changed.\n"
+
+msgid "Das Dateisystem ist fehlerhaft - zuerst CHKDSK /F. Nichts geändert.\n"
+msgstr "The file system is damaged - run CHKDSK /F first. No change.\n"
+
+msgid " Dateien, "
+msgstr " files, "
+
+msgid " Verzeichnisse.\n"
+msgstr " directories.\n"
+
+msgid " lange Namen in EA DATA. SF bleiben dort (LONGNAMES=EA).\n"
+msgstr " long names in EA DATA. SF stay there (LONGNAMES=EA).\n"
+
+msgid " lange Namen in EA DATA. SF werden nach VFAT übertragen.\n"
+msgstr " long names in EA DATA. SF will move to VFAT.\n"
+
+msgid ""
+"Während der Umwandlung darf der Rechner nicht ausgeschaltet werden.\n"
+"Umwandeln (J/N)? "
+msgstr "Do not switch off the computer during conversion.\nConvert (Y/N)? "
+
+msgid "Wandle um ...\n"
+msgstr "Converting\n"
+
 msgid " lange Namen nach VFAT übertragen, EA DATA. SF gelöscht.\n"
 msgstr " long names converted to VFAT, EA DATA. SF deleted.\n"
+
+msgid ""
+"Lange Namen bleiben in EA DATA. SF (Verzeichnis zu groß oder kein\n"
+"Platz) - AT-DOS liest sie weiter daraus.\n"
+msgstr ""
+"Long names stay in EA DATA. SF (directory too large or no\n"
+"room) - AT-DOS still reads them there.\n"
+
+msgid "Fehler beim Umwandeln - das Laufwerk ist beschädigt.\n"
+msgstr "Error on converting - the drive is damaged.\n"
+
+msgid ""
+"Hinweis: Partitionstyp konnte nicht geändert werden (AT-DOS liest das\n"
+"Laufwerk trotzdem, Windows 95/98 erst mit Typ 0Bh/0Ch).\n"
+msgstr ""
+"Note: partition type could not be changed (AT-DOS reads the\n"
+"drive anyway, Windows 95/98 only with type 0Bh/0Ch).\n"
+
+msgid "Umwandlung beendet: FAT32, "
+msgstr "Conversion done: FAT32, "
+
+msgid " Zuordnungseinheiten frei.\n"
+msgstr " allocation units free.\n"
+
+msgid "Startcode für FAT32 geschrieben.\n"
+msgstr "Boot code for FAT32 written.\n"
+
+msgid "Lese-/Schreibfehler beim Kopieren des Stammverzeichnisses - nichts geändert.\n"
+msgstr "Read/write error copying the root directory - nothing changed.\n"
 
 msgid "Schreibfehler - das Laufwerk ist beschädigt.\n"
 msgstr "Write error - the drive is damaged.\n"

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_where.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Sucht Dateien im aktuellen Verzeichnis und im PATH.\r\n"
+"\r\n"
+"WHERE [/R Verz] [/Q] [/F] [/T] Muster ...\r\n"
+"\r\n"
+"  /R  im Verzeichnisbaum unter Verz suchen\r\n"
+"  /Q  nichts ausgeben, nur ERRORLEVEL (0 gefunden, 1 nicht)\r\n"
+"  /F  Namen in Anführungszeichen\r\n"
+"  /T  mit Größe, Datum und Uhrzeit\r\n"
+msgstr ""
+"Finds files in the current directory and in the PATH.\r\n"
+"\r\n"
+"WHERE [/R dir] [/Q] [/F] [/T] pattern ...\r\n"
+"\r\n"
+"  /R  search the directory tree below dir\r\n"
+"  /Q  print nothing, only ERRORLEVEL (0 found, 1 not)\r\n"
+"  /F  names in quotation marks\r\n"
+"  /T  with size, date and time\r\n"
+
+msgid "WHERE: Muster fehlt (WHERE /? zeigt die Bedienung).\r\n"
+msgstr "WHERE: pattern missing (WHERE /? shows the usage).\r\n"
+
+msgid "WHERE: Verzeichnis für /R fehlt.\r\n"
+msgstr "WHERE: directory for /R missing.\r\n"
+
+msgid "Die Dateien wurden nicht gefunden.\r\n"
+msgstr "The files were not found.\r\n"

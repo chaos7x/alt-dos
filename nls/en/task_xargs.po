@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_xargs.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Setzt Befehle aus der Standardeingabe zusammen.\r\n"
+"\r\n"
+"... | XARGS [-n Zahl] [-I Platzhalter] [-t] [-r] [Befehl [Argumente]]\r\n"
+"\r\n"
+"  -n  höchstens so viele Wörter je Aufruf\r\n"
+"  -I  je Zeile ein Aufruf, Platzhalter wird ersetzt\r\n"
+"  -t  Befehle zeigen\r\n"
+"  -r  bei leerer Eingabe nichts starten\r\n"
+msgstr ""
+"Builds commands from standard input.\r\n"
+"\r\n"
+"... | XARGS [-n number] [-I placeholder] [-t] [-r] [command [arguments]]\r\n"
+"\r\n"
+"  -n  at most that many words per call\r\n"
+"  -I  one call per line, placeholder is replaced\r\n"
+"  -t  show commands\r\n"
+"  -r  start nothing on empty input\r\n"

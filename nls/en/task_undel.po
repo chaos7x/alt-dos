@@ -1,11 +1,35 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_undel.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ""
+"Stellt gelöschte Dateien wieder her.\r\n"
+"\r\n"
+"UNDELETE [Laufwerk:][Pfad][Dateiname] [/LIST] [/ALL]\r\n"
+"\r\n"
+"  /LIST  zeigt die gelöschten Dateien nur an\r\n"
+"  /ALL   stellt alles ohne Rückfrage wieder her (erstes Zeichen #)\r\n"
+msgstr ""
+"Recovers deleted files.\r\n"
+"\r\n"
+"UNDELETE [drive:][path][filename] [/LIST] [/ALL]\r\n"
+"\r\n"
+"  /LIST  only lists the deleted files\r\n"
+"  /ALL   recovers everything without asking (first character #)\r\n"
+
 msgid "Ungültiger Parameter - "
 msgstr "Invalid parameter - "
 
+msgid "Ungültiger Pfad.\r\n"
+msgstr "Invalid path.\r\n"
+
 msgid "Ungültiges Laufwerk.\r\n"
 msgstr "Invalid drive.\r\n"
+
+msgid "Auf diesem Laufwerk kann nichts wiederhergestellt werden.\r\n"
+msgstr "Nothing can be recovered on this drive.\r\n"
+
+msgid "Für dieses Dateisystem gibt es kein UNDELETE ("
+msgstr "There is no UNDELETE for this file system ("
 
 msgid " fehlt).\r\n"
 msgstr " none).\r\n"

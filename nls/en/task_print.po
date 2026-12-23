@@ -4,8 +4,85 @@
 msgid " nicht gefunden.\r\n"
 msgstr " not found.\r\n"
 
+msgid "\r\nPRINT: Fehler auf Drucker "
+msgstr "\r\nPRINT: error on printer "
+
+msgid " (aus, offline, kein Papier?) - neuer Versuch alle 5 s.\r\n"
+msgstr " (off, offline, no paper?) - trying again every 5 s\r\n"
+
+msgid "\r\n*** Druck abgebrochen ***\r\n\014"
+msgstr "\r\n*** Print cancelled ***\r\n\014"
+
+msgid "\r\nPRINT: Gerät "
+msgstr "\r\nPRINT: dev. "
+
+msgid " nicht vorhanden.\r\n"
+msgstr " not present.\r\n"
+
+msgid "Die Druckwarteschlange ist leer.\r\n"
+msgstr "The print queue is empty.\r\n"
+
+msgid " - Drucker angehalten\r\n"
+msgstr " - printer held\r\n"
+
+msgid " wird gerade gedruckt\r\n"
+msgstr " is being printed\r\n"
+
+msgid " ist in der Warteschlange\r\n"
+msgstr " is in queue\r\n"
+
+msgid ":\\DOS\\PRINT.EXE /WORK"
+msgstr ":\\DOS\\PRINT.EXE /WORK"
+
+msgid "Die Druckwarteschlange ist voll.\r\n"
+msgstr "The print queue is full.\r\n"
+
 msgid ": Datei nicht gefunden.\r\n"
 msgstr ": file not found.\r\n"
 
+msgid "Ungültiger Pfad.\r\n"
+msgstr "Invalid path.\r\n"
+
+msgid " ist nicht in der Warteschlange.\r\n"
+msgstr " is not in the print queue.\r\n"
+
+msgid ""
+"Druckt Textdateien im Hintergrund.\r\n"
+"\r\n"
+"PRINT [/D:Gerät] [/T] [/N:\"Titel\"] [[Laufwerk:][Pfad]Datei [/C] [/P] ...]\r\n"
+"PRINT /H:Gerät | /R:Gerät\r\n"
+"\r\n"
+"  /D:Gerät  PRN (Vorgabe), LPT1, LPT2, LPT3\r\n"
+"  /T        leert die Warteschlange\r\n"
+"  /C        entfernt Dateien aus der Warteschlange\r\n"
+"  /P        reiht Dateien ein (Vorgabe)\r\n"
+"  /N:\"Titel\" Name der folgenden Dateien (Druck-Manager)\r\n"
+"  /H:Gerät  hält ein Gerät an, /R:Gerät setzt es fort\r\n"
+"\r\n"
+"PRINT ohne Parameter zeigt die Warteschlange.\r\n"
+msgstr ""
+"Prints text files in the background.\r\n"
+"\r\n"
+"PRINT [/D:device] [/T] [/N:\"title\"] [[drive:][path]file [/C] [/P] ...]\r\n"
+"PRINT /H:device | /R:device\r\n"
+"\r\n"
+"  /D:device  PRN (default), LPT1, LPT2, LPT3\r\n"
+"  /T         empties the queue\r\n"
+"  /C         removes files from the queue\r\n"
+"  /P         adds files (default)\r\n"
+"  /N:\"title\" name of the following files (Print Manager)\r\n"
+"  /H:device  holds a device, /R:device resumes it\r\n"
+"\r\n"
+"PRINT without parameters shows the queue.\r\n"
+
+msgid "PRINT: /H:Gerät bzw. /R:Gerät\r\n"
+msgstr "PRINT: /H:device, /R:device\r\n"
+
+msgid "Alle Dateien wurden aus der Druckwarteschlange gelöscht.\r\n"
+msgstr "All files were deleted from the print queue.\r\n"
+
 msgid "Ungültiger Parameter - "
 msgstr "Invalid parameter - "
+
+msgid "PRINT: Hintergrunddruck kann nicht gestartet werden - drucke im Vordergrund.\r\n"
+msgstr "PRINT: background printing cannot be started - printing in the foreground.\r\n"

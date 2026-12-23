@@ -1,5 +1,57 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_play.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Audiogerät belegt"
+msgstr "Audio device busy"
+
+msgid "Format nicht möglich - "
+msgstr "Format not possible - "
+
+msgid " Bit, stereo"
+msgstr " bit, stereo"
+
+msgid " Bit, mono"
+msgstr " bit, mono"
+
+msgid "keine WAV-Datei - "
+msgstr "not a WAV file - "
+
+msgid "nur unkomprimiertes PCM - "
+msgstr "uncompressed PCM only - "
+
+msgid "gepackte VOC-Daten werden nicht unterstützt"
+msgstr "packed VOC data is not supported"
+
+msgid "VOC-Codec wird nicht unterstützt"
+msgstr "VOC codec is not supported"
+
+msgid ""
+"Spielt WAV, VOC, MIDI und IMF ab.\r\n"
+"\r\n"
+"PLAY [/Q] [/FM] [/R:700] Datei...\r\n"
+"\r\n"
+"  /Q      keine Anzeige            Esc bricht ab.\r\n"
+"  /FM     MIDI über die FM-Synthese statt den MPU-401\r\n"
+"  /R:700  IMF mit 700 Hz statt 560 Hz\r\n"
+"Lautstärke mit MIXER, Treiber: DEVICE=SB16.SYS\r\n"
+msgstr ""
+"Plays WAV, VOC, MIDI and IMF.\r\n"
+"\r\n"
+"PLAY [/Q] [/FM] [/R:700] file...\r\n"
+"\r\n"
+"  /Q      no display               Esc cancels.\r\n"
+"  /FM     MIDI on the FM synthesizer, not the MPU-401\r\n"
+"  /R:700  IMF at 700 Hz instead of 560 Hz\r\n"
+"Volume with MIXER, driver: DEVICE=SB16.SYS\r\n"
+
+msgid "keine Soundkarte (DEVICE=SB16.SYS in CONFIG.SYS)"
+msgstr "no sound card (DEVICE=SB16.SYS in CONFIG.SYS)"
+
 msgid "Datei nicht gefunden - "
 msgstr "File not found - "
+
+msgid "weder WAV, VOC, MIDI noch IMF - "
+msgstr "not WAV, VOC, MIDI or IMF - "
+
+msgid "Datei fehlt (PLAY /? zeigt die Hilfe)"
+msgstr "File missing (PLAY /? shows the help)"

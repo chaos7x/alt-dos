@@ -1,8 +1,117 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/uhpfs_tofat.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Kein freier Cluster mehr."
+msgstr "No free cluster left."
+
+msgid "Fnode nicht lesbar."
+msgstr "Fnode unreadable."
+
+msgid "Eine Datei ist zu stark zerstückelt (mehr als 480 Bereiche)."
+msgstr "A file is too fragmented (more than 480 extents)."
+
+msgid "Bereichsbaum einer Datei nicht lesbar."
+msgstr "Extent tree of a file unreadable."
+
+msgid "Datei größer als ihr belegter Platz."
+msgstr "File larger than its space."
+
+msgid "Lese-/Schreibfehler beim Kopieren - das Laufwerk ist unverändert HPFS."
+msgstr "Read/write error on copying - the drive is still HPFS, unchanged."
+
+msgid "Zu viele Einträge in einem Verzeichnis."
+msgstr "Too many entries in a directory."
+
+msgid "Schreibfehler - das Laufwerk ist unverändert HPFS."
+msgstr "Write error - the drive is unchanged HPFS."
+
+msgid "Stammverzeichnis zu groß für FAT16."
+msgstr "Root directory too large for FAT16."
+
+msgid "Verzeichnis läuft über."
+msgstr "Directory overflow."
+
+msgid "Zu viele Verzeichnisse auf einmal offen."
+msgstr "Too many directories open at once."
+
+msgid "Verzeichnis-Fnode nicht lesbar."
+msgstr "Directory fnode unreadable."
+
+msgid "Dnode beschädigt."
+msgstr "Dnode damaged."
+
 msgid "Ungültiges Laufwerk oder schreibgeschützt.\r\n"
 msgstr "Invalid drive or write-protected.\r\n"
+
+msgid "Das HPFS wird geprüft ...\r\n"
+msgstr "Checking the HPFS ...\r\n"
+
+msgid "Das HPFS hat Fehler - zuerst CHKDSK /F ausführen. Nichts geändert.\r\n"
+msgstr "The HPFS has errors - run CHKDSK /F first. Nothing changed.\r\n"
+
+msgid "Das Laufwerk ist für FAT16 zu groß - /FS:FAT32 nehmen.\r\n"
+msgstr "The drive is too large for FAT16 - use /FS:FAT32.\r\n"
+
+msgid "Das Laufwerk ist für FAT16 zu klein.\r\n"
+msgstr "The drive is too small for FAT16.\r\n"
+
+msgid "Das Laufwerk ist für FAT32 zu klein (unter 33 MB) - /FS:FAT16 nehmen.\r\n"
+msgstr "The drive is too small for FAT32 (below 33 MB) - use /FS:FAT16.\r\n"
+
+msgid "Das Laufwerk ist zu groß für die Umwandlung (FAT über 4 MB).\r\n"
+msgstr "The drive is too large to convert (FAT over 4 MB).\r\n"
+
+msgid "HPFS wird in FAT16 umgewandelt ...\r\n"
+msgstr "Converting HPFS to FAT16 ...\r\n"
+
+msgid "HPFS wird in FAT32 umgewandelt ...\r\n"
+msgstr "Converting HPFS to FAT32 ...\r\n"
+
+msgid "Das Stammverzeichnis hat zu viele Einträge für FAT16 - /FS:FAT32 nehmen."
+msgstr "The root directory has too many entries for FAT16 - use /FS:FAT32."
+
+msgid "Ein Verzeichnis ist zu groß für FAT."
+msgstr "A directory is too large for FAT."
+
+msgid ""
+" Dateien oder Verzeichnisse haben erweiterte Attribute, die FAT nicht\r\n"
+"kennt. Mit CONVERT ... /NOEA gehen sie verloren. Nichts geändert.\r\n"
+msgstr ""
+" Files or directories have extended attributes that FAT does\r\n"
+"not know. CONVERT ... /NOEA drops them. Nothing changed.\r\n"
+
+msgid "Zu wenig freier Platz: es fehlen "
+msgstr "Too little free space: missing "
+
+msgid " KB. Nichts geändert.\r\n"
+msgstr " KB. No change.\r\n"
+
+msgid "Schreibe FAT und Bootsektor ...\r\n"
+msgstr "Writing FAT and boot sector ...\r\n"
+
+msgid "Hinweis: Partitionstyp konnte nicht geändert werden.\r\n"
+msgstr "Note: partition type could not be changed.\r\n"
+
+msgid " Verzeichnisse umgewandelt, "
+msgstr " directories converted, "
+
+msgid " Cluster kopiert"
+msgstr " clust. copied"
+
+msgid " mit erweiterten Attributen (verloren)"
+msgstr " with extended attributes (lost)"
+
+msgid "Das Laufwerk ist jetzt FAT16.\r\n"
+msgstr "The drive is now FAT16.\r\n"
+
+msgid "Das Laufwerk ist jetzt FAT32.\r\n"
+msgstr "The drive is now FAT32.\r\n"
+
+msgid "Zu wenig Arbeitsspeicher für die Umwandlung. Nichts geändert.\r\n"
+msgstr "Not enough memory for the conversion. Nothing changed.\r\n"
+
+msgid "Lesefehler. Nichts geändert.\r\n"
+msgstr "Read error. No change.\r\n"
 
 msgid "Schreibfehler - das Laufwerk ist beschädigt.\r\n"
 msgstr "Write error - the drive is damaged.\r\n"

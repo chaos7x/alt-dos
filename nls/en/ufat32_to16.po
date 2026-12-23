@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ufat32_to16.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Umwandeln geht nur für FAT32-Partitionen auf Festplatten.\n"
+msgstr "Only FAT32 partitions on fixed disks can be converted.\n"
+
+msgid "Das Laufwerk ist für FAT16 zu groß (höchstens etwa 2 GB).\n"
+msgstr "The drive is too large for FAT16 (at most about 2 GB).\n"
+
+msgid "Lese das Verzeichnis ...\n"
+msgstr "Reading directory ...\n"
+
+msgid "Zu viele Dateien für die Umwandlung.\n"
+msgstr "Too many files for the conversion.\n"
+
+msgid ""
+"Das Stammverzeichnis hat mehr als 512 Einträge (lange Namen zählen\n"
+"mit) - erst Dateien in Unterverzeichnisse verschieben.\n"
+msgstr ""
+"The root directory has more than 512 entries (long names\n"
+"count) - first move files to subdirectories.\n"
+
+msgid ": FAT32 -> FAT16, Zuordnungseinheit "
+msgstr ": FAT32 -> FAT16, allocation unit "
+
+msgid " Dateien und Verzeichnisse, davon "
+msgstr " files and directories, of these "
+
+msgid " neu zu ordnen.\n"
+msgstr " to move.\n"
+
+msgid " Sektoren, m "
+msgstr " sectors, w "
+
+msgid ", freie Gruppen "
+msgstr ", free groups "
+
+msgid "Mit "
+msgstr "By "
+
+msgid "-KB-Zuordnungseinheiten passen die Daten nicht ("
+msgstr "KB allocation units the data does not fit ("
+
+msgid " MB nötig) - nichts geändert.\n"
+msgstr " MB needed) - no change.\n"
+
+msgid ""
+"Erst werden Dateien neu geordnet (unterbrechbar), dann wird umgeschrieben\n"
+"(dabei darf der Rechner nicht ausgeschaltet werden). Umwandeln (J/N)? "
+msgstr ""
+"First files are rearranged (can be interrupted), then the disk is\n"
+"rewritten (do not switch off the computer). Convert (Y/N)? "
+
+msgid ""
+"\n"
+"Lese-/Schreibfehler beim Ordnen - Laufwerk bleibt FAT32 (geprüft\n"
+"mit CHKDSK).\n"
+msgstr ""
+"\n"
+"Read/write error on rearranging - drive stays FAT32 (check\n"
+"with CHKDSK).\n"
+
+msgid " verlegt "
+msgstr " moved "
+
+msgid "Zu wenig freier Platz zum Ordnen ("
+msgstr "Too little space to rearrange ("
+
+msgid ""
+" Einträge) - Laufwerk bleibt FAT32.\n"
+"Platz schaffen oder DEFRAG, dann erneut.\n"
+msgstr ""
+" entries) - drive stays FAT32.\n"
+"Make room or run DEFRAG, then retry.\n"
+
+msgid ""
+"Hinweis: Partitionstyp konnte nicht geändert werden (AT-DOS liest das\n"
+"Laufwerk trotzdem, MS-DOS erst mit Typ 06h/0Eh).\n"
+msgstr ""
+"Note: partition type could not be changed (AT-DOS reads the\n"
+"drive anyway, MS-DOS only with type 06h/0Eh).\n"
+
+msgid "Umwandlung beendet: FAT16, "
+msgstr "Conversion done: FAT16, "
+
+msgid "Startcode für FAT16 geschrieben.\n"
+msgstr "Boot code for FAT16 written.\n"

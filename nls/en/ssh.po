@@ -1,5 +1,218 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/ssh.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "curve25519-sha256,curve25519-sha256@libssh.org,kex-strict-c-v00@openssh.com"
+msgstr "curve25519-sha256,curve25519-sha256@libssh.org,kex-strict-c-v00@openssh.com"
+
+msgid "ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256"
+msgstr "ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256"
+
+msgid "aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-ctr,aes256-ctr"
+msgstr "aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-ctr,aes256-ctr"
+
+msgid "hmac-sha2-256-etm@openssh.com,hmac-sha2-256"
+msgstr "hmac-sha2-256-etm@openssh.com,hmac-sha2-256"
+
+msgid "ssh: "
+msgstr "ssh: "
+
+msgid "Verbindung getrennt."
+msgstr "Connection closed."
+
+msgid "Paket zu gross oder kaputt."
+msgstr "Packet too big or damaged."
+
+msgid "Paket verfaelscht (GCM)."
+msgstr "Packet tampered (GCM)."
+
+msgid "Paket verfaelscht (MAC)."
+msgstr "Packet tampered (MAC)."
+
+msgid "Paket kaputt."
+msgstr "Bad packet."
+
+msgid "Keine Antwort vom Server."
+msgstr "No answer from server."
+
+msgid "ssh: Server trennt: "
+msgstr "ssh: server ends: "
+
+msgid "Unerwartete Nachricht im Schlüsseltausch."
+msgstr "Unexpected message in key exchange."
+
+msgid "Unerwartete Antwort des Servers."
+msgstr "Unexpected server answer."
+
+msgid "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+msgstr "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+msgid "ssh-ed25519"
+msgstr "ssh-ed25519"
+
+msgid "ecdsa-sha2-nistp256"
+msgstr "ecdsa-sha2-nistp256"
+
+msgid "ecdsa-sha2-nistp384"
+msgstr "ecdsa-sha2-nistp384"
+
+msgid "rsa-sha2-512"
+msgstr "rsa-sha2-512"
+
+msgid "rsa-sha2-256"
+msgstr "rsa-sha2-256"
+
+msgid "ssh-rsa"
+msgstr "ssh-rsa"
+
+msgid "\r\n@@@ WARNUNG: DER HOSTSCHLÜSSEL VON "
+msgstr "\r\n@@@ WARNING: THE HOST KEY OF "
+
+msgid ""
+" HAT SICH GEÄNDERT! @@@\r\n"
+"Jemand könnte die Verbindung abhören (Mann in der Mitte),\r\n"
+"oder der Schlüssel wurde neu erzeugt. Neu: "
+msgstr ""
+" HAS CHANGED! @@@\r\n"
+"Someone could be listening in (man in the middle),\r\n"
+"or the key was generated anew. New: "
+
+msgid "\r\nAlter Eintrag in "
+msgstr "\r\nOld entry in "
+
+msgid " - dort löschen, wenn die Änderung gewollt ist.\r\n"
+msgstr " - delete it there if the change is intended.\r\n"
+
+msgid "Der Rechner ist mit einem anderen Schlüsseltyp bekannt.\r\n"
+msgstr "The host is known with another key type.\r\n"
+
+msgid "Der Rechner ist noch nicht bekannt.\r\n"
+msgstr "The host is not known yet.\r\n"
+
+msgid "-Fingerabdruck: "
+msgstr "fingerprint: "
+
+msgid "\r\nVerbindung fortsetzen und Rechner merken (J/N)? "
+msgstr "\r\nContinue and remember the host (Y/N)? "
+
+msgid "(Liste der bekannten Rechner nicht schreibbar)\r\n"
+msgstr "(list of known hosts not writable)\r\n"
+
+msgid "none"
+msgstr "none"
+
+msgid "aes128-gcm"
+msgstr "aes128-gcm"
+
+msgid "aes256-gcm"
+msgstr "aes256-gcm"
+
+msgid "aes128-ctr"
+msgstr "aes128-ctr"
+
+msgid "aes256-ctr"
+msgstr "aes256-ctr"
+
+msgid "KEXINIT kaputt."
+msgstr "KEXINIT bad."
+
+msgid "kex-strict-s-v00@openssh.com"
+msgstr "kex-strict-s-v00@openssh.com"
+
+msgid "curve25519-sha256,curve25519-sha256@libssh.org"
+msgstr "curve25519-sha256,curve25519-sha256@libssh.org"
+
+msgid "Keine gemeinsamen Verfahren mit dem Server (nötig: curve25519, ed25519/ecdsa/rsa, aes-gcm/aes-ctr)."
+msgstr "No common algorithms with the server (needed: curve25519, ed25519/ecdsa/rsa, aes-gcm/aes-ctr)."
+
+msgid "Verfahren: curve25519-sha256, "
+msgstr "Methods: curve25519-sha256, "
+
+msgid " + hmac-sha2-256-etm"
+msgstr " + hmac-sha2-256-etm"
+
+msgid " + hmac-sha2-256"
+msgstr " + hmac-sha2-256"
+
+msgid ", kex-strict\r\n"
+msgstr ", kex-strict\r\n"
+
+msgid "Antwort des Schlüsseltauschs kaputt."
+msgstr "Bad answer in key exchange."
+
+msgid "Ungültiger Schlüssel des Servers."
+msgstr "Invalid server key."
+
+msgid "Signatur des Hostschlüssels ungültig!"
+msgstr "Host key signature invalid!"
+
+msgid "Rechner nicht gefunden."
+msgstr "Host not found."
+
+msgid "Verbinde mit "
+msgstr "Connecting "
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Kein Socket frei."
+msgstr "No socket free."
+
+msgid "Keine Antwort (Zeitüberschreitung)."
+msgstr "No answer (timeout)."
+
+msgid "Verbindung abgelehnt."
+msgstr "Connection refused."
+
+msgid "Verbinden fehlgeschlagen."
+msgstr "Connect failed."
+
+msgid "Keine SSH-Kennung vom Server."
+msgstr "No SSH ident from server."
+
+msgid "Server spricht kein SSH-2."
+msgstr "Server has no SSH-2."
+
+msgid "Server: "
+msgstr "Server: "
+
+msgid "Schlüsseltausch nicht begonnen."
+msgstr "Key exchange not begun."
+
+msgid "ssh-connection"
+msgstr "ssh-connection"
+
+msgid "ssh-userauth"
+msgstr "ssh-userauth"
+
+msgid "password"
+msgstr "password"
+
+msgid "Kennwort für "
+msgstr "Password for "
+
+msgid "keyboard-interactive"
+msgstr "keyboard-interactive"
+
+msgid "Der Server erlaubt weder Kennwort noch keyboard-interactive."
+msgstr "The server allows neither password nor keyboard-interactive."
+
 msgid "Zugriff verweigert.\r\n"
 msgstr "Access denied.\r\n"
+
+msgid "Anmeldung fehlgeschlagen."
+msgstr "Login failed."
+
+msgid "session"
+msgstr "session"
+
+msgid "Sitzung abgelehnt."
+msgstr "Session refused."
+
+msgid "exit-status"
+msgstr "exit-status"
+
+msgid "exit-signal"
+msgstr "exit-signal"
+
+msgid "Ende"
+msgstr "End"

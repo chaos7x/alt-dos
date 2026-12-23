@@ -1,8 +1,71 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_regedit.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+msgstr "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+
+msgid "DisableRegistryTools"
+msgstr "DisableRegistryTools"
+
+msgid "Die Bearbeitung der Registrierung wurde vom Administrator deaktiviert."
+msgstr "Registry editing has been disabled by the administrator."
+
 msgid "Gelöscht: "
 msgstr "Deleted: "
 
+msgid "Ja\000"
+msgstr "Yes"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "Nicht gefunden."
+msgstr "Not found."
+
 msgid "Zugriff verweigert."
 msgstr "Access denied."
+
+msgid "Zu wenig Speicher."
+msgstr "Not enough RAM."
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid "(Standard)"
+msgstr "(default)"
+
+msgid "Hilfe"
+msgstr "Help"
+
+msgid "Ändern"
+msgstr "Chang"
+
+msgid "Ende"
+msgstr "End"
+
+msgid "Die Datei gibt es schon. Überschreiben?"
+msgstr "The file already exists. Overwrite it?"
+
+msgid "Name:"
+msgstr "Name:"
+
+msgid "Löschen"
+msgstr "Delete"
+
+msgid "Tasten"
+msgstr "Keys"
+
+msgid "Vollbild nicht verfügbar.\r\n"
+msgstr "Full screen not available\r\n"
+
+msgid "Bildschirmpuffer nicht verfügbar.\r\n"
+msgstr "Screen buffer not available.\r\n"
+
+msgid "Die Bearbeitung der Registrierung wurde vom Administrator deaktiviert.\r\n"
+msgstr "Registry editing has been disabled by the administrator.\r\n"

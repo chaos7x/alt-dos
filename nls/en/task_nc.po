@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_nc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Warte auf Verbindungen (-k, Strg+C beendet) ...\r\n"
+msgstr "Waiting for connections (-k, Ctrl+C ends) ...\r\n"
+
+msgid "SELECT fehlgeschlagen."
+msgstr "SELECT failed."
+
+msgid "[Verbunden mit "
+msgstr "[Connected to "
+
+msgid "[Abgewiesen (voll): "
+msgstr "[Refused (full): "
+
+msgid "[Getrennt: "
+msgstr "[Closed: "
+
+msgid "Verbindung abgebrochen."
+msgstr "Connection aborted."
+
+msgid "\r\n[Verbindung von der Gegenseite geschlossen]\r\n"
+msgstr "\r\n[Connection closed by the other side]\r\n"
+
+msgid "NC [-u] [-4|-6] Rechner Port [Text]  |  NC [-u] -l [-k] Port  [-w s]"
+msgstr "NC [-u] [-4|-6] host port [text]  |  NC [-u] -l [-k] port  [-w s]"
+
+msgid "Port fehlt."
+msgstr "No port."
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Kein Socket frei."
+msgstr "No socket free."
+
+msgid "Port belegt."
+msgstr "Port in use"
+
+msgid "Rechner nicht gefunden."
+msgstr "Host not found."
+
+msgid "Lauschen nicht möglich."
+msgstr "Cannot listen."
+
+msgid "Warte auf eine Verbindung ...\r\n"
+msgstr "Waiting for a connection ...\r\n"
+
+msgid "Keine Verbindung."
+msgstr "No connection."
+
+msgid "Keine Antwort (Zeitüberschreitung)."
+msgstr "No answer (timeout)."
+
+msgid "Verbindung abgelehnt."
+msgstr "Connection refused."
+
+msgid "Von der Firewall gesperrt (FIREWALL)."
+msgstr "Blocked by the firewall (FIREWALL)."
+
+msgid "Verbinden fehlgeschlagen."
+msgstr "Connect failed."
+
+msgid "Warte auf Datagramme (Strg+C beendet) ...\r\n"
+msgstr "Waiting for datagrams (Ctrl+C ends) ...\r\n"
+
+msgid "Senden fehlgeschlagen."
+msgstr "Sending failed."
+
+msgid "Keine Antwort.\r\n"
+msgstr "No answer.\r\n"

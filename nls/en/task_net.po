@@ -1,11 +1,486 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_net.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ""
+"NET USE [X: [\\\\Rechner\\Freigabe [Kennwort|*] [/USER:[Domäne\\]Name]] | X: /DELETE]\r\n"
+"        [/PERSISTENT:YES|NO] [/NOSIGN]\r\n"
+"NET USE /RESTORE   gemerkte Verbindungen herstellen\r\n"
+msgstr ""
+"NET USE [X: [\\\\computer\\share [password|*] [/USER:[domain\\]name]] | X: /DELETE]\r\n"
+"        [/PERSISTENT:YES|NO] [/NOSIGN]\r\n"
+"NET USE /RESTORE   reconnect remembered connections\r\n"
+
+msgid "Kennwort für "
+msgstr "Password for "
+
+msgid "Neue Verbindungen werden gespeichert.\r\n\r\n"
+msgstr "New connections will be remembered.\r\n\r\n"
+
+msgid "Neue Verbindungen werden nicht gespeichert.\r\n\r\n"
+msgstr "New connections will not be remembered.\r\n\r\n"
+
+msgid ""
+"Status         Lokal    Remote\r\n"
+"------------------------------------------------------\r\n"
+msgstr ""
+"Status         Local    Remote\r\n"
+"------------------------------------------------------\r\n"
+
+msgid "Getrennt       "
+msgstr "Lost       "
+
+msgid "Keine Netzlaufwerke verbunden.\r\n"
+msgstr "No network drives connected.\r\n"
+
+msgid "Der Drucker ist schon umgeleitet."
+msgstr "The printer is already redirected"
+
+msgid "Das Laufwerk ist schon verbunden."
+msgstr "The drive is connected already."
+
+msgid "Kann die Datei für das Kennwort nicht anlegen (%TEMP%)."
+msgstr "Cannot create the file for the password (%TEMP%)."
+
+msgid " --serve "
+msgstr " --serve "
+
+msgid "SMBCLI.EXE nicht gefunden (\\DOS, PATH)."
+msgstr "SMBCLI.EXE not found (\\DOS, PATH)."
+
+msgid "Drucker "
+msgstr "Printer "
+
 msgid "Laufwerk "
 msgstr "Drive "
+
+msgid " ist mit "
+msgstr " is now "
+
+msgid " verbunden.\r\n"
+msgstr " connected.\r\n"
+
+msgid "Keine Antwort vom Server (Frist)."
+msgstr "No answer from server (timeout)."
+
+msgid "Ungültiges Laufwerk (C: bis Z:, LPT1 bis LPT3)."
+msgstr "Invalid drive (C: to Z:, LPT1 to LPT3)."
+
+msgid "Neue Verbindungen werden gespeichert.\r\n"
+msgstr "New connections will be remembered.\r\n"
+
+msgid "Neue Verbindungen werden nicht gespeichert.\r\n"
+msgstr "New connections will not be remembered.\r\n"
+
+msgid "Laufwerk wird noch benutzt (offene Dateien oder aktuelles Verzeichnis)."
+msgstr "Drive is still in use (open files or current directory)."
+
+msgid "Das Laufwerk ist kein Netzlaufwerk."
+msgstr "The drive is not a network drive."
+
+msgid "Gespeicherte Verbindung entfernt.\r\n"
+msgstr "Remembered connection removed.\r\n"
+
+msgid "Netzdrucker getrennt.\r\n"
+msgstr "Printer disconnected.\r\n"
+
+msgid "Netzlaufwerk getrennt.\r\n"
+msgstr "Drive disconnected.\r\n"
+
+msgid "Der Befehl wurde erfolgreich ausgeführt.\r\n"
+msgstr "The command completed successfully.\r\n"
+
+msgid " nicht gefunden (\\DOS, PATH)."
+msgstr " not found (\\DOS, PATH)."
+
+msgid ""
+"Die Syntax dieses Befehls lautet:\r\n"
+"\r\n"
+"NET\r\n"
+"    [ ACCOUNTS | CONFIG | GROUP | HELP | HELPMSG | STATISTICS |\r\n"
+"      TIME | USE | USER | VIEW ]\r\n"
+msgstr ""
+"The syntax of this command is:\r\n"
+"\r\n"
+"NET\r\n"
+"    [ ACCOUNTS | CONFIG | GROUP | HELP | HELPMSG | STATISTICS |\r\n"
+"      TIME | USE | USER | VIEW ]\r\n"
+
+msgid ""
+"NET ACCOUNTS /DOMAIN\r\n"
+"\r\n"
+"Zeigt die Kennwort- und Sperrregeln der Domäne (LDAP, braucht\r\n"
+"ein Kerberos-Ticket von LOGON oder KINIT).\r\n"
+msgstr ""
+"NET ACCOUNTS /DOMAIN\r\n"
+"\r\n"
+"Shows the password and lockout rules of the domain (LDAP, needs\r\n"
+"a Kerberos ticket from LOGON or KINIT).\r\n"
+
+msgid ""
+"NET CONFIG [WORKSTATION]\r\n"
+"\r\n"
+"Zeigt Rechnername, Benutzer, Domäne, Netzkarten und die Version.\r\n"
+"AT-DOS hat keinen Serverdienst.\r\n"
+msgstr ""
+"NET CONFIG [WORKSTATION]\r\n"
+"\r\n"
+"Shows computer name, user, domain, network cards and version.\r\n"
+"AT-DOS has no server service.\r\n"
+
+msgid ""
+"NET GROUP [Gruppe] /DOMAIN\r\n"
+"\r\n"
+"Listet die Gruppen der Domäne bzw. die Mitglieder einer Gruppe (LDAP).\r\n"
+msgstr ""
+"NET GROUP [group] /DOMAIN\r\n"
+"\r\n"
+"Lists the groups of the domain or the members of a group (LDAP).\r\n"
+
+msgid ""
+"NET HELP [Befehl]\r\n"
+"NET Befehl /?\r\n"
+"\r\n"
+"Zeigt die Hilfe zu einem NET-Befehl.\r\n"
+msgstr ""
+"NET HELP [command]\r\n"
+"NET command /?\r\n"
+"\r\n"
+"Shows help for a NET command.\r\n"
+
+msgid ""
+"NET HELPMSG Nummer\r\n"
+"\r\n"
+"Erklärt eine Windows- bzw. LAN-Manager-Fehlernummer (z. B. 53, 86, 2250).\r\n"
+msgstr ""
+"NET HELPMSG number\r\n"
+"\r\n"
+"Explains a Windows or LAN Manager error number (e.g. 53, 86, 2250).\r\n"
+
+msgid ""
+"NET STATISTICS [WORKSTATION]\r\n"
+"\r\n"
+"Zeigt die Zähler der Netzkarten und die verbundenen Netzlaufwerke.\r\n"
+msgstr ""
+"NET STATISTICS [WORKSTATION]\r\n"
+"\r\n"
+"Shows the counters of the network cards and connected drives.\r\n"
+
+msgid ""
+"NET TIME [\\\\Rechner | /DOMAIN[:Name]] [/SET [/Y]]\r\n"
+"\r\n"
+"Zeigt die Uhrzeit eines SMB-Servers (ohne Anmeldung) und stellt mit\r\n"
+"/SET die eigene Uhr danach. Ohne Rechner: der Anmeldeserver (LOGON).\r\n"
+"Zeitzone aus TZ wie bei SNTP.\r\n"
+msgstr ""
+"NET TIME [\\\\computer | /DOMAIN[:name]] [/SET [/Y]]\r\n"
+"\r\n"
+"Shows the time of an SMB server (without logon) and with /SET\r\n"
+"sets the own clock to it. Without computer: logon server (LOGON).\r\n"
+"Time zone from TZ as with SNTP.\r\n"
+
+msgid ""
+"NET USE [X: [\\\\Rechner\\Freigabe [Kennwort|*] [/USER:[Domäne\\]Name]] | X: /DELETE]\r\n"
+"        [/PERSISTENT:YES|NO] [/NOSIGN]\r\n"
+"NET USE /RESTORE\r\n"
+"\r\n"
+"Verbindet Netzlaufwerke (SMB 2/3) und zeigt sie an. /NOSIGN: nur SMB 2.x,\r\n"
+"signiert nur, wenn der Server es verlangt (schneller auf dem 286).\r\n"
+"Statt X: auch LPT1 bis LPT3: Drucker auf eine Druckfreigabe umleiten\r\n"
+"(Auftrag endet beim Schließen, bei DOS-Programmen nach 15 s Ruhe).\r\n"
+msgstr ""
+"NET USE [X: [\\\\computer\\share [password|*] [/USER:[domain\\]name]] | X: /DELETE]\r\n"
+"        [/PERSISTENT:YES|NO] [/NOSIGN]\r\n"
+"NET USE /RESTORE\r\n"
+"\r\n"
+"Connects network drives (SMB 2/3) and shows them. /NOSIGN: only SMB 2.x,\r\n"
+"signed only if the server requires it (faster on the 286).\r\n"
+"Instead of X: also LPT1 to LPT3: redirect printer to a printer share\r\n"
+"(job ends on close, with DOS programs after 15 s idle).\r\n"
+
+msgid ""
+"NET USER [Name] /DOMAIN\r\n"
+"\r\n"
+"Listet die Benutzer der Domäne bzw. zeigt ein Konto (LDAP).\r\n"
+"AT-DOS hat keine lokalen Konten.\r\n"
+msgstr ""
+"NET USER [name] /DOMAIN\r\n"
+"\r\n"
+"Lists the users of the domain or shows an account (LDAP).\r\n"
+"AT-DOS has no local accounts.\r\n"
+
+msgid ""
+"NET VIEW \\\\Rechner [/ALL] [/USER:[Domäne\\]Name]\r\n"
+"\r\n"
+"Listet die Freigaben eines Servers (mit /ALL auch die versteckten).\r\n"
+"Angemeldet wird mit Kerberos (LOGON/KINIT), mit /USER: per Kennwort,\r\n"
+"sonst als Gast.\r\n"
+msgstr ""
+"NET VIEW \\\\computer [/ALL] [/USER:[domain\\]name]\r\n"
+"\r\n"
+"Lists the shares of a server (with /ALL also the hidden ones).\r\n"
+"Logon is by Kerberos (LOGON/KINIT), with /USER: by password,\r\n"
+"else as guest.\r\n"
+
+msgid "Die Syntax dieses Befehls lautet:\r\n\r\n"
+msgstr "The syntax of this command is:\r\n\r\n"
+
+msgid ""
+"NET-Befehle unter AT-DOS (NET HELP Befehl zeigt Einzelheiten):\r\n"
+"\r\n"
+"  NET ACCOUNTS /DOMAIN   Kennwortregeln der Domäne\r\n"
+"  NET CONFIG             Einstellungen der Arbeitsstation\r\n"
+"  NET GROUP /DOMAIN      Gruppen der Domäne\r\n"
+"  NET HELPMSG Nummer     Fehlernummer erklären\r\n"
+"  NET STATISTICS         Zähler der Netzkarten\r\n"
+"  NET TIME               Uhrzeit eines Servers, Uhr stellen\r\n"
+"  NET USE                Netzlaufwerke\r\n"
+"  NET USER /DOMAIN       Benutzer der Domäne\r\n"
+"  NET VIEW \\\\Rechner     Freigaben eines Servers\r\n"
+msgstr ""
+"NET commands in AT-DOS (NET HELP command shows details):\r\n"
+"\r\n"
+"  NET ACCOUNTS /DOMAIN   password rules of the domain\r\n"
+"  NET CONFIG             settings of the workstation\r\n"
+"  NET GROUP /DOMAIN      groups of the domain\r\n"
+"  NET HELPMSG number     explain error number\r\n"
+"  NET STATISTICS         counters of the network cards\r\n"
+"  NET TIME               time of a server, set clock\r\n"
+"  NET USE                network drives\r\n"
+"  NET USER /DOMAIN       users of the domain\r\n"
+"  NET VIEW \\\\computer    shares of a server\r\n"
+
+msgid "Das System kann die angegebene Datei nicht finden."
+msgstr "The system cannot find the file specified."
+
+msgid "Das System kann den angegebenen Pfad nicht finden."
+msgstr "The system cannot find the path specified."
 
 msgid "Zugriff verweigert."
 msgstr "Access denied."
 
+msgid "Die Datei wird von einem anderen Prozess verwendet."
+msgstr "The file is being used by another process."
+
+msgid "Der Remotecomputer ist nicht verfügbar."
+msgstr "The remote computer is not available."
+
+msgid "Der Netzwerkpfad wurde nicht gefunden."
+msgstr "The network path was not found."
+
+msgid "Unerwarteter Netzwerkfehler."
+msgstr "Unexpected network error."
+
+msgid "Der angegebene Netzwerkname ist nicht mehr verfügbar."
+msgstr "The specified network name is no longer available."
+
+msgid "Der Netzwerkzugriff wurde verweigert."
+msgstr "Network access is denied."
+
+msgid "Der Netzwerkname wurde nicht gefunden."
+msgstr "The network name cannot be found."
+
+msgid "Der lokale Gerätename wird bereits verwendet."
+msgstr "The local device name is already in use."
+
+msgid "Das angegebene Netzwerkkennwort ist falsch."
+msgstr "The network password is not correct."
+
+msgid "Mehrere Verbindungen zu einem Server mit verschiedenen Benutzernamen sind nicht zulässig."
+msgstr "Multiple connections to a server with different user names are not allowed."
+
+msgid "Es ist kein Anmeldeserver verfügbar."
+msgstr "No logon server is available."
+
+msgid "Der Benutzername oder das Kennwort ist falsch."
+msgstr "The user name or password is incorrect."
+
+msgid "Kontoeinschränkungen verhindern die Anmeldung."
+msgstr "Account restrictions prevent the logon."
+
+msgid "Das Kennwort ist abgelaufen."
+msgstr "The password has expired."
+
+msgid "Das Konto ist deaktiviert."
+msgstr "The account is disabled."
+
+msgid "Das Konto ist gesperrt."
+msgstr "The account is locked."
+
+msgid "Der Arbeitsstationsdienst ist nicht gestartet."
+msgstr "The Workstation service is not started."
+
+msgid "Der Benutzername wurde nicht gefunden."
+msgstr "The user name was not found."
+
+msgid "Der Gruppenname wurde nicht gefunden."
+msgstr "The group name was not found."
+
+msgid "Die Netzwerkverbindung wurde nicht gefunden."
+msgstr "The network connection was not found."
+
+msgid "Die Freigabe ist nicht vorhanden."
+msgstr "The share does not exist."
+
+msgid "Das Gerät wird von einem aktiven Prozess verwendet und kann nicht getrennt werden."
+msgstr "The device is in use by an active process and cannot be disconnected."
+
+msgid " ist keine Meldungsnummer, die AT-DOS kennt."
+msgstr " is not a message number AT-DOS knows."
+
+msgid ""
+"Folgende Dienste werden ausgeführt und können geändert werden:\r\n"
+"\r\n"
+"   Arbeitsstation\r\n"
+"\r\n"
+msgstr ""
+"The following running services can be controlled:\r\n"
+"\r\n"
+"   Workstation\r\n"
+"\r\n"
+
+msgid "Der Serverdienst ist unter AT-DOS nicht vorhanden."
+msgstr "The Server service does not exist in AT-DOS."
+
+msgid "Computername"
+msgstr "Computer"
+
+msgid "Vollständiger Computername"
+msgstr "Full computer name"
+
+msgid "(nicht angemeldet)"
+msgstr "(not logged on)"
+
+msgid "Benutzername"
+msgstr "User name"
+
+msgid "\r\nArbeitsstation ist aktiv auf\r\n"
+msgstr "\r\nWorkstation active on\r\n"
+
+msgid "        (keine Netzkarte)\r\n"
+msgstr "        (no network card)\r\n"
+
+msgid "Softwareversion"
+msgstr "Version"
+
+msgid "Arbeitsstationsdomäne"
+msgstr "Workstation domain"
+
+msgid "DNS-Name der Arbeitsstationsdomäne"
+msgstr "DNS name of workstation domain"
+
+msgid "(keine - DOMJOIN nicht ausgeführt)"
+msgstr "(none - DOMJOIN has not been run)"
+
+msgid "Anmeldedomäne"
+msgstr "Logon domain"
+
+msgid "Anmeldeserver"
+msgstr "Logon server"
+
+msgid ""
+"Statistik ist für die folgenden ausgeführten Dienste verfügbar:\r\n"
+"\r\n"
+"   Arbeitsstation\r\n"
+"\r\n"
+msgstr ""
+"Statistics are available for the following running services:\r\n"
+"\r\n"
+"   Workstation\r\n"
+"\r\n"
+
+msgid "Statistik für Arbeitsstation \\\\"
+msgstr "Statistics for workstation \\\\"
+
+msgid "\r\n\r\n\r\nStatistik seit "
+msgstr "\r\n\r\n\r\nStatistics "
+
+msgid "  Netzkarte "
+msgstr "  Net card "
+
+msgid "  Empfangene Rahmen"
+msgstr "  Frames received"
+
+msgid "  Gesendete Rahmen"
+msgstr "  Frames sent"
+
+msgid "  Empfangsfehler"
+msgstr "  Receive errors"
+
+msgid "  Sendefehler"
+msgstr "  Send errors"
+
+msgid "  Verworfene Rahmen"
+msgstr "  Frames dropped"
+
+msgid "  (keine Netzkarte)\r\n\r\n"
+msgstr "  (no network card)\r\n\r\n"
+
+msgid "Verbundene Netzlaufwerke"
+msgstr "Connected net drives"
+
+msgid "Der Rechner wurde nicht gefunden."
+msgstr "The computer was not found."
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Der Rechner antwortet nicht (Port 445)."
+msgstr "The computer does not reply (port 445)"
+
+msgid "Keine Antwort vom Server."
+msgstr "No answer from server."
+
+msgid "Keine gültige SMB-Antwort."
+msgstr "No valid SMB answer."
+
+msgid "Der Server nennt keine Uhrzeit."
+msgstr "The server gives no time."
+
+msgid "Unsinnige Uhrzeit vom Server."
+msgstr "Bad time from the server."
+
+msgid "/J"
+msgstr "/J"
+
+msgid "Es wurde kein Zeitserver gefunden (keine Domäne)."
+msgstr "No time server was found (no domain)."
+
+msgid "Es wurde kein Zeitserver gefunden (NET TIME \\\\Rechner angeben)."
+msgstr "No time server was found (use NET TIME \\\\computer)."
+
+msgid "Aktuelle Zeit auf "
+msgstr "Current time at "
+
 msgid " ist "
 msgstr " is "
+
+msgid "Die aktuelle lokale Uhrzeit ist "
+msgstr "The current local time is "
+
+msgid ". Möchten Sie die lokale\r\nComputerzeit mit der von "
+msgstr ". Do you want to set the\r\nlocal time to that of "
+
+msgid " abgleichen? (J/N) [J]: "
+msgstr " ? (Y/N) [Y]: "
+
+msgid "Die Uhr läßt sich nicht stellen."
+msgstr "The clock cannot be set."
+
+msgid "Domänenlisten gibt es unter AT-DOS nicht (kein Suchdienst)."
+msgstr "There are no domain lists in AT-DOS (no browse service)."
+
+msgid ""
+"Eine Liste der Rechner im Netz gibt es unter AT-DOS nicht (kein\r\n"
+"Suchdienst) - NET VIEW \\\\Rechner angeben."
+msgstr ""
+"There is no list of computers in the network in AT-DOS (no\r\n"
+"browse service) - use NET VIEW \\\\computer."
+
+msgid " --view"
+msgstr " --view"
+
+msgid "Dieser Befehl betrifft Serverdienste - die hat AT-DOS nicht."
+msgstr "This command is about server services - AT-DOS has none."
+
+msgid "AT-DOS hat keine lokalen Gruppen (NET GROUP /DOMAIN zeigt die der Domäne)."
+msgstr "AT-DOS has no local groups (NET GROUP /DOMAIN shows domain groups)."

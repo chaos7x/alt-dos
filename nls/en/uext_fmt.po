@@ -1,14 +1,73 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/uext_fmt.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "ext2/ext3 gibt es nur für Platten-Partitionen und Wechselplatten.\n"
+msgstr "ext2/ext3 is only for disk partitions and removable disks.\n"
+
+msgid "Das Laufwerk ist für ext2 zu klein (mindestens 1 MB).\n"
+msgstr "The drive is too small for ext2 (at least 1 MB).\n"
+
+msgid "Das Laufwerk ist für ext2 zu groß (höchstens 128 GB).\n"
+msgstr "The drive is too large for ext2 (at most 128 GB).\n"
+
+msgid "Das Laufwerk ist für ext2 zu klein.\n"
+msgstr "The drive is too small for ext2.\n"
+
+msgid "Das Laufwerk ist für ein Journal zu klein (ext2 nehmen).\n"
+msgstr "The drive is too small for a journal (use ext2).\n"
+
 msgid "Zu wenig Arbeitsspeicher.\n"
 msgstr "Not enough memory.\n"
 
 msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?).\n"
 msgstr "The drive cannot be locked (files open?).\n"
 
+msgid "Datenträgerbezeichnung (16 Zeichen, EINGABETASTE für keine)? "
+msgstr "Volume label (16 characters, ENTER for none)? "
+
 msgid " Prozent geprüft"
 msgstr " percent checked"
+
+msgid ""
+"\n"
+"Fehlerhafte Sektoren - ext2 mit Schadliste legt nur Linux an (mke2fs -c).\n"
+msgstr "\nBad sectors - ext2 with a bad list needs Linux (mke2fs -c).\n"
+
+msgid "\r100 Prozent geprüft\n"
+msgstr "\r100 percent checked\n"
+
+msgid "Lege ext3 an...\n"
+msgstr "Creating ext3\n"
+
+msgid "Lege ext2 an...\n"
+msgstr "Creating ext2\n"
+
+msgid "lost+found"
+msgstr "lost+found"
+
+msgid "Hinweis: Partitionstyp konnte nicht auf 83h gesetzt werden.\n"
+msgstr "Note: partition type could not be set to 83h.\n"
+
+msgid "Formatieren beendet ("
+msgstr "Format complete ("
+
+msgid "ext3, "
+msgstr "ext3, "
+
+msgid "ext2, "
+msgstr "ext2, "
+
+msgid " MB, Blöcke zu "
+msgstr " MB, blocks of "
+
+msgid " Byte, "
+msgstr " b., "
+
+msgid " Inodes).\n"
+msgstr " Inodes).\n"
+
+msgid "Kein Platz für die Verwaltungsdaten.\n"
+msgstr "No space for the system data.\n"
 
 msgid "Schreibfehler.\n"
 msgstr "Write error.\n"

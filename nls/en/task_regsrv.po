@@ -1,5 +1,166 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_regsrv.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Classes"
+msgstr "Classes"
+
+msgid "CurrentControlSet\\Hardware Profiles\\Current"
+msgstr "CurrentControlSet\\Hardware Profiles\\Current"
+
+msgid "ControlSet001\\Control\\ComputerName\\ComputerName"
+msgstr "ControlSet001\\Control\\ComputerName\\ComputerName"
+
+msgid "ControlSet001\\Services"
+msgstr "ControlSet001\\Services"
+
+msgid "ControlSet001\\Hardware Profiles\\Current"
+msgstr "ControlSet001\\Hardware Profiles\\Current"
+
+msgid "Select"
+msgstr "Select"
+
+msgid "CurrentControlSet"
+msgstr "CurrentControlSet"
+
+msgid "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001"
+msgstr "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001"
+
+msgid "Microsoft\\Windows NT\\CurrentVersion"
+msgstr "Microsoft\\Windows NT\\CurrentVersion"
+
+msgid "Microsoft\\Windows\\CurrentVersion"
+msgstr "Microsoft\\Windows\\CurrentVersion"
+
+msgid "Control Panel"
+msgstr "Control Panel"
+
+msgid "Software"
+msgstr "Software"
+
+msgid "Network"
+msgstr "Network"
+
+msgid "DESCRIPTION\\System"
+msgstr "DESCRIPTION\\System"
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "str(2):\""
+msgstr "str(2):\""
+
+msgid "str(7):\""
+msgstr "str(7):\""
+
+msgid "dword:"
+msgstr "dword:"
+
+msgid "hex:"
+msgstr "hex:"
+
+msgid "hex("
+msgstr "hex("
+
+msgid "\r\n#time="
+msgstr "\r\n#time="
+
+msgid "#class=\""
+msgstr "#class=\""
+
+msgid "#link\r\n"
+msgstr "#link\r\n"
+
+msgid "\\\\Machine\\\\System"
+msgstr "\\\\Machine\\\\System"
+
+msgid "\\\\Machine\\\\Software"
+msgstr "\\\\Machine\\\\Software"
+
+msgid "\\\\User\\\\.Default"
+msgstr "\\\\User\\\\.Default"
+
+msgid "WINE REGISTRY Version 2\r\n;; All keys relative to "
+msgstr "WINE REGISTRY Version 2\r\n;; All keys relative to "
+
+msgid "\r\n#arch=win32\r\n\r\n"
+msgstr "\r\n#arch=win32\r\n\r\n"
+
+msgid ";; Ende\r\n"
+msgstr ";; Ende\r\n"
+
 msgid "ComputerName"
 msgstr "ComputerName"
+
+msgid "ControlSet001\\Services\\ATFW\\Parameters"
+msgstr "ControlSet001\\Services\\ATFW\\Parameters"
+
+msgid "Rules"
+msgstr "Rules"
+
+msgid "Software\\Microsoft\\Windows NT\\CurrentVersion\\Network\\Persistent Connections"
+msgstr "Software\\Microsoft\\Windows NT\\CurrentVersion\\Network\\Persistent Connections"
+
+msgid "SaveConnections"
+msgstr "SaveConnections"
+
+msgid "RemotePath"
+msgstr "RemotePath"
+
+msgid "UserName"
+msgstr "UserName"
+
+msgid "NoSign"
+msgstr "NoSign"
+
+msgid "yes"
+msgstr "yes"
+
+msgid "ProviderName"
+msgstr "ProviderName"
+
+msgid "Microsoft Windows Network"
+msgstr "Microsoft Windows Network"
+
+msgid "ConnectionType"
+msgstr "ConnectionType"
+
+msgid "str("
+msgstr "str("
+
+msgid "hex"
+msgstr "hex"
+
+msgid "WINE REGISTRY"
+msgstr "WINE REGISTRY"
+
+msgid "#link"
+msgstr "#link"
+
+msgid "hex(2):"
+msgstr "hex(2):"
+
+msgid "hex(7):"
+msgstr "hex(7):"
+
+msgid ""
+"REGSRV - Registrierungsdatenbank als Dienst (startet bei Bedarf)\r\n"
+"  REGSRV        Dienst starten\r\n"
+"  REGSRV /STOP  laufenden Dienst sichern lassen und beenden\r\n"
+"Ablage: \\DOS\\SYSTEM\\CONFIG\\SYSTEM.REG, SOFTWARE.REG, DEFAULT.REG\r\n"
+msgstr ""
+"REGSRV - registry database as a service (starts on demand)\r\n"
+"  REGSRV        start the service\r\n"
+"  REGSRV /STOP  let the running service save and end\r\n"
+"Files:  \\DOS\\SYSTEM\\CONFIG\\SYSTEM.REG, SOFTWARE.REG, DEFAULT.REG\r\n"
+
+msgid "REGSRV: Dienst laeuft nicht.\r\n"
+msgstr "REGSRV: service not running.\r\n"
+
+msgid "REGSRV: Dienst beendet.\r\n"
+msgstr "REGSRV: service ended.\r\n"
+
+msgid "REGSRV: \\PIPE\\REGISTRY nicht anlegbar (Dienst laeuft schon?)\r\n"
+msgstr "REGSRV: cannot create \\PIPE\\REGISTRY (service running?)\r\n"
+
+msgid "REGSRV: zu wenig Speicher\r\n"
+msgstr "REGSRV: out of memory\r\n"

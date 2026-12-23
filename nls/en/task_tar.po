@@ -1,5 +1,144 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_tar.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "././@LongLink"
+msgstr "././@LongLink"
+
+msgid "ustar  "
+msgstr "ustar  "
+
+msgid "ustar"
+msgstr "ustar"
+
+msgid "tar: "
+msgstr "tar: "
+
+msgid ": ist das Archiv selbst -- übergangen\r\n"
+msgstr ": is the archive itself -- skipped\r\n"
+
+msgid ": kann nicht gelesen werden\r\n"
+msgstr ": cannot be read\r\n"
+
+msgid ": Lesefehler, mit Nullen aufgefüllt\r\n"
+msgstr ": read error, padded with zeros\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid "tar: Archiv nicht auf den Bildschirm (-f Datei)\r\n"
+msgstr "tar: archive not to the screen (-f file)\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "tar: nicht genügend Arbeitsspeicher\r\n"
+msgstr "tar: not enough memory\r\n"
+
+msgid ": Verzeichnis nicht gefunden\r\n"
+msgstr ": directory not found\r\n"
+
+msgid "tar: keine Dateien angegeben\r\n"
+msgstr "tar: no files specified\r\n"
+
+msgid "tar: Schreibfehler (Datenträger voll?)\r\n"
+msgstr "tar: write error (disk full?)\r\n"
+
+msgid "tar: Archiv beschädigt (Prüfsumme im Kopf falsch)\r\n"
+msgstr "tar: archive damaged (header checksum wrong)\r\n"
+
+msgid ": enthält \"..\" -- übergangen\r\n"
+msgstr ": contains \"..\" -- skipped\r\n"
+
+msgid ": Verweis -- übergangen\r\n"
+msgstr ": link -- skipped\r\n"
+
+msgid ": existiert -- nicht überschrieben (-k)\r\n"
+msgstr ": exists -- not overwritten (-k)\r\n"
+
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid "tar: unbekannte gzip-Packart\r\n"
+msgstr "tar: unknown gzip method\r\n"
+
+msgid "tar: abgebrochen\r\n"
+msgstr "tar: cancelled\r\n"
+
+msgid "tar: unerwartetes Ende des Archivs\r\n"
+msgstr "tar: unexpected end of archive\r\n"
+
+msgid "tar: gzip-Daten fehlerhaft\r\n"
+msgstr "tar: gzip data damaged\r\n"
+
+msgid "tar: Prüfsumme falsch (gzip-CRC)\r\n"
+msgstr "tar: wrong checksum (gzip CRC)\r\n"
+
+msgid ": Archiv endet mitten in der Datei\r\n"
+msgstr ": archive ends inside the file\r\n"
+
+msgid ""
+"Legt Bandarchive (.TAR, mit gzip .TGZ) an, listet und entpackt sie.\r\n"
+"\r\n"
+"TAR -c|-t|-x [-v] [-z] [-k] [-f Archiv] [-C Verzeichnis] [Name...]\r\n"
+"\r\n"
+"  -c  anlegen        -t  Inhalt zeigen     -x  entpacken\r\n"
+"  -f  Archivdatei (- = Standardein-/ausgabe)\r\n"
+"  -z  mit gzip packen (beim Lesen erkannt, beim Anlegen auch an .tgz/.gz)\r\n"
+"  -v  ausführlich      -k  vorhandene Dateien nicht überschreiben\r\n"
+"  -C  vorher in dieses Verzeichnis wechseln\r\n"
+"\r\n"
+"Beispiele: TAR cvf DOS.TAR \\DOS     TAR xzvf QUELLEN.TGZ\r\n"
+msgstr ""
+"Creates, lists and unpacks tape archives (.TAR, with gzip .TGZ).\r\n"
+"\r\n"
+"TAR -c|-t|-x [-v] [-z] [-k] [-f archive] [-C directory] [name...]\r\n"
+"\r\n"
+"  -c  create         -t  show contents     -x  unpack\r\n"
+"  -f  archive file (- = standard input/output)\r\n"
+"  -z  pack with gzip (detected on reading, on creating also by .tgz/.gz)\r\n"
+"  -v  verbose          -k  do not overwrite existing files\r\n"
+"  -C  change to this directory first\r\n"
+"\r\n"
+"Examples:  TAR cvf DOS.TAR \\DOS     TAR xzvf SOURCES.TGZ\r\n"
+
+msgid "tar: unbekannte Option "
+msgstr "tar: unknown option "
+
+msgid " (TAR /? zeigt die Optionen)\r\n"
+msgstr " (TAR /? shows the options)\r\n"
+
+msgid "--create"
+msgstr "--create"
+
+msgid "--extract"
+msgstr "--extract"
+
+msgid "--get"
+msgstr "--get"
+
+msgid "--list"
+msgstr "--list"
+
+msgid "--verbose"
+msgstr "--verbose"
+
+msgid "--gzip"
+msgstr "--gzip"
+
+msgid "--gunzip"
+msgstr "--gunzip"
+
+msgid "--keep-old-files"
+msgstr "--keep-old-files"
+
+msgid "--file"
+msgstr "--file"
+
+msgid "--directory"
+msgstr "--directory"
+
+msgid "tar: -c, -t oder -x angeben (TAR /? zeigt die Optionen)\r\n"
+msgstr "tar: specify -c, -t or -x (TAR /? shows the options)\r\n"
+
+msgid "tar: Name hinter -f bzw. -C fehlt\r\n"
+msgstr "tar: name after -f or -C missing\r\n"

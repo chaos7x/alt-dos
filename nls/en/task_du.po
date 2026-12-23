@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_du.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "du: kein Verzeichnis: "
+msgstr "du: no directory: "
+
+msgid ""
+"Zeigt die Belegung von Verzeichnissen.\r\n"
+"\r\n"
+"DU [-s] [-a] [-h] [-c] [Verz ...]\r\n"
+"\r\n"
+"  -s  nur die Summe je Verzeichnis\r\n"
+"  -a  auch einzelne Dateien\r\n"
+"  -h  lesbare Größen (K, M, G)\r\n"
+"  -c  Gesamtsumme am Ende\r\n"
+msgstr ""
+"Shows the space used by directories.\r\n"
+"\r\n"
+"DU [-s] [-a] [-h] [-c] [dir ...]\r\n"
+"\r\n"
+"  -s  only the total per directory\r\n"
+"  -a  single files too\r\n"
+"  -h  readable sizes (K, M, G)\r\n"
+"  -c  grand total at the end\r\n"
+
+msgid "insgesamt\r\n"
+msgstr "total\r\n"

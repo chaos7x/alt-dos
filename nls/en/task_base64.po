@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_base64.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+msgstr "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+msgid ""
+"Kodiert oder dekodiert Base64.\r\n"
+"\r\n"
+"BASE64 [-d] [-i] [-w Spalten] [Datei | -]\r\n"
+"\r\n"
+"  -d  dekodieren\r\n"
+"  -i  beim Dekodieren fremde Zeichen übergehen\r\n"
+"  -w  Zeilenlänge beim Kodieren (76, 0 = ohne Umbruch)\r\n"
+msgstr ""
+"Encodes or decodes Base64.\r\n"
+"\r\n"
+"BASE64 [-d] [-i] [-w columns] [file | -]\r\n"
+"\r\n"
+"  -d  decode\r\n"
+"  -i  ignore foreign characters on decoding\r\n"
+"  -w  line length on encoding (76, 0 = no wrapping)\r\n"
+
+msgid "base64: Datei nicht gefunden\r\n"
+msgstr "base64: file not found\r\n"
+
+msgid "base64: ungültige Eingabe\r\n"
+msgstr "base64: invalid input\r\n"

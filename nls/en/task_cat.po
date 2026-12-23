@@ -1,5 +1,32 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_cat.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "cat: "
+msgstr "cat: "
+
 msgid ": Datei nicht gefunden\r\n"
 msgstr ": file not found\r\n"
+
+msgid ""
+"Hängt Dateien aneinander und gibt sie aus (nach dem Vorbild von GNU cat).\r\n"
+"\r\n"
+"CAT [-A -b -e -E -n -s -t -T -v] [Datei...]\r\n"
+"\r\n"
+"  -n   Zeilen nummerieren       -b   nur nichtleere Zeilen\r\n"
+"  -s   Leerzeilen zusammenfassen\r\n"
+"  -E   $ am Zeilenende          -T   Tabulator als ^I\r\n"
+"  -v   Steuerzeichen als ^X, M-  -A = -vET, -e = -vE, -t = -vT\r\n"
+"Ohne Datei oder mit - die Standardeingabe; Platzhalter gehen.\r\n"
+msgstr ""
+"Joins files and prints them (modelled on GNU cat).\r\n"
+"\r\n"
+"CAT [-A -b -e -E -n -s -t -T -v] [file...]\r\n"
+"\r\n"
+"  -n   number lines             -b   non-empty lines only\r\n"
+"  -s   squeeze blank lines\r\n"
+"  -E   $ at the end of line     -T   tabs as ^I\r\n"
+"  -v   control characters as ^X, M-  -A = -vET, -e = -vE, -t = -vT\r\n"
+"Without a file or with - standard input; wildcards are allowed.\r\n"
+
+msgid "cat: unbekannter Schalter - "
+msgstr "cat: unknown switch - "

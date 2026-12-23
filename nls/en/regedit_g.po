@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/regedit_g.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Suchen"
+msgstr "&Search"
+
+msgid "&Info..."
+msgstr "&Info..."

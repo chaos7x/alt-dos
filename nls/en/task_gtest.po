@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_gtest.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Text:"
+msgstr "Text:"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Hilfe"
+msgstr "&Help"

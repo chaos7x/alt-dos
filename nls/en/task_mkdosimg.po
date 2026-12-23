@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_mkdosimg.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Kopieren fehlgeschlagen"
+msgstr "Copying failed"
+
+msgid "Abbild laesst sich nicht anlegen"
+msgstr "Image cannot be created"
+
+msgid "kein Platz fuer das Abbild"
+msgstr "no room for the image"
+
+msgid "Schreibfehler im Abbild"
+msgstr "Write error in image"
+
+msgid "  nicht kopiert: "
+msgstr "  not copied: "
+
+msgid " Werkzeuge nach "
+msgstr " Tools to "
+
+msgid ""
+"MKDOSIMG Quelle: [Werkzeuge] [/N:NAME.IMG]\r\n"
+"  Startabbild für die DOS-Box aus der eigenen DOS-Kopie.\r\n"
+msgstr ""
+"MKDOSIMG source: [tools] [/N:NAME.IMG]\r\n"
+"  Boot image for the DOS box from your own copy of DOS.\r\n"
+
+msgid ""
+"MKDOSIMG Quelle: [Werkzeuge] [/N:NAME.IMG]\r\n"
+"  Quelle ist ein Laufwerk (Startdiskette des DOS), z. B. A:\r\n"
+msgstr ""
+"MKDOSIMG source: [tools] [/N:NAME.IMG]\r\n"
+"  Source is a drive (boot diskette of the DOS), e.g. A:\r\n"
+
+msgid "MS-DOS 7 (Windows 95/98) wird noch nicht unterstützt"
+msgstr "MS-DOS 7 (Windows 95/98) is not supported yet"
+
+msgid "keine Systemdateien (IO.SYS/MSDOS.SYS oder IBMBIO.COM/IBMDOS.COM)"
+msgstr "no system files (IO.SYS/MSDOS.SYS or IBMBIO.COM/IBMDOS.COM)"
+
+msgid "COMMAND.COM fehlt auf der Quelle"
+msgstr "COMMAND.COM missing on source"
+
+msgid "%DOSBOX% nicht gesetzt"
+msgstr "%DOSBOX% is not set"
+
+msgid "Name: NAME.IMG mit höchstens 8 Zeichen, nicht FREEDOS.IMG"
+msgstr "Name: NAME.IMG with at most 8 characters, not FREEDOS.IMG"
+
+msgid "BOXSHELL.COM/ATBOX.SYS fehlen in \\DOS\\MDOS"
+msgstr "BOXSHELL.COM/ATBOX.SYS not in \\DOS\\MDOS"
+
+msgid "Systemdateien passen nicht in 1,44 MB"
+msgstr "System files do not fit in 1.44 MB"
+
+msgid "Abbild "
+msgstr "Image "
+
+msgid " KB) wird angelegt\r\n"
+msgstr " KB) is created\r\n"
+
+msgid "Abbild lä▀t sich nicht einhängen (LOOP)"
+msgstr "Image cannot be mounted (LOOP)"
+
+msgid "CONFIG.SYS im Abbild"
+msgstr "CONFIG.SYS in image"
+
+msgid "COMMAND.COM nach \\DOS\\MDOS\\Name nicht kopiert"
+msgstr "COMMAND.COM not copied to \\DOS\\MDOS\\name"
+
+msgid "Fertig. In "
+msgstr "Done. In "
+
+msgid ""
+"\\DOSBOX.INI auswählen:\r\n"
+"  [*]           (alle DOS-Programme)\r\n"
+"  DOS_IMAGE="
+msgstr ""
+"\\DOSBOX.INI select:\r\n"
+"  [*]           (all DOS programs)\r\n"
+"  DOS_IMAGE="
+
+msgid "\r\n  oder unter [PROG.EXE] nur für ein Programm.\r\n"
+msgstr "\r\n  or under [PROG.EXE] for one program only.\r\n"

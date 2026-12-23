@@ -1,8 +1,67 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_7za.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "7za: zu viele Dateien\r\n"
+msgstr "7za: too many files\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
 
+msgid ": kann nicht gelesen werden\r\n"
+msgstr ": cannot be read\r\n"
+
+msgid "  gepackt:  (BCJ) "
+msgstr "  packing:  (BCJ) "
+
+msgid "  gepackt:  "
+msgstr "  packing:  "
+
+msgid ""
+"Legt 7z-Archive an (LZMA, 32-Bit-Programme mit BCJ).\r\n"
+"\r\n"
+"7ZA a [-r] [-mx=0..9] [-q] [-y] Archiv[.7Z] [Datei...]\r\n"
+"7ZA x|e|l|t ...     wie 7ZDEC (entpacken, zeigen, pruefen)\r\n"
+"\r\n"
+"  -r   Unterverzeichnisse   -mx=N  Stufe (0 speichern, 5 Vorgabe, 9 beste)\r\n"
+"  -q   still                -y     vorhandenes Archiv ersetzen\r\n"
+msgstr ""
+"Creates 7z archives (LZMA, 32-bit programs with BCJ).\r\n"
+"\r\n"
+"7ZA a [-r] [-mx=0..9] [-q] [-y] archive[.7Z] [file...]\r\n"
+"7ZA x|e|l|t ...     like 7ZDEC (unpack, show, test)\r\n"
+"\r\n"
+"  -r   subdirectories       -mx=N  level (0 store, 5 default, 9 best)\r\n"
+"  -q   quiet                -y     replace an existing archive\r\n"
+
+msgid "7za: 7ZDEC.EXE nicht gefunden\r\n"
+msgstr "7za: 7ZDEC.EXE not found\r\n"
+
+msgid "7za: 7ZDEC kann nicht gestartet werden\r\n"
+msgstr "7za: 7ZDEC cannot be started\r\n"
+
+msgid "7za: unbekannte Option "
+msgstr "7za: unknown option "
+
+msgid ": gibt es schon (Ergänzen geht noch nicht, -y ersetzt)\r\n"
+msgstr ": already exists (adding not possible, -y replaces)\r\n"
+
+msgid "7za: zu wenig Speicher\r\n"
+msgstr "7za: out of memory\r\n"
+
+msgid "7za: keine Dateien\r\n"
+msgstr "7za: no files\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "Archiv: "
+msgstr "File: "
+
+msgid "7za: Schreibfehler (Datenträger voll?) -- kein Archiv\r\n"
+msgstr "7za: write error (disk full?) -- no archive\r\n"
+
 msgid " Datei(en), "
 msgstr " file(s), "
+
+msgid " Byte\r\n"
+msgstr " b.\r\n"

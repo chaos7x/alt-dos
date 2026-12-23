@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_mixer.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Gesamtlautstärke"
+msgstr "Master volume"
+
+msgid "Digitaler Ton (PLAY)"
+msgstr "Digital sound (PLAY)"
+
+msgid "FM-Synthese (OPL)"
+msgstr "FM synth (OPL)"
+
+msgid "CD-Audio"
+msgstr "CD audio"
+
+msgid "Line-Eingang"
+msgstr "Line input"
+
+msgid "Mikrofon"
+msgstr "Mic"
+
+msgid ""
+"Zeigt und stellt die Lautstärke der Soundkarte ein.\r\n"
+"\r\n"
+"MIXER [Regler Wert]\r\n"
+"\r\n"
+"  Regler: MASTER, WAVE, FM, CD, LINE, MIC   Wert: 0-100\r\n"
+"Beispiel: MIXER MASTER 80\r\n"
+msgstr ""
+"Shows and sets the volume of the sound card.\r\n"
+"\r\n"
+"MIXER [control value]\r\n"
+"\r\n"
+"  Controls: MASTER, WAVE, FM, CD, LINE, MIC   Value: 0-100\r\n"
+"Example:  MIXER MASTER 80\r\n"
+
+msgid "MIXER: keine Soundkarte (DEVICE=SB16.SYS in CONFIG.SYS)\r\n"
+msgstr "MIXER: no sound card (DEVICE=SB16.SYS in CONFIG.SYS)\r\n"
+
+msgid "MIXER: Regler und Wert 0-100 angeben, z. B. MIXER MASTER 80\r\n"
+msgstr "MIXER: give control and value 0-100, e.g. MIXER MASTER 80\r\n"
+
+msgid "MIXER: diesen Regler hat die Karte nicht\r\n"
+msgstr "MIXER: the card lacks this control\r\n"

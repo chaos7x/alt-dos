@@ -1,5 +1,117 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/lzpack.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid ": zu viele Dateien\r\n"
+msgstr ": too many files\r\n"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid ": kann nicht gelesen werden\r\n"
+msgstr ": cannot be read\r\n"
+
+msgid "  gepackt:  "
+msgstr "  packing:  "
+
+msgid " speichert: "
+msgstr " storing: "
+
+msgid ""
+"Legt ARJ-Archive an und pflegt sie (Methode 1-3 wie ARJ 2.x).\r\n"
+"\r\n"
+"ARJ Befehl [Optionen] Archiv[.ARJ] [Datei...]\r\n"
+"\r\n"
+"  a  hinzufügen   u  Neues/Neueres   f  nur Vorhandenes erneuern\r\n"
+"  m  verschieben  d  löschen   x/e  entpacken   l/v  zeigen   t  prüfen\r\n"
+"  -r  Unterverzeichnisse   -m0..-m3  Methode (0 speichern, 1 beste)\r\n"
+"  -q  still\r\n"
+msgstr ""
+"Creates and maintains ARJ archives (method 1-3 like ARJ 2.x).\r\n"
+"\r\n"
+"ARJ command [options] archive[.ARJ] [file...]\r\n"
+"\r\n"
+"  a  add          u  new/newer       f  freshen existing only\r\n"
+"  m  move         d  delete    x/e  unpack      l/v  show     t  test\r\n"
+"  -r  subdirectories       -m0..-m3  method (0 store, 1 best)\r\n"
+"  -q  quiet\r\n"
+
+msgid ""
+"Legt ZOO-Archive an und pflegt sie (lh5 wie \"zoo ah\").\r\n"
+"\r\n"
+"ZOO Befehl [Optionen] Archiv[.ZOO] [Datei...]\r\n"
+"\r\n"
+"  a  hinzufügen   u  Neues/Neueres   f  nur Vorhandenes erneuern\r\n"
+"  m  verschieben  d  löschen   x/e  entpacken   l/v  zeigen   t  prüfen\r\n"
+"  -r  Unterverzeichnisse   -z  nur speichern   -q  still\r\n"
+msgstr ""
+"Creates and maintains ZOO archives (lh5 like \"zoo ah\").\r\n"
+"\r\n"
+"ZOO command [options] archive[.ZOO] [file...]\r\n"
+"\r\n"
+"  a  add          u  new/newer       f  freshen existing only\r\n"
+"  m  move         d  delete    x/e  unpack      l/v  show     t  test\r\n"
+"  -r  subdirectories       -z  store only      -q  quiet\r\n"
+
+msgid ""
+"Legt LHA-Archive an und pflegt sie (lh5/lh6/lh7 wie LHA 2.x).\r\n"
+"\r\n"
+"LHA Befehl [Optionen] Archiv[.LZH] [Datei...]\r\n"
+"\r\n"
+"  a  hinzufügen   u  Neues/Neueres   f  nur Vorhandenes erneuern\r\n"
+"  m  verschieben  d  löschen   x/e  entpacken   l/v  zeigen   t  prüfen\r\n"
+"  -r  Unterverzeichnisse   -o5/-o6/-o7  Verfahren (Vorgabe lh5)\r\n"
+"  -z  nur speichern   -h1/-h2  Kopfstufe (Vorgabe 1)   -q  still\r\n"
+msgstr ""
+"Creates and maintains LHA archives (lh5/lh6/lh7 like LHA 2.x).\r\n"
+"\r\n"
+"LHA command [options] archive[.LZH] [file...]\r\n"
+"\r\n"
+"  a  add          u  new/newer       f  freshen existing only\r\n"
+"  m  move         d  delete    x/e  unpack      l/v  show     t  test\r\n"
+"  -r  subdirectories       -o5/-o6/-o7  method (default lh5)\r\n"
+"  -z  store only      -h1/-h2  header level (default 1)   -q  quiet\r\n"
+
+msgid ": zu wenig Speicher\r\n"
+msgstr ": not enough RAM\r\n"
+
+msgid ": unbekannte Option "
+msgstr ": unknown option "
+
+msgid ": kein "
+msgstr ": no "
+
+msgid "-Archiv\r\n"
+msgstr "archive\r\n"
+
+msgid ": was löschen?\r\n"
+msgstr ": delete what?\r\n"
+
+msgid ": keine Dateien\r\n"
+msgstr ": no files\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "ZOO 2.10 Archive.\032"
+msgstr "ZOO 2.10 Archive.\032"
+
+msgid "Archiv: "
+msgstr "File: "
+
+msgid "  gelöscht:  "
+msgstr "  deleted:  "
+
+msgid ": Archiv beschädigt -- nichts geändert\r\n"
+msgstr ": archive damaged -- nothing changed\r\n"
+
+msgid ": Schreibfehler (Datenträger voll?) -- Archiv unverändert\r\n"
+msgstr ": write error (disk full?) -- archive unchanged\r\n"
+
+msgid ": kann nicht umbenannt werden\r\n"
+msgstr ": cannot be renamed\r\n"
+
+msgid " Einträge gelöscht\r\n"
+msgstr " entries deleted\r\n"
+
+msgid " Datei(en) aufgenommen\r\n"
+msgstr " file(s) added\r\n"

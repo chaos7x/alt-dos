@@ -10,6 +10,138 @@ msgstr ""
 "Corrections will not be written to disk.\n"
 "\n"
 
+msgid "Verweis hinter das Ende des Datenträgers: Sektor "
+msgstr "Reference beyond the end of the disk: sector "
+
+msgid "Sektor doppelt benutzt: "
+msgstr "Sector used twice: "
+
+msgid "Innerer Knoten des Bereichsbaums beschädigt."
+msgstr "Inner node of extent tree damaged."
+
+msgid "Bereichsbaum zu tief."
+msgstr "Extent tree too deep."
+
+msgid "Letzter Eintrag eines inneren Knotens falsch."
+msgstr "Last entry of an inner node wrong."
+
+msgid "Anode beschädigt."
+msgstr "Anode damaged."
+
+msgid "Anode endet an der falschen Stelle."
+msgstr "Anode ends in the wrong place."
+
+msgid "Blatt des Bereichsbaums beschädigt."
+msgstr "Leaf of extent tree damaged."
+
+msgid "Bereiche nicht lückenlos."
+msgstr "Extents have gaps."
+
+msgid "Erweiterte Attribute zeigen ins Leere."
+msgstr "Extended attributes point nowhere."
+
+msgid "Anode der erweiterten Attribute beschädigt."
+msgstr "Anode of extended attributes damaged."
+
+msgid "Fnode außerhalb des Datenträgers."
+msgstr "Fnode outside the disk."
+
+msgid "Fnode beschädigt (Kennung fehlt)."
+msgstr "Fnode damaged (signature lost)."
+
+msgid "Verzeichnis-Kennung im Fnode falsch."
+msgstr "Directory flag in fnode wrong."
+
+msgid "Name oder Verweis aufs Verzeichnis im Fnode falsch."
+msgstr "Name or link to the directory in fnode wrong."
+
+msgid "Zu viele Verzeichnisse auf einmal offen, Fnode "
+msgstr "Too many directories open at once, fnode "
+
+msgid "Dnode-Baum zu tief."
+msgstr "Dnode tree deep."
+
+msgid "Dnode nicht durch 4 teilbar: "
+msgstr "Dnode not divisible by 4: "
+
+msgid "Dnode doppelt benutzt: "
+msgstr "Dnode used twice: "
+
+msgid "Dnode beschädigt: "
+msgstr "Dnode damaged: "
+
+msgid "Dnode mit falscher Länge: "
+msgstr "Dnode with wrong length: "
+
+msgid "Dnode mit falschem Verweis nach oben: "
+msgstr "Dnode with wrong parent link: "
+
+msgid "Eintrag steht nicht in der richtigen Reihenfolge."
+msgstr "Entry is not in the correct order."
+
+msgid "Datei ist größer als ihr belegter Platz - wird gekürzt."
+msgstr "File is larger than its allocated space - truncated."
+
+msgid "Datei belegt mehr Platz als ihre Größe (nicht behoben)."
+msgstr "File occupies more space than its size (not fixed)."
+
+msgid "Größe im Verzeichniseintrag falsch."
+msgstr "Size in directory entry wrong."
+
+msgid "Dnode nicht lesbar: "
+msgstr "Dnode unreadable: "
+
+msgid "Dnode ohne Schlusseintrag: "
+msgstr "Dnode without end entry: "
+
+msgid "Eintrag mit falscher Länge im Dnode "
+msgstr "Entry with wrong length in dnode "
+
+msgid "Zeiger nach unten gemischt im Dnode "
+msgstr "Mixed down pointers in dnode "
+
+msgid "Schlusseintrag nicht am Ende im Dnode "
+msgstr "End entry not at the end in dnode "
+
+msgid "Leerer Dnode "
+msgstr "Empty dnode "
+
+msgid "Eintrag ^A^A zeigt nicht aufs Verzeichnis."
+msgstr "Entry ^A^A does not point to directory."
+
+msgid "Verzeichnis-Fnode nicht lesbar: "
+msgstr "Directory fnode unreadable: "
+
+msgid "Bitmap-Verzeichnis nicht lesbar: Sektor "
+msgstr "Bitmap directory unreadable: sector "
+
+msgid "Bitmap nicht lesbar: Sektor "
+msgstr "Bitmap unreadable: sector "
+
+msgid " benutzte Sektoren sind als frei markiert.\n"
+msgstr " used sectors are marked as free.\n"
+
+msgid " Sektoren sind belegt, aber nicht benutzt (verloren).\n"
+msgstr " sectors are allocated but not used (lost).\n"
+
+msgid "   Verlorene Sektoren wurden freigegeben.\n"
+msgstr "   Lost sectors were freed.\n"
+
+msgid " Dnodes im Verzeichnisband falsch markiert.\n"
+msgstr " dnodes marked wrongly in directory band.\n"
+
+msgid " Byte"
+msgstr " b."
+
+msgid "Datenträger "
+msgstr "Volume "
+
+msgid ", Seriennummer "
+msgstr ", serial no. "
+
+msgid " Speicherplatz insgesamt (HPFS)"
+msgstr " total disk space (HPFS)"
+
 msgid " versteckten Dateien"
 msgstr " hidden files"
 
@@ -19,11 +151,38 @@ msgstr " directories"
 msgid " Benutzerdateien"
 msgstr " user files"
 
+msgid " verfügbar"
+msgstr " free"
+
 msgid "Das Laufwerk ist gesperrt oder in Benutzung.\n"
 msgstr "The drive is locked or in use.\n"
 
 msgid "Laufwerk kann nicht geöffnet werden.\n"
 msgstr "Drive cannot be opened.\n"
+
+msgid "Kein HPFS-Datenträger (Super- oder Spareblock fehlt).\n"
+msgstr "Not an HPFS disk (super or spare block missing).\n"
+
+msgid "Größe im Superblock passt nicht zur Partition.\n"
+msgstr "Size in super block and partition differ.\n"
+
+msgid "Verzeichnisband im Superblock beschädigt.\n"
+msgstr "Directory band in super block damaged.\n"
+
+msgid "Zu wenig Arbeitsspeicher für die Prüfung.\n"
+msgstr "Not enough memory for the check.\n"
+
+msgid "Der Datenträger wurde nicht sauber abgemeldet.\n"
+msgstr "The disk was not dismounted cleanly.\n"
+
+msgid "Bitmap des Verzeichnisbands nicht lesbar: Sektor "
+msgstr "Bitmap of the directory band unreadable: sector "
+
+msgid "Grundstrukturen beschädigt - Prüfung abgebrochen.\n"
+msgstr "Basic structures damaged - check aborted.\n"
+
+msgid "Schwere Fehler: die Bitmaps wurden nicht verändert.\n"
+msgstr "Serious errors: the bitmaps were not changed.\n"
 
 msgid "Keine Fehler gefunden.\n"
 msgstr "No errors found.\n"

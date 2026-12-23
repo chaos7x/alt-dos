@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_scandisk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Prüft einen Datenträger und sucht fehlerhafte Sektoren.\r\n"
+"\r\n"
+"SCANDISK [Laufwerk:]\r\n"
+"\r\n"
+"Entspricht CHKDSK Laufwerk: /F /R.\r\n"
+msgstr ""
+"Checks a disk and looks for bad sectors.\r\n"
+"\r\n"
+"SCANDISK [drive:]\r\n"
+"\r\n"
+"Same as CHKDSK drive: /F /R.\r\n"
+
+msgid "CHKDSK.EXE kann nicht gestartet werden.\r\n"
+msgstr "CHKDSK.EXE cannot be started.\r\n"

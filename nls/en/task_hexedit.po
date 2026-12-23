@@ -1,5 +1,59 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_hexedit.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "geändert"
+msgstr "changed"
+
+msgid "Tab Hex/Text  F2 Speichern  F5 Gehe zu  F7 Suchen  F3 Weiter  Esc Ende"
+msgstr "Tab Hex/Text  F2 Save       F5 Go to   F7 Find    F3 Next    Esc Quit"
+
+msgid "Nicht gefunden."
+msgstr "Not found."
+
+msgid "Speichern nicht möglich (schreibgeschützt oder in Benutzung)."
+msgstr "Cannot save (write-protected or in use)."
+
 msgid "Schreibfehler."
 msgstr "Write error."
+
+msgid "Gespeichert."
+msgstr "Saved."
+
+msgid ""
+"Zeigt eine Datei als Hex und ändert einzelne Bytes.\r\n"
+"\r\n"
+"HEXEDIT Datei\r\n"
+"\r\n"
+"Tab Hex/Text, F2 speichern, F5 Stelle (hex), F7 suchen (#4D5A = hex),\r\n"
+"F3 weitersuchen, Esc Ende. Bis 256 KB, ohne Länge zu ändern.\r\n"
+msgstr ""
+"Shows a file as hex and changes single bytes.\r\n"
+"\r\n"
+"HEXEDIT file\r\n"
+"\r\n"
+"Tab hex/text, F2 save, F5 offset (hex), F7 find (#4D5A = hex),\r\n"
+"F3 find next, Esc quit. Up to 256 KB, without changing the length.\r\n"
+
+msgid "hexedit: Datei nicht gefunden\r\n"
+msgstr "hexedit: file not found\r\n"
+
+msgid "hexedit: Datei größer als 256 KB\r\n"
+msgstr "hexedit: file larger than 256 KB\r\n"
+
+msgid "hexedit: nicht genügend Arbeitsspeicher\r\n"
+msgstr "hexedit: not enough memory\r\n"
+
+msgid "hexedit: Datei ist leer\r\n"
+msgstr "hexedit: file is empty\r\n"
+
+msgid "Gehe zu (hex): "
+msgstr "Go to (hex): "
+
+msgid "Stelle hinter dem Dateiende."
+msgstr "Offset beyond the end."
+
+msgid "Suchen (#hex oder Text): "
+msgstr "Find (#hex or text): "
+
+msgid " Geändert - speichern? (J/N, Esc = weiter bearbeiten)                           "
+msgstr " Changed - save? (Y/N, Esc = continue editing)                           "

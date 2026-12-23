@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_curl.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "curl: "
+msgstr "curl: "
+
+msgid "https://"
+msgstr "https://"
+
+msgid "http://"
+msgstr "http://"
+
+msgid "Schreiben fehlgeschlagen"
+msgstr "Writing failed"
+
+msgid "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+msgstr "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+msgid "Datei für -d nicht gefunden"
+msgstr "File for -d not found"
+
+msgid "%{http_code}"
+msgstr "%{http_code}"
+
+msgid "%{size_download}"
+msgstr "%{size_download}"
+
+msgid "%{url_effective}"
+msgstr "%{url_effective}"
+
+msgid "curl/8.0 (AT-DOS)"
+msgstr "curl/8.0 (AT-DOS)"
+
+msgid "--insecure"
+msgstr "--insecure"
+
+msgid "--silent"
+msgstr "--silent"
+
+msgid "--location"
+msgstr "--location"
+
+msgid "--include"
+msgstr "--include"
+
+msgid "--head"
+msgstr "--head"
+
+msgid "--fail"
+msgstr "--fail"
+
+msgid "--verbose"
+msgstr "--verbose"
+
+msgid "--remote-name"
+msgstr "--remote-name"
+
+msgid "--data-binary"
+msgstr "--data-binary"
+
+msgid "--data"
+msgstr "--data"
+
+msgid "--output"
+msgstr "--output"
+
+msgid "--request"
+msgstr "--request"
+
+msgid "--header"
+msgstr "--header"
+
+msgid "--user"
+msgstr "--user"
+
+msgid "--user-agent"
+msgstr "--user-agent"
+
+msgid "--help"
+msgstr "--help"
+
+msgid "curl: unbekannter Schalter "
+msgstr "curl: unknown switch "
+
+msgid ""
+"CURL [-o Datei|-O] [-X Methode] [-H Kopf] [-d Daten|@Datei] [-I] [-i] [-L]\r\n"
+"     [-u Name:Kennwort] [-A Kennung] [-e Herkunft] [-f] [-s] [-S] [-v]\r\n"
+"     [-w Format] [-k] [-m s] [-4|-6] http[s]://Rechner[:Port]/Pfad\r\n"
+msgstr ""
+"CURL [-o file|-O] [-X method] [-H header] [-d data|@file] [-I] [-i] [-L]\r\n"
+"     [-u name:password] [-A agent] [-e referer] [-f] [-s] [-S] [-v]\r\n"
+"     [-w format] [-k] [-m s] [-4|-6] http[s]://host[:port]/path\r\n"
+
+msgid "curl: unbekannter Schalter -"
+msgstr "curl: unknown switch -"
+
+msgid "URL fehlt (CURL -h zeigt die Schalter)"
+msgstr "URL missing (CURL -h shows switches)"
+
+msgid "URL nicht verstanden (nur http:// und https://)"
+msgstr "URL not understood (only http:// and https://)"
+
+msgid "kein Dateiname in der URL für -O"
+msgstr "no file name in the URL for -O"
+
+msgid "Rechner nicht gefunden"
+msgstr "Host not found"
+
+msgid "kein Netz (TCPIP.SYS fehlt)"
+msgstr "no network (no TCPIP.SYS)"
+
+msgid "kein Socket frei"
+msgstr "no socket free"
+
+msgid "*   Trying "
+msgstr "*   Trying "
+
+msgid "Zeitüberschreitung beim Verbinden"
+msgstr "Timeout on connecting"
+
+msgid "Verbindung abgelehnt"
+msgstr "Connection refused"
+
+msgid " HTTP/1.1\r\nHost: "
+msgstr " HTTP/1.1\r\nHost: "
+
+msgid "\r\nUser-Agent: "
+msgstr "\r\nUser-Agent: "
+
+msgid "\r\nAccept: */*\r\nConnection: close\r\n"
+msgstr "\r\nAccept: */*\r\nConnection: close\r\n"
+
+msgid "Referer: "
+msgstr "Referer: "
+
+msgid "Authorization: Basic "
+msgstr "Authorization: Basic "
+
+msgid "Content-Type:"
+msgstr "Content-Type:"
+
+msgid "Content-Type: application/x-www-form-urlencoded\r\n"
+msgstr "Content-Type: application/x-www-form-urlencoded\r\n"
+
+msgid "Content-Length: "
+msgstr "Content-Length: "
+
+msgid "Senden fehlgeschlagen"
+msgstr "Sending failed"
+
+msgid "keine gültige HTTP-Antwort"
+msgstr "no valid HTTP response"
+
+msgid "Location"
+msgstr "Location"
+
+msgid "zu viele Weiterleitungen"
+msgstr "too many redirects"
+
+msgid "Ziel der Weiterleitung nicht verstanden"
+msgstr "redirect target not understood"
+
+msgid "curl: (22) Der Server meldet den Fehler "
+msgstr "curl: (22) The server returned error "
+
+msgid "Datei läßt sich nicht anlegen"
+msgstr "File cannot be created"
+
+msgid "Transfer-Encoding"
+msgstr "Transfer-Encoding"
+
+msgid "chunked"
+msgstr "chunked"
+
+msgid "Content-Length"
+msgstr "Content-Length"
+
+msgid "Verbindung vorzeitig beendet"
+msgstr "Connection closed too early"

@@ -1,8 +1,112 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_unzip.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Ersetzen "
+msgstr "Replace "
+
+msgid "? (J)a, (N)ein, (A)lle, (K)eine: "
+msgstr "? (Y)es, (N)o, (A)ll, (K)eep: "
+
 msgid "J\r\n"
 msgstr "Y\r\n"
 
+msgid "  Deflate "
+msgstr "  Deflate "
+
+msgid "  gespeich"
+msgstr "  stored"
+
+msgid "  anders  "
+msgstr "  other  "
+
+msgid "unzip: "
+msgstr "unzip: "
+
+msgid ": verschlüsselt -- übergangen\r\n"
+msgstr ": encrypted -- skipped\r\n"
+
+msgid ": Packart nicht unterstützt -- übergangen\r\n"
+msgstr ": method not supported -- skipped\r\n"
+
+msgid ": lokaler Kopf fehlt\r\n"
+msgstr ": local head missing\r\n"
+
+msgid ": enthält \"..\" -- übergangen\r\n"
+msgstr ": contains \"..\" -- skipped\r\n"
+
+msgid "   angelegt: "
+msgstr "   created: "
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "  entpackt: "
+msgstr "  unpacked: "
+
+msgid " gespeich.: "
+msgstr " stored: "
+
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid ": Daten fehlerhaft\r\n"
+msgstr ": data damaged\r\n"
+
+msgid ": Prüfsumme falsch (CRC)\r\n"
+msgstr ": wrong checksum (CRC)\r\n"
+
+msgid ""
+"Entpackt ZIP-Archive (gespeichert und Deflate wie PKZIP 2/Info-ZIP).\r\n"
+"\r\n"
+"UNZIP [Optionen] Archiv[.ZIP] [Name...]\r\n"
+"\r\n"
+"  -l  Inhalt zeigen     -v  ausführlich zeigen     -t  prüfen\r\n"
+"  -d  Zielverzeichnis   -j  ohne Verzeichnisse entpacken\r\n"
+"  -o  ohne Frage überschreiben    -n  nie überschreiben\r\n"
+"  -q  still\r\n"
+msgstr ""
+"Unpacks ZIP archives (stored and Deflate like PKZIP 2/Info-ZIP).\r\n"
+"\r\n"
+"UNZIP [options] archive[.ZIP] [name...]\r\n"
+"\r\n"
+"  -l  show contents     -v  show in detail         -t  test\r\n"
+"  -d  target directory  -j  unpack without directories\r\n"
+"  -o  overwrite without asking    -n  never overwrite\r\n"
+"  -q  quiet\r\n"
+
+msgid "unzip: unbekannte Option "
+msgstr "unzip: unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
+msgid ".zip"
+msgstr ".zip"
+
 msgid ": nicht gefunden\r\n"
 msgstr ": not found\r\n"
+
+msgid ": kein ZIP-Archiv (Ende des Verzeichnisses fehlt)\r\n"
+msgstr ": not a ZIP archive (end of directory missing)\r\n"
+
+msgid ""
+"     Länge  Datum      Zeit   Name\r\n"
+"  --------  ---------- -----  ----\r\n"
+msgstr ""
+"     Size  Date       Time   Name\r\n"
+"  --------  ---------- -----  ----\r\n"
+
+msgid "     Länge   gepackt  Ersparnis Art      Datum      Zeit   Name\r\n"
+msgstr "     Size    packed   Savings   Type     Date       Time   Name\r\n"
+
+msgid "Archiv: "
+msgstr "File: "
+
+msgid ": Zentralverzeichnis beschädigt\r\n"
+msgstr ": central directory damaged\r\n"
+
+msgid " Einträge\r\n"
+msgstr " entries\r\n"
+
+msgid "Keine Fehler in "
+msgstr "No errors in "

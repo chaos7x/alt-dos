@@ -590,7 +590,7 @@ static int button_hit(void)
 /* Meldung mit Ja/Nein; -> 1 ja, 0 nein; ok_only: nur OK */
 static int ask(const char *title, const char *l1, const char *l2, int ok_only)
 {
-    static const char *const yn[2] = { "Ja", "Nein" };
+    static const char *const yn[2] = { "Ja\0", "Nein" };
     static const char *const ok[1] = { "OK" };
     unsigned k;
     int r = (int)R / 2 - 3, b;
@@ -811,7 +811,7 @@ static int confirm_over(const char *dst)
         return 1;
     DosClose(h);
     {
-        static const char *const ja[4] = { "Ja", "Nein", "Alle", "Abbrechen" };
+        static const char *const ja[4] = { "Ja\0", "Nein", "Alle", "Abbrechen" };
         int r = (int)R / 2 - 3, b;
         unsigned k;
         box(r, 7, "Datei existiert");

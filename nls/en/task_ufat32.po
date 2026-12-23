@@ -19,8 +19,17 @@ msgstr "First allocation unit is invalid, entry truncated."
 msgid "Ungültige Zuordnungseinheit, Datei abgeschnitten."
 msgstr "Invalid allocation unit, file truncated."
 
+msgid "Ist querverbunden - Kette davor beendet."
+msgstr "Is cross-linked - chain ended before it."
+
+msgid "Ist querverbunden."
+msgstr "Is cross-linked."
+
 msgid "Fehler beim Schreiben eines Verzeichnisses.\n"
 msgstr "Error writing a directory.\n"
+
+msgid "Stammverzeichnis beschädigt - Prüfung abgebrochen.\n"
+msgstr "Root directory damaged - check aborted.\n"
 
 msgid "Verzeichnis ist querverbunden (Schleife), Eintrag entfernt."
 msgstr "Directory is cross-linked (loop), entry removed."
@@ -100,8 +109,14 @@ msgstr "The drive is locked or in use.\n"
 msgid "Laufwerk kann nicht geöffnet werden.\n"
 msgstr "Drive cannot be opened.\n"
 
+msgid "Bootsektor nicht lesbar oder kein FAT32-Dateisystem.\n"
+msgstr "Boot sector unreadable or not a FAT32 file system.\n"
+
 msgid "Ungültiger Bootsektor.\n"
 msgstr "Invalid boot sector.\n"
+
+msgid "Zu wenig Arbeitsspeicher für die Prüfung.\n"
+msgstr "Not enough memory for the check.\n"
 
 msgid "Fehler beim Schreiben der FAT.\n"
 msgstr "Error writing the FAT.\n"

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_uptime.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt Uhrzeit, Laufzeit seit dem Start, Programme und Last.\r\n"
+"\r\n"
+"UPTIME [-p] [-s]\r\n"
+"\r\n"
+"  -p  nur die Laufzeit\r\n"
+"  -s  Zeitpunkt des Starts\r\n"
+msgstr ""
+"Shows time, run time since the start, programs and load.\r\n"
+"\r\n"
+"UPTIME [-p] [-s]\r\n"
+"\r\n"
+"  -p  only the run time\r\n"
+"  -s  time of the start\r\n"
+
+msgid "seit "
+msgstr "up "
+
+msgid " Tag"
+msgstr " day"
+
+msgid " Tagen"
+msgstr " days"
+
+msgid " Stunde"
+msgstr " hour"
+
+msgid " Stunden"
+msgstr " hours"
+
+msgid " Minute"
+msgstr " minute"
+
+msgid " Minuten"
+msgstr " minutes"
+
+msgid "weniger als einer Minute"
+msgstr "less than a minute"
+
+msgid " läuft seit "
+msgstr " up "
+
+msgid " Tag, "
+msgstr " day, "
+
+msgid " Tagen, "
+msgstr " days, "
+
+msgid " Programm"
+msgstr " program"
+
+msgid " Programme"
+msgstr " programs"
+
+msgid ",  Last: "
+msgstr ",  load: "

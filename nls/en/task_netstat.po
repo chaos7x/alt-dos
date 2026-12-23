@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_netstat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "GESCHLOSSEN"
+msgstr "CLOSED"
+
+msgid "ABHÖREN"
+msgstr "LISTEN"
+
+msgid "SYN_GESENDET"
+msgstr "SYN_SENT"
+
+msgid "SYN_EMPFANGEN"
+msgstr "SYN_RECEIVED"
+
+msgid "HERGESTELLT"
+msgstr "ESTABLISHED"
+
+msgid "FIN_WARTEN_1"
+msgstr "FIN_WAIT_1"
+
+msgid "FIN_WARTEN_2"
+msgstr "FIN_WAIT_2"
+
+msgid "SCHLIESSEN_WARTEN"
+msgstr "CLOSE_WAIT"
+
+msgid "SCHLIESSEND"
+msgstr "CLOSING"
+
+msgid "LETZTES_ACK"
+msgstr "LAST_ACK"
+
+msgid "WARTEND\000\000"
+msgstr "TIME_WAIT"
+
+msgid ""
+"Zeigt Netzwerkverbindungen und offene Ports an.\r\n"
+"\r\n"
+"NETSTAT [-a]\r\n"
+"\r\n"
+"  -a  auch lauschende Ports und UDP\r\n"
+msgstr ""
+"Shows network connections and open ports.\r\n"
+"\r\n"
+"NETSTAT [-a]\r\n"
+"\r\n"
+"  -a  also listening ports and UDP\r\n"
+
+msgid "Ungültige Option.\r\n"
+msgstr "Bad option.\r\n"
+
+msgid "Kein Netz: TCPIP.SYS ist nicht geladen.\r\n"
+msgstr "No network: TCPIP.SYS is not loaded.\r\n"
+
+msgid "\r\nAktive Verbindungen\r\n\r\n"
+msgstr "\r\nActive connections\r\n\r\n"
+
+msgid "Proto"
+msgstr "Proto"
+
+msgid "Lokale Adresse"
+msgstr "Local address"
+
+msgid "Remoteadresse"
+msgstr "Rem. address"
+
+msgid "Status"
+msgstr "State"
+
+msgid "Programm\r\n"
+msgstr "program\r\n"
+
+msgid "Keine offenen Sockets.\r\n"
+msgstr "No open sockets.\r\n"
+
+msgid "Keine Verbindungen.\r\n"
+msgstr "No connections.\r\n"

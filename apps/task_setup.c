@@ -328,7 +328,7 @@ static void mbr_check(void)
             leave();
         if (i == 'N')
             return;
-        if (i == 'J')
+        if (i == 'J' || i == 'Y')
             break;
     }
     run("FDISK.EXE", "/MBR");

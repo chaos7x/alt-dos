@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_pstree.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " [DOS-Box, ruht]"
+msgstr " [DOS box, idle]"
+
+msgid " [Thread]"
+msgstr " [Thread]"
+
+msgid " [DOS-Box]"
+msgstr " [DOS box]"
+
+msgid ""
+"Zeigt laufende Programme als Baum.\r\n"
+"\r\n"
+"PSTREE [-p] [-a]\r\n"
+"\r\n"
+"  -p  PIDs zeigen\r\n"
+"  -a  mit Befehlszeile\r\n"
+msgstr ""
+"Shows running programs as a tree.\r\n"
+"\r\n"
+"PSTREE [-p] [-a]\r\n"
+"\r\n"
+"  -p  show PIDs\r\n"
+"  -a  with command line\r\n"

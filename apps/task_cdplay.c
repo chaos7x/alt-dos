@@ -115,9 +115,9 @@ void main(void)
             cmd = CDA_STOP;
         else if (same(w, "PAUSE"))
             cmd = CDA_PAUSE;
-        else if (same(w, "WEITER"))
+        else if (same(w, "WEITER") || same(w, "RESUME"))
             cmd = CDA_RESUME;
-        else if (same(w, "ZU"))
+        else if (same(w, "ZU") || same(w, "CLOSE"))
             cmd = CDA_CLOSE;
         else {
             puts("Unbekannter Schalter (CDPLAY /? zeigt die Hilfe).\r\n");

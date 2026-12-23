@@ -1,5 +1,29 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_progman.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "Dateien"
+msgstr "Files"
+
+msgid "Systeminfo"
+msgstr "SystemInfo"
+
+msgid "Rechner"
+msgstr "Comp."
+
+msgid "Programme"
+msgstr "programs"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
 msgid "Keine"
 msgstr "None"
+
+msgid "&Suchen..."
+msgstr "&Find..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Hilfe"
+msgstr "&Help"

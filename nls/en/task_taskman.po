@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_taskman.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Thread von 00"
+msgstr "thread of 00"
+
+msgid "DOS-Box"
+msgstr "DOS box"
+
+msgid "DOS-Box (ruht)"
+msgstr "DOS box (idle)"
+
+msgid "Programm"
+msgstr "program"
+
+msgid "wartet"
+msgstr "waits"
+
+msgid "Gerät"
+msgstr "Dev."
+
+msgid "steht"
+msgstr "stop"
+
+msgid "läuft"
+msgstr "runs"
+
+msgid "  Nr  Programm     Art            Sitzung  Zustand  Größe  Befehlszeile"
+msgstr "  No  Program      Type           Session  State    Size   Command line"
+
+msgid "Kein Task mit dieser Nummer.\r\n"
+msgstr "No task with this number.\r\n"
+
+msgid "Dieser Task kann nicht beendet werden.\r\n"
+msgstr "This task cannot be ended.\r\n"
+
+msgid "Beenden fehlgeschlagen.\r\n"
+msgstr "Ending the task failed.\r\n"
+
+msgid "Beendet.\r\n"
+msgstr "Ended.\r\n"
+
+msgid "Kein passender Task beendet.\r\n"
+msgstr "No matching task ended.\r\n"
+
+msgid "AT-DOS Taskmanager"
+msgstr "AT-DOS Taskmanager"
+
+msgid "Pfeile wählen  Entf beendet (mit allem, was es gestartet hat)  Esc schließt"
+msgstr "Arrows select  Del ends (with everything it has started)  Esc closes"
+
+msgid "Dieser Task kann nicht beendet werden."
+msgstr "This task cannot be ended."
+
+msgid " beenden (J/N)?"
+msgstr " - end (Y/N)?"
+
+msgid "Beenden fehlgeschlagen."
+msgstr "Ending the task failed."
+
+msgid "Beendet."
+msgstr "Ended."
+
+msgid ""
+"Zeigt laufende Programme und DOS-Boxen und beendet sie.\r\n"
+"\r\n"
+"TASKMAN [/L | /K Nummer|Name]\r\n"
+"\r\n"
+"  (ohne)  Vollbild: Pfeile wählen, Entf beendet, Esc schließt\r\n"
+"  /L      Liste ausgeben\r\n"
+"  /K      Task (mit allem, was er gestartet hat) beenden\r\n"
+"\r\n"
+"Eine hängende DOS-Box im Vordergrund beendet auch Strg+Alt+Ende.\r\n"
+msgstr ""
+"Shows running programs and DOS boxes and ends them.\r\n"
+"\r\n"
+"TASKMAN [/L | /K number|name]\r\n"
+"\r\n"
+"  (none)  Full screen: arrows select, Del ends, Esc closes\r\n"
+"  /L      Print the list\r\n"
+"  /K      End a task (with everything it has started)\r\n"
+"\r\n"
+"Ctrl+Alt+End also ends a hanging DOS box in the foreground.\r\n"
+
+msgid "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+msgstr "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+
+msgid "DisableTaskMgr"
+msgstr "DisableTaskMgr"
+
+msgid "Der Task-Manager wurde vom Administrator deaktiviert.\r\n"
+msgstr "The Task Manager was disabled by the administrator.\r\n"

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_df.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " (Netz)"
+msgstr " (net)"
+
+msgid ""
+"Zeigt Größe, Belegung und freien Platz der Laufwerke.\r\n"
+"\r\n"
+"DF [-h] [-T] [Laufwerk: ...]\r\n"
+"\r\n"
+"  -h  lesbare Größen (K, M, G)\r\n"
+"  -T  Dateisystem zeigen\r\n"
+msgstr ""
+"Shows size, used and free space of the drives.\r\n"
+"\r\n"
+"DF [-h] [-T] [drive: ...]\r\n"
+"\r\n"
+"  -h  readable sizes (K, M, G)\r\n"
+"  -T  show the file system\r\n"
+
+msgid "LW  Typ             Größe     Belegt       Frei  Verw% Bezeichnung\r\n"
+msgstr "Dr  Type             Size       Used       Free   Use% Label\r\n"
+
+msgid "LW         Größe     Belegt       Frei  Verw% Bezeichnung\r\n"
+msgstr "Dr          Size       Used       Free   Use% Label\r\n"
