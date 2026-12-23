@@ -903,7 +903,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   (HID), OHCI/EHCI erledigt für 6.7 (21.12.2026, USB-DDI 1.0: `USBD.SYS`
   + Host-Treiber + Klassentreiber `USBSTOR.SYS`/`USBHID.SYS`, IDC
   `DH_IDCREG`/`DH_ATTACHDD`, Nachlauf `DH_POLL`, `DH_KBDEVENT`; neue
-  USB-Treiber nur über `include/usbddi.h`, `docs/USB.md`); offen Split
+  USB-Treiber nur über `include/usbddi.h`, `docs/USB.md`), USB-seriell
+  `USBSER.SYS` (FTDI) als COM5–9 über die Seriell-DDI 1.0 (`DH_COMREG`,
+  `include/comddi.h`, `kernel/comreg.c`, 23.12.2026); offen Split
   hinter USB-2.0-Hubs, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
@@ -1047,7 +1049,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
-| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID), IDC zwischen Treibern, Grenzen, Prüfung |
+| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |
@@ -1078,4 +1080,4 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
-| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste 1–6 und 9 umgesetzt 23.12.2026): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |
+| `docs/SDK-DDK.md` | SDK, DDK und Programmierdoku für 6.7 (Konzept 22.12.2026; Aufräumliste bis auf 7 umgesetzt 23.12.2026): Bestand, Probe außerhalb des Quellbaums, Aufräumliste der Schnittstellen, Paket, Referenz, Lizenz (Ausnahme nur für Programme), Stufen S0–S5 |

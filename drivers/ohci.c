@@ -72,6 +72,8 @@
 #define O_CED       0x100               /* Steuer-ED                       */
 #define O_BED       0x110               /* Massen-ED                       */
 #define NIS         8
+#define NFAST       2                   /* davon die letzten in jedem Rahmen
+                                           (interval = 1), sonst jeder 4.  */
 #define O_IED       0x120               /* NIS EDs zu 16 Byte              */
 #define O_SETUP     0x1A0
 #define O_ITD       0x200               /* NIS x 2 TDs zu 16 Byte          */
@@ -128,7 +130,9 @@ static void intr_arm(unsigned c, unsigned k)
     wl(td + 4, r->buf);
     wl(td + 8, pt + (o << 4));
     wl(td + 12, r->buf + l - 1);
-    wl(td, TD_CCNONE | TD_DP_IN);       /* DI 0, Umschaltbit aus dem ED    */
+    /* DI 0, Umschaltbit aus dem ED; Bit 18: kurze Pakete sind kein Fehler
+       (sonst haelt das ED an und CBP zaehlt nicht ueberall mit)          */
+    wl(td, TD_CCNONE | TD_DP_IN | 0x40000UL);
     wl(m + O_ITD + (k << 5) + (o << 4) + 8, 0UL);
     is_tail[c][k] = (unsigned char)o;
     wl(m + O_IED + (k << 4) + 4, pt + (o << 4));    /* TailP              */
@@ -352,8 +356,11 @@ static unsigned intr_start(unsigned c, struct usb_req __far *r)
     unsigned char __far *ed;
     unsigned long pt;
 
-    for (k = 0; k < NIS && is_req[c][k]; k++)
+    for (k = r->interval == 1 ? NIS - NFAST : 0; k < NIS && is_req[c][k]; k++)
         ;
+    if (k == NIS)                       /* schnelle Plaetze belegt        */
+        for (k = 0; k < NIS && is_req[c][k]; k++)
+            ;
     if (k == NIS)
         return US_NOMEM;
     if (!r->len || !(r->ep & 0x80))
@@ -498,8 +505,8 @@ static void hc_start(unsigned c)
         ;
     for (k = 0; k < MEMSZ; k++)
         m[k] = 0;
-    for (k = 0; k < 32; k++)            /* jeder 4. Rahmen: Interrupt-EDs  */
-        wl(m + O_HCCA + 4 * k, (k & 3) ? 0UL : ph + O_IED);
+    for (k = 0; k < 32; k++)            /* jeder 4. Rahmen: alle EDs       */
+        wl(m + O_HCCA + 4 * k, ph + O_IED + ((k & 3) ? (NIS - NFAST) << 4 : 0));
     for (k = 0; k < NIS; k++) {
         wl(m + O_IED + (k << 4), ED_K);
         if (k + 1 < NIS)

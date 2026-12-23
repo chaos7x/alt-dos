@@ -69,8 +69,9 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Maus | `DH_MOUREG`/`DH_MOUEVENT` | einheitlich (MOUSE.SYS: PS/2, seriell, Bus) | Maus-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Tastatur | im Kernel (`kernel/kbd.c`), `DH_KBDEVENT` (47) | **umgesetzt 21.12.2026** (USBHID.SYS) | siehe unten |
-| Seriell | im Kernel (16550, `FAPI_COMCTL`), VIOSER über `DRV_IOCTL` | kein Treibermodell | Entwurf `DH_COMREG` (unten) |
-| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID) | `docs/USB.md` |
+| Seriell | COM1–4 im Kernel (16550), COM5–9 über `DH_COMREG` (49), `include/comddi.h` | **umgesetzt 23.12.2026** (USBSER.SYS) | Seriell-DDI 1.0, siehe unten |
+| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER) | `docs/USB.md` |
+| Box-Module | `include/vdd.h` (`DH_VDDREG`/`DH_VDDSVC`, `VDD_VERSION` 1) | einheitlich (VCOM, VSB, VEMS, VMOUSE, VNETBIOS …) | Version 1, beschrieben in `docs/VDD.md` |
 | Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
 
 ### Netz
@@ -326,20 +327,35 @@ ohne SMI. Rückgabe AX: LEDs (Bit 0 Rollen, 1 Num, 2 Feststell) | Rate
 und Verzögerung wie Befehl F3h << 8 – die Wiederholung macht der
 Treiber selbst. Erster Abnehmer `USBHID.SYS`.
 
-**Seriell – Entwurf.** COM1–4 bedient der Kernel selbst (16550 im
-Abfragebetrieb, `com_io`, Einstellungen über `FAPI_COMCTL`, belegt von
-der seriellen Maus über `com_busy`); VIOSER spricht Programme über
-`DRV_IOCTL` an. Für Treiber mit eigenen Anschlüssen (USB-seriell,
-Mehrfachkarten, VirtIO-Konsole als COMn) später `DH_COMREG`: der
-Treiber meldet einen Anschluss mit Lesen/Schreiben/Einstellen als
-Ferneinsprüngen (wie `net_reg`, mit `version`/`size`), der Kernel
-hängt ihn als COM5.. ein; `FAPI_COMCTL` und `OF_COM` bleiben für
-Programme gleich.
+**Seriell – Seriell-DDI 1.0 (festgeschrieben 23.12.2026).** COM1–4
+bedient der Kernel selbst (16550 im Abfragebetrieb, `com_io`, belegt von
+der seriellen Maus über `com_busy`). Treiber mit eigenen Anschlüssen
+(USB-seriell, Mehrfachkarten) melden jeden davon mit `DH_COMREG` (49,
+`include/comddi.h`) an: BX = `struct com_reg` (`version`/`size`,
+Einsprung `io_off`, eigene Nummer `unit`), Rückgabe ist der Name als
+Zahl (4 = COM5 … 8 = COM9, der niedrigste freie; FFFFh = kein Platz).
+BX = 0 mit CX = Anschluss meldet ihn ab, etwa nach dem Abziehen – das
+darf auch aus dem Nachlauf (`DH_POLL`) kommen.
+
+Der Kernel ruft den Einsprung fern mit DS = Daten des Treibers und ES:BX
+= `struct com_io`, immer aus einer Aufgabe, der Treiber darf also
+schlafen. Vier Befehle: `CM_READ` (abholen, was da ist), `CM_WRITE`
+(nehmen, was gerade geht), `CM_SET` (Baud als Zahl, Datenformat wie das
+UART-Register LCR, DTR/RTS) und `CM_STAT` (dasselbe zurück, dazu LSR und
+MSR wie am UART). Ergebnis `CS_OK`, `CS_BAD` (Einstellung oder Befehl
+nicht möglich), `CS_BUSY` (gleich nochmal) oder `CS_GONE` (abgezogen).
+Gewartet wird nur im Kernel (`kernel/comreg.c`), mit denselben Fristen
+wie bei COM1–4: Senden gibt nach 30 s ohne Fortschritt auf, Lesen wartet
+bis 5 s auf das erste Zeichen. Für Programme ist alles gleich: `COM5` ist
+ein Gerätename, `DosComCtl` und MODE stellen ihn ein, Win16 öffnet ihn
+mit `OpenComm`. Nur Ports gibt es keine (`fapi_comcfg.base` = 0), deshalb
+bleiben die DOS-Boxen bei COM1–4. Erster Abnehmer und Vorlage
+`USBSER.SYS`. VIOSER spricht Programme weiter über `DRV_IOCTL` an.
 
 **USB – USB-DDI 1.0 (festgeschrieben 21.12.2026).** Aufgeteilt wie bei
 OS/2: Host-Treiber je Controller (`UHCI.SYS`, `OHCI.SYS`, `EHCI.SYS`),
 der USB-Kern `USBD.SYS` (Anmelden, Hubs, Zuteilung) und Klassentreiber
-(`USBSTOR.SYS`, `USBHID.SYS`). Verbunden über IDC zwischen Treibern
+(`USBSTOR.SYS`, `USBHID.SYS`, `USBSER.SYS`). Verbunden über IDC zwischen Treibern
 (`DH_IDCREG` 44, `DH_ATTACHDD` 45, `struct idc_ent`), Nachlauf über
 `DH_POLL` (46). Strukturen mit `version`/`size` in
 `include/usbddi.h`; Aufrufe, Zusammenhänge (Aufgabe, Nachlauf,
@@ -424,7 +440,7 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
    Tastatur (`DH_KBDEVENT`), seriell (`DH_COMREG`) und USB-DDI als
    Entwürfe oben, umgesetzt mit ihrem ersten Abnehmer, noch in 6.x.
    Tastatur und USB-DDI umgesetzt (21.12.2026, Ziel 6.7, `docs/USB.md`);
-   seriell bleibt Entwurf.
+   seriell umgesetzt (23.12.2026, `USBSER.SYS`).
 6. **Dateisysteme** – erledigt (18.12.2026): IFS-DDI 1.0 beschrieben und
    festgeschrieben, keine Codeänderung (oben).
 
@@ -432,6 +448,11 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
 
 `DH_VERSION` und Packung (23.12.2026): `include/drv.h` u. a.,
 kernel.c `devhlp_dispatch`, `tools/sdkcheck.py`, `tests/sdk/groessen.c`.
+
+Seriell-DDI (23.12.2026): `include/comddi.h`, `kernel/comreg.c`
+(286-Code), Weichen in kernel.c
+(`dev_name`, `dev_open`, `com_io`, `FAPI_COMCTL`, `devhlp_dispatch`),
+MODE, `gui/u16x.c` `NCOMM`. `USBSER.SYS` nur mit dem USB-Rückport.
 
 `DRV_INFO`: `include/drv.h`, `drivers/drvinfo.h`, die neun
 Plattentreiber, `kernel/apm.c` (`drv_info_load`/`drv_info_user`),

@@ -17,6 +17,7 @@
 #endif
 #include "ifs.h"
 #include "../include/drv.h"
+#include "../include/comddi.h"
 #include "../include/net.h"
 #include "../include/vdd.h"
 
@@ -3263,9 +3264,11 @@ static void yield(void)
     task[current].wake = 0;
     schedule_next();
 }
+void __far kf_yield(void) { yield(); }     /* comreg.c */
 
 /* Geraetenamen wie bei MS-DOS (in jedem Verzeichnis, Endung egal):
-   PRN/LPT1 -> 1, LPT2 -> 2, LPT3 -> 3, NUL -> 9, sonst 0 */
+   PRN/LPT1 -> 1, LPT2 -> 2, LPT3 -> 3, NUL -> 9, COM1-9 -> 11-14 bzw.
+   20-24, CON -> 15, sonst 0 */
 static int dev_name(const char *canon)
 {
     const char *b = canon, *p;
@@ -3281,9 +3284,9 @@ static int dev_name(const char *canon)
         return b[3] - '0';
     if (b[0] == 'A' && b[1] == 'U' && b[2] == 'X' && (!b[3] || b[3] == '.'))
         return 11;                          /* AUX = COM1                */
-    if (b[0] == 'C' && b[1] == 'O' && b[2] == 'M' && b[3] >= '1' && b[3] <= '4' &&
-        (!b[4] || b[4] == '.'))
-        return 10 + (b[3] - '0');           /* COM1-4 -> 11-14           */
+    if (b[0] == 'C' && b[1] == 'O' && b[2] == 'M' && b[3] >= '1' && b[3] <= '9' &&
+        (!b[4] || b[4] == '.'))             /* COM5-9: Treiber (comreg.c) */
+        return b[3] - '0' + (b[3] <= '4' ? 10 : 15);
     if (b[0] == 'C' && b[1] == 'O' && b[2] == 'N' && (!b[3] || b[3] == '.'))
         return 15;                          /* CON (COPY CON, TYPE CON)  */
     return 0;
@@ -3329,6 +3332,8 @@ static int com_io(int k, unsigned sel, unsigned off, unsigned len, int write)
     unsigned char __far *p;
     unsigned long t0;
 
+    if (n > 3)                              /* COM5-9: Treiber           */
+        return comx_io(n, sel, off, len, write);
     for (i = 0; i < len; i++) {
         t0 = get_ticks();
         for (spin = 0; !(inb(base + 5) & (write ? 0x20 : 0x01)); spin++)
@@ -3362,7 +3367,10 @@ static unsigned dev_open(int dn)
         files[k].path[0] = 0;
         return k + HBASE;
     }
-    if (dn > 10) {                          /* COM1-4                    */
+    if (dn >= 20) {                         /* COM5-9 (comreg.c)         */
+        if (!comx_ok(dn - 16))
+            return FAPI_ERROR;
+    } else if (dn > 10) {                   /* COM1-4                    */
         if (!bios_ports[dn - 11])
             return FAPI_ERROR;
         if (com_busy(dn - 11))
@@ -3373,7 +3381,7 @@ static unsigned dev_open(int dn)
     if (k < 0)
         return FAPI_ERROR;
     files[k].kind = dn > 10 ? OF_COM : dn == 9 ? OF_NUL : OF_LPT;
-    files[k].f.drive = (unsigned char)(dn > 10 ? dn - 11 : dn - 1);
+    files[k].f.drive = (unsigned char)(dn >= 20 ? dn - 16 : dn > 10 ? dn - 11 : dn - 1);
     files[k].pos = 0;
     files[k].path[0] = 0;
     return k + HBASE;
@@ -4088,9 +4096,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         struct fapi_comcfg __far *cf;
         unsigned n = a1 & 0x0F, base, lcr;
         int lpt = (a1 & 0x10) != 0;
-        if (!user_ok(usel, a2, sizeof(*cf), 1) || n > (lpt ? 2u : 3u))
+        if (!user_ok(usel, a2, sizeof(*cf), 1) || n > (lpt ? 2u : 8u))
             return FAPI_ERROR;
         cf = MK_FP(usel, a2);
+        if (!lpt && n > 3)
+            return comx_ctl(n, usel, a2, a3 != 0);
         base = bios_ports[lpt ? 4 + n : n];
         if (!base)
             return FAPI_ERROR;
@@ -6746,6 +6756,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return bx == DHV_KERNEL ? FAPI_VERSION : bx == DHV_DDI ? DRV_VERSION : 0xFFFF;
     if (fn == DH_KBDEVENT)                      /* 6.7: USB-Tastatur    */
         return kbd_event(bx);
+    if (fn == DH_COMREG)                        /* 6.7: COM5-9 (comreg.c) */
+        return comx_reg(drv_of(dsel), dsel, bx, cx);
     if ((fn >= DH_NETREG && fn <= DH_NETKICK) ||    /* Netzwerk (net.c),    */
         fn == DH_NETTAP || fn == DH_IDCREG || fn == DH_ATTACHDD || fn == DH_POLL)  /* IDC, Nachlauf */
         return net_devhlp(fn, drv_of(dsel), dsel, bx, cx);

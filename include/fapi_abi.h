@@ -163,9 +163,12 @@ struct fapi_diskinfo {
 /* SUBST: BX = Laufwerk (0 = A:), CX = Pfad (bestehendes Verzeichnis) oder
    0 = aufheben -> 0, FAPI_ERROR, FAPI_ERR_INUSE (aktuelles Laufwerk eines
    Programms). DosQSubst: BX = Laufwerk, CX = Puffer (130 Byte) -> "C:\DOS" */
-/* Schnittstellen (MODE): BX = COM 0-3 oder 10h|LPT 0-2, CX = struct
+/* Schnittstellen (MODE): BX = COM 0-8 oder 10h|LPT 0-2, CX = struct
    fapi_comcfg, DX = 1 einstellen / 0 abfragen -> 0, FAPI_ERROR (kein
-   Anschluss), FAPI_ERR_INUSE (Port gehoert einem Treiber, z. B. Maus) */
+   Anschluss), FAPI_ERR_INUSE (Port gehoert einem Treiber, z. B. Maus),
+   FAPI_ERR_DENIED (Einstellung kann der Anschluss nicht). COM5-9 (4-8)
+   sind Anschluesse von Treibern (6.7, include/comddi.h): base = 0,
+   divisor = 0 beim Abfragen heisst schneller als 115200 Baud */
 #define FAPI_COMCTL         0x4A
 struct fapi_comcfg {
     unsigned short divisor;         /* COM: 115200 / Baud               */

@@ -64,7 +64,13 @@ USB-Controller (dann kommt keine Taste mehr über PS/2); Sticks mit
 `[USB flash drives] usb_flash_01_fn/_port`, Anschlüsse über alle
 Controller durchgezählt (P3B-F: 1–2 PIIX4-UHCI, 3–4 die Karte); OHCI-
 Karte mit `usb_card = opti_82c861` im Abschnitt `[Ports (COM & LPT)]`
-(`via_vt83c572` = UHCI). 86Box hat kein EHCI. Ein Plattenabbild nach
+(`via_vt83c572` = UHCI). 86Box hat kein EHCI. `usb_keyboard_port`/
+`usb_mouse_port` im selben Abschnitt wählen den Anschluss; hängt die
+Tastatur an der Karte, sieht das BIOS sie nicht – vorher einmal mit
+PS/2-Tastatur im Setup „Halt On: All but Keyboard“ speichern. COM1 mit
+einem Skript verbinden (23.12.2026): `serial1_device = stdio`, Abschnitt
+`[Virtual Console (COM) #1]` mit `mode = 3`, `command = <Skript>`,
+`command_terminal = 0`; das Skript öffnet `$PTY`. Ein Plattenabbild nach
 hartem Ende hat FAT[1] ohne Sauber-Bit – mtools dann mit
 `MTOOLS_SKIP_CHECK=1`.
 

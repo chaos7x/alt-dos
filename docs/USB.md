@@ -1,6 +1,6 @@
 # USB in AT-DOS 6.7
 
-Stand 21.12.2026. Wunsch des Nutzers (18.12.2026): Hubs, USB-Tastatur
+Stand 23.12.2026. Wunsch des Nutzers (18.12.2026): Hubs, USB-Tastatur
 und -Maus, OHCI und EHCI für 6.7, über eine stabile USB-DDI wie bei den
 anderen Treiberklassen (`docs/DDI.md`). Bis 6.6 war `UHCI.SYS` Host
 und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
@@ -15,19 +15,22 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 | `EHCI.SYS` | USBEHCD.SYS | Host-Treiber USB 2.0, gibt Full/Low-Speed an den Begleiter (UHCI/OHCI) ab |
 | `USBSTOR.SYS` | USBMSD.ADD | Sticks und Platten (Bulk-Only, SCSI), bis 4 Einheiten |
 | `USBHID.SYS` | USBHID.SYS + USBKBD/USBMOUSE | Tastatur und Maus im Boot-Protokoll |
+| `USBSER.SYS` | USBCOM.SYS | USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts, bis 4 (23.12.2026) |
 
     DEVICE=USBD.SYS
     DEVICE=EHCI.SYS          (vor den Begleitern)
     DEVICE=UHCI.SYS          bzw. OHCI.SYS, beide gehen auch zusammen
     DEVICE=USBSTOR.SYS
     DEVICE=USBHID.SYS
+    DEVICE=USBSER.SYS
 
 Alle Host-Treiber kennen `/NOIRQ` (Abfragebetrieb). Wer bisher nur
 `DEVICE=UHCI.SYS` hatte, braucht `USBD.SYS` davor und `USBSTOR.SYS`
-dahinter (UHCI.SYS meldet sonst „USBD.SYS fehlt“). Alle sechs liegen
+dahinter (UHCI.SYS meldet sonst „USBD.SYS fehlt“). Alle sieben liegen
 auf Diskette 5 (`HDSYS5`), Einträge in `tools/treiber.def` (Klasse USB,
 von Hand). Größen: USBD 8,1 KB, UHCI 6,8 KB, OHCI 8,0 KB, EHCI 9,2 KB,
-USBSTOR 4,3 KB, USBHID 3,2 KB.
+USBSTOR 4,3 KB, USBHID 3,2 KB,
+USBSER 3,3 KB (dazu 12 KB Puffer).
 
 ## USB-DDI 1.0 (`include/usbddi.h`)
 
@@ -76,13 +79,16 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   Interrupt-Endpunkt (Wechselbits) bzw. alle 2 s. Abgezogen: rekursiv
   mit allem dahinter, `CL_DETACH` an den Klassentreiber, dmesg „USB:
   abgezogen, Bus n, Anschluß m“. Bis 4 Hubs, 16 Geräte, 6 Busse.
-- **UHCI**: Rahmenliste, jeder 8. Rahmen läuft durch 8 Interrupt-QHs,
+- **UHCI**: Rahmenliste, jeder 8. Rahmen läuft durch 8 Interrupt-QHs (die
+  letzten beiden in jedem Rahmen, für Daueraufträge mit `interval` = 1),
   dahinter der Async-QH für den laufenden Steuer-/Massenauftrag. LEGSUP
   wie bisher (BIOS-Nachbildung aus).
 - **OHCI** (eigener Code nach OpenHCI 1.0a): Register über
   `DH_PHYSMAP`, HCCA, je ein Steuer- und Massen-ED, der für jeden Auftrag
   neu beschrieben wird; jeder 4. Rahmen 8 Interrupt-EDs mit zwei
-  wechselnden TDs. Kurze Pakete wie bei Linux: TD ohne Rounding ->
+  wechselnden TDs (die letzten beiden in jedem Rahmen, wie UHCI; seit
+  23.12.2026 mit Rounding, vorher ging der Inhalt kurzer Pakete
+  verloren). Kurze Pakete der Massenaufträge wie bei Linux: TD ohne Rounding ->
   Data Underrun hält den ED an und gilt als kurzes Paket. Vom BIOS (SMM)
   über OCR übernommen.
 - **EHCI** (eigener Code nach EHCI 1.0): Übernahme vom BIOS über
@@ -100,6 +106,20 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   eingestellten Rate (Verzögerung 250–1000 ms), LEDs per SET_REPORT.
   Maus: Tasten 1–3, dx/dy an `DH_MOUEVENT`; meldet sich beim ersten
   Gerät mit `DH_MOUREG` an.
+- **USBSER** (23.12.2026, erster Treiber der Seriell-DDI,
+  `docs/DDI.md`): FTDI-Chips (Hersteller 0403h: FT232, FT2232, FT4232,
+  FT-X), jeder Anschluss des Chips ein COM-Name. Nach dem Stecken 9600
+  8N1, DTR und RTS an, keine Flusssteuerung; einstellen mit `MODE
+  COM5:115200,N,8,1`. Teiler nach AN232B-05 (3 MHz in Achteln), 7 oder 8
+  Datenbits, ab 184 Baud bis 3 MBaud (MODE bis 115200) – was der Chip
+  nicht kann, lehnt MODE ab. Empfang als Dauerauftrag mit `interval` = 1
+  am Massen-Endpunkt, also auch, wenn gerade niemand liest: die ersten
+  zwei Bytes jedes Pakets sind MSR und LSR, der Rest kommt in einen Ring
+  von 2 KB je Anschluss; läuft er über, geht der Rest verloren und LSR
+  Bit 1 meldet es. Senden je Aufruf bis 512 Byte als Massenauftrag.
+  Abziehen gibt den Namen frei, offene Programme bekommen beim Lesen 0
+  Bytes, beim Schreiben „nicht bereit“. Nicht in der DOS-Box (die kennt
+  nur Ports, COM1–4).
 
 ## Nicht unterstützt
 
@@ -107,9 +127,10 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   `tt_hub`/`tt_port` sind in `usb_req` vorgesehen): USBD meldet
   „Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt“.
 - Isochrone Übertragungen (USB-Audio, Kameras), HID-Berichtsprotokoll
-  (Mausrad, Sondertasten), USB-seriell, Drucker.
-- Abfrageabstände der Interrupt-Endpunkte werden nicht beachtet (UHCI
-  8 ms, OHCI 4 ms, EHCI 8 ms).
+  (Mausrad, Sondertasten), Drucker, USB-seriell mit anderen Chips
+  (CP210x, CH340, PL2303, CDC-ACM).
+- Abfrageabstände der Interrupt-Endpunkte: nur 1 ms (zwei Plätze, UHCI
+  und OHCI) oder fest (UHCI 8 ms, OHCI 4 ms, EHCI 8 ms).
 - Vor `USBHID.SYS` gibt es keine USB-Tastatur: die Tastaturnachbildung
   des BIOS endet, sobald ein Host-Treiber den Controller übernimmt.
 
@@ -134,3 +155,11 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   Umschalt-/AltGr-Zeichen, Mauszeiger bewegt sich; PCI-Karte OPTi
   82C861 (OHCI, IRQ 11) mit dem Stick (148 Dateien, fsck sauber, alle
   gleich) neben Tastatur/Maus an der UHCI. 86Box hat kein EHCI.
+- USB-seriell (23.12.2026): nur in QEMU (`usb-serial`), 86Box hat keinen
+  solchen Adapter, an echter Hardware noch nicht gelaufen. UHCI und OHCI:
+  20.000 zufällige Bytes in beide Richtungen gleich (`COPY /B`), MODE mit
+  19200,E,7,2 und 115200,N,8,1, 110 Baud abgelehnt, Abziehen im Lesen,
+  Wiederstecken (wieder COM5), zwei Adapter neben USB-Tastatur und
+  -Maus (UHCI dabei hinter einem Hub). An EHCI allein kommt der Adapter
+  nicht (12 Mbit/s). Die geänderten Host-Treiber in 86Box (P3B-F, 16 MB):
+  Tastatur und Maus je einmal an PIIX4-UHCI und an der OPTi-OHCI-Karte.

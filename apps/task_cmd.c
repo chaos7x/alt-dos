@@ -4297,7 +4297,7 @@ static void on_off(const char *name, int *flag, char *arg)
     }
 }
 
-/* CTTY CON | COM1..4 | AUX: Ein-/Ausgabe ueber ein anderes Geraet */
+/* CTTY CON | COM1..9 | AUX: Ein-/Ausgabe ueber ein anderes Geraet */
 static void cmd_ctty(char *arg)
 {
     static char nm[16];
@@ -4311,7 +4311,7 @@ static void cmd_ctty(char *arg)
         return;
     }
     if (!nm[0]) {
-        puts("Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n");
+        puts("Syntax: CTTY CON | COM1 ... COM9 | AUX\n");
         return;
     }
     h = DosOpen(nm);

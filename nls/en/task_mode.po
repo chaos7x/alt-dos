@@ -125,6 +125,12 @@ msgstr "The port is being used by a driver (serial mouse?)."
 msgid "Diese Schnittstelle gibt es nicht."
 msgstr "This port does not exist."
 
+msgid "Diese Einstellung kann der Anschluss nicht."
+msgstr "The port does not support this setting."
+
+msgid "Der Anschluss antwortet nicht."
+msgstr "The port does not respond."
+
 msgid "Diesen Druckeranschluss gibt es nicht."
 msgstr "This printer port does not exist."
 

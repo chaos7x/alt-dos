@@ -441,8 +441,8 @@ msgstr " is on.\n"
 msgid " ist ausgeschaltet.\n"
 msgstr " is off.\n"
 
-msgid "Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n"
-msgstr "Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n"
+msgid "Syntax: CTTY CON | COM1 ... COM9 | AUX\n"
+msgstr "Syntax: CTTY CON | COM1 ... COM9 | AUX\n"
 
 msgid "Ungültiges Gerät.\n"
 msgstr "Invalid device\n"

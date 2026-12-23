@@ -93,7 +93,7 @@ for m, n in sorted(names.items()):
 docs = ''.join(read(os.path.relpath(p, root))
                for p in glob.glob(os.path.join(root, 'docs', '*.md')))
 dh = {}
-for h in ('drv', 'net', 'vdd'):
+for h in ('drv', 'net', 'vdd', 'comddi'):
     for n, v in re.findall(r'^#define (DH_[A-Z0-9]+) +(\d+)\b', read('include/%s.h' % h), re.M):
         if v in dh:
             err.append('DevHlp %s: %s und %s' % (v, dh[v], n))

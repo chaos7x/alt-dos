@@ -374,6 +374,12 @@ void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
 extern unsigned char vd_word;           /* vdd.c: Modul will Worte       */
 unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 void __far ufs_task_end(int t);
+/* comreg.c (KTEXT5): COM5-9 von Treibern (include/comddi.h), n = 4..8 */
+unsigned __far comx_reg(int d, unsigned dsel, unsigned bx, unsigned port);
+int __far comx_ok(unsigned n);
+int __far comx_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
+unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set);
+
 /* nbq.c (KTEXT5): NetBIOS der Boxen, Bruecke VNETBIOS.SYS <-> NETBIOS.EXE */
 unsigned __far nbq_fapi(unsigned usel, unsigned fn, unsigned p, unsigned dsel);
 void __far nbq_task_end(int t);

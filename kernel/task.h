@@ -87,7 +87,7 @@ struct ofile {
                                4 markiert eine schon geschlossene Datei      */
 #define OF_LPT  6           /* Drucker PRN/LPT1-3 (f.drive = 0-2)        */
 #define OF_NUL  7           /* NUL                                      */
-#define OF_COM  8           /* COM1-4/AUX (f.drive = 0-3)               */
+#define OF_COM  8           /* COM1-9/AUX (f.drive = 0-8, ab 4 Treiber) */
 #define OF_SOCK 9           /* Socket (TCPIP.SYS), f.first = Nummer im Stapel */
 #define OF_NPIPE 10         /* Named Pipe (npipe.c): f.first = Platz | Generation << 8,
                                pipe = 0 Diener, 1 Kunde                 */

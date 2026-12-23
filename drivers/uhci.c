@@ -57,6 +57,8 @@ void outl(unsigned port, unsigned lo, unsigned hi);
 #define O_ASYNC     0x1000              /* QH fuer Steuer-/Massenauftraege */
 #define O_IANCH     0x1010              /* Anker der Interrupt-Kette       */
 #define NIS         8                   /* Dauerauftraege je Controller    */
+#define NFAST       2                   /* davon die letzten in jedem Rahmen
+                                           (interval = 1), sonst jeder 8.  */
 #define O_IQH       0x1020              /* NIS QHs zu 16 Byte              */
 #define O_ITD       0x10A0              /* NIS TDs zu 32 Byte              */
 #define O_SETUP     0x11A0
@@ -309,8 +311,11 @@ static unsigned intr_start(unsigned c, struct usb_req __far *r)
     unsigned char __far *t;
     unsigned long ls = r->speed == USB_LOW ? T_LS : 0;
 
-    for (k = 0; k < NIS && is_req[c][k]; k++)
+    for (k = r->interval == 1 ? NIS - NFAST : 0; k < NIS && is_req[c][k]; k++)
         ;
+    if (k == NIS)                       /* schnelle Plaetze belegt        */
+        for (k = 0; k < NIS && is_req[c][k]; k++)
+            ;
     if (k == NIS)
         return US_NOMEM;
     if (l > r->mps)
@@ -457,8 +462,8 @@ static void hc_start(unsigned c)
     outw(io + CMD, 2);                  /* Controller-Reset               */
     for (k = 0; k < 20 && (inw(io + CMD) & 2); k++)
         delay(1);
-    for (k = 0; k < 1024; k++)          /* jeder 8. Rahmen: Interrupt-Kette */
-        wl(m + 4 * k, (ph + ((k & 7) ? O_ASYNC : O_IANCH)) | 2);
+    for (k = 0; k < 1024; k++)          /* jeder 8. Rahmen: ganze Kette    */
+        wl(m + 4 * k, (ph + ((k & 7) ? O_IQH + ((NIS - NFAST) << 4) : O_IANCH)) | 2);
     wl(m + O_ASYNC, 1UL);
     wl(m + O_ASYNC + 4, 1UL);
     wl(m + O_IANCH, (ph + O_IQH) | 2);

@@ -147,7 +147,8 @@ fehlten. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Stand
   Nutzers, 17.12.2026).
 - **USB**: erledigt für 6.7 (21.12.2026, `docs/USB.md`): USB-DDI 1.0
   mit `USBD.SYS`, Host-Treibern UHCI/OHCI/EHCI, `USBSTOR.SYS` und
-  `USBHID.SYS` (Tastatur über `DH_KBDEVENT`, Maus), Hubs. Offen: Geräte
+  `USBHID.SYS` (Tastatur über `DH_KBDEVENT`, Maus), Hubs, `USBSER.SYS`
+  (FTDI, 23.12.2026). Offen: Geräte
   hinter USB-2.0-Hubs mit 12/1,5 Mbit/s (Split), isochron.
 
 ### 5. 6.7 und 5.7: Abschluss der 16-Bit-Linie

@@ -819,10 +819,10 @@ WORD API WNetWriteJob(WORD h, LPVOID d, WORD FAR *n) { (void)h; (void)d; (void)n
 WORD API WNetViewQueueDialog(HWND h, LPSTR d) { (void)h; (void)d; return WN_NS; }
 
 /* ---- COMM ueber die COM-Geraete des Kernels ------------------------------ */
-/* Kennung = Nummer 0-3 (COM1-4). Lesen wartet nicht (fapi_comcfg.retry
+/* Kennung = Nummer 0-8 (COM1-9). Lesen wartet nicht (fapi_comcfg.retry
    Bit 1); der Kernel puffert nicht - was ankommt, solange niemand liest,
    haelt nur der UART (wie ohne Interrupt-Treiber). LPT ueber DosOpen. */
-#define NCOMM 4
+#define NCOMM 9                             /* ab COM5: Treiber (6.7)   */
 struct dcb16 {
     BYTE id;
     WORD baud;
@@ -856,7 +856,7 @@ short API OpenComm(LPCSTR name, WORD inq, WORD outq)
         nm[k] = up(name[k]);
     nm[k] = 0;
     lpt = nm[0] == 'L';
-    if (k != 4 || (nm[0] != 'C' && !lpt) || nm[3] < '1' || nm[3] > (lpt ? '3' : '4'))
+    if (k != 4 || (nm[0] != 'C' && !lpt) || nm[3] < '1' || nm[3] > (lpt ? '3' : '9'))
         return -2;                                      /* IE_BADID        */
     k = nm[3] - '1';
     if (cm_h[lpt ? NCOMM + k : k])

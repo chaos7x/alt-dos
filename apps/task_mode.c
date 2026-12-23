@@ -17,7 +17,8 @@
  * Drucker: 132 Spalten schaltet Schmalschrift ein (SI), 80 aus (DC2);
  * 8 Zeilen je Zoll ESC 0, 6 Zeilen ESC 2 (IBM-/Epson-Drucker).
  * Eingestellt wird ueber das FAPI (DosComCtl); den Port einer seriellen
- * Maus gibt der Kernel nicht her.
+ * Maus gibt der Kernel nicht her. COM5 bis COM9 kommen von Treibern
+ * (USB-seriell, 6.7).
  * Wie bei OS/2 gilt die Zeilenzahl fuer die eigene Sitzung, die
  * Wiederholrate dagegen fuer die ganze Tastatur (KbdRate, Befehl F3h);
  * RATE 32 = 30 Zeichen/s, 1 = 2 Zeichen/s, DELAY 1-4 = 1/4 bis 1 s.
@@ -265,6 +266,10 @@ static void set_com(unsigned n, char *rest)
     r = DosComCtl(n, &cc, 1);
     if (r == FAPI_ERR_INUSE)
         fail("Die Schnittstelle wird von einem Treiber benutzt (serielle Maus?).");
+    if (r == FAPI_ERR_DENIED)
+        fail("Diese Einstellung kann der Anschluss nicht.");
+    if (r == FAPI_ERR_NOTREADY)
+        fail("Der Anschluss antwortet nicht.");
     if (r)
         fail("Diese Schnittstelle gibt es nicht.");
     port_status(0, n);
@@ -336,7 +341,7 @@ static int set_lines(unsigned n)
     return 0;
 }
 
-/* "COM1", "COM1:", "COM1:9600,..." -> Nummer 0-3, *rest = Angaben */
+/* "COM1", "COM1:", "COM1:9600,..." -> Nummer 0-8, *rest = Angaben */
 static int devnum(char *s, const char *pre, unsigned max, char **rest)
 {
     if (s[0] != pre[0] || s[1] != pre[1] || s[2] != pre[2] || s[3] < '1' ||
@@ -362,7 +367,7 @@ void main(void)
         con_status();
         for (n = 0; n < 3; n++)
             port_status(1, n);
-        for (n = 0; n < 4; n++)
+        for (n = 0; n < 9; n++)
             port_status(0, n);
         return;
     }
@@ -370,7 +375,7 @@ void main(void)
         usage();
         return;
     }
-    if ((d = devnum(a, "COM", 4, &rest)) >= 0) {
+    if ((d = devnum(a, "COM", 9, &rest)) >= 0) {
         if (!*skip(rest[0] == ':' ? rest + 1 : rest)) {
             if (port_status(0, (unsigned)d))
                 fail("Diese Schnittstelle gibt es nicht.");

@@ -68,8 +68,8 @@ darf sich ändern.
 | Dateisystem | `include/ifsmod.h`, `ifs/modutil.h` | `iso9660.c` | 1.0 |
 | USB | `include/usbddi.h`, `usblib.h` | `usbhid.c` | 1.0 |
 | Ton, Maus, Tastatur | `docs/DDI.md` | vorhandene Treiber | 1.0 |
-| Box-Module | `include/vdd.h` | `docs/VDD.md` | vorhanden, fehlt in `docs/DDI.md` |
-| Seriell | `DH_COMREG` | keine | nur Entwurf |
+| Box-Module | `include/vdd.h` | `docs/VDD.md` | 1 |
+| Seriell | `include/comddi.h` (`DH_COMREG`) | `usbser.c` | 1.0 |
 
 Die Header sind also da, sie sind nur nicht einzeln weiterzugeben.
 
@@ -158,10 +158,11 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
 7. **Oberfläche ergänzen.** Zwischenablage (`OpenClipboard` bis
    `GetClipboardData`) und `UnregisterClass` haben in `atgui.h` keine
    Entsprechung.
-8. **Lücken im DDK entscheiden.** `DH_COMREG` (seriell) entweder mit
-   einem ersten Abnehmer umsetzen oder in DDK 1.0 ausdrücklich
-   ausnehmen; Box-Module in die Klassentabelle von `docs/DDI.md`
-   aufnehmen. `DH_NETCTL` und `DH_NETINFO` sind beschrieben (23.12.2026).
+8. **Lücken im DDK – erledigt (23.12.2026).** `DH_COMREG` (seriell) ist
+   mit einem ersten Abnehmer umgesetzt (Entscheidung des Nutzers:
+   USB-seriell, `USBSER.SYS`), `DRV_VERSION` dafür 0101h; Box-Module
+   stehen in der Klassentabelle von `docs/DDI.md`, `DH_NETCTL` und
+   `DH_NETINFO` sind beschrieben.
 9. **`mkfx` ohne Python – erledigt (23.12.2026).** `tools/mkfx.c`,
    reines ANSI C, dieselben Argumente wie `mkfx.py`. `build.sh` baut
    jede FX-Datei mit beiden Fassungen und bricht bei einem Unterschied

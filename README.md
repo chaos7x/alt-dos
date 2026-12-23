@@ -165,7 +165,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | **6.6** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
-| 6.7 | 386 | in Arbeit (in *latest* schon enthalten): USB-Tastatur und -Maus, Textprogramme für OS/2 1.x, mehr Zubehör; danach Abschluss der 16-Bit-Linie |
+| 6.7 | 386 | in Arbeit (in *latest* schon enthalten): USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör; danach Abschluss der 16-Bit-Linie |
 | 7.0 | 386 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

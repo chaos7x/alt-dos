@@ -576,7 +576,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter), Klassentreiber
-  `USBSTOR.SYS` (Sticks) und `USBHID.SYS` (USB-Tastatur und -Maus);
+  `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus) und
+  `USBSER.SYS` (USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts,
+  23.12.2026);
   Einzelheiten in `docs/USB.md` und `docs/TREIBER.md`
 - PC-Cards (17.12.2026, **ungetestet, nur nach Datenblatt** – kein
   Emulator hat einen PCMCIA-Controller): `BASEDEV=PCMCIA.SYS` vor
@@ -1311,7 +1313,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   belegt ist; nach 30 s „nicht bereit“)
 - `MODE COMn:b,p,d,s,P` bzw. `MODE COMn BAUD= PARITY= DATA= STOP= RETRY=`,
   `MODE LPTn:80|132,6|8,P` und `MODE` (alle Geräte) wie MS-DOS; `COM1`–`COM4`
-  und `AUX` sind Gerätenamen (`COPY DATEI COM1`). Den Port einer seriellen
+  und `AUX` sind Gerätenamen (`COPY DATEI COM1`), `COM5`–`COM9` ebenso,
+  wenn ein Treiber sie anmeldet (USB-seriell, 6.7). Den Port einer seriellen
   Maus gibt der Kernel nicht her
 - `PRINT [/D:Gerät] [/T] [/N:"Titel"] [Datei [/C] [/P] ...]` wie MS-DOS:
   Warteschlange `\DOS\SYSTEM\PRINT.QUE`, gedruckt wird von einem
@@ -2138,7 +2141,7 @@ und Header auseinanderlaufen. Namen mit OS/2-Signatur stehen in
 | 65 | VioSetPal       | BX = erster Eintrag, CX = Anzahl, DX = Puffer (je R, G, B, 0–63) |
 | 67 | DosDiskInfo (intern) | BX = Platte (0 = erste Festplatte), CX = Puffer: Sektoren, Sektorgröße, Treiber, Einheit, Zahl der Laufwerke darauf |
 | 70 | DosFmtTrack (intern) | BX = Handle aus DosOpenDrive (Diskette, mit Sperre), CX = struct fapi_fmttrack (Zylinder, Kopf, Format als Sektorzahl 720/1440/2400/2880/5760) → 0, FAPI_ERR_WP, FAPI_ERROR |
-| 74 | DosComCtl       | BX = COM 0–3 oder 10h+LPT 0–2, CX = struct fapi_comcfg (Teiler, LCR, Wiederholen – Bit 1: Lesen ohne Warten –, Status), DX = 1 einstellen / 0 abfragen → 0, FAPI_ERROR, FAPI_ERR_INUSE (Port gehört einem Treiber) |
+| 74 | DosComCtl       | BX = COM 0–8 (ab 4 Treiber, 6.7) oder 10h+LPT 0–2, CX = struct fapi_comcfg (Teiler, LCR, Wiederholen – Bit 1: Lesen ohne Warten –, Status), DX = 1 einstellen / 0 abfragen → 0, FAPI_ERROR, FAPI_ERR_INUSE (Port gehört einem Treiber), FAPI_ERR_DENIED (Einstellung kann der Anschluss nicht) |
 | 73 | DosSysInfo      | BX = struct fapi_sysinfo, CX = 1 ohne BIOS-Namen (schneller): Prozessor (286/386+), Koprozessor, VGA, BIOS-Datum/-Modell/-Name, Video-BIOS-Name, COM/LPT-Ports, Speicher, Kernelgröße, freigegebene IRQs, Treiber, Diskettentypen |
 | 71 | DosSubst (intern) | BX = Laufwerk, CX = Pfad oder 0 (aufheben) → 0, FAPI_ERROR, FAPI_ERR_INUSE |
 | 72 | DosQSubst (intern) | BX = Laufwerk, CX = Puffer (130 Byte) → "C:\DOS" oder FAPI_ERROR |
@@ -2351,7 +2354,9 @@ melden), `DH_KBDLOCK` (Tastatur-IRQ sperren, solange der Maustreiber mit
 dem Controller spricht), `DH_AUDREG` (Audiogerät anmelden), `DH_FPUEMU`
 (x87-Emulator) und seit 21.12.2026 für USB (`docs/USB.md`) `DH_IDCREG`/
 `DH_ATTACHDD` (Aufrufe zwischen Treibern), `DH_POLL` (Nachlauf für
-Treiber) und `DH_KBDEVENT` (Tastatur, die nicht am 8042 hängt). Die
+Treiber) und `DH_KBDEVENT` (Tastatur, die nicht am 8042 hängt), seit
+23.12.2026 `DH_COMREG` (serielle Anschlüsse COM5–9 an-/abmelden,
+`include/comddi.h`, `docs/DDI.md`). Die
 übrigen stehen unten bei Netz, Box-Modulen und Busdiensten; maßgeblich ist
 `include/drv.h`.
 
@@ -2458,8 +2463,8 @@ IRQ, DMA, PCI-Ort; seit 17.12.2026 alle Treiber, `docs/DDI.md`),
 Laufwerken nichts offen ist, kein Programm dort sein aktuelles Laufwerk
 hat, kein SUBST/JOIN darauf zeigt und (beim Tontreiber) kein Programm
 spielt. Entladen lassen sich heute fast alle Treiber und die
-IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, USBSTOR, USBHID),
-EMU387, VEGA und VCGA lehnen ab. Beim nächsten Laden bekommen die Laufwerke
+IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, USBSTOR, USBHID,
+USBSER), EMU387, VEGA und VCGA lehnen ab. Beim nächsten Laden bekommen die Laufwerke
 wieder die freien Buchstaben. In `LINUX.MAC` heißen die drei `modprobe`,
 `lsmod` und `rmmod`.
 `LOOP [X:] Datei [/RO]` hängt eine Datei als Laufwerk ein (6.1) – ein CD-Abbild (`.ISO`, braucht `ISO9660.IFS`, unter AT-DOS ohne

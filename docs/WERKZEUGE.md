@@ -617,7 +617,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   IRQ des Ports (COM1/3: 4, COM2/4: 3 – z. B. serielle Maus), lehnt der
   Kernel ab. MODE LPT schickt SI/DC2 und ESC 0/ESC 2 an den Drucker.
   In 86Box vom Nutzer geprüft: `ver > com2` geht, COM1 mit serieller Maus
-  gesperrt, `MODE LPT1:132,8,P` meldet „Drucker: bereit“.
+  gesperrt, `MODE LPT1:132,8,P` meldet „Drucker: bereit“. COM5–9 kommen
+  von Treibern (23.12.2026, `kernel/comreg.c`, `docs/DDI.md` „Seriell“).
+  Bekannte Grenze: COM1–4 empfangen ohne Interrupt, beim Speichern auf
+  Platte gehen einzelne Zeichen verloren (86Box P3B-F, 19200 Baud: 1–2
+  von 6.000, vor dem 23.12.2026 ebenso; Senden ohne Verlust).
   DEFRAG (in QEMU an einer absichtlich fragmentierten Diskette geprüft,
   danach fsck sauber, Inhalte gleich; vom Nutzer in 86Box an einer
   Diskette bestätigt, 4 Dateien verschoben, CHKDSK danach ohne Fehler): `apps/ufat_defrag.c`, Belegung als
