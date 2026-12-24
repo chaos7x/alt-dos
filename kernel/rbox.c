@@ -232,7 +232,7 @@ static void rv_alias(unsigned s, unsigned k, unsigned nu)
     for (t = 0; t < NTASK; t++) {
         if (task[t].state == T_FREE)
             continue;
-        for (i = LDT_FIRST_FREE; i < NLDT; i++) {
+        for (i = LDT_FIRST_FREE; i < LDTN(t); i++) {
             d = LDT(t, i);
             b = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
             if ((d->rsv & D_ALIAS) && b >= s && b < s + k) {
@@ -289,6 +289,18 @@ static void rv_pass(unsigned hi)            /* ein Durchgang             */
         if (ses[j].gfx_save)
             ses[j].gfx_save = rv_buf(ses[j].gfx_save, GFX_UNITS(ses[j].gfx), hi);
     }
+    for (j = 0; j < NTASK; j++)             /* gewachsene LDTs           */
+        if (ldt_u[j]) {
+            i = irq_off();
+            if ((nu = rv_buf(ldt_u[j], LDT_UN(LDTN(j)), hi)) != ldt_u[j]) {
+                ldt_u[j] = nu;
+                rv_base(&gdt[LDTW_IDX(j)], nu);
+                rv_base(&gdt[LDT_IDX(j)], nu);
+                if (j == current)
+                    ldt_load(LDT_SEL(j));
+            }
+            irq_restore(i);
+        }
     for (j = 1; j < NKSEG; j++) {           /* Kernelsegmente            */
         d = &gdt[KSEG_IDX(j)];
         if (!d->access || !(d->rsv & D_KMOVE) || kseg_own[j])
@@ -316,7 +328,7 @@ static void rv_pass(unsigned hi)            /* ein Durchgang             */
             mem_free(s, task[t].code_cnt);
             rv_take(hi);
         }
-        for (i = 1; i < NLDT; i++) {
+        for (i = 1; i < LDTN(t); i++) {
             d = LDT(t, i);
             /* Code von NE-Programmen (GUI.EXE, Win16) zieht ebenso um:
                CS laedt der Ruecksprung neu. Mit P = 0 (SEG_ABSENT) behaelt
@@ -397,7 +409,7 @@ static void rv_report(unsigned hi)
         for (t = -1; t < NTASK; t++) {
             if (t >= 0 && task[t].state == T_FREE)
                 continue;
-            for (i = t < 0 ? 1 : 0; i < (t < 0 ? NGDT : NLDT); i++) {
+            for (i = t < 0 ? 1 : 0; i < (t < 0 ? NGDT : LDTN(t)); i++) {
                 d = t < 0 ? (struct desc __far *)&gdt[i] : LDT(t, i);
                 b = (d->base_lo >> 8) | ((unsigned)d->base_hi << 8);
                 if (!(d->access & 0x80) || b < u || b >= u + n || lines >= 24)

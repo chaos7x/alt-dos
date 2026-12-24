@@ -320,7 +320,7 @@ static void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
 {
     unsigned idx = sel >> 3;
     struct desc __far *d;
-    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
+    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= LDTN(t) ||
         !((d = LDT(t, idx))->rsv & D_ALIAS))
         return;
     d->limit   = limit;

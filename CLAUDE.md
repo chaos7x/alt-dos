@@ -1323,8 +1323,8 @@ meldet den Fehler im GUI.LOG. Steckt auch in 5.6.
 (166) erledigt 23.12.2026 (main bb7e7e4b, a476f1d5): SetWindowPos
 versteckt ohne zu deaktivieren (Access 2.0), Mauszeiger im Speicher als
 CURSORICONINFO (Office-Manager stürzte mit Ausnahme 0 ab); steckt auch in
-5.6. Der LDT-Vorrat für DLLs (main d242042c) entfällt hier: feste 816 (167), vorher 512
-Einträge, vergeben wird von unten. Geprüft: RUNALL in QEMU, 86Box SCAT-286.
+5.6. Der LDT-Vorrat für DLLs (main d242042c) hier seit 24.12.2026 ebenso
+(oberstes Achtel der ersten 512 Einträge). Geprüft: RUNALL in QEMU, 86Box SCAT-286.
 (167) erledigt 23.12.2026 (nur 5.x und 5.6.1, nichts von main): mehr LDT-
 Einträge je Task ab 3 MB – 5.6.1 1024 (NTASK 8), 5.x 816 (NTASK 10), denn
 alle LDTs zusammen müssen in LDTD (64 KB) passen; mit 1024 startete 5.x auf
@@ -1350,9 +1350,10 @@ Farben am Stück, `QFS_NOPROBE` für `GetDriveType` und INT 21h 4408h.
 (172) erledigt 23.12.2026 (main 96e01e95, 701e5147): Klassentabelle
 wächst (nur 5.7), `NMOD` 64, `MSEGS` 8, Palette nur im aktiven Programm
 (auch 5.6.1). Dazu nur hier: `np_hold` hält LDT-Plätze zum Nachladen
-frei, sonst endete die GUI bei voller LDT. Word + Excel zugleich passen
-nicht in die feste LDT der GUI – Umbau (eigenes größeres LDT-Fenster für
-die GUI) wartet auf die Entscheidung des Nutzers.
+frei, sonst endete die GUI bei voller LDT. Umbau der LDT
+(wächst je Task bis 8.192 Einträge, `kf_ldt_grow`) erledigt 24.12.2026,
+auch 5.6.1; dazu `seg_back` und `abs_drop` in neload.c, nur 5.x
+(`docs/VERSIONEN.md`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
@@ -1501,7 +1502,13 @@ nachtragen, im selben Commit.
   Die Speicherverwaltung beginnt direkt hinter den Kerneldaten
   (`mem_init(low, ...)`), MEM zeigt die echte Kernelgröße.
 - Jeder Task hat eine eigene LDT: Eintrag 0 Code, 1 Daten/Stack, ab 2 per
-  `DosAllocSeg`. Anwendungen sehen keine GDT-Segmente außer dem FAPI-Gate.
+  `DosAllocSeg`. Seit 24.12.2026 wächst sie: Zahl der Einträge ist
+  `LDTN(t)` (nie `NLDT_MAX`/`nldt` als Schleifenende), Fenster `LDTW(t)`,
+  Selektoren vom Programm vorher gegen `LDTN` prüfen. Codesegmente können
+  ohne Speicher sein (`CODE_GONE`, neload.c): Basis dann nicht benutzen.
+  Ein Lesezugriff ohne Ziel holt nichts zurück, Watcom streicht ihn auch
+  mit volatile (`seg_touch`).
+  Anwendungen sehen keine GDT-Segmente außer dem FAPI-Gate.
   Der Kernel greift über das GDT-Fenster `SCRATCH` (30h) auf beliebigen
   Speicher zu (zweites Fenster `SCRATCH2`, 40h), Laufwerke lesen per DMA in
   `DMABUF` (38h, linear 8000h, 2 KB für CD-Blöcke; Platten nutzen 512).

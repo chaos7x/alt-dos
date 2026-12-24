@@ -69,12 +69,12 @@ static void mm_task(int t)              /* Code und LDT eines Programms  */
         if (j == t)
             mm_add(k, task[t].code_cnt, MB_CODE, t, MBF_MOVE);
     }
-    for (i = 1; i < NLDT; i++) {
+    for (i = 1; i < LDTN(t); i++) {
         d = LDT(t, i);
         code = (d->access & 0x18) == 0x18;
         /* Code mit P = 0 behaelt seinen Speicher, ausgelagerte Daten nicht */
         if ((!(d->access & 0x80) && !code) || !(d->access & 0x10) ||
-            (d->rsv & D_ALIAS) || NE_SH(i))
+            (d->rsv & D_ALIAS) || NE_SH(i) || CODE_GONE(d))
             continue;
         fl = MBF_MOVE;
         if (i == 1 && (code || !task[t].img_unit ||
@@ -102,7 +102,10 @@ unsigned __far mm_map(struct fapi_memblk __far *p, unsigned max)
     if (!kmoved)
         mm_add((unsigned)(KCODE_LIN >> 8),
                (unsigned)((KDATA_LIN + kdata_size + 255 - KCODE_LIN) >> 8), MB_KERNEL, 0, 0);
-    mm_add(DBASE(&gdt[LDTD_IDX]), DUNITS(&gdt[LDTD_IDX]), MB_KSEG, 0, 0);
+    mm_add(ldt_base, LDT_UN(nldt) * NTASK, MB_KSEG, 0, 0);
+    for (t = 0; t < NTASK; t++)         /* gewachsene LDTs               */
+        if (ldt_u[t])
+            mm_add(ldt_u[t], LDT_UN(LDTN(t)), MB_KSEG, 0, MBF_MOVE);
     for (i = 0; i < NDRV; i++) {        /* Treiber, IFS-Module           */
         d = &gdt[DRVC_IDX(i)];
         if (!d[1].access)

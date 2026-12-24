@@ -27,6 +27,7 @@
 
 #include "task.h"
 unsigned nldt = NLDT_MAX;           /* ldt_init: nach Speichergroesse      */
+unsigned ldt_n[NTASK], ldt_lo[NTASK], ldt_u[NTASK], ldt_base;      /* task.h */
 
 #define UNITS(n)    ((unsigned)(((n) + MEM_UNIT - 1) / MEM_UNIT))
 
@@ -35,7 +36,6 @@ unsigned nldt = NLDT_MAX;           /* ldt_init: nach Speichergroesse      */
 #define ACC_UCODE   0xFA    /* P, DPL3, Code, lesbar              */
 #define ACC_UDATA   0xF2    /* P, DPL3, Daten, schreibbar         */
 #define ACC_TSS     0x81    /* P, DPL0, 286-TSS, frei             */
-#define ACC_LDT     0x82    /* P, DPL0, LDT                       */
 #define ACC_CGATE3  0xE4    /* P, DPL3, 286-Call-Gate             */
 #define ACC_IGATE   0x86    /* P, DPL0, 286-Interrupt-Gate        */
 
@@ -519,49 +519,64 @@ static void tmsg(int t, const char *a, const char *b, const char *c)
     if (c) vio_kputs(s, c);
 }
 
-/* LDTs aller Tasks am Stueck (5.6, wie main): NTASK * NLDT * 8 < 64 KB,
-   unter 3 MB RAM 256 Eintraege je Task (16 KB). Vorher 64 unter 3,5 MB:
-   die GUI traegt alle Win16-Programme in ihrer eigenen LDT, mit 64
-   Eintraegen schlugen schon Symbole und Bitmaps fehl (QEMU -m 4 meldet
-   3.583 KB, 17.12.2026) */
+/* Kleine LDTs aller Tasks am Stueck: nldt Eintraege je Task, unter 3 MB
+   RAM 256. Die der GUI traegt alle Win16-Programme und waechst nach Bedarf
+   (kf_ldt_grow) */
 static void ldt_init(void)
 {
-    unsigned u, i, n;
+    unsigned i, u;
     if ((unsigned long)mem_conv_kb + mem_ext_kb < 3072)
         nldt = NLDT_MIN;
-    n = UNITS((unsigned long)(NTASK * NLDT) << 3);
-    u = mem_alloc(n);
-    if (!u)
+    ldt_base = mem_alloc(LDT_UN(nldt) * NTASK);
+    if (!ldt_base)
         panic("Kein Speicher fuer die LDTs.");
-    set_desc(LDTD_IDX, (unsigned long)u << 8, NTASK * NLDT * 8 - 1, ACC_KDATA);
-    zero_seg(LDTD, NTASK * NLDT * 4);
-    for (i = 0; i < NTASK; i++)
-        set_desc(LDT_IDX(i), ((unsigned long)u << 8) + i * NLDT * 8, NLDT * 8 - 1, ACC_LDT);
+    for (i = 0; i < NTASK; i++) {
+        u = ldt_base + LDT_UN(nldt) * i;
+        LDTN(i) = nldt;
+        set_desc(LDTW_IDX(i), (unsigned long)u << 8, nldt * 8 - 1, ACC_KDATA);
+        set_desc(LDT_IDX(i), (unsigned long)u << 8, nldt * 8 - 1, ACC_LDT);
+        zero_seg(LDTW(i), nldt * 4);
+    }
 }
 
 /* ---- Segmente fuer Anwendungen ----------------------------------------- */
-/* freier LDT-Eintrag (nicht einer der DLLs, neload.c) -> NLDT = voll */
-/* darunter ist sicher nichts frei: Freigeben senkt es, vergisst es eine
-   Stelle, findet der zweite Durchgang den Eintrag doch noch */
-unsigned ldt_lo[NTASK];
+/* Freier LDT-Eintrag; ist keiner da, waechst die LDT. Die Suche beginnt,
+   wo die letzte fuendig wurde (ueber 2.000 Eintraege jedes Mal von vorn
+   waeren auf dem 286 Millisekunden je DosAllocSeg). Das oberste Achtel der
+   Anfangsgroesse bleibt den gemeinsamen Segmenten der DLLs (sh_alloc,
+   neload.c: muessen in allen Tasks frei sein) und wird erst vergeben, wenn
+   die LDT nicht mehr wachsen kann */
+#define LDT_NONE 0xFFFFU
 static unsigned ldt_free(int t)
 {
-    unsigned idx = ldt_lo[t];
-    struct desc __far *e;
+    unsigned idx = ldt_lo[t], n, res = nldt - (nldt >> 3);
     if (idx < LDT_FIRST_FREE)
         idx = LDT_FIRST_FREE;
     for (;;) {
-        e = LDT(t, idx);
-        for (; idx < NLDT; idx++, e++)
-            if (e->access == 0 && !NE_SH(idx)) {
+        for (n = LDTN(t); idx < n; idx++) {
+            if (idx >= res && idx < nldt) {
+                idx = nldt - 1;
+                continue;
+            }
+            if (LDT(t, idx)->access == 0 && !NE_SH(idx)) {
                 ldt_lo[t] = idx;
                 return idx;
             }
-        if (ldt_lo[t] <= LDT_FIRST_FREE)
-            return NLDT;
-        idx = ldt_lo[t] = LDT_FIRST_FREE;
+        }
+        if (ldt_lo[t] > LDT_FIRST_FREE) {       /* noch einmal von vorn  */
+            idx = ldt_lo[t] = LDT_FIRST_FREE;
+            continue;
+        }
+        if (kf_ldt_grow(t)) {
+            if (res == 0xFFFF)
+                return LDT_NONE;
+            idx = res;                          /* letzte Reserve        */
+            res = 0xFFFF;
+        }
     }
 }
+
+/* idx ist frei geworden: ldt_free sucht wieder ab hier */
 static void ldt_low(int t, unsigned idx)
 {
     if (idx < ldt_lo[t])
@@ -572,7 +587,7 @@ static void ldt_low(int t, unsigned idx)
 unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit)
 {
     unsigned idx = ldt_free(t);
-    if (idx == NLDT)
+    if (idx == LDT_NONE)
         return FAPI_ERROR;
     put_desc(LDT(t, idx), base, limit, ACC_UDATA);
     LDT(t, idx)->rsv |= D_ALIAS;
@@ -585,7 +600,10 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
     unsigned long base;
 
     units = size ? (size >> 8) + ((size & 0xFF) != 0) : 256;
-    if ((idx = ldt_free(t)) == NLDT)
+    seg_cur = 1;                                /* wie unten: LDT waechst */
+    idx = ldt_free(t);
+    seg_cur = 0;
+    if (idx == LDT_NONE)
         return FAPI_ERROR;                      /* LDT voll             */
     seg_cur = 1;                                /* eigene Segmente duerfen */
     u = mem_get(units);                         /* umziehen (MEMMAN=MOVE) */
@@ -613,7 +631,7 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 void ldt_drop(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
-    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= NLDT ||
+    if (t < 0 || t >= NTASK || idx < LDT_FIRST_FREE || idx >= LDTN(t) ||
         !(LDT(t, idx)->rsv & D_ALIAS))
         return;
     LDT(t, idx)->access = 0;
@@ -626,7 +644,7 @@ static unsigned seg_free(int t, unsigned sel)
     unsigned idx = sel >> 3, units, start;
     struct desc __far *d;
 
-    if (!(sel & 4) || idx < LDT_FIRST_FREE || idx >= NLDT)
+    if (!(sel & 4) || idx < LDT_FIRST_FREE || idx >= LDTN(t))
         return FAPI_ERROR;
     d = LDT(t, idx);
     if (d->access == 0)
@@ -642,8 +660,10 @@ static unsigned seg_free(int t, unsigned sel)
         return 0;
     }
     units = (d->limit >> 8) + 1;
-    mem_free(start, units);
-    alloc_units -= units;
+    if (!CODE_GONE(d)) {
+        mem_free(start, units);
+        alloc_units -= units;
+    }
     d->access = 0;
     return 0;
 }
@@ -1198,7 +1218,7 @@ static int seg_compact(unsigned n)
     for (i = 0; i < bmn * MEM_UNIT; i++)
         bm[i] = 0;
     for (t = 0; t < NTASK; t++)         /* Einheit gehoert verschiebbarem */
-        for (i = 1; i < NLDT; i++) {
+        for (i = 1; i < LDTN(t); i++) {
             if (!seg_movable(t, i) || (k = seg_units(t, i)) >= n)
                 continue;
             for (u = seg_start(LDT(t, i)); k; k--, u++)
@@ -1228,7 +1248,7 @@ static int seg_compact(unsigned n)
             took[(q - p) >> 3] |= (unsigned char)(1 << ((q - p) & 7));
         }
     for (t = 0; t < NTASK && r >= 0; t++)
-        for (i = 1; i < NLDT; i++) {
+        for (i = 1; i < LDTN(t); i++) {
             struct desc __far *d = LDT(t, i);
             if (!seg_movable(t, i) || (k = seg_units(t, i)) >= n)
                 continue;
@@ -1388,14 +1408,17 @@ static unsigned seg_ucnt(int t, unsigned i)
 /* ein Segment hinausschreiben -> 1 */
 static int seg_out(void)
 {
-    unsigned look, i, units, k, j, len, st;
+    unsigned long n;
+    unsigned i, units, k, j, len, st;
     int t, sl;
     struct desc __far *d;
 
     if (!sw_sel || mem_noswap)
         return 0;
-    for (look = 0; look < 2u * NTASK * NLDT; look++) {
-        if (++sw_ci >= NLDT) {
+    for (t = 0, n = 0; t < NTASK; t++)
+        n += 2UL * LDTN(t);
+    for (; n; n--) {
+        if (++sw_ci >= LDTN(sw_ct)) {
             sw_ci = 1;
             if (++sw_ct >= NTASK)
                 sw_ct = 0;
@@ -1459,7 +1482,7 @@ static int seg_np(int t, unsigned idx)
     struct desc __far *d;
     unsigned units, k, j, len, s, u;
 
-    if (idx == 0 || idx >= NLDT || !sw_sel)
+    if (idx == 0 || idx >= LDTN(t) || !sw_sel)
         return 0;
     d = LDT(t, idx);
     if ((d->access & 0x98) != 0x10)     /* nur fehlende Datensegmente     */
@@ -1642,7 +1665,7 @@ static unsigned mem_get(unsigned n)
     if ((u = mem_alloc(n)) != 0)
         return u;
     win_save(w);
-    while (!(u = mem_alloc(n)) && (seg_compact(n) || code_drop() || seg_out()))
+    while (!(u = mem_alloc(n)) && (abs_drop(n) || seg_compact(n) || code_drop() || seg_out()))
         ;
     win_restore(w);
     return u;
@@ -1886,7 +1909,7 @@ static int load_program(int t, int drive, const char *path)
     task[t].code_fsize = ld_fsize;
     if (ld_cu && !ld_shared)
         image_units += ld_cn;
-    for (n = 0; n < NLDT; n++)
+    for (n = 0; n < LDTN(t); n++)
         LDT(t, n)->access = 0;
     ldt_lo[t] = 0;
     task[t].code_gone = 0;
@@ -2222,7 +2245,7 @@ static void task_end(int t)
     ipc7_end(t);                            /* Zeitgeber, Warteschlangen  */
     cw_end(t, task[t].bg == 2 ? p : -1, RCAB(t));   /* FAPI_CWAIT (ipc7.c) */
     np_task_end(t);                         /* Named Pipes               */
-    for (idx = LDT_FIRST_FREE; idx < NLDT; idx++)
+    for (idx = LDT_FIRST_FREE; idx < LDTN(t); idx++)
         if (LDT(t, idx)->access != 0)
             seg_free(t, USEL(idx));
     seg_drop_sw(t, 1);                          /* ausgelagert (5.4)     */
@@ -2259,6 +2282,7 @@ static void task_end(int t)
             task[i].parent = -1;
     task[t].state = T_FREE;
     vio_task_end(s, t);                     /* Vollbild zuruecknehmen   */
+    kf_ldt_small(t);
 
     if (p >= 0)
         CRCAB(p) = RCAB(t);      /* fuer ERRORLEVEL          */

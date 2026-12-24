@@ -20,7 +20,6 @@ static WORD wg_seg(WORD s, WORD n, WORD sz)
     WORD b = n * sz;                    /* 256 * 256 = 0: 64 KB          */
     if (!s)
         return seg_new(b);
-    (void)*(volatile BYTE FAR *)MKFP(s, 0);     /* 5.x: ausgelagert holen */
     return NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, s, b)) ? 0 : s;
 }
 int w_grow(void)
