@@ -1517,6 +1517,11 @@ unsigned long ne_ihnd[NTASK];           /* SEG_INTHND: CS << 16 | IP, 0 aus */
 unsigned long ne_nphnd[NTASK];          /* SEG_NPHND (Laden bei Bedarf)   */
 unsigned char ne_innp[NTASK];
 unsigned short ne_xcpt[NTASK][4];          /* SEG_XCPTHND: IP, CS, SP, SS  */
+static unsigned long ne_phnd;           /* SEG_PTRHND: Mauszeiger der GUI  */
+signed char ne_pht = -1;
+volatile unsigned char mou_new;
+extern unsigned long slice_start;       /* kernel.c                       */
+#define PTSLICE 5                       /* 50 ms                          */
 static unsigned short ne_sel40s[NTASK]; /* SEG_SEL40: Ersatz fuer 0040h   */
 int __far kf_user_ok(unsigned sel, unsigned off, unsigned len, int write);
 
@@ -1759,6 +1764,8 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 void __far ne_hreset(int t)
 {
     ne_ihnd[t] = ne_nphnd[t] = 0;
+    if (ne_pht == t)
+        ne_pht = -1;
     ne_innp[t] = 0;
     ne_xcpt[t][1] = 0;
     ne_sel40s[t] = 0;
@@ -1801,6 +1808,16 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         x[0] = q->ip; x[2] = q->sp; x[3] = q->ss;
         x[1] = q->cs;
+        return 0;
+    }
+    if (op == SEG_PTRHND) {
+        ne_pht = -1;
+        if (!a)
+            return 0;
+        if ((a & 7) != 7)
+            return FAPI_ERROR;
+        ne_phnd = ((unsigned long)a << 16) | b;
+        ne_pht = (signed char)t;
         return 0;
     }
     if (op == SEG_SEL40) {              /* Ersatz fuer Selektor 0040h  */
@@ -1896,6 +1913,19 @@ static unsigned r3_push(unsigned *f, unsigned w0, unsigned long h)
     f[2] = (unsigned)h;
     f[4] &= ~0x100u;                    /* TF                              */
     return 0;
+}
+
+/* Takt aus Ring 3 (start.asm irq0) im Prozess der GUI: wartet ein Maus-
+   ereignis oder ist seine Zeitscheibe um, springt er in den Handler
+   (SEG_PTRHND). Der zieht den Zeiger nach und gibt ab - sonst standen
+   Maus und alle Sitzungen, solange ein Win16-Programm nur rechnet. Er
+   prueft selbst, ob der unterbrochene Code das erlaubt; sonst kommt der
+   naechste Takt wieder. f: wie r3_try ab "Vektor" (f[2] IP, f[3] CS ...) */
+void __far ne_ptr(unsigned *f)
+{
+    if ((mou_new || get_ticks() - slice_start >= PTSLICE) &&
+        (f[4] & 0x200) && f[F_SP] >= 256)
+        r3_push(f, 0, ne_phnd);
 }
 
 /* #NP: Codesegment mit P = 0 (SEG_ABSENT) -> Handler des Prozesses

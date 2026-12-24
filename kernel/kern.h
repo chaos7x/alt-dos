@@ -254,7 +254,9 @@ void __far vio_mou_reg(unsigned buttons);             /* Maus angemeldet       *
 void __far vio_mou_unreg(void);                           /* Maustreiber entladen */
 void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrupt */
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
-int __far vio_mou_read(int s, unsigned char *e);     /* 1 = Ereignis (10 Byte) */
+int __far vio_mou_read(int s, unsigned char *e, int peek);  /* 1 = Ereignis (10 Byte) */
+extern volatile unsigned char mou_new;  /* SEG_PTRHND: Mausereignis wartet */
+extern signed char ne_pht;              /* ... Task des Handlers, -1 keiner */
 void __far vio_mou_show(int s, int on);
 unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v);
 int __far vio_paste(int take);                       /* Konsolenmaus: einfuegen */
@@ -344,6 +346,7 @@ unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
 unsigned __far ne_modname(int t, unsigned h, char *buf);
 unsigned __far ne_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                        unsigned a3, unsigned short *fr);
+void __far ne_ptr(unsigned *f);            /* irq0: Mauszeiger der GUI (SEG_PTRHND) */
 unsigned __far ne_r3int(int t, unsigned *f);   /* start.asm r3_try: Ausnahme aus Ring 3 */
 extern unsigned long ne_ihnd[];
 extern unsigned char ne_sh[128];        /* LDT-Eintraege der DLLs (alle Tasks) */

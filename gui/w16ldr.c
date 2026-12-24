@@ -79,6 +79,7 @@ static int lread_near(void *b, WORD n)
     lpos += n;                          /* Stelle mitzaehlen (w16_ord_byname) */
     return DosRead(lh, b, n) != n;
 }
+static BYTE np_busy;
 static int lread_sel(WORD sel, WORD off, WORD n)
 {
     WORD r;
@@ -88,6 +89,8 @@ static int lread_sel(WORD sel, WORD off, WORD n)
         lpos += r;
         if (r != k)
             return 1;
+        if (!np_busy)                   /* nicht im #NP-Weg              */
+            gdi_ptrpoll();
         off += k;
         n -= k;
     }

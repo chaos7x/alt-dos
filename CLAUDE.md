@@ -1377,6 +1377,11 @@ nur bis zum ersten Sektor voraus, der schon im Cache steht, `bc_put`.
 `grow_open` in modfs.c, DosWrite mit 0 Byte leert den Cache (`dasd_rw`),
 `part_rescan` behält verlängerte Laufwerke; Bedienung in DISKMAN (173).
 Kein Auftrag für 5.7, erst fragen.
+(179) erledigt 24.12.2026 (main e791d61c, auch 5.6.1): Symbol über
+WM_QUERYDRAGICON (`wic_draw`), Alt+Tab-Feld aus einer Bitmap (`cs_paint`).
+(180) erledigt 24.12.2026 (5.7, 5.6.1, 6.6.1 und main zugleich):
+Mauszeiger läuft, während ein Win16-Programm rechnet (`SEG_PTRHND` 16,
+`MOU_PEEK` 8, `gdi_ptrpoll`); nur auf 5.x gibt der Handler auch ab.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
