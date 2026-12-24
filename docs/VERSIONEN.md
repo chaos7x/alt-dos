@@ -56,7 +56,8 @@ e6acb1e0 Tasten in Word nach „Tips und Tricks“,
 Word, Excel, PowerPoint und Access zugleich (3c507684 wachsende
 Fenstertabelle, dazu wachsende Klassentabelle und Palettenschleife),
 Excel beim ersten Start (Haken systemweit, Kurzübersicht), letzter Dialog
-des Office-Setups hinter dem Programm-Manager (`mdi_act`);
+des Office-Setups hinter dem Programm-Manager (`mdi_act`), veralteter
+Inhalt beim Vorauslesen im Platten-Cache (f47c7378);
 dazu Platz für „6.6.1“ in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
