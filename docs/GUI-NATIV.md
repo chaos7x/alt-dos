@@ -759,6 +759,13 @@ gibt seins nur so heraus und stand verkleinert mit dem allgemeinen Symbol
 da. Gezeichnet wird aus der Hauptschleife, deshalb wird die Nachricht
 gepostet, DispatchMessage merkt sich die Antwort (`dicon`) und zeichnet
 neu.
+Eigene Programme melden ihre Klasse ohne Symbol an; für sie nimmt
+`wic_draw` das erste Symbol aus ihrer Datei (`px_icon` in gsrv.c, einmal
+je Programm geladen; Dateiname vom Kernel über PROC_INFO, gesucht wie bei
+ExtractIcon). Rechner, Notizen, Uhr, Systeminfo usw. zeigen damit
+verkleinert und bei Alt+Tab dasselbe Symbol wie im Programm-Manager;
+Programme ohne Symbol in der Datei (Task-Manager) das allgemeine. Nur 6.7,
+geprüft in QEMU (16 Farben und True Color), RUNALL unverändert.
 
 **Programm-Manager-Gruppen** (17.12.2026, vom Nutzer gemeldet: untere
 Reihe der Gruppe „Microsoft Office“ abgeschnitten, Titel wie

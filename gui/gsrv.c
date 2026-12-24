@@ -29,6 +29,8 @@ int  user_task_hung(int t);
 #define PX_STK   12288u                 /* Stapel eines Vertreters       */
 #define NMB      8                      /* Briefkasten                   */
 
+BOOL API DestroyIcon(WORD h);
+
 struct px {
     BYTE  used, pw;                     /* pw: wartet in px_wait          */
     WORD  hq;                           /* Schlange des Kunden            */
@@ -41,6 +43,7 @@ struct px {
     WORD  ssp;                          /* freier Rahmen im Server-Teil   */
     BYTE  mh, mt;
     WORD  mb[NMB][3];                   /* Kennwort, Daten unten/oben     */
+    WORD  icon;                         /* Programmsymbol (px_icon), 1 keins */
 };
 static WORD px_sel;
 #define PX(t)     ((struct px FAR *)MKFP(px_sel, (t) * sizeof(struct px)))
@@ -80,6 +83,23 @@ int px_is(int t)
 {
     return px_sel && PX(t)->used;
 }
+/* Symbol eines eigenen Programms: das erste aus seiner Datei (Ressourcen-
+   teil), einmal geladen, je Programm eins; 0 = keins. Den Dateinamen
+   kennt der Kernel (der Name aus GuiInit ist deutsch: NOTIZEN) */
+WORD px_icon(int t)
+{
+    WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx);
+    static struct fapi_proc pi;
+    if (!px_is(t))
+        return 0;
+    if (!PX(t)->icon) {
+        WORD ic = 0;
+        if (!NK_FAILED(fapi_call(FAPI_PROC, PROC_INFO, PX(t)->pid, (WORD)&pi)))
+            ic = ExtractIcon(0, pi.name, 0);
+        PX(t)->icon = ic ? ic : 1;
+    }
+    return PX(t)->icon > 1 ? PX(t)->icon : 0;
+}
 int px_is_inst(WORD hinst)
 {
     int t = task_of_inst(hinst);
@@ -112,6 +132,8 @@ void px_reap(int t)
     seg_del(p->ssel);
     seg_del(wt[t].hinst);
     wt[t].hinst = 0;
+    if (p->icon > 1)
+        DestroyIcon(p->icon);
     p->used = 0;
 }
 
