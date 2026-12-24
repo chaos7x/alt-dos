@@ -1443,6 +1443,11 @@ gesperrter Kombinationsfelder). 5.6 nur auf Wort des Nutzers.
 AIC7XXX.SYS, `IDE.SYS` mit Kanaltabelle (3./4. Kanal ISA, PCI-Karten).
 Der größere Vorladebereich (`PRE_HI`) und die Speicherkarte (`mem_cap`)
 betreffen nur `main`. Kein Auftrag für 5.7, erst fragen.
+(195) Audio-CD als WAV-Dateien (main 7d6c8700, 24.12.2026):
+`cdda_*` in ISO9660.IFS, `DH_CDDA`/`cd_dda` (cdra.c), `CDA_READ` in
+`drivers/cdaudio.h` und allen CD-Treibern, `cd_toc`, `dem_cd_size`;
+286-Code. Warten im `cd_dda` über `kf_ufs_block` (Kernelsperre abgeben).
+Kein Auftrag für 5.7, erst fragen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
