@@ -35,10 +35,10 @@ Speicher“).
 | 08800h – 08BFFh | gemeinsamer FAT-Cache (`FCACHE_LIN`, 1 KB), ebenfalls Rückfall |
 | 09000h – 0AFFFh | Belegungs-Bitmap (8 KB, reicht für 256 MB); bei mehr RAM liegt sie im ersten passenden RAM über 1 MB (bis 128 KB, zwei Selektoren) |
 | 0B000h – 0FFFFh | nach dem Start frei |
-| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 448 KB): Codesegmente KCODE, KCODE2 bis KCODE5 hintereinander, dazu PROCFS (PTEXT) und der Startcode ITEXT/IDATA, dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 (DOS-Box) unter 16 MB RAM ohne Box ausgelagert (`docs/BOXCODE-BEDARF.md`) |
+| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 432 KB): Codesegmente KCODE, KCODE2 bis KCODE5 hintereinander, dazu PROCFS (PTEXT) und der Startcode ITEXT/IDATA, dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 (DOS-Box) unter 16 MB RAM ohne Box ausgelagert (`docs/BOXCODE-BEDARF.md`) |
 | hinter DGROUP | Fenster für den Kernelstapel des laufenden Tasks (`kstk_off`, seit 6.5: je Task eine eigene Seite, eingeblendet beim Taskwechsel) |
 | Kernelende – INT-12h-Grenze | frei, Speicherverwaltung |
-| 80000h – EBDA | nur beim Start von Platte mit ≥ 600 KB konventionell: Vorladebereich (`pre_seg` 8000h, ~127 KB), wird nach `CONFIG.SYS` freigegeben |
+| 7C000h – EBDA | nur beim Start von Platte mit ≥ 600 KB konventionell: Vorladebereich (`PRE_HI`, ~143 KB; bis 24.12.2026 ab 80000h), wird nach `CONFIG.SYS` freigegeben |
 | EBDA – 9FFFFh | EBDA des BIOS (Adresse in 40:0Eh), nie vergeben |
 | A0000h – BFFFFh | Bildspeicher (VGA, B8000h Text) – nie vergeben |
 | C0000h – FFFFFh | Video-BIOS, Options-ROMs, Shadow-RAM, System-BIOS – nie vergeben |
@@ -132,7 +132,7 @@ bleibt, damit es sich zurückportieren lässt.
   irgendwo im RAM. Freie Lücken der UMA (A0000h–FFFFFh) nutzen nur die
   Boxen als UMB/EMS-Rahmen wie heute.
 - **Kernel ab 1 MB** (physisch 100000h), statt ab 10000h. Damit fällt die
-  Grenze 448 KB für `ATDOS.SYS` weg, und der Kernel liegt nicht mehr im
+  Grenze 432 KB für `ATDOS.SYS` weg, und der Kernel liegt nicht mehr im
   Bereich, den Boxen und BIOS brauchen. Der Lader muss dafür A20 an haben
   und die Datei über 1 MB legen (Unreal Mode, Protected-Mode-Kopie oder
   INT 15h 87h).

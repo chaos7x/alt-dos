@@ -8,7 +8,7 @@ Untergrenze 386SX mit 2 MB (CLAUDE.md „Testmaschinen 6.0“) und der Weg
 zu 7.0, das auf derselben Maschine laufen soll.
 
 Heute gibt der Kernel nach dem Start schon **Puffer** zurück (1000h–5FFFh,
-B000h–FFFFh, Vorladebereich 80000h, CONFIG.SYS-Segment `cfg_sel`, siehe
+B000h–FFFFh, Vorladebereich 7C000h (`PRE_HI`), CONFIG.SYS-Segment `cfg_sel`, siehe
 `docs/SPEICHERKARTE.md`), aber keinen **Code**: `kmain`, `config_sys`,
 `pci_init`, `pnp_init`, `mem_init`, `paging_init` usw. bleiben im RAM
 liegen, obwohl sie nie wieder laufen. Dasselbe gilt für die Erkennung in

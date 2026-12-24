@@ -6,9 +6,9 @@ Vorladebereich (kernel/preload.c)?
 Aufruf: precheck.py cd-verzeichnis
 
 Der Kernel laedt CONFIG.SYS, die BASEDEV=-Treiber, ISO9660.IFS und
-HPFS.IFS als erste in den Bereich ab 80000h. Er reicht bis zur EBDA, bei
+HPFS.IFS als erste in den Bereich ab 7C000h (PRE_HI). Er reicht bis zur EBDA, bei
 600 KB konventionellem Speicher (darunter nimmt preload.c den kleinen
-Bereich) sind das 88 KB. Fehlt HPFS.IFS dort, bekommen HPFS-Platten ihren
+Bereich) sind das 104 KB. Fehlt HPFS.IFS dort, bekommen HPFS-Platten ihren
 Buchstaben erst hinter allen FAT-Laufwerken und SETUP richtet auf dem
 falschen C: ein (vom Nutzer gemeldet, 17., 21. und 23.12.2026). Alles
 Weitere laedt der Kernel notfalls von der CD.
@@ -16,7 +16,7 @@ Weitere laedt der Kernel notfalls von der CD.
 import os
 import sys
 
-GRENZE = (600 - 512) * 1024
+GRENZE = (600 - 496) * 1024
 
 
 def main():

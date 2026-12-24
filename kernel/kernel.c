@@ -8547,14 +8547,14 @@ void __far kmain(void)
     if (!a20_ok)                        /* ohne A20 nichts ueber 1 MB    */
         mem_ext_kb = e820_n = e801_lo = e801_hi = 0;
     /* frei ab dem Ende der Kernel-Daten (Code und Daten liegen ab 10000h) */
-    /* vorgeladene Treiber bei 80000h (preload.c) erst nach CONFIG.SYS
+    /* vorgeladene Treiber ab PRE_HI (preload.c) erst nach CONFIG.SYS
        freigeben: bis dahin endet der konventionelle Speicher dort */
     kstk_lin = (KDATA_LIN + kdata_size + MEM_PAGE - 1) & ~(MEM_PAGE - 1UL);
     kstk_off = (unsigned)(kstk_lin - KDATA_LIN);    /* Stapelfenster: eine */
     if (kstk_lin - KDATA_LIN + MEM_PAGE > 0x10000UL)    /* Seite, gehoert  */
         panic("DGROUP zu gross fuer das Stapelfenster");   /* nie mem   */
     mem_init((kstk_lin >> 12) + 1,
-             (npre && pre_seg == 0x8000) ? 512 : mem_conv_kb);
+             (npre && pre_seg == PRE_HI) ? PRE_HI / 64 : mem_conv_kb);
     if (a20_ok && mem_ext_kb >= 256 && (pn_n = pn_check()) != 0)
         mem_take(PN_LIN >> 12);         /* Absturzprotokoll: bis pn_boot */
     ldt_init();                         /* LDTs der Tasks (vor paging:   */
@@ -8656,8 +8656,8 @@ void __far kmain(void)
         sys_drive = PRE_DRIVE;
         config_sys();
         vol[PRE_DRIVE].used = pre_on = 0;       /* Z: frei (NET USE)    */
-        if (npre && pre_seg == 0x8000 && mem_conv_kb > 512)
-            mem_free(0x80, mem_conv_kb / 4 - 0x80);      /* 80000h frei */
+        if (npre && pre_seg == PRE_HI && mem_conv_kb > PRE_HI / 64)
+            mem_free(PRE_HI >> 8, mem_conv_kb / 4 - (PRE_HI >> 8));   /* frei */
         sys_drive = find_boot_vol();
         if (sys_drive < 0 && boot_mufs != 4 && bios_attach() >= 0)  /* Rueckfall: INT 13h */
             sys_drive = find_boot_vol();

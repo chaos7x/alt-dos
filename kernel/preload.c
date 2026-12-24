@@ -31,8 +31,8 @@
 #include "kern.h"
 #include "ifs.h"
 
-/* Ablage der vorgeladenen Dateien: ab 6.0 bei 80000h bis vor die EBDA
-   (0040:0013, meist ~127 KB; Stellen in Paragraphen - die Speicher-
+/* Ablage der vorgeladenen Dateien: ab 6.0 bei 80000h, seit 6.7 ab 7C000h
+   (PRE_HI) bis vor die EBDA (0040:0013, meist ~143 KB; Stellen in Paragraphen - die Speicher-
    verwaltung gibt den Bereich erst nach CONFIG.SYS frei, kmain),
    auf Rechnern mit weniger als 600 KB konventionellem Speicher wie
    bisher 0600h-7BFFh (knapp 30 KB) */
@@ -356,8 +356,8 @@ void preload(void)
 cfg:
     boot_lang = 0;
     if (*(unsigned __far *)MK_FP(0x40, 0x13) >= 600) {
-        pre_seg = 0x8000;           /* linear 80000h bis vor die EBDA      */
-        pre_max = (*(unsigned __far *)MK_FP(0x40, 0x13) << 6) - 0x8000;
+        pre_seg = PRE_HI;           /* linear 7C000h bis vor die EBDA      */
+        pre_max = (*(unsigned __far *)MK_FP(0x40, 0x13) << 6) - PRE_HI;
     }
     if (to83("CONFIG.SYS", name) || load(name))
         return;                     /* ohne CONFIG.SYS keine Treiber    */

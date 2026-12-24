@@ -349,13 +349,21 @@ unset KSTK_SOFT
 klink || exit 1
 # der Diskettenbootsektor laedt 160 Sektoren; BSS dahinter nullt der Kernel selbst
 # der Diskettenbootsektor laedt nach Dateigroesse ab 1000:0000; Platz bis
-# 80000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
+# 7C000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
 # Startcode (ITEXT): nur aus Startcode gerufen, fern ueber Segmentgrenzen
 python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/start.o \
     $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
 # Uebersetzte Kerneltexte (nls/*/kernel_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py kernel $B $(ls nls | paste -sd,) || exit 1
-[ $(stat -c %s $B/kernel.bin) -le 458752 ] || { echo "FEHLER: ATDOS.SYS groesser als 448 KB"; exit 1; }
+[ $(stat -c %s $B/kernel.bin) -le 442368 ] || { echo "FEHLER: ATDOS.SYS groesser als 432 KB"; exit 1; }
+# ab 7C000h liegen die vorgeladenen Treiber (PRE_HI in kernel/kern.h): Kernel
+# samt BSS, Auffuellung und Stapelfenster (2 Seiten) muessen darunter enden
+awk '$1 == "DGROUP" && NF == 3 { split($2, a, ":"); print a[1], $3 }' $B/kernel.map | {
+    read seg gr
+    e=$((0x10000 + 0x$seg * 16 + 0x$gr + 8192))
+    [ $e -le $((0x7C000)) ] || { echo "FEHLER: Kernel endet bei $e, ab 7C000h (PRE_HI) liegen die vorgeladenen Treiber"; exit 1; }
+    echo "  Kernel bis $((e / 1024)) KB, Vorladebereich ab 496 KB"
+} || exit 1
 
 echo "Anwendungen"
 nasm -f obj -DCPU386 apps/crt0.asm -o $B/crt0.o
