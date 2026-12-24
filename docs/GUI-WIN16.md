@@ -2493,10 +2493,17 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   startet beim ersten Mal (EXCEL5.INI `Basics=0`) und über „? /
   Kurzübersicht“ das Lernprogramm EXCELCBT.CBT (Microsoft CBT); dessen
   CBTLIB4.DLL sah Excel nicht, Excel wartete ohne Ende auf dem Startbild.
-  Falle: gesendete Nachrichten schon in WinExec zuzustellen, löst zwar
-  Excel, dann öffnet sich aber der Ratgeber von Access nicht mehr.
-  Geprüft in QEMU (Office 4.3c): Kurzübersicht, Lektion „Was ist neu?“,
-  zurück nach Excel, Access-Ratgeber, alle fünf Programme zugleich,
+  Dazu gehört WinExec: sendet das neue Programm schon beim Start einen
+  Rundruf (SendMessage an HWND_BROADCAST, `s_bc`), bearbeitet ihn der
+  Aufrufer noch in WinExec, samt dem, was derselbe Absender gleich danach
+  schickt. Excel wartet danach nur noch mit GetMessage(0, 3F0h, 3FFh);
+  hat es den Rundruf 03F0h dann noch nicht gesehen, nimmt es nach der
+  Rückkehr aus der Kurzübersicht nichts mehr an. Falle: gilt das für alles
+  Gesendete, öffnet sich der Ratgeber von Access nicht mehr (CUECARDS
+  schickt gezielt an ein Fenster von Access, das erst in seiner eigenen
+  Nachrichtenschleife richtig antwortet) – daher nur bei einem Rundruf.
+  Geprüft in QEMU (Office 4.3c): Kurzübersicht, zurück nach Excel und
+  Eingabe in eine Zelle, Access-Ratgeber, alle fünf Programme zugleich,
   RUNALL bytegleich. Offen: die Auswahl nimmt nur die Maus, nicht die
   unterstrichenen Buchstaben.
 - GetModuleFileName für eingebaute Module (Griff 100h + n) liefert wie

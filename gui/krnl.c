@@ -15,6 +15,7 @@
  * (FAPI_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
  */
 #include "gui.h"
+void user_sent(int t);                  /* user.c: an t Gesendetes bearbeiten */
 DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
@@ -2589,8 +2590,29 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        FX-Programme haben keine hInstance, dort weiter 33 */
     if ((i = fx_kind(we_path)) <= 0) {
         i = task_start(we_path, a, show);
-        if (!i)
-            return ts_hinst > 32 ? ts_hinst : 33;
+        if (!i) {
+            /* sendet das neue Programm schon beim Start einen Rundruf
+               (SendMessage an HWND_BROADCAST), nimmt ihn der Aufrufer
+               noch in WinExec an, und zwar an allen seinen Fenstern:
+               Excel 5 wartet gleich danach in GetMessage nur noch auf
+               die Antwort des Lernprogramms und kaeme sonst nie weiter.
+               Gezielt Gesendetes bleibt liegen, bis der Aufrufer selbst
+               Nachrichten holt: Access 2.0 oeffnet seinen Ratgeber nur
+               dann */
+            WORD hi = ts_hinst > 32 ? ts_hinst : 33;
+            struct wtask *k = &wt[cur_task];
+            if (cur_task >= 0 && k->sent == 1 && wt[k->s_from].s_bc) {
+                do {                            /* samt allem, was der  */
+                    if (k->sent == 1)           /* Absender danach noch */
+                        user_sent(cur_task);    /* schickt              */
+                    else
+                        task_yield_to_main();
+                } while (k->sent == 1 || (k->sent == 2 &&
+                         wt[k->s_from].used &&
+                         wt[k->s_from].state != WT_DEAD));
+            }
+            return hi;
+        }
         /* NE, aber keine Task: nie an CONHOST weiterreichen (das meldete
            irrefuehrend "Das Programm laesst sich nicht starten", Test des
            Nutzers mit MSCPYDIS.DLL). Wie LoadModule von Windows: eine DLL
