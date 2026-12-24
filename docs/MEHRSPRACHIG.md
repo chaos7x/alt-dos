@@ -68,7 +68,10 @@ auch im Codesegment Texte stehen dürfen.
   Ja/Nein immer auf `J` **und** `Y` prüfen. Beispiele: `bkey` in MSD, die
   Menüs von EDIT (Alt+Buchstabe aus dem Titel, `alt_menu`).
 - Texte, die ein Programm wieder einliest oder in Dateien schreibt
-  (INI-Schlüssel, Registrierung), nicht übersetzen. Ebenso Fensterklassen,
+  (INI-Schlüssel, Registrierung), nicht übersetzen; im .po steht dann
+  derselbe Text als `msgstr` (24.12.2026: `[Gruppe n]` des Programm-Managers
+  war übersetzt, mit `LANG=EN` waren die Gruppen nach dem Neustart leer).
+  Ebenso Fensterklassen,
   die ein anderes Programm sucht (`PROGRAMME`, die GUI findet damit die
   Shell): anders schreiben als den gleichlautenden Titel, denn gleiche
   Texte werden überall im Programm ersetzt.

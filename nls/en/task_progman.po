@@ -2,7 +2,7 @@
 # apps/task_progman.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "Gruppe "
-msgstr "Group "
+msgstr "Gruppe "
 
 msgid "Gruppen"
 msgstr "Gruppen"

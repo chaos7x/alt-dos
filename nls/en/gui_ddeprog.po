@@ -2,7 +2,7 @@
 # gui/ddeprog.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "Gruppe "
-msgstr "Group "
+msgstr "Gruppe "
 
 msgid "Hauptgruppe|10|10|430|220|0"
 msgstr "Main|10|10|430|220|0"
