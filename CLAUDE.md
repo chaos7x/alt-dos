@@ -1497,6 +1497,11 @@ d4c21e46, 24.12.2026; für 5.7): `def_grp`/`def_item`/`cmd_stdgrp` in
 apps/task_progman.c, `defaults()` legt nur Fehlendes an (Liste der
 Programme wie auf 5.x lassen). 286-Code. Dazu ac610976: `[Gruppe n]` in
 den .po nicht übersetzen, nur falls es dort `nls/` gibt.
+(204) Info-Fenster mit Speicher und Systemressourcen (main
+840a6c53, 24.12.2026; für 5.7): gui/about.c (`ShellAbout`, neu `GuiAbout`),
+`cls_used`/`menu_freep`/`icon_freep`/`gdi_freep`, Vorlage ABOUT in
+gui/res/commdlg.rc, `logo()` in tools/mkicons.py. 286-Code; Tabellen-
+grenzen von 5.x einsetzen und den GUI-Platz (DGROUP) vergleichen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
