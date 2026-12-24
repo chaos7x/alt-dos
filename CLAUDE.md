@@ -837,6 +837,10 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   „S3“; Diskette 5), dazu Grafik-DDI 1.2 `DDI_SYNC`: die Karte arbeitet
   neben der CPU, `b8_bank` in gdi.c wartet vor jedem Zugriff auf den
   Bildspeicher (`docs/DDI.md`); MGA.SYS ebenso (23.12.2026);
+  mit `DDI_LIST` (1.3, 24.12.2026, bisher MGA.SYS; Tseng, S3, Cirrus
+  folgen) ist die Karte maßgeblich statt des Schattenbilds, wer in den
+  Schatten zeichnet, ruft `cpu_on`/`cpu_off` (`docs/GUI-NATIV.md` „Die
+  Karte zeichnet selbst“);
   W32/CIRRUS warten weiter je Auftrag (in 86Box nichts zu gewinnen).
   **Kür** (Entscheidung des Nutzers, 13.12.2026: erst, wenn alles
   andere abgeschlossen ist): Treiber für alles, was 86Box enthält und

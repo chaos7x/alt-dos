@@ -1669,6 +1669,51 @@ Wege auf den Bildspeicher baut, muss über `b8_bank` gehen. Meldet
 `DDI_SYNC` einen Fehler (Einheit hängt), kopiert die GUI alles neu aus
 dem Schatten.
 
+### Die Karte zeichnet selbst (6.7, 24.12.2026)
+
+Entscheidung des Nutzers: Ist ein Kartentreiber da, der es kann
+(`DDIC_LIST` + `DDIC_SYNC` + Zeiger in Hardware, bisher `MGA.SYS`), ist
+in allen Farbtiefen das Bild auf der Karte maßgeblich, nicht mehr das
+Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
+`SET GUIKARTE=0` vor dem Start der GUI schaltet auf den alten Weg.
+
+- **Karte**: Flächen, XOR, Text (GDI, TrueType, eigene
+  Steuerelemente) und Bitmaps gehen als `DDI_LIST` an den Treiber
+  (`gui/acq.c` sammelt, `acq_send`), Verschieben als `DDI_COPY`.
+- **CPU**: Was die Karte nicht kann (Linien, Ellipsen, seltene
+  Rasteroperationen), zeichnet weiter die CPU, im Schattenspeicher als
+  Arbeitsblatt. Gültig ist dort nur das Rechteck `vx0..vy1`; `cpu_on`
+  richtet den Bereich her (`rd` = 1: vorher von der Karte lesen),
+  `card_on` meldet, dass die Karte ihn gleich ändert. **Wer neu in den
+  Schatten zeichnet, muss `cpu_on`/`cpu_off` rufen**, sonst geht das
+  Gezeichnete verloren. Ein Bau mit `-DACQDBG` malt nicht hergerichtete
+  Bereiche magenta.
+- **Lesen von der Karte ist teuer** (warten und über den Bus): `GetPixel`
+  liest Blöcke von 16×8, Umkehren in 256 Farben (Tabelle `inv8`, kann
+  keine Einheit) wird gesammelt und am Stück erledigt (`iq_run`).
+- **Bild verloren** (Sitzung hinten, Karte hängt): alle Fenster zeichnen
+  sich neu (`user_repaint_all`), denn eine Kopie gibt es nicht mehr.
+
+86Box P3B-F, Millennium II, Mittel in ms, vorher / jetzt / Windows 3.11:
+
+| Vorgang | 1024×768, High Color | 640×480, 256 Farben |
+|---|---|---|
+| Word blättern | 66 / 37 / 23 | 27 / 21 / 22 |
+| Word neu zeichnen | 75 / 49 / 11 | – |
+| Excel blättern | 26 / 8 / 5 | 7,8 / 3,8 / – |
+| Excel neu zeichnen | 49 / 22 / 10 | 27 / 16 / 8 |
+| Excel Pfeiltaste | – | 6,2 / 4,2 / 0,9 |
+| Access blättern | 19 / 12 / 4 | – |
+| Access neu zeichnen | 117 / 49 / – | 38 / 24 / – |
+| PowerPoint Folie | 66 / 48 / 29 | 55 / 54 / 24 |
+
+Geprüft in 86Box: Schlussbilder von Word, Excel, Access und PowerPoint
+gleich wie vorher; Zufallsszenen aus elf Zeichenarten in 8, 16 und 32 Bit
+ohne einen abweichenden Punkt; Win16-Testreihe mit und ohne Karte
+bytegleich (8 Bit); Wechsel zu einer DOS-Box mit Grafik und zurück. QEMU
+ohne Kartentreiber (16 und 256 Farben): Testreihe bytegleich mit dem
+Stand davor.
+
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 
 Kann `MGA.SYS` den Zeiger zeichnen (`MGA_CURSOR` gelingt in `acc_setup`),

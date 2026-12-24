@@ -890,7 +890,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   ein; dazu der Mauszeiger in Hardware (TVP3026 bzw. DAC der Mystique),
   beim Sitzungswechsel aus- und eingeschaltet; `/R:75` stellt die
   Bildwiederholrate über die PLL der Karte ein (50–160 Hz, statt der
-  60 Hz des BIOS); eigener Modus 1152×864 in 8, 15, 16 und 32 Bit, den
+  60 Hz des BIOS); in 6.7 zeichnet die Karte auch Text und Bitmaps
+  selbst, ohne Kopie des Bildes im Speicher (`SET GUIKARTE=0`: wie
+  bisher); eigener Modus 1152×864 in 8, 15, 16 und 32 Bit, den
   das BIOS der Karten nicht kennt (Zeitgebung und Takt stellt der
   Treiber, 75 Hz). Einzelheiten in `docs/TREIBER.md`
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
