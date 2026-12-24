@@ -700,12 +700,10 @@ static void nc_paint(struct wnd FAR *w)
     if (sb_cls(w))
         sb_take(w);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
-        struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
-        WORD ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
         short n = fstrlen(w_text(w)), tw, ty = t + 36;
         BYTE bg = (w->style & WS_CHILD) ? sc(12) : sc(1);
         dc_rawfill(dc, l, t, r, bt, bg);
-        DrawIcon(dc, (ICW - 32) / 2, 2, ic);
+        wic_draw(dc, (ICW - 32) / 2, 2, w);
         /* Beschriftung in der kleinen Schrift wie Windows 3.1 (MS Sans
            Serif 8, ohne die Rasterschrift AT Sans) - in fester Breite
            passten nur 9 Zeichen ("Hauptgrup", vom Nutzer gemeldet,
@@ -2839,27 +2837,10 @@ static int cs_ok(struct wnd FAR *w)
            HW(w - ww) != desktop &&
            ((w->style & WS_CAPTION) == WS_CAPTION || (w->style & WS_MINIMIZE));
 }
-static void cs_draw(void)
+static void cs_draw(int neu)
 {
-    struct wnd FAR *w;
-    struct wcls FAR *c;
-    HDC dc;
-    WORD ic;
-    short n, tw, l = cs_r.left, t = cs_r.top, r = cs_r.right, b = cs_r.bottom;
-    if (cs_i >= cs_n || (w = &ww[cs_lst[cs_i]]) == 0 || !w->used || (dc = dc_get(0, 0, 0)) == 0)
-        return;
-    c = w->cls ? &cl[w->cls - 1] : 0;
-    ic = c && c->icon ? c->icon : LoadIcon(0, MKFP(0, 32512));
-    dc_rawfill(dc, l, t, r, b, sc(C_FRAME));
-    dc_rawfill(dc, l + 2, t + 2, r - 2, b - 2, sc(C_BTN));
-    ui_bevel(dc, l + 2, t + 2, r - 2, b - 2, 0);
-    DrawIcon(dc, l + 16, t + (b - t - 32) / 2, ic);
-    n = fstrlen(w_text(w));
-    while (n > 0 && (tw = gfx_ftextw(0, w_text(w), n)) > r - l - 76)
-        n--;
-    if (n > 0)
-        dc_ftext(dc, 0, l + 64, t + (b - t - gfx_fh(0)) / 2, w_text(w), n, 0);
-    dc_release(dc);
+    if (cs_i < cs_n)
+        cs_paint(&ww[cs_lst[cs_i]], &cs_r, neu);
     cs_t = ticks();
 }
 static void cs_step(int back)
@@ -2885,7 +2866,7 @@ static void cs_step(int back)
         cs_i = 0;
     }
     cs_i = (BYTE)(back ? (cs_i + cs_n - 1) % cs_n : (cs_i + 1) % cs_n);
-    cs_draw();
+    cs_draw(1);
 }
 static void cs_poll(void)
 {
@@ -2893,10 +2874,11 @@ static void cs_poll(void)
     struct wnd FAR *w;
     if (fapi_call(FAPI_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
         if (ticks() - cs_t >= 20)       /* von Programmen uebermalt?     */
-            cs_draw();
+            cs_draw(0);
         return;
     }
     cs_on = 0;
+    cs_paint(0, 0, 0);
     expose(&cs_r);                      /* Kasten weg                    */
     if (cs_i >= cs_n)
         return;
@@ -5033,6 +5015,17 @@ LONG API DispatchMessage(const MSG FAR *m)
         return r;
     }
     hk_cwp_skip = 1;
+    if (m->message == 0x0037 && w->dicon == 1) {    /* Antwort auf wic_draw */
+        WORD ic = (WORD)send_msg(m->hwnd, 0x0037, 0, 0);
+        if (ic > 1 && (w = wptr(m->hwnd)) != 0) {
+            w->dicon = ic;
+            if (cs_on)
+                cs_draw(1);
+            if (w->style & WS_MINIMIZE)
+                w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+        }
+        return ic;
+    }
     return send_msg(m->hwnd, m->message, m->wParam, m->lParam);
 }
 BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp)
