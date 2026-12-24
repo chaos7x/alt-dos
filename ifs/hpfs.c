@@ -122,8 +122,30 @@ struct st {
 };
 static struct st st_tab[NSLOT];
 static struct st *S;
+static unsigned nc_gen = 1;             /* Stand der gemerkten Suchen     */
+static unsigned char nc_err;            /* Lesefehler: nicht merken       */
 static unsigned dmasel;
 static unsigned clock_;
+/* Gemerkte Suchen wie in fat.c (dn_slot): Name bis 14 Zeichen in einem
+   Verzeichnis -> Eintrag, fnode 0 = gibt es nicht. Gilt bis zum naechsten
+   Schreiben (nc_gen in wr, mount) */
+#define NC_N 64
+#define NC_L 14
+static struct nc {
+    struct st *vol;
+    unsigned gen;
+    unsigned long dir, fnode, size, mtime, dno;
+    unsigned off;
+    unsigned char l, nlen, attr, flags;
+    char n[NC_L], name[NC_L];
+} nc_tab[NC_N];
+static void nc_change(void)
+{
+    unsigned i;
+    if (++nc_gen == 0)                          /* Zaehler einmal herum  */
+        for (nc_gen = 1, i = 0; i < NC_N; i++)
+            nc_tab[i].vol = 0;
+}
 static unsigned short g_date, g_time;   /* to_fat (keine Adressen auf SS) */
 
 static unsigned char __far *dma(void) { return MK_FP(dmasel, 0); }
@@ -161,6 +183,8 @@ static int rd_n(unsigned long sec, unsigned k)
     if (sec >= me->nsec && me->nsec)
         return -1;
     r = devhlp(DH_BLKREAD, (unsigned)(lba >> 16), me->dev | (k << 8), (unsigned)lba) ? -1 : 0;
+    if (r)
+        nc_err = 1;
     S = me;
     return r;
 }
@@ -212,6 +236,8 @@ static int cmpn(const unsigned char *a, unsigned la, const unsigned char *b, uns
     unsigned i, l = la < lb ? la : lb;
     unsigned char x, y;
     for (i = 0; i < l; i++) {
+        if (a[i] == b[i])
+            continue;
         x = upc(a[i]);
         y = upc(b[i]);
         if (x != y)
@@ -289,31 +315,21 @@ static void make_alias(const unsigned char *n, unsigned l, char *out)
 }
 
 /* ---- Zeit: Sekunden seit 1970 (Ortszeit) <-> FAT-Datum/-Zeit ----------- */
-/* 32/32-Bit-Division durch Schieben (kein __U4D) */
-static unsigned long dm_rem;            /* Rest von udivmod              */
-static unsigned long udivmod(unsigned long a, unsigned long b)
-{
-    unsigned long q = 0, r = 0;
-    int i;
-    for (i = 31; i >= 0; i--) {
-        r = (r << 1) | ((a >> i) & 1);
-        if (r >= b) {
-            r -= b;
-            q |= 1UL << i;
-        }
-    }
-    dm_rem = r;
-    return q;
-}
+/* 32 / 16 Bit mit DIV: Ergebnis unten, Rest oben. Das Ergebnis muss in
+   16 Bit passen (Bit fuer Bit kostete jede Zeitangabe auf dem 286 ~1 ms) */
+unsigned long div16(unsigned long a, unsigned b);
+#pragma aux div16 = "div bx" parm [dx ax] [bx] value [dx ax] modify exact [dx ax];
 
 static const unsigned char mdays[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
 static void to_fat(unsigned long t, unsigned short *date, unsigned short *time)
 {
-    unsigned long days, rem, r2;
+    unsigned long q, rem;
+    unsigned days, r2;
     unsigned y = 1970, m = 0, yl, ml, h, mi;
-    days = udivmod(t, 86400UL);
-    rem = dm_rem;
+    q = div16(t >> 7, 675);                     /* 86400 = 128 * 675     */
+    days = (unsigned)q;
+    rem = ((q >> 16) << 7) | ((unsigned)t & 127);
     for (;;) {
         yl = SCHALT(y) ? 366 : 365;
         if (days < yl)
@@ -328,16 +344,17 @@ static void to_fat(unsigned long t, unsigned short *date, unsigned short *time)
         days -= ml;
         m++;
     }
-    h = (unsigned)udivmod(rem, 3600);
-    r2 = dm_rem;
-    mi = (unsigned)r2 / 60;
+    q = div16(rem, 3600);
+    h = (unsigned)q;
+    r2 = (unsigned)(q >> 16);
+    mi = r2 / 60;
     if (y < 1980) {
         *date = (1 << 5) | 1;
         *time = 0;
         return;
     }
-    *date = (unsigned short)(((y - 1980) << 9) | ((m + 1) << 5) | ((unsigned)days + 1));
-    *time = (unsigned short)((h << 11) | (mi << 5) | (((unsigned)r2 % 60) >> 1));
+    *date = (unsigned short)(((y - 1980) << 9) | ((m + 1) << 5) | (days + 1));
+    *time = (unsigned short)((h << 11) | (mi << 5) | ((r2 % 60) >> 1));
 }
 
 /* ---- Einhaengen -------------------------------------------------------- */
@@ -346,6 +363,7 @@ static int mount(void)
     unsigned k, off;
     unsigned long cpd, cps;
 
+    nc_change();
     S->ok = 0;
     S->nfree_ok = 0;
     S->dn_sec = 0;
@@ -539,11 +557,74 @@ static int find_alias(unsigned long dir, const char *want)
 /* Pfad "\A\B" -> ent (Stamm: ent.fnode = root, Attribut Verzeichnis);
    S->np bekommt mit mode 1 die Namen vom Datentraeger, mit 2 die
    Kurznamen (NAMEPATH) */
+/* Verzeichnis dir, Name comp (k Zeichen) -> 0 = gefunden (S->ent) */
+static int find_nc(unsigned long dir, unsigned k)
+{
+    struct nc *e = 0;
+    unsigned i, h;
+    int rc;
+    if (k <= NC_L) {
+        for (i = 0, h = (unsigned)dir; i < k; i++)
+            h = (h << 1 | h >> 15) + (unsigned char)S->comp[i];
+        e = &nc_tab[(h ^ h >> 6) & (NC_N - 1)];
+        if (e->vol == S && e->gen == nc_gen && e->dir == dir && e->l == k) {
+            for (i = 0; i < k && e->n[i] == S->comp[i]; i++)
+                ;
+            if (i == k) {
+                if (!e->fnode)
+                    return -1;
+                for (i = 0; i < e->nlen; i++)
+                    S->ent.name[i] = e->name[i];
+                S->ent.name[i] = 0;
+                S->ent.nlen = e->nlen;
+                S->ent.attr = e->attr;
+                S->ent.flags = e->flags;
+                S->ent.fnode = e->fnode;
+                S->ent.size = e->size;
+                S->ent.mtime = e->mtime;
+                S->ent.dno = e->dno;
+                S->ent.off = e->off;
+                return 0;
+            }
+        }
+    }
+    nc_err = 0;
+    rc = find(dir, (unsigned char *)S->comp, k);
+    if (rc) {
+        for (i = h = 0; S->comp[i]; i++)
+            if (S->comp[i] == '~')
+                h = 1;
+        if (h)
+            rc = find_alias(dir, S->comp);
+    }
+    if (!e || nc_err || (!rc && S->ent.nlen > NC_L))
+        return rc;
+    for (i = 0; i < k; i++)
+        e->n[i] = S->comp[i];
+    e->l = (unsigned char)k;
+    e->vol = S;
+    e->gen = nc_gen;
+    e->dir = dir;
+    e->fnode = 0;
+    if (!rc) {
+        for (i = 0; i < S->ent.nlen; i++)
+            e->name[i] = S->ent.name[i];
+        e->nlen = S->ent.nlen;
+        e->attr = S->ent.attr;
+        e->flags = S->ent.flags;
+        e->fnode = S->ent.fnode;
+        e->size = S->ent.size;
+        e->mtime = S->ent.mtime;
+        e->dno = S->ent.dno;
+        e->off = S->ent.off;
+    }
+    return rc;
+}
+
 static int walk(const char __far *path, int mode)
 {
     unsigned long dir = S->root;
-    unsigned i, k, p = 0;
-    unsigned char c;
+    unsigned i, k, p;
 
     S->ent.fnode = S->root;
     S->ent.attr = ATTR_DIR;
@@ -565,13 +646,8 @@ static int walk(const char __far *path, int mode)
         while (path[i] == '\\')
             i++;
         dir = S->ent.fnode;
-        if (find(dir, (unsigned char *)S->comp, k)) {
-            for (c = 0, p = 0; S->comp[p]; p++)
-                if (S->comp[p] == '~')
-                    c = 1;
-            if (!c || find_alias(dir, S->comp))
-                return -1;
-        }
+        if (find_nc(dir, k))
+            return -1;
         S->parent = dir;
         if (mode) {
             const char *nm = S->ent.name;
@@ -764,6 +840,7 @@ static int wr(unsigned long sec)
     struct st *me = S;
     unsigned long lba = me->start + sec;
     int r;
+    nc_change();
     if (sec >= me->nsec)
         r = -1;
     else
