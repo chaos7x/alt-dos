@@ -30,6 +30,25 @@ Prüfung freier Ports las den PnP-Lese-Port mit und verlor so IRQ/DMA der
 Karte; in 86Box mit der PCnet-ISA+ geprüft („ISA-PnP: ADV55AA 220h,
 IRQ 5, DMA 3“).
 
+AT-DOS 6.6.2 zur Prüfung (Entscheidung des Nutzers, 24.12.2026: „6.6.2
+vorbereiten“): Zweig `6.6` = 6.6.1 plus acht Korrekturen von `main`:
+b98674de Speichergröße bei falscher BIOS-Karte, 42441987 Speicherrest
+beim Start der GUI, 3b2ab0ea Auswahllisten und Menüs in Excel per Maus,
+f8882b99 Menü des Office-Managers, eba46182 Symboltabelle wächst,
+f33734a3 Symbol von Access, f2067eb5 Treppe im Multimedia Viewer,
+c8e915e4 grauer Pfeil gesperrter Kombinationsfelder. Ein Push dorthin
+baut per CI nur noch die Testfassung `test-6.6.2` (Vorabversion, nicht
+neueste); das Release `v6.6.1` bleibt unverändert. Nach der Freigabe
+durch den Nutzer wird aus dem Schritt `v6.6.2` (neueste). Text:
+`docs/releases/6.6.2.md`. Geprüft: QEMU
+(Win16-Testreihe ohne neue Abweichung, 2 bis 1024 MB, 20 Starte der GUI
+ohne Verlust, Excel 5) und 86Box – ASUS PCI/I-P5SP4 mit 8 MB (6.6.1 hält
+dort beim Start mit „Kein Befehlsinterpreter“ an, 6.6.2 kopiert 600
+Dateien und besteht CHKDSK) und 16 MB, 386DX/40 4 MB, P3B-F 8 MB
+(Testreihe). Nicht enthalten: c110c4a3 (dieselbe Excel-Mappe zweimal
+öffnen); 6.6.x stürzt dabei nicht ab, das zweite Excel meldet nur, es
+könne die Mappe nicht finden.
+
 AT-DOS 6.6.1 ist fertig (Entscheidung des Nutzers, 24.12.2026: „dann hauen
 wir die 5.6.1 und 6.6.1 raus“; vorbereitet seit 23.12.2026, vom Nutzer als
 Testbuild 2405, c9decf9d, geprüft, danach nur CI und Doku): Zweig `6.6` = 6.6 plus Korrekturen von `main`
@@ -59,8 +78,8 @@ auf HPFS nicht mehr in Hunderte Bereiche (`alloc_more`);
 dazu Platz für „6.6.1“ in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
-Ein Push dorthin baut per CI das Release `v6.6.1` (neueste, löscht
-`test-6.6.1`); das Release `v6.6` bleibt daneben stehen. Text: `docs/releases/6.6.1.md`.
+Ein Push dorthin baute bis zur 6.6.2 per CI das Release `v6.6.1` (neueste);
+das Release `v6.6` bleibt daneben stehen. Text: `docs/releases/6.6.1.md`.
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe (geprüfte Testfassung
