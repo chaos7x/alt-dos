@@ -1576,8 +1576,8 @@ static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
     else fmemcpy(MKFP(l->seg, l->used), s, n);
     l->used += n;
     l->n++;
-    if (l->cur != 0xFFFF && l->cur >= (WORD)at && l->cur + 1 < l->n) l->cur++;
-    lb_show(l, w);
+    LBPS(l)[2] = 0;                             /* alles neu: nach dem ersten */
+    lb_show(l, w);                              /* Bild fehlte der Eintrag */
     return at;
 }
 static void lb_delete(struct lb *l, WORD at)
@@ -1601,12 +1601,116 @@ static void lb_notify(struct wnd FAR *w, struct lb *l, WORD code)
     if (w->style & 1)                           /* LBS_NOTIFY: wie Windows */
         send_msg(w->parent ? w->parent : l->par, WM_COMMAND, w->id, MAKELONG(l->h, code));
 }
+/* Owner-Draw: WM_DRAWITEM fuer Eintrag i. act 1 = ganz, 2 = Auswahl, 4 =
+   Fokus gewechselt; st = ODS_SELECTED (1) | ODS_FOCUS (10h) */
+static void lb_draw(struct lb *l, struct wnd FAR *w, HDC dc, WORD i, WORD act, WORD st)
+{
+    static WORD di[13];
+    static RECT rc;                             /* -zu: nicht am Stapel   */
+    if (!lb_rect(l, w, i, (RECT FAR *)&rc))
+        return;
+    di[0] = 2; di[1] = w->id; di[2] = i; di[3] = act; di[4] = st;
+    di[5] = l->h; di[6] = dc;
+    di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
+    *(DWORD *)&di[11] = LBD(l)[i];
+    send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
+}
+static WORD lb_st(struct lb *l, struct wnd FAR *w, WORD i)
+{
+    return LB_MSEL(w) ? lb_issel(l, i) : i == l->cur;
+}
+/* Windows meldet jeden Wechsel von Auswahl oder Fokus sofort, ohne neu zu
+   zeichnen (R_CTL "USER.Ctl.Owner"): das Office-4.2c-Setup fuehrt Balken
+   und Beschreibung seiner Optionsliste nur an ODA_FOCUS nach */
+HDC   API GetDC(HWND h);
+short API ReleaseDC(HWND w, HDC h);
+static void lb_item(struct lb *l, struct wnd FAR *w, WORD i, WORD act, WORD st)
+{
+    HDC dc;
+    if (!LB_OD(w) || i >= l->n || !IsWindowVisible(l->h) || !(dc = GetDC(l->h)))
+        return;
+    if (w->font)
+        SelectObject(dc, w->font);
+    lb_draw(l, w, dc, i, act, st);
+    ReleaseDC(l->h, dc);
+}
+/* Fokusrahmen weg (0) bzw. hin (10h), nur solange die Liste den Fokus hat */
+static void lb_foc(struct lb *l, struct wnd FAR *w, WORD on)
+{
+    if (GetFocus() == l->h && l->cur < l->n)
+        lb_item(l, w, l->cur, 4, lb_st(l, w, l->cur) | on);
+}
+/* LB_SETCURSEL (c = FFFFh: keine Auswahl) bei Owner-Draw */
+static void lb_odcur(struct lb *l, struct wnd FAR *w, WORD c)
+{
+    lb_foc(l, w, 0);
+    lb_item(l, w, l->cur, 2, 0);
+    l->cur = c;
+    if (c < l->n && (c < l->top || c >= l->top + lb_page(l, w)))
+        lb_show(l, w);                          /* rollen                */
+    LBPS(l)[1] = c;
+    lb_item(l, w, c, 2, 1);
+    lb_foc(l, w, 0x10);
+}
+/* lb_move bei Owner-Draw: Reihenfolge der Meldungen wie Windows 3.1 */
+static void lb_odmove(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
+{
+    WORD i, a = c, b = c;
+    if (!(keys & 0x8000) && GetFocus() == l->h) {   /* Taste: erst der Rahmen */
+        i = LB_MSEL(w) ? lb_issel(l, c) : c == l->cur;
+        lb_foc(l, w, 0);
+        lb_item(l, w, c, 4, i | 0x10);
+        if (LB_MSEL(w)) l->cur = c;
+        else lb_item(l, w, c, 4, i);
+    }
+    if (!LB_MSEL(w)) {
+        if (keys & 0x8000) lb_odcur(l, w, c);
+        else {
+            lb_item(l, w, l->cur, 2, 0);
+            l->cur = 0xFFFF;
+            lb_odcur(l, w, c);
+        }
+        return;
+    }
+    lb_foc(l, w, 0);
+    l->cur = c;
+    if (c < l->top || c >= l->top + lb_page(l, w))
+        lb_show(l, w);
+    LBPS(l)[1] = c;
+    if (w->style & LBS_EXTSEL) {
+        if (keys & 4) {                         /* Umschalt: Bereich     */
+            if (l->anchor == 0xFFFF || l->anchor >= l->n) l->anchor = c;
+            if (l->anchor < c) a = l->anchor;
+            else b = l->anchor;
+        } else
+            l->anchor = c;
+        if (!(keys & 8))
+            for (i = 0; i < l->n; i++)
+                if ((i < a || i > b) && lb_issel(l, i)) {
+                    lb_setsel(l, i, 0);
+                    lb_item(l, w, i, 2, 0);
+                }
+        for (i = a; i <= b && i < l->n; i++) {
+            if ((keys & 12) == 8) lb_setsel(l, i, !lb_issel(l, i));
+            else lb_setsel(l, i, 1);
+            lb_item(l, w, i, 2, lb_issel(l, i));
+        }
+    } else if (keys & 0x8000) {
+        lb_setsel(l, c, !lb_issel(l, c));
+        lb_item(l, w, c, 2, lb_issel(l, c));
+    }
+    lb_foc(l, w, 0x10);
+}
 /* Caret auf c setzen, Auswahl je nach Art nachfuehren */
 static void lb_move(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
 {
     WORD i, a, b;
     if (c >= l->n)
         return;
+    if (LB_OD(w)) {
+        lb_odmove(l, w, c, keys);
+        return;
+    }
     if (w->style & LBS_EXTSEL) {
         if (keys & 4) {                         /* Umschalt: Bereich     */
             if (l->anchor == 0xFFFF || l->anchor >= l->n) l->anchor = c;
@@ -1690,7 +1794,6 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        static WORD di[13];
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         WORD i, p = lb_page(l, w);
         int foc = GetFocus() == h;
@@ -1705,18 +1808,16 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         fg = 0;
         if (!ctl_color(h, dc, 2, &rc, &fg))     /* 3.1: CTLCOLOR_LISTBOX */
             dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
+        foc = foc && l->cur < l->n;
+        if (LB_OD(w) && foc)                    /* Rahmen weg, am Ende hin */
+            lb_draw(l, w, dc, l->cur, 4, lb_st(l, w, l->cur));
         for (i = l->top; i < l->n && i < l->top + p; i++) {
             BYTE sel = LB_MSEL(w) ? lb_issel(l, i) : i == l->cur;
             lb_rect(l, w, i, &rc);
             if (rc.bottom <= ps.rc.top || rc.top >= ps.rc.bottom)
                 continue;                       /* nicht im neuen Bereich */
             if (LB_OD(w)) {                     /* WM_DRAWITEM           */
-                di[0] = 2; di[1] = w->id; di[2] = i; di[3] = 1;   /* ODA_DRAWENTIRE */
-                di[4] = (sel ? 1 : 0) | (foc && i == l->cur ? 0x10 : 0);
-                di[5] = h; di[6] = dc;
-                di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
-                *(DWORD *)&di[11] = LBD(l)[i];
-                send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
+                lb_draw(l, w, dc, i, 1, sel);
                 continue;
             }
             {
@@ -1739,6 +1840,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? 15 : fg);
             }
         }
+        if (LB_OD(w) && foc && l->cur < l->n)
+            lb_draw(l, w, dc, l->cur, 4, lb_st(l, w, l->cur) | 0x10);
         LBPS(l)[0] = l->top;
         LBPS(l)[1] = l->cur;
         LBPS(l)[2] = 1;
@@ -1747,7 +1850,9 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
-        InvalidateRect(h, 0, 0);
+        if (!LB_OD(w)) InvalidateRect(h, 0, 0);
+        else if (l->cur < l->n)
+            lb_item(l, w, l->cur, 4, lb_st(l, w, l->cur) | (m == WM_SETFOCUS ? 0x10 : 0));
         lb_notify(w, l, m == WM_SETFOCUS ? 4 : 5);  /* LBN_SET/KILLFOCUS */
         return 0;
     case WM_GETDLGCODE:
@@ -1787,9 +1892,19 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         case 0x24: c = 0; break;
         case 0x23: c = (long)l->n - 1; break;
         case 0x20:                              /* Leertaste: umschalten */
-            if (LB_MSEL(w) && l->cur < l->n) {
-                lb_setsel(l, l->cur, !lb_issel(l, l->cur));
-                InvalidateRect(h, 0, 0);
+            if ((w->style & LBS_EXTSEL) && l->cur < l->n) {
+                lb_move(l, w, l->cur, keys);    /* 3.1: nur diesen waehlen */
+                lb_notify(w, l, 1);
+            } else if (LB_MSEL(w) && l->cur < l->n) {
+                if (LB_OD(w)) {
+                    lb_foc(l, w, 0);
+                    lb_setsel(l, l->cur, !lb_issel(l, l->cur));
+                    lb_item(l, w, l->cur, 2, lb_issel(l, l->cur));
+                    lb_foc(l, w, 0x10);
+                } else {
+                    lb_setsel(l, l->cur, !lb_issel(l, l->cur));
+                    InvalidateRect(h, 0, 0);
+                }
                 lb_notify(w, l, 1);
             }
             return 0;
@@ -1873,6 +1988,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp >= l->n)                         /* wie Windows: LB_ERR   */
             return -1;
         lb_delete(l, wp);
+        LBPS(l)[2] = 0;
         lb_show(l, w);
         return l->n;
     case 0x0405:                                /* LB_RESETCONTENT       */
@@ -1882,22 +1998,29 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case 0x0406:                                /* LB_SETSEL             */
         if (!LB_MSEL(w)) return -1;
+        lb_foc(l, w, 0);
         if ((short)LOWORD(lp) == -1) {
             WORD i;
             for (i = 0; i < l->n; i++) lb_setsel(l, i, (BYTE)(wp != 0));
         } else if (LOWORD(lp) < l->n) {
             lb_setsel(l, LOWORD(lp), (BYTE)(wp != 0));
-            l->cur = LOWORD(lp);                /* 3.1: Schreibmarke dorthin */
-        } else
+            if (wp) l->cur = LOWORD(lp);        /* 3.1: Schreibmarke dorthin */
+        } else {
+            lb_foc(l, w, 0x10);
             return -1;
+        }
         InvalidateRect(h, 0, 0);
+        lb_foc(l, w, 0x10);
         return 0;
     case 0x0407:                                /* LB_SETCURSEL          */
         if (LB_MSEL(w)) return -1;
         if (wp != 0xFFFF && wp >= l->n)         /* 3.1: Auswahl bleibt    */
             return -1;
-        l->cur = wp;
-        lb_show(l, w);
+        if (LB_OD(w)) lb_odcur(l, w, wp);
+        else {
+            l->cur = wp;
+            lb_show(l, w);
+        }
         return wp < l->n ? (LONG)wp : -1L;
     case 0x0408:                                /* LB_GETSEL             */
         if (wp >= l->n) return -1;
@@ -2019,6 +2142,15 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case 0x041F:                                /* LB_SETCARETINDEX      */
         if (wp >= l->n) return -1;
+        if (LB_OD(w)) {                         /* 3.1: nur Mehrfachauswahl */
+            if (!LB_MSEL(w)) return -1;
+            lb_foc(l, w, 0);
+            l->cur = wp;
+            if (wp < l->top || wp >= l->top + lb_page(l, w)) lb_show(l, w);
+            LBPS(l)[1] = wp;
+            lb_foc(l, w, 0x10);
+            return 0;
+        }
         l->cur = wp;
         lb_show(l, w);
         return 0;
