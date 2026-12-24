@@ -1372,6 +1372,11 @@ systemweit (`hk[]` fern), WH_JOURNALPLAYBACK, InSendMessage/ReplyMessage,
 `WinExec` wartet auf den Rundruf des neuen Programms (`s_bc`).
 (177) erledigt 24.12.2026 (main f47c7378, auch 5.6.1): `blk_read_n` liest
 nur bis zum ersten Sektor voraus, der schon im Cache steht, `bc_put`.
+(178) Partitionen verlängern (main 5f593e50, 22440139, 274ac495, 73fdf98f,
+24.12.2026): `UGROW.EXE` (`task_ugrow.c`, `ugrow_*.c`), `CONVERT /GROW`,
+`grow_open` in modfs.c, DosWrite mit 0 Byte leert den Cache (`dasd_rw`),
+`part_rescan` behält verlängerte Laufwerke; Bedienung in DISKMAN (173).
+Kein Auftrag für 5.7, erst fragen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
