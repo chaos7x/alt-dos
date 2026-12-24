@@ -277,10 +277,11 @@ R_GDI) sind behoben, alle 12 Reihen 0 ungeklärt – `docs/WIN16-TEST.md`
 Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
 15.12.2026), die ebenfalls kein Programm behindern:
 
-- **Makro-Dialog in Excel 5 ohne Vorauswahl**: Extras > Makro zeigt
-  die Liste leer bzw. wählt keinen Namen vor; unter Windows 3.1 steht
-  das Makro des Moduls drin. Ausführen geht, wenn man den Namen tippt.
-  Ausdrücklich festhalten (Wunsch des Nutzers).
+- **Makro-Dialog in Excel 5 ohne Vorauswahl**: erledigt (24.12.2026).
+  Vorgewählt wird das Makro, in dem die Schreibmarke steht, wie unter
+  Windows 3.11. Der Dialog war nicht aktiv, und nach dem Schließen
+  gingen die Tasten verloren – so blieb die Schreibmarke stehen
+  (`docs/WIN16-TEST.md` „Verst“).
 - **Graph 5**: Typname des Objekts („…Diagramm“) und die Achse (90
   statt 100) weichen von Windows 3.1 ab.
 

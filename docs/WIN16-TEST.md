@@ -737,12 +737,23 @@ Erster Vergleich: 94 gleich, 61 abweichend. Behoben (12.12.2026,
   DialogBoxIndirect ohne Vorlage liefert 0. Der Dialogstil behält die
   DS_*-Bits und bekommt WS_CLIPSIBLINGS.
 - SetFocus auf ein Kind eines unsichtbaren Hauptfensters aktiviert es
-  nicht.
+  (am 24.12.2026 berichtigt, bis dahin stand hier das Gegenteil; siehe
+  „Verst“ unten).
 - EndDialog ohne Modalschleife versteckt den Dialog (Windows: danach
   unsichtbar, nicht aktiv, Fokus weg; DestroyWindow schickt dann kein
   EN_KILLFOCUS mehr). Der Fall misst dazu den Zustand vorher und
   hängt eine Unterklasse an das Eingabefeld.
 - Platz des Dialogs wird erst mit WM_NCDESTROY frei.
+- **Verst** (R_MSG und R_DLG, 24.12.2026): Excel 5 gibt im Dialog
+  Extras > Makro dem Eingabefeld den Fokus, solange der Dialog noch
+  unsichtbar ist, und zeigt ihn danach mit SWP_NOACTIVATE. Windows 3.1
+  aktiviert ein unsichtbares Fenster schon beim SetFocus (Folge wie beim
+  sichtbaren, dazu WM_WINDOWPOSCHANGING 3h an das Fenster und 13h an den
+  Besitzer); in einem Dialog geht der Fokus dabei gleich an das gemeinte
+  Feld, nicht erst an das erste (`dlg_want`). EnableWindow(FALSE) nimmt
+  nur dem gesperrten Fenster selbst den Fokus, nicht seinen Kindern.
+  Vorher blieb der Makro-Dialog inaktiv, und nach Esc ging jede Taste
+  ins Leere.
 
 Gewollt bleibt `USER.Dlg.Edit.Stil` (Eingabefeld behält WS_BORDER,
 siehe R_CTL). Danach R_DLG 157 gleich, 1 gewollt, 0 ungeklärt. Gegenprobe

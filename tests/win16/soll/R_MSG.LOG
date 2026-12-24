@@ -270,4 +270,40 @@ USER.Seq.Oben.SetActiveWindow.ListeOben ja
 USER.Seq.Oben.BringWindowToTop.1 P:WPCHANGING(3) P:WPCHANGED(1803)
 USER.Seq.Oben.BringWindowToTop.danach Fokus=P Capture=0 Aktiv=P
 USER.Seq.Oben.BringWindowToTop.ListeOben nein
+USER.Seq.Verst.F.fokus.1 P:NCACTIVATE(0) P:ACTIVATE(0) Q:WPCHANGING(3) P:WPCHANGING(13) Q:NCACTIVATE(1) Q:ACTIVATE(1) B:KILLFOCUS(Q) Q:SETFOCUS(B)
+USER.Seq.Verst.F.fokus.2 Q:KILLFOCUS(A) A:SETFOCUS(Q)
+USER.Seq.Verst.F.fokus.danach Fokus=A Capture=0 Aktiv=Q
+USER.Seq.Verst.F.fokus.aktiv 81
+USER.Seq.Verst.F.fokus.fokus 65
+USER.Seq.Verst.F.zeig.1 Q:WPCHANGING(57) Q:WPCHANGED(1857)
+USER.Seq.Verst.F.zeig.danach Fokus=A Capture=0 Aktiv=Q
+USER.Seq.Verst.F.zeig.aktiv 81
+USER.Seq.Verst.F.zeig.fokus 65
+USER.Seq.Verst.F.weg.1 Q:WPCHANGING(97) Q:WPCHANGED(1897) Q:NCACTIVATE(0) Q:ACTIVATE(0) P:NCACTIVATE(1) P:ACTIVATE(1) A:KILLFOCUS(P) P:SETFOCUS(A)
+USER.Seq.Verst.F.weg.2 Q:DESTROY A:DESTROY A:NCDESTROY Q:NCDESTROY
+USER.Seq.Verst.F.weg.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Verst.F.weg.aktiv 80
+USER.Seq.Verst.F.weg.fokus 80
+USER.Seq.Verst.S.sperren.1 P:CANCELMODE P:ENABLE(0)
+USER.Seq.Verst.S.sperren.danach Fokus=B Capture=0 Aktiv=P
+USER.Seq.Verst.S.sperren.aktiv 80
+USER.Seq.Verst.S.sperren.fokus 66
+USER.Seq.Verst.S.fokus.1 P:NCACTIVATE(0) P:ACTIVATE(0) Q:WPCHANGING(3) P:WPCHANGING(13) Q:NCACTIVATE(1) Q:ACTIVATE(1) B:KILLFOCUS(Q) Q:SETFOCUS(B)
+USER.Seq.Verst.S.fokus.2 Q:KILLFOCUS(A) A:SETFOCUS(Q)
+USER.Seq.Verst.S.fokus.danach Fokus=A Capture=0 Aktiv=Q
+USER.Seq.Verst.S.fokus.aktiv 81
+USER.Seq.Verst.S.fokus.fokus 65
+USER.Seq.Verst.S.zeig.1 Q:WPCHANGING(57) Q:WPCHANGED(1857)
+USER.Seq.Verst.S.zeig.danach Fokus=A Capture=0 Aktiv=Q
+USER.Seq.Verst.S.zeig.aktiv 81
+USER.Seq.Verst.S.zeig.fokus 65
+USER.Seq.Verst.S.frei.1 P:ENABLE(1)
+USER.Seq.Verst.S.frei.danach Fokus=A Capture=0 Aktiv=Q
+USER.Seq.Verst.S.frei.aktiv 81
+USER.Seq.Verst.S.frei.fokus 65
+USER.Seq.Verst.S.weg.1 Q:WPCHANGING(97) Q:WPCHANGED(1897) Q:NCACTIVATE(0) Q:ACTIVATE(0) P:NCACTIVATE(1) P:ACTIVATE(1) A:KILLFOCUS(P) P:SETFOCUS(A)
+USER.Seq.Verst.S.weg.2 Q:DESTROY A:DESTROY A:NCDESTROY Q:NCDESTROY
+USER.Seq.Verst.S.weg.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Verst.S.weg.aktiv 80
+USER.Seq.Verst.S.weg.fokus 80
 # Ende

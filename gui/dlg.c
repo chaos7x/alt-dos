@@ -395,6 +395,16 @@ void dlg_keep(HWND h, HWND f)
     if (d)
         dlg_sf[d - dt] = f && dlg_kid(h, f) ? f : 0;
 }
+/* SetFocus(f) holt den nicht aktiven Dialog h nach vorn: f gilt als sein
+   gemerktes Feld, das Aktivieren laeuft dann nicht ueber das erste Feld
+   (R_DLG "Verst.*"). 1 = h ist ein Dialog */
+int dlg_want(HWND h, HWND f)
+{
+    struct dlg *d = dptr_(h);
+    if (d && f != h)
+        dlg_sf[d - dt] = f;
+    return d != 0;
+}
 /* Fensterprozedur der Dialoge; auch DefDlgProc fuer Dialoge mit eigener
    Klasse (Vorlage nennt eine Klasse des Programms, deren Prozedur alles
    Uebrige an DefDlgProc gibt - so die Medienwiedergabe) */
@@ -468,7 +478,9 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     case WM_SETFOCUS: {
         HWND c = d ? dlg_sf[d - dt] : 0;
-        if (!c || !wptr(c) || !dlg_kid(h, c) || !IsWindowVisible(c) || !IsWindowEnabled(c))
+        /* der Dialog selbst darf noch unsichtbar sein */
+        if (!c || !wptr(c) || !dlg_kid(h, c) || 
+            !(w->visible ? IsWindowVisible(c) : wptr(c)->visible) || !IsWindowEnabled(c))
             c = GetNextDlgTabItem(h, 0, 0);
         if (c) SetFocus(c);
         return 0;

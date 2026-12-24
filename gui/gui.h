@@ -405,6 +405,7 @@ void caret_paint(int fertig);
 void caret_blink(void);
 void edit_blink(void);
 void dlg_keep(HWND h, HWND f);
+int dlg_want(HWND h, HWND f);
 void clip_window(HWND h, int client, struct clip FAR *c);
 void clip_sub(struct clip FAR *c, const RECT FAR *s);
 void clip_isect(struct clip FAR *c, const struct clip FAR *s, short dx, short dy);

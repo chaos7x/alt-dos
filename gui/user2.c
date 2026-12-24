@@ -1535,3 +1535,110 @@ void cs_paint(struct wnd FAR *w, const RECT FAR *r, int neu)
         cs_body(dc, r->left, r->top, r->right, r->bottom, w);
     ReleaseDC(0, dc);
 }
+
+/* ---- DragObject (USER.464, wie Windows 3.1): Ziehen eines Objekts, das
+   PROGMAN und der Datei-Manager benutzen. Die Schleife laeuft im Task des
+   Aufrufers mit eingefangener Maus; je Bewegung fragt sie das Fenster
+   unter dem Zeiger und seine Eltern bis zum Bereich (scope) mit
+   WM_QUERYDROPOBJECT, das erste, das zusagt, ist das Ziel (WM_DRAGSELECT
+   beim Wechsel, WM_DRAGMOVE, WM_DRAGLOOP an die Quelle); Loslassen schickt
+   WM_DROPOBJECT an das Ziel, dessen Antwort zurueckkommt. Esc bricht ab.
+   DRAGINFO: hWnd, hScope, wFlags, hList, hOfStruct, pt, l (18 Byte). ---- */
+WORD API GlobalAlloc(WORD flags, DWORD size);
+WORD API GlobalFree(WORD h);
+#define WM_KEYDOWN       0x0100
+#define WM_MOUSEMOVE     0x0200
+#define WM_LBUTTONUP     0x0202
+#define WM_DROPOBJECT    0x022A
+#define WM_QUERYDROPOBJECT 0x022B
+#define WM_DRAGLOOP      0x022D
+#define WM_DRAGSELECT    0x022E
+#define WM_DRAGMOVE      0x022F
+HWND API WindowFromPoint(POINT p);
+void API GetCursorPos(POINT FAR *p);
+HWND cap_set(HWND h);                           /* user.c                */
+static int under(HWND h, HWND scope)             /* h liegt in scope      */
+{
+    struct wnd FAR *w = wptr(h);
+    while (w) {
+        if (HW(w - ww) == scope)
+            return 1;
+        if (!(w->style & WS_CHILD))
+            return !scope;
+        w = wptr(w->parent);
+    }
+    return 0;
+}
+static HWND drag_query(HWND scope, WORD di, short x, short y)
+{
+    POINT p;
+    HWND h;
+    struct wnd FAR *w;
+    WORD FAR *d = MKFP(di, 0);
+    p.x = x; p.y = y;
+    h = WindowFromPoint(p);
+    if (!under(h, scope))
+        return 0;
+    for (w = wptr(h); w; ) {
+        HWND q = HW(w - ww);
+        int nc = x < w->cr.left || x >= w->cr.right || y < w->cr.top || y >= w->cr.bottom;
+        d[5] = x - w->cr.left;
+        d[6] = y - w->cr.top;
+        if (send_msg(q, WM_QUERYDROPOBJECT, nc, MAKELONG(0, di)))
+            return q;
+        if (q == scope || !(w->style & WS_CHILD) || !(w = wptr(w->parent)))
+            break;
+    }
+    return 0;
+}
+DWORD API DragObject(HWND scope, HWND h, WORD fmt, WORD hlist, WORD hof, WORD cur)
+{
+    static MSG msg;
+    WORD di = GlobalAlloc(0x40, 18);
+    WORD FAR *d;
+    HWND tgt = 0, oc;
+    DWORD r = 0;
+    (void)cur;
+    if (!di || !wptr(h))
+        return 0;
+    d = MKFP(di, 0);
+    d[0] = h; d[1] = scope; d[2] = fmt; d[3] = hlist; d[4] = hof;
+    oc = cap_set(h);
+    for (;;) {
+        if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
+            PostQuitMessage(msg.wParam);
+            break;
+        }
+        if (msg.message == WM_KEYDOWN && msg.wParam == 0x1B) {     /* Esc */
+            tgt = 0;
+            break;
+        }
+        if (msg.message == WM_MOUSEMOVE || msg.message == WM_LBUTTONUP) {
+            HWND n;
+            static POINT p;
+            GetCursorPos(&p);
+            n = drag_query(scope, di, p.x, p.y);
+            if (n != tgt) {
+                if (tgt) send_msg(tgt, WM_DRAGSELECT, 0, MAKELONG(0, di));
+                if (n) send_msg(n, WM_DRAGSELECT, 1, MAKELONG(0, di));
+                tgt = n;
+            }
+            if (tgt)
+                send_msg(tgt, WM_DRAGMOVE, 0, MAKELONG(0, di));
+            send_msg(h, WM_DRAGLOOP, tgt != 0, MAKELONG(0, di));
+            if (msg.message == WM_LBUTTONUP)
+                break;
+            continue;
+        }
+        if (msg.message >= 0x0100 && msg.message <= 0x0108)
+            continue;                           /* Tasten verschlucken   */
+        DispatchMessage(&msg);
+    }
+    cap_set(wptr(oc) ? oc : 0);
+    if (tgt) {
+        send_msg(tgt, WM_DRAGSELECT, 0, MAKELONG(0, di));
+        r = send_msg(tgt, WM_DROPOBJECT, h, MAKELONG(0, di));
+    }
+    GlobalFree(di);
+    return r;
+}

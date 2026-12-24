@@ -156,6 +156,20 @@ USER.Dlg.Init.SetFocus.Stile 1,0,0
 USER.Dlg.Seq.Init.unsichtbar.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
 USER.Dlg.Seq.Init.unsichtbar.Fokus 102
 USER.Dlg.Init.unsichtbar.Sichtbar nein
+USER.Dlg.Seq.Verst.anlegen.1 CMD(102/1024) CMD(102/768) INIT(102)
+USER.Dlg.Seq.Verst.anlegen.Fokus 0
+USER.Dlg.Verst.anlegen.aktiv nein
+USER.Dlg.Seq.Verst.Dialog.1 CMD(102/256)
+USER.Dlg.Seq.Verst.Dialog.Fokus 102
+USER.Dlg.Verst.Dialog.aktiv ja
+USER.Dlg.Verst.Dialog.Fokus nein
+USER.Dlg.Seq.Verst.Kind.1 -
+USER.Dlg.Seq.Verst.Kind.Fokus 111
+USER.Dlg.Verst.Kind.aktiv ja
+USER.Dlg.Seq.Verst.zeigen.1 -
+USER.Dlg.Seq.Verst.zeigen.Fokus 111
+USER.Dlg.Seq.Verst.Edit.1 CMD(109/256)
+USER.Dlg.Seq.Verst.Edit.Fokus 109
 USER.Dlg.Seq.Modal.EndDialog.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256) USER100(0) CMD(102/512) DESTROY NCDESTROY
 USER.Dlg.Seq.Modal.EndDialog.Fokus 0
 USER.Dlg.Modal.EndDialog.rueck 1234
