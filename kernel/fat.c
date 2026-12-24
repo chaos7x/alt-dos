@@ -3125,29 +3125,41 @@ int __far ifs_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
     return (int)n;
 }
 
+/* Plaetze a und b tauschen (Buchstabe vergeben, MOUNT=); auf beiden darf
+   nichts offen sein */
+static struct volume mv_vol;
+void __far vol_swap(int a, int b)
+{
+    fat_flush();
+    fc_drive = -1;
+    fc_dirty = 0;
+    dir_cache_reset();
+    mv_vol = vol[a];
+    vol[a] = vol[b];
+    vol[b] = mv_vol;
+}
+
 /* Laufwerk from nach to verschieben, die dazwischen rutschen eins nach
    hinten (from > to). Nur beim Start, solange keine Datei offen ist.
    to >= NDRIVE (MOUNT=): auf den freien verdeckten Platz, from wird frei. */
 void __far vol_move(int from, int to)
 {
-    static struct volume tmp;
     int d;
 
-    if (from <= to && to < NDRIVE)
+    if (to >= NDRIVE) {                 /* tauschen: to ist leer          */
+        vol_swap(from, to);
+        return;
+    }
+    if (from <= to)
         return;
     fat_flush();
     fc_drive = -1;
     fc_dirty = 0;
     dir_cache_reset();
-    tmp = vol[from];
-    if (to >= NDRIVE) {                 /* tauschen: to ist leer          */
-        vol[from] = vol[to];
-        vol[to] = tmp;
-        return;
-    }
+    mv_vol = vol[from];
     for (d = from; d > to; d--)
         vol[d] = vol[d - 1];
-    vol[to] = tmp;
+    vol[to] = mv_vol;
 }
 
 /* Partitionstyp neu aus MBR/EBR-Kette lesen (wie Linux nach partprobe):

@@ -187,7 +187,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   weiter wie bisher); reine Kernellogik, kein 86Box nötig.
   **Laufwerke ohne Buchstaben, MOUNT=** (12.12.2026, Wunsch des Nutzers,
   `docs/SYSTEM-DATEN.md`): `NHID` 4 verdeckte Plätze (`VOL_HID` PROCFS,
-  `VOL_MNT`.. drei für MOUNT). config_sys legt jede `MOUNT=`-Zeile als
+  `VOL_MNT`.. drei für MOUNT). **Seit 6.7** (24.12.2026) bis zu neun Zeilen (`NMOUNT`)
+  mit drei Zielen (Pfad, `X:`, `-`) und Buchstabentausch im Betrieb:
+  `vol_assign` in `blkmnt.c` (`DRVL_ASSIGN`) prüft `drives_busy` und
+  tauscht zwei Plätze mit `vol_swap` (fat.c). config_sys legt jede `MOUNT=`-Zeile als
   `MOUNTn=` in die Systemumgebung, kmain ruft nach `procfs_boot`
   `mount_cfg` (ITEXT): Bezeichnung über `ifs_label` suchen (nicht das
   Startlaufwerk, nicht das Gastlaufwerk), `hid_join` (Verzeichnis leer

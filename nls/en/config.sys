@@ -55,6 +55,8 @@ REM without its own letter (like /home, up to three lines; the directory
 REM must be empty or missing; if not clean, the partition keeps its letter
 REM until CHKDSK has run):
 REM MOUNT=DATA,C:\DATA
+REM Also a fixed letter (MOUNT=DATA,E:) or none at all (MOUNT=DATA,-); up to
+REM nine lines in total, DISKMAN enters them.
 REM Samples for profiling (100 per second, ~163 s, file PROFILE in the
 REM PROCFS, evaluate with tools/profsym.py):
 REM SET PROFILE=ON

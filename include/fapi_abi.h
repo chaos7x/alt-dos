@@ -133,6 +133,12 @@
                                        benutzen, eigene offene Dateien
                                        stoeren nicht (Laufwerkssperre der
                                        DOS-Box wie MS-DOS 7, 22.11.2026)  */
+#define DRV_OPEN_TABLE      8       /* nur FAPI_OPENDISK, mit LBA, ohne LOCK:
+                                       schreiben ohne Sperre, aber nur Sektoren
+                                       ausserhalb der eingehaengten Laufwerke
+                                       (MBR, EBR, freier Platz) oder in selbst
+                                       gesperrten - neue Partitionen auf der
+                                       Platte, von der AT-DOS laeuft (6.7)  */
 /* Ganze Festplatten (FDISK): Nummer 0, 1, ... zaehlt nur Platten mit
    512-Byte-Sektoren (keine Diskette, keine CD) */
 #define FAPI_DISKINFO       0x43    /* BX = Platte, CX = struct fapi_diskinfo
@@ -204,6 +210,8 @@ struct fapi_sysinfo {
    angelegt; nicht der Stamm) oder 0 = aufheben -> 0, FAPI_ERROR,
    FAPI_ERR_INUSE (aktuelles Laufwerk eines Programms, offene Dateien,
    Ziel eines SUBST/JOIN), FAPI_ERR_DENIED (Verzeichnis nicht leer).
+   Aufheben geht seit 6.7 auch fuer verdeckte Plaetze (MOUNT=, ab 27): das
+   Laufwerk hat danach keinen Buchstaben, bis DRVL_ASSIGN einen vergibt.
    DosQJoin: BX = Laufwerk, CX = Puffer (FAPI_CURDIRLEN) -> "C:\CDROM" */
 /* ANSI-Folgen in der TTY-Ausgabe der Sitzung (wie OS/2 VioSetAnsi):
    BX = 1 an, 0 aus, 2 nur abfragen -> bisheriger Zustand (0/1) */
@@ -275,6 +283,18 @@ struct fapi_sysinfo {
                                        Platte gesperrt), beide Male bleibt
                                        alles beim Alten; FAPI_ERROR (keine
                                        solche Platte) */
+#define DRVL_ASSIGN         5       /* CX = Laufwerk einer Partition (0 = A:,
+                                       ab 26 verdeckt, siehe QFS_HIDDEN), DX =
+                                       freier Buchstabe oder ASSIGN_NONE (kein
+                                       Buchstabe, verdeckter Platz) -> 0; gilt
+                                       bis zum naechsten Start (6.7, DISKMAN).
+                                       FAPI_ERR_DENIED (Startlaufwerk),
+                                       FAPI_ERR_INUSE (wird benutzt),
+                                       FAPI_ERR_EXIST (Buchstabe belegt),
+                                       FAPI_ERR_FULL (kein verdeckter Platz),
+                                       FAPI_ERROR (keine Partition, noch per
+                                       JOIN eingehaengt) */
+#define ASSIGN_NONE         0xFF
 struct fapi_drvinfo {
     char           name[13];        /* "" = Platz frei                  */
     unsigned char  kind;            /* 0 frei, 1 Treiber, 2 IFS-Modul   */

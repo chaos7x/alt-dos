@@ -22,7 +22,9 @@ System in `\DOS`, `\DOS\SYSTEM`, `\DOS\MDOS`; dazu `\TEMP`.
    JOIN; ein direkt gestartetes MS-DOS sieht weiter D:. **Umgesetzt
    12.12.2026** (6.6, `docs/KERNEL.md` „Laufwerke ohne Buchstaben“): bis
    zu drei `MOUNT=`-Zeilen, die Partition liegt danach auf einem
-   verdeckten Platz und ihr Buchstabe ist frei.
+   verdeckten Platz und ihr Buchstabe ist frei. Seit 6.7 auch mit festem
+   Buchstaben (`MOUNT=DATEN,E:`) oder ohne (`MOUNT=DATEN,-`), einzustellen
+   im Festplatten-Manager (`docs/WERKZEUGE.md` „DISKMAN“).
 3. **Netzlaufwerke** (mit dem geplanten SMB-IFS): Benutzerordner dürfen
    auf einem Netzlaufwerk liegen, z. B. `DOCS=N:\Eigene Dateien`. Mit dem
    Domänenbeitritt aus dem AD-Konto (homeDrive/homeDirectory): bei der

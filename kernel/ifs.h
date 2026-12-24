@@ -21,6 +21,7 @@
    A:-Z: (Pruefungen gegen NDRIVE); was nach resolve() ein Laufwerk
    benutzt oder alle Laufwerke pflegt (Sauber-Bit, Sperren), kennt NVOL. */
 #define NHID        4
+#define NMOUNT      9                   /* Zeilen MOUNT= in der CONFIG.SYS */
 #define NVOL        (NDRIVE + NHID)
 #define VOL_HID     NDRIVE
 #define VOL_MNT     (NDRIVE + 1)
@@ -124,6 +125,8 @@ int __far  vol_check(int d);            /* Wechselplatte: Medium pruefen */
 void __far vol_reset(int d);
 void __far ifs_shutdown(void);
 void __far ifs_clean(int d);
+void __far vol_swap(int a, int b);      /* zwei Laufwerksplaetze tauschen */
+int __far vol_covers(int dev, unsigned long lba, unsigned n);  /* blkmnt.c */
 void __far vol_drop(int d);             /* Laufwerk abmelden (DEVLOAD /U) */
 int __far  ifs_setinfo(int d, const char *path, unsigned mask, unsigned attr,
                  unsigned date, unsigned time);

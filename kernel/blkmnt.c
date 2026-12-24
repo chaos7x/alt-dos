@@ -13,7 +13,7 @@
 #include "../include/fapi_abi.h"
 #include "k2.h"
 
-extern signed char subst_drv[NDRIVE];   /* kernel.c                      */
+extern signed char subst_drv[NDRIVE], join_drv[NVOL];   /* kernel.c      */
 
 static unsigned rd16(unsigned sel, unsigned off)
 {
@@ -204,6 +204,47 @@ unsigned __far part_rescan(int dev)
             vol_drop(v);
     next_drive = 2;                     /* Luecken zuerst                 */
     mount_disk(dev);
+    return 0;
+}
+
+/* Liegt einer der n Sektoren ab lba in einem eingehaengten, nicht gesperrten
+   Laufwerk? (DRV_OPEN_TABLE: Partitionstabellen aendern, waehrend andere
+   Laufwerke der Platte benutzt werden) */
+int __far vol_covers(int dev, unsigned long lba, unsigned n)
+{
+    int v;
+    for (v = 0; v < NVOL; v++)
+        if ((vol[v].used || vol[v].present) && vol[v].blk == dev && !vol[v].locked &&
+            (!vol[v].psize || (lba + n > vol[v].start && lba < vol[v].start + vol[v].psize)))
+            return 1;
+    return 0;
+}
+
+/* Partition im Laufwerk from auf den freien Buchstaben to legen (DRVL_ASSIGN,
+   DISKMAN) bzw. mit to = ASSIGN_NONE auf einen verdeckten Platz: sie
+   bleibt eingehaengt, hat aber keinen Buchstaben mehr. Gilt bis zum
+   naechsten Start; dauerhaft macht es MOUNT= in der CONFIG.SYS. */
+unsigned __far vol_assign(unsigned from, unsigned to)
+{
+    unsigned r;
+
+    if (from < 2 || from >= NVOL || !(vol[from].used || vol[from].present) ||
+        !vol[from].part || IS_REM(vol[from].blk) || join_drv[from] >= 0)
+        return FAPI_ERROR;
+    if (from == to || (to == ASSIGN_NONE && from >= NDRIVE))
+        return 0;
+    if ((r = kf_drv_busy((int)from)) != 0)
+        return r;
+    if (to == ASSIGN_NONE) {
+        for (to = VOL_MNT; to < NVOL && (vol[to].used || vol[to].present); to++)
+            ;
+        if (to >= NVOL)
+            return FAPI_ERR_FULL;
+    } else if (to < 2 || to >= PRE_DRIVE)
+        return FAPI_ERROR;
+    else if (vol[to].used || vol[to].present || subst_drv[to] >= 0)
+        return FAPI_ERR_EXIST;
+    vol_swap((int)from, (int)to);
     return 0;
 }
 

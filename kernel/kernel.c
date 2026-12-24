@@ -3143,6 +3143,9 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
 
     if (write && !o->pipe)
         return -1;                      /* nur mit Sperre             */
+    if (write && (o->pipe & DRV_OPEN_TABLE) &&      /* Sektor in einem Laufwerk? */
+        vol_covers(dev, o->pos, len >> 9))
+        return -1;
     len &= ~(bs - 1);
     if (o->f.flags & DASD_LBA)          /* Stelle in Sektoren (ueber 4 GB) */
         lba = o->pos;
@@ -4236,7 +4239,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_JOIN: {                           /* JOIN X: Pfad / X: /D  */
-        if (a1 >= NDRIVE || IS_PRE(a1))
+        if (a1 >= (a2 ? NDRIVE : NVOL) || a1 == VOL_HID || IS_PRE(a1))
             return FAPI_ERROR;
         if (!a2) {                              /* aufheben              */
             if (join_drv[a1] < 0)
@@ -4601,6 +4604,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                                                        : vol[files[k].f.drive].blk == dev))
                     return FAPI_ERR_INUSE;
         }
+        if ((a2 & DRV_OPEN_TABLE) && (a2 & (DRV_OPEN_LOCK | DRV_OPEN_LBA)) != DRV_OPEN_LBA)
+            return FAPI_ERROR;
         k = of_alloc();
         if (k < 0)
             return FAPI_ERROR;
@@ -4608,7 +4613,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].f.drive = (unsigned char)dev;
         files[k].f.attr = DASD_DISK;
         files[k].f.flags = (unsigned char)(a2 & DRV_OPEN_LBA ? DASD_LBA : 0);
-        files[k].pipe = (unsigned char)(a2 & DRV_OPEN_LOCK);
+        files[k].pipe = (unsigned char)(a2 & (DRV_OPEN_LOCK | DRV_OPEN_TABLE));
         if (a2 & DRV_OPEN_LOCK)
             for (d = 0; d < NVOL; d++)
                 if (vol_present(d) && vol[d].blk == dev) {
@@ -6958,6 +6963,7 @@ void __far mount_one(int dev, unsigned long start, unsigned long size,
                      unsigned char type, unsigned part);
 void __far mount_disk(int dev);
 unsigned __far part_rescan(int dev);    /* blkmnt.c                       */
+unsigned __far vol_assign(unsigned from, unsigned to);
 
 /* Startpartition unter den eingehaengten Laufwerken: gleicher Startsektor
    und gleiche Seriennummer wie der Bootsektor, den das BIOS geladen hat */
@@ -7383,14 +7389,14 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         di->drives = drv[d].used ? drv_mask(d) : 0;
         return 0;
     }
-    if (a1 == DRVL_RESCAN) {            /* Partitionstabelle neu einlesen */
-        if ((d = disk_blk(a2)) < 0)
-            return FAPI_ERROR;
+    if (a1 == DRVL_RESCAN || a1 == DRVL_ASSIGN) {   /* Partitionstabelle  */
+        if (a1 == DRVL_RESCAN && (d = disk_blk(a2)) < 0)   /* neu lesen,  */
+            return FAPI_ERROR;                             /* Buchstabe   */
         if (busy)
             return FAPI_ERR_INUSE;
         busy = 1;
         bkl_hold++;
-        i = part_rescan(d);
+        i = a1 == DRVL_ASSIGN ? vol_assign(a2, a3) : part_rescan(d);
         bkl_hold--;
         busy = 0;
         return i;
@@ -8314,7 +8320,7 @@ static void config_sys(void)
             while (v[j] && j < FAPI_ARGLEN - 8)
                 j++;
             v[j] = 0;
-            if (nmnt < NHID - 1) {
+            if (nmnt < NMOUNT) {
                 for (j++; j-- > 0; )    /* nach line + 7 (rueckwaerts) */
                     line[7 + j] = v[j];
                 line[5] = (char)('1' + nmnt++);
@@ -8380,7 +8386,9 @@ static int hid_join(int s, int h, char *path, int sys)
 /* MOUNT=Bezeichnung,X:\Pfad aus der CONFIG.SYS (Systemumgebung MOUNT1..):
    das Laufwerk mit dieser Bezeichnung (oder Seriennummer XXXX-XXXX) auf
    einen verdeckten Platz legen und im Pfad einhaengen - sein Buchstabe
-   wird frei. Unsaubere Laufwerke bleiben, wo sie sind (AUTOCHECK braucht
+   wird frei. Seit 6.7 auch MOUNT=Bezeichnung,X: (fester Buchstabe; hat ihn
+   schon ein anderes Laufwerk, tauschen die beiden) und MOUNT=Bezeichnung,-
+   (kein Buchstabe, verdeckter Platz ohne JOIN). Unsaubere Laufwerke bleiben, wo sie sind (AUTOCHECK braucht
    den Buchstaben). line: Puffer FAPI_ARGLEN. */
 static void mount_cfg(char *line)
 {
@@ -8388,10 +8396,10 @@ static void mount_cfg(char *line)
     const char __far *e;
     unsigned long ser, wser;
     unsigned n, c, j;
-    int d, h, s, isser;
+    int d, h, s, isser, how;            /* how: 0 Pfad, 1 Buchstabe, 2 keiner */
 
     nm[0] = 'M'; nm[1] = 'O'; nm[2] = 'U'; nm[3] = 'N'; nm[4] = 'T'; nm[6] = 0;
-    for (n = 1; n < NHID; n++) {
+    for (n = 1; n <= NMOUNT; n++) {
         nm[5] = (char)('0' + n);
         if ((d = env_find(-1, nm, 6)) < 0)
             continue;
@@ -8419,9 +8427,23 @@ static void mount_cfg(char *line)
                 wser = (wser << 4) | (unsigned)(x <= '9' ? x - '0' : x - 'A' + 10);
             }
         h = -1;                                 /* Pfad X:\...           */
+        how = 0;
         if (line[c]) {
             for (c++; line[c] == ' '; c++)
                 ;
+            for (j = c; line[j] && line[j] != ' '; j++)
+                ;
+            if (line[c] == '-' && j == c + 1)
+                how = 2;
+            else if (j == c + 2 && line[c + 1] == ':') {
+                how = 1;                        /* X: - Ziel              */
+                h = up(line[c]) - 'A';
+                if (h < 2 || h >= PRE_DRIVE || h == sys_drive || subst_drv[h] >= 0 ||
+                    join_drv[h] >= 0)
+                    h = -1;
+            }
+        }
+        if (line[c] && !how) {
             if (line[c + 1] == ':' && line[c + 2] == '\\')
                 h = up(line[c]) - 'A';
             for (j = 0; line[c + 2 + j]; j++)  /* letzter Teil in seiner  */
@@ -8443,8 +8465,8 @@ static void mount_cfg(char *line)
             if (j < 2 || h < 0 || h >= NDRIVE || !vol[h].used)
                 h = -1;
         }
-        for (d = 2; d < NDRIVE && h >= 0; d++) {
-            if (!vol[d].used || IS_PRE(d) || d == sys_drive || d == h || join_drv[d] >= 0 ||
+        for (d = 2; d < NDRIVE && (h >= 0 || how == 2); d++) {
+            if (!vol[d].used || IS_PRE(d) || d == sys_drive || (!how && d == h) || join_drv[d] >= 0 ||
                 ifs_label(d, lb, &ser, 0))
                 continue;
             for (j = 0; j < 12 && lb[j]; j++)
@@ -8459,11 +8481,11 @@ static void mount_cfg(char *line)
         }
         for (s = VOL_MNT; s < NVOL && vol[s].used; s++)
             ;
-        if (h < 0 || s >= NVOL)
+        if (how != 2 && h < 0 || (how != 1 && s >= NVOL))
             ks_i(boot_session, ks_mnt4);
         else if (d >= NDRIVE)
             ks_i(boot_session, ks_mnt2);
-        else if (vol[d].was_dirty) {
+        else if (vol[d].was_dirty && how != 1) {
             ks_i(boot_session, ks_mnt3);
             nm[0] = (char)('A' + d);
             nm[1] = ':';
@@ -8471,10 +8493,13 @@ static void mount_cfg(char *line)
             nm[3] = 0;
             vio_kputs(boot_session, nm);
             nm[0] = 'M'; nm[1] = 'O'; nm[2] = 'U'; nm[3] = 'N';
-        } else if (hid_join(s, h, line, 0))
+        } else if (!how && hid_join(s, h, line, 0))
             ks_i(boot_session, ks_mnt4);
         else {
-            vol_move(d, s);                     /* Buchstabe d wird frei */
+            if (how == 1)
+                s = h;                          /* belegt: tauschen       */
+            if (s != d)
+                vol_swap(d, s);                 /* Buchstabe d wird frei  */
             ks_i(boot_session, ks_mnt5);
             nm[0] = (char)('A' + d);
             nm[1] = ':';

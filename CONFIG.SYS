@@ -55,6 +55,8 @@ REM Buchstaben als Verzeichnis einhaengen (wie /home, bis zu drei Zeilen;
 REM das Verzeichnis muss leer sein oder fehlen; unsauber bleibt sie auf
 REM ihrem Buchstaben, bis CHKDSK gelaufen ist):
 REM MOUNT=DATEN,C:\DATEN
+REM Ebenso fester Buchstabe (MOUNT=DATEN,E:) oder gar keiner (MOUNT=DATEN,-);
+REM zusammen bis zu neun Zeilen, DISKMAN traegt sie ein.
 REM Stichproben fuer die Zeitmessung (100 je Sekunde, ~163 s, Datei
 REM PROFILE im PROCFS, auswerten mit tools/profsym.py):
 REM SET PROFILE=ON
