@@ -51,7 +51,9 @@ Excel beim ersten Start (Haken systemweit, Kurzübersicht), letzter Dialog
 des Office-Setups hinter dem Programm-Manager (`mdi_act`), veralteter
 Inhalt beim Vorauslesen im Platten-Cache (f47c7378),
 Segmentgrenze beim Wechsel in den Real Mode (`rm_int10`),
-Symbol von Access (WM_QUERYDRAGICON), Alt+Tab-Feld ohne Nachzeichnen;
+Symbol von Access (WM_QUERYDRAGICON), Alt+Tab-Feld ohne Nachzeichnen,
+Platzsuche von HPFS (`alloc_run` überspringt belegte Bytes am Stück,
+Auftrag des Nutzers, 24.12.2026; auch 5.6.1);
 dazu Platz für „6.6.1“ in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
