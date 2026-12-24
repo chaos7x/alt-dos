@@ -313,6 +313,12 @@ static unsigned pstat(unsigned pi)
         r |= UP_CHG;
     if (c & 0x10)                       /* C_PORT_RESET loeschen          */
         ctrl(s, 0x23, 1, 20, HPORT(pi) + 1, 0, O_HST);
+    /* Auch diese Merker loeschen: bleibt einer stehen, meldet sich der Hub
+       bei jeder Abfrage (Dauerlast im Leerlauf, 24.12.2026) */
+    if (c & 0x02)                       /* C_PORT_ENABLE                  */
+        ctrl(s, 0x23, 1, 17, HPORT(pi) + 1, 0, O_HST);
+    if (c & 0x04)                       /* C_PORT_SUSPEND                 */
+        ctrl(s, 0x23, 1, 18, HPORT(pi) + 1, 0, O_HST);
     if (c & 0x08)                       /* C_PORT_OVER_CURRENT            */
         ctrl(s, 0x23, 1, 19, HPORT(pi) + 1, 0, O_HST);
     return r;

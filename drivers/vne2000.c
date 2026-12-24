@@ -670,7 +670,7 @@ void strategy(void)
         break;
     case DRV_INFO:
         drv_info_put(r, DRVC_NET, DRVB_OTHER, DRVF_DEINIT, "NE2000 der DOS-Boxen",
-                     base, line, 0, 0);
+                     base, line, 0xFF, 0xFFFF);
         break;
     case DRV_SUSPEND:                   /* APM: keine eigene Hardware     */
     case DRV_RESUME:

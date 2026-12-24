@@ -2995,6 +2995,14 @@ Querformat → DEVNAMES „AT-DOS Laserdrucker an LPT1:“, Orientation=2 in
 PD_RETURNDEFAULT wie `[windows] device=`). Reine Programmlogik, ohne
 86Box.
 
+Nachtrag (24.12.2026, Gesamttest der 6.7): Der eingebaute Standarddrucker
+galt nur, solange die WIN.INI keinen Abschnitt `[windows]` hatte. Sobald
+die Systemsteuerung dort etwas ablegt (Bildschirmschoner, Maus), war kein
+Drucker mehr da: Word „kein Drucker installiert“, Excel „Kann
+Druckertreiber nicht laden“. `ini.c` nimmt die Vorgabe für `device=` jetzt
+auch dann, solange der Schlüssel fehlt. QEMU, Office 4.3c: Druckdialog mit
+„AT-DOS Laserdrucker auf LPT1:“, Druck läuft.
+
 ### Stufe 3a: PostScript-Drucker (09.12.2026, 6.6)
 
 Plan des Nutzers (09.12.2026, 90er-Liste): PostScript und Druck-Manager.

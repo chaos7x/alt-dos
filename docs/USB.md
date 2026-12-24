@@ -121,6 +121,14 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   Bytes, beim Schreiben „nicht bereit“. Nicht in der DOS-Box (die kennt
   nur Ports, COM1–4).
 
+- Merker je Hub-Anschluss (`C_PORT_*`): USBD löscht alle fünf. Bis
+  24.12.2026 blieben `C_PORT_ENABLE` und `C_PORT_SUSPEND` stehen, wenn
+  sich sonst nichts geändert hatte; der Hub meldete sich dann bei jeder
+  Abfrage, und der Rechner war im Leerlauf ausgelastet (gefunden im
+  Gesamttest der 6.7, QEMU mit UHCI, Hub, Tastatur und Maus: 88 % Last
+  vorher, unter 5 % danach; OHCI ebenso geprüft; P3B-F in 86Box: UHCI
+  ohne Geräte startet wie vorher – 86Box bildet keine USB-Hubs nach).
+
 ## Nicht unterstützt
 
 - Full/Low-Speed-Geräte hinter einem USB-2.0-Hub (Split-Transaktionen,
