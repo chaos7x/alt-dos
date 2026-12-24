@@ -148,6 +148,14 @@ HPFS: 100 Dateien zu 12 KB 90,9 -> 25,6 s, 81 Office-Dateien (12,7 MB)
 135,6 -> 107,0 s; Löschen und Wiederbelegen dazwischen, alle Inhalte
 gleich, `tools/hpfsck.py` 0 Fehler. Der übrige Umbau (CD und Platte am
 Stück) ist 5.7/6.7.
+(9) Listen mit eigenem Zeichnen (LBS_OWNERDRAW*) melden jeden Wechsel von
+Auswahl und Fokus sofort per WM_DRAWITEM (ODA_SELECT/ODA_FOCUS), Folge an
+WfW 3.11 gemessen (R_CTL „USER.Ctl.Owner“); vorher nur WM_PAINT, das
+Setup von Office und Access (Mehrfachauswahl) führt Balken und
+Beschreibung aber nur an ODA_FOCUS nach. LB_ADDSTRING/-INSERT/-DELETE
+zeichnen auch nach dem ersten Bild neu, die Auswahl behält dabei ihre
+Nummer (3.1). Geprüft: beide Setups in QEMU auf beiden Linien, RUNALL ohne
+neue Abweichung, R_CTL in 86Box SCAT 286/25 mit 16 MB.
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
