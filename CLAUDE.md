@@ -1409,6 +1409,11 @@ auf `main` in `docs/GUI-WIN16.md` „Freigabe“.
 gespeichert (`save_idle` in task_regsrv.c, Frist bei `NPIPE_CONNECT`);
 `main` hat dafür den Thread, die Frist und das schnellere Schreiben fehlen
 dort noch.
+(187) Geräte-Manager `DEVMGR.EXE` (main b1895e5d, 24.12.2026, nur Anzeige,
+`docs/WERKZEUGE.md` „DEVMGR“ auf `main`): für 5.7 nur vorgemerkt, noch kein
+Auftrag. Vorher prüfen, ob `DosBusInfo`, `DosDrvInfo`/`DosDrvDdi` und
+`HW.LST` hier gleich sind und der Platz auf den Disketten reicht; der Knopf
+in `task_ctlsys.c` steht unter `#ifdef CPU386`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
