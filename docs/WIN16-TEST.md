@@ -105,7 +105,7 @@ Begründung in `tests/win16/abweich.txt`.
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs | 288 | 5 | 0 |
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 172 | 24 | 0 |
-| R_CTL | Standardsteuerelemente | 407 | 6 | 0 |
+| R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 176 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 2.845 | 8 | 20 |
 | R_TXT | Text und Schriften | 242 | 0 | 0 |
@@ -1624,6 +1624,14 @@ nebeneinander verglichen. Daraus:
   oder 08h vorn (RC macht aus „\a“ in Menüleisten 08h) steht mit allen
   folgenden rechtsbündig; 07h bleibt ein Zeichen (DRAGDROP, menu.c
   `bar_item`).
+- **USER.Ctl.Owner** (R_CTL, 24.12.2026): welche WM_DRAWITEM eine Liste
+  mit LBS_OWNERDRAWFIXED schickt (Einzel-, Mehrfach-, erweiterte
+  Auswahl). Windows meldet jeden Wechsel sofort: Fokusrahmen weg,
+  alte und neue Auswahl, Fokusrahmen hin; auch WM_PAINT rahmt die
+  ODA_DRAWENTIRE so ein. Anlass: Im Setup von Office 4.2c und Access 2.0
+  blieb der Balken der Optionsliste bei der ersten Zeile, es führt ihn
+  nur an ODA_FOCUS nach. Mitgefunden: Einträge, die nach dem ersten Bild
+  in eine Liste kamen, wurden nicht gezeichnet. Soll aus WfW 3.11.
 - **USER.Ctl.Leiste** (R_CTL): Eine Liste mit WS_VSCROLL blendet die
   Leiste aus, solange alle Zeilen passen (Stil ohne WS_VSCROLL),
   LBS_DISABLENOSCROLL (1000h) hält sie; mehrzeilige Felder behalten

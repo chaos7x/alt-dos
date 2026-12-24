@@ -15,6 +15,13 @@ USER.Seq.ShowWindow.P.min.danach frei wie oben: nach SW_MINIMIZE wird ein Fenste
 USER.Ctl.Edit.ReadOnly.* gewollt Windows 3.1 fuegt per WM_CHAR geschickte Zeichen auch in ES_READONLY ein; AT-DOS schuetzt das Feld (EM_SETREADONLY liefert gleich)
 USER.Ctl.List.SetItemData frei Rueckgabe nur als ungleich LB_ERR dokumentiert; Windows 3.1 liefert im High-Wort Reste aus lParam
 USER.Ctl.Combo.List.SetItemData frei wie List.SetItemData (Windows 3.1: Reste aus lParam)
+USER.Ctl.Owner.*.Klick.* frei LBN_SELCHANGE kommt schon beim Druecken statt beim Loslassen; die WM_DRAWITEM sind gleich
+USER.Ctl.Owner.*.SetSel.*.nach frei AT-DOS zeichnet nach LB_SETSEL die ganze Liste neu, Windows nur die geaenderten Eintraege; Zustaende gleich
+USER.Ctl.Owner.*.SetSel.3.an frei AT-DOS meldet den Fokusrahmen schon vor dem Neuzeichnen
+USER.Ctl.Owner.*.SetCaretIndex.1.rueck frei Rueckgabe nicht dokumentiert
+USER.Ctl.Owner.*.Ende.rollt* frei nach dem Rollen zeichnet AT-DOS erst mit WM_PAINT; am Ende stehen dieselben Zustaende
+USER.Ctl.Owner.Einzel.SetCurSel.-1 frei Windows behaelt den Fokusrahmen ohne Auswahl
+USER.Ctl.Owner.Mehrfach.Leertaste frei Windows schickt den Fokusrahmen einmal mehr
 USER.Ctl.Combo.Drop.LimitText frei dokumentiert ist TRUE; Windows 3.1 liefert den Wert aus wParam
 USER.Ctl.Combo.Drop.Edit.Style gewollt Feld zeichnet seinen Rahmen selbst (WS_BORDER); in Windows 3.1 zeichnet ihn das Kombinationsfeld, sonst gleich (ES_COMBOBOX|ES_NOHIDESEL)
 USER.Dlg.Edit.Stil gewollt Eingabefeld behaelt WS_BORDER und zeichnet den Rahmen ueber die Fensterverwaltung; Windows 3.1 nimmt das Bit aus dem Stil und zeichnet selbst
