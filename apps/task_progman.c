@@ -407,16 +407,21 @@ static void defaults(void)
     def_item(gi, "Notizen", "NOTEPAD.EXE", "", 0);
     def_item(gi, "Befehlszeile", "CMD.EXE", "PROGMAN.EXE", 3);
     def_item(gi, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
-    def_item(gi, "Systeminfo", "SYSINFO.EXE", "", 0);
     def_item(gi, "Systemsteuerung", "CONTROL.EXE", "", 0);
     def_item(gi, "Druck-Manager", "PRINTMAN.EXE", "", 0);
-    gi = def_grp("Zubeh\xF6r\0\0\0\0", 60, 160, 360, 160, 0);
-    def_item(gi, "Uhr\0\0", "CLOCK.EXE", "", 0);
-    def_item(gi, "Rechner\0\0\0", "CALC.EXE", "", 0);
-    def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
+    gi = def_grp("Zubeh\xF6r", 60, 160, 360, 160, 0);
+    def_item(gi, "Uhr", "CLOCK.EXE", "", 0);
+    def_item(gi, "Rechner", "CALC.EXE", "", 0);
+    def_item(gi, "Klangrecorder", "SOUNDREC.EXE", "", 0);
     def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
-    def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
+    def_item(gi, "Kartei", "CARDFILE.EXE", "", 0);      /* osFree */
+    /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lag
+       Systeminfo in der Hauptgruppe; Festplatten- und Geraete-Manager
+       gibt es nur auf main) */
+    gi = def_grp("Verwaltung", 85, 205, 430, 130, 1);
+    def_item(gi, "Task-Manager", "TASKMGR.EXE", "", 0);
+    def_item(gi, "Systeminfo", "SYSINFO.EXE", "", 0);
     /* Autostart leer wie Windows 3.1 */
     def_grp("Autostart", 110, 250, 300, 110, 1);
     gi = def_grp("Spiele", 160, 200, 240, 110, 1);
