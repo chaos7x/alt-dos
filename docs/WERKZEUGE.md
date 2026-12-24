@@ -27,7 +27,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (`fmt_num` über Zehnerpotenzen).
   Betrachter F3 (Wunsch des Nutzers: wie mcview, nur Verhalten nach-
   gebaut): 32-KB-Fenster in einem DosAllocSeg-Segment, `vb(off)` lädt
-  nach. Lehre: DosRead liest nur ins eigene DS (der Puffer ist nur ein
+  nach. Die Größe kommt von der offenen Datei (`DosSeek` hinter das Ende),
+  nicht aus dem Verzeichnis: PROCFS nennt dort 0, die Ansicht blieb leer
+  (vom Nutzer gemeldet, 24.12.2026). Lehre: DosRead liest nur ins eigene DS (der Puffer ist nur ein
   Offset) – in fremde Segmente über einen DS-Puffer kopieren, sonst
   überschreibt der Kernel Programmdaten. Text mit Umbruch (`vnext`/`vprev`,
   CR LF nach genau 80 Zeichen ist kein Umbruch) oder waagerecht blättern,
