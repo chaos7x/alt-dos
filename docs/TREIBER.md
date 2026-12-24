@@ -1522,6 +1522,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     in der GUI an, in der Textsitzung aus. GD5428 ISA (ID 98) in High
     Color: ebenso pixelgleich. Andere Chips, linearer Bildspeicher und
     echte Hardware nicht geprüft.
+  - `DDI_LIST` (6.7, 24.12.2026): Text und einfarbige Bitmaps als
+    Farbaufweitung mit Daten von der CPU (GR30h Bit 7 + Bit 2, je Zeile
+    ganze Byte, am Ende auf 4 Byte aufgefüllt), durchsichtig mit Bit 3
+    (GD5426/28 vergleichen dabei mit GR34h/35h, der Treiber stellt dort
+    die Hintergrundfarbe ein); farbige Bitmaps mit Bit 2 allein, XOR mit
+    ROP 59h. 86Box ohne einen abweichenden Punkt: GD5434 PCI 256 Farben
+    und True Color, GD5446 und GD5480 High Color (P3B-F), GD5428 ISA 256
+    Farben und GD5426 ISA High Color (asus386, 386DX/40); mit GD5434
+    außerdem Word/Excel/Access, DOS-Box und Win16-Testreihe.
   - Speichergröße (17.12.2026, beim Rückport nach `5.x`): der Zeiger
     liegt fest in den letzten 16 KB des eingebauten Bildspeichers. Der
     Treiber liest ihn jetzt selbst aus SR0Fh (Bit 3/4 Busbreite 512 KB/

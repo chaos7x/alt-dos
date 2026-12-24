@@ -24,6 +24,11 @@
  *   unsichtbaren Bildspeicher; Kopieren: normaler BLT, rueckwaerts
  *   (letztes Byte der letzten Zeile), wenn das Ziel hinter der Quelle
  *   liegt.
+ *   DDI_LIST (6.7): einfarbige Bitmaps mit GR30h Bit 7 + Bit 2 (Bits
+ *   kommen von der CPU ueber das Fenster, je Zeile ganze Byte, links =
+ *   Bit 7, am Ende auf 4 Byte aufgefuellt; Bit 3 = nur gesetzte), farbige
+ *   mit Bit 2 allein (je Zeile auf 4 Byte aufgefuellt). Hintergrund in
+ *   GR00h/GR10h/GR12h/GR14h; XOR = ROP 59h.
  *   Zeiger 32 x 32 ueber die Sequencer-Register: SR10h/SR11h x/y (die
  *   unteren 3 Bit im Index, Bit 5-7), SR12h Bit 0 an, Bit 1 erweiterte
  *   Palette (Farbe 0 und 15 des Zeigers ueber 3C8h/3C9h), SR13h Platz
@@ -274,6 +279,7 @@ static void cur_show(void)
 }
 
 /* ---- BLT ---------------------------------------------------------------- */
+static unsigned char b_rop = 0x0D;      /* Quelle; 59h = XOR              */
 static void blt(unsigned char mode, unsigned long src, unsigned long dst,
                 unsigned bytes, unsigned rows)
 {
@@ -285,7 +291,7 @@ static void blt(unsigned char mode, unsigned long src, unsigned long dst,
     gr_w24(0x2C, src);
     gr_wr(0x2F, 0);
     gr_wr(0x30, mode);
-    gr_wr(0x32, 0x0D);                  /* Quelle                         */
+    gr_wr(0x32, b_rop);
     if (id >= ID_5436)
         gr_wr(0x33, 0);
     gr_wr(0x31, 0x02);                  /* los                            */
@@ -352,11 +358,38 @@ static unsigned setup(void)
     return DRV_OK;
 }
 
+static void color(unsigned lo, unsigned hi, unsigned long c)
+{
+    gr_wr(lo, (unsigned)c & 0xFF);
+    gr_wr(hi, (unsigned)c >> 8);
+    if (id >= 0xA4) {                   /* Byte 2/3 erst ab GD5434        */
+        gr_wr(hi + 2, (unsigned)(c >> 16) & 0xFF);
+        gr_wr(hi + 4, (unsigned)(c >> 24));
+    }
+}
+
+/* Flaeche; das Muster (put_pat) muss schon stehen */
+static unsigned rect(unsigned x, unsigned y, unsigned w, unsigned h, unsigned long c)
+{
+    unsigned long d;
+    unsigned n;
+    color(0x01, 0x11, c);
+    d = mul16(y, pitch) + x * bpb;
+    for (; h; h -= n) {
+        n = h > maxh ? maxh : h;
+        blt(0xC0 | pwbits, vtop - RES + PAT_OFF, d, w * bpb, n);
+        if (idle())
+            return DRV_ERR_IO;
+        d += mul16(n, pitch);
+    }
+    return DRV_OK;
+}
+
 static unsigned fill(void)
 {
     struct mga_fill *f = (struct mga_fill *)iob;
-    unsigned long c = f->c, d;
-    unsigned h, n, rc = DRV_OK;
+    unsigned long c = f->c;
+    unsigned rc;
     if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
         f->w > scr_w - f->x || f->h > scr_h - f->y)
         return DRV_ERR_CMD;
@@ -370,24 +403,126 @@ static unsigned fill(void)
         return DRV_ERR_IO;
     }
     with_win(put_pat);
-    gr_wr(0x01, (unsigned)c & 0xFF);
-    gr_wr(0x11, (unsigned)c >> 8);
-    if (id >= 0xA4) {                   /* Byte 2/3 erst ab GD5434        */
-        gr_wr(0x13, (unsigned)(c >> 16) & 0xFF);
-        gr_wr(0x15, (unsigned)(c >> 24));
-    }
-    d = mul16(f->y, pitch) + f->x * bpb;
-    for (h = f->h; h; h -= n) {
-        n = h > maxh ? maxh : h;
-        blt(0xC0 | pwbits, vtop - RES + PAT_OFF, d, f->w * bpb, n);
-        if (idle()) {
-            rc = DRV_ERR_IO;
-            break;
-        }
-        d += mul16(n, pitch);
-    }
+    rc = rect(f->x, f->y, f->w, f->h, c);
     leave();
     return rc;
+}
+
+/* ---- DDI_LIST ----------------------------------------------------------- */
+/* n Byte in das Datenfenster */
+void dout(const void __far *s, void __far *d, unsigned n);
+#pragma aux dout = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" "adc cx,cx" \
+    "rep movsb" "pop ds" __parm [__dx __si] [__es __di] [__cx] \
+    __modify __exact [__si __di __cx];
+
+static unsigned char dq[4], dn;         /* angefangene 4 Byte             */
+
+/* Zeile aus m Byte ab Bit o; die Karte nimmt immer 4 Byte auf einmal,
+   der Rest wartet in dq auf die naechste Zeile */
+static void mrow(const unsigned char __far *s, unsigned st, unsigned o, unsigned m)
+{
+    unsigned char sh = (unsigned char)(o & 7), v;
+    unsigned i = o >> 3, k;
+    if (!sh && !dn && m >= 4) {
+        k = m & ~3u;
+        dout(s + i, MK_FP(mw, 0), k);
+        i += k;
+        m -= k;
+    }
+    for (; m; m--) {
+        v = s[i++];
+        if (sh) {
+            v <<= sh;
+            if (i < st)
+                v |= s[i] >> (8 - sh);
+        }
+        dq[dn++] = v;
+        if (dn == 4) {
+            dn = 0;
+            dout(dq, MK_FP(mw, 0), 4);
+        }
+    }
+}
+
+/* Flaechen, einfarbige und farbige Bitmaps am Stueck; die Karte beschneidet
+   nicht, das geschieht hier. Kehrt erst zurueck, wenn alles steht. */
+static unsigned list(struct drv_ioc __far *q)
+{
+    const unsigned char __far *u = MK_FP(q->sel, q->off);
+    unsigned n = q->len, o = 0, y, st;
+    unsigned long l;
+    if (enter())
+        return DRV_ERR_NOTREADY;
+    if (idle()) {
+        leave();
+        return DRV_ERR_IO;
+    }
+    with_win(put_pat);
+    while (o < n) {
+        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
+            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
+            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
+                f->w > scr_w - f->x || f->h > scr_h - f->y)
+                break;
+            b_rop = f->fl ? 0x59 : 0x0D;
+            y = rect(f->x, f->y, f->w, f->h, f->c);
+            b_rop = 0x0D;
+            if (y != DRV_OK)
+                break;
+            o += sizeof(struct ddi_lfill);
+        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
+            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
+            unsigned w;
+            unsigned long bg;
+            o += sizeof(struct ddi_lmono);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y ||
+                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
+                m->cx1 > m->x + m->w || m->cy1 > m->y + m->h || m->h > maxh)
+                break;
+            st = ((m->w + 31) >> 5) << 2;
+            l = mul16(st, m->h);
+            if (l > n - o)
+                break;
+            w = m->cx1 - m->cx0;
+            bg = (m->fl & 1) ? ~m->fg : m->bg;
+            color(0x00, 0x10, bg);
+            color(0x01, 0x11, m->fg);
+            if (m->fl & 1) {            /* GD5426/28 vergleichen die Farbe */
+                gr_w16(0x34, bpb == 1 ? ((unsigned)bg & 0xFF) * 0x101 : (unsigned)bg);
+                gr_w16(0x38, 0);
+            }
+            blt(((m->fl & 1) ? 0x8C : 0x84) | pwbits, 0,
+                mul16(m->cy0, pitch) + m->cx0 * bpb, w * bpb, m->cy1 - m->cy0);
+            dn = 0;
+            for (y = m->cy0 - m->y; y < m->cy1 - m->y; y++)
+                mrow(u + o + y * st, st, m->cx0 - m->x, (w + 7) >> 3);
+            if (dn)
+                dout(dq, MK_FP(mw, 0), 4);
+            if (idle())
+                break;
+            o += (unsigned)l;
+        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
+            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
+            o += sizeof(struct ddi_lcolor);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y || m->h > maxh)
+                break;
+            st = (m->w * bpb + 3) & ~3u;
+            l = mul16(st, m->h);
+            if (l > n - o)
+                break;
+            blt(0x04 | pwbits, 0, mul16(m->y, pitch) + m->x * bpb, m->w * bpb, m->h);
+            for (y = 0; y < m->h; y++)
+                dout(u + o + y * st, MK_FP(mw, 0), st);
+            if (idle())
+                break;
+            o += (unsigned)l;
+        } else
+            break;
+    }
+    leave();
+    return o >= n ? DRV_OK : DRV_ERR_CMD;
 }
 
 static unsigned copy(void)
@@ -437,11 +572,16 @@ static void ioctl(struct drv_ioc __far *q)
     unsigned char __far *u = MK_FP(q->sel, q->off);
     unsigned n = q->len > sizeof(iob) ? sizeof(iob) : q->len, i;
 
+    if (q->fn == DDI_LIST) {
+        q->status = !ready || !devhlp(DH_GFXFG, 0, 0, 0) ? DRV_ERR_NOTREADY : list(q);
+        return;
+    }
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* 32 Bit erst ab GD5434         */
-        ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_CURSOR,
+        ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_CURSOR |
+                     DDIC_LIST,
                      DDIB_8 | DDIB_15 | DDIB_16 | (id >= ID_5434 ? DDIB_32 : 0),
                      0, "CIRRUS.SYS");
         return;

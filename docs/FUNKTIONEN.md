@@ -907,6 +907,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   den BitBLT der Karte (Rechtecke füllen, Bereiche kopieren) und den
   Mauszeiger in Hardware, in 256 Farben, High Color und (ab GD5434) True
   Color; nur Ports und das Fenster bei A0000h, ohne linearen Bildspeicher.
+  Ab 6.7 zeichnet die Karte auch Text und Bitmaps selbst.
   Einzelheiten in `docs/TREIBER.md`
 - S3 Trio3D/2X, ViRGE, ViRGE/DX, ViRGE/VX, ViRGE/GX2 (6.7):
   `DEVICE=S3VIRGE.SYS` gibt der GUI die 2D-Einheit der Karte (Rechtecke
