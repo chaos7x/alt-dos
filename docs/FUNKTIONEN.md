@@ -2849,6 +2849,10 @@ Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
 Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
 Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
 FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
+Am Ende zählt SETUP von CD 5 Sekunden herunter und startet dann von
+selbst neu (EINGABE sofort, F3 Eingabeaufforderung; seit 24.12.2026, vom
+Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf
+EINGABE); von Disketten wartet es weiter, bis die Diskette heraus ist.
 Das Abbild baut `tools/mkiso.py` (eigener Code, ISO 9660 Stufe 1 plus
 Joliet für lange Namen, Boot-Katalog; die CI braucht kein weiteres
 Paket). SETUP gehört seitdem zu den Programmen mit langen Namen

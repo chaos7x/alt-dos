@@ -422,14 +422,14 @@ msgstr "AT-DOS is installed."
 msgid "Nach dem Kopieren erkannt und in CONFIG.SYS eingetragen:"
 msgstr "Detected after copying and added to CONFIG.SYS:"
 
-msgid "Drücken Sie die EINGABETASTE, um den Computer neu zu starten."
-msgstr "Press ENTER to restart the computer."
+msgid "Der Computer startet in   Sekunden neu (EINGABE: sofort)."
+msgstr "The computer reboots in   seconds (ENTER: now)."
 
 msgid "Die CD kann im Laufwerk bleiben: ohne Tastendruck startet AT-DOS"
 msgstr "The CD may stay in the drive: without a key AT-DOS starts"
 
-msgid "nach 5 Sekunden von der Festplatte."
-msgstr "from the hard disk after 5 seconds."
+msgid "danach von der Festplatte."
+msgstr "from the hard disk then."
 
 msgid "Entfernen Sie die Diskette aus dem Laufwerk und drücken Sie die"
 msgstr "Remove the diskette from the drive and press ENTER"

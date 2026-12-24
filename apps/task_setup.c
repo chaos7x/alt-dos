@@ -158,6 +158,24 @@ static void wait_enter(void)
             leave();
 }
 
+/* Ende auf der CD: Sekunden herunterzaehlen, dann weiter wie mit EINGABE */
+static void wait_restart(int r, int c, unsigned sec)
+{
+    unsigned i, k;
+    for (; sec; sec--) {
+        at(r, c, ns(sec));
+        for (i = 0; i < 10; i++) {
+            while (KbdPeek()) {
+                if ((k = key()) == 13)
+                    return;
+                if (k == K_F3)
+                    leave();
+            }
+            DosSleep(100);
+        }
+    }
+}
+
 static void msg(const char *t)          /* einzelne Meldung + EINGABE   */
 {
     screen("EINGABE=Weiter  F3=Setup beenden");
@@ -2121,14 +2139,15 @@ void main(void)
         show_list(11);
     }
     if (on_cd) {                        /* cdboot.asm fragt 5 s nach     */
-        at(7, 4, "Dr\x81" "cken Sie die EINGABETASTE, um den Computer neu zu starten.");
+        at(7, 4, "Der Computer startet in   Sekunden neu (EINGABE: sofort).");
         at(8, 4, "Die CD kann im Laufwerk bleiben: ohne Tastendruck startet AT-DOS");
-        at(9, 4, "nach 5 Sekunden von der Festplatte.");
+        at(9, 4, "danach von der Festplatte.");
+        wait_restart(7, 28, 5);
     } else {
         at(7, 4, "Entfernen Sie die Diskette aus dem Laufwerk und dr\x81" "cken Sie die");
         at(8, 4, "EINGABETASTE, um den Computer von der Festplatte neu zu starten.");
+        wait_enter();
     }
-    wait_enter();
     VioSetMode(0);
     DosShutdown(1);
 }
