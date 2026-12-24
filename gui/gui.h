@@ -333,6 +333,12 @@ void  ws_task_end(int t);
 void  joy_poll(void);                   /* mm16x.c */
 void  bda_tick(void);                   /* exports.c: __0040H */
 void  bda_init(void);                   /* exports.c: Selektor 0040h */
+WORD gui_tick(void);                    /* main.c: Takt ohne Kernelaufruf */
+#undef DosQTicks
+#define DosQTicks() gui_tick()
+#ifndef CPU386
+int np_give(void);                      /* w16ldr.c: Reserve hergeben     */
+#endif
 DWORD bda_ticks(void);                  /* exports.c: INT 1Ah AH = 0 */
 
 /* ---- GDI (gdi.c) ---- */

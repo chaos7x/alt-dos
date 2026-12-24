@@ -1434,6 +1434,9 @@ Fund mit PowerPoint 4 neben vielen Einträgen im Programm-Manager):
 `w16_free`), `icon_is` in FreeResource/GlobalFree; R_USER „USER.Icon“ mit
 `gui/demo/r_user.rc`. Reiner 286-Code; dazu main c8e915e (grauer Pfeil
 gesperrter Kombinationsfelder). 5.6 nur auf Wort des Nutzers.
+(193) 24.12.2026 auf 5.x gebaut, nach `main` zu übernehmen: Office-Tempo
+(Suchcache in fat.c, `SEG_TICKS`, GLYPHS.DAT, INI, `np_give`),
+`docs/VERSIONEN.md` „Office-Tempo auf dem 286“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

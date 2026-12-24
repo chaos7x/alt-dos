@@ -807,13 +807,20 @@ static void np_hold(void)
         if (!np_slot[i])
             np_slot[i] = seg_new(16);
 }
-static void np_free(void)
+/* Aus seg_new, wenn nichts mehr geht: nur waehrend np_load. Vorher gab
+   np_load die Plaetze bei jedem Segment frei und legte sie danach neu an
+   (Start von Word: 550 Paare Belegen/Freigeben) -> 1 = etwas frei */
+int np_give(void)
 {
-    WORD i;
-    for (i = 0; i < NP_SLOTS; i++) {
-        seg_del(np_slot[i]);
-        np_slot[i] = 0;
-    }
+    WORD i, n = 0;
+    if (np_busy)
+        for (i = 0; i < NP_SLOTS; i++)
+            if (np_slot[i]) {
+                DosFreeSeg(np_slot[i]);
+                np_slot[i] = 0;
+                n = 1;
+            }
+    return n;
 }
 #endif
 
@@ -1020,8 +1027,6 @@ found:
             seg_del(np_res);                    /* Puffer freigeben      */
             np_res = 0;
         }
-#else
-        np_free();
 #endif
         sv = seg_new(64);
         if (!sv)

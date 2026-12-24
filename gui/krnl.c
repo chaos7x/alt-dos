@@ -1921,20 +1921,26 @@ static void dos_int1(void FAR *rv)
         }
         if (r->n == 0x2F && (r->ax == 0x1500 || r->ax == 0x150B)) {
             /* MSCDEX: CD-Laufwerke sind die mit 2048-Byte-Bloecken */
-            static struct fapi_fsinfo fi;
+            static struct fapi_fsinfo __far fi;
+            static DWORD __far cdm;         /* CD-Laufwerke, 5 s gemerkt:   */
+            static WORD __far cdt;          /* Word fragt beim Start 69-mal */
+            static BYTE __far cdk;
             WORD d, n = 0, first = 0;
             /* ab C: - Diskettenlaufwerke sind nie CDs, und DosQFSInfo saehe
                dort jedes Mal nach dem Medium (Excel 5 fragt beim Start
                72-mal: ~0,5 s auf dem P3B-F, 23.12.2026) */
-            for (d = 2; d < 26; d++) {
-                if (r->ax == 0x150B && d != r->cx)
-                    continue;
-                if (NK_FAILED(DosQFSInfo(d, &fi)))
-                    continue;
-                if (fi.bsize == 2048 || !fstricmp(fi.fsname, "ISO9660")) {
-                    if (!n++) first = d;
-                }
+            if (!cdk || (WORD)((WORD)DosQTicks() - cdt) >= 500) {
+                cdk = 1;
+                cdt = (WORD)DosQTicks();
+                cdm = 0;
+                for (d = 2; d < 26; d++)
+                    if (!NK_FAILED(DosQFSInfo(d, &fi)) &&
+                        (fi.bsize == 2048 || !fstricmp(fi.fsname, "ISO9660")))
+                        cdm |= 1UL << d;
             }
+            for (d = 2; d < 26; d++)
+                if ((r->ax != 0x150B || d == r->cx) && (cdm & (1UL << d)))
+                    if (!n++) first = d;
             if (r->ax == 0x1500) {
                 r->bx = n;
                 r->cx = first;

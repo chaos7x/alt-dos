@@ -169,7 +169,25 @@ void glogs(const char *s, LPCSTR t)
 WORD seg_new(WORD bytes)
 {
     WORD s = DosAllocSeg(bytes);
+#ifndef CPU386
+    if (NK_FAILED(s) && np_give())      /* beim Nachladen: Reserve        */
+        s = DosAllocSeg(bytes);
+#endif
     return NK_FAILED(s) ? 0 : s;
+}
+/* Systemtakt (100 Hz, untere 16 Bit) aus dem Speicher des Kernels: beim
+   Start von Word fragten die Programme die Uhr 27.000-mal, je Aufruf durch
+   das Gate (docs/OPTIMIERUNG.md, 5.7). Kennt der Kernel SEG_TICKS nicht,
+   weiter ueber den Aufruf */
+WORD gui_tick(void)
+{
+    static WORD __far sel;
+    if (!sel) {
+        sel = fapi_call(NK_SEGCTL, SEG_TICKS, 0, 0);
+        if (NK_FAILED(sel))
+            sel = 1;
+    }
+    return sel == 1 ? fapi_call(NK_QTICKS, 0, 0, 0) : *(WORD FAR *)MKFP(sel, 0);
 }
 void seg_del(WORD sel)
 {
@@ -177,6 +195,13 @@ void seg_del(WORD sel)
         DosFreeSeg(sel);
 }
 
+/* Abstand ganzer Runden der Hauptschleife, solange Programme rechnen
+   (ms): auf dem 286 kostet eine rund 1 ms (zehn Kernelaufrufe) */
+#ifdef CPU386
+#define RUNDE 10
+#else
+#define RUNDE 20
+#endif
 static char args[FAPI_ARGLEN];
 static char prog[128];
 extern char fbuf[264];                  /* krnl.c Arbeitspuffer  */
@@ -451,15 +476,16 @@ void gui_main(void)
             if (WinExec(k_tmquit, 1) < 32)
                 break;
         }
-        /* Kurze Runde: im selben Hundertstel lief schon eine ganze, und
+        /* Kurze Runde: in den letzten RUNDE ms lief schon eine ganze, und
            nur Programme arbeiten (leeres PeekMessage gibt hierher ab) -
            Eingabe, Ton, Netz und andere Prozesse kommen erst mit dem
            naechsten Takt wieder dran. Hat gerade ein FX-Programm gerufen,
            bleiben Auftraege und DosYield, sonst wartete es je Aufruf
            einen Takt */
         now = GetTickCount();
-        kurz = ran && now == voll && !mm_fake && !st_snd;
-        voll = now;
+        kurz = ran && now - voll < RUNDE && !mm_fake && !st_snd;
+        if (!kurz)
+            voll = now;
         if (!kurz) {
             if (srv_act)
                 srv_act--;
@@ -556,6 +582,7 @@ void gui_main(void)
         static const char __far k_ex[] = "SystemExit";
         mm_sysnd(k_ex, 1);
     }
+    tt_end();
     reg_done();
     gdi_done();
     glog("Ende");

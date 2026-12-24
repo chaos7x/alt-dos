@@ -36,6 +36,35 @@ PowerPoint mit 6 MB; mit weniger enden sie mit einer Schutzverletzung,
 weil der Speicher fehlt. 86Box SCAT 286/25 mit 8 MB (5.6.1): Word nimmt
 Text an, Excel Zahlen. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
 fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
+Office-Tempo auf dem 286 (Entscheidung des Nutzers, 24.12.2026: „Ja,
+alles“; nur 5.7, Übernahme nach 6.7 folgt). 86Box, 286/25 mit MR BIOS,
+16 MB, 640×480×256, FAT, Start von Word 6 auf frischer Platte bis zur
+letzten Bildausgabe: 35,7 s, mit GLYPHS.DAT vom vorigen Lauf 20,8 s
+(Windows 3.1: 14,0); bis zur Ruhe 38,9 -> 27,2 bzw. 25,4 s, Excel 5
+(Registry gesichert) 20,4 -> 17,3 s.
+- FAT: Suchen nach 8.3-Namen gemerkt (`dn_slot`, 64 Plätze in fat.c). Ein
+  Treffer prüft sich am gemerkten Platz selbst, „gibt es nicht“ gilt bis
+  zum nächsten Schreiben in ein Verzeichnis; auch das Fehlen von
+  `EA DATA. SF` wird gemerkt (vorher je Pfadteil ein Lauf durch den Stamm).
+- Uhr ohne Kernelaufruf: `SEG_TICKS` (`FAPI_SEGCTL` 17) gibt der GUI einen
+  nur lesbaren Selektor auf die Kerneluhr (`gui_tick`); Word fragte sie beim
+  Start 27.000-mal. Volle Runden der Hauptschleife auf dem 286 alle 20 ms,
+  solange Programme rechnen (`RUNDE`).
+- Schriften: Hinten wird erst beim ersten Zeichen eingerichtet, mit genau
+  so viel Speicher wie nötig (vorher 64 KB je Schrift); Zeichen und
+  Vorschübe stehen in `X:\DOS\SYSTEM\GLYPHS.DAT` (darf gelöscht werden,
+  höchstens 516 KB, gilt nur für diese Schriftliste und diesen Bau;
+  geschrieben im Leerlauf, beim Verdrängen und am Ende der GUI). Freier
+  Speicher zählt jetzt den Platten-Cache mit: vorher blieb es auch bei
+  16 MB bei acht statt 16 gleichzeitig eingerichteten Schriften.
+- INI: Zeilensuche mit `REPNE SCASB`, letzter Abschnitt gemerkt; NE-Lader
+  behält seine Reserve (`np_give`) statt sie je Segment neu zu holen;
+  CD-Maske für INT 2Fh 15xxh 5 s gemerkt; MEMINFO zählt in ganzen Bytes.
+Geprüft: RUNALL (13 Protokolle) wie vorher, Dateioperationen auf FAT
+(Anlegen, Umbenennen, Löschen, Verschieben, lange Namen) wie vorher und
+`fsck.fat` sauber in QEMU; 86Box MR BIOS und SCAT, Bild mit und ohne
+GLYPHS.DAT gleich.
+
 Registry auch ohne SHUTDOWN gespeichert (Entscheidung des Nutzers,
 24.12.2026, 5.6.1 und 5.7): REGSRV sicherte 2 s nach der letzten Änderung
 über einen zweiten Thread, den 5.x nicht kennt – gespeichert wurde nur bei

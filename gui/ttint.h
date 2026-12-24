@@ -4,6 +4,8 @@
 #define TTINT_H
 /* Speicher einer Schrift einteilen (Groessen aus maxp und den Tabellen);
    0 = passt in ein Segment, -1 = zu gross (dann ohne Hinting) */
+DWORD ti_size(WORD nfpgm, WORD nprep, WORD ncvt, WORD maxpts,
+              WORD maxtw, WORD maxstor, WORD maxfdef, WORD maxidef, WORD maxstack);
 int  ti_layout(WORD xs, WORD nfpgm, WORD nprep, WORD ncvt, WORD maxpts,
                WORD maxtw, WORD maxstor, WORD maxfdef, WORD maxidef, WORD maxstack);
 BYTE FAR *ti_fpgm(WORD xs);     /* dorthin fpgm lesen                   */

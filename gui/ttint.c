@@ -83,6 +83,18 @@ static void ti_use(WORD xs)
 #define IDEF    ((struct idf FAR *)MKFP(xs0, C->o_idef))
 
 /* ---- Speicher einteilen ------------------------------------------------- */
+/* Bedarf in Byte (Anordnung wie ti_layout) */
+DWORD ti_size(WORD nfpgm, WORD nprep, WORD ncvt, WORD maxpts,
+              WORD maxtw, WORD maxstor, WORD maxfdef, WORD maxidef, WORD maxstack)
+{
+    DWORD o = sizeof(struct tih) + 224, z = 21UL * (maxpts + 2);
+    o += (DWORD)(maxfdef < 64 ? 64 : maxfdef) * sizeof(struct fdf);
+    o += (DWORD)(maxidef > 64 ? 64 : maxidef) * sizeof(struct idf);
+    o += 4UL * maxstor + 4UL * ncvt + 4UL * (maxstack + 32) + 34UL * maxtw + z;
+    if (2UL * ncvt > 17UL * (maxpts + 2))
+        o += 2UL * ncvt;
+    return o + nfpgm + nprep;
+}
 int ti_layout(WORD xs, WORD nfpgm, WORD nprep, WORD ncvt, WORD maxpts,
               WORD maxtw, WORD maxstor, WORD maxfdef, WORD maxidef, WORD maxstack)
 {

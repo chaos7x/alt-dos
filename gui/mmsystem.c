@@ -44,7 +44,7 @@ int mm_init(void)
     return 1;
 }
 
-WORD mm_qticks(void) { return fapi_call(NK_QTICKS, 0, 0, 0); }
+WORD mm_qticks(void) { return DosQTicks(); }
 WORD mm_caps(void)
 {
     WORD c = fapi_call(NKD_AUDIO, AUD_CAPS, 0, 0);
