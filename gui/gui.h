@@ -527,6 +527,7 @@ void  zl_after(struct wnd FAR *w, struct wnd FAR *a);   /* hinter a       */
 int   track_on(HWND h);                       /* Maus/Tasten als MT_* an h */
 int   track_busy(void);
 void  track_off(void);
+extern BYTE mbtn;                       /* user.c: gedrueckte Maustasten */
 WORD  menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mouse);
 int   menu_input_mouse(short x, short y, BYTE btn);
 int   menu_input_key(WORD k);
