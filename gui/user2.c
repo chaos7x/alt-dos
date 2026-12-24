@@ -1483,6 +1483,49 @@ void wic_draw(HDC dc, short x, short y, struct wnd FAR *w)
         DrawIcon(dc, x, y, LoadIcon(0, MKFP(0, 32512)));
 }
 
+/* Fenster als Symbol: Bild und Titel in der kleinen Schrift wie Windows 3.1
+   (MS Sans Serif 8; fehlt sie, die eingebaute proportionale). Lange Titel
+   brechen wie dort am Leerzeichen um - bis 6.6 gab es nur eine Zeile, aus
+   "Microsoft Office" wurde "Microsoft Offi" (24.12.2026). Zwei Zeilen
+   passen in ICH, der Rest faellt weg. */
+HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
+                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face);
+static HFONT __far ic_font;
+static const char __far ic_face[] = "MS Sans Serif";
+void icon_paint(HDC dc, struct wnd FAR *w, int act)
+{
+    LPCSTR s = w_text(w);
+    short l = w->wr.left, t = w->wr.top, n, k, z, tw, fh, i;
+    int kid = (w->style & WS_CHILD) != 0;
+    dc_rawfill(dc, l, t, w->wr.right, w->wr.bottom, rgb2c(GetSysColor_c(kid ? 12 : 1)));
+    wic_draw(dc, (ICW - 32) / 2, 2, w);
+    if (!ic_font)
+        ic_font = CreateFont(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, ic_face);
+    fh = gfx_fh(ic_font);
+    t += 37;
+    for (z = 0; z < 2 && *s; z++, t += fh) {
+        n = k = fstrlen(s);
+        while (n > 0 && (tw = gfx_ftextw(ic_font, s, n)) > ICW - 4)
+            n--;
+        if (n <= 0)
+            break;
+        if (!z && n < k) {                      /* passt nicht: Umbruch  */
+            for (i = n; i > 0 && s[i] != ' ' && s[i - 1] != '-'; i--)
+                ;
+            if (i > 0)
+                n = i, tw = gfx_ftextw(ic_font, s, n);
+        }
+        if (act)
+            dc_rawfill(dc, l + (ICW - tw) / 2 - 2, z ? t : t - 1, l + (ICW + tw) / 2 + 2,
+                       t + fh + 1, rgb2c(GetSysColor_c(2)));    /* C_ACAP */
+        dc_ftext(dc, ic_font, l + (ICW - tw) / 2, t, s, n,
+                 act ? rgb2c(GetSysColor_c(9)) : kid ? 0 : 15); /* C_CAPTXT */
+        s += n;
+        while (*s == ' ')
+            s++;
+    }
+}
+
 static void cs_body(HDC dc, short l, short t, short r, short b, struct wnd FAR *w)
 {
     LPCSTR s = w_text(w);

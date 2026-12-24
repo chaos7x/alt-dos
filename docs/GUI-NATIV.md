@@ -150,6 +150,11 @@ Fenster (alle, auch Win16) zeichnet user.c wie Windows 3.1 in der
 kleinen Schrift „MS Sans Serif“ 8 (normal, über den Ersatz AT Sans),
 gekürzt auf die Symbolbreite; ohne TrueType die eingebaute
 proportionale. Geprüft in QEMU („Hauptgruppe“ ganz, RUNALL unverändert).
+Seit 25.12.2026 (6.7) wie Windows 3.1 bis zu zwei Zeilen: Umbruch am
+Leerzeichen oder hinter einem Bindestrich, sonst mitten im Wort (vorher
+„Microsoft Offi“ statt „Microsoft Office“; der gespeicherte Name war
+richtig). `icon_paint` in user2.c, Symbolfenster 72×64 statt 72×52
+(`ICW`/`ICH` in gui.h). Geprüft in QEMU, RUNALL zeilengleich.
 
 Dabei im Kern behoben: ExtractIcon las bei .ICO-Dateien das Verzeichnis
 ohne zurückzuspulen – Symbole aus .ICO-Dateien kamen als 1 Punkt breite
