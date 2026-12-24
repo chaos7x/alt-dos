@@ -776,3 +776,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `stk_in` in `v86.c` holt die Stapelseite deshalb vor jedem Rücksprung in
   die Box (Falle und Takt). Watcom wirft Lesezugriffe ohne Ziel trotz
   `volatile` weg, daher `#pragma aux touch2`.
+
+## Arbeitspuffer zurückgeben (`SEG_FRESH`, 6.7, 24.12.2026)
+
+`DosSegCtl` 15 (`sa_fresh` in `kernel/segpg.c`): Ein Programm verwirft den
+Inhalt eines eigenen Datensegments im Programmbereich, ohne das Segment
+freizugeben. Seiten im Speicher und Plätze in der Auslagerungsdatei werden
+frei, die Einträge stehen wieder auf `PTE_LAZY` (beim nächsten Zugriff
+genullt). Größe, Selektor und Zusage bleiben, darum muss `sa_room` nicht
+gefragt werden, und der spätere Zugriff kann nicht scheitern. Abnehmer:
+das Schattenbild der GUI, wenn die Karte selbst zeichnet
+(`docs/GUI-NATIV.md` „Die Karte zeichnet selbst“). Auf `5.x` gibt es den
+Aufruf nicht (keine Seiten).

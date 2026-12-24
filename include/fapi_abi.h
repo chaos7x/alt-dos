@@ -473,6 +473,13 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        Befehlszeile darin (BX); 0 = keins
                                        (21.12.2026, DOSCALLS.DosGetEnv,
                                        docs/OS2-1X.md) */
+#define SEG_FRESH           15      /* CX = eigenes Datensegment im
+                                       Programmbereich: Inhalt weg, die
+                                       Seiten werden frei und kommen beim
+                                       naechsten Zugriff genullt wieder;
+                                       Groesse und Zusage bleiben - der
+                                       Zugriff kann nicht scheitern (6.7,
+                                       Arbeitspuffer der GUI) */
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */

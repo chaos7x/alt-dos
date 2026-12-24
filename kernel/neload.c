@@ -1798,6 +1798,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         sa_discard(sa_lp(d));
         return 0;
+    case SEG_FRESH:
+        if ((d->access & 0x18) != 0x10 || !sa_is(d))
+            return FAPI_ERROR;
+        sa_fresh(sa_lp(d), PAGES((unsigned long)d->limit + 1));
+        return 0;
     case SEG_REALLOC:
         if ((d->access & 0x18) != 0x10)
             return FAPI_ERROR;          /* nur Daten                       */

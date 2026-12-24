@@ -684,6 +684,33 @@ int __far sa_fill(unsigned long lp, unsigned off, unsigned ssel, unsigned soff, 
     return r;
 }
 
+/* Inhalt der ersten n Seiten verwerfen (SEG_FRESH): Seite bzw. Platz in
+   der Datei frei, dafuer eine genullte beim naechsten Zugriff - die Zusage
+   bleibt gleich gross, sa_room muss nicht gefragt werden */
+void __far sa_fresh(unsigned long lp, unsigned n)
+{
+    unsigned i, inv = 0;
+    unsigned long e;
+    unsigned short w[8];
+    pg_t pt;
+    if (n > 16)
+        n = 16;
+    win_save(w);
+    for (i = 0; i < n; i++) {
+        e = sa_pte(lp + i, &pt);
+        if (!pt || !(e & (PTE_P | PTE_SWP)))
+            continue;
+        if (e & PTE_P)
+            inv = 1;
+        sa_put(pt, lp + i, PTE_LAZY | PTE_W | PTE_U);
+        sa_drop(e, lp + i);
+        sa_lz(lp + i, 1);
+    }
+    win_restore(w);
+    if (inv)
+        sa_inv(lp, n);
+}
+
 /* Codesegment im Platz lp verwerfbar (FAPI_SEGCTL SEG_DISCARD) */
 void __far sa_discard(unsigned long lp)
 {
