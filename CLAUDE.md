@@ -1382,6 +1382,9 @@ WM_QUERYDRAGICON (`wic_draw`), Alt+Tab-Feld aus einer Bitmap (`cs_paint`).
 (180) erledigt 24.12.2026 (5.7, 5.6.1, 6.6.1 und main zugleich):
 Mauszeiger läuft, während ein Win16-Programm rechnet (`SEG_PTRHND` 16,
 `MOU_PEEK` 8, `gdi_ptrpoll`); nur auf 5.x gibt der Handler auch ab.
+(158) erledigt 24.12.2026 – Ländereinstellungen (main 2efad55e): EUR und
+vierstelliges Jahr als Vorgabe, „Stellung“ mit dem eingetragenen Symbol,
+€ mit AltGr+E (Bild auf D5h der eingebauten Schrift); Quelle wie main.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

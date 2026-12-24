@@ -299,7 +299,7 @@ static const char __far v_mci[] = "SYSTEM.INI\0mci\0WaveAudio\0mciwave.drv\0Sequ
 static const char __far v_ext[] = "WIN.INI\0mci extensions\0wav\0waveaudio\0mid\0sequencer\0rmi\0sequencer\0avi\0AVIVideo\0\0";
 /* [intl] wie nach Setup mit Land Deutschland (spaeter aus COUNTRY=) */
 static const char __far v_intl[] =
-    "WIN.INI\0" "intl\0" "sLanguage\0" "deu\0" "sCountry\0" "Deutschland\0" "iCountry\0" "49\0" "sList\0" ";\0" "iMeasure\0" "0\0" "sDecimal\0" ",\0" "sThousand\0" ".\0" "iDigits\0" "2\0" "iLzero\0" "1\0" "sCurrency\0" "DM\0" "iCurrency\0" "3\0" "iCurrDigits\0" "2\0" "iNegCurr\0" "8\0" "iDate\0" "1\0" "sDate\0" ".\0" "sShortDate\0" "dd.MM.yy\0" "sLongDate\0" "dddd, d. MMMM yyyy\0" "iTime\0" "1\0" "sTime\0" ":\0" "iTLZero\0" "1\0" "s1159\0" "\0" "s2359\0" "\0\0";
+    "WIN.INI\0" "intl\0" "sLanguage\0" "deu\0" "sCountry\0" "Deutschland\0" "iCountry\0" "49\0" "sList\0" ";\0" "iMeasure\0" "0\0" "sDecimal\0" ",\0" "sThousand\0" ".\0" "iDigits\0" "2\0" "iLzero\0" "1\0" "sCurrency\0" "EUR\0" "iCurrency\0" "3\0" "iCurrDigits\0" "2\0" "iNegCurr\0" "8\0" "iDate\0" "1\0" "sDate\0" ".\0" "sShortDate\0" "dd.MM.yyyy\0" "sLongDate\0" "dddd, d. MMMM yyyy\0" "iTime\0" "1\0" "sTime\0" ":\0" "iTLZero\0" "1\0" "s1159\0" "\0" "s2359\0" "\0\0";
 /* Tastatur und Sprache wie nach Setup (deutsch): die Systemsteuerung
    (Laendereinstellungen) sucht die Eintraege in den Listen von SETUP.INF -
    fehlten sie, griff sie ins Leere (Absturz mit Text als Selektor) */

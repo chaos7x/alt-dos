@@ -5,7 +5,7 @@
  * CompareStringA, LCMapStringA). Benutzt von OLE2DISP (gui/odisp.c),
  * TYPELIB, VBA, Excel 5 und Graph 5.
  *
- * Werte wie Microsofts OLE2NLS.DLL aus Office 4.3c in WfW 3.11 gemessen
+ * Werte (bis auf EUR statt DM/DEM) wie Microsofts OLE2NLS.DLL aus Office 4.3c in WfW 3.11 gemessen
  * (R_DISP Teil 6, tests/win16/soll/R_DISP.LOG): Tabellen fuer Deutsch
  * (0407) und Englisch/USA (0409); andere Sprachen nehmen die Tabelle
  * der Benutzervorgabe. Die Vorgabe kommt aus WIN.INI [intl] sLanguage.
@@ -23,7 +23,7 @@ WORD  API AnsiLowerBuff(LPSTR s, WORD n);
 #define LT_N 0x58
 static const char __far *const __far nls_de[LT_N] = {
     0, "0407", "German", "DEU", "Deutsch", "49", "Deutschland", "DEU", "Deutschland",
-    "0407", "49", "850", ";", "0", ",", ".", "3;0", "2", "1", "0123456789", "DM", "DEM",
+    "0407", "49", "850", ";", "0", ",", ".", "3;0", "2", "1", "0123456789", "EUR", "EUR",
     ",", ".", "3;0", "2", "2", "3", "8", ".", ":", "dd.MM.yyyy", "dddd, d. MMMM yyyy",
     "1", "1", "1", "0", "1", "1", "1", "", "",
     "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag",

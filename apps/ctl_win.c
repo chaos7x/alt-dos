@@ -782,13 +782,13 @@ static struct {
     char dsep[2], tsep[2], th[2], dec[2], sym[6], list[2], am[6], pm[6];
 } il;
 static const char *const ord_t[3] = { "MM TT JJ", "TT MM JJ", "JJ MM TT" };
-static const char *const cur_t[4] = { "DM1", "1DM", "DM 1", "1 DM" };
 
 static void one(char *d, char c) { d[0] = c; d[1] = 0; }
 static void il_land(short i)
 {
     const struct ctry *c = &ctry_tab[i];
     il.order = c->dfmt;
+    il.y4 = 1;                                  /* Jahr immer vierstellig */
     one(il.dsep, c->dsep);
     one(il.tsep, c->tsep);
     one(il.th, c->th);
@@ -820,7 +820,7 @@ static void il_load(void)
     il_str("sThousand", ".", il.th, 2);
     il_str("sDecimal", ",", il.dec, 2);
     il_str("sList", ";", il.list, 2);
-    il_str("sCurrency", "DM", il.sym, 6);
+    il_str("sCurrency", "EUR", il.sym, 6);
     il_str("s1159", "", il.am, 6);
     il_str("s2359", "", il.pm, 6);
     il_str("sShortDate", "", tmp, 40);
@@ -828,10 +828,10 @@ static void il_load(void)
         short i, y = 0;
         for (i = 0; tmp[i]; i++)
             y += tmp[i] == 'y';
-        il.y4 = y > 2;
+        il.y4 = !y || y > 2;                    /* ohne Eintrag: mit      */
     }
 }
-/* Beispiele: 1.234,56 / 1.234,56 DM / Datum und Uhrzeit */
+/* Beispiele: 1.234,56 / 99,50 EUR / Datum und Uhrzeit */
 static void il_demo(HWND h)
 {
     char *p;
@@ -894,6 +894,26 @@ static void il_demo(HWND h)
     GuiSetDlgItemText(h, 40, line);
 }
 static BYTE il_busy;
+/* Auswahl "Stellung" mit dem eingetragenen Symbol: EUR1, 1EUR, EUR 1, 1 EUR */
+static void il_pos(HWND h)
+{
+    short i;
+    GuiSendDlgItemMessage(h, 23, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i < 4; i++) {
+        tmp[0] = 0;
+        if (!(i & 1)) {
+            scat(tmp, il.sym);
+            if (i & 2) scat(tmp, " ");
+        }
+        scat(tmp, "1");
+        if (i & 1) {
+            if (i & 2) scat(tmp, " ");
+            scat(tmp, il.sym);
+        }
+        cb_add(h, 23, tmp);
+    }
+    cb_set(h, 23, il.cur);
+}
 static void il_show(HWND h)
 {
     il_busy = 1;
@@ -909,7 +929,7 @@ static void il_show(HWND h)
     num(tmp, il.dig);
     GuiSetDlgItemText(h, 21, tmp);
     GuiSetDlgItemText(h, 22, il.sym);
-    cb_set(h, 23, il.cur);
+    il_pos(h);
     num(tmp, il.curd);
     GuiSetDlgItemText(h, 24, tmp);
     GuiSetDlgItemText(h, 25, il.list);
@@ -949,8 +969,6 @@ static long d_land(HWND h, WORD m, WORD wp, DWORD lp)
             cb_add(h, 12, ord_t[i]);
         cb_add(h, 15, "24 Stunden");
         cb_add(h, 15, "12 Stunden");
-        for (i = 0; i < 4; i++)
-            cb_add(h, 23, cur_t[i]);
         cb_add(h, 26, "Metrisch");
         cb_add(h, 26, "Angloamerikanisch");
         for (i = 13; i <= 25; i++)
@@ -988,6 +1006,8 @@ static long d_land(HWND h, WORD m, WORD wp, DWORD lp)
     if (wp >= 12 && wp <= 26 && (wp == 14 || HIWORD(lp) == EN_CHANGE ||
                                  HIWORD(lp) == CBN_SELCHANGE)) {
         il_take(h);
+        if (wp == 22)
+            il_pos(h);
         il_demo(h);
         return 1;
     }

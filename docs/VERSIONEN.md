@@ -1500,6 +1500,10 @@ Neu in 5.7:
   `\DEMO\CPLTEST.CPL`. Stufe 2 und 3 in 86Box auf dem 286 (25 MHz, 4 MB,
   NE2000) durchgegangen: Auslagerungsdatei und feste Adresse nach dem
   Neustart, DHCP freigeben/erneuern, ODBC und Prüfmodul.
+- **Ländereinstellungen** (24.12.2026, Merkliste (158)): EUR ist die
+  Vorgabe für Deutschland und die übrigen Euro-Länder, das Jahr
+  vierstellig („Jahrhundert“ angekreuzt); „Stellung“ zeigt das
+  eingetragene Symbol. € mit AltGr+E in der Oberfläche. QEMU.
 - **„Anzeige“ löschte den Bildschirm** (23.12.2026): beim ersten Öffnen
   probiert der Kernel die Modi der Karte durch (`sv_listmodes`); das Bild
   der GUI, die direkt zeichnet, war danach außerhalb des Fensters

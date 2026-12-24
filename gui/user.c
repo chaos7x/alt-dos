@@ -3080,6 +3080,9 @@ static void key_event(WORD k)
         ch = altkey[scn - 0x10];                /* Alt+Buchstabe: nur Scancode */
     if ((sh & KBDSHIFT_ALT) && scn == 0x39)
         ch = ' ';                               /* Alt+Leertaste         */
+    if (!ch && scn == 0x12 && (sh & (KBDSHIFT_ALTGR | KBDSHIFT_ALT)) == KBDSHIFT_ALTGR)
+        key_char(h, WM_CHAR, 0x80, lp);         /* AltGr+E: Euro (kennt   */
+                                                /* die Codepage nicht)    */
     if ((sh & KBDSHIFT_ALT) && ch >= ' ')      /* auch Alt+Leertaste   */
         key_char(h, WM_SYSCHAR, ch, lp);
     if (!ext && ch && !(sh & KBDSHIFT_ALT)) {
