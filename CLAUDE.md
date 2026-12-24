@@ -1482,6 +1482,11 @@ löschte bisher den ganzen Schlüssel. `mou_now`: GetAsyncKeyState und
 GetCursorPos sehen das neueste Mausereignis (braucht `MOU_PEEK`, 5.6.1).
 Tests R_TXT, R_PRN, R_USER, R_IPC mit Sollwerten, `docs/GUI-WIN16.md`
 „Graph 5“, `docs/WIN16-TEST.md` „Maße der Schriften“.
+(201) Gestrichelte Kanten wie Windows 3.1 (main fc874224, 24.12.2026; für
+5.7, setzt (199) voraus): `sline` mit weiterlaufendem Zähler `sl_c`
+(fern), LineTo/Polyline/Polygon/PolyPolygon/Rectangle, `ell_sty` für
+RoundRect (`ew_a`/`ew_e`), Chord und Pie in gui/gdi.c, dazu
+`GDI.Kanten.*`; `docs/WIN16-TEST.md` „Gestrichelte Kanten“. 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
