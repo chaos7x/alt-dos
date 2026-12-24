@@ -308,11 +308,11 @@ static void drop(struct cb *c, struct wnd FAR *w, int mouse)
     InvalidateRect(c->h, 0, 0);
 }
 
-static void tri(HDC dc, short x, short y)       /* Pfeil nach unten       */
+static void tri(HDC dc, short x, short y, BYTE c)   /* Pfeil nach unten   */
 {
     short k;
     for (k = 0; k < 4; k++)
-        dc_rawfill(dc, x + 4 + k, y + 6 + k, x + 12 - k, y + 7 + k, 0);
+        dc_rawfill(dc, x + 4 + k, y + 6 + k, x + 12 - k, y + 7 + k, c);
 }
 
 LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -458,7 +458,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
     btn:
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
-        tri(dc, r - BTN_W, tp + 3);
+        tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));  /* gesperrt: grau */
         EndPaint(h, (void FAR *)&ps);
         return 0;
     }
