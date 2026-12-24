@@ -1354,6 +1354,11 @@ frei, sonst endete die GUI bei voller LDT. Umbau der LDT
 (wächst je Task bis 8.192 Einträge, `kf_ldt_grow`) erledigt 24.12.2026,
 auch 5.6.1; dazu `seg_back` und `abs_drop` in neload.c, nur 5.x
 (`docs/VERSIONEN.md`).
+(173) Festplatten-Manager (main 9a493eba Kernel, 3d4f4653 Programm,
+24.12.2026): `vol_swap` (fat.c), `vol_assign`/`vol_covers` (blkmnt.c),
+`DRVL_ASSIGN`, `DRV_OPEN_TABLE`, `MOUNT=` mit `X:`/`-`; `apps/partplan.c`
+(CFDISK umstellen), `task_diskman.c`, `i_diskman`, PROGMAN-Eintrag.
+286-Code, FAT32/ext2/ext3 weglassen. Kein Auftrag für 5.7, erst fragen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
