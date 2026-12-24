@@ -797,6 +797,12 @@ gibt seins nur so heraus und stand verkleinert mit dem allgemeinen Symbol
 da. Gezeichnet wird aus der Hauptschleife, deshalb wird die Nachricht
 gepostet, DispatchMessage merkt sich die Antwort (`dicon`) und zeichnet
 neu.
+Access bringt sein Symbol dreimal mit: für 8 Farben (deckend weiß mit
+„Microsoft“, steht vorn, aber auch 4 Bit je Punkt), 16 Farben und
+einfarbig. `grp_best` (icon.c) sah nur auf die Bittiefe und nahm das erste
+– weißer Kasten auf dem Hintergrund, auch im Programm-Manager (vom Nutzer
+gemeldet, 24.12.2026). Jetzt entscheidet die Farbzahl aus dem Verzeichnis,
+16 vor allem anderen; mit Access 2.0 unter Windows 3.11 verglichen.
 Eigene Programme melden ihre Klasse ohne Symbol an; für sie nimmt
 `wic_draw` das erste Symbol aus ihrer Datei (`px_icon` in gsrv.c, einmal
 je Programm geladen; Dateiname vom Kernel über PROC_INFO, gesucht wie bei
