@@ -366,13 +366,23 @@ void __far mod_unbusy(int d)
     }
 }
 
+/* Vergroessern unterbrochen (UGROW.EXE, 6.7)? Dann gehoert die Partition
+   bis zum Ende keinem Dateisystem, auch wenn ein Superblock (ext) schon
+   oder noch passt: UGROW setzt aus seinem Protokoll fort */
+static int grow_open(int dev, unsigned long start)
+{
+    const unsigned char __far *b = MK_FP(DMABUF, 3);
+    return !blk_read(dev, start) && b[0] == 'A' && b[1] == 'T' && b[2] == 'G' &&
+           b[3] == 'R' && b[4] == 'O' && b[5] == 'W' && b[6] == '1';
+}
+
 /* Laufwerk d (Partition, FAT passt nicht mehr - FORMAT /FS:HPFS) einem
    Modul anbieten -> 0: gehoert jetzt dem Modul */
 int __far mod_reprobe(int d)
 {
     int m;
     struct volume *v = &vol[d];
-    if (!v->start)
+    if (!v->start || grow_open(v->blk, v->start))
         return -1;
     for (m = 0; m < nifsmod; m++) {
         if (!(ifsmod[m].classes & IFS_CLASS_DISK))
@@ -406,6 +416,8 @@ int __far mod_rawok(int dev, unsigned long st, unsigned long sz, unsigned char t
     static const unsigned char at[3] = { 0, 2, 128 };
     unsigned char __far *b = MK_FP(DMABUF, 0);
     unsigned i, k;
+    if (grow_open(dev, st))
+        return 1;
     if (t != 0x83)
         return !blk_read(dev, st) && (b[510] != 0x55 || b[511] != 0xAA);
     for (k = 0; k < 3; k++) {
@@ -439,6 +451,8 @@ int __far mod_part(int dev, unsigned long start, unsigned long size,
     for (d = 2; d < NVOL; d++)          /* schon eingehaengt (mount_mods) */
         if ((vol[d].used || vol[d].present) && vol[d].blk == dev && vol[d].start == start)
             return 0;
+    if (grow_open(dev, start))
+        return -1;
     for (m = 0; m < nifsmod; m++) {
         if (!(ifsmod[m].classes & IFS_CLASS_DISK))
             continue;

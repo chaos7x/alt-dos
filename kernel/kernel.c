@@ -3144,6 +3144,8 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
 
     if (write && !o->pipe)
         return -1;                      /* nur mit Sperre             */
+    if (write && !len)                  /* 0 Byte: alles auf die Platte */
+        blk_flush();
     if (write && (o->pipe & DRV_OPEN_TABLE) &&      /* Sektor in einem Laufwerk? */
         vol_covers(dev, o->pos, len >> 9))
         return -1;
