@@ -1419,6 +1419,11 @@ in `task_ctlsys.c` steht unter `#ifdef CPU386`.
 nicht mehr `static`, `extern` in gui.h; gui/menu.c war vorher auf beiden
 Zweigen gleich, reiner 286-Code. Doku GUI-WIN16.md und GUI-REFERENZ.md.
 (189) Symbol von Access in der 16-Farben-Fassung statt weiß hinterlegt
+(190) SCSI- und IDE-Treiber (main b98674de bis 5f504ef9, 24.12.2026):
+`AIC6360.SYS` (286-Code), `AM53C974.SYS`, `drivers/scsilib.h`, AIC-789x in
+AIC7XXX.SYS, `IDE.SYS` mit Kanaltabelle (3./4. Kanal ISA, PCI-Karten).
+Der größere Vorladebereich (`PRE_HI`) und die Speicherkarte (`mem_cap`)
+betreffen nur `main`. Kein Auftrag für 5.7, erst fragen.
 (main f33734a3, 24.12.2026): `grp_best` in gui/icon.c, unverändert
 übernehmbar (286-Code); 5.6 nur auf Wort des Nutzers.
 (190) erledigt 24.12.2026 (main f2067eb, 5.7, nicht 5.6): ExcludeClipRect
