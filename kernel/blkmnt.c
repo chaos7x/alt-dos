@@ -46,10 +46,17 @@ static void mount_ent(int dev, unsigned long st, unsigned long sz,
     int v;
     for (v = 2; st && v < NVOL; v++)    /* schon eingehaengt?            */
         if ((vol[v].used || vol[v].present) && vol[v].blk == dev && vol[v].start == st) {
-            if (scan_on && vol[v].psize == sz && vol[v].ptype == t)
-                scan_seen |= 1UL << v;
-            else if (!scan_on)
+            /* verlaengert (gleicher Anfang, dahinter mehr): bleibt samt
+               Buchstabe eingehaengt, auch wenn es benutzt wird - das
+               Dateisystem kennt seine eigene Groesse (DISKMAN, 6.7) */
+            if (!scan_on) {
                 vol[v].part = (unsigned char)part;
+                vol[v].psize = sz;
+                vol[v].ptype = t;
+            } else if (sz >= vol[v].psize &&
+                       (vol[v].ptype == t || (sz > vol[v].psize && IS_FATPART(t) &&
+                                              IS_FATPART(vol[v].ptype))))
+                scan_seen |= 1UL << v;
             return;
         }
     if (scan_on)
@@ -178,8 +185,8 @@ void __far mount_disk(int dev)
 
 /* Partitionstabelle der Platte dev im Betrieb neu einlesen (DRVL_RESCAN,
    CFDISK): Laufwerke, deren Partition nicht mehr (oder anders) in der
-   Tabelle steht, abmelden, neue einhaengen; Unveraendertes behaelt seinen
-   Buchstaben. Wird eines der wegfallenden benutzt, bleibt alles beim
+   Tabelle steht, abmelden, neue einhaengen; Unveraendertes und Verlaen-
+   gertes behaelt seinen Buchstaben. Wird eines der wegfallenden benutzt, bleibt alles beim
    Alten. Wechselplatten haengt schon vol_reset beim Schliessen um. */
 unsigned __far kf_drv_busy(int d);      /* kernel.c                       */
 
