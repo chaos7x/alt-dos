@@ -4,8 +4,9 @@
 Konzept und Ergebnis der Probe, Stand 24.12.2026, auf Wunsch des Nutzers
 („win32s reizt mich schon“). **Freigegeben ist nur die Probe W0**
 (Entscheidung des Nutzers, 24.12.2026: „Probe bauen, Ziel 6.8“). Sie liegt
-auf dem Zweig `claude/project-thread-15xrp4`, `main` ist unberührt. Über
-W1 bis W4 ist nicht entschieden. Grundlage des Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die Importtabellen von
+auf dem Zweig `claude/project-thread-15xrp4`, `main` ist unberührt.
+**W1 folgt nach der Freigabe der 6.7, für die 6.8** (Entscheidung des
+Nutzers, 24.12.2026); bis dahin ruht der Zweig. Grundlage des Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die Importtabellen von
 fünf echten Win32s-Programmen. Was geschätzt ist, steht als geschätzt da.
 
 ## Ergebnis vorab
