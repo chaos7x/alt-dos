@@ -687,7 +687,7 @@ dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
 VioDirect (1, erledigt 17.12.2026), VESA-Aufrufe (66), DosDevIOCtl (51, erledigt 17.12.2026), Grafiktreiber mit
 2D-Einheit/Zeiger (56)/(57)/(67; W32.SYS und CIRRUS.SYS erledigt 17.12.2026), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
-ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84, erledigt
+erledigt 24.12.2026 für Win16-Code), `ne_modname` Kennung 0 (84, erledigt
 17.12.2026; `user_ok` mit P-Bit bewusst nicht – auf 5.x hat ein
 ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78)
 (erledigt 17.12.2026),
@@ -1363,6 +1363,15 @@ auch 5.6.1; dazu `seg_back` und `abs_drop` in neload.c, nur 5.x
 `kernel/gpt.c`, `apps/gptlib.c`, `boot/gptmbr.asm` (286-Code), dazu
 partlib/partplan/CFDISK/FDISK/SETUP/FORMAT/CONVERT und `FSI_GPT`.
 Kein Auftrag für 5.7, erst fragen.
+(175) erledigt 24.12.2026 (auch 5.6.1, `docs/VERSIONEN.md` „Voller
+Speicher“): `SEG_DISCARD` für Win16-Code (`ACC_DISC`), verkettete Plätze
+der Auslagerungsdatei, `seg_slide`, `EXEC_REPLACE`, `FILES=` mindestens
+64/120, `mdi_act` ohne Fokus im Hintergrund (auch `main`).
+(176) erledigt 24.12.2026 (main 755be342, b669c76c; auch 5.6.1): Haken
+systemweit (`hk[]` fern), WH_JOURNALPLAYBACK, InSendMessage/ReplyMessage,
+`WinExec` wartet auf den Rundruf des neuen Programms (`s_bc`).
+(177) erledigt 24.12.2026 (main f47c7378, auch 5.6.1): `blk_read_n` liest
+nur bis zum ersten Sektor voraus, der schon im Cache steht, `bc_put`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

@@ -75,6 +75,10 @@ struct desc  { unsigned short limit, base_lo; unsigned char base_hi, access; uns
                                        verschieben und nicht auslagern, sonst
                                        behaelt der Alias die alte Basis (das
                                        Bit beachten 286 und 386 nicht)    */
+#define ACC_DISC    0x04            /* access (conforming, in Ring 3 ohne
+                                       Wirkung; in rsv ist auf dem 386 kein Bit
+                                       mehr frei): Codesegment, das der #NP-
+                                       Handler neu laedt (SEG_DISCARD)    */
 
 #define ACC_KDATA   0x92
 #define ACC_LDT     0x82    /* P, DPL0, LDT                       */

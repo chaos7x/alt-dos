@@ -62,7 +62,7 @@ Word und Excel). `seg_back` in neload.c holt es jetzt zuerst zurück.
 (2) Codesegmente, die ein Programm noch nie gebraucht hatte, belegten vollen
 Speicher (Word, Excel und PowerPoint: 7,5 von 16 MB). Fehlt Speicher, gibt
 `abs_drop` ihn frei (`CODE_GONE`), `seg_back` holt ihn genullt zurück, wenn
-die GUI das Segment lädt. Schon geladener Code bleibt weiter fest liegen.
+die GUI das Segment lädt. Schon geladener Code: siehe `SEG_DISCARD` unten.
 Bedarf der GUI-LDT: Word + Excel 1.103, mit PowerPoint rund 1.520.
 Geprüft in QEMU auf beiden Linien: Word, Excel, PowerPoint und Access (dieses
 bis zur Personalisierung) zusammen mit 16 MB, Word + Excel mit 8 MB, DOS-Box
@@ -72,6 +72,53 @@ SWAPPATH=C:\SWAP 8192.
 86Box SCAT 286/25 mit 16 MB: Word + Excel mit
 Eingabe; mit 8 MB Word + PowerPoint; mit 4 MB Start der GUI und NOTEPAD
 (jeweils 5.6.1 und 5.7).
+
+Voller Speicher und Office-Setup (Auftrag des Nutzers, 24.12.2026; 5.7 und
+5.6.1):
+(1) Waren RAM und SWAPPER.DAT voll, scheiterte in der GUI ein Nachladen und
+beendete alle Programme samt offenen Dokumenten. Jetzt:
+- `SEG_DISCARD` gibt es auch auf dem 286: Bit „conforming“ im Zugriffsbyte
+  (`ACC_DISC`) = der #NP-Handler lädt das Segment neu. Fehlt Speicher, nimmt
+  `seg_out` mit einer gemeinsamen Uhr Daten (auslagern) und Win16-Code
+  (`disc_one`: verwerfen); Selektoren auf dem Kernelstapel bleiben
+  (`scan_w`). Bit 6 im reservierten Deskriptorbyte taugt dafür nicht: der
+  386 (QEMU) liest es als D/B-Bit. Der eigene Code von GUI.EXE bleibt fest.
+- Die Plätze der Auslagerungsdatei sind verkettet (`SWN`), ein Segment muss
+  nicht mehr am Stück hineinpassen. 256 KB (`SW_RES`) bleiben für das
+  Nachladen zurück, neue Anforderungen bekommen sie nicht.
+- `seg_slide` schiebt als letztes Mittel belegte Segmente zusammen.
+- Reicht es trotzdem nicht, endet nur das Programm, das nachladen wollte
+  („Nicht genug Speicher: … wurde beendet.“, `xc_nomem` in gui/krnl.c).
+(2) Der letzte Dialog des Office-Setups („Windows neu starten“) lag hinter
+„Programme“, das Setup schien zu hängen. Beim Anlegen der Gruppe setzte
+`mdi_act` den Fokus und holte so den Rahmen nach vorn; das tut es jetzt nur,
+wenn kein anderes Programm aktiv ist.
+(3) „Windows-Neustart“ endete mit 4 MB (beim zweiten Mal auch mit 8 MB) in
+CMD mit „zu wenig Speicher für die Grafik“: Dem Kernel fehlte `EXEC_REPLACE`,
+die alte GUI blieb liegen. Nachgezogen aus 6.6. Eigen auf 5.x: Passen alte und
+neue GUI nicht zugleich in den Speicher (4 MB, vorher Word offen), gibt
+`EXEC_REPLACE` erst die Segmente des Aufrufers frei und lädt dann.
+(4) Access neben Word und PowerPoint: „WZBLDR.MDA nicht gefunden“, die
+Dateitabelle war voll. `FILES=` jetzt wie 6.x mindestens 64 ab 4 MB, 120 ab
+8 MB, höchstens 219 (mehr passte nie in das Kernelsegment).
+(5) Excel blieb beim allerersten Start (`Basics=0`) und bei „? /
+Kurzübersicht“ auf dem Startbild stehen. Nachgezogen von main (755be342,
+b669c76c): Haken gelten systemweit, WH_JOURNALPLAYBACK, InSendMessage und
+ReplyMessage. Dazu behoben (auch 6.x): `WinExec` wartet, solange der erste
+Rundruf des neuen Programms läuft, auch wenn er noch bei einem anderen
+Programm ist – sonst hing Excel nach der Rückkehr.
+(6) Platten-Cache (main f47c7378): Beim Vorauslesen konnte der alte Inhalt
+eines gerade geschriebenen Sektors in den Cache kommen. `blk_read_n` liest
+nur noch bis zum ersten Sektor, der schon im Cache steht, `bc_put` ersetzt
+beim Vorauslesen keinen gültigen Sektor.
+Geprüft in QEMU auf beiden Linien: Office 4.2c und Access 2.0 aus ihrem
+Setup installiert (5.6.1 mit 8 MB; 5.7 Office mit 4 MB, Access mit 8 MB),
+danach Word, PowerPoint und Access zusammen mit 8 MB, Access mit der
+Beispieldatenbank (5.6.1); drei Speichertests zugleich ohne Datenfehler;
+RUNALL unverändert. Excel-Erststart mit Eingabe danach, Access-
+Ratgeber daneben. 86Box SCAT 286/25 auf beiden Linien: Start mit 4 und 8 MB,
+Word mit 4 MB (lädt einige Minuten) und 8 MB, PowerPoint mit 8 MB, Neustart
+der Oberfläche mit 4 MB nach Word.
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
@@ -1014,10 +1061,8 @@ eine Ausnahme in einem Win16-Programm beendet nur dieses), `SEG_SEL40`
 (Selektor 0040h nachgebildet), `SEG_ALIAS`/`GETDESC`/`SETDESC`/`NEWSEL`/
 `HUGE` (AllocSelector & Co., Blöcke über 64 KB als Kacheln zu je
 64 KB). Alle Ausnahmen aus Ring 3 laufen über `r3_try` in start.asm zu
-`ne_r3int`, das den Rahmen samt Registern sieht. `SEG_DISCARD` (6.6 A3:
-GUI-Code verwerfen) gibt es auf dem 286 nicht – ohne Paging fehlt der
-leere Platz, der beim Zugriff neu belegt wird; der Aufrufer lädt dann
-nichts neu. `sel_readable` meldet Code mit P = 0 als nicht lesbar
+`ne_r3int`, das den Rahmen samt Registern sieht. `SEG_DISCARD`
+kam erst am 24.12.2026 dazu (nur Win16-Code, oben „Voller Speicher“). `sel_readable` meldet Code mit P = 0 als nicht lesbar
 (sonst #NP im Kernel). Die Zwischenablage legt `vio_open` an, nicht
 erst der Maustreiber (main 5c770c1). Erstes Codesegment danach 65.484
 von 65.520 Byte.

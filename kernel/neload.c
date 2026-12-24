@@ -65,6 +65,7 @@ void __far kf_klog(unsigned sel, unsigned off, unsigned n);
 
 pg_t __far kf_mem_get(unsigned n);
 pg_t __far kf_mem_get_hi(unsigned n);
+pg_t __far kf_mem_get_cur(unsigned n, int res);
 unsigned __far kf_seg_alloc(int t, unsigned size);
 unsigned __far kf_seg_free(int t, unsigned sel);
 extern unsigned alloc_units;
@@ -1514,7 +1515,8 @@ out:
    Ring 3 (Win16-Programme im GUI-Prozess) ---------------------------- */
 unsigned long ne_ihnd[NTASK];           /* SEG_INTHND: CS << 16 | IP, 0 aus */
 unsigned long ne_nphnd[NTASK];          /* SEG_NPHND (Laden bei Bedarf)   */
-static unsigned short ne_xcpt[NTASK][4];   /* SEG_XCPTHND: IP, CS, SP, SS  */
+unsigned char ne_innp[NTASK];
+unsigned short ne_xcpt[NTASK][4];          /* SEG_XCPTHND: IP, CS, SP, SS  */
 static unsigned short ne_sel40s[NTASK]; /* SEG_SEL40: Ersatz fuer 0040h   */
 int __far kf_user_ok(unsigned sel, unsigned off, unsigned len, int write);
 
@@ -1554,7 +1556,7 @@ static void seg_back(int t, unsigned sel)
         seg_touch(sel);
     else if (CODE_GONE(d)) {            /* abs_drop: wieder Speicher, leer */
         n = (d->limit >> 8) + 1;
-        if (!(u = kf_mem_get(n)))
+        if (!(u = kf_mem_get_cur(n, (d->access & ACC_DISC) != 0)))
             return;
         scratch_map(PG_LIN(u), n * MEM_PAGE - 1);
         zero_seg(SCRATCH, n * (MEM_PAGE / 2));  /* wie seg_alloc          */
@@ -1592,6 +1594,52 @@ int __far abs_drop(unsigned n)
                 return 1;
         }
     }
+    return got != 0;
+}
+
+/* steht Selektor s im Kernelstapel von Task t (gesicherte Register,
+   Ruecksprung, Zeiger eines laufenden Aufrufs)? */
+static unsigned scan_w(const unsigned __far *p, unsigned n, unsigned s);
+#pragma aux scan_w = "cld" "repne scasw" "mov ax,0" "jne l1" "inc ax" "l1:" \
+    __parm [__es __di] [__cx] [__ax] __value [__ax] __modify [__cx __di];
+
+/* Speicher knapp: geladenes Win16-Codesegment (t, i) verwerfen (SEG_DISCARD,
+   wie DISCARDABLE bei Windows), der #NP-Handler liest es beim naechsten
+   Zugriff neu aus der Datei. Zweite Chance ueber das Accessed-Bit. Vorher
+   blieb geladener Code liegen, bis nur noch er im RAM war und kein
+   ausgelagertes Segment mehr zurueckkam. -> frei gewordene Einheiten */
+unsigned __far disc_one(int t, unsigned i)
+{
+    struct desc __far *d = LDT(t, i);
+    unsigned k;
+    if ((d->access & (0x98 | ACC_DISC)) != (0x98 | ACC_DISC) || i < LDT_FIRST_FREE ||
+        (d->rsv & (D_ALIAS | D_PIN)) || SH(i) || !ne_nphnd[t] || task[t].state == T_FREE)
+        return 0;
+    if (d->access & 1) {
+        d->access &= (unsigned char)~1;
+        return 0;
+    }
+    if (scan_w(MK_FP(KDATA, (unsigned)kstack[t]), KSTACK, USEL(i)))
+        return 0;
+    k = (d->limit >> 8) + 1;
+    d->access &= 0x7F;
+    mem_free((unsigned)(dbase(d) >> 8), k);
+    alloc_units -= k;
+    d->base_lo = CODE_GONE_LO;
+    d->base_hi = 0xFF;                  /* wie abs_drop                  */
+    return k;
+}
+
+/* mindestens n Einheiten so frei machen (mem_room) -> 1 = etwas frei */
+int __far disc_drop(unsigned n)
+{
+    unsigned i, got = 0;
+    int t, p;
+    for (p = 0; p < 2; p++)
+        for (t = 0; t < NTASK; t++)
+            for (i = LDT_FIRST_FREE; i < LDTN(t); i++)
+                if ((got += disc_one(t, i)) >= n)
+                    return 1;
     return got != 0;
 }
 
@@ -1655,7 +1703,7 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         pg_t u;
         if (a < 2 || !(i = ldt_run(t, nt)))
             return FAPI_ERROR;
-        u = kf_mem_get(a);              /* am Stueck, eine Einheit 256 B  */
+        u = kf_mem_get_cur(a, 0);       /* am Stueck, eine Einheit 256 B  */
         if (!u)
             return FAPI_ERROR;
         for (k = 0; k < nt; k++, rest -= 0x10000UL) {
@@ -1711,6 +1759,7 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 void __far ne_hreset(int t)
 {
     ne_ihnd[t] = ne_nphnd[t] = 0;
+    ne_innp[t] = 0;
     ne_xcpt[t][1] = 0;
     ne_sel40s[t] = 0;
 }
@@ -1725,7 +1774,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         return a ? NEX(t)->cmdoff : NEX(t)->envsel;
     if (op <= SEG_REALLOC || op == SEG_ALIAS || op == SEG_GETDESC)
         seg_back(t, a);
-    if ((a & 4) && op != SEG_ABSENT && op != SEG_INTHND && op != SEG_NPHND &&
+    if (op == SEG_DISCARD && !a) {      /* np_load ist fertig            */
+        ne_innp[t] = 0;
+        return 0;
+    }
+    if ((a & 4) && op != SEG_ABSENT && op != SEG_DISCARD && op != SEG_INTHND && op != SEG_NPHND &&
         op != SEG_XCPTHND && op < SEG_NEWSEL && (a >> 3) < LDTN(t) && CODE_GONE(LDT(t, a >> 3)))
         return FAPI_ERROR;              /* kein Speicher zum Nachladen     */
     if (op >= SEG_ALIAS && op <= SEG_HUGE)
@@ -1771,8 +1824,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         d->access &= 0x7F;
         return 0;
-    /* SEG_DISCARD (Speicher freigeben, 6.6 A3): 5.x behaelt ihn - FAPI_ERROR,
-       der Aufrufer laedt dann nichts neu */
+    case SEG_DISCARD:                   /* verwerfbar (disc_drop)        */
+        if ((d->access & 0x18) != 0x18 || !ne_nphnd[t])
+            return FAPI_ERROR;
+        d->access |= ACC_DISC;
+        return 0;
     case SEG_REALLOC:
         if ((d->access & 0x98) != 0x90)
             return FAPI_ERROR;          /* nur Daten                       */
@@ -1780,7 +1836,7 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         newn = b ? PAGES(b) : (unsigned)(0x10000UL / MEM_PAGE);   /* 0 = 64 KB */
         if (newn != oldn) {
             bkl_hold++;
-            u = kf_mem_get(newn);
+            u = kf_mem_get_cur(newn, 0);
             if (!u) {
                 bkl_hold--;
                 return FAPI_ERROR;
@@ -1854,6 +1910,8 @@ static unsigned ne_r3np(int t, unsigned *f)
     d = own_seg(t, sel);
     if (!d || (d->access & 0x80))
         return 1;
+    ne_innp[t] = 1;                     /* Nachladen darf an die Reserve,
+                                           bis SEG_DISCARD mit 0         */
     return r3_push(f, sel, ne_nphnd[t]);
 }
 
