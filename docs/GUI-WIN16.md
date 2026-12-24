@@ -575,9 +575,12 @@ mit MSPM, osFree-PROGMAN, Notepad, Write, Minesweeper):
    erste Wort einer STATIC-Zeile nicht, rückt sie enger zusammen
    (`gfx_ptight`). Umbruch nach Punkten, Unterstreichung des Kürzels an
    der richtigen Stelle.
-3. Zuordnungen: WIN.INI `[Extensions]` (`ext=prog ^.ext`), sonst die
-   Vorgaben von Windows 3.1 (TXT/INI → Notepad, WRI → Write, BMP →
-   Paintbrush …); ShellExecute, FindExecutable und
+3. Zuordnungen: WIN.INI `[Extensions]` (`ext=prog ^.ext`), dann die
+   Registrierung (`.ext` → Klasse → `shell\open\command`, `%1`; seit
+   24.12.2026), sonst die Vorgaben von Windows 3.1 (TXT/INI → Notepad,
+   WRI → Write, BMP → Paintbrush, HLP → Winhelp …). WIN.INI zuerst, weil
+   Excel in der Registrierung nur `EXCEL.EXE -e` nennt und die Datei per
+   DDE nachreicht (`ddeexec`, werten wir nicht aus); ShellExecute, FindExecutable und
    ExtractAssociatedIcon nehmen sie, gesucht wird das Programm wie bei
    WinExec (`path_find` in main.c). Ein Eintrag „TEST.TXT“ zeigt das
    Symbol von Notepad und öffnet es mit der Datei.

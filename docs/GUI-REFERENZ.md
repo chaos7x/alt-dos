@@ -617,11 +617,14 @@ void zeigen(HDC dc, short w, short h)
 - `r = GuiStretchDIBits(dc, x, y, w, h, xs, ys, ws, hs, bits, nbits, bi, nbi, rop)`:
   gestreckt, vor allem zum Drucken.
 
-### GuiExtractIcon, GuiLoadIcon, GuiDrawIcon, GuiDestroyIcon
+### GuiExtractIcon, GuiCmdIcon, GuiLoadIcon, GuiDrawIcon, GuiDestroyIcon
 
 - `r = GuiExtractIcon(file, idx)`: Symbol aus einem Programm oder einer
   `.ICO`-Datei. Mit `idx` = 0xFFFF nur die Anzahl. Ergebnis 0, wenn es
   keins gibt.
+- `r = GuiCmdIcon(cmd)`: Symbol zu einer Befehlszeile (ab 6.7). Nennt sie
+  ein Dokument statt eines Programms, das Symbol des zugeordneten
+  Programms. Ergebnis 0, wenn es keins gibt.
 - `r = GuiLoadIcon(id)`: eingebautes Symbol, `IDI_APPLICATION` oder 32513
   bis 32516 (Stopp, Frage, Achtung, Hinweis).
 - `GuiDrawIcon(dc, x, y, i)`: zeichnet es, 32 x 32 Punkte.
@@ -992,7 +995,8 @@ nicht zeichnen. Besser mit `status ... mode` nachfragen.
   Parametern, `show` aus `SW_*`. Über 31 ist gestartet, sonst Fehler wie
   Windows (2 nicht gefunden, 8 zu wenig Speicher).
 - `r = GuiExecDir(cmd, show, dir)`: vorher in das Verzeichnis `dir`
-  wechseln.
+  wechseln. Ab 6.7 darf `cmd` auch ein Dokument nennen, dann startet das
+  zugeordnete Programm damit (31: dem Dateityp ist keins zugeordnet).
 
 Kommt das neue Programm nicht gleich mit seinem Fenster, wartet der Aufruf
 darauf, höchstens 5 Sekunden.

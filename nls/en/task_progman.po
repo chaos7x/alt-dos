@@ -383,3 +383,6 @@ msgstr "&Help"
 
 msgid "Festplatten-Manager"
 msgstr "Disk Manager"
+
+msgid "Diesem Dateityp ist keine Anwendung zugeordnet.\nIn \"Dateien\" legt Datei/Zuordnen eine fest."
+msgstr "No application is associated with this file type.\nUse File/Associate in \"Files\" to set one."

@@ -439,6 +439,21 @@ def i_media():
     return p
 
 
+def i_winhelp():
+    """Hilfe: Buch mit Fragezeichen"""
+    p = Pic()
+    p.rect(5, 3, 26, 28, DBLU, BLK)             # Einband
+    p.rect(8, 25, 26, 27, WHT, BLK)             # Seiten
+    p.vline(8, 4, 24, BLU)                      # Ruecken
+    p.rect(13, 6, 20, 7, YEL)                   # Fragezeichen
+    p.rect(11, 8, 13, 10, YEL)
+    p.rect(20, 8, 22, 12, YEL)
+    p.rect(18, 12, 20, 14, YEL)
+    p.rect(16, 14, 18, 18, YEL)
+    p.rect(16, 20, 18, 22, YEL)
+    return p
+
+
 ICONS = {
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -449,7 +464,7 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
     'CDSPIEL': i_cdspiel, 'MEDIA': i_media,
-    'DISKMAN': i_diskman,
+    'DISKMAN': i_diskman, 'WINHELP': i_winhelp,
 }
 
 

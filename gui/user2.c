@@ -888,29 +888,74 @@ static int exe_like(LPCSTR f)
 static const char *const as_def[] = {
     "TXT", "notepad.exe ^.txt", "INI", "notepad.exe ^.ini", "LOG", "notepad.exe ^.log",
     "WRI", "write.exe ^.wri", "BMP", "pbrush.exe ^.bmp", "CRD", "cardfile.exe ^.crd",
-    "TRM", "terminal.exe ^.trm", "REC", "recorder.exe ^.rec", "CAL", "calendar.exe ^.cal", 0
+    "HLP", "winhelp.exe ^.hlp", "TRM", "terminal.exe ^.trm", "REC", "recorder.exe ^.rec", "CAL", "calendar.exe ^.cal", 0
 };
-/* -> sx_cmd = Befehl fuer die Datei, 1 gefunden */
-static int assoc(LPCSTR file)
+/* Endung der Datei (hinter dem Punkt), 0 = keine */
+static LPCSTR ext_of(LPCSTR f)
 {
-    LPCSTR e = 0, f;
-    const char *d = "";
-    WORD i, k;
-    for (f = file; *f; f++)
+    LPCSTR e = 0;
+    for (; *f; f++)
         if (*f == '.') e = f + 1;
         else if (*f == '\\' || *f == ':') e = 0;
-    if (!e || !*e)
+    return e && *e ? e : 0;
+}
+/* Zuordnung aus der Registrierung: .ext = Klasse, Klasse\shell\open\command
+   -> sx_as, 1 gefunden */
+static const char __far k_shop[] = "\\shell\\open\\command";
+LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
+static int assoc_reg(LPCSTR e)
+{
+    static LONG n;                              /* SS != DS              */
+    WORD k;
+    sx_cmd[0] = '.';
+    fstrncpy(sx_cmd + 1, e, 16);
+    n = sizeof(sx_as);
+    if (RegQueryValue(1UL, sx_cmd, sx_as, &n) || !sx_as[0])
         return 0;
-    for (i = 0; as_def[i]; i += 2)
-        if (!fstricmp(e, as_def[i]))
-            d = as_def[i + 1];
-    if (!GetProfileString("Extensions", e, d, sx_as, sizeof(sx_as)) || !sx_as[0])
+    fstrncpy(sx_cmd, sx_as, sizeof(sx_as));
+    k = fstrlen(sx_cmd);
+    fstrncpy(sx_cmd + k, k_shop, sizeof(sx_cmd) - k);
+    n = sizeof(sx_as);
+    return !RegQueryValue(1UL, sx_cmd, sx_as, &n) && sx_as[0];
+}
+/* -> sx_cmd = Befehl fuer die Datei, 1 gefunden. Erst WIN.INI (dort steht
+   der ganze Aufruf; in der Registrierung oeffnen Excel und Word die Datei
+   oft nur ueber DDE), dann die Registrierung, dann die Vorgaben */
+static int assoc(LPCSTR file)
+{
+    LPCSTR e = ext_of(file);
+    WORD i, k, l;
+    BYTE put = 0;
+    if (!e)
         return 0;
-    for (i = k = 0; sx_as[i] && sx_as[i] != '^' && k < sizeof(sx_cmd) - 1; i++)
-        sx_cmd[k++] = sx_as[i];
-    if (!sx_as[i] && k < sizeof(sx_cmd) - 1)
+    if ((!GetProfileString("Extensions", e, "", sx_as, sizeof(sx_as)) || !sx_as[0]) &&
+        !assoc_reg(e)) {
+        for (i = 0; as_def[i]; i += 2)
+            if (!fstricmp(e, as_def[i]))
+                break;
+        if (!as_def[i])
+            return 0;
+        fstrncpy(sx_as, as_def[i + 1], sizeof(sx_as));
+    }
+    l = fstrlen(file);
+    for (i = k = 0; sx_as[i] && k < sizeof(sx_cmd) - 1; ) {
+        if (!put && (sx_as[i] == '^' || (sx_as[i] == '%' && sx_as[i + 1] == '1'))) {
+            fstrncpy(sx_cmd + k, file, sizeof(sx_cmd) - k);
+            k = fstrlen(sx_cmd);
+            put = 1;
+            if (sx_as[i] == '%')
+                i += 2;
+            else                                /* "^.xls": Endung weg   */
+                while (sx_as[i] && sx_as[i] != ' ')
+                    i++;
+        } else
+            sx_cmd[k++] = sx_as[i++];
+    }
+    sx_cmd[k] = 0;
+    if (!put && k + l + 1 < sizeof(sx_cmd)) {
         sx_cmd[k++] = ' ';
-    fstrncpy(sx_cmd + k, file, sizeof(sx_cmd) - k);
+        fstrncpy(sx_cmd + k, file, sizeof(sx_cmd) - k);
+    }
     return 1;
 }
 /* fuer ExtractAssociatedIcon: Programm zur Datei (ohne Argumente) */
@@ -923,6 +968,59 @@ int shell_assoc(LPCSTR file, LPSTR prog, WORD n)
         prog[i] = sx_cmd[i];
     prog[i] = 0;
     return 1;
+}
+/* Befehlszeile des Programm-Managers: nennt sie ein Dokument statt eines
+   Programms ("C:\EXCEL\BEISPIEL.XLS"), dafuer das zugeordnete Programm wie
+   Windows 3.1 (vom Nutzer gemeldet, 24.12.2026: "Das Programm laesst sich
+   nicht starten"). -> 0 = Programm, cmd unveraendert nehmen; 1 = Befehl in
+   *out; 31 = Dokument ohne Zuordnung. Namen mit Leerzeichen in "" oder,
+   wenn es die Datei gibt, auch ohne */
+short API AnsiToOem(LPCSTR a, LPSTR o);
+static const char __far k_exts[] = "EXE COM BAT PIF CMD SCR ";
+static int is_file(LPCSTR f)                    /* f ANSI                */
+{
+    extern char fbuf[264];                      /* krnl.c, DGROUP knapp  */
+    WORD h;
+    fstrncpy(fbuf, f, sizeof(fbuf));
+    AnsiToOem(fbuf, fbuf);
+    h = DosOpen(fbuf);
+    if (NK_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+int shell_doc(LPCSTR cmd, LPCSTR FAR *out)
+{
+    static char f[FAPI_PATHLEN];
+    LPCSTR e, x;
+    WORD i, k;
+    char q;
+    while (*cmd == ' ')
+        cmd++;
+    q = *cmd == '"' ? '"' : ' ';
+    if (q == '"')
+        cmd++;
+    for (i = 0; cmd[i] && cmd[i] != q && i < sizeof(f) - 1; i++)
+        f[i] = cmd[i];
+    f[i] = 0;
+    if (q == ' ' && cmd[i] == ' ' && !ext_of(f)) {
+        fstrncpy(f, cmd, sizeof(f));            /* C:\Eigene Dateien\... */
+        if (!is_file(f))
+            return 0;
+    }
+    if (!(e = ext_of(f)))
+        return 0;
+    for (x = k_exts; *x; x += 4) {
+        for (k = 0; k < 3 && (e[k] & 0xDF) == x[k]; k++)
+            ;
+        if (k == 3 && !e[3])
+            return 0;
+    }
+    if (assoc(f)) {
+        *out = sx_cmd;
+        return 1;
+    }
+    return is_file(f) ? 31 : 0;
 }
 WORD API ShellExecute(HWND h, LPCSTR op, LPCSTR file, LPCSTR par, LPCSTR dir, short show)
 {

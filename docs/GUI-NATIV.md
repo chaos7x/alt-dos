@@ -258,6 +258,20 @@ eigener Code, nichts übernommen.
   `GuiExecDir` (neu, `GnExecDir` in gui/krnl.c: wechselt wie Windows
   vorher ins Arbeitsverzeichnis, dann WinExec; „Als Symbol“ =
   SW_SHOWMINIMIZED).
+- **Einträge auf Dokumente** (24.12.2026, vom Nutzer gemeldet: „MS
+  Excel-Beispiele“ aus dem Office-Setup zeigt auf `Beispiel.XLS`):
+  `GnExecDir` startet über `shell_doc` (gui/user2.c) das zugeordnete
+  Programm mit der Datei (Zuordnungen wie ShellExecute,
+  `docs/GUI-WIN16.md`), auch bei Namen mit Leerzeichen; ohne Zuordnung
+  Ergebnis 31 und eine eigene Meldung. Das Symbol liefert `GuiCmdIcon`
+  (`GnCmdIcon` in gui/icon.c): vom Programm, auch bei „WINHELP datei“
+  ohne `.EXE`, bei Dokumenten vom zugeordneten Programm. WINHELP.EXE hat
+  dafür ein eigenes Symbol. WinExec selbst startet wie bei Windows weiter
+  nur Programme. Geprüft in QEMU mit Excel 5 (Beispiel.XLS, eine zweite
+  Mappe daneben), Hilfedatei, Text mit Leerzeichen im Namen, Zuordnung
+  nur aus der Registrierung, Datei ohne Zuordnung. Offen: dieselbe Mappe
+  ein zweites Mal geöffnet, während Excel sie noch offen hat, meldet das
+  zweite Excel „nicht finden“.
 - **Tastenkombinationen** gelten überall in der Oberfläche: PROGMAN meldet
   sie mit `GuiSetHotKey` an (`GnSetHotKey` in gui/user.c, 32 Plätze fern;
   `key_event` schickt bei Treffer `WM_HOTKEY` 0312h). Läuft das Programm

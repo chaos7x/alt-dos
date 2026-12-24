@@ -2693,6 +2693,7 @@ fail:
    wechseln - das Programm findet es als aktuelles Verzeichnis vor. Nicht
    zurueckgestellt (Windows tat es auch nicht). 21.12.2026 */
 short API AnsiToOem(LPCSTR a, LPSTR o);
+int shell_doc(LPCSTR cmd, LPCSTR FAR *out);
 WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
 {
     WORD i;
@@ -2704,6 +2705,8 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
         if (!NK_FAILED(DosChDir(fbuf)) && fbuf[1] == ':')
             DosSelectDisk(up(fbuf[0]) - 'A');
     }
+    if (shell_doc(cmd, &cmd) == 31)             /* Dokument (user2.c)    */
+        return 31;
     return WinExec(cmd, show);
 }
 
