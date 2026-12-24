@@ -147,7 +147,11 @@ geladenen Bitmap-Sektor. 86Box SCAT 286/25 mit 16 MB, von CD (8x) auf
 HPFS: 100 Dateien zu 12 KB 90,9 -> 25,6 s, 81 Office-Dateien (12,7 MB)
 135,6 -> 107,0 s; Löschen und Wiederbelegen dazwischen, alle Inhalte
 gleich, `tools/hpfsck.py` 0 Fehler. Der übrige Umbau (CD und Platte am
-Stück) ist 5.7/6.7.
+Stück) ist 5.7/6.7. Dazu `alloc_more`: Schrieben
+mehrere Programme zugleich, zerfiel eine große Datei in Hunderte Bereiche
+und meldete nach 480 „Datenträger voll“; ab neun Bereichen geht es jetzt
+512 KB weiter in einem freien Lauf (COPY 8 MB neben drei XCOPY: 438
+-> 13 Bereiche).
 (9) Listen mit eigenem Zeichnen (LBS_OWNERDRAW*) melden jeden Wechsel von
 Auswahl und Fokus sofort per WM_DRAWITEM (ODA_SELECT/ODA_FOCUS), Folge an
 WfW 3.11 gemessen (R_CTL „USER.Ctl.Owner“); vorher nur WM_PAINT, das
