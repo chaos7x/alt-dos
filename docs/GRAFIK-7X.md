@@ -111,6 +111,8 @@ Win32“), bekommen sie einen eigenen Wine-Treiber für unsere GUI – Vorbild
   geprüft) und S3 Trio3D/2X.
 - Folgerung: neben dem UEFI-Startlader bleibt der **klassische
   BIOS-Start** (eigener Bootblock, wie in `docs/FAHRPLAN.md`).
+- In welcher Reihenfolge die Treiber dafür kommen:
+  `docs/KERNEL-7X.md` „Reihenfolge der Treiber“.
 
 ## 7. Anregungen aus Impossible OS und Impossible SDK
 

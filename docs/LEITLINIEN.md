@@ -156,7 +156,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Protected-Mode. Ersatz für alles, was heute im Real Mode vom BIOS kommt
   (Speicherkarte, Plattenparameter, Zeichensätze, Vorladen von CONFIG.SYS)
   über UEFI-Dienste vor ExitBootServices. Nötig: Konsole im GOP-Framebuffer
-  (oberhalb 16 MB, kein B8000h), AHCI/NVMe statt IDE, xHCI/USB-Tastatur
+  (oberhalb 16 MB, kein B8000h), AHCI/NVMe statt IDE (IDE bleibt für den BIOS-Start), xHCI/USB-Tastatur
   (oft keine PS/2-Emulation), APIC/HPET, falls PIC/PIT fehlen. 6.0 (Ziel
   P3B-F, hat noch BIOS) braucht UEFI nicht; bis dahin laufen Boards mit
   CSM (bis ~2020) und VMs.

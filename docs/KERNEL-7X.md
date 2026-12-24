@@ -437,6 +437,47 @@ Projektdateien `berichte/impossible-os-vergleich-7x.md`.
 Win32-Importe direkt an Kernelaufrufe ohne ntdll-artige Schicht, eine
 Linux-Aufruftabelle im Kernel, Desktop und Compositor im Kernel.
 
+## Reihenfolge der Treiber
+
+Entscheidung des Nutzers (24.12.2026). Zuerst kommen die genormten
+Schnittstellen: ein Treiber bedient dort fast alle Geräte seiner Art,
+gleich von welchem Hersteller. Treiber für einzelne Chips folgen nur,
+wo eine Zielmaschine (`docs/GRAFIK-7X.md` „Zielplattformen“) sie braucht.
+
+| Schritt | Treiber | Wofür | Stand in 6.x |
+|---|---|---|---|
+| 1 | VirtIO: Platte (blk, scsi), Netz, Bild (gpu) | QEMU/Proxmox, Hauptziel von 7.x | Platte und Netz vorhanden (`VIOBLK`, `VIOSCSI`, `VIONET`), Bild neu |
+| 1 | AHCI | SATA in PCs und VMs (q35) | `AHCI.SYS` |
+| 1 | NVMe | SSDs neuerer Rechner | neu |
+| 1 | xHCI | USB samt Tastatur und Maus; UEFI-Rechner haben oft kein PS/2 | neu; USBD und Klassentreiber vorhanden (`docs/USB.md`) |
+| 2 | Intel PRO/1000 | Netz in VMs ohne VirtIO und in echten Rechnern | `E1000.SYS` (8254x) |
+| 2 | HD Audio | Ton in PCs und VMs | neu |
+
+Neben dieser Reihe, für den P3B-F mit BIOS-Start:
+
+- **IDE** bleibt dabei; ohne IDE startet diese Maschine nicht.
+- **Matrox Millennium** bleibt die erste echte Grafikkarte. virtio-gpu
+  widerspricht dem nicht, es ist das Bild der VM.
+
+Bis ein Grafiktreiber da ist, reicht der Bildspeicher, den UEFI (GOP)
+bzw. VESA einrichtet.
+
+Verhältnis zu `docs/DDI.md`: die Treiber schreiben gegen die dort
+festgeschriebenen Schnittstellen, die Reihenfolge ändert daran nichts.
+Beim Entwurf zu beachten:
+
+- **NVMe und große Platten**: `drv_req` rechnet mit 32-Bit-Sektornummern,
+  das reicht bei 512-Byte-Sektoren bis 2 TB. Der dort für 7.0 vorgesehene
+  eigene Befehl für 48-Bit-LBA wird hier gebraucht und sollte gleich
+  64 Bit fassen, denn NVMe zählt Blöcke mit 64 Bit (Vorschlag).
+- **xHCI** wird ein weiterer Host-Treiber unter der USB-DDI. Anders als
+  bei UHCI/OHCI/EHCI, wo `USBD.SYS` die Adressen vergibt, macht das hier
+  der Controller selbst und führt Ringe je Endpunkt; ob die USB-DDI 1.0
+  dafür reicht, ist vor dem ersten Code zu prüfen.
+- **HD Audio** schreibt gegen die Ton-DDI 1.0, wie dort schon vorgesehen.
+- **PRO/1000** ist eine Familie: `E1000.SYS` kennt die 8254x, neuere
+  Chips (e1000e, z. B. 82574L) brauchen eigene Kennungen und Wege.
+
 ## Schon festgelegt (nur Verweise)
 
 - Wiedereintrittsfest von der ersten Zeile an, kein `klock`:
