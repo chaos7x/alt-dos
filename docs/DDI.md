@@ -48,7 +48,7 @@ die Klassen unten setzen darauf auf.
 
 **Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
 `DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
-mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.0).
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.2).
 Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
@@ -327,6 +327,11 @@ Tontreiber (AC'97, ES1371, HDA in 7.x) schreibt gegen genau diese
 Aufträge; FAPI 4Fh und MMSYSTEM ändern sich dafür nicht.
 **CD-Audio**: `DRV_CDAUDIO` mit `drivers/cdaudio.h` in allen
 CD-fähigen Plattentreibern, `DRVF_CDAUDIO` in `DRV_INFO` – festgeschrieben.
+Nachtrag für 6.7 (24.12.2026, Treiberschnittstelle 1.2): Unterbefehl
+`CDA_READ` (80h, READ CD) liest Audiorahmen roh; `cda_cdb()` baut auch ihn.
+Der Kernel reicht ihn als `DH_CDDA` (50) an ISO9660.IFS weiter
+(`docs/MULTIMEDIA.md` „Audio-CD als WAV-Dateien“). Ein Treiber ohne
+`CDA_READ` antwortet `DRV_ERR_CMD`.
 
 **Maus – Maus-DDI 1.0 (festgeschrieben).** `DH_MOUREG` (9: Tasten, Art
 wie INT 33h 24h, IRQ) und `DH_MOUEVENT` (10: Tasten `MOU_*`, dx/dy in

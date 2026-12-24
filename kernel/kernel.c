@@ -6201,12 +6201,21 @@ static int rem_media(int dev)
 /* Medium auswerfen (FAPI_EJECT): Treiberbefehl DRV_EJECT, danach gilt
    das Medium als weg (Cache des Geraets verworfen) -> Treiberstatus */
 /* Befehl ohne Blockdaten an ein Geraet (EJECT, CDAUDIO: fn, a, b, Laenge
-   der Antwort in DMABUF) -> Treiberstatus */
+   der Antwort in DMABUF bzw. dr_sel) -> Treiberstatus */
+unsigned long dr_phys;                  /* cdra.c: anderer Puffer (sonst  */
+unsigned dr_sel;                        /* DMABUF), gilt fuer einen Aufruf */
 int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
                   unsigned long b, unsigned len)
 {
     struct drv_req *r;
     int st;
+    unsigned ds = dr_sel;
+    unsigned long dp = dr_phys;
+    dr_sel = 0;                         /* vor dem ersten Schlafpunkt     */
+    if (!ds) {
+        ds = DMABUF;
+        dp = dmab_phys;
+    }
     drv_lock(DLB(dev));
     lc_dev = -1;                        /* Antwort ueberschreibt DMABUF: */
     r = DRQB(dev);                      /* der Sektor darin gilt nicht mehr */
@@ -6217,8 +6226,8 @@ int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
     r->lba = a;
     r->blocks[0] = b;
     r->blocks[1] = len;
-    r->buf_phys = dmab_phys;
-    r->buf_sel = DMABUF;
+    r->buf_phys = dp;
+    r->buf_sel = ds;
     r->buf_off = 0;
     drv_request_rel(blk[dev].drv, r);   /* eigener DMABUF: Sperre darf weg */
     st = r->status;
@@ -6276,8 +6285,6 @@ void blk_invalidate(void)
 }
 
 /* Treiberaufruf: n Bloecke ab lba nach DMABUF; 0 = ok */
-static unsigned long dr_phys;           /* cdra.c: anderer Puffer (sonst  */
-static unsigned dr_sel;                 /* DMABUF), gilt fuer einen Aufruf */
 static int dev_read(int dev, unsigned long lba, unsigned n)
 {
     struct blkdev *b = &blk[dev];
@@ -6771,6 +6778,10 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return bx == DHV_KERNEL ? FAPI_VERSION : bx == DHV_DDI ? DRV_VERSION : 0xFFFF;
     if (fn == DH_KBDEVENT)                      /* 6.7: USB-Tastatur    */
         return kbd_event(bx);
+    if (fn == DH_CDDA) {                        /* 6.7: Audio-CD (cdra.c) */
+        lc_dev = -1;
+        return cd_dda(bx, devhlp_dx, cx);
+    }
     if (fn == DH_COMREG)                        /* 6.7: COM5-9 (comreg.c) */
         return comx_reg(drv_of(dsel), dsel, bx, cx);
     if ((fn >= DH_NETREG && fn <= DH_NETKICK) ||    /* Netzwerk (net.c),    */

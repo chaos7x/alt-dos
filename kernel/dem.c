@@ -18,6 +18,7 @@
  * (dem_ctx).
  */
 #include "k2.h"
+#include "../include/drv.h"
 #include "../include/fapi_abi.h"
 #include "../include/natapi.h"
 #include "../include/fapi_err.h"
@@ -751,7 +752,9 @@ static unsigned d_lock(int t, struct dem_req *q)
 /* ---- Laufwerke ------------------------------------------------------------- */
 
 /* Groesse einer CD in Bloecken: aus dem PVD (der Treiber kennt sie oft
-   nicht), sonst vom Blockgeraet */
+   nicht), bei einer Audio-CD aus der TOC (Auslauf), sonst vom
+   Blockgeraet */
+int __far kf_cdaud(int d, unsigned fn, unsigned long a, unsigned long b);
 unsigned long __far dem_cd_size(int d)
 {
     unsigned long n = kf_cd_blocks(d);
@@ -759,10 +762,16 @@ unsigned long __far dem_cd_size(int d)
         unsigned char __far *b = MK_FP(DMABUF, 0);
         if (b[1] == 'C' && b[2] == 'D' && b[3] == '0')
             n = r32(b + 80);
+    } else if (n && kf_cdaud(d, CDA_TOC, 0, 0) == DRV_OK) {
+        unsigned char __far *b = MK_FP(DMABUF, 4);
+        unsigned k;
+        for (k = 0; k < 100 && b[2] != 0xAA; k++)
+            b += 8;
+        if (k < 100)
+            n = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((b[6] << 8) | b[7]);
     }
-    return n == 0xFFFFFFFFUL ? 0 : n;   /* reine Audio-CD: kein PVD, der
-                                           Treiber kennt die Groesse nicht
-                                           (Datei-Manager zeigte 4 TB) */
+    return n == 0xFFFFFFFFUL ? 0 : n;   /* sonst zeigte der Datei-Manager
+                                           4 TB (Treiber kennt sie nicht) */
 }
 
 static unsigned d_space(struct dem_req *q)

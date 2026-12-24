@@ -51,3 +51,6 @@ msgstr ", try "
 
 msgid "NCR 53C400 (Trantor T130B)"
 msgstr "NCR 53C400 (Trantor T130B)"
+
+msgid "NCR5380.SYS: READ CD zu langsam, Audiospuren nicht lesbar\n"
+msgstr "NCR5380.SYS: READ CD too slow, audio tracks not readable\n"

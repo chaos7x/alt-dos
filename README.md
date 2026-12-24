@@ -44,7 +44,8 @@ Darüber hinaus:
   OS/2, mit eigenen Programmen: Programmstarter, Dateiverwaltung, Editor,
   Uhr, Rechner, Systemsteuerung (auch für Netzwerk und Speicher), Task-Manager. Dazu Multimedia wie bei
   Windows 3.1: Klänge zu Ereignissen, Klangrecorder, CD-Spieler und eine
-  Medienwiedergabe für Videos (AVI), Musik und Audio-CDs.
+  Medienwiedergabe für Videos (AVI), Musik und Audio-CDs. Ab 6.7 zeigt eine
+  Musik-CD ihre Titel als WAV-Dateien, die man einfach kopieren kann.
 - **Programme für Windows 3.1** laufen direkt in dieser Oberfläche, ohne dass
   Windows installiert sein muss. AT-DOS bringt dafür seine eigene, nachgebaute
   Windows-Schnittstelle mit. Kleine Programme wie Notepad oder Write laufen

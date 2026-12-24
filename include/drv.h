@@ -79,6 +79,12 @@ struct drv_header {
                                        CD / kann es nicht), DRV_ERR_IO,
                                        DRV_ERR_NOTREADY. CDB baut
                                        drivers/cdaudio.h fuer alle        */
+#define CDA_READ        0x80        /* 6.7, nur Kernel -> Treiber: lba =
+                                       erster Rahmen, blocks[0] = Anzahl,
+                                       blocks[1] = Anzahl * CDA_FRAME: roh
+                                       nach buf_sel:buf_off/buf_phys
+                                       (READ CD BEh, nur Audiospuren)     */
+#define CDA_FRAME       2352        /* ein Rahmen = 1/75 s, 16 Bit stereo */
 #define DRV_INFO        13          /* 6.6, DDI (docs/DDI.md): buf_sel:buf_off
                                        = struct drv_info (Ring-0-Zeiger,
                                        genullt), der Treiber fuellt so viel,
@@ -237,10 +243,22 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0101      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x0102      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
+#define DH_CDDA         50          /* 6.7, IFS-Module: Audio-CD lesen (DDI
+                                       1.2). BX Bits 0-7 = Blockgeraet;
+                                       Bit 15: TOC (READ TOC Format 0, LBA)
+                                       in den DMA-Puffer; sonst CX/DX =
+                                       Rahmen unten/oben, Bit 14 = Haelfte:
+                                       1176 Byte Ton in den DMA-Puffer,
+                                       Bits 8-13 = Rahmen, die gleich
+                                       danach kommen -> AX = 0 ok, 1 =
+                                       Fehler, 2 = Laufwerk/Treiber kann
+                                       es nicht                           */
+#define CDDA_TOC        0x8000u
+#define CDDA_HALF       0x4000u
 struct idc_ent {                    /* DH_ATTACHDD                        */
     unsigned short ip, cs, ds;
 };

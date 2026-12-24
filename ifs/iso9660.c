@@ -26,6 +26,13 @@
  * nur ISO. Rechte, Zeiten und Links aus Rock Ridge werden nicht benutzt.
  * Dateien in mehreren Extents (sehr selten) werden nicht gelesen.
  *
+ * Audio-CDs (6.7): beginnt die CD mit einer Audiospur und hat kein ISO 9660,
+ * steht im Stamm je Audiospur eine Datei "Spur01.WAV" (wie cdfs unter
+ * Linux): 44 Byte WAV-Kopf, dahinter der Ton roh (READ CD ueber DH_CDDA),
+ * 44,1 kHz, 16 Bit, stereo. Die Nummer ist die der Spur, Datenspuren
+ * fehlen. CDs mit ISO 9660 und Audiospuren (Spiele) zeigen nur ihre
+ * Dateien.
+ *
  * Gebaut mit -zu wie die Treiber: SS ist der Kernelstack, also keine
  * Adressen lokaler Variablen weitergeben.
  */
@@ -77,10 +84,16 @@ struct st {
     unsigned      ent_idx;
     char          want[13], cand[13], eb[13], nm[IFS_NAMELEN];
     char          fa_sv[IFS_NAMELEN], fa_b[13];         /* fill_alias      */
+    unsigned char cdda;                 /* Audio-CD: Spuren in trk[]       */
     char          np_out[IFS_PATHLEN], np_comp[IFS_PATHLEN];  /* namepath  */
 };
 static struct st st_tab[NSLOT];
 static struct st *S;
+/* Audio-CD: Anfang je Spur (Rahmen) in den ersten 404 Byte von uname, das
+   dann niemand braucht; T_DATA = Datenspur, dahinter der Auslauf */
+#define trk       ((unsigned long *)uname)
+#define T_DATA    0x80000000UL
+#define acd       (S->cdda)
 static unsigned clock_;
 #define root_ext  (S->root_ext)
 #define root_len  (S->root_len)
@@ -260,7 +273,154 @@ static const char *ext_of(const char *s)
     return e;
 }
 
-/* Primary Volume Descriptor suchen; 0 = ok */
+/* ---- Audio-CD ---------------------------------------------------------- */
+#define WAVHDR  44
+
+/* l * 2352 ohne Laufzeitbibliothek: 2048 + 256 + 32 + 16 */
+static unsigned long f2b(unsigned long l)
+{
+    return (l << 11) + (l << 8) + (l << 5) + (l << 4);
+}
+
+/* b / 2352 in zwei 16-Bit-Schritten (auch 286) */
+unsigned long b2f(unsigned long b);
+#pragma aux b2f = "mov cx,2352" "mov bx,ax" "mov ax,dx" "xor dx,dx" "div cx" \
+    "xchg ax,bx" "div cx" "mov dx,bx" __parm [__dx __ax] __value [__dx __ax] \
+    __modify [__bx __cx];
+
+/* TOC lesen; 0 = CD beginnt mit einer Audiospur */
+static int cdda_mount(unsigned dev)
+{
+    static const char vn[] = "AUDIO-CD";
+    struct st *me = S;
+    unsigned char __far *b;
+    unsigned k, n;
+    unsigned long v;
+
+    k = devhlp(DH_CDDA, 0, dev | CDDA_TOC, 0);
+    S = me;
+    acd = 0;
+    if (k)
+        return -1;
+    b = blk();
+    n = b[3] - b[2] + 1;                /* 1 bis 99, prueft der Kernel     */
+    if (b[4 + 1] & 4)
+        return -1;                      /* Datenspur zuerst                */
+    acd = b[2];                         /* Nummer der ersten Spur          */
+    for (k = 0, b += 4; k <= n; k++, b += 8) {
+        v = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((b[6] << 8) | b[7]);
+        trk[k] = v | (b[1] & 4 && k < n ? T_DATA : 0);
+    }
+    trk[k] = 0xFFFFFFFFUL;              /* Ende                            */
+    for (k = 0; (volid[k] = vn[k]) != 0; k++)
+        ;
+    joliet = bytes = rr = 0;
+    lng = 1;                            /* "Spur01.WAV" + 8.3 "SPUR01.WAV" */
+    ent_lossy = 0;
+    root_ext = root_len = 0;
+    return 0;
+}
+
+/* k-te Spur der CD nach ent; 0 ok, 1 Datenspur, -1 keine mehr */
+static int cdda_ent(unsigned k)
+{
+    static const char fn[] = "Spur00.WAV";
+    unsigned long a = trk[k], e = trk[k + 1];
+    unsigned i, t = acd + k;
+
+    if (e == 0xFFFFFFFFUL)              /* a ist schon der Auslauf         */
+        return -1;
+    if (a & T_DATA)
+        return 1;
+    /* CD-Extra: vor der Datensitzung liegen Aus-, Ein- und Vorlauf
+       (6750 + 4500 + 150 Rahmen), die sich nicht lesen lassen */
+    if (e & T_DATA) {
+        e &= ~T_DATA;
+        if (e - a > 11400)
+            e -= 11400;
+    }
+    if (e < a)
+        e = a;
+    for (i = 0; (ent.name[i] = fn[i]) != 0; i++)
+        ;
+    for (i = 0; t >= 10; t -= 10)
+        i++;
+    ent.name[4] = (char)('0' + i);
+    ent.name[5] = (char)('0' + t);
+    ent.alias[0] = 0;
+    ent.ext = a;
+    ent.size = f2b(e - a) + WAVHDR;
+    ent.flags = 0;
+    ent.date = 0x21;                    /* 01.01.1980: die CD nennt keins  */
+    ent.time = 0;
+    return 0;
+}
+
+static void put32(unsigned char *p, unsigned long v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+/* Lesen aus einer Spur: fsdata = erster Rahmen, first = 1 */
+static void cdda_read(struct ifs_req __far *r, unsigned len)
+{
+    static const unsigned char hd[WAVHDR] = {
+        'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E',
+        'f', 'm', 't', ' ', 16, 0, 0, 0,
+        1, 0, 2, 0,                     /* PCM, 2 Kanaele                  */
+        0x44, 0xAC, 0, 0,               /* 44100 Hz                        */
+        0x10, 0xB1, 2, 0,               /* 176400 Byte je Sekunde          */
+        4, 0, 16, 0,
+        'd', 'a', 't', 'a', 0, 0, 0, 0
+    };
+    unsigned long pos = r->pos, size = r->f.size, q, f;
+    unsigned done = 0, o, n, k;
+    struct st *me = S;
+
+    while (done < len) {
+        if (pos < WAVHDR) {             /* raw: bei Audio-CDs frei         */
+            for (k = 0; k < WAVHDR; k++)
+                raw[k] = hd[k];
+            put32(raw + 4, size - 8);
+            put32(raw + 40, size - WAVHDR);
+            n = WAVHDR - (unsigned)pos;
+            if (n > len - done)
+                n = len - done;
+            far_cpy(MK_FP(r->sel, r->off + done), (void __far *)(raw + (unsigned)pos), n);
+        } else {
+            q = b2f(pos - WAVHDR);
+            o = (unsigned)(pos - WAVHDR) - (unsigned)q * CDA_FRAME;
+            f = r->f.fsdata + q;
+            q = size - pos;             /* Rahmen bis zum Ende der Spur    */
+            k = r->dev;
+            k |= q >= 16UL * CDA_FRAME ? 15 << 8 : (unsigned)q / CDA_FRAME << 8;
+            if (o >= CDA_FRAME / 2) {
+                o -= CDA_FRAME / 2;
+                k |= CDDA_HALF;
+            }
+            k = devhlp(DH_CDDA, (unsigned)(f >> 16), k, (unsigned)f);
+            S = me;
+            if (k) {
+                r->status = done ? 0 : 1;   /* Teilergebnis zaehlt         */
+                r->result = done;
+                return;
+            }
+            n = CDA_FRAME / 2 - o;
+            if (n > len - done)
+                n = len - done;
+            far_cpy(MK_FP(r->sel, r->off + done), blk() + o, n);
+        }
+        done += n;
+        pos += n;
+    }
+    r->result = done;
+    r->status = 0;
+}
+
+/* Primary Volume Descriptor suchen, sonst Audio-CD; 0 = ok */
 static int mount(unsigned dev)
 {
     unsigned long lba;
@@ -271,10 +431,12 @@ static int mount(unsigned dev)
     unsigned long ev_ext = 0, ev_len = 0;
     unsigned o;
 
+    if (acd && cdda_mount(dev) == 0)    /* war eine Audio-CD: die TOC      */
+        return 0;                       /* genuegt (Block 16 gaebe Fehler) */
     joliet = lng = bytes = rr = sp_skip = 0;
     for (lba = 16; lba < 48; lba++) {
         if (rd(dev, lba))
-            return -1;
+            return lba == 16 ? cdda_mount(dev) : -1;
         b = blk();
         if (b[1] != 'C' || b[2] != 'D' || b[3] != '0' || b[4] != '0' || b[5] != '1')
             break;
@@ -301,7 +463,7 @@ static int mount(unsigned dev)
             break;
     }
     if (!found)
-        return -1;
+        return cdda_mount(dev);
     if (joliet) {
         lng = 1;
         return 0;
@@ -516,6 +678,27 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
         }
         cand[0] = 0;
     }
+    if (acd) {                          /* Audio-CD: Spuren statt Bloecke  */
+        for (off = 0; (k = cdda_ent(off)) != 0xFFFF; off++) {
+            if (k)
+                continue;
+            if (mode == SC_INDEX) {
+                if (count++ == n) {
+                    ent_idx = n;
+                    return 0;
+                }
+                continue;
+            }
+            for (k = 0; k < nlen && up(ent.name[k]) == nm[k]; k++)
+                ;
+            if (mode == SC_NAME && k == nlen && ent.name[k] == 0) {
+                ent_idx = count;
+                return 0;
+            }
+            count++;
+        }
+        return mode == SC_COUNT ? 0 : -1;   /* Namen sind 8.3              */
+    }
     for (i = 0; i < nblk; i++) {
         if (rd(dev, ext + i))
             return -1;
@@ -692,6 +875,10 @@ static void do_read(struct ifs_req __far *r)
     }
     if (size - pos < len)
         len = (unsigned)(size - pos);
+    if (r->f.first) {
+        cdda_read(r, len);
+        return;
+    }
     while (done < len) {
         if (rd(r->dev | 0x0F00, r->f.fsdata + (pos >> 11))) {
             r->status = done ? 0 : 1;   /* Teilergebnis zaehlt        */
@@ -736,6 +923,7 @@ static struct st *slot(unsigned dev)
     if (best) {
         best->dev = dev;
         best->ok = 0;
+        best->cdda = 0;
         best->age = ++clock_;
     }
     return best;
@@ -770,7 +958,7 @@ static void request(void)
         if (walk(r->dev, r->path) || (ent.flags & 2))
             break;
         r->f.attr = ATTR_RO | ((ent.flags & 1) ? ATTR_HIDDEN : 0);
-        r->f.first = 0;
+        r->f.first = acd != 0;
         r->f.size = ent.size;
         r->f.fsdata = ent.ext;
         r->f.cache_clus = 0;

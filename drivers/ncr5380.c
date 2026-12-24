@@ -251,12 +251,18 @@ static int select(unsigned id)
 #define SCSI_CHECK  2
 #define SCSI_FAIL   3
 
+/* Hoechstdauer der Datenphase von READ CD ohne Blockbetrieb (Takte, 0 =
+   keine): 86Box laesst bei allen Befehlen ausser READ/WRITE jedes Byte so
+   lange dauern wie den ganzen Befehl - Minuten je Aufruf */
+static unsigned dlimit;
+static unsigned char dlate;             /* 1 = daran gescheitert          */
+
 /* SCSI-Befehl cdb[0..cdblen) mit len Bytes Daten bei sel:off */
 static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
                 unsigned len)
 {
     unsigned char __far *p = MK_FP(sel, off);
-    unsigned ci = 0, di = 0, ph;
+    unsigned ci = 0, di = 0, ph, t0 = 0;
     int c, status = -1, rc;
 
     rc = select(id);
@@ -282,15 +288,27 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
             break;
         case PH_DATAOUT:
         case PH_DATAIN:
-            if (blockmode && di == 0 && len >= 128 && !(len & 127)) {
-                if (block_xfer(ph == PH_DATAOUT, sel, off, len)) {
+            /* READ CD (dlimit): ganze Bloecke, den Rest per PIO */
+            if (blockmode && di == 0 && len >= 128 && (dlimit || !(len & 127))) {
+                if (block_xfer(ph == PH_DATAOUT, sel, off, len & ~127U)) {
                     blockmode = 0;      /* zurueck auf PIO, Aufrufer wiederholt */
                     dputs("NCR5380.SYS: Blockbetrieb gescheitert, weiter mit PIO\n");
                     return SCSI_FAIL;
                 }
-                di = len;
+                di = len & ~127U;
+                t0 = ticks();
                 c = 0;
                 break;
+            }
+            if (!di)
+                t0 = ticks();
+            else if (dlimit && !(di & 15) && (unsigned)(ticks() - t0) > dlimit) {
+                OUT(R_ICR, ICR_RST);
+                delay(1);
+                OUT(R_ICR, 0);
+                IN(R_RPI);
+                dlate = 1;
+                return SCSI_FAIL;
             }
             if (ph == PH_DATAOUT)
                 c = put_byte(di < len ? p[di] : 0);
@@ -555,18 +573,33 @@ static void xfer(int write)
    Unit Attention 6/28h, kein Medium 2/3Ah) */
 /* Auswerfen (PREVENT ALLOW 1Eh mit 0, dann START STOP UNIT mit LoEj) */
 /* CD-Audio (DRV_CDAUDIO, 6.6): Befehl aus cdaudio.h, nach einem Fehler
-   (Unit Attention nach Wechsel) einmal wiederholt */
+   (Unit Attention nach Wechsel) einmal wiederholt. Geht READ CD weder im
+   Blockbetrieb noch in 5 s per PIO, meldet der Treiber es ab jetzt als
+   unbekannt, und der Blockbetrieb bleibt fuer READ an */
+static unsigned char noraw;
 static void cd_audio(void)
 {
     struct drv_req __far *r = REQ;
-    unsigned u = r->unit, n, cl, k;
+    unsigned u = r->unit, n, cl, k, bm = blockmode;
     r->status = DRV_ERR_CMD;
-    if (u >= nunits || bsz[u] != 2048 || !(cl = cda_cdb(cdb, r)) || (n = cda_n) > 2048)
+    if (r->count == CDA_READ && noraw)
+        return;
+    if (u >= nunits || bsz[u] != 2048 || !(cl = cda_cdb(cdb, r)) || (n = cda_n) > CDA_MAX)
         return;
     r->status = DRV_ERR_IO;
     for (k = 0; k < 2; k++) {
-        if (scsi(target[u], cl, r->buf_sel, r->buf_off, n) == SCSI_OK) {
+        dlate = 0;
+        dlimit = r->count == CDA_READ ? 500 : 0;
+        if (scsi(target[u], cl, r->buf_sel, r->buf_off, n) == SCSI_OK)
             r->status = DRV_OK;
+        dlimit = 0;
+        if (r->status == DRV_OK)
+            return;
+        if (dlate) {
+            noraw = 1;
+            blockmode = bm;
+            dputs("NCR5380.SYS: READ CD zu langsam, Audiospuren nicht lesbar\n");
+            r->status = DRV_ERR_CMD;
             return;
         }
     }

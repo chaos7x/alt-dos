@@ -690,7 +690,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   in IDE.SYS, AHCI.SYS, AHA154X.SYS, NCR8XX.SYS, AIC7XXX.SYS,
   NCR5380.SYS und VIOSCSI.SYS; Befehle aus `drivers/cdaudio.h` (READ
   TOC 43h, PLAY AUDIO MSF 47h, PAUSE/RESUME 4Bh, STOP PLAY 4Eh, READ
-  SUB-CHANNEL 42h, START STOP UNIT 1Bh), nach einem Fehler einmal
+  SUB-CHANNEL 42h, START STOP UNIT 1Bh, seit 6.7 READ CD BEh für
+  `CDA_READ`: Audiorahmen roh, bis 32 KB), nach einem Fehler einmal
   wiederholt (Unit Attention). AHA154X/NCR5380 melden Lesefehler mit
   Sense 5 (Audiospur, beim Einhängen) nicht mehr.
   Nummer 57h (vorher 55h – das ist in 5.1/5.2 `FAPI_RBOX`; Nummern

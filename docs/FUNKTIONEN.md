@@ -513,7 +513,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Unix-CDs mit Rock Ridge (Namen bis 255 Zeichen, UTF-8, auch tiefe
   Verzeichnisse); gibt es mehrere, gilt Joliet; ältere Programme bekommen 8.3-Ersatznamen wie Windows
   (`BRIEFA~1.TXT`), beide Namen gehen in Pfaden. `VOL` zeigt die
-  Bezeichnung der CD
+  Bezeichnung der CD. Audio-CDs (6.7) zeigen ihre Titel als `Spur01.WAV`
+  … zum Kopieren und Abspielen (`docs/MULTIMEDIA.md`)
 - HPFS-Partitionen (6.6, lesen und schreiben): `IFS=HPFS.IFS`
   hängt Partitionen vom Typ 07h mit HPFS (wie OS/2 1.2) als eigene
   Laufwerke ein – lange Namen in Originalschreibung, Verzeichnisse mit
@@ -2462,7 +2463,8 @@ dem Controller spricht), `DH_AUDREG` (Audiogerät anmelden), `DH_FPUEMU`
 `DH_ATTACHDD` (Aufrufe zwischen Treibern), `DH_POLL` (Nachlauf für
 Treiber) und `DH_KBDEVENT` (Tastatur, die nicht am 8042 hängt), seit
 23.12.2026 `DH_COMREG` (serielle Anschlüsse COM5–9 an-/abmelden,
-`include/comddi.h`, `docs/DDI.md`). Die
+`include/comddi.h`, `docs/DDI.md`), seit 24.12.2026 `DH_CDDA`
+(Spurverzeichnis und Audiorahmen einer CD lesen, ISO9660.IFS). Die
 übrigen stehen unten bei Netz, Box-Modulen und Busdiensten; maßgeblich ist
 `include/drv.h`.
 
@@ -2557,7 +2559,8 @@ Ende oder bis Spur m), der Ton läuft im Laufwerk und kommt über das
 CD-Kabel in die Soundkarte (`MIXER CD`). In der Oberfläche spielt der
 CD-Spieler `CDSPIEL` (Zubehör) Audio-CDs mit Spurliste und Knöpfen;
 Win16-Programme erreichen die CD über MCI `cdaudio`, DOS-Programme der
-Box über MSCDEX (`docs/MULTIMEDIA.md`).
+Box über MSCDEX (`docs/MULTIMEDIA.md`). Ab 6.7 stehen die Titel auch als
+Dateien im CD-Laufwerk: `COPY D:\SPUR03.WAV C:\MUSIK`.
 `DEVLOAD Treiber [Argumente]` lädt einen Gerätetreiber (`.SYS`, wie
 `DEVICE=`) oder ein Dateisystem (`.IFS`, wie `IFS=`) im laufenden Betrieb
 nach – wie `modprobe` unter Linux. Ein Name ohne Pfad wird im aktuellen

@@ -574,21 +574,26 @@ unsigned __far cd_fapi(unsigned usel, int dev, unsigned fn, unsigned p)
 /* MSCDEX-Audio der DOS-Box (redir.c, KTEXT4): Laufwerk d, CDA_* ->
    Treiberstatus, Antwort in DMABUF (TOC ganz, STATUS 16 Byte) */
 unsigned long __far kf_cd_blocks(int d);                    /* kernel.c */
-int __far kf_cdaud(int d, unsigned fn, unsigned long a, unsigned long b)
+int __far cd_toc(int dev)               /* ganze TOC nach DMABUF (auch cdra.c) */
 {
     unsigned char __far *x = MK_FP(DMABUF, 0);
+    int st;
+    if ((st = blk_cmd(dev, DRV_CDAUDIO, CDA_TOC, 0, 0, 4)) != DRV_OK)
+        return st;
+    if (!x[2] || x[3] < x[2] || x[3] > 99)
+        return DRV_ERR_IO;
+    return blk_cmd(dev, DRV_CDAUDIO, CDA_TOC, 0, 0,
+                   4 + ((unsigned)(x[3] - x[2]) + 2) * 8);
+}
+
+int __far kf_cdaud(int d, unsigned fn, unsigned long a, unsigned long b)
+{
     int dev, st;
     if (!kf_cd_blocks(d))
         return DRV_ERR_CMD;
     dev = vol[d].blk;
-    if (fn == CDA_TOC) {
-        if ((st = blk_cmd(dev, DRV_CDAUDIO, CDA_TOC, 0, 0, 4)) != DRV_OK)
-            return st;
-        if (!x[2] || x[3] < x[2] || x[3] > 99)
-            return DRV_ERR_IO;
-        return blk_cmd(dev, DRV_CDAUDIO, CDA_TOC, 0, 0,
-                       4 + ((unsigned)(x[3] - x[2]) + 2) * 8);
-    }
+    if (fn == CDA_TOC)
+        return cd_toc(dev);
     st = blk_cmd(dev, DRV_CDAUDIO, (unsigned char)fn, a, b, fn == CDA_STATUS ? 16 : 0);
     if (st != DRV_OK && fn == CDA_STOP)
         st = blk_cmd(dev, DRV_CDAUDIO, CDA_PAUSE, 0, 0, 0);

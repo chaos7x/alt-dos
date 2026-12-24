@@ -6,7 +6,7 @@
  * das Laufwerk, ohne Platten-Cache (der kennt nur 512er-Sektoren). Beim
  * Windows-SETUP von CD (Lesen in 32-KB-Stuecken, je 16 Befehle) waren das
  * in 86Box ~120 KB/s, unter MS-DOS mit MSCDEX ein Vielfaches. Jetzt liest
- * cd_ra bis zu 16 Bloecke (32 KB, unter 4 MB RAM 8 = 16 KB; angelegt
+ * cd_ra bis zu 16 Bloecke (32 KB, unter 4 MB RAM 10 = 20 KB; angelegt
  * beim ersten gelesenen Block) mit einem Befehl in einen eigenen Puffer
  * (unter 16 MB, ohne 64-KB-Grenze - Busmaster/ISA-DMA) und bedient die
  * folgenden Bloecke daraus. Nur fuer Treiber, die beim INIT Bit 80h in
@@ -19,6 +19,7 @@
 #include "kern.h"
 #include "mem.h"
 #include "ifs.h"
+#include "../include/drv.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
 #include "bcache.h"
@@ -32,17 +33,33 @@ extern unsigned char blk_nm[NBLK];
 
 /* CD-Bloecke (2048 Byte) gehen am Platten-Cache vorbei. Dateidaten (n > 1)
    kommen bis zu 16 Bloecke = 32 KB je Befehl in einen eigenen Puffer (unter
-   4 MB RAM 8); einzelne Bloecke (Verzeichnisse, Deskriptoren) in CD_M
+   4 MB RAM 10); einzelne Bloecke (Verzeichnisse, Deskriptoren) in CD_M
    gemerkte - sonst liest jedes Oeffnen und Suchen sie neu von der CD.
    Beides gilt hoechstens 2 s nach dem Lesen und nicht ueber einen Fehler
    hinweg; ein Medienwechsel dauert laenger. Nur fuer Treiber mit
    DRV_CNT_CDRUN. Die Puffer entstehen beim ersten Zugriff auf eine CD. */
 #define CD_N    16
+#define CD_NS   10                      /* unter 4 MB RAM: 8 Audiorahmen   */
 #define CD_M    8
 #define CD_T    200                     /* 2 s in Takten                  */
 static unsigned cd_sel, cd_msel, cd_fail, cd_busy, cd_n, cd_max, cd_hand;
 static unsigned long cd_lin, cd_mlin, cd_lba, cd_t, cd_mlba[CD_M], cd_mt[CD_M];
 static int cd_dev = -1;
+static unsigned char cd_raw;            /* Puffer haelt Audiorahmen       */
+static unsigned char cd_left;           /* ... noch nicht alle abgeholt    */
+static int cd_own;                      /* wer sie gelesen hat (Task)     */
+extern int current;                     /* kernel.c                       */
+unsigned __far kf_ufs_block(unsigned long id, unsigned t);  /* kernel.c   */
+
+/* anderes Laufwerk (oder Fehler): Gemerktes gilt nicht mehr */
+static void cd_other(int dev)
+{
+    unsigned k;
+    for (k = 0; k < CD_M; k++)
+        cd_mlba[k] = 0xFFFFFFFFUL;
+    cd_n = 0;
+    cd_dev = dev;
+}
 
 int __far cd_ra(int dev, unsigned long lba, unsigned n)
 {
@@ -54,20 +71,16 @@ int __far cd_ra(int dev, unsigned long lba, unsigned n)
         r = kf_dev_read(dev, lba, 1, 0, 0);
         if (r || cd_msel || cd_busy)
             return r;
-        cd_max = mem_ram_kb() < 4096 ? CD_N / 2 : CD_N;
+        cd_max = mem_ram_kb() < 4096 ? CD_NS : CD_N;
         if (!cd_sel)
             cd_sel = kseg_dma(cd_max * 2048U, &cd_lin);
         if (!cd_sel || !(cd_msel = kseg_dma(CD_M * 2048U, &cd_mlin)))
             cd_fail = 1;
         return 0;                       /* der Block steht im DMABUF      */
     }
-    if (dev != cd_dev) {
-        for (k = 0; k < CD_M; k++)
-            cd_mlba[k] = 0xFFFFFFFFUL;
-        cd_n = 0;
-        cd_dev = dev;
-    }
-    if (lba >= cd_lba && lba < cd_lba + cd_n && get_ticks() - cd_t < CD_T) {
+    if (dev != cd_dev)
+        cd_other(dev);
+    if (!cd_raw && lba >= cd_lba && lba < cd_lba + cd_n && get_ticks() - cd_t < CD_T) {
         far_copy(DMABUF, 0, cd_sel, (unsigned)(lba - cd_lba) << 11, 2048);
         return 0;
     }
@@ -110,8 +123,93 @@ int __far cd_ra(int dev, unsigned long lba, unsigned n)
     }
     cd_lba = lba;
     cd_n = n;
+    cd_raw = 0;
     cd_t = get_ticks();
     far_copy(DMABUF, 0, cd_sel, 0, 2048);
+    return 0;
+}
+
+/* ---- Audio-CD fuer ISO9660.IFS (DH_CDDA, 6.7) ---------------------------
+   Ein Rahmen (2352 Byte) passt nicht in den DMABUF: gelesen wird in den
+   Puffer von cd_ra (8 Rahmen), das Modul holt sich je einen
+   halben. 8 Rahmen sind ein Vielfaches von 128 Byte - so bleibt
+   NCR5380.SYS im Blockbetrieb. -> 0 ok, 1 Fehler, 2 geht hier nicht */
+extern unsigned long dr_phys;           /* kernel.c                       */
+extern unsigned dr_sel;
+int __far cd_toc(int dev);              /* audio.c, KTEXT5                */
+int __far blk_cmd(int dev, unsigned char cmd, unsigned char fn, unsigned long a,
+                  unsigned long b, unsigned len);           /* kernel.c   */
+
+unsigned __far cd_dda(unsigned bx, unsigned hi, unsigned lo)
+{
+    unsigned long lba = ((unsigned long)hi << 16) | lo;
+    unsigned n = ((bx >> 8) & 63) + 1;
+    int dev = bx & 0xFF, st;
+    unsigned w = 1000;
+
+    if (dev >= nblk || blk[dev].drv < 0 || blk[dev].bsize != 2048)
+        return 2;
+    if (bx & CDDA_TOC) {
+        st = cd_toc(dev);
+        return st == DRV_OK ? 0 : st == DRV_ERR_CMD ? 2 : 1;
+    }
+    /* Fuellt ihn gerade ein anderer, oder hat ein anderer Task Rahmen eines
+       anderen Laufwerks noch nicht abgeholt (hoechstens 0,2 s - sonst laesen zwei
+       Kopien fuer jeden halben Rahmen neu; beim selben Laufwerk hielte der
+       Wartende die Laufwerkssperre, die der andere braucht)? Schlafen und
+       dabei die Kernelsperre abgeben, sonst kaeme der andere nie dran. */
+    for (;;) {
+        irq_off();
+        if (!cd_busy && (!cd_left || dev == cd_dev || cd_own == current ||
+            get_ticks() - cd_t >= 20))
+            break;
+        if (!--w) {                     /* 10 s: aufgeben                 */
+            enable_ints();
+            return 1;
+        }
+        kf_ufs_block(SLEEP_EVENT, 1);   /* kehrt mit STI zurueck          */
+    }
+    enable_ints();
+    if (!cd_sel) {
+        cd_busy = 1;
+        cd_max = mem_ram_kb() < 4096 ? CD_NS : CD_N;
+        cd_sel = kseg_dma(cd_max * 2048U, &cd_lin);
+        cd_busy = 0;
+        if (!cd_sel)
+            return 1;
+    }
+    if (dev != cd_dev)
+        cd_other(dev);
+    if (!cd_raw || lba < cd_lba || lba >= cd_lba + cd_n || get_ticks() - cd_t >= CD_T) {
+        if (n > 8)
+            n = 8;
+        cd_busy = 1;
+        cd_n = 0;
+        cd_left = 0;
+        for (;;) {
+            dr_phys = cd_lin;
+            dr_sel = cd_sel;
+            st = blk_cmd(dev, DRV_CDAUDIO, CDA_READ, lba, n, n * CDA_FRAME);
+            if (st == DRV_OK || n == 1)
+                break;
+            n = 1;                      /* Fehler: diesen Rahmen einzeln  */
+        }
+        cd_busy = 0;
+        if (st != DRV_OK) {
+            cd_dev = -1;
+            return st == DRV_ERR_CMD ? 2 : 1;
+        }
+        cd_raw = 1;
+        cd_lba = lba;
+        cd_n = n;
+        cd_t = get_ticks();
+        cd_left = 1;
+        cd_own = current;
+    }
+    if (bx & CDDA_HALF && lba == cd_lba + cd_n - 1)
+        cd_left = 0;                    /* alles abgeholt                 */
+    far_copy(DMABUF, 0, cd_sel, (unsigned)(lba - cd_lba) * CDA_FRAME +
+             (bx & CDDA_HALF ? CDA_FRAME / 2 : 0), CDA_FRAME / 2);
     return 0;
 }
 

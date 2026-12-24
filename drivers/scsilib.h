@@ -301,7 +301,7 @@ static void sl_cdaudio(struct drv_req __far *r)
 {
     unsigned u = r->unit, n, cl, k;
     r->status = DRV_ERR_CMD;
-    if (u >= nunits || bsz[u] != 2048 || !(cl = cda_cdb(cdb, r)) || (n = cda_n) > 2048)
+    if (u >= nunits || bsz[u] != 2048 || !(cl = cda_cdb(cdb, r)) || (n = cda_n) > CDA_MAX)
         return;
     r->status = DRV_ERR_IO;
     for (k = 0; k < 2; k++) {

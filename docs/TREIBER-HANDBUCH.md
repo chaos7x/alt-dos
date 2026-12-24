@@ -3,7 +3,7 @@
 
 Für alle, die einen Gerätetreiber, ein Dateisystem, ein Druckmodul oder
 ein Modul für die DOS-Box schreiben. Beschrieben ist die Schnittstelle
-von AT-DOS 6.7 (Treiberschnittstelle 1.1); wo etwas jünger ist als 6.5,
+von AT-DOS 6.7 (Treiberschnittstelle 1.2); wo etwas jünger ist als 6.5,
 steht die Version dabei. Alles hier Genannte ist fest: eine Nummer oder
 ein Feld ändert nie seine Bedeutung, Neues kommt nur hinten dazu.
 
@@ -630,6 +630,21 @@ Nummern 3, 34 und 40 · nur Dateisysteme · Auftrag; `DH_BLKWRITE` und
   den Puffer selbst neu beschrieben hat; ohne diesen Aufruf hält
   `DH_BLKREAD` desselben Blocks den Puffer für aktuell.
 
+### DH_CDDA
+
+Nummer 50 · ab 6.7 · nur Dateisysteme · Auftrag
+
+- `devhlp(DH_CDDA, 0, geraet | CDDA_TOC, 0)`: Spurverzeichnis der CD
+  (READ TOC, Format 0, Blocknummern) in den DMA-Puffer. Ergebnis 0,
+  1 = Fehler oder keine CD, 2 = das Laufwerk kann es nicht.
+- `devhlp(DH_CDDA, rahmen_hoch, geraet | voraus << 8, rahmen_tief)`: die
+  ersten 1176 Byte eines Audiorahmens in den DMA-Puffer, mit `CDDA_HALF`
+  die zweiten. Ein Rahmen hat `CDA_FRAME` (2352) Byte: 1/75 Sekunde,
+  16 Bit, stereo. `voraus` (bis 63) sind die Rahmen, die das Modul gleich
+  danach lesen wird; der Kernel holt so viele, wie er unterbringt.
+
+Datenspuren liest der Aufruf nicht, dafür ist `DH_BLKREAD` da.
+
 ### DH_CPTAB, DH_UNINOTE, DH_TZ
 
 Nummern 21, 20 und 39 · nur Dateisysteme · Auftrag; `DH_TZ` ab 6.6
@@ -729,7 +744,11 @@ kann.
 
 **`DRV_CDAUDIO` (12):** `count` ist `CDA_*`, die Parameter stehen in `lba`
 und `blocks[]`. `cda_cdb()` aus `cdaudio.h` macht daraus den fertigen
-SCSI- oder ATAPI-Befehl.
+SCSI- oder ATAPI-Befehl, 6, 10 oder 12 Byte lang. Ab 6.7 kommt dazu
+`CDA_READ` (80h, nur vom Kernel): Audiorahmen zu je 2352 Byte roh lesen,
+bis 8 am Stück. Die Antwort (`cda_n` Byte) kann deshalb größer sein als
+2048 Byte und geht in einen eigenen Puffer: immer `buf_phys` bzw.
+`buf_sel:buf_off` aus dem Auftrag nehmen und nur gegen `CDA_MAX` prüfen.
 
 Zwei Treiber für denselben Controller stören sich: vor der Suche
 `claim()` rufen.

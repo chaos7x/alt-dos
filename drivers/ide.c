@@ -1238,7 +1238,7 @@ static void cd_audio(struct drv_req __far *r)
     unsigned n, k, i;
     int s = 0;
     r->status = DRV_ERR_CMD;
-    if (!u->atapi || !cda_cdb(cdc, r) || (n = cda_n) > 2048)
+    if (!u->atapi || !cda_cdb(cdc, r) || (n = cda_n) > CDA_MAX)
         return;
     for (k = 0; k < 2; k++) {
         for (i = 0; i < 12; i++)

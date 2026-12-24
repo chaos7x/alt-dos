@@ -18,7 +18,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 |---|---|---|
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
-| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE` | erledigt (17.12.2026) |
+| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
 | 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
@@ -250,6 +250,59 @@ nicht, weil Paketgeräte nach dem Reset Status 00h melden (DRDY aus,
 ATA-4); jetzt zählt die Signatur 14h/EBh (`docs/TREIBER.md`). Geprüft in
 86Box `n386` mit `ide_isa` und der Test-CD als primärer Master: CDPLAY
 listet und spielt (Ton im Mitschnitt), MMTEST CD 0 Fehler.
+
+### Audio-CD als WAV-Dateien (6.7, 24.12.2026)
+
+Wunsch des Nutzers: eine Musik-CD zeigt ihre Titel als `Spur01.WAV`,
+`Spur02.WAV` … im Stamm des CD-Laufwerks (wie cdfs unter Linux), und
+sie lassen sich wie jede Datei kopieren, abspielen und öffnen.
+
+- **Wann**: die CD beginnt mit einer Audiospur und hat kein ISO 9660.
+  Die Nummer ist die der Spur; Datenspuren (CD-Extra) fehlen in der
+  Liste, die Lücke zur Datensitzung (11.400 Rahmen) ist abgezogen. CDs,
+  die mit einer Datenspur beginnen (Spiele mit Musik), zeigen weiter nur
+  ihre Dateien – sonst kopierte `XCOPY D:\` die Musik mit.
+- **Inhalt**: 44 Byte WAV-Kopf (PCM, 44,1 kHz, 16 Bit, stereo), dahinter
+  der Ton, wie ihn das Laufwerk liefert. Bezeichnung `AUDIO-CD`, Datum
+  01.01.1980 (die CD nennt keins), 10 MB je Minute.
+- **Weg**: `ISO9660.IFS` (`cdda_*`) macht aus Spurverzeichnis und
+  Dateistelle die Rahmennummer und ruft `DH_CDDA`. Der Kernel
+  (`cd_dda` in `kernel/cdra.c`) liest 8 Rahmen je
+  Befehl in den Puffer, den Daten-CDs auch benutzen (unter 4 MB RAM
+  dafür 20 statt 16 KB). Der Treiber bekommt `DRV_CDAUDIO` mit `CDA_READ` und schickt
+  READ CD (BEh); alle CD-Treiber können es (`drivers/cdaudio.h`,
+  `drivers/scsilib.h`).
+- **Größe des Datenträgers**: `DosQFSInfo` und MSCDEX melden bei einer
+  Audio-CD jetzt den Auslauf aus der TOC (`dem_cd_size`) statt 0; der
+  Datei-Manager öffnet das Laufwerk damit wie jedes andere.
+- **Grenzen**: Laufwerke aus der Zeit vor MMC (alte SCSI-Laufwerke mit
+  herstellereigenen Befehlen) kennen READ CD nicht: die Titel stehen im
+  Verzeichnis, das Lesen meldet einen Fehler. Versatz zwischen zwei
+  Befehlen (Jitter alter Laufwerke) wird nicht ausgeglichen. Liest ein
+  Programm Titel, während der CD-Spieler spielt, hält die Wiedergabe an.
+
+- **Zwei Kopien gleichzeitig**: wer auf den Puffer wartet, schläft über
+  `kf_ufs_block` und gibt dabei die Kernelsperre ab (mit `proc_block`
+  standen beide Kopien für immer). Von zwei Laufwerken holt jede Kopie
+  erst ihre 8 Rahmen ab, bevor die andere liest. Zwei Titel derselben CD
+  zugleich gehen auch, sind aber langsamer als nacheinander.
+- **Trantor T130B** (`NCR5380.SYS`): 8 Rahmen gehen im Blockbetrieb, nur
+  der Rest am Spurende (unter 128 Byte) byteweise. 86Box braucht
+  byteweise je Byte so lange wie sonst für den ganzen Befehl; schafft
+  das Laufwerk READ CD in 5 s nicht, meldet der Treiber es und lehnt den
+  Befehl bis zum Neustart ab, statt minutenlang zu hängen.
+
+Geprüft (24.12.2026) mit einer Test-CD aus drei Audiospuren, jede Kopie
+Byte für Byte gegen das CD-Abbild verglichen: 86Box 386DX/40 mit 4 MB an
+AHA-154xC, Trantor T130B, AHA-1520A und IDE (ATAPI), auch mit krummen
+Spurlängen (4,2 MB in rund 10 s, CD 8x); P3B-F mit CD am AHA-2944UW und
+gleichzeitig einer zweiten am NCR 53C810 bzw. AM53C974. Am 386DX/40
+außerdem: zwei Titel derselben CD gleichzeitig, CD-Wechsel im laufenden
+System (Audio, Daten, Audio), CD mit Datenspur am Ende bzw. am Anfang,
+Kopieren aus der DOS-Box, CDPLAY danach, Datei-Manager, PLAY. Daten-CDs
+unverändert (QEMU, 86Box). `AHCI.SYS` und `VIOSCSI.SYS` benutzen
+denselben Befehl, sind damit aber nicht geprüft: sie laufen nur in QEMU,
+und QEMU kennt keine Audio-CDs.
 
 ## Stufe 4: Video (AVI), Schritt 1 (18.12.2026)
 
