@@ -710,7 +710,9 @@ rechts. Die Taste selbst muss das Programm bei `WM_KEYDOWN` behandeln.
 
 - `r = GuiTrackPopupMenu(m, fl, x, y, h)`: zeigt ein Aufklappmenü an der
   Bildschirmstelle `x`, `y`, etwa bei `WM_RBUTTONDOWN`. Die Wahl kommt
-  danach als `WM_COMMAND` an `h`. `fl` wird nicht ausgewertet, 0 angeben.
+  danach als `WM_COMMAND` an `h`. `fl` ist 0 oder eine Summe aus 2
+  (Loslassen der rechten Taste wählt auch), 4 (`x` ist die Mitte) und
+  8 (`x` ist der rechte Rand).
 
 ## Dialoge
 

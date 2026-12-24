@@ -2087,7 +2087,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 }
 
 /* ---- Eingabe (Hauptschleife) ---------------------------------------- */
-static BYTE mbtn;
+BYTE mbtn;                              /* gedrueckte Tasten (auch menu.c) */
 static BYTE mpress;                     /* gedrueckt seit GetAsyncKeyState */
 static HWND drag;                       /* Verschieben am Titel          */
 static short dgx, dgy;

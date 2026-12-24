@@ -946,10 +946,6 @@ void menu_track(HWND h, short bar, int bykey)
     }
 }
 
-/* Klappmenue frei auf dem Bildschirm (Systemmenue, TrackPopupMenu):
-   -> Kennung, 0 = abgebrochen, FFFFh = Klick in box (Systemfeld).
-   mouse: Maustaste ist beim Oeffnen gedrueckt (Loslassen ueber einem
-   Eintrag waehlt ihn) */
 /* fuer andere Verfolger (Klappliste der COMBOBOX): gleicher Weg */
 int track_on(HWND h)
 {
@@ -963,12 +959,24 @@ int track_on(HWND h)
 int track_busy(void) { return mt_on; }
 void track_off(void) { mt_on = 0; mt_cur = -1; }
 
+/* Klappmenue frei auf dem Bildschirm (Systemmenue, TrackPopupMenu):
+   -> Kennung, 0 = abgebrochen, FFFFh = Klick in box (Systemfeld).
+   mouse: 0 = per Taste (erster Eintrag markiert), 1 = Maustaste ist beim
+   Oeffnen gedrueckt (Loslassen ueber einem Eintrag waehlt ihn), sonst
+   MP_TRACK | TPM_* (TrackPopupMenu): nichts markiert, Tasten nach ihrem
+   Stand jetzt - der Office-Manager ruft schon bei WM_LBUTTONDOWN, die
+   noch gedrueckte Taste galt als Klick daneben und schloss das Menue
+   sofort wieder */
+#define MP_TRACK        0x4000
+#define TPM_RIGHTBUTTON 0x0002
+#define TPM_CENTERALIGN 0x0004
+#define TPM_RIGHTALIGN  0x0008
 WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mouse)
 {
     static MSG msg;
     struct menu FAR *m = mptr(hm);
     WORD cmd = 0;
-    BYTE lbtn = mouse ? 1 : 0;
+    BYTE lbtn = (mouse & MP_TRACK) ? mbtn : mouse ? 1 : 0;
     if (!m || !m->n || mt_on || !wptr(h))
         return 0;
     pop_close();
@@ -988,12 +996,16 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
             short mx = LOWORD(msg.lParam), my = HIWORD(msg.lParam);
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
             lbtn = btn;
+            if (mouse & TPM_RIGHTBUTTON)        /* auch rechts waehlt    */
+                up |= up >> 1;
             if (lv_mouse(h, mx, my, up, &cmd)) {
                 if (cmd)
                     break;
                 continue;
             }
             if (dn && box && mx >= box->left && mx < box->right && my >= box->top && my < box->bottom) {
+                if (mouse & MP_TRACK)           /* Klick dort schliesst  */
+                    continue;                   /* nicht                 */
                 cmd = 0xFFFF;
                 break;
             }
@@ -1023,8 +1035,13 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
 BOOL API TrackPopupMenu(HMENU hm, WORD fl, short x, short y, short r, HWND h, const RECT FAR *rc)
 {
     WORD c;
-    (void)fl; (void)r; (void)rc;
-    c = menu_popup(h, hm, x, y, 0, 0);
+    short cx, cy;
+    (void)r;
+    if (fl & (TPM_CENTERALIGN | TPM_RIGHTALIGN)) {
+        pop_size(hm, &cx, &cy);
+        x -= (fl & TPM_RIGHTALIGN) ? cx : cx / 2;
+    }
+    c = menu_popup(h, hm, x, y, rc, MP_TRACK | (fl & TPM_RIGHTBUTTON));
     if (c && c != 0xFFFF) {
         kmsg_sync();
         post_msg(h, WM_COMMAND, c, 0);
