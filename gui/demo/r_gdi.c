@@ -1246,6 +1246,60 @@ static void formen(void)
         }
 }
 
+/* Boegen (24.12.2026): 0 Arc, 1 Chord, 2 Pie mit 0 duennem Stift,
+   1 PS_SOLID 2, 2 PS_SOLID 3, 3 PS_SOLID 5, 4 PS_INSIDEFRAME 3, 5 ohne
+   Stift (schwarzer Pinsel), 6 duenn mit R2_NOT (schwarzer Pinsel); je
+   Groesse und Zielpunkte ab der Mitte. L: Linie mit rundem Stift 6.
+   Zeilen wie EllRing */
+static void bogen(void)
+{
+    static const signed char sz[4][6] = {
+        { 40, 30, 80, -30, -40, -70 }, { 33, 36, 0, 40, 20, -9 },
+        { 21, 17, -30, 5, 50, 45 }, { 38, 24, -7, -6, 3, -50 }
+    };
+    static const char st[7][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 5 }, { 6, 3 }, { 5, 1 }, { 0, 1 } };
+    int f, i, k, w, h, l, t, mx, my;
+    HPEN p, op;
+    HBRUSH ob;
+    char q[4 * H + 2];
+    lg_group("GDI.Bogen");
+    for (f = 0; f < 4; f++)
+        for (k = 0; k < 7; k++)
+            for (i = 0; i < 4; i++) {
+                if ((f == 0 && k == 5) || (f == 3 && k))
+                    continue;
+                w = sz[i][0]; h = sz[i][1];
+                l = 5; t = 5;
+                mx = l + (w - 1) / 2; my = t + (h - 1) / 2;
+                p = CreatePen(f == 3 ? PS_SOLID : st[k][0], f == 3 ? 6 : st[k][1], RGB(0, 0, 0));
+                op = SelectObject(dm, p);
+                ob = SelectObject(dm, GetStockObject(k >= 5 ? BLACK_BRUSH : WHITE_BRUSH));
+                PatBlt(dm, 0, 0, W, H, WHITENESS);
+                if (k == 6)
+                    SetROP2(dm, R2_NOT);
+                if (f == 0)
+                    Arc(dm, l, t, l + w, t + h, mx + sz[i][2], my + sz[i][3], mx + sz[i][4], my + sz[i][5]);
+                else if (f == 1)
+                    Chord(dm, l, t, l + w, t + h, mx + sz[i][2], my + sz[i][3], mx + sz[i][4], my + sz[i][5]);
+                else if (f == 2)
+                    Pie(dm, l, t, l + w, t + h, mx + sz[i][2], my + sz[i][3], mx + sz[i][4], my + sz[i][5]);
+                else {
+                    MoveTo(dm, l + (i & 1 ? w : 0), t);
+                    LineTo(dm, l + (i & 1 ? 0 : w), t + h / (i + 1));
+                }
+                SetROP2(dm, R2_COPYPEN);
+                SelectObject(dm, ob);
+                SelectObject(dm, op);
+                DeleteObject(p);
+                ringrows(q);
+                if (f == 3)
+                    wsprintf(v, "L.%d", i);
+                else
+                    wsprintf(v, "%d.%d.%d", f, k, i);
+                lg_raw(v, q);
+            }
+}
+
 /* Linienstile: Punkte entlang der Linie ('#' gezeichnet, '.' nicht),
    Weg nach derselben Regel wie GDI.Linie (von oben nach unten gezogen,
    Gleichstand ohne Schritt); Faelle: Start, Richtung, Steigung, Folge */
@@ -1671,6 +1725,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     ellrechts();
     ellring();
     formen();
+    bogen();
     rop3map();
     rop3grau();
     bmbits();
