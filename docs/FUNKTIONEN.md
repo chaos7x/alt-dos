@@ -440,7 +440,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   die über DevHlp mit dem Kernel sprechen. Dabei: `AHA154X.SYS` (Adaptec
   AHA-1540/1542, SCSI, Busmaster mit Mailboxen; läuft auch mit dem
   kompatiblen BusLogic BT-545C) und `IDE.SYS` (bis zu
-  vier IDE-Platten an primärem und sekundärem Kanal, PIO, LBA oder CHS für
+  acht IDE-Geräte: primärer und sekundärer Kanal, seit 6.7 auch der dritte
+  und vierte am ISA-Bus und PCI-Karten, unten; PIO, LBA oder CHS für
   Platten ohne LBA; ATAPI-CD-ROMs als Einheit; dazu MFM/RLL-Platten am
   WD1003 und ESDI am WD1007, Geometrie aus der Tabelle des BIOS) – beide lesen und schreiben,
   CD-ROMs (2048-Byte-Blöcke) nur lesen
@@ -643,6 +644,15 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Trennerlaubnis, Wiederauswahl per Interrupt): eine CD, die gerade sucht,
   hält die Platte am selben Adaptec nicht mehr auf – jedes Gerät hat
   seine eigene Sperre im Kernel. `/NODISC` schaltet das ab
+  Seit 6.7 auch Ultra2 (AIC-7890/7896: AHA-2940U2W, 2930U2, 3950U2) und
+  mehrere Karten bzw. Kanäle: je Karte oder Kanal eine Zeile
+  `BASEDEV=AIC7XXX.SYS`, jede nimmt den nächsten freien
+- `AM53C974.SYS` (6.7): AMD 53C974, Tekram DC-390 (PCI) – Platten,
+  Wechselplatten, CD, CD-Audio, DMA und PCI-Interrupt; `/NOIRQ`, `/ID:n`.
+  SETUP schaltet ihn frei, wenn die Karte da ist
+- `AIC6360.SYS` (6.7): Adaptec AIC-6360 am ISA-Bus – AHA-1510/1520/1522,
+  AVA-1502/1505, Iomega ZIP Zoom, auf 340h oder 140h – ohne DMA, mit
+  Interrupt; `/P:`, `/I:9-12`, `/ID:n`, `/NOIRQ`. 286-tauglicher Code
 - `AHCI.SYS`: SATA-Platten und -CD/DVD am AHCI-Controller (Intel ab
   ICH6, QEMU `-M q35` bzw. `-device ahci`, Proxmox/VirtualBox/VMware mit
   SATA) – LBA48, Wechselplatten, EJECT, DMA über den Controller, PCI-
@@ -2696,6 +2706,19 @@ Anzeige beim Start) und schläft, bis die Karte die Eingangs-Mailbox
 beschrieben hat; ebenfalls mit Rückfall und `/NOIRQ`. Beide Treiber melden
 gescheiterte Versuche mit Status (IDE) bzw. Host-/Zielstatus (SCSI) in
 Sitzung 1.
+
+`IDE.SYS` findet seit 6.7 außer den beiden festen Kanälen auch PCI-
+Controller im nativen Modus (CMD 646/648/649, Promise Ultra33 bis
+Ultra133 TX2; Ports und IRQ aus der PCI-Konfiguration, IRQ geteilt) und
+den dritten und vierten Kanal am ISA-Bus (1E8h/3EEh IRQ 11, 168h/36Eh
+IRQ 10; andere IRQs mit `/I3:n` und `/I4:n`), zusammen höchstens acht
+Geräte. `/NOEXT` beschränkt ihn auf die ersten beiden Kanäle.
+Busmaster-DMA benutzt er dort, wo das BIOS der Karte einen Modus
+eingestellt hat (CMD 648/649, Promise TX2); an den TX2-Karten stellt
+`/DMA` ihn selbst ein. CMD 646 und ältere Promise-Karten laufen mit PIO.
+Der CMD 640 (PCI) verliert Daten, wenn er vorausliest oder beide Kanäle
+gleichzeitig arbeiten: der Treiber schaltet das Vorauslesen ab und lässt
+die Kanäle nacheinander arbeiten.
 
 `IDE.SYS` und ältere Controller: Der WD1003 (MFM/RLL) hat die Register der
 IDE-Platten, kennt aber kein IDENTIFY und bricht es ab. Dann nimmt der

@@ -18,13 +18,21 @@ REM Adaptec AHA-154x/BusLogic (ISA SCSI)          /NOIRQ = polling mode
 @treiber IDE.SYS
 REM IDE/ATAPI, MFM/RLL/ESDI. /DMA sets up bus master DMA itself (PIIX4:
 REM UDMA 2), /NODMA turns DMA off, /NOIRQ = polling mode
+REM Also PCI cards (CMD 64x, Promise) and 3rd/4th channel (IRQ by /I3:11
+REM /I4:10), /NOEXT = only the first two
 @treiber NCR5380.SYS
 REM Trantor T130B (NCR 53C400). /P:350|340|250|240 port, /PIO without block
+@treiber AIC6360.SYS
+REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).
+REM /P:340|140 port, /I:9-12 IRQ, /ID:n own ID, /NOIRQ = polling mode
 @treiber NCR8XX.SYS
 REM PCI SCSI NCR/LSI 53C8xx. /NOIRQ = polling mode, /ID:n own ID
 @treiber AIC7XXX.SYS
-REM Adaptec AHA-2940/2940U(W)/2944UW (PCI). /ID:n own ID, /NOWIDE,
-REM /NOIRQ, /NODISC (devices do not disconnect from the bus)
+REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n own ID, /NOWIDE,
+REM /NOIRQ, /NODISC (no disconnect). Second channel/card: repeat the line
+@treiber AM53C974.SYS
+REM AMD 53C974 (Tekram DC-390, PCI SCSI), enabled by SETUP.
+REM /NOIRQ = polling mode, /ID:n own ID
 @treiber AHCI.SYS
 REM SATA disks and CDs on an AHCI controller (VMs, ICH6+). /NOIRQ
 @treiber VIOBLK.SYS

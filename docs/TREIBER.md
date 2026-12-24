@@ -238,6 +238,53 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   löst START kein HACC aus, MBIF kommt nach HACC erst nach IRST.
   Diskette schläft ebenfalls (proc_block), `MOUSE.SYS` erledigt. `has_opt()` und `hex()` in drvlib.h.
 
+- Weitere SCSI- und IDE-Controller für 6.7 (Entscheidung des Nutzers,
+  24.12.2026: „zuerst AIC-6360, AIC-789x und AMD 53C974, dazu weitere
+  IDE-Controller“; Karten nur für den XT entfallen). Register aus den
+  Datenblättern, Verhalten in 86Box nachgelesen, kein fremder Code. Alles
+  in 86Box geprüft (P3B-F, wo nichts anderes steht): erkennen, XCOPY von
+  \DOS auf die Platte und dort noch einmal, CHKDSK, danach `fsck.fat` und
+  Vergleich der Inhalte gegen das Abbild, CD lesen.
+  - `drivers/scsilib.h`: gemeinsame obere Schicht der neuen SCSI-Treiber
+    (Suche, READ/WRITE(10) bis 16 Blöcke, Sense, Wechselplatten, CD-Audio,
+    EJECT, FLUSH). Der Treiber liefert nur `run(id, cdblen, len, tmo)`.
+  - `AM53C974.SYS` (`drivers/am53c974.c`, PCI 1022:2020): Auswahl mit ATN
+    und Befehl aus dem FIFO, Daten per DMA des Chips, Überzähliges
+    verworfen, IRQ geteilt. Auch in QEMU (`-device am53c974`, `dc390`) mit
+    `/NOIRQ`, DEVLOAD /U und Neuladen; Start von der Platte am DC-390 über
+    dessen BIOS; SETUP von CD auf eine Platte am 53C974 und Start davon
+    (QEMU).
+  - `AIC6360.SYS` (`drivers/aic6360.c`): Erkennung erst nur lesend, dann
+    Ports belegen, dann Probe über den STACK-Zeiger. PIO über den FIFO mit
+    Interrupt je Phase. Dazu 386DX/40 mit 4 MB und AHA-1520A, Start von
+    der Platte am Karten-BIOS.
+  - `AIC7XXX.SYS`: Ultra2 (PCI 9005h: 0010, 0011, 001F, 0050, 0051, 005F).
+    Unterschiede: SCSIID bei 0Fh (05h ist SCSIOFFSET), Daten über die
+    Vorstufe (HADDR, HCNT, SG_CACHE_PRE = LAST_SEG, dann DFCNTRL
+    PRELOADEN; STCNT lädt der Chip), SBLKCTL Bit 3/2 = Art der Treiber
+    statt Kanal B, SXFRCTL0 DFON. Übertragen wird weiter asynchron.
+    `find_card` nimmt die erste Karte, deren Ports frei sind – zweite Zeile
+    für den zweiten Kanal der 3950U2. Geprüft: 2940U2W, 3950U2 (beide
+    Kanäle, IRQ 10 und 11), 2940U wie vorher.
+  - `IDE.SYS`: Kanaltabelle `chan[]` (höchstens 8) statt fester Ports; 0/1
+    primär/sekundär, dann `pci_chans` (nativer Modus: BAR 0/2 Befehl, BAR
+    1/3 + 2 Steuerung, BAR 4 Busmaster), dann `isa_chan` für 1E8h und 168h
+    (erst nur lesen: Status = zweiter Status und Laufwerk ruht). Sperr-
+    gruppe je Kanal, beim CMD 640 eine für beide. Die Interruptroutine
+    bedient alle Kanäle des IRQ; CMD 646–649 halten ihn außerdem in
+    MRDMODE (Busmaster + 1) fest. Geprüft mit gleichzeitigem Kopieren von
+    Platte und CD: `ide_ter` + `ide_qua`, CMD 646, 648, 649, Promise
+    Ultra133 TX2 mit `/DMA` (UDMA), Start der Setup-CD am Promise; CMD
+    640B auf dem ASUS PCI/I-P5SP4 (Platten ohne LBA). QEMU: PIIX3 wie
+    vorher, Weg ohne IDENTIFY (WD1003) mit 00h statt ECh. PCI-Karten im Ruhezustand (APM) sind nicht geprüft.
+  - Nicht gemacht: BT-958D (MultiMaster) und QLogic; Wide/synchron an den
+    neuen Chips.
+  - Dabei gefunden (P5SP4 mit 8 MB, Award 4.51G): INT 15h E820h und E801h
+    nennen immer 14 MB ab 1 MB. Der Kernel vergab Speicher, den es nicht
+    gibt, und schrieb ihn als FFh in die FAT. `start.asm` („mem_cap“):
+    meldet die Karte über 16 MB nichts, endet der RAM spätestens dort, wo
+    AH=88h es sagt.
+
 - `NCR5380.SYS` (drivers/ncr5380.c), erste Stufe, in 86Box vom Nutzer
   bestätigt (auf Anhieb): T130B an 350h, zwei IBM-Platten (63/504 MB) und
   CD erkannt, Start von der Trantor-Platte (C:). Das Trantor-BIOS hängt
@@ -298,7 +345,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorladen beim Plattenstart dafür vergrößert: preload.c nimmt bei
   >= 600 KB konventionell 8000:0000 (60 KB, 16 Dateien) statt 0060:0000
   (30 KB, 8); kmain gibt der Speicherverwaltung erst nach CONFIG.SYS den
-  Bereich ab 80000h (`mem_init(..., 512, ...)`, dann `mem_free`).
+  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
   Seit AHCI.SYS (17.11.2026) reichten 60 KB nicht mehr (ISO9660.IFS
   „nicht gefunden“, 66,8 KB vorgeladen): Stellen in `pre[]` sind jetzt
   Paragraphen (`off`, `pre_used`, `pre_max`), Bereich bei >= 600 KB

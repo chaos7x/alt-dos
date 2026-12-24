@@ -142,7 +142,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 - Version: nur aus der Datei `VERSION` (siehe oben), nie fest schreiben.
 - Diskettenbootsektor liest so viele Sektoren, wie `ATDOS.SYS` groß ist
   (Dateigröße aus dem Verzeichniseintrag; vorher fest 160 = 80 KB) –
-  `ATDOS.SYS` wird nicht mehr aufgefüllt, Grenze in build.sh 448 KB
+  `ATDOS.SYS` wird nicht mehr aufgefüllt, Grenze in build.sh 432 KB
   (Laden ab 10000h, darüber Real-Mode-Reste/EBDA).
 - **Präemptiv seit Phase 2 Schritt 1** (nur aus Ring 3, siehe unten), **FAPI einziger Weg zur
   Hardware**, **IFS** wie bisher.
@@ -816,6 +816,14 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   QEMUGA fragt VIOBAL jede Sekunde); VirtIO 1.0 ohne Legacy erledigt
   (11.12.2026, dazu geteilte IRQs `IRQ_SHARE`, NKSEG 40, WIN_MMIO 32,
   `docs/TREIBER.md`).
+  Für 6.7 (Entscheidung des Nutzers, 24.12.2026): `AIC6360.SYS`
+  (AHA-1520A/AVA-1505), `AM53C974.SYS` (DC-390), AIC-789x in
+  `AIC7XXX.SYS` (2940U2W, 3950U2; je Kanal/Karte eine Zeile), `IDE.SYS`
+  mit drittem/viertem Kanal und PCI-Karten (CMD 640/646/648/649, Promise)
+  – 86Box, `docs/TREIBER.md` „Weitere SCSI- und IDE-Controller“. Neue
+  SCSI-Treiber auf `drivers/scsilib.h` aufsetzen (nur `run()` schreiben).
+  Der Vorladebereich beginnt seitdem bei 7C000h (`PRE_HI`), `ATDOS.SYS`
+  höchstens 432 KB. BT-958D und QLogic nicht beauftragt.
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
   geprüft: AHA-154x weiter ohne Trennen, kein e1000): NCR synchron/
   Wide, AHA154X mit mehreren CCBs, E1000 außerhalb von QEMU.

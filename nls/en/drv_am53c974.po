@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/am53c974.c, Englisch (docs/MEHRSPRACHIG.md); die uebrigen Texte
+# (scsilib.h) stehen schon in drv_ncr8xx.po
+
+msgid "  AM53C974.SYS: kein AMD 53C974 gefunden\n"
+msgstr "  AM53C974.SYS: no AMD 53C974 found\n"
+
+msgid "  AM53C974.SYS: BAR 0 ist kein I/O-Bereich\n"
+msgstr "  AM53C974.SYS: BAR 0 is not an I/O range\n"
+
+msgid "  AM53C974.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  AM53C974.SYS: ports already used by another driver\n"

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/aic6360.c, Englisch (docs/MEHRSPRACHIG.md); die uebrigen Texte
+# (scsilib.h) stehen schon in drv_ncr8xx.po
+
+msgid "  Adaptec AIC-6360 an Port "
+msgstr "  Adaptec AIC-6360 at port "
