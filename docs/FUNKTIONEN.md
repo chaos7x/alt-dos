@@ -2170,6 +2170,16 @@ noch da ist (eigener Klang des Nutzers). PROGRAMM.INI und DATEIEN.INI
 behalten ihre Namen. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
 über die Setup-CD, `fsck.fat` sauber.
 
+Aktualisieren von 6.6 (Gesamttest der 6.7, 24.12.2026): eine aktive Zeile
+`IFS=EXT2.IFS` (Name des Moduls bis 6.6) bleibt aktiv – vorher erkannte
+SETUP sie nicht als `EXT.IFS` und schrieb das Modul nur als REM, ext-
+Laufwerke fehlten danach. Die alten Dateien `EXT2.IFS` und `UEXT2.EXE`
+löscht SETUP wie die umbenannten Programme. Schaltet es `VNETBIOS.SYS`
+ein und gibt es keine Zeile `RUN=NETBIOS.EXE` (auch nicht als REM), kommt
+sie hinter den Treiberteil. Geprüft in QEMU: 6.6.2 von CD eingerichtet,
+eigene Zeilen in CONFIG.SYS, WIN.INI und SYSTEM.INI, dann über die
+Setup-CD aktualisiert.
+
 ## SDK und DDK
 
 `build.sh` baut `build/atdos-sdk-6.7.zip` (6.7, seit 23.12.2026): Header,

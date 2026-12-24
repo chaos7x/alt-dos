@@ -1202,6 +1202,8 @@ static int cfg_drv(const char *p, char *nm)
         nm[j] = p[j];
     nm[j] = 0;
     scopy(nm, base_name(nm), 16);
+    if (same(nm, "EXT2.IFS"))           /* alter Name (bis 6.6), nimmt  */
+        scopy(nm, "EXT.IFS", 16);       /* auch der Kernel als EXT.IFS  */
     return 1;
 }
 
@@ -1211,6 +1213,8 @@ static int wr(unsigned h, const char *b, unsigned n)
 }
 
 static unsigned n_marks;                /* ersetzte Treiberteile        */
+static unsigned nb_line;                /* 1 = RUN=NETBIOS.EXE fehlt, 2 =
+                                           VNETBIOS.SYS steht aktiv da  */
 static unsigned n_src;                  /* Laenge der Quelle in buf     */
 /* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
 #define M_REST  "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
@@ -1250,6 +1254,8 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
         }
         x = hw_find(nm);
         on = x ? drv_on(x) : (pre(tb + ls, "REM ") ? 1 : 2);
+        if (nb_line && on == 2 && same(nm, "VNETBIOS.SYS"))
+            nb_line = 2;
         if (!on)
             continue;
         r |= wr(h, tb + ps, pe - ps);
@@ -1291,6 +1297,31 @@ static int in_txt(const char *b, unsigned s, unsigned e, unsigned tn, int rem)
     return 0;
 }
 
+/* Dienst zu VNETBIOS.SYS (seit 6.7): schaltet das Aktualisieren einer
+   aelteren CONFIG.SYS das Box-Modul ein und hat die Datei keine Zeile
+   RUN=NETBIOS.EXE (auch nicht als REM), kommt die RUN=-Zeile gleich hinter den
+   Treiberteil mit dem Modul - sonst haette die Box NetBIOS ohne Netz */
+static int emit_nb(unsigned h)
+{
+    if (nb_line != 2)
+        return 0;
+    nb_line = 0;
+    return wr(h, "RUN=NETBIOS.EXE\r\n", 17);
+}
+
+/* Zeile p = ("REM "?) RUN=...NETBIOS.EXE? */
+static int has_nb(const char *p)
+{
+    if (pre(p, "REM "))
+        p += 4;
+    if (!pre(p, "RUN="))
+        return 0;
+    for (; *p && *p != '\r' && *p != '\n'; p++)
+        if (pre(p, "NETBIOS.EXE"))
+            return 1;
+    return 0;
+}
+
 /* alle Treiberteile (Marken aus CONFIG.TXT, in deren Reihenfolge) */
 static int emit_all(unsigned h, unsigned tn)
 {
@@ -1308,6 +1339,7 @@ static int emit_all(unsigned h, unsigned tn)
         r |= wr(h, M_REST, sizeof(M_REST) - 1);
         r |= emit_sec(h, sec, tn);
         r |= wr(h, "REM @ENDE@\r\n", 12);
+        r |= emit_nb(h);
     }
     return r;
 }
@@ -1396,7 +1428,11 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         hw[i].uoff = 0xFFFF;
     }
     mig = tn != 0;                      /* ohne Marken: umstellen       */
+    buf[n] = 0;
+    nb_line = user;
     for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
+        if (has_nb((char *)buf + s0))
+            nb_line = 0;
         if (pre((char *)buf + s0, "REM @TREIBER "))
             mig = 0;
         if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
@@ -1451,6 +1487,12 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
                 n_marks++;
                 r |= wr(h, (char *)buf + s0, i - s0);
                 r |= emit_sec(h, sec, tn);
+                if (nb_line == 2) {     /* erst hinter REM @ENDE@       */
+                    i = line_end((char *)buf, e, n);
+                    r |= wr(h, (char *)buf + e, i - e);
+                    r |= emit_nb(h);
+                    continue;
+                }
                 i = e;
                 continue;
             }
@@ -1707,6 +1749,9 @@ static const struct { const char *from, *to; unsigned long crc; } old_nam[] = {
     { "DEMO\\HALLOW.EXE", "DEMO\\HELLOW.EXE", 0 },
     { "DEMO\\HALLO.COM", "DEMO\\HELLO.COM", 0xF7957D86UL },
     { "DEMO\\KLANG.WAV", "DEMO\\SOUND.WAV", 0x337F355AUL },
+    /* seit 17.12.2026 (6.7) EXT; IFS=EXT2.IFS nimmt der Kernel als EXT.IFS */
+    { "DOS\\SYSTEM\\EXT2.IFS", "DOS\\SYSTEM\\EXT.IFS", 0 },
+    { "DOS\\SYSTEM\\UEXT2.EXE", "DOS\\SYSTEM\\UEXT.EXE", 0 },
     { 0, 0, 0 }
 };
 
