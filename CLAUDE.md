@@ -1421,6 +1421,9 @@ Zweigen gleich, reiner 286-Code. Doku GUI-WIN16.md und GUI-REFERENZ.md.
 (189) Symbol von Access in der 16-Farben-Fassung statt weiß hinterlegt
 (main f33734a3, 24.12.2026): `grp_best` in gui/icon.c, unverändert
 übernehmbar (286-Code); 5.6 nur auf Wort des Nutzers.
+(190) erledigt 24.12.2026 (main f2067eb, 5.7, nicht 5.6): ExcludeClipRect
+fasst Reste mit `rnorm` zusammen (Treppe im Startbild des Multimedia
+Viewers von Office 4.3c), Messfall `GDI.Rgn.Winkel.*` in R_GDI.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
