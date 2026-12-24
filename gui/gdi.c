@@ -6422,7 +6422,13 @@ short API ExcludeClipRect(HDC h, short l, short t, short r, short b)
     if (!d) return 0;
     q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
     clip_sub(&d->c, &q);
-    return d->c.n ? (d->c.n > 1 ? 3 : 2) : 1;
+    /* Reste zusammenfassen: der Multimedia Viewer malt seinen Verlauf mit
+       64 wachsenden Rechtecken von oben links und schliesst jedes aus.
+       Uebrig bleibt jedes Mal ein Winkel, der sonst je Aufruf um ein
+       Rechteck wuchs - ab NCLIP fielen Stuecke weg (Treppe rechts oben) */
+    if (d->c.n > 2)
+        rnorm(&d->c);
+    return rkind(&d->c);
 }
 short API IntersectClipRect(HDC h, short l, short t, short r, short b)
 {

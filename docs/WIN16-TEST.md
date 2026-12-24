@@ -107,14 +107,14 @@ Begründung in `tests/win16/abweich.txt`.
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 172 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 176 | 1 | 0 |
-| R_GDI | Zeichnen pixelgenau | 2.845 | 8 | 20 |
+| R_GDI | Zeichnen pixelgenau | 2.847 | 8 | 20 |
 | R_TXT | Text und Schriften | 242 | 0 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 127 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.448 | 6 | 0 |
-| **Summe** | | **6.477** | **59** | **20** |
+| **Summe** | | **6.479** | **59** | **20** |
 
 Die 20 ungeklärten sind alle Bildpunkte von Ellipsen mit breitem Stift
 (Ringe, `GDI.EllRing.*`, und zwei Punkte in `Stift.Null.Inside`,

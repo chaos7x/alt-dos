@@ -5583,3 +5583,18 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `/tmp/claude-0/ct` (xrun.sh mit `m:x,y` Maus, `c`/`cc` Klick/Doppelklick;
   F11 = Vollspur an/aus). Wine-20020228 (X11-Lizenz) liegt als Vorlage unter
   /tmp/claude-0/wine02/src; Herkunft je Übernahme im Code vermerkt.
+
+## Multimedia Viewer: Treppe im Startbild (24.12.2026, 6.7)
+
+Vom Nutzer gemeldet (Online-Dokumentation von Office 4.3c, `MVIEWER2.EXE`):
+Oben rechts blieb ein treppenförmiges Stück des Hintergrunds stehen, unter
+Windows 3.11 ist das Fenster ganz gefüllt. Der Viewer malt den Verlauf mit
+64 von oben links wachsenden Rechtecken und nimmt jedes danach mit
+ExcludeClipRect heraus. Übrig bleibt immer nur ein Winkel, `clip_sub`
+zerlegte ihn aber bei jedem Aufruf in ein Rechteck mehr; ab `NCLIP` (48)
+fielen Stücke weg. ExcludeClipRect fasst die Reste jetzt mit `rnorm`
+zusammen wie CombineRgn. Messfall `GDI.Rgn.Winkel.*` in R_GDI (Soll aus
+Windows 3.11: 0 weiße Punkte, vorher 1.161), geprüft in QEMU mit 640×480
+und 1024×768. Die Meldung „Konnte die Viewer-Datei nicht finden“ kommt auch
+unter Windows, wenn die Office-CD fehlt; mit CD öffnet sich die
+Dokumentation.
