@@ -6016,8 +6016,9 @@ static unsigned bc_victim(void)
 
 /* Sektor aus DMABUF+off in den Cache legen (oder dort erneuern) -> Block.
    stream Bit 0: vorausgelesen (ohne ref-Bit), Bit 1: von der Platte - beide
-   ueberschreiben nie verzoegert Geschriebenes (Phase 6: waehrend ein Task
-   liest, darf ein anderer schreiben) */
+   ueberschreiben nie, was schon im Cache steht (Phase 6: waehrend ein Task
+   liest, darf ein anderer schreiben; auch schon Zurueckgeschriebenes ist
+   neuer als das vorher Gelesene, 24.12.2026) */
 static unsigned bc_put(int dev, unsigned long lba, unsigned off, int stream)
 {
     unsigned long blba = lba & ~3UL;
@@ -6048,7 +6049,7 @@ static unsigned bc_put(int dev, unsigned long lba, unsigned off, int stream)
         break;
     }
     e = BCE(i);
-    if ((stream & 3) && (e->dirty & (1 << s)))
+    if ((stream & 3) && ((e->dirty | e->valid) & (1 << s)))
         return i;                       /* Cache ist neuer als die Platte */
     if (!(stream & 1))
         e->ref |= 1;
@@ -6349,6 +6350,14 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
         n = 1;
     if (b->blocks - lba < n)
         n = (unsigned)(b->blocks - lba);
+    /* nur bis zum ersten Sektor, der schon im Cache steht: ist er geaendert,
+       hat die Platte noch den alten Inhalt, und das Ablegen (bc_put) kann
+       ihn gerade zurueckschreiben und verdraengen - dann kam das Alte in den
+       Cache (24.12.2026, UGROW: drei Sektoren Nullen) */
+    for (k = 1; k < n; k++)
+        if ((i = bc_lookup(dev, (lba + k) & ~3UL)) != BC_END &&
+            (BCE(i)->valid & (1 << ((unsigned)(lba + k) & 3))))
+            n = k;
     if (n > DMABUF_SIZE / 512) {
         if (hd_ra(dev, lba, n))         /* bis 16 am Stueck (cdra.c)     */
             goto put;
