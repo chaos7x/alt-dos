@@ -32,10 +32,12 @@ schreiben.
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
 `docs/releases/5.6.md`.
-**5.6.1 ist freigegeben** (Entscheidung des Nutzers, 24.12.2026): ein Push
-auf `5.6` baut per CI das Release `v5.6.1` (`--latest=false`, neueste ist
-die 6.6-Linie), nur Korrekturen (`docs/VERSIONEN.md`,
-`docs/releases/5.6.1.md`).
+**5.6.1 ist freigegeben** (Entscheidung des Nutzers, 24.12.2026): Release
+`v5.6.1` (nicht „latest“, neueste ist die 6.6-Linie), bleibt unverändert
+stehen, Text in `docs/releases/5.6.1.md`.
+**5.6.2 in Prüfung** (Entscheidung des Nutzers, 24.12.2026): ein Push auf
+`5.6` baut seitdem nur `test-5.6.2` (Vorabversion); Freigabe als `v5.6.2`
+nur auf Wort des Nutzers (`docs/VERSIONEN.md`, `docs/releases/5.6.2.md`).
 **`5.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
 dorthin nur Fehlerbehebungen, einzeln per `cherry-pick -x` von `5.x`
 (bei Bedarf 5.6.2) – nicht per Nachziehen auf den Stand von `5.x`. Alles

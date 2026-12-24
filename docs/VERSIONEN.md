@@ -4,6 +4,23 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.6.2 zur Prüfung (Entscheidung des Nutzers, 24.12.2026: „Ja, 5.6.2
+vorbereiten“): Zweig `5.6` = 5.6.1 plus zwei Korrekturen von `5.x`:
+cc41f8c0 (`PROC_KILL` galt im Kernel als Abfrage; `KILL`, TASKMAN und der
+Task-Manager meldeten Erfolg, das Programm lief weiter) und 52b39f54
+(Auswahllisten in Excel und Menüs gehen per Maus wieder zu). Ein Push
+dorthin baut per CI nur noch die Testfassung `test-5.6.2` (Vorabversion);
+`v5.6` und `v5.6.1` bleiben stehen. Text: `docs/releases/5.6.2.md`.
+Dazu zwei Funde beim Prüfen: endet ein Programm der Oberfläche hart
+(Task-Manager, `KILL`, Absturz), wird jetzt das nächste Fenster aktiv
+(`user_task_end`; vorher ging jede Taste ins Leere, bis man ein Fenster
+anklickte), und der Task-Manager gibt nach einer Rückfrage den Fokus an
+seine Liste zurück. Geprüft: 86Box `mr286` (286/25, 4 MB, ET4000/W32i)
+TASKMAN und Task-Manager beenden die Uhr, danach Tasten im Programm-
+Manager; QEMU `KILL SLEEP`, Excel 5 (Schriftart, Größe, Zoom, Menütitel
+neben v5.6.1), Testreihe RUNALL gegen v5.6.1: nur R_MSG anders, dort 5
+statt 12 ungeklärte Abweichungen von Windows 3.1.
+
 AT-DOS 5.6.1 freigegeben (Entscheidung des Nutzers, 24.12.2026: „dann hauen
 wir die 5.6.1 und 6.6.1 raus“; vorbereitet seit 23.12.2026): Zweig `5.6` = 5.6 plus Korrekturen von `5.x` (24d8e9e3
 SEG_REALLOC auf 64 KB und Code nie gelaufener Programme, 581928e2
@@ -11,8 +28,7 @@ Programme bei vollem Speicher, 30cc66b6 „Anzeige“ löschte den Bildschirm,
 a424c7ea Programm-Manager verschwand still) und von `main` (3407eacf
 leere Hilfe im Office-Ratgeber, a476f1d5 Mauszeiger als CURSORICONINFO,
 bb7e7e4b SetWindowPos versteckt ohne zu deaktivieren), dazu Platz für
-„5.6.1“ in Bootsektor und Titelzeile. Ein Push dorthin baut per CI das
-Release `v5.6.1` (`--latest=false`, löscht `test-5.6.1`); das Release
+„5.6.1“ in Bootsektor und Titelzeile. Release `v5.6.1`, das Release
 `v5.6` bleibt unverändert stehen. Text: `docs/releases/5.6.1.md`. Jeder Fehler mit v5.6 in QEMU
 nachgestellt (4 MB: 8 KB fremder Speicher überschrieben, #TS-Panik beim
 Programmstart, NOTEPAD ohne Fenster, Programm-Manager weg nach Abfrage
