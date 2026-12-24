@@ -135,6 +135,7 @@ struct wtask {
     BYTE  sent;                 /* 1 steht an, 3 in Arbeit, 2 erledigt */
     WORD  s_hwnd, s_msg, s_wp, s_from;
     DWORD s_lp, s_res;
+    BYTE s_rep;                 /* gezaehlt: ReplyMessage hat geantwortet */
     BYTE  wait_reply;
     char  name[9];
     BYTE  show0;                /* WinExec-Anzeige + 1 fuers erste Hauptfenster (FX) */

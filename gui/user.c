@@ -1562,6 +1562,8 @@ void user_sent_wait(int t)
 static void process_sent(int t)
 {
     struct wnd FAR *w;
+    long r;
+    BYTE rep = wt[t].s_rep;
     if (ole_xpend[t])                   /* OLE: Methodenaufrufe anderer Tasks */
         ole_xserve(t);
     if (wt[t].sent != 1)
@@ -1572,7 +1574,10 @@ static void process_sent(int t)
        (WM_QUERYENDSESSION von PROGMAN, #SS in GUI.EXE) */
     wt[t].sent = 3;
     w = wptr(wt[t].s_hwnd);
-    wt[t].s_res = w ? call_proc(w, w->proc, wt[t].s_hwnd, wt[t].s_msg, wt[t].s_wp, wt[t].s_lp) : 0;
+    r = w ? call_proc(w, w->proc, wt[t].s_hwnd, wt[t].s_msg, wt[t].s_wp, wt[t].s_lp) : 0;
+    if (rep != wt[t].s_rep)             /* ReplyMessage hat schon geantwortet */
+        return;
+    wt[t].s_res = r;
     wt[t].sent = 2;
 }
 
@@ -1683,6 +1688,8 @@ static struct wnd FAR *paint_win(int t)
 }
 
 static int cur_wants(int t);
+extern WORD __far hk_jr;
+BOOL hook_jr_due(int t);
 int user_task_has_work(int t)
 {
     struct wtask *k = &wt[t];
@@ -1693,7 +1700,7 @@ int user_task_has_work(int t)
     if (k->wait_reply)
         return k->sent == 1 || ole_xpend[t];
     return k->qh != k->qt || k->quit || k->sent == 1 || ole_xpend[t] || paint_win(t) || timer_due_peek(t) ||
-           mm_has_work(t) || cur_wants(t);
+           mm_has_work(t) || cur_wants(t) || (hk_jr && hook_jr_due(t));
 }
 
 DWORD API GetTickCount(void);
@@ -1936,6 +1943,8 @@ static int click_notify(MSG FAR *m)
     return r == 2 || r == 4;                    /* MA_(NO)ACTIVATEANDEAT */
 }
 
+extern WORD __far hk_jr;                /* u16x.c: Journal-Haken */
+BOOL hook_journal(void);
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
@@ -2020,6 +2029,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
             return m->message != WM_QUIT;
         }
     no_q:
+        if (hk_jr && hook_journal())            /* Lernprogramm speist ein */
+            continue;
         if (k->quit) {
             m->hwnd = 0; m->message = WM_QUIT; m->wParam = k->quitcode; m->lParam = 0;
             if (remove)
@@ -6249,7 +6260,6 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
 /* ---- fuer Write & Co. ---- */
 BOOL API FlashWindow(HWND h, BOOL inv) { (void)h; (void)inv; return 0; }
 WORD API GetCaretBlinkTime(void) { return 530; }
-BOOL API InSendMessage(void) { return 0; }
 /* Ein Fenster, das selbst oder ueber einen Elternteil unsichtbar ist, hat
    wie unter Windows keinen ungueltigen Bereich (er gilt nur im sichtbaren
    Teil; Vergleich mit Wine bei PowerPoint 4: dort NULLREGION). */

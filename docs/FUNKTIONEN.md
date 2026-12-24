@@ -759,6 +759,8 @@ der 286-Linie (freigegeben: `5.0` bis `5.4`, `5.5` zur Prüfung).
   KEYBOARD/DISPLAY/MOUSE-Abfragen, MMSYSTEM-Rest (Joystick, AUX,
   PlaySound, DriverCallback, mmTask), Registry-Aufrufe von Windows 95
   (RegQueryValueEx & Co.), MapSL/MapLS, __0040H mit laufendem Takt
+- Win16: Lernprogramme von Microsoft (CBT), etwa die Kurzübersicht von Excel 5: Haken
+  systemweit, WH_JOURNALPLAYBACK, InSendMessage/ReplyMessage (`docs/GUI-WIN16.md`)
 - Win16: Access 2.0 (Setup, NWIND.MDB öffnen, Tabellen, Formulare) – Haken WH_CBT/
   WH_CALLWNDPROC (MFC 2.x), WM_SETREDRAW, GlobalAlloc in 32-Byte-Schritten;
   Aufklapplisten in Formularen (WM_NCHITTEST/HTTRANSPARENT, Mausfang für schon
