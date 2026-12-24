@@ -353,10 +353,12 @@ static unsigned lc_dir, lc_n, lc_clus;
 static unsigned long de_lba;            /* Sektor des letzten dir_entry()  */
 
 static void ea_forget(int d);
+static void dn_change(void);
 static signed char rd_drive;
 static void dir_cache_reset(void)
 {
     int d;
+    dn_change();
     rd_drive = -1;
     lc_drive = -1;
     for (d = 0; d < NDRIVE; d++)        /* EA-Datei/Namen neu lesen       */
@@ -573,8 +575,15 @@ static unsigned char uni437(unsigned u)
 #define UNI_WB    (UNI_CAP + 512U)
 #define UNI_MEM   (UNI_OFF + (NTASK + 1) * UNI_TS)
 #define UNI_HALF  16384U
-#define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF)
+#define DN_OFF    (UNI_MEM + 2 * UNI_HALF)        /* Namenscache, siehe dn_look */
+#define DN_N      64
+#define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF + DN_N * sizeof(struct dnc))
+struct dnc {                    /* gemerkte Suche: 8.3-Name in dc        */
+    unsigned char n[11], drv;   /* Laufwerk + 1, 0 = frei                */
+    unsigned dc, idx, gen;      /* idx FFFFh = gibt es nicht             */
+};
 extern int current;                     /* kernel.c: laufender Task      */
+static unsigned ea_csel, ea_cused;
 static unsigned fat_ksel(void);
 static unsigned uni_fill[2];
 static unsigned char uni_cur;
@@ -873,16 +882,87 @@ static int tun_take(int d, unsigned dc, const char *n83, char *ln)
 
 /* Pfadteil suchen: 8.3-Name oder langer Name; n11 = 0, wenn der Teil
    kein 8.3-Name ist */
+/* Gemerkte Suchen. Office oeffnet beim Start 340 Dateien und fragt 1.100
+   Verzeichniseintraege; jedes Mal lief der ganze Pfad neu, Verzeichnis fuer
+   Verzeichnis Eintrag fuer Eintrag. Gemerkt wird nur, was ueber den
+   8.3-Namen gefunden wurde (oder fehlt). Ein Treffer prueft sich selbst: der
+   Name muss am gemerkten Platz stehen. "Gibt es nicht" gilt nur, solange
+   nichts in ein Verzeichnis geschrieben wurde (dn_gen, wr) */
+static unsigned dn_gen = 1;
+static void dn_change(void)
+{
+    unsigned i;
+    if (++dn_gen == 0) {
+        dn_gen = 1;
+        if (ea_csel)
+            for (i = 0; i < DN_N; i++)
+                ((struct dnc __far *)ufp(DN_OFF))[i].drv = 0;
+    }
+}
+/* Platz fuer Laufwerk, Verzeichnis, Name; der Aufrufer vergleicht */
+static struct dnc __far *dn_slot(int d, unsigned dc, const char *n)
+{
+    unsigned h = dc + d, i;
+    if (!fat_ksel())
+        return 0;
+    for (i = 0; i < 11; i++)
+        h = (h << 1 | h >> 15) + (unsigned char)n[i];
+    return (struct dnc __far *)ufp(DN_OFF) + ((h ^ h >> 6) & (DN_N - 1));
+}
+static int eq11(const unsigned char __far *e, const char *n)
+{
+    unsigned k;
+    for (k = 0; k < 11; k++)
+        if (e[k] != (unsigned char)n[k])
+            return 0;
+    return 1;
+}
+static void dn_put(struct dnc __far *h, int d, unsigned dc, const char *n, unsigned idx)
+{
+    unsigned k;
+    if (!h)
+        return;
+    for (k = 0; k < 11; k++)
+        h->n[k] = (unsigned char)n[k];
+    h->drv = (unsigned char)(d + 1);
+    h->dc = dc;
+    h->idx = idx;
+    h->gen = dn_gen;
+}
+static void found_set(struct found *f, unsigned dc, unsigned i,
+                      const unsigned char __far *e)
+{
+    f->dc = dc;
+    f->idx = i;
+    f->first = *(const unsigned __far *)(e + 26);
+    f->attr  = e[11];
+    f->size  = *(const unsigned long __far *)(e + 28);
+}
+
 static int lookup_name(int d, unsigned dc, const char *s, unsigned len,
                        const char *n11, struct found *f)
 {
     unsigned char __far *e;
+    struct dnc __far *h = 0;
     unsigned i, k;
+    unsigned char a, ea;
     int ok;
 
     lfn_have = 0;
+    if (n11 && s[len - 1] != '.' && (h = dn_slot(d, dc, n11)) != 0 &&
+        h->drv == d + 1 && h->dc == dc && eq11(h->n, n11)) {
+        i = h->idx;
+        if (i == 0xFFFF) {
+            if (h->gen == dn_gen)
+                return -1;
+        } else if ((e = dir_entry(d, dc, i)) != 0 && eq11(e, n11) && kind(e) == 1) {
+            found_set(f, dc, i, e);
+            return 0;
+        }
+    }
     if (!vol[d].vfat)
         ea_load(d, dc);                 /* lange Namen dieses Verzeichnisses */
+    ea = !vol[d].vfat && ea_cused;
     for (i = 0; ; i++) {
         /* im selben Sektor einfach weiter: seit dem letzten dir_entry
            liest hier niemand etwas anderes */
@@ -891,8 +971,16 @@ static int lookup_name(int d, unsigned dc, const char *s, unsigned len,
         else if ((e = dir_entry(d, dc, i)) == 0)
             break;
         if (e[0] == 0)
-            return -1;
-        if (lfn_feed(e))
+            break;
+        a = e[11];
+        if (a != 0x0F) {                /* ohne langen Namen schnell weiter */
+            if (e[0] == 0xE5 || (a & 0x08)) {
+                lfn_have = 0;
+                continue;
+            }
+            if (!lfn_have && !ea && (!n11 || e[0] != (unsigned char)n11[0]))
+                continue;
+        } else if (lfn_feed(e))
             continue;
         if (kind(e) != 1) {
             lfn_have = 0;
@@ -901,54 +989,41 @@ static int lookup_name(int d, unsigned dc, const char *s, unsigned len,
         ok = lfn_valid(e) && lfn_eq(s, len);
         if (ok)
             uni_take_lfn();
-        if (!ok && !vol[d].vfat && ea_find(e, ea_tmp)) {   /* EA-Name    */
+        if (!ok && ea && ea_find(e, ea_tmp)) {  /* EA-Name               */
             for (k = 0; k < len && ea_tmp[k] && upc(ea_tmp[k]) == s[k]; k++)
                 ;
             ok = k == len && !ea_tmp[k];
             if (ok)
                 uni_take_ea(ea_tmp);
         }
-        if (!ok && n11) {
-            for (k = 0; k < 11 && e[k] == (unsigned char)n11[k]; k++)
-                ;
-            ok = k == 11;
+        if (!ok && n11 && eq11(e, n11)) {
+            ok = 1;
+            dn_put(h, d, dc, n11, i);
         }
         if (ok) {
-            f->dc = dc;
-            f->idx = i;
-            f->first = e[26] | ((unsigned)e[27] << 8);
-            f->attr  = e[11];
-            f->size  = (e[28] | ((unsigned)e[29] << 8)) |
-                       ((unsigned long)(e[30] | ((unsigned)e[31] << 8)) << 16);
+            found_set(f, dc, i, e);
             return 0;
         }
     }
+    if (e)                              /* Ende erreicht, kein Lesefehler */
+        dn_put(h, d, dc, n11, 0xFFFF);
     return -1;
 }
 
 static int lookup(int d, unsigned dc, const char *n, struct found *f)
 {
     unsigned char __far *e;
-    unsigned i, k;
+    unsigned i;
 
     for (i = 0; ; i++) {
         if (i & 15)                     /* wie lookup_name               */
             e += 32;
         else if ((e = dir_entry(d, dc, i)) == 0)
             break;
-        switch (kind(e)) {
-        case 0: return -1;
-        case 2: continue;
-        }
-        for (k = 0; k < 11 && e[k] == (unsigned char)n[k]; k++)
-            ;
-        if (k == 11) {
-            f->dc = dc;
-            f->idx = i;
-            f->first = e[26] | ((unsigned)e[27] << 8);
-            f->attr  = e[11];
-            f->size  = (e[28] | ((unsigned)e[29] << 8)) |
-                       ((unsigned long)(e[30] | ((unsigned)e[31] << 8)) << 16);
+        if (e[0] == 0)
+            return -1;
+        if (e[0] == (unsigned char)n[0] && kind(e) == 1 && eq11(e, n)) {
+            found_set(f, dc, i, e);
             return 0;
         }
     }
@@ -1180,6 +1255,7 @@ static void stamp(unsigned char __far *e)
 static void wr(int d, unsigned long lba)
 {
     int rc = blk_write(vol[d].blk, lba);
+    dn_change();
     if (rc && !ferr)
         ferr = rc < -1 ? rc : IFS_ERR;  /* -2 WP, -3 voll (Loop) */
 }
@@ -1791,8 +1867,9 @@ static int __far fat_truncate(struct ifs_file __far *f, unsigned long size)
 #define EA_HDR   18
 static struct ifs_file ea_f;            /* EA DATA. SF von ea_drv         */
 static int ea_drv = -1;
+static signed char ea_no = -1;          /* auf ea_no gibt es keine (Stand ea_nog) */
+static unsigned ea_nog;
 static const char ea_n83[11] = { 'E', 'A', ' ', 'D', 'A', 'T', 'A', ' ', 'S', 'F', ' ' };
-static unsigned ea_csel, ea_cused;
 static unsigned ea_uoff;                /* ea_find: UCS-2 des Treffers, 0 = keins */
 
 /* ein Kernelsegment fuer fat.c: Namenspuffer (EA_CSIZE) + Sprungindex
@@ -1826,14 +1903,19 @@ static int ea_open(int d, int create)
     unsigned char save = nt_case;
     if (ea_drv == d)
         return 0;
+    if (!create && ea_no == d && ea_nog == dn_gen)
+        return -1;                      /* gerade erst gesucht           */
     ea_drv = -1;
     if (lookup(d, 0, ea_n83, &f) == 0) {
         ea_f.first = f.first;
         ea_f.size = f.size;
         ea_f.dir_idx = f.idx;
     } else {
-        if (!create)
+        if (!create) {
+            ea_no = (signed char)d;
+            ea_nog = dn_gen;
             return -1;
+        }
         nt_case = 0;
         idx = (unsigned)new_entry(d, 0, ea_n83, ATTR_HIDDEN | ATTR_SYSTEM, 0, &idx) ? 0xFFFF : idx;
         nt_case = save;

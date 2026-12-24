@@ -62,9 +62,13 @@ void __far mem_detail(struct fapi_meminfo __far *p)
     p->pgt_kb = 0;                              /* 286: kein Paging      */
     p->dll_kb = U2K(ne_pages());
     p->shr_kb = U2K(shr_pages());
-    for (u = 0, n = 0; u < 2560; u += 4)        /* unter 640 KB frei (KB) */
-        if (kf_mem_is_free(u, u + 4))
+    for (u = 0, n = 0; u < 2560 / 8; u++) {     /* unter 640 KB frei (KB) */
+        i = ((const unsigned char __far *)MK_FP(MEMMAP_SEL, 0))[u];
+        if (!(i & 0x0F))                        /* vier Einheiten = 1 KB */
             n++;
+        if (!(i & 0xF0))
+            n++;
+    }
     p->conv_kb = 640;
     p->conv_free_kb = n;
 }

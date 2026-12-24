@@ -1502,6 +1502,11 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        IP, CS, FLAGS - IRET setzt fort). Der
                                        Handler zieht den Mauszeiger nach
                                        (MOU_PEEK) und gibt ab            */
+#define SEG_TICKS           17      /* -> Selektor (nur lesen, 4 Byte) auf den
+                                       Systemtakt von FAPI_QTICKS (100 Hz,
+                                       32 Bit): die Uhr ohne Kernelaufruf
+                                       lesen; ein Eintrag je Aufruf, mit
+                                       DosFreeSeg frei (5.7)              */
 #define SEG_SEL40           13      /* CX = eigener Datenselektor als Ersatz
                                        fuer Selektor 0040h (6.6, wie der
                                        GDT-Eintrag 40h von Windows 3.x auf

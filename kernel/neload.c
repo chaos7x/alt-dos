@@ -1517,6 +1517,8 @@ unsigned long ne_ihnd[NTASK];           /* SEG_INTHND: CS << 16 | IP, 0 aus */
 unsigned long ne_nphnd[NTASK];          /* SEG_NPHND (Laden bei Bedarf)   */
 unsigned char ne_innp[NTASK];
 unsigned short ne_xcpt[NTASK][4];          /* SEG_XCPTHND: IP, CS, SP, SS  */
+extern volatile unsigned long ticks;      /* start.asm, irq0                  */
+unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit);  /* kernel.c */
 static unsigned long ne_phnd;           /* SEG_PTRHND: Mauszeiger der GUI  */
 signed char ne_pht = -1;
 volatile unsigned char mou_new;
@@ -1825,6 +1827,12 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         ne_sel40s[t] = a;
         return 0;
+    }
+    if (op == SEG_TICKS) {              /* Uhr der GUI ohne Aufruf        */
+        unsigned s = kf_seg_alias(t, KDATA_LIN + (unsigned)&ticks, 3);
+        if (s < FAPI_ERR_FIRST)
+            LDT(t, s >> 3)->access = 0xF0;      /* Ring 3, nur lesen      */
+        return s;
     }
     d = own_seg(t, a);
     if (!d)
