@@ -2599,6 +2599,11 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   Programm-Manager beim Anlegen einer Gruppe den Vordergrund, und der letzte
   Dialog des Office-Setups lag dahinter: Das Setup schien zu hängen. Geprüft
   in QEMU: Office 4.2c auf 5.x, Excel-Erststart und RUNALL auf 6.x.
+- Endet ein Programm hart (Task-Manager, `KILL`, Absturz), macht
+  `user_task_end` das nächste Fenster aktiv (24.12.2026). Vorher war keins
+  aktiv, und Tasten samt Alt+Tab gingen ins Leere, bis man eins anklickte.
+  Der Task-Manager gibt nach einer Rückfrage den Fokus an seine Liste
+  zurück. Geprüft in QEMU, auf 5.6.2 auch in 86Box (`mr286`).
 - GetModuleFileName für eingebaute Module (Griff 100h + n) liefert wie
   Windows die Datei im Systemverzeichnis (KRNL386.EXE, USER.EXE, GDI.EXE,
   sonst NAME.DLL) – vorher den Pfad der laufenden Task; Access las mit VER

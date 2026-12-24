@@ -1006,6 +1006,10 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (hlist)
             show_tab(tab);
         return 0;
+    case WM_SETFOCUS:                   /* nach einer Meldung: Tasten    */
+        if (hlist && tab != 2)          /* wieder an die Liste           */
+            GuiSetFocus(hlist);
+        return 0;
     case WM_TIMER:
         refresh(0);
         return 0;

@@ -1551,9 +1551,12 @@ void user_task_end(int t)
             cl[i].used = 0;
     menu_task_end(t);
     hook_task_end(t);                   /* u16x.c: Haken der Task        */
-    if (!wptr(active)) active = 0;
     if (!wptr(focus)) focus = 0;
     if (!wptr(capture)) capture = 0;
+    if (active && !wptr(active)) {      /* hart beendet (Task-Manager,    */
+        active = 0;                     /* KILL, Absturz): sonst nimmt    */
+        activate_next();                /* kein Fenster mehr Tasten an    */
+    }
 }
 
 /* ---- Nachrichten ------------------------------------------------------ */

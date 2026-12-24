@@ -55,7 +55,8 @@ ein Push auf `6.6` baut das Release `v6.6.2` (neueste) neu, `v6.6` und
 dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 6.6.3); alles Neue nur auf `main` für 6.7. Rückport nach 5.x weiter wie
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
-24.12.2026 auch 5.6.1 (`v5.6.1`, derselbe Zweig).
+24.12.2026 auch 5.6.1 (`v5.6.1`, derselbe Zweig); 5.6.2 ist in Prüfung
+(`test-5.6.2`).
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
