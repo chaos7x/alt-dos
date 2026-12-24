@@ -5,9 +5,10 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.6** (fertig, zum Herunterladen), für den 286 **5.6**.
-Was neu ist, steht in [docs/releases/6.6.md](docs/releases/6.6.md). Gearbeitet
-wird an **6.7**.
+Aktuelle Version: **6.6.1** (fertig, zum Herunterladen), für den 286 **5.6**.
+Was neu ist, steht in [docs/releases/6.6.md](docs/releases/6.6.md), die Korrekturen
+von 6.6.1 in [docs/releases/6.6.1.md](docs/releases/6.6.1.md). Gearbeitet wird
+an **6.7**.
 
 ## Die Idee dahinter
 
@@ -99,7 +100,7 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.6** ist die
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.6.1** ist die
 fertige Version, **v5.6** die für den 286,
 **latest** der neueste Zwischenstand (kann Fehler enthalten).
 
@@ -159,7 +160,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 5.x | 286 | eigene Linie für den 286, aktuell **5.6** mit der Oberfläche aus 6.6 |
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
-| **6.6** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
+| **6.6.1** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 7.0 | 386 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in
