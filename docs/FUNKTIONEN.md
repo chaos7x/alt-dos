@@ -284,7 +284,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   (6.7: Hintergrundbild, Muster, Bildschirmschoner mit `SCHONER.SCR`,
   Blinkrate), Maus (seit 6.7 Zeigergeschwindigkeit, Doppelklick, Tasten
   tauschen), Tastatur (Verzögerung, Wiederholrate), Datum/Uhrzeit,
-  Ländereinstellungen (WIN.INI `[intl]` und COUNTRY= in der CONFIG.SYS),
+  Ländereinstellungen (WIN.INI `[intl]` und COUNTRY= in der CONFIG.SYS;
+  Euro-Länder mit EUR, € mit AltGr+E),
   Anschlüsse (6.7: COM1–COM4, `[ports]`), Klang (Ereignissen Klänge zuordnen wie Windows 3.1, eigene
   Systemklänge, Lautstärke; `docs/MULTIMEDIA.md`), Schriftarten (Anzeigenamen wie
   Windows 3.1 aus der Schriftdatei bzw. WIN.INI `[fonts]`, TrueType in

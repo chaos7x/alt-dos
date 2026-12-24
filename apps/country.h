@@ -7,6 +7,8 @@
  * mit SET COUNTRY=... fuer sich aendern. Werte wie bei MS-DOS 5/6
  * (COUNTRY.SYS): Datumsfolge und -trenner, Zeittrenner, 12/24 Stunden,
  * Tausender- und Dezimaltrenner, Waehrung. Ohne Angabe 049 (Deutschland).
+ * Euro-Laender haben EUR statt des Zeichens (24.12.2026): das gibt es nur
+ * in Codepage 858 und fehlt den Schriften aus der Zeit von Windows 3.1.
  *
  * ctry_init()          einmal am Anfang
  * ctry_date(o, d)      FAT-Datum -> "TT.MM.JJJJ" o. ae. (10 Zeichen + 0)
@@ -30,29 +32,29 @@ static const struct ctry ctry_tab[] = {
     {   2, 2, '-', ':', ' ', ',', 0, 3, 863, "$"   },  /* Kanada (frz.) */
     {   3, 1, '/', ':', ',', '.', 1, 0, 850, "$"   },  /* Lateinamerika */
     {   7, 1, '.', ':', ' ', ',', 0, 3, 866, "\xE0." }, /* Russland (CP866 "р") */
-    {  30, 1, '/', ':', '.', ',', 0, 3, 737, "Dpx" },  /* Griechenland  */
-    {  31, 1, '-', ':', '.', ',', 0, 2, 850, "fl"  },  /* Niederlande   */
-    {  32, 1, '/', ':', '.', ',', 0, 3, 850, "BF"  },  /* Belgien       */
-    {  33, 1, '.', ':', ' ', ',', 0, 3, 850, "F"   },  /* Frankreich    */
-    {  34, 1, '/', ':', '.', ',', 0, 3, 850, "Pts" },  /* Spanien       */
+    {  30, 1, '/', ':', '.', ',', 0, 3, 737, "EUR" },  /* Griechenland  */
+    {  31, 1, '-', ':', '.', ',', 0, 2, 850, "EUR" },  /* Niederlande   */
+    {  32, 1, '/', ':', '.', ',', 0, 3, 850, "EUR" },  /* Belgien       */
+    {  33, 1, '.', ':', ' ', ',', 0, 3, 850, "EUR" },  /* Frankreich    */
+    {  34, 1, '/', ':', '.', ',', 0, 3, 850, "EUR" },  /* Spanien       */
     {  36, 2, '.', ':', ' ', ',', 0, 3, 852, "Ft"  },  /* Ungarn        */
-    {  39, 1, '/', '.', '.', ',', 0, 2, 850, "L."  },  /* Italien       */
+    {  39, 1, '/', '.', '.', ',', 0, 2, 850, "EUR" },  /* Italien       */
     {  41, 1, '.', '.', '\'', '.', 0, 2, 850, "Fr." }, /* Schweiz       */
     {  42, 1, '.', ':', ' ', ',', 0, 3, 852, "Kc"  },  /* Tschechien (alt) */
-    {  43, 1, '.', ':', '.', ',', 0, 2, 850, "\x94S" }, /* Oesterreich (oeS) */
+    {  43, 1, '.', ':', '.', ',', 0, 2, 850, "EUR" }, /* Oesterreich */
     {  44, 1, '/', ':', ',', '.', 0, 0, 850, "\x9C" }, /* Grossbritannien (Pfund) */
     {  45, 1, '-', '.', '.', ',', 0, 2, 865, "kr"  },  /* Daenemark     */
     {  46, 2, '-', '.', ' ', ',', 0, 3, 850, "kr"  },  /* Schweden      */
     {  47, 1, '.', ':', '.', ',', 0, 2, 865, "Kr"  },  /* Norwegen      */
     {  48, 2, '-', ':', ' ', ',', 0, 3, 852, "Z\x88" }, /* Polen (CP852 l-Strich) */
-    {  49, 1, '.', ':', '.', ',', 0, 3, 850, "DM"  },  /* Deutschland   */
+    {  49, 1, '.', ':', '.', ',', 0, 3, 850, "EUR" },  /* Deutschland   */
     {  55, 1, '/', ':', '.', ',', 0, 2, 850, "Cr$" },  /* Brasilien     */
     {  61, 1, '-', ':', ',', '.', 1, 0, 437, "$"   },  /* Australien    */
     {  90, 1, '/', ':', '.', ',', 0, 3, 857, "TL"  },  /* Tuerkei       */
-    { 351, 1, '-', ':', '.', ',', 0, 3, 860, "Esc." }, /* Portugal      */
-    { 358, 1, '.', '.', ' ', ',', 0, 3, 850, "mk"  },  /* Finnland      */
+    { 351, 1, '-', ':', '.', ',', 0, 3, 860, "EUR" }, /* Portugal      */
+    { 358, 1, '.', '.', ' ', ',', 0, 3, 850, "EUR" },  /* Finnland      */
     { 420, 1, '.', ':', ' ', ',', 0, 3, 852, "K\x9F" }, /* Tschechien (CP852 c-Haken) */
-    { 421, 1, '.', ':', ' ', ',', 0, 3, 852, "Sk"  },  /* Slowakei      */
+    { 421, 1, '.', ':', ' ', ',', 0, 3, 852, "EUR" },  /* Slowakei      */
 };
 #define CTRY_N (sizeof(ctry_tab) / sizeof(ctry_tab[0]))
 #define CTRY_DE 19                          /* Vorgabe: 049            */

@@ -1062,6 +1062,23 @@ Module zugleich, zweites Öffnen, 4 MB), mit einem absichtlich abstürzenden
 Modul und einem Win32-Modul, die beide draußen bleiben. ODBC aus Office 4.3c (4 und 16 MB): Symbol, Erklärung,
 Dialog „Datenquellen“, Unterdialoge.
 
+### Euro und vierstelliges Jahr (24.12.2026, Wunsch des Nutzers)
+
+- **EUR** ist die Vorgabe für Deutschland und die übrigen Euro-Länder der
+  Tabelle (`apps/country.h`, `[intl]` in gui/ini.c, OLE2NLS), nicht das
+  Zeichen €: CP850 kennt es nicht, und den Schriften aus der Zeit von
+  Windows 3.1 (auch denen von Office 4.3) fehlt es. Die Stellung des
+  Symbols bleibt je Land wie bisher.
+- **€** lässt sich mit AltGr+E eintragen (gilt in der ganzen Oberfläche,
+  Zeichen 80h wie Windows-1252); die eingebaute 8x16-Schrift hat dafür
+  ein Bild auf D5h. `AnsiToOem` macht daraus weiter „?“.
+- „Stellung“ zeigt das eingetragene Symbol statt fest „DM“.
+- „Jahrhundert“ ist in der Vorgabe und nach der Wahl eines Landes
+  angekreuzt. Eine vorhandene WIN.INI mit eigenen Einträgen bleibt, wie
+  sie ist.
+
+Geprüft in QEMU (4 und 16 MB).
+
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
 vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
 

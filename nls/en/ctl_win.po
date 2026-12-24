@@ -283,12 +283,6 @@ msgstr "DD MM YY"
 msgid "JJ MM TT"
 msgstr "YY MM DD"
 
-msgid "DM 1"
-msgstr "DM 1"
-
-msgid "1 DM"
-msgstr "1 DM"
-
 msgid "intl"
 msgstr "intl"
 

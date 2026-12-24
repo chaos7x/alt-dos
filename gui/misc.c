@@ -12,12 +12,12 @@ BYTE oem2ansi(BYTE c)
     WORD i;
     if (c < 0x80)
         return c;
-    for (i = 0; i < 128; i++)
+    for (i = 1; i < 128; i++)           /* 80h (Euro) fehlt in CP850     */
         if (a2o[i] == c)
             return (BYTE)(0x80 + i);
     return '_';
 }
-BYTE ansi2oem(BYTE c) { return c < 0x80 ? c : a2o[c - 0x80]; }
+BYTE ansi2oem(BYTE c) { return c < 0x80 ? c : c == 0x80 ? '?' : a2o[c - 0x80]; }
 
 /* ---- KEYBOARD ---- */
 /* Text: wie Windows auch die Bildzeichen 14h/15h (Pilcrow, Paragraph) -
