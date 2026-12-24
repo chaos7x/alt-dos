@@ -1164,10 +1164,30 @@ static void ellrechts(void)
 
 /* Ellipse mit breitem Stift: je Zeile aussen links, Loch links, Loch
    rechts, aussen rechts ('0' + x, '-' = keins); weisser Pinsel */
+static void ringrows(char *q)
+{
+    int x, y, n = 0, a[4];
+    for (y = 0; y < H; y++) {
+        a[0] = a[1] = a[2] = a[3] = -1;
+        for (x = 0; x < W; x++) {
+            int bl = GetPixel(dm, x, y) == 0;
+            if (bl && a[0] < 0) a[0] = x;
+            if (bl) a[3] = x;
+            if (a[0] >= 0 && !bl && a[1] < 0) a[1] = x;
+            if (a[1] >= 0 && bl && x > a[1] && a[2] < 0) a[2] = x - 1;
+        }
+        if (a[2] < 0) a[1] = -1;
+        q[n++] = (char)(a[0] < 0 ? '-' : '0' + a[0]);
+        q[n++] = (char)(a[1] < 0 ? '-' : '0' + a[1]);
+        q[n++] = (char)(a[2] < 0 ? '-' : '0' + a[2]);
+        q[n++] = (char)(a[3] < 0 ? '-' : '0' + a[3]);
+    }
+    q[n] = 0;
+}
 static void ellring(void)
 {
     static const char sz[6][2] = { { 28, 15 }, { 21, 21 }, { 40, 30 }, { 17, 33 }, { 50, 20 }, { 33, 44 } };
-    int i, k, x, y, n, w, h, o, in, a[4];
+    int i, k, w, h, o;
     char q[4 * H + 2];
     lg_group("GDI.EllRing");
     SelectObject(dm, GetStockObject(WHITE_BRUSH));
@@ -1180,26 +1200,48 @@ static void ellring(void)
             Ellipse(dm, o, 2, o + w, 2 + h);
             SelectObject(dm, op);
             DeleteObject(p);
-            n = 0;
-            for (y = 0; y < H; y++) {
-                a[0] = a[1] = a[2] = a[3] = -1;
-                in = 0;
-                for (x = 0; x < W; x++) {
-                    int bl = GetPixel(dm, x, y) == 0;
-                    if (bl && a[0] < 0) a[0] = x;
-                    if (bl) a[3] = x;
-                    if (a[0] >= 0 && !bl && a[1] < 0) a[1] = x;
-                    if (a[1] >= 0 && bl && x > a[1] && a[2] < 0) a[2] = x - 1;
-                }
-                if (a[2] < 0) a[1] = -1;
-                q[n++] = (char)(a[0] < 0 ? '-' : '0' + a[0]);
-                q[n++] = (char)(a[1] < 0 ? '-' : '0' + a[1]);
-                q[n++] = (char)(a[2] < 0 ? '-' : '0' + a[2]);
-                q[n++] = (char)(a[3] < 0 ? '-' : '0' + a[3]);
-                (void)in;
-            }
-            q[n] = 0;
+            ringrows(q);
             wsprintf(v, "%d.%d.%d", k, w, h);
+            lg_raw(v, q);
+        }
+}
+
+/* Runde Ecken und elliptische Regionen (24.12.2026): RoundRect mit
+   0 NULL-, 1 duennem Stift, 2 PS_SOLID 3, 3 PS_SOLID 4, 4 PS_INSIDEFRAME 3,
+   5 CreateRoundRectRgn, 6 CreateEllipticRgn, 7 Ellipse ohne Stift; je
+   Breite, Hoehe, Ecke; Zeilen wie EllRing */
+static void formen(void)
+{
+    static const char sz[6][4] = {
+        { 41, 31, 11, 9 }, { 40, 30, 20, 15 }, { 28, 21, 3, 3 },
+        { 33, 40, 33, 40 }, { 24, 17, 1, 8 }, { 22, 26, 4, 7 }
+    };
+    int i, k, w, h, cw, ch;
+    char q[4 * H + 2];
+    lg_group("GDI.Formen");
+    for (k = 0; k < 8; k++)
+        for (i = 0; i < 6; i++) {
+            HPEN p = CreatePen(k == 0 || k == 7 ? PS_NULL : k == 4 ? PS_INSIDEFRAME : PS_SOLID,
+                               k == 2 || k == 4 ? 3 : k == 3 ? 4 : 1, RGB(0, 0, 0));
+            HPEN op = SelectObject(dm, p);
+            HBRUSH ob = SelectObject(dm, GetStockObject(k >= 1 && k <= 4 ? WHITE_BRUSH : BLACK_BRUSH));
+            w = sz[i][0]; h = sz[i][1]; cw = sz[i][2]; ch = sz[i][3];
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            if (k < 5)
+                RoundRect(dm, 3, 2, 3 + w, 2 + h, cw, ch);
+            else if (k == 7)
+                Ellipse(dm, 3, 2, 3 + w, 2 + h);
+            else {
+                HRGN r = k == 5 ? CreateRoundRectRgn(3, 2, 3 + w, 2 + h, cw, ch)
+                                : CreateEllipticRgn(3, 2, 3 + w, 2 + h);
+                PaintRgn(dm, r);
+                DeleteObject(r);
+            }
+            SelectObject(dm, ob);
+            SelectObject(dm, op);
+            DeleteObject(p);
+            ringrows(q);
+            wsprintf(v, "%d.%d.%d.%d", k, w, h, cw);
             lg_raw(v, q);
         }
 }
@@ -1628,6 +1670,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     ellflach();
     ellrechts();
     ellring();
+    formen();
     rop3map();
     rop3grau();
     bmbits();
