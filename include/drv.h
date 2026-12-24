@@ -161,14 +161,15 @@ struct drv_req {
                                        Hoechstzahl) wie READ; ohne das Bit
                                        schickt der Kernel je Block einen
                                        (main 8530906) */
-#define DRV_CNT_CDRUN   0x80        /* 6.x: CD-Bloecke am Stueck (auf 5.x
-                                       nicht genutzt)                    */
+#define DRV_CNT_CDRUN   0x80        /* CD-Bloecke am Stueck lesen (5.7, wie 6.x) */
 
 /* DevHlp-Funktionen */
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */
 #define DH_BLKREAD      3           /* BX = Blockgeraet, CX = LBA unten, DX = LBA oben
+                                       (5.7: BX Bits 8-15 = Bloecke, die gleich
+                                       danach kommen; der Kernel liest sie voraus)
                                        -> Block im DMA-Puffer, AX = 0 ok   */
 #define DH_BIOSDISK     4           /* BX = Platte 0/1 (BIOS 80h/81h), CX = Ziel
                                        (16 Byte, DS des Treibers) -> Tabelle

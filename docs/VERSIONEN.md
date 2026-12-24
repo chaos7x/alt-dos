@@ -147,6 +147,27 @@ zeichnen auch nach dem ersten Bild neu, die Auswahl behält dabei ihre
 Nummer (3.1). Geprüft: beide Setups in QEMU auf beiden Linien, RUNALL ohne
 neue Abweichung, R_CTL in 86Box SCAT 286/25 mit 16 MB.
 
+Kopieren von CD und auf HPFS (Entscheidung des Nutzers, 24.12.2026; 5.7
+und 6.7, die Platzsuche auch 5.6.1 und 6.6.1): `alloc_run` in hpfs.c
+überspringt belegte Bytes am Stück; HPFS liest bis 15 Sektoren voraus
+(`DH_BLKREAD`, BX Bits 8–15); `cd_ra` (blkmnt.c) liest Dateidaten zu 32 KB
+je Befehl (unter 4 MB RAM 16) und merkt sich 8 einzelne Blöcke
+(Verzeichnisse), höchstens 2 s und nicht über einen Lesefehler hinweg –
+IDE.SYS und AHA154X.SYS melden dafür `DRV_CNT_CDRUN`; `bc_wb` schreibt bis
+16 benachbarte Sektoren eines 16-KB-Stücks in einem Auftrag; `far_cpy`
+in hpfs.c und iso9660.c wortweise. 86Box SCAT 286/25, 16 MB, AHA-154xC,
+CD 8x, Sekunden bis Programmende (5.6 -> 5.7): 81 Office-Dateien
+(12,7 MB) CD -> HPFS 135,6 -> 67,5; 100 Dateien zu 12 KB -> HPFS 90,9 ->
+22,4, -> FAT 22,7 -> 15,8; 8 MB CD lesen 14,1 -> 11,0, HPFS lesen 33,0 ->
+17,1, schreiben 37,6 -> 16,2, FAT schreiben 31,3 -> 16,6. Geprüft: Inhalte
+gleich, hpfsck und fsck sauber; SCAT auch mit 4 MB und CD an IDE; vier
+XCOPY gleichzeitig (QEMU, SCAT); Setup von Office 4.2c von CD auf eine
+HPFS-Startplatte (QEMU). Dazu `alloc_more`: Schrieben
+mehrere Programme zugleich, zerfiel eine große Datei in Hunderte Bereiche
+und meldete nach 480 „Datenträger voll“; ab neun Bereichen geht es jetzt
+512 KB weiter in einem freien Lauf weiter (COPY 8 MB neben drei XCOPY: 438
+-> 13 Bereiche).
+
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
 hält refs = 1 bis zum Ende des Schließens (Eintrag wurde sonst derweil

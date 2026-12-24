@@ -36,7 +36,7 @@
 
 /* n Bytes von src nach dst (beide far) */
 void far_cpy(void __far *dst, const void __far *src, unsigned n);
-#pragma aux far_cpy = "push ds" "mov ds,dx" "rep movsb" "pop ds" \
+#pragma aux far_cpy = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" "adc cx,cx" "rep movsb" "pop ds" \
     __parm [__es __di] [__dx __si] [__cx] __modify [__di __si __cx];
 
 static unsigned      dmasel;            /* DMA-Puffer des Kernels (2048 Byte) */
@@ -648,7 +648,7 @@ static void do_read(struct ifs_req __far *r)
     if (size - pos < len)
         len = (unsigned)(size - pos);
     while (done < len) {
-        if (rd(r->dev, r->f.fsdata + (pos >> 11))) {
+        if (rd(r->dev | 0x0F00, r->f.fsdata + (pos >> 11))) {
             r->status = done ? 0 : 1;   /* Teilergebnis zaehlt        */
             r->result = done;
             return;

@@ -5021,7 +5021,7 @@ void __far kf_rb_hw(unsigned long lin)
 /* ---- Blockgeraete ----------------------------------------------------- */
 struct blkdev blk[NBLK];
 int nblk;
-static unsigned char blk_nm[NBLK];    /* letztes Lesen: kein Medium (CD) */
+unsigned char blk_nm[NBLK];    /* letztes Lesen: kein Medium (CD) */
 static unsigned char blk_chg[NBLK];   /* Wechselplatte: Unit Attention   */
 static unsigned blk_rt[NBLK];         /* Wechselplatte: letzte Frage (Takt) */
 
@@ -5303,7 +5303,8 @@ static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size)
 
 static unsigned bc_hash(int dev, unsigned long blba)
 {
-    return ((unsigned)(blba >> 2) ^ (unsigned)(blba >> 12) ^ ((unsigned)dev << 7)) & (BC_HASH - 1);
+    unsigned lo = (unsigned)blba, hi = (unsigned)(blba >> 16);
+    return ((lo >> 2) ^ (lo >> 12) ^ (hi << 4) ^ ((unsigned)dev << 7)) & (BC_HASH - 1);
 }
 
 static void bc_win(unsigned i)          /* Fenster auf Block i            */
@@ -5336,28 +5337,37 @@ static void bc_unlink(unsigned i)
 
 static int bc_writeback(int dev);
 
-/* verzoegerte Sektoren eines Blocks auf die Platte, direkt aus dem Cache */
+/* verzoegerte Sektoren auf die Platte, direkt aus dem Cache: was im Speicher
+   (gleiches 16-KB-Stueck) und auf der Platte dahinter liegt, geht mit */
 static void bc_wb(unsigned i)
 {
-    struct bce __far *e = BCE(i);
-    struct blkdev *b = &blk[e->dev];
-    unsigned s, tries, n;
+    struct bce __far *e = BCE(i), __far *q;
+    int dev = e->dev;
+    struct blkdev *b = &blk[dev];
+    unsigned s, n, k, tries, j, max;
 
-    for (s = 0; s < 4; s += n) {
-        n = 1;
+    max = b->drv >= 0 && (drv[b->drv].used & 4) ? drv[b->drv].maxcnt : 1;
+    if (max > 16)
+        max = 16;
+
+    for (s = 0; s < 4; s++) {
         if (!(e->dirty & (1 << s)))
             continue;
+        for (n = 1; n < max; n++) {
+            j = i + ((s + n) >> 2);
+            if ((j ^ i) & ~(BC_CHB - 1))
+                break;
+            q = BCE(j);
+            if (q->dev != dev || q->lba != e->lba + ((s + n) & ~3U) ||
+                !(q->dirty & (1 << ((s + n) & 3))))
+                break;
+        }
         for (tries = 0; tries < 2; tries++) {
-            bc_win(i);
+            k = tries ? 1 : n;
+            set_desc(bc_wsel >> 3, BC_LIN(i), (s + n) * 512 - 1, ACC_KDATA);
             req.cmd = DRV_WRITE;
             req.unit = b->unit;
-            /* benachbarte geaenderte Sektoren in einem Auftrag (main
-               f0bc899); nach einem Fehler einzeln */
-            n = 1;
-            if (!tries && (drv[b->drv].used & 4))
-                while (s + n < 4 && (e->dirty & (1 << (s + n))))
-                    n++;
-            req.count = (unsigned char)n;
+            req.count = (unsigned char)k;
             req.status = DRV_ERR_IO;
             req.lba = e->lba + s;
             req.buf_phys = BC_LIN(i) + (s << 9);
@@ -5371,8 +5381,16 @@ static void bc_wb(unsigned i)
             vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
             e->valid &= ~(1 << s);
         }
-        e->dirty &= ~(((1 << n) - 1) << s);
-        blk_dirty[e->dev] = 1;
+        for (j = 0; j < k; j++) {
+            q = BCE(i + ((s + j) >> 2));
+            q->dirty &= ~(1 << ((s + j) & 3));
+            if (!q->dirty && q != e && bc_ndirty)
+                bc_ndirty--;
+        }
+        blk_dirty[dev] = 1;
+        s += k - 1;
+        if (s >= 3)
+            break;
     }
     if (bc_ndirty)
         bc_ndirty--;
@@ -5672,6 +5690,13 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
         lc_lba = lba;
         return 0;
     }
+    if (b->bsize != 512 && b->drv >= 0) {    /* CD (blkmnt.c)            */
+        if (cd_ra(dev, lba, n))
+            return -1;
+        lc_dev = dev;
+        lc_lba = lba;
+        return 0;
+    }
     bc_miss++;
     max = b->drv == -1 ? 1 : drv[b->drv].maxcnt;
     if (b->bsize != 512 || !bc_n || !bc_present)
@@ -5726,6 +5751,13 @@ void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, in
 {
     far_copy(DMABUF, 0, sel, off, 512);
     bc_put(dev, lba, 0, st);
+}
+
+/* CD: Bloecke je Befehl, 0 = Treiber kann nur einzeln (blkmnt.c) */
+unsigned __far kf_cdrun(int dev)
+{
+    int d = blk[dev].drv;
+    return drv[d].used & 8 ? drv[d].maxcnt : 0;
 }
 
 int blk_read(int dev, unsigned long lba)
@@ -5988,7 +6020,7 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         pic_update();
         return 0;
     case DH_BLKREAD:
-        return blk_read((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
+        return blk_read_n((int)(bx & 0xFF), ((unsigned long)devhlp_dx << 16) | cx, (bx >> 8) + 1) ? 1 : 0;
     case DH_BLKWRITE:                   /* IFS-Module schreiben (HPFS)   */
         return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
     case DH_PUTS:
@@ -6187,6 +6219,8 @@ static int load_driver(const char *line, int is_ifs)
         }
     }
     drv[d].maxcnt = req.count & 0x3F ? req.count & 0x3F : 1;
+    if (req.count & DRV_CNT_CDRUN)
+        drv[d].used |= 8;
     if (req.count & DRV_CNT_WMULTI)
         drv[d].used |= 4;               /* WRITE mit count Bloecken      */
     if (is_ifs) {

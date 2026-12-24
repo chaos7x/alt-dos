@@ -1395,6 +1395,10 @@ Zuordnung auch aus der Registrierung), Symbol für WINHELP.EXE.
 (183) erledigt 24.12.2026 (5.7, 5.6.1, 6.6.1 und main zugleich): Listen
 mit eigenem Zeichnen melden ODA_SELECT/ODA_FOCUS sofort, neue Einträge
 erscheinen in sichtbaren Listen (`lb_odmove`, `lb_item` in gui/dlg.c).
+(184) erledigt 24.12.2026 (5.7 und main zugleich; nur `alloc_run` und
+`alloc_more` auch 5.6.1/6.6.1): Kopieren von CD und auf HPFS
+(`docs/VERSIONEN.md` „Kopieren von CD“): `cd_ra` in blkmnt.c, `bc_wb`
+bis 16 Sektoren, Vorauslesen über `DH_BLKREAD` BX Bits 8–15.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

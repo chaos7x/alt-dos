@@ -489,3 +489,91 @@ int __far hd_ra(int dev, unsigned long lba, unsigned n)
     hd_busy = 0;
     return n;
 }
+
+/* CD-Bloecke (2048 Byte) gehen am Platten-Cache vorbei. Dateidaten (n > 1)
+   kommen bis zu 16 Bloecke = 32 KB je Befehl in einen eigenen Puffer (unter
+   4 MB RAM 8); einzelne Bloecke (Verzeichnisse, Deskriptoren) in CD_M
+   gemerkte - sonst liest jedes Oeffnen und Suchen sie neu von der CD.
+   Beides gilt hoechstens 2 s nach dem Lesen und nicht ueber einen Fehler
+   hinweg; ein Medienwechsel dauert laenger. Nur fuer Treiber mit
+   DRV_CNT_CDRUN. Die Puffer entstehen beim ersten Zugriff auf eine CD. */
+#define CD_N    16
+#define CD_M    8
+#define CD_T    200                     /* 2 s in Takten                  */
+static unsigned cd_sel, cd_msel, cd_fail, cd_busy, cd_n, cd_max, cd_hand;
+static unsigned long cd_lin, cd_mlin, cd_lba, cd_t, cd_mlba[CD_M], cd_mt[CD_M];
+static int cd_dev = -1;
+extern unsigned char blk_nm[NBLK];
+extern unsigned short mem_ext_kb;
+unsigned __far kf_cdrun(int dev);
+
+int __far cd_ra(int dev, unsigned long lba, unsigned n)
+{
+    unsigned k, run = kf_cdrun(dev);
+    int r;
+    if (!run || cd_fail || cd_busy)
+        return kf_dev_read(dev, lba, 1, 0, 0);
+    if (!cd_msel) {                     /* erst, wenn eine CD da ist      */
+        r = kf_dev_read(dev, lba, 1, 0, 0);
+        if (r || cd_msel || cd_busy)
+            return r;
+        cd_max = mem_ext_kb < 3072 ? CD_N / 2 : CD_N;
+        if (!cd_sel)
+            cd_sel = kseg_dma(cd_max * 2048U, &cd_lin);
+        if (!cd_sel || !(cd_msel = kseg_dma(CD_M * 2048U, &cd_mlin)))
+            cd_fail = 1;
+        return 0;                       /* der Block steht im DMABUF      */
+    }
+    if (dev != cd_dev) {
+        for (k = 0; k < CD_M; k++)
+            cd_mlba[k] = 0xFFFFFFFFUL;
+        cd_n = 0;
+        cd_dev = dev;
+    }
+    if (lba >= cd_lba && lba < cd_lba + cd_n && get_ticks() - cd_t < CD_T) {
+        far_copy(DMABUF, 0, cd_sel, (unsigned)(lba - cd_lba) << 11, 2048);
+        return 0;
+    }
+    if (n == 1) {
+        for (k = 0; k < CD_M; k++)
+            if (cd_mlba[k] == lba)
+                break;
+        if (k < CD_M && get_ticks() - cd_mt[k] < CD_T) {
+            far_copy(DMABUF, 0, cd_msel, k << 11, 2048);
+            return 0;
+        }
+        cd_busy = 1;
+        r = kf_dev_read(dev, lba, 1, 0, 0);
+        cd_busy = 0;
+        if (r) {
+            cd_dev = -1;                /* evtl. Wechsel: alles vergessen */
+            return r;
+        }
+        if (k == CD_M) {
+            k = cd_hand;
+            cd_hand = (cd_hand + 1) & (CD_M - 1);
+        }
+        far_copy(cd_msel, k << 11, DMABUF, 0, 2048);
+        cd_mlba[k] = lba;
+        cd_mt[k] = get_ticks();
+        return 0;
+    }
+    n = cd_max < run ? cd_max : run;
+    if (blk[dev].blocks - lba < n)
+        n = (unsigned)(blk[dev].blocks - lba);
+    if (!n)
+        n = 1;
+    cd_busy = 1;
+    cd_n = 0;
+    r = kf_dev_read(dev, lba, n, cd_lin, cd_sel);
+    cd_busy = 0;
+    if (r) {                            /* Fehler: diesen Block einzeln   */
+        cd_dev = -1;
+        return n > 1 && !blk_nm[dev] ? kf_dev_read(dev, lba, 1, 0, 0) : -1;
+    }
+    cd_lba = lba;
+    cd_n = n;
+    cd_t = get_ticks();
+    far_copy(DMABUF, 0, cd_sel, 0, 2048);
+    return 0;
+}
