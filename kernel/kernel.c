@@ -92,7 +92,7 @@ int                   current = -1;   /* auch fat.c (Unicode-Gedaechtnis) */
 /* Tabelle der offenen Dateien: eigenes Kernelsegment, Groesse aus FILES=
    (wie MS-DOS: fuer alle Programme zusammen) */
 struct ofile __far *files;          /* auch task.h */
-static unsigned nfiles = 20;            /* FILES=, Vorgabe 20            */
+unsigned nfiles = 20;            /* FILES=, Vorgabe 20            */
 #define NFILE nfiles
 
 /* ---- Tabellen aufbauen (wird noch im Real Mode aufgerufen) ------------- */
@@ -3405,6 +3405,8 @@ static unsigned sig_deliver(unsigned r)
 
 static int blk_eject(int dev);
 static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
+static unsigned char boot_late;     /* 1: Pruefung beim Start, RUN= startet
+                                       erst CMD /P danach (LOOP_BOOTLATE) */
 static unsigned loop_glue(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 static unsigned drives_busy(unsigned long m, int d);
 /* PIT-Teiler fuer hz (37..32767): 1193182 / hz (DIV 32/16, ohne __U4D) */
@@ -6667,6 +6669,11 @@ static unsigned loop_glue(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     int k, dev;
     unsigned r;
 
+    if (a1 == LOOP_BOOTLATE) {          /* nach AUTOCHECK (CMD /P): RUN= */
+        r = boot_late ? 0 : FAPI_ERROR;
+        boot_late = 0;
+        return r;
+    }
     if (a1 == LOOP_INFO) {
         li = MK_FP(usel, a3);
         if (!user_ok(usel, a3, sizeof(*li), 1) || (k = loop_info(a2, li)) == -2)
@@ -7312,6 +7319,7 @@ void kmain(void)
     if (boot_f5)
         ;                                       /* Notstart: nichts davon */
     else if (chk_pending() || vol[sys_drive].was_dirty) {
+        boot_late = 1;                          /* RUN= erst danach       */
         vio_kputs(s0, "\xFE Pr\x81" "fung beim Start - "
                   "diesmal ohne Auslagerungsdatei und LOOP=\n");
     } else {                                    /* nichts darf offen sein */
@@ -7335,8 +7343,8 @@ void kmain(void)
             panic("Kein Befehlsinterpreter.");
     }
     vio_title(s0, task[t].name);
-    if (!boot_f5)
-        run_boot(s0);                           /* RUN= aus CONFIG.SYS   */
+    if (!boot_f5 && !boot_late)                 /* sonst nach der Pruefung */
+        run_boot(s0);                           /* (CMD /P): RUN= aus CONFIG.SYS */
     fd_motor_off();
     vio_kputs(s0, "\n");
     vio_focus(s0);

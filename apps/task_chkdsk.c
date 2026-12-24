@@ -132,7 +132,7 @@ static void schedule(unsigned drive)
 void main(void)
 {
     char *a = args;
-    unsigned drive = DosQCurDisk(), fix = 0, h, k;
+    unsigned drive = DosQCurDisk(), fix = 0, aut = 0, h, k;
 
     DosGetArgs(args);
     for (;;) {
@@ -144,6 +144,8 @@ void main(void)
             drive = (unsigned)(up(a[0]) - 'A');
         else if (a[0] == '/' && (up(a[1]) == 'F' || up(a[1]) == 'R'))
             fix = 1;                    /* /R schliesst /F ein           */
+        else if (a[0] == '/' && up(a[1]) == 'A')
+            aut = 1;                    /* /AUTO beim Start: nie fragen  */
         else if (a[0] == '/' && a[1] == '?') {
             puts("Pr\x81" "ft einen Datentr\x84ger und zeigt einen Statusbericht an.\n\n"
                  "CHKDSK [Laufwerk:] [/F] [/V] [/R]\n\n"
@@ -192,6 +194,10 @@ void main(void)
         h = DosOpenDrive(drive, DRV_OPEN_LOCK);
         if (h == FAPI_ERR_WP) {
             puts("Der Datentr\x84ger ist schreibgesch\x81tzt.\n");
+            DosExit(3);
+        }
+        if (FAPI_FAILED(h) && aut) {
+            puts("Das Laufwerk kann nicht gesperrt werden - keine Pr\x81" "fung.\n");
             DosExit(3);
         }
         if (FAPI_FAILED(h)) {

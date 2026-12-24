@@ -113,6 +113,7 @@ struct ofile {
 #define OF_SOCK 9           /* Socket (TCPIP.SYS), f.first = Nummer im Stapel */
 #define HBASE   3           /* Handles 0-2: Standard, ab 3: eigene Dateien */
 #define CONS    0           /* Eintrag 0 ist die Konsole                */
+extern unsigned nfiles;
 extern struct ofile __far *files;
 
 #endif
