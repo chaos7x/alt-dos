@@ -282,6 +282,51 @@ Starten und Öffnen ist damit überall schneller als unter Windows. Der Rest bei
 - **Breit verteilt**: Zeichenausgabe per CPU, Ausschneiden, Suche und
   Nachrichten der Hauptschleife, je 1–5 %.
 
+## Kopieren von CD und auf HPFS (24.12.2026)
+
+Vom Nutzer angeregt (Office von CD auf HPFS), Umbau per Entscheidung des
+Nutzers in 6.7 und 5.7; nur die Platzsuche auch in 6.6.1 und 5.6.1.
+
+- **Platzsuche HPFS** (`alloc_run`, ifs/hpfs.c): suchte für jede neue
+  Datei Byte für Byte über `bit_at`; jetzt überspringt sie belegte Bytes
+  am Stück im geladenen Bitmap-Sektor.
+- **Zerstückelung auf HPFS** (`alloc_more`, hpfs.c; auch 5.6.1/6.6.1):
+  schrieben mehrere Programme zugleich, wurde jedes Anhängen ein eigener
+  Bereich, und nach 480 kam „Datenträger voll“ (COPY 8 MB neben drei
+  XCOPY: schon vorher 395 Bereiche, mit dem schnelleren Kopieren voll).
+  Hat eine Datei mehr als acht Bereiche und ist der Platz dahinter
+  belegt, geht es 512 KB weiter in einem Lauf von mindestens 128 KB:
+  jetzt 13 Bereiche.
+- **HPFS liest voraus**: `do_read` meldet die folgenden Sektoren des
+  Bereichs in `DH_BLKREAD` (BX Bits 8–15), vorher ein Auftrag je Sektor.
+- **CD** (`cd_ra`, kernel/cdra.c): Dateidaten 32 KB je Befehl, einzelne
+  Blöcke (Verzeichnisse, Deskriptoren) in 8 gemerkte Blöcke, sonst warf
+  jedes Öffnen den Datenpuffer weg. Beides gilt höchstens 2 s und nicht
+  über einen Lesefehler hinweg. `AHA154X.SYS` meldet jetzt
+  `DRV_CNT_CDRUN`.
+- **Zurückschreiben** (`bc_gather`, cdra.c): bis zu 16 auf der Platte
+  benachbarte Sektoren über einen eigenen 8-KB-Puffer (unter 4 MB RAM
+  4 KB) in einem Auftrag. Alle Blöcke sind dabei belegt (ref Bit 7), das
+  Geändert-Bit fällt vorher; nach einem Fehler schreibt `bc_wb` einzeln.
+  Gemeinsame Teile des Caches in `kernel/bcache.h`.
+- `far_cpy` in hpfs.c und iso9660.c wortweise.
+
+86Box 386DX/40, 4 MB, AHA-154xC, CD 8x (Sekunden bis Programmende):
+
+| | vorher | jetzt |
+|---|---|---|
+| CD lesen, 8 MB | 9,3 | 7,9 |
+| FAT schreiben, 8 MB | 29,5 | 15,5 |
+| HPFS schreiben, 8 MB | 25,3 | 11,0 |
+| HPFS lesen, 8 MB | 10,7 | 5,4 |
+| CD -> HPFS, 8 MB | 20,4 | 14,0 |
+| CD -> HPFS, 100 Dateien zu 12 KB | 25,1 | 5,7 |
+| CD -> FAT, 100 Dateien zu 12 KB | 7,3 | 4,8 |
+
+Geprüft: QEMU (IDE) und 86Box 386DX/40 mit vier gleichzeitigen XCOPY
+(CD -> FAT und HPFS, FAT -> HPFS), Inhalte gleich, `hpfsck.py` und
+`fsck.fat` ohne Fund.
+
 ## Reihenfolge (Vorschlag)
 
 1. Messplatz: PowerPoint „neue Folie“ in QEMU 4 MB mit Zählern

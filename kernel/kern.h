@@ -339,7 +339,7 @@ void __far hot_drop(int dev);           /* blkmnt.c: Buchstaben von dev frei */
 void __far hot_start(void);             /* blkmnt.c: Ende des Starts      */
 extern unsigned char hot_on;
 extern struct blkdev blk[NBLK];
-int __far cd_ra(int dev, unsigned long lba);   /* cdra.c (KTEXT4)  */
+int __far cd_ra(int dev, unsigned long lba, unsigned n);   /* cdra.c (KTEXT4) */
 int __far hd_ra(int dev, unsigned long lba, unsigned n);   /* ebenso   */
 extern int nblk;
 /* Loop-Laufwerke (loop.c, KTEXT2) */

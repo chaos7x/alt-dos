@@ -619,7 +619,10 @@ Nummern 3, 34 und 40 · nur Dateisysteme · Auftrag; `DH_BLKWRITE` und
 
 - `devhlp(DH_BLKREAD, lba_hoch, geraet, lba_tief)`: Block in den
   DMA-Puffer lesen (`buf_sel` aus INIT, Offset 0). Ergebnis 0, 1 =
-  Fehler.
+  Fehler. Ab 6.7 nehmen die Bits 8 bis 15 von `geraet` die Zahl der
+  Blöcke auf, die das Modul gleich danach lesen wird (`geraet | n << 8`,
+  bis 15): Der Kernel holt sie mit demselben Auftrag. Im Puffer steht
+  weiter nur der eine Block. Ältere Kernel melden dann einen Fehler.
 - `devhlp(DH_BLKWRITE, lba_hoch, geraet, lba_tief)`: den Puffer
   schreiben. Ergebnis 0, 1 = Fehler oder schreibgeschützt.
 - `devhlp(DH_BLKSYNC, 0, art, 0)`: 0 schreibt alles Verzögerte auf die

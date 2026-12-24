@@ -529,7 +529,7 @@ static void init(void)
         }
     }
     r->units = (unsigned char)n;
-    r->count = 16 | DRV_CNT_WMULTI;         /* Blockzahl READ/WRITE(10) */
+    r->count = 16 | DRV_CNT_WMULTI | DRV_CNT_CDRUN;         /* Blockzahl READ/WRITE(10) */
     r->status = n ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -583,8 +583,6 @@ static void xfer(int write)
             r->status = DRV_ERR_WP;
             return;
         }
-        if (n > 1 && bsz[r->unit] != 512)
-            n = 1;                          /* CD: ein Block (2048)     */
         cdb[8] = (unsigned char)n;
         rc = scsi_dir(target[r->unit], n * bsz[r->unit], r->buf_phys, 10, write ? 0x10 : 0x08);
         if (rc == SCSI_OK) {

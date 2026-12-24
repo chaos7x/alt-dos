@@ -2410,7 +2410,9 @@ Befehle: `DRV_INIT`, `DRV_READ`, `DRV_WRITE` (je ein Block über den
 DMA-Puffer; meldet der Treiber beim INIT in `count` neben der
 Höchstzahl je READ (Bits 0–5) das Bit `DRV_CNT_WMULTI` (40h, seit 6.6),
 nimmt WRITE ebenso `count` Blöcke – IDE.SYS und AHA154X.SYS; die
-Auslagerung schreibt dann eine Seite in einem Auftrag) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
+Auslagerung schreibt dann eine Seite in einem Auftrag, der Platten-Cache
+seit 6.7 bis 16 Sektoren; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
+32 KB je Befehl – IDE, AIC7XXX, seit 6.7 AHA154X) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
 `FLUSH CACHE`, SCSI `SYNCHRONIZE CACHE`).
 
 Treiber sind FX-Dateien mit gesetztem Treiber-Flag und laufen in Ring 0 mit

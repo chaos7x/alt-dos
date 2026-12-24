@@ -36,7 +36,7 @@
 #define IREQ ((struct ifs_req __far *)MK_FP(req_sel, req_off))
 
 void far_cpy(void __far *dst, const void __far *src, unsigned n);
-#pragma aux far_cpy = "push ds" "mov ds,dx" "rep movsb" "pop ds" \
+#pragma aux far_cpy = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" "adc cx,cx" "rep movsb" "pop ds" \
     __parm [__es __di] [__dx __si] [__cx] __modify [__di __si __cx];
 
 #define SB_MAGIC    0xF995E849UL
@@ -104,6 +104,7 @@ struct st {
     unsigned char bm_dirty, bmask;
     unsigned long bm_sec, bd_sec;   /* welcher Sektor in bm bzw. bd     */
     unsigned long got;          /* alloc_run: Laenge des Bereichs      */
+    unsigned char nobig;        /* alloc_more: so oft nicht suchen      */
     unsigned long curdir;       /* Verzeichnis (Fnode) der Aenderung   */
     unsigned long now;          /* Zeit des Auftrags (s seit 1970)     */
     unsigned long al_n, al_end, an_sec; /* last_ext                    */
@@ -147,6 +148,19 @@ static int rd(unsigned long sec)
     if (sec >= me->nsec && me->nsec)
         return -1;
     r = devhlp(DH_BLKREAD, (unsigned)(lba >> 16), me->dev, (unsigned)lba) ? -1 : 0;
+    S = me;
+    return r;
+}
+
+/* wie rd, dazu bis k weitere Sektoren voraus (BX oben) */
+static int rd_n(unsigned long sec, unsigned k)
+{
+    struct st *me = S;
+    unsigned long lba = me->start + sec;
+    int r;
+    if (sec >= me->nsec && me->nsec)
+        return -1;
+    r = devhlp(DH_BLKREAD, (unsigned)(lba >> 16), me->dev | (k << 8), (unsigned)lba) ? -1 : 0;
     S = me;
     return r;
 }
@@ -632,7 +646,7 @@ static unsigned long bmap(struct ifs_file __far *f, unsigned long fs)
 static void do_read(struct ifs_req __far *r)
 {
     unsigned long pos = r->pos, sec;
-    unsigned done = 0, o, n;
+    unsigned done = 0, o, n, k, m;
 
     if (pos >= r->f.size) {
         r->result = 0;
@@ -641,7 +655,19 @@ static void do_read(struct ifs_req __far *r)
     }
     while (done < r->len && pos < r->f.size) {
         sec = bmap(&r->f, pos >> 9);
-        if (!sec || rd(sec))
+        if (!sec)
+            return;
+        k = 0;                          /* so weit der Bereich reicht    */
+        if (!((unsigned)(pos >> 9) & 15) || !done) {
+            m = (unsigned)((r->len - done + ((unsigned)pos & 511) + 511) >> 9);
+            if (m > 16)
+                m = 16;
+            if (S->got < m)
+                m = (unsigned)S->got;
+            if (m)
+                k = m - 1;
+        }
+        if (rd_n(sec, k))
             return;
         o = (unsigned)pos & 511;
         n = 512 - o;
@@ -831,7 +857,8 @@ static int bm_load(unsigned long sec)
 /* Bitmap-Byte fuer Sektor x (Maske in S->bmask), 0 = Fehler */
 static unsigned char *bit_at(unsigned long x)
 {
-    unsigned long b = x >> 14, s;
+    unsigned long s;
+    unsigned b = ((unsigned)(x >> 16) << 2) | ((unsigned)x >> 14);
     if (x >= S->nsec)
         return 0;
     if (S->bd_sec != S->bmpdir + (b >> 7)) {
@@ -889,9 +916,13 @@ static unsigned long alloc_run(unsigned long hint, unsigned long want, unsigned 
         p = bit_at(x);
         if (!p)
             return 0;
-        if (!(x & 7) && *p == 0) {
-            x += 8;
-            seen += 8;
+        if (!(x & 7) && *p == 0) {      /* ganze Bytes im geladenen      */
+            unsigned k = ((unsigned)x >> 3) & 511;  /* Sektor ueberspringen */
+            unsigned c = 0;
+            while (k < 512 && S->bm[k] == 0)
+                k++, c++;
+            x += (unsigned)(c << 3);
+            seen += (unsigned)(c << 3);
             continue;
         }
         if ((*p & S->bmask) && !((unsigned)x & (align - 1))) {
@@ -1703,6 +1734,39 @@ static void ent_pos(void)
     S->pstk[0].off = S->ent.off;
 }
 
+/* Platz fuer die naechsten want Sektoren einer Datei (last_ext gelaufen).
+   Wachsen mehrere Dateien zugleich, nehmen sie sich gegenseitig den Platz
+   dahinter weg: jedes Schreiben wurde ein eigener Bereich, und nach 480
+   (12 Anodes zu 40) hiess es "voll" (24.12.2026, COPY neben drei XCOPY).
+   Hat eine Datei schon mehr als acht Bereiche und ist der Sektor hinter
+   ihr belegt, geht es darum BIG_GAP weiter, wo mindestens BIG_RUN frei
+   sind; dort ist sie erst einmal allein. */
+#define BIG_GAP     1024
+#define BIG_RUN     256
+static unsigned long alloc_more(unsigned long fno, unsigned long want)
+{
+    unsigned long x, n;
+    unsigned char *p;
+    if (S->al_end && S->al_depth) {
+        if (S->nobig)
+            S->nobig--;                 /* neulich nichts gefunden       */
+        else if ((p = bit_at(S->al_end)) == 0 || !(*p & S->bmask)) {
+            n = want > BIG_RUN ? want : BIG_RUN;
+            x = alloc_run(S->al_end + BIG_GAP, n, 1, BIG_RUN);
+            if (x) {
+                if (S->got > want) {
+                    if (free_run(x + want, S->got - want))
+                        return 0;
+                    S->got = want;
+                }
+                return x;
+            }
+            S->nobig = 100;
+        }
+    }
+    return alloc_run(S->al_end ? S->al_end : fno + 1, want, 1, 1);
+}
+
 static void do_write(struct ifs_req __far *r)
 {
     unsigned long pos = r->pos, end, need, x, sec, lim, got;
@@ -1723,7 +1787,7 @@ static void do_write(struct ifs_req __far *r)
         return;
     if (need > S->al_n) {
         while (S->al_n < need) {
-            x = alloc_run(S->al_end ? S->al_end : r->f.first + 1, need - S->al_n, 1, 1);
+            x = alloc_more(r->f.first, need - S->al_n);
             if (!x) {
                 e = IFS_FULL;
                 break;

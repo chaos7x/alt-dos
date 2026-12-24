@@ -5697,18 +5697,10 @@ static unsigned char blk_dirty[NBLK];   /* seit dem letzten Leeren beschrieben *
    Aufrufs mit Sperre, Warten auf Tasten) und in blk_flush auf die Platte;
    Disketten und bc_sync (Sauber-Bit) sofort. Verzoegert geschriebene
    Sektoren werden nie von vorausgelesenen ueberschrieben. */
-#define BC_HASH     1024
-#define BC_END      0xFFFFu
-struct bce {
-    unsigned long lba;                  /* erster Sektor des Blocks      */
-    signed char   dev;                  /* -1 = frei                     */
-    unsigned char valid, dirty, ref;    /* Bit s: Sektor lba + s         */
-    unsigned      next;                 /* Hash-Kette                    */
-    pg_t          pg;                   /* Seite der Daten (nur in geraden
-                                           Eintraegen: Block i und i + 1) */
-};
+#include "bcache.h"
 unsigned              bc_n, bc_ndirty;
-static unsigned       bc_wsel, bc_hand, bc_delay;
+unsigned              bc_wsel;
+static unsigned       bc_hand, bc_delay;
 static unsigned long  bc_since, bc_round, bc_grow_t;
 static unsigned bc_fmiss;               /* bc_flush_some: Fehlgriffe     */
 /* Daten in einzelnen Seiten (4 KB = 2 Bloecke, 25.11.2026; vorher Stuecke
@@ -5717,10 +5709,8 @@ static unsigned bc_fmiss;               /* bc_flush_some: Fehlgriffe     */
    fehlender Seiten haben dev = -2. Die Seitennummer steht im geraden
    Eintrag (pg). Eintraege in bis zu BC_NSEG Kernelsegmenten zu je
    BC_PER, die Hash-Koepfe im ersten dahinter (bc_hoff) - bis 32 MB. */
-#define BC_PER      4096u               /* Eintraege je Segment (56 KB)  */
-#define BC_NSEG     4
 #define BC_MAXKB    32768u              /* 16.384 Bloecke                */
-static unsigned       bc_esel[BC_NSEG], bc_hoff;
+unsigned              bc_esel[BC_NSEG], bc_hoff;
 /* Eintragssegmente erst, wenn der Cache sie braucht (18.12.2026): bc_n
    zaehlt nur die angelegten Eintraege, bc_nmax die fuer die Hoechst-
    groesse. Vorher lagen bei viel RAM gleich 228 KB Eintraege fuer 32 MB
@@ -5736,8 +5726,6 @@ static unsigned       cache_kb = 0xFFFF, cache_s = 5;   /* CACHE=kb,s,max */
 static unsigned       cache_max = 0xFFFF;               /* 0xFFFF = nach Speicher */
 unsigned              bc_minch;
 static unsigned       bc_rsv;                 /* Mindeststuecke, Reserve KB */
-#define BCE(i)  bc_e(i)
-#define BCH(h)  (((unsigned __far *)MK_FP(bc_esel[0], bc_hoff))[h])
 static struct bce __far *bc_e(unsigned i)
 {
     return (struct bce __far *)MK_FP(bc_esel[i >> 12], (i & (BC_PER - 1)) * sizeof(struct bce));
@@ -5880,7 +5868,7 @@ static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size)
 
 static unsigned bc_hash(int dev, unsigned long blba)
 {
-    return ((unsigned)(blba >> 2) ^ (unsigned)(blba >> 12) ^ ((unsigned)dev << 7)) & (BC_HASH - 1);
+    return BC_HASHV(dev, (unsigned)blba, (unsigned)(blba >> 16));
 }
 
 static void bc_win(unsigned i)          /* Fenster auf Block i            */
@@ -5920,10 +5908,11 @@ static int bc_writeback(int dev);
    die Kernelsperre abgeben; das Geaendert-Bit wird vorher geloescht - wer
    waehrenddessen in den Block schreibt, setzt es neu, und es wird spaeter
    geschrieben. Ohne eigene Ablage direkt aus dem Cache-Fenster (bc_wsel ist
-   gemeinsam, also mit Sperre) - dort benachbarte Sektoren in einem Auftrag,
-   wenn der Treiber es kann (used & 4 = DRV_CNT_WMULTI; seit 23.12.2026,
-   die Auslagerungsdatei von 8 MB entstand vorher in 16.384 Auftraegen). Bei
-   einem Fehler der zweite Versuch wieder Sektor fuer Sektor. */
+   gemeinsam, also mit Sperre). Kann der Treiber mehrere Bloecke (used & 4 =
+   DRV_CNT_WMULTI), schreibt zuerst bc_gather (cdra.c) bis zu 16 auf der
+   Platte benachbarte Sektoren in einem Auftrag; nach einem Fehler dort
+   hier Sektor fuer Sektor. */
+int __far bc_gather(unsigned i, unsigned s, unsigned max);
 static void bc_wb(unsigned i)
 {
     struct bce __far *e = BCE(i);
@@ -5938,8 +5927,11 @@ static void bc_wb(unsigned i)
         bit = 1 << s;
         if (!(e->dirty & bit))
             continue;
+        if ((drv[b->drv].used & 4) && (n = bc_gather(i, s, drv[b->drv].maxcnt)) != 0) {
+            s += n - 1;
+            continue;
+        }
         e->dirty &= ~bit;
-        n = 1;
         for (tries = 0; tries < 2; tries++) {
             bc_win(i);
             r->cmd = DRV_WRITE;
@@ -5963,30 +5955,40 @@ static void bc_wb(unsigned i)
                 r->buf_phys = BC_LIN(i) + (s << 9);
                 r->buf_sel = bc_wsel;
                 r->buf_off = s << 9;
-                if (!tries && (drv[b->drv].used & 4) &&
-                    !(bc_bsel && BC_LIN(i) + 2048 > 0xFFFE00UL))
-                    for (; s + n < 4 && (e->dirty & (1 << (s + n))); n++)
-                        e->dirty &= ~(1 << (s + n));
-                r->count = (unsigned char)n;
                 drv_request(b->drv, r);
             }
             if (r->status == DRV_OK)
                 break;
-            for (; n > 1; n--)          /* die anderen einzeln           */
-                e->dirty |= 1 << (s + n - 1);
         }
         if (r->status != DRV_OK) {
             vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
             if (!(e->dirty & bit))
                 e->valid &= ~bit;
         }
-        blk_dirty[dev] = 1;
-        s += n - 1;
     }
+    blk_dirty[dev] = 1;
     drv_unlock(DLB(dev));
     e->ref &= 0x7F;
     if (!e->dirty && bc_ndirty)
         bc_ndirty--;
+}
+
+/* fuer bc_gather (cdra.c): Fenster auf Block i; n Sektoren schreiben, die
+   Sperre des Geraets haelt der Aufrufer -> 0 = ok */
+void __far kf_bc_win(unsigned i) { bc_win(i); }
+int __far kf_dev_write(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel)
+{
+    struct drv_req *r = DRQB(dev);
+    r->cmd = DRV_WRITE;
+    r->unit = blk[dev].unit;
+    r->count = (unsigned char)n;
+    r->status = DRV_ERR_IO;
+    r->lba = lba;
+    r->buf_phys = phys;
+    r->buf_sel = sel;
+    r->buf_off = 0;
+    drv_request_rel(blk[dev].drv, r);
+    return r->status;
 }
 
 /* Platz fuer einen Block: frei, sonst ohne ref-Bit und sauber, sonst ohne
@@ -6344,7 +6346,7 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
     }
     bc_miss++;
     if (b->bsize == 2048 && (drv[b->drv].used & 2))
-        return cd_ra(dev, lba);         /* CD: 32 KB am Stueck (cdra.c)  */
+        return cd_ra(dev, lba, n);      /* CD: 32 KB am Stueck (cdra.c)  */
     max = b->drv == DRV_BIOS ? 4 : b->drv < 0 ? 1 : drv[b->drv].maxcnt;
     if (b->bsize != 512 || !bc_n)
         max = 1;                        /* ohne Cache haette es keinen Sinn */
@@ -6437,20 +6439,11 @@ int blk_write(int dev, unsigned long lba)
         rc = b->drv == DRV_BIOS ? bios_rw(b->unit, lba, 1, 1) :
              fd_write(b->unit, (unsigned)lba);
     } else {
-        struct drv_req *r = DRQB(dev);
         drv_lock(DLB(dev));
-        r->cmd = DRV_WRITE;
-        r->unit = b->unit;
-        r->count = 1;
-        r->status = DRV_ERR_IO;
-        r->lba = lba;
-        r->buf_phys = dmab_phys;
-        r->buf_sel = DMABUF;
-        r->buf_off = 0;
-        drv_request_rel(b->drv, r);
-        rc = r->status == DRV_OK ? 0 : r->status == DRV_ERR_WP ? -2 : -1;
-        if (r->status == DRV_ERR_CHANGED || r->status == DRV_ERR_NOTREADY)
+        rc = kf_dev_write(dev, lba, 1, dmab_phys, DMABUF);
+        if (rc == DRV_ERR_CHANGED || rc == DRV_ERR_NOTREADY)
             blk_chg[dev] = 1;
+        rc = rc == DRV_OK ? 0 : rc == DRV_ERR_WP ? -2 : -1;
         drv_unlock(DLB(dev));
         if (!rc)
             blk_dirty[dev] = 1;
@@ -6666,7 +6659,7 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         pic_update();
         return 0;
     case DH_BLKREAD:
-        return blk_read((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
+        return blk_read_n((int)(bx & 0xFF), ((unsigned long)devhlp_dx << 16) | cx, (bx >> 8) + 1) ? 1 : 0;
     case DH_PAGES:                      /* 6.6: Seiten fuer den Balloon   */
         return drv_pages(bx, dsel, devhlp_dx);
     case DH_GFXFG:                      /* 6.6: Grafik vorn (MGA.SYS)     */

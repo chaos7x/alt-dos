@@ -1565,7 +1565,7 @@ Sektoren. SETUP liest in 32-KB-Stücken, das waren 16 Befehle mit je
 eigener Wartezeit; in 86Box ~120 KB/s, 70 % Leerlauf. Jetzt
 `kernel/cdra.c` (KTEXT4): `cd_ra` liest bis zu 16 Blöcke mit einem
 Befehl in einen eigenen Puffer (kseg_dma, 32 KB) und bedient die
-folgenden Blöcke daraus (gültig 1 s; während des Füllens liest ein
+folgenden Blöcke daraus (gültig 1 s, seit 24.12.2026 2 s; während des Füllens liest ein
 anderer Task wie bisher einzeln). Nur für Treiber, die beim INIT in
 `count` Bit 80h melden (IDE.SYS ATAPI READ(10) mit Blockzahl,
 AIC7XXX.SYS); `dev_read` nimmt dafür einmalig einen anderen Puffer

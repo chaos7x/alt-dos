@@ -280,6 +280,8 @@ struct gfx_xmode {
 #define DH_TICKS        1           /* -> AX = Systemtakt (100 Hz), untere 16 Bit */
 #define DH_DELAY        2           /* BX = Takte warten                */
 #define DH_BLKREAD      3           /* BX = Blockgeraet, CX = LBA unten, DX = LBA oben
+                                       (6.7: BX Bits 8-15 = Bloecke, die gleich
+                                       danach kommen; der Kernel liest sie voraus)
                                        -> Block im DMA-Puffer, AX = 0 ok   */
 #define DH_BIOSDISK     4           /* BX = Platte 0/1 (BIOS 80h/81h), CX = Ziel
                                        (16 Byte, DS des Treibers) -> Tabelle

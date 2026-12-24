@@ -10,9 +10,9 @@
  * beim ersten gelesenen Block) mit einem Befehl in einen eigenen Puffer
  * (unter 16 MB, ohne 64-KB-Grenze - Busmaster/ISA-DMA) und bedient die
  * folgenden Bloecke daraus. Nur fuer Treiber, die beim INIT Bit 80h in
- * count melden (CD-Bloecke am Stueck): IDE.SYS, AIC7XXX.SYS.
+ * count melden (CD-Bloecke am Stueck): IDE.SYS, AIC7XXX.SYS, AHA154X.SYS.
  *
- * Gueltig nur kurz (1 s): ein Medienwechsel dauert laenger. Waehrend der
+ * Gueltig nur kurz (2 s): ein Medienwechsel dauert laenger. Waehrend der
  * Puffer gefuellt wird (Schlafpunkt im Treiber), liest ein anderer Task
  * wie bisher einzeln in seinen DMABUF.
  */
@@ -21,6 +21,7 @@
 #include "ifs.h"
 #include "../include/fapi_abi.h"
 #include "task.h"
+#include "bcache.h"
 #include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
 
 int __far kf_dev_read(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel);
@@ -29,50 +30,88 @@ void __far kf_klock_enter(void);
 void __far kf_klock_leave(void);
 extern unsigned char blk_nm[NBLK];
 
-#define RA_N    16                      /* Bloecke je Befehl (32 KB)      */
+/* CD-Bloecke (2048 Byte) gehen am Platten-Cache vorbei. Dateidaten (n > 1)
+   kommen bis zu 16 Bloecke = 32 KB je Befehl in einen eigenen Puffer (unter
+   4 MB RAM 8); einzelne Bloecke (Verzeichnisse, Deskriptoren) in CD_M
+   gemerkte - sonst liest jedes Oeffnen und Suchen sie neu von der CD.
+   Beides gilt hoechstens 2 s nach dem Lesen und nicht ueber einen Fehler
+   hinweg; ein Medienwechsel dauert laenger. Nur fuer Treiber mit
+   DRV_CNT_CDRUN. Die Puffer entstehen beim ersten Zugriff auf eine CD. */
+#define CD_N    16
+#define CD_M    8
+#define CD_T    200                     /* 2 s in Takten                  */
+static unsigned cd_sel, cd_msel, cd_fail, cd_busy, cd_n, cd_max, cd_hand;
+static unsigned long cd_lin, cd_mlin, cd_lba, cd_t, cd_mlba[CD_M], cd_mt[CD_M];
+static int cd_dev = -1;
 
-static unsigned ra_sel, ra_n, ra_busy, ra_fail, ra_max;
-static int ra_dev = -1;
-static unsigned long ra_lin, ra_lba, ra_t;
-
-int __far cd_ra(int dev, unsigned long lba)
+int __far cd_ra(int dev, unsigned long lba, unsigned n)
 {
-    unsigned n;
+    unsigned k, run = drv[blk[dev].drv].maxcnt;
     int r;
-    if (!ra_sel && !ra_fail) {          /* Puffer erst, wenn eine CD da  */
-        r = kf_dev_read(dev, lba, 1, 0, 0); /* ist (18.12.2026: vorher   */
-        if (r)                          /* schon bei der Suche nach     */
-            return r;                   /* Laufwerken ohne Medium);     */
-        ra_max = mem_ram_kb() < 4096 ? RA_N / 2 : RA_N;  /* unter 4 MB  */
-        if (!(ra_sel = kseg_dma(ra_max * 2048U, &ra_lin)))  /* 16 KB    */
-            ra_fail = 1;
-        return 0;                       /* der Block steht im DMABUF    */
+    if (cd_fail || cd_busy)
+        return kf_dev_read(dev, lba, 1, 0, 0);
+    if (!cd_msel) {                     /* erst, wenn eine CD da ist      */
+        r = kf_dev_read(dev, lba, 1, 0, 0);
+        if (r || cd_msel || cd_busy)
+            return r;
+        cd_max = mem_ram_kb() < 4096 ? CD_N / 2 : CD_N;
+        if (!cd_sel)
+            cd_sel = kseg_dma(cd_max * 2048U, &cd_lin);
+        if (!cd_sel || !(cd_msel = kseg_dma(CD_M * 2048U, &cd_mlin)))
+            cd_fail = 1;
+        return 0;                       /* der Block steht im DMABUF      */
     }
-    if (ra_sel && !ra_busy && ra_dev == dev && lba >= ra_lba && lba < ra_lba + ra_n &&
-        get_ticks() - ra_t < 100) {
-        far_copy(DMABUF, 0, ra_sel, (unsigned)(lba - ra_lba) << 11, 2048);
+    if (dev != cd_dev) {
+        for (k = 0; k < CD_M; k++)
+            cd_mlba[k] = 0xFFFFFFFFUL;
+        cd_n = 0;
+        cd_dev = dev;
+    }
+    if (lba >= cd_lba && lba < cd_lba + cd_n && get_ticks() - cd_t < CD_T) {
+        far_copy(DMABUF, 0, cd_sel, (unsigned)(lba - cd_lba) << 11, 2048);
         return 0;
     }
-    if (!ra_sel || ra_busy)
-        return kf_dev_read(dev, lba, 1, 0, 0);
-    n = ra_max;
-    if (drv[blk[dev].drv].maxcnt < n)
-        n = drv[blk[dev].drv].maxcnt;
+    if (n == 1) {
+        for (k = 0; k < CD_M; k++)
+            if (cd_mlba[k] == lba)
+                break;
+        if (k < CD_M && get_ticks() - cd_mt[k] < CD_T) {
+            far_copy(DMABUF, 0, cd_msel, k << 11, 2048);
+            return 0;
+        }
+        cd_busy = 1;
+        r = kf_dev_read(dev, lba, 1, 0, 0);
+        cd_busy = 0;
+        if (r) {
+            cd_dev = -1;                /* evtl. Wechsel: alles vergessen */
+            return r;
+        }
+        if (k == CD_M) {
+            k = cd_hand;
+            cd_hand = (cd_hand + 1) & (CD_M - 1);
+        }
+        far_copy(cd_msel, k << 11, DMABUF, 0, 2048);
+        cd_mlba[k] = lba;
+        cd_mt[k] = get_ticks();
+        return 0;
+    }
+    n = cd_max < run ? cd_max : run;
     if (blk[dev].blocks - lba < n)
         n = (unsigned)(blk[dev].blocks - lba);
     if (!n)
         n = 1;
-    ra_busy = 1;
-    ra_dev = -1;
-    r = kf_dev_read(dev, lba, n, ra_lin, ra_sel);
-    ra_busy = 0;
-    if (r)                              /* Fehler/kein Medium: einzeln    */
+    cd_busy = 1;
+    cd_n = 0;
+    r = kf_dev_read(dev, lba, n, cd_lin, cd_sel);
+    cd_busy = 0;
+    if (r) {                            /* Fehler: diesen Block einzeln   */
+        cd_dev = -1;
         return n > 1 && !blk_nm[dev] ? kf_dev_read(dev, lba, 1, 0, 0) : -1;
-    ra_dev = dev;
-    ra_lba = lba;
-    ra_n = n;
-    ra_t = get_ticks();
-    far_copy(DMABUF, 0, ra_sel, 0, 2048);
+    }
+    cd_lba = lba;
+    cd_n = n;
+    cd_t = get_ticks();
+    far_copy(DMABUF, 0, cd_sel, 0, 2048);
     return 0;
 }
 
@@ -119,7 +158,7 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
         return -1;
     dev = vol[d].blk;
     kf_klock_enter();
-    r = blk_read(dev, lba);
+    r = blk_read_n(dev, lba, CD_N);     /* Programme lesen am Stueck      */
     if (!r && sel)                      /* sel 0: im DMABUF lassen        */
         far_copy(sel, off, DMABUF, 0, 2048);
     else if (blk_nm[dev])
@@ -128,3 +167,94 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
     return r;
 }
 
+/* ---- Platten-Cache am Stueck schreiben (6.7, 24.12.2026) ----------------
+   Bis WB_N auf der Platte benachbarte geaenderte Sektoren ab Sektor s des
+   Blocks i in einen eigenen Puffer sammeln und mit einem Auftrag schreiben;
+   vorher ging jeder Sektor (512 Byte) einzeln hinaus. Die Bloecke sind
+   dabei belegt (ref Bit 7, wie in bc_wb), das Geaendert-Bit faellt vor dem
+   Schreiben: wer waehrenddessen schreibt, setzt es neu. Der Aufrufer haelt
+   die Sperre des Geraets und hat Block i schon belegt; er zaehlt ihn auch
+   in bc_ndirty herunter.
+   -> geschriebene Sektoren, 0 = nichts (Puffer belegt, Fehler: alles wieder
+   geaendert, bc_wb schreibt einzeln und meldet) */
+#define WB_N    16
+
+static unsigned wb_sel, wb_busy, wb_fail, wb_max;
+static unsigned long wb_lin;
+extern unsigned bc_ndirty;
+void __far kf_bc_win(unsigned i);
+int __far kf_dev_write(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel);
+
+static struct bce __far *bc_e(unsigned i)
+{
+    return (struct bce __far *)MK_FP(bc_esel[i >> 12], (i & (BC_PER - 1)) * sizeof(struct bce));
+}
+
+/* Block mit dem Sektor blba (durch 4 teilbar), wie bc_lookup */
+static unsigned bc_find(int dev, unsigned long blba)
+{
+    unsigned i = BCH(BC_HASHV(dev, (unsigned)blba, (unsigned)(blba >> 16)));
+    while (i != BC_END && (BCE(i)->dev != dev || BCE(i)->lba != blba))
+        i = BCE(i)->next;
+    return i;
+}
+
+int __far bc_gather(unsigned i, unsigned s, unsigned max)
+{
+    struct bce __far *e = BCE(i);
+    int dev = e->dev, r;
+    unsigned long lba = e->lba + s;
+    unsigned n, t, k, nb = 1, blk_i[WB_N / 4 + 1];
+    unsigned char bits[WB_N / 4 + 1];
+
+    if (!wb_sel && !wb_fail) {
+        wb_max = mem_ram_kb() < 4096 ? WB_N / 2 : WB_N;
+        if (!(wb_sel = kseg_dma(wb_max * 512U, &wb_lin)))
+            wb_fail = 1;
+    }
+    if (!wb_sel || wb_busy)
+        return 0;
+    if (max > wb_max)
+        max = wb_max;
+    wb_busy = 1;
+    blk_i[0] = i;
+    bits[0] = 0;
+    for (n = 0; n < max; n++) {
+        if (s == 4) {                   /* naechster Block auf der Platte */
+            s = 0;
+            i = bc_find(dev, lba + n);
+            if (i == BC_END)
+                break;
+            e = BCE(i);
+            if ((e->ref & 0x80) || !(e->dirty & 1))
+                break;
+            e->ref |= 0x80;
+            blk_i[nb] = i;
+            bits[nb++] = 0;
+        }
+        t = 1 << s;
+        if (!(e->dirty & t))
+            break;
+        kf_bc_win(i);
+        far_copy(wb_sel, n << 9, bc_wsel, s << 9, 512);
+        e->dirty &= ~t;
+        bits[nb - 1] |= t;
+        s++;
+    }
+    for (k = 1; k < nb; k++)            /* bc_ndirty zaehlt Bloecke      */
+        if (!BCE(blk_i[k])->dirty && bc_ndirty)
+            bc_ndirty--;
+    r = kf_dev_write(dev, lba, n, wb_lin, wb_sel);
+    for (k = 0; k < nb; k++) {
+        e = BCE(blk_i[k]);
+        if (r) {
+            if (k && !e->dirty)
+                bc_ndirty++;
+            e->dirty |= bits[k];
+        }
+        if (k)
+            e->ref &= 0x7F;
+    }
+    wb_busy = 0;
+    return r ? 0 : n;
+}

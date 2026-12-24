@@ -163,7 +163,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   benachbarte eines 2-KB-Blocks jetzt zusammen (4.126 Aufträge; 386DX/40
   mit AHA-154xC in 86Box: 15.436 -> 4.254 Interrupts, Start etwa 2,5 s
   kürzer); nach einem Fehler wieder einzeln. Mit eigener Ablage des Tasks (`WBUF`, 512
-  Byte) bleibt es beim einzelnen Sektor.
+  Byte) blieb es beim einzelnen Sektor; seit 24.12.2026 sammelt `bc_gather`
+  (cdra.c) auch dort bis zu 16 Sektoren (`docs/OPTIMIERUNG.md` „Kopieren
+  von CD“).
   DGROUP war bis auf 4 Byte voll (61.436 von 61.440, lokale Bauten
   brachen ab): PROCFS-Texte liegen jetzt im Code, und die CMOS-Kopie der
   Boxen (`cmos_sel` in v86.c, 1.152 Byte) ist ein eigenes Segment, das
