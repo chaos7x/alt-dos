@@ -63,6 +63,8 @@ void __cdecl tsw(WORD FAR *save, WORD ss, WORD sp);
 void __cdecl tstart(void);
 void __cdecl int_entry(void);
 void __cdecl np_entry(void);             /* #NP: Laden bei Bedarf */
+void __cdecl ptr_entry(void);            /* Mauszeiger (SEG_PTRHND)      */
+void FAR gdi_ptrpoll(void);
 void __cdecl xcpt_entry(void);           /* Ausnahme (SEG_XCPTHND) */
 extern char __far xc_msg[200];          /* Schutzverletzung: Meldung steht an */
 void __cdecl w16_stub(void);

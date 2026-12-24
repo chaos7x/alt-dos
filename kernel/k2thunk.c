@@ -46,7 +46,7 @@ void __far kf_vio_dirty(int s) { vio_dirty(s); }
 unsigned long __far kf_vio_buf_lin(int s) { return vio_buf_lin(s); }
 unsigned long __far kf_mem_avail_kb(void) { return mem_avail_kb(); }
 unsigned __far kf_vio_mou_open(int s, int t) { return vio_mou_open(s, t); }
-int __far kf_vio_mou_read(int s, unsigned char *e) { return vio_mou_read(s, e); }
+int __far kf_vio_mou_read(int s, unsigned char *e) { return vio_mou_read(s, e, 0); }
 void __far kf_vio_mou_show(int s, int on) { vio_mou_show(s, on); }
 unsigned __far kf_vio_mou_delta(int s, int *dx, int *dy) { return vio_mou_delta(s, dx, dy); }
 void __far kf_vio_mou_pos(int s, int row, int col) { vio_mou_pos(s, row, col); }

@@ -4876,7 +4876,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (!user_ok(usel, a1, n, 1))
             return FAPI_ERROR;
         for (;;) {
-            if (vio_mou_read(s, ev)) {
+            if (vio_mou_read(s, ev, a2 & MOU_PEEK)) {
                 p = MK_FP(usel, a1);
                 for (k = 0; k < (int)n; k++)
                     p[k] = ev[k];

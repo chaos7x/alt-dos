@@ -1916,9 +1916,12 @@ static void inject(struct v86_iret *r, int t)
 }
 
 /* aus irq0, wenn er die Box unterbrochen hat (nach preempt) */
+void __far ne_ptr(struct v86_iret *r);  /* neload.c (SEG_PTRHND) */
 void __far v86_tick(struct v86_iret *r)
 {
     int t = current;
+    if (mou_new)                            /* Mauszeiger der GUI        */
+        ne_ptr(r);
     if (!ISBOX(t) || !pt_box[t])                /* (auch t < 0)          */
         return;
     if (r->eflags & 0x20000UL) {

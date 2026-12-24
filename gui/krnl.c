@@ -1324,6 +1324,8 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
         n -= r;
         if (r < k)
             break;
+        if (k >= 512)
+            gdi_ptrpoll();
     }
     if (h < NFH) {
         fh[h].pos += got;
@@ -1739,6 +1741,8 @@ void dos_int(void FAR *rv)
     for (;;) {
         fmemcpy((void FAR *)&sv[t], r, sizeof(sv[0]));
         nr_drv = 0;
+        if (r->n == 0x21 && (r->ax >> 8) > 0x44)    /* Suchen, Umbenennen */
+            gdi_ptrpoll();
         dos_int1(rv);
         if (w16_trace == 2 && r->n == 0x21)     /* Ergebnis: CF -> "E"  */
             glogn((r->fl & 1) ? "  E " : "  = ", r->ax);
@@ -2277,6 +2281,8 @@ static void dos_int1(void FAR *rv)
    Hauptschleife selbst oder in einem anderen Thread (Ton) beenden die
    GUI wie bisher, mit Eintrag im GUI.LOG. */
 #define XC_STK 4096
+#define PT_STK 2048                     /* darunter: Stapel fuer ptr_entry */
+WORD gui_ncs, ptr_sss;                  /* letztes eigenes Codesegment    */
 static struct fapi_xcpt_reg xc_reg;
 char __far xc_msg[200];
 static const char __far xc_fmt[] =
@@ -2333,6 +2339,8 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
     task_exit(t, 0xFF);                     /* -> Hauptschleife            */
 }
 
+unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
+#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
 WORD q_sel;
 void krnl_init(void)
 {
@@ -2341,12 +2349,20 @@ void krnl_init(void)
               OFFOF((void FAR *)int_entry));
     fapi_call(FAPI_SEGCTL, SEG_NPHND, SELOF((void FAR *)np_entry),
               OFFOF((void FAR *)np_entry));
-    xc_reg.ss = seg_new(XC_STK);
-    xc_reg.sp = XC_STK;
+    xc_reg.ss = seg_new(PT_STK + XC_STK);
+    xc_reg.sp = PT_STK + XC_STK;
     xc_reg.cs = SELOF((void FAR *)xcpt_entry);
     xc_reg.ip = OFFOF((void FAR *)xcpt_entry);
-    if (xc_reg.ss)
+    if (xc_reg.ss) {
+        WORD i;
         xc_arm();
+        for (i = 1; i < 64; i++)            /* noch kein Programm geladen */
+            if ((lar_p((i << 3) | 7) & 0x1800) == 0x1800)
+                gui_ncs = i;
+        ptr_sss = xc_reg.ss;
+        fapi_call(FAPI_SEGCTL, SEG_PTRHND, SELOF((void FAR *)ptr_entry),
+                  OFFOF((void FAR *)ptr_entry));
+    }
 }
 
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */

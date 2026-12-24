@@ -1621,9 +1621,16 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
     return FAPI_ERROR;
 }
 
+static unsigned long ne_phnd;           /* SEG_PTRHND: Mauszeiger der GUI  */
+extern int current;                     /* kernel.c                       */
+signed char ne_pht = -1;
+volatile unsigned char mou_new;
+
 /* Handler des Platzes t zuruecksetzen (task_end) */
 void __far ne_hreset(int t)
 {
+    if (ne_pht == t)
+        ne_pht = -1;
     ne_ihnd[t] = ne_nphnd[t] = 0;
     TXCPT(t)[1] = 0;
     TSEL40(t) = 0;
@@ -1655,6 +1662,16 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         x[0] = q->ip; x[2] = q->sp; x[3] = q->ss;
         x[1] = q->cs;
+        return 0;
+    }
+    if (op == SEG_PTRHND) {
+        ne_pht = -1;
+        if (!a)
+            return 0;
+        if ((a & 7) != 7)
+            return FAPI_ERROR;
+        ne_phnd = ((unsigned long)a << 16) | b;
+        ne_pht = (signed char)t;
         return 0;
     }
     if (op == SEG_SEL40) {              /* Ersatz fuer Selektor 0040h  */
@@ -1796,6 +1813,30 @@ static unsigned long xc_cr2(void);
 #endif
 static unsigned xc_lsl(unsigned sel);
 #pragma aux xc_lsl = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+/* Takt aus Ring 3 (irq0 -> k3_tick), ein Mausereignis wartet auf die GUI:
+   rechnet ein Win16-Programm, zieht ihr Handler den Zeiger nach
+   (SEG_PTRHND). Er prueft selbst, ob der unterbrochene Code das erlaubt;
+   sonst kommt der naechste Takt wieder. Nicht bei 32-Bit-Code/-Stapel
+   (WinG, CMACRO32). */
+void __far ne_ptr(struct v86_iret *r)
+{
+    unsigned cs = (unsigned)r->cs, sp = (unsigned)r->esp;
+    unsigned __far *s;
+    if (current != ne_pht || (r->eflags & 0x20200UL) != 0x200UL || (r->esp >> 16) ||
+        (r->eip >> 16) || sp < 256 || !(cs & 4) || (LDT(ne_pht, cs >> 3)->rsv & 0x40))
+        return;
+    sp -= 8;
+    s = MK_FP((unsigned)r->ss, sp);
+    s[0] = 0;
+    s[1] = (unsigned)r->eip;
+    s[2] = cs;
+    s[3] = (unsigned)r->eflags;
+    r->esp = sp;
+    r->cs = ne_phnd >> 16;
+    r->eip = (unsigned)ne_phnd;
+    r->eflags &= ~0x100UL;              /* TF                              */
+}
+
 static unsigned ne_r3int1(int t, void *fv);
 static unsigned ne_r3x(int t, int th, struct v86_frame *f)
 {

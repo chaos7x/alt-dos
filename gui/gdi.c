@@ -795,10 +795,12 @@ int gdi_move(short x0, short y0, short x1, short y1, short dx, short dy)
     return 1;
 }
 
+extern BYTE ptr_busy;
 /* nach einer Ausnahme mitten im Zeichnen (krnl.c gui_xcpt): nicht mehr
    busy, Register beim naechsten Zugriff neu */
 void gdi_xreset(void)
 {
+    ptr_busy = 0;
     gd.busy = 0;
     vdef = 0;
     cpl = -1;
@@ -5816,6 +5818,7 @@ int gdi_init(void)
 void gdi_done(void)
 {
     int p;
+    cur_on = 0;
     VioSetGfx(0);
     for (p = 0; p < 4; p++)
         if (pl[p]) seg_del(pl[p]);
@@ -9264,4 +9267,42 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf)
         return n > 50 ? 50 : n;
     }
     return 0;
+}
+
+/* Zeiger nachziehen, waehrend ein Win16-Programm rechnet oder Dateien
+   liest und schreibt (vom Nutzer gemeldet: er stand beim Office-Setup).
+   Windows bewegt ihn im Mausinterrupt; hier ruft der Takt des Kernels
+   gcrt.asm ptr_entry (SEG_PTRHND), dazu f_rw, dos_int und der Lader.
+   Nur zwischen zwei Aufrufen, nie mitten im Zeichnen. Die Ereignisse
+   bleiben in der Schlange, Klicks holt user_input wie bisher. */
+BYTE ptr_busy;
+void FAR gdi_ptrpoll(void)
+{
+    static struct fapi_mouevtime ev;
+    BYTE b;
+    if (!cur_on || MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK) ||
+        (ev.e.x == cpx && ev.e.y == cpy))
+        return;
+    gdi_cursor(ev.e.x, ev.e.y);
+    if (gdir) {
+        if (gd.lost || gd.gen != ogen)
+            return;                     /* Sitzungswechsel: gdi_flush     */
+        b = gd.busy;
+        gd.busy = 1;
+        if (cux >= 0)
+            dcur_hide();
+        dcur_draw();
+        gd.busy = b;
+        return;
+    }
+    if (b8 && !hwc) {
+        cbank = 0xFFFF;
+        if (b8_all || b8_bank(0) || b8_all)
+            return;
+    }
+    if (cux >= 0) {
+        blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
+        cux = -1;
+    }
+    cur_draw();
 }

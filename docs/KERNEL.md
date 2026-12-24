@@ -507,6 +507,15 @@ hat danach 21 Byte frei). Nutzer: GUI.EXE (Schutzverletzung beendet nur
 das Win16-Programm, `docs/GUI-WIN16.md`). Geprüft in QEMU und 86Box
 asus386 mit W16TEST `/F`.
 
+### Mauszeiger der Oberfläche (24.12.2026)
+
+FAPI_SEGCTL `SEG_PTRHND` (16): CX:DX = Handler, CX = 0 aus; nur ein Prozess
+(die Oberfläche), `ne_hreset` räumt auf. Reiht `vio_mou_event` ein Ereignis für
+ihn ein (`mou_new`) und unterbricht der Takt ihn im Ring 3 (16-Bit-Code und
+-Stapel, IF an), legt `ne_ptr` 0, IP, CS, FLAGS auf seinen Stapel und springt
+dorthin; IRET setzt das Programm fort. `mou_new` fällt mit MouReadEvent, auch
+mit `MOU_PEEK` (8: neuestes Ereignis, bleibt in der Schlange).
+
 ### Selektor 0040h aus Win16-Code (6.6, 14.12.2026)
 
 Windows 3.x hat in der GDT einen Eintrag 40h auf den BIOS-Datenbereich,
