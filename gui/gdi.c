@@ -6043,13 +6043,10 @@ DWORD API SetPixel(HDC h, short x, short y, DWORD c)
                 Y >= d->c.r[i].top && Y < d->c.r[i].bottom) {
                 /* 256 Farben mit PALETTEINDEX/PALETTERGB: Windows 3.1
                    liefert FF000000h + Platz der Systempalette (R_PAL8) */
-                if (ACQ) {
-                    cpu_on(X, Y, X + 1, Y + 1, 1);
-                    cpu_off();
-                }
+                PIX v = ACQ ? rp(c) : getpx(X, Y);      /* nicht zuruecklesen */
                 if (b8 && !hc && ((BYTE)(c >> 24) == 1 || (BYTE)(c >> 24) == 2))
-                    return 0xFF000000UL | pal_h2w((BYTE)getpx(X, Y));
-                return px_rgb(getpx(X, Y));
+                    return 0xFF000000UL | pal_h2w((BYTE)v);
+                return px_rgb(v);
             }
         return 0xFFFFFFFFUL;
     }
@@ -6064,8 +6061,8 @@ DWORD API GetPixel(HDC h, short x, short y)
     if (X < 0 || Y < 0 || X >= tw || Y >= th)
         return 0xFFFFFFFFUL;
     if (ACQ) {
-        cpu_on(X, Y, X + 1, Y + 1, 1);
-        cpu_off();
+        cpu_on(X & ~15, Y & ~7, (X & ~15) + 16, (Y & ~7) + 8, 1);
+        cpu_off();                      /* oft folgen die Nachbarn       */
     }
     return px_rgb(getpx(X, Y));
 }
