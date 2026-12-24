@@ -413,17 +413,24 @@ static unsigned long sa_mk(unsigned s, unsigned n, int lazy)
 
 unsigned long __far sa_new(unsigned n, int lazy)
 {
-    unsigned s, i;
+    unsigned s, i, neu;
 
     if (n > 16 || sa_init() || (lazy && !sa_room(n)))
         return 0;
-    for (i = 0; i < SA_SLOTS; i++) {
-        s = (sa_hint + i) & (SA_SLOTS - 1);
-        if (!(SA_BM(s) & (1 << (s & 7))))
-            break;
-    }
-    if (i == SA_SLOTS)
-        return 0;
+    /* erst in den 4-MB-Strecken, die schon eine Seitentabelle haben, sonst
+       waechst mit jedem Start der GUI eine dazu (4 KB, nie wieder frei) */
+    for (neu = 0; neu < 2; neu++)
+        for (i = 0; i < SA_SLOTS; i++) {
+            s = (sa_hint + i) & (SA_SLOTS - 1);
+            if (!neu && !SA_PT(s >> 6))
+                i += 63 - (s & 63);     /* Strecke ohne Tabelle          */
+            else if (!(s & 7) && SA_BM(s) == 0xFF)
+                i += 7;
+            else if (!(SA_BM(s) & (1 << (s & 7))))
+                goto frei;
+        }
+    return 0;
+frei:
     SA_BM(s) |= (unsigned char)(1 << (s & 7));   /* vor sa_ptab: das kann
                                                    schlafen (auslagern) */
     sa_hint = s + 1;
