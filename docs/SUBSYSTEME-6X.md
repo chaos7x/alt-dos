@@ -28,6 +28,13 @@ abschaltbarer Versuch (Version 6.99) vorgemerkt – `docs/FAHRPLAN.md` Schritt 5
 Liste „Bewusst nicht für 6.x“ am Ende ist der Stand vom 21.12.2026 und
 wird vor Beginn Punkt für Punkt neu entschieden.
 
+**Nachtrag 24.12.2026** (Entscheidung des Nutzers): In 6.8 werden Win16
+und Win32s eigene Module, `WIN16.DLL` und `WIN32S.DLL`, die erst bei Bedarf
+geladen werden. GUI.EXE behält die eigene Oberfläche. Der Prozess bleibt in
+6.8 derselbe; `WIN16.DLL` in einen eigenen Prozess zu legen, ist der
+Vorschlag für 6.99. Damit kommt 6.x dem Modell näher, in dem jedes
+Subsystem ein Modul bei Bedarf ist – `docs/FAHRPLAN.md` „6.8“.
+
 ## Gegenüberstellung
 
 | 7.x-Modell | 6.x heute | Bewertung |

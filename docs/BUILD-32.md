@@ -37,6 +37,50 @@ Compiler für den 7.0-Kernel: noch offen (Entscheidung des Nutzers,
 Watcom spricht die gemeinsame Konvention mit dem 16-Bit-Code, für GCC
 das Wine-Erbe und der Crosscompiler-Weg ohne Linux-Annahmen.
 
+## Zielprozessor
+
+Entscheidung des Nutzers (24.12.2026): AT-DOS 7.x braucht mindestens einen
+486, und das gilt auch für den Compiler. Kein Befehl, den der 486 nicht
+kennt, darf ungeprüft in Kernel, Treiber oder den eigenen Win32-Kern
+geraten.
+
+**Umsetzung (Vorschlag):**
+
+| Teil | Übersetzt für |
+|---|---|
+| Kernel, Treiber, Subsysteme, KERNEL32/USER32/GDI32 | `-march=i486` |
+| große DLLs aus Wine | getrennt, `-march=pentium2` (kein SSE, damit auch kein SSE2) |
+| 6.x | unverändert Open Watcom `-3` |
+
+**Was `tools/setup-32.sh` heute einrichtet, reicht dafür nicht** (gelesen
+und mit GCC 13.3 unter Ubuntu 24.04 nachgemessen, 24.12.2026):
+
+| Werkzeug | Vorgabe | Eigene `libgcc` |
+|---|---|---|
+| `i686-elf-gcc` 14.2 (`--cross`) | `pentiumpro` (aus `gcc/config.gcc`; hier nicht gebaut) | mit derselben Vorgabe gebaut, also ebenfalls ab Pentium Pro |
+| MinGW `i686-w64-mingw32-gcc` (apt) | `pentiumpro` | enthält `CMOV` und SSE-Befehle |
+| `gcc -m32` (apt) | `i686` | enthält `CMOV`, SSE und `ENDBR32` |
+
+- `-march=i486` wirkt nur auf den eigenen Code. Die `libgcc` bleibt, wie
+  sie gebaut wurde: Schon eine 64-Bit-Division ruft `__udivdi3` daraus,
+  und die ist nicht für den 486 übersetzt.
+- `CMPXCHG8B` erzeugt GCC für den 486 nicht selbst. Ein 64-Bit-Vergleich
+  mit Tausch wird zum Aufruf `__sync_val_compare_and_swap_8`, den wir
+  bereitstellen müssen.
+
+**Daraus folgt für die Kette (Vorschlag, Skript noch unverändert):**
+
+1. Eigene GCC-Kette für den 486: `TARGET=i486-elf`, bei Bedarf dazu
+   `--with-arch=i486`. Damit entsteht auch die `libgcc` für den 486.
+2. Für den eigenen Win32-Kern ebenso ein MinGW für den 486, oder Bau ohne
+   die mitgelieferten Bibliotheken.
+3. Prüfung im Bau: fertige Dateien mit `objdump -d` nach Befehlen
+   durchsuchen, die der 486 nicht kennt (`CMOV`, `CMPXCHG8B`, `SYSENTER`,
+   `RDTSC`, MMX, SSE, `ENDBR32`, lange `NOP`), und sonst abbrechen. Stellen
+   hinter einer CPU-Prüfung kommen auf eine Ausnahmeliste.
+4. Zur Laufzeit zählt 86Box mit einer 486-Maschine. Ob QEMU mit
+   `-cpu 486` jeden neueren Befehl ablehnt, ist nicht geprüft.
+
 ## Hinweise
 
 - `--cross` baut nur `all-gcc` und `libgcc` (kein libc). Version im Kopf

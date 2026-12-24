@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Anforderungen an den Kernel von AT-DOS 7.x
 
-Stand 24.12.2026; Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
+Stand 24.12.2026 (am Abend ergänzt: „Mindestrechner“, Win32-Kern);
+Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
 neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, noch kein Code
 und kein Entwurf. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
 Kernel auf – Win32 (PE), WOW (NE), AT-DOS 16 (FX 2, FAPI), DOS-Box
@@ -45,6 +46,33 @@ das Folgende in den 7.x-Kernel von der ersten Fassung an.
    Vorarbeit vorhanden: `EXT.IFS` (ext2/ext3 schreibend,
    `docs/EXT-SCHREIBEN.md`), PROCFS (`docs/KERNEL.md`), Laufwerke ohne
    Buchstaben (`MOUNT=`).
+
+## Mindestrechner
+
+**AT-DOS 7.x braucht mindestens einen 486** (Entscheidung des Nutzers,
+24.12.2026). Das gilt für den Kernel, den eigenen Win32-Kern (unten
+„Schichten“) und den Compiler (`docs/BUILD-32.md` „Zielprozessor“). Der
+386 bleibt bei der 6.x; Win32-Programme bekommt er dort mit der 6.8
+(`docs/FAHRPLAN.md`).
+
+**Mindest-RAM** (Entscheidung des Nutzers, 24.12.2026, gilt auch für die
+Versuchsversion 6.99):
+
+- Unter dem Mindestwert **sperrt das Setup** die Installation.
+- Ein schon installiertes System **startet trotzdem**, mit einer Warnung.
+- Der **Wert steht noch nicht fest**. Er wird erst festgelegt, wenn der
+  Bedarf gemessen ist: für 7.x am 7.x-Kernel, für 6.99 an den getrennten
+  Prozessen. Die übrige 6.x bleibt, wie sie ist (ab 2 MB).
+
+Was der 486 dem Kernel gibt und was ihm fehlt (Vorschlag, beim Entwurf zu
+prüfen):
+
+| Punkt | Lage | Vorschlag |
+|---|---|---|
+| `BSWAP`, `XADD`, `CMPXCHG`, `INVLPG`; Schreibschutz auch für den Kernel (CR0.WP) | ab dem 486 vorhanden | ohne 386-Weg benutzen; WP vereinfacht Copy-on-Write |
+| `CMPXCHG8B` | erst ab dem Pentium; manche Win32-Programme setzen es voraus | im Kernel nachbilden (Ausnahme 6, ungültiger Befehl) |
+| Koprozessor | fehlt dem 486SX | FPU-Emulator wie in 6.x (`EMU387.SYS`, `docs/OPTIMIERUNG.md` D3), nur geladen, wenn nötig |
+| 4-MB-Seiten, globale Seiten, `SYSENTER`, `CMOV`, `RDTSC` | erst ab Pentium bzw. Pentium Pro/II | beim Start prüfen, sonst der einfache Weg |
 
 ## Was Wine vom Kernel braucht
 
@@ -109,7 +137,8 @@ kommt:
   in 11.20. Pentium II und III auf dem P3B-F haben kein SSE2; dort muss
   man eigens ohne bauen. `kernelbase.dll` ließ sich so ganz ohne
   SSE-Befehle bauen, in `ntdll.dll` blieben noch welche – vor dem
-  Einsatz zu klären.
+  Einsatz zu klären. Vorschlag: ein eigener Bau der Wine-DLLs für den
+  Pentium II ohne SSE2 (`docs/BUILD-32.md` „Zielprozessor“).
 - **Zufällige Ladeadressen** (seit 11.22). Der Wine-Server vergibt die
   Adresse je Datei, für alle Prozesse gleich, Code bleibt also teilbar.
   Der Kernel braucht dafür eine Zufallsquelle.
@@ -232,6 +261,19 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
 - **FAPI32 ist ausdrücklich nicht der Unterbau** von Win32, POSIX oder
   der Box – sonst wäre es derselbe Fehler wie bei NT, nur mit FAPI statt
   Win32. Alle Subsysteme stehen gleichrangig auf der nativen API.
+
+**Win32: eigener Kern, Wine obendrauf** (Entscheidung des Nutzers,
+24.12.2026):
+
+- `KERNEL32`, `USER32` und `GDI32` sind **von uns** und laufen ab dem 486.
+  Den Anfang macht das Win32s der 6.8 (`docs/FAHRPLAN.md` Schritt 5).
+- **Große DLLs kommen aus Wine 12**, für stärkere Rechner.
+- Jedes Subsystem ist ein Modul, das erst geladen wird, wenn ein Programm
+  es braucht (Regel „Nur zahlen, was läuft“).
+
+Offen ist, wo genau die Grenze liegt: Viele Wine-DLLs setzen auf
+`ntdll`-Funktionen und auf Interna von Wines eigenem USER32/GDI32. Welche
+DLLs sich ohne diese einsetzen lassen, ist je DLL zu prüfen.
 
 ## Laufwerksbuchstaben
 

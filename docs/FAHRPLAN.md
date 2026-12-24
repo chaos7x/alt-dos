@@ -5,8 +5,9 @@ Stand 15.12.2026, mit dem Nutzer besprochen und von ihm freigegeben;
 ergänzt am 17.12.2026 (Abschluss der 16-Bit-Linie mit 6.7/5.7,
 Win32s ans Ende von 6.x, Versionsschema 7.x–9.x, Format und Treiber
 nach 6.x – grob, als Richtung gemeint) und am 22.12.2026 (Trennung von
-Kernel und Subsystemen in 6.7/6.8, Versuchsversion 6.99). Stand der Schritte nachgezogen am
-21.12.2026.
+Kernel und Subsystemen in 6.7/6.8, Versuchsversion 6.99) und am
+24.12.2026 (Inhalt der 6.8, 7.x ab dem 486). Stand der Schritte
+nachgezogen am 21.12.2026.
 Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
 weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
 den Fachdokumenten, auf die jeder Abschnitt verweist; die Einzelpunkte
@@ -37,8 +38,8 @@ ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
 | 2 | Tempo und Speicher | PowerPoint gegen Windows 3.1, Optimierungsliste, FPU |
 | 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
-| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, schnellere Videoausgabe (6.7 und 5.7), Trennung von Kernel und Subsystemen (6.7/6.8), zuletzt Win32s (6.x) |
-| 6 | 7.0 | 32 Bit, WOW, UEFI, kleine HAL, ELF |
+| 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, schnellere Videoausgabe (6.7 und 5.7), dann 6.8: Trennung von Kernel und Subsystemen, WIN16.DLL/WIN32S.DLL, Win32s und Win32c (nur 6.x) |
+| 6 | 7.0 | 32 Bit ab dem 486, WOW, UEFI, kleine HAL, ELF |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
 entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
@@ -162,10 +163,10 @@ Feature-Abschluss der 16-Bit-Linie.** Dazu gehören:
 - **Win32s** als „I-Tüpfelchen“ ganz am Ende: Win32-Programme über die
   Win16-Schicht, wie Win32s 1.30 unter Windows 3.1 (Idee in
   `docs/GUI-WIN16.md`, „Später: Win32“). Nur 6.x, weil Win32s einen
-  386 braucht – in 6.7 oder einer kleinen 6.8. Win32 richtig erst
-  mit 7.0.
+  386 braucht. Seit dem 24.12.2026 fest für die **6.8**, mit größerem
+  Umfang (Abschnitt „6.8“ unten). Win32 richtig erst mit 7.0.
 - **Trennung von Kernel und Subsystemen** (vorgemerkt 22.12.2026, nur
-  6.x), Abschnitt unten.
+  6.x; seit 24.12.2026 für die 6.8), Abschnitt unten.
 - **Mehrsprachige Programme** (Wunsch des Nutzers, 23.12.2026, aus 7.0
   vorgezogen, 6.7 und später): `SET LANG=EN`, Stufen in
   `docs/MEHRSPRACHIG.md`.
@@ -210,8 +211,9 @@ Programm-Managers, Zubehör aus osFree und GW-BASIC
 (`docs/FUNKTIONEN.md`), DOS-Box-Code nur bei Bedarf
 (`docs/BOXCODE-BEDARF.md`).
 
-Danach gibt es auf 5.x und 6.x nur noch Pflege und Fehlerbehebungen;
-Neues kommt nur noch in 7.x.
+Danach gibt es auf 5.x (nach 5.7) und 6.x (nach 6.8, abgesehen vom
+Versuch 6.99) nur noch Pflege und Fehlerbehebungen; Neues kommt nur noch
+in 7.x.
 
 **Schnittstellen in 6.x festzurren** (Entscheidung des Nutzers,
 17.12.2026): Treiberschnittstellen (`docs/DDI.md`) und APIs werden in
@@ -221,7 +223,38 @@ Rückport nach 5.x kurz (Watcom-C, 16 Bit, FX), aus 7.x (ELF, GCC,
 flacher Speicher) wäre er ein halber Neubau. Nach dem Wechsel auf 7
 muss an den Schnittstellen nichts mehr zurück.
 
-#### Trennung von Kernel und Subsystemen (6.7/6.8, vorgemerkt)
+#### 6.8: WIN16.DLL, WIN32S.DLL und Win32
+
+Entscheidungen des Nutzers (24.12.2026). Beginn erst nach der Freigabe
+der 6.7; bis auf die Probe W0 (unten) noch kein Code.
+
+- **`WIN16.DLL` und `WIN32S.DLL` als eigene Module**, geladen erst, wenn
+  ein Programm sie braucht. GUI.EXE behält die eigene Oberfläche. Wer nur
+  eigene Programme startet, zahlt weder für Win16 noch für Win32.
+- **Win32s**, und darüber hinaus **so viel wie möglich vom Umfang von
+  Windows 95** (Win32c).
+- **Prüfstein ist Office 95.** Testrechner dafür ist der 386DX/40 mit
+  16 MB; mit 4 MB wird nur geprüft, ob Win32s schlank bleibt. Office 95
+  liegt noch nicht vor.
+- **Ausnahme von der Leitlinie**: Bisher galt „flache 32-Bit-Programme
+  erst mit 7.0“. In der 6.8 laufen sie in Ring 3, der Kernel bleibt
+  16 Bit. 5.x bekommt nichts davon.
+
+Stand: Die Probe W0 ist fertig (Fenster, Zeichnen, in 86Box gemessen), auf dem
+eigenen Zweig `claude/project-thread-15xrp4`, dort auch das Konzept
+`docs/WIN32S.md`. Es beschreibt nur Win32s und schließt Windows-95-
+Programme mit Threads noch aus; vor Beginn ist es um Win32c zu ergänzen.
+
+Vorschläge, noch nicht entschieden:
+
+- **Reihenfolge**: erst Win32s vollständig, dann kleine Programme für
+  Windows 95, dann Word 95, zuletzt das übrige Office 95. Neue Teile
+  (lange Dateinamen, Registry, Threads, COMCTL32) nach dem Bedarf echter
+  Programme.
+- **Gemeldete Windows-Version je Programm einstellbar**, weil manche
+  Programme unter Win32s anderes erwarten als unter Windows 95.
+
+#### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 
 Entscheidung des Nutzers (22.12.2026): Als letzte größere Neuerung kommt
 ab 6.7 oder 6.8 die Trennung von Kernel und Subsystemen in die 6.x, so
@@ -238,6 +271,8 @@ der Freigabe von 6.6.
   `fork()`/Copy-on-Write bleibt 7.x.
 - **Ausnahme Win16**: Win16 und GUI bleiben ein Prozess wie unter
   Windows 3.1, mit Rücksicht auf die schwachen Prozessoren der Zeit.
+  Daran ändert `WIN16.DLL` nichts: ein eigenes Modul, aber im selben
+  Prozess.
 
 **Versuchsversion 6.99: „Win16 und GUI getrennt“** (Machbarkeitsnachweis,
 Idee des Nutzers, 22.12.2026; erst für 6.7/6.8 vorgemerkt, am selben Tag
@@ -255,6 +290,12 @@ Prozess. Rahmen:
   6.x – vor dem ersten Bau die Rechnung dafür anpassen.
 - **Abschaltbar**: Standard bleibt der gemeinsame Prozess, die
   getrennte Fassung ist eine wählbare Variante.
+- **Aufbau** (Vorschlag, 24.12.2026): 6.99 legt die `WIN16.DLL` der 6.8 in
+  einen eigenen Prozess. Der Schnitt in 6.8 ist damit die Vorarbeit.
+- **Mindest-RAM** (Entscheidung des Nutzers, 24.12.2026): Das Setup sperrt
+  unter dem Mindestwert, ein installiertes System startet mit Warnung
+  weiter. Wert erst nach der Messung (`docs/KERNEL-7X.md`
+  „Mindestrechner“).
 - **Messen** auf 486, Pentium und Pentium II in 86Box gegen den
   gemeinsamen Prozess: Tempo, dazu der Speicherbedarf. Zu klären ist, was
   der Wechsel über die Prozessgrenze kostet und ob es reicht,
@@ -293,6 +334,12 @@ Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
 Erst wenn die Schritte 1–5 durch sind. 7.0 soll vor allem unter QEMU
 und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
 
+- **Mindestens ein 486** (Entscheidung des Nutzers, 24.12.2026), auch für
+  den Compiler; Mindest-RAM nach Messung: `docs/KERNEL-7X.md`
+  „Mindestrechner“, `docs/BUILD-32.md` „Zielprozessor“.
+- **Win32-Kern von uns** (KERNEL32, USER32, GDI32), große DLLs aus Wine 12
+  auf stärkeren Rechnern (Entscheidung des Nutzers, 24.12.2026):
+  `docs/KERNEL-7X.md` „Schichten der Programmierschnittstellen“.
 - **32-Bit-Kernel**, `klock` ganz weg, Win32 (`docs/BUILD-32.md`,
   `docs/LEITLINIEN.md`).
 - **WOW**: Win16-Programme als eigene Prozesse wie unter Windows NT;
@@ -375,4 +422,6 @@ Ziele Proxmox/QEMU und P3B-F mit Matrox Millennium in 86Box –
   5.x ebenso. Eine Datei mit niedriger Version dürfte ein Setup durch
   das Microsoft-Original ersetzen. Bis dahin melden sich eingebaute
   Module im Systemverzeichnis mit Größe 0 und Version 3.11
-  (`bmod_sys`, `docs/GUI-WIN16.md`). Mit WOW in 7.0 neu ansehen.
+  (`bmod_sys`, `docs/GUI-WIN16.md`). Mit WOW in 7.0 neu ansehen. Mit
+  `WIN16.DLL` in 6.8 ist zu klären, ob sie dort mit hineinkommen oder
+  einzeln bleiben.

@@ -971,7 +971,13 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Stufe 1–7 erledigt 23.12.2026, GUI.EXE über `gui_*.po`, Kernel über `kernel_*.po`, Treiber/IFS über `drv_*.po`, CONFIG.SYS-Erklärungen in `nls/en/config.sys` und `nls/en/treiber.def`; neue deutsche Texte in `nls/en/*.po`
   nachtragen, Übersetzung nie länger als das Original),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
-- **7.0**: 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
+- **6.8** (Entscheidungen des Nutzers, 24.12.2026; Beginn erst nach der
+  Freigabe von 6.7): `WIN16.DLL` und `WIN32S.DLL` als Module bei Bedarf,
+  Win32s und so viel wie möglich von Windows 95, Prüfstein Office 95 –
+  `docs/FAHRPLAN.md` „6.8“.
+- **7.0** (mindestens ein 486, auch für den Compiler; KERNEL32/USER32/GDI32
+  von uns, große DLLs aus Wine 12; Mindest-RAM nach Messung; Nutzer,
+  24.12.2026): 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
   (`docs/BUILD-32.md`, `docs/LEITLINIEN.md`); Grafik und Subsysteme
   (USER/GDI in Ring 3 wie NT 3.51, neutraler Anzeigedienst, X11 statt
   Wayland, Win32 nicht Unterbau der anderen Subsysteme, Ziele QEMU/
@@ -1014,7 +1020,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
   (Seitentabellen, 32-Bit-TSS/Gates) sind nur Daten, 32-Bit-Code nur dort,
   wo die CPU ihn erzwingt (Eintritt/Austritt V86, Interrupts aus V86 über
   32-Bit-Gates) – als kleine, abgegrenzte Stücke. Zielhardware: läuft gut
-  auf einem 386SX mit 2 MB. Flache 32-Bit-Programme erst mit 7.0.
+  auf einem 386SX mit 2 MB. Flache 32-Bit-Programme erst mit 7.0
+  (Ausnahme seit 24.12.2026: Win32s/Win32c in 6.8, nur Ring 3).
   Vorarbeit in 5.0 erledigt: Kernel-Code und -Daten in getrennten Segmenten
   (wie der 16-Bit-Kernel von OS/2 1.x); weitere Tabellen, Stacks und Puffer
   können später in eigene Segmente (`kseg_alloc`).

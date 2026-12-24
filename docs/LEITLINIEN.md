@@ -27,7 +27,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   neu laden, `docs/KERNEL.md`), weitere nur, wenn sie in 86Box messbar
   etwas bringen. 486-Befehle nur hinter dieser Prüfung, immer mit einem
   386-Weg daneben. Die letzte 6.x ist die finale 16-Bit-Version vor 7.0;
-  erst 7.0 darf den 486 voraussetzen (offen bis zur Planung von 7.0).
+  erst 7.0 setzt den 486 voraus (entschieden 24.12.2026,
+  `docs/KERNEL-7X.md` „Mindestrechner“).
 
 - Laufwerkszugriffe asynchron statt synchron (andere Tasks laufen weiter)
 

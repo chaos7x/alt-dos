@@ -1692,10 +1692,14 @@ Rahmen). Deshalb:
 
 1. Optional ein eigenes „Win32s“ über Win16 nativ (nur 6.x, nicht 5.x):
    PE-Lader, 32-Bit-Codesegmente in der LDT, Thunks nach USER/GDI.
-   Bricht dort „Programme bleiben 286“ – vorher abstimmen.
-2. AT-DOS 7.0 mit 32-Bit-Kernel: Win32 als Kern (USER32/GDI32 aus Wine,
-   eigener Grafiktreiber statt x11drv), Win16 darüber wie WOW. ReactOS
-   nur als Vorbild für die NT-Struktur.
+   Abgestimmt (Entscheidung des Nutzers, 24.12.2026): kommt in 6.8 als
+   `WIN32S.DLL`, dazu so viel wie möglich vom Umfang von Windows 95;
+   Prüfstein Office 95 (`docs/FAHRPLAN.md` „6.8“).
+2. AT-DOS 7.0 mit 32-Bit-Kernel: Win32 mit eigenem KERNEL32, USER32 und
+   GDI32, große DLLs aus Wine 12 auf stärkeren Rechnern (Entscheidung des
+   Nutzers, 24.12.2026, vorher: USER32/GDI32 aus Wine; `docs/KERNEL-7X.md`
+   „Schichten“), Win16 darüber wie WOW. ReactOS nur als Vorbild für die
+   NT-Struktur.
 
 ## Nebenbei gewünscht
 
