@@ -419,6 +419,74 @@ static void metrics(HDC d)
     }
 }
 
+/* TrueType: Hoehen je Groesse. Windows nimmt sie aus der Tabelle VDMX der
+   Schrift, gerundete Masse liegen oft um einen Punkt daneben - Graph 5
+   waehlt danach die Teilung der Achse. Je Zeile zehn Groessen, je Groesse
+   Hoehe/Aufstrich/innerer Durchschuss (em = Hoehe - Durchschuss),
+   dazu mittlere Breite/aeusserer Durchschuss.
+   tools/mkfonts.py --hoehen liest die Sollwerte fuer die eigenen Schriften */
+static void tthoehen(HDC d)
+{
+    static LPCSTR fc[3] = { "Arial", "Times New Roman", "Courier New" };
+    static LPCSTR nm[3] = { "Arial", "Times", "CourierNew" };   /* ohne Leerzeichen */
+    static LPCSTR vz[3] = { "em", "zelle", "breite" };
+    int f, s, z, i, h;
+    TEXTMETRIC tm;
+    lg_group("TXT.TrueType");
+    for (f = 0; f < 3; f++)
+        for (s = 0; s < 4; s++)
+            for (z = 0; z < 3; z++)
+                for (h = z == 1 ? 13 : z ? 10 : 8; h < (z ? 68 : 128); h += 10) {
+                    v[0] = 0;
+                    for (i = h; i < h + 10; i++) {
+                        HFONT n = mkfont(fc[f], z == 1 ? i : -i, s & 1 ? 700 : 400, s >> 1, 0, 0);
+                        HFONT o = SelectObject(d, n);
+                        GetTextMetrics(d, &tm);
+                        if (z == 2)
+                            wsprintf(v + lstrlen(v), " %d/%d", tm.tmAveCharWidth,
+                                     tm.tmExternalLeading);
+                        else
+                            wsprintf(v + lstrlen(v), " %d/%d/%d", tm.tmHeight,
+                                     tm.tmAscent, tm.tmInternalLeading);
+                        SelectObject(d, o);
+                        DeleteObject(n);
+                    }
+                    wsprintf(k, "%s.%s%s.%s.%d", nm[f], (LPCSTR)(s & 1 ? "fett" : "normal"),
+                             (LPCSTR)(s & 2 ? "kursiv" : ""), vz[z], h);
+                    lg_raw(k, v);
+                }
+}
+
+/* Rasterschriften von Windows: bei uns zeichnet eine TrueType-Schrift, die
+   Masse muessen trotzdem stimmen (Dialogeinheiten). Je Groesse Hoehe/
+   Aufstrich/innerer Durchschuss/mittlere/groesste Breite */
+static void rasmasse(HDC d)
+{
+    static LPCSTR fc[4] = { "MS Sans Serif", "MS Serif", "Courier", "Helv" };
+    static LPCSTR nm[4] = { "MSSans", "MSSerif", "Courier", "Helv" };
+    int f, b, z, i, h;
+    TEXTMETRIC tm;
+    lg_group("TXT.Raster");
+    for (f = 0; f < 4; f++)
+        for (b = 0; b < 2; b++)
+            for (z = 0; z < 2; z++)
+                for (h = 10; h < 30; h += 5) {
+                    v[0] = 0;
+                    for (i = h; i < h + 5; i++) {
+                        HFONT n = mkfont(fc[f], z ? i : -i, b ? 700 : 400, 0, 0, 0);
+                        HFONT o = SelectObject(d, n);
+                        GetTextMetrics(d, &tm);
+                        wsprintf(v + lstrlen(v), " %d/%d/%d/%d/%d", tm.tmHeight, tm.tmAscent,
+                                 tm.tmInternalLeading, tm.tmAveCharWidth, tm.tmMaxCharWidth);
+                        SelectObject(d, o);
+                        DeleteObject(n);
+                    }
+                    wsprintf(k, "%s.%d.%s.%d", nm[f], b ? 700 : 400,
+                             (LPCSTR)(z ? "zelle" : "em"), h);
+                    lg_raw(k, v);
+                }
+}
+
 static void widths(HDC d, LPCSTR face, int h, int wt)
 {
     static int w[224];
@@ -661,6 +729,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     extents2(dm);
     extents(dm);
     enums(dm, hi);
+    tthoehen(dm);
+    rasmasse(dm);
     lg_group("TXT.Bild");
     run("Basis", c_basis);
     run("Hintergrund", c_hinter);

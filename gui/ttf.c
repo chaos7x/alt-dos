@@ -50,7 +50,6 @@ struct face {
 static WORD fc_sel;             /* Segment: struct face[fc_cap]         */
 static WORD fc_cap;
 static BYTE fc_n, fc_done;
-static WORD __far fc_ad[NFACE];  /* winAscent+winDescent bei 1000 ppem, 0 = noch nicht */
 #define FC(i)   ((struct face FAR *)MKFP(fc_sel, (i) * sizeof(struct face)))
 /* Tabelle auf n Plaetze zu sz Byte vergroessern (used belegt); 0 = kein
    Speicher, die alte bleibt */
@@ -97,6 +96,7 @@ struct rfont {
     BYTE  used, face, bold;     /* bold: nachgebildet                    */
     BYTE  kind;                 /* 0 TrueType/Raster, 1 Type 1           */
     BYTE  ital;                 /* kursiv nachgebildet (geschert)        */
+    BYTE  mas;                  /* Masse einer Rasterschrift: ras_tab + 1 */
     WORD  xsel;                 /* Type 1: Zeichenbefehle (t1.c)         */
     WORD  ppem, sel, top;       /* Glyphensegment, erstes freies Byte    */
     WORD  selsz;                /* Groesse des Glyphensegments           */
@@ -584,7 +584,7 @@ static WORD fr_sel;             /* Segment: struct frec[fr_cap], 0 = keins */
 static WORD fr_cap;
 /* Merkliste von tt_find (dort erklaert) */
 #define NTFC    8
-static struct { char fam[32]; BYTE style, n; short r; } __far tfc[NTFC];
+static struct { char fam[32]; BYTE style, n, ras; short r; } __far tfc[NTFC];
 static WORD fr_n;               /* > NFREC: zu viele, nicht merken       */
 #define FR(i)   ((struct frec FAR *)MKFP(fr_sel, (i) * sizeof(struct frec)))
 static void fr_add(void)
@@ -1275,6 +1275,51 @@ static const char __far ts_ras[] =
     "MS Sans Serif\0Arial\0Helv\0Arial\0Small Fonts\0Arial\0"
     "MS Serif\0Times New Roman\0Tms Rmn\0Times New Roman\0"
     "Courier\0Courier New\0";
+/* ... und welche Masse gelten (ras_tab), in derselben Reihenfolge */
+static const BYTE __far ts_rnr[] = { 1, 1, 4, 2, 2, 3 };
+BYTE __far tt_lras;             /* tt_find: Rasterschrift ersetzt (1..4)  */
+BYTE __far tt_rqras;            /* tt_realize: diese Masse verwenden      */
+/* Masse der Rasterschriften von Windows 3.1 je Groesse, mit GetTextMetrics
+   gemessen (auch die von GDI vergroesserten): Schrift, tmHeight, tmAscent,
+   tmInternalLeading, tmAveCharWidth, tmMaxCharWidth; nachgebildet fett ist
+   jedes Zeichen einen Punkt breiter. Dialoge rechnen ihre Einheiten daraus,
+   mit den Massen von Arial gerieten sie zu schmal (Word "Tips und Tricks").
+   Gewaehlt wird die groesste, die nicht zu hoch ist, sonst die kleinste */
+static const struct { BYTE fam, h, asc, il, av, mx; } __far ras_tab[] = {
+    { 1, 13, 11, 2,  5, 11 }, { 1, 16, 13, 3,  7, 14 }, { 1, 20, 16, 4,  8, 16 },
+    { 1, 24, 19, 6,  9, 19 }, { 1, 26, 22, 4, 10, 22 }, { 1, 29, 23, 5, 12, 24 },
+    { 1, 32, 26, 6, 14, 28 }, { 1, 37, 29, 5, 16, 32 },
+    { 2, 10,  8, 2,  4,  8 }, { 2, 11,  9, 2,  5,  9 }, { 2, 13, 11, 2,  5, 11 },
+    { 2, 16, 13, 3,  6, 14 }, { 2, 19, 15, 3,  8, 18 }, { 2, 20, 16, 4,  8, 16 },
+    { 2, 21, 16, 3,  9, 17 }, { 2, 22, 18, 4, 10, 18 }, { 2, 26, 22, 4, 10, 22 },
+    { 2, 27, 21, 3, 12, 23 }, { 2, 30, 24, 6, 12, 24 }, { 2, 32, 26, 6, 12, 28 },
+    { 2, 33, 27, 6, 15, 27 }, { 2, 35, 27, 3, 16, 33 },
+    { 3, 13, 11, 0,  8,  8 }, { 3, 16, 13, 0,  9,  9 }, { 3, 20, 16, 0, 12, 12 },
+    { 3, 26, 22, 0, 16, 16 },
+    { 4,  6,  5, 1,  3, 13 }, { 4,  8,  7, 1,  4,  7 }, { 4, 10,  8, 2,  4,  8 },
+    { 4, 11,  9, 2,  5,  9 }, { 4, 12, 10, 2,  6, 26 }, { 4, 16, 14, 2,  8, 14 },
+    { 4, 20, 16, 4,  8, 16 },
+};
+#define NRAS (sizeof(ras_tab) / sizeof(ras_tab[0]))
+/* Zeile + 1 fuer Schrift fam und Hoehe lfh, 0 = groesser als alle */
+static BYTE ras_row(BYTE fam, short lfh)
+{
+    BYTE i, b = 0;
+    WORD w = lfh < 0 ? -lfh : lfh, v, best = 0;
+    for (i = 0; i < NRAS; i++) {
+        if (ras_tab[i].fam != fam)
+            continue;
+        v = ras_tab[i].h - (lfh < 0 ? ras_tab[i].il : 0);
+        if (!b || (v <= w && v > best)) {
+            b = i + 1;
+            best = v;
+        }
+        if (i + 1 == NRAS || ras_tab[i + 1].fam != fam)
+            if (w > v + 3)
+                return 0;
+    }
+    return b;
+}
 static const char __far ts_sec[] = "FontSubstitutes", ts_ini[] = "WIN.INI";
 static char __far ts_buf[34];
 static const char __far *ts_skip(const char __far *t)
@@ -1295,16 +1340,20 @@ int tt_find(LPCSTR fam, BYTE style)
     WORD k;
     int r;
     tt_scan();
+    tt_lras = 0;
     if (!fam || fstrlen(fam) >= sizeof(tfc[0].fam))
         return tt_find2(fam, style);
     for (k = 0; k < NTFC; k++)
         if (tfc[k].n && tfc[k].n == (BYTE)(fc_n + 1) && tfc[k].style == style &&
-            !fstricmp(tfc[k].fam, fam))
+            !fstricmp(tfc[k].fam, fam)) {
+            tt_lras = tfc[k].ras;
             return tfc[k].r;
+        }
     r = tt_find2(fam, style);
     k = tfc_next++ % NTFC;
     fstrncpy(tfc[k].fam, fam, sizeof(tfc[k].fam));
     tfc[k].style = style;
+    tfc[k].ras = tt_lras;
     tfc[k].r = (short)r;
     tfc[k].n = (BYTE)(fc_n + 1);
     return r;
@@ -1312,6 +1361,7 @@ int tt_find(LPCSTR fam, BYTE style)
 static int tt_find2(LPCSTR fam, BYTE style)
 {
     const char __far *t;
+    BYTE k = 0;
     int i = tt_find1(fam, style);
     if (i >= 0 || !fam || !fam[0])
         return i;
@@ -1322,9 +1372,10 @@ static int tt_find2(LPCSTR fam, BYTE style)
     for (t = ts_tab; *t; t = ts_skip(ts_skip(t)))
         if (!fstricmp(t, fam))
             return tt_find1(ts_skip(t), style);
-    for (t = ts_ras; *t; t = ts_skip(ts_skip(t)))
+    for (t = ts_ras; *t; t = ts_skip(ts_skip(t)), k++)
         if (!fstricmp(t, fam)) {
             const char __far *a = ts_skip(t), __far *u;
+            tt_lras = ts_rnr[k];
             if ((i = tt_find1(a, style)) >= 0)
                 return i;
             for (u = ts_tab; *u; u = ts_skip(ts_skip(u)))
@@ -1407,10 +1458,57 @@ static const WORD __far a1252[32] = {
     0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178
 };
 
+static void pw16(BYTE FAR *b, short v) { b[0] = (BYTE)(v >> 8); b[1] = (BYTE)v; }
 static short scl(struct rfont *r, short v)      /* Schrifteinheiten -> Punkte */
 {
     long t = (long)v * r->ppem;
     return (short)((t >= 0 ? t + r->upem / 2 : t - r->upem / 2) / (long)r->upem);
+}
+
+/* Hoehen je Punktgroesse. Windows 3.1 nimmt sie aus der Tabelle VDMX der
+   Schrift (gehintete Hoehen, Verhaeltnis 1:1 bzw. der letzte Eintrag), nur
+   ohne sie gerundet - Arial mit 11 Punkten ist 14 hoch, gerundet 12. Graph
+   5 waehlt danach die Teilung der Achse. Die eigenen Schriften haben dafuer
+   die kleine Tabelle ATht (tools/mkfonts.py): erste Groesse, Anzahl, dann
+   je Groesse die Abweichung vom gerundeten Wert (+ 8), oben im hohen, unten
+   im niedrigen Halbbyte. Ergebnis immer wie in VDMX nach W_BUF: je 6 Byte
+   Groesse, oben, unten (negativ); die offene Datei gehoert zu r -> Anzahl */
+static WORD hoehen(struct rfont *r)
+{
+    BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
+    DWORD t = tbl("VDMX", 0), os;
+    WORD n, i, k = 0, alt = r->ppem;
+    if (t) {
+        n = f_rd16(t + 4);                      /* Verhaeltnisse         */
+        if (!n || n > 64)
+            return 0;
+        for (i = 0; i < n; i++) {               /* x, yStart, yEnd       */
+            WORD x = f_rd16(t + 6 + i * 4) & 0xFF, y = f_rd16(t + 8 + i * 4);
+            if (!x || (x >= y >> 8 && x <= (y & 0xFF)))
+                break;
+        }
+        if (i == n)
+            return 0;
+        t += f_rd16(t + 6 + n * 4 + i * 2);
+        k = f_rd16(t);
+        if (!k || k > 256 || f_rd(t + 4, b, k * 6))
+            return 0;
+        return k;
+    }
+    t = tbl("ATht", 0); os = tbl("OS/2", 0);
+    if (!t || !os)
+        return 0;
+    n = f_rd16(t);
+    k = n & 0xFF;
+    for (i = 0; i < k; i++, b += 6) {
+        BYTE d = (BYTE)f_rd16(t + 1 + i);       /* niedriges Byte        */
+        r->ppem = (n >> 8) + i;
+        pw16(b, r->ppem);
+        pw16(b + 2, scl(r, f_rd16(os + 74)) + (d >> 4) - 8);
+        pw16(b + 4, -(scl(r, f_rd16(os + 76)) + (d & 15) - 8));
+    }
+    r->ppem = alt;
+    return k;
 }
 
 static int rf_load(struct rfont *r, int with_cmap)
@@ -1442,9 +1540,19 @@ static int rf_load(struct rfont *r, int with_cmap)
         r->m.avgw = r->ppem / 2;
     }
     r->m.maxw = scl(r, f_rd16(hh + 10));
-    r->m.extlead = scl(r, f_rd16(hh + 8));
+    r->m.extlead = 0;                           /* Windows 3.1: immer 0, auch
+                                                   mit lineGap (R_TXT)   */
     if (r->m.desc < 0)
         r->m.desc = -r->m.desc;
+    if (with_cmap) {                            /* sonst nur gerundet    */
+        const BYTE FAR *b = (const BYTE FAR *)MKFP(ws, W_BUF);
+        for (k = hoehen(r); k; k--, b += 6)
+            if (be16(b) == r->ppem) {
+                r->m.asc = (short)be16(b + 2);
+                r->m.desc = -(short)be16(b + 4);
+                break;
+            }
+    }
     r->m.height = r->m.asc + r->m.desc;
     r->m.intlead = r->m.height - r->ppem;
     if (r->m.intlead < 0)
@@ -1965,7 +2073,7 @@ static struct gle FAR *gl_find(const struct rfont *r, WORD FAR *k)
     for (i = 0; i < GLH->n; i++) {
         e = GLE(i);
         if (e->top && e->r.face == r->face && e->r.ppem == r->ppem &&
-            e->r.bold == r->bold && e->r.ital == r->ital) {
+            e->r.bold == r->bold && e->r.ital == r->ital && e->r.mas == r->mas) {
             *k = i;
             return e;
         }
@@ -2093,13 +2201,62 @@ static void gl_mark(WORD i)
     gl_neu = (WORD)GetTickCount();
 }
 
+/* Zellenhoehe -> em. Mit Hoehentabelle wie Windows 3.1: von unten die erste
+   Groesse, die genau passt, sonst die letzte, bevor es zu hoch wird; ohne
+   (oder darunter) ueber das Verhaeltnis winAscent + winDescent. Gemerkt je
+   Gesicht und Hoehe, die Programme fragen staendig dieselben */
+static struct { WORD face, lfh, ppem; } __far zh[32];   /* face + 1      */
+static struct rfont zt;
+static int rf_mass(int face, WORD ppem)
+{
+    fmemset((void FAR *)&zt, 0, sizeof(zt));
+    zt.face = (BYTE)face; zt.ppem = ppem;
+    return rf_load(&zt, 0);
+}
+static WORD zelle_em(int face, WORD lfh)
+{
+    WORD z = (face * 7 + lfh) & 31, n, i, p = 0;
+    long a;
+    if (zh[z].face == face + 1 && zh[z].lfh == lfh)
+        return zh[z].ppem;
+    {
+        const BYTE FAR *b = (const BYTE FAR *)MKFP(ws, W_BUF);
+        if (rf_mass(face, 1000))
+            return 0;
+        a = zt.m.asc + zt.m.desc;
+        for (n = hoehen(&zt), i = 0; i < n; i++, b += 6) {
+            WORD h = be16(b + 2) - be16(b + 4);
+            if (h > lfh)
+                break;
+            p = be16(b);
+            if (h == lfh)
+                break;
+        }
+        if (i == n)                             /* hoeher als die Tabelle */
+            p = 0;
+    }
+    if (!p)
+        p = (WORD)(a ? ((long)lfh * 1000 + a / 2) / a : lfh);
+    zh[z].face = face + 1; zh[z].lfh = lfh; zh[z].ppem = p;
+    return p;
+}
+
+/* Masse, wie EnumFonts sie nennt: nur gerundet, ohne Hoehentabelle (R_PRN
+   "Schrift.Drucker") -> tmHeight, tmAscent, tmDescent, tmInternalLeading */
+void tt_enummet(int face, WORD ppem, short FAR *tm)
+{
+    if (face < 0 || face >= fc_n || FC(face)->raster || FC(face)->t1 == 1 || rf_mass(face, ppem))
+        return;
+    tm[0] = zt.m.height; tm[1] = zt.m.asc; tm[2] = zt.m.desc; tm[3] = zt.m.intlead;
+}
+
 /* Pixelgroesse aus lfHeight: > 0 Zellenhoehe, < 0 Zeichenhoehe (em) */
 int tt_realize(int face, short lfh, BYTE bold)
 {
     int i, old = 0;
     WORD ppem;
+    BYTE mas = 0;
     struct rfont *r;
-    long a;
     rq_ital = (BYTE)(bold >> 1 & 1);            /* Bit 1: kursiv nachbilden */
     bold &= 1;
     if (face < 0 || face >= fc_n)
@@ -2110,39 +2267,46 @@ int tt_realize(int face, short lfh, BYTE bold)
         return t1_realize(face, lfh, bold);
     if (lfh == 0)
         lfh = -13;                              /* wie 10 Punkt          */
-    if (lfh < 0)
+    if (tt_rqras && (mas = ras_row(tt_rqras, lfh)) != 0) {
+        /* Rasterschrift ersetzt: Groesse und Masse wie Windows, fett aus dem
+           normalen Schnitt nachgebildet */
+        ppem = ras_tab[mas - 1].h - ras_tab[mas - 1].il;
+        if (tt_rqras == 3)                      /* Courier: nach Breite  */
+            ppem = ras_tab[mas - 1].av * 5 / 3;
+        if (FC(face)->style & 1) {
+            face = tt_find1(FC(face)->fam, FC(face)->style & 2);
+            bold = 1;
+        }
+    } else if (lfh < 0)
         ppem = -lfh;
     else {
-        /* Zellenhoehe -> em ueber das Verhaeltnis winAscent+winDescent */
-        a = fc_ad[face];                        /* gemerkt (je Gesicht)  */
-        if (!a) {
-            static struct rfont t;
-            fmemset((void FAR *)&t, 0, sizeof(t));
-            t.face = (BYTE)face; t.ppem = 1000;
-            if (rf_load(&t, 0))
-                return -1;
-            a = t.m.asc + t.m.desc;
-            fc_ad[face] = (WORD)a;
-        }
-        ppem = (WORD)(a ? ((long)lfh * 1000 + a / 2) / a : lfh);
+        ppem = zelle_em(face, lfh);
+        if (!ppem)
+            return -1;
     }
     if (ppem < 4) ppem = 4;
     if (ppem > 200) ppem = 200;
     for (i = 0; i < NRF; i++)
-        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold && rf[i].ital == rq_ital &&
+        if (rf[i].used && rf[i].face == face && rf[i].ppem == ppem && rf[i].bold == bold && rf[i].ital == rq_ital && rf[i].mas == mas &&
             !IS_RASTER(&rf[i]) && rf[i].kind != 1) {
             rf[i].stamp = ++rf_clock;
             return i;
         }
     old = rf_slot();
     r = &rf[old];
-    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital;
+    r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital; r->mas = mas;
     if (!FC(face)->t1 && gl_load(r)) {
         r->stamp = ++rf_clock;
         return old;
     }
     if (rf_load(r, 1))
         return -1;
+    if (mas--) {
+        r->m.height = ras_tab[mas].h; r->m.asc = ras_tab[mas].asc;
+        r->m.desc = r->m.height - r->m.asc;
+        r->m.intlead = ras_tab[mas].il;
+        r->m.avgw = ras_tab[mas].av + bold; r->m.maxw = ras_tab[mas].mx + bold;
+    }
     r->sel = seg_new(GC_INIT);                  /* waechst mit gc_room   */
     r->selsz = GC_INIT;
     if (!r->sel)
@@ -2171,6 +2335,8 @@ int tt_realize(int face, short lfh, BYTE bold)
     return old;
 }
 
+/* Masse einer Rasterschrift (ras_tab)? */
+BYTE tt_ismas(int i) { return rf[i].mas; }
 const struct ttm FAR *tt_metrics(int i) { return (const struct ttm FAR *)&rf[i].m; }
 
 /* Rasterschrift: Ueberhang nachgebildeter Schnitte wie Windows 3.1 -

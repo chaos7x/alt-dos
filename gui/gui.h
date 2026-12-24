@@ -195,6 +195,7 @@ short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Druc
 void  prn_del(HDC h);                        /* DeleteDC */
 HGDIOBJ prn_font(HGDIOBJ bmo, HGDIOBJ f, BYTE stock);
 int   prn_face(HGDIOBJ bmo, int fc, BYTE pf);
+short prn_ht(HGDIOBJ bmo, short ht, LPCSTR nm);
 int   prn_isbm(HGDIOBJ bmo);                 /* Seite eines Druckers? */
 HGDIOBJ gdi_pagebm(WORD w, WORD h);            /* Farbseite (print.c)   */
 void  gdi_bmwhite(HGDIOBJ o);

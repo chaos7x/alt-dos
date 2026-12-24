@@ -511,6 +511,21 @@ int prn_face(HGDIOBJ bmo, int fc, BYTE pf)
         return tt_find("Courier New", 0);
     return tt_find("Arial", 0);
 }
+/* gdi.c: Schrifthoehe auf dem Drucker. 0 = 12 Punkt; "Courier" (EnumFonts:
+   Geraeteschrift, 12 Punkt = 10 Zeichen/Zoll) hat als Zellenhoehe die
+   Punktgroesse, sonst stimmten die Zeichen je Zoll nicht */
+short prn_ht(HGDIOBJ bmo, short ht, LPCSTR nm)
+{
+    struct prn *p;
+    if ((p = pbm(bmo)) == 0)
+        return ht;
+    tt_rqras = 0;                               /* keine Bildschirmmasse */
+    if (ht < 0)
+        return ht;
+    if (!ht)
+        return -(short)(p->s.dpi / 6);
+    return fstricmp(nm, "Courier") ? ht : -ht;
+}
 
 short prn_caps(HDC h, short i)
 {

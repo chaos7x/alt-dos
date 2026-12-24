@@ -22,6 +22,7 @@ LPCSTR tt_facename(int i);
 BYTE  tt_facestyle(int i);      /* Bit 0 fett, 1 kursiv, 4 feste Breite, 5 Symbol */
 int   tt_find(LPCSTR fam, BYTE style);
 LPCSTR tt_alias(int k, BYTE FAR *st);              /* Grundschrift ueber Ersatz */          /* -> Gesicht oder -1   */
+void  tt_enummet(int face, WORD ppem, short FAR *tm);
 int   tt_realize(int face, short lfh, BYTE bold);   /* Bit 0 fett, 1 kursiv nachbilden -> Schrift, -1 */
 const struct ttm FAR *tt_metrics(int rf);
 const BYTE FAR *tt_glyph(int rf, BYTE ch, const struct ttg FAR * FAR *g);
@@ -31,6 +32,8 @@ WORD  tt_sum(int rf, LPCSTR s, WORD n);         /* Summe der Vorschuebe  */
    schrift: nur ueber tt_glyph */
 const struct ttg FAR *tt_tab(int rf);
 #define TT_IX(ch) ((ch) < 32 ? 0 : (ch) - 32)
+extern BYTE __far tt_lras, __far tt_rqras;  /* ersetzte Rasterschrift: Masse     */
+BYTE  tt_ismas(int i);
 extern WORD tt_rqwt;            /* lfWeight der Anfrage (Rasterschriften) */
 short tt_overhang(int rf);
 BYTE  tt_synth(int rf);         /* Raster: Bit 0 fett, 1 kursiv nachgebildet */      /* Rasterschrift: nachgebildeter Ueberhang */

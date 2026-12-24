@@ -2470,6 +2470,7 @@ static BYTE d_mem(struct dcs FAR *d);
 static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d);
 static HGDIOBJ dc_pfont(struct dcs FAR *d, HGDIOBJ f);
 static int dc_pface(struct dcs FAR *d, int fc, BYTE pf);
+static short dc_pht(struct dcs FAR *d, short ht, LPCSTR nm);
 #define font_tt(f, lfo) font_tt_(f, lfo, d)
 static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
 {
@@ -2494,6 +2495,7 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
         return fc;
     }
     fc = tt_find((LPCSTR)(l + 18), (BYTE)((*(short FAR *)(l + 8) >= 600) | (l[10] ? 2 : 0)));
+    tt_rqras = tt_lras;
     if (d)                              /* Drucker: keine Rasterschriften */
         fc = dc_pface(d, fc, l[17]);
     if (fc < 0)
@@ -2506,6 +2508,8 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
             a = 1;
         ht = ht < 0 ? -a : a;
     }
+    if (d)
+        ht = dc_pht(d, ht, (LPCSTR)(l + 18));
     tt_rqwt = *(short FAR *)(l + 8) ? *(short FAR *)(l + 8) : 400;
     fc = tt_realize(fc, ht,                     /* Bit 0 fett, 1 kursiv nachbilden */
                     (BYTE)((*(short FAR *)(l + 8) >= 600 && !(tt_facestyle(fc) & 1)) |
@@ -3060,6 +3064,10 @@ static HGDIOBJ dc_pfont(struct dcs FAR *d, HGDIOBJ f)
 static int dc_pface(struct dcs FAR *d, int fc, BYTE pf)
 {
     return d->mem ? prn_face(d->bmo, fc, pf) : fc;
+}
+static short dc_pht(struct dcs FAR *d, short ht, LPCSTR nm)
+{
+    return d->mem ? prn_ht(d->bmo, ht, nm) : ht;
 }
 static short dc_lsy(struct dcs FAR *d, short v) { return LSY(d, v); }
 static BYTE d_mem(struct dcs FAR *d) { return (BYTE)(d->mem || d->mm != 1); }
@@ -4975,6 +4983,8 @@ void tt_tmfill(int t, BYTE FAR *l, BYTE FAR *tm)
     /* Bit 0 = variable Breite, 2 = Vektor, 4 = TrueType; Familie oben */
     tm[23] = (BYTE)((l[17] & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x40) ? 0 : (st & 0x80) ? 2 : 2 | 4));
     tm[24] = (st & 0x20) ? 2 : 0;
+    if (tt_ismas(t))                    /* ersetzt eine Rasterschrift    */
+        tm[23] &= 0xF9;
     {
         LPCSTR fn;                              /* Rasterschrift: Kopf   */
         tt_rsinfo(t, tm, &fn);

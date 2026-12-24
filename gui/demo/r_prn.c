@@ -425,6 +425,38 @@ int CALLBACK __export FontProc(const LOGFONT FAR *lf, const TEXTMETRIC FAR *tm, 
     return 1;
 }
 
+/* Schriftliste des Druckers: keine Rasterschriften des Bildschirms, dafuer
+   die Geraeteschrift Courier mit 10 Zeichen/Zoll und 12 Punkt (der HP
+   LaserJet meldet sie so; PRNTTEST zeigte bei uns "Courier 3") */
+static int ncour, nras;
+int CALLBACK __export ListProc(const LOGFONT FAR *lf, const TEXTMETRIC FAR *tm, int t, LPARAM l)
+{
+    HDC h = (HDC)LOWORD(l);
+    if (!(t & DEVICE_FONTTYPE) && (t & RASTER_FONTTYPE))
+        nras++;
+    if (!lstrcmpi(lf->lfFaceName, "Courier") && !ncour++) {
+        wsprintf(fv, "%d Punkt, %d Zeichen, typ%d w%d pf%02X il%d", MulDiv(lf->lfHeight, 72,
+                 GetDeviceCaps(h, LOGPIXELSY)), GetDeviceCaps(h, LOGPIXELSX) / tm->tmAveCharWidth,
+                 t, lf->lfWeight, tm->tmPitchAndFamily, tm->tmInternalLeading);
+        lg_str("Drucker.Courier", fv);
+    }
+    return 1;
+}
+
+static void t_liste(void)
+{
+    FARPROC p = MakeProcInstance((FARPROC)ListProc, hinst);
+    HDC h = mkdc();
+    lg_group("PRN.Schrift");
+    if (h) {
+        ncour = nras = 0;
+        EnumFonts(h, NULL, (FONTENUMPROC)p, (LPSTR)MAKELONG(h, 0));
+        lg_num("Drucker.Raster", nras);
+        DeleteDC(h);
+    }
+    FreeProcInstance(p);
+}
+
 static void t_font(void)
 {
     static char nm[2][8] = { "Schirm", "Drucker" };
@@ -466,6 +498,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_old();
     t_drv();
     t_font();
+    t_liste();
     FreeProcInstance(abp);
     lg_close();
     return 0;
