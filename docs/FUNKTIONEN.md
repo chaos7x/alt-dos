@@ -220,12 +220,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   eigener Entwurf, FX-Prozess; die eigenen GUI-Programme tragen die
   Dateinamen von Windows 3.1, damit Aufrufe aus Windows-Programmen sie
   finden – eine vorhandene Windows-Installation geht beim Suchen vor;
-  alte Einträge in PROGRAMM.INI werden umgesetzt):
+  alte Einträge in ATPROG.INI werden umgesetzt):
   `GUI` ohne Angabe startet sie. Gruppen als MDI-Fenster mit Symbolen,
   Starten per Doppelklick oder Eingabe (Win16-, FX- und DOS-Programme,
   Textprogramme in eigener Sitzung), Neu/Eigenschaften/Löschen,
   Ausführen, Fenster anordnen, Strg+F6 nächste Gruppe, Oberfläche
-  beenden; Ablage `PROGRAMM.INI` in `\DOS` (Windows-Verzeichnis,
+  beenden; Ablage `ATPROG.INI` in `\DOS` (Windows-Verzeichnis,
   bei alten Installationen `\DOS\GUI`, `docs/SYSTEM-DATEN.md`); Symbole
   (eigene Zeichnungen, `tools/mkicons.py`) seit 17.12.2026 im Programm
   selbst (Ressourcenteil im FX-Format, „Programmformat“), keine .ICO-Dateien
@@ -264,7 +264,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   bestimmte Angaben, Sortierung nach Name/Typ/Größe/Datum (natürliche
   Sortierung), Angaben auswählen (Muster, Typen, versteckte); Optionen
   Bestätigen, Leisten, Symbol nach Programmstart, Einstellungen und
-  Fenster in `DATEIEN.INI`
+  Fenster in `ATFILE.INI`
 - „Notizen“ (`NOTEPAD.EXE`, vorher `NOTIZEN.EXE`, 6.5, eigener Entwurf, FX-Prozess): Texteditor
   auf dem EDIT-Feld des Kerns (bis 60 KB), Öffnen/Speichern (unter) über
   die Standarddialoge, Rückgängig, Zwischenablage, Alles markieren,
@@ -2167,9 +2167,14 @@ Aktualisieren löscht SETUP die alten Fassungen (`old_names`), wenn die neue
 da ist und die alte sicher von uns stammt (FX-Kopf bzw. CRC-32). PROGMAN
 übersetzt alte Gruppeneinträge beim Laden (`renamed`) und stellt einmal
 WIN.INI `[sounds]`/`[Extensions]` und SYSTEM.INI `SCRNSAVE.EXE` um
-(`ren_ini`, Merker `Names=1` in PROGRAMM.INI) – nicht, wenn die alte Datei
-noch da ist (eigener Klang des Nutzers). PROGRAMM.INI und DATEIEN.INI
-behalten ihre Namen. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
+(`ren_ini`, Merker `Names=1` in ATPROG.INI) – nicht, wenn die alte Datei
+noch da ist (eigener Klang des Nutzers). Auch die INI-Dateien sind
+umbenannt (Entscheidung des Nutzers, 24.12.2026): PROGRAMM.INI ->
+ATPROG.INI, DATEIEN.INI -> ATFILE.INI; nicht PROGMAN.INI/WINFILE.INI, die
+gehören Windows, wenn WINDIR dorthin zeigt (PROGMAN übernimmt daraus
+Gruppen). GUI.EXE gibt alten Dateien beim Start den neuen Namen
+(`windir` in gui/ini.c), solange es die neue noch nicht gibt; Abschnitte
+und Schlüssel bleiben. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
 über die Setup-CD, `fsck.fat` sauber.
 
 Aktualisieren von 6.6 (Gesamttest der 6.7, 24.12.2026): eine aktive Zeile

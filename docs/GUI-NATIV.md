@@ -89,7 +89,8 @@ WinExec-Aufrufe aus Windows-Programmen (`NOTEPAD.EXE datei`, `CONTROL.EXE`)
 unsere Programme, wenn kein Windows da ist; mit Windows sucht WinExec wie
 Windows zuerst im Windows-Verzeichnis. Ohne `shell=` startet GUI fest
 `X:\DOS\PROGMAN.EXE`; `shell=PROGRAMM.EXE` gilt als die eigene Shell. Die
-INI-Dateien behalten ihre Namen (PROGRAMM.INI, DATEIEN.INI – PROGMAN.INI
+INI-Dateien heißen seit 24.12.2026 ATPROG.INI und ATFILE.INI (vorher
+PROGRAMM.INI, DATEIEN.INI; GUI.EXE benennt sie beim Start um – PROGMAN.INI
 und WINFILE.INI gehören Windows, falls WINDIR dorthin zeigt); PROGMAN setzt
 alte Programm- und Symbolnamen beim Laden um (`renamed`). Symbole im
 Windows-Verzeichnis `\DOS` (bis 14.12.2026 `\DOS\GUI`) heißen wie die Programme. In QEMU geprüft: Start, Uhr aus der
@@ -119,7 +120,7 @@ Eigener Entwurf, keine Nachbildung des Programm-Managers: Rahmen mit MDI,
 je Gruppe ein Fenster mit Symbolraster (100 × 70 Punkte je Zelle), Auswahl
 mit Maus und Pfeiltasten, Starten über WinExec des Servers (NE als Win16-
 Task, FX der Oberfläche losgelöst, andere FX-/DOS-Programme in eigener
-Sitzung, `.CMD` über `CMD.EXE /C`). Ablage `PROGRAMM.INI` im Verzeichnis
+Sitzung, `.CMD` über `CMD.EXE /C`). Ablage `ATPROG.INI` im Verzeichnis
 der Oberfläche (Windows-Verzeichnis, Vorgabe `X:\DOS`, bei alten
 Installationen `X:\DOS\GUI` – `docs/SYSTEM-DATEN.md` „Systemverzeichnisse“):
 `[Gruppen] n=Name|x|y|cx|cy|zustand`, `[Gruppe n] k=Titel|Befehl|Symbol|Nr`.
@@ -183,7 +184,7 @@ aus der VM des Nutzers gelesen, Code eigen):
   `ExitWindows`), sichert PROGMAN wie das Original bei `WM_ENDSESSION`
   (18.12.2026, vom Nutzer gemeldet: Größe der Gruppe „Microsoft Office“
   ging nach Neustart verloren; QEMU: Nebeneinander, Strg+Alt+Entf →
-  Herunterfahren, `[Gruppen]` und `[Settings]` danach in PROGRAMM.INI).
+  Herunterfahren, `[Gruppen]` und `[Settings]` danach in ATPROG.INI).
   Umschalt + Datei/Beenden wirkte bis dahin nur mit der Maus zufällig:
   die Menüschleife bekommt Tasten und Maus als `MT_KEY`/`MT_MOUSE`,
   `GetKeyState` sah den alten Stand. Jetzt setzt `kmsg_sync()` (gui/user.c)
@@ -209,7 +210,7 @@ Original (Pixelvergleich mit einem Bildschirmfoto aus Windows 3.1).
 
 Geprüft in QEMU und 86Box (386DX/40, 16 MB, ET4000/W32i; Test
 /tmp/claude-0/86b/pm.sh): Menüs, Häkchen, F7-Dialog mit Gruppenliste, Größe
-per Tastatur, Beenden → `[Settings]` in PROGRAMM.INI, zweiter Start mit der
+per Tastatur, Beenden → `[Settings]` in ATPROG.INI, zweiter Start mit der
 gespeicherten Lage; Rahmen pixelgleich im Aufbau mit Windows 3.1. Dabei:
 Zellen 70 statt 66 Punkte hoch (die zweite Titelzeile ragte hinaus und fiel
 bei 256 Farben ganz weg); Verschieben/Größe per Tastatur zeichnet erst alles
@@ -237,7 +238,7 @@ eigener Code, nichts übernommen.
   ohne Pfad, die im Verzeichnis der Quelle liegen (`C:\WINDOWS\WRITE.EXE`),
   bekommen den Pfad davor. Höchstens 8 Gruppen zu je 24 Einträgen
   (`NGRP`/`NITEM`; DGROUP von PROGMAN 52 KB). Beim **ersten Start** (keine
-  PROGRAMM.INI) übernimmt PROGMAN von selbst die Gruppen aus einer
+  ATPROG.INI) übernimmt PROGMAN von selbst die Gruppen aus einer
   `PROGMAN.INI` im Windows-Verzeichnis (`\DOS`).
 - **Standardgruppen wiederherstellen** (Datei-Menü, 24.12.2026, Wunsch
   des Nutzers, 6.7): ergänzt fehlende Gruppen der Grundausstattung
@@ -245,7 +246,7 @@ eigener Code, nichts übernommen.
   (Vergleich der Befehlszeile ohne Pfad); eigene Gruppen, Einträge und
   Fensterlagen bleiben. Derselbe Code (`defaults`) legt beim ersten Start
   alles an. Mit `EditLevel` ab 1 gesperrt. QEMU.
-- **`[Restrictions]`** wie Windows 3.1, aus PROGRAMM.INI, sonst aus
+- **`[Restrictions]`** wie Windows 3.1, aus ATPROG.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden
   speichert weiter), `NoSaveSettings=1` (Einstellungen werden nie
@@ -341,7 +342,7 @@ umrahmt, „Mausaktion bestätigen“ fragt vorher. Nach jeder Änderung zieht
 `copy_file`/`walk_tree` aus util.c, „Datei ersetzen?“ je nach Bestätigen.
 Zuordnungen in WIN.INI `[Extensions]` wie Windows, eingebaut NOTIZEN für
 Textendungen. Einstellungen und offene Fenster (Lage, Teilung, Ansicht,
-Ordner) in `DATEIEN.INI` im Windows-Verzeichnis der GUI.
+Ordner) in `ATFILE.INI` im Windows-Verzeichnis der GUI.
 
 Dabei behoben: Strg+C beendete die ganze Oberfläche – der Kernel schickte
 das Abbruchsignal an den ersten Task der Sitzung (oft GUI.EXE). Neu
@@ -373,7 +374,7 @@ Name (Spalten) und Sortierung nach Größe, Eigenschaften (Alt+Eingabe),
 Suchen über das ganze Laufwerk (Suchfenster, Ende der Liste), Ziehen
 einer Datei mit der Maus aus einem Fenster auf einen Ordner im Baum des
 anderen (Ziel umrahmt, Rückfrage, verschoben, beide Listen nachgezogen),
-Strg+C und Strg+V in den anderen Ordner, Fenster aus `DATEIEN.INI` beim
+Strg+C und Strg+V in den anderen Ordner, Fenster aus `ATFILE.INI` beim
 zweiten Start wieder da; Gegenprobe Strg+C in CMD (Stapelabbruch).
 In 86Box 386DX/40 mit 4 MB (AHA-154x): „Dateien“ läuft, Strg+C in der
 Oberfläche beendet nichts, Strg+C bricht BUSY in CMD ab.
@@ -1113,7 +1114,7 @@ Dialog „Datenquellen“, Unterdialoge.
 Geprüft in QEMU (4 und 16 MB).
 
 PROGMAN legt den Eintrag „Systemsteuerung“ in neuen Gruppen an (eine
-vorhandene PROGRAMM.INI bekommt ihn nicht von selbst).
+vorhandene ATPROG.INI bekommt ihn nicht von selbst).
 
 Schriftnamen (12.12.2026, vom Nutzer gemeldet: die Liste zeigte nur
 Dateinamen): für jede `.TTF`/`.OTF` in `\DOS\FONTS` liest CONTROL die

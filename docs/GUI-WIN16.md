@@ -1809,7 +1809,7 @@ Behoben auf dem Weg:
 - `SendMessage(HWND_BROADCAST)` gibt es jetzt; dazu ein DDE-Server
   „PROGMAN“ in GUI.EXE (`gui/ddeprog.c`): CreateGroup, ShowGroup,
   AddItem, ReplaceItem, DeleteItem, DeleteGroup und die Gruppenliste per
-  WM_DDE_REQUEST. Die Befehle ändern PROGRAMM.INI der Shell, die laufende
+  WM_DDE_REQUEST. Die Befehle ändern ATPROG.INI der Shell, die laufende
   Shell liest mit `PM_RELOAD` (0450h) neu ein.
 - Spur: F12 zeigt je Task die offenen Aufrufe (Schattenstapel mit
   Kennung), `OpenFile` und unbekannte Interrupts stehen mit Namen bzw. AX
@@ -1817,7 +1817,7 @@ Behoben auf dem Weg:
 
 Danach (vom Nutzer bemerkt: Programmgruppe fehlte): AddItem schrieb leere
 Einträge (der gebaute Eintrag lag im Puffer, in den item_count liest), und
-ohne PROGRAMM.INI legte der Server nur die neue Gruppe an – die Shell
+ohne ATPROG.INI legte der Server nur die neue Gruppe an – die Shell
 erzeugte ihre Vorgaben dann nie. Jetzt eigener Puffer und die Vorgaben der
 Shell vorweg. In QEMU: ganze Installation von zehn Disketten-Verzeichnissen,
 87 Dateien in C:\EXCEL, Gruppe „Microsoft Office“ mit drei Einträgen neben
@@ -4275,7 +4275,7 @@ von CD, REG-Dateien über REGLOAD, Programmgruppe „Corel5“ mit Symbolen
   file“). Der Sonderweg gilt nur noch für .DRV/.DLL/.EXE oder ohne
   Endung.
 - DDE-Programm-Manager (`gui/ddeprog.c`): Gab es noch keine
-  PROGRAMM.INI, lieferte WM_DDE_REQUEST „PROGMAN“ eine leere Liste; das
+  ATPROG.INI, lieferte WM_DDE_REQUEST „PROGMAN“ eine leere Liste; das
   Setup schickt dann `[ExitProgman(0)]` und meldet „Could not start
   communication with Program Manager“. Jetzt legt die Abfrage wie
   CreateGroup erst die Vorgaben der Shell an (Hauptgruppe, Zubehör).
@@ -5407,7 +5407,7 @@ Win16-Schicht, der Quelltext ist da.
   Speichern unter, Zusammenführen) und warf die Karten weg – für AT-DOS
   unterschieden (`dlg_mode`).
 - Auf der Platte in `\DOS`, Setup-Diskette 5 (`HDDOS5`); der
-  Programm-Manager legt bei einer neuen PROGRAMM.INI Kartei und
+  Programm-Manager legt bei einer neuen ATPROG.INI Kartei und
   Paintbrush in „Zubehör“, Reversi und Minesweeper in eine Gruppe
   „Spiele“ (als Symbol, wie Windows 3.1).
 - Nicht übernommen: Charmap (Win32/Unicode aus ReactOS) und Solitaire

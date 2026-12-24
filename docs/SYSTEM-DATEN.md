@@ -57,7 +57,7 @@ Zielbild vom Nutzer gutgeheißen und für 6.6 freigegeben (14.12.2026).
 
 | Verzeichnis | Inhalt | Für Programme |
 |---|---|---|
-| `\DOS` | Befehle und Werkzeuge, dazu WIN.INI, SYSTEM.INI, PROGRAMM.INI und die Symbole der Oberfläche | `GetWindowsDirectory` = `X:\DOS` |
+| `\DOS` | Befehle und Werkzeuge, dazu WIN.INI, SYSTEM.INI, ATPROG.INI und die Symbole der Oberfläche | `GetWindowsDirectory` = `X:\DOS` |
 | `\DOS\SYSTEM` | was das System nachlädt (Treiber, IFS, U*.EXE, .KBL, Registry `CONFIG\`) **und** Win16-DLLs, die Programme mitbringen | `GetSystemDirectory` = `X:\DOS\SYSTEM` |
 | `\DOS\MDOS` | DOS-Box (ATDOSCM.SYS, FreeDOS-Abbild) | – |
 | `\DOS\FONTS` | mitgelieferte Schriften und COREFONT; Schriften von Programmen landen wie bei Windows 3.1 in `\DOS\SYSTEM` (beide werden durchsucht, `gui/ttf.c`; das Ergebnis merkt `\DOS\SYSTEM\FONTS.LST`, darf gelöscht werden) | – |
