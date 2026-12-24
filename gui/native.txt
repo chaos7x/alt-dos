@@ -190,3 +190,5 @@ GnExecDir
 SystemParametersInfo
 SetCaretBlinkTime
 ShowCursor
+# Symbol zu einer Befehlszeile, auch Dokumente (24.12.2026)
+GnCmdIcon

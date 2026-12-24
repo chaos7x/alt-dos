@@ -828,6 +828,7 @@ HICON GuiExtractIcon(const char *f, WORD idx)
 {
     CALL(ExtractIcon); gw(hinst); gstr(f); gw(idx); return RW();
 }
+HICON GuiCmdIcon(const char *cmd) { CALL(GnCmdIcon); gstr(cmd); return RW(); }
 void GuiDrawIcon(HDC dc, short x, short y, HICON i) { BATCH(DrawIcon); gw(dc); gw(x); gw(y); gw(i); gv(); }
 void GuiDestroyIcon(HICON i) { BATCH(DestroyIcon); gw(i); gv(); }
 

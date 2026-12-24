@@ -288,7 +288,7 @@ icons_of() {
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ" ;;
         druckman) N="CPDRUCK" ;;
-        winfile|notepad|clock|calc|sysinfo|klangrec|cdspiel|media) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|winhelp|klangrec|cdspiel|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""

@@ -258,14 +258,8 @@ static HICON icon_for(struct item *it)
         if (h <= 1)
             h = icon_old(it->icon);
     }
-    if (h <= 1) {                       /* aus dem Programm (Win16, FX)   */
-        short i;
-        for (i = 0; it->cmd[i] && it->cmd[i] != ' '; i++)
-            tmp[i] = it->cmd[i];
-        tmp[i] = 0;
-        if (ends_with(tmp, ".EXE"))
-            h = GuiExtractIcon(tmp, 0);
-    }
+    if (h <= 1)                         /* aus dem Programm, bei einem    */
+        h = GuiCmdIcon(it->cmd);        /* Dokument dem zugeordneten      */
     if (h <= 1)
         h = icon_file("PROGMAN.EXE", 2);        /* Standard              */
     if (h <= 1)
@@ -546,6 +540,7 @@ static void grp_inval(short gi)
 
 static void start(struct item *it)
 {
+    WORD r;
     if (ends_with(it->cmd, ".CMD")) {          /* Stapeldatei von CMD   */
         scpy(line, "CMD.EXE /C ", sizeof(line));
         scat(line, it->cmd);
@@ -573,7 +568,12 @@ static void start(struct item *it)
     } else
         scpy(line, it->cmd, sizeof(line));
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
-    if (GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, it->dir) < 32) {
+    r = GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, it->dir);
+    if (r == 31)                                /* Dokument, kein Programm */
+        GuiMessageBox(hframe, "Diesem Dateityp ist keine Anwendung zugeordnet.\n"
+                      "In \"Dateien\" legt Datei/Zuordnen eine fest.", it->cmd,
+                      MB_OK | MB_ICONEXCLAMATION);
+    else if (r < 32) {
         scpy(tmp, "\"", sizeof(tmp));
         scat(tmp, it->cmd);
         scat(tmp, "\" lie\xDF sich nicht starten.");

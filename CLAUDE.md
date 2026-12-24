@@ -1385,6 +1385,9 @@ Mauszeiger läuft, während ein Win16-Programm rechnet (`SEG_PTRHND` 16,
 (158) erledigt 24.12.2026 – Ländereinstellungen (main 2efad55e): EUR und
 vierstelliges Jahr als Vorgabe, „Stellung“ mit dem eingetragenen Symbol,
 € mit AltGr+E (Bild auf D5h der eingebauten Schrift); Quelle wie main.
+(182) erledigt 24.12.2026 (5.7 und main zugleich, nicht 5.6): Einträge
+des Programm-Managers auf Dokumente (`shell_doc`, `GnCmdIcon`,
+Zuordnung auch aus der Registrierung), Symbol für WINHELP.EXE.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

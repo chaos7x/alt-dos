@@ -478,6 +478,31 @@ WORD API ExtractAssociatedIcon(WORD hinst, LPSTR file, WORD FAR *idx)
     }
     return h;
 }
+/* Symbol zu einer Befehlszeile (Programm-Manager): das des Programms,
+   "WINHELP datei" auch ohne .EXE; nennt sie ein Dokument, das des
+   zugeordneten Programms wie Windows 3.1. 0 = keins */
+WORD API GnCmdIcon(LPCSTR cmd)
+{
+    int shell_doc(LPCSTR cmd, LPCSTR FAR *out);
+    char *p = xpath;                            /* ExtractIcon nimmt ihn */
+    WORD i, h, dot = 0;
+    if (shell_doc(cmd, &cmd) == 31)
+        return 0;
+    while (*cmd == ' ')
+        cmd++;
+    for (i = 0; cmd[i] && cmd[i] != ' ' && i < sizeof(xpath) - 5; i++) {
+        p[i] = cmd[i];
+        if (p[i] == '.') dot = 1;
+        else if (p[i] == '\\') dot = 0;
+    }
+    p[i] = 0;
+    if (!i)
+        return 0;
+    if (!dot)
+        fstrncpy(p + i, ".EXE", 5);
+    h = ExtractIcon(0, p, 0);
+    return h == 1 ? 0 : h;
+}
 /* SHELL: n Symbole ab idx als Feld von Handles in einem Speicherblock */
 WORD API GlobalAlloc(WORD flags, DWORD size);
 WORD API InternalExtractIcon(WORD hinst, LPCSTR file, WORD idx, WORD n)

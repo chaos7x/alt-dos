@@ -513,6 +513,7 @@ void  GuiSetCursor(HCURSOR c);
 void  GuiShowCursor(BOOL on);           /* zaehlt wie ShowCursor          */
 HICON GuiLoadIcon(WORD id);
 HICON GuiExtractIcon(const char *file, WORD idx);
+HICON GuiCmdIcon(const char *cmd);
 /* globale Tastenkombination (unten VK, oben 100h Umschalt, 200h Strg,
    400h Alt; 0 = abmelden) -> WM_HOTKEY (wp = id) an h */
 BOOL  GuiSetHotKey(HWND h, WORD id, WORD key);

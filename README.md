@@ -725,7 +725,8 @@ Lader liest ihn nicht, die Datei bleibt unter 65.280 Byte. `mkfx.py
 ExtractIcon (`gui/icon.c`) liest sie wie aus NE-Dateien und sucht Namen
 ohne Pfad wie beim Laden. PROGMAN.EXE trägt 0 Programm-Manager, 1 Gruppe,
 2 Standard, 3 Befehlszeile, 4 DOS-Box; CONTROL.EXE 0 und 1–9 die
-Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, DRUCKMAN je eins. Keine
+Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, DRUCKMAN,
+WINHELP je eins. Keine
 .ICO-Dateien mehr in `\DOS`; alte PROGRAMM.INI-Einträge mit .ICO-Namen
 finden das Symbol im Programm.
 
