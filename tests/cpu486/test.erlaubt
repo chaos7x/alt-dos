@@ -1,0 +1,2 @@
+# Ausnahmen fuer tools/cpucheck.py: Funktion  Befehle  # Grund
+probe  cpuid,rdtsc,cmpxchg8b,cmovne,fcomip,nop,endbr32,movd,emms  # probiert sie absichtlich, faengt Ausnahme 6 ab

@@ -277,7 +277,7 @@ In 7.0 ist der Kernel flach, nahe und ferne Aufrufe gibt es nicht mehr –
 dort geht die Markierung je Funktion wie bei Linux:
 
 - Makros `KINIT` und `KINITDATA` (`__attribute__((section(".init.text")))`
-  bei GCC i686-elf, `#pragma code_seg("INIT_TEXT")`/`data_seg` bei Open
+  bei GCC i486-elf, `#pragma code_seg("INIT_TEXT")`/`data_seg` bei Open
   Watcom 32), im Linkerskript `.init.text`/`.init.data` seitengenau ans
   Ende des Kernels, Symbole `__init_start`/`__init_end`; `free_initmem()`
   am Ende des Starts setzt die Seiten in der Seitentabelle auf nicht

@@ -1,6 +1,6 @@
 # Entwicklungsumgebung für AT-DOS 7.0 (32 Bit)
 
-Stand 15.11.2026. Nur Werkzeuge, noch kein 7.0-Code. Der 16-Bit-Bau
+Stand 24.12.2026. Nur Werkzeuge, noch kein 7.0-Code. Der 16-Bit-Bau
 (`./build.sh`, Abschnitt „Bauen und testen“ in CLAUDE.md) bleibt davon
 unberührt: das Skript legt nur neue Dateien außerhalb des Repositorys an
 (`~/at32`, `~/.atdos32-env`) und nutzt dasselbe `~/watcom`.
@@ -8,7 +8,8 @@ unberührt: das Skript legt nur neue Dateien außerhalb des Repositorys an
 Jede Cloud-Sitzung startet frisch, deshalb ein Skript statt einer Liste:
 
     tools/setup-32.sh            # Grundausstattung, ~3 min
-    tools/setup-32.sh --all      # dazu GCC i686-elf und 86Box, ~30 min
+    tools/setup-32.sh --all      # dazu GCC für den 486 und 86Box, ~35 min
+    tools/setup-32.sh --cross    # dazu nur GCC für den 486, ~22 min (4 Kerne)
     tools/setup-32.sh --check    # nur Rauchtests
     . ~/.atdos32-env             # WATCOM, INCLUDE, PATH
 
@@ -21,7 +22,9 @@ der „AT32“ auf Port E9h schreibt.
 | Werkzeug | Herkunft | Wofür |
 |---|---|---|
 | Open Watcom 2.0 (`wcc386`, `wlink`) | Snapshot wie CI | 32-Bit-Kernel mit derselben Aufrufkonvention und denselben Headern wie 16 Bit; wlink schreibt PE, LE, raw |
-| GCC 14.2 + binutils 2.44, Ziel `i686-elf` | Quelltext (ftp.gnu.org), `--cross` | freistehender 32-Bit-Kernel (OSDev-Standard), Wine-Teile in GCC-C |
+| GCC 14.2 + binutils 2.44, Ziel `i486-elf` | Quelltext (ftp.gnu.org), `--cross` | freistehender 32-Bit-Kernel, Treiber, native Programme (ELF) |
+| dieselben, Ziel `i486-w64-mingw32` (nur C) | Quelltext, `--cross`; Kopfdateien aus apt (mingw-w64) | eigene Win32-DLLs (PE) für den 486 |
+| `tools/cpucheck.py` | Repository | meldet Befehle, die die Ziel-CPU nicht kennt |
 | MinGW-w64 (`i686-w64-mingw32-gcc`) | apt | Win32-PE-Testprogramme für den PE-Lader und Win32s/Win32 (GUI-WIN16.md), Wine-DLLs |
 | `gcc -m32` | apt (gcc-multilib) | Hilfswerkzeuge und Tests auf dem Entwicklungsrechner |
 | NASM, mtools, dosfstools | apt | wie 16 Bit |
@@ -29,7 +32,7 @@ der „AT32“ auf Port E9h schreibt.
 | Bochs mit Debugger | apt | Einzelschritt, VME/PVI, `port_e9_hack` (siehe CLAUDE.md: `BIOS-bochs-legacy`) |
 | gdb-multiarch | apt | an QEMU (`-s -S`) bzw. Bochs-gdbstub |
 | grub-mkrescue, xorriso | apt | nur als Werkzeug für Multiboot-Testabbilder; GRUB-Code kommt nicht ins Projekt (GPLv3) |
-| 86Box | Quelltext, `--86box` | echte Testmaschinen (86box/*.cfg); ROMs nur für P3B-F, 486SP3, asus386, arb1374 |
+| 86Box | Quelltext, `--86box` | echte Testmaschinen (86box/*.cfg); ROMs nur für P3B-F, 486SP3, 486SP3C, asus386, arb1374 |
 | pefile, Pillow | apt | PE-Dateien prüfen, Bildschirmabzüge |
 
 Compiler für den 7.0-Kernel: noch offen (Entscheidung des Nutzers,
@@ -44,7 +47,7 @@ Entscheidung des Nutzers (24.12.2026): AT-DOS 7.x braucht mindestens einen
 kennt, darf ungeprüft in Kernel, Treiber oder den eigenen Win32-Kern
 geraten.
 
-**Umsetzung (Vorschlag):**
+**Umsetzung:**
 
 | Teil | Übersetzt für |
 |---|---|
@@ -52,38 +55,75 @@ geraten.
 | große DLLs aus Wine | getrennt, `-march=pentium2` (kein SSE, damit auch kein SSE2) |
 | 6.x | unverändert Open Watcom `-3` |
 
-**Was `tools/setup-32.sh` heute einrichtet, reicht dafür nicht** (gelesen
-und mit GCC 13.3 unter Ubuntu 24.04 nachgemessen, 24.12.2026):
+### Die Kette (gebaut und geprüft 24.12.2026)
 
-| Werkzeug | Vorgabe | Eigene `libgcc` |
+`tools/setup-32.sh --cross` baut zwei Compiler aus denselben Quellen, beide
+mit `--with-arch=i486`. Die Vorgabe gilt damit auch für die mitgebaute
+`libgcc`, aus der GCC zum Beispiel jede 64-Bit-Division holt.
+
+| Compiler | Für | `libgcc` |
 |---|---|---|
-| `i686-elf-gcc` 14.2 (`--cross`) | `pentiumpro` (aus `gcc/config.gcc`; hier nicht gebaut) | mit derselben Vorgabe gebaut, also ebenfalls ab Pentium Pro |
-| MinGW `i686-w64-mingw32-gcc` (apt) | `pentiumpro` | enthält `CMOV` und SSE-Befehle |
-| `gcc -m32` (apt) | `i686` | enthält `CMOV`, SSE und `ENDBR32` |
+| `i486-elf-gcc` | Kernel, Treiber, Subsysteme, native Programme | 40.623 Befehle, nichts Neueres als 486 |
+| `i486-w64-mingw32-gcc` | KERNEL32/USER32/GDI32 und andere eigene DLLs | 247.331 Befehle, ebenso |
 
-- `-march=i486` wirkt nur auf den eigenen Code. Die `libgcc` bleibt, wie
-  sie gebaut wurde: Schon eine 64-Bit-Division ruft `__udivdi3` daraus,
-  und die ist nicht für den 486 übersetzt.
-- `CMPXCHG8B` erzeugt GCC für den 486 nicht selbst. Ein 64-Bit-Vergleich
-  mit Tausch wird zum Aufruf `__sync_val_compare_and_swap_8`, den wir
-  bereitstellen müssen.
+Zum Vergleich die fertigen Compiler aus apt: MinGW (`i686-w64-mingw32`) und
+`gcc -m32` sind für den Pentium Pro vorbelegt, ihre `libgcc` enthält über
+1.000 `CMOV`. Sie taugen nur für Testprogramme und Werkzeuge.
 
-**Daraus folgt für die Kette (Vorschlag, Skript noch unverändert):**
+- **Ausnahme CPU-Erkennung:** `cpuinfo.o` enthält `CPUID` und `XGETBV`,
+  prüft aber vorher das ID-Bit in EFLAGS bzw. OSXSAVE
+  (`tests/cpu486/libgcc.erlaubt`).
+- **Ohne `_Float16`/`__bf16`:** GCC übersetzt diese Teile der `libgcc`
+  immer mit SSE2. Das Skript nimmt sie heraus; ohne SSE2 lassen sich die
+  Typen ohnehin nicht benutzen.
+- **PE ohne CRT:** Von mingw-w64 kommen nur die Kopfdateien. Dessen
+  `libmingwex` ist für den Pentium Pro übersetzt; eigene DLLs also mit
+  `-nostdlib` und `-lgcc` linken.
+- **Wine-DLLs:** derselbe Compiler mit `-march=pentium2`, geprüft mit
+  `cpucheck.py --cpu pentium2`. Die `libgcc` bleibt dabei die für den 486.
+  Teile, die C++ oder die CRT brauchen, sind damit noch nicht abgedeckt.
+- **64-Bit-Tausch:** `CMPXCHG8B` erzeugt GCC für den 486 nicht selbst,
+  sondern ruft `__sync_val_compare_and_swap_8`. Das müssen wir später
+  bereitstellen, sonst meldet es der Linker.
 
-1. Eigene GCC-Kette für den 486: `TARGET=i486-elf`, bei Bedarf dazu
-   `--with-arch=i486`. Damit entsteht auch die `libgcc` für den 486.
-2. Für den eigenen Win32-Kern ebenso ein MinGW für den 486, oder Bau ohne
-   die mitgelieferten Bibliotheken.
-3. Prüfung im Bau: fertige Dateien mit `objdump -d` nach Befehlen
-   durchsuchen, die der 486 nicht kennt (`CMOV`, `CMPXCHG8B`, `SYSENTER`,
-   `RDTSC`, MMX, SSE, `ENDBR32`, lange `NOP`), und sonst abbrechen. Stellen
-   hinter einer CPU-Prüfung kommen auf eine Ausnahmeliste.
-4. Zur Laufzeit zählt 86Box mit einer 486-Maschine. Ob QEMU mit
-   `-cpu 486` jeden neueren Befehl ablehnt, ist nicht geprüft.
+### Prüfung auf zu neue Befehle
+
+    tools/cpucheck.py kernel.elf treiber.o libgcc.a     # Vorgabe: i486
+    tools/cpucheck.py --cpu pentium2 wine.dll
+    tools/cpucheck.py --allow ausnahmen.txt kernel.elf
+
+Das Werkzeug liest ELF, PE und Archive über `objdump` und vergleicht mit
+einer Liste der **erlaubten** Befehle. Unbekanntes wird also gemeldet,
+auch wenn niemand daran gedacht hat. Ergebnis 1 bei einem Fund, 2, wenn
+sich eine Datei nicht prüfen ließ; so bricht ein Bau mit `set -e` ab.
+Ausnahmen brauchen je Zeile Funktion, Befehle und einen Grund.
+16-Bit-Code und Daten in Codeabschnitten liest `objdump` falsch, solche
+Stücke gehören in einen eigenen Abschnitt (`--skip-section`). Ein
+7.x-Bau, der das Werkzeug aufruft, existiert noch nicht; `build.sh`
+(16 Bit) ist unverändert.
+
+### Test auf dem 486
+
+`tests/cpu486/run.sh` (läuft auch bei `setup-32.sh --check` mit) prüft
+beide `libgcc`, baut eine Startdiskette, die im Protected Mode 21 Werte
+aus `libgcc` und eigenem Code nachrechnet, und startet sie in QEMU mit
+`-cpu 486`. Gegenprobe: dieselbe Quelle mit `-march=i686` muss
+`cpucheck.py` auffallen und auf dem 486 abbrechen.
+
+| | QEMU `-cpu 486` | 86Box 486SP3C, i486DX/33 |
+|---|---|---|
+| Bau für den 486 | 21 Prüfungen, 0 Fehler | 21 Prüfungen, 0 Fehler |
+| Bau für den i686 | Abbruch am ersten `CMOV` | Abbruch am ersten `CMOV` |
+| abgelehnt | `CMPXCHG8B`, `CMOV`, `FCOMI` | dazu `CPUID`, `RDTSC`, lange `NOP`, `ENDBR32`, MMX |
+
+QEMU lässt auf dem 486 also `RDTSC`, lange `NOP`, `ENDBR32` und MMX durch.
+Maßgeblich sind deshalb `cpucheck.py` und 86Box, nicht QEMU. Für 86Box
+das Abbild `/tmp/cpu486/i486.img` als Diskette A: einlegen (Board
+`486sp3c`, CPU `i486dx`, 33 MHz, 32 MB, `millennium_ii`).
 
 ## Hinweise
 
-- `--cross` baut nur `all-gcc` und `libgcc` (kein libc). Version im Kopf
+- `--cross` baut je Ziel nur `all-gcc` und `libgcc` (kein libc). Version im Kopf
   des Skripts (`BINUTILS_V`, `GCC_V`).
 - 86Box: Aufruf wie in CLAUDE.md („86Box in der Umgebung“), ROM-Pfad
   `$AT32/roms`. Weitere Boards per `git sparse-checkout add`.

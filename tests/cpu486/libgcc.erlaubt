@@ -1,0 +1,4 @@
+# Ausnahmen fuer tools/cpucheck.py: Funktion  Befehle  # Grund
+# (* vorn: PE-Namen haben einen Unterstrich mehr)
+*_get_cpuid_max*      cpuid         # prueft vorher das ID-Bit in EFLAGS
+*_cpu_indicator_init  cpuid,xgetbv  # nur nach __get_cpuid_max bzw. OSXSAVE

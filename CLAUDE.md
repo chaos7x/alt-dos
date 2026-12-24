@@ -613,7 +613,8 @@ Werkzeuge in einer neuen Umgebung einrichten (wie `.github/workflows/build.yml`)
     export WATCOM=~/watcom INCLUDE=~/watcom/h PATH=~/watcom/binl64:$PATH
 
 Für AT-DOS 7.0 (32 Bit) richtet `tools/setup-32.sh` die Werkzeuge ein
-(Open Watcom 32, GCC i686-elf, MinGW, Bochs, 86Box), getrennt vom
+(Open Watcom 32, GCC für den 486 als `i486-elf`/`i486-w64-mingw32`, MinGW,
+Bochs, 86Box; `tools/cpucheck.py` meldet zu neue Befehle), getrennt vom
 16-Bit-Bau – siehe `docs/BUILD-32.md`.
 
 Speicherkarte (physisch, linear mit Kernel-Alias, je DOS-Box, 5.x, Plan
