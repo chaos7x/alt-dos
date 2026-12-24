@@ -824,6 +824,15 @@ FX-Programmen):
   bei Symbolen schon länger; Eigenes liegt hinter den Masken. R_USER
   „USER.Cursor.CurInfo.*“, Soll aus Windows 3.11; QEMU (Kurzhilfe, Word
   und PowerPoint über die Leiste) und 86Box P3B-F.
+- **Menü des Office-Managers** (24.12.2026, vom Nutzer gemeldet): ein
+  Klick auf das Office-Symbol der Leiste zeigte kein Menü. MSOFFICE.EXE
+  ruft TrackPopupMenu schon bei WM_LBUTTONDOWN, `menu_popup` hielt die
+  noch gedrückte Taste für einen Klick daneben und schloss sofort. Jetzt
+  gilt der Stand der Tasten beim Aufruf (`mbtn`). Dazu nach der
+  Windows-Beschreibung: kein Eintrag vorab markiert, TPM_CENTERALIGN/
+  TPM_RIGHTALIGN, TPM_RIGHTBUTTON (Loslassen rechts wählt), ein Klick im
+  übergebenen Rechteck schließt nicht. QEMU mit Office 4.3c (öffnen,
+  Punkt wählen, daneben klicken), RUNALL zeilengleich.
 - **Mauszeiger mit Formen** (`gui/cursor.c`): vorher gab es nur den Pfeil,
   LoadCursor lieferte immer 5001h. Jetzt ist ein Zeiger ein Segment (Kennung
   `CU`, Hotspot, Zeilen, je 32 Zeilen UND-/XOR-Maske); eingebaut sind die
