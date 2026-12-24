@@ -778,6 +778,30 @@ static void regions(void)
     SetRect(&r, 60, 40, 70, 50);
     lg_num("RectVisible.teils", RectVisible(dm, &r));
     RestoreDC(dm, -1);
+    /* 90 wachsende Rechtecke ausschliessen und dazwischen fuellen
+       (Verlauf des Multimedia Viewers): alles wird schwarz */
+    {
+        HDC m = CreateCompatibleDC(NULL);
+        HBITMAP b0, bt = CreateBitmap(96, 96, 1, 1, NULL);
+        int i, x, y, k = 0, weiss = 0;
+        b0 = SelectObject(m, bt);
+        PatBlt(m, 0, 0, 96, 96, WHITENESS);
+        for (i = 1; i <= 90; i++) {
+            PatBlt(m, 0, 0, i, i, BLACKNESS);
+            k = ExcludeClipRect(m, 0, 0, i, i);
+        }
+        lg_num("Winkel.Art", k);
+        PatBlt(m, 0, 0, 96, 96, BLACKNESS);
+        SelectClipRgn(m, NULL);
+        for (y = 0; y < 96; y++)
+            for (x = 0; x < 96; x++)
+                if (GetPixel(m, x, y))
+                    weiss++;
+        lg_num("Winkel.weiss", weiss);
+        SelectObject(m, b0);
+        DeleteDC(m);
+        DeleteObject(bt);
+    }
     while (nobj)
         DeleteObject(obj[--nobj]);
 }

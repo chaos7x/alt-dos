@@ -204,6 +204,8 @@ GDI.Rgn.PtVisible 0
 GDI.Rgn.SelectClipRgn.NULL 2
 GDI.Rgn.GetClipBox.ohne 0,0,64,48
 GDI.Rgn.RectVisible.teils 257
+GDI.Rgn.Winkel.Art 3
+GDI.Rgn.Winkel.weiss 0
 GDI.Farbe.Nearest.f.0 808080
 GDI.Farbe.Nearest.m.0 0
 GDI.Farbe.Nearest.f.1 C0C0C0
