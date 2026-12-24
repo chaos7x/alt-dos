@@ -38,16 +38,16 @@ Prüfung freier Ports las den PnP-Lese-Port mit und verlor so IRQ/DMA der
 Karte; in 86Box mit der PCnet-ISA+ geprüft („ISA-PnP: ADV55AA 220h,
 IRQ 5, DMA 3“).
 
-AT-DOS 6.6.2 zur Prüfung (Entscheidung des Nutzers, 24.12.2026: „6.6.2
-vorbereiten“): Zweig `6.6` = 6.6.1 plus acht Korrekturen von `main`:
+AT-DOS 6.6.2 ist fertig (Entscheidung des Nutzers, 24.12.2026: „Jetzt
+freigeben“; Quellen wie Testbuild 2442, 8d1fb87c, danach nur CI und
+Doku): Zweig `6.6` = 6.6.1 plus acht Korrekturen von `main`:
 b98674de Speichergröße bei falscher BIOS-Karte, 42441987 Speicherrest
 beim Start der GUI, 3b2ab0ea Auswahllisten und Menüs in Excel per Maus,
 f8882b99 Menü des Office-Managers, eba46182 Symboltabelle wächst,
 f33734a3 Symbol von Access, f2067eb5 Treppe im Multimedia Viewer,
 c8e915e4 grauer Pfeil gesperrter Kombinationsfelder. Ein Push dorthin
-baut per CI nur noch die Testfassung `test-6.6.2` (Vorabversion, nicht
-neueste); das Release `v6.6.1` bleibt unverändert. Nach der Freigabe
-durch den Nutzer wird aus dem Schritt `v6.6.2` (neueste). Text:
+baut per CI das Release `v6.6.2` (neueste, löscht `test-6.6.2`); das
+Release `v6.6.1` bleibt daneben stehen. Text:
 `docs/releases/6.6.2.md`. Geprüft: QEMU
 (Win16-Testreihe ohne neue Abweichung, 2 bis 1024 MB, 20 Starte der GUI
 ohne Verlust, Excel 5) und 86Box – ASUS PCI/I-P5SP4 mit 8 MB (6.6.1 hält
