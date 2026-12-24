@@ -5,7 +5,8 @@
  * Ein Thread liefert Zahlen in einen Ring, der erste Thread holt sie ab.
  * RAM-Semaphoren sind ein Doppelwort im eigenen Speicher (0 = frei) und
  * brauchen kein Anlegen. Ein Thread teilt alles mit seinem Prozess, nur
- * Register und Stapel sind eigen.
+ * Register und Stapel sind eigen. AT-DOS 5.x (286) kennt keine Threads,
+ * dort endet das Beispiel mit einer Meldung.
  */
 #include <i86.h>
 #include "fapi.h"
@@ -80,7 +81,8 @@ void main(void)
     t.ip = (unsigned)erzeuger;
     t.sp = (unsigned)(stapel + 512);    /* oberes Ende; cs, ss, ds = 0:   */
     if (FAPI_FAILED(DosCreateThread(&t))) {     /* wie der Aufrufer       */
-        puts("Kein Thread frei\r\n");
+        puts(DosGetVersion() < 0x0600 ? "Threads gibt es erst ab AT-DOS 6.x\r\n"
+                                      : "Kein Thread frei\r\n");
         DosExit(1);
     }
     while ((v = holen()) != 0) {

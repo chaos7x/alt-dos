@@ -271,9 +271,15 @@ danach beendet der Kernel den Rest und schreibt den Cache auf die Platte.
 
 ## Threads
 
+Threads gibt es nur auf 6.x. Auf 5.x hat jedes Programm genau einen:
+`DosCreateThread`, `DosSuspendThread` und `DosResumeThread` melden dort
+`FAPI_ERROR`, `DosThreadSelf` und `DosExitThread` gelten für diesen einen.
+Wer auch auf 5.x laufen will, nimmt ein zweites Programm (`DosExecPgm`) oder
+Zeitgeber.
+
 ### DosCreateThread
 
-`6Bh` · ab 5.6 / 6.5
+`6Bh` · ab 6.5
 
 - `n = DosCreateThread(p)`: startet einen Thread nach `struct fapi_thread`:
   `ip` Einsprung, `cs` 0 = eigenes Codesegment, `sp` Ende des Stapels, `ss`
@@ -287,7 +293,7 @@ braucht dann den Schalter `-zu`. Die Funktion darf **nicht zurückkehren**,
 sondern endet mit `DosExitThread`. Signale bekommt nur der erste Thread.
 
 Fehler: `FAPI_ERR_FULL` (kein Programmplatz oder Speicher), `FAPI_ERROR`
-(Selektoren ungültig).
+(Selektoren ungültig oder AT-DOS 5.x).
 
 ```c
 static unsigned stapel[512];
@@ -309,7 +315,7 @@ unsigned los(void)
 
 ### DosExitThread, DosThreadSelf, DosThreadState
 
-`6Bh` · ab 5.6 / 6.5
+`6Bh` · ab 6.5
 
 - `DosExitThread(rc)`: diesen Thread beenden. Im ersten Thread endet damit
   das ganze Programm mit `rc`.
@@ -322,7 +328,7 @@ einer Schleife über `DosThreadState`.
 
 ### DosSuspendThread, DosResumeThread
 
-`6Bh` · ab 5.6 / 6.5
+`6Bh` · ab 6.5
 
 - `r = DosSuspendThread(n)`: anderen Thread des Programms anhalten.
 - `r = DosResumeThread(n)`: wieder laufen lassen.

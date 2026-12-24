@@ -4,7 +4,8 @@
  * Grenzen und einige der Beispiele. build.sh baut es nach
  * build/reftest.exe; laufen lassen in AT-DOS auf einem beschreibbaren
  * Laufwerk, dessen aktuelles Verzeichnis es fuer Zwischendateien nimmt.
- * Letzte Zeile "REFTEST: 0 Fehler". Braucht die Version des Quellbaums.
+ * Letzte Zeile "REFTEST: ... 0 Fehler". Braucht die Version des Quellbaums
+ * oder ihr Gegenstueck fuer den 286 (6.7 -> 5.7, dort ohne die Threads).
  */
 #define FAPI_LIB
 #include <i86.h>
@@ -14,6 +15,7 @@
 
 static unsigned fehler, zahl;
 static char buf[600];
+static int threads;                     /* 5.x hat keine                  */
 
 static void hex(unsigned v)
 {
@@ -243,17 +245,20 @@ static void ipc(void)
     soll("Timer RAM-Semaphore", FAPI_FAILED(DosTimerAsync(&ti)), 1);
     soll("CloseSem", DosCloseSem(&s), 0);
 
-    s.sem = (unsigned long)(void __far *)&fertig;
-    s.ms = 2000;
-    DosSemSet(&s);
-    t.ip = (unsigned)arbeit;
-    t.sp = (unsigned)(stapel + 512);
-    r = DosCreateThread(&t);
-    soll("CreateThread", FAPI_FAILED(r), 0);
-    soll("Thread meldet sich", DosSemWait(&s), 0);
-    soll("Thread lief", lief, 1);
-    DosSleep(50);
-    soll("ThreadState beendet", DosThreadState(r), 0);
+    if (threads) {
+        s.sem = (unsigned long)(void __far *)&fertig;
+        s.ms = 2000;
+        DosSemSet(&s);
+        t.ip = (unsigned)arbeit;
+        t.sp = (unsigned)(stapel + 512);
+        r = DosCreateThread(&t);
+        soll("CreateThread", FAPI_FAILED(r), 0);
+        soll("Thread meldet sich", DosSemWait(&s), 0);
+        soll("Thread lief", lief, 1);
+        DosSleep(50);
+        soll("ThreadState beendet", DosThreadState(r), 0);
+    } else
+        soll("CreateThread auf 5.x", DosCreateThread(&t), FAPI_ERROR);
     soll("ThreadState selbst", DosThreadState(DosThreadSelf()), 1);
     soll("Suspend fremd", DosSuspendThread(95), FAPI_ERROR);
     m.n = 2;
@@ -322,18 +327,20 @@ static void ipc(void)
     tr.rn = 1;
     h2 = DosTransactNmPipe(h, &tr);
     soll("Transact ohne Kunde", FAPI_FAILED(h2), 1);
-    np = h;
-    t.ip = (unsigned)diener;
-    soll("Diener", FAPI_FAILED(DosCreateThread(&t)), 0);
-    c.ms = 2000;
-    c.t.wbuf = (unsigned)"frage";
-    c.t.wn = 5;
-    c.t.rbuf = (unsigned)buf;
-    c.t.rn = 20;
-    soll("CallNmPipe", DosCallNmPipe("\\PIPE\\REFTEST", &c), 0);
-    soll("CallNmPipe Laenge", c.t.got, 5);
-    soll("CallNmPipe Antwort", buf[0] == 'F' && buf[4] == 'E', 1);
-    DosSleep(100);
+    if (threads) {
+        np = h;
+        t.ip = (unsigned)diener;
+        soll("Diener", FAPI_FAILED(DosCreateThread(&t)), 0);
+        c.ms = 2000;
+        c.t.wbuf = (unsigned)"frage";
+        c.t.wn = 5;
+        c.t.rbuf = (unsigned)buf;
+        c.t.rn = 20;
+        soll("CallNmPipe", DosCallNmPipe("\\PIPE\\REFTEST", &c), 0);
+        soll("CallNmPipe Laenge", c.t.got, 5);
+        soll("CallNmPipe Antwort", buf[0] == 'F' && buf[4] == 'E', 1);
+        DosSleep(100);
+    }
     DosClose(h);
 }
 
@@ -349,7 +356,7 @@ static void rest(void)
     unsigned sel, r, pid, i;
     unsigned char __far *f;
 
-    soll("Version", DosGetVersion(), FAPI_VERSION);
+    soll("Version", DosGetVersion() & 0xFF, FAPI_VERSION & 0xFF);    /* 5.7 / 6.7 */
     sel = DosAllocSeg(0);
     soll("AllocSeg", FAPI_FAILED(sel), 0);
     f = MK_FP(sel, 0);
@@ -378,7 +385,8 @@ static void rest(void)
     soll("QFSInfo fehlt", DosQFSInfo(25, &fi), FAPI_ERROR);
     soll("FreeSpace", DosFreeSpaceKB(DosQCurDisk(), fr), 0);
     soll("Label", DosLabel(DosQCurDisk(), &lb, 0), 0);
-    soll("SelectDisk leer", DosSelectDisk(0), FAPI_ERR_NOTREADY);
+    r = DosSelectDisk(0);               /* FAPI_ERROR: Rechner ohne A:    */
+    soll("SelectDisk leer", r == FAPI_ERR_NOTREADY || r == FAPI_ERROR, 1);
     soll("SelectDisk fehlt", DosSelectDisk(25), FAPI_ERROR);
     soll("OpenDrive", FAPI_FAILED(r = DosOpenDrive(DosQCurDisk(), DRV_OPEN_READ)), 0);
     soll("OpenDrive lesen", DosRead(r, buf, 512), 512);
@@ -394,7 +402,8 @@ static void rest(void)
     soll("WrtStr aussen", VioWrtStr(60, 0, "x"), FAPI_ERROR);
     soll("SetPlane Text", VioSetPlane(0), FAPI_ERROR);
     soll("PhysBuf Text", VioGetPhysBuf(), FAPI_ERROR);
-    soll("SetGfx SVGA8", VioSetGfx(VIO_SVGA8), FAPI_ERROR);
+    if (threads)                        /* 5.x kennt den Modus (ET4000 ...) */
+        soll("SetGfx SVGA8", VioSetGfx(VIO_SVGA8), FAPI_ERROR);
     soll("SetLines", VioSetLines(33), FAPI_ERROR);
     soll("Random", DosRandom(buf, 100), 34);
     soll("LoadModule fehlt", DosLoadModule("NICHTDA", &sel), FAPI_ERROR);
@@ -407,6 +416,7 @@ static void rest(void)
 
 void main(void)
 {
+    threads = DosGetVersion() >= 0x0600;
     dateien();
     umgebung();
     ipc();

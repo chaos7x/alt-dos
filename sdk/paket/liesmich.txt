@@ -5,7 +5,8 @@ und Box-Modulen (DDK, Ordner ddk) für AT-DOS. Gebraucht wird der
 C-Compiler Open Watcom 2.0 (DOS, Windows oder Linux, kostenlos:
 github.com/open-watcom/open-watcom-v2); NASM nur für eigenen Assembler.
 Bibliotheken und Startcode sind 286-Code: Programme laufen auf AT-DOS 5.x
-und 6.x, soweit die ältere Version die benutzten Aufrufe schon kennt.
+und 6.x, soweit die ältere Version die benutzten Aufrufe schon kennt (die
+Referenzen in dok nennen sie; Threads gibt es nur auf 6.x).
 
 
 Das erste Programm

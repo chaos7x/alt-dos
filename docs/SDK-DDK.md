@@ -6,7 +6,9 @@ Bestandsaufnahme und Aufbau. Gebaut wird zur 6.7. Seit 23.12.2026
 (Freigabe von 6.6 erfolgt) sind S1 und S2 erledigt: die ganze
 Aufräumliste ist auf `main` umgesetzt. Ebenfalls seit 23.12.2026 baut
 `build.sh` das Paket (S3), und Referenzen und Treiberhandbuch sind fertig (S4);
-offen ist die Auslieferung mit 6.7 (S5). Bestand und Probe unten beschreiben den Stand
+die Prüfung in 86Box (386 und 286) und unter Windows (Wine) ist seit
+24.12.2026 erledigt, offen ist nur noch die Auslieferung mit 6.7 (S5).
+Bestand und Probe unten beschreiben den Stand
 vom 22.12.2026.
 
 ## Kurzfassung
@@ -175,7 +177,8 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
    jede FX-Datei mit beiden Fassungen und bricht bei einem Unterschied
    ab. Als DOS-Programm (`wcl -mh -bt=dos`) in der DOS-Box von AT-DOS
    geprüft: Programm mit Symbol, gebundenes Programm und Treiber sind
-   bytegleich (QEMU). Unter Windows noch nicht ausprobiert.
+   bytegleich (QEMU). Unter Windows geprüft am 24.12.2026 (Abschnitt
+   „Prüfung in 86Box und unter Windows“).
 
 ## Aufbau des Pakets
 
@@ -240,8 +243,41 @@ Gelaufen in QEMU:
 | `ZAEHLER.SYS` (Box-Modul) | Port in der Box, danach entladen |
 | `GRAFIK.SYS` | lädt und meldet „keine passende Karte“ – ein Gerüst, der Teil für die Karte steht als Lücke im Quelltext |
 
-Keine der Vorlagen spricht echte Hardware an; mit 86Box geprüft wird in
-S5. `MKFX` für Windows ist gebaut, aber noch nicht ausprobiert.
+Keine der Vorlagen spricht echte Hardware an.
+
+### Prüfung in 86Box und unter Windows (24.12.2026)
+
+Dieselben Dateien aus dem Archiv, einmal gebaut, auf beiden Linien:
+
+| Teil | 6.7: 386DX/40 (`asus386`), 4 MB, AHA-154xC | 5.7: 286/25 (`mr286`), 4 MB, IDE |
+|---|---|---|
+| Hallo, Kopieren, Vollbild, Fenster | gut | gut |
+| Threads | 200 Zahlen, Summe stimmt | Meldung: gibt es dort nicht |
+| Drucken | Seite über `PBM.PDR` in eine Datei, Bild angesehen | Auftrag im Spooler (`PDR` gibt es dort nicht) |
+| `LEER`, `RAMPLATT`, `SPIEGEL`, `TARFS`, `GRAFIK` | gut (`CHKDSK` sauber, `FC` gleich, `PING` 4/4) | gut, ebenso |
+| `ZAEHLER.SYS` | Port in der Box: 41h, 42h | entfällt (keine Box-Module) |
+| `LIBTEST` | 0 Fehler | 0 Fehler |
+| `REFTEST` | 178 Prüfungen, 0 Fehler | 170 Prüfungen, 0 Fehler (ohne Threads) |
+| `GUITEST` | 172 Prüfungen, 0 Fehler | nur Zwischenablage und `GuiUnregisterClass` fehlen (Merkliste 153) |
+| `DRVTEST` | 35 Prüfungen, 0 Fehler, `/F` 20 | entfällt (386-Code) |
+
+Gefunden und behoben:
+
+- **5.x: `DosProc(PROC_KILL)` beendete nichts.** Der Kernel hielt den
+  Auftrag für eine Abfrage und füllte die Struktur. `KILL`, TASKMAN und der
+  Task-Manager meldeten Erfolg, das Programm lief weiter; mit Zeiger 0
+  überschrieb der Kernel den Anfang der Daten des Aufrufers. Betrifft 5.6
+  und 5.6.1, behoben auf `5.x`.
+- Die FAPI-Referenz versprach Threads „ab 5.6“; 5.x hat keine. Jetzt „ab
+  6.5“ mit Hinweis, was die Aufrufe auf 5.x melden.
+- Der GUI-Referenz fehlte, ab wann es welchen Aufruf gibt (neuer Abschnitt
+  „Versionen“).
+
+**Windows**: mit den Windows-Fassungen von Open Watcom und `MKFXNT.EXE`
+unter Wine 9 bauen alle Beispiele und Vorlagen mit `wmake` aus dem Archiv
+ohne Warnung. 12 der 14 Dateien sind bytegleich mit denen vom Linux-Rechner,
+KOPIE und THREAD weichen ab wie beim Bau unter DOS. Ein echtes Windows stand
+nicht zur Verfügung.
 
 ## Doku
 
@@ -372,7 +408,7 @@ gelangen, bekommen dieselbe Zeile; alles andere bleibt bei
 | S2 | Bibliotheken und `mkfx` in C (6, 7 und 9 erledigt 23.12.2026) | beide `mkfx` liefern dasselbe Abbild |
 | S3 | Paket, Beispiele, Vorlagen (8) (erledigt 23.12.2026) | CI entpackt das Archiv in ein leeres Verzeichnis und baut alles nur daraus |
 | S4 | Referenzen und Handbücher (erledigt 23.12.2026) | Prüfwerkzeug: kein Aufruf ohne Eintrag |
-| S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) |
+| S5 | Auslieferung mit `v6.7`, Header und Zusagen nach 5.7 | Beispiele laufen in QEMU und auf 86Box (386, 286) – erledigt 24.12.2026 |
 
 S4 ist der größte Brocken und kann neben S2 und S3 wachsen.
 Der Zeitpunkt passt: 6.7 ist der Abschluss der 16-Bit-Linie, danach

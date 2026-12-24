@@ -53,6 +53,19 @@ Gebaut wird es mit `mkfx --gui` (im Beispiel-Makefile `GUI = 1`) und
 die Fensterprozedur kann mitten in einem Aufruf wieder gerufen werden. Menü
 und Dialog zeigt das Beispiel `beispiel\fenster`.
 
+### Versionen
+
+Eigene Programme für die Oberfläche gibt es ab AT-DOS 5.6 / 6.5 (5.6 auf dem
+286, 6.5 ab dem 386). Vollständig ist die Schnittstelle in 6.7. Einen Aufruf,
+den die laufende Oberfläche nicht kennt, beantwortet sie mit 0; `DosGetVersion`
+fragt die Version ab. Ab wann es gibt, was später dazukam:
+
+| Aufrufe | ab |
+|---|---|
+| Zwischenablage (Abschnitt „Zwischenablage“), `GuiUnregisterClass` | 6.7 (nicht auf 5.x) |
+| `GuiSetHotKey`, `GuiExecDir`, `GuiCmdIcon`, `GuiShowCursor`, `GuiSetCaretBlinkTime`, `GuiSysParam` | 5.7 / 6.7 |
+| `GuiCreateDC`, `GuiStartDoc`, `GuiStartPage`, `GuiEndPage`, `GuiEndDoc`, `GuiGetCharWidth`, `GuiSetDIBitsToDevice`, `GuiStretchDIBits`, `GuiScrollWindow`, `GuiSetSysColors`, `GuiChangeDisplay`, `GuiGetDoubleClickTime`, `GuiSetDoubleClickTime`, `GuiSwapMouseButton`, `GuiTaskInfo`, `GuiEndTask`, `GuiRegGetDword`, `GuiRegSetDword`, `GuiPlaySound`, `GuiMciSend`, `GuiMciError` | 5.6 / 6.6 |
+
 ### Wie die Aufrufe arbeiten
 
 Das Programm ist ein eigener Prozess. Fenster, Schriften und Bitmaps
