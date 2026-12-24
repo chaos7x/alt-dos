@@ -3856,7 +3856,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (a2 >= NTASK)
             return FAPI_ERROR;
         t = (int)a2;
-        if (a1 <= PROC_INFO3) {                 /* PROC_INFO .. PROC_INFO3 */
+        if (a1 != PROC_KILL && a1 <= PROC_INFO3) { /* PROC_INFO .. PROC_INFO3 */
             if (!user_ok(usel, a3, a1 == PROC_INFO3 ? sizeof(struct fapi_proc3) :
                                    a1 == PROC_INFO2 ? sizeof(struct fapi_proc2) :
                                    sizeof(struct fapi_proc), 1))

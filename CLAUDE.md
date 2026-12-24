@@ -1458,6 +1458,11 @@ ATSAVER, Klänge, Demos; auch die Quellen `apps/task_*.c`), `docs/VERSIONEN.md`.
 gui/gdi.c (acq_TEXT, Tabellen fern, DGROUP unverändert; 286-Code), dazu
 R_ELL /Rm /Kmg und `GDI.Formen.*` mit Sollwerten, `docs/WIN16-TEST.md`
 „Ringe“. Für 5.7 (5.6 eingefroren).
+(198) SDK auf dem 286 geprüft (24.12.2026, `docs/SDK-DDK.md` auf `main`):
+Programme und Vorlagen aus dem Archiv von `main` laufen auf 5.7. Dabei
+`PROC_KILL` repariert (`docs/VERSIONEN.md` „Programme beenden ging nicht“),
+für 5.6.2 vorgemerkt (Zweig `5.6`, eine Zeile in kernel.c). Beim Rückport
+von (157)/(158) `REFTEST` mitnehmen, es kennt 5.x (ohne Threads).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

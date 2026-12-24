@@ -1773,3 +1773,11 @@ Neu in 5.7:
   noch da ist (eigener Klang des Nutzers). PROGRAMM.INI und DATEIEN.INI
   behalten ihre Namen. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
   über die Setup-CD, `fsck.fat` sauber.
+- **Programme beenden ging nicht** (24.12.2026, gefunden mit `REFTEST` aus
+  dem SDK von `main`): Seit der MEM-Übernahme (752cd656) galt `PROC_KILL`
+  (1) im Kernel als Abfrage, weil es zwischen `PROC_INFO` (0) und
+  `PROC_INFO3` (3) liegt. `KILL`, TASKMAN und der Task-Manager meldeten
+  Erfolg, das Programm lief weiter; mit Zeiger 0 überschrieb der Kernel den
+  Anfang der Daten des Aufrufers. 5.6 und 5.6.1 haben den Fehler auch
+  (Kandidat für 5.6.2). 86Box `mr286` (286/25, 4 MB): `KILL SLEEP` beendet
+  das Programm, `REFTEST` 170 Prüfungen, 0 Fehler (vorher Schutzverletzung).
