@@ -247,10 +247,21 @@ eigener Code, nichts übernommen.
   `PROGMAN.INI` im Windows-Verzeichnis (`\DOS`).
 - **Standardgruppen wiederherstellen** (Datei-Menü, 24.12.2026, Wunsch
   des Nutzers, 6.7): ergänzt fehlende Gruppen der Grundausstattung
-  (Hauptgruppe, Zubehör, Autostart, Spiele) und darin fehlende Programme
+  (Hauptgruppe, Zubehör, Verwaltung, Autostart, Spiele) und darin fehlende Programme
   (Vergleich der Befehlszeile ohne Pfad); eigene Gruppen, Einträge und
   Fensterlagen bleiben. Derselbe Code (`defaults`) legt beim ersten Start
   alles an. Mit `EditLevel` ab 1 gesperrt. QEMU.
+- **Gruppe „Verwaltung“** (25.12.2026, Wunsch des Nutzers nach dem Vorbild
+  von Windows NT 3.51, 6.7; mit `LANG=EN` „Administrative Tools“):
+  Festplatten-Manager, Geräte-Manager, Task-Manager (seitdem mit eigenem
+  Symbol) und Systeminfo; anfangs als Symbol. Festplatten-Manager und
+  Systeminfo liegen dafür bei neuen Installationen nicht mehr in der
+  Hauptgruppe. Vorhandene Gruppen räumt PROGMAN nicht um: dort kommt die
+  Gruppe über „Standardgruppen wiederherstellen“ dazu, die alten Einträge
+  bleiben. Dieselbe Liste steht in `gui/ddeprog.c` (`dflt`), falls ein
+  Setup per DDE vor dem ersten Start der Shell Gruppen anlegt; dort
+  fehlten bis dahin Kartei, Paintbrush, Autostart und Spiele. QEMU
+  (deutsch, englisch, alte ATPROG.INI, DDE `CreateGroup` ohne INI).
 - **Info-Fenster** (Hilfe/Info, 24.12.2026, Wunsch des Nutzers, 6.7;
   `gui/about.c`): `ShellAbout` (SHELL.22) und für eigene Programme
   `GuiAbout`. Aufbau wie Windows 3.1 („Titel#Zeile“, Text und Symbol des

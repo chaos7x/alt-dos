@@ -1042,7 +1042,8 @@ Wunsch des Nutzers: ein Geräte-Manager in der Oberfläche, im Aussehen wie
 bei Windows 2000. Erste Stufe, nur Anzeige (Entscheidung des Nutzers):
 Treiber laden, entfernen oder eintragen kann er nicht, dafür nennt er
 `SETUP /HW`. Eigener Code: `apps/task_devmgr.c`, `DEVMGR.EXE` in `\DOS`,
-Diskette 6; Aufruf über Systemsteuerung, „System“, „Geräte-Manager...“.
+Diskette 6; Aufruf über die Gruppe „Verwaltung“ des Programm-Managers
+oder Systemsteuerung, „System“, „Geräte-Manager...“.
 
 - **Ansichten**: Geräte nach Typ, nach Verbindung (Computer, PCI-Bus,
   Brücken, ISA) und Ressourcen nach Typ (DMA, E/A, IRQ). „Ausgeblendete

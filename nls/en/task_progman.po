@@ -52,6 +52,15 @@ msgstr "Cardfile"
 msgid "Paintbrush"
 msgstr "Paintbrush"
 
+msgid "Verwaltung\000\000\000\000\000\000\000\000\000\000"
+msgstr "Administrative Tools"
+
+msgid "GerΣte-Manager"
+msgstr "Device Manager"
+
+msgid "Task-Manager"
+msgstr "Task Manager"
+
 msgid "Autostart"
 msgstr "StartUp"
 

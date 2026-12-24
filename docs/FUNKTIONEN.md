@@ -237,7 +237,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Symbol, Autostart-Gruppe (`docs/GUI-NATIV.md`); Ausführen mit
   Durchsuchen und Als Symbol (6.7). Datei/„Standardgruppen
   wiederherstellen“ ergänzt fehlende Gruppen und Programme der
-  Grundausstattung, eigene bleiben (6.7). Seit 24.12.2026 dürfen
+  Grundausstattung, eigene bleiben (6.7). Gruppe „Verwaltung“ wie bei
+  Windows NT (6.7): Festplatten-, Geräte- und Task-Manager, Systeminfo.
+  Seit 24.12.2026 dürfen
   Einträge auch auf Dokumente zeigen (`Beispiel.XLS`): sie öffnen das
   zugeordnete Programm und zeigen dessen Symbol; läuft es schon, bekommt
   es die Datei per DDE (Excel 5). Dieselbe Mappe in zwei Excel: das zweite
@@ -1625,13 +1627,14 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Partition samt Dateisystem in den freien Platz dahinter wachsen, ohne
   Datenverlust (C: beim Neustart). Alles wird erst vorgemerkt, lässt sich
   zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
-  Hauptgruppe (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
+  Gruppe „Verwaltung“ (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
   „DISKMAN“).
 - `DEVMGR` (6.7, 24.12.2026), der Geräte-Manager der Oberfläche: was im
   Rechner steckt als Baum – nach Typ, nach Verbindung oder nach
   Ressourcen –, Geräte ohne Treiber unter „Andere Geräte“; Eigenschaften
   mit Treiberdatei, E/A-Bereichen, IRQ, DMA und wer sie mitbenutzt. Zeigt
-  nur an, geändert wird nichts. Systemsteuerung, „System“, Diskette 6
+  nur an, geändert wird nichts. Gruppe „Verwaltung“ und Systemsteuerung,
+  „System“, Diskette 6
   (`docs/WERKZEUGE.md` „DEVMGR“).
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den

@@ -46,6 +46,36 @@ msgstr "CD Player|CDPLAYER.EXE||0"
 msgid "Medienwiedergabe|MEDIA.EXE||0"
 msgstr "Media Player|MEDIA.EXE||0"
 
+msgid "Kartei|CARDFILE.EXE||0\000\000"
+msgstr "Cardfile|CARDFILE.EXE||0"
+
+msgid "Paintbrush|PBRUSH.EXE||0"
+msgstr "Paintbrush|PBRUSH.EXE||0"
+
+msgid "Verwaltung|85|205|430|130|1\000\000\000\000\000\000\000\000\000\000"
+msgstr "Administrative Tools|85|205|430|130|1"
+
+msgid "Festplatten-Manager|DISKMAN.EXE||0"
+msgstr "Disk Manager|DISKMAN.EXE||0"
+
+msgid "Geräte-Manager|DEVMGR.EXE||0"
+msgstr "Device Manager|DEVMGR.EXE||0"
+
+msgid "Task-Manager|TASKMGR.EXE||0"
+msgstr "Task Manager|TASKMGR.EXE||0"
+
+msgid "Autostart|110|250|300|110|1"
+msgstr "StartUp|110|250|300|110|1"
+
+msgid "Spiele|160|200|240|110|1"
+msgstr "Games|160|200|240|110|1"
+
+msgid "Reversi|REVERSI.EXE||0"
+msgstr "Reversi|REVERSI.EXE||0"
+
+msgid "Minesweeper|WINMINE.EXE||0"
+msgstr "Minesweeper|WINMINE.EXE||0"
+
 msgid "Programme"
 msgstr "Programme"
 

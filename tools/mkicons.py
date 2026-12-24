@@ -416,6 +416,22 @@ def i_devmgr():
     return p
 
 
+def i_taskmgr():
+    """Task-Manager: Fenster mit Auslastungskurve"""
+    p = Pic()
+    window(p, 1, 3, 30, 28)
+    p.rect(2, 9, 29, 27, BLK)
+    for x in range(8, 29, 6):                   # Raster
+        p.vline(x, 10, 26, DGRN)
+    for y in (14, 20):
+        p.hline(3, 28, y, DGRN)
+    pts = ((3, 24), (7, 22), (10, 24), (14, 13), (17, 18), (20, 15), (23, 22), (28, 19))
+    for (a, b) in zip(pts, pts[1:]):
+        p.line(a[0], a[1], b[0], b[1], GRN)
+        p.line(a[0], a[1] + 1, b[0], b[1] + 1, GRN)
+    return p
+
+
 def i_soundrec():
     """Klangrecorder: Mikrofon vor einer Welle"""
     p = Pic()
@@ -550,7 +566,8 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
-    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'WINHELP': i_winhelp,
+    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'TASKMGR': i_taskmgr,
+    'WINHELP': i_winhelp,
     'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,
 }
 
