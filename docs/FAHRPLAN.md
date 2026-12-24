@@ -271,8 +271,8 @@ Prozess. Rahmen:
 
 Erledigt (24.12.2026): Die letzten pixelgenauen Abweichungen gegenüber
 Windows 3.1 in den GDI-Tests (zuletzt Ellipsen mit breitem Stift in
-R_GDI) sind behoben, alle 12 Reihen 0 ungeklärt – `docs/WIN16-TEST.md`
-„Ringe“.
+R_GDI, Bögen mit breitem Stift) sind behoben, alle 12 Reihen 0 ungeklärt –
+`docs/WIN16-TEST.md` „Ringe“, „Bögen“.
 
 Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
 15.12.2026), die ebenfalls kein Programm behindern:

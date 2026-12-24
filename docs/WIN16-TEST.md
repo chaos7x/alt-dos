@@ -107,17 +107,17 @@ Begründung in `tests/win16/abweich.txt`.
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 260 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
-| R_GDI | Zeichnen pixelgenau | 2.915 | 8 | 0 |
+| R_GDI | Zeichnen pixelgenau | 2.999 | 8 | 0 |
 | R_TXT | Text und Schriften | 594 | 0 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 129 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **7.140** | **91** | **0** |
+| **Summe** | | **7.224** | **91** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
-24.12.2026 erledigt (Abschnitt „Ringe“ unter „Stand Stufe 4“).
+24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
 Nicht im Lauf oben, weil sie einen eigenen Aufbau brauchen:
 R_PAL8 (256 Farben, zuletzt 5 gewollt, 0 ungeklärt), R_STG/R_OLE/
 R_OLESV (OLE 2, Teile 1–8 wie WfW 3.11) und R_TLB (Typbibliotheken,
@@ -1045,7 +1045,8 @@ die Ecken sind Viertel einer Ellipse (ew + 2) × (eh + 2), größer als
 das Rechteck wird zur Ellipse (R_GDI RoundRect: 977 -> 10 abweichende
 Punkte, vorher Polygon aus Bogenpunkten).
 
-Bögen (13.12.2026, `arc_draw` in gdi.c, R_GDI Arc/Chord/Pie
+Bögen (13.12.2026; Endpunkte und Füllung seit 24.12.2026 genauer, siehe
+„Bögen“ unten; `arc_draw` in gdi.c, R_GDI Arc/Chord/Pie
 punktgleich): Rand der Ellipse wie Ellipse; Anfangs- und Endpunkt ist
 der Randpunkt, der dem Strahl von der ganzzahligen Mitte
 ((l + r − 1)/2, (t + b − 1)/2) zum angegebenen Punkt am nächsten liegt;
@@ -1246,7 +1247,8 @@ sie als geschlossenen Linienzug, die Zählung an den Ecken ist noch
 nicht geklärt). Geprüft in QEMU (Programmlogik), R_MF „Linien“ gleich.
 Ebenso aus R_ELL und R_MF „Flaechen“ (17.12.2026): Chord zieht die
 Sehne ab dem Endpunkt, wenn dieser genau auf dem Strahl oder davor
-liegt, sonst ab dem letzten Bogenpunkt (STY.5.0.44.36); Vieleck-Füllung
+liegt, sonst ab dem letzten Bogenpunkt (STY.5.0.44.36; seit 24.12.2026
+abgelöst durch genaue Endpunkte, „Bögen“ unten); Vieleck-Füllung
 rundet die Kante je Zeile auf floor(x + ½), also halbe Punkte immer nach
 rechts (vorher von der Ecke weg; `pfill`, jetzt in GDI2_TEXT); Ellipsen
 2 Punkte breit sind über die ganze Höhe 2 breit (`ex_build` a = 0,
@@ -1300,8 +1302,51 @@ und `/Kmg` (RoundRect mit Ecken 1–36 × 1–36, m = Stift, g = Größe), dazu
 288 Ringe) ohne Abweichung; RUNALL R_GDI 2.915 gleich, 8 frei/gewollt,
 **0 ungeklärt**. Die neuen R_GDI-Werte sind im erweiterten und im
 Standardmodus gleich. Programmlogik, daher nur QEMU. Nicht gemessen:
-Arc, Chord und Pie mit breitem Stift (AT-DOS zieht sie 1 Punkt breit) und
 Formen über 71 × 63 (Näherung wie bisher).
+
+#### Bögen, Sehnen, Tortenstücke und breite Linien (24.12.2026)
+
+Arc, Chord und Pie zeichnen jetzt auch mit breitem Stift wie Windows 3.1
+(vorher 1 Punkt breit), dazu dünn mit genauen Endpunkten (`arc_draw`,
+`arc_ends`, `arc_wide`, `wline`, `rline` in gdi.c). Regeln, alle an
+Windows 3.11 gemessen:
+
+- **Randfolge**: die Randpunkte der dünnen Ellipse gegen den
+  Uhrzeigersinn, die Mitte ist ganzzahlig ((w − 1)/2, (h − 1)/2).
+- **Endpunkte**: von den beiden Randpunkten, zwischen denen der Strahl
+  Mitte–Zielpunkt durchgeht, zählt der, der dem *Zielpunkt* näher liegt;
+  bei Gleichstand am Anfang der hintere, am Ende der vordere. Dünne Arcs
+  und Chords lassen den Endpunkt weg. Liegen die Strahlen dicht
+  beieinander, entscheiden sie (nicht die Randpunkte), ob der Bogen fast
+  ganz herum geht oder leer ist. Zielpunkt gleich Mitte oder Rechteck bis
+  2 Punkte: nichts.
+- **Breiter Stift**: der Stift an jedem Randpunkt, Endpunkt inbegriffen.
+  Bis Breite 5 ist er ein Quadrat, an schrägen Schritten ist die untere
+  Stelle zum oberen Punkt hin 1 breiter; ab 6 ist er rund (Tabelle
+  `pn_tab` für 6–24, darüber die Form einer Region). PS_INSIDEFRAME: um
+  p/2 kleineres Rechteck, gleiche Mitte. Sehne und Keilkanten sind breite
+  Linien; jeder Bildpunkt wird nur einmal gezeichnet (Maske, R2_NOT).
+- **Breite Linien**: bis Breite 5 der eckige Stift wie oben. Ab 6 runde
+  Enden, dazwischen links und rechts je die dünne Linie, verschoben um
+  den Berührpunkt des Stifts; der hängt nur von der Steigung ab
+  (Grenzen ½, 1, 2; `ln_tab`).
+- **Fläche** von Chord und Pie: das Vieleck aus den Randpunkten (Pie dazu
+  die Mitte), auch ohne Stift und dann nicht 1 kleiner. Vieleck-Kanten,
+  die flacher als 45° sind, gehen je Zeile bis zum letzten Punkt der
+  Kante in dieser Zeile, die erste Zeile hat nur den Eckpunkt (`pfill`).
+- Rectangle mit breitem Stift behält eckige Ecken.
+
+Messungen: `R_ELL /Bf` (feste Winkel), `/Zg` (je 900 zufällige kleine
+Bögen mit Grenzfällen), `/Lg` (je 900 zufällige Linien, Stift 2–24), dazu
+84 Fälle `GDI.Bogen.*` in R_GDI. Ergebnis gegen Windows 3.11 in QEMU:
+alle 43.500 Bildzeilen der festen Winkel gleich; von 2.700 zufälligen
+Bögen 68 anders (gestrichelte Kanten, siehe unten, und
+PS_INSIDEFRAME in Rechtecken, die kleiner als der Stift sind); Linien bis
+Breite 5 alle gleich, ab 6 rund 93 % gleich, der Rest in einzelnen Zeilen
+1 Punkt. RUNALL ohne ungeklärte Fälle, die neuen Werte sind im
+erweiterten und im Standardmodus gleich. Programmlogik, daher nur QEMU.
+Offen: Sehne, Keilkanten, Rectangle und RoundRect mit gestricheltem
+Stift (AT-DOS zieht sie durch), Stifte über 24 (Näherung).
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11

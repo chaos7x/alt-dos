@@ -19,6 +19,16 @@
  *   g & 2: 39 hoch) mit Ecken 1-36 x 1-36, m wie oben (0 = CreateRoundRectRgn,
  *   8 = duenner Stift):
  *   ECKE.mg.w.h
+ * "R_ELL /Bf" (f = 0-5): Arc, Chord, Pie mit breitem Stift und weissem
+ *   Pinsel (f 0-2) bzw. weissem Stift und schwarzem Pinsel (f 3-5),
+ *   Bildzeilen als Hex wie STY:
+ *   BOG.f.s.p.w.h.a.y  Stift s, Breite p, Winkelpaar a (Tabelle in bogen())
+ * "R_ELL /Zg" (g = 0-2): je 900 zufaellige kleine Arc, Chord, Pie (1-17 x
+ *   1-17) samt Grenzfaellen: gleiche, dicht benachbarte und sehr ferne
+ *   Zielpunkte, Zielpunkt in der Mitte; g 1/2 auch R2_XORPEN und R2_NOT:
+ *   KL.n.f.s.p.w.h (27 Zeilen zu 32 Punkten als Hex), KL.n.par
+ * "R_ELL /Lg" (g = 0-9): 900 zufaellige Linien, Stift 2-24, je Zeile
+ *   linker und rechter Rand ab Spalte 24: LN.n.p.dx.dy
  * Werte als Zeichen '0' + x ('-' = leer), Bild ab (4, 4).
  */
 #include "w16log.h"
@@ -246,6 +256,146 @@ static void formen(LPSTR cmd)
     DeleteObject(pn);
 }
 
+/* Boegen mit breitem Stift (cmd = "/Bf") */
+static void bogen(LPSTR cmd)
+{
+    static const char sz[][2] = { { 44, 36 }, { 45, 35 }, { 21, 21 }, { 30, 61 }, { 60, 24 } };
+    static const char pn[][2] = {
+        { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 0, 8 }, { 6, 2 }, { 6, 3 }, { 6, 5 }
+    };
+    /* Strahlen von der Mitte: Anfang x, y, Ende x, y (y nach unten) */
+    static const signed char wk[][4] = {
+        { 90, 0, 0, -90 }, { 0, -90, -90, 0 }, { -90, 0, 0, 90 }, { 0, 90, 90, 0 },
+        { 80, -30, -40, -70 }, { 50, -50, 50, 50 }, { -30, 80, -90, -10 },
+        { 90, 7, 85, -20 }, { -60, -60, 20, -90 }, { 10, 90, -20, 90 }
+    };
+    char pre[40];
+    int f = cmd[2] - '0', i, j, a, w, h, l, t, mx, my;
+    if (f < 0 || f > 5)
+        return;
+    lg_group("BOG");
+    SelectObject(dm, GetStockObject(f < 3 ? WHITE_BRUSH : BLACK_BRUSH));
+    for (j = 0; j < (int)(sizeof pn / sizeof pn[0]); j++)
+        for (i = 0; i < (int)(sizeof sz / sizeof sz[0]); i++)
+            for (a = 0; a < (int)(sizeof wk / sizeof wk[0]); a++) {
+                HPEN p = CreatePen(pn[j][0], pn[j][1], f < 3 ? RGB(0, 0, 0) : RGB(255, 255, 255));
+                HPEN op = SelectObject(dm, p);
+                w = sz[i][0]; h = sz[i][1];
+                l = t = 16;
+                mx = l + (w - 1) / 2; my = t + (h - 1) / 2;
+                PatBlt(dm, 0, 0, W, H, WHITENESS);
+                switch (f % 3) {
+                case 0: Arc(dm, l, t, l + w, t + h, mx + wk[a][0], my + wk[a][1],
+                            mx + wk[a][2], my + wk[a][3]); break;
+                case 1: Chord(dm, l, t, l + w, t + h, mx + wk[a][0], my + wk[a][1],
+                              mx + wk[a][2], my + wk[a][3]); break;
+                default: Pie(dm, l, t, l + w, t + h, mx + wk[a][0], my + wk[a][1],
+                             mx + wk[a][2], my + wk[a][3]); break;
+                }
+                SelectObject(dm, op);
+                DeleteObject(p);
+                grab();
+                wsprintf(pre, "%d.%d.%d.%d.%d.%d", f, pn[j][0], pn[j][1], w, h, a);
+                hexrows(pre);
+            }
+}
+
+static DWORD sd;
+static int rnd(int n)
+{
+    sd = (sd << 5) + sd + 12347UL;
+    sd ^= sd >> 7;
+    return (int)((WORD)(sd >> 8) & 0x7FFF) % n;
+}
+/* zufaellige kleine Boegen samt Grenzfaellen */
+static void klein(LPSTR cmd)
+{
+    static const char pn[][2] = {
+        { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 5, 1 }, { 6, 1 }, { 6, 2 }, { 6, 3 }, { 6, 5 }, { 1, 1 }, { 2, 1 }
+    };
+    static const char hx[] = "0123456789ABCDEF";
+    int g = cmd[2] - '0', c, f, j, w, h, l = 5, x, y, n, ar, z[4], rop;
+    HPEN p, op;
+    BYTE b;
+    sd = 77777UL + g;
+    if (g) sd += 1000003UL;
+    lg_group("KL");
+    for (c = 0; c < 900; c++) {
+        f = c % 3;
+        j = rnd(12);
+        w = 1 + rnd(17); h = 1 + rnd(17);
+        for (x = 0; x < 4; x++) z[x] = rnd(27);
+        ar = rnd(8);
+        if (ar == 0) { z[2] = z[0]; z[3] = z[1]; }
+        if (ar == 1) { z[2] = z[0] + rnd(3) - 1; z[3] = z[1] + rnd(3) - 1; }
+        if (ar == 2) { z[0] = l + (w - 1) / 2; z[1] = l + (h - 1) / 2; }
+        if (ar == 3) { z[2] = l + (w - 1) / 2; z[3] = l + (h - 1) / 2; }
+        if (ar == 4) { z[0] = z[0] * 150 - 1500; z[1] = z[1] * 151 - 1400; }
+        rop = R2_COPYPEN;
+        if (g && f == g - 1) rop = R2_XORPEN;
+        if (g && f == g) rop = R2_NOT;
+        SelectObject(dm, GetStockObject(c & 16 ? BLACK_BRUSH : c & 32 ? NULL_BRUSH : WHITE_BRUSH));
+        p = CreatePen(pn[j][0], pn[j][1], rop == R2_XORPEN || (c & 16) ? RGB(255, 255, 255) : RGB(0, 0, 0));
+        op = SelectObject(dm, p);
+        PatBlt(dm, 0, 0, W, H, WHITENESS);
+        SetROP2(dm, rop);
+        if (f == 0) Arc(dm, l, l, l + w, l + h, z[0], z[1], z[2], z[3]);
+        else if (f == 1) Chord(dm, l, l, l + w, l + h, z[0], z[1], z[2], z[3]);
+        else Pie(dm, l, l, l + w, l + h, z[0], z[1], z[2], z[3]);
+        SetROP2(dm, R2_COPYPEN);
+        SelectObject(dm, op);
+        DeleteObject(p);
+        grab();
+        for (n = y = 0; y < 27; y++)
+            for (x = 0; x < 4; x++) {
+                b = (BYTE)~bits[y * (W / 8) + x];
+                q[n++] = hx[b >> 4];
+                q[n++] = hx[b & 15];
+            }
+        q[n] = 0;
+        wsprintf(k, "%d.%d.%d.%d.%d.%d", c, f, pn[j][0], pn[j][1], w, h);
+        lg_raw(k, q);
+        wsprintf(q, "%d %d %d %d ar%d pinsel%d", z[0], z[1], z[2], z[3], ar, (c >> 4) & 3);
+        wsprintf(k, "%d.par", c);
+        lg_raw(k, q);
+    }
+}
+
+/* zufaellige schraege Linien */
+static void linien(LPSTR cmd)
+{
+    int c, p, dx, dy, x0, x, y, n, L, R;
+    HPEN pn, op;
+    sd = 100UL + (cmd[2] - '0');
+    lg_group("LN");
+    for (c = 0; c < 900; c++) {
+        p = 2 + c % 23;
+        dx = rnd(81) - 40; dy = rnd(41);
+        x0 = 64 - dx / 2;
+        pn = CreatePen(PS_SOLID, p, RGB(0, 0, 0));
+        op = SelectObject(dm, pn);
+        PatBlt(dm, 0, 0, W, H, WHITENESS);
+        MoveTo(dm, x0, 16);
+        LineTo(dm, x0 + dx, 16 + dy);
+        SelectObject(dm, op);
+        DeleteObject(pn);
+        grab();
+        for (n = y = 0; y < dy + 32 && y < H; y++) {
+            L = R = -1;
+            for (x = 0; x < W; x++)
+                if (px(x, y)) {
+                    if (L < 0) L = x;
+                    R = x;
+                }
+            q[n++] = ch(L < 0 ? L : L - 24);
+            q[n++] = ch(R < 0 ? R : R - 24);
+        }
+        q[n] = 0;
+        wsprintf(k, "%d.%d.%d.%d", c, p, dx, dy);
+        lg_raw(k, q);
+    }
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HDC s;
@@ -258,6 +408,12 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     om = SelectObject(dm, bm);
     if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 's' || cmd[1] == 'S'))
         sty();
+    else if (cmd && cmd[0] == '/' && (cmd[1] == 'B' || cmd[1] == 'b'))
+        bogen(cmd);
+    else if (cmd && cmd[0] == '/' && (cmd[1] == 'Z' || cmd[1] == 'z'))
+        klein(cmd);
+    else if (cmd && cmd[0] == '/' && (cmd[1] == 'L' || cmd[1] == 'l'))
+        linien(cmd);
     else if (cmd && cmd[0] == '/' && (cmd[1] == 'R' || cmd[1] == 'r' || cmd[1] == 'K' || cmd[1] == 'k'))
         formen(cmd);
     else {

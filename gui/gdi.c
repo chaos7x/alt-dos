@@ -4335,35 +4335,7 @@ static short pwid(struct dcs FAR *d, struct gobj FAR *p)
     if (w < 0) w = -w;
     return w < 1 ? 1 : (short)w;
 }
-/* Breite Linie wie Windows 3.1 (R_GDI Stift.3/.5): an jedem Punkt der
-   duennen Linie ein Quadrat w x w, Endpunkt eingeschlossen; schraege
-   Linien ab dem zweiten Punkt in der Hauptrichtung einen Punkt laenger
-   zum Anfang hin (Windows: je Zeile 1 breiter); anders als duenne
-   Linien macht der Gleichstand hier immer einen Schritt */
-static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c)
-{
-    long dx, dy, e, e2;
-    short sx, sy, ex, ey, lo = w / 2, hi = w - w / 2;
-    BYTE ro = ropof(d);
-    if (y0 == y1 || x0 == x1) {
-        short t;
-        if (x1 < x0) { t = x0; x0 = x1; x1 = t; }
-        if (y1 < y0) { t = y0; y0 = y1; y1 = t; }
-        cfill(d, x0 - lo, y0 - lo, x1 + hi, y1 + hi, c, ro);
-        return;
-    }
-    LSTEP_INIT;
-    e = 1;                              /* Gleichstand stets mit Schritt */
-    ex = ey = 0;
-    for (;;) {
-        cfill(d, x0 - lo - (ex > 0), y0 - lo - (ey > 0),
-              x0 + hi + (ex < 0), y0 + hi + (ey < 0), c, ro);
-        if (x0 == x1 && y0 == y1)
-            break;
-        LSTEP;
-        if (e2) ex = sx; else ey = sy;
-    }
-}
+static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c); /* acq_TEXT */
 /* Linienstile wie der VGA-Treiber von Windows 3.1 (R_GDI GDI.Stil.*,
    Stift.Stile): Muster aus 8 Bit (Bit 0 zuerst), ein Bit = 12 Einheiten.
    Flache Linien (4 dy <= 3 dx) zaehlen 3 je
@@ -5687,10 +5659,15 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
             xl += w / 2; yt += w / 2;
             xr = r - (w - w / 2); yb = b - (w - w / 2);
         }
-        wline(d, xl, yt, xr, yt, w, c);
-        wline(d, xl, yb, xr, yb, w, c);
-        wline(d, xl, yt, xl, yb, w, c);
-        wline(d, xr, yt, xr, yb, w, c);
+        /* Ecken immer eckig, auch mit runden Stiften ab Breite 6 */
+        xl -= w / 2; yt -= w / 2;
+        xr += w - w / 2; yb += w - w / 2;
+        cfill(d, xl, yt, xr, yt + w, c, ropof(d));
+        cfill(d, xl, yb - w > yt + w ? yb - w : yt + w, xr, yb, c, ropof(d));
+        if (yb - w > yt + w) {
+            cfill(d, xl, yt + w, xl + w, yb - w, c, ropof(d));
+            cfill(d, xr - w > xl + w ? xr - w : xl + w, yt + w, xr, yb - w, c, ropof(d));
+        }
     } else if (pn && pn->style != 5) {
         PIX c = rp(pn->color);
         BYTE ro = ropof(d);
@@ -5957,8 +5934,7 @@ static void shp_ring(struct dcs FAR *d, short l, short t, short r, short b,
    Zeilen nach rr_l, Rand = Punkte mit einem Nachbarn oben/unten
    draussen (Windows 3.1, R_GDI Ellipse/RoundRect) */
 static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
-                    short sx, short sy, short k, short fu, short ex, short ey,
-                    long ex2, long ey2, PIX c, BYTE st);
+                    short sx, short sy, short ex, short ey, short art, PIX c, BYTE st);
 /* Pinsel deckend in einer reinen Farbe (kein Muster, kein Raster, R2_
    COPYPEN, nicht Druckseite) -> Punktwert in *c; Ziel ist gesetzt (tgt) */
 static int br_solid(struct dcs FAR *d, struct gobj FAR *br, PIX FAR *c)
@@ -6058,7 +6034,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         gdi_dirty(l, t, r, b);
 #undef SHF
     if (sty)
-        ell_sty(d, l, t, r, b, -32768, 0, 0, 1, 0, 0, 0, 0, c, pn->style);
+        ell_sty(d, l, t, r, b, 0, 0, 0, 0, 3, c, pn->style);
 }
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
@@ -6095,26 +6071,280 @@ BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
     shp_draw(d, l, t, r, b, ew, eh);
     return 1;
 }
-/* Boegen wie Windows 3.1 (aus R_GDI Arc/Chord/Pie abgeleitet, dort
-   punktgenau): Rand der Ellipse wie Ellipse(); Anfangs-/Endpunkt = der
-   Randpunkt, der dem Strahl von der (ganzzahligen) Mitte zum Punkt am
-   naechsten liegt; Bogen = Randpunkte gegen den Uhrzeigersinn von dort
-   bis zum Endpunkt einschliesslich. Arc laesst den Endpunkt weg, Chord
-   ebenso und zieht vom letzten Punkt die Sehne zum Anfang, Pie zieht
-   Anfang -> Mitte -> Endpunkt. Fuellung: Ellipsenpunkte streng innerhalb
-   von Sehne bzw. Keil, danach der Stift darueber. */
-static long __far as_x, __far as_y;           /* Anfang (doppelt, y nach oben) */
-static int ahalf(long vx, long vy)
+/* Boegen wie Windows 3.1 (gemessen mit R_ELL /B, docs/WIN16-TEST.md
+   "Boegen"): Rand der Ellipse als Punktfolge gegen den Uhrzeigersinn.
+   Von den beiden Randpunkten, zwischen denen der Strahl von der
+   (ganzzahligen) Mitte zum Zielpunkt durchgeht, zaehlt der, der dem
+   Zielpunkt naeher liegt, bei Gleichstand am Anfang der hintere, am Ende
+   der vordere. Duenne Arcs und Chords lassen den Endpunkt weg. Breiter
+   Stift: der Stift an jedem Punkt (pen_dot), dazu die geraden Kanten als
+   breite Linien; PS_INSIDEFRAME: dasselbe in der um Breite/2 kleineren
+   Ellipse. */
+#pragma code_seg("acq_TEXT")            /* gdi_TEXT ist voll            */
+static void apx(struct dcs FAR *d, short x, short y, PIX c, BYTE ro)
 {
-    long c = as_x * vy - as_y * vx;
-    return c > 0 || (c == 0 && as_x * vx + as_y * vy > 0) ? 0 : 1;
+    cfill(d, x, y, x + 1, y + 1, c, ro);
 }
-static int aless(long vx, long vy, long wx, long wy)    /* Winkel v < w */
+/* duenne Linie wie LineTo; om: Bit 0 ohne Anfangs-, Bit 1 ohne Endpunkt */
+static void aline(struct dcs FAR *d, short x0, short y0, short x1, short y1, BYTE om, PIX c, BYTE ro)
 {
-    int hv = ahalf(vx, vy), hw = ahalf(wx, wy);
-    if (hv != hw)
-        return hv < hw;
-    return vx * wy - vy * wx > 0;
+    long dx, dy, e, e2;
+    short sx, sy;
+    int zu;
+    LSTEP_INIT;
+    for (;;) {
+        zu = x0 == x1 && y0 == y1;
+        if (!(om & 1) && !(zu && (om & 2)))
+            apx(d, x0, y0, c, ro);
+        om &= 2;
+        if (zu)
+            break;
+        LSTEP;
+    }
+}
+/* Runde Stifte 6-24 (Breite ab 6 ist bei Windows rund, darunter ein
+   Quadrat): je Zeile Punkte links und rechts der Mitte (links * 16 +
+   rechts), erste Zeile (p + 1) / 2 ueber der Mitte; gemessen in
+   Windows 3.11 */
+static const BYTE __far pn_tab[] = {
+    0x10, 0x21, 0x32, 0x32, 0x32, 0x21, 0x10, 0x21, 0x32, 0x42, 0x42,
+    0x42, 0x32, 0x10, 0x21, 0x32, 0x43, 0x43, 0x43, 0x32, 0x21, 0x10,
+    0x32, 0x43, 0x43, 0x53, 0x53, 0x53, 0x43, 0x43, 0x10, 0x32, 0x43,
+    0x44, 0x54, 0x54, 0x54, 0x44, 0x43, 0x32, 0x10, 0x32, 0x43, 0x54,
+    0x54, 0x64, 0x64, 0x64, 0x54, 0x54, 0x43, 0x10, 0x32, 0x43, 0x54,
+    0x55, 0x65, 0x65, 0x65, 0x55, 0x54, 0x43, 0x32, 0x10, 0x32, 0x43,
+    0x54, 0x64, 0x65, 0x75, 0x75, 0x75, 0x65, 0x64, 0x54, 0x43, 0x10,
+    0x43, 0x54, 0x65, 0x65, 0x76, 0x76, 0x76, 0x76, 0x76, 0x65, 0x65,
+    0x54, 0x43, 0x10, 0x32, 0x43, 0x54, 0x65, 0x75, 0x76, 0x86, 0x86,
+    0x86, 0x76, 0x75, 0x65, 0x54, 0x43, 0x21, 0x43, 0x54, 0x65, 0x76,
+    0x77, 0x87, 0x87, 0x87, 0x87, 0x87, 0x77, 0x76, 0x65, 0x54, 0x43,
+    0x21, 0x43, 0x54, 0x65, 0x76, 0x86, 0x87, 0x97, 0x97, 0x97, 0x97,
+    0x97, 0x87, 0x86, 0x76, 0x65, 0x54, 0x21, 0x43, 0x54, 0x65, 0x76,
+    0x87, 0x87, 0x98, 0x98, 0x98, 0x98, 0x98, 0x87, 0x87, 0x76, 0x65,
+    0x54, 0x32, 0x21, 0x43, 0x54, 0x65, 0x76, 0x87, 0x97, 0x98, 0xA8,
+    0xA8, 0xA8, 0xA8, 0xA8, 0x98, 0x97, 0x87, 0x76, 0x65, 0x54, 0x21,
+    0x43, 0x65, 0x76, 0x87, 0x88, 0x98, 0x99, 0xA9, 0xA9, 0xA9, 0xA9,
+    0xA9, 0x99, 0x98, 0x88, 0x87, 0x76, 0x65, 0x43, 0x21, 0x43, 0x65,
+    0x76, 0x87, 0x98, 0x98, 0xA9, 0xA9, 0xB9, 0xB9, 0xB9, 0xB9, 0xB9,
+    0xA9, 0xA9, 0x98, 0x98, 0x87, 0x76, 0x65, 0x21, 0x43, 0x65, 0x76,
+    0x87, 0x98, 0x99, 0xA9, 0xAA, 0xBA, 0xBA, 0xBA, 0xBA, 0xBA, 0xAA,
+    0xA9, 0x99, 0x98, 0x87, 0x76, 0x65, 0x43, 0x21, 0x43, 0x65, 0x76,
+    0x87, 0x98, 0xA9, 0xA9, 0xBA, 0xBA, 0xCA, 0xCA, 0xCA, 0xCA, 0xCA,
+    0xBA, 0xBA, 0xA9, 0xA9, 0x98, 0x87, 0x76, 0x65, 0x21, 0x54, 0x76,
+    0x87, 0x98, 0xA9, 0xA9, 0xBA, 0xBA, 0xCB, 0xCB, 0xCB, 0xCB, 0xCB,
+    0xCB, 0xCB, 0xBA, 0xBA, 0xA9, 0xA9, 0x98, 0x87, 0x76, 0x43
+};
+#define PN_MAX 128
+static short __far pn_w = 0;            /* Breite in pn_l/pn_r, 0 = keine */
+static short __far pn_o;                /* Zeilen ueber der Mitte         */
+static BYTE __far pn_l[PN_MAX], __far pn_r[PN_MAX];
+/* Maske fuer die Vereinigung aller Stiftpunkte (jeder Bildpunkt nur
+   einmal: ROP2, Tempo); 0 = gleich zeichnen */
+static WORD __far mk_sel = 0;
+static short __far mk_x, __far mk_y, __far mk_bw, __far mk_h;
+
+static void pen_set(short w)
+{
+    short y, L, R, p, q;
+    const BYTE __far *t = pn_tab;
+    if (w == pn_w || w < 6 || w >= PN_MAX)
+        return;
+    pn_w = w;
+    pn_o = (w + 1) / 2;
+    if (w <= 24) {
+        for (p = 6; p < w; p++)
+            t += p;
+        for (y = 0; y < w; y++) {
+            pn_l[y] = t[y] >> 4;
+            pn_r[y] = t[y] & 15;
+        }
+        return;
+    }
+    q = 2 * pn_o;                       /* groesser: wie eine Region      */
+    for (y = 0; y < w; y++) {
+        if (!shp_lr(SH_RGN | 16, q, q, pn_o, pn_o, y, &L, &R))
+            L = R = pn_o;
+        if (R >= w) R = w - 1;
+        pn_l[y] = (BYTE)(pn_o - L);
+        pn_r[y] = (BYTE)(R > pn_o ? R - pn_o : 0);
+    }
+}
+static void pen_box(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c)
+{
+    BYTE FAR *p;
+    short x;
+    if (!mk_sel) {
+        cfill(d, x0, y0, x1, y1, c, ropof(d));
+        return;
+    }
+    x0 -= mk_x; x1 -= mk_x; y0 -= mk_y; y1 -= mk_y;
+    if (x0 < 0) x0 = 0;
+    if (x1 > mk_bw * 8) x1 = mk_bw * 8;
+    if (y0 < 0) y0 = 0;
+    if (y1 > mk_h) y1 = mk_h;
+    for (; y0 < y1; y0++) {
+        p = (BYTE FAR *)MKFP(mk_sel, (WORD)y0 * (WORD)mk_bw);
+        for (x = x0; x < x1; )
+            if (!(x & 7) && x + 8 <= x1) {
+                p[x >> 3] = 0xFF;
+                x += 8;
+            } else {
+                p[x >> 3] |= (BYTE)(0x80 >> (x & 7));
+                x++;
+            }
+    }
+}
+static void pen_dot(struct dcs FAR *d, short x, short y, short w, PIX c)
+{
+    short i;
+    if (w < 6 || w >= PN_MAX) {
+        pen_box(d, x - w / 2, y - w / 2, x + w - w / 2, y + w - w / 2, c);
+        return;
+    }
+    for (i = 0; i < w; i++)
+        pen_box(d, x - pn_l[i], y - pn_o + i, x + pn_r[i] + 1, y - pn_o + i + 1, c);
+}
+/* Schraeger Schritt zwischen zwei Punkten: eckige Stifte sind an der
+   unteren Stelle zum oberen Punkt hin 1 Punkt breiter */
+static void pen_diag(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c)
+{
+    short t;
+    if (w >= 6 || x0 == x1 || y0 == y1)
+        return;
+    if (y0 > y1) { t = x0; x0 = x1; x1 = t; y1 = y0; }
+    x1 = x0 > x1 ? x1 + w - w / 2 : x1 - w / 2 - 1;
+    pen_box(d, x1, y1 - w / 2, x1 + 1, y1 + w - w / 2, c);
+}
+/* Schraege Linie mit rundem Stift: Umriss = Stift an beiden Enden und
+   dazwischen links und rechts je die duenne Linie, verschoben um den
+   Beruehrpunkt des Stifts. Der haengt nur von der Steigung |dx| : dy ab
+   (bis 1/2, bis 1, unter 2, ab 2). Je Stift 6-24 vier Punkte oben und
+   vier unten, Zeile * 16 + Abstand nach links (nach rechts 1 weniger,
+   bei ungerader Breite hoechstens w/2 - 1); gemessen in Windows 3.11 */
+static const BYTE __far ln_tab[19][8] = {
+    { 0x13, 0x22, 0x22, 0x31, 0x13, 0x22, 0x13, 0x22 },
+    { 0x14, 0x23, 0x32, 0x41, 0x14, 0x23, 0x23, 0x22 },
+    { 0x14, 0x23, 0x32, 0x41, 0x14, 0x23, 0x23, 0x32 },
+    { 0x15, 0x34, 0x43, 0x51, 0x15, 0x34, 0x34, 0x32 },
+    { 0x15, 0x34, 0x43, 0x51, 0x15, 0x34, 0x34, 0x42 },
+    { 0x16, 0x35, 0x53, 0x61, 0x16, 0x35, 0x44, 0x42 },
+    { 0x16, 0x35, 0x53, 0x61, 0x16, 0x35, 0x44, 0x52 },
+    { 0x17, 0x45, 0x54, 0x71, 0x17, 0x45, 0x45, 0x52 },
+    { 0x17, 0x46, 0x64, 0x71, 0x17, 0x46, 0x55, 0x62 },
+    { 0x18, 0x46, 0x64, 0x81, 0x18, 0x46, 0x55, 0x62 },
+    { 0x28, 0x47, 0x74, 0x82, 0x28, 0x47, 0x65, 0x73 },
+    { 0x29, 0x57, 0x75, 0x92, 0x29, 0x57, 0x66, 0x73 },
+    { 0x29, 0x57, 0x75, 0x92, 0x29, 0x57, 0x66, 0x83 },
+    { 0x2A, 0x58, 0x85, 0xA2, 0x2A, 0x58, 0x76, 0x83 },
+    { 0x2A, 0x68, 0x86, 0xA2, 0x2A, 0x68, 0x77, 0x93 },
+    { 0x2B, 0x69, 0x96, 0xB2, 0x2B, 0x69, 0x87, 0x93 },
+    { 0x2B, 0x69, 0x96, 0xB2, 0x2B, 0x69, 0x87, 0xA3 },
+    { 0x2C, 0x6A, 0xA6, 0xC2, 0x2C, 0x6A, 0x97, 0xA3 },
+    { 0x2C, 0x7A, 0xA7, 0xC2, 0x2C, 0x7A, 0x98, 0xB3 }
+};
+/* Punkte der duennen Linie zeilenweise: flache Linien machen den ersten
+   Schritt nach unten sofort, Gleichstand mit Schritt; steile nur nach
+   rechts */
+struct lwalk { long dx, dy, e; short x, y, sx, x1, y1, fl; };
+static struct lwalk __far lw[2];
+static void lw_init(struct lwalk FAR *a, short x0, short y0, short x1, short y1)
+{
+    a->sx = x1 > x0 ? 1 : -1;
+    a->dx = x1 > x0 ? (long)x1 - x0 : (long)x0 - x1;
+    a->dy = (long)y1 - y0;
+    a->fl = a->dx >= a->dy;
+    a->e = a->fl ? 1 - a->dx : (x1 > x0) - a->dy;
+    a->x = x0; a->y = y0; a->x1 = x1; a->y1 = y1;
+}
+static int lw_step(struct lwalk FAR *a)         /* 0 = am Ende           */
+{
+    if (a->x == a->x1 && a->y == a->y1)
+        return 0;
+    if (a->fl) {
+        a->x += a->sx;
+        a->e += 2 * a->dy;
+        if (a->e > 0) { a->y++; a->e -= 2 * a->dx; }
+    } else {
+        a->y++;
+        a->e += 2 * a->dx;
+        if (a->e > 0) { a->x += a->sx; a->e -= 2 * a->dy; }
+    }
+    return 1;
+}
+static void rline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c)
+{
+    short vy[2], vx[2], y, i, k, n, L, R, lo, hi, m = w & 1 ? w / 2 - 1 : w, dy = y1 - y0;
+    long ax = x1 > x0 ? (long)x1 - x0 : (long)x0 - x1;
+    k = 2 * ax <= dy ? 0 : ax <= dy ? 1 : ax < 2L * dy ? 2 : 3;
+    for (i = 0; i < 2; i++) {                   /* 0 oben, 1 unten       */
+        BYTE v = ln_tab[(w > 24 ? 24 : w) - 6][4 * i + k];
+        n = w > 24 ? w + (w & 1) : 24;
+        vy[i] = (short)(((v >> 4) * n + 12) / 24);
+        vx[i] = (short)(((v & 15) * n + 12) / 24);
+        if (!i) vy[i] = -vy[i];
+        if (!ax) { vy[i] = 0; vx[i] = pn_l[pn_o]; }
+        if ((i == 0) == (x1 >= x0)) {           /* rechte Kante          */
+            vx[i] = vx[i] - 1 > m ? m : vx[i] - 1;
+            if (!ax) vx[i] = pn_r[pn_o];
+        } else
+            vx[i] = -vx[i];
+        lw_init(&lw[i], x0, y0, x1, y1);
+    }
+    for (y = -pn_o; y < dy - pn_o + w; y++) {
+        L = 32767; R = -32767;
+        n = y + pn_o;
+        if (n < w) { L = x0 - pn_l[n]; R = x0 + pn_r[n]; }
+        n = y + pn_o - dy;
+        if (n >= 0 && n < w) {
+            if (x1 - pn_l[n] < L) L = x1 - pn_l[n];
+            if (x1 + pn_r[n] > R) R = x1 + pn_r[n];
+        }
+        for (i = 0; dy && i < 2; i++) {
+            struct lwalk FAR *a = &lw[i];
+            n = y - vy[i];
+            if (n < 0 || n > dy)
+                continue;
+            lo = hi = a->x;
+            while (lw_step(a)) {
+                if ((a->fl && a->y == y0 ? 1 : a->y - y0) != n)
+                    break;
+                if (a->x < lo) lo = a->x;
+                if (a->x > hi) hi = a->x;
+            }
+            if (lo + vx[i] < L && (i == 0) != (x1 >= x0)) L = lo + vx[i];
+            if (hi + vx[i] > R && (i == 0) == (x1 >= x0)) R = hi + vx[i];
+        }
+        if (L <= R)
+            pen_box(d, L, y0 + y, R + 1, y0 + y + 1, c);
+    }
+}
+/* Breite Linie wie Windows 3.1 (R_GDI Stift.3/.5, R_ELL /B): bis Breite
+   5 der eckige Stift an jedem Punkt der von oben nach unten gezogenen
+   duennen Linie, beide Enden eingeschlossen; ab 6 rund (rline) */
+static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c)
+{
+    short x, y, px, py, t;
+    if (y0 > y1) { t = y0; y0 = y1; y1 = t; t = x0; x0 = x1; x1 = t; }
+    if (w >= 6 && w < PN_MAX) {
+        pen_set(w);
+        rline(d, x0, y0, x1, y1, w, c);
+        return;
+    }
+    if (y0 == y1 || x0 == x1) {
+        if (x0 > x1) { t = x0; x0 = x1; x1 = t; }
+        pen_box(d, x0 - w / 2, y0 - w / 2, x1 + w - w / 2, y1 + w - w / 2, c);
+        return;
+    }
+    lw_init(&lw[0], x0, y0, x1, y1);
+    px = x0; py = y0;
+    pen_dot(d, px, py, w, c);
+    while (lw_step(&lw[0])) {
+        x = lw[0].x;
+        y = lw[0].fl && lw[0].y == y0 ? y0 + 1 : lw[0].y;
+        pen_dot(d, x, y, w, c);
+        pen_diag(d, px, py, x, y, w, c);
+        px = x; py = y;
+    }
 }
 /* Rand der Ellipse in Zeile y: L..e-1 und max(m-e+1,e)..R, m = l+r-1 */
 static short ell_row(short l, short t, short r, short b, short y, short FAR *pe)
@@ -6131,134 +6361,318 @@ static short ell_row(short l, short t, short r, short b, short y, short FAR *pe)
     *pe = e;
     return L;
 }
-static short __far an_x[2], __far an_y[2];
-/* Randpunkte, die den Strahlen o -> (x[i], y[i]) am naechsten liegen */
-static void arc_near(short l, short t, short r, short b, short ox, short oy,
-                     short FAR *xs, short FAR *ys)
+/* Rand als Punktfolge gegen den Uhrzeigersinn, endlos im Kreis; ab
+   rechts auf der Mittelzeile (gerade Hoehe: der oberen). Viertel: rechts
+   oben, links oben, links unten, rechts unten */
+static short __far ew_l, __far ew_t, __far ew_r, __far ew_b;
+static short __far ew_q, __far ew_yn, __far ew_ye, __far ew_n, __far ew_d;
+static short __far ew_x, __far ew_y;
+static void ew_start(short l, short t, short r, short b)
 {
-    long dx[2], dy[2], bk[2], k;
-    short y, x, L, e, R, m = l + r - 1, i;
-    for (i = 0; i < 2; i++) {
-        dx[i] = (long)xs[i] - ox;
-        dy[i] = (long)ys[i] - oy;
-        while (dx[i] > 16383 || dx[i] < -16383 || dy[i] > 16383 || dy[i] < -16383) {
-            dx[i] /= 2;
-            dy[i] /= 2;
-        }
-        bk[i] = -1;
-        an_x[i] = l;
-        an_y[i] = t;
+    ew_l = l; ew_t = t; ew_r = r; ew_b = b;
+    ew_q = 3;
+    ew_yn = ew_ye = ew_n = 0;
+}
+static int ew_next(void)
+{
+    short L, e, x0, x1, n = 0, m = ew_l + ew_r - 1, h0 = (m + 1) >> 1;
+    short cyh = (short)(((long)ew_t + ew_b - 1) >> 1);
+    if (ew_n > 0) {
+        ew_n--;
+        ew_x += ew_d;
+        return 1;
     }
-    for (y = t; y < b; y++) {
-        L = ell_row(l, t, r, b, y, &e);
-        if (L >= r)
+    for (;;) {
+        if (ew_yn == ew_ye) {
+            ew_q = (ew_q + 1) & 3;
+            if (++n > 5)
+                return 0;                       /* leer                  */
+            if (ew_q == 0) { ew_yn = cyh; ew_ye = ew_t - 1; }
+            else if (ew_q == 1) { ew_yn = ew_t; ew_ye = cyh + 1; }
+            else if (ew_q == 2) { ew_yn = cyh + 1; ew_ye = ew_b; }
+            else { ew_yn = ew_b - 1; ew_ye = cyh; }
             continue;
-        R = m - L;
-        for (x = L; x <= R; x++) {
-            long vx, vy;
-            if (x == e)
-                x = m - e + 1 > e ? m - e + 1 : e;
-            vx = (long)x - ox;
-            vy = (long)y - oy;
-            for (i = 0; i < 2; i++) {
-                if (dx[i] * vx + dy[i] * vy <= 0)
-                    continue;
-                k = dx[i] * vy - dy[i] * vx;
-                if (k < 0) k = -k;
-                if (bk[i] < 0 || k < bk[i]) {
-                    bk[i] = k;
-                    an_x[i] = x;
-                    an_y[i] = y;
-                }
+        }
+        ew_y = ew_yn;
+        ew_yn += ew_q == 0 || ew_q == 3 ? -1 : 1;
+        L = ell_row(ew_l, ew_t, ew_r, ew_b, ew_y, &e);
+        if (L >= ew_r)
+            continue;
+        if (ew_q == 0 || ew_q == 3) {
+            x0 = 2 * e > m ? h0 : m - e + 1;
+            x1 = m - L;
+        } else {
+            x0 = L;
+            x1 = 2 * e > m ? h0 - 1 : e - 1;
+        }
+        if (x0 > x1)
+            continue;
+        ew_d = ew_q < 2 ? -1 : 1;
+        ew_x = ew_q < 2 ? x1 : x0;
+        ew_n = x1 - x0;
+        return 1;
+    }
+}
+/* bis zum Punkt (x, y) vorgehen */
+static int ew_to(short l, short t, short r, short b, short x, short y)
+{
+    long n = 4L * ((long)r - l) + 4L * ((long)b - t) + 8;
+    ew_start(l, t, r, b);
+    while (n-- > 0 && ew_next())
+        if (ew_x == x && ew_y == y)
+            return 1;
+    return 0;
+}
+static short __far an_x[2], __far an_y[2];
+/* Anfangs- und Endpunkt zu den Strahlen (u[i], v[i]) von (ox, oy) */
+static void arc_ends(short l, short t, short r, short b, short ox, short oy,
+                     const long FAR *u, const long FAR *v)
+{
+    short fx, fy, px, py, x, y, i, first = 1, ok[2];
+    long a, e, da, db;
+    ok[0] = ok[1] = 0;
+    ew_start(l, t, r, b);
+    if (!ew_next()) {
+        an_x[0] = an_x[1] = l;
+        an_y[0] = an_y[1] = t;
+        return;
+    }
+    fx = px = ew_x; fy = py = ew_y;
+    an_x[0] = an_x[1] = fx;
+    an_y[0] = an_y[1] = fy;
+    while (first || px != fx || py != fy) {
+        first = 0;
+        ew_next();
+        x = ew_x; y = ew_y;
+        for (i = 0; i < 2; i++) {
+            long ax = (long)px - ox, ay = (long)py - oy, bx = (long)x - ox, by = (long)y - oy;
+            if (ok[i])
+                continue;
+            /* Strahl zwischen (px, py) einschliesslich und (x, y)? */
+            if (u[i] * ay - v[i] * ax < 0 || u[i] * by - v[i] * bx >= 0)
+                continue;
+            da = u[i] * ax + v[i] * ay;
+            db = u[i] * bx + v[i] * by;
+            if (da < 0 || db < 0 || (!da && !db))
+                continue;
+            ok[i] = 1;
+            ax -= u[i]; ay -= v[i]; bx -= u[i]; by -= v[i];
+            a = ax * ax + ay * ay;
+            e = bx * bx + by * by;
+            if (a < e || (a == e && i)) {
+                an_x[i] = px; an_y[i] = py;
+            } else {
+                an_x[i] = x; an_y[i] = y;
             }
         }
+        px = x; py = y;
     }
 }
-static void apx(struct dcs FAR *d, short x, short y, PIX c, BYTE ro)
+/* Ellipsenrand mit Linienstil (R_ELL STY.*, in WfW 3.11 gemessen): der
+   Rand zaehlt als Punktfolge ab dem Anfangspunkt, dort -1, je Schritt
+   +3, wenn die Zeile bleibt, sonst +4; ein Bit des Musters = 12 wie bei
+   sline. art: 0/1 Bogen ohne, 2 mit Endpunkt, 3 ganz (ab rechts), 4 ganz
+   ab (sx, sy) */
+static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
+                    short sx, short sy, short ex, short ey, short art, PIX c, BYTE st)
 {
-    cfill(d, x, y, x + 1, y + 1, c, ro);
-}
-/* duenne Linie wie LineTo, Endpunkt nur mit incl */
-static void aline(struct dcs FAR *d, short x0, short y0, short x1, short y1, int incl, PIX c, BYTE ro)
-{
-    long dx, dy, e, e2;
-    short sx, sy;
-    LSTEP_INIT;
+    short cnt = -1, py;
+    BYTE ro = ropof(d), msk = stmask[st];
+    PIX bk = sty_bk(d);
+    if (art == 3) {
+        ew_start(l, t, r, b);
+        if (!ew_next())
+            return;
+        sx = ew_x; sy = ew_y;
+    } else if (!ew_to(l, t, r, b, sx, sy))
+        return;
     for (;;) {
-        if (x0 == x1 && y0 == y1) {
-            if (incl)
-                apx(d, x0, y0, c, ro);
+        if (art < 2 && ew_x == ex && ew_y == ey)
             break;
-        }
-        apx(d, x0, y0, c, ro);
-        LSTEP;
+        if (msk & (1 << ((cnt < 0 ? 0 : cnt / 12) & 7)))
+            apx(d, ew_x, ew_y, c, ro);
+        else if (d->bkmode == 2)
+            apx(d, ew_x, ew_y, bk, ro);
+        if (art == 2 && ew_x == ex && ew_y == ey)
+            break;
+        py = ew_y;
+        ew_next();
+        if (ew_x == sx && ew_y == sy)
+            break;
+        cnt += ew_y == py ? 3 : 4;
+        if (cnt >= 96)
+            cnt -= 96;
     }
+}
+/* Flaeche von Chord/Pie: Vieleck aus den Randpunkten (nur die Ecken),
+   Pie dazu die Mitte. 0 = zu viele Ecken */
+static int arc_poly(struct dcs FAR *d, short k, short l, short t, short r, short b,
+                    short ox, short oy, int fu, struct gobj FAR *br)
+{
+    short n = 0, dx, dy, ax = 2, ay = 2;
+    if (!ew_to(l, t, r, b, an_x[0], an_y[0]))
+        return 0;
+    for (;;) {
+        if (n) {
+            dx = ew_x - pfx[n - 1];
+            dy = ew_y - pfy[n - 1];
+            if (n > 1 && (dx > 0) - (dx < 0) == ax && (dy > 0) - (dy < 0) == ay
+                && (!dx || !dy || dx == dy || dx == -dy))
+                n--;                            /* gleiche Richtung      */
+            else {
+                ax = (dx > 0) - (dx < 0);
+                ay = (dy > 0) - (dy < 0);
+            }
+        }
+        if (n >= PMAX - 2)
+            return 0;
+        pfx[n] = ew_x;
+        pfy[n++] = ew_y;
+        if (!fu && ew_x == an_x[1] && ew_y == an_y[1])
+            break;
+        ew_next();
+        if (ew_x == an_x[0] && ew_y == an_y[0])
+            break;
+    }
+    if (k == 2) {
+        if (fu) {                               /* Rand schliessen       */
+            pfx[n] = an_x[0];
+            pfy[n++] = an_y[0];
+        }
+        pfx[n] = ox;
+        pfy[n++] = oy;
+    }
+    pf_nr = 0;
+    pf_wind = 0;
+    if (n > 2)
+        pfill(d, n, 0, br);
+    return 1;
+}
+/* breiter Stift: Bogen und gerade Kanten in eine Maske, dann ausgeben */
+static void arc_wide(struct dcs FAR *d, short k, short l, short t, short r, short b,
+                     short ox, short oy, short w, int fu, PIX c)
+{
+    short sx = an_x[0], sy = an_y[0], ex = an_x[1], ey = an_y[1], px, py, x, x0, y;
+    long bw = ((long)r - l + 2L * w + 11) / 8, hh = (long)b - t + 2L * w + 4;
+    pen_set(w);
+    mk_sel = 0;
+    if (bw * hh <= 0xFF00L && (mk_sel = seg_new((WORD)(bw * hh))) != 0) {
+        fmemset(MKFP(mk_sel, 0), 0, (WORD)(bw * hh));
+        mk_x = l - w - 1;
+        mk_y = t - w - 1;
+        mk_bw = (short)bw;
+        mk_h = (short)hh;
+    }
+    if (ew_to(l, t, r, b, sx, sy)) {
+        pen_dot(d, sx, sy, w, c);
+        while (fu || ew_x != ex || ew_y != ey) {
+            px = ew_x; py = ew_y;
+            ew_next();
+            pen_dot(d, ew_x, ew_y, w, c);
+            pen_diag(d, px, py, ew_x, ew_y, w, c);
+            if (ew_x == sx && ew_y == sy)
+                break;
+        }
+    }
+    if (k == 1)
+        wline(d, ex, ey, sx, sy, w, c);
+    else if (k == 2) {
+        wline(d, sx, sy, ox, oy, w, c);
+        wline(d, ox, oy, ex, ey, w, c);
+    }
+    if (!mk_sel)
+        return;
+    for (y = 0; y < mk_h; y++) {
+        const BYTE FAR *p = (const BYTE FAR *)MKFP(mk_sel, (WORD)y * (WORD)mk_bw);
+        x0 = -1;
+        for (x = 0; x < mk_bw * 8; ) {
+            BYTE v = p[x >> 3];
+            if (!(x & 7) && v == (BYTE)(x0 < 0 ? 0 : 0xFF)) {
+                x += 8;
+                continue;
+            }
+            if (v & (0x80 >> (x & 7))) {
+                if (x0 < 0) x0 = x;
+            } else if (x0 >= 0) {
+                cfill(d, mk_x + x0, mk_y + y, mk_x + x, mk_y + y + 1, c, ropof(d));
+                x0 = -1;
+            }
+            x++;
+        }
+        if (x0 >= 0)
+            cfill(d, mk_x + x0, mk_y + y, mk_x + mk_bw * 8, mk_y + y + 1, c, ropof(d));
+    }
+    seg_del(mk_sel);
+    mk_sel = 0;
 }
 /* k: 0 Arc, 1 Chord, 2 Pie (Geraetekoordinaten) */
 static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, short b,
                      short x1, short y1, short x2, short y2)
 {
     struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
-    short y, x, L, e, R, m, ox, oy, sx, sy, ex, ey, lx, ly, np, x0, xs[2], ys[2];
-    long vx, vy, ax, ay, bx, by, wx, wy, ex2, ey2, cx2, cy2;
+    short y, x, L, R, m, ox, oy, sx, sy, ex, ey, np, x0, w, i;
+    long u[2], v[2], vx, vy, ax, ay, bx = 0, by = 0;
     BYTE ro = ropof(d);
     PIX c = 0;
-    int in, wide, fu = 0;
+    int in, wide, fu;
     if (l > r) { y = l; l = r; r = y; }
     if (t > b) { y = t; t = b; b = y; }
     np = !pn || pn->style == 5;
-    if (np) {
-        if (!k)
-            return;
-        r--; b--;
-    }
-    if (r - l < 2 || b - t < 2)
-        return;
-    ox = (short)(((long)l + r - 1) / 2);
-    oy = (short)(((long)t + b - 1) / 2);
-    vx = (long)x1 - ox; vy = (long)y1 - oy;
-    wx = (long)x2 - ox; wy = (long)y2 - oy;
-    if (vx * wy - vy * wx == 0 && vx * wx + vy * wy > 0) {      /* ganz */
-        if (k) {
-            shp_draw(d, l, t, np ? r + 1 : r, np ? b + 1 : b, r - l + np - 1, b - t + np - 1);
-            return;
+    w = np ? 1 : pwid(d, pn);
+    if ((np && !k) || r == l || b == t
+        || ((r - l < 3 || b - t < 3) && (w == 1 || pn->style != 6)))
+        return;                                 /* bis 2 Punkte: nichts  */
+    ox = (short)(((long)l + r - 1) >> 1);
+    oy = (short)(((long)t + b - 1) >> 1);
+    u[0] = (long)x1 - ox; v[0] = (long)y1 - oy;
+    u[1] = (long)x2 - ox; v[1] = (long)y2 - oy;
+    for (i = 0; i < 2; i++)
+        while (u[i] > 16383 || u[i] < -16383 || v[i] > 16383 || v[i] < -16383) {
+            u[i] /= 2;
+            v[i] /= 2;
         }
-        fu = 1;
+    if ((!u[0] && !v[0]) || (!u[1] && !v[1]))
+        return;                                 /* Ziel = Mitte: nichts  */
+    fu = u[0] * v[1] - v[0] * u[1] == 0 && u[0] * u[1] + v[0] * v[1] > 0;
+    if (w > 1 && pn->style == 6) {              /* Mitte bleibt          */
+        y = w / 2;
+        l += y; r -= y; t += y; b -= y;
+        if (r - l == 1 || r - l == 2 || b - t == 1 || b - t == 2)
+            return;
+        if (r <= l) { y = l + 1; l = r - 1; r = y; }    /* umgestuelpt   */
+        if (b <= t) { y = t + 1; t = b - 1; b = y; }
     }
     if (!np) c = rp(pn->color);
     m = l + r - 1;
-    cx2 = (long)l + r - 1;
-    cy2 = (long)t + b - 1;
-    xs[0] = x1; ys[0] = y1; xs[1] = x2; ys[1] = y2;
-    arc_near(l, t, r, b, ox, oy, xs, ys);
+    arc_ends(l, t, r, b, ox, oy, u, v);
     sx = an_x[0]; sy = an_y[0];
     ex = an_x[1]; ey = an_y[1];
-    as_x = 2L * sx - cx2;
-    as_y = cy2 - 2L * sy;
-    ex2 = 2L * ex - cx2;
-    ey2 = cy2 - 2L * ey;
-    /* Chord: letzter Bogenpunkt vor dem Endpunkt */
-    lx = sx; ly = sy;
-    if (k == 1)
-        for (y = t; y < b; y++) {
-            L = ell_row(l, t, r, b, y, &e);
-            if (L >= r)
-                continue;
-            for (x = L; x <= m - L; x++) {
-                if (x == e)
-                    x = m - e + 1 > e ? m - e + 1 : e;
-                vx = 2L * x - cx2; vy = cy2 - 2L * y;
-                if ((x != ex || y != ey) && !aless(ex2, ey2, vx, vy)
-                    && aless(2L * lx - cx2, cy2 - 2L * ly, vx, vy)) {
-                    lx = x; ly = y;
-                }
-            }
+    if (!ew_to(l, t, r, b, sx, sy))
+        return;                                 /* kein Rand             */
+    /* Strahlen dicht beieinander: ueber fast ganz herum oder fast nichts
+       entscheiden die Strahlen, nicht die Randpunkte */
+    if (!fu && u[0] * u[1] + v[0] * v[1] > 0) {
+        long n = 0, na = 0;
+        do {
+            if (ew_x == ex && ew_y == ey)
+                na = n;
+            n++;
+            ew_next();
+        } while (ew_x != sx || ew_y != sy);
+        if (u[0] * v[1] - v[0] * u[1] > 0)
+            fu = 2 * na < n;
+        else if (2 * na > n || (!na && w == 1)) {
+            if (k < 2)
+                return;
+            ex = an_x[1] = sx;                  /* Pie: nur der Strahl   */
+            ey = an_y[1] = sy;
         }
-    /* Fuellung */
-    if (k && br && br->style != 1) {
-        if (k == 1) { ax = (long)sx - lx; ay = (long)sy - ly; }
+    }
+    /* Fuellung: als Vieleck; mit zu vielen Ecken Punkt fuer Punkt */
+    if (k && br && br->style != 1 && !arc_poly(d, k, l, t, r, b, ox, oy, fu, br)) {
+        if (k == 1) { ax = (long)sx - ex; ay = (long)sy - ey; }
         else { ax = (long)sx - ox; ay = (long)sy - oy; bx = (long)ex - ox; by = (long)ey - oy; }
-        wide = k == 2 && ax * by - ay * bx > 0;     /* Keil > 180 Grad    */
+        wide = k == 2 && ax * by - ay * bx > 0;     /* Keil > 180 Grad */
         for (y = t; y < b; y++) {
             L = ell_l(l, t, r, b, y);
             if (L >= r)
@@ -6268,8 +6682,10 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
             for (x = L; x <= R + 1; x++) {
                 in = 0;
                 if (x <= R) {
-                    if (k == 1) {
-                        vx = (long)x - lx; vy = (long)y - ly;
+                    if (fu)
+                        in = 1;
+                    else if (k == 1) {
+                        vx = (long)x - ex; vy = (long)y - ey;
                         in = ax * vy - ay * vx < 0;
                     } else {
                         int i1, i2;
@@ -6290,38 +6706,27 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
     }
     if (np)
         return;
-    /* Stift: Bogen */
-    if (pn->style >= 1 && pn->style <= 4 && pwid(d, pn) <= 1)
-        ell_sty(d, l, t, r, b, sx, sy, k, fu, ex, ey, ex2, ey2, c, pn->style);
-    else
-    for (y = t; y < b; y++) {
-        L = ell_row(l, t, r, b, y, &e);
-        if (L >= r)
-            continue;
-        for (x = L; x <= m - L; x++) {
-            if (x == e)
-                x = m - e + 1 > e ? m - e + 1 : e;
-            vx = 2L * x - cx2; vy = cy2 - 2L * y;
-            if (!fu && aless(ex2, ey2, vx, vy))
-                continue;
-            if (!fu && k < 2 && x == ex && y == ey)
-                continue;
-            apx(d, x, y, c, ro);
-        }
+    if (w > 1) {
+        arc_wide(d, k, l, t, r, b, ox, oy, w, fu, c);
+        return;
     }
-    if (k == 1) {
-        /* Sehne ab dem Endpunkt, wenn er auf dem Strahl oder davor liegt,
-           sonst ab dem letzten Bogenpunkt (R_ELL STY.5.0.44.36, R_MF) */
-        if (((long)x2 - ox) * ((long)ey - oy) - ((long)y2 - oy) * ((long)ex - ox) >= 0) {
-            lx = ex; ly = ey;
+    if (pn->style >= 1 && pn->style <= 4)
+        ell_sty(d, l, t, r, b, sx, sy, ex, ey, fu ? 4 : k, c, (BYTE)pn->style);
+    else if (ew_to(l, t, r, b, sx, sy))
+        while (fu || ew_x != ex || ew_y != ey) {
+            apx(d, ew_x, ew_y, c, ro);
+            ew_next();
+            if (ew_x == sx && ew_y == sy)
+                break;
         }
-        aline(d, lx, ly, sx, sy, 1, c, ro);
-    }
-    else if (k == 2) {
-        aline(d, sx, sy, ox, oy, 0, c, ro);
+    if (k == 1)
+        aline(d, ex, ey, sx, sy, (BYTE)(fu ? 3 : 2), c, ro);
+    else if (k == 2) {                          /* jeder Punkt einmal    */
+        aline(d, sx, sy, ox, oy, 1, c, ro);
         aline(d, ox, oy, ex, ey, 1, c, ro);
     }
 }
+#pragma code_seg("gdi_TEXT")
 static BOOL arc_api(HDC h, short k, short l, short t, short r, short b,
                     short x1, short y1, short x2, short y2)
 {
@@ -11110,73 +11515,6 @@ HWND API WindowFromDC(HDC h)
     struct dcs FAR *d = dptr(h);
     return d ? d->hwnd : 0;
 }
-/* Ellipsenrand mit Linienstil (R_ELL STY.*, in WfW 3.11 gemessen): der
-   Rand zaehlt als Punktfolge gegen den Uhrzeigersinn ab dem Anfangspunkt
-   (Ellipse: rechts auf der Mittelzeile, bei gerader Hoehe der oberen),
-   dort -1, je Schritt +3, wenn die Zeile bleibt, sonst +4; ein Bit des
-   Musters = 12 wie bei sline. Viertel: rechts oben (Zeilen aufwaerts, x
-   abwaerts), links oben, links unten, rechts unten. sx = -32768: ganze
-   Ellipse ab Anfang, sonst Bogen ab (sx, sy) mit dem Test aus arc_draw;
-   steht in GDI2_TEXT (gdi_TEXT voll) */
-static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
-                    short sx, short sy, short k, short fu, short ex, short ey,
-                    long ex2, long ey2, PIX c, BYTE st)
-{
-    short q, y, y0, y1, x, x0, x1, L, e, m = l + r - 1, h0, cyh, on, py = -32768, rnd, n;
-    short cnt = -1;
-    long cx2 = (long)l + r - 1, cy2 = (long)t + b - 1;
-    BYTE ro = ropof(d), msk = stmask[st];
-    PIX bk = sty_bk(d);
-    h0 = (m + 1) >> 1;
-    cyh = (short)(cy2 >> 1);
-    on = sx == -32768;
-    n = on ? 1 : 2;
-    for (rnd = 0; rnd < n; rnd++)
-        for (q = 0; q < 4; q++) {
-            if (q == 0) { y0 = cyh; y1 = t - 1; }
-            else if (q == 1) { y0 = t; y1 = cyh + 1; }
-            else if (q == 2) { y0 = cyh + 1; y1 = b; }
-            else { y0 = b - 1; y1 = cyh; }
-            for (y = y0; y != y1; y += q == 0 || q == 3 ? -1 : 1) {
-                L = ell_row(l, t, r, b, y, &e);
-                if (L >= r)
-                    continue;
-                if (q == 0 || q == 3) {
-                    x0 = 2 * e > m ? h0 : m - e + 1;
-                    x1 = m - L;
-                } else {
-                    x0 = L;
-                    x1 = 2 * e > m ? h0 - 1 : e - 1;
-                }
-                if (x0 > x1)
-                    continue;
-                for (x = q < 2 ? x1 : x0; q < 2 ? x >= x0 : x <= x1; x += q < 2 ? -1 : 1) {
-                    if (!on) {
-                        if (x != sx || y != sy)
-                            continue;
-                        on = 1;
-                    } else if (py != -32768) {
-                        if (x == sx && y == sy)
-                            return;
-                        cnt += y == py ? 3 : 4;
-                        if (cnt >= 96)
-                            cnt -= 96;
-                    }
-                    py = y;
-                    if (sx != -32768 && !fu) {
-                        if (aless(ex2, ey2, 2L * x - cx2, cy2 - 2L * y))
-                            continue;
-                        if (k < 2 && x == ex && y == ey)
-                            continue;
-                    }
-                    if (msk & (1 << ((cnt < 0 ? 0 : cnt / 12) & 7)))
-                        apx(d, x, y, c, ro);
-                    else if (d->bkmode == 2)
-                        apx(d, x, y, bk, ro);
-                }
-            }
-        }
-}
 /* Vieleck fuellen (Zeilen, ALTERNATE/WINDING); in GDI2_TEXT, gdi_TEXT voll */
 static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
 {
@@ -11199,15 +11537,27 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
                 continue;
             ya = pfy[j]; yb = pfy[i];
             if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
-                /* x gerundet, halbe Punkte aufwaerts (floor(x + 1/2);
-                   R_MF Flaechen: Kanten mit x,5 nach links, R_GDI Stern
-                   nach rechts) */
-                long dn = yb - ya, t = (long)(y - ya) * (pfx[i] - pfx[j]) * 2;
-                if (dn < 0) { dn = -dn; t = -t; }
-                t += dn;
-                dn *= 2;
+                /* Kante von oben: steil x gerundet, halbe Punkte nach
+                   rechts (floor(x + 1/2); R_MF Flaechen, R_GDI Stern);
+                   flach bis zum Ende der Punkte dieser Zeile, die erste
+                   Zeile nur der Eckpunkt (R_ELL BOG ohne Stift) */
+                short a = ya < yb ? j : i, o = ya < yb ? i : j, dx = pfx[o] - pfx[a];
+                long dn = (long)pfy[o] - pfy[a], ad = dx < 0 ? -(long)dx : dx, t, v;
                 pxd[m] = (signed char)(yb > ya ? 1 : -1);
-                pxs[m++] = pfx[j] + (short)(t >= 0 ? t / dn : -((-t + dn - 1) / dn));
+                v = 0;
+                if (ad > dn) {
+                    if (y != pfy[a]) {
+                        t = ad * (2L * (y - pfy[a]) + 1);
+                        v = t / (2 * dn);
+                        if (v * 2 * dn == t) v--;
+                        if (v > ad) v = ad;
+                    }
+                } else if (ad) {
+                    t = 2 * ad * (y - pfy[a]) + dn;
+                    v = t / (2 * dn);
+                    if (dx < 0 && v * 2 * dn == t) v--;
+                }
+                pxs[m++] = pfx[a] + (short)(dx < 0 ? -v : v);
             }
         }
         for (i = 1; i < m; i++)               /* einfuegen sortieren   */
