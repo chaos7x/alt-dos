@@ -62,6 +62,7 @@ unsigned long mul16(unsigned a, unsigned b);
 #define DWGCTL      0x1C00
 #define MACCESS     0x1C04
 #define PLNWT       0x1C1C
+#define BCOL        0x1C20
 #define FCOL        0x1C24
 #define SGN         0x1C58
 #define AR0         0x1C60
@@ -77,12 +78,19 @@ unsigned long mul16(unsigned a, unsigned b);
 #define EXEC        0x0100
 #define FIFOSTATUS 0x1E10                /* Bit 0-6: freie Plaetze       */
 #define STATUS      0x1E14
+#define OPMODE      0x1E54               /* Bit 2-3 = 1: Fenster 0-1BFFh
+                                           nimmt ILOAD-Daten             */
 #define CRTCEXT_I   0x1FDE
 #define CRTCEXT_D   0x1FDF
 
 /* DWGCTL */
 #define OP_TRAP     0x00000004UL
 #define OP_BITBLT   0x00000008UL
+#define OP_ILOAD    0x00000009UL
+#define AT_RSTR     0x00000010UL        /* mit Rasteroperation            */
+#define BOP_XOR     0x00060000UL
+#define BLT_BMONOWF 0x08000000UL        /* 1 Bit je Punkt, Byte zuerst links */
+#define D_TRANSC    0x40000000UL
 #define D_SOLID     0x00000800UL
 #define D_ARZERO    0x00001000UL
 #define D_SGNZERO   0x00002000UL
@@ -101,6 +109,7 @@ static unsigned long macc;              /* MACCESS fuer den Modus         */
 static unsigned char ready;             /* MGA_SETUP angenommen           */
 static unsigned char nowait;            /* Aufrufer wartet mit DDI_SYNC   */
 static unsigned char pend;              /* Auftraege laufen vielleicht noch */
+static unsigned char ilw;               /* OPMODE nimmt ILOAD-Daten      */
 static char line[100];
 static unsigned char iob[sizeof(struct mga_cursor)];   /* Programm (Kopie) */
 
@@ -283,6 +292,7 @@ static unsigned setup(void)
     unsigned b = s->bpp == 8 ? 1 : s->bpp == 32 ? 4 : 2;
     ready = 0;
     nowait = 0;
+    ilw = 0;
     if (pend)
         idle();
     if ((s->bpp != 8 && s->bpp != 15 && s->bpp != 16 && s->bpp != 32) ||
@@ -315,6 +325,99 @@ static unsigned setup(void)
     ready = 1;
     cur_show();
     return DRV_OK;
+}
+
+/* Punktwert ueber das ganze Doppelwort */
+static unsigned long col(unsigned long c)
+{
+    if ((macc & 3) == 1)
+        return (c & 0xFFFFUL) | (c << 16);
+    if (!(macc & 3)) {
+        c &= 0xFF;
+        c |= c << 8;
+        c |= c << 16;
+    }
+    return c;
+}
+/* n Doppelworte in das Datenfenster (ILOAD) */
+void dout(const void __far *s, void __far *d, unsigned n);
+#pragma aux dout = "push ds" "mov ds,dx" 0xF3 0x66 0xA5 "pop ds" \
+    __parm [__dx __si] [__es __di] [__cx] __modify __exact [__si __di __cx];
+
+/* DDI_LIST: Flaechen und einfarbige Bitmaps am Stueck, der Zustand der
+   Einheit nur einmal. Die Bitmaps gehen als Bits ueber den Bus, Farben
+   setzt die Karte ein (ILOAD mit BMONOWF, Doppelwort je Zeile). */
+static void list(struct drv_ioc __far *q)
+{
+    const unsigned char __far *u = MK_FP(q->sel, q->off);
+    unsigned n = q->len, o = 0, clip = 0;
+    unsigned long ctl = 0, k;
+
+    q->status = DRV_ERR_CMD;
+    state();
+    while (o < n) {
+        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
+            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
+            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
+                f->w > scr_w - f->x || f->h > scr_h - f->y)
+                break;
+            room(8);
+            if (clip) {
+                W(CXBNDRY, (unsigned long)(scr_w - 1) << 16);
+                W(YTOP, 0);
+                W(YBOT, mul16(scr_h - 1, pp));
+                clip = 0;
+            }
+            k = f->fl ? OP_TRAP | D_SOLID | D_ARZERO | D_SGNZERO | D_SHFTZERO | AT_RSTR | BOP_XOR :
+                        OP_TRAP | D_SOLID | D_ARZERO | D_SGNZERO | D_SHFTZERO | BOP_COPY;
+            if (k != ctl) {
+                ctl = k;
+                W(DWGCTL, k);
+            }
+            W(FCOL, col(f->c));
+            W(FXBNDRY, ((unsigned long)(f->x + f->w) << 16) | f->x);
+            W(YDSTLEN + EXEC, ((unsigned long)f->y << 16) | f->h);
+            o += sizeof(struct ddi_lfill);
+        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
+            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
+            unsigned dw = (m->w + 31) >> 5, l;
+            o += sizeof(struct ddi_lmono);
+            if (!m->w || !m->h || m->w > 2048 || m->h > 1024 ||
+                m->x >= scr_w || m->y >= scr_h || m->w > scr_w - m->x || m->h > scr_h - m->y ||
+                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx1 > scr_w || m->cy1 > scr_h ||
+                mul16(dw, m->h) > 1792 || (n - o) >> 2 < (l = dw * m->h))
+                break;
+            if (!ilw) {                 /* einmal je Modus, Einheit frei */
+                idle();
+                *(unsigned __far *)MK_FP(mm, OPMODE) = 4;
+                ilw = 1;
+            }
+            room(14);
+            k = OP_ILOAD | D_SGNZERO | D_SHFTZERO | BOP_COPY | BLT_BMONOWF;
+            if (m->fl & 1)
+                k |= D_TRANSC;
+            if (k != ctl) {
+                ctl = k;
+                W(DWGCTL, k);
+            }
+            W(FCOL, col(m->fg));
+            W(BCOL, col(m->bg));
+            W(CXBNDRY, ((unsigned long)(m->cx1 - 1) << 16) | m->cx0);
+            W(YTOP, mul16(m->cy0, pp));
+            W(YBOT, mul16(m->cy1 - 1, pp));
+            clip = 1;
+            W(AR5, 0);
+            W(AR0, m->w - 1);
+            W(AR3, 0);
+            W(FXBNDRY, ((unsigned long)(m->x + m->w - 1) << 16) | m->x);
+            W(YDSTLEN + EXEC, ((unsigned long)m->y << 16) | m->h);
+            dout(u + o, MK_FP(mm, 0), l);
+            o += l << 2;
+        } else
+            break;
+    }
+    if (o >= n)
+        q->status = done();
 }
 
 static unsigned fill(void)
@@ -417,7 +520,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_XMODE |
-                     DDIC_SYNC |
+                     DDIC_SYNC | DDIC_LIST |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x102B, "MGA.SYS");
         return;
@@ -462,7 +565,8 @@ static void ioctl(struct drv_ioc __far *q)
     case MGA_FILL:
     case MGA_COPY:
     case DDI_ROWS:
-        if (q->fn != DDI_ROWS && n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
+    case DDI_LIST:
+        if (q->fn < DDI_ROWS && n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
             q->status = DRV_ERR_CMD;
             return;
         }
@@ -472,6 +576,8 @@ static void ioctl(struct drv_ioc __far *q)
         }
         if (q->fn == DDI_ROWS)
             rows(q);
+        else if (q->fn == DDI_LIST)
+            list(q);
         else
             q->status = q->fn == MGA_FILL ? fill() : copy();
         return;
@@ -923,6 +1029,7 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
+        ilw = 0;
         if (pend)
             idle();
         if (r->unit && ((unsigned)r->lba & 0x3FFC) == GFX_XMODE)

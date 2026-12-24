@@ -1,0 +1,153 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * acq.c - Auftragsliste fuer die 2D-Einheit (DDI_LIST, docs/DDI.md)
+ *
+ * Probebau: die Karte zeichnet Flaechen, Linien und Text selbst, statt dass
+ * die Oberflaeche die fertigen Bildpunkte aus dem Schattenbild ueber den
+ * Bus kopiert. Die Auftraege sammeln sich hier und gehen mit einem Treiber-
+ * aufruf hinaus - vor jedem anderen Zugriff auf die Karte (acc_sync) und am
+ * Ende jeder Runde der Hauptschleife (gdi_flush in gdi.c).
+ */
+#include "gui.h"
+#include "../include/fapi_abi.h"
+#include "acq.h"
+
+#define QMAX 2048
+BYTE acq_on;                            /* Karte kann DDI_LIST            */
+WORD acq_n;                             /* belegte Byte                   */
+BYTE acq_buf[QMAX];
+static WORD acq_m;                      /* Anfang der letzten Bitmap      */
+
+/* Platz fuer n Byte, sonst erst abschicken */
+static BYTE *room(WORD n)
+{
+    BYTE *p;
+    if (acq_n + n > QMAX)
+        acq_send();
+    p = acq_buf + acq_n;
+    acq_n += n;
+    return p;
+}
+
+void acq_fill(short x, short y, short w, short h, DWORD c, BYTE rop)
+{
+    struct ddi_lfill *f = (struct ddi_lfill *)room(sizeof(struct ddi_lfill));
+    f->art = DDIL_FILL;
+    f->fl = rop;
+    f->x = x; f->y = y; f->w = w; f->h = h;
+    f->c = c;
+}
+
+/* einfarbige Bitmap w x h bei x, y (ganz auf dem Bild), Beschnitt c;
+   -> geloeschte Bits zu ((w + 31) / 32) Doppelworten je Zeile, 0 = zu gross */
+static BYTE *mono(short x, short y, short w, short h, const RECT FAR *c,
+               DWORD fg, DWORD bg, BYTE durch)
+{
+    WORD st = ((WORD)(w + 31) >> 5) << 2, n;
+    struct ddi_lmono *m;
+    BYTE *b;
+    if (h > 128 || (n = st * (WORD)h) > QMAX - sizeof(struct ddi_lmono))
+        return 0;
+    m = (struct ddi_lmono *)room(sizeof(struct ddi_lmono) + n);
+    acq_m = (BYTE *)m - acq_buf;
+    m->art = DDIL_MONO;
+    m->fl = durch;
+    m->x = x; m->y = y; m->w = w; m->h = h;
+    m->cx0 = c->left > x ? c->left : x;
+    m->cy0 = c->top > y ? c->top : y;
+    m->cx1 = c->right < x + w ? c->right : x + w;
+    m->cy1 = c->bottom < y + h ? c->bottom : y + h;
+    m->fg = fg;
+    m->bg = bg;
+    b = (BYTE *)(m + 1);
+    fmemset((BYTE FAR *)b, 0, n);
+    return b;
+}
+
+/* Zeichen (h Zeilen zu pitch Byte, w Punkte) an Punkt o der Bitmap b
+   einfuegen, b zeigt schon auf seine erste Zeile */
+static void orbits(BYTE *b, WORD st, WORD o, const BYTE FAR *s, WORD w, WORD h, WORD pitch)
+{
+    BYTE sh = (BYTE)(o & 7), lm = (BYTE)(0xFF00u >> (w & 7));
+    WORD nb = (w + 7) >> 3, i;
+    if (!lm)
+        lm = 0xFF;
+    b += o >> 3;
+    if (nb == 1) {                      /* meist                          */
+        for (; h; h--, b += st, s += pitch) {
+            WORD v = (WORD)((BYTE)(*s & lm) << 8) >> sh;
+            b[0] |= (BYTE)(v >> 8);
+            if ((BYTE)v)
+                b[1] |= (BYTE)v;
+        }
+        return;
+    }
+    for (; h; h--, b += st, s += pitch)
+        for (i = 0; i < nb; i++) {
+            BYTE g = i + 1 == nb ? (BYTE)(s[i] & lm) : s[i];
+            WORD v = (WORD)(g << 8) >> sh;
+            b[i] |= (BYTE)(v >> 8);
+            if ((BYTE)v)
+                b[i + 1] |= (BYTE)v;
+        }
+}
+
+/* ---- Text: acq_open vor den Zeichen, acq_put je Zeichen (aus bits_draw
+   und glyph in gdi.c, die den Schatten zeichnen), acq_close danach.
+   Der Kasten x0..x1, y0..y1 fasst alle Zeichen; was hinausragt, nimmt die
+   Bitmap zurueck - dann kommt der Text wie bisher aus dem Schatten. */
+BYTE acq_o;                             /* offen                          */
+static BYTE ok;
+static BYTE *tb;
+static short tx0, ty0, tx1, ty1, tcl, tcr, tt, tbo;
+static WORD tst;
+void acq_open(short x0, short y0, short x1, short y1, const RECT FAR *c, DWORD fg)
+{
+    acq_o = ok = 1;
+    tb = 0;
+    tt = y0; tbo = y1;
+    tcl = c->left; tcr = c->right;
+    if (x0 < tcl - 32) x0 = tcl - 32;
+    if (x1 > tcr + 32) x1 = tcr + 32;
+    if (y0 < c->top) y0 = c->top;
+    if (y1 > c->bottom) y1 = c->bottom;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > SCR_W) x1 = SCR_W;
+    if (y1 > SCR_H) y1 = SCR_H;
+    tx0 = x0; ty0 = y0; tx1 = x1; ty1 = y1;
+    if (x0 >= x1 || y0 >= y1 || x0 >= tcr || x1 <= tcl)
+        return;                         /* nichts zu sehen                */
+    tst = ((WORD)(x1 - x0 + 31) >> 5) << 2;
+    if ((tb = mono(x0, y0, x1 - x0, y1 - y0, c, fg, 0, 1)) == 0)
+        ok = 0;
+}
+void acq_put(short x, short y, const BYTE FAR *s, short w, short h, WORD pitch)
+{
+    if (!ok || !w || !h || x + w <= tcl || x >= tcr)
+        return;
+    if (y + h <= ty0 || y >= ty1)       /* ausserhalb des Beschnitts oder */
+        if (y >= tt && y + h <= tbo)    /* des Kastens?                   */
+            return;
+    if (!tb || x < tx0 || x + w > tx1 || y < tt || y + h > tbo) {
+        if (tb)
+            acq_n = acq_m;
+        tb = 0;
+        ok = 0;
+        return;
+    }
+    if (y < ty0) {
+        s += (WORD)(ty0 - y) * pitch;
+        h -= ty0 - y;
+        y = ty0;
+    }
+    if (y + h > ty1)
+        h = ty1 - y;
+    orbits(tb + (WORD)(y - ty0) * tst, tst, x - tx0, s, w, h, pitch);
+}
+/* -> 1: alles steht in der Liste */
+BYTE acq_close(void)
+{
+    acq_o = 0;
+    return ok;
+}

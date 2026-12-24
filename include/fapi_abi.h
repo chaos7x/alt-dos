@@ -832,7 +832,8 @@ struct fapi_devioctl {
    vertraeglich - die Oberflaeche nimmt den Treiber dann nicht. */
 #define DDI_DISPLAY         "DISPLAY$"
 #define DDI_VER_MAJ         1
-#define DDI_VER_MIN         2           /* 1: DDI_ROWS, 2: DDI_SYNC       */
+#define DDI_VER_MIN         3           /* 1: DDI_ROWS, 2: DDI_SYNC,
+                                           3: DDI_LIST                   */
 #define DDI_VERSION         (DDI_VER_MAJ << 8 | DDI_VER_MIN)
 #define DDI_INFO            0       /* -> buf: struct ddi_info (len 4: nur
                                        dev/rev wie bis 17.12.2026) -
@@ -859,6 +860,12 @@ struct fapi_devioctl {
                                        Bildspeicher schreibt oder liest.
                                        Vor einem Sitzungswechsel wartet der
                                        Treiber (DRV_GFX)                   */
+#define DDI_LIST           12       /* buf: Auftraege hintereinander, je
+                                       struct ddi_lfill oder ddi_lmono mit
+                                       Bildpunkten dahinter (ab 1.3); nur
+                                       mit DDI_SYNC. Falsche Angaben: der
+                                       Rest der Liste entfaellt (FAPI_ERROR,
+                                       der Aufrufer zeichnet alles neu)   */
 /* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):
    6 Strecken, 7 Musterfuellung 8x8, 8 einfarbige Bitmap aufziehen
    (Text), 9 Linie - Strukturen kommen mit dem ersten Treiber */
@@ -872,6 +879,7 @@ struct fapi_devioctl {
 #define DDIC_LINE       0x0080      /* vorgesehen                         */
 #define DDIC_ROWS       0x0100      /* DDI_ROWS                           */
 #define DDIC_SYNC       0x0200      /* DDI_SYNC: arbeitet ohne Warten      */
+#define DDIC_LIST       0x0400      /* DDI_LIST                           */
 #define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
 #define DDIB_15         0x0002
 #define DDIB_16         0x0004
@@ -918,6 +926,25 @@ struct ddi_copy {
 struct ddi_rows {
     unsigned short x, y, w, h;
     unsigned char  bits[1];
+};
+/* DDI_LIST: art 1 = Flaeche, fl 0 setzen, 1 XOR; art 2 = einfarbige Bitmap
+   aufziehen: h Zeilen zu ganzen Doppelworten, links = Bit 7 des ersten
+   Bytes; fl 1: nur gesetzte Bits zeichnen (sonst 0 = bg). Beschnitt
+   cx0..cx1-1, cy0..cy1-1, die Bitmap darf darueber hinausragen, muss aber
+   ganz auf dem Bild liegen */
+#define DDIL_FILL       1
+#define DDIL_MONO       2
+struct ddi_lfill {
+    unsigned char  art, fl;
+    unsigned short x, y, w, h;
+    unsigned long  c;
+};
+struct ddi_lmono {
+    unsigned char  art, fl;
+    unsigned short x, y, w, h;
+    unsigned short cx0, cy0, cx1, cy1;
+    unsigned long  fg, bg;
+    /* unsigned long bits[h][(w + 31) / 32] */
 };
 /* alte Namen (bis 17.12.2026), gleiche Nummern und Strukturen */
 #define MGA_INFO            DDI_INFO
