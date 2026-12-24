@@ -471,11 +471,69 @@ def ico(p):
     return hdr + ent + data
 
 
+
+# ---- Zeichen von AT-DOS fuers Info-Fenster (gui/about.c), 64x64 ------------
+# Bildschirm mit "AT" und "DOS" in Blockschrift, je Buchstabe 5x7 Felder
+LETTERS = {
+    'A': '01110 10001 10001 11111 10001 10001 10001',
+    'T': '11111 00100 00100 00100 00100 00100 00100',
+    'D': '11110 10001 10001 10001 10001 10001 11110',
+    'O': '01110 10001 10001 10001 10001 10001 01110',
+    'S': '01111 10000 10000 01110 00001 00001 11110',
+}
+
+
+def logo(path):
+    """64x64, 4 Bit: BITMAPINFOHEADER, Farbtabelle, Bild, Maske (Icon-DIB)"""
+    p = [[T] * 64 for _ in range(64)]
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                p[y][x] = c
+
+    def text(s, x, y, k, c):
+        for ch in s:
+            for j, r in enumerate(LETTERS[ch].split()):
+                for i, b in enumerate(r):
+                    if b == '1':
+                        rect(x + i * k, y + j * k, x + i * k + k - 1, y + j * k + k - 1, c)
+            x += 6 * k
+
+    rect(1, 1, 62, 53, BLK)                     # Gehaeuse
+    rect(2, 2, 61, 52, LGRY)
+    rect(2, 2, 61, 2, WHT)
+    rect(2, 2, 2, 52, WHT)
+    rect(5, 5, 58, 49, BLK)                     # Schirm
+    rect(6, 6, 57, 48, DBLU)
+    text('AT', 13, 9, 3, YEL)
+    text('DOS', 15, 33, 2, WHT)
+    rect(24, 54, 39, 57, DGRY)                  # Fuss
+    rect(14, 58, 49, 61, BLK)
+    rect(15, 59, 48, 60, LGRY)
+    b = bytearray(struct.pack('<IiiHHIIiiII', 40, 64, 128, 1, 4, 0, 0, 0, 0, 16, 0))
+    for r, g, bl in PAL:
+        b += bytes((bl, g, r, 0))
+    for r in reversed(p):
+        for x in range(0, 64, 2):
+            b.append(max(r[x], 0) << 4 | max(r[x + 1], 0))
+    for r in reversed(p):
+        for x in range(0, 64, 8):
+            b.append(sum((r[x + i] < 0) << (7 - i) for i in range(8)))
+    out = ['/* von tools/mkicons.py erzeugt */',
+           'static const BYTE __far atlogo[%d] = {' % len(b)]
+    for i in range(0, len(b), 16):
+        out.append('    ' + ', '.join('%d' % v for v in b[i:i + 16]) + ',')
+    out.append('};')
+    open(path, 'w').write('\n'.join(out) + '\n')
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     for name, f in ICONS.items():
         open(os.path.join(out, name + '.ICO'), 'wb').write(ico(f()))
+    logo(os.path.join(out, 'atlogo.h'))
 
 
 if __name__ == '__main__':

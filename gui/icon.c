@@ -96,7 +96,7 @@ static WORD icon_new(HBITMAP xb, HBITMAP ab, WORD w, WORD h)
 }
 
 /* Symbol aus einem Icon-DIB (Hoehe doppelt: Farbteil, dann AND-Maske) */
-static WORD icon_dib(const BYTE FAR *bi)
+WORD icon_dib(const BYTE FAR *bi)
 {
     WORD w, h, bpp, lp;
     static BYTE amap[2] = { 0, 15 };
@@ -318,6 +318,16 @@ DWORD API DumpIcon(const WORD FAR *hd, WORD FAR *len, LPVOID FAR *xorb, LPVOID F
     if (xorb) *xorb = (BYTE FAR *)hd + 12 + sa;
     if (len) *len = 12 + sa + sx;
     return MAKELONG(sx, sx);
+}
+
+/* freier Anteil der Symboltabelle in Prozent (about.c) */
+WORD icon_freep(void)
+{
+    WORD i, n = 0;
+    for (i = 0; i < ic_n; i++)
+        if (ic[i].used)
+            n++;
+    return (NICON_MAX - n) * 25 / (NICON_MAX / 4);
 }
 
 BOOL API DrawIcon(HDC hdc, short x, short y, WORD h)

@@ -1993,10 +1993,9 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_NEBEN: GuiSendMessage(hclient, WM_MDITILE, 0, 0); return 0;
         case ID_ANORD: GuiSendMessage(hclient, WM_MDIICONARRANGE, 0, 0); return 0;
         case ID_INFO:
-            GuiMessageBox(h, "Programme - Shell der AT-DOS-Oberfl\xE4" "che\n\n"
-                          "Doppelklick oder Eingabe startet ein Programm,\n"
-                          "Datei/Neu legt Gruppen und Programme an.",
-                          "Info", MB_OK | MB_ICONINFORMATION);
+            GuiAbout(h, "Programm-Manager",
+                     "Doppelklick oder Eingabe startet ein Programm,\n"
+                     "Datei/Neu legt Gruppen und Programme an.", 0);
             return 0;
         }
         break;

@@ -203,3 +203,5 @@ ChangeClipboardChain
 RegisterClipboardFormat
 # Symbol zu einer Befehlszeile, auch Dokumente (24.12.2026)
 GnCmdIcon
+# Info-Fenster mit Speicher und Systemressourcen (24.12.2026)
+ShellAbout

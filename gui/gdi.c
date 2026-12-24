@@ -10975,6 +10975,30 @@ HWND API WindowFromDC(HDC h)
     struct dcs FAR *d = dptr(h);
     return d ? d->hwnd : 0;
 }
+/* freier Anteil der knappsten GDI-Tabelle in Prozent (about.c): Objekte,
+   Bitmaps, Regionen, Geraetekontexte */
+WORD gdi_freep(void)
+{
+    WORD i, no = 0, nb = 0, nr = 0, nd = 0, p, q;
+    for (i = 17; i < NOBJ; i++)                 /* wie onew()            */
+        if (ob[i].type) {
+            no++;
+            if (ob[i].type == OB_BITMAP) nb++;
+            if (ob[i].type == OB_RGN) nr++;
+        }
+    for (i = 0; i < NDC; i++)
+        if (dcv[i].used)
+            nd++;
+    p = (NOBJ - 17 - no) / ((NOBJ - 17) / 100);
+    q = (NBM - nb) * 25 / (NBM / 4);
+    if (q < p) p = q;
+    q = (NRGN - nr) * 100 / NRGN;
+    if (q < p) p = q;
+    q = (NDC - nd) * 100 / NDC;
+    if (q < p) p = q;
+    return p > 100 ? 100 : p;
+}
+
 /* Vieleck fuellen (Zeilen, ALTERNATE/WINDING); in GDI2_TEXT, gdi_TEXT voll */
 static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
 {

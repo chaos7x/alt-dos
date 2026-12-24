@@ -207,3 +207,27 @@ FONT 8, "MS Shell Dlg"
  PUSHBUTTON "Abbrechen", IDCANCEL	 , 212, 60, 60, 14, WS_GROUP | WS_TABSTOP
  PUSHBUTTON "&Hilfe", pshHelp	 , 212, 78, 60, 14, WS_GROUP | WS_TABSTOP
 }
+
+/* Info-Fenster (ShellAbout, gui/about.c): Texte setzt das Programm ein */
+ABOUT DIALOG 40, 30, 232, 142
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+ CONTROL "", ico1, "STATIC", SS_ICON, 8, 8, 34, 34
+ LTEXT "", stc1, 50, 8, 126, 9, SS_NOPREFIX
+ LTEXT "", stc2, 50, 18, 126, 9, SS_NOPREFIX
+ LTEXT "", stc3, 50, 28, 176, 9, SS_NOPREFIX
+ LTEXT "", stc4, 50, 42, 176, 36, SS_NOPREFIX
+ CONTROL "", stc5, "STATIC", 4, 50, 81, 174, 1
+ LTEXT "", stc6, 50, 86, 176, 9, SS_NOPREFIX
+ LTEXT "", stc7, 50, 96, 82, 9
+ LTEXT "", stc8, 134, 96, 94, 9
+ LTEXT "", stc9, 50, 106, 82, 9
+ LTEXT "", stc10, 134, 106, 94, 9
+ LTEXT "", stc11, 50, 116, 82, 9
+ LTEXT "", stc12, 134, 116, 94, 9
+ LTEXT "", stc13, 50, 126, 82, 9
+ LTEXT "", stc14, 134, 126, 94, 9
+ DEFPUSHBUTTON "OK", IDOK, 184, 8, 42, 14, WS_GROUP | WS_TABSTOP | BS_DEFPUSHBUTTON
+}

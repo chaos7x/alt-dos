@@ -3512,6 +3512,16 @@ void user_mod_free(WORD hinst)
             cl[i].used = 0;
 }
 
+/* belegte Klassen (Systemressourcen, about.c) */
+WORD cls_used(void)
+{
+    WORD n = 0;
+    short i;
+    for (i = 0; i < cl_n; i++)
+        if (cl[i].used)
+            n++;
+    return n;
+}
 static short find_class(LPCSTR nm, WORD hinst);
 /* wie Windows: nur eine Klasse des eigenen Moduls (bei Programmen der
    Oberflaeche: der eigenen Instanz) und nur, wenn es kein Fenster davon

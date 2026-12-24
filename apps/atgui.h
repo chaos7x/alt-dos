@@ -454,6 +454,9 @@ void  GuiPostQuitMessage(short code);
 WORD  GuiSetTimer(HWND h, WORD id, WORD ms);
 BOOL  GuiKillTimer(HWND h, WORD id);
 short GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type);
+/* Info-Fenster wie ShellAbout: Version, Speicher, Systemressourcen; text
+   (oder 0) steht darunter, i = 0: Zeichen von AT-DOS */
+short GuiAbout(HWND owner, const char *app, const char *text, HICON i);
 void  GuiMessageBeep(WORD type);
 /* Klang abspielen wie sndPlaySound (MMSYSTEM): Datei oder Schluessel aus
    WIN.INI [sounds], NULL haelt an; SND_* wie Windows */
