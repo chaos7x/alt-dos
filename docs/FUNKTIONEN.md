@@ -236,8 +236,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   (überall gültig, `GuiSetHotKey`), Als Symbol, Durchsuchen und Anderes
   Symbol, Autostart-Gruppe (`docs/GUI-NATIV.md`). Seit 24.12.2026 dürfen
   Einträge auch auf Dokumente zeigen (`Beispiel.XLS`): sie öffnen das
-  zugeordnete Programm und zeigen dessen Symbol. Auf der Platte und Setup-
-  Diskette 3
+  zugeordnete Programm und zeigen dessen Symbol; läuft es schon, bekommt
+  es die Datei per DDE (Excel 5). Dieselbe Mappe in zwei Excel: das zweite
+  öffnet sie wie unter Windows 3.1 schreibgeschützt (`docs/GUI-WIN16.md`
+  „Freigabe“). Auf der Platte und Setup-Diskette 3
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
   (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im

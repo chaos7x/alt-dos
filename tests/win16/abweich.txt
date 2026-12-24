@@ -74,3 +74,7 @@ nls.map.4* gewollt LCMapString-Sortierschluessel nach eigenem Schema (Stufen, La
 nls.map.14* gewollt LCMapString-Sortierschluessel nach eigenem Schema (Stufen, Laenge und Reihenfolge wie Microsoft, Gewichte nicht Byte fuer Byte)
 nls.de.14 gewollt Waehrung EUR statt DM (Vorgabe seit 24.12.2026)
 nls.de.15 gewollt Waehrung EUR statt DEM (Vorgabe seit 24.12.2026)
+SHARE.Dos.* gewollt lokal gilt die lockere Regel (viele lesen, einer schreibt); neu wie SHARE: lesend mit 40h neben einem Schreibenden, der 20h/40h erlaubt
+SHARE.OpenFile.* gewollt wie SHARE.Dos
+SHARE.Stg.* gewollt Freigabe wie Microsoft, nur nie zwei Schreibende; ungueltige grfMode (direkt ohne 10h/12h/20h) werden angenommen
+SHARE.Kind.* gewollt Rechte wie Microsoft, nur Unterelemente mit Transaktion/nur schreibend (Fehler 1) werden angenommen

@@ -269,9 +269,15 @@ eigener Code, nichts übernommen.
   dafür ein eigenes Symbol. WinExec selbst startet wie bei Windows weiter
   nur Programme. Geprüft in QEMU mit Excel 5 (Beispiel.XLS, eine zweite
   Mappe daneben), Hilfedatei, Text mit Leerzeichen im Namen, Zuordnung
-  nur aus der Registrierung, Datei ohne Zuordnung. Offen: dieselbe Mappe
-  ein zweites Mal geöffnet, während Excel sie noch offen hat, meldet das
-  zweite Excel „nicht finden“.
+  nur aus der Registrierung, Datei ohne Zuordnung.
+  Läuft das Programm schon und nennt die Registrierung `shell\open\ddeexec`
+  (Excel 5), bekommt es die Datei wie unter Windows 3.1 per DDE
+  (`dde_doc` in gui/user2.c, `dde_exec` in gui/ddeprog.c, auch für
+  ShellExecute) und kommt nach vorn; bei derselben Mappe fragt Excel
+  „Auf bereits geöffnete gespeicherte … zurückgreifen?“. Ein zweites
+  Excel mit derselben Mappe bietet „Dateireservierung –
+  Schreibgeschützt“ an (`docs/GUI-WIN16.md` „Freigabe“). Beides an
+  Windows 3.11 mit SHARE und Excel 5 gemessen und in QEMU nachgeprüft.
 - **Tastenkombinationen** gelten überall in der Oberfläche: PROGMAN meldet
   sie mit `GuiSetHotKey` an (`GnSetHotKey` in gui/user.c, 32 Plätze fern;
   `key_event` schickt bei Treffer `WM_HOTKEY` 0312h). Läuft das Programm

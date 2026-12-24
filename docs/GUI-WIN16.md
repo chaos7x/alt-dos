@@ -2513,6 +2513,23 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   MFC 2.x (Cue Cards, CCARD200.EXE) hängt neue Fenster so an sein
   CWnd-Objekt, ohne den Aufruf lud es den Selektor F000h. Vorher wurden
   Haken nur angenommen.
+- **Freigabe** offener Dateien (24.12.2026, gemessen mit
+  `gui/demo/r_shr.c` unter Windows 3.1 mit SHARE und OLE 2): Lesend mit
+  „alle dürfen alles“ (40h) geht neben einem anderen Win16-Programm, das
+  die Datei schreibend mit 20h/40h offen hat (`f_reopen` in gui/krnl.c,
+  Kopie des Handles, durch die nicht geschrieben wird). OpenFile meldet
+  eine belegte Datei mit 32 statt „nicht gefunden“; mit OF_EXIST gilt sie
+  als vorhanden. `StgOpenStorage` prüft die Freigabe aus grfMode wie
+  STORAGE.DLL (`sh_open` in gui/stg.c: 80030020h bzw. 80030021h) und
+  lässt eine nur lesend mit Transaktion geöffnete Datei im Speicher
+  ändern, erst Commit scheitert – ohne das blieb jede schreibgeschützte
+  Excel-5-Mappe mit Makros leer. Grenze: nie zwei Schreibende zugleich
+  und kein Schreibender neben einem Leser (Regel des Kernels).
+- Verschwindet ein aktiver Dialog (WS_POPUP mit Besitzer), wird sein
+  Besitzer aktiv und nicht das nächste Fenster (`activate_next`,
+  24.12.2026): nach „Dateireservierung“ beim Start bekam Excels Startbild
+  die Aktivierung, sein Abbau mitten im Laden endete in einer
+  Schutzverletzung.
 - Haken wie Windows systemweit (24.12.2026, 32 Plätze, fern): was über das
   alte SetWindowsHook angemeldet wird, gilt für alle Tasks, nur
   WH_MSGFILTER für die eigene; mit dem Ende der anmeldenden Task fallen
