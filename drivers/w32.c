@@ -32,6 +32,11 @@
  *   Feld, F7h Bit 7 = an; ECh Bit 4-7 = Ausgabe des Chips. Daten 2 Bit
  *   je Punkt (Punkt 0 in Bit 0-1): 00 schwarz, 01 weiss, 10 durch-
  *   sichtig, 11 umkehren - also UND << 1 | XOR wie bei Windows.
+ *   DDI_LIST (6.7): Text als Auswahl (9Ch = 2: je Byte des Bildspeichers
+ *   ein Bit von der CPU, 9Fh/9Eh ROP fuer 1/0), Farben aus zwei 4-Byte-
+ *   Mustern, farbige Bitmaps als Quelle (9Ch = 1). Die Daten gehen in
+ *   Fenster 0, solange 13h Bit 0 steht; W32 und W32i startet das erste
+ *   Byte, W32p Register 31h, dort dazu A4h/A8h Bitlage und Zeilenabstand.
  *   Zeiger nur in 256 Farben und nicht auf der ersten W32 (Rev. 0:
  *   anderes Feld bei grossem Versatz).
  *
@@ -142,7 +147,10 @@ static void win0(void)
     ACLL(0x00, vtop - PG_OFF);
 }
 
-/* gemeinsamer Teil jeder Operation; danach start() */
+/* gemeinsamer Teil jeder Operation. a_rt: Daten von der CPU (1 = Farben,
+   2 = Auswahl Vorder-/Hintergrund), a_sw: Umlauf der Quelle, a_bg: ROP
+   fuer den Hintergrund */
+static unsigned char a_rt, a_sw = 0x77, a_bg, isp;
 static void acl_set(unsigned char dir, unsigned char pw, unsigned char rop,
                     unsigned long pat, unsigned long src, unsigned long dst,
                     unsigned bytes, unsigned rows)
@@ -156,15 +164,162 @@ static void acl_set(unsigned char dir, unsigned char pw, unsigned char rop,
     ACL(0x8E) = 0;                      /* Zaehler in Byte                */
     ACL(0x8F) = dir;
     ACL(0x90) = pw;
-    ACL(0x92) = 0x77;                   /* Quelle ohne Umlauf             */
+    ACL(0x92) = a_sw;
     ACLW(0x98) = bytes - 1;
     ACLW(0x9A) = rows - 1;
-    ACL(0x9C) = 0;                      /* keine Daten von der CPU        */
+    ACL(0x9C) = a_rt;
     ACL(0x9D) = 0;
-    ACL(0x9E) = rop;
+    ACL(0x9E) = a_rt == 2 ? a_bg : rop;
     ACL(0x9F) = rop;
+    if (a_rt && isp) {                  /* Bitlage am Zeilenanfang immer 0 */
+        ACLL(0xA4, 0UL);
+        ACLW(0xA8) = 0x0FFF;
+    }
     ACLL(0xA0, dst);
-    ACL(0x31) = 0x09;                   /* los                            */
+    if (!a_rt || isp)
+        ACL(0x31) = 0x09;               /* los                            */
+    if (a_rt) {                         /* Fenster 0 nimmt jetzt Daten;   */
+        ACLL(0x00, dst);                /* W32 und W32i starten damit     */
+        ACL(0x13) = 1;
+    }
+}
+
+/* ---- DDI_LIST ----------------------------------------------------------- */
+/* n Byte in das Datenfenster */
+void dout(const void __far *s, void __far *d, unsigned n);
+#pragma aux dout = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" "adc cx,cx" \
+    "rep movsb" "pop ds" __parm [__dx __si] [__es __di] [__cx] \
+    __modify __exact [__si __di __cx];
+
+static unsigned long col(unsigned long c)       /* Punkt -> 4 Byte        */
+{
+    if (bpb == 1) {
+        c &= 0xFF;
+        c |= c << 8;
+        return c | (c << 16);
+    }
+    return bpb == 2 ? (c & 0xFFFFUL) | (c << 16) : c;
+}
+
+static void cell(unsigned o, unsigned long c)   /* Farbe in den Speicher  */
+{
+    unsigned short __far *p = MK_FP(ma, PAT_OFF + o);
+    p[0] = (unsigned)c;
+    p[1] = (unsigned)(c >> 16);
+}
+
+/* Bits einer Bitmap (links = Bit 7) als Auswahl je Byte des Bildspeichers
+   (erstes Byte = Bit 0): umdrehen und je Punkt 1, 2 oder 4 Bit */
+static unsigned char rv[256];
+static const unsigned char x2[16] = {
+    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
+    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
+};
+static const unsigned char x4[4] = { 0x00, 0x0F, 0xF0, 0xFF };
+
+/* eine Zeile: s = st Byte, ab Bit o, m Byte an das Fenster */
+static void mrow(const unsigned char __far *s, unsigned st, unsigned o, unsigned m)
+{
+    unsigned char __far *d = MK_FP(ma, 0);
+    unsigned char sh = (unsigned char)(o & 7), v;
+    unsigned i = o >> 3;
+    while (m) {
+        v = s[i++];
+        if (sh) {
+            v <<= sh;
+            if (i < st)
+                v |= s[i] >> (8 - sh);
+        }
+        v = rv[v];
+        if (bpb == 1) {
+            *d++ = v;
+            m--;
+        } else if (bpb == 2) {
+            *d++ = x2[v & 15];
+            if (!--m)
+                break;
+            *d++ = x2[v >> 4];
+            m--;
+        } else {
+            unsigned char k;
+            for (k = 0; k < 4 && m; k++, m--, v >>= 2)
+                *d++ = x4[v & 3];
+        }
+    }
+}
+
+/* Flaechen, einfarbige und farbige Bitmaps am Stueck; die Karte beschneidet
+   nicht, das geschieht hier. Kehrt erst zurueck, wenn alles steht. */
+static unsigned list(struct drv_ioc __far *q)
+{
+    const unsigned char __far *u = MK_FP(q->sel, q->off);
+    unsigned n = q->len, o = 0, y, st;
+    unsigned long p0 = vtop - PG_OFF + PAT_OFF, l;
+    if (mmu_on())
+        return DRV_ERR_NOTREADY;
+    while (o < n && !idle()) {
+        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
+            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
+            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
+                f->w > scr_w - f->x || f->h > scr_h - f->y)
+                break;
+            win0();
+            cell(0, col(f->c));
+            acl_set(0, 0x02, f->fl ? 0x5A : 0xF0, p0, 0,
+                    mul16(f->y, pitch) + f->x * bpb, f->w * bpb, f->h);
+            o += sizeof(struct ddi_lfill);
+        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
+            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
+            unsigned w;
+            o += sizeof(struct ddi_lmono);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y ||
+                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
+                m->cx1 > m->x + m->w || m->cy1 > m->y + m->h)
+                break;
+            st = ((m->w + 31) >> 5) << 2;
+            l = mul16(st, m->h);
+            if (l > n - o)
+                break;
+            w = (m->cx1 - m->cx0) * bpb;
+            win0();
+            cell(0, col(m->fg));
+            cell(4, col(m->bg));
+            a_rt = 2;
+            a_sw = 0x02;
+            a_bg = (m->fl & 1) ? 0xAA : 0xCC;
+            acl_set(0, 0x02, 0xF0, p0, p0 + 4,
+                    mul16(m->cy0, pitch) + m->cx0 * bpb, w, m->cy1 - m->cy0);
+            for (y = m->cy0 - m->y; y < m->cy1 - m->y; y++)
+                mrow(u + o + y * st, st, m->cx0 - m->x, (w + 7) >> 3);
+            a_rt = 0;
+            a_sw = 0x77;
+            o += (unsigned)l;
+        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
+            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
+            o += sizeof(struct ddi_lcolor);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y)
+                break;
+            st = (m->w * bpb + 3) & ~3u;
+            l = mul16(st, m->h);
+            if (l > n - o)
+                break;
+            a_rt = 1;
+            acl_set(0, 0x77, 0xCC, p0, p0, mul16(m->y, pitch) + m->x * bpb,
+                    m->w * bpb, m->h);
+            for (y = 0; y < m->h; y++)
+                dout(u + o + y * st, MK_FP(ma, 0), m->w * bpb);
+            a_rt = 0;
+            o += (unsigned)l;
+        } else
+            break;
+    }
+    if (idle())
+        o = 0;
+    ACL(0x13) = 0;
+    mmu_off();
+    return o >= n ? DRV_OK : DRV_ERR_CMD;
 }
 
 /* ---- Sprite ------------------------------------------------------------ */
@@ -371,11 +526,15 @@ static void ioctl(struct drv_ioc __far *q)
     unsigned char __far *u = MK_FP(q->sel, q->off);
     unsigned n = q->len > sizeof(iob) ? sizeof(iob) : q->len, i;
 
+    if (q->fn == DDI_LIST) {
+        q->status = !ready || !devhlp(DH_GFXFG, 0, 0, 0) ? DRV_ERR_NOTREADY : list(q);
+        return;
+    }
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger nur 256 Farben, ab W32i */
-        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS |
+        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_LIST |
                      ((ready ? c_ok : rev != 0) ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0, "W32.SYS");
         return;
@@ -473,6 +632,14 @@ static void init(void)
         return;
     }
     rev = inp(IMA_D) >> 4;
+    isp = rev == 2 || (rev >= 5 && rev <= 7);
+    {
+        unsigned i, b;
+        for (i = 0; i < 256; i++)
+            for (b = 0; b < 8; b++)
+                if (i & (1 << b))
+                    rv[i] |= (unsigned char)(0x80 >> b);
+    }
     outp(IMA_I, o);
     mr = devhlp(DH_PHYSMAP, 0x000B, 0x1000, 0xF000);
     ma = devhlp(DH_PHYSMAP, 0x000B, 0x1000, 0x8000);

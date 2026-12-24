@@ -901,8 +901,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als
-  Sprite; Aufträge wie bei `MGA.SYS` (Grafik-DDI). Einzelheiten in
-  `docs/TREIBER.md`
+  Sprite; Aufträge wie bei `MGA.SYS` (Grafik-DDI). Ab 6.7 zeichnet die
+  Karte auch Text und Bitmaps selbst. Einzelheiten in `docs/TREIBER.md`
 - Cirrus Logic GD5426 bis GD5480 (6.6): `DEVICE=CIRRUS.SYS` gibt der GUI
   den BitBLT der Karte (Rechtecke füllen, Bereiche kopieren) und den
   Mauszeiger in Hardware, in 256 Farben, High Color und (ab GD5434) True

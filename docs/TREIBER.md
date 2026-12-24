@@ -1455,8 +1455,19 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     ohne `W32.SYS` (Start, nach dem Verschieben, Alt+Esc und zurück)
     pixelgleich, in 256 Farben und High Color. Sitzungswechsel CMD <->
     GUI: Bild der GUI wieder richtig, Sprite in der GUI an, in der
-    Textsitzung aus. W32 (Rev. 0) und W32p nicht geprüft; auf echter
-    Hardware noch nicht.
+    Textsitzung aus. W32 (Rev. 0) nicht geprüft; auf echter Hardware
+    noch nicht.
+  - `DDI_LIST` (6.7, 24.12.2026): Text und einfarbige Bitmaps als Auswahl
+    zwischen zwei 4-Byte-Mustern (9Ch = 2, je Byte des Bildspeichers ein
+    Bit), farbige Bitmaps als Quelle (9Ch = 1); die Daten gehen durch
+    Fenster 0, solange 13h Bit 0 steht. W32 und W32i startet das erste
+    Byte, die W32p Register 31h (dort dazu A4h/A8h). Die GUI hält dann
+    kein Schattenbild mehr nach (`docs/GUI-NATIV.md` „Die Karte zeichnet
+    selbst“). 86Box: W32i ISA (asus386, 386DX/40) und W32p PCI (P3B-F),
+    Zufallsszenen in 256 Farben und High Color ohne einen abweichenden
+    Punkt, dazu Word/Excel/Access, DOS-Box und Win16-Testreihe auf der
+    W32p. True Color nicht geprüft: das BIOS der Karte in 86Box bietet
+    keinen solchen Modus an.
 - Cirrus `CIRRUS.SYS` (6.6, 15.12.2026, Wunsch des Nutzers – seine
   zweite Karte in 86Box ist eine GD5434): BitBLT der Cirrus Logic GD5426,
   GD5428, GD5429, GD5430/40, GD5434, GD5436, GD5446 und GD5480 und der
