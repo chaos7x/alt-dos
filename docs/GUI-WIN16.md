@@ -2510,6 +2510,24 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   MFC 2.x (Cue Cards, CCARD200.EXE) hängt neue Fenster so an sein
   CWnd-Objekt, ohne den Aufruf lud es den Selektor F000h. Vorher wurden
   Haken nur angenommen.
+- Haken wie Windows systemweit (24.12.2026, 32 Plätze, fern): was über das
+  alte SetWindowsHook angemeldet wird, gilt für alle Tasks, nur
+  WH_MSGFILTER für die eigene; mit dem Ende der anmeldenden Task fallen
+  ihre Haken weg. DefHookProc ruft den nächsten älteren. Neu
+  WH_JOURNALPLAYBACK (`hook_journal`, aus user_get_msg bei leerer Schlange
+  der Task mit dem aktiven Fenster): HC_GETNEXT/HC_SKIP, Tasten und Maus
+  über die Wege von keybd_event/mouse_event, WM_QUEUESYNC meldet WH_CBT
+  HCBT_QS. Echte Eingaben sperrt der Haken – anders als Windows – nicht.
+  InSendMessage und ReplyMessage arbeiten jetzt wirklich. Anlass: Excel 5
+  startet beim ersten Mal (EXCEL5.INI `Basics=0`) und über „? /
+  Kurzübersicht“ das Lernprogramm EXCELCBT.CBT (Microsoft CBT); dessen
+  CBTLIB4.DLL sah Excel nicht, Excel wartete ohne Ende auf dem Startbild.
+  Falle: gesendete Nachrichten schon in WinExec zuzustellen, löst zwar
+  Excel, dann öffnet sich aber der Ratgeber von Access nicht mehr.
+  Geprüft in QEMU (Office 4.3c): Kurzübersicht, Lektion „Was ist neu?“,
+  zurück nach Excel, Access-Ratgeber, alle fünf Programme zugleich,
+  RUNALL bytegleich. Offen: die Auswahl nimmt nur die Maus, nicht die
+  unterstrichenen Buchstaben.
 - GetModuleFileName für eingebaute Module (Griff 100h + n) liefert wie
   Windows die Datei im Systemverzeichnis (KRNL386.EXE, USER.EXE, GDI.EXE,
   sonst NAME.DLL) – vorher den Pfad der laufenden Task; Access las mit VER
