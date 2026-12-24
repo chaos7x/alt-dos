@@ -46,11 +46,8 @@ msgstr "AHA-3940 Ultra (AIC-7880)"
 msgid "AHA-2944 Ultra (AIC-7880)"
 msgstr "AHA-2944 Ultra (AIC-7880)"
 
-msgid "  AIC7XXX.SYS: kein Adaptec AIC-7870/7880 gefunden\n"
-msgstr "  AIC7XXX.SYS: no Adaptec AIC-7870/7880 found\n"
-
-msgid "  AIC7XXX.SYS: BAR 0 ist kein I/O-Bereich\n"
-msgstr "  AIC7XXX.SYS: BAR 0 is not an I/O range\n"
+msgid "  AIC7XXX.SYS: kein Adaptec AIC-7870/7880/789x gefunden\n"
+msgstr "  AIC7XXX.SYS: no Adaptec AIC-7870/7880/789x found\n"
 
 msgid "  AIC7XXX.SYS: Ports gehören schon einem anderen Treiber\n"
 msgstr "  AIC7XXX.SYS: ports already used by another driver\n"

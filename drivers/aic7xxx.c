@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AIC7XXX.SYS - Adaptec PCI-SCSI mit AIC-7870/7880: AHA-2940, 2940W,
- * 2940 Ultra (UW), 2944UW und der Chip auf Hauptplatinen - AT-DOS 6.0,
- * braucht einen 386
+ * 2940 Ultra (UW), 2944UW und der Chip auf Hauptplatinen, seit 6.7 auch
+ * Ultra2 mit AIC-7890/7896: AHA-2940U2W, 3950U2 - braucht einen 386
  *
  * CONFIG.SYS:  DEVICE=AIC7XXX.SYS [/ID:7] [/NOIRQ] [/NOWIDE]
  *
@@ -21,6 +21,16 @@
  * abgesucht und mit jedem Geraet beim ersten Befehl die Breite
  * verhandelt (WDTR hinter IDENTIFY); sagt es ja, gilt fuer seine
  * Datenphasen SCSIRATE WIDEXFER. /NOWIDE bleibt schmal (IDs 0-7).
+ *
+ * Ultra2 (AIC-789x): dieselben Register, aber die Ziel-/eigene ID liegt
+ * bei 0Fh (05h ist dort nur der Offset, 0 = asynchron), und die Daten-DMA
+ * nimmt HADDR/HCNT ueber eine Vorstufe an (SG_CACHE_PRE mit LAST_SEG,
+ * dann PRELOADEN; STCNT laedt der Chip selbst). SBLKCTL Bit 3/2 melden
+ * dort die Art der Treiber (LVD/SE), nicht Kanal B.
+ *
+ * Mehrere Karten oder zwei Kanaele (3940, 3950U2: zwei PCI-Geraete):
+ * jede Zeile DEVICE=AIC7XXX.SYS nimmt den naechsten noch freien.
+ *
  * Register und Ablauf: AIC-7870-Datenbuch bzw. die Nachbildung in 86Box
  * (src/scsi/scsi_aic7xxx.c, nur gelesen); Linux aic7xxx (GPLv2/BSD)
  * nicht uebernommen.
@@ -41,6 +51,7 @@
 #define  SPIOEN     0x08
 #define  CLRSTCNT   0x10
 #define  CLRCHN     0x02
+#define  DFON       0x80                /* Ultra2: digitales Eingangsfilter */
 #define SXFRCTL1    0x02
 #define  BITBUCKET  0x80
 #define  ENSTIMER   0x04
@@ -58,7 +69,8 @@
 #define  P_MESGIN   0xE0
 #define SCSIRATE    0x04
 #define  WIDEXFER   0x80
-#define SCSIID      0x05
+#define SCSIID      0x05                /* Ultra2: SCSIOFFSET              */
+#define SCSIID_U2   0x0F
 #define SCSIDATL    0x06
 #define STCNT       0x08                /* 3 Byte                          */
 #define SSTAT0      0x0B                /* schreiben: CLRSINT0             */
@@ -77,6 +89,7 @@
 #define SBLKCTL     0x1F
 #define  SELWIDE    0x02
 #define  SELBUSB    0x08
+#define DSCOMMAND1  0x85                /* Ultra2: HADDLDSEL (Bit 0/1)     */
 #define HCNTRL      0x87
 #define  INTEN      0x02
 #define  PAUSE      0x04
@@ -86,6 +99,7 @@
 #define INTSTAT     0x91
 #define CLRINT      0x92
 #define DFCNTRL     0x93
+#define  PRELOADEN  0x80                /* Ultra2: HADDR/HCNT uebernehmen  */
 #define  SCSIEN     0x20
 #define  SDMAEN     0x10
 #define  HDMAEN     0x08
@@ -94,6 +108,8 @@
 #define  FIFORESET  0x01
 #define DFSTATUS    0x94
 #define  FIFOEMP    0x01
+#define SG_CACHE_PRE 0xFC               /* Ultra2                          */
+#define  LAST_SEG   0x02
 
 static unsigned io, irq, host = 7;
 static char line[128];
@@ -108,6 +124,19 @@ static unsigned char cdb[12];           /* wird gebaut, run() kopiert ihn  */
 /* Breite: wide = Karte mit 16-Bit-Bus (und nicht /NOWIDE), wd[id] =
    Stand der Verhandlung je Ziel: 0 offen, 1 Wide, 2 schmal */
 static unsigned char wide, probed, wd[16];
+static unsigned char u2;                /* AIC-789x                        */
+
+static void sx0(unsigned char v)        /* SXFRCTL0                        */
+{
+    wr8(SXFRCTL0, u2 ? v | DFON : v);
+}
+
+static void set_id(unsigned char v)     /* Ziel << 4 | eigene ID           */
+{
+    if (u2)
+        wr8(SCSIID, 0);                 /* Offset 0: asynchron             */
+    wr8(u2 ? SCSIID_U2 : SCSIID, v);
+}
 
 #define SCSI_OK     0
 #define SCSI_NODEV  1                   /* Auswahl-Zeitueberschreitung     */
@@ -214,7 +243,7 @@ static void bus_release(void)
 {
     own = 0;
     own_sm0 = own_sm1 = 0;
-    wr8(SXFRCTL0, 0);
+    sx0(0);
     wr8(SSTAT0, 0xFF & ~SELDI);
     wr8(SSTAT1, 0xFF);
     wr8(SCSISEQ, ndisc ? ENRSELI : 0);
@@ -235,18 +264,22 @@ static void chip_reset(void)
         ;
     if (!probed) {                      /* Anschluss der Karte: 02h = Wide */
         probed = 1;
-        if ((rd8(SBLKCTL) & (SELWIDE | SELBUSB)) != SELWIDE)
+        if ((rd8(SBLKCTL) & (u2 ? SELWIDE : SELWIDE | SELBUSB)) != SELWIDE)
             wide = 0;
     }
-    wr8(SBLKCTL, wide ? SELWIDE : 0);   /* Kanal A                        */
+    if (u2) {
+        wr8(SBLKCTL, (rd8(SBLKCTL) & 0x0C) | (wide ? SELWIDE : 0));
+        wr8(DSCOMMAND1, 0);             /* HADDR = untere 32 Bit          */
+    } else
+        wr8(SBLKCTL, wide ? SELWIDE : 0);       /* Kanal A                */
     for (k = 0; k < 16; k++)            /* nach einem Reset neu verhandeln */
         if (cm[k].st != ST_DISC)        /* (nicht, wer gleich zurueckkommt) */
             wd[k] = 0;
     wr8(SCSISEQ, 0);
-    wr8(SXFRCTL0, CLRSTCNT | CLRCHN);
+    sx0(CLRSTCNT | CLRCHN);
     wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);    /* Auswahlfrist ~256 ms */
     wr8(SCSIRATE, 0);                   /* asynchron                      */
-    wr8(SCSIID, (unsigned char)host);
+    set_id((unsigned char)host);
     wr8(SIMODE0, 0);
     wr8(SIMODE1, 0);
     wr8(DFCNTRL, FIFORESET);
@@ -289,16 +322,21 @@ static unsigned long dma(struct cmd *c, unsigned long buf, unsigned long n, int 
     unsigned char st;
     unsigned long left;
     unsigned k;
-    wr8(SXFRCTL0, 0);
+    sx0(0);
     wr8(DFCNTRL, FIFORESET);
-    put24(STCNT, n);
+    if (!u2)
+        put24(STCNT, n);
     put24(HCNT, n);
     wr8(HADDR, (unsigned char)buf);
     wr8(HADDR + 1, (unsigned char)(buf >> 8));
     wr8(HADDR + 2, (unsigned char)(buf >> 16));
     wr8(HADDR + 3, (unsigned char)(buf >> 24));
     wr8(SSTAT1, PHASEMIS | 0x01);       /* PHASEMIS/REQINIT loeschen      */
-    wr8(DFCNTRL, SCSIEN | SDMAEN | HDMAEN | (out ? DIRECTION : 0));
+    if (u2) {                           /* ein einziges, letztes Stueck   */
+        wr8(SG_CACHE_PRE, LAST_SEG);
+        wr8(DFCNTRL, PRELOADEN | SCSIEN | HDMAEN | (out ? DIRECTION : 0));
+    } else
+        wr8(DFCNTRL, SCSIEN | SDMAEN | HDMAEN | (out ? DIRECTION : 0));
     for (;;) {
         st = rd8(SSTAT0);
         if (st & DMADONE)
@@ -347,12 +385,12 @@ static void serve(struct cmd *c, unsigned id)
         case P_MESGOUT:                 /* IDENTIFY [+ WDTR], dann NOP     */
             if (c->moi + 1 >= c->mon)
                 wr8(SSTAT1, CLRATNO);   /* letztes Byte: ATN weg           */
-            wr8(SXFRCTL0, SPIOEN);
+            sx0(SPIOEN);
             wr8(SCSIDATL, c->moi < c->mon ? c->mo[c->moi] : 0x08);
             c->moi++;
             break;
         case P_COMMAND:
-            wr8(SXFRCTL0, SPIOEN);
+            sx0(SPIOEN);
             wr8(SCSIDATL, c->ci < c->cdblen ? c->cdb[c->ci] : 0);
             c->ci++;
             break;
@@ -361,7 +399,7 @@ static void serve(struct cmd *c, unsigned id)
             if (c->done < c->len)
                 c->done += dma(c, c->buf + c->done, c->len - c->done, ph == P_DATAOUT);
             else {                      /* mehr als erwartet: verwerfen    */
-                wr8(SXFRCTL0, 0);
+                sx0(0);
                 wr8(SXFRCTL1, BITBUCKET | ENSTIMER | ACTNEGEN | STPWEN);
                 while ((rd8(SCSISIG) & (BSYI | PHASE_MASK)) == (BSYI | ph) && later(c))
                     ;
@@ -369,11 +407,11 @@ static void serve(struct cmd *c, unsigned id)
             }
             break;
         case P_STATUS:
-            wr8(SXFRCTL0, SPIOEN);
+            sx0(SPIOEN);
             c->stat = rd8(SCSIDATL);
             break;
         case P_MESGIN:
-            wr8(SXFRCTL0, SPIOEN);
+            sx0(SPIOEN);
             ph = rd8(SCSIDATL);
             if (c->mii) {               /* erweiterte Meldung: Rest        */
                 if (c->mii < sizeof(c->mi))
@@ -404,12 +442,12 @@ static void serve(struct cmd *c, unsigned id)
             }
             break;
         default:
-            wr8(SXFRCTL0, SPIOEN);      /* unbekannt: Byte abnehmen        */
+            sx0(SPIOEN);      /* unbekannt: Byte abnehmen        */
             rd8(SCSIDATL);
         }
         c->spins = 0;
     }
-    wr8(SXFRCTL0, 0);
+    sx0(0);
     if (c->ok && c->mon > 1 && !wd[id])
         wd[id] = 2;                     /* WDTR ohne Antwort: schmal       */
     if (c->ok) {
@@ -457,7 +495,7 @@ static void select(struct cmd *c, unsigned id)
     wr8(SSTAT1, 0xFF);
     wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);
     wr8(SCSIRATE, wd[id] == 1 ? WIDEXFER : 0);
-    wr8(SCSIID, (unsigned char)((id << 4) | host));
+    set_id((unsigned char)((id << 4) | host));
     wr8(SCSISEQ, ENSELO | ENAUTOATNO | (ndisc ? ENRSELI : 0));  /* mit ATN */
     for (;;) {
         if (rd8(SSTAT0) & SELDO)
@@ -596,27 +634,50 @@ static unsigned long capacity(unsigned id, unsigned long phys,
             ((unsigned)buf[2] << 8) | buf[3]) + 1;
 }
 
-static const struct { unsigned id; const char *name; } chips[] = {
-    { 0x7178, "AHA-2940 (AIC-7870)" }, { 0x7078, "AIC-7870" },
-    { 0x7278, "AHA-3940 (AIC-7870)" }, { 0x7478, "AHA-2944 (AIC-7870)" },
-    { 0x8178, "AHA-2940 Ultra (AIC-7880)" }, { 0x8078, "AIC-7880" },
-    { 0x8278, "AHA-3940 Ultra (AIC-7880)" },
-    { 0x8478, "AHA-2944 Ultra (AIC-7880)" }
+static const struct { unsigned ven, id; const char *name; } chips[] = {
+    { 0x9004, 0x7178, "AHA-2940 (AIC-7870)" }, { 0x9004, 0x7078, "AIC-7870" },
+    { 0x9004, 0x7278, "AHA-3940 (AIC-7870)" },
+    { 0x9004, 0x7478, "AHA-2944 (AIC-7870)" },
+    { 0x9004, 0x8178, "AHA-2940 Ultra (AIC-7880)" },
+    { 0x9004, 0x8078, "AIC-7880" },
+    { 0x9004, 0x8278, "AHA-3940 Ultra (AIC-7880)" },
+    { 0x9004, 0x8478, "AHA-2944 Ultra (AIC-7880)" },
+    { 0x9005, 0x0010, "AHA-2940U2W (AIC-7890)" },
+    { 0x9005, 0x0011, "AHA-2930U2 (AIC-7890)" },
+    { 0x9005, 0x001F, "AIC-7890" },
+    { 0x9005, 0x0050, "AHA-3950U2B (AIC-7896)" },
+    { 0x9005, 0x0051, "AHA-3950U2D (AIC-7896)" },
+    { 0x9005, 0x005F, "AIC-7896" }
 };
 
 static unsigned ploc;                   /* gefundene Karte (PCI-Ort)       */
 
-/* Karte ueber den PCI-Dienst des Kernels suchen */
+/* Karte ueber den PCI-Dienst des Kernels suchen: die erste, deren Ports
+   noch keinem Treiber gehoeren (zweite Zeile = zweite Karte bzw. zweiter
+   Kanal). 0 = gefunden, 1 = keine, 2 = alle vergeben */
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static int find_card(void)
 {
-    unsigned k;
+    unsigned k, i;
+    unsigned long v;
+    int rc = 1;
     for (k = 0; k < sizeof(chips) / sizeof(chips[0]); k++)
-        if ((ploc = pci_find(0x9004, chips[k].id, 0)) != 0xFFFF) {
+        for (i = 0; i < 4; i++) {
+            if ((ploc = pci_find(chips[k].ven, chips[k].id, i)) == 0xFFFF)
+                break;
+            v = pci_rd(ploc, 0x10);     /* BAR 0: I/O                      */
+            if (!(v & 1) || ((unsigned)v & 0xFFFC) == 0)
+                continue;
+            io = (unsigned)v & 0xFFFC;
+            if (claim(RES_IO, io, 0x100)) {
+                rc = 2;
+                continue;
+            }
             chip = chips[k].name;
+            u2 = chips[k].ven == 0x9005;
             return 0;
         }
-    return -1;
+    return rc;
 }
 #pragma code_seg("_TEXT", "CODE")
 
@@ -643,29 +704,20 @@ static void init(void)
         }
     }
     wide = has_opt(r->args, "/NOWIDE") ? 0 : 1;     /* chip_reset prueft */
-    if (find_card()) {
-        dputs("  AIC7XXX.SYS: kein Adaptec AIC-7870/7880 gefunden\n");
+    if ((k = find_card()) != 0) {
+        dputs(k == 1 ? "  AIC7XXX.SYS: kein Adaptec AIC-7870/7880/789x gefunden\n"
+                     : "  AIC7XXX.SYS: Ports geh\x94ren schon einem anderen Treiber\n");
         return;
     }
     bus = ploc >> 8;
     dev = (ploc >> 3) & 31;
-    v = pci_rd(ploc, 0x10);             /* BAR 0: I/O                      */
-    if (!(v & 1)) {
-        dputs("  AIC7XXX.SYS: BAR 0 ist kein I/O-Bereich\n");
-        return;
-    }
-    io = (unsigned)v & 0xFFFC;
     irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
-    if (claim(RES_IO, io, 0x100)) {
-        dputs("  AIC7XXX.SYS: Ports geh\x94ren schon einem anderen Treiber\n");
-        return;
-    }
     v = pci_rd(ploc, 0x04);
     pci_wr(ploc, 0x04, (unsigned)v | 0x0005, 2);        /* I/O + Busmaster */
     chip_reset();
     if (host > (wide ? 15u : 7u))
         host = 7;
-    wr8(SCSIID, (unsigned char)host);
+    set_id((unsigned char)host);
 
     p = scat(line, "  Adaptec ");
     p = scat(p, chip);
@@ -675,7 +727,7 @@ static void init(void)
     p = hex(p, dev, 2);
     p = scat(p, ", ");
     p = hex(p, io, 4);
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, aic_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, aic_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     p = scat(p, "h, IRQ ");
     p = udec(p, irq);
