@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 5.6.2 zur Prüfung (Zweig `5.6`, Testfassung `test-5.6.2`; freigegeben ist `v5.6.1`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
+# alt-dos – AT-DOS 5.6.2 (Zweig `5.6`, Release `v5.6.2`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu

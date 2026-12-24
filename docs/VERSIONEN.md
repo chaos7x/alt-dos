@@ -4,12 +4,12 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
-AT-DOS 5.6.2 zur Prüfung (Entscheidung des Nutzers, 24.12.2026: „Ja, 5.6.2
-vorbereiten“): Zweig `5.6` = 5.6.1 plus zwei Korrekturen von `5.x`:
+AT-DOS 5.6.2 freigegeben (Entscheidung des Nutzers, 24.12.2026: „Jetzt
+freigeben“): Zweig `5.6` = 5.6.1 plus zwei Korrekturen von `5.x`:
 cc41f8c0 (`PROC_KILL` galt im Kernel als Abfrage; `KILL`, TASKMAN und der
 Task-Manager meldeten Erfolg, das Programm lief weiter) und 52b39f54
 (Auswahllisten in Excel und Menüs gehen per Maus wieder zu). Ein Push
-dorthin baut per CI nur noch die Testfassung `test-5.6.2` (Vorabversion);
+dorthin baut per CI das Release `v5.6.2` (`--latest=false`);
 `v5.6` und `v5.6.1` bleiben stehen. Text: `docs/releases/5.6.2.md`.
 Dazu zwei Funde beim Prüfen: endet ein Programm der Oberfläche hart
 (Task-Manager, `KILL`, Absturz), wird jetzt das nächste Fenster aktiv

@@ -65,21 +65,21 @@ jobs:
             --title "AT-DOS 5.x nach 5.5 (in Arbeit), Build $BNO" \
             --notes "Weiterarbeit nach 5.5 (Zweig 5.x). Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. Das fertige 5.5 steht im Release v5.5 (Zweig 5.5), 5.4 in v5.4, 5.3.2 in v5.3.2, 5.3.1 in v5.3.1, 5.3 in v5.3, 5.2 in v5.2, 5.1 in v5.1, 5.0 in v5.0."
 
-      - name: Testfassung "test-5.6.2" veroeffentlichen (Zweig 5.6)
-        # v5.6 und v5.6.1 bleiben, wie sie freigegeben sind. Mit der
-        # Freigabe von 5.6.2 wird daraus v5.6.2 (--latest=false, loescht
-        # test-5.6.2). Text in docs/releases/5.6.2.md
+      - name: Release "v5.6.2" veroeffentlichen (Zweig 5.6)
+        # v5.6 und v5.6.1 bleiben, wie sie freigegeben sind.
+        # Text in docs/releases/5.6.2.md
         if: github.ref == 'refs/heads/5.6' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd build && zip -q atdos-hd.zip atdos-hd.img)
           BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
-          gh release delete test-5.6.2 --yes --cleanup-tag 2>/dev/null || true
-          gh release create test-5.6.2 build/dos5*.img build/atdos-hd.zip build/atdos-cd.iso \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "AT-DOS 5.6.2 zur Pruefung, Build $BNO" \
+          gh release delete v5.6.2 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v5.6.2 build/dos5*.img build/atdos-hd.zip build/atdos-cd.iso \
+            --target "$GITHUB_SHA" --latest=false \
+            --title "AT-DOS 5.6.2, Build $BNO" \
             --notes-file docs/releases/5.6.2.md
+          gh release delete test-5.6.2 --yes --cleanup-tag 2>/dev/null || true
 
       - name: Release "v5.2" veroeffentlichen (Zweig 5.2)
         if: github.ref == 'refs/heads/5.2' && github.event_name != 'pull_request'

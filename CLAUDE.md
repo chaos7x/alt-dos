@@ -27,20 +27,19 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.6.1 fertig (Zweig `5.6`, Release `v5.6.1`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
+## Aktueller Stand: AT-DOS 5.6.2 fertig (Zweig `5.6`, Release `v5.6.2`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
 `docs/releases/5.6.md`.
-**5.6.1 ist freigegeben** (Entscheidung des Nutzers, 24.12.2026): Release
-`v5.6.1` (nicht „latest“, neueste ist die 6.6-Linie), bleibt unverändert
-stehen, Text in `docs/releases/5.6.1.md`.
-**5.6.2 in Prüfung** (Entscheidung des Nutzers, 24.12.2026): ein Push auf
-`5.6` baut seitdem nur `test-5.6.2` (Vorabversion); Freigabe als `v5.6.2`
-nur auf Wort des Nutzers (`docs/VERSIONEN.md`, `docs/releases/5.6.2.md`).
+**5.6.1 und 5.6.2 sind freigegeben** (Entscheidungen des Nutzers,
+24.12.2026): ein Push auf `5.6` baut per CI das Release `v5.6.2`
+(`--latest=false`, neueste ist die 6.6-Linie), `v5.6` und `v5.6.1` bleiben
+stehen; weitere Korrekturen daher erst sammeln, dann als 5.6.3 mit
+Testfassung (`docs/VERSIONEN.md`, `docs/releases/`).
 **`5.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
 dorthin nur Fehlerbehebungen, einzeln per `cherry-pick -x` von `5.x`
-(bei Bedarf 5.6.2) – nicht per Nachziehen auf den Stand von `5.x`. Alles
+(bei Bedarf 5.6.3) – nicht per Nachziehen auf den Stand von `5.x`. Alles
 Neue nur auf `5.x`, es zählt zur 5.7.
 
 Erledigt (15.12.2026, vom Nutzer gemeldet 03.12.2026, Build 240.184):
