@@ -6,3 +6,7 @@ msgstr "VNETBIOS.SYS: kernel registration failed\n"
 
 msgid "NetBIOS der DOS-Boxen"
 msgstr "NetBIOS for DOS boxes"
+
+
+msgid "  NetBIOS (INT 5Ch) in den DOS-Boxen\n"
+msgstr "  NetBIOS (INT 5Ch) in DOS boxes\n"

@@ -2860,6 +2860,10 @@ Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
 Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
 Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
 FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
+Startet der Rechner zuerst von der Platte (Award-BIOS des P3B-F in
+Vorgabe), meldet der MBR dann „Kein Betriebssystem“; SETUP weist vor FDISK
+darauf hin, das CD-Laufwerk im BIOS nach vorn zu stellen (INT 18h aus dem
+MBR half dort nicht: „PRESS A KEY TO REBOOT“, 24.12.2026).
 Am Ende zählt SETUP von CD 5 Sekunden herunter und startet dann von
 selbst neu (EINGABE sofort, F3 Eingabeaufforderung; seit 24.12.2026, vom
 Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf

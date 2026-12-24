@@ -273,7 +273,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nächsten Neustart (J/N)?“ und der Start blieb stehen. CMD /P holt sie
   mit der Auslagerungsdatei danach nach (`run_late`); CHKDSK /AUTO fragt
   nie (24.12.2026, QEMU: Zeitplanauftrag, mit und ohne Netz, hart
-  ausgeschaltet).
+  ausgeschaltet; 86Box P3B-F mit RTL8139).
 
 - F8 beim Start (Wunsch des Nutzers, 20.11.2026, „überall“, auch für
   AUTOEXEC.CMD; Anlass: eine in EDIT gespeicherte CONFIG.SYS von 6.2 –

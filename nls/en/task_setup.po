@@ -178,6 +178,12 @@ msgstr "ENTER=Start FDISK  F3=Quit Setup"
 msgid "Auf der Festplatte ist noch kein Laufwerk für AT-DOS eingerichtet."
 msgstr "There is no drive for AT-DOS on the hard disk yet."
 
+msgid "Startet dann nicht die CD (\"Kein Betriebssystem\"), stellen Sie im"
+msgstr "If the CD does not start (\"Kein Betriebssystem\"), move the CD"
+
+msgid "BIOS-Setup das CD-Laufwerk in der Startreihenfolge nach vorn."
+msgstr "drive to the top of the boot order in the BIOS setup."
+
 msgid "Setup startet jetzt FDISK. Legen Sie dort eine primäre DOS-Partition"
 msgstr "Setup now starts FDISK. Create a primary DOS partition there"
 
@@ -463,3 +469,42 @@ msgstr "The disk has a GUID partition table (GPT). Use CFDISK"
 
 msgid "CFDISK eine Partition an (Art: Daten) und schreiben die Tabelle."
 msgstr "to create a partition (type: Data) and write the table."
+
+msgid "Enter=US  F3=Exit"
+msgstr "Enter=US  F3=Exit"
+
+msgid "Keyboard layout"
+msgstr "Keyboard layout"
+
+msgid "U   United States"
+msgstr "U   United States"
+
+msgid "B   British"
+msgstr "B   British"
+
+msgid "G   German"
+msgstr "G   German"
+
+msgid "F   French"
+msgstr "F   French"
+
+msgid "I   Italian"
+msgstr "I   Italian"
+
+msgid "S   Spanish"
+msgstr "S   Spanish"
+
+msgid "D   Danish"
+msgstr "D   Danish"
+
+msgid "N   Norwegian"
+msgstr "N   Norwegian"
+
+msgid "W   Swedish"
+msgstr "W   Swedish"
+
+msgid "P   Polish"
+msgstr "P   Polish"
+
+msgid "Please press a letter (Enter: United States)."
+msgstr "Please press a letter (Enter: United States)."

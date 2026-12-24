@@ -734,6 +734,10 @@ static void find_target(void)
             at(8, 4, "an (Men\x81punkt 1). Danach startet der Computer neu; lassen Sie die");
             at(9, 4, on_cd ? "Setup-CD im Laufwerk, Setup macht dann weiter." :
                              "Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
+            if (on_cd) {                /* z. B. ASUS P3B-F: Platte zuerst */
+                at(11, 4, "Startet dann nicht die CD (\"Kein Betriebssystem\"), stellen Sie im");
+                at(12, 4, "BIOS-Setup das CD-Laufwerk in der Startreihenfolge nach vorn.");
+            }
             wait_enter();
             run("FDISK.EXE", "");
             continue;
@@ -1362,6 +1366,45 @@ static int emit_all(unsigned h, unsigned tn)
     return r;
 }
 
+/* Tastatur zur englischen Fassung (Entscheidung des Nutzers, 24.12.2026):
+   der Kernel startet mit der deutschen Belegung, dort sind Y und Z
+   vertauscht. KEYB stellt gleich um, write_auto traegt die aktive
+   Belegung in die AUTOEXEC.CMD ein. Texte englisch, denn Setup laeuft
+   hier noch mit den deutschen */
+static void ask_kbd(void)
+{
+    static const char tab[] = "UUSBGBGGRFFRIITSSPDDKNNOWSVPPL";
+    static char id[4];
+    unsigned k, i;
+    screen("Enter=US  F3=Exit");
+    at(5, 4, "Keyboard layout");
+    at(7, 6, "U   United States");
+    at(8, 6, "B   British");
+    at(9, 6, "G   German");
+    at(10, 6, "F   French");
+    at(11, 6, "I   Italian");
+    at(12, 6, "S   Spanish");
+    at(13, 6, "D   Danish");
+    at(14, 6, "N   Norwegian");
+    at(15, 6, "W   Swedish");
+    at(16, 6, "P   Polish");
+    at(18, 4, "Please press a letter (Enter: United States).");
+    for (;;) {
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == 13)
+            k = 'U';
+        for (i = 0; tab[i] && (unsigned char)tab[i] != k; i += 3)
+            ;
+        if (tab[i])
+            break;
+    }
+    id[0] = tab[i + 1];
+    id[1] = tab[i + 2];
+    run("KEYB.EXE", id);
+}
+
 /* Sprache waehlen, solange LANG= nicht gesetzt ist. Die Texte setzt der
    Kernel beim Laden ein (docs/MEHRSPRACHIG.md): fuer Englisch startet
    Setup sich mit gleichen Argumenten neu. LANG gilt auch fuer den
@@ -1388,6 +1431,7 @@ static void ask_lang(const char *a)
     DosSetEnvCaller(e);
     scopy(lang, e + 5, sizeof(lang));
     if (k == 'E') {
+        ask_kbd();
         mk(c, src, "DOS\\SETUP.EXE ");
         scat(c, a, sizeof(c));
         VioSetMode(0);
@@ -1565,12 +1609,15 @@ static int write_config(int again)
 }
 
 /* AUTOEXEC.CMD der Diskette nach X:\ (bei Aktualisierung AUTOEXEC.NEW),
-   ohne die Zeile "SETUP /START". 0 = ok */
+   ohne die Zeile "SETUP /START"; vor PROMPT kommt KEYB, wenn gerade eine
+   andere als die deutsche Belegung gilt. 0 = ok */
 static int write_auto(void)
 {
+    static char kb[8];
     unsigned hi, ho, n, i, s0;
     int r = 0;
     char *p;
+    KbdGetLayout(kb);
     mk(to, dst, "AUTOEXEC.CMD");
     if (update && exists(to))
         mk(to, dst, "AUTOEXEC.NEW");
@@ -1589,6 +1636,11 @@ static int write_auto(void)
         i = line_end((char *)buf, s0, n);
         for (p = (char *)buf + s0; *p == ' '; p++)
             ;
+        if (pre(p, "PROMPT") && kb[0] && !same(kb, "GR")) {
+            r |= wr(ho, "KEYB ", 5);
+            r |= wr(ho, kb, slen(kb));
+            r |= wr(ho, "\r\n", 2);
+        }
         if (!pre(p, "SETUP /START"))    /* Aufruf der Setup-Diskette weg */
             r |= wr(ho, (char *)buf + s0, i - s0);
     }

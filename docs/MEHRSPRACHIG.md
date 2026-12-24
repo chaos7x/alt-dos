@@ -7,7 +7,11 @@ Englisch ist die erste weitere Sprache.
 
 ## Für den Benutzer
 
-SETUP fragt am Anfang nach der Sprache (D oder E) und trägt sie ein.
+SETUP fragt am Anfang nach der Sprache (D oder E) und trägt sie ein; bei
+Englisch danach nach der Tastatur (Vorgabe US, Entscheidung des Nutzers,
+24.12.2026 – auf einer US-Tastatur lieferte die Y-Taste sonst Z und Y/N
+wurde nicht angenommen). Die Belegung gilt sofort und steht als `KEYB US`
+in der neuen AUTOEXEC.CMD.
 Später lässt sie sich in der Systemsteuerung unter „System“ ändern;
 beides schreibt `SET LANG=` in die CONFIG.SYS.
 
@@ -196,8 +200,9 @@ greifen dort nicht. Stattdessen:
   einer deutschen Installation auf Englisch werden nur die Treiberteile
   englisch, der Rest der eigenen Datei bleibt; CONFIG.NEW ist ganz
   englisch. Die Festplattenabbilder behalten die deutsche CONFIG.SYS.
-- `COUNTRY=049` und die deutsche Tastatur gelten auch für eine englische
-  Installation; Land und Tastatur stellt man wie bisher selbst ein.
+- `COUNTRY=049` gilt auch für eine englische Installation; das Land stellt
+  man wie bisher selbst ein. Die Tastatur fragt SETUP ab (oben; geprüft in
+  86Box, P3B-F: Setup-CD englisch mit US-Tastatur auf leere Platte).
 - Geprüft in QEMU: Installation von den sechs Disketten deutsch und
   englisch samt Start von der Platte, CHKDSK und Vergleich aller Dateien,
   Aktualisieren englisch über englisch und englisch über deutsch,
