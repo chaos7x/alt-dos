@@ -1405,6 +1405,10 @@ laufende Programm (`dde_doc`, `dde_exec`), Freigabe offener Dateien
 (`f_reopen`, `sh_open` in stg.c), Besitzer eines Dialogs wird wieder
 aktiv (`activate_next`); Prüfprogramm `gui/demo/r_shr.c`, Beschreibung
 auf `main` in `docs/GUI-WIN16.md` „Freigabe“.
+(186) erledigt 24.12.2026 (5.7 und 5.6.1): Registry auch ohne SHUTDOWN
+gespeichert (`save_idle` in task_regsrv.c, Frist bei `NPIPE_CONNECT`);
+`main` hat dafür den Thread, die Frist und das schnellere Schreiben fehlen
+dort noch.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
