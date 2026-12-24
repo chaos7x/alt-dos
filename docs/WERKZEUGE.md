@@ -858,12 +858,65 @@ sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
 - **Prüfung** (QEMU, nur Plattenabbilder; reine Logik): leere Platte mit
   FAT32, HPFS und ext2, sofort formatiert und beschrieben (`fsck.fat`,
   `hpfsck`, `e2fsck` sauber); Linux-Aufteilung ergänzt und gelöscht
-  (`sfdisk -d`); GPT und 28 logische Laufwerke nur ansehen; benutztes
+  (`sfdisk -d`); 28 logische Laufwerke nur ansehen; benutztes
   Laufwerk gelöscht -> Neustart; JOIN; Start von Diskette, logisches
   Laufwerk aktiv, `FORMAT /S`, Start davon; 50 Zeilen, Maus, `LANG=EN`.
   FDISK alt gegen neu mit gleichen Tasten: Bilder und Abbilder gleich,
   beim Löschen auf der Linux-Platte unterscheiden sich nur die jetzt
   erhaltenen EBRs.
+
+## GPT (6.7, 24.12.2026)
+
+Wunsch des Nutzers: mehr als vier gleichrangige Partitionen, auch als
+Startplatte („In 6.7 mit Start von GPT“). Nur auf `main`.
+
+- **Format** in `include/gpt.h` (Feldlagen, Kennungen, Kurzarten `GT_*`),
+  gemeinsam für Kernel, Programme und Startcode (`build/gptoff.inc`
+  entsteht daraus). Die Kurzarten sind Bytes wie Typen im MBR, damit
+  `ptype` und die Tabellen der Werkzeuge gleich bleiben: 07h = Daten,
+  83h = Linux, 82h = Swap, EFh = EFI-System.
+- **Kernel** `kernel/gpt.c` (KTEXT5): steht im MBR ein Eintrag EEh, liest
+  `mount_disk` die GPT; Prüfsummen von Kopf und Einträgen müssen stimmen,
+  sonst gilt die Kopie am Plattenende. Bis 128 Partitionen je Platte,
+  Buchstaben für Daten und Linux (EFI-System, Swap, Wiederherstellung und
+  MS reserviert nicht). `vol[].part` ab 128 = GPT (`IS_GPTPART`).
+  Wechselplatten nehmen wie beim MBR die erste passende Partition.
+- **Programme** `apps/gptlib.c`: lesen, schreiben, anlegen, auflösen,
+  `gpt_settype` für FORMAT und CONVERT. Geschrieben wird erst die Kopie,
+  von der nicht gelesen wurde – fällt dabei der Strom aus, bleibt immer
+  eine gültige. Fremde Kennungen, Namen und Attribute bleiben erhalten.
+- **`DosQFSInfo` setzt `FSI_GPT`**: `ptype` 07h heißt dann nur „Daten“, das
+  Dateisystem steht in `fsname`. FORMAT ohne `/FS:` nimmt auf solchen
+  Partitionen FAT, ab 512 MB FAT32.
+- **CFDISK** und **DISKMAN**: auf einer Platte ohne Partitionen wählt
+  „Typ“ bzw. „MBR/GPT wechseln“ die Tabelle. Alle Partitionen sind
+  gleichrangig (in `lg[]`), höchstens 24 je Platte (`MAXLOG`), Anfang auf
+  1 MB ausgerichtet; Platten mit mehr oder über 2 TB nur zum Ansehen.
+  FDISK zeigt bei GPT nur den Hinweis auf CFDISK, `FDISK /MBR` schreibt
+  den passenden Startcode.
+- **Vergrößerte Platte** (etwa in einer VM): die Kopie der Tabelle liegt
+  dann mitten auf der Platte. Der neue Platz erscheint gleich als frei,
+  beim nächsten Schreiben zieht die Kopie ans neue Ende. Eine Partition
+  selbst vergrößern die Werkzeuge nicht.
+- **Start auf BIOS-PCs** `boot/gptmbr.asm` (440 Byte, 286-Code): liest den
+  vorderen Kopf und startet die Partition mit dem Merkmal „Legacy BIOS
+  Bootable“ („Aktiv“ in den Werkzeugen), per INT 13h/42h auch jenseits
+  von Zylinder 1023, sonst per CHS. Die Bootsektoren der Dateisysteme sind
+  dieselben wie beim MBR. Die Kopie am Ende nutzt der Startcode nicht:
+  ist der vordere Kopf kaputt, meldet er „GPT defekt“. SETUP setzt das
+  Merkmal und den Startcode, wenn sie fehlen, und ruft für GPT-Platten
+  CFDISK statt FDISK. UEFI-Start gehört zu 7.0.
+- **Grenze 2 TB** je Platte: Sektornummern haben in 6.x 32 Bit.
+- **Prüfung** (QEMU): Platte von `sgdisk` mit acht Partitionen (FAT16,
+  FAT32, HPFS, ext2, EFI, Swap); FORMAT mit allen Dateisystemen, CONVERT
+  FAT -> ext2 und HPFS; CFDISK und DISKMAN anlegen, löschen, aktiv, MBR ->
+  GPT, danach je `sgdisk -v`, `hpfsck`, `e2fsck` ohne Fehler; vorderer Kopf
+  gelöscht, beide gelöscht, Platte von 2 auf 3 GB vergrößert, 2000 GB,
+  3 TB (nur ansehen), USB-Stick; Start von FAT16, FAT32, HPFS und ext2;
+  SETUP von CD auf GPT; MBR-Platte wie bisher. 86Box: 386DX/40 mit 4 MB
+  und AHA-154xC (Start von FAT32, HPFS, ext2; CFDISK, FORMAT, DISKMAN),
+  P3B-F (Start von einer Partition hinter 8,4 GB; das Award-BIOS startet
+  mit Schutz-MBR ohne aktiven Eintrag).
 
 ## DISKMAN (6.7, 24.12.2026)
 
@@ -896,7 +949,7 @@ Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
 - **Grenzen:** Ordner ohne Leerzeichen und Kommas; nach dem Neustart
   höchstens drei Partitionen als Ordner oder ohne Laufwerk; HPFS und ext
   brauchen ihre `IFS=`-Zeile; Verschieben und Vergrößern gibt es nicht;
-  Disketten, USB-Sticks und GPT-Platten bleiben unberührt.
+  Disketten und USB-Sticks bleiben unberührt. GPT-Platten: siehe unten.
 - **Prüfung** (QEMU): FAT, FAT32, HPFS und ext3 in einem Zug angelegt,
   formatiert und als Buchstabe, Ordner und ohne Laufwerk eingehängt, auch
   nach dem Neustart; zwei Buchstaben getauscht; vorhandene Partition von

@@ -22,6 +22,7 @@
  */
 #include <i86.h>
 #include "fapi.h"
+#include "gptlib.h"
 
 #define EOC      0x0FFFFFFFUL
 #define BAD      0x0FFFFFF7UL

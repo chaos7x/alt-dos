@@ -436,3 +436,30 @@ msgstr "Remove the diskette from the drive and press ENTER"
 
 msgid "EINGABETASTE, um den Computer von der Festplatte neu zu starten."
 msgstr "to restart the computer from the hard disk."
+
+msgid "EINGABE=CFDISK starten  F5=Ohne diese Platte weiter  F3=Setup beenden"
+msgstr "ENTER=Start CFDISK  F5=Continue without this disk  F3=Exit Setup"
+
+msgid "EINGABE=FDISK starten  F6=CFDISK  F5=Ohne diese Platte weiter  F3=Setup beenden"
+msgstr "ENTER=Start FDISK  F6=CFDISK  F5=Continue without this disk  F3=Exit Setup"
+
+msgid " MB, GPT) hat noch kein Laufwerk."
+msgstr " MB, GPT) has no drive yet."
+
+msgid "Soll AT-DOS darauf eingerichtet werden, legen Sie mit CFDISK eine"
+msgstr "To install AT-DOS on it, use CFDISK to create a"
+
+msgid "Partition an (Art: Daten) und schreiben die Tabelle."
+msgstr "partition (type: Data) and write the table."
+
+msgid "Mehr als vier Partitionen oder GPT: F6 startet CFDISK."
+msgstr "More than four partitions or GPT: F6 runs CFDISK."
+
+msgid "EINGABE=CFDISK starten  F3=Setup beenden"
+msgstr "ENTER=Start CFDISK  F3=Exit Setup"
+
+msgid "Die Platte hat eine GUID-Partitionstabelle (GPT). Legen Sie mit"
+msgstr "The disk has a GUID partition table (GPT). Use CFDISK"
+
+msgid "CFDISK eine Partition an (Art: Daten) und schreiben die Tabelle."
+msgstr "to create a partition (type: Data) and write the table."

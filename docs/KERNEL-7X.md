@@ -251,7 +251,9 @@ Buchstaben sind Verknüpfungen im Objekt-Namensraum (Abschnitt
 Einzelheiten (Vorschlag, beim Entwurf zu prüfen):
 
 - **Zuordnung an der Partition, nicht an der Reihenfolge**: GPT-Kennung
-  der Partition, bei MBR Plattensignatur und Startsektor; Seriennummer
+  der Partition (GPT liest 6.7 schon: `include/gpt.h`, `kernel/gpt.c`,
+  `apps/gptlib.c`, auch für den UEFI-Start brauchbar; dort fehlen nur
+  64-Bit-Sektornummern), bei MBR Plattensignatur und Startsektor; Seriennummer
   des Dateisystems nur ersatzweise, weil FORMAT sie ändert. Der
   Buchstabe bleibt so gleich, wenn eine Platte dazukommt oder umgesteckt
   wird. In 6.x richtet er sich dagegen nach der Plattenreihenfolge

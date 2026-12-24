@@ -184,6 +184,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Datei, zusammenhängend ab Cluster 2, auf 64 KB aufgefüllt) nach 1000:0000;
   `hdboot.asm`: FAT16-Partition, sucht `ATDOS.SYS` und folgt der FAT-Kette
   (CHS per INT 13h/08h-Geometrie); `mbr.asm`: MBR nur für `atdos-hd.img`;
+  `gptmbr.asm` (24.12.2026): Startcode für GPT-Platten, genau 440 Byte
+  (`docs/WERKZEUGE.md` „GPT“);
   `cdboot.asm` (21.12.2026): Setup-CD wie NT/2000, El Torito ohne
   Emulation, Micro-FSD für ISO 9660 (B200h wie HPFS), Ersatz-BPB „CD“ bei
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
@@ -291,7 +293,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Partitionstabellen nur über `partlib.c` (FDISK und CFDISK, 23.12.2026,
   `docs/WERKZEUGE.md` „CFDISK“); Aufteilung im Speicher über
   `partplan.c` (CFDISK und der Festplatten-Manager DISKMAN, 24.12.2026,
-  ebenda „DISKMAN“).
+  ebenda „DISKMAN“). GPT nur über `gptlib.c` bzw. `kernel/gpt.c`, Format
+  in `include/gpt.h`; bei `FSI_GPT` nennt `ptype` nur die Art.
 - `tools/` – `stub.asm` (DOS-Stub), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
   `mkfx.c` (dasselbe in C fürs SDK, build.sh vergleicht beide – Änderungen
   am Format in beiden),

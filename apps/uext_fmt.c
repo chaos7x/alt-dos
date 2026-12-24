@@ -588,7 +588,9 @@ static int do_format(int quick)
     }
     wr16(sb + 90, 0);
     DosClose(hd);                               /* Kernel haengt neu ein */
-    if (ffi.ptype && ffi.ptype != 0x83 && ex_ptype(ffi.hidden))
+    if (ffi.ptype && ffi.ptype != 0x83 &&
+        (ffi.flags & FSI_GPT ? gpt_settype(ffi.disk, ffi.hidden, ffi.hidden, GT_LINUX, isec)
+                             : ex_ptype(ffi.hidden)))
         puts("Hinweis: Partitionstyp konnte nicht auf 83h gesetzt werden.\n");
     puts("Formatieren beendet (");
     puts(f_ext3 ? "ext3, " : "ext2, ");

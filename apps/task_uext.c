@@ -41,6 +41,7 @@
  */
 #include <i86.h>
 #include "fapi.h"
+#include "gptlib.h"
 
 #define NSEG     64                     /* Bloecke: 32 Mio.              */
 #define NISEG    32                     /* Inodes: Bits 16 Mio.          */

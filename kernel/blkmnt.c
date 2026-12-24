@@ -11,6 +11,7 @@
 #include "mem.h"
 #include "task.h"
 #include "../include/fapi_abi.h"
+#include "gpt.h"
 #include "k2.h"
 
 extern signed char subst_drv[NDRIVE], join_drv[NVOL];   /* kernel.c      */
@@ -109,12 +110,14 @@ void __far mount_one(int dev, unsigned long start, unsigned long size,
 /* Partitionen einer Platte: erst die primaeren (FAT), dann die logischen
    Laufwerke in einer erweiterten Partition (05h/0Fh, Kette von EBRs: im
    EBR Eintrag 1 = logisches Laufwerk relativ zum EBR, Eintrag 2 = naechster
-   EBR relativ zum Anfang der erweiterten Partition - wie bei MS-DOS) */
+   EBR relativ zum Anfang der erweiterten Partition - wie bei MS-DOS).
+   Hat die Platte eine GPT, zaehlen nur deren Eintraege (gpt.c). */
 void __far mount_disk(int dev)
 {
     unsigned char __far *b;
     unsigned char t[4], lt, nt;
     unsigned long st[4], sz[4], ebr, ls, lz, ns;
+    struct gpt g;
     int i, n;
 
     if (blk[dev].bsize != 512)
@@ -128,6 +131,12 @@ void __far mount_disk(int dev)
             vol[next_drive].present = 1;
             vol_present(next_drive++);
         }
+        return;
+    }
+    if (gpt_open(dev, &g)) {            /* 6.7: GPT statt MBR            */
+        for (i = 0; i < g.n && next_drive < NDRIVE; i++)
+            if (gpt_entry(&g, (unsigned)i))
+                mount_ent(dev, g.start, g.size, g.type, GPT_PART + (unsigned)i);
         return;
     }
     if (blk_read(dev, 0))

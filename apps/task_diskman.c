@@ -52,6 +52,7 @@ static char tmp[260], line[300], tx[128];
 #define ID_MNT    111
 #define ID_HELP   112
 #define ID_ABOUT  113
+#define ID_TABLE  114
 #define ID_STEPS  120
 
 static HWND hmain, hbars, htab, hsteps, hbtn[6];
@@ -98,24 +99,30 @@ static short ask(HWND h, const char *t, WORD fl) { return GuiMessageBox(h, t, TI
 static void warn(HWND h, const char *t) { ask(h, t, MB_OK | MB_ICONEXCLAMATION); }
 
 /* Dateisystem einer Partition, wie es nach dem Anwenden heisst */
-static const char *fs_name(struct part *p, struct pinfo *f)
+static const char *fs_name(struct row *r)
 {
+    struct part *p = row_part(r);
+    struct pinfo *f = row_info(r);
     if (f->fmt)
         return fsn[f->fmt - 1];
     if (f->sys[0] && f->sys[0] != 'U')
         return f->sys;
-    return f->isnew ? "leer" : type_str(p->type);
+    return f->isnew ? "leer" : type_str(r->d, p->type);
 }
 
 /* Dateisystem, wie es FORMAT anlegt: passt es zum Typ? */
-static unsigned fm_of(struct part *p, struct pinfo *f)
+static unsigned fm_of(struct row *r)
 {
+    struct part *p = row_part(r);
+    struct pinfo *f = row_info(r);
     if (f->fmt)
         return f->fmt;
     if (same(f->sys, "ext3"))
         return FM_EXT3;
     if (p->type == 0x83)
         return FM_EXT2;
+    if (p->type == 0x07 && ds[r->d].gpt && !same(f->sys, "HPFS"))
+        return p->size > FAT_MAX || same(f->sys, "FAT32") ? FM_FAT32 : FM_FAT;
     if (p->type == 0x07)
         return FM_HPFS;
     return p->type == 0x0B || p->type == 0x0C ? FM_FAT32 : FM_FAT;
@@ -175,7 +182,10 @@ static void add_mount(char *d, struct row *r)
 /* "Primaer 1", "Logisch 5", "Frei" */
 static void add_kind(char *d, struct row *r)
 {
-    if (r->kind == R_PRI) {
+    if (ds[r->d].gpt && is_part(r)) {
+        add(d, "Partition ");
+        addn(d, part_no(r));
+    } else if (r->kind == R_PRI) {
         add(d, "Prim\xE4r \0");
         addn(d, r->idx + 1);
     } else if (r->kind == R_LOG) {
@@ -375,7 +385,7 @@ static DWORD fs_color(struct row *r)
     const char *s;
     if (!is_part(r))
         return r->kind == R_EXT ? RGB(0, 255, 255) : RGB(192, 192, 192);
-    s = fs_name(row_part(r), row_info(r));
+    s = fs_name(r);
     if (s[0] == 'F' && s[3] == '3')
         return RGB(0, 128, 0);
     if (s[0] == 'F')
@@ -472,9 +482,18 @@ static void draw_seg(HDC dc, struct row *r, short l, short t, short rr, short b,
     scopy(tx, size_str(r->size), sizeof(tx));
     if (is_part(r)) {
         add(tx, " ");
-        add(tx, fs_name(row_part(r), row_info(r)));
+        add(tx, fs_name(r));
     }
     text(dc, l + 5, t + 15, rr - 3, t + 31, tx, DT_LEFT);
+}
+
+static const char *disk_size(unsigned d)        /* "2048 MB, GPT"          */
+{
+    static char s[20];
+    scopy(s, size_str(ds[d].sectors), sizeof(s));
+    if (ds[d].gpt)
+        scat(s, ", GPT", sizeof(s));
+    return s;
 }
 
 static void draw_bar(HDC dc, unsigned d, short y, short w)
@@ -490,8 +509,9 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
     tx[0] = 0;
     add_disk(tx, d);
     text(dc, 9, y + 4, BARX - 6, y + 19, tx, DT_LEFT);
-    text(dc, 9, y + 18, BARX - 6, y + 33, size_str(ds[d].sectors), DT_LEFT);
-    text(dc, 9, y + 32, BARX - 6, y + 47, ds[d].dirty ? "ge\xE4ndert" : ds[d].driver, DT_LEFT);
+    text(dc, 9, y + 18, BARX - 6, y + 33, disk_size(d), DT_LEFT);
+    text(dc, 9, y + 32, BARX - 6, y + 47, ds[d].dirty ? "ge\xE4ndert" :
+         ds[d].state == DS_BAD ? "GPT defekt" : ds[d].driver, DT_LEFT);
     GuiSetTextColor(dc, RGB(0, 0, 0));
     if (bw < 40)
         return;
@@ -503,7 +523,7 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
              ds[d].state == DS_READ ? "nicht lesbar" : "voll belegt", DT_LEFT);
         return;
     }
-    for (a = 0; a < nsg; a++)           /* erweiterte: Rahmen darum       */
+    for (a = 0; a < nsg && !ds[d].gpt; a++)     /* erweiterte: Rahmen darum */
         if (rw_[sg[a].row].kind == R_LOG || rw_[sg[a].row].kind == R_LFREE) {
             for (b = a; b + 1 < nsg && (rw_[sg[b + 1].row].kind == R_LOG ||
                                         rw_[sg[b + 1].row].kind == R_LFREE); b++)
@@ -515,7 +535,7 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
             break;
         }
     for (i = 0; i < nsg; i++) {
-        short in = rw_[sg[i].row].kind == R_LOG || rw_[sg[i].row].kind == R_LFREE ? 2 : 0;
+        short in = ds[d].gpt ? 0 : rw_[sg[i].row].kind == R_LOG || rw_[sg[i].row].kind == R_LFREE ? 2 : 0;
         draw_seg(dc, &rw_[sg[i].row], x0 + sg[i].x + in, y + 3 + in,
                  x0 + sg[i].x + sg[i].w - (in ? 2 : 0), y + BARH - 3 - in, sg[i].row == cu);
     }
@@ -623,7 +643,7 @@ static void cell(short c, struct row *r)        /* -> tx                  */
         return;
     switch (c) {
     case 1:
-        add(tx, fs_name(row_part(r), f));
+        add(tx, fs_name(r));
         return;
     case 2:
         add_oem(tx, f->label);
@@ -683,7 +703,7 @@ static long tabproc(HWND h, WORD m, WORD wp, DWORD lp)
                     if (c)
                         fill(dc, x, 2, x + 1, HEADH - 2, RGB(128, 128, 128));
                 } else if (k < a + n) {
-                    short in = !c && (rw_[k].kind == R_LOG || rw_[k].kind == R_LFREE) ? 10 : 0;
+                    short in = !c && !ds[rw_[k].d].gpt && (rw_[k].kind == R_LOG || rw_[k].kind == R_LFREE) ? 10 : 0;
                     cell(c, &rw_[k]);
                     if (!c)
                         fill(dc, 4 + in, y + 4, 12 + in, y + ROWH - 4, fs_color(&rw_[k]));
@@ -757,6 +777,8 @@ static int can(WORD id)
     if (!r)
         return 0;
     ok = ds[r->d].state == DS_OK;
+    if (id == ID_TABLE)
+        return plan_can_table(r->d);
     switch (id) {
     case ID_NEW: return ok && (r->kind == R_FREE || r->kind == R_LFREE);
     case ID_DEL: return ok && (is_part(r) || r->kind == R_EXT) && !is_sys(r);
@@ -770,13 +792,13 @@ static int can(WORD id)
 }
 static void enable(void)
 {
-    static const WORD pm[] = { ID_NEW, ID_DEL, ID_ACT, ID_TYPE, ID_FMT, ID_MNT };
+    static const WORD pm[] = { ID_NEW, ID_DEL, ID_ACT, ID_TYPE, ID_FMT, ID_MNT, ID_TABLE };
     static const WORD em[] = { ID_UNDO, ID_CLEAR, ID_APPLY };
     short i;
     struct row *r = cr();
     for (i = 0; i < 6; i++)
         GuiEnableWindow(hbtn[i], can(btnid[i]));
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < 7; i++)
         GuiEnableMenuItem(mpart, pm[i], can(pm[i]) ? MF_ENABLED : MF_GRAYED);
     for (i = 0; i < 3; i++)
         GuiEnableMenuItem(medit, em[i], can(em[i]) ? MF_ENABLED : MF_GRAYED);
@@ -1003,9 +1025,11 @@ static long partproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (parts & P_NEW) {
             GuiSendDlgItemMessage(h, I_SIZE, EM_LIMITTEXT, 9, 0);
             GuiCheckDlgButton(h, I_DOFMT, 1);
-            GuiCheckDlgButton(h, dv_log ? I_LOG : I_PRI, 1);
-            GuiEnableWindow(GuiGetDlgItem(h, I_LOG), dr.kind == R_LFREE || plan_can_log(&dr));
-            GuiEnableWindow(GuiGetDlgItem(h, I_PRI), dr.kind != R_LFREE);
+            if (!ds[dr.d].gpt) {
+                GuiCheckDlgButton(h, dv_log ? I_LOG : I_PRI, 1);
+                GuiEnableWindow(GuiGetDlgItem(h, I_LOG), dr.kind == R_LFREE || plan_can_log(&dr));
+                GuiEnableWindow(GuiGetDlgItem(h, I_PRI), dr.kind != R_LFREE);
+            }
             dv_size = 0;
             show_max(h);
         }
@@ -1050,10 +1074,10 @@ static long partproc(HWND h, WORD m, WORD wp, DWORD lp)
 static short part_dialog(const char *title, BYTE what)
 {
     struct dlgb d;
-    short y = 24;
+    short y = 24, gpt = what & P_NEW && ds[dr.d].gpt ? 15 : 0;  /* GPT: Zeile "Art" entfaellt */
     parts = what;
     DlgBegin(&d, tpl, sizeof(tpl), DS_STYLE, -1, -1, 220,
-             28 + (what & P_NEW ? 46 : 0) + (what & P_FMT ? 48 : 0) + (what & P_MNT ? 38 : 0) + 18,
+             28 + (what & P_NEW ? 46 - gpt : 0) + (what & P_FMT ? 48 : 0) + (what & P_MNT ? 38 : 0) + 18,
              title);
     tx[0] = 0;
     add_disk(tx, dr.d);
@@ -1063,10 +1087,13 @@ static short part_dialog(const char *title, BYTE what)
     add(tx, size_str(dr.size));
     LBL(8, 8, 204, tx);
     if (what & P_NEW) {
-        LBL(8, y, 50, "Art:");
-        DlgItem(&d, 62, y, 50, 10, I_PRI, BS_AUTORADIOBUTTON | WS_TABSTOP | WS_GROUP, "BUTTON",
-                "&Prim\xE4r\0");
-        DlgItem(&d, 116, y, 50, 10, I_LOG, BS_AUTORADIOBUTTON, "BUTTON", "&Logisch");
+        if (!gpt) {
+            LBL(8, y, 50, "Art:");
+            DlgItem(&d, 62, y, 50, 10, I_PRI, BS_AUTORADIOBUTTON | WS_TABSTOP | WS_GROUP, "BUTTON",
+                    "&Prim\xE4r\0");
+            DlgItem(&d, 116, y, 50, 10, I_LOG, BS_AUTORADIOBUTTON, "BUTTON", "&Logisch");
+        }
+        y -= gpt;
         DlgItem(&d, 8, y + 17, 52, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "&Gr\xF6\xDF" "e:");
         DlgItem(&d, 62, y + 15, 46, 12, I_SIZE, ES_LEFT | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
                 "EDIT", "");
@@ -1099,16 +1126,25 @@ static short part_dialog(const char *title, BYTE what)
 
 /* Partitionstyp */
 static short dv_type;
+static const struct ptype *tlist(short *n)      /* Auswahl fuer die Platte */
+{
+    *n = ds[dr.d].gpt ? NGPICK : NPICK;
+    return ds[dr.d].gpt ? gtypes : types;
+}
 static long typeproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    short i;
+    short i, n;
+    const struct ptype *tl = tlist(&n);
     switch (m) {
     case WM_INITDIALOG:
         center(h);
-        for (i = 0; i < NPICK; i++) {
-            scopy(line, hex2(types[i].t), sizeof(line));
-            add(line, "  ");
-            add(line, types[i].n);
+        for (i = 0; i < n; i++) {
+            line[0] = 0;
+            if (tl == types) {
+                scopy(line, hex2(tl[i].t), sizeof(line));
+                add(line, "  ");
+            }
+            add(line, tl[i].n);
             GuiSendMessageStr(GuiGetDlgItem(h, 20), LB_ADDSTRING, 0, line);
         }
         GuiSendDlgItemMessage(h, 20, LB_SETCURSEL, dv_type < 0 ? 0 : dv_type, 0);
@@ -1184,7 +1220,7 @@ static void do_new(void)
     int e = plan_can_new(r);
     if (e) {
         warn(hmain, e == PN_FULL ? "Die Platte hat schon vier prim\xE4re Partitionen. Eine erweiterte Partition nimmt weitere logische Laufwerke auf."
-                                 : "Mehr als 24 logische Laufwerke kennt AT-DOS nicht.");
+                                 : "Mehr als 24 logische Laufwerke oder GPT-Partitionen gehen nicht.");
         return;
     }
     if (!lock_ok(r->d))
@@ -1226,7 +1262,7 @@ static void do_del(void)
     part_text("L\xF6schen: ");
     if (is_part(&dr)) {
         add(line, " (");
-        add(line, fs_name(row_part(&dr), row_info(&dr)));
+        add(line, fs_name(&dr));
         add(line, ", ");
         add(line, size_str(dr.size));
         add(line, ")");
@@ -1244,7 +1280,7 @@ static void do_act(void)
         return;
     dr = *r;
     if (on && !plan_own_code(r)) {
-        if (ask(hmain, "Von einem logischen Laufwerk startet der Rechner nur mit dem Startcode von AT-DOS. Soll er den vorhandenen Startcode (MBR) ersetzen?",
+        if (ask(hmain, "Von einem logischen Laufwerk oder einer GPT-Platte startet der Rechner nur mit dem Startcode von AT-DOS. Soll er den vorhandenen Startcode (MBR) ersetzen?",
                 MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
         ds[r->d].code = 1;
@@ -1259,10 +1295,12 @@ static void do_type(void)
     struct row *r = cr();
     struct dlgb d;
     unsigned char t = row_part(r)->type;
+    const struct ptype *tl;
     if (!lock_ok(r->d))
         return;
     dr = *r;
-    for (dv_type = NPICK - 1; dv_type >= 0 && types[dv_type].t != t; dv_type--)
+    tl = tlist(&dv_type);
+    for (dv_type--; dv_type >= 0 && tl[dv_type].t != t; dv_type--)
         ;
     DlgBegin(&d, tpl, sizeof(tpl), DS_STYLE, -1, -1, 170, 134, "Partitionstyp");
     LBL(8, 6, 154, "Der Typ sagt nur, was in der Partition");
@@ -1271,11 +1309,30 @@ static void do_type(void)
     okcancel(&d, 114, 170);
     if (!GuiDialogBox(tpl, d.n, hmain, typeproc, 0) || !step_open(dr.d))
         return;
-    if (!plan_type(&dr, types[dv_type].t))
+    if (!plan_type(&dr, tl[dv_type].t))
         return;
     part_text("Typ \xE4ndern: ");
     add(line, ", ");
-    add(line, types[dv_type].n);
+    add(line, tl[dv_type].n);
+    step_done(line);
+}
+
+/* leere Platte: MBR oder GPT (auch, wenn eine GPT ganz beschaedigt ist) */
+static void do_table(void)
+{
+    unsigned d = cr()->d;
+    int to = ds[d].state == DS_BAD || !ds[d].gpt;
+    if (!lock_ok(d))
+        return;
+    if (ask(hmain, to ? "Eine neue GPT-Tabelle anlegen? Sie nimmt bis zu 24 gleichrangige Partitionen auf. MS-DOS und Windows bis ME lesen sie nicht."
+                      : "Wieder eine MBR-Tabelle anlegen? Sie nimmt vier prim\xE4re Partitionen auf, eine davon als erweiterte.",
+            MB_YESNO | MB_ICONQUESTION) != IDYES || !step_open(d))
+        return;
+    plan_table(d, to);
+    fix_cur();
+    scopy(line, "Tabelle: ", sizeof(line));
+    add_disk(line, d);
+    add(line, to ? " bekommt eine GPT" : " bekommt einen MBR");
     step_done(line);
 }
 
@@ -1288,7 +1345,7 @@ static void do_fmt(void)
     unsigned char t;
     dr = *r;
     clear_dv();
-    dv_fm = (BYTE)fm_of(p, f);
+    dv_fm = (BYTE)fm_of(&dr);
     dv_quick = f->fmt ? f->quick : 1;
     scopy(dv_lbl, f->label, sizeof(dv_lbl));
     if (!part_dialog("Formatieren", P_FMT))
@@ -1304,7 +1361,7 @@ static void do_fmt(void)
     fs = dv_fm > FM_EXT2 ? FS_EXT2 : dv_fm - 1;
     t = fat_type(fs, dr.size, dr.start + dr.size);
     /* anderes Dateisystem, anderer Typ in der Tabelle */
-    if (dv_fm != fm_of(p, f) && t != p->type) {
+    if (dv_fm != fm_of(&dr) && t != p->type) {
         if (ds[dr.d].state != DS_OK) {
             warn(hmain, "Die Tabelle dieser Festplatte l\xE4\xDFt sich nicht \xE4ndern, deshalb geht nur das bisherige Dateisystem.");
             return;
@@ -1959,7 +2016,7 @@ static int may_drop(void)               /* Vorgemerktes verwerfen?        */
 }
 static void command(WORD id)
 {
-    if (id >= ID_UNDO && id <= ID_MNT && !can(id)) {
+    if (((id >= ID_UNDO && id <= ID_MNT) || id == ID_TABLE) && !can(id)) {
         GuiMessageBeep(0);
         return;
     }
@@ -1984,6 +2041,7 @@ static void command(WORD id)
     case ID_DEL: do_del(); break;
     case ID_ACT: do_act(); break;
     case ID_TYPE: do_type(); break;
+    case ID_TABLE: do_table(); break;
     case ID_FMT: do_fmt(); break;
     case ID_MNT: do_mnt(); break;
     case ID_HELP:
@@ -2135,6 +2193,8 @@ static void menus(void)
     GuiAppendMenu(mpart, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mpart, MF_STRING, ID_ACT, "&Aktiv (startet)");
     GuiAppendMenu(mpart, MF_STRING, ID_TYPE, "&Typ \xE4ndern...");
+    GuiAppendMenu(mpart, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(mpart, MF_STRING, ID_TABLE, "&MBR/GPT wechseln...");
     GuiAppendMenu(hmenu, MF_POPUP, mpart, "&Partition");
     m = GuiCreatePopupMenu();
     GuiAppendMenu(m, MF_STRING, ID_HELP, "&Bedienung\tF1");

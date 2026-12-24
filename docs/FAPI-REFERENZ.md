@@ -744,6 +744,8 @@ nicht formatiert. `flags` nennt mit `FSI_REMOVABLE` Disketten, `FSI_REMDISK`
 Wechselplatten, `FSI_READONLY` CDs, `FSI_REMOTE` Netzlaufwerke,
 `FSI_NOMEDIA` ein leeres Laufwerk und `FSI_DIRTY`, dass die Platte nicht
 sauber abgemeldet war. Ein leeres Laufwerk ist hier kein Fehler.
+`FSI_GPT` (ab 6.7): Die Partition liegt auf einer Platte mit GPT; `ptype`
+nennt dann nur die Art, 07h heißt Daten (FAT, FAT32 oder HPFS).
 `d | QFS_HIDDEN` (ab 6.7) fragt auch nach Laufwerken, die JOIN oder `MOUNT=`
 als Verzeichnis eingehängt hat. Der Aufruf sieht nach, ob eine Diskette
 eingelegt ist; bei leerem Laufwerk dauert das rund 0,3 s. Wer nur die Art

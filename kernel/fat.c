@@ -24,6 +24,7 @@
 #include "ifs.h"
 #include "mem.h"
 #include "task.h"                       /* cp_tab: Sitzung des Tasks     */
+#include "gpt.h"
 #include "k2.h"                         /* zuletzt: lenkt Kernelhilfen um */
 
 struct volume vol[NVOL];
@@ -1751,6 +1752,10 @@ static int rem_locate(int d)
         vol[d].part = 0;
         return 0;
     }
+    if ((i = gpt_rem(d)) != -2)         /* 6.7: GPT                     */
+        return i;
+    if (blk_read(dev, 0))               /* gpt_rem benutzt DMABUF       */
+        return -1;
     for (i = 0; i < 4; i++) {
         t = b[0x1BE + 16 * i + 4];
         if (t == 0x01 || t == 0x04 || t == 0x06 || t == 0x0E || t == 0x0B || t == 0x0C) {
@@ -3171,9 +3176,16 @@ static void pt_reread(int d)
     int dev = vol[d].blk, i, n;
     unsigned char __far *b, __far *e;
     unsigned long ext = 0, ebr = 0, st;
+    struct gpt g;
 
     if (!vol[d].part || !vol[d].ptype || blk[dev].drv < 0 || blk[dev].rem)
         return;
+    if (IS_GPTPART(vol[d].part)) {
+        if (gpt_open(dev, &g) && gpt_entry(&g, vol[d].part - GPT_PART) &&
+            g.start == vol[d].start)
+            vol[d].ptype = g.type;
+        return;
+    }
     for (n = 0; n < 32; n++) {
         if (blk_read(dev, ebr))
             return;

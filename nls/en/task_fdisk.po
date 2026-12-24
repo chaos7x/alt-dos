@@ -377,3 +377,12 @@ msgstr "AFTER you restart."
 
 msgid "Das System wird neu gestartet."
 msgstr "System will now restart."
+
+msgid "Festplatte mit GPT - die Partitionen zeigt CFDISK."
+msgstr "GPT disk - CFDISK shows the partitions."
+
+msgid "(Festplatte mit GPT - bitte mit CFDISK bearbeiten)"
+msgstr "(GPT disk - please use CFDISK to edit it)"
+
+msgid "Festplatte mit GPT: bitte mit CFDISK bearbeiten."
+msgstr "GPT disk: please use CFDISK to edit it."

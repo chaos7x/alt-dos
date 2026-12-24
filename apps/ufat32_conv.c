@@ -398,7 +398,7 @@ static int do_convert(void)
                                  : "Nur FAT16-Laufwerke lassen sich umwandeln.\n");
         return 3;
     }
-    if (fi.ptype != 0x04 && fi.ptype != 0x06 && fi.ptype != 0x0E) {
+    if (!(fi.flags & FSI_GPT) && fi.ptype != 0x04 && fi.ptype != 0x06 && fi.ptype != 0x0E) {
         puts("Unbekannter Partitionstyp - nicht umgewandelt.\n");
         return 3;
     }
@@ -679,7 +679,8 @@ static int do_convert(void)
         puts("Fehler beim Umwandeln - das Laufwerk ist besch\x84" "digt.\n");
         return 3;
     }
-    if (set_ptype(fi.hidden))
+    if (fi.flags & FSI_GPT ? gpt_settype(fi.disk, fi.hidden, fi.hidden, GT_DATA, sec)
+                           : set_ptype(fi.hidden))
         puts("Hinweis: Partitionstyp konnte nicht ge\x84ndert werden (AT-DOS liest das\n"
              "Laufwerk trotzdem, Windows 95/98 erst mit Typ 0Bh/0Ch).\n");
     puts("Umwandlung beendet: FAT32, ");

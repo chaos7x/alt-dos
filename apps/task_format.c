@@ -124,7 +124,10 @@ void main(void)
     }
     if (!fs_given && (fi.ptype == 0x0B || fi.ptype == 0x0C))
         scopy(fs, "FAT32", sizeof(fs));     /* FAT32-Partition (FDISK)  */
-    else if (!fs_given && fi.ptype == 0x07 && fi.fsname[0] == 'R' && fi.fsname[1] == 'A')
+    else if (!fs_given && fi.ptype == 0x07 && (fi.flags & FSI_GPT)) {
+        if (fi.sectors >= 1048576UL)        /* GPT: 07h heisst nur Daten -  */
+            scopy(fs, "FAT32", sizeof(fs)); /* nach der Groesse, ab 512 MB */
+    } else if (!fs_given && fi.ptype == 0x07 && fi.fsname[0] == 'R' && fi.fsname[1] == 'A')
         scopy(fs, "HPFS", sizeof(fs));      /* leere HPFS-Partition (FDISK) */
     else if (!fs_given && fi.ptype == 0x83)
         scopy(fs, "EXT2", sizeof(fs));      /* Linux-Partition          */

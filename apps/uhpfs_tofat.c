@@ -942,7 +942,8 @@ static int do_tofat(unsigned want)
     l = s + total > 16450560UL;         /* hinter 1024 Zylindern: LBA    */
     hp_newtype = (unsigned char)(want == 32 ? (l ? 0x0C : 0x0B)
                                             : (l ? 0x0E : total < 65536UL ? 0x04 : 0x06));
-    if (hp_ptype(s))
+    if (tfi.flags & FSI_GPT ? gpt_settype(tfi.disk, tfi.hidden, tfi.hidden, GT_DATA, pb)
+                            : hp_ptype(s))
         puts("Hinweis: Partitionstyp konnte nicht ge\x84ndert werden.\r\n");
     put_num(tf_files, 0);
     puts(" Dateien und ");

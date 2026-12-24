@@ -32,12 +32,14 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "gptlib.h"
 
 #define A_BG    0x1F                    /* weiss auf blau               */
 #define A_HI    0x1E                    /* gelb auf blau                */
 #define A_BAR   0x70                    /* Statuszeile                  */
 #define K_F3    0x3D00
 #define K_F5    0x3F00
+#define K_F6    0x4000
 #define K_UP    0x4800
 #define K_DOWN  0x5000
 
@@ -265,11 +267,54 @@ static unsigned run(const char *name, const char *a)
    Setup fragt und laesst FDISK /MBR den Startcode schreiben - die
    Partitionstabelle bleibt. Ist keine Partition aktiv, setzt Setup das
    Ziel aktiv (ohne Frage; eine aktive bleibt, wie sie ist). Vor dem Kopieren: noch nichts offen. */
+static unsigned long act_start;
+static void act_fn(unsigned i, unsigned char *e)
+{
+    i = i;
+    if (*(unsigned long *)(e + GE_START) == act_start && !*(unsigned long *)(e + GE_START + 4))
+        e[GE_ATTR] |= GA_BOOT;
+}
+
+/* dasselbe fuer eine GPT-Platte (6.7): Startmerkmal "Legacy BIOS
+   Bootable" setzen, wenn keine Partition es hat -> MBR steht in buf + 512 */
+static int gpt_active(void)
+{
+    static struct gpt g;
+    static struct fapi_diskinfo di;
+    unsigned h, i, act = 0;
+    if (DosDiskInfo(0, &di))
+        return -1;
+    h = DosOpenDisk(0, DRV_OPEN_LOCK | DRV_OPEN_LBA);
+    if (FAPI_FAILED(h))                 /* andere Laufwerke dort offen   */
+        h = DosOpenDisk(0, DRV_OPEN_TABLE | DRV_OPEN_LBA);
+    if (FAPI_FAILED(h))
+        return -1;
+    act_start = fi.hidden;
+    if (DosRead(h, buf + 512, 512) == 512) {
+        for (i = 0; i < 512; i++)
+            buf[i] = buf[512 + i];
+        if (gpt_open(&g, h, buf, di.sectors) == GPT_OK) {
+            for (i = 0; i < g.n; i++)
+                if (gpt_get(&g, i) && g.boot)
+                    act = 1;
+            if (!act)
+                gpt_put(&g, act_fn);
+        }
+    }
+    DosClose(h);
+    return 0;
+}
+
 static void mbr_check(void)
 {
     unsigned h, i, k, hit = 0, part = 0;
     unsigned char *mbr = buf + 512, *bs = buf + 1024;
     unsigned long pos;
+    if (!DosQFSInfo(dst, &fi) && (fi.flags & FSI_GPT)) {
+        if (fi.disk != 1 || gpt_active())
+            return;
+        goto code;
+    }
     h = DosOpenDrive(dst, DRV_OPEN_READ);       /* Startsektor des Ziels */
     if (FAPI_FAILED(h))
         return;
@@ -313,6 +358,7 @@ static void mbr_check(void)
             DosClose(h);
         }
     }
+code:
     for (i = 0; i < 440 && !mbr[i]; i++)
         ;
     if (i < 440)
@@ -333,6 +379,19 @@ static void mbr_check(void)
             break;
     }
     run("FDISK.EXE", "/MBR");
+}
+
+/* Platte d (ab 0) mit GPT? FDISK legt dort nichts an, das macht CFDISK */
+static int is_gpt(unsigned d)
+{
+    unsigned h = DosOpenDisk(d, DRV_OPEN_READ | DRV_OPEN_LBA), i, r = 0;
+    if (FAPI_FAILED(h))
+        return 0;
+    if (DosRead(h, buf, 512) == 512 && buf[510] == 0x55 && buf[511] == 0xAA)
+        for (i = 0; i < 4; i++)
+            r |= buf[446 + i * 16 + 4] == 0xEE;
+    DosClose(h);
+    return (int)r;
 }
 
 /* erste Festplatte ohne Laufwerk (leer, keine Partition) -> Nummer,
@@ -362,6 +421,7 @@ static int empty_disk(unsigned long *mb)
 static int has_linux(void)
 {
     static struct fapi_diskinfo di;
+    static struct gpt g;
     unsigned d, h, i, k, t;
     unsigned long pos, ext, ebr;
     for (d = 0; DosDiskInfo(d, &di) == 0; d++) {
@@ -376,6 +436,14 @@ static int has_linux(void)
             if (DosSeek(h, &pos) || DosRead(h, buf, 512) != 512 ||
                 buf[510] != 0x55 || buf[511] != 0xAA)
                 break;
+            if (!k && gpt_open(&g, h, buf, di.sectors) != GPT_NONE) {
+                for (i = 0; g.state != GPT_BAD && i < g.n; i++)
+                    if (gpt_get(&g, i) && g.type == GT_LINUX) {
+                        DosClose(h);
+                        return 1;
+                    }
+                break;
+            }
             for (i = 0; i < 4; i++) {
                 t = buf[446 + i * 16 + 4];
                 if (t == 0x83) {
@@ -479,7 +547,9 @@ static int choose_fs(int more)
     ok[P_HPFS] = ok[P_EXT2] = ok[P_EXT3] = 1;
     ok[P_CONV] = (unsigned char)fat;
     if (raw)                            /* Vorgabe nach dem Typ aus FDISK */
-        sel = fi.ptype == 0x07 ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
+        sel = fi.flags & FSI_GPT && fi.ptype == 0x07 ?  /* 07h: nur Daten */
+              (fi.sectors >= 1048576UL || !ok[P_FAT] ? P_FAT32 : P_FAT) :
+              fi.ptype == 0x07 ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
               (fi.ptype == 0x0B || fi.ptype == 0x0C) && ok[P_FAT32] ? P_FAT32 :
               ok[P_FAT] ? P_FAT : P_FAT32;
     else
@@ -578,29 +648,38 @@ static void find_target(void)
     static char t[80];
     unsigned d, n;
     unsigned long mb;
-    int e, skip_empty = 0;
+    int e, gp, skip_empty = 0;
     for (;;) {
         for (d = 2; d < 26 && !is_target(d); d++)
             ;
         if (d < 26 && !skip_empty && (e = empty_disk(&mb)) >= 0) {
-            screen("EINGABE=FDISK starten  F5=Ohne diese Platte weiter  F3=Setup beenden");
+            gp = is_gpt((unsigned)e);
+            screen(gp ? "EINGABE=CFDISK starten  F5=Ohne diese Platte weiter  F3=Setup beenden" :
+                "EINGABE=FDISK starten  F6=CFDISK  F5=Ohne diese Platte weiter  F3=Setup beenden");
             t[0] = 0;
             scat(t, "Festplatte ", sizeof(t));
             scat(t, ns((unsigned long)e + 1), sizeof(t));
             scat(t, " (", sizeof(t));
             scat(t, ns(mb), sizeof(t));
-            scat(t, " MB) ist noch leer - ohne Partition.", sizeof(t));
+            scat(t, gp ? " MB, GPT) hat noch kein Laufwerk." :
+                         " MB) ist noch leer - ohne Partition.", sizeof(t));
             at(5, 4, t);
+            if (gp) {
+                at(7, 4, "Soll AT-DOS darauf eingerichtet werden, legen Sie mit CFDISK eine");
+                at(8, 4, "Partition an (Art: Daten) und schreiben die Tabelle.");
+            } else {
             at(7, 4, "Soll AT-DOS darauf eingerichtet werden, legen Sie mit FDISK eine");
             at(8, 4, "Partition an (Men\x81punkt 1; bei mehreren Platten erst mit Punkt 5");
             at(9, 4, "die Platte w\x84hlen). Danach startet der Computer neu; lassen Sie");
             at(10, 4, on_cd ? "die Setup-CD im Laufwerk, Setup macht dann weiter." :
                               "die Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
-            at(12, 4, "Mit F5 nimmt Setup ein schon vorhandenes Laufwerk.");
+            at(12, 4, "Mehr als vier Partitionen oder GPT: F6 startet CFDISK.");
+            }
+            at(14, 4, "Mit F5 nimmt Setup ein schon vorhandenes Laufwerk.");
             for (;;) {
                 n = key();
-                if (n == 13) {
-                    run("FDISK.EXE", "");
+                if (n == 13 || n == K_F6) {
+                    run(gp || n == K_F6 ? "CFDISK.EXE" : "FDISK.EXE", "");
                     break;
                 }
                 if (n == K_F5) {
@@ -621,6 +700,15 @@ static void find_target(void)
                 while (key() != K_F3)
                     ;
                 leave();
+            }
+            if (is_gpt(0)) {
+                screen("EINGABE=CFDISK starten  F3=Setup beenden");
+                at(5, 4, "Auf der Festplatte ist noch kein Laufwerk f\x81r AT-DOS eingerichtet.");
+                at(7, 4, "Die Platte hat eine GUID-Partitionstabelle (GPT). Legen Sie mit");
+                at(8, 4, "CFDISK eine Partition an (Art: Daten) und schreiben die Tabelle.");
+                wait_enter();
+                run("CFDISK.EXE", "");
+                continue;
             }
             screen("EINGABE=FDISK starten  F3=Setup beenden");
             at(5, 4, "Auf der Festplatte ist noch kein Laufwerk f\x81r AT-DOS eingerichtet.");

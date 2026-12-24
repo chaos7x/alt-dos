@@ -103,10 +103,14 @@ static int can(unsigned b)              /* Knopf fuer diese Zeile moeglich? */
     struct row *r = &rw_[cur];
     if (b >= B_WRITE)
         return 1;
+    if (r->kind == R_DISK || ds[r->d].state == DS_BAD)
+        return b == B_TYPE && plan_can_table(r->d);     /* MBR oder GPT  */
     if (ds[r->d].state != DS_OK)
         return 0;
     if (b == B_NEW)
         return r->kind == R_FREE || r->kind == R_LFREE;
+    if (b == B_TYPE && r->kind == R_FREE)
+        return plan_can_table(r->d);    /* leere Platte: MBR oder GPT    */
     if (b == B_DEL)
         return is_part(r) || r->kind == R_EXT;
     return is_part(r);
@@ -129,26 +133,29 @@ static void draw_row(unsigned i)
             c = lput(c, ns(r->d + 1U, 0));
             c = lput(c + 2, size_str(p->sectors));
             c = lput(c + 2, p->driver);
+            if (p->gpt && p->state != DS_GPT)
+                c = lput(c + 2, "GPT");
             if (p->state)
                 c = lput(c + 2, p->state == DS_READ ? "nicht lesbar" :
                                 p->state == DS_GPT ? "GPT, nur ansehen" :
+                                p->state == DS_BAD ? "GPT besch\x84" "digt" :
                                                      "zu viele Laufwerke, nur ansehen");
             if (p->dirty)
                 lput(c + 2, "(ge\x84ndert)");
         } else {
-            c = r->kind == R_LOG || r->kind == R_LFREE ? 6 : 4;
+            c = !p->gpt && (r->kind == R_LOG || r->kind == R_LFREE) ? 6 : 4;
             if (r->kind == R_FREE || r->kind == R_LFREE)
                 lput(41, "Freier Platz");
             else {
-                lput(c, ns(r->kind == R_LOG ? r->idx + 5U : r->idx + 1U, 0));
-                lput(41, type_str(row_part(r)->type));
+                lput(c, ns(part_no(r), 0));
+                lput(41, type_str(r->d, row_part(r)->type));
             }
             if (is_active(r))
                 lput(9, "A");
             lput(11, ns(r->start, 10));
             lput(22, ns(r->start + r->size - 1, 10));
             size_str(r->size);
-            lput(40 - slen(tb2) - 1, tb2);
+            lput(40 - slen(tb2), tb2);
             if (is_part(r)) {
                 if (mount_str(r, tb)) {
                     tb[10] = 0;
@@ -213,7 +220,11 @@ static void detail(void)
         scat(tb, ")", sizeof(tb));
         box_line(y + 1, "Gr\x94\xE1" "e", tb);
         tb[0] = 0;
-        if (p->state != DS_READ) {
+        if (p->gpt) {
+            scopy(tb, "GPT, bis zu ", sizeof(tb));
+            scat(tb, ns(p->gnum < MAXLOG ? p->gnum : MAXLOG, 0), sizeof(tb));
+            scat(tb, " Partitionen", sizeof(tb));
+        } else if (p->state != DS_READ) {
             scopy(tb, ns(div32(p->sectors, p->cylsz, 0), 0), sizeof(tb));
             scat(tb, " Zylinder, ", sizeof(tb));
             scat(tb, ns(p->heads, 0), sizeof(tb));
@@ -224,24 +235,31 @@ static void detail(void)
         box_line(y + 2, "Aufteilung", tb);
         box_line(y + 3, "Treiber", p->driver);
         box_line(y + 4, "", p->state == DS_GPT ?
-                 "Platten mit GPT kann AT-DOS nicht bearbeiten." : p->code ?
-                 "Der Startcode wird beim Schreiben erneuert." : "");
+                 "Die Platte ist gr\x94\xE1" "er als 2 TB oder kleiner als ihre Tabelle." :
+                 p->state == DS_BAD ? "Beide Kopien der Tabelle sind ung\x81ltig." :
+                 p->code ? "Der Startcode wird beim Schreiben erneuert." :
+                 p->gfix ? "Beim n\x84" "chsten Schreiben wird die Kopie am Plattenende erneuert." :
+                 plan_can_table(r->d) ? "Noch keine Partition: \"Typ\" w\x84hlt MBR oder GPT." : "");
     } else if (r->kind >= R_FREE) {
         scopy(tb, ns(r->size, 0), sizeof(tb));
         scat(tb, " Sektoren", sizeof(tb));
         box_line(y + 1, "Freier Platz", tb);
         box_line(y + 2, "", r->kind == R_LFREE ?
-                 "in der erweiterten Partition, f\x81r logische Laufwerke" : "");
+                 "in der erweiterten Partition, f\x81r logische Laufwerke" :
+                 plan_can_table(r->d) ? "Noch keine Partition: \"Typ\" w\x84hlt MBR oder GPT." : "");
         box_line(y + 3, "", "");
         box_line(y + 4, "", "");
     } else {
         q = row_part(r);
         f = row_info(r);
-        scopy(tb, type_str(q->type), sizeof(tb));
-        scat(tb, " (", sizeof(tb));
-        scat(tb, hex2(q->type), sizeof(tb));
-        scat(tb, "h), ", sizeof(tb));
-        scat(tb, r->kind == R_LOG ? "logisches Laufwerk" : r->kind == R_EXT ?
+        scopy(tb, type_str(r->d, q->type), sizeof(tb));
+        if (!p->gpt) {
+            scat(tb, " (", sizeof(tb));
+            scat(tb, hex2(q->type), sizeof(tb));
+            scat(tb, "h)", sizeof(tb));
+        }
+        scat(tb, ", ", sizeof(tb));
+        scat(tb, p->gpt ? "Partition" : r->kind == R_LOG ? "logisches Laufwerk" : r->kind == R_EXT ?
                  "enth\x84lt die logischen Laufwerke" : "prim\x84re Partition", sizeof(tb));
         if (is_active(r))
             scat(tb, ", aktiv", sizeof(tb));
@@ -577,7 +595,8 @@ static void cmd_new(void)
         return;
     }
     if (k == PN_LFULL) {
-        msg("Mehr logische Laufwerke sind nicht m\x94glich.", 0, 0);
+        msg(ds[r->d].gpt ? "Mehr Partitionen sind nicht m\x94glich." :
+            "Mehr logische Laufwerke sind nicht m\x94glich.", 0, 0);
         return;
     }
     if (plan_can_log(r)) {
@@ -638,19 +657,25 @@ static void cmd_active(void)
     int on = !is_active(r);
 
     if (on && !is_fat(row_part(r)->type) && row_part(r)->type != 0x83 &&
-        row_part(r)->type != 0x0A && r->kind == R_LOG) {
+        row_part(r)->type != 0x0A && r->kind == R_LOG && !ds[r->d].gpt) {
         msg("Von diesem Laufwerk kann AT-DOS nicht starten.", 0, 0);
         return;
     }
     if (!editable(r->d))
         return;
     if (on && !plan_own_code(r) &&
-        ask("Logische Laufwerke startet nur der Startcode von AT-DOS.",
+        ask(ds[r->d].gpt ? "Von GPT startet ein BIOS nur mit dem Startcode von AT-DOS." :
+                           "Logische Laufwerke startet nur der Startcode von AT-DOS.",
             "Den Startcode der Festplatte beim Schreiben ersetzen?"))
-        ds[0].code = 1;
+        ds[r->d].code = 1;
     plan_active(r, on);
     draw_all();
 }
+
+static const char *const tabn[] = {
+    "MBR  bis 4 prim\x84re Partitionen, auch f\x81r MS-DOS und Windows 9x",
+    "GPT  bis 24 gleichrangige Partitionen, f\x81r neuere Systeme"
+};
 
 static void cmd_type(void)
 {
@@ -661,6 +686,25 @@ static void cmd_type(void)
 
     if (!editable(d))
         return;
+    if (!is_part(r) || ds[d].state == DS_BAD) {     /* Zeile der Platte   */
+        k = choose(" Partitionstabelle ", tabn, 2, ds[d].gpt);
+        if (k >= 0 && (k != ds[d].gpt || ds[d].state == DS_BAD))
+            plan_table(d, k);
+        draw_all();
+        return;
+    }
+    if (ds[d].gpt) {
+        for (i = 0; i < NGPICK; i++) {
+            t[i] = gtypes[i].n;
+            if (gtypes[i].t == row_part(r)->type)
+                def = i;
+        }
+        k = choose(" Partitionstyp ", t, NGPICK, def);
+        if (k >= 0)
+            plan_type(r, gtypes[k].t);
+        draw_all();
+        return;
+    }
     for (i = 0; i < NPICK; i++) {
         t[i] = types[i].n;
         if (types[i].t == row_part(r)->type)
@@ -736,6 +780,8 @@ static void cmd_write(void)
     pline(1, "Daten in gel\x94schten und ge\x84nderten Partitionen gehen verloren.");
     for (act = 0, i = 0; i < 4; i++)
         act |= ds[0].pt[i].type && ds[0].pt[i].boot == 0x80;
+    for (i = 0; ds[0].gpt && i < ds[0].nlg; i++)
+        act |= ds[0].lg[i].boot;
     if (!act && ds[0].dirty)
         pline(3, "Achtung: Auf Festplatte 1 ist keine Partition aktiv.");
     scopy(t, "Zum Schreiben ", sizeof(t));
@@ -775,7 +821,7 @@ static void cmd_write(void)
 
 static void help(void)
 {
-    popup(" Hilfe ", 66, 16);
+    popup(" Hilfe ", 66, 19);
     pline(0, "Oben stehen alle Festplatten mit ihren Partitionen und dem");
     pline(1, "freien Platz, darunter die Einzelheiten zur gew\x84hlten Zeile.");
     pline(3, "Pfeil auf/ab     Zeile w\x84hlen");
@@ -788,6 +834,8 @@ static void help(void)
     pline(11, "ihre Daten.");
     pline(13, "Logische Laufwerke liegen in der erweiterten Partition; CFDISK");
     pline(14, "legt sie beim ersten logischen Laufwerk selbst an.");
+    pline(16, "Auf einer leeren Festplatte w\x84hlt \"Typ\" in ihrer Zeile die");
+    pline(17, "Tabelle: MBR (4 prim\x84re Partitionen) oder GPT (24).");
     getkey();
     draw_all();
 }

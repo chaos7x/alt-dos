@@ -149,7 +149,7 @@ static int do_format(int quick, unsigned fkb)
             spt = rd16(sec + 24);               /* Geometrie behalten     */
             heads = rd16(sec + 26);
         }
-        fat16 = ffi.ptype != 0x01;
+        fat16 = ffi.flags & FSI_GPT ? n >= 32680UL : ffi.ptype != 0x01;
         if (fat16)
             spc = n <= 262144UL ? 4 : n <= 524288UL ? 8 : n <= 1048576UL ? 16 :
                   n <= 2097152UL ? 32 : 64;

@@ -88,9 +88,6 @@ msgstr "Geometry"
 msgid "Treiber"
 msgstr "Driver"
 
-msgid "Platten mit GPT kann AT-DOS nicht bearbeiten."
-msgstr "AT-DOS cannot edit disks with GPT."
-
 msgid "Der Startcode wird beim Schreiben erneuert."
 msgstr "The boot code is replaced on writing."
 
@@ -376,3 +373,48 @@ msgstr ""
 
 msgid "Ein gelöschtes oder geändertes Laufwerk wird benutzt."
 msgstr "A deleted or changed drive is in use."
+
+msgid "GPT beschädigt"
+msgstr "GPT damaged"
+
+msgid "GPT, bis zu "
+msgstr "GPT, up to "
+
+msgid " Partitionen"
+msgstr " partitions"
+
+msgid "Die Platte ist größer als 2 TB oder kleiner als ihre Tabelle."
+msgstr "The disk is over 2 TB or smaller than its table."
+
+msgid "Beide Kopien der Tabelle sind ungültig."
+msgstr "Both copies of the table are bad."
+
+msgid "Beim nächsten Schreiben wird die Kopie am Plattenende erneuert."
+msgstr "The next write renews the copy at the end of the disk."
+
+msgid "Noch keine Partition: \"Typ\" wählt MBR oder GPT."
+msgstr "No partitions yet: \"Type\" picks MBR or GPT."
+
+msgid "Partition"
+msgstr "partition"
+
+msgid "Mehr Partitionen sind nicht möglich."
+msgstr "No more partitions possible."
+
+msgid "Von GPT startet ein BIOS nur mit dem Startcode von AT-DOS."
+msgstr "A BIOS boots GPT only with the AT-DOS boot code."
+
+msgid "MBR  bis 4 primäre Partitionen, auch für MS-DOS und Windows 9x"
+msgstr "MBR  up to 4 primary partitions, for MS-DOS and Windows 9x"
+
+msgid "GPT  bis 24 gleichrangige Partitionen, für neuere Systeme"
+msgstr "GPT  up to 24 equal partitions, for newer systems"
+
+msgid " Partitionstabelle "
+msgstr " Partition Table "
+
+msgid "Auf einer leeren Festplatte wählt \"Typ\" in ihrer Zeile die"
+msgstr "On an empty hard disk, \"Type\" in its line picks the"
+
+msgid "Tabelle: MBR (4 primäre Partitionen) oder GPT (24)."
+msgstr "table: MBR (4 primary partitions) or GPT (24)."

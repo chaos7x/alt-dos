@@ -1569,9 +1569,15 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   danach gilt die Aufteilung **ohne Neustart** (`DRVL_RESCAN`); nur wenn
   ein geändertes Laufwerk benutzt wird, startet CFDISK beim Beenden neu.
   Seit 24.12.2026 geht das auch auf der Platte, von der AT-DOS läuft:
-  gesperrt werden nur Laufwerke, die wegfallen (`DRV_OPEN_TABLE`). GPT
-  oder mehr als 24 logische Laufwerke nur zum Ansehen. FDISK bleibt
-  daneben; beide nutzen `apps/partlib.c` (`docs/WERKZEUGE.md` „CFDISK“).
+  gesperrt werden nur Laufwerke, die wegfallen (`DRV_OPEN_TABLE`). Mehr
+  als 24 logische Laufwerke nur zum Ansehen. FDISK bleibt daneben; beide nutzen `apps/partlib.c` (`docs/WERKZEUGE.md` „CFDISK“).
+- **GPT** (6.7, 24.12.2026): Festplatten mit GUID-Partitionstabelle –
+  mehr als vier gleichrangige Partitionen. AT-DOS hängt sie ein, CFDISK,
+  DISKMAN und SETUP legen sie an, FORMAT und CONVERT passen die Kennung
+  an, und BIOS-PCs starten davon (`boot/gptmbr.asm`). Eine vergrößerte
+  VM-Platte wird erkannt. Grenzen: 2 TB je Platte, 24 Partitionen je
+  Platte in den Werkzeugen, kein UEFI-Start; DosQFSInfo setzt `FSI_GPT`
+  (`docs/WERKZEUGE.md` „GPT“).
 - `DISKMAN` (6.7, 24.12.2026), der Festplatten-Manager der Oberfläche: ein
   Balken je Festplatte, darunter ihre Partitionen; anlegen, löschen,
   aktiv setzen, Typ ändern, formatieren (FAT, FAT32, HPFS, ext2, ext3)

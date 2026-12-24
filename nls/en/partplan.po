@@ -60,3 +60,18 @@ msgstr "ext3"
 
 msgid "ext2"
 msgstr "ext2"
+
+msgid "Daten"
+msgstr "Data"
+
+msgid "EFI-System"
+msgstr "EFI System"
+
+msgid "Wiederherstellung"
+msgstr "Recovery"
+
+msgid "MS reserviert"
+msgstr "MS reserved"
+
+msgid "BIOS-Start (GRUB)"
+msgstr "BIOS boot (GRUB)"

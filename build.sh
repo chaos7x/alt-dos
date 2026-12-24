@@ -149,14 +149,18 @@ for name, path, at in (("boot_fd", sys.argv[1], 0), ("boot_hd", sys.argv[2], 0),
         print("#endif")
 PYEOF
 nasm -f bin boot/mbr.asm -o $B/mbr.bin
+# GPT-Startcode (6.7); die Offsets der Tabelle stehen in include/gpt.h
+sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' include/gpt.h > $B/gptoff.inc
+nasm -f bin boot/gptmbr.asm -o $B/gptmbr.bin || exit 1
 # Startcode des MBR (ohne Partitionstabelle) fuer FDISK
-python3 - $B/mbr.bin > $B/mbrcode.h <<'PYEOF'
+python3 - $B/mbr.bin $B/gptmbr.bin > $B/mbrcode.h <<'PYEOF'
 import sys
-d = open(sys.argv[1], "rb").read()[:446]
-print("static const unsigned char mbr_code[446] = {")
-for i in range(0, 446, 16):
-    print("    " + ", ".join("0x%02X" % b for b in d[i:i+16]) + ",")
-print("};")
+for f, name, n in ((sys.argv[1], "mbr_code", 446), (sys.argv[2], "gpt_code", 440)):
+    d = open(f, "rb").read()[:n]
+    print("static const unsigned char %s[%d] = {" % (name, n))
+    for i in range(0, n, 16):
+        print("    " + ", ".join("0x%02X" % b for b in d[i:i+16]) + ",")
+    print("};")
 PYEOF
 nasm -f bin tools/atsys.asm -o $B/atsys.com     # braucht hdboot.bin
 
@@ -179,8 +183,8 @@ K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
 K4MODS="loop vio net redir dem vdd ufs panic cdra cfgboot biosdisk vesa boxld"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
-K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem nls comreg boxcode k2thunk; do
+K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg gpt"
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem nls comreg gpt boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
@@ -388,6 +392,7 @@ wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerbero
 wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
+wcc $CFLAGS -fo=$B/gptlib.o apps/gptlib.c  # GPT (partlib, SETUP, Formatierer)
 wcc $CFLAGS -fo=$B/partplan.o apps/partplan.c  # Aufteilung im Speicher (CFDISK, DISKMAN)
 wcc $CFLAGS -fo=$B/lzh.o apps/lzh.c          # LH5-Familie, lh1, ARJ, ZOO-LZW
 wcc $CFLAGS -fo=$B/lzhenc.o apps/lzhenc.c    # Packer LH5-Familie (LHA, ARJ)
@@ -409,8 +414,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $LZHAPPS " in *" $t "*) U="$U file $B/lzh.o file $B/arcutil.o file $B/arc386.o" ;; esac
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"   # 7z (lzma.c)
-    case " fdisk cfdisk diskman " in *" $t "*) U="$U file $B/partlib.o" ;; esac   # Partitionstabellen
+    case " fdisk cfdisk diskman " in *" $t "*) U="$U file $B/partlib.o file $B/gptlib.o" ;; esac   # Partitionstabellen
     case " cfdisk diskman " in *" $t "*) U="$U file $B/partplan.o" ;; esac
+    case " ufat32 uhpfs uext uextcv setup " in *" $t "*) U="$U file $B/gptlib.o" ;; esac   # Typ in der GPT
     [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Prueffolge (EMU387)
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"

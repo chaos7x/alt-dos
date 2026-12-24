@@ -9,6 +9,9 @@
  * eine Spur vor seinem Laufwerk; bei vorhandenen Laufwerken bleibt er, wo
  * er ist (Linux und neue Windows-Versionen richten an 1 MB aus). Eintraege,
  * die sich nicht aendern, behalten auch ihre CHS-Felder.
+ *
+ * GPT-Platten (6.7): Tabelle ueber gptlib.c, Partitionen an 1 MB
+ * ausgerichtet; keine erweiterte Partition, keine EBRs.
  * 32-Bit-Rechnen ohne Watcom-Hilfsroutinen (mul/div als Inline).
  */
 #define FAPI_NO_IMPL                    /* Hilfsroutinen stehen im Programm */
@@ -25,6 +28,10 @@ unsigned long vol_serial;
 struct fapi_diskinfo di;
 struct fapi_fsinfo fsi;
 char nb[12];
+int gpt;
+struct gpt gp;
+unsigned long gfirst, glast, mbr_secs, raw_secs;
+unsigned gnum;
 
 /* 32 Bit durch 16 Bit (x >> 16 < d) -> Rest << 16 | Quotient */
 unsigned long divstep(unsigned long x, unsigned d);
@@ -142,6 +149,8 @@ int load_disk(void)
     nlg = 0;
     ext = 4;
     lg_more = 0;
+    gpt = GPT_NONE;
+    raw_secs = di.sectors;
     if (rw(0, 0))
         return -1;
     for (i = 0; i < 4; i++) {
@@ -187,6 +196,37 @@ int load_disk(void)
         for (i = 0; i < di.rsv && c >= cylsz; i++)
             c -= cylsz;
         di.sectors = c;
+    }
+    mbr_secs = di.sectors;
+    if (rw(0, 0))
+        return -1;
+    gpt = gpt_open(&gp, hd, sec, raw_secs);
+    if (gpt == GPT_OK || gpt == GPT_BIG) {
+        di.sectors = raw_secs;
+        cylsz = 2048;                   /* Ausrichtung an 1 MB           */
+        gfirst = gp.first;
+        glast = gp.last;
+        gnum = gp.n;
+        for (i = 0; i < 4; i++)
+            pt[i].type = pt[i].boot = 0;
+        ext = 4;
+        for (i = 0; i < gp.n; i++) {
+            if (!gpt_get(&gp, i))
+                continue;
+            if (!gp.size)               /* hinter 2 TB                   */
+                gpt = GPT_BIG;
+            else if (nlg == MAXLOG)
+                lg_more = 1;
+            else {
+                lg[nlg].ebr = i;
+                lg[nlg].boot = gp.boot;
+                lg[nlg].type = gp.type;
+                lg[nlg].start = gp.start;
+                lg[nlg].size = gp.size;
+                nlg++;
+            }
+        }
+        return 0;
     }
     if (ext < 4) {                      /* Kette der logischen Laufwerke */
         ebr = pt[ext].start;
@@ -234,6 +274,57 @@ int write_mbr(void)
     sec[511] = 0xAA;
     changed = 1;
     return rw(0, 1);
+}
+
+/* Eintrag i der GPT nach lg[]; Unveraendertes bleibt samt Name, Kennung
+   und Merkmalen, wer Anfang oder Groesse wechselt, ist eine neue Partition */
+static void gpt_entry(unsigned i, unsigned char *e)
+{
+    unsigned k, n;
+    for (k = 0; k < nlg && lg[k].ebr != i; k++)
+        ;
+    if (k == nlg || get32(e + GE_START) != lg[k].start ||
+        get32(e + GE_END) != lg[k].start + lg[k].size - 1) {
+        for (n = 0; n < gp.esize; n++)
+            e[n] = 0;
+        if (k == nlg)
+            return;
+        gpt_guid(e + GE_GUID);
+        gpt_put32(e + GE_START, lg[k].start);
+        gpt_put32(e + GE_END, lg[k].start + lg[k].size - 1);
+    }
+    gpt_kind(e, lg[k].type);            /* GT_OTHER laesst die Art stehen */
+    e[GE_ATTR] = (unsigned char)((e[GE_ATTR] & ~GA_BOOT) | (lg[k].boot ? GA_BOOT : 0));
+}
+
+int write_gpt(void)
+{
+    unsigned i;
+    unsigned char *e = sec + 0x1BE;
+    if (lg_more)
+        return -1;
+    changed = 1;
+    if (gp.state != GPT_OK) {           /* bisher MBR: neue Tabelle      */
+        if (gpt_make(&gp, hd, sec, raw_secs) || gpt_put(&gp, gpt_entry) || rw(0, 0))
+            return -1;
+        for (i = 0; i < 512; i++)       /* Schutz-MBR: ein Eintrag EEh    */
+            if (i < 440 || i >= 0x1BE)  /* ueber die ganze Platte         */
+                sec[i] = i < 440 ? gpt_code[i] : 0;
+        e[2] = 2;
+        e[4] = GPT_PROT;
+        e[5] = e[6] = e[7] = 0xFF;
+        e[8] = 1;
+        put32(e + 12, raw_secs - 1);
+        sec[510] = 0x55;
+        sec[511] = 0xAA;
+        return rw(0, 1);
+    }
+    return gpt_put(&gp, gpt_entry);
+}
+
+int leave_gpt(void)
+{
+    return gp.state == GPT_NONE ? 0 : gpt_kill(&gp);
 }
 
 /* EBR-Kette aus lg[] neu schreiben; der erste EBR liegt immer am Anfang
@@ -358,9 +449,12 @@ unsigned long align_up(unsigned long lba)
 /* Bereich i als belegt: MBR-Eintrag bzw. logisches Laufwerk samt EBR */
 static int used(int log, unsigned i, unsigned long *a, unsigned long *b)
 {
-    if (i >= (log ? nlg : 4U))
+    if (i >= (log || gpt ? nlg : 4U))
         return 0;
-    if (log) {
+    if (gpt) {
+        *a = lg[i].start;
+        *b = lg[i].start + lg[i].size;
+    } else if (log) {
         *a = lg[i].ebr;
         *b = lg[i].start + lg[i].size;
     } else {
@@ -379,6 +473,9 @@ unsigned long next_gap(int log, unsigned long *pos, unsigned long *start)
             return 0;
         lo = pt[ext].start;
         hi = lo + pt[ext].size;
+    } else if (gpt) {
+        lo = gfirst;
+        hi = glast + 1;
     }
     p = *pos > lo ? *pos : lo;
     while (p < hi) {
@@ -391,7 +488,7 @@ unsigned long next_gap(int log, unsigned long *pos, unsigned long *start)
         for (i = 0; used(log, i, &a, &b); i++)
             if (a > p && b > a && a < nx)
                 nx = a;
-        a = p == lo ? p : align_up(p);
+        a = p == lo && !gpt ? p : align_up(p);
         p = nx;
         if (nx > a && nx - a >= (log ? spt + cylsz : cylsz)) {
             *pos = p;
@@ -439,6 +536,27 @@ int add_logical(unsigned long e, unsigned long end, unsigned char type)
     return (int)i;
 }
 
+int add_gpt(unsigned long a, unsigned long n, unsigned char type)
+{
+    unsigned i, k;
+    if (nlg == MAXLOG)
+        return -1;
+    for (i = 0; i < gnum; i++) {        /* erster freier Platz           */
+        for (k = 0; k < nlg && lg[k].ebr != i; k++)
+            ;
+        if (k == nlg)
+            break;
+    }
+    if (i == gnum)
+        return -1;
+    lg[nlg].boot = 0;
+    lg[nlg].type = type;
+    lg[nlg].ebr = i;
+    lg[nlg].start = a;
+    lg[nlg].size = n;
+    return (int)nlg++;
+}
+
 void del_logical(unsigned n)
 {
     for (nlg--; n < nlg; n++)
@@ -449,6 +567,8 @@ void del_logical(unsigned n)
    innerhalb der ersten 1024 Zylinder, sonst 0Ch = LBA), FAT nach Groesse */
 unsigned char fat_type(int fs, unsigned long size, unsigned long end)
 {
+    if (gpt)                            /* Dateisystem: Bootsektor       */
+        return fs == FS_EXT2 ? GT_LINUX : GT_DATA;
     if (fs == FS_HPFS)
         return 0x07;
     if (fs == FS_EXT2)
@@ -468,14 +588,15 @@ unsigned char ext_type(unsigned long end)
     return 0x05;
 }
 
-/* Startcode im MBR ist der von AT-DOS (kennt logische Laufwerke)? */
+/* Startcode im MBR ist der von AT-DOS (kennt logische Laufwerke; GPT-
+   Platten haben ihren eigenen, boot/gptmbr.asm)? */
 int own_mbr(void)
 {
     unsigned i;
     if (rw(0, 0))
         return 0;
-    for (i = 0; i < 446; i++)
-        if (sec[i] != mbr_code[i])
+    for (i = 0; i < (gpt ? 440U : 446U); i++)
+        if (sec[i] != (gpt ? gpt_code[i] : mbr_code[i]))
             return 0;
     return 1;
 }
@@ -488,8 +609,8 @@ int put_code(void)
     if (sec[510] != 0x55 || sec[511] != 0xAA)
         for (i = 446; i < 510; i++)     /* leere Platte: leere Tabelle  */
             sec[i] = 0;
-    for (i = 0; i < 446; i++)
-        sec[i] = mbr_code[i];
+    for (i = 0; i < (gpt ? 440U : 446U); i++)
+        sec[i] = gpt ? gpt_code[i] : mbr_code[i];
     sec[510] = 0x55;
     sec[511] = 0xAA;
     changed = 1;

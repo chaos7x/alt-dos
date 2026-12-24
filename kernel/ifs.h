@@ -43,7 +43,8 @@ struct volume {
     unsigned long  hint;                /* hier beginnt die Suche nach Freiem */
     struct ifs_driver *drv;
     int            mod;                 /* nachgeladenes IFS: Treiberplatz */
-    unsigned char  part;                /* Partition 1-4, 0 = ganzes Geraet */
+    unsigned char  part;                /* Partition 1-4, ab 5 logisch, 0 = ganzes
+                                           Geraet, ab GPT_PART GPT (gpt.h)  */
     unsigned char  present;             /* Laufwerk da, auch ohne Dateisystem */
     unsigned char  ptype;               /* Partitionstyp (MBR), 0 = keiner  */
     unsigned long  psize;               /* Sektoren der Partition/des Geraets */

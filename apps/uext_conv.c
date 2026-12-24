@@ -1470,7 +1470,8 @@ static int do_conv(const char *bootf)
             puts("Der Startcode lie\xE1 sich nicht schreiben - danach SYS ausf\x81hren.\n");
     } else
         DosClose(hd);
-    if (cv_ptype())
+    if (cfi.flags & FSI_GPT ? gpt_settype(cfi.disk, c_hidden, c_hidden + c_po, GT_LINUX, isec)
+                            : cv_ptype())
         puts("Hinweis: Partitionstabelle konnte nicht angepasst werden.\n");
     puts("Umgewandelt in ");
     puts(f_ext3 ? "ext3: " : "ext2: ");

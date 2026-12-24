@@ -36,6 +36,7 @@
  */
 #include <i86.h>
 #include "fapi.h"
+#include "gptlib.h"
 
 /* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
 #define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))

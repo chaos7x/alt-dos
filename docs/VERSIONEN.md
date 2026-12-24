@@ -20,7 +20,8 @@ eingefroren und bekommt nur noch Fehlerbehebungen, `VERSION` auf `main`
 steht auf 6.7 (`FAPI_VERSION` 0646h, OEM „ATDOS6.7“). Die CI baut aus
 `main` weiter nur die Vorabversion `latest`; die Releases hängen am
 Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
-Freigabe, `test-6.6` kommt nur aus `6.6`.
+Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
+samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

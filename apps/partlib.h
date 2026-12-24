@@ -6,6 +6,7 @@
  */
 #ifndef PARTLIB_H
 #define PARTLIB_H
+#include "gptlib.h"
 
 #define MAXLOG  24                      /* wie der Kernel (mount_disk)  */
 #define MB      2048UL                  /* Sektoren je MB               */
@@ -17,8 +18,16 @@ struct part {
     unsigned long ebr;                  /* logisch: Sektor seines EBR   */
 };
 
+/* GPT-Platte (6.7, gpt = 1): pt[] ist leer, alle Partitionen stehen in
+   lg[], ebr ist dann der Platz in der Tabelle, type ein GT_*, boot 80h das
+   Merkmal "Legacy BIOS Bootable" */
 extern struct part pt[4];               /* MBR                          */
 extern struct part lg[MAXLOG];          /* logische Laufwerke           */
+extern int gpt;                         /* GPT_* der Platte in Arbeit    */
+extern struct gpt gp;                   /* ihre Tabelle auf der Platte   */
+extern unsigned long gfirst, glast;     /* GPT: nutzbare Sektoren        */
+extern unsigned gnum;                   /* GPT: Plaetze in der Tabelle   */
+extern unsigned long mbr_secs, raw_secs;    /* ganze Zylinder; alle Sektoren */
 extern unsigned nlg, ext;               /* ext: Eintrag der erweiterten, 4 = keine */
 extern int lg_more;                     /* mehr als MAXLOG: nie schreiben */
 extern unsigned char sec[512];
@@ -54,6 +63,8 @@ int rw(unsigned long lba, int write);   /* Sektor <-> sec, 0 = ok       */
 int load_disk(void);
 int write_mbr(void);
 int write_ebrs(void);
+int write_gpt(void);                    /* GPT, legt sie bei Bedarf an  */
+int leave_gpt(void);                    /* nach write_mbr: Koepfe weg   */
 void wipe83(unsigned long start, unsigned char type);
 int own_mbr(void);                      /* Startcode ist der von AT-DOS */
 int put_code(void);                     /* Startcode erneuern, 0 = ok   */
@@ -69,6 +80,8 @@ unsigned long best_gap(int log, unsigned long *start);
 /* logisches Laufwerk mit EBR an e bis ausschliesslich end eintragen ->
    Nummer in lg[], -1 = voll */
 int add_logical(unsigned long e, unsigned long end, unsigned char type);
+/* GPT: Partition ab a, Groesse n eintragen -> Nummer in lg[], -1 = voll */
+int add_gpt(unsigned long a, unsigned long n, unsigned char type);
 void del_logical(unsigned n);
 
 #endif

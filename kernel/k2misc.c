@@ -6,6 +6,7 @@
 #include "../include/fapi_abi.h"
 #include "k2.h"
 #include "ifs.h"
+#include "gpt.h"
 #include "task.h"
 
 void __far kf_vio_kputs(int s, const char *str);
@@ -385,6 +386,7 @@ static const char __based(__segname("IDATA")) km_18[] = ", FAT32, ";
 static const char __based(__segname("IDATA")) km_19[] = ", FAT16, ";
 static const char __based(__segname("IDATA")) km_20[] = ", FAT12, ";
 static const char __based(__segname("IDATA")) km_21[] = " MB";
+static const char __based(__segname("IDATA")) km_21g[] = " GB";
 static const char __based(__segname("IDATA")) km_22[] = "  (";
 static const char __based(__segname("IDATA")) km_23[] = ", Einheit ";
 /* Texte des Startcodes liegen in IDATA (nach dem Start frei): in
@@ -462,6 +464,7 @@ void __far list_drives(int fd_ok, int boot_session)
     static char msg[80];
     static const unsigned tsize[6] = { 0, 720, 2400, 1440, 2880, 5760 };
     int d, n;
+    unsigned g;
     struct blkdev *b;
 
     for (d = (boot_drive & 0x80) ? 0 : 1; d < 2; d++)
@@ -486,13 +489,14 @@ void __far list_drives(int fd_ok, int boot_session)
             if (b->blocks) {
                 while (msg[n])
                     n++;
-                udec((unsigned)(b->blocks >> 11), msg + n);
+                g = (unsigned)(b->blocks >> 27);        /* ab 64 GB in GB */
+                udec((unsigned)(b->blocks >> (g ? 21 : 11)), msg + n);
                 while (msg[n])
                     n++;
-                scopy(msg + n, (const char __far *)km_14, sizeof(msg) - n);
+                scopy(msg + n, g ? (const char __far *)km_21g : (const char __far *)km_14, sizeof(msg) - n);
             }
         } else {
-            if (vol[d].part >= 5) {     /* in der erweiterten Partition */
+            if (vol[d].part >= 5 && !IS_GPTPART(vol[d].part)) {     /* in der erweiterten Partition */
                 scopy(msg + n, (const char __far *)km_15, sizeof(msg) - n);
                 n += 8;
                 udec(vol[d].part - 4, msg + n);
@@ -501,7 +505,9 @@ void __far list_drives(int fd_ok, int boot_session)
             } else {
                 scopy(msg + n, (const char __far *)km_16, sizeof(msg) - n);
                 n += 10;
-                msg[n++] = (char)('0' + vol[d].part);
+                udec(IS_GPTPART(vol[d].part) ? vol[d].part - GPT_PART + 1 : vol[d].part, msg + n);
+                while (msg[n])
+                    n++;
             }
             if (vol[d].drv == &mod_driver) {  /* 6.6: Partition eines IFS-Moduls */
                 const char __far *nm = kf_drv_name(vol[d].mod);
@@ -517,10 +523,11 @@ void __far list_drives(int fd_ok, int boot_session)
                            vol[d].fat16 == 2 ? (const char __far *)km_18 : vol[d].fat16 ? (const char __far *)km_19 : (const char __far *)km_20, sizeof(msg) - n);
             while (msg[n])
                 n++;
-            udec((unsigned)(vol[d].psize >> 11), msg + n);
+            g = (unsigned)(vol[d].psize >> 27);         /* ab 64 GB in GB */
+            udec((unsigned)(vol[d].psize >> (g ? 21 : 11)), msg + n);
             while (msg[n])
                 n++;
-            scopy(msg + n, (const char __far *)km_21, sizeof(msg) - n);
+            scopy(msg + n, g ? (const char __far *)km_21g : (const char __far *)km_21, sizeof(msg) - n);
         }
         while (msg[n])
             n++;

@@ -1336,7 +1336,8 @@ static int do_convert(void)
     if (wr_secs(0, b, 1))
         goto werr;
     DosClose(hd);
-    if (hp_ptype(rd32(b + 28)))
+    if (cfi.flags & FSI_GPT ? gpt_settype(cfi.disk, cfi.hidden, cfi.hidden, GT_DATA, pb)
+                            : hp_ptype(rd32(b + 28)))
         puts("Hinweis: Partitionstyp konnte nicht auf 07h gesetzt werden.\r\n");
     put_num(cv_files, 0);
     puts(" Dateien und ");

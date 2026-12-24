@@ -26,7 +26,12 @@ struct dsk {
     struct pinfo   pi[4], li[MAXLOG];
     unsigned       nlg, ext;
     unsigned       heads, spt, cylsz;
-    unsigned long  sectors;
+    unsigned long  sectors;             /* nutzbar: MBR ganze Zylinder   */
+    unsigned long  mbr_secs, raw_secs, gfirst, glast;
+    unsigned       gnum;
+    unsigned char  gpt;                 /* 1: GPT, alle Partitionen in lg[] */
+    unsigned char  gfix;                /* 1: hintere Kopie fehlt oder liegt
+                                           falsch (Platte vergroessert)  */
     char           driver[13];
     unsigned char  state;               /* DS_*                         */
     unsigned char  dirty, code;         /* geaendert; Startcode erneuern */
@@ -34,8 +39,10 @@ struct dsk {
 };
 #define DS_OK    0
 #define DS_READ  1                      /* unlesbar                     */
-#define DS_GPT   2                      /* GPT: nur ansehen             */
+#define DS_GPT   2                      /* GPT ueber 2 TB oder das Plattenende
+                                           hinaus: nur ansehen           */
 #define DS_MANY  3                      /* zu viele logische Laufwerke  */
+#define DS_BAD   4                      /* GPT in beiden Kopien beschaedigt */
 
 #define R_DISK   0                      /* Zeilenarten                  */
 #define R_PRI    1
@@ -61,7 +68,9 @@ char *hex2(unsigned char v);
 struct ptype { unsigned char t; const char *n; };
 extern const struct ptype types[];
 #define NPICK 9                         /* so viele stehen zur Auswahl    */
-const char *type_str(unsigned char t);
+extern const struct ptype gtypes[];     /* dasselbe fuer GPT-Platten      */
+#define NGPICK 7
+const char *type_str(unsigned d, unsigned char t);
 
 void sel(unsigned d);                   /* Tabelle der Platte d -> pt[], lg[] */
 void load_mounts(void);
@@ -76,6 +85,7 @@ void build(void);                       /* Zeilen neu aufbauen            */
 void find_row(unsigned d, unsigned long start);
 struct part *row_part(struct row *r);
 struct pinfo *row_info(struct row *r);
+unsigned part_no(struct row *r);        /* Nummer in der Tabelle          */
 int is_part(struct row *r);
 int is_active(struct row *r);
 int mount_str(struct row *r, char *out);   /* "D:" oder "C:\\DATEN"; 0 = nicht */
@@ -97,6 +107,10 @@ void plan_del(struct row *r);
 int plan_own_code(struct row *r);       /* 0: logisches Laufwerk braucht put_code */
 void plan_active(struct row *r, int on);
 int plan_type(struct row *r, unsigned char t);  /* 0 = war schon so        */
+/* Art der Tabelle wechseln (MBR <-> GPT): nur ohne Partitionen oder bei
+   beschaedigter GPT */
+int plan_can_table(unsigned d);
+void plan_table(unsigned d, int to_gpt);
 
 #define PW_OK     0
 #define PW_BUSY   1                     /* Dateien offen                  */

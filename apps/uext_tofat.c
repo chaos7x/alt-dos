@@ -831,7 +831,15 @@ static int do_tofat(unsigned want)
         puts("Das Journal ist nicht leer - zuerst CHKDSK /F ausf\x81hren. Nichts ge\x84ndert.\n");
         return 3;
     }
-    if (tf_probe()) {
+    if (tfi.flags & FSI_GPT) {          /* GPT: Eintrag erst am Ende, hier
+                                           nur die Geometrie fuer den BPB */
+        static struct fapi_diskinfo gdi;
+        if (tfi.disk && !DosDiskInfo(tfi.disk - 1, &gdi) && gdi.spt && gdi.spt <= 63 &&
+            gdi.heads && gdi.heads <= 255) {
+            tf_hh = gdi.heads;
+            tf_ss = gdi.spt;
+        }
+    } else if (tf_probe()) {
         puts("Der Eintrag in der Partitionstabelle wurde nicht gefunden. Nichts ge\x84ndert.\n");
         return 3;
     }
@@ -1138,8 +1146,10 @@ big:
         goto werr;
     DosClose(hd);
     l = s + total > 16450560UL;         /* hinter 1024 Zylindern: LBA    */
-    if (tf_settype((unsigned char)(want == 32 ? (l ? 0x0C : 0x0B)
-                                              : (l ? 0x0E : total < 65536UL ? 0x04 : 0x06))))
+    if (tfi.flags & FSI_GPT
+            ? gpt_settype(tfi.disk, c_hidden, c_hidden, GT_DATA, isec)
+            : tf_settype((unsigned char)(want == 32 ? (l ? 0x0C : 0x0B)
+                                         : (l ? 0x0E : total < 65536UL ? 0x04 : 0x06))))
         puts("Hinweis: Partitionstyp konnte nicht ge\x84ndert werden.\n");
     put_num(tf_files, 0);
     puts(" Dateien und ");

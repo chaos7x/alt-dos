@@ -623,7 +623,8 @@ static int do_to16(void)
     for (i = 0; i < 512; i++)           /* zum Wiederfinden (set_ptype) */
         ob[i] = b[i];
     DosClose(hd);
-    if (set_ptype2(fi.hidden))
+    if (fi.flags & FSI_GPT ? gpt_settype(fi.disk, fi.hidden, fi.hidden, GT_DATA, sec)
+                           : set_ptype2(fi.hidden))
         puts("Hinweis: Partitionstyp konnte nicht ge\x84ndert werden (AT-DOS liest das\n"
              "Laufwerk trotzdem, MS-DOS erst mit Typ 06h/0Eh).\n");
     puts("Umwandlung beendet: FAT16, ");

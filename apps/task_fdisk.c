@@ -290,7 +290,8 @@ static int draw_parts(int r)
         at(r++, 0, ln);
     }
     if (!any)
-        at(r++, 4, "Keine Partitionen definiert");
+        at(r++, 4, gpt == GPT_NONE ? "Keine Partitionen definiert" :
+                                     "Festplatte mit GPT - die Partitionen zeigt CFDISK.");
     return r;
 }
 
@@ -952,12 +953,17 @@ static void main_menu(void)
             if (lg[i].boot == 0x80)
                 act = 1;
     }
+    if (gpt == GPT_OK || gpt == GPT_BIG)
+        for (i = 0; i < nlg; i++)
+            act |= lg[i].boot;
     if (!act && disk == 0) {
         error("ACHTUNG! Keine Partition ist aktiv - Festplatte 1 kann nicht gestartet");
         at(23, 4, "werden, bis eine Partition aktiviert wurde.");
     }
     if (!hd_locked)
         at(16, 4, "(Festplatte wird benutzt - nur Anzeige m\x94glich)");
+    else if (gpt == GPT_OK || gpt == GPT_BIG)
+        at(16, 4, "(Festplatte mit GPT - bitte mit CFDISK bearbeiten)");
     esc_line("dr\x81" "cken, um FDISK zu beenden");
 }
 
@@ -1012,6 +1018,11 @@ void main(void)
         k = numval(0);
         if (!hd_locked && k >= 1 && k <= 3) {
             error("Die Festplatte wird gerade benutzt (offene Dateien).");
+            wait_esc(0);
+            continue;
+        }
+        if (k >= 1 && k <= 3 && (gpt == GPT_OK || gpt == GPT_BIG)) {
+            error("Festplatte mit GPT: bitte mit CFDISK bearbeiten.");
             wait_esc(0);
             continue;
         }

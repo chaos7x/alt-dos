@@ -41,8 +41,10 @@ char *size_str(unsigned long s)
         v = s >> 21;
         rest = (unsigned)((s >> 11) & 1023) / 103;
         scopy(tb2, ns(v, 0), sizeof(tb2));
-        scat(tb2, ",", sizeof(tb2));
-        scat(tb2, ns(rest, 0), sizeof(tb2));
+        if (v < 100) {                  /* hoechstens 7 Zeichen (Spalte) */
+            scat(tb2, ",", sizeof(tb2));
+            scat(tb2, ns(rest, 0), sizeof(tb2));
+        }
         scat(tb2, " GB", sizeof(tb2));
     }
     return tb2;
@@ -70,9 +72,21 @@ const struct ptype types[] = {
 };
 #define NTYPES (sizeof(types) / sizeof(types[0]))
 
-const char *type_str(unsigned char t)
+const struct ptype gtypes[] = {
+    { GT_DATA, "Daten" }, { GT_LINUX, "Linux" }, { GT_SWAP, "Linux Swap" },
+    { GT_EFI, "EFI-System" }, { GT_RECOV, "Wiederherstellung" },
+    { GT_MSR, "MS reserviert" }, { GT_BIOS, "BIOS-Start (GRUB)" }
+};
+
+const char *type_str(unsigned d, unsigned char t)
 {
     unsigned i;
+    if (ds[d].gpt) {
+        for (i = 0; i < NGPICK; i++)
+            if (gtypes[i].t == t)
+                return gtypes[i].n;
+        return "Unbekannt";
+    }
     for (i = 0; i < NTYPES; i++)
         if (types[i].t == t)
             return types[i].n;
@@ -95,6 +109,12 @@ void sel(unsigned d)
     cylsz = p->cylsz;
     di.sectors = p->sectors;
     lg_more = p->state == DS_MANY;
+    mbr_secs = p->mbr_secs;
+    raw_secs = p->raw_secs;
+    gfirst = p->gfirst;
+    glast = p->glast;
+    gnum = p->gnum;
+    gpt = p->gpt;
     cd = (int)d;
 }
 
@@ -119,7 +139,7 @@ static unsigned part_sum(unsigned s, const struct part *p)
 
 static unsigned tab_sum(void)
 {
-    unsigned s = 0, i;
+    unsigned s = (unsigned)gpt, i;
     for (i = 0; i < 4; i++) {
         pt[i].ebr = 0;
         s = part_sum(s, &pt[i]);
@@ -204,7 +224,7 @@ void load_one(unsigned d)
     struct dsk *p = &ds[d];
     unsigned i;
     p->state = DS_OK;
-    p->dirty = p->code = 0;
+    p->dirty = p->code = p->gpt = p->gfix = 0;
     cd = -1;
     if (open_disk(d, 0)) {
         p->state = DS_READ;
@@ -217,11 +237,19 @@ void load_one(unsigned d)
         close_disk();
         return;
     }
-    for (i = 0; i < 4; i++)
-        if (pt[i].type == 0xEE)
-            p->state = DS_GPT;
+    p->gpt = gpt == GPT_OK || gpt == GPT_BIG;
+    p->gfix = p->gpt && gp.fix;
+    if (gpt == GPT_BAD)
+        p->state = DS_BAD;
     if (lg_more)
         p->state = DS_MANY;
+    if (gpt == GPT_BIG)
+        p->state = DS_GPT;
+    p->mbr_secs = mbr_secs;
+    p->raw_secs = raw_secs;
+    p->gfirst = gfirst;
+    p->glast = glast;
+    p->gnum = gnum;
     p->sectors = di.sectors;
     p->heads = heads;
     p->spt = spt;
@@ -318,6 +346,13 @@ struct pinfo *row_info(struct row *r)
     return r->kind == R_LOG ? &ds[r->d].li[r->idx] : &ds[r->d].pi[r->idx];
 }
 
+unsigned part_no(struct row *r)
+{
+    if (ds[r->d].gpt)
+        return (unsigned)row_part(r)->ebr + 1;
+    return r->kind == R_LOG ? r->idx + 5U : r->idx + 1U;
+}
+
 int is_part(struct row *r)
 {
     return r->kind == R_PRI || r->kind == R_LOG;
@@ -327,6 +362,8 @@ int is_part(struct row *r)
 int is_active(struct row *r)
 {
     struct dsk *p = &ds[r->d];
+    if (p->gpt)
+        return r->kind == R_LOG && p->lg[r->idx].boot != 0;
     if (r->kind == R_LOG)
         return p->lg[r->idx].boot == 0x80 && p->pt[p->ext].boot == 0x80;
     return r->kind == R_PRI && p->pt[r->idx].boot == 0x80;
@@ -409,7 +446,7 @@ static unsigned free_slot(unsigned d)
 
 int plan_can_new(struct row *r)
 {
-    if (r->kind == R_LFREE)
+    if (r->kind == R_LFREE || ds[r->d].gpt)
         return ds[r->d].nlg == MAXLOG ? PN_LFULL : PN_OK;
     return free_slot(r->d) == 4 ? PN_FULL : PN_OK;
 }
@@ -417,7 +454,7 @@ int plan_can_new(struct row *r)
 int plan_can_log(struct row *r)
 {
     struct dsk *p = &ds[r->d];
-    return r->kind == R_FREE && p->ext == 4 && r->size >= p->spt + p->cylsz;
+    return r->kind == R_FREE && !p->gpt && p->ext == 4 && r->size >= p->spt + p->cylsz;
 }
 
 unsigned long plan_room(struct row *r, int log, int fs)
@@ -435,6 +472,16 @@ struct pinfo *plan_new(struct row *r, int log, int fs, unsigned long size)
     int k;
 
     sel(d);
+    if (gpt) {
+        end = align_up(a + size);
+        if (end > a + room)
+            end = a + room;
+        k = add_gpt(a, end - a, fat_type(fs, 0, 0));
+        f = &ds[d].li[k < 0 ? 0 : k];   /* voll: plan_can_new hat gewarnt */
+        clr_info(f);
+        touched(d, a);
+        return f;
+    }
     if (r->kind == R_LFREE)
         log = 1;
     else if (log) {                     /* erweiterte ueber die Luecke  */
@@ -474,7 +521,7 @@ void plan_del(struct row *r)
 
     sel(d);
     if (kind == R_LOG) {
-        if (lg[k].boot == 0x80 && pt[ext].boot == 0x80)
+        if (!gpt && lg[k].boot == 0x80 && pt[ext].boot == 0x80)
             pt[ext].boot = 0;           /* das aktive ist weg           */
         del_logical(k);
         for (i = k; i < nlg; i++)
@@ -492,9 +539,11 @@ void plan_del(struct row *r)
 int plan_own_code(struct row *r)
 {
     int own;
-    if (r->kind != R_LOG || r->d || ds[0].code)
+    /* MBR: nur die erste Platte startet; GPT (alle Partitionen sind R_LOG):
+       jede, das BIOS einer VM waehlt frei */
+    if (r->kind != R_LOG || (r->d && !ds[r->d].gpt) || ds[r->d].code)
         return 1;
-    own = open_disk(0, 0) == 0 && own_mbr();    /* der Startcode muss der  */
+    own = open_disk(r->d, 0) == 0 && own_mbr();    /* der Startcode muss der  */
     close_disk();                               /* Kette folgen            */
     cd = -1;
     return own;
@@ -508,9 +557,11 @@ void plan_active(struct row *r, int on)
         pt[i].boot = 0;
     for (i = 0; i < nlg; i++)
         lg[i].boot = 0;
-    if (on && r->kind == R_LOG)
-        lg[r->idx].boot = pt[ext].boot = 0x80;
-    else if (on)
+    if (on && r->kind == R_LOG) {
+        lg[r->idx].boot = 0x80;
+        if (!gpt)
+            pt[ext].boot = 0x80;
+    } else if (on)
         pt[r->idx].boot = 0x80;
     touched(r->d, r->start);
 }
@@ -525,6 +576,42 @@ int plan_type(struct row *r, unsigned char t)
     p->type = t;
     touched(r->d, r->start);
     return 1;
+}
+
+int plan_can_table(unsigned d)
+{
+    unsigned i;
+    if (ds[d].state != DS_OK)
+        return ds[d].state == DS_BAD;
+    for (i = 0; i < 4 && !ds[d].pt[i].type; i++)
+        ;
+    return i == 4 && !ds[d].nlg && ds[d].raw_secs >= 4096;
+}
+
+void plan_table(unsigned d, int to_gpt)
+{
+    struct dsk *p = &ds[d];
+    unsigned i;
+    cd = -1;
+    for (i = 0; i < 4; i++)
+        p->pt[i].type = p->pt[i].boot = 0;
+    p->nlg = 0;
+    p->ext = 4;
+    p->state = DS_OK;
+    p->gpt = (unsigned char)to_gpt;
+    p->code = 1;                        /* jede hat ihren Startcode      */
+    if (to_gpt) {
+        p->cylsz = 2048;
+        p->sectors = p->raw_secs;
+        p->gfirst = 34;
+        p->glast = p->raw_secs - 34;
+        p->gnum = GPT_MAXENT;
+    } else {
+        p->cylsz = p->heads * p->spt;
+        p->sectors = p->mbr_secs;
+    }
+    sel(d);
+    touched(d, 0);
 }
 
 /* ---- Schreiben ------------------------------------------------------------ */
@@ -612,7 +699,8 @@ static int lock_gone(unsigned d)
 static void wipe(struct part *p, struct pinfo *f)
 {
     if (p->type && f->isnew)            /* wird formatiert: alte Reste weg, */
-        wipe83(p->start, f->fmt ? 0x83 : p->type);  /* sonst ohne Buchstabe */
+        /* sonst ohne Buchstabe */
+        wipe83(p->start, f->fmt || gpt ? 0x83 : p->type);
 }
 
 int plan_write(unsigned d, int *reboot)
@@ -651,7 +739,7 @@ int plan_write(unsigned d, int *reboot)
     }
     bad = ds[d].code && put_code();
     if (!bad)
-        bad = write_ebrs() || write_mbr();
+        bad = gpt ? write_gpt() : write_ebrs() || write_mbr() || leave_gpt();
     for (i = 0; !bad && i < 4; i++)
         wipe(&pt[i], &ds[d].pi[i]);
     for (i = 0; !bad && i < nlg; i++)

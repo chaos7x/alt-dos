@@ -1669,6 +1669,9 @@ struct fapi_fsinfo {
 #define FSI_NOMEDIA         0x08    /* Disketten- oder CD-Laufwerk leer */
 #define FSI_REMDISK         0x10    /* Wechselplatte (ZIP, MO): FORMAT nimmt F0h */
 #define FSI_REMOTE          0x20    /* Netzlaufwerk (NET USE)           */
+#define FSI_GPT             0x40    /* Partition einer GPT-Platte (6.7): ptype
+                                       nennt nur die Art, 07h = Daten (FAT,
+                                       HPFS, NTFS, exFAT)                 */
 #define HT_PIPE             1
 #define HT_CONSOLE          2
 #define STDIN               0       /* Standard-Handles, Vorgabe Konsole */

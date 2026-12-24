@@ -33,6 +33,7 @@
 #include "kern.h"
 #include "mem.h"
 #include "ifs.h"
+#include "gpt.h"
 #include "../include/fapi_abi.h"
 #include "../include/drv.h"
 #include "task.h"
@@ -713,7 +714,8 @@ static void g_mounts(void)
         if (!v->present && !v->used)
             continue;
         if (v->drv == &pfs_driver) P0("proc     ");
-        else if (v->part) PF("blk%up%-3u ", v->blk, v->part);
+        else if (v->part) PF("blk%up%-3u ", v->blk,
+                             IS_GPTPART(v->part) ? v->part - GPT_PART + 1 : v->part);
         else PF("blk%-5u ", v->blk);
         if (join_drv[d] >= 0 && pt_sel) /* JOIN, MOUNT=, PROCFS=C:\PROC   */
             PF("%c:%S", 'A' + join_drv[d],

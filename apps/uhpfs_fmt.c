@@ -476,7 +476,8 @@ static int do_format(int quick)
             goto werr;
     }
     DosClose(hd);                       /* Kernel haengt neu ein          */
-    if (hp_ptype(ffi.hidden))
+    if (ffi.flags & FSI_GPT ? gpt_settype(ffi.disk, ffi.hidden, ffi.hidden, GT_DATA, pb)
+                            : hp_ptype(ffi.hidden))
         puts("Hinweis: Partitionstyp konnte nicht auf 07h gesetzt werden.\r\n");
     puts("Formatieren beendet (HPFS, ");
     put_num(n >> 11, 0);

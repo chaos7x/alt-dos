@@ -157,9 +157,6 @@ msgstr "There are too many pending folders. Please apply first."
 msgid "Die Platte hat schon vier primΣre Partitionen. Eine erweiterte Partition nimmt weitere logische Laufwerke auf."
 msgstr "The disk already has four primary partitions. An extended partition can hold more logical drives."
 
-msgid "Mehr als 24 logische Laufwerke kennt AT-DOS nicht."
-msgstr "AT-DOS supports up to 24 logical drives."
-
 msgid "Neue Partition"
 msgstr "New Partition"
 
@@ -177,9 +174,6 @@ msgstr "Delete: "
 
 msgid " mit allen logischen Laufwerken"
 msgstr " with all logical drives"
-
-msgid "Von einem logischen Laufwerk startet der Rechner nur mit dem Startcode von AT-DOS. Soll er den vorhandenen Startcode (MBR) ersetzen?"
-msgstr "The computer starts from a logical drive only with the AT-DOS boot code. Replace the existing boot code (MBR)?"
 
 msgid "Aktiv setzen: "
 msgstr "Set active: "
@@ -393,3 +387,33 @@ msgstr "&Size:"
 
 msgid "Gr÷▀e"
 msgstr "Size"
+
+msgid "Partition "
+msgstr "Partition "
+
+msgid "GPT defekt"
+msgstr "GPT bad"
+
+msgid "Mehr als 24 logische Laufwerke oder GPT-Partitionen gehen nicht."
+msgstr "No more than 24 logical drives or GPT partitions."
+
+msgid "Von einem logischen Laufwerk oder einer GPT-Platte startet der Rechner nur mit dem Startcode von AT-DOS. Soll er den vorhandenen Startcode (MBR) ersetzen?"
+msgstr "The PC boots from a logical drive or a GPT disk only with the AT-DOS boot code. Replace the existing boot code (MBR)?"
+
+msgid "Eine neue GPT-Tabelle anlegen? Sie nimmt bis zu 24 gleichrangige Partitionen auf. MS-DOS und Windows bis ME lesen sie nicht."
+msgstr "Create a new GPT table? It holds up to 24 equal partitions. MS-DOS and Windows up to ME cannot read it."
+
+msgid "Wieder eine MBR-Tabelle anlegen? Sie nimmt vier primΣre Partitionen auf, eine davon als erweiterte."
+msgstr "Create an MBR table again? It holds four primary partitions, one of them as extended."
+
+msgid "Tabelle: "
+msgstr "Table: "
+
+msgid " bekommt eine GPT"
+msgstr " gets a GPT"
+
+msgid " bekommt einen MBR"
+msgstr " gets an MBR"
+
+msgid "&MBR/GPT wechseln..."
+msgstr "Switch &MBR/GPT..."
