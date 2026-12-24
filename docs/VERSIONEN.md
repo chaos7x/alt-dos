@@ -1464,7 +1464,7 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 (`cherry-pick -x`), Neues zählt zur 5.7. `VERSION` steht auf 5.7
 (`FAPI_VERSION` 0546h). Die CI baut aus `5.x` weiter die Vorabversion
 `v5.x`, aus `5.6` seit der Freigabe
-(23.12.2026) das Release `v5.6`, seit 24.12.2026 `v5.6.1`.
+(23.12.2026) das Release `v5.6`, seit 24.12.2026 `v5.6.1`, dann `v5.6.2`.
 
 Neu in 5.7:
 
