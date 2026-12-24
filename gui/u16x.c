@@ -1129,8 +1129,11 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
    WH_KEYBOARD nur fuer echte Tasten (nicht fuer gepostete), WH_CALLWNDPROC
    nicht bei DispatchMessage und mit wParam 0 aus der eigenen Task;
    Unhook* melden 0 fuer unbekannte Haken. Alte Schnittstelle
-   SetWindowsHook/UnhookWindowsHook ueber dieselbe Tabelle. */
-#define NHK 16
+   SetWindowsHook/UnhookWindowsHook ueber dieselbe Tabelle; dort gelten
+   alle Haken ausser WH_MSGFILTER fuer das ganze System (24.12.2026: das
+   Lernprogramm von Excel 5, CBTLIB4.DLL, sieht nur so, was Excel tut).
+   own = anmeldende Task, mit ihrem Ende faellt der Haken weg. */
+#define NHK 32
 #define WH_CBT 5
 #define HCBT_CREATEWND 3
 #define WH_CALLWNDPROC 4
@@ -1138,8 +1141,13 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
 #define WH_GETMESSAGE 3
 #define WH_MSGFILTER (-1)
 #define WH_SYSMSGFILTER 6
-static struct { short id; WORD task; DWORD proc; WORD h; } hk[NHK];
+static struct { short id; WORD task, own; DWORD proc; WORD h; } __far hk[NHK];
+static short hk_cur = -1;              /* gerade laufender Haken (DefHookProc) */
+#define WH_JOURNALPLAYBACK 1
 WORD __far hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
+WORD __far hk_jr;                      /* WH_JOURNALPLAYBACK-Haken angemeldet */
+static DWORD jr_due;                   /* naechstes Ereignis nicht vorher (ms) */
+static WORD jr_in;                     /* laeuft gerade (Task + 1)            */
 static WORD hk_seq = 0x6000;
 
 DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
@@ -1151,10 +1159,15 @@ DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
     if (i < NHK && proc) {
         hk[i].id = id;
         hk[i].task = task;
+        hk[i].own = (WORD)(cur_task + 1);
         hk[i].proc = proc;
         hk[i].h = ++hk_seq;
         if (id == WH_CALLWNDPROC)
             hk_cwp++;
+        if (id == WH_JOURNALPLAYBACK) {
+            hk_jr++;
+            jr_due = 0;
+        }
         return MAKELONG(hk[i].h, 0x6000);
     }
     return MAKELONG(++hk_seq, 0x6000);          /* voll: nur angenommen  */
@@ -1164,6 +1177,8 @@ static void hk_drop(short i)
 {
     if (hk[i].id == WH_CALLWNDPROC && hk_cwp)
         hk_cwp--;
+    if (hk[i].id == WH_JOURNALPLAYBACK && hk_jr)
+        hk_jr--;
     hk[i].h = 0;
 }
 
@@ -1189,16 +1204,20 @@ void hook_task_end(int t)
 {
     short i;
     for (i = 0; i < NHK; i++)
-        if (hk[i].h && hk[i].task == (WORD)(t + 1))
+        if (hk[i].h && (hk[i].task == (WORD)(t + 1) || hk[i].own == (WORD)(t + 1)))
             hk_drop(i);
+    if (jr_in == (WORD)(t + 1))         /* im Haken beendet */
+        jr_in = 0;
 }
 
 /* alte Schnittstelle (Windows 3.0): Rueckgabe wie gemessen 0 beim ersten
    Haken der Art, bei WH_MSGFILTER aber die Kennung (R_IPC, MAKEAPP bricht
-   sonst ab); DefHookProc (user2.c) reicht nicht weiter */
+   sonst ab). Gueltig wie Windows fuer alle Tasks, nur WH_MSGFILTER allein
+   fuer die eigene */
 DWORD API SetWindowsHook(short id, DWORD proc)
 {
-    DWORD h = SetWindowsHookEx(id, proc, 0, (WORD)(cur_task + 1));
+    DWORD h = SetWindowsHookEx(id, proc, 0,
+                               id == WH_MSGFILTER ? (WORD)(cur_task + 1) : 0);
     return id == WH_MSGFILTER ? h : 0;
 }
 
@@ -1230,9 +1249,24 @@ static DWORD hk_call(short i, short code, WORD wp, DWORD lp)
 {
     static WORD w[4];
     WORD t = hk[i].task ? hk[i].task - 1 : (WORD)cur_task;
+    short v = hk_cur;
+    DWORD r;
     w[0] = (WORD)code; w[1] = wp; w[2] = HIWORD(lp); w[3] = LOWORD(lp);
-    return (DWORD)call16f((void FAR *)hk[i].proc,
-                          t < NWT && wt[t].used ? wt[t].hinst : 0, 4, w);
+    hk_cur = i;
+    r = (DWORD)call16f((void FAR *)hk[i].proc,
+                       t < NWT && wt[t].used ? wt[t].hinst : 0, 4, w);
+    hk_cur = v;
+    return r;
+}
+
+/* DefHookProc: weiter an den naechsten aelteren Haken derselben Art */
+DWORD hook_next(short code, WORD wp, DWORD lp)
+{
+    short j;
+    if (hk_cur < 0 || !hk[hk_cur].h)
+        return 0;
+    j = hk_find(hk[hk_cur].id, hk[hk_cur].h);
+    return j >= 0 ? hk_call(j, code, wp, lp) : 0;
 }
 
 DWORD API CallNextHookEx(DWORD hh, short code, WORD wp, DWORD lp)
@@ -1248,9 +1282,9 @@ DWORD API CallNextHookEx(DWORD hh, short code, WORD wp, DWORD lp)
 
 /* CreateWindowEx: HCBT_CREATEWND, lParam -> CBT_CREATEWND {lpcs,
    hwndInsertAfter}. Nicht 0 = Fenster nicht anlegen */
-static struct { DWORD lpcs; WORD after; } cbt_cw;
 BOOL hook_cbt_create(HWND h, void FAR *cs)
 {
+    struct { DWORD lpcs; WORD after; } cbt_cw;
     short i = hk_find(WH_CBT, 0);
     if (i < 0)
         return 0;
@@ -1303,6 +1337,79 @@ BOOL hook_cbt(short code, WORD wp, DWORD lp)
     return i >= 0 && hk_call(i, code, wp, lp) != 0;
 }
 
+/* WH_JOURNALPLAYBACK (Lernprogramme: Microsoft CBT in Excel 5): hat die
+   Task des aktiven Fensters nichts mehr in ihrer Schlange, kommt die
+   naechste Eingabe vom Haken statt von Tastatur und Maus. HC_GETNEXT
+   fuellt EVENTMSG und liefert die Wartezeit bis dahin (0 = jetzt),
+   HC_SKIP geht zum naechsten Ereignis. WM_QUEUESYNC wird keine Nachricht,
+   sondern meldet WH_CBT HCBT_QS: bis hierher ist alles verarbeitet. Echte
+   Eingaben bleiben - anders als unter Windows - daneben moeglich, damit
+   ein haengendes Lernprogramm die Oberflaeche nicht sperrt. */
+#define HC_GETNEXT 1
+#define HC_SKIP 2
+#define HCBT_QS 2
+#define WM_QUEUESYNC 0x0023
+DWORD API GetTickCount(void);
+WORD API GetWindowTask(HWND h);
+void API GetCursorPos(POINT FAR *p);
+extern WORD rg_ss, rg_sp;
+void rg_keybd(void);
+void rg_mouse(void);
+
+/* user_task_has_work: Task t soll ihr naechstes Ereignis abholen */
+BOOL hook_jr_due(int t)
+{
+    HWND a = GetActiveWindow();
+    return (!a || GetWindowTask(a) == (WORD)(t + 1)) &&
+           (long)(GetTickCount() - jr_due) >= 0;
+}
+
+/* user_get_msg bei leerer Schlange; 1 = Ereignis eingespeist */
+BOOL hook_journal(void)
+{
+    struct { WORD msg, pl, ph; DWORD time; } ev;
+    WORD rg[10], m;
+    POINT p;
+    DWORD r;
+    short i = hk_find(WH_JOURNALPLAYBACK, 0);
+    if (i < 0 || jr_in || !hook_jr_due(cur_task))
+        return 0;
+    ev.msg = ev.pl = ev.ph = 0;
+    ev.time = GetTickCount();
+    jr_in = (WORD)(cur_task + 1);
+    r = hk_call(i, HC_GETNEXT, 0, (DWORD)(void FAR *)&ev);
+    jr_in = 0;
+    if (r) {
+        jr_due = GetTickCount() + r;
+        return 0;
+    }
+    jr_due = GetTickCount();
+    m = ev.msg;
+    for (i = 0; i < 10; i++)
+        rg[i] = 0;
+    rg_ss = SELOF((void FAR *)rg);
+    rg_sp = OFFOF((void FAR *)rg);
+    if (m >= 0x0100 && m <= 0x0105 && (m & 2) == 0) {   /* Taste */
+        rg[9] = (ev.pl & 0xFF) | ((m & 1) ? 0x8000 : 0);
+        rg[6] = (ev.pl >> 8) | ((ev.ph & 0x8000) ? 0x0100 : 0);
+        rg_keybd();
+    } else if (m >= 0x0200 && m <= 0x0209) {
+        static const BYTE __far mf[10] = { 0, 2, 4, 2, 8, 0x10, 8, 0x20, 0x40, 0x20 };
+        GetCursorPos(&p);
+        rg[9] = 1 | mf[m - 0x0200];
+        rg[6] = ev.pl - p.x;
+        rg[8] = ev.ph - p.y;
+        rg_mouse();
+    } else if (m == WM_QUEUESYNC)
+        hook_cbt(HCBT_QS, ev.pl, 0);
+    if ((i = hk_find(WH_JOURNALPLAYBACK, 0)) >= 0) {
+        jr_in = (WORD)(cur_task + 1);
+        hk_call(i, HC_SKIP, 0, 0);
+        jr_in = 0;
+    }
+    return 1;
+}
+
 /* Dialogschleife (MSGF_DIALOGBOX 0) und CallMsgFilter: erst
    WH_SYSMSGFILTER, dann WH_MSGFILTER; nicht 0 = erledigt */
 BOOL hook_msgf(MSG FAR *m, short code)
@@ -1317,24 +1424,25 @@ BOOL API CallMsgFilter(MSG FAR *m, short code) { return hook_msgf(m, code); }
 
 /* SendMessage: WH_CALLWNDPROC mit CWPSTRUCT {lParam, wParam, message,
    hwnd}; der Haken darf die Werte aendern */
-static struct { DWORD lp; WORD wp, msg, hwnd; } cwp;
-static BYTE cwp_in;
+static WORD cwp_in;                    /* Bit je Task: laeuft gerade im Haken */
 BYTE __far hk_cwp_skip;                       /* DispatchMessage: kein Haken   */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
 {
+    struct { DWORD lp; WORD wp, msg, hwnd; } cwp;   /* je Task: Haken darf abgeben */
     short i;
+    WORD bit = 1U << (cur_task + 1);
     if (hk_cwp_skip) {
         hk_cwp_skip = 0;
         return;
     }
     ole_menu_cwp(*h, *m, *wp, *lp);             /* OLE: gemeinsames Menue */
-    if (!hk_cwp || cwp_in || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
+    if (!hk_cwp || (cwp_in & bit) || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
         return;
-    cwp_in = 1;                         /* Haken sendet selbst: nicht nochmal */
+    cwp_in |= bit;                      /* Haken sendet selbst: nicht nochmal */
     cwp.lp = *lp; cwp.wp = *wp; cwp.msg = *m; cwp.hwnd = *h;
     hk_call(i, 0, 0, (DWORD)(void FAR *)&cwp);
     *lp = cwp.lp; *wp = cwp.wp; *m = cwp.msg; *h = cwp.hwnd;
-    cwp_in = 0;
+    cwp_in &= ~bit;
 }
 
 

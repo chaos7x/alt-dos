@@ -138,6 +138,8 @@ struct wtask {
     BYTE  sent;                 /* 1 steht an, 3 in Arbeit, 2 erledigt */
     WORD  s_hwnd, s_msg, s_wp, s_from;
     DWORD s_lp, s_res;
+    BYTE s_rep;                 /* gezaehlt: ReplyMessage hat geantwortet */
+    BYTE s_bc;                  /* sendet gerade einen Rundruf          */
     BYTE  wait_reply;
     char  name[9];
     BYTE  show0;                /* WinExec-Anzeige + 1 fuers erste Hauptfenster (FX) */
@@ -258,6 +260,7 @@ int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
 int   np_load(WORD sel);                         /* #NP (gcrt np_entry) */
+void  xc_nomem(int t);                          /* Programm ohne Speicher beenden */
 void  gx_discard(void);                         /* eigene Codesegmente verwerfbar (A3) */
 void  w16_patch(WORD sel);                       /* PatchCodeHandle      */
 WORD  w16_lib_load(LPCSTR name);                  /* LoadLibrary (krnl.c) */

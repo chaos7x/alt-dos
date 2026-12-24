@@ -16,6 +16,7 @@
  */
 #include "gui.h"
 #include "../include/fapi_err.h"
+void user_sent(int t);                  /* user.c: an t Gesendetes bearbeiten */
 DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
@@ -2330,6 +2331,19 @@ static void xc_stack(struct fapi_xcpt_info FAR *i)
     }
     glogs("", xc_msg);
 }
+unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
+#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+static const char __far xc_fmtm[] =
+    "Nicht genug Speicher: %s wurde beendet.";
+/* Programm t fehlt Speicher fuer eigenen Code oder ausgelagerte Daten
+   (np_load, gui_xcpt): nur dieses beenden */
+void xc_nomem(int t)
+{
+    gdi_xreset();
+    _wsprintf(xc_msg, xc_fmtm, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name);
+    glogs("", xc_msg);
+    task_exit(t, 0xFF);                     /* -> Hauptschleife            */
+}
 void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
 {
     int t = cur_task;
@@ -2343,6 +2357,14 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
         puts("\r\n");
         DosExit(255);
     }
+#ifndef CPU386
+    /* ausgelagertes Segment, fuer das kein Speicher da ist (seg_np) */
+    if ((i->vec == 11 || i->vec == 12) && (i->err & 4) &&
+        !(lar_p(i->err | 7) & 0x8000u)) {
+        xc_arm();
+        xc_nomem(t);
+    }
+#endif
     glogfn(xc_log, t);
     xc_stack(i);
     _wsprintf(xc_msg, xc_fmt, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name,
@@ -2609,8 +2631,37 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        FX-Programme haben keine hInstance, dort weiter 33 */
     if ((i = fx_kind(we_path)) <= 0) {
         i = task_start(we_path, a, show);
-        if (!i)
-            return ts_hinst > 32 ? ts_hinst : 33;
+        if (!i) {
+            /* sendet das neue Programm schon beim Start einen Rundruf
+               (SendMessage an HWND_BROADCAST), nimmt ihn der Aufrufer
+               noch in WinExec an, und zwar an allen seinen Fenstern:
+               Excel 5 wartet gleich danach in GetMessage nur noch auf
+               die Antwort des Lernprogramms und kaeme sonst nie weiter.
+               Gezielt Gesendetes bleibt liegen, bis der Aufrufer selbst
+               Nachrichten holt: Access 2.0 oeffnet seinen Ratgeber nur
+               dann */
+            WORD hi = ts_hinst > 32 ? ts_hinst : 33;
+            struct wtask *k = &wt[cur_task];
+            int n;
+            for (n = NWT - 1; n >= 0; n--)
+                if (wt[n].used && wt[n].hinst == ts_hinst)
+                    break;
+            /* laeuft der Rundruf noch, kann er erst bei einem anderen
+               Programm sein (Programm-Manager): dann liegt beim Aufrufer
+               noch nichts, er muss trotzdem warten */
+            if (cur_task >= 0 && n >= 0 && n != cur_task && wt[n].s_bc) {
+                do {                            /* samt allem, was der  */
+                    if (k->sent == 1)           /* Absender danach noch */
+                        user_sent(cur_task);    /* schickt              */
+                    else
+                        task_yield_to_main();
+                } while (k->sent == 1 ||
+                         (wt[n].used && wt[n].state != WT_DEAD &&
+                          (wt[n].s_bc ||
+                           (k->sent == 2 && k->s_from == n))));
+            }
+            return hi;
+        }
         /* NE, aber keine Task: nie an CONHOST weiterreichen (das meldete
            irrefuehrend "Das Programm laesst sich nicht starten", Test des
            Nutzers mit MSCPYDIS.DLL). Wie LoadModule von Windows: eine DLL
