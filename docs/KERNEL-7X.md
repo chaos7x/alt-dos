@@ -476,7 +476,71 @@ Beim Entwurf zu beachten:
   dafür reicht, ist vor dem ersten Code zu prüfen.
 - **HD Audio** schreibt gegen die Ton-DDI 1.0, wie dort schon vorgesehen.
 - **PRO/1000** ist eine Familie: `E1000.SYS` kennt die 8254x, neuere
-  Chips (e1000e, z. B. 82574L) brauchen eigene Kennungen und Wege.
+  Chips (e1000e, z. B. 82574L in Proxmox und VMware) brauchen eigene
+  Kennungen und Wege.
+
+### Weitere Karten in Proxmox und VMware Fusion
+
+Ergänzung des Nutzers (24.12.2026): für die VMs zählen neben VirtIO auch
+die übrigen Karten, die Proxmox und VMware Fusion (Intel-Mac) anbieten.
+Nach AHCI ist das nur ein Nebenprodukt, also **nach Schritt 2**.
+
+Mit den Treibern der Schritte 1 und 2 plus IDE läuft in beiden jede
+Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
+„6.x“ nennt den Treiber von heute; er ist Vorlage für 7.x.
+
+| Art | Proxmox | Fusion | 6.x | Für 7.x |
+|---|---|---|---|---|
+| Platte | IDE | IDE | `IDE.SYS` | IDE |
+| Platte | SATA (AHCI) | SATA | `AHCI.SYS` | Schritt 1 |
+| Platte | VirtIO Block, VirtIO SCSI | – | `VIOBLK`, `VIOSCSI` | Schritt 1 |
+| Platte | – (1) | NVMe | fehlt | Schritt 1 |
+| Platte | LSI 53C895A (Vorgabe von `scsihw`), 53C810 | – | `NCR8XX.SYS` | Nebenprodukt |
+| Platte | – | LSI 53C10xx | fehlt (2) | niedrig |
+| Platte | – | BusLogic BT-958 | offen (3) | niedrig |
+| Platte | PVSCSI | PVSCSI (4) | fehlt | niedrig |
+| Platte | MegaRAID SAS | – | fehlt | niedrig |
+| Netz | VirtIO | – | `VIONET.SYS` | Schritt 1 |
+| Netz | e1000 (82540EM, 82544GC, 82545EM) | e1000 (82545EM) | `E1000.SYS` | Schritt 2 |
+| Netz | e1000e | e1000e (82574L) | fehlt | mit Schritt 2 |
+| Netz | RTL8139, PCnet, PRO/100, NE2000 | PCnet („vlance“) | vorhanden (5) | Nebenprodukt |
+| Netz | vmxnet3 | vmxnet3 | fehlt | niedrig |
+| Bild | std (Bochs VBE) | – | VESA | UEFI (GOP)/VESA |
+| Bild | VirtIO-GPU | – | fehlt | Schritt 1 |
+| Bild | VMware SVGA II | SVGA II | nur VESA | niedrig |
+| Bild | Cirrus | – | `CIRRUS.SYS` | Nebenprodukt |
+| Bild | QXL | – | nur VESA | niedrig |
+| USB | xHCI | USB 3 | fehlt | Schritt 1 |
+| USB | UHCI, EHCI | USB 2 | `UHCI`, `EHCI` | Nebenprodukt |
+| Ton | HD Audio (ICH6, ICH9) | HD Audio | fehlt | Schritt 2 |
+| Ton | AC'97 | ES1371 | fehlt | niedrig |
+
+1. Proxmox bietet NVMe nicht als Plattenbus an, QEMU selbst kann es
+   (`-device nvme`) – dort wird der Treiber geprüft.
+2. Der 53C10xx ist trotz des Namens kein 53C8xx: er spricht Fusion-MPT
+   und braucht einen eigenen Treiber.
+3. `AHA154X.SYS` läuft mit dem BT-545C (ISA) in 86Box. Der BT-958 ist
+   eine PCI-Karte und geht damit nur, wenn seine ISA-kompatible Adresse
+   eingeschaltet ist; mit VMware nicht geprüft.
+4. Fehlt in der Geräteliste von Fusion 13. Nach Berichten aus Foren geht
+   es über die `.vmx`-Datei, nicht geprüft.
+5. `RTL8139`, `PCNET`, `E100`, `NE2000`.
+
+Reihenfolge, falls es sich ergibt (Vorschlag): **e1000e** gleich mit dem
+PRO/1000-Treiber, danach **SVGA II**, weil es beide Umgebungen bieten und
+Fusion kein VirtIO-Bild hat. **PVSCSI** und **vmxnet3** bringen nur Tempo,
+keine neue Geräteart. LSI 53C10xx, BT-958, MegaRAID, QXL, AC'97 und
+ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon
+können oder ohnehin planen.
+
+Fusion startet Intel-VMs per BIOS oder UEFI, sein BIOS-Rechner ist ein
+440BX wie der P3B-F. Auf Apple-Silicon-Macs laufen keine Intel-VMs.
+
+Quellen (gelesen 24.12.2026): Proxmox VE 9.3 `qm`-Handbuch und
+qemu-server (`QemuServer.pm`, `Network.pm`, `USB.pm`); VMware Fusion 13
+„Virtual Hardware Specifications“; Broadcom KB 321259 (Netzkarten).
+Fusion 13 nennt die Netzkarten nicht einzeln, die Zuordnung stammt aus
+dem KB-Artikel für VMware allgemein. In Fusion selbst ist nichts geprüft.
 
 ## Schon festgelegt (nur Verweise)
 
