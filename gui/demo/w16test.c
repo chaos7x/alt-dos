@@ -9,7 +9,7 @@
  * W16TESTC.PRN; PostScript nach W16TESTP.PS, farbig W16TESTQ.PS); schreibt
  * W16TEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER ...")
  * und zeigt die Zeichnungen im Fenster. Ohne Laufzeitbibliothek wie
- * HALLOW (w16crt.asm, Importe aus gui/ordinals.txt).
+ * HELLOW (w16crt.asm, Importe aus gui/ordinals.txt).
  */
 #include <windows.h>
 #include <commdlg.h>

@@ -199,7 +199,9 @@ static const char *const old_ico[] = {
     /* Namen der ersten Fassungen (bis 03.12.2026) */
     "DATEIEN", "WINFILE.EXE", "0", "NOTIZEN", "NOTEPAD.EXE", "0",
     "RECHNER", "CALC.EXE", "0", "UHR", "CLOCK.EXE", "0",
-    "PROGRAMM", "PROGMAN.EXE", "0", 0 };
+    "PROGRAMM", "PROGMAN.EXE", "0",
+    /* bis 24.12.2026 */
+    "KLANGREC", "SOUNDREC.EXE", "0", "CDSPIEL", "CDPLAYER.EXE", "0", 0 };
 
 /* Symbol idx aus Datei f (ohne Pfad: im Windows-Verzeichnis, sonst suchen
    wie beim Laden - bei alten Installationen ist es \DOS\GUI, die Programme
@@ -365,13 +367,13 @@ static void defaults(void)
     add_item(0, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
     add_item(0, "Systeminfo", "SYSINFO.EXE", "", 0);
     add_item(0, "Systemsteuerung", "CONTROL.EXE", "", 0);
-    add_item(0, "Druck-Manager", "DRUCKMAN.EXE", "", 0);
+    add_item(0, "Druck-Manager", "PRINTMAN.EXE", "", 0);
     scpy(g[1].name, "Zubeh\xF6r", sizeof(g[1].name));
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
     add_item(1, "Uhr", "CLOCK.EXE", "", 0);
     add_item(1, "Rechner", "CALC.EXE", "", 0);
-    add_item(1, "Klangrecorder", "KLANGREC.EXE", "", 0);
-    add_item(1, "CD-Spieler", "CDSPIEL.EXE", "", 0);
+    add_item(1, "Klangrecorder", "SOUNDREC.EXE", "", 0);
+    add_item(1, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     add_item(1, "Medienwiedergabe", "MEDIA.EXE", "", 0);
     add_item(1, "Kartei", "CARDFILE.EXE", "", 0);      /* osFree */
     ng = 4;                             /* Autostart leer wie Windows 3.1 */
@@ -390,25 +392,85 @@ static void defaults(void)
     save_grp(3);
 }
 
-/* alte Dateinamen der eigenen Programme (bis 03.12.2026) */
-static void renamed(char *s, short n)
+/* alte Dateinamen der eigenen Programme (bis 03.12.2026, die letzten vier
+   und die Klaenge bis 24.12.2026), je alt, neu */
+static const char *const ren_prg[] = {
+    "PROGRAMM", "PROGMAN", "DATEIEN", "WINFILE", "NOTIZEN", "NOTEPAD",
+    "UHR", "CLOCK", "RECHNER", "CALC", "DRUCKMAN", "PRINTMAN",
+    "KLANGREC", "SOUNDREC", "CDSPIEL", "CDPLAYER", "SCHONER", "ATSAVER", 0 };
+static const char *const ren_wav[] = {
+    "GLOCKE", "bell", "HINWEIS", "notice", "STOPP", "stop",
+    "FRAGE", "question", "STERN", "star", "ATENDE", "atend", 0 };
+
+/* s beginnt mit einem alten Namen, ohne Pfad oder im Windows-Verzeichnis
+   -> ersetzt, 1. Mit ren_chk nur, wenn die alte Datei fehlt: liegt sie
+   noch da, ist sie vom Nutzer (SETUP loescht nur unsere) */
+static BYTE ren_chk;
+static short f_exists(const char *p);
+static short renamed(const char *const *tab, char *s, short n)
 {
-    static const char *const tab[] = {
-        "PROGRAMM", "PROGMAN", "DATEIEN", "WINFILE", "NOTIZEN", "NOTEPAD",
-        "UHR", "CLOCK", "RECHNER", "CALC" };
-    short i, k, l;
-    for (i = 0; i < 10; i += 2) {
-        const char *o = tab[i];
+    short k, l;
+    char c;
+    l = slen(windir);
+    for (k = 0; k < l && upc(s[k]) == upc(windir[k]); k++)
+        ;
+    if (l && k == l && s[l] == '\\') {
+        s += l + 1;
+        n -= l + 1;
+    }
+    for (; *tab; tab += 2) {
+        const char *o = tab[0];
         l = slen(o);
         for (k = 0; k < l && upc(s[k]) == o[k]; k++)
             ;
         if (k == l && s[l] == '.') {
+            if (ren_chk) {
+                for (k = l; s[k] && s[k] != ',' && s[k] != ' '; k++)
+                    ;
+                c = s[k];
+                s[k] = 0;
+                scpy(tmp, windir, sizeof(tmp));
+                scat(tmp, "\\");
+                scat(tmp, s);
+                s[k] = c;
+                if (f_exists(tmp))
+                    return 0;
+            }
             scpy(tmp, s + l, sizeof(tmp));
-            scpy(s, tab[i + 1], n);
+            scpy(s, tab[1], n);
             scpy(s + slen(s), tmp, n - slen(s));
-            return;
+            return 1;
         }
     }
+    return 0;
+}
+
+/* Einmal nach der Umbenennung (Merker Settings/Names): Eintraege in WIN.INI
+   und SYSTEM.INI, die noch die alten Namen nennen - SETUP raeumt die alten
+   Dateien beim Aktualisieren weg */
+static void ren_sec(const char *sec, const char *const *tab)
+{
+    static char keys[512];
+    short o;
+    GuiGetProfile("WIN.INI", sec, 0, "", keys, sizeof(keys) - 1);
+    for (o = 0; keys[o]; o += slen(keys + o) + 1) {
+        GuiGetProfile("WIN.INI", sec, keys + o, "", line, sizeof(line));
+        if (renamed(tab, line, sizeof(line)))
+            GuiWriteProfile("WIN.INI", sec, keys + o, line);
+    }
+}
+static void ren_ini(void)
+{
+    if (GuiGetProfileInt_(INI, "Settings", "Names", 0) >= 1)
+        return;
+    ren_chk = 1;
+    ren_sec("sounds", ren_wav);
+    ren_sec("Extensions", ren_prg);
+    GuiGetProfile("SYSTEM.INI", "boot", "SCRNSAVE.EXE", "", line, sizeof(line));
+    if (renamed(ren_prg, line, sizeof(line)))
+        GuiWriteProfile("SYSTEM.INI", "boot", "SCRNSAVE.EXE", line);
+    ren_chk = 0;
+    GuiWriteProfile(INI, "Settings", "Names", "1");
 }
 
 static void load(void)
@@ -437,8 +499,8 @@ static void load(void)
             s = field(line, it->title, sizeof(it->title));
             s = field(s, it->cmd, sizeof(it->cmd));
             s = field(s, it->icon, sizeof(it->icon));
-            renamed(it->cmd, sizeof(it->cmd));
-            renamed(it->icon, sizeof(it->icon));
+            renamed(ren_prg, it->cmd, sizeof(it->cmd));
+            renamed(ren_prg, it->icon, sizeof(it->icon));
             s = field(s, f, sizeof(f));
             it->idx = (BYTE)atoi_(f);
             s = field(s, it->dir, sizeof(it->dir));
@@ -1917,6 +1979,7 @@ void main(void)
         GuiGetProfile(INI, "Gruppen", "1", "", line, sizeof(line)); /* WINDIR */
         first = !line[0];
         load();
+        ren_ini();
         if (first) {
             scpy(tmp, windir, sizeof(tmp));
             scat(tmp, "\\PROGMAN.INI");

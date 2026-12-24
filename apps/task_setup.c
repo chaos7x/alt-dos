@@ -1340,6 +1340,89 @@ static void old_icons(void)
         }
 }
 
+/* ---- Alte Programmnamen ---- */
+/* Seit 24.12.2026 heissen die letzten Dateien mit deutschem Namen englisch
+   (Wunsch des Nutzers). Beim Aktualisieren verschwindet die alte Fassung,
+   wenn die neue da ist und die alte sicher von uns stammt: Programme am
+   FX-Kopf, Klaenge und HALLO.COM an der CRC-32, HALLOW am Modulnamen.
+   Die Eintraege in den INI-Dateien stellt PROGMAN um (ren_ini). */
+static const struct { const char *from, *to; unsigned long crc; } old_nam[] = {
+    { "DOS\\DRUCKMAN.EXE", "DOS\\PRINTMAN.EXE", 0 },
+    { "DOS\\KLANGREC.EXE", "DOS\\SOUNDREC.EXE", 0 },
+    { "DOS\\CDSPIEL.EXE", "DOS\\CDPLAYER.EXE", 0 },
+    { "DOS\\SCHONER.SCR", "DOS\\ATSAVER.SCR", 0 },
+    { "DOS\\GLOCKE.WAV", "DOS\\BELL.WAV", 0xB849CA36UL },
+    { "DOS\\HINWEIS.WAV", "DOS\\NOTICE.WAV", 0x2F3EAE95UL },
+    { "DOS\\STOPP.WAV", "DOS\\STOP.WAV", 0x0CC1D6E6UL },
+    { "DOS\\FRAGE.WAV", "DOS\\QUESTION.WAV", 0x4F97D158UL },
+    { "DOS\\STERN.WAV", "DOS\\STAR.WAV", 0x8B8743DBUL },
+    { "DOS\\ATENDE.WAV", "DOS\\ATEND.WAV", 0x379D77FFUL },
+    { "DEMO\\GRAFIK.EXE", "DEMO\\GRAPHICS.EXE", 0 },
+    { "DEMO\\FARBEN.EXE", "DEMO\\COLORS.EXE", 0 },
+    { "DEMO\\MAUSTEST.EXE", "DEMO\\MOUSETST.EXE", 0 },
+    { "DEMO\\HALLOW.EXE", "DEMO\\HELLOW.EXE", 0 },
+    { "DEMO\\KLANG.WAV", "DEMO\\SOUND.WAV", 0x337F355AUL },
+    { 0, 0, 0 }
+};
+
+static unsigned is_ours(unsigned h, unsigned long crc)
+{
+    unsigned long c = 0xFFFFFFFFUL;
+    unsigned i, k, n, r;
+    n = DosRead(h, buf, 16384);
+    if (FAPI_FAILED(n))
+        return 0;
+    if (crc) {
+        while (n) {
+            for (i = 0; i < n; i++) {
+                c ^= buf[i];
+                for (k = 0; k < 8; k++)
+                    c = (c & 1) ? (c >> 1) ^ 0xEDB88320UL : c >> 1;
+            }
+            n = DosRead(h, buf, 16384);
+            if (FAPI_FAILED(n))
+                return 0;
+        }
+        return ~c == crc;
+    }
+    if (n < 0x40 || buf[0] != 'M' || buf[1] != 'Z')
+        return 0;
+    k = buf[0x3C] | ((unsigned)buf[0x3D] << 8);
+    if (buf[0x3E] || buf[0x3F] || k > 16384 - 0x40 || k + 0x40 > n)
+        return 0;
+    if (buf[k] == 'C' && buf[k + 1] == 'H')
+        return 1;                       /* FX-Kopf (include/fx.h)        */
+    if (buf[k] != 'N' || buf[k + 1] != 'E')
+        return 0;
+    r = k + (buf[k + 0x26] | ((unsigned)buf[k + 0x27] << 8));
+    if (r < k || r + 7 > n || buf[r] != 6)
+        return 0;
+    for (i = 0; i < 6; i++)
+        if (buf[r + 1 + i] != "HALLOW"[i])
+            return 0;
+    return 1;
+}
+
+static void old_names(void)
+{
+    unsigned i, h, ok;
+    for (i = 0; old_nam[i].from; i++) {
+        mk(path, dst, old_nam[i].to);
+        h = DosOpen(path);
+        if (FAPI_FAILED(h))
+            continue;
+        DosClose(h);
+        mk(path, dst, old_nam[i].from);
+        h = DosOpen(path);
+        if (FAPI_FAILED(h))
+            continue;
+        ok = is_ours(h, old_nam[i].crc);
+        DosClose(h);
+        if (ok)
+            DosDelete(path);
+    }
+}
+
 static void insert_disk(unsigned n)
 {
     static char t[4];
@@ -1620,8 +1703,10 @@ void main(void)
         insert_disk(k);
         copy_disk(k);
     }
-    if (update)                         /* Symbole stecken im Programm   */
-        old_icons();
+    if (update) {
+        old_icons();                    /* Symbole stecken im Programm   */
+        old_names();
+    }
     if (nhw && isa_probe(dst)) {        /* Treiber spaeterer Disketten  */
         late_found = net_pick ? net_pick->name : "";
         if (write_config(1)) {

@@ -43,7 +43,7 @@
  * "PRINT /D:LPTn /N:"Titel" Datei" in die Schlange von PRINT ein; das
  * Programm ist sofort wieder frei. Abschalten: WIN.INI [windows]
  * Spooler=no (Systemsteuerung, Seite "Drucker"). Anzeige und Steuerung
- * im Druck-Manager DRUCKMAN.EXE.
+ * im Druck-Manager PRINTMAN.EXE.
  *
  * Modell large mit -zc -zt0 -zdp wie k16x.c (nichts in DGROUP).
  */

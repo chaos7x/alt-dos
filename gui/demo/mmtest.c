@@ -9,7 +9,7 @@
  * avivideo mit AVITEST.AVI (tools/mkavi.py) im aktuellen Verzeichnis;
  * MMTEST P DATEI spielt eine Datei nur ab (zum Ansehen).
  * Schreibt MMTEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER
- * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HALLOW.
+ * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HELLOW.
  */
 #include <windows.h>
 #include <mmsystem.h>

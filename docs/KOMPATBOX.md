@@ -290,7 +290,7 @@ X:\DOS\MDOS\CTMOUSE.COM mit /P bzw. /S1//S2 (ohne Schalter nahm
 CuteMouse in QEMU den PS/2-Anschluss statt der seriellen Maus von
 MOUSE.SYS). In QEMU mit `-serial msmouse` + MOUSE.SYS /COM1 geprüft:
 INT 33h Reset 3 Tasten, Version 7.05, Bewegung, Klick, Rückruf; danach
-MAUSTEST in AT-DOS geht. PS/2 nur in 86Box prüfbar (QEMU ohne Bildschirm
+MOUSETST in AT-DOS geht. PS/2 nur in 86Box prüfbar (QEMU ohne Bildschirm
 schickt der PS/2-Maus keine Bewegungen).
 Vom Nutzer in 86Box bestätigt: CuteMouse geht, MEM in der Box geht.
 HMA für die Box (Wunsch des Nutzers): `apps/rbhma.asm` -> RBHMA.SYS im

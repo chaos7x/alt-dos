@@ -15,7 +15,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   `hw_text` (Register 03h, Text-DAC 0–63 von der ersten Umschaltung,
   `hw_lines = 0` -> set_hw_lines lädt den Zeichensatz neu, 13h überschreibt
   Ebene 2). Textausgaben einer Grafiksitzung landen im Textpuffer.
-  Programmende/VioSetGfx(0): `ldt_drop`. Demo `\DEMO\GRAFIK.EXE` (zeichnet
+  Programmende/VioSetGfx(0): `ldt_drop`. Demo `\DEMO\GRAPHICS.EXE` (zeichnet
   im Hintergrund weiter). In 86Box vom Nutzer bestätigt (Grafik und
   Sitzungswechsel; ET4000 und Diamond SpeedStar 24X).
   Stufe 2, Modus 12h (640×480×16), in QEMU geprüft: vier Ebenen zu 38400
@@ -131,7 +131,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Zelle mit Attribut XOR 77h nur im Bildspeicher (`ptr_remove`/`ptr_draw`
   in vio_flush und redraw). FAPI 38h–3Ah MouOpen/MouReadEvent/MouShowPtr
   (ohne Kernelsperre), `vio_task_end` gibt die Maus frei. Test:
-  `\DEMO\MAUSTEST.EXE`; in QEMU mit `-serial msmouse` und Monitor
+  `\DEMO\MOUSETST.EXE`; in QEMU mit `-serial msmouse` und Monitor
   `mouse_move`/`mouse_button` geprüft. Serielle Microsoft-Maus an COM1
   in 86Box erkannt (IRQ 4). Vom Nutzer auf dem ASUS P3B-F in
   86Box bestätigt: Maus wird erkannt. EDIT nutzt sie: Klick setzt den
@@ -295,7 +295,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   DosQTicks, Rest in µs (`time_add_us`, mul16/div32, `sdiv` begrenzt).
   Geprüft: IMF 440 Hz 1 s, MIDI A3/E4/A4 mit richtigen Frequenzen.
   Klangbeispiele in `\DEMO` (tools/mkaudio.py, beim Bauen erzeugt):
-  KLANG.WAV (Arpeggio, 11 kHz 8 Bit), ODE.MID / ODE.IMF (Ode an die
+  SOUND.WAV (Arpeggio, 11 kHz 8 Bit), ODE.MID / ODE.IMF (Ode an die
   Freude, gemeinfrei, mit Bass) – in QEMU alle drei hörbar.
   Vom Nutzer auf dem SCAT in 86Box bestätigt: `PLAY AKKORD.WAV` (aus
   Windows 3.1) spielt über den SB16, ebenso über Sound Blaster 2.0;

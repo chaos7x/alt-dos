@@ -1449,6 +1449,10 @@ betreffen nur `main`. Kein Auftrag für 5.7, erst fragen.
 `drivers/cdaudio.h` und allen CD-Treibern, `cd_toc`, `dem_cd_size`;
 286-Code. Warten im `cd_dda` über `kf_ufs_block` (Kernelsperre abgeben).
 Kein Auftrag für 5.7, erst fragen.
+(196) erledigt 24.12.2026 (5.7, nicht 5.6): englische Dateinamen
+(DRUCKMAN -> PRINTMAN, KLANGREC -> SOUNDREC, CDSPIEL -> CDPLAYER, SCHONER ->
+ATSAVER, Klänge, Demos; auch die Quellen `apps/task_*.c`), `docs/VERSIONEN.md`.
+Ältere Einträge hier nennen noch die alten Namen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

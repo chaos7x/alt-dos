@@ -532,7 +532,7 @@ static void scr_name(const char *path, char *o)
     for (e = path; *e; e++)
         if (*e == '\\')
             s = e + 1;
-    if (s_eq(s, "SCHONER.SCR")) {               /* der eigene             */
+    if (s_eq(s, "ATSAVER.SCR")) {               /* der eigene             */
         scpy(o, "AT-DOS (vier Arten)", 40);
         return;
     }

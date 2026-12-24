@@ -173,11 +173,11 @@ static const char __far *const __far dflt[] = {
     "Dateien|WINFILE.EXE||0", "Notizen|NOTEPAD.EXE||0",
     "Befehlszeile|CMD.EXE|PROGMAN.EXE|3", "DOS-Box|COMMAND.COM|PROGMAN.EXE|4",
     "Systeminfo|SYSINFO.EXE||0", "Systemsteuerung|CONTROL.EXE||0",
-    "Druck-Manager|DRUCKMAN.EXE||0", 0,
+    "Druck-Manager|PRINTMAN.EXE||0", 0,
     "Zubeh\xF6r|60|160|360|160|0",
     "Uhr|CLOCK.EXE||0", "Rechner|CALC.EXE||0",
-    "Klangrecorder|KLANGREC.EXE||0",
-    "CD-Spieler|CDSPIEL.EXE||0", "Medienwiedergabe|MEDIA.EXE||0", 0, 0
+    "Klangrecorder|SOUNDREC.EXE||0",
+    "CD-Spieler|CDPLAYER.EXE||0", "Medienwiedergabe|MEDIA.EXE||0", 0, 0
 };
 static void defaults(void)
 {

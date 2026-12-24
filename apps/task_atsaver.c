@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * SCHONER.SCR - Bildschirmschoner der Oberflaeche (23.12.2026,
+ * ATSAVER.SCR - Bildschirmschoner der Oberflaeche (23.12.2026,
  * docs/GUI-NATIV.md "Systemsteuerung"). Eigener Entwurf, FX-Programm mit
  * der Endung .SCR; Aufruf wie bei Windows 3.1:
  *   /s  laufen, bis Maus oder Taste kommen (GUI.EXE startet ihn so)
@@ -189,8 +189,8 @@ static void laufen(void)
     lf.lfFaceName[0] = 'A'; lf.lfFaceName[1] = 'r'; lf.lfFaceName[2] = 'i';
     lf.lfFaceName[3] = 'a'; lf.lfFaceName[4] = 'l';
     font = GuiCreateFontIndirect(&lf);
-    GuiRegisterClass("AtSchoner", proc, 0, GuiGetStockObject(BLACK_BRUSH), 0, 0);
-    h = GuiCreateWindow(WS_EX_TOPMOST, "AtSchoner", "Bildschirmschoner", WS_POPUP | WS_VISIBLE,
+    GuiRegisterClass("AtSaver", proc, 0, GuiGetStockObject(BLACK_BRUSH), 0, 0);
+    h = GuiCreateWindow(WS_EX_TOPMOST, "AtSaver", "Bildschirmschoner", WS_POPUP | WS_VISIBLE,
                         0, 0, sw, sh, 0, 0, 0);
     if (!h)
         return;
@@ -257,8 +257,8 @@ void main(void)
 {
     static char args[FAPI_ARGLEN];
     char *a = args;
-    if (!GuiInit("SCHONER")) {
-        puts("SCHONER l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
+    if (!GuiInit("ATSAVER")) {
+        puts("ATSAVER l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
         DosExit(1);
     }
     DosGetArgs(args);

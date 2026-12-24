@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * DRUCKMAN.EXE - Druck-Manager der Oberflaeche (Drucken Stufe 3b,
+ * PRINTMAN.EXE - Druck-Manager der Oberflaeche (Drucken Stufe 3b,
  * docs/GUI-WIN16.md), eigener Entwurf nach dem Vorbild des Druck-Managers
  * von Windows 3.1: zeigt die Warteschlange von PRINT (printq.h) nach
  * Anschluessen geordnet - je Anschluss eine Kopfzeile mit dem Drucker
@@ -368,14 +368,14 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 
 void main(void)
 {
-    if (!GuiInit("DRUCKMAN")) {
-        puts("DRUCKMAN l\x84uft nur in der Oberfl\x84" "che (GUI); in der Befehlszeile: PRINT\r\n");
+    if (!GuiInit("PRINTMAN")) {
+        puts("PRINTMAN l\x84uft nur in der Oberfl\x84" "che (GUI); in der Befehlszeile: PRINT\r\n");
         DosExit(1);
     }
     pq_init();
-    GuiRegisterClass("DruckMan", mainproc, CS_HREDRAW | CS_VREDRAW,
+    GuiRegisterClass("PrintMan", mainproc, CS_HREDRAW | CS_VREDRAW,
                      GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
-    hmain = GuiCreateWindow(0, "DruckMan", "Druck-Manager", WS_OVERLAPPEDWINDOW,
+    hmain = GuiCreateWindow(0, "PrintMan", "Druck-Manager", WS_OVERLAPPEDWINDOW,
                             60, 60, 480, 260, 0, 0, 0);
     layout();
     changed();

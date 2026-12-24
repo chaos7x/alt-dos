@@ -67,12 +67,12 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   W32) und Cirrus (der Kernel stellt die Karte selbst ein, Modus
   `VIO_SVGA8`, ohne BIOS), auf anderen Karten über VESA 1.2 im
   Video-BIOS (z. B. Trident 8900D), sonst VGA mit 16 Farben; `SET GUICOLORS=16`
-  erzwingt 16, `\DEMO\FARBEN.EXE` zeigt die Palette; auf ET4000/W32
+  erzwingt 16, `\DEMO\COLORS.EXE` zeigt die Palette; auf ET4000/W32
   (`DEVICE=W32.SYS`) und Cirrus ab GD5426 (`DEVICE=CIRRUS.SYS`)
   zeichnet die 2D-Einheit der Karte mit, der Mauszeiger kommt aus der
   Hardware; eigene Programme
   als FX-Prozesse und Win16-Programme (NE) im GUI-Prozess, Beispiel
-  `\DEMO\HALLOW.EXE`. Seit dem GUI-Rückport aus 6.6 (16.12.2026,
+  `\DEMO\HELLOW.EXE`. Seit dem GUI-Rückport aus 6.6 (16.12.2026,
   `docs/VERSIONEN.md`) dieselbe Oberfläche wie auf main: Programm-
   Manager, Dateimanager, Editor, Uhr, Rechner, Befehlszeile im Fenster (5.7, Alt+Eingabe: Vollbild),
   Systemsteuerung (seit 5.7 mit Hintergrundbild, Bildschirmschoner und
@@ -699,7 +699,7 @@ Vollbild, VGA-Grafik 13h/12h/Mode X, Maus über INT 33h, Strg+C als
 SIG_BREAK). Dieselbe Datei läuft also unter AT-DOS und unter MS-DOS.
 Gebunden sind GZIP, GUNZIP, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, MORE, FIND, GREP, LESS, SORT, FC, COMP, CUT, HEAD, TAIL,
 WC, UNIQ, TR, EXPAND, COMPRESS, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
-DELTREE, CHOICE, REPLACE, LABEL, MSD und die Demos GRAFIK, MAUSTEST,
+DELTREE, CHOICE, REPLACE, LABEL, MSD und die Demos GRAFIK, MOUSETST,
 FPUTEST (`BINDAPPS` in build.sh, `mkfx.py --bind`) – sie laufen damit
 auch in RBOX.
 Unter DOS nicht möglich: Sitzungen, Pipes im Kernel, Laufwerke als Ganzes
@@ -725,7 +725,7 @@ Lader liest ihn nicht, die Datei bleibt unter 65.280 Byte. `mkfx.py
 ExtractIcon (`gui/icon.c`) liest sie wie aus NE-Dateien und sucht Namen
 ohne Pfad wie beim Laden. PROGMAN.EXE trägt 0 Programm-Manager, 1 Gruppe,
 2 Standard, 3 Befehlszeile, 4 DOS-Box; CONTROL.EXE 0 und 1–9 die
-Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, DRUCKMAN,
+Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, PRINTMAN,
 WINHELP je eins. Keine
 .ICO-Dateien mehr in `\DOS`; alte PROGRAMM.INI-Einträge mit .ICO-Namen
 finden das Symbol im Programm.
@@ -906,7 +906,7 @@ Byte für Byte per PIO.
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
 Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest) und meldet ihre Bewegungen
 dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
-eine invertierte Textzelle (`\DEMO\MAUSTEST.EXE` zeigt die Ereignisse).
+eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
 Linux: linke Taste ziehen markiert Text, rechte oder mittlere Taste fügt
 ihn ein, als wäre er getippt. Die Zwischenablage gilt für alle Sitzungen
@@ -921,7 +921,7 @@ bis 44,1 kHz; SB/SB Pro: 8 Bit mono bis 22 kHz) per Auto-Init-DMA; sucht an
 MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
 Sound Blaster. `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
-Spielen, `/R:700`) – Beispiele in `\DEMO`: `KLANG.WAV`, `ODE.MID`,
+Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`
 stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC). Mehrere Programme
 dürfen gleichzeitig Ton ausgeben: zu hören ist die Vordergrund-Sitzung

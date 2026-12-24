@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Klangbeispiele fuer \\DEMO erzeugen: mkaudio.py ZIELVERZEICHNIS
 
-KLANG.WAV  Akkord-Arpeggio C-E-G-C, 11025 Hz, 8 Bit mono (PLAY, digital)
+SOUND.WAV  Akkord-Arpeggio C-E-G-C, 11025 Hz, 8 Bit mono (PLAY, digital)
 ODE.MID    "Ode an die Freude" (Beethoven, gemeinfrei) mit Bass, Format 1
 ODE.IMF    dieselbe Melodie als AdLib-Registerfolge (560 Hz) fuer den OPL
 """
@@ -20,7 +20,7 @@ for i, note in enumerate((60, 64, 67, 72)):
         env = math.exp(-3 * t)
         v = sum(math.sin(2 * math.pi * f * h * t) / h for h in (1, 2, 3)) * 0.45 * env
         data.append(max(0, min(255, int(128 + v * 127))))
-w = wave.open(out + '/KLANG.WAV', 'wb')
+w = wave.open(out + '/SOUND.WAV', 'wb')
 w.setnchannels(1); w.setsampwidth(1); w.setframerate(rate)
 w.writeframes(bytes(data)); w.close()
 
@@ -120,20 +120,20 @@ glocke = ((1, 1), (2.76, 0.35), (5.4, 0.15))       # Glocke: unharmonisch
 weich = ((1, 1), (2, 0.3), (3, 0.12))
 
 b = []; tone(b, 0, note(88), 0.7, 0.6, 6.5, glocke)
-save('GLOCKE.WAV', b)                               # Standard
+save('BELL.WAV', b)                               # Standard
 b = []
 for n in (72, 76, 79):
     tone(b, 0, note(n), 0.9, 0.3, 4.0, weich)
-save('HINWEIS.WAV', b)                              # Hinweis (Ausrufezeichen)
+save('NOTICE.WAV', b)                              # Hinweis (Ausrufezeichen)
 b = []; tone(b, 0, note(67), 0.22, 0.45, 3, weich); tone(b, 0.2, note(62), 0.5, 0.5, 5, weich)
 tone(b, 0.2, note(55), 0.5, 0.3, 5, weich)
-save('STOPP.WAV', b)                                # Kritischer Abbruch
+save('STOP.WAV', b)                                # Kritischer Abbruch
 b = []; tone(b, 0, note(72), 0.2, 0.45, 4, weich); tone(b, 0.17, note(79), 0.45, 0.45, 5, weich)
-save('FRAGE.WAV', b)                                # Frage
+save('QUESTION.WAV', b)                                # Frage
 b = []
 for i, n in enumerate((88, 91, 96)):
     tone(b, i * 0.07, note(n), 0.45, 0.35, 8, glocke)
-save('STERN.WAV', b)                                # Sternchen (Information)
+save('STAR.WAV', b)                                # Sternchen (Information)
 b = []
 for i, n in enumerate((60, 64, 67, 72)):
     tone(b, i * 0.12, note(n), 1.4 - i * 0.12, 0.22, 2.2, weich)
@@ -143,4 +143,4 @@ b = []
 for i, n in enumerate((72, 67, 64, 60)):
     tone(b, i * 0.14, note(n), 1.2 - i * 0.14, 0.24, 2.8, weich)
 tone(b, 0.42, note(48), 0.8, 0.2, 3.0, weich)
-save('ATENDE.WAV', b)                               # Ende der Oberflaeche
+save('ATEND.WAV', b)                               # Ende der Oberflaeche

@@ -1759,3 +1759,17 @@ Neu in 5.7:
   statt 14.884 Schreibbefehle. 86Box SCAT (286/25, 4 MB, AHA-1542C):
   dasselbe Kopieren 34 statt 38 s, auf die IDE-Platte 38 statt 42 s;
   Inhalte gleich, CHKDSK und `fsck.fat` sauber.
+- **Englische Dateinamen**: Dateinamen seit 24.12.2026 englisch (Wunsch des Nutzers; 6.7 und 5.7,
+  6.6/5.6 unverändert): DRUCKMAN -> PRINTMAN, KLANGREC -> SOUNDREC, CDSPIEL ->
+  CDPLAYER, SCHONER.SCR -> ATSAVER.SCR; Klänge GLOCKE -> BELL, HINWEIS ->
+  NOTICE, STOPP -> STOP, FRAGE -> QUESTION, STERN -> STAR, ATENDE -> ATEND;
+  `\DEMO`: GRAFIK -> GRAPHICS, FARBEN -> COLORS, MAUSTEST -> MOUSETST, HALLO
+  -> HELLO (nur 6.7), HALLOW -> HELLOW, KLANG.WAV -> SOUND.WAV. Beim
+  Aktualisieren löscht SETUP die alten Fassungen (`old_names`), wenn die neue
+  da ist und die alte sicher von uns stammt (FX-Kopf bzw. CRC-32). PROGMAN
+  übersetzt alte Gruppeneinträge beim Laden (`renamed`) und stellt einmal
+  WIN.INI `[sounds]`/`[Extensions]` und SYSTEM.INI `SCRNSAVE.EXE` um
+  (`ren_ini`, Merker `Names=1` in PROGRAMM.INI) – nicht, wenn die alte Datei
+  noch da ist (eigener Klang des Nutzers). PROGRAMM.INI und DATEIEN.INI
+  behalten ihre Namen. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
+  über die Setup-CD, `fsck.fat` sauber.
