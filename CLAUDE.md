@@ -1428,6 +1428,12 @@ Viewers von Office 4.3c), Messfall `GDI.Rgn.Winkel.*` in R_GDI.
 Excel-Symbolleiste und Klappmenüs schließen per Mausklick (`activate`,
 `mouse_event`, `SetActiveWindow` in gui/user.c, `menu_track` in
 gui/menu.c), Messfall `USER.Seq.Oben.*` in R_MSG.
+(192) Symboltabelle voll (main eba4618, 24.12.2026, Fehlerbehebung,
+Fund mit PowerPoint 4 neben vielen Einträgen im Programm-Manager):
+`ic_grow`, LoadIcon mit gemeinsamem Handle, `icon_mod_free` (Aufruf in
+`w16_free`), `icon_is` in FreeResource/GlobalFree; R_USER „USER.Icon“ mit
+`gui/demo/r_user.rc`. Reiner 286-Code; dazu main c8e915e (grauer Pfeil
+gesperrter Kombinationsfelder). 5.6 nur auf Wort des Nutzers.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
