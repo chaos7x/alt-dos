@@ -867,7 +867,9 @@ void menu_track(HWND h, short bar, int bykey)
             if (k >= 0) {
                 if (k != mt_cur || (!pop && (btn & 1))) {
                     pop_open(w, k);
-                    moved = 1;
+                    moved = !(btn & 1);         /* nur durch Darueberfahren
+                                                   offen: der erste Klick
+                                                   laesst es offen */
                 } else if (dn & 1) {            /* Klick auf offenen     */
                     if (!moved)
                         break;
@@ -876,7 +878,9 @@ void menu_track(HWND h, short bar, int bykey)
                 continue;
             }
             if (lv_mouse(h, x, y, up, &cmd)) {
-                moved = 1;
+                moved = 0;                      /* wie Windows 3.1: danach
+                                                   schliesst ein Klick auf
+                                                   den Titel sofort */
                 if (cmd)
                     break;
                 continue;
