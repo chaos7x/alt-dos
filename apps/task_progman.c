@@ -1238,6 +1238,57 @@ static short dlg_item(const char *title)
     return GuiDialogBox(tpl, d.n, hframe, pproc, 0);
 }
 
+/* Ausfuehren wie Windows 3.1: Befehlszeile 11 (OK erst, wenn etwas darin
+   steht), Als Symbol 23, Durchsuchen 30 */
+static long rproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    if (m == WM_INITDIALOG) {
+        GuiEnableWindow(GuiGetDlgItem(h, IDOK), 0);
+        return 1;
+    }
+    if (m != WM_COMMAND)
+        return 0;
+    if (wp == 11 && HIWORD(lp) == EN_CHANGE) {
+        GuiGetDlgItemText(h, 11, tmp, sizeof(d1));
+        GuiEnableWindow(GuiGetDlgItem(h, IDOK), tmp[0] != 0);
+        return 1;
+    }
+    if (wp == 30) {                             /* Durchsuchen           */
+        GuiGetDlgItemText(h, 11, tmp, sizeof(d1));
+        if (GuiFileDialog(h, 0, "Durchsuchen", FILT_PRG, tmp, sizeof(d1)) && tmp[0]) {
+            GuiSetDlgItemText(h, 11, tmp);
+            GuiEnableWindow(GuiGetDlgItem(h, IDOK), 1);
+            GuiSetFocus(GuiGetDlgItem(h, 11));
+        }
+        return 1;
+    }
+    if (wp == IDOK) {
+        GuiGetDlgItemText(h, 11, d1, sizeof(d1));
+        if (!d1[0])                             /* Eingabe ohne Text     */
+            return 1;
+        dmin = (BYTE)(GuiIsDlgButtonChecked(h, 23) != 0);
+    }
+    if (wp == IDOK || wp == IDCANCEL) {
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static short dlg_run(void)
+{
+    struct dlgb d;
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 36, 40, 246, 68,
+             "Ausf\xFChren");
+    DlgItem(&d, 8, 10, 150, 10, 0xFFFF, SS_LEFT, "STATIC", "&Befehlszeile:");
+    DlgItem(&d, 8, 22, 150, 12, 11, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
+    DlgItem(&d, 8, 42, 150, 12, 23, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "Als &Symbol");
+    DlgItem(&d, 172, 8, 66, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(&d, 172, 26, 66, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    DlgItem(&d, 172, 44, 66, 14, 30, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "D&urchsuchen...");
+    return GuiDialogBox(tpl, d.n, hframe, rproc, 0);
+}
+
 /* Dialogfelder aus einem Eintrag bzw. zurueck */
 static void dlg_from(struct item *it)
 {
@@ -1537,12 +1588,11 @@ static void save_settings(void)
 static void cmd_ausf(void)
 {
     struct item it;
-    d1[0] = 0;
-    if (dlg_field("Ausf\xFChren", "&Befehlszeile:") != IDOK || !d1[0])
+    if (dlg_run() != IDOK)
         return;
     scpy(it.cmd, d1, sizeof(it.cmd));
     it.dir[0] = 0;
-    it.minr = 0;
+    it.minr = dmin;
     start(&it);
 }
 
