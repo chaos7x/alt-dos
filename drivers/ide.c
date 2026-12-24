@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * IDE.SYS - Treiber fuer IDE-Platten (ATA) an beiden Kanaelen
+ * IDE.SYS - Treiber fuer IDE-Platten (ATA) an bis zu acht Kanaelen
  *
- * Primaerer Kanal 1F0h/3F6h, sekundaerer 170h/376h, je Master und Slave:
- * bis zu vier Geraete, Einheiten in dieser Reihenfolge. ATAPI-CD-ROMs
+ * Primaerer Kanal 1F0h/3F6h, sekundaerer 170h/376h, seit 6.7 dazu
+ * Controller am PCI im nativen Modus (Ports und IRQ aus den BARs: CMD
+ * 646/648/649, Promise Ultra) und der dritte und vierte Kanal am ISA-Bus
+ * (1E8h/3EEh, 168h/36Eh), je Master und Slave: bis zu acht Geraete,
+ * Einheiten in dieser Reihenfolge. ATAPI-CD-ROMs
  * sind Einheiten mit 2048-Byte-Bloecken (PACKET + READ(10), nur lesend);
  * ein Dateisystem bekommen sie ueber IFS=ISO9660.IFS.
  *
@@ -51,11 +54,12 @@
 #define ST_DRQ      0x08
 #define ST_ERR      0x01
 
-#define NUNIT       4
+#define NUNIT       8                   /* = DRV_MAXUNITS                  */
+#define NCHAN       8                   /* Sperrgruppen 0-7                */
 
 struct unit {
     unsigned       base, ctl;           /* Befehlsregister, Steuerregister */
-    unsigned char  ch;                  /* Kanal 0/1                       */
+    unsigned char  ch;                  /* Kanal, Index in chan[]          */
     unsigned char  sel;                 /* 00h Master, 10h Slave           */
     unsigned char  chs;
     unsigned char  atapi;               /* CD-ROM: Paketbefehle            */
@@ -74,17 +78,34 @@ static struct unit unit[NUNIT];
 static int nunit;
 static unsigned short id[256];
 static char line[128];                  /* Zeile fuers Startprotokoll   */
-static const unsigned ports[2][2] = { { 0x1F0, 0x3F6 }, { 0x170, 0x376 } };
-static const unsigned char irqs[2] = { 14, 15 };
 
-/* Interrupt je Kanal */
+/* Kanaele: 0 und 1 sind fest der primaere und der sekundaere, dahinter die
+   gefundenen: erst PCI (nativer Modus), dann der dritte und vierte am ISA */
 #define IRQ_WAIT    2                   /* Takte bis zum Blick auf den Status */
+#define CK_PRI      0
+#define CK_SEC      1
+#define CK_TER      2
+#define CK_QUA      3
+#define CK_PCI0     4                   /* erster Kanal eines PCI-Geraets  */
+#define CK_PCI1     5
 static struct chan {
+    unsigned       base, ctl;           /* Befehlsregister, Steuerregister */
+    unsigned       bm;                  /* Busmaster-Register, 0 = keine   */
+    unsigned       loc;                 /* PCI-Ort (CK_PCI*)               */
+    unsigned char  kind;                /* CK_*                            */
+    unsigned char  irq;                 /* 0 = keiner                      */
+    unsigned char  grp;                 /* Sperrgruppe (CMD 640: beide
+                                           Kanaele zusammen)               */
+    unsigned char  cmd;                 /* CMD 646-649: Interruptbits in
+                                           MRDMODE (Busmaster + 1)         */
+    unsigned char  tx2;                 /* Promise ab Ultra100 TX2: stellt
+                                           sich nach SET FEATURES selbst ein */
     unsigned char  on;                  /* Interrupt benutzen              */
     unsigned char  miss;                /* Fehltreffer in Folge            */
     unsigned char  units;               /* Einheiten an diesem Kanal       */
     volatile unsigned char done;        /* Interrupt kam                   */
-} chan[2];
+} chan[NCHAN];
+static int nchan;
 
 /* (x / d) in einem Schritt, x >> 16 muss kleiner als d sein;
    -> Rest << 16 | Quotient (DIV ohne Watcom-Hilfsroutinen) */
@@ -137,13 +158,39 @@ static int wait_idle(unsigned base, unsigned t)
     return 0;
 }
 
-/* Interruptroutine: Status lesen quittiert den Interrupt am Laufwerk */
+/* Interruptroutine: Status lesen quittiert den Interrupt am Laufwerk. Am
+   PCI teilen sich beide Kanaele (und andere Karten) eine Leitung: jeden
+   Kanal bedienen, der sie benutzt. Ein Weckruf zu viel schadet nicht,
+   wait_irq prueft immer den Status. Die CMD-Chips halten den Interrupt
+   ausserdem in MRDMODE fest (mit 1 loeschen) */
 static void ide_irq(unsigned n)
 {
-    int ch = n == irqs[1];
-    inp(ports[ch][0] + R_STATUS);
-    chan[ch].done = 1;
-    proc_run(ch + 1);
+    int ch;
+    struct chan *c = chan;
+    for (ch = 0; ch < nchan; ch++, c++) {
+        if (!c->on || c->irq != n)
+            continue;
+        inp(c->base + R_STATUS);
+        if (c->kind >= CK_PCI0 && c->bm) {
+            if (c->cmd)
+                outp(c->bm + 1, (unsigned char)((inp(c->bm + 1) & 0xF3) | c->cmd));
+            if (!(inp(c->bm) & 1))      /* waehrend der DMA wertet         */
+                outp(c->bm + 2, (unsigned char)((inp(c->bm + 2) & 0x60) | 4));
+        }                               /* dma_xfer den Status aus         */
+        c->done = 1;
+        proc_run(ch + 1);
+    }
+}
+
+/* Kanal fragt ab jetzt ab: IRQ zurueckgeben, wenn ihn kein anderer Kanal
+   mehr benutzt */
+static void irq_off(struct chan *c)
+{
+    int i;
+    for (i = 0; i < nchan; i++)
+        if (chan[i].on && chan[i].irq == c->irq)
+            return;
+    unset_irq(c->irq);
 }
 
 /* wie wait_status, aber der Task schlaeft bis zum Interrupt des Kanals.
@@ -175,9 +222,10 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
             if (!c->done && !(s & ST_BSY) && ((s & ST_ERR) || (s & mask) == want) &&
                 ++c->miss >= 3) {
                 c->on = 0;              /* kommt nicht: wieder abfragen */
-                unset_irq(irqs[u->ch]);
-                dputs(u->ch ? "IDE.SYS: IRQ 15 bleibt aus, Abfragebetrieb\n"
-                            : "IDE.SYS: IRQ 14 bleibt aus, Abfragebetrieb\n");
+                irq_off(c);
+                scat(udec(scat(line, "IDE.SYS: IRQ "), c->irq),
+                     " bleibt aus, Abfragebetrieb\n");
+                dputs(line);
             }
         }
         c->done = 0;
@@ -193,7 +241,7 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
    Adresse (32 Bit), Laenge (16 Bit, 0 = 64 KB), Bit 15 des letzten Worts =
    letzter Eintrag; kein Eintrag darf eine 64-KB-Grenze ueberqueren. Nur im
    Kompatibilitaetsmodus (Ports 1F0h/170h, IRQ 14/15) - so stellen PIIX3/4
-   und QEMU den Controller ein. Die Platte bekommt READ/WRITE DMA (C8h/CAh),
+   und QEMU den Controller ein; Kanaele im nativen Modus traegt pci_dev ein. Die Platte bekommt READ/WRITE DMA (C8h/CAh),
    wenn ein DMA-Modus eingestellt ist (Wort 63/88 - das macht das BIOS). */
 static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char cmd);
 void outl(unsigned port, unsigned lo, unsigned hi);
@@ -207,16 +255,16 @@ void outl(unsigned port, unsigned lo, unsigned hi);
     __parm [__dx] [__ax] [__bx] __modify [__ax __dx];
 #endif
 
-static unsigned bm_base[2];             /* 0 = kein Busmaster am Kanal   */
-static unsigned bm_loc;                 /* PCI-Ort des Controllers       */
+static unsigned bm_loc;                 /* PCI-Ort des Controllers der
+                                           beiden ersten Kanaele         */
 static unsigned bm_piix4;               /* Intel PIIX4 (8086:7111): UDMA 0-2
                                            selbst einstellbar             */
-static unsigned char prdbuf[48];        /* PRD-Tabellen je Kanal, je 16
+static unsigned char prdbuf[NCHAN * 16 + 16];        /* PRD-Tabellen je Kanal, je 16
                                            Byte auf 16 ausgerichtet (keine
                                            64-KB-Grenze)                 */
 static unsigned long drv_lin;           /* physische Basis des Treibers  */
-static unsigned long prd_phys[2];
-static unsigned long *prd[2];           /* im eigenen DS               */
+static unsigned long prd_phys;          /* Tabelle des Kanals 0          */
+static unsigned prd_off;                /* dieselbe im eigenen DS        */
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static void bm_find(void)
@@ -227,7 +275,6 @@ static void bm_find(void)
     int ch;
     char *p;
 
-    bm_base[0] = bm_base[1] = 0;
     if (has_opt(r->args, "/NODMA"))
         return;
     for (n = 0; (loc = devhlp(DH_PCICLASS, n, 0x0101, 0)) != 0xFFFF; n++) {
@@ -237,25 +284,20 @@ static void bm_find(void)
         v = pci_rd(loc, 0x20);                  /* BAR 4: I/O            */
         if (!(v & 1) || !(v & 0xFFFC))
             continue;
-        bm_base[0] = (unsigned)v & 0xFFFC;
-        bm_base[1] = bm_base[0] + 8;
+        chan[0].bm = (unsigned)v & 0xFFFC;
+        chan[1].bm = chan[0].bm + 8;
         bm_loc = loc;
         bm_piix4 = pci_rd(loc, 0x00) == 0x71118086UL;
         v = pci_rd(loc, 0x04);
         if (!(v & 4))                           /* Busmaster an          */
             pci_wr(loc, 0x04, v | 5, 2);
-        drv_lin = r->base;
-        prd_phys[0] = (drv_lin + (unsigned)prdbuf + 15) & ~15UL;
-        prd_phys[1] = prd_phys[0] + 16;
-        prd[0] = (unsigned long *)(unsigned)(prd_phys[0] - drv_lin);
-        prd[1] = prd[0] + 4;
         for (ch = 0; ch < 2; ch++)
             if (chan[ch].units) {
-                claim(RES_IO, bm_base[ch], 8);
-                outp(bm_base[ch] + 2, (unsigned char)(inp(bm_base[ch] + 2) | 6));
+                claim(RES_IO, chan[ch].bm, 8);
+                outp(chan[ch].bm + 2, (unsigned char)(inp(chan[ch].bm + 2) | 6));
             }
         p = scat(line, "  IDE-Busmaster an ");
-        p = hex(p, bm_base[0], 4);
+        p = hex(p, chan[0].bm, 4);
         scat(p, "h\n");
         dputs(line);
         return;
@@ -267,8 +309,8 @@ static void bm_find(void)
 static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
                     unsigned n, int write)
 {
-    unsigned bm = bm_base[u->ch], k = 0;
-    unsigned long *pr = prd[u->ch];
+    unsigned bm = chan[u->ch].bm, k = 0;
+    unsigned long *pr = (unsigned long *)(prd_off + (u->ch << 4));
     unsigned long a = r->buf_phys, len = (unsigned long)n << 9, piece;
     unsigned char st, dir = (unsigned char)(write ? 0 : 8);
 
@@ -284,7 +326,8 @@ static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
     pr[k - 1] |= 0x80000000UL;                  /* letzter Eintrag       */
     outp(bm, 0);
     outp(bm + 2, (unsigned char)(inp(bm + 2) | 6));
-    outl(bm + 4, (unsigned)prd_phys[u->ch], (unsigned)(prd_phys[u->ch] >> 16));
+    a = prd_phys + (u->ch << 4);
+    outl(bm + 4, (unsigned)a, (unsigned)(a >> 16));
     outp(bm, dir);
     if (issue(u, l, n, write ? 0xCA : 0xC8))
         return -1;
@@ -320,11 +363,28 @@ static char *model(char *p)
 }
 #pragma code_seg("_TEXT", "CODE")
 
+/* Name des Kanals nach line[], gibt das Ende zurueck */
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+static char *cname(int ch)
+{
+    struct chan *c = &chan[ch];
+    char *p;
+    if (c->kind < CK_PCI0)
+        return scat(line, c->kind == CK_PRI ? "  IDE prim\x84r" :
+                          c->kind == CK_SEC ? "  IDE sekund\x84r" :
+                          c->kind == CK_TER ? "  IDE terti\x84r" : "  IDE quart\x84r");
+    p = scat(line, "  IDE PCI ");
+    p = hex(p, c->loc >> 8, 2);
+    p = scat(p, ":");
+    p = hex(p, (c->loc >> 3) & 31, 2);
+    return scat(p, c->kind == CK_PCI0 ? " Kanal 1" : " Kanal 2");
+}
+#pragma code_seg("_TEXT", "CODE")
+
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static char *where(int ch, int dev)
 {
-    return scat(line, ch == 0 ? (dev ? "  IDE prim\x84r Slave: " : "  IDE prim\x84r Master: ")
-                              : (dev ? "  IDE sekund\x84r Slave: " : "  IDE sekund\x84r Master: "));
+    return scat(cname(ch), dev ? " Slave: " : " Master: ");
 }
 #pragma code_seg("_TEXT", "CODE")
 
@@ -346,7 +406,7 @@ static unsigned long chs_size(unsigned cyls, unsigned heads, unsigned spt)
    0 = ok, -1 = Laufwerk belegt oder Adresse ausserhalb */
 static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char cmd)
 {
-    static unsigned secs[2], heads[2];      /* static: SS ist nicht DS (-zu);
+    static unsigned secs[NCHAN], heads[NCHAN];      /* static: SS ist nicht DS (-zu);
                                                je Kanal (beide gleichzeitig) */
 #define sec secs[u->ch]
 #define head heads[u->ch]
@@ -475,8 +535,8 @@ static void old_disk(int ch, int dev)
         dputs(line);
         return;
     }
-    u->base = ports[ch][0];
-    u->ctl = ports[ch][1];
+    u->base = chan[ch].base;
+    u->ctl = chan[ch].ctl;
     u->ch = (unsigned char)ch;
     u->sel = (unsigned char)(dev << 4);
     u->chs = 1;
@@ -492,7 +552,7 @@ static void old_disk(int ch, int dev)
     }
     n = chs_size(u->cyls, u->heads, u->spt);
     r->blocks[nunit] = n;
-    r->bsize[nunit] = (unsigned short)(ch ? DRV_BS_GROUP(1) : 0);
+    r->bsize[nunit] = (unsigned short)DRV_BS_GROUP(chan[ch].grp);
     nunit++;
     chan[ch].units++;
     /* echte WD1003-Platten: 17 Sektoren je Spur (MFM) oder 26 (RLL);
@@ -516,7 +576,7 @@ static void old_disk(int ch, int dev)
 static void probe(int ch, int dev)
 {
     struct drv_req __far *r = REQ;
-    unsigned base = ports[ch][0], ctl = ports[ch][1];
+    unsigned base = chan[ch].base, ctl = chan[ch].ctl;
     struct unit *u;
     unsigned long n;
     unsigned char s, sig1, sig2;
@@ -550,7 +610,7 @@ static void probe(int ch, int dev)
         if (sig1 != 0x14 || sig2 != 0xEB) {
             /* WD1003: IDENTIFY sauber abgebrochen -> Geometrie vom BIOS */
             if ((inp(base + R_STATUS) & (ST_BSY | ST_ERR)) == ST_ERR &&
-                (inp(base + R_ERROR) & 0x04))
+                (inp(base + R_ERROR) & 0x04) && ch < 2)
                 old_disk(ch, dev);
             return;
         }
@@ -576,7 +636,7 @@ atapi:
         u->chs = 0;
         u->atapi = 1;
         r->blocks[nunit] = 0xFFFFFFFFUL;    /* Groesse haengt an der CD */
-        r->bsize[nunit] = (unsigned short)(2048 | (ch ? DRV_BS_GROUP(1) : 0));
+        r->bsize[nunit] = (unsigned short)(2048 | DRV_BS_GROUP(chan[ch].grp));
         nunit++;
         chan[ch].units++;
         p = scat(p, "CD-ROM ");
@@ -648,7 +708,7 @@ atapi:
         n = chs_size(u->cyls, u->heads, u->spt);
     }
     r->blocks[nunit] = n;
-    r->bsize[nunit] = (unsigned short)(ch ? DRV_BS_GROUP(1) : 0);
+    r->bsize[nunit] = (unsigned short)DRV_BS_GROUP(chan[ch].grp);
     nunit++;
     chan[ch].units++;
 
@@ -683,6 +743,165 @@ static int set_xfer(struct unit *u, unsigned char m)
     return wait_status(b, 0, 0, 300);
 }
 
+/* Kanal eintragen, der erste mit denselben Ports gewinnt */
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+static struct chan *add_chan(unsigned char kind, unsigned base, unsigned ctl,
+                             unsigned irq)
+{
+    struct chan *c = &chan[nchan];
+    int i;
+    if (nchan == NCHAN)
+        return 0;
+    for (i = 0; i < nchan; i++)
+        if (chan[i].base == base)
+            return 0;
+    c->kind = kind;
+    c->base = base;
+    c->ctl = ctl;
+    c->irq = (unsigned char)irq;
+    c->grp = (unsigned char)nchan;
+    nchan++;
+    return c;
+}
+
+/* CMD 640 (PCI): beide Kanaele teilen sich einen Puffer, der beim
+   Wechsel Daten verliert, wenn vorausgelesen wird. Vorauslesen fuer alle
+   vier Laufwerke aus (51h Bit 6/7, 57h Bit 2/3; der Chip vertraegt keine
+   32-Bit-Schreibzugriffe) und beide Kanaele in eine Sperrgruppe */
+static unsigned cmd640 = 0xFFFF;        /* PCI-Ort                       */
+#pragma code_seg("_TEXT", "CODE")
+static void cmd640_safe(void)
+{
+    pci_wr(cmd640, 0x51, ((pci_rd(cmd640, 0x50) >> 8) & 0xFF) | 0xC0, 1);
+    pci_wr(cmd640, 0x57, ((pci_rd(cmd640, 0x54) >> 24) & 0xFF) | 0x0C, 1);
+}
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+
+/* Kanaele eines PCI-Geraets im nativen Modus: Befehlsregister in BAR 0/2,
+   Steuerregister in BAR 1/3 + 2, Busmaster in BAR 4, ein PCI-Interrupt.
+   nat = Bit 0/1: Kanal 1/2; fl: 1 CMD 646-649, 2 Promise TX2, 4 keine DMA */
+static void pci_dev(unsigned loc, unsigned nat, unsigned fl)
+{
+    struct chan *c;
+    unsigned long b, t;
+    unsigned k, irq = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
+
+    if (!(pci_rd(loc, 0x04) & 1))       /* I/O vom BIOS nicht freigegeben */
+        return;
+    for (k = 0; k < 2; k++) {
+        if (!(nat & (1 << k)))
+            continue;
+        b = pci_rd(loc, 0x10 + k * 8);
+        t = pci_rd(loc, 0x14 + k * 8);
+        if ((b & 0xFFF80000UL) || (unsigned)b < 0x100 || (unsigned)t < 0x100 ||
+            !((unsigned)b & (unsigned)t & 1))
+            continue;                   /* keine Ports zugeteilt         */
+        c = add_chan((unsigned char)(CK_PCI0 + k), (unsigned)b & 0xFFF8,
+                     ((unsigned)t & 0xFFFC) + 2, irq);
+        if (!c)
+            continue;
+        c->loc = loc;
+        t = pci_rd(loc, 0x20);
+        if ((t & 1) && ((unsigned)t & 0xFFF0) && !(fl & 4) &&
+            !has_opt(REQ->args, "/NODMA")) {
+            c->bm = ((unsigned)t & 0xFFF0) + k * 8;
+            b = pci_rd(loc, 0x04);
+            if (!(b & 4))               /* Busmaster an                  */
+                pci_wr(loc, 0x04, (unsigned)b | 5, 2);
+        }
+        if (fl & 1)
+            c->cmd = (unsigned char)(4 << k);
+        c->tx2 = (unsigned char)(fl & 2);
+    }
+}
+
+/* Controller, die sich nicht als IDE (Klasse 01/01) melden: Promise
+   (01/80) und CMD 648/649 mit RAID-BIOS (01/04). Aeltere Promise-Karten
+   nur mit PIO: ihre DMA braucht eigene Zeitregister */
+static const struct { unsigned ven, id, fl; } natives[] = {
+    { 0x1095, 0x0648, 1 }, { 0x1095, 0x0649, 1 },
+    { 0x105A, 0x4D69, 2 }, { 0x105A, 0x4D68, 2 },   /* Ultra133/100 TX2 */
+    { 0x105A, 0x4D38, 4 }, { 0x105A, 0x4D30, 4 },   /* Ultra66, Ultra100 */
+    { 0x105A, 0x4D33, 4 }                           /* Ultra33          */
+};
+
+static void pci_chans(void)
+{
+    unsigned loc, n, k, nat, fl;
+    unsigned long v, id;
+
+    for (n = 0; n < 8 && (loc = devhlp(DH_PCICLASS, n, 0x0101, 0)) != 0xFFFF; n++) {
+        id = pci_rd(loc, 0x00);
+        v = pci_rd(loc, 0x08);          /* Prog-IF: Bit 8/10 nativ       */
+        nat = (v & 0x0100UL ? 1 : 0) | (v & 0x0400UL ? 2 : 0);
+        if (id == 0x06401095UL && cmd640 == 0xFFFF) {
+            cmd640 = loc;
+            cmd640_safe();
+            if (!nat)
+                chan[1].grp = 0;
+            k = nchan;
+            pci_dev(loc, nat, 4);
+            if (nchan > k + 1)
+                chan[k + 1].grp = chan[k].grp;
+            continue;
+        }
+        fl = 0;
+        if ((id & 0xFFFF) == 0x1095) {  /* CMD: DMA-Zeiten nur dort, wo  */
+            k = (unsigned)(id >> 16);   /* ein BIOS auf der Karte sie    */
+            fl = k == 0x0648 || k == 0x0649 ? 1 : 1 | 4;    /* einstellt */
+            if (!(pci_rd(loc, 0x50) & 0x0800UL))
+                nat &= ~2;              /* 51h Bit 3: zweiter Kanal an   */
+            if (!(fl & 4) && !(pci_rd(loc, 0x50) & 0x0400UL))
+                nat &= ~1;              /* 648/649: Bit 2 erster         */
+        }
+        pci_dev(loc, nat, fl);
+    }
+    for (k = 0; k < sizeof(natives) / sizeof(natives[0]); k++)
+        for (n = 0; n < 4 && (loc = pci_find(natives[k].ven, natives[k].id, n)) != 0xFFFF; n++) {
+            v = pci_rd(loc, 0x08);
+            if ((v >> 16) == 0x0101)    /* oben schon                    */
+                continue;
+            nat = 3;
+            if (natives[k].fl & 1) {
+                v = pci_rd(loc, 0x50);
+                nat = (v & 0x0400UL ? 1 : 0) | (v & 0x0800UL ? 2 : 0);
+            }
+            pci_dev(loc, nat, natives[k].fl);
+        }
+}
+
+/* Dritter/vierter Kanal am ISA-Bus (Zusatzkarten, Tonkarten mit IDE). Dort
+   kann auch ein anderes Geraet sitzen: erst nur lesen - Status und zweiter
+   Status muessen gleich sein und zu einem ruhenden Laufwerk passen */
+static void isa_chan(unsigned char kind, unsigned base, unsigned ctl, unsigned irq)
+{
+    unsigned char s = inp(base + R_STATUS);
+    int ch = nchan;
+    if (s != inp(ctl) || s != inp(base + R_STATUS))
+        return;
+    if (s == 0 ? inp(base + R_CYL_LO) != 0x14 || inp(base + R_CYL_HI) != 0xEB
+               : (s & (ST_BSY | ST_DRDY | ST_DRQ)) != ST_DRDY)
+        return;
+    if (add_chan(kind, base, ctl, irq)) {
+        probe(ch, 0);
+        probe(ch, 1);
+    }
+}
+
+/* /I3:n, /I4:n - IRQ des dritten/vierten Kanals */
+static unsigned opt_irq(const char __far *a, char n, unsigned def)
+{
+    unsigned v = 0;
+    for (; *a; a++)
+        if (a[0] == '/' && (a[1] == 'I' || a[1] == 'i') && a[2] == n && a[3] == ':') {
+            for (a += 4; *a >= '0' && *a <= '9'; a++)
+                v = v * 10 + *a - '0';
+            return v;
+        }
+    return def;
+}
+#pragma code_seg("_TEXT", "CODE")
+
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static void init(void)
 {
@@ -692,49 +911,73 @@ static void init(void)
     char *p;
 
     nunit = 0;
-    for (ch = 0; ch < 2; ch++) {
-        s = inp(ports[ch][0] + R_STATUS);
+    drv_lin = r->base;
+    prd_phys = (drv_lin + (unsigned)prdbuf + 15) & ~15UL;
+    prd_off = (unsigned)(prd_phys - drv_lin);
+    add_chan(CK_PRI, 0x1F0, 0x3F6, 14);
+    add_chan(CK_SEC, 0x170, 0x376, 15);
+    if (!has_opt(r->args, "/NOEXT"))
+        pci_chans();
+    for (ch = 0; ch < nchan; ch++) {
+        s = inp(chan[ch].base + R_STATUS);
         if (s == 0xFF || s == 0x7F)         /* Kanal nicht vorhanden    */
             continue;
         probe(ch, 0);
         probe(ch, 1);
     }
+    if (!has_opt(r->args, "/NOEXT")) {
+        isa_chan(CK_TER, 0x1E8, 0x3EE, opt_irq(r->args, '3', 11));
+        isa_chan(CK_QUA, 0x168, 0x36E, opt_irq(r->args, '4', 10));
+    }
+    for (ch = 0; ch < nchan; ch++)      /* Belegungsliste                */
+        if (chan[ch].units) {
+            claim(RES_IO, chan[ch].base, 8);
+            claim(RES_IO, chan[ch].ctl, 1);
+            if (chan[ch].bm)
+                claim(RES_IO, chan[ch].bm, 8);
+        }
     /* Interrupts fuer Kanaele mit Geraeten. Steuerregister: nIEN = 0
        (Interrupt an), Bit 3 gesetzt wie beim AT-BIOS (WD1003: mehr als
        8 Koepfe) */
-    for (ch = 0; ch < 2; ch++)          /* Belegungsliste                */
-        if (chan[ch].units) {
-            claim(RES_IO, ports[ch][0], 8);
-            claim(RES_IO, ports[ch][1], 1);
-        }
-    for (ch = 0; ch < 2; ch++) {
-        chan[ch].on = 0;
-        if (!chan[ch].units || has_opt(r->args, "/NOIRQ"))
+    for (ch = 0; ch < nchan; ch++) {
+        struct chan *c = &chan[ch];
+        if (!c->units || has_opt(r->args, "/NOIRQ"))
             continue;
-        outp(ports[ch][1], 0x08);
-        chan[ch].done = 0;
-        p = scat(line, ch ? "  IDE sekund\x84r: IRQ " : "  IDE prim\x84r: IRQ ");
-        p = udec(p, irqs[ch]);
-        if (set_irq(irqs[ch], ide_irq) == 0) {
-            chan[ch].on = 1;
-            scat(p, "\n");
-        } else
+        p = scat(cname(ch), ": IRQ ");
+        p = udec(p, c->irq);
+        for (i = 0; i < ch && !(chan[i].on && chan[i].irq == c->irq); i++)
+            ;                               /* hat ihn schon ein Kanal?  */
+        if (c->irq < 3 || c->irq > 15 ||
+            (i == ch && set_irq(c->irq | (c->kind >= CK_PCI0 ? IRQ_SHARE : 0), ide_irq)))
             scat(p, " belegt, Abfragebetrieb\n");
+        else {
+            c->done = 0;
+            c->on = 1;
+            outp(c->ctl, 0x08);
+            scat(p, "\n");
+        }
         dputs(line);
     }
     bm_find();
     for (i = 0; i < nunit; i++) {           /* Busmaster je Platte       */
         struct unit *u = &unit[i];
-        if (!bm_base[u->ch] || u->atapi || !u->dma) {
+        if (!chan[u->ch].bm || u->atapi || !u->dma) {
             u->dma = 0;
             continue;
         }
         if (u->dma == 2) {                  /* /DMA: Modus selbst einstellen */
-            if (!has_opt(r->args, "/DMA")) {
+            if (!has_opt(r->args, "/DMA") ||
+                (chan[u->ch].kind >= CK_PCI0 && !chan[u->ch].tx2)) {
                 u->dma = 0;
                 continue;
             }
-            if (bm_piix4 && u->udma) {      /* PIIX4: UDMA bis 2 (33 MB/s) */
+            if (chan[u->ch].tx2 && u->udma) {   /* bis UDMA 2: geht mit
+                                                   jedem Kabel            */
+                unsigned m = u->udma & 4 ? 2 : u->udma & 2 ? 1 : 0;
+                if (set_xfer(u, (unsigned char)(0x40 | m)) == 0)
+                    u->mode = (unsigned char)(0x10 + m);
+            }
+            if (bm_piix4 && u->ch < 2 && u->udma) {      /* PIIX4: UDMA bis 2 (33 MB/s) */
                 unsigned m = u->udma & 4 ? 2 : u->udma & 2 ? 1 : 0;
                 unsigned dv = u->sel ? 1 : 0, b = u->ch * 2 + dv;
                 unsigned long v;
@@ -775,7 +1018,7 @@ static void init(void)
 
 /* ATAPI: Paketbefehl in pkt[] schicken und len Bytes nach sel:off lesen
    (READ(10): 2048, REQUEST SENSE: 18); 0 = ok */
-static unsigned char pkts[2][12];       /* je Kanal: beide Kanaele koennen
+static unsigned char pkts[NCHAN][12];       /* je Kanal: beide Kanaele koennen
                                            gleichzeitig arbeiten         */
 #define pkt pkts[u->ch]
 
@@ -835,7 +1078,7 @@ static int atapi_read(struct unit *u, unsigned long l, unsigned n, unsigned sel,
 }
 
 /* REQUEST SENSE nach einem Fehler: Sense Key << 8 | ASC, -1 = keine Antwort */
-static unsigned char senses[2][18];
+static unsigned char senses[NCHAN][18];
 #define sense senses[u->ch]
 
 static int atapi_sense(struct unit *u)
@@ -1035,27 +1278,38 @@ static void flush(void)
    angelaufen sind (bis 15 s), dann Geometrie (CHS), selbst gesetzten
    DMA-Modus und Interrupt wie beim Start */
 static unsigned long pm_tim[3];
+static unsigned long pm_cmd[NCHAN][3];  /* CMD 646-649: 50h-5Bh          */
 static void power(int wake)
 {
     struct drv_req __far *r = REQ;
     int ch, i;
     if (!wake) {
-        for (ch = 0; ch < 2; ch++)
+        for (ch = 0; ch < nchan; ch++) {
             if (chan[ch].units) {
-                outp(ports[ch][1], 0x0A);       /* nIEN                   */
-                if (bm_base[ch])
-                    outp(bm_base[ch], 0);
+                outp(chan[ch].ctl, 0x0A);       /* nIEN                   */
+                if (chan[ch].bm)
+                    outp(chan[ch].bm, 0);
             }
-        if (bm_base[0])
+            if (chan[ch].cmd)
+                for (i = 0; i < 3; i++)
+                    pm_cmd[ch][i] = pci_rd(chan[ch].loc, 0x50 + 4 * i);
+        }
+        if (chan[0].bm)
             for (i = 0; i < 3; i++)
                 pm_tim[i] = pci_rd(bm_loc, 0x40 + 4 * i);
         r->status = DRV_OK;
         return;
     }
-    if (bm_base[0])
+    if (chan[0].bm)
         for (i = 0; i < 3; i++)
             if (pci_rd(bm_loc, 0x40 + 4 * i) != pm_tim[i])
                 pci_wr(bm_loc, 0x40 + 4 * i, pm_tim[i], 4);
+    if (cmd640 != 0xFFFF)
+        cmd640_safe();
+    for (ch = 0; ch < nchan; ch++)
+        if (chan[ch].cmd)
+            for (i = 0; i < 3; i++)
+                pci_wr(chan[ch].loc, 0x50 + 4 * i, pm_cmd[ch][i], 4);
     for (i = 0; i < nunit; i++) {
         struct unit *u = &unit[i];
         outp(u->base + R_DRIVE, (unsigned char)(0xA0 | u->sel));
@@ -1070,11 +1324,11 @@ static void power(int wake)
             set_xfer(u, (unsigned char)(u->mode & 0x10 ? 0x40 + (u->mode & 0x0F)
                                                        : 0x20 + u->mode - 1));
     }
-    for (ch = 0; ch < 2; ch++)
+    for (ch = 0; ch < nchan; ch++)
         if (chan[ch].units) {
             chan[ch].done = 0;
             chan[ch].miss = 0;
-            outp(ports[ch][1], chan[ch].on ? 0x08 : 0x0A);
+            outp(chan[ch].ctl, chan[ch].on ? 0x08 : 0x0A);
         }
     r->status = DRV_OK;
 }
@@ -1084,16 +1338,24 @@ void strategy(void)
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
-    case DRV_INFO:                      /* DDI, docs/DDI.md               */
-        drv_info_put(r, DRVC_DISK, bm_loc ? DRVB_PCI : DRVB_ISA,
-                     (chan[0].on || chan[1].on ? DRVF_IRQ : 0) |
-                     (bm_base[0] || bm_base[1] ? DRVF_DMA : 0) | DRVF_FLUSH |
+    case DRV_INFO: {                    /* DDI, docs/DDI.md               */
+        int ch, i, k = -1;              /* k = erster Kanal mit Geraeten  */
+        unsigned f = 0, loc;
+        for (i = 0; i < nchan; i++) {
+            if (!chan[i].units)
+                continue;
+            if (k < 0)
+                k = i;
+            f |= (chan[i].on ? DRVF_IRQ : 0) | (chan[i].bm ? DRVF_DMA : 0);
+        }
+        ch = k < 0 ? 0 : k;
+        loc = ch < 2 ? bm_loc : chan[ch].kind >= CK_PCI0 ? chan[ch].loc : 0;
+        drv_info_put(r, DRVC_DISK, loc ? DRVB_PCI : DRVB_ISA, f | DRVF_FLUSH |
                      DRVF_EJECT | DRVF_CDAUDIO | DRVF_SUSPEND | DRVF_DEINIT,
-                     "IDE/ATAPI", chan[0].units || !chan[1].units ? 0x1F0 : 0x170,
-                     chan[0].units || !chan[1].units ? (chan[0].on ? 14 : 0)
-                                                     : (chan[1].on ? 15 : 0),
-                     0xFF, bm_loc ? bm_loc : 0xFFFF);
+                     "IDE/ATAPI", chan[ch].base, chan[ch].on ? chan[ch].irq : 0,
+                     0xFF, loc ? loc : 0xFFFF);
         break;
+    }
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();
@@ -1131,11 +1393,11 @@ void strategy(void)
         break;
     case DRV_DEINIT: {                  /* DEVLOAD /U: Kanaele still      */
         int ch;
-        for (ch = 0; ch < 2; ch++)
+        for (ch = 0; ch < nchan; ch++)
             if (chan[ch].units) {
-                outp(ports[ch][1], 0x02);       /* nIEN: kein INTRQ mehr  */
-                if (bm_base[ch])
-                    outp(bm_base[ch], 0);       /* Busmaster anhalten     */
+                outp(chan[ch].ctl, 0x02);       /* nIEN: kein INTRQ mehr  */
+                if (chan[ch].bm)
+                    outp(chan[ch].bm, 0);       /* Busmaster anhalten     */
             }
         r->status = DRV_OK;
         break;

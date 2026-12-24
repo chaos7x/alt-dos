@@ -13,11 +13,11 @@ msgstr "h, attempt "
 msgid ", Abfrage\n"
 msgstr ", poll\n"
 
-msgid "IDE.SYS: IRQ 15 bleibt aus, Abfragebetrieb\n"
-msgstr "IDE.SYS: IRQ 15 is silent, polling mode\n"
+msgid "IDE.SYS: IRQ "
+msgstr "IDE.SYS: IRQ "
 
-msgid "IDE.SYS: IRQ 14 bleibt aus, Abfragebetrieb\n"
-msgstr "IDE.SYS: IRQ 14 is silent, polling mode\n"
+msgid " bleibt aus, Abfragebetrieb\n"
+msgstr " is silent, polling mode\n"
 
 msgid "  IDE-Busmaster an "
 msgstr "  IDE bus DMA at "
@@ -25,17 +25,23 @@ msgstr "  IDE bus DMA at "
 msgid "Platte ohne Namen"
 msgstr "unnamed disk"
 
-msgid "  IDE primär Slave: "
-msgstr "  IDE prim. slave: "
+msgid "  IDE primär"
+msgstr "  IDE prim."
 
-msgid "  IDE primär Master: "
-msgstr "  IDE prim. master: "
+msgid "  IDE sekundär"
+msgstr "  IDE second."
 
-msgid "  IDE sekundär Slave: "
-msgstr "  IDE second. slave: "
+msgid "  IDE tertiär"
+msgstr "  IDE third"
 
-msgid "  IDE sekundär Master: "
-msgstr "  IDE second. master: "
+msgid "  IDE quartär"
+msgstr "  IDE fourth"
+
+msgid " Kanal 1"
+msgstr " chan. 1"
+
+msgid " Kanal 2"
+msgstr " chan. 2"
 
 msgid "kein IDENTIFY, Geometrie unbekannt\n"
 msgstr "no IDENTIFY, geometry unknown\n"
@@ -60,12 +66,6 @@ msgstr " (not supported)\n"
 
 msgid " MB (CHS, BIOS)\n"
 msgstr " MB (CHS, BIOS)\n"
-
-msgid "  IDE sekundär: IRQ "
-msgstr "  IDE second.: IRQ "
-
-msgid "  IDE primär: IRQ "
-msgstr "  IDE prim.: IRQ "
 
 msgid "  Einheit "
 msgstr "  unit "
