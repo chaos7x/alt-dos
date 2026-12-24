@@ -1470,6 +1470,18 @@ von (157)/(158) `REFTEST` mitnehmen, es kennt 5.x (ohne Threads).
 unverändert; 286-Code), `pfill` (flache Kanten), dazu `GDI.Bogen.*` und
 R_ELL /Bf /Zg /Lg, `docs/WIN16-TEST.md` „Bögen“. Setzt (197) voraus. Für
 5.7.
+(200) Office-Reste (main b08435e1, 412e7452, 3ec9d454, f5c6c74c,
+24.12.2026; für 5.7, nur GUI, 286-tauglicher C-Code): Makro-Dialog von
+Excel wird aktiv, Tasten danach kommen an. Schriftmaße wie Windows 3.11
+(gui/ttf.c `hoehen`/`zelle_em`/`tt_lras`, VDMX bzw. eigene Tabelle
+`ATht` – `fonts/*.TTF` und `tools/mkfonts.py` mitnehmen –, gui/misc.c
+`ef_*`, gui/print.c `prn_ht`). WM_NCACTIVATE in `DefWindowProc`
+(`NCA_*` in `wnd.sized`, dort freie Bits prüfen). gui/reg.c `sub_bad`:
+leere Pfadteile sind ein Fehler, `RegDeleteKey` ohne Unterschlüssel
+löschte bisher den ganzen Schlüssel. `mou_now`: GetAsyncKeyState und
+GetCursorPos sehen das neueste Mausereignis (braucht `MOU_PEEK`, 5.6.1).
+Tests R_TXT, R_PRN, R_USER, R_IPC mit Sollwerten, `docs/GUI-WIN16.md`
+„Graph 5“, `docs/WIN16-TEST.md` „Maße der Schriften“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
