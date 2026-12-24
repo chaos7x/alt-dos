@@ -137,10 +137,13 @@ struct wtask {
     BYTE  waiting;              /* wartet auf Nachrichten             */
     BYTE  burst;                /* Nachrichten ohne Abgabe (GetMessage) */
     /* gesendete Nachricht (SendMessage aus einem anderen Task)      */
-    BYTE  sent;                 /* 1 steht an, 3 in Arbeit, 2 erledigt */
+    BYTE  sent;                 /* 1 = steht an                       */
     WORD  s_hwnd, s_msg, s_wp, s_from;
-    DWORD s_lp, s_res;
-    BYTE s_rep;                 /* gezaehlt: ReplyMessage hat geantwortet */
+    DWORD s_lp;
+    BYTE  s_dep;                /* Platz des Absenders fuer die Antwort */
+    BYTE  s_out;                /* eigene Sendungen, deren Antwort fehlt */
+    BYTE  in_s, in_d;           /* in Arbeit: Absender + 1, sein Platz (0:
+                                   nichts oder schon beantwortet)     */
     BYTE s_bc;                  /* sendet gerade einen Rundruf          */
     BYTE  wait_reply;
     char  name[9];
@@ -158,6 +161,7 @@ extern int  cur_task;           /* -1 = GUI selbst (Hauptschleife)    */
 extern WORD main_ss, main_sp;
 void task_yield_to_main(void);  /* aus einem Task zur Hauptschleife   */
 void task_run(int t);           /* aus der Hauptschleife in Task t    */
+void sent_reply(int t, WORD d, DWORD r);  /* Antwort auf Gesendetes */
 void user_sent_wait(int t);     /* warten: Gesendetes bearbeiten/abgeben */
 void ole_unloan(WORD h);        /* olerpc.c: Leihgabe frei (GlobalFree) */
 extern BYTE __far ole_xpend[];  /* OLE-Querrufe je Task (olerpc.c)    */

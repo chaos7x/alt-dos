@@ -1230,13 +1230,17 @@ static DWORD f_size(void) { return f_ent() ? fd_e.size : 0; }
 /* Pfad je Handle (fuer 57h: Datum ueber Handle), eigenes Segment:
    je Platz 80 Byte Pfad, Datum, Zeit, Merker "beim Schliessen setzen",
    Task + 1, Merker "eigene Stelle" (Zweitoeffnen, f_reopen), Zugriffsart
-   (INT 21h 3Dh AL: Bits 0-1 Zugriff, 4-6 Freigabe) */
-#define HP_SZ 90
+   (INT 21h 3Dh AL: Bits 0-1 Zugriff, 4-6 Freigabe), Nummer des Oeffnens
+   (Wort): Kopien per 45h/46h haben dieselbe und teilen sich die Stelle
+   wie unter DOS (gleicher SFT-Eintrag), ein Zweitoeffnen hat eine eigene */
+#define HP_SZ 92
+#define HP_ID 90
+#define HP_DUP 89                       /* es gibt Kopien (45h/46h)      */
 #define HP_MODE 88
 #define HP_RO 0x80                      /* Kopie, durch die nur gelesen wird */
 #define HP_TASK 86
 #define HP_OWNPOS 87
-static WORD hp_sel;
+static WORD hp_sel, hp_id;
 #define HP(h) ((BYTE FAR *)MKFP(hp_sel, (h) * HP_SZ))
 static void hp_note(WORD h, WORD mode)
 {
@@ -1247,7 +1251,8 @@ static void hp_note(WORD h, WORD mode)
     fstrncpy((LPSTR)HP(h), fbuf, 80);
     HP(h)[85] = 0;
     HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
-    HP(h)[HP_OWNPOS] = 0;
+    HP(h)[HP_OWNPOS] = HP(h)[HP_DUP] = 0;
+    *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
     HP(h)[HP_MODE] = (BYTE)(mode & 0x73);
 }
 /* Darf eine von einem Win16-Programm offene Datei (Zugriffsart a) mit b
@@ -1258,6 +1263,14 @@ static void hp_note(WORD h, WORD mode)
 static int sh_read(BYTE a, WORD b)
 {
     return (b & 0x73) == 0x40 && ((a & 0x70) == 0x20 || (a & 0x70) == 0x40);
+}
+/* Beide schreibend und beide erlauben alles (42h neben 42h, R_SHR): die
+   OLE-2-DLLs von Microsoft oeffnen die Hilfsdatei eines eingebetteten
+   Objekts so im Serverprogramm noch einmal - ohne das meldete Word nach
+   dem Office-Setup "Server-Anwendungsprogramm ... nicht gefunden" */
+static int sh_both(BYTE a, WORD b)
+{
+    return (b & 0x73) == 0x42 && (a & (0x73 | HP_RO)) == 0x42;
 }
 /* von einem Win16-Programm mit Freigabemodus offen? (Name in fbuf) */
 static int sh_held(void)
@@ -1277,13 +1290,23 @@ static int sh_held(void)
    corelapp.ini"). Daher eine Kopie des Handles mit eigener Stelle: vor
    jedem Lesen/Schreiben setzt f_rw sie (HP_OWNPOS, auch beim Original). */
 static unsigned long f_sp;              /* NK_SEEK (f_open, f_seek)   */
+/* Stelle und Groesse von h auch fuer seine Kopien (45h/46h) */
+static void fh_dup(WORD h)
+{
+    WORD k;
+    if (!hp_sel || !HP(h)[HP_DUP])
+        return;
+    for (k = 0; k < NFH; k++)
+        if (k != h && HP(k)[HP_TASK] && *(WORD FAR *)(HP(k) + HP_ID) == *(WORD FAR *)(HP(h) + HP_ID))
+            fh[k] = fh[h];
+}
 static WORD f_reopen(WORD mode)
 {
     WORD k, h;
     if (!hp_sel)
         return NK_E_INUSE;
     for (k = 0; k < NFH; k++)
-        if (((mode & 0x70) ? HP(k)[HP_TASK] && sh_read(HP(k)[HP_MODE], mode)
+        if (((mode & 0x70) ? HP(k)[HP_TASK] && (sh_read(HP(k)[HP_MODE], mode) || sh_both(HP(k)[HP_MODE], mode))
                            : HP(k)[HP_TASK] == (BYTE)(cur_task + 1)) &&
             !fstricmp((LPCSTR)HP(k), fbuf)) {
             h = DosDup(k);
@@ -1296,10 +1319,14 @@ static WORD f_reopen(WORD mode)
             fh[h].size = fh[k].size;
             fmemcpy(HP(h), HP(k), HP_SZ);
             HP(h)[85] = 0;
-            HP(h)[HP_OWNPOS] = HP(k)[HP_OWNPOS] = 1;
+            HP(h)[HP_DUP] = 0;
+            *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
+            for (k = 0; k < NFH; k++)   /* auch die Kopien des Originals */
+                if (HP(k)[HP_TASK] && !fstricmp((LPCSTR)HP(k), (LPCSTR)HP(h)))
+                    HP(k)[HP_OWNPOS] = 1;
             if (mode & 0x70) {
                 HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
-                HP(h)[HP_MODE] = (BYTE)(mode & 0x73) | HP_RO;
+                HP(h)[HP_MODE] = (BYTE)(mode & 0x73) | ((mode & 3) ? 0 : HP_RO);
             }
             return h;
         }
@@ -1315,7 +1342,7 @@ static WORD f_open(LPCSTR name, WORD mode)
     fstrncpy(fbuf, name, sizeof(fbuf));
     h = (mode & 3) ? fapi_call(NK_OPEN, (WORD)fbuf, OPEN_RW, 0)
                    : fapi_call(NK_OPEN, (WORD)fbuf, 0, 0);
-    if (h == NK_E_INUSE && (!(mode & 0x70) || (mode & 0x73) == 0x40))
+    if (h == NK_E_INUSE && (!(mode & 0x70) || (mode & 0x71) == 0x40))
         return f_reopen(mode);
     if (!NK_FAILED(h) && h < NFH) {
                                         /* Groesse: hinter das Ende setzen,
@@ -1373,6 +1400,7 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
         if (NK_FAILED(fapi_call(NK_NEWSIZE, h, (WORD)&ns, 0)))
             return 0xFFFF;
         fh[h].size = ns;
+        fh_dup(h);
         return 0;
     }
     if (hp_sel && h < NFH && HP(h)[HP_OWNPOS]) {
@@ -1395,6 +1423,7 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
         fh[h].pos += got;
         if (fh[h].pos > fh[h].size)
             fh[h].size = fh[h].pos;
+        fh_dup(h);
     }
     return got;
 }
@@ -1415,6 +1444,7 @@ static DWORD f_seek(WORD h, DWORD pos, WORD how)
     if (NK_FAILED(fapi_call(NK_SEEK, h, (WORD)&f_sp, 0)))
         return 0xFFFFFFFFUL;
     fh[h].pos = pos;
+    fh_dup(h);
     return pos;
 }
 
@@ -1432,9 +1462,51 @@ WORD API _lcreat(LPCSTR name, WORD attr)
 }
 /* Schliessen; ein mit 5701h gesetztes Datum wird danach eingetragen
    (beim Schliessen schreibt das Dateisystem sonst die jetzige Zeit) */
+/* Bereichssperren (INT 21h 5Ch) zwischen zwei Handles derselben Datei wie
+   SHARE: 33, wenn ein anderes Handle dort sperrt. Der Kernel sperrt lokal
+   nichts, und eine Kopie (f_reopen) ist fuer ihn dasselbe Handle. Die
+   OLE-2-DLLs von Microsoft handeln so die Freigabe ihrer Verbunddateien
+   aus; ohne den Konflikt haelt Word 6 die eigene NORMAL.DOT fuer frei. */
+#define NLK 32
+static struct { WORD h; DWORD o, n; } __far lk_t[NLK];  /* h = Handle + 1 */
+/* sperren (1 = belegt) */
+static int lk_set(WORD h, DWORD o, DWORD n)
+{
+    WORD i, j, f = NLK;
+    if (!hp_sel || h >= NFH || !n)
+        return 0;
+    for (i = 0; i < NLK; i++) {
+        if (!(j = lk_t[i].h)) {
+            f = i;
+            continue;
+        }
+        j--;
+        if (j != h && HP(j)[HP_TASK] && (o >= lk_t[i].o ? o - lk_t[i].o < lk_t[i].n : lk_t[i].o - o < n) &&
+            !fstricmp((LPCSTR)HP(j), (LPCSTR)HP(h)))
+            return 1;
+    }
+    if (f < NLK) {
+        lk_t[f].h = h + 1;
+        lk_t[f].o = o;
+        lk_t[f].n = n;
+    }
+    return 0;
+}
+/* freigeben; n = 0: alles des Handles (Schliessen) */
+static void lk_del(WORD h, DWORD o, DWORD n)
+{
+    WORD i;
+    for (i = 0; i < NLK; i++)
+        if (lk_t[i].h == h + 1 && (!n || (lk_t[i].o == o && lk_t[i].n == n))) {
+            lk_t[i].h = 0;
+            if (n)
+                break;
+        }
+}
 static void h_close(WORD h)
 {
     DosClose(h);
+    lk_del(h, 0, 0);
     if (hp_sel && h < NFH)
         HP(h)[HP_TASK] = 0;
     if (hp_sel && h < NFH && HP(h)[85]) {
@@ -1559,8 +1631,11 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         return 1;
     }
     if (st & 0x1000)                            /* OF_CREATE                */
+    {
         h = f_create(p);
-    else {
+        if (!NK_FAILED(h) && h < NFH && hp_sel && (st & 0x70))
+            HP(h)[HP_MODE] = (BYTE)(st & 0x73); /* Freigabe gilt gleich     */
+    } else {
         h = f_open(p, st & 0x73);
         /* wie Windows: Name ohne Pfad auch im Windows- und SYSTEM-
            Verzeichnis, beim Programm und im PATH suchen (MAIN.CPL oeffnet
@@ -2149,8 +2224,11 @@ static void dos_int1(void FAR *rv)
             x = r->cx;
         if (x < NFH && r->bx < NFH) {
             fh[x] = fh[r->bx];
-            if (hp_sel)
+            if (hp_sel) {
+                HP(r->bx)[HP_DUP] = HP(r->bx)[HP_OWNPOS] = 1;  /* der Kernel
+                                           fuehrt je Kopie eine Stelle   */
                 fmemcpy(HP(x), HP(r->bx), HP_SZ);
+            }
         }
         if (ah == 0x45)
             r->ax = x;
@@ -2166,7 +2244,10 @@ static void dos_int1(void FAR *rv)
         lk.ofs = MAKELONG(r->dx, r->cx);
         lk.len = MAKELONG(r->di, r->si);
         lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
+        if (!lk.flags && lk_set(r->bx, lk.ofs, lk.len)) { err(r, 0x21); return; }
         x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
+        if (lk.flags || NK_FAILED(x))
+            lk_del(r->bx, lk.ofs, lk.len);
         if (x == NK_E_LOCKED) err(r, 0x21);
 #ifdef CPU386
         else if (NK_FAILED(x)) err(r, 6);
@@ -2721,6 +2802,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
             WORD hi = ts_hinst > 32 ? ts_hinst : 33;
             struct wtask *k = &wt[cur_task];
             int n;
+            int user_sent_done(int t);          /* user.c */
             for (n = NWT - 1; n >= 0; n--)
                 if (wt[n].used && wt[n].hinst == ts_hinst)
                     break;
@@ -2736,7 +2818,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                 } while (k->sent == 1 ||
                          (wt[n].used && wt[n].state != WT_DEAD &&
                           (wt[n].s_bc ||
-                           (k->sent == 2 && k->s_from == n))));
+                           user_sent_done(n))));
             }
             return hi;
         }

@@ -2143,6 +2143,10 @@ static void cp_load(int s)
         vio_refont();
     }
 }
+
+unsigned __far of_dup(int k);              /* shrseg.c */
+void __far of_sync(int k);
+int __far kf_of_alloc(void);
 /* ---- Umgebung ----------------------------------------------------------
    Je Task FAPI_ENVSIZE Bytes "NAME=WERT\0...\0\0" in einem gemeinsamen
    Kernelsegment, dahinter die Systemumgebung (t < 0): COMSPEC und SET= aus
@@ -2919,12 +2923,14 @@ static int of_alloc(void)
             files[k].owner = (signed char)current;
             files[k].kind = OF_FILE;
             files[k].pos = 0;
+            files[k].pipe = 0;
             files[k].path[0] = 0;
             return (int)k;
         }
     return -1;
 }
 
+int __far kf_of_alloc(void) { return of_alloc(); }     /* shrseg.c    */
 static void of_release(int k)
 {
     struct ofile __far *o = &files[k];
@@ -3761,6 +3767,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return np_rw((unsigned)files[k].f.first, files[k].pipe, 1, usel, a2, a3);
         }
         t = ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
+        of_sync(k);
         if (t < 0)
             return ifs_err(t);
         files[k].pos += t;
@@ -4399,6 +4406,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         far_copy(KDATA, (unsigned)&ns, usel, a2, 4);
         t = ifs_setsize(&files[k].f, ns);
+        of_sync(k);
         if (t)
             return ifs_err(t);
         if (files[k].pos > ns)
@@ -4473,23 +4481,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         task[current].std[a2] = (unsigned char)k;
         return 0;
 
-    case FAPI_DUP: {
-        int n;
-        if ((k = h2e(a1)) < 0)
-            return FAPI_ERROR;
-        n = of_alloc();                         /* neues Handle, gleicher Inhalt */
-        if (n < 0)
-            return FAPI_ERROR;
-        if (files[k].kind == OF_CON) {          /* Konsole: eigener Eintrag */
-            files[n].kind = OF_CON;
-            return n + HBASE;
-        }
-        far_copy(FP_SEG(files), FP_OFF(&files[n].f), FP_SEG(files), FP_OFF(&files[k].f),
-                 sizeof(struct ifs_file) + 4 + IFS_PATHLEN);
-        files[n].kind = files[k].kind;
-        files[n].pipe = files[k].pipe;
-        return n + HBASE;
-    }
+    case FAPI_DUP:
+        return (k = h2e(a1)) < 0 ? FAPI_ERROR : of_dup(k);
 
     case FAPI_PIPE: {
         static unsigned short hh[2];
