@@ -1143,7 +1143,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     und VIONET melden sich teilbar an; VIOSER und VIOBAL (Ringe ohne
     Interrupt) melden eine Routine an, die nur das ISR quittiert
     (Konfigurationsänderung: neues Ballonziel, Port dazu). Andere PCI-
-    Treiber (RTL8139, E1000, AHCI ...) teilen noch nicht.
+    Treiber (RTL8139, AHCI ...) teilen noch nicht; E1000 seit 6.7.
   - `vq_setup` legt jede Schlange mit VRING_AVAIL_F_NO_INTERRUPT an,
     `vq_irq` schaltet die Meldungen erst ein, wenn die Routine
     eingetragen ist – sonst meldet das Gerät während der Probe auf einer

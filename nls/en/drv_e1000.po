@@ -13,8 +13,8 @@ msgstr " invalid"
 msgid ", Karte "
 msgstr ", card "
 
-msgid "  E1000.SYS: keine Intel PRO/1000 (8254x) gefunden\n"
-msgstr "  E1000.SYS: no Intel PRO/1000 (8254x) found\n"
+msgid "  E1000.SYS: keine Intel PRO/1000 (8254x, 82574) gefunden\n"
+msgstr "  E1000.SYS: no Intel PRO/1000 (8254x, 82574) found\n"
 
 msgid "  E1000.SYS: Register nicht erreichbar (BAR 0)\n"
 msgstr "  E1000.SYS: registers not reachable (BAR 0)\n"

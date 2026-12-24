@@ -2,7 +2,11 @@
 /*
  * AT-DOS 6.2 - E1000.SYS: Intel PRO/1000 (8254x) - Karte von QEMU/Proxmox
  * ("e1000" = 82540EM), VirtualBox (82540EM, 82543GC, 82545EM) und VMware
- * ("e1000" = 82545EM).
+ * ("e1000" = 82545EM). Seit 6.7 auch 82574L (PCI Express, "e1000e" in
+ * QEMU, Proxmox und VMware): im Konfigurationsraum eine gewoehnliche PCI-
+ * Karte, Ringe und Deskriptoren sind dieselben. Anders sind Reset (erst
+ * den Busmaster anhalten, dann auf den NVM-Inhalt warten), EERD, einige
+ * Vorgabebits (pcie_init) und ASPM, das bei diesem Chip haengen kann.
  *
  * Register ueber den Speicherbereich (BAR 0, DH_PHYSMAP, 24 KB, 32-Bit-
  * Zugriffe) - den I/O-Zugang (IOADDR/IODATA) bildet QEMU nicht nach. Ringe:
@@ -10,7 +14,8 @@
  * Deskriptoren zu 16 Byte (klassisches Format), alles in einem DH_DMABUF-
  * Puffer. Mehrfachempfang: alle (RCTL.MPE, NF_ALLMULTI). Nachschlagewerk:
  * Intel "PCI/PCI-X Family of Gigabit Ethernet Controllers Software
- * Developer's Manual" (8254x); Nachbildung in QEMU nur gelesen.
+ * Developer's Manual" (8254x) und "82574L Datasheet"; Nachbildung in QEMU
+ * und Linux e1000e (Errata-Bits des 82574) nur gelesen.
  *
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
@@ -30,6 +35,8 @@ void mwr(void __far *p, unsigned lo, unsigned hi);
 /* Register */
 #define CTRL    0x0000
 #define STATUS  0x0008
+#define EECD    0x0010
+#define CTRLEXT 0x0018
 #define EERD    0x0014
 #define ICR     0x00C0
 #define IMS     0x00D0
@@ -47,6 +54,10 @@ void mwr(void __far *p, unsigned lo, unsigned hi);
 #define TDLEN   0x3808
 #define TDH     0x3810
 #define TDT     0x3818
+#define TXDCTL  0x3828                  /* ab hier bis TARC0: 82574        */
+#define TARC0   0x3840
+#define GCR     0x5B00
+#define GCR2    0x5B64
 #define MTA     0x5200
 #define RAL0    0x5400
 #define RAH0    0x5404
@@ -85,6 +96,7 @@ struct tdesc {
 #define BUFSZ   (O_TBUF + NTX * TBSZ)   /* 28.928 Byte                      */
 
 static unsigned mm, irq, ploc, dev;
+static unsigned pcie;                   /* 1 = 82574 (e1000e)              */
 static unsigned long ph;
 static unsigned bsel;
 static unsigned long bphys;
@@ -236,19 +248,65 @@ static unsigned ee_word(unsigned a)
 {
     unsigned k;
     unsigned long v;
-    wr(EERD, (unsigned long)a << 8 | 1);
+    wr(EERD, (unsigned long)a << (pcie ? 2 : 8) | 1);
     for (k = ticks(); (unsigned)(ticks() - k) < 10; ) {
         v = rr(EERD);
-        if (v & 0x10)
+        if (v & (pcie ? 0x02 : 0x10))   /* DONE                            */
             return (unsigned)(v >> 16);
     }
     return 0;
+}
+
+/* 82574 vor dem Reset: ASPM (L0s/L1) auf der Karte abschalten, Busmaster
+   anhalten - ein Reset mitten in einer Uebertragung kann den Bus sperren */
+static void pcie_stop(void)
+{
+    unsigned c, k;
+    if ((unsigned)(pci_rd(ploc, 0x04) >> 16) & 0x10) {
+        c = (unsigned)pci_rd(ploc, 0x34) & 0xFC;
+        for (k = 0; c && k < 48; k++) {
+            unsigned h = (unsigned)pci_rd(ploc, c);
+            if ((h & 0xFF) == 0x10) {   /* PCI Express: Link Control       */
+                h = (unsigned)pci_rd(ploc, c + 0x10);
+                if (h & 3)
+                    pci_wr(ploc, c + 0x10, h & ~3U, 2);
+                break;
+            }
+            c = h >> 8 & 0xFC;
+        }
+    }
+    wr(RCTL, 0);
+    wr(TCTL, 0);
+    wr(CTRL, rr(CTRL) | 0x04);          /* GIO Master Disable              */
+    for (k = ticks(); rr(STATUS) & 0x00080000UL; )
+        if ((unsigned)(ticks() - k) > 10)
+            break;                      /* Linux setzt dann auch zurueck   */
+}
+
+/* 82574 nach dem Reset: NVM abwarten, Vorgabebits */
+static void pcie_init(void)
+{
+    unsigned k;
+    for (k = ticks(); !(rr(EECD) & 0x200); )    /* AUTO_RD                 */
+        if ((unsigned)(ticks() - k) > 10)
+            break;
+    for (k = ticks(); (unsigned)(ticks() - k) < 4; )
+        ;                               /* PHY-Einstellung aus dem NVM     */
+    /* Deskriptoren einzeln zaehlen und gleich zurueckschreiben */
+    wr(TXDCTL, rr(TXDCTL) & ~0x003F0000UL | 0x01410000UL);
+    wr(TARC0, rr(TARC0) & ~0x78000000UL | 0x04000000UL);
+    wr(CTRL, rr(CTRL) & ~0x20000000UL);
+    /* DRV_LOAD: der Treiber fuehrt die Karte, nicht die Firmware */
+    wr(CTRLEXT, rr(CTRLEXT) & ~0x00800000UL | 0x10400000UL);
+    wr(GCR, rr(GCR) | 0x00400000UL);
+    wr(GCR2, rr(GCR2) | 1);
 }
 #pragma code_seg("_TEXT", "CODE")
 
 static const unsigned ids[] = {
     0x100E, 0x100F, 0x1004, 0x1008, 0x1009, 0x100C, 0x100D, 0x1011,
-    0x1015, 0x1016, 0x1017, 0x101E, 0x1026, 0x1027, 0x1028, 0x1076, 0x1079, 0
+    0x1015, 0x1016, 0x1017, 0x101E, 0x1026, 0x1027, 0x1028, 0x1076, 0x1079,
+    0x10D3, 0x10F6, 0                   /* 82574L, 82574LA (PCI Express)   */
 };
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
@@ -265,10 +323,11 @@ static void init(void)
         if ((ploc = pci_find(0x8086, ids[i], 0)) != 0xFFFF)
             break;
     if (!ids[i]) {
-        dputs("  E1000.SYS: keine Intel PRO/1000 (8254x) gefunden\n");
+        dputs("  E1000.SYS: keine Intel PRO/1000 (8254x, 82574) gefunden\n");
         return;
     }
     dev = ids[i];
+    pcie = dev == 0x10D3 || dev == 0x10F6;
     v = pci_rd(ploc, 0x10);             /* BAR 0: Register (Speicher)      */
     if ((v & 1) || (v & 6) == 4 && pci_rd(ploc, 0x14)) {
         dputs("  E1000.SYS: Register nicht erreichbar (BAR 0)\n");
@@ -277,7 +336,8 @@ static void init(void)
     ph = v & ~0xFUL;
     irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
     v = pci_rd(ploc, 0x04);
-    pci_wr(ploc, 0x04, (unsigned)v | 0x0006, 2);        /* Speicher + Busmaster */
+    /* Speicher + Busmaster, INTx erlaubt (Bit 10 sperrt ihn ab PCI 2.3) */
+    pci_wr(ploc, 0x04, (unsigned)v & ~0x0400U | 0x0006, 2);
     mm = devhlp(DH_PHYSMAP, (unsigned)(ph >> 16), 0x6000, (unsigned)ph);
     if (!mm) {
         dputs("  E1000.SYS: kein Platz zum Einblenden der Register\n");
@@ -285,6 +345,8 @@ static void init(void)
     }
 
     wr(IMC, 0xFFFFFFFFUL);
+    if (pcie)
+        pcie_stop();
     wr(CTRL, rr(CTRL) | 0x04000000UL);  /* RST                             */
     for (k = ticks(); (unsigned)(ticks() - k) < 2; )
         ;
@@ -293,6 +355,8 @@ static void init(void)
             dputs("  E1000.SYS: Karte reagiert nicht auf Reset\n");
             return;
         }
+    if (pcie)
+        pcie_init();
     wr(IMC, 0xFFFFFFFFUL);
     (void)rr(ICR);
     wr(CTRL, (rr(CTRL) | 0x60UL) & ~0x88UL);    /* SLU, ASDE; ohne ILOS/PHY_RST */
@@ -350,13 +414,13 @@ static void init(void)
     wr(TDLEN, NTX * 16);
     wr(TDH, 0);
     wr(TDT, 0);
-    wr(TIPG, 0x0060200AUL);
+    wr(TIPG, pcie ? 0x00602008UL : 0x0060200AUL);
     wr(TCTL, 0x0004010AUL);             /* EN, PSP, CT 10h, COLD 40h       */
     /* EN, BAM, MPE, SECRC, Puffer 2048; /PROMISC: UPE */
     rctl = 0x04008012UL | (has_opt(r->args, "/PROMISC") ? 0x08 : 0);
     wr(RCTL, rctl);
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, e_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, e_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     (void)rr(ICR);
     if (irq_on)
@@ -424,6 +488,8 @@ void strategy(void)
         wr(IMC, 0xFFFFFFFFUL);
         wr(RCTL, 0);
         wr(TCTL, 0);
+        if (pcie)                       /* Karte zurueck an die Firmware   */
+            wr(CTRLEXT, rr(CTRLEXT) & ~0x10000000UL);
         r->status = DRV_OK;
         break;
     default:

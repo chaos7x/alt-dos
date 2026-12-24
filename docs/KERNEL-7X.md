@@ -450,7 +450,7 @@ wo eine Zielmaschine (`docs/GRAFIK-7X.md` „Zielplattformen“) sie braucht.
 | 1 | AHCI | SATA in PCs und VMs (q35) | `AHCI.SYS` |
 | 1 | NVMe | SSDs neuerer Rechner | neu |
 | 1 | xHCI | USB samt Tastatur und Maus; UEFI-Rechner haben oft kein PS/2 | neu; USBD und Klassentreiber vorhanden (`docs/USB.md`) |
-| 2 | Intel PRO/1000 | Netz in VMs ohne VirtIO und in echten Rechnern | `E1000.SYS` (8254x) |
+| 2 | Intel PRO/1000 | Netz in VMs ohne VirtIO und in echten Rechnern | `E1000.SYS` (8254x, 82574L) |
 | 2 | HD Audio | Ton in PCs und VMs | neu |
 
 Neben dieser Reihe, für den P3B-F mit BIOS-Start:
@@ -475,9 +475,10 @@ Beim Entwurf zu beachten:
   der Controller selbst und führt Ringe je Endpunkt; ob die USB-DDI 1.0
   dafür reicht, ist vor dem ersten Code zu prüfen.
 - **HD Audio** schreibt gegen die Ton-DDI 1.0, wie dort schon vorgesehen.
-- **PRO/1000** ist eine Familie: `E1000.SYS` kennt die 8254x, neuere
-  Chips (e1000e, z. B. 82574L in Proxmox und VMware) brauchen eigene
-  Kennungen und Wege.
+- **PRO/1000** ist eine Familie: `E1000.SYS` kennt die 8254x und seit
+  6.7 (24.12.2026) den 82574L (`e1000e` in Proxmox und VMware) – gleiche
+  Ringe, eigener Reset (`docs/NETZWERK.md` „Intel 82574L“). Die
+  Netzteile der Chipsätze (I217, I219 …) brauchen weitere Wege (PHY).
 
 ### Weitere Karten in Proxmox und VMware Fusion
 
@@ -502,7 +503,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Platte | MegaRAID SAS | – | fehlt | niedrig |
 | Netz | VirtIO | – | `VIONET.SYS` | Schritt 1 |
 | Netz | e1000 (82540EM, 82544GC, 82545EM) | e1000 (82545EM) | `E1000.SYS` | Schritt 2 |
-| Netz | e1000e | e1000e (82574L) | fehlt | mit Schritt 2 |
+| Netz | e1000e | e1000e (82574L) | `E1000.SYS` (6.7) | mit Schritt 2 |
 | Netz | RTL8139, PCnet, PRO/100, NE2000 | PCnet („vlance“) | vorhanden (5) | Nebenprodukt |
 | Netz | vmxnet3 | vmxnet3 | fehlt | niedrig |
 | Bild | std (Bochs VBE) | – | VESA | UEFI (GOP)/VESA |
@@ -527,7 +528,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 5. `RTL8139`, `PCNET`, `E100`, `NE2000`.
 
 Reihenfolge, falls es sich ergibt (Vorschlag): **e1000e** gleich mit dem
-PRO/1000-Treiber, danach **SVGA II**, weil es beide Umgebungen bieten und
+PRO/1000-Treiber (in 6.x erledigt), danach **SVGA II**, weil es beide Umgebungen bieten und
 Fusion kein VirtIO-Bild hat. **PVSCSI** und **vmxnet3** bringen nur Tempo,
 keine neue Geräteart. LSI 53C10xx, BT-958, MegaRAID, QXL, AC'97 und
 ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon

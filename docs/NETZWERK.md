@@ -513,6 +513,36 @@ Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP):
 DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256. Nicht geprüft:
 echte Karten, DP83816.
 
+### Intel 82574L, „e1000e“ (E1000.SYS, 6.7, 24.12.2026)
+
+Wunsch des Nutzers, auch wenn AT-DOS sonst kein PCI Express kennt: im
+Konfigurationsraum ist die Karte ein gewöhnliches PCI-Gerät, der Weg über
+das PCI-BIOS genügt. Kennungen 8086:10D3 (82574L) und 10F6 (82574LA) im
+vorhandenen `drivers/e1000.c`; Ringe, Deskriptoren und Register sind
+dieselben wie beim 8254x. Anders (Zweige über `pcie`):
+
+- Vor dem Reset (`pcie_stop`): ASPM L0s/L1 auf der Karte aus (Errata),
+  Senden/Empfang aus, CTRL.GIO Master Disable und auf STATUS Bit 19
+  warten.
+- Nach dem Reset (`pcie_init`): EECD.AUTO_RD abwarten, dann 30–40 ms für
+  die PHY-Einstellung; Errata-Bits in TXDCTL, TARC0, CTRL, CTRL_EXT, GCR
+  und GCR2; CTRL_EXT.DRV_LOAD meldet der Firmware den Treiber (`DEVLOAD
+  /U` nimmt es zurück).
+- EERD: Adresse ab Bit 2, fertig in Bit 1 (8254x: 8 und 4). TIPG 8/8/6.
+- INTx statt MSI (Bit 10 im PCI-Befehlsregister wird gelöscht), IRQ für
+  alle E1000-Karten jetzt teilbar (`IRQ_SHARE`), weil PCIe-Rechner viele
+  Geräte auf wenige IRQs legen.
+
+Nachschlagewerk: Intel-Datenblatt 82574L; Errata-Bits in Linux e1000e
+und Nachbildung in QEMU nur gelesen.
+
+Geprüft in QEMU 8.2 (ohne KVM): `e1000e` am i440fx mit geteiltem IRQ 11
+neben VIOBLK (dazu XCOPY auf die VirtIO-Platte), am q35 direkt und hinter
+`pcie-root-port` (Bus 1, Start über AHCI), mit `/NOIRQ`, dazu `e1000` als
+Gegenprobe: DHCP, IPv6, PING (32 und 1.400 Byte), 1 MB per WGET und per
+FTP hinauf, beides bytegleich, entladen und neu laden, `fsck.fat` sauber.
+Nicht geprüft: Proxmox, VMware, echte Karten (86Box hat keine).
+
 ## Firewall (abgestimmt 18.11.2026, Regeln je Programm umgesetzt 18.11.2026)
 
 - In TCPIP.SYS: je ein Prüfpunkt am Eingang und Ausgang der IP-Schicht,

@@ -690,7 +690,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   `PCNET.SYS` für AMD PCnet-PCI (Am79C970/970A/971/972/973/975 – die
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
   `E1000.SYS` für Intel PRO/1000 (8254x, z. B. 82540EM/82545EM – QEMU/
-  Proxmox `e1000`, VirtualBox, VMware; Register über den Speicher-BAR),
+  Proxmox `e1000`, VirtualBox, VMware; seit 6.7 auch 82574L = `e1000e`,
+  PCI Express; Register über den Speicher-BAR),
   beide mit IRQ und Busmaster, `/NOIRQ`, `/PROMISC`, entladbar; darüber
   `TCPIP.SYS` mit ARP, IPv4, ICMP und DHCP-Client –
   `DEVICE=TCPIP.SYS [/IP:a.b.c.d/n /GW:x /DNS:x[,y]] [/HOST:name]`
