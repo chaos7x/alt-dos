@@ -420,6 +420,48 @@ def i_media():
     return p
 
 
+def i_reversi():
+    """Ausschnitt des Spielbretts, 3 x 3 Felder mit schwarzen und weissen
+    Steinen"""
+    p = Pic()
+    p.rect(2, 2, 31, 31, DGRY)                  # Schatten
+    p.rect(0, 0, 30, 30, DGRN, BLK)
+    for i in (10, 20):
+        p.hline(1, 29, i, BLK)
+        p.vline(i, 1, 29, BLK)
+    rund = ((2, 4), (1, 5), (0, 6), (0, 6), (0, 6), (1, 5), (2, 4))
+    for r, zeile in enumerate(('.WB', 'WBW', 'BW.')):
+        for s, f in enumerate(zeile):
+            if f == '.':
+                continue
+            x, y = 2 + s * 10, 2 + r * 10
+            for dy, (a, b) in enumerate(rund):
+                p.hline(x + a, x + b, y + dy, WHT if f == 'W' else BLK)
+            if f == 'W':                        # Kante unten rechts
+                p.hline(x + 2, x + 4, y + 6, LGRY)
+                p.vline(x + 6, y + 2, y + 4, LGRY)
+            else:                               # Glanz oben links
+                p.hline(x + 2, x + 3, y + 1, LGRY)
+                p.px(x + 1, y + 2, LGRY)
+    return p
+
+
+def i_cardfile():
+    """Karteikarten hintereinander, vorn eine mit Reiter und Zeilen"""
+    p = Pic()
+    for i, c in enumerate((CYN, YEL)):
+        x, y = 9 - i * 4, 3 + i * 5
+        p.rect(x, y, x + 21, y + 14, c, BLK)
+        p.rect(x + 2 + i * 6, y - 2, x + 9 + i * 6, y, c, BLK)
+        p.hline(x + 3 + i * 6, x + 8 + i * 6, y, c)
+    p.rect(1, 13, 25, 29, WHT, BLK)
+    p.hline(2, 24, 17, RED)
+    for y in (20, 23, 26):
+        p.hline(4, 22 if y < 26 else 15, y, DBLU)
+    p.hline(4, 12, 15, BLK)
+    return p
+
+
 def i_winhelp():
     """Hilfe: Buch mit Fragezeichen"""
     p = Pic()
@@ -445,7 +487,7 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
-    'WINHELP': i_winhelp,
+    'WINHELP': i_winhelp, 'REVERSI': i_reversi, 'CARDFILE': i_cardfile,
 }
 
 

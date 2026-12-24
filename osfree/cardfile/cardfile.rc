@@ -8,6 +8,9 @@
 
 #include "cardfile.h"
 
+/* Geaendert fuer AT-DOS: eigenes Symbol aus tools/mkicons.py */
+CARDFILE ICON "CARDFILE.ICO"
+
 MAINMENU MENU
 BEGIN
     POPUP "&File"

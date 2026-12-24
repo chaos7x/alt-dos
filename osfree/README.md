@@ -25,6 +25,8 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   verloren), Dateidialog unterscheidet Öffnen, Speichern unter und
   Zusammenführen (vorher lud er in allen drei Fällen und verwarf die
   Karten).
+- `cardfile/cardfile.rc`, `reversi/reversi.rc`: eigenes Symbol aus
+  `tools/mkicons.py` (25.12.2026, wie `main`).
 
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über

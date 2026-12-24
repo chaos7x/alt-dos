@@ -6,7 +6,7 @@
 
    Geaendert fuer AT-DOS (21.12.2026, osfree/README.md): Zeiger in
    LPARAM/wsprintf fern (kleines Modell), Dateidialog unterscheidet
-   Oeffnen, Speichern und Zusammenfuehren (dlg_mode).
+   Oeffnen, Speichern und Zusammenfuehren (dlg_mode); 25.12.2026 eigenes Symbol.
 */
 
 /* main.c */
@@ -63,7 +63,7 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         wc.cbClsExtra    = 0;
         wc.cbWndExtra    = 0;
         wc.hInstance     = hInstance;
-        wc.hIcon         = LoadIcon(NULL, IDI_APPLICATION);
+        wc.hIcon         = LoadIcon(hInstance, "CARDFILE");
         wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
         wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
         wc.lpszMenuName  = "MAINMENU";
