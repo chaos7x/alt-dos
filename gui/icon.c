@@ -109,7 +109,10 @@ WORD icon_dib(const BYTE FAR *bi)
     return icon_new(xb, ab, w, h);
 }
 
-/* beste Eintragsnummer in einem GRPICONDIR (32x32, dann 16 Farben) */
+/* beste Eintragsnummer in einem GRPICONDIR (32x32, dann 16 Farben).
+   Massgeblich ist wie unter Windows 3.1 die Farbzahl, die Bittiefe nur ohne
+   passende Farbzahl: Access 2.0 hat dasselbe Symbol fuer 8 Farben (deckend
+   weiss, auch 4 Bit, steht vorn), 16 Farben und einfarbig */
 static WORD grp_best(const BYTE FAR *g, WORD esz, WORD idoff)
 {
     WORD n = *(const WORD FAR *)(g + 4), i, best = 0, bs = 0;
@@ -117,8 +120,9 @@ static WORD grp_best(const BYTE FAR *g, WORD esz, WORD idoff)
         const BYTE FAR *e = g + 6 + i * esz;
         WORD s = 0;
         if (e[0] == 32 && e[1] == 32) s += 4;
-        if (e[2] == 16 || *(const WORD FAR *)(e + 6) == 4) s += 2;
-        if (e[2] == 2 || *(const WORD FAR *)(e + 6) == 1) s += 1;
+        if (e[2] == 16) s += 3;
+        else if (*(const WORD FAR *)(e + 6) == 4) s += 2;
+        else if (e[2] == 2 || *(const WORD FAR *)(e + 6) == 1) s += 1;
         if (s > bs || !i) { bs = s; best = i; }
     }
     return *(const WORD FAR *)(g + 6 + best * esz + idoff);
