@@ -3,7 +3,8 @@
  * UHPFS.EXE - Pruefprogramm und FORMAT fuer HPFS (AT-DOS 6.6), gestartet
  * von CHKDSK.EXE bzw. FORMAT.EXE wie UFAT/UFAT32:
  *
- *   UHPFS Laufwerk: [/F] [/V] [/AUTO]
+ *   UHPFS Laufwerk: [/F] [/V] [/AUTO] [/LAST]  (/LAST: letzten, von FORMAT
+ *             belegten Sektor freigeben, vor UGROW)
  *   UHPFS Laufwerk: /FORMAT [/Q] [/V:Bezeichnung]
  *   UHPFS Laufwerk: /CONVERT            FAT -> HPFS (uhpfs_conv.c)
  *   UHPFS Laufwerk: /TO16 | /TO32 [/NOEA]  HPFS -> FAT (uhpfs_tofat.c)
@@ -52,7 +53,7 @@
 #define FN_MAGIC 0xF7E40AAEUL
 #define AN_MAGIC 0x37E40AAEUL
 
-static unsigned hd, drive, fix, verbose, autom, keep_open, to_fat;
+static unsigned hd, drive, fix, verbose, autom, keep_open, to_fat, freelast;
 static unsigned errors, warned, broken, left;
 static unsigned long n, root, bmpdir, badlist, dbs, dbe, dbbmp, ndn, nb;
 static unsigned useds[NBMSEG], nbm, dstk;
@@ -824,6 +825,10 @@ static void check_bitmaps(void)
                 if (s == n - 1) {       /* letzter Sektor: FORMAT haelt ihn
                                            frei von Dateien (Linux)       */
                     nused++;
+                    if (freelast) {     /* vor dem Wachsen (UGROW)       */
+                        bb[i >> 3] |= (unsigned char)(1 << (i & 7));
+                        chg = 1;
+                    }
                     continue;
                 }
                 lost++;
@@ -1076,6 +1081,8 @@ void main(void)
             to_fat = a[3] == '1' ? 16 : 32;
         else if (a[0] == '/' && up(a[1]) == 'N' && up(a[2]) == 'O' && up(a[3]) == 'E')
             noea = 1;
+        else if (a[0] == '/' && up(a[1]) == 'L')
+            freelast = 1;
         else if (a[0] == '/' && up(a[1]) == 'Q')
             quick = 1;
         else if (a[0] == '/' && up(a[1]) == 'V' && a[2] == ':') {

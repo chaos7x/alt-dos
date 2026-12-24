@@ -10,6 +10,8 @@
  *   CONVERT Laufwerk: /FS:FAT16|FAT32 [/NOEA]  ext2/ext3 -> FAT (uext_tofat.c)
  *   CONVERT Laufwerk: /FS:EXT2|EXT3    FAT12/16/32 -> ext2/ext3 (UEXTCV.EXE,
  *                                      uext_conv.c, 6.6)
+ *   CONVERT Laufwerk: /GROW            Dateisystem auf die Groesse der
+ *                                      Partition wachsen lassen (UGROW.EXE, 6.7)
  *
  * Wie FORMAT und CHKDSK nur der Verteiler: erst CHKDSK Laufwerk: (bricht
  * bei Fehlern ab), dann U<Ziel>.EXE Laufwerk: /CONVERT aus \DOS\SYSTEM
@@ -42,6 +44,8 @@ static int sys_prog(char *out, const char *sub, const char *name)
 }
 
 static int aut;                         /* /AUTO: beim Start, ohne Fragen */
+static int grow;                        /* /GROW                         */
+static char gpath[FAPI_PATHLEN];        /* UGROW.EXE                     */
 static int noea;                        /* /NOEA: HPFS-EAs aufgeben      */
 
 /* EXT.IFS laden (wie need_hpfs) */
@@ -298,7 +302,11 @@ static void need_lock(unsigned d)
         puts("Das Laufwerk kann nicht gesperrt werden.\r\n");
         DosExit(3);
     }
-    puts("Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf ge\x94" "ffnet\r\n"
+    puts(grow && !fs[0] ?
+         "Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf ge\x94" "ffnet\r\n"
+         "sind (z. B. Startlaufwerk). Soll es beim n\x84" "chsten Neustart wachsen\r\n"
+         "(J/N)? " :
+         "Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf ge\x94" "ffnet\r\n"
          "sind (z. B. Startlaufwerk). Soll es beim n\x84" "chsten Neustart umgewandelt\r\n"
          "werden (J/N)? ");
     if (!ask_yn())
@@ -310,6 +318,8 @@ static void need_lock(unsigned d)
         scat(line, " /FS:", sizeof(line));
         scat(line, fs, sizeof(line));
     }
+    if (grow)
+        scat(line, " /GROW", sizeof(line));
     if (noea)
         scat(line, " /NOEA", sizeof(line));
     if (lfn[0]) {
@@ -329,8 +339,17 @@ static void need_lock(unsigned d)
     }
     DosWrite(h, line, slen(line));
     DosClose(h);
-    puts("Das Laufwerk wird beim n\x84" "chsten Neustart umgewandelt.\r\n");
+    puts(grow && !fs[0] ? "Das Laufwerk w\x84" "chst beim n\x84" "chsten Neustart.\r\n" :
+                          "Das Laufwerk wird beim n\x84" "chsten Neustart umgewandelt.\r\n");
     DosExit(0);
+}
+
+static void grow_prog(void)
+{
+    if (sys_prog(gpath, "", "UGROW.EXE")) {
+        puts("UGROW.EXE fehlt (Setup-Diskette 6).\r\n");
+        DosExit(3);
+    }
 }
 
 void main(void)
@@ -357,6 +376,8 @@ void main(void)
             verb = 1;
         else if (a[0] == '/' && up(a[1]) == 'N' && up(a[2]) == 'O' && up(a[3]) == 'E')
             noea = 1;
+        else if (a[0] == '/' && up(a[1]) == 'G' && up(a[2]) == 'R')
+            grow = 1;
         else if (a[0] == '/' && up(a[1]) == 'A' && up(a[2]) == 'U')
             aut = 1;
         else if (a[0] == '/' && a[1] == '?') {
@@ -364,7 +385,8 @@ void main(void)
                  "CONVERT Laufwerk: /FS:FAT32 | /FS:FAT16 [/LFN:VFAT | /LFN:EA] [/V]\r\n"
                  "CONVERT Laufwerk: /FS:HPFS | /FS:FAT16 | /FS:FAT32 [/NOEA]  (HPFS)\r\n"
                  "CONVERT Laufwerk: /FS:EXT2 | /FS:EXT3 bzw. /FS:FAT16 | /FS:FAT32 [/NOEA]  (ext)\r\n"
-                 "CONVERT Laufwerk: /LFN:VFAT | /LFN:EA\r\n\r\n"
+                 "CONVERT Laufwerk: /LFN:VFAT | /LFN:EA\r\n"
+                 "CONVERT Laufwerk: [/FS:FAT32] /GROW\r\n\r\n"
                  "  /FS:FAT32  FAT16-Partition in FAT32 umwandeln (ab AT-DOS 6.0;\r\n"
                  "             kleinere Zuordnungseinheiten)\r\n"
                  "  /FS:FAT16  FAT32-Partition bis etwa 2 GB zur\x81" "ck in FAT16 (gr\x94\xE1" "ere\r\n"
@@ -380,6 +402,8 @@ void main(void)
                  "  /LFN:EA    lange VFAT-Namen nach EA DATA. SF (zur\x81" "ck)\r\n"
                  "             Mit /FS: Form der langen Namen danach (sonst bei\r\n"
                  "             FAT32 nach LONGNAMES=, bei FAT16 wie sie sind)\r\n"
+                 "  /GROW      Dateisystem auf die Gr\x94\xE1" "e seiner Partition wachsen lassen\r\n"
+                 "             (FAT, FAT32, HPFS, ext2, ext3; ab 6.7)\r\n"
                  "  /V         Einzelheiten anzeigen\r\n\r\n"
                  "Vorher wird das Laufwerk mit CHKDSK gepr\x81" "ft.\r\n");
             return;
@@ -393,6 +417,36 @@ void main(void)
     if (lfn[0] && !same(lfn, "VFAT") && !same(lfn, "EA")) {
         puts("Aufruf: CONVERT Laufwerk: /LFN:VFAT oder /LFN:EA\r\n");
         DosExit(4);
+    }
+    /* /FS:FAT32 /GROW auf FAT32 (oder nach einer Unterbrechung): nur wachsen */
+    if (d != 0xFFFF && grow && same(fs, "FAT32") && DosQFSInfo(d, &fi) == 0 &&
+        (same(fi.fsname, "FAT32") || same(fi.fsname, "RAW")))
+        fs[0] = 0;
+    if (grow && fs[0] && !same(fs, "FAT32")) {
+        puts("/GROW geht nur allein oder mit /FS:FAT32.\r\n");
+        DosExit(4);
+    }
+    if (d != 0xFFFF && grow && !fs[0]) {    /* wachsen (6.7)             */
+        if (DosQFSInfo(d, &fi) || (fi.flags & (FSI_READONLY | FSI_REMOVABLE))) {
+            puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
+            DosExit(3);
+        }
+        grow_prog();
+        if (sys_prog(chk, "", "CHKDSK.EXE")) {
+            puts("CHKDSK.EXE fehlt.\r\n");
+            DosExit(3);
+        }
+        need_lock(d);
+        if (!same(fi.fsname, "RAW")) {  /* RAW: unterbrochenes Wachsen    */
+            puts("Das Laufwerk wird gepr\x81" "ft ...\r\n");
+            if (run(chk, d, "") != 0) {
+                puts("CHKDSK hat Fehler gefunden - zuerst CHKDSK /F ausf\x81hren.\r\n");
+                DosExit(3);
+            }
+            if (same(fi.fsname, "HPFS") && sys_prog(chk, "SYSTEM\\", "UHPFS.EXE") == 0)
+                run(chk, d, " /F /AUTO /LAST");
+        }
+        DosExit(run(gpath, d, " /AUTO"));
     }
     if (d != 0xFFFF && lfn[0] && !fs[0]) {  /* nur lange Namen umwandeln */
         const char *u;
@@ -588,6 +642,8 @@ void main(void)
         puts("Nur FAT16-Laufwerke lassen sich umwandeln.\r\n");
         DosExit(3);
     }
+    if (grow)
+        grow_prog();
     scopy(prog, "UFAT32.EXE", sizeof(prog));
     if (sys_prog(path, "SYSTEM\\", prog) || sys_prog(chk, "", "CHKDSK.EXE")) {
         puts("UFAT32.EXE oder CHKDSK.EXE fehlt.\r\n");
@@ -611,5 +667,7 @@ void main(void)
         if (ea && lfn[0] &&             /* /LFN:EA: auch VFAT-Namen der   */
             run(path, d, " /LFN:EA"))   /* Quelle nach EA (oder Merker)   */
             DosExit(3);
+        if (grow)
+            DosExit(run(gpath, d, " /AUTO"));
     }
 }

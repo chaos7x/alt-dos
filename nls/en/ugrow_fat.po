@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ugrow_fat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "EA DATA SF "
+msgstr "EA DATA SF "
+
+msgid ""
+"Mehr kann FAT12/FAT16 mit diesen Zuordnungseinheiten nicht verwalten;\r\n"
+"größer geht es mit CONVERT Laufwerk: /FS:FAT32 /GROW.\r\n"
+msgstr ""
+"FAT12/FAT16 cannot manage more with these allocation units;\r\n"
+"to go beyond use CONVERT drive: /FS:FAT32 /GROW.\r\n"
+
+msgid "Nur eine der FAT-Kopien ist aktiv, das wird nicht unterstützt."
+msgstr "Only one of the FAT copies is active, not supported."
+
+msgid "Verlege Daten ...\r\n"
+msgstr "Moving data ...\r\n"
+
+msgid "Fehlerhafte Sektoren am Anfang des Laufwerks - nicht möglich."
+msgstr "Bad sectors at the start of the drive - not possible."
+
+msgid ""
+"\r\n"
+"Lese die Verzeichnisse ...\r\n"
+msgstr ""
+"\r\n"
+"Reading directories ...\r\n"
+
+msgid "Startet MS-DOS oder Windows von diesem Laufwerk, dort einmal SYS ausführen.\r\n"
+msgstr "If MS-DOS or Windows boots from this drive, run its SYS once.\r\n"

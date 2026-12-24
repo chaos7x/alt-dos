@@ -794,6 +794,10 @@ ganzen Sektoren, Sektor 0 ist der Bootsektor. Für Laufwerke über 4 GB kommt
 Fehler: `FAPI_ERR_INUSE` (Dateien offen oder schon gesperrt), `FAPI_ERR_WP`
 (Sperre auf einer CD), `FAPI_ERROR`.
 
+Der Kernel schreibt verzögert und in eigener Reihenfolge. `DosWrite` mit
+0 Byte auf ein gesperrtes Laufwerk schreibt alles Ausstehende auf die
+Platte (ab 6.7) – nötig, wo eine Reihenfolge zählt.
+
 ### DosEject
 
 `57h` · ab 5.2 / 6.0

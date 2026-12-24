@@ -960,3 +960,50 @@ Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
   angelegt, formatiert und eingehängt, „Aktiv“ gesetzt, nach dem Neustart
   alles wieder an seinem Ort, Prüfprogramme ohne Fehler.
 
+## UGROW und CONVERT /GROW (6.7, 24.12.2026)
+
+Auftrag des Nutzers: Partitionen verlängern, wenn dahinter freier Platz
+liegt (etwa nach dem Vergrößern der Platte einer VM), statt sie zu
+löschen und neu anzulegen. Der Anfang bleibt, wo er ist. `UGROW.EXE`
+(`\DOS`, Diskette 6) lässt das Dateisystem auf die Größe seiner Partition
+wachsen; `CONVERT X: /GROW` prüft vorher mit CHKDSK und merkt ein belegtes
+Laufwerk (C:) für den nächsten Start vor. Die Partition selbst muss schon
+größer sein. `UGROW X: /TEST` zeigt nur, was ginge. ERRORLEVEL: 0
+gewachsen, 1 schon so groß wie möglich, 2 Unterbrochenes offen (`/TEST`),
+3 Fehler, 4 Aufruf.
+
+- **Ablauf** (`apps/task_ugrow.c`): Zuerst entsteht alles Neue im neuen
+  Platz, das alte Dateisystem bleibt unberührt. Geänderte Verwaltungs-
+  sektoren stehen dort als Protokoll. Ein einziger Schreibzugriff ersetzt
+  dann den Bootsektor durch den Kopf „ATGROW1“; von da an gilt das Neue,
+  und das Protokoll wird übertragen, der echte Bootsektor zuletzt.
+- **Stromausfall:** vor dem Kopf ist nichts passiert, danach setzt ein
+  zweiter Aufruf fort (`CONVERT X: /GROW` oder `UGROW X:`). So lange nimmt
+  der Kernel die Partition als nicht formatiert (`grow_open` in
+  `kernel/modfs.c`), auch wenn ein ext-Superblock schon passt. War es C:,
+  von Diskette starten. Die Reihenfolge sichert `DosWrite` mit 0 Byte auf
+  das gesperrte Laufwerk: es schreibt den Platten-Cache weg.
+- **FAT** (`ugrow_fat.c`): Die FAT wird länger, der Datenbereich beginnt
+  einige Cluster später. Die Daten bleiben liegen, nur die ersten Cluster
+  ziehen ans Ende; alle Clusternummern (FAT, Verzeichnisse, `EA DATA. SF`)
+  werden umgerechnet. FAT12/FAT16 enden bei 4.084 bzw. 65.524 Clustern;
+  mehr geht mit `CONVERT X: /FS:FAT32 /GROW`. MS-DOS auf der Partition
+  braucht danach einmal sein `SYS`.
+- **HPFS** (`ugrow_hpfs.c`): neue Bänder wie bei FORMAT, die Bitmap des
+  angebrochenen Bandes und das Verzeichnis der Bitmaps neu; der Superblock
+  schaltet mit einem Sektor um, daher ohne Protokoll. Bis 32 GB. Den
+  letzten Sektor, den FORMAT belegt hält, gibt vorher `UHPFS X: /F /LAST`
+  frei. Fällt der Strom direkt nach dem Umschalten aus, meldet CHKDSK
+  einige verlorene Sektoren.
+- **ext2/ext3** (`ugrow_ext.c`): neue Gruppen; braucht die Gruppentabelle
+  mehr Blöcke, nimmt UGROW den Vorrat von mke2fs (`resize_inode`, danach
+  aufgelöst) oder eine Lücke, sonst rücken Bitmaps und Inode-Tabelle
+  weiter und die Datenblöcke dahinter ziehen um. Nicht: ext4-Merkmale,
+  offenes Journal (erst `CHKDSK /F`), mehr als 512 umziehende Blöcke.
+- **Prüfung** (QEMU): 17 Testlaufwerke von 3 bis 300 MB auf bis zu 1,1 GB,
+  meist fast voll, mit langen Namen, auch `EA DATA. SF`, einige zweimal
+  hintereinander; danach Inhalte gleich, `fsck.fat`, `hpfsck` und
+  `e2fsck -fn` ohne Fehler. Stromausfall an neun Stellen über ein
+  Schreibprotokoll der Platte nachgestellt und fortgesetzt. Startlaufwerk
+  C: mit HPFS und mit FAT16 -> FAT32, danach gestartet. 86Box (386DX/40,
+  4 MB, AHA-154xC): FAT16, FAT32, HPFS und ext2, ohne Fehler.

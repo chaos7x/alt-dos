@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ugrow_ext.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Dieses alte ext2 (Fassung 0) wird nicht unterstützt."
+msgstr "This old ext2 (revision 0) is not supported."
+
+msgid "Das Journal ist noch offen, zuerst CHKDSK /F. Nichts geändert."
+msgstr "The journal is still open, run CHKDSK /F first. Unchanged."
+
+msgid "Dieses ext-Dateisystem hat Merkmale von ext4, das wird nicht unterstützt."
+msgstr "This ext file system has ext4 features, which are not supported."
+
+msgid "Blöcke über 4 KB werden nicht unterstützt."
+msgstr "Blocks over 4 KB are not supported."
+
+msgid "ext3"
+msgstr "ext3"
+
+msgid "ext2"
+msgstr "ext2"
+
+msgid "Zu wenig Arbeitsspeicher."
+msgstr "Not enough memory."
+
+msgid "Die Gruppentabelle ist zu klein vorgesehen, das wird nicht unterstützt."
+msgstr "The reserved group table is too small, not supported."
+
+msgid "Der Aufbau dieses ext-Dateisystems wird nicht unterstützt."
+msgstr "The layout of this ext file system is not supported."
+
+msgid "Zu viele Daten sind zu verlegen, bitte in kleineren Schritten vergrößern."
+msgstr "Too much data to move, please extend in smaller steps."
+
+msgid "Lege neue Gruppen an ...\r\n"
+msgstr "Creating groups ...\r\n"
+
+msgid "Lese die Inodes ...\r\n"
+msgstr "Reading inodes ...\r\n"

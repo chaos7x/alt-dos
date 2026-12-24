@@ -416,7 +416,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   beide Richtungen; den geänderten Partitionstyp liest der Kernel gleich
   neu ein, hin und zurück geht ohne Neustart; ist das Laufwerk belegt –
   etwa das Startlaufwerk mit Auslagerungsdatei –, merkt CONVERT es wie NT
-  für den nächsten Start vor, wandelt dann um und startet neu). `CONVERT X: /LFN:VFAT` bzw.
+  für den nächsten Start vor, wandelt dann um und startet neu). `CONVERT X: /GROW` (6.7, 24.12.2026) lässt das
+  Dateisystem (FAT12/16/32, HPFS, ext2, ext3) auf die Größe seiner
+  Partition wachsen, ohne Daten zu löschen, mit `/FS:FAT32 /GROW` bei
+  FAT16 über dessen Grenze hinaus; das Startlaufwerk beim nächsten
+  Neustart (`UGROW.EXE`, Diskette 6, `docs/WERKZEUGE.md` „UGROW“).
+  `CONVERT X: /LFN:VFAT` bzw.
   `/LFN:EA` wandelt die langen Namen eines FAT-Laufwerks (FAT12/16/32,
   auch Disketten) nachträglich in die eine oder andere Form (hin und
   zurück; Zeichen außerhalb CP437 werden beim Weg nach EA zu `_`; der

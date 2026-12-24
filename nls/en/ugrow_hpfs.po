@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ugrow_hpfs.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schreibfehler am Superblock, bitte CHKDSK ausführen."
+msgstr "Write error on the superblock, please run CHKDSK."
+
+msgid "Schreibfehler am Bootsektor."
+msgstr "Write error, boot sector."

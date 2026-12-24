@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ugrow.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " Prozent"
+msgstr " percent"
+
+msgid ""
+"\r\n"
+"Vergrößern unterbrochen. Von Diskette starten, UGROW C: aufrufen.\r\n"
+msgstr ""
+"\r\n"
+"Growing was interrupted. Boot from floppy and run UGROW C:.\r\n"
+
+msgid "\rÜbertrage das neue Dateisystem ...\r\n"
+msgstr "\rWriting the new file system ...\r\n"
+
+msgid ""
+"\r\n"
+"Schreibfehler. Bitte UGROW noch einmal aufrufen, es setzt hier fort.\r\n"
+msgstr ""
+"\r\n"
+"Write error. Please run UGROW again, it will continue here.\r\n"
+
+msgid "Das Dateisystem ist fehlerhaft, zuerst CHKDSK /F. Nichts geändert."
+msgstr "The file system has errors, run CHKDSK /F first. No changes made."
+
+msgid "Lese-/Schreibfehler. Nichts geändert."
+msgstr "Read/write error. No changes made."
+
+msgid "Der neue Platz ist zu klein für die Umstellung. Bitte weiter vergrößern."
+msgstr "The new space is too small for the change. Please extend further."
+
+msgid "Das Dateisystem ist schon so groß wie möglich.\r\n"
+msgstr "The file system is as large as possible.\r\n"
+
+msgid ""
+"Lässt ein Dateisystem auf die Größe seiner Partition wachsen.\r\n"
+"\r\n"
+"UGROW Laufwerk: [/TEST]\r\n"
+"\r\n"
+"  /TEST  nur anzeigen, nichts ändern\r\n"
+"\r\n"
+"Vorher prüfen: CONVERT Laufwerk: /GROW macht beides.\r\n"
+msgstr ""
+"Grows a file system to the size of its partition.\r\n"
+"\r\n"
+"UGROW drive: [/TEST]\r\n"
+"\r\n"
+"  /TEST  only show, change nothing\r\n"
+"\r\n"
+"Check it first: CONVERT drive: /GROW does both.\r\n"
+
+msgid "Das geht nur mit Festplatten-Partitionen."
+msgstr "This works on hard disk partitions only."
+
+msgid "Das Laufwerk kann nicht gesperrt werden (Dateien geöffnet?)."
+msgstr "The drive cannot be locked (open files?)."
+
+msgid "Das Vergrößern wurde unterbrochen"
+msgstr "Growing was interrupted"
+
+msgid " und wird jetzt beendet ...\r\n"
+msgstr " and is completed now ...\r\n"
+
+msgid "Kein FAT, HPFS, ext2 oder ext3 - nichts geändert."
+msgstr "No FAT, HPFS, ext2 or ext3 - no changes made."
+
+msgid "Fertig.\r\n"
+msgstr "Done.\r\n"
