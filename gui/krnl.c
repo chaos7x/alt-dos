@@ -748,7 +748,11 @@ DWORD API SizeofResource(WORD hinst, WORD hr)
 {
     return w16_res_size(rs_of(hinst, hr));
 }
-BOOL API FreeResource(WORD h) { if (h && !g_hfree(h)) seg_del(h); return 0; }
+/* Symbole (icon.c): die aus LoadIcon gehoeren allen Aufrufern und bleiben,
+   eigene gibt DestroyIcon samt ihrer Bitmaps frei */
+int icon_is(WORD h);
+BOOL API DestroyIcon(WORD h);
+BOOL API FreeResource(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (h && !g_hfree(h)) seg_del(h); return 0; }
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
 /* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -
@@ -905,7 +909,7 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h)
 {
     /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo

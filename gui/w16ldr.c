@@ -1667,6 +1667,7 @@ deps:
     return rc;
 }
 
+void icon_mod_free(int m);              /* icon.c */
 void w16_free(int m)
 {
     struct w16mod FAR *w = &wm[m];
@@ -1675,6 +1676,7 @@ void w16_free(int m)
     if (!w->used || --w->refs)
         return;
     th_notify(6, m + 1);                        /* NFY_DELMODULE         */
+    icon_mod_free(m);                           /* Symbole aus LoadIcon  */
     ls_drop(MAKELONG(0, m + 1));
     rh_drop();
     if (w->seg_sel && w->autodata)
