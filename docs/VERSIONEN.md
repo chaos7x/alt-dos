@@ -46,6 +46,9 @@ letzten Bildausgabe: 35,7 s, mit GLYPHS.DAT vom vorigen Lauf 20,8 s
   Treffer prüft sich am gemerkten Platz selbst, „gibt es nicht“ gilt bis
   zum nächsten Schreiben in ein Verzeichnis; auch das Fehlen von
   `EA DATA. SF` wird gemerkt (vorher je Pfadteil ein Lauf durch den Stamm).
+- HPFS: dieselbe Idee in HPFS.IFS (`find_nc`, 64 Namen bis 14 Zeichen, bis
+  zum nächsten Schreiben), Datum mit `DIV` statt Bit für Bit; Word bis zur
+  Ruhe 42,8 -> 28,0 s (Modul 3,6 KB größer).
 - Uhr ohne Kernelaufruf: `SEG_TICKS` (`FAPI_SEGCTL` 17) gibt der GUI einen
   nur lesbaren Selektor auf die Kerneluhr (`gui_tick`); Word fragte sie beim
   Start 27.000-mal. Volle Runden der Hauptschleife auf dem 286 alle 20 ms,
@@ -62,7 +65,7 @@ letzten Bildausgabe: 35,7 s, mit GLYPHS.DAT vom vorigen Lauf 20,8 s
   CD-Maske für INT 2Fh 15xxh 5 s gemerkt; MEMINFO zählt in ganzen Bytes.
 Geprüft: RUNALL (13 Protokolle) wie vorher, Dateioperationen auf FAT
 (Anlegen, Umbenennen, Löschen, Verschieben, lange Namen) wie vorher und
-`fsck.fat` sauber in QEMU; 86Box MR BIOS und SCAT, Bild mit und ohne
+`fsck.fat` sauber in QEMU, ebenso auf HPFS (`hpfsck.py`); 86Box MR BIOS und SCAT, Bild mit und ohne
 GLYPHS.DAT gleich.
 
 Registry auch ohne SHUTDOWN gespeichert (Entscheidung des Nutzers,
