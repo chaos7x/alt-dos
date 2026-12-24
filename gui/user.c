@@ -718,9 +718,13 @@ static void nc_paint(struct wnd FAR *w)
     HDC dc;
     short b = wnd_border(w), l = w->wr.left, t = w->wr.top, r = w->wr.right, bt = w->wr.bottom;
     int act = top_of(w) && HW(top_of(w) - ww) == active;
-    if (w->style & WS_CHILD)                    /* wie Windows 3.1: Kinder */
-        act = mdi_is_kid(HW(w - ww)) ?          /* ausser MDI immer inaktiv */
-              act && mdi_kid_active(HW(w - ww)) : 0;    /* (R_USER KindTitel) */
+    /* wie Windows 3.1 (R_USER KindTitel): Kinder ausser MDI sind inaktiv,
+       bis WM_NCACTIVATE sie faerbt (Tabelle von Graph 5); oberste Fenster
+       folgen dem aktiven, solange WM_NCACTIVATE nichts anderes sagt */
+    if ((w->style & WS_CHILD) && mdi_is_kid(HW(w - ww)))
+        act = act && mdi_kid_active(HW(w - ww));
+    else if ((w->style & WS_CHILD) || (w->sized & NCA))
+        act = (w->sized & NCA_ON) != 0;
     if (!w->visible || !b && (w->style & WS_CAPTION) != WS_CAPTION &&
         !(w->style & (WS_VSCROLL | WS_HSCROLL)))
         return;
@@ -1445,6 +1449,7 @@ static void activate(HWND h)
     if (o && oh != h) {
         dlg_keep(oh, focus);
         o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
+        o->sized &= ~NCA;
         act_msg(oh, 0x0086, 0, 0);                  /* WM_NCACTIVATE */
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
     }
@@ -1478,6 +1483,8 @@ static void activate(HWND h)
         if (!wptr(h) || active != h)
             return;
     }
+    if ((w = wptr(h)) != 0)
+        w->sized &= ~NCA;
     act_msg(h, 0x0086, 1, 0);
     act_msg(h, WM_ACTIVATE, 1, MAKELONG(oh, 0));
     if (scr_palette())                  /* nur auf Palettengeraeten, wie */
@@ -1521,6 +1528,7 @@ static void activate_next(void)
     if (o) {
         int ot = o->task;
         o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;    /* Symbol bleibt */
+        o->sized &= ~NCA;
         act_msg(oh, 0x0086, 0, 0);
         act_msg(oh, WM_ACTIVATE, 0, 0);
         for (i = 0; i < ww_top; i++)
@@ -3734,7 +3742,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
        ersten ShowWindow - Write legt seine Kindfenster erst nach
        CreateWindow an, sein WM_SIZE davor bewegte Fenster 0 */
     if (style & (WS_CHILD | WS_POPUP)) {
-        w->sized = 1;
+        w->sized |= 1;
         send_msg(h, WM_SIZE, 0, MAKELONG(w->cr.right - w->cr.left, w->cr.bottom - w->cr.top));
         w = wptr(h);
         if (!w)
@@ -4872,6 +4880,13 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     switch (m) {
     case WM_NCCREATE:
+        return 1;
+    case 0x0086:                                /* WM_NCACTIVATE: Titel  */
+        if (!(w->sized & (wp ? NCA_ON : NCA_OFF))) {
+            w->sized = w->sized & ~NCA | (wp ? NCA_ON : NCA_OFF);
+            if (w->style & WS_VISIBLE)
+                w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+        }
         return 1;
     case 0x000B:                                /* WM_SETREDRAW wie Windows: */
         if (wp) {                               /* nur das Bit WS_VISIBLE -  */

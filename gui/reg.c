@@ -964,18 +964,34 @@ static WORD hkey(DWORD h)
     k = (WORD)(h - 2);
     return N(k).parent == FREE || !k ? NONE : k;
 }
+/* Windows 3.1 lehnt leere Teile im Pfad ab ("\\a", "a\\", "a\\\\b"; gemessen,
+   R_IPC SHELL.Reg); NULL und "" stehen fuer den Schluessel selbst */
+static int sub_bad(LPCSTR s)
+{
+    if (!s || !*s)
+        return 0;
+    for (;; s++) {
+        if (*s == '\\' || !*s)
+            return 1;
+        while (*s && *s != '\\')
+            s++;
+        if (!*s)
+            return 0;
+    }
+}
+/* res bleibt bei einem Fehler unberuehrt (wie Windows 3.1) */
 LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
     WORD k;
+    if (sub_bad(sub))
+        return ERROR_BADKEY;
     if (reg_load() && rem) {
         LONG e = rc_err(rc_open(RH(key), sub ? sub : "", 0, &rk));
-        if (res)
-            *res = e ? 0 : rk;
+        if (res && !e)
+            *res = rk;
         return e;
     }
     k = hkey(key);
-    if (res)
-        *res = 0;
     if (k == NONE)
         return ERROR_BADKEY;
     if ((k = n_path(k, sub, 0)) == NONE)
@@ -987,15 +1003,15 @@ LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 LONG API RegCreateKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
     WORD k;
+    if (sub_bad(sub))
+        return ERROR_BADKEY;
     if (reg_load() && rem) {
         LONG e = (reg_drop(), rc_err(rc_create(RH(key), sub ? sub : "", 0, 0, &rk, 0)));
-        if (res)
-            *res = e ? 0 : rk;
+        if (res && !e)
+            *res = rk;
         return e;
     }
     k = hkey(key);
-    if (res)
-        *res = 0;
     if (k == NONE)
         return ERROR_BADKEY;
     k = n_path(k, sub, 1);
@@ -1037,9 +1053,12 @@ static LONG rem_deltree(DWORD key, LPCSTR sub)
     }
     return ERROR_SUCCESS;
 }
+/* ohne Unterschluessel loescht Windows 3.1 nichts */
 LONG API RegDeleteKey(DWORD key, LPCSTR sub)
 {
     WORD k;
+    if (!sub || !*sub || sub_bad(sub))
+        return ERROR_BADKEY;
     if (reg_load() && rem)
         return rem_deltree(key, sub);
     k = hkey(key);
@@ -1053,6 +1072,8 @@ LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
 {
     WORD k;
     (void)n;
+    if (type == REG_SZ && sub_bad(sub))
+        return ERROR_BADKEY;
     if (reg_load() && rem) {
         long e;
         if (type != REG_SZ)
@@ -1073,18 +1094,18 @@ LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n)
     n_setval(k, val ? val : "", val ? fstrlen(val) : 0);
     return ERROR_SUCCESS;
 }
-/* unbenannter Wert; fehlt er oder ist er keine Zeichenkette: "" */
+/* unbenannter Wert; fehlt er oder ist er keine Zeichenkette: ""; fehlt der
+   Schluessel, bleibt val unberuehrt (wie Windows 3.1) */
 LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
 {
     WORD k, l = 0, i;
     LPCSTR v = "";
+    if (sub_bad(sub))
+        return ERROR_BADKEY;
     if (reg_load() && rem) {
         long e = rc_open(RH(key), sub ? sub : "", 0, &rk);
-        if (e) {
-            if (val && n && *n > 0)
-                val[0] = 0;
+        if (e)
             return ERROR_BADKEY;
-        }
         rn = val && n && *n > 0 ? (DWORD)*n : 0;
         e = rc_get_sz(rk, "", val, &rn);
         if (e == 2L || e == 87L) {      /* kein bzw. kein Text-Wert: ""  */
@@ -1098,11 +1119,8 @@ LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
         return e == 234L ? ERROR_SUCCESS : rc_err(e);  /* gekuerzt wie 3.1 */
     }
     k = hkey(key);
-    if (k == NONE || (k = n_path(k, sub, 0)) == NONE) {
-        if (val && n && *n > 0)
-            val[0] = 0;
+    if (k == NONE || (k = n_path(k, sub, 0)) == NONE)
         return ERROR_BADKEY;
-    }
     i = v_find(k, 0);
     if (i != NONE && (V(i).type == REG_SZ || V(i).type == REG_EXPAND_SZ)) {
         v = P(V(i).data);
