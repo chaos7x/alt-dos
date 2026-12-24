@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Anforderungen an den Kernel von AT-DOS 7.x
 
-Stand 23.12.2026; Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
+Stand 24.12.2026; Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
 neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, noch kein Code
 und kein Entwurf. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
 Kernel auf – Win32 (PE), WOW (NE), AT-DOS 16 (FX 2, FAPI), DOS-Box
@@ -45,6 +45,56 @@ das Folgende in den 7.x-Kernel von der ersten Fassung an.
    Vorarbeit vorhanden: `EXT.IFS` (ext2/ext3 schreibend,
    `docs/EXT-SCHREIBEN.md`), PROCFS (`docs/KERNEL.md`), Laufwerke ohne
    Buchstaben (`MOUNT=`).
+
+## Was Wine vom Kernel braucht
+
+Nachgelesen am 24.12.2026 auf Wunsch des Nutzers in der Portierung von
+Wine 11.20 auf Haiku (github.com/ablyssx74/wine, Stand e5e4b45, LGPL
+2.1+) – **nur gelesen, kein Code übernommen**. Haiku ist wie 7.x ein
+eigener Kernel ohne Linux; die Portierung zeigt, was dort fehlte und was
+das Nachrüsten kostet. Bericht: Projektdateien
+`berichte/dos95-vergleich-7x.md`.
+
+Die Punkte sind neutral: sie gehören in die native API und nützen Win32,
+WOW, POSIX und FAPI32, gleich ob einzelne Wine-DLLs oder ein ganzes Wine
+eingesetzt werden. Vorschlag, beim Entwurf zu prüfen:
+
+| Der Kernel kann | Wozu | Lehre aus der Haiku-Portierung | Kosten bei uns |
+|---|---|---|---|
+| **FS-Basis je Thread**, beim Threadwechsel und bei Signalen erhalten; DS/ES/SS ebenso | TEB von Win32 | fehlte: eigene Kernel-Erweiterung, die einen Befehl im laufenden Kernel umschreibt und je Kernelstand brechen kann | beim Wechsel ein GDT-Eintrag und die Segmentregister |
+| **LDT je Prozess** | WOW | fehlte ebenso, eine Haiku-Ableitung hat sie im Kernel nachgerüstet | Speicher erst, wenn ein Prozess sie benutzt |
+| **Fehlersignal mit vollem Registersatz**, Trapnummer, Fehlercode und Adresse; der Handler darf die Register ändern | SEH, Kopieren beim Schreiben | der Fehlercode fehlte: Lesen und Schreiben sind nicht zu unterscheiden, Wine muss raten | nur im Fehlerfall |
+| **`INT3` und Einzelschritt als Signal** an den Prozess selbst | `DebugBreak`, Sandbox der Browser | fehlte: zweite Kernel-Erweiterung | nur im Fehlerfall |
+| **Adressbereich reservieren** ohne Speicher zuzusagen, an fester Adresse, ohne Vorhandenes zu überschreiben; Rechte je Seite | `VirtualAlloc`, PE an der Vorgabeadresse | jede Zusage zählte sofort voll: „kein Speicher“ trotz viel freiem RAM | gezählt werden nur berührte Seiten |
+| **Gemeinsamer Speicher bleibt gemeinsam**, auch wenn seine Rechte geändert werden | Sections, Nur-Lese-Seite mit Uhrzeit | wurde nach Rechteänderung still zur privaten Kopie | keine |
+| **Speicher eines anderen Prozesses lesen und schreiben**, ohne dessen Seitenrechte zu ändern | `WriteProcessMemory`, Debugger, Installer | nur über den Debugger-Weg, 1 KB je Nachricht; Seitenrechte gingen verloren | nur bei Gebrauch |
+| **Thread eines anderen Prozesses anhalten**, Registersatz lesen und setzen, gezielt einen Thread ansprechen | `SuspendThread`, `SetThreadContext` | Signal an einen bestimmten Thread nötig, nicht nur an den Prozess | nur bei Gebrauch |
+| **Offene Handles an einen anderen Prozess übergeben** (kopieren) | Wine-Server, `DuplicateHandle` | vorhanden, Wine setzt es voraus | ein Verweis mehr je Kopie |
+| **Warten auf bis zu 64 Objekte**, „eines“ oder „alle zugleich“, mit Unterbrechung; Mutex mit Besitzer, der als verwaist gemeldet wird | `WaitForMultipleObjects` | siehe unten | Warteliste je Objekt, Einträge beim wartenden Thread |
+| **Prozess starten ohne `fork()`** | `CreateProcess` | `fork()` kostete nach Angabe der Portierung rund 5 s und 400 MB je TB reserviertem Adressraum | – |
+| **Verzeichnis beobachten** | `FindFirstChangeNotification`, Explorer | fehlte: alle 250 ms neu eingelesen, stört den Leerlauf | nur bei Gebrauch |
+
+**Warten und Wecken gehören in den Kernel.** Das ist der teuerste Punkt.
+Ohne passenden Kernelaufruf läuft jedes `SetEvent` und jedes Warten über
+den Wine-Server: gemessen wurden dort in einem Spiel 40.000–48.000
+Aufträge je Sekunde, rund 90 % davon nur Ereignisse und Warten, der
+Server fast voll ausgelastet. Linux hat dafür seit 6.14 den Treiber
+`ntsync`; die Haiku-Portierung baut ihn mit einer gemeinsamen Sperre im
+Programm nach und nennt selbst die Gefahr, dass ein Absturz den Zustand
+beschädigt. In 7.x bekommen die Kernelobjekte aus Anforderung 3 diese
+Bedeutung gleich mit.
+
+**Häufige Aufrufe ohne systemweite Sperre.** Eine Haiku-Ableitung setzte
+die FS-Basis über einen Aufruf mit einer einzigen Sperre für das ganze
+System: 0,5 µs mit einem Thread, 26 µs bei zweien zugleich, ein
+32-Bit-Spiel lief mit 1–5 statt über 110 Bildern je Sekunde. Das
+bestätigt die Regel „wiedereintrittsfest von der ersten Zeile an“.
+
+**32-Bit-Kernel und Wine 11.** Der Verzicht auf reine
+32-Bit-Umgebungen (`WINEARCH=win32`) betrifft nur 64-Bit-Bauten; der
+Quelltext von 11.20 enthält den reinen 32-Bit-Weg weiterhin
+(`signal_i386.c`, Prüfung nur bei `is_win64`). Ob er sich in Zukunft
+hält, ist offen; ein Bau ist nicht versucht.
 
 ## RAM und Prozessorlast
 
