@@ -9,7 +9,8 @@
  * Netz (docs/DOSKERN.md "Netz in der Box"): hat AT-DOS eine Netzkarte
  * oder ein NET-USE-Ziel, antwortet der Box-Kern wie MS-DOS mit geladenem
  * Redirector - 2Fh 1100h/B800h, 5E00h mit dem Rechnernamen, 5F02h/05h
- * mit den NET-USE-Laufwerken und -Druckern (\\server\freigabe), 4409h
+ * mit den NET-USE-Laufwerken und -Druckern (\\server\freigabe), 5F4Ch mit
+ * den bekannten Servern, 5F3Fh prueft einen davon (NetRemoteTOD), 4409h
  * und CDS (Bit 15) melden genau diese Laufwerke als fern. Den Stand holt
  * net_sync beim Programmstart ueber DEM_NETINFO. Ohne Netz bleibt alles
  * wie MS-DOS ohne Redirector (5Eh 02h-05h, 5Fh 00h-06h: Fehler 01h).
@@ -37,6 +38,8 @@ static u8 up(u8 c)
 
 /* ---- Netz --------------------------------------------------------------- */
 static void wksta_info(struct frame __far *f);
+static void server_enum(struct frame __far *f);
+static void remote_api(struct frame __far *f);
 
 static int net_q(void)                  /* Stand holen, path = Name      */
 {
@@ -211,6 +214,14 @@ void net_fn(struct frame __far *f)
         wksta_info(f);
         return;
     }
+    if (net_st && AL(f) == 0x4C) {      /* NetServerEnum                 */
+        server_enum(f);
+        return;
+    }
+    if (net_st && AL(f) == 0x3F) {      /* Aufruf auf einem Server       */
+        remote_api(f);
+        return;
+    }
     if (net_st) {
         switch (AL(f)) {
         case 0x00:                      /* Umleitung an                  */
@@ -248,9 +259,17 @@ static void wk_ptr(u16 es, u16 at, u16 off)
     W(es, at + 2) = es;
 }
 
+static u16 wk_len(const char *s)        /* mit der Null                  */
+{
+    u16 n = 1;
+    while (*s++)
+        n++;
+    return n;
+}
+
 static void wksta_info(struct frame __far *f)
 {
-    static char cn[16], dom[16], usr[21];
+    static char cn[16], dom[16], usr[21], srv[16];
     u16 es = f->es, di = f->di, lvl = f->bx, sz, need, o, i;
     if (lvl != 0 && lvl != 1 && lvl != 10) {
         set_err(f, 124);                /* ERROR_INVALID_LEVEL           */
@@ -269,8 +288,16 @@ static void wksta_info(struct frame __far *f)
     for (i = 0; i < 20 && q.path2[32 + i]; i++)
         usr[i] = (char)up((u8)q.path2[32 + i]);
     usr[i] = 0;
+    for (i = 0; i < 15 && q.path2[64 + i]; i++)
+        srv[i] = (char)up((u8)q.path2[64 + i]);
+    srv[i] = 0;                         /* leer = nicht angemeldet       */
     sz = lvl == 10 ? 22 : lvl == 1 ? 92 : 82;
-    need = sz + 8 + 16 + 21 + 16 + 1 + 1;     /* Zeichenketten          */
+    /* genau die Zeichenketten, die unten folgen */
+    need = sz + wk_len(cn) + wk_len(usr) + wk_len(dom) + 1;
+    if (lvl != 0)
+        need += wk_len(dom);
+    if (lvl != 10)
+        need += 7 + wk_len(srv) + (lvl == 1);   /* 7: C:\DOS             */
     if (f->cx < need) {
         f->dx = need;
         set_err(f, 2123);
@@ -297,7 +324,7 @@ static void wksta_info(struct frame __far *f)
         W(es, di + 40) = 600;           /* keepconn (s)                  */
         W(es, di + 46) = 15;            /* maxcmds                       */
         W(es, di + 56) = 45;            /* sesstimeout (s)               */
-        wk_ptr(es, di + 72, wk_put(es, &o, di, ""));   /* logon_server  */
+        wk_ptr(es, di + 72, wk_put(es, &o, di, srv));  /* logon_server  */
         wk_ptr(es, di + 76, wk_put(es, &o, di, ""));   /* wrkheuristics */
         if (lvl == 1) {
             wk_ptr(es, di + 82, wk_put(es, &o, di, dom));
@@ -306,6 +333,191 @@ static void wksta_info(struct frame __far *f)
     }
     f->ax = 0;
     f->dx = (u16)(o - di);
+    f->fl &= ~FL_CF;
+}
+
+/* ---- Server im Netz (21h 5F4Ch/5F3Fh) ----------------------------------- */
+/* Bekannt sind die Server hinter den NET-USE-Laufwerken und der Anmelde-
+   server (LOGONSERVER). Die Laufwerke stehen vorn: dort laesst sich
+   nachsehen, ob der Server antwortet. */
+#define NSRV    6
+static char srv_nm[NSRV][16];
+static u16  srv_dr[NSRV];               /* Laufwerk, FFFFh = keines      */
+
+/* Name ohne \\, bis zum naechsten \ - von DNS-Namen nur der Rechnername,
+   Adressen (Ziffer vorn) ganz */
+static void srv_copy(char *out, u16 seg, u16 off)
+{
+    unsigned i;
+    u8 c, num;
+    while (B(seg, off) == '\\')
+        off++;
+    c = B(seg, off);
+    num = c >= '0' && c <= '9';
+    for (i = 0; i < 15; i++) {
+        c = up(B(seg, off + i));
+        if (!c || c == '\\' || (c == '.' && !num))
+            break;
+        out[i] = (char)c;
+    }
+    for (; i < 16; i++)
+        out[i] = 0;
+}
+
+static unsigned srv_find(const char *n, unsigned cnt)
+{
+    unsigned k, i;
+    for (k = 0; k < cnt; k++) {
+        for (i = 0; i < 16 && srv_nm[k][i] == n[i]; i++)
+            ;
+        if (i == 16)
+            break;
+    }
+    return k;
+}
+
+static unsigned srv_list(void)          /* -> Anzahl                     */
+{
+    unsigned d, n = 0;
+    net_q();
+    for (d = 0; d <= NDRV && n < NSRV; d++) {
+        if (d < NDRV) {
+            if (!net_drive(d))
+                continue;
+            q.drive = d;
+            if (dem(DEM_NETINFO))
+                continue;               /* inzwischen weg                */
+            srv_copy(srv_nm[n], FP_SEG(q.path), FP_OFF(q.path));
+        } else {
+            net_q();
+            srv_copy(srv_nm[n], FP_SEG(q.path2), FP_OFF(q.path2) + 64);
+        }
+        srv_dr[n] = d < NDRV ? d : 0xFFFF;
+        if (srv_nm[n][0] && srv_find(srv_nm[n], n) == n)
+            n++;
+    }
+    return n;
+}
+
+/* 21h 5F4Ch NetServerEnum: BL = Stufe 0/1, CX = Groesse, ES:DI = Puffer
+   -> BX = eingetragen, CX = vorhanden; server_info_0 (16 Byte Name) bzw.
+   _1 (dazu Version, Art, Zeiger auf Bemerkung). Reicht der Platz nicht:
+   was passt, CF und AX 234 (ERROR_MORE_DATA). */
+static void server_enum(struct frame __far *f)
+{
+    u16 es = f->es, o = f->di, left = f->cx, sz, i;
+    unsigned n, k;
+    if (BL(f) > 1) {
+        set_err(f, 124);                /* ERROR_INVALID_LEVEL           */
+        return;
+    }
+    sz = BL(f) ? 26 : 16;
+    n = srv_list();
+    for (k = 0; k < n && left >= sz; k++) {
+        for (i = 0; i < 16; i++)
+            B(es, o + i) = (u8)srv_nm[k][i];
+        if (sz == 26) {
+            B(es, o + 16) = 3;          /* Version wie B809h             */
+            B(es, o + 17) = 0;
+            W(es, o + 18) = 0x0003;     /* Arbeitsstation und Server     */
+            W(es, o + 20) = 0;
+            wk_ptr(es, o + 22, o + 15); /* leere Bemerkung: Null am Ende
+                                           des Namens                    */
+        }
+        o += sz;
+        left -= sz;
+    }
+    f->bx = k;
+    f->cx = n;
+    if (k < n) {
+        set_err(f, 234);
+        return;
+    }
+    f->ax = 0;
+    f->fl &= ~FL_CF;
+}
+
+/* time_of_day_info (21 Byte) aus der Uhr des Rechners */
+static void tod_info(u16 seg, u16 o)
+{
+    static const u16 cum[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    struct frame t;
+    u16 y, m, d, days;
+    u32 s, ms;
+    t.ax = 0x2A00;
+    datetime_fn((struct frame __far *)&t);
+    y = t.cx;
+    m = t.dx >> 8;
+    d = t.dx & 0xFF;
+    if (m < 1 || m > 12)
+        m = 1;                          /* Uhr nicht gestellt            */
+    B(seg, o + 16) = (u8)d;
+    B(seg, o + 17) = (u8)m;
+    W(seg, o + 18) = y;
+    B(seg, o + 20) = (u8)t.ax;
+    days = (y - 1970) * 365 + ((y - 1969) >> 2) + cum[m - 1] + d - 1;
+    if (m > 2 && !(y & 3))
+        days++;
+    t.ax = 0x2C00;
+    datetime_fn((struct frame __far *)&t);
+    B(seg, o + 8) = (u8)(t.cx >> 8);
+    B(seg, o + 9) = (u8)t.cx;
+    B(seg, o + 10) = (u8)(t.dx >> 8);
+    B(seg, o + 11) = (u8)t.dx;
+    /* Sekunden seit 1970: Tage * 86400 = Tage * 675 * 128 (ohne __U4M) */
+    s = days;
+    s = ((s << 9) + (s << 7) + (s << 5) + (s << 1) + s) << 7;
+    y = (t.cx >> 8) * 60 + (t.cx & 0xFF);       /* Minuten des Tages     */
+    ms = y;
+    s += (ms << 6) - (ms << 2) + (t.dx >> 8);
+    W(seg, o) = (u16)s;
+    W(seg, o + 2) = (u16)(s >> 16);
+    ms = *(u32 __far *)MK_FP(0x40, 0x6C);       /* Takte zu 55 ms        */
+    ms = (ms << 6) - (ms << 3) - ms;
+    W(seg, o + 4) = (u16)ms;
+    W(seg, o + 6) = (u16)(ms >> 16);
+    W(seg, o + 12) = 0xFFFF;            /* Zeitzone unbekannt            */
+    W(seg, o + 14) = 310;               /* Takt in 1/10000 s             */
+}
+
+/* 21h 5F3Fh: Netzaufruf CX auf einem Server ausfuehren. DS:BX zeigt auf
+   den fernen Zeiger auf den Servernamen, davor (absteigend, Pascal-
+   Reihenfolge) stehen die uebrigen Argumente. Nur 91 NetRemoteTOD: fragt
+   die Uhrzeit ab und dient Programmen (MSD "Server Connection") als Probe,
+   ob ein Server antwortet. Haengt am Server ein Laufwerk, geht dafuer eine
+   Anfrage ueber das Netz; die Zeit selbst ist die des Rechners (SNTP bzw.
+   LOGON halten sie mit dem Server gleich). */
+static void remote_api(struct frame __far *f)
+{
+    static char n[16];
+    u16 ds = f->ds, bx = f->bx;
+    unsigned k, cnt;
+    if (f->cx != 91) {
+        set_err(f, E_FUNC);
+        return;
+    }
+    if (W(ds, bx) | W(ds, bx + 2)) {
+        srv_copy(n, W(ds, bx + 2), W(ds, bx));
+        cnt = srv_list();
+        k = srv_find(n, cnt);
+        if (n[0] && k == cnt) {
+            set_err(f, 53);             /* ERROR_BAD_NETPATH             */
+            return;
+        }
+        if (n[0] && srv_dr[k] != 0xFFFF) {
+            q.drive = srv_dr[k];
+            if (dem(DEM_SPACE)) {
+                set_err(f, 53);
+                return;
+            }
+        }
+    }
+    if (W(ds, bx - 6) < 21) {
+        set_err(f, 2123);               /* NERR_BufTooSmall              */
+        return;
+    }
+    tod_info(W(ds, bx - 2), W(ds, bx - 4));
+    f->ax = 0;
     f->fl &= ~FL_CF;
 }
 

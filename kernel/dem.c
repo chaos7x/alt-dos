@@ -1206,6 +1206,14 @@ static unsigned d_netinfo(struct dem_req *q)
     r = FAPI(FAPI_GETENV, KDATA, (unsigned)dn, (unsigned)(q->path2 + 32), 32);
     if (FAILED(r))
         q->path2[32] = 0;
+    /* Anmeldeserver ab path2 + 64 (LOGON setzt LOGONSERVER=\\DC), hier
+       ohne die Striche; leer = nicht an einer Domaene angemeldet */
+    r = FAPI(FAPI_GETENV, KDATA, (unsigned)"LOGONSERVER", (unsigned)(q->path2 + 64), 32);
+    if (FAILED(r))
+        q->path2[64] = 0;
+    if (q->path2[64] == '\\' && q->path2[65] == '\\')
+        for (k = 0; (q->path2[64 + k] = q->path2[66 + k]) != 0; k++)
+            ;
     return 0;
 }
 

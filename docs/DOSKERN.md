@@ -876,6 +876,31 @@ Umgesetzt, Abweichungen vom Plan in Klammern:
   durch Zerlegen von MSD. „Non MS-DOS 6.22“ bleibt: es ist kein MS-DOS
   (ein verstecktes `IO.SYS` im Stamm ändert daran nichts; woran MSD es
   festmacht, ist offen).
+- 21h 5F4Ch NetServerEnum und 5F3Fh mit CX = 91 NetRemoteTOD
+  (24.12.2026, vom Nutzer gemeldet: MSD „Server Connection: Not
+  Established“ trotz Domäne und Netzlaufwerken): MSD holt mit 5F4Ch
+  (Stufe 0) die Serverliste und fragt den ersten Server per 5F3Fh nach
+  der Uhrzeit; gelingt das, zeigt es „Established“. Beides meldete der
+  Box-Kern als unbekannt. Jetzt nennt 5F4Ch (Stufe 0/1, BX eingetragen,
+  CX vorhanden, zu kleiner Puffer CF + 234) die Server hinter den
+  NET-USE-Laufwerken, danach den Anmeldeserver (`LOGONSERVER`,
+  DEM_NETINFO `path2 + 64`), höchstens sechs, nur der Rechnername in
+  Großbuchstaben. 5F3Fh: DS:BX zeigt auf
+  den fernen Zeiger auf `\\SERVER`, davor BX−4 der Puffer, BX−6 seine
+  Größe (Pascal-Reihenfolge), Ergebnis `time_of_day_info` (21 Byte).
+  Hängt am Server ein Laufwerk, geht dafür eine echte Anfrage übers
+  Netz (DEM_SPACE; antwortet er nicht: Fehler 53, MSD zeigt „Not
+  Established“), beim bloßen Anmeldeserver gilt die Anmeldung. Die
+  Uhrzeit selbst ist die des Rechners, nicht die des Servers. Andere
+  Nummern von 5F3Fh: Fehler 1. 5F44h nennt den Anmeldeserver jetzt im
+  Feld `logon_server`; die nötige Größe wird genau gerechnet (vorher
+  bei Stufe 1/10 bis 16 Byte zu klein gemeldet). „Mailslot Support: No“
+  stimmt weiter: Mailslots gibt es in der Box nicht. Aufbau von 5F3Fh
+  mit einem eigenen Spurprogramm ermittelt (`tests/spur/`), nicht durch
+  Zerlegen. Geprüft gegen Samba mit MSD 2.11 und `tests/netbios/
+  srvtest.asm`: QEMU (Laufwerk verbunden und nur angemeldet
+  „Established“; Server abgeschaltet und ohne Anmeldung „Not
+  Established“) und 86Box n386 (386DX/40, 4 MB, NE2000, verbunden).
 - „Non MS-DOS 6.22“ weiter verfolgt (21.12.2026, Wunsch des Nutzers):
   Echtes MS-DOS 6.22 als Box-Kern (`MKDOSIMG`, `DOS_KERNEL=`) zeigt in
   derselben Box „MS-DOS 6.22“ – es liegt also am Box-Kern. Die Aufrufe

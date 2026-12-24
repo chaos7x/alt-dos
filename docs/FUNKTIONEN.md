@@ -2500,7 +2500,9 @@ Hauptschleife der GUI; Prüfprogramm `NBW16.EXE`). FAPI- und OS/2-Programme
 über `NetBios*` wie beim LAN Manager für OS/2 (NetBiosOpen/Close/Submit/
 Enum/GetInfo; `apps/nbapi.c` bzw. NETAPI.DLL, ohne Warten mit Semaphore in
 NCB_POST; Prüfprogramme `NBFTEST.EXE`, `NBOS2.EXE`). MSD 2.11 zeigt das Netz der Box als
-„LANMAN 3.00“ (21h 5F44h NetWkstaGetInfo im Box-Kern ATDOSCM). Unbekannte Box-Interrupts gehen seit
+„LANMAN 3.00“ (21h 5F44h NetWkstaGetInfo im Box-Kern ATDOSCM),
+seit 24.12.2026 auch „Server Connection: Established“, solange der Server antwortet (5F4Ch
+NetServerEnum, 5F3Fh NetRemoteTOD, `docs/DOSKERN.md`). Unbekannte Box-Interrupts gehen seit
 21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät
