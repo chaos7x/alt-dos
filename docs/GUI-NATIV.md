@@ -279,6 +279,11 @@ eigener Code, nichts übernommen.
   `GuiExecDir` (neu, `GnExecDir` in gui/krnl.c: wechselt wie Windows
   vorher ins Arbeitsverzeichnis, dann WinExec; „Als Symbol“ =
   SW_SHOWMINIMIZED).
+- **Ausführen** wie Windows 3.1 (Wunsch des Nutzers, 24.12.2026):
+  Befehlszeile, „Als Symbol“, Durchsuchen… (Öffnen-Dialog, das Ergebnis
+  steht danach in der Befehlszeile); OK ist grau, solange die Zeile leer
+  ist. „Hilfe“ fehlt, weil es keine Hilfedatei zum Programm-Manager gibt.
+  QEMU, deutsch und englisch.
 - **Einträge auf Dokumente** (24.12.2026, vom Nutzer gemeldet: „MS
   Excel-Beispiele“ aus dem Office-Setup zeigt auf `Beispiel.XLS`):
   `GnExecDir` startet über `shell_doc` (gui/user2.c) das zugeordnete
