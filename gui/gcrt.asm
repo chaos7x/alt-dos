@@ -1369,7 +1369,7 @@ blk_rows_:
         rep     movsb
 .k:     mov     cx, ax
         shr     cx, 2
-        rep     movsd
+        db      0F3h, 66h, 0A5h         ; REP MOVSD (cpu 286)
         mov     cx, ax
         and     cx, 3
         rep     movsb

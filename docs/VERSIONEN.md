@@ -37,7 +37,7 @@ weil der Speicher fehlt. 86Box SCAT 286/25 mit 8 MB (5.6.1): Word nimmt
 Text an, Excel Zahlen. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
 fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
 Office-Tempo auf dem 286 (Entscheidung des Nutzers, 24.12.2026: „Ja,
-alles“; nur 5.7, Übernahme nach 6.7 folgt). 86Box, 286/25 mit MR BIOS,
+alles“; GUI und HPFS.IFS auch in 6.7, dort `docs/OPTIMIERUNG.md` B25). 86Box, 286/25 mit MR BIOS,
 16 MB, 640×480×256, FAT, Start von Word 6 auf frischer Platte bis zur
 letzten Bildausgabe 35,7 -> 19,6 s (Windows 3.1: 14,0), zweiter Start in
 derselben Sitzung Word 29,0 -> 15,0 s (12,4), Excel 5 15,2 -> 10,5 s (7,7).
