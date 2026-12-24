@@ -5131,10 +5131,14 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
     if (w16_trace == 2 && m >= 0x0400 && m < 0x0600) { glogn("SM m ", m); glogn("SM w ", wp); glogn("SM l ", LOWORD(lp)); }
     if (h == 0xFFFF) {                          /* HWND_BROADCAST: alle   */
         short i;                                /* obersten Fenster (wie  */
+        if (cur_task >= 0)
+            wt[cur_task].s_bc = 1;              /* WinExec wartet darauf  */
         for (i = 0; i < ww_top; i++)              /* PostMessage) - DDE     */
             if (ww[i].used && !(ww[i].style & WS_CHILD) && !ww[i].internal &&
                 (m != 0x03E0 || HW(i) != wp))    /* auch eigene Task (R_IPC) */
                 send_msg(HW(i), m, wp, lp);
+        if (cur_task >= 0)
+            wt[cur_task].s_bc = 0;
         if (m == 0x03E0)                        /* WM_DDE_INITIATE: der   */
             ddeprog_initiate(wp, lp);           /* Programm-Manager       */
         if (m == 0x03E0)
