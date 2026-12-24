@@ -4359,6 +4359,43 @@ static void notstart(void)
     puts("\n");
 }
 
+/* RUN= aus CONFIG.SYS nach der Pruefung: der Kernel startet die Dienste
+   dann nicht selbst, weil ihre offenen Dateien das Sperren des Laufwerks
+   verhindern. Suche wie dort: Stamm, \DOS, \DOS\SYSTEM */
+static void run_late(void)
+{
+    static const char *const dirs[] = { "", "\\DOS\\", "\\DOS\\SYSTEM\\" };
+    static char nm[] = "RUN1", v[FAPI_ARGLEN], cl[FAPI_ARGLEN + 16];
+    unsigned k, r, path;
+
+    for (; nm[3] <= '8'; nm[3]++) {
+        if (FAPI_FAILED(DosGetEnv(nm, v, sizeof(v))) || !v[0])
+            continue;
+        puts("\xFE RUN=");
+        puts(v);
+        for (k = path = 0; v[k] && v[k] != ' '; k++)
+            if (v[k] == '\\' || v[k] == ':')
+                path = 1;
+        puts("\n");
+        k = DosOpen("NUL");             /* Ausgaben des Dienstes         */
+        if (!FAPI_FAILED(k)) {
+            DosDup2(k, 1);
+            DosDup2(k, 2);
+            DosClose(k);
+        }
+        r = EXEC_ERR_NOTFOUND;
+        for (k = 0; k < 3 && r == EXEC_ERR_NOTFOUND && (!k || !path); k++) {
+            scopy(cl, dirs[k], sizeof(cl));
+            scat(cl, v, sizeof(cl));
+            r = DosExecPgm(cl, EXEC_DETACH);
+        }
+        DosDup2(0xFFFF, 1);             /* wieder Konsole                */
+        DosDup2(0xFFFF, 2);
+        if (r)
+            exec_error(r);
+    }
+}
+
 static void autochk(void)
 {
     static char lst[256], cl[40], ac[32], todo[26], conv[4][56];
@@ -4442,7 +4479,8 @@ static void autochk(void)
     }
     /* Auslagerungsdatei und LOOP= hat der Kernel wegen der Pruefung
        ausgelassen - jetzt nachholen (FAPI_ERROR: nichts ausgelassen) */
-    DosLoop(LOOP_BOOTLATE, 0, 0);
+    if (!FAPI_FAILED(DosLoop(LOOP_BOOTLATE, 0, 0)))
+        run_late();
 }
 
 static int run_program(char *cmd, int sync, int call)

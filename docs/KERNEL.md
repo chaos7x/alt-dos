@@ -267,6 +267,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   weiter und steht in TASKMAN /L, CMD bleibt bedienbar). Platz: pn_save
   nach panic.c (klog_head/len/mid, subst_sel, KLOG_OFF jetzt in kern.h);
   erstes Codesegment danach 65.129 Byte.
+  Steht beim Start eine Plattenprüfung oder Umwandlung an (`boot_late`),
+  startet der Kernel die Dienste nicht: ihre offenen Dateien (Sperrdatei
+  von `AT /SERVICE`) verhinderten das Sperren, CHKDSK fragte „beim
+  nächsten Neustart (J/N)?“ und der Start blieb stehen. CMD /P holt sie
+  mit der Auslagerungsdatei danach nach (`run_late`); CHKDSK /AUTO fragt
+  nie (24.12.2026, QEMU: Zeitplanauftrag, mit und ohne Netz, hart
+  ausgeschaltet).
 
 - F8 beim Start (Wunsch des Nutzers, 20.11.2026, „überall“, auch für
   AUTOEXEC.CMD; Anlass: eine in EDIT gespeicherte CONFIG.SYS von 6.2 –

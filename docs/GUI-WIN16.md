@@ -5697,6 +5697,7 @@ den eingebauten. „Einfügen, Objekt, Excel-Tabelle“ meldete dann
 
 Geprüft in QEMU: einfügen, tippen, daneben klicken, speichern, per
 Doppelklick weiter bearbeiten, Word beenden, Datei wieder öffnen; Win16-Testreihe 0 ungeklärt.
+In 86Box (P3B-F, 16 MB): einfügen, tippen, zurück ins Dokument, speichern, Ströme vollständig.
 Hinweis: `GUITRACE=1` belegt je nachgeladenem Segment 64 KB Adressraum; mit
 16 MB reicht die Speicherzusage dann nicht für Word und Excel zusammen
 („Laden abgebrochen“) – für solche Spuren mindestens 48 MB geben.

@@ -8749,7 +8749,7 @@ void __far kmain(void)
         ;                                       /* Notstart: nichts davon */
     else if ((i = conv_pending()) != 0 || vol[sys_drive].was_dirty) {
         ks_i(boot_session, i == 1 ? (const char __far *)ks_33 : (const char __far *)ks_34);
-        boot_late = i != 1;                     /* CMD /P holt sie nach    */
+        boot_late = 1;                          /* CMD /P holt sie nach    */
     } else                                      /* nichts darf offen sein */
         swap_loop(line);
     files[CONS].refs = 255;
@@ -8775,7 +8775,8 @@ void __far kmain(void)
             pn_i(ks_72);
     }
     vio_title(s0, task[t].name);
-    run_boot(s0);                               /* RUN= aus CONFIG.SYS   */
+    if (!boot_late)                             /* sonst nach der Pruefung */
+        run_boot(s0);                           /* (CMD /P): RUN= aus CONFIG.SYS */
     fd_motor_off();
     ks_i(s0, ks_24);
     vio_focus(s0);

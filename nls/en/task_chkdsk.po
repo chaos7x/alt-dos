@@ -68,6 +68,9 @@ msgstr ""
 "The drive cannot be locked because files on it are\n"
 "open. Check it at the next restart (Y/N)? "
 
+msgid "Das Laufwerk kann nicht gesperrt werden - keine Prüfung.\n"
+msgstr "The drive cannot be locked - no check.\n"
+
 msgid "Der Typ des Dateisystems ist "
 msgstr "The type of file system is "
 
