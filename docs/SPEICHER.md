@@ -289,7 +289,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   eine derweil angelegte Tabelle wird genommen). Geprüft QEMU 4 MB:
   6 von 6 Läufen bis zur leeren Mappe (vorher 1 von 4 bzw. 2 von 6
   gescheitert), 86Box 386DX/40 4 MB AHA-154x: Excel bis zur leeren Mappe
-  in unter 5 min. Dort zeigte sich vorher ein zweiter, älterer Fehler
+  in unter 5 min. Seit 24.12.2026 nimmt `sa_new` zuerst Plätze in den
+  4-MB-Strecken, die schon eine Seitentabelle haben: Vorher wanderte die
+  Vergabe immer weiter nach oben, und jeder Start der GUI ließ rund 3 KB
+  zurück (Seitentabellen werden nie frei, höchstens 1 MB). QEMU mit 4 MB,
+  40 Starte: vorher 140 KB weniger frei, jetzt keins; 86Box 386DX/40 mit
+  4 MB und P3B-F ebenso. Dort zeigte sich vorher ein zweiter, älterer Fehler
   (QEMU prüft Segmentgrenzen nicht): GUI.EXE #GP in gdi_dib – Excel hat
   RLE-gepackte Bitmaps (BI_RLE4), gdi_dib las sie als ungepackt über das
   Segmentende. Jetzt entpackt `dib_unrle` (gui/gdi.c) RLE4/RLE8 in ein
