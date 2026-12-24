@@ -137,6 +137,9 @@ extern unsigned image_units;            /* Seiten der Programmabbilder (MEM) */
 #ifndef NLDT
 #define NLDT        nldt
 #endif
+/* flaches Fenster eines Win32-Programms (SEG_W32WIN): eigener Daten-
+   eintrag mit D-Bit, gibt es sonst nicht (SEG_SETDESC: nur Aliase, Code) */
+#define D_W32(d)    (((d)->rsv & 0x50) == 0x40 && ((d)->access & 0x18) == 0x10)
 #define D_ALIAS     0x0010          /* AVL-Bit (Byte 6): Eintrag ist Alias  */
 #define LDT(t, i)   ((struct desc __far *)MK_FP(TD_SEL(PR(t)), TD_LDT + ((unsigned)(i) << 3)))
 

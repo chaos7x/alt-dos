@@ -90,7 +90,10 @@ static unsigned sa_sel;
 #define SA_BM(s)  (((unsigned char __far *)MK_FP(sa_sel, 0))[(s) >> 3])
 #define SA_PT(i)  (((pg_t __far *)MK_FP(sa_sel, 2048))[i])
 #define SA_DB(s)  (((unsigned char __far *)MK_FP(sa_sel, 3072))[(s) >> 3])
-#define SA_SIZE   (3072UL + 2048 + sizeof(struct sa_vst))
+#define SA_WOFF   (3072U + 2048 + 64)     /* hinter struct sa_vst          */
+#define SA_WB(s)  (((unsigned char __far *)MK_FP(sa_sel, SA_WOFF))[(s) >> 3])
+                                        /* Platz eines Win32-Fensters     */
+#define SA_SIZE   (SA_WOFF + 2048UL)
 /* Auslagern auf Vorrat (6.7, sa_idle). Hier statt in DGROUP, die ist voll */
 struct sa_vst {
     unsigned long next, lap;            /* fruehestens wieder, Rundenbeginn */
@@ -554,6 +557,9 @@ static int sa_in(unsigned long lp)
     e = sa_pte(lp, &pt);
     if (!pt || (e & PTE_P))
         return pt && (e & PTE_P);
+    s = (unsigned)((lp - SA_LP) >> 4);
+    if (!e && (SA_WB(s) & (1 << (s & 7))))
+        return 0;                       /* Win32-Fenster: nicht belegt    */
     if (!(e & (PTE_LAZY | PTE_SWP))) {  /* nie belegt: Zugriff ueber einen
                                            alten Deskriptor im Segment-
                                            register (frei/verkleinert) -
@@ -1084,4 +1090,78 @@ unsigned __far sa_out(unsigned n)
     swap_excl(0);
     kf_klock_leave();
     return done;
+}
+
+/* ---- Fenster fuer Win32-Programme (Win32s, Probe W0) ---------------------
+   k Plaetze am Stueck, nur vorgemerkt: keine Seite, keine Zusage, keine
+   Seitentabelle. sa_wmem belegt einzelne Seiten (beim ersten Zugriff
+   genullt), ein Zugriff auf alles andere ist eine Ausnahme. */
+unsigned long __far sa_wnew(unsigned k)
+{
+    unsigned s, j;
+    if (!k || k > SA_SLOTS || sa_init())
+        return 0;
+    for (s = 0; s <= SA_SLOTS - k; s++) {
+        for (j = 0; j < k && !(SA_BM(s + j) & (1 << ((s + j) & 7))); j++)
+            ;
+        if (j == k)
+            break;
+        s += j;
+    }
+    if (s > SA_SLOTS - k)
+        return 0;
+    for (j = 0; j < k; j++) {
+        /* Reste alter Zugriffe auf freie Plaetze weg (sonst wie sa_mk) */
+        sa_trim(SA_LP + ((unsigned long)(s + j) << 4), 0);
+        SA_BM(s + j) |= (unsigned char)(1 << ((s + j) & 7));
+        SA_WB(s + j) |= (unsigned char)(1 << ((s + j) & 7));
+    }
+    sa_used += k;
+    return SA_LP + ((unsigned long)s << 4);
+}
+
+/* n Seiten ab lp belegen (schon belegte bleiben) -> neue, 0xFFFF = kein
+   Speicher */
+unsigned __far sa_wmem(unsigned long lp, unsigned n)
+{
+    unsigned i, r = 0;
+    unsigned short w[8];
+    pg_t pt;
+    if (!sa_room(n))
+        return 0xFFFF;
+    win_save(w);
+    for (i = (unsigned)((lp - SA_LP) >> 10); i <= (unsigned)((lp + n - 1 - SA_LP) >> 10); i++)
+        if (!sa_ptab(i, 1)) {           /* erst alle Tabellen: danach
+                                           scheitert nichts mehr          */
+            win_restore(w);
+            return 0xFFFF;
+        }
+    for (i = 0; i < n; i++, lp++) {
+        if (!sa_pte(lp, &pt)) {
+            sa_put(pt, lp, PTE_LAZY | PTE_W | PTE_U);
+            sa_lz(lp, 1);
+            r++;
+        }
+    }
+    win_restore(w);
+    return r;
+}
+
+/* Fenster von k Plaetzen frei -> so viele Seiten waren belegt */
+unsigned __far sa_wfree(unsigned long lp, unsigned k)
+{
+    unsigned i, s, r = 0;
+    unsigned short w[8];
+    pg_t pt;
+    for (; k--; lp += 16) {
+        s = (unsigned)((lp - SA_LP) >> 4);
+        win_save(w);
+        for (i = 0; i < 16; i++)
+            if (sa_pte(lp + i, &pt))
+                r++;
+        win_restore(w);
+        sa_free(lp);
+        SA_WB(s) &= (unsigned char)~(1 << (s & 7));
+    }
+    return r;
 }

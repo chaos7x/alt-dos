@@ -143,6 +143,8 @@ found:
 /* Task t endet (INT 21h 4Ch, Absturz). Laeuft er gerade, steht er noch
    auf seinem eigenen Stapel (im Autodata, das hier frei wird): dann erst
    zur Hauptschleife, die raeumt ihn mit task_reap auf. */
+void w32_end(int t);
+int w32_flat(int t, WORD ss);
 void task_reap(int t)
 {
     ds_cache_clear();
@@ -161,6 +163,7 @@ void task_reap(int t)
         seg_del(wt[t].psp);
     if (wt[t].env)
         seg_del(wt[t].env);
+    w32_end(t);
     if (wt[t].hmod)
         w16_free(wt[t].hmod - 1);
     wt[t].used = 0;
@@ -185,6 +188,8 @@ void task_exit(int t, WORD code)
 extern char fbuf[264];
 WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
 
+int w32_load(int t, LPCSTR path, LPCSTR args, WORD show);       /* w32.c   */
+void w32_end(int t);
 int task_start(LPCSTR path, LPCSTR args, WORD show)
 {
     int t, m;
@@ -196,6 +201,16 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
         ;
     if (t == NWT)
         return 1;
+    fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
+    if ((m = w32_load(t, path, args, show)) != 1) {     /* PE (w32.c)     */
+        if (m)
+            return 2;
+        ts_cs = SELOF((void FAR *)w32_load);    /* nur fuer NFY_STARTTASK */
+        ts_ip = 0;
+        ts_hinst = hi = wt[t].hinst;
+        glogs("Start (Win32) ", path);
+        goto run;
+    }
     m = w16_load(path);
     if (m < 0)
         return 2;
@@ -280,6 +295,7 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
     glogs("Start ", path);
+run:
     {   /* NFY_STARTTASK im Zusammenhang der neuen Task (GetCurrentTask):
            das Setup von Access 2.0 merkt sich so die Task, die es mit
            WinExec startet - hier endet sie oft, bevor WinExec zurueckkehrt */
@@ -2406,7 +2422,8 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
         DosExit(255);
     }
     glogfn(xc_log, t);
-    xc_stack(i);
+    if (!w32_flat(t, i->ss))                /* flacher Stapel: SP ist 32 Bit */
+        xc_stack(i);
     _wsprintf(xc_msg, xc_fmt, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name,
               i->vec, i->cs, i->ip, i->err);
     glogs("", xc_msg);

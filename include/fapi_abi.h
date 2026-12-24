@@ -487,6 +487,19 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        Groesse und Zusage bleiben - der
                                        Zugriff kann nicht scheitern (6.7,
                                        Arbeitspuffer der GUI) */
+#define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-1024) ->
+                                       erster von drei Selektoren: flach
+                                       Code, flach Daten (32 Bit, Grenze =
+                                       Fensterende), letzter Platz als
+                                       16-Bit-Daten (belegt). Alles andere
+                                       ist nur vorgemerkt (Win32s, Probe
+                                       W0); DosFreeSeg auf den zweiten gibt
+                                       das Fenster frei                 */
+#define SEG_W32MEM          18      /* CX = flacher Datenselektor, DS:DX =
+                                       struct fapi_w32mem: Seiten belegen
+                                       (genullt beim ersten Zugriff), nie
+                                       die ersten 64 KB                 */
+struct fapi_w32mem { unsigned long off, len; };
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */

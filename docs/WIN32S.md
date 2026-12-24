@@ -1,0 +1,326 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+# Win32s für AT-DOS 6.x
+
+Konzept und Ergebnis der Probe, Stand 24.12.2026, auf Wunsch des Nutzers
+(„win32s reizt mich schon“). **Freigegeben ist nur die Probe W0**
+(Entscheidung des Nutzers, 24.12.2026: „Probe bauen, Ziel 6.8“). Sie liegt
+auf dem Zweig `claude/project-thread-15xrp4`, `main` ist unberührt. Über
+W1 bis W4 ist nicht entschieden. Grundlage des Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die Importtabellen von
+fünf echten Win32s-Programmen. Was geschätzt ist, steht als geschätzt da.
+
+## Ergebnis vorab
+
+- **Es geht, und besser als befürchtet.** Der Kernel führt 32-Bit-Code in
+  Ring 3 schon aus: in der DOS-Box (DOS/4G) und seit 6.6 auch in GUI.EXE
+  (32-Bit-Segmente von WinG-Beispielen). Es fehlen flache Segmente über
+  64 KB, eine seitenweise Speicherverwaltung und eine Ausnahmemeldung mit
+  32-Bit-Adressen.
+- **Der Kernel ist der kleine Teil.** Die Arbeit steckt in den 32-Bit-DLLs
+  und in der Umsetzung zwischen 32 und 16 Bit.
+- **Empfehlung: 6.8, nicht 6.7.** Die 6.7 ist inhaltlich voll. Win32s ist
+  ein eigenes Teilsystem, das am empfindlichen Ausnahmepfad des Kernels
+  ändert.
+- **Die Probe (Stufe W0) läuft** (24.12.2026): ein kleines
+  Win32-Programm mit Fenster, auch auf dem 386DX/40 mit 4 MB. Zeichnen
+  kostet 2 bis 3 % mehr als unter Win16, Rechnen geht im Test sieben- bis
+  achtmal so schnell. Zahlen im nächsten Abschnitt.
+- **Für 7.0 bleibt ein Teil**, geschätzt ein Drittel des Codes, dazu die
+  Testreihe. Als Vorarbeit für 7.0 allein lohnt es sich nicht, als
+  Abschluss der 6.x schon.
+
+## Ergebnis der Probe W0
+
+Testprogramm ist `tests/win32/w32test.c`, aus derselben Quelle einmal als
+Win32-Programm (`\DEMO\W32TEST.EXE`) und einmal als Win16-Programm
+(`W32TST16.EXE`). Tasten: M misst, N greift auf Adresse 0 zu, G auf den
+Speicher hinter dem eigenen Fenster, S/T starten ein zweites Programm,
+F schickt der 16-Bit-Fassung eine Nachricht. `/M` misst und beendet sich.
+
+**Kosten je Aufruf** in 86Box, Mikrosekunden, ohne GUITRACE:
+
+| Aufruf | 386DX/40, 32 Bit | 16 Bit | P3B-F (PII 233), 32 Bit | 16 Bit |
+|---|---|---|---|---|
+| IsWindow | 18,7 | 10,2 | 0,77 | 0,43 |
+| GetClientRect | 33,0 | 13,1 | 1,43 | 0,52 |
+| SendMessage an sich selbst | 87,0 | 42,5 | 3,68 | 1,83 |
+| TextOut | 1.058 | 1.036 | 66,1 | 64,9 |
+| Rectangle | 613 | 595 | 60,1 | 59,4 |
+| Rechenschleife mit 32-Bit-Zahlen | 233 | 1.748 | 8,0 | 64,0 |
+
+Der Übergang kostet also etwa 9 bis 20 µs auf dem 386DX/40, je nach
+Strukturen, und unter 1 µs auf dem P3B-F. Kleine Aufrufe dauern dadurch
+knapp doppelt bis zweieinhalbmal so lang, beim Zeichnen geht das unter. Die
+Rechenschleife ist ein günstiger Fall: Die 16-Bit-Fassung muss jede
+32-Bit-Zahl in zwei Hälften bearbeiten (sie ist wie alle Win16-Programme
+der Zeit mit 286-Befehlen übersetzt).
+
+**Geprüft**
+
+- 86Box, 386DX/40 mit 4 MB (AHA-154xC, GD5434) und P3B-F mit 8 MB
+  (Trio3D/2X): Start, Fenster, Zeichnen, Messung. Zugriff auf Adresse 0
+  gibt Ausnahme 14, Zugriff hinter das Fenster Ausnahme 13. Beide Male
+  endet nur das Programm, die GUI läuft weiter.
+- QEMU mit 4 MB: zwei Win32-Programme und ein Win16-Programm zugleich,
+  Alt+Tab, Klick und Taste, MessageBox, Nachricht von Win32 an Win16 mit
+  Antwort, Absturz eines Programms neben den anderen.
+- QEMU, 4 und 16 MB: nach fünf weiteren Läufen ist nach der 32-Bit-
+  Fassung genauso viel Speicher frei wie nach der 16-Bit-Fassung. (Beide
+  verlieren 16 KB in fünf Starts der GUI, auf `main` ebenso.)
+- QEMU: Win16-Testreihe (`RUNALL /X`, 13 Protokolle) Zeichen für Zeichen
+  gleich mit `main` (eba4618). Ein DOS/4GW-Programm in der DOS-Box läuft
+  wie dort.
+
+**Größe**: Kernel 1.512 Byte Code (KTEXT5 1.369, erstes Segment 143;
+dort bleiben 77 Byte frei), GUI.EXE 10 KB mehr, DGROUP der GUI 16 Byte
+mehr. Dadurch war Diskette 3 voll, `COMMAND4` liegt im Zweig auf
+Diskette 6. Quelltext: 986 Zeilen in `gui/w32.c` und `gui/w32thk.asm`.
+
+**Bewusst einfach gelassen** (Arbeit für W1/W2): 37 Funktionen, Importe
+nur nach Namen, keine Relokationen (nicht nötig, solange nur die EXE im
+Fenster liegt), keine Ressourcen, DLLs, Threads oder Ausnahmebehandlung im
+Programm (SEH). Umgesetzt sind nur die Nachrichten, die das Testprogramm
+braucht. Die Absturzmeldung zeigt nur die unteren 16 Bit der Adresse. Der
+Mauszeiger wird bei langen Rechnungen in 32-Bit-Code nicht nachgezogen.
+Fremde Win32-Programme laufen damit noch nicht.
+
+**Abweichungen vom Plan unten**: Die Funktionen stehen vorerst als
+16-Bit-Code in GUI.EXE statt in eigenen 32-Bit-DLLs. Das spart je Aufruf
+eine Schicht. Ob es für W2 so bleibt, hängt am Platz in GUI.EXE. Zwei neue
+Kernelaufrufe, `SEG_W32WIN` und `SEG_W32MEM` (`docs/FUNKTIONEN.md`,
+DosSegCtl). `ne_cmos` und `ne_sel40` sind geschützt.
+
+## Was Win32s ist
+
+Eine Erweiterung von Microsoft (1993–1996, zuletzt 1.30c) für
+Windows 3.1: Sie lädt 32-Bit-Programme (PE) und reicht deren Aufrufe an
+das 16-Bit-USER und -GDI weiter. Grenzen des Originals [1][2][3]:
+
+- keine Threads, kooperativ wie Windows 3.1
+- Bézierkurven, Pfade und Transformationen im GDI fehlen
+- `wParam` unbekannter Nachrichten wird auf 16 Bit gekürzt
+- Text in mehrzeiligen Eingabefeldern unter 64 KB
+- alle Programme teilen einen Adressraum
+- flache Segmente beginnen nicht bei linear 0, damit Nullzeiger auffallen
+
+Wir müssen also **nicht mehr** können als das. Die meisten Grenzen deckt
+unsere Win16-Schicht von selbst ab, sie hat dieselben.
+
+## Zwei Wege
+
+**A. Das Win32s von Microsoft auf AT-DOS installieren – verworfen.** Es
+braucht einen eigenen VxD (`W32S.386`), und VxDs laden wir nicht.
+IBM hat für WIN-OS/2 einen eigenen virtuellen Treiber gebaut und kam
+offiziell nur bis 1.25a [4][5]. Die Schnittstelle zwischen VxD und DLLs ist
+nicht dokumentiert, man müsste sie durch Zerlegen ermitteln. Das schließen
+unsere Regeln aus. Die DLLs dürften wir auch nicht mitliefern.
+
+**B. Eigenes Win32s – empfohlen.** Eigener PE-Lader, eigene
+KERNEL32/USER32/GDI32, darunter unsere Win16-Schicht.
+
+Zwischenweg für einzelne DLLs: COMCTL32, RICHED32, OLEAUT32 und OLEDLG aus
+dem Paket 1.30c importieren keine internen Teile von Win32s (Importtabellen
+geprüft). Wer sie besitzt, könnte sie selbst dazulegen. COMDLG32, SHELL32,
+LZ32, VERSION und OLE32 gehen so nicht, sie hängen an `W32SKRNL`.
+
+## Was da ist, was fehlt
+
+| Bedarf | heute auf `main` | fehlt |
+|---|---|---|
+| 32-Bit-Code in Ring 3 | Interrupt-Gates 32 Bit, `SEG_SETDESC` schaltet das D-Bit auf eigenem Code, FPU-Emulator kennt 32-Bit-Adressen | – |
+| Flache Segmente | Kacheln mit Grenze bis zum Blockende (`SEG_HUGE`), höchstens 4 MB je Block | Code- und Datenselektor über ein größeres Fenster |
+| Seitenverwaltung | Programmbereich linear 1–2 GB, Seiten beim ersten Zugriff, seitenweise Auslagerung (`segpg.c`) | reservieren ohne Zusage, je Seite belegen, freigeben, Schreibschutz |
+| Ausnahmen (SEH) | `SEG_XCPTHND`, #PF zuerst an die Auslagerung | `fapi_xcpt_info` trägt nur 16-Bit-IP/SP, ohne Register; Rückkehr ins Programm |
+| PE-Lader | NE-Lader in GUI.EXE | alles: Abschnitte, Relokationen, Importe, Ressourcen, TLS |
+| USER/GDI | Win16-API, gegen Windows 3.1 gemessen | Umsetzung von Zeigern, Strukturen, Nachrichten |
+| Übersetzer | `wcc386` und `wlink` (PE) liegen im Open-Watcom-Paket der CI | – |
+
+Zwei Stellen in `kernel/neload.c` müssen vorher geschützt werden:
+`ne_cmos` und `ne_sel40` lesen den Befehl an der auf 16 Bit gekürzten
+Adresse. In flachem Code über 64 KB läsen sie an der falschen Stelle.
+(Seit W0 im Zweig geschützt.) Und `ne_ptr` (Mauszeiger nachziehen) überspringt
+32-Bit-Code, der Zeiger bliebe bei langen Rechnungen stehen.
+
+## Aufbau
+
+```
+Win32-Programm (PE)                       32 Bit, flach
+KERNEL32  USER32  GDI32  ADVAPI32 ...     eigene DLLs, 32 Bit
+────────── Übergang: Umschlag, Stapelwechsel ──────────
+W32-Brücke in GUI.EXE                     16 Bit
+Win16-USER/GDI/KERNEL wie heute
+FAPI ── Kernel (16 Bit, wenige neue SEG_*-Aufrufe)
+```
+
+### Jedes Programm bekommt sein eigenes Fenster
+
+Je Win32-Programm wird ein Stück des Programmbereichs reserviert
+(Vorschlag 64 MB linear, das kostet noch keinen Speicher). Der flache
+Code- und der Datenselektor beginnen am Fensteranfang und enden an seinem
+Ende.
+
+- **Schutz**: Ein flacher Selektor über den ganzen Programmbereich käme
+  an die Segmente **aller** Programme, auch von CMD und Diensten, denn der
+  Bereich ist überall gleich eingeblendet. Der Kernel-Alias ab 2 GB ist
+  für Ring 3 sogar beschreibbar abgebildet, ihn schützen nur die
+  Segmentgrenzen. Die Grenze am Fensterende ist deshalb Pflicht. Der
+  Kernel setzt sie, nie das Programm.
+- **Nullzeiger**: Die ersten 64 KB bleiben leer und lösen eine Ausnahme aus.
+- **Besser als das Original**: Jede EXE kann an ihrer Wunschadresse
+  (meist 400000h) liegen, auch mehrere zugleich. Das spart Relokationen,
+  und Programme schreiben sich nicht gegenseitig in den Speicher.
+- **Unterschied zum Original**: DLL-Daten gelten je Programm wie unter NT.
+  Bei Microsoft teilen alle Programme sie [6]. Programme, die sich darauf
+  verlassen, müssten wir gesondert behandeln.
+
+### Der Übergang: ein Umschlag statt vieler Selektoren
+
+Ein 64-KB-Platz des Fensters bekommt zusätzlich einen festen
+16-Bit-Selektor. Darin liegen der 16-Bit-Stapel und ein Umschlagbereich.
+USER32 legt Texte und Strukturen dort umgewandelt ab und ruft die Win16-API
+mit normalen Fernzeigern. Kleine Aufrufe brauchen so keinen
+Kernelaufruf und keine neuen LDT-Einträge. Nur große Blöcke (Dateien,
+Bitmaps) gehen über einen Selektor, der über den Puffer wandert.
+
+Direkte FAPI-Aufrufe aus 32-Bit-Code gibt es nicht: Das Gate ist 16 Bit
+und verlöre die obere Hälfte des Stapelzeigers.
+
+### Fensterprozeduren
+
+Eine 32-Bit-Prozedur erscheint nach außen als Fernzeiger auf einen
+Stummel in 16 Bit. Die Win16-Schicht ruft ihn wie jede andere Prozedur
+(`call_proc` in `gui/user.c`), auch Zeitgeber, Haken, Dialog- und
+Aufzählrückrufe brauchen so keine eigene Behandlung. Subclassing über
+die Grenze geht damit in beide Richtungen.
+
+Umzusetzen sind Nachrichten mit anderer Nummer (EM_*, LB_*, CB_*) oder
+Packung (WM_COMMAND, Bildlauf, WM_CTLCOLOR, DDE) und Strukturen mit
+32-Bit-Feldern. **Abweichung von unserer Bauregel**: Intern ist `wParam`
+noch 16 Bit (`MSG` in `gui/gui.h`), `docs/GUI-WIN16.md` verlangt 32. Für
+Win32s reicht das, weil das Original genauso kürzt. Für 7.0 bleibt es offen.
+
+### Dateien und Platz
+
+Ablage in `\DOS\SYSTEM\WIN32S`, geladen erst mit dem ersten PE-Programm.
+Wer keins startet, zahlt nur die kleine Brücke in GUI.EXE (eigenes
+Codesegment, nichts in DGROUP, die ist voll). Zum Vergleich: Das Original
+hat 231 KB für die USER/GDI/KERNEL-DLL, 81 KB für den Kern und 200 KB für
+CRTDLL. Für die Disketten wäre das ein eigenes Zusatzpaket, wie bei
+Microsoft.
+
+## Umfang, gemessen
+
+Importe von FreeCell (aus dem Paket 1.30c), MIDI JukeBox 2, SPlot 3.1,
+WinImage 2.20 und TechGraf 2.0, zusammengezählt ohne Doppelte:
+
+| DLL | gebraucht | davon gibt es den Namen schon in unserer Win16-API |
+|---|---|---|
+| USER32 | 200 | 187 |
+| GDI32 | 101 | 99 |
+| KERNEL32 | 160 | 70 |
+| ADVAPI32 | 17 | 12 |
+| COMDLG32, SHELL32 | 15 | 13 |
+| **Summe** | **493** | **381 (77 %)** |
+
+Gleicher Name heißt: Die Arbeit ist Umwandeln, nicht Neubauen. Wirklich
+neu ist vor allem KERNEL32 (Halde, virtueller Speicher, Dateien über
+Handles, Zeit, Zeichensätze, SEH). Dazu kommen CRTDLL, COMCTL32 und für
+TechGraf OLE32 mit 67 Funktionen; die sind in der Tabelle nicht enthalten.
+
+**Codemenge, geschätzt**: W0 bis W3 zusammen 10.000 bis 15.000 Zeilen,
+W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
+
+## Stufen
+
+| Stufe | Inhalt | fertig, wenn |
+|---|---|---|
+| **W0 Probe** (erledigt 24.12.2026, eigener Zweig) | Fenster und flache Selektoren im Kernel, Minimal-Lader, Umschlag, rund 20 Funktionen | eigenes Testprogramm zeigt ein Fenster und nimmt Eingaben an; Kosten eines Aufrufs gegen Win16 gemessen, QEMU und 86Box |
+| **W1 Kern** | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
+| **W2 USER/GDI** | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32, CARDS | **FreeCell spielbar**, MIDI JukeBox 2 startet |
+| **W3 Breite** | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen |
+| **W4 Kür** | OLE32/OLEAUT32 über unser OLE 2, RICHED32 | **TechGraf**, dann Photoshop 3.0.4 |
+
+Nach jeder Stufe lässt sich aufhören, ohne dass etwas Halbes übrig bleibt.
+Mit W2 gibt es das erste vorzeigbare Ergebnis, mit W3 ist Win32s
+brauchbar. **W4 würde ich erst nach W3 entscheiden**, OLE ist der größte
+Einzelposten.
+
+## Prüfsteine
+
+| Programm | Warum | Quelle |
+|---|---|---|
+| FreeCell | Microsofts eigener Installationstest, nur 96 Importe | Paket 1.30c [7] |
+| MIDI JukeBox 2 | klein, MCI | archive.org, `midij2_zip` |
+| SPlot 3.1 | viel GDI; importiert `CreateThread` und muss mit dessen Fehlschlag leben | archive.org, `splot312_zip` |
+| WinImage 2.20 | eigene 16-Bit-DLL für Win32s (vermutlich Universal Thunk), CRTDLL | archive.org, `WINIMA22_ZIP` |
+| TechGraf 2.0 | verlangt Win32s laut Beschreibung, MFC und OLE 2 | archive.org, `TGRAF20_ZIP` |
+| NCSA Mosaic 2.1 | bekanntester Fall, Winsock | archive.org, `NCSA_Mosaic` |
+| Photoshop 3.0.4 | großer Brocken, viel Speicher [8] | nur mit eigener Lizenz |
+
+Die ersten fünf sind auf Importe geprüft, gelaufen ist noch keins. Alle
+haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
+
+**Sollwerte**: Das echte Win32s in unserer WfW-3.11-VM im erweiterten
+Modus, dazu eine Testreihe `R_W32` nach dem Muster der Win16-Reihe. Fällt
+1.30c in der VM um, was für manche Emulatoren bekannt ist [9], dann 1.25a.
+
+**Maschinen**: 86Box ist Pflicht (Segmentgrenzen, Ausnahmen). Ziel 486 mit
+8–16 MB. Mit 4 MB soll FreeCell laufen, auf 2 MB wird nichts versprochen.
+
+## Lizenz
+
+- Eigener Code: GPL-2.0-or-later. Aus dem Paket von Microsoft lesen wir
+  nur Export- und Importtabellen; es wird nichts zerlegt und nichts
+  mitgeliefert.
+- **Wine** passt hier besser als bei Win16, weil es selbst Win32 ist. Das
+  heutige KERNEL32/USER32 taugt nicht als Ganzes, es braucht `ntdll` und
+  den wineserver. Kandidaten, die nur dokumentierte Funktionen rufen, sind
+  COMCTL32, CRTDLL/MSVCRT und LZ32. Bis 28.02.2002 stehen sie unter X11,
+  danach unter LGPL. Übernahme wird je DLL vorgelegt, mit Nutzen und
+  Herkunft.
+- Nichts aus geleakten Microsoft-Quellen.
+
+## Was 7.0 davon hat
+
+| Teil | Nutzen für 7.0 |
+|---|---|
+| PE-Lader (Abschnitte, Relokationen, Importe, Ressourcen, TLS) | direkt, wenn er als eigenständiges C ohne Kernelbezug entsteht |
+| KERNEL32-Teile in Ring 3 (Halde, Zeit, Zeichensätze, SEH-Kette), CRTDLL | weitgehend, sofern dort nicht gleich Wine-DLLs kommen |
+| Testreihe `R_W32` und Prüfsteine | direkt |
+| Tabellen für Nachrichten und Strukturen 16 ↔ 32 | als Wissen für WOW; dort läuft es andersherum (16 → 32) |
+| USER32/GDI32 als Umsetzer, Umschlag, Kernelteile | kein Nutzen, 7.0 hat USER/GDI selbst in 32 Bit |
+
+## Risiken
+
+1. **Tempo**: Jeder Aufruf wechselt zweimal Stapel und Codebreite und
+   kopiert. Gemessen in W0: beim Zeichnen 2 bis 3 %, spürbar nur bei sehr
+   vielen kleinen Aufrufen. Rechnen läuft in 32 Bit ohne Umweg.
+2. **Kernel-Ausnahmepfad**: Fehler dort treffen alle Programme. Die
+   Win16-Testreihe muss nach W0 (erfüllt) und W1 unverändert durchlaufen.
+3. **Leitlinie**: Bisher gilt „flache 32-Bit-Programme erst mit 7.0“
+   (CLAUDE.md) und „32-Bit-Code nur, wo die CPU ihn erzwingt“. Win32s ist
+   eine Ausnahme davon, allerdings nur in Ring 3. Der Kernel bleibt 16 Bit.
+4. **Kein Ende nach oben**: Programme für Windows 95 mit Threads oder
+   neuerer API gehören nicht dazu. `CreateThread` meldet wie im Original
+   einen Fehler.
+
+## Quellen
+
+Gelesen: 1 bis 3 und das Paket 7 (Dateiversion 1.30.172). Die übrigen nur
+in den Auszügen der Websuche.
+
+1. Microsoft Q131896, General limitations under Win32s:
+   https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/131/896.HTM
+2. Microsoft Q115080, flache Selektoren nicht ab 0:
+   https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/115/080.HTM
+3. Microsoft Q124137, Virtual Memory and Win32s:
+   https://techshelps.github.io/MSDN/KB/Source/win32sdk/q124137.htm
+4. IBM, OS/2 Warp 4 README (Win32s 1.15 bis 1.25a):
+   https://service5.boulder.ibm.com/pspsdocs.nsf/c7a34b35e55986f9862563cc00604815/825a745e1ba71362062563a20062ba3f
+5. IBM Redbook SG24-4552 (`VW32S.SYS`):
+   http://ps-2.kev009.com/basil.holloway/ALL%20PDF/sg244552.pdf
+6. Microsoft Q109619, How To Share All Data in a DLL:
+   https://techshelps.github.io/MSDN/KB/Source/win32sdk/q109619.htm
+7. Win32s 1.30c, `PW1118.EXE`:
+   https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/Softlib/MSLFILES/PW1118.EXE
+8. Photoshop 3.x: https://winworldpc.com/product/ad-ps/30
+9. Win32s 1.30 auf Emulatoren: https://winworldpc.com/product/win32s

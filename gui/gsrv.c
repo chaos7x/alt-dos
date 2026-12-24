@@ -747,6 +747,10 @@ int fx_kind(LPCSTR path)
                 k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
             else if (fx_buf[0] == 'N' && fx_buf[1] == 'E')
                 k = 0;                          /* Win16 (NE)           */
+            else if (fx_buf[0] == 'P' && fx_buf[1] == 'E' && !fx_buf[2] &&
+                     DosRead(h, fx_buf, 64) == 64 && DosRead(h, fx_buf, 16) == 16 &&
+                     *(WORD *)(fx_buf + 12) == 2)
+                k = 0;                          /* Win32 (PE), Oberflaeche */
         }
     }
     DosClose(h);

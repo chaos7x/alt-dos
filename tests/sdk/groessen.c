@@ -33,6 +33,7 @@ G(struct fapi_drvinfo, 20);
 G(struct fapi_joy, 10);
 G(struct fapi_segdesc, 10);
 G(struct fapi_xcpt_reg, 8);
+G(struct fapi_w32mem, 8);
 G(struct fapi_xcpt_info, 24);
 G(struct fapi_procaddr, 42);
 G(struct fapi_sem, 8);

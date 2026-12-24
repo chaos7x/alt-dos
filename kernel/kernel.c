@@ -714,6 +714,12 @@ static unsigned seg_free(int t, unsigned sel)
         shr_unref(pg);                          /* gemeinsames Segment?    */
         return 0;
     }
+    if (D_W32(d) && sa_is(d)) {         /* Fenster (SEG_W32WIN)           */
+        alloc_units -= sa_wfree(sa_lp(d), ((d->limit | ((d->rsv & 15UL) << 16)) + 1) >> 4);
+        d->access = 0;
+        d->rsv = 0;
+        return 0;
+    }
     units = PAGES((unsigned long)d->limit + 1);
     if (sa_is(d) && (d->rsv & 0x8F))            /* Kachel eines grossen
                                                    Blocks: Grenze bis zum
