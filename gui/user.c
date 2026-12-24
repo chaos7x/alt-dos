@@ -37,7 +37,10 @@ static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI
 static HWND active, focus, capture;
 
 /* ---- Klassen ------------------------------------------------------- */
-#define NCLS 96                 /* Excel 5 legt allein ueber 24 an      */
+#define NCLS 96                 /* Klassen am Anfang; die Tabelle waechst
+                                   (cl_grow in user2.c). Fest 96 fuer alle
+                                   Programme reichte nicht fuer Word 6,
+                                   Excel 5 und PowerPoint 4 zusammen     */
 #define CXN  16                 /* gespeicherte Klassenbytes je Klasse  */
 struct wcls {
     BYTE used, internal;
@@ -51,7 +54,8 @@ struct wcls {
     WORD cbcls;                 /* cbClsExtra                       */
     BYTE cx[CXN];               /* Klassenbytes (Get/SetClassWord >= 0) */
 };
-static struct wcls FAR *cl;     /* NCLS Plaetze in eigenem Segment (DGROUP voll) */
+static struct wcls FAR *cl;     /* cl_n Plaetze in eigenem Segment (DGROUP voll) */
+static short cl_n = NCLS;
 
 static DWORD syscol[21] = {
     0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
@@ -1480,7 +1484,7 @@ void user_task_end(int t)
                 expose(&ww[i].wr);
             ww[i].used = 0;
         }
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
             cl[i].used = 0;
     menu_task_end(t);
@@ -3369,11 +3373,11 @@ WORD API RegisterClass(void FAR *wcp)
     /* gleicher Name nur einmal - ausser bei Programmen der Oberflaeche
        (Vertreter, gsrv.c): deren Klassen gehoeren ihrer Instanz wie die
        lokalen Klassen von Windows */
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm) &&
             cl[i].hinst > NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
             cl[i].used = 0;                     /* Besitzer ist weg       */
-    for (i = 0; i < NCLS; i++)          /* wie Windows 3.1: lokale Klassen
+    for (i = 0; i < cl_n; i++)          /* wie Windows 3.1: lokale Klassen
                                            je Modul, gleicher Name nur mit
                                            CS_GLOBALCLASS (4000h) auf beiden
                                            Seiten ein Fehler - Office-Setup:
@@ -3383,11 +3387,14 @@ WORD API RegisterClass(void FAR *wcp)
             (same_mod(cl[i].hinst, *(WORD FAR *)(p + 10)) ||
              (!cl[i].internal && (cl[i].style & *(WORD FAR *)p & 0x4000))))
             return 0;
-    for (i = 0; i < NCLS && cl[i].used; i++)
+    for (i = 0; i < cl_n && cl[i].used; i++)
         ;
-    if (i == NCLS) {
-        glogs("Klassentabelle voll: ", nm);
-        return 0;
+    if (i == cl_n) {
+        if (!(cl_n = cl_grow(SELOF(cl), i, sizeof(struct wcls)))) {
+            cl_n = i;
+            glogs("Klassentabelle voll: ", nm);
+            return 0;
+        }
     }
     cl[i].used = 1;
     cl[i].internal = 0;
@@ -3414,7 +3421,7 @@ WORD API RegisterClass(void FAR *wcp)
 void user_mod_free(WORD hinst)
 {
     short i;
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && cl[i].hinst == hinst)
             cl[i].used = 0;
 }
@@ -3423,7 +3430,7 @@ BOOL API UnregisterClass(LPCSTR nm, WORD hinst)
 {
     short i;
     (void)hinst;
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm)) {
             cl[i].used = 0;
             return 1;
@@ -3449,7 +3456,7 @@ static short find_class(LPCSTR nm, WORD hinst)
             nm = ia_str(nm);
         else {
             i = OFFOF(nm) - 0xC000;
-            return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
+            return (i >= 0 && i < cl_n && cl[i].used) ? i : -1;
         }
     }
     /* wie GetExePtr: ein unbekanntes hInstance ist ein Speicherblock der
@@ -3465,7 +3472,7 @@ static short find_class(LPCSTR nm, WORD hinst)
        nicht - vorher fiel die Suche auf sie zurueck: ISINST30 (Setup von
        Eudora Light) bekam die gleichnamige Klasse von SETUP.EXE und rief
        nach dessen Ende eine tote Fensterprozedur */
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !fstricmp(cl[i].name, nm)) {
             if (!cl[i].internal && hinst && cl[i].hinst == hinst)
                 return i;                       /* eigene Instanz zuerst */

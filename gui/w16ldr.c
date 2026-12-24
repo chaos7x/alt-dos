@@ -789,6 +789,29 @@ static BYTE np_busy;
 #ifdef CPU386
 #define NP_RES 0x4000
 static WORD np_res;
+#else
+/* 5.x: Die LDT der Oberflaeche hat feste Groesse und traegt alle Win16-
+   Programme. War sie voll (Word 6 und dann Excel 5), scheiterte das
+   Nachladen eines Codesegments, und die ganze Oberflaeche endete samt
+   ungespeicherten Dokumenten. Daher Plaetze fuer np_read (Kopf, Tabellen,
+   Relokationen, Laderstapel) zurueckhalten; je Platz 256 Byte */
+#define NP_SLOTS 6
+static WORD __far np_slot[NP_SLOTS];
+static void np_hold(void)
+{
+    WORD i;
+    for (i = 0; i < NP_SLOTS; i++)
+        if (!np_slot[i])
+            np_slot[i] = seg_new(16);
+}
+static void np_free(void)
+{
+    WORD i;
+    for (i = 0; i < NP_SLOTS; i++) {
+        seg_del(np_slot[i]);
+        np_slot[i] = 0;
+    }
+}
 #endif
 
 /* Eigene Codesegmente von GUI.EXE verwerfbar (6.6, docs/OPTIMIERUNG.md
@@ -835,6 +858,9 @@ void gx_discard(void)
 {
     WORD i, lo = (SELOF((void FAR *)np_load) >> 3) + 1;
     WORD hi = SELOF((void FAR *)win_flags) >> 3;
+#ifndef CPU386
+    np_hold();
+#endif
     if (!w16_lazy || hi <= lo || gx_open() || !(gx_buf = seg_new(8 * 32))) {
         gx_close();
         return;
@@ -987,6 +1013,8 @@ found:
             seg_del(np_res);                    /* Puffer freigeben      */
             np_res = 0;
         }
+#else
+        np_free();
 #endif
         sv = seg_new(64);
         if (!sv)
@@ -1003,6 +1031,8 @@ found:
         lh = olh; tsel = otsel; tbase = otbase; nmiss = onm; lpos = olpos;
 #ifdef CPU386
         np_res = seg_new(NP_RES);
+#else
+        np_hold();
 #endif
         if (rc)
             goto bad;

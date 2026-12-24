@@ -37,6 +37,16 @@ PowerPoint mit 6 MB; mit weniger enden sie mit einer Schutzverletzung,
 weil der Speicher fehlt. 86Box SCAT 286/25 mit 8 MB (5.6.1): Word nimmt
 Text an, Excel Zahlen. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
 fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
+Mehrere Office-Programme zugleich (vom Nutzer gemeldet auf 6.6, hier
+nachgestellt 23.12.2026): Alle Win16-Programme teilen sich die LDT der
+Oberfläche. War sie voll (Excel neben Word 6), scheiterte das Nachladen
+eines Codesegments, und die ganze Oberfläche endete samt offenen
+Dokumenten. Jetzt hält sie 6 Plätze dafür zurück (`np_hold` in
+gui/w16ldr.c): Excel wird mit Meldung abgelehnt, Word läuft weiter.
+Mit 256 Farben realisiert nur noch das aktive Programm die Palette im
+Vordergrund (main 701e5147). Dazu wächst die Klassentabelle (main 96e01e95). Geprüft in QEMU mit 16 MB (Word + Excel,
+Excel + PowerPoint: hier abgelehnt) und RUNALL,
+86Box SCAT 286/25 mit 16 MB (Word + Excel, auf 5.6.1 und 5.7).
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release

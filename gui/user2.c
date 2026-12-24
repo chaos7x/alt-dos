@@ -42,6 +42,29 @@ int w_grow(void)
         glogfn(k_wfull, ww_n);          /* Fenster ohne jeden Hinweis    */
     return 0;
 }
+/* Klassentabelle (user.c) von n auf n + CSTEP Klassen zu sz Byte; der
+   Selektor bleibt. Neue Zahl oder 0 */
+#define CSTEP  32
+#define CLSMAX 512
+short cl_grow(WORD s, short n, WORD sz)
+{
+    if (n + CSTEP > CLSMAX || !wg_seg(s, n + CSTEP, sz))
+        return 0;
+    fmemset(MKFP(s, n * sz), 0, CSTEP * sz);
+    return n + CSTEP;
+}
+
+/* Darf ein Fenster die Systempalette im Vordergrund realisieren? Wie
+   Windows nur im aktiven Programm (sonst nehmen sich zwei Programme die
+   Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:
+   Excel und PowerPoint); ohne Fenster oder ohne aktives Programm ja */
+HWND API GetActiveWindow(void);
+WORD API GetWindowTask(HWND h);
+short user_palfg(HWND h)
+{
+    WORD a = GetWindowTask(GetActiveWindow()), t = GetWindowTask(h);
+    return !a || !t || a == t;
+}
 
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f);

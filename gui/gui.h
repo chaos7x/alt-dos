@@ -208,7 +208,8 @@ void dos_int(void FAR *r);
 void krnl_init(void);
 
 /* ---- Lader (w16ldr.c) ---- */
-#define NMOD    32
+#define NMOD    64              /* Word, Excel, PowerPoint, Access und Office-
+                                   Manager zusammen: 29, 32 war zu knapp */
 #define NDEP    15              /* DLLs, die ein Modul selbst nachlaedt */
 struct w16seg { WORD sel, flags, minalloc, lazy, flen, fpos; };
                                 /* fpos/flen: Stelle (Sektoren) und Laenge in
@@ -317,6 +318,7 @@ BYTE  pal_h2w(BYTE h);                  /* ... und zurueck               */
 void  pal_setuse(WORD u);               /* SetSystemPaletteUse          */
 extern BYTE __far pal_syschg;           /* letztes Realisieren aenderte den DAC */
 void  user_palchg(HWND h);                          /* user.c */
+short user_palfg(HWND h);                           /* user2.c */
 int   g_hfree(WORD h);
 DWORD g_hsize(WORD h);
 WORD  g_hrealloc(WORD h, DWORD size);
@@ -455,6 +457,7 @@ extern WORD ltx_sel, wx_sel;     /* Fenstertexte, Fensterbytes ab 16      */
 #define LTXN 256
 #define WXN  64
 int  w_grow(void);               /* 0 = kein Platz                        */
+short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
 struct wnd FAR *wptr(HWND h);
