@@ -938,6 +938,16 @@ WM_MOUSEACTIVATE mit HTVSCROLL (7) und WM_LBUTTONDOWN (513), dazu
 WM_VSCROLL, wird aber nicht aktiv. Soll aus WfW 3.11, AT-DOS gleich,
 Gegenprobe Windows 3.11 (erweitert und `WIN /S`) gleich.
 
+Nachtrag 24.12.2026: „USER.Seq.Oben.*“ (vom Nutzer gemeldet, Excel 5:
+Auswahllisten der Symbolleiste gingen per Maus nicht wieder zu). Ein
+Popup ohne Besitzer liegt über dem aktiven Fenster, dann Klick ins
+Hauptfenster (Kind mit MA_NOACTIVATE bzw. ohne), SetActiveWindow und
+BringWindowToTop: Ein schon aktives Fenster bekommt kein neues
+WM_ACTIVATE, Klick und SetActiveWindow lassen auch die Reihenfolge, nur
+BringWindowToTop holt es nach vorn. Soll aus Windows 3.11 (erweitert),
+AT-DOS gleich. Mausbewegung, WM_NCHITTEST und WM_SETCURSOR sind hier
+ausgeblendet.
+
 ## Stand Stufe 4 (12.12.2026)
 
 `gui/demo/r_gdi.c` (`R_GDI.EXE`, in RUNALL) zeichnet jeden Fall auf zwei

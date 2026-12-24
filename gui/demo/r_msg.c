@@ -54,6 +54,7 @@ static void add(LPCSTR s)
     seq[nseq] = 0;
 }
 
+static HWND ob_t;                       /* Leiste in t_oben          */
 static void note(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     char b[40];
@@ -61,6 +62,8 @@ static void note(HWND h, UINT m, WPARAM w, LPARAM l)
     if (!rec || m == 0x000F || m == 0x0085 || m == 0x0014 || m == 0x0019 ||
         m == 0x0113 || m == 0x0118 || m == 0x0121)
         return;
+    if (ob_t && (m == 0x0084 || m == 0x0020 || m == 0x000D || m == 0x0200))
+        return;                         /* t_oben: ohne Zeiger und Titel */
     for (i = 0; mn[i].n && mn[i].m != m; i++)
         ;
     if (mn[i].n)
@@ -899,6 +902,81 @@ static void t_access(HINSTANCE hi)
     pump();
 }
 
+/* Liste ohne Besitzer ueber dem aktiven Fenster (Excel 5: Schriftart und
+   Groesse der Symbolleiste, 24.12.2026): ein Klick ins Hauptfenster darf
+   ihm kein neues WM_ACTIVATE schicken. Leiste T antwortet wie Excel
+   MA_NOACTIVATE auf WM_MOUSEACTIVATE, Feld U daneben nicht. */
+LRESULT CALLBACK __export LeistProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    note(h, m, w, l);
+    if (m == WM_MOUSEACTIVATE && h == ob_t)
+        return MA_NOACTIVATE;
+    return DefWindowProc(h, m, w, l);
+}
+/* liegt die Liste ueber dem Hauptfenster? */
+static int ob_oben(void)
+{
+    HWND h;
+    for (h = hw[6]; h; h = GetWindow(h, GW_HWNDNEXT))
+        if (h == hw[0])
+            return 1;
+    return 0;
+}
+static void ob_klick(HWND h, LPCSTR k)
+{
+    char b[40];
+    MSG m;
+    DWORD t0;
+    SetWindowPos(hw[6], 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    pump();
+    start();
+    click_at(h, 20, 10);
+    t0 = GetTickCount();
+    while (GetTickCount() - t0 < 1000UL) {
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_MOUSEMOVE)
+                continue;
+            TranslateMessage(&m);
+            DispatchMessage(&m);
+        }
+        Yield();
+    }
+    stop(k);
+    wsprintf(b, "%s.ListeOben", (LPSTR)k);
+    lg_yes(b, ob_oben());
+}
+static void t_oben(HINSTANCE hi)
+{
+    static WNDCLASS wc;
+    lg_group("USER.Seq");
+    wc.lpfnWndProc = LeistProc; wc.hInstance = hi;
+    wc.hCursor = LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = "R_Leist";
+    RegisterClass(&wc);
+    hw[0] = CreateWindow("R_Log", "Oben", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                         100, 100, 300, 200, 0, 0, hi, NULL);
+    ob_t = hw[1] = CreateWindow("R_Leist", "", WS_CHILD | WS_VISIBLE, 0, 0, 280, 30,
+                                hw[0], (HMENU)1, hi, NULL);
+    hw[2] = CreateWindow("R_Leist", "", WS_CHILD | WS_VISIBLE, 0, 40, 100, 30,
+                         hw[0], (HMENU)2, hi, NULL);
+    hw[6] = CreateWindow("R_Log", "", WS_POPUP | WS_BORDER, 250, 190, 100, 60, 0, 0, hi, NULL);
+    ShowWindow(hw[6], SW_SHOWNA);
+    SetActiveWindow(hw[0]);
+    ob_klick(hw[1], "Oben.Klick.NOACTIVATE");
+    ob_klick(hw[2], "Oben.Klick.ACTIVATE");
+    SetWindowPos(hw[6], 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    start(); SetActiveWindow(hw[0]); stop("Oben.SetActiveWindow");
+    lg_yes("Oben.SetActiveWindow.ListeOben", ob_oben());
+    SetWindowPos(hw[6], 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    start(); BringWindowToTop(hw[0]); stop("Oben.BringWindowToTop");
+    lg_yes("Oben.BringWindowToTop.ListeOben", ob_oben());
+    DestroyWindow(hw[6]);
+    DestroyWindow(hw[0]);
+    hw[0] = hw[1] = hw[2] = hw[6] = ob_t = 0;
+    pump();
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1089,6 +1167,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_newbmp();
     t_nest(hi);
     t_access(hi);
+    t_oben(hi);
     lg_close();
     return 0;
 }

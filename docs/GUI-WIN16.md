@@ -852,6 +852,16 @@ FX-Programmen):
   bei Symbolen schon länger; Eigenes liegt hinter den Masken. R_USER
   „USER.Cursor.CurInfo.*“, Soll aus Windows 3.11; QEMU (Kurzhilfe, Word
   und PowerPoint über die Leiste) und 86Box P3B-F.
+- **Auswahllisten und Menüs per Maus schließen** (24.12.2026, vom Nutzer
+  gemeldet, Excel 5): der zweite Klick auf den Pfeil von Schriftart,
+  Größe, Zoom oder Namenfeld ließ die Liste offen. Sie liegt ohne Besitzer
+  über dem Hauptfenster; `activate()` schickte dem schon aktiven Fenster
+  deshalb noch einmal WM_ACTIVATE, Excel schloss die Liste und klappte sie
+  mit demselben Klick wieder auf. Jetzt wie Windows 3.1 (R_MSG
+  „USER.Seq.Oben.*“). Dazu `menu_track`: war die Maus schon im
+  Klappmenü, schließt ein Klick auf den Titel sofort (vorher erst der
+  zweite); öffnete bloßes Darüberfahren das Menü, lässt der erste Klick
+  es offen. Gegen Excel unter Windows 3.11 verglichen.
 - **Menü des Office-Managers** (24.12.2026, vom Nutzer gemeldet): ein
   Klick auf das Office-Symbol der Leiste zeigte kein Menü. MSOFFICE.EXE
   ruft TrackPopupMenu schon bei WM_LBUTTONDOWN, `menu_popup` hielt die
