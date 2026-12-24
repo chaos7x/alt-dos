@@ -686,10 +686,11 @@ wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGC
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
+# cursor hinter acq: das Segment von menu bis commdlg ist fast voll
 wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o,$B/gui_exports.o \
-      file $B/gui_gdi.o,$B/gui_acq.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_pdi.o,$B/gui_regcli.o \
+      file $B/gui_gdi.o,$B/gui_acq.o,$B/gui_cursor.o,$B/gui_user.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_pdi.o,$B/gui_regcli.o \
       file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o,$B/gui_avi.o,$B/gui_msvideo.o,$B/gui_netbios.o,$B/gui_desk.o
 # Druckmodule (Druck-DDI, include/pdi.h, docs/DDI.md): NE-DLLs ohne
 # Datensegment fuer DosLoadModule, 286-Code (-2, wie auf 5.x), Texte im
@@ -861,6 +862,9 @@ for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cl
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
+# R_USER hat zwei Symbole als Ressource (USER.Icon)
+wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
+wrc -q -bt=windows $B/r_user.res $B/r_user.exe
 python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img

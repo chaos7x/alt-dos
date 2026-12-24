@@ -103,8 +103,8 @@ Begründung in `tests/win16/abweich.txt`.
 | Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
 |---|---|---:|---:|---:|
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
-| R_USER | Fenster, Klassen, Tastatur, Menüs | 288 | 5 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 172 | 24 | 0 |
+| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 316 | 8 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 228 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 176 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 2.847 | 8 | 20 |
@@ -113,8 +113,8 @@ Begründung in `tests/win16/abweich.txt`.
 | R_PRN | Drucker-DCs | 127 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
-| R_DISP | OLE-Automatisierung | 1.448 | 6 | 0 |
-| **Summe** | | **6.479** | **59** | **20** |
+| R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
+| **Summe** | | **6.672** | **91** | **20** |
 
 Die 20 ungeklärten sind alle Bildpunkte von Ellipsen mit breitem Stift
 (Ringe, `GDI.EllRing.*`, und zwei Punkte in `Stift.Null.Inside`,
@@ -789,6 +789,15 @@ Dialogklasse (Stil 2808h, 30 Fensterbytes), GetClassName liefert
 „#32770“. AT-DOS bildet 8000h (Aufklappmenü) und 8002h ab; Desktop,
 Umschalter und Symboltitel (8001h/8003h/8004h) haben hier keine
 Fensterklasse (frei). R_USER 203 gleich, 5 frei, 0 ungeklärt.
+
+### Symbole: dasselbe Handle, viele zugleich (R_USER „USER.Icon“)
+
+Auf den Fund des Nutzers mit PowerPoint 4 (24.12.2026, weiße
+Standardfenster statt der Symbole, `docs/GUI-WIN16.md`). Gemessen unter
+Windows 3.11: LoadIcon liefert für dieselbe Ressource dasselbe Handle,
+DestroyIcon darauf gibt FALSE und das Symbol bleibt benutzbar; 120 Symbole
+aus CreateIcon zugleich gehen. AT-DOS gleich. R_USER bringt dafür zwei
+Symbole als Ressource mit (`gui/demo/r_user.rc`).
 
 ### Fokus während WM_KILLFOCUS, Platzhalter der Dateisuche (WinVN)
 

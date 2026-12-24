@@ -1,5 +1,6 @@
 # R_USER, Windows 3.10, DOS 6.22, WinFlags 0C29
 # Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 11.12.2026
+# Soll USER.Icon.*: Windows 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU, 24.12.2026
 USER.Rect.IntersectRect 1
 USER.Rect.IntersectRect.r 30,20,50,40
 USER.Rect.IntersectRect.leer 0
@@ -29,6 +30,17 @@ USER.Cursor.CurInfo.pfeil.breite 32
 USER.Cursor.CurInfo.pfeil.hoehe 32
 USER.Cursor.CurInfo.pfeil.zeile 4
 USER.Cursor.CurInfo.pfeil.ebenen 101
+USER.Icon.LoadIcon.da ja
+USER.Icon.LoadIcon.gleich ja
+USER.Icon.LoadIcon.andere nein
+USER.Icon.LoadIcon.System.gleich ja
+USER.Icon.DestroyIcon.rueck nein
+USER.Icon.DestroyIcon.neu ja
+USER.Icon.DestroyIcon.neu.zeichnen ja
+USER.Icon.Viele.CreateIcon 120
+USER.Icon.Viele.DrawIcon 120
+USER.Icon.Viele.LoadIcon.eigen ja
+USER.Icon.Viele.DestroyIcon 120
 USER.Str.AnsiUpper "ABC\C4\D6\DC\DF"
 USER.Str.AnsiLower "abc\E4\F6\FC\DF"
 USER.Str.AnsiUpper.char C4

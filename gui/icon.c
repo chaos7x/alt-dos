@@ -27,35 +27,60 @@ BOOL API DeleteDC(HDC h);
 WORD API CreateIcon(WORD hinst, short w, short h, BYTE planes, BYTE bpp,
                     const void FAR *andb, const void FAR *xorb);
 
-#define NICON   64
+/* Tabelle der Symbole: waechst von NICON auf hoechstens NICON_MAX. LoadIcon
+   gibt wie Windows 3.1 fuer dieselbe Ressource immer dasselbe Handle
+   (res = Ressource, Modul + 1 im Hochwort); frei wird es mit dem Modul
+   (icon_mod_free), nicht mit DestroyIcon. Vorher legte jeder Aufruf ein
+   neues Symbol an, und 64 Plaetze reichten neben einem vollen Programm-
+   Manager (je Eintrag einer) nicht: dann stand ueberall nur noch
+   das Standardfenster (PowerPoint "Neue Praesentation", vom Nutzer
+   gemeldet 24.12.2026) */
+#define NICON     64
+#define NICON_MAX 256
 /* Handle = Selektor eines Segments im Format CURSORICONINFO wie unter
    Windows 3.x (Kopf 12 Byte, AND-Maske, Farbteil 4 Bit gepackt) - PROGMAN
    liest es ueber LockResource/DumpIcon und schreibt es in die .GRP */
-static struct icn { BYTE used; HBITMAP xb, ab; WORD w, h, sel; } ic[NICON];
+static struct icn { BYTE used; HBITMAP xb, ab; WORD w, h, sel; DWORD res; } FAR * __far ic;
+static WORD ic_n;                       /* Plaetze in ic[]               */
 static BYTE imap[256];
 void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp);
 int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm);
 DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits);
 
-static struct icn *iptr(WORD h)
+static struct icn FAR *iptr(WORD h)
 {
     WORD i;
     if (!h)
         return 0;
-    for (i = 0; i < NICON; i++)
+    for (i = 0; i < ic_n; i++)
         if (ic[i].used && ic[i].sel == h)
             return &ic[i];
     return 0;
 }
+int icon_is(WORD h) { return iptr(h) != 0; }
 #define IC_LA(w)  ((((w) + 15) >> 4) << 1)        /* Zeile AND-Maske */
 #define IC_LX(w)  ((((w) * 4 + 15) >> 4) << 1)    /* Zeile Farbteil  */
+static int ic_grow(void)                /* 1 = Platz ab ic_n (alt)       */
+{
+    WORD n = ic_n ? ic_n * 2 : NICON, s;
+    if (n > NICON_MAX || !(s = seg_new(n * sizeof(struct icn))))
+        return 0;
+    fmemset(MKFP(s, 0), 0, n * sizeof(struct icn));
+    if (ic_n) {
+        fmemcpy(MKFP(s, 0), (void FAR *)ic, ic_n * sizeof(struct icn));
+        seg_del(SELOF(ic));
+    }
+    ic = MKFP(s, 0);
+    ic_n = n;
+    return 1;
+}
 static WORD icon_new(HBITMAP xb, HBITMAP ab, WORD w, WORD h)
 {
     WORD i, la = IC_LA(w), lx = IC_LX(w);
     WORD FAR *hd;
-    for (i = 0; i < NICON && ic[i].used; i++)
+    for (i = 0; i < ic_n && ic[i].used; i++)
         ;
-    if (i == NICON || !xb || !ab ||
+    if ((i == ic_n && !ic_grow()) || !xb || !ab ||
         !(ic[i].sel = seg_new(12 + (la + lx) * h))) {
         if (xb) DeleteObject(xb);
         if (ab) DeleteObject(ab);
@@ -66,7 +91,7 @@ static WORD icon_new(HBITMAP xb, HBITMAP ab, WORD w, WORD h)
     hd[5] = 0x0401;                             /* 1 Ebene, 4 Bit        */
     GetBitmapBits(ab, (DWORD)la * h, MKFP(ic[i].sel, 12));
     gdi_bm4(xb, MKFP(ic[i].sel, 12 + la * h), lx);
-    ic[i].used = 1; ic[i].xb = xb; ic[i].ab = ab; ic[i].w = w; ic[i].h = h;
+    ic[i].used = 1; ic[i].res = 0; ic[i].xb = xb; ic[i].ab = ab; ic[i].w = w; ic[i].h = h;
     return ic[i].sel;
 }
 
@@ -206,7 +231,7 @@ static WORD icon_sys_id(WORD id)
 WORD API LoadIcon(WORD hinst, LPCSTR name)
 {
     int m = mod_of_inst(hinst);
-    DWORD r;
+    DWORD r, g;
     WORD sel, id, h;
     if (hinst > 0 && hinst <= NMOD)
         m = hinst - 1;
@@ -214,7 +239,10 @@ WORD API LoadIcon(WORD hinst, LPCSTR name)
         return icon_sys_id(OFFOF(name));
     if (m < 0 || !hinst)
         return icon_sys();
-    r = w16_res_find(m, MKFP(0, 14), name);     /* RT_GROUP_ICON         */
+    g = r = w16_res_find(m, MKFP(0, 14), name); /* RT_GROUP_ICON         */
+    for (h = 0; r && h < ic_n; h++)             /* schon geladen         */
+        if (ic[h].used && ic[h].res == r)
+            return ic[h].sel;
     if (!r || !(sel = w16_res_load(m, r)))
         return icon_sys();
     id = grp_best(MKFP(sel, 0), 14, 12);
@@ -224,7 +252,26 @@ WORD API LoadIcon(WORD hinst, LPCSTR name)
         return icon_sys();
     h = icon_dib(MKFP(sel, 0));
     seg_del(sel);
-    return h ? h : icon_sys();
+    if (!h)
+        return icon_sys();
+    iptr(h)->res = g;
+    return h;
+}
+
+static void ic_free(struct icn FAR *c)
+{
+    DeleteObject(c->xb);
+    DeleteObject(c->ab);
+    seg_del(c->sel);
+    c->used = 0;
+}
+/* Modul m wird entladen (w16_free): seine Symbole fallen weg */
+void icon_mod_free(int m)
+{
+    WORD i;
+    for (i = 0; i < ic_n; i++)
+        if (ic[i].used && HIWORD(ic[i].res) == (WORD)(m + 1))
+            ic_free(&ic[i]);
 }
 
 WORD API CreateIcon(WORD hinst, short w, short h, BYTE planes, BYTE bpp,
@@ -237,17 +284,16 @@ WORD API CreateIcon(WORD hinst, short w, short h, BYTE planes, BYTE bpp,
 
 BOOL API DestroyIcon(WORD h)
 {
-    struct icn *c = iptr(h);
+    struct icn FAR *c = iptr(h);
     WORD k;
     if (!c)
         return 0;
     for (k = 0; k < 5; k++)                     /* eingebaute bleiben    */
         if (h == sic[k])
             return 0;
-    DeleteObject(c->xb);
-    DeleteObject(c->ab);
-    seg_del(c->sel);
-    c->used = 0;
+    if (c->res)                                 /* aus LoadIcon: gehoert */
+        return 0;                               /* dem Modul (R_USER)    */
+    ic_free(c);
     return 1;
 }
 
@@ -281,7 +327,7 @@ DWORD API DumpIcon(const WORD FAR *hd, WORD FAR *len, LPVOID FAR *xorb, LPVOID F
 BOOL API DrawIcon(HDC hdc, short x, short y, WORD h)
 {
     static HDC mdc;
-    struct icn *c = iptr(h);
+    struct icn FAR *c = iptr(h);
     HGDIOBJ o;
     DWORD tc, bc;
     if (!c)
