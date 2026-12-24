@@ -25,9 +25,13 @@
  *           8 x 8 einfarbig, A4F0h/A4F4h Hinter-/Vordergrundfarbe,
  *     A500h Auftrag, A504h Breite - 1 << 16 | Hoehe, A508h Quelle x << 16
  *           | y, A50Ch Ziel (mit AUTOEXEC: startet den Auftrag)
+ *     A4DCh/A4E0h Beschnitt links << 16 | rechts, oben << 16 | unten,
+ *     A4F8h/A4FCh Farben fuer Bits 0/1; Bilddaten von der CPU (DDI_LIST:
+ *           Text, Bitmaps) an 0000h-7FFFh, jede Zeile ganze Doppelworte
  * Die Einheit kennt nur 8, 16 und 24 Bit je Punkt. 32 Bit laufen als
  * doppelt so viele 16-Bit-Punkte; gefuellt wird dann mit einem Muster aus
- * senkrechten Streifen (gerade Spalte = unteres, ungerade = oberes Wort).
+ * senkrechten Streifen (gerade Spalte = unteres, ungerade = oberes Wort),
+ * Text in zwei Durchgaengen, je Spaltenart einer.
  * Passt der Zeilenabstand (1024 x 32 Bit = 4096 Byte) oder die Breite
  * nicht in die Register, bekommt jede Zeile einen eigenen Auftrag mit
  * neuer Basis.
@@ -71,6 +75,10 @@ void ifset(unsigned f);
 #define MONO1       (0xA4ECU - MM_OFF)
 #define PAT_BG      (0xA4F0U - MM_OFF)
 #define PAT_FG      (0xA4F4U - MM_OFF)
+#define CLIP_LR     (0xA4DCU - MM_OFF)
+#define CLIP_TB     (0xA4E0U - MM_OFF)
+#define SRC_BG      (0xA4F8U - MM_OFF)
+#define SRC_FG      (0xA4FCU - MM_OFF)
 #define CMD_SET     (0xA500U - MM_OFF)
 #define RWH         (0xA504U - MM_OFF)
 #define RSRC        (0xA508U - MM_OFF)
@@ -78,11 +86,17 @@ void ifset(unsigned f);
 
 /* CMD_SET */
 #define C_AUTO      0x00000001UL        /* Start mit RDEST                */
+#define C_CLIP      0x00000002UL
 #define C_16        0x00000004UL
 #define C_DRAW      0x00000020UL
+#define C_MONO      0x00000040UL        /* Quelle: 1 Bit je Punkt         */
+#define C_CPU       0x00000080UL        /* Quelle: Daten von der CPU      */
+#define C_TRANS     0x00000200UL        /* Bits 0 bleiben stehen          */
+#define C_DW        0x00000800UL        /* Zeilen zu ganzen Doppelworten  */
 #define C_MONOPAT   0x00000100UL
 #define C_COPY      (0xCCUL << 17)      /* ROP: Quelle                    */
 #define C_PAT       (0xF0UL << 17)      /* ROP: Muster                    */
+#define C_XOR       (0x5AUL << 17)      /* ROP: Muster ^ Ziel             */
 #define C_XP        0x02000000UL        /* nach rechts                    */
 #define C_YP        0x04000000UL        /* nach unten                     */
 #define C_RECT      0x10000000UL        /* Rechteck fuellen, sonst BitBLT */
@@ -93,6 +107,7 @@ void ifset(unsigned f);
                                            der Basis)                     */
 
 static unsigned mm;                     /* Selektor der Register          */
+static unsigned im;                     /* ... der Bilddaten              */
 static unsigned dev, rev;
 static unsigned g_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)              */
 static unsigned long fb_ph;             /* Bildspeicher                   */
@@ -269,38 +284,175 @@ static void run(unsigned long s, unsigned long d, unsigned n, int back)
     }
 }
 
-static unsigned fill(void)
+/* Rechteck fuellen (rop C_PAT) oder umkehren (C_XOR) */
+static void rect(unsigned x, unsigned y, unsigned w, unsigned h,
+                 unsigned long c, unsigned long rop)
 {
-    struct ddi_fill *f = (struct ddi_fill *)iob;
-    unsigned long c = f->c, a;
-    unsigned x, w, i;
-    if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-        f->w > scr_w - f->x || f->h > scr_h - f->y)
-        return DRV_ERR_CMD;
+    unsigned long a;
 #ifdef S3V_TEST
     c = ~c;                             /* Pruefbau: Flaechen der Einheit sichtbar */
 #endif
     if (!ush)                           /* 8 Bit: Byte doppelt            */
         c = (c & 0xFF) | ((c & 0xFF) << 8);
-    x = f->x << xsh;
-    w = f->w << xsh;
-    state(C_PAT | C_XP | C_YP | C_MONOPAT | (xsh ? 0UL : C_RECT));
+    x <<= xsh;
+    w <<= xsh;
+    state(rop | C_XP | C_YP | C_MONOPAT | (xsh ? 0UL : C_RECT));
     room();
     W(MONO0, xsh ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);    /* Bit 7 = Spalte 0  */
     W(MONO1, xsh ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);
     W(PAT_FG, c & 0xFFFFUL);
     W(PAT_BG, xsh ? c >> 16 : c & 0xFFFFUL);
     if (lines) {
-        a = mul16(f->y, pitch) + ((unsigned long)x << ush);
-        for (i = 0; i < f->h; i++, a += pitch)
+        a = mul16(y, pitch) + ((unsigned long)x << ush);
+        for (; h; h--, a += pitch)
             run(a, a, w, 0);
     } else {
         room();
-        W(RWH, XY(w - 1, f->h));
-        W(RSRC, XY(x, f->y));
-        W(RDEST, XY(x, f->y));
+        W(RWH, XY(w - 1, h));
+        W(RSRC, XY(x, y));
+        W(RDEST, XY(x, y));
     }
+}
+
+static unsigned fill(void)
+{
+    struct ddi_fill *f = (struct ddi_fill *)iob;
+    if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
+        f->w > scr_w - f->x || f->h > scr_h - f->y)
+        return DRV_ERR_CMD;
+    rect(f->x, f->y, f->w, f->h, f->c, C_PAT);
     return done();
+}
+
+/* ---- DDI_LIST ----------------------------------------------------------- */
+void dout(const void __far *s, void __far *d, unsigned n);
+#pragma aux dout = "push ds" "mov ds,dx" 0xF3 0x66 0xA5 "pop ds" \
+    __parm [__dx __si] [__es __di] [__cx] __modify __exact [__si __di __cx];
+
+static const unsigned char x2[16] = {   /* jedes Bit doppelt              */
+    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
+    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
+};
+static unsigned char rb[264];
+static unsigned dw;                     /* Doppelworte je Zeile           */
+static unsigned dw2;                    /* ... mit verdoppelten Bits      */
+/* eine Zeile an die Karte; m: 0 = wie sie ist, sonst Bits verdoppeln und
+   mit m auswaehlen (32 Bit je Punkt) */
+static void put(const unsigned char __far *s, unsigned char m)
+{
+    unsigned i;
+    if (!m) {
+        dout(s, MK_FP(im, 0), dw);
+        return;
+    }
+    for (i = 0; i < dw << 2; i++) {
+        rb[i * 2] = x2[s[i] >> 4] & m;
+        rb[i * 2 + 1] = x2[s[i] & 15] & m;
+    }
+    dout((const void __far *)rb, MK_FP(im, 0), dw2);
+}
+/* h Zeilen zu dw Doppelworten ab x, y (w Punkte), Beschnitt l..r-1 (alles
+   in Punkten der Einheit); der Auftrag steht schon in CMD_SET */
+static void img(unsigned x, unsigned y, unsigned w, unsigned h,
+                unsigned l, unsigned r, const unsigned char __far *s, unsigned char m)
+{
+    unsigned long b;
+    unsigned o;
+    if (!lines) {
+        room();
+        W(CLIP_LR, XY(l, r - 1));
+        W(CLIP_TB, XY(0, 2047));
+        W(RWH, XY(w - 1, h));
+        W(RSRC, 0);
+        W(RDEST, XY(x, y));
+        for (; h; h--, s += dw << 2)
+            put(s, m);
+        slots = 0;
+        return;
+    }
+    room();
+    W(CLIP_TB, XY(0, 2047));
+    W(RSRC, 0);
+    b = mul16(y, pitch) + ((unsigned long)x << ush);
+    o = ((unsigned)b & 7) >> ush;
+    for (; h; h--, s += dw << 2, b += pitch) {
+        room();
+        W(DEST_BASE, b & ~7UL);
+        W(CLIP_LR, XY(o + l - x, o + r - x - 1));
+        W(RWH, XY(w - 1, 1));
+        W(RDEST, XY(o, 0));
+        put(s, m);
+        slots = 0;
+    }
+}
+
+static void list(struct drv_ioc __far *q)
+{
+    const unsigned char __far *u = MK_FP(q->sel, q->off);
+    unsigned n = q->len, o = 0;
+    unsigned long l;
+    q->status = DRV_ERR_CMD;
+    while (o < n && ready) {
+        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
+            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
+            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
+                f->w > scr_w - f->x || f->h > scr_h - f->y)
+                return;
+            rect(f->x, f->y, f->w, f->h, f->c, f->fl ? C_XOR : C_PAT);
+            o += sizeof(struct ddi_lfill);
+        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
+            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
+            const unsigned char __far *s;
+            unsigned long c = m->fg;
+            unsigned h;
+            unsigned char ps, tr = m->fl & 1;
+            o += sizeof(struct ddi_lmono);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y ||
+                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
+                m->cx1 > m->x + m->w || m->cy1 > m->y + m->h)
+                return;
+            dw = (m->w + 31) >> 5;
+            dw2 = (m->w + 15) >> 4;
+            l = mul16(dw << 2, m->h);
+            if (l > n - o)
+                return;
+            s = u + o + ((m->cy0 - m->y) * dw << 2);
+            h = m->cy1 - m->cy0;
+            if (xsh && !tr) {
+                rect(m->cx0, m->cy0, m->cx1 - m->cx0, h, m->bg, C_PAT);
+                tr = 1;
+            }
+            /* 32 Bit: haben beide Worte dieselbe Farbe, reicht ein Gang */
+            for (ps = xsh && (unsigned)c != (unsigned)(c >> 16) ? 2 : 1; ps; ps--) {
+                state(C_COPY | C_XP | C_YP | C_CPU | C_MONO | C_DW | C_CLIP |
+                      (tr ? C_TRANS : 0UL));
+                room();
+                W(SRC_FG, ps == 2 ? c >> 16 : c);
+                W(SRC_BG, m->bg);
+                img(m->x << xsh, m->cy0, m->w << xsh, h, m->cx0 << xsh, m->cx1 << xsh, s,
+                    !xsh ? 0 : ps == 2 ? 0x55 : (unsigned)c != (unsigned)(c >> 16) ? 0xAA : 0xFF);
+            }
+            o += (unsigned)l;
+        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
+            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
+            o += sizeof(struct ddi_lcolor);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y)
+                return;
+            dw = ((m->w << (ush + xsh)) + 3) >> 2;
+            l = mul16(dw << 2, m->h);
+            if (l > n - o)
+                return;
+            state(C_COPY | C_XP | C_YP | C_CPU | C_DW | C_CLIP);
+            img(m->x << xsh, m->y, m->w << xsh, m->h, m->x << xsh, (m->x + m->w) << xsh,
+                u + o, 0);
+            o += (unsigned)l;
+        } else
+            return;
+    }
+    if (o >= n)
+        q->status = done();
 }
 
 static unsigned copy(void)
@@ -531,6 +683,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_SYNC |
+                     (im && (!ready || scr_w << xsh <= 2048) ? DDIC_LIST : 0) |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x5333, "S3VIRGE.SYS");
         return;
@@ -575,7 +728,8 @@ static void ioctl(struct drv_ioc __far *q)
     case DDI_FILL:
     case DDI_COPY:
     case DDI_ROWS:
-        if (q->fn != DDI_ROWS && n < (q->fn == DDI_FILL ? sizeof(struct ddi_fill) : sizeof(struct ddi_copy))) {
+    case DDI_LIST:
+        if (q->fn < DDI_ROWS && n < (q->fn == DDI_FILL ? sizeof(struct ddi_fill) : sizeof(struct ddi_copy))) {
             q->status = DRV_ERR_CMD;
             return;
         }
@@ -585,6 +739,8 @@ static void ioctl(struct drv_ioc __far *q)
         }
         if (q->fn == DDI_ROWS)
             rows(q);
+        else if (q->fn == DDI_LIST)
+            list(q);
         else
             q->status = q->fn == DDI_FILL ? fill() : copy();
         return;
@@ -635,6 +791,7 @@ static void init(void)
         dputs("  S3VIRGE.SYS: kein Platz zum Einblenden der Register\n");
         return;
     }
+    im = devhlp(DH_PHYSMAP, (unsigned)(ph >> 16), 0x1000, 0);   /* Bilddaten */
     p = scat(line, "  S3 ");
     p = scat(p, names[i]);
     p = scat(p, " (PCI ");

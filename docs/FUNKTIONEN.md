@@ -912,7 +912,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   `DEVICE=S3VIRGE.SYS` gibt der GUI die 2D-Einheit der Karte (Rechtecke
   füllen, Bereiche kopieren, Filmzeilen verdoppeln) und den Mauszeiger in
   Hardware, in 256 Farben, High und True Color; die Karte arbeitet neben
-  der CPU (`DDI_SYNC`). SETUP erkennt sie über die PCI-Kennung.
+  der CPU (`DDI_SYNC`) und zeichnet auch Text und Bitmaps. SETUP erkennt sie über die PCI-Kennung.
   Einzelheiten in `docs/TREIBER.md`
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der

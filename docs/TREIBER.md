@@ -1550,6 +1550,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     3,6 statt 1,4 ms langsamer als ohne Treiber. Freie Plätze der
     Warteschlange werden mitgezählt, der Zustand (langsames Lesen über
     den Bus) wird nur gelesen, wenn keiner mehr bekannt frei ist.
+  - `DDI_LIST` (24.12.2026): Flächen, XOR, Text und Bitmaps am Stück,
+    Bildpunkte über das Datenfenster am Anfang des MMIO; Beschnitt macht
+    die Karte. In True Color laufen Texte mit verdoppelten Bits, bei
+    verschiedenen Worthälften in zwei Durchgängen; je Zeile nimmt die
+    Karte genau so viele Doppelworte, wie die Breite braucht. Passt die
+    Bildbreite nicht in das Beschnittregister (über 2048 Einheiten),
+    meldet der Treiber die Fähigkeit nicht. 86Box: ViRGE/DX und
+    Trio3D/2X, 8/16/32 Bit in 640×480 und 1024×768×32 ohne einen
+    abweichenden Punkt, Word/Excel/Access, DOS-Box, Win16-Testreihe.
   - Senkrecht überlappende Kopien (Rollen) laufen ab 4 Zeilen Versatz in
     Streifen von der Höhe des Versatzes: so überlappt keine einzelne
     Kopie, und 86Box kopiert zeilenweise statt Punkt für Punkt.
