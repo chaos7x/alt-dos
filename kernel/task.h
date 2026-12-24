@@ -32,6 +32,14 @@ void __far kf_ldt_small(int t);     /* ... wieder klein (Taskende)         */
 #define CODE_GONE_LO 0x00A6
 #define CODE_GONE(d) (((d)->access & 0x98) == 0x18 && (d)->base_lo == CODE_GONE_LO)
 int  __far abs_drop(unsigned n);    /* leeren Win16-Code freigeben         */
+unsigned __far disc_one(int t, unsigned i);     /* geladener Win16-Code, */
+int __far disc_drop(unsigned n);                /* ebenda                */
+extern unsigned short ne_xcpt[NTASK][4];
+extern unsigned char ne_innp[NTASK];    /* #NP-Handler laedt gerade Code  */
+unsigned __far kf_mem_get_cur(unsigned n, int res);
+unsigned __far kf_mem_avail_kb(void);
+#define KSTACK 768                      /* Worte je Task; IFS-Module schachteln tief */
+extern unsigned short kstack[NTASK][KSTACK];
 #define LDT_FIRST_FREE 2
 #define USEL(idx)   (((idx) << 3) | 4 | 3)  /* TI=1 (LDT), RPL 3          */
 #define UCODE       USEL(0)

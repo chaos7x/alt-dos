@@ -687,7 +687,7 @@ dafür einen Block „aus 6.6“ – bei weiteren GUI-Übernahmen dort ergänzen
 Noch offen: Kernel-Gegenstücke, die die GUI nur nutzt, wenn es sie gibt –
 VioDirect (1, erledigt 17.12.2026), VESA-Aufrufe (66), DosDevIOCtl (51, erledigt 17.12.2026), Grafiktreiber mit
 2D-Einheit/Zeiger (56)/(57)/(67; W32.SYS und CIRRUS.SYS erledigt 17.12.2026), MSINFO-CMOS (74, erledigt 17.12.2026), `SEG_DISCARD` (84,
-ohne Paging nicht sinnvoll), `ne_modname` Kennung 0 (84, erledigt
+erledigt 24.12.2026 für Win16-Code), `ne_modname` Kennung 0 (84, erledigt
 17.12.2026; `user_ok` mit P-Bit bewusst nicht – auf 5.x hat ein
 ausgelagertes Datensegment P=0 und wird beim Zugriff nachgeladen); außerdem (78)
 (erledigt 17.12.2026),

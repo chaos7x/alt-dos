@@ -84,8 +84,7 @@ struct task           task[NTASK];   /* auch ipc7.c, shrseg.c (task.h) */
 #define CRCAB(t)    (*(unsigned short *)&task[t].child_rc)
 static struct tss286  tss_k;
 static struct tss286  tss[NTASK];
-#define KSTACK 768                                 /* Worte; IFS-Module schachteln tief */
-static unsigned short kstack[NTASK][KSTACK];      /* Ring-0-Stack je Task  */
+unsigned short kstack[NTASK][KSTACK];      /* Ring-0-Stack je Task  */
 unsigned              alloc_units;                /* per DosAllocSeg       */
 unsigned              image_units;                /* Programmabbilder      */
 int                   current = -1;   /* auch fat.c (Unicode-Gedaechtnis) */
@@ -597,9 +596,8 @@ static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
     seg_cur = 0;
     if (idx == LDT_NONE)
         return FAPI_ERROR;                      /* LDT voll             */
-    seg_cur = 1;                                /* eigene Segmente duerfen */
-    u = mem_get(units);                         /* umziehen (MEMMAN=MOVE) */
-    seg_cur = 0;
+    u = kf_mem_get_cur(units, ne_innp[t]);      /* eigene Segmente duerfen
+                                                   umziehen (MEMMAN=MOVE) */
     if (u == 0)
         return FAPI_ERROR;                      /* kein Speicher        */
 
@@ -1271,13 +1269,62 @@ static int seg_compact(unsigned n)
     return q == p + n;                  /* nur Erfolg, wenn es frei ist  */
 }
 
+/* Letzter Ausweg, wenn auch seg_out nichts mehr schafft (Datei voll, der
+   freie Speicher zerstueckelt): Datensegmente der Reihe nach nach unten
+   schieben, ohne Platz zum Zwischenlagern, bis n Einheiten am Stueck frei
+   sind. Langsam (je Schritt einmal durch alle LDTs) -> 1 = geschafft */
+static int seg_slide(unsigned n)
+{
+    unsigned top = mem_top(), u, q, i, j, k = 0;
+    struct desc __far *d;
+    int t, hit;
+
+    if (mem_noswap)
+        return 0;
+    for (u = 1; u < top; ) {
+        if (mem_used(u)) {
+            u++;
+            continue;
+        }
+        for (q = u; q < top && !mem_used(q); q++)
+            if (q - u >= n - 1)
+                return 1;
+        if (q >= top)
+            return 0;
+        hit = 0;                        /* u..q-1 frei, wem gehoert q?   */
+        for (t = 0; t < NTASK && !hit; t++)
+            for (i = 1; i < LDTN(t); i++) {
+                d = LDT(t, i);
+                if (seg_start(d) != q || !seg_movable(t, i))
+                    continue;
+                k = seg_units(t, i);
+                scratch_map((unsigned long)q << 8, k * MEM_UNIT - 1);
+                scratch2_map((unsigned long)u << 8, k * MEM_UNIT - 1);
+                far_copy(SCRATCH2, 0, SCRATCH, 0, k == 256 ? 0x8000 : k * MEM_UNIT);
+                if (k == 256)
+                    far_copy(SCRATCH2, 0x8000, SCRATCH, 0x8000, 0x8000);
+                for (j = u; j < u + k; j++)
+                    mem_take(j);
+                mem_free(u + k > q ? u + k : q, u + k > q ? q - u : k);
+                d->base_lo = (unsigned short)((unsigned long)u << 8);
+                d->base_hi = (unsigned char)(u >> 8);
+                if (i == 1)
+                    task[t].img_unit = u;
+                hit = 1;
+                break;
+            }
+        u = hit ? u + k : q;            /* fest: dahinter weiter         */
+    }
+    return 0;
+}
+
 /* ---- Datensegmente auslagern (5.4, wie OS/2 1.x MEMMAN=SWAP) ----------
    Nur mit SWAPPATH= in der CONFIG.SYS: Datei SWAPPER.DAT (versteckt,
    System) fester Groesse, beim Start angelegt und vom Kernel offen
    gehalten; ihre Lage auf der Platte (ifs_bmap) steht in einem Kernel-
    segment, gelesen und geschrieben wird direkt ueber den Treiber in einen
    eigenen 4-KB-Puffer, am Platten-Cache vorbei. Plaetze zu 4 KB, ein
-   Segment belegt k Plaetze am Stueck. Ausgelagert: Deskriptor P = 0, Typ
+   Segment belegt k Plaetze, verkettet in SWN. Ausgelagert: Deskriptor P = 0, Typ
    und Grenze bleiben, base_lo = erster Platz, base_hi = SW_MARK. Laedt
    jemand den Selektor (Programm, oder der Kernel beim Ruecksprung bzw.
    beim Zugriff auf Puffer), kommt #NP (11) bzw. #SS (12) mit dem
@@ -1286,20 +1333,23 @@ static int seg_compact(unsigned n)
    Kernel arbeitender FX-Task hat und seit der letzten Runde nicht benutzt
    wurde (Accessed-Bit, Uhr). */
 #define SW_MARK 0xA5
-static unsigned sw_sel, sw_buf, sw_n, sw_slots, sw_bm, sw_used;
+static unsigned sw_sel, sw_buf, sw_n, sw_slots, sw_bm, sw_used, sw_lo;
 static int sw_dev = -1, sw_ct;
 static unsigned sw_ci = 1;
 static unsigned long sw_bphys;
-/* Reserve: die letzten SW_RES Plaetze (128 KB) am Stueck nimmt nur, wer
-   zurueckholt (seg_np) oder Code nachlaedt (sw_inres) - sonst waeren RAM
-   und Datei ganz voll, und ein ausgelagertes Segment kaeme nie mehr
-   zurueck (der Besitzer wurde mitten im Lauf abgebrochen). Am Stueck,
-   weil ein Segment seine Plaetze zusammenhaengend braucht; jedes
-   Zurueckholen gibt vorn wieder so viel frei. */
-#define SW_RES 32
+/* Reserve: SW_RES Plaetze (256 KB) nimmt nur, wer zurueckholt (seg_np)
+   oder Code nachlaedt (sw_inres). Bis 24.12.2026 lagen sie fest am Ende der
+   Datei: jedes Zurueckholen gab vorn Plaetze frei, die der naechste neue
+   Speicher nahm, und nach einer Weile war die Reserve weg - RAM und Datei
+   ganz voll, ein ausgelagertes Segment kam nie mehr zurueck, und die ganze
+   Oberflaeche endete. Jetzt zaehlt die Summe: neuer Speicher (mem_room)
+   laesst frei + Plaetze immer SW_RES uebrig. */
+#define SW_RES 64
 static unsigned char sw_inres;
 #define SWX(k)  ((unsigned long __far *)MK_FP(sw_sel, (k) * 8))
-#define SWB(s)  (((unsigned char __far *)MK_FP(sw_sel, sw_bm))[(s) >> 3])
+/* je Platz: 0 = frei, SW_END = letzter des Segments, sonst naechster + 1 */
+#define SW_END  0xFFFFu
+#define SWN(s)  (((unsigned __far *)MK_FP(sw_sel, sw_bm))[s])
 
 static unsigned drv_runmax(int d, int wr);
 /* 4-KB-Platz s schreiben (wr = 1) bzw. lesen, ueber den Puffer sw_buf */
@@ -1350,33 +1400,38 @@ static int sw_slot(unsigned s, int wr)
     return 0;
 }
 
-static int sw_run_alloc(unsigned k)     /* k Plaetze am Stueck -> erster */
+static int sw_run_alloc(unsigned k)     /* k Plaetze -> erster, -1 */
 {
-    unsigned s, i, lim = sw_slots;
-    if (!sw_inres && lim > 2 * SW_RES)
-        lim -= SW_RES;                  /* Reserve am Ende (oben)        */
-    for (s = 0; s + k <= lim; s++) {
-        for (i = 0; i < k; i++)
-            if (SWB(s + i) & (1 << ((s + i) & 7)))
-                break;
-        if (i == k) {
-            for (i = 0; i < k; i++)
-                SWB(s + i) |= (unsigned char)(1 << ((s + i) & 7));
-            sw_used += k;
-            return (int)s;
-        }
-        s += i;
+    unsigned s, p = SW_END, r = 0;
+    if (sw_slots - sw_used < k + (sw_inres ? 0 : SW_RES))
+        return -1;
+    sw_used += k;
+    for (s = sw_lo; k; s++) {
+        if (SWN(s))
+            continue;
+        SWN(s) = SW_END;
+        if (p == SW_END)
+            r = s;
+        else
+            SWN(p) = s + 1;
+        p = s;
+        k--;
     }
-    return -1;
+    sw_lo = s;                          /* davor ist nichts frei         */
+    return (int)r;
 }
 
-static void sw_run_free(unsigned s, unsigned k)
+static void sw_run_free(unsigned s)     /* Kette ab s                    */
 {
-    for (; k; k--, s++)
-        if (SWB(s) & (1 << (s & 7))) {
-            SWB(s) &= (unsigned char)~(1 << (s & 7));
-            sw_used--;
-        }
+    unsigned n;
+    do {
+        n = SWN(s);
+        SWN(s) = 0;
+        sw_used--;
+        if (s < sw_lo)
+            sw_lo = s;
+        s = n - 1;
+    } while (n != SW_END);
 }
 
 static int sw_out(const struct desc __far *d)  /* ausgelagert?                 */
@@ -1395,11 +1450,12 @@ static unsigned seg_ucnt(int t, unsigned i)
     return i == 1 ? task[t].img_cnt : (LDT(t, i)->limit >> 8) + 1;
 }
 
-/* ein Segment hinausschreiben -> 1 */
+/* ein Segment hinausschreiben oder ein Win16-Codesegment verwerfen, beide
+   nach derselben Uhr (was laenger nicht benutzt wurde, geht zuerst) -> 1 */
 static int seg_out(void)
 {
     unsigned long n;
-    unsigned i, units, k, j, len, st;
+    unsigned i, units, k, j, len, st, s;
     int t, sl;
     struct desc __far *d;
 
@@ -1418,7 +1474,11 @@ static int seg_out(void)
         /* eigene Segmente nur beim Zurueckholen (seg_np: seg_cur), dann
            nie Segment 1 (DS/SS) - sonst kaeme ein Programm, dessen eigene
            Segmente das RAM fuellen, nie wieder an seine ausgelagerten */
-        if ((t == current && (!seg_cur || i == 1)) || !seg_movable(t, i))
+        if (t == current && (!seg_cur || i == 1))
+            continue;
+        if (disc_one(t, i))
+            return 1;
+        if (!seg_movable(t, i))
             continue;
         /* Task noch nie gelaufen (TSS steht in Ring 3): sein SS laedt
            erst der Taskwechsel, und ein fehlendes SS im TSS ist #TS
@@ -1441,15 +1501,15 @@ static int seg_out(void)
            4 KB eines frischen Segments kamen als Nullen zurueck). Jetzt
            landet sein Zugriff in seg_np und wartet dort auf klock. */
         d->access &= (unsigned char)~0x80;
-        for (j = 0; j < k; j++) {
+        for (j = 0, s = (unsigned)sl; j < k; j++, s = SWN(s) - 1) {
             len = units * MEM_UNIT - j * 4096U;
             if (len > 4096 || len == 0)
                 len = 4096;
             scratch_map(((unsigned long)st << 8) + ((unsigned long)j << 12), len - 1);
             far_copy(sw_buf, 0, SCRATCH, 0, len);
-            if (sw_slot((unsigned)sl + j, 1)) {
+            if (sw_slot(s, 1)) {
                 d->access |= 0x80;
-                sw_run_free((unsigned)sl, k);
+                sw_run_free((unsigned)sl);
                 return 0;
             }
         }
@@ -1466,8 +1526,11 @@ static int seg_out(void)
     return 0;
 }
 
-/* #NP/#SS fuer (t, idx): ausgelagert? -> zurueckholen, 1 */
-static int seg_np(int t, unsigned idx)
+/* #NP/#SS fuer (t, idx) aus Code mit Selektor cs: ausgelagert? ->
+   zurueckholen, 1. Kein Speicher: hat das Programm einen Ausnahme-Handler
+   (die GUI), bekommt er die Ausnahme (0) und beendet nur das eine
+   Win16-Programm */
+static int seg_np(int t, unsigned idx, unsigned cs)
 {
     struct desc __far *d;
     unsigned units, k, j, len, s, u;
@@ -1484,29 +1547,28 @@ static int seg_np(int t, unsigned idx)
     }
     units = seg_ucnt(t, idx);
     k = sw_k(units);
-    s = d->base_lo;
-    sw_inres = 1;
-    seg_cur = 1;                        /* eigene Segmente duerfen weichen */
-    u = mem_get(units);
-    seg_cur = 0;
-    sw_inres = 0;
+    u = kf_mem_get_cur(units, 1);       /* eigene Segmente duerfen weichen */
     if (!u) {
+        if ((cs & 3) && ne_xcpt[t][1]) {
+            klock_leave();
+            return 0;
+        }
         tmsg(t, "\n", task[t].name, ": ");
         tmsg(t, "Ausgelagertes Segment: kein Speicher", "", "\nProgramm abgebrochen.\n");
         RCAB(t) = 0x1FF;
         task_end(t);
         schedule_next();                /* kehrt nicht zurueck           */
     }
-    for (j = 0; j < k; j++) {
+    for (j = 0, s = d->base_lo; j < k; j++, s = SWN(s) - 1) {
         len = units * MEM_UNIT - j * 4096U;
         if (len > 4096 || len == 0)
             len = 4096;
-        if (sw_slot(s + j, 0))
+        if (sw_slot(s, 0))
             panic("Auslagerungsdatei nicht lesbar.");
         scratch_map(((unsigned long)u << 8) + ((unsigned long)j << 12), len - 1);
         far_copy(SCRATCH, 0, sw_buf, 0, len);
     }
-    sw_run_free(s, k);
+    sw_run_free(d->base_lo);
     d->base_lo = (unsigned short)((unsigned long)u << 8);
     d->base_hi = (unsigned char)(u >> 8);
     d->access |= 0x81;
@@ -1525,7 +1587,7 @@ static int seg_drop_sw(int t, unsigned idx)
     struct desc __far *d = LDT(t, idx);
     if (!sw_sel || !sw_out(d))
         return 0;
-    sw_run_free(d->base_lo, sw_k(seg_ucnt(t, idx)));
+    sw_run_free(d->base_lo);
     d->access = 0;
     return 1;
 }
@@ -1620,7 +1682,7 @@ static void swap_boot(const char *spec)
     if (n <= 0 || n > 4000)
         goto bad;
     if (!(sw_buf = kseg_dma(4096, &sw_bphys)) ||
-        !(sw_sel = kseg_alloc((unsigned long)n * 8 + (slots + 7) / 8))) {
+        !(sw_sel = kseg_alloc((unsigned long)n * 8 + slots * 2))) {
         sw_sel = 0;
         goto bad;
     }
@@ -1648,14 +1710,29 @@ bad:
 /* seg_compact/seg_out legen SCRATCH/SCRATCH2 um - der Aufrufer (z. B.
    load_image: EXE im Zwischenpuffer hinter SCRATCH) findet sie danach wie
    vorher (wie main swap.c, win_save) */
+/* Darf neuer Speicher (n Einheiten) vergeben werden, ohne die Reserve zum
+   Zurueckholen anzutasten? Sonst erst geladenen Win16-Code verwerfen */
+static int mem_room(unsigned n)
+{
+    if (sw_inres || !sw_sel)
+        return 1;
+    while (kf_mem_avail_kb() + ((sw_slots - sw_used) << 2) < (n >> 2) + SW_RES * 4)
+        if (!disc_drop(n))
+            return 0;
+    return 1;
+}
+
 static unsigned mem_get(unsigned n)
 {
     unsigned u;
     unsigned short w[8];
+    if (!mem_room(n))
+        return 0;
     if ((u = mem_alloc(n)) != 0)
         return u;
     win_save(w);
-    while (!(u = mem_alloc(n)) && (abs_drop(n) || seg_compact(n) || code_drop() || seg_out()))
+    while (!(u = mem_alloc(n)) && (abs_drop(n) || seg_compact(n) || code_drop() ||
+                                  seg_out() || seg_slide(n)))
         ;
     win_restore(w);
     return u;
@@ -1722,10 +1799,10 @@ share:
 /* #NP (start.asm exc11) mit Fehlercode err: verworfener Code des
    laufenden Tasks? -> 1 nachgeladen (Befehl wiederholen), 0 nicht
    zustaendig (dann wie jede Ausnahme) */
-static unsigned np_do(unsigned err)
+static unsigned np_do(unsigned err, unsigned cs)
 {
     int t = current, r;
-    if (t >= 0 && (err & 4) && (err >> 3) && seg_np(t, err >> 3))
+    if (t >= 0 && (err & 4) && (err >> 3) && seg_np(t, err >> 3, cs))
         return 1;                       /* ausgelagertes Datensegment    */
     if (t < 0 || !task[t].code_gone || (err & 0xFFFC) != 4 || !cs_sel)
         return 0;
@@ -1748,12 +1825,12 @@ static unsigned np_do(unsigned err)
    Programms). seg_np legt SCRATCH um, und exc11 laedt ES beim Ruecksprung
    neu - die Kopie ginge an fremden Speicher. Darum die Fenster erhalten
    (Merkliste (134), wie main 54e0675e) */
-unsigned code_np(unsigned err)
+unsigned code_np(unsigned err, unsigned cs)
 {
     unsigned short w[8];
     unsigned r;
     win_save(w);
-    r = np_do(err);
+    r = np_do(err, cs);
     win_restore(w);
     return r;
 }
@@ -3505,6 +3582,32 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             vio_focus(ns);
             return 0;
         }
+        if (a2 == EXEC_REPLACE) {               /* wie execve (main 6.6) */
+            t = task_create(buf, s, task[current].parent, current);
+            if (t == -EXEC_ERR_NOMEM) {
+                /* beide zugleich passen nicht (GUI-Neustart mit 4 MB nach
+                   Word): erst die Segmente des Aufrufers freigeben. Danach
+                   gibt es kein Zurueck, scheitert es, endet er mit Fehler */
+                for (k = LDT_FIRST_FREE; k < LDTN(current); k++)
+                    if (LDT(current, k)->access != 0)
+                        seg_free(current, USEL(k));
+                t = task_create(buf, s, task[current].parent, current);
+                if (t < 0) {
+                    task[current].rc = -t;
+                    task_end(current);
+                    schedule_next();
+                    return 0;                   /* nie erreicht          */
+                }
+            }
+            if (t < 0)
+                return -t;
+            task[t].bg = task[current].bg;      /* Pipe-Teil bleibt einer */
+            task[current].bg = 1;               /* Aufrufer nicht wecken  */
+            task[current].parent = -2;          /* Sitzung bleibt offen   */
+            task_end(current);
+            schedule_next();
+            return 0;                           /* nie erreicht          */
+        }
         exec_nocon = a2 == EXEC_DETACH;
         t = task_create(buf, s, current, current);
         exec_nocon = 0;
@@ -5205,7 +5308,7 @@ static unsigned bc_put(int dev, unsigned long lba, unsigned off, int stream)
         BCH(h) = i;
     }
     e = BCE(i);
-    if (stream && (e->dirty & (1 << s)))
+    if (stream && ((e->dirty | e->valid) & (1 << s)))
         return i;                       /* Cache ist neuer als die Platte */
     if (!stream)
         e->ref = 1;
@@ -5439,6 +5542,14 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
         n = 1;
     if (b->blocks - lba < n)
         n = (unsigned)(b->blocks - lba);
+    /* nur bis zum ersten Sektor, der schon im Cache steht: ist er geaendert,
+       hat die Platte noch den alten Inhalt, und das Ablegen (bc_put) kann
+       ihn gerade zurueckschreiben und verdraengen - dann kam das Alte in den
+       Cache (main f47c7378, 24.12.2026) */
+    for (k = 1; k < n; k++)
+        if ((i = bc_lookup(dev, (lba + k) & ~3UL)) != BC_END &&
+            (BCE(i)->valid & (1 << ((unsigned)(lba + k) & 3))))
+            n = k;
     if (n > DMABUF_SIZE / 512) {
         if (hd_ra(dev, lba, n))         /* bis 16 am Stueck (blkmnt.c)   */
             goto put;
@@ -6710,7 +6821,7 @@ static void config_sys(void)
                 load_driver(cfg_drvpath(v), 1);
         } else if (kw(line, "FILES")) {
             n = num_arg(v);
-            nfiles = n < 8 ? 8 : n > 255 ? 255 : n;
+            nfiles = n < 8 ? 8 : n > 219 ? 219 : n;   /* < 64 KB */
         } else if (kw(line, "AUTOCHECK")) {     /* wie OS/2 /AUTOCHECK:  */
             static char ac[40];
             scopy(ac, "AUTOCHECK=", sizeof(ac));
@@ -6962,7 +7073,13 @@ void kmain(void)
         env_set(-1, line);
     }
 
-    /* Dateitabelle nach FILES= */
+    /* Dateitabelle nach FILES=. Sie gilt fuer alle Programme zusammen:
+       Word, PowerPoint und Access 2.0 zugleich brauchen mehr als 30 (Access
+       meldete "WZBLDR.MDA nicht gefunden"). Wie 6.x ab 4 MB mindestens 64,
+       ab 8 MB 120 Eintraege (je ~300 Byte) */
+    i = mem_ext_kb >= 7168 - 384 ? 120 : mem_ext_kb >= 3072 - 384 ? 64 : 0;
+    if (nfiles < (unsigned)i)
+        nfiles = i;
     k = kseg_alloc(nfiles * sizeof(struct ofile));   /* < 64 KB, ohne __U4M */
     if (!k)
         panic("Kein Speicher f\x81r die Dateitabelle (FILES=).");
@@ -7026,6 +7143,18 @@ unsigned __far kf_sig_waiting(void)
 unsigned __far kf_seg_alloc(int t, unsigned size) { return seg_alloc(t, size); }
 /* NE-Lader (neload.c, KTEXT3) */
 unsigned __far kf_mem_get(unsigned n) { return mem_get(n); }
+/* ebenso, aber auch eigene Segmente des Aufrufers duerfen weichen; res:
+   auch aus der Reserve der Auslagerungsdatei */
+unsigned __far kf_mem_get_cur(unsigned n, int res)
+{
+    unsigned u;
+    seg_cur = 1;
+    sw_inres = (unsigned char)(res != 0);
+    u = mem_get(n);
+    seg_cur = 0;
+    sw_inres = 0;
+    return u;
+}
 void __far kf_klock_enter(void) { klock_enter(); }     /* kseg_tab        */
 void __far kf_klock_leave(void) { klock_leave(); }
 unsigned __far kf_mem_get_hi(unsigned n)    /* Code (neload.c)           */

@@ -550,6 +550,7 @@ exc11:  pusha
         mov     es, ax
         mov     bp, sp
         mov     ax, [bp+20]             ; Fehlercode (unter es, ds, pusha)
+        mov     dx, [bp+24]             ; CS des Unterbrochenen
         sti
         call    code_np_
         cli
@@ -572,6 +573,7 @@ exc12:  pusha
         mov     es, ax
         mov     bp, sp
         mov     ax, [bp+20]
+        mov     dx, [bp+24]
         sti
         call    code_np_
         cli
