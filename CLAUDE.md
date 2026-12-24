@@ -1505,6 +1505,11 @@ grenzen von 5.x einsetzen und den GUI-Platz (DGROUP) vergleichen.
 (205) Programm-Manager: Ausführen mit Durchsuchen und Als Symbol wie
 Windows 3.1 (main d4792633, 24.12.2026; für 5.7): `dlg_run`/`rproc` in
 apps/task_progman.c, nichts Neues in der GUI nötig, 286-Code.
+(206) Titel minimierter Fenster zweizeilig und eigene Symbole für
+Reversi, Minesweeper, Kartei (main e3b0dbc, 9c55fc3, 25.12.2026; für
+5.7): `icon_paint` in gui/user2.c, `ICW`/`ICH` in gui/gui.h;
+`i_reversi`/`i_winmine`/`i_cardfile` in tools/mkicons.py, `-i=$B/icons`
+in `osf_app`, soweit das Zubehör dort gebaut wird. 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
