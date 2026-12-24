@@ -783,6 +783,7 @@ mit `DRV_ERR_CMD` ab, dann zeichnet die CPU.
 | `DDI_CURPOS` (5) | Zeiger bewegen, x = -32768: aus |
 | `DDI_ROWS` (10) | Zeilen verdoppeln (gestreckte Bilder); Hilfe `ddi_rows_do()` |
 | `DDI_SYNC` (11) | warten, bis die Einheit fertig ist |
+| `DDI_LIST` (12) | mehrere Flächen (`struct ddi_lfill`), einfarbige (`struct ddi_lmono`, Text) und farbige Bitmaps (`struct ddi_lcolor`) am Stück; Fähigkeit `DDIC_LIST`, setzt `DDIC_SYNC` voraus. Falsche Angabe: den Rest verwerfen und `DRV_ERR_CMD` melden, die Oberfläche zeichnet dann alles neu |
 
 Die Strukturen (`ddi_info`, `ddi_setup`, …) stehen in `fapi_abi.h`. Vor
 jedem Auftrag prüfen, ob das Bild noch der Oberfläche gehört: liefert

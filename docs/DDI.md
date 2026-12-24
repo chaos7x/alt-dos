@@ -152,7 +152,7 @@ NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`). Neue Karten (zu
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 
-### Grafik (2D) – Version 1.2, umgesetzt
+### Grafik (2D) – Version 1.3, umgesetzt
 
 Kopfdatei `include/fapi_abi.h` (Abschnitt „Grafik-DDI“), Hilfe für
 Treiber `drivers/gfxddi.h`.
@@ -177,10 +177,11 @@ Treiber `drivers/gfxddi.h`.
   | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text), Linie |
   | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
   | 11 | `DDI_SYNC` (ab 1.2) | – | warten, bis die Einheit fertig ist; schaltet das Arbeiten ohne Warten ein |
+  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor` | Flächen (setzen/XOR), einfarbige Bitmaps (Text) und farbige Bitmaps am Stück |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
-  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`;
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`;
   vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`, `DDIC_LINE`),
   `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
   Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
@@ -213,6 +214,15 @@ Treiber `drivers/gfxddi.h`.
   messen. In der GUI genügt eine Stelle: `b8_bank` in `gui/gdi.c`
   kommt vor jedem Zugriff auf den Bildspeicher (256 Farben und mehr)
   vorbei und ruft `acc_sync`, wenn noch etwas läuft.
+- **`DDI_LIST`** (1.3, 24.12.2026): viele kleine Aufträge in einem
+  Aufruf, denn der Weg durch den Kernel kostet mehr als die Karte für
+  eine Textzeile. Der Puffer enthält die Aufträge hintereinander,
+  Bildpunkte gleich hinter ihrem Kopf, jede Bildzeile auf ein
+  Doppelwort aufgefüllt; der Treiber stellt den Zustand der Einheit nur
+  einmal ein. Eine Bitmap hat höchstens 1.792 Doppelworte. Nur
+  zusammen mit `DDI_SYNC`. Ein Treiber mit `DDIC_LIST`, `DDIC_SYNC` und
+  Zeiger in Hardware bekommt in der GUI die Karte als maßgebliches Bild
+  (`docs/GUI-NATIV.md` „Die Karte zeichnet selbst“). Bisher `MGA.SYS`.
 - **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich
   zeichnen?), `DRV_GFX` (Bild kommt/geht, Zeiger herstellen),
   `DH_GFXMODE` (eigene Modi). Lehnt der Treiber hinten ab

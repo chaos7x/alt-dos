@@ -1219,6 +1219,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     hängend, der Treiber lehnt dann alles ab). Die Pitch muss ein
     Vielfaches von 32 Punkten sein, sonst lehnt `MGA_SETUP` ab und die
     GUI arbeitet wie ohne Treiber.
+    Seit 24.12.2026 (6.7) nimmt er außerdem `DDI_LIST` (Grafik-DDI 1.3):
+    Flächen, XOR, Text und Bitmaps am Stück, Bildpunkte über das
+    ILOAD-Fenster bei 0–1BFFh (OPMODE Bit 2); die GUI hält dann kein
+    Schattenbild mehr nach (`docs/GUI-NATIV.md` „Die Karte zeichnet
+    selbst“, dort auch die Zeiten).
     Seit 23.12.2026 (6.7) wartet er am Ende nur noch, wenn der Aufrufer
     `DDI_SYNC` nicht benutzt: mit der GUI arbeitet die Karte neben der
     CPU, vor jedem Auftrag müssen nur 16 Plätze der Warteschlange frei
