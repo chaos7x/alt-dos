@@ -1215,12 +1215,18 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
                 ra += v->spc;
             }
         }
-        if (blk_read_n(v->blk, clus_lba(v, c) + (so >> 9), ra))
-            return -1;
-        n = 512 - b;
+        n = csz - so;
         if (n > len - done)
             n = len - done;
-        far_copy(sel, off + done, DMABUF, b, n);
+        n = kf_blk_copy(v->blk, clus_lba(v, c) + (so >> 9), sel, off + done, b, n, ra == 1);
+        if (!n) {
+            if (blk_read_n(v->blk, clus_lba(v, c) + (so >> 9), ra))
+                return -1;
+            n = 512 - b;
+            if (n > len - done)
+                n = len - done;
+            far_copy(sel, off + done, DMABUF, b, n);
+        }
         done += n;
         pos  += n;
         if (pos - cpos >= csz) {

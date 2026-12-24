@@ -29,6 +29,7 @@ static unsigned      free_units, mem_end;
 static unsigned      hint = MEM_HIGH_START;
 static unsigned      full_lo;   /* zwischen dem Byte mit hint und diesem Byte
                                    der Bitmap ist keins ganz frei         */
+static unsigned      word_lo;   /* ebenso: kein freies Wort (gerade Stelle) */
 
 /* Merker je Groesse n < KL_N: vor kl_lo[n] beginnt ab 1 MB kein freies
    Stueck von n Einheiten. Sonst lief jede Anforderung (GlobalAlloc) durch
@@ -46,6 +47,13 @@ unsigned skip_ff(const unsigned char __far *p, unsigned n);
 /* ebenso: erstes Byte gleich 0 (acht freie Einheiten) */
 unsigned skip_used(const unsigned char __far *p, unsigned n);
 #pragma aux skip_used = "xor al,al" "cld" "repne scasb" "jne l1" "inc cx" "l1:" \
+    parm [es di] [cx] value [cx] modify [ax di];
+
+/* dasselbe in Worten: sechzehn freie Einheiten ab einer geraden Stelle.
+   Ab 31 Einheiten steckt immer ein solches Wort darin; die Karte ist bei
+   16 MB 8 KB lang, und je 64-KB-Segment lief die Suche durch */
+unsigned skip_usedw(const unsigned char __far *p, unsigned n);
+#pragma aux skip_usedw = "xor ax,ax" "cld" "repne scasw" "jne l1" "inc cx" "l1:" \
     parm [es di] [cx] value [cx] modify [ax di];
 
 /* n Einheiten ab u als belegt eintragen (waren alle frei) */
@@ -74,6 +82,8 @@ static void release_range(unsigned from, unsigned to)   /* [from, to) */
         u = (from > MEM_HIGH_START ? from : MEM_HIGH_START) >> 3;
         if (u < full_lo)
             full_lo = u;
+        if (u < word_lo)
+            word_lo = u & ~1;
     }
     if (from < hint && to > MEM_HIGH_START)
         hint = from > MEM_HIGH_START ? from : MEM_HIGH_START;
@@ -124,15 +134,28 @@ static unsigned try_range(unsigned units, unsigned from, unsigned to)
         if (run == 0 && units >= 15 && (u & 7) == 0 && u > from) {
             /* 15 Einheiten am Stueck enthalten ein ganz freies Byte:
                dorthin springen, dann die freien Bits davor mitnehmen  */
-            unsigned at = u >> 3;
-            if (from == hint && at < full_lo && full_lo <= ((to - 1) >> 3))
+            unsigned at = u >> 3, end = ((to - 1) >> 3) + 1;
+            if (units < 31 && from == hint && at < full_lo && full_lo < end)
                 at = full_lo;           /* davor schon einmal gesucht    */
-            k = ((to - 1) >> 3) - at + 1;
-            k = skip_used(bitmap + at, k);
+            if (units >= 31) {          /* wortweise                     */
+                unsigned base = ((from >> 3) + 2) & ~1;
+                at = (at + 1) & ~1;
+                if (from == hint && at < word_lo)
+                    at = word_lo;
+                k = at + 1 < end ? (end - at) >> 1 : 0;
+                b = from == hint && (at == word_lo || at <= base);
+                if (k)
+                    k = skip_usedw(bitmap + at, k) << 1;
+                at = k ? (end & ~1) - k : end & ~1;
+                if (b)
+                    word_lo = at;       /* davor kein freies Wort        */
+                k = k ? end - at : 0;
+            } else
+                k = skip_used(bitmap + at, end - at);
             if (k == 0)
                 return 0;
-            u = (((to - 1) >> 3) + 1 - k) << 3;
-            if (from == hint && (at == full_lo || at == (from >> 3) + 1))
+            u = (end - k) << 3;
+            if (units < 31 && from == hint && (at == full_lo || at == (from >> 3) + 1))
                 full_lo = u >> 3;
             while (u > from && !USED(u - 1))
                 u--;
@@ -206,11 +229,28 @@ found:
     return start;
 }
 
+/* hint ueber Belegtes nachziehen: er rueckte nur weiter, wenn eine
+   Anforderung genau dort begann - sonst lief jede ueber dieselben
+   belegten Bytes (beim Start von Word 0,9 s) */
+static void hint_up(void)
+{
+    unsigned k;
+    while (hint < mem_end && (hint & 7) && USED(hint))
+        hint++;
+    if (hint < mem_end && !(hint & 7) && bitmap[hint >> 3] == 0xFF) {
+        k = ((mem_end - 1) >> 3) - (hint >> 3) + 1;
+        k -= skip_ff(bitmap + (hint >> 3), k);
+        k += hint >> 3;
+        hint = k > ((mem_end - 1) >> 3) ? mem_end : k << 3;
+    }
+}
+
 static unsigned try_alloc(unsigned units)
 {
     unsigned u, k;
     if (units == 0 || units > free_units)
         return 0;
+    hint_up();
     u = hint;
     if (units < KL_N && kl_lo[units] > u)
         u = kl_lo[units];
@@ -243,6 +283,7 @@ unsigned mem_alloc_hi(unsigned units)
     unsigned u = 0;
     if (units == 0)
         return 0;
+    hint_up();
     while ((units > free_units || !(u = try_range(units, hint, mem_end))) &&
            mem_reclaim && mem_reclaim(units))
         ;

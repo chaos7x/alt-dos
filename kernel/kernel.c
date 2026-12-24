@@ -5658,6 +5658,33 @@ static int dev_read(int dev, unsigned long lba, unsigned n)
 
 /* Sektor lba nach DMABUF (Offset 0). Fehlt er im Cache, liest es bis zu n
    Sektoren am Stueck und legt die folgenden als Strom-Eintraege ab. */
+/* Liegt der Sektor im Platten-Cache: ab Byte b hoechstens len Byte, bis zum
+   Ende seines Cache-Blocks, gleich nach sel:off -> Zahl, 0 = blk_read_n.
+   Der Weg ueber den DMA-Puffer kopierte jeden Sektor zweimal (Word liest
+   beim Start 5 MB aus dem Cache). ein = einzeln gelesen (Merker ref) */
+unsigned __far kf_blk_copy(int dev, unsigned long lba, unsigned sel, unsigned off,
+                           unsigned b, unsigned len, int ein)
+{
+    unsigned i, s = (unsigned)lba & 3, n;
+    if (dev < 0 || dev >= nblk || !bc_n || blk[dev].bsize != 512 || blk[dev].drv == DRV_LOOP ||
+        (dev == lc_dev && lba == lc_lba && b + len <= 512) || lba >= blk[dev].blocks ||
+        (i = bc_lookup(dev, lba & ~3UL)) == BC_END)
+        return 0;
+    for (n = s; n < 4 && (BCE(i)->valid & (1 << n)); n++)
+        ;
+    if (n == s)
+        return 0;
+    n = ((n - s) << 9) - b;
+    if (n > len)
+        n = len;
+    bc_win(i);
+    far_copy(sel, off, bc_wsel, (s << 9) + b, n);
+    if (ein)
+        BCE(i)->ref = 1;
+    bc_hits++;
+    return n;
+}
+
 int blk_read_n(int dev, unsigned long lba, unsigned n)
 {
     struct blkdev *b;

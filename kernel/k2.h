@@ -55,6 +55,8 @@ void __far kf_ldt_drop(int t, unsigned sel);
 #define mem_free(s, u)              kf_mem_free((s), (u))
 #define ldt_drop(t, s)              kf_ldt_drop((t), (s))
 int __far kf_mem_is_free(unsigned from, unsigned to);
+unsigned __far kf_blk_copy(int dev, unsigned long lba, unsigned sel, unsigned off,
+                           unsigned b, unsigned len, int ein);
 void __far kf_mem_reserve(unsigned from, unsigned to);
 unsigned __far kf_mem_avail_kb(void);  /* frei + Cache, den er abgibt */
 void __far kf_sleep_ticks(unsigned n);
