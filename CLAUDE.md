@@ -1510,6 +1510,11 @@ Reversi, Minesweeper, Kartei (main e3b0dbc, 9c55fc3, 25.12.2026; für
 5.7): `icon_paint` in gui/user2.c, `ICW`/`ICH` in gui/gui.h;
 `i_reversi`/`i_winmine`/`i_cardfile` in tools/mkicons.py, `-i=$B/icons`
 in `osf_app`, soweit das Zubehör dort gebaut wird. 286-Code.
+(207) Programm-Manager: Gruppe „Verwaltung“ wie Windows NT 3.51 (main
+47489447, 25.12.2026; für 5.7): `defaults()` in apps/task_progman.c und
+`dflt` in gui/ddeprog.c (nur Programme, die es auf 5.x gibt), Symbol
+`i_taskmgr` in tools/mkicons.py und `icons_of` in build.sh. 286-Code,
+braucht (203).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
