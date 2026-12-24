@@ -239,6 +239,12 @@ eigener Code, nichts übernommen.
   (`NGRP`/`NITEM`; DGROUP von PROGMAN 52 KB). Beim **ersten Start** (keine
   PROGRAMM.INI) übernimmt PROGMAN von selbst die Gruppen aus einer
   `PROGMAN.INI` im Windows-Verzeichnis (`\DOS`).
+- **Standardgruppen wiederherstellen** (Datei-Menü, 24.12.2026, Wunsch
+  des Nutzers, 6.7): ergänzt fehlende Gruppen der Grundausstattung
+  (Hauptgruppe, Zubehör, Autostart, Spiele) und darin fehlende Programme
+  (Vergleich der Befehlszeile ohne Pfad); eigene Gruppen, Einträge und
+  Fensterlagen bleiben. Derselbe Code (`defaults`) legt beim ersten Start
+  alles an. Mit `EditLevel` ab 1 gesperrt. QEMU.
 - **`[Restrictions]`** wie Windows 3.1, aus PROGRAMM.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden

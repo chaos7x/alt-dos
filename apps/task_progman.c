@@ -48,6 +48,7 @@
 #define ID_VERSCH   106
 #define ID_KOPIE    107
 #define ID_IMPORT   108
+#define ID_STDGRP   109
 #define ID_AUTO     130                 /* Optionen                       */
 #define ID_MINRUN   131
 #define ID_SAVE     132
@@ -355,44 +356,75 @@ static void add_item(short gi, const char *t, const char *c, const char *ic, sho
     it->hi = 0;
 }
 
+/* Standardgruppen: def_grp/def_item legen nur an, was fehlt - beim ersten
+   Start alles, bei Datei/"Standardgruppen wiederherstellen" (24.12.2026)
+   den Rest; eigene Gruppen und Eintraege bleiben, wie sie sind */
+static short imp_g, imp_i, imp_full;    /* neu: Gruppen, Programme; kein Platz */
+static short find_grp(const char *name);
+static short same_cmd(const char *a, const char *b);
+static short def_grp(const char *name, short x, short y, short cx, short cy, short st)
+{
+    short gi = find_grp(name);
+    if (gi >= 0)
+        return gi;
+    if (ng >= NGRP) {
+        imp_full = 1;
+        return -1;
+    }
+    gi = ng++;
+    scpy(g[gi].name, name, sizeof(g[gi].name));
+    g[gi].x = x; g[gi].y = y; g[gi].cx = cx; g[gi].cy = cy;
+    g[gi].st = st;
+    g[gi].n = 0;
+    g[gi].h = 0;
+    imp_g++;
+    return gi;
+}
+static void def_item(short gi, const char *t, const char *c, const char *ic, short idx)
+{
+    short k;
+    if (gi < 0)
+        return;
+    for (k = 0; k < g[gi].n; k++)
+        if (same_cmd(g[gi].it[k].cmd, c))
+            return;
+    if (g[gi].n >= NITEM) {
+        imp_full = 1;
+        return;
+    }
+    add_item(gi, t, c, ic, idx);
+    imp_i++;
+}
+
 static void defaults(void)
 {
-    ng = 2;
-    scpy(g[0].name, "Hauptgruppe", sizeof(g[0].name));
-    g[0].x = 10; g[0].y = 10; g[0].cx = 430; g[0].cy = 220;
+    short gi;
+    imp_g = imp_i = imp_full = 0;
+    gi = def_grp("Hauptgruppe", 10, 10, 430, 220, 0);
     /* Symbole aus dem Programm (leer), CMD und DOS-Box aus PROGMAN.EXE */
-    add_item(0, "Dateien", "WINFILE.EXE", "", 0);
-    add_item(0, "Notizen", "NOTEPAD.EXE", "", 0);
-    add_item(0, "Befehlszeile", "CMD.EXE", "PROGMAN.EXE", 3);
-    add_item(0, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
-    add_item(0, "Systeminfo", "SYSINFO.EXE", "", 0);
-    add_item(0, "Systemsteuerung", "CONTROL.EXE", "", 0);
-    add_item(0, "Druck-Manager", "PRINTMAN.EXE", "", 0);
-    add_item(0, "Festplatten-Manager", "DISKMAN.EXE", "", 0);
-    scpy(g[1].name, "Zubeh\xF6r\0\0\0\0", sizeof(g[1].name));
-    g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
-    add_item(1, "Uhr\0\0", "CLOCK.EXE", "", 0);
-    add_item(1, "Rechner\0\0\0", "CALC.EXE", "", 0);
-    add_item(1, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
-    add_item(1, "CD-Spieler", "CDPLAYER.EXE", "", 0);
-    add_item(1, "Medienwiedergabe", "MEDIA.EXE", "", 0);
-    add_item(1, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
-    add_item(1, "Paintbrush", "PBRUSH.EXE", "", 0);
-    ng = 4;                             /* Autostart leer wie Windows 3.1 */
-    scpy(g[2].name, "Autostart", sizeof(g[2].name));
-    g[2].x = 110; g[2].y = 250; g[2].cx = 300; g[2].cy = 110;
-    g[2].n = 0;
-    g[2].st = 1;
-    scpy(g[3].name, "Spiele", sizeof(g[3].name));
-    g[3].x = 160; g[3].y = 200; g[3].cx = 240; g[3].cy = 110;
-    g[3].n = 0;
-    add_item(3, "Reversi", "REVERSI.EXE", "", 0);
-    add_item(3, "Minesweeper", "WINMINE.EXE", "", 0);
-    g[3].st = 1;
-    save_grp(0);
-    save_grp(1);
-    save_grp(2);
-    save_grp(3);
+    def_item(gi, "Dateien", "WINFILE.EXE", "", 0);
+    def_item(gi, "Notizen", "NOTEPAD.EXE", "", 0);
+    def_item(gi, "Befehlszeile", "CMD.EXE", "PROGMAN.EXE", 3);
+    def_item(gi, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
+    def_item(gi, "Systeminfo", "SYSINFO.EXE", "", 0);
+    def_item(gi, "Systemsteuerung", "CONTROL.EXE", "", 0);
+    def_item(gi, "Druck-Manager", "PRINTMAN.EXE", "", 0);
+    def_item(gi, "Festplatten-Manager", "DISKMAN.EXE", "", 0);
+    gi = def_grp("Zubeh\xF6r\0\0\0\0", 60, 160, 360, 160, 0);
+    def_item(gi, "Uhr\0\0", "CLOCK.EXE", "", 0);
+    def_item(gi, "Rechner\0\0\0", "CALC.EXE", "", 0);
+    def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
+    def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
+    def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
+    def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
+    def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
+    /* Autostart leer wie Windows 3.1 */
+    def_grp("Autostart", 110, 250, 300, 110, 1);
+    gi = def_grp("Spiele", 160, 200, 240, 110, 1);
+    def_item(gi, "Reversi", "REVERSI.EXE", "", 0);
+    def_item(gi, "Minesweeper", "WINMINE.EXE", "", 0);
+    for (gi = 0; gi < ng; gi++)
+        save_grp(gi);
 }
 
 /* alte Dateinamen der eigenen Programme (bis 03.12.2026, die letzten vier
@@ -1553,7 +1585,6 @@ static void reload(void)
 static WORD gh;                         /* offene .GRP-Datei             */
 static DWORD gsize;
 static char gdir[80];                   /* Verzeichnis der Quelle (ANSI) */
-static short imp_g, imp_i;              /* Zaehler fuer die Meldung      */
 
 static short grd(WORD off, void *buf, WORD n)
 {
@@ -1820,6 +1851,38 @@ static void cmd_import(void)
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
 
+/* Datei/Standardgruppen wiederherstellen: fehlende Gruppen und Programme
+   der Grundausstattung ergaenzen, alles andere bleibt */
+static void cmd_stdgrp(void)
+{
+    short i;
+    if (r_edit >= 1) {
+        denied();
+        return;
+    }
+    defaults();
+    save_list();
+    for (i = 0; i < ng; i++)
+        if (g[i].h) {
+            if (g[i].sel < 0 && g[i].n)
+                g[i].sel = 0;
+            grp_inval(i);
+        }
+    open_new();
+    if (!imp_g && !imp_i && !imp_full)
+        scpy(line, "Die Standardgruppen sind vollst\xE4ndig.", sizeof(line));
+    else {
+        scpy(line, "Erg\xE4nzt: ", sizeof(line));
+        num(line + slen(line), imp_g);
+        scat(line, " neue Gruppe(n), ");
+        num(line + slen(line), imp_i);
+        scat(line, " Programm(e).");
+        if (imp_full)
+            scat(line, "\nF\xFCr den Rest ist kein Platz (8 Gruppen zu 24 Programmen).");
+    }
+    GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
+}
+
 /* [Restrictions]: aus PROGRAMM.INI, sonst PROGMAN.INI (wie Windows) */
 static BYTE restr(const char *key)
 {
@@ -1902,6 +1965,7 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_LOESCHEN: cmd_loeschen(); return 0;
         case ID_AUSF: if (!r_norun) cmd_ausf(); return 0;
         case ID_IMPORT: cmd_import(); return 0;
+        case ID_STDGRP: cmd_stdgrp(); return 0;
         case ID_VERSCH: cmd_movecopy(0); return 0;
         case ID_KOPIE: cmd_movecopy(1); return 0;
         case ID_ENDE:                           /* mit Umschalt: nur die */
@@ -2034,6 +2098,8 @@ void main(void)
     GuiAppendMenu(m1, MF_STRING | (r_norun ? MF_GRAYED : 0), ID_AUSF, "&Ausf\xFChren...");
     GuiAppendMenu(m1, MF_STRING | (r_edit ? MF_GRAYED : 0), ID_IMPORT,
                   "&Windows-Gruppen \xFC" "bernehmen...");
+    GuiAppendMenu(m1, MF_STRING | (r_edit ? MF_GRAYED : 0), ID_STDGRP,
+                  "&Standardgruppen wiederherstellen");
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING | (r_noclose ? MF_GRAYED : 0), ID_ENDE,
                   "Oberfl\xE4" "che &beenden...");

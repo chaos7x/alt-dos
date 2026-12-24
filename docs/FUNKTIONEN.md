@@ -234,7 +234,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   selbst), `[Restrictions]` (NoRun, NoClose, NoSaveSettings, NoFileMenu,
   EditLevel), Eigenschaften mit Arbeitsverzeichnis, Tastenkombination
   (überall gültig, `GuiSetHotKey`), Als Symbol, Durchsuchen und Anderes
-  Symbol, Autostart-Gruppe (`docs/GUI-NATIV.md`). Seit 24.12.2026 dürfen
+  Symbol, Autostart-Gruppe (`docs/GUI-NATIV.md`). Datei/„Standardgruppen
+  wiederherstellen“ ergänzt fehlende Gruppen und Programme der
+  Grundausstattung, eigene bleiben (6.7). Seit 24.12.2026 dürfen
   Einträge auch auf Dokumente zeigen (`Beispiel.XLS`): sie öffnen das
   zugeordnete Programm und zeigen dessen Symbol; läuft es schon, bekommt
   es die Datei per DDE (Excel 5). Dieselbe Mappe in zwei Excel: das zweite

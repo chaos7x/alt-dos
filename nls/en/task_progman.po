@@ -386,3 +386,15 @@ msgstr "Disk Manager"
 
 msgid "Diesem Dateityp ist keine Anwendung zugeordnet.\nIn \"Dateien\" legt Datei/Zuordnen eine fest."
 msgstr "No application is associated with this file type.\nUse File/Associate in \"Files\" to set one."
+
+msgid "&Standardgruppen wiederherstellen"
+msgstr "Re&store Default Groups"
+
+msgid "Die Standardgruppen sind vollstΣndig."
+msgstr "The default groups are complete."
+
+msgid "ErgΣnzt: "
+msgstr "Added: "
+
+msgid "\nFⁿr den Rest ist kein Platz (8 Gruppen zu 24 Programmen)."
+msgstr "\nNo room for the rest (8 groups of 24 programs)."
