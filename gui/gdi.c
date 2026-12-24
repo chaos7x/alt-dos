@@ -421,12 +421,17 @@ static PIX px_conv(PIX v, BYTE from, BYTE to)
 /* Die Karte zeichnet selbst (acq.c): massgeblich ist ihr Bild, das
    Schattenbild nur ein Arbeitsblatt. Was die CPU zeichnet, holt sie sich
    mit cpu_on in den Schatten (gueltig ist dort nur das Rechteck vx0..vy1),
-   gdi_dirty bringt es zurueck. cwin: die CPU ist gerade dran. */
+   gdi_dirty bringt es zurueck. cwin: die CPU ist gerade dran.
+   Speicher belegen nur benutzte Seiten: s8a..s8b sind die Segmente seit
+   dem letzten s8_idle, nach 3 s Ruhe gehen sie zurueck (SEG_FRESH). */
 #define ACQ (tscr && acq_on && !cwin)
 static BYTE cwin;
+static BYTE __far s8a = 0xFF, __far s8b;
+static WORD __far s8_t;
 static short vx0, vy0, vx1, vy1;
 static BYTE iqn;                        /* gesammeltes Umkehren, iq_run  */
 static void iq_run(void);
+static void s8_idle(void);
 static void cpu_on(short x0, short y0, short x1, short y1, BYTE rd);
 #define cpu_off() (cwin = 0)
 static void card_on(short x0, short y0, short x1, short y1);
@@ -1266,6 +1271,8 @@ extern void gdi_flush(void)
         if (dx0 >= dx1 && !moved && !b8_all && ++poll < 10)
             return;
         poll = 0;
+        if (acq_on)
+            s8_idle();
         b8_bank(0);
         if (b8_all) {
             if (cbank == 0xFFFF)
@@ -1425,9 +1432,22 @@ static void cpu_on(short x0, short y0, short x1, short y1, BYTE rd)
         dr_blit();
     if (iqn)
         iq_hit(x0, y0, x1, y1);
+    if ((y0 >> s8sh) < s8a) s8a = (BYTE)(y0 >> s8sh);
+    if (((y1 - 1) >> s8sh) > s8b) s8b = (BYTE)((y1 - 1) >> s8sh);
+    s8_t = (WORD)DosQTicks();
     if (rd)
         blit8r(y0, y1, x0, x1, 1);
     vx0 = x0; vy0 = y0; vx1 = x1; vy1 = y1;
+}
+/* Arbeitsblatt lange nicht gebraucht und alles auf der Karte: frei */
+static void s8_idle(void)
+{
+    if (s8a > s8b || dx0 < dx1 || (WORD)((WORD)DosQTicks() - s8_t) < 300)
+        return;
+    vx1 = vx0;
+    for (; s8a <= s8b; s8a++)
+        fapi_call(NK_SEGCTL, SEG_FRESH, s8[s8a], 0);
+    s8a = 0xFF; s8b = 0;
 }
 static void acq_rect(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
 {
@@ -6783,8 +6803,7 @@ static int s8_alloc(void)
             glogfn(s_s8f, p);
             return -1;
         }
-        fmemset(MKFP(s8[p], 0), 0, sz);
-    }
+    }                                   /* der Kernel nullt, 6.x erst beim Zugriff */
     return 0;
 }
 

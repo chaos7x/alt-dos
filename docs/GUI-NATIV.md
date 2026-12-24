@@ -1696,6 +1696,13 @@ Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
   4 KB). Wer auf der Karte zeichnet, kopiert oder von ihr liest, ruft
   vorher `cu_hit` (nimmt ihn weg, wenn er im Weg ist), `gdi_flush` malt
   ihn wieder.
+- **Speicher**: Das Arbeitsblatt belegt nur, was die CPU gerade braucht.
+  Die Segmente kommen ungenullt vom Kernel (Seiten erst beim Zugriff),
+  `cpu_on` merkt sich die benutzten (`s8a`/`s8b`), und nach 3 s ohne
+  CPU-Zeichnen gibt `s8_idle` (aus `gdi_flush`) ihre Seiten mit
+  `SEG_FRESH` zurück; die Zusage bleibt, der nächste Zugriff kann nicht
+  scheitern. 86Box, 1024×768×16, MEM: Word 8.484 -> 6.948 KB, Excel
+  5.632 -> 4.096 KB, also das ganze Bild (1.536 KB); Zeiten gleich.
 - **Bild verloren** (Sitzung hinten, Karte hängt): alle Fenster zeichnen
   sich neu (`user_repaint_all`), denn eine Kopie gibt es nicht mehr.
 
