@@ -1469,6 +1469,8 @@ DWORD GetSysColor_c(WORD i);
 void wic_draw(HDC dc, short x, short y, struct wnd FAR *w)
 {
     WORD ic = w->cls ? GetClassWord(HW(w - ww), -14) : 0;
+    if (!ic && w->task >= 0)
+        ic = px_icon(w->task);          /* eigenes Programm: aus der Datei */
     if (!ic) {
         if (!w->dicon && !w->internal) {
             w->dicon = 1;
