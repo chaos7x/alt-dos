@@ -445,6 +445,8 @@ struct wnd {
     RECT   norm;                 /* Lage vor Minimieren/Maximieren (wie fuer MoveWindow) */
     HGDIOBJ font;                /* WM_SETFONT (0 = eingebaute Schrift) */
     BYTE   bux, buy;             /* Dialog: Basiseinheiten (0 = 8x16)   */
+    WORD   dicon;                /* Symbol aus WM_QUERYDRAGICON (Klasse ohne
+                                    Symbol): 0 nie gefragt, 1 keins/offen */
 };
 #define CAPH     20              /* Titelleiste                        */
 #define MENUH    20              /* Menueleiste                        */
@@ -460,6 +462,8 @@ extern WORD ww_top;              /* hoechster je belegter Platz + 1 (waechst
 extern WORD ltx_sel, wx_sel;     /* Fenstertexte, Fensterbytes ab 16      */
 #define LTXN 256
 #define WXN  64
+void wic_draw(HDC dc, short x, short y, struct wnd FAR *w);  /* Symbol */
+void cs_paint(struct wnd FAR *w, const RECT FAR *r, int neu); /* Alt+Tab-Feld */
 int  w_grow(void);               /* 0 = kein Platz                        */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))

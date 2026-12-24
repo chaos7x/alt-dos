@@ -1297,3 +1297,90 @@ BOOL API EndDeferWindowPos(WORD hd)
     GlobalFree(hd);
     return 1;
 }
+
+/* ---- Symbol eines Fensters, Alt+Tab-Feld ---------------------------- */
+WORD API GetClassWord(HWND h, short i);
+WORD API LoadIcon(WORD hinst, LPCSTR nm);
+BOOL API DrawIcon(HDC hdc, short x, short y, WORD ic);
+BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+HDC  API CreateCompatibleDC(HDC h);
+BOOL API DeleteDC(HDC h);
+HBITMAP API CreateCompatibleBitmap(HDC h, short w, short hh);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
+BOOL API DeleteObject(HGDIOBJ o);
+BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop);
+BYTE rgb2c(DWORD c);
+DWORD GetSysColor_c(WORD i);
+#define C_FRAME 6
+#define C_BTN   15
+
+/* Klassensymbol; hat die Klasse keins, fragt Windows das Fenster mit
+   WM_QUERYDRAGICON (Access 2.0 gibt sein Symbol nur so heraus). Gezeichnet
+   wird aus der Hauptschleife, das Programm antwortet erst in seiner
+   eigenen (DispatchMessage legt es in dicon ab und zeichnet neu) - bis
+   dahin und ohne Antwort das allgemeine Symbol */
+void wic_draw(HDC dc, short x, short y, struct wnd FAR *w)
+{
+    WORD ic = w->cls ? GetClassWord(HW(w - ww), -14) : 0;
+    if (!ic) {
+        if (!w->dicon && !w->internal) {
+            w->dicon = 1;
+            PostMessage(HW(w - ww), 0x0037, 0, 0);
+        }
+        ic = w->dicon;
+    }
+    if (ic < 2 || !DrawIcon(dc, x, y, ic))
+        DrawIcon(dc, x, y, LoadIcon(0, MKFP(0, 32512)));
+}
+
+static void cs_body(HDC dc, short l, short t, short r, short b, struct wnd FAR *w)
+{
+    LPCSTR s = w_text(w);
+    short n = fstrlen(s);
+    dc_rawfill(dc, l, t, r, b, rgb2c(GetSysColor_c(C_FRAME)));
+    dc_rawfill(dc, l + 2, t + 2, r - 2, b - 2, rgb2c(GetSysColor_c(C_BTN)));
+    ui_bevel(dc, l + 2, t + 2, r - 2, b - 2, 0);
+    wic_draw(dc, l + 16, t + (b - t - 32) / 2, w);
+    while (n > 0 && gfx_ftextw(0, s, n) > r - l - 76)
+        n--;
+    if (n > 0)
+        dc_ftext(dc, 0, l + 64, t + (b - t - gfx_fh(0)) / 2, s, n, 0);
+}
+
+/* Alt+Tab-Feld in r (Bildschirm) fuer Fenster w: im Speicher fertig
+   zeichnen (neu = 1) und auf einmal kopieren. Bis 6.6 entstand es auf dem
+   Bildschirm, Rahmen, Flaeche, Symbol und Text nacheinander, und das bei
+   gehaltenem Alt fuenfmal je Sekunde (falls ein Programm darueber malt) -
+   man sah es staendig nachzeichnen (vom Nutzer gemeldet). Fehlt der
+   Speicher, wie frueher direkt. w = 0: Feld ist weg, Bitmap frei */
+void cs_paint(struct wnd FAR *w, const RECT FAR *r, int neu)
+{
+    static HBITMAP bm;
+    HDC dc, m;
+    HGDIOBJ o;
+    short cx, cy;
+    if (!w) {
+        if (bm)
+            DeleteObject(bm);
+        bm = 0;
+        return;
+    }
+    if (!w->used || !(dc = GetDC(0)))
+        return;
+    cx = r->right - r->left;
+    cy = r->bottom - r->top;
+    if (!bm) {
+        bm = CreateCompatibleBitmap(dc, cx, cy);
+        neu = 1;
+    }
+    if (bm && (m = CreateCompatibleDC(dc)) != 0) {
+        o = SelectObject(m, bm);
+        if (neu)
+            cs_body(m, 0, 0, cx, cy, w);
+        BitBlt(dc, r->left, r->top, cx, cy, m, 0, 0, 0x00CC0020UL);
+        SelectObject(m, o);
+        DeleteDC(m);
+    } else
+        cs_body(dc, r->left, r->top, r->right, r->bottom, w);
+    ReleaseDC(0, dc);
+}

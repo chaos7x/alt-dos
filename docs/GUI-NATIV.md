@@ -748,6 +748,17 @@ Windows. **Alt+Esc** bleibt der Sitzungswechsel des Kernels (bei
 Windows 3.1 das Weiterblättern ohne Kasten). Geprüft in QEMU (Kasten bei
 gehaltenem Alt, Wechsel PROGMAN <-> TASKMGR, Strg+Esc), RUNALL
 unverändert.
+Seit 24.12.2026 entsteht der Kasten in einer Bitmap und kommt auf einmal
+auf den Bildschirm (`cs_paint` in user2.c; ohne Speicher wie vorher
+direkt). Vorher wurden Rahmen, Fläche, Symbol und Text nacheinander auf
+dem Bildschirm gezeichnet, bei gehaltenem Alt fünfmal je Sekunde neu
+(falls ein Programm darüber malt) – mit 2D-Einheit sah man das (vom
+Nutzer auf dem P3B-F gemeldet). Das Symbol eines Fensters, dessen Klasse
+keins hat, erfragt `wic_draw` wie Windows mit WM_QUERYDRAGICON; Access 2.0
+gibt seins nur so heraus und stand verkleinert mit dem allgemeinen Symbol
+da. Gezeichnet wird aus der Hauptschleife, deshalb wird die Nachricht
+gepostet, DispatchMessage merkt sich die Antwort (`dicon`) und zeichnet
+neu.
 
 **Programm-Manager-Gruppen** (17.12.2026, vom Nutzer gemeldet: untere
 Reihe der Gruppe „Microsoft Office“ abgeschnitten, Titel wie
