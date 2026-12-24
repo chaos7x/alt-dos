@@ -19,8 +19,8 @@
  * letzten Release neu und zusammenhaengend geschrieben (Rot-Schwarz-Baum
  * je Speicher ausgeglichen, Stroeme unter 4096 Byte im Ministrom).
  * Direkt- und Transaktionsmodus unterscheiden sich nur bei Revert der
- * Wurzel (Transaktion: neu laden). Freigabemodi (STGM_SHARE_*) und
- * STGM_CONVERT werden nicht nachgebildet.
+ * Wurzel (Transaktion: neu laden). Freigabemodi (STGM_SHARE_*) siehe
+ * sh_open; STGM_CONVERT wird nicht nachgebildet.
  *
  * 16 Bit: Namen sind ANSI (char), Methoden FAR CDECL mit dem Objekt
  * zuerst, (U)LARGE_INTEGER als Wert = zwei DWORD auf dem Stapel.
@@ -51,6 +51,10 @@ short API GetClipboardFormatName(WORD f, LPSTR s, short n);
 #define STGM_RW(m)      (((WORD)(m) & 3) != 0)
 #define STGM_CREATE     0x00001000UL
 #define STGM_TRANSACTED 0x00010000UL
+/* Speicher aenderbar? Lesend mit Transaktion geoeffnet: ja, nur im
+   Speicher, erst Commit scheitert (R_SHR; Excel 5 holt _VBA_PROJECT einer
+   schreibgeschuetzten Mappe mit Schreibrecht) */
+#define STGM_CHG(m)     (STGM_RW(m) || ((m) & STGM_TRANSACTED))
 #define STGM_DELREL     0x04000000UL
 
 /* ---- Knoten: ein Element der Datei (Wurzel 0, Speicher, Strom) ---- */
@@ -944,7 +948,7 @@ static HRES s_new(OB o, LPCSTR name, DWORD mode, BYTE ty, void FAR * FAR *pp)
         return STG_E_INVALIDPOINTER;
     if ((r = nm_ok(name)) != 0)
         return r;
-    if (!STGM_RW(o->mode) || !STGM_RW(mode))
+    if (!STGM_CHG(o->mode) || !STGM_RW(mode))
         return STG_E_ACCESSDENIED;
     c = nd_find(d, o->n, name);
     if (c != NONE) {
@@ -976,8 +980,8 @@ static HRES s_open(OB o, LPCSTR name, DWORD mode, BYTE ty, void FAR * FAR *pp)
     c = nd_find(o->d, o->n, name);
     if (c == NONE || ND(o->d, c)->type != ty)
         return STG_E_FILENOTFOUND;
-    if (STGM_RW(mode) && !STGM_RW(o->mode))
-        return STG_E_ACCESSDENIED;
+    if (STGM_RW(mode) && !STGM_CHG(o->mode))
+        return STG_E_INVALIDFLAG;
     if ((x = ob_for(o->d, c, ty == 2 ? K_STM : K_STG, mode)) == 0)
         return STG_E_INSUFFICIENTMEMORY;
     *pp = x;
@@ -1077,6 +1081,8 @@ static HRES APIC s_commit(OB o, DWORD fl)
     (void)fl;
     if (!s_nd(o))
         return STG_E_REVERTED;
+    if (o->n == 0 && !STGM_RW(o->mode))
+        return STG_E_ACCESSDENIED;
     if (o->n == 0 && dft[o->d].dirty && STGM_RW(dft[o->d].mode) && !(dft[o->d].mode & STGM_DELREL))
         return df_save(o->d);
     return S_OK;
@@ -1118,7 +1124,7 @@ static HRES APIC s_destroy(OB o, LPCSTR nm)
     WORD c;
     if (!s_nd(o))
         return STG_E_REVERTED;
-    if (!STGM_RW(o->mode))
+    if (!STGM_CHG(o->mode))
         return STG_E_ACCESSDENIED;
     if (!nm || (c = nd_find(o->d, o->n, nm)) == NONE)
         return STG_E_FILENOTFOUND;
@@ -1133,7 +1139,7 @@ static HRES APIC s_rename(OB o, LPCSTR old, LPCSTR nn)
     HRES r;
     if (!s_nd(o))
         return STG_E_REVERTED;
-    if (!STGM_RW(o->mode))
+    if (!STGM_CHG(o->mode))
         return STG_E_ACCESSDENIED;
     if ((r = nm_ok(nn)) != 0)
         return r;
@@ -1168,7 +1174,7 @@ static HRES APIC s_setclass(OB o, const GUID16 FAR *id)
     struct nd FAR *n = s_nd(o);
     if (!n)
         return STG_E_REVERTED;
-    if (!STGM_RW(o->mode))
+    if (!STGM_CHG(o->mode))
         return STG_E_ACCESSDENIED;
     if (id)
         fmemcpy(&n->clsid, id, 16);
@@ -1501,11 +1507,48 @@ static void df_path(WORD d, LPCSTR fn)
     if ((dft[d].hpath = GlobalAlloc(0x42, l)) != 0)
         fstrncpy((char FAR *)hp(dft[d].hpath, 0), full, l);
 }
+/* Freigabe wie STORAGE.DLL (gemessen mit R_SHR unter Windows 3.1 mit
+   SHARE): die Datei selbst oeffnet sie schreibend immer mit "alle duerfen
+   alles" (42h), lesend mit 20h, wenn andere nicht schreiben sollen, sonst
+   40h - passt das nicht, 80030020h. Die Freigabe aus grfMode prueft sie
+   danach selbst: 80030021h. Excel 5 bietet darauf an, die Mappe
+   schreibgeschuetzt zu oeffnen */
+WORD f_share(LPCSTR name, WORD mode, WORD how, WORD FAR *e);     /* krnl.c */
+static WORD sh_raw(DWORD m)
+{
+    WORD s = (WORD)m & 0x70;
+    return STGM_RW(m) ? 0x42 : s == 0x10 || s == 0x20 ? 0x20 : 0x40;
+}
+static int sh_deny(DWORD a, DWORD b)            /* a verbietet b         */
+{
+    WORD s = (WORD)a & 0x70;
+    return ((s == 0x10 || s == 0x20) && STGM_RW(b)) ||
+           ((s == 0x10 || s == 0x30) && ((WORD)b & 3) != 1);
+}
+static HRES sh_open(LPCSTR fn, DWORD mode, WORD how, WORD FAR *fh)
+{
+    char full[128];
+    WORD e, i, raw = sh_raw(mode);
+    full_path(fn, full, sizeof(full));
+    for (i = 0; !how && i < NDF; i++)
+        if (dft[i].used && dft[i].hpath && dft[i].fh != 0xFFFF &&
+            !stale(dft[i].task, dft[i].hinst) &&
+            !fstricmp((LPCSTR)hp(dft[i].hpath, 0), full)) {
+            e = sh_raw(dft[i].mode);
+            if ((raw == 0x20 && e == 0x42) || (raw == 0x42 && e == 0x20))
+                return STG_E_SHAREVIOLATION;
+            if (sh_deny(dft[i].mode, mode) || sh_deny(mode, dft[i].mode))
+                return STG_E_LOCKVIOLATION;
+        }
+    if ((*fh = f_share(full, raw, how, &e)) != 0xFFFF)
+        return S_OK;
+    return e == 32 ? STG_E_SHAREVIOLATION : e == 2 || e == 3 ? 0x80030000UL | e
+                   : STG_E_ACCESSDENIED;
+}
 HRES API StgCreateDocfile(LPCSTR fn, DWORD mode, DWORD r, void FAR * FAR *pp)
 {
     char tmp[144];
     WORD d, fh;
-    (void)r;
     if (!pp)
         return STG_E_INVALIDPOINTER;
     *pp = 0;
@@ -1522,8 +1565,8 @@ HRES API StgCreateDocfile(LPCSTR fn, DWORD mode, DWORD r, void FAR * FAR *pp)
     }
     if (!STGM_RW(mode))
         return STG_E_INVALIDFLAG;
-    if ((fh = _lcreat(fn, 0)) == 0xFFFF)
-        return STG_E_ACCESSDENIED;
+    if ((r = sh_open(fn, mode, 1, &fh)) != 0)
+        return r;
     if ((d = df_new()) == NONE) {
         _lclose(fh);
         return STG_E_INSUFFICIENTMEMORY;
@@ -1535,14 +1578,14 @@ HRES API StgCreateDocfile(LPCSTR fn, DWORD mode, DWORD r, void FAR * FAR *pp)
 HRES API StgOpenStorage(LPCSTR fn, PUNK pri, DWORD mode, void FAR *snb, DWORD r, void FAR * FAR *pp)
 {
     WORD d, fh;
-    (void)pri; (void)snb; (void)r;
+    (void)pri; (void)snb;
     if (!pp)
         return STG_E_INVALIDPOINTER;
     *pp = 0;
     if (!fn)
         return STG_E_INVALIDNAME;
-    if ((fh = _lopen(fn, STGM_RW(mode) ? 2 : 0)) == 0xFFFF)
-        return OpenFile(fn, ofb, 0x4000) == 0xFFFF ? STG_E_FILENOTFOUND : STG_E_ACCESSDENIED;
+    if ((r = sh_open(fn, mode, 0, &fh)) != 0)
+        return r;
     if ((d = df_new()) == NONE) {
         _lclose(fh);
         return STG_E_INSUFFICIENTMEMORY;

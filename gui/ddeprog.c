@@ -460,8 +460,109 @@ static WORD group_list(void)
     return hd;
 }
 
+/* ---- Kunde: ein Dokument an das laufende Programm geben (ShellExecute,
+   Programm-Manager), wie SHELL.DLL ueber shell\open\ddeexec: INITIATE,
+   EXECUTE "[open(...)]", auf das ACK hin TERMINATE. Ohne Warten - Excel
+   bestaetigt erst, wenn seine Rueckfrage beantwortet ist; den Rest
+   erledigt die Fensterprozedur. Je Auftrag ein Fenster der Klasse
+   #DDEPROG (nicht dd_srv) ---- */
+BOOL  API DestroyWindow(HWND h);
+BOOL  API BringWindowToTop(HWND h);
+WORD  API GlobalFree(WORD h);
+WORD  API GlobalDeleteAtom(WORD a);
+static HWND dd_ini, dd_peer;            /* INITIATE laeuft / Gegenstelle */
+
+static LONG cli_proc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    if (m == WM_DDE_ACK && dd_ini == h) {       /* Antwort auf INITIATE  */
+        if (LOWORD(lp)) GlobalDeleteAtom(LOWORD(lp));
+        if (HIWORD(lp)) GlobalDeleteAtom(HIWORD(lp));
+        if (!dd_peer)
+            dd_peer = wp;
+        else                                    /* nur der erste zaehlt  */
+            PostMessage(wp, WM_DDE_TERMINATE, h, 0);
+        return 0;
+    }
+    if (m == WM_DDE_ACK) {                      /* Befehl ausgefuehrt    */
+        if (HIWORD(lp)) GlobalFree(HIWORD(lp));
+        if (!PostMessage(wp, WM_DDE_TERMINATE, h, 0))
+            DestroyWindow(h);
+        return 0;
+    }
+    if (m == WM_DDE_TERMINATE) {
+        if (dd_ini != h)
+            DestroyWindow(h);
+        return 0;
+    }
+    return DefWindowProc(h, m, wp, lp);
+}
+
+/* Hauptfenster des Programms nach vorn (dd_peer selbst ist meist ein
+   unsichtbares Fenster), verkleinert: wieder oeffnen */
+BOOL  API IsIconic(HWND h);
+BOOL  API ShowWindow(HWND h, short cmd);
+HWND  API GetLastActivePopup(HWND h);
+static void to_front(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    short i;
+    int t = w ? w->task : -1;
+    for (i = 0; i < ww_top && t >= 0; i++)
+        if (ww[i].used && ww[i].task == t && ww[i].visible && !ww[i].owner &&
+            !(ww[i].style & 0x40000000UL)) {
+            h = HW(i);
+            if (IsIconic(h))
+                ShowWindow(h, 9);               /* SW_RESTORE            */
+            BringWindowToTop(GetLastActivePopup(h));
+            break;
+        }
+}
+
+/* cmd an den Server app|topic: 1 = abgeschickt, 0 = keiner da */
+int dde_exec(LPCSTR app, LPCSTR topic, LPCSTR cmd)
+{
+    WORD aa, at, hc = 0, n = fstrlen(cmd) + 1;
+    HWND h;
+    short i;
+    struct wnd FAR *w;
+    if (dd_ini || cur_task < 0)
+        return 0;
+    h = CreateWindow("#DDEPROG", "", 0x80000000UL, 0, 0, 0, 0, 0, 0, 0, 0);
+    if ((w = wptr(h)) == 0)
+        return 0;
+    w->task = -1;                               /* gehoert der GUI       */
+    aa = GlobalAddAtom(app);
+    at = GlobalAddAtom(topic);
+    dd_ini = h;
+    dd_peer = 0;
+    /* nur Win16-Programme: die eigenen (FX) kennen keine Atome, und der
+       Aufrufer steckt gerade selbst in einem Aufruf */
+    for (i = 0; i < ww_top && !dd_peer; i++)
+        if (ww[i].used && !(ww[i].style & 0x40000000UL) && !ww[i].internal &&
+            ww[i].task >= 0 && !px_is(ww[i].task))
+            send_msg(HW(i), WM_DDE_INITIATE, h, MAKELONG(aa, at));
+    if (!dd_peer)
+        ddeml_initiate(h, MAKELONG(aa, at));
+    dd_ini = 0;
+    GlobalDeleteAtom(aa);
+    GlobalDeleteAtom(at);
+    if (dd_peer && (hc = GlobalAlloc(0x2002, n)) != 0) {
+        fstrncpy((LPSTR)GlobalLock(hc), cmd, n);
+        GlobalUnlock(hc);
+        if (PostMessage(dd_peer, WM_DDE_EXECUTE, h, MAKELONG(0, hc))) {
+            to_front(dd_peer);
+            return 1;
+        }
+        GlobalFree(hc);
+    }
+    DestroyWindow(h);
+    return 0;
+}
+
 LONG WPROC ddeprog_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
+    if (h != dd_srv)
+        return cli_proc(h, m, wp, lp);
     switch (m) {
     case WM_DDE_EXECUTE: {
         WORD hc = HIWORD(lp);

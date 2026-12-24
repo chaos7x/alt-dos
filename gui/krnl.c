@@ -1225,13 +1225,16 @@ static DWORD f_size(void) { return f_ent() ? fd_e.size : 0; }
 
 /* Pfad je Handle (fuer 57h: Datum ueber Handle), eigenes Segment:
    je Platz 80 Byte Pfad, Datum, Zeit, Merker "beim Schliessen setzen",
-   Task + 1 und Merker "eigene Stelle" (Zweitoeffnen, f_reopen) */
-#define HP_SZ 88
+   Task + 1, Merker "eigene Stelle" (Zweitoeffnen, f_reopen), Zugriffsart
+   (INT 21h 3Dh AL: Bits 0-1 Zugriff, 4-6 Freigabe) */
+#define HP_SZ 90
+#define HP_MODE 88
+#define HP_RO 0x80                      /* Kopie, durch die nur gelesen wird */
 #define HP_TASK 86
 #define HP_OWNPOS 87
 static WORD hp_sel;
 #define HP(h) ((BYTE FAR *)MKFP(hp_sel, (h) * HP_SZ))
-static void hp_note(WORD h)
+static void hp_note(WORD h, WORD mode)
 {
     if (h >= NFH)
         return;
@@ -1241,6 +1244,25 @@ static void hp_note(WORD h)
     HP(h)[85] = 0;
     HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
     HP(h)[HP_OWNPOS] = 0;
+    HP(h)[HP_MODE] = (BYTE)(mode & 0x73);
+}
+/* Darf eine von einem Win16-Programm offene Datei (Zugriffsart a) mit b
+   ein zweites Mal geoeffnet werden? Wie SHARE (R_SHR): lesend neben einem
+   Schreibenden, wenn der Leser alles erlaubt (40h) und der andere das
+   Lesen (20h, 40h). Excel 5 oeffnet so eine Mappe, die in einem zweiten
+   Excel offen ist, schreibgeschuetzt (24.12.2026) */
+static int sh_read(BYTE a, WORD b)
+{
+    return (b & 0x73) == 0x40 && ((a & 0x70) == 0x20 || (a & 0x70) == 0x40);
+}
+/* von einem Win16-Programm mit Freigabemodus offen? (Name in fbuf) */
+static int sh_held(void)
+{
+    WORD k;
+    for (k = 0; hp_sel && k < NFH; k++)
+        if (HP(k)[HP_TASK] && (HP(k)[HP_MODE] & 0x70) && !fstricmp((LPCSTR)HP(k), fbuf))
+            return 1;
+    return 0;
 }
 
 /* Zweites Oeffnen einer Datei, die derselbe Task noch offen hat: unter
@@ -1251,13 +1273,15 @@ static void hp_note(WORD h)
    corelapp.ini"). Daher eine Kopie des Handles mit eigener Stelle: vor
    jedem Lesen/Schreiben setzt f_rw sie (HP_OWNPOS, auch beim Original). */
 static unsigned long f_sp;              /* NK_SEEK (f_open, f_seek)   */
-static WORD f_reopen(void)
+static WORD f_reopen(WORD mode)
 {
     WORD k, h;
     if (!hp_sel)
         return NK_E_INUSE;
     for (k = 0; k < NFH; k++)
-        if (HP(k)[HP_TASK] == (BYTE)(cur_task + 1) && !fstricmp((LPCSTR)HP(k), fbuf)) {
+        if (((mode & 0x70) ? HP(k)[HP_TASK] && sh_read(HP(k)[HP_MODE], mode)
+                           : HP(k)[HP_TASK] == (BYTE)(cur_task + 1)) &&
+            !fstricmp((LPCSTR)HP(k), fbuf)) {
             h = DosDup(k);
             if (NK_FAILED(h) || h >= NFH) {
                 if (!NK_FAILED(h))
@@ -1269,10 +1293,16 @@ static WORD f_reopen(void)
             fmemcpy(HP(h), HP(k), HP_SZ);
             HP(h)[85] = 0;
             HP(h)[HP_OWNPOS] = HP(k)[HP_OWNPOS] = 1;
+            if (mode & 0x70) {
+                HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
+                HP(h)[HP_MODE] = (BYTE)(mode & 0x73) | HP_RO;
+            }
             return h;
         }
     return NK_E_INUSE;
 }
+static WORD f_create(LPCSTR name);
+static WORD derr(WORD f);
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
@@ -1281,8 +1311,8 @@ static WORD f_open(LPCSTR name, WORD mode)
     fstrncpy(fbuf, name, sizeof(fbuf));
     h = (mode & 3) ? fapi_call(NK_OPEN, (WORD)fbuf, OPEN_RW, 0)
                    : fapi_call(NK_OPEN, (WORD)fbuf, 0, 0);
-    if (h == NK_E_INUSE && !(mode & 0x70))  /* Kompatibilitaetsmodus */
-        return f_reopen();
+    if (h == NK_E_INUSE && (!(mode & 0x70) || (mode & 0x73) == 0x40))
+        return f_reopen(mode);
     if (!NK_FAILED(h) && h < NFH) {
                                         /* Groesse: hinter das Ende setzen,
                                            NK_SEEK gibt die echte Stelle
@@ -1298,8 +1328,22 @@ static WORD f_open(LPCSTR name, WORD mode)
         f_sp = 0;
         fapi_call(NK_SEEK, h, (WORD)&f_sp, 0);
         fh[h].pos = 0;
-        hp_note(h);
+        hp_note(h, mode);
     }
+    return h;
+}
+/* fuer stg.c: oeffnen (how = 1: anlegen), Fehler als DOS-Nummer (32 =
+   Freigabe) */
+WORD f_share(LPCSTR name, WORD mode, WORD how, WORD FAR *e)
+{
+    WORD h = how ? f_create(name) : f_open(name, mode);
+    *e = 0;
+    if (NK_FAILED(h)) {
+        *e = h == NK_E_INUSE ? 32 : derr(h);
+        return 0xFFFF;
+    }
+    if (how && hp_sel && h < NFH)
+        HP(h)[HP_MODE] = (BYTE)mode;
     return h;
 }
 static WORD f_create(LPCSTR name)
@@ -1310,13 +1354,15 @@ static WORD f_create(LPCSTR name)
     h = fapi_call(NK_CREATE, (WORD)fbuf, 0, 0);
     if (!NK_FAILED(h) && h < NFH) {
         fh[h].pos = fh[h].size = 0;
-        hp_note(h);
+        hp_note(h, 2);
     }
     return h;
 }
 static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
 {
     WORD got = 0, k, r;
+    if (fn == NK_WRITE && hp_sel && h < NFH && HP(h)[HP_TASK] && (HP(h)[HP_MODE] & HP_RO))
+        return 0xFFFF;                          /* nur zum Lesen offen   */
     if (!n && fn == NK_WRITE && h < NFH) {    /* wie DOS: 0 Byte schreiben */
         static unsigned long ns;                /* = Groesse auf die Stelle */
         ns = fh[h].pos;                         /* (Word 6: Hilfsdatei)    */
@@ -1515,7 +1561,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         /* wie Windows: Name ohne Pfad auch im Windows- und SYSTEM-
            Verzeichnis, beim Programm und im PATH suchen (MAIN.CPL oeffnet
            die .FOT-Dateien aus [fonts] so) */
-        if (NK_FAILED(h) && !(st & 0x8000) && path_find(name, p, 128))
+        if (NK_FAILED(h) && h != NK_E_INUSE && !(st & 0x8000) && path_find(name, p, 128))
             h = f_open(p, st & 0x73);
     }
     if (w16_trace == 2) { glogs("OpenFile ", name); glogs(" -> ", NK_FAILED(h) ? "fehlt" : p); }
@@ -1547,7 +1593,15 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
         }
     }
     if (NK_FAILED(h)) {
-        *(WORD FAR *)(of + 2) = derr(h) == 5 ? 5 : 2;
+        /* belegt ist nicht "nicht gefunden": 32 wie Windows mit SHARE; nur
+           nach dem Dasein gefragt (OF_EXIST), geht es dort im Kompatibili-
+           taetsmodus auch bei einer offenen Datei (R_SHR) */
+        if (h == NK_E_INUSE) {
+            if ((st & 0x4070) == 0x4000 && !sh_held())
+                return 1;
+            *(WORD FAR *)(of + 2) = 32;
+        } else
+            *(WORD FAR *)(of + 2) = derr(h) == 5 ? 5 : 2;
         return 0xFFFF;
     }
     if (st & 0x4000) {                          /* OF_EXIST: wieder zu      */
@@ -2716,8 +2770,10 @@ fail:
    zurueckgestellt (Windows tat es auch nicht). 21.12.2026 */
 short API AnsiToOem(LPCSTR a, LPSTR o);
 int shell_doc(LPCSTR cmd, LPCSTR FAR *out);
+int shell_dde(void);
 WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
 {
+    LPCSTR c;
     WORD i;
     if (dir && *dir) {
         for (i = 0; dir[i] && i < sizeof(fbuf) - 1; i++)
@@ -2727,8 +2783,15 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
         if (!NK_FAILED(DosChDir(fbuf)) && fbuf[1] == ':')
             DosSelectDisk(up(fbuf[0]) - 'A');
     }
-    if (shell_doc(cmd, &cmd) == 31)             /* Dokument (user2.c)    */
+    i = shell_doc(cmd, &c);                     /* Dokument (user2.c)    */
+    if (i == 31)
         return 31;
+    if (i) {
+        if (shell_dde())                        /* Programm laeuft schon */
+            return 33;
+        shell_doc(cmd, &c);                     /* Puffer ist ueberholt  */
+        cmd = c;
+    }
     return WinExec(cmd, show);
 }
 

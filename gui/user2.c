@@ -902,7 +902,11 @@ static LPCSTR ext_of(LPCSTR f)
    -> sx_as, 1 gefunden */
 static const char __far k_shop[] = "\\shell\\open\\command";
 LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
-static int assoc_reg(LPCSTR e)
+static const char __far k_dde[] = "\\shell\\open\\ddeexec";
+static const char __far k_dapp[] = "\\shell\\open\\ddeexec\\application";
+static const char __far k_dtop[] = "\\shell\\open\\ddeexec\\topic";
+/* Wert von Klasse der Endung e + sub -> sx_as */
+static int cls_val(LPCSTR e, LPCSTR sub)
 {
     static LONG n;                              /* SS != DS              */
     WORD k;
@@ -913,9 +917,36 @@ static int assoc_reg(LPCSTR e)
         return 0;
     fstrncpy(sx_cmd, sx_as, sizeof(sx_as));
     k = fstrlen(sx_cmd);
-    fstrncpy(sx_cmd + k, k_shop, sizeof(sx_cmd) - k);
+    fstrncpy(sx_cmd + k, sub, sizeof(sx_cmd) - k);
     n = sizeof(sx_as);
     return !RegQueryValue(1UL, sx_cmd, sx_as, &n) && sx_as[0];
+}
+static int assoc_reg(LPCSTR e) { return cls_val(e, k_shop); }
+/* Dokument ueber DDE an das schon laufende Programm geben, wie Windows
+   3.1 (Schluessel ddeexec; Excel 5 fragt dann bei derselben Mappe nach):
+   1 = erledigt, 0 = nicht vorgesehen oder das Programm laeuft nicht */
+int dde_exec(LPCSTR app, LPCSTR topic, LPCSTR cmd);             /* ddeprog.c */
+static char __far dx_app[32], __far dx_top[32], __far dx_c[256], __far dx_f[FAPI_PATHLEN];
+static int dde_doc(LPCSTR file)
+{
+    LPCSTR e = ext_of(file), q;
+    WORD i, k;
+    if (!e || !cls_val(e, k_dapp))
+        return 0;
+    fstrncpy(dx_app, sx_as, sizeof(dx_app));
+    fstrncpy(dx_top, cls_val(e, k_dtop) ? (LPCSTR)sx_as : (LPCSTR)"System", sizeof(dx_top));
+    if (!cls_val(e, k_dde))
+        return 0;
+    full_path(file, dx_f, sizeof(dx_f));
+    for (i = k = 0; sx_as[i] && k < sizeof(dx_c) - 1; )
+        if (sx_as[i] == '%' && sx_as[i + 1] == '1') {
+            for (q = dx_f; *q && k < sizeof(dx_c) - 1; )
+                dx_c[k++] = *q++;
+            i += 2;
+        } else
+            dx_c[k++] = sx_as[i++];
+    dx_c[k] = 0;
+    return dde_exec(dx_app, dx_top, dx_c);
 }
 /* -> sx_cmd = Befehl fuer die Datei, 1 gefunden. Erst WIN.INI (dort steht
    der ganze Aufruf; in der Registrierung oeffnen Excel und Word die Datei
@@ -988,9 +1019,11 @@ static int is_file(LPCSTR f)                    /* f ANSI                */
     DosClose(h);
     return 1;
 }
+static char sd_f[FAPI_PATHLEN];         /* Datei des letzten shell_doc   */
+int shell_dde(void) { return dde_doc(sd_f); }
 int shell_doc(LPCSTR cmd, LPCSTR FAR *out)
 {
-    static char f[FAPI_PATHLEN];
+    char *f = sd_f;
     LPCSTR e, x;
     WORD i, k;
     char q;
@@ -999,11 +1032,11 @@ int shell_doc(LPCSTR cmd, LPCSTR FAR *out)
     q = *cmd == '"' ? '"' : ' ';
     if (q == '"')
         cmd++;
-    for (i = 0; cmd[i] && cmd[i] != q && i < sizeof(f) - 1; i++)
+    for (i = 0; cmd[i] && cmd[i] != q && i < sizeof(sd_f) - 1; i++)
         f[i] = cmd[i];
     f[i] = 0;
     if (q == ' ' && cmd[i] == ' ' && !ext_of(f)) {
-        fstrncpy(f, cmd, sizeof(f));            /* C:\Eigene Dateien\... */
+        fstrncpy(f, cmd, sizeof(sd_f));            /* C:\Eigene Dateien\... */
         if (!is_file(f))
             return 0;
     }
@@ -1034,7 +1067,9 @@ WORD API ShellExecute(HWND h, LPCSTR op, LPCSTR file, LPCSTR par, LPCSTR dir, sh
             sx_cmd[n++] = ' ';
             fstrncpy(sx_cmd + n, par, sizeof(sx_cmd) - n);
         }
-    } else if (!assoc(file))
+    } else if (dde_doc(file))
+        return 33;
+    else if (!assoc(file))
         return 31;                              /* SE_ERR_NOASSOC        */
     return WinExec(sx_cmd, show);
 }

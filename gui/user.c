@@ -1449,7 +1449,16 @@ static void activate_next(void)
     short i;
     HWND oh = active;
     struct wnd FAR *o = wptr(oh);
-    for (i = 0; i < ww_top; i++)
+    /* ein Dialog (WS_POPUP mit Besitzer) gibt an seinen Besitzer zurueck,
+       nicht an das naechste Fenster: Excel 5 zeigt beim Start sein
+       Startbild ueber dem Hauptfenster - es wurde nach "Dateireservierung"
+       aktiv, und sein Abbau mitten im Laden meldete Excel eine
+       Aktivierung, die es dort nicht vertraegt */
+    if (o && (o->style & WS_POPUP) && (b = wptr(o->owner)) != 0 &&
+        (!b->visible || (b->style & (WS_CHILD | WS_MINIMIZE)) || no_act(b)))
+        b = 0;
+    if (!b)
+      for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
             &ww[i] != o && !no_act(&ww[i]) && (!b || ww[i].z > b->z))
             b = &ww[i];

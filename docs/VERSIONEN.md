@@ -147,6 +147,12 @@ zeichnen auch nach dem ersten Bild neu, die Auswahl behält dabei ihre
 Nummer (3.1). Geprüft: beide Setups in QEMU auf beiden Linien, RUNALL ohne
 neue Abweichung, R_CTL in 86Box SCAT 286/25 mit 16 MB.
 
+Dieselbe Mappe zweimal (24.12.2026; 5.7 und 6.7, Merkliste (185)):
+Einträge auf Dokumente gehen per DDE an das laufende Programm, ein
+zweites Excel öffnet die Mappe schreibgeschützt, schreibgeschützte
+Mappen mit Makros sind nicht mehr leer. Geprüft in QEMU mit Excel 5
+(16 MB), Sollwerte aus Windows 3.11 mit SHARE auf `main`.
+
 Kopieren von CD und auf HPFS (Entscheidung des Nutzers, 24.12.2026; 5.7
 und 6.7, die Platzsuche auch 5.6.1 und 6.6.1): `alloc_run` in hpfs.c
 überspringt belegte Bytes am Stück; HPFS liest bis 15 Sektoren voraus
