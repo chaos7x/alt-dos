@@ -459,6 +459,72 @@ def i_media():
     return p
 
 
+def i_reversi():
+    """Ausschnitt des Spielbretts, 3 x 3 Felder mit schwarzen und weissen
+    Steinen"""
+    p = Pic()
+    p.rect(2, 2, 31, 31, DGRY)                  # Schatten
+    p.rect(0, 0, 30, 30, DGRN, BLK)
+    for i in (10, 20):
+        p.hline(1, 29, i, BLK)
+        p.vline(i, 1, 29, BLK)
+    rund = ((2, 4), (1, 5), (0, 6), (0, 6), (0, 6), (1, 5), (2, 4))
+    for r, zeile in enumerate(('.WB', 'WBW', 'BW.')):
+        for s, f in enumerate(zeile):
+            if f == '.':
+                continue
+            x, y = 2 + s * 10, 2 + r * 10
+            for dy, (a, b) in enumerate(rund):
+                p.hline(x + a, x + b, y + dy, WHT if f == 'W' else BLK)
+            if f == 'W':                        # Kante unten rechts
+                p.hline(x + 2, x + 4, y + 6, LGRY)
+                p.vline(x + 6, y + 2, y + 4, LGRY)
+            else:                               # Glanz oben links
+                p.hline(x + 2, x + 3, y + 1, LGRY)
+                p.px(x + 1, y + 2, LGRY)
+    return p
+
+
+def i_winmine():
+    """Mine mit Zuendern auf einem erhabenen Feld"""
+    p = Pic()
+    p.rect(1, 1, 30, 30, LGRY, BLK)
+    for i in (2, 3):
+        p.hline(i, 31 - i, i, WHT)
+        p.vline(i, i, 31 - i, WHT)
+        p.hline(i, 31 - i, 31 - i, DGRY)
+        p.vline(31 - i, i, 31 - i, DGRY)
+    for d in (15, 16):                          # Zuender gerade ...
+        p.vline(d, 6, 25, BLK)
+        p.hline(6, 25, d, BLK)
+    for d in (0, 1):                            # ... und schraeg
+        p.line(8 + d, 8, 23, 23 - d, BLK)
+        p.line(8, 8 + d, 23 - d, 23, BLK)
+        p.line(23 - d, 8, 8, 23 - d, BLK)
+        p.line(23, 8 + d, 8 + d, 23, BLK)
+    p.circle(15.5, 15.5, 7.2, BLK, BLK)
+    p.rect(12, 12, 14, 14, WHT)
+    p.px(14, 14, LGRY)
+    p.rect(15, 6, 16, 7, RED)                   # Zuenderkappe
+    return p
+
+
+def i_cardfile():
+    """Karteikarten hintereinander, vorn eine mit Reiter und Zeilen"""
+    p = Pic()
+    for i, c in enumerate((CYN, YEL)):
+        x, y = 9 - i * 4, 3 + i * 5
+        p.rect(x, y, x + 21, y + 14, c, BLK)
+        p.rect(x + 2 + i * 6, y - 2, x + 9 + i * 6, y, c, BLK)
+        p.hline(x + 3 + i * 6, x + 8 + i * 6, y, c)
+    p.rect(1, 13, 25, 29, WHT, BLK)
+    p.hline(2, 24, 17, RED)
+    for y in (20, 23, 26):
+        p.hline(4, 22 if y < 26 else 15, y, DBLU)
+    p.hline(4, 12, 15, BLK)
+    return p
+
+
 def i_winhelp():
     """Hilfe: Buch mit Fragezeichen"""
     p = Pic()
@@ -485,6 +551,7 @@ ICONS = {
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'WINHELP': i_winhelp,
+    'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,
 }
 
 

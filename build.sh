@@ -815,7 +815,7 @@ osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
     wlink option quiet format windows name $B/$osf_n.exe \
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o$osf_objs,$B/w16libc.o,$B/w16math.o @$B/$osf_n.lnk
-    wrc -q -bt=windows -r -i=$osf_d -i=$WATCOM/h/win -fo=$B/$osf_n.res $osf_d/*.rc
+    wrc -q -bt=windows -r -i=$osf_d -i=$B/icons -i=$WATCOM/h/win -fo=$B/$osf_n.res $osf_d/*.rc
     wrc -q -bt=windows $B/$osf_n.res $B/$osf_n.exe
     rm -f $B/osf_*.o
 }

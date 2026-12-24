@@ -34,8 +34,8 @@ IDA_WINEMINE ACCELERATORS
     "X", IDM_EXIT
 }
 
-/* @makedep: winemine.ico */
-WINEMINE ICON "rc/winemine.ico"
+/* Geaendert fuer AT-DOS: eigenes Symbol aus tools/mkicons.py */
+WINEMINE ICON "WINMINE.ICO"
 
 /* @makedep: faces.bmp */
 FACES BITMAP "rc/faces.bmp"

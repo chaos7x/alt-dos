@@ -27,6 +27,11 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Zusammenführen (vorher lud er in allen drei Fällen und verwarf die
   Karten).
 - `pbrush/paint.c`: `LB_DIR` mit fernem Zeiger.
+- Symbole (25.12.2026): Reversi und Kartei hatten keins (die Zeile in
+  `reversi.rc` war auskommentiert, `othello.ico` fehlt bei osFree),
+  Minesweeper zeigte das Wine-Zahnrad. Alle drei nehmen jetzt eigene
+  Zeichnungen aus `tools/mkicons.py` (`REVERSI`, `WINMINE`, `CARDFILE`);
+  `rc/winemine.ico` ist entfallen (WINMINE.EXE 84 -> 17 KB).
 
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über

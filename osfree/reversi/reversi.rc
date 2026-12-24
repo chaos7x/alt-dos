@@ -8,7 +8,8 @@
 #include "othello.h"
 
 /* Иконка приложения */
-//ICON    WD_MAIN    othello.ico
+/* Geaendert fuer AT-DOS: eigenes Symbol aus tools/mkicons.py */
+WD_MAIN ICON "REVERSI.ICO"
 
 /* Битмапы для меню цветов (должны лежать в папке проекта) */
 MI_COLOR0  BITMAP color0.bmp

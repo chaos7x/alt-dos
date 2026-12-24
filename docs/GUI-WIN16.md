@@ -5414,6 +5414,9 @@ Win16-Schicht, der Quelltext ist da.
   Programm-Manager legt bei einer neuen ATPROG.INI Kartei und
   Paintbrush in „Zubehör“, Reversi und Minesweeper in eine Gruppe
   „Spiele“ (als Symbol, wie Windows 3.1).
+- Symbole von Reversi, Minesweeper und Kartei seit 25.12.2026 (6.7) aus
+  `tools/mkicons.py` (vom Nutzer gemeldet: Reversi ohne Symbol),
+  `osfree/README.md`.
 - Nicht übernommen: Charmap (Win32/Unicode aus ReactOS) und Solitaire
   (C++ mit CardLib) – bräuchten eine Portierung.
 
