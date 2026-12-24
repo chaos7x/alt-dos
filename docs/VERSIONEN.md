@@ -1779,5 +1779,9 @@ Neu in 5.7:
   `PROC_INFO3` (3) liegt. `KILL`, TASKMAN und der Task-Manager meldeten
   Erfolg, das Programm lief weiter; mit Zeiger 0 überschrieb der Kernel den
   Anfang der Daten des Aufrufers. 5.6 und 5.6.1 haben den Fehler auch
-  (Kandidat für 5.6.2). 86Box `mr286` (286/25, 4 MB): `KILL SLEEP` beendet
+  (in 5.6.2 behoben). 86Box `mr286` (286/25, 4 MB): `KILL SLEEP` beendet
   das Programm, `REFTEST` 170 Prüfungen, 0 Fehler (vorher Schutzverletzung).
+  Endet ein Programm der Oberfläche so, wird jetzt das nächste Fenster
+  aktiv (`user_task_end`, vorher nahm keins mehr Tasten an), und der
+  Task-Manager gibt nach einer Rückfrage den Fokus an seine Liste zurück;
+  auch in 5.6.2 und auf `main`. QEMU, mit 5.6.2 auch 86Box `mr286`.

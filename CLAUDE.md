@@ -1461,7 +1461,7 @@ R_ELL /Rm /Kmg und `GDI.Formen.*` mit Sollwerten, `docs/WIN16-TEST.md`
 (198) SDK auf dem 286 geprüft (24.12.2026, `docs/SDK-DDK.md` auf `main`):
 Programme und Vorlagen aus dem Archiv von `main` laufen auf 5.7. Dabei
 `PROC_KILL` repariert (`docs/VERSIONEN.md` „Programme beenden ging nicht“),
-für 5.6.2 vorgemerkt (Zweig `5.6`, eine Zeile in kernel.c). Beim Rückport
+in 5.6.2 übernommen (in Prüfung, `test-5.6.2`, Zweig `5.6`). Beim Rückport
 von (157)/(158) `REFTEST` mitnehmen, es kennt 5.x (ohne Threads).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
