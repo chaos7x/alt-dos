@@ -308,7 +308,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Seit 6.7/5.7 auch „System“ (Auslagerungsdatei, Platten-Cache, Sprache
   der Programme) und „Netzwerk“ (Adresse oder DHCP, DNS, Rechnername,
   Firewall) in `CTLSYS.EXE` – beide ändern nur ihre Zeilen in der
-  CONFIG.SYS (alte Fassung `CONFIG.BAK`);
+  CONFIG.SYS (alte Fassung `CONFIG.BAK`); „System“ öffnet in 6.7 auch den
+  Geräte-Manager (`DEVMGR.EXE`);
   fremde Win16-Module (`.CPL`) aus `\DOS\SYSTEM` über den Helfer
   `CPLRUN.EXE`, `docs/GUI-NATIV.md`.
 - Klangrecorder (`KLANGREC.EXE`, 6.6, eigener Entwurf nach dem Vorbild
@@ -1604,6 +1605,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
   Hauptgruppe (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
   „DISKMAN“).
+- `DEVMGR` (6.7, 24.12.2026), der Geräte-Manager der Oberfläche: was im
+  Rechner steckt als Baum – nach Typ, nach Verbindung oder nach
+  Ressourcen –, Geräte ohne Treiber unter „Andere Geräte“; Eigenschaften
+  mit Treiberdatei, E/A-Bereichen, IRQ, DMA und wer sie mitbenutzt. Zeigt
+  nur an, geändert wird nichts. Systemsteuerung, „System“, Diskette 6
+  (`docs/WERKZEUGE.md` „DEVMGR“).
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor. `ATDOS.SYS` schreibt SYS auf Platten am

@@ -80,6 +80,9 @@ Darüber hinaus:
   festen Buchstaben bekommen oder als Ordner erscheinen.
   Ist hinter einer Partition Platz frei, lässt sie sich verlängern, ohne
   dass Daten verloren gehen.
+- **Geräte-Manager** (ab 6.7): zeigt als Baum, was im Rechner steckt,
+  welcher Treiber es bedient und wo noch einer fehlt. Er steht in der
+  Systemsteuerung unter „System“.
 
 Die vollständige, technische Liste steht in
 [docs/FUNKTIONEN.md](docs/FUNKTIONEN.md).

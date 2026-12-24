@@ -1035,3 +1035,36 @@ gewachsen, 1 schon so groß wie möglich, 2 Unterbrochenes offen (`/TEST`),
   Schreibprotokoll der Platte nachgestellt und fortgesetzt. Startlaufwerk
   C: mit HPFS und mit FAT16 -> FAT32, danach gestartet. 86Box (386DX/40,
   4 MB, AHA-154xC): FAT16, FAT32, HPFS und ext2, ohne Fehler.
+
+## DEVMGR (6.7, 24.12.2026)
+
+Wunsch des Nutzers: ein Geräte-Manager in der Oberfläche, im Aussehen wie
+bei Windows 2000. Erste Stufe, nur Anzeige (Entscheidung des Nutzers):
+Treiber laden, entfernen oder eintragen kann er nicht, dafür nennt er
+`SETUP /HW`. Eigener Code: `apps/task_devmgr.c`, `DEVMGR.EXE` in `\DOS`,
+Diskette 6; Aufruf über Systemsteuerung, „System“, „Geräte-Manager...“.
+
+- **Ansichten**: Geräte nach Typ, nach Verbindung (Computer, PCI-Bus,
+  Brücken, ISA) und Ressourcen nach Typ (DMA, E/A, IRQ). „Ausgeblendete
+  Geräte anzeigen“ nimmt Treiber ohne eigene Hardware dazu (Box-Module,
+  Dateisysteme). Geräte ohne Treiber stehen offen unter „Andere Geräte“.
+- **Eigenschaften**: Allgemein (Typ, Hersteller, Ort, PCI- oder
+  PnP-Kennung, Zustand), Treiber (Datei, Datum, Größe, Betriebsart,
+  Fähigkeiten aus `DRV_INFO`), Ressourcen samt „Gemeinsam genutzt mit“.
+- **Woher**: PCI, ISA-PnP und angemeldete Ports/IRQ/DMA über `DosBusInfo`,
+  Treiber über `DosDrvInfo`/`DosDrvDdi`, Laufwerke über `DosDiskInfo`; die
+  Bausteine jedes AT (Zeitgeber, Interrupt- und DMA-Controller, Uhr) sind
+  fest eingetragen. Welcher Treiber zu einer Karte ohne Treiber passt,
+  steht in `\DOS\SYSTEM\HW.LST` (aus `tools/treiber.def`). Gelesen werden
+  nur Kernelauskünfte, der Geräte-Manager fasst keinen Port an.
+- **Symbole**: 24 eigene Bilder 16×16 als Textraster in `tools/mkicons.py`
+  (`DEVICONS`), beim Bauen `devicons.h`.
+- **Grenzen**: Speicherbereiche von PCI-Karten, Modellnamen der Platten und
+  einzelne USB-Geräte zeigt er nicht, dafür fehlt ein Kernelaufruf. ISA-
+  Karten ohne Plug and Play sieht er nur, wenn ein Treiber sie bedient.
+  Der Name ist der, den der Treiber meldet.
+
+Geprüft: QEMU (PCI mit RTL8139, SB16, UHCI, dazu AHCI, HD-Audio, e1000 und
+VirtIO ohne Treiber; ISA-Rechner mit 4 MB; 16 und 256 Farben; Maus und
+Tastatur; Englisch) und 86Box (386DX/40, 4 MB, AHA-154xC, NE2000, SB AWE32,
+GD5434, serielle Maus; P3B-F mit Trio3D, AIC-7xxx, RTL8139, UHCI).

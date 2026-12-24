@@ -300,3 +300,9 @@ msgstr "The line DEVICE=TCPIP.SYS would exceed 127 characters. Nothing was chang
 
 msgid "CTLSYS läuft nur in der Oberfläche (GUI).\r\n"
 msgstr "CTLSYS runs only in the desktop (GUI).\r\n"
+
+msgid "Der GerΣte-Manager fehlt (Setup-Diskette 6)."
+msgstr "Device Manager is missing (setup disk 6)."
+
+msgid "Ge&rΣte-Manager..."
+msgstr "&Device Manager..."

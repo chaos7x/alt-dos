@@ -1031,7 +1031,8 @@ Bereiche „System“ und „Netzwerk“ in einem eigenen Programm `CTLSYS.EXE`
   und Größe; angeboten werden nur Laufwerke, die der Kernel nimmt: feste
   Platten mit FAT und das Startlaufwerk), Platten-Cache (`CACHE=min,s,max`),
   Sprache der Programme (`SET LANG=`, `docs/MEHRSPRACHIG.md`), dazu der
-  Zustand von jetzt. Auf 5.x ohne Sprache, und „Keine“ ist dort die
+  Zustand von jetzt. „Geräte-Manager...“ startet `DEVMGR.EXE` (24.12.2026,
+  `docs/WERKZEUGE.md` „DEVMGR“). Auf 5.x ohne Sprache und Geräte-Manager, und „Keine“ ist dort die
   Vorgabe (keine SWAPPATH-Zeile).
 - **Netzwerk**: Zustand je Karte (Verbindung, Adresse, Gateway, DNS), DHCP
   erneuern und freigeben. Adresse, DNS, Firewall und IPv6 stehen in der

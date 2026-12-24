@@ -1,0 +1,669 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_devmgr.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "GerΣte-Manager"
+msgstr "Device Manager"
+
+msgid "Andere GerΣte"
+msgstr "Other devices"
+
+msgid "Anschlⁿsse (COM und LPT)"
+msgstr "Ports (COM and LPT)"
+
+msgid "Audio-, Video- und Gamecontroller"
+msgstr "Sound, video, game controllers"
+
+msgid "CD-ROM-Laufwerke"
+msgstr "CD-ROM drives"
+
+msgid "Computer"
+msgstr "Computer"
+
+msgid "EingabegerΣte (HID)"
+msgstr "Input devices (HID)"
+
+msgid "Diskettencontroller"
+msgstr "Floppy controllers"
+
+msgid "Diskettenlaufwerke"
+msgstr "Floppy drives"
+
+msgid "Grafikkarten"
+msgstr "Video cards"
+
+msgid "IDE-ATA/ATAPI-Controller"
+msgstr "IDE ATA/ATAPI controller"
+
+msgid "Laufwerke"
+msgstr "Disks"
+
+msgid "MΣuse und andere ZeigegerΣte"
+msgstr "Mice and other pointers"
+
+msgid "Netzwerkadapter"
+msgstr "Network cards"
+
+msgid "Treiber ohne eigene Hardware"
+msgstr "Drivers without hardware"
+
+msgid "PCMCIA-Adapter"
+msgstr "PCMCIA adapter"
+
+msgid "SCSI- und RAID-Controller"
+msgstr "SCSI and RAID controllers"
+
+msgid "SystemgerΣte"
+msgstr "System"
+
+msgid "Tastaturen"
+msgstr "Keyboards"
+
+msgid "USB-Controller"
+msgstr "USB controller"
+
+msgid "Intel"
+msgstr "Intel"
+
+msgid "NCR/Symbios"
+msgstr "NCR/Symbios"
+
+msgid "Cirrus Logic"
+msgstr "Cirrus Logic"
+
+msgid "Matrox"
+msgstr "Matrox"
+
+msgid "3dfx"
+msgstr "3dfx"
+
+msgid "Tseng Labs"
+msgstr "Tseng Labs"
+
+msgid "Trident"
+msgstr "Trident"
+
+msgid "Realtek"
+msgstr "Realtek"
+
+msgid "Adaptec"
+msgstr "Adaptec"
+
+msgid "BusLogic"
+msgstr "BusLogic"
+
+msgid "Ensoniq"
+msgstr "Ensoniq"
+
+msgid "Creative"
+msgstr "Creative"
+
+msgid "Red Hat (VirtIO)"
+msgstr "Red Hat (VirtIO)"
+
+msgid "VirtualBox"
+msgstr "VirtualBox"
+
+msgid "VMware"
+msgstr "VMware"
+
+msgid "National Semiconductor"
+msgstr "National Semiconductor"
+
+msgid "Apple"
+msgstr "Apple"
+
+msgid "Texas Instruments"
+msgstr "Texas Instruments"
+
+msgid "Winbond"
+msgstr "Winbond"
+
+msgid "Intel 82424 Host-Brⁿcke"
+msgstr "Intel 82424 Host bridge"
+
+msgid "Intel 82378 ISA-Brⁿcke"
+msgstr "Intel 82378 ISA bridge"
+
+msgid "Intel 82437FX Host-Brⁿcke"
+msgstr "Intel 82437FX Host bridge"
+
+msgid "Intel 82371FB ISA-Brⁿcke"
+msgstr "Intel 82371FB ISA bridge"
+
+msgid "Intel 82371FB IDE-Controller"
+msgstr "Intel 82371FB IDE controller"
+
+msgid "Intel 82441FX Host-Brⁿcke"
+msgstr "Intel 82441FX Host bridge"
+
+msgid "Intel 82371SB ISA-Brⁿcke"
+msgstr "Intel 82371SB ISA bridge"
+
+msgid "Intel 82371SB IDE-Controller"
+msgstr "Intel 82371SB IDE controller"
+
+msgid "Intel 82371SB USB-Controller"
+msgstr "Intel 82371SB USB controller"
+
+msgid "Intel 82437VX Host-Brⁿcke"
+msgstr "Intel 82437VX Host bridge"
+
+msgid "Intel 82439TX Host-Brⁿcke"
+msgstr "Intel 82439TX Host bridge"
+
+msgid "Intel 82371AB/EB ISA-Brⁿcke"
+msgstr "Intel 82371AB/EB ISA bridge"
+
+msgid "Intel 82371AB/EB IDE-Controller"
+msgstr "Intel 82371AB/EB IDE controller"
+
+msgid "Intel 82371AB/EB USB-Controller"
+msgstr "Intel 82371AB/EB USB controller"
+
+msgid "Intel 82371AB/EB Energieverwaltung"
+msgstr "Intel 82371AB/EB power management"
+
+msgid "Intel 82443BX Host-Brⁿcke"
+msgstr "Intel 82443BX Host bridge"
+
+msgid "Intel 82443BX AGP-Brⁿcke"
+msgstr "Intel 82443BX AGP bridge"
+
+msgid "Intel Q35 Host-Brⁿcke"
+msgstr "Intel Q35 Host bridge"
+
+msgid "Intel ICH9 LPC-Brⁿcke"
+msgstr "Intel ICH9 LPC bridge"
+
+msgid "Intel ICH9 SATA-Controller (AHCI)"
+msgstr "Intel ICH9 SATA controller (AHCI)"
+
+msgid "Intel ICH9 SMBus-Controller"
+msgstr "Intel ICH9 SMBus controller"
+
+msgid "Intel AC'97-Audiocontroller"
+msgstr "Intel AC'97 audio"
+
+msgid "QEMU-Standardgrafik"
+msgstr "QEMU standard VGA"
+
+msgid "Cirrus Logic GD5430"
+msgstr "Cirrus Logic GD5430"
+
+msgid "Cirrus Logic GD5434"
+msgstr "Cirrus Logic GD5434"
+
+msgid "Cirrus Logic GD5446"
+msgstr "Cirrus Logic GD5446"
+
+msgid "S3 Trio3D/2X"
+msgstr "S3 Trio3D/2X"
+
+msgid "Matrox Millennium"
+msgstr "Matrox Millennium"
+
+msgid "Ensoniq AudioPCI"
+msgstr "Ensoniq AudioPCI"
+
+msgid "Ensoniq AudioPCI 97"
+msgstr "Ensoniq AudioPCI 97"
+
+msgid "VirtIO-Netzwerkkarte"
+msgstr "VirtIO network card"
+
+msgid "VirtIO-Platte"
+msgstr "VirtIO disk"
+
+msgid "VirtIO-Speicherballon"
+msgstr "VirtIO balloon"
+
+msgid "VirtIO-Seriell"
+msgstr "VirtIO serial"
+
+msgid "VirtIO-SCSI-Controller"
+msgstr "VirtIO SCSI controller"
+
+msgid "VirtIO-Zufallsgenerator"
+msgstr "VirtIO random numbers"
+
+msgid "IDE-Controller"
+msgstr "IDE controller"
+
+msgid "SATA-Controller"
+msgstr "SATA controller"
+
+msgid "SCSI-Controller"
+msgstr "SCSI controller"
+
+msgid "RAID-Controller"
+msgstr "RAID controller"
+
+msgid "Massenspeicher-Controller"
+msgstr "Mass storage controller"
+
+msgid "Netzwerkkarte"
+msgstr "Network card"
+
+msgid "Grafikkarte"
+msgstr "VGA card"
+
+msgid "Videocontroller"
+msgstr "Video device"
+
+msgid "Audiocontroller"
+msgstr "Audio device"
+
+msgid "Multimedia-Controller"
+msgstr "Multimedia controller"
+
+msgid "Speichercontroller"
+msgstr "Memory controller"
+
+msgid "Host-Brⁿcke"
+msgstr "Host bridge"
+
+msgid "ISA-Brⁿcke"
+msgstr "ISA bridge"
+
+msgid "PCI-PCI-Brⁿcke"
+msgstr "PCI-PCI bridge"
+
+msgid "CardBus-Brⁿcke"
+msgstr "CardBus bridge"
+
+msgid "Brⁿcke"
+msgstr "Bridge"
+
+msgid "Serieller Anschluss"
+msgstr "Serial port"
+
+msgid "Paralleler Anschluss"
+msgstr "Parallel port"
+
+msgid "Kommunikationscontroller"
+msgstr "Communications device"
+
+msgid "SystemgerΣt"
+msgstr "System part"
+
+msgid "Prozessor"
+msgstr "Processor"
+
+msgid "USB-2.0-Controller (EHCI)"
+msgstr "USB 2.0 controller (EHCI)"
+
+msgid "USB-Controller (OHCI)"
+msgstr "USB controller (OHCI)"
+
+msgid "USB-3.0-Controller (xHCI)"
+msgstr "USB 3.0 controller (xHCI)"
+
+msgid "USB-Controller (UHCI)"
+msgstr "USB controller (UHCI)"
+
+msgid "SMBus-Controller"
+msgstr "SMBus controller"
+
+msgid "FireWire-Controller"
+msgstr "FireWire controller"
+
+msgid " (Dateisystem)"
+msgstr " (file system)"
+
+msgid "Kommunikationsanschluss"
+msgstr "Communications port"
+
+msgid "Druckeranschluss"
+msgstr "Printer port"
+
+msgid "Gameport fⁿr Joystick"
+msgstr "Joystick game port"
+
+msgid "Creative IDE-Controller"
+msgstr "Creative IDE controller"
+
+msgid "Creative AWE-Wavetable"
+msgstr "Creative AWE-Wavetable"
+
+msgid "Systemzeitgeber"
+msgstr "System timer"
+
+msgid "Programmierbarer Interruptcontroller"
+msgstr "Programmable interrupt controller"
+
+msgid "DMA-Controller"
+msgstr "DMA controller"
+
+msgid "Echtzeituhr (CMOS)"
+msgstr "Real-time clock"
+
+msgid "Systemlautsprecher"
+msgstr "System speaker"
+
+msgid "Numerischer Coprozessor"
+msgstr "Numeric coprocessor"
+
+msgid "Energieverwaltung (APM "
+msgstr "Power management (APM "
+
+msgid "Standardtastatur (AT, PS/2)"
+msgstr "Keyboard (AT, PS/2)"
+
+msgid "5,25 Zoll, 360 KB"
+msgstr "5.25 inch, 360 KB"
+
+msgid "5,25 Zoll, 1,2 MB"
+msgstr "5.25 inch, 1.2 MB"
+
+msgid "3,5 Zoll, 720 KB"
+msgstr "3.5 inch, 720 KB"
+
+msgid "3,5 Zoll, 1,44 MB"
+msgstr "3.5 inch, 1.44 MB"
+
+msgid "3,5 Zoll, 2,88 MB"
+msgstr "3.5 inch, 2.88 MB"
+
+msgid "Kommunikationsanschluss (COM"
+msgstr "Communications port (COM"
+
+msgid "Druckeranschluss (LPT"
+msgstr "Printer port (LPT"
+
+msgid "Standard-Diskettencontroller"
+msgstr "Standard floppy controller"
+
+msgid "Diskettenlaufwerk A: ("
+msgstr "Floppy drive A: ("
+
+msgid "Festplatte "
+msgstr "Disk "
+
+msgid "CD-ROM-Laufwerk C:"
+msgstr "CD-ROM drive C:"
+
+msgid "Standard-VGA-Grafikkarte"
+msgstr "Standard VGA card"
+
+msgid "Grafikkarte (EGA/CGA/MDA)"
+msgstr "Display (EGA/CGA/MDA)"
+
+msgid "Standard-PC (80486 oder h÷her)"
+msgstr "Standard PC (80486 or higher)"
+
+msgid "Standard-PC (80386)"
+msgstr "Standard PC (80386)"
+
+msgid "Standard-PC (80286)"
+msgstr "Standard PC (80286)"
+
+msgid "Ein-/Ausgabe (E/A)"
+msgstr "Input/output (I/O)"
+
+msgid "Direkter Speicherzugriff (DMA)"
+msgstr "Direct memory access (DMA)"
+
+msgid "Interruptanforderung (IRQ)"
+msgstr "Interrupt request (IRQ)"
+
+msgid "Allgemein"
+msgstr "General"
+
+msgid "Treiber"
+msgstr "Driver"
+
+msgid "Ressourcen"
+msgstr "Resources"
+
+msgid ", Funktion "
+msgstr ", function "
+
+msgid "ISA-PnP-Karte "
+msgstr "ISA PnP card "
+
+msgid "Dieser Computer"
+msgstr "This computer"
+
+msgid "keine"
+msgstr "none"
+
+msgid "Dieses GerΣt ist betriebsbereit. Der Treiber "
+msgstr "This device is working properly. Driver "
+
+msgid " ist geladen."
+msgstr " is loaded."
+
+msgid "\n\nEr arbeitet im Abfragebetrieb, also ohne Interrupt."
+msgstr "\n\nIt works in polling mode, without an interrupt."
+
+msgid "Dieses GerΣt ist betriebsbereit. AT-DOS bedient es selbst, ein eigener Treiber ist nicht n÷tig."
+msgstr "This device is working properly. AT-DOS runs it itself, no separate driver is needed."
+
+msgid "Dieses GerΣt ist betriebsbereit und braucht keinen Treiber."
+msgstr "This device is working properly and needs no driver."
+
+msgid "Dieses GerΣt lΣuft ⁿber VGA und VESA, ohne eigenen Treiber."
+msgstr "This device runs through VGA and VESA, without a driver."
+
+msgid "Fⁿr dieses GerΣt ist kein Treiber geladen."
+msgstr "No driver is loaded for this device."
+
+msgid "\n\nAT-DOS hat dafⁿr "
+msgstr "\n\nAT-DOS offers "
+
+msgid ". Er ist geladen, bedient aber eine andere Karte."
+msgstr ". It is loaded but runs a different card."
+
+msgid ". SETUP /HW sucht nach Hardware und trΣgt Treiber in die CONFIG.SYS ein."
+msgstr ". SETUP /HW searches for hardware and adds drivers to CONFIG.SYS."
+
+msgid "\n\nAT-DOS kennt keinen passenden Treiber."
+msgstr "\n\nAT-DOS has no suitable driver."
+
+msgid "GerΣtetyp:"
+msgstr "Type:"
+
+msgid "Laufwerke:"
+msgstr "Drives:"
+
+msgid "unbekannt"
+msgstr "unknown"
+
+msgid "Hersteller:"
+msgstr "Vendor:"
+
+msgid "(StandardgerΣt)"
+msgstr "(standard)"
+
+msgid ", Klasse "
+msgstr ", class "
+
+msgid " (vom BIOS eingestellt)"
+msgstr " (set by the BIOS)"
+
+msgid " (von AT-DOS eingestellt)"
+msgstr " (set by AT-DOS)"
+
+msgid "Kennung:"
+msgstr "ID:"
+
+msgid "GerΣtestatus"
+msgstr "Status"
+
+msgid "Cache leeren"
+msgstr "Flush cache"
+
+msgid "Medienwechsel"
+msgstr "Media change"
+
+msgid "Auswerfen"
+msgstr "Eject"
+
+msgid "CD-Audio"
+msgstr "CD-Audio"
+
+msgid "Energiesparen"
+msgstr "Power saving"
+
+msgid "Entladen"
+msgstr "Unload"
+
+msgid "Den Treiber enthΣlt der Kernel von AT-DOS (ATDOS.SYS)."
+msgstr "The driver is part of the AT-DOS kernel (ATDOS.SYS)."
+
+msgid "Dieses GerΣt braucht keinen Treiber."
+msgstr "This device needs no driver."
+
+msgid "Treiberdatei:"
+msgstr "Driver file:"
+
+msgid "Treiberdatum:"
+msgstr "Driver date:"
+
+msgid " Byte"
+msgstr " byte"
+
+msgid "Dateisystem (IFS=)"
+msgstr "File system (IFS=)"
+
+msgid "Treiber (DEVICE=)"
+msgstr "Driver (DEVICE=)"
+
+msgid "Beschreibung:"
+msgstr "Description:"
+
+msgid "Betriebsart:"
+msgstr "Mode:"
+
+msgid "mit Interrupt"
+msgstr "interrupt"
+
+msgid "ohne Interrupt"
+msgstr "no interrupt"
+
+msgid "Unterstⁿtzt:"
+msgstr "Supports:"
+
+msgid "E/A-Bereich"
+msgstr "I/O range"
+
+msgid "Fⁿr dieses GerΣt ist nichts angemeldet. Speicherbereiche von PCI-Karten zeigt AT-DOS nicht an."
+msgstr "Nothing is registered for this device. AT-DOS does not show memory ranges of PCI cards."
+
+msgid "Dieses GerΣt belegt keine eigenen Ressourcen."
+msgstr "This device uses no resources of its own."
+
+msgid "Ressourceneinstellungen:"
+msgstr "Resource settings:"
+
+msgid "Ressourcentyp"
+msgstr "Resource type"
+
+msgid "Einstellung"
+msgstr "Setting"
+
+msgid "Gemeinsam genutzt mit:"
+msgstr "Shared with:"
+
+msgid "Kein anderes GerΣt nutzt diese Ressourcen."
+msgstr "No other device uses these resources."
+
+msgid "Eigenschaften von "
+msgstr "Properties: "
+
+msgid "DvSeite"
+msgstr "DvSeite"
+
+msgid ""
+"Der GerΣte-Manager zeigt, was in diesem Rechner steckt und welcher Treiber es bedient. Er Σndert nichts.\n"
+"\n"
+"Ein Doppelklick auf ein GerΣt ÷ffnet die Eigenschaften mit Treiber, Port, IRQ und DMA. Ein gelbes Zeichen hei▀t: Fⁿr das GerΣt ist kein Treiber geladen.\n"
+"\n"
+"Neue Karten richtet SETUP /HW ein."
+msgstr ""
+"Device Manager shows what is in this computer and which driver runs it. It changes nothing.\n"
+"\n"
+"Double-click a device to see its properties with driver, port, IRQ and DMA. A yellow sign means: no driver is loaded for the device.\n"
+"\n"
+"SETUP /HW sets up new cards."
+
+msgid ", davon ohne Treiber: "
+msgstr ", without driver: "
+
+msgid "&Neu einlesen\tF5"
+msgstr "&Rescan\tF5"
+
+msgid "&Eigenschaften\tEingabe"
+msgstr "&Properties\tEnter"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Vorgang"
+msgstr "&Action"
+
+msgid "GerΣte nach &Typ"
+msgstr "Devices by &type"
+
+msgid "GerΣte nach &Verbindung"
+msgstr "Devices by &connection"
+
+msgid "&Ressourcen nach Typ"
+msgstr "&Resources by type"
+
+msgid "&Ausgeblendete GerΣte anzeigen"
+msgstr "Show &hidden devices"
+
+msgid "&Ansicht"
+msgstr "&View"
+
+msgid "&Bedienung\tF1"
+msgstr "&Usage\tF1"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "&Neu einlesen"
+msgstr "&Rescan"
+
+msgid "&Eigenschaften"
+msgstr "&Properties"
+
+msgid "DEVMGR läuft nur in der Oberfläche (GUI); in der Befehlszeile: MSD\r\n"
+msgstr "DEVMGR runs only in the graphical interface (GUI); use MSD\r\n"
+
+msgid "Helv"
+msgstr "Helv"
+
+msgid "DvBaum"
+msgstr "DvBaum"
+
+msgid " GerΣte"
+msgstr " items"
+
+msgid "PCI-GerΣt"
+msgstr "PCI card"
+
+msgid "ISA-PnP-GerΣt "
+msgstr "ISA PnP card "
+
+msgid "PCI-Bus"
+msgstr "PCI bus"
+
+msgid "ISA-Bus"
+msgstr "ISA bus"
+
+msgid "PCI-Bus "
+msgstr "PCI bus "
+
+msgid ", GerΣt "
+msgstr ", slot "
+
+msgid "Ort:     "
+msgstr "Location:"
+
+msgid "Gr÷▀e:"
+msgstr "Size:"
+
+msgid "Art: "
+msgstr "Type:"

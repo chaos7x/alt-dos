@@ -4,7 +4,8 @@
  * (docs/GUI-NATIV.md "Ausbau 6.7, Stufe 2"). Eigenes Programm, weil
  * CONTROL.EXE an der Groessengrenze liegt; CONTROL startet es.
  *   CTLSYS SYSTEM     Auslagerungsdatei (SWAPPATH=), Platten-Cache (CACHE=),
- *                     Sprache der Programme (SET LANG=, nur 6.x)
+ *                     Sprache der Programme (SET LANG=), Knopf zum Geraete-
+ *                     Manager (DEVMGR.EXE) - beides nur 6.x
  *   CTLSYS NETZWERK   Zustand der Karten, DHCP erneuern/freigeben; feste
  *                     Adresse, DNS, Firewall, IPv6 in der Zeile
  *                     DEVICE=TCPIP.SYS, Rechnername (/HOST:, HOSTNAME.EXE)
@@ -411,6 +412,12 @@ static long d_sys(HWND h, WORD m, WORD wp, DWORD lp)
         case 50:
             GuiWinExec("SYSINFO.EXE", SW_SHOWNORMAL);
             return 1;
+#ifdef CPU386
+        case 51:
+            if (GuiWinExec("DEVMGR.EXE", SW_SHOWNORMAL) < 32)
+                warn(h, "Der Ger\xE4te-Manager fehlt (Setup-Diskette 6).", 0);
+            return 1;
+#endif
         case IDOK:
             if (!sys_take(h))
                 return 1;
@@ -480,9 +487,12 @@ static void a_sys(void)
     LBL(8, 180, 222, "Programme ohne \xDC" "bersetzung bleiben deutsch.");
     y = 194;
 #endif
-    DlgItem(&d, 8, y, 60, 14, 50, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Sys&teminfo...");
-    DlgItem(&d, 120, y, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
-    DlgItem(&d, 178, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    DlgItem(&d, 6, y, 52, 14, 50, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Sys&teminfo...");
+#ifdef CPU386
+    DlgItem(&d, 62, y, 70, 14, 51, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Ge&r\xE4te-Manager...");
+#endif
+    DlgItem(&d, 138, y, 42, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(&d, 184, y, 46, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
     if (GuiDialogBox(tpl, d.n, 0, d_sys, 0) != IDOK) {
         cfg_free();
         return;
