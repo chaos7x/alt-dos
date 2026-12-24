@@ -1487,6 +1487,9 @@ Tests R_TXT, R_PRN, R_USER, R_IPC mit Sollwerten, `docs/GUI-WIN16.md`
 (fern), LineTo/Polyline/Polygon/PolyPolygon/Rectangle, `ell_sty` für
 RoundRect (`ew_a`/`ew_e`), Chord und Pie in gui/gdi.c, dazu
 `GDI.Kanten.*`; `docs/WIN16-TEST.md` „Gestrichelte Kanten“. 286-Code.
+(202) SETUP von CD startet am Ende nach 5 Sekunden selbst neu (main
+0d9c15a6, 24.12.2026; für 5.7): `wait_restart()` in apps/task_setup.c,
+Texte in `nls/en/task_setup.po`, falls dort vorhanden. 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
