@@ -1454,6 +1454,8 @@ Kein Auftrag für 5.7, erst fragen.
 (DRUCKMAN -> PRINTMAN, KLANGREC -> SOUNDREC, CDSPIEL -> CDPLAYER, SCHONER ->
 ATSAVER, Klänge, Demos; auch die Quellen `apps/task_*.c`), `docs/VERSIONEN.md`.
 Ältere Einträge hier nennen noch die alten Namen.
+Dazu PROGRAMM.INI -> ATPROG.INI, DATEIEN.INI -> ATFILE.INI (`windir` in
+gui/ini.c benennt alte Dateien um).
 (197) Ellipse/RoundRect mit breitem Stift und runde Ecken punktgenau
 (main f1ca5f86, 24.12.2026): `shp_lr`, `shp_ring`, `rr_l` in
 gui/gdi.c (acq_TEXT, Tabellen fern, DGROUP unverändert; 286-Code), dazu

@@ -10,7 +10,7 @@
  *
  * Die Shell "Programme" (apps/task_progman.c) ist ein FX-Prozess und
  * kommt an Atome und globale Bloecke der Win16-Programme nicht heran -
- * deshalb antwortet GUI.EXE selbst: die Befehle aendern PROGRAMM.INI der
+ * deshalb antwortet GUI.EXE selbst: die Befehle aendern ATPROG.INI der
  * Shell (Format dort: [Gruppen] n=Name|x|y|cx|cy|zustand, [Gruppe n]
  * k=Titel|Befehl|Symboldatei|Nummer), danach bekommt die laufende Shell
  * PM_RELOAD und liest neu ein. Laeuft sie nicht, liest sie es beim Start.
@@ -45,7 +45,7 @@ HWND  API CreateWindow(LPCSTR cname, LPCSTR title, DWORD style, short x, short y
                        short cx, short cy, HWND parent, HMENU menu, WORD hinst, LPVOID param);
 BOOL  API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
 
-static const char __far k_ini[] = "PROGRAMM.INI";
+static const char __far k_ini[] = "ATPROG.INI";
 static const char __far k_grps[] = "Gruppen";
 static const char __far k_pm[] = "PROGMAN";
 
@@ -53,7 +53,7 @@ static HWND dd_srv;                     /* Fenster des Servers           */
 static WORD dd_sel;                     /* Arbeitsbereich (DGROUP voll)  */
 static short dd_cur = -1;               /* Gruppe der Befehle (0..)      */
 static short dd_repl = -1;              /* ReplaceItem: Platz fuer AddItem */
-static BYTE dd_chg;                     /* PROGRAMM.INI geaendert        */
+static BYTE dd_chg;                     /* ATPROG.INI geaendert        */
 
 /* Arbeitsbereich: Zeile (260), Abschnitt (24), Schluessel (8), Argumente
    (8 x 128), Hilfszeile (260) */
@@ -164,7 +164,7 @@ static void sec_copy(short from, short to)
     dd_chg = 1;
 }
 
-/* Vorgaben der Shell, wenn es noch keine PROGRAMM.INI gibt - wie
+/* Vorgaben der Shell, wenn es noch keine ATPROG.INI gibt - wie
    defaults() in apps/task_progman.c (dort aendern, hier nachziehen):
    sonst saehe die Shell nur die neue Gruppe und legte Hauptgruppe und
    Zubehoer nie an */
@@ -426,7 +426,7 @@ static WORD group_list(void)
     short i, n;
     WORD len = 4, hd;
     LPSTR d;
-    /* noch keine PROGRAMM.INI: Vorgaben der Shell anlegen und melden -
+    /* noch keine ATPROG.INI: Vorgaben der Shell anlegen und melden -
        der Programm-Manager hat immer Gruppen; bei leerer Liste gibt das
        CorelDRAW-5-Setup auf ("Could not start communication with
        Program Manager") */

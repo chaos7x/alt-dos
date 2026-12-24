@@ -1769,9 +1769,14 @@ Neu in 5.7:
   da ist und die alte sicher von uns stammt (FX-Kopf bzw. CRC-32). PROGMAN
   übersetzt alte Gruppeneinträge beim Laden (`renamed`) und stellt einmal
   WIN.INI `[sounds]`/`[Extensions]` und SYSTEM.INI `SCRNSAVE.EXE` um
-  (`ren_ini`, Merker `Names=1` in PROGRAMM.INI) – nicht, wenn die alte Datei
-  noch da ist (eigener Klang des Nutzers). PROGRAMM.INI und DATEIEN.INI
-  behalten ihre Namen. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
+  (`ren_ini`, Merker `Names=1` in ATPROG.INI) – nicht, wenn die alte Datei
+  noch da ist (eigener Klang des Nutzers). Auch die INI-Dateien sind
+  umbenannt (Entscheidung des Nutzers, 24.12.2026): PROGRAMM.INI ->
+  ATPROG.INI, DATEIEN.INI -> ATFILE.INI; nicht PROGMAN.INI/WINFILE.INI, die
+  gehören Windows, wenn WINDIR dorthin zeigt (PROGMAN übernimmt daraus
+  Gruppen). GUI.EXE gibt alten Dateien beim Start den neuen Namen
+  (`windir` in gui/ini.c), solange es die neue noch nicht gibt; Abschnitte
+  und Schlüssel bleiben. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
   über die Setup-CD, `fsck.fat` sauber.
 - **Programme beenden ging nicht** (24.12.2026, gefunden mit `REFTEST` aus
   dem SDK von `main`): Seit der MEM-Übernahme (752cd656) galt `PROC_KILL`

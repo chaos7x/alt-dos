@@ -71,10 +71,8 @@ static int wd_has(WORD l)               /* win_dir[0..l) + \WIN.INI da? */
     return 1;
 }
 
-static void windir(void)
+static void windir_get(void)
 {
-    if (win_dir[0])
-        return;
     /* hoechstens 52 Zeichen: die GUI fragt intern mit 60- bis 80-Byte-
        Puffern, und zu kleine Puffer bleiben seit 21.12.2026 leer */
     if (!NK_FAILED(DosGetEnv("WINDIR", win_dir, sizeof(win_dir))) && win_dir[0]
@@ -86,6 +84,37 @@ static void windir(void)
         fstrncpy(win_dir + 6, wd_gui, sizeof(win_dir) - 6);
         if (!wd_has(10))
             win_dir[6] = 0;
+    }
+}
+
+/* Die INI-Dateien des Programm- und des Datei-Managers heissen seit
+   24.12.2026 englisch (Wunsch des Nutzers). Mit AT vorn, weil PROGMAN.INI
+   und WINFILE.INI Windows gehoeren, wenn WINDIR dorthin zeigt. Beim ersten
+   Griff ins Verzeichnis bekommen alte Dateien den neuen Namen - nur, wenn
+   es die neue noch nicht gibt. ini_path ist hier noch frei. */
+static const char __far wd_ren[] =
+    "\\PROGRAMM.INI\0\\ATPROG.INI\0\\DATEIEN.INI\0\\ATFILE.INI\0";
+static void windir(void)
+{
+    const char __far *t;
+    WORD h, l;
+    if (win_dir[0])
+        return;
+    windir_get();
+    l = fstrlen(win_dir);
+    if (l + 14 > sizeof(win_dir))
+        return;
+    for (t = wd_ren; *t; t += fstrlen(t) + 1) {
+        fstrncpy(ini_path, win_dir, sizeof(ini_path));
+        fstrncpy(win_dir + l, t, sizeof(win_dir) - l);
+        t += fstrlen(t) + 1;
+        fstrncpy(ini_path + l, t, sizeof(ini_path) - l);
+        h = DosOpen(ini_path);
+        if (NK_FAILED(h))
+            DosMove(win_dir, ini_path);
+        else
+            DosClose(h);
+        win_dir[l] = 0;
     }
 }
 

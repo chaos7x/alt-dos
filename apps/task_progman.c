@@ -5,22 +5,23 @@
  * Eigener Entwurf: Gruppen als MDI-Fenster mit Symbolen, Starten per
  * Doppelklick oder Eingabe, Gruppen und Programme anlegen, aendern,
  * loeschen, Ausfuehren, Fenster anordnen, Oberflaeche beenden. Ablage in
- * PROGRAMM.INI im Verzeichnis der Oberflaeche (Windows-Verzeichnis, Vorgabe X:\DOS):
+ * ATPROG.INI im Verzeichnis der Oberflaeche (Windows-Verzeichnis, Vorgabe X:\DOS):
  *   [Gruppen]   1=Name|x|y|cx|cy|zustand (0 normal, 1 Symbol, 2 gross) ...
  *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer[|Arbeitsverzeichnis|
  *               Tastenkombination|Als Symbol] ...
  * Laeuft als FX-Prozess neben GUI.EXE; Texte sind ANSI.
  * Dateinamen wie Windows 3.1 (PROGMAN, WINFILE, NOTEPAD, CLOCK, CALC,
  * 03.12.2026); Eintraege mit den alten Namen (PROGRAMM.EXE ...) nimmt
- * load() mit den neuen. Die INI behaelt ihren Namen (PROGMAN.INI waere
- * die von Windows, falls WINDIR dorthin zeigt).
+ * load() mit den neuen. Die INI hiess bis 24.12.2026 PROGRAMM.INI, GUI.EXE
+ * benennt sie um (gui/ini.c; PROGMAN.INI waere die von Windows, falls
+ * WINDIR dorthin zeigt).
  *
  * Seit 21.12.2026 wie der Programm-Manager von Windows 3.1 auch:
  *  - Gruppendateien (.GRP, "PMCC") von Windows 3.x uebernehmen, einzeln
  *    oder alle aus einer PROGMAN.INI ([Groups]); beim ersten Start von
  *    selbst aus PROGMAN.INI im Windows-Verzeichnis
  *  - [Restrictions] (NoRun, NoClose, NoSaveSettings, NoFileMenu,
- *    EditLevel 0-4) aus PROGRAMM.INI oder PROGMAN.INI
+ *    EditLevel 0-4) aus ATPROG.INI oder PROGMAN.INI
  *  - Eigenschaften mit Arbeitsverzeichnis, Tastenkombination, "Als Symbol",
  *    Durchsuchen und Anderes Symbol
  *  - Autostart-Gruppe ([Settings] Startup=, Vorgabe "Autostart"; mit
@@ -87,7 +88,7 @@ static HBRUSH hsel;
 static HFONT hfnt;                      /* kleine Schrift der Beschriftung */
 static HMENU hwinmenu;
 static char windir[80];
-static const char INI[] = "PROGRAMM.INI";
+static const char INI[] = "ATPROG.INI";
 static char line[200], tmp[200];
 static BYTE tpl[1100];
 /* Optionen wie der Programm-Manager von Windows 3.1, [Settings] der INI:
@@ -1513,7 +1514,7 @@ static void cmd_ausf(void)
     start(&it);
 }
 
-/* PM_RELOAD: Gruppen neu aus PROGRAMM.INI - der DDE-Server der Oberflaeche
+/* PM_RELOAD: Gruppen neu aus ATPROG.INI - der DDE-Server der Oberflaeche
    (gui/ddeprog.c) hat sie geaendert (Setup-Programme legen so ihre
    Programmgruppen an, wie beim Programm-Manager von Windows) */
 #define PM_RELOAD 0x0450
@@ -1817,7 +1818,7 @@ static void cmd_import(void)
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
 
-/* [Restrictions]: aus PROGRAMM.INI, sonst PROGMAN.INI (wie Windows) */
+/* [Restrictions]: aus ATPROG.INI, sonst PROGMAN.INI (wie Windows) */
 static BYTE restr(const char *key)
 {
     short v = GuiGetProfileInt_(INI, "Restrictions", key, -1);

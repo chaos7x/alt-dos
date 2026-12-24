@@ -70,7 +70,7 @@ enum {
     ID_FIRST = 500
 };
 
-/* ---- Einstellungen (DATEIEN.INI im Windows-Verzeichnis der GUI) ---------- */
+/* ---- Einstellungen (ATFILE.INI im Windows-Verzeichnis der GUI) ---------- */
 static short vmode = 1;                 /* 0 Name, 1 alle, 2 bestimmte   */
 static WORD vflags = 15;                /* 1 Groesse 2 Datum 4 Zeit 8 Attr */
 static short sortby;                    /* 0 Name 1 Typ 2 Groesse 3 Datum 4 Datum vorw. */
@@ -78,7 +78,7 @@ static char incl[16] = "*.*";
 static WORD iflags = 15;                /* 1 Ordner 2 Programme 4 Dokumente 8 andere 16 versteckte */
 static WORD conf = 31;                  /* 1 Datei 2 Ordner loeschen 4 ersetzen 8 Maus 16 Datentraeger */
 static short dbar = 1, sbar = 1, minrun, saveset = 1, pluses;
-static const char ini[] = "DATEIEN.INI";
+static const char ini[] = "ATFILE.INI";
 
 /* ---- Verzeichnisfenster ----------------------------------------------------- */
 struct dw {
