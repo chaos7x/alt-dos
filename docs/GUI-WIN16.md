@@ -4960,6 +4960,27 @@ Graph 5.0 Diagramm“, WfW „Microsoft Graph 5.0“; die Achse geht bei uns
 bis 90, in WfW bis 100 – behoben 24.12.2026 (Schrifthöhen aus `VDMX`,
 `docs/WIN16-TEST.md` „Maße der Schriften“).
 
+**Graph 5: Typname und Tabellenfenster (24.12.2026)**, neben Windows 3.11
+gemessen:
+- Typname: Graph fragt beim Start `[extensions] gra=` aus der WIN.INI ab.
+  Fehlt die Zeile, trägt es seine Klassen mit eigenen Namen neu ein
+  („Microsoft Graph 5.0 Diagramm“, „Diagramm“). Das Office-Setup schreibt
+  die Zeile (`gra=…\GRAPH5.EXE ^.gra`); im Testabbild mit der von Hand
+  gebauten .REG fehlte sie. Mit ihr zeigt Word „Chart-Objekt“ wie unter
+  Windows. Ohne sie ergänzt Graph auch in Windows die WIN.INI, die
+  Klassennamen blieben dort aber stehen – Grund nicht gemessen, betrifft
+  nur Einrichtungen ohne Setup.
+- Tabellenfenster: die Titelleiste war inaktiv. Graph färbt sie mit
+  WM_NCACTIVATE über `DefWindowProc`; das kannte die GUI nicht. Jetzt wie
+  Windows (Rückgabe 1, Titel nach wParam, `NCA_*` in `wnd.sized`; das
+  Aktivieren setzt es zurück), R_USER `KindTitel.NCAct*`, `HauptTitel.*`.
+  Rest: das Fenster steht bei uns 58 Punkte tiefer.
+- Registrierung (SHELL.DLL), R_IPC `SHELL.Reg.*`: leere Pfadteile
+  (`\a`, `a\`, `a\\b`) lehnt Windows 3.1 überall mit Fehler 2 ab, der
+  Ergebniszeiger bzw. Puffer bleibt bei Fehlern unberührt, und
+  `RegDeleteKey` ohne Unterschlüssel löscht nichts – bei uns löschte es
+  den ganzen Schlüssel.
+
 Schutzverletzung nach Esc (behoben 15.12.2026): Nach Eingabe in die
 Excel-Tabelle und Esc endete Word oft mit einer Schutzverletzung in
 `fmemmove` (aus `hmemcpy`, Lesen eines Stroms in Words Verbunddatei aus

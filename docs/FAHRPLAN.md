@@ -284,7 +284,9 @@ Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
   (`docs/WIN16-TEST.md` „Verst“).
 - **Graph 5**: Achse (90 statt 100) erledigt (24.12.2026, Schrifthöhen
   wie Windows, `docs/WIN16-TEST.md` „Maße der Schriften“), ebenso die
-  Druckerschrift „Courier 3“. Offen: Typname des Objekts („…Diagramm“).
+  Druckerschrift „Courier 3“. Typname („Diagramm“ statt „Chart“)
+  geklärt: dem Testabbild fehlte die Zeile `gra=` in der WIN.INI, die
+  das Office-Setup einträgt (`docs/GUI-WIN16.md` „Graph 5: Typname“).
 
 ### 6. AT-DOS 7.0
 

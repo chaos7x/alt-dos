@@ -829,6 +829,93 @@ static void t_ole1(void)
     FreeLibrary(dll);
 }
 
+/* ---- Registrierung (SHELL.DLL): leere und ungewoehnliche Schluessel.
+   Graph 5 ruft beim Start RegCreateKey(HKEY_CLASSES_ROOT, NULL, ...) und
+   traegt seine Klassennamen nur ein, wenn das gelingt (24.12.2026). ---- */
+static void rg_mk(LPCSTR k, HKEY h, LPCSTR sub)
+{
+    static char b[60];
+    HKEY r = 0x7777;
+    lstrcpy(b, k);
+    lg_num(b, RegCreateKey(h, sub, &r));
+    lstrcat(b, ".Schluessel");
+    lg_str(b, r == 0x7777 ? "unveraendert" : !r ? "0" :
+           r == h ? "derselbe" : "neu");
+    if (r && r != 0x7777 && r != h)
+        RegCloseKey(r);
+}
+static void rg_op(LPCSTR k, HKEY h, LPCSTR sub)
+{
+    static char b[60];
+    HKEY r = 0x7777;
+    lstrcpy(b, k);
+    lg_num(b, RegOpenKey(h, sub, &r));
+    lstrcat(b, ".Schluessel");
+    lg_str(b, r == 0x7777 ? "unveraendert" : !r ? "0" :
+           r == h ? "derselbe" : "neu");
+    if (r && r != 0x7777 && r != h)
+        RegCloseKey(r);
+}
+static void rg_q(LPCSTR k, HKEY h, LPCSTR sub)
+{
+    static char b[60], v[40];
+    LONG n = sizeof(v), e;
+    lstrcpy(v, "alt");
+    e = RegQueryValue(h, sub, v, &n);
+    lstrcpy(b, k);
+    lg_num(b, e);
+    lstrcat(b, ".Wert");
+    lg_str(b, v);
+}
+static void t_reg(void)
+{
+    HKEY h = 0;
+    lg_group("SHELL.Reg");
+    RegDeleteKey(HKEY_CLASSES_ROOT, "RRegTst");
+    rg_op("Open.fehlt", HKEY_CLASSES_ROOT, "RRegTst");
+    rg_op("Open.NULL", HKEY_CLASSES_ROOT, NULL);
+    rg_op("Open.leer", HKEY_CLASSES_ROOT, "");
+    rg_mk("Create.NULL", HKEY_CLASSES_ROOT, NULL);
+    rg_mk("Create.leer", HKEY_CLASSES_ROOT, "");
+    rg_mk("Create.Strich", HKEY_CLASSES_ROOT, "\\");
+    rg_mk("Create.vorn", HKEY_CLASSES_ROOT, "\\RRegTst\\Vorn");
+    rg_op("Create.vorn.Open", HKEY_CLASSES_ROOT, "RRegTst\\Vorn");
+    rg_mk("Create.hinten", HKEY_CLASSES_ROOT, "RRegTst\\Hinten\\");
+    rg_op("Create.hinten.Open", HKEY_CLASSES_ROOT, "RRegTst\\Hinten");
+    rg_mk("Create.doppelt", HKEY_CLASSES_ROOT, "RRegTst\\Zwei\\\\Drei");
+    rg_op("Create.doppelt.Open", HKEY_CLASSES_ROOT, "RRegTst\\Zwei\\Drei");
+    rg_mk("Create.falsch", 0x12345678L, "RRegTst");
+    rg_op("Open.falsch", 0x12345678L, "RRegTst");
+    lg_num("Create.Unter", RegCreateKey(HKEY_CLASSES_ROOT, "RRegTst\\Unter", &h));
+    rg_mk("Unter.Create.NULL", h, NULL);
+    rg_mk("Unter.Create.leer", h, "");
+    rg_op("Unter.Open.NULL", h, NULL);
+    rg_op("Unter.Open.leer", h, "");
+    lg_num("Unter.Set.NULL", RegSetValue(h, NULL, REG_SZ, "eins", 4));
+    rg_q("Unter.Query.NULL", h, NULL);
+    lg_num("Unter.Set.leer", RegSetValue(h, "", REG_SZ, "zwei", 4));
+    rg_q("Unter.Query.leer", h, "");
+    lg_num("Unter.Set.Typ", RegSetValue(h, "Typ", 3, "drei", 4));
+    lg_num("Unter.Set.lang", RegSetValue(h, "Kurz", REG_SZ, "vierfuenf", 4));
+    rg_q("Unter.Query.lang", h, "Kurz");
+    rg_q("Unter.Query.fehlt", h, "Fehlt");
+    rg_q("Unter.Query.vorn", h, "\\Kurz");
+    rg_q("Unter.Query.hinten", h, "Kurz\\");
+    lg_num("Unter.Set.hinten", RegSetValue(h, "Hinten\\", REG_SZ, "x", 1));
+    rg_q("Unter.Set.hinten.Query", h, "Hinten");
+    lg_num("Unter.Set.vorn", RegSetValue(h, "\\Vorn", REG_SZ, "x", 1));
+    rg_q("Unter.Set.vorn.Query", h, "Vorn");
+    lg_num("Unter.Delete.hinten", RegDeleteKey(h, "Kurz\\"));
+    lg_num("Unter.Delete.NULL", RegDeleteKey(h, NULL));
+    rg_q("Unter.Delete.NULL.Query", HKEY_CLASSES_ROOT, "RRegTst\\Unter\\Kurz");
+    lg_num("Unter.Close", RegCloseKey(h));
+    lg_num("Set.NULL.Wurzel", RegSetValue(HKEY_CLASSES_ROOT, NULL, REG_SZ, "", 0));
+    lg_num("Close.Wurzel", RegCloseKey(HKEY_CLASSES_ROOT));
+    lg_num("Delete.fehlt", RegDeleteKey(HKEY_CLASSES_ROOT, "RRegFehlt"));
+    lg_num("Delete.Baum", RegDeleteKey(HKEY_CLASSES_ROOT, "RRegTst"));
+    rg_op("Delete.Baum.Open", HKEY_CLASSES_ROOT, "RRegTst\\Unter");
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     static WNDCLASS wc;
@@ -856,6 +943,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_dde();
     t_ddeml();
     t_ole1();
+    t_reg();
     lg_close();
     if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 'x' || cmd[1] == 'X'))
         ExitWindows(0, 0);

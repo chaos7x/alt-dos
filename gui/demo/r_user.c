@@ -908,13 +908,27 @@ static void t_ovl(void)
     UnregisterClass("R_CWDef", inst);
 }
 
+/* Farbe der Titelleiste im Bildpunkt x, 6 */
+static void cap_col(LPCSTR key, HWND h, int x)
+{
+    MSG ms;
+    HDC d;
+    COLORREF c;
+    int i;
+    for (i = 0; i < 50 && PeekMessage(&ms, 0, 0, 0, PM_REMOVE); i++)
+        DispatchMessage(&ms);
+    d = GetWindowDC(h);
+    c = GetPixel(d, x, 6);
+    lg_str(key, c == GetNearestColor(d, GetSysColor(COLOR_ACTIVECAPTION)) ? "aktiv" :
+           c == GetNearestColor(d, GetSysColor(COLOR_INACTIVECAPTION)) ? "inaktiv" : "anders");
+    ReleaseDC(h, d);
+}
 /* Titelleiste eines Kindfensters mit WS_CAPTION (SDK-Beispiel PENAPP):
    Windows 3.1 zeichnet sie inaktiv, auch wenn das Hauptfenster aktiv ist */
 static void kindtitel(void)
 {
     HWND w, k;
-    HDC d;
-    COLORREF c;
+    LONG l;
     MSG ms;
     int i;
     w = CreateWindow("R_CWDef", "T", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20, 20,
@@ -925,12 +939,30 @@ static void kindtitel(void)
     UpdateWindow(w);
     for (i = 0; i < 50 && PeekMessage(&ms, 0, 0, 0, PM_REMOVE); i++)
         DispatchMessage(&ms);
-    d = GetWindowDC(k);
-    c = GetPixel(d, 170, 4);
-    lg_str("KindTitel", c == GetNearestColor(d, GetSysColor(COLOR_ACTIVECAPTION)) ? "aktiv" :
-           c == GetNearestColor(d, GetSysColor(COLOR_INACTIVECAPTION)) ? "inaktiv" : "anders");
-    ReleaseDC(k, d);
+    cap_col("KindTitel", k, 170);
     lg_yes("KindTitel.Hauptfenster.aktiv", GetActiveWindow() == w);
+    /* WM_NCACTIVATE faerbt die Titelleiste (Tabellenfenster von Graph 5) */
+    lg_num("KindTitel.NCAct1", SendMessage(k, 0x0086, 1, 0));
+    cap_col("KindTitel.NCAct1.Farbe", k, 170);
+    SetWindowPos(k, 0, 0, 0, 0, 0, 0x37);           /* Rahmen neu        */
+    cap_col("KindTitel.NCAct1.Rahmen", k, 170);
+    SetFocus(k);
+    cap_col("KindTitel.NCAct1.Fokus", k, 170);
+    SetFocus(w);
+    cap_col("KindTitel.NCAct1.Fokus.weg", k, 170);
+    lg_num("KindTitel.NCAct0", SendMessage(k, 0x0086, 0, 0));
+    cap_col("KindTitel.NCAct0.Farbe", k, 170);
+    l = GetWindowLong(k, GWL_STYLE);                /* unsichtbar gesetzt */
+    SetWindowLong(k, GWL_STYLE, l & ~WS_VISIBLE);
+    lg_num("KindTitel.NCAct1.unsichtbar", SendMessage(k, 0x0086, 1, 0));
+    SetWindowLong(k, GWL_STYLE, l);
+    cap_col("KindTitel.NCAct1.unsichtbar.Farbe", k, 170);
+    SetWindowPos(k, 0, 0, 0, 0, 0, 0x37);
+    cap_col("KindTitel.NCAct1.unsichtbar.Rahmen", k, 170);
+    lg_num("HauptTitel.NCAct0", SendMessage(w, 0x0086, 0, 0));
+    cap_col("HauptTitel.NCAct0.Farbe", w, 60);
+    lg_num("HauptTitel.NCAct1", SendMessage(w, 0x0086, 1, 0));
+    cap_col("HauptTitel.NCAct1.Farbe", w, 60);
     DestroyWindow(w);
 }
 

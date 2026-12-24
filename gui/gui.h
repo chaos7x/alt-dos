@@ -441,7 +441,8 @@ struct wnd {
     BYTE   ncsub;                /* Rahmen nur in ncr neu (expose)      */
     BYTE   sbdone;               /* #MENU: Hintergrund schon gesichert  */
     RECT   ncr;                  /* dazu: Bereich, Bildschirmkoord.     */
-    BYTE   sized;                /* WM_SIZE schon geschickt             */
+    BYTE   sized;                /* Bit 0 WM_SIZE schon geschickt, dazu
+                                    NCA_* und Bits in user.c            */
     int    task;                 /* Besitzer                           */
     WORD   hinst;
     WORD   id;                   /* Kind-Kennung / Menue                */
@@ -460,6 +461,10 @@ struct wnd {
     WORD   dicon;                /* Symbol aus WM_QUERYDRAGICON (Klasse ohne
                                     Symbol): 0 nie gefragt, 1 keins/offen */
 };
+/* wnd.sized: Titel laut DefWindowProc(WM_NCACTIVATE); keins = nie gesagt */
+#define NCA_ON   0x20
+#define NCA_OFF  0x40
+#define NCA      (NCA_ON | NCA_OFF)
 #define CAPH     20              /* Titelleiste                        */
 #define MENUH    20              /* Menueleiste                        */
 #define SBW      16              /* Bildlaufleiste                     */

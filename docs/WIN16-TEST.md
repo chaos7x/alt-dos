@@ -103,7 +103,7 @@ Begründung in `tests/win16/abweich.txt`.
 | Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
 |---|---|---:|---:|---:|
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
-| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 316 | 8 | 0 |
+| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 329 | 9 | 0 |
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 260 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
@@ -112,7 +112,7 @@ Begründung in `tests/win16/abweich.txt`.
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 129 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
-| R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
+| R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | **Summe** | | **7.224** | **91** | **0** |
 

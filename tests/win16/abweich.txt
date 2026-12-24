@@ -36,6 +36,7 @@ Folge:P:MOUSEMOVE frei wie oben (Mauszeiger)
 Folge:A:NCHITTEST frei AT-DOS ermittelt die Trefferstelle eines Kindfensters selbst (die Hauptschleife kann WM_NCHITTEST nicht synchron schicken); WM_SETCURSOR/WM_MOUSEMOVE danach kommen wie unter Windows (R_MSG UnterMaus.Kind)
 USER.Class.GetClassInfo.Atom8001 frei Desktop-Klasse (#32769): AT-DOS hat keine eigene Fensterklasse fuer den Hintergrund; Programme legen daraus keine Fenster an
 USER.Class.GetClassInfo.Atom8003 frei Umschalter (#32771, Alt+Tab-Fenster): in AT-DOS keine Fensterklasse
+USER.Ueberlappt.KindTitel.NCAct1.unsichtbar.Farbe gewollt Titel sofort mit neuem Zustand gezeichnet, sobald das Fenster wieder sichtbar ist; Windows erst beim naechsten Rahmenzeichnen
 USER.Class.GetClassInfo.Atom8004 frei Symboltitel (#32772): AT-DOS zeichnet den Titel unter dem Symbol selbst, keine Fensterklasse
 USER.Scroll.Aus.clip.rand gewollt Kind ragt nach dem Rollen aus dem Ausschnitt: AT-DOS zeichnet den ganzen Ausschnitt neu statt Bits zu verschieben
 USER.Scroll.Aus.clip.rect gewollt mit Rechteck bleibt das Kind stehen; Windows verschiebt sein Bild trotzdem mit, AT-DOS zeichnet neu
