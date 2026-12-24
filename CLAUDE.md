@@ -1463,6 +1463,12 @@ Programme und Vorlagen aus dem Archiv von `main` laufen auf 5.7. Dabei
 `PROC_KILL` repariert (`docs/VERSIONEN.md` „Programme beenden ging nicht“),
 in 5.6.2 übernommen (in Prüfung, `test-5.6.2`, Zweig `5.6`). Beim Rückport
 von (157)/(158) `REFTEST` mitnehmen, es kennt 5.x (ohne Threads).
+(199) Arc, Chord, Pie und schräge Linien mit breitem Stift wie Windows 3.1
+(main 1593c177, 24.12.2026): `arc_draw`, `arc_ends`, `arc_wide`, `wline`,
+`rline`, `ell_sty` in gui/gdi.c (alles acq_TEXT, Tabellen fern, DGROUP
+unverändert; 286-Code), `pfill` (flache Kanten), dazu `GDI.Bogen.*` und
+R_ELL /Bf /Zg /Lg, `docs/WIN16-TEST.md` „Bögen“. Setzt (197) voraus. Für
+5.7.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
