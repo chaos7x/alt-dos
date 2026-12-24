@@ -251,3 +251,47 @@ int __far kf_ldt_need(int t, unsigned n)
     return 1;
 }
 
+
+/* ---- Kopien offener Dateien (DosDupHandle) ----------------------------- */
+int __far kf_of_alloc(void);                                   /* kernel.c */
+
+/* neues Handle, gleicher Inhalt (eigener Eintrag, eigene Stelle) */
+unsigned __far of_dup(int k)
+{
+    int n = kf_of_alloc();
+    if (n < 0)
+        return FAPI_ERROR;
+    if (files[k].kind == OF_CON) {          /* Konsole: eigener Eintrag  */
+        files[n].kind = OF_CON;
+        return n + HBASE;
+    }
+    far_copy(FP_SEG(files), FP_OFF(&files[n].f), FP_SEG(files), FP_OFF(&files[k].f),
+             sizeof(struct ifs_file) + 4 + IFS_PATHLEN);
+    files[n].kind = files[k].kind;
+    if (files[k].kind == OF_FILE)
+        files[k].pipe = 1;                  /* Merker fuer of_sync       */
+    files[n].pipe = files[k].pipe;
+    return n + HBASE;
+}
+
+/* Kopien derselben Datei sehen Groesse und Belegung sofort. Sonst schrieb
+   eine Kopie mit der alten Groesse weiter: DosNewSize fuellte vorhandene
+   Daten mit Nullen, und beim Schliessen stand die alte Laenge im
+   Verzeichnis (Word 6 mit Excel-Tabelle ueber die OLE-2-DLLs von
+   Microsoft: Tabelle nach dem Speichern leer, 24.12.2026) */
+void __far of_sync(int k)
+{
+    struct ofile __far *o = &files[k], __far *p;
+    unsigned n, i;
+    if (o->kind != OF_FILE || !o->pipe)
+        return;
+    for (n = 1; n < nfiles; n++) {
+        p = &files[n];
+        if (n == (unsigned)k || !p->refs || p->kind != OF_FILE || !p->pipe || p->f.drive != o->f.drive)
+            continue;
+        for (i = 0; o->path[i] && p->path[i] == o->path[i]; i++)
+            ;
+        if (p->path[i] == o->path[i])
+            far_copy(FP_SEG(files), FP_OFF(&p->f), FP_SEG(files), FP_OFF(&o->f), sizeof(struct ifs_file));
+    }
+}

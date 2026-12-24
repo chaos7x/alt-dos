@@ -1584,11 +1584,27 @@ static long call_proc(struct wnd FAR *w, WNDPROC p, HWND h, WORD m, WORD wp, DWO
 
 static void process_sent(int t);
 void user_sent(int t) { process_sent(t); }
+/* Antworten auf Gesendetes: je Task ein Stapel, weil sich zwei Tasks
+   verschachtelt Nachrichten schicken koennen */
+#define NSO 16
+static struct { DWORD res; BYTE done; } __far s_ans[NWT][NSO];
+void sent_reply(int t, WORD d, DWORD r)
+{
+    s_ans[t][d].res = r;
+    s_ans[t][d].done = 1;
+}
+/* Antwort fuer t liegt da, t lief seitdem noch nicht (WinExec) */
+int user_sent_done(int t)
+{
+    return wt[t].s_out && s_ans[t][(wt[t].s_out - 1) & (NSO - 1)].done;
+}
 
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w;
     int t = cur_task, o;
+    WORD d;
+    BYTE wr;
     if (hk_cwp_skip || hk_cwp || nip)   /* laeuft bei jeder Nachricht    */
         hook_cwp((HWND FAR *)&h, (WORD FAR *)&m, (WORD FAR *)&wp, (DWORD FAR *)&lp);
     if ((w = wptr(h)) == 0)
@@ -1610,25 +1626,32 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
        unter Windows derweil an ihn gesendete Nachrichten - sonst haengen
        zwei Tasks, die sich gegenseitig etwas senden (Write und der
        Vertreter eines FX-Programms) */
+    d = wt[t].s_out & (NSO - 1);
     while (wt[o].sent) {
+        if (!wt[o].used || wt[o].state == WT_DEAD)
+            return 0;
         if (wt[t].sent == 1)
             process_sent(t);
         else
             task_yield_to_main();
     }
+    s_ans[t][d].done = 0;
     wt[o].sent = 1;
     wt[o].s_hwnd = h; wt[o].s_msg = m; wt[o].s_wp = wp; wt[o].s_lp = lp;
     wt[o].s_from = t;
+    wt[o].s_dep = (BYTE)d;
+    wt[t].s_out++;
+    wr = wt[t].wait_reply;
     wt[t].wait_reply = 1;
-    while ((wt[o].sent == 1 || wt[o].sent == 3) && wt[o].used && wt[o].state != WT_DEAD) {
+    while (!s_ans[t][d].done && wt[o].used && wt[o].state != WT_DEAD) {
         if (wt[t].sent == 1 || ole_xpend[t])
             process_sent(t);
         else
             task_yield_to_main();
     }
-    wt[t].wait_reply = 0;
-    wt[o].sent = 0;
-    return wt[o].s_res;
+    wt[t].wait_reply = wr;
+    wt[t].s_out--;
+    return s_ans[t][d].done ? (long)s_ans[t][d].res : 0;
 }
 
 /* warten (OLE-Querruf, olerpc.c): gesendete Nachrichten bearbeiten oder
@@ -1643,24 +1666,31 @@ void user_sent_wait(int t)
 
 static void process_sent(int t)
 {
+    struct wtask *k = &wt[t];
     struct wnd FAR *w;
+    WORD h, m, wp;
+    DWORD lp;
     long r;
-    BYTE rep = wt[t].s_rep;
+    BYTE os, od, wr;
     if (ole_xpend[t])                   /* OLE: Methodenaufrufe anderer Tasks */
         ole_xserve(t);
-    if (wt[t].sent != 1)
+    if (k->sent != 1)
         return;
-    /* 3 = in Arbeit: wartet die Prozedur (Vertreter eines FX-Programms,
-       verschachtelte Schleifen), darf dieselbe Nachricht nicht noch
-       einmal bearbeitet werden - sonst ruft sie sich ohne Ende selbst auf
-       (WM_QUERYENDSESSION von PROGMAN, #SS in GUI.EXE) */
-    wt[t].sent = 3;
-    w = wptr(wt[t].s_hwnd);
-    r = w ? call_proc(w, w->proc, wt[t].s_hwnd, wt[t].s_msg, wt[t].s_wp, wt[t].s_lp) : 0;
-    if (rep != wt[t].s_rep)             /* ReplyMessage hat schon geantwortet */
-        return;
-    wt[t].s_res = r;
-    wt[t].sent = 2;
+    /* Platz gleich wieder frei: sendet die Prozedur selbst etwas und der
+       Empfaenger schickt darauf noch etwas hierher, bearbeitet sie das,
+       waehrend sie wartet (Word 6 und Excel 5 beim erneuten Bearbeiten
+       einer eingebetteten Tabelle: hin, zurueck, wieder hin) */
+    h = k->s_hwnd; m = k->s_msg; wp = k->s_wp; lp = k->s_lp;
+    os = k->in_s; od = k->in_d; wr = k->wait_reply;
+    k->in_s = (BYTE)(k->s_from + 1);
+    k->in_d = k->s_dep;
+    k->wait_reply = 0;
+    k->sent = 0;
+    w = wptr(h);
+    r = w ? call_proc(w, w->proc, h, m, wp, lp) : 0;
+    if (k->in_s)                        /* sonst hat ReplyMessage schon geantwortet */
+        sent_reply(k->in_s - 1, k->in_d, (DWORD)r);
+    k->in_s = os; k->in_d = od; k->wait_reply = wr;
 }
 
 static DWORD tick32;

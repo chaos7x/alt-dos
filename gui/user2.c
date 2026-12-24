@@ -440,18 +440,17 @@ DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
 }
 /* SetWindowsHookEx, UnhookWindowsHookEx, CallNextHookEx, CallMsgFilter: u16x.c */
 /* laeuft die Task gerade in einer Nachricht, die ihr eine andere Task
-   gesendet hat (process_sent in user.c, sent 3)? */
-BOOL API InSendMessage(void) { return cur_task >= 0 && wt[cur_task].sent == 3; }
+   gesendet hat (process_sent in user.c)? */
+BOOL API InSendMessage(void) { return cur_task >= 0 && wt[cur_task].in_s; }
 /* dem Sender sofort antworten; die Prozedur laeuft danach weiter, ihr
    Rueckgabewert zaehlt nicht mehr */
 void API ReplyMessage(DWORD r)
 {
     struct wtask *k = &wt[cur_task];
-    if (cur_task < 0 || k->sent != 3)
+    if (cur_task < 0 || !k->in_s)
         return;
-    k->s_res = (long)r;
-    k->sent = 2;
-    k->s_rep++;
+    sent_reply(k->in_s - 1, k->in_d, r);
+    k->in_s = 0;
 }
 /* freie Systemressourcen (GDI/USER-Halden) in Prozent */
 WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }

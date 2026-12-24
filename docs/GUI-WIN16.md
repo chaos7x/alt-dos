@@ -5663,3 +5663,36 @@ Windows 3.11: 0 weiße Punkte, vorher 1.161), geprüft in QEMU mit 640×480
 und 1024×768. Die Meldung „Konnte die Viewer-Datei nicht finden“ kommt auch
 unter Windows, wenn die Office-CD fehlt; mit CD öffnet sich die
 Dokumentation.
+
+## Excel-Tabelle in Word mit Microsofts OLE-DLLs (24.12.2026, 6.7)
+
+Fund im Gesamttest der 6.7: Nach dem echten Office-Setup liegen
+COMPOBJ, OLE2 und STORAGE von Microsoft im Systemverzeichnis und gehen vor
+den eingebauten. „Einfügen, Objekt, Excel-Tabelle“ meldete dann
+„Server-Anwendungsprogramm nicht gefunden“. Vier Ursachen, der Reihe nach:
+
+1. **Freigabe:** Excel öffnet Words Hilfsdatei (`~WRFxxxx.TMP`) mit
+   `OpenFile` 42h ein zweites Mal, während Word sie mit 42h offen hat. Wie
+   SHARE geht das jetzt (`sh_both` in `gui/krnl.c`; R_SHR 42h neben 42h);
+   `OF_CREATE` merkt sich die Freigabebits.
+2. **Bereichssperren:** INT 21h 5Ch meldet Konflikte (Fehler 21h) zwischen
+   zwei Handles derselben Datei (`lk_set`/`lk_del`). Damit handeln die
+   DLLs die Freigabe ihrer Verbunddateien aus.
+3. **Datenverlust beim Speichern (Kernel):** `DosDup` legt einen eigenen
+   Eintrag mit eigener Dateigröße an. Schrieb eine Kopie weiter, kannte die
+   andere die neue Größe nicht; `DosNewSize` füllte vorhandene Daten mit
+   Nullen, die Tabelle war nach dem Speichern leer. `of_sync`
+   (`kernel/shrseg.c`) gleicht Größe und Belegung nach jedem Schreiben ab.
+   In der GUI teilen sich Kopien per 45h/46h die Stelle wie unter DOS
+   (`fh_dup`), ein Zweitöffnen hat eine eigene.
+4. **Verschachteltes SendMessage:** Je Task gab es einen Platz für eine
+   gesendete Nachricht, bis zur Antwort belegt. Beim erneuten Bearbeiten
+   senden Word und Excel hin, zurück und wieder hin, beide warteten ewig.
+   Der Platz ist jetzt mit dem Abholen frei, Antworten liegen je Absender
+   auf einem Stapel (`s_ans` in `gui/user.c`).
+
+Geprüft in QEMU: einfügen, tippen, daneben klicken, speichern, per
+Doppelklick weiter bearbeiten, Word beenden, Datei wieder öffnen; Win16-Testreihe 0 ungeklärt.
+Hinweis: `GUITRACE=1` belegt je nachgeladenem Segment 64 KB Adressraum; mit
+16 MB reicht die Speicherzusage dann nicht für Word und Excel zusammen
+(„Laden abgebrochen“) – für solche Spuren mindestens 48 MB geben.

@@ -648,7 +648,8 @@ einem anderen gesperrt oder beim Freigeben nicht so gesperrt.
   Handle, sonst das Ziel. Ergebnis ist eine OS/2-Fehlernummer.
 
 Anders als bei MS-DOS hat das Handle aus `DosDup` eine **eigene Stelle** in
-der Datei. `FAPI_ERROR`: Handle unbekannt oder `FILES=` erschöpft.
+der Datei; Dateigröße und Belegung sehen alle Kopien sofort (seit 6.7).
+`FAPI_ERROR`: Handle unbekannt oder `FILES=` erschöpft.
 
 ```c
 /* Ausgabe eines Programms in eine Datei schreiben */
