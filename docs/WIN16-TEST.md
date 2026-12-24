@@ -107,21 +107,18 @@ Begründung in `tests/win16/abweich.txt`.
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 228 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 176 | 1 | 0 |
-| R_GDI | Zeichnen pixelgenau | 2.847 | 8 | 20 |
+| R_GDI | Zeichnen pixelgenau | 2.915 | 8 | 0 |
 | R_TXT | Text und Schriften | 242 | 0 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 127 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **6.672** | **91** | **20** |
+| **Summe** | | **6.740** | **91** | **0** |
 
-Die 20 ungeklärten sind alle Bildpunkte von Ellipsen mit breitem Stift
-(Ringe, `GDI.EllRing.*`, und zwei Punkte in `Stift.Null.Inside`,
-Abschnitt „Stand Stufe 4“); Ellipsen mit dünnem Stift sind bis 71 × 63
-punktgleich (Tabelle, 18.12.2026). Sie stehen nach Entscheidung des Nutzers
-(13.12.2026) bewusst am Schluss („Punkt auf dem I“, `docs/FAHRPLAN.md`
-Schritt 5). Nicht im Lauf oben, weil sie einen eigenen Aufbau brauchen:
+Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
+24.12.2026 erledigt (Abschnitt „Ringe“ unter „Stand Stufe 4“).
+Nicht im Lauf oben, weil sie einen eigenen Aufbau brauchen:
 R_PAL8 (256 Farben, zuletzt 5 gewollt, 0 ungeklärt), R_STG/R_OLE/
 R_OLESV (OLE 2, Teile 1–8 wie WfW 3.11) und R_TLB (Typbibliotheken,
 0 ungeklärt); `w16cmp.py` meldet für R_PAL8 deshalb „kein
@@ -350,8 +347,8 @@ Kern auch für 3.1. Gesehen im heutigen Wine (master vom 10.12.2026).
    0 ungeklärt, Abschnitt „Stand Stufe 3“).
 4. **GDI pixelgenau**: `R_GDI` mit CRC und BMP bei Abweichung.
    **Begonnen** (12.12.2026, Abschnitt „Stand Stufe 4“); dazu R_TXT,
-   R_MF, R_PRN, R_PAL, R_IPC, R_DISP, R_TLB. Offen nur die Bildpunkt-
-   Sonderfälle (20 R_GDI, nur Ringe; Stand 18.12.2026), bewusst am Schluss.
+   R_MF, R_PRN, R_PAL, R_IPC, R_DISP, R_TLB. Alle 0
+   ungeklärt (24.12.2026, zuletzt die Ringe in R_GDI).
 5. **Automatik**: Lauf in der CI (QEMU headless) gegen die Sollwerte;
    `R_MISC`. Offen; von Hand geht der Lauf heute in knapp zwei Minuten
    (Abschnitt „Stand heute“).
@@ -1258,6 +1255,42 @@ anders); RING 232 von 288 anders (vorher 240). RUNALL: R_MF 0
 ungeklärt, R_GDI 20 (nur noch Ringe mit breitem Stift, dazu zwei Punkte
 in Stift.Null.Inside); alle übrigen Reihen 0. Größere Ellipsen bleiben
 beim Verfahren (Näherung). Geprüft in QEMU (Programmlogik).
+
+Ringe (24.12.2026, `shp_lr`/`shp_ring` in gdi.c): Ellipse und RoundRect
+mit breitem Stift sind bei Windows 3.1 doch Form minus Loch (im Loch der
+Pinsel) – nur gibt es drei Arten von Formen, alle aus derselben Tabelle
+der halben Breiten T[d] (`ex_build`, d = Zeilen ab der Mitte):
+
+- **Dünner Rand**: Halbachsen (w − 1)/2 und (h − 1)/2; bei gerader Größe
+  ist die Mittelspalte/-zeile doppelt.
+- **Region, NULL-Stift, breiter PS_SOLID-Stift** (außen und Loch):
+  Halbachsen w/2 und h/2, abgerundet; bei gerader Größe *fehlt* die
+  Mittelspalte/-zeile. Untere Hälfte je Seite T[d] + 1, höchstens
+  T[d − 1].
+- **Breiter PS_INSIDEFRAME-Stift**: wie der dünne Rand, nur rechts unten
+  endet die Form anders. Ungerade Höhe: in der ersten Zeile mit
+  T[d] − T[d + 1] ≥ 2 reicht sie rechts nur bis T[d + 1] + 1. Läuft die
+  Ellipse oben in eine Spitze aus (T[b] = 0), fehlen bei ungerader Breite
+  die Spitzen, und rechts unten endet sie einen Punkt früher. 5 × 9 folgt
+  keiner Regel und steht als Einzelfall im Code. RoundRect hat diese
+  Eigenheit nicht.
+
+PS_SOLID der Breite p: außen w + p − 1 ab −p/2, Loch w − p − 1 ab
+−p/2 + p; Ecken (cw ± p)/2. Ist die Ecke kleiner als der Stift, hat das
+Loch gerade Ecken und ist 1 größer. PS_INSIDEFRAME: Loch w − 2p, Ecken
+(cw − 2p)/2. Die Ecken von RoundRect haben immer die Halbachsen cw/2 und
+ch/2, gleich ob dünner Stift, NULL-Stift oder Region (vorher cw + 2 bzw.
+cw + 1). RoundRect mit breitem Stift zeichnete vorher nur 1 Punkt.
+
+Neue Messungen: `R_ELL /Rm` (m = 0–7: Ellipsen 2–46 × 2–46 je Stift)
+und `/Kmg` (RoundRect mit Ecken 1–36 × 1–36, m = Stift, g = Größe), dazu
+48 Fälle `GDI.Formen.*` in R_GDI. Verglichen mit Windows 3.11 in QEMU:
+16.200 Ellipsen, 7.776 RoundRects und R_ELL /X (4.224 dünne Ellipsen,
+288 Ringe) ohne Abweichung; RUNALL R_GDI 2.915 gleich, 8 frei/gewollt,
+**0 ungeklärt**. Die neuen R_GDI-Werte sind im erweiterten und im
+Standardmodus gleich. Programmlogik, daher nur QEMU. Nicht gemessen:
+Arc, Chord und Pie mit breitem Stift (AT-DOS zieht sie 1 Punkt breit) und
+Formen über 71 × 63 (Näherung wie bisher).
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11

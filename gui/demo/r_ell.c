@@ -11,6 +11,14 @@
  *   STY.f.s.w.h.y  gestrichelter Stift (s = PS_*, 0 = voll) an Ellipse,
  *                  Arc, Chord, Pie, RoundRect, Rectangle (f), NULL-Pinsel:
  *                  je Zeile y die Bildzeile als Hex (Bit 7 = x 0, 1 = schwarz)
+ * "R_ELL /Rm" (m = 0-7, einzeln): Formen 2-46 x 2-46, je Zeile wie RING:
+ *   FORM.m.w.h     m 0 CreateEllipticRgn, 1 Ellipse mit NULL-Stift, 2 PS_SOLID
+ *                  3 breit, 3 PS_SOLID 2, 4 PS_INSIDEFRAME 2, 5 PS_INSIDEFRAME 3,
+ *                  6 PS_SOLID 4, 7 PS_SOLID 5
+ * "R_ELL /Kmg" (m = 0-8, g = 0-3): RoundRect 42 x 40 (g & 1: 41 breit,
+ *   g & 2: 39 hoch) mit Ecken 1-36 x 1-36, m wie oben (0 = CreateRoundRectRgn,
+ *   8 = duenner Stift):
+ *   ECKE.mg.w.h
  * Werte als Zeichen '0' + x ('-' = leer), Bild ab (4, 4).
  */
 #include "w16log.h"
@@ -192,6 +200,52 @@ static void sty(void)
             }
 }
 
+/* Formen mit breitem/ohne Stift und Regionen (cmd = "/Rm" bzw. "/Kmg") */
+static void formen(LPSTR cmd)
+{
+    int ecke = cmd[1] == 'K' || cmd[1] == 'k', m = cmd[2] - '0', g = 0;
+    int w, h, ww, hh, p = 1, st = PS_SOLID;
+    HPEN pn, op;
+    HRGN r;
+    if (m < 0 || m > 8)
+        return;
+    if (ecke)
+        g = cmd[3] - '0';
+    if (m >= 2 && m < 8) {
+        if (m == 4 || m == 5)
+            st = PS_INSIDEFRAME;
+        p = m == 2 || m == 5 ? 3 : m == 3 || m == 4 ? 2 : m - 2;
+    }
+    pn = CreatePen(m == 1 ? PS_NULL : st, p, RGB(0, 0, 0));
+    op = SelectObject(dm, pn);
+    SelectObject(dm, GetStockObject(m < 2 || m == 8 ? BLACK_BRUSH : WHITE_BRUSH));
+    lg_group(ecke ? "ECKE" : "FORM");
+    for (w = ecke ? 1 : 2; w <= (ecke ? 36 : 46); w++)
+        for (h = ecke ? 1 : 2; h <= (ecke ? 36 : 46); h++) {
+            ww = ecke ? 42 - (g & 1) : w;
+            hh = ecke ? 40 - (g >> 1) : h;
+            PatBlt(dm, 0, 0, W, H, WHITENESS);
+            if (!m) {
+                r = ecke ? CreateRoundRectRgn(O + 4, O, O + 4 + ww, O + hh, w, h)
+                         : CreateEllipticRgn(O + 4, O, O + 4 + ww, O + hh);
+                FillRgn(dm, r, GetStockObject(BLACK_BRUSH));
+                DeleteObject(r);
+            } else if (ecke)
+                RoundRect(dm, O + 4, O, O + 4 + ww, O + hh, w, h);
+            else
+                Ellipse(dm, O + 4, O, O + 4 + ww, O + hh);
+            grab();
+            rings(hh);
+            if (ecke)
+                wsprintf(k, "%d%d.%d.%d", m, g, w, h);
+            else
+                wsprintf(k, "%d.%d.%d", m, w, h);
+            lg_raw(k, q);
+        }
+    SelectObject(dm, op);
+    DeleteObject(pn);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     HDC s;
@@ -204,6 +258,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     om = SelectObject(dm, bm);
     if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 's' || cmd[1] == 'S'))
         sty();
+    else if (cmd && cmd[0] == '/' && (cmd[1] == 'R' || cmd[1] == 'r' || cmd[1] == 'K' || cmd[1] == 'k'))
+        formen(cmd);
     else {
         ell();
         ring();
@@ -212,7 +268,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     DeleteDC(dm);
     DeleteObject(bm);
     lg_close();
-    if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 'x' || cmd[1] == 'X' || cmd[1] == 's' || cmd[1] == 'S'))
+    if (cmd && (cmd[0] == '/' || cmd[0] == '-') && cmd[1])
         ExitWindows(0, 0);
     return 0;
 }

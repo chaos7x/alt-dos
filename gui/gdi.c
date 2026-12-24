@@ -5748,8 +5748,10 @@ static short ell_lo(short l, short t, short r, short b, short y)
    w - 1; bei gerader Breite/Hoehe wird die Mittelspalte/-zeile doppelt
    gezeichnet. ex_tab[dy] = halbe Breite der Zeile im Abstand dy. */
 #define EXT_MAX 512
-static short __far ex_tab[EXT_MAX];
-static short __far ex_a = -1, __far ex_b = -1;
+static short __far ex_t2[2][EXT_MAX];           /* zwei Plaetze: Ring =    */
+static short __far ex_a[2] = { -1, -1 };        /* aussen und innen        */
+static short __far ex_b[2] = { -1, -1 };
+static short FAR * __far ex_tab;                /* Platz in Arbeit         */
 static void ex_fix(short a, short b);           /* GDI2_TEXT */
 static void ex_build(short a, short b)
 {
@@ -5796,56 +5798,151 @@ static void ex_build(short a, short b)
     if (a <= 35 && b <= 31)
         ex_fix(a, b);
 }
-/* Untere Haelfte gefuellter Ellipsen ohne Rand (elliptische Regionen,
-   Ellipse mit NULL-Stift): Windows 3.1 nimmt dort je Seite einen Punkt
-   mehr, aber nie mehr als die Zeile darueber (halbe Breite = min(oben[dy]
-   + 1, oben[dy - 1]); R_GDI Rgn.Clip/Rgn.Fuellen/Stift.Null.Inside,
-   punktgleich) */
-static BYTE __far ell_bot;
-/* linker Rand der Zeile y (l..r-1, t..b-1), r = leer */
+#pragma code_seg("acq_TEXT")            /* gdi_TEXT ist voll            */
+/* Zeile y einer Ellipse bzw. eines Rechtecks mit runden Ecken der Groesse
+   w x h (ab 0, 0) -> 1 und *L..*R, 0 = leer. a, b = Halbachsen der Ecken
+   (werden auf die Form begrenzt; Ellipse = ganze Form). k = Art:
+     0 duenner Rand: Mittelspalte/-zeile bei gerader Groesse doppelt,
+       a hoechstens (w - 1)/2
+     1 Region, NULL-Stift, breiter PS_SOLID-Stift (aussen und Loch): bei
+       gerader Groesse fehlt die Mittelspalte/-zeile, a hoechstens w/2;
+       untere Haelfte je Seite 1 mehr, nie mehr als die Zeile darueber
+     2 breiter PS_INSIDEFRAME-Stift: wie 0, nur rechts unten endet der
+       Rand anders (ungerade Hoehe: in der letzten Zeile mit mindestens
+       zwei Punkten Stufe nur bis zu deren Anfang; schmale Ellipsen mit
+       Spitze: 1 Punkt nach innen)
+   Gemessen mit R_ELL in Windows 3.11, docs/WIN16-TEST.md "Ringe". */
+#define SH_RAND  0
+#define SH_RGN   1
+#define SH_INNEN 2
+static int shp_lr(BYTE k, short w, short h, short a, short b, short y,
+                  short FAR *L, short FAR *R)
+{
+    short am, bm, d, v, u, i, n, un;
+    BYTE q = (BYTE)(k & 16 ? 1 : 0);            /* Platz der Tabelle      */
+    k &= 3;
+    if (w < 1 || h < 1 || y < 0 || y >= h || (k == SH_INNEN && (w < 2 || h < 2)))
+        return 0;
+    *L = 0;
+    *R = w - 1;
+    am = (k == SH_RGN ? w : w - 1) / 2;
+    bm = (k == SH_RGN ? h : h - 1) / 2;
+    if (a > am) a = am;
+    if (b > bm) b = bm;
+    if (a < 1 || b < 1)
+        return 1;                               /* gerade Seiten          */
+    un = y > (h - 1) / 2;                       /* untere Haelfte         */
+    d = un ? y - (h - 1 - b) : b - y;
+    if (d <= 0)
+        return 1;
+    if (a >= EXT_MAX || b >= EXT_MAX) {         /* sehr gross: Naeherung  */
+        v = a - ell_lo(0, 0, 2 * a + 1, 2 * b + 1, b - d);
+        if (v < 0)
+            return 0;
+        *L = a - v;
+        *R = w - 1 - a + v;
+        return 1;
+    }
+    ex_tab = ex_t2[q];
+    if (a != ex_a[q] || b != ex_b[q]) {
+        ex_build(a, b);
+        ex_a[q] = a;
+        ex_b[q] = b;
+    }
+    v = ex_tab[d];
+    if (v < 0)
+        return 0;
+    if (k == SH_RGN && un) {
+        v++;
+        if (v > ex_tab[d - 1]) v = ex_tab[d - 1];
+    }
+    u = v;                                      /* rechts                 */
+    if (k == SH_INNEN && a == am && b == bm) {
+        if (!ex_tab[b]) {                       /* oben/unten Spitze      */
+            if (w & 1) {
+                if (d == b)
+                    return 0;
+                if (un) {
+                    n = 0;
+                    if (!(h & 1))
+                        for (i = 1; i <= b; i++)
+                            n += ex_tab[i] == a;
+                    if (v < a || (!(h & 1) && d > n / 2))
+                        u--;
+                    if (w == 5 && h == 9 && d == 3) {   /* Einzelfall    */
+                        v = 0;
+                        u = 1;
+                    }
+                }
+            } else if (un && d == b && (h & 1))
+                return 0;
+        } else if (un && (h & 1)) {
+            for (i = 1; i < b && ex_tab[i] - ex_tab[i + 1] < 2; i++)
+                ;
+            if (i == d)
+                u = d < b ? ex_tab[d + 1] + 1 : 0;
+        }
+    }
+    *L = a - v;
+    *R = w - 1 - a + u;
+    return *L <= *R;
+}
+/* linker Rand der Zeile y der duennen Ellipse (l..r-1, t..b-1), r = leer */
 static short ell_l(short l, short t, short r, short b, short y)
 {
-    long w = (long)r - l, h = (long)b - t;
-    short wo, ho, a, bb, cy, dy;
-    if (y < t || y >= b || w < 1 || h < 1)
-        return r;
-    if (w > 1023 || h > 1023)
-        return ell_lo(l, t, r, b, y);
-    wo = (short)w - !(w & 1);
-    ho = (short)h - !(h & 1);
-    a = (wo - 1) / 2;
-    bb = (ho - 1) / 2;
-    if (a != ex_a || bb != ex_b) {
-        ex_build(a, bb);
-        ex_a = a;
-        ex_b = bb;
-    }
-    cy = t + bb;
-    dy = y <= cy ? cy - y : y - cy - (ho < h);
-    if (dy < 0 || dy > bb || ex_tab[dy] < 0)
-        return r;
-    if (ell_bot && y > cy && dy > 0) {          /* untere Haelfte     */
-        short v = ex_tab[dy] + 1;
-        if (v > ex_tab[dy - 1]) v = ex_tab[dy - 1];
-        return l + a - v;
-    }
-    return l + a - ex_tab[dy];
+    short L, R;
+    return shp_lr(SH_RAND, r - l, b - t, r - l, b - t, y - t, &L, &R) ? l + L : r;
 }
-/* linker Rand der Zeile y eines Rechtecks mit runden Ecken (Ecken =
-   Viertel der Ellipse ew x eh; Ellipse: ew = r - l, eh = b - t) */
-static short rr_l(short l, short t, short r, short b, short ew, short eh, short y)
+/* dasselbe fuer runde Ecken mit den Halbachsen ea, eb (k = Art 0/1) */
+static short rr_l(BYTE k, short l, short t, short r, short b, short ea, short eb, short y)
 {
-    short L;
-    if (y < t || y >= b)
-        return r;
-    if (y < t + eh / 2)
-        L = ell_l(l, t, l + ew, t + eh, y);
-    else if (y >= b - eh / 2)
-        L = ell_l(l, b - eh, l + ew, b, y);
-    else
-        return l;
-    return L >= l + ew ? r : L;
+    short L, R;
+    return shp_lr(k, r - l, b - t, ea, eb, y - t, &L, &R) ? l + L : r;
 }
+/* Ellipse/RoundRect mit breitem Stift (Breite e, Ecken cw x ch): Form
+   aussen minus Loch, im Loch der Pinsel. PS_SOLID mittig auf dem Rand mit
+   den Formen der Regionen, PS_INSIDEFRAME im Rechteck */
+static void shp_ring(struct dcs FAR *d, short l, short t, short r, short b,
+                     short cw, short ch, short e, int innen, struct gobj FAR *br, PIX c)
+{
+    short w = r - l, h = b - t, y, L, R, Li, Ri, iw, ih;
+    short oa, ob, ia, ib;
+    BYTE ro = ropof(d), k;
+    if (innen) {
+        k = SH_INNEN;
+        oa = cw / 2; ob = ch / 2;
+        iw = w - 2 * e; ih = h - 2 * e;
+        ia = (cw - 2 * e) / 2; ib = (ch - 2 * e) / 2;
+    } else {
+        k = SH_RGN;
+        l -= e / 2; t -= e / 2;
+        iw = w - e - 1; ih = h - e - 1;
+        w += e - 1; h += e - 1;
+        oa = (cw + e) / 2; ob = (ch + e) / 2;
+        ia = (cw - e) / 2; ib = (ch - e) / 2;
+        if (cw < e || ch < e) {                 /* Loch mit geraden Ecken */
+            ia = 0;                             /* 1 groesser             */
+            iw++; ih++;
+        }
+    }
+    for (y = 0; y < h; y++) {
+        if (!shp_lr(k, w, h, oa, ob, y, &L, &R))
+            L = 0, R = -1;
+        if (!shp_lr(k | 16, iw, ih, ia, ib, y - e, &Li, &Ri)) {
+            if (L <= R)
+                cfill(d, l + L, t + y, l + R + 1, t + y + 1, c, ro);
+            continue;
+        }
+        Li += e; Ri += e;
+        if (L < Li && L <= R)
+            cfill(d, l + L, t + y, l + (Li <= R ? Li : R + 1), t + y + 1, c, ro);
+        if (br && br->style != 1)
+            gfill(d, l + Li, t + y, l + Ri + 1, t + y + 1, br);
+        if (Ri < R)
+            cfill(d, l + (Ri + 1 > L ? Ri + 1 : L), t + y, l + R + 1, t + y + 1, c, ro);
+    }
+}
+#pragma code_seg("gdi_TEXT")
 /* Ellipse und RoundRect (Geraetekoordinaten, r/b ausschliesslich):
    Zeilen nach rr_l, Rand = Punkte mit einem Nachbarn oben/unten
    draussen (Windows 3.1, R_GDI Ellipse/RoundRect) */
@@ -5863,55 +5960,34 @@ static int br_solid(struct dcs FAR *d, struct gobj FAR *br, PIX FAR *c)
     *c = rp(br->color);
     return 1;
 }
+/* ew, eh = Ecken (RoundRect w, h; Ellipse: Breite - 1, Hoehe - 1) */
 static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, short ew, short eh)
 {
     struct gobj FAR *br = optr(d->brush), FAR *pn = optr(d->pen);
-    short y, y2, L, Lu, Ld, R, e, np, m, sty;
-    BYTE ro, frei, fv;
+    short y, y2, L, Lu, Ld, R, e, np, m, sty, ea, eb;
+    BYTE ro, frei, fv, k;
     PIX c = 0, bc = 0;
     if (l > r) { y = l; l = r; r = y; }
     if (t > b) { y = t; t = b; b = y; }
     np = !pn || pn->style == 5;
     if (np) { r--; b--; }               /* ohne Stift 1 kleiner (Windows) */
-    if (r - l < 2 || b - t < 2)
+    if (r - l < 2 - np || b - t < 2 - np)
         return;                         /* Windows zeichnet nichts       */
     if (ew < 0) ew = -ew;
     if (eh < 0) eh = -eh;
-    if (ew > r - l) ew = r - l;
-    if (eh > b - t) eh = b - t;
-    if (ew < 2 || eh < 2) ew = eh = 0;
     if (!np) c = rp(pn->color);
     ro = ropof(d);
-    if (!np && ew == r - l && eh == b - t && (e = pwid(d, pn)) > 1) {
-        /* Ellipse mit breitem Stift: Ring = Ellipse minus Ellipse, um
-           die Breite verkleinert (R_GDI Stift.Null.Inside, bis auf zwei
-           Punkte rechts unten gleich); mittig auf dem Rand ausser bei
-           PS_INSIDEFRAME */
-        short il, it, ir, ib, Li, Ri;
-        if (pn->style != 6) {
-            l -= e / 2; t -= e / 2;
-            r += e - e / 2 - 1; b += e - e / 2 - 1;
-        }
-        il = l + e; it = t + e; ir = r - e; ib = b - e;
-        for (y = t; y < b; y++) {
-            L = ell_l(l, t, r, b, y);
-            if (L >= r)
-                continue;
-            R = l + r - 1 - L;
-            Li = ir - il >= 2 && ib - it >= 2 ? ell_l(il, it, ir, ib, y) : ir;
-            if (Li >= ir || Li > R) {
-                cfill(d, L, y, R + 1, y + 1, c, ro);
-                continue;
-            }
-            Ri = il + ir - 1 - Li;
-            cfill(d, L, y, Li, y + 1, c, ro);
-            if (br && br->style != 1)
-                gfill(d, Li, y, Ri + 1, y + 1, br);
-            cfill(d, Ri + 1, y, R + 1, y + 1, c, ro);
-        }
+    if (!np && (e = pwid(d, pn)) > 1) {
+        shp_ring(d, l, t, r, b, ew, eh, e, pn->style == 6, br, c);
         return;
     }
-    ell_bot = (BYTE)np;
+    k = (BYTE)(np ? SH_RGN : SH_RAND);
+    ea = ew / 2; eb = eh / 2;
+    m = (r - l - !np) / 2;
+    y = (b - t - !np) / 2;
+    sty = ea >= m && eb >= y;           /* ganze Ellipse                 */
+    if (eb > y) eb = y;
+    if (!ea) eb = 0;
     /* reine Farben: Pinsel nicht je Zeile neu bestimmen; liegt die Form
        ganz in einem Rechteck des Beschnitts, ohne ihn zeichnen */
     fv = (BYTE)(br && br->style != 1 ? (br_solid(d, br, &bc) ? 1 : 2) : 0);
@@ -5923,18 +5999,17 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
 #define SHF(x0, y0, x1, y1, q) do { \
         if (frei) { rfill(x0, y0, x1, y1, q, 0); if (ax0 != 32767) gdi_dirty(x0, y0, x1, y1); } \
         else cfill(d, x0, y0, x1, y1, q, ro); } while (0)
-    sty = !np && ew == r - l && eh == b - t && pn->style >= 1 && pn->style <= 4
-          && pwid(d, pn) <= 1;
+    sty = sty && !np && pn->style >= 1 && pn->style <= 4;
     tgt(d);
     if (tscr && !gdir && !gdi_sbon && !acq_on && ax0 == 32767 && b - t > 2)
         for (y = 0; y < d->c.n; y++)    /* einmal ganz statt je Zeile    */
             dirty_in(d->c.r[y].left, d->c.r[y].top, d->c.r[y].right, d->c.r[y].bottom,
                      l, t, r, b);
     Lu = r;
-    L = ew ? rr_l(l, t, r, b, ew, eh, t) : l;
+    L = rr_l(k, l, t, r, b, ea, eb, t);
     for (y = t; y < b; y = y2) {
         y2 = y + 1;
-        Ld = y + 1 >= b ? r : ew ? rr_l(l, t, r, b, ew, eh, y + 1) : l;
+        Ld = rr_l(k, l, t, r, b, ea, eb, y + 1);
         if (L < r) {
             R = r - 1 - (L - l);
             m = l + r - 1;              /* Spiegel: x -> m - x           */
@@ -5943,8 +6018,8 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
             if (e <= L) e = L + 1;
             /* gerader Teil zwischen den Ecken: alle Zeilen am Stueck
                (die Knoepfe des Rechners sind fast nur das) */
-            if (Lu == l && L == l && Ld == l && y >= t + eh / 2)
-                for (; y2 < b - 1 && y2 + 1 < b - eh / 2; y2++)
+            if (Lu == l && L == l && Ld == l && y > t + eb)
+                for (; y2 < b - 1 && y2 + 1 < b - eb - 1; y2++)
                     ;
             if (np) {
                 if (fv == 1)
@@ -5969,7 +6044,6 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         Lu = L;
         L = Ld;
     }
-    ell_bot = 0;
     if (frei && !ACQ)
         gdi_dirty(l, t, r, b);
 #undef SHF
@@ -5990,7 +6064,7 @@ BOOL API Ellipse(HDC h, short l, short t, short r, short b)
     }
     if (!d) return 0;
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
-    shp_draw(d, l, t, r, b, r > l ? r - l : l - r, b > t ? b - t : t - b);
+    shp_draw(d, l, t, r, b, (r > l ? r - l : l - r) - 1, (b > t ? b - t : t - b) - 1);
     return 1;
 }
 BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
@@ -6005,11 +6079,8 @@ BOOL API RoundRect(HDC h, short l, short t, short r, short b, short w, short hh)
             return 1;
     }
     if (!d) return 0;
-    /* Ecken: Ellipse ew + 2 x eh + 2 (aus R_GDI RoundRect gemessen) */
     ew = LX(d, l + w) - LX(d, l);
     eh = LY(d, t + hh) - LY(d, t);
-    ew += ew < 0 ? -2 : 2;
-    eh += eh < 0 ? -2 : 2;
     l = LX(d, l); r = LX(d, r); t = LY(d, t); b = LY(d, b);
     shp_draw(d, l, t, r, b, ew, eh);
     return 1;
@@ -6139,7 +6210,7 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
     wx = (long)x2 - ox; wy = (long)y2 - oy;
     if (vx * wy - vy * wx == 0 && vx * wx + vy * wy > 0) {      /* ganz */
         if (k) {
-            shp_draw(d, l, t, np ? r + 1 : r, np ? b + 1 : b, r - l + np, b - t + np);
+            shp_draw(d, l, t, np ? r + 1 : r, np ? b + 1 : b, r - l + np - 1, b - t + np - 1);
             return;
         }
         fu = 1;
@@ -10713,15 +10784,14 @@ DWORD API ScaleViewportExt(HDC h, short xn, short xd, short yn, short yd)
    gleiche Nachbarzeilen zusammengefasst. Passt sie nicht in NCLIP
    Rechtecke, verschmelzen die aehnlichsten Nachbarn (schmalere Zeile) */
 /* Zeilen einer Ellipse bzw. eines Rechtecks mit runden Ecken (Ecken
-   ew x eh, rr_l) als Region; gleiche Nachbarzeilen zusammengefasst.
+   mit den Halbachsen ea x eb, rr_l) als Region; gleiche Nachbarzeilen zusammengefasst.
    Passt sie nicht in NCLIP Rechtecke, verschmelzen die aehnlichsten
    Nachbarn (schmalere Zeile) */
-static void rrg_build(struct clip FAR *c, short l, short t, short r, short b, short ew, short eh)
+static void rrg_build(struct clip FAR *c, short l, short t, short r, short b, short ea, short eb)
 {
     short y, L;
-    ell_bot = 1;
     for (y = t; y < b; y++) {
-        L = rr_l(l, t, r, b, ew, eh, y);
+        L = rr_l(SH_RGN, l, t, r, b, ea, eb, y);
         if (L >= r)
             continue;
         if (c->n && c->r[c->n - 1].bottom == y && c->r[c->n - 1].left == L) {
@@ -10747,19 +10817,17 @@ static void rrg_build(struct clip FAR *c, short l, short t, short r, short b, sh
         c->r[c->n].top = y; c->r[c->n].bottom = y + 1;
         c->n++;
     }
-    ell_bot = 0;
 }
 WORD API CreateEllipticRgnIndirect(const RECT FAR *q)
 {
     short l = q->left, t = q->top, r = q->right - 1, b = q->bottom - 1;
     WORD h = CreateRectRgn(0, 0, 0, 0);
     struct clip FAR *c = rptr(h);
-    if (c && r - l >= 2 && b - t >= 2)
+    if (c && r - l >= 1 && b - t >= 1)
         rrg_build(c, l, t, r, b, r - l, b - t);
     return h;
 }
-/* Windows 3.1 (R_GDI Rgn.Fuellen): wie Ellipse-Region, Ecken einer
-   Ellipse (w + 1) x (h + 1) */
+/* Windows 3.1: wie Ellipse-Region, Halbachsen der Ecken w/2 x h/2 */
 WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h)
 {
     WORD g = CreateRectRgn(0, 0, 0, 0);
@@ -10768,16 +10836,8 @@ WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h
     if (l > r) { x = l; l = r; r = x; }
     if (t > b) { x = t; t = b; b = x; }
     r--; b--;
-    if (!c || r - l < 2 || b - t < 2)
-        return g;
-    w = (w < 0 ? -w : w) + 1;
-    h = (h < 0 ? -h : h) + 1;
-    if (w > r - l) w = r - l;
-    if (h > b - t) h = b - t;
-    if (w < 2 || h < 2)
-        rcset(c, l, t, r, b);
-    else
-        rrg_build(c, l, t, r, b, w, h);
+    if (c && r - l >= 1 && b - t >= 1)
+        rrg_build(c, l, t, r, b, (w < 0 ? -w : w) / 2, (h < 0 ? -h : h) / 2);
     return g;
 }
 WORD API CreatePolygonRgn(const POINT FAR *p, short n, short mode)

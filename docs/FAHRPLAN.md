@@ -269,11 +269,10 @@ Prozess. Rahmen:
 
 #### Punkt auf dem I: Pixelreste
 
-Die letzten pixelgenauen Abweichungen gegenüber Windows 3.1 in den
-GDI-Tests (Ellipsen und Verwandte in R_GDI, einzelne Bildpunkte in
-R_MF und R_PAL). Sie stören kein Programm sichtbar und kommen deshalb
-bewusst zum Schluss (Entscheidung des Nutzers, 13.12.2026). Stand in
-`docs/WIN16-TEST.md`.
+Erledigt (24.12.2026): Die letzten pixelgenauen Abweichungen gegenüber
+Windows 3.1 in den GDI-Tests (zuletzt Ellipsen mit breitem Stift in
+R_GDI) sind behoben, alle 12 Reihen 0 ungeklärt – `docs/WIN16-TEST.md`
+„Ringe“.
 
 Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
 15.12.2026), die ebenfalls kein Programm behindern:

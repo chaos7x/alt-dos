@@ -796,7 +796,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Durchgang mit den DDK-Prüfprogrammen: ROP3 mit 16 Farben,
   GetBitmapBits, EnumObjects, Alt in Kind-Dialogen, OLE-1-Server),
   15.12.2026; OLE 2 macht die
-  Archivprogramm-Sitzung, die R_GDI-Ellipsenreste zum Schluss) –
+  Archivprogramm-Sitzung; R_GDI samt Ringen und runden Ecken mit
+  breitem Stift 0 ungeklärt, 24.12.2026) –
   `docs/WIN16-TEST.md`.
 - **GUI mit 2 MB** erledigt (11.12.2026, vom Nutzer vorgezogen: der
   NE-Lader lädt Segment für Segment in den Programmbereich,
