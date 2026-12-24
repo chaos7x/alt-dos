@@ -478,6 +478,9 @@ extern WORD ltx_sel, wx_sel;     /* Fenstertexte, Fensterbytes ab 16      */
 #define LTXN 256
 #define WXN  64
 void wic_draw(HDC dc, short x, short y, struct wnd FAR *w);  /* Symbol */
+#define ICW     72                      /* Fenster als Symbol: Breite, Hoehe  */
+#define ICH     64                      /* (Bild 36, Titel bis zwei Zeilen)   */
+void icon_paint(HDC dc, struct wnd FAR *w, int act);    /* mit Titel  */
 void cs_paint(struct wnd FAR *w, const RECT FAR *r, int neu); /* Alt+Tab-Feld */
 int  w_grow(void);               /* 0 = kein Platz                        */
 #define CLS_MAX  512             /* so weit waechst die Klassentabelle    */

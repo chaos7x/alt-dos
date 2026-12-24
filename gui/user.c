@@ -133,8 +133,6 @@ static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
 #define SC_NEXTWINDOW   0xF040
 #define SC_TASKLIST     0xF130
 #define SC_RESTORE      0xF120
-#define ICW             72      /* Fenster als Symbol            */
-#define ICH             52
 #define SC_MOUSEMENU    0xF090
 #define SC_KEYMENU      0xF100
 
@@ -708,11 +706,6 @@ static void sb_touch(struct wnd FAR *w, const RECT FAR *r)   /* r: Bildschirm */
         sb_drop();
 }
 
-/* Schrift der Symbolbeschriftung (einmal angelegt, bleibt) */
-HFONT API CreateFont(short h, short w, short e, short o, short wt, BYTE it, BYTE ul,
-                     BYTE so, BYTE cs, BYTE op, BYTE cp, BYTE q, BYTE pf, LPCSTR face);
-static HFONT __far ic_font;
-static const char __far ic_face[] = "MS Sans Serif";
 static void nc_paint(struct wnd FAR *w)
 {
     HDC dc;
@@ -736,25 +729,7 @@ static void nc_paint(struct wnd FAR *w)
     if (sb_cls(w))
         sb_take(w);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
-        short n = fstrlen(w_text(w)), tw, ty = t + 36;
-        BYTE bg = (w->style & WS_CHILD) ? sc(12) : sc(1);
-        dc_rawfill(dc, l, t, r, bt, bg);
-        wic_draw(dc, (ICW - 32) / 2, 2, w);
-        /* Beschriftung in der kleinen Schrift wie Windows 3.1 (MS Sans
-           Serif 8, ohne die Rasterschrift AT Sans) - in fester Breite
-           passten nur 9 Zeichen ("Hauptgrup", vom Nutzer gemeldet,
-           17.12.2026); fehlt die Schrift, die eingebaute proportionale */
-        if (!ic_font)
-            ic_font = CreateFont(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, ic_face);
-        while (n > 0 && (tw = gfx_ftextw(ic_font, w_text(w), n)) > ICW - 4)
-            n--;
-        if (n <= 0)
-            tw = 0;
-        if (act)
-            dc_rawfill(dc, l + (ICW - tw) / 2 - 2, ty, l + (ICW + tw) / 2 + 2, ty + FONT_H, sc(C_ACAP));
-        if (n > 0)
-            dc_ftext(dc, ic_font, l + (ICW - tw) / 2, ty + (FONT_H - gfx_fh(ic_font)) / 2,
-                     w_text(w), n, act ? sc(C_CAPTXT) : ((w->style & WS_CHILD) ? 0 : 15));
+        icon_paint(dc, w, act);                 /* user2.c               */
         dc_release(dc);
         return;
     }
