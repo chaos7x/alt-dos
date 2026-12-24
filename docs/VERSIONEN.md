@@ -138,6 +138,14 @@ rechnet und 12 s kopiert, Zeiger in jedem Bild; mitlaufendes Programm höchstens
 (5.6.1), RUNALL unverändert. 86Box SCAT 286/25 mit 16 MB:
 Zeiger läuft auf beiden Linien, das mitlaufende Programm wartet höchstens
 0,7 s (vorher bis 13,9 s).
+(8) Listen mit eigenem Zeichnen (LBS_OWNERDRAW*) melden jeden Wechsel von
+Auswahl und Fokus sofort per WM_DRAWITEM (ODA_SELECT/ODA_FOCUS), Folge an
+WfW 3.11 gemessen (R_CTL „USER.Ctl.Owner“); vorher nur WM_PAINT, das
+Setup von Office und Access (Mehrfachauswahl) führt Balken und
+Beschreibung aber nur an ODA_FOCUS nach. LB_ADDSTRING/-INSERT/-DELETE
+zeichnen auch nach dem ersten Bild neu, die Auswahl behält dabei ihre
+Nummer (3.1). Geprüft: beide Setups in QEMU auf beiden Linien, RUNALL ohne
+neue Abweichung, R_CTL in 86Box SCAT 286/25 mit 16 MB.
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
