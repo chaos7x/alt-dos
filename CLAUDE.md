@@ -1414,6 +1414,10 @@ dort noch.
 Auftrag. Vorher prüfen, ob `DosBusInfo`, `DosDrvInfo`/`DosDrvDdi` und
 `HW.LST` hier gleich sind und der Platz auf den Disketten reicht; der Knopf
 in `task_ctlsys.c` steht unter `#ifdef CPU386`.
+(188) Menü des Office-Managers (TrackPopupMenu, main f8882b99,
+24.12.2026, Fehlerbehebung): `menu_popup` in gui/menu.c, `mbtn` aus user.c
+nicht mehr `static`, `extern` in gui.h; gui/menu.c war vorher auf beiden
+Zweigen gleich, reiner 286-Code. Doku GUI-WIN16.md und GUI-REFERENZ.md.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
