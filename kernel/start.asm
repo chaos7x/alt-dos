@@ -204,7 +204,55 @@ _start:
 .e820_end:
         pop     es
         cmp     word [_e820_n], 0
+        je      .e801
+        ; mem_cap: Manche BIOSe (Award 4.51G, ASUS PCI/I-P5SP4 mit 8 MB)
+        ; nennen bei E820h und E801h immer 14 MB ab 1 MB, der Kernel
+        ; vergaebe Speicher, den es nicht gibt. AH=88h stimmt dort. Meldet
+        ; die Karte ueber 16 MB nichts, endet der RAM daher spaetestens, wo
+        ; AH=88h es sagt (0 = keine Angabe).
+        movzx   ebx, word [_mem_ext_kb]
+        test    bx, bx
+        jz      .e801_end
+        shl     ebx, 10
+        add     ebx, 0x100000           ; Ende laut AH=88h
+        mov     cx, [_e820_n]
+        mov     si, _e820_map
+.cap_hi:                                ; RAM ueber 16 MB: Karte gilt
+        cmp     word [si+16], 1
+        jne     .cap_hn
+        mov     eax, [si+8]
+        or      eax, [si+12]
+        jz      .cap_hn                 ; Laenge 0
+        cmp     dword [si+4], 0
         jne     .e801_end
+        cmp     dword [si+12], 0
+        jne     .e801_end
+        mov     eax, [si]
+        add     eax, [si+8]
+        jc      .e801_end
+        cmp     eax, 0x1000000
+        ja      .e801_end
+.cap_hn:
+        add     si, 20
+        loop    .cap_hi
+        mov     cx, [_e820_n]
+        mov     si, _e820_map
+.cap_lo:
+        cmp     word [si+16], 1
+        jne     .cap_ln
+        mov     eax, ebx
+        sub     eax, [si]               ; hoechste Laenge bis zum Ende
+        jnc     .cap_len
+        xor     eax, eax
+.cap_len:
+        cmp     [si+8], eax
+        jbe     .cap_ln
+        mov     [si+8], eax
+.cap_ln:
+        add     si, 20
+        loop    .cap_lo
+        jmp     .e801_end
+.e801:
         mov     ax, 0xE801              ; AX/CX: KB 1-16 MB, BX/DX: 64-KB-
         xor     bx, bx                  ; Bloecke ueber 16 MB
         xor     cx, cx
@@ -216,6 +264,14 @@ _start:
         mov     ax, cx
         mov     bx, dx
 .e801_ax:
+        ; siehe mem_cap: unter 16 MB gilt die kleinere Angabe
+        test    bx, bx
+        jnz     .e801_set
+        cmp     word [_mem_ext_kb], 0
+        je      .e801_set
+        cmp     [_mem_ext_kb], ax
+        jb      .e801_end
+.e801_set:
         mov     [_e801_lo], ax
         mov     [_e801_hi], bx
 .e801_end:
