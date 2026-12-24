@@ -592,6 +592,10 @@ for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cl
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
+# R_USER hat zwei Symbole als Ressource (USER.Icon)
+python3 tools/mkicons.py $B/icons
+wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
+wrc -q -bt=windows $B/r_user.res $B/r_user.exe
 python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img

@@ -87,6 +87,46 @@ static void t_curinfo(void)
     }
 }
 
+/* Symbole: LoadIcon liefert fuer dieselbe Ressource dasselbe Handle, viele
+   Symbole zugleich (PowerPoint neben einem vollen Programm-Manager hatte
+   in AT-DOS nur noch weisse Standardfenster, 24.12.2026) */
+static void t_icon(void)
+{
+    static BYTE ab[128], xb[128];
+    static HICON v[120];
+    HICON a, c;
+    HDC dc;
+    int i, n = 0, ok = 0;
+    lg_group("USER.Icon");
+    a = LoadIcon(inst, MAKEINTRESOURCE(10));
+    lg_yes("LoadIcon.da", a != 0);
+    lg_yes("LoadIcon.gleich", a == LoadIcon(inst, MAKEINTRESOURCE(10)));
+    lg_yes("LoadIcon.andere", a == LoadIcon(inst, MAKEINTRESOURCE(20)));
+    lg_yes("LoadIcon.System.gleich",
+           LoadIcon(0, IDI_APPLICATION) == LoadIcon(0, IDI_APPLICATION));
+    dc = GetDC(0);
+    lg_yes("DestroyIcon.rueck", DestroyIcon(a));
+    c = LoadIcon(inst, MAKEINTRESOURCE(10));
+    lg_yes("DestroyIcon.neu", c != 0);
+    lg_yes("DestroyIcon.neu.zeichnen", DrawIcon(dc, 0, 0, c));
+    for (i = 0; i < 128; i++) { ab[i] = 0xFF; xb[i] = 0; }
+    for (i = 0; i < 120; i++)
+        if ((v[i] = CreateIcon(inst, 32, 32, 1, 1, (LPSTR)ab, (LPSTR)xb)) != 0)
+            n++;
+    lg_num("Viele.CreateIcon", n);
+    for (i = 0; i < 120; i++)
+        if (v[i] && DrawIcon(dc, 0, 0, v[i]))
+            ok++;
+    lg_num("Viele.DrawIcon", ok);
+    c = LoadIcon(inst, MAKEINTRESOURCE(20));
+    lg_yes("Viele.LoadIcon.eigen", c != 0 && c != LoadIcon(0, IDI_APPLICATION));
+    ReleaseDC(0, dc);
+    for (i = 0, ok = 0; i < 120; i++)
+        if (v[i] && DestroyIcon(v[i]))
+            ok++;
+    lg_num("Viele.DestroyIcon", ok);
+}
+
 static void t_str(void)
 {
     static char s[40];
@@ -939,7 +979,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     inst = hi;
     lg_open(hi, "R_USER");
     t_rect();
-    t_curinfo(); t_str();
+    t_curinfo(); t_icon(); t_str();
     t_class();
     t_cls2();
     t_wnd();

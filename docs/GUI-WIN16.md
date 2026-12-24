@@ -2374,6 +2374,22 @@ Meldung aufdeckte (die Meldung selbst bleibt – Ursache weiter offen):
   SS_ICON zeichnete nichts – jetzt lädt es beim Anlegen das Symbol aus dem
   Text (Name der Ressource), zeichnet es, kennt STM_SETICON/STM_GETICON. Die
   eigene MessageBox zeigt die MB_ICON…-Symbole links vom Text.
+- **Symboltabelle voll** (vom Nutzer gemeldet, 24.12.2026: im Dialog „Neue
+  Präsentation“ stand statt der Symbole das weiße Standardfenster): die
+  Tabelle in icon.c hatte 64 Plätze für alle Programme zusammen, der
+  Programm-Manager belegt je Eintrag einen (bis 192), und jedes LoadIcon
+  legte ein neues Symbol an, das nur ein DestroyIcon des Programms wieder
+  freigab. Jetzt liegt sie in einem eigenen Segment und wächst von 64 auf
+  höchstens 256 (`ic_grow`), LoadIcon gibt wie Windows 3.1 für dieselbe
+  Ressource dasselbe Handle (`icn.res`), frei wird es mit dem Modul
+  (`icon_mod_free` in `w16_free`), DestroyIcon darauf liefert 0.
+  FreeResource/GlobalFree auf ein Symbol gehen über DestroyIcon. In QEMU
+  nachgestellt mit 63 Einträgen im Programm-Manager (1024×768×32: alt ohne
+  Symbole, neu vollständig), R_USER „USER.Icon“ gegen Windows 3.11.
+  Grenze: jedes Symbol belegt zwei der 512 Bitmap-Plätze (`NBM`).
+- **Gesperrtes Kombinationsfeld:** Pfeil grau statt schwarz wie unter
+  Windows 3.1 (combo.c `tri`; Schriftlisten von PowerPoint ohne
+  Präsentation).
 
 Danach drei GDI-Fehler, die die Folienansicht sichtbar machte (ALLGEM.PPT
 aus ASSIST: Hintergrund mit Verlauf blieb oben ungezeichnet, unten Streifen):
