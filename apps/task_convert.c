@@ -656,6 +656,18 @@ void main(void)
         puts(": /F ausf\x81hren.\r\n");
         DosExit(3);
     }
+    if (grow) {                         /* unter 34 MB nimmt UFAT32 es    */
+        static unsigned char b[512];    /* nicht: erst als FAT16 wachsen  */
+        unsigned h = DosOpenDrive(d, 0);
+        unsigned long n = 0;
+        if (!FAPI_FAILED(h)) {
+            if (DosRead(h, b, 512) == 512 && (n = *(unsigned *)(b + 0x13)) == 0)
+                n = *(unsigned long *)(b + 0x20);
+            DosClose(h);
+        }
+        if (n && n < 69632UL && run(gpath, d, " /AUTO") > 1)
+            DosExit(3);
+    }
     {                                   /* /LFN:EA oder LONGNAMES=EA:     */
         static char ln[8];              /* lange Namen in EA DATA. SF      */
         int ea = lfn[0] ? lfn[0] == 'E' :   /* lassen, sonst nach VFAT    */

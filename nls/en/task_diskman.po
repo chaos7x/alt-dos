@@ -304,9 +304,6 @@ msgstr "The new layout takes effect after a restart. Format and mount after that
 msgid "Die vorgemerkten Schritte verwerfen?"
 msgstr "Discard the pending steps?"
 
-msgid "Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wΣhlt aus, die rechte Taste zeigt, was damit geht.\n\n─nderungen werden unten nur vorgemerkt. Erst \"Anwenden\" schreibt sie auf die Festplatte, bis dahin lassen sie sich zurⁿcknehmen.\n\nTab: nΣchste Festplatte   Einfg: neu   Entf: l÷schen\nStrg+Z: zurⁿck   F5: neu einlesen"
-msgstr "Each disk is shown as a bar, with its partitions below. Click to select, right-click to see what can be done.\n\nChanges are only noted below. \"Apply\" writes them to the disk, until then you can undo them.\n\nTab: next disk   Ins: new   Del: delete\nCtrl+Z: undo   F5: reload"
-
 msgid "Vorgemerkte Schritte: "
 msgstr "Pending steps: "
 
@@ -417,3 +414,78 @@ msgstr " gets an MBR"
 
 msgid "&MBR/GPT wechseln..."
 msgstr "Switch &MBR/GPT..."
+
+msgid "Die Gr÷▀e passt nicht. Sie muss gr÷▀er sein als jetzt und h÷chstens so gro▀ wie angegeben."
+msgstr "The size does not fit. It must be larger than now and no larger than shown."
+
+msgid "Diese Partition ist nicht als Laufwerk eingehΣngt. Fⁿr HPFS, ext2 und ext3 muss die Zeile IFS= in der CONFIG.SYS stehen."
+msgstr "This partition is not mounted as a drive. HPFS, ext2 and ext3 need the line IFS= in CONFIG.SYS."
+
+msgid "VerlΣngern geht nur mit FAT, FAT32, HPFS, ext2 und ext3."
+msgstr "Only FAT, FAT32, HPFS, ext2 and ext3 can be extended."
+
+msgid "Das Vergr÷▀ern dieses Dateisystems wurde unterbrochen. Soll es jetzt zu Ende gefⁿhrt werden?"
+msgstr "Growing this file system was interrupted. Finish it now?"
+
+msgid "Vergr÷▀ern beenden: "
+msgstr "Finish growing: "
+
+msgid "Dieses kleine FAT-Laufwerk ist schon so gro▀, wie es werden kann."
+msgstr "This small FAT drive is already as large as it can get."
+
+msgid "Direkt hinter dieser Partition ist kein freier Platz. VerlΣngern geht nur nach hinten, die Daten werden nicht verschoben."
+msgstr "There is no free space right behind this partition. It can only be extended at the end, data is not moved."
+
+msgid "Dahinter ist kein Platz frei, aber das Dateisystem nutzt erst "
+msgstr "No free space behind it, but the file system uses only "
+
+msgid " von "
+msgstr " of "
+
+msgid ". Soll es die ganze Partition fⁿllen?"
+msgstr ". Let it fill the whole partition?"
+
+msgid "Partition verlΣngern"
+msgstr "Extend partition"
+
+msgid "Jetzt: "
+msgstr "Now: "
+
+msgid "Neue &Gr÷▀e:"
+msgstr "New &size:"
+
+msgid "FAT reicht hier nur bis "
+msgstr "FAT only goes up to "
+
+msgid ". Soll das Laufwerk dabei in FAT32 umgewandelt werden? Die Daten bleiben erhalten, aber MS-DOS bis 6.22 liest es danach nicht mehr."
+msgstr ". Convert the drive to FAT32 as well? The data is kept, but MS-DOS up to 6.22 cannot read it afterwards."
+
+msgid "VerlΣngern: "
+msgstr "Extend: "
+
+msgid " /BACKUP /FS:"
+msgstr " /BACKUP /FS:"
+
+msgid "Fertig. Der Rest folgt beim nΣchsten Neustart."
+msgstr "Done. The rest follows at the next restart."
+
+msgid "Dateisystem wΣchst: "
+msgstr "File system grows: "
+
+msgid ": CONVERT.EXE lΣsst sich nicht starten"
+msgstr ": CONVERT.EXE could not be started"
+
+msgid "Das Laufwerk wird gerade benutzt und wΣchst beim nΣchsten Neustart."
+msgstr "The drive is in use and will grow at the next restart."
+
+msgid "\n\nDie Daten bleiben erhalten. Eine Sicherung ist trotzdem ratsam, und der Rechner sollte dabei nicht ausgeschaltet werden."
+msgstr "\n\nYour data is kept. A backup is still a good idea, and the computer should not be turned off meanwhile."
+
+msgid "Ein benutztes Laufwerk wΣchst erst beim Neustart. Bis dahin lΣuft alles weiter wie bisher.\n\nJetzt neu starten?"
+msgstr "A drive in use only grows at the restart. Until then everything goes on as before.\n\nRestart now?"
+
+msgid "Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wΣhlt aus, die rechte Taste zeigt, was damit geht.\n\n─nderungen werden unten nur vorgemerkt. Erst \"Anwenden\" schreibt sie auf die Festplatte, bis dahin lassen sie sich zurⁿcknehmen.\n\nVerlΣngern geht, wenn direkt hinter der Partition Platz frei ist. Die Daten bleiben erhalten.\n\nTab: nΣchste Festplatte   Einfg: neu   Entf: l÷schen\nStrg+Z: zurⁿck   F5: neu einlesen"
+msgstr "Each disk is shown as a bar, with its partitions below. Click to select, right-click to see what can be done.\n\nChanges are only noted below. \"Apply\" writes them to the disk, until then you can undo them.\n\nExtending works if there is free space right behind the partition. The data is kept.\n\nTab: next disk   Ins: new   Del: delete\nCtrl+Z: undo   F5: reload"
+
+msgid "&VerlΣngern..."
+msgstr "E&xtend..."

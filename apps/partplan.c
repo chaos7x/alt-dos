@@ -158,13 +158,19 @@ static int is_magic(const char *m)      /* OEM-Kennung im Bootsektor    */
     return 1;
 }
 
+const char s_half[] = "unfertig";      /* UGROW wurde unterbrochen       */
+
 /* Bezeichnung und Dateisystem vom Datentraeger */
 static void probe(struct pinfo *q, struct part *p)
 {
     unsigned i;
     vol_info(p->start, q->label, q->sys);
     q->serial = vol_serial;
-    q->isnew = q->fmt = q->quick = q->mk = q->ml = 0;
+    q->isnew = q->fmt = q->quick = q->mk = q->ml = q->grow = 0;
+    if (rw(p->start, 0) == 0 && is_magic("ATGROW1")) {  /* UGROW wurde      */
+        scopy(q->sys, s_half, 10);                      /* unterbrochen     */
+        return;
+    }
     if (q->sys[0] != 'U' && !same(q->sys, "FAT"))       /* U: unbekannt */
         return;
     if (rw(p->start, 0) == 0) {
@@ -210,11 +216,12 @@ void load_mounts(void)
     }
 }
 
+/* p kann im Plan schon laenger sein als das eingehaengte Laufwerk */
 struct mnt *mount_of(unsigned d, struct part *p)
 {
     unsigned i;
     for (i = 0; i < nmnt; i++)
-        if (mt[i].disk == d && mt[i].start == p->start && mt[i].size == p->size)
+        if (mt[i].disk == d && mt[i].start == p->start && mt[i].size <= p->size)
             return &mt[i];
     return 0;
 }
@@ -388,7 +395,7 @@ static void clr_info(struct pinfo *f)
     f->label[0] = f->sys[0] = 0;
     f->serial = 0;
     f->isnew = 1;
-    f->fmt = f->quick = f->mk = f->ml = 0;
+    f->fmt = f->quick = f->mk = f->ml = f->grow = 0;
 }
 
 /* Groesse aus s: MByte, "nnn%" oder "nnG" -> Sektoren, 0 = ungueltig */
@@ -578,6 +585,65 @@ int plan_type(struct row *r, unsigned char t)
     return 1;
 }
 
+/* Ende des freien Platzes direkt hinter r (sel(r->d) ist gewaehlt) */
+static unsigned long grow_end(struct row *r)
+{
+    unsigned long end = r->start + r->size, hi, e = end, a;
+    unsigned i;
+    if (r->kind == R_LOG) {
+        hi = gpt ? glast + 1 : pt[ext].start + pt[ext].size;
+        for (i = 0; i < nlg; i++) {
+            a = gpt ? lg[i].start : lg[i].ebr;
+            if (a >= end && a < hi)
+                hi = a;
+        }
+        e = gpt ? 0 : pt[ext].start + pt[ext].size;
+        if (hi != e)
+            e = 0;                      /* dahinter liegt noch etwas      */
+    }
+    if (e) {                            /* primaer oder letztes logisches */
+        hi = di.sectors;
+        for (i = 0; i < 4; i++)
+            if (pt[i].type && pt[i].start >= e && pt[i].start < hi)
+                hi = pt[i].start;
+    }
+    return hi < end || hi - end < MB ? end : hi;
+}
+
+unsigned long plan_grow_room(struct row *r)
+{
+    sel(r->d);
+    return grow_end(r) - r->start;
+}
+
+void plan_grow(struct row *r, unsigned long size)
+{
+    unsigned long hi, end, lim;
+    struct part *p;
+    sel(r->d);
+    hi = grow_end(r);
+    end = align_up(r->start + size);    /* Zylinderende bzw. 1 MB         */
+    if (end > hi)
+        end = hi;
+    p = r->kind == R_LOG ? &lg[r->idx] : &pt[r->idx];
+    p->size = end - p->start;
+    if (!gpt) {
+        lim = (unsigned long)cylsz << 10;       /* CHS reicht bis hier    */
+        if (p->type == 0x04 && p->size >= 65536UL)
+            p->type = 0x06;
+        if (end > lim && p->type == 0x06 && r->kind != R_LOG)
+            p->type = 0x0E;
+        if (end > lim && p->type == 0x0B)
+            p->type = 0x0C;
+        if (r->kind == R_LOG && end > pt[ext].start + pt[ext].size) {
+            pt[ext].size = end - pt[ext].start;
+            if (end > lim)
+                pt[ext].type = 0x0F;
+        }
+    }
+    touched(r->d, r->start);
+}
+
 int plan_can_table(unsigned d)
 {
     unsigned i;
@@ -621,9 +687,19 @@ void plan_table(unsigned d, int to_gpt)
 #define MAXLOCK 12
 static unsigned lh[MAXLOCK];
 
-static int same_part(struct part *p, struct mnt *m)
+static int is_dosfat(unsigned char t)
 {
-    return p->type && p->start == m->start && p->size == m->size && p->type == m->type;
+    return is_fat(t) && t != 0x07;
+}
+
+static int same_part(struct part *p, struct pinfo *f, struct mnt *m)
+{
+    if (!p->type || p->start != m->start)
+        return 0;
+    if (p->size == m->size)
+        return p->type == m->type;
+    return p->size > m->size && !f->isnew &&    /* verlaengert: bleibt    */
+           (p->type == m->type || (!gpt && is_dosfat(p->type) && is_dosfat(m->type)));
 }
 
 static void unlock_gone(int n)
@@ -672,10 +748,10 @@ static int is_gone(struct mnt *m, unsigned d)
     if (m->disk != d)
         return 0;
     for (k = 0; k < 4; k++)
-        if (same_part(&pt[k], m))
+        if (same_part(&pt[k], &ds[d].pi[k], m))
             return 0;
     for (k = 0; k < nlg; k++)
-        if (same_part(&lg[k], m))
+        if (same_part(&lg[k], &ds[d].li[k], m))
             return 0;
     return 1;
 }

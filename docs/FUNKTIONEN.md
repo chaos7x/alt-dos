@@ -1593,7 +1593,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Balken je Festplatte, darunter ihre Partitionen; anlegen, löschen,
   aktiv setzen, Typ ändern, formatieren (FAT, FAT32, HPFS, ext2, ext3)
   und einhängen – fester Buchstabe, Ordner oder keiner, sofort und
-  dauerhaft (`MOUNT=`). Alles wird erst vorgemerkt, lässt sich
+  dauerhaft (`MOUNT=`). „Verlängern“ lässt eine
+  Partition samt Dateisystem in den freien Platz dahinter wachsen, ohne
+  Datenverlust (C: beim Neustart). Alles wird erst vorgemerkt, lässt sich
   zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
   Hauptgruppe (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
   „DISKMAN“).

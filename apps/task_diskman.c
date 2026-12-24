@@ -53,11 +53,13 @@ static char tmp[260], line[300], tx[128];
 #define ID_HELP   112
 #define ID_ABOUT  113
 #define ID_TABLE  114
+#define ID_GROW   115
 #define ID_STEPS  120
 
-static HWND hmain, hbars, htab, hsteps, hbtn[6];
+#define NBTN 7
+static HWND hmain, hbars, htab, hsteps, hbtn[NBTN];
 static RECT rlab;                       /* "Vorgemerkte Schritte: n"      */
-static const WORD btnid[6] = { ID_NEW, ID_DEL, ID_FMT, ID_MNT, ID_UNDO, ID_APPLY };
+static const WORD btnid[NBTN] = { ID_NEW, ID_DEL, ID_GROW, ID_FMT, ID_MNT, ID_UNDO, ID_APPLY };
 static HMENU hmenu, mpart, medit;
 static HFONT hf;                        /* kleine Schrift                 */
 static HCURSOR hwait, harrow;
@@ -353,7 +355,10 @@ static void free_tick(void)
 static ul free_of(struct row *r)        /* KB oder FR_*                   */
 {
     struct mnt *m = row_mnt(r);
-    return m && !row_info(r)->fmt ? fr_kb[m - mt] : FR_NONE;
+    if (!m || row_info(r)->fmt)
+        return FR_NONE;
+    /* vorgemerktes Verlaengern: der neue Platz ist frei                  */
+    return fr_kb[m - mt] < FR_NONE ? fr_kb[m - mt] + ((r->size - m->size) >> 1) : fr_kb[m - mt];
 }
 
 /* ---- Zeichnen ------------------------------------------------------------ */
@@ -783,6 +788,8 @@ static int can(WORD id)
     case ID_NEW: return ok && (r->kind == R_FREE || r->kind == R_LFREE);
     case ID_DEL: return ok && (is_part(r) || r->kind == R_EXT) && !is_sys(r);
     case ID_ACT: return ok && is_part(r);
+    case ID_GROW: return ok && is_part(r) && !row_info(r)->isnew && !row_info(r)->fmt &&
+                         !row_info(r)->grow;
     case ID_TYPE: return ok && is_part(r) && !is_sys(r);
     case ID_FMT: return is_part(r) && !is_sys(r) && (row_info(r)->isnew || row_mnt(r) || ok);
     case ID_MNT: return is_part(r) && !is_sys(r) &&
@@ -792,13 +799,13 @@ static int can(WORD id)
 }
 static void enable(void)
 {
-    static const WORD pm[] = { ID_NEW, ID_DEL, ID_ACT, ID_TYPE, ID_FMT, ID_MNT, ID_TABLE };
+    static const WORD pm[] = { ID_NEW, ID_DEL, ID_GROW, ID_ACT, ID_TYPE, ID_FMT, ID_MNT, ID_TABLE };
     static const WORD em[] = { ID_UNDO, ID_CLEAR, ID_APPLY };
     short i;
     struct row *r = cr();
-    for (i = 0; i < 6; i++)
+    for (i = 0; i < NBTN; i++)
         GuiEnableWindow(hbtn[i], can(btnid[i]));
-    for (i = 0; i < 7; i++)
+    for (i = 0; i < 8; i++)
         GuiEnableMenuItem(mpart, pm[i], can(pm[i]) ? MF_ENABLED : MF_GRAYED);
     for (i = 0; i < 3; i++)
         GuiEnableMenuItem(medit, em[i], can(em[i]) ? MF_ENABLED : MF_GRAYED);
@@ -1272,6 +1279,175 @@ static void do_del(void)
     step_done(line);
 }
 
+/* ---- Verlaengern --------------------------------------------------------- */
+/* Groesse des Dateisystems (Sektoren, 0 = kennt AT-DOS nicht) und wie weit
+   es in seiner jetzigen Art wachsen kann */
+static ul g32(unsigned o)
+{
+    return *(ul *)(sec + o);
+}
+static BYTE limfix;                     /* bei lim ist Schluss: FAT12, und FAT16 mit
+                                           512-Byte-Clustern kann nicht FAT32 werden */
+static ul fs_size(struct row *r, ul *lim)
+{
+    struct pinfo *f = row_info(r);
+    ul st = r->start, n = 0, a;
+    unsigned rem, k;
+    *lim = 0xFFFFFFFFUL;
+    limfix = 0;
+    if (open_disk(r->d, 0))
+        ;
+    else if (f->sys[0] == 'F' && f->sys[1] == 'A') {
+        if (rw(st, 0) == 0 && sec[13]) {
+            n = *(unsigned *)(sec + 0x13);
+            if (!n)
+                n = g32(0x20);
+            k = *(unsigned *)(sec + 0x16);      /* Sektoren je FAT, FAT32: 0 */
+            if (k && n) {
+                a = *(unsigned *)(sec + 0x0E) + (*(unsigned *)(sec + 0x11) >> 4);
+                limfix = div32(n - a - k - k, sec[13], &rem) < 4085;
+                *lim = mul32(limfix ? 4084 : 65524UL, sec[13]) + a + (limfix ? 24 : 512);
+                limfix |= sec[13] == 1;
+            }
+        }
+    } else if (same(f->sys, "HPFS")) {
+        if (rw(st + 16, 0) == 0)
+            n = g32(0x10);
+    } else if (same(f->sys, "ext2") || same(f->sys, "ext3")) {
+        if (rw(st + 2, 0) == 0 && sec[0x18] < 3)
+            n = g32(4) << (1 + sec[0x18]);
+    }
+    close_disk();
+    cd = -1;
+    return n;
+}
+
+static ul gr_max, gr_min;               /* Grenzen im Dialog              */
+static long growproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    short i;
+    (void)lp;
+    switch (m) {
+    case WM_INITDIALOG:
+        center(h);
+        GuiSendDlgItemMessage(h, I_SIZE, EM_LIMITTEXT, 9, 0);
+        GuiSetDlgItemText(h, I_SIZE, ns(gr_max >> 11, 0));
+        GuiSetFocus(GuiGetDlgItem(h, I_SIZE));
+        GuiSendDlgItemMessage(h, I_SIZE, EM_SETSEL, 0, 0x7FFF0000UL);
+        return 0;
+    case WM_COMMAND:
+        if (wp == IDCANCEL)
+            GuiEndDialog(h, 0);
+        else if (wp == IDOK) {
+            GuiGetDlgItemText(h, I_SIZE, tmp, 12);
+            for (i = 0; tmp[i]; i++)
+                tmp[i] = up(tmp[i]);
+            dv_size = size_val(tmp, gr_max);
+            if (dv_size >> 11 == gr_max >> 11)
+                dv_size = gr_max;       /* bis zum letzten Sektor         */
+            if (dv_size > gr_max || dv_size < gr_min + MB)
+                bad_field(h, I_SIZE, "Die Gr\xF6\xDF" "e passt nicht. Sie muss gr\xF6\xDF" "er sein als jetzt und h\xF6" "chstens so gro\xDF wie angegeben.");
+            else
+                GuiEndDialog(h, 1);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static void do_grow(void)
+{
+    struct row *r = cr();
+    struct pinfo *f = row_info(r);
+    struct dlgb d;
+    ul fs, lim, room;
+    BYTE how = GR_FS;
+    int broken = same(f->sys, s_half);
+    dr = *r;
+    fs = broken ? dr.size : fs_size(&dr, &lim);
+    if (!fs || !row_mnt(&dr)) {
+        warn(hmain, fs ? "Diese Partition ist nicht als Laufwerk eingeh\xE4ngt. F\xFCr HPFS, ext2 und ext3 muss die Zeile IFS= in der CONFIG.SYS stehen."
+                       : "Verl\xE4ngern geht nur mit FAT, FAT32, HPFS, ext2 und ext3.");
+        return;
+    }
+    if (broken) {
+        if (ask(hmain, "Das Vergr\xF6\xDF" "ern dieses Dateisystems wurde unterbrochen. Soll es jetzt zu Ende gef\xFChrt werden?",
+                MB_YESNO | MB_ICONQUESTION) != IDYES || !step_open(dr.d))
+            return;
+        f->grow = GR_FS;
+        part_text("Vergr\xF6\xDF" "ern beenden: ");
+        step_done(line);
+        return;
+    }
+    room = plan_grow_room(&dr);
+    if (limfix && lim < fs + MB && room > dr.size) {
+        warn(hmain, "Dieses kleine FAT-Laufwerk ist schon so gro\xDF, wie es werden kann.");
+        return;
+    }
+    if (limfix && room > lim)
+        room = lim < dr.size + MB ? dr.size : lim;
+    if (room == dr.size) {              /* nur das Dateisystem ist kleiner */
+        if (dr.size < fs + MB || (limfix && lim < fs + MB)) {
+            warn(hmain, "Direkt hinter dieser Partition ist kein freier Platz. Verl\xE4ngern geht nur nach hinten, die Daten werden nicht verschoben.");
+            return;
+        }
+        scopy(line, "Dahinter ist kein Platz frei, aber das Dateisystem nutzt erst ", sizeof(line));
+        add(line, size_str(fs));
+        add(line, " von ");
+        add(line, size_str(dr.size));
+        add(line, ". Soll es die ganze Partition f\xFCllen?");
+        if (ask(hmain, line, MB_YESNO | MB_ICONQUESTION) != IDYES)
+            return;
+        dv_size = dr.size;
+    } else {
+        if (!lock_ok(dr.d))
+            return;
+        gr_max = room;
+        gr_min = dr.size;
+        DlgBegin(&d, tpl, sizeof(tpl), DS_STYLE, -1, -1, 220, 82, "Partition verl\xE4ngern");
+        part_text("");
+        LBL(8, 8, 204, line);
+        scopy(line, "Jetzt: ", sizeof(line));
+        add(line, size_str(dr.size));
+        add(line, ", ");
+        add(line, fs_name(&dr));
+        LBL(8, 22, 204, line);
+        LBL(8, 40, 52, "Neue &Gr\xF6\xDF" "e:");
+        DlgItem(&d, 62, 38, 46, 12, I_SIZE, ES_LEFT | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                "EDIT", "");
+        scopy(line, "MB, h\xF6" "chstens ", sizeof(line));
+        addn(line, room >> 11);
+        LBL(112, 40, 100, line);
+        okcancel(&d, 60, 220);
+        if (!GuiDialogBox(tpl, d.n, hmain, growproc, 0))
+            return;
+    }
+    if (!limfix && dv_size > lim && dv_size - lim >= MB) {
+        scopy(line, "FAT reicht hier nur bis ", sizeof(line));
+        add(line, size_str(lim));
+        add(line, ". Soll das Laufwerk dabei in FAT32 umgewandelt werden? Die Daten bleiben erhalten, aber MS-DOS bis 6.22 liest es danach nicht mehr.");
+        if (ask(hmain, line, MB_YESNO | MB_ICONQUESTION) != IDYES) {
+            if (lim < fs + MB)
+                return;
+            dv_size = lim > dr.size ? lim : dr.size;
+        } else
+            how = GR_FAT32;
+    }
+    if (!step_open(dr.d))
+        return;
+    f->grow = how;
+    if (dv_size > dr.size)
+        plan_grow(&dr, dv_size);
+    part_text("Verl\xE4ngern: ");
+    add(line, " von ");
+    add(line, size_str(dr.size > fs && dv_size == dr.size ? fs : dr.size));
+    add(line, " auf ");
+    add(line, size_str(cr()->size));
+    if (how == GR_FAT32)
+        add(line, ", FAT32");
+    step_done(line);
+}
+
 static void do_act(void)
 {
     struct row *r = cr();
@@ -1375,6 +1551,7 @@ static void do_fmt(void)
     f = row_info(r);
     f->isnew = (unsigned char)nw;
     f->fmt = dv_fm;
+    f->grow = 0;                        /* gleich neu angelegt            */
     f->quick = dv_quick;
     scopy(f->label, dv_lbl, sizeof(f->label));
     part_text("Formatieren: ");
@@ -1404,7 +1581,7 @@ static void do_mnt(void)
 /* ---- Anwenden ------------------------------------------------------------- */
 #define NJOB 32
 struct job {
-    unsigned char d, fmt, quick, mk, ml, ok;
+    unsigned char d, fmt, quick, mk, ml, ok, grow;
     unsigned long start, size, oser;    /* oser: Nummer vor dem Formatieren */
     char label[12], olabel[12];         /* neu bzw. bisher auf der Platte */
     char nlabel[12];                    /* Kennung danach (ident), fuer   */
@@ -1413,7 +1590,7 @@ struct job {
 static struct job jb[NJOB];
 static unsigned njb;
 static unsigned a_n;                    /* laufender Auftrag              */
-static BYTE a_st, a_err, a_boot;
+static BYTE a_st, a_err, a_boot, a_late;  /* a_late: waechst beim Neustart */
 #define A_WRITE 0
 #define A_FSTART 1
 #define A_FWAIT 2
@@ -1445,12 +1622,11 @@ static void reader(void)
     DosExitThread(0);
 }
 
+static int run_line(void);
 /* FORMAT fuer das Laufwerk drv starten, 0 = laeuft */
 static int start_format(int drv, struct job *j)
 {
-    static unsigned hh[2];
-    struct fapi_thread t;
-    unsigned old, r;
+    unsigned r;
     scopy(line, "C:\\DOS\\FORMAT.EXE ", sizeof(line));
     line[0] = (char)('A' + sysdrv);
     r = slen(line);
@@ -1468,6 +1644,52 @@ static int start_format(int drv, struct job *j)
             if (line[r] == ' ')
                 line[r] = '_';
     }
+    return run_line();
+}
+
+/* CONVERT /GROW fuer das Laufwerk drv: 0 = laeuft, 1 = vorgemerkt, weil es
+   benutzt wird (Startlaufwerk) - CMD.EXE /P fuehrt es beim Neustart aus */
+static int start_grow(int drv, struct job *j)
+{
+    unsigned h = DosOpenDrive(drv, DRV_OPEN_LOCK), r;
+    static char p[16];
+    int late = FAPI_FAILED(h);
+    if (!late)
+        DosClose(h);
+    line[0] = 0;
+    if (!late) {
+        scopy(line, "C:\\DOS\\CONVERT.EXE ", sizeof(line));
+        line[0] = (char)('A' + sysdrv);
+    }
+    r = slen(line);
+    line[r++] = (char)('A' + drv);
+    line[r++] = ':';
+    line[r] = 0;
+    if (late)
+        add(line, " /CONVERT");
+    if (j->grow == GR_FAT32)
+        add(line, " /FS:FAT32");
+    add(line, " /GROW");
+    if (!late) {
+        add(line, " /AUTO");
+        return run_line();
+    }
+    add(line, "\r\n");
+    scopy(p, "C:\\AUTOCHK.LST", sizeof(p));
+    p[0] = (char)('A' + sysdrv);
+    h = DosAppend(p);
+    if (FAPI_FAILED(h))
+        return -1;
+    r = DosWrite(h, line, slen(line));
+    DosClose(h);
+    return r == slen(line) ? 1 : -1;
+}
+
+static int run_line(void)               /* line, Ausgabe in die Pipe      */
+{
+    static unsigned hh[2];
+    struct fapi_thread t;
+    unsigned old, r;
     if (FAPI_FAILED(DosPipe(hh)))
         return -1;
     old = DosDup(1);
@@ -1721,11 +1943,12 @@ static void jobs_make(void)
         if (!is_part(&rw_[i]))
             continue;
         f = row_info(&rw_[i]);
-        if (!f->fmt && !f->mk)
+        if (!f->fmt && !f->mk && !f->grow)
             continue;
         j = &jb[njb++];
         j->d = rw_[i].d;
         j->fmt = f->fmt;
+        j->grow = f->grow;
         j->quick = f->quick;
         j->mk = f->mk;
         j->ml = f->ml;
@@ -1745,9 +1968,9 @@ static void jobs_make(void)
             }
             /* Zum Formatieren bekommt das Laufwerk einen Buchstaben -
                danach soll es wieder dort haengen, wo es war */
-            if (m && j->fmt && j->mk == MK_SAME && m->drive >= 26 && !m->joined)
+            if (m && (j->fmt || j->grow) && j->mk == MK_SAME && m->drive >= 26 && !m->joined)
                 j->mk = MK_NONE;
-            else if (m && j->fmt && j->mk == MK_SAME && m->joined && npath < NPATH &&
+            else if (m && (j->fmt || j->grow) && j->mk == MK_SAME && m->joined && npath < NPATH &&
                      DosQJoin(m->drive, line) == 0) {
                 scopy(paths[npath], line, PATHN);
                 j->mk = MK_PATH;
@@ -1765,7 +1988,7 @@ static void jobs_make(void)
             continue;
         j = &jb[njb++];
         j->d = mt[i].disk;
-        j->fmt = 0;
+        j->fmt = j->grow = 0;
         j->mk = MK_AUTO;
         j->ok = 1;
         j->size = 0;                    /* nichts einzuhaengen             */
@@ -1829,7 +2052,8 @@ static void finish_dlg(HWND h)
     a_st = A_DONE;
     GuiKillTimer(h, 1);
     GuiSetDlgItemText(h, 21, a_err ? "Fertig, aber nicht alles hat geklappt." :
-                             a_boot ? "Die neue Aufteilung gilt erst nach einem Neustart." : "Fertig.");
+                             a_boot ? "Die neue Aufteilung gilt erst nach einem Neustart." :
+                             a_late ? "Fertig. Der Rest folgt beim n\xE4" "chsten Neustart." : "Fertig.");
     bar(h, 100);
     GuiEnableWindow(GuiGetDlgItem(h, IDOK), 1);
     GuiSetFocus(GuiGetDlgItem(h, IDOK));
@@ -1859,7 +2083,7 @@ static void apply_tick(HWND h)
                 log_err(h, we[e], 0);
                 for (a_n = 0; a_n < njb; a_n++)
                     if (jb[a_n].d == d)
-                        jb[a_n].fmt = jb[a_n].mk = jb[a_n].ok = 0;
+                        jb[a_n].fmt = jb[a_n].grow = jb[a_n].mk = jb[a_n].ok = 0;
             } else {
                 add(line, ": Partitionstabelle geschrieben");
                 log_line(h, line);
@@ -1874,7 +2098,7 @@ static void apply_tick(HWND h)
         a_st = A_FSTART;
         return;
     case A_FSTART:
-        for (; a_n < njb && !jb[a_n].fmt; a_n++)
+        for (; a_n < njb && !jb[a_n].fmt && !jb[a_n].grow; a_n++)
             ;
         if (a_n == njb) {
             a_n = 0;
@@ -1883,12 +2107,25 @@ static void apply_tick(HWND h)
         }
         j = &jb[a_n];
         bar(h, 0);
-        job_text(j, "Formatieren: ");
+        job_text(j, j->grow ? "Dateisystem w\xE4" "chst: " : "Formatieren: ");
         log_line(h, line);
         load_mounts();
         m = job_mnt(j);
         if (!m || mnt_letter(m)) {
             log_err(h, m ? ": kein freier Laufwerksbuchstabe" : ": kein Laufwerk", 0);
+            a_n++;
+        } else if (j->grow) {
+            e = start_grow(m->drive, j);
+            if (e == 0) {
+                a_st = A_FWAIT;
+                return;
+            }
+            if (e < 0)
+                log_err(h, ": CONVERT.EXE l\xE4sst sich nicht starten", 0);
+            else {
+                log_line(h, "Das Laufwerk wird gerade benutzt und w\xE4" "chst beim n\xE4" "chsten Neustart.");
+                a_late = 1;
+            }
             a_n++;
         } else if (start_format(m->drive, j)) {
             log_err(h, ": FORMAT.EXE l\xE4\xDFt sich nicht starten", 0);
@@ -1906,13 +2143,21 @@ static void apply_tick(HWND h)
             return;
         DosClose(rdh);
         j = &jb[a_n++];
+        if (cw.rcab == 1 && !d && j->grow)      /* war schon so gross       */
+            cw.rcab = 0;
         if (d || cw.rcab) {
             job_text(j, "Fehler: ");
             add(line, ": ");
             add_oem(line, last);
             log_line(h, line);
             a_err = 1;
-            j->mk = 0;
+            if (!j->grow)
+                j->mk = 0;
+        } else if (j->grow) {
+            load_mounts();
+            m = job_mnt(j);
+            if (m)
+                ident(j, m);
         } else {
             static struct fapi_label lb;
             j->ok = 1;
@@ -1987,14 +2232,19 @@ static long applyproc(HWND h, WORD m, WORD wp, DWORD lp)
 static void do_apply(void)
 {
     struct dlgb d;
+    unsigned i, n;
     scopy(line, "Vorgemerkte Schritte jetzt ausf\xFChren: ", sizeof(line));
     addn(line, nstep);
-    add(line, "\n\nDaten in gel\xF6schten, ge\xE4nderten und formatierten Partitionen gehen verloren.");
+    for (i = n = 0; i < nrow; i++)
+        if (is_part(&rw_[i]) && row_info(&rw_[i])->grow)
+            n++;
+    add(line, n == nstep ? "\n\nDie Daten bleiben erhalten. Eine Sicherung ist trotzdem ratsam, und der Rechner sollte dabei nicht ausgeschaltet werden."
+                         : "\n\nDaten in gel\xF6schten, ge\xE4nderten und formatierten Partitionen gehen verloren.");
     if (ask(hmain, line, MB_YESNO | MB_ICONEXCLAMATION | 0x100) != IDYES)
         return;
     jobs_make();
     a_st = A_WRITE;
-    a_err = a_boot = 0;
+    a_err = a_boot = a_late = 0;
     a_n = 0;
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION, -1, -1, 250, 132, "Anwenden");
     DlgItem(&d, 8, 6, 234, 72, 20, WS_BORDER | WS_VSCROLL, "LISTBOX", "");
@@ -2005,6 +2255,9 @@ static void do_apply(void)
     reload();
     if (a_boot && ask(hmain, "Die neue Aufteilung gilt erst nach einem Neustart. Formatieren und Einh\xE4ngen geht danach.\n\nJetzt neu starten?",
                       MB_YESNO | MB_ICONQUESTION) == IDYES)
+        GuiExitWindowsRc(EW_REBOOTSYSTEM);
+    else if (a_late && !a_boot && ask(hmain, "Ein benutztes Laufwerk w\xE4" "chst erst beim Neustart. Bis dahin l\xE4uft alles weiter wie bisher.\n\nJetzt neu starten?",
+                           MB_YESNO | MB_ICONQUESTION) == IDYES)
         GuiExitWindowsRc(EW_REBOOTSYSTEM);
 }
 
@@ -2039,6 +2292,7 @@ static void command(WORD id)
     case ID_APPLY: do_apply(); break;
     case ID_NEW: do_new(); break;
     case ID_DEL: do_del(); break;
+    case ID_GROW: do_grow(); break;
     case ID_ACT: do_act(); break;
     case ID_TYPE: do_type(); break;
     case ID_TABLE: do_table(); break;
@@ -2047,6 +2301,7 @@ static void command(WORD id)
     case ID_HELP:
         ask(hmain, "Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick w\xE4hlt aus, die rechte Taste zeigt, was damit geht.\n\n"
             "\xC4nderungen werden unten nur vorgemerkt. Erst \"Anwenden\" schreibt sie auf die Festplatte, bis dahin lassen sie sich zur\xFC" "cknehmen.\n\n"
+            "Verl\xE4ngern geht, wenn direkt hinter der Partition Platz frei ist. Die Daten bleiben erhalten.\n\n"
             "Tab: n\xE4" "chste Festplatte   Einfg: neu   Entf: l\xF6schen\nStrg+Z: zur\xFC" "ck   F5: neu einlesen",
             MB_OK | MB_ICONINFORMATION);
         break;
@@ -2064,8 +2319,8 @@ static void layout(void)
     RECT r;
     short i, x, y, bh, sh = 58;
     GuiGetClientRect(hmain, &r);
-    for (i = 0, x = 6; i < 6; i++, x += 98)
-        GuiMoveWindow(hbtn[i], x, 5, 94, 24, 1);
+    for (i = 0, x = 6; i < NBTN; i++, x += 85)
+        GuiMoveWindow(hbtn[i], x, 5, 82, 24, 1);
     y = 34;
     x = r.bottom - y - sh - 20 - HEADH - 5 * ROWH;      /* 5 Zeilen Liste  */
     bh = nd > 4 ? 4 * BARH : nd * BARH;
@@ -2114,10 +2369,11 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         hmain = h;
         hbtn[0] = button(h, "&Neu...", ID_NEW);
         hbtn[1] = button(h, "&L\xF6schen", ID_DEL);
-        hbtn[2] = button(h, "&Formatieren...", ID_FMT);
-        hbtn[3] = button(h, "&Einh\xE4ngen...", ID_MNT);
-        hbtn[4] = button(h, "&R\xFC" "ckg\xE4ngig", ID_UNDO);
-        hbtn[5] = button(h, "&Anwenden...", ID_APPLY);
+        hbtn[2] = button(h, "&Verl\xE4ngern...", ID_GROW);
+        hbtn[3] = button(h, "&Formatieren...", ID_FMT);
+        hbtn[4] = button(h, "&Einh\xE4ngen...", ID_MNT);
+        hbtn[5] = button(h, "&R\xFC" "ckg\xE4ngig", ID_UNDO);
+        hbtn[6] = button(h, "&Anwenden...", ID_APPLY);
         hbars = GuiCreateWindow(0, "DmBalken", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
                                 0, 0, 10, 10, h, 1, 0);
         htab = GuiCreateWindow(0, "DmTabelle", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
@@ -2187,6 +2443,7 @@ static void menus(void)
     mpart = GuiCreatePopupMenu();
     GuiAppendMenu(mpart, MF_STRING, ID_NEW, "&Neu...\tEinfg");
     GuiAppendMenu(mpart, MF_STRING, ID_DEL, "&L\xF6schen\tEntf");
+    GuiAppendMenu(mpart, MF_STRING, ID_GROW, "&Verl\xE4ngern...");
     GuiAppendMenu(mpart, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mpart, MF_STRING, ID_FMT, "&Formatieren...");
     GuiAppendMenu(mpart, MF_STRING, ID_MNT, "&Einh\xE4ngen...");
@@ -2247,7 +2504,7 @@ static int key(WORD k)                  /* 1 = erledigt                   */
 static int alt_key(WORD k)
 {
     short i, j;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < NBTN; i++) {
         GuiGetWindowText(hbtn[i], tx, 32);
         for (j = 0; tx[j]; j++)
             if (tx[j] == '&' && (WORD)up(tx[j + 1]) == k) {

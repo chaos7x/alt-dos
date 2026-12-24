@@ -77,6 +77,8 @@ Darüber hinaus:
   einhängen, alles im Fenster. Jede Festplatte ist ein Balken, und was man
   ändert, wird erst nach „Anwenden“ geschrieben. Ein Laufwerk kann einen
   festen Buchstaben bekommen oder als Ordner erscheinen.
+  Ist hinter einer Partition Platz frei, lässt sie sich verlängern, ohne
+  dass Daten verloren gehen.
 
 Die vollständige, technische Liste steht in
 [docs/FUNKTIONEN.md](docs/FUNKTIONEN.md).

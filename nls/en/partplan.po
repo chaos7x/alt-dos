@@ -75,3 +75,6 @@ msgstr "MS reserved"
 
 msgid "BIOS-Start (GRUB)"
 msgstr "BIOS boot (GRUB)"
+
+msgid "unfertig"
+msgstr "partial"

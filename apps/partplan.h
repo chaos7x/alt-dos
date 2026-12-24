@@ -20,7 +20,10 @@ struct pinfo {
     unsigned char isnew;
     unsigned char fmt, quick;           /* formatieren: 0 = nein, 1 + FS_*  */
     unsigned char mk, ml;               /* einhaengen (MK_* in task_diskman.c) */
+    unsigned char grow;                 /* verlaengert: GR_*              */
 };
+#define GR_FS    1                      /* Dateisystem waechst mit       */
+#define GR_FAT32 2                      /* und wird dabei FAT32           */
 struct dsk {
     struct part    pt[4], lg[MAXLOG];
     struct pinfo   pi[4], li[MAXLOG];
@@ -67,6 +70,7 @@ char *hex2(unsigned char v);
 
 struct ptype { unsigned char t; const char *n; };
 extern const struct ptype types[];
+extern const char s_half[];             /* pinfo.sys: Vergroessern unterbrochen */
 #define NPICK 9                         /* so viele stehen zur Auswahl    */
 extern const struct ptype gtypes[];     /* dasselbe fuer GPT-Platten      */
 #define NGPICK 7
@@ -107,6 +111,10 @@ void plan_del(struct row *r);
 int plan_own_code(struct row *r);       /* 0: logisches Laufwerk braucht put_code */
 void plan_active(struct row *r, int on);
 int plan_type(struct row *r, unsigned char t);  /* 0 = war schon so        */
+/* Verlaengern: Platz direkt dahinter, der Anfang bleibt. Ein logisches
+   Laufwerk am Ende der erweiterten Partition nimmt sie mit. */
+unsigned long plan_grow_room(struct row *r);    /* groesste Groesse, sonst r->size */
+void plan_grow(struct row *r, unsigned long size);
 /* Art der Tabelle wechseln (MBR <-> GPT): nur ohne Partitionen oder bei
    beschaedigter GPT */
 int plan_can_table(unsigned d);

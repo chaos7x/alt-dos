@@ -897,7 +897,7 @@ Startplatte („In 6.7 mit Start von GPT“). Nur auf `main`.
 - **Vergrößerte Platte** (etwa in einer VM): die Kopie der Tabelle liegt
   dann mitten auf der Platte. Der neue Platz erscheint gleich als frei,
   beim nächsten Schreiben zieht die Kopie ans neue Ende. Eine Partition
-  selbst vergrößern die Werkzeuge nicht.
+  davor verlängert DISKMAN („Verlängern“).
 - **Start auf BIOS-PCs** `boot/gptmbr.asm` (440 Byte, 286-Code): liest den
   vorderen Kopf und startet die Partition mit dem Merkmal „Legacy BIOS
   Bootable“ („Aktiv“ in den Werkzeugen), per INT 13h/42h auch jenseits
@@ -946,9 +946,24 @@ Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
   CONFIG.SYS nachziehen (alte Fassung CONFIG.BAK). Kennung ist die
   Bezeichnung, wenn sie eindeutig ist, sonst die Seriennummer; Zeilen
   gelöschter Partitionen verschwinden.
+- **Verlängern** (Auftrag des Nutzers, 24.12.2026): geht, wenn direkt
+  hinter der Partition Platz frei ist; der Anfang bleibt, Daten werden
+  nicht verschoben. `plan_grow_room`/`plan_grow` in `partplan.c` ändern
+  die Größe in der Tabelle (MBR, GPT, logische Laufwerke); liegt der
+  Platz hinter der erweiterten Partition, wächst sie mit. Beim Anwenden
+  folgt auf die Tabelle `CONVERT X: /GROW /AUTO` (prüft mit CHKDSK, dann
+  UGROW). Benutzte Laufwerke, also auch C:, kommen in `\AUTOCHK.LST` und
+  wachsen beim Neustart. Reicht FAT16 nicht (65.524 Cluster), fragt
+  DISKMAN nach FAT32; FAT12 und FAT16 mit 512-Byte-Clustern enden bei 8
+  bis 32 MB, weil sie sich nicht umwandeln lassen. Ist die Partition schon
+  größer als ihr Dateisystem, wächst nur dieses. „unfertig“ heißt: ein
+  Vergrößern wurde unterbrochen, „Verlängern“ führt es zu Ende.
+  Der Kernel behält beim Neueinlesen (`part_rescan`) ein Laufwerk mit
+  gleichem Anfang und mehr Platz samt Buchstabe, auch wenn es benutzt
+  wird; das Dateisystem kennt seine Größe selbst.
 - **Grenzen:** Ordner ohne Leerzeichen und Kommas; nach dem Neustart
   höchstens drei Partitionen als Ordner oder ohne Laufwerk; HPFS und ext
-  brauchen ihre `IFS=`-Zeile; Verschieben und Vergrößern gibt es nicht;
+  brauchen ihre `IFS=`-Zeile; Verschieben und Verkleinern gibt es nicht;
   Disketten und USB-Sticks bleiben unberührt. GPT-Platten: siehe unten.
 - **Prüfung** (QEMU): FAT, FAT32, HPFS und ext3 in einem Zug angelegt,
   formatiert und als Buchstabe, Ordner und ohne Laufwerk eingehängt, auch
@@ -960,6 +975,15 @@ Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
   angelegt, formatiert und eingehängt, „Aktiv“ gesetzt, nach dem Neustart
   alles wieder an seinem Ort, Prüfprogramme ohne Fehler.
 
+Verlängern, geprüft in QEMU: sechs Partitionen in einem Zug (FAT16, FAT32,
+HPFS, ext2, ext3 auf MBR und GPT, erweiterte Partition wächst mit),
+C: mit HPFS und von FAT16 nach FAT32 auf vergrößerter Platte, vergrößerte
+GPT-Platte, benutztes und als Ordner eingehängtes Laufwerk, FAT12 und
+FAT16 an ihrer Grenze, nach einem Abbruch zu Ende geführt. Inhalte gleich,
+`fsck.fat`, `hpfsck`, `e2fsck` ohne Fehler. 86Box (386DX/40, 4 MB,
+AHA-154xC): logische Laufwerke mit FAT32 und ext2 samt erweiterter
+Partition, ebenso ohne Fehler.
+
 ## UGROW und CONVERT /GROW (6.7, 24.12.2026)
 
 Auftrag des Nutzers: Partitionen verlängern, wenn dahinter freier Platz
@@ -968,7 +992,9 @@ löschen und neu anzulegen. Der Anfang bleibt, wo er ist. `UGROW.EXE`
 (`\DOS`, Diskette 6) lässt das Dateisystem auf die Größe seiner Partition
 wachsen; `CONVERT X: /GROW` prüft vorher mit CHKDSK und merkt ein belegtes
 Laufwerk (C:) für den nächsten Start vor. Die Partition selbst muss schon
-größer sein. `UGROW X: /TEST` zeigt nur, was ginge. ERRORLEVEL: 0
+größer sein; beides in einem Schritt macht DISKMAN („Verlängern“).
+Laufwerke unter 34 MB lässt `/FS:FAT32 /GROW` erst als FAT16 wachsen,
+weil UFAT32 sie sonst als zu klein ablehnt. `UGROW X: /TEST` zeigt nur, was ginge. ERRORLEVEL: 0
 gewachsen, 1 schon so groß wie möglich, 2 Unterbrochenes offen (`/TEST`),
 3 Fehler, 4 Aufruf.
 
