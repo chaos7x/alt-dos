@@ -175,6 +175,7 @@ static void mdi_menu(struct mdi *m)
     m->nlist = (BYTE)k;
 }
 
+HWND API GetActiveWindow(void);
 static void mdi_act(struct mdi *m, HWND h)
 {
     HWND o = m->act;
@@ -192,7 +193,14 @@ static void mdi_act(struct mdi *m, HWND h)
         mdi_menu(m);
     }
     BringWindowToTop(h);                        /* USER: Geschwister-Rang */
-    SetFocus(h);
+    /* Fokus nur, solange nicht ein anderes Programm vorn ist (Windows: nur
+       bei aktivem Rahmen): sonst holte ein neues MDI-Kind das Hauptfenster
+       nach vorn. Programme legte die Gruppe des Office-Setups an und
+       verdeckte dessen letzten Dialog ("Windows neu starten") */
+    ow = wptr(GetActiveWindow());
+    w = wptr(h);
+    if (!ow || !w || ow->task == w->task)
+        SetFocus(h);
 }
 
 /* Klick auf ein Kind (user.c): wie Windows ohne WM_MDIACTIVATE an den

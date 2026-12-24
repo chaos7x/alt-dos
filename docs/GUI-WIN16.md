@@ -2505,7 +2505,16 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   Geprüft in QEMU (Office 4.3c): Kurzübersicht, zurück nach Excel und
   Eingabe in eine Zelle, Access-Ratgeber, alle fünf Programme zugleich,
   RUNALL bytegleich. Offen: die Auswahl nimmt nur die Maus, nicht die
-  unterstrichenen Buchstaben.
+  unterstrichenen Buchstaben. Nachtrag (24.12.2026, auf dem 286 gefunden):
+  Der Rundruf kann noch bei einem anderen Programm sein (Programm-Manager),
+  wenn der Aufrufer wieder an die Reihe kommt – `WinExec` fragt deshalb das
+  neue Programm (`s_bc` seiner Task) und nicht, ob beim Aufrufer schon etwas
+  liegt.
+- `mdi_act` setzt den Fokus beim Anlegen oder Aktivieren eines MDI-Kinds nur,
+  wenn kein anderes Programm aktiv ist (24.12.2026). Vorher holte sich der
+  Programm-Manager beim Anlegen einer Gruppe den Vordergrund, und der letzte
+  Dialog des Office-Setups lag dahinter: Das Setup schien zu hängen. Geprüft
+  in QEMU: Office 4.2c auf 5.x, Excel-Erststart und RUNALL auf 6.x.
 - GetModuleFileName für eingebaute Module (Griff 100h + n) liefert wie
   Windows die Datei im Systemverzeichnis (KRNL386.EXE, USER.EXE, GDI.EXE,
   sonst NAME.DLL) – vorher den Pfad der laufenden Task; Access las mit VER

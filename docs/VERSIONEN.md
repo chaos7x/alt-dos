@@ -47,7 +47,8 @@ Ausnahme 13 der GUI beim Nachladen eigenen Codes mit 2 MB,
 e6acb1e0 Tasten in Word nach „Tips und Tricks“,
 Word, Excel, PowerPoint und Access zugleich (3c507684 wachsende
 Fenstertabelle, dazu wachsende Klassentabelle und Palettenschleife),
-Excel beim ersten Start (Haken systemweit, Kurzübersicht);
+Excel beim ersten Start (Haken systemweit, Kurzübersicht), letzter Dialog
+des Office-Setups hinter dem Programm-Manager (`mdi_act`);
 dazu Platz für „6.6.1“ in Bootsektor und Titelzeile). Geprüft: QEMU und 86Box 386DX/40 4 MB –
 SWPTEST mit 4 MB Prüfdaten und daneben DOS-Programme nacheinander:
 6.6 endet mit Kernel-Panik, 6.6.1 läuft fehlerfrei durch.
