@@ -737,11 +737,27 @@ WORD API GetNumTasks(void)
     return n;
 }
 static struct fapi_meminfo mi;
-/* freier Hauptspeicher in KB, ohne Auslagerungsdatei; 0 = unbekannt */
+/* freier Hauptspeicher in KB mit dem, was der Platten-Cache abgibt, ohne
+   Auslagerungsdatei; 0 = unbekannt. Ohne den Cache blieb es mit 16 MB bei
+   acht verwirklichten Schriften: er belegt nach kurzer Zeit alles Freie */
 DWORD free_kb(void)
 {
+    struct fapi_cacheinfo *c = (struct fapi_cacheinfo *)&mi;
+    DWORD kb;
+#ifndef CPU386          /* 286: hoechstens 16 MB, ohne die Aufschluesselung */
+    if (NK_FAILED(F2(FAPI_MEMINFO, &mi, MEMINFO_V61)))
+        return 0;
+    kb = mi.free_kb;
+#else
     fmemset(&mi, 0, sizeof mi);
-    return NK_FAILED(DosMemInfo(&mi)) ? 0 : mi.free_kb32;
+    if (NK_FAILED(DosMemInfo(&mi)))
+        return 0;
+    kb = mi.free_kb32;
+#endif
+    c->kb = c->min_kb = 0;
+    if (!NK_FAILED(DosCacheInfo(c)) && c->kb > c->min_kb)
+        kb += c->kb - c->min_kb;
+    return kb;
 }
 DWORD API GetFreeSpace(WORD fl)
 {

@@ -967,11 +967,12 @@ nasm -f bin apps/winldr.asm -o $B/winldr.com     # Windows 3.1 statt DOSX
 mcopy -i $B/freedos.img $B/atbox.sys ::ATBOX.SYS
 BOXFILES="$B/atdoscm.sys ATDOSCM.SYS  atdoscm/CONFIG.SYS CONFIG.SYS  atdoscm/CONFIG.WIN CONFIG.WIN  $B/boxshell.com BOXSHELL.COM  $B/atbox.sys ATBOX.SYS  $B/winldr.com WINLDR.COM  freedos/COMMAND.COM COMMAND.COM  freedos/MEM.EXE MEM.EXE  freedos/MEM.DE MEM.DE  freedos/DOSBOX.INI DOSBOX.INI  freedos/BOXAUTO.BAT BOXAUTO.BAT  freedos/README.txt README.TXT  freedos/COPYING COPYING"
 # Diskette 3 (Diskette 2 ist voll): FreeDOS-Abbild (Rueckfall, DOS_KERNEL=
-# FREEDOS.IMG), COMMAND.COM 4.0 (msdos4/, MIT), LOCK/UNLOCK
-HDMDOS="$B/freedos.img FREEDOS.IMG  msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos4/LICENSE COMMAND4.LIC  $B/lock.com LOCK.COM  $B/unlock.com UNLOCK.COM"
+# FREEDOS.IMG), LOCK/UNLOCK; COMMAND.COM 4.0 (msdos4/, MIT) seit
+# 24.12.2026 auf Diskette 5 (GUI.EXE wuchs)
+HDMDOS="$B/freedos.img FREEDOS.IMG  $B/lock.com LOCK.COM  $B/unlock.com UNLOCK.COM"
 # GW-BASIC (MIT, gwbasic/README.txt) fuer die Box: Diskette 3 ist voll,
 # daher Diskette 5 (21.12.2026)
-HDMDOS5="gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC"
+HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos4/LICENSE COMMAND4.LIC  gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC"
 # Diskette 3, \DOS (Disketten 1 und 2 sind voll): NET mit Unterbefehlen
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im

@@ -984,6 +984,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Rahmen-Statics verdecken nichts mehr, die gewählte Clip-Region eines DC
   bleibt bei Fensteränderungen erhalten; Schriftgrößen und Textmaße
   richten sich nach dem Abbildungsmodus
+- Office-Tempo (6.7/5.7, 24.12.2026): gerechnete TrueType-Zeichen bleiben
+  in `\DOS\SYSTEM\GLYPHS.DAT` über den Neustart erhalten (darf gelöscht
+  werden), Zeichnen mit 256 Farben, INI-Abfragen und Namenssuche auf HPFS
+  schneller (`docs/OPTIMIERUNG.md` „Office auf dem 386“)
 - TrueType-Tempo (12.12.2026): acht Schriftplätze statt vier,
   Glyphenspeicher wächst bei Bedarf, Zeichenbreiten ab 48 Punkten je em
   ohne Rastern, Tabellenverzeichnis und Schriftersatz gemerkt –
@@ -1768,7 +1772,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   (`\DOS\MDOS\CONFIG.SYS`: DEVICE=/DEVICEHIGH= für Zeichentreiber wie
   ANSI.SYS), LOADHIGH in den oberen Speicher, DOSKEY von MS-DOS, als
   zweite Shell COMMAND.COM 4.0 aus den MIT-Quellen von Microsoft
-  (`COMMAND4`, deutsch, auf Setup-Diskette 3 und der Platte; `msdos4/`).
+  (`COMMAND4`, deutsch, auf Setup-Diskette 5 und der Platte; `msdos4/`).
   GW-BASIC aus den MIT-Quellen von Microsoft (Fassung osFree/TK Chia,
   JWasm) als `\DOS\MDOS\GWBASIC.EXE` auf Setup-Diskette 5 und der Platte
   (21.12.2026, `gwbasic/`, neu bauen mit `tools/gwbasic.sh`).

@@ -108,6 +108,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B22 | Laden großer Win16-Programme im Kernel (`fat.c` `chain_run`, `kernel.c` `ldt_free`, `mem.c` `try_alloc`, `segpg.c` `sa_trim`) | Rund ein Viertel der Ladezeit von Excel ging in Suchläufe: Clusterkette je Cluster über `fat_raw`, freier LDT-Platz und freie Seite jedes Mal von vorn, TLB-Leeren je Seite ohne Seite. | **Erledigt** (23.12.2026, 6.7): Kette direkt im geladenen FAT-Sektor (FAT16/32), Merker `TLDTLO` im Taskbereich, `try_alloc` rückt den Merker nach, `sa_trim` setzt das Fenster einmal. Geprüft: je 4.000 Lesungen kreuz und quer auf zerstückelten Dateien (FAT12/16/32) mit Inhaltsvergleich, Excel mit 4, 5 und 8 MB (QEMU), 86Box P3B-F und 386DX/40 4 MB. | niedrig | sinngemäß schon da (`fat_walk`, `ldt_lo`, `full_lo`) |
 | B23 | Word 6, PowerPoint 4 und Access 2.0 auf dem P3B-F gegen Windows 3.11 (`gui/ttf.c`, `gdi.c`, `pal.c`, `gsrv.c`, `user.c`, `user2.c`, `kernel/k2misc.c`) | Word las je Taste die CMOS-Uhr, rechnete Zeichenbreiten neu und baute Schriftgrößen neu auf (8 Plätze); PowerPoint suchte je Bild tausende nächste Palettenfarben; ScrollDC ab 256 Farben und ScrollWindow mit Ausschnitt verschoben nie, das Fenster wurde ganz neu gezeichnet (Access: 35 statt 5 ms je Zeile); die Hauptschleife suchte wartende Fenster jede Runde neu und legte alle 180 ms eine Pause von 10 ms ein. | **Erledigt** (23.12.2026, 6.7): `rtc_user` merkt Datum und Zeit je Task 50 ms; `tt_adv` merkt Breiten, 32 statt 8 Schriftplätze (nur bei freiem Speicher); `GetNearestPaletteIndex` mit 16-Bit-Quadraten und Merker; `gdi_dcscroll` und `win_scroll` verschieben auch in 256 Farben und mehr bzw. mit Ausschnitt samt Kindfenstern; `pend_any` 2 = nichts Neues; Pause nur noch je Sekunde. Werte unter „Messung Office“. | niedrig | ja, Merkliste |
 | B24 | Word-Start auf dem P3B-F (`gui/gdi.c` `mono_row`, `gui/user2.c`, `kernel/kernel.c`) | Word rechnet aus seinem Startbild (320×225) per BitBlt eine Schwarzweiß-Maske; Farbe -> Schwarzweiß lief ab 256 Farben Punkt für Punkt (~280 ms). Danach fragt es `GetDriveType` für A:, und `DosQFSInfo` sah nach der Diskette (leeres Laufwerk: 300 ms Warten). | **Erledigt** (23.12.2026, 6.7): `mono_row` je Zeile (8/16/32 Bit), DSna in 256 Farben am Stück; `QFS_NOPROBE` für `GetDriveType` und INT 21h 4408h – wie Windows ohne Zugriff auf das Laufwerk. 1. Start 1.084 -> 515 ms, 2. Start 848 -> 276 ms. | niedrig | ja, Merkliste |
+| B25 | Office auf dem 286, Übernahme aus 5.7 (`gui/gdi.c`, `gcrt.asm`, `ttf.c`, `ttint.c`, `ini.c`, `user.c`, `ifs/hpfs.c`) | Jeder Programmstart rechnete die TrueType-Zeichen neu; INI-Abfragen lasen byteweise; Symbole, Masken und angeschnittene Buchstaben liefen zeilen- oder punktweise; der sichtbare Bereich eines Fensters entstand je Zeichenaufruf neu; HPFS suchte jeden Namen von vorn. | **Erledigt** (24.12.2026, 6.7; Messung unten „Office auf dem 386“). Word 1. Start 35,5 -> 27,1 s, 2. Start 30,3 -> 21,3 s auf dem 386DX/40. | mittel | kommt von dort |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -281,6 +282,49 @@ Starten und Öffnen ist damit überall schneller als unter Windows. Der Rest bei
   über den Matrox-Treiber direkt auf der Karte.
 - **Breit verteilt**: Zeichenausgabe per CPU, Ausschneiden, Suche und
   Nachrichten der Hauptschleife, je 1–5 %.
+
+## Office auf dem 386 (24.12.2026)
+
+Entscheidung des Nutzers (24.12.2026): Office auf dem 286 beschleunigen,
+in 5.7 und, wo es passt, in 6.7. Hierher kamen Oberfläche und `HPFS.IFS`;
+die Kernelteile von 5.x (Namenscache in fat.c, `SEG_TICKS`, Speichersuche,
+`kf_blk_copy`) nicht: 6.x hat Paging, andere Sperren und eigene Lösungen.
+
+- **Schriften**: `X:\DOS\SYSTEM\GLYPHS.DAT` hält gerechnete Zeichen und
+  Vorschübe über den Neustart (höchstens 516 KB, darf gelöscht werden, gilt
+  nur für diese Schriftliste und diesen Bau; geschrieben im Leerlauf, beim
+  Verdrängen und am Ende der GUI). Hinten wird erst beim ersten Zeichen
+  eingerichtet. Schrift je Font-Griff gemerkt (`tt_memo`, `tm_gen`).
+- **INI**: Zeilensuche mit `REPNE SCASB`, letzter Abschnitt gemerkt.
+- **Zeichnen mit 256 Farben**: Kerne in Assembler (`mono8`, `nib8`, `map8`,
+  `rop_*`), Symbole als ganzes Rechteck (`fast8`), angeschnittene
+  Buchstaben byteweise, Schattenbild zur Karte über `blk_rows`.
+- **Fenster**: sichtbarer Bereich je Fenster gemerkt (`clip_win`; gilt, bis
+  sich `win_gen` oder `cw_gen` ändert – wer Stil oder Ende eines Fensters
+  ändert, erhöht `cw_gen`), Fenstersuche in Assembler (`wkid`, `wscan_up`).
+- **HPFS**: 64 Namen gemerkt (`find_nc`, bis zum nächsten Schreiben).
+
+86Box 386DX/40, 8 MB, ET4000/W32i mit `W32.SYS`, AHA-154xC, FAT,
+640×480×256, frische Platte; Mittel in ms bis zur letzten Bildausgabe:
+
+| | Word vorher | Word jetzt | Excel vorher | Excel jetzt |
+|---|---|---|---|---|
+| 1. Start | 35.461 | 27.113 | 44.446 | 40.724 |
+| 2. Start | 30.286 | 21.266 | 13.662 | 10.231 |
+| Datei öffnen (mit Start) | 32.028 | 30.788 | 19.645 | 17.313 |
+| Bild ab | 777 | 738 | 160 | 139 |
+| Bild auf | 509 | 430 | 134 | 109 |
+| Pfeil ab | 254 | 162 | 109 | 91 |
+| Pfeil rechts | 150 | 137 | 117 | 101 |
+| Zeichen tippen | 266 | 259 | 36 | 25 |
+| Neuzeichnen | 717 | 608 | 569 | 507 |
+
+Geprüft: RUNALL mit 4, 8 und 16 Bit je Punkt bitgleich zum Stand davor
+(je 13 Protokolle), Dateioperationen auf HPFS wie vorher und `hpfsck.py`
+sauber, FAT mit `fsck.fat` (QEMU); Word und Excel in 86Box (386DX/40).
+
+GUI.EXE wuchs dadurch über den Rest von Setup-Diskette 3; COMMAND.COM 4.0
+liegt seitdem auf Diskette 5.
 
 ## Kopieren von CD und auf HPFS (24.12.2026)
 

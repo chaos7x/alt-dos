@@ -271,6 +271,7 @@ WORD  w16_lib_load(LPCSTR name);                  /* LoadLibrary (krnl.c) */
 void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst);
 extern BYTE w16_trace;
 extern WORD win_gen;               /* aendert sich mit Lage/Sichtbarkeit */
+extern WORD __far cw_gen;              /* ebenso mit Fensterstil, Ende eines Fensters */
 extern WORD tr_ring[128], tr_pos, tr_dseg;
 /* Spur-Kennung: Bit 15 = ohne Rueckgabe, Modul in Bit 11-14, Ordinalzahl
    in Bit 0-10 (MMSYSTEM ist Modul 8); INT 21h als F000h | AH. Ins GUI.LOG
@@ -335,6 +336,12 @@ void  nb_task_end(int t);
 void  joy_poll(void);                   /* mm16x.c */
 void  bda_tick(void);                   /* exports.c: __0040H */
 void  bda_init(void);                   /* exports.c: Selektor 0040h */
+WORD gui_tick(void);                    /* main.c: Takt ohne Kernelaufruf */
+#undef DosQTicks
+#define DosQTicks() gui_tick()
+#ifndef CPU386
+int np_give(void);                      /* w16ldr.c: Reserve hergeben     */
+#endif
 DWORD bda_ticks(void);                  /* exports.c: INT 1Ah AH = 0 */
 
 /* ---- GDI (gdi.c) ---- */

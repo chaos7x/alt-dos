@@ -17,6 +17,7 @@
 #include "ttf.h"
 #include "t1.h"
 #include "ttint.h"
+#include "version.h"
 
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
@@ -132,6 +133,8 @@ WORD tt_rqwt = 400;                     /* lfWeight der Anfrage (gdi.c) */
 #define IS_RASTER(r) (!(r)->upem)
 #define GBASE(r)     (IS_RASTER(r) ? RS_GBASE(r) : GC_HEAD)
 static WORD rf_clock;
+static BYTE __far rf_hp[NRF];   /* Hinten noch nicht eingerichtet        */
+static BYTE __far rf_dty[NRF];  /* 1 = neue Zeichen seit dem Sichern     */
 DWORD free_kb(void);            /* user2.c                               */
 static BYTE rq_ital;            /* tt_realize: kursiv nachbilden        */
 
@@ -326,6 +329,7 @@ static int add_ttf(LPCSTR path)
     face_name(f);
     if (!f->fam[0])
         return -1;
+    tm_gen++;
     return fc_n++;
 }
 
@@ -447,7 +451,7 @@ static void add_fon(LPCSTR path)
         f->raster = 1;
         f->pitch = (b[90] & 1) ? 0 : 1;
         f->sym = b[85] == 2;
-        fc_n++;
+        fc_n++, tm_gen++;
     }
     fon_close();
 }
@@ -525,6 +529,7 @@ static int add_t1(LPCSTR pfb, LPCSTR pfm)
     f->upem = fi->upem;
     f->ya = fi->bbox[3];
     f->yd = fi->bbox[1];
+    tm_gen++;
     return fc_n++;
 }
 static int is_t1(LPCSTR n, WORD l)
@@ -793,11 +798,12 @@ static void lst_name(char FAR *p)
     p[0] = gui_drive();
     fstrncpy(p + 1, lst_nm, 30);
 }
+static BYTE __far gl_on;        /* Schriftliste gilt: GLYPHS.DAT benutzen */
 static void lst_kill(void)
 {
     static char __far p[32];
     WORD h;
-    fc_lst = 0;
+    fc_lst = gl_on = 0;
     lst_name(p);
     h = _lcreat(p, 0);
     if (h != 0xFFFF)
@@ -887,7 +893,7 @@ static int lst_load(WORD ini)
     if (n)
         return 0;
     fc_n = (BYTE)lh.fn;
-    fc_lst = 1;
+    fc_lst = gl_on = 1;
     ck_dir = 1;
     ck_i = 0;
     return 1;
@@ -917,6 +923,8 @@ static void lst_save(WORD ini)
     _lclose(h);
     if (fc_lst)                                 /* Platte voll           */
         lst_kill();
+    else
+        gl_on = 1;
 }
 static void fr_free(void)
 {
@@ -973,13 +981,16 @@ static int f_there(LPCSTR p)
 /* Leerlauf (main.c): gemerkte Liste mit den Verzeichnissen vergleichen,
    je Aufruf vier Eintraege. Neue Schriften gelten sofort, verschwundene
    fallen weg; die Reihenfolge stimmt nach der naechsten Suche wieder. */
+static void gl_idle(int ende);
 void tt_idle(void)
 {
     static char __far d[80];
     WORD i, n, chg = 0;
     int k;
-    if (!ck_dir)
+    if (!ck_dir) {
+        gl_idle(0);
         return;
+    }
     lst_dir(ck_dir, d);
     ff_dir(d);
     for (n = 0; n < 4; n++) {
@@ -1007,6 +1018,7 @@ void tt_idle(void)
         fr_free();
     }
     if (chg) {
+        tm_gen++;
         for (i = 0; i < NTFC; i++)
             tfc[i].n = 0;
         if (fc_lst)
@@ -1048,6 +1060,7 @@ int tt_remres(LPCSTR f)
     WORD l, i;
     int r = -1;
     tt_scan();
+    tm_gen++;
     tt_full(f, p);
     l = fstrlen(p);
     if (l > 4 && !fstricmp(p + l - 4, ".FOT")) {
@@ -1484,9 +1497,31 @@ static int rf_load(struct rfont *r, int with_cmap)
 }
 
 /* freier Platz fuer eine verwirklichte Schrift (der aelteste) */
+static int gl_keep(WORD i);
+/* Zuletzt gewaehlte Schriften je Font-Griff (gdi.c font_tt_): Word waehlt je
+   Textstueck dieselben wenigen, jedes Mal liefen Namenssuche und die Suche
+   nach der Groesse. Ungueltig (tm_gen), sobald ein Platz neu vergeben wird,
+   ein Font-Griff entsteht oder sich die Schriftliste aendert */
+#define NTMM 8
+WORD __far tm_gen;
+static struct { WORD f, gen; short r; } __far tmm[NTMM];
+int tt_memo(WORD f)
+{
+    WORD k = (f >> 2) & (NTMM - 1);
+    if (tmm[k].f != f || tmm[k].gen != tm_gen)
+        return -1;
+    rf[tmm[k].r].stamp = ++rf_clock;
+    return tmm[k].r;
+}
+void tt_memo_set(WORD f, int r)
+{
+    WORD k = (f >> 2) & (NTMM - 1);
+    tmm[k].f = f; tmm[k].gen = tm_gen; tmm[k].r = r;
+}
 static int rf_slot(void)
 {
     int i, old = -1;
+    tm_gen++;
     for (i = 0; i < NRF; i++) {
         if (!rf[i].used) {
             if (i < NRF_MIN || free_kb() >= NRF_KB(i))
@@ -1498,6 +1533,9 @@ static int rf_slot(void)
         for (old = i = 0; i < NRF; i++)
             if (rf[i].used && rf[i].stamp < rf[old].stamp)
                 old = i;
+    if (rf[old].used)                           /* neue Zeichen sichern */
+        gl_keep(old);
+    rf_hp[old] = rf_dty[old] = 0;
     if (rf[old].used && rf[old].sel)
         seg_del(rf[old].sel);
     if (rf[old].used && rf[old].xsel) {
@@ -1811,7 +1849,8 @@ static void tt_widths(struct rfont *r)
 static void tt_hint(struct rfont *r)
 {
     DWORD fp, pp, cv, mx, hd, lf = 0, lp = 0, lc = 0, hl;
-    WORD k;
+    WORD k, np, a[4];
+    DWORD need;
     RWD(r) = 0;
     if (f_open(r->face))
         return;
@@ -1819,25 +1858,30 @@ static void tt_hint(struct rfont *r)
     mx = tbl("maxp", 0);
     if (!mx || lf > 0x4000 || lp > 0x4000 || lc > 0x4000)
         return;
-    r->xsel = seg_new(0xFFF0u);
+    np = f_rd16(mx + 6) > f_rd16(mx + 10) ? f_rd16(mx + 6) : f_rd16(mx + 10);
+    for (k = 0; k < 4; k++)                     /* Zwielicht, Speicher, FDEF, IDEF */
+        a[k] = f_rd16(mx + 16 + 2 * k);
+    if (!fp) lf = 0;
+    if (!pp) lp = 0;
+    if (!cv) lc = 0;
+    /* gleich in der richtigen Groesse: vorher je Schrift 64 KB geholt,
+       geloescht und danach gekuerzt */
+    need = ti_size((WORD)lf, (WORD)lp, (WORD)(lc / 2), np, a[0], a[1], a[2], a[3],
+                   f_rd16(mx + 24)) + 0x100;
+    if (need > 0xFFF0UL)
+        return;
+    r->xsel = seg_new((WORD)((need + 15) & ~15UL));
     if (!r->xsel)
         return;
-    if (ti_layout(r->xsel, fp ? (WORD)lf : 0, pp ? (WORD)lp : 0, cv ? (WORD)(lc / 2) : 0,
-                  f_rd16(mx + 6) > f_rd16(mx + 10) ? f_rd16(mx + 6) : f_rd16(mx + 10),
-                  f_rd16(mx + 16), f_rd16(mx + 18), f_rd16(mx + 20),
-                  f_rd16(mx + 22), f_rd16(mx + 24)) ||
-        (fp && lf && f_rd(fp, ti_fpgm(r->xsel), (WORD)lf)) ||
-        (pp && lp && f_rd(pp, ti_prep(r->xsel), (WORD)lp)) ||
-        (cv && lc && f_rd(cv, ti_cvtraw(r->xsel), (WORD)lc)) ||
+    if (ti_layout(r->xsel, (WORD)lf, (WORD)lp, (WORD)(lc / 2), np,
+                  a[0], a[1], a[2], a[3], f_rd16(mx + 24)) ||
+        (lf && f_rd(fp, ti_fpgm(r->xsel), (WORD)lf)) ||
+        (lp && f_rd(pp, ti_prep(r->xsel), (WORD)lp)) ||
+        (lc && f_rd(cv, ti_cvtraw(r->xsel), (WORD)lc)) ||
         ti_init(r->xsel, r->ppem, r->upem)) {
         seg_del(r->xsel);
         r->xsel = 0;
         return;
-    }
-    {                                           /* auf das Noetige kuerzen */
-        DWORD need = (WORD)(DWORD)ti_prep(r->xsel) + lp + 0x100;
-        if (need < 0xFFF0u)
-            fapi_call(NK_SEGCTL, SEG_REALLOC, r->xsel, (WORD)((need + 15) & ~15UL));
     }
     if ((hd = tbl("hdmx", &hl)) != 0 && f_rd16(hd) == 0) {  /* Breiten   */
         WORD nr = f_rd16(hd + 2), i;
@@ -1854,6 +1898,199 @@ static void tt_hint(struct rfont *r)
         }
     } else
         tt_widths(r);
+}
+
+/* ---- Gemerkte Zeichen X:\DOS\SYSTEM\GLYPHS.DAT -------------------------
+   Hinten und Rastern der TrueType-Zeichen kostete auf dem 286/25 beim
+   Start von Word nach jedem Start der Oberflaeche rund 5 s. Datei: Kopf
+   und Verzeichnis (4 KB), dann je verwirklichter Schrift ein Fach zu 16 KB
+   (Glyphennummern, Glyphensegment). Sie gilt fuer genau diese Schriftliste
+   (Pruefsumme von FONTS.LST) und diesen Bau; jedes Fach hat eine eigene
+   Pruefsumme, ein halb geschriebenes faellt damit weg. Geschrieben wird
+   im Leerlauf, 5 s nach dem letzten neuen Zeichen, und am Ende (gl_idle). Das Hinten
+   wird erst eingerichtet, wenn ein Zeichen fehlt (rf_hp) */
+#define GL_N    32
+#define GL_DIR  4096
+#define GL_SLOT 16384u
+struct glh { char magic[6]; WORD sum, esz, n, uhr; char bau[40]; };
+struct gle {
+    WORD top, sum, stamp;       /* top 0 = Fach frei                     */
+    BYTE wd;
+    struct rfont r;
+};
+static WORD __far gl_dir;       /* Segment: glh, gle[GL_N]; 1 = aus      */
+static WORD __far gl_neu;       /* letztes neues Zeichen (GetTickCount)  */
+static const char __far gl_nm[] = ":\\DOS\\SYSTEM\\GLYPHS.DAT", gl_mg[] = "ATGL1",
+    gl_bau[] = ATDOS_BUILD " " ATDOS_REV;
+#define GLH      ((struct glh FAR *)MKFP(gl_dir, 0))
+#define GLE(i)   ((struct gle FAR *)MKFP(gl_dir, sizeof(struct glh) + (i) * sizeof(struct gle)))
+static WORD gl_file(WORD neu)
+{
+    static char __far p[32];
+    p[0] = gui_drive();
+    fstrncpy(p + 1, gl_nm, 30);
+    return neu ? _lcreat(p, 0) : _lopen(p, 2);
+}
+/* Verzeichnis holen bzw. leer anlegen -> 1 = benutzbar */
+static int gl_use(void)
+{
+    WORD h;
+    if (!gl_on || gl_dir == 1 || gui_drive() < 'C')
+        return 0;
+    if (!gl_dir) {
+        gl_dir = seg_new(sizeof(struct glh) + GL_N * sizeof(struct gle));
+        if (!gl_dir)
+            return 0;
+        h = gl_file(0);
+        if (h != 0xFFFF) {
+            _lread(h, GLH, sizeof(struct glh) + GL_N * sizeof(struct gle));
+            _lclose(h);
+        }
+        GLH->magic[5] = GLH->bau[39] = 0;
+        if (fstricmp(GLH->magic, gl_mg) || GLH->sum != lh.sum || GLH->n > GL_N ||
+            GLH->esz != sizeof(struct gle) || fstricmp(GLH->bau, gl_bau)) {
+            fmemset(GLH, 0, sizeof(struct glh) + GL_N * sizeof(struct gle));
+            fstrncpy(GLH->magic, gl_mg, 6);
+            fstrncpy(GLH->bau, gl_bau, 40);
+            GLH->sum = lh.sum;
+            GLH->esz = sizeof(struct gle);
+        }
+    }
+    return 1;
+}
+static struct gle FAR *gl_find(const struct rfont *r, WORD FAR *k)
+{
+    WORD i;
+    struct gle FAR *e;
+    for (i = 0; i < GLH->n; i++) {
+        e = GLE(i);
+        if (e->top && e->r.face == r->face && e->r.ppem == r->ppem &&
+            e->r.bold == r->bold && e->r.ital == r->ital) {
+            *k = i;
+            return e;
+        }
+    }
+    return 0;
+}
+/* Schrift r (Gesicht, Groesse, Stil gesetzt) aus der Datei -> 1 */
+static int gl_load(struct rfont *r)
+{
+    struct gle FAR *e;
+    WORD k, h, sz, s;
+    if (!gl_use() || (e = gl_find(r, &k)) == 0)
+        return 0;
+    sz = (e->top + 0x1FFFu) & 0xF000u;          /* wie gc_room           */
+    s = seg_new(sz);
+    if (!s)
+        return 0;
+    h = gl_file(0);
+    if (h == 0xFFFF || _llseek(h, GL_DIR + (DWORD)k * GL_SLOT, 0) == 0xFFFFFFFFUL ||
+        _lread(h, RGID(r), NCH * 2) != NCH * 2 || _lread(h, MKFP(s, 0), e->top) != e->top ||
+        lst_sum(lst_sum(0, RGID(r), NCH * 2), MKFP(s, 0), e->top) != e->sum) {
+        if (h != 0xFFFF)
+            _lclose(h);
+        seg_del(s);
+        e->top = 0;
+        return 0;
+    }
+    _lclose(h);
+    fmemcpy(r, &e->r, sizeof(*r));
+    r->sel = s;
+    r->selsz = sz;
+    r->xsel = 0;
+    r->used = 1;
+    RWD(r) = e->wd;
+    rf_hp[r - rf] = 1;
+    rf_dty[r - rf] = 0;
+    e->stamp = ++GLH->uhr;
+    return 1;
+}
+/* Schrift r sichern -> 0 = Platte voll */
+static int gl_save(struct rfont *r)
+{
+    struct gle FAR *e;
+    WORD k, i, h, n, neu;
+    DWORD pos;
+    e = gl_find(r, &k);
+    if (!e) {                                   /* freies, neues, aeltestes */
+        for (k = 0; k < GLH->n && GLE(k)->top; k++)
+            ;
+        if (k == GL_N)
+            for (k = 0, i = 1; i < GL_N; i++)
+                if (GLE(i)->stamp < GLE(k)->stamp)
+                    k = i;
+        e = GLE(k);
+    }
+    neu = k >= GLH->n;
+    e->top = r->top;
+    e->wd = RWD(r);
+    e->sum = lst_sum(lst_sum(0, RGID(r), NCH * 2), MKFP(r->sel, 0), r->top);
+    fmemcpy(&e->r, r, sizeof(*r));
+    e->stamp = ++GLH->uhr;
+    if (neu)
+        GLH->n = k + 1;
+    h = GLH->n == 1 && neu ? 0xFFFF : gl_file(0);
+    if (h == 0xFFFF) {                          /* neue Datei            */
+        h = gl_file(1);
+        if (h == 0xFFFF)
+            return 0;
+        if (_lwrite(h, (LPCSTR)MKFP(ws, 0), GL_DIR) != GL_DIR)
+            goto voll;
+    }
+    pos = GL_DIR + (DWORD)k * GL_SLOT;
+    if (_llseek(h, pos, 0) != pos || _lwrite(h, (LPCSTR)RGID(r), NCH * 2) != NCH * 2 ||
+        _lwrite(h, (LPCSTR)MKFP(r->sel, 0), r->top) != r->top)
+        goto voll;
+    if (neu)                                    /* Fach ganz belegen     */
+        for (i = GL_SLOT - NCH * 2 - r->top; i; i -= n) {
+            n = i < r->selsz ? i : r->selsz;
+            if (_lwrite(h, (LPCSTR)MKFP(r->sel, 0), n) != n)
+                goto voll;
+        }
+    n = sizeof(struct glh) + GL_N * sizeof(struct gle);
+    if (_llseek(h, 0, 0) != 0 || _lwrite(h, (LPCSTR)GLH, n) != n)
+        goto voll;
+    _lclose(h);
+    return 1;
+voll:
+    _lclose(h);
+    return 0;
+}
+/* Platz i sichern, wenn neue Zeichen dazukamen -> 1 = geschrieben */
+static int gl_keep(WORD i)
+{
+    struct rfont *r = &rf[i];
+    BYTE neu = rf_dty[i];
+    rf_dty[i] = 0;
+    /* nur gehintete Umrissschriften der Liste */
+    if (!neu || !r->used || r->kind || IS_RASTER(r) || !r->xsel || r->face >= lh.fn ||
+        r->top > GL_SLOT - NCH * 2 || !gl_use())
+        return 0;
+    if (!gl_save(r)) {                          /* leeren, nicht mehr    */
+        i = gl_file(1);
+        if (i != 0xFFFF)
+            _lclose(i);
+        seg_del(gl_dir);
+        gl_dir = 1;
+    }
+    return 1;
+}
+static void gl_idle(int ende)
+{
+    WORD i;
+    if (!ende && (WORD)GetTickCount() - gl_neu < 5000)
+        return;
+    for (i = 0; i < NRF; i++)                   /* je Runde eine         */
+        if (gl_keep(i) && !ende)
+            return;
+}
+/* Ende der Oberflaeche: was noch nicht gesichert ist */
+void tt_end(void) { gl_idle(1); }
+/* neues Zeichen in Platz i gemerkt */
+static void gl_mark(WORD i)
+{
+    rf_dty[i] = 1;
+    gl_neu = (WORD)GetTickCount();
 }
 
 /* Pixelgroesse aus lfHeight: > 0 Zellenhoehe, < 0 Zeichenhoehe (em) */
@@ -1900,14 +2137,20 @@ int tt_realize(int face, short lfh, BYTE bold)
     old = rf_slot();
     r = &rf[old];
     r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital;
+    if (!FC(face)->t1 && gl_load(r)) {
+        r->stamp = ++rf_clock;
+        return old;
+    }
     if (rf_load(r, 1))
         return -1;
     r->sel = seg_new(GC_INIT);                  /* waechst mit gc_room   */
     r->selsz = GC_INIT;
     if (!r->sel)
         return -1;
-    if (!FC(face)->t1)                          /* TrueType: Hinting     */
-        tt_hint(r);
+    /* Hinten erst beim ersten Zeichen: Word richtet beim Start 20 Schriften
+       mit 100 Punkten nur fuer die Masse ein, je Schrift liefen fpgm und
+       prep */
+    rf_hp[old] = !FC(face)->t1;
     if (FC(face)->t1 == 2) {                    /* CFF-Umrisse laden     */
         DWORD co;
         r->kind = 2;
@@ -2413,6 +2656,11 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
         return (const BYTE FAR *)MKFP(r->sel, g->off);
     if (IS_RASTER(r))
         return rs_glyph(r, g, ch);
+    gl_mark(ri);
+    if (rf_hp[ri]) {                            /* aus GLYPHS.DAT        */
+        rf_hp[ri] = 0;
+        tt_hint(r);
+    }
     if (r->kind) {                              /* Type 1, CFF (t1.c)    */
         nedge = 0;
         if (r->kind == 1)
@@ -2549,6 +2797,11 @@ WORD tt_adv(int ri, BYTE ch)
        Datei */
     if (g->ok || g->yo == TT_ADVOK)
         return g->adv;
+    gl_mark(ri);
+    if (rf_hp[ri]) {
+        rf_hp[ri] = 0;
+        tt_hint(r);
+    }
     if (!r->kind &&
         (r->ppem >= TT_LINADV || (r->xsel && RWD(r))) && !f_open(r->face)) {
         gid = RGID(r)[c];

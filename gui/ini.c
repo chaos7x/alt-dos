@@ -148,6 +148,7 @@ static void ini_full(LPCSTR f)
         ini_path[i] = up(ini_path[i]);
 }
 
+static void sec_forget(void);
 static void ini_load(LPCSTR f)
 {
     WORD h, r;
@@ -158,6 +159,7 @@ static void ini_load(LPCSTR f)
         return;
     fstrncpy(ini_name, ini_path, sizeof(ini_name));
     ini_len = 0;
+    sec_forget();
     h = DosOpen(ini_path);
     if (NK_FAILED(h))
         return;
@@ -169,6 +171,7 @@ static void ini_load(LPCSTR f)
         ini_len += r;
     } while (r && ini_len < INI_MAX);
     DosClose(h);
+    sec_forget();
 }
 
 static void ini_save(void)
@@ -199,19 +202,50 @@ static void ini_save(void)
     DosClose(h);
 }
 
-/* Zeile ab o: Ende (vor CR/LF) und naechste Zeile */
+/* Zeile ab o: Ende (vor CR/LF) und naechste Zeile. Gesucht wird mit
+   SCASB nach LF; nur Dateien mit einem CR ohne LF (ini_cr) gehen Zeichen
+   fuer Zeichen (auf dem 286 kostete das beim Start von Word 3 s) */
+static WORD lf_left(char FAR *p, WORD n);   /* n > 0 -> Rest ab dem LF    */
+#pragma aux lf_left = "mov al,10" "repne scasb" "jne l1" "inc cx" "l1:" \
+    parm [es di] [cx] value [cx] modify exact [ax cx di];
+static WORD cr_left(char FAR *p, WORD n);
+#pragma aux cr_left = "mov al,13" "repne scasb" "jne l1" "inc cx" "l1:" \
+    parm [es di] [cx] value [cx] modify exact [ax cx di];
+static BYTE __far ini_cr;
+static void cr_check(void)
+{
+    WORD o;
+    ini_cr = 0;
+    for (o = 0; o < ini_len; o++) {
+        o += ini_len - o - cr_left(IB + o, ini_len - o);
+        if (o < ini_len && (o + 1 == ini_len || IB[o + 1] != '\n')) {
+            ini_cr = 1;
+            return;
+        }
+    }
+}
 static WORD lend(WORD o)
 {
-    while (o < ini_len && IB[o] != '\r' && IB[o] != '\n')
-        o++;
+    WORD e;
+    if (o >= ini_len)
+        return o;
+    if (ini_cr) {
+        while (o < ini_len && IB[o] != '\r' && IB[o] != '\n')
+            o++;
+        return o;
+    }
+    e = ini_len - lf_left(IB + o, ini_len - o);
+    return e > o && e < ini_len && IB[e - 1] == '\r' ? e - 1 : e;
+}
+static WORD eol(WORD o)                 /* Zeilenende -> naechste Zeile   */
+{
+    if (o < ini_len && IB[o] == '\r') o++;
+    if (o < ini_len && IB[o] == '\n') o++;
     return o;
 }
 static WORD lnext(WORD o)
 {
-    o = lend(o);
-    if (o < ini_len && IB[o] == '\r') o++;
-    if (o < ini_len && IB[o] == '\n') o++;
-    return o;
+    return eol(lend(o));
 }
 static WORD skipsp(WORD o, WORD e)
 {
@@ -232,20 +266,39 @@ static int same(WORD o, WORD e, LPCSTR s)
     return o == e && !*s;
 }
 
-/* Abschnitt suchen: -> Stelle der ersten Zeile danach, 0xFFFF = fehlt */
+/* Abschnitt suchen: -> Stelle der ersten Zeile danach, 0xFFFF = fehlt.
+   Der letzte bleibt gemerkt (Programme fragen einen nach dem anderen
+   Schluessel desselben Abschnitts); ini_load und splice vergessen ihn */
+static char __far ls_name[64];
+static WORD __far ls_off;
+static BYTE __far ls_ok;
+static void sec_forget(void)
+{
+    ls_ok = 0;
+    cr_check();
+}
 static WORD sec_find(LPCSTR sec)
 {
     WORD o = 0, e, a, b;
+    if (ls_ok && !fstricmp(ls_name, sec))
+        return ls_off;
     while (o < ini_len) {
-        e = lend(o);
-        a = skipsp(o, e);
+        a = skipsp(o, ini_len);
+        e = lend(a);
         if (a < e && IB[a] == '[') {
             for (b = a + 1; b < e && IB[b] != ']'; b++)
                 ;
-            if (b < e && same(a + 1, b, sec))
-                return lnext(o);
+            if (b < e && same(a + 1, b, sec)) {
+                o = eol(e);
+                if (fstrlen(sec) < sizeof(ls_name)) {
+                    fstrncpy(ls_name, sec, sizeof(ls_name));
+                    ls_off = o;
+                    ls_ok = 1;
+                }
+                return o;
+            }
         }
-        o = lnext(o);
+        o = eol(e);
     }
     return 0xFFFF;
 }
@@ -258,10 +311,15 @@ static int is_sec(WORD o)
 static WORD key_find(WORD o, LPCSTR key, WORD FAR *v)
 {
     WORD e, a, q;
-    for (; o < ini_len && !is_sec(o); o = lnext(o)) {
-        e = lend(o);
-        a = skipsp(o, e);
-        if (a >= e || IB[a] == ';')
+    char c = up(*key);
+    for (; o < ini_len; o = eol(e)) {
+        a = skipsp(o, ini_len);
+        e = lend(a);
+        if (a >= e)
+            continue;
+        if (IB[a] == '[')
+            break;
+        if (IB[a] == ';' || (c && up(IB[a]) != c))
             continue;
         for (q = a; q < e && IB[q] != '='; q++)
             ;
@@ -530,6 +588,7 @@ static int splice(WORD o, WORD e, LPCSTR s, WORD n)
     if (n)
         fmemcpy(IB + o, s, n);
     ini_len = ini_len - (e - o) + n;
+    sec_forget();
     return 1;
 }
 
@@ -683,6 +742,7 @@ static void win_ini_def(void)
         return;
     fstrncpy(ini_name, ini_path, sizeof(ini_name));
     ini_len = 0;
+    sec_forget();
     if (splice(0, 0, k_winx, sizeof(k_winx) - 1))
         ini_save();
 }
