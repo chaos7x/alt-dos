@@ -104,6 +104,7 @@ struct st {
     unsigned char bm_dirty, bmask;
     unsigned long bm_sec, bd_sec;   /* welcher Sektor in bm bzw. bd     */
     unsigned long got;          /* alloc_run: Laenge des Bereichs      */
+    unsigned char nobig;        /* alloc_more: so oft nicht suchen      */
     unsigned long curdir;       /* Verzeichnis (Fnode) der Aenderung   */
     unsigned long now;          /* Zeit des Auftrags (s seit 1970)     */
     unsigned long al_n, al_end, an_sec; /* last_ext                    */
@@ -1708,6 +1709,39 @@ static void ent_pos(void)
     S->pstk[0].off = S->ent.off;
 }
 
+/* Platz fuer die naechsten want Sektoren einer Datei (last_ext gelaufen).
+   Wachsen mehrere Dateien zugleich, nehmen sie sich gegenseitig den Platz
+   dahinter weg: jedes Schreiben wurde ein eigener Bereich, und nach 480
+   (12 Anodes zu 40) hiess es "voll" (24.12.2026, COPY neben drei XCOPY).
+   Hat eine Datei schon mehr als acht Bereiche und ist der Sektor hinter
+   ihr belegt, geht es darum BIG_GAP weiter, wo mindestens BIG_RUN frei
+   sind; dort ist sie erst einmal allein. */
+#define BIG_GAP     1024
+#define BIG_RUN     256
+static unsigned long alloc_more(unsigned long fno, unsigned long want)
+{
+    unsigned long x, n;
+    unsigned char *p;
+    if (S->al_end && S->al_depth) {
+        if (S->nobig)
+            S->nobig--;                 /* neulich nichts gefunden       */
+        else if ((p = bit_at(S->al_end)) == 0 || !(*p & S->bmask)) {
+            n = want > BIG_RUN ? want : BIG_RUN;
+            x = alloc_run(S->al_end + BIG_GAP, n, 1, BIG_RUN);
+            if (x) {
+                if (S->got > want) {
+                    if (free_run(x + want, S->got - want))
+                        return 0;
+                    S->got = want;
+                }
+                return x;
+            }
+            S->nobig = 100;
+        }
+    }
+    return alloc_run(S->al_end ? S->al_end : fno + 1, want, 1, 1);
+}
+
 static void do_write(struct ifs_req __far *r)
 {
     unsigned long pos = r->pos, end, need, x, sec, lim, got;
@@ -1728,7 +1762,7 @@ static void do_write(struct ifs_req __far *r)
         return;
     if (need > S->al_n) {
         while (S->al_n < need) {
-            x = alloc_run(S->al_end ? S->al_end : r->f.first + 1, need - S->al_n, 1, 1);
+            x = alloc_more(r->f.first, need - S->al_n);
             if (!x) {
                 e = IFS_FULL;
                 break;
