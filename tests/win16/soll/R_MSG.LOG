@@ -258,4 +258,16 @@ USER.Durch.Bild.VSCROLL ja
 USER.Durch.Bild.Liste.nichtaktiv ja
 USER.Durch.Bild.Fenster.aktiv ja
 USER.Durch.Fenster.aktiv ja
+USER.Seq.Oben.Klick.NOACTIVATE.1 P:PARENTNOTIFY(513) A:MOUSEACTIVATE(1,201) A:LBDOWN(1,20,10) A:LBUP(0,20,10)
+USER.Seq.Oben.Klick.NOACTIVATE.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Oben.Klick.NOACTIVATE.ListeOben ja
+USER.Seq.Oben.Klick.ACTIVATE.1 P:PARENTNOTIFY(513) B:MOUSEACTIVATE(1,201) P:MOUSEACTIVATE(1,201) B:LBDOWN(1,20,10) B:LBUP(0,20,10)
+USER.Seq.Oben.Klick.ACTIVATE.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Oben.Klick.ACTIVATE.ListeOben ja
+USER.Seq.Oben.SetActiveWindow.1 -
+USER.Seq.Oben.SetActiveWindow.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Oben.SetActiveWindow.ListeOben ja
+USER.Seq.Oben.BringWindowToTop.1 P:WPCHANGING(3) P:WPCHANGED(1803)
+USER.Seq.Oben.BringWindowToTop.danach Fokus=P Capture=0 Aktiv=P
+USER.Seq.Oben.BringWindowToTop.ListeOben nein
 # Ende

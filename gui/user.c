@@ -1357,9 +1357,21 @@ static void activate(HWND h)
     if (!w || no_act(w))
         return;
     h = HW(w - ww);
-    if (h == active && (w->z == zmax || !above_foreign(h, w->z)))
+    if (h == active) {
+        /* schon aktiv: nur nach vorn holen, kein neues WM_ACTIVATE (R_MSG
+           "Oben.*"). Excel 5 schloss sonst beim Klick auf den Pfeil die
+           offene Schriftliste (ohne Besitzer, liegt ueber dem Haupt-
+           fenster) und klappte sie mit demselben Klick wieder auf */
+        if (w->z != zmax && above_foreign(h, w->z)) {
+            w->z = ++zmax; win_gen++;
+            self_new(w);
+            owned_up(h);
+            wpos_msg(h, 0x0046, 0x0003);        /* SWP_NOSIZE|SWP_NOMOVE */
+            wpos_msg(h, 0x0047, 0x1803);
+        }
         return;
-    if (h != active) {                          /* HCBT_ACTIVATE         */
+    }
+    {                                           /* HCBT_ACTIVATE         */
         static struct { WORD mouse; HWND act; } __far ca;
         ca.mouse = 0;
         ca.act = active;
@@ -2599,7 +2611,9 @@ static void mouse_event(short x, short y, BYTE btn)
             !(w->style & WS_DISABLED) &&
             task_win(w) >= 0 && !px_is_inst(w->hinst) && tw && HW(tw - ww) != active)
             mc_act = 1;
-        else
+        /* Klick ins schon aktive Win16-Fenster: Windows 3.1 laesst auch die
+           Reihenfolge, wie sie ist (R_MSG "Oben.Klick.*") */
+        else if (!tw || HW(tw - ww) != active || task_win(w) < 0 || px_is_inst(w->hinst))
             activate(h);
         {                                       /* MDI-Kind darunter aktivieren */
             struct wnd FAR *q = w;
@@ -5180,7 +5194,13 @@ HWND API SetFocus(HWND h)
 }
 HWND API GetFocus(void) { return focus; }
 HWND API GetActiveWindow(void) { return active; }
-HWND API SetActiveWindow(HWND h) { HWND o = active; activate(h); return o; }
+HWND API SetActiveWindow(HWND h)
+{
+    HWND o = active;
+    if (h != o)                                 /* sonst nichts (R_MSG   */
+        activate(h);                            /* "Oben.SetActiveWindow") */
+    return o;
+}
 BOOL API IsWindow(HWND h) { return wptr(h) != 0 || (h && h == desktop); }
 /* wie Windows: sichtbar nur mit allen Eltern (WS_VISIBLE die ganze Kette
    hinauf) - PowerPoint fragt die Kinder des eben angelegten, noch
