@@ -161,6 +161,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 /* Named Pipes (6.5); der Kunde oeffnet "\\PIPE\\name" mit DosOpen */
 #define DosMakeNmPipe(nm, fl) fapi_call(FAPI_NPIPE, NPIPE_MAKE, (unsigned short)(nm), (fl))
 #define DosConnectNmPipe(h)  fapi_call(FAPI_NPIPE, NPIPE_CONNECT, (h), 0)
+#define DosConnectNmPipeT(h, ms) fapi_call(FAPI_NPIPE, NPIPE_CONNECT, (h), (ms))
 #define DosDisConnectNmPipe(h) fapi_call(FAPI_NPIPE, NPIPE_DISCONNECT, (h), 0)
 #define DosPeekNmPipe(h, p)  fapi_call(FAPI_NPIPE, NPIPE_PEEK, (h), (unsigned short)(p))
 #define DosWaitNmPipe(nm, pms) fapi_call(FAPI_NPIPE, NPIPE_WAIT, (unsigned short)(nm), (unsigned short)(pms))

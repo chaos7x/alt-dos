@@ -36,6 +36,16 @@ PowerPoint mit 6 MB; mit weniger enden sie mit einer Schutzverletzung,
 weil der Speicher fehlt. 86Box SCAT 286/25 mit 8 MB (5.6.1): Word nimmt
 Text an, Excel Zahlen. Grenze: Kommt NOTEPAD noch mit der Oberfläche in Verbindung und
 fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
+Registry auch ohne SHUTDOWN gespeichert (Entscheidung des Nutzers,
+24.12.2026, 5.6.1 und 5.7): REGSRV sicherte 2 s nach der letzten Änderung
+über einen zweiten Thread, den 5.x nicht kennt – gespeichert wurde nur bei
+SHUTDOWN und `REGSRV /STOP`. Jetzt wartet der Dienst, solange etwas offen
+ist, mit Frist auf den nächsten Kunden (`NPIPE_CONNECT`, DX = ms) und
+sichert 5 s nach der letzten Anfrage, spätestens nach 60 s. Das Schreiben
+rechnet Zeiten und Zahlen mit 16 Bit (Datei gleich, mit 98 KB verglichen). Excel trug seine
+rund 3.400 Einträge sonst nach jedem harten Ausschalten neu ein (86Box
+286/25 mit 16 MB, SCAT und MR BIOS, Start bis Ruhe: 5.6.1 55 -> 30 s,
+5.7 45 -> 20 s).
 Mehrere Office-Programme zugleich (vom Nutzer gemeldet auf 6.6, hier
 nachgestellt 23.12.2026): Alle Win16-Programme teilen sich die LDT der
 Oberfläche. War sie voll (Excel neben Word 6), scheiterte das Nachladen

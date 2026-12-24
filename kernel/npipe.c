@@ -461,9 +461,12 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         return FAPI_ERROR;
     p = P(i);
     switch (a1) {
-    case NPIPE_CONNECT:                 /* Diener: auf einen Kunden warten */
+    case NPIPE_CONNECT:                 /* Diener: auf einen Kunden warten,
+                                           a3 = Frist in ms, 0 = ewig      */
         if (side)
             return FAPI_ERROR;
+        if (a3)
+            left = ipc_ticks((unsigned long)a3);
         for (;;) {
             if ((i = np_valid(first, 0)) < 0)
                 return FAPI_ERROR;

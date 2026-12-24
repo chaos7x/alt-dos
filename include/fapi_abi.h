@@ -484,8 +484,10 @@ struct fapi_muxsem {
                                        neuen Instanz (Diener); mehrfach mit
                                        demselben Namen = mehrere Kunden
                                        zugleich. FAPI_ERR_FULL            */
-#define NPIPE_CONNECT       1       /* CX = Handle: auf einen Kunden warten
-                                       -> 0, FAPI_ERR_INTR                */
+#define NPIPE_CONNECT       1       /* CX = Handle: auf einen Kunden warten,
+                                       DX = Frist in ms (0 = ewig, seit
+                                       5.6.1/5.7) -> 0, FAPI_ERR_INTR,
+                                       FAPI_ERR_TIMEOUT (lauscht weiter)   */
 #define NPIPE_DISCONNECT    2       /* CX = Handle: Kunden abhaengen (sein
                                        Handle ist dann tot), Puffer leer   */
 #define NPIPE_PEEK          3       /* CX = Handle, DX = struct fapi_nppeek */

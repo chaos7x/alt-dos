@@ -21,9 +21,9 @@
  * Ablage je Hive als Text im Format von Wine ("WINE REGISTRY Version 2",
  * eigene Umsetzung): \DOS\SYSTEM\CONFIG\SYSTEM.REG, SOFTWARE.REG,
  * DEFAULT.REG des Startlaufwerks. Sicher geschrieben: erst NAME.NEW, dann
- * NAME.REG -> NAME.ALT, NAME.NEW -> NAME.REG. Gespeichert wird 2 s nach
- * der letzten Aenderung (ein zweiter Thread schickt dann RQ_FLUSH) und
- * bei SIG_SHUTDOWN. Beim ersten Start uebernimmt der Dienst ATREG.REG der
+ * NAME.REG -> NAME.ALT, NAME.NEW -> NAME.REG. Gespeichert wird 5 s nach
+ * der letzten Anfrage (nur solange etwas offen ist, wartet der Dienst
+ * mit Frist auf den naechsten Kunden) und bei SIG_SHUTDOWN. Beim ersten Start uebernimmt der Dienst ATREG.REG der
  * Oberflaeche (REGEDIT4).
  *
  *   REGSRV [/AUTO]    Dienst (/AUTO: Standard-Handles auf NUL)
@@ -271,7 +271,6 @@ static void unix_ft(DWORD u, DWORD *lo, DWORD *hi)
 
 /* ---- Baum --------------------------------------------------------------- */
 static BYTE dirty[4];                   /* je Hive 1..3                  */
-static DWORD dticks;                    /* Takt der letzten Aenderung    */
 static BYTE loading;                    /* beim Einlesen nicht schmutzig */
 
 static void touch(WORD k)
@@ -279,7 +278,6 @@ static void touch(WORD k)
     K(k).time = now_fat();
     if (!loading && K(k).hive && !(K(k).flags & K_VOL)) {
         dirty[K(k).hive] = 1;
-        dticks = DosQTicks();
     }
 }
 
@@ -699,27 +697,29 @@ static void o_s(const char *s)
     while (*s)
         o_ch(*s++);
 }
+/* wortweise: 32-Bit-Schieben je Ziffer kostete auf dem 286 beim Sichern
+   Sekunden */
 static void o_hex(DWORD v, WORD digits)
 {
-    while (digits--)
-        o_ch("0123456789abcdef"[(WORD)(v >> (4 * digits)) & 15]);
+    WORD w;
+    while (digits--) {
+        w = digits >= 4 ? (WORD)(v >> 16) : (WORD)v;
+        o_ch("0123456789abcdef"[(w >> (4 * (digits & 3))) & 15]);
+    }
 }
 static void o_dec(DWORD v)
 {
     char b[12];
     int n = 0;
-    do {
-        /* v / 10 ohne 32-Bit-Division */
-        DWORD q = 0, r = 0;
-        int i;
-        for (i = 31; i >= 0; i--) {
-            r = (r << 1) | ((v >> i) & 1);
-            q <<= 1;
-            if (r >= 10) { r -= 10; q |= 1; }
-        }
-        b[n++] = (char)('0' + (WORD)r);
-        v = q;
-    } while (v);
+    WORD hi = (WORD)(v >> 16), lo = (WORD)v, r, t;
+    do {                                /* / 10 byteweise, nur 16 Bit    */
+        r = hi % 10;
+        hi /= 10;
+        t = (r << 8) | (lo >> 8);
+        r = ((t % 10) << 8) | (lo & 0xFF);
+        lo = ((t / 10) << 8) | (r / 10);
+        b[n++] = (char)('0' + r % 10);
+    } while (hi | lo);
     while (n)
         o_ch(b[--n]);
 }
@@ -737,6 +737,7 @@ static void o_wstr(const WORD FAR *s, WORD n, int key)
         else if (c == '\r') { o_ch('\\'); o_ch('r'); }
         else if (c == 0) { o_ch('\\'); o_ch('0'); }
         else if (c < 0x20 || c > 0x7E) { o_ch('\\'); o_ch('x'); o_hex(c, 4); }
+        else if (ofill < sizeof(obuf)) obuf[ofill++] = (char)c;
         else o_ch((char)c);
     }
 }
@@ -803,18 +804,23 @@ static void o_data(WORD v)
 
 static void o_key(WORD k, WORD rel)
 {
+    static DWORD t0, u, lo, hi;         /* viele Schluessel haben dieselbe */
+    static BYTE tok;                    /* Zeit: nur einmal umrechnen      */
     WORD v, c;
-    DWORD lo, hi, u;
     if (K(k).flags & K_VOL)
         return;
     if (k != rel) {
-        u = fat_unix(K(k).time);
+        if (!tok || t0 != K(k).time) {
+            tok = 1;
+            t0 = K(k).time;
+            u = fat_unix(t0);
+            unix_ft(u, &lo, &hi);
+        }
         o_ch('[');
         o_path(k, rel);
         o_s("] ");
         o_dec(u);
         o_s("\r\n#time=");
-        unix_ft(u, &lo, &hi);
         o_hex(hi, 8);
         o_hex(lo, 8);
         o_s("\r\n");
@@ -2280,31 +2286,41 @@ void fmemset_(void *p, char c, WORD n)
         *d++ = c;
 }
 
-/* ---- Thread: 2 s nach der letzten Aenderung sichern ------------------- */
-static char tstk[1024];
-static BYTE quit;
-static char frq[sizeof(struct reg_rq)], frp[sizeof(struct reg_rp) + 16];
-static struct fapi_npcall fcl;
+/* ---- 5 s nach der letzten Anfrage sichern -----------------------------
+   Bis 24.12.2026 machte das ein zweiter Thread. Den gibt es auf 5.x nicht
+   (DosCreateThread schlaegt fehl): gesichert wurde dort nur bei SHUTDOWN,
+   nach hartem Ausschalten fehlte alles seit dem Start. Auf dem 286
+   dauert das Sichern Sekunden, daher erst, wenn 5 s lang niemand mehr
+   fragt (Excel traegt sich beim ersten Start in Schueben ein); fragt
+   staendig jemand, spaetestens nach 60 s. */
+#define SAVE_TICKS 500                  /* 5 s in Takten zu 10 ms         */
+#define SAVE_MAX   6000                 /* 60 s                           */
+static WORD lastrq;                     /* Takt der letzten Anfrage       */
+static WORD since;                      /* ungesichert seit               */
+static BYTE pend;
 
-static void saver(void)
+static int is_dirty(void)
 {
-    for (;;) {
-        DosSleep(1000);
-        if (quit)
-            break;
-        if ((dirty[1] | dirty[2] | dirty[3]) &&
-            (WORD)((WORD)DosQTicks() - (WORD)dticks) >= 200) {
-            fmemset_(frq, 0, sizeof(frq));
-            ((struct reg_rq *)frq)->op = RQ_FLUSH;
-            fcl.ms = 5000;
-            fcl.t.wbuf = (unsigned)frq;
-            fcl.t.wn = sizeof(struct reg_rq);
-            fcl.t.rbuf = (unsigned)frp;
-            fcl.t.rn = sizeof(frp);
-            DosCallNmPipe(REG_PIPE, &fcl);
-        }
+    return dirty[1] | dirty[2] | dirty[3];
+}
+
+static void save_idle(void)
+{
+    WORD now = DosQTicks();
+
+    if (!is_dirty()) {
+        pend = 0;
+        return;
     }
-    DosExitThread(0);
+    if (!pend) {
+        pend = 1;
+        since = now;
+    }
+    if ((WORD)(now - lastrq) >= SAVE_TICKS || (WORD)(now - since) >= SAVE_MAX) {
+        save_all();
+        lastrq = DosQTicks();           /* Platte voll: nicht pausenlos   */
+        pend = 0;
+    }
 }
 
 static void on_signal(unsigned sig)
@@ -2361,7 +2377,6 @@ static int stop_other(void)
 void main(void)
 {
     WORD hp, r, h, fresh = 0;
-    struct fapi_thread t;
     char *p;
     DosGetArgs(args);
     p = skip(args);
@@ -2420,27 +2435,24 @@ void main(void)
                 dirty[h] = 1;
     save_all();
     DosSetSigHandler(on_signal, SIG_SHUTDOWN);
-    t.ip = (unsigned)saver;
-    t.cs = 0;
-    t.sp = (unsigned)&tstk[sizeof(tstk)];
-    t.ss = 0;
-    t.ds = 0;
-    DosCreateThread(&t);
     while (!stop_req) {
-        r = DosConnectNmPipe(hp);
+        save_idle();
+        r = DosConnectNmPipeT(hp, is_dirty() ? 1000 : 0);
         if (r == FAPI_ERR_INTR || stop_req)
             break;
+        if (r == FAPI_ERR_TIMEOUT)
+            continue;
         if (FAPI_FAILED(r)) {
             DosSleep(100);
             continue;
         }
         while ((r = DosRead(hp, rqb, REG_MSGMAX)) != 0 && !FAPI_FAILED(r)) {
             WORD n = handle_rq(r);
+            lastrq = DosQTicks();
             DosWrite(hp, rpb, n);
         }
         DosDisConnectNmPipe(hp);
     }
-    quit = 1;
     save_all();
     DosClose(hp);
     DosExit(0);
