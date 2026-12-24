@@ -864,3 +864,46 @@ sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
   FDISK alt gegen neu mit gleichen Tasten: Bilder und Abbilder gleich,
   beim Löschen auf der Linux-Platte unterscheiden sich nur die jetzt
   erhaltenen EBRs.
+
+## DISKMAN (6.7, 24.12.2026)
+
+Wunsch des Nutzers: ein Festplatten-Manager in der Oberfläche. Bedienung
+nach GParted (Balken je Platte, Änderungen sammeln, dann anwenden), das
+Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
+`apps/task_diskman.c`, `DISKMAN.EXE` in `\DOS`, Diskette 6.
+
+- **Gemeinsames Modell** `apps/partplan.c`/`partplan.h`: aus CFDISK
+  herausgelöst – alle Platten einlesen, Zeilen bilden, anlegen, löschen,
+  aktiv, Typ (`plan_*`, nur im Speicher), `plan_write`. CFDISK und
+  DISKMAN haben nur noch Oberfläche und Meldungen; die Tabellen selbst
+  bleiben in `partlib.c`.
+- **Startplatte:** `plan_write` sperrt die ganze Platte; sind dort Dateien
+  offen (Auslagerungsdatei, laufende Programme), öffnet es sie mit
+  `DRV_OPEN_TABLE` und sperrt nur die Laufwerke, die wegfallen oder sich
+  ändern. Der Kernel (`dasd_rw`, `vol_covers`) weist dann jeden
+  Schreibzugriff in ein eingehängtes Laufwerk ab. So lässt sich freier
+  Platz hinter C: ohne Neustart nutzen. Das Startlaufwerk selbst lässt
+  sich nicht löschen, formatieren oder umhängen.
+- **Schritte:** vor jeder Änderung wird die Platte im Speicher kopiert
+  (`struct step`, eigenes Segment, bis 40); Rückgängig legt sie zurück.
+- **Anwenden** (`apply_tick`, ein Schritt je Takt, das Fenster bleibt
+  bedienbar): Tabellen schreiben, `FORMAT.EXE` je Partition im
+  Hintergrund (Ausgabe über eine Pipe, die ein Thread liest), Bezeichnung
+  setzen, einhängen (`DosAssignDrive`, `DosJoin`), `MOUNT=`-Zeilen der
+  CONFIG.SYS nachziehen (alte Fassung CONFIG.BAK). Kennung ist die
+  Bezeichnung, wenn sie eindeutig ist, sonst die Seriennummer; Zeilen
+  gelöschter Partitionen verschwinden.
+- **Grenzen:** Ordner ohne Leerzeichen und Kommas; nach dem Neustart
+  höchstens drei Partitionen als Ordner oder ohne Laufwerk; HPFS und ext
+  brauchen ihre `IFS=`-Zeile; Verschieben und Vergrößern gibt es nicht;
+  Disketten, USB-Sticks und GPT-Platten bleiben unberührt.
+- **Prüfung** (QEMU): FAT, FAT32, HPFS und ext3 in einem Zug angelegt,
+  formatiert und als Buchstabe, Ordner und ohne Laufwerk eingehängt, auch
+  nach dem Neustart; zwei Buchstaben getauscht; vorhandene Partition von
+  FAT auf FAT32 umgestellt; eingehängte Partitionen samt erweiterter
+  gelöscht; neue Partition auf der Startplatte im laufenden System;
+  `fsck.fat`, `hpfsck`, `e2fsck` ohne Fehler; `LANG=EN`. 86Box
+  (386DX/40, 4 MB, AHA-154xC): FAT, HPFS und ext3 auf einer zweiten Platte
+  angelegt, formatiert und eingehängt, „Aktiv“ gesetzt, nach dem Neustart
+  alles wieder an seinem Ort, Prüfprogramme ohne Fehler.
+

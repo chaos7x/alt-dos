@@ -46,6 +46,8 @@ int is_ext(unsigned char t);
 unsigned char fat_type(int fs, unsigned long size, unsigned long end);
 unsigned char ext_type(unsigned long end);
 
+/* lock: 1 = Platte sperren, 2 = nur Tabellen und freien Platz schreiben,
+   waehrend ihre Laufwerke benutzt werden (DRV_OPEN_TABLE) */
 int open_disk(unsigned n, int lock);    /* 0, -1 keine, -2 belegt, -3 unlesbar */
 void close_disk(void);
 int rw(unsigned long lba, int write);   /* Sektor <-> sec, 0 = ok       */

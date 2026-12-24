@@ -7,7 +7,8 @@
  * Auswahl, unten eine Reihe Knoepfe. Aenderungen bleiben im Speicher, bis
  * "Schreiben" sie nach einer Rueckfrage auf die Platten bringt. Eigener
  * Code, von cfdisk stammt nur die Art der Bedienung; Lesen, Rechnen und
- * Schreiben der Tabellen teilt es sich mit FDISK (partlib.c).
+ * Schreiben der Tabellen teilt es sich mit FDISK (partlib.c), Einlesen und
+ * Aendern der Aufteilung mit DISKMAN (partplan.c).
  *
  * Nach dem Schreiben liest der Kernel die Tabelle neu ein
  * (DosRescanDisk); neue Partitionen bekommen gleich einen Buchstaben und
@@ -16,10 +17,8 @@
  */
 #include "fapi.h"
 #include "util.h"
-#include "partlib.h"
+#include "partplan.h"
 
-#define MAXDISK 8
-#define MAXROW  160
 #define NBTN    7
 #define A_NORM  0x07
 #define A_HI    0x0F
@@ -63,54 +62,13 @@ static const char *const bhelp[NBTN] = {
     "Hilfe anzeigen",
     "Programm beenden, ohne zu schreiben" };
 
-/* Partition mit dem, was der Bootsektor beim Einlesen hergab */
-struct pinfo { char label[12], sys[10]; unsigned long serial; unsigned char isnew; };
-struct dsk {
-    struct part    pt[4], lg[MAXLOG];
-    struct pinfo   pi[4], li[MAXLOG];
-    unsigned       nlg, ext;
-    unsigned       heads, spt, cylsz;
-    unsigned long  sectors;
-    char           driver[13];
-    unsigned char  state;               /* DS_*                         */
-    unsigned char  dirty, code;         /* geaendert; Startcode erneuern */
-    unsigned       sum;                 /* Pruefsumme der Tabelle auf der Platte */
-};
-#define DS_OK    0
-#define DS_READ  1                      /* unlesbar                     */
-#define DS_GPT   2                      /* GPT: nur ansehen             */
-#define DS_MANY  3                      /* zu viele logische Laufwerke  */
-
-#define R_DISK   0                      /* Zeilenarten                  */
-#define R_PRI    1
-#define R_EXT    2
-#define R_LOG    3
-#define R_FREE   4                      /* frei ausserhalb der erweiterten */
-#define R_LFREE  5                      /* frei in der erweiterten      */
-struct row { unsigned char d, kind, idx, rsv; unsigned long start, size; };
-
-/* eingehaengte Laufwerke, einmal je Einlesen abgefragt */
-struct mnt { unsigned char disk, drive, joined; unsigned long start, size; char fs[10]; };
-
-static struct dsk ds[MAXDISK];
-static struct row rw_[MAXROW];
-static struct mnt mt[32];
-static unsigned nd, nrow, nmnt, cur, top, btn, rows, lrows;
-static int cd = -1;                     /* Platte in pt[]/lg[] (sel)    */
+static unsigned top, btn, rows, lrows;
 static int mouse, reboot, shut_req;
 static struct fapi_mouevent mev;
 static unsigned char mprev;
 static char ln[81], tb[128], lb[16];
 
 /* ---- Hilfen ------------------------------------------------------------- */
-static void cpy(void *d, const void *s, unsigned n)
-{
-    char *a = d;
-    const char *b = s;
-    while (n--)
-        *a++ = *b++;
-}
-
 static void lclr(void)
 {
     unsigned i;
@@ -137,322 +95,6 @@ static void center(unsigned r, const char *t, unsigned char a)
     lclr();
     lput(n < 80 ? (80 - n) / 2 : 0, t);
     lout(r, a);
-}
-
-/* Groesse lesbar: "720 KB", "504 MB", "37,2 GB" -> tb2 */
-static char tb2[16];
-static char *size_str(unsigned long s)
-{
-    unsigned rest;
-    unsigned long v;
-    if (s < MB) {
-        scopy(tb2, ns(s >> 1, 0), sizeof(tb2));
-        scat(tb2, " KB", sizeof(tb2));
-    } else if (s < 10240UL * MB) {
-        scopy(tb2, ns(s >> 11, 0), sizeof(tb2));
-        scat(tb2, " MB", sizeof(tb2));
-    } else {
-        v = s >> 21;
-        rest = (unsigned)((s >> 11) & 1023) / 103;
-        scopy(tb2, ns(v, 0), sizeof(tb2));
-        scat(tb2, ",", sizeof(tb2));
-        scat(tb2, ns(rest, 0), sizeof(tb2));
-        scat(tb2, " GB", sizeof(tb2));
-    }
-    return tb2;
-}
-
-static char *hex2(unsigned char v)
-{
-    static char h[3];
-    h[0] = "0123456789ABCDEF"[v >> 4];
-    h[1] = "0123456789ABCDEF"[v & 15];
-    return h;
-}
-
-/* ---- Partitionstypen ------------------------------------------------------ */
-static const struct { unsigned char t; const char *n; } types[] = {
-    { 0x01, "FAT12" }, { 0x04, "FAT16 bis 32 MB" }, { 0x06, "FAT16" },
-    { 0x0E, "FAT16 (LBA)" }, { 0x0B, "FAT32" }, { 0x0C, "FAT32 (LBA)" },
-    { 0x07, "HPFS/NTFS/exFAT" }, { 0x83, "Linux" }, { 0x82, "Linux Swap" },
-#define NPICK 9                         /* bis hier in der Auswahl      */
-    { 0x05, "Erweitert" }, { 0x0F, "Erweitert (LBA)" }, { 0x85, "Linux erweitert" },
-    { 0x0A, "OS/2 Bootmanager" }, { 0x12, "Diagnose" }, { 0x63, "Unix" },
-    { 0x64, "NetWare" }, { 0x65, "NetWare" }, { 0xA5, "BSD" }, { 0xA6, "OpenBSD" },
-    { 0xA9, "NetBSD" }, { 0xBE, "Solaris Start" }, { 0xBF, "Solaris" },
-    { 0xEE, "GPT-Schutz" }, { 0xEF, "EFI" }
-};
-#define NTYPES (sizeof(types) / sizeof(types[0]))
-
-static const char *type_str(unsigned char t)
-{
-    unsigned i;
-    for (i = 0; i < NTYPES; i++)
-        if (types[i].t == t)
-            return types[i].n;
-    return "Unbekannt";
-}
-
-/* ---- Platten einlesen ----------------------------------------------------- */
-/* Tabelle der Platte d nach pt[]/lg[] holen bzw. von dort zuruecklegen */
-static void sel(unsigned d)
-{
-    struct dsk *p = &ds[d];
-    if (cd == (int)d)
-        return;
-    cpy(pt, p->pt, sizeof(pt));
-    cpy(lg, p->lg, sizeof(lg));
-    nlg = p->nlg;
-    ext = p->ext;
-    heads = p->heads;
-    spt = p->spt;
-    cylsz = p->cylsz;
-    di.sectors = p->sectors;
-    lg_more = p->state == DS_MANY;
-    cd = (int)d;
-}
-
-static void put_back(void)
-{
-    struct dsk *p = &ds[cd];
-    cpy(p->pt, pt, sizeof(pt));
-    cpy(p->lg, lg, sizeof(lg));
-    p->nlg = nlg;
-    p->ext = ext;
-}
-
-/* Pruefsumme der Tabelle in pt[]/lg[]; leere Eintraege enthalten Reste */
-static unsigned part_sum(unsigned s, const struct part *p)
-{
-    unsigned i;
-    if (p->type)
-        for (i = 0; i < sizeof(*p); i++)
-            s = ((s << 1) | (s >> 15)) + ((const unsigned char *)p)[i];
-    return (s << 3 | s >> 13) + 1;
-}
-
-static unsigned tab_sum(void)
-{
-    unsigned s = 0, i;
-    for (i = 0; i < 4; i++) {
-        pt[i].ebr = 0;
-        s = part_sum(s, &pt[i]);
-    }
-    for (i = 0; i < nlg; i++)
-        s = part_sum(s, &lg[i]);
-    return s;
-}
-
-static int is_magic(const char *m)      /* OEM-Kennung im Bootsektor    */
-{
-    unsigned i;
-    for (i = 0; m[i]; i++)
-        if (sec[3 + i] != (unsigned char)m[i])
-            return 0;
-    return 1;
-}
-
-/* Bezeichnung und Dateisystem vom Datentraeger */
-static void probe(struct pinfo *q, struct part *p)
-{
-    unsigned i;
-    vol_info(p->start, q->label, q->sys);
-    q->serial = vol_serial;
-    q->isnew = 0;
-    if (q->sys[0] != 'U' && !same(q->sys, "FAT"))       /* U: unbekannt */
-        return;
-    if (rw(p->start, 0) == 0) {
-        if (is_magic("NTFS    ")) {
-            scopy(q->sys, "NTFS", 10);
-            return;
-        }
-        if (is_magic("EXFAT   ")) {
-            scopy(q->sys, "exFAT", 10);
-            return;
-        }
-    }
-    if (q->sys[0] == 'F')
-        return;
-    q->sys[0] = 0;
-    if (rw(p->start + 2, 0) || sec[0x38] != 0x53 || sec[0x39] != 0xEF)
-        return;                         /* Superblock ab 1024: ext2/3/4 */
-    scopy(q->sys, sec[0x60] & 0x40 ? "ext4" : sec[0x5C] & 4 ? "ext3" : "ext2", 10);
-    for (i = 0; i < 11; i++)
-        q->label[i] = (char)sec[0x78 + i];
-    q->label[11] = 0;
-}
-
-static void load_mounts(void)
-{
-    unsigned d, i;
-    struct mnt *m;
-    nmnt = 0;
-    for (d = 2; d < 32; d++) {
-        if (DosQFSInfo(d | QFS_HIDDEN, &fsi) != 0 || !fsi.disk)
-            continue;
-        m = &mt[nmnt++];
-        m->disk = (unsigned char)(fsi.disk - 1);
-        m->drive = (unsigned char)d;
-        m->joined = DosQJoin(d, tb) == 0;
-        m->start = fsi.hidden;
-        m->size = fsi.sectors;
-        for (i = 0; i < sizeof(m->fs); i++)
-            m->fs[i] = fsi.fsname[i];
-    }
-}
-
-static struct mnt *mount_of(unsigned d, struct part *p)
-{
-    unsigned i;
-    for (i = 0; i < nmnt; i++)
-        if (mt[i].disk == d && mt[i].start == p->start && mt[i].size == p->size)
-            return &mt[i];
-    return 0;
-}
-
-static void load_one(unsigned d)
-{
-    struct dsk *p = &ds[d];
-    unsigned i;
-    p->state = DS_OK;
-    p->dirty = p->code = 0;
-    cd = -1;
-    if (open_disk(d, 0)) {
-        p->state = DS_READ;
-        p->nlg = 0;
-        p->ext = 4;
-        for (i = 0; i < 4; i++)
-            p->pt[i].type = 0;
-        p->sectors = di.sectors;
-        cpy(p->driver, di.driver, sizeof(p->driver));
-        close_disk();
-        return;
-    }
-    for (i = 0; i < 4; i++)
-        if (pt[i].type == 0xEE)
-            p->state = DS_GPT;
-    if (lg_more)
-        p->state = DS_MANY;
-    p->sectors = di.sectors;
-    p->heads = heads;
-    p->spt = spt;
-    p->cylsz = cylsz;
-    p->sum = tab_sum();
-    cpy(p->driver, di.driver, sizeof(p->driver));
-    cd = (int)d;
-    put_back();
-    for (i = 0; i < 4; i++)
-        if (pt[i].type && !is_ext(pt[i].type))
-            probe(&p->pi[i], &pt[i]);
-    for (i = 0; i < nlg; i++)
-        probe(&p->li[i], &lg[i]);
-    close_disk();
-}
-
-static void load_all(void)
-{
-    unsigned d;
-    for (d = 0; d < nd; d++)
-        load_one(d);
-    load_mounts();
-}
-
-/* ---- Zeilen aufbauen --------------------------------------------------------- */
-static void add_row(unsigned kind, unsigned idx, unsigned long start, unsigned long size)
-{
-    struct row *r;
-    unsigned i = nrow, k;
-    if (nrow == MAXROW)
-        return;
-    /* nach Anfang einsortieren; die erweiterte vor ihrem Inhalt */
-    while (kind != R_DISK && i > 0 && rw_[i - 1].d == (unsigned char)cd &&
-           rw_[i - 1].kind != R_DISK && rw_[i - 1].start > start)
-        i--;
-    for (k = nrow++; k > i; k--)
-        cpy(&rw_[k], &rw_[k - 1], sizeof(rw_[0]));
-    r = &rw_[i];
-    r->d = (unsigned char)cd;
-    r->kind = (unsigned char)kind;
-    r->idx = (unsigned char)idx;
-    r->start = start;
-    r->size = size;
-}
-
-static void build(void)
-{
-    unsigned d, i;
-    unsigned long pos, a, n;
-    nrow = 0;
-    for (d = 0; d < nd; d++) {
-        sel(d);
-        add_row(R_DISK, 0, 0, ds[d].sectors);
-        if (ds[d].state == DS_READ)
-            continue;
-        for (i = 0; i < 4; i++)
-            if (pt[i].type)
-                add_row(is_ext(pt[i].type) && i == ext ? R_EXT : R_PRI, i, pt[i].start, pt[i].size);
-        for (i = 0; i < nlg; i++)
-            add_row(R_LOG, i, lg[i].start, lg[i].size);
-        if (ds[d].state != DS_OK)
-            continue;
-        /* der Rand unter 1 MB vor der ersten Partition (Ausrichtung von
-           Linux und Windows ab Vista) lohnt keine Zeile */
-        for (pos = 0; (n = next_gap(0, &pos, &a)) != 0; )
-            if (n >= MB)
-                add_row(R_FREE, 0, a, n);
-        for (pos = 0; (n = next_gap(1, &pos, &a)) != 0; )
-            if (n >= MB)
-                add_row(R_LFREE, 0, a, n);
-    }
-    if (cur >= nrow)
-        cur = nrow - 1;
-}
-
-/* Auswahl auf die Zeile der Platte d setzen, die bei start beginnt */
-static void find_row(unsigned d, unsigned long start)
-{
-    unsigned i;
-    for (i = 0; i < nrow; i++)
-        if (rw_[i].d == d && rw_[i].kind != R_DISK && rw_[i].start <= start)
-            cur = i;
-}
-
-static struct part *row_part(struct row *r)
-{
-    return r->kind == R_LOG ? &ds[r->d].lg[r->idx] : &ds[r->d].pt[r->idx];
-}
-
-static struct pinfo *row_info(struct row *r)
-{
-    return r->kind == R_LOG ? &ds[r->d].li[r->idx] : &ds[r->d].pi[r->idx];
-}
-
-static int is_part(struct row *r)
-{
-    return r->kind == R_PRI || r->kind == R_LOG;
-}
-
-/* startet das BIOS von hier? logisch: auch die erweiterte ist aktiv */
-static int is_active(struct row *r)
-{
-    struct dsk *p = &ds[r->d];
-    if (r->kind == R_LOG)
-        return p->lg[r->idx].boot == 0x80 && p->pt[p->ext].boot == 0x80;
-    return r->kind == R_PRI && p->pt[r->idx].boot == 0x80;
-}
-
-/* Einhaengepunkt nach tb: "D:" oder "C:\DATEN"; 0 = nicht eingehaengt */
-static int mount_str(struct row *r)
-{
-    struct mnt *m = is_part(r) ? mount_of(r->d, row_part(r)) : 0;
-    if (!m)
-        return 0;
-    if (m->joined && DosQJoin(m->drive, tb) == 0)
-        return 1;
-    tb[0] = (char)('A' + m->drive);
-    tb[1] = ':';
-    tb[2] = 0;
-    return m->drive < 26;
 }
 
 /* ---- Zeichnen ------------------------------------------------------------------ */
@@ -508,7 +150,7 @@ static void draw_row(unsigned i)
             size_str(r->size);
             lput(40 - slen(tb2) - 1, tb2);
             if (is_part(r)) {
-                if (mount_str(r)) {
+                if (mount_str(r, tb)) {
                     tb[10] = 0;
                     lput(58, tb);
                 }
@@ -632,7 +274,7 @@ static void detail(void)
             m = mount_of(r->d, q);
             if (f->isnew)
                 scopy(tb, "neu, noch nicht geschrieben", sizeof(tb));
-            else if (!mount_str(r))
+            else if (!mount_str(r, tb))
                 scopy(tb, "keiner", sizeof(tb));
             box_line(y + 3, "Einh\x84ngepunkt", tb);
             tb[0] = 0;
@@ -892,16 +534,10 @@ static int ask(const char *a, const char *b)    /* J/N -> 1/0           */
 }
 
 /* ---- Befehle ----------------------------------------------------------------------- */
-/* Platte d darf geaendert werden? Vor der ersten Aenderung probeweise sperren */
+/* Platte d darf geaendert werden? */
 static int editable(unsigned d)
 {
-    int rc;
-    if (ds[d].dirty)
-        return 1;
-    cd = -1;
-    rc = open_disk(d, 1);
-    close_disk();
-    cd = -1;
+    int rc = plan_lock(d);
     if (rc == 0)
         return 1;
     if (rc == -2)
@@ -911,45 +547,6 @@ static int editable(unsigned d)
     else
         msg("Die Festplatte ist nicht lesbar.", 0, 0);
     return 0;
-}
-
-static void touched(unsigned d, unsigned long start)
-{
-    put_back();
-    ds[d].dirty = 1;
-    build();
-    find_row(d, start);
-    draw_all();
-}
-
-static void clr_info(struct pinfo *f)
-{
-    f->label[0] = f->sys[0] = 0;
-    f->serial = 0;
-    f->isnew = 1;
-}
-
-/* Groesse aus lb: MByte, "nnn%" oder "nnG" -> Sektoren, 0 = ungueltig */
-static unsigned long size_val(unsigned long avail)
-{
-    unsigned long v = 0, m = avail >> 11;
-    unsigned i;
-    for (i = 0; lb[i] >= '0' && lb[i] <= '9'; i++) {
-        v = mul32(v, 10) + (lb[i] - '0');
-        if (v > 2097151UL)              /* 1 TB                         */
-            return 0;
-    }
-    if (!i || !v)
-        return 0;
-    if (lb[i] == '%' && !lb[i + 1])
-        return v > 100 ? 0 : v == 100 ? avail : div32(mul32(avail >> 7, (unsigned)v), 100, 0) << 7;
-    if (lb[i] == 'G' && !lb[i + 1]) {
-        if (v > 2047)
-            return 0;
-        v <<= 10;
-    } else if (lb[i] && !(lb[i] == 'M' && !lb[i + 1]))
-        return 0;
-    return v == m ? avail : v << 11;    /* alles: bis zum letzten Sektor */
 }
 
 static const char *const fsn[] = {
@@ -968,35 +565,31 @@ static const char *const pln[] = { "Prim\x84re Partition", "Logisches Laufwerk" 
 static void cmd_new(void)
 {
     struct row *r = &rw_[cur];
-    unsigned d = r->d, i, slot, log = r->kind == R_LFREE, mkext = 0;
-    unsigned long a = r->start, avail, room = r->size, size, end;
-    int fs, k;
-    unsigned char t;
+    int fs, k, log = r->kind == R_LFREE;
+    unsigned long avail, size;
 
-    if (!editable(d))
+    if (!editable(r->d))
         return;
-    sel(d);
-    for (slot = 0; slot < 4 && pt[slot].type; slot++)
-        ;
-    if (!log && slot == 4) {
+    k = plan_can_new(r);
+    if (k == PN_FULL) {
         msg("Alle vier Pl\x84tze der Partitionstabelle sind belegt.",
             "Weitere Laufwerke gehen nur in einer erweiterten Partition.", 0);
         return;
     }
-    if (log && nlg == MAXLOG) {
+    if (k == PN_LFULL) {
         msg("Mehr logische Laufwerke sind nicht m\x94glich.", 0, 0);
         return;
     }
-    if (!log && ext == 4 && room >= spt + cylsz) {
+    if (plan_can_log(r)) {
         k = choose(" Art der Partition ", pln, 2, 0);
         draw_all();
         if (k < 0)
             return;
-        log = mkext = (unsigned)k;
+        log = k;
     }
     fs = choose(" Dateisystem ", fsn, sizeof(fsn) / sizeof(fsn[0]),
 #ifdef CPU386
-                room >= 512UL * MB ? 1 : 0);
+                r->size >= 512UL * MB ? 1 : 0);
 #else
                 0);
 #endif
@@ -1007,9 +600,7 @@ static void cmd_new(void)
     if (fs)
         fs = FS_HPFS;
 #endif
-    avail = log ? room - spt : room;
-    if (fs == FS_FAT && avail > FAT_MAX)
-        avail = FAT_MAX;
+    avail = plan_room(r, log, fs);
     popup(" Gr\x94\xE1" "e ", 50, 4);
     pline(0, "MByte, GByte (z. B. 2G) oder Prozent (z. B. 50%)");
     for (;;) {
@@ -1018,100 +609,47 @@ static void cmd_new(void)
             draw_all();
             return;
         }
-        size = size_val(avail);
+        size = size_val(lb, avail);
         if (size > avail && size - avail < MB)
             size = avail;
         if (size && size <= avail)
             break;
         pline(3, "Diese Gr\x94\xE1" "e ist nicht m\x94glich.");
     }
-    if (mkext) {                        /* erweiterte ueber die Luecke  */
-        pt[slot].start = a;
-        pt[slot].size = room;
-        pt[slot].boot = 0;
-        pt[slot].type = ext_type(a + room);
-        ext = slot;
-        nlg = 0;
-    }
-    end = align_up((log ? a + spt : a) + size);     /* Zylinderende     */
-    if (end > a + room)
-        end = a + room;
-    t = fat_type(fs, end - a - (log ? spt : 0), end);
-    if (log) {
-        k = add_logical(a, end, t);
-        for (i = nlg - 1; i > (unsigned)k; i--)
-            cpy(&ds[d].li[i], &ds[d].li[i - 1], sizeof(struct pinfo));
-        clr_info(&ds[d].li[k]);
-        a += spt;
-    } else {
-        pt[slot].start = a;
-        pt[slot].size = end - a;
-        pt[slot].boot = 0;
-        pt[slot].type = t;
-        clr_info(&ds[d].pi[slot]);
-    }
-    touched(d, a);
+    plan_new(r, log, fs, size);
+    draw_all();
 }
 
 static void cmd_del(void)
 {
     struct row *r = &rw_[cur];
-    unsigned d = r->d, i, k = r->idx, kind = r->kind;
-    unsigned long a = r->start;
-
-    if (kind == R_EXT && ds[d].nlg &&
+    if (r->kind == R_EXT && ds[r->d].nlg &&
         !ask("Die erweiterte Partition mit allen logischen Laufwerken l\x94schen?", 0))
         return;
-    if (!editable(d))
+    if (!editable(r->d))
         return;
-    sel(d);
-    if (kind == R_LOG) {
-        if (lg[k].boot == 0x80 && pt[ext].boot == 0x80)
-            pt[ext].boot = 0;           /* das aktive ist weg           */
-        del_logical(k);
-        for (i = k; i < nlg; i++)
-            cpy(&ds[d].li[i], &ds[d].li[i + 1], sizeof(struct pinfo));
-    } else {
-        pt[k].type = pt[k].boot = 0;
-        if (kind == R_EXT) {
-            ext = 4;
-            nlg = 0;
-        }
-    }
-    touched(d, a);
+    plan_del(r);
+    draw_all();
 }
 
 static void cmd_active(void)
 {
     struct row *r = &rw_[cur];
-    unsigned d = r->d, k = r->idx, i, on = !is_active(r);
-    int own;
+    int on = !is_active(r);
 
     if (on && !is_fat(row_part(r)->type) && row_part(r)->type != 0x83 &&
         row_part(r)->type != 0x0A && r->kind == R_LOG) {
         msg("Von diesem Laufwerk kann AT-DOS nicht starten.", 0, 0);
         return;
     }
-    if (!editable(d))
+    if (!editable(r->d))
         return;
-    if (on && r->kind == R_LOG && d == 0 && !ds[d].code) {
-        cd = -1;                        /* der Startcode muss der Kette */
-        own = open_disk(d, 0) == 0 && own_mbr();        /* folgen       */
-        close_disk();
-        if (!own && ask("Logische Laufwerke startet nur der Startcode von AT-DOS.",
-                        "Den Startcode der Festplatte beim Schreiben ersetzen?"))
-            ds[d].code = 1;
-    }
-    sel(d);
-    for (i = 0; i < 4; i++)
-        pt[i].boot = 0;
-    for (i = 0; i < nlg; i++)
-        lg[i].boot = 0;
-    if (on && r->kind == R_LOG)
-        lg[k].boot = pt[ext].boot = 0x80;
-    else if (on)
-        pt[k].boot = 0x80;
-    touched(d, r->start);
+    if (on && !plan_own_code(r) &&
+        ask("Logische Laufwerke startet nur der Startcode von AT-DOS.",
+            "Den Startcode der Festplatte beim Schreiben ersetzen?"))
+        ds[0].code = 1;
+    plan_active(r, on);
+    draw_all();
 }
 
 static void cmd_type(void)
@@ -1119,7 +657,6 @@ static void cmd_type(void)
     struct row *r = &rw_[cur];
     unsigned d = r->d, i, v, def = 0;
     static const char *t[NPICK + 1];
-    struct part *p;
     int k;
 
     if (!editable(d))
@@ -1156,47 +693,21 @@ static void cmd_type(void)
             pline(2, "Diese Nummer ist nicht m\x94glich.");
         }
     }
-    sel(d);
-    p = r->kind == R_LOG ? &lg[r->idx] : &pt[r->idx];
-    if (p->type == v) {
-        draw_all();
-        return;
-    }
-    p->type = (unsigned char)v;
-    touched(d, r->start);
+    plan_type(r, (unsigned char)v);
+    draw_all();
 }
 
-/* Platte d schreiben -> 0; sonst Text der Ursache. "Neu einlesen" meldet
-   reboot, wenn der Kernel dafuer einen Neustart braucht */
+/* Platte d schreiben -> 0; sonst Text der Ursache */
 static const char *write_disk(unsigned d)
 {
-    unsigned i;
-    int bad;
-    cd = -1;
-    i = (unsigned)open_disk(d, 1);
-    if (i) {
-        close_disk();
-        return i == (unsigned)-2 ? "Darauf sind inzwischen Dateien offen."
-                                 : "Die Festplatte ist nicht lesbar.";
+    switch (plan_write(d, &reboot)) {
+    case PW_BUSY:    return "Darauf sind inzwischen Dateien offen.";
+    case PW_READ:    return "Die Festplatte ist nicht lesbar.";
+    case PW_FOREIGN: return "Ein anderes Programm hat die Tabelle ge\x84ndert.";
+    case PW_INUSE:   return "Ein gel\x94schtes oder ge\x84ndertes Laufwerk wird benutzt.";
+    case PW_WRITE:   return "Fehler beim Schreiben.";
     }
-    if (tab_sum() != ds[d].sum) {
-        close_disk();
-        return "Ein anderes Programm hat die Tabelle ge\x84ndert.";
-    }
-    sel(d);
-    bad = ds[d].code && put_code();
-    if (!bad)
-        bad = write_ebrs() || write_mbr();
-    for (i = 0; !bad && i < 4; i++)
-        if (pt[i].type && ds[d].pi[i].isnew)
-            wipe83(pt[i].start, pt[i].type);
-    for (i = 0; !bad && i < nlg; i++)
-        if (ds[d].li[i].isnew)
-            wipe83(lg[i].start, lg[i].type);
-    close_disk();
-    if (DosRescanDisk(d) != 0)
-        reboot = 1;
-    return bad ? "Fehler beim Schreiben." : 0;
+    return 0;
 }
 
 static const char *const ja = "JA\0";

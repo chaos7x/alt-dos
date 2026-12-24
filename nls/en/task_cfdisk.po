@@ -46,66 +46,6 @@ msgstr "Show help"
 msgid "Programm beenden, ohne zu schreiben"
 msgstr "Quit the program without writing"
 
-msgid "FAT16 bis 32 MB"
-msgstr "FAT16 to 32 MB"
-
-msgid "FAT16 (LBA)"
-msgstr "FAT16 (LBA)"
-
-msgid "FAT32 (LBA)"
-msgstr "FAT32 (LBA)"
-
-msgid "Linux"
-msgstr "Linux"
-
-msgid "Linux Swap"
-msgstr "Linux Swap"
-
-msgid "Erweitert"
-msgstr "Extended"
-
-msgid "Erweitert (LBA)"
-msgstr "Extended (LBA)"
-
-msgid "Linux erweitert"
-msgstr "Linux extended"
-
-msgid "OS/2 Bootmanager"
-msgstr "OS/2 Boot Mgr"
-
-msgid "Diagnose"
-msgstr "Diagnose"
-
-msgid "Unix"
-msgstr "Unix"
-
-msgid "NetWare"
-msgstr "NetWare"
-
-msgid "OpenBSD"
-msgstr "OpenBSD"
-
-msgid "Solaris Start"
-msgstr "Solaris boot"
-
-msgid "Solaris"
-msgstr "Solaris"
-
-msgid "GPT-Schutz"
-msgstr "GPT guard"
-
-msgid "Unbekannt"
-msgstr "Unknown"
-
-msgid "ext4"
-msgstr "ext4"
-
-msgid "ext3"
-msgstr "ext3"
-
-msgid "ext2"
-msgstr "ext2"
-
 msgid ","
 msgstr "."
 
@@ -433,3 +373,6 @@ msgstr ""
 "CFDISK\r\n"
 "\r\n"
 "Nothing is written until you confirm \"Write\".\r\n"
+
+msgid "Ein gelöschtes oder geändertes Laufwerk wird benutzt."
+msgstr "A deleted or changed drive is in use."

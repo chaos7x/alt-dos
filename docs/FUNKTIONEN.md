@@ -1564,9 +1564,18 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Zeilen. Geschrieben wird erst nach „Schreiben“ und Eintippen von `JA`,
   danach gilt die Aufteilung **ohne Neustart** (`DRVL_RESCAN`); nur wenn
   ein geändertes Laufwerk benutzt wird, startet CFDISK beim Beenden neu.
-  Platten mit offenen Dateien (Auslagerungsdatei), GPT oder mehr als 24
-  logischen Laufwerken nur zum Ansehen. FDISK bleibt daneben; beide
-  nutzen `apps/partlib.c` (`docs/WERKZEUGE.md` „CFDISK“).
+  Seit 24.12.2026 geht das auch auf der Platte, von der AT-DOS läuft:
+  gesperrt werden nur Laufwerke, die wegfallen (`DRV_OPEN_TABLE`). GPT
+  oder mehr als 24 logische Laufwerke nur zum Ansehen. FDISK bleibt
+  daneben; beide nutzen `apps/partlib.c` (`docs/WERKZEUGE.md` „CFDISK“).
+- `DISKMAN` (6.7, 24.12.2026), der Festplatten-Manager der Oberfläche: ein
+  Balken je Festplatte, darunter ihre Partitionen; anlegen, löschen,
+  aktiv setzen, Typ ändern, formatieren (FAT, FAT32, HPFS, ext2, ext3)
+  und einhängen – fester Buchstabe, Ordner oder keiner, sofort und
+  dauerhaft (`MOUNT=`). Alles wird erst vorgemerkt, lässt sich
+  zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
+  Hauptgruppe (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
+  „DISKMAN“).
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor. `ATDOS.SYS` schreibt SYS auf Platten am

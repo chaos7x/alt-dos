@@ -71,6 +71,10 @@ Darüber hinaus:
   Packprogramme (ZIP, 7z, ARJ, LHA …) bis zu Linux-artigen Helfern
   (`GREP`, `LESS`, `TOP` …). Ab 6.7 teilt `CFDISK` Festplatten übersichtlich
   auf einer Seite auf, meist ohne Neustart.
+- **Festplatten-Manager** (ab 6.7): Partitionen anlegen, formatieren und
+  einhängen, alles im Fenster. Jede Festplatte ist ein Balken, und was man
+  ändert, wird erst nach „Anwenden“ geschrieben. Ein Laufwerk kann einen
+  festen Buchstaben bekommen oder als Ordner erscheinen.
 
 Die vollständige, technische Liste steht in
 [docs/FUNKTIONEN.md](docs/FUNKTIONEN.md).

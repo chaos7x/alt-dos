@@ -377,6 +377,25 @@ def i_cpdruck():
     return p
 
 
+def i_diskman():
+    """Festplatten-Manager: Laufwerk, davor der Balken mit Partitionen"""
+    p = Pic()
+    p.rect(3, 4, 28, 17, LGRY, BLK)             # Laufwerk
+    p.hline(4, 27, 5, WHT)
+    p.circle(12, 11, 4, WHT, DGRY)              # Platte
+    p.circle(12, 11, 1, DGRY, DGRY)
+    p.line(17, 8, 22, 13, BLK)                  # Arm
+    p.rect(24, 13, 25, 14, GRN)                 # Lampe
+    p.rect(1, 20, 30, 28, WHT, BLK)             # Balken
+    p.rect(2, 21, 11, 27, BLU)
+    p.vline(12, 20, 28, BLK)
+    p.rect(13, 21, 20, 27, GRN)
+    p.vline(21, 20, 28, BLK)
+    p.rect(22, 21, 25, 27, MAG)
+    p.vline(26, 20, 28, BLK)
+    return p
+
+
 def i_klangrec():
     """Klangrecorder: Mikrofon vor einer Welle"""
     p = Pic()
@@ -430,6 +449,7 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
     'CDSPIEL': i_cdspiel, 'MEDIA': i_media,
+    'DISKMAN': i_diskman,
 }
 
 

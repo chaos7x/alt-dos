@@ -380,3 +380,6 @@ msgstr "&Window"
 
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "Festplatten-Manager"
+msgstr "Disk Manager"

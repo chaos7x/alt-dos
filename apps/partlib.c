@@ -508,7 +508,8 @@ int open_disk(unsigned n, int lock)
     close_disk();
     if (DosDiskInfo(n, &di) != 0)
         return -1;
-    hd = DosOpenDisk(n, (lock ? DRV_OPEN_LOCK : DRV_OPEN_READ) | DRV_OPEN_LBA);
+    hd = DosOpenDisk(n, (lock == 2 ? DRV_OPEN_TABLE : lock ? DRV_OPEN_LOCK :
+                         DRV_OPEN_READ) | DRV_OPEN_LBA);
     if (FAPI_FAILED(hd)) {
         hd = 0;
         return -2;

@@ -1,0 +1,395 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_diskman.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Festplatten-Manager"
+msgstr "Disk Manager"
+
+msgid "ext2"
+msgstr "ext2"
+
+msgid "ext3"
+msgstr "ext3"
+
+msgid "leer"
+msgstr "none"
+
+msgid "keins"
+msgstr "none"
+
+msgid "autom."
+msgstr "auto"
+
+msgid "PrimΣr \000"
+msgstr "Primary "
+
+msgid "Logisch "
+msgstr "Logical "
+
+msgid "Erweitert "
+msgstr "Extended "
+
+msgid "Frei (log.)"
+msgstr "Free (log.)"
+
+msgid "Freier Platz"
+msgstr "Free space"
+
+msgid "Festplatte "
+msgstr "Disk "
+
+msgid "Es sind schon 40 Schritte vorgemerkt. Bitte erst anwenden."
+msgstr "There are already 40 pending steps. Please apply first."
+
+msgid "Frei"
+msgstr "Free"
+
+msgid "geΣndert"
+msgstr "changed"
+
+msgid "nicht lesbar"
+msgstr "unreadable"
+
+msgid "voll belegt"
+msgstr "full"
+
+msgid "Keine Festplatte gefunden."
+msgstr "No hard disk found."
+
+msgid "Partition"
+msgstr "Partition"
+
+msgid "Dateisystem"
+msgstr "File system"
+
+msgid "Bezeichnung"
+msgstr "Label"
+
+msgid "Laufwerk"
+msgstr "Drive"
+
+msgid "Zustand"
+msgstr "Status"
+
+msgid "neu, formatieren"
+msgstr "new, format"
+
+msgid "neu"
+msgstr "new"
+
+msgid "formatieren"
+msgstr "format"
+
+msgid "umhΣngen"
+msgstr "remount"
+
+msgid "System"
+msgstr "System"
+
+msgid ", aktiv"
+msgstr ", boot"
+
+msgid "aktiv"
+msgstr "boot"
+
+msgid "Automatisch"
+msgstr "Automatic"
+
+msgid "Kein Laufwerk"
+msgstr "No drive"
+
+msgid "Als Ordner:"
+msgstr "As folder:"
+
+msgid "MB, h÷chstens "
+msgstr "MB, at most "
+
+msgid "Die Bezeichnung enthΣlt ein ungⁿltiges Zeichen."
+msgstr "The label contains an invalid character."
+
+msgid "Die Gr÷▀e passt nicht. Erlaubt sind MB (500), GB (2G) oder ein Anteil (50%)."
+msgstr "The size is not valid. Use MB (500), GB (2G) or a share (50%)."
+
+msgid "FAT32 braucht mindestens 33 MB. Fⁿr kleinere Partitionen bitte FAT nehmen."
+msgstr "FAT32 needs at least 33 MB. Please use FAT for smaller partitions."
+
+msgid "Bitte einen Ordner mit Laufwerk angeben, zum Beispiel C:\\DATEN. Leerzeichen und Kommas gehen nicht."
+msgstr "Please enter a folder with drive, for example C:\\DATA. Spaces and commas are not allowed."
+
+msgid "Das Laufwerk fⁿr den Ordner gibt es nicht."
+msgstr "The drive for the folder does not exist."
+
+msgid "&PrimΣr\000"
+msgstr "&Primary"
+
+msgid "&Logisch"
+msgstr "&Logical"
+
+msgid "&Formatieren"
+msgstr "&Format"
+
+msgid "&Dateisystem:"
+msgstr "File &system:"
+
+msgid "&Bezeichnung:"
+msgstr "La&bel:"
+
+msgid "&Schnellformatierung"
+msgstr "&Quick format"
+
+msgid "Lauf&werk:"
+msgstr "&Drive:"
+
+msgid "&Ordner:"
+msgstr "F&older:"
+
+msgid "Die Festplatte ist von einem anderen Programm gesperrt."
+msgstr "The disk is locked by another program."
+
+msgid "Die Festplatte ist nicht lesbar."
+msgstr "The disk is not readable."
+
+msgid " auf "
+msgstr " on "
+
+msgid "Es sind schon zu viele Ordner vorgemerkt. Bitte erst anwenden."
+msgstr "There are too many pending folders. Please apply first."
+
+msgid "Die Platte hat schon vier primΣre Partitionen. Eine erweiterte Partition nimmt weitere logische Laufwerke auf."
+msgstr "The disk already has four primary partitions. An extended partition can hold more logical drives."
+
+msgid "Mehr als 24 logische Laufwerke kennt AT-DOS nicht."
+msgstr "AT-DOS supports up to 24 logical drives."
+
+msgid "Neue Partition"
+msgstr "New Partition"
+
+msgid "Anlegen: "
+msgstr "Create: "
+
+msgid ", als Ordner "
+msgstr ", as folder "
+
+msgid ", Laufwerk "
+msgstr ", drive "
+
+msgid "L÷schen: "
+msgstr "Delete: "
+
+msgid " mit allen logischen Laufwerken"
+msgstr " with all logical drives"
+
+msgid "Von einem logischen Laufwerk startet der Rechner nur mit dem Startcode von AT-DOS. Soll er den vorhandenen Startcode (MBR) ersetzen?"
+msgstr "The computer starts from a logical drive only with the AT-DOS boot code. Replace the existing boot code (MBR)?"
+
+msgid "Aktiv setzen: "
+msgstr "Set active: "
+
+msgid "Nicht mehr aktiv: "
+msgstr "Set inactive: "
+
+msgid "Partitionstyp"
+msgstr "Type"
+
+msgid "Der Typ sagt nur, was in der Partition"
+msgstr "The type only tells what the partition"
+
+msgid "liegt. Die Daten bleiben unverΣndert."
+msgstr "holds. The data stays unchanged."
+
+msgid "Typ Σndern: "
+msgstr "Set type: "
+
+msgid "Formatieren"
+msgstr "Format"
+
+msgid "FAT reicht nur bis 2 GB. Bitte FAT32, HPFS oder ext2/ext3 nehmen."
+msgstr "FAT is limited to 2 GB. Please use FAT32, HPFS or ext2/ext3."
+
+msgid "FAT32 braucht mindestens 33 MB."
+msgstr "FAT32 needs at least 33 MB."
+
+msgid "Die Tabelle dieser Festplatte lΣ▀t sich nicht Σndern, deshalb geht nur das bisherige Dateisystem."
+msgstr "The table of this disk cannot be changed, so only the present file system is possible."
+
+msgid "Formatieren: "
+msgstr "Format: "
+
+msgid "EinhΣngen"
+msgstr "Mount"
+
+msgid "EinhΣngen: "
+msgstr "Mount: "
+
+msgid " (in Benutzung)"
+msgstr " (in use)"
+
+msgid "Fertig, aber nicht alles hat geklappt."
+msgstr "Done, but not everything worked."
+
+msgid "Die neue Aufteilung gilt erst nach einem Neustart."
+msgstr "The new layout takes effect after a restart."
+
+msgid "Fertig."
+msgstr "Done."
+
+msgid ": gesperrt, nicht geschrieben"
+msgstr ": locked, not written"
+
+msgid ": nicht lesbar, nicht geschrieben"
+msgstr ": unreadable, not written"
+
+msgid ": inzwischen von einem anderen Programm geΣndert"
+msgstr ": changed by another program meanwhile"
+
+msgid ": Schreibfehler"
+msgstr ": write error"
+
+msgid ": ein wegfallendes Laufwerk ist in Benutzung, nicht geschrieben"
+msgstr ": a drive to be removed is in use, not written"
+
+msgid ": Partitionstabelle geschrieben"
+msgstr ": partition table written"
+
+msgid ": kein freier Laufwerksbuchstabe"
+msgstr ": no free drive letter"
+
+msgid ": kein Laufwerk"
+msgstr ": no drive"
+
+msgid ": FORMAT.EXE lΣ▀t sich nicht starten"
+msgstr ": FORMAT.EXE cannot be started"
+
+msgid "Fehler: "
+msgstr "Error: "
+
+msgid "Formatiert, aber nicht lesbar"
+msgstr "Formatted, but not readable"
+
+msgid ": IFS=HPFS.IFS fehlt in der CONFIG.SYS"
+msgstr ": IFS=HPFS.IFS missing in CONFIG.SYS"
+
+msgid ": IFS=EXT.IFS fehlt in der CONFIG.SYS"
+msgstr ": IFS=EXT.IFS missing in CONFIG.SYS"
+
+msgid ": Buchstabe belegt"
+msgstr ": letter in use"
+
+msgid ": geht nicht"
+msgstr ": failed"
+
+msgid "Es gilt ab dem nΣchsten Start."
+msgstr "Takes effect at next start."
+
+msgid "CONFIG.SYS: mehr als neun Zeilen MOUNT= gehen nicht"
+msgstr "CONFIG.SYS: no more than nine MOUNT= lines"
+
+msgid "EinhΣngen gilt nur bis zum Neustart: keine Bezeichnung oder Nummer"
+msgstr "Mount lasts until restart only: no label or serial number"
+
+msgid "CONFIG.SYS nicht geschrieben - EinhΣngen gilt nur bis zum Neustart"
+msgstr "CONFIG.SYS not written - mount lasts until restart only"
+
+msgid "Vorgemerkte Schritte jetzt ausfⁿhren: "
+msgstr "Run the pending steps now: "
+
+msgid "\n\nDaten in gel÷schten, geΣnderten und formatierten Partitionen gehen verloren."
+msgstr "\n\nData in deleted, changed and formatted partitions will be lost."
+
+msgid "Anwenden"
+msgstr "Apply"
+
+msgid "Bitte warten..."
+msgstr "Please wait..."
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "Die neue Aufteilung gilt erst nach einem Neustart. Formatieren und EinhΣngen geht danach.\n\nJetzt neu starten?"
+msgstr "The new layout takes effect after a restart. Format and mount after that.\n\nRestart now?"
+
+msgid "Die vorgemerkten Schritte verwerfen?"
+msgstr "Discard the pending steps?"
+
+msgid "Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wΣhlt aus, die rechte Taste zeigt, was damit geht.\n\n─nderungen werden unten nur vorgemerkt. Erst \"Anwenden\" schreibt sie auf die Festplatte, bis dahin lassen sie sich zurⁿcknehmen.\n\nTab: nΣchste Festplatte   Einfg: neu   Entf: l÷schen\nStrg+Z: zurⁿck   F5: neu einlesen"
+msgstr "Each disk is shown as a bar, with its partitions below. Click to select, right-click to see what can be done.\n\nChanges are only noted below. \"Apply\" writes them to the disk, until then you can undo them.\n\nTab: next disk   Ins: new   Del: delete\nCtrl+Z: undo   F5: reload"
+
+msgid "Vorgemerkte Schritte: "
+msgstr "Pending steps: "
+
+msgid "keine"
+msgstr "none"
+
+msgid "&Neu..."
+msgstr "&New..."
+
+msgid "&L÷schen"
+msgstr "&Delete"
+
+msgid "&Formatieren..."
+msgstr "&Format..."
+
+msgid "&EinhΣngen..."
+msgstr "&Mount..."
+
+msgid "&RⁿckgΣngig"
+msgstr "&Undo"
+
+msgid "&Anwenden..."
+msgstr "&Apply..."
+
+msgid "&Neu einlesen\tF5"
+msgstr "&Reload\tF5"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&DatentrΣger"
+msgstr "D&isk"
+
+msgid "&RⁿckgΣngig\tStrg+Z"
+msgstr "&Undo\tCtrl+Z"
+
+msgid "Alles &verwerfen"
+msgstr "&Discard all"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Neu...\tEinfg"
+msgstr "&New...\tIns"
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "&Aktiv (startet)"
+msgstr "&Active (boots)"
+
+msgid "&Typ Σndern..."
+msgstr "&Type..."
+
+msgid "&Partition"
+msgstr "&Partition"
+
+msgid "&Bedienung\tF1"
+msgstr "&Usage\tF1"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "Zu wenig Arbeitsspeicher."
+msgstr "Out of memory."
+
+msgid "DISKMAN läuft nur in der Oberfläche (GUI); in der Befehlszeile: CFDISK\r\n"
+msgstr "DISKMAN runs only in the desktop (GUI); on the command line: CFDISK\r\n"
+
+msgid ": mehr als drei ohne Laufwerk gehen nicht"
+msgstr ": no more than three without a drive"
+
+msgid "Art:"
+msgstr "Kind"
+
+msgid "&Gr÷▀e:"
+msgstr "&Size:"
+
+msgid "Gr÷▀e"
+msgstr "Size"

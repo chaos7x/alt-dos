@@ -372,6 +372,7 @@ static void defaults(void)
     add_item(0, "Systeminfo", "SYSINFO.EXE", "", 0);
     add_item(0, "Systemsteuerung", "CONTROL.EXE", "", 0);
     add_item(0, "Druck-Manager", "DRUCKMAN.EXE", "", 0);
+    add_item(0, "Festplatten-Manager", "DISKMAN.EXE", "", 0);
     scpy(g[1].name, "Zubeh\xF6r\0\0\0\0", sizeof(g[1].name));
     g[1].x = 60; g[1].y = 160; g[1].cx = 360; g[1].cy = 160;
     add_item(1, "Uhr\0\0", "CLOCK.EXE", "", 0);
