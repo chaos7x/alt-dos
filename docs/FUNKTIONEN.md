@@ -920,6 +920,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Hardware, in 256 Farben, High und True Color; die Karte arbeitet neben
   der CPU (`DDI_SYNC`) und zeichnet auch Text und Bitmaps. SETUP erkennt sie über die PCI-Kennung.
   Einzelheiten in `docs/TREIBER.md`
+- ATI Mach64 GX bis 3D Rage XL (6.7, PCI und AGP): `DEVICE=MACH64.SYS`
+  gibt der GUI die 2D-Einheit der Karte (Flächen, Kopieren, Text und
+  Bitmaps, neben der CPU) und den Mauszeiger in Hardware, in 256 Farben
+  und High Color (True Color bieten die BIOS dieser Karten nur mit 24 Bit
+  je Punkt an, das kennt die GUI nicht). SETUP erkennt sie über die
+  PCI-Kennung. Einzelheiten in `docs/TREIBER.md`
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
@@ -2710,7 +2716,7 @@ maßgeblich sind die Listen in build.sh):
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –

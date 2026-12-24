@@ -66,6 +66,8 @@ REM Tseng ET4000/W32(i/p): 2D engine and pointer of the GUI
 REM Cirrus GD5426-5480: 2D engine and pointer of the GUI
 @treiber S3VIRGE.SYS
 REM S3 Trio3D/2X and ViRGE: 2D engine and pointer of the GUI
+@treiber MACH64.SYS
+REM ATI Mach64 GX to Rage XL (PCI/AGP): 2D engine and pointer of the GUI
 @treiber EMU387.SYS
 REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)

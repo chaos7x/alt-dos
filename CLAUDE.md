@@ -842,7 +842,10 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   „S3“; Diskette 5), dazu Grafik-DDI 1.2 `DDI_SYNC`: die Karte arbeitet
   neben der CPU, `b8_bank` in gdi.c wartet vor jedem Zugriff auf den
   Bildspeicher (`docs/DDI.md`); MGA.SYS ebenso (23.12.2026);
-  mit `DDI_LIST` (1.3, 24.12.2026, alle vier Grafiktreiber) ist die Karte maßgeblich statt des Schattenbilds, wer in den
+  ATI `MACH64.SYS` (Mach64 GX bis Rage XL, PCI/AGP; nur 6.7) erledigt
+  (24.12.2026, 86Box P3B-F, `docs/TREIBER.md` „ATI“; kein True Color,
+  die BIOS melden nur 24 Bit je Punkt; Diskette 5);
+  mit `DDI_LIST` (1.3, 24.12.2026, alle Grafiktreiber) ist die Karte maßgeblich statt des Schattenbilds, wer in den
   Schatten zeichnet, ruft `cpu_on`/`cpu_off` (`docs/GUI-NATIV.md` „Die
   Karte zeichnet selbst“);
   W32/CIRRUS warten weiter je Auftrag (in 86Box nichts zu gewinnen).
@@ -851,7 +854,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   wofür es freie Vorlagen gibt – Grafik Stufe 1 Bankwechsel je Chip in
   `hwbank()` (Trident 8900, OAK, Paradise, Video7, ET3000, ältere
   S3/ATI; auf 5.x dann VESA nur zur Moduswahl), Stufe 2 eigene Treiber
-  mit 2D-Einheit/Zeiger (S3 801–Trio64 – andere Einheit als ViRGE –, ATI Mach32/64, Trident
+  mit 2D-Einheit/Zeiger (S3 801–Trio64 – andere Einheit als ViRGE –, ATI Mach32, Trident
   TGUI9440); ebenso die relevanten Plattencontroller, die noch fehlen.
   Vorlagen: X.Org (MIT, übernehmbar mit Vermerk), Linux (GPLv2-only),
   VGADOC/Datenblätter; 86Box nur lesen. Ohne echte Karte nur „geprüft

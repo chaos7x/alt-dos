@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/mach64.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  MACH64.SYS: keine ATI Mach64 oder Rage (PCI/AGP) gefunden\n"
+msgstr "  MACH64.SYS: no ATI Mach64 or Rage (PCI/AGP) found\n"
+
+msgid "  MACH64.SYS: Register nicht erreichbar (BAR)\n"
+msgstr "  MACH64.SYS: registers not reachable (BAR)\n"
+
+msgid "  MACH64.SYS: Register nicht gefunden\n"
+msgstr "  MACH64.SYS: registers not found\n"
+
+msgid "), 2D-Einheit fuer die Oberflaeche\n"
+msgstr "), 2D engine for the GUI\n"
+
+msgid "ATI Mach64, Rage"
+msgstr "ATI Mach64, Rage"

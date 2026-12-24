@@ -74,7 +74,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 |---|---|---|---|
 | Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
-| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026) | siehe unten |
+| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Maus | `DH_MOUREG`/`DH_MOUEVENT` | einheitlich (MOUSE.SYS: PS/2, seriell, Bus) | Maus-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
@@ -207,8 +207,8 @@ Treiber `drivers/gfxddi.h`.
   in der Reihenfolge. Jedes neue `DDI_SETUP` schaltet zurück auf
   Warten. Vor einem Sitzungswechsel (`DRV_GFX`), Schlaf und Entladen
   wartet der Treiber. Alte Treiber mit neuer GUI und umgekehrt: alles
-  wie bisher. `S3VIRGE.SYS` und
-  `MGA.SYS` können es; W32 und CIRRUS warten weiter je Auftrag: 86Box
+  wie bisher. `S3VIRGE.SYS`,
+  `MGA.SYS` und `MACH64.SYS` können es; W32 und CIRRUS warten weiter je Auftrag: 86Box
   rechnet deren Aufträge ohne Zeitbedarf schon beim Startbefehl
   (`vid_et4000w32.c`, `vid_cl54xx.c`), ein Gewinn ließe sich dort nicht
   messen. In der GUI genügt eine Stelle: `b8_bank` in `gui/gdi.c`
@@ -223,8 +223,8 @@ Treiber `drivers/gfxddi.h`.
   Meldet der Treiber `DDIC_SYNC` nicht, ist bei der Rückkehr alles
   gezeichnet. Ein Treiber mit `DDIC_LIST` bekommt in der GUI die Karte
   als maßgebliches Bild (`docs/GUI-NATIV.md` „Die Karte zeichnet
-  selbst“). Alle vier können es: `MGA.SYS`, `W32.SYS`, `S3VIRGE.SYS`,
-  `CIRRUS.SYS`.
+  selbst“). Alle können es: `MGA.SYS`, `W32.SYS`, `S3VIRGE.SYS`,
+  `CIRRUS.SYS`, `MACH64.SYS`.
 - **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich
   zeichnen?), `DRV_GFX` (Bild kommt/geht, Zeiger herstellen),
   `DH_GFXMODE` (eigene Modi). Lehnt der Treiber hinten ab

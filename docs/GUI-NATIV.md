@@ -1672,7 +1672,8 @@ dem Schatten.
 ### Die Karte zeichnet selbst (6.7, 24.12.2026)
 
 Entscheidung des Nutzers: Ist ein Kartentreiber da, der es kann
-(`DDIC_LIST`: `MGA.SYS`, `W32.SYS`, `S3VIRGE.SYS`, `CIRRUS.SYS`), ist
+(`DDIC_LIST`: `MGA.SYS`, `W32.SYS`, `S3VIRGE.SYS`, `CIRRUS.SYS`,
+`MACH64.SYS`), ist
 in allen Farbtiefen das Bild auf der Karte maßgeblich, nicht mehr das
 Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 `SET GUIKARTE=0` vor dem Start der GUI schaltet auf den alten Weg.
@@ -1730,6 +1731,10 @@ Die übrigen Karten, 640×480 in High Color, Median in ms, vorher / jetzt
 | Excel Pfeiltaste | 6,1 / 2,4 | 6,9 / 2,9 | – |
 | Excel neu zeichnen | 26,9 / 16,5 | 31,8 / 18,3 | – |
 | Access neu zeichnen | 38,3 / 22,8 | 46,2 / 24,9 | – |
+
+ATI Rage Pro (`MACH64.SYS`), 640×480 in High Color, Median in ms,
+`GUIKARTE=0` / jetzt: Word Bild ab 17,6 / 14,8, neu zeichnen 21,5 / 19,8;
+Excel Bild ab 5,6 / 2,2, Pfeiltaste 5,6 / 2,4, neu zeichnen 22,2 / 16,5.
 
 Geprüft in 86Box: Schlussbilder von Word, Excel, Access und PowerPoint
 gleich wie vorher; Zufallsszenen aus elf Zeichenarten in 8, 16 und 32 Bit

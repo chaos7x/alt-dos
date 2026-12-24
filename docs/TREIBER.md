@@ -1538,6 +1538,39 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     und nimmt den größeren von diesem und dem gemeldeten Wert – auf 5.x
     meldet die Oberfläche im Chipweg nur 512 KB. 86Box asus386 GD5434
     (4 MB, VESA 640×480×256): Zeiger und Muster richtig wie vorher.
+- ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
+  `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
+  GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage
+  Pro, Rage XL/XC, Rage Mobility. Nicht: ISA- und VLB-Karten des GX (kein
+  PCI-Fenster für die Register), Mach8 und Mach32 (andere Einheit).
+  Register nach dem X.Org-Treiber xf86-video-mach64 (MIT) und der
+  Nachbildung in 86Box (`vid_ati_mach64*.c`, nur gelesen), eigene
+  Umsetzung:
+  - Den Modus stellt das VESA-BIOS ein. Die Register liegen im letzten KB
+    der ersten 8 MB des Bildfensters (GX auch der ersten 4 MB); der
+    Treiber nimmt sie nur an, wenn dort die Kennung des Chips steht.
+  - Fähigkeiten 0707h: `DDI_FILL`, `DDI_COPY`, `DDI_ROWS`, `DDI_CURSOR`/
+    `DDI_CURPOS`, `DDI_SYNC`, `DDI_LIST`. Die Einheit kennt 8, 15, 16 und
+    32 Bit direkt, beschneidet selbst und nimmt die Bilddaten über
+    dieselbe Warteschlange (16 Plätze) wie die Register.
+  - Ab VT-B wartet der Treiber nach jeder Kopie (die Einheit beginnt die
+    nächste sonst manchmal zu früh, X.Org) und leert vor dem Lesen durch
+    die CPU den Lesepuffer.
+  - Zeiger 64×64 mit 2 Bit je Punkt, Bild 8 KB vor dem Ende des
+    Bildspeichers.
+  - **Kein True Color**: die BIOS melden dafür nur Modi mit 24 Bit je
+    Punkt (neun Karten in 86Box nachgesehen), die GUI braucht 32 und
+    nimmt dann High Color. Der Weg mit 32 Bit im Treiber ist deshalb
+    ungeprüft.
+  - Auf Diskette 5 (`HDSYS5`), SETUP trägt sie bei erkannter Karte ein;
+    von Hand `DEVICE=MACH64.SYS`.
+  - Geprüft in 86Box (P3B-F, 640×480): Zufallsszenen ohne einen
+    abweichenden Punkt mit GX, Rage Pro (8 und 16 Bit, dazu
+    1024×768×16), CT, VT2, Rage IIC und Rage XL (16 Bit), VT und Rage II
+    (8 Bit); GX, VT, Rage II und XL mit dauernd bewegtem Mauszeiger.
+    Prüfbau mit umgekehrter Füllfarbe (`-DM64_TEST`) zeigt, dass die Karte
+    zeichnet. Rage Pro: Win16-Testreihe (256 Farben) bytegleich, Word und
+    Excel, Wechsel zu einer DOS-Box mit Grafik und zurück.
 - S3 `S3VIRGE.SYS` (6.7, 23.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Trio3D/2X (5333:8A13) sowie der
   ViRGE (5631), ViRGE/VX (883D), DX (8A01) und GX2 (8A10), die dieselbe
