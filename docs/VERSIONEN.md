@@ -4,17 +4,16 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
-AT-DOS 5.6.1 zur Prüfung (Entscheidung des Nutzers, 23.12.2026: „5.6.1
-vorbereiten“): Zweig `5.6` = 5.6 plus Korrekturen von `5.x` (24d8e9e3
+AT-DOS 5.6.1 freigegeben (Entscheidung des Nutzers, 24.12.2026: „dann hauen
+wir die 5.6.1 und 6.6.1 raus“; vorbereitet seit 23.12.2026): Zweig `5.6` = 5.6 plus Korrekturen von `5.x` (24d8e9e3
 SEG_REALLOC auf 64 KB und Code nie gelaufener Programme, 581928e2
 Programme bei vollem Speicher, 30cc66b6 „Anzeige“ löschte den Bildschirm,
 a424c7ea Programm-Manager verschwand still) und von `main` (3407eacf
 leere Hilfe im Office-Ratgeber, a476f1d5 Mauszeiger als CURSORICONINFO,
 bb7e7e4b SetWindowPos versteckt ohne zu deaktivieren), dazu Platz für
-„5.6.1“ in Bootsektor und Titelzeile. Ein Push dorthin baut per CI nur
-noch die Testfassung `test-5.6.1` (Vorabversion); das Release `v5.6`
-bleibt stehen. Nach der Freigabe durch den Nutzer wird aus dem Schritt
-`v5.6.1`. Text: `docs/releases/5.6.1.md`. Jeder Fehler mit v5.6 in QEMU
+„5.6.1“ in Bootsektor und Titelzeile. Ein Push dorthin baut per CI das
+Release `v5.6.1` (`--latest=false`, löscht `test-5.6.1`); das Release
+`v5.6` bleibt unverändert stehen. Text: `docs/releases/5.6.1.md`. Jeder Fehler mit v5.6 in QEMU
 nachgestellt (4 MB: 8 KB fremder Speicher überschrieben, #TS-Panik beim
 Programmstart, NOTEPAD ohne Fenster, Programm-Manager weg nach Abfrage
 eines leeren Laufwerks, „Anzeige“ schwarz bei 16 Farben) und
@@ -1416,8 +1415,7 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 (`cherry-pick -x`), Neues zählt zur 5.7. `VERSION` steht auf 5.7
 (`FAPI_VERSION` 0546h). Die CI baut aus `5.x` weiter die Vorabversion
 `v5.x`, aus `5.6` seit der Freigabe
-(23.12.2026) das Release `v5.6`, seit der 5.6.1 zur Prüfung nur
-`test-5.6.1`.
+(23.12.2026) das Release `v5.6`, seit 24.12.2026 `v5.6.1`.
 
 Neu in 5.7:
 
