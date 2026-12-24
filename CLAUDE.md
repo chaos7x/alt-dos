@@ -1424,6 +1424,10 @@ Zweigen gleich, reiner 286-Code. Doku GUI-WIN16.md und GUI-REFERENZ.md.
 (190) erledigt 24.12.2026 (main f2067eb, 5.7, nicht 5.6): ExcludeClipRect
 fasst Reste mit `rnorm` zusammen (Treppe im Startbild des Multimedia
 Viewers von Office 4.3c), Messfall `GDI.Rgn.Winkel.*` in R_GDI.
+(191) erledigt 24.12.2026 (main 3b2ab0ea, 5.7, nicht 5.6): Auswahllisten der
+Excel-Symbolleiste und Klappmenüs schließen per Mausklick (`activate`,
+`mouse_event`, `SetActiveWindow` in gui/user.c, `menu_track` in
+gui/menu.c), Messfall `USER.Seq.Oben.*` in R_MSG.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
