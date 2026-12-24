@@ -813,6 +813,7 @@ static void np_free(void)
    wartete np_load auf np_busy, also auf sich selbst), und vor dem
    ersten mit Win16-Hilfen aus GXFLAGS (-zc: Texte im Code, die der Kernel
    per Zeiger lesen koennte). GUI.EXE hat nur interne Relokationen. */
+#ifdef CPU386
 static WORD gx_lo, gx_hi;               /* LDT-Indizes [gx_lo, gx_hi)    */
 static int gx_reload(WORD sel);
 #define GX_SEGTAB(s) (W(nh + 0x22) + ((s) - 1) * 8)     /* in tsel       */
@@ -847,16 +848,11 @@ void gx_discard(void)
 {
     WORD i, lo = (SELOF((void FAR *)np_load) >> 3) + 1;
     WORD hi = SELOF((void FAR *)win_flags) >> 3;
-#ifndef CPU386
-    np_hold();
-#endif
     if (!w16_lazy || hi <= lo || gx_open() || !(gx_buf = seg_new(8 * 32))) {
         gx_close();
         return;
     }
-#ifdef CPU386
     np_res = seg_new(NP_RES);
-#endif
     gx_tab = W(nh + 0x22);
     gx_sh = W(nh + 0x32) ? W(nh + 0x32) : 9;
     for (i = lo; i < hi && i - 1 <= W(nh + 0x1C); i++)
@@ -957,6 +953,12 @@ out:
     fapi_call(FAPI_SEGCTL, SEG_DISCARD, sel, 0);
     return rc;
 }
+#else
+void gx_discard(void)                   /* 5.x: GUI.EXE selbst bleibt da */
+{
+    np_hold();
+}
+#endif
 static int np_read(struct w16mod FAR *w, int s);
 static int sl_np(struct w16mod FAR *w, int s);
 int np_load(WORD sel)
@@ -966,6 +968,7 @@ int np_load(WORD sel)
     while (np_busy)
         DosSleep(1);
     np_busy = 1;
+#ifdef CPU386
     if ((sel >> 3) >= gx_lo && (sel >> 3) < gx_hi) {   /* GUI.EXE selbst */
         WORD olh = lh;
         unsigned long olpos = lpos;
@@ -979,6 +982,7 @@ int np_load(WORD sel)
         }
         return rc;
     }
+#endif
     for (m = 0; m < NMOD; m++) {
         w = &wm[m];
         if (!w->used || !w->seg_sel)
@@ -1026,10 +1030,22 @@ found:
         if (rc)
             goto bad;
     }
+#ifndef CPU386
+    fapi_call(FAPI_SEGCTL, SEG_DISCARD, 0, 0);  /* Reserve wieder zu     */
+#endif
     np_busy = 0;
     return 0;
 bad:
     glogs("Laden abgebrochen: ", w->path);
+#ifndef CPU386
+    /* Kein Speicher (oder Lesefehler): nur das Programm beenden, dessen
+       Code fehlt, nicht die Oberflaeche mit allen offenen Dokumenten */
+    if (cur_task >= 0) {
+        fapi_call(FAPI_SEGCTL, SEG_DISCARD, 0, 0);
+        np_busy = 0;
+        xc_nomem(cur_task);
+    }
+#endif
     fapi_call(FAPI_EXIT, 255, 0, 0);
     return 1;
 }
@@ -1051,7 +1067,8 @@ static int np_read(struct w16mod FAR *w, int s)
     sh = W(nh + 0x32);
     if (!sh)
         sh = 9;
-    fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+    if (FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0)))
+        goto out;                               /* kein Speicher dafuer  */
     if (seg_read(w, s, w->seg[s].fpos, w->seg[s].flen, sh))
         goto out;
     fix_prologs(w, s);
@@ -1644,7 +1661,8 @@ void w16_free(int m)
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
             th_drop_sel(w->seg[s].sel);
-            fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
+            if (lar_p(w->seg[s].sel) & 0x8000u)     /* sonst schon frei  */
+                fapi_call(FAPI_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
             seg_del(w->seg[s].sel);
         }
     seg_del(w->seg_sel);

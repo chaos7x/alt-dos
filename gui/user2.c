@@ -400,14 +400,27 @@ BOOL API GrayString(HDC dc, HBRUSH br, void FAR *proc, LPCSTR s, short n,
 }
 
 /* ---- Haken: SetWindowsHook/UnhookWindowsHook in u16x.c ---------- */
+DWORD hook_next(short code, WORD wp, DWORD lp);         /* u16x.c */
 DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
 {
-    (void)code; (void)wp; (void)lp; (void)next;
-    return 0;
+    (void)next;
+    return hook_next(code, wp, lp);
 }
 /* SetWindowsHookEx, UnhookWindowsHookEx, CallNextHookEx, CallMsgFilter: u16x.c */
-/* SendMessage wartet hier ohnehin auf die Antwort der Prozedur */
-void API ReplyMessage(DWORD r) { (void)r; }
+/* laeuft die Task gerade in einer Nachricht, die ihr eine andere Task
+   gesendet hat (process_sent in user.c, sent 3)? */
+BOOL API InSendMessage(void) { return cur_task >= 0 && wt[cur_task].sent == 3; }
+/* dem Sender sofort antworten; die Prozedur laeuft danach weiter, ihr
+   Rueckgabewert zaehlt nicht mehr */
+void API ReplyMessage(DWORD r)
+{
+    struct wtask *k = &wt[cur_task];
+    if (cur_task < 0 || k->sent != 3)
+        return;
+    k->s_res = (long)r;
+    k->sent = 2;
+    k->s_rep++;
+}
 /* freie Systemressourcen (GDI/USER-Halden) in Prozent */
 WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
 DWORD API GetMessageExtraInfo(void) { return 0; }
