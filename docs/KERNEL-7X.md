@@ -63,7 +63,7 @@ eingesetzt werden. Vorschlag, beim Entwurf zu prüfen:
 |---|---|---|---|
 | **FS-Basis je Thread**, beim Threadwechsel und bei Signalen erhalten; DS/ES/SS ebenso | TEB von Win32 | fehlte: eigene Kernel-Erweiterung, die einen Befehl im laufenden Kernel umschreibt und je Kernelstand brechen kann | beim Wechsel ein GDT-Eintrag und die Segmentregister |
 | **LDT je Prozess** | WOW | fehlte ebenso, eine Haiku-Ableitung hat sie im Kernel nachgerüstet | Speicher erst, wenn ein Prozess sie benutzt |
-| **Fehlersignal mit vollem Registersatz**, Trapnummer, Fehlercode und Adresse; der Handler darf die Register ändern | SEH, Kopieren beim Schreiben | der Fehlercode fehlte: Lesen und Schreiben sind nicht zu unterscheiden, Wine muss raten | nur im Fehlerfall |
+| **Fehlersignal mit vollem Registersatz** samt FPU/SSE, Trapnummer, Fehlercode und Adresse; der Handler darf die Register ändern | SEH, Kopieren beim Schreiben | der Fehlercode fehlte: Lesen und Schreiben sind nicht zu unterscheiden, Wine muss raten | nur im Fehlerfall |
 | **`INT3` und Einzelschritt als Signal** an den Prozess selbst | `DebugBreak`, Sandbox der Browser | fehlte: zweite Kernel-Erweiterung | nur im Fehlerfall |
 | **Adressbereich reservieren** ohne Speicher zuzusagen, an fester Adresse, ohne Vorhandenes zu überschreiben; Rechte je Seite | `VirtualAlloc`, PE an der Vorgabeadresse | jede Zusage zählte sofort voll: „kein Speicher“ trotz viel freiem RAM | gezählt werden nur berührte Seiten |
 | **Gemeinsamer Speicher bleibt gemeinsam**, auch wenn seine Rechte geändert werden | Sections, Nur-Lese-Seite mit Uhrzeit | wurde nach Rechteänderung still zur privaten Kopie | keine |
@@ -90,11 +90,32 @@ System: 0,5 µs mit einem Thread, 26 µs bei zweien zugleich, ein
 32-Bit-Spiel lief mit 1–5 statt über 110 Bildern je Sekunde. Das
 bestätigt die Regel „wiedereintrittsfest von der ersten Zeile an“.
 
-**32-Bit-Kernel und Wine 11.** Der Verzicht auf reine
-32-Bit-Umgebungen (`WINEARCH=win32`) betrifft nur 64-Bit-Bauten; der
-Quelltext von 11.20 enthält den reinen 32-Bit-Weg weiterhin
-(`signal_i386.c`, Prüfung nur bei `is_win64`). Ob er sich in Zukunft
-hält, ist offen; ein Bau ist nicht versucht.
+**32-Bit-Kernel: auch Wine 12 geht noch.** Am 24.12.2026 in Wine
+12.0-rc3 (Vorabstand vom 18.12.2026) geprüft: Der reine 32-Bit-Weg ist
+im Quelltext und wird gepflegt (in 11.22 bekamen 32-Bit-Bauten eigene
+Änderungen); entfallen ist nur 32 Bit unter macOS. Ein Teilbau (Kern und
+rund 100 Module, ohne 64-Bit-Teile) läuft unter Linux: eine
+`win32`-Umgebung entsteht, ein Win32-Testprogramm (Thread, Ereignisse,
+Warten auf alle) arbeitet, `IsWow64Process` meldet nein. Die
+Ersteinrichtung blieb im Teilbau hängen, weil Module fehlten; ein
+vollständiger Bau ist nicht versucht. Der Verzicht auf `WINEARCH=win32`
+seit Wine 11 betrifft nur 64-Bit-Bauten.
+
+**Wine 12 gegen 11.20:** Die Anforderungen der Tabelle bleiben gleich
+(der Teil für Warten und Ereignisse im Server ist unverändert). Dazu
+kommt:
+
+- **SSE2 im Bau.** Wine übersetzt seine 32-Bit-DLLs mit `-msse2`, schon
+  in 11.20. Pentium II und III auf dem P3B-F haben kein SSE2; dort muss
+  man eigens ohne bauen. `kernelbase.dll` ließ sich so ganz ohne
+  SSE-Befehle bauen, in `ntdll.dll` blieben noch welche – vor dem
+  Einsatz zu klären.
+- **Zufällige Ladeadressen** (seit 11.22). Der Wine-Server vergibt die
+  Adresse je Datei, für alle Prozesse gleich, Code bleibt also teilbar.
+  Der Kernel braucht dafür eine Zufallsquelle.
+- **`INT 2Eh` freihalten.** Wine behandelt den alten NT-Aufrufweg jetzt
+  als Fehler, den es selbst auswertet. Die native API nimmt daher einen
+  anderen Vektor.
 
 ## RAM und Prozessorlast
 
