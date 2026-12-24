@@ -1453,6 +1453,11 @@ Kein Auftrag für 5.7, erst fragen.
 (DRUCKMAN -> PRINTMAN, KLANGREC -> SOUNDREC, CDSPIEL -> CDPLAYER, SCHONER ->
 ATSAVER, Klänge, Demos; auch die Quellen `apps/task_*.c`), `docs/VERSIONEN.md`.
 Ältere Einträge hier nennen noch die alten Namen.
+(197) Ellipse/RoundRect mit breitem Stift und runde Ecken punktgenau
+(main f1ca5f86, 24.12.2026): `shp_lr`, `shp_ring`, `rr_l` in
+gui/gdi.c (acq_TEXT, Tabellen fern, DGROUP unverändert; 286-Code), dazu
+R_ELL /Rm /Kmg und `GDI.Formen.*` mit Sollwerten, `docs/WIN16-TEST.md`
+„Ringe“. Für 5.7 (5.6 eingefroren).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
