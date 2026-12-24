@@ -38,13 +38,13 @@ freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
 CI das Release `v6.6` (neueste, löscht `test-6.6`); `v6.5.1` seitdem mit
 `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ gekennzeichnet.
 Release-Text (Änderungen gegenüber der Vorversion) in `docs/releases/`.
-**6.6.1 ist fertig** (Entscheidung des Nutzers, 24.12.2026), `v6.6` und
-`v6.6.1` (neueste) bleiben stehen. **6.6.2 in Prüfung** (24.12.2026): ein
-Push auf `6.6` baut seitdem nur `test-6.6.2` (Vorabversion); Freigabe als
-`v6.6.2` nur auf Wort des Nutzers (`docs/VERSIONEN.md`).
+**6.6.1 und 6.6.2 sind fertig** (Entscheidungen des Nutzers, 24.12.2026):
+ein Push auf `6.6` baut das Release `v6.6.2` (neueste) neu, `v6.6` und
+`v6.6.1` bleiben stehen; weitere Korrekturen daher erst sammeln, dann als
+6.6.3 mit Testfassung (`docs/VERSIONEN.md`).
 **`6.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
 dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
-6.6.2); alles Neue nur auf `main` für 6.7. Rückport nach 5.x weiter wie
+6.6.3); alles Neue nur auf `main` für 6.7. Rückport nach 5.x weiter wie
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`).
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
