@@ -237,10 +237,15 @@ static struct wnd FAR *top_of(struct wnd FAR *w)
 void clip_sub(struct clip FAR *c, const RECT FAR *s)
 {
     static struct clip __far o;         /* fern: spart Stapel (NCLIP 48) */
-    short i;
-    fmemcpy(&o, c, 2 + c->n * sizeof(RECT));
-    c->n = 0;
-    for (i = 0; i < o.n; i++) {
+    short i, n = c->n;
+    for (i = 0; i < n && !rover(&c->r[i], s); i++)
+        ;                               /* meist deckt s gar nichts ab   */
+    if (i == n)
+        return;
+    o.n = n;
+    fmemcpy(&o.r[i], &c->r[i], (n - i) * sizeof(RECT));
+    c->n = i;
+    for (; i < o.n; i++) {
         RECT r = o.r[i], p;
         if (!rover(&r, s)) {
             if (c->n < NCLIP) c->r[c->n++] = r;
@@ -270,6 +275,29 @@ void clip_sub(struct clip FAR *c, const RECT FAR *s)
 }
 
 void clip_and(struct clip FAR *c, const RECT FAR *r);
+
+/* Suchen in der Fenstertabelle (286: Schleife in C kostete je Platz das
+   Fuenffache): wkid = naechstes Kind von me ab Platz i, wup = naechstes
+   sichtbares Fenster mit Rang ueber z; ww_top, wenn keins mehr da ist.
+   Versatz von used 0, visible 1, parent 6, z 82, Groesse 116 fest im Code */
+#define OFS(m) ((WORD)&((struct wnd *)0)->m)
+typedef char wnd_ofs_ok[sizeof(struct wnd) == 116 && OFS(used) == 0 && OFS(visible) == 1 &&
+                        OFS(parent) == 6 && OFS(z) == 82 ? 1 : -1];
+WORD wscan_kid(struct wnd FAR *w, HWND me, WORD n);     /* -> uebrige Plaetze */
+#pragma aux wscan_kid = "jcxz e" \
+    "l: cmp es:[bx+6],ax" "jne x" "cmp byte ptr es:[bx],0" "jne e" \
+    "x: add bx,116" "loop l" "e:" \
+    parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
+WORD wscan_up(struct wnd FAR *w, WORD z, WORD n);
+#pragma aux wscan_up = "jcxz e" \
+    "l: cmp es:[bx+82],ax" "jbe x" "cmp byte ptr es:[bx],0" "je x" \
+    "cmp byte ptr es:[bx+1],0" "jne e" \
+    "x: add bx,116" "loop l" "e:" \
+    parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
+static short wkid(HWND me, short i)
+{
+    return ww_top - wscan_kid(&ww[i], me, ww_top - i);
+}
 
 void clip_window(HWND h, int client, struct clip FAR *c)
 {
@@ -310,9 +338,9 @@ void clip_window(HWND h, int client, struct clip FAR *c)
            ganz weggeschnitten) und Gruppenrahmen (BS_GROUPBOX): das
            Office-4.2c-Setup legt "Verzeichnis aendern..." vor den Rahmen
            "Verzeichnis:", der Knopf blieb unsichtbar */
-        for (i = 0; i < top; i++) {
+        for (i = 0; (i = wkid(pp, i)) < top; i++) {
             struct wnd FAR *o = &ww[i];
-            if (o->used && o->parent == pp && o->z > pz && o->visible &&
+            if (o->z > pz && o->visible &&
                 (o->style & WS_CHILD) && o != p && rover(&o->wr, &pr) &&
                 !(o->cls == 2 && (WORD)(o->style & 0x1F) >= 7 &&
                   (WORD)(o->style & 0x1F) <= 9) &&
@@ -332,9 +360,9 @@ void clip_window(HWND h, int client, struct clip FAR *c)
     t = top_of(w);
     {
     WORD tz = t->z;
-    for (i = 0; i < top; i++) {
+    for (i = 0; (i = top - wscan_up(&ww[i], tz, top - i)) < top; i++) {
         struct wnd FAR *o = &ww[i];
-        if (!o->used || o->z <= tz || !o->visible || (o->style & WS_CHILD) || o == t)
+        if ((o->style & WS_CHILD) || o == t)
             continue;
         clip_sub(c, &o->wr);
     }
@@ -348,14 +376,14 @@ void clip_window(HWND h, int client, struct clip FAR *c)
        (Access 2.0: Leistenhalter schnitt die Beschriftung weg, dort blieb
        die alte Statuszeile stehen; 86Box, 22.12.2026) */
     if ((w->style & WS_CLIPCHILDREN) && c->n && !(w->style & WS_MINIMIZE)) {
-        struct clip k;
+        static struct clip __far k;
         short j;
         HWND me = HW(w - ww);
-        k = *c;
-        for (i = 0; i < top; i++) {
+        fmemcpy(&k, c, 2 + c->n * sizeof(RECT));
+        for (i = 0; (i = wkid(me, i)) < top; i++) {
             struct wnd FAR *o = &ww[i];
             RECT q;
-            if (!o->used || o->parent != me || !o->visible || !(o->style & WS_CHILD))
+            if (!o->visible || !(o->style & WS_CHILD))
                 continue;
             /* ein Kind deckt nur, was im Arbeitsbereich liegt (wie
                Windows) - Access legt Leistenhalter und Leiste eine Zeile
@@ -374,7 +402,7 @@ void clip_window(HWND h, int client, struct clip FAR *c)
             if (k.n >= NCLIP)
                 return;
         }
-        *c = k;
+        fmemcpy(c, &k, 2 + k.n * sizeof(RECT));
     }
 }
 
@@ -883,10 +911,10 @@ static void inval_kids(struct wnd FAR *w, const RECT FAR *s)
     short i;
     HWND me = HW(w - ww);               /* einmal: w - ww ist eine Division */
     short top = ww_top;
-    for (i = 0; i < top; i++) {
+    for (i = 0; (i = wkid(me, i)) < top; i++) {
         struct wnd FAR *k = &ww[i];
         RECT r;
-        if (!k->used || k->parent != me || !k->visible || !(k->style & WS_CHILD) ||
+        if (!k->visible || !(k->style & WS_CHILD) ||
             !rover(&k->wr, s))
             continue;
         if (s->left < k->cr.left || s->top < k->cr.top ||
@@ -1150,6 +1178,7 @@ static void wnd_state(struct wnd FAR *w, int st)
         OffsetRect(&w->norm, -ox, -oy);
     }
     w->style &= ~(WS_MINIMIZE | WS_MAXIMIZE);
+    cw_gen++;
     if (st == 1) {
         short k, i, x = 4, y = ph - ICH - 4;
         for (k = 0; k < 40; k++) {              /* freien Platz suchen   */
@@ -1501,7 +1530,7 @@ void user_task_end(int t)
         if (ww[i].used && ww[i].task == t) {
             if (ww[i].visible)
                 expose(&ww[i].wr);
-            ww[i].used = 0;
+            ww[i].used = 0, cw_gen++;
         }
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
@@ -3653,7 +3682,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     if (!(style & WS_CHILD)) { cs->x = x; cs->y = y; }
     cs->name = title; cs->cls = cname; cs->exstyle = ex;
     if (hook_cbt_create(h, (void FAR *)cs)) {  /* WH_CBT: abgelehnt     */
-        w->used = 0;
+        w->used = 0, cw_gen++;
         return 0;
     }
     if ((w = wptr(h)) == 0)
@@ -3677,7 +3706,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)cs) == -1) {
         glogs("WM_CREATE meldet Fehler: ", w_text(w));
         glogs("  Klasse ", cl[w->cls - 1].name);
-        w->used = 0;
+        w->used = 0, cw_gen++;
         return 0;
     }
     /* wie Windows (Wine: WIN_NEED_SIZE): Kind- und Popup-Fenster bekommen
@@ -3928,7 +3957,7 @@ static void dw_free(HWND h)
     }                                   /* mit auf (je Kind war es ein    */
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
-    w->used = 0;
+    w->used = 0, cw_gen++;
     dc_own_drop(h);
     prop_drop(h);
     if (capture == h) capture = 0;
@@ -3974,7 +4003,7 @@ BOOL API DestroyWindow(HWND h)
             if ((w = wptr(h)) == 0)
                 return 1;
             w->style &= ~WS_VISIBLE;
-            w->visible = 0;
+            w->visible = 0, cw_gen++;
             mm_fake = 1;
             expose(&w->wr);
             wpos_msg(h, 0x0047, 0x1897);
@@ -5729,6 +5758,7 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
        setzen oft nur das hohe Wort (GWL_STYLE + 2) */
     if (w && (i == -16 || i == -14)) {
         o = i == -16 ? LOWORD(w->style) : HIWORD(w->style);
+        cw_gen++;
         w->style = i == -16 ? MAKELONG(v, HIWORD(w->style)) : MAKELONG(LOWORD(w->style), v);
         vis_sync(w);
         return o;
@@ -5773,7 +5803,7 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
     }
     if (!w) return 0;
     if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
-    if (i == -16) { o = w->style; w->style = v; vis_sync(w); return o; }
+    if (i == -16) { o = w->style; w->style = v; cw_gen++; vis_sync(w); return o; }
     if (i == -20) { o = w->exstyle; w->exstyle = v; return o; }
     if (i == 4) {                               /* DWL_DLGPROC          */
         DWORD q = (DWORD)v;

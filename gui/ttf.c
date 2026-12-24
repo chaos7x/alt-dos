@@ -329,6 +329,7 @@ static int add_ttf(LPCSTR path)
     face_name(f);
     if (!f->fam[0])
         return -1;
+    tm_gen++;
     return fc_n++;
 }
 
@@ -450,7 +451,7 @@ static void add_fon(LPCSTR path)
         f->raster = 1;
         f->pitch = (b[90] & 1) ? 0 : 1;
         f->sym = b[85] == 2;
-        fc_n++;
+        fc_n++, tm_gen++;
     }
     fon_close();
 }
@@ -528,6 +529,7 @@ static int add_t1(LPCSTR pfb, LPCSTR pfm)
     f->upem = fi->upem;
     f->ya = fi->bbox[3];
     f->yd = fi->bbox[1];
+    tm_gen++;
     return fc_n++;
 }
 static int is_t1(LPCSTR n, WORD l)
@@ -1016,6 +1018,7 @@ void tt_idle(void)
         fr_free();
     }
     if (chg) {
+        tm_gen++;
         for (i = 0; i < NTFC; i++)
             tfc[i].n = 0;
         if (fc_lst)
@@ -1057,6 +1060,7 @@ int tt_remres(LPCSTR f)
     WORD l, i;
     int r = -1;
     tt_scan();
+    tm_gen++;
     tt_full(f, p);
     l = fstrlen(p);
     if (l > 4 && !fstricmp(p + l - 4, ".FOT")) {
@@ -1494,9 +1498,30 @@ static int rf_load(struct rfont *r, int with_cmap)
 
 /* freier Platz fuer eine verwirklichte Schrift (der aelteste) */
 static int gl_keep(WORD i);
+/* Zuletzt gewaehlte Schriften je Font-Griff (gdi.c font_tt_): Word waehlt je
+   Textstueck dieselben wenigen, jedes Mal liefen Namenssuche und die Suche
+   nach der Groesse. Ungueltig (tm_gen), sobald ein Platz neu vergeben wird,
+   ein Font-Griff entsteht oder sich die Schriftliste aendert */
+#define NTMM 8
+WORD __far tm_gen;
+static struct { WORD f, gen; short r; } __far tmm[NTMM];
+int tt_memo(WORD f)
+{
+    WORD k = (f >> 2) & (NTMM - 1);
+    if (tmm[k].f != f || tmm[k].gen != tm_gen)
+        return -1;
+    rf[tmm[k].r].stamp = ++rf_clock;
+    return tmm[k].r;
+}
+void tt_memo_set(WORD f, int r)
+{
+    WORD k = (f >> 2) & (NTMM - 1);
+    tmm[k].f = f; tmm[k].gen = tm_gen; tmm[k].r = r;
+}
 static int rf_slot(void)
 {
     int i, old = -1;
+    tm_gen++;
     for (i = 0; i < NRF; i++) {
         if (!rf[i].used) {
             if (i < NRF_MIN || free_kb() >= NRF_KB(i))

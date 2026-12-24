@@ -1419,6 +1419,8 @@ in `task_ctlsys.c` steht unter `#ifdef CPU386`.
 nicht mehr `static`, `extern` in gui.h; gui/menu.c war vorher auf beiden
 Zweigen gleich, reiner 286-Code. Doku GUI-WIN16.md und GUI-REFERENZ.md.
 (189) Symbol von Access in der 16-Farben-Fassung statt weiß hinterlegt
+(main f33734a3, 24.12.2026): `grp_best` in gui/icon.c, unverändert
+übernehmbar (286-Code); 5.6 nur auf Wort des Nutzers.
 (190) erledigt 24.12.2026 (main f2067eb, 5.7, nicht 5.6): ExcludeClipRect
 fasst Reste mit `rnorm` zusammen (Treppe im Startbild des Multimedia
 Viewers von Office 4.3c), Messfall `GDI.Rgn.Winkel.*` in R_GDI.
@@ -1433,15 +1435,14 @@ Fund mit PowerPoint 4 neben vielen Einträgen im Programm-Manager):
 `gui/demo/r_user.rc`. Reiner 286-Code; dazu main c8e915e (grauer Pfeil
 gesperrter Kombinationsfelder). 5.6 nur auf Wort des Nutzers.
 (193) 24.12.2026 auf 5.x gebaut, nach `main` zu übernehmen: Office-Tempo
+(Suchcache in fat.c, `SEG_TICKS`, GLYPHS.DAT, INI, `np_give`,
+`kf_blk_copy`, mem.c, `fast8`, `blk_rows`, `clip_win`, `tt_memo`),
+`docs/VERSIONEN.md` „Office-Tempo auf dem 286“.
 (194) SCSI- und IDE-Treiber (main b98674de bis 5f504ef9, 24.12.2026):
 `AIC6360.SYS` (286-Code), `AM53C974.SYS`, `drivers/scsilib.h`, AIC-789x in
 AIC7XXX.SYS, `IDE.SYS` mit Kanaltabelle (3./4. Kanal ISA, PCI-Karten).
 Der größere Vorladebereich (`PRE_HI`) und die Speicherkarte (`mem_cap`)
 betreffen nur `main`. Kein Auftrag für 5.7, erst fragen.
-(main f33734a3, 24.12.2026): `grp_best` in gui/icon.c, unverändert
-übernehmbar (286-Code); 5.6 nur auf Wort des Nutzers.
-(Suchcache in fat.c, `SEG_TICKS`, GLYPHS.DAT, INI, `np_give`),
-`docs/VERSIONEN.md` „Office-Tempo auf dem 286“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

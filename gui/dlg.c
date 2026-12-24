@@ -1198,6 +1198,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case 0x0404:                                            /* BM_SETSTYLE   */
         w->style = (w->style & ~0x0FUL) | (wp & 0x0F);
+        cw_gen++;                       /* Gruppenrahmen verdecken nichts */
         InvalidateRect(h, 0, 0);
         return 0;
     case WM_SETTEXT:

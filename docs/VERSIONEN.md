@@ -39,9 +39,12 @@ fehlt erst danach Speicher (Menü), endet es weiter ohne Meldung.
 Office-Tempo auf dem 286 (Entscheidung des Nutzers, 24.12.2026: „Ja,
 alles“; nur 5.7, Übernahme nach 6.7 folgt). 86Box, 286/25 mit MR BIOS,
 16 MB, 640×480×256, FAT, Start von Word 6 auf frischer Platte bis zur
-letzten Bildausgabe: 35,7 s, mit GLYPHS.DAT vom vorigen Lauf 20,8 s
-(Windows 3.1: 14,0); bis zur Ruhe 38,9 -> 27,2 bzw. 25,4 s, Excel 5
-(Registry gesichert) 20,4 -> 17,3 s.
+letzten Bildausgabe 35,7 -> 19,6 s (Windows 3.1: 14,0), zweiter Start in
+derselben Sitzung Word 29,0 -> 15,0 s (12,4), Excel 5 15,2 -> 10,5 s (7,7).
+Bedienen, Mittel in ms (Windows / vorher / jetzt): Excel Bild ab
+234/311/205, Bild auf 224/299/198, Pfeil 166/224/154, rechts 189/248/172,
+Tippen 36/51/34, Neuzeichnen 747/1079/855; Word Bild ab 874/1163/912,
+Bild auf 560/788/612.
 - FAT: Suchen nach 8.3-Namen gemerkt (`dn_slot`, 64 Plätze in fat.c). Ein
   Treffer prüft sich am gemerkten Platz selbst, „gibt es nicht“ gilt bis
   zum nächsten Schreiben in ein Verzeichnis; auch das Fehlen von
@@ -63,6 +66,20 @@ letzten Bildausgabe: 35,7 s, mit GLYPHS.DAT vom vorigen Lauf 20,8 s
 - INI: Zeilensuche mit `REPNE SCASB`, letzter Abschnitt gemerkt; NE-Lader
   behält seine Reserve (`np_give`) statt sie je Segment neu zu holen;
   CD-Maske für INT 2Fh 15xxh 5 s gemerkt; MEMINFO zählt in ganzen Bytes.
+- Kernel: Lesen aus dem Platten-Cache geht direkt ins Programm
+  (`kf_blk_copy`, vorher über einen Zwischenpuffer); die Speichersuche
+  prüft große Bereiche wortweise (`word_lo`, `skip_usedw`) und merkt sich
+  den belegten Anfang (`hint_up`; gegen die alte Fassung mit 150 zufälligen
+  Folgen zu 6.000 Schritten verglichen).
+- Zeichnen mit 256 Farben: Kerne in Assembler (`mono8`, `nib8`, `map8`,
+  `rop_*`), Symbole als ganzes Rechteck statt je Zeile (`fast8`),
+  angeschnittene Buchstaben byteweise statt je Punkt, Schattenbild zur Karte
+  über `blk_rows` (gcrt.asm).
+- Fenster: sichtbarer Bereich je Fenster gemerkt (`clip_win`, gilt, bis
+  sich `win_gen` oder `cw_gen` ändert – wer Stil oder Ende eines Fensters
+  ändert, erhöht `cw_gen`), Suche in der Fenstertabelle in Assembler
+  (`wkid`, `wscan_up`, feste Versätze in `struct wnd`, beim Übersetzen
+  geprüft); Schrift je Font-Griff gemerkt (`tt_memo`, `tm_gen`).
 Geprüft: RUNALL (13 Protokolle) wie vorher, Dateioperationen auf FAT
 (Anlegen, Umbenennen, Löschen, Verschieben, lange Namen) wie vorher und
 `fsck.fat` sauber in QEMU, ebenso auf HPFS (`hpfsck.py`); 86Box MR BIOS und SCAT, Bild mit und ohne
