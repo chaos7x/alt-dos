@@ -2618,15 +2618,23 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                dann */
             WORD hi = ts_hinst > 32 ? ts_hinst : 33;
             struct wtask *k = &wt[cur_task];
-            if (cur_task >= 0 && k->sent == 1 && wt[k->s_from].s_bc) {
+            int n;
+            for (n = NWT - 1; n >= 0; n--)
+                if (wt[n].used && wt[n].hinst == ts_hinst)
+                    break;
+            /* laeuft der Rundruf noch, kann er erst bei einem anderen
+               Programm sein (Programm-Manager): dann liegt beim Aufrufer
+               noch nichts, er muss trotzdem warten */
+            if (cur_task >= 0 && n >= 0 && n != cur_task && wt[n].s_bc) {
                 do {                            /* samt allem, was der  */
                     if (k->sent == 1)           /* Absender danach noch */
                         user_sent(cur_task);    /* schickt              */
                     else
                         task_yield_to_main();
-                } while (k->sent == 1 || (k->sent == 2 &&
-                         wt[k->s_from].used &&
-                         wt[k->s_from].state != WT_DEAD));
+                } while (k->sent == 1 ||
+                         (wt[n].used && wt[n].state != WT_DEAD &&
+                          (wt[n].s_bc ||
+                           (k->sent == 2 && k->s_from == n))));
             }
             return hi;
         }
