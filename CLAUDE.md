@@ -1502,6 +1502,9 @@ den .po nicht übersetzen, nur falls es dort `nls/` gibt.
 `cls_used`/`menu_freep`/`icon_freep`/`gdi_freep`, Vorlage ABOUT in
 gui/res/commdlg.rc, `logo()` in tools/mkicons.py. 286-Code; Tabellen-
 grenzen von 5.x einsetzen und den GUI-Platz (DGROUP) vergleichen.
+(205) Programm-Manager: Ausführen mit Durchsuchen und Als Symbol wie
+Windows 3.1 (main d4792633, 24.12.2026; für 5.7): `dlg_run`/`rproc` in
+apps/task_progman.c, nichts Neues in der GUI nötig, 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
