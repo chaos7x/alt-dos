@@ -246,6 +246,20 @@ eigener Code, nichts übernommen.
   (Vergleich der Befehlszeile ohne Pfad); eigene Gruppen, Einträge und
   Fensterlagen bleiben. Derselbe Code (`defaults`) legt beim ersten Start
   alles an. Mit `EditLevel` ab 1 gesperrt. QEMU.
+- **Info-Fenster** (Hilfe/Info, 24.12.2026, Wunsch des Nutzers, 6.7;
+  `gui/about.c`): `ShellAbout` (SHELL.22) und für eigene Programme
+  `GuiAbout`. Aufbau wie Windows 3.1 („Titel#Zeile“, Text und Symbol des
+  Programms, sonst das Zeichen von AT-DOS aus `tools/mkicons.py`), dazu
+  wie NT 3.1 der gesamte Arbeitsspeicher. „Davon frei“ zählt mit, was der
+  Platten-Cache abgibt (`free_kb`), aber nicht die Auslagerungsdatei –
+  die hat eine eigene Zeile (Windows 3.1 rechnete sie dazu).
+  „Systemressourcen“ ist der freie Anteil der knappsten Tabelle der
+  Oberfläche: Fenster (256), Klassen (512), Menüs (256), Symbole (256),
+  GDI-Objekte (1007), Bitmaps (512), Regionen (96), Gerätekontexte (64);
+  gezählt vor dem Öffnen des Fensters. Wächst eine Tabelle, die Grenze
+  dort nachziehen (`CLS_MAX`, `*_freep`). `GetFreeSystemResources` gibt
+  Programmen weiter fest 80. QEMU (16 und 4 MB, deutsch/englisch, PROGMAN
+  und Minesweeper).
 - **`[Restrictions]`** wie Windows 3.1, aus ATPROG.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden

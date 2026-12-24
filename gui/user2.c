@@ -45,7 +45,7 @@ int w_grow(void)
 /* Klassentabelle (user.c) von n auf n + CSTEP Klassen zu sz Byte; der
    Selektor bleibt. Neue Zahl oder 0 */
 #define CSTEP  32
-#define CLSMAX 512
+#define CLSMAX CLS_MAX                  /* gui.h, auch fuer about.c     */
 short cl_grow(WORD s, short n, WORD sz)
 {
     if (n + CSTEP > CLSMAX || !wg_seg(s, n + CSTEP, sz))

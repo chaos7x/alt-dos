@@ -52,6 +52,15 @@ static struct menu FAR *mts[MSEGS];
 #define WM_PAINT        0x000F
 #define WM_ERASEBKGND   0x0014
 
+/* freier Anteil der Menuetabelle in Prozent (about.c) */
+WORD menu_freep(void)
+{
+    WORD i, n = 0;
+    for (i = 0; i < NMENU; i++)
+        if (mts[i / MPERSEG] && MT(i)->used)
+            n++;
+    return (NMENU - n) * 25 / (NMENU / 4);
+}
 static struct menu FAR *mptr(HMENU h)
 {
     WORD i = MI(h);

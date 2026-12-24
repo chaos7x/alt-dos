@@ -482,6 +482,13 @@ extern WORD ltx_sel, wx_sel;     /* Fenstertexte, Fensterbytes ab 16      */
 void wic_draw(HDC dc, short x, short y, struct wnd FAR *w);  /* Symbol */
 void cs_paint(struct wnd FAR *w, const RECT FAR *r, int neu); /* Alt+Tab-Feld */
 int  w_grow(void);               /* 0 = kein Platz                        */
+#define CLS_MAX  512             /* so weit waechst die Klassentabelle    */
+/* Systemressourcen (about.c): belegte Plaetze bzw. freier Anteil in % */
+WORD  cls_used(void);            /* user.c, von CLS_MAX                   */
+WORD  menu_freep(void);          /* menu.c                                */
+WORD  icon_freep(void);          /* icon.c                                */
+WORD  gdi_freep(void);           /* gdi.c                                 */
+WORD  icon_dib(const BYTE FAR *bi);     /* Symbol aus einem Icon-DIB      */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)

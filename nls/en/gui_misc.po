@@ -1,12 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # gui/misc.c, Englisch (docs/MEHRSPRACHIG.md)
 
-msgid "\nAT-DOS GUI (Win16-Schicht)\n"
-msgstr "\nAT-DOS GUI (Win16 layer)\n"
-
-msgid "Info"
-msgstr "Info"
-
 msgid "WINHELP.EXE fehlt im Verzeichnis \\DOS - die Hilfe läßt sich nicht anzeigen."
 msgstr "WINHELP.EXE is missing from the \\DOS directory - cannot display help."
 

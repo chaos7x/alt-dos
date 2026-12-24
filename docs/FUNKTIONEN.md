@@ -242,6 +242,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   es die Datei per DDE (Excel 5). Dieselbe Mappe in zwei Excel: das zweite
   öffnet sie wie unter Windows 3.1 schreibgeschützt (`docs/GUI-WIN16.md`
   „Freigabe“). Auf der Platte und Setup-Diskette 3
+- Info-Fenster mit Speicher (6.7, 24.12.2026): Hilfe/Info im
+  Programm-Manager und `ShellAbout` der Win16-Programme zeigen Version,
+  Prozessor, Arbeitsspeicher gesamt und frei, freie Auslagerung und die
+  freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“)
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
   (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im

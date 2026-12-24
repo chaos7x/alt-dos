@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS GUI - kleine Module: KEYBOARD (ANSI <-> OEM), SHELL (Ziehen und
- * Ablegen, Info-Fenster); Drucken steht in print.c.
+ * Ablegen); Drucken steht in print.c.
  */
 #include "gui.h"
 
@@ -62,22 +62,7 @@ WORD API DragQueryFile(WORD hd, WORD i, LPSTR buf, WORD n)
 }
 void API DragFinish(WORD hd) { (void)hd; }
 
-static char about[160];
-short API ShellAbout(HWND h, LPCSTR app, LPCSTR other, WORD icon)
-{
-    WORD k = 0, n;
-    (void)icon;
-    if (app) {
-        for (n = 0; app[n] && app[n] != '#' && k < 60; n++)
-            about[k++] = app[n];
-    }
-    fstrncpy(about + k, "\nAT-DOS GUI (Win16-Schicht)\n", sizeof(about) - k);
-    k = fstrlen(about);
-    if (other)
-        fstrncpy(about + k, other, sizeof(about) - k);
-    MessageBox(h, about, "Info", 0);
-    return 1;
-}
+/* ShellAbout: about.c */
 
 /* ---- GDI: Drucker (CreateDC, Escape ...) in print.c ---- */
 

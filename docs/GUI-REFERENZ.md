@@ -63,6 +63,7 @@ fragt die Version ab. Ab wann es gibt, was später dazukam:
 | Aufrufe | ab |
 |---|---|
 | Zwischenablage (Abschnitt „Zwischenablage“), `GuiUnregisterClass` | 6.7 (nicht auf 5.x) |
+| `GuiAbout` | 6.7 |
 | `GuiSetHotKey`, `GuiExecDir`, `GuiCmdIcon`, `GuiShowCursor`, `GuiSetCaretBlinkTime`, `GuiSysParam` | 5.7 / 6.7 |
 | `GuiCreateDC`, `GuiStartDoc`, `GuiStartPage`, `GuiEndPage`, `GuiEndDoc`, `GuiGetCharWidth`, `GuiSetDIBitsToDevice`, `GuiStretchDIBits`, `GuiScrollWindow`, `GuiSetSysColors`, `GuiChangeDisplay`, `GuiGetDoubleClickTime`, `GuiSetDoubleClickTime`, `GuiSwapMouseButton`, `GuiTaskInfo`, `GuiEndTask`, `GuiRegGetDword`, `GuiRegSetDword`, `GuiPlaySound`, `GuiMciSend`, `GuiMciError` | 5.6 / 6.6 |
 
@@ -807,6 +808,14 @@ Das alles geht auch in gewöhnlichen Fenstern.
   (`MB_*`). Ergebnis `IDOK`, `IDCANCEL`, `IDYES` oder `IDNO`. `\n` beginnt
   eine Zeile.
 - `GuiMessageBeep(type)`: Systemklang, `type` wie `MB_ICON*`.
+
+### GuiAbout
+
+- `r = GuiAbout(owner, app, text, icon)`: Info-Fenster mit Version,
+  Arbeitsspeicher, Auslagerung und Systemressourcen (ab 6.7). `app` ist der
+  Programmname; `"Titel#Zeile"` trennt Fenstertitel und erste Zeile. `text`
+  (bis vier Zeilen, `\n`, oder 0) steht unter der Version. `icon` = 0 zeigt das
+  Zeichen von AT-DOS. Ergebnis 1, wenn das Fenster erschien.
 
 ### GuiInputBox, GuiFileDialog
 
