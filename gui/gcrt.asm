@@ -136,6 +136,55 @@ _np_entry:
         add     sp, 2
         iret
 
+; ptr_entry: der Takt unterbrach ein Win16-Programm, eine Mausbewegung
+; wartet (FAPI_SEGCTL SEG_PTRHND). Stapel 0, IP, CS, FLAGS. Steht CS in der
+; GUI selbst, nichts tun (sie zeichnet vielleicht) - der naechste Takt
+; versucht es wieder. Gezeichnet wird auf eigenem Stapel (krnl.c PT_STK).
+extern gdi_ptrpoll_, _gui_ncs, _ptr_sss, _ptr_busy
+global _ptr_entry
+_ptr_entry:
+        push    bp
+        mov     bp, sp
+        push    ds
+        push    ax
+        mov     ax, DGROUP
+        mov     ds, ax
+        mov     ax, [bp+6]              ; CS
+        shr     ax, 3
+        cmp     ax, [_gui_ncs]
+        jbe     .out
+        cmp     byte [_ptr_busy], 0
+        jne     .out
+        mov     byte [_ptr_busy], 1
+        cpu 386
+        pushad
+        cpu 286
+        push    es
+        mov     ax, ds
+        mov     es, ax
+        cld
+        mov     bx, sp
+        mov     dx, ss
+        mov     ss, [_ptr_sss]
+        mov     sp, 2048
+        push    dx
+        push    bx
+        call    far gdi_ptrpoll_
+        pop     bx
+        pop     dx
+        mov     ss, dx
+        mov     sp, bx
+        mov     byte [_ptr_busy], 0
+        pop     es
+        cpu 386
+        popad
+        cpu 286
+.out:   pop     ax
+        pop     ds
+        pop     bp
+        add     sp, 2
+        iret
+
 ; xcpt_entry: Ausnahme in der GUI oder einem Win16-Programm (FAPI_SEGCTL
 ; SEG_XCPTHND): eigener Stapel, SS:SP -> struct fapi_xcpt_info. gui_xcpt
 ; kehrt nicht zurueck (Task beendet -> Hauptschleife, sonst Ende der GUI)

@@ -461,6 +461,13 @@ struct fapi_segdesc { unsigned long base, limit; unsigned short acc; };
                                        zurueck, sondern macht anderswo weiter
                                        oder beendet den Prozess.        */
 struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
+#define SEG_PTRHND          16      /* CX:DX = Handler der GUI, CX = 0 aus.
+                                       Rechnet der Prozess im Ring 3, ohne
+                                       die Maus abzuholen, springt der Takt
+                                       dorthin (Stapel: 0, IP, CS, FLAGS -
+                                       IRET setzt fort). Der Handler zieht
+                                       den Mauszeiger nach (MOU_PEEK) und
+                                       gibt auf 5.x auch ab              */
 #define SEG_SEL40           13      /* CX = eigener Datenselektor als Ersatz
                                        fuer Selektor 0040h (6.6, wie der
                                        GDT-Eintrag 40h von Windows 3.x auf
@@ -1552,6 +1559,8 @@ struct fapi_label {
                                        100 Hz, untere 16 Bit wie FAPI_QTICKS)
                                        - Doppelklick nach dem Eintreffen,
                                        nicht nach dem Abholen */
+#define MOU_PEEK            8       /* nur nachsehen: das neueste Ereignis
+                                       der Schlange, es bleibt darin      */
 #define FAPI_MOUSHOWPTR     0x3A    /* BX = 1 Zeiger zeigen, 0 verbergen;
                                        6.7/5.7: MOU_ACCEL, MOU_ISFG */
 #define MOU_ACCEL           2       /* Zeiger in der Grafik beschleunigen:

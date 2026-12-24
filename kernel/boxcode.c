@@ -120,8 +120,11 @@ int __far k3_load(int t)
 /* ---- Weichen: ohne Box-Code gleich zurueck ---- */
 
 /* start.asm irq0 (Ring 3 unterbrochen) */
+void __far ne_ptr(struct v86_iret *r);  /* neload.c (SEG_PTRHND) */
 void k3_tick(struct v86_iret *r)
 {
+    if (mou_new)                            /* Mauszeiger der GUI        */
+        ne_ptr(r);
     if (k3_on)
         v86_tick(r);
 }

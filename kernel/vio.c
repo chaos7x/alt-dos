@@ -1348,8 +1348,12 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
         if (r >= p->rows)
             r = 0xFF;
     }
-    if (p->mq_n == MQ_LEN && mq[fg][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == buttons)
-        n = (p->mq_head + MQ_LEN - 1) % MQ_LEN;   /* voll: letzte Bewegung ersetzen */
+    /* ab halb voll: letzte Bewegung ersetzen, damit Klicks Platz haben,
+       waehrend die GUI ein rechnendes Programm nicht unterbricht */
+    n = (p->mq_head + p->mq_n + MQ_LEN - 1) % MQ_LEN;
+    if (p->mq_n >= MQ_LEN / 2 && mq[fg][n].b == buttons &&
+        mq[fg][(n + MQ_LEN - 1) % MQ_LEN].b == buttons)
+        ;
     else if (p->mq_n == MQ_LEN)
         return;                             /* voll, Taste geht vor: verwerfen */
     else
@@ -1361,6 +1365,8 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     e->x = (unsigned short)(gm ? gx : mx);  /* Text: virtuell 640x... */
     e->y = (unsigned short)(gm ? gy : my);
     e->t = (unsigned short)ticks;           /* Zeitpunkt (Doppelklick)  */
+    if (p->mou_owner == ne_pht)             /* irq0 -> SEG_PTRHND       */
+        mou_new = 1;
 }
 
 /* MouOpen: Ereignisse fuer die Sitzung an -> Tasten, 0 = keine Maus */
@@ -1379,7 +1385,7 @@ unsigned __far vio_mou_open(int s, int t)
 
 /* naechstes Ereignis nach e (10 Byte: Tasten, Zeile, Spalte, 0, x, y,
    Takt beim Eintreffen); 0 = keins */
-int __far vio_mou_read(int s, unsigned char *e)
+int __far vio_mou_read(int s, unsigned char *e, int peek)
 {
     unsigned f;
     struct mouev *q;
@@ -1390,7 +1396,9 @@ int __far vio_mou_read(int s, unsigned char *e)
         irq_restore(f);
         return 0;
     }
-    q = &mq[s][ses[s].mq_head];
+    if (ses[s].mou_owner == ne_pht)
+        mou_new = 0;
+    q = &mq[s][peek ? (ses[s].mq_head + ses[s].mq_n - 1) % MQ_LEN : ses[s].mq_head];
     e[0] = q->b;
     e[1] = q->row;
     e[2] = q->col;
@@ -1401,8 +1409,10 @@ int __far vio_mou_read(int s, unsigned char *e)
     e[7] = (unsigned char)(q->y >> 8);
     e[8] = (unsigned char)q->t;
     e[9] = (unsigned char)(q->t >> 8);
-    ses[s].mq_head = (unsigned char)((ses[s].mq_head + 1) % MQ_LEN);
-    ses[s].mq_n--;
+    if (!peek) {
+        ses[s].mq_head = (unsigned char)((ses[s].mq_head + 1) % MQ_LEN);
+        ses[s].mq_n--;
+    }
     irq_restore(f);
     return 1;
 }

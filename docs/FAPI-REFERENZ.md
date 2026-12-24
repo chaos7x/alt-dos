@@ -1261,7 +1261,8 @@ wählt den Abschnitt, `VioSetPal` gilt bei 8 Bit, `VioSetGfx(0)` beendet.
 
 `w` ist `MOU_WAIT` (warten, ein Signal beendet es mit 1), `MOU_XY` (`x`, `y`
 in Punkten, 8 Byte) und `MOU_TIME` (ab 5.6 / 6.6, dazu der Takt des
-Eintreffens, `struct fapi_mouevtime`), auch zusammen. Ohne `MOU_XY` schreibt
+Eintreffens, `struct fapi_mouevtime`), auch zusammen. `MOU_PEEK` (ab 5.6.1 /
+6.6.1) liefert das neueste Ereignis und lässt es in der Warteschlange. Ohne `MOU_XY` schreibt
 der Aufruf nur 4 Byte. `buttons` nennt die gedrückten Tasten `MOU_LEFT`,
 `MOU_RIGHT`, `MOU_MIDDLE`; `row` und `col` sind Zellen, `row` FFh liegt
 außerhalb. `MouOpen` meldet `FAPI_ERR_NOCON` in einem losgelösten Programm.

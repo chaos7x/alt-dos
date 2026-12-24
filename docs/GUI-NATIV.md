@@ -734,6 +734,24 @@ im Tastenring (die GUI hängt – etwa ein Win16-Programm in einer
 Endlosschleife, das den ganzen Prozess anhält) oder drückt man zweimal,
 startet der Kernel wie bisher den Text-Task-Manager TASKMAN.
 
+**Mauszeiger, während ein Win16-Programm arbeitet** (24.12.2026, vom
+Nutzer gemeldet: beim Office-Setup stand er). Die Oberfläche bewegte ihn nur
+in der Hauptschleife, also nie, während ein Win16-Programm rechnete oder
+kopierte; Windows 3.1 zeichnet ihn im Mausinterrupt. Jetzt springt der Takt,
+wenn er ein Win16-Programm im Ring 3 unterbricht und eine Bewegung wartet, in
+`ptr_entry` (gcrt.asm, `FAPI_SEGCTL SEG_PTRHND`, Kernel `ne_ptr` in
+neload.c): `gdi_ptrpoll` sieht mit `MOU_PEEK` nach der neuesten Stelle und
+zeichnet nur den Zeiger, auf eigenem Stapel. Steht CS in GUI.EXE selbst
+(`gui_ncs`), geschieht nichts – sie zeichnet vielleicht –, der nächste Takt
+versucht es wieder; ebenso bei 32-Bit-Code (WinG). `f_rw`, `dos_int` und der
+Lader sehen selbst nach (nicht im #NP-Weg). Die Ereignisse bleiben in der
+Warteschlange, Klicks verarbeitet `user_input` wie bisher; ab vier Einträgen
+ersetzt eine Bewegung die letzte, sonst fehlte den Klicks der Platz. Auf 5.x
+(kooperativ) gibt der Handler auch ab: dort standen beim Rechnen alle
+Sitzungen. Geprüft in QEMU (16 und 256 Farben: 12 s rechnen, 12 s
+kopieren, vorher ohne Zeiger), RUNALL unverändert, 86Box 386DX/40 mit 4 MB: Zeiger
+läuft beim Rechnen und Kopieren weiter.
+
 **Alt+Tab** (17.12.2026, vom Nutzer gemeldet: ging nicht) wie Windows 3.1:
 solange Alt gehalten wird, zeigt ein Kasten in der Bildmitte Symbol und
 Titel des Ziels, jedes weitere Tab geht eins weiter, Umschalt+Tab
