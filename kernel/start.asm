@@ -44,7 +44,7 @@ extern fpu_emu_
 extern _current, _gdir_t1
 extern gdt_build_, kmain_, fapi_dispatch_, fault_, kbd_irq_, devhlp_dispatch_
 extern fdc_isr_
-extern fpu_nm_, code_np_, gp_r3_
+extern fpu_nm_, code_np_, gp_r3_, kf_ptr_, _ne_pht
 extern _gdtr, _idtr, _kmoved, _kcode_lin, _kmove_fail, _gdt
 
 ; ---------------------------------------------------------------------------
@@ -693,7 +693,28 @@ irq0:
 .eoi:
         mov     al, 0x20
         out     0x20, al
-        pop     ds
+        mov     al, [_current]          ; Prozess der GUI rechnet in Ring 3:
+        cmp     al, [_ne_pht]           ; Mauszeiger, Zeitscheibe (neload.c
+        jne     .nomou                  ; ne_ptr)
+        push    bp
+        mov     bp, sp
+        test    byte [bp+8], 3
+        pop     bp
+        jz      .nomou
+        mov     ax, sp                  ; [ds] [ax] [ip] [cs] [flags] [sp] [ss]
+        push    bx
+        push    cx
+        push    dx
+        push    es
+        mov     bx, ds
+        mov     es, bx
+        cld
+        call    kf_ptr_
+        pop     es
+        pop     dx
+        pop     cx
+        pop     bx
+.nomou: pop     ds
         pop     ax
         call    r3_fix                  ; IOPL je Task (VioDirect)
         iret

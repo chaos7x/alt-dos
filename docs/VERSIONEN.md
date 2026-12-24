@@ -120,6 +120,25 @@ RUNALL unverändert. Excel-Erststart mit Eingabe danach, Access-
 Ratgeber daneben. 86Box SCAT 286/25 auf beiden Linien: Start mit 4 und 8 MB,
 Word mit 4 MB (lädt einige Minuten) und 8 MB, PowerPoint mit 8 MB, Neustart
 der Oberfläche mit 4 MB nach Word.
+(7) Mauszeiger (vom Nutzer gemeldet, 24.12.2026: beim Office-Setup auf dem
+286 stand er): Die Oberfläche bewegte ihn nur in ihrer Hauptschleife, also
+nie, während ein Win16-Programm rechnete oder Dateien las und schrieb. Beim
+reinen Rechnen wechselte auch der Task nicht – alle Sitzungen standen (QEMU:
+3 bis 5 s am Stück). Jetzt ruft der Takt, wenn er ein Win16-Programm im
+Ring 3 unterbricht, `ptr_entry` in gcrt.asm (`SEG_PTRHND`, `ne_ptr` in
+neload.c): neueste Mausstelle mit `MOU_PEEK` nachsehen, Zeiger nachziehen,
+nach 50 ms abgeben. Unterbricht er Code der Oberfläche, geschieht nichts (sie
+zeichnet vielleicht). Dazu sieht `gdi_ptrpoll` in `f_rw`, `dos_int` und beim
+Laden von Programmen nach. Klicks bleiben in der Warteschlange; Bewegungen
+ersetzen ab vier Einträgen die letzte, sonst fehlte den Klicks der Platz.
+Symbol von Access (WM_QUERYDRAGICON) und Alt+Tab-Feld aus einer Bitmap: wie
+6.6.1 (main e791d61c).
+Geprüft in QEMU auf beiden Linien mit 16 und 256 Farben (Programm, das 12 s
+rechnet und 12 s kopiert, Zeiger in jedem Bild; mitlaufendes Programm höchstens
+0,3 s aufgehalten), Office-4.2c-Setup mit bewegter Maus ganz durchgelaufen
+(5.6.1), RUNALL unverändert. 86Box SCAT 286/25 mit 16 MB:
+Zeiger läuft auf beiden Linien, das mitlaufende Programm wartet höchstens
+0,7 s (vorher bis 13,9 s).
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release

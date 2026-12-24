@@ -2556,7 +2556,7 @@ static void do_break(void)
    System nicht lahm. Wer rechnet, ohne die FAPI zu rufen, haelt es weiter
    an (praeemptiv erst ab DOS 6.0). */
 #define SLICE 5                         /* 50 ms                         */
-static unsigned long slice_start;
+unsigned long slice_start;
 
 /* ---- Kernelsperre -------------------------------------------------------
    Seit Treiber per ProcBlock schlafen, kann mitten in einer Dateisystem-
@@ -4632,7 +4632,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (!user_ok(usel, a1, n, 1))
             return FAPI_ERROR;
         for (;;) {
-            if (vio_mou_read(s, ev)) {
+            if (vio_mou_read(s, ev, a2 & MOU_PEEK)) {
                 p = MK_FP(usel, a1);
                 for (k = 0; k < (int)n; k++)
                     p[k] = ev[k];
@@ -7191,6 +7191,7 @@ unsigned gp_r3(unsigned *f)
     }
     return !ne_r3int(current, f);
 }
+void kf_ptr(unsigned *f) { ne_ptr(f); }          /* start.asm irq0 */
 void __far kf_shr_memfree(unsigned u, unsigned units)
 {
     mem_free(u, units);
