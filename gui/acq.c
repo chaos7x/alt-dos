@@ -38,6 +38,18 @@ void acq_fill(short x, short y, short w, short h, DWORD c, BYTE rop)
     f->c = c;
 }
 
+/* farbige Bitmap: -> Platz fuer h Zeilen zu st Byte (ganze Doppelworte,
+   zusammen hoechstens ACQ_BITS) */
+BYTE *acq_bits(short x, short y, short w, short h, WORD st)
+{
+    struct ddi_lcolor *m = (struct ddi_lcolor *)room(sizeof(struct ddi_lcolor) + st * (WORD)h);
+    m->art = DDIL_COLOR;
+    m->fl = 0;
+    m->x = x; m->y = y; m->w = w; m->h = h;
+    m->res = 0;
+    return (BYTE *)(m + 1);
+}
+
 /* einfarbige Bitmap w x h bei x, y (ganz auf dem Bild), Beschnitt c;
    -> geloeschte Bits zu ((w + 31) / 32) Doppelworten je Zeile, 0 = zu gross */
 static BYTE *mono(short x, short y, short w, short h, const RECT FAR *c,

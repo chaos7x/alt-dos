@@ -418,7 +418,17 @@ static PIX px_conv(PIX v, BYTE from, BYTE to)
 }
 
 #include "acq.h"
-#define ACQ (tscr && acq_on)            /* die Karte zeichnet selbst (acq.c) */
+/* Die Karte zeichnet selbst (acq.c): massgeblich ist ihr Bild, das
+   Schattenbild nur ein Arbeitsblatt. Was die CPU zeichnet, holt sie sich
+   mit cpu_on in den Schatten (gueltig ist dort nur das Rechteck vx0..vy1),
+   gdi_dirty bringt es zurueck. cwin: die CPU ist gerade dran. */
+#define ACQ (tscr && acq_on && !cwin)
+static BYTE cwin;
+static short vx0, vy0, vx1, vy1;
+static void cpu_on(short x0, short y0, short x1, short y1, BYTE rd);
+#define cpu_off() (cwin = 0)
+static void card_on(short x0, short y0, short x1, short y1);
+static void acq_rect(short x0, short y0, short x1, short y1, PIX c, BYTE rop);
 static short ax0 = 32767, ay0, ax1, ay1;   /* 2D-Einheit (acc_fill) */
 /* CS_SAVEBITS (user.c sb_*): solange ein Hintergrund gesichert ist,
    Ausgabe auf den Bildschirm je DC als umfassendes Rechteck sammeln -
@@ -465,6 +475,13 @@ void gdi_dirty(short x0, short y0, short x1, short y1)
     if (y1 > SCR_H) y1 = SCR_H;
     if (x0 >= x1 || y0 >= y1)
         return;
+#ifdef ACQDBG                           /* Bereich nie hergerichtet: Fehler */
+    if (acq_on && !(x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1)) {
+        acc_run = 1;
+        acq_fill(x0, y0, x1 - x0, y1 - y0, XC(13), 0);
+        return;
+    }
+#endif
     if (dx0 > dx1) {                    /* leer                         */
         dx0 = x0; dy0 = y0; dx1 = x1; dy1 = y1;
         drl[0] = x0; drl[1] = y0; drl[2] = x1; drl[3] = y1;
@@ -928,7 +945,7 @@ static int b8_bank(WORD b)
         b8_all = 1;
     return 0;
 }
-static void blit8(short y0, short y1, short x0, short x1)
+static void blit8r(short y0, short y1, short x0, short x1, BYTE rd)
 {
     short y;
     WORD n, xb, lb = 0xFFFF;            /* lb: Bank dieses Aufrufs - die
@@ -949,6 +966,15 @@ static void blit8(short y0, short y1, short x0, short x1)
             return;
         lb = b;
         k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
+        if (rd) {                       /* Karte -> Schatten              */
+            fmemcpy(src, MKFP(phys, off), k);
+            if (k < n) {
+                if (b8_bank(++lb))
+                    return;
+                fmemcpy(src + k, MKFP(phys, 0), n - k);
+            }
+            continue;
+        }
         if ((off & 3) && k > 16) {      /* auf dem Bus ganze Doppelworte */
             WORD v = 4 - (off & 3);
             fmemcpy(MKFP(phys, off), src, v);
@@ -962,8 +988,53 @@ static void blit8(short y0, short y1, short x0, short x1)
         }
     }
 }
+#define blit8(y0, y1, x0, x1) blit8r(y0, y1, x0, x1, 0)
+#pragma code_seg("acq_TEXT")
+/* Bereich ueber die Auftragsliste statt durch das Fenster auf die Karte:
+   haelt die Reihenfolge ein, ohne auf die Einheit zu warten. Quelle ist
+   der Schatten (sy < 0) oder ab Zeile sy, Byte sb die Quelle eines BitBlt.
+   -> 0: zu gross, wie bisher */
+static BYTE FAR *srow8(short y);
+#define ACQ_MAX  8192                   /* Byte je Bereich                */
+#define ACQ_STR  1920                   /* ... je Auftrag                 */
+static BYTE acq_img(short x, short y, short w, short h, short sy, WORD sb)
+{
+    WORD n = (WORD)w * bpx, st = (n + 3) & ~3u;
+    if (mulw(st, h) > ACQ_MAX || st > ACQ_STR)
+        return 0;
+    acc_run = 1;
+    while (h > 0) {
+        short k = ACQ_STR / st, i;
+        BYTE *q;
+        if (k > h)
+            k = h;
+        q = acq_bits(x, y, w, k, st);
+        for (i = 0; i < k; i++, q += st)
+            fmemcpy((BYTE FAR *)q, sy < 0 ? SR8(y + i) + (WORD)x * bpx : srow8(sy + i) + sb, n);
+        if (sy >= 0)
+            sy += k;
+        y += k;
+        h -= k;
+    }
+    return 1;
+}
+/* n Byte ab s an Punkt x der Zeile y direkt auf die Karte */
+static void card_row(short x, short y, const BYTE FAR *s, WORD n)
+{
+    DWORD lin = mulw(y, vpitch) + (WORD)x * bpx;
+    WORD off = (WORD)lin, k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
+    if (b8_bank((WORD)(lin >> 16)))
+        return;
+    fmemcpy(MKFP(phys, off), s, k);
+    if (k < n && !b8_bank((WORD)(lin >> 16) + 1))
+        fmemcpy(MKFP(phys, 0), s + k, n - k);
+}
+#pragma code_seg("gdi_TEXT")
 static void blitpx(short y0, short y1, short x0, short x1)
 {
+    if (acq_on && y0 >= 0 && x0 >= 0 && y1 <= SCR_H && x1 <= SCR_W &&
+        x0 < x1 && y0 < y1 && acq_img(x0, y0, x1 - x0, y1 - y0, -1, 0))
+        return;
     if (b8)
         blit8(y0, y1, x0, x1);
     else
@@ -1122,6 +1193,11 @@ extern void gdi_flush(void)
             dx0 = 0; dy0 = 0; dx1 = SCR_W; dy1 = SCR_H;
             ndr = DR_ALL;
             cux = -1;
+            if (acq_on) {               /* kein Schatten: Fenster zeichnen */
+                dx0 = 32767; dx1 = -1; ndr = 0;
+                vx1 = vx0;
+                user_repaint_all();
+            }
         }
     }
     if (dx0 >= dx1 && !moved)
@@ -1160,6 +1236,7 @@ static int acc_cb(BYTE fn, WORD len, void *buf)
     return NK_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
 }
 #define acc_call(fn, len) acc_cb((fn), (len), acc_b)
+#pragma code_seg("acq_TEXT")
 /* gesammelte Auftraege hinaus; lehnt der Treiber ab (Sitzung hinten,
    Einheit haengt), kommt alles neu aus dem Schatten */
 void acq_send(void)
@@ -1169,6 +1246,50 @@ void acq_send(void)
     if (n && acc_cb(DDI_LIST, n, acq_buf))
         b8_all = 1;
 }
+/* Karte zeichnet gleich in das Rechteck: was dort im Schatten steht, ist
+   danach alt - Ausstehendes vorher hinaus */
+static void card_on(short x0, short y0, short x1, short y1)
+{
+    acc_run = 1;
+    if (x0 < vx1 && x1 > vx0 && y0 < vy1 && y1 > vy0) {
+        if (dx0 < dx1) {
+            dr_blit();
+            acc_run = 1;
+        }
+        vx1 = vx0;
+    }
+}
+/* CPU zeichnet gleich in das Rechteck (rd: liest dort auch oder laesst
+   Punkte stehen): Schatten dafuer herrichten */
+static void cpu_on(short x0, short y0, short x1, short y1, BYTE rd)
+{
+    if (!acq_on)
+        return;
+    cwin = 1;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > SCR_W) x1 = SCR_W;
+    if (y1 > SCR_H) y1 = SCR_H;
+    if (x0 >= x1 || y0 >= y1 || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1))
+        return;
+    if (dx0 < dx1)
+        dr_blit();
+    if (rd)
+        blit8r(y0, y1, x0, x1, 1);
+    vx0 = x0; vy0 = y0; vx1 = x1; vy1 = y1;
+}
+static void acq_rect(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
+{
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > SCR_W) x1 = SCR_W;
+    if (y1 > SCR_H) y1 = SCR_H;
+    if (x0 >= x1 || y0 >= y1)
+        return;
+    card_on(x0, y0, x1, y1);
+    acq_fill(x0, y0, x1 - x0, y1 - y0, c, rop);
+}
+#pragma code_seg("gdi_TEXT")
 /* DDI_SYNC: Fuellen, Kopieren und DDI_ROWS kehren sofort zurueck, die CPU
    arbeitet derweil im Schattenbild weiter; gewartet wird erst, bevor sie
    selbst in den Bildspeicher schreibt. Haengt die Einheit: alles neu */
@@ -1209,6 +1330,10 @@ static void hwc_upd(void)
         cur_new = 0;
         if (hwc_shape()) {
             hwc = 0;                    /* Treiber weg: wieder selbst     */
+            if (acq_on) {
+                acq_on = 0;
+                user_repaint_all();
+            }
             return;
         }
         hwc_on = 2;                     /* Stelle neu melden              */
@@ -1229,6 +1354,8 @@ static void acc_setup(void)
     hwc = 0;
     acq_on = 0;
     acq_n = 0;
+    cwin = 0;
+    vx1 = vx0;
     acc_run = 0;
     if (!b8)
         return;
@@ -1314,6 +1441,19 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
        nebeneinander */
     acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
     acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
+    if (acq_on) {                       /* nur auf der Karte              */
+        if (dx0 < dx1)
+            dr_blit();
+        card_on(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+        acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
+        acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
+        if (acc_call(DDI_COPY, 12))
+            b8_all = 1;
+        acc_run = 1;
+        if (gdi_sbon)
+            sb_out(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+        return 1;
+    }
     ok = acc && (acc_caps & DDIC_COPY) && !acc_call(DDI_COPY, 12);
     if (ok)
         ACC_RUN();
@@ -1391,6 +1531,7 @@ void gdi_unsave(WORD sel)
     if (sel != SV_VRAM)
         seg_del(sel);
 }
+#pragma code_seg("acq_TEXT")
 WORD gdi_save(const RECT FAR *r, int back, WORD sel)
 {
     short x0 = r->left < 0 ? 0 : r->left, x1 = r->right > SCR_W ? SCR_W : r->right;
@@ -1418,6 +1559,8 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
         return 0;
     if (gdir)
         dbeg(x0, y0, x1, y1);
+    if (b8)
+        cpu_on(x0, y0, x1, y1, (BYTE)!back);
     for (y = y0; y < y1; y++)
         for (p = 0; p < np; p++, o += bw) {
             BYTE FAR *d = b8 ? row8(y) + x0 * bpx : (BYTE FAR *)MKFP(gdir ? phys : pl[p], (WORD)y * 80 + (x0 >> 3));
@@ -1428,6 +1571,7 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
             else
                 fmemcpy(MKFP(sel, o), d, bw);
         }
+    cpu_off();
     if (back) {
         short ot = tscr;
         seg_del(sel);
@@ -1437,6 +1581,7 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
     }
     return sel;
 }
+#pragma code_seg("gdi_TEXT")
 void wset(WORD FAR *d, WORD v, WORD n);
 #pragma aux wset = "rep stosw" parm [es di] [ax] [cx] modify [di cx];
 static void dset(DWORD FAR *d, DWORD v, WORD n)
@@ -1629,10 +1774,24 @@ static void rfill(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
     if (tnp >= 8 || rop != 0 || TBAND) {
         /* Karte zuerst: sie fuellt, waehrend die CPU den Schatten fuellt */
         if (ACQ && rop < 2 && tnp >= 8) {
-            acq_fill(x0, y0, x1 - x0, y1 - y0, c, rop);
-            acc_run = 1;
+            acq_rect(x0, y0, x1, y1, c, rop);
             ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
-        } else if (tscr && acc && !rop && (DWORD)(WORD)(x1 - x0) * (WORD)(y1 - y0) >= 512)
+            return;
+        }
+        if (ACQ && rop == 2 && tnp >= 16) {     /* umkehren: XOR mit Weiss */
+            acq_rect(x0, y0, x1, y1, tnp == 16 ? 0xFFFFUL : 0xFFFFFFUL, 1);
+            ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
+            return;
+        }
+        if (ACQ) {
+            cpu_on(x0, y0, x1, y1, (BYTE)(rop != 0));
+            rfill(x0, y0, x1, y1, c, rop);
+            cpu_off();
+            return;
+        }
+        if (acq_on)
+            ;
+        else if (tscr && acc && !rop && (DWORD)(WORD)(x1 - x0) * (WORD)(y1 - y0) >= 512)
             acc_fill(x0, y0, x1, y1, c);    /* Karte gleich mit         */
         if (rop || TBAND || !fillpx(x0, y0, x1, y1, c))
             for (y = y0; y < y1; y++)
@@ -1867,7 +2026,10 @@ static void glyph(short x, short y, BYTE ch, PIX fg, PIX bg, BYTE opaque,
     if (y + FONT_H > cy1) r1 = cy1 - y;
     g = fsel ? MKFP(fsel, ch * 16) : 0;
     if (acq_o)                          /* ohne Zeichensatz: aus dem Schatten */
+    {
         acq_put(x, y, g, 8, g ? FONT_H : 999, 1);
+        return;
+    }
     if (tnp >= 16) {
         short a = x < cx0 ? cx0 - x : 0, e = x + 8 > cx1 ? cx1 - x : 8;
         for (r = r0; r < r1; r++) {
@@ -2008,8 +2170,10 @@ static void bits_draw(short x, short y, const BYTE FAR *src, WORD w, WORD h, WOR
                       PIX fg, short cx0, short cy0, short cx1, short cy1)
 {
     short r, k, p, sh = x & 7;
-    if (acq_o)
+    if (acq_o) {
         acq_put(x, y, src, w, h, pitch);
+        return;
+    }
     if (tnp >= 16) {
         for (r = 0; r < (short)h; r++) {
             short yy = y + r, px;
@@ -2370,7 +2534,7 @@ static short text_run(short x, short y, LPCSTR s, short n, BYTE art, PIX fg, PIX
             const BYTE FAR *g = (const BYTE FAR *)MKFP(fsel, ((WORD)ch << 4) + r0);
             if (acq_o)
                 acq_put(x - (v >> 4), y, (const BYTE FAR *)MKFP(fsel, (WORD)ch << 4), 8, FONT_H, 1);
-            if (f8 == 1) {
+            else if (f8 == 1) {
                 if (opaque) {
                     cp16(g, g8g);
                     g8_rows(g8t, g8g, q8 + x - (v >> 4), rm - r0, tpitch - 8);
@@ -2401,7 +2565,9 @@ void gfx_text(short x, short y, LPCSTR s, WORD n, BYTE fg, BYTE bg, BYTE opaque)
     RECT c;
     tgt_scr();
     c.left = c.top = 0; c.right = SCR_W; c.bottom = SCR_H;
+    cpu_on(x, y, x + n * 8, y + FONT_H, 1);
     text_run(x, y, s, (short)n, TX_ANSI, XC(fg), XC(bg), opaque, &c);
+    cpu_off();
     gdi_dirty(x, y, x + n * 8, y + FONT_H);
 }
 WORD gfx_textw(LPCSTR s, WORD n) { (void)s; return n * FONT_W; }
@@ -3685,6 +3851,13 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
         if (r.left >= r.right || r.top >= r.bottom)
             continue;
         if (tnp >= 8) {
+            if (ACQ) {                  /* deckendes Muster ohne Lesen    */
+                BYTE rd = (BYTE)(r3 != 0xF0);
+                for (y = 0; y < 8; y++)
+                    if (pbm[y] != 0xFF)
+                        rd = 1;
+                cpu_on(r.left, r.top, r.right, r.bottom, rd);
+            }
             for (y = r.top; y < r.bottom; y++) {
                 BYTE FAR *q = row8(y);
                 const PIX FAR *pr = pbc + (((y - oy) & 7) << 3);
@@ -3736,6 +3909,7 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
                 }
             }
         }
+        cpu_off();
         gdi_dirty(r.left, r.top, r.right, r.bottom);
     }
 }
@@ -3791,6 +3965,8 @@ static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
             if (r.top < 0) r.top = 0;
             if (r.right > tw) r.right = tw;
             if (r.bottom > th) r.bottom = th;
+            if (ACQ)
+                cpu_on(r.left, r.top, r.right, r.bottom, 1);
             for (y = r.top; y < r.bottom; y++)
                 for (x = r.left; x < r.right; x++) {
                     v = getpx(x, y);
@@ -3799,6 +3975,7 @@ static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
                     if (tnp == 4) v = sw78(v);
                     rfill(x, y, x + 1, y + 1, v, 0);
                 }
+            cpu_off();
         } else
             rfill(r.left, r.top, r.right, r.bottom, c, rop);
         gdi_dirty(r.left, r.top, r.right, r.bottom);
@@ -3961,6 +4138,8 @@ static int fline(struct dcs FAR *d, short ax, short ay, short x1, short y1, PIX 
         ax >= FL_MAX || ay >= FL_MAX || x1 >= FL_MAX || y1 >= FL_MAX)
         return 0;
     tgt(d);
+    if (ACQ)                            /* Punkte einzeln an die Karte    */
+        return 0;
     dir = (BYTE)(tscr && gdir);
     if (dir ? rop != 0 : (tnp != 8 || rop > 2))
         return 0;
@@ -4759,12 +4938,13 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         }
         if (c.left >= c.right || c.top >= c.bottom)
             continue;
+noch:
         tab = tt_tab(t);
         px = X;
         acc = 0;
         err = d->je;
         if (ACQ) {
-            acc_run = 1;
+            card_on(c.left, top, c.right, top + m->height);
             acq_open(X - m->height / 4 - 2, top, X + w + ov + m->height / 4 + 2,
                      top + m->height, &c, fg);
         }
@@ -4786,8 +4966,14 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
             } else
                 px += (short)g->adv + ((ex || d->jn) ? tx_add(d, ex, s, i, n, &err) : 0);
         }
-        if (acq_o)
-            aok = acq_close();
+        aok = 0;
+        if (acq_o && (aok = acq_close()) == 0) {        /* zu gross: CPU  */
+            short mg = m->height / 4 + 2, xr = px > X + w ? px : X + w;
+            cpu_on(X - mg > c.left ? X - mg : c.left, top - mg > c.top ? top - mg : c.top,
+                   xr + mg < c.right ? xr + mg : c.right,
+                   top + m->height + mg < c.bottom ? top + m->height + mg : c.bottom, 1);
+            goto noch;
+        }
         for (dk = 11; dk <= 12; dk++) { /* unterstrichen, durchgestrichen; */
             short th = m->height / 16 + 1, ly, sh = 0;  /* Raster wie Windows: */
             RECT q;                     /* Laenge mit fettem Ueberhang,   */
@@ -4810,6 +4996,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         {
             short mg = m->height / 4 + 2;
             ax0 = 32767;
+            cpu_off();
             if (aok && ACQ) {
                 ax0 = c.left; ay0 = c.top; ax1 = c.right; ay1 = c.bottom;
             }
@@ -4900,20 +5087,22 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
                     q.left = X + i0 * FONT_W; q.right = X + i1 * FONT_W;
                     q.top = Y; q.bottom = Y + FONT_H;
                     rect_and(&q, &c);
-                    if (q.left < 0) q.left = 0;
-                    if (q.top < 0) q.top = 0;
-                    if (q.right > SCR_W) q.right = SCR_W;
-                    if (q.bottom > SCR_H) q.bottom = SCR_H;
-                    if (q.left < q.right && q.top < q.bottom)
-                        acq_fill(q.left, q.top, q.right - q.left, q.bottom - q.top, bg, 0);
+                    acq_rect(q.left, q.top, q.right, q.bottom, bg, 0);
                 }
-                acc_run = 1;
+                card_on(c.left, Y, c.right, Y + FONT_H);
                 acq_open(X + i0 * FONT_W, Y, X + i1 * FONT_W, Y + FONT_H, &c, fg);
             }
             text_run(X, Y, s, (short)n, oem ? TX_OEM : TX_ANSI, fg, bg, op, &c);
             ax0 = 32767;
-            if (acq_o && acq_close()) {
-                ax0 = c.left; ay0 = c.top; ax1 = c.right; ay1 = c.bottom;
+            if (acq_o) {
+                if (acq_close()) {
+                    ax0 = c.left; ay0 = c.top; ax1 = c.right; ay1 = c.bottom;
+                } else {
+                    cpu_on(c.left, Y > c.top ? Y : c.top, c.right,
+                           Y + FONT_H < c.bottom ? Y + FONT_H : c.bottom, 1);
+                    text_run(X, Y, s, (short)n, oem ? TX_OEM : TX_ANSI, fg, bg, op, &c);
+                    cpu_off();
+                }
             }
             dirty_in(c.left, c.top, c.right, c.bottom, X + i0 * FONT_W, Y,
                      X + i1 * FONT_W, Y + FONT_H);
@@ -5854,6 +6043,10 @@ DWORD API SetPixel(HDC h, short x, short y, DWORD c)
                 Y >= d->c.r[i].top && Y < d->c.r[i].bottom) {
                 /* 256 Farben mit PALETTEINDEX/PALETTERGB: Windows 3.1
                    liefert FF000000h + Platz der Systempalette (R_PAL8) */
+                if (ACQ) {
+                    cpu_on(X, Y, X + 1, Y + 1, 1);
+                    cpu_off();
+                }
                 if (b8 && !hc && ((BYTE)(c >> 24) == 1 || (BYTE)(c >> 24) == 2))
                     return 0xFF000000UL | pal_h2w((BYTE)getpx(X, Y));
                 return px_rgb(getpx(X, Y));
@@ -5870,6 +6063,10 @@ DWORD API GetPixel(HDC h, short x, short y)
     tgt(d);
     if (X < 0 || Y < 0 || X >= tw || Y >= th)
         return 0xFFFFFFFFUL;
+    if (ACQ) {
+        cpu_on(X, Y, X + 1, Y + 1, 1);
+        cpu_off();
+    }
     return px_rgb(getpx(X, Y));
 }
 /* SaveDC/RestoreDC: Zustand des DC (Ursprung, Abbildung, Clipping,
@@ -6116,6 +6313,35 @@ void dc_rawfill(HDC h, short x0, short y0, short x1, short y1, BYTE c)
     if (d)
         cfill(d, x0, y0, x1, y1, XC(c), 0);
 }
+/* Text in der Systemschrift, durchsichtig, Zeichen von x bis x1, im
+   Beschnitt c: auf der Karte oder mit der CPU */
+#pragma code_seg("acq_TEXT")
+static void sys_text(short x, short y, LPCSTR s, short n, BYTE art, PIX fg,
+                     short x1, const RECT FAR *c)
+{
+    if (y >= c->bottom || y + FONT_H <= c->top)
+        return;
+    x1 += 8;
+    ax0 = 32767;
+    if (ACQ) {
+        card_on(c->left, y, c->right, y + FONT_H);
+        acq_open(x - 8, y, x1, y + FONT_H, c, fg);
+    }
+    text_run(x, y, s, n, art, fg, 0, 0, c);
+    if (acq_o) {
+        if (acq_close()) {
+            ax0 = c->left; ay0 = c->top; ax1 = c->right; ay1 = c->bottom;
+        } else {
+            cpu_on(x - 8 > c->left ? x - 8 : c->left, y > c->top ? y : c->top,
+                   x1 < c->right ? x1 : c->right,
+                   y + FONT_H < c->bottom ? y + FONT_H : c->bottom, 1);
+            text_run(x, y, s, n, art, fg, 0, 0, c);
+            cpu_off();
+        }
+    }
+    dirty_in(c->left, c->top, c->right, c->bottom, x - 8, y, x1, y + FONT_H);
+}
+#pragma code_seg("gdi_TEXT")
 void dc_rawtext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg)
 {
     struct dcs FAR *d = dptr(h);
@@ -6124,8 +6350,7 @@ void dc_rawtext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg)
     tgt(d);
     for (k = 0; k < d->c.n; k++) {
         RECT c = d->c.r[k];
-        text_run(x, y, s, (short)n, TX_ANSI, XC(fg), 0, 0, &c);
-        dirty_in(c.left, c.top, c.right, c.bottom, x, y, x + (short)n * FONT_W, y + FONT_H);
+        sys_text(x, y, s, (short)n, TX_ANSI, XC(fg), x + (short)n * FONT_W, &c);
     }
 }
 
@@ -6174,13 +6399,12 @@ WORD gfx_ptextw(LPCSTR s, WORD n)
 void dc_ptext(HDC h, short x, short y, LPCSTR s, WORD n, BYTE fg)
 {
     struct dcs FAR *d = dptr(h);
-    short k, px;
+    short k, px = x + (short)gfx_ptextw(s, n);
     if (!d) return;
     tgt(d);
     for (k = 0; k < d->c.n; k++) {
         RECT c = d->c.r[k];
-        px = text_run(x, y, s, (short)n, TX_PROP, XC(fg), 0, 0, &c);
-        dirty_in(c.left, c.top, c.right, c.bottom, x - 8, y, px + 8, y + FONT_H);
+        sys_text(x, y, s, (short)n, TX_PROP, XC(fg), px, &c);
     }
 }
 
@@ -6244,7 +6468,7 @@ void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg)
         if (y >= c.bottom || y + m->height <= c.top)
             continue;
         if (ACQ) {
-            acc_run = 1;
+            card_on(c.left, y, c.right, y + m->height);
             acq_open(x - m->height / 4 - 2, y, x + tt_width(t, s, n, 0) + m->height / 4 + 2,
                      y + m->height, &c, XC(fg));
         }
@@ -6258,11 +6482,18 @@ void dc_ftext(HDC h, HGDIOBJ f, short x, short y, LPCSTR s, WORD n, BYTE fg)
                 px += (short)g->adv;
         }
         ax0 = 32767;
-        if (acq_o && acq_close()) {
+        if (acq_o && !acq_close()) {    /* zu gross: noch einmal, CPU     */
+            cpu_on(c.left, y > c.top ? y : c.top, c.right,
+                   y + m->height + 2 < c.bottom ? y + m->height + 2 : c.bottom, 1);
+            k--;
+            continue;
+        }
+        if (ACQ) {
             ax0 = c.left; ay0 = c.top; ax1 = c.right; ay1 = c.bottom;
         }
         dirty_in(c.left, c.top, c.right, c.bottom, x - m->height / 4 - 2, y,
                  px + m->height / 4 + 2, y + m->height + 2);
+        cpu_off();
     }
 }
 
@@ -7585,6 +7816,26 @@ static PIX sw78(PIX v)
     return v == 7 ? 8 : v == 8 ? 7 : v;
 }
 
+/* BitBlt mit der CPU: Ziel c und, liegt sie auch auf dem Schirm, die Quelle
+   in den Schatten holen */
+static void blt_cpu(const RECT FAR *c, short sx, short sy, short w, short h, short useS, short useD)
+{
+    short l = c->left, t = c->top, r = c->right, b = c->bottom;
+    if (!acq_on)
+        return;
+    if (useS && fsscr) {
+        if (!tscr) {
+            l = sx; t = sy; r = sx + w; b = sy + h;
+        } else {
+            if (sx < l) l = sx;
+            if (sy < t) t = sy;
+            if (sx + w > r) r = sx + w;
+            if (sy + h > b) b = sy + h;
+        }
+        cpu_on(l, t, r, b, 1);
+    } else if (tscr)
+        cpu_on(l, t, r, b, (BYTE)(useD != 0));
+}
 /* Quellpunkt lesen und ins Zielformat bringen (Quelle per tgt gewaehlt) */
 short API GetStretchBltMode(HDC h);
 static PIX sm_conv(short rx, short ry, BYTE smono, BYTE dmono, PIX sbk,
@@ -7799,9 +8050,22 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
             rect_and(&c, &q);
             if (c.left >= c.right || c.top >= c.bottom)
                 continue;
+            if (ACQ && r3 == 0xCC && !fsscr && fsnp == tnp) {   /* gleich hin */
+                card_on(c.left, c.top, c.right, c.bottom);
+                if (!acq_img(c.left, c.top, c.right - c.left, c.bottom - c.top,
+                             SY + (c.top - Y), (SX + (c.left - X)) * bpx))
+                  for (yy = c.top; yy < c.bottom; yy++)
+                    card_row(c.left, yy, srow8(SY + (yy - Y)) + (SX + (c.left - X)) * bpx,
+                             (c.right - c.left) * bpx);
+                ax0 = c.left; ay0 = c.top; ax1 = c.right; ay1 = c.bottom;
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+                continue;
+            }
+            blt_cpu(&c, SX + (c.left - X), SY + (c.top - Y), c.right - c.left, c.bottom - c.top, useS, useD);
             for (yy = c.top; yy < c.bottom; yy++)
                 fast_row(r3, useS, yy, c.left, c.right, SX + (c.left - X), SY + (yy - Y),
                          P, dtx, dbk);
+            cpu_off();
             gdi_dirty(c.left, c.top, c.right, c.bottom);
         }
         return 1;
@@ -7874,6 +8138,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         rect_and(&c, &q);
         if (c.left >= c.right || c.top >= c.bottom)
             continue;
+        blt_cpu(&c, SX, SY, SW, SH, useS, useD);
         for (yy = c.top; yy < c.bottom; yy++) {
           short cx0;
           /* Puffer fassen SCR_W Punkte: breitere Zeilen (Druckerseite,
@@ -7946,6 +8211,7 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
             rowput(cx0, yy, n, rbd);
           }
         }
+        cpu_off();
         gdi_dirty(c.left, c.top, c.right, c.bottom);
     }
     return 1;
@@ -10717,6 +10983,9 @@ static int vid_out(struct dcs FAR *d)
     v.n = n;
     v.px = px;
     v.d = lb + lx;
+    if (ACQ)                            /* mehrere Rechtecke: Luecken lesen */
+        cpu_on(c0, y0, c1, y1, (BYTE)(d->c.n > 1));
+    cpu_off();
     DB(c0, y0, c1, y1);
     fmemset(vj_dup, 0, sizeof vj_dup);
     for (yy = y0; yy < y1; yy++) {

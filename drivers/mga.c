@@ -89,6 +89,7 @@ unsigned long mul16(unsigned a, unsigned b);
 #define OP_ILOAD    0x00000009UL
 #define AT_RSTR     0x00000010UL        /* mit Rasteroperation            */
 #define BOP_XOR     0x00060000UL
+#define BLT_BFCOL   0x04000000UL        /* volle Farbe                   */
 #define BLT_BMONOWF 0x08000000UL        /* 1 Bit je Punkt, Byte zuerst links */
 #define D_TRANSC    0x40000000UL
 #define D_SOLID     0x00000800UL
@@ -406,6 +407,40 @@ static void list(struct drv_ioc __far *q)
             W(YTOP, mul16(m->cy0, pp));
             W(YBOT, mul16(m->cy1 - 1, pp));
             clip = 1;
+            W(AR5, 0);
+            W(AR0, m->w - 1);
+            W(AR3, 0);
+            W(FXBNDRY, ((unsigned long)(m->x + m->w - 1) << 16) | m->x);
+            W(YDSTLEN + EXEC, ((unsigned long)m->y << 16) | m->h);
+            dout(u + o, MK_FP(mm, 0), l);
+            o += l << 2;
+        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
+            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
+            unsigned dw, l;
+            o += sizeof(struct ddi_lcolor);
+            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
+                m->w > scr_w - m->x || m->h > scr_h - m->y)
+                break;
+            dw = ((m->w << (unsigned)(macc & 3)) + 3) >> 2;
+            if (mul16(dw, m->h) > 1792 || (n - o) >> 2 < (l = dw * m->h))
+                break;
+            if (!ilw) {
+                idle();
+                *(unsigned __far *)MK_FP(mm, OPMODE) = 4;
+                ilw = 1;
+            }
+            room(9);
+            if (clip) {
+                W(CXBNDRY, (unsigned long)(scr_w - 1) << 16);
+                W(YTOP, 0);
+                W(YBOT, mul16(scr_h - 1, pp));
+                clip = 0;
+            }
+            k = OP_ILOAD | D_SGNZERO | D_SHFTZERO | BOP_COPY | BLT_BFCOL;
+            if (k != ctl) {
+                ctl = k;
+                W(DWGCTL, k);
+            }
             W(AR5, 0);
             W(AR0, m->w - 1);
             W(AR3, 0);

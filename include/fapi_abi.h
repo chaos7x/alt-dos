@@ -931,9 +931,11 @@ struct ddi_rows {
    aufziehen: h Zeilen zu ganzen Doppelworten, links = Bit 7 des ersten
    Bytes; fl 1: nur gesetzte Bits zeichnen (sonst 0 = bg). Beschnitt
    cx0..cx1-1, cy0..cy1-1, die Bitmap darf darueber hinausragen, muss aber
-   ganz auf dem Bild liegen */
+   ganz auf dem Bild liegen; art 3 = farbige Bitmap in der Farbtiefe des
+   Modus: h Zeilen, je auf ein Doppelwort aufgefuellt */
 #define DDIL_FILL       1
 #define DDIL_MONO       2
+#define DDIL_COLOR      3
 struct ddi_lfill {
     unsigned char  art, fl;
     unsigned short x, y, w, h;
@@ -945,6 +947,12 @@ struct ddi_lmono {
     unsigned short cx0, cy0, cx1, cy1;
     unsigned long  fg, bg;
     /* unsigned long bits[h][(w + 31) / 32] */
+};
+struct ddi_lcolor {
+    unsigned char  art, fl;
+    unsigned short x, y, w, h;
+    unsigned short res;
+    /* unsigned long pix[h][(w * Byte je Punkt + 3) / 4] */
 };
 /* alte Namen (bis 17.12.2026), gleiche Nummern und Strukturen */
 #define MGA_INFO            DDI_INFO
