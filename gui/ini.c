@@ -567,7 +567,10 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
     }
     if (o != 0xFFFF && key && key_find(o, key, &v) != 0xFFFF)
         return copy_val(v, buf, n);
-    if (o == 0xFFFF && (e = ini_virt(sec, key, buf, n)) != 0xFFFF)
+    /* [windows] gibt es, sobald die Systemsteuerung etwas ablegt (Maus,
+       Bildschirmschoner) - der Standarddrucker gilt trotzdem weiter, sonst
+       meldet Office "Kein Drucker installiert" (24.12.2026) */
+    if ((o == 0xFFFF || fseq(m_wsec, sec)) && (e = ini_virt(sec, key, buf, n)) != 0xFFFF)
         return e;
     if (!def)
         buf[0] = 0;
