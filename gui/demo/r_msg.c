@@ -54,7 +54,7 @@ static void add(LPCSTR s)
     seq[nseq] = 0;
 }
 
-static HWND ob_t;                       /* Leiste in t_oben          */
+static HWND ob_t;                       /* t_oben, t_verst: ohne Maus und Titel */
 static void note(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     char b[40];
@@ -943,6 +943,61 @@ static void t_oben(HINSTANCE hi)
     pump();
 }
 
+/* Dialog, der erst unsichtbar den Fokus bekommt und danach ohne Aktivieren
+   gezeigt wird (Excel 5, Extras > Makro): SetFocus auf ein Kind des
+   versteckten Fensters, dann SetWindowPos(SWP_SHOWWINDOW|SWP_NOACTIVATE) */
+static void vf_st(LPCSTR n)
+{
+    char b[48];
+    wsprintf(b, "Verst.%s.aktiv", n); lg_num(b, wname(GetActiveWindow()));
+    wsprintf(b, "Verst.%s.fokus", n); lg_num(b, wname(GetFocus()));
+}
+static void vf_do(LPCSTR n, HWND q, HWND k, int was)
+{
+    char b[48];
+    pump();
+    start();
+    if (was == 0) SetFocus(k);
+    if (was == 1) SetWindowPos(q, 0, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE |
+                               SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (was == 2) DestroyWindow(q);
+    if (was == 3) ShowWindow(q, SW_HIDE);
+    if (was == 4) EnableWindow(hw[0], FALSE);
+    if (was == 5) EnableWindow(hw[0], TRUE);
+    wsprintf(b, "Verst.%s", n);
+    stop(b);
+    vf_st(n);
+}
+static void t_verst(HINSTANCE hi)
+{
+    int i;
+    lg_group("USER.Seq");
+    ob_t = hw[0] = CreateWindow("R_Log", "Verst", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                100, 100, 300, 200, 0, 0, hi, NULL);
+    hw[2] = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE, 5, 5, 60, 30,
+                         hw[0], (HMENU)1, hi, NULL);
+    for (i = 0; i < 2; i++) {
+        char n[8];
+        #define VN(s) (lstrcpy(n, i ? "S" : "F"), lstrcat(n, s), (LPCSTR)n)
+        SetActiveWindow(hw[0]);
+        SetFocus(hw[2]);
+        if (i)
+            vf_do("S.sperren", 0, 0, 4);
+        hw[6] = CreateWindow("R_Log", "Q", WS_POPUP | WS_CAPTION | WS_SYSMENU,
+                             150, 150, 120, 80, hw[0], 0, hi, NULL);
+        hw[1] = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE, 5, 5, 40, 20,
+                             hw[6], (HMENU)1, hi, NULL);
+        vf_do(VN(".fokus"), hw[6], hw[1], 0);
+        vf_do(VN(".zeig"), hw[6], hw[1], 1);
+        if (i)
+            vf_do("S.frei", 0, 0, 5);
+        vf_do(VN(".weg"), hw[6], hw[1], 2);
+        hw[6] = hw[1] = 0;
+    }
+    DestroyWindow(hw[0]);
+    hw[0] = hw[2] = ob_t = 0;
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1134,6 +1189,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_nest(hi);
     t_access(hi);
     t_oben(hi);
+    t_verst(hi);
     lg_close();
     return 0;
 }

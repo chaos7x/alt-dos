@@ -1470,6 +1470,14 @@ static void activate(HWND h)
         if (!wptr(h) || active != h)
             return;
     }
+    if (!w->visible && w->owner) {      /* unsichtbar mit Besitzer: nur  */
+        o = top_of(wptr(w->owner));     /* angekuendigt (R_MSG "Verst.*")*/
+        wpos_msg(h, 0x0046, 0x0003);
+        if (o)
+            wpos_msg(HW(o - ww), 0x0046, 0x0013);
+        if (!wptr(h) || active != h)
+            return;
+    }
     act_msg(h, 0x0086, 1, 0);
     act_msg(h, WM_ACTIVATE, 1, MAKELONG(oh, 0));
     if (scr_palette())                  /* nur auf Palettengeraeten, wie */
@@ -5270,15 +5278,18 @@ HWND API SetFocus(HWND h)
     if (h && (w = wptr(h)) == 0)
         return 0;
     if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
-        !(t->style & WS_CHILD) && (t->visible || t == w)) {
-        /* unsichtbar: nicht (R_DLG), ausser es ist selbst gemeint - Word 6
-           macht so "Tips und Tricks" aktiv, bevor es den Dialog zeigt; ohne
-           das ging danach jede Taste ins Leere */
+        !(t->style & WS_CHILD)) {
+        /* auch ein unsichtbares (R_MSG "Verst.*.fokus"): Excel 5 und Word 6
+           geben einem Feld ihres Dialogs den Fokus, bevor sie ihn mit
+           SWP_NOACTIVATE zeigen - sonst blieb der Dialog inaktiv, und
+           nach dem Schliessen ging jede Taste ins Leere */
+        int dl = dlg_want(HW(t - ww), h);
         activate(HW(t - ww));
         /* gab das Aktivieren einem Kind den Fokus schon, bleibt es dabei
            (R_DLG); beim Hauptfenster selbst setzt Windows 3.1 ihn noch
-           einmal (R_MSG: KILLFOCUS(Q) SETFOCUS(Q)) */
-        if (!wptr(h) || (focus == h && t != w))
+           einmal (R_MSG: KILLFOCUS(Q) SETFOCUS(Q)), ein Dialog hat ihn
+           dann schon an sein Feld gegeben (R_DLG "Verst.Dialog") */
+        if (!wptr(h) || (t != w ? focus == h : dl && focus != h))
             return o;
     }
     /* wie Windows 3.1 (R_MSG "SetFocus.B.*InKill"): der neue Fokus gilt
@@ -5318,15 +5329,16 @@ BOOL API EnableWindow(HWND h, BOOL on)
     BYTE o;
     if (!w) return 0;
     o = w->enabled;
-    /* wie Windows 3.1 (R_MSG): beim Sperren WM_CANCELMODE, Fokus (auch
-       eines Kindes) weg, Capture frei; WM_ENABLE bei jedem Wechsel */
+    /* wie Windows 3.1 (R_MSG): beim Sperren WM_CANCELMODE, eigener Fokus
+       weg (der eines Kindes bleibt, "Verst.S.sperren"), Capture frei;
+       WM_ENABLE bei jedem Wechsel */
     if (!on && o) {
         send_msg(h, 0x001F, 0, 0);              /* WM_CANCELMODE        */
         if ((w = wptr(h)) == 0)
             return 0;
         w->enabled = 0;
         w->style |= WS_DISABLED;
-        if (focus && (focus == h || IsChild(h, focus)))
+        if (focus == h)
             SetFocus(0);
         if (capture == h)
             ReleaseCapture();
@@ -5371,101 +5383,12 @@ BOOL API IsChild(HWND p, HWND h)
 HWND API GetDesktopWindow(void) { return desktop; }
 HWND API WindowFromPoint(POINT p) { return win_at(p.x, p.y); }
 
-/* ---- DragObject (USER.464, wie Windows 3.1): Ziehen eines Objekts, das
-   PROGMAN und der Datei-Manager benutzen. Die Schleife laeuft im Task des
-   Aufrufers mit eingefangener Maus; je Bewegung fragt sie das Fenster
-   unter dem Zeiger und seine Eltern bis zum Bereich (scope) mit
-   WM_QUERYDROPOBJECT, das erste, das zusagt, ist das Ziel (WM_DRAGSELECT
-   beim Wechsel, WM_DRAGMOVE, WM_DRAGLOOP an die Quelle); Loslassen schickt
-   WM_DROPOBJECT an das Ziel, dessen Antwort zurueckkommt. Esc bricht ab.
-   DRAGINFO: hWnd, hScope, wFlags, hList, hOfStruct, pt, l (18 Byte). ---- */
-WORD API GlobalAlloc(WORD flags, DWORD size);
-WORD API GlobalFree(WORD h);
-#define WM_DROPOBJECT    0x022A
-#define WM_QUERYDROPOBJECT 0x022B
-#define WM_DRAGLOOP      0x022D
-#define WM_DRAGSELECT    0x022E
-#define WM_DRAGMOVE      0x022F
-static int under(HWND h, HWND scope)             /* h liegt in scope      */
+/* Mausfang direkt setzen (DragObject in user2.c), alter Wert zurueck */
+HWND cap_set(HWND h)
 {
-    struct wnd FAR *w = wptr(h);
-    while (w) {
-        if (HW(w - ww) == scope)
-            return 1;
-        if (!(w->style & WS_CHILD))
-            return !scope;
-        w = wptr(w->parent);
-    }
-    return 0;
-}
-static HWND drag_query(HWND scope, WORD di, short x, short y)
-{
-    HWND h = win_at(x, y);
-    struct wnd FAR *w;
-    WORD FAR *d = MKFP(di, 0);
-    if (!under(h, scope))
-        return 0;
-    for (w = wptr(h); w; ) {
-        HWND q = HW(w - ww);
-        int nc = x < w->cr.left || x >= w->cr.right || y < w->cr.top || y >= w->cr.bottom;
-        d[5] = x - w->cr.left;
-        d[6] = y - w->cr.top;
-        if (send_msg(q, WM_QUERYDROPOBJECT, nc, MAKELONG(0, di)))
-            return q;
-        if (q == scope || !(w->style & WS_CHILD) || !(w = wptr(w->parent)))
-            break;
-    }
-    return 0;
-}
-DWORD API DragObject(HWND scope, HWND h, WORD fmt, WORD hlist, WORD hof, WORD cur)
-{
-    static MSG msg;
-    WORD di = GlobalAlloc(0x40, 18);
-    WORD FAR *d;
-    HWND tgt = 0, oc;
-    DWORD r = 0;
-    (void)cur;
-    if (!di || !wptr(h))
-        return 0;
-    d = MKFP(di, 0);
-    d[0] = h; d[1] = scope; d[2] = fmt; d[3] = hlist; d[4] = hof;
-    oc = capture;
+    HWND o = capture;
     capture = h;
-    for (;;) {
-        if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
-            PostQuitMessage(msg.wParam);
-            break;
-        }
-        if (msg.message == WM_KEYDOWN && msg.wParam == 0x1B) {     /* Esc */
-            tgt = 0;
-            break;
-        }
-        if (msg.message == WM_MOUSEMOVE || msg.message == WM_LBUTTONUP) {
-            short x = mpos.x, y = mpos.y;
-            HWND n = drag_query(scope, di, x, y);
-            if (n != tgt) {
-                if (tgt) send_msg(tgt, WM_DRAGSELECT, 0, MAKELONG(0, di));
-                if (n) send_msg(n, WM_DRAGSELECT, 1, MAKELONG(0, di));
-                tgt = n;
-            }
-            if (tgt)
-                send_msg(tgt, WM_DRAGMOVE, 0, MAKELONG(0, di));
-            send_msg(h, WM_DRAGLOOP, tgt != 0, MAKELONG(0, di));
-            if (msg.message == WM_LBUTTONUP)
-                break;
-            continue;
-        }
-        if (msg.message >= 0x0100 && msg.message <= 0x0108)
-            continue;                           /* Tasten verschlucken   */
-        DispatchMessage(&msg);
-    }
-    capture = wptr(oc) ? oc : 0;
-    if (tgt) {
-        send_msg(tgt, WM_DRAGSELECT, 0, MAKELONG(0, di));
-        r = send_msg(tgt, WM_DROPOBJECT, h, MAKELONG(0, di));
-    }
-    GlobalFree(di);
-    return r;
+    return o;
 }
 /* nach oben ohne zu aktivieren (Klappliste) */
 void wnd_raise(HWND h)

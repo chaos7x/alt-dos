@@ -437,6 +437,28 @@ static void t_init(void)
     stop("Init.unsichtbar");
     lg_yes("Init.unsichtbar.Sichtbar", IsWindowVisible(D));
     DestroyWindow(D);
+    /* unsichtbar ohne Fokus, dann von aussen: Dialog selbst, Kind, Zeigen */
+    initret = FALSE;
+    SetFocus(P);
+    start();
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    stop("Verst.anlegen");
+    lg_yes("Verst.anlegen.aktiv", GetActiveWindow() == D);
+    start(); SetFocus(D); stop("Verst.Dialog");
+    lg_yes("Verst.Dialog.aktiv", GetActiveWindow() == D);
+    lg_yes("Verst.Dialog.Fokus", GetFocus() == D);
+    DestroyWindow(D);
+    SetFocus(P);
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    start(); SetFocus(GetDlgItem(D, 111)); stop("Verst.Kind");
+    lg_yes("Verst.Kind.aktiv", GetActiveWindow() == D);
+    start(); ShowWindow(D, SW_SHOW); stop("Verst.zeigen");
+    DestroyWindow(D);
+    SetFocus(P);
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    start(); SetFocus(GetDlgItem(D, 109)); stop("Verst.Edit");
+    DestroyWindow(D);
+    initret = TRUE;
     D = 0;
 }
 
