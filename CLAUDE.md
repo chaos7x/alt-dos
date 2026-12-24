@@ -1491,9 +1491,9 @@ RoundRect (`ew_a`/`ew_e`), Chord und Pie in gui/gdi.c, dazu
 0d9c15a6, 24.12.2026; für 5.7): `wait_restart()` in apps/task_setup.c,
 Texte in `nls/en/task_setup.po`, falls dort vorhanden. 286-Code.
 (203) Programm-Manager: Datei/„Standardgruppen wiederherstellen“ (main
-d4c21e4a, 24.12.2026; für 5.7): `def_grp`/`def_item`/`cmd_stdgrp` in
+d4c21e46, 24.12.2026; für 5.7): `def_grp`/`def_item`/`cmd_stdgrp` in
 apps/task_progman.c, `defaults()` legt nur Fehlendes an (Liste der
-Programme wie auf 5.x lassen). 286-Code. Dazu ac610978: `[Gruppe n]` in
+Programme wie auf 5.x lassen). 286-Code. Dazu ac610976: `[Gruppe n]` in
 den .po nicht übersetzen, nur falls es dort `nls/` gibt.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
