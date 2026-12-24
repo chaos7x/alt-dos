@@ -1300,6 +1300,59 @@ static void bogen(void)
             }
 }
 
+/* Gestrichelte Kanten (24.12.2026): 0 Rectangle, 1 Chord, 2 Pie,
+   3 RoundRect, 4 Polygon je Linienstil 1-4 und Groesse; Windows zaehlt
+   das Muster ueber die Ecken weiter. Je Zeile 32 Punkte als 8 Hexziffern */
+static void kanten(void)
+{
+    static const signed char sz[3][6] = {
+        { 29, 21, 40, -30, -20, 5 }, { 24, 18, 3, 40, 30, 4 }, { 15, 20, -20, -9, 10, 30 }
+    };
+    int f, i, k, w, h, mx, my, x, y, n, b;
+    HPEN p, op;
+    HBRUSH ob = SelectObject(dm, GetStockObject(WHITE_BRUSH));
+    POINT pt[3];
+    char q[4 * H + 2];
+    lg_group("GDI.Kanten");
+    for (f = 0; f < 5; f++)
+        for (k = 1; k <= 4; k++)
+            for (i = 0; i < 3; i++) {
+                w = sz[i][0]; h = sz[i][1];
+                mx = 2 + (w - 1) / 2; my = 2 + (h - 1) / 2;
+                p = CreatePen(k, 1, RGB(0, 0, 0));
+                op = SelectObject(dm, p);
+                PatBlt(dm, 0, 0, W, H, WHITENESS);
+                if (f == 0)
+                    Rectangle(dm, 2, 2, 2 + w, 2 + h);
+                else if (f == 1)
+                    Chord(dm, 2, 2, 2 + w, 2 + h, mx + sz[i][2], my + sz[i][3], mx + sz[i][4], my + sz[i][5]);
+                else if (f == 2)
+                    Pie(dm, 2, 2, 2 + w, 2 + h, mx + sz[i][2], my + sz[i][3], mx + sz[i][4], my + sz[i][5]);
+                else if (f == 3)
+                    RoundRect(dm, 2, 2, 2 + w, 2 + h, 11, 9);
+                else {
+                    pt[0].x = 2; pt[0].y = 2;
+                    pt[1].x = 1 + w; pt[1].y = 2 + i * 3;
+                    pt[2].x = 6; pt[2].y = 1 + h;
+                    Polygon(dm, pt, 3);
+                }
+                SelectObject(dm, op);
+                DeleteObject(p);
+                n = 0;
+                for (y = 0; y < 24; y++)
+                    for (x = 0; x < 32; x += 4) {
+                        b = 0;
+                        for (mx = 0; mx < 4; mx++)
+                            b = b * 2 + (GetPixel(dm, x + mx, y) == 0);
+                        q[n++] = (char)(b < 10 ? '0' + b : 'A' + b - 10);
+                    }
+                q[n] = 0;
+                wsprintf(v, "%d.%d.%d", f, k, i);
+                lg_raw(v, q);
+            }
+    SelectObject(dm, ob);
+}
+
 /* Linienstile: Punkte entlang der Linie ('#' gezeichnet, '.' nicht),
    Weg nach derselben Regel wie GDI.Linie (von oben nach unten gezogen,
    Gleichstand ohne Schritt); Faelle: Start, Richtung, Steigung, Folge */
@@ -1726,6 +1779,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     ellring();
     formen();
     bogen();
+    kanten();
     rop3map();
     rop3grau();
     bmbits();

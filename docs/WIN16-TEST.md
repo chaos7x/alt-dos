@@ -107,14 +107,14 @@ Begründung in `tests/win16/abweich.txt`.
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 260 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
-| R_GDI | Zeichnen pixelgenau | 2.999 | 8 | 0 |
+| R_GDI | Zeichnen pixelgenau | 3.059 | 8 | 0 |
 | R_TXT | Text und Schriften | 594 | 0 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 129 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **7.307** | **92** | **0** |
+| **Summe** | | **7.367** | **92** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -1241,10 +1241,9 @@ dort −1, je Schritt +3, wenn die Zeile bleibt, sonst +4; ein Bit des
 Musters = 12 wie bei Linien. Trifft alle gemessenen gestrichelten
 Ellipsen und Bögen, deren voller Rand schon gleich ist, außer
 100 × 90 (wenige Punkte) und Bögen mit Anfang mitten in der oberen bzw.
-unteren Zeile von 44 × 36 (je ein Punkt). Noch nicht gestrichelt:
-Sehne/Keilkanten von Chord/Pie, Rectangle und RoundRect (Windows zieht
-sie als geschlossenen Linienzug, die Zählung an den Ecken ist noch
-nicht geklärt). Geprüft in QEMU (Programmlogik), R_MF „Linien“ gleich.
+unteren Zeile von 44 × 36 (je ein Punkt). Sehne, Keilkanten,
+Rectangle und RoundRect seit 24.12.2026 ebenso („Gestrichelte Kanten“
+unten). Geprüft in QEMU (Programmlogik), R_MF „Linien“ gleich.
 Ebenso aus R_ELL und R_MF „Flaechen“ (17.12.2026): Chord zieht die
 Sehne ab dem Endpunkt, wenn dieser genau auf dem Strahl oder davor
 liegt, sonst ab dem letzten Bogenpunkt (STY.5.0.44.36; seit 24.12.2026
@@ -1340,13 +1339,33 @@ Messungen: `R_ELL /Bf` (feste Winkel), `/Zg` (je 900 zufällige kleine
 Bögen mit Grenzfällen), `/Lg` (je 900 zufällige Linien, Stift 2–24), dazu
 84 Fälle `GDI.Bogen.*` in R_GDI. Ergebnis gegen Windows 3.11 in QEMU:
 alle 43.500 Bildzeilen der festen Winkel gleich; von 2.700 zufälligen
-Bögen 68 anders (gestrichelte Kanten, siehe unten, und
-PS_INSIDEFRAME in Rechtecken, die kleiner als der Stift sind); Linien bis
+Bögen 28 anders (meist
+PS_INSIDEFRAME in Rechtecken, die kleiner als der Stift sind; vor den
+gestrichelten Kanten 68); Linien bis
 Breite 5 alle gleich, ab 6 rund 93 % gleich, der Rest in einzelnen Zeilen
 1 Punkt. RUNALL ohne ungeklärte Fälle, die neuen Werte sind im
 erweiterten und im Standardmodus gleich. Programmlogik, daher nur QEMU.
-Offen: Sehne, Keilkanten, Rectangle und RoundRect mit gestricheltem
-Stift (AT-DOS zieht sie durch), Stifte über 24 (Näherung).
+Offen: Stifte über 24 (Näherung).
+
+**Gestrichelte Kanten** (24.12.2026, `sline`/`sl_c` in gdi.c): Windows
+zählt das Muster über die Ecken weiter, statt an jeder Kante neu zu
+beginnen – bei Polyline, Polygon, Rectangle, Chord, Pie und RoundRect;
+nur LineTo beginnt immer bei 0.
+- Flache Linie: je Punkt +3. Steile (4·dy > 3·dx): je Zeile +4, nach dem
+  ersten Punkt einmal −1. Ein Bit des Musters = 12, Umlauf 96.
+- Steil, aber breiter als hoch: die dx − dy Schritte ohne neue Zeile
+  zählen auch je 4, bei Linien nach links am Anfang, nach rechts am Ende.
+- Rectangle beginnt links oben im Uhrzeigersinn; Chord: Bogen, dann Sehne
+  vom End- zum Anfangspunkt; Pie: Bogen, Kante zur Mitte, Kante zum
+  Anfang; RoundRect wie die Ellipse ab der rechten Seite am Ende der
+  oberen Ecke gegen den Uhrzeigersinn (`ell_sty`).
+
+Gegen Windows 3.11 in QEMU gemessen: 900 zufällige Rechtecke und 900
+geschlossene Linienzüge gleich, von 900 zufälligen Linienzügen aus drei
+Punkten 898; `R_ELL /S` von 411 auf 37 andere Zeilen (31 davon Ellipse
+100 × 90, der Rest ein Punkt je Zeile, vor allem Pie 20 × 20). Dazu 60
+Fälle `GDI.Kanten.*` in R_GDI, im erweiterten und im Standardmodus
+gleich. Programmlogik, daher nur QEMU.
 
 Gegenprobe (13.12.2026): Windows 3.11 im erweiterten und im
 Standardmodus liefert für R_GDI dieselben Bilder und Werte wie WfW 3.11

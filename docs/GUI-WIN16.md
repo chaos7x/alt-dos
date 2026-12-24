@@ -17,7 +17,7 @@ gilt, in Kürze:
   MMSYSTEM mit Aufnahme, WinG, WINSOCK, TOOLHELP. Zahlen und Liste:
   `docs/WIN16-TEST.md` „Stand heute“.
 - **Verhalten**: 12 Messreihen gegen echtes Windows 3.1 (WfW 3.11),
-  7.307 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen, Bögen,
+  7.367 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen, Bögen,
   Tortenstücke und runde Ecken mit breitem Stift).
 - **Programme**: Office 4.3c (Word 6, Excel 5 mit VBA, PowerPoint 4,
   Access 2.0) samt OLE 2 In-Place, Office-Setup; Beigaben von WfW 3.11

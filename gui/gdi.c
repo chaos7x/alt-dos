@@ -4356,15 +4356,31 @@ static PIX sty_bk(struct dcs FAR *d)
     }
     return rp(d->bcol);
 }
+/* Zaehler des Linienstils; Rechteck, Linienzug, Sehne und Keilkanten
+   zaehlen ueber die Ecken weiter: der erste Punkt gilt noch mit dem alten
+   Stand, vor einer steilen Linie geht er 1 zurueck (R_ELL /S,
+   R_GDI Kanten) */
+static short __far sl_c;
 static void sline(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX c, BYTE st)
 {
     long dx, dy, e, e2;
-    short sx, sy, px, py, cnt;
+    short sx, sy, py, cnt;
     BYTE ro = ropof(d), m = stmask[st], yt, b;
     PIX bk = sty_bk(d);
+    short wq = 0;
     LSTEP_INIT;
     yt = (BYTE)(dy * 4 > dx * 3);
-    cnt = yt ? -4 : 0;
+    /* steil, aber breiter als hoch: die Schritte ohne neue Zeile zaehlt
+       Windows nach links am Anfang, nach rechts am Ende (Kanten.4) */
+    if (yt && dx > dy)
+        wq = (short)((dx - dy) & 0x1FFF) % 24 * 4;
+    cnt = sl_c;
+    if (sx < 0) {
+        cnt += wq;
+        wq = 0;
+    }
+    if (cnt >= 96)
+        cnt -= 96;
     for (;;) {
         if (x0 == x1 && y0 == y1)
             break;                      /* letzter Punkt nicht (Windows) */
@@ -4373,13 +4389,22 @@ static void sline(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
             cpixel(d, x0, y0, c, ro);
         else if (d->bkmode == 2)
             cpixel(d, x0, y0, bk, ro);
-        px = x0; py = y0;
+        py = y0;
         LSTEP;
-        if (yt ? y0 != py : x0 != px)
-            cnt += yt ? 4 : 3;
+        if (!yt)
+            cnt += 3;
+        else if (y0 != py)
+            cnt += 4;
+        if (yt == 1) {
+            cnt--;
+            yt = 2;
+        }
         if (cnt >= 96)
             cnt -= 96;
     }
+    sl_c = cnt + wq;
+    if (sl_c >= 96)
+        sl_c -= 96;
 }
 #pragma code_seg("GDI2_TEXT")
 /* Schraege duenne Linie direkt in den Schatten (256 Farben) bzw. auf die
@@ -5529,6 +5554,7 @@ BOOL API LineTo(HDC h, short x, short y)
             return 1;
     }
     if (!d) return 0;
+    sl_c = 0;
     cline(d, LX(d, d->cx), LY(d, d->cy), LX(d, x), LY(d, y));
     d->cx = x; d->cy = y;
     return 1;
@@ -5540,6 +5566,7 @@ BOOL API Polyline(HDC h, POINT FAR *p, short n)
     if (GXR(h, 0x0325, n, p))
         return 1;
     if (!d || n < 2) return 0;
+    sl_c = 0;
     for (i = 1; i < n; i++)
         cline(d, LX(d, p[i - 1].x), LY(d, p[i - 1].y), LX(d, p[i].x), LY(d, p[i].y));
     return 1;
@@ -5575,6 +5602,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
         pfill(d, n, rp(br->color), br);
         pf_wind = 0;
     }
+    sl_c = 0;
     for (i = 1; i < n; i++)
         cline(d, LX(d, p[i - 1].x), LY(d, p[i - 1].y), LX(d, p[i].x), LY(d, p[i].y));
     cline(d, LX(d, p[n - 1].x), LY(d, p[n - 1].y), LX(d, p[0].x), LY(d, p[0].y));
@@ -5618,6 +5646,7 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
         POINT FAR *q = p + o;
         if (c[k] < 2)
             continue;
+        sl_c = 0;
         for (i = 1; i < c[k]; i++)
             cline(d, LX(d, q[i - 1].x), LY(d, q[i - 1].y), LX(d, q[i].x), LY(d, q[i].y));
     }
@@ -5671,6 +5700,14 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
     } else if (pn && pn->style != 5) {
         PIX c = rp(pn->color);
         BYTE ro = ropof(d);
+        if (pn->style >= 1 && pn->style <= 4 && r - l > 1 && b - t > 1) {
+            sl_c = 0;                   /* ab links oben im Uhrzeigersinn */
+            sline(d, l, t, r - 1, t, c, (BYTE)pn->style);
+            sline(d, r - 1, t, r - 1, b - 1, c, (BYTE)pn->style);
+            sline(d, r - 1, b - 1, l, b - 1, c, (BYTE)pn->style);
+            sline(d, l, b - 1, l, t, c, (BYTE)pn->style);
+            return 1;
+        }
         cfill(d, l, t, r, t + 1, c, ro);
         cfill(d, l, b - 1, r, b, c, ro);
         cfill(d, l, t + 1, l + 1, b - 1, c, ro);
@@ -5985,7 +6022,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
 #define SHF(x0, y0, x1, y1, q) do { \
         if (frei) { rfill(x0, y0, x1, y1, q, 0); if (ax0 != 32767) gdi_dirty(x0, y0, x1, y1); } \
         else cfill(d, x0, y0, x1, y1, q, ro); } while (0)
-    sty = sty && !np && pn->style >= 1 && pn->style <= 4;
+    sty = !np && pn->style >= 1 && pn->style <= 4;
     tgt(d);
     if (tscr && !gdir && !gdi_sbon && !acq_on && ax0 == 32767 && b - t > 2)
         for (y = 0; y < d->c.n; y++)    /* einmal ganz statt je Zeile    */
@@ -6034,7 +6071,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         gdi_dirty(l, t, r, b);
 #undef SHF
     if (sty)
-        ell_sty(d, l, t, r, b, 0, 0, 0, 0, 3, c, pn->style);
+        ell_sty(d, l, t, r, b, ea, eb, 0, 0, 3, c, pn->style);
 }
 BOOL API Ellipse(HDC h, short l, short t, short r, short b)
 {
@@ -6347,13 +6384,14 @@ static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, sho
     }
 }
 /* Rand der Ellipse in Zeile y: L..e-1 und max(m-e+1,e)..R, m = l+r-1 */
+static short __far ew_a, __far ew_e;    /* Halbachsen der Ecken          */
 static short ell_row(short l, short t, short r, short b, short y, short FAR *pe)
 {
-    short L = ell_l(l, t, r, b, y), Lu, Ld, R, e;
+    short L = rr_l(SH_RAND, l, t, r, b, ew_a, ew_e, y), Lu, Ld, R, e;
     if (L >= r)
         return r;
-    Lu = ell_l(l, t, r, b, y - 1);
-    Ld = ell_l(l, t, r, b, y + 1);
+    Lu = rr_l(SH_RAND, l, t, r, b, ew_a, ew_e, y - 1);
+    Ld = rr_l(SH_RAND, l, t, r, b, ew_a, ew_e, y + 1);
     R = r - 1 - (L - l);
     e = Lu > Ld ? Lu : Ld;         /* Nachbar oben/unten draussen */
     if (e > R) e = R + 1;
@@ -6370,6 +6408,7 @@ static short __far ew_x, __far ew_y;
 static void ew_start(short l, short t, short r, short b)
 {
     ew_l = l; ew_t = t; ew_r = r; ew_b = b;
+    ew_a = r - l; ew_e = b - t;
     ew_q = 3;
     ew_yn = ew_ye = ew_n = 0;
 }
@@ -6377,6 +6416,8 @@ static int ew_next(void)
 {
     short L, e, x0, x1, n = 0, m = ew_l + ew_r - 1, h0 = (m + 1) >> 1;
     short cyh = (short)(((long)ew_t + ew_b - 1) >> 1);
+    if (ew_t + ew_e < cyh)
+        cyh = ew_t + ew_e;                      /* RoundRect: Eckenende  */
     if (ew_n > 0) {
         ew_n--;
         ew_x += ew_d;
@@ -6479,8 +6520,9 @@ static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
     short cnt = -1, py;
     BYTE ro = ropof(d), msk = stmask[st];
     PIX bk = sty_bk(d);
-    if (art == 3) {
+    if (art == 3) {                             /* Ecken sx, sy          */
         ew_start(l, t, r, b);
+        ew_a = sx; ew_e = sy;
         if (!ew_next())
             return;
         sx = ew_x; sy = ew_y;
@@ -6503,6 +6545,7 @@ static void ell_sty(struct dcs FAR *d, short l, short t, short r, short b,
         if (cnt >= 96)
             cnt -= 96;
     }
+    sl_c = cnt;                                 /* fuer Sehne, Keil      */
 }
 /* Flaeche von Chord/Pie: Vieleck aus den Randpunkten (nur die Ecken),
    Pie dazu die Mitte. 0 = zu viele Ecken */
@@ -6710,9 +6753,19 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
         arc_wide(d, k, l, t, r, b, ox, oy, w, fu, c);
         return;
     }
-    if (pn->style >= 1 && pn->style <= 4)
-        ell_sty(d, l, t, r, b, sx, sy, ex, ey, fu ? 4 : k, c, (BYTE)pn->style);
-    else if (ew_to(l, t, r, b, sx, sy))
+    if (pn->style >= 1 && pn->style <= 4) {     /* reihum weitergezaehlt */
+        BYTE st = (BYTE)pn->style;
+        sl_c = 0;
+        ell_sty(d, l, t, r, b, sx, sy, ex, ey, fu ? 4 : k == 2 ? 0 : k, c, st);
+        if (k == 1)
+            sline(d, ex, ey, sx, sy, c, st);
+        else if (k == 2) {
+            sline(d, ex, ey, ox, oy, c, st);
+            sline(d, ox, oy, sx, sy, c, st);
+        }
+        return;
+    }
+    if (ew_to(l, t, r, b, sx, sy))
         while (fu || ew_x != ex || ew_y != ey) {
             apx(d, ew_x, ew_y, c, ro);
             ew_next();
