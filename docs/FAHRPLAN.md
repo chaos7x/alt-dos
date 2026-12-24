@@ -282,8 +282,9 @@ Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
   Windows 3.11. Der Dialog war nicht aktiv, und nach dem Schließen
   gingen die Tasten verloren – so blieb die Schreibmarke stehen
   (`docs/WIN16-TEST.md` „Verst“).
-- **Graph 5**: Typname des Objekts („…Diagramm“) und die Achse (90
-  statt 100) weichen von Windows 3.1 ab.
+- **Graph 5**: Achse (90 statt 100) erledigt (24.12.2026, Schrifthöhen
+  wie Windows, `docs/WIN16-TEST.md` „Maße der Schriften“), ebenso die
+  Druckerschrift „Courier 3“. Offen: Typname des Objekts („…Diagramm“).
 
 ### 6. AT-DOS 7.0
 

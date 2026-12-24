@@ -13,7 +13,10 @@ der OFL): nur die Zeichen der Codepages (Westeuropa, Mitteleuropa,
 Griechisch, Kyrillisch, Rahmen und Symbole von CP437/850), ohne die
 OpenType-Layouttabellen. Erzeugt mit tools/mkfonts.py (fontTools) aus dem
 Debian-Paket fonts-liberation. Dazu eine eigene Tabelle "ATwd" mit
-den Breiten der gehinteten Zeichen (gui/ttf.c).
+den Breiten der gehinteten Zeichen (gui/ttf.c), eine Tabelle "ATht" mit
+den Hoehen je Groesse, wie Windows 3.11 sie fuer die Vorbilder meldet
+(gemessen, tests/win16/soll/R_TXT.LOG), und die mittlere Breite nach der
+alten Formel (a-z und Leerzeichen).
 
 Die Oberflaeche nimmt sie, wenn ein Programm Arial, Helvetica, Times New
 Roman, Times, Courier New usw. verlangt und die Schrift nicht da ist

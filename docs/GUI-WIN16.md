@@ -17,7 +17,7 @@ gilt, in Kürze:
   MMSYSTEM mit Aufnahme, WinG, WINSOCK, TOOLHELP. Zahlen und Liste:
   `docs/WIN16-TEST.md` „Stand heute“.
 - **Verhalten**: 12 Messreihen gegen echtes Windows 3.1 (WfW 3.11),
-  6.740 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen und runde
+  7.140 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen und runde
   Ecken mit breitem Stift).
 - **Programme**: Office 4.3c (Word 6, Excel 5 mit VBA, PowerPoint 4,
   Access 2.0) samt OLE 2 In-Place, Office-Setup; Beigaben von WfW 3.11
@@ -26,8 +26,7 @@ gilt, in Kürze:
   Teil C). Hilfe über WINHELP.EXE (`docs/WINHELP.md`), Drucken bis
   PostScript und Druck-Manager (Abschnitt „Drucken“), Klang/MCI
   (`docs/MULTIMEDIA.md`).
-- **Offen** (`docs/FAHRPLAN.md`): Bildpunkt-Reste, Makro-Dialog ohne
-  Vorauswahl und kleine Office-Reste, Rückport nach 5.x, Win32s ganz am
+- **Offen** (`docs/FAHRPLAN.md`): Rückport nach 5.x, Win32s ganz am
   Ende von 6.x.
 
 ## Entscheidungen
@@ -4958,7 +4957,8 @@ er das OLE_S_USEREG von Excel/Graph an Word durch, Word bekam keine
 Verben und schrieb „Zum Bearbeiten müssen Sie doppelklicken“ statt wie
 in WfW „Doppelklicken zum Edit:“. Rest: Word nennt den Typ „Microsoft
 Graph 5.0 Diagramm“, WfW „Microsoft Graph 5.0“; die Achse geht bei uns
-bis 90, in WfW bis 100 (Schriftbreiten?).
+bis 90, in WfW bis 100 – behoben 24.12.2026 (Schrifthöhen aus `VDMX`,
+`docs/WIN16-TEST.md` „Maße der Schriften“).
 
 Schutzverletzung nach Esc (behoben 15.12.2026): Nach Eingabe in die
 Excel-Tabelle und Esc endete Word oft mit einer Schutzverletzung in

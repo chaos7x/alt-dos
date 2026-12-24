@@ -104,17 +104,17 @@ Begründung in `tests/win16/abweich.txt`.
 |---|---|---:|---:|---:|
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 316 | 8 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 228 | 24 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 260 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
-| R_DLG | Dialog-Manager | 176 | 1 | 0 |
+| R_DLG | Dialog-Manager | 190 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 2.915 | 8 | 0 |
-| R_TXT | Text und Schriften | 242 | 0 | 0 |
+| R_TXT | Text und Schriften | 594 | 0 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
-| R_PRN | Drucker-DCs | 127 | 3 | 0 |
+| R_PRN | Drucker-DCs | 129 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML | 142 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **6.740** | **91** | **0** |
+| **Summe** | | **7.140** | **91** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitt „Ringe“ unter „Stand Stufe 4“).
@@ -1804,9 +1804,16 @@ direkt nach StartDoc) lässt die Datei des vorigen stehen wie Windows
   = 36 (interner Abstand 4), HP LaserJet mit 300 dpi 112, dort mit
   DEVICE_FONTTYPE (Art 6); lfWidth = tmAveCharWidth. AT-DOS meldete fest
   16 (PRNTTEST: „Arial 3“ statt „Arial 26“; `ef_size` in misc.c). Die
-  Breiten selbst hängen an der Ersatzschrift und werden nicht verglichen.
-  Rasterschriften auf dem Drucker (PRNTTEST „Courier 3“, Windows hat dort
-  Geräteschriften) bleiben bei den Schriftresten.
+  Breiten selbst werden dort nicht verglichen (seit 24.12.2026 stimmen
+  sie, `TXT.TrueType`).
+- **PRN.Schrift.Drucker.Courier/.Raster** (R_PRN, 24.12.2026): Auf einem
+  Drucker nennt EnumFonts keine Rasterschriften des Bildschirms, dafür
+  zuerst die Geräteschrift „Courier“ (12 Punkt = 10 Zeichen/Zoll, 10
+  Punkt = 12 Zeichen/Zoll, je normal und fett; HP LaserJet III an
+  Windows 3.11). AT-DOS meldete dort System, MS Sans Serif … in
+  Bildschirmgröße (PRNTTEST „Courier 3“). Gezeichnet wird Courier New in
+  der passenden Breite (`prn_ht`), eine Höhe 0 heißt auf dem Drucker 12
+  Punkt. Symbol bleibt in der Liste (Ersatz, skalierbar).
 
 Außerdem lädt ein Symbol-Steuerelement (SS_ICON) sein Symbol aus der
 Instanz der Dialogvorlage (CREATESTRUCT), nicht aus der GUI (PRNTTEST:
@@ -1818,6 +1825,39 @@ gibt die Box mit 80 Spalten Zeilenlänge aus – zwei Zeilen landen in
 einer – behoben (Modi 0/1 roh an die Karte, `docs/DOSBOX.md`). Helle
 Hintergründe blinken in 86Box (Cirrus-BIOS) bei DISPTEST auch unter
 MS-DOS 6.22 – kein Fehler der Box; QEMU zeigt sie hell.
+
+### Maße der Schriften (24.12.2026)
+
+Anlass: Graph 5 teilte die Achse bis 90 statt bis 100. Es richtet sich
+nach der Höhe der Schrift, und die war bei uns bei fast jeder Größe um
+ein bis zwei Punkte kleiner. Gemessen mit GetTextMetrics an Windows 3.11,
+neue Fälle in R_TXT (352 Zeilen, alle gleich):
+
+- **TXT.TrueType**: Arial, Times New Roman und Courier New in vier
+  Schnitten, 8–127 Punkte je em und Zellenhöhen 13–72. Windows nimmt
+  Aufstrich und Abstrich aus der Tabelle `VDMX` der Schrift (Bildschirm
+  und Drucker), nicht gerundet aus den Schrifteinheiten. Bei einer
+  Zellenhöhe gilt von unten die erste Größe, die genau passt, sonst die
+  letzte vor der ersten zu hohen. `gui/ttf.c` (`hoehen`, `zelle_em`)
+  liest `VDMX`; die eigenen Schriften bekommen dafür die Tabelle `ATht`
+  (122 Byte je Schrift, `tools/mkfonts.py --hoehen` rechnet sie aus den
+  Sollwerten). `tmExternalLeading` ist in Windows 3.1 immer 0, auch wenn
+  die Schrift eine Zeilenlücke nennt. `tmAveCharWidth` war rund ein
+  Drittel zu groß, weil Liberation den Mittelwert aller Zeichen einträgt;
+  jetzt gilt die Formel der alten OS/2-Tabelle (a–z und Leerzeichen).
+  EnumFonts nennt weiter gerundete Höhen (R_PRN).
+- **TXT.Raster**: MS Sans Serif/Helv, MS Serif und Courier. Gezeichnet
+  werden sie bei uns mit Arial, Times New Roman und Courier New, die Maße
+  kommen aber aus `ras_tab` (ttf.c) wie bei Windows, fett wird aus dem
+  normalen Schnitt nachgebildet. Dialoge mit eigener Schrift sind damit
+  so groß wie unter Windows 3.11 (Word 6 „Tips und Tricks“, „Objekt
+  einfügen“).
+
+Bekannt: Mit den echten Microsoft-Schriften weichen 8 und 9 Punkte je em
+um höchstens einen Punkt ab (Windows nimmt dort nicht `VDMX`). Die
+fetten eigenen Schriften haben mit 11 und 12 Punkten nur einen Punkt
+breite Striche (Arial zwei) und wirken dort kaum fett. Geprüft in QEMU:
+RUNALL 0 ungeklärt, Word 6, Excel 5 und Graph 5 neben Windows 3.11.
 
 ### win16test von osFree (21.12.2026)
 

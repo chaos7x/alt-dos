@@ -419,6 +419,8 @@ static const struct { const char *n; BYTE pf, cs; } fonts[] = {
     { "Symbol",        0x52, 2 },               /* FF_DECORATIVE        */
     { "Terminal",      0x31, 0xFF },            /* OEM                  */
 };
+#define EF_COUR 3                       /* Plaetze in fonts[]            */
+#define EF_SYM  5
 static BYTE ef_lf[50], ef_tm[31];
 #include "ttf.h"
 /* Teiltext ohne Gross/klein */
@@ -448,11 +450,26 @@ short API MulDiv(short a, short b, short c);
 HDC   API GetDC(HWND h);
 short API ReleaseDC(HWND w, HDC h);
 static BYTE ef_dev;
+/* Drucker: Aufloesung im TEXTMETRIC (tmDigitizedAspectX/Y)              */
+static void ef_asp(HDC h)
+{
+    *(short *)(ef_tm + 27) = GetDeviceCaps(h, 88);
+    *(short *)(ef_tm + 29) = GetDeviceCaps(h, 90);
+}
+static short ef_call(DWORD proc, DWORD data, WORD typ)
+{
+    ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
+    ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
+    ef_w[4] = typ;
+    ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
+    return (short)call16((void FAR *)proc,
+                         cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
+}
 /* Skalierbare Schriften meldet Windows 3.1 in 32 Punkt Geviert je 96 dpi
    des Geraets (Schirm: Hoehe 36, HP LaserJet mit 300 dpi: 112 - in WfW
    gemessen, R_PRN PRN.Schrift); lfHeight = tmHeight, lfWidth =
    tmAveCharWidth, auf einem Drucker zusaetzlich DEVICE_FONTTYPE */
-static void ef_size(HDC h)
+static void ef_size(HDC h, int face)
 {
     HDC d = h ? h : GetDC(0);
     HGDIOBJ f, o;
@@ -464,6 +481,8 @@ static void ef_size(HDC h)
     if (o) {
         GetTextMetrics(d, (void FAR *)ef_tm);
         SelectObject(d, o);
+        /* EnumFonts nennt gerundete Hoehen, keine aus VDMX */
+        tt_enummet(face, MulDiv(32, GetDeviceCaps(d, 90), 96), (short FAR *)ef_tm);
     }
     if (f)
         DeleteObject(f);
@@ -478,11 +497,36 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
 {
     short r = 1;
     WORD i;
-    (void)h;
+    BYTE drk = (BYTE)(h && GetDeviceCaps(h, 2) == 2);   /* TECHNOLOGY: Drucker */
     if (!proc)
         return 0;
+    /* Drucker: statt der Rasterschriften des Bildschirms die Geraeteschrift
+       Courier wie beim HP LaserJet - 10 Zeichen/Zoll mit 12 Punkt und 12 mit
+       10 Punkt, ohne Namen nur die erste (gemessen an Windows 3.11; vorher
+       bot PRNTTEST "Courier 3" an). Gezeichnet wird Courier New */
+    for (i = 0; drk && r && i < 4 && (!i || face); i++) {
+        short y = GetDeviceCaps(h, 90), x = GetDeviceCaps(h, 88);
+        if (face && fstricmp(face, fonts[EF_COUR].n))
+            break;
+        fmemset((void FAR *)ef_lf, 0, sizeof(ef_lf));
+        tm_fill(ef_tm);
+        ((short *)ef_tm)[0] = ((short *)ef_lf)[0] = MulDiv(y, i & 2 ? 10 : 12, 72);
+        ((short *)ef_tm)[1] = ((short *)ef_tm)[0] * 3 / 4;
+        ((short *)ef_tm)[2] = ((short *)ef_tm)[0] - ((short *)ef_tm)[1];
+        ((short *)ef_tm)[3] = ((short *)ef_tm)[4] = 0;
+        ((short *)ef_tm)[5] = ((short *)ef_tm)[6] = ((short *)ef_lf)[1] = x / (i & 2 ? 12 : 10);
+        ((short *)ef_tm)[7] = ((short *)ef_lf)[4] = i & 1 ? 700 : 400;
+        ef_lf[14] = 2; ef_lf[15] = 1;           /* OUT_CHARACTER, CLIP_CHARACTER */
+        ef_lf[17] = 0x31;
+        ef_tm[23] = 0x38;                       /* FF_MODERN, TMPF_DEVICE */
+        fstrncpy((LPSTR)(ef_lf + 18), fonts[EF_COUR].n, 32);
+        ef_asp(h);
+        r = ef_call(proc, data, 3);             /* RASTER_ + DEVICE_FONTTYPE */
+    }
     for (i = 0; i < sizeof(fonts) / sizeof(fonts[0]) && r; i++) {
         if (face && fstricmp(face, fonts[i].n))
+            continue;
+        if (drk && i != EF_SYM)
             continue;
         fmemset((void FAR *)ef_lf, 0, sizeof(ef_lf));
         ((short *)ef_lf)[0] = FONT_H;           /* lfHeight             */
@@ -492,14 +536,13 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         ef_lf[17] = fonts[i].pf;                /* lfPitchAndFamily     */
         fstrncpy((LPSTR)(ef_lf + 18), fonts[i].n, 32);
         tm_fill(ef_tm);
+        if (drk) {                              /* Symbol: skalierbar    */
+            ef_size(h, -1);
+            ef_asp(h);
+        }
         ef_tm[23] = (BYTE)((fonts[i].pf & 0xF0) | ((fonts[i].pf & 3) == 2));  /* Bit 0 = variabel */
         ef_tm[24] = fonts[i].cs;
-        ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
-        ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
-        ef_w[4] = 1;                            /* RASTER_FONTTYPE      */
-        ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
-        r = (short)call16((void FAR *)proc,
-                          cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
+        r = ef_call(proc, data, drk ? 6 : 1);  /* RASTER_FONTTYPE     */
     }
     /* TrueType- und Type-1-Familien (gui/ttf.c, t1.c), jede einmal;
        dahinter die Grundschriften, die nur ueber den Ersatz da sind */
@@ -517,16 +560,13 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
                     break;
             if (k < i)
                 continue;
+            if ((st & 0x40) && drk)
+                continue;
             if (st & 0x40) {                    /* Rasterschrift (.FON): */
                 if (face && fstricmp(face, fam))    /* jede Groesse,     */
                     continue;                   /* ohne Namen die erste  */
                 for (k = 0; r && tt_rsenum(i, k, ef_lf, ef_tm); k++) {
-                    ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
-                    ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
-                    ef_w[4] = 1;                /* RASTER_FONTTYPE      */
-                    ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
-                    r = (short)call16((void FAR *)proc,
-                                      cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
+                    r = ef_call(proc, data, 1); /* RASTER_FONTTYPE      */
                     if (!face)
                         break;
                 }
@@ -549,15 +589,12 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
         ef_lf[16] = 1;                          /* DRAFT_QUALITY        */
         ef_lf[17] = pf;
         fstrncpy((LPSTR)(ef_lf + 18), fam, 32);
-        ef_size(h);
+        ef_size(h, tt_find(fam, 0));
+        if (drk)
+            ef_asp(h);
         ef_tm[23] = (BYTE)((pf & 0xF0) | ((st & 0x10) ? 0 : 1) | ((st & 0x80) ? 2 : 2 | 4));
         ef_tm[24] = ef_lf[13];
-        ef_w[0] = SELOF((void FAR *)ef_lf); ef_w[1] = OFFOF((void FAR *)ef_lf);
-        ef_w[2] = SELOF((void FAR *)ef_tm); ef_w[3] = OFFOF((void FAR *)ef_tm);
-        ef_w[4] = (st & 0x80) ? 0 : 4 | ef_dev; /* Type 1: kein TrueType */
-        ef_w[5] = HIWORD(data); ef_w[6] = LOWORD(data);
-        r = (short)call16((void FAR *)proc,
-                          cur_task >= 0 ? wt[cur_task].hinst : 0, 7, ef_w);
+        r = ef_call(proc, data, (st & 0x80) ? 0 : 4 | ef_dev); /* Type 1: kein TrueType */
     }
     return r;
 }

@@ -21,8 +21,16 @@
 # Breite vom gerundeten linearen Wert abweicht - eine volle hdmx-Tabelle
 # waere rund 100 KB groesser und passte nicht auf die Disketten.
 #
+# Und die Tabelle "ATht" mit den Hoehen je Groesse (hoehen in gui/ttf.c):
+# Windows 3.1 meldet fuer Arial, Times New Roman und Courier New andere
+# Hoehen als die gerundeten, Programme teilen danach Zeilen und Achsen ein.
+# Die Werte sind an Windows 3.11 mit GetTextMetrics gemessen (Sollwerte
+# TXT.TrueType in tests/win16/soll/R_TXT.LOG), gespeichert wird je Groesse
+# nur die Abweichung vom gerundeten Wert.
+#
 # Aufruf: python3 tools/mkfonts.py [Quellverzeichnis] -> fonts/*.TTF
 #         python3 tools/mkfonts.py --breiten   (nur ATwd in fonts/ erneuern)
+#         python3 tools/mkfonts.py --hoehen    (nur ATht und mittlere Breite)
 # (braucht fontTools und freetype-py: pip install fonttools freetype-py).
 # Die Ergebnisse liegen im Repository, build.sh braucht das Skript nicht.
 import os, struct, sys
@@ -120,7 +128,59 @@ def widths(path):
     return len(t.data)
 
 
+SOLL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests",
+                    "win16", "soll", "R_TXT.LOG")
+VORBILD = {"ATSANS": "Arial", "ATSERIF": "Times", "ATMONO": "CourierNew"}
+SCHNITT = {"": "normal", "B": "fett", "I": "normalkursiv", "Z": "fettkursiv"}
+
+
+# Gewichte fuer xAvgCharWidth nach der Fassung 0 der Tabelle OS/2 (a-z und
+# Leerzeichen, OpenType-Beschreibung). Liberation traegt den Mittelwert aller
+# Zeichen ein (Fassung 3), rund ein Drittel mehr - tmAveCharWidth war damit zu
+# gross, Arial mit 32 Punkten 19 statt 14.
+GEWICHT = dict(zip("abcdefghijklmnopqrstuvwxyz ",
+                   [64, 14, 27, 35, 100, 20, 14, 42, 63, 3, 6, 35, 20, 56, 56,
+                    17, 4, 49, 56, 71, 31, 10, 18, 3, 18, 2, 166]))
+
+
+def heights(path):
+    """Tabelle ATht aus den Sollwerten in die Schrift schreiben, dazu die
+    mittlere Breite."""
+    fn = os.path.basename(path)[:-4]
+    base = next(b for b in VORBILD if fn.startswith(b))
+    key = "TXT.TrueType.%s.%s.em." % (VORBILD[base], SCHNITT[fn[len(base):]])
+    m = {}
+    for z in open(SOLL, encoding="latin-1"):
+        if z.startswith(key):
+            k, v = z.split("  ", 1)
+            for i, w in enumerate(v.split()):
+                h, a, il = map(int, w.split("/"))
+                m[int(k[len(key):]) + i] = (a, h - a)
+    f = TTFont(path, recalcTimestamp=False)
+    upem, os2 = f["head"].unitsPerEm, f["OS/2"]
+    cmap = f.getBestCmap()
+    os2.xAvgCharWidth = sum(g * f["hmtx"][cmap[ord(c)]][0]
+                            for c, g in GEWICHT.items()) // 1000
+    p0 = min(m)
+    out = bytearray([p0, len(m)])
+    for p in range(p0, p0 + len(m)):
+        d = [w - (u * p + upem // 2) // upem + 8
+             for w, u in zip(m[p], (os2.usWinAscent, os2.usWinDescent))]
+        assert 0 <= min(d) and max(d) <= 15, (path, p, d)
+        out.append(d[0] << 4 | d[1])
+    t = DefaultTable("ATht")
+    t.data = bytes(out)
+    f["ATht"] = t
+    f.save(path)
+    return len(out)
+
+
 def main():
+    if sys.argv[1:] == ["--hoehen"]:
+        for n in sorted(os.listdir(OUT)):
+            if n.endswith(".TTF"):
+                print(n, "ATht", heights(os.path.join(OUT, n)))
+        return
     if sys.argv[1:] == ["--breiten"]:
         for n in sorted(os.listdir(OUT)):
             if n.endswith(".TTF"):
@@ -142,6 +202,7 @@ def main():
             out = os.path.join(OUT, fn + suf + ".TTF")
             f.save(out)
             widths(out)
+            heights(out)
             print(out, os.path.getsize(out))
 
 

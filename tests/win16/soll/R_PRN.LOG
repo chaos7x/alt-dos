@@ -219,4 +219,6 @@ PRN.Schrift.Drucker.Arial.lf "112/=tmAve/400 out3 clip2 q1"
 PRN.Schrift.Drucker.Arial.tm "112/91/12"
 PRN.Schrift.Drucker.Arial.typ 6
 PRN.Schrift.Drucker.Arial 1
+PRN.Schrift.Drucker.Courier "12 Punkt, 10 Zeichen, typ3 w400 pf38 il0"
+PRN.Schrift.Drucker.Raster 0
 # Ende
