@@ -3293,9 +3293,28 @@ void rg_paramerr(void)
     glogn("  Wert ", RG(9));
 }
 
+static struct fapi_mouevtime ev;
+/* Stand der Maus jetzt: das neueste Ereignis, das user_input noch nicht
+   geholt hat (es bleibt in der Schlange) - sonst der bekannte. Word 6
+   wartet nach dem Druecken in einer Schleife aus GetAsyncKeyState und
+   GetCursorPos; das Loslassen sah es so nie und begann ein Ziehen, der
+   Klick hob die Auswahl des Objekts auf (24.12.2026) */
+static BYTE mou_now(POINT FAR *p)
+{
+    BYTE b = mbtn;
+    short x = mpos.x, y = mpos.y;
+    if (!MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK)) {
+        b = ev.e.buttons;
+        if (mswap)
+            b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
+        x = ev.e.x; y = ev.e.y;
+    }
+    if (p) { p->x = x; p->y = y; }
+    return b;
+}
+
 void user_input(void)
 {
-    static struct fapi_mouevtime ev;
     WORD k;
     short n = 0;
     if (cs_on)
@@ -5629,7 +5648,7 @@ short API GetAsyncKeyState(short vk)
 {
     if (vk == 1 || vk == 2) {
         BYTE b = (BYTE)vk;
-        short r = (mbtn & b) ? (short)0x8000 : 0;
+        short r = (mou_now(0) & b) ? (short)0x8000 : 0;
         if (mpress & b)
             r |= 1;
         mpress &= ~b;
@@ -6256,7 +6275,7 @@ DWORD API GetMessagePos(void) { return MAKELONG(mpos.x, mpos.y); }
 DWORD API GetMessageTime(void) { return ticks() * 10; }  /* Word 6: ungefaehr */
 void API GetCursorPos(POINT FAR *p)
 {
-    if (p) { p->x = mpos.x; p->y = mpos.y; }
+    if (p) mou_now(p);
 }
 /* stellt nur den Zeiger der GUI um - die naechste Mausbewegung kommt
    vom Kernel wieder als Abstand dazu */

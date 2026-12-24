@@ -114,7 +114,7 @@ Begründung in `tests/win16/abweich.txt`.
 | R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **7.224** | **91** | **0** |
+| **Summe** | | **7.307** | **92** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).

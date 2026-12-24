@@ -17,7 +17,7 @@ gilt, in Kürze:
   MMSYSTEM mit Aufnahme, WinG, WINSOCK, TOOLHELP. Zahlen und Liste:
   `docs/WIN16-TEST.md` „Stand heute“.
 - **Verhalten**: 12 Messreihen gegen echtes Windows 3.1 (WfW 3.11),
-  7.224 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen, Bögen,
+  7.307 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen, Bögen,
   Tortenstücke und runde Ecken mit breitem Stift).
 - **Programme**: Office 4.3c (Word 6, Excel 5 mit VBA, PowerPoint 4,
   Access 2.0) samt OLE 2 In-Place, Office-Setup; Beigaben von WfW 3.11
@@ -4975,6 +4975,11 @@ gemessen:
   Windows (Rückgabe 1, Titel nach wParam, `NCA_*` in `wnd.sized`; das
   Aktivieren setzt es zurück), R_USER `KindTitel.NCAct*`, `HauptTitel.*`.
   Rest: das Fenster steht bei uns 58 Punkte tiefer.
+- Klick auf das ausgewählte Objekt: Word wartet nach dem Drücken in einer
+  Schleife aus GetAsyncKeyState/GetCursorPos (~250 ms) auf das Loslassen.
+  Die GUI kannte nur den Stand der letzten geholten Nachricht, Word begann
+  ein Ziehen, der Klick hob die Auswahl auf. Beide Aufrufe sehen jetzt das
+  neueste Ereignis der Schlange (`mou_now`, `MOU_PEEK`), wie Windows.
 - Registrierung (SHELL.DLL), R_IPC `SHELL.Reg.*`: leere Pfadteile
   (`\a`, `a\`, `a\\b`) lehnt Windows 3.1 überall mit Fehler 2 ab, der
   Ergebniszeiger bzw. Puffer bleibt bei Fehlern unberührt, und
