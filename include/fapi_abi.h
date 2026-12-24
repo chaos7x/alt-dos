@@ -882,8 +882,10 @@ struct fapi_devioctl {
                                        Treiber (DRV_GFX)                   */
 #define DDI_LIST           12       /* buf: Auftraege hintereinander, je
                                        struct ddi_lfill oder ddi_lmono mit
-                                       Bildpunkten dahinter (ab 1.3); nur
-                                       mit DDI_SYNC. Falsche Angaben: der
+                                       Bildpunkten dahinter (ab 1.3).
+                                       Meldet der Treiber DDIC_SYNC nicht,
+                                       ist bei der Rueckkehr alles
+                                       gezeichnet. Falsche Angaben: der
                                        Rest der Liste entfaellt (FAPI_ERROR,
                                        der Aufrufer zeichnet alles neu)   */
 /* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):

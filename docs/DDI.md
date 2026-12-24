@@ -219,10 +219,12 @@ Treiber `drivers/gfxddi.h`.
   eine Textzeile. Der Puffer enthält die Aufträge hintereinander,
   Bildpunkte gleich hinter ihrem Kopf, jede Bildzeile auf ein
   Doppelwort aufgefüllt; der Treiber stellt den Zustand der Einheit nur
-  einmal ein. Eine Bitmap hat höchstens 1.792 Doppelworte. Nur
-  zusammen mit `DDI_SYNC`. Ein Treiber mit `DDIC_LIST`, `DDIC_SYNC` und
-  Zeiger in Hardware bekommt in der GUI die Karte als maßgebliches Bild
-  (`docs/GUI-NATIV.md` „Die Karte zeichnet selbst“). Bisher `MGA.SYS`.
+  einmal ein. Eine Bitmap hat höchstens 1.792 Doppelworte.
+  Meldet der Treiber `DDIC_SYNC` nicht, ist bei der Rückkehr alles
+  gezeichnet. Ein Treiber mit `DDIC_LIST` bekommt in der GUI die Karte
+  als maßgebliches Bild (`docs/GUI-NATIV.md` „Die Karte zeichnet
+  selbst“). Alle vier können es: `MGA.SYS`, `W32.SYS`, `S3VIRGE.SYS`,
+  `CIRRUS.SYS`.
 - **Zustand und Sitzungen** bleiben wie gehabt: `DH_GFXFG` (darf ich
   zeichnen?), `DRV_GFX` (Bild kommt/geht, Zeiger herstellen),
   `DH_GFXMODE` (eigene Modi). Lehnt der Treiber hinten ab

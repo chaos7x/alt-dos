@@ -2,7 +2,7 @@
 /*
  * acq.c - Auftragsliste fuer die 2D-Einheit (DDI_LIST, docs/DDI.md)
  *
- * Probebau: die Karte zeichnet Flaechen, Linien und Text selbst, statt dass
+ * Die Karte zeichnet Flaechen, Text und Bitmaps selbst (6.7), statt dass
  * die Oberflaeche die fertigen Bildpunkte aus dem Schattenbild ueber den
  * Bus kopiert. Die Auftraege sammeln sich hier und gehen mit einem Treiber-
  * aufruf hinaus - vor jedem anderen Zugriff auf die Karte (acc_sync) und am

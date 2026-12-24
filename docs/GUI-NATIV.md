@@ -1672,7 +1672,7 @@ dem Schatten.
 ### Die Karte zeichnet selbst (6.7, 24.12.2026)
 
 Entscheidung des Nutzers: Ist ein Kartentreiber da, der es kann
-(`DDIC_LIST` + `DDIC_SYNC` + Zeiger in Hardware, bisher `MGA.SYS`), ist
+(`DDIC_LIST`: `MGA.SYS`, `W32.SYS`, `S3VIRGE.SYS`, `CIRRUS.SYS`), ist
 in allen Farbtiefen das Bild auf der Karte maßgeblich, nicht mehr das
 Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 `SET GUIKARTE=0` vor dem Start der GUI schaltet auf den alten Weg.
@@ -1691,6 +1691,11 @@ Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 - **Lesen von der Karte ist teuer** (warten und über den Bus): `GetPixel`
   liest Blöcke von 16×8, Umkehren in 256 Farben (Tabelle `inv8`, kann
   keine Einheit) wird gesammelt und am Stück erledigt (`iq_run`).
+- **Mauszeiger ohne Hardware** (Tseng in High und True Color): die GUI
+  zeichnet ihn auf die Karte und sichert, was darunter steht (`cu_sel`,
+  4 KB). Wer auf der Karte zeichnet, kopiert oder von ihr liest, ruft
+  vorher `cu_hit` (nimmt ihn weg, wenn er im Weg ist), `gdi_flush` malt
+  ihn wieder.
 - **Bild verloren** (Sitzung hinten, Karte hängt): alle Fenster zeichnen
   sich neu (`user_repaint_all`), denn eine Kopie gibt es nicht mehr.
 
@@ -1707,10 +1712,24 @@ Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 | Access neu zeichnen | 117 / 49 / – | 38 / 24 / – |
 | PowerPoint Folie | 66 / 48 / 29 | 55 / 54 / 24 |
 
+Die übrigen Karten, 640×480 in High Color, Median in ms, vorher / jetzt
+(S3 schwankt in 86Box mit der Last des Wirtsrechners, einzeln gemessen):
+
+| Vorgang | Tseng W32p | Cirrus GD5434 PCI | S3 Trio3D/2X |
+|---|---|---|---|
+| Word Bild ab | 22,4 / 16,5 | 25,4 / 17,6 | 18,4 / 16,2 |
+| Word neu zeichnen | 24,8 / 21,1 | 28,7 / 22,9 | 22,4 / 19,9 |
+| Excel Bild ab | 6,2 / 2,7 | 6,6 / 2,9 | – |
+| Excel Pfeiltaste | 6,1 / 2,4 | 6,9 / 2,9 | – |
+| Excel neu zeichnen | 26,9 / 16,5 | 31,8 / 18,3 | – |
+| Access neu zeichnen | 38,3 / 22,8 | 46,2 / 24,9 | – |
+
 Geprüft in 86Box: Schlussbilder von Word, Excel, Access und PowerPoint
 gleich wie vorher; Zufallsszenen aus elf Zeichenarten in 8, 16 und 32 Bit
 ohne einen abweichenden Punkt; Win16-Testreihe mit und ohne Karte
-bytegleich (8 Bit); Wechsel zu einer DOS-Box mit Grafik und zurück. QEMU
+bytegleich (8 Bit); Wechsel zu einer DOS-Box mit Grafik und zurück –
+alles mit Matrox, Tseng, S3 und Cirrus. Zufallsszenen dazu mit dauernd
+bewegtem Mauszeiger (Tseng 8 und 16 Bit, ViRGE/DX 32 Bit). QEMU
 ohne Kartentreiber (16 und 256 Farben): Testreihe bytegleich mit dem
 Stand davor.
 

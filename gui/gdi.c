@@ -561,6 +561,8 @@ static const WORD cur_xor[16] = {
     0x0000, 0x4000, 0x6000, 0x7000, 0x7800, 0x7C00, 0x7E00, 0x7F00,
     0x7F80, 0x7C00, 0x6C00, 0x4600, 0x0600, 0x0300, 0x0300, 0x0000
 };
+static void cu_hit(short x0, short y0, short x1, short y1);
+static void blitpx(short y0, short y1, short x0, short x1);
 static short cux = -1, cuy, cnx, cny;   /* gezeichnet (Ecke) / Maus      */
 static short cpx, cpy;                  /* Mausstelle beim Zeichnen      */
 static BYTE cun, cur_new;               /* Zeilen gezeichnet, neue Form  */
@@ -959,6 +961,8 @@ static void blit8r(short y0, short y1, short x0, short x1, BYTE rd)
     if (x1 > SCR_W) x1 = SCR_W;
     if (x0 >= x1)
         return;
+    if (cux >= 0)
+        cu_hit(x0, y0, x1, y1);
     n = (x1 - x0) * bpx; xb = x0 * bpx;
     lin = mulw(y0, vpitch) + xb;
     for (y = y0; y < y1; y++, lin += vpitch) {
@@ -1004,6 +1008,8 @@ static BYTE acq_img(short x, short y, short w, short h, short sy, WORD sb)
     WORD n = (WORD)w * bpx, st = (n + 3) & ~3u;
     if (mulw(st, h) > ACQ_MAX || st > ACQ_STR)
         return 0;
+    if (cux >= 0)
+        cu_hit(x, y, x + w, y + h);
     acc_run = 1;
     while (h > 0) {
         short k = ACQ_STR / st, i;
@@ -1020,16 +1026,82 @@ static BYTE acq_img(short x, short y, short w, short h, short sy, WORD sb)
     }
     return 1;
 }
-/* n Byte ab s an Punkt x der Zeile y direkt auf die Karte */
-static void card_row(short x, short y, const BYTE FAR *s, WORD n)
+/* n Byte an Punkt x der Zeile y: ab s direkt auf die Karte, rd = 1
+   von dort nach s */
+#define card_row(x, y, s, n) card_rw(x, y, (BYTE FAR *)(s), n, 0)
+static void card_rw(short x, short y, BYTE FAR *s, WORD n, BYTE rd)
 {
     DWORD lin = mulw(y, vpitch) + (WORD)x * bpx;
     WORD off = (WORD)lin, k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
     if (b8_bank((WORD)(lin >> 16)))
         return;
-    fmemcpy(MKFP(phys, off), s, k);
-    if (k < n && !b8_bank((WORD)(lin >> 16) + 1))
-        fmemcpy(MKFP(phys, 0), s + k, n - k);
+    if (rd)
+        fmemcpy(s, MKFP(phys, off), k);
+    else
+        fmemcpy(MKFP(phys, off), s, k);
+    if (k < n && !b8_bank((WORD)(lin >> 16) + 1)) {
+        if (rd)
+            fmemcpy(s + k, MKFP(phys, 0), n - k);
+        else
+            fmemcpy(MKFP(phys, 0), s + k, n - k);
+    }
+}
+/* Gezeichneter Zeiger ohne Schattenbild (Treiber ohne Zeiger in dieser
+   Farbtiefe, W32.SYS in High und True Color): was darunter steht, sichert
+   cu_sel. Wer auf der Karte zeichnet oder liest, ruft vorher cu_hit */
+static WORD cu_sel;
+static short cu_w;
+static void cu_hide(void)
+{
+    short r, x = cux;
+    cux = -1;
+    for (r = 0; r < cun; r++)
+        card_rw(x, cuy + r, (BYTE FAR *)MKFP(cu_sel, r * 128), cu_w * bpx, 0);
+}
+static void cu_hit(short x0, short y0, short x1, short y1)
+{
+    if (cux >= 0 && acq_on && x0 < cux + cu_w && x1 > cux && y0 < cuy + cun && y1 > cuy)
+        cu_hide();
+}
+static void cu_draw(void)
+{
+    static BYTE __far l[128];
+    short r, b, x = cur_org(), lx = co_lx, ty = co_ty;
+    cpx = cnx; cpy = cny;
+    cur_new = 0;
+    cu_w = 32 - lx;
+    if (cu_w > SCR_W - x)
+        cu_w = SCR_W - x;
+    if (cu_w <= 0)
+        cu_w = cun = 0;
+    cuy = co_y;
+    for (r = 0; r < cun; r++) {
+        DWORD v = cs_bits(ty + r) << lx, a = cs_a << lx;
+        card_rw(x, cuy + r, l, cu_w * bpx, 1);
+        fmemcpy(MKFP(cu_sel, r * 128), l, cu_w * bpx);
+        for (b = 0; b < cu_w; b++, a <<= 1, v <<= 1) {
+            PIX c = (long)a < 0 ? 0 : TC ? ((DWORD FAR *)l)[b] : hc ? ((WORD FAR *)l)[b] : l[b];
+            if ((long)v < 0)
+                c ^= PWHITE;
+            if (TC)
+                ((DWORD FAR *)l)[b] = c;
+            else if (hc)
+                ((WORD FAR *)l)[b] = (WORD)c;
+            else
+                l[b] = (BYTE)c;
+        }
+        card_rw(x, cuy + r, l, cu_w * bpx, 0);
+    }
+    cux = x;
+}
+/* gezeichneten Zeiger von der Karte nehmen */
+static void cur_away(void)
+{
+    if (acq_on)
+        cu_hide();
+    else
+        blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
+    cux = -1;
 }
 #pragma code_seg("gdi_TEXT")
 static void blitpx(short y0, short y1, short x0, short x1)
@@ -1051,6 +1123,10 @@ static void cur_draw(void)
     short r, p, b, x, lx, ty, y, sh;
     if (hwc) {                          /* Zeiger in Hardware (MGA.SYS)   */
         hwc_upd();
+        return;
+    }
+    if (acq_on) {
+        cu_draw();
         return;
     }
     x = cur_org(); lx = co_lx; ty = co_ty; y = co_y; sh = x & 7;
@@ -1172,8 +1248,7 @@ extern void gdi_flush(void)
         held = 0;
     if (hold) {
         if (moved && cux >= 0) {
-            blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
-            cux = -1;
+            cur_away();
         }
         if (moved)
             cur_draw();
@@ -1184,6 +1259,8 @@ extern void gdi_flush(void)
         iq_run();
     if (acq_n)
         acq_send();
+    if (acq_on && !hwc && cur_on && cux < 0)
+        moved = 1;                      /* Zeiger war im Weg              */
     if (b8) {                           /* Rueckkehr aus dem Hintergrund */
         cbank = 0xFFFF;
         if (dx0 >= dx1 && !moved && !b8_all && ++poll < 10)
@@ -1209,8 +1286,7 @@ extern void gdi_flush(void)
         return;
     if (cux >= 0 && (moved || (dx0 < dx1 && cux < dx1 + 8 && cux + 40 > dx0 &&
                                cuy < dy1 && cuy + cun > dy0))) {
-        blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);  /* alter Zeiger weg */
-        cux = -1;
+        cur_away();                     /* alter Zeiger weg              */
     }
     dr_blit();
     if (cur_on && cux < 0)
@@ -1265,6 +1341,8 @@ static void iq_run(void)
     iqn = 0;
     for (i = 0; i < m; i++) {
         short y, x, k, n;
+        if (cux >= 0)
+            cu_hit(iq[i][0], iq[i][1], iq[i][2], iq[i][3]);
         for (y = iq[i][1]; y < iq[i][3]; y++)
             for (x = iq[i][0]; x < iq[i][2]; x += n) {
                 DWORD lin = mulw(y, vpitch) + (WORD)x;
@@ -1319,6 +1397,8 @@ static void card_on(short x0, short y0, short x1, short y1)
 {
     if (iqn)
         iq_hit(x0, y0, x1, y1);
+    if (cux >= 0)
+        cu_hit(x0, y0, x1, y1);
     acc_run = 1;
     if (x0 < vx1 && x1 > vx0 && y0 < vy1 && y1 > vy0) {
         if (dx0 < dx1) {
@@ -1369,9 +1449,10 @@ static void acc_sync(void)
     if (acq_n)
         acq_send();
     acc_run = 0;
-    if (acc_call(DDI_SYNC, 2))
+    if ((acc_caps & DDIC_SYNC) && acc_call(DDI_SYNC, 2))
         b8_all = 1;
 }
+#pragma code_seg("acq_TEXT")
 /* Zeigerform an den Treiber (struct mga_cursor in fbuf aus krnl.c - DGROUP
    ist knapp, die Form wechselt selten) */
 extern char fbuf[264];
@@ -1461,23 +1542,26 @@ static void acc_setup(void)
         hwc_on = 2;
         cur_new = 0;
         if (cux >= 0)                   /* gezeichneten Zeiger weg        */
-            blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
-        cux = -1;
+            cur_away();
         glogfn(s_hwc, 1);
     }
     {                                   /* SET GUIKARTE=0: wie bisher     */
         char tv[4];
-        if (hwc && (acc_caps & (DDIC_LIST | DDIC_SYNC)) == (DDIC_LIST | DDIC_SYNC) &&
-            (NK_FAILED(DosGetEnv("GUIKARTE", tv, sizeof(tv))) || tv[0] != '0'))
+        if ((acc_caps & DDIC_LIST) &&
+            (NK_FAILED(DosGetEnv("GUIKARTE", tv, sizeof(tv))) || tv[0] != '0') &&
+            (hwc || cu_sel || (cu_sel = seg_new(32 * 128)) != 0)) {
+            if (cux >= 0)
+                cur_away();
             acq_on = 1;
+        }
     }
 }
+#pragma code_seg("gdi_TEXT")
 /* Zeiger weg, wenn er den Bereich beruehrt (kommt mit gdi_flush zurueck) */
 static void acc_pre(short x0, short y0, short x1, short y1)
 {
     if (cux >= 0 && x0 < (cux & ~7) + 40 && x1 > (cux & ~7) && y0 < cuy + cun && y1 > cuy) {
-        blitpx(cuy, cuy + cun, cux & ~7, (cux & ~7) + 40);
-        cux = -1;
+        cur_away();
     }
 }
 #define ACC_RUN() (acc_run = (BYTE)((acc_caps & DDIC_SYNC) != 0))
