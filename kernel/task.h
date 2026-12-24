@@ -8,14 +8,30 @@
 #include "ifs.h"
 
 /* LDT je Task: Eintrag 0 Code, 1 Daten/Stack, ab 2 per DosAllocSeg */
-#define NLDT_MAX    1024            /* 5.6.1: LDT-Eintraege je Task; Word 6 braucht
-                                       611, Access 2.0 595. Hoechstwert: LDTD
-                                       (NTASK * NLDT * 8) ist damit genau 64 KB */
-#define NLDT_MIN    256             /* unter 3 MB RAM (vorher 64 unter 3,5 MB) */
+#define NLDT_MAX    512             /* Eintraege beim Start eines Tasks      */
+#define NLDT_MIN    256             /* ... unter 3 MB RAM                    */
+#define NLDT_TOP    8192            /* so weit waechst sie (kf_ldt_grow, shrseg.c):
+                                       Win16-Programme teilen sich die LDT der
+                                       GUI, Word 6 allein braucht 611        */
+#if NLDT_MAX > 1024
+#error ne_sh reicht nur fuer 1024 gemeinsame Eintraege
+#endif
 extern unsigned nldt;               /* ldt_init: nach Speichergroesse      */
-#define NLDT        nldt
-/* LDTs aller Tasks am Stueck im Segment LDTD (ldt_init) */
-#define LDT(t, i)   ((struct desc __far *)MK_FP(LDTD, ((unsigned)(t) * NLDT + (i)) * 8))
+extern unsigned ldt_n[];            /* Eintraege von Task t                */
+extern unsigned ldt_lo[];           /* ab hier sucht ldt_free              */
+extern unsigned ldt_u[];            /* gewachsen: eigener Block, sonst 0   */
+extern unsigned ldt_base;           /* Block mit den kleinen LDTs          */
+#define LDTN(t)     ldt_n[t]
+#define LDT_UN(n)   ((n) >> 5)      /* Eintraege -> Einheiten zu 256 Byte  */
+int  __far kf_ldt_grow(int t);      /* shrseg.c: 0 = verdoppelt            */
+void __far kf_ldt_small(int t);     /* ... wieder klein (Taskende)         */
+/* LDT von Task t: eigenes GDT-Fenster je Task (LDTW), Grenze = LDTN     */
+#define LDT(t, i)   ((struct desc __far *)MK_FP(LDTW(t), (unsigned)(i) * 8))
+/* Codesegment ohne Speicher: P = 0 und Basis CODE_GONE_LO (echte Basen sind
+   durch 256 teilbar); neload.c abs_drop */
+#define CODE_GONE_LO 0x00A6
+#define CODE_GONE(d) (((d)->access & 0x98) == 0x18 && (d)->base_lo == CODE_GONE_LO)
+int  __far abs_drop(unsigned n);    /* leeren Win16-Code freigeben         */
 #define LDT_FIRST_FREE 2
 #define USEL(idx)   (((idx) << 3) | 4 | 3)  /* TI=1 (LDT), RPL 3          */
 #define UCODE       USEL(0)

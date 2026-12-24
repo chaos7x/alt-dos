@@ -9,6 +9,50 @@
 #include "gui.h"
 #include "../include/guiproto.h"
 
+/* Fenstertabelle vergroessern: Fenster, Texte und Fensterbytes stehen in
+   drei Segmenten, die in Schritten wachsen (bis 6.6 fest 96 Fenster fuer
+   alle Programme, danach fehlten Knoepfe). SEG_REALLOC laesst den
+   Selektor stehen. ww_n steigt erst, wenn alle drei gross genug sind. */
+#define WSTEP 32
+static const char __far k_wfull[] = "Fenstertabelle voll ";
+static WORD wg_seg(WORD s, WORD n, WORD sz)
+{
+    WORD b = n * sz;                    /* 256 * 256 = 0: 64 KB          */
+    if (!s)
+        return seg_new(b);
+    return FAPI_FAILED(fapi_call(FAPI_SEGCTL, SEG_REALLOC, s, b)) ? 0 : s;
+}
+int w_grow(void)
+{
+    static BYTE said;
+    WORD n = ww_n ? ww_n + WSTEP : 2 * WSTEP, s;
+    if (n <= NWMAX && (s = wg_seg(SELOF(ww), n, sizeof(struct wnd))) != 0) {
+        ww = MKFP(s, 0);
+        if ((s = wg_seg(wx_sel, n, WXN - 16)) != 0) {
+            wx_sel = s;
+            if ((s = wg_seg(ltx_sel, n, LTXN)) != 0) {
+                ltx_sel = s;
+                ww_n = n;
+                return 1;
+            }
+        }
+    }
+    if (!said++)                        /* einmal melden: sonst fehlen   */
+        glogfn(k_wfull, ww_n);          /* Fenster ohne jeden Hinweis    */
+    return 0;
+}
+/* Klassentabelle (user.c) von n auf n + CSTEP Klassen zu sz Byte; der
+   Selektor bleibt. Neue Zahl oder 0 */
+#define CSTEP  32
+#define CLSMAX 512
+short cl_grow(WORD s, short n, WORD sz)
+{
+    if (n + CSTEP > CLSMAX || !wg_seg(s, n + CSTEP, sz))
+        return 0;
+    fmemset(MKFP(s, n * sz), 0, CSTEP * sz);
+    return n + CSTEP;
+}
+
 /* Darf ein Fenster die Systempalette im Vordergrund realisieren? Wie
    Windows nur im aktiven Programm (sonst nehmen sich zwei Programme die
    Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:
@@ -49,7 +93,7 @@ void zl_back(struct wnd FAR *w)  { w->zl = ++zl_hi; }
 void zl_after(struct wnd FAR *w, struct wnd FAR *a)
 {
     WORD i, t = a->zl;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && &ww[i] != w && ww[i].parent == a->parent &&
             (ww[i].style & WS_CHILD) && ww[i].zl > t && ++ww[i].zl > zl_hi)
             zl_hi = ww[i].zl;
@@ -67,7 +111,7 @@ static WORD rk(struct wnd FAR *o)
 static HWND sib(HWND par, WORD z, int how)
 {
     WORD i, best = 0, bz = 0;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *o = &ww[i];
         WORD oz;
         if (!o->used || o->parent != par || HW(i) == desktop)
@@ -193,7 +237,7 @@ void API ScrollWindow(HWND h, short dx, short dy, const RECT FAR *r, const RECT 
     if (!clip && win_scroll(h, dx, dy, r, 1))   /* Bits verschieben */
         return;
     if (!r)                                     /* nur ohne r: Kinder mit */
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             RECT wr;
             POINT p;
             if (!ww[i].used || ww[i].parent != h || !(ww[i].style & WS_CHILD))
@@ -290,7 +334,7 @@ void API MapWindowPoints(HWND from, HWND to, POINT FAR *p, WORD n)
 void API ShowOwnedPopups(HWND h, BOOL show)
 {
     WORD i;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].owner == h && !(ww[i].style & WS_CHILD)
             && (show ? !ww[i].visible : ww[i].visible))
             ShowWindow(HW(i), show ? 8 : 0);    /* SW_SHOWNA / SW_HIDE   */
@@ -460,13 +504,13 @@ BOOL API ExitWindows(DWORD rc, WORD res)
     (void)res;
     /* wie Windows: den Aufrufer selbst nicht fragen (SETUP lehnt sonst
        mit "nicht ueber den Programm-Manager beenden" ab) */
-    for (i = 0; i < NWND && c != EW_ATDOS_FORCE; i++)
+    for (i = 0; i < ww_top && c != EW_ATDOS_FORCE; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
             !ww[i].internal && ww[i].task != me && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
             return 0;
     if (c == EW_REBOOTSYSTEM || c == EW_ATDOS_POWEROFF)
         ew_down = c == EW_REBOOTSYSTEM ? 2 : 1;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
             !ww[i].internal && ww[i].task != me)
             send_msg(HW(i), WM_ENDSESSION, 1, 0);
@@ -970,5 +1014,56 @@ BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
         r.bottom = a->bottom > b->bottom ? a->bottom : b->bottom;
     }
     d->left = r.left; d->top = r.top; d->right = r.right; d->bottom = r.bottom;
+    return 1;
+}
+
+/* ---- Fenster aufzaehlen (aus user.c, dessen Segment ist voll) ---- */
+static WORD en_w[3];
+/* Rueckruf BOOL FAR PASCAL f(HWND, LPARAM) im Datensegment der Task */
+static BOOL en_call(void FAR *f, HWND h, DWORD lp)
+{
+    WORD ds = cur_task >= 0 ? wt[cur_task].hinst : 0;
+    en_w[0] = h; en_w[1] = HIWORD(lp); en_w[2] = LOWORD(lp);
+    return (BOOL)call16(f, ds, 3, en_w);
+}
+
+/* oberste Fenster, vorne zuerst; aufgezaehlt wird ein Abzug der Liste,
+   damit Rueckrufe Fenster anlegen oder schliessen duerfen */
+static HWND __far en_list[NWMAX];
+static short en_top(void)
+{
+    short i, n = 0;
+    for (i = 0; i < ww_top; i++)
+        if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].cls != 4)
+            en_list[n++] = HW(i);
+    return n;
+}
+BOOL API EnumWindows(void FAR *f, DWORD lp)
+{
+    short i, n = en_top();
+    for (i = 0; i < n; i++)
+        if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
+            break;
+    return 1;
+}
+BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
+{
+    short i, n = en_top();
+    for (i = 0; i < n; i++) {
+        struct wnd FAR *w = wptr(en_list[i]);
+        if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))
+            break;
+    }
+    return 1;
+}
+BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
+{
+    short i, n = 0;
+    for (i = 0; i < ww_top; i++)
+        if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == par)
+            en_list[n++] = HW(i);
+    for (i = 0; i < n; i++)
+        if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
+            break;
     return 1;
 }

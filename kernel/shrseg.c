@@ -38,6 +38,7 @@ struct kshr {
 };
 
 unsigned __far kf_mem_get(unsigned n);                          /* kernel.c */
+unsigned __far kf_mem_get_hi(unsigned n);
 unsigned __far kf_seg_free(int t, unsigned sel);
 void __far kf_klock_enter(void);
 void __far kf_klock_leave(void);
@@ -120,7 +121,7 @@ static int own_seg(unsigned sel)
     unsigned idx = sel >> 3;
     struct desc __far *d;
 
-    if (!(sel & 4) || idx < 2 || idx >= NLDT)
+    if (!(sel & 4) || idx < 2 || idx >= LDTN(current))
         return -1;
     d = LDT(current, idx);
     if (!(d->access & 0x80) || !(d->rsv & D_ALIAS))
@@ -158,6 +159,58 @@ unsigned __far shr_at(unsigned i, unsigned *units)
 void __far shr_moved(unsigned i, unsigned pg)
 {
     S(i)->pg = pg;
+}
+
+/* LDT von Task t verdoppeln (512 -> ... -> 8192, wie main): Alle Win16-
+   Programme laufen in GUI.EXE; Word 6, Excel 5, PowerPoint 4 und Access 2
+   brauchen zusammen ueber 2.000 Eintraege, alle anderen Programme kommen
+   mit der kleinen aus. Der Selektor bleibt, nur Fenster und LDT-Deskriptor
+   zeigen auf den neuen Block. Speicher moeglichst ueber 1 MB (unten will
+   die DOS-Box hin). Kann auslagern, also schlafen.
+   0 = gewachsen, 1 = kein Platz */
+static void ldt_set_to(int t, unsigned u, unsigned n)
+{
+    unsigned f = irq_off();
+    set_desc(LDTW_IDX(t), (unsigned long)u << 8, (unsigned)(n * 8UL - 1), ACC_KDATA);
+    set_desc(LDT_IDX(t), (unsigned long)u << 8, (unsigned)(n * 8UL - 1), ACC_LDT);
+    LDTN(t) = n;
+    if (t == current)
+        ldt_load(LDT_SEL(t));           /* LDTR haelt die alte Basis     */
+    irq_restore(f);
+}
+
+int __far kf_ldt_grow(int t)
+{
+    unsigned on = LDTN(t), nn = on * 2, u, old = ldt_u[t];
+
+    if (on >= NLDT_TOP || !(u = kf_mem_get_hi(LDT_UN(nn))))
+        return 1;
+    if (LDTN(t) != on) {                /* derweil gewachsen             */
+        mem_free(u, LDT_UN(nn));
+        return 0;
+    }
+    scratch_map((unsigned long)u << 8, (unsigned)(nn * 8UL - 1));
+    zero_seg(SCRATCH, nn * 4);
+    far_copy(SCRATCH, 0, LDTW(t), 0, on * 8);
+    ldt_u[t] = u;
+    ldt_set_to(t, u, nn);
+    if (old)
+        mem_free(old, LDT_UN(on));
+    return 0;
+}
+
+/* Taskende: zurueck auf den kleinen Platz. Eintrag 0/1 bleiben gueltig */
+void __far kf_ldt_small(int t)
+{
+    unsigned u = ldt_u[t], on = LDTN(t), b = ldt_base + LDT_UN(nldt) * t;
+
+    if (!u)
+        return;
+    scratch_map((unsigned long)b << 8, nldt * 8 - 1);
+    far_copy(SCRATCH, 0, LDTW(t), 0, nldt * 8);
+    ldt_set_to(t, b, nldt);
+    ldt_u[t] = 0;
+    mem_free(u, LDT_UN(on));
 }
 
 /* FAPI_SHRSEG: a1 = SHRSEG_*, a2/a3 siehe fapi_abi.h */

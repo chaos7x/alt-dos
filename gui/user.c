@@ -14,13 +14,15 @@
  */
 #include "gui.h"
 
-struct wnd __far ww[NWND];
+struct wnd FAR *ww;
+WORD ww_n, ww_top;
+WORD ltx_sel, wx_sel;
 /* Desktop-Fenster wie Windows 3.1 (in WfW 3.11 gemessen: IsWindow,
    sichtbar, GetParent 0, Klasse "#32769", GCW_ATOM 8001h, GWL_WNDPROC
    ungleich 0): eigener Griff hinter den Plaetzen von ww[], wptr() gibt
    dafuer 0 - ueberall, wo 0 "Bildschirm" heisst, gilt er so weiter;
    die Abfragen unten kennen ihn einzeln (WNeko laeuft auf dem Desktop) */
-HWND desktop = (HWND)(0x4000u + (NWND << 2));
+HWND desktop = (HWND)(0x4000u + (NWMAX << 2));
 BOOL API UnionRect(LPRECT d, const RECT FAR *a, const RECT FAR *b);
 static WNDPROC desk_proc;               /* GWL_WNDPROC (0: DefWindowProc) */
 static DWORD desk_style = 0x96000000UL; /* WS_POPUP|VISIBLE|CLIPSIBLINGS|CLIPCHILDREN */
@@ -31,7 +33,10 @@ static WORD pend_pt = 0xFFFF;           /* Tasks mit need_paint (Bit t, 15 = GUI
 static HWND active, focus, capture;
 
 /* ---- Klassen ------------------------------------------------------- */
-#define NCLS 96                 /* Excel 5 legt allein ueber 24 an      */
+#define NCLS 96                 /* Klassen am Anfang; die Tabelle waechst
+                                   (cl_grow in user2.c). Fest 96 fuer alle
+                                   Programme reichte nicht fuer Word 6,
+                                   Excel 5 und PowerPoint 4 zusammen     */
 #define CXN  16                 /* gespeicherte Klassenbytes je Klasse  */
 struct wcls {
     BYTE used, internal;
@@ -45,7 +50,8 @@ struct wcls {
     WORD cbcls;                 /* cbClsExtra                       */
     BYTE cx[CXN];               /* Klassenbytes (Get/SetClassWord >= 0) */
 };
-static struct wcls FAR *cl;     /* NCLS Plaetze in eigenem Segment (DGROUP voll) */
+static struct wcls FAR *cl;     /* cl_n Plaetze in eigenem Segment (DGROUP voll) */
+static short cl_n = NCLS;
 
 static DWORD syscol[21] = {
     0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
@@ -131,7 +137,7 @@ static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
 struct wnd FAR *wptr(HWND h)
 {
     WORD i = WI(h);
-    if (h < 0x4000u || i >= NWND || !ww[i].used || HW(i) != h)
+    if (h < 0x4000u || i >= ww_top || !ww[i].used || HW(i) != h)
         return 0;
     return &ww[i];
 }
@@ -222,11 +228,6 @@ static struct wnd FAR *top_of(struct wnd FAR *w)
         w = wptr(w->parent);
     return w;
 }
-
-/* Hoechster je belegte Platz in ww[] + 1 (waechst nur): CreateWindow
-   vergibt den ersten freien Platz, die Schleifen beim Clipping und
-   Ungueltigmachen muessen nicht ueber alle NWND Plaetze laufen */
-static WORD ww_top;
 
 /* Clipping: Bereich ohne die Fenster darueber */
 void clip_sub(struct clip FAR *c, const RECT FAR *s)
@@ -611,7 +612,7 @@ static void sb_take(struct wnd FAR *w)
         return;
     w->sbdone = 1;
     sb_drop();
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *o = &ww[i];
         RECT u;
         if (!o->used || !o->visible || o == w || top_of(o) == w || !rover(&o->wr, &w->wr))
@@ -627,7 +628,7 @@ static void sb_take(struct wnd FAR *w)
                 break;                          /* Inhalt darunter offen  */
         }
     }
-    if (i == NWND && (sb_sel = gdi_save(&w->wr, 0, 0)) != 0) {
+    if (i == ww_top && (sb_sel = gdi_save(&w->wr, 0, 0)) != 0) {
         sb_h = HW(w - ww);
         sb_r = w->wr;
         gdi_sbon = 1;
@@ -912,7 +913,7 @@ static void expose(const RECT FAR *s)
         if (s->right > desk_upd.right) desk_upd.right = s->right;
         if (s->bottom > desk_upd.bottom) desk_upd.bottom = s->bottom;
     }
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         RECT r;
         if (!w->used || !w->visible || !rover(&w->wr, s) || !vis_all(w))
@@ -967,7 +968,7 @@ static void self_new(struct wnd FAR *w)
 static void children_move(struct wnd FAR *p, short dx, short dy)
 {
     short i;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *c = &ww[i];
         if (!c->used || !(c->style & WS_CHILD) || c->parent != HW(p - ww))
             continue;
@@ -989,7 +990,7 @@ static int pend_tree(struct wnd FAR *w)
     short i;
     if (w->need_paint || w->need_ncpaint)
         return 1;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == HW(w - ww) &&
             ww[i].visible && pend_tree(&ww[i]))
             return 1;
@@ -1002,7 +1003,7 @@ static int move_bits(struct wnd FAR *w, const RECT FAR *o)
     short i, y0, y1;
     if ((w->style & WS_CHILD) || sb_h || pend_tree(w))
         return 0;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *a = &ww[i];
         if (a->used && a->visible && !(a->style & WS_CHILD) && a != w && a->z > w->z &&
             (rover(&a->wr, o) || rover(&a->wr, n)))
@@ -1143,7 +1144,7 @@ static void wnd_state(struct wnd FAR *w, int st)
         for (k = 0; k < 40; k++) {              /* freien Platz suchen   */
             x = 4 + (k % 8) * (ICW + 4);
             y = ph - (k / 8 + 1) * (ICH + 4);
-            for (i = 0; i < NWND; i++) {
+            for (i = 0; i < ww_top; i++) {
                 struct wnd FAR *o = &ww[i];
                 if (!o->used || o == w || !(o->style & WS_MINIMIZE) || !o->visible ||
                     o->parent != w->parent || ((o->style ^ w->style) & WS_CHILD))
@@ -1151,7 +1152,7 @@ static void wnd_state(struct wnd FAR *w, int st)
                 if (o->wr.left - ox == x && o->wr.top - oy == y)
                     break;
             }
-            if (i == NWND && x + ICW <= pw)
+            if (i == ww_top && x + ICW <= pw)
                 break;
         }
         w->style |= WS_MINIMIZE;
@@ -1218,7 +1219,7 @@ static void wnd_state(struct wnd FAR *w, int st)
 static void nc_kids(struct wnd FAR *t)
 {
     short i;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
             (ww[i].style & WS_CAPTION) == WS_CAPTION && top_of(&ww[i]) == t)
             ww[i].need_ncpaint = 1, ww[i].ncsub = 0, pend_any = 1;
@@ -1305,10 +1306,10 @@ static void owned_up(HWND h)
 {
     short i, n;
     WORD lo = 0, best, z0 = zmax;       /* z0: der Besitzer ist schon oben */
-    for (n = 0; n < NWND; n++) {
+    for (n = 0; n < ww_top; n++) {
         short f = -1;
         best = 0xFFFFu;
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             struct wnd FAR *ow;
             if (!t->used || (t->style & WS_CHILD) || HW(i) == h || !t->owner)
@@ -1330,7 +1331,7 @@ static void owned_up(HWND h)
 static int above_foreign(HWND h, WORD z)
 {
     short i;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *t = &ww[i], FAR *ow;
         if (!t->used || (t->style & WS_CHILD) || t->z <= z)
             continue;
@@ -1367,7 +1368,7 @@ static void activate(HWND h)
        SetWindowPos nach vorn (R_MSG: WM_WINDOWPOSCHANGING(3) nach dem
        Abmelden des alten Fensters); wird es nur durch Verstecken des
        oberen aktiv, nicht */
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
             &ww[i] != w && ww[i].z > w->z)
             up = 1;
@@ -1395,14 +1396,14 @@ static void activate(HWND h)
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
     }
     if (!o || ot != nt) {
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             if (!t->used || (t->style & WS_CHILD))
                 continue;
             if (o && t->task == ot)
                 act_msg(HW(i), 0x001C, 0, 0);
         }
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             if (t->used && !(t->style & WS_CHILD) && t->task == nt)
                 act_msg(HW(i), 0x001C, 1, 0);
@@ -1436,7 +1437,7 @@ static void activate_next(void)
     short i;
     HWND oh = active;
     struct wnd FAR *o = wptr(oh);
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
             &ww[i] != o && !no_act(&ww[i]) && (!b || ww[i].z > b->z))
             b = &ww[i];
@@ -1452,7 +1453,7 @@ static void activate_next(void)
         o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;    /* Symbol bleibt */
         act_msg(oh, 0x0086, 0, 0);
         act_msg(oh, WM_ACTIVATE, 0, 0);
-        for (i = 0; i < NWND; i++)
+        for (i = 0; i < ww_top; i++)
             if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].task == ot)
                 act_msg(HW(i), 0x001C, 0, 0);
     }
@@ -1463,13 +1464,13 @@ static void activate_next(void)
 void user_task_end(int t)
 {
     short i;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].task == t) {
             if (ww[i].visible)
                 expose(&ww[i].wr);
             ww[i].used = 0;
         }
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
             cl[i].used = 0;
     menu_task_end(t);
@@ -1668,7 +1669,7 @@ static struct wnd FAR *paint_win(int t)
     short i;
     if (!pend_any || !(pend_pt & (t < 15 ? 1u << t : 0x8000u)))
         return 0;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].task == t && ww[i].need_paint && ww[i].visible &&
             vis_all(&ww[i]))                    /* nicht unter verstecktem */
             return &ww[i];                      /* Elternteil (Access-Liste) */
@@ -2076,7 +2077,7 @@ static HWND child_at(HWND h, short x, short y)
 {
     short i, tr;
     struct wnd FAR *b = 0, FAR *t = 0;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *c = &ww[i];
         if (!c->used || !c->visible || !(c->style & WS_CHILD) || c->parent != h ||
             !rhit(&c->wr, x, y))
@@ -2103,7 +2104,7 @@ static HWND win_at(short x, short y)
 {
     short i;
     struct wnd FAR *b = 0;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         if (!w->used || !w->visible || (w->style & WS_CHILD) || !rhit(&w->wr, x, y))
             continue;
@@ -2131,7 +2132,7 @@ static HWND ht_route(HWND h, short x, short y)
             return h;
         if ((w = wptr(h)) == 0)
             return h;
-        for (i = 0; i < NWND; i++) {            /* Geschwister darunter  */
+        for (i = 0; i < ww_top; i++) {            /* Geschwister darunter  */
             struct wnd FAR *c = &ww[i];
             if (c == w || !c->used || !c->visible || !(c->style & WS_CHILD) ||
                 c->parent != w->parent || c->z >= w->z || !rhit(&c->wr, x, y) ||
@@ -2794,7 +2795,7 @@ static void taskmgr_key(void)
 {
     short k;
     char cn[12];
-    for (k = 0; k < NWND; k++) {
+    for (k = 0; k < ww_top; k++) {
         struct wnd FAR *w = &ww[k];
         if (w->used && !(w->style & WS_CHILD) && GetClassName(HW(k), cn, sizeof(cn)) &&
             !fstricmp(cn, k_tmcls)) {
@@ -2855,7 +2856,7 @@ static void cs_step(int back)
     short i, j, k;
     if (!cs_on) {                       /* Ziele nach Rang, oberstes zuerst */
         cs_n = 0;
-        for (i = 0; i < NWND; i++)
+        for (i = 0; i < ww_top; i++)
             if (cs_ok(&ww[i]) && cs_n < NCS) {
                 for (j = cs_n; j > 0 && ww[cs_lst[j - 1]].z < ww[i].z; j--)
                     cs_lst[j] = cs_lst[j - 1];
@@ -2964,7 +2965,7 @@ static void key_event(WORD k)
         short i;
         static char ln[96];
         glogs("F10:", "");
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             struct wnd FAR *x = &ww[i];
             if (!x->used)
                 continue;
@@ -3186,7 +3187,7 @@ void user_paint_pending(void)
             struct clip c;
             c.n = 1;
             c.r[0] = desk_upd;
-            for (k = 0; k < NWND; k++)
+            for (k = 0; k < ww_top; k++)
                 if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
                     clip_sub(&c, &ww[k].wr);
             for (k = 0; k < c.n; k++)
@@ -3204,14 +3205,14 @@ void user_paint_pending(void)
        reicht meist eine Suche statt drei (lief, solange ein Programm noch
        nicht gezeichnet hatte, in jeder Runde der Hauptschleife). */
     for (;;) {
-        BYTE lst[NWND];
+        BYTE lst[96];           /* mehr: im naechsten Durchgang     */
         short n = 0, j;
         WORD m = 0;
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             struct wnd FAR *w = &ww[i];
             if (!w->used)
                 continue;
-            if (w->need_ncpaint) {      /* nach Rang einsortieren          */
+            if (w->need_ncpaint && n < sizeof(lst)) {   /* nach Rang einsortieren          */
                 for (j = n++; j > 0 && ww[lst[j - 1]].z > w->z; j--)
                     lst[j] = lst[j - 1];
                 lst[j] = (BYTE)i;
@@ -3236,10 +3237,10 @@ void user_paint_pending(void)
     }
     if (pend_pt & 0x8000u) {            /* Kinder der GUI selbst sofort   */
         WORD m = 0;
-        for (i = 0; i < NWND; i++)
+        for (i = 0; i < ww_top; i++)
             if (ww[i].used && ww[i].need_paint && ww[i].task < 0)
                 send_msg(HW(i), WM_PAINT, 0, 0);
-        for (i = 0; i < NWND; i++) {    /* WM_PAINT kann Neues anstossen  */
+        for (i = 0; i < ww_top; i++) {    /* WM_PAINT kann Neues anstossen  */
             struct wnd FAR *w = &ww[i];
             if (!w->used)
                 continue;
@@ -3287,11 +3288,11 @@ WORD API RegisterClass(void FAR *wcp)
     /* gleicher Name nur einmal - ausser bei Programmen der Oberflaeche
        (Vertreter, gsrv.c): deren Klassen gehoeren ihrer Instanz wie die
        lokalen Klassen von Windows */
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm) &&
             cl[i].hinst > NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
             cl[i].used = 0;                     /* Besitzer ist weg       */
-    for (i = 0; i < NCLS; i++)          /* wie Windows 3.1: lokale Klassen
+    for (i = 0; i < cl_n; i++)          /* wie Windows 3.1: lokale Klassen
                                            je Modul, gleicher Name nur mit
                                            CS_GLOBALCLASS (4000h) auf beiden
                                            Seiten ein Fehler - Office-Setup:
@@ -3301,11 +3302,14 @@ WORD API RegisterClass(void FAR *wcp)
             (same_mod(cl[i].hinst, *(WORD FAR *)(p + 10)) ||
              (!cl[i].internal && (cl[i].style & *(WORD FAR *)p & 0x4000))))
             return 0;
-    for (i = 0; i < NCLS && cl[i].used; i++)
+    for (i = 0; i < cl_n && cl[i].used; i++)
         ;
-    if (i == NCLS) {
-        glogs("Klassentabelle voll: ", nm);
-        return 0;
+    if (i == cl_n) {
+        if (!(cl_n = cl_grow(SELOF(cl), i, sizeof(struct wcls)))) {
+            cl_n = i;
+            glogs("Klassentabelle voll: ", nm);
+            return 0;
+        }
     }
     cl[i].used = 1;
     cl[i].internal = 0;
@@ -3332,7 +3336,7 @@ WORD API RegisterClass(void FAR *wcp)
 void user_mod_free(WORD hinst)
 {
     short i;
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && cl[i].hinst == hinst)
             cl[i].used = 0;
 }
@@ -3341,7 +3345,7 @@ BOOL API UnregisterClass(LPCSTR nm, WORD hinst)
 {
     short i;
     (void)hinst;
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm)) {
             cl[i].used = 0;
             return 1;
@@ -3367,7 +3371,7 @@ static short find_class(LPCSTR nm, WORD hinst)
             nm = ia_str(nm);
         else {
             i = OFFOF(nm) - 0xC000;
-            return (i >= 0 && i < NCLS && cl[i].used) ? i : -1;
+            return (i >= 0 && i < cl_n && cl[i].used) ? i : -1;
         }
     }
     /* wie GetExePtr: ein unbekanntes hInstance ist ein Speicherblock der
@@ -3383,7 +3387,7 @@ static short find_class(LPCSTR nm, WORD hinst)
        nicht - vorher fiel die Suche auf sie zurueck: ISINST30 (Setup von
        Eudora Light) bekam die gleichnamige Klasse von SETUP.EXE und rief
        nach dessen Ende eine tote Fensterprozedur */
-    for (i = 0; i < NCLS; i++)
+    for (i = 0; i < cl_n; i++)
         if (cl[i].used && !fstricmp(cl[i].name, nm)) {
             if (!cl[i].internal && hinst && cl[i].hinst == hinst)
                 return i;                       /* eigene Instanz zuerst */
@@ -3402,11 +3406,10 @@ static short find_class(LPCSTR nm, WORD hinst)
    daneben (DGROUP voll). Windows gibt Dialogen 30 Bytes (DLGWINDOWEXTRA);
    Programme, die "#32770" erweitern, legen ihre Daten dahinter - mit 0
    gemeldeten Bytes ueberschrieb PowerPoint 4 DWL_DLGPROC und DWL_USER */
-#define WXN 64
-static BYTE __far wxt[NWND][WXN - 16];
 static BYTE FAR *wxb(struct wnd FAR *w, short k)
 {
-    return k < 16 ? (BYTE FAR *)(w->extra + k) : &wxt[w - ww][k - 16];
+    return k < 16 ? (BYTE FAR *)(w->extra + k) :
+        (BYTE FAR *)MKFP(wx_sel, (WORD)(w - ww) * (WXN - 16) + k - 16);
 }
 static DWORD wx_get(struct wnd FAR *w, short i, short n)
 {
@@ -3467,18 +3470,13 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
             glogn("  Atom ", OFFOF(cname));
         return 0;
     }
-    for (i = 0; i < NWND && ww[i].used; i++)
+    for (i = 0; i < ww_top && ww[i].used; i++)
         ;
-    if (i == NWND) {                    /* einmal melden: sonst fehlen   */
-        static BYTE said;               /* Fenster ohne jeden Hinweis    */
-        static const char __far k_full[] = "Fenstertabelle voll (NWND)";
-        if (!said++)
-            glogfn(k_full, NWND);
+    if (i >= ww_n && !w_grow())
         return 0;
-    }
     w = &ww[i];
     fmemset((void FAR *)w, 0, sizeof(*w));
-    fmemset(wxt[i], 0, WXN - 16);
+    fmemset(MKFP(wx_sel, i * (WXN - 16)), 0, WXN - 16);
     h = HW(i);
     w->used = 1;
     if (i >= ww_top)
@@ -3764,7 +3762,7 @@ static BYTE dw_sub;                     /* > 0: Kinder eines Fensters, das */
 static short dw_next(HWND h, WORD z, short ip)
 {
     short i, b = -1;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].parent == h && (ww[i].style & WS_CHILD) &&
             (ww[i].zl > z || (ww[i].zl == z && i > ip)) &&
             (b < 0 || ww[i].zl < ww[b].zl))
@@ -3888,7 +3886,7 @@ BOOL API DestroyWindow(HWND h)
     }
     if (active == h)
         activate_next();
-    for (i = 0; i < NWND; i++)                  /* eigene Popups zuerst  */
+    for (i = 0; i < ww_top; i++)                  /* eigene Popups zuerst  */
         if (ww[i].used && (ww[i].owner == h || ww[i].parent == h) &&
             !(ww[i].style & WS_CHILD))
             DestroyWindow(HW(i));
@@ -4019,12 +4017,12 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
             /* Rang t (ganz hinten bzw. der von a), alle ab t ruecken auf */
             WORD t = a ? a->z : 0xFFFFu;
             if (!a)
-                for (i = 0; i < NWND; i++)
+                for (i = 0; i < ww_top; i++)
                     if (ww[i].used && &ww[i] != w && ww[i].parent == w->parent &&
                         (ww[i].style & WS_CHILD) && ww[i].z < t)
                         t = ww[i].z;
             if (t != 0xFFFFu) {
-                for (i = 0; i < NWND; i++)
+                for (i = 0; i < ww_top; i++)
                     if (ww[i].used && &ww[i] != w && ww[i].parent == w->parent &&
                         (ww[i].style & WS_CHILD) && ww[i].z >= t &&
                         ++ww[i].z > zmax)
@@ -4111,7 +4109,7 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
         return;
     }
     if (!w) {                                   /* alle                 */
-        for (i = 0; i < NWND; i++)
+        for (i = 0; i < ww_top; i++)
             if (ww[i].used)
                 invalidate(&ww[i], 0, erase);
         return;
@@ -4131,7 +4129,7 @@ void API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase)
         s.left = r->left + w->cr.left; s.right = r->right + w->cr.left;
         s.top = r->top + w->cr.top; s.bottom = r->bottom + w->cr.top;
     }
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == h) {
             struct wnd FAR *c = &ww[i];
             if (!r) {
@@ -4201,7 +4199,7 @@ int user_busy(void)
         return 1;
     if (!pend_any)
         return 0;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && (ww[i].need_paint || ww[i].need_ncpaint))
             return 1;
     return 0;
@@ -4222,7 +4220,7 @@ static void erase_now(void)
 {
     void dc_clip_update(HDC h, const RECT FAR *r);
     short i;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         HWND h = HW(i);
         HDC dc;
@@ -4450,7 +4448,7 @@ void user_palchg(HWND h)
 {
     short i;
     RECT all;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD))
             post_msg(HW(i), 0x0311, h, 0);
     if (!h) {
@@ -4469,7 +4467,7 @@ void API SetSysColors(short n, const short FAR *idx, const DWORD FAR *val)
     for (i = 0; i < n; i++)
         if ((WORD)idx[i] < 21)
             syscol[idx[i]] = val[i];
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD))
             post_msg(HW(i), 0x0015, 0, 0);       /* WM_SYSCOLORCHANGE    */
     expose(&all);
@@ -4485,7 +4483,7 @@ short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
     short i, oh = SCR_H, r;
     RECT all;
     r = (short)gdi_mode(bits, cx, cy);
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         if (!w->used || (w->style & WS_CHILD))
             continue;
@@ -5033,7 +5031,7 @@ BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (h == 0xFFFF) {
         short i;
-        for (i = 0; i < NWND; i++)
+        for (i = 0; i < ww_top; i++)
             if (ww[i].used && !(ww[i].style & WS_CHILD))
                 post_msg(HW(i), m, wp, lp);
         return 1;
@@ -5051,7 +5049,7 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
     if (w16_trace == 2 && m >= 0x0400 && m < 0x0600) { glogn("SM m ", m); glogn("SM w ", wp); glogn("SM l ", LOWORD(lp)); }
     if (h == 0xFFFF) {                          /* HWND_BROADCAST: alle   */
         short i;                                /* obersten Fenster (wie  */
-        for (i = 0; i < NWND; i++)              /* PostMessage) - DDE     */
+        for (i = 0; i < ww_top; i++)              /* PostMessage) - DDE     */
             if (ww[i].used && !(ww[i].style & WS_CHILD) && !ww[i].internal &&
                 (m != 0x03E0 || HW(i) != wp))    /* auch eigene Task (R_IPC) */
                 send_msg(HW(i), m, wp, lp);
@@ -5492,7 +5490,7 @@ HMENU API GetSystemMenu(HWND h, BOOL r)
 HWND API GetDlgItem(HWND p, short id)
 {
     short i;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].parent == p && ww[i].id == (WORD)id)
             return HW(i);
     return 0;
@@ -6008,10 +6006,7 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
 
 /* Fenstertexte (bis 255 Zeichen) stehen je Fenster in einem eigenen
    Segment. Frueher hielt struct wnd zusaetzlich die ersten 63 Zeichen in
-   DGROUP - der Platz reicht jetzt fuer 96 statt 64 Fenster (PowerPoint 4
-   mit Symbolleisten brauchte mehr als 64) */
-#define LTXN 256
-static WORD ltx_sel;
+   DGROUP (PowerPoint 4 mit Symbolleisten braucht mehr als 64 Fenster) */
 #define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
 void w_settext(struct wnd FAR *w, LPCSTR s)
 {
@@ -6076,7 +6071,6 @@ void user_init(void)
 {
     RECT r;
     short i;
-    ltx_sel = seg_new(NWND * LTXN);
     {
         WORD cs_ = seg_new(NCLS * sizeof(struct wcls));
         if (!cs_)
@@ -6138,60 +6132,10 @@ void user_init(void)
 
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */
 
-static WORD en_w[3];
-/* Rueckruf BOOL FAR PASCAL f(HWND, LPARAM) im Datensegment der Task */
-static BOOL en_call(void FAR *f, HWND h, DWORD lp)
-{
-    WORD ds = cur_task >= 0 ? wt[cur_task].hinst : 0;
-    en_w[0] = h; en_w[1] = HIWORD(lp); en_w[2] = LOWORD(lp);
-    return (BOOL)call16(f, ds, 3, en_w);
-}
-
-/* oberste Fenster, vorne zuerst; aufgezaehlt wird ein Abzug der Liste,
-   damit Rueckrufe Fenster anlegen oder schliessen duerfen */
-static HWND en_list[NWND];
-static short en_top(void)
-{
-    short i, n = 0;
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].cls != 4)
-            en_list[n++] = HW(i);
-    return n;
-}
-BOOL API EnumWindows(void FAR *f, DWORD lp)
-{
-    short i, n = en_top();
-    for (i = 0; i < n; i++)
-        if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
-            break;
-    return 1;
-}
-BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
-{
-    short i, n = en_top();
-    for (i = 0; i < n; i++) {
-        struct wnd FAR *w = wptr(en_list[i]);
-        if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))
-            break;
-    }
-    return 1;
-}
-BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
-{
-    short i, n = 0;
-    for (i = 0; i < NWND; i++)
-        if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == par)
-            en_list[n++] = HW(i);
-    for (i = 0; i < n; i++)
-        if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
-            break;
-    return 1;
-}
-
 HWND API GetLastActivePopup(HWND h)
 {
     short i;
-    for (i = 0; i < NWND; i++)                  /* sichtbares Popup des Besitzers */
+    for (i = 0; i < ww_top; i++)                  /* sichtbares Popup des Besitzers */
         if (ww[i].used && ww[i].visible && ww[i].owner == h &&
             (ww[i].style & WS_POPUP) && HW(i) == active)
             return HW(i);
@@ -6220,7 +6164,7 @@ WORD API ArrangeIconicWindows(HWND h)
     int any = 0;
     if (nx < 1)
         nx = 1;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *o = &ww[i];
         short x, y;
         if (!o->used || !o->visible || !(o->style & WS_MINIMIZE))
@@ -6367,7 +6311,7 @@ int win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase)
     if (c.n != 1 || c.r[0].left > s.left || c.r[0].top > s.top ||
         c.r[0].right < s.right || c.r[0].bottom < s.bottom)
         return 0;
-    for (i = 0; i < NWND; i++)
+    for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].visible && (ww[i].style & WS_CHILD) &&
             ww[i].parent == h && rover(&ww[i].wr, &s))
             return 0;
@@ -6435,7 +6379,7 @@ BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
 HWND API FindWindow(LPCSTR cls, LPCSTR title)
 {
     short i;
-    for (i = 0; i < NWND; i++) {
+    for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         if (!w->used || (w->style & WS_CHILD))
             continue;

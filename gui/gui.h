@@ -204,7 +204,8 @@ void dos_int(void FAR *r);
 void krnl_init(void);
 
 /* ---- Lader (w16ldr.c) ---- */
-#define NMOD    32
+#define NMOD    64              /* Word, Excel, PowerPoint, Access und Office-
+                                   Manager zusammen: 29, 32 war zu knapp */
 #define NDEP    15              /* DLLs, die ein Modul selbst nachlaedt */
 struct w16seg { WORD sel, flags, minalloc, lazy, flen, fpos; };
                                 /* fpos/flen: Stelle (Sektoren) und Laenge in
@@ -383,7 +384,9 @@ void mdi_click_act(HWND kid);
 int  mdi_kid_active(HWND h);
 
 /* ---- USER (user.c) ---- */
-#define NWND    96
+#define NWMAX   256              /* Fenster fuer alle Programme zusammen: Griffe
+                                    und Listen mit BYTE, Texte je 256 Byte
+                                    (ein Segment) - mehr geht so nicht    */
 struct wnd {
     BYTE   used, visible, enabled, internal;
     WORD   cls;                  /* Klasse 1..                         */
@@ -418,7 +421,17 @@ struct wnd {
 #define SBW      16              /* Bildlaufleiste                     */
 #define MT_MOUSE 0x7F00          /* interne Nachrichten beim Menue     */
 #define MT_KEY   0x7F01
-extern struct wnd __far ww[NWND];   /* fern (DGROUP entlastet, 08.12.2026) */
+/* Fenstertabelle in einem eigenen Segment, waechst bei Bedarf (w_grow in
+   user2.c); der Selektor bleibt dabei, Zeiger auf Fenster gelten weiter */
+extern struct wnd FAR *ww;
+extern WORD ww_n;                /* Plaetze angelegt                      */
+extern WORD ww_top;              /* hoechster je belegter Platz + 1 (waechst
+                                    nur) - Schleifen laufen nur bis dahin */
+extern WORD ltx_sel, wx_sel;     /* Fenstertexte, Fensterbytes ab 16      */
+#define LTXN 256
+#define WXN  64
+int  w_grow(void);               /* 0 = kein Platz                        */
+short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
 struct wnd FAR *wptr(HWND h);

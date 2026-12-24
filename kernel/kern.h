@@ -37,9 +37,9 @@
 #define KCODE2      0x2E8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define KCODE3_IDX  (KCODE2_IDX + 1)  /* 5.6: IPC, NE-Lader          */
 #define KCODE3      0x2F0           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
-#define LDTD_IDX    (KCODE3_IDX + 1)  /* 5.6: Fenster auf die LDTs aller Tasks */
-#define LDTD        (LDTD_IDX * 8)
-#define NGDT        (LDTD_IDX + 1)
+#define LDTW_IDX(i) (KCODE3_IDX + 1 + (i))    /* Fenster auf die LDT von Task i */
+#define LDTW(i)     (LDTW_IDX(i) * 8)
+#define NGDT        LDTW_IDX(NTASK)
 /* KSEG_IDX(0) ist fest die Speicher-Bitmap (MEMMAP_SEL in mem.h) */
 
 /* Lage von Kernel, DMA-Puffer und Speicher-Bitmap: ab 5.1 kopiert sich
@@ -76,9 +76,12 @@ struct desc  { unsigned short limit, base_lo; unsigned char base_hi, access; uns
                                        Bit beachten 286 und 386 nicht)    */
 
 #define ACC_KDATA   0x92
+#define ACC_LDT     0x82    /* P, DPL0, LDT                       */
 
 extern struct desc gdt[];
 
+void ldt_load(unsigned sel);        /* LLDT */
+#pragma aux ldt_load = 0x0F 0x00 0xD0 parm [ax] modify exact [];
 void set_desc(int idx, unsigned long base, unsigned limit, unsigned char acc);
 void scratch_map(unsigned long base, unsigned limit);
 void scratch2_map(unsigned long base, unsigned limit);
@@ -320,7 +323,8 @@ unsigned __far ne_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 unsigned __far ne_r3int(int t, unsigned *f);   /* start.asm r3_try: Ausnahme aus Ring 3 */
 extern unsigned long ne_ihnd[];
 extern unsigned char ne_sh[128];        /* LDT-Eintraege der DLLs (alle Tasks) */
-#define NE_SH(i) (ne_sh[(i) >> 3] & (1 << ((i) & 7)))
+extern unsigned nldt;                   /* gemeinsame Eintraege nur darunter */
+#define NE_SH(i) ((i) < nldt && (ne_sh[(i) >> 3] & (1 << ((i) & 7))))
 unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);     /* npipe.c */
 unsigned __far np_open(const char *buf);
 void __far np_close(unsigned first, unsigned side);

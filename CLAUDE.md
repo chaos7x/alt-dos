@@ -1319,7 +1319,13 @@ nachtragen, im selben Commit.
   Die Speicherverwaltung beginnt direkt hinter den Kerneldaten
   (`mem_init(low, ...)`), MEM zeigt die echte Kernelgröße.
 - Jeder Task hat eine eigene LDT: Eintrag 0 Code, 1 Daten/Stack, ab 2 per
-  `DosAllocSeg`. Anwendungen sehen keine GDT-Segmente außer dem FAPI-Gate.
+  `DosAllocSeg`. Seit 24.12.2026 wächst sie: Zahl der Einträge ist
+  `LDTN(t)` (nie `NLDT_MAX`/`nldt` als Schleifenende), Fenster `LDTW(t)`,
+  Selektoren vom Programm vorher gegen `LDTN` prüfen. Codesegmente können
+  ohne Speicher sein (`CODE_GONE`, neload.c): Basis dann nicht benutzen.
+  Ein Lesezugriff ohne Ziel holt nichts zurück, Watcom streicht ihn auch
+  mit volatile (`seg_touch`).
+  Anwendungen sehen keine GDT-Segmente außer dem FAPI-Gate.
   Der Kernel greift über das GDT-Fenster `SCRATCH` (30h) auf beliebigen
   Speicher zu (zweites Fenster `SCRATCH2`, 40h), Laufwerke lesen per DMA in
   `DMABUF` (38h, linear 8000h, 2 KB für CD-Blöcke; Platten nutzen 512).

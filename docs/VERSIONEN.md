@@ -47,6 +47,32 @@ Vordergrund (main 701e5147). Excel und PowerPoint passen zusammen knapp
 (990 von 1024 Plätzen). Geprüft in QEMU mit 16 MB (Word + Excel,
 Excel + PowerPoint) und RUNALL,
 86Box SCAT 286/25 mit 16 MB (Word + Excel, auf 5.6.1 und 5.7).
+Danach (Entscheidung des Nutzers, 24.12.2026: mehrere Office-Programme
+gleichzeitig, 5.7 und 5.6.1) wächst die LDT je Task bei Bedarf: Start mit
+512 Einträgen (unter 3 MB 256), `kf_ldt_grow` (shrseg.c) verdoppelt bis
+8.192 in einen eigenen Block, nach dem Taskende wieder klein. Statt LDTD
+(alle LDTs in 64 KB) hat jeder Task ein GDT-Fenster `LDTW(t)`; `ldt_free`
+sucht ab der letzten Fundstelle, das oberste Achtel der ersten 512 bleibt
+den gemeinsamen DLL-Segmenten. Dazu Fenster- und Klassentabelle wie 6.6.1
+(6.6 e4042264, 65a831fe: 64 bis 256 Fenster, 96 bis 512 Klassen).
+Zwei Kernelfehler fielen dabei auf, beide älter:
+(1) `SEG_TOCODE`/`TODATA`/`REALLOC`/`ALIAS` lehnten ein ausgelagertes
+Segment still ab. Ging ein Codesegment zwischen Laden und `SEG_TOCODE`
+hinaus, blieb es Daten, der erste Aufruf endete mit #GP (PowerPoint neben
+Word und Excel). `seg_back` in neload.c holt es jetzt zuerst zurück.
+(2) Codesegmente, die ein Programm noch nie gebraucht hatte, belegten vollen
+Speicher (Word, Excel und PowerPoint: 7,5 von 16 MB). Fehlt Speicher, gibt
+`abs_drop` ihn frei (`CODE_GONE`), `seg_back` holt ihn genullt zurück, wenn
+die GUI das Segment lädt. Schon geladener Code bleibt weiter fest liegen.
+Bedarf der GUI-LDT: Word + Excel 1.103, mit PowerPoint rund 1.520.
+Geprüft in QEMU auf beiden Linien: Word, Excel, PowerPoint und Access (dieses
+bis zur Personalisierung) zusammen mit 16 MB, Word + Excel mit 8 MB, DOS-Box
+daneben, RUNALL unverändert (16 Farben, 5.6.1 auch 256); nur 5.6.1: Word +
+PowerPoint mit 6 MB, Word allein startet mit 4 MB (vorher Schutzverletzung).
+SWAPPATH=C:\SWAP 8192.
+86Box SCAT 286/25 mit 16 MB: Word + Excel mit
+Eingabe; mit 8 MB Word + PowerPoint; mit 4 MB Start der GUI und NOTEPAD
+(jeweils 5.6.1 und 5.7).
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release

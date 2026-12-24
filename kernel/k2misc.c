@@ -54,7 +54,10 @@ void __far mem_detail(struct fapi_meminfo __far *p)
     }
     p->drv_kb = U2K(dp);
     p->ktab_kb = U2K(kp);
-    p->task_kb = U2K(((unsigned long)NTASK * NLDT * 8 + 255) >> 8);   /* LDTD */
+    for (u = LDT_UN(NTASK * nldt), i = 0; i < NTASK; i++)
+        if (ldt_u[i])                           /* gewachsene LDTs       */
+            u += LDT_UN(LDTN(i));
+    p->task_kb = U2K(u);
     p->ses_kb = U2K(sp);
     p->pgt_kb = 0;                              /* 286: kein Paging      */
     p->dll_kb = U2K(ne_pages());
@@ -96,7 +99,7 @@ void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
         unsigned i, ns = 0, sh = 0;
         const struct desc __far *e;
         if (task[t].state != T_FREE)
-            for (i = 0; i < NLDT; i++) {
+            for (i = 0; i < LDTN(t); i++) {
                 e = LDT(t, i);
                 if (!(e->access & 0x80) || (e->rsv & D_ALIAS) || NE_SH(i))
                     continue;                   /* fehlt, Alias, DLL     */

@@ -113,9 +113,6 @@ struct nemod {
 #define NE_TABMAX (NEMSZ - NE_TABOFF)
 
 unsigned char ne_sh[128];               /* LDT-Eintraege der DLLs         */
-#if NLDT_MAX > 1024
-#error ne_sh und LDTD reichen nur fuer 1024 LDT-Eintraege
-#endif
 static unsigned ne_sel;                 /* Kernelsegment der Modultabelle,
                                            erst mit der ersten DLL (ne_tab) */
 static unsigned nex_sel;                /* NEX() aller Tasks (ne_init)    */
@@ -218,7 +215,7 @@ static char np[IFS_PATHLEN];
 #define ACC_UCODE  0xFA
 #define ACC_UDATA  0xF2
 #define USEL(i)    (((i) << 3) | 4 | 3)
-#define SH(i)      (ne_sh[(i) >> 3] & (1 << ((i) & 7)))
+#define SH(i)      NE_SH(i)
 
 static void ne_log(const char *a, const char __far *b)
 {
@@ -1014,7 +1011,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
         return EXEC_ERR_NOMEM;
     ne_lk();
     task[t].nemods = 0;
-    for (i = 0; i < nldt; i++) {
+    for (i = 0; i < LDTN(t); i++) {
         LDT(t, i)->access = 0;
         LDT(t, i)->rsv = 0;
     }
@@ -1030,7 +1027,7 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
                 LDT(t, i)->access = 0;
             }
         ne_task_end(t);                         /* schon angehaengte DLLs */
-        for (i = 2; i < nldt; i++)              /* Aliase wieder weg      */
+        for (i = 2; i < LDTN(t); i++)              /* Aliase wieder weg      */
             if (LDT(t, i)->rsv & D_ALIAS)
                 LDT(t, i)->access = 0, LDT(t, i)->rsv = 0;
         for (m = 0; ne_sel && m < NEMOD; m++)   /* dabei geladen, ohne Benutzer */
@@ -1470,13 +1467,75 @@ static struct desc __far *own_seg(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
     struct desc __far *d;
-    if (!(sel & 4) || idx < 2 || idx >= nldt || SH(idx))
+    if (!(sel & 4) || idx < 2 || idx >= LDTN(t) || SH(idx))
         return 0;
     d = LDT(t, idx);
     if (!d->access || (d->rsv & D_ALIAS) ||
         (!(d->access & 0x80) && (d->access & 0x18) != 0x18))
         return 0;                       /* frei, Alias, ausgelagert       */
     return d;
+}
+
+/* Eigenes Datensegment, das gerade ausgelagert ist, erst zurueckholen (ein
+   Zugriff genuegt: #NP -> seg_np): own_seg lehnte es sonst ab, und die
+   GUI merkte es nicht - ein Codesegment, das zwischen Laden und SEG_TOCODE
+   hinausging, blieb Daten, der erste Aufruf endete mit #GP (PowerPoint
+   neben Word und Excel). 0A5h = SW_MARK (kernel.c) */
+/* PUSH ES, MOV ES,AX, POP ES (einen Lesezugriff ohne Ziel streicht Watcom,
+   auch mit volatile) */
+static void seg_touch(unsigned sel);
+#pragma aux seg_touch = 0x06 0x8E 0xC0 0x07 __parm [__ax];
+static void seg_back(int t, unsigned sel)
+{
+    unsigned idx = sel >> 3, n;
+    pg_t u;
+    struct desc __far *d;
+    if (!(sel & 4) || idx < 2 || idx >= LDTN(t) || SH(idx))
+        return;
+    d = LDT(t, idx);
+    if ((d->access & 0x98) == 0x10 && !(d->rsv & D_ALIAS) && d->base_hi == 0xA5)
+        seg_touch(sel);
+    else if (CODE_GONE(d)) {            /* abs_drop: wieder Speicher, leer */
+        n = (d->limit >> 8) + 1;
+        if (!(u = kf_mem_get(n)))
+            return;
+        scratch_map(PG_LIN(u), n * MEM_PAGE - 1);
+        zero_seg(SCRATCH, n * (MEM_PAGE / 2));  /* wie seg_alloc          */
+        d->base_lo = (unsigned short)(u << 8);
+        d->base_hi = (unsigned char)(u >> 8);
+        alloc_units += n;
+    }
+}
+
+/* Speicher knapp (mem_get): Codesegmente, die das Programm noch gar nicht
+   gebraucht hat (SEG_ABSENT, der #NP-Handler laedt sie erst), geben ihren
+   Speicher her, mindestens n Einheiten oder 64 KB je Aufruf. Word, Excel und
+   PowerPoint hielten so 7,5 von 16 MB fest. -> 1 = etwas frei geworden */
+int __far abs_drop(unsigned n)
+{
+    struct desc __far *d;
+    unsigned i, k, got = 0;
+    int t;
+    if (n < 256)
+        n = 256;
+    for (t = 0; t < NTASK; t++) {
+        if (task[t].state == T_FREE || !ne_nphnd[t])
+            continue;
+        d = LDT(t, LDT_FIRST_FREE);
+        for (i = LDT_FIRST_FREE; i < LDTN(t); i++, d++) {
+            if ((d->access & 0x98) != 0x18 || (d->rsv & (D_ALIAS | D_PIN)) ||
+                CODE_GONE(d) || SH(i))
+                continue;
+            k = (d->limit >> 8) + 1;
+            mem_free((unsigned)(dbase(d) >> 8), k);
+            alloc_units -= k;
+            d->base_lo = CODE_GONE_LO;
+            d->base_hi = 0xFF;          /* hinter jedem Speicher (rbox.c) */
+            if ((got += k) >= n)
+                return 1;
+        }
+    }
+    return got != 0;
 }
 
 /* ---- Selektoren fuer Win16 (KERNEL.AllocSelector, SetSelectorBase, grosse
@@ -1490,7 +1549,7 @@ static int own_lin(int t, unsigned long lin)
     unsigned i;
     struct desc __far *d;
     unsigned long b;
-    for (i = LDT_FIRST; i < nldt; i++) {
+    for (i = LDT_FIRST; i < LDTN(t); i++) {
         d = LDT(t, i);
         if ((d->access & 0x80) && !(d->rsv & D_ALIAS) && !SH(i) &&
             lin >= (b = dbase(d)) && lin <= b + d->limit) {
@@ -1504,13 +1563,20 @@ static int own_lin(int t, unsigned long lin)
 static unsigned ldt_run(int t, unsigned k)
 {
     unsigned i, j;
-    for (i = LDT_FIRST; i + k <= nldt; i++) {
-        for (j = 0; j < k && !LDT(t, i + j)->access && !SH(i + j); j++)
-            ;
-        if (j == k)
-            return i;
-        i += j;
-    }
+    unsigned top = nldt, res = top - (top >> 3);
+    do                                  /* res..top wie in ldt_free      */
+        for (i = LDT_FIRST; i + k <= LDTN(t); i++) {
+            if (i < top && i + k > res) {
+                i = top - 1;
+                continue;
+            }
+            for (j = 0; j < k && !LDT(t, i + j)->access && !SH(i + j); j++)
+                ;
+            if (j == k)
+                return i;
+            i += j;
+        }
+    while (!kf_ldt_grow(t));
     return 0;
 }
 
@@ -1546,7 +1612,7 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         return USEL(i);
     }
     k = a >> 3;
-    if (!(a & 4) || k < LDT_FIRST || k >= nldt || SH(k))
+    if (!(a & 4) || k < LDT_FIRST || k >= LDTN(t) || SH(k))
         return FAPI_ERROR;
     d = LDT(t, k);
     if (!d->access)
@@ -1598,6 +1664,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     unsigned long base;
     unsigned oldn, newn;
     pg_t u;
+    if (op <= SEG_REALLOC || op == SEG_ALIAS || op == SEG_GETDESC)
+        seg_back(t, a);
+    if ((a & 4) && op != SEG_ABSENT && op != SEG_INTHND && op != SEG_NPHND &&
+        op != SEG_XCPTHND && op < SEG_NEWSEL && (a >> 3) < LDTN(t) && CODE_GONE(LDT(t, a >> 3)))
+        return FAPI_ERROR;              /* kein Speicher zum Nachladen     */
     if (op >= SEG_ALIAS && op <= SEG_HUGE)
         return sel_ops(t, op, a, b, ds);
     if (op == SEG_INTHND || op == SEG_NPHND) {

@@ -287,7 +287,7 @@ void mdi_calcscroll(HWND client)
         cw = c->cr.right - c->cr.left;
         ch = c->cr.bottom - c->cr.top;
         l = t = 0; r = cw; b = ch; any = 0; mx = m->maxed;
-        for (i = 0; i < NWND; i++) {
+        for (i = 0; i < ww_top; i++) {
             struct wnd FAR *o = &ww[i];
             if (!o->used || !o->visible || o->parent != client || !(o->style & 0x40000000UL))
                 continue;
