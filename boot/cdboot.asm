@@ -165,7 +165,11 @@ hd_check:
         mov     dl, 0x80
         int     0x13
         pop     si
-        jmp     .rd
+        jc      .chs
+        cmp     word [BOUNCE + 512 + 510], 0xAA55
+        je      .ask                    ; sonst noch per CHS: das Award-BIOS
+                                        ; des P3B-F liefert bei einer Tabelle
+                                        ; mit 16 Koepfen per LBA nur Nullen
 .chs:   mov     dh, [si + 1]            ; CHS aus dem Partitionseintrag
         mov     cx, [si + 2]
         mov     dl, 0x80
@@ -175,7 +179,7 @@ hd_check:
 .rd:    jc      .no
         cmp     word [BOUNCE + 512 + 510], 0xAA55
         jne     .no
-        mov     si, msg_key
+.ask:   mov     si, msg_key
         call    puts
         mov     bx, [0x46C]             ; BIOS-Takt, 18,2 je Sekunde
         mov     di, bx

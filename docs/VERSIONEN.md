@@ -23,6 +23,25 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+Gesamttest der 6.7 (24.12.2026, `main`; Auftrag des Nutzers, die Freigabe
+gibt er selbst):
+- Setup: neu von Disketten (FAT16) und CD (FAT32, HPFS, ext3) in QEMU, von
+  CD englisch auf leere Platte in 86Box (P3B-F); Aktualisieren von 6.6.2
+  über Disketten und CD in QEMU, über CD auch im P3B-F.
+- Win16-Testreihe 0 ungeklärt: QEMU, 386DX/40 mit 4 MB, P3B-F. 386SX mit
+  2 MB als Rauchtest. Zwei DOS-Boxen auf dem 386DX mit 4 MB.
+- Office 4.3c: Setup, Word, Excel, PowerPoint; Excel-Tabelle und Graph in
+  Word mit Microsofts OLE-DLLs (QEMU, Excel-Tabelle auch P3B-F).
+- OS/2-Schicht, Threads, FPU, USB (UHCI/OHCI/EHCI), DC-390, CONVERT /GROW
+  (FAT16, FAT32, ext3 – Prüfung mit fsck, Inhalt gleich), GPT-Platte,
+  DISKMAN, DEVMGR und Systemsteuerung auf Englisch in QEMU.
+- Behoben: OLE mit fremden DLLs (Freigabe, DosDup, SendMessage),
+  Plattenprüfung beim Start scheiterte an `RUN=`-Diensten, englisches
+  Setup mit deutscher Tastatur, Start von CD fragte auf dem P3B-F nicht
+  nach der Platte (Setup lief im Kreis), FDISK /STATUS bei GPT und ext.
+- Offen, klein: Start von Diskette 1/CD meldet „RUN=NETBIOS.EXE – nicht
+  gefunden“ (liegt auf einer späteren Diskette).
+
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im
 Startcode wurde eine Sprungtabelle, deren Offsets Watcom relativ zu ITEXT

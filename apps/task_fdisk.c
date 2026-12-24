@@ -851,6 +851,9 @@ static void overview(void (*out)(void))
         for (used = 0, i = 0; i < 4; i++)
             if (pt[i].type)
                 used += pt[i].size;
+        if (gpt == GPT_OK)              /* GPT: alle stehen in lg[]      */
+            for (i = 0; i < nlg; i++)
+                used += lg[i].size;
         lclr();
         lput(4, ns(n + 1, 1));
         lput(18, ns(mb(di.sectors), 6));
@@ -860,7 +863,7 @@ static void overview(void (*out)(void))
         lend();
         out();
         for (i = 0; i < 4; i++)         /* Laufwerke darauf             */
-            if (is_fat(pt[i].type) && (lw[0] = letter(pt[i].start, pt[i].size)) != 0) {
+            if (pt[i].type && !is_ext(pt[i].type) && (lw[0] = letter(pt[i].start, pt[i].size)) != 0) {
                 lw[1] = ':';
                 lw[2] = 0;
                 lclr();

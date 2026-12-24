@@ -2865,6 +2865,10 @@ Startet der Rechner zuerst von der Platte (Award-BIOS des P3B-F in
 Vorgabe), meldet der MBR dann „Kein Betriebssystem“; SETUP weist vor FDISK
 darauf hin, das CD-Laufwerk im BIOS nach vorn zu stellen (INT 18h aus dem
 MBR half dort nicht: „PRESS A KEY TO REBOOT“, 24.12.2026).
+Den Startsektor liest die CD per LBA und, wenn dort nichts Startfähiges
+steht, noch einmal per CHS: dasselbe BIOS liefert bei Tabellen mit 16
+Köpfen per LBA nur Nullen, die Frage fiel aus und Setup begann nach jedem
+Neustart von vorn (24.12.2026, 86Box P3B-F: Update von 6.6.2 über CD).
 Am Ende zählt SETUP von CD 5 Sekunden herunter und startet dann von
 selbst neu (EINGABE sofort, F3 Eingabeaufforderung; seit 24.12.2026, vom
 Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf
