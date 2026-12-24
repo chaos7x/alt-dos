@@ -8668,7 +8668,8 @@ WORD API RealizePalette(HDC h)
     for (i = 0; i < NDCP && dcp[i].dc != h; i++)
         ;
     r = pal_realize((WORD)j, (BYTE FAR *)MKFP(pal_sel[j], 4),
-                    *(WORD FAR *)MKFP(pal_sel[j], 2), dcp[i].bg);
+                    *(WORD FAR *)MKFP(pal_sel[j], 2),
+                    (BYTE)(dcp[i].bg || !user_palfg(d->hwnd)));
     if (pal_syschg)                     /* Systempalette geaendert      */
         user_palchg(d->hwnd);
     return r;

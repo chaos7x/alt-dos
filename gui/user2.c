@@ -9,6 +9,18 @@
 #include "gui.h"
 #include "../include/guiproto.h"
 
+/* Darf ein Fenster die Systempalette im Vordergrund realisieren? Wie
+   Windows nur im aktiven Programm (sonst nehmen sich zwei Programme die
+   Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:
+   Excel und PowerPoint); ohne Fenster oder ohne aktives Programm ja */
+HWND API GetActiveWindow(void);
+WORD API GetWindowTask(HWND h);
+short user_palfg(HWND h)
+{
+    WORD a = GetWindowTask(GetActiveWindow()), t = GetWindowTask(h);
+    return !a || !t || a == t;
+}
+
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f);
 void API GetWindowRect(HWND h, LPRECT r);
