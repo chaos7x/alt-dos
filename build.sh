@@ -374,8 +374,8 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control farben taskmgr druckman winhelp regedit klangrec cdspiel media schoner ctlsys diskman devmgr cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mtest grafik fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys diskman devmgr cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -543,7 +543,7 @@ SDKZIP=$B/atdos-sdk-$(cat VERSION).zip
 python3 tools/mksdk.py $B $SDKZIP
 tests/sdk/paket.sh $SDKZIP $B/sdktest
 
-nasm -f bin apps/hallo.asm -o $B/hallo.com   # Test der DOS-Boxen (V86)
+nasm -f bin apps/hello.asm -o $B/hello.com   # Test der DOS-Boxen (V86)
 nasm -f bin apps/boxtest.asm -o $B/boxtest.com
 nasm -f bin tools/bioscmp.asm -o $B/bioscmp.com          # Vergleichstest (docs/BOX-BIOS.md)
 nasm -f bin tools/dosbench.asm -o $B/dosbench.com        # Messung Stufe 0 (docs/DOSKERN.md)
@@ -557,7 +557,7 @@ nasm -f bin apps/fpuprob.asm -o $B/fpuprob.com
 nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 # Programme, die auch unter MS-DOS laufen (gebunden wie mit BIND bei OS/2:
 # der Stub uebersetzt die FAPI in DOS-/BIOS-Aufrufe, die .EXE wird groesser)
-BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib grafik xcopy move deltree choice replace label msd"
+BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
 LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup"
@@ -571,10 +571,10 @@ icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ" ;;
-        druckman) N="CPDRUCK" ;;
+        printman) N="CPDRUCK" ;;
         diskman) N="DISKMAN" ;;
         devmgr) N="DEVMGR" ;;
-        winfile|notepad|clock|calc|sysinfo|winhelp|klangrec|cdspiel|media) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|winhelp|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -671,7 +671,7 @@ done
 python3 tools/nls.py drv $B $(ls nls | paste -sd,) $B/drv_*.sys $B/net_*.sys $B/ifs_*.ifs || exit 1
 
 echo "GUI (Win16)"
-# GUI.EXE (NE, Modell medium, SS != DS) und das Win16-Beispiel HALLOW.EXE
+# GUI.EXE (NE, Modell medium, SS != DS) und das Win16-Beispiel HELLOW.EXE
 # (ohne Laufzeitbibliothek, Importe aus gui/ordinals.txt) - docs/GUI-WIN16.md
 python3 tools/mkexp.py gui $B >/dev/null
 python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
@@ -742,12 +742,12 @@ if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{
     exit 1
 fi
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
-    -fo=$B/hallow.o gui/demo/hallow.c
+    -fo=$B/hellow.o gui/demo/hellow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
-python3 tools/w16imp.py $B/hallow.o $B/w16crt.o > $B/hallow.lnk
-wlink option quiet format windows name $B/hallow.exe \
+python3 tools/w16imp.py $B/hellow.o $B/w16crt.o > $B/hellow.lnk
+wlink option quiet format windows name $B/hellow.exe \
       option stack=8192, heapsize=1024 option nodefaultlibs \
-      file $B/w16crt.o,$B/hallow.o @$B/hallow.lnk
+      file $B/w16crt.o,$B/hellow.o @$B/hellow.lnk
 # CPLRUN.EXE: Helfer der Systemsteuerung fuer fremde .CPL (Diskette 6),
 # CPLTEST.CPL: Pruefmodul dazu (nur Platte, \DEMO)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
@@ -944,12 +944,12 @@ SYSFILES="$B/HW.LST HW.LST  $B/CONFIGEN.SYS CONFIGEN.SYS  $B/drv_aha154x.sys AHA
        $B/DK.KBL DK.KBL  $B/NO.KBL NO.KBL  $B/SV.KBL SV.KBL  $B/PL.KBL PL.KBL"
 python3 tools/mkaudio.py $B                # Klangbeispiele fuer PLAY
 DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TASKB.EXE  $B/task_c.exe TASKC.EXE
-       $B/task_grafik.exe GRAFIK.EXE  $B/hallo.com HALLO.COM  $B/boxtest.com BOXTEST.COM
+       $B/task_graphics.exe GRAPHICS.EXE  $B/hello.com HELLO.COM  $B/boxtest.com BOXTEST.COM
        $B/ODE.MID ODE.MID  $B/ODE.IMF ODE.IMF"
 # Werkzeuge der Setup-Diskette 2 (Packprogramme, GNU-Textwerkzeuge, ...)
 HDDOS="$B/task_setver.exe SETVER.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
 # Testprogramme (Setup-Diskette 2)
-HDDEMO="$B/hallow.exe HALLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_farben.exe FARBEN.EXE  $B/task_mtest.exe MAUSTEST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
+HDDEMO="$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_colors.exe COLORS.EXE  $B/task_mousetst.exe MOUSETST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
 # Startabbild der DOS-Box (Phase 3): 360-KB-Diskette mit FreeDOS-Bootsektor,
 # KERNEL.SYS zuerst (der Bootsektor folgt der FAT-Kette), FreeCOM, BOXSHELL
 echo "DOS-Box: Startabbild freedos.img"
@@ -1013,7 +1013,7 @@ HDDOS3="$B/gui.exe GUI.EXE  "
 # mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
 # OLE2DISP/OLE2NLS (15.12.2026), NOTEPAD mit der schnelleren Videoausgabe
 # (22.12.2026)
-HDDOS5="$B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_play.exe PLAY.EXE $B/task_mixer.exe MIXER.EXE $B/task_msd.exe MSD.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_fc.exe FC.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_druckman.exe DRUCKMAN.EXE  $B/task_klangrec.exe KLANGREC.EXE  $B/task_cdspiel.exe CDSPIEL.EXE  $B/task_media.exe MEDIA.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE  $B/pbrush.exe PBRUSH.EXE"
+HDDOS5="$B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_play.exe PLAY.EXE $B/task_mixer.exe MIXER.EXE $B/task_msd.exe MSD.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_fc.exe FC.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE  $B/pbrush.exe PBRUSH.EXE"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)
 HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_reg.exe REG.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_uptime.exe UPTIME.EXE $B/task_share.exe SHARE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_where.exe WHERE.EXE $B/task_tracert.exe TRACERT.EXE $B/task_arp.exe ARP.EXE $B/task_route.exe ROUTE.EXE"
@@ -1021,19 +1021,19 @@ HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup
 # 5 zu gross; dafuer diese Programme und die Klaenge hierher
 HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE
        $B/task_dig.exe DIG.EXE  $B/task_logon.exe LOGON.EXE  $B/task_kinit.exe KINIT.EXE
-       $B/task_progman.exe PROGMAN.EXE  $B/task_schoner.exe SCHONER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_ugrow.exe UGROW.EXE  $B/cplrun.exe CPLRUN.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
-       $B/task_corefont.exe COREFONT.EXE  $B/task_whois.exe WHOIS.EXE  $B/GLOCKE.WAV GLOCKE.WAV
-       $B/HINWEIS.WAV HINWEIS.WAV  $B/STOPP.WAV STOPP.WAV  $B/FRAGE.WAV FRAGE.WAV
-       $B/STERN.WAV STERN.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATENDE.WAV ATENDE.WAV"
-# Win16-Oberflaeche (GUI.EXE, HALLOW.EXE, COREFONT.EXE) auf Platte und
+       $B/task_progman.exe PROGMAN.EXE  $B/task_atsaver.exe ATSAVER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_ugrow.exe UGROW.EXE  $B/cplrun.exe CPLRUN.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
+       $B/task_corefont.exe COREFONT.EXE  $B/task_whois.exe WHOIS.EXE  $B/BELL.WAV BELL.WAV
+       $B/NOTICE.WAV NOTICE.WAV  $B/STOP.WAV STOP.WAV  $B/QUESTION.WAV QUESTION.WAV
+       $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
+# Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.
 WITH_GUI=${WITH_GUI:-1}
 if [ "$WITH_GUI" = 0 ]; then
-    HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hallow\.exe HALLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/mmtest\.exe MMTEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
+    HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hellow\.exe HELLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/mmtest\.exe MMTEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
     HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||')
     HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
-    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_druckman\.exe DRUCKMAN\.EXE||; s|[^ ]*/task_klangrec\.exe KLANGREC\.EXE||; s|[^ ]*/task_cdspiel\.exe CDSPIEL\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
+    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_printman\.exe PRINTMAN\.EXE||; s|[^ ]*/task_soundrec\.exe SOUNDREC\.EXE||; s|[^ ]*/task_cdplayer\.exe CDPLAYER\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
     HDGUI3=""
     HDSYS3=""
     echo "ohne GUI (WITH_GUI=0)"
@@ -1059,7 +1059,7 @@ copy_extra() {
     copy_list "$CPFILES" "DOS/SYSTEM/"
     copy_list "$HDDOS" "DOS/"
     copy_list "$DEMOFILES" "DEMO/"
-    copy_list "$B/KLANG.WAV KLANG.WAV" "DEMO/"
+    copy_list "$B/SOUND.WAV SOUND.WAV" "DEMO/"
     copy_list "$HDDEMO" "DEMO/"
 }
 copy_list() {

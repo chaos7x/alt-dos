@@ -416,7 +416,7 @@ def i_devmgr():
     return p
 
 
-def i_klangrec():
+def i_soundrec():
     """Klangrecorder: Mikrofon vor einer Welle"""
     p = Pic()
     p.rect(1, 4, 30, 20, BLK, DGRY)
@@ -434,7 +434,7 @@ def i_klangrec():
     return p
 
 
-def i_cdspiel():
+def i_cdplayer():
     """CD-Spieler: Scheibe mit Loch und Spielzeichen"""
     p = Pic()
     p.circle(13, 15, 12, LGRY, DGRY)
@@ -482,8 +482,8 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
-    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'KLANGREC': i_klangrec,
-    'CDSPIEL': i_cdspiel, 'MEDIA': i_media,
+    'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
+    'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'WINHELP': i_winhelp,
 }
 

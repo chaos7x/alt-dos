@@ -84,7 +84,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 void main(void)
 {
     HWND hw;
-    if (!GuiInit("FARBEN")) {
+    if (!GuiInit("COLORS")) {
         puts("FARBEN l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
         DosExit(1);
     }

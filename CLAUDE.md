@@ -28,6 +28,10 @@ ihre Lizenz frei wählen; DDK, Treiber und Werkzeuge bleiben reine GPL
 
 Produktname in der Zeitlinie: **AT-DOS** (AT = Rechnerklasse und Alternative).
 
+Dateinamen von Programmen, Klängen und Demos sind englisch (Wunsch des
+Nutzers, 24.12.2026: DRUCKMAN -> PRINTMAN usw., `docs/FUNKTIONEN.md`);
+die Texte darin bleiben deutsch mit `LANG=EN`-Übersetzung.
+
 Fremde Programme, Abbilder und Daten (MS-DOS, Windows, Office, Spiele,
 Schriften, Uploads des Nutzers) nur zum Testen unter /tmp/claude-0, nie
 ins Repository oder auf die Disketten. Doku (README, CLAUDE.md, `docs/`)
@@ -150,7 +154,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `DRUCKMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, SCHONER.SCR, CTLSYS, DISKMAN, DEVMGR, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, DISKMAN, DEVMGR, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
@@ -758,7 +762,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   (10.12.2026: WM_GETFONT an Dialoge, `docs/GUI-WIN16.md`); Drucken Stufe 2
   erledigt (Graustufen, Farbdrucker, Druckerwahl, 09.12.2026), Stufe 3
   erledigt (PostScript-Drucker, Spooler über PRINT, Druck-Manager
-  DRUCKMAN.EXE, 09.12.2026) – `docs/GUI-WIN16.md`.
+  PRINTMAN.EXE, 09.12.2026) – `docs/GUI-WIN16.md`.
   Testreihe für die Win16-API (Abdeckung gegen Wine-Specs, eigene
   Vergleichstests gegen Windows 3.1 in 86Box): Konzept freigegeben
   11.12.2026, Stufe 1 erledigt (`tools/w16cov.py` mit

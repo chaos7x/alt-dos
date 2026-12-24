@@ -9,7 +9,7 @@
  * NBW16 NAME ruft zusaetzlich NAME (z. B. eine DOS-Box mit NBTEST) an,
  * NBW16 /X beendet danach die Oberflaeche (ExitWindows, fuer Testlaeufe).
  * Schreibt NBW16.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER
- * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HALLOW.
+ * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HELLOW.
  */
 #include <windows.h>
 

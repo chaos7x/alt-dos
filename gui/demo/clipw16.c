@@ -3,7 +3,7 @@
  * CLIPW16.EXE - Win16-Gegenstelle zu CLIPTEST.EXE (apps/task_cliptest.c):
  * liest, was CLIPTEST abgelegt hat, legt selbst Text, einen Block ueber
  * 64 KB und ein Format auf Abruf ab und wartet, bis die Ablage geleert
- * wird. Protokoll CLIPW16.LOG. Ohne Laufzeitbibliothek wie HALLOW.
+ * wird. Protokoll CLIPW16.LOG. Ohne Laufzeitbibliothek wie HELLOW.
  */
 #include <windows.h>
 

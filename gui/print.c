@@ -43,7 +43,7 @@
  * "PRINT /D:LPTn /N:"Titel" Datei" in die Schlange von PRINT ein; das
  * Programm ist sofort wieder frei. Abschalten: WIN.INI [windows]
  * Spooler=no (Systemsteuerung, Seite "Drucker"). Anzeige und Steuerung
- * im Druck-Manager DRUCKMAN.EXE.
+ * im Druck-Manager PRINTMAN.EXE.
  *
  * Druck-DDI 1.0 (17.12.2026, docs/DDI.md, include/pdi.h): die Sprache des
  * Druckers steckt nicht mehr hier, sondern in Druckmodulen (*.PDR in

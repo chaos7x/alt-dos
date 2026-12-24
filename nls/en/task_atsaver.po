@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# apps/task_schoner.c, Englisch (docs/MEHRSPRACHIG.md)
+# apps/task_atsaver.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "Schoner.AT-DOS"
 msgstr "Schoner.AT-DOS"
@@ -16,8 +16,8 @@ msgstr "Lines"
 msgid "Laufschrift"
 msgstr "Marquee"
 
-msgid "AtSchoner"
-msgstr "AtSchoner"
+msgid "AtSaver"
+msgstr "AtSaver"
 
 msgid "Bildschirmschoner"
 msgstr "Screen Saver"
@@ -40,8 +40,8 @@ msgstr "Art"
 msgid "Text"
 msgstr "Text"
 
-msgid "SCHONER läuft nur in der Oberfläche (GUI).\r\n"
-msgstr "SCHONER runs only in the desktop (GUI).\r\n"
+msgid "ATSAVER läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "ATSAVER runs only in the desktop (GUI).\r\n"
 
 msgid "AT-DOS"
 msgstr "AT-DOS"

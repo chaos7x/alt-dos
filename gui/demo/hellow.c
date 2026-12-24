@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS GUI - Win16-Beispiel HALLOW.EXE (Fenster, Text, Rechteck,
+ * AT-DOS GUI - Win16-Beispiel HELLOW.EXE (Fenster, Text, Rechteck,
  * MessageBox bei Klick, Menue, Bildlaufleiste). Uebersetzt mit Open Watcom fuer Windows 3.x,
  * ohne Laufzeitbibliothek (w16crt.asm, Importe aus gui/ordinals.txt).
  */

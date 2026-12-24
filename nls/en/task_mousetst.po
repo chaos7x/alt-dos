@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# apps/task_mtest.c, Englisch (docs/MEHRSPRACHIG.md)
+# apps/task_mousetst.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "Zeile "
 msgstr "line "

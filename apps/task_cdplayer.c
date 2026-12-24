@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * CDSPIEL - CD-Spieler der Oberflaeche (docs/MULTIMEDIA.md Stufe 3)
+ * CDPLAYER - CD-Spieler der Oberflaeche (docs/MULTIMEDIA.md Stufe 3)
  *
  * Eigener Entwurf: oben eine Anzeige (Spur, Zeit in der Spur, Zustand),
  * darunter die Spuren der CD als Liste (Doppelklick spielt), dazu
@@ -330,11 +330,11 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 void main(void)
 {
     HMENU mb, m1, m2;
-    if (!GuiInit("CDSPIEL")) {
-        puts("CDSPIEL l\x84uft nur in der Oberfl\x84" "che (GUI). Ohne Oberfl\x84" "che: CDPLAY.\r\n");
+    if (!GuiInit("CDPLAYER")) {
+        puts("CDPLAYER l\x84uft nur in der Oberfl\x84" "che (GUI). Ohne Oberfl\x84" "che: CDPLAY.\r\n");
         DosExit(1);
     }
-    GuiRegisterClass("CdSpiel", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    GuiRegisterClass("CDPlayer", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
     GuiAppendMenu(m1, MF_STRING, ID_PLAY, "&Spielen");
@@ -347,7 +347,7 @@ void main(void)
     GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&CD");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
-    hmain = GuiCreateWindow(0, "CdSpiel", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
+    hmain = GuiCreateWindow(0, "CDPlayer", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
                             WS_MINIMIZEBOX, 80, 80, AW + 24, AH + 36 + 120 + 56, 0, mb, 0);
     find_drive();
     load_toc();

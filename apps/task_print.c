@@ -7,7 +7,7 @@
  *
  * Warteschlange: \DOS\SYSTEM\PRINT.QUE auf dem Startlaufwerk, je Zeile
  * "Geraet Pfad" oder "Geraet Pfad|Titel" (printq.h, gemeinsam mit dem
- * Druck-Manager DRUCKMAN.EXE). Gedruckt wird von einem Hintergrund-Task in derselben
+ * Druck-Manager PRINTMAN.EXE). Gedruckt wird von einem Hintergrund-Task in derselben
  * Sitzung (PRINT /WORK, EXEC_BG) - unter MS-DOS war PRINT dafuer ein
  * residentes Programm, hier laeuft es einfach nebenher. Ob er laeuft,
  * zeigt PRINT.LCK: der Task haelt die Datei offen, DosCreate meldet dann

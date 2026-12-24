@@ -370,7 +370,7 @@ static const char __far v_ports[] = "WIN.INI\0ports\0LPT1:\0\0LPT2:\0\0LPT3:\0\0
    Ereignisse aus diesem Abschnitt; Namen hinter dem Komma). Die Dateien
    sind eigene (tools/mkaudio.py, in \DOS); eine Windows-Installation
    bringt ihre WIN.INI mit ding.wav & Co. mit */
-static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0glocke.wav,Standard\0SystemExclamation\0hinweis.wav,Hinweis\0SystemStart\0atstart.wav,Oberfl\xE4" "che starten\0SystemExit\0atende.wav,Oberfl\xE4" "che beenden\0SystemHand\0stopp.wav,Kritischer Abbruch\0SystemQuestion\0frage.wav,Frage\0SystemAsterisk\0stern.wav,Sternchen\0\0";
+static const char __far v_snd[] = "WIN.INI\0sounds\0SystemDefault\0bell.wav,Standard\0SystemExclamation\0notice.wav,Hinweis\0SystemStart\0atstart.wav,Oberfl\xE4" "che starten\0SystemExit\0atend.wav,Oberfl\xE4" "che beenden\0SystemHand\0stop.wav,Kritischer Abbruch\0SystemQuestion\0question.wav,Frage\0SystemAsterisk\0star.wav,Sternchen\0\0";
 /* Drucker: die eingebauten (print.c), "AT-DOS Laserdrucker" als Standard */
 static const char __far v_dev[] = "WIN.INI\0windows\0device\0AT-DOS Laserdrucker,ATPCL,LPT1:\0\0";
 static const char __far v_devs[] = "WIN.INI\0devices\0AT-DOS Laserdrucker\0ATPCL,LPT1:\0AT-DOS Farbdrucker\0ATPCL,LPT1:\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:\0\0";

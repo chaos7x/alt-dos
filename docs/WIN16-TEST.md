@@ -167,7 +167,7 @@ Dieselbe EXE läuft unter echtem Windows 3.1 und unter AT-DOS, ein Skript
 vergleicht die Protokolle.
 
 **Bauweise**
-- Open Watcom, `w16crt.asm` und `w16imp.py` wie HALLOW/W16TEST, also ohne
+- Open Watcom, `w16crt.asm` und `w16imp.py` wie HELLOW/W16TEST, also ohne
   Watcom-Bibliothek. Fest eingebunden werden **nur Exporte von Windows
   3.1**; alles aus Windows 95 holt der Test über `GetProcAddress` und
   protokolliert „fehlt“, wenn es nicht da ist. So lädt die EXE unter 3.0,

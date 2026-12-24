@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# apps/task_cdspiel.c, Englisch (docs/MEHRSPRACHIG.md)
+# apps/task_cdplayer.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "CD-Spieler"
 msgstr "CD Player"
@@ -44,11 +44,11 @@ msgstr ""
 "Double-click a track to play it. The CD plays\n"
 "on when the program ends."
 
-msgid "CDSPIEL läuft nur in der Oberfläche (GUI). Ohne Oberfläche: CDPLAY.\r\n"
-msgstr "CDSPIEL runs only in the desktop (GUI). Without desktop: CDPLAY.\r\n"
+msgid "CDPLAYER läuft nur in der Oberfläche (GUI). Ohne Oberfläche: CDPLAY.\r\n"
+msgstr "CDPLAYER runs only in the desktop (GUI). Without desktop: CDPLAY.\r\n"
 
-msgid "CdSpiel"
-msgstr "CdSpiel"
+msgid "CDPlayer"
+msgstr "CDPlayer"
 
 msgid "&Spielen"
 msgstr "P&lay"

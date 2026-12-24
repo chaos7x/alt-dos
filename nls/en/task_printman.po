@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# apps/task_druckman.c, Englisch (docs/MEHRSPRACHIG.md)
+# apps/task_printman.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "AT-DOS Laserdrucker"
 msgstr "AT-DOS Laserdrucker"
@@ -64,8 +64,8 @@ msgstr "&Resume"
 msgid "&L÷schen"
 msgstr "&Delete"
 
-msgid "DRUCKMAN läuft nur in der Oberfläche (GUI); in der Befehlszeile: PRINT\r\n"
-msgstr "DRUCKMAN runs only in the desktop (GUI); on the command line: PRINT\r\n"
+msgid "PRINTMAN läuft nur in der Oberfläche (GUI); in der Befehlszeile: PRINT\r\n"
+msgstr "PRINTMAN runs only in the desktop (GUI); on the command line: PRINT\r\n"
 
-msgid "DruckMan"
-msgstr "DruckMan"
+msgid "PrintMan"
+msgstr "PrintMan"

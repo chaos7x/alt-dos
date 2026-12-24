@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# apps/task_farben.c, Englisch (docs/MEHRSPRACHIG.md)
+# apps/task_colors.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "High Color (16 Bit)"
 msgstr "High Color (16 Bit)"

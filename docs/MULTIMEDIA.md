@@ -18,7 +18,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 |---|---|---|
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
-| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDSPIEL.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
+| 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDPLAYER.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
 | 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
@@ -46,13 +46,13 @@ mono, zusammen 133 KB, Diskette 5 bzw. Platte nach `\DOS`):
 
 | Ereignis | Schlüssel | Datei |
 |---|---|---|
-| Standard | SystemDefault | GLOCKE.WAV |
-| Hinweis | SystemExclamation | HINWEIS.WAV |
-| Kritischer Abbruch | SystemHand | STOPP.WAV |
-| Frage | SystemQuestion | FRAGE.WAV |
-| Sternchen | SystemAsterisk | STERN.WAV |
+| Standard | SystemDefault | BELL.WAV |
+| Hinweis | SystemExclamation | NOTICE.WAV |
+| Kritischer Abbruch | SystemHand | STOP.WAV |
+| Frage | SystemQuestion | QUESTION.WAV |
+| Sternchen | SystemAsterisk | STAR.WAV |
 | Oberfläche starten | SystemStart | ATSTART.WAV |
-| Oberfläche beenden | SystemExit | ATENDE.WAV |
+| Oberfläche beenden | SystemExit | ATEND.WAV |
 
 Fehlt `[sounds]` in der WIN.INI, liefert GUI.EXE diese Vorgaben
 (`v_snd` in `gui/ini.c`, vorher die Namen von Windows – ding.wav &
@@ -81,7 +81,7 @@ Verzögerung. waveOut und MCI bleiben bei `AUD_SMALL`.
 
 Geprüft in QEMU (`-device sb16`, Mitschnitt als WAV): Start- und
 Endeklang im Mitschnitt (1,4 s bzw. 1,2 s), Dialog mit sieben
-Ereignissen, Test spielt FRAGE.WAV, Zuordnung GLOCKE.WAV → Frage
+Ereignissen, Test spielt QUESTION.WAV, Zuordnung BELL.WAV → Frage
 steht danach in der WIN.INI, `Beep=yes` bleibt; Win16-Testreihe
 (RUNALL) unverändert (nur die bekannten 42 Bildpunkt-Reste). DGROUP von
 GUI.EXE A310h → A320h (Prioritätssatz des Tonthreads).
@@ -134,7 +134,7 @@ Datei folgt eine neue Aufnahme (Vereinfachung: kein Einfügen mitten
 hinein). `save` kopiert, `close` löscht die Zwischendatei. Vorgabe
 11025 Hz, 8 Bit, mono.
 
-**Klangrecorder** `KLANGREC.EXE` (`apps/task_klangrec.c`, FX-Programm
+**Klangrecorder** `SOUNDREC.EXE` (`apps/task_soundrec.c`, FX-Programm
 der Oberfläche, Gruppe Zubehör, Symbol aus `tools/mkicons.py`): eigener
 Entwurf nach dem Vorbild von Windows 3.1 – Stelle und Länge, der ganze
 Klang als Hüllkurve mit der Stelle als Strich, Regler, Knöpfe Anfang/
@@ -154,9 +154,9 @@ wait, close, Datei wieder öffnen); schreibt `MMTEST.TXT`.
 
 Geprüft in 86Box (`n386`, SB16 DSP 4.05): MMTEST 0 Fehler (2 s
 Aufnahme = 5 volle Puffer à 4 KB, 22.520 Byte; MCI 16.544 Byte nach
-1,5 s, angehängt 21.824, `MMREC.WAV` mit 11025 Hz). KLANGREC: Aufnahme,
+1,5 s, angehängt 21.824, `MMREC.WAV` mit 11025 Hz). SOUNDREC: Aufnahme,
 Wiedergabe direkt danach, Speichern (`AUFN.WAV` 48.576 Byte, gültiger
-Kopf), Öffnen von `FRAGE.WAV` mit Hüllkurve. Der Eingang von 86Box
+Kopf), Öffnen von `QUESTION.WAV` mit Hüllkurve. Der Eingang von 86Box
 liefert Stille (alle Werte 80h) – geprüft sind also DMA, Interrupt,
 Takt und Weg der Daten, nicht der Klang. Die Länge folgt der Zeit des
 Gasts: 86Box lief während der Aufnahme mit 40–58 % (Fenstertitel),
@@ -222,7 +222,7 @@ mit einem eigenen Prüfprogramm (nur /tmp): Spuren 1–3, Auslauf
 02 bei 0:00:67, Pause → 0100h und Status angehalten, RESUME, Ende →
 0100h.
 
-**CD-Spieler** `CDSPIEL.EXE` (`apps/task_cdspiel.c`, FX-Programm der
+**CD-Spieler** `CDPLAYER.EXE` (`apps/task_cdplayer.c`, FX-Programm der
 Oberfläche, Gruppe Zubehör, Symbol aus `tools/mkicons.py`; eigener
 Entwurf): Anzeige mit Spur und Zeit in der Spur (bzw. Spuren und
 Gesamtlänge, „Pause“, ohne CD „Keine Audio-CD eingelegt“), Knöpfe
@@ -384,7 +384,7 @@ pause/resume/stop, setaudio, close) und `MMTEST P Datei` (nur abspielen).
   vergrößert bis zur Benachrichtigung 6,3 s; unvergrößert schafft der
   386/40 in 16 Farben etwa 4 Bilder/s (der Rest wird übersprungen, der
   Ton läuft durch).
-- Medienwiedergabe in QEMU: AVITEST.AVI und KLANG.WAV von der
+- Medienwiedergabe in QEMU: AVITEST.AVI und SOUND.WAV von der
   Befehlszeile, Öffnen-Dialog mit Dateitypen, ODE.MID meldet ohne
   MIDI-Ausgang den Fehler im Fenster.
 - Win16-Testreihe (RUNALL, QEMU): unverändert, R_GDI 20 (Ringe), sonst

@@ -25,8 +25,8 @@ msgstr "SystemInfo|SYSINFO.EXE||0"
 msgid "Systemsteuerung|CONTROL.EXE||0"
 msgstr "Control Panel|CONTROL.EXE||0"
 
-msgid "Druck-Manager|DRUCKMAN.EXE||0"
-msgstr "Print Manager|DRUCKMAN.EXE||0"
+msgid "Druck-Manager|PRINTMAN.EXE||0"
+msgstr "Print Manager|PRINTMAN.EXE||0"
 
 msgid "Zubehör|60|160|360|160|0\000\000\000\000"
 msgstr "Accessories|60|160|360|160|0"
@@ -37,11 +37,11 @@ msgstr "Clock|CLOCK.EXE||0"
 msgid "Rechner|CALC.EXE||0\000\000\000"
 msgstr "Calculator|CALC.EXE||0"
 
-msgid "Klangrecorder|KLANGREC.EXE||0\000"
-msgstr "Sound Recorder|KLANGREC.EXE||0"
+msgid "Klangrecorder|SOUNDREC.EXE||0\000"
+msgstr "Sound Recorder|SOUNDREC.EXE||0"
 
-msgid "CD-Spieler|CDSPIEL.EXE||0"
-msgstr "CD Player|CDSPIEL.EXE||0"
+msgid "CD-Spieler|CDPLAYER.EXE||0"
+msgstr "CD Player|CDPLAYER.EXE||0"
 
 msgid "Medienwiedergabe|MEDIA.EXE||0"
 msgstr "Media Player|MEDIA.EXE||0"

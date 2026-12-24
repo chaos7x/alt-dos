@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
-; HALLO.COM - Testprogramm fuer die DOS-Boxen (AT-DOS 6.0, Phase 3)
+; HELLO.COM - Testprogramm fuer die DOS-Boxen (AT-DOS 6.0, Phase 3)
 ;
 ; Ein echtes Real-Mode-Programm: laeuft unter MS-DOS genauso wie in einer
 ; DOS-Box von AT-DOS. Prueft, was der V86-Monitor nachfuehrt: INT 21h/10h/

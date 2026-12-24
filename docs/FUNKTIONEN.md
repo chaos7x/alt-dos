@@ -199,7 +199,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Segmente bei Bedarf, späte Bindung bei DLL-Kreisen); INI-Dateien bis 64 KB; bis 7.600
   Speicherblöcke (LDT-Einträge) für alle Win16-Programme zusammen.
   Beispiel
-  `\DEMO\HALLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
+  `\DEMO\HELLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich
@@ -285,7 +285,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   INT 33h der DOS-Box, z. B. MSD; `VW_MOUSE`, 18.12.2026)
 - Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
   Farben (Schemata, seit 6.7 auch eigene, jedes Element einzeln), Desktop
-  (6.7: Hintergrundbild, Muster, Bildschirmschoner mit `SCHONER.SCR`,
+  (6.7: Hintergrundbild, Muster, Bildschirmschoner mit `ATSAVER.SCR`,
   Blinkrate), Maus (seit 6.7 Zeigergeschwindigkeit, Doppelklick, Tasten
   tauschen), Tastatur (Verzögerung, Wiederholrate), Datum/Uhrzeit,
   Ländereinstellungen (WIN.INI `[intl]` und COUNTRY= in der CONFIG.SYS;
@@ -312,7 +312,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Geräte-Manager (`DEVMGR.EXE`);
   fremde Win16-Module (`.CPL`) aus `\DOS\SYSTEM` über den Helfer
   `CPLRUN.EXE`, `docs/GUI-NATIV.md`.
-- Klangrecorder (`KLANGREC.EXE`, 6.6, eigener Entwurf nach dem Vorbild
+- Klangrecorder (`SOUNDREC.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess, Gruppe Zubehör): WAV öffnen, abspielen,
   aufnehmen (Audio-FAPI, 11025 Hz/8 Bit/mono, bis 512 KB), vor/nach der
   Stelle löschen, lauter/leiser/umkehren, speichern; `docs/MULTIMEDIA.md`
@@ -321,7 +321,7 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Audio-CDs über MCI, Leiste zum Springen, Spielen/Pause/Stopp,
   Wiederholen; Videos im eigenen Fenster; `MEDIA Datei` spielt gleich;
   `docs/MULTIMEDIA.md` Stufe 4
-- Druck-Manager (`DRUCKMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
+- Druck-Manager (`PRINTMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker (Standarddrucker mit „(Standard)“) und Zustand
   (Druckt/Angehalten/Bereit), Aufträge mit Titel,
@@ -2142,8 +2142,8 @@ ExtractIcon (`gui/icon.c`) liest sie wie aus NE-Dateien – n-tes Symbol,
 0xFFFF = Anzahl – und sucht Namen ohne Pfad wie beim Laden (Windows-,
 SYSTEM-Verzeichnis, PATH). Symbole: PROGMAN.EXE 0 Programm-Manager,
 1 Gruppe, 2 Standard, 3 Befehlszeile, 4 DOS-Box; CONTROL.EXE 0 und
-1–9 die Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, DRUCKMAN,
-WINHELP, KLANGREC, CDSPIEL, MEDIA je eins. Spart Diskette 3 die 22 .ICO-Dateien
+1–9 die Bereiche; WINFILE, NOTEPAD, CLOCK, CALC, SYSINFO, PRINTMAN,
+WINHELP, SOUNDREC, CDPLAYER, MEDIA je eins. Spart Diskette 3 die 22 .ICO-Dateien
 (je 766 Byte, 22 Cluster).
 
 SETUP löscht beim Aktualisieren die alten .ICO-Dateien aus `\DOS` und
@@ -2154,6 +2154,21 @@ geänderte Symbole bleiben, auch unter gleichem Namen. Programmgruppen mit
 alten Verweisen behalten ihre Symbole (`docs/GUI-NATIV.md`). Geprüft in
 QEMU: Aktualisieren von der Setup-CD, Windows-Verzeichnis `\DOS` und
 `\DOS\GUI`, `fsck.fat` sauber.
+
+Dateinamen seit 24.12.2026 englisch (Wunsch des Nutzers; 6.7 und 5.7,
+6.6/5.6 unverändert): DRUCKMAN -> PRINTMAN, KLANGREC -> SOUNDREC, CDSPIEL ->
+CDPLAYER, SCHONER.SCR -> ATSAVER.SCR; Klänge GLOCKE -> BELL, HINWEIS ->
+NOTICE, STOPP -> STOP, FRAGE -> QUESTION, STERN -> STAR, ATENDE -> ATEND;
+`\DEMO`: GRAFIK -> GRAPHICS, FARBEN -> COLORS, MAUSTEST -> MOUSETST, HALLO
+-> HELLO (nur 6.7), HALLOW -> HELLOW, KLANG.WAV -> SOUND.WAV. Beim
+Aktualisieren löscht SETUP die alten Fassungen (`old_names`), wenn die neue
+da ist und die alte sicher von uns stammt (FX-Kopf bzw. CRC-32). PROGMAN
+übersetzt alte Gruppeneinträge beim Laden (`renamed`) und stellt einmal
+WIN.INI `[sounds]`/`[Extensions]` und SYSTEM.INI `SCRNSAVE.EXE` um
+(`ren_ini`, Merker `Names=1` in PROGRAMM.INI) – nicht, wenn die alte Datei
+noch da ist (eigener Klang des Nutzers). PROGRAMM.INI und DATEIEN.INI
+behalten ihre Namen. Geprüft in QEMU: Aktualisieren von 6.6.2 bzw. 5.6.1
+über die Setup-CD, `fsck.fat` sauber.
 
 ## SDK und DDK
 
@@ -2561,7 +2576,7 @@ gesteckt wird.
 (6.6): ohne Angabe Inhalt und Zustand, `n` spielt ab Spur n (bis zum
 Ende oder bis Spur m), der Ton läuft im Laufwerk und kommt über das
 CD-Kabel in die Soundkarte (`MIXER CD`). In der Oberfläche spielt der
-CD-Spieler `CDSPIEL` (Zubehör) Audio-CDs mit Spurliste und Knöpfen;
+CD-Spieler `CDPLAYER` (Zubehör) Audio-CDs mit Spurliste und Knöpfen;
 Win16-Programme erreichen die CD über MCI `cdaudio`, DOS-Programme der
 Box über MSCDEX (`docs/MULTIMEDIA.md`). Ab 6.7 stehen die Titel auch als
 Dateien im CD-Laufwerk: `COPY D:\SPUR03.WAV C:\MUSIK`.
@@ -2676,7 +2691,7 @@ Adaptec/BusLogic (`AHA154X.SYS`) und am Trantor T130B (`NCR5380.SYS`).
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
 Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest) und meldet ihre Bewegungen
 dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
-eine invertierte Textzelle (`\DEMO\MAUSTEST.EXE` zeigt die Ereignisse).
+eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
 Linux: linke Taste ziehen markiert Text, rechte oder mittlere Taste fügt
 ihn ein, als wäre er getippt. Die Zwischenablage gilt für alle Sitzungen
@@ -2692,7 +2707,7 @@ Abschnitten (Interrupt je Abschnitt); sucht an
 MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
 Sound Blaster. `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
-Spielen, `/R:700`) – Beispiele in `\DEMO`: `KLANG.WAV`, `ODE.MID`,
+Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`
 stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC). AWE32/64: den
 Wavetable-Chip (EMU8000) erkennt `SB16.SYS` mit; `AWELOAD [Datei.SBK|.SF2]`

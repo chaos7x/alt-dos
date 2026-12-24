@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * KLANGREC - Klangrecorder der Oberflaeche (docs/MULTIMEDIA.md Stufe 2)
+ * SOUNDREC - Klangrecorder der Oberflaeche (docs/MULTIMEDIA.md Stufe 2)
  *
  * Eigener Entwurf nach dem Vorbild des Klangrecorders von Windows 3.1:
  * WAV-Dateien oeffnen, abspielen, aufnehmen, schneiden (vor/nach der
@@ -12,7 +12,7 @@
  * (AUD_RECOPEN/AUD_READ, AUD_OPEN/AUD_WRITE) - beide Aufrufe warten auf
  * die Karte, deshalb macht das ein eigener Thread; die Fensterseite sieht
  * nur alle 100 ms nach. Der Klang liegt in Segmenten zu 32 KB (bis 16,
- * also 512 KB: 47 s bei 11025 Hz, 8 Bit, mono - so nimmt KLANGREC neu
+ * also 512 KB: 47 s bei 11025 Hz, 8 Bit, mono - so nimmt SOUNDREC neu
  * auf, wie Windows 3.1). Neue Aufnahmen beginnen an der Stelle und
  * ersetzen, was dahinter lag.
  */
@@ -777,8 +777,8 @@ void main(void)
     static struct fapi_thread t;
     HMENU mb, m1, m2, m3, m4;
     char *a;
-    if (!GuiInit("KLANGREC")) {
-        puts("KLANGREC l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
+    if (!GuiInit("SOUNDREC")) {
+        puts("SOUNDREC l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
         DosExit(1);
     }
     caps = AudCaps();
@@ -801,7 +801,7 @@ void main(void)
         pr.id = (unsigned)a;
         fapi_call(FAPI_PRTY, PRTY_SET, (unsigned short)&pr, 0);
     }
-    GuiRegisterClass("KlangRec", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
+    GuiRegisterClass("SoundRec", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
     GuiAppendMenu(m1, MF_STRING, ID_NEU, "&Neu");
@@ -823,7 +823,7 @@ void main(void)
     GuiAppendMenu(mb, MF_POPUP, m2, "&Bearbeiten");
     GuiAppendMenu(mb, MF_POPUP, m3, "&Effekte");
     GuiAppendMenu(mb, MF_POPUP, m4, "&Hilfe");
-    hmain = GuiCreateWindow(0, "KlangRec", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
+    hmain = GuiCreateWindow(0, "SoundRec", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
                             WS_MINIMIZEBOX, 60, 60, WX + WW + 16, 240, 0, mb, 0);
     title();
     DosGetArgs(args);

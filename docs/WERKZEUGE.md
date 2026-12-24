@@ -546,7 +546,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   -> „Ungültiger Schalter - /X“, `DIR /?` zeigt die Schalter (vom Nutzer
   gemeldet: /? galt als Dateimuster); Muster ohne Endung bekommt `.*` (DIR C* =
   C*.*). In QEMU geprüft. Diskette war dafür voll: die Testprogramme
-  MAUSTEST, FPUTEST, BUSY, BGTEST, BANKT, SVBG, OPLTEST, VBETEST, VDEMO
+  MOUSETST, FPUTEST, BUSY, BGTEST, BANKT, SVBG, OPLTEST, VBETEST, VDEMO
   liegen nur noch auf atdos-hd.img (`HDDEMO` in build.sh), Diskette danach
   15 KB frei.
 
@@ -642,7 +642,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   ob seine Zeile noch vorne steht (/T, /C). util `same()` vergleicht nur
   das erste Wort – für ganze Zeilen eigener Vergleich.
   Seit 6.6 (Drucken Stufe 3b, `docs/GUI-WIN16.md`): Schlange und Hilfen in
-  `apps/printq.h` (gemeinsam mit DRUCKMAN.EXE); Zeile „Gerät Pfad|Titel“
+  `apps/printq.h` (gemeinsam mit PRINTMAN.EXE); Zeile „Gerät Pfad|Titel“
   (`/N:"Titel"`), angehaltene Geräte in `PRINT.HLD` (`/H:`, `/R:`; der
   Hintergrund-Task nimmt dann die erste Zeile eines freien Geräts, ein
   laufender Druck wartet), Fortschritt in `PRINT.STA`; statt „steht noch
@@ -804,8 +804,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   EDIT) geprüft: Alt, Alt+B/D/S, Esc, Tippen, je zweimal.
   Nachgezogen (vom Nutzer vermisst: XCOPY ging in der Box nicht):
   XCOPY, MOVE, DELTREE, CHOICE, REPLACE, LABEL, MSD gebunden (beide
-  Zweige). Auf main dafür MAUSTEST/FPUTEST nicht mehr gebunden und
-  KLANG.WAV nur auf der Platte – sonst war die Diskette voll (danach
+  Zweige). Auf main dafür MOUSETST/FPUTEST nicht mehr gebunden und
+  SOUND.WAV nur auf der Platte – sonst war die Diskette voll (danach
   11,5 KB frei). Stub `disk_free`: Phantomlaufwerk B: (440Eh meldet einen
   anderen Buchstaben) nicht anfassen – MSD fragte sonst in der Box
   „Insert diskette in drive B:“. In QEMU in der Box (6.0) und in RBOX

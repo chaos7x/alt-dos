@@ -233,7 +233,7 @@ nennenswert auf `klock`; bei 3 MB mit vier Boxen 379 Mal Auslagerung
   (`mod_drop`, Ende eines Tasks), gibt erst `ne_ulk` sie frei – der Lader
   kann sie schon gefunden, aber noch nicht angehängt haben. `SEG_REALLOC`
   behält `bkl_hold` (nur um `mem_get`, der Eintrag gehört dem Task).
-  Geprüft in QEMU: GUI + HALLOW neben zwei Boxen mit XCOPY (4 und 16 MB),
+  Geprüft in QEMU: GUI + HELLOW neben zwei Boxen mit XCOPY (4 und 16 MB),
   zwei GUI gleichzeitig (16 MB), COMP gleich.
 - **Verworfen:** Laufwerkssperre beim Weiterreichen sofort an den
   Wartenden geben (`resched_req` + Wechsel nach `BOX_LOCK`). Bei 4 MB mit

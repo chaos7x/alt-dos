@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# apps/task_klangrec.c, Englisch (docs/MEHRSPRACHIG.md)
+# apps/task_soundrec.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid "Klangrecorder\000"
 msgstr "Sound Recorder"
@@ -91,11 +91,11 @@ msgstr ""
 "Keys: Space play/stop, A record,\n"
 "W play, S stop, Home/End, arrows ▒ 0.5 s."
 
-msgid "KLANGREC läuft nur in der Oberfläche (GUI).\r\n"
-msgstr "KLANGREC runs only in the desktop (GUI).\r\n"
+msgid "SOUNDREC läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "SOUNDREC runs only in the desktop (GUI).\r\n"
 
-msgid "KlangRec"
-msgstr "KlangRec"
+msgid "SoundRec"
+msgstr "SoundRec"
 
 msgid "&Neu"
 msgstr "&New"

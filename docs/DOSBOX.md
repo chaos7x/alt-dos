@@ -917,7 +917,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   vio_fg/box_ctl(BOX_TASK) direkt (`ticks`, `fg`, `current` – `current`
   in kernel.c dafür nicht mehr static) -> 5091. Rest: ~3000 Fallen/s
   (CLI 800, STI 420, Ports 1320 – PIC 700, SB 366, DMA 258 –, gepatchte
-  POPF 380), Kernelanteil 10 %. PLAY (KLANG.WAV) und S16.COM in der Box
+  POPF 380), Kernelanteil 10 %. PLAY (SOUND.WAV) und S16.COM in der Box
   in QEMU mitgeschnitten: richtig, ohne Lücken.
   Zweite Runde (Profil im Interpreter-Modus von 86Box – Sampler auch in
   exec386_common, genau je Befehl; Dynarec- und Interpreter-Modus
@@ -1257,7 +1257,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Umleitung offen. Jetzt `std_set(t, from)` (kernel.c): BOX_PARK gibt
   die Handles 0–2 frei (Konsole), box_reuse übernimmt die des Aufrufers;
   task_create/task_end nutzen dieselbe Hilfe. In QEMU geprüft: zweimal
-  `HALLO.COM > X.TXT` + `TYPE X.TXT`, danach `DEL X.TXT`.
+  `HELLO.COM > X.TXT` + `TYPE X.TXT`, danach `DEL X.TXT`.
   Vom Nutzer auf dem P3B-F (Pentium II) in 86Box bestätigt: DOOM 1.9 mit
   Sound Blaster läuft flüssig, auch bei Kämpfen.
   INT n ohne Falle mit VME (Anlass, vom Nutzer: MEM von FreeDOS läuft in

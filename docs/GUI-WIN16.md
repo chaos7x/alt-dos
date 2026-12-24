@@ -197,10 +197,10 @@ Aufbau (`gui/`, gebaut in build.sh Abschnitt „GUI (Win16)“):
   Abholen, SendMessage über Tasks hinweg durch die Hauptschleife,
   Verschieben mit Umriss, Aktivieren, Alt+F4, Doppelklick aufs
   Systemfeld, eingebaute Klassen BUTTON und STATIC, MessageBox (modal).
-- Beispiel `\DEMO\HALLOW.EXE` (`gui/demo/`, eigener Startcode
+- Beispiel `\DEMO\HELLOW.EXE` (`gui/demo/`, eigener Startcode
   `w16crt.asm`, Importe per `tools/w16imp.py`, ohne Watcom-Bibliothek).
 
-Geprüft in QEMU (`GUI \DEMO\HALLOW`; ebenso ein mit der Watcom-Win16-
+Geprüft in QEMU (`GUI \DEMO\HELLOW`; ebenso ein mit der Watcom-Win16-
 Bibliothek gebautes Programm, nur im Scratchpad): Fenster mit Text und
 Rechteck, Klick -> MessageBox -> OK, Verschieben am Titel, Alt+F4 beendet,
 GUI endet, CMD macht weiter. In 86Box geprüft (386DX/40, 4 MB, Cirrus
@@ -955,7 +955,7 @@ gewählt wirkt im Text. PROGMAN unverändert. Offen: Hinting, Drehung
 #### Schriftressourcen und Schriftarten-Bereich (03.12.2026)
 
 Gebaut (in QEMU geprüft mit CONTROL.EXE/MAIN.CPL und den Schriften der
-Windows-3.1-CD, `[fonts]` wie SETUP sie einträgt; Notepad, Shell, HALLOW
+Windows-3.1-CD, `[fonts]` wie SETUP sie einträgt; Notepad, Shell, HELLOW
 unverändert):
 
 - **.FOT** (Schriftressource von Windows 3.1): NE-Datei ohne Segmente mit
@@ -1420,7 +1420,7 @@ Scratchpad, nie ins Repository). Ohne SETUP entpackt: die Dateien sind
 KWAJ (MSZIP), ein kleines Python-Werkzeug liest die INF und legt die
 Dateien nach APP/ und SYSTEM/ (Testabbild: `C:\EXCEL`, `C:\WINDOWS\SYSTEM`).
 
-Gebaut (in QEMU mit Excel geprüft; Shell, HALLOW, DOS-Box unverändert,
+Gebaut (in QEMU mit Excel geprüft; Shell, HELLOW, DOS-Box unverändert,
 auch mit 4 MB):
 
 - **DLLs laden sich selbst nach** (w16ldr.c `dep_scan`): vorher löste der
@@ -3067,13 +3067,13 @@ Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
   zählten 6,7 MB als Zusage; sie gelten jetzt als verwerfbar und zählen
   nicht mehr (`docs/SPEICHER.md` „Zusage und verwerfbarer Code“) – PRINT
   startet neben Excel auf 4 MB im Hintergrund (QEMU).
-- PRINT (`apps/printq.h`, gemeinsam mit DRUCKMAN): Titel hinter `|` in
+- PRINT (`apps/printq.h`, gemeinsam mit PRINTMAN): Titel hinter `|` in
   der Zeile, angehaltene Anschlüsse in `PRINT.HLD` (`/H:LPT1`,
   `/R:LPT1`), Fortschritt in `PRINT.STA`, Spooldateien werden nach dem
   Druck bzw. beim Entfernen gelöscht (`docs/WERKZEUGE.md`). Ein
   abgebrochener Spool-Auftrag bekommt nicht die Textzeile „Druck
   abgebrochen“ (das wäre mitten in PCL/PostScript).
-- DRUCKMAN.EXE (`apps/task_druckman.c`, FX-Programm der Oberfläche,
+- PRINTMAN.EXE (`apps/task_printman.c`, FX-Programm der Oberfläche,
   seit 17.12.2026 Diskette 5 (Diskette 4 war voll), Hauptgruppe neuer
   PROGMAN.INI mit CPDRUCK.ICO): je
   Anschluss eine Kopfzeile „Drucker an LPT1: [Druckt|Angehalten|Bereit]“
@@ -3090,7 +3090,7 @@ Anschluss). Jetzt wie der Druck-Manager von Windows 3.1:
 Geprüft in QEMU (`-parallel file:`): W16TEST 141 OK (neu: Auftrag an
 LPT1 über den Spooler, EndDoc nach 82 ms zurück), PRINT schrieb die
 1.980 Byte PCL an LPT1, Schlange und SPOOL danach leer. Mit `PRINT
-/H:LPT1` und einem zweiten Auftrag per `PRINT /N:"…"`: DRUCKMAN zeigt
+/H:LPT1` und einem zweiten Auftrag per `PRINT /N:"…"`: PRINTMAN zeigt
 „[Angehalten]“ mit beiden Aufträgen (Titel, 6 KB/2 KB), Löschen
 (Maus, Rückfrage Ja) nahm den Spool-Auftrag samt Datei heraus,
 Fortsetzen druckte den anderen (5.809 Byte an LPT1), danach „[Bereit]“.
@@ -5413,7 +5413,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (`tools/mkexp.py`), VGA 640×480×16 über ein Schattenbild, eigener
   Mauszeiger, INT 21h der Programme über FAPI 66h `FAPI_SEGCTL`
   (SEG_INTHND -> `ne_r3int`, auch SEG_TOCODE/TODATA/REALLOC). Beispiel
-  `\DEMO\HALLOW.EXE` ohne Watcom-Bibliothek. Stand, Lehren und Offenes
+  `\DEMO\HELLOW.EXE` ohne Watcom-Bibliothek. Stand, Lehren und Offenes
   in `docs/GUI-WIN16.md` „Stand: GUI-Prozess“.
   Notepad 3.1 läuft (25.11.2026, „Stand: Notepad“): Menüs, Bildlauf-
   leisten, EDIT, Dialoge, LISTBOX, COMMDLG; verschiebbare Griffe der

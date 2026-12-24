@@ -15,7 +15,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `hw_text` (Register 03h, Text-DAC 0–63 von der ersten Umschaltung,
   `hw_lines = 0` -> set_hw_lines lädt den Zeichensatz neu, 13h überschreibt
   Ebene 2). Textausgaben einer Grafiksitzung landen im Textpuffer.
-  Programmende/VioSetGfx(0): `ldt_drop`. Demo `\DEMO\GRAFIK.EXE` (zeichnet
+  Programmende/VioSetGfx(0): `ldt_drop`. Demo `\DEMO\GRAPHICS.EXE` (zeichnet
   im Hintergrund weiter). In 86Box vom Nutzer bestätigt (Grafik und
   Sitzungswechsel; ET4000 und Diamond SpeedStar 24X).
   Stufe 2, Modus 12h (640×480×16), in QEMU geprüft: vier Ebenen zu 38400
@@ -152,7 +152,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Zelle mit Attribut XOR 77h nur im Bildspeicher (`ptr_remove`/`ptr_draw`
   in vio_flush und redraw). FAPI 38h–3Ah MouOpen/MouReadEvent/MouShowPtr
   (ohne Kernelsperre), `vio_task_end` gibt die Maus frei. Test:
-  `\DEMO\MAUSTEST.EXE`; in QEMU mit `-serial msmouse` und Monitor
+  `\DEMO\MOUSETST.EXE`; in QEMU mit `-serial msmouse` und Monitor
   `mouse_move`/`mouse_button` geprüft. Serielle Microsoft-Maus an COM1
   in 86Box erkannt (IRQ 4). Vom Nutzer auf dem ASUS P3B-F in
   86Box bestätigt: Maus wird erkannt. EDIT nutzt sie: Klick setzt den
@@ -565,7 +565,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   DosQTicks, Rest in µs (`time_add_us`, mul16/div32, `sdiv` begrenzt).
   Geprüft: IMF 440 Hz 1 s, MIDI A3/E4/A4 mit richtigen Frequenzen.
   Klangbeispiele in `\DEMO` (tools/mkaudio.py, beim Bauen erzeugt):
-  KLANG.WAV (Arpeggio, 11 kHz 8 Bit), ODE.MID / ODE.IMF (Ode an die
+  SOUND.WAV (Arpeggio, 11 kHz 8 Bit), ODE.MID / ODE.IMF (Ode an die
   Freude, gemeinfrei, mit Bass) – in QEMU alle drei hörbar.
   Vom Nutzer auf dem SCAT in 86Box bestätigt: `PLAY AKKORD.WAV` (aus
   Windows 3.1) spielt über den SB16, ebenso über Sound Blaster 2.0;
@@ -584,7 +584,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   DSP F2h löst einen Interrupt aus, mit CLI das IRR beider PICs ver-
   gleichen (Kandidaten 9, 3, 5, 7, 10, genau einer neu -> der), danach
   Basis+0Eh lesen; `/I:` geht vor. In 86Box mit SB 1.0 und 2.0 geprüft
-  (KLANG.WAV volle 2 s im Mitschnitt).
+  (SOUND.WAV volle 2 s im Mitschnitt).
   IMF/MID auf SB16/AWE in 86Box stumm (vom Nutzer gemeldet): echter OPL3 –
   im OPL3-Betrieb (105h = 1) braucht jeder Kanal in C0h die Ausgänge L/R
   (Bits 4–5); IMF ist für den OPL2 geschrieben -> PLAY schaltet für IMF

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * printq.h - Druckwarteschlange von PRINT.EXE, gemeinsam fuer PRINT und
- * den Druck-Manager DRUCKMAN.EXE (docs/GUI-WIN16.md "Stufe 3b"). Wird
+ * den Druck-Manager PRINTMAN.EXE (docs/GUI-WIN16.md "Stufe 3b"). Wird
  * per #include in beide Programme uebernommen (statische Funktionen).
  *
  * Dateien in \DOS\SYSTEM des Startlaufwerks:

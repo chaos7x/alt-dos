@@ -101,7 +101,7 @@ wenn keine Task und kein Kunde mehr da ist.
 Gebaut und in QEMU geprüft mit `\DEMO\GTEST.EXE` (Fenster, Menü, Knopf,
 Eingabefeld, Zeichnen, Zeitgeber, Dialog aus einer Vorlage im Speicher mit
 Dialogprozedur im Programm, MessageBox): allein, zwei GTEST gleichzeitig
-neben HALLOW.EXE (Win16), aus CMD losgelöst gestartet, `TASKMAN /K GTEST`
+neben HELLOW.EXE (Win16), aus CMD losgelöst gestartet, `TASKMAN /K GTEST`
 mitten im Lauf (Fenster weg, GUI läuft weiter), Beenden über das Menü (GUI
 endet, wenn nichts mehr läuft). 200 Aufrufe mit Ergebnis 10–30 ms.
 
@@ -626,7 +626,7 @@ Zeile) – so läuft ihr Zeiger nicht weg, auch wenn sie ihn selbst setzt
 (INT 33h 04h). Der Zeiger ist der der GUI; ohne Mausprogramm passiert
 nichts. Geprüft in QEMU (`-serial msmouse`, MOUSE.SYS /COM1): Testprogramm
 mit INT 33h 03h/05h und Rückruf 0Ch in der Box im Fenster (Zelle unter
-dem GUI-Zeiger, Tasten, Rückrufe), `\DEMO\MAUSTEST.EXE` und MSD von
+dem GUI-Zeiger, Tasten, Rückrufe), `\DEMO\MOUSETST.EXE` und MSD von
 AT-DOS im Fenster (Klick auf „Maus…“ öffnet die Seite), MSD 2.11 von
 MS-DOS 6.22 in der Box im Fenster (21.12.2026, Klick auf „Mouse…“
 öffnet die Seite), Vollbild-Box unverändert; 86Box 386DX/40 mit 4 MB, Cirrus GD5434, serieller Maus
@@ -647,7 +647,7 @@ Vollbild -> Fenster -> Vollbild) und QEMU. Dabei auch gesehen: Alt+Eingabe
 erreicht MSD als Alt-Taste, MSD steht danach in der Menüleiste – erst Esc,
 dann nimmt es die Maus wie gewohnt (Verhalten von MSD, wie unter Windows).
 
-## Druck-Manager (DRUCKMAN.EXE, 6.6, 09.12.2026)
+## Druck-Manager (PRINTMAN.EXE, 6.6, 09.12.2026)
 
 Warteschlange von PRINT als Liste (LISTBOX) je Anschluss, Knöpfe
 Anhalten/Fortsetzen/Löschen; teilt `apps/printq.h` mit PRINT.
@@ -1000,8 +1000,8 @@ Wunsch des Nutzers (mit einem Bild der Systemsteuerung von Windows 3.1:
   Speicherbedarf; ohne Bild kostet der Desktop nichts.
 - **Bildschirmschoner**: jedes Programm nach Windows-Art (`/s` zeigen,
   `/c` einrichten), Start über WM_SYSCOMMAND SC_SCREENSAVE an das aktive
-  Fenster (es darf ablehnen). Mitgeliefert `SCHONER.SCR`
-  (`apps/task_schoner.c`: Schwarz, Sterne, Linien, Laufschrift). Nur
+  Fenster (es darf ablehnen). Mitgeliefert `ATSAVER.SCR`
+  (`apps/task_atsaver.c`: Schwarz, Sterne, Linien, Laufschrift). Nur
   solange die GUI vorn ist.
 - **Schreibmarke** blinkt jetzt (GetCaretBlinkTime/SetCaretBlinkTime);
   BeginPaint/EndPaint nehmen sie wie Windows weg.
@@ -1442,7 +1442,7 @@ zeichnet Fenster mit einer Prozedur der Oberfläche jetzt gleich selbst
 ~390 ms Gastzeit; 86Box asus386 (zwei Läufe ohne Spur): Rechner
 starten 0,96 -> 0,74/0,79 s (Win 3.1 0,76 s), Notizen starten 0,56 ->
 0,52/0,57 s (0,61 s), Rechner schließen 0,22 s (0,13 s). QEMU:
-Regression gleich, HALLOW (Win16) über Ausführen wie vorher.
+Regression gleich, HELLOW (Win16) über Ausführen wie vorher.
 
 Fenster im Bündel (03.12.2026): `GuiCreateChild` (apps/atgui.c) legt
 ein Kindfenster über dieselbe Kernfunktion CreateWindowEx an, aber im
@@ -1556,7 +1556,7 @@ das 64-KB-Fenster) und nimmt sonst 12h. Palette: 0–15 die Grundfarben
 Grau, 255 Weiß (UND-Masken). Schattenbild in acht Segmenten zu 64 Zeilen;
 im Hintergrund kein Sichern, nach der Rückkehr zeichnet die Oberfläche
 alles neu (erstes VioSetPlane liefert 1). `SET GUICOLORS=16` erzwingt
-16 Farben, `\DEMO\FARBEN.EXE` zeigt die Palette. Den Modus bietet bisher
+16 Farben, `\DEMO\COLORS.EXE` zeigt die Palette. Den Modus bietet bisher
 nur der Kernel von 5.6 (ET4000, Cirrus); hier scheitert er und die
 Oberfläche bleibt bei 16 Farben – auf `main` gehen 256 Farben über VESA
 (siehe „Anzeige“).
@@ -1990,7 +1990,7 @@ FX-Programm war, zuerst dem Win16-Lader, der bei .COM/.BAT/DOS-.EXE
 scheiterte, und erst dann CONHOST. Jetzt erkennt `fx_kind` (gsrv.c) auch
 NE (0) und DOS (3: kein MZ, oder MZ ohne NE/FX); den Win16-Lader bekommt
 nur noch NE (WinExec, `start_search`, Start von GUI.EXE). In QEMU geprüft:
-DOS-Box im Fenster, HALLOW (NE) und Rechner (FX) über „Ausführen“, GUI.LOG
+DOS-Box im Fenster, HELLOW (NE) und Rechner (FX) über „Ausführen“, GUI.LOG
 ohne Meldung. Strg+F6 in „Programme“ (zweite Meldung) schaltet die
 Gruppen richtig um, die neue Gruppe mit aktiver Titelleiste – nicht
 nachzustellen, keine Änderung.
