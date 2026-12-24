@@ -831,7 +831,8 @@ static int bm_load(unsigned long sec)
 /* Bitmap-Byte fuer Sektor x (Maske in S->bmask), 0 = Fehler */
 static unsigned char *bit_at(unsigned long x)
 {
-    unsigned long b = x >> 14, s;
+    unsigned long s;
+    unsigned b = ((unsigned)(x >> 16) << 2) | ((unsigned)x >> 14);
     if (x >= S->nsec)
         return 0;
     if (S->bd_sec != S->bmpdir + (b >> 7)) {
@@ -889,9 +890,13 @@ static unsigned long alloc_run(unsigned long hint, unsigned long want, unsigned 
         p = bit_at(x);
         if (!p)
             return 0;
-        if (!(x & 7) && *p == 0) {
-            x += 8;
-            seen += 8;
+        if (!(x & 7) && *p == 0) {      /* ganze Bytes im geladenen      */
+            unsigned k = ((unsigned)x >> 3) & 511;  /* Sektor ueberspringen */
+            unsigned c = 0;
+            while (k < 512 && S->bm[k] == 0)
+                k++, c++;
+            x += (unsigned)(c << 3);
+            seen += (unsigned)(c << 3);
             continue;
         }
         if ((*p & S->bmask) && !((unsigned)x & (align - 1))) {

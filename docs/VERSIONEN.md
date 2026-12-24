@@ -139,6 +139,15 @@ rechnet und 12 s kopiert, Zeiger in jedem Bild; mitlaufendes Programm höchstens
 (5.6.1), RUNALL unverändert. 86Box SCAT 286/25 mit 16 MB:
 Zeiger läuft auf beiden Linien, das mitlaufende Programm wartet höchstens
 0,7 s (vorher bis 13,9 s).
+(8) HPFS, Platzsuche (Auftrag des Nutzers, 24.12.2026, auch 6.6.1):
+`alloc_run` in ifs/hpfs.c suchte für jede neue Datei ab dem Verzeichnis
+Byte für Byte durch die Bitmap und lud jedes Byte über `bit_at` mit
+32-Bit-Schiebeschleifen. Jetzt überspringt es belegte Bytes am Stück im
+geladenen Bitmap-Sektor. 86Box SCAT 286/25 mit 16 MB, von CD (8x) auf
+HPFS: 100 Dateien zu 12 KB 90,9 -> 25,6 s, 81 Office-Dateien (12,7 MB)
+135,6 -> 107,0 s; Löschen und Wiederbelegen dazwischen, alle Inhalte
+gleich, `tools/hpfsck.py` 0 Fehler. Der übrige Umbau (CD und Platte am
+Stück) ist 5.7/6.7.
 
 Rückport aus 6.3/6.4, Teil 1 Fehlerbehebungen (Auftrag des Nutzers,
 27.11.2026: „nimm das, was aus 6.x wichtig für 5.x ist“): of_release
