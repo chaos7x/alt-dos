@@ -124,7 +124,11 @@ Lösung in zwei Teilen:
 - **Real-Mode-Ausflug gibt es**: `rm_int10` (start.asm, KTEXT2) für
   Video-BIOS und APM (`rm_call` in vesa.c, `intno` 10h/15h). Er maskiert
   den PIC ganz, schaltet Paging/PE aus, Register bei 6F00h, Puffer ab
-  7000h. Für INT 13h reicht das so nicht (s. u.).
+  7000h. Für INT 13h reicht das so nicht (s. u.). Vor dem Wechsel bekommt
+  KCODE2 die Grenze FFFFh: der Real Mode behält die Grenze aus dem
+  Deskriptor, sonst löst BIOS-Code oberhalb der Segmentgröße #GP aus
+  (behoben 24.12.2026, gefunden mit Nephrite, einem QEMU-Ableger mit
+  Grenzprüfung; QEMU und 86Box zeigen es nicht).
 - **Plattentreiber** lädt `config_sys` aus `DEVICE=`-Zeilen über
   `load_driver(v, 0)`, danach `mount_disk` für jedes neue Blockgerät.
   Vorher hat `preload` (Real Mode) CONFIG.SYS und alle `DEVICE=`/`IFS=`-

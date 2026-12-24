@@ -1610,6 +1610,8 @@ rm_int10_:
         mov     dword [si+4], 00009200h
         mov     di, _gdt + KCODE2       ; KCODE2 sichern, Basis roh
         push    dword [di+4]
+        push    word [di]               ; Grenze: der Real Mode behaelt sie
+        mov     word [di], 0FFFFh
         sub     byte [di+7], 80h
         mov     dx, [_rm_cs16]
         mov     ax, VWIN
@@ -1760,6 +1762,7 @@ rm_int10_:
         mov     ss, ax
         mov     esp, ebx
         mov     di, _gdt + KCODE2
+        pop     word [di]
         pop     dword [di+4]
         jmp     KCODE2:.pm2             ; CS wieder mit Alias
 .pm2:   mov     si, _gdt + VWIN
