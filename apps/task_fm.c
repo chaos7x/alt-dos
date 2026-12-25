@@ -1426,7 +1426,14 @@ static void viewer(const char *path, unsigned long size)
         return;
     }
     scopy(vname, path, sizeof(vname));
-    vsize = size;
+    /* Groesse der offenen Datei: DosSeek hinter das Ende gibt die echte
+       Stelle zurueck. Die aus dem Verzeichnis ist in PROCFS immer 0 (die
+       Ansicht blieb leer) und veraltet, wenn die Datei noch waechst */
+    vsize = 0xFFFFFFFFUL;
+    if (FAPI_FAILED(DosSeek(vh, &vsize)) || vsize == 0xFFFFFFFFUL)
+        vsize = size;
+    vbase = 0;
+    DosSeek(vh, &vbase);
     vbase = vlen = 0;
     vtop = 0;
     vleft = 0;
