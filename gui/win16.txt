@@ -32,6 +32,7 @@ joy_poll_
 bda_tick_
 th_drop_task_
 th_notify_
+th_loadseg_
 dde_task_end_
 nb_task_end_
 ws_task_end_

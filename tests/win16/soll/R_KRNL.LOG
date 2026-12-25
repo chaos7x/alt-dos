@@ -207,4 +207,11 @@ KERNEL.Cmos.Erweitert ja
 KERNEL.Cmos.AH.bleibt 55
 KERNEL.Cmos.Stunde ja
 KERNEL.Cmos.Tag ja
+TOOLHELP.MemoryRead.Modul 2
+TOOLHELP.MemoryRead.Kennung 454E
+TOOLHELP.NotifyRegister ja
+TOOLHELP.NotifyRegister.doppelt nein
+TOOLHELP.WinExec ja
+TOOLHELP.NotifyUnRegister ja
+TOOLHELP.Folge "L1d L2c S11 X0 "
 # Ende

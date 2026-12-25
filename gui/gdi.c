@@ -3596,6 +3596,13 @@ void clip_and(struct clip FAR *c, const RECT FAR *r)
     c->n = k;
 }
 
+/* rp() vor tgt(d): PALETTEINDEX und PALETTERGB meinen die Palette
+   dieses DC, nicht die des zuletzt bezeichneten (Borland C++ 4.52) */
+static PIX rpd(struct dcs FAR *d, DWORD rgb)
+{
+    pal_cur = d->hdl;
+    return rp(rgb);
+}
 /* Zielflaeche des DC setzen */
 /* DIB-Abschnitte (CreateDIBSection, unten) */
 static BYTE dsn;                        /* Zahl der DIB-Abschnitte      */
@@ -4636,7 +4643,7 @@ static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
     PIX c;
     if (!p || p->style == 5)            /* PS_NULL                      */
         return;
-    c = rp(p->color);
+    c = rpd(d, p->color);
     if ((w = pwid(d, p)) > 1) {
         wline(d, x0, y0, x1, y1, w, c);
         return;
@@ -5164,7 +5171,7 @@ DWORD API GetNearestColor(HDC h, DWORD c)
     }
     if (d && d->mem && (b = bptr(d->bmo)) != 0 && b->np == 1)
         return MONO16(rgb2c(c)) ? 0xFFFFFFUL : 0;   /* einfarbige Bitmap */
-    if ((BYTE)(c >> 24) == 1) {         /* PALETTEINDEX: Palette des DC  */
+    if ((BYTE)(c >> 24) == 1 || (BYTE)(c >> 24) == 2) {     /* Palette des DC */
         HDC sv = pal_cur;               /* (R_PAL NearestColor.Index*)   */
         DWORD r;
         pal_cur = h;
@@ -5258,7 +5265,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
     short w, base, top, k, px, acc, ex = 0, err = d->je, ov = tt_overhang(t), dk;
     BYTE syn = tt_synth(t), aok = 0;
     WORD i;
-    PIX fg = rp(d->tcol), bg = rp(d->bcol);
+    PIX fg = rpd(d, d->tcol), bg = rp(d->bcol);
     const struct ttg FAR *tab;
     if (dx) {                           /* Abstaende logisch; Breite wie */
         w = n ? LSX(d, tt_width(t, s, n - 1, dx)) + (short)tt_adv(t, (BYTE)s[n - 1]) : 0;
@@ -5429,7 +5436,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         Y -= FONT_H;
     else if ((d->talign & 24) == 24)    /* TA_BASELINE                  */
         Y -= 12;
-    fg = rp(d->tcol);
+    fg = rpd(d, d->tcol);
     bg = rp(d->bcol);
     op = d->bkmode == 2;
     oem = d->font == HO(10);
@@ -5665,7 +5672,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
             pfy[i] = LY(d, p[i].y);
         }
         pf_wind = GetPolyFillMode(h) == 2;
-        pfill(d, n, rp(br->color), br);
+        pfill(d, n, rpd(d, br->color), br);
         pf_wind = 0;
     }
     sl_c = 0;
@@ -5704,7 +5711,7 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
             pf_rc[i] = c[i];
         pf_nr = n;
         pf_wind = GetPolyFillMode(h) == 2;
-        pfill(d, t, rp(br->color), br);
+        pfill(d, t, rpd(d, br->color), br);
         pf_wind = 0;
         pf_nr = 0;
     }
@@ -5749,7 +5756,7 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
         /* breiter Stift: Rahmen mittig auf dem Rand (R_GDI Stift.5),
            PS_INSIDEFRAME ganz innen */
         short w = pwid(d, pn), xl = l, xr = r - 1, yt = t, yb = b - 1;
-        PIX c = rp(pn->color);
+        PIX c = rpd(d, pn->color);
         if (pn->style == 6) {
             xl += w / 2; yt += w / 2;
             xr = r - (w - w / 2); yb = b - (w - w / 2);
@@ -5764,7 +5771,7 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
             cfill(d, xr - w > xl + w ? xr - w : xl + w, yt + w, xr, yb - w, c, ropof(d));
         }
     } else if (pn && pn->style != 5) {
-        PIX c = rp(pn->color);
+        PIX c = rpd(d, pn->color);
         BYTE ro = ropof(d);
         if (pn->style >= 1 && pn->style <= 4 && r - l > 1 && b - t > 1) {
             sl_c = 0;                   /* ab links oben im Uhrzeigersinn */
@@ -6064,7 +6071,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         return;                         /* Windows zeichnet nichts       */
     if (ew < 0) ew = -ew;
     if (eh < 0) eh = -eh;
-    if (!np) c = rp(pn->color);
+    if (!np) c = rpd(d, pn->color);
     ro = ropof(d);
     if (!np && (e = pwid(d, pn)) > 1) {
         shp_ring(d, l, t, r, b, ew, eh, e, pn->style == 6, br, c);
@@ -6751,7 +6758,7 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
         if (r <= l) { y = l + 1; l = r - 1; r = y; }    /* umgestuelpt   */
         if (b <= t) { y = t + 1; t = b - 1; b = y; }
     }
-    if (!np) c = rp(pn->color);
+    if (!np) c = rpd(d, pn->color);
     m = l + r - 1;
     arc_ends(l, t, r, b, ox, oy, u, v);
     sx = an_x[0]; sy = an_y[0];
@@ -6937,7 +6944,7 @@ DWORD API SetPixel(HDC h, short x, short y, DWORD c)
     if (!d) return 0;
     {
         short X = LX(d, x), Y = LY(d, y), i;
-        cpixel(d, X, Y, rp(c), 0);
+        cpixel(d, X, Y, rpd(d, c), 0);
         tgt(d);
         /* Windows 3.1 (R_GDI SetPixel): ausserhalb -1, sonst die Farbe,
            die der Punkt jetzt hat (einfarbig: schwarz oder weiss) */
@@ -9093,8 +9100,8 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         SX = SY = 0; SW = W; SH = H; smono = 0; sbk = 0;
     }
     br = optr(d->brush);
-    P = br && br->style != 1 ? rp(br->color) : PWHITE;
-    dtx = rp(d->tcol); dbk = rp(d->bcol);
+    P = br && br->style != 1 ? rpd(d, br->color) : PWHITE;
+    dtx = rpd(d, d->tcol); dbk = rp(d->bcol);
     tgt(d);
     dmono = tnp == 1;
     if (tnp == 8) {                     /* Weiss = alle Bits (UND-Masken) */
@@ -10742,7 +10749,9 @@ static long dc_palrgb(HDC h, WORD k)
 {
     int j = dc_palj(h);
     DWORD e;
-    if (j < 0 || k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
+    if (j < 0)                          /* keine eigene: DEFAULT_PALETTE */
+        return k < 20 ? (long)def_pal[k] : -1;
+    if (k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
         return -1;
     e = *(DWORD FAR *)MKFP(pal_sel[j], 4 + k * 4);
     if ((e & 0x02000000UL) && !b8 && !hc)  /* PC_EXPLICIT: Platz der     */

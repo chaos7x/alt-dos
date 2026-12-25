@@ -354,7 +354,8 @@ BOOL API MemManInfo(BYTE FAR *mi)
 #define NFY_DELMODULE 6
 #define NNFY 8
 static struct { WORD task; DWORD cb; } nfy[NNFY];
-static BYTE nfy_in;
+static BYTE __far nfy_in[NWT + 1];      /* je Task: der Rueckruf kann
+                                           umschalten (TaskSwitch)       */
 
 BOOL API NotifyRegister(WORD t, DWORD cb, WORD fl)
 {
@@ -395,9 +396,10 @@ void th_notify(WORD id, DWORD d)
 {
     static WORD w[3];
     short i;
-    if (nfy_in)                         /* keine Meldung in der Meldung  */
+    int me = cur_task + 1;
+    if (nfy_in[me])                     /* keine Meldung in der Meldung  */
         return;
-    nfy_in = 1;
+    nfy_in[me] = 1;
     for (i = 0; i < NNFY; i++) {
         WORD t = nfy[i].task;
         if (!t || t > NWT || !wt[t - 1].used) {
@@ -407,7 +409,129 @@ void th_notify(WORD id, DWORD d)
         w[0] = id; w[1] = HIWORD(d); w[2] = LOWORD(d);
         call16f((void FAR *)nfy[i].cb, wt[t - 1].hinst, 3, w);
     }
-    nfy_in = 0;
+    nfy_in[me] = 0;
+}
+
+/* Segment s des Moduls m ist geladen (NFY_LOADSEG): ein Debugger setzt
+   dann seine Haltepunkte darin - vorher ueberschriebe das Nachladen sie */
+void th_loadseg(int m, int s)
+{
+    static struct { DWORD size; WORD sel, nr, art, inst; LPCSTR name; } __far ls;
+    struct w16mod FAR *w = &wm[m];
+    short i;
+    for (i = 0; i < NNFY && !nfy[i].task; i++)
+        ;
+    if (i == NNFY)
+        return;
+    ls.size = 16;
+    ls.sel = w->seg[s].sel;
+    ls.nr = s + 1;                      /* ab 1 (Windows 3.11, R_KRNL TOOLHELP.Folge) */
+    ls.art = w->seg[s].flags & 1;
+    ls.inst = ls.art ? 1 : 0;
+    ls.name = w->name;
+    th_notify(1, (DWORD)(void FAR *)&ls);
+}
+
+/* TaskGetCSIP, TaskSetCSIP, TaskSwitch: eine wartende Task an anderer
+   Stelle weiterlaufen lassen (der Debugger in Borland C++ 4.52 schaltet so
+   aus seinem Rueckruf im angehaltenen Programm zu sich um). Die Task
+   bekommt dafuer auf ihrem gesicherten Stapel einen zweiten Rahmen von tsw
+   mit der neuen Adresse; "die alte Stelle" ist der Schluss von tsw: wer
+   dorthin springt, nimmt den Rahmen darunter und macht weiter, wo die Task
+   stand. th_halt: hat zu dieser Task umgeschaltet und steht, bis jemand
+   zurueckschaltet - sonst liefe das angehaltene Programm gleich weiter. */
+extern void __far __cdecl tsw_zur(void);
+static BYTE __far th_halt[NWT];
+void th_wake(WORD t)
+{
+    if (t && t <= NWT && th_halt[t - 1]) {
+        th_halt[t - 1] = 0;
+        wt[t - 1].waiting = 0;
+    }
+}
+static struct wtask *th_other(WORD t)
+{
+    if (!t || t > NWT || !wt[t - 1].used || (int)t - 1 == cur_task ||
+        wt[t - 1].state == WT_DEAD)
+        return 0;
+    return &wt[t - 1];
+}
+DWORD API TaskGetCSIP(WORD t)
+{
+    return th_other(t) ? (DWORD)(void FAR *)tsw_zur : 0;
+}
+DWORD API TaskSetCSIP(WORD t, WORD cs, WORD ip)
+{
+    struct wtask *q = th_other(t);
+    WORD FAR *s;
+    if (!q)
+        return 0;
+    if (cs == SELOF((void FAR *)tsw_zur))       /* alte Stelle: gilt schon */
+        return (DWORD)(void FAR *)tsw_zur;
+    q->sp -= 12;
+    s = MKFP(q->ss, q->sp);
+    s[0] = ds_of_code(cs, q->hinst);            /* DS DI SI BP, IP CS    */
+    s[1] = s[2] = 0;
+    s[3] = s[9];                                /* BP wie dort           */
+    s[4] = ip;
+    s[5] = cs;
+    return (DWORD)(void FAR *)tsw_zur;
+}
+BOOL API TaskSwitch(WORD t, DWORD csip)
+{
+    int me = cur_task;
+    struct wtask *q = th_other(t);
+    if (!q || me < 0)
+        return 0;
+    TaskSetCSIP(t, HIWORD(csip), LOWORD(csip));
+    q->waiting = 0;
+    th_wake(t);
+    th_halt[me] = (BYTE)t;
+    do {
+        wt[me].waiting = 1;             /* keine Rechenzeit im Halt      */
+        task_yield_to_main();
+    } while (th_halt[me]);
+    wt[me].waiting = 0;
+    return 1;
+}
+
+/* InterruptRegister: Rueckruf je Task bei Haltepunkt (INT 3) und
+   Einzelschritt (INT 1) aus 16-Bit-Code, fuer Debugger (eingebaut in
+   Borland C++ 4.52). Aufgerufen wird er in gcrt.asm (_int_entry .dbg) auf
+   dem Stapel des Programms. Schutzverletzungen meldet das hier nicht: die
+   beenden das Programm (gui_xcpt). */
+#define NIRCB 4                         /* wie gcrt.asm                  */
+extern DWORD ir_cb[NIRCB];
+static WORD __far ir_task[NIRCB];
+BOOL API InterruptUnRegister(WORD t)
+{
+    short i;
+    if (!t)
+        t = cur_task + 1;
+    for (i = 0; i < NIRCB; i++)
+        if (ir_cb[i] && ir_task[i] == t) {
+            ir_cb[i] = 0;
+            return 1;
+        }
+    return 0;
+}
+BOOL API InterruptRegister(WORD t, DWORD cb)
+{
+    short i;
+    if (!t)
+        t = cur_task + 1;
+    if (!cb || !t)
+        return 0;
+    for (i = 0; i < NIRCB; i++)
+        if (ir_cb[i] && ir_task[i] == t)
+            return 0;                   /* wie Windows: einmal je Task   */
+    for (i = 0; i < NIRCB; i++)
+        if (!ir_cb[i]) {
+            ir_task[i] = t;
+            ir_cb[i] = cb;
+            return 1;
+        }
+    return 0;
 }
 
 /* Codesegment frei (w16_free): Rueckrufe darin vergessen */
@@ -417,6 +541,9 @@ void th_drop_sel(WORD sel)
     for (i = 0; i < NNFY; i++)
         if (nfy[i].task && (HIWORD(nfy[i].cb) | 7) == (sel | 7))
             nfy[i].task = 0;
+    for (i = 0; i < NIRCB; i++)
+        if (ir_cb[i] && (HIWORD(ir_cb[i]) | 7) == (sel | 7))
+            ir_cb[i] = 0;
 }
 
 void th_set_parent(int t, int p) { tparent[t] = (BYTE)(p + 1); }
@@ -427,12 +554,15 @@ void th_drop_task(int t)
 {
     short i;
     tparent[t] = 0;
+    nfy_in[t + 1] = 0;
     for (i = 0; i < NNFY; i++)
         if (nfy[i].task == t + 1)
             nfy[i].task = 0;
+    InterruptUnRegister(t + 1);
+    for (i = 0; i < NWT; i++)           /* der Debugger endet: weiter     */
+        if (i == t || th_halt[i] == (BYTE)(t + 1))
+            th_wake(i + 1);
 }
-BOOL API InterruptRegister(WORD t, DWORD cb) { (void)t; (void)cb; return 1; }
-BOOL API InterruptUnRegister(WORD t) { (void)t; return 1; }
 
 /* TerminateApp: Task beenden (0 = die eigene) */
 void API TerminateApp(WORD h, WORD fl)
@@ -451,6 +581,9 @@ void API TerminateApp(WORD h, WORD fl)
 static DWORD mcopy(WORD sel, DWORD off, BYTE FAR *buf, DWORD n, BYTE wr)
 {
     DWORD lim, i;
+    WORD code;
+    if (IS_HMOD(sel) && wm[sel - HM1].used)     /* Moduldatenbank lesen  */
+        sel = w16_pmdb(sel - HM1);
     if (!buf || !(lar_t(sel) & 0x8000))
         return 0;
     lim = (DWORD)lsl_(sel) + 1;
@@ -458,6 +591,13 @@ static DWORD mcopy(WORD sel, DWORD off, BYTE FAR *buf, DWORD n, BYTE wr)
         return 0;
     if (n > lim - off)
         n = lim - off;
+    code = wr && (lar_t(sel) & 0x0800);         /* Haltepunkt im Code:   */
+    if (code) {                                 /* solange Datensegment, */
+        WORD ty;                                /* nie Code der GUI      */
+        if (!owner_of(sel | 7, (WORD FAR *)&ty))
+            return 0;
+        fapi_call(NK_SEGCTL, SEG_TODATA, sel, 0);
+    }
     for (i = 0; i < n; i++) {
         BYTE FAR *p = MKFP(sel, (WORD)(off + i));
         if (wr)
@@ -465,6 +605,8 @@ static DWORD mcopy(WORD sel, DWORD off, BYTE FAR *buf, DWORD n, BYTE wr)
         else
             buf[i] = *p;
     }
+    if (code)
+        fapi_call(NK_SEGCTL, SEG_TOCODE, sel, 0);
     return n;
 }
 DWORD API MemoryRead(WORD sel, DWORD off, BYTE FAR *buf, DWORD n)

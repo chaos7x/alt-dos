@@ -51,6 +51,10 @@ _ts_ds: dw 0
 _ts_ip: dw 0
 _ts_cs: dw 0
 
+NIRCB   equ     4                       ; wie thelp.c
+global _ir_cb
+_ir_cb: times NIRCB dw 0, 0             ; InterruptRegister: Rueckrufe
+
 segment GCRT_TEXT
 ..start:
 global _start
@@ -79,7 +83,9 @@ tsw_:
         mov     [es:bx+2], sp
         mov     ss, ax                  ; sperrt Interrupts fuer den
         mov     sp, dx                  ; naechsten Befehl (kein CLI im Ring 3)
-        pop     ds
+global _tsw_zur
+_tsw_zur:                               ; auch "alte Stelle" fuer TaskGetCSIP
+        pop     ds                      ; (thelp.c)
         pop     di
         pop     si
         pop     bp
@@ -203,6 +209,11 @@ _xcpt_entry:
 global _int_entry
 _int_entry:
         push    bp
+        mov     bp, sp
+        cmp     word [bp+2], 3          ; Haltepunkt, Einzelschritt: an die
+        je      .dbg                    ; Debugger (InterruptRegister)
+        cmp     word [bp+2], 1
+        je      .dbg
         push    ds
         push    es
         push    ax
@@ -233,6 +244,53 @@ _int_entry:
         pop     bp
         add     sp, 2                   ; n
         iret
+; Stapel wie bei TOOLHELP: Ruecksprung, AX, Nummer, Griff, IP, CS, FLAGS;
+; alle Register wie im Programm. RETF = weiter zum naechsten, sonst nimmt
+; der Rueckruf 10 Byte weg und endet mit IRET. "Griff" ist hier die Stelle
+; in ir_cb (je 4 Byte), damit mehrere Tasks zugleich darin stehen koennen.
+.dbg:   pop     bp                      ; Nummer, IP, CS, FLAGS
+        push    ax
+        push    ax
+        push    bp
+        mov     bp, sp
+        mov     ax, [bp+6]
+        mov     [bp+4], ax              ; Nummer
+        mov     word [bp+6], 0          ; Griff
+        mov     ax, [bp+2]
+        pop     bp
+.next:  push    cs                      ; AX, Nummer, Griff, IP, CS, FLAGS
+        push    word .next
+        push    ax                      ; Platz fuer die Adresse
+        push    ax
+        push    ds
+        push    bx
+        push    bp
+        mov     bp, sp
+        mov     ax, DGROUP
+        mov     ds, ax
+.such:  mov     bx, [bp+18]
+        cmp     bx, NIRCB * 4
+        jae     .keiner
+        add     word [bp+18], 4
+        mov     ax, [bx+_ir_cb+2]
+        test    ax, ax
+        jz      .such
+        mov     [bp+8], ax
+        mov     ax, [bx+_ir_cb]
+        mov     [bp+6], ax
+        mov     ax, [bp+14]
+        pop     bp
+        pop     bx
+        pop     ds
+        retf                            ; -> Rueckruf
+.keiner:                                ; niemand: einfach weiter
+        and     word [bp+24], ~100h     ; ohne Einzelschritt
+        mov     ax, [bp+14]
+        pop     bp
+        pop     bx
+        pop     ds
+        add     sp, 14                  ; Adresse, Ruecksprung, AX, Nummer,
+        iret                            ; Griff
 .absrw:
         pop     di
         pop     si

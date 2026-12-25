@@ -48,23 +48,23 @@ EnableDos), Wine = echte Funktionen in wine-20020228.
 | Modul | SDK | umgesetzt | davon Konst | fehlt | Wine echt | umgesetzt |
 |---|---:|---:|---:|---:|---:|---:|
 | KERNEL | 237 | 212 | 17 | 25 | 346 | 243 |
-| USER | 411 | 390 | 12 | 21 | 459 | 427 |
-| GDI | 283 | 247 | 0 | 36 | 299 | 275 |
+| USER | 411 | 390 | 9 | 21 | 459 | 427 |
+| GDI | 283 | 248 | 0 | 35 | 299 | 275 |
 | MMSYSTEM | 133 | 133 | 4 | 0 | 163 | 160 |
 | WINSOCK | 48 | 47 | 0 | 1 | 48 | 48 |
 | OLECLI | 55 | 47 | 0 | 8 | 12 | 12 |
 | DDEML | 38 | 27 | 0 | 11 | 27 | 27 |
-| TOOLHELP | 35 | 29 | 0 | 6 | 32 | 29 |
+| TOOLHELP | 35 | 32 | 0 | 3 | 32 | 29 |
 | COMMDLG | 26 | 19 | 0 | 7 | 20 | 19 |
 | SHELL | 26 | 21 | 0 | 5 | 25 | 22 |
 | KEYBOARD, SOUND, LZEXPAND, OLESVR, VER, WIN87EM | 72 | 70 | 8 | 2 | 61 | 61 |
 | STRESS | 11 | 0 | 0 | 11 | 11 | 0 |
 | DISPLAY, MOUSE, SYSTEM, WING | – | – | – | – | 29 | 29 |
-| **Summe** | **1375** | **1242** | **41** | **133** | **1532** | **1352** |
+| **Summe** | **1375** | **1246** | **38** | **129** | **1532** | **1352** |
 
-Was unter „fehlt“ steht (133):
+Was unter „fehlt“ steht (129):
 
-- **Gerätetreiber-Innenleben** (GDI 36): `DM*` (die eingebauten Hilfen
+- **Gerätetreiber-Innenleben** (GDI 35): `DM*` (die eingebauten Hilfen
   für Druckertreiber, `DMBITBLT` …), `ENGINE*` (TrueType-Maschine für
   Treiber), Spooler-Interna (`SpoolFile`, `QueryJob`), `ShrinkGDIHeap`.
   Programme rufen sie nicht; AT-DOS hat eigene Treiber.
@@ -102,19 +102,19 @@ Begründung in `tests/win16/abweich.txt`.
 
 | Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
 |---|---|---:|---:|---:|
-| R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
-| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 329 | 9 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 290 | 24 | 0 |
-| R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
+| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 210 | 3 | 0 |
+| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 335 | 9 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 309 | 24 | 0 |
+| R_CTL | Standardsteuerelemente | 519 | 33 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 3.059 | 8 | 0 |
 | R_TXT | Text und Schriften | 594 | 0 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 129 | 3 | 0 |
-| R_PAL | Paletten (16 Farben) | 130 | 1 | 0 |
+| R_PAL | Paletten (16 Farben) | 144 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **7.367** | **92** | **0** |
+| **Summe** | | **7.459** | **92** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).

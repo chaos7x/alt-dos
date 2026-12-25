@@ -3702,7 +3702,19 @@ DWORD API _hwrite(WORD h, const void FAR *p, DWORD n) { return h_rw(NK_WRITE, h,
 
 WORD API GetCurrentPDB(void) { return cur_task >= 0 ? wt[cur_task].psp : 0; }
 BOOL API IsTask(WORD t) { return t && t <= NWT && wt[t - 1].used; }
-void API DirectedYield(WORD t) { (void)t; task_yield_to_main(); }
+/* DirectedYield: die genannte Task kommt als naechste dran, nicht die im
+   naechsten Platz - der Debugger in Borland C++ 4.52 haelt so das Programm
+   an, bis die Oberflaeche ihre Haltepunkte gesetzt hat */
+BYTE __far dy_next;                     /* Task + 1 (main.c)             */
+void th_wake(WORD t);
+void API DirectedYield(WORD t)
+{
+    if (w16_on)
+        th_wake(t);
+    if (IsTask(t) && (int)t - 1 != cur_task)
+        dy_next = (BYTE)t;
+    task_yield_to_main();
+}
 /* NetBIOS gibt es nicht: Register-Schnittstelle, AX unveraendert */
 /* LoadModule(Name, LOADPARAMS): Befehlszeile mit Laengenbyte -> WinExec */
 WORD API LoadModule(LPCSTR name, void FAR *lp)

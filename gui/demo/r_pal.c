@@ -297,6 +297,39 @@ static void t_realize(void)
     ReleaseDC(wnd, d);
 }
 
+/* PALETTEINDEX ohne eigene Palette: Eintraege von DEFAULT_PALETTE (der
+   Editor von Borland C++ 4.52 faerbt so) - vorher ein anderer DC mit
+   eigener Palette, dessen Farben hier nicht gelten */
+static void t_standard(void)
+{
+    static const BYTE k[] = { 0, 2, 9, 10, 16, 19, 20 };
+    static char key[24];
+    HDC d = GetDC(wnd), m = CreateCompatibleDC(d);
+    HBITMAP b = CreateCompatibleBitmap(d, 16, 16), ob;
+    HPALETTE p = mkpal(12, 5, 9, 17, 0), o;
+    int i;
+    lg_group("PAL.Standard");
+    ob = SelectObject(m, b);
+    for (i = 0; i < sizeof(k); i++) {
+        wsprintf(key, "Nearest.Index%d", (int)k[i]);
+        lg_hex(key, GetNearestColor(d, PALETTEINDEX(k[i])));
+        o = SelectPalette(d, p, FALSE);         /* anderer DC zeichnet   */
+        SetPixel(d, 0, 0, PALETTEINDEX(3));
+        SelectPalette(d, o, FALSE);
+        SetTextColor(m, PALETTEINDEX(k[i]));
+        SetBkColor(m, PALETTEINDEX(k[i]));
+        SetBkMode(m, OPAQUE);
+        TextOut(m, 0, 0, "A", 1);
+        wsprintf(key, "Text.Index%d", (int)k[i]);
+        lg_hex(key, GetPixel(m, 1, 1));
+    }
+    SelectObject(m, ob);
+    DeleteObject(b);
+    DeleteDC(m);
+    DeleteObject(p);
+    ReleaseDC(wnd, d);
+}
+
 /* Winfract: PC_RESERVED vorn realisieren, dann im Hintergrund animieren */
 static void t_anim(void)
 {
@@ -449,6 +482,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_realize();
     t_anim();
     t_explicit();
+    if (!pal)
+        t_standard();
     DestroyWindow(wnd);
     lg_close();
     if (cmd && (cmd[0] == '/' || cmd[0] == '-') && (cmd[1] == 'x' || cmd[1] == 'X'))

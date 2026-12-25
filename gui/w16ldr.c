@@ -1271,6 +1271,7 @@ found:
             goto bad;
     }
     np_busy = 0;
+    th_loadseg(m, s);                   /* Debugger: Haltepunkte setzen  */
     return 0;
 bad:
     glogs("Laden abgebrochen: ", w->path);
@@ -1904,7 +1905,10 @@ out:
         for (i = 0; i < w->ndep; i++)
             dep_release(w->dep[i]);
         w->ndep = 0;
-    }
+    } else
+        for (s = 0; s < w->nseg; s++)           /* NFY_LOADSEG           */
+            if (!w->seg[s].lazy)
+                th_loadseg(m, s);
 deps:
     for (i = 0; i < (WORD)nd; i++)              /* ohne Platz: zurueck   */
         dep_release(dl[i]);
@@ -1938,6 +1942,7 @@ void w16_free(int m)
         user_mod_free(w->seg[w->autodata - 1].sel);
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
+            th_notify(2, w->seg[s].sel);        /* NFY_FREESEG           */
             th_drop_sel(w->seg[s].sel);
             fapi_call(NK_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
             seg_del(w->seg[s].sel);

@@ -7,6 +7,7 @@
  * atom.c, LGPL) ausgewaehlt, Code eigen.
  */
 #include "w16log.h"
+#include <toolhelp.h>
 
 static char ini[144];
 static char b[256];
@@ -787,6 +788,59 @@ static void t_bios(void)
     lg_yes("Tag", (i1 >> 4) * 10 + (i1 & 15) == (d & 255));
 }
 
+/* TOOLHELP-Meldungen beim Start eines Programms (R_CLS2.EXE, zwei
+   Segmente): Nummer, Art und Reihenfolge - danach setzt der Debugger in
+   Borland C++ 4.52 seine Haltepunkte. L<Nummer><c|d> Segment geladen,
+   S Start (in der neuen Task?), X<Code> Ende */
+static char nf_s[80];
+static HTASK nf_me;
+static WORD nf_n, nf_cs, nf_x;
+BOOL CALLBACK __export NfyProc(WORD id, DWORD d)
+{
+    static char t[8];
+    if (id == NFY_LOADSEG) {
+        NFYLOADSEG FAR *l = (NFYLOADSEG FAR *)d;
+        if (lstrcmpi(l->lpstrModuleName, "R_CLS2"))
+            return FALSE;
+        wsprintf(t, "L%u%c ", l->wSegNum, (l->wType & 1) ? 'd' : 'c');
+        if (!(l->wType & 1))
+            nf_cs = l->wSelector;
+    } else if (id == NFY_STARTTASK)
+        wsprintf(t, "S%d%d ", GetCurrentTask() != nf_me, (HIWORD(d) | 1) == (nf_cs | 1));
+    else if (id == NFY_EXITTASK) {
+        wsprintf(t, "X%d ", (int)(BYTE)d);
+        nf_x = 1;
+    } else
+        return FALSE;
+    if (nf_n < sizeof(nf_s) - 8)
+        nf_n += lstrlen(lstrcpy(nf_s + nf_n, t));
+    return FALSE;
+}
+static void t_tool(HINSTANCE hi)
+{
+    static char p[128];
+    static MSG m;
+    FARPROC f = MakeProcInstance((FARPROC)NfyProc, hi);
+    HMODULE h = GetModuleHandle("R_KRNL");
+    DWORD t0;
+    WORD w = 0;
+    lg_group("TOOLHELP");
+    lg_num("MemoryRead.Modul", MemoryRead((WORD)h, 0, &w, 2));
+    lg_hex("MemoryRead.Kennung", w);
+    nf_me = GetCurrentTask();
+    lg_yes("NotifyRegister", NotifyRegister(nf_me, (LPFNNOTIFYCALLBACK)f, NF_NORMAL));
+    lg_yes("NotifyRegister.doppelt", NotifyRegister(nf_me, (LPFNNOTIFYCALLBACK)f, NF_NORMAL));
+    lg_dir(p, "R_CLS2.EXE");
+    lg_yes("WinExec", (WORD)WinExec(p, SW_SHOWNOACTIVATE) >= 32);
+    t0 = GetTickCount();
+    while (!nf_x && GetTickCount() - t0 < 5000)
+        if (PeekMessage(&m, 0, 0, 0, PM_REMOVE))
+            DispatchMessage(&m);
+    lg_yes("NotifyUnRegister", NotifyUnRegister(nf_me));
+    lg_str("Folge", nf_s);
+    FreeProcInstance(f);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     lg_open(hi, "R_KRNL");
@@ -800,6 +854,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_misc();
     t_fpemu();
     t_bios();
+    t_tool(hi);
     lg_close();
     return 0;
 }

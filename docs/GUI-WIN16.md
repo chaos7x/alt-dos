@@ -13,14 +13,14 @@ gilt, in Kürze:
 - **Aufteilung** (6.8): Die Win16-Schicht liegt in `WIN16.DLL` und kommt erst
   mit dem ersten Windows-Programm in den Speicher (Abschnitt „WIN16.DLL“).
 
-- **Umfang**: vom Windows-3.1-SDK sind 1.242 von 1.375 Exporten
+- **Umfang**: vom Windows-3.1-SDK sind 1.246 von 1.375 Exporten
   umgesetzt; was fehlt, sind fast nur Interna von Windows (Treiber-
   hilfen, WinOldAp, Debugger-Haken, STRESS.DLL). Dazu eingebaut: OLE 2
   (COMPOBJ, STORAGE, OLE2, OLE2DISP, OLE2NLS, TYPELIB), COMMDLG, DDEML,
   MMSYSTEM mit Aufnahme, WinG, WINSOCK, TOOLHELP. Zahlen und Liste:
   `docs/WIN16-TEST.md` „Stand heute“.
 - **Verhalten**: 12 Messreihen gegen echtes Windows 3.1 (WfW 3.11),
-  7.367 Fälle gleich, 0 ungeklärt (24.12.2026, auch Ellipsen, Bögen,
+  7.459 Fälle gleich, 0 ungeklärt (25.12.2026, auch Ellipsen, Bögen,
   Tortenstücke und runde Ecken mit breitem Stift).
 - **Programme**: Office 4.3c (Word 6, Excel 5 mit VBA, PowerPoint 4,
   Access 2.0) samt OLE 2 In-Place, Office-Setup; Beigaben von WfW 3.11
@@ -5995,13 +5995,39 @@ Das Setup installiert vollständig, die Oberfläche BCW.EXE startet und
 das KRNL386.EXE sucht und mit einer Meldung endet. „OK“ genügt, AT-DOS
 bringt sein eigenes Win32s mit.
 
-**Offen:** Die Oberfläche startet Programme unter ihrem eingebauten
-Debugger. Das Programm läuft, danach meldet sie „Prozeß kann nicht erzeugt
-werden“, weil `InterruptRegister` (TOOLHELP) Haltepunkte noch nicht
-weiterreicht.
+**Eingebauter Debugger** (Einzelschritt mit F8, Haltepunkte, Programmende):
 
-Geprüft in QEMU (Setup, Oberfläche, Übersetzen und Starten; `RUNALL`: alle
-Protokolle gleich wie davor).
+- **`InterruptRegister`** ruft bei INT 3 und Einzelschritt den Rückruf auf
+  dem Stapel des Programms, Rahmen wie TOOLHELP (`_int_entry` `.dbg` in
+  gcrt.asm). Der Kernel reicht Ausnahme 1 aus Ring 3 dafür wie einen
+  Software-Interrupt weiter (`ne_r3int1`); ein Einzelschritt, der in den
+  Kernel hineinläuft, löscht dort nur TF.
+- **`TaskGetCSIP`, `TaskSetCSIP`, `TaskSwitch`** (thelp.c): Der Debugger
+  schaltet aus dem angehaltenen Programm zu sich um. Die Zieltask bekommt
+  einen zweiten Rahmen von `tsw`; wer umschaltet, steht bis zum
+  Zurückschalten (`th_halt`) ohne Rechenzeit.
+- **Meldungen `NFY_LOADSEG` und `NFY_FREESEG`**, Segmentnummer ab 1, auch
+  beim Nachladen bei Bedarf. Erst danach setzt der Debugger seine
+  Haltepunkte, das Laden überschriebe sie sonst. Die Sperre gegen Meldungen
+  in der Meldung gilt je Task.
+- **`MemoryRead` mit einem Modul-Handle** liest die Moduldatenbank.
+  **`MemoryWrite` in ein Codesegment** macht es für die Dauer des Schreibens
+  zum Datensegment; QEMU ließ das direkte Schreiben durch, 86Box nicht.
+- **`DirectedYield`** lässt die genannte Task wirklich als nächste laufen
+  (`dy_next`). Vorher kam die im nächsten Platz dran, das Programm lief
+  weiter, bevor die Oberfläche einen Haltepunkt gesetzt hatte.
+
+**`PALETTEINDEX` ohne eigene Palette** meint `DEFAULT_PALETTE` (20
+Einträge); vorher war alles schwarz, der Editor zeigte weder Syntaxfarben
+noch die Schrift der markierten Zeile. Außerdem galt vor dem Setzen des
+Ziels noch die Palette des zuletzt bezeichneten DC (`rpd` in gdi.c).
+
+Vergleichsfälle dazu: `TOOLHELP.*` in R_KRNL und `PAL.Standard.*` in R_PAL,
+gemessen in Windows 3.11, 0 Abweichungen.
+
+Geprüft in QEMU (Setup, Oberfläche, Übersetzen und Starten, Einzelschritt;
+`RUNALL`: alle Protokolle gleich wie davor) und in 86Box (386DX/40, 8 MB:
+Einzelschritt und Programmende).
 
 ## Speicher nach dem Ende eines Programms (25.12.2026, 6.8, 6.7, 5.8 und 5.7)
 

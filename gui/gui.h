@@ -192,6 +192,7 @@ void ole_menu_getmsg(MSG FAR *m);
 short mod_builtin_path(WORD h, LPSTR buf, short n);   /* k16x.c */
 LPCSTR exp_modname(int i);                   /* exports.c */
 void th_notify(WORD id, DWORD d);            /* TOOLHELP-Meldung (thelp.c) */
+void th_loadseg(int m, int s);               /* NFY_LOADSEG                */
 void th_drop_task(int t);
 void th_drop_sel(WORD sel);
 void th_set_parent(int t, int p);

@@ -243,6 +243,7 @@ void seg_del(WORD sel)
 #endif
 static char args[FAPI_ARGLEN];
 static char prog[128];
+extern BYTE __far dy_next;              /* krnl.c DirectedYield   */
 extern char fbuf[264];                  /* krnl.c Arbeitspuffer  */
 
 static int fstrchr_(const char *s, char c)
@@ -567,7 +568,15 @@ void gui_main(void)
             if (wt[t].poll == 0xFFFFFFFFUL)
                 wt[t].poll = now;
             if (wt[t].state == WT_RUN && user_task_has_work(t)) {
+                BYTE n;
                 task_run(t);
+                for (n = 0; dy_next && n < 8; n++) {    /* DirectedYield */
+                    int d = dy_next - 1;
+                    dy_next = 0;
+                    if (wt[d].used && wt[d].state == WT_RUN && user_task_has_work(d))
+                        task_run(d);
+                }
+                dy_next = 0;
                 busy = 1;
             }
         }
