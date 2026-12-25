@@ -738,7 +738,10 @@ static void port_devs(void)
 }
 
 static char hidden;
-static int seen(short i) { return hidden || dv[i].cat != C_NPNP; }
+/* ausgeblendet: Treiber ohne Hardware, IDE/SATA ohne Laufwerk (Wunsch
+   des Nutzers, 25.12.2026) */
+static int shy(short i) { return dv[i].cat == C_NPNP || dv[i].st == S_EMPTY; }
+static int seen(short i) { return hidden || !shy(i); }
 
 static void scan(void)
 {
@@ -1840,7 +1843,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         edge(dc, 1, TBH + 1, r.right - 1, b - 1, C_BLACK, C_LGRAY);
         edge(dc, 0, b + 2, r.right, r.bottom, C_GRAY, C_WHITE);
         for (i = n = b = 0; i < nd; i++) {
-            n += dv[i].cat != C_NPNP;
+            n += !shy(i);
             b += dv[i].st == S_NODRV;
         }
         line[0] = 0;

@@ -1049,10 +1049,10 @@ oder Systemsteuerung, „System“, „Geräte-Manager...“.
   Brücken, ISA) und Ressourcen nach Typ (DMA, E/A, IRQ). „Ausgeblendete
   Geräte anzeigen“ nimmt Treiber ohne eigene Hardware dazu (Box-Module,
   Dateisysteme). Geräte ohne Treiber stehen offen unter „Andere Geräte“.
-  IDE- und SATA-Controller ohne Laufwerk bleiben dagegen in ihrer Gruppe
-  und ohne Warnzeichen (vom Nutzer am P3B-F mit reinem SCSI gemeldet,
-  25.12.2026): `IDE.SYS` und `AHCI.SYS` bleiben ohne Laufwerk nicht
-  geladen, es fehlt also nichts. Die Eigenschaften sagen das.
+  IDE- und SATA-Controller ohne Laufwerk zeigt er nicht (Wunsch des
+  Nutzers, P3B-F mit reinem SCSI, 25.12.2026), nur bei „Ausgeblendete
+  Geräte anzeigen“, dort ohne Warnzeichen: `IDE.SYS` und `AHCI.SYS`
+  bleiben ohne Laufwerk nicht geladen, es fehlt also nichts.
   USB-Geräte (Hub, Tastatur, Maus, Massenspeicher, seriell) stehen nur
   da, wenn sie stecken (`UQ_LIST`, `docs/USB.md`), Maus und Tastatur
   wie bei NT unter „Eingabegeräte (HID)“ und als HID-Maus bzw.
