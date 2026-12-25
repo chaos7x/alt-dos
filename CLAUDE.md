@@ -1490,6 +1490,12 @@ gefunden, auf main übernommen.
 `hi_row` für High Color, `rect_and` in acq.c, Griff `hdl` im DC, leere
 Bytes in `bits_draw`; 286-Weg steht im `#else`, mit `-2` ohne `CPU386`
 übersetzt, nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
+(225) offen – Programm-Manager ohne sichtbaren Aufbau (main d74e1ee8, dort
+`docs/GUI-NATIV.md` „Symbole direkt auf die Karte“): Breitentabelle und
+gebündeltes Zeichnen in `apps/task_progman.c` passen unverändert;
+`icon_card` in gui/gdi.c braucht `DDI_LIST` und bleibt auf main. Dazu
+main 6b54dca5 (`mdi_arrange` lässt verkleinerte Fenster als Symbole
+stehen). Nur für 5.8, nicht 5.7, auf dem 286 nicht gemessen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
