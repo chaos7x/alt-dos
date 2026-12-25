@@ -227,6 +227,14 @@ BOOL API InsertMenu(HMENU h, WORD pos, WORD fl, WORD id, LPCSTR s)
         for (i = 0; i < m->n; i++)
             if (m->it[i].id == pos)
                 k = i;
+    if (!(fl & MF_BYPOSITION) && k < 0) {       /* in ein Untermenue     */
+        HMENU o;
+        struct mitem FAR *it = mfind(h, pos, fl, &o);
+        if (it) {
+            k = (short)(it - mptr(o)->it);
+            h = o;
+        }
+    }
     return madd(h, fl, id, s, k);
 }
 BOOL API ModifyMenu(HMENU h, WORD pos, WORD fl, WORD id, LPCSTR s)
