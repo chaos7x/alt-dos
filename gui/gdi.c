@@ -10254,8 +10254,8 @@ HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
     static BYTE map[256];
     const BYTE FAR *bits;
     HBITMAP o;
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     if (m < 0) {
         if (!SELOF(name) && (o = sys_bitmap(OFFOF(name))) != 0)
             return o;

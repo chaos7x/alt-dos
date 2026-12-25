@@ -298,6 +298,17 @@ int   bmod_sys(LPCSTR name, int bare);    /* krnl.c: eingebautes Modul als Datei
 int   exp_olemod(LPCSTR mod);                     /* COMPOBJ/OLE2/STORAGE */
 void  exp_rescan(void);                         /* OLE 2: echte DLLs neu suchen */
 /* Handle eines eingebauten Moduls: 100h + Nummer - 1 (bis 32 Module) */
+/* Modul-Handle geladener Module: Platz + HM1. Ueber 32 wie unter Windows -
+   Programme halten Werte bis 32 fuer Fehler (Borland Resource Workshop:
+   "WORKLIB2.DLL nicht gefunden") */
+#define HM1     33
+#define IS_HMOD(h) ((h) >= HM1 && (h) < HM1 + NMOD)
+/* GWL_/GCL_WNDPROC fuer Win16-Programme: Fernprozeduren (gsrv.c) als
+   aufrufbare Adresse (k16x.c proc_out) und zurueck */
+DWORD proc_out(DWORD p);
+DWORD proc_in(DWORD p);
+DWORD px_pout(DWORD p);
+DWORD px_pin(DWORD p);
 #define IS_BMOD(h) ((h) >= 0x100 && (h) < 0x120)
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst);
 WORD  exp_byname(WORD i, LPCSTR name);           /* 0 = unbekannt */

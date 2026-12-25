@@ -3493,7 +3493,7 @@ WORD API RegisterClass(void FAR *wcp)
        lokalen Klassen von Windows */
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm) &&
-            cl[i].hinst > NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
+            cl[i].hinst > HM1 + NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
             cl[i].used = 0;                     /* Besitzer ist weg       */
     for (i = 0; i < cl_n; i++)          /* wie Windows 3.1: lokale Klassen
                                            je Modul, gleicher Name nur mit
@@ -5784,7 +5784,7 @@ LONG API GetWindowLong(HWND h, short i)
         return i == -4 ? (desk_proc ? (LONG)desk_proc : (LONG)(void __far *)DefWindowProc)
              : i == -16 ? (LONG)desk_style : 0;
     if (!w) return 0;
-    if (i == -4) return (LONG)w->proc;          /* GWL_WNDPROC          */
+    if (i == -4) return px_pout((DWORD)w->proc);          /* GWL_WNDPROC          */
     if (i == -16) return w->style;
     if (i == -20) return w->exstyle;
     if (i == 4) {                               /* DWL_DLGPROC          */
@@ -5806,7 +5806,7 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
         return o;
     }
     if (!w) return 0;
-    if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
+    if (i == -4) { o = px_pout((DWORD)w->proc); w->proc = (WNDPROC)px_pin(v); return o; }
     if (i == -16) { o = w->style; w->style = v; cw_gen++; vis_sync(w); return o; }
     if (i == -20) { o = w->exstyle; w->exstyle = v; return o; }
     if (i == 4) {                               /* DWL_DLGPROC          */
@@ -5857,8 +5857,8 @@ LONG API SetClassLong(HWND h, short i, LONG v)
     LONG o;
     if (!w || !w->cls) return 0;
     if (i == -24) {                     /* GCL_WNDPROC                    */
-        o = (LONG)cl[w->cls - 1].proc;
-        cl[w->cls - 1].proc = (WNDPROC)v;
+        o = px_pout((DWORD)cl[w->cls - 1].proc);
+        cl[w->cls - 1].proc = (WNDPROC)px_pin(v);
         return o;
     }
     if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls) {
@@ -5872,7 +5872,7 @@ LONG API GetClassLong(HWND h, short i)
 {
     struct wnd FAR *w = wptr(h);
     if (!w || !w->cls) return 0;
-    if (i == -24) return (LONG)cl[w->cls - 1].proc;
+    if (i == -24) return px_pout((DWORD)cl[w->cls - 1].proc);
     if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls)
         return *(LONG FAR *)(cl[w->cls - 1].cx + i);
     return 0;

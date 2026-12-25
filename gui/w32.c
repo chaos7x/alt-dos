@@ -364,7 +364,7 @@ int w32_load(int t, LPCSTR path, LPCSTR args, WORD show)
     wt[t].poll = GetTickCount();
     wt[t].hinst = wt[t].ss = env;
     wt[t].sp = 0xFFE0;
-    wt[t].hmod = m + 1;
+    wt[t].hmod = m + HM1;
     wt[t].dta_s = env;
     wt[t].dta_o = W32E_DTA;
     fstrncpy(wt[t].name, w->name, 9);

@@ -255,7 +255,7 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
         ok = sp_try(sp_path, k + 6, name);
     }
     if (!ok && !name[i] && cur_task >= 0 && wt[cur_task].hmod) {   /* Aufrufer */
-        const char FAR *p = wm[wt[cur_task].hmod - 1].path;
+        const char FAR *p = wm[wt[cur_task].hmod - HM1].path;
         WORD k = 0, j;
         for (j = 0; p[j]; j++)
             if (p[j] == '\\')

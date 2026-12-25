@@ -52,13 +52,13 @@ static WORD owner_of(WORD sel, WORD FAR *type)
             continue;
         if ((wm[m].seg_sel | 7) == sel) {
             *type = GT_MODULE;
-            return m + 1;
+            return m + HM1;
         }
         for (s = 0; s < wm[m].nseg; s++)
             if ((wm[m].seg[s].sel | 7) == sel) {
                 *type = s + 1 == wm[m].autodata ? GT_DGROUP :
                         (lar_t(sel) & 0x0800) ? GT_CODE : GT_DATA;
-                return m + 1;
+                return m + HM1;
             }
     }
     for (m = 0; m < NWT; m++)
@@ -131,10 +131,10 @@ BOOL API GlobalEntryHandle(struct gentry FAR *e, WORD h)
 }
 BOOL API GlobalEntryModule(struct gentry FAR *e, WORD hmod, WORD seg)
 {
-    if (!e || hmod < 1 || hmod > NMOD || !wm[hmod - 1].used ||
-        seg < 1 || seg > wm[hmod - 1].nseg)
+    if (!e || !IS_HMOD(hmod) || !wm[hmod - HM1].used ||
+        seg < 1 || seg > wm[hmod - HM1].nseg)
         return 0;
-    return GlobalEntryHandle(e, wm[hmod - 1].seg[seg - 1].sel);
+    return GlobalEntryHandle(e, wm[hmod - HM1].seg[seg - 1].sel);
 }
 
 /* GLOBALINFO: Zahl der Eintraege */
@@ -239,7 +239,7 @@ static BOOL mfill(struct mentry FAR *e, WORD m)
         if (wm[m].used) {
             fstrncpy(e->name, wm[m].name, sizeof(e->name));
             fstrncpy(e->path, wm[m].path, sizeof(e->path));
-            e->h = m + 1;
+            e->h = m + HM1;
             e->usage = wm[m].refs;
             e->next = m + 1;
             return 1;
@@ -261,14 +261,14 @@ WORD API ModuleFindName(struct mentry FAR *e, LPCSTR name)
         return 0;
     for (m = 0; m < NMOD; m++)
         if (wm[m].used && !fstricmp(wm[m].name, name))
-            return mfill(e, m) ? m + 1 : 0;
+            return mfill(e, m) ? m + HM1 : 0;
     return 0;
 }
 WORD API ModuleFindHandle(struct mentry FAR *e, WORD h)
 {
-    if (!e || h < 1 || h > NMOD || !wm[h - 1].used)
+    if (!e || !IS_HMOD(h) || !wm[h - HM1].used)
         return 0;
-    return mfill(e, h - 1) ? h : 0;
+    return mfill(e, h - HM1) ? h : 0;
 }
 
 /* ---- Tasks ---- */

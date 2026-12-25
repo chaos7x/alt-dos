@@ -16,7 +16,7 @@ static struct w32env FAR *env_of(int m)
 {
     int t;
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && wt[t].hmod == m + 1)
+        if (wt[t].used && wt[t].hmod == m + HM1)
             return MKFP(wt[t].hinst, 0);
     return 0;
 }

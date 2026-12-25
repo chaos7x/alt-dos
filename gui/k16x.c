@@ -68,6 +68,56 @@ static int setdesc(WORD sel)
    wie unter Windows. Stummel je (Prozedur, Instanz) nur einmal. */
 #define NMPI 512
 WORD API AllocDStoCSAlias(WORD s);
+/* Fernprozedur eines eigenen Programms (GN_PROCSEL:Nummer) als Adresse,
+   die ein Win16-Programm auch direkt rufen kann: je Prozedur ein Stummel,
+   der CallWindowProc(proc, hwnd, msg, wParam, lParam) ruft. SetWindowLong
+   mit dem Stummel setzt wieder die Fernprozedur selbst (proc_in). */
+#define PO_SIZE 40
+#define NPO     64
+LONG API CallWindowProc(WNDPROC p, HWND h, WORD m, WORD wp, DWORD lp);
+static WORD po_sel, po_cs, po_n;
+DWORD proc_out(DWORD p)
+{
+    static const BYTE __far cd[] = {
+        0x55, 0x8B, 0xEC,                       /* push bp; mov bp,sp     */
+        0x68, 0, 0, 0x68, 0, 0,                 /* push sel; push off     */
+        0xFF, 0x76, 14, 0xFF, 0x76, 12,         /* hwnd, msg              */
+        0xFF, 0x76, 10, 0xFF, 0x76, 8,          /* wParam, lParam hoch    */
+        0xFF, 0x76, 6,                          /* lParam niedrig         */
+        0x9A, 0, 0, 0, 0,                       /* call far CallWindowProc */
+        0x5D, 0xCA, 10, 0 };                    /* pop bp; retf 10        */
+    WORD i;
+    BYTE FAR *t;
+    if (!po_sel) {
+        po_sel = seg_new(NPO * PO_SIZE);
+        po_cs = po_sel ? AllocDStoCSAlias(po_sel) : 0;
+        if (!po_cs) {
+            seg_del(po_sel);
+            po_sel = 0;
+            return p;
+        }
+    }
+    for (i = 0; i < po_n; i++)
+        if (*(WORD FAR *)MKFP(po_sel, i * PO_SIZE + 7) == LOWORD(p))
+            return MAKELONG(i * PO_SIZE, po_cs | 3);
+    if (po_n >= NPO)
+        return p;
+    t = MKFP(po_sel, po_n * PO_SIZE);
+    for (i = 0; i < sizeof(cd); i++)
+        t[i] = cd[i];
+    *(WORD FAR *)(t + 4) = HIWORD(p);
+    *(WORD FAR *)(t + 7) = LOWORD(p);
+    *(DWORD FAR *)(t + 25) = (DWORD)(void FAR *)CallWindowProc;
+    return MAKELONG(po_n++ * PO_SIZE, po_cs | 3);
+}
+DWORD proc_in(DWORD p)
+{
+    BYTE FAR *t;
+    if (!po_sel || (HIWORD(p) | 7) != (po_cs | 7) || LOWORD(p) >= po_n * PO_SIZE)
+        return p;
+    t = MKFP(po_sel, LOWORD(p));
+    return MAKELONG(*(WORD FAR *)(t + 7), *(WORD FAR *)(t + 4));
+}
 static WORD mpi_sel, mpi_cs, mpi_n;
 DWORD API MakeProcInstance(DWORD fn, WORD hinst)
 {
@@ -333,18 +383,18 @@ DWORD API GetHeapSpaces(WORD h)
     fr = lh_free_bytes(ds | 7, &tot);
     return MAKELONG(fr, tot);
 }
-/* Modul-Handle (1.. bzw. 100h+ eingebaut) zu Instanz/Task/Modul */
+/* Modul-Handle (ab HM1 bzw. 100h+ eingebaut) zu Instanz/Task/Modul */
 WORD API GetExePtr(WORD h)
 {
     int m;
     if (IS_BMOD(h))
         return h;
-    if (h && h <= NMOD && wm[h - 1].used)
+    if (IS_HMOD(h) && wm[h - HM1].used)
         return h;
     if (h && h <= NWT && wt[h - 1].used)        /* Task-Handle            */
         return wt[h - 1].hmod;
     m = mod_of_inst(h);
-    return m >= 0 ? m + 1 : 0;
+    return m >= 0 ? m + HM1 : 0;
 }
 /* erwartete Windows-Version aus dem NE-Kopf (wir lesen ihn nicht nach:
    alle Programme der Zeit bekommen 3.10) */

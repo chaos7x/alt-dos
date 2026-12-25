@@ -175,8 +175,8 @@ HMENU API LoadMenu(WORD hinst, LPCSTR name)
     DWORD r;
     WORD sel;
     HMENU h;
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     r = w16_res_find(m, MKFP(0, 4), name);
     if (!r || !(sel = w16_res_load(m, r)))
         return 0;

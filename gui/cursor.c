@@ -299,8 +299,8 @@ WORD API LoadCursor(WORD hinst, LPCSTR id)
     if (!hinst)
         return cursor_sys(i);
     m = mod_of_inst(hinst);
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     if (m < 0)
         return i >= 0 ? cursor_sys(i) : 0;
     r = w16_res_find(m, MKFP(0, 12), id);       /* RT_GROUP_CURSOR       */

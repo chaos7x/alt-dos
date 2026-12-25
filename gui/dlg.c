@@ -744,8 +744,8 @@ WORD load_tpl(WORD hinst, LPCSTR name)
 {
     int m = mod_of_inst(hinst);
     DWORD r;
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     r = w16_res_find(m, MKFP(0, 5), name);
     return r ? w16_res_load(m, r) : 0;
 }

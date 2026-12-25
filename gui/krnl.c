@@ -62,10 +62,10 @@ int task_of_inst(WORD hinst)
 int mod_of_inst(WORD hinst)
 {
     int t = task_of_inst(hinst), m;
-    if (hinst > 0 && hinst <= NMOD)
-        return hinst - 1;
+    if (IS_HMOD(hinst))
+        return hinst - HM1;
     if (t >= 0)
-        return wt[t].hmod - 1;
+        return wt[t].hmod - HM1;
     for (m = 0; m < NMOD; m++)
         if (wm[m].used && wm[m].mdb && (wm[m].mdb | 7) == (hinst | 7))
             return m;                   /* selbstladend: Moduldatenbank  */
@@ -131,10 +131,10 @@ static WORD ds_find(WORD sel, WORD fb)
     }
     return fb;
 found:
-    if (cur_task >= 0 && wt[cur_task].hmod == m + 1)
+    if (cur_task >= 0 && wt[cur_task].hmod == m + HM1)
         return wt[cur_task].hinst;
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && wt[t].hmod == m + 1)
+        if (wt[t].used && wt[t].hmod == m + HM1)
             return wt[t].hinst;
     if (wm[m].autodata)
         return wm[m].seg[wm[m].autodata - 1].sel;
@@ -150,7 +150,7 @@ int w32_xcpt(struct fapi_xcpt_info FAR *i);
 static int w32_task(int t)
 {
     WORD m = wt[t].hmod;
-    return w32_on && m && !wm[m - 1].nseg && !wm[m - 1].seg_sel;
+    return w32_on && m && !wm[m - HM1].nseg && !wm[m - HM1].seg_sel;
 }
 void task_reap(int t)
 {
@@ -175,7 +175,7 @@ void task_reap(int t)
     if (w32_task(t))
         w32_end(t);
     if (wt[t].hmod)
-        w16_free(wt[t].hmod - 1);
+        w16_free(wt[t].hmod - HM1);
     wt[t].used = 0;
 }
 
@@ -235,7 +235,7 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
     wt[t].poll = GetTickCount();
-    wt[t].hmod = m + 1;
+    wt[t].hmod = m + HM1;
     fstrncpy(wt[t].name, w->name, 9);
     ds = w->seg[w->autodata - 1].sel;
     wt[t].hinst = ds;
@@ -595,7 +595,7 @@ void lh_free(WORD ds, WORD a)
 void init_task_c(void)
 {
     int t = cur_task;
-    struct w16mod FAR *w = &wm[wt[t].hmod - 1];
+    struct w16mod FAR *w = &wm[wt[t].hmod - HM1];
     WORD ds = wt[t].hinst, top = w->sp, hs, he;
     WORD FAR *hd = MKFP(ds, 0);
     hd[5] = w->sp - w->stack;           /* pStackTop (oberste Grenze) */
@@ -634,7 +634,7 @@ short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
     else if (hinst >= 0x100 && (m = mod_builtin_path(hinst, buf, n)) > 0)
         return m;
     else if (cur_task >= 0)
-        m = wt[cur_task].hmod - 1;
+        m = wt[cur_task].hmod - HM1;
     else
         return 0;
     fstrncpy(buf, wm[m].path, n);
@@ -648,7 +648,7 @@ WORD API GetModuleHandle(LPCSTR name)
         return OFFOF(name);
     for (m = 0; m < NMOD; m++)
         if (wm[m].used && !fstricmp(wm[m].name, name))
-            return m + 1;
+            return m + HM1;
     m = exp_builtin(name);
     if (m)
         return 0x100 + m - 1;
@@ -665,7 +665,7 @@ WORD API GetModuleHandle(LPCSTR name)
                 p = q + 1;
         for (m = 0; m < NMOD; m++)
             if (wm[m].used && p != name && !fstricmp(wm[m].path, name))
-                return m + 1;
+                return m + HM1;
         /* Dateiname mit Endung gegen den Dateinamen des Moduls (Wine:
            "base filename of name matches base filename of the module
            filename"): Lotus 1-2-3 5.0 laedt PRFTEST.DLL (Modulname TEST)
@@ -680,7 +680,7 @@ WORD API GetModuleHandle(LPCSTR name)
                     if (*r == '\\' || *r == '/' || *r == ':')
                         f = r + 1;
                 if (!fstricmp(f, p))
-                    return m + 1;
+                    return m + HM1;
             }
         while (p[k] && p[k] != '.' && k < 8) {
             bn[k] = p[k];
@@ -690,7 +690,7 @@ WORD API GetModuleHandle(LPCSTR name)
         if (k && (p != name || p[k] == '.')) {
             for (m = 0; m < NMOD; m++)
                 if (wm[m].used && !fstricmp(wm[m].name, bn))
-                    return m + 1;
+                    return m + HM1;
             m = exp_builtin(bn);        /* "GDI.EXE" (OLE-Registrierung
                                            im Office-Setup)              */
             /* mit Pfad nur KERNEL/USER/GDI/KEYBOARD: die uebrigen
@@ -763,7 +763,7 @@ WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
     int m = mod_of_inst(hinst);
     DWORD r;
     if (m < 0 && cur_task >= 0)
-        m = wt[cur_task].hmod - 1;
+        m = wt[cur_task].hmod - HM1;
     r = w16_res_find(m, type, name);
     if (!r)
         return 0;
@@ -954,10 +954,10 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (w16_on) ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h)
 {
-    /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo
+    /* Modul-Handle (IS_HMOD): die Moduldatenbank wie unter Windows, wo
        hModule ein globaler Block ist (MOVIE.DLL von Lotus 1-2-3 5.0) */
-    if (h && h <= NMOD && wm[h - 1].used) {
-        WORD s = w16_pmdb(h - 1);
+    if (IS_HMOD(h) && wm[h - HM1].used) {
+        WORD s = w16_pmdb(h - HM1);
         return s ? MAKELONG(0, s) : 0;
     }
     return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0;
@@ -1194,10 +1194,13 @@ WORD API LocalSize(WORD h)    { WORD ds = get_bp2(); return lh_size(ds, h); }
 WORD API LocalHandle(WORD p)  { WORD ds = get_bp2(); return lh_api(ds, p, 2); }
 WORD API LocalFlags(WORD h)   { WORD ds = get_bp2(); return lh_api(ds, h, 3); }
 /* groesster freie Block (nach Zusammenlegen) samt dem, was die Halde
-   bis 64 KB noch wachsen kann - Write prueft damit beim Start */
+   bis 64 KB noch wachsen kann - Write prueft damit beim Start. Ohne
+   freien Griff geht die naechste Grifftabelle ab: LocalAlloc mit genau
+   diesem Wert muss gelingen (Turbo Debugger fuer Windows, "Out of memory
+   in _setargv0") */
 static WORD lh_largest(WORD ds)
 {
-    WORD hs = lh_of(ds), p, sz, best = 0, last = 0;
+    WORD hs = lh_of(ds), p, sz, best = 0, last = 0, i, off = 2 + 4 + 4 * LH_NHE;
     struct lheap FAR *h;
     if (!hs)
         return 0;
@@ -1216,7 +1219,11 @@ static WORD lh_largest(WORD ds)
     }
     if (h->end < 0xFFF0u && 0xFFF0u - h->end + last > best)
         best = 0xFFF0u - h->end + last;
-    return best > 2 ? best - 2 : 0;
+    for (p = h->ht; p; p = *(WORD FAR *)MKFP(ds, p))
+        for (i = 0; i < LH_NHE; i++)
+            if (*(WORD FAR *)MKFP(ds, p + 4 + 4 * i) == LH_FREE)
+                off = 2;
+    return best > off ? (best & ~3u) - off : 0;
 }
 WORD API LocalCompact(WORD n) { WORD ds = get_bp2(); (void)n; return lh_largest(ds); }
 /* freie Bytes der lokalen Halde (k16x.c: LocalCountFree, GetHeapSpaces);
@@ -2747,15 +2754,20 @@ void xc_arm(void)
 {
     fapi_call(NK_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
 }
-/* Stapelauszug ins GUI.LOG (wie Dr. Watson): DS/ES und 48 Worte ab
+/* Register und Stapelauszug ins GUI.LOG (wie Dr. Watson): 48 Worte ab
    SS:SP, damit sich der Aufrufer auch ohne GUITRACE finden laesst */
 static const char __far xc_sfmt[] =
     "  DS %04X ES %04X SS:SP %04X:%04X:";
 static const char __far xc_wfmt[] = " %04X";
+static const char __far xc_rfmt[] =
+    "  AX %04X BX %04X CX %04X DX %04X SI %04X DI %04X BP %04X";
 static void xc_stack(struct fapi_xcpt_info FAR *i)
 {
     WORD lim = lsl_(i->ss), k, n, sp = i->sp;
     WORD FAR *p = (WORD FAR *)MKFP(i->ss, sp);
+    _wsprintf(xc_msg, xc_rfmt, (WORD)i->eax, (WORD)i->ebx, (WORD)i->ecx,
+              (WORD)i->edx, (WORD)i->esi, (WORD)i->edi, (WORD)i->ebp);
+    glogs("", xc_msg);
     n = _wsprintf(xc_msg, xc_sfmt, i->ds, i->es, i->ss, sp);
     for (k = 0; k < 48 && lim && sp + k * 2 + 1 <= lim; k++) {
         if (k && !(k & 15)) {               /* 16 Worte je Zeile          */

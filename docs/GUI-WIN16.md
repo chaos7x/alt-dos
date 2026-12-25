@@ -5880,5 +5880,27 @@ Win16-Schicht. Vergleich mit Windows 3.11 in QEMU, zwei Funde:
   standen vorher weiß und in der Systemschrift da. Der DC bleibt, bis die
   Klasse weg ist.
 
+- **Modul-Handles beginnen bei 33** (`HM1`, `IS_HMOD` in gui.h, vorher bei
+  1). Unter Windows sind es Selektoren; der Resource Workshop hält Werte bis
+  32 aus `GetModuleHandle` für Fehler („WORKLIB2.DLL nicht gefunden“). Im
+  Code immer `m + HM1` bzw. `h - HM1` schreiben, nie `+ 1`.
+- **Fensterprozeduren eigener Programme sind nach außen echte Adressen**
+  (`proc_out`/`proc_in` in k16x.c, `px_pout`/`px_pin` in gsrv.c).
+  `GetWindowLong`/`SetWindowLong(GWL_WNDPROC)` und `GCL_WNDPROC` gaben die
+  interne Nummer mit Selektor 0002h heraus. WinSight ruft die alte Prozedur
+  direkt statt über `CallWindowProc`, neben dem Programm-Manager stürzte
+  das ab. Eigene Programme bekommen weiter ihre Nummer.
+- **`LocalCompact` zieht die nächste Grifftabelle ab**, wenn kein Griff
+  frei ist: `LocalAlloc` mit genau diesem Wert muss gelingen
+  (Turbo Debugger für Windows, „Out of memory in _setargv0“).
+- GUI.LOG nennt bei einer Schutzverletzung jetzt auch AX bis BP.
+
+**Grenze:** Der Turbo Debugger für Windows (TDW.EXE aus BC++ 3.1) läuft
+nicht. Er schaltet die VGA selbst über Ports in den Textmodus (erster
+Zugriff 3D4h) und wird mit einer Schutzverletzung beendet. In der DOS-Box
+läuft der Turbo Debugger (TD.EXE).
+
 Geprüft in QEMU: Übersetzen, Linken und Starten aus beiden Oberflächen,
-Testreihe `RUNALL` (alle Protokolle gleich wie davor).
+Resource Workshop (Dialog öffnen und bearbeiten), WinSight (Fensterbaum,
+Nachrichten aufzeichnen, beenden), Testreihe `RUNALL` (alle Protokolle
+gleich wie davor), W32KTEST und W32UTEST ohne Abweichung.
