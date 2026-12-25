@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Grafik und Subsysteme in AT-DOS 7.x
 
-Stand 25.12.2026 (ergänzt: Abschnitt 8); Grundlage 19.12.2026,
+Stand 26.12.2026 (ergänzt: Abschnitt 9); Grundlage 19.12.2026,
 Entscheidung des Nutzers (Gespräch, „Dann halten wir das ganze mal
 fest“). Nur Leitbild für 7.x, noch kein Code; die
 16-Bit-Linie (5.x/6.x) bleibt davon unberührt. Format, Werkzeuge und
@@ -130,6 +130,7 @@ Herkunftsvermerk. Bericht: Projektdateien
   können wir direkt nutzen: die Werte als Themendatei des
   Anzeigedienstes, nicht fest im Code; der Look „zwischen OS/2 PM und
   Windows 3.1“ bleibt Vorgabe, Win-11-Art nur als weiteres Thema.
+  Ausnahme als Vorschlag: Abschnitt 9.
 - **Liste erlaubter Aufrufe mit Importprüfung.** Jede Funktion, die
   ein eigenes Programm rufen darf, steht in einer Liste; der Bau liest
   die Importe des fertigen Programms und bricht bei allem anderen ab.
@@ -176,3 +177,151 @@ Bild anfordern (Abschnitt 3).
   Anzeigedienst braucht so keine Liste von Karten.
 - Nicht übernehmen: ein ständiges Bild des ganzen Schirms mit 32 Bit für
   jede Karte und zwei Threads je Fenster.
+
+## 9. Oberfläche nach Art der Workplace Shell
+
+Entscheidung des Nutzers (26.12.2026, „Ja, als Idee ins Konzept“): Die
+7.x kann eine Oberfläche bekommen, die sich bedient wie die Workplace
+Shell aus OS/2 2.0 und Warp. Seine Bedingungen: „Win32 Programme müssten
+die auch nutzen können“ und zum Aussehen „Nur nicht so altbacken.“
+Alles Weitere hier ist **Vorschlag**, noch kein Auftrag und kein Code;
+Größen gerechnet, nicht gemessen.
+
+Nachgelesen, nichts davon übernommen: IBM-Redbook GG24-3732
+„Presentation Manager and Workplace Shell“ (1992, vor allem Kapitel 8),
+IBM SC34-4399 „Object-Oriented Interface Design“ (Bedienregeln), der
+„Workplace Shell Guide“ aus dem OS/2-Toolkit 4.5 in Auszügen und die
+Projektseite von XWorkplace (GPL; nicht der Quelltext).
+
+### Was wir von der Bedienung übernehmen
+
+- **Alles ist ein Objekt**: Datei, Ordner, Programm, Drucker, Laufwerk.
+  Jedes lässt sich öffnen, ziehen und hat ein Kontextmenü.
+- **Eigenschaften statt Dialogen**: jedes Objekt hat dieselbe Art
+  Eigenschaftsfenster mit Registerkarten. Änderungen gelten sofort und
+  lassen sich zurücknehmen.
+- **Ziehen führt aus, was man erwartet**: Dokument auf Drucker druckt,
+  auf Programm öffnet, auf Ordner verschiebt. Auf Diskette, Drucker oder
+  ein anderes Gerät bleibt das Original stehen. Strg kopiert, Umschalt
+  verschiebt, Esc bricht ab. Ein Ziel, das nicht passt, zeigt das vor dem
+  Loslassen. Alles geht auch ohne Maus über Menü und Zwischenablage.
+- **Vorlagen**: ein Objekt, von dem man wie von einem Block ein neues
+  abzieht. Jede Datei lässt sich zur Vorlage machen.
+- **Verweise** (dort „Shadow“): dasselbe Objekt an mehreren Orten.
+  Löschen entfernt nur den Verweis. Sie bekommen ein deutliches
+  Zeichen am Symbol; die graue Schrift von OS/2 übersahen laut Redbook
+  manche Benutzer.
+- **Arbeitsbereiche**: ein Ordner, der beim Schließen seine Programme
+  mitschließt und sie beim nächsten Öffnen wieder startet.
+- **Leiste mit Schubladen** (seit Warp) für Häufiges.
+- **Papierkorb statt Reißwolf**: OS/2 löschte sofort, erst XWorkplace
+  rüstete einen Papierkorb nach.
+
+Es gelten die Regeln aus `docs/GUI-WIN16.md`: Namen, Symbole und Bilder
+sind eigene.
+
+### Aussehen: modern
+
+„Nicht altbacken“ lesen wir so: Bedienung wie oben, Aussehen von heute.
+Klare Flächen, gut lesbare Schrift, große Symbole, viel Abstand, hell und
+dunkel. Das Aussehen steckt im Thema (Abschnitt 7, Werte aus WinUI 3),
+nicht in der Oberfläche. Für diese Oberfläche wäre das moderne Thema die
+Vorgabe und CUA die Alternative – anders als in Abschnitt 7, daher
+**vor dem Bau vom Nutzer zu bestätigen**.
+
+Modern heißt nicht teuer: runde Ecken als kleine fertige Masken, keine
+Durchsichtigkeit und keine weichen Schatten im direkten Zeichenweg.
+Beides nur, wo der Treiber ohnehin mit einem Bild im RAM arbeitet
+(Abschnitt 8).
+
+### Aufbau
+
+Die Oberfläche ist ein gewöhnliches Programm über dem Anzeigedienst und
+**austauschbar** wie `PROTSHELL=` bei OS/2. Auf kleinen Rechnern bleibt
+der Programm-Manager.
+
+| Teil | Aufgabe |
+|---|---|
+| **Objektdienst** (neutral) | kennt Objekte, Arten, Verweise und Dateizuordnung; meldet Änderungen. Kein Wissen über Win32, OS/2 oder Fenster |
+| **Oberfläche** | zeigt Schreibtisch, Ordner, Leiste und Eigenschaften |
+| **SHELL32, FAPI32, WOW** | übersetzen ihre Aufrufe auf den Objektdienst |
+
+Drei Schwächen des Vorbilds, die wir nicht nachbauen:
+
+1. **Alle Objekte liefen in einem Prozess.** Laut Redbook riss ein
+   abgestürztes Objekt die ganze Shell mit, und ein langsames hielt die
+   ganze Oberfläche an. Bei uns läuft fremder Code nie in der Oberfläche
+   oder im Objektdienst, sondern im eigenen Prozess mit Zeitgrenze. Neue
+   Objektarten sind eine Beschreibung (Symbol, Menü, Eigenschaften) plus
+   ein Programm, das sie bei Bedarf startet. Gut war die Überwachung: ein
+   zweiter Prozess startete die Shell nach einem Absturz neu, die übrigen
+   Programme liefen weiter. Das übernehmen wir.
+2. **Alles hing an einer Datei.** Programme und Verweise standen nur in
+   `OS2.INI`; war sie beschädigt, war der Schreibtisch weg. Bei uns ist
+   **das Dateisystem die Wahrheit**: Der Schreibtisch ist ein Ordner
+   (`DESKTOP=`, `docs/SYSTEM-DATEN.md`), Programmobjekte und Verweise sind
+   kleine Dateien darin. Ein Index beim Objektdienst beschleunigt nur und
+   lässt sich jederzeit neu aufbauen. In der Registry stehen
+   Dateizuordnung und Objektarten.
+3. **Einstellungen steckten in erweiterten Attributen**, die DOS-Programme,
+   manche Netzlaufwerke und andere Systeme verlieren. Symbolpositionen und
+   eigene Symbole kommen bei uns in eine versteckte Datei je Ordner, die
+   auf jedem Dateisystem geht. Fehlt sie oder ist sie nicht schreibbar
+   (CD), gilt die Vorgabe. Geschrieben wird sie beim Schließen des
+   Ordners und beim Abmelden, nicht bei jedem Ziehen.
+
+Ein Verweis merkt sich den Pfad und, wo das Dateisystem eine hat, die
+Dateinummer (NTFS, ext). So findet er sein Ziel nach dem Umbenennen
+wieder; auf FAT und HPFS hilft nur der Pfad.
+
+### Win32-Programme
+
+Sie laufen ohne Anpassung, mit demselben Rahmen und Thema. Unsere
+`SHELL32` setzt um:
+
+| Das Programm ruft | Daraus wird |
+|---|---|
+| `IShellLink` (Verknüpfung) | Programmobjekt oder Verweis. Auf der Platte liegt eine echte `.LNK`-Datei, damit Programme sie wieder lesen können; die Oberfläche versteht beide Formen |
+| `SHGetFolderPath`, `SHGetSpecialFolderLocation` | Ordner aus `DESKTOP=`, `DOCS=` usw. |
+| `SHFileOperation` | Kopieren, Verschieben, Papierkorb des Objektdienstes, mit Zurücknehmen |
+| `ShellExecute`, Dateizuordnung in der Registry | Öffnen des Objekts; Zuordnungen, die ein Setup einträgt, gelten für alle Subsysteme |
+| `WM_DROPFILES`, OLE-Ziehen (`IDropTarget`, `CF_HDROP`) | das neutrale Ziehen des Anzeigedienstes, in beide Richtungen, auch zwischen Win32-, Win16- und FAPI32-Programmen |
+| `Shell_NotifyIcon` | Symbol im Statusbereich der Leiste |
+| `IShellFolder`, Ordner- und Dateidialoge | Sicht auf die Objekte, auch Drucker und Laufwerke |
+| Programmgruppen über DDE (`PROGMAN`) | Ordner mit Programmobjekten, für alte Setups |
+
+- **Was Win32 nicht kennt** (Vorlagen, Arbeitsbereiche, eigene
+  Objektarten) erreicht ein Win32-Programm über eine kleine DLL mit
+  denselben Aufrufen wie FAPI32. Es ist damit nicht schlechter gestellt.
+- **Erweiterungen für den Explorer** (eigene Einträge im Kontextmenü,
+  eigene Ordner) kommen spät und vielleicht nur teilweise: es sind
+  COM-DLLs, die der Explorer in seinen eigenen Prozess lädt. Bei uns
+  bekämen sie einen Hilfsprozess, der nach einem Hänger beendet wird.
+- **Programme, die den Explorer selbst suchen** (Fenster `Progman`,
+  `Shell_TrayWnd`), bekommen diese Fenster nur, soweit ein Prüfstein sie
+  braucht.
+
+### RAM und Prozessorlast
+
+| Stelle | Kosten | Weg |
+|---|---|---|
+| Symbole | 48×48 mit 32 Bit 9 KB, 100 verschiedene 0,9 MB | ein Bild je Art, nicht je Datei; in der Farbtiefe des Bildschirms (256 Farben: 0,2 MB); Grenze, älteste fallen heraus |
+| Objekte im Speicher | geschätzt 200 Byte, 1.000 Stück 200 KB | nur geöffnete Ordner; geschlossene kosten nichts |
+| Hintergrundbild | 1024×768 mit 16 Bit 1,5 MB | Vorgabe ist eine Farbe |
+| Ordner öffnen | ein Zugriff je Datei für Art und Symbol | Namen sofort zeigen, Symbole nachladen, Sichtbares zuerst |
+| Änderungen auf der Platte | Nachsehen hält den Rechner wach | der Kernel meldet sie (`docs/KERNEL-7X.md`, „Verzeichnis beobachten“); das Vorbild zeigte Änderungen fremder Programme laut Redbook oft erst nach dem Neustart |
+| Hilfsprozess, fremde Objektarten | je ein Prozess | starten bei Gebrauch, enden nach kurzer Ruhe |
+
+### Reihenfolge und offene Fragen
+
+1. Objektdienst mit Ordnern, Programmobjekten, Verweisen und Papierkorb;
+   dazu das neutrale Ziehen im Anzeigedienst.
+2. Oberfläche mit Eigenschaften, Vorlagen und Leiste.
+3. `SHELL32` nach der Tabelle oben. Der Objektdienst wird schon in
+   Schritt 1 gegen sie geprüft, damit nichts Unpassendes entsteht.
+4. Arbeitsbereiche, Drucker und Netz als Objekte, eigene Objektarten.
+5. Explorer-Erweiterungen, soweit Programme sie brauchen.
+
+Offen: das Aussehen im Einzelnen (Entwurfsbilder zuerst), ob diese
+Oberfläche Vorgabe oder Wahl neben dem Programm-Manager wird, und ab
+welcher Unterversion von 7.x sie kommt.
