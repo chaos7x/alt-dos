@@ -1505,11 +1505,17 @@ Neu in 5.7:
   - Geprüft in 86Box (mr286, 286/25, 16 MB, ET4000/W32i): Win16-
     Testreihe mit 16 und 256 Farben ohne neue Abweichung, CLIPTEST,
     Treiber laden und entladen, Word 6 und Excel 5 einzeln; Programm-
-    Manager mit Ausführen/Durchsuchen auch mit 4 MB. Offen: Excel-
-    Tabelle in Word bei 16 MB: Excel bekommt je nach Speicherbild kein
-    64-KB-Segment mehr und endet mit „Nicht genügend Arbeitsspeicher“
-    oder einer Schutzverletzung (86Box immer, QEMU je nach Grafikkarte;
-    vor dem Rückport genauso).
+    Manager mit Ausführen/Durchsuchen auch mit 4 MB.
+  - Excel-Tabelle in Word stürzte auf dem 286 immer ab, in QEMU je nach
+    Zeitverhalten (vor dem Rückport genauso, in 5.6 vermutlich auch), zwei
+    Ursachen: (1) Words Aufruf (LRPC) lief schon, während Excel beim Start
+    auf eine Antwort von Word wartete; jetzt warten OLE-Querrufe wie unter
+    Windows, bis die Nachrichtenschleife sie holt (`send_msg`,
+    `user_get_msg` in gui/user.c). (2) Excel sucht seinen GDI-Griff in der
+    lokalen Halde von GDI, die es hier nicht gibt; `LocalLock` meldet einen
+    Griff hinter der Segmentgrenze jetzt als ungültig (gui/krnl.c). In
+    86Box (mr286) geprüft: Tabelle einfügen, Wert eingeben; Testreihe in
+    QEMU ohne Abweichung.
   - Nicht übernommen: Seriell-DDI (150), Mehrsprachigkeit (151),
     Festplatten-Manager (173), GPT (174), Partitionen verlängern (178),
     Geräte-Manager (187), SCSI/IDE-Treiber (194), Audio-CD als WAV (195).

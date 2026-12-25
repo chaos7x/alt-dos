@@ -432,9 +432,9 @@ static void raw_free(WORD ds, WORD a)
 /* Eintrag zu einem Griff, sonst NULL (dann ist es eine feste Stelle) */
 static WORD FAR *lh_hent(WORD ds, WORD x)
 {
-    WORD hs = lh_of(ds), t;
-    if (!hs || !x)
-        return 0;
+    WORD hs, t;
+    if ((x & 3) != 2 || !(hs = lh_of(ds)) || hs > lsl_(ds) - 5)
+        return 0;                               /* fest bzw. keine Halde  */
     for (t = ((struct lheap FAR *)MKFP(ds, hs))->ht; t;
          t = *(WORD FAR *)MKFP(ds, t)) {
         if (x >= t + 2 && x < t + 2 + 4 * LH_NHE && !((x - t - 2) & 3)) {
@@ -1008,8 +1008,13 @@ static WORD lh_api(WORD ds, WORD h, int op)
         return h;
     }
     e = lh_hent(ds, h);
+    /* Excel sieht beim Bearbeiten in Word in die Halde von GDI
+       (LoadLibrary, GlobalLock der Instanz, LocalLock des GDI-Griffs). Die
+       gibt es hier nicht: DS ist irgendein kleines Segment, der Griff liegt
+       dahinter - ungueltig, 0 wie Windows (sonst #GP, nur echte CPU und
+       86Box pruefen die Grenze) */
     if (!e)
-        return op == 0 ? h : 0;
+        return op == 0 && h <= lsl_(ds) ? h : 0;
     if (op == 0) {
         if ((e[1] & 0xFF) < 0xFF)
             e[1]++;

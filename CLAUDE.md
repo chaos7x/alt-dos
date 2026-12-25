@@ -1428,6 +1428,9 @@ und Systeminfo; Festplatten- und Geräte-Manager gibt es hier nicht (173, 187).
 main 8f1150ee); USB, 24 Treiberplätze und geteilte IRQs gehören nur zu 6.7.
 (210) erledigt 25.12.2026 – CHKDSK im Betrieb ohne „nicht sauber abgemeldet“,
 Setup-Medium ohne RUN-Fehlzeile (main 207f4eff).
+(211) erledigt 25.12.2026 – Excel-Tabelle in Word: OLE-Querrufe erst aus der
+Nachrichtenschleife, `LocalLock` prüft die Segmentgrenze (hier gefunden, auf
+main übernommen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
