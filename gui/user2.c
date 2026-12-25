@@ -162,6 +162,8 @@ BOOL API GetWindowPlacement(HWND h, struct wpl FAR *p)
         if (w->style & WS_MINIMIZE) {
             p->mn.x = w->wr.left - (pw ? pw->cr.left : 0);
             p->mn.y = w->wr.top - (pw ? pw->cr.top : 0);
+            if (w->sized & RMAX)
+                p->flags = 2;                   /* WPF_RESTORETOMAXIMIZED */
         }
     } else {
         p->nr.left = w->wr.left - (pw ? pw->cr.left : 0);
@@ -182,6 +184,9 @@ BOOL API SetWindowPlacement(HWND h, const struct wpl FAR *p)
         MoveWindow(h, p->nr.left, p->nr.top, p->nr.right - p->nr.left,
                    p->nr.bottom - p->nr.top, 1);
     ShowWindow(h, p->show);
+    if ((p->flags & 2) && (w = wptr(h)) != 0 && (w->style & WS_MINIMIZE) &&
+        !(w->style & WS_CHILD))
+        w->sized |= RMAX;
     return 1;
 }
 
@@ -1682,3 +1687,119 @@ DWORD API DragObject(HWND scope, HWND h, WORD fmt, WORD hlist, WORD hof, WORD cu
     GlobalFree(di);
     return r;
 }
+
+#define WS_DISABLED 0x08000000UL
+HWND API GetActiveWindow(void);
+/* oberstes Fenster, dem h (mit allen Besitzern) gehoert */
+static struct wnd FAR *root_of(HWND h)
+{
+    struct wnd FAR *w = wptr(h), FAR *o;
+    short n;
+    for (n = 0; w && n < 16; n++, w = o) {
+        o = wptr((w->style & WS_CHILD) ? w->parent : w->owner);
+        if (!o)
+            break;
+    }
+    return w;
+}
+/* h ist aktiv geworden: beim obersten Besitzer merken (zl gilt sonst nur
+   fuer Kinder) - wie "last active popup" unter Windows 3.1 */
+void pop_note(HWND h)
+{
+    struct wnd FAR *r = root_of(h);
+    if (r)
+        r->zl = h;
+}
+static struct wnd FAR *pop_last(HWND h)
+{
+    struct wnd FAR *r = wptr(h), FAR *w;
+    if (!r || (r->style & WS_CHILD) || r->owner)
+        return 0;
+    w = wptr(r->zl);
+    return w && w != r && w->visible && !(w->style & (WS_CHILD | WS_DISABLED)) &&
+           root_of(r->zl) == r ? w : 0;
+}
+/* Programm mit Hauptfenster h nach vorn holen (Alt+Tab, Task-Manager, Klick):
+   aktiv wird wie unter Windows 3.1 der Dialog, der es zuletzt war, sonst
+   bekam das gesperrte Hauptfenster die Tastatur, und Enter, Esc und Alt+F4
+   blieben ohne Wirkung. Der Besitzer kommt mit, wird aber nicht aktiv:
+   Excel holte sich dabei den Fokus aus seiner Meldung.
+   -> das Fenster, das aktiv werden soll */
+HWND pop_up(HWND h)
+{
+    struct wnd FAR *w = pop_last(h);
+    HWND p;
+    if (!w)
+        return h;
+    p = HW(w - ww);
+    if (p != GetActiveWindow())         /* SWP_NOSIZE|NOMOVE|NOACTIVATE   */
+        SetWindowPos(h, 0, 0, 0, 0, 0, 0x0013);
+    return p;
+}
+HWND API GetLastActivePopup(HWND h)
+{
+    struct wnd FAR *w = pop_last(h);
+    return w ? HW(w - ww) : h;
+}
+/* SetFocus(h) lehnt Windows 3.1 ab, wenn h oder ein Fenster darueber (bis
+   zum obersten) gesperrt oder ein Symbol ist (in Windows 3.11 geprueft).
+   Excel ruft es beim Zurueckkommen (WM_ACTIVATEAPP) fuer ein Feld seines
+   gesperrten Hauptfensters - seine Meldung verlor dadurch die Tastatur */
+int foc_off(struct wnd FAR *w)
+{
+    short n;
+    for (n = 0; w && n < 64; n++) {
+        if (w->style & (WS_DISABLED | 0x20000000UL))    /* WS_MINIMIZE */
+            return 1;
+        if (!(w->style & WS_CHILD))
+            break;
+        w = wptr(w->parent);
+    }
+    return 0;
+}
+/* Symbol h wiederherstellen, aus der Hauptschleife (Alt+Tab, Strg+Umschalt+
+   Esc): wie beim Doppelklick bittet WM_SYSCOMMAND das Programm darum.
+   ShowWindow geht hier nicht: ohne laufenden Task wird WM_QUERYOPEN nur
+   eingereiht, die Antwort 0 galt als Ablehnung, und das Symbol blieb ein
+   Symbol -> 1, wenn h eines war */
+int icon_open(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    if (!w || !(w->style & 0x20000000UL))
+        return 0;
+    PostMessage(h, 0x0112, 0xF120, 0);          /* SC_RESTORE            */
+    return 1;
+}
+
+/* Strg+Umschalt+Esc (KEY_TASKMGR vom Kernel): Task-Manager nach vorn
+   oder starten. Liest die GUI die Taste nicht binnen 3 s (haengt), nimmt
+   der Kernel den Text-Task-Manager TASKMAN */
+static const char __far k_tmcls[] = "TaskMgr";
+static const char __far k_tmexe[] = "TASKMGR.EXE";
+short API GetClassName(HWND h, LPSTR s, short n);
+BOOL API BringWindowToTop(HWND h);
+BOOL API ShowWindow(HWND h, short cmd);
+WORD API WinExec(LPCSTR cmd, WORD show);
+void taskmgr_key(void)
+{
+    short k;
+    char cn[12];
+    for (k = 0; k < ww_top; k++) {
+        struct wnd FAR *w = &ww[k];
+        if (w->used && !(w->style & WS_CHILD) && GetClassName(HW(k), cn, sizeof(cn)) &&
+            !fstricmp(cn, k_tmcls)) {
+            if (icon_open(HW(k)))
+                return;
+            BringWindowToTop(HW(k));
+            return;
+        }
+    }
+    WinExec(k_tmexe, 1);
+}
+
+/* Rechtecke (aus user.c, dessen Segment ist voll) */
+void API SetRect(LPRECT r, short l, short t, short rr, short b) { r->left = l; r->top = t; r->right = rr; r->bottom = b; }
+void API SetRectEmpty(LPRECT r) { r->left = r->top = r->right = r->bottom = 0; }
+void API CopyRect(LPRECT d, const RECT FAR *s) { *d = *s; }
+BOOL API IsRectEmpty(const RECT FAR *r) { return r->left >= r->right || r->top >= r->bottom; }
+BOOL API PtInRect(const RECT FAR *r, POINT p) { return p.x >= r->left && p.x < r->right && p.y >= r->top && p.y < r->bottom; }

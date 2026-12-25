@@ -1184,6 +1184,14 @@ static void wnd_state(struct wnd FAR *w, int st)
         w->norm = w->wr;
         OffsetRect(&w->norm, -ox, -oy);
     }
+    /* Vollbild minimiert: das Symbol wird wieder Vollbild (in Windows 3.11
+       geprueft, dort WPF_RESTORETOMAXIMIZED) */
+    if (st == 1) {
+        w->sized &= ~RMAX;
+        if (cur == 2 && top)
+            w->sized |= RMAX;
+    } else if (st == 0 && cur == 1 && (w->sized & RMAX))
+        st = 2;
     w->style &= ~(WS_MINIMIZE | WS_MAXIMIZE);
     cw_gen++;
     if (st == 1) {
@@ -1368,6 +1376,11 @@ static int above_foreign(HWND h, WORD z)
     }
     return 0;
 }
+/* user2.c: h samt zuletzt aktivem Dialog nach vorn -> der Dialog, sonst h */
+HWND pop_up(HWND h);
+void pop_note(HWND h);
+int foc_off(struct wnd FAR *w);
+int icon_open(HWND h);
 static void activate(HWND h)
 {
     struct wnd FAR *w = wptr(h), FAR *o;
@@ -1412,6 +1425,7 @@ static void activate(HWND h)
             &ww[i] != w && ww[i].z > w->z)
             up = 1;
     active = h;
+    pop_note(h);
     if (o)                              /* Titel der Kinder (MDI): aktiv/  */
         nc_kids(o);                     /* inaktiv wechselt mit            */
     nc_kids(w);
@@ -1754,8 +1768,8 @@ BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
 }
 
 /* Zeitgeber */
-#define NTIM 16
-static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } tm[NTIM];
+#define NTIM 32                         /* wie Windows 3.1                */
+static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } __far tm[NTIM];
 static short tm_hi;                     /* hoechster belegter Platz + 1    */
 
 static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg);
@@ -2714,6 +2728,7 @@ static void mouse_event(short x, short y, BYTE btn)
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
         if (tw && (tw->style & WS_DISABLED)) {
             MessageBeep_c();
+            activate(pop_up(HW(tw - ww)));      /* Dialog davor nach vorn */
             return;
         }
         /* Klick in den Arbeitsbereich eines Win16-Fensters: wie Windows
@@ -2925,32 +2940,11 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
     pch_n = (BYTE)((pch_n + 1) % NPCH);
 }
 
-/* Strg+Umschalt+Esc (KEY_TASKMGR vom Kernel): Task-Manager nach vorn
-   oder starten. Liest die GUI die Taste nicht binnen 3 s (haengt), nimmt
-   der Kernel den Text-Task-Manager TASKMAN */
-static const char __far k_tmcls[] = "TaskMgr";
-static const char __far k_tmexe[] = "TASKMGR.EXE";
 short API GetClassName(HWND h, LPSTR s, short n);
 BOOL API BringWindowToTop(HWND h);
 BOOL API ShowWindow(HWND h, short cmd);
 WORD API WinExec(LPCSTR cmd, WORD show);
-static void taskmgr_key(void)
-{
-    short k;
-    char cn[12];
-    for (k = 0; k < ww_top; k++) {
-        struct wnd FAR *w = &ww[k];
-        if (w->used && !(w->style & WS_CHILD) && GetClassName(HW(k), cn, sizeof(cn)) &&
-            !fstricmp(cn, k_tmcls)) {
-            if (w->style & WS_MINIMIZE)
-                ShowWindow(HW(k), 9);           /* SW_RESTORE */
-            activate(HW(k));
-            BringWindowToTop(HW(k));
-            return;
-        }
-    }
-    WinExec(k_tmexe, 1);
-}
+void taskmgr_key(void);                 /* user2.c */
 
 /* Alt+Tab wie Windows 3.1 ("CoolSwitch"): solange Alt gehalten wird,
    zeigt ein Kasten in der Bildmitte Symbol und Titel des Ziels, jedes
@@ -3024,8 +3018,9 @@ static void cs_poll(void)
     h = HW(cs_lst[cs_i]);
     if (!cs_ok(w))                      /* inzwischen geschlossen        */
         return;
-    if (w->style & WS_MINIMIZE)
-        ShowWindow(h, 9);               /* SW_RESTORE                    */
+    if (icon_open(h))
+        return;
+    h = pop_up(h);
     activate(h);
     BringWindowToTop(h);
 }
@@ -3882,6 +3877,8 @@ BOOL API ShowWindow(HWND h, short cmd)
         return was;
     if ((w = wptr(h)) == 0)
         return was;
+    if (cmd == 1)                               /* SW_SHOWNORMAL: Normalgroesse */
+        w->sized &= ~RMAX;
     ws_cmd = was ? (BYTE)cmd : 0;               /* Folge wie Windows    */
     if (cmd == 2 || cmd == 6 || cmd == 7)       /* SW_*MINIMIZE*        */
         wnd_state(w, 1);
@@ -5362,7 +5359,7 @@ HWND API SetFocus(HWND h)
         return o;
     if (hook_cbt(9, h, o))                      /* HCBT_SETFOCUS         */
         return 0;
-    if (h && (w = wptr(h)) == 0)
+    if (h && ((w = wptr(h)) == 0 || foc_off(w)))
         return 0;
     if (w && (t = top_of(w)) != 0 && HW(t - ww) != active && !no_act(t) &&
         !(t->style & WS_CHILD)) {
@@ -5396,9 +5393,17 @@ HWND API SetFocus(HWND h)
 }
 HWND API GetFocus(void) { return focus; }
 HWND API GetActiveWindow(void) { return active; }
+/* ruft die GUI oder ein eigenes Programm fuer das Fenster eines anderen? */
+static int ff_call(struct wnd FAR *w)
+{
+    return w->task != cur_task && (cur_task < 0 || px_is(cur_task));
+}
 HWND API SetActiveWindow(HWND h)
 {
     HWND o = active;
+    struct wnd FAR *w = wptr(h);
+    if (w && ff_call(w))                        /* PROGMAN, TASKMGR holen */
+        h = pop_up(h);                          /* ein anderes Programm   */
     if (h != o)                                 /* sonst nichts (R_MSG   */
         activate(h);                            /* "Oben.SetActiveWindow") */
     return o;
@@ -5497,7 +5502,7 @@ BOOL API BringWindowToTop(HWND h)
         }
         return 1;
     }
-    activate(h);
+    activate(w && ff_call(w) ? pop_up(h) : h);
     return 1;
 }
 BOOL API IsIconic(HWND h) { struct wnd FAR *w = wptr(h); return w && (w->style & WS_MINIMIZE) != 0; }
@@ -5909,11 +5914,11 @@ short API GetClassName(HWND h, LPSTR s, short n)
 }
 
 /* Rechtecke */
-void API SetRect(LPRECT r, short l, short t, short rr, short b) { r->left = l; r->top = t; r->right = rr; r->bottom = b; }
-void API SetRectEmpty(LPRECT r) { r->left = r->top = r->right = r->bottom = 0; }
-void API CopyRect(LPRECT d, const RECT FAR *s) { *d = *s; }
-BOOL API IsRectEmpty(const RECT FAR *r) { return r->left >= r->right || r->top >= r->bottom; }
-BOOL API PtInRect(const RECT FAR *r, POINT p) { return p.x >= r->left && p.x < r->right && p.y >= r->top && p.y < r->bottom; }
+void API SetRect(LPRECT r, short l, short t, short rr, short b);
+void API SetRectEmpty(LPRECT r);
+void API CopyRect(LPRECT d, const RECT FAR *s);
+BOOL API IsRectEmpty(const RECT FAR *r);
+BOOL API PtInRect(const RECT FAR *r, POINT p);
 void API OffsetRect(LPRECT r, short x, short y) { r->left += x; r->right += x; r->top += y; r->bottom += y; }
 void API InflateRect(LPRECT r, short x, short y) { r->left -= x; r->right += x; r->top -= y; r->bottom += y; }
 BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
@@ -6103,6 +6108,10 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
         EnableWindow(owner, 0);
     ShowWindow(h, 1);
     focus = h;
+    if (cur_task < 0)                           /* Meldung der GUI selbst: */
+        fapi_call(NKD_VIOWIN, VW_FOCUS, 0x7FFF, 0); /* CONHOST laeuft solange
+                                                   nicht und gaebe die Tasten
+                                                   seines Fensters nicht ab */
     mm_beep(type & 0x70);                       /* wie Windows: Klang zum */
     mb_result = 0;                              /* Symbol (WIN.INI [sounds]) */
     while (!mb_result && wptr(h)) {
@@ -6257,21 +6266,12 @@ void user_init(void)
 
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */
 
-HWND API GetLastActivePopup(HWND h)
-{
-    short i;
-    for (i = 0; i < ww_top; i++)                  /* sichtbares Popup des Besitzers */
-        if (ww[i].used && ww[i].visible && ww[i].owner == h &&
-            (ww[i].style & WS_POPUP) && HW(i) == active)
-            return HW(i);
-    return h;
-}
 void API SwitchToThisWindow(HWND h, BOOL restore)
 {
     (void)restore;
     if (wptr(h)) {
         ShowWindow(h, 5);                       /* SW_SHOW */
-        activate(h);
+        activate(pop_up(h));
     }
 }
 /* Symbolgroesse gibt es noch nicht: Schliessen = Verkleinern bleibt aus */
