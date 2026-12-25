@@ -1493,9 +1493,10 @@ Bytes in `bits_draw`; 286-Weg steht im `#else`, mit `-2` ohne `CPU386`
 (225) offen – Programm-Manager ohne sichtbaren Aufbau (main d74e1ee8, dort
 `docs/GUI-NATIV.md` „Symbole direkt auf die Karte“): Breitentabelle und
 gebündeltes Zeichnen in `apps/task_progman.c` passen unverändert;
-`icon_card` in gui/gdi.c braucht `DDI_LIST` und bleibt auf main. Dazu
-main 6b54dca5 (`mdi_arrange` lässt verkleinerte Fenster als Symbole
-stehen). Nur für 5.8, nicht 5.7, auf dem 286 nicht gemessen.
+`icon_card` in gui/gdi.c braucht `DDI_LIST` und bleibt auf main. Nur
+für 5.8, nicht 5.7, auf dem 286 nicht gemessen. `mdi_arrange`
+(verkleinerte Fenster bleiben Symbole, main 6b54dca5 und Folgecommit)
+ist hier und auf 5.7 erledigt.
 (226) erledigt 25.12.2026 (main zugleich, auch 5.7) – Löschen in einer
 Suchschleife (INT 21h 41h oder `OpenFile` mit OF_DELETE nach 4Eh/4Fh) ließ
 jede zweite Datei liegen: `del_gen` in gui/krnl.c. 5.6 und 6.6 haben den
