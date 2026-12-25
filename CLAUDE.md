@@ -1496,6 +1496,10 @@ gebündeltes Zeichnen in `apps/task_progman.c` passen unverändert;
 `icon_card` in gui/gdi.c braucht `DDI_LIST` und bleibt auf main. Dazu
 main 6b54dca5 (`mdi_arrange` lässt verkleinerte Fenster als Symbole
 stehen). Nur für 5.8, nicht 5.7, auf dem 286 nicht gemessen.
+(226) erledigt 25.12.2026 (main zugleich, auch 5.7) – Löschen in einer
+Suchschleife (INT 21h 41h oder `OpenFile` mit OF_DELETE nach 4Eh/4Fh) ließ
+jede zweite Datei liegen: `del_gen` in gui/krnl.c. 5.6 und 6.6 haben den
+Fehler auch (nur am Quelltext geprüft), dort Kandidat für 5.6.3/6.6.3.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
