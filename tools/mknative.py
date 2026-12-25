@@ -59,7 +59,8 @@ def main():
             names.append(l)
     text = load_protos(sys.argv[2])
     out = sys.argv[3]
-    hdr = ['/* erzeugt von tools/mknative.py aus gui/native.txt - nicht aendern */',
+    hdr = ['/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */',
+           '/* erzeugt von tools/mknative.py aus gui/native.txt - nicht aendern */',
            '#ifndef GUINAT_H', '#define GUINAT_H']
     tab = ['/* erzeugt von tools/mknative.py aus gui/native.txt - nicht aendern */',
            '/* SPDX-License-Identifier: GPL-2.0-or-later */', '']

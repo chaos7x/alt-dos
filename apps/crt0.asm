@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-or-later
+; SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
 ; Startcode fuer FAPI-Anwendungen (Ring 3)
 ; CS, DS, ES, SS und SP sind bereits vom Kernel ueber das TSS gesetzt.
 ;

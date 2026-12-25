@@ -16,6 +16,8 @@
 #ifndef DRV_H
 #define DRV_H
 
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
+
 #define DRV_SIG         "DRV1"
 
 struct drv_header {
@@ -292,6 +294,20 @@ struct emu_regs {                   /* start.asm exc7, unten zuerst (286) */
                                        DRV_GFX bei jedem Wechsel des 256-
                                        Farben-Bildes (einer je System),
                                        0: abmelden -> AX = 0 */
+#define DH_VERSION      48          /* 6.7/5.7: BX = DHV_KERNEL -> AX = Version
+                                       des Kernels wie DosGetVersion (Haupt
+                                       << 8 | Neben * 10), DHV_DDI -> AX =
+                                       DRV_VERSION des Kernels. Kernel vor
+                                       6.7/5.7 kennen den Aufruf nicht und
+                                       antworten wie auf jede unbekannte
+                                       Nummer FFFFh. Geht schon in INIT und
+                                       aus der Interruptroutine           */
+#define DHV_KERNEL      0
+#define DHV_DDI         1
+#define DRV_VERSION     0x0100      /* dieser Kopfdatei: Haupt << 8 | Neben.
+                                       Neben steigt mit jedem neuen DRV_*,
+                                       DH_* oder Feld, Haupt nur bei einem
+                                       Bruch (docs/DDI.md)                */
 #define DH_KLOG         31          /* BX = Text (DS des Treibers), CX = Laenge:
                                        nur ins Protokoll (DMESG), nicht auf
                                        den Bildschirm - auch aus dem IRQ */
@@ -332,5 +348,7 @@ struct aud_req {
 #define AR_RECSTOP      15          /* -> result = verlorene Abschnitte  */
 #define AR_BLASTER      16          /* sel:off <- BLASTER-Text (64 Byte); nur 5.x,
                                        bis 17.12.2026 13 (jetzt Aufnahme)  */
+
+#pragma pack(pop)
 
 #endif

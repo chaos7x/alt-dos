@@ -63,6 +63,14 @@ cat > $B/atver.inc <<VEREOF
 VEREOF
 export NASMENV="-I$B/"          # %include "atver.inc" in allen .asm
 
+# SDK/DDK: Strukturen der gemeinsamen Header gleich gross bei jeder Packung
+# (aus 6.7; FAPI.LIB, mkfx.c und das Archiv kommen fuer beide Linien von main)
+for z in 1 2 4 8; do
+    wcc -q -ms -2 -zl -zls -zp$z -d0 -wx -we -i=$B -fo=$B/groessen.o tests/sdk/groessen.c ||
+        { echo "FEHLER: Struktur mit -zp$z anders gross (tests/sdk/groessen.c)"; exit 1; }
+done
+rm -f $B/groessen.o
+
 cat > $B/version.h <<VEREOF
 /* erzeugt von build.sh */
 #include "atver.h"

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * atgui.h - Programme der Oberflaeche (FX-Prozesse, docs/GUI-NATIV.md)
  *

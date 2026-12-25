@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * Protokoll zwischen GUI.EXE (Server) und FX-Programmen der Oberflaeche
  * (Kundenbibliothek apps/atgui.c) - docs/GUI-NATIV.md.
@@ -9,6 +9,8 @@
  */
 #ifndef GUIPROTO_H
 #define GUIPROTO_H
+
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 #define GN_QUEUE    "\\QUEUES\\ATGUI"
 #define GN_MAGIC    0x4E47          /* "GN"                              */
@@ -84,5 +86,7 @@ struct gtask {
 #define EW_REBOOTSYSTEM     0x43
 #define EW_ATDOS_POWEROFF   0x44
 #define EW_ATDOS_FORCE      0x45
+
+#pragma pack(pop)
 
 #endif

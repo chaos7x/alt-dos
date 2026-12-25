@@ -7,6 +7,8 @@
  */
 #ifndef GFXDDI_H
 #define GFXDDI_H
+#include "drvlib.h"
+#include "../include/fapi_abi.h"        /* DDI_*, struct ddi_info */
 
 static struct ddi_info ddi_inf;         /* DS, nicht Stapel (SS != DS)    */
 

@@ -52,7 +52,7 @@
 #define NF_CSUM4        0x0040      /* spaeter: Pruefsummen IPv4           */
 #define NF_CSUM6        0x0080      /* spaeter: Pruefsummen IPv6           */
 
-#pragma pack(1)
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 struct net_reg {                    /* Karte -> DH_NETREG                 */
     unsigned short version;         /* 1                                   */
     unsigned short size;            /* sizeof(struct net_reg)              */
@@ -126,6 +126,6 @@ struct net_call {                   /* FAPI_NET eines Programms            */
     char           prog[14];        /* Programm des Tasks (z. B. "NC.EXE"),
                                        "" fuer den Kernel - Firewall-Regeln */
 };
-#pragma pack()
+#pragma pack(pop)
 
 #endif

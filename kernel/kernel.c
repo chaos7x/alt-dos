@@ -6045,6 +6045,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return blk_read_n((int)(bx & 0xFF), ((unsigned long)devhlp_dx << 16) | cx, (bx >> 8) + 1) ? 1 : 0;
     case DH_BLKWRITE:                   /* IFS-Module schreiben (HPFS)   */
         return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
+    case DH_VERSION:                    /* 6.7: DHV_*                    */
+        return bx == DHV_KERNEL ? FAPI_VERSION : bx == DHV_DDI ? DRV_VERSION : 0xFFFF;
     case DH_PUTS:
         p = MK_FP(dsel, bx);
         for (n = 0; n < 200 && p[n]; n++)

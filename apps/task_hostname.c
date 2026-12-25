@@ -24,7 +24,6 @@
    die Datei mit, /LOAD liest beim Start nur die Datei */
 #define CN_KEY "HKLM\\SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName"
 
-#define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 
 static char args[FAPI_ARGLEN], w[64], path[FAPI_PATHLEN], ev[48];
 static struct fapi_hostname hn;

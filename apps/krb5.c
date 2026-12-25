@@ -12,7 +12,6 @@
 /* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
 #define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
 
-#define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 
 unsigned long au_mul16k(unsigned a, unsigned b);
 #pragma aux au_mul16k = "mul bx" __parm [__ax] [__bx] __value [__dx __ax] __modify [__dx];

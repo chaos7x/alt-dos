@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * FX - Programmformat fuer FAPI-Anwendungen (AT-DOS 5.0)
  *
@@ -24,6 +24,8 @@
  */
 #ifndef FX_H
 #define FX_H
+
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 #define FX_SIG0     'C'
 #define FX_SIG1     'H'
@@ -84,5 +86,7 @@ struct fx_res_ent {
     unsigned long  off;             /* ab Anfang des Ressourcenteils    */
     unsigned long  len;             /* Bytes                            */
 };
+
+#pragma pack(pop)
 
 #endif

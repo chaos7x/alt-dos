@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * atgui.c - Kundenbibliothek der Oberflaeche (docs/GUI-NATIV.md)
  *

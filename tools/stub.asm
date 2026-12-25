@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-or-later
+; SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
 ; DOS-Stub fuer FAPI-Anwendungen
 ; Laeuft nur, wenn jemand das Programm unter Real-Mode-DOS startet.
 

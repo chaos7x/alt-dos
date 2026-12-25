@@ -8,7 +8,6 @@
 #define APPS_NET_H
 #include "fapi.h"
 
-#define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 #define htons(v)            ((unsigned short)((v) << 8 | (unsigned short)(v) >> 8))
 #define ntohs(v)            htons(v)
 

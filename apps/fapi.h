@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * FAPI fuer Anwendungen - der einzige Weg aus Ring 3 nach unten.
  * Aufruf ueber den Gate-Zeiger bei DS:0002 (siehe apps/crt0.asm): unter
@@ -6,6 +6,11 @@
  */
 #ifndef FAPI_H
 #define FAPI_H
+
+/* Ein Name je Aufruf, der von OS/2 1.x, wo es ihn gibt; tools/sdkcheck.py
+   haelt Makros, Nummern und die Tabelle in docs/FUNKTIONEN.md zusammen.
+   Interne Aufrufe (@INTERN in fapi_abi.h) haben hier kein Makro oder nur
+   eines fuer die mitgelieferten Werkzeuge. */
 
 #include "../include/fapi_abi.h"
 
@@ -155,6 +160,23 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosSetPrty(p)        fapi_call(FAPI_PRTY, PRTY_SET, (unsigned short)(p), 0)
 #define DosGetPrty(p)        fapi_call(FAPI_PRTY, PRTY_GET, (unsigned short)(p), 0)
 #define DosTimer(op, p)      fapi_call(FAPI_TIMER, (op), (unsigned short)(p), 0)
+/* dieselben Aufrufe unter ihren OS/2-Namen (q, p = Struktur wie oben) */
+#define DosCreateQueue(q, nm) DosQueue(QUEUE_CREATE, (q), (nm))
+#define DosOpenQueue(q, nm)  DosQueue(QUEUE_OPEN, (q), (nm))
+#define DosWriteQueue(q)     DosQueue(QUEUE_WRITE, (q), 0)
+#define DosReadQueue(q)      DosQueue(QUEUE_READ, (q), 0)
+#define DosPeekQueue(q)      DosQueue(QUEUE_PEEK, (q), 0)
+#define DosPurgeQueue(q)     DosQueue(QUEUE_PURGE, (q), 0)
+#define DosCloseQueue(q)     DosQueue(QUEUE_CLOSE, (q), 0)
+#define DosQueryQueue(q)     DosQueue(QUEUE_QUERY, (q), 0)
+#define DosTimerAsync(p)     DosTimer(TIMER_ASYNC, (p))
+#define DosTimerStart(p)     DosTimer(TIMER_START, (p))
+#define DosTimerStop(p)      DosTimer(TIMER_STOP, (p))
+/* Netz (NET_*, Parameterblock, dessen Groesse), Entropie, CD-Audio (CDA_*,
+   struct fapi_cdaudio) */
+#define DosNet(fn, p, n)     fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
+#define DosRandom(buf, n)    fapi_call(FAPI_RANDOM, (unsigned short)(buf), (n), 0)
+#define DosCdAudio(d, fn, p) fapi_call(FAPI_CDAUDIO, (d), (fn), (unsigned short)(p))
 /* gemeinsame Segmente (6.5) -> Selektor */
 #define DosAllocShrSeg(n, nm) fapi_call(FAPI_SHRSEG, SHRSEG_ALLOC, (n), (unsigned short)(nm))
 #define DosGetShrSeg(nm)     fapi_call(FAPI_SHRSEG, SHRSEG_GET, 0, (unsigned short)(nm))

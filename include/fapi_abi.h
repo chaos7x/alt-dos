@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * FAPI - Family API, Aufrufschnittstelle (AT-DOS 5.0, alternative Zeitlinie)
  *
@@ -10,9 +10,22 @@
  *
  *     AX = Funktionsnummer, BX/CX/DX = Argumente, Rueckgabe in AX
  *     Zeiger-Argumente sind near und beziehen sich auf das DS des Aufrufers.
+ *
+ * Oeffentlich ist jeder Aufruf, der nicht hier als intern steht: er
+ * behaelt Nummer, Bedeutung und Strukturen (main: docs/SDK-DDK.md). Interne
+ * Aufrufe gehoeren den mitgelieferten Werkzeugen und Diensten; ihre
+ * Nummer bleibt belegt, ihre Form darf sich aendern. Auf main liest
+ * tools/sdkcheck.py die Zeilen "@INTERN" - Format beibehalten.
+ *
+ * @INTERN FAPI_SIGRETURN FAPI_DISKINFO FAPI_OPENDISK FAPI_FMTTRACK
+ * @INTERN FAPI_SUBST FAPI_QSUBST FAPI_JOIN FAPI_QJOIN FAPI_CACHEINFO
+ * @INTERN FAPI_BUSINFO FAPI_DRIVER FAPI_LOOP FAPI_KLOG FAPI_UFS
+ * @INTERN FAPI_UNINAME FAPI_SEGCTL FAPI_VIOWIN
  */
 #ifndef FAPI_ABI_H
 #define FAPI_ABI_H
+
+#pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
 
 #define FAPI_GATE           0x23    /* GDT-Eintrag 4, RPL 3            */
 
@@ -1353,8 +1366,7 @@ struct fapi_fsinfo2 {
 #define FAPI_ERR_INTR       0xFFF1  /* Warten abgebrochen: Signal steht an (5.6) */
 #define FAPI_ERR_FIRST      0xFFF0
 
-#include "../build/atver.h"        /* aus VERSION, erzeugt von build.sh */
-#define FAPI_VERSION        ATDOS_FAPI  /* 5.6 -> 053Ch (Nebenversion dezimal) */
+#include "fapiver.h"                /* FAPI_VERSION: 5.7 -> 0546h        */
 #define FAPI_ARGLEN         128     /* Argumente bis 127 Zeichen (wie MS-DOS) */
 #define FAPI_PATHLEN        261     /* Pfade bis 260 Zeichen + Nullbyte */
 #define FAPI_CURDIRLEN      263     /* DosQCurDir-Puffer (FAPI_PATHLEN + 2) */
@@ -1802,6 +1814,8 @@ struct fapi_cwait {
     unsigned short rcab;            /* aus: Rueckgabewert, Bit 8 = vom
                                        System abgebrochen (wie QCHILDRC 1) */
 };
+
+#pragma pack(pop)
 
 /* FAPI-Fehler -> OS/2-Fehlernummer fuer die OS/2-1.x-Schicht und
    apps/fapios2.h; allg fuer FAPI_ERROR. Die Tabelle selbst steht in

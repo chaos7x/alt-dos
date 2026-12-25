@@ -11,7 +11,6 @@
 #include "krb5.h"
 #include "ldapc.h"
 
-#define DosNet(fn, p, n)    fapi_call(FAPI_NET, (fn), (unsigned short)(p), (n))
 
 char base[160], dchost[96], diag[160];
 struct kcred tgt, svc;

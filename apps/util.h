@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * Gemeinsame Hilfen fuer die Werkzeuge (util.c wird zu jedem Programm
  * gelinkt). Kein C-Laufzeitsystem - nur das, was die Werkzeuge brauchen.
