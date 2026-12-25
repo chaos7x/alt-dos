@@ -1874,3 +1874,12 @@ Neu in 5.7:
   verlangt ihn). 86Box `mr286` (286/25, 16 MB, 287, 256 Farben): MSINFO zeigt
   „Standardmodus“; Word, Excel, PowerPoint und eine Excel-Tabelle in Word
   laufen. QEMU als 486: weiter „Erweiterter Modus“.
+- **Setup von Access 2.0 stürzte ab** (25.12.2026, hier gefunden, ebenso
+  auf `main`): (1) Die Frage nach den CD-Laufwerken (INT 2Fh 1500h/150Bh)
+  gab `DosQFSInfo` einen fernen Puffer, die FAPI schreibt aber nur ins
+  eigene DS – 24 Byte landeten in fremden Daten der GUI, und welche
+  Laufwerke als CD galten, war Zufall (seit 24.12.2026, nicht in 5.6/6.6).
+  (2) Das Setup sucht auf CD-Laufwerken mit der DTA 0:0; das Schreiben
+  dorthin gab Ausnahme 13. `dta_ptr` nimmt dann einen eigenen Puffer. QEMU
+  zeigt (2) nicht. 86Box `mr286`: Setup von CD und von der Platte läuft
+  weiter; Testreihe Win16 vorher und nachher gleich.
