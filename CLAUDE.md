@@ -1524,6 +1524,11 @@ Access-Setup nahm nach „Setup fortsetzen“ keine Tasten an), dazu der
 Rückgabewert von Hooks der Standarddialoge (Pinsel bei WM_CTLCOLOR).
 (232) erledigt 25.12.2026 (nur 5.x, auch 5.7) – `ExitWindowsExec` mit einem
 DOS-Programm über `RBOX /C Befehl` (INT E0h 1Ch, `docs/KOMPATBOX.md`).
+(233) offen – Win16: `_lread`/`_lwrite` lassen den Offset des Puffers in DX
+stehen (Linker in Borland C++ 3.1), `CS_CLASSDC` ist ein DC je Klasse
+(`dc_own`, `cc_of`, `dc_cls_drop`); main b2541355, reiner GUI-Code, passt
+unverändert für den 286. Nicht übernehmen: INT 21h aus dem Protected Mode
+(main e46f69cd, kernel/dosx.c) – 5.x hat keine DPMI-Box.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
