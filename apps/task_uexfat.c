@@ -983,6 +983,15 @@ static void summary(void)
 }
 
 /* ---- Pruefen ------------------------------------------------------------ */
+/* Beim Einhaengen nicht sauber? Die Kennung auf der Platte sagt das im
+   Betrieb nicht: solange das Laufwerk eingehaengt ist, steht sie auf
+   "benutzt" */
+static int was_dirty(void)
+{
+    static struct fapi_fsinfo di;
+    return DosQFSInfo(drive, &di) || (di.flags & FSI_DIRTY);
+}
+
 static int open_vol(unsigned mode)
 {
     static struct fapi_fsinfo fi;
@@ -1048,7 +1057,7 @@ static int do_check(void)
         DosClose(hd);
         return 3;
     }
-    if ((vflags & 2) && !autom)
+    if ((vflags & 2) && !autom && was_dirty())
         puts("Der Datentr\x84ger wurde nicht sauber abgemeldet.\n");
     if (vflags & 4)
         puts("Der Datentr\x84ger meldet fehlerhafte Sektoren (MediaFailure).\n");

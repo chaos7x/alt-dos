@@ -39,8 +39,13 @@ gibt er selbst):
   Plattenprüfung beim Start scheiterte an `RUN=`-Diensten, englisches
   Setup mit deutscher Tastatur, Start von CD fragte auf dem P3B-F nicht
   nach der Platte (Setup lief im Kreis), FDISK /STATUS bei GPT und ext.
-- Offen, klein: Start von Diskette 1/CD meldet „RUN=NETBIOS.EXE – nicht
-  gefunden“ (liegt auf einer späteren Diskette).
+- Danach behoben (25.12.2026): beim Start von Diskette 1/CD keine Zeile
+  mehr für `RUN=`-Programme, die auf einer späteren Diskette liegen
+  (`run_boot`; QEMU, 86Box P3B-F von CD); CHKDSK ohne /F auf HPFS, ext und
+  exFAT meldete im Betrieb immer „nicht sauber abgemeldet“, weil die
+  Kennung auf der Platte gesetzt ist, solange das Laufwerk eingehängt ist –
+  jetzt zählt der Stand beim Einhängen (`FSI_DIRTY`; QEMU mit HPFS und
+  ext3, exFAT nur gebaut; Prüfung nach hartem Ausschalten unverändert).
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

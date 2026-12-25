@@ -8015,8 +8015,6 @@ static void run_boot(int s0)
         if ((i = env_find(-1, nm, 4)) < 0)
             continue;
         fscopy((char __far *)c, (ENVP(-1) + i + 5), FAPI_ARGLEN);
-        ks_i(s0, ks_4);
-        vio_kputs(s0, c);
         for (j = 0; c[j] && c[j] != ' ' && c[j] != '\\' && c[j] != ':'; j++)
             ;
         t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS, ...   */
@@ -8028,6 +8026,10 @@ static void run_boot(int s0)
             fscopy((char __far *)c, (ENVP(-1) + i + 5), FAPI_ARGLEN);
         }
         exec_nocon = 0;
+        if (t == -EXEC_ERR_NOTFOUND && (sys_drive < 2 || boot_mufs == 4))
+            continue;                   /* Setup-Medium: liegt auf einer  */
+        ks_i(s0, ks_4);                 /* spaeteren Diskette             */
+        vio_kputs(s0, c);
         if (t < 0) {
             ks_i(s0, ks_5);
             ks_i(s0, exec_err(-t));
