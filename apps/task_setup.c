@@ -58,11 +58,15 @@ static unsigned rows = 25, src = 0xFFFF, dst, update, start_mode;
 static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 /* Auslagerungsdatei gleich einschalten: bis 4 MB RAM und genug Platz
    (Entscheidung des Nutzers, 22.12.2026 - auf dem 286 mit 4 MB und
-   PROTECTONLY=NO fehlte der GUI sonst der Speicher) */
+   PROTECTONLY=NO fehlte der GUI sonst der Speicher). Bis 8 MB RAM
+   doppelt so gross (Entscheidung des Nutzers, 25.12.2026): Word 6 und
+   Excel 5 zusammen brauchen dort 4 MB */
 #define SWAP_RAM_KB  4096
-#define SWAP_KB      2048
+#define SWAP_RAM2_KB 8192
+static unsigned swap_kb = 2048;
 static unsigned char swap_on;
-static const char swap_line[] = "SWAPPATH=C:\\SWAP 2048\r\n";
+static char swap_line[] = "SWAPPATH=C:\\SWAP 2048\r\n";
+#define SWAP_DIG     17                 /* Stelle der Zahl in swap_line   */
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static int quit_rc = 3;
 static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
@@ -1759,9 +1763,14 @@ void main(void)
     }
     {
         static struct fapi_meminfo mi;
-        if (!FAPI_FAILED(DosMemInfo(&mi)) && mi.total_kb <= SWAP_RAM_KB &&
-            fr >= (update ? 0 : kb_all) + 64 + SWAP_KB + 512)
-            swap_on = 1;
+        if (!FAPI_FAILED(DosMemInfo(&mi)) && mi.total_kb <= SWAP_RAM2_KB) {
+            if (mi.total_kb > SWAP_RAM_KB) {
+                swap_kb = 4096;
+                scopy(swap_line + SWAP_DIG, "4096\r\n", 7);
+            }
+            if (fr >= (update ? 0 : kb_all) + 64 + swap_kb + 512)
+                swap_on = 1;
+        }
     }
     k = same(fi.fsname, "FAT");         /* HPFS waehlbar                */
     screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"

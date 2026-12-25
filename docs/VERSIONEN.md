@@ -2005,7 +2005,8 @@ Neu in 5.7:
   Word, 2048 KB nicht. Graph 5
   aus Word (QEMU): 12 und 16 MB ohne, 8 MB mit 2048 KB; ohne Datei meldet
   Word „Server-Anwendungsprogramm nicht gefunden“. SETUP schaltet die Datei
-  nur bis 4 MB RAM ein.
+  seitdem bis 8 MB RAM ein: bis 4 MB wie bisher 2048 KB, darüber 4096 KB
+  (Entscheidung des Nutzers, 25.12.2026; QEMU, Setup-CD mit 8 und 12 MB).
 - **Setup-CD auf HPFS** (25.12.2026): QEMU mit 8 MB, Einrichten von der CD
   auf eine HPFS-Partition, Start davon, `hpfsck.py` 0 Fehler.
 - **DOS-Programm beim Neustart der Oberfläche** (25.12.2026): Setups von
