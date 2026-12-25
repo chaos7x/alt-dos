@@ -458,6 +458,51 @@ Geprüft: RUNALL in 4, 8, 16 und 32 Bit wie vorher; `EnumFontFamilies` und
 `GetCharWidth` aller Schriften für Schirm und Drucker samt einem Bild
 danach Byte für Byte gleich.
 
+## DIR von CD in der DOS-Box (25.12.2026)
+
+Vom Nutzer angeregt. `FINDENTRY` fragt nach Eintrag 0, 1, 2 …, und
+`ISO9660.IFS` fing jede Frage vorn im Verzeichnis an, zählte für den
+8.3-Ersatznamen noch einmal von vorn und lief den Pfad neu ab. Das DEM
+fragte bei `DIR` (lange Namen, 714Eh) fünfmal je Datei. Ab neun Blöcken
+Verzeichnis passte es außerdem nicht mehr in die acht gemerkten Blöcke von
+`cd_ra`, dann las jede Datei das Verzeichnis neu von der CD.
+
+- **Lesemarken** (`struct cur`, `ifs/iso9660.c`): Block, Stelle und Nummer
+  des letzten Eintrags, zwei Stück (zwei Boxen gleichzeitig). Die
+  Ersatznamen zählen die letzten acht Grundformen mit; ein Bloom-Filter
+  (1 KB) sagt, ob eine Grundform sicher neu ist, sonst wird wie früher von
+  vorn gezählt. Das letzte Verzeichnis bleibt samt Pfad gemerkt (`wp`), das
+  hilft auch beim Öffnen. Gültig, solange die Prüfsumme des Primary Volume
+  Descriptor (mit Erstellungsdatum) und der Stamm gleich bleiben.
+- **DEM**: `both` holt langen und kurzen Namen in einem Aufruf
+  (`FIND_SNAME`), `d_lfind` fragt je Datei zweimal statt fünfmal.
+- **Rollen** (`vscroll`, `kernel/v86.c`): zeilenweise `rep movsd` statt je
+  Zelle zwei Zugriffe mit neuem Deskriptor. Gilt für jede Ausgabe in der
+  Box über das BIOS.
+- **Fehler dabei gefunden**: `DIR /S` in der Box brach nach zwei
+  Unterverzeichnissen mit je einem weiteren ohne Meldung ab. Das DEM hatte
+  vier Plätze für Suchverzeichnisse und vergab sie reihum, der des Stamms
+  ging verloren. Jetzt acht (`NSD`), fertige Suchen zuerst, dann die
+  älteste. Tiefer als acht Ebenen gilt die alte Grenze.
+
+86Box 386DX/40, 4 MB, AHA-154xC, CD 8x (Joliet), FreeCOM, Sekunden:
+
+| | vorher | jetzt |
+|---|---|---|
+| `DIR`, 100 Dateien 8.3 | 5,5 | 2,1 |
+| `DIR`, 100 Dateien mit langen Namen | 13,7 | 2,3 |
+| `DIR`, 600 Dateien 8.3 | 107,6 | 11,7 |
+| dasselbe `> NUL` | 84,8 | 5,2 |
+| nur 4Eh/4Fh, 600 Dateien | 54,1 | 1,6 |
+
+Geprüft: Listen alter und neuer Stand gleich (QEMU; Joliet, nur ISO,
+Rock Ridge, ISO 9660:1999; 700 Zufallsnamen mit vielen gleichen
+Grundformen; Box und CMD, zwei Sitzungen zugleich), CD-Wechsel zwischen
+zwei `DIR`, `DIR /S` über 57 Verzeichnisse vollständig, Rollen
+in Teilfenstern hoch und runter Byte für Byte gleich.
+Offen: `COPY` mit langen Namen sucht je Datei weiter von vorn
+(`d_lpath`, `stat_path`).
+
 ## Reihenfolge (Vorschlag)
 
 1. Messplatz: PowerPoint „neue Folie“ in QEMU 4 MB mit Zählern

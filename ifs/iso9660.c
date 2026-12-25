@@ -55,6 +55,7 @@ static unsigned      dmasel;            /* DMA-Puffer des Kernels (2048 Byte) */
    Lesezugriff lebt, steht deshalb hier; S zeigt auf den Zustand des
    laufenden Auftrags und wird nach jedem Lesen (rd) neu gesetzt. */
 #define NSLOT 4                         /* gleichzeitig benutzte Geraete  */
+struct cur;
 struct st {
     unsigned      dev;                  /* Blockgeraet, FFFFh = frei      */
     unsigned char busy;                 /* Auftrag laeuft (evtl. schlafend) */
@@ -86,9 +87,45 @@ struct st {
     char          fa_sv[IFS_NAMELEN], fa_b[13];         /* fill_alias      */
     unsigned char cdda;                 /* Audio-CD: Spuren in trk[]       */
     char          np_out[IFS_PATHLEN], np_comp[IFS_PATHLEN];  /* namepath  */
+    unsigned      sig;                  /* Pruefsumme des PVD: dieselbe CD? */
+    unsigned long o_ext, o_len;         /* ... und derselbe Stamm          */
+    char          wp[IFS_PATHLEN];      /* zuletzt gefundenes Verzeichnis  */
+    unsigned      wp_n;                 /* ... Laenge, 0 = keins gemerkt   */
+    struct cur   *c;                    /* Lesemarke dieses READDIR        */
+    unsigned long wp_ext, wp_len;
 };
 static struct st st_tab[NSLOT];
 static struct st *S;
+
+/* Lesemarken fuer READDIR (6.8): der Kernel fragt nach Eintrag 0, 1, 2 ...,
+   ohne Marke fing jede Frage vorn im Verzeichnis an (bei 600 Dateien 600mal,
+   das 8.3-Ersatznamen-Zaehlen noch einmal so oft). Die Marke steht auf dem
+   zuletzt gelieferten Eintrag n; Eintraege davor sind gezaehlt:
+   grund[] sind die letzten Grundformen (basis) mit ihrer Haeufigkeit,
+   sieb[] ein Bloom-Filter ueber alle - sagt es "nie gesehen", ist der
+   Eintrag sicher der erste mit dieser Grundform. Im Zweifel zaehlt
+   fill_alias wie frueher von vorn. Zwei Marken, damit sich zwei Boxen
+   (oder DIR und XCOPY) nicht gegenseitig verdraengen. */
+#define NCUR    2
+#define NGRUND  8
+#define SIEB    1024                    /* Byte, Zweierpotenz             */
+struct cur {
+    unsigned      dev;                  /* FFFFh = frei                   */
+    unsigned char busy;                 /* Auftrag benutzt sie (schlaeft)  */
+    unsigned      age;
+    unsigned long ext, len;             /* Verzeichnis                    */
+    unsigned long blk;                  /* Block und Stelle darin         */
+    unsigned      off;
+    unsigned      n;                    /* Nummer des Eintrags dort       */
+    unsigned      noted;                /* so viele Eintraege sind gezaehlt */
+    unsigned      hand;                 /* naechster Platz in grund[]     */
+    struct {
+        char      b[13];
+        unsigned  cnt;                  /* 0 = Platz frei                 */
+    } grund[NGRUND];
+    unsigned char sieb[SIEB];
+};
+static struct cur cur_tab[NCUR];
 /* Audio-CD: Anfang je Spur (Rahmen) in den ersten 404 Byte von uname, das
    dann niemand braucht; T_DATA = Datenspur, dahinter der Auslauf */
 #define trk       ((unsigned long *)uname)
@@ -421,7 +458,7 @@ static void cdda_read(struct ifs_req __far *r, unsigned len)
 }
 
 /* Primary Volume Descriptor suchen, sonst Audio-CD; 0 = ok */
-static int mount(unsigned dev)
+static int mount_vd(unsigned dev)
 {
     unsigned long lba;
     unsigned char __far *b;
@@ -450,6 +487,9 @@ static int mount(unsigned dev)
             while (k > 0 && volid[k - 1] == ' ')
                 k--;
             volid[k] = 0;
+            for (k = 0, o = 1; k < 896; k += 2)     /* samt Datum der CD */
+                o = ((o << 1) | (o >> 15)) + *(unsigned __far *)(b + k);
+            S->sig = o ? o : 1;
             found = 1;
         } else if (b[0] == 2 && b[88] == '%' && b[89] == '/' &&
                    (b[90] == '@' || b[90] == 'C' || b[90] == 'E')) {
@@ -485,6 +525,26 @@ static int mount(unsigned dev)
         rr = lng = bytes = 1;
     }
     return 0;
+}
+
+/* Einhaengen: der Kernel ruft es vor jedem Oeffnen und jeder Liste. Ist es
+   noch dieselbe CD, gelten Lesemarken und gemerktes Verzeichnis weiter */
+static int mount(unsigned dev)
+{
+    unsigned alt = S->sig, k;
+    int r;
+
+    S->sig = 0;                         /* Audio-CD, Fehler: keine        */
+    r = mount_vd(dev);
+    if (!alt || alt != S->sig || r || S->o_ext != root_ext || S->o_len != root_len) {
+        S->wp_n = 0;
+        for (k = 0; k < NCUR; k++)
+            if (cur_tab[k].dev == dev)
+                cur_tab[k].dev = 0xFFFF;
+        S->o_ext = root_ext;
+        S->o_len = root_len;
+    }
+    return r;
 }
 
 /* Name aus Bytes (ISO 9660:1999, Rock Ridge): gueltiges UTF-8 als UTF-8,
@@ -647,9 +707,116 @@ static void uni_tell(void)
     devhlp(DH_UNINOTE, n, (unsigned)ent.name, (unsigned)uname);
 }
 
+/* ---- Lesemarken --------------------------------------------------------- */
+
+/* Marke fuer das Verzeichnis holen, sonst eine freie bzw. die aelteste
+   neu ansetzen; 0 = alle in Arbeit (dann geht es ohne) */
+static struct cur *cur_get(unsigned dev, unsigned long ext, unsigned long len)
+{
+    struct cur *c, *best = 0;
+    unsigned i;
+
+    for (i = 0; i < NCUR; i++) {
+        c = &cur_tab[i];
+        if (c->busy)
+            continue;
+        if (c->dev == dev && c->ext == ext && c->len == len) {
+            c->age = ++clock_;
+            return c;
+        }
+        if (!best || c->dev == 0xFFFF ||
+            (best->dev != 0xFFFF &&
+             (unsigned)(clock_ - c->age) > (unsigned)(clock_ - best->age)))
+            best = c;
+    }
+    if (best) {
+        best->dev = dev;
+        best->ext = ext;
+        best->len = len;
+        best->age = ++clock_;
+        best->noted = 0xFFFF;           /* cur_zero ist noch noetig       */
+    }
+    return best;
+}
+
+static void cur_zero(struct cur *c)     /* wieder vorn anfangen           */
+{
+    unsigned i;
+    c->blk = 0;
+    c->off = c->n = c->noted = c->hand = 0;
+    for (i = 0; i < NGRUND; i++)
+        c->grund[i].cnt = 0;
+    for (i = 0; i < SIEB; i++)
+        c->sieb[i] = 0;
+}
+
+/* Grundform b im Sieb: 1 = (vielleicht) schon gesehen; set traegt sie ein */
+static int sieb(struct cur *c, const char *b, int set)
+{
+    unsigned h = 5381, g = 0, k;
+    unsigned char m, l;
+    for (; *b; b++) {
+        k = (unsigned char)*b;
+        h = ((h << 5) + h) ^ k;
+        g = (g << 5) - g + k;
+    }
+    h ^= h >> 13;
+    g ^= g >> 13;
+    m = (unsigned char)(1 << (h & 7));
+    l = (unsigned char)(1 << (g & 7));
+    h = (h >> 3) & (SIEB - 1);
+    g = (g >> 3) & (SIEB - 1);
+    k = (c->sieb[h] & m) && (c->sieb[g] & l);
+    if (set) {
+        c->sieb[h] |= m;
+        c->sieb[g] |= l;
+    }
+    return k;
+}
+
+/* wie oft kam b bisher? FFFFh = unbekannt */
+static unsigned cur_cnt(struct cur *c, const char *b)
+{
+    unsigned i;
+    for (i = 0; i < NGRUND; i++)
+        if (c->grund[i].cnt && !strcmp_n(c->grund[i].b, b))
+            return c->grund[i].cnt;
+    return sieb(c, b, 0) ? 0xFFFF : 0;
+}
+
+static void cur_set(struct cur *c, const char *b, unsigned cnt)
+{
+    unsigned i, k;
+    for (i = 0; i < NGRUND; i++)
+        if (c->grund[i].cnt && !strcmp_n(c->grund[i].b, b)) {
+            c->grund[i].cnt = cnt;
+            return;
+        }
+    i = c->hand;
+    c->hand = (i + 1) & (NGRUND - 1);
+    for (k = 0; (c->grund[i].b[k] = b[k]) != 0; k++)
+        ;
+    c->grund[i].cnt = cnt;
+}
+
+/* Eintrag in ent (Nummer c->n) ist erledigt: mitzaehlen */
+static void cur_note(struct cur *c)
+{
+    unsigned k;
+    if (c->n < c->noted)
+        return;
+    c->noted = c->n + 1;
+    if (!lng || basis(ent.name, eb))
+        return;
+    k = cur_cnt(c, eb);
+    if (k != 0xFFFF)
+        cur_set(c, eb, k + 1);
+    sieb(c, eb, 1);
+}
+
 /* Verzeichnis (ext, len) durchgehen:
    SC_NAME  sucht den Namen (lang, ohne Gross/klein, oder 8.3-Ersatzname),
-   SC_INDEX den Eintrag Nummer n,
+   SC_INDEX den Eintrag Nummer n (ab der Lesemarke S->c, wenn sie passt),
    SC_COUNT zaehlt die Eintraege vor Nummer n mit Grundform want (-> Anzahl).
    0 = gefunden (in ent, Nummer in ent_idx) */
 #define SC_NAME  0
@@ -661,7 +828,8 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
 {
     unsigned long i, nblk = (len + 2047) >> 11;
     unsigned char __far *b;
-    unsigned off, rl, k, count = 0, t = 0xFFFF, kw = 0, hits = 0;
+    unsigned off, rl, k, count = 0, t = 0xFFFF, kw = 0, hits = 0, from = 0;
+    struct cur *c = mode == SC_INDEX ? S->c : 0;
 
     if (mode == SC_NAME) {              /* "STAMM~k.EXT"?                */
         for (k = 0; k < nlen && k < IFS_NAMELEN - 1; k++)
@@ -699,11 +867,19 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
         }
         return mode == SC_COUNT ? 0 : -1;   /* Namen sind 8.3              */
     }
-    for (i = 0; i < nblk; i++) {
+    i = 0;
+    if (c) {
+        if (c->noted == 0xFFFF || n < c->n)
+            cur_zero(c);
+        i = c->blk;
+        from = c->off;
+        count = c->n;
+    }
+    for (; i < nblk; i++, from = 0) {
         if (rd(dev, ext + i))
             return -1;
         b = blk();
-        for (off = 0; off < 2048; off += rl) {
+        for (off = from; off < 2048; off += rl) {
             rl = b[off];
             if (rl == 0 || off + rl > 2048)
                 break;                  /* Rest des Blocks ist Fuellung  */
@@ -721,11 +897,18 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
             if (rr && ext == root_ext && !strcmp_n(ent.name, "rr_moved"))
                 ent.flags |= 1;         /* wie -hide-rr-moved: versteckt */
             if (mode == SC_INDEX) {
+                if (c) {
+                    c->blk = i;
+                    c->off = off;
+                    c->n = count;
+                }
                 if (count++ == n) {
                     ent_idx = n;
                     uni_tell();
                     return 0;
                 }
+                if (c)
+                    cur_note(c);
                 continue;
             }
             if (mode == SC_COUNT) {
@@ -768,6 +951,7 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
 static void fill_alias(unsigned dev, unsigned long ext, unsigned long len)
 {
     char *sv = S->fa_sv, *b = S->fa_b;
+    struct cur *c = S->c;               /* 0 = nicht aus READDIR          */
     unsigned k, cnt;
     unsigned long e2 = ent.ext, s2 = ent.size;
     unsigned char f2 = ent.flags;
@@ -784,6 +968,13 @@ static void fill_alias(unsigned dev, unsigned long ext, unsigned long len)
                 ;
         return;
     }
+    if (c && c->noted == ent_idx) {     /* alle davor sind gezaehlt       */
+        cnt = cur_cnt(c, b);
+        if (cnt != 0xFFFF) {
+            alias_of(b, cnt + 1, ent.alias);
+            return;
+        }
+    }
     for (k = 0; (sv[k] = ent.name[k]) != 0; k++)
         ;
     for (k = 0; (want[k] = b[k]) != 0; k++)
@@ -792,19 +983,30 @@ static void fill_alias(unsigned dev, unsigned long ext, unsigned long len)
     for (k = 0; (ent.name[k] = sv[k]) != 0; k++)
         ;
     ent.ext = e2; ent.size = s2; ent.flags = f2; ent.date = d2; ent.time = t2;
+    if (c && c->noted == ent_idx && cnt > 1)
+        cur_set(c, b, cnt - 1);         /* fuer die naechsten merken      */
     alias_of(b, cnt, ent.alias);
 }
 
-/* kanonischen Pfad ablaufen; Stamm: ent.flags = 2 */
+/* kanonischen Pfad ablaufen; Stamm: ent.flags = 2. Das letzte Verzeichnis
+   bleibt gemerkt (wp): dieselbe Liste oder eine Datei darin faengt dort an */
 static int walk(unsigned dev, const char __far *path)
 {
     const char __far *p = path, __far *q;
+    unsigned k;
 
     ent.name[0] = 0;
     ent.ext = root_ext;
     ent.size = root_len;
     ent.flags = 2;
     ent.date = ent.time = 0;
+    for (k = 0; k < S->wp_n && path[k] == S->wp[k]; k++)
+        ;
+    if (k && k == S->wp_n && (path[k] == 0 || path[k] == '\\')) {
+        ent.ext = S->wp_ext;
+        ent.size = S->wp_len;
+        p += k;
+    }
     while (*p == '\\')
         p++;
     while (*p) {
@@ -815,6 +1017,13 @@ static int walk(unsigned dev, const char __far *path)
         if (scan(dev, ent.ext, ent.size, p, (unsigned)(q - p), 0, SC_NAME))
             return -1;
         p = q;
+        if ((ent.flags & 2) && (unsigned)(p - path) < IFS_PATHLEN) {
+            S->wp_n = (unsigned)(p - path);
+            for (k = 0; k < S->wp_n; k++)
+                S->wp[k] = path[k];
+            S->wp_ext = ent.ext;
+            S->wp_len = ent.size;
+        }
         while (*p == '\\')
             p++;
     }
@@ -924,6 +1133,7 @@ static struct st *slot(unsigned dev)
         best->dev = dev;
         best->ok = 0;
         best->cdda = 0;
+        best->sig = best->wp_n = 0;
         best->age = ++clock_;
     }
     return best;
@@ -974,9 +1184,16 @@ static void request(void)
             break;
         pe = ent.ext;
         pl = ent.size;
-        if (scan(r->dev, pe, pl, 0, 0, r->n, SC_INDEX))
+        S->c = acd ? 0 : cur_get(r->dev, pe, pl);
+        if (S->c)
+            S->c->busy = 1;
+        if ((k = scan(r->dev, pe, pl, 0, 0, r->n, SC_INDEX)) == 0)
+            fill_alias(r->dev, pe, pl);
+        if (S->c)
+            S->c->busy = 0;
+        S->c = 0;
+        if (k)
             break;
-        fill_alias(r->dev, pe, pl);
         for (k = 0; ent.name[k]; k++)
             r->de.name[k] = ent.name[k];
         r->de.name[k] = 0;
@@ -1018,6 +1235,8 @@ void strategy(void)
         dmasel = r->buf_sel;
         for (k = 0; k < NSLOT; k++)
             st_tab[k].dev = 0xFFFF;
+        for (k = 0; k < NCUR; k++)
+            cur_tab[k].dev = 0xFFFF;
         r->units = IFS_CLASS_CD;
         r->status = DRV_OK;
         dputs("  ISO 9660, Joliet, ISO 9660:1999 und Rock Ridge f\x81r CD-ROMs, nur lesend\n");
