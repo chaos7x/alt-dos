@@ -9,7 +9,8 @@ Aktuelle Version: **6.6.2** (fertig, zum Herunterladen), für den 286 **5.6.2**.
 Was neu ist, steht in [docs/releases/6.6.md](docs/releases/6.6.md), die Korrekturen
 in [6.6.1](docs/releases/6.6.1.md) und [6.6.2](docs/releases/6.6.2.md). Als
 Nächstes kommt **6.7**, die Testfassung `test-6.7` liegt schon bereit
-([was neu ist](docs/releases/6.7.md)).
+([was neu ist](docs/releases/6.7.md)). Dahinter hat die Arbeit an 6.8
+begonnen.
 
 ## Die Idee dahinter
 

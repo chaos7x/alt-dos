@@ -302,7 +302,7 @@ def ne_const(mapfile):
     out = {}
     for l in open(mapfile, errors='replace'):
         m = re.match(r'(\S+)\s+(\S+)\s+(\S+)\s+([0-9a-f]{4}):([0-9a-f]{4})\s+([0-9a-f]{8})\s*$', l)
-        if m and (m[1] == 'CONST' or m[2] == 'FAR_DATA'):
+        if m and (m[1] == 'CONST' or m[2] in ('FAR_DATA', 'W16_DATA')):
             a = int(m[5], 16)
             out.setdefault(int(m[4], 16), []).append((a, a + int(m[6], 16)))
     return out

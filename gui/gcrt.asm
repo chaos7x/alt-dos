@@ -123,6 +123,8 @@ _np_entry:
         mov     ax, DGROUP
         mov     ds, ax
         mov     ax, [bp+18]             ; Selektor
+        mov     dx, [bp+20]             ; IP, CS des Zugriffs (GUI.LOG)
+        mov     bx, [bp+22]
         call    far np_load_
         pop     di
         pop     si

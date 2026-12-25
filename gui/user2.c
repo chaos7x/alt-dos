@@ -432,7 +432,6 @@ BOOL API GrayString(HDC dc, HBRUSH br, void FAR *proc, LPCSTR s, short n,
 }
 
 /* ---- Haken: SetWindowsHook/UnhookWindowsHook in u16x.c ---------- */
-DWORD hook_next(short code, WORD wp, DWORD lp);         /* u16x.c */
 DWORD API DefHookProc(short code, WORD wp, DWORD lp, DWORD FAR *next)
 {
     (void)next;

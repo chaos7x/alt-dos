@@ -94,12 +94,13 @@ BOOL  API EndDialog(HWND h, short r);
 BOOL  API EnableWindow(HWND h, BOOL on);
 BOOL  API ShowWindow(HWND h, short cmd);
 short API MessageBox(HWND h, LPCSTR text, LPCSTR cap, WORD fl);
-short gx_escape(HDC h, short e, short n, LPCSTR in);   /* g16x.c */
 WORD  fx_detach(LPCSTR cmd);                            /* gsrv.c */
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
-BOOL  API DeleteFile(LPCSTR p);
-BOOL  API CreateDirectory(LPCSTR p, LPVOID sa);
+void f_unlink(LPCSTR p);                        /* krnl.c: ohne WIN16.DLL */
+void f_mkdir(LPCSTR p);
+#define DeleteFile(p)           f_unlink(p)
+#define CreateDirectory(p, sa)  f_mkdir(p)
 BOOL  cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC self);
 
 #define DEVNAME  "AT-DOS Laserdrucker"     /* Vorgabe ohne WIN.INI    */

@@ -273,83 +273,6 @@ WORD API SelectorAccessRights(WORD s, WORD op, WORD val)
 }
 BOOL API IsSharedSelector(WORD s) { (void)s; return 0; }
 
-/* ---- grosse Bloecke (GlobalAlloc ueber 64 KB) ---------------------------- */
-#define NHUGE 32
-static WORD  hg_sel[NHUGE], hg_n;
-static DWORD hg_size[NHUGE];
-
-static int hg_at(WORD h)
-{
-    int i;
-    if (!hg_n)                          /* laeuft bei jedem GlobalFree    */
-        return -1;
-    h = h | 7;
-    for (i = 0; i < NHUGE; i++)
-        if (hg_sel[i] && hg_sel[i] == h)
-            return i;
-    return -1;
-}
-WORD g_huge(DWORD size)
-{
-    int i;
-    WORD s, n;
-    if (size > 0x400000UL)                      /* bis 4 MB (64 Kacheln)  */
-        return 0;
-    for (i = 0; i < NHUGE && hg_sel[i]; i++)
-        ;
-    if (i == NHUGE)
-        return 0;
-    n = (WORD)((size + 255) >> 8);
-    s = fapi_call(NK_SEGCTL, SEG_HUGE, n, 0);
-    if (NK_FAILED(s))
-        return 0;
-    hg_sel[i] = s | 7;
-    hg_n++;
-    hg_size[i] = size;
-    return s;
-}
-/* 1 = war ein grosser Block */
-int g_hfree(WORD h)
-{
-    int i = hg_at(h);
-    WORD k, n;
-    if (i < 0)
-        return 0;
-    n = (WORD)((hg_size[i] + 0xFFFFUL) >> 16);
-    for (k = 0; k < n; k++)
-        fapi_call(NK_FREESEG, hg_sel[i] + k * 8, 0, 0);
-    hg_sel[i] = 0;
-    hg_n--;
-    return 1;
-}
-DWORD g_hsize(WORD h)
-{
-    int i = hg_at(h);
-    return i < 0 ? 0 : hg_size[i];
-}
-/* neu anlegen und umkopieren (der Griff aendert sich - GlobalReAlloc
-   liefert ihn zurueck) */
-WORD g_hrealloc(WORD h, DWORD size)
-{
-    DWORD old = g_hsize(h), n;
-    WORD nh, k;
-    if (!old)
-        old = (DWORD)lsl_(h | 7) + 1;
-    nh = size > 0x10000UL ? g_huge(size) : GlobalAlloc(0, size);
-    if (!nh)
-        return 0;
-    n = old < size ? old : size;
-    for (k = 0; n; k++) {                       /* Kachel fuer Kachel     */
-        WORD c = n > 0x8000UL ? 0x8000 : (WORD)n;
-        WORD o = (k & 1) ? 0x8000 : 0;
-        fmemcpy(MKFP((nh | 7) + (k >> 1) * 8, o), MKFP((h | 7) + (k >> 1) * 8, o), c);
-        n -= c;
-    }
-    if (!g_hfree(h))
-        GlobalFree(h);
-    return nh;
-}
-
 /* ---- Speicher und Tasks -------------------------------------------------- */
 WORD API GlobalHandleNoRIP(WORD s) { return s; }
 WORD API GlobalPageLock(WORD h) { (void)h; return 1; }
@@ -410,18 +333,6 @@ DWORD API GetHeapSpaces(WORD h)
     fr = lh_free_bytes(ds | 7, &tot);
     return MAKELONG(fr, tot);
 }
-/* GetFreeMemInfo: HIWORD = alle Seiten, LOWORD = freie (4 KB) */
-DWORD API GetFreeMemInfo(void)
-{
-    static struct fapi_meminfo mi;
-    WORD r = fapi_sel(FAPI_MEMINFO, SELOF((void FAR *)&mi), OFFOF((void FAR *)&mi),
-                      sizeof(mi), 0);
-    if (NK_FAILED(r))
-        return 0xFFFFFFFFUL;
-    return MAKELONG(mi.free_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.free_kb32 >> 2),
-                    mi.total_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.total_kb32 >> 2));
-}
-
 /* Modul-Handle (1.. bzw. 100h+ eingebaut) zu Instanz/Task/Modul */
 WORD API GetExePtr(WORD h)
 {
@@ -957,33 +868,6 @@ short mod_builtin_path(WORD h, LPSTR buf, short n)
     fstrncpy(buf, p, n);
     return fstrlen(buf);
 }
-
-/* ---- GetWinFlags / __WINFLAGS ------------------------------------------ */
-/* Wie Windows 3.1 im erweiterten Modus (Entscheidung des Nutzers,
-   12.12.2026 - AT-DOS hat Paging und Auslagerung wie WIN /3):
-   WF_PMODE|WF_ENHANCED|WF_PAGING, dazu die echte CPU (WF_CPU286/386/486)
-   und WF_80x87 nur mit Koprozessor (W3.1 /3 auf einem 486: 0C29h). Vorher
-   fest 0413h (286, Standardmodus) - das Setup von Paint Shop Pro 3.11
-   bricht dann mit "80386 erforderlich" ab, WordPerfect 6.0 verlangt den
-   erweiterten Modus. */
-static struct fapi_sysinfo wf_si;       /* fern (-zt0), ueber fapi_sel    */
-static WORD wf_val;
-
-WORD win_flags(void)
-{
-    if (!wf_val) {
-        wf_val = 0x0821;
-        if (NK_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
-                                 OFFOF((void FAR *)&wf_si), 1, 0)))  /* 1: ohne BIOS-Texte */
-            wf_val |= 0x0402;
-        else
-            wf_val |= (wf_si.cpu >= 4 ? 0x0008 : wf_si.cpu == 3 ? 0x0004 : 0x0002)
-                    | (wf_si.fpu ? 0x0400 : 0);
-    }
-    return wf_val;
-}
-
-DWORD API GetWinFlags(void) { return win_flags(); }
 
 /* ---- Selbstladende Module (NE-Flag 0800h, 12.12.2026) ----
    Der Lader des Programms ruft sie ueber den SELFLOADHEADER (w16ldr.c

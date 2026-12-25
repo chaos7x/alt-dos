@@ -200,6 +200,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Speicherblöcke (LDT-Einträge) für alle Win16-Programme zusammen.
   Beispiel
   `\DEMO\HELLOW.EXE`; Stand und Grenzen in `docs/GUI-WIN16.md`
+- Seit 6.8 liegt die Win16-Schicht in `\DOS\SYSTEM\WIN16.DLL` und wird erst
+  mit dem ersten Windows-Programm geladen; wer nur eigene Programme benutzt,
+  spart rund 300 KB (`docs/GUI-WIN16.md` „WIN16.DLL“)
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich
@@ -2811,7 +2814,7 @@ maßgeblich sind die Listen in build.sh):
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
-| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge |
+| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`

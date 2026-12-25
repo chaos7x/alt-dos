@@ -309,19 +309,6 @@ void gui_main(void)
     DWORD now, voll = 0, xc_t = 0, xc_q = 0; /* Fehlermeldung wartet seit xc_t, still seit xc_q */
     WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
-    {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
-           Daten - wlink legt alle CODE-Segmente vor FAR_DATA, main13_DATA
-           (k_tmquit) ist das erste ferne Datensegment, die LDT-Eintraege
-           folgen den Segmenten der Reihe nach (vorher bis exports_TEXT:
-           ole2/stg/olerpc dahinter galten nicht als GUI-Code) */
-        void __cdecl InitTask(void);
-        int exp_builtin(LPCSTR mod);
-        gcs_lo = SELOF((void FAR *)InitTask) | 7;
-        gcs_hi = SELOF((void FAR *)exp_builtin) | 7;
-        if (gcs_hi < gcs_lo) { WORD t = gcs_lo; gcs_lo = gcs_hi; gcs_hi = t; }
-        if (((SELOF((void FAR *)k_tmquit) - 8) | 7) > gcs_hi)
-            gcs_hi = (SELOF((void FAR *)k_tmquit) - 8) | 7;
-    }
     if (w16_init())
         return;
     /* Strg+C = Taste (Signal verworfen); SHUTDOWN/Strg+Alt+Entf ueber den
@@ -408,12 +395,12 @@ void gui_main(void)
     while (*p == ' ')
         p++;
     krnl_init();
+    w16_stubs();                                /* WIN16.DLL: noch nicht da */
     if (gdi_init()) {
         puts("GUI: zu wenig Speicher f\x81r die Grafik\r\n");
         DosExit(8);
     }
     user_init();
-    bda_init();                                 /* Selektor 0040h (Kernel) */
     /* Speicher (samt Auslagerungsdatei) schon hier alle: das Schattenbild
        abgeben wie unten beim Start der Shell, sonst endete die GUI gleich
        wieder (4 MB mit 1024x768 True Color, 22.12.2026) */
@@ -521,8 +508,13 @@ void gui_main(void)
             static const char __far k_nmt[] =
                 "Nicht gen\xFCgend Arbeitsspeicher, um das Programm zu starten.\n\n"
                 "Bitte schlie\xDF" "en Sie andere Programme und versuchen Sie es noch einmal.";
+            static const char __far k_nm16[] =
+                "Windows-Programme brauchen WIN16.DLL in \\DOS\\SYSTEM. Die Datei "
+                "fehlt oder geh\xF6rt zu einer anderen Fassung der Oberfl\xE4" "che.\n\n"
+                "Abhilfe: Aktualisierung mit SETUP.";
+            t = nm_note;
             nm_note = 0;
-            MessageBox(0, k_nmt, k_nmc, 0x30);  /* MB_ICONEXCLAMATION    */
+            MessageBox(0, t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
         }
         any = 0;
         for (t = 0; t < NWT; t++) {
@@ -581,11 +573,13 @@ void gui_main(void)
             continue;
         }
         mm_pump_b(ran);
-        sys_timers();                           /* SYSTEM.CreateSystemTimer */
-        ws_poll();                              /* WINSOCK: Async-Meldungen */
-        nb_poll();                              /* NetBIOSCall: POST    */
-        joy_poll();                             /* MMSYSTEM joySetCapture */
-        bda_tick();                             /* KERNEL __0040H         */
+        if (w16_on) {
+            sys_timers();                       /* SYSTEM.CreateSystemTimer */
+            ws_poll();                          /* WINSOCK: Async-Meldungen */
+            nb_poll();                          /* NetBIOSCall: POST    */
+            joy_poll();                         /* MMSYSTEM joySetCapture */
+            bda_tick();                         /* KERNEL __0040H         */
+        }
         gdi_flush();
         reg_idle();
         if (!ran)

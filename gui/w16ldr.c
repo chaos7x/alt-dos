@@ -10,9 +10,14 @@
  * exports.c ueber die Ordinalzahl auf; was fehlt, zeigt auf w16_stub und
  * steht in GUI.LOG.
  *
+ * Der groesste Teil liegt in WIN16.DLL (Segment w16ldr16_TEXT); in GUI.EXE
+ * bleibt nur, was WIN16.DLL holt (w16_need) und Codesegmente nachlaedt
+ * (np_load) - docs/GUI-WIN16.md "WIN16.DLL".
+ *
  * Format nach der veroeffentlichten NE-Beschreibung (Microsoft, "Executable
  * File Header Format"); eigener Code.
  */
+#define W16_MOD                         /* beides: GUI.EXE und WIN16.DLL */
 #include "gui.h"
 
 
@@ -97,6 +102,7 @@ static int lread_sel(WORD sel, WORD off, WORD n)
     return 0;
 }
 
+#pragma code_seg("w16ldr16_TEXT", "W16CODE")
 /* Eintrag `ord` der Eintragstabelle (Kopie in ent_sel) -> Segment/Offset */
 static int ent_lookup(struct w16mod FAR *w, WORD ord, WORD FAR *seg, WORD FAR *off)
 {
@@ -704,6 +710,7 @@ static void seg_code(struct w16seg FAR *g)
         fapi_call(NK_SEGCTL, SEG_DISCARD, g->sel, 0);
 }
 
+#pragma code_seg("w16ldr_TEXT", "CODE")
 /* MZ- und NE-Kopf der offenen Datei (lh) lesen, Tabellen vom Kopf bis
    zum Ende der Eintragstabelle in ein Segment (tsel) */
 static int hdr_read(void)
@@ -723,6 +730,7 @@ static int hdr_read(void)
     return !tsel || lseek(tbase) || lread_sel(tsel, 0, tlen);
 }
 
+#pragma code_seg("w16ldr16_TEXT", "W16CODE")
 /* Iterierte Daten (Segmentflag 0008h, so legen Borland-Linker das
    Datensegment von Delphi-1-Programmen ab, z. B. Calmira): Folge von
    Saetzen { WORD Wiederholungen, WORD Laenge, Laenge Byte }, ausgepackt
@@ -775,6 +783,7 @@ static int seg_read(struct w16mod FAR *w, int s, WORD o, WORD len, WORD sh)
     return 0;
 }
 
+#pragma code_seg("w16ldr_TEXT", "CODE")
 /* Laden bei Bedarf wie Windows (LOADONCALL): Codesegmente ohne PRELOAD
    (Flag 40h) legt w16_load nur an (Seiten erst beim Zugriff) und setzt
    P = 0; der erste Zugriff gibt #NP, der Kernel ruft np_entry (gcrt.asm,
@@ -802,11 +811,12 @@ static WORD np_res;
    Kernel sie frei statt sie auszulagern, der naechste Zugriff gibt #NP
    und gx_reload liest Inhalt und Relokationen neu aus GUI.EXE (Pfad ueber
    MODULE_NAME mit Kennung 0). Nur Segmente hinter dem, in dem dieser
-   Lader steht (#NP-Weg: gcrt, main, krnl, w16ldr und exports bleiben da:
-   np_read braucht exp_find fuer die Importe; war es selbst verworfen,
-   wartete np_load auf np_busy, also auf sich selbst), und vor dem
-   ersten mit Win16-Hilfen aus GXFLAGS (-zc: Texte im Code, die der Kernel
-   per Zeiger lesen koennte). GUI.EXE hat nur interne Relokationen. */
+   Lader steht (#NP-Weg: gcrt, main, krnl und w16ldr bleiben da; war es
+   selbst verworfen, wartete np_load auf np_busy, also auf sich selbst),
+   und vor dem ersten mit Teilen aus GXFLAGS (print.c, -zc: Texte im Code,
+   die der Kernel per Zeiger lesen koennte). Die Segmente von WIN16.DLL
+   sind nicht verwerfbar (dort gilt dasselbe, und np_read braucht exp_find
+   fuer die Importe). GUI.EXE hat nur interne Relokationen. */
 static WORD gx_lo, gx_hi;               /* LDT-Indizes [gx_lo, gx_hi)    */
 static int gx_reload(WORD sel);
 #define GX_SEGTAB(s) (W(nh + 0x22) + ((s) - 1) * 8)     /* in tsel       */
@@ -827,6 +837,10 @@ static WORD gx_ts, gx_buf, gx_tab, gx_sh;
 #define GX_POS  (GX_PATH + 128)
 #define GX_NSEG 8
 static WORD __far gx_al[GX_NSEG];       /* Alias je Segment ab gx_lo     */
+static int gx_bufnew(void)
+{
+    return !gx_buf && !(gx_buf = seg_new(GX_POS + 4));
+}
 static int gx_seek(WORD h, unsigned long p)
 {
     *(unsigned long FAR *)MKFP(gx_buf, GX_POS) = p;
@@ -840,6 +854,66 @@ static int gx_read(WORD h, WORD sel, WORD off, WORD n)
             return 1;
         off += k;
         n -= k;
+    }
+    return 0;
+}
+
+/* Relokationen ab Dateistelle rp der Datei h in das Segment al (Daten)
+   eintragen, wie der Kernel-Lader (neload.c reloc). 1 = Fehler */
+static int gx_fix(WORD h, WORD al, unsigned long rp)
+{
+    WORD n, k, j, src, rf, off, a, b, v, nxt, sel, lim = lsl_p(al);
+    BYTE FAR *r;
+    BYTE FAR *d = MKFP(al, 0);
+    if (gx_seek(h, rp) || gx_read(h, gx_buf, 0, 2))
+        return 1;
+    n = *(WORD FAR *)MKFP(gx_buf, 0);
+    while (n) {
+        k = n > 32 ? 32 : n;
+        if (gx_read(h, gx_buf, 0, k * 8))
+            return 1;
+        n -= k;
+        for (r = MKFP(gx_buf, 0); k--; r += 8) {
+            src = r[0];
+            rf = r[1];
+            off = *(WORD FAR *)(r + 2);
+            a = *(WORD FAR *)(r + 4);
+            b = *(WORD FAR *)(r + 6);
+            if ((rf & 3) || (a & 0xFF) == 0xFF || !(a & 0xFF))
+                return 1;                   /* nur intern, fest      */
+            sel = (((a & 0xFF) + 1) << 3) | 7;
+            for (j = 0; j < 4096; j++) {
+                if ((unsigned long)off + (src == 3 ? 4 : src == 0 ? 1 : 2) >
+                    (unsigned long)lim + 1)
+                    return 1;
+                nxt = *(WORD FAR *)(d + off);
+                v = b;
+                switch (src) {
+                case 0:
+                    d[off] = (BYTE)(rf & 4 ? d[off] + v : v);
+                    break;
+                case 2:
+                    *(WORD FAR *)(d + off) = sel;
+                    break;
+                case 3:
+                    if (rf & 4)
+                        v += nxt;
+                    *(WORD FAR *)(d + off) = v;
+                    *(WORD FAR *)(d + off + 2) = sel;
+                    break;
+                case 5:
+                    if (rf & 4)
+                        v += nxt;
+                    *(WORD FAR *)(d + off) = v;
+                    break;
+                default:
+                    return 1;
+                }
+                if ((rf & 4) || src == 0 || nxt == 0xFFFF)
+                    break;
+                off = nxt;
+            }
+        }
     }
     return 0;
 }
@@ -866,8 +940,8 @@ static void gx_close(void)
 void gx_discard(void)
 {
     WORD i, lo = (SELOF((void FAR *)np_load) >> 3) + 1;
-    WORD hi = SELOF((void FAR *)win_flags) >> 3;
-    if (!w16_lazy || hi <= lo || hi - lo > GX_NSEG || gx_open() || !(gx_buf = seg_new(GX_POS + 4))) {
+    WORD hi = SELOF((void FAR *)prn_caps) >> 3;
+    if (!w16_lazy || hi <= lo || hi - lo > GX_NSEG || gx_open() || gx_bufnew()) {
         gx_close();
         return;
     }
@@ -895,11 +969,8 @@ void gx_discard(void)
 /* eigenes Segment neu laden (wie der Kernel-Lader, neload.c reloc) */
 static int gx_reload(WORD sel)
 {
-    WORD s = (sel >> 3) - 1, sh, o, len, fl, n, k, j, src, rf, off, a, b, v, nxt, lim, h;
+    WORD s = (sel >> 3) - 1, sh, o, len, fl, lim, h;
     WORD al = gx_al[(sel >> 3) - gx_lo];
-    BYTE FAR *r;
-    BYTE FAR *d;
-    unsigned long rp;
     int rc = 1;
     sh = gx_sh;
     o = GXW(0);
@@ -915,60 +986,8 @@ static int gx_reload(WORD sel)
         goto out;
     if (len && lim >= len)
         fmemset(MKFP(al, len), 0, lim - len + 1);
-    d = MKFP(al, 0);
-    if (fl & 0x100) {
-        rp = ((unsigned long)o << sh) + (len ? len : 0x10000UL);
-        if (gx_seek(h, rp) || gx_read(h, gx_buf, 0, 2))
-            goto out;
-        n = *(WORD FAR *)MKFP(gx_buf, 0);
-        while (n) {
-            k = n > 32 ? 32 : n;
-            if (gx_read(h, gx_buf, 0, k * 8))
-                goto out;
-            n -= k;
-            for (r = MKFP(gx_buf, 0); k--; r += 8) {
-                src = r[0];
-                rf = r[1];
-                off = *(WORD FAR *)(r + 2);
-                a = *(WORD FAR *)(r + 4);
-                b = *(WORD FAR *)(r + 6);
-                if ((rf & 3) || (a & 0xFF) == 0xFF || !(a & 0xFF))
-                    goto out;                   /* nur intern, fest      */
-                sel = (((a & 0xFF) + 1) << 3) | 7;
-                for (j = 0; j < 4096; j++) {
-                    if ((unsigned long)off + (src == 3 ? 4 : src == 0 ? 1 : 2) >
-                        (unsigned long)lim + 1)
-                        goto out;
-                    nxt = *(WORD FAR *)(d + off);
-                    v = b;
-                    switch (src) {
-                    case 0:
-                        d[off] = (BYTE)(rf & 4 ? d[off] + v : v);
-                        break;
-                    case 2:
-                        *(WORD FAR *)(d + off) = sel;
-                        break;
-                    case 3:
-                        if (rf & 4)
-                            v += nxt;
-                        *(WORD FAR *)(d + off) = v;
-                        *(WORD FAR *)(d + off + 2) = sel;
-                        break;
-                    case 5:
-                        if (rf & 4)
-                            v += nxt;
-                        *(WORD FAR *)(d + off) = v;
-                        break;
-                    default:
-                        goto out;
-                    }
-                    if ((rf & 4) || src == 0 || nxt == 0xFFFF)
-                        break;
-                    off = nxt;
-                }
-            }
-        }
-    }
+    if ((fl & 0x100) && gx_fix(h, al, ((unsigned long)o << sh) + (len ? len : 0x10000UL)))
+        goto out;
     rc = 0;
 out:
     if (!NK_FAILED(h))
@@ -980,9 +999,182 @@ out:
     }
     return rc;
 }
-static int np_read(struct w16mod FAR *w, int s);
+
+/* ---- WIN16.DLL (6.8) --------------------------------------------------
+   Die Win16-Schicht wird mit GUI.EXE in einem Lauf gelinkt; danach nimmt
+   tools/w16split.py ihre Segmente (Klassen W16CODE, W16_DATA) heraus. In
+   GUI.EXE bleiben dafuer leere Plaetze (1 Byte), damit die Selektoren und
+   alle Relokationen stehen; WIN16.DLL ist eine NE-Datei mit denselben
+   Segmentnummern, Inhalt nur in diesen. Das erste Win16-Programm holt
+   sie (task_start -> w16_need), sie bleibt dann da. Bis dahin sind die
+   Plaetze nicht vorhanden (P = 0): ruft die Oberflaeche doch einmal
+   hinein, laedt np_load sie nach - build.sh prueft gegen gui/win16.txt,
+   dass dort nur bekannte Aufrufe stehen. Beide Dateien tragen dieselbe
+   Kennung (NE-Kopf + 8), sonst wird sie nicht genommen. */
+BYTE w16_on;                            /* WIN16.DLL ist geladen          */
+static BYTE __far w16_pl[64];           /* LDT-Index: Platz der WIN16.DLL */
+/* Beim Start, solange die LDT nur die Segmente von GUI.EXE hat (LDT-Index =
+   Segmentnummer + 1): Plaetze merken, dazu erstes und letztes Code-
+   segment fuer gui_code() - die von WIN16.DLL liegen hinter allen anderen
+   und zaehlen mit, dazwischen nur eigene ferne Daten */
+void w16_stubs(void)
+{
+    WORD i, s;
+    for (i = 2; i < 64; i++) {
+        s = (i << 3) | 7;
+        if ((lar_p(s) & 0x1800) == 0x1800) {
+            if (!gcs_lo)
+                gcs_lo = s;
+            gcs_hi = s;
+        }
+        if (lar_p(s) && !lsl_p(s)) {
+            w16_pl[i] = 1;
+            fapi_call(NK_SEGCTL, SEG_ABSENT, s, 0);
+        }
+    }
+}
+
+/* Uebersetzte Texte (tools/nls.py ne, SET LANG=) wie der Kernel bei
+   GUI.EXE einsetzen: Liste {Segment, Stelle, Laenge, Bytes}. Fehlt etwas,
+   bleiben die deutschen */
+static void w16_texts(WORD h)
+{
+    static char __far lg[8];
+    WORD n = *(WORD *)(mz + 0x36), i, t, len;
+    unsigned long p = *(unsigned long *)(mz + 0x38);
+    BYTE FAR *b;
+    if (mz[0x34] != 'N' || mz[0x35] != 'L' ||
+        NK_FAILED(DosGetEnv("LANG", (char *)rb, 8)) || !rb[0] || !rb[1])
+        return;
+    lg[0] = (char)(rb[0] & 0xDF);
+    lg[1] = (char)(rb[1] & 0xDF);
+    for (i = 0; ; i++) {
+        if (i >= n || gx_seek(h, p + i * 8) || gx_read(h, gx_buf, 0, 8))
+            return;
+        b = MKFP(gx_buf, 0);
+        if (b[0] == lg[0] && b[1] == lg[1])
+            break;
+    }
+    len = *(WORD FAR *)(b + 2);
+    if (!len || gx_seek(h, *(unsigned long FAR *)(b + 4)) || !(t = seg_new(len)))
+        return;
+    if (!gx_read(h, t, 0, len))
+        for (i = 0; len - i > 6; ) {
+            WORD FAR *e = MKFP(t, i);
+            WORD s = ((e[0] + 1) << 3) | 7;
+            i += 6;
+            if (!e[0] || e[0] > 62 || !w16_pl[e[0] + 1] || e[2] > len - i)
+                break;
+            if ((unsigned long)e[1] + e[2] <= (unsigned long)lsl_p(s) + 1)
+                fmemcpy(MKFP(s, e[1]), MKFP(t, i), e[2]);
+            i += e[2];
+        }
+    seg_del(t);
+}
+
+/* -> 0 geladen, 1 fehlt oder passt nicht, 2 zu wenig Speicher, 3 nicht
+   lesbar. Ruft nur Code aus diesem Segment (np_busy ist belegt) */
+static int w16_fetch(void)
+{
+    static const char __far nm[] = "SYSTEM\\WIN16.DLL";
+    unsigned long id;
+    WORD i, k, s, h, o, len, sh, ns;
+    int rc = 1;
+    if (gx_bufnew())
+        return 2;
+    if (gx_open()) {
+        gx_close();
+        return 1;
+    }
+    id = *(unsigned long *)(nh + 8);
+    ns = W(nh + 0x1C);
+    gx_close();
+    for (i = k = 0; lpath[i]; i++)      /* neben GUI.EXE in \SYSTEM       */
+        if (lpath[i] == '\\' || lpath[i] == ':')
+            k = i + 1;
+    if (k + sizeof(nm) > sizeof(lpath))
+        return 1;
+    fstrncpy(lpath + k, nm, sizeof(nm));
+    lh = DosOpen(lpath);
+    if (NK_FAILED(lh)) {                /* sonst im selben Verzeichnis    */
+        fstrncpy(lpath + k, nm + 7, sizeof(nm) - 7);
+        lh = DosOpen(lpath);
+    }
+    tsel = 0;
+    if (NK_FAILED(lh) || hdr_read() || W(nh + 0x1C) != ns ||
+        *(unsigned long *)(nh + 8) != id)
+        goto out;
+    h = lh;
+    sh = W(nh + 0x32);
+    for (i = 1; i <= ns && i < 63; i++) {       /* erst aller Speicher    */
+        s = ((i + 1) << 3) | 7;
+        if (!w16_pl[i + 1])
+            continue;
+        fapi_call(NK_SEGCTL, SEG_TODATA, s, 0);
+        if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, s, TW(GX_SEGTAB(i) + 6)))) {
+            rc = 2;
+            goto out;
+        }
+    }
+    rc = 3;
+    for (i = 1; i <= ns && i < 63; i++) {
+        s = ((i + 1) << 3) | 7;
+        if (!w16_pl[i + 1])
+            continue;
+        o = TW(GX_SEGTAB(i));
+        len = TW(GX_SEGTAB(i) + 2);
+        if (o && (gx_seek(h, (unsigned long)o << sh) || gx_read(h, s, 0, len) ||
+                  ((TW(GX_SEGTAB(i) + 4) & 0x100) &&
+                   gx_fix(h, s, ((unsigned long)o << sh) + len))))
+            goto out;
+    }
+    w16_texts(h);
+    for (i = 1; i <= ns && i < 63; i++)
+        if (w16_pl[i + 1] && !(TW(GX_SEGTAB(i) + 4) & 1))
+            fapi_call(NK_SEGCTL, SEG_TOCODE, ((i + 1) << 3) | 7, 0);
+    rc = 0;
+out:
+    gx_close();
+    if (rc) {                           /* Plaetze wieder leer            */
+        static const char __far k[] = "WIN16.DLL nicht geladen, Fehler ";
+        for (i = 2; i < 64; i++)
+            if (w16_pl[i]) {
+                s = (i << 3) | 7;
+                fapi_call(NK_SEGCTL, SEG_TODATA, s, 0);
+                fapi_call(NK_SEGCTL, SEG_REALLOC, s, 1);
+                fapi_call(NK_SEGCTL, SEG_ABSENT, s, 0);
+            }
+        glogfn(k, rc);
+    } else {
+        static const char __far k[] = "WIN16.DLL geladen";
+        w16_on = 1;
+        glogfs(k, k + sizeof(k) - 1);
+    }
+    return rc;
+}
+
+/* Vor dem Start eines Win16-Programms: 1 = WIN16.DLL ist da, 0 = nicht
+   (nm_note: Meldung aus der Hauptschleife) */
+int w16_need(void)
+{
+    int rc;
+    if (w16_on)
+        return 1;
+    while (np_take(&np_busy))
+        DosSleep(1);
+    rc = w16_fetch();
+    np_busy = 0;
+    if (rc) {
+        nm_note = rc == 2 ? 1 : 2;
+        return 0;
+    }
+    bda_init();                         /* Selektor 0040h (Kernel)        */
+    return 1;
+}
+
+int np_read(struct w16mod FAR *w, int s);
 static int sl_np(struct w16mod FAR *w, int s);
-int np_load(WORD sel)
+int np_load(WORD sel, WORD ip, WORD cs)
 {
     int m, s;
     struct w16mod FAR *w;
@@ -992,6 +1184,22 @@ int np_load(WORD sel)
         np_busy = 0;                    /* geladen: noch einmal hinein-  */
         return 0;                       /* schreiben, liefe er gerade    */
     }                                   /* darin, waere falsch           */
+    if (!w16_on && (sel >> 3) < 64 && w16_pl[sel >> 3]) {
+        /* Oberflaeche ruft ohne Win16-Programm in WIN16.DLL: geht, soll
+           aber nicht vorkommen (gui/win16.txt) */
+        static const char __far k[] = "WIN16.DLL aus der Oberfl\xE4" "che gebraucht, CS ";
+        static const char __far k2[] = "  IP ";
+        int rc;
+        glogfn(k, cs);
+        glogfn(k2, ip);
+        rc = w16_fetch();
+        np_busy = 0;
+        if (rc)
+            fapi_call(NK_EXIT, 255, 0, 0);
+        else
+            bda_init();
+        return rc;
+    }
     if ((sel >> 3) >= gx_lo && (sel >> 3) < gx_hi) {   /* GUI.EXE selbst */
         int rc = gx_reload(sel);
         np_busy = 0;
@@ -1052,7 +1260,8 @@ bad:
     fapi_call(NK_EXIT, 255, 0, 0);
     return 1;
 }
-static int np_read(struct w16mod FAR *w, int s)
+#pragma code_seg("w16ldr16_TEXT", "W16CODE")
+int np_read(struct w16mod FAR *w, int s)
 {
     WORD sh;
     int rc = 1;

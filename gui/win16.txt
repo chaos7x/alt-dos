@@ -1,0 +1,83 @@
+# Aufrufe aus GUI.EXE in WIN16.DLL (docs/GUI-WIN16.md "WIN16.DLL").
+# tools/w16split.py bricht den Bau ab, wenn GUI.EXE etwas anderes aus den
+# Segmenten der WIN16.DLL benutzt oder hier etwas Unbenutztes steht. Vor
+# einem neuen Eintrag pruefen, dass der Aufruf ohne Win16-Programm nie
+# laeuft - sonst gehoert die Funktion in GUI.EXE oder ein Makro nach gui.h.
+
+# Nur mit w16_on (Makros in gui.h bzw. Abfrage davor)
+hook_cbt_
+hook_cbt_create_
+hook_getmsg_
+hook_kbd_
+hook_kbd_posted_
+hook_msgf_
+hook_next_
+hook_task_end_
+ddeml_initiate_
+tr_dump_
+tr_tasks_
+w16_res_find_
+gx_escape_
+dca_get_
+dca_set_
+GETPOLYFILLMODE
+GETSTRETCHBLTMODE
+GETTEXTCHARACTEREXTRA
+sys_timers_
+ws_poll_
+nb_poll_
+joy_poll_
+bda_tick_
+th_drop_task_
+th_notify_
+dde_task_end_
+nb_task_end_
+ws_task_end_
+ole_task_end_
+ole_unloan_
+exp_builtin_
+exp_olemod_
+fsc_
+
+# Hinter einem Kennzeichen, das nur WIN16.DLL setzt
+hook_cwp_               # hk_cwp
+hook_journal_           # hk_jr
+hook_jr_due_            # hk_jr
+ole_xserve_             # ole_xpend
+gx_blt_                 # gx_hook: Metadatei-DCs, eigene Druckertreiber
+gx_delobj_
+gx_ismf_
+gx_lastsel_
+gx_polypoly_
+gx_rec_
+gx_rgnop_
+gx_text_
+gx_textout_
+
+# Nur mit Modul oder Task eines Win16-Programms
+w16_res_load_           # Ressource, die w16_res_find geliefert hat
+w16_res_read_
+w16_res_size_
+w16_selfload_
+w16_pmdb_
+w16_free_
+np_read_                # np_load: Segment eines Win16-Moduls
+TERMINATEAPP            # gsrv GnEndTask
+LOADLIBRARY             # WinExec nach task_start = 3
+task_start16_           # nach w16_need
+bda_init_               # nach w16_fetch
+
+# Fensterklassen: nur die Adresse in der Klassentabelle (user.c)
+DDEML_PROC
+OLE_CLIP_PROC
+
+# gcrt.asm: Weichen, die nur Win16-Code erreicht
+dos_int_
+init_task_c_
+ENTRYADDRPROCC
+rg_debug_
+rg_netbios_
+lb_resolve_
+tr_logall_
+tr_logret_
+w16_missing_

@@ -225,8 +225,11 @@ muss an den Schnittstellen nichts mehr zurück.
 
 #### 6.8: WIN16.DLL, WIN32S.DLL und Win32
 
-Entscheidungen des Nutzers (24.12.2026). Beginn erst nach der Freigabe
-der 6.7; bis auf die Probe W0 (unten) noch kein Code.
+Entscheidungen des Nutzers (24.12.2026). Begonnen am 25.12.2026 auf `main`
+(Entscheidung des Nutzers: 6.7 und 5.7 sind eingefroren, die Arbeit an der .8
+darf schon laufen).
+
+- **Erledigt (25.12.2026): `WIN16.DLL`**, `docs/GUI-WIN16.md` „WIN16.DLL“.
 
 - **`WIN16.DLL` und `WIN32S.DLL` als eigene Module**, geladen erst, wenn
   ein Programm sie braucht. GUI.EXE behält die eigene Oberfläche. Wer nur

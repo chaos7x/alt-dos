@@ -34,6 +34,7 @@ geladen werden. GUI.EXE behält die eigene Oberfläche. Der Prozess bleibt in
 6.8 derselbe; `WIN16.DLL` in einen eigenen Prozess zu legen, ist der
 Vorschlag für 6.99. Damit kommt 6.x dem Modell näher, in dem jedes
 Subsystem ein Modul bei Bedarf ist – `docs/FAHRPLAN.md` „6.8“.
+`WIN16.DLL` ist seit dem 25.12.2026 umgesetzt (`docs/GUI-WIN16.md`).
 
 ## Gegenüberstellung
 

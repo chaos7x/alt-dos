@@ -40,7 +40,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.6 fertig (Zweig `6.6`, Release `v6.6`), Weiterarbeit auf `main` (6.7, Titel/VER seit 22.12.2026 „6.7“, `FAPI_VERSION` 0646h)
+## Aktueller Stand: AT-DOS 6.6 fertig (Zweig `6.6`, Release `v6.6`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -53,15 +53,15 @@ ein Push auf `6.6` baut das Release `v6.6.2` (neueste) neu, `v6.6` und
 6.6.3 mit Testfassung (`docs/VERSIONEN.md`).
 **`6.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
 dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
-6.6.3); alles Neue nur auf `main` für 6.7. Rückport nach 5.x weiter wie
+6.6.3); alles Neue nur auf `main` für 6.8. Rückport nach 5.x weiter wie
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig).
 
 **6.7 in Prüfung** (Entscheidung des Nutzers, 25.12.2026): Zweig `6.7` =
 `main` nach dem Gesamttest, ein Push dorthin baut nur `test-6.7`
 (Vorabversion); Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
-`6.7`. Freigabe als `v6.7` nur auf Wort des Nutzers; 6.8 beginnt erst
-danach (`docs/VERSIONEN.md`).
+`6.7`. Freigabe als `v6.7` nur auf Wort des Nutzers; Neues (6.8) kommt
+nur auf `main` (Entscheidung des Nutzers, 25.12.2026, `docs/VERSIONEN.md`).
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
@@ -451,6 +451,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   bzw. `TASKMGR /C` (Dialog); ungelesen nach 3 s -> TASKMAN bzw.
   Neustart. GUI.EXE hat einen SIG_SHUTDOWN-Handler (Kernel merkt CS/DS
   der Weiche) -> `TASKMGR /Q` fragt alle Programme.
+  Win16-Schicht seit 6.8 in `WIN16.DLL` (`docs/GUI-WIN16.md` „WIN16.DLL“):
+  ein Linklauf, `tools/w16split.py` teilt danach. Neue Win16-Quellen in
+  `W16FILES` (build.sh); in krnl.c/w16ldr.c auf `#pragma code_seg` achten;
+  ruft die Oberfläche Win16-Code, bricht der Bau ab, wenn der Aufruf nicht
+  in `gui/win16.txt` steht (nur, was ohne Win16-Programm nie läuft).
   Wer Stil, Lage oder Ende eines Fensters ändert, erhöht `win_gen` bzw.
   `cw_gen`, sonst zeichnet `clip_win` mit altem sichtbaren Bereich
   (24.12.2026, `docs/OPTIMIERUNG.md` B25).
@@ -978,8 +983,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Stufe 1–7 erledigt 23.12.2026, GUI.EXE über `gui_*.po`, Kernel über `kernel_*.po`, Treiber/IFS über `drv_*.po`, CONFIG.SYS-Erklärungen in `nls/en/config.sys` und `nls/en/treiber.def`; neue deutsche Texte in `nls/en/*.po`
   nachtragen, Übersetzung nie länger als das Original),
   Leitlinien und Ideen in `docs/LEITLINIEN.md`.
-- **6.8** (Entscheidungen des Nutzers, 24.12.2026; Beginn erst nach der
-  Freigabe von 6.7): `WIN16.DLL` und `WIN32S.DLL` als Module bei Bedarf,
+- **6.8** (Entscheidungen des Nutzers, 24./25.12.2026): `WIN16.DLL` (erledigt
+  25.12.2026) und `WIN32S.DLL` als Module bei Bedarf,
   Win32s und so viel wie möglich von Windows 95, Prüfstein Office 95 –
   `docs/FAHRPLAN.md` „6.8“.
 - **7.0** (mindestens ein 486, auch für den Compiler; KERNEL32/USER32/GDI32

@@ -10,6 +10,9 @@ gilt, in Kürze:
 
 ## Überblick (Stand 17.12.2026)
 
+- **Aufteilung** (6.8): Die Win16-Schicht liegt in `WIN16.DLL` und kommt erst
+  mit dem ersten Windows-Programm in den Speicher (Abschnitt „WIN16.DLL“).
+
 - **Umfang**: vom Windows-3.1-SDK sind 1.242 von 1.375 Exporten
   umgesetzt; was fehlt, sind fast nur Interna von Windows (Treiber-
   hilfen, WinOldAp, Debugger-Haken, STRESS.DLL). Dazu eingebaut: OLE 2
@@ -54,6 +57,71 @@ gilt, in Kürze:
   auf 286 und 386 gleich, Programme bleiben im Ring 3.
 - Beim Sitzungswechsel wird das Bild nicht gesichert, die GUI zeichnet
   alle Fenster neu (480 KB bei 800×600×256 wären auf 2 MB zu viel).
+
+### WIN16.DLL (6.8, 25.12.2026)
+
+Entscheidung des Nutzers (24.12.2026, `docs/FAHRPLAN.md` „6.8“): Wer nur
+eigene Programme startet, zahlt nicht für Win16. GUI.EXE behält die eigene
+Oberfläche (Fenster, GDI, Steuerelemente, Dialoge, Drucken, Ton, Server für
+FX-Programme), alles andere liegt in `\DOS\SYSTEM\WIN16.DLL`: Tasks,
+KERNEL-Exporte, NE-Lader, INT 21h, Haken, Metadateien, TOOLHELP, DDEML,
+WINSOCK, OLE 2, WinG. Der Prozess bleibt derselbe; für Windows-Programme
+ändert sich nichts.
+
+- **Bau**: Beides wird in einem Lauf gelinkt (gemeinsame DGROUP, direkte
+  Aufrufe, keine Zwischenstücke). Der Win16-Teil bekommt eigene Segment-
+  klassen: Code `W16CODE` (`-nc=` für ganze Quellen, `#pragma code_seg` in
+  `krnl.c` und `w16ldr.c`), ferne Daten `W16_DATA`. Danach nimmt
+  `tools/w16split.py` diese Segmente aus GUI.EXE heraus. Dort bleiben leere
+  Plätze zu 1 Byte, damit Selektoren und Relokationen stehen bleiben;
+  WIN16.DLL ist eine NE-Datei mit denselben Segmentnummern und Inhalt nur in
+  diesen Segmenten. Die englischen Texte (`tools/nls.py`) werden mit geteilt.
+- **Laden**: `w16_stubs()` merkt sich beim Start die Plätze (Grenze 0) und
+  setzt sie auf „nicht vorhanden“. `task_start()` ruft `w16_need()`: Plätze
+  vergrößern, Inhalt lesen, Relokationen und Texte einsetzen. Die DLL bleibt
+  bis zum Ende der Oberfläche geladen; `w16_on` sagt, ob sie da ist.
+- **Zusammengehören**: Beide Dateien tragen dieselbe Kennung (CRC-32 des
+  ungeteilten Programms, NE-Kopf + 8). Fehlt WIN16.DLL oder passt sie nicht,
+  startet das Windows-Programm nicht, und eine Meldung nennt den Grund; die
+  Oberfläche läuft weiter. GUI.EXE und WIN16.DLL also immer zusammen
+  austauschen.
+- **Grenze**: Die Oberfläche darf nur in WIN16.DLL hineinrufen, wo das ohne
+  Windows-Programm nie geschieht. `gui/win16.txt` nennt die erlaubten Aufrufe
+  mit Grund, jeder andere bricht den Bau ab. Für Funktionen, die beide Seiten
+  rufen (Haken, DC-Vorgaben), steht in `gui/gui.h` ein Makro mit demselben
+  Namen, das ohne WIN16.DLL den Vorgabewert liefert; die Aufrufstellen sind
+  unverändert. Rutscht doch ein Aufruf durch, lädt `np_load` die DLL nach und
+  schreibt „WIN16.DLL aus der Oberfläche gebraucht, CS … IP …“ ins GUI.LOG.
+- **Neue Quelle**: Win16-Teile in `build.sh` in `W16FILES`, sonst in die
+  Liste der Oberfläche. Programmierung wie bisher.
+
+Gemessen (25.12.2026, vorher = Stand ohne Teilung):
+
+| | vorher | jetzt |
+|---|---|---|
+| GUI.EXE | 1.062 KB | 704 KB |
+| WIN16.DLL | – | 365 KB |
+| „Programme, DLLs“ in MEM mit Notizen, 4 und 16 MB | 1.500 KB | 1.204 KB |
+| frei + abgebbarer Cache mit 4 MB | 908 KB | 1.204 KB |
+
+Geprüft in QEMU: Win16-Testreihe (RUNALL) mit 16 MB, mit 4 MB und mit
+`LANG=EN` bytegleich zum Stand davor; Word 6 mit eingebetteter Excel-Tabelle
+(eingebautes OLE 2) bildgleich; 2 MB mit Minesweeper; 19 eigene Programme
+samt Menüs, ohne dass WIN16.DLL geladen wurde; fehlende und fremde
+WIN16.DLL. In 86Box (386DX/40, 4 MB,
+AHA-154xC) alle zwölf Reihen bytegleich zum Stand davor; GUI.EXE startet dort
+in 1,6 statt 2,0 s (`GUI /REG`), ein kurzes Win16-Programm samt Oberfläche
+braucht mit der DLL nicht länger als vorher (2,0 gegen 2,4 s, Uhr auf 1 s
+genau, je fünf Läufe).
+
+**Für 5.8 (286) geeignet**, noch nicht übertragen: Der Schnitt liegt an
+Segmentgrenzen und braucht kein Paging. `SEG_REALLOC`, `SEG_TODATA`,
+`SEG_TOCODE`, `SEG_NPHND` gibt es auf 5.x. Unterschiede dort: `SEG_ABSENT`
+nimmt nur Codesegmente (die beiden Datenplätze bleiben dann mit Grenze 0
+stehen, ohne Folgen), und jedes Segment braucht zusammenhängenden Speicher
+bis 64 KB. `w16_fetch()` legt deshalb erst alle Plätze an und gibt sie bei
+Mangel wieder her, bevor es liest. Der Gewinn wiegt auf dem 286 mehr, weil
+dort ganze Segmente statt einzelner Seiten ausgelagert werden.
 
 ### Verzeichnisse im Repository (abgestimmt 25.11.2026)
 
@@ -1693,7 +1761,7 @@ Rahmen). Deshalb:
 1. Optional ein eigenes „Win32s“ über Win16 nativ (nur 6.x, nicht 5.x):
    PE-Lader, 32-Bit-Codesegmente in der LDT, Thunks nach USER/GDI.
    Abgestimmt (Entscheidung des Nutzers, 24.12.2026): kommt in 6.8 als
-   `WIN32S.DLL`, dazu so viel wie möglich vom Umfang von Windows 95;
+   `WIN32S.DLL` neben `WIN16.DLL`, dazu so viel wie möglich vom Umfang von Windows 95;
    Prüfstein Office 95 (`docs/FAHRPLAN.md` „6.8“).
 2. AT-DOS 7.0 mit 32-Bit-Kernel: Win32 mit eigenem KERNEL32, USER32 und
    GDI32, große DLLs aus Wine 12 auf stärkeren Rechnern (Entscheidung des

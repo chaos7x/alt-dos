@@ -56,7 +56,6 @@ HWND  API GetActiveWindow(void);
 void  API SetDoubleClickTime(WORD ms);
 WORD  API GetDoubleClickTime(void);
 BOOL  API SwapMouseButton(BOOL on);
-HWND  API GetDesktopHwnd(void);
 WORD  API ArrangeIconicWindows(HWND h);
 WORD  API WinExec(LPCSTR cmd, WORD show);
 DWORD API GetTickCount(void);
@@ -486,7 +485,7 @@ void desk_poll(void)
         BYTE was = wp_bm || pat_on;
         load_desk();
         if (was || wp_bm || pat_on)
-            InvalidateRect(GetDesktopHwnd(), 0, 1);
+            InvalidateRect(desktop, 0, 1);
     }
     if (dsk_in) {
         dsk_in = 0;

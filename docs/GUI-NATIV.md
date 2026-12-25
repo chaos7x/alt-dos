@@ -596,9 +596,9 @@ in der Versuchsversion 6.99 vorgemerkt, Beginn erst nach der Freigabe von 6.6; S
 bleibt der gemeinsame Prozess. Rahmen und Messplan: `docs/FAHRPLAN.md`
 Schritt 5.
 
-Stand 24.12.2026: Der erste Schnitt kommt schon in 6.8 (Entscheidung des
-Nutzers) – das Win16-Teilsystem wird `WIN16.DLL`, bei Bedarf geladen, noch
-im Prozess der GUI. 6.99 würde diese DLL in einen eigenen Prozess legen
+Stand 25.12.2026: Der erste Schnitt ist in 6.8 gemacht (Entscheidung des
+Nutzers) – das Win16-Teilsystem ist `WIN16.DLL`, bei Bedarf geladen, noch
+im Prozess der GUI (`docs/GUI-WIN16.md` „WIN16.DLL“). 6.99 würde diese DLL in einen eigenen Prozess legen
 (Vorschlag). Was oben `WIN16.EXE` heißt, wäre dann nur der Wirt der DLL.
 
 ## DOS-Box aus „Programme“ (02.12.2026)
