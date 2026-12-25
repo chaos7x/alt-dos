@@ -681,14 +681,24 @@ static short first4(void)               /* erste IPv4-Adresse, -1 = keine */
             return k;
     return -1;
 }
+/* Zustandszeilen ab Nummer 30, von oben nach unten gefuellt; mit IPv6
+   drei mehr (NET_MAXADDR - 1 Adressen), was uebrig ist, bleibt leer */
+#define N_ST    30
+static short n_row, n_rows;
+static void row(HWND h)
+{
+    if (n_row < n_rows)
+        set_if(h, N_ST + n_row++, tmp);
+}
 static void net_now(HWND h)
 {
     static const char hx[] = "0123456789ABCDEF";
     BYTE mk[4];
-    short k, i;
+    short k, i, ll;
     char *p;
+    n_row = 0;
     if (n_cur >= n_if || !ifget(n_cur)) {
-        set_if(h, 11, "Das Netzwerk ist nicht geladen.");
+        set_if(h, N_ST, "Das Netzwerk ist nicht geladen.");
         return;
     }
     scpy(tmp, ni.link & 1 ? "Verbunden" : "Kabel nicht verbunden", 80);
@@ -706,7 +716,7 @@ static void net_now(HWND h)
             *p++ = '-';
     }
     *p = 0;
-    set_if(h, 11, tmp);
+    row(h);
     i = first4();
     if (i < 0)
         scpy(tmp, "Adresse: noch keine (DHCP l\xE4uft)", 80);
@@ -718,13 +728,31 @@ static void net_now(HWND h)
         cat4(tmp, mk);
         scat(tmp, ni.addr[i].kind == NA_STATIC ? " (fest)" : " (DHCP)");
     }
-    set_if(h, 12, tmp);
+    row(h);
+    for (ll = 0; ll < 2 && n_v6; ll++)      /* link-lokale zuletzt         */
+        for (k = 0; k < (short)ni.naddr && k < NET_MAXADDR; k++) {
+            if (net_is4(ni.addr[k].a) || (ni.addr[k].kind == NA_LINK) != ll)
+                continue;
+            scpy(tmp, "IPv6: ", 80);
+            scat(tmp, net_ntop(ni.addr[k].a, ts));
+            scat(tmp, "/");
+            catw(tmp, ni.addr[k].plen);
+            if (ll)
+                scat(tmp, " (nur lokal)");
+            row(h);
+        }
     scpy(tmp, "Gateway: ", 80);
     if (net_is4(ni.gw4))
         cat4(tmp, ni.gw4 + 12);
-    else
+    else if (zero(ni.gw6, 16))
         scat(tmp, "-");
-    scat(tmp, ", DNS: ");
+    if (!zero(ni.gw6, 16)) {
+        if (net_is4(ni.gw4))
+            scat(tmp, ", ");
+        scat(tmp, net_ntop(ni.gw6, ts));
+    }
+    row(h);
+    scpy(tmp, "DNS: ", 80);
     if (zero(ni.dns[0], 16))
         scat(tmp, "-");
     else
@@ -733,7 +761,10 @@ static void net_now(HWND h)
         scat(tmp, ", ");
         scat(tmp, net_ntop(ni.dns[1], ts));
     }
-    set_if(h, 13, tmp);
+    row(h);
+    tmp[0] = 0;
+    while (n_row < n_rows)
+        row(h);
     i = i < 0 || ni.addr[i].kind != NA_STATIC;
     en(h, 15, i);
     en(h, 16, i);
@@ -931,6 +962,7 @@ static void a_net(void)
 {
     struct dlgb d;
     WORD f;
+    short k, y;
     title = "Netzwerk";
     if (!cfg_load()) {
         warn(0, "Die CONFIG.SYS l\xE4\xDFt sich nicht lesen.", 0);
@@ -956,35 +988,37 @@ static void a_net(void)
         n_dom = 1;
         DosClose(f);
     }
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 250, 222, title);
+    n_rows = n_v6 ? 4 + NET_MAXADDR - 1 : 4;
+    y = 9 * (n_rows - 4);                   /* eng gesetzt: muss auf      */
+                                            /* 640x480 passen (480 = 240)  */
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 250, 199 + y, title);
     COMBO(8, 6, 118, 60, 10);
     DlgItem(&d, 132, 5, 52, 14, 15, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Erneuern");
     DlgItem(&d, 190, 5, 52, 14, 16, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Frei&geben");
-    DlgItem(&d, 8, 24, 236, 10, 11, SS_LEFT, "STATIC", "");
-    DlgItem(&d, 8, 35, 236, 10, 12, SS_LEFT, "STATIC", "");
-    DlgItem(&d, 8, 46, 236, 10, 13, SS_LEFT, "STATIC", "");
-    GROUP(6, 60, 238, 76, "IP-Adresse der Karte 0");
-    RADIO1(14, 72, 200, 20, "&Automatisch beziehen (DHCP)");
-    RADIO(14, 86, 72, 21, "&Fest:");
-    LBL(90, 87, 60, "&IP-Adresse:");
-    EDIT(152, 85, 84, 22);
-    LBL(90, 103, 60, "&Subnetzmaske:");
-    EDIT(152, 101, 84, 23);
-    LBL(90, 119, 60, "Ga&teway:");
-    EDIT(152, 117, 84, 24);
-    DlgItem(&d, 8, 144, 56, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "&DNS-Server:");
-    EDIT(66, 142, 84, 25);
-    EDIT(158, 142, 84, 26);
-    LBL(66, 156, 178, "Leer: DNS-Server vom DHCP nehmen.");
-    LBL(8, 172, 56, "&Rechnername:");
-    EDIT(66, 170, 84, 27);
+    for (k = 0; k < n_rows; k++)
+        DlgItem(&d, 8, 22 + 9 * k, 236, 10, N_ST + k, SS_LEFT, "STATIC", "");
+    GROUP(6, 60 + y, 238, 63, "IP-Adresse der Karte 0");
+    RADIO1(14, 70 + y, 200, 20, "&Automatisch beziehen (DHCP)");
+    RADIO(14, 83 + y, 72, 21, "&Fest:");
+    LBL(90, 84 + y, 60, "&IP-Adresse:");
+    EDIT(152, 82 + y, 84, 22);
+    LBL(90, 97 + y, 60, "&Subnetzmaske:");
+    EDIT(152, 95 + y, 84, 23);
+    LBL(90, 110 + y, 60, "Ga&teway:");
+    EDIT(152, 108 + y, 84, 24);
+    DlgItem(&d, 8, 129 + y, 56, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "&DNS-Server:");
+    EDIT(66, 127 + y, 84, 25);
+    EDIT(158, 127 + y, 84, 26);
+    LBL(66, 140 + y, 178, "Leer: DNS-Server vom DHCP nehmen.");
+    LBL(8, 154 + y, 56, "&Rechnername:");
+    EDIT(66, 152 + y, 84, 27);
     if (n_dom)
-        LBL(158, 172, 86, "(Mitglied der Dom\xE4ne)");
-    DlgItem(&d, 8, 188, 110, 10, 28, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+        LBL(158, 154 + y, 86, "(Mitglied der Dom\xE4ne)");
+    DlgItem(&d, 8, 168 + y, 110, 10, 28, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "Fire&wall einschalten");
-    DlgItem(&d, 124, 188, 118, 10, 29, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+    DlgItem(&d, 124, 168 + y, 118, 10, 29, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "IPv&6 verwenden");
-    okcancel(&d, 204, 250);
+    okcancel(&d, 181 + y, 250);
     if (GuiDialogBox(tpl, d.n, 0, d_net, 0) != IDOK) {
         cfg_free();
         return;

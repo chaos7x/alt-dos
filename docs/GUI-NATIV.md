@@ -1100,7 +1100,8 @@ Bereiche „System“ und „Netzwerk“ in einem eigenen Programm `CTLSYS.EXE`
   Zustand von jetzt. „Geräte-Manager...“ startet `DEVMGR.EXE` (24.12.2026,
   `docs/WERKZEUGE.md` „DEVMGR“). Auf 5.x ohne Sprache und Geräte-Manager, und „Keine“ ist dort die
   Vorgabe (keine SWAPPATH-Zeile).
-- **Netzwerk**: Zustand je Karte (Verbindung, Adresse, Gateway, DNS), DHCP
+- **Netzwerk**: Zustand je Karte (Verbindung, IPv4- und seit
+  25.12.2026 auch alle IPv6-Adressen, Gateways, DNS), DHCP
   erneuern und freigeben. Adresse, DNS, Firewall und IPv6 stehen in der
   Zeile `DEVICE=TCPIP.SYS`; Schalter, die der Dialog nicht kennt, bleiben.
   Der Rechnername steht dort als `/HOST:`, dazu setzt ihn `HOSTNAME.EXE`

@@ -193,8 +193,14 @@ msgstr " (DHCP)"
 msgid "Gateway: "
 msgstr "Gateway: "
 
-msgid ", DNS: "
-msgstr ", DNS: "
+msgid "DNS: "
+msgstr "DNS: "
+
+msgid "IPv6: "
+msgstr "IPv6: "
+
+msgid " (nur lokal)"
+msgstr " (local)"
 
 msgid "Die IP-Adresse ist ungⁿltig. Beispiel: 192.168.1.20"
 msgstr "The IP address is not valid. Example: 192.168.1.20"
