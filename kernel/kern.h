@@ -75,7 +75,10 @@
 #define KCODE5      0x368           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
 #define KCODE6_IDX  (KCODE3_IDX + 11) /* Box-Code neben v86.c (DEM u. a.) */
 #define KCODE6      0x370           /* = KCODE6_IDX * 8; build.sh traegt ihn ein */
-#define TASKG_IDX   (KCODE3_IDX + 12) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
+#define BOXDAT_IDX  (KCODE3_IDX + 12) /* Felder der DOS-Boxen (v86.c struct boxdat) */
+#define BOXDAT      (BOXDAT_IDX * 8)  /* nur da, solange boxcode.c sie haelt    */
+#define BOXDAT_SIZE 4096
+#define TASKG_IDX   (KCODE3_IDX + 13) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
 #define TD_IDX(i)   (TASKG_IDX + 2 * NTASK + (i))   /* Taskbereich (6.5 Stufe 5b) */

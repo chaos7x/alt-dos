@@ -244,7 +244,7 @@ extern volatile unsigned irq0_n;        /* start.asm: zaehlt jeden irq0  */
    Speicher - die offen gehaltene Box stellt sie beim Parken wieder her */
 static const unsigned char hwvec[] = { 0x08, 0x09, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x1C,
                                        0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77 };
-static unsigned long ivt_save[NBOX][sizeof(hwvec)];    /* Kerneltakt des letzten INT 8 der Box */         /* Zustellung aus irq0 (Takt erlaubt) */
+                                        /* Kerneltakt des letzten INT 8 der Box */         /* Zustellung aus irq0 (Takt erlaubt) */
 static int pm_hooked(int t, unsigned n);
 static unsigned pm_hk[NBOX];           /* PM-Vektor 0-15 eingehaengt (Bit n) */
 static void dp_hwint(struct v86_iret *r, int t);
@@ -279,7 +279,30 @@ static void dpmi_end(int t);
 static unsigned char dp_inirq[NBOX];
 static unsigned long dp_cli_t[NBOX];   /* Kerneltakt des letzten CLI im PM */
 #define NPATCH 24
-static unsigned long dp_patch[NBOX][NPATCH];   /* POPF -> HLT (linear)  */
+#define LDT_N     512
+/* Grosse, selten gebrauchte Felder der Boxen: nicht in DGROUP, sondern in
+   einer eigenen Seite, die k3_load (boxcode.c) mit der ersten Box genullt
+   anlegt und k3_drop wieder abgibt - nur Boxen fassen sie an. Zugriff
+   ist fern: Adressen nie in nahe Zeiger wandeln (Watcom warnt bei einer
+   ausdruecklichen Umwandlung nicht) */
+struct boxdat {
+    char pf_buf[1024];                  /* Suche in dp_patch_popf        */
+    unsigned long dp_patch[NBOX][NPATCH];   /* POPF -> HLT (linear)      */
+    unsigned char vbe_buf[512];         /* vbe_box                       */
+    unsigned long ivt_save[NBOX][sizeof(hwvec)];
+    pg_t hma_pg[NBOX][16];
+    unsigned char dp_lmap[NBOX][LDT_N / 8];
+};
+typedef char boxdat_chk[sizeof(struct boxdat) <= BOXDAT_SIZE ? 1 : -1];
+/* Variable statt Konstante: die Adresse eines Feldes hinter einem
+   konstanten Fernzeiger faltet Watcom zu einer nahen Zahl (W101) */
+static struct boxdat __far *bd_p = (struct boxdat __far *)MK_FP(BOXDAT, 0);
+#define pf_buf   (bd_p->pf_buf)
+#define dp_patch (bd_p->dp_patch)
+#define vbe_buf  (bd_p->vbe_buf)
+#define ivt_save (bd_p->ivt_save)
+#define hma_pg   (bd_p->hma_pg)
+#define dp_lmap  (bd_p->dp_lmap)
 #define NCLID 16                        /* untersuchte CLI-Stellen       */
 static unsigned long cli_done[NCLID];
 static unsigned char cli_nd;
@@ -1558,7 +1581,6 @@ unsigned k3_inw(unsigned port);
 #pragma aux k3_inw = "in ax,dx" __parm [__dx] __value [__ax];
 void k3_outw(unsigned port, unsigned v);
 #pragma aux k3_outw = "out dx,ax" __parm [__dx] [__ax];
-static char pf_buf[1024];              /* Suche in dp_patch_popf        */
 
 static void spk_hw(int t, int on)
 {
@@ -3422,7 +3444,6 @@ static int vga_bgint(struct v86_frame *f, int t)
 /* VBE 4F00h/4F01h ueber den Real-Mode-Weg des Kernels (vesa_boxq), das
    Ergebnis in den Puffer der Box; Zeiger des VBE-2.0-Infoblocks, die in
    den Kernelpuffer (0700h:xxxx) zeigen, auf den Puffer der Box umrechnen */
-static unsigned char vbe_buf[512];
 static void vbe_box(struct v86_frame *f)
 {
     static const unsigned char po[5] = { 6, 14, 22, 26, 30 };
@@ -3430,16 +3451,16 @@ static void vbe_box(struct v86_frame *f)
     unsigned long sig = rd16(es, di) | ((unsigned long)rd16(es, di + 2) << 16);
     if (q == 0 && sig == 0x32454256UL)         /* "VBE2": 512 Byte, sonst */
         n = 512;                                /* nur 256 (MSD 2.11 legt */
-    AX = vesa_boxq(AX, CX, sig, (unsigned char __far *)vbe_buf); /* 256 an) */
+    AX = vesa_boxq(AX, CX, sig, vbe_buf);        /* 256 an) */
     if (AX != 0x004F)
         return;
     if (q == 0)
         for (i = 0; i < 5; i++) {
             o = po[i];
-            if (*(unsigned *)(vbe_buf + o + 2) == 0x0700 &&
-                *(unsigned *)(vbe_buf + o) < n) {
-                *(unsigned *)(vbe_buf + o) += di;
-                *(unsigned *)(vbe_buf + o + 2) = es;
+            if (*(unsigned __far *)(vbe_buf + o + 2) == 0x0700 &&
+                *(unsigned __far *)(vbe_buf + o) < n) {
+                *(unsigned __far *)(vbe_buf + o) += di;
+                *(unsigned __far *)(vbe_buf + o + 2) = es;
             }
         }
     for (i = 0; i < n; i++)
@@ -3978,7 +3999,6 @@ static unsigned long lpte_get(int t, unsigned long lp);
 #define NXH      16
 struct xmsh { unsigned base, npg; unsigned char used, lock; };
 static struct xmsh xh[NBOX][NXH];
-static pg_t hma_pg[NBOX][16];
 static unsigned char a20_glob[NBOX], a20_loc[NBOX], a20_on[NBOX], hma_used[NBOX];
 static unsigned char umb_ok, umb_free[6];       /* Seiten C8..EF frei    */
 static unsigned char umb_used[NBOX][6], umb_head[NBOX][6];
@@ -4613,7 +4633,6 @@ static void k2_lldt(unsigned sel);
                                            Bloecken - mit 24 bekam Windows
                                            hoechstens 24 MB)               */
 #define DPCT      6                     /* Schachtelung Real Mode        */
-#define LDT_N     512
 #define IDX(s)    ((s) >> 3)
 #define CT_INT    1
 #define CT_CALL   2                     /* 0300h-0302h                   */
@@ -4639,7 +4658,6 @@ struct dpcb { unsigned short psel, ssel; unsigned long poff, soff; };
 static unsigned dp_rmseg[NBOX], dp_stub[NBOX], dp_psp[NBOX];
 static pg_t dp_ldt[NBOX], dp_st[NBOX];        /* LDT-Seite, Zustandsseite */
 static struct desc dp_oldldt[NBOX];
-static unsigned char dp_lmap[NBOX][LDT_N / 8];
 /* Windows (Erweiterung "MS-DOS") braucht wie unter DOSX bis zu 8192
    Selektoren: dann 16 Seiten LDT am Stueck, Belegung in eigener Seite */
 #define LDT_BIG   8192
@@ -6585,7 +6603,7 @@ static void dp_patch_popf(int t, unsigned long lin)
         cli_nd = NCLID;                 /* Ueberlauf: alle 16 gelten     */
     r = (unsigned char)(r - 8);                 /* POP reg -> PUSH reg   */
     lwin(VWIN_IDX, lin + 1);
-    far_copy(KDATA, (unsigned)pf_buf, VWIN, 0, sizeof(pf_buf));
+    far_copy(BOXDAT, FP_OFF(pf_buf), VWIN, 0, sizeof(pf_buf));
     for (i = 1; i < sizeof(pf_buf); i++) {
         if ((unsigned char)pf_buf[i - 1] != r)
             continue;

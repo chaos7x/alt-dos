@@ -1140,7 +1140,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Trennung von Kernel und Subsystemen 6.7/6.8, Versuch 6.99 (GUI/Win16 getrennt), Versionsschema 7.x–9.x (15./17./22.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
-| `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher: `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026; Abschnitt 10: Analyse der Box-Daten in DGROUP, 25.12.2026) |
+| `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher: `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026; Abschnitt 10: große Felder der Box in eigener Seite `BOXDAT` statt DGROUP, 25.12.2026) |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |

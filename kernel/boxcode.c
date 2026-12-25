@@ -39,6 +39,7 @@ unsigned char k3_res;                   /* BOXCODE=RESIDENT               */
 int k3_kb;                              /* MEM: Kernel um so viel KB anders */
 static int k3_slot = -1;                /* Lauf in der Auslagerungsdatei  */
 static pg_t k3_pg, k6_pg;               /* geladene Kopien, 0 = im Abbild */
+static pg_t bd_pg;                      /* Datenseite der Boxen (BOXDAT)  */
 static unsigned k6_n;                   /* Seiten von KTEXT6 (k3_release)  */
 static unsigned char k3_busy;           /* laedt gerade                   */
 static unsigned long k3_last;           /* letzter Takt mit Box           */
@@ -67,7 +68,13 @@ static void k3_drop(void)
     k3_on = 0;
     gdt[KCODE3_IDX].access &= 0x7F;     /* P = 0: vergessener Aufruf -> #NP */
     gdt[KCODE6_IDX].access &= 0x7F;
+    gdt[BOXDAT_IDX].access &= 0x7F;
     irq_restore(f);
+    if (bd_pg) {
+        mem_free(bd_pg, 1);
+        bd_pg = 0;
+        k3_kb -= 4;
+    }
     if (k3_pg) {
         mem_free(k3_pg, K3_PG);
         mem_free(k6_pg, K6_PG);
@@ -111,9 +118,22 @@ int __far k3_load(int t)
     while (k3_busy)                     /* zweiter Box-Start gleichzeitig */
         kf_sleep_ticks(1);
     k3_last = get_ticks();
-    if (k3_on)
+    if (k3_on && bd_pg)
         return 1;
     k3_busy = 1;
+    if (!bd_pg) {                       /* Datenseite, genullt: auch wenn */
+        if (!(bd_pg = kf_mem_get(1))) { /* der Code fest im Speicher ist  */
+            k3_busy = 0;
+            return 0;
+        }
+        set_desc(BOXDAT_IDX, PG_LIN(bd_pg), BOXDAT_SIZE - 1, ACC_KDATA);
+        zero_seg(BOXDAT, BOXDAT_SIZE / 2);
+        k3_kb += 4;
+    }
+    if (k3_on) {
+        k3_busy = 0;
+        return 1;
+    }
     q = 0;
     p = kf_mem_get(K3_PG);
     if (p && (!(q = kf_mem_get(K6_PG)) ||

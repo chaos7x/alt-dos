@@ -244,7 +244,7 @@ machte es häufiger (6 statt 1 von 12 Starts). Jetzt räumt
 QEMU, 8 davon mit Freiräumen; jetzt auch mit 2 MB (3 von 3), dazu 86Box
 386DX/40 mit 4 MB.
 
-## 10. Die Daten der DOS-Box (Analyse, 25.12.2026, nicht umgesetzt)
+## 10. Die Daten der DOS-Box (Analyse und kleine Fassung, 25.12.2026)
 
 Frage: Lassen sich auch die Daten der Box (~9,8 KB) aus DGROUP nehmen und
 nur mit der Box laden? DGROUP hat noch 546 Byte frei (60.894 von 61.440).
@@ -276,3 +276,22 @@ wieder abgeben kann.
 
 Empfehlung: nur die kleine Fassung, und vor allem wegen des Platzes in
 DGROUP, nicht wegen des Arbeitsspeichers.
+
+**Kleine Fassung umgesetzt** (Entscheidung des Nutzers, 25.12.2026):
+
+- `struct boxdat` (`v86.c`) in einer eigenen Seite, fester Selektor
+  `BOXDAT` (`kern.h`). `k3_load` legt sie mit der ersten Box genullt an,
+  auch wenn der Box-Code fest im Speicher bleibt (ab 16 MB,
+  `BOXCODE=RESIDENT`); `k3_drop` gibt sie mit dem Code ab und nimmt P aus
+  dem Deskriptor. MEM zählt sie über `k3_kb`.
+- Zugriff über die Zeigervariable `bd_p`. Hinter einem konstanten
+  Fernzeiger faltet Watcom die Adresse eines Feldes zu einer nahen Zahl,
+  und eine ausdrückliche Umwandlung in einen nahen Zeiger meldet es nicht.
+- DGROUP 60.894 -> 57.070 Byte (4.370 frei), KTEXT3 +256 (64.354),
+  `_TEXT` +159 (64.910).
+
+Geprüft in QEMU: Windows 3.11 (2 MB 2, 4 MB 3, 32 MB 2 Starts), zwei
+Boxen, HMA, `VBETEST`, Abgeben nach 30 s und erneutes Holen; in 86Box:
+386DX/40 4 MB Windows 3.11, 386SX/40 2 MB FreeCOM und GW-BASIC; mit
+`BOXCODE=RESIDENT` Windows 3.11 (QEMU 4 MB). Nicht gelaufen: ein
+32-Bit-DOS-Extender, der `dp_patch` (POPF) braucht.
