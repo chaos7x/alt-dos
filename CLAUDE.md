@@ -1444,6 +1444,9 @@ die Nummern sind in 5.x und 6.x gleich.
 und IPv6-Gateway, Dialog enger für 640x480.
 (214) erledigt 25.12.2026 – SETUP von Diskette 1 fragt: Disketten oder
 Setup-CD (`ask_medium`, für AHA-154x und BIOS ohne Start von CD).
+(215) erledigt 25.12.2026 – Absturz beim Öffnen eines Menüs mit 256 Farben
+(`gdi_save` immer über `SR8`), Hänger nach dem Absturz (`menu_task_end`),
+Neuzeichnen vor der Fehlermeldung (hier gefunden, auf main übernommen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

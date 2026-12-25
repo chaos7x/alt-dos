@@ -1385,7 +1385,10 @@ static BYTE FAR *row8(short y)
 /* Bildbereich sichern und zurueckkopieren (Aufklappmenues, wie
    CS_SAVEBITS bei Windows): beim Schliessen kopiert die Oberflaeche den
    gesicherten Hintergrund zurueck, statt alles darunter neu zu zeichnen.
-   r in Bildschirmkoordinaten; 0 = nicht gesichert (zu gross, kein Platz) */
+   r in Bildschirmkoordinaten; 0 = nicht gesichert (zu gross, kein Platz).
+   Zeilen immer ueber SR8, nie row8: das nimmt das Ziel der letzten
+   Ausgabe, und das kann noch eine Bitmap sein (Word zeichnet seine Leisten
+   dort) - Schutzverletzung beim Aufklappen (25.12.2026) */
 /* 6.6 Stufe 2: beim Direktzeichnen liegt die Sicherung im freien
    Bildspeicher hinter dem Bild (ab SCR_H * 80, ~26 KB je Ebene) und wird
    ueber die Latches kopiert - ein Lese- und ein Schreibzugriff je Byte
@@ -1454,7 +1457,7 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
         dbeg(x0, y0, x1, y1);
     for (y = y0; y < y1; y++)
         for (p = 0; p < np; p++, o += bw) {
-            BYTE FAR *d = b8 ? row8(y) + x0 * bpx : (BYTE FAR *)MKFP(gdir ? phys : pl[p], (WORD)y * 80 + (x0 >> 3));
+            BYTE FAR *d = b8 ? SR8(y) + x0 * bpx : (BYTE FAR *)MKFP(gdir ? phys : pl[p], (WORD)y * 80 + (x0 >> 3));
             if (gdir)
                 plsel((BYTE)p);
             if (back)

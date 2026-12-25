@@ -302,7 +302,7 @@ void gui_main(void)
 {
     char *p, *q;
     int any, t, isprg, busy = 0, ran = 0, kurz;
-    DWORD now, voll = 0;
+    DWORD now, voll = 0, xc_t = 0, xc_q = 0; /* Fehlermeldung wartet seit xc_t, still seit xc_q */
     WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
     {   /* Codesegmente der GUI: erstes (gcrt) bis letztes vor den fernen
@@ -499,8 +499,18 @@ void gui_main(void)
             for (t = 0; t < NWT; t++)           /* erst aufraeumen        */
                 if (wt[t].used && wt[t].state == WT_DEAD)
                     task_reap(t);
-            MessageBox(0, xc_msg, cap, 0x10);   /* MB_ICONSTOP            */
-            xc_msg[0] = 0;
+            /* dann duerfen die uebrigen Programme aufdecken, was unter dem
+               beendeten lag (hoechstens 2 s) - die Meldung haelt diese
+               Schleife an, sein Bild bliebe solange stehen */
+            if (!xc_t)
+                xc_t = xc_q = now;
+            if (pend_any || ran || srv_act)     /* es zeichnet noch einer */
+                xc_q = now;
+            if (now - xc_q > 200 || now - xc_t > 2000) {
+                xc_t = 0;
+                MessageBox(0, xc_msg, cap, 0x10);       /* MB_ICONSTOP    */
+                xc_msg[0] = 0;
+            }
         }
         if (nm_note) {                          /* FX-Programm abgewiesen */
             static const char __far k_nmc[] = "Programm starten";
@@ -559,7 +569,7 @@ void gui_main(void)
             rh_drop();
             reg_drop();
         }
-        if (!any && !srv_pending())
+        if (!any && !xc_msg[0] && !srv_pending())       /* Meldung zeigen */
             break;
         if (kurz && ran) {
             if (srv_act)
