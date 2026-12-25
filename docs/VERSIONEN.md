@@ -1491,6 +1491,10 @@ Neu in 5.7:
     auch per CHS, `HPFS.IFS` früher vorgeladen, Neustart nach 5 Sekunden.
   - Disketten: FM und LESS liegen auf einer späteren Diskette, Diskette 1
     hat danach 47 KB frei.
+  - CHKDSK auf HPFS meldet im Betrieb nicht mehr „nicht sauber
+    abgemeldet“ (`FSI_DIRTY` vom Einhängen); beim Start von Diskette 1/CD
+    keine Zeile für `RUN=`-Programme späterer Disketten (210). SETUP
+    vergleicht PCI-Klassen mit sechs Ziffern (209).
   - Geprüft in QEMU: Win16-Testreihe mit 16 Farben ohne ungeklärte
     Abweichung (vorher 850), CLIPTEST, Treibertest mit gescheitertem INIT,
     Programm-Manager, Start nach hartem Ende, Installation von CD auf eine
@@ -1502,9 +1506,10 @@ Neu in 5.7:
     Testreihe mit 16 und 256 Farben ohne neue Abweichung, CLIPTEST,
     Treiber laden und entladen, Word 6 und Excel 5 einzeln; Programm-
     Manager mit Ausführen/Durchsuchen auch mit 4 MB. Offen: Excel-
-    Tabelle in Word einfügen endet dort mit einer Schutzverletzung in
-    Excel (Ausnahme 13), nicht in QEMU; der Stand vor dem Rückport
-    verhält sich genauso.
+    Tabelle in Word bei 16 MB: Excel bekommt je nach Speicherbild kein
+    64-KB-Segment mehr und endet mit „Nicht genügend Arbeitsspeicher“
+    oder einer Schutzverletzung (86Box immer, QEMU je nach Grafikkarte;
+    vor dem Rückport genauso).
   - Nicht übernommen: Seriell-DDI (150), Mehrsprachigkeit (151),
     Festplatten-Manager (173), GPT (174), Partitionen verlängern (178),
     Geräte-Manager (187), SCSI/IDE-Treiber (194), Audio-CD als WAV (195).

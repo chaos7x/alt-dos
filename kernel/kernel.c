@@ -6895,10 +6895,6 @@ static void run_boot(int s0)
                 ;
             c = rb + n;
             fscopy((char __far *)c, MK_FP(env_sel, env_off(-1) + i + 5), FAPI_ARGLEN);
-            if (!k) {
-                vio_kputs(s0, "\xFE RUN=");
-                vio_kputs(s0, c);
-            }
             for (j = 0; c[j] && c[j] != ' ' && c[j] != '\\' && c[j] != ':'; j++)
                 ;
             if (k && (c[j] == '\\' || c[j] == ':'))
@@ -6907,6 +6903,10 @@ static void run_boot(int s0)
             t = task_create(rb, s0, -1, -1);
         }
         exec_nocon = 0;
+        if (t == -EXEC_ERR_NOTFOUND && (sys_drive < 2 || boot_hpfs == 4))
+            continue;                   /* Setup-Medium: liegt auf einer  */
+        vio_kputs(s0, "\xFE RUN=");     /* spaeteren Diskette             */
+        vio_kputs(s0, c);
         if (t < 0) {
             vio_kputs(s0, " - ");
             vio_kputs(s0, exec_err(-t));

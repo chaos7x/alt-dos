@@ -917,6 +917,15 @@ static void summary(void)
 }
 
 /* ---- Pruefen -------------------------------------------------------------- */
+/* Beim Einhaengen nicht sauber? Die Kennung auf der Platte sagt das im
+   Betrieb nicht: solange das Laufwerk eingehaengt ist, steht sie auf
+   "benutzt" */
+static int was_dirty(void)
+{
+    static struct fapi_fsinfo di;
+    return DosQFSInfo(drive, &di) || (di.flags & FSI_DIRTY);
+}
+
 static int open_vol(unsigned mode)
 {
     static struct fapi_fsinfo fi;
@@ -970,7 +979,7 @@ static int do_check(void)
         return 3;
     }
     now = unix_now();
-    if (sp[8] & 1)
+    if ((sp[8] & 1) && was_dirty())
         puts("Der Datentr\x84ger wurde nicht sauber abgemeldet.\n");
 
     /* Codepage-Tabelle (Gross/Klein) */

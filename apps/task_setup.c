@@ -605,9 +605,10 @@ static unsigned hw_read(unsigned d)
     return nhw;
 }
 
-static unsigned hexv(char **pp, unsigned nd)    /* nd Hex-Ziffern       */
+static unsigned long hexv(char **pp, unsigned nd)   /* nd <= 6 Ziffern  */
 {
-    unsigned v = 0, k;
+    unsigned long v = 0;
+    unsigned k;
     char c;
     for (k = 0; k < nd; k++) {
         c = up(**pp);
@@ -646,10 +647,10 @@ static int pci_hit(char *p)             /* passt eine Kennung?           */
                 if (p - s == 4 ? (pcl[i] & 0xFFFF00UL) == k : pcl[i] == k)
                     return 1;
         } else {
-            v = hexv(&p, 4);
+            v = (unsigned)hexv(&p, 4);
             if (*p == ':')
                 p++;
-            dv2 = hexv(&p, 4);
+            dv2 = (unsigned)hexv(&p, 4);
             for (i = 0; i < npci; i++)
                 if (pv[i] == v && pdv[i] == dv2)
                     return 1;
