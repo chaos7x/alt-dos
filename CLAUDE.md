@@ -1539,6 +1539,10 @@ Grifftabelle, Register im GUI.LOG. 286-Code.
 WM_NCACTIVATE mit lParam, `own_sel`, sättigender Beschnitt (`dev_rect`),
 WNetGetUser mit zwei Argumenten, MDI-Kinder maximiert, ANSI_VAR_FONT,
 OpenJob/SpoolFile; alles 286-Code, neue Testfälle mitnehmen.
+(236) offen – `ISO9660.IFS` (main 473a87fb): Lesemarken für READDIR und
+gemerktes Verzeichnis, DIR auf CDs nicht mehr quadratisch; nur
+`ifs/iso9660.c`, reines C, passt für den 286 (braucht ~3,5 KB mehr Daten
+im Modul). DEM und `vscroll` (dort auch 241b2f9c) gibt es auf 5.x nicht.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
