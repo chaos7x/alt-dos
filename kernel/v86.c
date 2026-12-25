@@ -5603,11 +5603,15 @@ unsigned __far v86_dp31(struct v86_frame *f, int t)
 /* INT n an den Real Mode; INT 21h uebersetzt dosx.c */
 /* Kam das Programm ueber den alten Vektor (Stummel "HLT; n; IRET(D)"), holt
    das IRET die Flags vom Stapel: Ergebnis (CF, ZF ...) dort eintragen, sonst
-   geht ein DOS-Fehler verloren. Der Rahmen steht schon im PM. */
+   geht ein DOS-Fehler verloren. Der Rahmen steht schon im PM. Nicht bei
+   Hardware-Interrupts (08h-0Fh, 1Ch, 70h-77h): dort sind es die Flags des
+   unterbrochenen Programms - es brach sonst Schleifen zu frueh ab. */
 static void stub_fl(struct v86_frame *f, int t)
 {
     unsigned long l;
-    if ((unsigned)f->r.cs != dp_stub[t])
+    unsigned n = ((unsigned)f->r.eip - DP_STUB) >> 2;   /* hinter HLT; n */
+    if ((unsigned)f->r.cs != dp_stub[t] || (n & 0xF8) == 8 || n == 0x1C ||
+        (n & 0xF8) == 0x70)
         return;
     l = dp_32[t] ? f->r.esp + 8 : (f->r.esp & 0xFFFF) + 4;
     l += sel_base(t, (unsigned)f->r.ss);
@@ -7383,9 +7387,11 @@ static unsigned monitor(struct v86_frame *f, int t)
     case 0x9D:                                  /* POPF(D)               */
         v = pop16(&f->r);
         if (o32)                        /* AC (Bit 18), ID (21): echt -
-                                           486/CPUID-Erkennung (MSD) */
+                                           486/CPUID-Erkennung (MSD); der 386
+                                           hat sie nicht (86Box 5.3 merkt sie
+                                           sich trotzdem -> CPUID, #UD) */
             f->r.eflags = (f->r.eflags & ~0x240000UL) |
-                          ((unsigned long)(pop16(&f->r) & 0x24) << 16);
+                          ((unsigned long)(pop16(&f->r) & (cpu_486 ? 0x24 : 0)) << 16);
         set_flags(&f->r, t, v);
         break;
     case 0xCD:                                  /* INT n                 */

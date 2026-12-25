@@ -1860,7 +1860,12 @@ fehl.
   über FCBs (11h–13h).
 - INT 31h läuft über den PM-Vektor: Borlands RTM.EXE hängt sich dort ein
   und reicht über den alten Vektor weiter; `dp_i31` beantwortet beide
-  Wege. Ergebnisflags landen dann im IRET-Rahmen (`stub_fl`).
+  Wege. Ergebnisflags landen dann im IRET-Rahmen (`stub_fl`), aber nie bei
+  Hardware-Interrupts (08h–0Fh, 1Ch, 70h–77h): dort stehen die Flags des
+  unterbrochenen Programms. Die erste Fassung überschrieb sie, wenn der
+  INT-8-Handler von DOS/4GW an den alten Vektor weiterreichte; Schleifen
+  brachen vereinzelt zu früh ab (nur in 86Box aufgefallen: 3 MB
+  beschreiben und vergleichen, danach neun Durchläufe fehlerfrei).
 - 0002h gibt für dasselbe Segment immer denselben Selektor, auch wenn die
   CPU das Benutzt-Bit gesetzt hat (vorher bekam die PSP nach dem ersten
   Zugriff einen neuen, RTM fand seine Programme nicht mehr).
@@ -1891,6 +1896,9 @@ Gut zu wissen:
   und hält sich für Ring 0 ohne DPMI, wenn das haften bleibt. PUSHF meldet
   der Box jetzt immer IOPL 3 (`vflags`), wie EMM386 und wie die CPU mit
   VME. Nachgelesen in `detect.asm` von DOS/32A.
+- AC und ID (EFLAGS Bit 18/21) nimmt POPFD der Box nur ab dem 486 an:
+  86Box 5.3 merkt sie sich auch auf dem 386, DOS/4GW führte darauf CPUID
+  aus (#UD).
 
 ### DPMI 1.0: reservierte Adressen (BCC32, TLINK32 von Borland C++ 4.52)
 
