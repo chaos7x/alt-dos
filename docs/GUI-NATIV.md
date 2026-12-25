@@ -204,6 +204,16 @@ aus der VM des Nutzers gelesen, Code eigen):
 - Titel, die als ein Wort nicht in die Zelle passen („Systemsteuerung“),
   werden wie beim Original zweizeilig geteilt; die Markierung deckt beide
   Zeilen.
+  Seit 25.12.2026 ist die Zelle 76 statt 70 Punkte hoch: ein dritter
+  Titelrest („MS Access Arbeitsgruppen-Administrator“) war unten
+  abgeschnitten.
+- **Vergrößerte Gruppe verkleinern** (25.12.2026, vom Nutzer gemeldet):
+  der Knopf mit dem Doppelpfeil rechts in der Menüleiste blieb gedrückt
+  stehen und tat nichts. `menu_track` (gui/menu.c) kannte mit der Maus nur
+  Einträge mit Klappmenü; ein Befehl der Leiste selbst ging nur per Taste.
+  Jetzt führt ihn das Loslassen darüber aus, Wegziehen bricht ab – für
+  jedes Win16-Programm mit MDI-Fenstern. Fehler seit b6b34b25
+  (15.12.2026), also auch in 6.6 bis 6.6.2 und 5.6 bis 5.6.2.
 
 Im Kern dazu: Rahmen mit WS_THICKFRAME wie Windows 3.1 – außen schwarz,
 zwei Punkte grau, innen eine zweite schwarze Linie um Titel und
