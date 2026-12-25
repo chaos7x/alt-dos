@@ -1533,6 +1533,12 @@ unverändert für den 286. Nicht übernehmen: INT 21h aus dem Protected Mode
 Borland Resource Workshop), `GWL_WNDPROC` eigener Programme als aufrufbare
 Adresse (`proc_out`/`proc_in`; WinSight), `LocalCompact` ohne die nächste
 Grifftabelle, Register im GUI.LOG. 286-Code.
+(235) offen – Win16 (main 02e7ef07, StarOffice 4.0/WordPerfect 6.0,
+`docs/GUI-WIN16.md` dort): Dialoge und DDEML-Fenster nur in ihrer Task
+(`own_only`), ExitWindows/Enum* von vorn nach hinten samt Enkeln,
+WM_NCACTIVATE mit lParam, `own_sel`, sättigender Beschnitt (`dev_rect`),
+WNetGetUser mit zwei Argumenten, MDI-Kinder maximiert, ANSI_VAR_FONT,
+OpenJob/SpoolFile; alles 286-Code, neue Testfälle mitnehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
