@@ -1,12 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Win32s für AT-DOS 6.x
 
-Konzept, Ergebnis der Probe W0 (24.12.2026) und Stand von **W1**
-(25.12.2026). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
+Konzept, Ergebnis der Probe W0 (24.12.2026) und Stand von **W1** und
+**W2** (25.12.2026). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
 25.12.2026 (mit der 6.8 im Hintergrund anfangen, mit eigenen DLLs für die
-Subsysteme). W0 und W1 liegen auf dem Zweig
-`claude/project-thread-nxgicg`; ob W1 nach `main` kommt, entscheidet der
-Nutzer. Nur 6.8 und nur `main`, weder `6.7` noch `5.x`. Grundlage des
+Subsysteme; „auf main, dann W2“). Nur 6.8 und nur `main`, weder `6.7` noch `5.x`. Grundlage des
 Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die
 Importtabellen von fünf echten Win32s-Programmen. Was geschätzt ist, steht
 als geschätzt da.
@@ -94,9 +92,9 @@ DosSegCtl). `ne_cmos` und `ne_sel40` sind geschützt.
 
 ## Stand W1: Lader, KERNEL32, Ausnahmen, TLS (25.12.2026)
 
-Win32-Programme laden jetzt über einen echten PE-Lader und eine eigene
-`KERNEL32.DLL`. Von USER32 und GDI32 gibt es weiter nur die Funktionen, die
-die Testprogramme brauchen; fremde Programme mit Fenstern kommen mit W2.
+Win32-Programme laden über einen echten PE-Lader und eine eigene
+`KERNEL32.DLL`. Größen und Zahlen in diesem Abschnitt sind der Stand von
+W1; USER32, GDI32 und die übrigen DLLs beschreibt der nächste.
 
 ### Die Teile
 
@@ -112,7 +110,7 @@ Kernel (KTEXT5 2.033 Byte, erstes Segment 51).
 - **`WIN32S.DLL`** entsteht wie `WIN16.DLL` (`docs/GUI-WIN16.md`): ein
   Linklauf, `tools/w16split.py` nimmt die Segmente der Klassen `W32CODE` und
   `W32_DATA` heraus, `w32_need` (`gui/w16ldr.c`) füllt sie. Hineinrufen darf
-  die GUI nur die drei Funktionen in `gui/win32s.txt`, sonst bricht der Bau
+  die GUI nur die Funktionen in `gui/win32s.txt`, sonst bricht der Bau
   ab. GUI.EXE, WIN16.DLL und WIN32S.DLL tragen dieselbe Kennung und gehören
   immer zusammen. Fehlt eine Datei, nennt die GUI sie.
 - **`KERNEL32.DLL`** (`win32/`, `wcc386`, ohne Bibliothek) ist eine
@@ -122,9 +120,10 @@ Kernel (KTEXT5 2.033 Byte, erstes Segment 51).
   (`include/w32sys.h`). Die wlink-Zeilen macht `tools/w32exp.py` aus den
   Quellen: `K32 ... WINAPI Name(` genügt für einen neuen Export.
   `tools/petrim.py` nimmt die Nullen der BSS aus der Datei (71 -> 50 KB).
-- **USER32 und GDI32** gibt es nicht als Datei. Ihre Funktionen stehen als
-  Tabelle in `gui/w32api.c` (`F("Name", Funktion, Argumente)`), KERNEL32
-  baut je benutzter Funktion einen Stummel von 20 Byte im Fenster.
+- **USER32 und GDI32** gibt es nicht als Datei. Ihre Funktionen stehen in
+  Tabellen (seit W2 `gui/w32sig.h` und `F("Name", Funktion, Argumente)` in
+  den `gui/w32*.c`), KERNEL32 baut je benutzter Funktion einen Stummel von
+  20 Byte im Fenster.
 
 ### Fenster eines Programms (64 MB linear, nur vorgemerkt)
 
@@ -202,6 +201,73 @@ erst eingelagert wurde (`ne_r3x`, behoben).
 Handler noch einmal, und ESP bleibt nach dem Zweig bis zum Ende der Funktion
 unten (beides ebenso unter Wine). Testcode legt `__try` deshalb in eigene
 Funktionen. `wrc` hängt `.rsrc` an, ohne SizeOfHeaders zu erhöhen.
+
+## Stand W2: USER32, GDI32 und die kleinen DLLs (25.12.2026)
+
+**FreeCell von Microsoft ist spielbar**, Spiel 1 lief in QEMU mit der Maus
+bis zum Sieg; Spielnummer, Statistik, Info und Hilfe gehen. **MIDI JukeBox 2
+startet.** WinImage, SPlot und TechGraf melden, was ihnen fehlt, und brauchen
+W3 oder W4.
+
+### Die Teile
+
+| Datei | Inhalt |
+|---|---|
+| `gui/w32sig.h`, `w32tab.c` | 319 Funktionen, die es in Win16 gleich gibt: je Zeile Name, Win16-Funktion und eine Buchstabenfolge für Ergebnis und Argumente. `w32_sig` setzt sie um |
+| `gui/w32msg.c` | Nachrichten: Nummern (`EM_`, `BM_`, `CB_`, `LB_`, `WM_CTLCOLOR…`), Worte, Strukturen und Texte in beide Richtungen; Stummel für Fensterprozeduren, Zeitgeber, Aufzählungen |
+| `gui/w32user.c` | USER32 mit Strukturen: Klassen, Fenster, Dialoge, Menüs, Zwischenablage, Bildlauf |
+| `gui/w32gdi.c` | GDI32 mit Strukturen, Feldern und Bildbits |
+| `gui/w32res.c` | Ressourcen des PE-Programms; Menüs, Dialoge, Texte und Tastentabellen wandelt sie ins Win16-Format, `gui/w16ldr.c` fragt sie |
+| `gui/w32dlg.c` | COMDLG32 und der Rest von ADVAPI32 |
+| `win32/k32user.c` | Rechtecke, `wsprintf`, `CharNext` in 32 Bit ohne Übergang |
+
+Zusammen 9.800 Zeilen mit W1. Vorhanden sind 272 Funktionen von USER32, 161
+von GDI32, 275 von KERNEL32, 16 von ADVAPI32, 8 von SHELL32, 7 von COMDLG32
+und 5 von WINMM (`mciSendString`, damit MIDI JukeBox startet). `WIN32S.DLL`
+hat 76 KB, `KERNEL32.DLL` 52 KB. Eine eigene CARDS.DLL gibt es nicht,
+FreeCell bringt seine mit.
+
+- **Neue Funktion**: gibt es sie in Win16 mit denselben Werten, genügt eine
+  Zeile `X("Name", win16name, "…")` in `gui/w32sig.h` (Buchstaben stehen dort
+  oben). Sonst eine Funktion mit `F("Name", …)` in der passenden Datei.
+  `tools/w32cov.py -v PROGRAMM.EXE` nennt, was einem Programm fehlt.
+- **Bildbits** werden kopiert (`w32_far`, `w32_fardone`): Selektoren auf das
+  Fenster selbst verweigert der Kernel, weil dort Seiten fehlen können und er
+  an einem Zeiger nicht scheitern darf.
+- **32 Bit statt 16**: Ergebnis von `EndDialog` und `PostQuitMessage` merkt
+  sich der Umschlag, Fenster und Dialoge haben volle 32-Bit-Werte in
+  `SetWindowLong`, mit SendMessage gesendete eigene Nachrichten ein volles
+  `wParam` (gepostete 16 Bit).
+- **Platz**: das Codesegment von `WIN32S.DLL` hat noch 6,7 KB frei. W3
+  braucht ein zweites.
+
+**Noch nicht**: `DLGTEMPLATEEX`/`MENUEX`, Haken, DDE, CRTDLL, COMCTL32, der
+Rest von WINMM (W3), OLE (W4). Fehlt einem Programm etwas, nennt eine
+Meldung die Funktion, die Liste steht in GUI.LOG.
+
+### Geprüft
+
+- **`\DEMO\W32UTEST.EXE`** (`tests/win32/w32utest.c`): 338 Werte zu
+  Fenstern, Nachrichten, Steuerelementen, Dialogen, Menüs, Ressourcen,
+  Zeichnen, Zwischenablage und Registry. Sollwerte aus Wine 9.0
+  (`tests/win32/vergleich.py W32UTEST.LOG soll-u.txt`): **keine Abweichung**
+  in QEMU und in 86Box auf 386DX/40 mit 4 MB und P3B-F mit 8 MB. Wo Windows
+  3.1 anders ist als Wine (Reihenfolge und Beiwerk ab Windows 95), prüft das
+  Programm nur den gemeinsamen Teil.
+- **FreeCell** auf denselben beiden Maschinen: Start, Austeilen, Statistik,
+  Hilfe, Ende. **W32KTEST** in QEMU unverändert 248 von 248.
+- **Win16-Testreihe** (`RUNALL /X`): 13 Protokolle Zeichen für Zeichen wie
+  vorher. Drei Läufe von W32UTEST hintereinander: gleich viel Speicher
+  verfügbar.
+- Die Kosten je Aufruf aus W1 sind nicht neu gemessen.
+
+Gefunden wurden dabei Fehler, die auch für Win16-Programme zählen (behoben):
+`WM_DELETEITEM` kam nie, Programme gaben den Speicher ihrer selbst
+gezeichneten Listen nicht frei; `WM_WINDOWPOSCHANGING` nannte die alte statt
+der neuen Lage, und Änderungen des Programms daran galten nicht;
+`InsertMenu` nach Kennung fand Einträge in Untermenüs nicht; Texte in
+Dialogen zeigten Tabulatoren als Zeichen; `GetWindowPlacement` nannte bei
+versteckten Fenstern 0.
 
 ## Was Win32s ist
 
@@ -348,8 +414,8 @@ W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 | Stufe | Inhalt | fertig, wenn |
 |---|---|---|
 | **W0 Probe** (erledigt 24.12.2026, eigener Zweig) | Fenster und flache Selektoren im Kernel, Minimal-Lader, Umschlag, rund 20 Funktionen | eigenes Testprogramm zeigt ein Fenster und nimmt Eingaben an; Kosten eines Aufrufs gegen Win16 gemessen, QEMU und 86Box |
-| **W1 Kern** (fertig 25.12.2026, eigener Zweig) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
-| **W2 USER/GDI** | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32, CARDS | **FreeCell spielbar**, MIDI JukeBox 2 startet |
+| **W1 Kern** (fertig 25.12.2026) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
+| **W2 USER/GDI** (fertig 25.12.2026) | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32 | **FreeCell spielbar**, MIDI JukeBox 2 startet |
 | **W3 Breite** | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen |
 | **W4 Kür** | OLE32/OLEAUT32 über unser OLE 2, RICHED32 | **TechGraf**, dann Photoshop 3.0.4 |
 
@@ -370,8 +436,8 @@ Einzelposten.
 | NCSA Mosaic 2.1 | bekanntester Fall, Winsock | archive.org, `NCSA_Mosaic` |
 | Photoshop 3.0.4 | großer Brocken, viel Speicher [8] | nur mit eigener Lizenz |
 
-Die ersten fünf sind auf Importe geprüft, gelaufen ist noch keins. Alle
-haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
+Die ersten fünf sind auf Importe geprüft, FreeCell und MIDI JukeBox 2
+laufen (W2). Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
 
 **Sollwerte**: Das echte Win32s in unserer WfW-3.11-VM im erweiterten
 Modus, dazu eine Testreihe `R_W32` nach dem Muster der Win16-Reihe. Fällt

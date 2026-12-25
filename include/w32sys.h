@@ -42,6 +42,8 @@ struct w32start {                       /* von w32_load an KrnlStart      */
     unsigned short show, tid;
     unsigned short envsel, entry_ofs, entry_sel;    /* fuer Stummel       */
     unsigned short pad;
+    /* <- KrnlStart: GlobalAlloc, -Lock, -Unlock, -Size, -Free            */
+    unsigned long  galloc, glock, gunlock, gsize, gfree;
     char path[260];                     /* CP der Dateinamen (OEM)        */
     char cmd[512];                      /* ANSI                           */
 };

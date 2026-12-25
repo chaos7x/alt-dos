@@ -710,7 +710,7 @@ for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
 # WIN32S.DLL (6.8, docs/WIN32S.md): ebenso mit W32CODE und W32_DATA, geladen
 # beim ersten 32-Bit-Programm
-W32FILES="w32 w32api"
+W32FILES="w32 w32api w32res w32msg w32user w32gdi w32dlg w32tab"
 for f in $W32FILES; do
     wcc $GXFLAGS -nc=W32CODE -i=include -fo=$B/gui_$f.o gui/$f.c
 done
@@ -766,7 +766,7 @@ python3 tools/w16split.py split $B gui/win16.txt gui/win32s.txt || exit 1
 K32FLAGS="-q -bt=nt -mf -3s -s -zl -zls -zld -zp8 -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h"
 K32OBJ=$B/k32asm.o
 nasm -f obj -o $B/k32asm.o win32/k32asm.asm
-for f in str mem ldr file nls misc seh; do
+for f in str mem ldr file nls misc seh user; do
     wcc386 $K32FLAGS -fo=$B/k32$f.o win32/k32$f.c
     K32OBJ=$K32OBJ,$B/k32$f.o
 done
@@ -831,6 +831,13 @@ wlink option quiet format windows nt runtime windows=3.10 name $B/w32ktest.exe \
       option stack=0x100000 file $B/w32ktest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
       library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib
 wrc -q -bt=nt -i=$WATCOM/h/nt -i=$WATCOM/h -fo=$B/w32ktest.res tests/win32/w32ktest.rc $B/w32ktest.exe
+# W32UTEST.EXE: USER32, GDI32, ADVAPI32 gegen Wine (nur Platte, \DEMO)
+wcc386 -q -bt=nt -mf -3s -s -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32utest.o tests/win32/w32utest.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32utest.exe \
+      option stack=0x40000 file $B/w32utest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib,advapi32.lib
+wrc -q -bt=nt -i=$WATCOM/h/nt -i=$WATCOM/h -fo=$B/w32utest.res tests/win32/w32utest.rc $B/w32utest.exe
 # Pruefprogramm der Aufnahme in MMSYSTEM (nur Platte, docs/MULTIMEDIA.md)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/mmtest.o gui/demo/mmtest.c
@@ -1008,7 +1015,7 @@ DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TA
 # Werkzeuge der Setup-Diskette 2 (Packprogramme, GNU-Textwerkzeuge, ...)
 HDDOS="$B/task_setver.exe SETVER.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
 # Testprogramme (Setup-Diskette 2)
-HDDEMO="$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w32test.exe W32TEST.EXE  $B/w32tst16.exe W32TST16.EXE  $B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_colors.exe COLORS.EXE  $B/task_mousetst.exe MOUSETST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
+HDDEMO="$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w32test.exe W32TEST.EXE  $B/w32tst16.exe W32TST16.EXE  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_colors.exe COLORS.EXE  $B/task_mousetst.exe MOUSETST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
 # Startabbild der DOS-Box (Phase 3): 360-KB-Diskette mit FreeDOS-Bootsektor,
 # KERNEL.SYS zuerst (der Bootsektor folgt der FAT-Kette), FreeCOM, BOXSHELL
 echo "DOS-Box: Startabbild freedos.img"
@@ -1258,6 +1265,7 @@ TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
+TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"

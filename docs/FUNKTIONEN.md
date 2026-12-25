@@ -203,11 +203,13 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - Seit 6.8 liegt die Win16-Schicht in `\DOS\SYSTEM\WIN16.DLL` und wird erst
   mit dem ersten Windows-Programm geladen; wer nur eigene Programme benutzt,
   spart rund 300 KB (`docs/GUI-WIN16.md` „WIN16.DLL“)
-- Win32s, Stufe W1 (6.8): 32-Bit-Windows-Programme (PE) laufen über
+- Win32s, Stufe W2 (6.8): 32-Bit-Windows-Programme (PE) laufen über
   `WIN32S.DLL` und die eigene `KERNEL32.DLL` in einem eigenen, geschützten
-  64-MB-Fenster, mit Ausnahmebehandlung und TLS; von USER32/GDI32 erst das
-  Nötigste. Beispiele `\DEMO\W32TEST.EXE` und `W32KTEST.EXE`
-  (`docs/WIN32S.md`)
+  64-MB-Fenster, mit Ausnahmebehandlung und TLS; dazu USER32, GDI32,
+  ADVAPI32, SHELL32 und COMDLG32 (rund 460 Funktionen, Dialoge, Menüs,
+  Ressourcen). FreeCell ist spielbar, MIDI JukeBox 2 startet; CRTDLL,
+  COMCTL32 und OLE fehlen noch. Prüfprogramme `\DEMO\W32TEST.EXE`,
+  `W32KTEST.EXE` und `W32UTEST.EXE` (`docs/WIN32S.md`)
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich

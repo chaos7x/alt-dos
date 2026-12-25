@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include <windows.h>
+
+// Typ 2 = RT_BITMAP, 8 x 8, einfarbig, ohne Dateikopf; Zeilen von unten
+BILD 2
+BEGIN
+    40L, 8L, 8L, 1, 1, 0L, 32L, 0L, 0L, 0L, 0L,
+    0L, 0x00FFFFFFL,
+    0x81L, 0x42L, 0x24L, 0x18L, 0x18L, 0x24L, 0x42L, 0xFFL
+END
+
+MENUE MENU
+BEGIN
+    POPUP "&Datei"
+    BEGIN
+        MENUITEM "&Neu\tF2", 100
+        MENUITEM SEPARATOR
+        MENUITEM "Grau", 101, GRAYED
+        MENUITEM "Haken", 102, CHECKED
+        POPUP "Unter"
+        BEGIN
+            MENUITEM "Tief", 110
+        END
+    END
+    MENUITEM "&Hilfe", 200, HELP
+END
+
+TASTEN ACCELERATORS
+BEGIN
+    VK_F2, 100, VIRTKEY
+    "Q", 101, VIRTKEY, CONTROL
+    "^B", 102
+    "x", 103, ASCII
+END
+
+DLG DIALOG 10, 10, 160, 100
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dialog\374"
+BEGIN
+    LTEXT "Name:", 10, 5, 5, 40, 10
+    EDITTEXT 11, 50, 5, 80, 12, ES_AUTOHSCROLL
+    COMBOBOX 12, 50, 20, 80, 50, CBS_DROPDOWNLIST | WS_TABSTOP
+    LISTBOX 13, 5, 35, 60, 30, LBS_NOTIFY | WS_TABSTOP | WS_BORDER
+    AUTOCHECKBOX "&Haken", 14, 70, 40, 50, 10
+    AUTORADIOBUTTON "A", 15, 70, 52, 30, 10, WS_GROUP
+    AUTORADIOBUTTON "B", 16, 105, 52, 30, 10
+    SCROLLBAR 17, 5, 68, 60, 10
+    DEFPUSHBUTTON "OK", IDOK, 20, 80, 40, 14
+    PUSHBUTTON "Abbruch", IDCANCEL, 80, 80, 40, 14
+END
+
+STRINGTABLE
+BEGIN
+    1 "Eins"
+    15 "F\374nfzehn"
+    16 "Sechzehn"
+    4000 "Weit weg"
+END
+
+ROH RCDATA
+BEGIN
+    1, 2, "abc", 0x12345678L
+END

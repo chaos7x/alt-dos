@@ -64,13 +64,68 @@ static int rdat(WORD bs, WORD fh, DWORD pos, void FAR *p, WORD n)
     return fapi_sel(NK_READ, bs, fh, OFFOF(p), n) == n;
 }
 /* Seiten des Fensters belegen, freigeben, schuetzen (SEG_W32MEM) */
-static int wmem(struct w32env FAR *e, WORD op, DWORD off, DWORD len)
+int w32_mem(struct w32env FAR *e, WORD op, DWORD off, DWORD len)
 {
     e->m.off = off;
     e->m.len = len;
     e->m.op = op;
     return !NK_FAILED(fapi_sel(NK_SEGCTL, SELOF(e), SEG_W32MEM, e->dsel, OFFOF(&e->m)));
 }
+WORD  API GlobalAlloc(WORD flags, DWORD size);
+WORD  API GlobalFree(WORD h);
+DWORD API GlobalLock(WORD h);
+static void far_mv(struct w32env FAR *e, BYTE FAR *p, WORD out);
+
+/* Speicher des Programms fuer Win16-Funktionen (w32.h). Selektoren auf das
+   Fenster selbst gibt der Kernel nicht her (SEG_SETDESC, own_lp: dort koennen
+   Seiten fehlen, und der Kernel darf an einem Zeiger nicht scheitern) */
+void FAR *w32_far(DWORD off, DWORD len, int in)
+{
+    struct w32env FAR *e = ENV;
+    BYTE FAR *p;
+    w32_fardone(0);
+    if (!len || off > W32_WIN - len || !(e->bh = GlobalAlloc(0x42, len)))
+        return 0;
+    e->boff = off;
+    e->blen = len;
+    p = (BYTE FAR *)GlobalLock(e->bh);
+    if (in)
+        far_mv(e, p, 0);
+    return p;
+}
+static void far_mv(struct w32env FAR *e, BYTE FAR *p, WORD out)
+{
+    DWORD o = e->boff, n = e->blen;
+    WORD s = SELOF(p), k = 0, m;
+    for (; n; n -= m, o += m) {
+        m = n > 0x8000UL ? 0x8000 : (WORD)n;
+        w32_cpy(e->dsel, o, MKFP(s, k), m, out);
+        if (!(k += 0x8000))
+            s += 8;
+    }
+}
+void w32_fardone(int out)
+{
+    struct w32env FAR *e = ENV;
+    if (!e->bh)
+        return;
+    if (out)
+        far_mv(e, (BYTE FAR *)GlobalLock(e->bh), 1);
+    GlobalFree(e->bh);
+    e->bh = 0;
+}
+/* Halde von KERNEL32.DLL */
+DWORD w32_galloc(WORD fl, DWORD n)
+{
+    DWORD a[2];
+    a[0] = fl; a[1] = n;
+    return w32_call(START->galloc, 2, a);
+}
+DWORD w32_glock(DWORD h) { return w32_call(START->glock, 1, &h); }
+void  w32_gunlock(DWORD h) { w32_call(START->gunlock, 1, &h); }
+DWORD w32_gsize(DWORD h) { return w32_call(START->gsize, 1, &h); }
+void  w32_gfree(DWORD h) { w32_call(START->gfree, 1, &h); }
+
 static DWORD rd4(WORD sel, DWORD off)
 {
     DWORD v;
@@ -97,7 +152,7 @@ static DWORD k32_load(WORD bs, struct w32env FAR *e)
     if (!rdat(bs, fh, 0, b->data, 64) || b->data[0] != 'M' ||
         !(pe = *(DWORD FAR *)(b->data + 60)) || !rdat(bs, fh, pe, &b->h, sizeof(b->h)) ||
         b->h.sig != 0x4550 || b->h.base != W32_K32BASE || b->h.image > W32_STUBS - W32_K32BASE ||
-        !wmem(e, W32M_COMMIT, W32_K32BASE, 0x1000) || !rdat(bs, fh, 0, b->data, (WORD)b->h.hdrs))
+        !w32_mem(e, W32M_COMMIT, W32_K32BASE, 0x1000) || !rdat(bs, fh, 0, b->data, (WORD)b->h.hdrs))
         goto out;
     st->k32_size = b->h.image;
     w32_cpy(e->dsel, W32_K32BASE, b->data, (WORD)b->h.hdrs, 1);
@@ -107,7 +162,7 @@ static DWORD k32_load(WORD bs, struct w32env FAR *e)
         n = b->s.vsize ? b->s.vsize : b->s.rsize;
         if (!n)
             continue;
-        if (!wmem(e, W32M_COMMIT, W32_K32BASE + b->s.rva, n))
+        if (!w32_mem(e, W32M_COMMIT, W32_K32BASE + b->s.rva, n))
             goto out;
         if (b->s.rsize < n)
             n = b->s.rsize;
@@ -120,7 +175,7 @@ static DWORD k32_load(WORD bs, struct w32env FAR *e)
             w32_cpy(e->dsel, W32_K32BASE + b->s.rva + o, b->data, k, 1);
         }
     }
-    if (!wmem(e, W32M_COMMIT, W32_STUBS, 0x1000))
+    if (!w32_mem(e, W32M_COMMIT, W32_STUBS, 0x1000))
         goto out;
     *(WORD FAR *)(c + 3) = SELOF(e);
     c[0] = 0xB8;                        /* mov eax, Umschlag << 16 | Zahl */
@@ -145,7 +200,7 @@ static DWORD k32_load(WORD bs, struct w32env FAR *e)
             }
             *(WORD FAR *)(c + 1) = f.n;
             *(DWORD FAR *)(c + 6) = (DWORD)f.fn;
-            *(WORD FAR *)(c + 18) = f.n * 4;
+            *(WORD FAR *)(c + 18) = (f.n & 0xFF) * 4;
             w32_cpy(e->dsel, stub, c, W32_STUBSZ, 1);
             w32_cpy(e->dsel, iat, &stub, 4, 1);
             stub += W32_STUBSZ;
@@ -174,6 +229,8 @@ static void w32_free(struct w32env FAR *e)
         seg_del(e->cs16);
     if (e->fsel)
         seg_del(e->fsel);
+    if (e->names)
+        seg_del(e->names);
     seg_del(e->csel);
     seg_del(SELOF(e));
     seg_del(dsel);                      /* gibt das Fenster frei          */
@@ -243,7 +300,7 @@ int w32_load(int t, LPCSTR path, LPCSTR args, WORD show)
     s->entry_sel = SELOF((void FAR *)w32_entry);
     full_path(path, s->path, sizeof(s->path));
     fstrncpy(s->cmd, args, sizeof(s->cmd));
-    if (!wmem(e, W32M_COMMIT, e->stk, W32_STK0))
+    if (!w32_mem(e, W32M_COMMIT, e->stk, W32_STK0))
         goto fail;
     e->esp = W32_STKTOP - 16;
     e->cb = 0xFFFFFFFFUL;
@@ -356,7 +413,7 @@ static int stk_grow(struct w32env FAR *e, DWORD a)
     if (lo < s->stk_low + STK_RES)
         lo = s->stk_low + STK_RES;
     if (lo < e->stk) {
-        if (!wmem(e, W32M_COMMIT, lo, e->stk - lo))
+        if (!w32_mem(e, W32M_COMMIT, lo, e->stk - lo))
             return 0;
         e->stk = lo;
         ((DWORD FAR *)MKFP(SELOF(e), W32E_TEB))[2] = lo;
@@ -423,11 +480,11 @@ int w32_xcpt(struct fapi_xcpt_info FAR *i)
     if (o < e->stk && o >= s->stk_low && !stk_grow(e, o)) {
         /* letzte Seiten fuer den Handler (danach ist keine Reserve mehr da:
            ein zweites Mal faellt der Zugriff unter den Stapel, wie bei NT) */
-        if (!wmem(e, W32M_COMMIT, s->stk_low, STK_RES))
+        if (!w32_mem(e, W32M_COMMIT, s->stk_low, STK_RES))
             return 1;
         e->stk = ((DWORD FAR *)MKFP(SELOF(e), W32E_TEB))[2] = s->stk_low;
     }
-    if (!wmem(e, W32M_TEST, o, sizeof(f)))
+    if (!w32_mem(e, W32M_TEST, o, sizeof(f)))
         return 1;
     f.rec = o + 12;
     f.ctx = o + 12 + sizeof(f.r);
@@ -491,7 +548,7 @@ static DWORD __far __cdecl s_Find(DWORD dll, DWORD name, DWORD out)
 }
 static DWORD __far __cdecl s_Mem(DWORD op, DWORD off, DWORD len)
 {
-    return !wmem(ENV, LOWORD(op), off, len);
+    return !w32_mem(ENV, LOWORD(op), off, len);
 }
 static DWORD __far __cdecl s_Dos(DWORD r)
 {

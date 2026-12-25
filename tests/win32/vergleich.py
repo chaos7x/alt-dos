@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""W32KTEST.LOG mit den Sollwerten vergleichen (docs/WIN32S.md)
+"""W32KTEST.LOG, W32UTEST.LOG mit den Sollwerten vergleichen (docs/WIN32S.md)
 
     vergleich.py W32KTEST.LOG       -> 0 = gleich, sonst Abweichungen
+    vergleich.py W32UTEST.LOG soll-u.txt
 
 soll.txt stammt aus einem Lauf von W32KTEST.EXE unter Wine 9.0. Von Hand
 gesetzt sind nur die beiden Zeilen `fenster.*`: Wine gibt nach 28 Ausnahmen
 quer durch eine Fensterprozedur auf, 2000 von 2000 ist das Ziel. Zeilen mit
-# haengen vom Rechner ab und zaehlen nicht.
+# haengen vom Rechner ab und zaehlen nicht. soll-u.txt: W32UTEST.EXE unter
+Wine 9.0, ohne Aenderung von Hand.
 """
 import difflib
 import os
@@ -20,7 +22,7 @@ def lies(p):
                 if z and not z.startswith('#')]
 
 
-a = lies(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'soll.txt'))
+a = lies(os.path.join(os.path.dirname(os.path.abspath(__file__)), sys.argv[2] if len(sys.argv) > 2 else 'soll.txt'))
 b = lies(sys.argv[1])
 d = [z for z in difflib.unified_diff(a, b, 'soll', 'ist', lineterm='', n=0) if z[0] in '+-']
 for z in d[2:]:

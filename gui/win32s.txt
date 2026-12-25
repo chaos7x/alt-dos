@@ -4,3 +4,7 @@
 w32_load_
 w32_end_
 w32_xcpt_
+w32_res_find_
+w32_res_size_
+w32_res_load_
+w32_res_read_

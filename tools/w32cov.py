@@ -5,9 +5,11 @@
     w32cov.py [-d DLL] [-v] PROGRAMM.EXE ...
 
 Zaehlt die Importe von 32-Bit-Programmen gegen das, was es gibt: Exporte
-von build/kernel32.dll und die Tabelle in gui/w32api.c. Liest nur die
+von build/kernel32.dll, die Liste in gui/w32sig.h und die Tabellen in
+gui/w32*.c. Liest nur die
 Importtabellen. -v nennt, was fehlt, -d beschraenkt auf eine DLL.
 """
+import glob
 import re
 import struct
 import sys
@@ -55,13 +57,21 @@ class PE:
 
 
 def vorhanden():
-    da = {('KERNEL32', n) for n in PE('build/kernel32.dll').exports()}
-    dll = ''
-    for l in open('gui/w32api.c', encoding='utf-8'):
-        if m := re.match(r'\s*D\("(\w+)"\)', l):
-            dll = m[1]
-        elif m := re.match(r'\s*F\("(\w+)"', l):
-            da.add((dll, m[1]))
+    k32 = PE('build/kernel32.dll').exports()
+    da = {('KERNEL32', n) for n in k32}
+    # win32/k32user.c: USER32-Funktionen, die KERNEL32.DLL selbst rechnet
+    for m in re.finditer(r'\bWINAPIV? (\w+)\(', open('win32/k32user.c', encoding='utf-8').read()):
+        if m[1] in k32:
+            da.add(('USER32', m[1]))
+    for f in ['gui/w32sig.h'] + sorted(glob.glob('gui/w32*.c')):
+        dll = {'w32user': 'USER32', 'w32msg': 'USER32', 'w32gdi': 'GDI32'}.get(f[4:-2], '')
+        for l in open(f, encoding='utf-8'):
+            if m := re.search(r'^(?:static )?const struct w32imp __far w32_(\w*)tab\b', l):
+                dll = {"": "KERNEL32", "dlg": "COMDLG32", 'adv': 'ADVAPI32'}.get(m[1], dll)
+            if m := re.match(r'\s*[LD]\("(\w+)"\)', l):
+                dll = m[1]
+            elif m := re.match(r'\s*[XF]\("(\w+)"', l):
+                da.add((dll, m[1]))
     return da
 
 

@@ -20,12 +20,14 @@ for f in sys.argv[2:i]:
         n = d[m.start():m.start() + d[m.start() - 1]]
         if re.fullmatch(rb'_\w+@\d+', n):
             sym[n[1:n.index(b'@')].decode()] = n.decode()
+    for m in re.finditer(rb'\x0a_(wsprintfA)', d):      # WINAPIV: cdecl
+        sym['wsprintfA'] = '_wsprintfA'
 tab = open(sys.argv[1], encoding='latin-1').read()
-tab = set(re.findall(r'F\("(\w+)"', tab[tab.index('D("KERNEL32")'):tab.index('D("USER32")')]))
+tab = set(re.findall(r'F\("(\w+)"', tab))
 exp = set()
 for f in sys.argv[i + 1:]:
     t = open(f, encoding='latin-1').read()
-    exp |= set(re.findall(r'^K32\b[^;{(]*?\bWINAPI\s+(\w+)\s*\(', t, re.M))
+    exp |= set(re.findall(r'^K32\b[^;{(]*?\bWINAPIV?\s+(\w+)\s*\(', t, re.M))
     exp |= set(re.findall(r'^NOCON\((\w+)', t, re.M)) | set(re.findall(r'^; K32 (\w+)', t, re.M))
 fehlt = sorted(exp - set(sym))
 if fehlt:

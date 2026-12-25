@@ -23,6 +23,9 @@ W_GDS   equ     1Ch                     ; DGROUP der GUI
 W_ERET  equ     20h                     ; Ruecksprungstelle im Fenster
 W_CB    equ     24h                     ; ESP, ab dem der letzte w32_call lief
 W_FN    equ     28h                     ; Ziel von w32_entry
+W_XL    equ     2Ch                     ; laufende Nachrichten (w32msg.c), je
+                                        ; ein Wort xl und xf
+W_XL0   equ     30h                     ; dasselbe beim Eintritt in w32_entry
 
 segment W32THK_TEXT public class=W32CODE align=1 use16
 
@@ -30,7 +33,9 @@ segment W32THK_TEXT public class=W32CODE align=1 use16
 ; Ausnahme (__except, longjmp) ueber den gerufenen 32-Bit-Teil hinweg, kommt
 ; dieser Aufruf nie zurueck: sein Eintrag ist daran zu erkennen, dass ESP
 ; (EDX) wieder bei oder ueber W_CB liegt, und faellt beim naechsten Uebergang
-; weg. In w32_ret ist EDX = W_CB der eigene, gueltige Eintrag.
+; weg. In w32_ret ist EDX = W_CB der eigene, gueltige Eintrag. Die Kette der
+; laufenden Nachrichten gilt dann wieder wie beim Eintritt in den
+; w32_entry, aus dem der weggefallene w32_call kam (dort gesichert).
 %macro CLEANUP 1                        ; %1 = Sprung bei gueltigem Eintrag
         mov     sp, [ss:W_SP]
 %%l:    cmp     edx, [ss:W_CB]
@@ -38,6 +43,9 @@ segment W32THK_TEXT public class=W32CODE align=1 use16
         pop     word [ss:W_SP]
         pop     dword [ss:W_CB]
         pop     dword [ss:W_ESP]
+        pop     dword [ss:W_XL0]
+        push    dword [ss:W_XL0]
+        pop     dword [ss:W_XL]
         mov     sp, [ss:W_SP]
         jmp     %%l
 %%ok:
@@ -46,7 +54,9 @@ segment W32THK_TEXT public class=W32CODE align=1 use16
 ; Stummel im Fenster (32 Bit, include/w32sys.h): mov eax, Umschlag << 16 |
 ; Anzahl; mov ecx, Fernzeiger; call far w32_entry; ret Anzahl * 4. Die
 ; Argumente (je 32 Bit) kommen auf den 16-Bit-Stapel, die Funktion ist
-; cdecl und gibt DX:AX zurueck.
+; cdecl und gibt DX:AX zurueck. Bit 15 der Anzahl: ECX zeigt auf einen
+; Eintrag der Tabelle in w32tab.c, gerufen wird w32_sig(Eintrag, Argumente).
+extern _w32_sig
 global _w32_entry
 _w32_entry:
         mov     edx, esp
@@ -60,9 +70,11 @@ _w32_entry:
         push    edx
         mov     [ss:W_ESP], edx
         mov     [ss:W_FN], ecx
+        mov     ecx, [ss:W_XL]
+        mov     [ss:W_XL0], ecx
         shr     eax, 16
         mov     bp, ax                  ; Anzahl
-        mov     ecx, eax
+        movzx   ecx, al
         jcxz    .go
         mov     es, [ss:W_DSEL]
         lea     ebx, [edx+12+ecx*4]     ; hinter dem letzten Argument
@@ -70,7 +82,14 @@ _w32_entry:
         push    dword [es:ebx]
         dec     cx
         jnz     .arg
-.go:    shl     bp, 2
+.go:    or      bp, bp
+        jns     .dir
+        push    dword [ss:W_FN]
+        mov     word [ss:W_FN], _w32_sig
+        mov     word [ss:W_FN+2], seg _w32_sig
+        and     bp, 0FFh
+        inc     bp
+.dir:   shl     bp, 2
         mov     ds, [ss:W_GDS]
         cld
         call    far [ss:W_FN]
@@ -101,6 +120,7 @@ _w32_call:
         push    di
         push    ds
         push    es
+        push    dword [ss:W_XL0]
         mov     edi, [ss:W_ESP]
         push    edi
         push    dword [ss:W_CB]
@@ -144,6 +164,7 @@ _w32_ret:
         pop     word [ss:W_SP]
         pop     dword [ss:W_CB]
         pop     dword [ss:W_ESP]
+        pop     dword [ss:W_XL0]
         pop     es
         pop     ds
         pop     di
@@ -170,17 +191,56 @@ _w32_go:
         o32 lss esp, [esp]
         o32 iret
 
-; Fensterprozedur einer Win32-Klasse, gerufen ueber den Stummel der Klasse
-; (push dword proc32; jmp far w32_wproc) wie jede Win16-Prozedur: proc32
-; unter die Ruecksprungadresse, dann W32_WP(h, m, wp, lp, proc32) (Pascal)
-extern W32_WP
-global _w32_wproc
-_w32_wproc:
+; Prozeduren des Programms, gerufen ueber ihre Stummel (w32msg.c mkproc:
+; push dword proc32; jmp far ...) wie jede Win16-Prozedur: proc32 unter die
+; Ruecksprungadresse, dann die Pascal-Funktion mit proc32 als letztem Argument
+%macro PROC 2
+extern %2
+global %1
+%1:
         pop     ecx
         pop     edx
         push    ecx
         push    edx
-        jmp     far W32_WP
+        jmp     far %2
+%endmacro
+        PROC _w32_wproc, W32_WP         ; Fenster und Dialoge
+        PROC _w32_tproc, W32_TP         ; Zeitgeber
+        PROC _w32_eproc, W32_EP         ; EnumWindows ...
+        PROC _w32_dproc, W32_DP         ; LineDDA
+        PROC _w32_fproc, W32_FP         ; EnumFonts
+        PROC _w32_aproc, W32_AP         ; SetAbortProc
+
+; long w32_pcall(void far *fn, const WORD far *w, WORD n)  cdecl: Pascal-
+; Funktion fn mit n Worten rufen, w[0] zuerst auf den Stapel
+global _w32_pcall
+_w32_pcall:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        push    es
+        mov     cx, [bp+14]
+        jcxz    .go
+        push    ds
+        lds     si, [bp+10]
+        pop     es
+.l:     push    word [si]
+        add     si, 2
+        dec     cx
+        jnz     .l
+        push    es
+        pop     ds
+.go:    cld
+        call    far [bp+6]
+        lea     sp, [bp-8]
+        pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     bp
+        retf
 
 ; void w32_cpy(WORD sel, DWORD off, void far *p, WORD n, WORD out)  cdecl
 ; n Byte zwischen sel:off (flach) und p; out = 1: p -> sel:off

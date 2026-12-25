@@ -1996,10 +1996,23 @@ static WORD res_nametab(int m, LPCSTR type, LPCSTR name)
     return r;
 }
 
+/* 32-Bit-Programm: Modul ohne Segmente (w32_load), Ressourcen im Fenster
+   des Programms (gui/w32res.c) */
+DWORD w32_res_find(int m, LPCSTR type, LPCSTR name);
+DWORD w32_res_size(DWORD id);
+WORD  w32_res_load(DWORD id);
+int   w32_res_read(DWORD id, DWORD off, WORD sel, WORD n);
+static int res_w32(int m)
+{
+    return w32_on && !wm[m].nseg && !wm[m].seg_sel && !wm[m].res_sel;
+}
+
 DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
 {
     struct w16mod FAR *w;
     WORD o = 2, cnt, k;
+    if (m >= 0 && m < NMOD && wm[m].used && res_w32(m))
+        return w32_res_find(m, type, name);
     if (m < 0 || m >= NMOD || !wm[m].used || !wm[m].res_sel)
         return 0;
     w = &wm[m];
@@ -2028,6 +2041,8 @@ DWORD w16_res_size(DWORD id)
     int m = HIWORD(id) - 1;
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
+    if (res_w32(m))
+        return w32_res_size(id);
     return (DWORD)*(WORD FAR *)MKFP(wm[m].res_sel, LOWORD(id) + 2) << wm[m].rsh;
 }
 
@@ -2107,6 +2122,8 @@ WORD w16_res_load(int m, DWORD id)
     m = HIWORD(id) - 1;
     if (m < 0 || m >= NMOD || !wm[m].used)
         return 0;
+    if (res_w32(m))
+        return w32_res_load(id);
     w = &wm[m];
     if (w->mdb) {                       /* selbstladend: Lader der Ressource? */
         DWORD hp = res_handler(w, LOWORD(id));
@@ -2178,6 +2195,8 @@ int w16_res_read(DWORD id, DWORD off, WORD sel, WORD n)
     int m = HIWORD(id) - 1, bad;
     if (m < 0 || m >= NMOD || !wm[m].used || off + n > w16_res_size(id))
         return 1;
+    if (res_w32(m))
+        return w32_res_read(id, off, sel, n);
     fstrncpy(lpath, wm[m].path, sizeof(lpath));
     lh = DosOpen(lpath);
     if (NK_FAILED(lh))

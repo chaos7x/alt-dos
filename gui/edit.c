@@ -913,8 +913,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         e->lim = e->ml ? 0 : 0x7FFF;
         e->xgoal = 0xFFFF;
         e->lseg = seg_new(e->ml ? NLINE * 2 : 16);
-        if (task_of_inst(hinst) >= 0)
-            e->ds = hinst;
+        if (task_of_inst(hinst) >= 0 && *(WORD FAR *)MKFP(hinst, 6))
+            e->ds = hinst;                      /* Win32: keine Halde    */
         else {
             e->own = seg_new(1024);
             e->ds = e->own;

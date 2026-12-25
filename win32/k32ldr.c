@@ -136,18 +136,36 @@ static u32 stub(const struct w32find *f)
     *(u32 *)(c + 11) = START->entry_ofs;
     *(u16 *)(c + 15) = START->entry_sel;
     c[17] = 0xC2;
-    *(u16 *)(c + 18) = (u16)(f->nargs * 4);
+    *(u16 *)(c + 18) = (u16)((f->nargs & 0xFF) * 4);
     return (u32)c;
 }
 
 /* ---- Exporte --------------------------------------------------------------- */
 static struct mod *load(const char *name, u32 fl);
 
+/* Name im Verzeichnis e der DLL bei b -> Nummer, sonst FFFFFFFFh */
+static u32 exp_name(u32 b, const IMAGE_EXPORT_DIRECTORY *e, const char *name)
+{
+    u32 *n = (u32 *)(b + e->AddressOfNames), lo, hi;
+    for (lo = 0, hi = e->NumberOfNames; lo < hi; ) {
+        u32 k = (lo + hi) >> 1;
+        const u8 *x = (const u8 *)name, *y = (const u8 *)(b + n[k]);
+        while (*x && *x == *y)
+            x++, y++;
+        if (*x == *y)
+            return ((u16 *)(b + e->AddressOfNameOrdinals))[k];
+        if (*x < *y)
+            hi = k;
+        else
+            lo = k + 1;
+    }
+    return 0xFFFFFFFFUL;
+}
 static u32 export(struct mod *m, const char *name)      /* oder Nummer    */
 {
     IMAGE_EXPORT_DIRECTORY *e;
     struct w32find f;
-    u32 b = m->base, i, lo, hi, rva, len;
+    u32 b = m->base, i, rva, len;
     char t[80];
     if (m->base == W32_K32BASE || !(m->flags & MF_BRIDGE)) {
         rva = DIR(b, 0).VirtualAddress;
@@ -157,24 +175,8 @@ static u32 export(struct mod *m, const char *name)      /* oder Nummer    */
         e = (IMAGE_EXPORT_DIRECTORY *)(b + rva);
         if ((u32)name < 0x10000)
             i = (u32)name - e->Base;
-        else {
-            u32 *n = (u32 *)(b + e->AddressOfNames);
-            i = 0xFFFFFFFFUL;
-            for (lo = 0, hi = e->NumberOfNames; lo < hi; ) {
-                u32 k = (lo + hi) >> 1;
-                const u8 *x = (const u8 *)name, *y = (const u8 *)(b + n[k]);
-                while (*x && *x == *y)
-                    x++, y++;
-                if (*x == *y) {
-                    i = ((u16 *)(b + e->AddressOfNameOrdinals))[k];
-                    break;
-                }
-                if (*x < *y)
-                    hi = k;
-                else
-                    lo = k + 1;
-            }
-        }
+        else
+            i = exp_name(b, e, name);
         if (i < e->NumberOfFunctions && (i = ((u32 *)(b + e->AddressOfFunctions))[i]) != 0) {
             const char *s = (const char *)(b + i);
             u32 k;
@@ -199,6 +201,13 @@ static u32 export(struct mod *m, const char *name)      /* oder Nummer    */
     if ((u32)name < 0x10000) {
         ord_name(t, (u32)name);
         name = t;
+    }
+    if (m->base != W32_K32BASE) {       /* USER32 ...: was in 32 Bit laeuft,
+                                           steht in KERNEL32 (k32user.c)  */
+        b = W32_K32BASE;
+        e = (IMAGE_EXPORT_DIRECTORY *)(b + DIR(b, 0).VirtualAddress);
+        if ((i = exp_name(b, e, name)) != 0xFFFFFFFFUL)
+            return b + ((u32 *)(b + e->AddressOfFunctions))[i];
     }
     return SysFind(m->name, name, &f) == 1 ? stub(&f) : 0;
 }
@@ -506,6 +515,11 @@ void WINAPI KrnlStart(void)
     struct mod *m, *x;
     HANDLE h;
     START->dispatch = (u32)KiDispatch;
+    START->galloc = (u32)GlobalAlloc;
+    START->glock = (u32)GlobalLock;
+    START->gunlock = (u32)GlobalUnlock;
+    START->gsize = (u32)GlobalSize;
+    START->gfree = (u32)GlobalFree;
     mem_init();
     if (!(heap0 = HeapCreate(0, 0, 0)))
         SysFail("Zu wenig Speicher.");
