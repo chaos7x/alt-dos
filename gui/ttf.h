@@ -17,6 +17,7 @@ int   tt_memo(WORD f, short a, short b, WORD p);  /* Schrift zum Font-Griff, -1 
 void  tt_memo_set(WORD f, short a, short b, WORD p, int r);
 void  tt_idle(void);            /* gemerkte Schriftliste pruefen (Leerlauf) */
 void  tt_end(void);             /* Ende: Zeichen sichern (GLYPHS.DAT) */
+extern BYTE __far tt_nurmass;   /* 1: tt_realize richtet nur die Masse ein (EnumFonts) */
 int   tt_nface(void);
 LPCSTR tt_facename(int i);
 BYTE  tt_facestyle(int i);      /* Bit 0 fett, 1 kursiv, 4 feste Breite, 5 Symbol */

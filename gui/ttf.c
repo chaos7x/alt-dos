@@ -45,8 +45,11 @@ struct face {
     BYTE  raster;               /* 1 = Rasterschrift (.FON)             */
     WORD  wgt;                  /* .FON: dfWeight der Groessen          */
     BYTE  t1;                   /* 1 = Type 1 (.PFB/.PFA), 2 = CFF (t1.c) */
-    WORD  upem;                 /* Type 1: 1/FontMatrix                 */
-    short ya, yd;               /* Type 1: FontBBox oben, unten         */
+    WORD  upem;                 /* Type 1: 1/FontMatrix, sonst Geviert  */
+    short ya, yd;               /* Type 1: FontBBox oben, unten; sonst
+                                   Ober- und Unterlaenge (roh)          */
+    short avg, mx, nul;         /* roh: mittlere und groesste Breite,
+                                   Vorschub der '0' bei fester Breite   */
 };
 static WORD fc_sel;             /* Segment: struct face[fc_cap]         */
 static WORD fc_cap;
@@ -107,7 +110,9 @@ struct rfont {
     WORD  upem, nhm, ngl, locl;
     DWORD o_loca, o_glyf, o_hmtx;
 };
-static struct rfont rf[NRF];
+/* Platz NRF: nur Masse, ohne Zeichen (zelle_em, tt_enummet, tt_nurmass) */
+static struct rfont rf[NRF + 1];
+#define zt rf[NRF]
 /* Zeichen -> Glyphennummer je Platz, fern (DGROUP ist knapp) */
 static WORD __far rf_gid[NRF][NCH];
 #define RGID(r)      rf_gid[(r) - rf]
@@ -159,13 +164,19 @@ static WORD npt, nedge;
 #define ED(i)   ((short FAR *)MKFP(ws, W_ED + (i) * 8))
 
 static WORD fh = 0xFFFF;                /* offene Datei                 */
-/* Kleine Stuecke (Kopffelder, Namen, loca, hmtx) aus einem gemerkten
-   Abschnitt der offenen Datei: vorher kostete jedes Wort ein Seek und ein
-   Read, beim Einlesen der Schriften ueber 1.000 Aufrufe */
-#define FBUF    512
-static BYTE __far fb[FBUF];
-static DWORD fb_pos;
-static WORD fb_n;                       /* 0 = nichts gemerkt            */
+/* Kleine Stuecke (Kopffelder, Namen, loca, hmtx, einzelne Glyphen) aus
+   gemerkten Abschnitten der offenen Datei. Je Zeichen wechseln sich loca,
+   glyf und hmtx ab: mit nur einem Abschnitt las jedes Zeichen dreimal neu
+   (Word, erster Start: 7.000 Leseaufrufe, 25.12.2026). Ein Abschnitt
+   beginnt an einer durch FBUF / 2 teilbaren Stelle, ein Stueck bis FBUF / 2
+   liegt also immer ganz darin */
+#define FBUF    1024
+#define NFB     4
+static BYTE __far fb[NFB][FBUF];
+static DWORD __far fb_pos[NFB];
+static WORD __far fb_n[NFB];            /* 0 = nichts gemerkt            */
+static BYTE __far fb_i;                 /* zuletzt gelesener Abschnitt   */
+static void fb_leer(void) { WORD i; for (i = 0; i < NFB; i++) fb_n[i] = 0; }
 static BYTE fh_face = 0xFF;
 
 static WORD be16(const BYTE FAR *p) { return (WORD)p[0] << 8 | p[1]; }
@@ -185,7 +196,7 @@ static int f_open(int face)
         _lclose(fh);
     fh = _lopen(FC(face)->path, 0);
     fh_face = fh == 0xFFFF ? 0xFF : (BYTE)face;
-    fb_n = 0;
+    fb_leer();
     td_ok = 0;                                  /* Verzeichnis neu lesen */
     if (fh == 0xFFFF && fc_lst)                 /* gemerkte Datei weg    */
         lst_kill();
@@ -193,21 +204,24 @@ static int f_open(int face)
 }
 static int f_rd(DWORD pos, void FAR *p, WORD n)
 {
-    if (n <= 64) {
-        if (!fb_n || pos < fb_pos || pos + n > fb_pos + fb_n) {
-            fb_pos = pos & ~(DWORD)(FBUF - 1);
-            if (pos + n > fb_pos + FBUF)
-                fb_pos = pos;
-            fb_n = 0;
-            if (_llseek(fh, fb_pos, 0) != fb_pos)
+    if (n <= FBUF / 2) {
+        WORD i;
+        for (i = 0; i < NFB; i++)
+            if (fb_n[i] && pos >= fb_pos[i] && pos + n <= fb_pos[i] + fb_n[i])
+                break;
+        if (i == NFB) {
+            i = fb_i = (fb_i + 1) % NFB;
+            fb_pos[i] = pos & ~(DWORD)(FBUF / 2 - 1);
+            fb_n[i] = 0;
+            if (_llseek(fh, fb_pos[i], 0) != fb_pos[i])
                 return -1;
-            fb_n = _lread(fh, fb, FBUF);
-            if (fb_n > FBUF)                    /* Lesefehler            */
-                fb_n = 0;
-            if (pos + n > fb_pos + fb_n)
+            fb_n[i] = _lread(fh, fb[i], FBUF);
+            if (fb_n[i] > FBUF)                 /* Lesefehler            */
+                fb_n[i] = 0;
+            if (pos + n > fb_pos[i] + fb_n[i])
                 return -1;
         }
-        fmemcpy(p, fb + (WORD)(pos - fb_pos), n);
+        fmemcpy(p, fb[i] + (WORD)(pos - fb_pos[i]), n);
         return 0;
     }
     if (_llseek(fh, pos, 0) != pos)
@@ -283,6 +297,8 @@ static void name_id(WORD id, char FAR *out, WORD n)
     }
     out[k] = 0;
 }
+static WORD cmap_lookup(WORD ch);
+static void face_mass(struct face FAR *f);
 static void face_name(struct face FAR *f) { name_id(1, f->fam, sizeof(f->fam)); }
 
 /* Endung einer Umrissschrift: .TTF oder .OTF (OpenType mit TrueType-
@@ -327,6 +343,7 @@ static int add_ttf(LPCSTR path)
         if (p)
             f->pitch = f_rd16(p + 14) || f_rd16(p + 12) ? 1 : 0;   /* isFixedPitch */
     }
+    face_mass(f);
     face_name(f);
     if (!f->fam[0])
         return -1;
@@ -785,13 +802,13 @@ static void scan_atm(LPCSTR ini)
    durch. Bei jeder Aenderung wird die Datei ungueltig (leer) und beim
    naechsten Start der Oberflaeche neu gesucht. */
 struct lhdr {
-    char  magic[6];             /* "ATFL1" - bei neuer Bedeutung zaehlen */
+    char  magic[6];             /* "ATFL2" - bei neuer Bedeutung zaehlen */
     WORD  fsz, fn, rsz, rn;     /* Groesse und Zahl: struct face, frec   */
     WORD  ini, sum;             /* Pruefsummen: [fonts], Inhalt          */
     char  win[64];              /* WINDIR                                */
 };
 static struct lhdr __far lh;
-static const char __far lst_nm[] = ":\\DOS\\SYSTEM\\FONTS.LST", lst_mg[] = "ATFL1";
+static const char __far lst_nm[] = ":\\DOS\\SYSTEM\\FONTS.LST", lst_mg[] = "ATFL2";
 static BYTE ck_dir;             /* tt_idle: Verzeichnis, 0 = fertig      */
 static WORD ck_i;
 static void lst_name(char FAR *p)
@@ -1557,11 +1574,75 @@ static WORD hoehen(struct rfont *r, WORD nur)
     return k;
 }
 
+/* Untertabelle Format 4 der offenen Datei nach W_BUF: 0 = keine, 1 =
+   Unicode (3/1), 2 = Symbol (3/0) */
+static int cmap_get(DWORD cm)
+{
+    DWORD sub = 0;
+    WORD nt = f_rd16(cm + 2), k, sl;
+    int art = 0;
+    for (k = 0; k < nt && k < 16; k++) {
+        WORD pl = f_rd16(cm + 4 + k * 8), en = f_rd16(cm + 6 + k * 8);
+        DWORD so = cm + ((DWORD)f_rd16(cm + 8 + k * 8) << 16 | f_rd16(cm + 10 + k * 8));
+        if (f_rd16(so) != 4)
+            continue;
+        if (pl == 3 && en == 1) { sub = so; art = 1; }
+        else if (pl == 3 && en == 0 && art != 1) { sub = so; art = 2; }
+    }
+    if (sub) {
+        sl = f_rd16(sub + 2);
+        if (sl > W_BUFN || f_rd(sub, MKFP(ws, W_BUF), sl))
+            art = 0;
+    }
+    return art;
+}
+/* Rohe Masse des Gesichts aus der offenen Datei (add_ttf). Sie stehen in
+   FONTS.LST: EnumFonts nennt jede Familie mit ihren Massen, und Word fragt
+   beim Start zweimal alle - vorher wurde dafuer jede Schriftdatei geoeffnet
+   und verwirklicht (486 DX-33, 66 Dateien: 4 s, 25.12.2026) */
+static void face_mass(struct face FAR *f)
+{
+    DWORD h = tbl("head", 0), hh = tbl("hhea", 0), os = tbl("OS/2", 0),
+          mt = tbl("hmtx", 0), cm = tbl("cmap", 0);
+    WORD g, n;
+    int art;
+    if (!h || !hh || !os || !mt || !tbl("maxp", 0))
+        return;                                 /* upem 0: rf_load liest */
+    f->ya = f_rd16(os + 74);
+    f->yd = f_rd16(os + 76);
+    f->avg = f_rd16(os + 2);
+    f->mx = f_rd16(hh + 10);
+    n = f_rd16(hh + 34);
+    if (f->pitch && n && (art = cmap_get(cm)) != 0 &&
+        (g = cmap_lookup(art == 2 ? 0xF030 : '0')) != 0)
+        f->nul = f_rd16(mt + (DWORD)(g < n ? g : n - 1) * 4);
+    f->upem = f_rd16(h + 18);
+}
+
 static int rf_load(struct rfont *r, int with_cmap)
 {
     DWORD h, hh, mx, os, cm, len;
-    WORD nt, k, sub3 = 0, sub0 = 0, c;
-    DWORD sub = 0;
+    WORD k, c;
+    int art;
+    const struct face FAR *f = FC(r->face);
+    if (!with_cmap && f->upem && f->t1 != 1) {  /* ohne die Datei        */
+        r->upem = f->upem;
+        r->m.asc = scl(r, f->ya);
+        r->m.desc = scl(r, f->yd);
+        r->m.avgw = scl(r, f->avg);
+        r->m.maxw = scl(r, f->mx);
+        if (r->m.desc < 0)
+            r->m.desc = -r->m.desc;
+        r->m.height = r->m.asc + r->m.desc;
+        r->m.intlead = r->m.height - r->ppem;
+        if (r->m.intlead < 0)
+            r->m.intlead = 0;
+        if (r->bold) {
+            r->m.avgw++;
+            r->m.maxw++;
+        }
+        return 0;
+    }
     if (f_open(r->face))
         return -1;
     h = tbl("head", 0); hh = tbl("hhea", 0); mx = tbl("maxp", 0);
@@ -1609,25 +1690,12 @@ static int rf_load(struct rfont *r, int with_cmap)
     }
     if (!with_cmap)
         return 0;
-    nt = f_rd16(cm + 2);
-    for (k = 0; k < nt && k < 16; k++) {
-        WORD pl = f_rd16(cm + 4 + k * 8), en = f_rd16(cm + 6 + k * 8);
-        DWORD so = cm + ((DWORD)f_rd16(cm + 8 + k * 8) << 16 | f_rd16(cm + 10 + k * 8));
-        if (f_rd16(so) != 4)
-            continue;
-        if (pl == 3 && en == 1) { sub = so; sub3 = 1; }
-        else if (pl == 3 && en == 0 && !sub3) { sub = so; sub0 = 1; }
-    }
-    if (sub) {
-        WORD sl = f_rd16(sub + 2);
-        if (sl > W_BUFN || f_rd(sub, MKFP(ws, W_BUF), sl))
-            sub = 0;
-    }
+    art = cmap_get(cm);
     for (c = 0; c < NCH; c++) {
         WORD ch = c + 32, u = ch;
-        if (!sub)
+        if (!art)
             RGID(r)[c] = 0;
-        else if (sub0 && !sub3)
+        else if (art == 2)
             RGID(r)[c] = cmap_lookup(0xF000 + ch);
         else {
             if (ch >= 0x80 && ch < 0xA0)
@@ -1663,6 +1731,7 @@ static int gl_keep(WORD i);
 #define TMM_K(f, a, p) ((((f) >> 2) ^ ((p) >> 1) ^ (WORD)(a)) & (NTMM - 1))
 WORD __far tm_gen;
 static struct { WORD f, gen, p; short a, b, r; } __far tmm[NTMM];
+BYTE __far tt_nurmass;          /* tt_realize: Masse genuegen, kein Platz */
 int tt_memo(WORD f, short a, short b, WORD p)
 {
     WORD k = TMM_K(f, a, p);
@@ -1675,6 +1744,8 @@ int tt_memo(WORD f, short a, short b, WORD p)
 void tt_memo_set(WORD f, short a, short b, WORD p, int r)
 {
     WORD k = TMM_K(f, a, p);
+    if (r == NRF)                               /* tt_nurmass            */
+        return;
     tmm[k].f = f; tmm[k].gen = tm_gen; tmm[k].r = r;
     tmm[k].a = a; tmm[k].b = b; tmm[k].p = p;
 }
@@ -2065,7 +2136,8 @@ static void tt_hint(struct rfont *r)
    Start von Word nach jedem Start der Oberflaeche rund 5 s. Datei: Kopf
    und Verzeichnis (4 KB), dann je verwirklichter Schrift ein Fach zu 16 KB
    (Glyphennummern, Glyphensegment). Sie gilt fuer genau diese Schriftliste
-   (Pruefsumme von FONTS.LST) und diesen Bau; jedes Fach hat eine eigene
+   (Pruefsumme von FONTS.LST) und diesen Rasterer (ATDOS_TTSUM aus
+   build.sh: Pruefsumme seiner Quellen, nicht mehr der Bau); jedes Fach hat eine eigene
    Pruefsumme, ein halb geschriebenes faellt damit weg. Geschrieben wird
    im Leerlauf, 5 s nach dem letzten neuen Zeichen, und am Ende (gl_idle). Das Hinten
    wird erst eingerichtet, wenn ein Zeichen fehlt (rf_hp) */
@@ -2081,7 +2153,7 @@ struct gle {
 static WORD __far gl_dir;       /* Segment: glh, gle[GL_N]; 1 = aus      */
 static WORD __far gl_neu;       /* letztes neues Zeichen (GetTickCount)  */
 static const char __far gl_nm[] = ":\\DOS\\SYSTEM\\GLYPHS.DAT", gl_mg[] = "ATGL1",
-    gl_bau[] = ATDOS_BUILD " " ATDOS_REV;
+    gl_bau[] = ATDOS_TTSUM;
 #define GLH      ((struct glh FAR *)MKFP(gl_dir, 0))
 #define GLE(i)   ((struct gle FAR *)MKFP(gl_dir, sizeof(struct glh) + (i) * sizeof(struct gle)))
 static WORD gl_file(WORD neu)
@@ -2258,7 +2330,6 @@ static void gl_mark(WORD i)
    (oder darunter) ueber das Verhaeltnis winAscent + winDescent. Gemerkt je
    Gesicht und Hoehe, die Programme fragen staendig dieselben */
 static struct { WORD face, lfh, ppem; } __far zh[32];   /* face + 1      */
-static struct rfont zt;
 static int rf_mass(int face, WORD ppem)
 {
     fmemset((void FAR *)&zt, 0, sizeof(zt));
@@ -2276,6 +2347,8 @@ static WORD zelle_em(int face, WORD lfh)
         if (rf_mass(face, 1000))
             return 0;
         a = zt.m.asc + zt.m.desc;
+        if (f_open(face))
+            return 0;
         for (n = hoehen(&zt, 0), i = 0; i < n; i++, b += 6) {
             WORD h = be16(b + 2) - be16(b + 4);
             if (h > lfh)
@@ -2344,6 +2417,22 @@ int tt_realize(int face, short lfh, BYTE bold)
             rf[i].stamp = ++rf_clock;
             return i;
         }
+    if (tt_nurmass && !mas && FC(face)->upem) {
+        /* EnumFonts: ein Platz je Familie verdraengte die benutzten
+           Schriften samt ihren gerasterten Zeichen */
+        fmemset((void FAR *)&zt, 0, sizeof(zt));
+        zt.face = (BYTE)face; zt.ppem = ppem; zt.bold = bold;
+        if (!rf_load(&zt, 0)) {
+            short cw = scl(&zt, FC(face)->nul);
+            if (FC(face)->pitch && FC(face)->nul) {     /* wie rf_load   */
+                if (bold)
+                    cw++;
+                if (cw > 0 && cw < zt.m.avgw)
+                    zt.m.avgw = cw;
+            }
+            return NRF;
+        }
+    }
     old = rf_slot();
     r = &rf[old];
     r->face = (BYTE)face; r->ppem = ppem; r->bold = bold; r->ital = rq_ital; r->mas = mas;
@@ -2857,6 +2946,16 @@ static int gc_room(struct rfont *r, WORD sz)
 }
 
 /* ---- Glyphe holen (aus dem Speicher oder neu gerastert) -------------- */
+#define TT_LINADV 48
+#define TT_ADVOK (-32000)               /* yo ohne ok: nur adv gilt     */
+/* tt_adv: nur der Vorschub ist gefragt. Ab TT_NURADV Punkten je em wird
+   dann gehintet, aber kein Bild gebaut: Word misst beim Start alle Zeichen
+   der Druckerschrift (10 Punkt bei 300 dpi = 42), die Bilder brauchte nie
+   jemand, und die Schrift passte damit nicht in ihr Fach in GLYPHS.DAT -
+   486 DX-33: 1,5 s bei jedem Start der Oberflaeche. Darunter lohnt es
+   nicht, dort wird das Zeichen meist gleich gezeichnet */
+#define TT_NURADV 32
+static BYTE __far g_nuradv;
 const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
 {
     struct rfont *r = &rf[ri];
@@ -2928,6 +3027,11 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
         else if (gid && ph_ok)
             adv = (WORD)((ph[1] - ph[0] + 32) >> 6) + r->bold;
     }
+    if (g_nuradv) {
+        g->adv = (BYTE)(adv > 255 ? 255 : adv);
+        g->yo = TT_ADVOK;
+        return 0;
+    }
     if (nc && r->ital)                          /* kursiv: scheren       */
         for (i = 0; i < npt; i++)
             PX(i) += (short)(((long)-PY(i) * 54) >> 8);
@@ -2997,8 +3101,6 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
    dafuer jede Glyphe hinten und rastern (auf dem 386 Minuten je Folie;
    Windows 3.1 rechnet in diesen Groessen ebenfalls linear). Mit der
    Tabelle ATwd in jeder Groesse, fuer die sie Angaben hat (tt_widths) */
-#define TT_LINADV 48
-#define TT_ADVOK (-32000)               /* yo ohne ok: nur adv gilt     */
 WORD tt_adv(int ri, BYTE ch)
 {
     struct rfont *r = &rf[ri];
@@ -3037,7 +3139,9 @@ WORD tt_adv(int ri, BYTE ch)
         gs->yo = TT_ADVOK;
         return adv;
     }
+    g_nuradv = (BYTE)(!r->kind && r->ppem >= TT_NURADV);
     tt_glyph(ri, ch, &g);
+    g_nuradv = 0;
     return g->adv;
 }
 const struct ttg FAR *tt_tab(int ri)

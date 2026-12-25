@@ -110,6 +110,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B24 | Word-Start auf dem P3B-F (`gui/gdi.c` `mono_row`, `gui/user2.c`, `kernel/kernel.c`) | Word rechnet aus seinem Startbild (320×225) per BitBlt eine Schwarzweiß-Maske; Farbe -> Schwarzweiß lief ab 256 Farben Punkt für Punkt (~280 ms). Danach fragt es `GetDriveType` für A:, und `DosQFSInfo` sah nach der Diskette (leeres Laufwerk: 300 ms Warten). | **Erledigt** (23.12.2026, 6.7): `mono_row` je Zeile (8/16/32 Bit), DSna in 256 Farben am Stück; `QFS_NOPROBE` für `GetDriveType` und INT 21h 4408h – wie Windows ohne Zugriff auf das Laufwerk. 1. Start 1.084 -> 515 ms, 2. Start 848 -> 276 ms. | niedrig | ja, Merkliste |
 | B25 | Office auf dem 286, Übernahme aus 5.7 (`gui/gdi.c`, `gcrt.asm`, `ttf.c`, `ttint.c`, `ini.c`, `user.c`, `ifs/hpfs.c`) | Jeder Programmstart rechnete die TrueType-Zeichen neu; INI-Abfragen lasen byteweise; Symbole, Masken und angeschnittene Buchstaben liefen zeilen- oder punktweise; der sichtbare Bereich eines Fensters entstand je Zeichenaufruf neu; HPFS suchte jeden Namen von vorn. | **Erledigt** (24.12.2026, 6.7; Messung unten „Office auf dem 386“). Word 1. Start 35,5 -> 27,1 s, 2. Start 30,3 -> 21,3 s auf dem 386DX/40. | mittel | kommt von dort |
 | B26 | Office auf dem 486 mit Matrox Millennium II (`gui/gdi.c`, `ttf.c`, `acq.c`) | Word misst jedes Textstück am Drucker und zeichnet in Speicher-DCs; dort griff die Merkliste der Schriften (`tt_memo`) nicht: rund 100 Suchen je Taste, 10 ms auf dem DX-33. In High und True Color liefen Symbole und Masken Punkt für Punkt über `ropb` (200 Takte je Punkt), Flächen in Streifen-Bitmaps als Schleife je Doppelwort. | **Erledigt** (25.12.2026, 6.8; Messung unten „Office auf dem 486“): `tt_memo` auch für Speicher-DCs, Maßstab und Drucker, `hi_row` je Zeile, `dset` mit `REP STOSD`, `rect_and` in Assembler, Griff im DC statt Division. Word in True Color rund 30 %, in 256 Farben 10–20 % schneller. | niedrig | ja, Merkliste (Schriftsuche, `rect_and`, `dptr`; High Color über `hi_row`) |
+| B27 | Word-Start mit vielen Schriften (`gui/ttf.c`, `gui/misc.c`) | `EnumFonts` verwirklichte jede Familie ganz (Datei öffnen, Zeichentabelle, eigener Platz). Word fragt beim Start zweimal alle ab; mit Office- und Core-Schriften (66 Dateien) dauerte das auf dem 486 DX-33 über 4 s und verdrängte die benutzten Schriften samt ihren Zeichen. | **Erledigt** (25.12.2026, 6.8; Messung unten „Word-Start mit vielen Schriften“): rohe Maße stehen in `FONTS.LST`, `EnumFonts` rechnet daraus; Breiten der Druckerschrift ohne Bild; vier Dateipuffer; `GLYPHS.DAT` überlebt einen neuen Bau. | niedrig | ja, Merkliste |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -293,7 +294,7 @@ die Kernelteile von 5.x (Namenscache in fat.c, `SEG_TICKS`, Speichersuche,
 
 - **Schriften**: `X:\DOS\SYSTEM\GLYPHS.DAT` hält gerechnete Zeichen und
   Vorschübe über den Neustart (höchstens 516 KB, darf gelöscht werden, gilt
-  nur für diese Schriftliste und diesen Bau; geschrieben im Leerlauf, beim
+  nur für diese Schriftliste und seit 6.8 diesen Rasterer, vorher diesen Bau; geschrieben im Leerlauf, beim
   Verdrängen und am Ende der GUI). Hinten wird erst beim ersten Zeichen
   eingerichtet. Schrift je Font-Griff gemerkt (`tt_memo`, `tm_gen`).
   Die Höhentabelle (`ATht`, `hoehen` in ttf.c) wird seit 25.12.2026 am
@@ -418,6 +419,44 @@ Nutzers in 6.7 und 5.7; nur die Platzsuche auch in 6.6.1 und 5.6.1.
 Geprüft: QEMU (IDE) und 86Box 386DX/40 mit vier gleichzeitigen XCOPY
 (CD -> FAT und HPFS, FAT -> HPFS), Inhalte gleich, `hpfsck.py` und
 `fsck.fat` ohne Fund.
+
+## Word-Start mit vielen Schriften (25.12.2026, B27)
+
+Anlass: Videos des Nutzers vom 486 (PVI-486SP3C, DX-33, 128 MB, HPFS).
+Word stand nach dem Öffnen des Fensters 3 bis 5 s mit leeren Leisten und
+halbem Menü da. Unsere Messungen davor hatten nur die mitgelieferten
+Schriften; mit den Schriften von Office und den Core Fonts (66 Dateien)
+zeigte sich dasselbe. Speicher, Platte und Dateisystem spielten beim
+zweiten Start keine Rolle.
+
+- `struct face` hält die rohen Maße aus `head`, `hhea`, `OS/2` und bei
+  fester Breite den Vorschub der `0` (`face_mass`, gelesen beim Suchen der
+  Schriften, gespeichert in `FONTS.LST`, Kennung `ATFL2`). `rf_load` ohne
+  Zeichentabelle braucht die Datei damit nicht mehr.
+- `tt_nurmass`: für `EnumFonts` richtet `tt_realize` nur die Maße im
+  Platz `NRF` ein und verdrängt keine benutzte Schrift. Diese Schrift darf
+  nicht in die Merkliste `tt_memo`.
+- `tt_adv` ab 32 Punkten je em: hinten, aber kein Bild. Die Druckerschrift
+  von Word (10 Punkt bei 300 dpi) passte mit ihren Bildern nicht in ihr
+  Fach in `GLYPHS.DAT` und wurde nach jedem Start neu gerechnet.
+- `f_rd`: vier Puffer zu 1 KB statt einem zu 512 Byte (halb so viele
+  Leseaufrufe beim Rastern).
+- `GLYPHS.DAT` gilt, solange die Quellen des Rasterers gleich bleiben
+  (`ATDOS_TTSUM` aus build.sh), nicht mehr nur für einen Bau.
+
+86Box 486 DX-33, 128 MB, HPFS, Millennium II, True Color 1024×768, 66
+Schriftdateien, Sekunden:
+
+| | 6.7 (Build 2555) | jetzt |
+|---|---|---|
+| Word, erster Start nach dem Einschalten | 10,5 | 6,5 |
+| Word, zweiter Start | 9,2 | 4,7 |
+| davon Fenster halb gezeichnet | 2,7 | 0,5 |
+| Dokument öffnen (Word neu gestartet) | 12,0 | 5,2 |
+
+Geprüft: RUNALL in 4, 8, 16 und 32 Bit wie vorher; `EnumFontFamilies` und
+`GetCharWidth` aller Schriften für Schirm und Drucker samt einem Bild
+danach Byte für Byte gleich.
 
 ## Reihenfolge (Vorschlag)
 

@@ -465,7 +465,9 @@ static void ef_size(HDC h, int face)
     o = f ? SelectObject(d, f) : 0;
     tm_fill(ef_tm);
     if (o) {
+        tt_nurmass = (BYTE)(face >= 0);         /* -1: Hoehen bleiben, wie sie sind */
         GetTextMetrics(d, (void FAR *)ef_tm);
+        tt_nurmass = 0;
         SelectObject(d, o);
         /* EnumFonts nennt gerundete Hoehen, keine aus VDMX */
         tt_enummet(face, MulDiv(32, GetDeviceCaps(d, 90), 96), (short FAR *)ef_tm);

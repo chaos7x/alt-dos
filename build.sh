@@ -74,12 +74,16 @@ cat > $B/atver.inc <<VEREOF
 VEREOF
 export NASMENV="-I$B/"          # %include "atver.inc" in allen .asm
 
+# Pruefsumme des Schriftrasterers: GLYPHS.DAT gilt, bis er sich aendert
+# (vorher fiel sie mit jedem Bau weg, der erste Word-Start danach war langsam)
+TTSUM=$(cat gui/ttf.[ch] gui/ttint.[ch] gui/t1.[ch] gui/gcrt.asm | sha1sum | cut -c1-16)
 cat > $B/version.h <<VEREOF
 /* erzeugt von build.sh */
 #include "atver.h"
 #define ATDOS_BUILD "$BUILDNO"
 #define ATDOS_REV   "$BUILDREV"
 #define ATDOS_DATE  "$(date +%d.%m.%Y)"
+#define ATDOS_TTSUM "$TTSUM"
 VEREOF
 
 # Native API (docs/NATIVE-API-6X.md): jeder FAPI-Aufruf hat eine Klasse,
