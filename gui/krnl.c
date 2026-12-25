@@ -1340,6 +1340,7 @@ static WORD f_reopen(WORD mode)
 }
 static WORD f_create(LPCSTR name);
 static WORD derr(WORD f);
+static WORD __far del_gen;              /* zaehlt Loeschen (find)       */
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
@@ -1634,6 +1635,7 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
             *(WORD FAR *)(of + 2) = 2;
             return 0xFFFF;
         }
+        del_gen++;
         return 1;
     }
     if (st & 0x1000)                            /* OF_CREATE                */
@@ -1792,7 +1794,15 @@ static void find(struct iregs FAR *r, int first)
         dir = fs_t[sl].dir; pat = fs_t[sl].pat;
         n = *(WORD FAR *)(dta + 2);
         at = dta[12];
+        /* seither etwas geloescht: war es der letzte Treffer selbst (DEL in
+           der Suchschleife), rueckt der naechste Eintrag auf seine Nummer -
+           ohne Zuruecksetzen fiel jeder zweite aus */
+        if (n && *(WORD FAR *)(dta + 4) != del_gen &&
+            (NK_FAILED(fapi_call(NK_FINDENTRY, (WORD)&fd_e, n - 1, dir[0] ? (WORD)dir : 0)) ||
+             fstricmp(fd_e.name, dta + 30)))
+            n--;
     }
+    *(WORD FAR *)(dta + 4) = del_gen;
     for (;;) {
         x = fapi_call(NK_FINDENTRY, (WORD)&fd_e, n++, dir[0] ? (WORD)dir : 0);
         if (NK_FAILED(x)) {
@@ -2216,7 +2226,7 @@ static void dos_int1(void FAR *rv)
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         x = ah == 0x39 ? DosMkDir(fbuf) : DosRmDir(fbuf);
         if (NK_FAILED(x)) err(r, x == NK_E_EXIST ? 5 : derr(x));
-        else { ok(r); fsc(ah << 8, fbuf); }
+        else { ok(r); del_gen++; fsc(ah << 8, fbuf); }
         return;
     case 0x56: {                                /* umbenennen/verschieben */
         static char to[128];
@@ -2225,7 +2235,7 @@ static void dos_int1(void FAR *rv)
         rh_drop();
         x = DosMove(fbuf, to);
         if (NK_FAILED(x)) err(r, derr(x));
-        else { ok(r); fsc(0x4100, fbuf); fsc(0x3C00, to); }
+        else { ok(r); del_gen++; fsc(0x4100, fbuf); fsc(0x3C00, to); }
         return;
     }
     case 0x45:                                  /* Handle verdoppeln     */
@@ -2305,7 +2315,7 @@ static void dos_int1(void FAR *rv)
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         rh_drop();
         x = DosDelete(fbuf);
-        if (NK_FAILED(x)) err(r, derr(x)); else { ok(r); fsc(0x4100, fbuf); }
+        if (NK_FAILED(x)) err(r, derr(x)); else { ok(r); del_gen++; fsc(0x4100, fbuf); }
         return;
     case 0x42: {
         DWORD p = f_seek(r->bx, MAKELONG(r->dx, r->cx), r->ax & 0xFF);
