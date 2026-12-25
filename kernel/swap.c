@@ -51,6 +51,9 @@ static unsigned long k2_get_cr3(void);
 static unsigned long k2_cr2(void);
 #pragma aux k2_cr2 = "mov eax,cr2" "mov edx,eax" "shr edx,16" \
     __value [__dx __ax] __modify [__ax __dx];
+static void k2_setcr2(unsigned long a);
+#pragma aux k2_setcr2 = "shl edx,16" "mov dx,ax" "mov cr2,edx" \
+    __parm [__dx __ax] __modify [__dx];
 void __far kf_blk_flush(void);
 void __far kf_klock_enter(void);            /* kernel.c                   */
 unsigned __far kf_ufs_block(unsigned long id, unsigned t);  /* kernel.c */
@@ -481,9 +484,9 @@ int __far swap_need(int t, unsigned long lp)
 
 /* Seitenfehler (aus der Box oder aus dem Kernel fuer sie): ausgelagerte
    Seite? -> 1 erledigt (Befehl laeuft noch einmal), 0 nicht zustaendig */
-int __far swap_pf(void)
+static int pf_in(unsigned long a)
 {
-    unsigned long a = k2_cr2(), pt, e;
+    unsigned long pt, e;
     unsigned short w[8];
     int t = current, r;
 
@@ -512,6 +515,20 @@ int __far swap_pf(void)
     r = swap_need(t, a >> 12);          /* beim Schlafen legt eine andere */
     gdt[VWIN_IDX] = vw;                 /* es vielleicht um               */
     return r;
+}
+
+/* -> 1 erledigt. Sonst fragen die Aufrufer CR2 selbst noch einmal (LDT-Alias,
+   Bild hinten, ROM-Kopie, Meldung) - pf_in kann aber auf die Sperre warten,
+   und ein Seitenfehler eines anderen Tasks ueberschreibt CR2 solange. Daher
+   die eigene Adresse zuruecklegen (Windows 3.1 in der Box startete mit 4 MB
+   nur jedes zweite Mal: der Schreibzugriff auf die LDT galt als Absturz) */
+int __far swap_pf(void)
+{
+    unsigned long a = k2_cr2();
+    if (pf_in(a))
+        return 1;
+    k2_setcr2(a);
+    return 0;
 }
 
 /* Belegung fuer MEM: KB der Datei, KB ausgelagert */

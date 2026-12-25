@@ -2155,6 +2155,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   und die Gruppen entstehen. WINLDR meldet 2Fh 1605h/1606h. `WIN` über
   WIN.COM startet normal (zweimal sporadisch in einer DOS-Eingabe-
   aufforderung von WSWAP gelandet, nicht nachstellbar).
+  Seit 25.12.2026 (Betatest der 6.7) startet Windows 3.11 auch mit 4 MB
+  zuverlässig, vorher nur etwa jedes zweite Mal („Seitenfehler in
+  KRNL286“ oder still zurück): `swap_pf` kann auf die Sperre warten, und
+  der Seitenfehler eines anderen Tasks überschreibt derweil CR2 –
+  `al_write`/`vga_pf` sahen danach die falsche Adresse. `swap_pf` legt CR2
+  zurück, wenn der Fehler nicht ihm gehört. QEMU 20 von 20 Starts, 86Box
+  486 DX-33 mit 4 MB (HPFS am AHA-2940U) 7 von 7.
   KRNL386 (nur von Hand, Standard-Modus nimmt immer KRNL286): Ausnahme-
   Stapel jetzt gleich in dp_switch (KRNL386 übernimmt nach 168Ah alle
   freien LDT-Einträge selbst), al_write kann BTS/BTR/BTC; in QEMU bis zum
