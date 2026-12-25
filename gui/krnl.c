@@ -1719,11 +1719,20 @@ static WORD derr(WORD f)
 static struct { char dir[80]; char pat[14]; } fs_t[NFS];
 static BYTE fs_next;
 
+/* DTA der Task. Das Setup von Access 2.0 sucht mit der DTA 0:0, wenn es nur
+   wissen will, ob es die Datei gibt - ins Leere schreiben gaebe #GP, also
+   landet das Ergebnis hier (25.12.2026) */
+static char __far dta_0[44];
+static char FAR *dta_ptr(int t)
+{
+    return wt[t].dta_s ? MKFP(wt[t].dta_s, wt[t].dta_o) : (char FAR *)dta_0;
+}
+
 static struct fapi_label f_lb;          /* Bezeichnung (find, FCB 11h)  */
 static void find(struct iregs FAR *r, int first)
 {
     int t = cur_task;
-    char FAR *dta = MKFP(wt[t].dta_s, wt[t].dta_o);
+    char FAR *dta = dta_ptr(t);
     char *b, *ls = 0, *dir, *pat;
     WORD x, i, n;
     BYTE sl, at;
@@ -2006,7 +2015,7 @@ static void dos_int1(void FAR *rv)
         }
         if (r->n == 0x2F && (r->ax == 0x1500 || r->ax == 0x150B)) {
             /* MSCDEX: CD-Laufwerke sind die mit 2048-Byte-Bloecken */
-            static struct fapi_fsinfo __far fi;
+            /* fi nah (oben): DosQFSInfo schreibt nur ins eigene DS */
             static DWORD __far cdm;         /* CD-Laufwerke, 5 s gemerkt:   */
             static WORD __far cdt;          /* Word fragt beim Start 69-mal */
             static BYTE __far cdk;
@@ -2332,7 +2341,7 @@ static void dos_int1(void FAR *rv)
     }
     case 0x11: case 0x12: {                     /* FCB-Suche: nur die    */
         BYTE FAR *f = MKFP(r->ds, r->dx);       /* Bezeichnung (Attr. 8) */
-        BYTE FAR *d = MKFP(wt[t].dta_s, wt[t].dta_o);
+        BYTE FAR *d = (BYTE FAR *)dta_ptr(t);
         BYTE dr, i;
         r->ax |= 0xFF;
         if (ah == 0x12 || f[0] != 0xFF || !(f[6] & 8))
