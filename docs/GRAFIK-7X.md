@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Grafik und Subsysteme in AT-DOS 7.x
 
-Stand 19.12.2026, Entscheidung des Nutzers (Gespräch, „Dann halten wir
-das ganze mal fest“). Nur Leitbild für 7.x, noch kein Code; die
+Stand 25.12.2026 (ergänzt: Abschnitt 8); Grundlage 19.12.2026,
+Entscheidung des Nutzers (Gespräch, „Dann halten wir das ganze mal
+fest“). Nur Leitbild für 7.x, noch kein Code; die
 16-Bit-Linie (5.x/6.x) bleibt davon unberührt. Format, Werkzeuge und
 Versionsschema stehen in `docs/FAHRPLAN.md` („Nach 6.x“), die
 Treiberschnittstellen in `docs/DDI.md` – hier nur, was die Grafik und
@@ -147,3 +148,31 @@ Herkunftsvermerk. Bericht: Projektdateien
   Compositor im Kernel (erste Task); die geplante win32k-Tabelle soll
   diese Aufrufe später umziehen. Das bestärkt Abschnitt 2.
 
+## 8. Grafiktreiber: zwei Teile, der Treiber entscheidet
+
+**Der Grafiktreiber legt fest, wie gezeichnet wird** (Entscheidung des
+Nutzers, 25.12.2026): direkt auf die Karte oder über ein Bild im RAM. Er
+meldet das dem Anzeigedienst wie seine übrigen Fähigkeiten
+(`docs/DDI.md`, „Fähigkeiten statt Kartennamen“), Programme merken
+nichts davon.
+
+| Treiber | Weg | Grund |
+|---|---|---|
+| Matrox und andere 2D-Karten | direkt | die Karte füllt und verschiebt selbst; ein Bild im RAM müsste jedes Mal über den Bus |
+| virtio-gpu | Bild im RAM | das Gerät arbeitet ohnehin mit einem Bild im RAM, das an den Host geht |
+
+Ein Bild des ganzen Schirms kostet bei 1024×768 mit 32 Bit 3 MB, bei
+1920×1080 rund 8 MB; es hat die Farbtiefe des Bildschirms (640×480 mit
+256 Farben: 300 KB). Einzelne Fenster können daneben weiter ein eigenes
+Bild anfordern (Abschnitt 3).
+
+**Vorschläge aus Haiku** (25.12.2026; MIT, nur gelesen, kein Code
+übernommen; Bericht: Projektdateien `berichte/haiku-ideen-7x.md`):
+
+- Der Treiber besteht aus zwei Teilen: im Kernel nur PCI, Speicher und
+  Interrupts, in Ring 3 Modus, Zeiger und 2D-Einheit als Bibliothek, die
+  der Anzeigedienst lädt (dort „Accelerant“). Das bestätigt Abschnitt 2.
+- Neu: **Der Kernelteil nennt seinen Ring-3-Teil selbst.** Der
+  Anzeigedienst braucht so keine Liste von Karten.
+- Nicht übernehmen: ein ständiges Bild des ganzen Schirms mit 32 Bit für
+  jede Karte und zwei Threads je Fenster.

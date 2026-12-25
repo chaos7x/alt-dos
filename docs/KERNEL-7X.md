@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Anforderungen an den Kernel von AT-DOS 7.x
 
-Stand 24.12.2026 (am Abend ergänzt: „Mindestrechner“, Win32-Kern);
+Stand 25.12.2026 (ergänzt: „Ideen aus Haiku“);
 Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
 neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, noch kein Code
 und kein Entwurf. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
@@ -480,6 +480,61 @@ Projektdateien `berichte/impossible-os-vergleich-7x.md`.
 `docs/GRAFIK-7X.md`): Win32/NT-Namen als Kernel-API, Bindung der
 Win32-Importe direkt an Kernelaufrufe ohne ntdll-artige Schicht, eine
 Linux-Aufruftabelle im Kernel, Desktop und Compositor im Kernel.
+
+## Ideen aus Haiku
+
+Entscheidung des Nutzers (25.12.2026, „Ja, als Vorschläge aufnehmen“).
+Nachgelesen in Haiku (github.com/haiku/haiku, Stand b6f452f vom
+24.12.2026) – **nur gelesen, kein Code übernommen**. Haiku ist keine
+Richtschnur (es braucht mindestens einen Pentium), nur einzelne Ideen
+passen. Alles hier ist **Vorschlag**, beim Entwurf zu prüfen; Größen
+gerechnet, nicht gemessen. Bericht: Projektdateien
+`berichte/haiku-ideen-7x.md`.
+
+1. **Vorrang für den Ton.** Wiedergabe soll auch unter Last nicht
+   aussetzen (Wunsch des Nutzers, 25.12.2026).
+   - Eine Echtzeitklasse über allen normalen Prioritäten, deren Rang der
+     Scheduler nicht absenkt; sie belegt die obersten Plätze der
+     Bitmaske aus „Vorbilder: Linux und NT“. Hinein darf der Tondienst
+     und wer sich dafür anmeldet; Video liegt knapp über „normal“.
+   - **Mit Bremse**: Ein Thread, der seinen Anteil überschreitet (etwa
+     80 % je 100 ms), zählt bis zum nächsten Abschnitt als normal. In
+     Haikus Scheduler war keine solche Grenze zu finden; ein hängender
+     Echtzeit-Thread hielte dort auf einer CPU alles darunter an.
+   - **Auch der Kernel ist verdrängbar**, außer in kurzen gesperrten
+     Abschnitten. In 6.x läuft jeder Kernelaufruf zu Ende; nachrüsten
+     wäre teuer, daher von der ersten Fassung an.
+   - Tonpuffer und Code des Tondienstes werden nie ausgelagert. Der
+     Puffer ist auf dem 486 lang (rund 90 ms, 16 KB bei 44,1 kHz, 16 Bit,
+     Stereo) und nur auf Wunsch kurz (wie `AUD_SMALL` in 6.x). Bei nur
+     einer Quelle im richtigen Format wird nicht gemischt.
+   - Kosten: ein Zähler je Thread, dazu der fest belegte Speicher. Nicht
+     übernehmen: das „Media Kit“ mit einem Thread je Filter.
+2. **Speicher knapp in drei Stufen** (Hinweis, Warnung, kritisch). Caches
+   melden sich beim Kernel an und geben je nach Stufe etwas ab.
+   Ausgelöst wird beim Unterschreiten der Grenze, nicht durch
+   regelmäßiges Nachsehen (Haiku prüft auch im Leerlauf alle 3 s).
+3. **Suchdienst neben dem Dateisystem** (Idee des Nutzers, kein Auftrag).
+   Haiku führt den Index im Dateisystem BFS; ein eigener Dienst geht
+   dagegen auch mit HPFS, NTFS und ext. Für Pentium und P2 gedacht, auf
+   dem 486 aus, überall abschaltbar.
+   - Dafür muss der Kernel **einen ganzen Datenträger beobachten**
+     können, nicht nur ein Verzeichnis („Was Wine vom Kernel braucht“),
+     und melden, wenn die Warteschlange übergelaufen ist.
+   - Der Dienst läuft mit niedrigem Vorrang, merkt sich, bis wann er
+     alles gesehen hat, und holt nach dem Start den Rest nach. NTFS hat
+     dafür ein Änderungsjournal; HPFS, ext und FAT müssen einmal
+     durchgesehen werden.
+   - Anfang mit Name, Größe und Zeit; Auswerter je Dateiart als
+     einzelne Module. Grob 64 Byte je Datei, also 3 MB auf der Platte
+     bei 50.000 Dateien.
+4. **Treiber als Vorlage** für Lücken in „Reihenfolge der Treiber“: HD
+   Audio, xHCI und virtio-gpu stehen dort unter MIT. Die Lizenz ist je
+   Datei zu prüfen, denn nicht alles in Haiku ist MIT: NTFS und Teile des
+   SB16-Treibers sind GPL, dem Matrox-Treiber fehlt teils die
+   Lizenzzeile. Übernahme entscheidet der Nutzer im Einzelfall.
+
+Den Schnitt der Grafiktreiber beschreibt `docs/GRAFIK-7X.md`, Abschnitt 8.
 
 ## Reihenfolge der Treiber
 
