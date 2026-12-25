@@ -7285,7 +7285,11 @@ static void rom_uncow(int t)
         if (!(e & PTE_OWN))
             continue;
         put32(SCRATCH2, p, ((unsigned long)p << 12) | PTE_ROM);
-        vp_free(e >> 12);
+        pte_drop(e);                    /* auch ausgelagert: dann steht im
+                                           Eintrag der Platz der Datei. Als
+                                           Seite freigegeben, traf er frem-
+                                           den Speicher (Kernelstapel):
+                                           Panik nach Windows mit 4 MB   */
     }
     tlb(t);
 }

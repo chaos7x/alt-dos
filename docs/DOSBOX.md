@@ -1350,6 +1350,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `rom_uncow` verwirft beim Verlassen der Grafik die per rom_cow kopierten
   ROM-Seiten (UMB/EMS-Rahmen bleiben); `umb_scan` lässt bei SeaBIOS
   (Kennung im F-Segment) E0000–EFFFF aus (zonelow des BIOS).
+  Nachtrag 25.12.2026 (vom Nutzer gemeldet: 486 mit 4 MB, Windows 3.11
+  mehrmals in der Box, EXIT, EDIT -> Panik 0340:141F im RETF von
+  `vio_rows`): `rom_uncow` gab auch ausgelagerte ROM-Kopien per
+  `vp_free(e >> 12)` frei. Bei `PTE_SWP` steht dort aber der Platz in der
+  SWAPPER.DAT, freigegeben wurde also eine fremde Seite, die danach zweimal
+  vergeben war; der Platz in der Datei blieb belegt. Jetzt `pte_drop(e)`.
+  Regel: eigene Seiten (`PTE_OWN`) immer mit `pte_drop` freigeben. QEMU mit
+  Prüfung auf doppelte Freigabe: vorher in jedem Lauf unter Speicherlast,
+  jetzt keine (4 MB 8x WIN, 3 MB 6x WIN); 86Box 486SP3C, 4 MB: 8x WIN,
+  EXIT, EDIT ohne Fehler (dort lief auch der alte Kernel durch, die Panik
+  selbst ist nicht nachgestellt).
   MS-DOS 6.22 MEM/MSD in der Box (vom Nutzer): XMS 0 K bzw. Extended
   65535K -> CMOS 70h/71h nachgebildet (17h/18h, 30h/31h = HMA + XMS der
   Box, sonst echte CMOS lesend); MSD blinkte -> INT 10h 1003h schaltet
