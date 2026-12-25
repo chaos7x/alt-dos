@@ -295,6 +295,11 @@ die Kernelteile von 5.x (Namenscache in fat.c, `SEG_TICKS`, Speichersuche,
   nur für diese Schriftliste und diesen Bau; geschrieben im Leerlauf, beim
   Verdrängen und am Ende der GUI). Hinten wird erst beim ersten Zeichen
   eingerichtet. Schrift je Font-Griff gemerkt (`tt_memo`, `tm_gen`).
+  Die Höhentabelle (`ATht`, `hoehen` in ttf.c) wird seit 25.12.2026 am
+  Stück gelesen, `ras_row` merkt seine Antworten: vorher holte jede Größe
+  zweimal den Dateipuffer neu. Gemessen auf dem 286 mit 5.7 (86Box, 25 MHz):
+  0,2 s je Schrift, erster Word-Start 19,2 statt 15,1 s; auf dem 386 nicht
+  gemessen.
 - **INI**: Zeilensuche mit `REPNE SCASB`, letzter Abschnitt gemerkt.
 - **Zeichnen mit 256 Farben**: Kerne in Assembler (`mono8`, `nib8`, `map8`,
   `rop_*`), Symbole als ganzes Rechteck (`fast8`), angeschnittene

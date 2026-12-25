@@ -1318,8 +1318,9 @@ static const struct { BYTE fam, h, asc, il, av, mx; } __far ras_tab[] = {
     { 4, 20, 16, 4,  8, 16 },
 };
 #define NRAS (sizeof(ras_tab) / sizeof(ras_tab[0]))
-/* Zeile + 1 fuer Schrift fam und Hoehe lfh, 0 = groesser als alle */
-static BYTE ras_row(BYTE fam, short lfh)
+/* Zeile + 1 fuer Schrift fam und Hoehe lfh, 0 = groesser als alle; ras_row
+   merkt die letzten Antworten, Word fragt hunderte Male dieselben zwei */
+static BYTE ras_row1(BYTE fam, short lfh)
 {
     BYTE i, b = 0;
     WORD w = lfh < 0 ? -lfh : lfh, v, best = 0;
@@ -1336,6 +1337,16 @@ static BYTE ras_row(BYTE fam, short lfh)
                 return 0;
     }
     return b;
+}
+static struct { short lfh; BYTE fam, row; } __far rr[4];   /* fam 0 = frei */
+static BYTE ras_row(BYTE fam, short lfh)
+{
+    WORD k = lfh & 3;
+    if (rr[k].fam != fam || rr[k].lfh != lfh) {
+        rr[k].row = ras_row1(fam, lfh);
+        rr[k].fam = fam; rr[k].lfh = lfh;
+    }
+    return rr[k].row;
 }
 static const char __far ts_sec[] = "FontSubstitutes", ts_ini[] = "WIN.INI";
 static char __far ts_buf[34];
@@ -1489,8 +1500,9 @@ static short scl(struct rfont *r, short v)      /* Schrifteinheiten -> Punkte */
    die kleine Tabelle ATht (tools/mkfonts.py): erste Groesse, Anzahl, dann
    je Groesse die Abweichung vom gerundeten Wert (+ 8), oben im hohen, unten
    im niedrigen Halbbyte. Ergebnis immer wie in VDMX nach W_BUF: je 6 Byte
-   Groesse, oben, unten (negativ); die offene Datei gehoert zu r -> Anzahl */
-static WORD hoehen(struct rfont *r)
+   Groesse, oben, unten (negativ); die offene Datei gehoert zu r -> Anzahl.
+   nur > 0: allein diese Groesse wird gebraucht (ATht rechnet dann nur sie) */
+static WORD hoehen(struct rfont *r, WORD nur)
 {
     BYTE FAR *b = (BYTE FAR *)MKFP(ws, W_BUF);
     DWORD t = tbl("VDMX", 0), os;
@@ -1515,14 +1527,31 @@ static WORD hoehen(struct rfont *r)
     t = tbl("ATht", 0); os = tbl("OS/2", 0);
     if (!t || !os)
         return 0;
-    n = f_rd16(t);
-    k = n & 0xFF;
-    for (i = 0; i < k; i++, b += 6) {
-        BYTE d = (BYTE)f_rd16(t + 1 + i);       /* niedriges Byte        */
-        r->ppem = (n >> 8) + i;
-        pw16(b, r->ppem);
-        pw16(b + 2, scl(r, f_rd16(os + 74)) + (d >> 4) - 8);
-        pw16(b + 4, -(scl(r, f_rd16(os + 76)) + (d & 15) - 8));
+    /* Am Stueck lesen: abwechselnd aus beiden Tabellen holte jede Groesse
+       zweimal den Dateipuffer neu (286/25: 0,2 s je Schrift, Word startete
+       4 s langsamer) */
+    {
+        const BYTE FAR *d = b + 256 * 6;        /* hinter dem Ergebnis   */
+        short up, dn;
+        n = f_rd16(t);
+        k = n & 0xFF;
+        n >>= 8;
+        up = f_rd16(os + 74); dn = f_rd16(os + 76);
+        if (!k || f_rd(t + 2, (void FAR *)d, k))
+            return 0;
+        i = 0;
+        if (nur) {
+            if (nur < n || nur - n >= k)
+                return 0;
+            i = nur - n;
+            k = 1;
+        }
+        for (d += i, n += i, i = 0; i < k; i++, d++, b += 6) {
+            r->ppem = n + i;
+            pw16(b, r->ppem);
+            pw16(b + 2, scl(r, up) + (*d >> 4) - 8);
+            pw16(b + 4, -(scl(r, dn) + (*d & 15) - 8));
+        }
     }
     r->ppem = alt;
     return k;
@@ -1563,7 +1592,7 @@ static int rf_load(struct rfont *r, int with_cmap)
         r->m.desc = -r->m.desc;
     if (with_cmap) {                            /* sonst nur gerundet    */
         const BYTE FAR *b = (const BYTE FAR *)MKFP(ws, W_BUF);
-        for (k = hoehen(r); k; k--, b += 6)
+        for (k = hoehen(r, r->ppem); k; k--, b += 6)
             if (be16(b) == r->ppem) {
                 r->m.asc = (short)be16(b + 2);
                 r->m.desc = -(short)be16(b + 4);
@@ -2241,7 +2270,7 @@ static WORD zelle_em(int face, WORD lfh)
         if (rf_mass(face, 1000))
             return 0;
         a = zt.m.asc + zt.m.desc;
-        for (n = hoehen(&zt), i = 0; i < n; i++, b += 6) {
+        for (n = hoehen(&zt, 0), i = 0; i < n; i++, b += 6) {
             WORD h = be16(b + 2) - be16(b + 4);
             if (h > lfh)
                 break;
