@@ -1632,6 +1632,8 @@ void w16_patch(WORD sel)
                 }
 }
 
+static const char __far k_nseg[] = "kein Speicher fuer Segment ",
+                        k_rseg[] = "nicht ladbar: Segment ";
 int w16_load(LPCSTR path0)
 {
     int m, s, rc = -1;
@@ -1768,8 +1770,6 @@ int w16_load(LPCSTR path0)
         w->seg[s].flags = TW(e + 4);
         min = TW(e + 6);
         sz32 = min ? min : 0x10000UL;
-        if (len == 0 && o)
-            len = 0;                            /* 64 KB Daten (selten)  */
         if (s + 1 == w->autodata) {
             /* Programme bekommen mehr Stapel als im NE-Kopf: USER/GDI/
                COMMDLG laufen hier auf dem Stapel des Programms und sind
@@ -1795,8 +1795,10 @@ int w16_load(LPCSTR path0)
         sz = sz32 >= 0x10000UL ? 0 : (WORD)sz32;
         w->seg[s].minalloc = sz;
         w->seg[s].sel = seg_new(sz);
-        if (!w->seg[s].sel)
+        if (!w->seg[s].sel) {
+            glogfn(k_nseg, s + 1);
             goto out;
+        }
     }
     if ((w->flags & 0x0800) && w->nseg) {      /* selbstladend          */
         if (sl_boot(w, sh))
@@ -1808,7 +1810,10 @@ int w16_load(LPCSTR path0)
         WORD e = W(nh + 0x22) + s * 8;
         o = TW(e);
         len = TW(e + 2);
-        if (!o)
+        /* Laenge 0 heisst 64 KB in der Datei - aber nur, wenn das Segment
+           auch 64 KB gross ist (Mindestgroesse 0): Borlands TLINK gibt
+           leeren Segmenten eine Dateistelle (BCW.EXE aus C++ 4.52)      */
+        if (!o || (!len && TW(e + 6)))
             continue;
         w->seg[s].flen = len;
         w->seg[s].fpos = o;
@@ -1816,8 +1821,10 @@ int w16_load(LPCSTR path0)
             w->seg[s].lazy = o;                 /* Code ohne PRELOAD     */
             continue;
         }
-        if (seg_read(w, s, o, len, sh))
+        if (seg_read(w, s, o, len, sh)) {
+            glogfn(k_rseg, s + 1);
             goto out;
+        }
     }
     fix_prologs(w, -1);
     for (s = 0; s < w->nseg; s++)
@@ -1955,11 +1962,14 @@ static int nt_eq(const char FAR *a, LPCSTR b)     /* ohne Gross/klein */
    Namen stehen dort als Zahl. Eintrag: WORD Laenge, WORD Typ (Zahl, Bit
    15 = Typ als Name dahinter), WORD Kennung, Typname, Name (je mit 0).
    Das Installationsprogramm von mIRC 5.91 (16 Bit) sucht so "INSTALL_DLG"
-   (Dialog 1). Ergebnis: Kennung oder 0. */
-static WORD res_nametab(int m, LPCSTR type, LPCSTR name)
+   (Dialog 1). Der Typ mit Bit 15 ist die Zahl aus der Ressourcentabelle:
+   das Setup von Borland C++ 4.5 sucht "SCR"/"INSTALL" (7F01h, 1).
+   Ergebnis: MAKELONG(Typ, Kennung) oder 0. */
+static DWORD res_nametab(int m, LPCSTR type, LPCSTR name)
 {
     struct w16mod FAR *w = &wm[m];
-    WORD o = 2, cnt, k, sel, len, p, r = 0;
+    WORD o = 2, cnt, k, sel, len, p;
+    DWORD r = 0;
     while (!r && o + 8 <= w->res_len) {
         WORD tid = *(WORD FAR *)MKFP(w->res_sel, o);
         if (!tid)
@@ -1984,10 +1994,11 @@ static WORD res_nametab(int m, LPCSTR type, LPCSTR name)
                 while (nm < (const char FAR *)MKFP(sel, p + e[0]) && *nm)
                     nm++;
                 nm++;
-                if (e[1] & 0x8000u ? SELOF(type) && nt_eq(tn, type)
-                                   : !SELOF(type) && e[1] == OFFOF(type))
-                    if (nt_eq(nm, name))
-                        r = e[2];
+                if (SELOF(type) ? e[1] & 0x8000u && nt_eq(tn, type)
+                                : (e[1] & 0x7FFF) == OFFOF(type))
+                    if (SELOF(name) ? nt_eq(nm, name)
+                                    : (e[2] & 0x7FFF) == OFFOF(name))
+                        r = MAKELONG(e[1] & 0x7FFF, e[2] & 0x7FFF);
                 p += e[0];
             }
             seg_del(sel);
@@ -2030,8 +2041,11 @@ DWORD w16_res_find(int m, LPCSTR type, LPCSTR name)
         }
         o += cnt * 12;
     }
-    if (SELOF(name) && name[0] != '#' && (k = res_nametab(m, type, name)) != 0)
-        return w16_res_find(m, type, MKFP(0, k & 0x7FFF));
+    if ((SELOF(name) && name[0] != '#') || SELOF(type)) {
+        DWORD q = res_nametab(m, type, name);
+        if (q)                                  /* zwei Zahlen: endet     */
+            return w16_res_find(m, MKFP(0, LOWORD(q)), MKFP(0, HIWORD(q)));
+    }
     return 0;
 }
 

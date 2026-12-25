@@ -12,7 +12,7 @@
 WORD  API OpenFile(LPCSTR name, BYTE FAR *of, WORD st);
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
@@ -48,7 +48,7 @@ WORD API LZOpenFile(LPSTR name, BYTE FAR *of, WORD st) { return OpenFile(name, o
 WORD API LZInit(WORD h) { return h; }
 DWORD API LZSeek(WORD h, DWORD pos, short how) { return _llseek(h, pos, how); }
 short API LZRead(WORD h, LPSTR p, short n) { return _lread(h, p, n); }
-void API LZClose(WORD h) { _lclose(h); }
+void API LZClose(WORD h) { f_shut(h); }
 short API LZStart(void) { return 1; }
 void API LZDone(void) { }
 
@@ -160,7 +160,7 @@ short API GetExpandedName(LPCSTR src, LPSTR dst)
         return 1;
     if (_lread(h, (LPVOID)hd, 10) == 10 && is_szdd(hd) && hd[9])
         dst[n - 1] = hd[9];
-    _lclose(h);
+    f_shut(h);
     return 1;
 }
 
@@ -240,7 +240,7 @@ static DWORD ne_res(LPCSTR f, LPCSTR t, LPCSTR id, DWORD FAR *len)
     }
     seg_del(sel);
 out:
-    _lclose(h);
+    f_shut(h);
     return r;
 }
 
@@ -268,10 +268,10 @@ BOOL API GetFileResource(LPCSTR f, LPCSTR t, LPCSTR id, DWORD off, DWORD n, LPVO
         return 0;
     k = n > 0xFFF0u ? 0xFFF0u : (WORD)n;
     if (_llseek(h, off, 0) != off || _lread(h, p, k) != k) {
-        _lclose(h);
+        f_shut(h);
         return 0;
     }
-    _lclose(h);
+    f_shut(h);
     return 1;
 }
 /* Versionsdaten eingebauter Module (COMMDLG, DDEML ...), die es nicht
@@ -409,7 +409,7 @@ static int vi_ours(LPCSTR p)
         && w[0] >= 64 && _llseek(h, *(DWORD *)w, 0) == *(DWORD *)w
         && _lread(h, (LPVOID)w, 2) == 2)
         r = w[0] == 0x4843;                     /* "CH"                  */
-    _lclose(h);
+    f_shut(h);
     return r;
 }
 
@@ -432,12 +432,12 @@ DWORD API VerInstallFile(WORD fl, LPCSTR sf, LPCSTR df, LPCSTR sd, LPCSTR dd,
         return 0x00010000UL;                    /* VIF_CANNOTREADSRC     */
     d = _lcreat(vi_b, 0);
     if (d == 0xFFFF) {
-        _lclose(s);
+        f_shut(s);
         return 0x0800;                          /* VIF_CANNOTCREATE      */
     }
     r = LZCopy(s, d);
-    _lclose(s);
-    _lclose(d);
+    f_shut(s);
+    f_shut(d);
     return r < 0 ? 0x0100 : 0;                  /* VIF_OUTOFSPACE        */
 }
 

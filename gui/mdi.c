@@ -426,14 +426,17 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         if (m)
             m->client = 0;
         return 0;
+    /* Grund wie Windows beim Loeschen, nicht erst in WM_PAINT: OWL
+       (Borland C++ 4.52) behandelt WM_PAINT selbst und reicht nur
+       WM_ERASEBKGND weiter - Dialoge blieben dort stehen              */
     case WM_ERASEBKGND:
+        if (w)
+            dc_rawfill((HDC)wp, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom,
+                       rgb2c(GetSysColor_c(12)));      /* APPWORKSPACE */
         return 1;
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
-        if (w)
-            dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom,
-                       rgb2c(GetSysColor_c(12)));      /* APPWORKSPACE */
+        BeginPaint(h, (void FAR *)&ps);
         EndPaint(h, (void FAR *)&ps);
         return 0;
     }

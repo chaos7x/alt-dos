@@ -18,7 +18,7 @@
 
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
@@ -209,7 +209,7 @@ static int cu_file(WORD s, LPCSTR name)
         }
         seg_del(b);
     }
-    _lclose(f);
+    f_shut(f);
     return ok;
 }
 

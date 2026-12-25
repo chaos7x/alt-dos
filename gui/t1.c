@@ -22,7 +22,7 @@
 #include "t1.h"
 
 WORD  API _lopen(LPCSTR name, WORD mode);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 
@@ -323,7 +323,7 @@ static int rd_open(LPCSTR path, BYTE FAR *wk)
 static void rd_close(void)
 {
     if (R && R->fh != 0xFFFF)
-        _lclose(R->fh);
+        f_shut(R->fh);
 }
 
 /* nach "eexec": Schluessel ansetzen, 4 Zufallsbytes weg */
@@ -420,7 +420,7 @@ static int pfm_info(LPCSTR pfm, struct t1info FAR *fi, BYTE FAR *b)
         return -1;
     n = _lread(h, (LPVOID)b, 512);
     if (n < 117 || n == 0xFFFF || *(WORD FAR *)b != 0x100) {
-        _lclose(h);
+        f_shut(h);
         return -1;
     }
     fi->style = (BYTE)((*(WORD FAR *)(b + 83) >= 600 ? 1 : 0) | (b[80] ? 2 : 0));
@@ -431,7 +431,7 @@ static int pfm_info(LPCSTR pfm, struct t1info FAR *fi, BYTE FAR *b)
         if (b[512])
             fstrncpy(fi->fam, (LPCSTR)(b + 512), sizeof(fi->fam));
     }
-    _lclose(h);
+    f_shut(h);
     return 0;
 }
 
@@ -1432,7 +1432,7 @@ int cff_load(LPCSTR path, DWORD cff, WORD xs, const WORD FAR *gids, BYTE FAR *wk
     }
     rc = 0;
 out:
-    _lclose(cfh);
+    f_shut(cfh);
     return rc;
 }
 

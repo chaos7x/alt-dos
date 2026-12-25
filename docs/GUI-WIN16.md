@@ -5963,3 +5963,42 @@ Win16-Schicht, die ebenso für Win16-Programme gelten:
 
 Geprüft: `RUNALL /X` in QEMU, 13 Protokolle wie vorher, SPlot in QEMU und in
 86Box (386DX/40 mit 4 MB, P3B-F mit 8 MB).
+
+## Borland C++ 4.52 für Windows (6.8, 25.12.2026)
+
+Das Setup installiert vollständig, die Oberfläche BCW.EXE startet und
+übersetzt, linkt und startet ein C-Programm. Dafür behoben:
+
+- **Namenstabelle der Ressourcen (Typ 15)** löst auch Typnamen auf; das
+  Setup sucht Ressourcen der Art „SCR“ so (`res_nametab` in w16ldr.c).
+- **Ein Programm schließt nur eigene Handles** (`h_mine` in krnl.c). Setup
+  und BCW schließen blind eine Reihe von Handles und trafen damit die
+  Ressourcendatei eines anderen Programms und die Schriftdatei der GUI: der
+  Schrift fehlten danach Zeichen, Dialoge wurden halb so breit. In der GUI
+  selbst immer `f_shut` statt `_lclose` rufen; was sie länger offen hält,
+  mit `f_own` kennzeichnen.
+- **Leere Segmente mit Dateistelle:** Länge 0 heißt nur dann 64 KB, wenn
+  auch die Mindestgröße 0 ist. Borlands Linker schreibt sonst leere
+  Segmente so; der Lader las über das Dateiende hinaus (w16ldr.c und
+  kernel/neload.c).
+- **Modul-Handle als hInstance eines Fensters**, dessen Prozedur in einem
+  Thunk außerhalb der Module liegt: DS ist dann das der Task (`ds_fb`).
+- **`TranslateMessage` zweimal für dieselbe Taste** gibt wie unter Windows
+  zweimal ein Zeichen; vorher öffnete Alt+Buchstabe kein Menü.
+- **MDICLIENT füllt seinen Grund bei `WM_ERASEBKGND`**, nicht erst in
+  `WM_PAINT`: OWL behandelt `WM_PAINT` selbst, Dialoge blieben sonst stehen.
+- INT 21h 33h (Break, Startlaufwerk, Version) beantwortet die GUI selbst.
+- Mit GUITRACE nennt GUI.LOG nicht gefundene Ressourcen, die Befehlszeile
+  gestarteter Programme und das Segment, an dem ein Laden scheitert.
+
+**Hinweis zum Setup:** Am Ende startet es das Win32s-Setup von Microsoft,
+das KRNL386.EXE sucht und mit einer Meldung endet. „OK“ genügt, AT-DOS
+bringt sein eigenes Win32s mit.
+
+**Offen:** Die Oberfläche startet Programme unter ihrem eingebauten
+Debugger. Das Programm läuft, danach meldet sie „Prozeß kann nicht erzeugt
+werden“, weil `InterruptRegister` (TOOLHELP) Haltepunkte noch nicht
+weiterreicht.
+
+Geprüft in QEMU (Setup, Oberfläche, Übersetzen und Starten; `RUNALL`: alle
+Protokolle gleich wie davor).

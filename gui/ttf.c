@@ -22,7 +22,8 @@
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
+WORD  API f_own(WORD h);                /* krnl.c: haelt die GUI offen */
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 WORD  API GetWindowsDirectory(LPSTR buf, WORD n);
@@ -193,8 +194,8 @@ static int f_open(int face)
     if (fh != 0xFFFF && fh_face == face)
         return 0;
     if (fh != 0xFFFF)
-        _lclose(fh);
-    fh = _lopen(FC(face)->path, 0);
+        f_shut(fh);
+    fh = f_own(_lopen(FC(face)->path, 0));
     fh_face = fh == 0xFFFF ? 0xFF : (BYTE)face;
     fb_leer();
     td_ok = 0;                                  /* Verzeichnis neu lesen */
@@ -354,7 +355,7 @@ static int add_ttf(LPCSTR path)
 static void f_done(void)
 {
     if (fh != 0xFFFF) {
-        _lclose(fh);
+        f_shut(fh);
         fh = 0xFFFF;
         fh_face = 0xFF;
     }
@@ -405,7 +406,7 @@ static WORD fon_open(LPCSTR path)
 static void fon_close(void)
 {
     if (fon_h != 0xFFFF)
-        _lclose(fon_h);
+        f_shut(fon_h);
     fon_h = 0xFFFF;
 }
 /* Kopf (118 Byte) und Name der k-ten FONT-Ressource nach W_BUF;
@@ -686,7 +687,7 @@ static int fot_ttf(LPCSTR fot, char FAR *out, WORD n)
             }
         }
     }
-    _lclose(h);
+    f_shut(h);
     if (i)
         return -1;
     b[127] = 0;
@@ -706,7 +707,7 @@ static int fot_ttf(LPCSTR fot, char FAR *out, WORD n)
     fstrncpy(out + i, (LPCSTR)b, n - i);
     h = _lopen(out, 0);
     if (h != 0xFFFF) {
-        _lclose(h);
+        f_shut(h);
         return 0;
     }
     if (n < 80)
@@ -825,7 +826,7 @@ static void lst_kill(void)
     lst_name(p);
     h = _lcreat(p, 0);
     if (h != 0xFFFF)
-        _lclose(h);
+        f_shut(h);
 }
 static WORD lst_sum(WORD c, const void FAR *v, WORD n)
 {
@@ -884,7 +885,7 @@ static int lst_load(WORD ini)
         ok = (!fb1 || _lread(h, FC(0), fb1) == fb1) && (!rb || _lread(h, FR(0), rb) == rb) &&
              lst_sum(lst_sum(0, FC(0), fb1), FR(0), rb) == lh.sum;
     }
-    _lclose(h);
+    f_shut(h);
     lst_dir(2, p);
     if (!ok || fstricmp(p, lh.win))
         return 0;
@@ -938,7 +939,7 @@ static void lst_save(WORD ini)
     fc_lst = _lwrite(h, (LPCSTR)&lh, sizeof(lh)) != sizeof(lh) ||
              (fb1 && _lwrite(h, (LPCSTR)FC(0), fb1) != fb1) ||
              (rb && _lwrite(h, (LPCSTR)FR(0), rb) != rb);
-    _lclose(h);
+    f_shut(h);
     if (fc_lst)                                 /* Platte voll           */
         lst_kill();
     else
@@ -1009,7 +1010,7 @@ static int f_there(LPCSTR p)
     WORD h = _lopen(p, 0);
     if (h == 0xFFFF)
         return 0;
-    _lclose(h);
+    f_shut(h);
     return 1;
 }
 /* Leerlauf (main.c): gemerkte Liste mit den Verzeichnissen vergleichen,
@@ -1266,7 +1267,7 @@ int tt_mkfot(LPCSTR fot, LPCSTR ttf, LPCSTR dir)
     if (i == 0xFFFF)
         return -1;
     w = _lwrite(i, (LPCSTR)b, n);
-    _lclose(i);
+    f_shut(i);
     return w == n ? 0 : -1;
 }
 
@@ -2176,7 +2177,7 @@ static int gl_use(void)
         h = gl_file(0);
         if (h != 0xFFFF) {
             _lread(h, GLH, sizeof(struct glh) + GL_N * sizeof(struct gle));
-            _lclose(h);
+            f_shut(h);
         }
         GLH->magic[5] = GLH->bau[39] = 0;
         if (fstricmp(GLH->magic, gl_mg) || GLH->sum != lh.sum || GLH->n > GL_N ||
@@ -2220,12 +2221,12 @@ static int gl_load(struct rfont *r)
         _lread(h, RGID(r), NCH * 2) != NCH * 2 || _lread(h, MKFP(s, 0), e->top) != e->top ||
         lst_sum(lst_sum(0, RGID(r), NCH * 2), MKFP(s, 0), e->top) != e->sum) {
         if (h != 0xFFFF)
-            _lclose(h);
+            f_shut(h);
         seg_del(s);
         e->top = 0;
         return 0;
     }
-    _lclose(h);
+    f_shut(h);
     fmemcpy(r, &e->r, sizeof(*r));
     r->sel = s;
     r->selsz = sz;
@@ -2282,10 +2283,10 @@ static int gl_save(struct rfont *r)
     n = sizeof(struct glh) + GL_N * sizeof(struct gle);
     if (_llseek(h, 0, 0) != 0 || _lwrite(h, (LPCSTR)GLH, n) != n)
         goto voll;
-    _lclose(h);
+    f_shut(h);
     return 1;
 voll:
-    _lclose(h);
+    f_shut(h);
     return 0;
 }
 /* Platz i sichern, wenn neue Zeichen dazukamen -> 1 = geschrieben */
@@ -2301,7 +2302,7 @@ static int gl_keep(WORD i)
     if (!gl_save(r)) {                          /* leeren, nicht mehr    */
         i = gl_file(1);
         if (i != 0xFFFF)
-            _lclose(i);
+            f_shut(i);
         seg_del(gl_dir);
         gl_dir = 1;
     }

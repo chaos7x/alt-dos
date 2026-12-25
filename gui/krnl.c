@@ -99,10 +99,12 @@ static WORD ds_find(WORD sel, WORD fb);
    hInstance, das nur ein Speicherblock ist - Delphi gibt TMemo einen
    eigenen Block als hInstance und gibt ihn im WM_NCDESTROY frei; das
    POP DS am Ende der Fensterprozedur lief dann auf den freien Selektor
-   (Setup von PM16) */
+   (Setup von PM16). Ebenso bei einem Modul-Handle als hInstance: unter
+   Windows ein Selektor, hier nur eine Zahl (Borland C++ 4.52, OWL) */
 static WORD ds_fb(WORD fb)
 {
-    if (fb && cur_task >= 0 && wt[cur_task].used && mod_of_inst(fb) < 0)
+    if (fb && cur_task >= 0 && wt[cur_task].used &&
+        (IS_HMOD(fb) || mod_of_inst(fb) < 0))
         return wt[cur_task].hinst;
     return fb;
 }
@@ -307,7 +309,11 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     ts_ax = 0; ts_bx = w->stack; ts_cx = w->heap;
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
-    glogs("Start ", path);
+    glogs("Start ", w->path);                   /* path kann ll_path sein */
+    if (w16_trace) {
+        static const char __far k1[] = "  Befehlszeile ";
+        glogfs(k1, psp + 0x81);
+    }
 run:
     {   /* NFY_STARTTASK im Zusammenhang der neuen Task (GetCurrentTask):
            das Setup von Access 2.0 merkt sich so die Task, die es mit
@@ -765,8 +771,16 @@ WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
     if (m < 0 && cur_task >= 0)
         m = wt[cur_task].hmod - HM1;
     r = w16_res_find(m, type, name);
-    if (!r)
+    if (!r) {
+        if (w16_trace) {
+            static const char __far k1[] = "FindResource 0: Modul ",
+                                    k2[] = "  Name ", k3[] = "  Art ";
+            glogfn(k1, hinst);
+            if (SELOF(name)) glogfs(k2, name); else glogfn(k2, OFFOF(name));
+            if (SELOF(type)) glogfs(k3, type); else glogfn(k3, OFFOF(type));
+        }
         return 0;
+    }
     rs_next = (BYTE)((rs_next + 1) % NRSRC);
     rs_tab[rs_next] = r;
     return rs_next + 1;
@@ -1421,7 +1435,8 @@ static DWORD f_size(void) { return f_ent() ? fd_e.size : 0; }
    (INT 21h 3Dh AL: Bits 0-1 Zugriff, 4-6 Freigabe), Nummer des Oeffnens
    (Wort): Kopien per 45h/46h haben dieselbe und teilen sich die Stelle
    wie unter DOS (gleicher SFT-Eintrag), ein Zweitoeffnen hat eine eigene */
-#define HP_SZ 92
+#define HP_SZ 94
+#define HP_GUI 92                       /* haelt die GUI selbst (f_own) */
 #define HP_ID 90
 #define HP_DUP 89                       /* es gibt Kopien (45h/46h)      */
 #define HP_MODE 88
@@ -1439,7 +1454,7 @@ static void hp_note(WORD h, WORD mode)
     fstrncpy((LPSTR)HP(h), fbuf, 80);
     HP(h)[85] = 0;
     HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
-    HP(h)[HP_OWNPOS] = HP(h)[HP_DUP] = 0;
+    HP(h)[HP_OWNPOS] = HP(h)[HP_DUP] = HP(h)[HP_GUI] = 0;
     *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
     HP(h)[HP_MODE] = (BYTE)(mode & 0x73);
 }
@@ -1507,7 +1522,7 @@ static WORD f_reopen(WORD mode)
             fh[h].size = fh[k].size;
             fmemcpy(HP(h), HP(k), HP_SZ);
             HP(h)[85] = 0;
-            HP(h)[HP_DUP] = 0;
+            HP(h)[HP_DUP] = HP(h)[HP_GUI] = 0;
             *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
             for (k = 0; k < NFH; k++)   /* auch die Kopien des Originals */
                 if (HP(k)[HP_TASK] && !fstricmp((LPCSTR)HP(k), (LPCSTR)HP(h)))
@@ -1773,7 +1788,42 @@ static void h_close(WORD h)
         HP(h)[85] = 0;
     }
 }
-WORD API _lclose(WORD h) { h_close(h); return 0; }
+/* Darf die laufende Task h schliessen? Unter Windows hat jede ihre eigene
+   Handletabelle, hier teilen sich alle die der GUI. Startprogramme schliessen
+   beim Ende blind 2 bis 19 (Setup von Borland C++ 4.5) - das traf die
+   Ressourcendatei eines anderen Programms, die der Lader offen hielt. */
+static int h_mine(WORD h)
+{
+    BYTE t;
+    if (h >= NFH)
+        return 1;
+    if (!hp_sel || !(t = HP(h)[HP_TASK]) || HP(h)[HP_GUI])  /* der GUI   */
+        return 0;
+    return cur_task < 0 || t == (BYTE)(cur_task + 1) || !wt[t - 1].used;
+}
+/* Die GUI selbst schliesst ueber f_shut, ohne diese Pruefung. Was sie
+   offen haelt (Schriftdatei, Spooldatei, Klang, Verbunddatei), kennzeichnet
+   sie mit f_own: geoeffnet hat sie es oft waehrend eines Programms, dessen
+   blindes Schliessen es sonst traefe (Borland C++ 4.52: der Schriftdatei
+   fehlten danach Zeichen, Dialoge wurden halb so breit) */
+WORD API f_own(WORD h)
+{
+    if (hp_sel && h < NFH)
+        HP(h)[HP_GUI] = 1;
+    return h;
+}
+WORD API f_shut(WORD h)
+{
+    h_close(h);
+    return 0;
+}
+WORD API _lclose(WORD h)
+{
+    if (!h_mine(h))
+        return 0xFFFF;
+    h_close(h);
+    return 0;
+}
 /* DX = Offset des Puffers wie unter Windows (dort bleibt es vom INT 21h
    stehen): der Linker in Borland C++ 3.1 rechnet damit sein Pufferende aus */
 DWORD API _lread(WORD h, LPVOID p, WORD n) { return MAKELONG(f_rw(NK_READ, h, p, n), OFFOF(p)); }
@@ -2402,6 +2452,21 @@ static void dos_int1(void FAR *rv)
         r->bx = 0;
         r->cx = 0;
         return;
+    case 0x33:                                  /* Strg+C-Pruefung, Start- */
+        switch (r->ax & 0xFF) {                 /* laufwerk (Setup von BC++ */
+        case 0: r->dx &= 0xFF00; break;         /* 4.5), wahre Version     */
+        case 1: break;
+        case 5: {                               /* 1 = A: ... (\DOS)       */
+            WORD API GetWindowsDirectory(LPSTR buf, WORD n);
+            GetWindowsDirectory(fbuf, 128);
+            r->dx = (r->dx & 0xFF00) | (fbuf[0] & 0x1F);
+            break;
+        }
+        case 6: r->bx = 0x0006; r->dx = 0; break;
+        default: r->ax |= 0xFF; break;
+        }
+        r->fl &= ~1;
+        return;
     case 0x2A: case 0x2C:
         DosGetDateTime(dt);
         if (ah == 0x2A) {
@@ -2498,6 +2563,7 @@ static void dos_int1(void FAR *rv)
         if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); }
         return;
     case 0x3E:
+        if (!h_mine(r->bx)) { err(r, 6); return; }
         h_close(r->bx);
         ok(r);
         return;
@@ -2541,6 +2607,8 @@ static void dos_int1(void FAR *rv)
                 HP(r->bx)[HP_DUP] = HP(r->bx)[HP_OWNPOS] = 1;  /* der Kernel
                                            fuehrt je Kopie eine Stelle   */
                 fmemcpy(HP(x), HP(r->bx), HP_SZ);
+                HP(x)[HP_TASK] = (BYTE)(cur_task + 1);
+                HP(x)[HP_GUI] = 0;
             }
         }
         if (ah == 0x45)
@@ -3422,13 +3490,13 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
             return u;                           /* nicht anlegen         */
         h = _lopen(buf, 0);
         if (h != 0xFFFF) {
-            _lclose(h);
+            f_shut(h);
             continue;                           /* gibt es schon         */
         }
         h = _lcreat(buf, 0);                    /* scheitert auch, wenn  */
         if (h == 0xFFFF)                        /* die Datei offen ist   */
             continue;                           /* (Jet: zwei in einem   */
-        _lclose(h);                             /* Takt) - weiterzaehlen */
+        f_shut(h);                             /* Takt) - weiterzaehlen */
         return u;
     }
     return 0;

@@ -895,6 +895,8 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         fo = (unsigned long)t16(o) << al;
         len = t16(o + 2);
         mn = t16(o + 6);
+        if (!len && mn)                 /* leeres Segment mit Dateistelle */
+            fo = 0;                     /* (TLINK); 64 KB nur mit mn = 0  */
         g.acc = (t16(o + 4) & 1) ? ACC_UDATA : ACC_UCODE;
         g.sa = 0;
         g.inst = (unsigned char)(m >= 0 && (fl & NEF_MULTI) && (t16(o + 4) & 1) &&

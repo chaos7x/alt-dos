@@ -108,7 +108,7 @@ DWORD API GlobalSize(WORD h);
 DWORD API GlobalLock(WORD h);
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 DWORD API _hread(WORD h, void FAR *p, DWORD n);
 DWORD API _hwrite(WORD h, const void FAR *p, DWORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
@@ -744,7 +744,7 @@ WORD API CloseMetaFile(HDC h)
         WORD f = _lcreat(m->file, 0);
         if (f != 0xFFFF) {
             _hwrite(f, w, (DWORD)m->len * 2);
-            _lclose(f);
+            f_shut(f);
         }
     }
     if (m->file[0])
@@ -772,7 +772,7 @@ WORD API GetMetaFile(LPCSTR name)
         _hread(f, (void FAR *)GlobalLock(g), sz - off);
         ((WORD FAR *)GlobalLock(g))[0] = 2;     /* Datei-Metadatei         */
     }
-    _lclose(f);
+    f_shut(f);
     return g;
 }
 /* Kopie im Speicher (Art 1) oder als Datei (Handle Art 2) */
@@ -795,7 +795,7 @@ WORD API CopyMetaFile(WORD mf, LPCSTR name)
             return 0;
         }
         _hwrite(f, w, n < (DWORD)*(DWORD FAR *)(w + 3) * 2 ? n : (DWORD)*(DWORD FAR *)(w + 3) * 2);
-        _lclose(f);
+        f_shut(f);
         w[0] = 2;
     }
     return c;

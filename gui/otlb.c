@@ -30,7 +30,7 @@
 
 typedef char FAR *BSTR;
 WORD  API OpenFile(LPCSTR name, BYTE FAR *of, WORD st);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 LONG  API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
@@ -278,7 +278,7 @@ static PTL tl_open(LPCSTR file, HRES *pr)
         return 0;
     for (l = tl_head; l; l = l->nxt)
         if (!fstricmp(l->path, (LPCSTR)(of + 8))) {
-            _lclose(h);
+            f_shut(h);
             l->refs++;
             *pr = S_OK;
             return l;
@@ -390,7 +390,7 @@ static PTL tl_open(LPCSTR file, HRES *pr)
         }
     }
     t_free(hb);
-    _lclose(h);
+    f_shut(h);
     fmemcpy(l->path, of + 8, sizeof(l->path));
     l->path[sizeof(l->path) - 1] = 0;
     l->nxt = tl_head;
@@ -406,7 +406,7 @@ out:
     t_free(hb);
     if (l)
         tl_free(l);
-    _lclose(h);
+    f_shut(h);
     return 0;
 }
 

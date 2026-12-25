@@ -77,7 +77,8 @@ DWORD API GlobalLock(WORD h);
 DWORD API GlobalSize(WORD h);
 WORD  API _lcreat(LPCSTR name, WORD attr);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
+WORD  API f_own(WORD h);                /* krnl.c: haelt die GUI offen */
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 BOOL  API WriteProfileString(LPCSTR sec, LPCSTR key, LPCSTR val);
@@ -578,7 +579,7 @@ static void flush(struct prn *p)
 {
     if (p->lz && p->on) {               /* Ausgabedatei jetzt anlegen    */
         p->lz = 0;
-        p->fh = _lcreat(p->spf, 0);
+        p->fh = f_own(_lcreat(p->spf, 0));
         if (p->fh == 0xFFFF)
             p->err = 1;
     }
@@ -621,7 +622,7 @@ static int spool_open(struct prn *p, LPCSTR port)
     h = _lopen(p->spf, 0);
     if (h == 0xFFFF)
         return 0;
-    _lclose(h);
+    f_shut(h);
     dospath(p->spf, "SYSTEM\\SPOOL");
     CreateDirectory(p->spf, 0);                 /* gibt es schon: egal   */
     fstrcat_(p->spf, "\\~SPL0000.TMP");
@@ -634,9 +635,9 @@ static int spool_open(struct prn *p, LPCSTR port)
         h = _lopen(p->spf, 0);
         if (h == 0xFFFF)
             break;
-        _lclose(h);
+        f_shut(h);
     }
-    p->fh = _lcreat(p->spf, 0);
+    p->fh = f_own(_lcreat(p->spf, 0));
     if (p->fh == 0xFFFF)
         return 0;
     fstrncpy(p->port, port, sizeof(p->port));
@@ -687,9 +688,9 @@ static void spool_done(struct prn *p)
             if (_lwrite(d, (LPCSTR)ob, n) != n)
                 break;
     if (h != 0xFFFF)
-        _lclose(h);
+        f_shut(h);
     if (d != 0xFFFF)
-        _lclose(d);
+        f_shut(d);
     DeleteFile(p->spf);
 }
 
@@ -734,7 +735,7 @@ static int out_open(struct prn *p, LPCSTR o)
         p->err = 0;
         return 1;
     }
-    p->fh = _lcreat(n, 0);
+    p->fh = f_own(_lcreat(n, 0));
     p->err = p->fh == 0xFFFF;
     return !p->err;
 }
@@ -745,7 +746,7 @@ static void out_close(struct prn *p)
     if (p->fh == 0xFFFF && !p->lz)
         return;
     flush(p);
-    _lclose(p->fh);
+    f_shut(p->fh);
     p->fh = 0xFFFF;
 }
 
@@ -1081,7 +1082,7 @@ short API SpoolFile(LPCSTR prn, LPCSTR port, LPCSTR doc, LPCSTR file)
         } else
             j = CloseJob(j) > 0 ? j : SP_ERR;
     }
-    _lclose(f);
+    f_shut(f);
     return j;
 }
 short API AbortDoc(HDC h) { return doc_abort(pdc(h)); }

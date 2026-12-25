@@ -2925,7 +2925,7 @@ static void mod_sync(HWND h, WORD sh)
    uebersetzt hat (Kuerzel); key_room laesst hoechstens 14 in die
    Schlange. */
 #define NPCH 32
-static struct { HWND h; BYTE scn, ch; WORD m; DWORD time; } __far pch[NPCH];
+static struct { HWND h; BYTE scn, ch; WORD m; DWORD time; BYTE neu; } __far pch[NPCH];
 static BYTE pch_n;
 static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
 {
@@ -2939,6 +2939,7 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
     pch[pch_n].scn = (BYTE)(lp >> 16);
     pch[pch_n].ch = ch;
     pch[pch_n].m = m;
+    pch[pch_n].neu = 1;
     pch[pch_n].time = key_tlast;        /* Zeit der WM_KEYDOWN davor     */
     pch_n = (BYTE)((pch_n + 1) % NPCH);
 }
@@ -5179,7 +5180,10 @@ BOOL API TranslateMessage(const MSG FAR *m)
     struct wtask *q;
     if (!m || (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN) || cur_task < 0)
         return 0;
-    for (i = 0; i < NPCH; i++) {                /* genau diese Taste      */
+    /* genau diese Taste - auch ein zweites Mal: Windows legt bei jedem
+       Aufruf ein Zeichen an (die Oberflaeche von Borland C++ 4.52 ruft
+       zweimal, vorher blieb Alt+Buchstabe ohne Menue)                   */
+    for (i = 0; i < NPCH; i++) {
         k = (pch_n + i) % NPCH;
         if (pch[k].h && pch[k].h == m->hwnd && pch[k].time == m->time &&
             pch[k].scn == (BYTE)(m->lParam >> 16))
@@ -5188,12 +5192,12 @@ BOOL API TranslateMessage(const MSG FAR *m)
     if (i == NPCH)                      /* selbst gebaute MSG: die aelteste */
         for (i = 0; i < NPCH; i++) {    /* gleiche Taste                    */
             k = (pch_n + i) % NPCH;
-            if (pch[k].h && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
+            if (pch[k].neu && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
                 break;
         }
     if (i == NPCH)
         return 0;
-    pch[k].h = 0;
+    pch[k].neu = 0;
     q = &wt[cur_task];
     if ((WORD)(q->qt + 1) % NQ == q->qh)
         return 0;
