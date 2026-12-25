@@ -253,6 +253,16 @@ extern WORD   ld_dlen;
 void  lib_release(int m);                        /* krnl.c: wie FreeLibrary */
 int   w16_load(LPCSTR path);                     /* -> Modul 0.. oder -1 */
 void  w16_free(int m);
+void  w16_gc(void);                 /* Module, die sich nur gegenseitig halten */
+void  lib_wep(int m);               /* krnl.c: WEP einer DLL rufen          */
+/* Besitzer globaler Bloecke: 0 keiner, 1..NWT Task + 1,
+   OWN_MOD + m Modul m */
+#define OWN_MOD 0x40
+void  own_set(WORD sel, BYTE o);     /* main.c */
+BYTE  own_get(WORD sel);
+extern WORD __far ownt_n;            /* so viele Selektoren sind erfasst      */
+void  bm_keepfree(void);            /* gdi.c */
+void  own_free(BYTE o);             /* alle Bloecke von o freigeben         */
 void ls_drop(DWORD id);                 /* user2.c, Block von LoadString */
 int w16_selfload(DWORD id);
 void reg_drop(void);                    /* reg.c, gemerkter Schluessel  */
