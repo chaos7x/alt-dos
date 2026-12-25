@@ -1887,5 +1887,39 @@ Gut zu wissen:
   RTM `DPMIMEM.DLL` nicht.
 - „Runtime error 200“ in älteren Pascal-Programmen kommt von der Unit CRT
   auf schnellen Rechnern, unter MS-DOS genauso.
-- **Offen:** DOS/32A 9.1.2 bricht mit #GP ab (LGDT/LIDT im V86-Modus), mit
-  dem Kernel davor genauso.
+- DOS/32A 9.1.2 brach mit #GP ab (LGDT im V86-Modus): es setzt IOPL auf 0
+  und hält sich für Ring 0 ohne DPMI, wenn das haften bleibt. PUSHF meldet
+  der Box jetzt immer IOPL 3 (`vflags`), wie EMM386 und wie die CPU mit
+  VME. Nachgelesen in `detect.asm` von DOS/32A.
+
+### DPMI 1.0: reservierte Adressen (BCC32, TLINK32 von Borland C++ 4.52)
+
+Die 32-Bit-Werkzeuge von Borland (32RTM.EXE, DPMI32VM.OVL) fragten im
+Protected Mode CR0 ab (#GP) und verlangten danach „DPMI uncommitted memory
+support“, also Adressen reservieren und Seiten einzeln zusagen.
+
+- `priv0f` (dosx.c) beantwortet MOV CRn/DRn, CLTS, INVD und WBINVD in V86
+  und PM gleich (feste Werte, Schreiben wirkt nicht).
+- 1687h und 0400h melden DPMI 1.0; daran erkennt 32RTM die Aufrufe 0504h–
+  0507h. `dpm31` (dosx.c, KTEXT6) hat jetzt alle Speicheraufrufe: 0501h–
+  0503h wie bisher, neu 0504h (Block an Wunschadresse, zugesagt oder nur
+  reserviert), 0505h (Größe ändern, auf Wunsch Selektoren nachziehen),
+  0506h/0507h (Seitenattribute lesen/setzen), 050Ah, 050Bh und 0401h
+  (Fähigkeiten). Nicht umgesetzt aus 1.0: 0508h/0509h (Geräte- und
+  DOS-Speicher einblenden), gemeinsamer Speicher (0Dxxh), residente
+  Dienste (0Cxxh), der erweiterte Ausnahmerahmen (0210h–0213h) – sie melden
+  8001h.
+- Nicht zugesagt heißt Seiteneintrag 0 (Zugriff gibt dem Programm Ausnahme
+  14), zugesagt `PTE_LAZY`: Speicher kostet die Seite erst beim ersten
+  Zugriff. Nur reservierte Seiten zählen nicht gegen `DPMI_MEMORY_LIMIT`
+  (Zähler `DP_UNC` in der Zustandsseite der Box).
+
+Geprüft in QEMU (486) und 86Box (386DX/40, 8 MB): BCC32 übersetzt, TLINK32
+linkt (auf dem 386 rund zwei Minuten, fast alles für WINDOWS.H), das
+Fensterprogramm läuft unter Win32s (`docs/WIN32S.md`); BCC
+(16 Bit), DOS/4GW und DOS/32A rechnen richtig. Gegenprobe in QEMU: BPC
+`/CD` `/CP` `/CW`, Borland C++ 3.1, WCC386 und Windows 3.11 im
+Standard-Modus. Konsolenprogramme für DPMI32 (`-WX`) brauchen
+`DPMI32.LIB` aus Borlands Power Pack, die 4.52 nicht mitbringt; normale
+Win32-Konsolenprogramme laufen in der Box nicht („must be run under
+Win32“), wie unter MS-DOS.

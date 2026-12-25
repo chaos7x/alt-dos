@@ -546,6 +546,13 @@ Modus, dazu eine Testreihe `R_W32` nach dem Muster der Win16-Reihe. Fällt
 | Tabellen für Nachrichten und Strukturen 16 ↔ 32 | als Wissen für WOW; dort läuft es andersherum (16 → 32) |
 | USER32/GDI32 als Umsetzer, Umschlag, Kernelteile | kein Nutzen, 7.0 hat USER/GDI selbst in 32 Bit |
 
+## Mit Borland C++ 4.52 übersetzt (25.12.2026)
+
+BCC32 und TLINK32 laufen in der DOS-Box (`docs/DOSBOX.md` „DPMI 1.0“). Ein
+damit gebautes Fensterprogramm (WndProc, `wsprintf`, `TextOut`; Borlands
+Laufzeitbibliothek statisch) startet unter Win32s, meldet `int` mit 4 Byte
+und `GetVersion()` 80AC0A03h (QEMU).
+
 ## Risiken
 
 1. **Tempo**: Jeder Aufruf wechselt zweimal Stapel und Codebreite und

@@ -31,6 +31,27 @@ struct dpctx {
     unsigned short type, cs, ss, ds, es, fs, gs, rsv;
     unsigned long eip, eflags, esp, lin, r[8];  /* r: EDI..EAX       */
 };
+unsigned __far priv0f(struct v86_frame *f, unsigned v, unsigned p);   /* 0Fh ... ohne Ring 0 */
+/* Speicherbloecke (INT 31h 05xxh): Handle = Index + 1 */
+#define NDPM      256                   /* je Box - KRNL286 holt seinen Speicher in
+                                           1-MB-Bloecken, mit 24 bekam Windows
+                                           hoechstens 24 MB              */
+struct dpm { unsigned long lpg, npg; };
+extern pg_t dp_st[NBOX];
+extern struct dpm __far *dpm_tab;
+#define DPM(t, k) dpm_tab[(unsigned)(t) * NDPM + (k)]
+#define DP_UNC    2832                  /* Zustandsseite: Seiten reserviert, aber
+                                           nicht zugesagt (DPMI 1.0) */
+#define VM_GET    0                     /* v86_mem: Eintrag der Seite a  */
+#define VM_SET    1
+#define VM_RES    2                     /* b Seiten ab a zusagen         */
+#define VM_ROOM   3                     /* freie Seiten                  */
+#define VM_GAP    4                     /* Luecke fuer a Seiten ab b     */
+#define VM_UNMAP  5                     /* b Seiten ab a freigeben       */
+#define VM_TLB    6
+#define VM_IS32   7                     /* 32-Bit-Programm?              */
+unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b);
+unsigned __far dpm31(struct v86_frame *f, int t);
 void __far dosx_init(pg_t st, unsigned psel);
 int __far dosx_in(struct v86_frame *f, int t, pg_t st, unsigned dep,
                   unsigned rmseg, int is32);

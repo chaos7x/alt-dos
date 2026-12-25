@@ -1143,10 +1143,12 @@ static unsigned pop16(struct v86_iret *r)
     return v;
 }
 
-/* FLAGS, wie die Box sie sieht */
+/* FLAGS, wie die Box sie sieht. IOPL immer 3, wie unter EMM386 und wie die
+   CPU mit VME: DOS/32A setzt IOPL 0 und haelt sich fuer Ring 0 ohne DPMI,
+   wenn das haften bleibt */
 static unsigned vflags(struct v86_iret *r, int t)
 {
-    return ((unsigned)r->eflags & ~FL_V) | vfl[t] | 0x0002;
+    return ((unsigned)r->eflags & ~FL_V) | vfl[t] | 0x3002;
 }
 
 /* POPF/IRET: Rechenflags echt, IF/IOPL/NT nur virtuell */
@@ -3533,7 +3535,7 @@ static int mon2f(struct v86_frame *f)
         AX = 0;
         BX = 1;                                 /* 32-Bit-Programme gehen */
         CL = 3;
-        DX = 0x005A;                            /* 0.90                  */
+        DX = 0x0100;                            /* 1.0 (0504h-0507h)     */
         *(unsigned short *)&f->esi = DPX_HOST >> 4;   /* Absaetze fuer den Host (v86int.h) */
         f->r.es = VBIOS;
         DI = 0x0510;
@@ -4631,10 +4633,6 @@ static void k2_lldt(unsigned sel);
 #define DP_SW     0x0510                /* Einsprung (Moduswechsel)      */
 #define DP_BACK   0x0520                /* Ruecksprung aus dem Real Mode */
 #define DP_STUB   0x0C00                /* Standard-PM-Vektoren (4 Byte) */
-#define NDPM      256                   /* Speicherbloecke je Box (KRNL286
-                                           holt seinen Speicher in 1-MB-
-                                           Bloecken - mit 24 bekam Windows
-                                           hoechstens 24 MB)               */
 #define DPCT      6                     /* Schachtelung Real Mode        */
 #define IDX(s)    ((s) >> 3)
 #define CT_INT    1
@@ -4659,7 +4657,8 @@ struct dpcb { unsigned short psel, ssel; unsigned long poff, soff; };
 #define DP_EXRET  0x0540                /* Ruecksprung aus einem Handler  */
 #define EXV(t, n) ((unsigned long __far *)MK_FP(SCRATCH, 1536 + (n) * 6))
 static unsigned dp_rmseg[NBOX], dp_stub[NBOX], dp_psp[NBOX];
-static pg_t dp_ldt[NBOX], dp_st[NBOX];        /* LDT-Seite, Zustandsseite */
+static pg_t dp_ldt[NBOX];
+pg_t dp_st[NBOX];                       /* LDT-Seite, Zustandsseite */
 static struct desc dp_oldldt[NBOX];
 /* Windows (Erweiterung "MS-DOS") braucht wie unter DOSX bis zu 8192
    Selektoren: dann 16 Seiten LDT am Stueck, Belegung in eigener Seite */
@@ -4692,11 +4691,9 @@ static void lm_set(int t, unsigned i, int on)
     else
         *b &= (unsigned char)~(1 << (i & 7));
 }
-struct dpm { unsigned long lpg, npg; };
-static struct dpm __far *dpm_tab;       /* NTASK x NDPM, eigenes Kernel-
+struct dpm __far *dpm_tab;              /* NTASK x NDPM, eigenes Kernel-
                                            segment (DGROUP ist voll), beim
                                            ersten DPMI-Programm angelegt */
-#define DPM(t, k) dpm_tab[(unsigned)(t) * NDPM + (k)]
 /* DPMI 0800h: eingeblendeter Geraetespeicher (z. B. linearer Bild-
    speicher einer VBE-2.0-Karte); Seiten ohne PTE_OWN, nie freigegeben */
 
@@ -5277,6 +5274,8 @@ static unsigned long dmem_room(int t)
     lim = (unsigned long)(dp_lim[t] - 1) << 8;
     for (k = 0; k < NDPM; k++)
         used += DPM(t, k).npg;
+    scratch_map(PG_LIN(dp_st[t]), 4095);        /* ohne nicht zugesagte  */
+    used -= *(unsigned long __far *)MK_FP(SCRATCH, DP_UNC);
     lim = lim > used ? lim - used : 0;
     return lim < fr ? lim : fr;
 }
@@ -5575,6 +5574,27 @@ unsigned __far v86_segsel(int t, unsigned seg)
     return seg == dp_psp[t] ? DP_PSPSEL : seg_sel(t, seg);
 }
 
+/* fuer dpm31 (dosx.c): Seitentabelle und Speicher der Box */
+unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b)
+{
+    if (op == VM_GET)
+        return lpte_get(t, a);
+    if (op == VM_SET)
+        return lpte_set(t, a, b);
+    if (op == VM_RES)
+        return dmem_res(t, a, b);
+    if (op == VM_ROOM)
+        return dmem_room(t);
+    if (op == VM_GAP)
+        return b && b < XMS_TOP ? 0 : dmem_gap_at(t, a, b ? b : XMS_TOP);
+    if (op == VM_IS32)
+        return dp_32[t];
+    if (op == VM_UNMAP)
+        dmem_unmap(t, a, b);
+    tlb(t);
+    return 0;
+}
+
 unsigned __far v86_dp31(struct v86_frame *f, int t)
 {
     return dp31(f, t);
@@ -5718,7 +5738,7 @@ static unsigned dp31(struct v86_frame *f, int t)
 {
     unsigned short *es_ = (unsigned short *)f;   /* es_[0] ES, es_[1] DS */
     unsigned i, s, k;
-    unsigned long lin, base, lim, n;
+    unsigned long lin, base, lim;
     struct dpctx __far *c;
 
     sbc_t = -1;                                 /* LDT kann sich aendern */
@@ -5928,8 +5948,8 @@ static unsigned dp31(struct v86_frame *f, int t)
         SI = dp_stub[t];                        /* PM -> RM: Stummel:0530 */
         f->edi = 0x0530;
         return 0;
-    case 0x0400:                                /* Version 0.90          */
-        AX = 0x005A;
+    case 0x0400:                                /* Version 1.0           */
+        AX = 0x0100;
         BX = 0x0003;                            /* 32 Bit, an V86 weiter */
         CL = 3;
         DX = 0x0870;
@@ -5946,64 +5966,6 @@ static unsigned dp31(struct v86_frame *f, int t)
             lwr(lin + i * 4, i == 1 || i == 2 || i == 4 || i == 6 ? fr : 0xFFFFFFFFUL, 4);
         return 0;
     }
-    case 0x0501: case 0x0503: {                 /* Speicher anlegen/aendern */
-        n = ((((unsigned long)BX << 16) | CX) + 4095) >> 12;
-        if (!n)
-            DERR(0x8021);
-        if (AX == 0x0503) {                     /* neu anlegen, kopieren */
-            k = SI;                             /* Handle = Index + 1    */
-            if (!k || k > NDPM || !DPM(t, k - 1).npg)
-                DERR(0x8023);
-            k--;
-            if (n <= DPM(t, k).npg) {
-                dmem_unmap(t, DPM(t, k).lpg + n, DPM(t, k).npg - n);
-                DPM(t, k).npg = n;
-                lin = DPM(t, k).lpg << 12;
-                goto done501;
-            }
-            if (n - DPM(t, k).npg > dmem_room(t) || !(lin = dmem_gap(t, n)) ||
-                !dmem_res(t, lin, n))
-                DERR(0x8013);
-            {                                   /* Seiten umhaengen      */
-                unsigned long j;
-                for (j = 0; j < DPM(t, k).npg; j++) {
-                    unsigned long e = lpte_get(t, lin + j), o = lpte_get(t, DPM(t, k).lpg + j);
-                    pte_drop(e);
-                    lpte_set(t, lin + j, o);
-                    lpte_set(t, DPM(t, k).lpg + j, 0);
-                }
-            }
-            DPM(t, k).lpg = lin;
-            DPM(t, k).npg = n;
-            lin <<= 12;
-            tlb(t);
-            goto done501;
-        }
-        for (k = 0; k < NDPM && DPM(t, k).npg; k++)
-            ;
-        if (k == NDPM)
-            DERR(0x8016);
-        if (n > dmem_room(t) || !(lin = dmem_gap(t, n)) || !dmem_res(t, lin, n))
-            DERR(0x8013);
-        DPM(t, k).lpg = lin;
-        DPM(t, k).npg = n;
-        lin <<= 12;
-        tlb(t);
-done501:
-        BX = (unsigned)(lin >> 16);
-        CX = (unsigned)lin;
-        SI = k + 1;
-        DI = 0;
-        return 0;
-    }
-    case 0x0502:                                /* Speicher freigeben    */
-        k = SI;
-        if (!k || k > NDPM || !DPM(t, k - 1).npg)
-            DERR(0x8023);
-        dmem_unmap(t, DPM(t, k - 1).lpg, DPM(t, k - 1).npg);
-        DPM(t, k - 1).npg = 0;
-        tlb(t);
-        return 0;
     case 0x0800: {                              /* Geraetespeicher einblenden */
         /* BX:CX physisch, SI:DI Groesse -> BX:CX linear. Nur oberhalb
            des RAM (Bildspeicher, Karten) - nie Speicher des Systems */
@@ -6099,7 +6061,7 @@ done800:
         AL = (unsigned char)k;
         return 0;
     }
-    DERR(0x8001);                               /* nicht unterstuetzt    */
+    return dpm31(f, t);                         /* 0401h, 0501h-050Bh    */
 }
 
 /* INT n aus dem PM: 31h, sonst Handler des Programms oder Real Mode */
@@ -7060,6 +7022,11 @@ static unsigned dp_trap(struct v86_frame *f, int t)
             port_out(t, n, AL);
         f->r.eip += op <= 0xE7 ? 2 : 1;
         return 0;
+    case 0x0F:
+        if ((n = priv0f(f, (unsigned)lrd(lin + 1, 1), (unsigned)lrd(lin + 2, 1))) != 0) {
+            f->r.eip += n + 1;
+            return 0;
+        }
     }
     return dp_exc(f, t);
 }
@@ -7395,35 +7362,10 @@ static unsigned monitor(struct v86_frame *f, int t)
     }
     ip += i + 1;
     switch (op) {
-    case 0x0F:                                  /* MOV r32,CRn/DRn (lesen) */
-        v = rd8(cs, ip);                        /* und MOV CRn/DRn,r32: wie */
-        if (v == 0x06 || v == 0x08 || v == 0x09) {  /* CLTS, INVD, WBINVD */
-            ip++;                               /* (Cache-Tests): ohne      */
-            break;                              /* Wirkung                 */
-        }
-        p = rd8(cs, ip + 1);                    /* EMM386 nachgebildet,    */
-        if (v < 0x20 || v > 0x23 || (p & 0xC0) != 0xC0)   /* Schreiben    */
-            return 1;                           /* wirkt nicht             */
-        ip += 2;
-        if (!(v & 2)) {
-            unsigned long x = 0;
-            if (v == 0x20 && !(p & 0x38))
-                x = 0x80000011UL;               /* CR0: PG, ET, PE         */
-            else if (v == 0x21 && (p & 0x38) == 0x30)
-                x = 0xFFFF0FF0UL;               /* DR6 Ruhewert            */
-            else if (v == 0x21 && (p & 0x38) == 0x38)
-                x = 0x00000400UL;               /* DR7 Ruhewert            */
-            switch (p & 7) {
-            case 0: f->eax = x; break;
-            case 1: f->ecx = x; break;
-            case 2: f->edx = x; break;
-            case 3: f->ebx = x; break;
-            case 4: f->r.esp = x; break;
-            case 5: f->ebp = x; break;
-            case 6: f->esi = x; break;
-            default: f->edi = x; break;
-            }
-        }
+    case 0x0F:                                  /* MOV CRn/DRn, CLTS ... */
+        if ((i = priv0f(f, rd8(cs, ip), rd8(cs, ip + 1))) == 0)
+            return 1;
+        ip += i;
         break;
     case 0xFA:                                  /* CLI                   */
         vfl[t] &= ~FL_IF;

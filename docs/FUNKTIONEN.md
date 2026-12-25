@@ -1944,8 +1944,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Rahmen bleibt als UMB frei (64 KB mehr). DMESG nennt die Lage des
   Rahmens („EMS-Rahmen D000h“) bzw. die freien Bereiche, wenn keine
   64-KB-Lücke passt
-- DPMI 0.9 in jeder DOS-Box vom Kernel (wie VDPMI bei OS/2) – DOS/4GW
-  (1.95, 2.01a), DJGPP (Boom 2.02 mit Allegro) und andere Extender laufen
+- DPMI 0.9 in jeder DOS-Box vom Kernel (wie VDPMI bei OS/2), seit 6.8
+  mit den Speicheraufrufen aus DPMI 1.0 (Adressen reservieren, Seiten
+  einzeln zusagen: BCC32 und TLINK32 von Borland C++ 4.52) – DOS/4GW
+  (1.95, 2.01a), DOS/32A, DJGPP (Boom 2.02 mit Allegro) und andere Extender laufen
   darauf; seit 6.8 auch Programme, die INT 21h im Protected Mode direkt
   rufen: Borland Pascal 7.0 und Borland C++ 3.1 samt Oberfläche und den
   damit übersetzten DPMI-Programmen (`docs/DOSBOX.md` „INT 21h aus dem

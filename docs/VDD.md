@@ -45,7 +45,7 @@ Nur Dateinamen und Zweck – kein Code von OS/2 (nicht freigegeben).
 | VCDROM.SYS    | CD in der Box (MSCDEX)          | redir.c: mscdex, CDS wie MSCDEX     |
 | VEMM.SYS      | EMS 4.0                         | v86.c: INT 67h, ems_*               |
 | VXMS.SYS      | XMS, HMA, UMB                   | v86.c: xms(), emb_*, umb_*          |
-| VDPMI.SYS     | DPMI 0.9                        | v86.c: dp_*                         |
+| VDPMI.SYS     | DPMI 0.9, Speicher aus 1.0      | v86.c: dp_*, dosx.c: dpm31          |
 | VDPX.SYS      | DOS-Erweiterung für DPMI (INT 21h im PM) | v86.c: dp_reflect, Übersetzungen |
 | VVGA.SYS      | VGA, Hintergrund-Grafik         | v86.c vga_*, vgagfx.c raw_*         |
 | VSVGA.SYS     | SVGA-Zustand je Chip            | vgagfx.c raw_sv*, vesa.c (4F04h)    |

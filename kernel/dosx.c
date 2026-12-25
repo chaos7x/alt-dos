@@ -585,3 +585,345 @@ int __far dosx_out(struct v86_frame *f, int t, pg_t st, unsigned dep,
         f->ebx = c.r[4];
     return 0;
 }
+
+/* 0Fh v p ohne Ring 0, in V86 und PM gleich: MOV r32,CRn/DRn liest feste
+   Werte, MOV CRn/DRn,r32, CLTS, INVD und WBINVD (Cache-Tests) wirken nicht,
+   wie EMM386. Borlands 32RTM (BCC32) fragt CR0 so im Protected Mode.
+   -> Bytes hinter 0Fh, 0 = etwas anderes */
+unsigned __far priv0f(struct v86_frame *f, unsigned v, unsigned p)
+{
+    unsigned long x = 0;
+    if (v == 0x06 || v == 0x08 || v == 0x09)
+        return 1;
+    if (v < 0x20 || v > 0x23 || (p & 0xC0) != 0xC0)
+        return 0;
+    if (v & 2)
+        return 2;
+    if (v == 0x20 && !(p & 0x38))
+        x = 0x80000011UL;                       /* CR0: PG, ET, PE       */
+    else if (v == 0x21 && (p & 0x38) == 0x30)
+        x = 0xFFFF0FF0UL;                       /* DR6 Ruhewert          */
+    else if (v == 0x21 && (p & 0x38) == 0x38)
+        x = 0x00000400UL;                       /* DR7 Ruhewert          */
+    switch (p & 7) {
+    case 0: f->eax = x; break;
+    case 1: f->ecx = x; break;
+    case 2: f->edx = x; break;
+    case 3: f->ebx = x; break;
+    case 4: f->r.esp = x; break;
+    case 5: f->ebp = x; break;
+    case 6: f->esi = x; break;
+    default: f->edi = x; break;
+    }
+    return 2;
+}
+
+/* ---- INT 31h 0401h und 0501h-050Bh: Speicher ----
+   0501h-0503h (DPMI 0.9) und die Aufrufe aus DPMI 1.0 fuer Speicher, der
+   nur Adressen reserviert ("uncommitted"): so arbeiten 32-Bit-Programme
+   von Borland (32RTM, DPMI32VM: BCC32, TLINK32). Drei Arten von Seiten:
+   nicht zugesagt = Eintrag 0 (Zugriff gibt Ausnahme 14), zugesagt =
+   PTE_LAZY (die Seite holt swap_pf beim ersten Zugriff), im Speicher bzw.
+   ausgelagert. */
+#define PTE_U    4UL
+#define PTE_OWN  0x200UL
+#define PTE_HAS  (PTE_P | PTE_SWP | PTE_LAZY)
+#define MLAZY    (PTE_LAZY | PTE_U | PTE_OWN)
+#define MERR(c)  do { AX_ = (c); f->r.eflags |= 1; return 0; } while (0)
+
+/* nicht zugesagte Seiten der Box zaehlen (DPMI_MEMORY_LIMIT) */
+static unsigned long unc(int t, long d)
+{
+    unsigned long __far *p;
+    scratch_map(PG_LIN(dp_st[t]), 4095);
+    p = MK_FP(SCRATCH, DP_UNC);
+    *p += d;
+    return *p;
+}
+
+/* n Seiten eines Blocks ab lp weg */
+static void mb_drop(int t, unsigned long lp, unsigned long n)
+{
+    unsigned long i, z = 0;
+    if (unc(t, 0)) {
+        for (i = 0; i < n; i++)
+            if (!(v86_mem(VM_GET, t, lp + i, 0) & PTE_HAS))
+                z++;
+        unc(t, -(long)z);
+    }
+    v86_mem(VM_UNMAP, t, lp, n);
+}
+
+/* Handle (hi:lo) -> Index, NDPM = keiner. 0501h meldet es in SI, 0504h in
+   ESI: Programme mischen beides, daher gilt lo, wenn hi 0 ist. */
+static unsigned mb_idx(int t, unsigned hi, unsigned lo)
+{
+    unsigned h = hi ? hi : lo;
+    if (!h || h > NDPM || !DPM(t, h - 1).npg)
+        return NDPM;
+    return h - 1;
+}
+
+/* neuer Block -> 0 oder Fehler; at 0 = irgendwo */
+static unsigned mb_new(int t, unsigned long at, unsigned long n, int com, unsigned *h)
+{
+    unsigned k;
+    unsigned long lp;
+    for (k = 0; k < NDPM && DPM(t, k).npg; k++)
+        ;
+    if (k == NDPM)
+        return 0x8016;
+    if (com && n > v86_mem(VM_ROOM, t, 0, 0))
+        return 0x8013;
+    lp = v86_mem(VM_GAP, t, n, at);
+    if (!lp || (at && lp != at))
+        return 0x8012;
+    if (com) {
+        if (!v86_mem(VM_RES, t, lp, n))
+            return 0x8013;
+    } else
+        unc(t, n);
+    DPM(t, k).lpg = lp;
+    DPM(t, k).npg = n;
+    v86_mem(VM_TLB, t, 0, 0);
+    *h = k;
+    return 0;
+}
+
+/* Block k auf n Seiten, neue Seiten zugesagt oder nicht -> 0/Fehler */
+static unsigned mb_size(int t, unsigned k, unsigned long n, int com)
+{
+    unsigned long old = DPM(t, k).npg, from = DPM(t, k).lpg, lp, j, e;
+    if (n <= old) {
+        mb_drop(t, from + n, old - n);
+        DPM(t, k).npg = n;
+        return 0;
+    }
+    if (com && n - old > v86_mem(VM_ROOM, t, 0, 0))
+        return 0x8013;
+    /* neu anlegen, damit alle Seitentabellen da sind, dann umhaengen */
+    if (!(lp = v86_mem(VM_GAP, t, n, 0)))
+        return 0x8012;
+    if (!v86_mem(VM_RES, t, lp, n))
+        return 0x8013;
+    v86_mem(VM_UNMAP, t, lp, com ? old : n);
+    for (j = 0; j < old; j++) {
+        e = v86_mem(VM_GET, t, from + j, 0);
+        v86_mem(VM_SET, t, from + j, 0);
+        v86_mem(VM_SET, t, lp + j, e);
+    }
+    if (!com)
+        unc(t, n - old);
+    DPM(t, k).lpg = lp;
+    DPM(t, k).npg = n;
+    v86_mem(VM_TLB, t, 0, 0);
+    return 0;
+}
+
+static int wput(int t, unsigned long lin, unsigned v)
+{
+    unsigned i;
+    unsigned long a;
+    for (i = 0; i < 2; i++) {
+        if (!(a = phys(t, lin + i, 1)))
+            return 0;
+        scratch_map(a & ~0xFFFUL, 4095);
+        *(unsigned char __far *)MK_FP(SCRATCH, (unsigned)a & 0xFFF) =
+            (unsigned char)(i ? v >> 8 : v);
+    }
+    return 1;
+}
+
+static void lput(int t, unsigned long lin, unsigned long v)
+{
+    wput(t, lin, (unsigned)v);
+    wput(t, lin + 2, (unsigned)(v >> 16));
+}
+
+unsigned __far dpm31(struct v86_frame *f, int t)
+{
+    unsigned short *sg = (unsigned short *)f;   /* ES, DS                */
+    unsigned long n, lp, e, w, room, at;
+    unsigned k, r, i;
+
+    if (AX_ == 0x0401) {                        /* Faehigkeiten          */
+        at = v86_selb(t, sg[0]) + (v86_mem(VM_IS32, t, 0, 0) ? f->edi : DI_);
+        for (i = 0; i < 128; i += 2)
+            wput(t, at + i, 0);
+        wput(t, at, 0x0006);                    /* Wirt 6.x              */
+        lput(t, at + 2, 0x442D5441UL);          /* "AT-DOS"              */
+        wput(t, at + 6, 0x534F);
+        AX_ = 0x0033;                           /* A/D-Bits, Ausnahmen   */
+        CX_ = DX_ = 0;                          /* wiederholbar, genullt,*/
+        return 0;                               /* Schreibschutz         */
+    }
+    if (AX_ == 0x0501 || AX_ == 0x0503) {
+        n = ((((unsigned long)BX_ << 16) | CX_) + 4095) >> 12;
+        if (!n)
+            MERR(0x8021);
+        if (AX_ == 0x0501)
+            r = mb_new(t, 0, n, 1, &k);
+        else if ((k = mb_idx(t, SI_, DI_)) == NDPM)
+            MERR(0x8023);
+        else
+            r = mb_size(t, k, n, 1);
+        if (r)
+            MERR(r);
+        n = DPM(t, k).lpg << 12;
+        BX_ = (unsigned)(n >> 16);
+        CX_ = (unsigned)n;
+        SI_ = k + 1;
+        DI_ = 0;
+        return 0;
+    }
+    if (AX_ == 0x0502) {                        /* freigeben             */
+        if ((k = mb_idx(t, SI_, DI_)) == NDPM)
+            MERR(0x8023);
+        mb_drop(t, DPM(t, k).lpg, DPM(t, k).npg);
+        DPM(t, k).npg = 0;
+        return 0;
+    }
+    if (AX_ == 0x0504) {                        /* EBX Adresse, ECX Groesse */
+        if (f->ebx & 0xFFF)                     /* EDX Bit 0: zugesagt   */
+            MERR(0x8025);
+        if (!f->ecx || f->ecx > 0xFFFFF000UL)
+            MERR(0x8021);
+        if ((r = mb_new(t, f->ebx >> 12, (f->ecx + 4095) >> 12, DX_ & 1, &k)) != 0)
+            MERR(r);
+        f->ebx = DPM(t, k).lpg << 12;
+        f->esi = k + 1;
+        return 0;
+    }
+    if (AX_ >= 0x0505 && AX_ <= 0x0507) {
+        if ((k = mb_idx(t, (unsigned)(f->esi >> 16), SI_)) == NDPM)
+            MERR(0x8023);
+        if (AX_ == 0x0505) {                    /* ECX Groesse, EDX wie oben */
+            unsigned long o = DPM(t, k).lpg << 12, m = DPM(t, k).npg << 12;
+            unsigned long c = f->ecx, d = f->edx, a = f->eax;
+            if (!f->ecx || f->ecx > 0xFFFFF000UL)
+                MERR(0x8021);
+            if ((r = mb_size(t, k, (f->ecx + 4095) >> 12, DX_ & 1)) != 0)
+                MERR(r);
+            lp = DPM(t, k).lpg << 12;
+            if ((d & 2) && lp != o) {           /* DI Selektoren ab ES:EBX */
+                at = v86_selb(t, sg[0]) + f->ebx;
+                for (i = 0; i < DI_; i++) {
+                    r = rb(t, at + i * 2UL) | (rb(t, at + i * 2UL + 1) << 8);
+                    w = v86_selb(t, r);
+                    if (w < o || w - o >= m)
+                        continue;
+                    w += lp - o;                /* Basis nachziehen      */
+                    BX_ = r;
+                    CX_ = (unsigned)(w >> 16);
+                    DX_ = (unsigned)w;
+                    AX_ = 0x0007;
+                    v86_dp31(f, t);
+                }
+            }
+            f->eax = a;
+            f->ecx = c;
+            f->edx = d;
+            f->r.eflags &= ~1UL;
+            f->ebx = lp;
+            f->esi = k + 1;
+            return 0;
+        }
+        /* 0506h/0507h: Attribute von ECX Seiten ab EBX im Block, ein Wort
+           je Seite ab ES:EDX: Bits 0-2 Art (0 nicht zugesagt, 1 zugesagt,
+           3 nur Attribute), 3 beschreibbar, 4 Bits 5/6 (benutzt,
+           geschrieben, wie im Seiteneintrag) gelten */
+        lp = f->ebx >> 12;
+        if (lp >= DPM(t, k).npg || f->ecx > DPM(t, k).npg - lp)
+            MERR(0x8025);
+        lp += DPM(t, k).lpg;
+        at = v86_selb(t, sg[0]) + f->edx;
+        room = AX_ == 0x0507 ? v86_mem(VM_ROOM, t, 0, 0) : 0;
+        r = 0;
+        for (n = 0; n < f->ecx; n++) {
+            e = v86_mem(VM_GET, t, lp + n, 0);
+            if (AX_ == 0x0506) {
+                w = 0;
+                if (e & PTE_HAS)
+                    w = 1 | ((e & PTE_W) << 2);
+                if (e & PTE_P)
+                    w |= 0x10 | (e & PTE_AD);
+                if (!wput(t, at + n * 2, (unsigned)w)) {
+                    r = 0x8022;
+                    break;
+                }
+                continue;
+            }
+            w = rb(t, at + n * 2) | ((unsigned long)rb(t, at + n * 2 + 1) << 8);
+            i = (unsigned)w & 7;
+            if (i == 0) {
+                if (e & PTE_HAS) {
+                    v86_mem(VM_UNMAP, t, lp + n, 1);
+                    unc(t, 1);
+                    room++;
+                }
+                continue;
+            }
+            if (i == 1 && !(e & PTE_HAS)) {
+                if (!room) {
+                    r = 0x8013;
+                    break;
+                }
+                if (!v86_mem(VM_RES, t, lp + n, 1)) {
+                    r = 0x8013;
+                    break;
+                }
+                room--;
+                unc(t, -1);
+                e = PTE_W | MLAZY;
+            } else if (i != 1 && i != 3) {
+                r = 0x8021;
+                break;
+            } else if (!(e & PTE_HAS)) {
+                r = 0x8002;
+                break;
+            } else {                            /* swap_out kann e geaendert haben */
+                e = v86_mem(VM_GET, t, lp + n, 0);
+            }
+            e = (e & ~PTE_W) | ((w & 8) >> 2);
+            if ((w & 0x10) && (e & PTE_P))
+                e = (e & ~PTE_AD) | (w & PTE_AD);
+            v86_mem(VM_SET, t, lp + n, e);
+        }
+        if (AX_ == 0x0507)
+            v86_mem(VM_TLB, t, 0, 0);
+        if (r) {
+            f->ecx = n;                         /* so viele erledigt     */
+            MERR(r);
+        }
+        return 0;
+    }
+    if (AX_ == 0x050A) {                        /* Block: Groesse, Adresse */
+        if ((k = mb_idx(t, SI_, DI_)) == NDPM)
+            MERR(0x8023);
+        n = DPM(t, k).npg << 12;
+        lp = DPM(t, k).lpg << 12;
+        SI_ = (unsigned)(n >> 16);
+        DI_ = (unsigned)n;
+        BX_ = (unsigned)(lp >> 16);
+        CX_ = (unsigned)lp;
+        return 0;
+    }
+    if (AX_ == 0x050B) {                        /* Speicher in Byte      */
+        at = v86_selb(t, sg[0]) + (v86_mem(VM_IS32, t, 0, 0) ? f->edi : DI_);
+        room = v86_mem(VM_ROOM, t, 0, 0);
+        if (room > 0x3C000UL)
+            room = 0x3C000UL;                   /* wie 0500h             */
+        w = 0;
+        for (k = 0; k < NDPM; k++)
+            w += DPM(t, k).npg;
+        w -= unc(t, 0);
+        w <<= 12;
+        room <<= 12;
+        for (i = 0; i < 128; i += 4)
+            lput(t, at + i, i == 8 || i == 0x10 || i == 0x18 || i == 0x28 ? room :
+                 i < 0x18 ? w : i == 0x24 ? 0x3FFFFFFFUL :
+                 i == 0x2C || i == 0x30 ? 4096UL : 0UL);
+        return 0;
+    }
+    MERR(0x8001);                               /* nicht unterstuetzt    */
+}
