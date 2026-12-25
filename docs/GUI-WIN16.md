@@ -5723,3 +5723,21 @@ In 86Box (P3B-F, 16 MB): einfügen, tippen, zurück ins Dokument, speichern, Str
 Hinweis: `GUITRACE=1` belegt je nachgeladenem Segment 64 KB Adressraum; mit
 16 MB reicht die Speicherzusage dann nicht für Word und Excel zusammen
 („Laden abgebrochen“) – für solche Spuren mindestens 48 MB geben.
+
+## Kleine Lücken in USER, gefunden mit Win32s (25.12.2026, 6.8, 6.7, 5.x)
+
+Der Vergleich der Win32-Schicht mit Wine (6.8, auf `main` in `docs/WIN32S.md`) zeigte
+Fehler, die ebenso für Win16-Programme gelten:
+
+- `WM_DELETEITEM` fehlte ganz: selbst gezeichnete Listen (auch die in
+  Kombinationsfeldern) melden jetzt jeden Eintrag, der gelöscht wird, der
+  mit LB_RESETCONTENT oder mit dem Fenster verschwindet (letzter zuerst).
+  Programme gaben sonst den Speicher hinter dem Datenwert nicht frei.
+- `WM_WINDOWPOSCHANGING` aus SetWindowPos/MoveWindow nannte die alte Lage;
+  jetzt die neue, und was das Programm an Lage und Größe ändert, gilt.
+- `InsertMenu` mit MF_BYCOMMAND fügt auch in Untermenüs ein.
+- Statische Texte setzen Tabulatoren um (alle 8 mittleren Zeichenbreiten),
+  außer SS_SIMPLE.
+- `GetWindowPlacement` nennt bei versteckten Fenstern SW_SHOWNORMAL statt 0.
+
+Win16-Testreihe (`RUNALL /X`) danach Zeichen für Zeichen wie vorher (QEMU).

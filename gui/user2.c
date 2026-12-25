@@ -156,7 +156,7 @@ BOOL API GetWindowPlacement(HWND h, struct wpl FAR *p)
         return 0;
     pw = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
     p->len = 22; p->flags = 0;
-    p->show = !w->visible ? 0 : (w->style & WS_MINIMIZE) ? 2 : (w->style & WS_MAXIMIZE) ? 3 : 1;
+    p->show = (w->style & WS_MINIMIZE) ? 2 : (w->style & WS_MAXIMIZE) ? 3 : 1;
     p->mn.x = p->mn.y = p->mx.x = p->mx.y = -1;
     if (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) {
         fmemcpy(&p->nr, &w->norm, sizeof(RECT));

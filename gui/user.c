@@ -1276,26 +1276,6 @@ static void act_msg(HWND h, WORD m, WORD wp, DWORD lp)
         post_msg(h, m, wp, lp);
 }
 
-/* WM_WINDOWPOSCHANGING (m 46h) bzw. -CHANGED (47h) mit den Flags f, Lage
-   wie jetzt (Kinder relativ zum Elternteil); wie Windows 3.1 (R_MSG) nur
-   synchron an Fenster des laufenden Tasks - die Struktur ist statisch,
-   gepostet waere sie schon ueberschrieben. Was das Programm in der
-   Struktur aendert, wertet die GUI (noch) nicht aus */
-static WORD wpos[7];                    /* hwnd, after, x, y, cx, cy, flags */
-void wpos_msg(HWND h, WORD m, WORD f)
-{
-    struct wnd FAR *w = wptr(h), FAR *p;
-    if (!w || cur_task < 0 || (!w->internal && task_win(w) != cur_task))
-        return;
-    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
-    wpos[0] = h; wpos[1] = 0;
-    wpos[2] = w->wr.left - (p ? p->cr.left : 0);
-    wpos[3] = w->wr.top - (p ? p->cr.top : 0);
-    wpos[4] = w->wr.right - w->wr.left;
-    wpos[5] = w->wr.bottom - w->wr.top;
-    wpos[6] = f;
-    send_msg(h, m, 0, (DWORD)(void FAR *)wpos);
-}
 /* WM_NCCALCSIZE neu (Kombinationsfeld beim Schliessen, combo.c) */
 void user_nccalc(HWND h)
 {
@@ -4127,11 +4107,13 @@ static void wpos_geo(HWND h, short x, short y, short cx, short cy, WORD f, BYTE 
 {
     struct wnd FAR *w = wptr(h), FAR *p;
     RECT ow, oc;
-    short ox, oy;
+    short ox, oy, q[7];
     WORD cf;
     if (!w)
         return;
-    wpos_msg(h, 0x0046, f);
+    q[2] = x; q[3] = y; q[4] = cx; q[5] = cy; q[6] = f;
+    wpos_ask(h, q);
+    x = q[2]; y = q[3]; cx = q[4]; cy = q[5]; f = q[6];
     if ((w = wptr(h)) == 0)
         return;
     if (!(w->style & WS_CHILD) && !(f & 1)) {
