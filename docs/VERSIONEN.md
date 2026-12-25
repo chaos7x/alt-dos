@@ -53,6 +53,13 @@ gibt er selbst):
   Kennung auf der Platte gesetzt ist, solange das Laufwerk eingehängt ist –
   jetzt zählt der Stand beim Einhängen (`FSI_DIRTY`; QEMU mit HPFS und
   ext3, exFAT nur gebaut; Prüfung nach hartem Ausschalten unverändert).
+- Danach behoben (25.12.2026, beim Rückport auf dem 286 gefunden): Excel-
+  Tabelle in Word konnte je nach Zeitverhalten abstürzen – Words OLE-Aufruf
+  lief, während Excel beim Start auf eine Antwort von Word wartete; Querrufe
+  kommen jetzt erst aus der Nachrichtenschleife (`send_msg`,
+  `user_get_msg`). `LocalLock` meldet Griffe hinter der Segmentgrenze als
+  ungültig (Excel sucht in der Halde von GDI). QEMU: Word/Excel, RUNALL 0
+  ungeklärt; 86Box auf dem 286 mit 5.7.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

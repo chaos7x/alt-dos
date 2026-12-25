@@ -1558,6 +1558,7 @@ static long call_proc(struct wnd FAR *w, WNDPROC p, HWND h, WORD m, WORD wp, DWO
 }
 
 static void process_sent(int t);
+static void proc_sent(int t);
 void user_sent(int t) { process_sent(t); }
 /* Antworten auf Gesendetes: je Task ein Stapel, weil sich zwei Tasks
    verschachtelt Nachrichten schicken koennen */
@@ -1579,7 +1580,7 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     struct wnd FAR *w;
     int t = cur_task, o;
     WORD d;
-    BYTE wr;
+    BYTE wr, xp;
     if (hk_cwp_skip || hk_cwp || nip)   /* laeuft bei jeder Nachricht    */
         hook_cwp((HWND FAR *)&h, (WORD FAR *)&m, (WORD FAR *)&wp, (DWORD FAR *)&lp);
     if ((w = wptr(h)) == 0)
@@ -1600,13 +1601,18 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     /* anderer Task: ueber die Hauptschleife. Wer wartet, bearbeitet wie
        unter Windows derweil an ihn gesendete Nachrichten - sonst haengen
        zwei Tasks, die sich gegenseitig etwas senden (Write und der
-       Vertreter eines FX-Programms) */
+       Vertreter eines FX-Programms). Ein OLE-Querruf, der schon vorher
+       wartete, bleibt liegen: LRPC stellt ihn nur ueber die Nachrichten-
+       schleife zu. Excel schickt beim Start mit /Embedding WM_ERASEBKGND an
+       Word, und Words CreateInstance lief mitten in seinem Start
+       (Schutzverletzung, 25.12.2026) */
+    xp = ole_xpend[t];
     d = wt[t].s_out & (NSO - 1);
     while (wt[o].sent) {
         if (!wt[o].used || wt[o].state == WT_DEAD)
             return 0;
         if (wt[t].sent == 1)
-            process_sent(t);
+            proc_sent(t);
         else
             task_yield_to_main();
     }
@@ -1619,8 +1625,10 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     wr = wt[t].wait_reply;
     wt[t].wait_reply = 1;
     while (!s_ans[t][d].done && wt[o].used && wt[o].state != WT_DEAD) {
-        if (wt[t].sent == 1 || ole_xpend[t])
+        if (ole_xpend[t] > xp)          /* Rueckruf des Empfaengers      */
             process_sent(t);
+        else if (wt[t].sent == 1)
+            proc_sent(t);
         else
             task_yield_to_main();
     }
@@ -1641,14 +1649,18 @@ void user_sent_wait(int t)
 
 static void process_sent(int t)
 {
+    if (ole_xpend[t])                   /* OLE: Methodenaufrufe anderer Tasks */
+        ole_xserve(t);
+    proc_sent(t);
+}
+static void proc_sent(int t)
+{
     struct wtask *k = &wt[t];
     struct wnd FAR *w;
     WORD h, m, wp;
     DWORD lp;
     long r;
     BYTE os, od, wr;
-    if (ole_xpend[t])                   /* OLE: Methodenaufrufe anderer Tasks */
-        ole_xserve(t);
     if (k->sent != 1)
         return;
     /* Platz gleich wieder frei: sendet die Prozedur selbst etwas und der
@@ -2062,7 +2074,12 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
     }
     for (;;) {
         mm_task(t);
-        process_sent(t);
+        /* PeekMessage mit Filter (Maus-/Tastenabfrage waehrend der Arbeit):
+           wie unter Windows ohne OLE-Querrufe (dort WM_USER) */
+        if (!wait && (filt || (hi && (lo > 0x0400 || hi < 0x0400))))
+            proc_sent(t);
+        else
+            process_sent(t);
         if (sc_h || mm_req || mv_req)           /* Ziehen fertig: ohne */
             cur_pending(t);                     /* weitere Mausbewegung */
         if (k->rt != k->qt || (capture && k->qh != k->qt))
