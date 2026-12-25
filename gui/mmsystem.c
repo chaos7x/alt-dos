@@ -253,13 +253,14 @@ static void wo_pump(void)
     while (S->wr && !S->paused) {
         LPWAVEHDR h = S->wr;
         DWORD left = h->dwBufferLength - S->wpos;
-        WORD off = OFFOF(h->lpData) + (WORD)S->wpos;
+        DWORD at = OFFOF(h->lpData) + S->wpos;  /* Kacheln, __AHINCR 8 */
+        WORD off = LOWORD(at);
         if (left > 0x8000UL)
             left = 0x8000UL;
         if ((DWORD)off + left > 0x10000UL)
             left = 0x10000UL - off;
         if (left) {
-            n = st_write(SELOF(h->lpData), off, (WORD)left);
+            n = st_write(SELOF(h->lpData) + HIWORD(at) * 8, off, (WORD)left);
             if (!n)
                 return;                 /* Vorrat voll */
             S->wpos += n;
