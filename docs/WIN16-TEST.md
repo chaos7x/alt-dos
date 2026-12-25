@@ -1982,6 +1982,17 @@ Kein Fehler: PREVIEW.EXE von PowerPoint 4.0 weigert sich, solange Excel 5
 läuft, mit derselben Meldung auch unter WfW 3.11. Neben Word und PowerPoint
 allein läuft sie auf beiden Systemen, die unterstrichenen Buchstaben ebenso.
 
+### Funde aus StarOffice 4.0 und WordPerfect 6.0 (25.12.2026, 6.8)
+
+Neue Fälle, Sollwerte aus Windows 3.11, danach 0 ungeklärt:
+R_KRNL `Find.AX.Schraegstrich`; R_USER `GetWindowWord.HINSTANCE.EDIT` und
+`USER.Enum.*` (Reihenfolge von EnumWindows/EnumTaskWindows/
+EnumChildWindows, Enkel); R_MSG `MDI3.*`, `MDI4.*` (maximierte MDI-Kinder)
+und `USER.NcAct.*` (lParam von WM_NCACTIVATE); R_CTL
+`Drop.breiter.Feld`; R_TXT `ExtTextOut.Weit` und `TXT.Bestand.*`
+(Bestandsschriften, Breiten gewollt anders, `abweich.txt`). Ursachen in
+`docs/GUI-WIN16.md` „StarOffice 4.0 und WordPerfect 6.0“.
+
 ## Grenzen und Regeln
 
 - Prüfstufen: die Tests sind Programmlogik, QEMU genügt für AT-DOS;

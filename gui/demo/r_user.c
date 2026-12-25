@@ -270,6 +270,12 @@ static void t_wnd(void)
     lg_yes("IsChild", IsChild(w, c2));
     lg_num("GetWindowWord.ID", GetWindowWord(c1, GWW_ID));
     lg_num("GetDlgCtrlID", GetDlgCtrlID(c2));
+    {                                   /* eigene Instanz, auch bei den  */
+        HWND e = CreateWindow("EDIT", "", WS_CHILD, 0, 0, 9, 9, w, (HMENU)103, inst, NULL);
+        lg_yes("GetWindowWord.HINSTANCE.EDIT",  /* Klassen des Systems   */
+               (HINSTANCE)GetWindowWord(e, GWW_HINSTANCE) == inst);
+        DestroyWindow(e);
+    }
     lg_yes("GetDlgItem", GetDlgItem(w, 102) == c2);
     lg_yes("GW_CHILD.erstes", GetWindow(w, GW_CHILD) == c1);
     lg_yes("GW_CHILD.zweites", GetWindow(w, GW_CHILD) == c2);
@@ -1053,6 +1059,44 @@ static void t_scroll(void)
     }
 }
 
+/* Reihenfolge der Aufzaehlungen: Fenster heissen A, B, C ... */
+static char en_buf[32];
+BOOL FAR PASCAL __export en_cb(HWND h, LPARAM lp)
+{
+    char t[4];
+    (void)lp;
+    if (GetWindowText(h, t, sizeof(t)) == 1 && lstrlen(en_buf) < 30)
+        lstrcat(en_buf, t);
+    return TRUE;
+}
+static void t_enum(void)
+{
+    static char nm[2] = "A";
+    HWND w[3], k[4];
+    short i;
+    FARPROC f = MakeProcInstance((FARPROC)en_cb, inst);
+    lg_group("USER.Enum");
+    for (i = 0; i < 3; i++) {
+        nm[0] = 'A' + i;
+        w[i] = CreateWindow("STATIC", nm, WS_POPUP, 0, 0, 50, 50, NULL, NULL, inst, NULL);
+    }
+    for (i = 0; i < 3; i++) {
+        nm[0] = 'a' + i;
+        k[i] = CreateWindow("STATIC", nm, WS_CHILD, 0, 0, 20, 20, w[0], NULL, inst, NULL);
+    }
+    k[3] = CreateWindow("STATIC", "x", WS_CHILD, 0, 0, 20, 20, k[1], NULL, inst, NULL);
+    en_buf[0] = 0; EnumWindows((WNDENUMPROC)f, 0); lg_str("Windows", en_buf);
+    en_buf[0] = 0; EnumTaskWindows(GetCurrentTask(), (WNDENUMPROC)f, 0); lg_str("Task", en_buf);
+    en_buf[0] = 0; EnumChildWindows(w[0], (WNDENUMPROC)f, 0); lg_str("Child", en_buf);
+    SetWindowPos(w[1], HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(k[2], HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    en_buf[0] = 0; EnumWindows((WNDENUMPROC)f, 0); lg_str("Windows.vorn", en_buf);
+    en_buf[0] = 0; EnumChildWindows(w[0], (WNDENUMPROC)f, 0); lg_str("Child.vorn", en_buf);
+    for (i = 0; i < 3; i++)
+        DestroyWindow(w[i]);
+    FreeProcInstance(f);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     inst = hi;
@@ -1072,6 +1116,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_cwdef();
     t_mbar();
     t_ovl();
+    t_enum();
     lg_close();
     return 0;
 }

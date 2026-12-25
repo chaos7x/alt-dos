@@ -143,6 +143,7 @@ KERNEL.File.Suche.?HNE. "OHNE"
 KERNEL.File.Suche.M*. ""
 KERNEL.File.Suche.A. "A"
 KERNEL.File.Find.AX.Treffer 0
+KERNEL.File.Find.AX.Schraegstrich 0
 KERNEL.File.Find.AX.Next.Ende 10012
 KERNEL.File.Find.AX.keinTreffer 10012
 KERNEL.File.Find.AX.Pfadfehlt 10003

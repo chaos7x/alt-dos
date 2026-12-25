@@ -193,6 +193,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   der eingebauten Klassen lassen sich direkt aufrufen (WordPerfect 6.0); Ressourcen mit
   Namen auch über die Namenstabelle aus Windows 3.0 (mIRC-Setup); DLLs,
   die sich gegenseitig importieren (MS Setup Toolkit, Lotus-Setup);
+  StarOffice 4.0 (Text, Tabelle, Präsentation, Drucken) und WordPerfect
+  6.0 samt Drucken (6.8);
   bis zu 128 Eingabefelder gleichzeitig (Aldus PageMaker 5.0 installiert
   und startet); selbstladende Programme mit eigenem Lader und eigenen
   Ressourcen-Ladern (das Setup von CorelDRAW 5 installiert von CD

@@ -793,7 +793,8 @@ DWORD API SizeofResource(WORD hinst, WORD hr)
    eigene gibt DestroyIcon samt ihrer Bitmaps frei */
 int icon_is(WORD h);
 BOOL API DestroyIcon(WORD h);
-BOOL API FreeResource(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (h && !g_hfree(h)) seg_del(h); return 0; }
+int own_sel(WORD h);
+BOOL API FreeResource(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (own_sel(h)) return h; if (h && !g_hfree(h)) seg_del(h); return 0; }
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
 /* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -
@@ -892,6 +893,19 @@ static void disc_set(WORD h, int on)
                 break;
             }
 }
+/* Griff im Bereich der eigenen Segmente (Code, DGROUP): gehoert nie einem
+   Programm. Die Freigabe eines ungueltigen Griffs nahm der Oberflaeche
+   sonst ihr Datensegment weg (Setup von StarOffice 4.0); Windows gibt so
+   einen Griff unveraendert zurueck */
+extern WORD gui_ncs;
+static const char __far k_badh[] = "Freigabe eines fremden Griffs abgelehnt: ";
+int own_sel(WORD h)
+{
+    if (!h || h >> 3 > gui_ncs)
+        return 0;
+    glogfn(k_badh, h);
+    return 1;
+}
 WORD API GlobalAlloc(WORD flags, DWORD size)
 {
     WORD s;
@@ -951,7 +965,7 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (w16_on) ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (w16_on) ole_unloan(h); if (own_sel(h)) return h; disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h)
 {
     /* Modul-Handle (IS_HMOD): die Moduldatenbank wie unter Windows, wo
@@ -2002,9 +2016,12 @@ static void find(struct iregs FAR *r, int first)
         sl = fs_next++ % NFS;
         dir = fs_t[sl].dir; pat = fs_t[sl].pat;
         fstrncpy(dir, MKFP(r->ds, r->dx), sizeof(fs_t[0].dir));
-        for (b = dir; *b; b++)
+        for (b = dir; *b; b++) {
+            if (*b == '/')                      /* gilt DOS wie \ (Setup von */
+                *b = '\\';                      /* StarOffice: ZIP-Pfade)     */
             if (*b == '\\' || *b == ':')
                 ls = b;
+        }
         if (ls) {
             for (i = 0; ls[1 + i] && i < 13; i++)
                 pat[i] = ls[1 + i];

@@ -159,6 +159,19 @@ USER.Seq.MDI3.max.Kind.links.Rand ja
 USER.Seq.MDI3.max.Kind.oben.Titel ja
 USER.Seq.MDI3.max.Kind.Ursprung.gleich ja
 USER.Seq.MDI3.max.Kind.Arbeitsbereich.gleich ja
+USER.Seq.MDI3.max.neueGroesse.Ursprung.gleich ja
+USER.Seq.MDI3.max.neueGroesse.Arbeitsbereich.gleich ja
+USER.Seq.MDI3.zwei.K7aktiv ja
+USER.Seq.MDI3.zwei.K7max nein
+USER.Seq.MDI3.zwei.K6max nein
+USER.Seq.MDI3.vorn.K6aktiv ja
+USER.Seq.MDI3.vorn.K6max nein
+USER.Seq.MDI3.vorn.K7max nein
+USER.Seq.MDI3.zweimax.K9max ja
+USER.Seq.MDI3.zweimax.K6max nein
+USER.Seq.MDI3.vornmax.K6aktiv ja
+USER.Seq.MDI3.vornmax.K6max ja
+USER.Seq.MDI3.vornmax.K9max nein
 USER.Seq.MDI3.zurueck.Anzahl 2
 USER.Seq.MDI3.zurueck.erster 0
 USER.Seq.MDI3.zurueck.erster.Popup nein
@@ -176,6 +189,9 @@ USER.Seq.MDI3.zerstoert.erster.Popup nein
 USER.Seq.MDI3.zerstoert.letzter.ID B
 USER.Seq.MDI3.zerstoert.letzter 0
 USER.Seq.MDI3.zerstoert.Rahmentitel "MDI"
+USER.Seq.MDI4.alle.da ja
+USER.Seq.MDI4.alle.Stil 44800000
+USER.Seq.MDI4.alle.aktiv nein
 USER.Seq.UnterMaus.Fenster.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
 USER.Seq.UnterMaus.Fenster.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
 USER.Seq.UnterMaus.Fenster.3 P:NCHITTEST P:SETCURSOR(P,1,200) P:MOUSEMOVE
@@ -343,4 +359,7 @@ USER.Seq.Kakt.7.1 P:KILLFOCUS(0) Q:SHOWWINDOW(1) Q:WPCHANGING(57) Q:WPCHANGED(18
 USER.Seq.Kakt.7.danach Fokus=0 Capture=0 Aktiv=P
 USER.Seq.Kakt.8.1 Q:ACTIVATE(1)
 USER.Seq.Kakt.8.danach Fokus=0 Capture=0 Aktiv=P
+USER.NcAct.SetActive.X "Y(0) X,0 X(1) Y,0"
+USER.NcAct.SetFocus.Y "X(0) Y,0 Y(1) X,0"
+USER.NcAct.Destroy.Y "Y(0) X,0 X(1) Y,0"
 # Ende

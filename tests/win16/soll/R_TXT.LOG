@@ -1,5 +1,17 @@
 # R_TXT, Windows 3.10, DOS 6.22, WinFlags 0C29
 TXT.AddFontResource 4
+TXT.Bestand.OEM_FIXED.LOGFONT n27 h12 w8 wt0 cs255 p01 Terminal
+TXT.Bestand.OEM_FIXED.Masse Terminal h12 a10 il0 av8 mx8 w400 cs255 pf30 ext56/12
+TXT.Bestand.ANSI_FIXED.LOGFONT n26 h12 w9 wt0 cs0 p01 Courier
+TXT.Bestand.ANSI_FIXED.Masse Courier h13 a11 il0 av8 mx8 w400 cs0 pf30 ext56/13
+TXT.Bestand.ANSI_VAR.LOGFONT n23 h12 w9 wt0 cs0 p02 Helv
+TXT.Bestand.ANSI_VAR.Masse Helv h13 a11 il2 av5 mx11 w400 cs0 pf21 ext41/13
+TXT.Bestand.SYSTEM.LOGFONT n25 h16 w7 wt700 cs0 p22 System
+TXT.Bestand.SYSTEM.Masse System h16 a13 il3 av7 mx14 w700 cs0 pf21 ext53/16
+TXT.Bestand.DEVICE_DEFAULT.LOGFONT n19 h0 w0 wt0 cs0 p01 
+TXT.Bestand.DEVICE_DEFAULT.Masse Courier h16 a13 il0 av9 mx9 w400 cs0 pf30 ext63/16
+TXT.Bestand.SYSTEM_FIXED.LOGFONT n27 h15 w8 wt400 cs0 p31 Fixedsys
+TXT.Bestand.SYSTEM_FIXED.Masse Fixedsys h15 a12 il3 av8 mx8 w400 cs0 pf30 ext56/15
 TXT.Metrik.RTProp.10.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
 TXT.Metrik.RTProp.10.400.000+ fc32 lc255 dc63 bc32 pf21 cs0 ov0 asp96/96 ext34/10
 TXT.Metrik.RTProp.-8.400.000 RTProp h10 a8 d2 il2 el1 av7 mx8 w400 i0 u0 s0
@@ -593,5 +605,7 @@ TXT.Bild.TabbedTextOut.m F7CD9E10 #027
 TXT.Bild.TabbedTextOut.f E415998E #028
 TXT.Bild.DrawText.Umbruch.m E90E9F3D #029
 TXT.Bild.DrawText.Umbruch.f 538BB904 #030
+TXT.Bild.ExtTextOut.Weit.m 8041039C #031
+TXT.Bild.ExtTextOut.Weit.f 672689A2 #032
 TXT.RemoveFontResource ja
 # Ende

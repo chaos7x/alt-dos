@@ -239,6 +239,19 @@ static void c_extclip(HDC d)
     ExtTextOut(d, 50, 28, ETO_OPAQUE, &r, "AbCd", 4, NULL);
 }
 
+/* Beschnitt bis an den Rand von 16 Bit: mit verschobenem Ursprung darf
+   nichts ueberlaufen (StarOffice 4.0 schreibt so seine Knopftexte) */
+static void c_extweit(HDC d)
+{
+    RECT r;
+    P10(d);
+    SetViewportOrg(d, 10, 8);
+    SetRect(&r, 0, 0, 32765, 32765);
+    ExtTextOut(d, 0, 0, ETO_CLIPPED, &r, "AbCdEf", 6, NULL);
+    SetRect(&r, 4, 12, 32765, 32765);
+    DrawText(d, "AbCd", 4, &r, DT_SINGLELINE);
+}
+
 static void c_extdx(HDC d)
 {
     static int dx[6] = { 3, 8, 0, 12, 5, 6 };
@@ -416,6 +429,44 @@ static void metrics(HDC d)
         lg_raw(k, v);
         SelectObject(d, o);
         DeleteObject(f);
+    }
+}
+
+/* Bestandsschriften (WordPerfect 6.0 schreibt Leisten in ANSI_VAR_FONT) */
+static void bestand(HDC d)
+{
+    static const char *nm[7] = { "OEM_FIXED", "ANSI_FIXED", "ANSI_VAR", "SYSTEM",
+                                 "DEVICE_DEFAULT", "", "SYSTEM_FIXED" };
+    int i;
+    LOGFONT lf;
+    TEXTMETRIC tm;
+    static char face[40];
+    lg_group("TXT.Bestand");
+    for (i = 0; i < 7; i++) {
+        HFONT f, o;
+        DWORD e;
+        if (i == 5)
+            continue;
+        f = GetStockObject(OEM_FIXED_FONT + i);
+        fill(&lf, 0, sizeof(lf));
+        wsprintf(k, "%s.LOGFONT", (LPCSTR)nm[i]);
+        wsprintf(v, "n%d", GetObject(f, sizeof(lf), &lf));
+        wsprintf(v + lstrlen(v), " h%d", lf.lfHeight);
+        wsprintf(v + lstrlen(v), " w%d wt%d cs%d p%02X %s", lf.lfWidth, lf.lfWeight,
+                 lf.lfCharSet, lf.lfPitchAndFamily, (LPSTR)lf.lfFaceName);
+        lg_raw(k, v);
+        o = SelectObject(d, f);
+        GetTextMetrics(d, &tm);
+        face[0] = 0;
+        GetTextFace(d, sizeof(face), face);
+        e = GetTextExtent(d, "AbCd 09", 7);
+        wsprintf(k, "%s.Masse", (LPCSTR)nm[i]);
+        wsprintf(v, "%s h%d a%d il%d av%d mx%d w%d cs%d pf%02X ext%d/%d", (LPSTR)face,
+                 tm.tmHeight, tm.tmAscent, tm.tmInternalLeading, tm.tmAveCharWidth,
+                 tm.tmMaxCharWidth, tm.tmWeight, tm.tmCharSet, tm.tmPitchAndFamily,
+                 LOWORD(e), HIWORD(e));
+        lg_raw(k, v);
+        SelectObject(d, o);
     }
 }
 
@@ -718,6 +769,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     ReleaseDC(0, s);
     om = SelectObject(dm, bm);
     of = SelectObject(df, bf);
+    bestand(dm);
     metrics(dm);
     widths(dm, "RTProp", 10, 400);
     widths(dm, "RTProp", 20, 400);
@@ -747,6 +799,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     run("DrawText", c_draw);
     run("TabbedTextOut", c_tabs);
     run("DrawText.Umbruch", c_umbruch);
+    run("ExtTextOut.Weit", c_extweit);
     SelectObject(dm, om); SelectObject(df, of);
     DeleteDC(dm); DeleteDC(df);
     DeleteObject(bm); DeleteObject(bf);

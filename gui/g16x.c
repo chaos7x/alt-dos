@@ -1793,14 +1793,8 @@ WORD API EngineDeleteFont(LPVOID a) { (void)a; return 0; }
 WORD API EngineRealizeFont(LPVOID a, LPVOID b, LPVOID c) { (void)a; (void)b; (void)c; return 0; }
 WORD API EngineGetCharWidth(LPVOID a, WORD b, WORD c, LPVOID d) { (void)a; (void)b; (void)c; (void)d; return 0; }
 WORD API EngineRealizeFontExt(DWORD a, DWORD b, DWORD c, DWORD d) { (void)a; (void)b; (void)c; (void)d; return 0; }
-/* Druckwarteschlange des Spoolers: ohne Drucker */
-short API OpenJob(LPCSTR port, LPCSTR doc, HDC h) { (void)port; (void)doc; (void)h; return -1; }
-short API WriteSpool(short j, LPCSTR d, WORD n) { (void)j; (void)d; (void)n; return -1; }
+/* Druckwarteschlange des Spoolers: OpenJob ... SpoolFile in print.c */
 short API WriteDialog(short j, LPCSTR m, WORD n) { (void)j; (void)m; (void)n; return -1; }
-short API CloseJob(short j) { (void)j; return -1; }
-short API DeleteJob(short j, WORD f) { (void)j; (void)f; return -1; }
-short API StartSpoolPage(short j) { (void)j; return -1; }
-short API EndSpoolPage(short j) { (void)j; return -1; }
 void API Copy(LPVOID s, LPVOID d, WORD n) { fmemmove(d, s, n); }
 
 /* Prioritaetsschlange (GDI-intern, PQ): Paare Marke/Schluessel in einem

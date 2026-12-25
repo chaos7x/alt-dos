@@ -79,3 +79,5 @@ SHARE.Dos.* gewollt lokal gilt die lockere Regel (viele lesen, einer schreibt); 
 SHARE.OpenFile.* gewollt wie SHARE.Dos
 SHARE.Stg.* gewollt Freigabe wie Microsoft, nur nie zwei Schreibende; ungueltige grfMode (direkt ohne 10h/12h/20h) werden angenommen
 SHARE.Kind.* gewollt Rechte wie Microsoft, nur Unterelemente mit Transaktion/nur schreibend (Fehler 1) werden angenommen
+TXT.Bestand.ANSI_VAR.* gewollt Helv 13 Punkte aus der TrueType-Schrift, LOGFONT mit der Zellhoehe
+TXT.Bestand.* gewollt uebrige Bestandsschriften sind die feste Systemschrift 8x16 der Oberflaeche

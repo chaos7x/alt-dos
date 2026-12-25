@@ -194,6 +194,7 @@ USER.Ctl.Combo.List.Delete.9 -1
 USER.Ctl.Combo.List.GetDlgCode 129
 USER.Ctl.Combo.List.Reset.Count 0
 USER.Ctl.Combo.List.Reset.Text ""
+USER.Ctl.Combo.Drop.breiter.Feld 40
 USER.Ctl.Combo.Drop.SetText.Meldungen -
 USER.Ctl.Combo.Drop.GetCurSel.nachSetText -1
 USER.Ctl.Combo.Drop.SetCurSel.0 0

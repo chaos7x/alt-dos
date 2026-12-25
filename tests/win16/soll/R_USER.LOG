@@ -122,6 +122,7 @@ USER.Wnd.GetParent ja
 USER.Wnd.IsChild ja
 USER.Wnd.GetWindowWord.ID 101
 USER.Wnd.GetDlgCtrlID 102
+USER.Wnd.GetWindowWord.HINSTANCE.EDIT ja
 USER.Wnd.GetDlgItem ja
 USER.Wnd.GW_CHILD.erstes ja
 USER.Wnd.GW_CHILD.zweites nein
@@ -351,4 +352,9 @@ USER.Scroll.Aus.clip.rand "12 47 upd 0,187,300,200 kind 0,0,0,0 bild 77"
 USER.Scroll.Aus.clip.quer "120 60 upd 280,20,300,200 kind 0,0,0,0 bild 25 90"
 USER.Scroll.Aus.clip.rect "120 60 upd 0,167,300,180 kind 0,0,0,0 bild 25 77"
 USER.Scroll.Aus.clip.weit "-30 -90 upd 0,50,300,200 kind 0,0,0,0 bild 90"
+USER.Enum.Windows "CBA"
+USER.Enum.Task "CBA"
+USER.Enum.Child "abxc"
+USER.Enum.Windows.vorn "BCA"
+USER.Enum.Child.vorn "cabx"
 # Ende

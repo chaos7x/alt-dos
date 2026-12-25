@@ -22,6 +22,7 @@ int  dos_call(WORD FAR *rg);                    /* krnl.c                */
 WORD lh_free_bytes(WORD ds, WORD FAR *tot);     /* krnl.c                */
 WORD API GlobalAlloc(WORD flags, DWORD size);
 WORD API GlobalFree(WORD h);
+int own_sel(WORD h);                    /* krnl.c                        */
 DWORD API GlobalSize(WORD h);
 WORD API GetModuleHandle(LPCSTR name);
 short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
@@ -172,6 +173,8 @@ WORD API AllocSelectorArray(WORD n)
 }
 WORD API FreeSelector(WORD s)
 {
+    if (own_sel(s))
+        return s;
     return NK_FAILED(fapi_call(NK_FREESEG, s, 0, 0)) ? s : 0;
 }
 WORD API AllocCStoDSAlias(WORD s)

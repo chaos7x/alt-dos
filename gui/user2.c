@@ -540,23 +540,39 @@ DWORD API GetInternalIconHeader(void) { return 0; }
 #define WM_ENDSESSION      0x0016
 /* ew_down: nach dem Ende der GUI 1 ausschalten, 2 neu starten (main.c) */
 BYTE ew_down;
+/* Fenster h beim Beenden fragen? Nicht die eines Programms, das bei der
+   Frage selbst schon geendet hat (StarOffice 4.0 schliesst sich sofort) -
+   seine uebrigen Fenster stehen noch bis zur Hauptschleife da, antworten
+   aber nicht mehr und galten sonst als Ablehnung */
+static BOOL ew_ask(HWND h, int me)
+{
+    struct wnd FAR *w = wptr(h);
+    return w && h != desktop && !w->internal && w->task != me &&
+           (w->task < 0 || wt[w->task].state != WT_DEAD);
+}
+/* gefragt wird von vorn nach hinten: WordPerfect 6.0 raeumt beim
+   WM_ENDSESSION an sein Hauptfenster alles weg, seine Leisten (Besitz des
+   Hauptfensters, also davor) duerfen danach nichts mehr bekommen */
+static HWND __far ew_list[NWMAX];
+static short en_top(HWND FAR *l);
 BOOL API ExitWindows(DWORD rc, WORD res)
 {
-    WORD i, c = LOWORD(rc);
+    WORD i, n, c = LOWORD(rc);
     int t, me = cur_task;
     (void)res;
     /* wie Windows: den Aufrufer selbst nicht fragen (SETUP lehnt sonst
        mit "nicht ueber den Programm-Manager beenden" ab) */
-    for (i = 0; i < ww_top && c != EW_ATDOS_FORCE; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
-            !ww[i].internal && ww[i].task != me && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
+    n = en_top(ew_list);
+    for (i = 0; i < n && c != EW_ATDOS_FORCE; i++)
+        if (ew_ask(ew_list[i], me) && !send_msg(ew_list[i], WM_QUERYENDSESSION, 0, 0) &&
+            ew_ask(ew_list[i], me))
             return 0;
     if (c == EW_REBOOTSYSTEM || c == EW_ATDOS_POWEROFF)
         ew_down = c == EW_REBOOTSYSTEM ? 2 : 1;
-    for (i = 0; i < ww_top; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
-            !ww[i].internal && ww[i].task != me)
-            send_msg(HW(i), WM_ENDSESSION, 1, 0);
+    n = en_top(ew_list);                /* die Frage kann Fenster schliessen */
+    for (i = 0; i < n; i++)
+        if (ew_ask(ew_list[i], me))
+            send_msg(ew_list[i], WM_ENDSESSION, 1, 0);
     /* die anderen nur als beendet markieren - aufgeraeumt wird in der
        Hauptschleife; hier (im Task des Aufrufers) wuerde der Abbau ihrer
        Fenster cur_task umsetzen, und der Aufrufer liefe danach weiter */
@@ -1309,17 +1325,29 @@ static BOOL en_call(void FAR *f, HWND h, DWORD lp)
 /* oberste Fenster, vorne zuerst; aufgezaehlt wird ein Abzug der Liste,
    damit Rueckrufe Fenster anlegen oder schliessen duerfen */
 static HWND __far en_list[NWMAX];
-static short en_top(void)
+/* h nach Rang einreihen (vorne zuerst, wie GetWindow) */
+static short en_add(HWND FAR *l, short n, HWND h)
+{
+    short k = n;
+    WORD r = rk(wptr(h));
+    while (k > 0 && rk(wptr(l[k - 1])) < r) {
+        l[k] = l[k - 1];
+        k--;
+    }
+    l[k] = h;
+    return n + 1;
+}
+static short en_top(HWND FAR *l)
 {
     short i, n = 0;
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].cls != 4)
-            en_list[n++] = HW(i);
+            n = en_add(l, n, HW(i));
     return n;
 }
 BOOL API EnumWindows(void FAR *f, DWORD lp)
 {
-    short i, n = en_top();
+    short i, n = en_top(en_list);
     for (i = 0; i < n; i++)
         if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
             break;
@@ -1327,7 +1355,7 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
 }
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 {
-    short i, n = en_top();
+    short i, n = en_top(en_list);
     for (i = 0; i < n; i++) {
         struct wnd FAR *w = wptr(en_list[i]);
         if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))
@@ -1338,9 +1366,18 @@ BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
 {
     short i, n = 0;
-    for (i = 0; i < ww_top; i++)
-        if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == par)
-            en_list[n++] = HW(i);
+    HWND h, k;
+    /* wie Windows samt Enkeln, jedes vor seinen Geschwistern darunter
+       (R_USER "USER.Enum.Child") */
+    for (h = wptr(par) ? sib(par, 0, 1) : 0; h && n < NWMAX; h = k) {
+        en_list[n++] = h;
+        if ((k = sib(h, 0, 1)) != 0)
+            continue;
+        while (h != par && !(k = sib(wptr(h)->parent, rk(wptr(h)), 0)))
+            h = wptr(h)->parent;
+        if (h == par)
+            k = 0;
+    }
     for (i = 0; i < n; i++)
         if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
             break;
@@ -1682,4 +1719,51 @@ DWORD API DragObject(HWND scope, HWND h, WORD fmt, WORD hlist, WORD hof, WORD cu
     }
     GlobalFree(di);
     return r;
+}
+
+/* ---- Schlange (aus user.c, dessen Segment ist voll) ----------------- */
+void API PostQuitMessage(short code)
+{
+    if (cur_task >= 0) {
+        wt[cur_task].quit = 1;
+        wt[cur_task].quitcode = code;
+    }
+}
+/* warten, bis eine Nachricht da ist (ohne sie zu nehmen) */
+void API WaitMessage(void)
+{
+    static MSG wm_tmp;
+    user_get_msg(&wm_tmp, 0, 0, 0, 0, 1);
+}
+/* Bits wie GetQueueStatus: Hochwort = was in der Schlange liegt; ohne
+   eigene Buchfuehrung je Art: liegt etwas an, alle erfragten Bits */
+DWORD API GetQueueStatus(WORD fl)
+{
+    int t = cur_task;
+    if (t < 0)
+        return 0;
+    if (wt[t].qh != wt[t].qt || user_task_has_work(t))
+        return ((DWORD)fl << 16) | fl;
+    return 0;
+}
+
+/* ---- Rechtecke, Zeichen (aus user.c, dessen Segment ist voll) ------- */
+void API SetRect(LPRECT r, short l, short t, short rr, short b) { r->left = l; r->top = t; r->right = rr; r->bottom = b; }
+void API SetRectEmpty(LPRECT r) { r->left = r->top = r->right = r->bottom = 0; }
+void API CopyRect(LPRECT d, const RECT FAR *s) { *d = *s; }
+BOOL API IsRectEmpty(const RECT FAR *r) { return r->left >= r->right || r->top >= r->bottom; }
+BOOL API PtInRect(const RECT FAR *r, POINT p) { return p.x >= r->left && p.x < r->right && p.y >= r->top && p.y < r->bottom; }
+void API OffsetRect(LPRECT r, short x, short y) { r->left += x; r->right += x; r->top += y; r->bottom += y; }
+void API InflateRect(LPRECT r, short x, short y) { r->left -= x; r->right += x; r->top -= y; r->bottom += y; }
+BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
+{
+    d->left = a->left > b->left ? a->left : b->left;
+    d->top = a->top > b->top ? a->top : b->top;
+    d->right = a->right < b->right ? a->right : b->right;
+    d->bottom = a->bottom < b->bottom ? a->bottom : b->bottom;
+    if (d->left >= d->right || d->top >= d->bottom) {
+        d->left = d->top = d->right = d->bottom = 0;
+        return 0;
+    }
+    return 1;
 }

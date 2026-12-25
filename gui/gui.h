@@ -494,6 +494,8 @@ struct wnd {
     BYTE   bux, buy;             /* Dialog: Basiseinheiten (0 = 8x16)   */
     WORD   dicon;                /* Symbol aus WM_QUERYDRAGICON (Klasse ohne
                                     Symbol): 0 nie gefragt, 1 keins/offen */
+    WORD   uhinst;               /* hInstance aus CreateWindow (GetWindow-
+                                    Word); hinst = Datensegment des Aufrufs */
 };
 /* wnd.sized: Titel laut DefWindowProc(WM_NCACTIVATE); keins = nie gesagt */
 #define NCA_ON   0x20

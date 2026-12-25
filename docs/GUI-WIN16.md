@@ -5904,3 +5904,43 @@ Geprüft in QEMU: Übersetzen, Linken und Starten aus beiden Oberflächen,
 Resource Workshop (Dialog öffnen und bearbeiten), WinSight (Fensterbaum,
 Nachrichten aufzeichnen, beenden), Testreihe `RUNALL` (alle Protokolle
 gleich wie davor), W32KTEST und W32UTEST ohne Abweichung.
+
+## StarOffice 4.0 und WordPerfect 6.0 (25.12.2026, 6.8)
+
+StarOffice 4.0 (OEM, deutsch) installiert und läuft: Desktop, Text,
+Tabelle, Präsentation, HTML-Dokument, Speichern, Laden, Drucken.
+WordPerfect 6.0 druckt jetzt und zeigt seine Leisten wie Windows. Geprüft
+in QEMU (16 MB, 640×480×16) neben Windows 3.11. Ursachen:
+
+- Freigabe eines ungültigen Griffs (`GlobalFree`, `FreeResource`,
+  `FreeSelector`) nahm der GUI ihr eigenes Datensegment weg: `own_sel()`
+  lehnt Griffe eigener Segmente ab und gibt sie zurück.
+- `/` in INT 21h 4Eh (Dateisuche) gilt wie `\`.
+- `WNetGetUser` hat zwei Argumente; der falsche Stapel stürzte beim Laden
+  eines Dokuments ab.
+- Beschnittrechtecke mit 32765 liefen beim Umrechnen über 16 Bit und
+  wurden leer (fehlende Knopftexte): `ladd()`/`dev_rect()` sättigen.
+- `ANSI_VAR_FONT` ist „Helv“ 8 Punkt statt der Systemschrift.
+- MDI: Wechsel zwischen maximierten Kindern, neues Kind bei maximiertem
+  altem, neue Clientgröße (`mdi_fit`, vorher doppelter Titel),
+  `MDIS_ALLCHILDSTYLES`; `ShowWindow(SW_SHOWNOACTIVATE)` stellt wieder her.
+- `GWW_HINSTANCE`, `WM_INITDIALOG` der Druck- und Dateidialoge mit der
+  Struktur in lParam, Kombinationsfeld bei `WM_SIZE`.
+- Code des Programms läuft nur in seiner Task, auch hinter eingebauten
+  Fenstern: Nachrichten an Dialoge (#32770) und an die Horchfenster der
+  DDEML gehen aus einer anderen Task über den Taskwechsel (`own_only()` in
+  user.c). Sonst nimmt die Prozedur DS = SS vom fremden Stapel –
+  StarOffice stürzte bei Strg+Alt+Entf mit offenem Dialog ab, und das
+  Druckprogramm von WordPerfect lehnte die DDE-Verbindung ab.
+- `ExitWindows` fragt von vorn nach hinten und nicht mehr die Fenster
+  schon beendeter Programme; `EnumWindows` und `EnumChildWindows` zählen
+  in derselben Reihenfolge auf, `EnumChildWindows` samt Enkeln.
+- `WM_NCACTIVATE` nennt in lParam das andere Fenster.
+- Spooler-Aufträge `OpenJob` … `CloseJob`, `DeleteJob` und `SpoolFile`
+  (print.c) statt fester Fehler; noch von keinem Programm gerufen, also
+  ungeprüft.
+
+Bleibt: maximierte Hauptfenster zeigen ihren Rahmen (Entwurf); Alt allein
+öffnet in StarOffice das Menü nicht (F10 geht); in WordPerfect kleine
+Unterschiede in Dialogen (Text im Setup rechts abgeschnitten, Einzug des
+Eingabefelds in Kombinationsfeldern, Schriftname in der Statuszeile).

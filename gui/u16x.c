@@ -786,11 +786,12 @@ LONG API ChangeDisplaySettings(const BYTE FAR *dm, DWORD fl)
 }
 
 /* ---- Netz (WNet: Benutzer aus LOGON, Druckwarteschlangen nicht) ---------- */
-WORD API WNetGetUser(LPSTR dev, LPSTR user, WORD FAR *n)
+/* zwei Zeiger wie Windows 3.1 (gemessen: raeumt 8 Byte vom Stapel); mit
+   drei wie in Win32 stuerzte StarOffice 4.0 beim Laden ab */
+WORD API WNetGetUser(LPSTR user, WORD FAR *n)
 {
     static struct { char nm[10]; char u[40]; } e;   /* ein Segment: DosGetEnv */
     WORD r;
-    (void)dev;
     fstrncpy(e.nm, "USERNAME", sizeof(e.nm));
     r = fapi_sel(FAPI_GETENV, SELOF((void FAR *)&e), OFFOF((void FAR *)e.nm),
                  OFFOF((void FAR *)e.u), sizeof(e.u));

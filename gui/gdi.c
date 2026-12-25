@@ -2900,7 +2900,7 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
     if (d)                              /* Drucker: Grundschrift (print.c) */
         f = dc_pfont(d, f);
     i = OI(f);
-    if (!lf_sel || f < 0x6000u || i >= NOBJ || ob[i].type != OB_FONT || ob[i].stock)
+    if (!lf_sel || f < 0x6000u || i >= NOBJ || ob[i].type != OB_FONT || (ob[i].stock && i != 12))
         return -1;
     l = LF(i);
     if (lfo)
@@ -3671,6 +3671,25 @@ static short LY(struct dcs FAR *d, short y)
         return y - d->woy + d->voy + d->oy;
     v = mdr((long)y - d->woy, d->vey, d->wey);
     return (short)(v + d->voy + d->oy);
+}
+/* Rechteck logisch -> Geraet, am Rand von 16 Bit festgehalten: StarOffice
+   4.0 beschneidet Text auf (x, y, 32765, 32765); mit dem Fensterursprung
+   lief das ueber, das Rechteck war leer und der Text fehlte */
+static short ladd(short a, short b)
+{
+    long v = (long)a + b;
+    return v > 32767 ? 32767 : v < -32767 ? -32767 : (short)v;
+}
+static void dev_rect(struct dcs FAR *d, const RECT FAR *r, RECT FAR *q)
+{
+    if (d->mm == 1 || !d->wex || !d->wey) {
+        short x = d->vox + d->ox - d->wox, y = d->voy + d->oy - d->woy;
+        q->left = ladd(r->left, x); q->right = ladd(r->right, x);
+        q->top = ladd(r->top, y); q->bottom = ladd(r->bottom, y);
+        return;
+    }
+    q->left = LX(d, r->left); q->top = LY(d, r->top);
+    q->right = LX(d, r->right); q->bottom = LY(d, r->bottom);
 }
 static short DX_(struct dcs FAR *d, short x)
 {
@@ -4878,7 +4897,7 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf)
         return 14;
     }
     if (g->type == OB_FONT && n >= 2) {
-        if (!g->stock && lf_sel) {
+        if ((!g->stock || OI(o) == 12) && lf_sel) {
             fmemcpy(buf, LF(OI(o)), n > 50 ? 50 : n);
             return n > 50 ? 50 : n;
         }
@@ -5268,8 +5287,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         q.left = X; q.top = top; q.right = X + w + ov; q.bottom = top + m->height;
         if (r && (opt & 4)) {
             RECT e;
-            e.left = LX(d, r->left); e.top = LY(d, r->top);
-            e.right = LX(d, r->right); e.bottom = LY(d, r->bottom);
+            dev_rect(d, r, &e);
             rect_and(&q, &e);
         }
         if (q.left < q.right && q.top < q.bottom)
@@ -5280,8 +5298,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         RECT c = d->c.r[k];
         if (r && (opt & 4)) {           /* ETO_CLIPPED                  */
             RECT q;
-            q.left = LX(d, r->left); q.top = LY(d, r->top);
-            q.right = LX(d, r->right); q.bottom = LY(d, r->bottom);
+            dev_rect(d, r, &q);
             rect_and(&c, &q);
         }
         if (c.left >= c.right || c.top >= c.bottom)
@@ -5422,8 +5439,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         RECT c = d->c.r[k];
         if (r && (opt & 4)) {           /* ETO_CLIPPED                  */
             RECT q;
-            q.left = LX(d, r->left); q.top = LY(d, r->top);
-            q.right = LX(d, r->right); q.bottom = LY(d, r->bottom);
+            dev_rect(d, r, &q);
             rect_and(&c, &q);
         }
         if (c.left >= c.right || c.top >= c.bottom ||
@@ -7110,7 +7126,8 @@ short API IntersectClipRect(HDC h, short l, short t, short r, short b)
             return 1;
     }
     if (!d) return 0;
-    q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
+    q.left = l; q.top = t; q.right = r; q.bottom = b;
+    dev_rect(d, &q, &q);
     clip_and(&d->c, &q);
     return d->c.n ? 2 : 1;
 }
@@ -7180,14 +7197,15 @@ void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj FAR *g;
+    RECT q;
     if (!d) return;
+    dev_rect(d, r, &q);
     if (b > 0 && b <= 31) {             /* COLOR_xxx + 1                */
-        bfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom),
-              GetSysColor_c(b - 1));
+        bfill(d, q.left, q.top, q.right, q.bottom, GetSysColor_c(b - 1));
         return;
     }
     if ((g = optr(b)) != 0)
-        gfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), g);
+        gfill(d, q.left, q.top, q.right, q.bottom, g);
 }
 void dc_invert(HDC h, const RECT FAR *r)
 {
@@ -7804,8 +7822,13 @@ int gdi_init(void)
     for (p = 0; p <= 16; p++)
         ob[p].stock = 1;
     lf_sel = seg_new(NOBJ * 50);
-    if (lf_sel)
-        fmemset(MKFP(lf_sel, 0), 0, NOBJ * 50);
+    if (lf_sel) {
+        BYTE FAR *l = LF(12);           /* ANSI_VAR_FONT: Helv, 13 Punkte */
+        fmemset(MKFP(lf_sel, 0), 0, NOBJ * 50);     /* hoch wie Windows   */
+        l[0] = 13;                      /* (Leisten von WordPerfect 6.0); */
+        l[17] = 0x22;                   /* ohne TrueType die Systemschrift */
+        fstrncpy((LPSTR)l + 18, "Helv", 32);
+    }
     bm_stock = bm_new(1, 1, 1);
     if (bm_stock)
         ob[OI(bm_stock)].stock = 1;

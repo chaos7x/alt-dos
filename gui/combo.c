@@ -374,6 +374,16 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             w->wr.bottom = w->wr.top + FLD_H;       /* bleibt das Feld           */
             w->cr.bottom = w->cr.top + FLD_H;
         }
+        {                                       /* Kinder ziehen mit: Star- */
+            short cx = w->wr.right - w->wr.left;    /* Office legt die      */
+            short cy = w->wr.bottom - w->wr.top;    /* Felder klein an und  */
+            struct wnd FAR *e = c->ed ? wptr(c->ed) : 0;    /* streckt sie  */
+            short ex = cx - (c->kind == 1 ? 0 : BTN_W);
+            if (e && e->wr.right - e->wr.left != ex)
+                MoveWindow(c->ed, 0, 0, ex, FLD_H, 0);
+            if (c->kind == 1)
+                MoveWindow(c->lb, 0, FLD_H + 2, cx, cy - FLD_H - 2, 0);
+        }
         return 0;
     case WM_SETFONT: {                          /* wie Windows: Feld so  */
         short cx = w->wr.right - w->wr.left;    /* hoch wie die Schrift, */
@@ -442,8 +452,13 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     SelectObject(dc, w->font);
                 di[7] = 2; di[8] = 2; di[9] = r - BTN_W - l - 1; di[10] = FLD_H - 2;
                 *(DWORD *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
+                /* Knopf zuerst: der Elternteil darf den DC mit eigenem
+                   Ausschnitt zurueckgeben (StarOffice 4.0) */
+                ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
+                tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));
                 send_msg(w->parent, 0x002B, w->id, (DWORD)(void FAR *)di);
-                goto btn;
+                EndPaint(h, (void FAR *)&ps);
+                return 0;
             }
             if (s >= 0)
                 send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
@@ -456,7 +471,6 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             else
                 dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : fg);
         }
-    btn:
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
         tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));  /* gesperrt: grau */
         EndPaint(h, (void FAR *)&ps);

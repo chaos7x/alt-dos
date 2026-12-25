@@ -725,7 +725,7 @@ static BOOL file_dlg(BYTE FAR *o, int save)
     tpl = cd_tpl(fl, OFN_ENABLETEMPLATE, OFN_ENABLETEMPLATEHANDLE, fd.hinst,
                  *(LPCSTR FAR *)(o + 68), save ? dlg_SAVE_FILE : dlg_OPEN_FILE, &sel);
     d = dlg_tpl(tpl, tpl == dlg_OPEN_FILE || tpl == dlg_SAVE_FILE ? 0 : fd.hinst,
-                owner, (IDLGPROC)fd_proc, 0);
+                owner, (IDLGPROC)fd_proc, (DWORD)o);
     if (sel)
         seg_del(sel);
     if (!d) {
@@ -856,7 +856,7 @@ static HWND find_dlg(BYTE FAR *f, int rep)
     fr_msg = RegisterWindowMessage("commdlg_FindReplace");
     tpl = cd_tpl(fl, FR_ENABLETEMPLATE, FR_ENABLETEMPLATEHANDLE, hinst,
                  *(LPCSTR FAR *)(f + 32), ours, &sel);
-    d = dlg_tpl(tpl, tpl == ours ? 0 : hinst, owner, (IDLGPROC)fr_proc, 0);
+    d = dlg_tpl(tpl, tpl == ours ? 0 : hinst, owner, (IDLGPROC)fr_proc, (DWORD)f);
     if (sel)
         seg_del(sel);
     if (!d) {
@@ -1201,7 +1201,7 @@ BOOL API ChooseColor(BYTE FAR *p)
         if (basic[i] == cl.rgb) { cl.sel = i; break; }
     tpl = cd_tpl(fl, CC_ENABLETEMPLATE, CC_ENABLETEMPLATEHANDLE, hinst,
                  *(LPCSTR FAR *)(p + 28), dlg_CHOOSE_COLOR, &sel);
-    d = dlg_tpl(tpl, tpl == dlg_CHOOSE_COLOR ? 0 : hinst, owner, (IDLGPROC)cc_proc, 0);
+    d = dlg_tpl(tpl, tpl == dlg_CHOOSE_COLOR ? 0 : hinst, owner, (IDLGPROC)cc_proc, (DWORD)p);
     if (sel)
         seg_del(sel);
     if (!d) {
@@ -1450,7 +1450,7 @@ BOOL API ChooseFont(BYTE FAR *p)
     cf.hook = (fl & CF_ENABLEHOOK) ? *(DWORD FAR *)(p + 26) : 0;
     tpl = cd_tpl(fl, CF_ENABLETEMPLATE, CF_ENABLETEMPLATEHANDLE, hinst,
                  *(LPCSTR FAR *)(p + 30), dlg_CHOOSE_FONT, &sel);
-    d = dlg_tpl(tpl, tpl == dlg_CHOOSE_FONT ? 0 : hinst, owner, (IDLGPROC)cf_proc, 0);
+    d = dlg_tpl(tpl, tpl == dlg_CHOOSE_FONT ? 0 : hinst, owner, (IDLGPROC)cf_proc, (DWORD)p);
     if (sel)
         seg_del(sel);
     if (!d) {

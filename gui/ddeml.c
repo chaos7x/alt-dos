@@ -965,15 +965,12 @@ static void on_initiate(BYTE ii, HWND client, DWORD lp)
 
 /* SendMessage(HWND_BROADCAST, WM_DDE_INITIATE) (user.c): an die
    Horchfenster aller Instanzen weiterreichen */
-static BYTE from_bc;                    /* INITIATE kommt von hier       */
 void ddeml_initiate(HWND client, DWORD lp)
 {
     short i;
     for (i = 0; i < NIN; i++)
         if (in[i].used && in[i].lsn && IsWindow(in[i].lsn) && in[i].lsn != client) {
-            from_bc = 1;
             send_msg(in[i].lsn, WM_DDE_INITIATE, client, lp);
-            from_bc = 0;
         }
 }
 
@@ -1266,10 +1263,8 @@ LONG WPROC ddeml_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (m >= WM_DDE_INITIATE && m <= WM_DDE_EXECUTE) {
         if (m == WM_DDE_INITIATE) {
-            /* nur ueber ddeml_initiate - die Schleife von SendMessage
-               (HWND_BROADCAST) erreicht das Horchfenster sonst doppelt */
             i = inst_by_lsn(h);
-            if (i >= 0 && from_bc)
+            if (i >= 0)
                 on_initiate((BYTE)i, wp, lp);
             return 0;
         }
