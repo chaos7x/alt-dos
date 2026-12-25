@@ -8,7 +8,9 @@
  *                     Manager (DEVMGR.EXE) - beides nur 6.x
  *   CTLSYS NETZWERK   Zustand der Karten, DHCP erneuern/freigeben; feste
  *                     Adresse, DNS, Firewall, IPv6 in der Zeile
- *                     DEVICE=TCPIP.SYS, Rechnername (/HOST:, HOSTNAME.EXE)
+ *                     DEVICE=TCPIP.SYS, Rechnername (/HOST:, HOSTNAME.EXE);
+ *                     Knopf "Domaene": beitreten/austreten ueber KINIT und
+ *                     DOMJOIN, Anmeldung beim Start (LOGON in AUTOEXEC.CMD)
  * Was in der CONFIG.SYS steht, gilt ab dem naechsten Start; die alte
  * Fassung wird CONFIG.BAK.
  */
@@ -868,6 +870,469 @@ static short net_take(HWND h)
     n_v6 = is(h, 29);
     return 1;
 }
+/* /HOST: fuer den naechsten Start; HOSTNAME.EXE setzt den Namen gleich und
+   schreibt die Datei HOSTNAME, die ein HOSTNAME /LOAD in der AUTOEXEC.CMD
+   vorzieht (5.x hat das Programm nur auf der Platte: fehlt es, reicht
+   /HOST:) */
+static void set_host(void)
+{
+    scpy(n_hsw, n_host, sizeof(n_hsw));
+    scpy(line, "C:\\DOS\\HOSTNAME.EXE ", 60);
+    line[0] = cfg_path[0];
+    scat(line, n_host);
+    DosExecPgm(line, EXEC_DETACH);
+}
+
+/* ---- Domaene (Knopf in "Netzwerk") --------------------------------------- */
+/* Beitreten und Austreten machen KINIT und DOMJOIN; das Kennwort bekommt
+   KINIT ueber eine Pipe an der Standardeingabe (nie in der Befehlszeile).
+   Das Ticket liegt nur fuer diesen Vorgang in einer eigenen Ablage - die
+   Anmeldung des Benutzers bleibt unberuehrt - und wird danach geloescht */
+#define DS_IDLE   0
+#define DS_KINIT  1
+#define DS_JOIN   2
+#define DS_WIPE   3                     /* KDESTROY                       */
+#define ID_DGO    47
+static char d_name[16], d_dom[64], d_dc[64], d_out[260], d_pw[66], d_cc[80];
+static char d_msg[260];                 /* Ergebnis fuer die Anzeige      */
+static short d_st;
+static BYTE d_ok, d_log;
+static WORD d_pid, d_rd;
+static volatile WORD d_no;
+static volatile BYTE d_end;
+static char d_stk[768];
+static char d_c[2];
+
+static void d_reader(void)              /* Ausgabe des Programms sammeln  */
+{
+    while (DosRead(d_rd, d_c, 1) == 1)
+        if (d_no < sizeof(d_out) - 1)
+            d_out[d_no++] = d_c[0];
+    d_end = 1;
+    DosExitThread(0);
+}
+/* line starten: Ausgabe in die Pipe, in = Zeile fuer die Eingabe */
+static short d_run(const char *in)
+{
+    static WORD ho[2], hi[2];
+    static struct fapi_thread t;
+    WORD o1, o0, r;
+    if (FAPI_FAILED(DosPipe(ho)))
+        return 0;
+    if (FAPI_FAILED(DosPipe(hi))) {
+        DosClose(ho[0]);
+        DosClose(ho[1]);
+        return 0;
+    }
+    if (in)
+        DosWrite(hi[1], in, slen(in));
+    o1 = DosDup(1);
+    o0 = DosDup(0);
+    DosDup2(ho[1], 1);
+    DosDup2(hi[0], 0);
+    r = DosExecPgm(line, EXEC_DETACH | EXEC_PID);
+    if (!FAPI_FAILED(o1)) {
+        DosDup2(o1, 1);
+        DosClose(o1);
+    }
+    if (!FAPI_FAILED(o0)) {
+        DosDup2(o0, 0);
+        DosClose(o0);
+    }
+    DosClose(ho[1]);
+    DosClose(hi[0]);
+    DosClose(hi[1]);
+    if (FAPI_FAILED(r) || !(r & EXEC_PIDRET)) {
+        DosClose(ho[0]);
+        return 0;
+    }
+    d_pid = r & ~EXEC_PIDRET;
+    d_rd = ho[0];
+    d_no = 0;
+    d_end = 0;
+    t.ip = (WORD)d_reader;
+    t.cs = 0;
+    t.sp = (WORD)&d_stk[sizeof(d_stk)];
+    t.ss = t.ds = 0;
+    if (FAPI_FAILED(DosCreateThread(&t)))
+        d_end = 1;
+    return 1;
+}
+static void d_prog(const char *nm)      /* line = X:\DOS\nm               */
+{
+    scpy(line, "C:\\DOS\\", sizeof(line));
+    line[0] = cfg_path[0];
+    scat(line, nm);
+}
+/* DOMAIN.KEY: Name, Domaene, DC (ohne das Kennwort dahinter zu lesen) */
+static void dom_load(void)
+{
+    WORD f;
+    short k;
+    n_dom = 0;
+    scpy(line, "C:\\DOS\\SYSTEM\\DOMAIN.KEY", 60);
+    line[0] = cfg_path[0];
+    f = DosOpen(line);
+    if (FAPI_FAILED(f))
+        return;
+    if (DosRead(f, tmp, 248) == 248) {  /* struct djfile, ldapc.h         */
+        for (k = 0; k < 7 && tmp[k] == "ATDOMJ1"[k]; k++)
+            ;
+        if (k == 7) {
+            n_dom = 1;
+            scpy(d_dom, tmp + 72, sizeof(d_dom));
+            scpy(d_name, tmp + 136, sizeof(d_name));
+            scpy(d_dc, tmp + 152, sizeof(d_dc));
+        }
+    }
+    DosClose(f);
+}
+/* Zeile LOGON der AUTOEXEC.CMD: on = -1 fragen, 0 auskommentieren, 1
+   einschalten (samt dem IPCONFIG /WAIT davor). Die geladene CONFIG.SYS
+   bleibt dabei, wie sie ist */
+static short ae_logon(short on)
+{
+    WORD sg = cfg_seg, n = cfg_n, n0 = cfg_n0, i, z, p, pz, s;
+    BYTE dy = cfg_dirty, nb = cfg_nobak;
+    char __far *b;
+    short r = 0, rem;
+    cfg_seg = 0;
+    scpy(cfg_path + 3, "AUTOEXEC.CMD", 16);
+    if (cfg_load()) {
+        p = pz = 0;
+        for (i = 0; i < cfg_n; i = cfg_next(z)) {
+            z = cfg_eol(i);
+            b = CFGB;
+            s = i;
+            rem = z - i > 4 && upc(b[i]) == 'R' && upc(b[i + 1]) == 'E' &&
+                  upc(b[i + 2]) == 'M' && b[i + 3] == ' ';
+            if (rem)
+                s += 4;
+            /* "LOGON" allein oder mit Schaltern, kein Satz im Kommentar  */
+            if (z - s >= 5 && upc(b[s]) == 'L' && upc(b[s + 1]) == 'O' &&
+                upc(b[s + 2]) == 'G' && upc(b[s + 3]) == 'O' && upc(b[s + 4]) == 'N' &&
+                (z - s == 5 || (b[s + 5] == ' ' && (!rem || b[s + 6] == '/')))) {
+                r = rem ? 0 : 1;
+                if (on < 0) {
+                    if (r)
+                        break;
+                } else if (on && rem) {
+                    cfg_repl(i, i + 4, "");
+                    b = CFGB;
+                    if (pz - p > 14 && upc(b[p]) == 'R' && upc(b[p + 4]) == 'I' &&
+                        upc(b[p + 5]) == 'P' && upc(b[p + 6]) == 'C')
+                        cfg_repl(p, p + 4, "");
+                    r = 1;
+                    break;
+                } else if (!on && !rem) {
+                    cfg_repl(i, i, "REM ");
+                    r = 0;
+                    break;
+                } else if (on)
+                    break;              /* steht schon da                 */
+            }
+            p = i;
+            pz = z;
+        }
+        if (on == 1 && !r) {            /* keine Zeile da: hinten an      */
+            if (cfg_n && CFGB[cfg_n - 1] != '\n')
+                cfg_repl(cfg_n, cfg_n, "\r\n");
+            cfg_repl(cfg_n, cfg_n, "IPCONFIG /WAIT:10 > NUL\r\nLOGON\r\n");
+            r = 1;
+        }
+        if (cfg_save())
+            r = -1;
+    }
+    scpy(cfg_path + 3, "CONFIG.SYS", 16);
+    cfg_seg = sg;
+    cfg_n = n;
+    cfg_n0 = n0;
+    cfg_dirty = dy;
+    cfg_nobak = nb;
+    return r;
+}
+static void dom_show(HWND h)            /* Zustand und Knoepfe            */
+{
+    BOOL i = d_st == DS_IDLE;
+    if (n_dom) {
+        scpy(tmp, "Mitglied der Dom\xE4ne ", sizeof(tmp));
+        scat(tmp, d_dom);
+        scat(tmp, " (");
+        scat(tmp, d_dc);
+        scat(tmp, ")");
+    } else
+        scpy(tmp, "Dieser Rechner geh\xF6rt zu keiner Dom\xE4ne.", sizeof(tmp));
+    set_if(h, 40, tmp);
+    set_if(h, ID_DGO, n_dom ? "Aus&treten" : "Bei&treten");
+    set_if(h, 46, d_st == DS_IDLE ? d_msg : "Bitte warten, der Dom\xE4nencontroller "
+                                            "wird gefragt ...");
+    en(h, 41, i && !n_dom);
+    en(h, 42, i && !n_dom);
+    en(h, 43, i);
+    en(h, 44, i);
+    en(h, 45, i && !n_dom);
+    en(h, 48, i);
+    en(h, ID_DGO, i);
+    en(h, IDCANCEL, i);
+}
+static void dom_fin(HWND h, short ok)   /* Vorgang zu Ende                */
+{
+    WORD k;
+    for (k = 0; k < sizeof(d_pw); k++)
+        d_pw[k] = 0;
+    GuiSetDlgItemText(h, 44, "");
+    d_st = DS_IDLE;
+    DosSetEnv("KRB5CCNAME=");
+    if (ok) {
+        k = n_dom;
+        dom_load();
+        if (!k && n_dom) {
+            if (is(h, 48))              /* Haken gilt erst als Mitglied   */
+                ae_logon(1);
+            if (!s_eq(n_host, d_name)) {        /* wie das Rechnerkonto   */
+                scpy(n_host, d_name, sizeof(n_host));
+                set_host();
+            }
+        }
+        if (k && !n_dom) {
+            chk(h, 48, 0);
+            ae_logon(0);
+        }
+    }
+    dom_show(h);
+    GuiSendMessage(h, WM_NEXTDLGCTL, GuiGetDlgItem(h, ok ? IDCANCEL : 44), 1);
+}
+/* Ausgabe -> d_msg (ANSI); Zeilenenden werden Leerzeichen */
+static void dom_text(void)
+{
+    WORD k, n = 0;
+    d_out[d_no] = 0;
+    for (k = 0; d_out[k] && n < sizeof(d_msg) - 1; k++)
+        if (d_out[k] == '\r' || d_out[k] == '\n') {
+            if (n && d_msg[n - 1] != ' ')
+                d_msg[n++] = ' ';
+        } else
+            d_msg[n++] = d_out[k];
+    d_msg[n] = 0;
+    GuiOemToAnsi(d_msg, d_msg);
+}
+static void dom_tick(HWND h)
+{
+    static struct fapi_cwait cw;
+    WORD r;
+    if (d_st == DS_IDLE || !d_end)
+        return;
+    cw.pid = d_pid;
+    r = fapi_call(FAPI_CWAIT, (WORD)&cw, CW_NOWAIT, 0);
+    if (r == FAPI_ERR_AGAIN)
+        return;
+    DosClose(d_rd);
+    r = r || cw.rcab;                   /* 0 = gelungen                   */
+    if (d_st == DS_WIPE) {
+        DosDelete(d_cc);                /* falls KDESTROY fehlt           */
+        dom_fin(h, d_ok);
+        return;
+    }
+    dom_text();
+    if (d_st == DS_KINIT && !r) {
+        d_prog("DOMJOIN.EXE ");
+        if (n_dom)
+            scat(line, "/LEAVE");
+        else {
+            scat(line, d_name);
+            GuiGetDlgItemText(h, 45, tmp, 90);
+            if (tmp[0]) {
+                scat(line, " \"/OU:");
+                GuiAnsiToOem(tmp, tmp);
+                scat(line, tmp);
+                scat(line, "\"");
+            }
+        }
+        if (d_run(0)) {
+            d_st = DS_JOIN;
+            return;
+        }
+        scpy(d_msg, "DOMJOIN.EXE l\xE4\xDFt sich nicht starten (Setup-Diskette 6).",
+             sizeof(d_msg));
+    } else if (d_st == DS_KINIT && d_msg[0] == 'K' && d_msg[1] == 'D')
+        scpy(d_msg, "Die Dom\xE4ne wurde nicht gefunden. Als DNS-Server muss meist der "
+                    "Dom\xE4nencontroller eingetragen sein.", sizeof(d_msg));
+    else if (d_st == DS_JOIN && !r)
+        d_ok = 1;
+    d_prog("KDESTROY.EXE");
+    if (d_run(0))
+        d_st = DS_WIPE;
+    else {
+        DosDelete(d_cc);
+        dom_fin(h, d_ok);
+    }
+}
+static void dom_go(HWND h)
+{
+    static char u[64];
+    char *a;
+    short k, c;
+    if (!n_if) {
+        warn(h, "Das Netzwerk ist nicht geladen.", 0);
+        return;
+    }
+    if (!n_dom) {
+        GuiGetDlgItemText(h, 41, d_name, sizeof(d_name));
+        for (k = 0; d_name[k]; k++) {
+            c = upc(d_name[k]);
+            if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (c == '-' && k)))
+                break;
+            d_name[k] = (char)c;
+        }
+        if (!k || d_name[k]) {
+            warn(h, "Rechnername: nur Buchstaben, Ziffern und Bindestrich, bis 15 Zeichen.", 41);
+            return;
+        }
+        GuiGetDlgItemText(h, 42, d_dom, sizeof(d_dom));
+        for (k = 0; d_dom[k] && d_dom[k] != ' '; k++)
+            ;
+        if (!k || d_dom[k]) {
+            warn(h, "Der Name der Dom\xE4ne fehlt. Beispiel: firma.local", 42);
+            return;
+        }
+    }
+    GuiGetDlgItemText(h, 43, u, sizeof(u));
+    for (a = u, k = 0; u[k]; k++)       /* DOMAENE\Name                   */
+        if (u[k] == '\\')
+            a = u + k + 1;
+    if (!*a) {
+        warn(h, "Der Benutzername fehlt.", 43);
+        return;
+    }
+    for (k = 0; a[k] && a[k] != ' ' && a[k] != '"'; k++)
+        ;
+    if (a[k]) {
+        warn(h, "Der Benutzername enth\xE4lt ung\xFCltige Zeichen.", 43);
+        return;
+    }
+    GuiGetDlgItemText(h, 44, d_pw, sizeof(d_pw) - 2);
+    if (!d_pw[0]) {
+        warn(h, "Das Kennwort fehlt.", 44);
+        return;
+    }
+    if (n_dom && GuiMessageBox(h, "Der Rechner verl\xE4\xDFt die Dom\xE4ne, sein Konto wird "
+                               "gel\xF6scht. Fortfahren?", title,
+                               MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    /* eigene Ablage der Tickets */
+    if (FAPI_FAILED(DosGetEnv("TEMP", d_cc, 60)) || !d_cc[0]) {
+        scpy(d_cc, "C:", sizeof(d_cc));
+        d_cc[0] = cfg_path[0];
+    }
+    if (d_cc[slen(d_cc) - 1] != '\\')
+        scat(d_cc, "\\");
+    scat(d_cc, "KRB5JOIN.DAT");
+    scpy(tmp, "KRB5CCNAME=", sizeof(tmp));
+    scat(tmp, d_cc);
+    DosSetEnv(tmp);
+    d_prog("KINIT.EXE ");
+    GuiAnsiToOem(a, a);
+    scat(line, a);
+    for (k = 0; a[k] && a[k] != '@'; k++)
+        ;
+    if (!a[k]) {
+        scat(line, "@");
+        scat(line, d_dom);
+    }
+    GuiAnsiToOem(d_pw, d_pw);
+    scat(d_pw, "\r\n");
+    d_ok = 0;
+    d_msg[0] = 0;
+    if (slen(line) > 126 || !d_run(d_pw)) {
+        scpy(d_msg, "KINIT.EXE l\xE4\xDFt sich nicht starten (Setup-Diskette 2).", sizeof(d_msg));
+        dom_fin(h, 0);
+        return;
+    }
+    for (k = 0; k < (short)sizeof(d_pw); k++)
+        d_pw[k] = 0;
+    d_st = DS_KINIT;
+    dom_show(h);
+}
+static long d_domain(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    (void)lp;
+    switch (m) {
+    case WM_INITDIALOG:
+        GuiSendDlgItemMessage(h, 41, EM_LIMITTEXT, 15, 0);
+        GuiSendDlgItemMessage(h, 42, EM_LIMITTEXT, 62, 0);
+        GuiSendDlgItemMessage(h, 43, EM_LIMITTEXT, 62, 0);
+        GuiSendDlgItemMessage(h, 44, EM_LIMITTEXT, 62, 0);
+        GuiSendDlgItemMessage(h, 45, EM_LIMITTEXT, 80, 0);
+        GuiSetDlgItemText(h, 41, d_name);
+        GuiSetDlgItemText(h, 42, d_dom);
+        GuiSetDlgItemText(h, 43, "Administrator");
+        d_log = ae_logon(-1) == 1;
+        chk(h, 48, n_dom ? d_log : 1);
+        dom_show(h);
+        GuiSetTimer(h, 1, 300);
+        return 1;
+    case WM_TIMER:
+        dom_tick(h);
+        return 1;
+    case WM_COMMAND:
+        switch (wp) {
+        case 48:
+            if (n_dom && ae_logon(is(h, 48)) < 0)
+                warn(h, "Die AUTOEXEC.CMD lie\xDF sich nicht schreiben.", 0);
+            return 1;
+        case ID_DGO:
+        case IDOK:
+            if (d_st == DS_IDLE)
+                dom_go(h);
+            return 1;
+        case IDCANCEL:
+            if (d_st == DS_IDLE)
+                GuiEndDialog(h, wp);
+            return 1;
+        }
+    }
+    return 0;
+}
+static void a_dom(HWND own)
+{
+    struct dlgb d;
+    short was = n_dom, k;
+    title = "Dom\xE4ne";
+    if (!n_dom) {                       /* Vorschlaege                    */
+        GuiGetDlgItemText(own, 27, d_name, sizeof(d_name));
+        for (k = 0; d_name[k]; k++)
+            d_name[k] = (char)upc(d_name[k]);
+        d_dom[0] = 0;
+        if (n_if && ifget(0))
+            scpy(d_dom, ni.domain, sizeof(d_dom));
+    }
+    d_msg[0] = 0;
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 5, 12, 240, 190, title);
+    DlgItem(&d, 8, 8, 226, 10, 40, SS_LEFT, "STATIC", "");
+    LBL(8, 24, 66, "Rechner&name:");
+    EDIT(78, 22, 90, 41);
+    LBL(8, 39, 66, "&Dom\xE4ne:");
+    EDIT(78, 37, 152, 42);
+    GROUP(6, 54, 228, 61, "Konto, das Rechner anlegen darf");
+    LBL(14, 68, 62, "&Benutzername:");
+    EDIT(78, 66, 152, 43);
+    LBL(14, 83, 62, "&Kennwort:");
+    DlgItem(&d, 78, 81, 152, 12, 44, ES_LEFT | ES_AUTOHSCROLL | ES_PASSWORD | WS_BORDER |
+            WS_TABSTOP, "EDIT", "");
+    LBL(14, 98, 62, "&OU (leer: keine):");
+    EDIT(78, 96, 152, 45);
+    DlgItem(&d, 8, 120, 226, 10, 48, BS_AUTOCHECKBOX | WS_TABSTOP | WS_GROUP, "BUTTON",
+            "Beim Start an der Dom\xE4ne an&melden (LOGON)");
+    DlgItem(&d, 8, 134, 226, 34, 46, SS_LEFT, "STATIC", "");
+    DlgItem(&d, 66, 171, 50, 14, ID_DGO, BS_DEFPUSHBUTTON | WS_TABSTOP | WS_GROUP, "BUTTON", "");
+    DlgItem(&d, 124, 171, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Schlie\xDF" "en");
+    GuiDialogBox(tpl, d.n, own, d_domain, 0);
+    title = "Netzwerk";
+    if (n_dom && !was)
+        GuiSetDlgItemText(own, 27, n_host);
+    en(own, 27, !n_dom);
+}
+
 static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short k;
@@ -934,23 +1399,17 @@ static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
         case 20: case 21:
             net_en(h);
             return 1;
+        case 17:
+            a_dom(h);
+            return 1;
         case IDOK:
             if (!net_take(h))
                 return 1;
             scpy(ts, n_host, sizeof(ts));
             if (!n_dom)
                 GuiGetDlgItemText(h, 27, n_host, sizeof(n_host));
-            if (!n_dom && !s_eq(ts, n_host)) {
-                /* /HOST: fuer den naechsten Start; HOSTNAME.EXE setzt den
-                   Namen gleich und schreibt die Datei HOSTNAME, die ein
-                   HOSTNAME /LOAD in der AUTOEXEC.CMD vorzieht (5.x hat das
-                   Programm nur auf der Platte: fehlt es, reicht /HOST:) */
-                scpy(n_hsw, n_host, sizeof(n_hsw));
-                scpy(line, "C:\\DOS\\HOSTNAME.EXE ", 60);
-                line[0] = cfg_path[0];
-                scat(line, n_host);
-                DosExecPgm(line, EXEC_DETACH);
-            }
+            if (!n_dom && !s_eq(ts, n_host))
+                set_host();
         case IDCANCEL:
             GuiEndDialog(h, wp);
             return 1;
@@ -961,7 +1420,6 @@ static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
 static void a_net(void)
 {
     struct dlgb d;
-    WORD f;
     short k, y;
     title = "Netzwerk";
     if (!cfg_load()) {
@@ -980,14 +1438,7 @@ static void a_net(void)
         scpy(n_host, ni.host, sizeof(n_host));
     if (!n_host[0] && FAPI_FAILED(DosGetEnv("COMPUTERNAME", n_host, sizeof(n_host))))
         scpy(n_host, "ATDOS", sizeof(n_host));
-    /* Mitglied einer Domaene: der Name steht im Rechnerkonto (DOMJOIN) */
-    scpy(line, "C:\\DOS\\SYSTEM\\DOMAIN.KEY", 60);
-    line[0] = cfg_path[0];
-    f = DosOpen(line);
-    if (!FAPI_FAILED(f)) {
-        n_dom = 1;
-        DosClose(f);
-    }
+    dom_load();                 /* Mitglied: Name steht im Rechnerkonto   */
     n_rows = n_v6 ? 4 + NET_MAXADDR - 1 : 4;
     y = 9 * (n_rows - 4);                   /* eng gesetzt: muss auf      */
                                             /* 640x480 passen (480 = 240)  */
@@ -1012,8 +1463,7 @@ static void a_net(void)
     LBL(66, 140 + y, 178, "Leer: DNS-Server vom DHCP nehmen.");
     LBL(8, 154 + y, 56, "&Rechnername:");
     EDIT(66, 152 + y, 84, 27);
-    if (n_dom)
-        LBL(158, 154 + y, 86, "(Mitglied der Dom\xE4ne)");
+    DlgItem(&d, 158, 151 + y, 84, 14, 17, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "D&om\xE4ne...");
     DlgItem(&d, 8, 168 + y, 110, 10, 28, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "Fire&wall einschalten");
     DlgItem(&d, 124, 168 + y, 118, 10, 29, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",

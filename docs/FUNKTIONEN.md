@@ -318,7 +318,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   der Programme) und „Netzwerk“ (Adresse oder DHCP, DNS, Rechnername,
   Firewall) in `CTLSYS.EXE` – beide ändern nur ihre Zeilen in der
   CONFIG.SYS (alte Fassung `CONFIG.BAK`); „System“ öffnet in 6.7 auch den
-  Geräte-Manager (`DEVMGR.EXE`);
+  Geräte-Manager (`DEVMGR.EXE`); 6.8: Domänenbeitritt über
+  „Netzwerk“, „Domäne...“ (KINIT und DOMJOIN, `docs/GUI-NATIV.md`
+  „Ausbau 6.8“);
   fremde Win16-Module (`.CPL`) aus `\DOS\SYSTEM` über den Helfer
   `CPLRUN.EXE`, `docs/GUI-NATIV.md`.
 - Klangrecorder (`SOUNDREC.EXE`, 6.6, eigener Entwurf nach dem Vorbild

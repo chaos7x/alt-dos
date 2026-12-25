@@ -1150,6 +1150,35 @@ Module zugleich, zweites Öffnen, 4 MB), mit einem absichtlich abstürzenden
 Modul und einem Win32-Modul, die beide draußen bleiben. ODBC aus Office 4.3c (4 und 16 MB): Symbol, Erklärung,
 Dialog „Datenquellen“, Unterdialoge.
 
+### Ausbau 6.8 (25.12.2026)
+
+Vorlage ist die Systemsteuerung von Windows NT 3.51 (Bilder und Auswahl
+des Nutzers): Domänenbeitritt, Schriftarten, Desktop, schlichte
+Bildschirmschoner, Cursor, Konsole, Dienste, Geräte. Nur `main` (6.8) und
+`5.x` (5.8, ohne Geräte); 6.7 und 5.7 bleiben, wie sie sind. „Server“
+fehlt: AT-DOS gibt selbst keine Dateien frei, es gäbe nichts zu verwalten.
+
+**Domäne** (Knopf in „Netzwerk“, `apps/task_ctlsys.c` `d_domain`):
+Rechnername, Domäne, Konto mit Kennwort, wahlweise eine OU; Beitreten
+bzw. Austreten.
+
+- Die Arbeit machen `KINIT` und `DOMJOIN` (`docs/NETZWERK.md` „Domäne
+  Stufe 2“), ihre letzte Meldung steht im Dialog. Das Kennwort bekommt
+  KINIT über eine Pipe an der Standardeingabe, nie in der Befehlszeile;
+  der Puffer wird danach genullt.
+- Das Ticket liegt in einer eigenen Ablage (`KRB5CCNAME=%TEMP%\KRB5JOIN.DAT`,
+  gilt nur für diese Programme) und wird mit `KDESTROY` gelöscht. Die
+  Anmeldung des Benutzers bleibt davon unberührt.
+- „Beim Start an der Domäne anmelden“ schaltet die Zeilen `IPCONFIG
+  /WAIT:10` und `LOGON` der `AUTOEXEC.CMD` ein, nach dem Austreten wird
+  `LOGON` wieder zur REM-Zeile (Sicherung `AUTOEXEC.BAK`).
+- Der Rechner heißt danach wie sein Konto (`HOSTNAME.EXE`, `/HOST:`).
+- Der DNS-Server muss die Domäne kennen, meist ist das der DC selbst.
+
+Geprüft in QEMU gegen einen Samba-AD-DC (4.19): Beitreten, Neustart mit
+Anmeldung, Austreten (Konto auf dem DC weg), falsches Kennwort,
+unbekannte Domäne, englisch. Reine Programmlogik, kein 86Box.
+
 ### Euro und vierstelliges Jahr (24.12.2026, Wunsch des Nutzers)
 
 - **EUR** ist die Vorgabe für Deutschland und die übrigen Euro-Länder der

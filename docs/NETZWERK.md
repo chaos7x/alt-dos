@@ -937,6 +937,9 @@ COPY über das Wiederverbinden mit Kerberos. Reine Programmlogik – kein
 
 ## Domäne Stufe 2: DOMJOIN (20.11.2026)
 
+Seit 6.8 auch in der Oberfläche: Systemsteuerung, „Netzwerk“, „Domäne...“
+(`docs/GUI-NATIV.md` „Ausbau 6.8“).
+
 `DOMJOIN Name [/OU:DN]`, `DOMJOIN /LEAVE`, `DOMJOIN` (Stand) – Ring 3 wie
 Stufe 1, vorher `KINIT` mit einem Konto, das Rechner anlegen darf.
 

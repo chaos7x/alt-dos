@@ -312,3 +312,78 @@ msgstr "Device Manager is missing (setup disk 6)."
 
 msgid "Ge&rΣte-Manager..."
 msgstr "&Device Manager..."
+
+msgid "Mitglied der DomΣne "
+msgstr "Member of domain "
+
+msgid "Dieser Rechner geh÷rt zu keiner DomΣne."
+msgstr "This computer is not in any domain."
+
+msgid "Aus&treten"
+msgstr "&Leave"
+
+msgid "Bei&treten"
+msgstr "&Join"
+
+msgid "Bitte warten, der DomΣnencontroller wird gefragt ..."
+msgstr "Please wait, asking the domain controller ..."
+
+msgid "DOMJOIN.EXE lΣ▀t sich nicht starten (Setup-Diskette 6)."
+msgstr "DOMJOIN.EXE could not be started (setup disk 6)."
+
+msgid "KINIT.EXE lΣ▀t sich nicht starten (Setup-Diskette 2)."
+msgstr "KINIT.EXE could not be started (setup disk 2)."
+
+msgid "Die DomΣne wurde nicht gefunden. Als DNS-Server muss meist der DomΣnencontroller eingetragen sein."
+msgstr "Domain not found. The DNS server usually has to be the domain controller."
+
+msgid "Rechnername: nur Buchstaben, Ziffern und Bindestrich, bis 15 Zeichen."
+msgstr "Computer name: only letters, digits and hyphen, up to 15."
+
+msgid "Der Name der DomΣne fehlt. Beispiel: firma.local"
+msgstr "Domain name is missing. Example: firm.local"
+
+msgid "Der Rechner verlΣ▀t die DomΣne, sein Konto wird gel÷scht. Fortfahren?"
+msgstr "The computer leaves the domain, its account is deleted. Continue?"
+
+msgid "Der Benutzername fehlt."
+msgstr "User name is missing."
+
+msgid "Der Benutzername enthΣlt ungⁿltige Zeichen."
+msgstr "The user name has invalid characters."
+
+msgid "Das Kennwort fehlt."
+msgstr "Password missing."
+
+msgid "Die AUTOEXEC.CMD lie▀ sich nicht schreiben."
+msgstr "AUTOEXEC.CMD could not be written."
+
+msgid "DomΣne"
+msgstr "Domain"
+
+msgid "Rechner&name:"
+msgstr "Computer:"
+
+msgid "&DomΣne:"
+msgstr "&Domain:"
+
+msgid "Konto, das Rechner anlegen darf"
+msgstr "Account allowed to add PCs"
+
+msgid "&Benutzername:"
+msgstr "&User name:"
+
+msgid "&Kennwort:"
+msgstr "&Password:"
+
+msgid "&OU (leer: keine):"
+msgstr "&OU (empty: none):"
+
+msgid "Beim Start an der DomΣne an&melden (LOGON)"
+msgstr "Log on to the domain at startup (L&OGON)"
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "D&omΣne..."
+msgstr "D&omain..."
