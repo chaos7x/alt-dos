@@ -1015,7 +1015,7 @@ Zwei Wege auf die Platte:
   `atdos-hd.zip`), 63 MB, Geometrie 130 Zylinder / 16 Köpfe / 63 Sektoren.
   In 86Box als IDE-Platte einhängen und im BIOS-Setup als Typ „User“ mit
   dieser Geometrie eintragen.
-- **Fertige Platte mit 600 MB als VHD:** `build/atdos-hd600.vhd` (ab 5.8,
+- **Fertige Platte mit 600 MB als VHD:** `build/atdos-hd600.vhd` (ab 5.7,
   im Release als `atdos-vhd.zip`), derselbe Inhalt, FAT16 mit
   16-KB-Clustern, Geometrie 1219 / 16 / 63. Dynamische VHD: die Datei ist
   nur so groß wie die belegten Blöcke (rund 10 MB) und wächst beim

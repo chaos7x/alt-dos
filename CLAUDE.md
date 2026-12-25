@@ -1506,7 +1506,7 @@ USER, gefunden mit Win32s: `WM_DELETEITEM` für selbst gezeichnete Listen,
 neue Lage in `WM_WINDOWPOSCHANGING`, `InsertMenu` nach Kennung in
 Untermenüs, Tabulatoren in statischen Texten, `GetWindowPlacement` bei
 versteckten Fenstern. Win32s selbst bleibt auf `main`.
-(228) erledigt 25.12.2026 (nur 5.8) – fertige 600-MB-Platte als dynamische
+(228) erledigt 25.12.2026 (5.7 und 5.8) – fertige 600-MB-Platte als dynamische
 VHD (`atdos-hd600.vhd`, Release `atdos-vhd.zip`, `tools/mkvhd.py` von main).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`

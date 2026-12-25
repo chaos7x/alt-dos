@@ -74,10 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd build && zip -q atdos-hd.zip atdos-hd.img)
+          (cd build && zip -q atdos-hd.zip atdos-hd.img && zip -q atdos-vhd.zip atdos-hd600.vhd)
           BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
           gh release delete test-5.7 --yes --cleanup-tag 2>/dev/null || true
-          gh release create test-5.7 build/dos5*.img build/atdos-hd.zip build/atdos-cd.iso \
+          gh release create test-5.7 build/dos5*.img build/atdos-hd.zip build/atdos-vhd.zip build/atdos-cd.iso \
             --target "$GITHUB_SHA" --prerelease \
             --title "AT-DOS 5.7 zur Pruefung, Build $BNO" \
             --notes-file docs/releases/5.7.md
