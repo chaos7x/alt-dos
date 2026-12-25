@@ -1543,6 +1543,11 @@ OpenJob/SpoolFile; alles 286-Code, neue Testfälle mitnehmen.
 gemerktes Verzeichnis, DIR auf CDs nicht mehr quadratisch; nur
 `ifs/iso9660.c`, reines C, passt für den 286 (braucht ~3,5 KB mehr Daten
 im Modul). DEM und `vscroll` (dort auch 241b2f9c) gibt es auf 5.x nicht.
+(237) offen – Win16 (main 79102801, Setup und Oberfläche von Borland C++
+4.52): Namenstabelle mit Typnamen, `h_mine`/`f_shut`/`f_own` (Programme
+schließen nur eigene Handles), leere Segmente mit Dateistelle (w16ldr.c und
+neload.c), Modul-Handle als hInstance (`ds_fb`), `TranslateMessage` mehrfach
+je Taste, MDICLIENT füllt bei `WM_ERASEBKGND`, INT 21h 33h; alles 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
