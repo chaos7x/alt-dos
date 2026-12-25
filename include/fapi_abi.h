@@ -62,6 +62,9 @@
                                        DX = Verzeichnis (0 = aktuelles)  */
 #define FIND_SNAME          0x8000  /* in CX: Puffer ist struct fapi_dirent_s,
                                        dazu der 8.3-Name (BACKUP)          */
+#define FIND_LNAME          0x4000  /* in CX: lange Namen auch ohne
+                                       FX_FLAG_LONGNAMES (6.8/5.8, Datei-
+                                       dialoge der GUI)                    */
 #define FAPI_KBDSETLAYOUT   0x12    /* BX = .KBL-Daten (278 oder 728 Bytes), 0 = eingebaut */
 #define FAPI_KBDGETLAYOUT   0x13    /* BX = Puffer (4 Bytes) fuer die Kennung */
 #define KBL_SIZE_BYTES      278     /* Version 1: CP437, 3 Ebenen       */
@@ -77,6 +80,9 @@
                                        MS-DOS merkt sich jeder Task das Ver-
                                        zeichnis von bis zu 4 weiteren Laufwerken
                                        (DosChDir "A:\X" von C: aus) */
+#define CURDIR_LNAME        0x8000  /* in CX: lange Namen auch ohne
+                                       FX_FLAG_LONGNAMES (6.8/5.8), Puffer
+                                       bis 263 Bytes                       */
 #define FAPI_SELECTDISK     0x16    /* BX = Laufwerk (0 = A:)           */
 #define FAPI_QCURDISK       0x17    /* -> AX = Laufwerk (0 = A:)        */
 #define FAPI_CREATE         0x18    /* BX = Dateiname, CX = 0 neu/kuerzen, 1 anhaengen

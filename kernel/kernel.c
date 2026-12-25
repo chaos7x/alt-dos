@@ -4779,7 +4779,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_FINDENTRY: {                      /* CX Bit 15: mit 8.3-Namen */
         unsigned dl = a2 & FIND_SNAME ? sizeof(de) : sizeof(struct fapi_dirent);
-        a2 &= ~FIND_SNAME;
+        unsigned ln = task[current].lfn | (a2 & FIND_LNAME);
+        a2 &= ~(FIND_SNAME | FIND_LNAME);
         if (!user_ok(usel, a1, dl, 1))
             return FAPI_ERROR;
         if (a3 == 0)
@@ -4789,7 +4790,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         de.sname[0] = 0;                        /* IFS-Module kennen es nicht */
         if (resolve(current, buf, &d, canon) || ifs_readdir(d, canon, a2, &de))
             return FAPI_ERROR;
-        if (!task[current].lfn && de.sname[0])  /* altes Programm: 8.3   */
+        if (!ln && de.sname[0])                 /* altes Programm: 8.3   */
             scopy(de.name, de.sname, sizeof(de.sname));
         far_copy(usel, a1, KDATA, (unsigned)&de, dl);
         return 0;
@@ -4824,7 +4825,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         /* Programme ohne FX_FLAG_LONGNAMES bekommen den Pfad in 8.3-Namen
            und hoechstens 130 Bytes (so stand es bisher in fapi_abi.h) */
         /* CX = Laufwerk + 1 (0 = aktuelles): Verzeichnis dort (CD X:) */
-        unsigned n;
+        unsigned n, ln = task[current].lfn | (a2 & CURDIR_LNAME);
+        a2 &= ~CURDIR_LNAME;
         d = task[PR(current)].drive;
         if (a2 && a2 - 1 != (unsigned)d) {
             char __far *oc;
@@ -4839,7 +4841,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         fi_u.q.qb[0] = (char)('A' + d);
         fi_u.q.qb[1] = ':';
         scopy(fi_u.q.qb + 2, fi_u.q.cw[0] ? fi_u.q.cw : "\\", IFS_PATHLEN);
-        if (!task[current].lfn && subst_drv[d] < 0 && fi_u.q.cw[0]) {
+        if (!ln && subst_drv[d] < 0 && fi_u.q.cw[0]) {
             for (n = 0; fi_u.q.cw[n]; n++)
                 fi_u.q.uc[n] = up(fi_u.q.cw[n]);
             fi_u.q.uc[n] = 0;
@@ -4847,7 +4849,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         for (n = 0; fi_u.q.qb[n]; n++)
             ;
-        if ((!task[current].lfn && n > 129) || !user_ok(usel, a1, n + 1, 1))
+        if ((!ln && n > 129) || !user_ok(usel, a1, n + 1, 1))
             return FAPI_ERROR;
         far_copy(usel, a1, KDATA, (unsigned)fi_u.q.qb, n + 1);
         return 0;

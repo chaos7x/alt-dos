@@ -583,7 +583,9 @@ nicht. Platzhalter wertet der Aufruf nicht aus, dafür gibt es `match()` in
 `util.h`; ganze Bäume läuft `walk_tree()` ab. Unterverzeichnisse haben im
 Attribut 10h, `.` und `..` können vorkommen. Wer beim Aufzählen löscht, darf
 die Nummer nicht weiterzählen. Mit `n | FIND_SNAME` (ab 5.6 / 6.4) ist der
-Puffer ein `struct fapi_dirent_s` mit dem 8.3-Namen dahinter.
+Puffer ein `struct fapi_dirent_s` mit dem 8.3-Namen dahinter. Mit
+`n | FIND_LNAME` (ab 5.8 / 6.8) kommen lange Namen auch dann, wenn das
+Programm den Merker für lange Namen nicht trägt.
 
 ```c
 #include "util.h"
@@ -717,6 +719,9 @@ Programms oder offene Dateien darin), `FAPI_ERR_FULL`, `FAPI_ERR_WP`,
   in `p` gilt der Wechsel dort, das aktuelle Laufwerk bleibt.
 - `r = DosQCurDir(buf)`: aktuelles Verzeichnis mit Laufwerk, etwa `C:\DOS`.
 - `r = DosQCurDirD(d, buf)`: dasselbe für Laufwerk `d`.
+
+`CURDIR_LNAME` in CX (ab 5.8 / 6.8) liefert den langen Pfad auch ohne den
+Merker für lange Namen.
 
 Der Puffer braucht `FAPI_CURDIRLEN` (263) Byte. Jeder Prozess hat eigene
 Verzeichnisse, für das aktuelle und bis zu vier weitere Laufwerke. Ein Kind
