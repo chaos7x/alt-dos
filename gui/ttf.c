@@ -27,6 +27,7 @@ WORD  API _lread(WORD h, LPVOID p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 WORD  API GetWindowsDirectory(LPSTR buf, WORD n);
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
+WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 
 /* ---- Gesichter ------------------------------------------------------ */
 /* Die Tabelle waechst mit den Schriften (fc_room). Vorher war bei 48
@@ -934,6 +935,20 @@ static void fr_free(void)
     ck_dir = 0;
 }
 
+/* WIN.INI [TrueType] TTEnable=0 (Systemsteuerung "Schriftarten"): die
+   TrueType-Gesichter bleiben in der Liste, sind aber unsichtbar wie nach
+   RemoveFontResource; Raster- und Type-1-Schriften bleiben */
+static const char __far tt_sec[] = "TrueType", __far tt_en[] = "TTEnable";
+static void tt_off(void)
+{
+    WORD n;
+    if (GetProfileInt(tt_sec, tt_en, 1))
+        return;
+    for (n = 0; n < fc_n; n++)
+        if (!FC(n)->raster && FC(n)->t1 != 1)
+            FC(n)->fam[0] = 0;
+    ck_dir = 0;                                 /* tt_idle: nicht suchen */
+}
 void tt_scan(void)
 {
     static char d[80];
@@ -949,6 +964,7 @@ void tt_scan(void)
     ini = lst_ini();
     if (lst_load(ini)) {
         glogn("Schriften aus FONTS.LST: ", fc_n);
+        tt_off();
         return;
     }
     fr_n = 0;
@@ -965,6 +981,7 @@ void tt_scan(void)
     f_done();
     lst_save(ini);
     fr_free();
+    tt_off();
     glogn("Schriften gefunden: ", fc_n);        /* GUI.LOG: was geladen ist */
     for (n = 0; n < fc_n; n++)
         glogs("  ", ((struct face FAR *)MKFP(fc_sel, 0))[n].path);

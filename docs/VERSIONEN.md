@@ -1473,6 +1473,33 @@ die Testfassung `test-5.7` (Vorabversion, nicht neueste); fertig ist weiter
 Fehlerbehebungen auf `5.x` und per `cherry-pick -x` auf `5.7`. Text:
 `docs/releases/5.7.md`.
 
+5.8 (seit 25.12.2026 auf `5.x`, Entscheidung des Nutzers): `VERSION` steht
+auf 5.8 (`FAPI_VERSION` 0550h), der Zweig `5.7` ist eingefroren.
+
+Neu in 5.8:
+
+- **Systemsteuerung nach Windows NT 3.51** (25.12.2026, Auswahl des
+  Nutzers; Merkliste (219), wie main 6.8):
+  - „Netzwerk“: Knopf „Domäne...“ zum Beitreten und Austreten (`KINIT`,
+    `DOMJOIN`, Anmeldung beim Start über `LOGON`).
+  - Desktop, Schriftarten und Cursor in `CTLDESK.EXE` (CONTROL.EXE war an
+    der Größengrenze): schnelle Alt+Tab-Umschaltung, Fenster ausgefüllt
+    ziehen, Raster, Rahmenbreite, Symbolabstand; Schriftmuster und
+    TrueType-Schalter; Schemata und eigene `.CUR`-Dateien.
+  - `ATSAVER.SCR`: Laufzeile, Polygone, Sternenfeld, schwarzer Schirm,
+    dazu ein Kennwort (gilt nur in der Oberfläche).
+  - Konsole: Farben, Zeilen, Cursor, Vollbild und Rückfrage für
+    Textfenster (WIN.INI `[Conhost]`, Kernelaufruf `VW_LINES`).
+  - Dienste: Programme aus `RUN=` starten, beenden, beim Systemstart an
+    oder aus. Der Kernel schützt sie nicht mehr wie die erste Shell.
+  - Nur in 6.8: Geräte (Geräte-Manager), QEMU-Gastagent.
+  - Geprüft in QEMU mit 4 MB (alle Bereiche, Schoner, Beitritt zu einem
+    Samba-AD-DC mit NE2000) und in 86Box (mr286, 286/25, 16 MB,
+    ET4000/W32i, serielle Maus): Desktop öffnet in gut einer Sekunde,
+    die Schoner laufen flüssig, ein ausgefüllt gezogenes Fenster folgt der
+    Maus mit kurzem Nachlauf. MR BIOS richtet die Platte im Setup mit `?`
+    selbst ein.
+
 Neu in 5.7:
 
 - **Stand der 6.7 nachgezogen** (25.12.2026, Entscheidung des Nutzers;

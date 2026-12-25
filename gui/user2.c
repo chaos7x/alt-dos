@@ -1502,13 +1502,13 @@ void icon_paint(HDC dc, struct wnd FAR *w, int act)
         ic_font = CreateFont(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, ic_face);
     fh = gfx_fh(ic_font);
     t += 37;
-    for (z = 0; z < 2 && *s; z++, t += fh) {
+    for (z = 0; z < (dsk_wrap ? 2 : 1) && *s; z++, t += fh) {
         n = k = fstrlen(s);
         while (n > 0 && (tw = gfx_ftextw(ic_font, s, n)) > ICW - 4)
             n--;
         if (n <= 0)
             break;
-        if (!z && n < k) {                      /* passt nicht: Umbruch  */
+        if (!z && n < k && dsk_wrap) {          /* passt nicht: Umbruch  */
             for (i = n; i > 0 && s[i] != ' ' && s[i - 1] != '-'; i--)
                 ;
             if (i > 0)

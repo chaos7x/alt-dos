@@ -192,7 +192,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys ctldesk cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -250,7 +250,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
-    [ $t = sha256sum ] && U="$U file $B/crypto.o"
+    case " sha256sum atsaver ctldesk " in *" $t "*) U="$U file $B/crypto.o" ;; esac
     [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Pruefolge (EMU387, aus main)
     case " $GUIAPPS " in *" $t "*) U="$U file $B/atgui.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/lzx.o"
@@ -296,7 +296,7 @@ python3 tools/mkicons.py $B/icons
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
-        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ" ;;
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST" ;;
         printman) N="CPDRUCK" ;;
         winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
@@ -701,7 +701,7 @@ add_extra "$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/task_gtest.e
 # Multimedia (Rueckport von main 6.6, 17.12.2026, Merkliste (88)/(89)/(93)):
 # Klangrecorder, CD-Spieler, CDPLAY und die Systemklaenge im Windows-
 # Verzeichnis (WIN.INI [sounds], CONTROL "Klang")
-add_extra "$B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/task_atsaver.exe ATSAVER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/cplrun.exe CPLRUN.EXE  $B/BELL.WAV BELL.WAV  $B/NOTICE.WAV NOTICE.WAV  $B/STOP.WAV STOP.WAV  $B/QUESTION.WAV QUESTION.WAV  $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV" "DOS/"
+add_extra "$B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/task_atsaver.exe ATSAVER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_ctldesk.exe CTLDESK.EXE  $B/cplrun.exe CPLRUN.EXE  $B/BELL.WAV BELL.WAV  $B/NOTICE.WAV NOTICE.WAV  $B/STOP.WAV STOP.WAV  $B/QUESTION.WAV QUESTION.WAV  $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV" "DOS/"
 # Zubehoer aus osFree (Rueckport main 6.7, Merkliste (118)) und GW-BASIC
 # (MIT, gwbasic/README.txt) fuer die Kompatibilitaetsbox (122)
 add_extra "$B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE" "DOS/"

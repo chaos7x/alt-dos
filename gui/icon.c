@@ -341,7 +341,7 @@ BOOL API DrawIcon(HDC hdc, short x, short y, WORD h)
     HGDIOBJ o;
     DWORD tc, bc;
     if (!c)
-        return 0;
+        return cur_icon(hdc, x, y, h);
     if (gdi_icon(hdc, x, y, c->ab, c->xb))
         return 1;
     if (!mdc && !(mdc = CreateCompatibleDC(0)))

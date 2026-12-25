@@ -12,6 +12,8 @@
  *   Laendereinst. WIN.INI [intl], COUNTRY= in der CONFIG.SYS
  *   Desktop       Muster, Hintergrundbild, Bildschirmschoner, Blinkrate
  *   Anschluesse   COM1-COM4 -> WIN.INI [ports] + DosComCtl
+ *   Desktop, Schriftarten, Cursor  eigenes Programm CTLDESK.EXE (seit 6.8)
+ *   Konsole, Dienste  in CTLSYS.EXE, Geraete ruft DEVMGR.EXE (seit 6.8)
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
@@ -26,7 +28,11 @@
 #include "atgui.h"
 #include "country.h"
 
-#define NAPP    13
+#ifdef CPU386
+#define NAPP    17
+#else
+#define NAPP    16                      /* ohne Geraete-Manager           */
+#endif
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
 #define NALL    (NAPP + ncx)            /* eigene + fremde (.CPL)         */
@@ -39,14 +45,18 @@
 static HWND hmain;
 static HMENU mset;                       /* Menue Einstellungen            */
 static HICON ico[NAPP];
-static short sel, cols = 4;              /* Symbole je Zeile, 5 ab 25      */
+static short sel, cols = 4;              /* Symbole je Zeile, 5 ab 17      */
 static char windir[80], line[300], tmp[300];
 static BYTE tpl[2200];
 
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus", "Tastatur", "Datum/Uhrzeit",
     "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse",
-    "System", "Netzwerk" };
+    "System", "Netzwerk", "Cursor", "Konsole", "Dienste\0",
+#ifdef CPU386
+    "Ger\xE4te",
+#endif
+};
 /* Erklaerung in der Statuszeile */
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
@@ -65,31 +75,18 @@ static const char *const app_info[NAPP] = {
 #else
     "Auslagerungsdatei, Platten-Cache.",
 #endif
-    "IP-Adresse, DNS, Rechnername, Firewall." };
+    "IP-Adresse, DNS, Rechnername, Firewall.",
+    "W\xE4hlt Schema und Bilder der Mauszeiger.",
+    "Farben, Zeilen und Cursor der Befehlszeile.",
+    "Startet und beendet Hintergrundprogramme.",
+#ifdef CPU386
+    "Zeigt Ger\xE4te und ihre Treiber.",
+#endif
+};
 
 #include "ctl_util.c"                   /* Hilfen, auch fuer CTLSYS.EXE   */
 #include "ctl_cfg.c"                    /* CONFIG.SYS aendern             */
 
-static void win_int(const char *key, WORD v)
-{
-    num(tmp, v);
-    GuiWriteProfile("WIN.INI", "windows", key, tmp);
-}
-
-/* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
-WORD muldiv(WORD a, WORD b, WORD c);
-#pragma aux muldiv = "mul dx" "div cx" parm [ax] [dx] [cx] value [ax] modify [dx];
-DWORD mulw(WORD a, WORD b);
-#pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
-
-static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
-{
-    RECT q;
-    HBRUSH br = GuiCreateSolidBrush(c);
-    q.left = l; q.top = t; q.right = r; q.bottom = b;
-    GuiFillRect(dc, &q, br);
-    GuiDeleteObject(br);
-}
 static const DWORD vga16[16] = {
     0x000000UL, 0x000080UL, 0x008000UL, 0x008080UL, 0x800000UL, 0x800080UL,
     0x808000UL, 0xC0C0C0UL, 0x808080UL, 0x0000FFUL, 0x00FF00UL, 0x00FFFFUL,
@@ -692,256 +689,7 @@ static void a_klang(void)
     }
 }
 
-/* ---- Schriftarten ------------------------------------------------------- */
-/* Liste wie die Systemsteuerung von Windows 3.1: Anzeigename mit Art,
-   z. B. "Arial Fett (TrueType)", nicht der Dateiname (vom Nutzer
-   gemeldet). Quellen: TrueType-/OpenType-Dateien in \DOS\FONTS (Name aus
-   der Tabelle 'name' der Datei: vollstaendiger Name, nameID 4, sonst
-   Familie, nameID 1; Microsoft UTF-16BE vor Macintosh, Deutsch vor
-   Englisch) und die Eintraege in WIN.INI [fonts] (Schluessel ist schon der
-   Anzeigename, z. B. von Windows oder Office eingetragen). Die Liste ist
-   sortiert; je Eintrag haelt LB_SETITEMDATA die Stelle in f_pool: Datei-
-   name in \DOS\FONTS bzw. mit F_INI der Schluessel in [fonts]. Entfernen
-   loescht die Datei bzw. nur den Schluessel (wie Windows 3.1 ohne
-   "Schriftdatei auch loeschen"). */
-#define F_POOL  12000                   /* GUI.EXE fuehrt bis 240 Schnitte */
-#define F_INI   0x8000
-static char f_dir[80], f_pool[F_POOL], f_keys[8192];
-static WORD f_used;
-static BYTE f_buf[256];
-
-static WORD f_be16(const BYTE *p) { return (WORD)p[0] << 8 | p[1]; }
-static int f_at(short h, unsigned long pos, BYTE *b, WORD n)
-{
-    return FAPI_FAILED(DosSeek(h, &pos)) || DosRead(h, b, n) != n;
-}
-
-/* Anzeigename aus der Tabelle 'name' einer TrueType-Datei -> out (ANSI),
-   0 = gefunden */
-static int f_ttname(const char *path, char *out, WORD n)
-{
-    short h;
-    WORD i, k, c, nt, so, best = 0, bl = 0, bo = 0, pid, lang, id, sc;
-    unsigned long o = 0;
-    out[0] = 0;
-    if (FAPI_FAILED(h = DosOpen(path)))
-        return -1;
-    if (f_at(h, 0, f_buf, 12))
-        goto aus;
-    nt = f_be16(f_buf + 4);                     /* Tabellenverzeichnis    */
-    for (i = 0; i < nt && i < 64 && !o; i++) {
-        if (f_at(h, 12 + (WORD)(i * 16), f_buf, 16))
-            goto aus;
-        if (f_buf[0] == 'n' && f_buf[1] == 'a' && f_buf[2] == 'm' && f_buf[3] == 'e')
-            o = (unsigned long)f_be16(f_buf + 8) << 16 | f_be16(f_buf + 10);
-    }
-    if (!o || f_at(h, o, f_buf, 6))
-        goto aus;
-    c = f_be16(f_buf + 2);
-    so = f_be16(f_buf + 4);
-    for (i = 0; i < c && i < 300; i += k) {     /* Saetze zu je 12 Byte   */
-        k = c - i < 20 ? c - i : 20;
-        if (f_at(h, o + 6 + (WORD)(i * 12), f_buf, k * 12))
-            goto aus;
-        for (nt = 0; nt < k; nt++) {
-            const BYTE *r = f_buf + nt * 12;
-            pid = f_be16(r);
-            lang = f_be16(r + 4);
-            id = f_be16(r + 6);
-            if (id != 4 && id != 1)
-                continue;
-            if (pid == 3)                       /* Microsoft, UTF-16BE    */
-                sc = lang == 0x0407 ? 6 : lang == 0x0409 ? 5 : 4;
-            else if (pid == 1 && !f_be16(r + 2))
-                sc = 2;                         /* Macintosh Roman        */
-            else
-                continue;
-            if (id == 4)                        /* voller Name zuerst     */
-                sc += 8;
-            if (sc > best) {
-                best = sc; bl = f_be16(r + 8); bo = f_be16(r + 10);
-            }
-        }
-    }
-    if (!best)
-        goto aus;
-    if (bl > sizeof(f_buf))
-        bl = sizeof(f_buf);
-    if (f_at(h, o + so + bo, f_buf, bl))
-        goto aus;
-    pid = (best & 7) >= 4;                      /* UTF-16BE               */
-    for (i = k = 0; i < bl && k + 1 < n; i += pid ? 2 : 1) {
-        WORD u = pid ? f_be16(f_buf + i) : f_buf[i];
-        if (!pid && u >= 0x80)
-            u = '?';                            /* Mac Roman ausserhalb ASCII */
-        else if (u == 0x2019)
-            u = '\'';
-        else if (u > 0xFF)
-            u = '?';
-        if (u >= 0x20)
-            out[k++] = (char)u;
-    }
-    out[k] = 0;
-aus:
-    DosClose(h);
-    return out[0] ? 0 : -1;
-}
-
-/* Eintrag in die Liste, s merkt sich die Stelle (Datei bzw. Schluessel) */
-static void f_add(HWND h, const char *txt, const char *s, WORD flag)
-{
-    WORD l = slen(s) + 1;
-    long i;
-    if (f_used + l > F_POOL)
-        return;
-    scpy(f_pool + f_used, s, l);
-    i = GuiSendMessageStr(GuiGetDlgItem(h, 11), LB_ADDSTRING, 0, txt);
-    if (i >= 0)
-        GuiSendDlgItemMessage(h, 11, LB_SETITEMDATA, (WORD)i, f_used | flag);
-    f_used += l;
-}
-
-/* Dateiname ohne Pfad */
-static const char *f_base(const char *p)
-{
-    const char *b = p;
-    for (; *p; p++)
-        if (*p == '\\' || *p == ':')
-            b = p + 1;
-    return b;
-}
-static int f_same(const char *a, const char *b)
-{
-    while (*a && upc(*a) == upc(*b))
-        a++, b++;
-    return !*a && !*b;
-}
-
-static void f_fill(HWND h)
-{
-    WORD n, l, c = 0, o;
-    const char *x;
-    GuiSendDlgItemMessage(h, 11, LB_RESETCONTENT, 0, 0);
-    f_used = 0;
-    /* DosFindEntry nimmt ein Verzeichnis, kein Muster (vorher stand hier
-       \\*.TTF - die Liste blieb immer leer, vom Nutzer gemeldet) */
-    for (n = 0; c < 500 && !FAPI_FAILED(DosFindEntry(&fe, n, f_dir)); n++) {
-        if (fe.attr & 0x18)                     /* Verzeichnis, Bezeichnung */
-            continue;
-        l = slen(fe.name);
-        if (l < 5 || fe.name[l - 4] != '.')
-            continue;
-        x = fe.name + l - 3;
-        if (!((upc(x[0]) == 'T' || upc(x[0]) == 'O') && upc(x[1]) == 'T' &&
-              upc(x[2]) == 'F'))                /* TrueType und OpenType  */
-            continue;
-        scpy(tmp, f_dir, sizeof(tmp));
-        scat(tmp, "\\");
-        scat(tmp, fe.name);
-        if (f_ttname(tmp, line, 120)) {         /* keine Namenstabelle    */
-            GuiOemToAnsi(fe.name, line);
-            line[120] = 0;
-        }
-        scat(line, " (TrueType)");             /* auch .OTF: nur mit TrueType-Umrissen */
-        f_add(h, line, fe.name, 0);
-        c++;
-    }
-    /* WIN.INI [fonts]: Schluessel = Anzeigename; schon oben gezeigte
-       Dateien aus \DOS\FONTS nicht doppelt */
-    f_keys[0] = f_keys[1] = 0;
-    GuiGetProfile("WIN.INI", "fonts", 0, "", f_keys, sizeof(f_keys) - 1);
-    for (o = 0; o < sizeof(f_keys) - 1 && f_keys[o] && c < 800; o += slen(f_keys + o) + 1) {
-        GuiGetProfile("WIN.INI", "fonts", f_keys + o, "", tmp, sizeof(tmp));
-        if (!tmp[0])
-            continue;
-        x = f_base(tmp);
-        for (n = 0; n < f_used; n += slen(f_pool + n) + 1)
-            if (f_same(f_pool + n, x))
-                break;
-        if (n < f_used)
-            continue;
-        f_add(h, f_keys + o, f_keys + o, F_INI);
-        c++;
-    }
-    if (!c)
-        lb_add(h, 11, "(keine - Core Fonts laden)");
-}
-
-static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
-{
-    short i;
-    WORD d;
-    (void)lp;
-    if (m == WM_INITDIALOG) {
-        f_fill(h);
-        return 1;
-    }
-    if (m == WM_COMMAND && wp == 21) {          /* Core Fonts laden       */
-        if (GuiWinExec("COREFONT.EXE", SW_SHOWNORMAL) < 32)
-            GuiMessageBox(h, "COREFONT.EXE fehlt (Setup-Diskette 3).", "Schriftarten",
-                          MB_OK | MB_ICONEXCLAMATION);
-        return 1;
-    }
-    if (m == WM_COMMAND && wp == 22) {          /* entfernen              */
-        if ((i = lb_cur(h, 11)) < 0)
-            return 1;
-        GuiSendMessageBuf(GuiGetDlgItem(h, 11), LB_GETTEXT, i, tmp, 120, 1);
-        if (tmp[0] == '(')
-            return 1;
-        d = (WORD)GuiSendDlgItemMessage(h, 11, LB_GETITEMDATA, i, 0);
-        if ((d & ~F_INI) >= f_used)
-            return 1;
-        scpy(line, "Schriftart ", sizeof(line));
-        scat(line, tmp);
-        if (d & F_INI)
-            scat(line, " aus WIN.INI [fonts] entfernen?");
-        else {
-            scat(line, " entfernen?\nDie Datei ");
-            GuiOemToAnsi(f_pool + d, tmp);
-            scat(line, tmp);
-            scat(line, " wird gel\xF6scht.");
-        }
-        if (GuiMessageBox(h, line, "Schriftarten", MB_YESNO | MB_ICONEXCLAMATION) != IDYES)
-            return 1;
-        if (d & F_INI)
-            GuiWriteProfile("WIN.INI", "fonts", f_pool + (d & ~F_INI), 0);
-        else {
-            scpy(line, f_dir, sizeof(line));
-            scat(line, "\\");
-            scat(line, f_pool + d);
-            if (FAPI_FAILED(DosDelete(line)))
-                GuiMessageBox(h, "Die Datei ist in Benutzung (Oberfl\xE4" "che neu starten).",
-                              "Schriftarten", MB_OK | MB_ICONEXCLAMATION);
-        }
-        f_fill(h);
-        return 1;
-    }
-    if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
-        GuiEndDialog(h, wp);
-        return 1;
-    }
-    return 0;
-}
-
-static void a_schr(void)
-{
-    struct dlgb d;
-    scpy(f_dir, "C:\\DOS\\FONTS", sizeof(f_dir));
-    if (!FAPI_FAILED(DosGetEnv("COMSPEC", tmp, sizeof(tmp))) && tmp[1] == ':')
-        f_dir[0] = tmp[0];
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 30, 240, 140,
-             "Schriftarten");
-    DlgItem(&d, 8, 6, 224, 10, 0xFFFF, SS_LEFT, "STATIC", "&Installierte Schriftarten:");
-    DlgItem(&d, 8, 18, 164, 84, 11, WS_BORDER | WS_VSCROLL | WS_TABSTOP | LBS_SORT, "LISTBOX", "");
-    DlgItem(&d, 178, 18, 54, 14, 21, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Laden...");
-    DlgItem(&d, 178, 36, 54, 14, 22, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Entfernen");
-    DlgItem(&d, 8, 104, 224, 10, 0xFFFF, SS_LEFT, "STATIC",
-            "Neue Schriften gelten nach dem Neustart der Oberfl\xE4" "che.");
-    DlgItem(&d, 95, 120, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "Schlie\xDF" "en");
-    GuiDialogBox(tpl, d.n, hmain, d_schr, 0);
-}
-
-#include "ctl_win.c"                     /* Farben, Desktop, Land, Anschluesse */
+#include "ctl_win.c"                     /* Farben, Land, Anschluesse */
 
 /* ---- Anzeige ------------------------------------------------------------ */
 /* Aufloesung und Farbtiefe wie "Eigenschaften von Anzeige" bei Windows 98:
@@ -1556,12 +1304,18 @@ static void open_app(short i)
     case 4: a_zeit(); break;
     case 5: a_land(); break;
     case 6: a_klang(); break;
-    case 7: a_schr(); break;
+    case 7: run_app("CTLDESK.EXE SCHRIFTEN"); break;
     case 8: a_druck(); break;
-    case 9: a_desk(); break;
+    case 9: run_app("CTLDESK.EXE DESKTOP"); break;
     case 10: a_port(); break;
     case 11: run_app("CTLSYS.EXE SYSTEM"); break;
     case 12: run_app("CTLSYS.EXE NETZWERK"); break;
+    case 13: run_app("CTLDESK.EXE CURSOR"); break;
+    case 14: run_app("CTLSYS.EXE KONSOLE"); break;
+    case 15: run_app("CTLSYS.EXE DIENSTE"); break;
+#ifdef CPU386
+    case 16: run_app("DEVMGR.EXE"); break;
+#endif
     default: cpl_open(hmain, i - NAPP); break;
     }
 }
@@ -1661,7 +1415,7 @@ static void fit(HWND h)
 {
     RECT w, c;
     short x, y, m;
-    cols = NALL > 24 ? 5 : 4;
+    cols = NALL > 16 ? 5 : 4;
     GuiGetWindowRect(h, &w);
     GuiGetClientRect(h, &c);
     x = (w.right - w.left) - c.right + cols * CW;

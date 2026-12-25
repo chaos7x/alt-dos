@@ -8,6 +8,9 @@
  *                      TileWallpaper
  *   WIN.INI [windows]  ScreenSaveActive, ScreenSaveTimeOut (Sekunden),
  *                      CursorBlinkRate (ms), MouseSpeed, MouseThreshold1/2
+ *   ab 6.8/5.8 dazu    [windows] CoolSwitch, BorderWidth; [Desktop]
+ *                      DragFullWindows, GridGranularity, IconSpacing,
+ *                      IconTitleWrap (docs/GUI-NATIV.md "Ausbau 6.8")
  *   SYSTEM.INI [boot]  SCRNSAVE.EXE
  * Eigener Code nach dem Verhalten, das die Windows-3.1-SDK beschreibt.
  *
@@ -54,6 +57,7 @@ void  API SetDoubleClickTime(WORD ms);
 WORD  API GetDoubleClickTime(void);
 BOOL  API SwapMouseButton(BOOL on);
 HWND  API GetDesktopHwnd(void);
+WORD  API ArrangeIconicWindows(HWND h);
 WORD  API WinExec(LPCSTR cmd, WORD show);
 DWORD API GetTickCount(void);
 
@@ -69,6 +73,8 @@ static WORD blink = 530, ss_time;       /* ms; Sekunden, 0 = aus          */
 static BYTE ss_sent;
 static DWORD in_t, bl_t;
 static short mou[3];                    /* Schwelle 1, 2, Stufe           */
+BYTE  FAR dsk_cool = 1, FAR dsk_full, FAR dsk_wrap = 1;
+short FAR dsk_grid, FAR dsk_ic = ICW + 4, FAR dsk_bw = 4;
 static char v[PATHN + 8];
 static BYTE of[136];
 
@@ -416,6 +422,35 @@ void desk_saver(void)
     WinExec(v, 1);
 }
 
+static short lim(short v, short lo, short hi) { return v < lo ? lo : v > hi ? hi : v; }
+static short bw_read(void)              /* wie Windows: Rand + 1          */
+{
+    return lim((short)GetProfileInt("windows", "BorderWidth", 3), 1, 20) + 1;
+}
+/* Raster: Lage bzw. gezogene Kanten auf Vielfache von dsk_grid */
+static short grid(short v)
+{
+    short g = dsk_grid, h = g >> 1;
+    return v >= 0 ? (v + h) / g * g : -((h - v) / g * g);
+}
+void dsk_snap(RECT FAR *r, BYTE e)
+{
+    short x, y;
+    if (!dsk_grid)
+        return;
+    if (!e) {
+        x = grid(r->left) - r->left;
+        y = grid(r->top) - r->top;
+        r->left += x; r->right += x;
+        r->top += y; r->bottom += y;
+        return;
+    }
+    if (e & 1) r->left = grid(r->left);
+    if (e & 2) r->right = grid(r->right);
+    if (e & 4) r->top = grid(r->top);
+    if (e & 8) r->bottom = grid(r->bottom);
+}
+
 static void ini_read(void)
 {
     WORD b = GetProfileInt("windows", "CursorBlinkRate", 530);
@@ -425,10 +460,16 @@ static void ini_read(void)
     mou[0] = GetProfileInt("windows", "MouseThreshold1", 5);
     mou[1] = GetProfileInt("windows", "MouseThreshold2", 10);
     mou[2] = GetProfileInt("windows", "MouseSpeed", 0);
+    dsk_cool = GetProfileInt("windows", "CoolSwitch", 1) != 0;
+    dsk_full = GetProfileInt("Desktop", "DragFullWindows", 0) != 0;
+    dsk_wrap = GetProfileInt("Desktop", "IconTitleWrap", 1) != 0;
+    dsk_grid = lim((short)GetProfileInt("Desktop", "GridGranularity", 0), 0, 49) * 8;
+    dsk_ic = lim((short)GetProfileInt("Desktop", "IconSpacing", ICW + 4), ICW, 512);
 }
 void desk_init(void)
 {
     ini_read();
+    dsk_bw = bw_read();
     mou_set();
     in_t = bl_t = GetTickCount();
 }
@@ -513,12 +554,13 @@ BOOL API SetDeskWallPaper(LPCSTR f)
     reload = 1;
     return 1;
 }
-static void put_ini(LPCSTR key, WORD n)
+static void put_sec(LPCSTR sec, LPCSTR key, WORD n)
 {
     char t[8];
     put_num(t, n);
-    WriteProfileString("windows", key, t);
+    WriteProfileString(sec, key, t);
 }
+static void put_ini(LPCSTR key, WORD n) { put_sec("windows", key, n); }
 BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
 {
     short FAR *o = pv;
@@ -540,7 +582,23 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
             put_ini("MouseSpeed", mou[2]);
         }
         goto changed;
-    case 0x000D: case 0x0018: r = 75; break;    /* ICONHORZ/VERTSPACING   */
+    case 0x0005: r = dsk_bw - 1; break;         /* GETBORDER              */
+    case 0x0006:                                /* SETBORDER: gilt ab dem */
+        if (ini & 1)                            /* naechsten GUI-Start    */
+            put_ini("BorderWidth", lim((short)p, 1, 20));
+        goto changed;
+    case 0x000D: case 0x0018:                   /* ICONHORZ/VERTSPACING   */
+        if (!o) {                               /* setzen                 */
+            if (act == 0x000D && p) {
+                dsk_ic = lim((short)p, ICW, 512);
+                if (ini & 1)
+                    put_sec("Desktop", "IconSpacing", dsk_ic);
+                ArrangeIconicWindows(0);
+            }
+            goto changed;
+        }
+        r = act == 0x000D ? dsk_ic : ICH + 4;
+        break;
     case 0x000E:                                /* GETSCREENSAVETIMEOUT   */
         r = GetProfileInt("windows", "ScreenSaveTimeOut", 120);
         break;
@@ -558,7 +616,12 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
         ss_time = p ? GetProfileInt("windows", "ScreenSaveTimeOut", 120) : 0;
         in_t = GetTickCount();
         goto changed;
-    case 0x0012: break;                         /* GETGRIDGRANULARITY     */
+    case 0x0012: r = dsk_grid >> 3; break;      /* GETGRIDGRANULARITY     */
+    case 0x0013:                                /* SETGRIDGRANULARITY     */
+        dsk_grid = lim((short)p, 0, 49) * 8;
+        if (ini & 1)
+            put_sec("Desktop", "GridGranularity", dsk_grid >> 3);
+        goto changed;
     case 0x0014:                                /* SETDESKWALLPAPER       */
         SetDeskWallPaper((LPCSTR)pv);
         goto changed;
@@ -568,7 +631,13 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
         reload = 1;
         goto changed;
     case 0x000A: case 0x0016: case 0x001B: break;  /* KEYBOARDSPEED/-DELAY, */
-    case 0x0019: r = 1; break;                     /* MENUDROPALIGN, ICONTITLEWRAP */
+    case 0x0019: r = dsk_wrap; break;              /* MENUDROPALIGN, ICONTITLEWRAP */
+    case 0x001A:                                /* SETICONTITLEWRAP       */
+        dsk_wrap = p != 0;
+        if (ini & 1)
+            put_sec("Desktop", "IconTitleWrap", dsk_wrap);
+        InvalidateRect(0, 0, 1);
+        goto changed;
     case 0x0020:                                /* SETDOUBLECLICKTIME     */
         SetDoubleClickTime(p);
         if (ini & 1)
@@ -579,6 +648,19 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
         if (ini & 1)
             put_ini("SwapMouseButtons", p != 0);
         goto changed;
+    case 0x0023: r = dsk_cool; break;           /* GETFASTTASKSWITCH      */
+    case 0x0024:                                /* SETFASTTASKSWITCH      */
+        dsk_cool = p != 0;
+        if (ini & 1)
+            put_ini("CoolSwitch", dsk_cool);
+        goto changed;
+    case 0x0025:                                /* SETDRAGFULLWINDOWS     */
+        dsk_full = p != 0;
+        if (ini & 1)
+            put_sec("Desktop", "DragFullWindows", dsk_full);
+        goto changed;
+    case 0x0026: r = dsk_full; break;           /* GETDRAGFULLWINDOWS     */
+    case 0x0057: cursor_ini(); return 1;        /* SETCURSORS             */
     default:
         return 0;
     }
@@ -589,4 +671,33 @@ changed:
     if (ini & 2)                                /* WM_WININICHANGE        */
         PostMessage(0xFFFF, 0x001A, 0, 0);
     return 1;
+}
+
+/* aus user.c (dessen Segment ist voll) */
+short API GetSystemMetrics(short i)
+{
+    switch (i) {
+    case 0: return SCR_W;               /* SM_CXSCREEN */
+    case 1: return SCR_H;
+    case 2: case 3: return 16;          /* Bildlaufleisten */
+    case 4: return CAPH;                /* SM_CYCAPTION */
+    case 5: case 6: return 1;           /* Rand */
+    case 7: case 8: return 3;           /* DLGFRAME */
+    case 11: case 12: return 32;        /* Symbol */
+    case 13: case 14: return 32;        /* Zeiger */
+    case 9: case 10: return 16;         /* SM_CYVTHUMB, SM_CXHTHUMB */
+    case 15: return CAPH;               /* SM_CYMENU */
+    case 16: return SCR_W;              /* SM_CXFULLSCREEN: Arbeitsflaeche */
+    case 17: return SCR_H - CAPH;       /* SM_CYFULLSCREEN */
+    case 19: return 1;                  /* SM_MOUSEPRESENT */
+    case 20: case 21: return 16;        /* SM_CYVSCROLL, SM_CXHSCROLL */
+    case 28: return 100; case 29: return CAPH + 8;  /* SM_CXMIN, SM_CYMIN */
+    case 30: case 31: return CAPH;      /* SM_CXSIZE, SM_CYSIZE (Knoepfe) */
+    case 32: case 33: return dsk_bw;    /* SM_CXFRAME */
+    case 34: return 100; case 35: return 60;
+    case 36: case 37: return 4;         /* SM_CXDOUBLECLK */
+    case 38: return dsk_ic; case 39: return ICH + 4;    /* SM_CXICONSPACING */
+    case 43: return 3;                  /* SM_CMOUSEBUTTONS */
+    default: return 0;
+    }
 }

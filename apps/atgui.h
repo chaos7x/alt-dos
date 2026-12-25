@@ -325,6 +325,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LOGPIXELSY 90
 #define FW_NORMAL 400
 #define FW_BOLD 700
+#define SM_CXICONSPACING 38
 #define SM_CXSCREEN 0
 #define SM_CYSCREEN 1
 #define SM_CXICON 11
@@ -447,6 +448,14 @@ void  GuiSetCaretBlinkTime(WORD ms);
 #define SPI_SETSCREENSAVEACTIVE 0x11
 #define SPI_SETDESKWALLPAPER 0x14
 #define SPI_SETDESKPATTERN 0x15
+/* seit 6.8/5.8 (Systemsteuerung "Desktop", "Cursor") */
+#define SPI_SETBORDER 0x06              /* gilt ab dem naechsten GUI-Start */
+#define SPI_ICONHORIZONTALSPACING 0x0D
+#define SPI_SETGRIDGRANULARITY 0x13     /* Raster in 8 Punkten, 0 = aus   */
+#define SPI_SETICONTITLEWRAP 0x1A
+#define SPI_SETFASTTASKSWITCH 0x24
+#define SPI_SETDRAGFULLWINDOWS 0x25
+#define SPI_SETCURSORS 0x57             /* WIN.INI [Cursors] neu lesen    */
 #define WM_WININICHANGE 0x001A
 /* Anzeige wechseln (16/256 Farben, Breite, Hoehe): 0 = ok, 1 = ging
    nicht (alter Modus bleibt), -1 = Fehler */

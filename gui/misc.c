@@ -4,6 +4,7 @@
  * Ablegen); Drucken steht in print.c.
  */
 #include "gui.h"
+WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 
 extern const BYTE a2o[128];
 
@@ -478,11 +479,15 @@ static void ef_size(HDC h, int face)
     if (!h)
         ReleaseDC(0, d);
 }
+static const char __far tt_sec[] = "TrueType", __far tt_only[] = "TTOnly";
 short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
 {
     short r = 1;
     WORD i;
     BYTE drk = (BYTE)(h && GetDeviceCaps(h, 2) == 2);   /* TECHNOLOGY: Drucker */
+    /* "Nur TrueType-Schriften anzeigen": Listen ohne Rasterschriften, mit
+       Namen gefragt gibt es sie weiter */
+    BYTE tto = (BYTE)(!face && GetProfileInt(tt_sec, tt_only, 0));
     if (!proc)
         return 0;
     /* Drucker: statt der Rasterschriften des Bildschirms die Geraeteschrift
@@ -511,7 +516,7 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
     for (i = 0; i < sizeof(fonts) / sizeof(fonts[0]) && r; i++) {
         if (face && fstricmp(face, fonts[i].n))
             continue;
-        if (drk && i != EF_SYM)
+        if (drk ? i != EF_SYM : tto)
             continue;
         fmemset((void FAR *)ef_lf, 0, sizeof(ef_lf));
         ((short *)ef_lf)[0] = FONT_H;           /* lfHeight             */
@@ -546,6 +551,8 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
             if (k < i)
                 continue;
             if ((st & 0x40) && drk)
+                continue;
+            if ((st & 0x40) && tto)
                 continue;
             if (st & 0x40) {                    /* Rasterschrift (.FON): */
                 if (face && fstricmp(face, fam))    /* jede Groesse,     */

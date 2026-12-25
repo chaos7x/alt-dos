@@ -222,6 +222,73 @@ def i_cpmaus():
     return p
 
 
+def i_cpkonsol():
+    """Konsole: Fenster mit Befehlszeile"""
+    p = Pic()
+    p.rect(1, 4, 30, 27, LGRY, BLK)             # Rahmen
+    p.rect(3, 6, 28, 9, DBLU)                   # Titel
+    p.rect(3, 11, 28, 25, BLK)
+    p.hline(5, 7, 13, LGRY)                     # C:
+    p.vline(5, 13, 17, LGRY)
+    p.hline(5, 7, 17, LGRY)
+    p.px(9, 14, LGRY)
+    p.px(9, 16, LGRY)
+    p.line(11, 13, 13, 17, LGRY)                # umgekehrter Strich
+    p.line(15, 13, 17, 15, LGRY)                # >
+    p.line(17, 15, 15, 17, LGRY)
+    p.hline(19, 22, 17, WHT)                    # Cursor
+    p.hline(5, 20, 20, DGRY)
+    p.hline(5, 15, 22, DGRY)
+    return p
+
+
+def i_cpdienst():
+    """Dienste: zwei Zahnraeder"""
+    p = Pic()
+
+    def rad(cx, cy, r, f):
+        z = r + 3
+        for dx, dy in ((0, -z), (0, z), (-z, 0), (z, 0)):
+            p.rect(cx + dx - 1, cy + dy - 1, cx + dx + 2, cy + dy + 2, f, BLK)
+        k = (r + 2) * 7 // 10 + 1
+        for dx, dy in ((-k, -k), (k, -k), (-k, k), (k, k)):
+            p.rect(cx + dx - 1, cy + dy - 1, cx + dx + 1, cy + dy + 1, f, BLK)
+        for q, c in ((r + 1, BLK), (r, f), (r // 2, BLK), (r // 2 - 1, WHT)):
+            for y in range(-q, q + 1):
+                for x in range(-q, q + 1):
+                    if x * x + y * y <= q * q + q // 2:
+                        p.px(cx + x, cy + y, c)
+
+    rad(11, 12, 6, LGRY)
+    rad(23, 23, 4, YEL)
+    return p
+
+
+def i_cpcursor():
+    """Cursor: grosser Pfeil, dahinter Sanduhr und Fadenkreuz"""
+    p = Pic()
+    p.hline(17, 30, 9, DCYN)                    # Fadenkreuz
+    p.vline(24, 2, 16, DCYN)
+    for i in range(6):                          # Sanduhr
+        p.hline(18 + i, 29 - i, 20 + i, YEL)
+        p.hline(18 + i, 29 - i, 30 - i, YEL)
+    p.hline(17, 30, 19, BLK)
+    p.hline(17, 30, 31, BLK)
+    for y in range(18):                         # Pfeil
+        p.hline(2, 2 + min(y, 17 - y if y > 12 else y), y + 2, WHT)
+        p.px(2, y + 2, BLK)
+        if y <= 12:
+            p.px(2 + y, y + 2, BLK)
+    p.hline(8, 14, 15, BLK)
+    for i in range(9):                          # Schaft
+        p.hline(6 + i // 2, 9 + i // 2, 15 + i, WHT)
+        p.px(6 + i // 2, 15 + i, BLK)
+        p.px(10 + i // 2, 15 + i, BLK)
+    p.hline(10, 14, 24, BLK)
+    p.line(2, 19, 6, 15, BLK)
+    return p
+
+
 def i_cptast():
     p = Pic()
     p.rect(1, 9, 30, 24, LGRY, BLK)
@@ -500,7 +567,8 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
-    'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
+    'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
+    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
     'TASKMGR': i_taskmgr, 'WINHELP': i_winhelp,

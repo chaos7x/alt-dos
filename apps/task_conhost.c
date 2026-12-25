@@ -40,6 +40,16 @@ static const DWORD col[16] = {
     0x0000FFUL, 0xFF00FFUL, 0x00FFFFUL, 0xFFFFFFUL };
 /* als COLORREF (0x00BBGGRR) */
 
+/* Vorgaben der Systemsteuerung "Konsole" (WIN.INI [Conhost], ctl_con.c):
+   Farben fuer Attribut 7 auf 0, Cursor als Block, Rueckfrage */
+static BYTE c_text = 7, c_grund, c_block, c_frag = 1;
+static WORD cfg(const char *key, WORD def)
+{
+    return GuiGetProfileInt("WIN.INI", "Conhost", key, def);
+}
+static DWORD vcol(BYTE a) { return col[a == 7 ? c_text : a]; }
+static DWORD hcol(BYTE a) { return col[a ? a : c_grund]; }
+
 static WORD __far *buf(void) { return (WORD __far *)((unsigned long)bsel << 16); }
 
 static void cells(HDC dc, short r, short c0, short c1)
@@ -54,8 +64,13 @@ static void cells(HDC dc, short r, short c0, short c1)
             t[k] = (char)b[c + k];
             shadow[r * 80 + c + k] = b[c + k];
         }
-        GuiSetTextColor(dc, col[a & 15]);
-        GuiSetBkColor(dc, col[(a >> 4) & 15]);   /* Blinken als hell */
+        if (a & 0x70) {                 /* eigene Farben nur auf Schwarz  */
+            GuiSetTextColor(dc, col[a & 15]);
+            GuiSetBkColor(dc, col[(a >> 4) & 15]);
+        } else {
+            GuiSetTextColor(dc, vcol(a & 15));
+            GuiSetBkColor(dc, hcol((a >> 4) & 15));
+        }   /* Blinken als hell */
         GuiTextOut(dc, c * CW, r * CH, t, k);
         c += k;
     }
@@ -66,8 +81,8 @@ static void cur_inv(HDC dc)             /* Cursor: Unterstrich invertiert */
     RECT q;
     q.left = cur_c * CW;
     q.right = q.left + CW;
-    q.top = cur_r * CH + CH - 3;
-    q.bottom = q.top + 2;
+    q.top = cur_r * CH + (c_block ? 0 : CH - 3);
+    q.bottom = c_block ? q.top + CH : q.top + 2;
     GuiInvertRect(dc, &q);
 }
 
@@ -330,7 +345,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         mouse(h, wp & (MOU_LEFT | MOU_RIGHT), lp);
         return 0;
     case WM_CLOSE:
-        if (alive && GuiMessageBox(h, "Das Programm l\xE4uft noch. Beenden?",
+        if (alive && c_frag && GuiMessageBox(h, "Das Programm l\xE4uft noch. Beenden?",
                                    title, MB_YESNO | MB_ICONEXCLAMATION) != IDYES)
             return 0;
         if (alive)
@@ -375,6 +390,13 @@ void main(void)
     bsel = VioWin(VW_GETBUF, ses, 0);
     if (FAPI_FAILED(bsel))
         bsel = 0;
+    c_text = cfg("TextColor", 7) & 15;
+    c_grund = cfg("BackColor", 0) & 15;
+    c_block = cfg("BlockCursor", 0) == 1;
+    c_frag = cfg("AskClose", 1) != 0;
+    i = cfg("Lines", 25);              /* nur wenn es auf den Schirm geht */
+    if (i > 25 && (i - 2) * CH + 24 <= (WORD)GuiGetSystemMetrics(SM_CYSCREEN))
+        VioWin(VW_LINES, ses, i);
     if (!FAPI_FAILED(VioWin(VW_INFO, ses, &vi)) && vi.rows && vi.rows <= MAXR)
         rows = vi.rows;
     k = 0;                              /* Titel: Programmname (ANSI)   */
@@ -399,6 +421,8 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiSetFocus(hmain);
+    if (cfg("FullScreen", 0))
+        VioWin(VW_FULL, ses, 0);
     GuiRun();
     GuiTerm();
     DosExit(0);

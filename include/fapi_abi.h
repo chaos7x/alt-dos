@@ -1555,6 +1555,9 @@ struct fapi_xcpt_info {
 #define VW_MOUSE            5       /* Maus im Fenster: CX = Sitzung |
                                        Tasten (MOU_*) << 8, DX = Zeile << 8 |
                                        Spalte                             */
+#define VW_LINES            6       /* 6.8/5.8: mehr Zeilen, DX = 43 oder 50;
+                                       der Inhalt bleibt. FAPI_ERROR ohne
+                                       VGA und wenn es weniger wuerden     */
 #define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
                                        POWER.EXE): BX = PWR_*, CX = Puffer,
                                        DX = Groesse */
