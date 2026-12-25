@@ -1466,6 +1466,13 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 `v5.x`, aus `5.6` seit der Freigabe
 (23.12.2026) das Release `v5.6`, seit 24.12.2026 `v5.6.1`, dann `v5.6.2`.
 
+5.7 zur Prüfung (Auftrag des Nutzers, 25.12.2026): Zweig `5.7` = Stand von
+`5.x` nach dem Nachziehen der 6.7-Punkte. Ein Push dorthin baut per CI nur
+die Testfassung `test-5.7` (Vorabversion, nicht neueste); fertig ist weiter
+`v5.6.2`. Die Freigabe als `v5.7` gibt nur der Nutzer. Bis dahin
+Fehlerbehebungen auf `5.x` und per `cherry-pick -x` auf `5.7`. Text:
+`docs/releases/5.7.md`.
+
 Neu in 5.7:
 
 - **Stand der 6.7 nachgezogen** (25.12.2026, Entscheidung des Nutzers;
