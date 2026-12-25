@@ -1501,6 +1501,11 @@ ist hier und auf 5.7 erledigt.
 Suchschleife (INT 21h 41h oder `OpenFile` mit OF_DELETE nach 4Eh/4Fh) ließ
 jede zweite Datei liegen: `del_gen` in gui/krnl.c. 5.6 und 6.6 haben den
 Fehler auch (nur am Quelltext geprüft), dort Kandidat für 5.6.3/6.6.3.
+(227) erledigt 25.12.2026 (main c5b6dba3, auch 5.7 und 6.7) – Lücken in
+USER, gefunden mit Win32s: `WM_DELETEITEM` für selbst gezeichnete Listen,
+neue Lage in `WM_WINDOWPOSCHANGING`, `InsertMenu` nach Kennung in
+Untermenüs, Tabulatoren in statischen Texten, `GetWindowPlacement` bei
+versteckten Fenstern. Win32s selbst bleibt auf `main`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
