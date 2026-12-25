@@ -1558,13 +1558,13 @@ Fensterfilter; `BeginPaint` mit logischem `rcPaint` bei `CS_OWNDC`/
 `CS_CLASSDC`; `waveOutWrite` über 64 KB (`wo_pump`).
 (239) erledigt 25.12.2026 (main daa0bba3, auch 5.7 und 6.7) – Speicher nach
 dem Ende eines Win16-Programms: Modulkreise (`w16_gc`), Besitzer je Block
+(`own_set`/`own_free`), Bitmaps; `docs/GUI-WIN16.md` dort. 86Box auf dem 286:
+nach drei Word-Läufen 19 statt 61 % von 16 MB belegt, Startzeit gleich.
 (240) offen – Win16 (main 33f6a395 Kernel, 07d097ad GUI): eingebauter
 Debugger von Borland C++ 4.52 (`InterruptRegister`, `TaskSwitch`,
 `NFY_LOADSEG`, `DirectedYield`, Ausnahme 1 aus Ring 3) und `PALETTEINDEX`
 ohne eigene Palette (`rpd`, `def_pal`); 286-tauglich, bis auf start.asm
 `.k0` (32-Bit-Rahmen, hier 16 Bit).
-(`own_set`/`own_free`), Bitmaps; `docs/GUI-WIN16.md` dort. 86Box auf dem 286:
-nach drei Word-Läufen 19 statt 61 % von 16 MB belegt, Startzeit gleich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
