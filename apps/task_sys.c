@@ -124,9 +124,15 @@ static int cp(const char *name, int only_new, unsigned attr)
    SYS laesst sie liegen (mit Office waeren es Megabytes, die Diskette
    liefe voll; docs/SYSTEM-DATEN.md "Systemverzeichnisse"). Fremd ist:
    eine der Endungen unten, oder ein Programm mit NE-/PE-Kopf (unsere
-   Programme und Treiber sind FX). */
+   Programme und Treiber sind FX) - ausser den eigenen in own_ne, die /A
+   mitnimmt (ohne /A keine davon: GUI.EXE und WIN16.DLL gehoeren
+   zusammen). Neue eigene NE-Dateien dort eintragen. */
 static const char fr_ext[] = "DLLDRVTTFFOTFONTTCOTF386VBXOCXCPLHLPOLBTLBCNTGRP";
 static unsigned char fr_hd[64];
+static const char own_ne[] =
+    "GUI.EXE\0WIN16.DLL\0CPLRUN.EXE\0CARDFILE.EXE\0REVERSI.EXE\0WINMINE.EXE\0"
+    "PBRUSH.EXE\0DOSCALLS.DLL\0VIOCALLS.DLL\0KBDCALLS.DLL\0MOUCALLS.DLL\0"
+    "NLS.DLL\0MSG.DLL\0QUECALLS.DLL\0SESMGR.DLL\0NETAPI.DLL\0";
 
 static int foreign(const char *path, const char *n)
 {
@@ -135,6 +141,10 @@ static int foreign(const char *path, const char *n)
     const char *x = n + slen(n) - 4;
     if (x < n || *x++ != '.')
         return 0;
+    if (all)
+        for (i = 0; own_ne[i]; i += slen(own_ne + i) + 1)
+            if (same(own_ne + i, n))
+                return 0;
     for (i = 0; fr_ext[i]; i += 3)
         if (up(x[0]) == fr_ext[i] && up(x[1]) == fr_ext[i + 1] && up(x[2]) == fr_ext[i + 2])
             return 1;
