@@ -1818,11 +1818,17 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
 #pragma code_seg("gdi_TEXT")
 void wset(WORD FAR *d, WORD v, WORD n);
 #pragma aux wset = "rep stosw" parm [es di] [ax] [cx] modify [di cx];
+#ifdef CPU386                           /* REP STOSD, obere Haelfte von EAX frei */
+static void dset(DWORD FAR *d, DWORD v, WORD n);
+#pragma aux dset = "push ax" "mov ax,dx" 0x66 0xC1 0xE0 0x10 "pop ax" 0xF3 0x66 0xAB \
+    parm [es di] [dx ax] [cx] modify [ax di cx];
+#else
 static void dset(DWORD FAR *d, DWORD v, WORD n)
 {
     while (n--)
         *d++ = v;
 }
+#endif
 static void span(short x0, short x1, short y, PIX c, BYTE rop)
 {
     WORD o, b0, b1, b, p;
@@ -2418,12 +2424,19 @@ static void bits_draw(short x, short y, const BYTE FAR *src, WORD w, WORD h, WOR
         for (r = 0; r < (short)h; r++) {
             short yy = y + r, px;
             BYTE FAR *d;
+            const BYTE FAR *q;
+            BYTE b = 0;
             if (yy < cy0 || yy >= cy1)
                 continue;
             d = row8(yy);
-            for (k = 0; k < (short)w; k++) {
+            q = src + r * pitch;
+            for (k = 0; k < (short)w; k++, b <<= 1) {
+                if (!(k & 7) && (b = *q++) == 0) {
+                    k += 7;             /* leeres Byte                   */
+                    continue;
+                }
                 px = x + k;
-                if (px >= cx0 && px < cx1 && (src[r * pitch + (k >> 3)] & (0x80 >> (k & 7))))
+                if ((b & 0x80) && px >= cx0 && px < cx1)
                     DPUT(tnp, d, px, fg);
             }
         }
@@ -2871,7 +2884,7 @@ static short scl(short v, short a, short b)
    Systemressourcen. Einige Elemente wurden nicht korrekt gezeichnet") */
 struct dcs;
 static short dc_lsy(struct dcs FAR *d, short v);
-static BYTE d_mem(struct dcs FAR *d);
+static WORD dc_fkey(struct dcs FAR *d, short FAR *a, short FAR *b);
 static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d);
 static HGDIOBJ dc_pfont(struct dcs FAR *d, HGDIOBJ f);
 static int dc_pface(struct dcs FAR *d, int fc, BYTE pf);
@@ -2882,8 +2895,8 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
     WORD i;
     BYTE FAR *l;
     int fc;
-    short ht;
-    BYTE memo;
+    short ht, ka, kb;
+    WORD kp;
     if (d)                              /* Drucker: Grundschrift (print.c) */
         f = dc_pfont(d, f);
     i = OI(f);
@@ -2894,10 +2907,12 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
         *lfo = l;
     if (!l[18])
         return -1;
-    memo = d && !d_mem(d);              /* Bildschirm in MM_TEXT         */
-    if (memo && (fc = tt_memo(f)) >= 0) {
-        tt_rqwt = *(short FAR *)(l + 8) ? *(short FAR *)(l + 8) : 400;
-        return fc;
+    if (d) {
+        kp = dc_fkey(d, &ka, &kb);
+        if ((fc = tt_memo(f, ka, kb, kp)) >= 0) {
+            tt_rqwt = *(short FAR *)(l + 8) ? *(short FAR *)(l + 8) : 400;
+            return fc;
+        }
     }
     fc = tt_find((LPCSTR)(l + 18), (BYTE)((*(short FAR *)(l + 8) >= 600) | (l[10] ? 2 : 0)));
     tt_rqras = tt_lras;
@@ -2919,8 +2934,8 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
     fc = tt_realize(fc, ht,                     /* Bit 0 fett, 1 kursiv nachbilden */
                     (BYTE)((*(short FAR *)(l + 8) >= 600 && !(tt_facestyle(fc) & 1)) |
                            (l[10] && !(tt_facestyle(fc) & 2) ? 2 : 0)));
-    if (memo && fc >= 0)
-        tt_memo_set(f, fc);
+    if (d && fc >= 0)
+        tt_memo_set(f, ka, kb, kp, fc);
     return fc;
 }
 
@@ -3459,6 +3474,7 @@ struct dcs {
     short bx, by;                       /* SetBrushOrg                   */
     short jx, jn, je;                   /* SetTextJustification, Fehler  */
     struct dcs FAR *saved;
+    HDC   hdl;                          /* eigener Griff (dptr, tgt)     */
 };
 static struct dcs FAR * __far dcv;     /* NDC Plaetze in eigenem Segment */
 /* Druckerkontext = Speicher-DC mit der Seitenbitmap von print.c */
@@ -3475,7 +3491,16 @@ static short dc_pht(struct dcs FAR *d, short ht, LPCSTR nm)
     return d->mem ? prn_ht(d->bmo, ht, nm) : ht;
 }
 static short dc_lsy(struct dcs FAR *d, short v) { return LSY(d, v); }
-static BYTE d_mem(struct dcs FAR *d) { return (BYTE)(d->mem || d->mm != 1); }
+/* Woran die verwirklichte Schrift ausser am Griff haengt (tt_memo):
+   Massstab und Druckerseite (neuer Drucker = neue Schrift, tm_gen) */
+static WORD dc_fkey(struct dcs FAR *d, short FAR *a, short FAR *b)
+{
+    *a = *b = 0;
+    if (d->mm != 1) {
+        *a = d->vey; *b = d->wey;
+    }
+    return d->mem && prn_isbm(d->bmo) ? d->bmo : 0;
+}
 /* Mit SelectClipRgn gewaehlte Region je DC (Geraetepunkte zum Ursprung,
    fern: DGROUP ist voll). Wie Windows gilt sie weiter, wenn der sichtbare
    Bereich neu gerechnet wird - PowerPoint 4 waehlt sie fuer den eigenen
@@ -3521,10 +3546,11 @@ static struct dcs FAR *dptr(HDC h)
 {
     WORD i = (((WORD)h) & 0xFF) >> 2;
     struct dcs FAR *d;
-    if ((h & 0xF000u) != 0x7000u || (h & 3) || i >= NDC || dcv[i].used != 1 ||
-        ((h >> 8) & 15) != dgen[i])
+    if ((h & 0xF000u) != 0x7000u || (h & 3) || i >= NDC)
         return 0;
     d = &dcv[i];
+    if (d->hdl != h || d->used != 1)    /* Griff samt Generation         */
+        return 0;
     /* ein gehaltener DC (Write holt ihn einmal beim Start, CS_OWNDC):
        haben sich Fenster bewegt oder gezeigt, Ursprung und Clip neu.
        Ebenso der DC von BeginPaint (dann wieder auf das Neuzeichnen
@@ -3551,13 +3577,7 @@ static struct dcs FAR *dptr(HDC h)
     return d;
 }
 
-static void rect_and(RECT FAR *a, const RECT FAR *b)
-{
-    if (b->left > a->left) a->left = b->left;
-    if (b->top > a->top) a->top = b->top;
-    if (b->right < a->right) a->right = b->right;
-    if (b->bottom < a->bottom) a->bottom = b->bottom;
-}
+void rect_and(RECT FAR *a, const RECT FAR *b);  /* acq.c */
 
 void clip_and(struct clip FAR *c, const RECT FAR *r)
 {
@@ -3583,7 +3603,7 @@ static void tgt(struct dcs FAR *d)
 {
     struct bmp FAR *b;
     short p;
-    pal_cur = HDCV(d - dcv);
+    pal_cur = d->hdl;                   /* statt HDCV(d - dcv): Division */
     if (dsn && d->mem && d != blt_src)
         ds_dst(d->bmo);
     if (!d->mem || !(b = bptr(d->bmo))) {
@@ -3704,6 +3724,7 @@ HDC dc_get(HWND h, int client, int paint)
     dsv_drop(i, 0);
     dgen[i] = (BYTE)((dgen[i] + 1) & 15);
     d->used = 1;
+    d->hdl = HDCV(i);
     d->hwnd = h;
     d->paint = (BYTE)paint;
     d->client = (BYTE)client;
@@ -7001,6 +7022,7 @@ HDC API GetDCState(HDC h)
         return 0;
     n = dptr(r);
     fmemcpy((void FAR *)n, (void FAR *)d, sizeof(*d));
+    n->hdl = r;
     n->paint = 0;
     n->saved = 0;
     n->client &= 1;                     /* Kopie ist kein eigener DC    */
@@ -7019,7 +7041,7 @@ void API SetDCState(HDC dst, HDC src)
     hw = d->hwnd; bmo = d->bmo; sv = d->saved;
     fmemcpy((void FAR *)d, (void FAR *)s, sizeof(*d));
     d->used = used; d->paint = paint; d->mem = mem; d->client = client;
-    d->hwnd = hw; d->bmo = bmo; d->saved = sv;
+    d->hwnd = hw; d->bmo = bmo; d->saved = sv; d->hdl = dst;
     d->gen = win_gen - 1;               /* Ursprung/Clip neu (dptr)     */
     if (mem) {
         d->ox = d->oy = 0;
@@ -8417,6 +8439,88 @@ static int fast8(BYTE r3, short y0, short y1, short x0, short x1, short sx, shor
     return 1;
 }
 
+/* High/True Color: eine Zeile zu n Punkten mit einer der haeufigen Raster-
+   operationen, s = Quellzeile in Farbe (0: einfarbig, Zeile sy ab Punkt sx,
+   wird erst in rbs in Farben zerlegt). Punkt fuer Punkt ueber ropb kostete
+   auf dem 486 DX-33 je Punkt 200 Takte, ein Viertel vom Neuzeichnen in Word
+   bei 1024x768 True Color (25.12.2026). -> 0: nicht hier */
+#pragma code_seg("acq_TEXT")
+#ifdef CPU386                           /* je Punkt, viertes Byte 0      */
+void rop_and4(BYTE FAR *d, const BYTE FAR *s, WORD n);
+#pragma aux rop_and4 = "push ds" "mov ds,dx" "cld" 0x66 "lodsw" 0x66 0x26 0x23 0x05 \
+    0x66 0x25 0xFF 0xFF 0xFF 0x00 0x66 "stosw" 0xE2 0xF0 "pop ds" \
+    parm [es di] [dx si] [cx] modify exact [ax cx si di];
+void rop_andn4(BYTE FAR *d, const BYTE FAR *s, WORD n);
+#pragma aux rop_andn4 = "push ds" "mov ds,dx" "cld" 0x66 "lodsw" 0x66 0xF7 0xD0 0x66 0x26 0x23 0x05 \
+    0x66 0x25 0xFF 0xFF 0xFF 0x00 0x66 "stosw" 0xE2 0xED "pop ds" \
+    parm [es di] [dx si] [cx] modify exact [ax cx si di];
+void rop_or4(BYTE FAR *d, const BYTE FAR *s, WORD n);
+#pragma aux rop_or4 = "push ds" "mov ds,dx" "cld" 0x66 "lodsw" 0x66 0x26 0x0B 0x05 \
+    0x66 0x25 0xFF 0xFF 0xFF 0x00 0x66 "stosw" 0xE2 0xF0 "pop ds" \
+    parm [es di] [dx si] [cx] modify exact [ax cx si di];
+void rop_xor4(BYTE FAR *d, const BYTE FAR *s, WORD n);
+#pragma aux rop_xor4 = "push ds" "mov ds,dx" "cld" 0x66 "lodsw" 0x66 0x26 0x33 0x05 \
+    0x66 0x25 0xFF 0xFF 0xFF 0x00 0x66 "stosw" 0xE2 0xF0 "pop ds" \
+    parm [es di] [dx si] [cx] modify exact [ax cx si di];
+#endif
+static int hi_row(BYTE r3, BYTE FAR *d, const BYTE FAR *s, short sx, short sy, short n,
+                  PIX dtx, PIX dbk)
+{
+    if (r3 != 0xCC && r3 != 0x88 && r3 != 0x66 && r3 != 0xEE && r3 != 0x22)
+        return 0;
+#ifndef CPU386
+    if (tnp == 32)
+        return 0;
+#endif
+    if (!s) {
+        const BYTE FAR *q = srow8(sy) + (sx >> 3);
+        short i = ((sx & 7) + n + 7) >> 3, k;
+        if (i > SCR_WMAX / 8)
+            return 0;
+        s = (const BYTE FAR *)rbs + ((sx & 7) << (tnp == 32 ? 2 : 1));
+        if (tnp == 32) {
+            DWORD FAR *w = (DWORD FAR *)rbs;
+            dtx &= 0xFFFFFFUL;
+            dbk &= 0xFFFFFFUL;
+            for (; i; i--, w += 8) {
+                BYTE b = *q++;
+                if (b == 0 || b == 0xFF)        /* Masken: meist am Stueck */
+                    dset(w, b ? dbk : dtx, 8);
+                else
+                    for (k = 0; k < 8; k++, b <<= 1)
+                        w[k] = b & 0x80 ? dbk : dtx;
+            }
+        } else {
+            WORD FAR *w = (WORD FAR *)rbs;
+            WORD v1 = (WORD)dbk, v0 = (WORD)dtx;
+            for (; i; i--, w += 8) {
+                BYTE b = *q++;
+                if (b == 0 || b == 0xFF)
+                    wset(w, b ? v1 : v0, 8);
+                else
+                    for (k = 0; k < 8; k++, b <<= 1)
+                        w[k] = b & 0x80 ? v1 : v0;
+            }
+        }
+    }
+#ifdef CPU386
+    if (tnp == 32) {
+        if (r3 == 0xCC) fmemcpy(d, s, (WORD)n * 4);
+        else if (r3 == 0x88) rop_and4(d, s, n);
+        else if (r3 == 0x66) rop_xor4(d, s, n);
+        else if (r3 == 0x22) rop_andn4(d, s, n);
+        else rop_or4(d, s, n);
+        return 1;
+    }
+#endif
+    if (r3 == 0xCC) fmemcpy(d, s, (WORD)n * 2);
+    else if (r3 == 0x88) rop_and((WORD FAR *)d, (const WORD FAR *)s, n);
+    else if (r3 == 0x66) rop_xor((WORD FAR *)d, (const WORD FAR *)s, n);
+    else if (r3 == 0x22) rop_andn((WORD FAR *)d, (const WORD FAR *)s, n);
+    else rop_or((WORD FAR *)d, (const WORD FAR *)s, n);
+    return 1;
+}
+#pragma code_seg("GDI2_TEXT")
 static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
                      PIX P, PIX dtx, PIX dbk)
 {
@@ -8432,6 +8536,8 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
             fmemcpy(d, sr, n * 4);
             return;
         }
+        if (useS && hi_row(r3, (BYTE FAR *)d, (const BYTE FAR *)sr, sx, sy, n, dtx, dbk))
+            return;
         for (i = 0; i < n; i++) {
             DWORD S = 0, D = d[i], r;
             if (useS) {
@@ -8461,6 +8567,8 @@ static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx
             fmemcpy(d, sr, n * 2);
             return;
         }
+        if (useS && hi_row(r3, (BYTE FAR *)d, (const BYTE FAR *)sr, sx, sy, n, dtx, dbk))
+            return;
         for (i = 0; i < n; i++) {
             WORD S = 0, D = d[i], r;
             if (useS) {

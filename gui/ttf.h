@@ -13,8 +13,8 @@ struct ttg {                    /* ein Zeichen im Speicher              */
 };
 void  tt_scan(void);
 extern WORD __far tm_gen;       /* erhoeht: gemerkte Font-Griffe ungueltig */
-int   tt_memo(WORD f);          /* Schrift zum Font-Griff, -1 nicht gemerkt */
-void  tt_memo_set(WORD f, int r);
+int   tt_memo(WORD f, short a, short b, WORD p);  /* Schrift zum Font-Griff, -1 nicht gemerkt */
+void  tt_memo_set(WORD f, short a, short b, WORD p, int r);
 void  tt_idle(void);            /* gemerkte Schriftliste pruefen (Leerlauf) */
 void  tt_end(void);             /* Ende: Zeichen sichern (GLYPHS.DAT) */
 int   tt_nface(void);

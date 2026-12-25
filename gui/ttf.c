@@ -1655,22 +1655,28 @@ static int gl_keep(WORD i);
 /* Zuletzt gewaehlte Schriften je Font-Griff (gdi.c font_tt_): Word waehlt je
    Textstueck dieselben wenigen, jedes Mal liefen Namenssuche und die Suche
    nach der Groesse. Ungueltig (tm_gen), sobald ein Platz neu vergeben wird,
-   ein Font-Griff entsteht oder sich die Schriftliste aendert */
-#define NTMM 8
+   ein Font-Griff entsteht oder sich die Schriftliste aendert. a, b:
+   Massstab der Hoehe (0, 0 = MM_TEXT), p: Seite eines Druckers oder 0 -
+   Word misst jedes Textstueck am Drucker und zeichnet in Speicher-DCs,
+   auf dem 486 DX-33 kostete das Suchen 10 ms je Taste (25.12.2026) */
+#define NTMM 32
+#define TMM_K(f, a, p) ((((f) >> 2) ^ ((p) >> 1) ^ (WORD)(a)) & (NTMM - 1))
 WORD __far tm_gen;
-static struct { WORD f, gen; short r; } __far tmm[NTMM];
-int tt_memo(WORD f)
+static struct { WORD f, gen, p; short a, b, r; } __far tmm[NTMM];
+int tt_memo(WORD f, short a, short b, WORD p)
 {
-    WORD k = (f >> 2) & (NTMM - 1);
-    if (tmm[k].f != f || tmm[k].gen != tm_gen)
+    WORD k = TMM_K(f, a, p);
+    if (tmm[k].f != f || tmm[k].gen != tm_gen || tmm[k].p != p ||
+        tmm[k].a != a || tmm[k].b != b)
         return -1;
     rf[tmm[k].r].stamp = ++rf_clock;
     return tmm[k].r;
 }
-void tt_memo_set(WORD f, int r)
+void tt_memo_set(WORD f, short a, short b, WORD p, int r)
 {
-    WORD k = (f >> 2) & (NTMM - 1);
+    WORD k = TMM_K(f, a, p);
     tmm[k].f = f; tmm[k].gen = tm_gen; tmm[k].r = r;
+    tmm[k].a = a; tmm[k].b = b; tmm[k].p = p;
 }
 static int rf_slot(void)
 {

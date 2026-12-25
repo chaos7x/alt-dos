@@ -109,6 +109,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B23 | Word 6, PowerPoint 4 und Access 2.0 auf dem P3B-F gegen Windows 3.11 (`gui/ttf.c`, `gdi.c`, `pal.c`, `gsrv.c`, `user.c`, `user2.c`, `kernel/k2misc.c`) | Word las je Taste die CMOS-Uhr, rechnete Zeichenbreiten neu und baute Schriftgrößen neu auf (8 Plätze); PowerPoint suchte je Bild tausende nächste Palettenfarben; ScrollDC ab 256 Farben und ScrollWindow mit Ausschnitt verschoben nie, das Fenster wurde ganz neu gezeichnet (Access: 35 statt 5 ms je Zeile); die Hauptschleife suchte wartende Fenster jede Runde neu und legte alle 180 ms eine Pause von 10 ms ein. | **Erledigt** (23.12.2026, 6.7): `rtc_user` merkt Datum und Zeit je Task 50 ms; `tt_adv` merkt Breiten, 32 statt 8 Schriftplätze (nur bei freiem Speicher); `GetNearestPaletteIndex` mit 16-Bit-Quadraten und Merker; `gdi_dcscroll` und `win_scroll` verschieben auch in 256 Farben und mehr bzw. mit Ausschnitt samt Kindfenstern; `pend_any` 2 = nichts Neues; Pause nur noch je Sekunde. Werte unter „Messung Office“. | niedrig | ja, Merkliste |
 | B24 | Word-Start auf dem P3B-F (`gui/gdi.c` `mono_row`, `gui/user2.c`, `kernel/kernel.c`) | Word rechnet aus seinem Startbild (320×225) per BitBlt eine Schwarzweiß-Maske; Farbe -> Schwarzweiß lief ab 256 Farben Punkt für Punkt (~280 ms). Danach fragt es `GetDriveType` für A:, und `DosQFSInfo` sah nach der Diskette (leeres Laufwerk: 300 ms Warten). | **Erledigt** (23.12.2026, 6.7): `mono_row` je Zeile (8/16/32 Bit), DSna in 256 Farben am Stück; `QFS_NOPROBE` für `GetDriveType` und INT 21h 4408h – wie Windows ohne Zugriff auf das Laufwerk. 1. Start 1.084 -> 515 ms, 2. Start 848 -> 276 ms. | niedrig | ja, Merkliste |
 | B25 | Office auf dem 286, Übernahme aus 5.7 (`gui/gdi.c`, `gcrt.asm`, `ttf.c`, `ttint.c`, `ini.c`, `user.c`, `ifs/hpfs.c`) | Jeder Programmstart rechnete die TrueType-Zeichen neu; INI-Abfragen lasen byteweise; Symbole, Masken und angeschnittene Buchstaben liefen zeilen- oder punktweise; der sichtbare Bereich eines Fensters entstand je Zeichenaufruf neu; HPFS suchte jeden Namen von vorn. | **Erledigt** (24.12.2026, 6.7; Messung unten „Office auf dem 386“). Word 1. Start 35,5 -> 27,1 s, 2. Start 30,3 -> 21,3 s auf dem 386DX/40. | mittel | kommt von dort |
+| B26 | Office auf dem 486 mit Matrox Millennium II (`gui/gdi.c`, `ttf.c`, `acq.c`) | Word misst jedes Textstück am Drucker und zeichnet in Speicher-DCs; dort griff die Merkliste der Schriften (`tt_memo`) nicht: rund 100 Suchen je Taste, 10 ms auf dem DX-33. In High und True Color liefen Symbole und Masken Punkt für Punkt über `ropb` (200 Takte je Punkt), Flächen in Streifen-Bitmaps als Schleife je Doppelwort. | **Erledigt** (25.12.2026, 6.8; Messung unten „Office auf dem 486“): `tt_memo` auch für Speicher-DCs, Maßstab und Drucker, `hi_row` je Zeile, `dset` mit `REP STOSD`, `rect_and` in Assembler, Griff im DC statt Division. Word in True Color rund 30 %, in 256 Farben 10–20 % schneller. | niedrig | ja, Merkliste (Schriftsuche, `rect_and`, `dptr`; High Color über `hi_row`) |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -330,6 +331,48 @@ sauber, FAT mit `fsck.fat` (QEMU); Word und Excel in 86Box (386DX/40).
 
 GUI.EXE wuchs dadurch über den Rest von Setup-Diskette 3; COMMAND.COM 4.0
 liegt seitdem auf Diskette 5.
+
+## Office auf dem 486 (25.12.2026)
+
+Entscheidung des Nutzers (25.12.2026): Office fühlt sich auf dem 486 DX-33
+zäher an als auf dem DX2-66, vor allem beim Rechnen des Bilds – messen und
+beschleunigen, nur auf `main` (6.8). Kein eigener 486-Weg: die Gewinne
+kommen aus weggefallener Arbeit und gelten auch für den 386.
+
+86Box, ASUS PVI-486SP3C, 32 MB, Millennium II mit `MGA.SYS`, AHA-2940U;
+„vorher“ = main 783d394. Mittel in ms bis zur Ruhe (ohne Leerlauf):
+
+| Word 6 | DX-33, 256 Farben | DX-33, True Color | DX2-66, 256 Farben | DX2-66, True Color |
+|---|---:|---:|---:|---:|
+| 2. Start | 4.296 -> 4.105 | 7.095 -> 5.112 | 2.192 -> 2.113 | 3.558 -> 2.605 |
+| Datei öffnen | 5.710 -> 5.477 | 9.312 -> 7.275 | 2.869 -> 2.749 | 4.691 -> 3.672 |
+| Bild ab | 287 -> 263 | 324 -> 277 | 149 -> 137 | 176 -> 156 |
+| Bild auf | 144 -> 136 | 234 -> 196 | 77 -> 75 | 135 -> 113 |
+| Pfeil ab | 70 -> 60 | 123 -> 84 | 46 -> 37 | 71 -> 48 |
+| Pfeil rechts | 57 -> 45 | 116 -> 74 | 31 -> 23 | 59 -> 42 |
+| Zeichen tippen | 48 -> 48 | 75 -> 60 | 26 -> 26 | 42 -> 36 |
+| Neuzeichnen | 238 -> 217 | 541 -> 359 | 134 -> 120 | 279 -> 207 |
+
+256 Farben = 640×480, True Color = 1024×768. Excel 5 und PowerPoint 4
+gewinnen in 256 Farben nur 2–4 % (Excel Neuzeichnen 195 -> 190, Start und
+Öffnen 2–4 %; einzelne Tasten in der Streuung): dort fällt kein einzelner
+Posten auf.
+
+- Vom Rest einer Taste in Word (60 ms) sind 24 ms Word selbst, 5 ms der
+  Kartentreiber; darunter liegt keine Funktion über 4 ms.
+- Der DX2-66 braucht recht genau die halbe Zeit: Office hängt hier am
+  Prozessor, nicht am Bus zur Karte.
+- 86Box rechnet Befehlszeiten, bildet den Cache des 486 aber wohl nicht
+  genau nach (Annahme, nicht nachgesehen) – auf echter Hardware weichen die
+  Werte ab.
+
+Geprüft: RUNALL mit 4, 8, 16 und 32 Bit je Punkt bitgleich zum Stand davor
+(je 13 Protokolle), Bildschirm nach dem Messlauf in Word (True Color, bis
+auf Schreibmarke und Uhr) und Excel (High Color) gleich (QEMU); Word, Excel
+und PowerPoint in 86Box auf dem 486, Word auch auf dem 386DX/40 mit 8 MB und
+ET4000/W32i: Neuzeichnen 439 -> 406 ms, 2. Start 11,1 -> 10,8 s; Blättern
+und Tasten streuen dort um mehr als den Unterschied (Auslagerung und
+Hintergrundarbeit von Word), langsamer wurde keine Zeichenroutine.
 
 ## Kopieren von CD und auf HPFS (24.12.2026)
 

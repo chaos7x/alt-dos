@@ -76,6 +76,22 @@ static BYTE *mono(short x, short y, short w, short h, const RECT FAR *c,
     return b;
 }
 
+/* a = a und b: groesseres links/oben, kleineres rechts/unten. Laeuft je
+   Rechteck jeder Ausgabe - in C lud Watcom ES fuer jeden Wert neu.
+   Hier statt in gdi.c, sonst setzt Watcom sie dort ueberall ein (GDI2_TEXT
+   ist fast voll) */
+void rand_(RECT FAR *a, const RECT FAR *b);
+#pragma aux rand_ = "push ds" "mov ds,dx" \
+    "mov ax,[si]" "cmp ax,es:[di]" "jle l1" "mov es:[di],ax" \
+    "l1: mov ax,[si+2]" "cmp ax,es:[di+2]" "jle l2" "mov es:[di+2],ax" \
+    "l2: mov ax,[si+4]" "cmp ax,es:[di+4]" "jge l3" "mov es:[di+4],ax" \
+    "l3: mov ax,[si+6]" "cmp ax,es:[di+6]" "jge l4" "mov es:[di+6],ax" \
+    "l4: pop ds" parm [es di] [dx si] modify exact [ax];
+void rect_and(RECT FAR *a, const RECT FAR *b)
+{
+    rand_(a, b);
+}
+
 /* Zeichen (h Zeilen zu pitch Byte, w Punkte) an Punkt o der Bitmap b
    einfuegen, b zeigt schon auf seine erste Zeile */
 static void orbits(BYTE *b, WORD st, WORD o, const BYTE FAR *s, WORD w, WORD h, WORD pitch)
