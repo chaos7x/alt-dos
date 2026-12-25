@@ -1485,6 +1485,11 @@ Handles eingebauter Module bleiben gültig (`exp_ord`), hier gefunden, auf main
 (223) erledigt 25.12.2026 – Höhentabelle der Schriften am Stück gelesen
 (`hoehen`, `ras_row` in gui/ttf.c), Word-Start wieder wie vorher; hier
 gefunden, auf main übernommen.
+(224) offen – Office auf dem 486 (main bcc779c, dort
+`docs/OPTIMIERUNG.md` B26): `tt_memo` mit Maßstab und Drucker (`dc_fkey`),
+`hi_row` für High Color, `rect_and` in acq.c, Griff `hdl` im DC, leere
+Bytes in `bits_draw`; 286-Weg steht im `#else`, mit `-2` ohne `CPU386`
+übersetzt, nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
