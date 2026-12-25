@@ -3970,7 +3970,20 @@ static short dw_next(HWND h, WORD z, short ip)
     return b;
 }
 
-/* WM_DESTROY an h, dann an alle Kinder (zuerst h, wie Windows 3.1) */
+/* hat h als Kind den Fokus, geht er an sein Elternfenster */
+static void dw_focus(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    if (w && focus == h && (w->style & WS_CHILD) && wptr(w->parent))
+        SetFocus(w->parent);
+}
+
+/* WM_DESTROY an h, dann an alle Kinder (zuerst h, wie Windows 3.1). Den
+   Fokus gibt jedes Fenster vor WM_DESTROY und nach seinen Kindern selbst
+   an sein Elternfenster ab (R_MSG "Kweg.*"): ein Dialog reicht ihn dabei
+   gleich wieder an ein Kind, am Ende hat ihn niemand. Das Setup von
+   Access 2.0 fragt GetFocus ab und gibt ihn nur dann dem ersten Dialog
+   zurueck; lag er auf dem Hauptfenster, nahm der Dialog keine Tasten an */
 static void dw_destroy(HWND h)
 {
     short i, ip = -1;
@@ -3980,11 +3993,13 @@ static void dw_destroy(HWND h)
     clip_wdestroy(h);                           /* WM_RENDERALLFORMATS   */
     if (!wptr(h))
         return;
+    dw_focus(h);
     send_msg(h, WM_DESTROY, 0, 0);
     while ((i = dw_next(h, z, ip)) >= 0) {
         z = ww[i].zl; ip = i;
         dw_destroy(HW(i));
     }
+    dw_focus(h);
 }
 
 /* Kinder zuerst freigeben, dann h (WM_NCDESTROY von unten nach oben) */
@@ -4078,12 +4093,8 @@ BOOL API DestroyWindow(HWND h)
         if ((w = wptr(h)) == 0)
             return 1;
     }
-    if (focus && (focus == h || IsChild(h, focus))) {
-        if (p && wptr(p))
-            SetFocus(p);
-        else if (active != h)
-            focus_to(0);
-    }
+    if (!p && active != h && focus && (focus == h || IsChild(h, focus)))
+        focus_to(0);                    /* Kinder: dw_focus in dw_destroy */
     if (active == h)
         activate_next();
     for (i = 0; i < ww_top; i++)                  /* eigene Popups zuerst  */
