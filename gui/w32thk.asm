@@ -210,6 +210,10 @@ global %1
         PROC _w32_dproc, W32_DP         ; LineDDA
         PROC _w32_fproc, W32_FP         ; EnumFonts
         PROC _w32_aproc, W32_AP         ; SetAbortProc
+        PROC _w32_mproc, W32_MP         ; Multimedia
+        PROC _w32_hproc, W32_HP         ; Haken
+        PROC _w32_uproc, W32_UP         ; Universal Thunk
+        PROC _w32_xproc, W32_XP         ; DDEML
 
 ; long w32_pcall(void far *fn, const WORD far *w, WORD n)  cdecl: Pascal-
 ; Funktion fn mit n Worten rufen, w[0] zuerst auf den Stapel

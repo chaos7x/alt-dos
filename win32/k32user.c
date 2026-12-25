@@ -209,3 +209,56 @@ K32 int WINAPIV wsprintfA(LPSTR out, LPCSTR f, ...)
     va_end(ap);
     return n;
 }
+
+/* ---- lParam der DDE-Nachrichten: zwei Werte in einem Block (Nachrichten zwischen
+   Win32-Programmen; die Umsetzung zu Win16-Partnern fehlt noch) ------------------------ */
+#define DDE_ACK     0x3E4
+#define DDE_ADVISE  0x3E2
+#define DDE_DATA    0x3E5
+#define DDE_EXECUTE 0x3E8
+#define DDE_POKE    0x3E7
+K32 LPARAM WINAPI PackDDElParam(UINT m, UINT_PTR lo, UINT_PTR hi)
+{
+    HGLOBAL h;
+    u32 *p;
+    if (m == DDE_EXECUTE)
+        return hi;
+    if (m != DDE_ACK && m != DDE_ADVISE && m != DDE_DATA && m != DDE_POKE)
+        return MAKELONG(lo, hi);
+    if ((h = GlobalAlloc(GMEM_MOVEABLE, 8)) == 0 || (p = GlobalLock(h)) == 0)
+        return 0;
+    p[0] = lo;
+    p[1] = hi;
+    GlobalUnlock(h);
+    return (LPARAM)h;
+}
+K32 BOOL WINAPI UnpackDDElParam(UINT m, LPARAM l, UINT_PTR *lo, UINT_PTR *hi)
+{
+    u32 a = (u32)l & 0xFFFF, b = (u32)l >> 16, *p;
+    if (m == DDE_EXECUTE) {
+        a = 0;
+        b = l;
+    } else if (m == DDE_ACK || m == DDE_ADVISE || m == DDE_DATA || m == DDE_POKE) {
+        if (!l || (p = GlobalLock((HGLOBAL)l)) == 0)
+            return FALSE;
+        a = p[0];
+        b = p[1];
+        GlobalUnlock((HGLOBAL)l);
+    }
+    if (lo)
+        *lo = a;
+    if (hi)
+        *hi = b;
+    return TRUE;
+}
+K32 BOOL WINAPI FreeDDElParam(UINT m, LPARAM l)
+{
+    if (l && (m == DDE_ACK || m == DDE_ADVISE || m == DDE_DATA || m == DDE_POKE))
+        return !GlobalFree((HGLOBAL)l);
+    return TRUE;
+}
+K32 LPARAM WINAPI ReuseDDElParam(LPARAM l, UINT von, UINT m, UINT_PTR lo, UINT_PTR hi)
+{
+    FreeDDElParam(von, l);
+    return PackDDElParam(m, lo, hi);
+}

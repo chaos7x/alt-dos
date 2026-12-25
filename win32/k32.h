@@ -58,6 +58,9 @@ void WINAPI SysLog(const char *text);
 void WINAPI SysExit(u32 rc);
 u32  WINAPI SysDriveType(u32 d);
 u32  WINAPI SysAlive(u32 h);
+u32  WINAPI SysUtReg(struct w32ut *u);
+u32  WINAPI SysUtCall(struct w32ut *u);
+u32  WINAPI SysUtFree(u32 lib);
 
 #define START   ((struct w32start *)(W32_ENV + W32E_START))
 #define SPATH   ((char *)START->path)
@@ -89,6 +92,7 @@ void mem_init(void);
 void mem_map(u32 base, u32 size, u8 prot);          /* Vorhandenes eintragen */
 extern HANDLE heap0;
 void *zalloc(u32 n);
+u32  heap_len(const void *p);           /* Block der Halde ab p, 0 = keiner */
 
 /* k32ldr.c */
 struct mod {

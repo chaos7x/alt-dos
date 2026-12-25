@@ -47,6 +47,7 @@ static DWORD __far __cdecl k_Sleep(DWORD ms)
 {
     DWORD t = GetTickCount();
     do {
+        w32_mmsync();
         task_yield_to_main();
         if (ms > 55 && GetTickCount() - t < ms)
             DosSleep(1);
@@ -198,11 +199,15 @@ static const struct { const char __far *name; const struct w32imp __far *t; } __
     { "KERNEL32", w32_tab },
     { "USER32", w32_msgtab },
     { 0, w32_usrtab },
+    { 0, w32_ddetab },
     { "GDI32", w32_gditab },
-    { "SHELL32", 0 },
+    { "SHELL32", w32_shltab },
+    { "LZ32", 0 },                      /* win32/k32lz.c                  */
     { "COMDLG32", w32_dlgtab },
     { "ADVAPI32", w32_advtab },
-    { "WINMM", 0 },
+    { "WINMM", w32_mmtab },
+    { "MPR", w32_mprtab },
+    { "WINSPOOL.DRV", w32_spltab },
 };
 
 int w32_find(LPCSTR dll, LPCSTR name, struct w32imp FAR *out)

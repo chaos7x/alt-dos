@@ -548,6 +548,14 @@ K32 int WINAPI GetLocaleInfoW(LCID l, LCTYPE t, LPWSTR d, int n)
     return k ? MultiByteToWideChar(CP_ACP, 0, b, k, d, n) : 0;
 }
 
+/* Wochentag aus dem Datum, 0 = Montag: wDayOfWeek zaehlt wie bei Windows
+   nicht, manche Programme lassen es leer */
+static u32 wday(const SYSTEMTIME *t)
+{
+    static const u8 add[12] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+    u32 y = t->wYear - (t->wMonth < 3), m = t->wMonth ? (t->wMonth - 1U) % 12 : 0;
+    return (y + y / 4 - y / 100 + y / 400 + add[m] + t->wDay + 6) % 7;
+}
 /* Bild wie "dddd, d. MMMM yyyy" oder "HH:mm:ss tt" fuellen */
 static int picture(LCID l, const SYSTEMTIME *t, const char *f, BOOL date, char *d, int n)
 {
@@ -579,7 +587,7 @@ static int picture(LCID l, const SYSTEMTIME *t, const char *f, BOOL date, char *
                     x = t->wDay;
                 else
                     GetLocaleInfoA(l, (r == 3 ? LOCALE_SABBREVDAYNAME1 : LOCALE_SDAYNAME1) +
-                                   (t->wDayOfWeek + 6) % 7, v, sizeof(v));
+                                   wday(t), v, sizeof(v));
             } else if (c == 'M') {
                 if (r < 3)
                     x = t->wMonth;

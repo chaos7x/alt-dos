@@ -241,7 +241,7 @@ FreeCell bringt seine mit.
 - **Platz**: das Codesegment von `WIN32S.DLL` hat noch 6,7 KB frei. W3
   braucht ein zweites.
 
-**Noch nicht**: `DLGTEMPLATEEX`/`MENUEX`, Haken, DDE, CRTDLL, COMCTL32, der
+**Noch nicht** (Stand W2, das meiste kam mit W3): `DLGTEMPLATEEX`/`MENUEX`, Haken, DDE, CRTDLL, COMCTL32, der
 Rest von WINMM (W3), OLE (W4). Fehlt einem Programm etwas, nennt eine
 Meldung die Funktion, die Liste steht in GUI.LOG.
 
@@ -268,6 +268,83 @@ der neuen Lage, und Änderungen des Programms daran galten nicht;
 `InsertMenu` nach Kennung fand Einträge in Untermenüs nicht; Texte in
 Dialogen zeigten Tabulatoren als Zeichen; `GetWindowPlacement` nannte bei
 versteckten Fenstern 0.
+
+## Stand W3: CRTDLL, COMCTL32, WINMM, Universal Thunk (25.12.2026)
+
+**WinImage 2.20 und SPlot 3.1 laufen.** WinImage liest, schreibt und
+formatiert Disketten, das Abbild ist bitgleich. SPlot lässt sich mit seinem
+eigenen Setup einrichten, zeichnet, druckt, zeigt Hilfe und Kurzhinweise.
+Der Umfang des Originals (Win32s 1.30) ist bis auf Winsock, OLE und RICHED32
+abgedeckt.
+
+### Die Teile
+
+| Datei | Inhalt |
+|---|---|
+| `win32/crt/` -> `CRTDLL.DLL` | C-Laufzeit, eigener Code: Texte, Dateien, `printf`/`scanf`, Zeit, Rechnen (`crtasm.asm`, x87), Ausnahmen |
+| `win32/cctl/` -> `COMCTL32.DLL` | Statuszeile, Werkzeugleiste, Kurzhinweise, Auf/Ab-Feld, Fortschritt, Schieberegler, Bildlisten (`ImageList_*`) |
+| `win32/k32ut.c`, `gui/w32ut.c` | Universal Thunk (`UTRegister`, `UTUnRegister`, `UTSelectorOffsetToLinear`, `UTLinearToSelectorOffset`) |
+| `win32/k32lz.c` | LZ32 (SZDD), `SHBrowseForFolder`, `SHGetPathFromIDList` |
+| `gui/w32mm.c` | WINMM (Klang, MIDI, Zeitgeber, `mmio`), Drucker (WINSPOOL), Netzlaufwerke (MPR) |
+| `gui/w32dde.c` | DDEML |
+| `gui/w32msg.c`, `w32thk.asm` | dazu Haken (`SetWindowsHookEx`) und Rückrufe der DDEML |
+
+`WIN32S.DLL` hat jetzt zwei Codesegmente (103 KB), `KERNEL32.DLL` 58 KB,
+`CRTDLL.DLL` 46 KB, `COMCTL32.DLL` 41 KB. CRTDLL und COMCTL32 lädt der Lader
+nur, wenn ein Programm sie braucht; ein Programm darf eine eigene Fassung
+mitbringen. Sie liegen in `\DOS\SYSTEM`, auf der Platte sofort, bei den
+Setup-Disketten auf Diskette 6.
+
+- **Universal Thunk arbeitet mit Kopien.** Selektoren auf das Fenster eines
+  Win32-Programms verweigert der Kernel. Speicher, den ein Programm mit
+  `UTLinearToSelectorOffset` oder der Übersetzungsliste an seine 16-Bit-DLL
+  gibt, wird deshalb hin- und zurückkopiert (`gui/w32ut.c`). Beide Seiten
+  dürfen ihn nicht gleichzeitig benutzen.
+- **INT 13h aus Win16-Code** (`dos_int13` in k16x.c): lesen, schreiben,
+  formatieren, Laufwerksart, nur Diskettenlaufwerke, über die FAPI
+  (`DosOpenDrive`). WinImage braucht es in seiner 16-Bit-DLL. Die Zahl der
+  Sektoren je Spur kommt aus dem erkannten Diskettenformat.
+- **Neue Funktion**: CRTDLL und COMCTL32 exportieren, was in ihren Quellen als
+  Export steht (`tools/w32exp.py --crt`, `--cc`); nennt `tools/w32cov.py` ein
+  Loch in USER32 & Co., gilt die Regel aus W2.
+
+**Noch nicht**: `PropertySheet`, Liste, Baum, Karteireiter und Spaltenkopf in
+COMCTL32 (Windows-95-Programme, Office 95); WSOCK32 (kein Prüfstein außer
+Mosaic braucht es); `DLGTEMPLATEEX`/`MENUEX`; Haken und eigene Vorlagen der
+Standarddialoge; Ränder im Dialog „Seite einrichten“; DDE ohne DDEML zwischen
+einem Win32- und einem Win16-Programm (`WM_DDE_…` mit gepacktem `lParam`);
+OLE (W4).
+
+### Geprüft
+
+| Prüfprogramm | Werte | Sollwerte | Ergebnis |
+|---|---|---|---|
+| `W32KTEST` | 248 | Wine 9.0 (`soll.txt`) | gleich |
+| `W32UTEST` | 338 | Wine 9.0 (`soll-u.txt`) | gleich |
+| `W32CTEST` (CRTDLL) | 648 | Wine 9.0 (`soll-c.txt`) | gleich bis auf `args*`: hängt von der Befehlszeile ab, CMD.EXE gibt `\"` anders weiter |
+| `W32VTEST` (COMCTL32) | 102 | Wine 9.0 (`soll-v.txt`) | gleich |
+
+Alle vier in QEMU und in 86Box auf 386DX/40 und P3B-F mit je 4 MB (P3B-F auch 8 MB).
+**86Box braucht für W32CTEST `fpu_softfloat = 1`**: Ohne den Schalter rechnet
+es mit 64 statt 80 Bit, 14 Werte weichen dann in den letzten Stellen ab.
+Haken, WINMM, MPR und WINSPOOL sind über die Prüfsteine benutzt, haben aber
+noch keine eigenen Sollwerte.
+
+- **WinImage** auf beiden Maschinen: Diskette lesen, Abbild speichern, leere
+  Diskette formatieren und beschreiben; danach bitgleich. Auf dem 386DX
+  steht Laufwerk A im CMOS auf 1,44 MB: Bei falschem Eintrag (1,2 MB) hält
+  der Kernel eine 1,44-MB-Diskette für eine mit 15 Sektoren und das Abbild
+  wird falsch.
+- **SPlot** auf beiden Maschinen: ASCII.PLT, Menüs, Ende (386DX 3,3 s für das
+  Zeichnen). Drucken, Hilfe, Setup und Kurzhinweise in QEMU; der Druck wurde
+  nur als PCL-Datei erzeugt, nicht als Bild angesehen.
+- **Win16-Testreihe** (`RUNALL /X`, QEMU): 13 Protokolle ohne neue
+  Abweichung. Verfügbarer Speicher in 86Box nach den
+  ersten drei und nach dem vierten Prüfprogramm: gleich bis auf 4 KB.
+
+Dabei gefundene Fehler der Win16-Schicht (Zeitgeber, `BeginPaint`, Klänge
+über 64 KB) stehen in `docs/GUI-WIN16.md` „Zeitgeber, Malbereich und lange
+Klänge“.
 
 ## Was Win32s ist
 
@@ -416,7 +493,7 @@ W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 | **W0 Probe** (erledigt 24.12.2026, eigener Zweig) | Fenster und flache Selektoren im Kernel, Minimal-Lader, Umschlag, rund 20 Funktionen | eigenes Testprogramm zeigt ein Fenster und nimmt Eingaben an; Kosten eines Aufrufs gegen Win16 gemessen, QEMU und 86Box |
 | **W1 Kern** (fertig 25.12.2026) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
 | **W2 USER/GDI** (fertig 25.12.2026) | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32 | **FreeCell spielbar**, MIDI JukeBox 2 startet |
-| **W3 Breite** | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen |
+| **W3 Breite** (fertig 25.12.2026, ohne WSOCK32) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`) | **WinImage und SPlot** laufen |
 | **W4 Kür** | OLE32/OLEAUT32 über unser OLE 2, RICHED32 | **TechGraf**, dann Photoshop 3.0.4 |
 
 Nach jeder Stufe lässt sich aufhören, ohne dass etwas Halbes übrig bleibt.
@@ -436,8 +513,8 @@ Einzelposten.
 | NCSA Mosaic 2.1 | bekanntester Fall, Winsock | archive.org, `NCSA_Mosaic` |
 | Photoshop 3.0.4 | großer Brocken, viel Speicher [8] | nur mit eigener Lizenz |
 
-Die ersten fünf sind auf Importe geprüft, FreeCell und MIDI JukeBox 2
-laufen (W2). Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
+Die ersten fünf sind auf Importe geprüft, FreeCell, MIDI JukeBox 2 (W2),
+SPlot und WinImage (W3) laufen. Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
 
 **Sollwerte**: Das echte Win32s in unserer WfW-3.11-VM im erweiterten
 Modus, dazu eine Testreihe `R_W32` nach dem Muster der Win16-Reihe. Fällt

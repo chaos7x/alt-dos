@@ -9,6 +9,10 @@ BOOL  API GetOpenFileName(BYTE FAR *o);
 BOOL  API GetSaveFileName(BYTE FAR *o);
 BOOL  API ChooseColor(BYTE FAR *p);
 BOOL  API ChooseFont(BYTE FAR *p);
+short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out);
+short API MulDiv(short a, short b, short c);
+WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
+BOOL  API DeleteDC(HDC h);
 BOOL  API PrintDlg(BYTE FAR *p);
 DWORD API CommDlgExtendedError(void);
 short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n);
@@ -241,6 +245,63 @@ static DWORD __far __cdecl d_PrintDlg(DWORD p)
         GlobalFree(b.names);
     return ok;
 }
+/* Seite einrichten: COMMDLG von 3.1 kennt nur "Drucker einrichten" - der
+   Dialog waehlt Drucker, Papier und Lage, die Raender bleiben, wie sie das
+   Programm uebergibt */
+static DWORD __far __cdecl d_PageSetupDlg(DWORD p)
+{
+    struct { DWORD size, owner, mode, names, fl; long pap[2], min[4], mar[4]; } a;
+    struct { DWORD size; WORD owner, mode, names, dc; DWORD fl; WORD r[5]; WORD inst; DWORD rest[6]; } b;
+    WORD i, ok, mm, rx, ry;
+    short off[2];
+    GET(p, &a, sizeof(a));
+    fmemset(&b, 0, sizeof(b));
+    b.size = 52;
+    b.owner = LOWORD(a.owner);
+    b.fl = 0x140 | (a.fl & 0x400);      /* PRINTSETUP, RETURNDC, RETURNDEFAULT */
+    if (!(a.fl & 0x400)) {
+        b.mode = to_g16(a.mode);
+        b.names = to_g16(a.names);
+    }
+    b.inst = wt[cur_task].hinst;
+    ok = PrintDlg((BYTE FAR *)&b);
+    if (ok) {
+        a.mode = to_g32(b.mode, a.mode);
+        a.names = to_g32(b.names, a.names);
+        mm = a.fl & 8 ? 1 : a.fl & 4 ? 0 : GetProfileInt("intl", "iMeasure", 0) == 0;
+        a.fl = (a.fl & ~0x0CUL) | (mm ? 8 : 4);
+        if (b.dc && (rx = GetDeviceCaps(b.dc, 88)) != 0 && (ry = GetDeviceCaps(b.dc, 90)) != 0) {
+            WORD e = mm ? 2540 : 1000;
+            POINT z;
+            z.x = z.y = 0;
+            if (Escape(b.dc, 12, 0, 0, &z) <= 0 || !z.x) {      /* GETPHYSPAGESIZE */
+                z.x = GetDeviceCaps(b.dc, 8);
+                z.y = GetDeviceCaps(b.dc, 10);
+            }
+            a.pap[0] = MulDiv(z.x, e, rx);
+            a.pap[1] = MulDiv(z.y, e, ry);
+            z.x = z.y = 0;
+            Escape(b.dc, 13, 0, 0, &z);                         /* GETPRINTINGOFFSET */
+            off[0] = z.x;
+            off[1] = z.y;
+            for (i = 0; i < 4; i++) {
+                long v = MulDiv(off[i & 1], e, i & 1 ? ry : rx);
+                if (!(a.fl & 1))        /* PSD_MINMARGINS                 */
+                    a.min[i] = v;
+                if (!(a.fl & 2))        /* PSD_MARGINS                    */
+                    a.mar[i] = e == 1000 ? 1000 : 2500;
+            }
+        }
+        PUT(p, &a, sizeof(a));
+    }
+    if (b.dc)
+        DeleteDC(b.dc);
+    if (b.mode)
+        GlobalFree(b.mode);
+    if (b.names)
+        GlobalFree(b.names);
+    return ok;
+}
 static DWORD __far __cdecl d_CommDlgExtendedError(void) { return CommDlgExtendedError(); }
 
 /* ---- ADVAPI32: Registrierung ---------------------------------------------------- */
@@ -399,8 +460,58 @@ static DWORD __far __cdecl a_RegQueryInfoKey(DWORD key, DWORD c, DWORD pc, DWORD
     return 0;
 }
 static DWORD __far __cdecl a_RegFlushKey(DWORD key) { (void)key; return 0; }
+/* Rechte an Dateien gibt es nicht (wie Win32s: FALSE) */
+static DWORD __far __cdecl a_no5(void) { return 0; }
+static DWORD __far __cdecl a_no3(void) { return 0; }
+
+/* ---- SHELL32 ------------------------------------------------------------------------ */
+WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx);
+WORD API FindExecutable(LPCSTR file, LPCSTR dir, LPSTR res);
+static void w32_cat(LPSTR d, LPCSTR s)
+{
+    d += fstrlen(d);
+    while ((*d++ = *s++) != 0)
+        ;
+}
+/* Name, Art und Symbol einer Datei; Bilderlisten des Systems gibt es nicht */
+static DWORD __far __cdecl s_SHGetFileInfo(DWORD file, DWORD at, DWORD p, DWORD n, DWORD fl)
+{
+    char b[260], x[260];
+    LPSTR s, e = 0;
+    WORD i, ic = 0;
+    if (!p || n < 352 || (fl & 8))      /* SHGFI_PIDL                     */
+        return 0;
+    w32_text(file, b, sizeof(b));
+    for (s = b, i = 0; b[i]; i++)
+        if (b[i] == '\\' || b[i] == ':')
+            s = b + i + 1, e = 0;
+        else if (b[i] == '.')
+            e = b + i + 1;
+    if (fl & 0x100) {                   /* SHGFI_ICON                     */
+        ic = ExtractIcon(wt[cur_task].hinst, b, 0);
+        if (ic < 2 && FindExecutable(b, "", x) > 32)
+            ic = ExtractIcon(wt[cur_task].hinst, x, 0);
+        if (ic < 2)
+            return 0;
+        at = ic;
+        PUT(p, &at, 4);
+    }
+    if (fl & 0x200)                     /* SHGFI_DISPLAYNAME              */
+        PUT(p + 12, s, fstrlen(s) + 1);
+    if (fl & 0x400) {                   /* SHGFI_TYPENAME                 */
+        x[0] = 0;
+        w32_cat(x, e ? e : (LPSTR)"");
+        w32_cat(x, e ? "-Datei" : "Datei");
+        PUT(p + 272, x, fstrlen(x) + 1);
+    }
+    return fl & 0x4000 ? 0 : 1;         /* SHGFI_SYSICONINDEX             */
+}
 
 #define F(name, fn, n) { name, (W32FN)fn, n }
+const struct w32imp __far w32_shltab[] = {      /* SHELL32                */
+    F("SHGetFileInfoA", s_SHGetFileInfo, 5),
+    { 0, 0, 0 }
+};
 const struct w32imp __far w32_dlgtab[] = {      /* COMDLG32               */
     F("GetOpenFileNameA", d_GetOpenFileName, 1),
     F("GetSaveFileNameA", d_GetSaveFileName, 1),
@@ -408,6 +519,7 @@ const struct w32imp __far w32_dlgtab[] = {      /* COMDLG32               */
     F("ChooseColorA", d_ChooseColor, 1),
     F("ChooseFontA", d_ChooseFont, 1),
     F("PrintDlgA", d_PrintDlg, 1),
+    F("PageSetupDlgA", d_PageSetupDlg, 1),
     F("CommDlgExtendedError", d_CommDlgExtendedError, 0),
     { 0, 0, 0 }
 };
@@ -421,5 +533,7 @@ const struct w32imp __far w32_advtab[] = {      /* ADVAPI32               */
     F("RegEnumValueA", a_RegEnumValue, 8),
     F("RegQueryInfoKeyA", a_RegQueryInfoKey, 12),
     F("RegFlushKey", a_RegFlushKey, 1),
+    F("GetFileSecurityA", a_no5, 5),
+    F("SetFileSecurityA", a_no3, 3),
     { 0, 0, 0 }
 };

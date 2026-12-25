@@ -38,6 +38,8 @@ struct w32env {
     DWORD lin;                          /* lineare Adresse des Fensters   */
     DWORD stk;                          /* Stapel belegt ab hier          */
     WORD  show;
+    WORD  utc;                          /* w32ut.c: laufender Aufruf      */
+    WORD  mmh, snd;                     /* w32mm.c: Puffer, Klang         */
     struct fapi_w32mem m;
 };
 typedef DWORD (__far __cdecl *W32FN)();
@@ -59,6 +61,10 @@ void __cdecl __far w32_eproc(void);
 void __cdecl __far w32_dproc(void);
 void __cdecl __far w32_fproc(void);
 void __cdecl __far w32_aproc(void);
+void __cdecl __far w32_mproc(void);
+void __cdecl __far w32_hproc(void);
+void __cdecl __far w32_uproc(void);
+void __cdecl __far w32_xproc(void);
 long __cdecl __far w32_pcall(void FAR *fn, const WORD FAR *w, WORD n);
 long __cdecl __far w32_call(DWORD proc, WORD n, const DWORD FAR *arg);
 void __cdecl __far w32_go(const void FAR *regs);
@@ -82,7 +88,9 @@ void w32_fardone(int out);
 DWORD w32_wide(WORD r, WORD k, DWORD v);
 
 /* w32msg.c */
-enum { P_WND = 1, P_TIMER, P_ENUM, P_DDA, P_FONT, P_ABORT, P_OLD = 0xFF };
+enum { P_WND = 1, P_TIMER, P_ENUM, P_DDA, P_FONT, P_ABORT, P_MM, P_UT, P_DDE,
+       P_HOOK = 0x20,                   /* + Art + 1 (w32msg.c)           */
+       P_OLD = 0xFF };
 DWORD w32_mkproc(DWORD proc, BYTE kind);        /* 32 -> Stummel, 0       */
 DWORD w32_unproc(DWORD proc);                   /* 16 -> 32               */
 short w32_co(DWORD v);                          /* Koordinate             */
@@ -101,7 +109,20 @@ extern const struct w32imp __far w32_msgtab[];  /* USER32: Nachrichten    */
 extern const struct w32imp __far w32_usrtab[];
 
 /* w32gdi.c, w32dlg.c: Funktionen mit Strukturen, Bits, Griffen */
-extern const struct w32imp __far w32_gditab[], __far w32_dlgtab[], __far w32_advtab[];
+extern const struct w32imp __far w32_gditab[], __far w32_dlgtab[], __far w32_advtab[], __far w32_shltab[];
+
+/* w32mm.c: WINMM, MPR, WINSPOOL */
+extern const struct w32imp __far w32_mmtab[], __far w32_mprtab[], __far w32_spltab[];
+DWORD w32_mmhdr(WORD m, DWORD lp);              /* WAVEHDR, MIDIHDR       */
+void  w32_mmsync(void);                         /* Zustand der Puffer     */
+
+/* w32dde.c: DDEML */
+extern const struct w32imp __far w32_ddetab[];
+
+/* w32ut.c: Universal Thunk */
+DWORD __far __cdecl w32_UtReg(DWORD u);
+DWORD __far __cdecl w32_UtCall(DWORD u);
+DWORD __far __cdecl w32_UtFree(DWORD lib);
 
 /* w32res.c: Ressourcen fuer die Win16-Funktionen (gui/w16ldr.c) */
 DWORD w32_res_find(int m, LPCSTR type, LPCSTR name);

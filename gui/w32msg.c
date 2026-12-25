@@ -154,7 +154,7 @@ DWORD w32_mkproc(DWORD proc, BYTE kind)
         return LOWORD(proc) < W32_CSEG && q[11] == P_OLD ? *(DWORD FAR *)(q + 2) : 0;
     }
     for (i = 0; i < e->ncls; i++, q += 16)
-        if (*(DWORD FAR *)(q + 2) == proc && q[11] == kind)
+        if (*(DWORD FAR *)(q + (kind >= P_HOOK ? 12 : 2)) == proc && q[11] == kind)
             return MAKELONG(i * 16, e->cs16x);
     if (i >= W32_CSEG / 16) {
         glogfn("W32: Stummel der Prozeduren voll ", i);
@@ -162,9 +162,15 @@ DWORD w32_mkproc(DWORD proc, BYTE kind)
     }
     e->ncls++;
     q[0] = 0x66; q[1] = 0x68;           /* push dword proc                */
-    *(DWORD FAR *)(q + 2) = proc;
+    *(DWORD FAR *)(q + 2) = kind >= P_HOOK ? i * 16 : proc;
+    if (kind >= P_HOOK)                 /* Haken: Art und Prozedur        */
+        *(DWORD FAR *)(q + 12) = proc;
     q[6] = 0xEA;                        /* jmp far                        */
-    *(DWORD FAR *)(q + 7) = (DWORD)(void FAR *)(kind == P_TIMER ? w32_tproc :
+    *(DWORD FAR *)(q + 7) = (DWORD)(void FAR *)(kind >= P_HOOK ? w32_hproc :
+                                                kind == P_TIMER ? w32_tproc :
+                                                kind == P_MM ? w32_mproc :
+                                                kind == P_UT ? w32_uproc :
+                                                kind == P_DDE ? w32_xproc :
                                                 kind == P_ENUM ? w32_eproc :
                                                 kind == P_DDA ? w32_dproc :
                                                 kind == P_FONT ? w32_fproc :
@@ -309,6 +315,9 @@ static void to32(WORD m, WORD wp, DWORD lp, DWORD FAR *w, DWORD FAR *l)
         break;
     case WM_TIMER_:
         *l = w32_unproc(lp);
+        break;
+    case 0x3BD: case 0x3C9:             /* MM_WOM_DONE, MM_MOM_DONE       */
+        *l = w32_mmhdr(m, lp);
         break;
     case EM32 + 1:                      /* EM_SETSEL                      */
         *w = (long)(short)LOWORD(lp);
@@ -513,14 +522,115 @@ static DWORD txt32(LPCSTR s)            /* Text ins Fenster               */
 }
 
 /* ---- Oberflaeche -> Programm (w32thk.asm) -------------------------------- */
+/* Nachricht x (h, m16, w16, l16) nach 32 Bit. b[92] auf dem Stapel, also im
+   Umschlag; her schreibt nach dem Aufruf zurueck, was sich geaendert hat */
+static void hin(struct xl FAR *x, BYTE FAR *b)
+{
+    DWORD flat = W32_ENV + OFFOF(b);
+    WORD i, n;
+    x->m32 = m32of(x->h, x->m16, x->l16);
+    to32(x->m32, x->w16, x->l16, &x->w32, &x->l32);
+    x->k = kind(x->h, x->m32, x->w16, x->l16, &x->d);
+    xl_push(x, 2);
+    switch (x->k) {
+    case 'S':
+        n = w32_cv(x->d, (void FAR *)x->l16, b, 0);
+        if (x->m16 == WM_NCCALCSIZE_ && x->w16) {        /* dazu WINDOWPOS         */
+            void FAR *wpos = *(void FAR * FAR *)((BYTE FAR *)x->l16 + 24);
+            *(DWORD FAR *)(b + n) = wpos ? flat + n + 4 : 0;
+            if (wpos)
+                w32_cv(S_WPOS, wpos, b + n + 4, 0);
+        } else
+            *(DWORD FAR *)(b + n) = 0;          /* COMPAREITEM: Sprache   */
+        x->l32 = flat;
+        break;
+    case 'T':
+        x->l32 = txt32((LPCSTR)x->l16);
+        break;
+    case 'G':
+        if (SELOF(x->l16) == SELOF(ENV))
+            x->l32 = W32_ENV + OFFOF(x->l16);
+        else {
+            if (x->w32 > 0x8000UL)
+                x->w32 = 0x8000UL;
+            x->l32 = w32_xfer(0, x->w32 + 1);
+            i = 0;
+            if (x->l32)
+                PUT(x->l32, &i, 1);
+        }
+        break;
+    case 'N':
+        x->l32 = w32_xfer(0, (DWORD)*(WORD FAR *)x->l16 + 2);
+        if (x->l32)
+            PUT(x->l32, (void FAR *)x->l16, 2);
+        break;
+    case 'L':
+        x->l32 = w32_xfer(0, 1024);
+        break;
+    case 'W':
+        x->l32 = flat;
+        break;
+    case 'A': case 'I':
+        x->l32 = w32_xfer(0, (DWORD)x->w16 * 4 + 4);
+        if (x->k == 'A' && x->l32)
+            for (i = 0; i < x->w16; i++) {
+                long v = ((short FAR *)x->l16)[i];
+                PUT(x->l32 + 4 * i, &v, 4);
+            }
+        break;
+    case 'C': {
+        struct cs16 FAR *s = (struct cs16 FAR *)x->l16;
+        struct cs32 FAR *c = (struct cs32 FAR *)b;
+        w32_cv(S_CS, s, c, 0);
+        c->hinst = START->exe_base;
+        c->name = txt32(s->name);
+        c->cls = txt32(s->cls);
+        c->ex = s->ex;
+        x->l32 = flat;
+        break; }
+    case 'M': {
+        struct md16 FAR *s = (struct md16 FAR *)x->l16;
+        struct md32 FAR *c = (struct md32 FAR *)b;
+        w32_cv("llwccccll", s, c, 0);
+        c->owner = START->exe_base;
+        c->title = txt32(s->title);
+        c->cls = txt32(s->cls);
+        x->l32 = flat;
+        break; }
+    }
+}
+static void her(struct xl FAR *x, BYTE FAR *b, long r)
+{
+    WORD i;
+    if (x->l32)
+        switch (x->k) {
+        case 'S': w32_cv(x->d, (void FAR *)x->l16, b, 1); break;
+        case 'W': *(DWORD FAR *)x->l16 = *(DWORD FAR *)b; break;
+        case 'C': w32_cv("lwwwccccl", (void FAR *)x->l16, b, 1);
+            ((struct cs16 FAR *)x->l16)->hinst = wt[cur_task].hinst;
+            break;
+        case 'G':
+            if (SELOF(x->l16) != SELOF(ENV) && x->w16)
+                w32_str(ENV->dsel, x->l32, (void FAR *)x->l16, x->w16 > 0x8000U ? 0x8000U : x->w16);
+            break;
+        case 'L': w32_str(ENV->dsel, x->l32, (void FAR *)x->l16, 1024); break;
+        case 'N':
+            if (r > 0)
+                GET(x->l32, (void FAR *)x->l16, (WORD)r);
+            break;
+        case 'I':
+            for (i = 0; i < x->w16 && (long)i < r; i++)
+                GET(x->l32 + 4 * i, (short FAR *)x->l16 + i, 2);
+            break;
+        }
+    xl_pop(x);
+}
 long __far __pascal __loadds W32_WP(HWND h, WORD m, WORD wp, DWORD lp, DWORD proc)
 {
     DWORD a[4];
     struct xl x, FAR *u = xl_find(1);
-    BYTE b[92];                         /* auf dem Stapel = im Umschlag   */
-    DWORD flat = W32_ENV + OFFOF((void FAR *)b);
+    BYTE b[92];
     long r;
-    WORD i, n;
     a[0] = h;
     if (u && u->h == h && u->m16 == m && u->w16 == wp && u->l16 == lp) {
         u->direct = 1;
@@ -528,100 +638,10 @@ long __far __pascal __loadds W32_WP(HWND h, WORD m, WORD wp, DWORD lp, DWORD pro
         return w32_call(proc, 4, a);
     }
     x.h = h; x.m16 = m; x.w16 = wp; x.l16 = lp;
-    x.m32 = m32of(h, m, lp);
-    to32(x.m32, wp, lp, &x.w32, &x.l32);
-    x.k = kind(h, x.m32, wp, lp, &x.d);
-    xl_push(&x, 2);
-    switch (x.k) {
-    case 'S':
-        n = w32_cv(x.d, (void FAR *)lp, b, 0);
-        if (m == WM_NCCALCSIZE_ && wp) {        /* dazu WINDOWPOS         */
-            void FAR *wpos = *(void FAR * FAR *)((BYTE FAR *)lp + 24);
-            *(DWORD FAR *)(b + n) = wpos ? flat + n + 4 : 0;
-            if (wpos)
-                w32_cv(S_WPOS, wpos, b + n + 4, 0);
-        } else
-            *(DWORD FAR *)(b + n) = 0;          /* COMPAREITEM: Sprache   */
-        x.l32 = flat;
-        break;
-    case 'T':
-        x.l32 = txt32((LPCSTR)lp);
-        break;
-    case 'G':
-        if (SELOF(lp) == SELOF(ENV))
-            x.l32 = W32_ENV + OFFOF(lp);
-        else {
-            if (x.w32 > 0x8000UL)
-                x.w32 = 0x8000UL;
-            x.l32 = w32_xfer(0, x.w32 + 1);
-            i = 0;
-            if (x.l32)
-                PUT(x.l32, &i, 1);
-        }
-        break;
-    case 'N':
-        x.l32 = w32_xfer(0, (DWORD)*(WORD FAR *)lp + 2);
-        if (x.l32)
-            PUT(x.l32, (void FAR *)lp, 2);
-        break;
-    case 'L':
-        x.l32 = w32_xfer(0, 1024);
-        break;
-    case 'W':
-        x.l32 = flat;
-        break;
-    case 'A': case 'I':
-        x.l32 = w32_xfer(0, (DWORD)wp * 4 + 4);
-        if (x.k == 'A' && x.l32)
-            for (i = 0; i < wp; i++) {
-                long v = ((short FAR *)lp)[i];
-                PUT(x.l32 + 4 * i, &v, 4);
-            }
-        break;
-    case 'C': {
-        struct cs16 FAR *s = (struct cs16 FAR *)lp;
-        struct cs32 FAR *c = (struct cs32 FAR *)b;
-        w32_cv(S_CS, s, c, 0);
-        c->hinst = START->exe_base;
-        c->name = txt32(s->name);
-        c->cls = txt32(s->cls);
-        c->ex = s->ex;
-        x.l32 = flat;
-        break; }
-    case 'M': {
-        struct md16 FAR *s = (struct md16 FAR *)lp;
-        struct md32 FAR *c = (struct md32 FAR *)b;
-        w32_cv("llwccccll", s, c, 0);
-        c->owner = START->exe_base;
-        c->title = txt32(s->title);
-        c->cls = txt32(s->cls);
-        x.l32 = flat;
-        break; }
-    }
+    hin(&x, b);
     a[1] = x.m32; a[2] = x.w32; a[3] = x.l32;
     r = w32_call(proc, 4, a);
-    if (x.l32)
-        switch (x.k) {
-        case 'S': w32_cv(x.d, (void FAR *)lp, b, 1); break;
-        case 'W': *(DWORD FAR *)lp = *(DWORD FAR *)b; break;
-        case 'C': w32_cv("lwwwccccl", (void FAR *)lp, b, 1);
-            ((struct cs16 FAR *)lp)->hinst = wt[cur_task].hinst;
-            break;
-        case 'G':
-            if (SELOF(lp) != SELOF(ENV) && x.w16)
-                w32_str(ENV->dsel, x.l32, (void FAR *)lp, x.w16 > 0x8000U ? 0x8000U : x.w16);
-            break;
-        case 'L': w32_str(ENV->dsel, x.l32, (void FAR *)lp, 1024); break;
-        case 'N':
-            if (r > 0)
-                GET(x.l32, (void FAR *)lp, (WORD)r);
-            break;
-        case 'I':
-            for (i = 0; i < wp && (long)i < r; i++)
-                GET(x.l32 + 4 * i, (short FAR *)lp + i, 2);
-            break;
-        }
-    xl_pop(&x);
+    her(&x, b, r);
     return r;
 }
 /* Zeitgeber: wie eine Fensterprozedur, nichts umzusetzen */
@@ -649,6 +669,23 @@ short __far __pascal __loadds W32_AP(HDC dc, short code, DWORD proc)
     DWORD a[2];
     a[0] = dc; a[1] = (long)code;
     return w32_call(proc, 2, a) != 0;
+}
+
+/* Multimedia: Rueckruf von waveOutOpen, midiOutOpen und timeSetEvent */
+void __far __pascal __loadds W32_MP(WORD h, WORD m, DWORD inst, DWORD p1, DWORD p2, DWORD proc)
+{
+    DWORD a[5];
+    a[0] = h; a[1] = m; a[2] = inst; a[3] = w32_mmhdr(m, p1); a[4] = p2;
+    w32_call(proc, 5, a);
+}
+
+/* DDEML: Rueckruf aus DdeInitialize */
+DWORD __far __pascal __loadds W32_XP(WORD type, WORD fmt, DWORD hc, DWORD h1, DWORD h2, DWORD hd,
+                                     DWORD d1, DWORD d2, DWORD proc)
+{
+    DWORD a[8];
+    a[0] = type; a[1] = fmt; a[2] = hc; a[3] = h1; a[4] = h2; a[5] = hd; a[6] = d1; a[7] = d2;
+    return w32_call(proc, 8, a);
 }
 
 /* ---- Programm -> Oberflaeche ---------------------------------------------- */
@@ -890,13 +927,16 @@ static void mget(DWORD pm, MSG FAR *m)
 static DWORD __far __cdecl u_GetMessage(DWORD pm, DWORD h, DWORD lo, DWORD hi)
 {
     MSG m;
-    BOOL r = GetMessage(&m, LOWORD(h), LOWORD(lo), LOWORD(hi));
+    BOOL r;
+    w32_mmsync();
+    r = GetMessage(&m, LOWORD(h), LOWORD(lo), LOWORD(hi));
     mput(pm, &m);
     return r;
 }
 static DWORD __far __cdecl u_PeekMessage(DWORD pm, DWORD h, DWORD lo, DWORD hi, DWORD rem)
 {
     MSG m;
+    w32_mmsync();
     if (!PeekMessage(&m, LOWORD(h), LOWORD(lo), LOWORD(hi), LOWORD(rem)))
         return 0;
     mput(pm, &m);
@@ -939,6 +979,133 @@ static DWORD __far __cdecl u_CallMsgFilter(DWORD pm, DWORD code)
     return CallMsgFilter(&m, (short)code);
 }
 
+/* ---- Haken ------------------------------------------------------------------- */
+/* Der Stummel (w32_mkproc) traegt die Art des Haekens, W32_HP bekommt seine
+   Lage. Haken gelten immer nur fuer das eigene Programm: die Prozedur laeuft
+   in seinem Fenster, und Haken in DLLs fuer alle gibt es bei Win32s nur ueber
+   gemeinsame Module. xl mit dir 3 merkt sich die urspruenglichen Werte fuer
+   CallNextHookEx */
+DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task);
+BOOL  API UnhookWindowsHook(short id, DWORD proc);
+DWORD API CallNextHookEx(DWORD hh, short code, WORD wp, DWORD lp);
+#define WH_MSGFILTER_   (-1)
+#define WH_JOURNALREC_  0
+#define WH_JOURNALPLAY_ 1
+#define WH_GETMESSAGE_  3
+#define WH_CALLWNDPROC_ 4
+#define WH_CBT_         5
+#define WH_SYSMSGFILT_  6
+#define WH_MOUSE_       7
+#define S_MOUSE "ccwwl"                 /* pt, hwnd, hit, extra           */
+
+long __far __pascal __loadds W32_HP(short code, WORD wp, DWORD lp, DWORD stub)
+{
+    struct w32env FAR *e = ENV;
+    BYTE FAR *q = MKFP(e->cs16, LOWORD(stub));
+    DWORD proc = *(DWORD FAR *)(q + 12), a[3], flat;
+    short id = q[11] - P_HOOK - 1;
+    struct xl x, y;
+    BYTE b[48], v[48], cb[92];
+    const char __far *d = 0;
+    MSG FAR *pm = 0;
+    WORD n = 0, i;
+    long r;
+    flat = W32_ENV + OFFOF((void FAR *)b);
+    x.h = 0; x.k = 0; x.m16 = (WORD)code; x.w16 = wp; x.l16 = lp;
+    y.k = 0;
+    a[0] = (long)code; a[1] = wp; a[2] = lp;
+    xl_push(&x, 3);
+    if (lp && code >= 0)
+        switch (id) {
+        case WH_MSGFILTER_: case WH_GETMESSAGE_: case WH_SYSMSGFILT_:
+            pm = (MSG FAR *)lp;
+            mput(flat, pm);
+            n = sizeof(struct msg32);
+            break;
+        case WH_JOURNALREC_: case WH_JOURNALPLAY_:
+            d = "wwwl";
+            break;
+        case WH_MOUSE_:
+            d = S_MOUSE;
+            break;
+        case WH_CBT_:
+            if (code == 5)              /* HCBT_ACTIVATE                  */
+                d = "ww";
+            else if (code == 0)         /* HCBT_MOVESIZE                  */
+                d = S_RECT;
+            else if (code == 6)         /* HCBT_CLICKSKIPPED              */
+                d = S_MOUSE;
+            break;
+        }
+    if (d)
+        n = w32_cv(d, (void FAR *)lp, b, 0);
+    if (id == WH_CBT_ && code == 3 && lp) {     /* HCBT_CREATEWND: Zeiger
+                                                   auf CREATESTRUCT, Fenster
+                                                   davor                  */
+        y.h = wp; y.m16 = WM_NCCREATE_; y.w16 = 0; y.l16 = *(DWORD FAR *)lp;
+        hin(&y, cb);
+        *(DWORD FAR *)b = y.l32;
+        *(DWORD FAR *)(b + 4) = *(WORD FAR *)(lp + 4);
+        a[2] = flat;
+    } else if (id == WH_CALLWNDPROC_ && lp) {   /* lParam, wParam, message,
+                                                   hwnd                   */
+        y.l16 = *(DWORD FAR *)lp;
+        y.w16 = *(WORD FAR *)(lp + 4);
+        y.m16 = *(WORD FAR *)(lp + 6);
+        y.h = *(WORD FAR *)(lp + 8);
+        hin(&y, cb);
+        ((DWORD FAR *)b)[0] = y.l32;
+        ((DWORD FAR *)b)[1] = y.w32;
+        ((DWORD FAR *)b)[2] = y.m32;
+        ((DWORD FAR *)b)[3] = y.h;
+        a[2] = flat;
+    } else {
+        y.h = 0xFFFF;
+        if (n)
+            a[2] = flat;
+    }
+    fmemcpy(v, b, sizeof(v));
+    x.w32 = a[1]; x.l32 = a[2];
+    r = w32_call(proc, 3, a);
+    if (y.h != 0xFFFF)
+        her(&y, cb, r);
+    for (i = 0; i < n && v[i] == b[i]; i++)
+        ;
+    if (i < n) {                        /* der Haken hat etwas geaendert  */
+        if (pm)
+            mget(flat, pm);
+        else
+            w32_cv(d, (void FAR *)lp, b, 1);
+    }
+    xl_pop(&x);
+    return r;
+}
+static DWORD __far __cdecl u_SetWindowsHookEx(DWORD id, DWORD proc, DWORD inst, DWORD thr)
+{
+    (void)inst; (void)thr;
+    if (!proc || (long)id < -1 || (long)id > 11)
+        return 0;
+    return SetWindowsHookEx((short)id, w32_mkproc(proc, (BYTE)(P_HOOK + 1 + (short)id)), 0, cur_task + 1);
+}
+static DWORD __far __cdecl u_SetWindowsHook(DWORD id, DWORD proc)
+{
+    return u_SetWindowsHookEx(id, proc, 0, 0);
+}
+static DWORD __far __cdecl u_UnhookWindowsHook(DWORD id, DWORD proc)
+{
+    if (!proc || (long)id < -1 || (long)id > 11)
+        return 0;
+    return UnhookWindowsHook((short)id, w32_mkproc(proc, (BYTE)(P_HOOK + 1 + (short)id)));
+}
+/* weiter an den naechsten Haken: mit den Werten der Oberflaeche */
+static DWORD __far __cdecl u_CallNextHookEx(DWORD hh, DWORD code, DWORD w, DWORD l)
+{
+    struct xl FAR *u = xl_find(3);
+    if (u && u->l32 == l)
+        return CallNextHookEx(hh, (short)code, LOWORD(w), u->l16);
+    return CallNextHookEx(hh, (short)code, LOWORD(w), l);
+}
+
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_msgtab[] = {      /* USER32                 */
     F("SendMessageA", u_SendMessage, 4),
@@ -957,5 +1124,9 @@ const struct w32imp __far w32_msgtab[] = {      /* USER32                 */
     F("TranslateAcceleratorA", u_TranslateAccelerator, 3),
     F("TranslateMDISysAccel", u_TranslateMDISysAccel, 2),
     F("CallMsgFilterA", u_CallMsgFilter, 2),
+    F("SetWindowsHookExA", u_SetWindowsHookEx, 4),
+    F("SetWindowsHookA", u_SetWindowsHook, 2),
+    F("UnhookWindowsHook", u_UnhookWindowsHook, 2),
+    F("CallNextHookEx", u_CallNextHookEx, 4),
     { 0, 0, 0 }
 };

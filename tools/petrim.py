@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""PE-Datei kuerzen (KERNEL32.DLL, docs/WIN32S.md): petrim.py DATEI
+"""PE-Datei kuerzen (KERNEL32.DLL, CRTDLL.DLL ..., docs/WIN32S.md): petrim.py DATEI
 
 wlink schreibt die BSS von DGROUP als Nullen in die Datei, wenn dahinter noch
 Abschnitte kommen. Nullen am Ende eines Abschnitts fallen hier weg (der Lader
@@ -24,4 +24,4 @@ for t in tab:
     struct.pack_into('<II', aus, t + 16, len(b), len(aus) if b else 0)
     aus += b
 open(sys.argv[1], 'wb').write(aus)
-print('  KERNEL32.DLL %d -> %d Byte' % (len(d), len(aus)))
+print('  %s %d -> %d Byte' % (sys.argv[1].split('/')[-1].upper(), len(d), len(aus)))

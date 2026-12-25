@@ -1611,7 +1611,7 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
        Task des Programms */
     o = task_win(w);
     if ((w->internal && gui_code(SELOF((void FAR *)w->proc)) &&
-         (t < 0 || !own_only(w))) || o == t)
+         (t < 0 || !own_only(w)) && !dlg_w32far(h, t)) || o == t)
         return call_proc(w, w->proc, h, m, wp, lp);
     if (t < 0 || o < 0 || !wt[o].used) {
         post_msg(h, m, wp, lp);

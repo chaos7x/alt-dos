@@ -327,6 +327,7 @@ void  f_lnote(LPCSTR s, LPCSTR l);              /* Kurzpfad -> langer Name */
 /* k16x.c: grosse Bloecke (GlobalAlloc ueber 64 KB), Zeitgeber von SYSTEM */
 WORD  g_huge(DWORD size);
 int   dpmi31(void FAR *rv);                       /* k16x.c: INT 31h */
+int   dos_int13(void FAR *rv);                    /* k16x.c: INT 13h */
 int   fp_int(WORD n, WORD cs, WORD FAR *ip);      /* k16x.c: INT 34h-3Dh */
 /* pal.c: Systempalette im 256-Farben-Betrieb (gdi.c ruft) */
 extern DWORD __far sysp[256];
@@ -451,6 +452,8 @@ void dc_release(HDC dc);
 int  dlg_dwlproc(HWND h, int set, DWORD FAR *v);   /* DWL_DLGPROC (dlg.c) */
 HDC  dc_own(HWND h, int paint, WORD cc);    /* CS_OWNDC/CS_CLASSDC */
 void dc_cls_drop(WORD cc);
+int  dlg_w32far(HWND h, int t);     /* Dialog eines anderen Win32-Programms */
+int  w32_task(int t);               /* krnl.c                               */
 void dc_own_drop(HWND h);
 
 /* ---- MDI (mdi.c) ---- */

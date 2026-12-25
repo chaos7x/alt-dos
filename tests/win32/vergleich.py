@@ -9,7 +9,8 @@ soll.txt stammt aus einem Lauf von W32KTEST.EXE unter Wine 9.0. Von Hand
 gesetzt sind nur die beiden Zeilen `fenster.*`: Wine gibt nach 28 Ausnahmen
 quer durch eine Fensterprozedur auf, 2000 von 2000 ist das Ziel. Zeilen mit
 # haengen vom Rechner ab und zaehlen nicht. soll-u.txt: W32UTEST.EXE unter
-Wine 9.0, ohne Aenderung von Hand.
+Wine 9.0, ohne Aenderung von Hand. Ebenso soll-c.txt (W32CTEST.EXE, CRTDLL;
+args* haengt von der Befehlszeile ab) und soll-v.txt (W32VTEST.EXE, COMCTL32).
 """
 import difflib
 import os

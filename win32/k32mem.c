@@ -514,6 +514,11 @@ K32 SIZE_T WINAPI HeapSize(HANDLE hh, DWORD fl, LPCVOID p)
     }
     return bytes(b);
 }
+u32 heap_len(const void *p)
+{
+    struct blk *b = owned((struct heap *)heap0, p);
+    return b ? bytes(b) : 0;
+}
 K32 LPVOID WINAPI HeapReAlloc(HANDLE hh, DWORD fl, LPVOID p, SIZE_T n)
 {
     struct heap *h = hp(hh);
@@ -769,6 +774,14 @@ K32 SIZE_T WINAPI LocalSize(HLOCAL h) { return GlobalSize(h); }
 K32 HLOCAL WINAPI LocalHandle(LPCVOID p) { return GlobalHandle(p); }
 K32 UINT WINAPI LocalFlags(HLOCAL h) { return GlobalFlags(h); }
 
+K32 SIZE_T WINAPI GlobalCompact(DWORD n)
+{
+    MEMORYSTATUS m;                     /* nichts zu schieben: was frei ist */
+    (void)n;
+    GlobalMemoryStatus(&m);
+    return m.dwAvailPhys < m.dwAvailVirtual ? m.dwAvailPhys : m.dwAvailVirtual;
+}
+K32 SIZE_T WINAPI LocalCompact(UINT n) { return GlobalCompact(n); }
 K32 VOID WINAPI GlobalMemoryStatus(LPMEMORYSTATUS m)
 {
     struct w32info *w = INFO;

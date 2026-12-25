@@ -578,6 +578,17 @@ static DWORD __far __cdecl g_PolyPolygon(DWORD dc, DWORD p, DWORD c, DWORD n)
 {
     return polypoly(dc, p, c, n, 0, 0);
 }
+static DWORD __far __cdecl g_PolyPolyline(DWORD dc, DWORD p, DWORD c, DWORD n)
+{
+    WORD i, r = 1;
+    DWORD k;
+    for (i = 0; i < (WORD)n; i++, c += 4) {
+        GET(c, &k, 4);
+        r &= g_Polyline(dc, p, k) != 0;
+        p += k * 8;
+    }
+    return r;
+}
 static DWORD __far __cdecl g_CreatePolyPolygonRgn(DWORD p, DWORD c, DWORD n, DWORD mode)
 {
     return polypoly(0, p, c, n, mode, 1);
@@ -708,6 +719,7 @@ const struct w32imp __far w32_gditab[] = {      /* GDI32                  */
     F("Polyline", g_Polyline, 3),
     F("Polygon", g_Polygon, 3),
     F("PolyPolygon", g_PolyPolygon, 4),
+    F("PolyPolyline", g_PolyPolyline, 4),
     F("CreatePolygonRgn", g_CreatePolygonRgn, 3),
     F("CreatePolyPolygonRgn", g_CreatePolyPolygonRgn, 4),
     F("LPtoDP", g_LPtoDP, 3),

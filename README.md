@@ -187,7 +187,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | **6.6.2** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 | 386 | in Prüfung (Testfassung *test-6.7*): Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
-| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell läuft schon |
+| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell und WinImage laufen schon |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

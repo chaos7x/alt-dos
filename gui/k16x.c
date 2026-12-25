@@ -305,6 +305,107 @@ fail:
     r->ax = 0x8022;                             /* ungueltiger Selektor  */
     return 1;
 }
+/* INT 13h fuer Diskettenlaufwerke (WinImage, auch unter Win32s ueber seine
+   16-Bit-DLL): ueber DosOpenDrive, das Laufwerk ist je Aufruf offen. Fremde
+   Formate (DMF, 82 Spuren) gehen nur, soweit sie das Dateisystem kennt.
+   Festplatten bleiben zu. -> 1 erledigt */
+WORD API GetDriveType(WORD d);
+static struct fapi_fsinfo i13f;                 /* nicht in DGROUP: Aufrufe */
+#define I13(fn, a, p) fapi_sel(fn, SELOF((void FAR *)(p)), a, OFFOF((void FAR *)(p)), 0)
+int dos_int13(void FAR *rv)
+{
+    struct dregs FAR *r = rv;
+    BYTE fn = r->ax >> 8, dl = (BYTE)r->dx;
+    static struct fapi_fmttrack ft;
+    WORD spt, n, h, x, i;
+    DWORD lba;
+    BYTE e = 1;                                 /* ungueltiger Aufruf     */
+    r->fl &= ~1;
+    if (dl > 1 || GetDriveType(dl) != 2) {
+        if (fn == 0)                            /* Zuruecksetzen          */
+            r->ax = 0;
+        else if (fn == 8 && dl < 0x80)          /* kein solches Laufwerk  */
+            r->ax = r->bx = r->cx = 0, r->dx = GetDriveType(0) == 2;
+        else if (fn == 0x15)
+            r->ax &= 0xFF;
+        else
+            r->ax = 0x0100, r->fl |= 1;
+        return 1;
+    }
+    switch (fn) {
+    case 0x00: case 0x04: case 0x16: case 0x17: case 0x18:
+        r->ax = fn == 4 ? r->ax & 0xFF : 0;
+        return 1;
+    case 0x08:                                  /* 1,44 MB, 80 Spuren     */
+        r->ax = 0;
+        r->bx = 4;
+        r->cx = 79 << 8 | 18;
+        r->dx = 1 << 8 | (GetDriveType(1) == 2 ? 2 : 1);
+        r->es = r->di = 0;
+        return 1;
+    case 0x15:
+        r->ax = 0x0200;                         /* mit Wechselleitung     */
+        return 1;
+    case 0x02: case 0x03: case 0x05:
+        break;
+    default:
+        r->ax = 0x0100;
+        r->fl |= 1;
+        return 1;
+    }
+    x = I13(NK_QFSINFO, dl, &i13f);
+    if (!NK_FAILED(x) && !i13f.sectors && !(i13f.flags & FSI_NOMEDIA)) {
+        I13(NK_FREESPACE, dl, &i13f.sectors);  /* noch nie angesehen: das */
+        x = I13(NK_QFSINFO, dl, &i13f);              /* Format kennt der Kernel */
+    }                                           /* erst danach             */
+    if (NK_FAILED(x) || (i13f.flags & FSI_NOMEDIA)) {
+        r->ax = 0x8000;                         /* nicht bereit           */
+        r->fl |= 1;
+        return 1;
+    }
+    i = (WORD)i13f.sectors;
+    if (fn == 5) {                              /* ES:BX = CHRN-Liste, AL
+                                                   Sektoren je Spur       */
+        n = (BYTE)r->ax;
+        ft.cyl = r->cx >> 8 | (r->cx & 0xC0) << 2;
+        ft.head = r->dx >> 8;
+        ft.blocks = n == 8 || n == 9 ? 1440 : n == 15 ? 2400 : n == 36 ? 5760 : 2880;
+        h = fapi_call(NK_OPENDRIVE, dl, DRV_OPEN_LOCK, 0);
+        if (NK_FAILED(h))
+            e = 0x80;
+        else {
+            x = I13(FAPI_FMTTRACK, h, &ft);
+            DosClose(h);
+            e = !NK_FAILED(x) ? 0 : x == NK_E_WP ? 3 : 0x40;
+        }
+    } else {
+        spt = i == 2880 || !i ? 18 : i == 1440 || i == 720 ? 9 : i == 2400 ? 15 :
+              i == 5760 ? 36 : i == 3360 ? 21 : 18;
+        n = (r->ax & 0xFF);
+        x = (r->cx & 0x3F) - 1;
+        lba = (DWORD)((r->cx >> 8 | (r->cx & 0xC0) << 2) * 2 + (r->dx >> 8)) * spt + x;
+        if (n && n <= 127 && x < spt) {
+            h = fapi_call(NK_OPENDRIVE, dl, (fn == 3 ? DRV_OPEN_LOCK : DRV_OPEN_READ) | DRV_OPEN_LBA, 0);
+            if (NK_FAILED(h))
+                e = 0x80;
+            else {
+                i13f.sectors = lba;
+                if (NK_FAILED(I13(NK_SEEK, h, &i13f.sectors)))
+                    e = 4;                      /* Sektor nicht gefunden  */
+                else {
+                    x = fapi_sel(fn == 3 ? NK_WRITE : NK_READ, r->es, h, r->bx, n << 9);
+                    e = x == n << 9 ? 0 : x == NK_E_WP ? 3 : 4;
+                }
+                DosClose(h);
+            }
+        }
+    }
+    r->ax = e << 8 | (e ? 0 : n);
+    if (e)
+        r->fl |= 1;
+    return 1;
+}
+
 /* op 0: Zugriffsrechte lesen (wie LAR, Byte 5 + Bit 4-7 von Byte 6),
    op 1: setzen - nur Code/Daten umschalten */
 WORD API SelectorAccessRights(WORD s, WORD op, WORD val)

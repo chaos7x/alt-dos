@@ -637,5 +637,8 @@ const struct w32imp __far w32_sys[] = {
     F("SysFault", s_Fault, 3),
     F("SysFail", s_Fail, 1),
     F("SysLog", s_Log, 1),
+    F("SysUtReg", w32_UtReg, 1),
+    F("SysUtCall", w32_UtCall, 1),
+    F("SysUtFree", w32_UtFree, 1),
     { 0, 0, 0 }
 };

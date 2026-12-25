@@ -56,6 +56,19 @@ struct w32regs {                        /* SysDos: INT 21h, DS = ES =
 
 struct w32find { unsigned long fn, nargs; };
 
+/* Universal Thunk (win32/k32ut.c, gui/w32ut.c): lib und fn vorn schreibt
+   SysUtReg zurueck */
+#define W32UT_MAX       0xFFF0UL        /* je Stueck                      */
+#define W32UT_NREG      12
+#define W32UT_NVAR      16
+struct w32ut {
+    unsigned long lib, fn;
+    unsigned long dll, init, proc, cb;  /* nur SysUtReg                   */
+    unsigned long buf, user, nreg, nvar;
+    struct { unsigned long off, len; } r[W32UT_NREG];
+    unsigned long var[W32UT_NVAR];      /* Adressen der Zeiger            */
+};
+
 struct w32info {                        /* SysInfo -> Puffer              */
     unsigned long ram_kb, free_kb, swap_kb, swapfree_kb;
     unsigned long oemcp, drives, cpu;   /* cpu = 3, 4, 5 ...              */
@@ -72,5 +85,7 @@ struct w32info {                        /* SysInfo -> Puffer              */
    SysExit(Rueckgabewert)
    SysDriveType(Nr)                      wie GetDriveType von Win16
    SysAlive(hInst)                       laeuft diese Task noch?
+   SysUtReg(struct w32ut *)              16-Bit-DLL laden, 0 = Fehler
+   SysUtCall(struct w32ut *), SysUtFree(DLL)
    SysLog(Text)                          GUI.LOG                          */
 #endif

@@ -117,6 +117,18 @@ static LONG call_dlgproc(struct dlg *d, WORD m, WORD wp, DWORD lp)
     return (short)call16((void FAR *)d->proc, d->hinst, 5, dq);
 }
 
+/* Dialog h eines Win32-Programms, das nicht t ist? Seine Dialogprozedur
+   laeuft nur auf dem Stapel der eigenen Task - send_msg geht dann den Weg
+   ueber die Hauptschleife statt direkt durch DefDlgProc (WinImage: der
+   Task-Manager beim Herunterfahren nahm dem Dialog den Fokus) */
+int dlg_w32far(HWND h, int t)
+{
+    struct dlg *d = w32_on ? dptr_(h) : 0;
+    struct wnd FAR *w;
+    return d && !d->internal && (w = wptr(h)) != 0 && w->task != t && w->task >= 0 &&
+           w32_task(w->task);
+}
+
 /* DWL_DLGPROC (Versatz 4 der Fensterbytes, wie Windows): Dialogprozedur
    eines Programmdialogs lesen bzw. setzen. Der 3D-Code von PowerPoint 4
    gibt WM_CTLCOLOR darueber an die Dialogprozedur - vorher stand dort 0,

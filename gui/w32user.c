@@ -5,6 +5,8 @@
  * w32sig.h, Rechtecke und wsprintf in KERNEL32.DLL (win32/k32user.c).
  */
 #include "w32.h"
+BOOL API TrackPopupMenu(HMENU h, WORD fl, short x, short y, short res, HWND w, const RECT FAR *r);
+BOOL API PostAppMessage(WORD t, WORD m, WORD wp, DWORD lp);
 
 WORD  API RegisterClass(void FAR *wcp);
 BOOL  API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp);
@@ -173,17 +175,22 @@ static int is_dlg(HWND h)
     char c[16];
     return GetClassName(h, c, sizeof(c)) && !fstrcmp(c, "#32770");
 }
-/* Eigenschaft mit 32 Bit: das obere Wort unter einem zweiten Namen */
+/* Eigenschaft mit 32 Bit: das obere Wort unter einem zweiten Namen (auch
+   bei einem Atom: CTL3D merkt sich so die alte Fensterprozedur) */
+WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
 static LPCSTR hiname(LPCSTR s, char FAR *b)
 {
     b[0] = '\1';
-    fstrncpy(b + 1, s, 63);
+    if (SELOF(s))
+        fstrncpy(b + 1, s, 63);
+    else if (!GlobalGetAtomName(OFFOF(s), b + 1, 62))
+        b[1] = 0;
     return b;
 }
 static DWORD prop(HWND h, LPCSTR s, DWORD v, char op)   /* g, s, r         */
 {
     char b[64];
-    DWORD o = MAKELONG(GetProp(h, s), SELOF(s) ? GetProp(h, hiname(s, b)) : 0);
+    DWORD o = MAKELONG(GetProp(h, s), GetProp(h, hiname(s, b)));
     if (op == 'g')
         return o;
     if (op == 'r') {
@@ -192,7 +199,7 @@ static DWORD prop(HWND h, LPCSTR s, DWORD v, char op)   /* g, s, r         */
             RemoveProp(h, b);
         return o;
     }
-    if (SELOF(s) && (HIWORD(v) || HIWORD(o)))
+    if (HIWORD(v) || HIWORD(o))
         SetProp(h, b, HIWORD(v));
     return SetProp(h, s, LOWORD(v));
 }
@@ -732,6 +739,57 @@ static DWORD __far __cdecl u_GetClipboardData(DWORD f)
     return h;
 }
 
+static DWORD __far __cdecl u_TrackPopupMenuEx(DWORD m, DWORD fl, DWORD x, DWORD y, DWORD h, DWORD p)
+{
+    (void)p;                            /* freizuhaltende Flaeche         */
+    return TrackPopupMenu(LOWORD(m), LOWORD(fl), LOWORD(x), LOWORD(y), 0, LOWORD(h), 0);
+}
+static DWORD __far __cdecl u_PostThreadMessage(DWORD t, DWORD m, DWORD w, DWORD l)
+{
+    return PostAppMessage(LOWORD(t), LOWORD(m), LOWORD(w), l);
+}
+
+/* ---- Tastenkuerzel: Win16 hat 5 Byte je Eintrag (Bit 7 = letzter), ACCEL 6 --- */
+static DWORD __far __cdecl u_CreateAcceleratorTable(DWORD p, DWORD n)
+{
+    WORD g, i, a[3];
+    BYTE FAR *q;
+    if (!n || n > 256 || !(g = GlobalAlloc(0x40, n * 5)))
+        return 0;
+    q = (BYTE FAR *)GlobalLock(g);
+    for (i = 0; i < (WORD)n; i++, q += 5) {
+        GET(p + i * 6, a, 6);
+        q[0] = (BYTE)((a[0] & 0x1F) | (i + 1 == (WORD)n ? 0x80 : 0));
+        *(WORD FAR *)(q + 1) = a[1];
+        *(WORD FAR *)(q + 3) = a[2];
+    }
+    return SELOF(GlobalLock(g));
+}
+static DWORD __far __cdecl u_CopyAcceleratorTable(DWORD h, DWORD p, DWORD n)
+{
+    const BYTE FAR *q = MKFP(LOWORD(h), 0);
+    WORD i, a[3];
+    if (!LOWORD(h))
+        return 0;
+    for (i = 0; i < 256; i++, q += 5) {
+        if (p) {
+            if (i >= (WORD)n)
+                break;
+            a[0] = q[0] & 0x1F;
+            a[1] = *(const WORD FAR *)(q + 1);
+            a[2] = *(const WORD FAR *)(q + 3);
+            PUT(p + i * 6, a, 6);
+        }
+        if (q[0] & 0x80)
+            return i + 1;
+    }
+    return i;
+}
+static DWORD __far __cdecl u_DestroyAcceleratorTable(DWORD h)
+{
+    return LOWORD(h) && !GlobalFree(LOWORD(h));
+}
+
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_usrtab[] = {      /* USER32                 */
     F("RegisterClassA", u_RegisterClass, 1),
@@ -791,6 +849,11 @@ const struct w32imp __far w32_usrtab[] = {      /* USER32                 */
     F("OemToCharA", u_OemToChar, 2),
     F("CharToOemBuffA", u_CharToOemBuff, 3),
     F("OemToCharBuffA", u_OemToCharBuff, 3),
+    F("TrackPopupMenuEx", u_TrackPopupMenuEx, 6),
+    F("PostThreadMessageA", u_PostThreadMessage, 4),
+    F("CreateAcceleratorTableA", u_CreateAcceleratorTable, 2),
+    F("CopyAcceleratorTableA", u_CopyAcceleratorTable, 3),
+    F("DestroyAcceleratorTable", u_DestroyAcceleratorTable, 1),
     F("SetClipboardData", u_SetClipboardData, 2),
     F("GetClipboardData", u_GetClipboardData, 1),
     { 0, 0, 0 }

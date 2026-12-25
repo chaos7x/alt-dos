@@ -147,7 +147,7 @@ found:
 void w32_end(int t);
 int w32_xcpt(struct fapi_xcpt_info FAR *i);
 /* Task eines 32-Bit-Programms (w32.c)? Ihr Modul hat keine Segmente */
-static int w32_task(int t)
+int w32_task(int t)
 {
     WORD m = wt[t].hmod;
     return w32_on && m && !wm[m - HM1].nseg && !wm[m - HM1].seg_sel;
@@ -2339,6 +2339,8 @@ static void dos_int1(void FAR *rv)
         if (r->n >= 0x34 && r->n <= 0x3D && fp_int(r->n, r->cs, &r->ip))
             return;                             /* Gleitkomma-Emulator    */
         if (r->n == 0x31 && dpmi31(rv))         /* DPMI (k16x.c)        */
+            return;
+        if (r->n == 0x13 && dos_int13(rv))      /* Disketten (k16x.c)     */
             return;
         if (r->n == 0x11 || r->n == 0x12) {     /* Ausstattung, Speicher  */
             r->ax = r->n == 0x11 ? 0x0021 : 640;  /* unten (MSINFO): wie    */

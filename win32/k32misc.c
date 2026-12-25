@@ -839,6 +839,71 @@ K32 HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR p, BOOL sub, DWORD f)
     err(ERROR_CALL_NOT_IMPLEMENTED);
     return INVALID_HANDLE_VALUE;
 }
+K32 BOOL WINAPI FindNextChangeNotification(HANDLE h) { (void)h; return fail(ERROR_INVALID_HANDLE); }
+K32 BOOL WINAPI FindCloseChangeNotification(HANDLE h) { (void)h; return fail(ERROR_INVALID_HANDLE); }
+
+/* ---- ganze Abschnitte einer INI-Datei: "Name=Wert\0...\0\0" -------------------- */
+#define INI_N 2048
+static DWORD ini(LPCSTR sec, LPCSTR key, LPSTR b, DWORD n, LPCSTR f)
+{
+    return f ? GetPrivateProfileStringA(sec, key, "", b, n, f) : GetProfileStringA(sec, key, "", b, n);
+}
+static BOOL ini_put(LPCSTR sec, LPCSTR key, LPCSTR v, LPCSTR f)
+{
+    return f ? WritePrivateProfileStringA(sec, key, v, f) : WriteProfileStringA(sec, key, v);
+}
+K32 DWORD WINAPI GetPrivateProfileSectionA(LPCSTR sec, LPSTR b, DWORD n, LPCSTR f)
+{
+    char *k, *v = 0, *p;
+    u32 o = 0, a, l;
+    if (n < 2)
+        return 0;
+    if (!sec || (k = HeapAlloc(heap0, HEAP_ZERO_MEMORY, 2 * INI_N)) == 0) {
+        b[0] = b[1] = 0;
+        return 0;
+    }
+    v = k + INI_N;
+    ini(sec, 0, k, INI_N, f);
+    for (p = k; *p; p += slen(p) + 1) {
+        ini(sec, p, v, INI_N, f);
+        a = slen(p);
+        l = slen(v);
+        if (o + a + l + 3 > n) {        /* zu klein: n - 2 wie Windows    */
+            o = n - 1;
+            break;
+        }
+        mcpy(b + o, p, a);
+        b[o + a] = '=';
+        mcpy(b + o + a + 1, v, l + 1);
+        o += a + l + 2;
+    }
+    b[o] = 0;
+    if (o < 2)
+        b[1] = 0;
+    HeapFree(heap0, 0, k);
+    if (o == n - 1)
+        b[--o] = 0;
+    return o;
+}
+K32 BOOL WINAPI WritePrivateProfileSectionA(LPCSTR sec, LPCSTR s, LPCSTR f)
+{
+    char k[128];
+    u32 i;
+    BOOL ok;
+    if (!sec)
+        return ini_put(0, 0, 0, f);
+    ok = ini_put(sec, 0, 0, f);
+    for (; s && *s; s += slen(s) + 1) {
+        for (i = 0; s[i] && s[i] != '=' && i < sizeof(k) - 1; i++)
+            k[i] = s[i];
+        k[i] = 0;
+        if (i)
+            ok &= ini_put(sec, k, s[i] == '=' ? s + i + 1 : "", f);
+    }
+    return ok;
+}
+K32 DWORD WINAPI GetProfileSectionA(LPCSTR sec, LPSTR b, DWORD n) { return GetPrivateProfileSectionA(sec, b, n, 0); }
+K32 BOOL WINAPI WriteProfileSectionA(LPCSTR sec, LPCSTR s) { return WritePrivateProfileSectionA(sec, s, 0); }
 
 void misc_init(void)
 {

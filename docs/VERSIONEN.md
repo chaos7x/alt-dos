@@ -30,8 +30,8 @@ AT-DOS 6.8 (seit 25.12.2026 auf `main`, Entscheidung des Nutzers: 6.7 und
 `WIN16.DLL` (`docs/GUI-WIN16.md`), dazu die Systemsteuerung nach
 Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
 „Ausbau 6.8“, „Diagnose“) und lange Namen in den Dateidialogen
-(`docs/GUI-WIN16.md`), außerdem Win32s Stufe W1 und W2
-(FreeCell spielbar, `docs/WIN32S.md`), und Borland Pascal 7.0 und
+(`docs/GUI-WIN16.md`), außerdem Win32s Stufe W1 bis W3
+(FreeCell, WinImage und SPlot laufen, `docs/WIN32S.md`), und Borland Pascal 7.0 und
 Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`).
 
 AT-DOS 6.7 zur Prüfung (Entscheidung des Nutzers, 25.12.2026: „Erst die

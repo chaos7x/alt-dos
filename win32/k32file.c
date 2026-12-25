@@ -418,7 +418,12 @@ static DWORD give(LPSTR d, u32 n, const char *s)        /* Laenge oder Bedarf */
 K32 DWORD WINAPI GetCurrentDirectoryA(DWORD n, LPSTR p)
 {
     char b[MAX_PATH];
-    return cur_dir(cur_drive(), b) ? give(p, n, b) : 0;
+    u32 k;
+    if (!cur_dir(cur_drive(), b))
+        return 0;
+    if ((k = slen(b)) > 3 && b[k - 1] == '\\')  /* nur der Stamm endet mit \ */
+        b[k - 1] = 0;
+    return give(p, n, b);
 }
 K32 BOOL WINAPI SetCurrentDirectoryA(LPCSTR n)
 {
@@ -440,7 +445,7 @@ K32 BOOL WINAPI SetCurrentDirectoryA(LPCSTR n)
 K32 DWORD WINAPI GetFullPathNameA(LPCSTR n, DWORD max, LPSTR out, LPSTR *file)
 {
     char b[MAX_PATH * 2];
-    u32 o, k, r, start = 3;
+    u32 o, k, r, start = 3, weg;
     if (!n || !*n)
         return 0;
     if ((n[0] == '\\' || n[0] == '/') && (n[1] == '\\' || n[1] == '/')) {
@@ -464,6 +469,7 @@ K32 DWORD WINAPI GetFullPathNameA(LPCSTR n, DWORD max, LPSTR out, LPSTR *file)
         if (b[o - 1] != '\\')
             b[o++] = '\\';
     }
+    weg = !*n;                          /* endet auf ".": ohne \ hinten   */
     while (*n && o < MAX_PATH) {
         while (*n == '\\' || *n == '/')
             n++;
@@ -471,6 +477,7 @@ K32 DWORD WINAPI GetFullPathNameA(LPCSTR n, DWORD max, LPSTR out, LPSTR *file)
             ;
         if (!k)
             break;
+        weg = n[0] == '.' && (k == 1 || k == 2 && n[1] == '.') && !n[k];
         if (k == 1 && n[0] == '.')
             ;
         else if (k == 2 && n[0] == '.' && n[1] == '.') {
@@ -487,6 +494,8 @@ K32 DWORD WINAPI GetFullPathNameA(LPCSTR n, DWORD max, LPSTR out, LPSTR *file)
         }
         n += k;
     }
+    if (weg && o > start && b[o - 1] == '\\')
+        o--;
     b[o] = 0;
     r = give(out, max, b);
     if (r < max && file) {

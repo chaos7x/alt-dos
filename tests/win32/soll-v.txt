@@ -1,0 +1,105 @@
+status.lage 0 1 1
+status.parts 1
+status.text 6 Bereit
+status.setparts 1
+status.getparts 3 100 180 -1
+status.set 1 1 0
+status.get 200000d 	Mitte	rechts
+status.len 7
+status.borders 1 0 2 2
+status.simple 0
+status.simple2 1 1
+status.rect0 0 2 100
+status.rect1 102 2 180
+status.wtext Bereit
+status.owner: draw(0,1234)
+tool.count 6
+tool.size 160017
+tool.rect 0,2,23,24
+tool.rect 23,2,46,24
+tool.rect 46,2,54,24
+tool.rect 54,2,77,24
+tool.rect 77,2,100,24
+tool.rect 100,2,123,24
+tool.hoehe 28
+tool.state 4 0 -1
+tool.index 4 -1
+tool.check 1 1 0 0
+tool.enable 1 0
+tool.hide 1 0
+tool.rect3 31,2,54,24
+tool.rectversteckt 0
+tool.getbutton 1 12 0
+tool.getbutton9 0
+tool.insert 1 6 1
+tool.delete 1 0 7
+tool.bitmap 3 1 1
+tool.rows 1
+tool.tips 1
+tool.tipzahl 5
+tool.unten 4
+tool.klick: cmd(10,0)
+tool.grau:
+tool.gruppe: cmd(13,0)
+tool.gruppe2 1 0
+tool.strings 1 0
+ud.text 998
+ud.pos 3e6
+ud.range 5dc
+ud.setpos 998
+#ud.text2 1,499
+ud.hoch: cmd(300,256) delta(1499,1) cmd(300,1024) cmd(300,768) v(4,1500) v(8,1500) delta(1500,1) v(4,1500) v(8,1500)
+ud.runter: delta(1500,-1) cmd(300,1024) cmd(300,768) v(4,1499) v(8,1499)
+ud.taste: delta(1499,-1) cmd(300,1024) cmd(300,768) v(4,1498)
+ud.clip 1498 5da
+ud.base 10 10 0
+ud.hex 0x00FF
+ud.accel 1
+ud.accel2 2 5
+ud.buddy 1
+pb.set 40 0 0
+pb.range 640000
+pb.step 10 30
+pb.nach 40
+pb.ueber 55
+pb.delta 55
+pb.ende 60
+pb.getrange 10 60
+tk.vor 0 100 20 1
+tk.pos 4
+tk.klemmt 10
+tk.ticks 11
+tk.page 2 2
+tk.rechts: h(1,0) h(8,0)
+tk.bild: h(2,0) h(8,0)
+tk.ende: h(7,0)
+tk.nach 10
+#tk.bahn 8 9 192 13
+#tk.schieber 181 2 192 23
+il.masked 0
+il.count 3
+il.size 1 16 16
+il.bk ffffffff ffffffff
+il.icon 3
+il.info 1 16 16
+il.info9 0
+il.punkte0 c0c0c0 808080 c0c0c0
+il.punkte1 c0c0c0 000000 c0c0c0
+il.punkte2 0000ff 808080 0000ff
+il.punkte3 c0c0c0 000000 c0c0c0
+il.remove 1 4 0
+il.rueckt c0c0c0 000000
+il.merge 1 24 24
+il.geticon 1
+il.destroy 1 1
+il.null 0
+tt.add 1
+tt.add2 1 1
+tt.text Hinweis
+tt.neu Neu
+tt.sichtbar 0
+tt.del 1
+eff 0 0 1
+lb.item 0
+lb.drag 1
+status.id 100
