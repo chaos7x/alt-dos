@@ -937,7 +937,10 @@ QEMU: GUI.EXE 3 % → 0 %; W16TEST 115 OK; Excel 5 startet unverändert.
   der Takt direkt (`values_update`, GetDC): Säulen nur um den
   Unterschied, Texte nur bei neuem Wert und deckend.
 - Der Verlauf wird nicht mehr neu gezeichnet, sondern gerollt
-  (`GuiScrollWindow`, neu in `native.txt`): alle zwei Messungen um den
+  (`GuiScrollWindow`, neu in `native.txt`; auf `main` stand es bis
+  25.12.2026 hinter `GnSetHotKey`/`GnExecDir`, der Task-Manager aus 6.6
+  rief unter 6.7 deshalb die falsche Funktion – jetzt Nummern wie 6.6
+  und 5.x, `# @FEST` in `native.txt` prüft das beim Bauen): alle zwei Messungen um den
   Gitterabstand (16 Punkte). Das Gitter bleibt dabei gleich, also wandert
   nur das Band zwischen niedrigstem und höchstem Punkt der Kurve. 8 Punkte
   je Messung, Ring mit 256 Messungen (vorher 64, auf die Breite gestreckt;

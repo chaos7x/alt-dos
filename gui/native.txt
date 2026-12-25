@@ -180,11 +180,12 @@ sndPlaySound
 # Medienwiedergabe MEDIA.EXE (18.12.2026)
 mciSendString
 mciGetErrorString
+# Verlauf im Task-Manager rollen (22.12.2026)
+ScrollWindow
+# @FEST 6C50D643 (6.6/5.6 freigegeben: alles darueber behaelt Nummer und Worte)
 # Tastenkombinationen des Programm-Managers (21.12.2026)
 GnSetHotKey
 GnExecDir
-# Verlauf im Task-Manager rollen (22.12.2026)
-ScrollWindow
 # Systemsteuerung: Desktop, Maus, Schreibmarke (23.12.2026)
 SystemParametersInfo
 SetCaretBlinkTime
