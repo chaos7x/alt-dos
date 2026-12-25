@@ -178,6 +178,12 @@ msgstr "ENTER=Start FDISK  F3=Quit Setup"
 msgid "Auf der Festplatte ist noch kein Laufwerk für AT-DOS eingerichtet."
 msgstr "There is no drive for AT-DOS on the hard disk yet."
 
+msgid "Startet dann nicht die Diskette (\"Kein Betriebssystem\"), stellen Sie"
+msgstr "If the diskette does not start then (\"Kein Betriebssystem\"), move"
+
+msgid "im BIOS-Setup Laufwerk A: in der Startreihenfolge nach vorn."
+msgstr "drive A: to the front of the boot order in the BIOS setup."
+
 msgid "Startet dann nicht die CD (\"Kein Betriebssystem\"), stellen Sie im"
 msgstr "If the CD does not start (\"Kein Betriebssystem\"), move the CD"
 
@@ -350,14 +356,50 @@ msgstr "All files are on the Setup CD. F3 takes you to the"
 msgid "Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...)."
 msgstr "command prompt (FDISK, FORMAT, CHKDSK, EDIT, ...)."
 
-msgid "Sie brauchen alle   Setup-Disketten. Diskette 1 ist zugleich eine"
-msgstr "You will need all   Setup diskettes. Diskette 1 is also an"
+msgid "Sie brauchen alle   Setup-Disketten oder Diskette 1 und die Setup-"
+msgstr "You will need all   Setup diskettes, or diskette 1 and the Setup"
 
-msgid "Notfalldiskette: mit F3 kommen Sie zur Eingabeaufforderung (FDISK,"
-msgstr "emergency diskette: F3 takes you to the command prompt"
+msgid "CD. Diskette 1 ist zugleich eine Notfalldiskette: mit F3 kommen Sie"
+msgstr "CD. Diskette 1 is also an emergency diskette: F3 takes you to the"
 
-msgid "FORMAT, CHKDSK, EDIT, ...)."
-msgstr "(FDISK, FORMAT, EDIT, ...)."
+msgid "zur Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...)."
+msgstr "command prompt (FDISK, FORMAT, CHKDSK, EDIT, ...)."
+
+msgid "Diskette 1 und die CD eingelegt, Setup macht dann weiter."
+msgstr "diskette and the CD in place, Setup will then continue."
+
+msgid "Von den Setup-Disketten"
+msgstr "From the diskettes"
+
+msgid "Von der Setup-CD (ohne Diskettenwechsel)"
+msgstr "From the Setup CD (no disk changes)"
+
+msgid "Von welchem Medium soll Setup AT-DOS einrichten?"
+msgstr "Where should Setup install AT-DOS from?"
+
+msgid "Mit den Pfeiltasten markieren, mit der EINGABETASTE bestätigen."
+msgstr "Select with the arrow keys, then press ENTER."
+
+msgid "Die Setup-CD liegt im Laufwerk."
+msgstr "The Setup CD is in the drive."
+
+msgid "Die CD im Laufwerk gehört zu einer anderen Version von AT-DOS."
+msgstr "The CD in the drive belongs to another version of AT-DOS."
+
+msgid "Es liegt noch keine Setup-CD im CD-Laufwerk."
+msgstr "There is no Setup CD in the drive yet."
+
+msgid "Setup hat kein CD-Laufwerk gefunden."
+msgstr "Setup did not find a CD drive."
+
+msgid "EINGABE=Weiter  ESC=Zurück  F3=Setup beenden"
+msgstr "ENTER=Continue  ESC=Back  F3=Quit Setup"
+
+msgid "Legen Sie die Setup-CD in das CD-Laufwerk und drücken Sie die"
+msgstr "Insert the Setup CD into the CD drive and press ENTER."
+
+msgid "EINGABETASTE. Die Diskette 1 bleibt in ihrem Laufwerk."
+msgstr "Leave diskette 1 in its drive."
 
 msgid "Weiter mit der EINGABETASTE."
 msgstr "Press ENTER to continue."

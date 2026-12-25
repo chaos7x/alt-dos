@@ -137,7 +137,8 @@ Was im Release liegt:
 - `atdos-cd.iso` (ab 6.6) – die Setup-CD wie bei Windows NT/2000:
   alle Disketten auf einer CD, man startet direkt von ihr. Ist AT-DOS schon
   eingerichtet, fragt die CD kurz nach einer Taste und startet sonst von
-  der Festplatte.
+  der Festplatte. Kann der Rechner nicht von CD starten (viele alte PCs,
+  Adaptec AHA-154x), ab 6.7 Diskette 1 starten und dort die CD wählen.
 
 ### Mit QEMU (am schnellsten)
 

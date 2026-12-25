@@ -26,6 +26,9 @@
  * Setup-CD (6.6, wie NT/2000): im Stamm Diskette 1 (davon startet die
  * CD, boot/cdboot.asm), die weiteren Disketten in \DISK2 ... \DISKn mit
  * eigener SETUP.ID - Setup kopiert dann alles ohne Wechsel (on_cd).
+ * Start von Diskette 1 (Wunsch des Nutzers, 25.12.2026: am Adaptec AHA-154x
+ * und an den meisten 386/486 startet keine CD): Setup fragt, ob es von den
+ * Disketten oder von der Setup-CD kopieren soll (ask_medium).
  * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
  * gleiche Erkennung, ersetzt nur, was in der CONFIG.SYS zwischen den
  * Marken steht (alte Fassung CONFIG.BAK).
@@ -33,6 +36,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "gptlib.h"
+#include "../build/atver.h"
 
 #define A_BG    0x1F                    /* weiss auf blau               */
 #define A_HI    0x1E                    /* gelb auf blau                */
@@ -60,6 +64,7 @@ static char lang[8];                    /* LANG=: "DE", "EN" oder ""      */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
 static void insert_disk(unsigned n);
 static unsigned on_cd;                  /* Quelle ist die Setup-CD       */
+static unsigned from_fd;                /* ... aber von Diskette gestartet */
 static char sub[8];                     /* "DISKn\\" auf der CD, sonst "" */
 static int drv_loaded(const char *name);
 
@@ -689,7 +694,8 @@ static void find_target(void)
             at(7, 4, "Soll AT-DOS darauf eingerichtet werden, legen Sie mit FDISK eine");
             at(8, 4, "Partition an (Men\x81punkt 1; bei mehreren Platten erst mit Punkt 5");
             at(9, 4, "die Platte w\x84hlen). Danach startet der Computer neu; lassen Sie");
-            at(10, 4, on_cd ? "die Setup-CD im Laufwerk, Setup macht dann weiter." :
+            at(10, 4, from_fd ? "Diskette 1 und die CD eingelegt, Setup macht dann weiter." :
+                              on_cd ? "die Setup-CD im Laufwerk, Setup macht dann weiter." :
                               "die Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
             at(12, 4, "Mehr als vier Partitionen oder GPT: F6 startet CFDISK.");
             }
@@ -732,11 +738,15 @@ static void find_target(void)
             at(5, 4, "Auf der Festplatte ist noch kein Laufwerk f\x81r AT-DOS eingerichtet.");
             at(7, 4, "Setup startet jetzt FDISK. Legen Sie dort eine prim\x84re DOS-Partition");
             at(8, 4, "an (Men\x81punkt 1). Danach startet der Computer neu; lassen Sie die");
-            at(9, 4, on_cd ? "Setup-CD im Laufwerk, Setup macht dann weiter." :
+            at(9, 4, from_fd ? "Diskette 1 und die CD eingelegt, Setup macht dann weiter." :
+                             on_cd ? "Setup-CD im Laufwerk, Setup macht dann weiter." :
                              "Setup-Diskette 1 im Laufwerk, Setup macht dann weiter.");
-            if (on_cd) {                /* z. B. ASUS P3B-F: Platte zuerst */
+            if (on_cd && !from_fd) {    /* z. B. ASUS P3B-F: Platte zuerst */
                 at(11, 4, "Startet dann nicht die CD (\"Kein Betriebssystem\"), stellen Sie im");
                 at(12, 4, "BIOS-Setup das CD-Laufwerk in der Startreihenfolge nach vorn.");
+            } else {                    /* z. B. ASUS ISA-386C: C: zuerst */
+                at(11, 4, "Startet dann nicht die Diskette (\"Kein Betriebssystem\"), stellen Sie");
+                at(12, 4, "im BIOS-Setup Laufwerk A: in der Startreihenfolge nach vorn.");
             }
             wait_enter();
             run("FDISK.EXE", "");
@@ -1993,6 +2003,99 @@ static void hw_main(void)
     DosShutdown(1);
 }
 
+/* ---- Disketten oder CD ---- */
+/* Setup-CD in einem CD-Laufwerk suchen: src, ndisk und kb_all gelten danach
+   fuer die CD. Die Version muss zur Diskette passen (Bezeichnung
+   "ATDOS_6_7", build.sh) - sonst kaeme z. B. ein System fuer den 386 auf
+   einen 286. Ergebnis CD_*, ohne CD_OK bleibt alles, wie es war */
+enum { CD_NODRV, CD_NONE, CD_OTHER, CD_OK };
+static int find_cd(void)
+{
+    static struct fapi_label lb;
+    static char want[] = "ATDOS_" ATDOS_VER;
+    unsigned d, i, old = src;
+    int r = CD_NODRV;
+    for (i = 0; want[i]; i++)
+        if (want[i] == '.')
+            want[i] = '_';
+    for (d = 2; d < 26; d++) {
+        if (DosQFSInfo(d, &fi) || fi.bsize != 2048)
+            continue;
+        if (r == CD_NODRV)
+            r = CD_NONE;
+        if (fi.flags & FSI_NOMEDIA)
+            continue;
+        src = d;
+        if (disk_id() != 1)
+            continue;
+        mk(path, src, "DISK2\\SETUP.ID");
+        if (exists(path)) {
+            lb.label[0] = 0;
+            if (!DosLabel(d, &lb, 0) && same(lb.label, want))
+                return CD_OK;
+            r = CD_OTHER;
+        }
+    }
+    src = old;
+    disk_id();
+    return r;
+}
+
+static void ask_medium(void)
+{
+    static const char *const m_txt[2] = {
+        "Von den Setup-Disketten",
+        "Von der Setup-CD (ohne Diskettenwechsel)"
+    };
+    unsigned sel, i, k, fd = src;
+    int r = find_cd();
+    sel = r == CD_OK;                   /* CD liegt schon ein: Vorgabe  */
+    src = fd;
+    for (;;) {
+        screen("EINGABE=Weiter  F3=Setup beenden");
+        at(5, 4, "Von welchem Medium soll Setup AT-DOS einrichten?");
+        at(7, 4, "Mit den Pfeiltasten markieren, mit der EINGABETASTE best\x84tigen.");
+        at(12, 4, r == CD_OK ? "Die Setup-CD liegt im Laufwerk." :
+                  r == CD_OTHER ? "Die CD im Laufwerk geh\x94rt zu einer anderen Version von AT-DOS." :
+                  r == CD_NONE ? "Es liegt noch keine Setup-CD im CD-Laufwerk." :
+                                 "Setup hat kein CD-Laufwerk gefunden.");
+        do {
+            for (i = 0; i < 2; i++)
+                VioWrtStrAtt(9 + i, 6, m_txt[i], i == sel ? A_BAR : A_BG);
+            k = key();
+            if (k == K_F3)
+                leave();
+            if (k == K_UP || k == K_DOWN)
+                sel = !sel;
+        } while (k != 13);
+        if (!sel) {
+            disk_id();                  /* Zahlen der Diskette          */
+            return;
+        }
+        r = find_cd();                  /* neu lesen: CD eben eingelegt */
+        if (r == CD_OK) {
+            on_cd = from_fd = 1;
+            return;
+        }
+        if (r != CD_NODRV) {
+            screen("EINGABE=Weiter  ESC=Zur\x81" "ck  F3=Setup beenden");
+            at(5, 4, "Legen Sie die Setup-CD in das CD-Laufwerk und dr\x81" "cken Sie die");
+            at(6, 4, "EINGABETASTE. Die Diskette 1 bleibt in ihrem Laufwerk.");
+            if (r == CD_OTHER)
+                at(8, 4, "Die CD im Laufwerk geh\x94rt zu einer anderen Version von AT-DOS.");
+            while ((k = key()) != 13 && k != 27)
+                if (k == K_F3)
+                    leave();
+            r = find_cd();
+            if (r == CD_OK && k == 13) {
+                on_cd = from_fd = 1;
+                return;
+            }
+            src = fd;
+        }
+    }
+}
+
 void main(void)
 {
     char *a;
@@ -2033,6 +2136,9 @@ void main(void)
     }
     mk(path, src, "DISK2\\SETUP.ID");
     on_cd = exists(path);
+    if (FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) || cs[1] != ':')
+        cs[0] = cs[1] = 0;
+    from_fd = on_cd && (cs[0] == 'A' || cs[0] == 'B');   /* A:, SETUP D: */
     if (FAPI_FAILED(DosGetEnv("LANG", lang, sizeof(lang))))
         lang[0] = 0;
     k = VioSetMode(1);
@@ -2051,20 +2157,22 @@ void main(void)
         at(10, 4, "Alle Dateien liegen auf der Setup-CD. Mit F3 kommen Sie zur");
         at(11, 4, "Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...).");
     } else {
-        at(10, 4, "Sie brauchen alle   Setup-Disketten. Diskette 1 ist zugleich eine");
+        at(10, 4, "Sie brauchen alle   Setup-Disketten oder Diskette 1 und die Setup-");
         {
             static char nd[2];
             nd[0] = (char)('0' + ndisk);    /* Zahl aus SETUP.ID          */
             at(10, 22, nd);
         }
-        at(11, 4, "Notfalldiskette: mit F3 kommen Sie zur Eingabeaufforderung (FDISK,");
-        at(12, 4, "FORMAT, CHKDSK, EDIT, ...).");
+        at(11, 4, "CD. Diskette 1 ist zugleich eine Notfalldiskette: mit F3 kommen Sie");
+        at(12, 4, "zur Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...).");
     }
     at(14, 4, "Weiter mit der EINGABETASTE.");
     wait_enter();
 
     hw_read(src);
     detect();                           /* vor find_target: VirtIO-Platte */
+    if (!on_cd && src < 2)              /* erst jetzt: CD an PCI-Karte  */
+        ask_medium();
     /* HPFS.IFS von Diskette 1: HPFS-Partitionen aus FDISK formatieren
        (UHPFS) und darauf einrichten oder aktualisieren */
     if (!drv_loaded("HPFS.IFS")) {
@@ -2196,7 +2304,7 @@ void main(void)
         hw_names();
         show_list(11);
     }
-    if (on_cd) {                        /* cdboot.asm fragt 5 s nach     */
+    if (on_cd && !from_fd) {            /* cdboot.asm fragt 5 s nach     */
         at(7, 4, "Der Computer startet in   Sekunden neu (EINGABE: sofort).");
         at(8, 4, "Die CD kann im Laufwerk bleiben: ohne Tastendruck startet AT-DOS");
         at(9, 4, "danach von der Festplatte.");
