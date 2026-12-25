@@ -1174,22 +1174,13 @@ in native.txt, `gdi_move` ohne 2D-Einheit bei 256 Farben, `eqs`; alles
 286-Code). Der SYSINFO-Teil (Threads) betrifft 5.x nicht. `ScrollWindow`
 steht in native.txt auf 5.x direkt hinter mciGetErrorString – GnSetHotKey/
 GnExecDir (Programm-Manager 21.12.) beim Rückport dahinter anhängen.
-(142) Grafik-DDI 1.2 `DDI_SYNC` (main 8f4f4f74, 23.12.2026): die Karte
-arbeitet neben der CPU, `b8_bank` ruft `acc_sync` vor jedem Zugriff auf
-den Bildspeicher; `include/fapi_abi.h`, `gui/gdi.c` (`acc_run`,
-`acc_fill`/`acc_move` Karte zuerst, `rfill`), alles 286-Code. Hilft erst,
-wenn W32.SYS/CIRRUS.SYS `DDI_SYNC` können (heute nur `S3VIRGE.SYS`, 386
-und PCI, bleibt auf 6.7); für die gemeinsame Schnittstelle trotzdem
-mitnehmen. Die Startpanik-Korrektur (3b709020) betrifft 5.x nicht (kein
-`kinit_done`).
+(142) erledigt 25.12.2026 – Grafik-DDI 1.2 `DDI_SYNC` (main 8f4f4f74), GUI-Seite; W32.SYS/CIRRUS.SYS
+können es nicht, für sie ändert sich nichts.
 (143) erledigt 23.12.2026 – SYSINFO sucht das BIOS-ROM nur einmal ab
 (main 0e3c9c88, auch 5.6).
 
-(143) Kinder versteckter Fenster machen darunter nichts ungültig (main
-5d2c9df3, 6.6 785f011a, 23.12.2026): gui/user.c `expose_kid` – sonst
-bleiben in Access ab der zweiten Auswahl Teile der Liste stehen; R_MSG
-USER.Expose.sb.kind.* (Soll + Gegenproben). Reiner GUI-Code (-2).
-Prüfen: „Gesuchter Artikel“ dreimal rollen und wählen (keine Reste).
+(143) erledigt 25.12.2026 – Kinder versteckter Fenster machen darunter nichts
+ungültig (main 5d2c9df3, `expose_kid`/`vis_all`).
 
 (144) erledigt 23.12.2026 – SETUP löscht beim Aktualisieren die alten
 .ICO-Dateien aus `\DOS` und `\DOS\GUI` (main 933d5eda, nur nach Name,
@@ -1214,19 +1205,10 @@ mit Besitzer, fest/beweglich/abgebbar (`kernel/memmap.c`, KTEXT3,
 `rv_pass` (rbox.c), dort nachziehen. `apps/task_mem.c` hat den Teil unter
 `#ifdef PROC_MEMMAP`, auf main fällt er weg.
 
-(148) SDK/DDK-Schnittstellen Stufe S1 (main 4a1df493, 23.12.2026):
-`#pragma pack(push, 1)` in den gemeinsamen Headern (`fapi_abi.h`,
-`drv.h`, `ifsmod.h`, `fx.h`, `net.h` …), DevHlp `DH_VERSION` (48,
-Kernel- und Schnittstellenversion; ältere Kernel antworten FFFFh),
-öffentlich/intern (`@INTERN`) und fehlende Namen in `apps/fapi.h`,
-Prüfungen `tools/sdkcheck.py` und `tests/sdk/groessen.c`. Alles
-286-tauglich, Programme bleiben bytegleich; Liste und Größen an die
-Header von 5.x anpassen. Dazu Punkt 5 (main 93d9c3b6):
-`include/fapiver.h`, `fapi_err.h` ohne `natapi.h`, jeder Header allein
-einbindbar (`tests/sdk/header.sh`). Punkt 9 (main 5f9e354d):
-`tools/mkfx.c`, Vergleich in build.sh. Punkt 6 (main 4dde7d2f):
-`FAPI.LIB` (`sdk/`, 286-Code, Schalter `FAPI_LIB` in `fapi.h` und
-`fapios2.h`), Prüfprogramm `tests/sdk/libtest.c`.
+(148) erledigt 25.12.2026 – SDK/DDK-Schnittstellen (main 4a1df493, 93d9c3b6,
+f9023afa): Packung in den Headern, `@INTERN`, OS/2-Namen in `fapi.h`,
+`fapiver.h`, `DH_VERSION` 48, `tests/sdk/groessen.c` im Bau, eCos-Ausnahme.
+`FAPI.LIB`, `mkfx.c`, `sdkcheck.py` bleiben auf main (Archiv gilt für beide).
 (149) erledigt 23.12.2026 – Systemsteuerung Stufe 1 (main bd1ee2c4,
 22d9cd64): `gui/desk.c` (Hintergrundbild, Muster, Bildschirmschoner,
 SystemParametersInfo, `[ports]` für OpenComm), blinkende Schreibmarke,
@@ -1256,12 +1238,9 @@ der Nachtrag /HOST:): `apps/task_ctlsys.c` (System, Netzwerk),
 `apps/ctl_cfg.c` (CONFIG.SYS zeilenweise), `apps/ctl_util.c`. Dieselbe
 Quelle wie main; ohne CPU386 keine Sprachwahl, „Keine“ statt
 „Automatisch“ bei der Auslagerungsdatei, Grenzen 1024–8192 KB.
-(153) Zwischenablage und `GuiUnregisterClass` für eigene GUI-Programme
-(main eb167bfc, 23.12.2026): `apps/guiclip.c`, `apps/atguiint.h`,
-atgui.c/.h, `gui/clipbd.c` (`GnClipPut`/`GnClipGet`/`GnClipSize`),
-`gui/native.txt` (Nummern gleich halten: erst die Einträge davor
-übernehmen), `UnregisterClass` in user.c mit Besitzer. Alles 286-Code;
-Prüfung mit CLIPTEST/CLIPW16.
+(153) erledigt 25.12.2026 – Zwischenablage und `GuiUnregisterClass` (main eb167bfc);
+Nummern in `gui/native.txt` ab SystemParametersInfo wie auf main,
+`ScrollWindow` steht wie in 5.6 davor. CLIPTEST/CLIPW16 nur im Plattenabbild.
 (154) erledigt 23.12.2026 – Systemsteuerung Stufe 3 (main 4c54ee97,
 29dac338 ODBC aus Office):
 fremde `.CPL`-Module, `apps/ctl_cpl.c`, Win16-Helfer `gui/cplrun.c`,
@@ -1278,35 +1257,15 @@ a3ee48f6: `chain_run`, `TLDTLO`, `try_alloc`) ist hier sinngemäß schon da
 (`fat_walk`, `ldt_lo`, `full_lo`); `sa_trim` gibt es nur auf main.
 Dazu der Hänger bei wenig Speicher: `exports` liegt beim Lader
 (`np_load`, main 5fbc7489), Prüfung in build.sh.
-(157) SDK/DDK-Archiv (main 2acfc3e4, 23.12.2026): `tools/mksdk.py`,
-`sdk/paket/`, `tests/sdk/paket.sh`, Abschnitt „SDK- und DDK-Archiv“ in
-build.sh. Nichts eigenes für 5.x nötig: Bibliotheken und Beispiele sind
-286-Code, das Archiv aus `main` gilt für beide Linien. Mit S5 (6.7) die
-Beispiele auf 5.7 laufen lassen und die Header angleichen
-(158) FAPI-Referenz (main 6bd3f448, 23.12.2026): `docs/FAPI-REFERENZ.md`,
-`tools/refcheck.py`, `tests/sdk/reftest.c`, `mdtext` in `tools/mksdk.py`,
-Makros AudRecOpen/AudRead/AudRecClose in `apps/fapi.h`. Die Referenz gilt
-für beide Linien und nennt je Aufruf „ab 5.x / 6.y“: beim Rückport nur die
-Angaben berichtigen, die sich dadurch ändern (DosFileLock, DosJoystick und
-DosPower haben hier nur eine Nummer, der Kernel antwortet FAPI_ERROR), und
-`reftest.exe` auf dem 286 laufen lassen.
-(159) GUI-Referenz und lange Texte (main 4a872c3a, 23.12.2026):
-`docs/GUI-REFERENZ.md`, `tests/sdk/guitest.c`, neue Konstanten in
-`apps/atgui.h`. Mitnehmen ist vor allem die Korrektur in `apps/atgui.c`
-(`BATCHT`: gesammelte Aufrufe mit Texten ab 280 Zeichen gehen einzeln, ein
-Text über rund 3.800 Zeichen verwarf sonst das ganze Bündel); 286-Code.
-(`docs/SDK-DDK.md` „Zusagen“); die SPDX-Zeile mit der eCos-Ausnahme beim
-nächsten Rückport der SDK-Dateien mitnehmen (main f9023afa).
-(160) Setup-CD, `HPFS.IFS` früher vorladen (main 5fa36d95, 23.12.2026):
-`kernel/preload.c` (dritter Durchgang), `cfg_drvpath` hängt die CD bei
-vollem Vorladebereich früher ein, `tools/precheck.py` in build.sh. Hier
-heißt der Merker `boot_hpfs` (4 = CD); 286-Code. `docs/HPFS-NTFS.md`.
-(161) Treiber aufräumen und Treiberhandbuch (main 9291bcfa, 63b1cd7e,
-23.12.2026): `drv_drop` in kernel.c (gescheitertes `DRV_INIT` und
-Entladen nehmen alle Anmeldungen zurück), `net_drop`, `comx_drop`;
-IDC, `DH_POLL` und `DH_COMREG` erst mit (150) bzw. der USB-DDI, dann aber
-zwingend. `docs/TREIBER-HANDBUCH.md` (Nummern, die es hier nicht gibt,
-kennzeichnen), `tests/sdk/drvtest.c`, Vorlage `platte`, `refcheck.py`.
+(157) erledigt – nichts zu tun, das Archiv aus `main` gilt für beide Linien.
+(158) erledigt 25.12.2026 – FAPI-Referenz liegt auf main; `REFTEST` lief am
+24.12. auf dem 286 (198).
+(159) erledigt 25.12.2026 – lange Texte in gesammelten Aufrufen (`BATCHT`) und
+Konstanten in `apps/atgui.h` (main 4a872c3a); die Referenz liegt auf main.
+(160) erledigt 25.12.2026 – Setup-CD, `HPFS.IFS` früher vorladen (main 5fa36d95);
+Platz hier 88 statt 104 KB (Bereich ab 80000h), `tools/precheck.py`.
+(161) erledigt 25.12.2026 – `drv_drop` (main 9291bcfa) ohne IDC, `DH_POLL`,
+`DH_COMREG`; wer die später bringt, räumt sie dort zwingend mit auf.
 (162) erledigt 23.12.2026 (Fenstertabelle wächst, 64 bis 256 statt fest
 96; Quelle wie main). Dabei zwei alte Fehler nur in 5.x behoben:
 `SEG_REALLOC` auf 64 KB belegte nur 4 KB (16 Einheiten zu 256 Byte statt
@@ -1386,10 +1345,7 @@ Mauszeiger läuft, während ein Win16-Programm rechnet (`SEG_PTRHND` 16,
 (158) erledigt 24.12.2026 – Ländereinstellungen (main 2efad55e): EUR und
 vierstelliges Jahr als Vorgabe, „Stellung“ mit dem eingetragenen Symbol,
 € mit AltGr+E (Bild auf D5h der eingebauten Schrift); Quelle wie main.
-(181) FM-Betrachter nimmt die Größe von der offenen Datei statt aus dem
-Verzeichnis (main acd67472, 24.12.2026): Anlass war PROCFS, das es auf
-5.x nicht gibt – hier kein Fehler, nur mit der gemeinsamen Quelle
-`apps/task_fm.c` mitnehmen.
+(181) erledigt 25.12.2026 – FM-Betrachter (main acd67472).
 (182) erledigt 24.12.2026 (5.7 und main zugleich, nicht 5.6): Einträge
 des Programm-Managers auf Dokumente (`shell_doc`, `GnCmdIcon`,
 Zuordnung auch aus der Registrierung), Symbol für WINHELP.EXE.
@@ -1415,13 +1371,9 @@ dort noch.
 Auftrag. Vorher prüfen, ob `DosBusInfo`, `DosDrvInfo`/`DosDrvDdi` und
 `HW.LST` hier gleich sind und der Platz auf den Disketten reicht; der Knopf
 in `task_ctlsys.c` steht unter `#ifdef CPU386`.
-(188) Menü des Office-Managers (TrackPopupMenu, main f8882b99,
-24.12.2026, Fehlerbehebung): `menu_popup` in gui/menu.c, `mbtn` aus user.c
-nicht mehr `static`, `extern` in gui.h; gui/menu.c war vorher auf beiden
-Zweigen gleich, reiner 286-Code. Doku GUI-WIN16.md und GUI-REFERENZ.md.
-(189) Symbol von Access in der 16-Farben-Fassung statt weiß hinterlegt
-(main f33734a3, 24.12.2026): `grp_best` in gui/icon.c, unverändert
-übernehmbar (286-Code); 5.6 nur auf Wort des Nutzers.
+(188) erledigt 25.12.2026 – Menü des Office-Managers (main f8882b99).
+(189) erledigt 25.12.2026 – Symbol von Access in 16 Farben (main f33734a3); war
+auf 5.x doch noch nicht gleich.
 (190) erledigt 24.12.2026 (main f2067eb, 5.7, nicht 5.6): ExcludeClipRect
 fasst Reste mit `rnorm` zusammen (Treppe im Startbild des Multimedia
 Viewers von Office 4.3c), Messfall `GDI.Rgn.Winkel.*` in R_GDI.
@@ -1429,12 +1381,7 @@ Viewers von Office 4.3c), Messfall `GDI.Rgn.Winkel.*` in R_GDI.
 Excel-Symbolleiste und Klappmenüs schließen per Mausklick (`activate`,
 `mouse_event`, `SetActiveWindow` in gui/user.c, `menu_track` in
 gui/menu.c), Messfall `USER.Seq.Oben.*` in R_MSG.
-(192) Symboltabelle voll (main eba4618, 24.12.2026, Fehlerbehebung,
-Fund mit PowerPoint 4 neben vielen Einträgen im Programm-Manager):
-`ic_grow`, LoadIcon mit gemeinsamem Handle, `icon_mod_free` (Aufruf in
-`w16_free`), `icon_is` in FreeResource/GlobalFree; R_USER „USER.Icon“ mit
-`gui/demo/r_user.rc`. Reiner 286-Code; dazu main c8e915e (grauer Pfeil
-gesperrter Kombinationsfelder). 5.6 nur auf Wort des Nutzers.
+(192) erledigt 25.12.2026 – Symboltabelle wächst (main eba4618, c8e915e).
 (193) 24.12.2026 auf 5.x gebaut, GUI und HPFS.IFS auf `main` (c2da482e),
 die Kernelteile bleiben 5.x: Office-Tempo
 (Suchcache in fat.c, `SEG_TICKS`, GLYPHS.DAT, INI, `np_give`,
@@ -1456,73 +1403,31 @@ ATSAVER, Klänge, Demos; auch die Quellen `apps/task_*.c`), `docs/VERSIONEN.md`.
 Ältere Einträge hier nennen noch die alten Namen.
 Dazu PROGRAMM.INI -> ATPROG.INI, DATEIEN.INI -> ATFILE.INI (`windir` in
 gui/ini.c benennt alte Dateien um).
-(197) Ellipse/RoundRect mit breitem Stift und runde Ecken punktgenau
-(main f1ca5f86, 24.12.2026): `shp_lr`, `shp_ring`, `rr_l` in
-gui/gdi.c (acq_TEXT, Tabellen fern, DGROUP unverändert; 286-Code), dazu
-R_ELL /Rm /Kmg und `GDI.Formen.*` mit Sollwerten, `docs/WIN16-TEST.md`
-„Ringe“. Für 5.7 (5.6 eingefroren).
+(197) erledigt 25.12.2026 – Ellipse/RoundRect mit breitem Stift (main f1ca5f86).
 (198) SDK auf dem 286 geprüft (24.12.2026, `docs/SDK-DDK.md` auf `main`):
 Programme und Vorlagen aus dem Archiv von `main` laufen auf 5.7. Dabei
 `PROC_KILL` repariert (`docs/VERSIONEN.md` „Programme beenden ging nicht“),
 in 5.6.2 übernommen (Release `v5.6.2`). Beim Rückport
 von (157)/(158) `REFTEST` mitnehmen, es kennt 5.x (ohne Threads).
-(199) Arc, Chord, Pie und schräge Linien mit breitem Stift wie Windows 3.1
-(main 1593c177, 24.12.2026): `arc_draw`, `arc_ends`, `arc_wide`, `wline`,
-`rline`, `ell_sty` in gui/gdi.c (alles acq_TEXT, Tabellen fern, DGROUP
-unverändert; 286-Code), `pfill` (flache Kanten), dazu `GDI.Bogen.*` und
-R_ELL /Bf /Zg /Lg, `docs/WIN16-TEST.md` „Bögen“. Setzt (197) voraus. Für
-5.7.
-(200) Office-Reste (main b08435e1, 412e7452, 3ec9d454, f5c6c74c,
-24.12.2026; für 5.7, nur GUI, 286-tauglicher C-Code): Makro-Dialog von
-Excel wird aktiv, Tasten danach kommen an. Schriftmaße wie Windows 3.11
-(gui/ttf.c `hoehen`/`zelle_em`/`tt_lras`, VDMX bzw. eigene Tabelle
-`ATht` – `fonts/*.TTF` und `tools/mkfonts.py` mitnehmen –, gui/misc.c
-`ef_*`, gui/print.c `prn_ht`). WM_NCACTIVATE in `DefWindowProc`
-(`NCA_*` in `wnd.sized`, dort freie Bits prüfen). gui/reg.c `sub_bad`:
-leere Pfadteile sind ein Fehler, `RegDeleteKey` ohne Unterschlüssel
-löschte bisher den ganzen Schlüssel. `mou_now`: GetAsyncKeyState und
-GetCursorPos sehen das neueste Mausereignis (braucht `MOU_PEEK`, 5.6.1).
-Tests R_TXT, R_PRN, R_USER, R_IPC mit Sollwerten, `docs/GUI-WIN16.md`
-„Graph 5“, `docs/WIN16-TEST.md` „Maße der Schriften“.
-(201) Gestrichelte Kanten wie Windows 3.1 (main fc874224, 24.12.2026; für
-5.7, setzt (199) voraus): `sline` mit weiterlaufendem Zähler `sl_c`
-(fern), LineTo/Polyline/Polygon/PolyPolygon/Rectangle, `ell_sty` für
-RoundRect (`ew_a`/`ew_e`), Chord und Pie in gui/gdi.c, dazu
-`GDI.Kanten.*`; `docs/WIN16-TEST.md` „Gestrichelte Kanten“. 286-Code.
-(202) SETUP von CD startet am Ende nach 5 Sekunden selbst neu (main
-0d9c15a6, 24.12.2026; für 5.7): `wait_restart()` in apps/task_setup.c,
-Texte in `nls/en/task_setup.po`, falls dort vorhanden. 286-Code.
-(203) Programm-Manager: Datei/„Standardgruppen wiederherstellen“ (main
-d4c21e46, 24.12.2026; für 5.7): `def_grp`/`def_item`/`cmd_stdgrp` in
-apps/task_progman.c, `defaults()` legt nur Fehlendes an (Liste der
-Programme wie auf 5.x lassen). 286-Code. Dazu ac610976: `[Gruppe n]` in
-den .po nicht übersetzen, nur falls es dort `nls/` gibt.
-(204) Info-Fenster mit Speicher und Systemressourcen (main
-840a6c53, 24.12.2026; für 5.7): gui/about.c (`ShellAbout`, neu `GuiAbout`),
-`cls_used`/`menu_freep`/`icon_freep`/`gdi_freep`, Vorlage ABOUT in
-gui/res/commdlg.rc, `logo()` in tools/mkicons.py. 286-Code; Tabellen-
-grenzen von 5.x einsetzen und den GUI-Platz (DGROUP) vergleichen.
-(205) Programm-Manager: Ausführen mit Durchsuchen und Als Symbol wie
-Windows 3.1 (main d4792633, 24.12.2026; für 5.7): `dlg_run`/`rproc` in
-apps/task_progman.c, nichts Neues in der GUI nötig, 286-Code.
-(206) Titel minimierter Fenster zweizeilig und eigene Symbole für
-Reversi, Minesweeper, Kartei (main e3b0dbc, 9c55fc3, 25.12.2026; für
-5.7): `icon_paint` in gui/user2.c, `ICW`/`ICH` in gui/gui.h;
-`i_reversi`/`i_winmine`/`i_cardfile` in tools/mkicons.py, `-i=$B/icons`
-in `osf_app`, soweit das Zubehör dort gebaut wird. 286-Code.
-(207) Programm-Manager: Gruppe „Verwaltung“ wie Windows NT 3.51 (main
-47489447, 25.12.2026; für 5.7): `defaults()` in apps/task_progman.c und
-`dflt` in gui/ddeprog.c (nur Programme, die es auf 5.x gibt), Symbol
-`i_taskmgr` in tools/mkicons.py und `icons_of` in build.sh. 286-Code,
-braucht (203).
-(208) Wiederherstellen-Knopf vergrößerter MDI-Fenster wirkt mit der Maus
-(main 08a92344, 25.12.2026; für 5.7, Fehler auch in 5.6 bis 5.6.2):
-`menu_track` in gui/menu.c (Befehle der Leiste beim Loslassen), dazu
-`CH` 76 in apps/task_progman.c (drei Titelzeilen). 286-Code.
-(209) SETUP: PCI-Klassen mit sechs Ziffern (main 8f1150ee, 25.12.2026;
-für 5.7): `hexv` in apps/task_setup.c liefert `unsigned long`, sonst
-passt eine Kennung `Knnnnnn` aus HW.LST nie. Der Rest des Commits (USB,
-24 Treiberplätze, `IRQ_SHARE` in den PCI-Treibern) gehört nur zu 6.7.
+(199) erledigt 25.12.2026 – Arc, Chord, Pie, schräge Linien (main 1593c177).
+(200) erledigt 25.12.2026 – Office-Reste (main b08435e1, 412e7452, 3ec9d454,
+f5c6c74c).
+(201) erledigt 25.12.2026 – gestrichelte Kanten (main fc874224).
+(202) erledigt 25.12.2026 – SETUP von CD startet selbst neu (main 0d9c15a6).
+(203) erledigt 25.12.2026 – „Standardgruppen wiederherstellen“ (main d4c21e46),
+ohne DISKMAN.
+(204) erledigt 25.12.2026 – Info-Fenster (main 840a6c53).
+(205) erledigt 25.12.2026 – Ausführen mit Durchsuchen (main d4792633).
+(206) erledigt 25.12.2026 – zweizeilige Symboltitel, eigene Symbole (main
+e3b0dbc1, 9c55fc3).
+(207) erledigt 25.12.2026 – Gruppe „Verwaltung“ (main 47489447) mit Task-Manager
+und Systeminfo; Festplatten- und Geräte-Manager gibt es hier nicht (173, 187).
+(208) erledigt 25.12.2026 – Wiederherstellen-Knopf vergrößerter MDI-Fenster
+(main 08a92344).
+(209) erledigt 25.12.2026 – SETUP: PCI-Klassen mit sechs Ziffern (Teil von
+main 8f1150ee); USB, 24 Treiberplätze und geteilte IRQs gehören nur zu 6.7.
+(210) erledigt 25.12.2026 – CHKDSK im Betrieb ohne „nicht sauber abgemeldet“,
+Setup-Medium ohne RUN-Fehlzeile (main 207f4eff).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

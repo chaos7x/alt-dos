@@ -1468,6 +1468,46 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 
 Neu in 5.7:
 
+- **Stand der 6.7 nachgezogen** (25.12.2026, Entscheidung des Nutzers;
+  Merkliste (142), (143), (148), (153), (157)–(161), (181), (188), (189),
+  (192), (197), (199)–(208) und Funde aus dem Gesamttest der 6.7):
+  - Oberfläche: Makro-Dialog von Excel 5, Graph-Achsen und Schriftmaße,
+    Menü des Office-Managers, Symboltabelle wächst; Excel-Tabelle in Word
+    mit Microsofts OLE-DLLs (main 6750ced7, `of_dup`/`of_sync` in
+    `kernel/shrseg.c`). Breite Stifte, Bögen, gestrichelte Kanten wie
+    Windows 3.1. Bereichssperren gelten zwischen zwei Handles (nur 5.x:
+    der Kernel antwortet dort FAPI_ERROR, die GUI führt die Tabelle).
+  - Programm-Manager: Ausführen mit Durchsuchen, „Standardgruppen
+    wiederherstellen“, Gruppe „Verwaltung“ (Task-Manager, Systeminfo),
+    Info-Fenster mit Speicher und Ressourcen, zweizeilige Symboltitel,
+    Wiederherstellen-Knopf vergrößerter Gruppen mit der Maus.
+  - Zwischenablage und `GuiUnregisterClass` für eigene Programme,
+    SDK-Schnittstellen (`DH_VERSION`, `fapiver.h`, Packung, eCos-Ausnahme).
+  - `RUN=`: Meldet das Startlaufwerk ein unsauberes Ende, starten die
+    Dienste erst nach der Plattenprüfung (`boot_late`, `LOOP_BOOTLATE`,
+    CMD `run_late`); CHKDSK /AUTO fragt nicht. Auslagerungsdatei und
+    `LOOP=` holt 5.x danach nicht nach (anders als main).
+  - Kernel: `drv_drop` räumt gescheiterte Treiber ganz ab. Setup-CD: Start
+    auch per CHS, `HPFS.IFS` früher vorgeladen, Neustart nach 5 Sekunden.
+  - Disketten: FM und LESS liegen auf einer späteren Diskette, Diskette 1
+    hat danach 47 KB frei.
+  - Geprüft in QEMU: Win16-Testreihe mit 16 Farben ohne ungeklärte
+    Abweichung (vorher 850), CLIPTEST, Treibertest mit gescheitertem INIT,
+    Programm-Manager, Start nach hartem Ende, Installation von CD auf eine
+    leere Platte, Aktualisierung mit den fünf Disketten, CD-Start mit
+    HPFS- und FAT-Platte (HPFS bleibt C:), Excel 5 und Word 6: Makro-
+    Dialog, Excel-Tabelle in Word, auch mit Microsofts OLE-DLLs
+    gespeichert und wieder bearbeitet.
+  - Geprüft in 86Box (mr286, 286/25, 16 MB, ET4000/W32i): Win16-
+    Testreihe mit 16 und 256 Farben ohne neue Abweichung, CLIPTEST,
+    Treiber laden und entladen, Word 6 und Excel 5 einzeln; Programm-
+    Manager mit Ausführen/Durchsuchen auch mit 4 MB. Offen: Excel-
+    Tabelle in Word einfügen endet dort mit einer Schutzverletzung in
+    Excel (Ausnahme 13), nicht in QEMU; der Stand vor dem Rückport
+    verhält sich genauso.
+  - Nicht übernommen: Seriell-DDI (150), Mehrsprachigkeit (151),
+    Festplatten-Manager (173), GPT (174), Partitionen verlängern (178),
+    Geräte-Manager (187), SCSI/IDE-Treiber (194), Audio-CD als WAV (195).
 - **CFDISK** (23.12.2026, Entscheidung des Nutzers: 6.7 und 5.7):
   Partitionsprogramm im Vollbild nach Art von cfdisk, alle Platten auf
   einer Seite, neue Aufteilung meist ohne Neustart gültig
