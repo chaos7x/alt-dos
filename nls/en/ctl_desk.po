@@ -199,7 +199,7 @@ msgstr "&Drag full windows"
 msgid "&Rahmen:"
 msgstr "&Border:"
 
-msgid "Ras&ter x 8:"
+msgid "Raster &x 8:"
 msgstr "&Grid x 8:"
 
 msgid "Symbole"

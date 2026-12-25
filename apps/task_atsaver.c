@@ -133,7 +133,8 @@ static void lauf(HDC dc)
     GuiSetTextColor(dc, farb[tfarb]);
     GuiSetBkColor(dc, 0);
     GuiSetBkMode(dc, OPAQUE);
-    r.left = tx + tw - 8;                       /* Rest hinter dem Text   */
+    r.left = tx + tw - 12;                      /* Rest hinter dem Text,
+                                                   knapp in ihn hinein    */
     r.right = r.left + 24;
     r.top = ty;
     r.bottom = ty + th;

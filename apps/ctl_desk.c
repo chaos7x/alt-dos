@@ -598,7 +598,7 @@ static void a_desk(void)
     CHK(10, 128, 136, 31, "Fenster aus&gef\xFCllt ziehen");
     LBL(10, 147, 32, "&Rahmen:");
     ZAHL(44, 145, 22, 33);
-    LBL(80, 147, 36, "Ras&ter x 8:");
+    LBL(80, 147, 36, "Raster &x 8:");
     ZAHL(122, 145, 22, 34);
     BOX(156, 104, 148, 60, "Symbole");
     LBL(162, 118, 40, "Abstan&d:");
