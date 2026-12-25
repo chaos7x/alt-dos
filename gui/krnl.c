@@ -2612,6 +2612,8 @@ WORD API LoadLibrary(LPCSTR name)
     static char b[16];
     int m;
     mod_base(name, b, sizeof(b));
+    if (exp_olemod(b))          /* neu nachsehen: Das Setup von Access 2.0  */
+        exp_rescan();           /* hat Microsofts OLE 2 gerade erst kopiert */
     m = exp_builtin(b);
     if (m)
         return 0x100 + m - 1;
