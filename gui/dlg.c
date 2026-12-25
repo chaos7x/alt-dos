@@ -1222,6 +1222,74 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* ---- STATIC ---- */
+/* WM_WINDOWPOSCHANGING (m 46h) bzw. -CHANGED (47h) mit den Flags f, Lage
+   wie jetzt (Kinder relativ zum Elternteil); wie Windows 3.1 (R_MSG) nur
+   synchron an Fenster des laufenden Tasks - die Struktur ist statisch,
+   gepostet waere sie schon ueberschrieben. SetWindowPos/MoveWindow
+   (wpos_geo) melden mit 46h die neue Lage und nehmen an, was das Programm
+   daran aendert */
+static WORD wpos[7];                    /* hwnd, after, x, y, cx, cy, flags */
+void wpos_msg(HWND h, WORD m, WORD f)
+{
+    struct wnd FAR *w = wptr(h), FAR *p;
+    if (!w || cur_task < 0 || (!w->internal && w->task != cur_task))
+        return;
+    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    wpos[0] = h; wpos[1] = 0;
+    wpos[2] = w->wr.left - (p ? p->cr.left : 0);
+    wpos[3] = w->wr.top - (p ? p->cr.top : 0);
+    wpos[4] = w->wr.right - w->wr.left;
+    wpos[5] = w->wr.bottom - w->wr.top;
+    wpos[6] = f;
+    send_msg(h, m, 0, (DWORD)(void FAR *)wpos);
+}
+/* WM_WINDOWPOSCHANGING mit der neuen Lage q[2..6] (x, y, cx, cy, Flags) vor
+   SetWindowPos/MoveWindow; was das Programm aendert, gilt */
+void wpos_ask(HWND h, short FAR *q)
+{
+    struct wnd FAR *w = wptr(h), FAR *p;
+    WORD f = q[6];
+    if (cur_task < 0 || (!w->internal && w->task != cur_task))
+        return;
+    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    q[0] = h; q[1] = 0;
+    if (f & 2) {                                /* bleibt: wie jetzt     */
+        q[2] = w->wr.left - (p ? p->cr.left : 0);
+        q[3] = w->wr.top - (p ? p->cr.top : 0);
+    }
+    if (f & 1) {
+        q[4] = w->wr.right - w->wr.left;
+        q[5] = w->wr.bottom - w->wr.top;
+    }
+    send_msg(h, 0x0046, 0, (DWORD)(void FAR *)q);
+    q[6] = (f & ~3) | (q[6] & 3);
+}
+
+/* Abstand der Tabulatoren: 8 mittlere Zeichenbreiten; 0: Text ohne */
+BOOL API GetTextMetrics(HDC h, void FAR *tm);
+static short tab_w(HDC dc, HGDIOBJ f, LPCSTR s)
+{
+    static short tm[16];
+    HGDIOBJ o;
+    while (*s && *s != '\t')
+        s++;
+    if (!*s)
+        return 0;
+    o = f ? SelectObject(dc, f) : 0;
+    GetTextMetrics(dc, (void FAR *)tm);
+    if (o)
+        SelectObject(dc, o);
+    return tm[5] > 0 ? 8 * tm[5] : 64;
+}
+
+static void stxt(HDC dc, HGDIOBJ f, short x, short y, LPCSTR s, BYTE fg, WORD nopre)
+{
+    if (nopre)                                  /* SS_NOPREFIX           */
+        dc_ftext(dc, f, x, y, s, fstrlen(s), fg);
+    else
+        mtxt(dc, f, x, y, s, fg);
+}
+
 LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -1289,7 +1357,10 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             LPCSTR s = w_text(w);
             HGDIOBJ f = w->font;
             short y = t, maxw = r - l, fh = gfx_fh(f);
+            short tw = 0;                       /* Tabulatoren wie Windows: */
             BYTE one = (b - t) < 2 * fh;        /* eine Zeile: nicht umbrechen */
+            if (ss != 0xB)                      /* DT_EXPANDTABS         */
+                tw = tab_w(dc, f, s);
             if (cb) {
                 RECT rc;
                 GetClientRect(h, &rc);
@@ -1309,7 +1380,9 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 LPCSTR q = s;
                 while (q[n] && q[n] != '\n' && q[n] != '\r') {
                     if (q[n] == ' ') br = n;
-                    if (q[n] != '&' || (w->style & 0x80))
+                    if (tw && q[n] == '\t')
+                        px += tw - px % tw;
+                    else if (q[n] != '&' || (w->style & 0x80))
                         px += gfx_ftextw(f, q + n, 1);
                     if (px > maxw && n && ss != 0xC && ss != 0xB && !one) {
                         if (br) n = br;
@@ -1321,12 +1394,29 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     static char lb[96];
                     for (k = 0; k < n && k < 95; k++) lb[k] = q[k];
                     lb[k] = 0;
+                    if (tw && ss != 1 && ss != 2) {     /* vor dem letzten */
+                        short i, a = 0, x = 0;          /* Tabulator       */
+                        for (i = 0; i < k; i++)
+                            if (lb[i] == '\t') {
+                                lb[i] = 0;
+                                if (i > a) {
+                                    stxt(dc, f, l + x, y, lb + a, fg, w->style & 0x80);
+                                    x += (w->style & 0x80) ? gfx_ftextw(f, lb + a, i - a) : mwid(f, lb + a);
+                                }
+                                x += tw - x % tw;
+                                a = i + 1;
+                            }
+                        stxt(dc, f, l + x, y, lb + a, fg, w->style & 0x80);
+                        s = q + n;
+                        if (*s == ' ') s++;
+                        if (*s == '\r') s++;
+                        if (*s == '\n') s++;
+                        y += fh;
+                        continue;
+                    }
                     len = (w->style & 0x80) ? gfx_ftextw(f, lb, k) : mwid(f, lb);
                     k = ss == 1 ? (l + r - len) / 2 : ss == 2 ? r - len : l;
-                    if (w->style & 0x80)
-                        dc_ftext(dc, f, k, y, lb, fstrlen(lb), fg);
-                    else
-                        mtxt(dc, f, k, y, lb, fg);
+                    stxt(dc, f, k, y, lb, fg, w->style & 0x80);
                 }
                 s = q + n;
                 if (*s == ' ') s++;
@@ -1576,6 +1666,25 @@ static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
     }
     return lstrcmpi(LBS(l, i), s);              /* 3.1: nach Sprache (R_CTL) */
 }
+/* WM_DELETEITEM wie Windows: selbst gezeichnete Listen melden jeden
+   Eintrag, der verschwindet (loeschen, leeren, Fenster weg) - Programme
+   geben damit frei, was hinter dem Datenwert steht. von bis bis-1, der
+   letzte zuerst -> 0: Liste gibt es nicht mehr */
+static short lb_gone(struct lb *l, HWND h, WORD von, WORD bis)
+{
+    struct wnd FAR *w;
+    while (bis-- > von) {
+        static WORD di[6];
+        if (l->h != h || !(w = wptr(h)))
+            return 0;
+        if (!LB_OD(w) || bis >= l->n)
+            continue;
+        di[0] = 2; di[1] = w->id; di[2] = bis; di[3] = h;
+        *(DWORD *)&di[4] = LBD(l)[bis];
+        send_msg(lb_own(l, w), 0x002D, w->id, (DWORD)(void FAR *)di);
+    }
+    return l->h == h;
+}
 static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
 {
     BYTE nostr = LB_NOSTR(w) ? 1 : 0;
@@ -1809,6 +1918,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return DefWindowProc(h, m, wp, lp);
     switch (m) {
     case WM_DESTROY:
+        if (!lb_gone(l, h, 0, l->n))
+            return 0;
         seg_del(l->seg);
         l->h = 0;
         return 0;
@@ -2013,11 +2124,15 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0403:                                /* LB_DELETESTRING       */
         if (wp >= l->n)                         /* wie Windows: LB_ERR   */
             return -1;
+        if (!lb_gone(l, h, wp, wp + 1) || wp >= l->n)
+            return l->n;
         lb_delete(l, wp);
         LBPS(l)[2] = 0;
         lb_show(l, w);
         return l->n;
     case 0x0405:                                /* LB_RESETCONTENT       */
+        if (!lb_gone(l, h, 0, l->n))
+            return 0;
         l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->anchor = 0xFFFF; l->xoff = 0;
         lb_selnone(l);
         lb_show(l, w);

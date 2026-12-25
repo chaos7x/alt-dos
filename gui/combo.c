@@ -538,12 +538,14 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case 0x002B:                                /* WM_DRAWITEM der Liste  */
     case 0x002C:                                /* WM_MEASUREITEM         */
+    case 0x002D:                                /* WM_DELETEITEM          */
     case 0x0039: {                              /* WM_COMPAREITEM         */
         WORD FAR *d = (WORD FAR *)lp;           /* wie Windows: Art 3,    */
         d[0] = 3;                               /* Nummer und Fenster des */
         d[1] = w->id;                           /* Kombinationsfelds      */
         if (m == 0x002B) d[5] = h;
         if (m == 0x0039) d[2] = h;
+        if (m == 0x002D) d[3] = h;
         return send_msg(w->parent, m, w->id, lp);
     }
     case WM_COMMAND:                            /* vom Feld oder der Liste */

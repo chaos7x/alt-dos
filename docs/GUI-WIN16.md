@@ -5834,3 +5834,21 @@ Geprüft in QEMU: Öffnen, Speichern, Speichern über eine Zwischendatei,
 Win16-Testreihe 0 ungeklärt. In 86Box auf dem 386DX/40 mit 4 MB (6.8) und
 auf dem 286/25 mit 16 MB (5.8): dieselben Schritte auf FAT ohne Hook,
 Speichern in Notizen.
+
+## Kleine Lücken in USER, gefunden mit Win32s (25.12.2026, 6.8)
+
+Der Vergleich der Win32-Schicht mit Wine (`docs/WIN32S.md` „Stand W2“) zeigte
+Fehler, die ebenso für Win16-Programme gelten:
+
+- `WM_DELETEITEM` fehlte ganz: selbst gezeichnete Listen (auch die in
+  Kombinationsfeldern) melden jetzt jeden Eintrag, der gelöscht wird, der
+  mit LB_RESETCONTENT oder mit dem Fenster verschwindet (letzter zuerst).
+  Programme gaben sonst den Speicher hinter dem Datenwert nicht frei.
+- `WM_WINDOWPOSCHANGING` aus SetWindowPos/MoveWindow nannte die alte Lage;
+  jetzt die neue, und was das Programm an Lage und Größe ändert, gilt.
+- `InsertMenu` mit MF_BYCOMMAND fügt auch in Untermenüs ein.
+- Statische Texte setzen Tabulatoren um (alle 8 mittleren Zeichenbreiten),
+  außer SS_SIMPLE.
+- `GetWindowPlacement` nennt bei versteckten Fenstern SW_SHOWNORMAL statt 0.
+
+Win16-Testreihe (`RUNALL /X`) danach Zeichen für Zeichen wie vorher (QEMU).
