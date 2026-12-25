@@ -1049,6 +1049,15 @@ oder Systemsteuerung, „System“, „Geräte-Manager...“.
   Brücken, ISA) und Ressourcen nach Typ (DMA, E/A, IRQ). „Ausgeblendete
   Geräte anzeigen“ nimmt Treiber ohne eigene Hardware dazu (Box-Module,
   Dateisysteme). Geräte ohne Treiber stehen offen unter „Andere Geräte“.
+  IDE- und SATA-Controller ohne Laufwerk bleiben dagegen in ihrer Gruppe
+  und ohne Warnzeichen (vom Nutzer am P3B-F mit reinem SCSI gemeldet,
+  25.12.2026): `IDE.SYS` und `AHCI.SYS` bleiben ohne Laufwerk nicht
+  geladen, es fehlt also nichts. Die Eigenschaften sagen das.
+  USB-Geräte (Hub, Tastatur, Maus, Massenspeicher, seriell) stehen nur
+  da, wenn sie stecken (`UQ_LIST`, `docs/USB.md`), Maus und Tastatur
+  wie bei NT unter „Eingabegeräte (HID)“ und als HID-Maus bzw.
+  -Tastatur unter „Mäuse“ und „Tastaturen“; vorher zeigte er statt
+  der Geräte die geladenen Klassentreiber `USBHID.SYS` usw.
 - **Eigenschaften**: Allgemein (Typ, Hersteller, Ort, PCI- oder
   PnP-Kennung, Zustand), Treiber (Datei, Datum, Größe, Betriebsart,
   Fähigkeiten aus `DRV_INFO`), Ressourcen samt „Gemeinsam genutzt mit“.
@@ -1060,8 +1069,8 @@ oder Systemsteuerung, „System“, „Geräte-Manager...“.
   nur Kernelauskünfte, der Geräte-Manager fasst keinen Port an.
 - **Symbole**: 24 eigene Bilder 16×16 als Textraster in `tools/mkicons.py`
   (`DEVICONS`), beim Bauen `devicons.h`.
-- **Grenzen**: Speicherbereiche von PCI-Karten, Modellnamen der Platten und
-  einzelne USB-Geräte zeigt er nicht, dafür fehlt ein Kernelaufruf. ISA-
+- **Grenzen**: Speicherbereiche von PCI-Karten und Modellnamen der Platten
+  zeigt er nicht, dafür fehlt ein Kernelaufruf. ISA-
   Karten ohne Plug and Play sieht er nur, wenn ein Treiber sie bedient.
   Der Name ist der, den der Treiber meldet.
 

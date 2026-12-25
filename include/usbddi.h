@@ -171,6 +171,21 @@ struct usb_dev {
     unsigned char  level;           /* Tiefe (1 = am Root-Hub)            */
 };
 
+/* --- Programm -> USBD.SYS (DosDevIOCtl, DRV_IOCTL) ------------------ */
+#define UQ_LIST         1           /* Puffer = usb_item, index gesetzt:
+                                       die index-te Schnittstelle aller
+                                       gesteckten Geraete -> 0; laeuft das
+                                       Geraet, fehlen Schnittstellen ohne
+                                       Treiber (Sondertasten);
+                                       FAPI_ERR_NOTREADY hinter der letzten */
+struct usb_item {
+    unsigned short index;           /* -> ab 0                            */
+    unsigned short vid, pid;
+    unsigned char  cls, sub, proto; /* der Schnittstelle                  */
+    unsigned char  owned;           /* 1 = ein Treiber (Hubs: USBD)
+                                       bedient sie                        */
+};
+
 /* --- USBD -> Host-Treiber (hc, port in usb_call) ------------------- */
 #define HC_XFER         1           /* p = usb_req -> AX = US_*           */
 #define HC_CANCEL       2           /* p = usb_req (UT_INTR)              */

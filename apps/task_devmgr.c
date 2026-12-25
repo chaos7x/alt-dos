@@ -15,6 +15,7 @@
 #include "atgui.h"
 #include "../include/guiproto.h"
 #include "../include/drv.h"
+#include "../include/usbddi.h"
 #include "devicons.h"                   /* tools/mkicons.py               */
 
 #define TITLE "Ger\xE4te-Manager"
@@ -58,6 +59,7 @@ static const char *const catn[NCAT] = {
 #define S_NONEED 2                      /* braucht keinen Treiber         */
 #define S_NODRV  3                      /* kein Treiber geladen           */
 #define S_VGA    4                      /* Grafik ohne eigenen Treiber    */
+#define S_EMPTY  5                      /* IDE/SATA: kein Laufwerk gemeldet */
 #define S_MAIN   0x80                   /* traegt die Belegung des Treibers */
 
 #define R_IO  1                         /* wie in struct fapi_res         */
@@ -405,20 +407,65 @@ static void take_drv(struct dev *d, short k, char first)
 static unsigned char drv_cat(short k)
 {
     struct drv_info *x = &dt[k].d;
-    if (!dt[k].ok)
-        return C_NPNP;
+    if (!dt[k].ok || x->bus == DRVB_USB)    /* USB-Kern und Klassentreiber  */
+        return C_NPNP;                      /* laufen auch ohne Geraet:     */
     switch (x->cls) {
     case DRVC_DISK:
-        return x->bus == DRVB_USB ? C_USB : same(dt[k].i.name, "IDE.SYS") ||
+        return same(dt[k].i.name, "IDE.SYS") ||
                same(dt[k].i.name, "AHCI.SYS") ? C_IDE : C_SCSI;
     case DRVC_NET: return x->bus == DRVB_OTHER ? C_NPNP : C_NET;
     case DRVC_DISPLAY: return C_DISP;
     case DRVC_AUDIO: return C_AUDIO;
-    case DRVC_INPUT: return x->bus == DRVB_USB ? C_HID : C_MOUSE;
-    case DRVC_SERIAL: return x->bus == DRVB_USB ? C_USB : C_PORT;
+    case DRVC_INPUT: return C_MOUSE;
+    case DRVC_SERIAL: return C_PORT;
     }
-    return x->bus == DRVB_USB ? C_USB : x->bus == DRVB_PCI ? C_SYS : x->bus == DRVB_ISA ? C_PCM :
+    return x->bus == DRVB_PCI ? C_SYS : x->bus == DRVB_ISA ? C_PCM :
            C_NPNP;
+}
+/* was wirklich am USB steckt, sagt USBD.SYS (UQ_LIST, 25.12.2026) */
+static void usb_devs(void)
+{
+    static struct fapi_devioctl io;
+    static struct usb_item u;
+    unsigned i;
+    short k;
+    struct dev *d;
+    for (i = 0; i < 60; i++) {
+        scopy(io.name, "USBD.SYS", sizeof(io.name));
+        io.fn = UQ_LIST;
+        io.len = sizeof(u);
+        io.buf = (unsigned)&u;
+        u.index = i;
+        if (DosDevIOCtl(&io))
+            return;
+        k = !u.owned ? -1 : find_drv(u.cls == 3 ? "USBHID.SYS" : u.cls == 8 ? "USBSTOR.SYS" :
+                                     u.cls == 9 ? "USBD.SYS" : "USBSER.SYS");
+        line[0] = 0;
+        if (u.cls == 9)
+            add(line, "USB-Hub");
+        else if (u.cls == 8)
+            add(line, "USB-Massenspeicher");
+        else if (u.cls == 3 && u.sub == 1 && u.proto == 1)
+            add(line, "USB-Tastatur");
+        else if (u.cls == 3 && u.sub == 1 && u.proto == 2)
+            add(line, "USB-Maus ");  /* Leerzeichen: Platz fuer "USB mouse" */
+        else if (k >= 0)
+            add(line, "USB-Seriell-Adapter");
+        else {
+            add(line, "USB-Ger\xE4t ");
+            addx(line, u.vid, 4);
+            add(line, ":");
+            addx(line, u.pid, 4);
+        }
+        d = newdev(k < 0 ? C_OTHER : u.cls == 3 ? C_HID : C_USB, S_NODRV, -2, line);
+        if (k >= 0) {
+            d->drv = (signed char)k;
+            d->st = S_OK | S_MAIN;
+        }
+        if (k >= 0 && u.cls == 3)       /* wie bei NT an beiden Stellen   */
+            newdev(u.proto == 1 ? C_KBD : C_MOUSE, S_OK, nd - 1, u.proto == 1 ? "HID-Tastatur" :
+                   "HID-konforme Maus")->drv = (signed char)k;
+    }
 }
 static void drv_devs(void)
 {
@@ -455,17 +502,13 @@ static void drv_devs(void)
             m = nd;
             newdev(c, S_OK, c == C_NPNP ? pc : isabr, tx);
         }
-        take_drv(&dv[m], k, 1);
-        if (c == C_USB || c == C_HID) {
-            if (dv[m].pci >= 0) {
-                if (usb < 0)
-                    usb = m;
-            } else
-                dv[m].par = (signed char)-2;            /* spaeter: USB   */
-        }
+        take_drv(&dv[m], k, x->bus != DRVB_USB || !dt[k].ok);
+        if (dv[m].cat == C_USB && usb < 0)
+            usb = m;
         /* diese Treiber bedienen alle Controller ihrer Art, melden aber
            nur den ersten */
-        if (dv[m].pci >= 0 && (c == C_USB || same(dt[k].i.name, "VIOBLK.SYS")))
+        if ((dv[m].pci >= 0 && (dv[m].cat == C_USB || same(dt[k].i.name, "VIOBLK.SYS"))) ||
+            same(dt[k].i.name, "IDE.SYS"))
             for (i = 0; i < nd; i++)
                 if (dv[i].pci >= 0 && dv[i].drv < 0 && same(phw[dv[i].pci], dt[k].i.name))
                     take_drv(&dv[i], k, 0);
@@ -481,11 +524,18 @@ static void drv_devs(void)
                 addres(&dv[m], R_DMA, x->dma, 1);
         }
     }
+    usb_devs();
     for (d = dv; d < dv + nd; d++) {
         if (d->par == -2)
             d->par = (signed char)(usb >= 0 && d != &dv[usb] ? usb : pc);
-        if (d->pci >= 0 && d->st == S_NODRV)
-            d->cat = C_OTHER;
+        if (d->pci >= 0 && d->st == S_NODRV) {
+            /* IDE.SYS und AHCI.SYS bleiben ohne Laufwerk nicht geladen:
+               leerer Controller, kein fehlender Treiber (25.12.2026)     */
+            if (d->cat == C_IDE && phw[d->pci][0] && find_drv(phw[d->pci]) < 0)
+                d->st = S_EMPTY;
+            else
+                d->cat = C_OTHER;
+        }
     }
 }
 
@@ -640,11 +690,17 @@ static void port_devs(void)
             }
     }
     for (i = 0; i < 16 && DosDiskInfo(i, &di) == 0; i++) {
-        scopy(line, "Festplatte ", sizeof(line));
-        addn(line, i + 1);
-        add(line, " (");
-        addn(line, di.sectors >> 11);
-        add(line, " MB)");
+        if (!di.sectors) {
+            if (same(di.driver, "USBSTOR.SYS"))
+                continue;               /* freier Platz, nichts gesteckt  */
+            scopy(line, "Wechselplatte (kein Medium)", sizeof(line));
+        } else {
+            scopy(line, "Festplatte ", sizeof(line));
+            addn(line, i + 1);
+            add(line, " (");
+            addn(line, di.sectors >> 11);
+            add(line, " MB)");
+        }
         k = find_drv(di.driver);
         p = dev_of_drv(k);
         d = newdev(C_DISK, S_OK, p >= 0 ? p : pc, line);
@@ -1189,6 +1245,12 @@ static void status_text(struct dev *d)  /* -> line                        */
     case S_VGA:
         add(line, "Dieses Ger\xE4t l\xE4uft \xFC" "ber VGA und VESA, ohne eigenen Treiber.");
         goto hint;
+    case S_EMPTY:
+        add(line, "An diesem Controller ist kein Laufwerk angemeldet. Das ist normal, wenn keines angeschlossen ist."
+                  "\n\nIst doch eines angeschlossen, fehlt in der CONFIG.SYS der Treiber ");
+        add(line, phw[d->pci]);
+        add(line, ".");
+        break;
     case S_NODRV:
         add(line, "F\xFCr dieses Ger\xE4t ist kein Treiber geladen.");
     hint:
@@ -1283,7 +1345,7 @@ static void page_driver(HDC dc, struct dev *d, short w, short h)
     short y = TABH + 58, i, n = 0;
     struct drv_info *x;
     if (d->drv < 0) {
-        if (d->st == S_NODRV || d->st == S_VGA)
+        if (d->st == S_NODRV || d->st == S_VGA || d->st == S_EMPTY)
             status_text(d);
         else
             scopy(line, (d->st & 0x7F) == S_KERNEL ?
