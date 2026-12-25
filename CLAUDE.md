@@ -330,7 +330,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `tests/os2/os2test.c`, `clibtest.c` und `os2thr.c` (Watcom `-bt=os2 -l=os2`,
   nur Platte), DLLs Diskette 5. Gebundene Programme (NEBOUND) laufen
   nativ, bei fehlender DLL/Funktion als DOS-Programm in der Box
-  (`dos_session`-Bits `DS_BOUND`/`DS_FORCE` in kernel.c, `BOUND=BOX`)
+  (`PK_BOUND`, `BOUND=BOX`). Programmarten erkennt nur
+  `kernel/progkind.c`, geladen wird über `prog_art` (kernel.c,
+  `docs/KERNEL.md` „Programmarten“)
 - `sdk/` – Quellen von `FAPI.LIB` (`#define FAPI_LIB`, nur 286-Befehle,
   `docs/SDK-DDK.md`), Prüfprogramm `tests/sdk/libtest.c`; `sdk/paket/` =
   Beispiele und Treibervorlagen des Archivs `atdos-sdk-X.Y.zip`
@@ -443,7 +445,10 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `get_bp2()` nur vorn in Exporten ohne gesicherte Register vor BP
   (build.sh prüft mit `tools/bp2check.py`). Exporte/Ordinalzahlen in
   `gui/ordinals.txt`, eigene Programme `gui/native.txt` (nur hinten
-  anhängen). Stand in `docs/GUI-WIN16.md`, `docs/GUI-NATIV.md`.
+  anhängen); `VW_*`, `guiproto.h` und `native.txt` sind festgeschrieben
+  (`docs/DDI.md` „Konsole und Oberfläche“, Neues mit
+  `tools/abicheck.py --neu` eintragen, sonst bricht der Bau ab).
+  Stand in `docs/GUI-WIN16.md`, `docs/GUI-NATIV.md`.
   Auf einen FX-Kunden wartet die GUI nie ewig: hängt er (5 s still,
   in keinem Aufruf), gibt `px_proc` 0 zurück (Task-Manager, 09.12.2026).
   Strg+Umschalt+Esc/Strg+Alt+Entf in der GUI: Kernel reicht
@@ -456,6 +461,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `W16FILES` (build.sh); in krnl.c/w16ldr.c auf `#pragma code_seg` achten;
   ruft die Oberfläche Win16-Code, bricht der Bau ab, wenn der Aufruf nicht
   in `gui/win16.txt` steht (nur, was ohne Win16-Programm nie läuft).
+  Was Windows 3.x einem Win16-Programm erlaubt und hier #GP gibt
+  (Selektor 0040h, CMOS, CLI/STI), bildet `gui/w16gp.c` nach, nicht der
+  Kernel (`SEG_GPHND`, `docs/KERNEL.md`).
   Win32s ebenso in `WIN32S.DLL` (`gui/w32*.c`, erlaubte Aufrufe
   `gui/win32s.txt`), 32-Bit-Teil `KERNEL32.DLL` in `win32/` (nur Ring 3,
   nur 6.8, `docs/WIN32S.md`); neue Exporte als `K32 ... WINAPI Name(`,

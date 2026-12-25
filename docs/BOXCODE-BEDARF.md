@@ -166,7 +166,7 @@ Gebaut sind alle drei Stufen und der Schalter `BOXCODE=RESIDENT`
 - `kernel/boxcode.c` (erstes Segment): `k3_on`, Weichen `k3_tick`,
   `k3_trap`, `k3_key`, `k3_fgbox`, `k3_poll` (ersetzt `v86_poll` im
   Scheduler), `k3_release` (in `swap_loop` nach `swap_boot`),
-  `k3_load` (vor jedem `v86_create`, seit 6.8 in `load_program`). Abgegeben wird nur unter
+  `k3_load` (vor jedem `v86_create`, seit 6.8 in `start_dos`/`start_img`). Abgegeben wird nur unter
   16 MB RAM, mit Auslagerungsdatei und ohne `BOXCODE=RESIDENT`.
 - Ausgelagert werden 16 Seiten ab `KCODE3_LIN` (`swap_lin_io` in
   swap.c, 4 Seiten je Auftrag); beim ersten Abgeben gehen die 15 ganzen
@@ -215,7 +215,7 @@ Vermittlung der Box-Module aus `vdd.c`.
   Datei-Manager und steht jetzt in `cdra.c`.
 - `load_dos`, `load_mdos`, `dos_line` und `box_same` sind aus dem ersten
   Segment nach `boxld.c` gezogen. Weil der Lader damit selbst im
-  Box-Code liegt, holt `load_program` ihn vorher (`k3_load`), und
+  Box-Code liegt, holen `start_dos`/`start_img` ihn vorher (`k3_load`), und
   `box_any` zählt auch einen Box-Platz, in den gerade geladen wird
   (`task[t].hold`) – vorher galt der Aufbau schon nach dem nächsten
   Scheduler-Durchlauf als beendet, was nur wegen der 30 s Frist nie

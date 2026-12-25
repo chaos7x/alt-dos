@@ -1342,52 +1342,9 @@ unsigned __far box_cp(unsigned c, unsigned cp);
 void __far kf_tss_init(int t, unsigned long cr3) { tss_init(t, cr3); }
 void __far kf_task_end(int t) { task_end(t); }
 
-/* DOS-Programm? .COM, .BAT und .EXE ohne FX-Kopf laufen in einer
-   FreeDOS-Box (wie NT: in derselben Sitzung, Aufrufer wartet) */
-/* 1 DOSSTART=SESSION, 2 BOUND=BOX (CONFIG.SYS), 4 zuletzt gebundene NE
-   (dos_kind) - ein Byte, DGROUP ist knapp */
-static unsigned char dos_session;
-#define DS_SESSION 1
-#define DS_BOUNDBOX 2
-#define DS_BOUND 4
-#define DS_FORCE 8                      /* load_program: DOS-Teil (Box)  */
-static struct ifs_file dk_f;                        /* Kontext */
-static unsigned char dk_hb[64];
-#define f dk_f
-#define hb dk_hb
-static int dos_kind(int drive, const char *path)
-{
-    unsigned n, fx;
-    const char *e;
-
-    for (n = 0; path[n]; n++)
-        ;
-    if (n < 5 || path[n - 4] != '.')
-        return 0;
-    e = path + n - 3;
-    if ((e[0] == 'C' && e[1] == 'O' && e[2] == 'M') ||
-        (e[0] == 'B' && e[1] == 'A' && e[2] == 'T'))
-        return 1;
-    if (e[0] != 'E' || e[1] != 'X' || e[2] != 'E' || ifs_open(drive, path, &f))
-        return 0;
-    if (ifs_read(&f, 0, KDATA, (unsigned)hb, 64) != 64 || hb[0] != 'M' || hb[1] != 'Z')
-        return 1;
-    fx = hb[0x3C] | (hb[0x3D] << 8);
-    if ((unsigned long)fx + 2 > f.size || ifs_read(&f, fx, KDATA, (unsigned)hb, 2) != 2)
-        return 1;
-    if (hb[0] == 'N' && hb[1] == 'E') {             /* NE (OS/2 1.x, Win16) */
-        /* gebunden (Family API, NEBOUND 0800h im NE-Kopf, keine DLL):
-           OS/2-1.x-Schicht oder mit BOUND=BOX der DOS-Teil in der Box
-           (docs/OS2-1X.md) */
-        if (ifs_read(&f, fx + 0x0C, KDATA, (unsigned)hb, 2) == 2 &&
-            (hb[1] & 0x88) == 0x08)
-            dos_session |= DS_BOUND;
-        return (dos_session & (DS_BOUND | DS_BOUNDBOX)) == (DS_BOUND | DS_BOUNDBOX);
-    }
-    return hb[0] != FX_SIG0 || hb[1] != FX_SIG1;
-}
-#undef f
-#undef hb
+unsigned char dos_session;              /* DS_* (CONFIG.SYS, kern.h)      */
+struct ifs_file dk_f;                   /* prog_kind (progkind.c), Kontext */
+unsigned char dk_hb[64];
 
 /* Puffer der Lader in boxld.c, Kontext je Task (kern_ctx) */
 char dl_sp[IFS_PATHLEN + 2];            /* dos_line                       */
@@ -1396,8 +1353,52 @@ char ld_a[FAPI_ARGLEN], ld_keep[FAPI_ARGLEN];   /* load_dos               */
 static int scmp_k(const char *a, const char *b);
 
 
-/* Programm in Task t laden. 0 = ok, sonst EXEC_ERR_* */
-static int load_program(int t, int drive, const char *path)
+/* ---- Programmarten (docs/KERNEL.md) ------------------------------------
+   Lader je Art: Programm in Task t laden, 0 = ok, sonst EXEC_ERR_* */
+
+/* NE (Win16, OS/2 1.x): neload.c */
+static int start_ne(int t, int drive, const char *path)
+{
+    struct ne_start st;
+    struct tss386 __far *ts;
+    int err = ne_load(t, drive, path, &st);
+    if (err)
+        return err;
+    task[t].lfn = st.lfn;
+    task[t].img_unit = task[t].code_unit = 0;
+    ts = TSS(t);
+    tss_init(t, paging_cr3());
+    ts->cs = st.cs;
+    ts->eip = st.ip;
+    ts->ss = st.ss;
+    ts->esp = st.sp;
+    ts->ds = ts->es = st.ds;
+    ts->ldt = LDT_SEL(t);
+    ts->eflags = 0x0202;
+    return 0;
+}
+
+/* DOS-Programm: Box mit dem eingestellten Kern (boxld.c) */
+static int start_dos(int t, int drive, const char *path)
+{
+    return k3_load(t) ? load_dos(t, drive, path) : EXEC_ERR_NOMEM;
+}
+
+/* Startabbild: Box mit diesem Abbild; FREEDOS.IMG steht fuer COMMAND */
+static int start_img(int t, int drive, const char *path)
+{
+    if (!k3_load(t))                            /* Box-Code holen         */
+        return EXEC_ERR_NOMEM;
+    if (drive == sys_drive && !scmp_k(path, "\\DOS\\MDOS\\FREEDOS.IMG")) {
+        scopy(box_prog, "COMMAND.COM", sizeof(box_prog));  /* %DOSBOX% */
+        return load_mdos(t);
+    }
+    box_iname[t][0] = 0;
+    return load_img(t, drive, path);
+}
+
+/* FX, das eigene Format */
+static int start_fx(int t, int drive, const char *path)
 {
     struct fx_header h;
     struct tss386 __far *ts;
@@ -1406,43 +1407,7 @@ static int load_program(int t, int drive, const char *path)
     unsigned n;
     int err;
 
-    for (n = 0; path[n]; n++)
-        ;
-    task[t].v86 = 0;
-    if (!(dos_session & DS_FORCE))              /* sonst gebunden, Import */
-        dos_session &= ~DS_BOUND;               /* fehlt: DOS-Teil        */
-    if ((dos_session & DS_FORCE) || dos_kind(drive, path))
-        return k3_load(t) ? load_dos(t, drive, path) : EXEC_ERR_NOMEM;
-    if (n > 4 && path[n - 4] == '.' && path[n - 3] == 'I' && path[n - 2] == 'M' &&
-        path[n - 1] == 'G') {
-        if (!k3_load(t))                        /* Box-Code holen         */
-            return EXEC_ERR_NOMEM;
-        if (drive == sys_drive && !scmp_k(path, "\\DOS\\MDOS\\FREEDOS.IMG")) {
-            scopy(box_prog, "COMMAND.COM", sizeof(box_prog));  /* %DOSBOX% */
-            return load_mdos(t);
-        }
-        box_iname[t][0] = 0;
-        return load_img(t, drive, path);
-    }
     err = load_image(drive, path, &h, &u, &n, &seg);
-    if (err == EXEC_ERR_FORMAT) {               /* NE (Windows/OS/2)?    */
-        struct ne_start st;
-        err = ne_load(t, drive, path, &st);
-        if (err)
-            return err;
-        task[t].lfn = st.lfn;
-        task[t].img_unit = task[t].code_unit = 0;
-        ts = TSS(t);
-        tss_init(t, paging_cr3());
-        ts->cs = st.cs;
-        ts->eip = st.ip;
-        ts->ss = st.ss;
-        ts->esp = st.sp;
-        ts->ds = ts->es = st.ds;
-        ts->ldt = LDT_SEL(t);
-        ts->eflags = 0x0202;
-        return 0;
-    }
     if (err)
         return err;
     if (h.flags & FX_FLAG_DRIVER) {
@@ -1482,6 +1447,13 @@ static int load_program(int t, int drive, const char *path)
     ts->eflags = 0x0202;        /* IF=1, IOPL=0: kein I/O in Ring 3     */
     return 0;
 }
+
+static const struct prog_art {
+    unsigned char box;                  /* braucht einen Box-Platz        */
+    int (*load)(int t, int drive, const char *path);
+} prog_art[] = {                        /* Reihenfolge PK_* (kern.h)      */
+    { 0, start_fx }, { 0, start_ne }, { 1, start_dos }, { 1, start_img }
+};
 
 /* Befehlszeile "PFAD\PROG ARGS" -> Pfad (mit .EXE, falls ohne Endung),
    Anzeigename und Argumente */
@@ -1591,7 +1563,7 @@ static int dos_cmd(const char *cmd)
 {
     dc_cn[0] = 0;
     return !split_cmd(cmd, dc_p, dc_nm, dc_ar) && !resolve(current, dc_p, &dc_d, dc_cn) &&
-           dos_kind(dc_d, dc_cn);
+           prog_kind(dc_d, dc_cn) == PK_DOS;
 }
 
 /* Box je Sitzung offen halten (wie NTVDM): nach dem Programm parkt
@@ -1845,12 +1817,9 @@ static int task_create(const char *cmd, int session, int parent, int from)
         err = EXEC_ERR_NOTFOUND;
         goto fail;
     }
-    for (n = 0; canon[n]; n++)
-        ;
+    n = prog_kind(d, canon);
 again:
-    if (!ISBOX(t) && ((dos_session & DS_FORCE) || dos_kind(d, canon) ||
-        (n > 4 && canon[n - 4] == '.' &&
-        canon[n - 3] == 'I' && canon[n - 2] == 'M' && canon[n - 1] == 'G'))) {
+    if (prog_art[n & PK_ART].box && !ISBOX(t)) {
         if ((b = free_slot(0, NBOX)) < 0) {     /* alle Box-Plaetze belegt */
             err = EXEC_ERR_NOSLOT;
             goto fail;
@@ -1864,18 +1833,17 @@ again:
         if (err)
             goto fail;
     }
-    err = load_program(t, d, canon);
-    if (err == EXEC_ERR_DLL && (dos_session & (DS_BOUND | DS_FORCE)) == DS_BOUND) {
-        dos_session |= DS_FORCE;                /* gebunden, Import fehlt: */
+    task[t].v86 = 0;
+    err = prog_art[n & PK_ART].load(t, d, canon);
+    if (err == EXEC_ERR_DLL && (n & PK_BOUND)) {
+        n = PK_DOS;                             /* gebunden, Import fehlt: */
         goto again;                             /* DOS-Teil in einer Box   */
     }
     if (err) {
 fail:
-        dos_session &= ~DS_FORCE;
         task[t].hold = 0;                       /* Platz wieder frei      */
         return -err;
     }
-    dos_session &= ~DS_FORCE;
     task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
     far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
     if (from >= 0) {

@@ -158,7 +158,8 @@ Variante A (Entscheidung des Nutzers): DLL-Selektoren wie OS/2 1.x –
 von oben in der LDT, in allen Tasks gleich; die gemeinsame LDT für
 Win16 (Frage 1 unten) kommt später darauf.
 
-- `kernel/neload.c` (KTEXT4, ~6 KB Code): `load_program` nimmt NE, wenn
+- `kernel/neload.c` (KTEXT4, ~6 KB Code; seit 6.8 KTEXT5 und über
+  `prog_kind`, `docs/KERNEL.md` „Programmarten“): `load_program` nimmt NE, wenn
   `load_image` „kein FX“ meldet; `dos_kind` hält NE nicht mehr für ein
   DOS-Programm (vorher lief der MZ-Stub „This is an OS/2 executable“ in
   der Box).

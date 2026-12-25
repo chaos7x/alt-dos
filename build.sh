@@ -181,13 +181,13 @@ K2MODS="floppy vgagfx bus pnp mem paging k2misc fat swap blkmnt apm"
 # KTEXT3: DOS-Boxen im dritten Codesegment (KCODE3)
 K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
-K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa"
+K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind"
 # KTEXT6: uebriger Code der DOS-Box (KCODE6), mit KTEXT3 nur bei Bedarf im
 # Speicher (docs/BOXCODE-BEDARF.md); Erreichbarkeit wie KTEXT4
 K6MODS="redir dem boxld vddbox"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
 K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg gpt"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld vddbox joy nbq vmem nls comreg gpt boxcode k2thunk; do
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg gpt boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
@@ -361,7 +361,7 @@ klink || exit 1
 # 7C000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
 # Startcode (ITEXT): nur aus Startcode gerufen, fern ueber Segmentgrenzen
 python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/start.o \
-    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld vddbox joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
+    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld progkind vddbox joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
 # Uebersetzte Kerneltexte (nls/*/kernel_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py kernel $B $(ls nls | paste -sd,) || exit 1
 [ $(stat -c %s $B/kernel.bin) -le 442368 ] || { echo "FEHLER: ATDOS.SYS groesser als 432 KB"; exit 1; }

@@ -295,7 +295,7 @@ Gemessen (NTASK 8 -> 9): jeder Taskplatz kostete 3.410 Byte DGROUP, davon
 - B: Box-Tabellen (v86.c, redir.c, swap.c, vdd.c, dem.c, `park_owner`,
   `box_img`, `box_iname`) nur noch für `NBOX` = 8 Plätze; Boxen laufen nur
   in den Plätzen 0–7 (`ISBOX(t)`). `task_create` vergibt erst Plätze ab
-  NBOX, ein DOS-Programm (`dos_kind`, `.IMG`) bekommt einen Boxplatz.
+  NBOX, ein DOS-Programm (`prog_kind`, 6.8) bekommt einen Boxplatz.
   VDD-Module: `VDD_NTASK` = NBOX.
 - C: Kernelstapel über Paging (Entscheidung des Nutzers): die erste ganze
   Seite hinter DGROUP (`kstk_lin`/`kstk_off`) ist ein Fenster, jeder Platz

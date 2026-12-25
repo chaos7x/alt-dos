@@ -7,7 +7,7 @@
  * Auslagerungsdatei schreibt der Kernel das dritte Codesegment nach dem
  * Start in einen eigenen Lauf der Auslagerungsdatei, gibt seine ganzen
  * Seiten frei und setzt den Deskriptor KCODE3 auf „nicht vorhanden“.
- * Der erste Box-Start (load_program) holt es in 16 Seiten am Stueck
+ * Der erste Box-Start (start_dos, start_img) holt es in 16 Seiten am Stueck
  * zurueck (Code ist segmentrelativ: nur die Basis wandert); 30 s nach der
  * letzten Box gibt der Scheduler es wieder ab. BOXCODE=RESIDENT in der
  * CONFIG.SYS schaltet das ab.
@@ -101,7 +101,7 @@ void k3_release(void)
     k3_drop();
 }
 
-/* Box-Start (load_program, vor boxld.c): Code holen. -> 0 = kein Speicher.
+/* Box-Start (start_dos/start_img, vor boxld.c): Code holen. -> 0 = kein Speicher.
    Bis die Box steht, haelt ihn task[t].hold (box_any) */
 int __far k3_load(int t)
 {

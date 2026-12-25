@@ -5,7 +5,7 @@
  *
  * Bis 6.6 in kernel.c (erstes Codesegment), seit 6.8 in KTEXT6: liegt mit
  * v86.c nur bei Bedarf im Speicher (docs/BOXCODE-BEDARF.md), der Aufrufer
- * (load_program) ruft deshalb vorher k3_load. Einspruenge sind __far:
+ * (start_dos, start_img) ruft deshalb vorher k3_load. Einspruenge sind __far:
  * load_dos, load_mdos, load_img, dos_line, box_same, box_cp. Daten
  * (box_img, box_sec, ini_img ...) stehen weiter in kernel.c.
  */

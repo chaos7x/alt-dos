@@ -1076,8 +1076,7 @@ out:
     return err;
 }
 
-/* NE-Programm in Task t laden (load_program, nachdem load_image FX
-   abgelehnt hat). EXEC_ERR_FORMAT: keine NE-Datei */
+/* NE-Programm in Task t laden (start_ne in kernel.c). EXEC_ERR_FORMAT: keine NE-Datei */
 int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
 {
     int r, m;

@@ -333,7 +333,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Start aus CMD.EXE erledigt (in QEMU geprüft: HALLO, eine DOS-.EXE
   (MZ ohne FX), .BAT, ERRORLEVEL 5/7 kommt an, `COMMAND` interaktiv im
   aktuellen Verzeichnis, DOSSTART=SESSION; FX-Programme, gebundene und
-  .CMD weiter nativ): kernel.c `dos_kind()` (.COM, .BAT, .EXE ohne
+  .CMD weiter nativ): kernel.c `dos_kind()`, seit 6.8 `prog_kind` in progkind.c (.COM, .BAT, .EXE ohne
   FX-Signatur „CH“ bei e_lfanew) -> `load_dos()`: Befehlszeile der Box =
   8.3-Pfad (`ifs_namepath(..., 1)`) + Argumente, `load_img` von
   `X:\DOS\MDOS\FREEDOS.IMG` des Startlaufwerks (fehlt es, ein .COM wie

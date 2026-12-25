@@ -274,7 +274,9 @@ weit sie dort geht.
 (`docs/BOXCODE-BEDARF.md`); 2. Win16- und OS/2-Sonderwege aus dem Kernel in
 `WIN16.DLL` und `DOSCALLS.DLL` – erledigt 25.12.2026 (`docs/KERNEL.md`
 „SEG_GPHND“, `docs/OS2-1X.md`); 3. Programmstart über eine Tabelle der
-Programmarten; 4. Schnittstellen zu Konsole und Oberfläche festschreiben.
+Programmarten – erledigt 25.12.2026 (`docs/KERNEL.md` „Programmarten“);
+4. Schnittstellen zu Konsole und Oberfläche festgeschrieben – erledigt
+25.12.2026 (`docs/DDI.md` „Konsole und Oberfläche“, `tools/abicheck.py`).
 Nicht für 6.8: NE-Lader und Konsole aus dem Kernel, eigenes Gate.
 
 - **Ausgangslage**: FAPI, OS/2-1.x-Schicht und DOS-Box stehen schon

@@ -577,6 +577,33 @@ ihn ein (`mou_new`) und unterbricht der Takt ihn im Ring 3 (16-Bit-Code und
 dorthin; IRET setzt das Programm fort. `mou_new` fällt mit MouReadEvent, auch
 mit `MOU_PEEK` (8: neuestes Ereignis, bleibt in der Schlange).
 
+### Programmarten: eine Tabelle für den Start (6.8, 25.12.2026)
+
+Bis 6.7 war die Frage „was ist das für ein Programm?“ über drei Stellen
+verteilt: `dos_kind` (lief je `.EXE` zweimal), die `.IMG`-Prüfung doppelt
+und NE erst, nachdem der FX-Lader die ganze Datei gelesen und abgelehnt
+hatte. Jetzt fragt `task_create` einmal `prog_kind` (`kernel/progkind.c`,
+KTEXT4) und lädt über die Tabelle `prog_art` (kernel.c):
+
+| Art | Erkennung | Lader | Box-Platz |
+|---|---|---|---|
+| `PK_FX` 0 | FX-Kopf; auch alles Unbekannte (der Lader lehnt ab) | `start_fx` | nein |
+| `PK_NE` 1 | NE-Kopf, jede Endung | `start_ne` (neload.c) | nein |
+| `PK_DOS` 2 | `.COM`, `.BAT`, sonst `.EXE` ohne FX/NE (auch PE) | `start_dos` (boxld.c) | ja |
+| `PK_IMG` 3 | `.IMG` | `start_img` (boxld.c) | ja |
+
+`PK_BOUND` (80h) an `PK_NE` heißt: gebundenes OS/2-Programm. Fehlt ihm
+eine DLL (`EXEC_ERR_DLL`), startet `task_create` es noch einmal als
+`PK_DOS`; mit `BOUND=BOX` ist es gleich `PK_DOS`. Eine neue Programmart
+ist eine Nummer in `kern.h`, ihre Erkennung in progkind.c und eine Zeile in
+`prog_art`; Kernelteile sonst fragen nie nach der Endung. Für den Benutzer
+ändert sich nichts, NE-Programme starten ohne das doppelte Lesen.
+
+Geprüft im Vergleich mit dem Kernel davor (QEMU, gleiche Ausgaben): FX und
+NE auch unter fremder Endung, gebunden mit und ohne fehlende DLL und mit
+`BOUND=BOX`, .COM, .BAT, PE, FREEDOS.IMG, Treiberdatei, fehlende Datei;
+in 86Box auf 386SX/2 MB und 386DX/4 MB.
+
 ### #GP aus 16-Bit-Code an den Prozess: `SEG_GPHND` (6.8, 25.12.2026)
 
 Windows 3.x erlaubt Win16-Programmen Befehle, die hier #GP ergeben: der
