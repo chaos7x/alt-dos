@@ -37,7 +37,7 @@ BEGIN
         MENUITEM "&Delete",                  IDM_DELETE
         MENUITEM "D&uplicate",               IDM_DUP
     END
-    MENUITEM "F&ind...\tCtrl+F",             IDM_FIND
+    MENUITEM "F&ind...",                     IDM_FIND
 END
 
 /* Акселераторы */

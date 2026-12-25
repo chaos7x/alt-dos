@@ -27,6 +27,9 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Karten).
 - `cardfile/cardfile.rc`, `reversi/reversi.rc`: eigenes Symbol aus
   `tools/mkicons.py` (25.12.2026, wie `main`).
+- `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
+  oben abgeschnitten; `cardfile/cardfile.rc`: „Find...“ ohne das
+  Kürzel Strg+F, das es nicht gibt (25.12.2026).
 
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
