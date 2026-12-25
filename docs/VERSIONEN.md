@@ -63,6 +63,9 @@ Bild auf 560/788/612.
   geschrieben im Leerlauf, beim Verdrängen und am Ende der GUI). Freier
   Speicher zählt jetzt den Platten-Cache mit: vorher blieb es auch bei
   16 MB bei acht statt 16 gleichzeitig eingerichteten Schriften.
+- MDI „Nebeneinander“ und „Überlappend“ (`gui/mdi.c`, 25.12.2026) gaben auch
+  verkleinerten Fenstern eine Fenstergröße. Jetzt bleiben sie Symbole am
+  unteren Rand, die offenen Fenster reichen bis an das oberste Symbol.
 - Schriftmaße (25.12.2026): Die Höhentabelle der eigenen Schriften (`ATht`,
   `hoehen` in ttf.c, seit 24.12. abends) wurde Größe für Größe abwechselnd
   mit `OS/2` gelesen, jedes Mal mit neuem Dateipuffer – 0,2 s je Schrift.
