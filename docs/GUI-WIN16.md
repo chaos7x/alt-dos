@@ -1437,7 +1437,9 @@ Rückfrage, „Alle Dateiangaben“; Baum und Liste aktualisieren sich sofort.
 - Dialoge: Buchstabe ohne Alt löst das Kürzel aus, wenn das Element mit
   dem Fokus keine Zeichen will (wie IsDialogMessage).
 - INT 21h: Suchzustand im DTA (4Fh liest CX nicht, Suchen dürfen sich
-  verschachteln), 11h mit erweitertem FCB (Bezeichnung), 36h mit echter
+  verschachteln; löscht das Programm den letzten Treffer, geht 4Fh einen
+  Eintrag zurück – `del_gen` in krnl.c, 25.12.2026, sonst blieb jede
+  zweite Datei liegen), 11h mit erweitertem FCB (Bezeichnung), 36h mit echter
   Gesamtgröße, 39h/3Ah, 56h, 57h (Datum über Handle: Pfad je Handle,
   Setzen wird beim Schließen nachgetragen – auch `_lclose`), 6Ch;
   INT 25h/26h melden „nicht bereit“ und lassen wie DOS die Flags auf dem
