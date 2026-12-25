@@ -1866,3 +1866,11 @@ Neu in 5.7:
   aktiv (`user_task_end`, vorher nahm keins mehr Tasten an), und der
   Task-Manager gibt nach einer Rückfrage den Fokus an seine Liste zurück;
   auch in 5.6.2 und auf `main`. QEMU, mit 5.6.2 auch 86Box `mr286`.
+- **Standard-Modus auf dem 286** (25.12.2026, vom Nutzer an der
+  Systeminformation aus Word bemerkt, Entscheidung des Nutzers):
+  `GetWinFlags` meldet auf dem 286 WF_PMODE | WF_STANDARD | WF_CPU286
+  (0013h, mit Koprozessor 0413h) wie Windows 3.1, vorher „Erweiterter Modus
+  für 386-PC“. Ab dem 386 unverändert der erweiterte Modus (WordPerfect 6.0
+  verlangt ihn). 86Box `mr286` (286/25, 16 MB, 287, 256 Farben): MSINFO zeigt
+  „Standardmodus“; Word, Excel, PowerPoint und eine Excel-Tabelle in Word
+  laufen. QEMU als 486: weiter „Erweiterter Modus“.
