@@ -61,6 +61,7 @@ HRES API Ole2LoadFromStream(PUNK st, const GUID16 FAR *iid, void FAR * FAR *pv);
 HRES API CreateStreamOnHGlobal(WORD h, BOOL del, void FAR * FAR *pp);
 HRES API GetHGlobalFromStream(PUNK p, WORD FAR *h);
 HRES API GetClassFile(LPCSTR fn, GUID16 FAR *c);
+HRES API WriteClassStg(PUNK st, const GUID16 FAR *c);
 WORD API RegisterClipboardFormat(LPCSTR name);
 
 #define OLE_E_BLANK           0x80040007UL
@@ -73,6 +74,7 @@ WORD API RegisterClipboardFormat(LPCSTR name);
 #define IID_IOLEOBJECT  0x112
 #define IID_IDATAOBJECT 0x10E
 #define IID_IPERSIST    0x10C
+#define IID_IPERSISTFILE 0x10B
 #define IID_IVIEWOBJECT 0x10D
 #define IID_IVIEWOBJ2   0x127
 #define IID_IRUNNABLE   0x126
@@ -1531,6 +1533,48 @@ HRES API OleRun(PUNK o)
     r = ole_meth(ro, 4, 4, w);
     s_rel(&ro);
     return r;
+}
+/* OleCreateFromFile: der Server laedt die Datei (IPersistFile) und legt
+   sein Dokument in den Speicher des Containers; danach wie OleLoad, das
+   Bild holt der laufende Server. Kein Server fuer die Datei: Fehler
+   (Windows nimmt dann den Objekt-Manager, den es hier nicht gibt) */
+HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *iid, DWORD render,
+                            WORD FAR *fe, PUNK site, PUNK stg, void FAR * FAR *pv)
+{
+    GUID16 k, g;
+    PUNK pf = 0, ps = 0;
+    WORD w[6];
+    HRES r;
+    (void)c; (void)fe;                          /* Klasse nennt die Datei */
+    if (!pv || !fn || !stg)
+        return E_INVALIDARG;
+    *pv = 0;
+    if ((r = GetClassFile(fn, &k)) & 0x80000000UL)
+        return r;
+    fmemset((void FAR *)&g, 0, sizeof(g));
+    g.d1 = IID_IPERSISTFILE; g.d4[0] = 0xC0; g.d4[7] = 0x46;
+    if ((r = CoCreateInstance(&k, 0, 5L, &g, (void FAR * FAR *)&pf)) & 0x80000000UL)
+        return r;
+    w[2] = OFFOF(fn); w[3] = SELOF(fn);
+    w[4] = 0x20; w[5] = 0;                      /* READ | DENY_WRITE      */
+    r = ole_meth(pf, 5, 6, w);                  /* IPersistFile::Load     */
+    if (!(r & 0x80000000UL) && !(r = qi_of(pf, IID_IPERSISTSTG, &ps))) {
+        WriteClassStg(stg, &k);
+        w[2] = OFFOF(stg); w[3] = SELOF(stg);
+        w[4] = 0;                               /* fSameAsLoad            */
+        r = ole_meth(ps, 7, 5, w);              /* Save                   */
+        w[2] = w[3] = 0;
+        ole_meth(ps, 8, 4, w);                  /* SaveCompleted          */
+        s_rel(&ps);
+    }
+    s_rel(&pf);
+    if (r & 0x80000000UL)
+        return r;
+    if ((r = OleLoad(stg, iid, site, pv)) & 0x80000000UL)
+        return r;
+    if (render == 1 || render == 2)             /* DRAW, FORMAT: Bild     */
+        OleRun((PUNK)*pv);
+    return S_OK;
 }
 BOOL API OleIsRunning(PUNK o)
 {

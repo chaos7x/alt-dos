@@ -116,12 +116,13 @@ static void mdi_bar(struct mdi *m, HWND f)
 /* Rahmentitel wie Windows 3.1 (R_MSG MDI2.max.Rahmentitel, MULTIPAD):
    bei maximiertem aktivem Kind "Rahmen - [Kind]", sonst nur "Rahmen" */
 static char __far mt[84];
-static void mdi_title(struct mdi *m)
+static BYTE mt_on;                      /* der eigene SetWindowText laeuft */
+static HWND mdi_text(struct mdi *m)     /* -> Rahmen                      */
 {
     struct wnd FAR *c = wptr(m->client), FAR *f, FAR *k = wptr(m->act);
     short n, i;
     if (!c || (f = wptr(c->parent)) == 0 || !(c->style & 0x40000000UL))
-        return;
+        return 0;
     fstrncpy(mt, w_text(f), 44);
     n = fstrlen(mt);
     if (m->titled)                              /* eigenen Zusatz weg     */
@@ -139,9 +140,18 @@ static void mdi_title(struct mdi *m)
         mt[n] = ']'; mt[n + 1] = 0;
         m->titled = 1;
     }
-    if (fstrcmp(mt, w_text(f)))
+    if (fstrcmp(mt, w_text(f))) {
+        mt_on = 1;
         SetWindowText(c->parent, mt);
-    mdi_bar(m, c->parent);
+        mt_on = 0;
+    }
+    return c->parent;
+}
+static void mdi_title(struct mdi *m)
+{
+    HWND f = mdi_text(m);
+    if (f)
+        mdi_bar(m, f);
 }
 
 /* Liste der Kinder im Fenster-Menue: Trennstrich + "&1 Titel" ... */
@@ -177,11 +187,16 @@ static void mdi_menu(struct mdi *m)
 }
 
 HWND API GetActiveWindow(void);
+/* Kind, das WM_MDIDESTROY gerade zerstoert: Nachrichten beim Verstecken
+   (WM_CHILDACTIVATE) machten es sonst wieder zum aktiven, und das Programm
+   bekam danach ueber WM_MDIGETACTIVE ein Fenster, das es nicht mehr gibt
+   (MFC 4: Absturz beim Schliessen des letzten Fensters) */
+static HWND __far mdi_dead;
 static void mdi_act(struct mdi *m, HWND h)
 {
     HWND o = m->act;
     struct wnd FAR *w = wptr(h), FAR *ow = wptr(o);
-    if (!w)
+    if (!w || h == mdi_dead)                    /* wird gerade zerstoert  */
         return;
     if (o != h) {
         m->act = h;
@@ -471,7 +486,12 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
             m->act = 0;
             m->maxed = 0;
         }
-        DestroyWindow(k);
+        {
+            HWND od = mdi_dead;
+            mdi_dead = k;
+            DestroyWindow(k);
+            mdi_dead = od;
+        }
         mdi_calcscroll(h);
         for (i = NMDIC - 1; i >= 0; i--)        /* oberstes noch da       */
             if (m->kid[i] && wptr(m->kid[i])) {
@@ -587,6 +607,14 @@ LONG API DefFrameProc(HWND h, HWND client, WORD msg, WORD wp, DWORD lp)
         if (m && wp == SC_NEXTWINDOW) {
             send_msg(client, WM_MDINEXT, 0, 0);
             return 0;
+        }
+        break;
+    case 0x000C:                                /* WM_SETTEXT: Zusatz fuer */
+        if (m && !mt_on) {                      /* das maximierte Kind     */
+            LONG r = DefWindowProc(h, msg, wp, lp);     /* wieder anhaengen */
+            m->titled = 0;
+            mdi_text(m);
+            return r;
         }
         break;
     }

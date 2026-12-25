@@ -574,10 +574,6 @@ static HRES no_obj(void FAR * FAR *pv, const char __far *what)
 HRES API OleCreateStaticFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
                                  void FAR * FAR *pv)
 { (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateStaticFromData"); }
-HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *i, DWORD r, void FAR *f,
-                           PUNK cs, PUNK st, void FAR * FAR *pv)
-{ (void)c; (void)fn; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateFromFile"); }
-
 /* STGMEDIUM: tymed (DWORD), Handle/Zeiger (DWORD), pUnkForRelease */
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
 void API ReleaseStgMedium(struct stgm FAR *m)
