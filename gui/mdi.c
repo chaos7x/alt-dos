@@ -18,6 +18,9 @@ HMENU API GetSystemMenu(HWND h, BOOL r);
 BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
 BOOL API BringWindowToTop(HWND h);
 WORD API ArrangeIconicWindows(HWND h);
+BOOL API IsIconic(HWND h);
+short API GetSystemMetrics(short i);
+#define SM_CYICONSPACING 39
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 void API OffsetRect(LPRECT r, short x, short y);
 HMENU API GetMenu(HWND h);
@@ -233,17 +236,29 @@ static HWND mdi_nth(struct mdi *m, WORD n)
     return 0;
 }
 
+/* Nebeneinander/Ueberlappend: nur offene Fenster, verkleinerte bleiben
+   Symbole am unteren Rand (wie Windows 3.1; vorher bekamen auch sie die
+   Fenstergroesse, im Programm-Manager gefunden, 25.12.2026) */
 static void mdi_arrange(struct mdi *m, int tile)
 {
     struct wnd FAR *c = wptr(m->client);
-    short i, n = 0, k = 0, cw, ch, rows, cols, x = 0, y = 0;
+    short i, ic = 0, n = 0, k = 0, cw, ch, rows, cols, x = 0, y = 0;
     if (!c)
         return;
     cw = c->cr.right - c->cr.left;
     ch = c->cr.bottom - c->cr.top;
     for (i = 0; i < NMDIC; i++)
-        if (m->kid[i] && wptr(m->kid[i]))
-            n++;
+        if (m->kid[i] && wptr(m->kid[i])) {
+            if (IsIconic(m->kid[i]))
+                ic = 1;
+            else
+                n++;
+        }
+    if (ic) {                           /* Platz fuer die Symbole unten  */
+        ArrangeIconicWindows(m->client);
+        if (ch > 2 * GetSystemMetrics(SM_CYICONSPACING))
+            ch -= GetSystemMetrics(SM_CYICONSPACING);
+    }
     if (!n)
         return;
     m->maxed = 0;
@@ -253,7 +268,7 @@ static void mdi_arrange(struct mdi *m, int tile)
             ;
         rows = (n + cols - 1) / cols;
         for (i = 0; i < NMDIC; i++) {
-            if (!m->kid[i] || !wptr(m->kid[i]))
+            if (!m->kid[i] || !wptr(m->kid[i]) || IsIconic(m->kid[i]))
                 continue;
             x = (k % cols) * (cw / cols);
             y = (k / cols) * (ch / rows);
@@ -262,7 +277,7 @@ static void mdi_arrange(struct mdi *m, int tile)
         }
     } else {
         for (i = 0; i < NMDIC; i++) {
-            if (!m->kid[i] || !wptr(m->kid[i]))
+            if (!m->kid[i] || !wptr(m->kid[i]) || IsIconic(m->kid[i]))
                 continue;
             MoveWindow(m->kid[i], x, y, cw * 2 / 3, ch * 2 / 3, 1);
             x += CAPH + 4; y += CAPH + 4;
