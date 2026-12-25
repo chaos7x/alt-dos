@@ -1640,7 +1640,8 @@ Neu in 5.7:
   DNS, Rechnername, Firewall, IPv6; Zustand der Karten) in `CTLSYS.EXE`.
   Geändert wird nur die betroffene Zeile der CONFIG.SYS, die alte Fassung
   ist `CONFIG.BAK`. QEMU 4 MB und 16 MB mit NE2000: Werte nach dem
-  Neustart wirksam.
+  Neustart wirksam. Seit 25.12.2026 stehen dort auch die IPv6-Adressen und
+  das IPv6-Gateway (Merkliste (213)).
 - **Systemsteuerung, Stufe 3** (23.12.2026, Merkliste (154)): fremde
   Win16-Module (`.CPL`) aus `\DOS\SYSTEM` und `[MMCPL]` der CONTROL.INI
   (dort auch `.DLL`: ODBC aus Office) als weitere Symbole. Der Helfer
