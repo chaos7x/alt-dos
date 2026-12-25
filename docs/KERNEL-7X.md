@@ -573,6 +573,9 @@ Beim Entwurf zu beachten:
   bei UHCI/OHCI/EHCI, wo `USBD.SYS` die Adressen vergibt, macht das hier
   der Controller selbst und führt Ringe je Endpunkt; ob die USB-DDI 1.0
   dafür reicht, ist vor dem ersten Code zu prüfen.
+  Zum Nachschauen neben Haiku: `drivers/usb/usbxhci` in ReactOS (MIT,
+  C++, Stand 857bafb2 vom 26.12.2026); woher dort die Tabelle der
+  Chipfehler (`xhcierrata.h`) stammt, ist nicht angegeben.
 - **HD Audio** schreibt gegen die Ton-DDI 1.0, wie dort schon vorgesehen.
 - **PRO/1000** ist eine Familie: `E1000.SYS` kennt die 8254x und seit
   6.7 (24.12.2026) den 82574L (`e1000e` in Proxmox und VMware) – gleiche

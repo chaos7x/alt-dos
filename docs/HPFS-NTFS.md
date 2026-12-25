@@ -182,6 +182,7 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
 | „Inside the HPFS“ (MSJ 9/1989), HPFS-Patent US 5371885 (abgelaufen) | Dokumentation | erste Quelle neben dem Linux-Header `hpfs.h` |
 | Linux `fs/ntfs3` (Paragon, ~33.000 Zeilen, mit `$LogFile`-Wiedereinspielen) | **GPL-2.0-only** (SPDX geprüft) | wie Linux-HPFS: Übernahme legt auf v2 fest; Nachschlagewerk, für 7.0 neu klären |
 | ntfs-3g / libntfs-3g (Tuxera) | **GPLv2+** (Kopf in `libntfs-3g/mft.c` geprüft; Paket hat zusätzlich LGPL-Teile) | verträglich; für 7.0 übernehmbar mit Vermerk, ntfsprogs (`mkntfs`, `ntfsfix`) zum Testen |
+| LiberNT `sdk/lib/fslib/ntfslib_new` (Abspaltung von ReactOS, Kern ~51.000 Zeilen C++; liest, schreibt, formatiert, prüft) | überwiegend **MIT**, einzelne Dateien GPLv2+/GPLv3+ oder ohne Angabe (Stand 89de7fdd, 26.12.2026) | **nur zum Nachschauen** (Nutzer, 26.12.2026): spielt `$LogFile` ab, protokolliert eigene Änderungen aber nicht; in den Tests Vergleiche mit ntfs-3g. Bericht: Projektdateien `berichte/libernt-vergleich-7x.md` |
 | Microsoft-Doku zu NTFS | nur Teile öffentlich | Strukturen nachlesen, kein Code |
 | geleakte OS/2-/NT-Quellen (auch ntvdmx64), HPFS386 | – | **nicht verwenden** |
 
