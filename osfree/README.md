@@ -27,6 +27,9 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Zusammenführen (vorher lud er in allen drei Fällen und verwarf die
   Karten).
 - `pbrush/paint.c`: `LB_DIR` mit fernem Zeiger.
+- `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
+  oben abgeschnitten; `cardfile/cardfile.rc`: „Find...“ ohne das
+  Kürzel Strg+F, das es nicht gibt (25.12.2026).
 - Symbole (25.12.2026): Reversi und Kartei hatten keins (die Zeile in
   `reversi.rc` war auskommentiert, `othello.ico` fehlt bei osFree),
   Minesweeper zeigte das Wine-Zahnrad. Alle drei nehmen jetzt eigene

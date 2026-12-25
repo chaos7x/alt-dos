@@ -262,8 +262,8 @@ case WM_USER: {
     if (fDisplayText) {
         fDisplayText = FALSE;
         left   = 0;
-        top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
-        right  = (DIVISIONS + 3) * cxBlock;
+        top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
+        right  = (DIVISIONS + 2) * cxBlock;
         bottom = clientHeight - ((DIVISIONS + 1) * cyBlock);
         SetRect(&rect, left, top, right, bottom);
         InvalidateRect(hwnd, &rect, FALSE);
@@ -335,8 +335,8 @@ case WM_USER: {
 #endif
         }
         left   = 0;
-        top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
-        right  = (DIVISIONS + 3) * cxBlock;
+        top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
+        right  = (DIVISIONS + 2) * cxBlock;
         bottom = clientHeight - ((DIVISIONS + 1) * cyBlock);
         SetRect(&rect, left, top, right, bottom);
         InvalidateRect(hwnd, &rect, FALSE);
@@ -353,8 +353,8 @@ case WM_USER: {
         fDisplayText = TRUE;
         strcpy(text, "I must pass.");
         left   = 0;
-        top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
-        right  = (DIVISIONS + 3) * cxBlock;
+        top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
+        right  = (DIVISIONS + 2) * cxBlock;
         bottom = clientHeight - ((DIVISIONS + 1) * cyBlock);
         SetRect(&rect, left, top, right, bottom);
         InvalidateRect(hwnd, &rect, FALSE);
@@ -476,8 +476,8 @@ case MI_PASS:
         RECT rect;
         /* Инвалидация текстовой области с правильными координатами */
         int left   = 0;
-        int top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
-        int right  = (DIVISIONS + 3) * cxBlock;
+        int top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
+        int right  = (DIVISIONS + 2) * cxBlock;
         int bottom = clientHeight - ((DIVISIONS + 1) * cyBlock);
         SetRect(&rect, left, top, right, bottom);
         InvalidateRect(hwnd, &rect, FALSE);
@@ -545,7 +545,7 @@ case WM_PAINT: {
     hBrushBg = CreateSolidBrush(bgcolor);
 
     left   = 0;
-    top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
+    top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
     right  = cxBlock;
     bottom = clientHeight;
     SetRect(&src, left, top, right, bottom);
@@ -553,8 +553,8 @@ case WM_PAINT: {
         FillRect(hdc, &src, hBrushBg);
 
     left   = cxBlock;
-    top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
-    right  = (DIVISIONS + 3) * cxBlock;
+    top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
+    right  = (DIVISIONS + 2) * cxBlock;
     bottom = clientHeight - ((DIVISIONS + 1) * cyBlock + 1);
     SetRect(&src, left, top, right, bottom);
     if (IntersectRect(&dest, &src, &ps.rcPaint))
@@ -562,7 +562,7 @@ case WM_PAINT: {
 
     left   = (DIVISIONS + 1) * cxBlock + 1;
     top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
-    right  = (DIVISIONS + 3) * cxBlock;
+    right  = (DIVISIONS + 2) * cxBlock;
     bottom = clientHeight;
     SetRect(&src, left, top, right, bottom);
     if (IntersectRect(&dest, &src, &ps.rcPaint))
@@ -694,8 +694,8 @@ case WM_PAINT: {
     /* ===== Текстовая строка ===== */
     if (GameOver || fDisplayText) {
         left   = 0;
-        top    = clientHeight - ((DIVISIONS + 3) * cyBlock);
-        right  = (DIVISIONS + 3) * cxBlock;
+        top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
+        right  = (DIVISIONS + 2) * cxBlock;
         bottom = clientHeight - ((DIVISIONS + 1) * cyBlock);
         SetRect(&rText, left, top, right, bottom);
         SetBkMode(hdc, TRANSPARENT);
@@ -803,8 +803,8 @@ void DoComputerMove(HWND hwnd, BOOL fHint)
             }
             /* Инвалидация текстовой области */
             left   = 0;
-            top    = localHeight - ((DIVISIONS + 3) * cY);
-            right  = (DIVISIONS + 3) * cX;
+            top    = localHeight - ((DIVISIONS + 2) * cY);
+            right  = (DIVISIONS + 2) * cX;
             bottom = localHeight - ((DIVISIONS + 1) * cY);
             SetRect(&rc, left, top, right, bottom);
             InvalidateRect(hwnd, &rc, FALSE);
@@ -817,8 +817,8 @@ void DoComputerMove(HWND hwnd, BOOL fHint)
             fDisplayText = TRUE;
             strcpy(text, "You must pass.");
             left   = 0;
-            top    = localHeight - ((DIVISIONS + 3) * cY);
-            right  = (DIVISIONS + 3) * cX;
+            top    = localHeight - ((DIVISIONS + 2) * cY);
+            right  = (DIVISIONS + 2) * cX;
             bottom = localHeight - ((DIVISIONS + 1) * cY);
             SetRect(&rc, left, top, right, bottom);
             InvalidateRect(hwnd, &rc, FALSE);
