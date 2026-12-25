@@ -104,7 +104,7 @@ Begründung in `tests/win16/abweich.txt`.
 |---|---|---:|---:|---:|
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module | 188 | 3 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 329 | 9 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 260 | 24 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 290 | 24 | 0 |
 | R_CTL | Standardsteuerelemente | 518 | 33 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 3.059 | 8 | 0 |
@@ -1955,6 +1955,32 @@ dosmem (15, GlobalDosAlloc), file (12), text (Tabulatoren mit negativen
 Stopps, erst Windows 95), profile/str/socket16; msg und printdlg brauchen
 Eingaben, sys endete mit Ausnahme 13. Diese Punkte gehören in die eigene
 Testreihe (Sollwerte aus WfW 3.11), bevor etwas geändert wird.
+
+### Fokus beim Zerstören eines Kindfensters (R_MSG „Kweg.*“, „Kakt.*“, 25.12.2026)
+
+Das Setup von Access 2.0 zeigt seine Dialoge als Kindfenster. Nach „Setup
+beenden“ und „Setup fortsetzen“ nahm der erste Dialog bei uns keine Tasten
+mehr an, nur die Maus ging. In WfW 3.11 gemessen, zwei Unterschiede:
+
+- Beim Zerstören eines Kindfensters gibt nicht das Fenster selbst den Fokus
+  seines Enkels ab, sondern jedes Fenster für sich: vor seinem WM_DESTROY
+  und noch einmal, nachdem seine Kinder WM_DESTROY hatten, jeweils an das
+  eigene Elternfenster (`dw_focus` in user.c). Ein Dialog reicht ihn dabei
+  gleich wieder an ein Feld, deshalb hat ihn am Ende niemand.
+- Ein Dialog als Kindfenster merkt sich bei WM_ACTIVATE(0) und beim
+  Verstecken sein Feld mit dem Fokus und gibt ihn bei WM_ACTIVATE(1) einmal
+  zurück (`dlg_kidact` in dlg.c). Das Setup schickt beide Nachrichten selbst.
+
+Dazu tragen Felder aus einer Dialogvorlage WS_EX_NOPARENTNOTIFY, der Dialog
+bekommt also kein WM_PARENTNOTIFY für sie. Danach R_MSG 290 gleich, 0
+ungeklärt; die übrige Testreihe unverändert (QEMU). Das Access-Setup nimmt
+nach „Setup fortsetzen“ Tab, Alt+B und Eingabe an wie unter Windows 3.11.
+
+### „Nicht kompatibel“ in der PowerPoint-Kurzübersicht (25.12.2026)
+
+Kein Fehler: PREVIEW.EXE von PowerPoint 4.0 weigert sich, solange Excel 5
+läuft, mit derselben Meldung auch unter WfW 3.11. Neben Word und PowerPoint
+allein läuft sie auf beiden Systemen, die unterstrichenen Buchstaben ebenso.
 
 ## Grenzen und Regeln
 

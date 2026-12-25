@@ -54,6 +54,7 @@ static void add(LPCSTR s)
     seq[nseq] = 0;
 }
 
+static int kw_t;                        /* t_kweg laeuft                  */
 static HWND ob_t;                       /* t_oben, t_verst: ohne Maus und Titel */
 static void note(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -64,6 +65,8 @@ static void note(HWND h, UINT m, WPARAM w, LPARAM l)
         return;
     if (ob_t && (m == 0x0084 || m == 0x0020 || m == 0x000D || m == 0x0200))
         return;                         /* t_oben: ohne Zeiger und Titel */
+    if (kw_t && (m == 0x0009 || m == 0x0087 || m == 0x0404))
+        return;                         /* t_kweg: nur der Weg des Fokus */
     for (i = 0; mn[i].n && mn[i].m != m; i++)
         ;
     if (mn[i].n)
@@ -1032,6 +1035,100 @@ static void t_verst(HINSTANCE hi)
     hw[0] = hw[2] = ob_t = 0;
 }
 
+/* Kindfenster zerstoeren, waehrend ein Enkel den Fokus hat (Setup von
+   Access 2.0: "Setup beenden" ist ein Kind-Dialog; danach lag der Fokus bei
+   uns auf dem Hauptfenster statt nirgends, und das Setup gab ihn nicht mehr
+   an den ersten Dialog zurueck). "K": gewoehnliches Fenster Q, "D": Dialog
+   Q, je mit A und B; ".A"/".B": dieses Kind hat den Fokus, ".nurA": nur A
+   selbst wird zerstoert */
+static WNDPROC old_q;
+LRESULT CALLBACK __export SubQ(HWND h, UINT m, WPARAM w, LPARAM l)
+{ note(h, m, w, l); return CallWindowProc((FARPROC)old_q, h, m, w, l); }
+BOOL CALLBACK __export KwDlg(HWND h, UINT m, WPARAM w, LPARAM l)
+{ (void)h; (void)w; (void)l; return m == WM_INITDIALOG; }
+
+static HWND kw_dlg(HINSTANCE hi, HWND p)
+{
+    static WORD t[40];
+    static BYTE FAR *q;
+    int i;
+    q = (BYTE FAR *)t;
+#define KW(v) (*(WORD FAR *)q = (WORD)(v), q += 2)
+    *(DWORD FAR *)q = WS_CHILD | WS_VISIBLE | WS_CAPTION; q += 4;
+    *q++ = 2;
+    KW(5); KW(5); KW(120); KW(50);
+    *q++ = 0; *q++ = 0; *q++ = 0;           /* Menue, Klasse, Titel     */
+    for (i = 0; i < 2; i++) {
+        KW(5 + 50 * i); KW(5); KW(40); KW(14); KW(1 + i);
+        *(DWORD FAR *)q = WS_CHILD | WS_VISIBLE | WS_TABSTOP; q += 4;
+        *q++ = 0x80; *q++ = 0; *q++ = 0;    /* BUTTON, kein Text        */
+    }
+    return CreateDialogIndirect(hi, t, p, (DLGPROC)MakeProcInstance((FARPROC)KwDlg, hi));
+}
+
+static void t_kweg(HINSTANCE hi)
+{
+    static const char *n[6] = { "K.A", "K.B", "K.nurA", "D.A", "D.B", "D.nurA" };
+    int i;
+    char b[24];
+    kw_t = 1;
+    lg_group("USER.Seq");
+    ob_t = hw[0] = CreateWindow("R_Log", "Kweg", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                100, 100, 400, 250, 0, 0, hi, NULL);
+    for (i = 0; i < 6; i++) {
+        if (i < 3) {
+            hw[6] = CreateWindow("R_Log", "", WS_CHILD | WS_VISIBLE, 5, 5, 200, 80,
+                                 hw[0], (HMENU)1, hi, NULL);
+            hw[1] = CreateWindow("BUTTON", "", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                                 5, 5, 40, 20, hw[6], (HMENU)1, hi, NULL);
+            hw[2] = CreateWindow("BUTTON", "", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                                 55, 5, 40, 20, hw[6], (HMENU)2, hi, NULL);
+        } else {
+            hw[6] = kw_dlg(hi, hw[0]);
+            hw[1] = GetDlgItem(hw[6], 1);
+            hw[2] = GetDlgItem(hw[6], 2);
+            old_q = sub(hw[6], (FARPROC)SubQ);
+        }
+        old_a = sub(hw[1], (FARPROC)SubA);
+        old_b = sub(hw[2], (FARPROC)SubB);
+        SetFocus(hw[i % 3 == 1 ? 2 : 1]);
+        start();
+        DestroyWindow(hw[i % 3 == 2 ? 1 : 6]);
+        wsprintf(b, "Kweg.%s", (LPSTR)n[i]);
+        stop(b);
+        if (i % 3 == 2)
+            DestroyWindow(hw[6]);
+        hw[6] = hw[1] = hw[2] = 0;
+    }
+    /* Kind-Dialog Q, der sich selbst WM_ACTIVATE schickt (dasselbe Setup) */
+    hw[6] = kw_dlg(hi, hw[0]);
+    hw[1] = GetDlgItem(hw[6], 1);
+    hw[2] = GetDlgItem(hw[6], 2);
+    old_q = sub(hw[6], (FARPROC)SubQ);
+    old_a = sub(hw[1], (FARPROC)SubA);
+    old_b = sub(hw[2], (FARPROC)SubB);
+    SetFocus(hw[2]);
+    for (i = 0; i < 9; i++) {
+        start();
+        switch (i) {
+        case 0: SendMessage(hw[6], WM_ACTIVATE, 1, 0); break;   /* Fokus B */
+        case 1: SendMessage(hw[6], WM_ACTIVATE, 0, 0); break;
+        case 2: SetFocus(hw[0]); break;
+        case 3: SendMessage(hw[6], WM_ACTIVATE, 1, 0); break;   /* Fokus P */
+        case 4: SetFocus(hw[0]); break;                         /* ohne (0) */
+        case 5: SendMessage(hw[6], WM_ACTIVATE, 1, 0); break;
+        case 6: ShowWindow(hw[6], SW_HIDE); break;
+        case 7: SetFocus(0); ShowWindow(hw[6], SW_SHOW); break;
+        case 8: SendMessage(hw[6], WM_ACTIVATE, 1, 0); break;   /* Fokus 0 */
+        }
+        wsprintf(b, "Kakt.%d", i);
+        stop(b);
+    }
+    DestroyWindow(hw[0]);
+    hw[0] = hw[1] = hw[2] = hw[6] = ob_t = 0;
+    kw_t = 0;
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1224,6 +1321,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_access(hi);
     t_oben(hi);
     t_verst(hi);
+    t_kweg(hi);
     lg_close();
     return 0;
 }
