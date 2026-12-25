@@ -382,6 +382,14 @@ int GuiRun(void)
 
 /* ---- Hilfen fuer die Huellen ----------------------------------------- */
 #define BATCH(n)  gb(GA_##n, GA_NW_##n, 1)
+/* Texte: ins Buendel nur, was sicher noch hineinpasst (gb laesst 300 Byte
+   Platz) - ein laengerer lief ueber das Ende, und der Server verwarf dann
+   das ganze Buendel (px_batch). Lange gehen als einzelner Aufruf */
+#define BATCHT(n, len)  gb(GA_##n, GA_NW_##n, (len) < 280)
+static WORD tlen(const char *s)
+{
+    return s ? slen(s) : 0;
+}
 
 static void out(void *d, WORD o, WORD n)        /* Ergebnis zurueck       */
 {
@@ -436,7 +444,7 @@ HWND GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style,
 void GuiCreateChild(const char *cls, const char *title, DWORD style,
                     short x, short y, short cx, short cy, HWND parent, WORD id)
 {
-    BATCH(CreateWindowEx);
+    BATCHT(CreateWindowEx, slen(cls) + tlen(title));
     gl(0); gstr(cls); gstr(title ? title : ""); gl(style);
     gw(x); gw(y); gw(cx); gw(cy); gw(parent); gw(id); gw(hinst);
     gl(0);
@@ -476,7 +484,7 @@ void GuiScrollWindow(HWND h, short dx, short dy, const RECT *r, const RECT *clip
 }
 void GuiSetWindowText(HWND h, const char *s)
 {
-    BATCH(SetWindowText); gw(h); gstr(s); gv();
+    BATCHT(SetWindowText, tlen(s)); gw(h); gstr(s); gv();
 }
 short GuiGetWindowText(HWND h, char *b, short n)
 {
@@ -501,7 +509,7 @@ HWND GuiGetParent(HWND h) { CALL(GetParent); gw(h); return RW(); }
 HWND GuiGetDlgItem(HWND h, short id) { CALL(GetDlgItem); gw(h); gw(id); return RW(); }
 void GuiSetDlgItemText(HWND h, short id, const char *s)
 {
-    BATCH(SetDlgItemText); gw(h); gw(id); gstr(s); gv();
+    BATCHT(SetDlgItemText, tlen(s)); gw(h); gw(id); gstr(s); gv();
 }
 short GuiGetDlgItemText(HWND h, short id, char *b, short n)
 {
@@ -728,13 +736,13 @@ short GuiDrawText(HDC dc, const char *s, short n, RECT *r, WORD fmt)
 void GuiDrawTextB(HDC dc, const char *s, short n, const RECT *r, WORD fmt)
 {
     if (n < 0) n = slen(s);
-    BATCH(DrawText); gw(dc); gdat(s, n + 1); gw(n); gdat(r, sizeof(RECT)); gw(fmt); gv();
+    BATCHT(DrawText, n); gw(dc); gdat(s, n + 1); gw(n); gdat(r, sizeof(RECT)); gw(fmt); gv();
 }
 void GuiDrawFocusRect(HDC dc, const RECT *r) { BATCH(DrawFocusRect); gw(dc); gdat(r, sizeof(RECT)); gv(); }
 void GuiTextOut(HDC dc, short x, short y, const char *s, short n)
 {
     if (n < 0) n = slen(s);
-    BATCH(TextOut); gw(dc); gw(x); gw(y); gdat(s, n + 1); gw(n); gv();
+    BATCHT(TextOut, n); gw(dc); gw(x); gw(y); gdat(s, n + 1); gw(n); gv();
 }
 DWORD GuiGetTextExtent(HDC dc, const char *s, short n)
 {
@@ -802,15 +810,15 @@ HMENU GuiCreateMenu(void) { CALL(CreateMenu); return RW(); }
 HMENU GuiCreatePopupMenu(void) { CALL(CreatePopupMenu); return RW(); }
 void GuiAppendMenu(HMENU m, WORD fl, WORD id, const char *s)
 {
-    BATCH(AppendMenu); gw(m); gw(fl); gw(id); gstr(s); gv();
+    BATCHT(AppendMenu, tlen(s)); gw(m); gw(fl); gw(id); gstr(s); gv();
 }
 void GuiInsertMenu(HMENU m, WORD pos, WORD fl, WORD id, const char *s)
 {
-    BATCH(InsertMenu); gw(m); gw(pos); gw(fl); gw(id); gstr(s); gv();
+    BATCHT(InsertMenu, tlen(s)); gw(m); gw(pos); gw(fl); gw(id); gstr(s); gv();
 }
 void GuiModifyMenu(HMENU m, WORD pos, WORD fl, WORD id, const char *s)
 {
-    BATCH(ModifyMenu); gw(m); gw(pos); gw(fl); gw(id); gstr(s); gv();
+    BATCHT(ModifyMenu, tlen(s)); gw(m); gw(pos); gw(fl); gw(id); gstr(s); gv();
 }
 void GuiDeleteMenu(HMENU m, WORD pos, WORD fl) { BATCH(DeleteMenu); gw(m); gw(pos); gw(fl); gv(); }
 void GuiDestroyMenu(HMENU m) { BATCH(DestroyMenu); gw(m); gv(); }
