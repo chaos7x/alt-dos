@@ -3852,6 +3852,17 @@ erweiterten Modus, Entscheidung des Nutzers 12.12.2026) wie der
 erweiterte Modus: WF_PMODE | WF_ENHANCED | WF_PAGING, auf dem 486 mit
 Koprozessor 0C29h. Code `win_flags()` in `gui/k16x.c`. In QEMU geprüft: Setup kopiert nach `C:\PSP`, PSP startet,
 neues Bild (MDI), Öffnen-Dialog, `GAMMA.TIF` wird angezeigt.
+Auf `5.x` meldet der 286 seit 25.12.2026 den Standard-Modus (0013h/0413h,
+Entscheidung des Nutzers); ab dem 386 gilt überall der erweiterte.
+
+Setup von Access 2.0 (25.12.2026, auf dem 286 gefunden, `gui/krnl.c`):
+Ausnahme 13 aus zwei Ursachen. Die MSCDEX-Abfrage (INT 2Fh 1500h/150Bh) gab
+`DosQFSInfo` einen fernen Puffer, die FAPI schreibt aber nur ins eigene DS –
+die Antwort überschrieb Daten der GUI, und welche Laufwerke als CD galten,
+war Zufall (seit c2da482e, nicht in 6.6). Und FindFirst mit der DTA 0:0
+schrieb ins Leere; `dta_ptr` nimmt dann einen eigenen Puffer. QEMU zeigt den
+zweiten Fehler nicht. 86Box 386DX/40 8 MB: Setup kommt über die CD-Suche
+hinaus bis zur Wahl des Verzeichnisses; Testreihe 0 ungeklärt.
 
 Zweiter Shareware-Prüfstein, mIRC 5.91 (16 Bit, gleiche Quelle): das
 Installationsprogramm meldete „Unable to display dialog“. Es ruft
