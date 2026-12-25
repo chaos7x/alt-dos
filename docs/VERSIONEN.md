@@ -1911,6 +1911,16 @@ Neu in 5.7:
   Modul bleibt gültig (`exp_ord`). QEMU: Setup vollständig, Access startet
   mit dem Ratgeber; 86Box `mr286` (286/25, 16 MB) ebenso; Testreihe Win16
   vorher und nachher gleich.
+- **Office mit 8 und 12 MB** (25.12.2026): Word 6 und Excel 5 nebeneinander,
+  86Box `mr286` (286/25, 256 Farben): 12 MB ohne Auslagerungsdatei gehen,
+  8 MB nur mit (`SWAPPATH=C:\SWAP 8192`), sonst meldet `WinExec` Fehler 8.
+  QEMU mit 8 MB: 4096 KB reichen für Word + Excel und eine Excel-Tabelle in
+  Word, 2048 KB nicht. Graph 5
+  aus Word (QEMU): 12 und 16 MB ohne, 8 MB mit 2048 KB; ohne Datei meldet
+  Word „Server-Anwendungsprogramm nicht gefunden“. SETUP schaltet die Datei
+  nur bis 4 MB RAM ein.
+- **Setup-CD auf HPFS** (25.12.2026): QEMU mit 8 MB, Einrichten von der CD
+  auf eine HPFS-Partition, Start davon, `hpfsck.py` 0 Fehler.
 - **DOS-Programm beim Neustart der Oberfläche** (25.12.2026): Setups von
   Microsoft beenden Windows mit `ExitWindowsExec`, lassen das DOS-Programm
   `_MSRSTRT.EXE` laufen und starten Windows neu. Hier lehnte der Kernel es
