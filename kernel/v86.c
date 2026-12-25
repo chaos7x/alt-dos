@@ -1872,14 +1872,17 @@ static void vscroll(int up, unsigned n, unsigned r1, unsigned c1, unsigned r2,
     h = r2 - r1 + 1;
     if (n == 0 || n > h)
         n = h;
-    for (r = 0; r < h; r++)
-        for (c = c1; c <= c2; c++) {
-            unsigned dst = up ? r1 + r : r2 - r;
-            unsigned cell = 0x20 | (attr << 8);
-            if (r + n < h)
-                cell = vcell(up ? dst + n : dst - n, c);
-            vset(dst, c, cell);
-        }
+    vwin(VSEG);
+    for (r = 0; r < h; r++) {
+        unsigned dst = up ? r1 + r : r2 - r;
+        if (r + n < h)                          /* zeilenweise: Zelle fuer Zelle
+                                                   kostete ~25 ms je Zeile DIR */
+            far_copy(VWIN, (dst * COLS + c1) * 2,
+                     VWIN, ((up ? dst + n : dst - n) * COLS + c1) * 2, (c2 - c1 + 1) * 2);
+        else
+            for (c = c1; c <= c2; c++)
+                vset(dst, c, 0x20 | (attr << 8));
+    }
 }
 
 static void newline(void)

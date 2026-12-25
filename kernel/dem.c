@@ -48,7 +48,7 @@ static unsigned char __far *bl(int t, unsigned long lin)
 }
 
 static char tmpl[11];
-static struct fapi_dirent de;
+static struct fapi_dirent_s de;            /* sname nur bei FIND_SNAME  */
 static struct fapi_fsinfo fsi;
 static struct fapi_finfo fin;
 static unsigned long l32;
@@ -1029,16 +1029,18 @@ static int wm(const char *p, const char *n)
     return !*p;
 }
 
-/* kurzer Name zu Eintrag i -> lp_sn (gross), danach steht in de der lange */
+/* Eintrag i mit langem Namen nach de, sein kurzer -> lp_sn (gross); ein
+   Aufruf fuer beide (6.8, vorher zwei - bei CDs die halbe Zeit von DIR) */
 static unsigned both(unsigned i, const char *dir)
 {
-    unsigned r = fe(i, dir, 0), k;
+    unsigned r = fe(i | FIND_SNAME, dir, 1), k;
+    const char *n = de.sname[0] ? de.sname : de.name;   /* "" = ist 8.3 */
     if (FAILED(r))
         return r;
-    for (k = 0; k < 12 && de.name[k]; k++)
-        lp_sn[k] = (char)up((unsigned char)de.name[k]);
+    for (k = 0; k < 12 && n[k]; k++)
+        lp_sn[k] = (char)up((unsigned char)n[k]);
     lp_sn[k] = 0;
-    return fe(i, dir, 1);
+    return r;
 }
 
 static unsigned app(char *p, const char *n)
@@ -1142,7 +1144,7 @@ static unsigned d_lfind(struct dem_req *q)
             i--;
     }
     for (; ; i++) {
-        r = fe(i, lp_in, 1);
+        r = both(i, lp_in);
         if (FAILED(r))
             return r == NK_E_NOTREADY ? E_NOTREADY : E_NOMORE;
         a = de.attr;
@@ -1151,8 +1153,6 @@ static unsigned d_lfind(struct dem_req *q)
         for (k = 0; k < DEM_PATHLEN - 1 && (q->path2[k] = de.name[k]) != 0; k++)
             ;
         q->path2[k] = 0;
-        if (FAILED(both(i, lp_in)))
-            return E_NOMORE;
         if (lp_sn[0] == '.')                /* "." und "..": lfn 1 nennt  */
             for (k = 0; (q->path2[k] = lp_sn[k]) != 0; k++)  /* sonst den */
                 ;                           /* Namen des Verzeichnisses  */
