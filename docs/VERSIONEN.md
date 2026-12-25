@@ -4,6 +4,17 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+Funde aus dem Betatest der 6.7 (25.12.2026, wie 6.7 c2f634a3, auch 5.7):
+Alt+Tab, Task-Manager und Strg+Umschalt+Esc holen den offenen Dialog
+(`pop_up`), Symbole (`icon_open`) und minimiertes Vollbild (`RMAX`) zurück,
+`SetFocus` lehnt gesperrte Fenster ab (`foc_off`, wie Windows 3.11), 20
+Win16-Programme (`NWT`; eigene Programme begrenzt weiter `NTASK` 10, daher
+bleibt `NQUE` bei 16), 32 Zeitgeber (`NTIM`), Tasten in Meldungen
+der GUI (`VW_FOCUS` 7FFFh), `START` eines Programms der Oberfläche ohne
+leere Textsitzung, Textzeile in Reversi. Geprüft: QEMU (RUNALL vorher und
+nachher gleich), 86Box auf dem 286 (mr286, 16 MB, 256 Farben: Notizblock mit
+Meldung, minimiertes Vollbild, Task-Manager, `START CALC`, viele Programme).
+
 AT-DOS 5.6.1 freigegeben (Entscheidung des Nutzers, 24.12.2026: „dann hauen
 wir die 5.6.1 und 6.6.1 raus“; vorbereitet seit 23.12.2026): Zweig `5.6` = 5.6 plus Korrekturen von `5.x` (24d8e9e3
 SEG_REALLOC auf 64 KB und Code nie gelaufener Programme, 581928e2

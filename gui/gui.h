@@ -121,7 +121,7 @@ extern WORD gcs_lo, gcs_hi;                     /* Codeselektoren der GUI */
 #define gui_code(s) (((s) | 7) >= gcs_lo && ((s) | 7) <= gcs_hi)
 
 /* ---- Win16-Tasks (krnl.c) ---- */
-#define NWT     12
+#define NWT     20              /* Win16-Tasks und eigene Programme zusammen */
 #define NQ      48              /* Nachrichtenschlange je Task (Ring) */
 struct wtask {
     BYTE  used, state;          /* WT_* */
@@ -475,6 +475,7 @@ struct wnd {
                                     Symbol): 0 nie gefragt, 1 keins/offen */
 };
 /* wnd.sized: Titel laut DefWindowProc(WM_NCACTIVATE); keins = nie gesagt */
+#define RMAX     0x08            /* Symbol war Vollbild (wnd_state)      */
 #define NCA_ON   0x20
 #define NCA_OFF  0x40
 #define NCA      (NCA_ON | NCA_OFF)
