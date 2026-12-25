@@ -2886,8 +2886,25 @@ Geprüft: QEMU (SeaBIOS) und 86Box P3B-F (Award, ATAPI-CD am zweiten
 IDE-Kanal, 16 MB): leere Platte -> Start von CD, FDISK, Neustart von CD,
 FAT formatieren, Kopieren, Neustart mit Rückfrage, Start von Platte,
 CHKDSK sauber; Taste gedrückt -> Setup von CD über dem eingerichteten
-System. Rechner der 386/486-Zeit starten meist nicht von CD – dort
-weiter Diskette 1 (oder `SETUP D:` von Diskette 1 mit der CD in D:).
+System.
+
+**Diskette 1 + Setup-CD** (25.12.2026, Wunsch des Nutzers): der Adaptec
+AHA-154x und die meisten Rechner der 286/386/486-Zeit starten nicht von
+CD. SETUP von Diskette 1 fragt deshalb nach der Begrüßung, ob es von den
+Disketten oder von der Setup-CD einrichten soll (`ask_medium` in
+`apps/task_setup.c`; nach der PCI-Erkennung, damit auch CDs an
+nachgeladenen Controllern dabei sind). Liegt die passende CD schon im
+Laufwerk, ist sie vorgewählt; fehlt sie, bittet SETUP darum. Danach kommt
+alles von der CD, Diskette 1 bleibt für den Neustart nach FDISK liegen
+und wird erst am Ende entfernt. Die CD muss zur Version der Diskette
+passen (Bezeichnung `ATDOS_6_7`), sonst lehnt SETUP sie ab – ein
+Baustand derselben Version darf abweichen. `SETUP D:` von Hand geht
+weiter. Geprüft: QEMU (leere Platte bis zum Start von C:, CD
+nachgelegt, CD anderer Version, Weg über Disketten, englisch) und 86Box
+(`asus386`, 386DX/40, 8 MB, AHA-154xC mit Platte und SCSI-CD: leere
+Platte bis zum Start von C:). Dessen BIOS startet in Vorgabe C: vor A: und
+bleibt nach FDISK bei „Kein Betriebssystem“ stehen; SETUP weist vor FDISK
+darauf hin, A: im BIOS nach vorn zu stellen.
 
 Ist schon ein AT-DOS da, wird es aktualisiert (seit 14.12.2026): in der
 `CONFIG.SYS` bleibt alles Eigene, nur die Treiberteile werden neu (alte
@@ -3002,7 +3019,8 @@ erst beim ersten Zugriff eingehängt.
 Zwei Wege auf die Platte:
 
 - **SETUP** von den Setup-Disketten oder der Setup-CD `atdos-cd.iso`
-  (siehe „Bauen“). Liegt das Ziel auf der ersten Platte und hat deren
+  (siehe „Bauen“); startet der Rechner nicht von CD, genügen Diskette 1
+  und die CD. Liegt das Ziel auf der ersten Platte und hat deren
   MBR keinen Startcode (Partition nicht mit FDISK angelegt, z. B. mit
   mtools oder Linux), fragt SETUP vor dem Kopieren und schreibt dann den
   Standard-Startcode über `FDISK /MBR`; die Partitionstabelle bleibt
