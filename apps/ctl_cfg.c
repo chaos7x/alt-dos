@@ -5,14 +5,15 @@
  *   cfg_load() -> cfg_get()/cfg_put()... -> cfg_save()
  * Alles andere in der Datei bleibt Byte fuer Byte, die alte Fassung wird
  * CONFIG.BAK. Dateien ueber 60 KB bleiben unberuehrt; waechst sie ueber die
- * 16 KB, die der Kernel liest (CFG_MAX), wird nichts geschrieben.
+ * 16 KB, die der Kernel liest (CFG_MAX), wird nichts geschrieben. Mit
+ * anderem cfg_path (CTLSYS: AUTOEXEC.CMD) ebenso, Sicherung X.BAK.
  */
 #define CFG_OK      0
 #define CFG_EBIG    1                   /* waere groesser als 16 KB       */
 #define CFG_EWRITE  2                   /* CONFIG.SYS nicht geschrieben   */
 #define CFG_EBAK    3                   /* CONFIG.BAK nicht geschrieben   */
 #define CFG_KMAX    16384U
-static char cfg_path[] = "C:\\CONFIG.SYS";
+static char cfg_path[20] = "C:\\CONFIG.SYS";
 static WORD cfg_seg, cfg_n, cfg_n0;
 static BYTE cfg_dirty, cfg_nobak;
 #define CFGB ((char __far *)((unsigned long)cfg_seg << 16))
@@ -130,10 +131,12 @@ static short cfg_out(const char *path)
    CONFIG.BAK ablegen */
 static void cfg_repl(WORD s, WORD e, const char *t)
 {
-    static char bak[] = "C:\\CONFIG.BAK";
+    static char bak[20];
     char __far *b = CFGB;
     WORD k = slen(t), i, rest = cfg_n - e;
-    bak[0] = cfg_path[0];
+    for (i = 0; (bak[i] = cfg_path[i]) != '.'; i++)
+        ;
+    bak[i + 1] = 'B', bak[i + 2] = 'A', bak[i + 3] = 'K';
     if (!cfg_dirty && cfg_n0 && !cfg_out(bak))
         cfg_nobak = 1;
     if (k > e - s) {
