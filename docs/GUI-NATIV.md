@@ -2065,8 +2065,9 @@ wechseln, anordnen, Programm öffnen und schließen) mit und ohne
 Win16-Testreihe in QEMU (16 und 256 Farben) bytegleich wie vorher.
 
 Dabei gefunden (`gui/mdi.c`): „Nebeneinander“ und „Überlappend“ gaben auch
-verkleinerten MDI-Fenstern eine Fenstergröße. Jetzt bleiben sie Symbole,
-unten bleibt eine Reihe für sie frei.
+verkleinerten MDI-Fenstern eine Fenstergröße. Jetzt bleiben sie Symbole am
+unteren Rand, die offenen Fenster reichen bis an das oberste Symbol
+(Fehlerbehebung, auch in 6.7, 5.7 und 5.x).
 
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 

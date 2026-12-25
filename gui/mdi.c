@@ -19,8 +19,6 @@ BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
 BOOL API BringWindowToTop(HWND h);
 WORD API ArrangeIconicWindows(HWND h);
 BOOL API IsIconic(HWND h);
-short API GetSystemMetrics(short i);
-#define SM_CYICONSPACING 39
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 void API OffsetRect(LPRECT r, short x, short y);
 HMENU API GetMenu(HWND h);
@@ -256,8 +254,12 @@ static void mdi_arrange(struct mdi *m, int tile)
         }
     if (ic) {                           /* Platz fuer die Symbole unten  */
         ArrangeIconicWindows(m->client);
-        if (ch > 2 * GetSystemMetrics(SM_CYICONSPACING))
-            ch -= GetSystemMetrics(SM_CYICONSPACING);
+        for (i = 0; i < NMDIC; i++) {   /* bis an das oberste Symbol     */
+            struct wnd FAR *q = m->kid[i] ? wptr(m->kid[i]) : 0;
+            if (q && IsIconic(m->kid[i]) && q->wr.top - c->cr.top > 100 &&
+                q->wr.top - c->cr.top < ch)
+                ch = q->wr.top - c->cr.top;
+        }
     }
     if (!n)
         return;
