@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/svc_list.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AT.EXE /SERVICE"
+msgstr "AT.EXE /SERVICE"
+
+msgid "Zeitplan (AT)"
+msgstr "Schedule (AT)"
+
+msgid "Fⁿhrt Befehle zu festen Zeiten aus. Ist nichts geplant, endet er von selbst."
+msgstr "Runs commands at set times. Ends by itself if nothing is planned."
+
+msgid "PRINT.EXE /WORK"
+msgstr "PRINT.EXE /WORK"
+
+msgid "Druckwarteschlange"
+msgstr "Print queue"
+
+msgid "Druckt im Hintergrund. Startet bei Bedarf und endet, wenn die Schlange leer ist."
+msgstr "Prints in the background. Starts on demand and ends when the queue is empty."
+
+msgid "NetBIOS ⁿber TCP/IP fⁿr DOS-Boxen und Programme. Braucht das Netzwerk."
+msgstr "NetBIOS over TCP/IP for DOS boxes and programs. Needs the network."
+
+msgid "Registrierung"
+msgstr "Registry"
+
+msgid "Einstellungen von Programmen. Die OberflΣche braucht ihn, er startet bei Bedarf."
+msgstr "Settings of programs. The GUI needs it; it starts on demand."
+
+msgid "QEMU-Gastagent"
+msgstr "QEMU agent"
+
+msgid "Meldet dem Wirt (QEMU, Proxmox) die Adresse und fΣhrt auf Wunsch herunter."
+msgstr "Reports the address to the host (QEMU, Proxmox), shuts down on request."

@@ -111,6 +111,7 @@ static WORD cfg_find(const char *key, WORD *s, WORD *e)
     return f;
 }
 #endif
+#ifndef CFG_RDONLY                      /* SYSINFO liest nur            */
 static short cfg_out(const char *path)
 {
     char __far *b = CFGB;
@@ -210,3 +211,4 @@ static short cfg_save(void)             /* CFG_*, gibt den Puffer frei    */
     cfg_free();
     return r;
 }
+#endif

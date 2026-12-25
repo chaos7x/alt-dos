@@ -241,7 +241,8 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   Durchsuchen und Als Symbol (6.7). Datei/„Standardgruppen
   wiederherstellen“ ergänzt fehlende Gruppen und Programme der
   Grundausstattung, eigene bleiben (6.7). Gruppe „Verwaltung“ wie bei
-  Windows NT (6.7): Festplatten-, Geräte- und Task-Manager, Systeminfo.
+  Windows NT (6.7): Festplatten-, Geräte- und Task-Manager, Systeminfo
+  (seit 6.8 „Diagnose“).
   Seit 24.12.2026 dürfen
   Einträge auch auf Dokumente zeigen (`Beispiel.XLS`): sie öffnen das
   zugeordnete Programm und zeigen dessen Symbol; läuft es schon, bekommt
@@ -286,7 +287,11 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   (ohne Flackern über ein Speicherbild), Taschenrechner mit Dezimal-
   arithmetik ohne Gleitkomma (36 Stellen, 12 hinter dem Komma; Maus und
   Tastatur; Punkt vor Strich und Klammern, abschaltbar, x^y, Wurzel, 1/x,
-  Prozent, Speicher, Zwischenablage), Systemangaben alle 2 s neu
+  Prozent, Speicher, Zwischenablage). Systeminfo ist seit 6.8 die
+  „Diagnose“: zehn Seiten zu Version, System, Anzeige, Laufwerken,
+  Speicher, Treibern, Diensten, Ressourcen (IRQ, DMA, Ports, PCI),
+  Umgebung und Netzwerk, dazu ein Bericht als Textdatei
+  (`docs/GUI-NATIV.md` „Diagnose“)
 - Befehlszeile und DOS-Box im Fenster der Oberfläche (6.6, `CONHOST.EXE`,
   wie DOS-Fenster im erweiterten Modus von Windows 3.x): „Befehlszeile“ und
   „DOS-Box“ aus PROGMAN und jedes Text-/DOS-Programm über WinExec laufen in

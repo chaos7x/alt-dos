@@ -19,8 +19,8 @@ msgstr "Notepad"
 msgid "Befehlszeile"
 msgstr "Command Line"
 
-msgid "Systeminfo"
-msgstr "SystemInfo"
+msgid "Diagnose\000\000\000"
+msgstr "Diagnostics"
 
 msgid "Systemsteuerung"
 msgstr "Control Panel"

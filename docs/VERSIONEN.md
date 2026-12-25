@@ -27,7 +27,9 @@ AT-DOS 6.8 (seit 25.12.2026 auf `main`, Entscheidung des Nutzers: 6.7 und
 5.7 sind eingefroren): `VERSION` auf `main` steht auf 6.8 (`FAPI_VERSION`
 0650h, OEM „ATDOS6.8“). Fehlerbehebungen für 6.7 weiter auf `main` und per
 `cherry-pick -x` auf `6.7`. Inhalt: `docs/FAHRPLAN.md` „6.8“. Fertig ist die
-`WIN16.DLL` (`docs/GUI-WIN16.md`).
+`WIN16.DLL` (`docs/GUI-WIN16.md`), dazu die Systemsteuerung nach
+Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
+„Ausbau 6.8“, „Diagnose“).
 
 AT-DOS 6.7 zur Prüfung (Entscheidung des Nutzers, 25.12.2026: „Erst die
 zwei Reste, dann Testfassung“): Zweig `6.7` = Stand von `main` nach dem

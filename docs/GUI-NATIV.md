@@ -530,6 +530,7 @@ Ellipsenreste von R_GDI.
   DosSysInfo nur einmal beim Start – der Kernel sucht dafür das ganze
   BIOS-ROM ab, vorher alle 2 s neu; als Symbol ruht SYSINFO ganz. 86Box
   386DX/40: in 60 s 6 s Rechenzeit → unter 1 s.
+  Seit 25.12.2026 (6.8) Diagnose mit zehn Seiten, Abschnitt „Diagnose“.
 
 Geprüft in QEMU: Uhr läuft sekundengenau weiter, Rechner 12+30=42, −7=35,
 /3=11,666666666666, Systeminfo mit allen Zeilen.
@@ -1263,6 +1264,39 @@ Bereichen zeigt die Systemsteuerung fünf Symbole je Zeile.
 Geprüft in QEMU: alle Schalter der Konsole (43 Zeilen mit 1024×768),
 NetBIOS beenden und starten (mit Netz), AT ohne Aufträge, Umstellen der
 CONFIG.SYS, Geräte-Manager, englisch.
+
+### Diagnose (6.8, 25.12.2026)
+
+`SYSINFO.EXE` ist seitdem ein Diagnoseprogramm nach dem Vorbild der
+Windows-NT-Diagnose (Auswahl des Nutzers; eigene Texte und eigener
+Entwurf). Der Dateiname bleibt, im Programm-Manager heißt der Eintrag bei
+neuen Installationen „Diagnose“ (englisch „Diagnostics“).
+
+- Zehn Seiten in zwei Reiterreihen (die Reihe der offenen Seite liegt
+  vorn): Version, System, Anzeige, Laufwerke, Speicher, Treiber, Dienste,
+  Ressourcen (IRQ, DMA, Ports, PCI), Umgebung, Netzwerk (Karten, Adressen,
+  Firewall).
+- „Eigenschaften“ (auch Eingabe oder Doppelklick) zeigt alle Angaben einer
+  Zeile, „Aktualisieren“ (F5) liest neu, „Bericht“ schreibt alle Seiten als
+  Textdatei und öffnet sie auf Wunsch in NOTEPAD. Strg+Tab blättert.
+- Es wird nur gelesen; nichts lässt sich verstellen. Von selbst erneuern
+  sich alle 2 s nur Version, Speicher, Dienste und Netzwerk, und nur
+  geänderte Zeilen werden gezeichnet. Als Symbol ruht das Programm.
+- Quellen: `DosSysInfo`, `DosMemInfo`, `DosDrvInfo`/`DosDrvDdi` (Art und
+  Text aus `DRV_INFO`), `DosBusInfo` (`BUS_RES`, `BUS_PCI`), `DosNet`. Was
+  jeder AT hat (Zeitgeber, Tastatur, DMA …), steht in `at[]`. Module ohne
+  `DRV_INFO` (IFS, `V*.SYS`, TCPIP) erscheinen ohne Beschreibung; ein
+  belegter IRQ ohne bekannten Besitzer heißt „belegt“.
+- Die Liste der Dienste teilt sich SYSINFO mit der Systemsteuerung
+  (`apps/svc_list.c`, aus `ctl_svc.c` herausgelöst; `CFG_RDONLY` und
+  `CTL_NODLG` lassen in den gemeinsamen Quellen weg, was nur CTLSYS
+  braucht).
+- SeaBIOS (QEMU, Proxmox) hat keine BIOS-Kennung im ROM, der Kernel findet
+  dort eine Fehlermeldung; die Seite nennt dann „SeaBIOS“.
+
+Geprüft in QEMU (alle Seiten deutsch und englisch, RTL8139 mit IPv6,
+Bericht, Maus, Vollbild) und in 86Box (386DX/40, 4 MB, AHA-154xC, NE2000,
+Sound Blaster 16: alle Seiten).
 
 ### Euro und vierstelliges Jahr (24.12.2026, Wunsch des Nutzers)
 

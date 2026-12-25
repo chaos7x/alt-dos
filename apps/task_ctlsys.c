@@ -29,14 +29,8 @@ static BYTE tpl[2600];
 #define CTL_SMALL
 #include "ctl_util.c"
 #include "ctl_cfg.c"
+#include "svc_list.c"
 
-static void cfg_cut(char *out, WORD s, WORD e, WORD n)
-{
-    char __far *b = CFGB;
-    while (s < e && --n)
-        *out++ = b[s++];
-    *out = 0;
-}
 static short cfg_get(const char *key, char *out, WORD n)
 {
     WORD s, e, v = cfg_find(key, &s, &e);

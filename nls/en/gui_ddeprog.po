@@ -19,8 +19,8 @@ msgstr "Command Line|CMD.EXE|PROGMAN.EXE|3"
 msgid "DOS-Box|COMMAND.COM|PROGMAN.EXE|4"
 msgstr "DOS Box|COMMAND.COM|PROGMAN.EXE|4"
 
-msgid "Systeminfo|SYSINFO.EXE||0"
-msgstr "SystemInfo|SYSINFO.EXE||0"
+msgid "Diagnose|SYSINFO.EXE||0\000\000\000"
+msgstr "Diagnostics|SYSINFO.EXE||0"
 
 msgid "Systemsteuerung|CONTROL.EXE||0"
 msgstr "Control Panel|CONTROL.EXE||0"

@@ -55,98 +55,548 @@ msgstr " (family "
 msgid ", Modell "
 msgstr ", model "
 
-msgid "  (Build "
-msgstr "  (Build "
-
-msgid "Prozessor: "
-msgstr "Processor: "
-
-msgid ", FPU eingebaut"
-msgstr ", built-in FPU"
-
-msgid ", Koprozessor"
-msgstr ", coprocessor"
-
-msgid ", ohne FPU"
-msgstr ", no FPU"
-
 msgid "80486 oder neuer"
 msgstr "80486 or newer"
-
-msgid ", kein Koprozessor"
-msgstr ", no coprocessor"
-
-msgid ", Koprozessor 287"
-msgstr ", 287 coprocessor"
-
-msgid ", Koprozessor 387"
-msgstr ", 387 coprocessor"
-
-msgid "Arbeitsspeicher: "
-msgstr "Memory: "
-
-msgid " KB, frei "
-msgstr " KB, free "
-
-msgid ", verfⁿgbar "
-msgstr ", available "
-
-msgid "Auslagerungsdatei: "
-msgstr "Swap file: "
-
-msgid " KB, belegt "
-msgstr " KB, used "
-
-msgid "Auslagerungsdatei: keine"
-msgstr "Swap file: none"
-
-msgid "DOS-Boxen: "
-msgstr "DOS boxes: "
-
-msgid "Laufende Programme: "
-msgstr "Running programs: "
-
-msgid " (davon DOS-Boxen "
-msgstr " (DOS boxes "
-
-msgid "Laufzeit: "
-msgstr "Uptime: "
 
 msgid " Std. "
 msgstr " hrs "
 
-msgid "Bildschirm: "
-msgstr "Display: "
-
-msgid " Punkte, True Color (32 Bit)"
-msgstr " pixels, true color (32)"
-
-msgid " Punkte, True Color (24 Bit)"
-msgstr " pixels, true color (24)"
-
-msgid " Punkte, High Color (16 Bit)"
-msgstr " pixels, high color (16)"
-
-msgid " Punkte, 256 Farben"
-msgstr " pixels, 256 colors"
-
-msgid " Punkte, 16 Farben"
-msgstr " pixels, 16 colors"
-
-msgid "BIOS-Datum: "
-msgstr "BIOS date: "
-
-msgid "Laufwerk "
-msgstr "Drive "
-
-msgid " frei: "
-msgstr " free: "
-
-msgid "SYSINFO läuft nur in der Oberfläche (GUI).\r\n"
-msgstr "SYSINFO runs only in the GUI.\r\n"
-
 msgid "SysInfo"
 msgstr "SysInfo"
 
-msgid "Systeminfo"
-msgstr "SystemInfo"
+msgid "AT-DOS-Diagnose\000\000\000"
+msgstr "AT-DOS Diagnostics"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "System"
+msgstr "System"
+
+msgid "Anzeige"
+msgstr "Display"
+
+msgid "Laufwerke"
+msgstr "Drives"
+
+msgid "Speicher"
+msgstr "Memory"
+
+msgid "Treiber"
+msgstr "Drivers"
+
+msgid "Ressourcen"
+msgstr "Resources"
+
+msgid "Netzwerk"
+msgstr "Network"
+
+msgid "Laufwerk\tArt\tDateisystem\tBezeichnung\tGr÷▀e\tFrei\tNummer\tTreiber\tZustand"
+msgstr "Drive\tType\tFile system\tLabel\tSize\tFree\tSerial\tDriver\tState"
+
+msgid "Datei\tArt\tBeschreibung\tRessourcen\tLaufwerke"
+msgstr "File\tType\tDescription\tResources\tDrives"
+
+msgid "Dienst\tZustand\tStart\tBefehl\tBeschreibung"
+msgstr "Service\tState\tStart\tCommand\tDescription"
+
+msgid "Ressource\tGerΣt\tTreiber"
+msgstr "Resource\tDevice\tDriver"
+
+msgid "Variable\tWert"
+msgstr "Name\tValue"
+
+msgid "Betriebssystem"
+msgstr "System version"
+
+msgid "Build"
+msgstr "Build"
+
+msgid "FAPI-Version"
+msgstr "FAPI version"
+
+msgid "Betriebsart"
+msgstr "Mode"
+
+msgid "16 Bit, Protected Mode mit Seitenverwaltung, prΣemptiv"
+msgstr "16 bit, protected mode with paging, preemptive"
+
+msgid "Startlaufwerk"
+msgstr "Boot drive"
+
+msgid "Systemverzeichnis"
+msgstr "System directory"
+
+msgid "Rechnername"
+msgstr "Host name"
+
+msgid "Benutzer"
+msgstr "User"
+
+msgid "nicht angemeldet"
+msgstr "not logged on"
+
+msgid "Deutsch"
+msgstr "English"
+
+msgid "Laufende Programme"
+msgstr "Running programs"
+
+msgid ", davon DOS-Boxen: "
+msgstr ", DOS boxes: "
+
+msgid ", weitere Threads: "
+msgstr ", more threads: "
+
+msgid "Laufzeit"
+msgstr "Uptime"
+
+msgid "5,25 Zoll, 360 KB"
+msgstr "5.25 inch, 360 KB"
+
+msgid "5,25 Zoll, 1,2 MB"
+msgstr "5.25 inch, 1.2 MB"
+
+msgid "3,5 Zoll, 720 KB"
+msgstr "3.5 inch, 720 KB"
+
+msgid "3,5 Zoll, 1,44 MB"
+msgstr "3.5 inch, 1.44 MB"
+
+msgid "3,5 Zoll, 2,88 MB"
+msgstr "3.5 inch, 2.88 MB"
+
+msgid "Prozessor"
+msgstr "Processor"
+
+msgid "Koprozessor"
+msgstr "Coprocessor"
+
+msgid "im Prozessor"
+msgstr "built in"
+
+msgid "vorhanden"
+msgstr "present"
+
+msgid "keiner"
+msgstr "none"
+
+msgid "BIOS-Datum"
+msgstr "BIOS date"
+
+msgid "BIOS-Modellbyte"
+msgstr "BIOS model byte"
+
+msgid "Energieverwaltung (APM)"
+msgstr "Power management (APM)"
+
+msgid " (abgeschaltet)"
+msgstr " (disabled)"
+
+msgid "keine"
+msgstr "none"
+
+msgid "vorhanden, GerΣte: "
+msgstr "present, devices: "
+
+msgid "Serieller Anschluss COM"
+msgstr "Serial port COM"
+
+msgid "Port "
+msgstr "Port "
+
+msgid "Druckeranschluss LPT"
+msgstr "Printer port LPT"
+
+msgid "Diskettenlaufwerk "
+msgstr "Floppy drive "
+
+msgid " Punkte"
+msgstr " pixels"
+
+msgid "Farben"
+msgstr "Colors"
+
+msgid "True Color (32 Bit)"
+msgstr "True color (32 bit)"
+
+msgid "True Color (24 Bit)"
+msgstr "True color (24 bit)"
+
+msgid "High Color (16 Bit)"
+msgstr "High color (16 bit)"
+
+msgid "256 Farben"
+msgstr "256 colors"
+
+msgid "16 Farben"
+msgstr "16 colors"
+
+msgid "Grafiktreiber"
+msgstr "Video driver"
+
+msgid "keiner, Standard-VGA bzw. VESA"
+msgstr "none, standard VGA or VESA"
+
+msgid "Video-BIOS"
+msgstr "Video BIOS"
+
+msgid "ohne Kennung"
+msgstr "no name"
+
+msgid "Bildspeicher"
+msgstr "Video memory"
+
+msgid "keins"
+msgstr "none"
+
+msgid "PCI-Grafikkarte"
+msgstr "PCI video card"
+
+msgid "Netzlaufwerk"
+msgstr "Network"
+
+msgid "Diskette"
+msgstr "Floppy"
+
+msgid "Wechselplatte"
+msgstr "Removable"
+
+msgid "Festplatte"
+msgstr "Hard disk"
+
+msgid "Kernel"
+msgstr "Kernel"
+
+msgid "nicht geprⁿft"
+msgstr "not checked"
+
+msgid "kein DatentrΣger"
+msgstr "no medium"
+
+msgid "nur lesen"
+msgstr "read-only"
+
+msgid "nicht sauber abgemeldet"
+msgstr "not cleanly unmounted"
+
+msgid "in Ordnung"
+msgstr "OK"
+
+msgid "Physische Platten"
+msgstr "Physical disks"
+
+msgid "Platte "
+msgstr "Disk "
+
+msgid "\tFestplatte\t\t"
+msgstr "\tHard disk\t\t"
+
+msgid "BIOS-Geometrie: K÷pfe "
+msgstr "BIOS geometry: heads "
+
+msgid ", Sektoren "
+msgstr ", sectors "
+
+msgid "Treiber und Dateisysteme"
+msgstr "Drivers and file systems"
+
+msgid "Kernel-Tabellen"
+msgstr "Kernel tables"
+
+msgid "Taskverwaltung"
+msgstr "Task tables"
+
+msgid "Sitzungen (Bildschirm)"
+msgstr "Sessions (screen)"
+
+msgid "Seitentabellen"
+msgstr "Page tables"
+
+msgid "DOS-Boxen"
+msgstr "DOS boxes"
+
+msgid "Gemeinsame Segmente"
+msgstr "Shared segments"
+
+msgid "Arbeitsspeicher"
+msgstr "Main memory"
+
+msgid "Insgesamt"
+msgstr "Total"
+
+msgid "Frei"
+msgstr "Free"
+
+msgid "Verfⁿgbar (frei und Cache)"
+msgstr "Available (free + cache)"
+
+msgid "Unter 640 KB frei"
+msgstr "Free below 640 KB"
+
+msgid "Belegt durch"
+msgstr "Used by"
+
+msgid "Programme"
+msgstr "Programs"
+
+msgid "Daten der Programme"
+msgstr "Program data"
+
+msgid "Auslagerungsdatei"
+msgstr "Swap file"
+
+msgid "Belegt"
+msgstr "In use"
+
+msgid "Platten-Cache"
+msgstr "Disk cache"
+
+msgid " bis "
+msgstr " to "
+
+msgid "Treffer beim Lesen"
+msgstr "Read hits"
+
+msgid "Verz÷gertes Schreiben"
+msgstr "Delayed writes"
+
+msgid "aus"
+msgstr "off"
+
+msgid "Dateisystem"
+msgstr "File system"
+
+msgid "Grafik"
+msgstr "Video"
+
+msgid "Klang"
+msgstr "Sound"
+
+msgid "Eingabe"
+msgstr "Input"
+
+msgid "Anschlⁿsse"
+msgstr "Ports"
+
+msgid "gestartet"
+msgstr "started"
+
+msgid "beendet"
+msgstr "stopped"
+
+msgid "automatisch"
+msgstr "automatic"
+
+msgid "manuell"
+msgstr "manual"
+
+msgid "Eintrag RUN= in der CONFIG.SYS."
+msgstr "RUN= entry in CONFIG.SYS."
+
+msgid "Systemzeitgeber"
+msgstr "System timer"
+
+msgid "Tastatur"
+msgstr "Keyboard"
+
+msgid "Zweiter Interruptcontroller"
+msgstr "Second interrupt controller"
+
+msgid "Erster DMA-Controller"
+msgstr "First DMA controller"
+
+msgid "DMA-Controller"
+msgstr "DMA controller"
+
+msgid "Systemlautsprecher"
+msgstr "PC speaker"
+
+msgid "Grafikkarte"
+msgstr "Video card"
+
+msgid "Diskettencontroller"
+msgstr "Floppy controller"
+
+msgid "Interrupts (IRQ)"
+msgstr "Interrupts (IRQ)"
+
+msgid "belegt"
+msgstr "in use"
+
+msgid "frei"
+msgstr "free"
+
+msgid "Direkter Speicherzugriff (DMA)"
+msgstr "Direct memory access (DMA)"
+
+msgid "\tfrei"
+msgstr "\tfree"
+
+msgid "Ein-/Ausgabe (Ports)"
+msgstr "I/O ports"
+
+msgid "PCI-GerΣte (Bus:GerΣt.Funktion)"
+msgstr "PCI devices (bus:dev.function)"
+
+msgid "Brⁿcke"
+msgstr "Bridge"
+
+msgid "\tKennung "
+msgstr "\tID "
+
+msgid "Rechner"
+msgstr "Machine"
+
+msgid "keine Anmeldung"
+msgstr "no logon"
+
+msgid "Anmeldeserver"
+msgstr "Logon server"
+
+msgid "Karte "
+msgstr "Card "
+
+msgid "Verbindung"
+msgstr "Link"
+
+msgid " Mbit/s, vollduplex\000"
+msgstr " Mbit/s, full duplex"
+
+msgid " Mbit/s, halbduplex\000"
+msgstr " Mbit/s, half duplex"
+
+msgid "getrennt"
+msgstr "no link"
+
+msgid "Physische Adresse (MAC)"
+msgstr "MAC address"
+
+msgid "Adresse"
+msgstr "Address"
+
+msgid " (nur lokal)"
+msgstr " (local)"
+
+msgid " (automatisch)"
+msgstr " (automatic)"
+
+msgid "noch keine"
+msgstr "none yet"
+
+msgid "Gateway"
+msgstr "Gateway"
+
+msgid "Gateway (IPv6)"
+msgstr "Gateway (IPv6)"
+
+msgid "DNS-Server"
+msgstr "DNS server"
+
+msgid "DHCP-Server"
+msgstr "DHCP server"
+
+msgid "IRQ, Port, MTU"
+msgstr "IRQ, port, MTU"
+
+msgid "Pakete empfangen, gesendet"
+msgstr "Packets received, sent"
+
+msgid "Fehler, verworfen"
+msgstr "Errors, dropped"
+
+msgid "Netzwerkkarte"
+msgstr "Network card"
+
+msgid "Zustand"
+msgstr "State"
+
+msgid "keine, oder TCPIP.SYS ist nicht geladen"
+msgstr "none, or TCPIP.SYS is not loaded"
+
+msgid "Firewall"
+msgstr "Firewall"
+
+msgid "ein"
+msgstr "on"
+
+msgid "Regeln"
+msgstr "Rules"
+
+msgid "Abgewiesene Pakete"
+msgstr "Packets rejected"
+
+msgid "Bericht speichern"
+msgstr "Save report"
+
+msgid "Textdateien (*.TXT)|*.TXT|Alle Dateien (*.*)|*.*"
+msgstr "Text files (*.TXT)|*.TXT|All files (*.*)|*.*"
+
+msgid "Der Bericht lΣ▀t sich nicht speichern."
+msgstr "The report cannot be saved."
+
+msgid "Der Bericht ist gespeichert. Jetzt ansehen?"
+msgstr "The report is saved. View it now?"
+
+msgid "&Eigenschaften..."
+msgstr "&Properties..."
+
+msgid "&Aktualisieren"
+msgstr "&Refresh"
+
+msgid "&Bericht..."
+msgstr "Re&port..."
+
+msgid "&Schlie▀en"
+msgstr "&Close"
+
+msgid "SYSINFO läuft nur in der Oberfläche (GUI); in der Befehlszeile: MSD\r\n"
+msgstr "SYSINFO only runs in the GUI; at the command line: MSD\r\n"
+
+msgid "Helv"
+msgstr "Helv"
+
+msgid "SiListe"
+msgstr "SiListe"
+
+msgid "Dienste\000"
+msgstr "Services"
+
+msgid "Umgebung\000\000\000"
+msgstr "Environment"
+
+msgid "Sprache\000"
+msgstr "Language"
+
+msgid "Codepage\000"
+msgstr "Code page"
+
+msgid "Echtzeituhr\000\000\000\000"
+msgstr "Real-time clock"
+
+msgid "Interruptcontroller\000"
+msgstr "Interrupt controller"
+
+msgid "Echtzeituhr (CMOS)\000\000\000\000"
+msgstr "Real-time clock (CMOS)"
+
+msgid " (fest)\000\000"
+msgstr " (static)"
+
+msgid "Aufl÷sung\000"
+msgstr "Resolution"
+
+msgid "DomΣne"
+msgstr "Domain"
+
+msgid "DNS-DomΣne"
+msgstr "DNS domain"
+
+msgid "Gr÷▀e"
+msgstr "Size"
+
+msgid "DOS-Box"
+msgstr "DOS box"
+
+msgid "ISA-PnP-GerΣte"
+msgstr "ISA PnP cards"

@@ -230,6 +230,8 @@ Entscheidungen des Nutzers (24.12.2026). Begonnen am 25.12.2026 auf `main`
 darf schon laufen).
 
 - **Erledigt (25.12.2026): `WIN16.DLL`**, `docs/GUI-WIN16.md` „WIN16.DLL“.
+- **Erledigt (25.12.2026): Diagnose** (`SYSINFO.EXE`, 6.8 und 5.8),
+  `docs/GUI-NATIV.md` „Diagnose“.
 
 - **`WIN16.DLL` und `WIN32S.DLL` als eigene Module**, geladen erst, wenn
   ein Programm sie braucht. GUI.EXE behält die eigene Oberfläche. Wer nur
