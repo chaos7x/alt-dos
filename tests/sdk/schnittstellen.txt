@@ -1,0 +1,246 @@
+# Festgeschriebene Schnittstellen (tools/abicheck.py, docs/DDI.md
+# "Konsole und Oberflaeche"). Nur hinten anhaengen (--neu), nie aendern.
+zahl FAPI_VIOWIN 0x6F
+zahl VW_INFO 0
+zahl VW_GETBUF 1
+zahl VW_FOCUS 2
+zahl VW_FULL 3
+zahl VW_FONT 4
+zahl VW_MOUSE 5
+zahl VW_LINES 6
+feld fapi_viowin 1 unsigned char rows
+feld fapi_viowin 2 unsigned char cols
+feld fapi_viowin 3 unsigned char row
+feld fapi_viowin 4 unsigned char col
+feld fapi_viowin 5 unsigned char hidecur
+feld fapi_viowin 6 unsigned char gfx
+feld fapi_viowin 7 unsigned char focus
+feld fapi_viowin 8 unsigned char full
+feld fapi_viowin 9 unsigned short task
+feld fapi_viowin 10 char title[13]
+zahl GN_QUEUE "\\QUEUES\\ATGUI"
+zahl GN_MAGIC 0x4E47
+zahl GN_VERSION 1
+zahl GN_SEGSIZE 32768u
+zahl GN_BATCH 256u
+zahl GN_BATCHEND 4096u
+zahl GN_CSTACK 4096u
+zahl GN_SAREA 24576u
+zahl GN_PROCSEL 0x0002u
+zahl GN_NPROC 64
+zahl GQ_CONNECT 1
+zahl GQ_CALL 2
+zahl GQ_BATCH 3
+zahl GQ_PROCRET 4
+zahl GQ_BYE 5
+zahl GQ_NOMEM 6
+zahl GQ_REPLY 0x81
+zahl GQ_PROC 0x82
+zahl GQ_QUIT 0x83
+zahl GN_FRHDR 12
+zahl GT_WIN16 0
+zahl GT_FX 1
+zahl EW_REBOOTSYSTEM 0x43
+zahl EW_ATDOS_POWEROFF 0x44
+zahl EW_ATDOS_FORCE 0x45
+feld gnhdr 1 unsigned short magic
+feld gnhdr 2 unsigned short version
+feld gnhdr 3 unsigned short csel
+feld gnhdr 4 unsigned short ssel
+feld gnhdr 5 unsigned short px
+feld gnhdr 6 unsigned short hinst
+feld gnhdr 7 unsigned short ok
+feld gnhdr 8 char queue[32]
+feld gnhdr 9 char name[10]
+feld gnfr 1 unsigned short fn
+feld gnfr 2 unsigned short nw
+feld gnfr 3 unsigned short size
+feld gnfr 4 unsigned short done
+feld gnfr 5 unsigned long res
+feld gnfr 6 unsigned short w[1]
+feld gtask 1 unsigned char used
+feld gtask 2 unsigned char kind
+feld gtask 3 unsigned char hung
+feld gtask 4 unsigned char rsv
+feld gtask 5 unsigned short pid
+feld gtask 6 unsigned short main
+feld gtask 7 char name[9]
+feld gtask 8 unsigned char rsv2
+feld gtask 9 char title[48]
+aufruf 1 RegisterClass
+aufruf 2 UnregisterClass
+aufruf 3 CreateWindowEx
+aufruf 4 DestroyWindow
+aufruf 5 ShowWindow
+aufruf 6 UpdateWindow
+aufruf 7 MoveWindow
+aufruf 8 SetWindowPos
+aufruf 9 GetClientRect
+aufruf 10 GetWindowRect
+aufruf 11 InvalidateRect
+aufruf 12 SetWindowText
+aufruf 13 GetWindowText
+aufruf 14 GetWindowTextLength
+aufruf 15 SetFocus
+aufruf 16 GetFocus
+aufruf 17 EnableWindow
+aufruf 18 IsWindow
+aufruf 19 IsWindowVisible
+aufruf 20 IsIconic
+aufruf 21 IsZoomed
+aufruf 22 GetParent
+aufruf 23 GetDlgItem
+aufruf 24 SetDlgItemText
+aufruf 25 GetDlgItemText
+aufruf 26 CheckDlgButton
+aufruf 27 IsDlgButtonChecked
+aufruf 28 SendDlgItemMessage
+aufruf 29 GetActiveWindow
+aufruf 30 SetActiveWindow
+aufruf 31 BringWindowToTop
+aufruf 32 GetDesktopWindow
+aufruf 33 ScreenToClient
+aufruf 34 ClientToScreen
+aufruf 35 SetCapture
+aufruf 36 ReleaseCapture
+aufruf 37 GetCursorPos
+aufruf 38 GetKeyState
+aufruf 39 GetSystemMetrics
+aufruf 40 GetSysColor
+aufruf 41 SetWindowLong
+aufruf 42 GetWindowLong
+aufruf 43 SetWindowWord
+aufruf 44 GetWindowWord
+aufruf 45 CallWindowProc
+aufruf 46 DefWindowProc
+aufruf 47 DefFrameProc
+aufruf 48 DefMDIChildProc
+aufruf 49 GetMessage
+aufruf 50 PeekMessage
+aufruf 51 TranslateMessage
+aufruf 52 DispatchMessage
+aufruf 53 SendMessage
+aufruf 54 PostMessage
+aufruf 55 PostQuitMessage
+aufruf 56 SetTimer
+aufruf 57 KillTimer
+aufruf 58 MessageBox
+aufruf 59 MessageBeep
+aufruf 60 ExitWindows
+aufruf 61 BeginPaint
+aufruf 62 EndPaint
+aufruf 63 GetDC
+aufruf 64 ReleaseDC
+aufruf 65 FillRect
+aufruf 66 FrameRect
+aufruf 67 InvertRect
+aufruf 68 DrawText
+aufruf 69 DrawFocusRect
+aufruf 70 TextOut
+aufruf 71 GetTextExtent
+aufruf 72 GetTextMetrics
+aufruf 73 SetTextColor
+aufruf 74 SetBkColor
+aufruf 75 SetBkMode
+aufruf 76 SelectObject
+aufruf 77 DeleteObject
+aufruf 78 GetStockObject
+aufruf 79 CreatePen
+aufruf 80 CreateSolidBrush
+aufruf 81 CreateFontIndirect
+aufruf 82 MoveTo
+aufruf 83 LineTo
+aufruf 84 Rectangle
+aufruf 85 RoundRect
+aufruf 86 Ellipse
+aufruf 87 Polygon
+aufruf 88 SetPixel
+aufruf 89 PatBlt
+aufruf 90 BitBlt
+aufruf 91 CreateCompatibleDC
+aufruf 92 CreateCompatibleBitmap
+aufruf 93 DeleteDC
+aufruf 94 CreateMenu
+aufruf 95 CreatePopupMenu
+aufruf 96 AppendMenu
+aufruf 97 InsertMenu
+aufruf 98 ModifyMenu
+aufruf 99 DeleteMenu
+aufruf 100 DestroyMenu
+aufruf 101 SetMenu
+aufruf 102 GetSubMenu
+aufruf 103 GetMenuItemCount
+aufruf 104 CheckMenuItem
+aufruf 105 EnableMenuItem
+aufruf 106 DrawMenuBar
+aufruf 107 TrackPopupMenu
+aufruf 108 LoadCursor
+aufruf 109 SetCursor
+aufruf 110 LoadIcon
+aufruf 111 ExtractIcon
+aufruf 112 DrawIcon
+aufruf 113 DestroyIcon
+aufruf 114 GnDialogBox
+aufruf 115 EndDialog
+aufruf 116 IsDialogMessage
+aufruf 117 GetOpenFileName
+aufruf 118 GetSaveFileName
+aufruf 119 OpenClipboard
+aufruf 120 CloseClipboard
+aufruf 121 EmptyClipboard
+aufruf 122 SetClipboardData
+aufruf 123 GetClipboardData
+aufruf 124 WinExec
+aufruf 125 GetWindow
+aufruf 126 GetMenu
+aufruf 127 GetPrivateProfileString
+aufruf 128 WritePrivateProfileString
+aufruf 129 GetPrivateProfileInt
+aufruf 130 GetWindowsDirectory
+aufruf 131 GetClassName
+aufruf 132 IsWindowEnabled
+aufruf 133 OpenIcon
+aufruf 134 GnGetText
+aufruf 135 SetScrollRange
+aufruf 136 SetScrollPos
+aufruf 137 GetScrollPos
+aufruf 138 GetDeviceCaps
+aufruf 139 SetSysColors
+aufruf 140 SetDoubleClickTime
+aufruf 141 GetDoubleClickTime
+aufruf 142 SwapMouseButton
+aufruf 143 ChangeDisplay
+aufruf 144 RegSetDword
+aufruf 145 RegGetDword
+aufruf 146 GnTaskInfo
+aufruf 147 GnEndTask
+aufruf 148 GetCharWidth
+aufruf 149 GnHelpReq
+aufruf 150 SetDIBitsToDevice
+aufruf 151 CreateDC
+aufruf 152 StartDoc
+aufruf 153 StartPage
+aufruf 154 EndPage
+aufruf 155 EndDoc
+aufruf 156 StretchDIBits
+aufruf 157 sndPlaySound
+aufruf 158 mciSendString
+aufruf 159 mciGetErrorString
+aufruf 160 ScrollWindow
+aufruf 161 GnSetHotKey
+aufruf 162 GnExecDir
+aufruf 163 SystemParametersInfo
+aufruf 164 SetCaretBlinkTime
+aufruf 165 ShowCursor
+aufruf 166 GnClipPut
+aufruf 167 GnClipGet
+aufruf 168 GnClipSize
+aufruf 169 IsClipboardFormatAvailable
+aufruf 170 EnumClipboardFormats
+aufruf 171 CountClipboardFormats
+aufruf 172 GetClipboardOwner
+aufruf 173 SetClipboardViewer
+aufruf 174 ChangeClipboardChain
+aufruf 175 RegisterClipboardFormat
+aufruf 176 GnCmdIcon
+aufruf 177 ShellAbout

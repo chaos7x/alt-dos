@@ -451,6 +451,35 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
 - **7.x**: Aufträge und Fehlercodes 1:1, Felder auf 32 Bit (Zeiger
   statt `sel:off`); `IFS_CLASS_*` und die Nummern bleiben.
 
+## Konsole und Oberfläche (festgeschrieben 25.12.2026)
+
+Keine Treiber, aber dieselben Regeln: Über diese beiden Schnittstellen
+reden Kernel, `CONHOST.EXE`, `GUI.EXE` und die FX-Programme der
+Oberfläche miteinander, und fertige Programme tragen sie in sich.
+
+- **Konsole**: `FAPI_VIOWIN` mit `VW_*` und `struct fapi_viowin`
+  (`include/fapi_abi.h`). Unbekannte Unterfunktionen liefern
+  `FAPI_ERROR` – so fragt ein neuer CONHOST einen älteren Kernel ab.
+- **Oberfläche**: `include/guiproto.h` (Kennwörter `GQ_*`, Aufteilung
+  des gemeinsamen Segments `GN_*`, `struct gnhdr`, `gnfr`, `gtask`, `EW_*`)
+  und die Funktionsnummern aus `gui/native.txt`.
+
+1. Nummern und Werte ändern sich nie und werden nie neu vergeben, Neues
+   kommt hinten dazu.
+2. Die vier Strukturen haben **feste Größe**: Der Kernel bzw. die GUI
+   schreibt sie in einen Puffer des Programms, das nur die alte Größe
+   kennt. Neue Angaben bekommen eine neue Unterfunktion oder Funktion mit
+   eigener Struktur, nicht ein weiteres Feld.
+3. `GN_VERSION` bleibt 1, solange das gilt. Ein Bruch wäre eine neue
+   Version, und GUI.EXE müsste die alte weiter bedienen.
+4. `tools/abicheck.py` prüft das bei jedem Bau gegen
+   `tests/sdk/schnittstellen.txt` und bricht bei jeder Abweichung ab.
+   Neues trägt `tools/abicheck.py --neu` dort hinten ein; Zeilen darin
+   ändert niemand von Hand.
+
+In 7.x sind das die Vorläufer der Protokolle von Konsolendienst und
+Anzeigedienst (`docs/GRAFIK-7X.md`, `docs/KERNEL-7X.md`).
+
 ## Reihenfolge
 
 1. **Grafik** – erledigt (17.12.2026): Version 1.0, `DISPLAY$`, MGA/W32/

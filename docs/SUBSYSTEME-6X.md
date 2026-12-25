@@ -53,7 +53,7 @@ Subsystem ein Modul bei Bedarf ist – `docs/FAHRPLAN.md` „6.8“.
 | Signale im Kernel | `sig_deliver`, Maske, unterbrechbare Aufrufe mit `FAPI_ERR_INTR` (`docs/KERNEL.md`) | passt (Vorstufe) |
 | Copy-on-Write, `fork()` | keins; in 6.x abgeraten (19.12.2026) | 7.x |
 | POSIX-Dateisystem, Baum ab `/` | `EXT.IFS` schreibend, PROCFS, Laufwerke ohne Buchstaben (`MOUNT=`), Namen `\PIPE\`, `\QUEUES\`, `\SEM\` | Vorarbeit |
-| Programmformate je Subsystem | Kernel lädt FX, NE (auch gebunden mit Rückfall in die Box) und MZ/COM selbst | weicht ab, für 7.x offen |
+| Programmformate je Subsystem | Kernel lädt FX, NE (auch gebunden mit Rückfall in die Box) und MZ/COM selbst, seit 6.8 über eine Tabelle (`prog_art`, `docs/KERNEL.md`) | weicht ab, für 7.x offen |
 | Werkzeuge über `DosOpen` auf das Laufwerk + IOCTL | `FAPI_OPENDRIVE`, DosDevIOCtl; Prüfkern je Dateisystem in `U*.EXE` | passt |
 | `AUTOCHK.EXE` nativ vor den Subsystemen | AUTOCHECK über `AUTOCHK.LST` und `CHKDSK /F /AUTO` aus `CMD /P` | Vorstufe |
 
@@ -102,8 +102,9 @@ Nur, was ohne Umbau geht und auch nach 5.x passt (alles 16-Bit-C ohne
 4. **Neue Handle-Arten in die Dateitabelle**: neue Objekte (wie zuletzt
    Named Pipes und Sockets) als `OF_*`-Art statt als eigener Raum – der
    Weg zu den einheitlichen Handles.
-5. **`VW_*` und das GUI-Protokoll als feste Schnittstellen führen**:
-   die Aufrufe zwischen Kernel-Sitzung und CONHOST (`VW_FOCUS`,
+5. **`VW_*` und das GUI-Protokoll als feste Schnittstellen führen** –
+   erledigt 25.12.2026 (`docs/DDI.md` „Konsole und Oberfläche“,
+   `tools/abicheck.py`): die Aufrufe zwischen Kernel-Sitzung und CONHOST (`VW_FOCUS`,
    `VW_FULL`, `VW_FONT`, `VW_MOUSE`) und `include/guiproto.h` nur hinten
    erweitern, nie umdeuten (Regel wie `docs/DDI.md`). Sie sind die
    Vorläufer der Protokolle von Konsolendienst und Anzeigedienst.

@@ -85,6 +85,7 @@ VEREOF
 # Native API (docs/NATIVE-API-6X.md): jeder FAPI-Aufruf hat eine Klasse,
 # die Subsysteme nennen Kernelaufrufe nur ueber include/natapi.h
 python3 tools/nkcheck.py || exit 1
+python3 tools/abicheck.py || exit 1      # Konsole, Oberflaeche: festgeschrieben
 # SDK/DDK (docs/SDK-DDK.md): Namen, Nummern und Doku der FAPI und der
 # DevHlp stimmen ueberein; Strukturen gleich gross bei jeder Packung
 python3 tools/sdkcheck.py || exit 1

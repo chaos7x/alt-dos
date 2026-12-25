@@ -76,7 +76,7 @@ struct gtask {
     char           title[48];       /* Titel des Hauptfensters (ANSI) -
                                        direkt aus der Fensterliste, ohne
                                        WM_GETTEXT an ein haengendes Programm */
-};                                  /* 64 Byte                            */
+};                                  /* 66 Byte                            */
 #define GT_WIN16    0
 #define GT_FX       1
 
