@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * ctl_util.c - Hilfen der Systemsteuerung, per #include in task_control.c
- * und task_ctlsys.c. Erwartet line[] und tmp[] der Quelle.
+ * ctl_util.c - Hilfen der Systemsteuerung, per #include in task_control.c,
+ * task_ctldesk.c und task_ctlsys.c. Erwartet line[] und tmp[] der Quelle.
  */
 /* ---- kleine Hilfen ------------------------------------------------------ */
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
@@ -36,7 +36,7 @@ static void okcancel(struct dlgb *d, short y, short w)
     DlgItem(d, w / 2 + 4, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
             "Abbrechen");
 }
-#ifndef CTL_SMALL                       /* nur CONTROL.EXE                */
+#ifndef CTL_SMALL                       /* CONTROL.EXE, CTLDESK.EXE       */
 static void lb_add(HWND h, short id, const char *s)
 {
     GuiSendMessageStr(GuiGetDlgItem(h, id), LB_ADDSTRING, 0, s);
@@ -72,6 +72,36 @@ static short sb_move(HWND h, WORD wp, DWORD lp, short lo, short hi, short page)
     if (v > hi) v = hi;
     GuiSetScrollPos(c, SB_CTL, v, 1);
     return v;
+}
+static void win_int(const char *key, WORD v)
+{
+    num(tmp, v);
+    GuiWriteProfile("WIN.INI", "windows", key, tmp);
+}
+
+/* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
+WORD muldiv(WORD a, WORD b, WORD c);
+#pragma aux muldiv = "mul dx" "div cx" parm [ax] [dx] [cx] value [ax] modify [dx];
+DWORD mulw(WORD a, WORD b);
+#pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
+
+static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
+{
+    RECT q;
+    HBRUSH br = GuiCreateSolidBrush(c);
+    q.left = l; q.top = t; q.right = r; q.bottom = b;
+    GuiFillRect(dc, &q, br);
+    GuiDeleteObject(br);
+}
+#endif
+#if defined(CTL_SMALL) || defined(CTL_OWN)      /* eigenes Programm */
+static void center(HWND h)              /* ohne Besitzer: Bildmitte       */
+{
+    RECT r;
+    GuiGetWindowRect(h, &r);
+    GuiSetWindowPos(h, 0, (GuiGetSystemMetrics(SM_CXSCREEN) - (r.right - r.left)) >> 1,
+                    (GuiGetSystemMetrics(SM_CYSCREEN) - (r.bottom - r.top)) >> 1, 0, 0,
+                    SWP_NOSIZE | SWP_NOZORDER);
 }
 #endif
 

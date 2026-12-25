@@ -91,9 +91,6 @@ msgstr "A built-in scheme has this name."
 msgid "Farben"
 msgstr "Colors"
 
-msgid "Farbschema \""
-msgstr "Scheme \""
-
 msgid "\" l÷schen?"
 msgstr "\" delete?"
 
@@ -130,149 +127,11 @@ msgstr "&Blue:"
 msgid "colors"
 msgstr "colors"
 
-msgid "Grau 50 %"
-msgstr "Gray 50 %"
-
-msgid "Punkte"
-msgstr "Dots"
-
-msgid "SchrΣgstriche"
-msgstr "Diagonals"
-
-msgid "Gitter"
-msgstr "Grid"
-
-msgid "Ziegel"
-msgstr "Brick"
-
-msgid "Rauten"
-msgstr "Diamnd"
-
-msgid "Wellen"
-msgstr "Waves"
-
-msgid "Karos"
-msgstr "Plaid"
-
-msgid "Pluszeichen"
-msgstr "Plus Signs"
-
-msgid "Treppen"
-msgstr "Stairs"
-
-msgid "Querstreifen"
-msgstr "Horiz. Bars"
-
-msgid "K÷rner"
-msgstr "Grain"
-
-msgid "(None)"
-msgstr "(None)"
-
-msgid "Datei nicht gefunden."
-msgstr "File not found."
-
-msgid "Kein Windows-Bild (BMP)."
-msgstr "No Windows bitmap (BMP)."
-
-msgid ", belegt "
-msgstr ", uses "
-
 msgid " KB"
 msgstr " KB"
 
-msgid "AT-DOS (vier Arten)"
-msgstr "AT-DOS (four kinds)"
-
-msgid "Der Bildschirmschoner lΣ▀t sich nicht starten."
-msgstr "The screen saver could not be started."
-
-msgid "(Kein)"
-msgstr "(None)"
-
-msgid "Patterns"
-msgstr "Patterns"
-
-msgid "TileWallpaper"
-msgstr "TileWallpaper"
-
-msgid "boot"
-msgstr "boot"
-
 msgid "windows"
 msgstr "windows"
-
-msgid "ScreenSaveTimeOut"
-msgstr "ScreenSaveTimeOut"
-
-msgid "Hintergrundbild"
-msgstr "Wallpaper"
-
-msgid "Bilder (*.BMP)|*.BMP|Alle (*.*)|*.*"
-msgstr "Bitmaps (*.BMP)|*.BMP|All (*.*)|*.*"
-
-msgid "Bitte 1 bis 99 Minuten angeben."
-msgstr "Please enter 1 to 99 minutes."
-
-msgid "CursorBlinkRate"
-msgstr "CursorBlinkRate"
-
-msgid "Pattern"
-msgstr "Pattern"
-
-msgid "Wallpaper"
-msgstr "Wallpaper"
-
-msgid "CpMuster"
-msgstr "CpMuster"
-
-msgid "CpBlink"
-msgstr "CpBlink"
-
-msgid "Muster\000"
-msgstr "Pattern"
-
-msgid "&Name:"
-msgstr "&Name:"
-
-msgid "Rechts: Punkte anklicken"
-msgstr "Right: click the dots"
-
-msgid "&Datei:"
-msgstr "&File:"
-
-msgid "D&urchsuchen..."
-msgstr "&Browse..."
-
-msgid "&Kacheln"
-msgstr "&Tile"
-
-msgid "Bildschirmschoner"
-msgstr "Screen Saver"
-
-msgid "Na&me:"
-msgstr "Na&me:"
-
-msgid "&Einrichten..."
-msgstr "&Setup..."
-
-msgid "&Start in"
-msgstr "&Delay"
-
-msgid "Minuten"
-msgstr "Minutes"
-
-msgid "&Test"
-msgstr "&Test"
-
-msgid "&Blinkrate der Schreibmarke"
-msgstr "&Cursor Blink Rate"
-
-msgid "Langsam"
-msgstr "Slow"
-
-msgid "Schnell"
-msgstr "Fast"
 
 msgid "MM TT JJ"
 msgstr "MM DD YY"
@@ -325,12 +184,6 @@ msgstr "sCurrency"
 msgid "sShortDate"
 msgstr "sShortDate"
 
-msgid "Deutsch"
-msgstr "Deutsch"
-
-msgid "English"
-msgstr "English"
-
 msgid "24 Stunden"
 msgstr "24 Hours"
 
@@ -354,9 +207,6 @@ msgstr "iCountry"
 
 msgid "&Land:\000\000\000"
 msgstr "&Country:"
-
-msgid "S&prache:"
-msgstr "Lan&g.:"
 
 msgid "Datum"
 msgstr "Date"
@@ -442,9 +292,6 @@ msgstr "iLzero"
 msgid "iNegCurr"
 msgstr "iNegCurr"
 
-msgid "Die Sprache gilt fⁿr alle Programme nach dem nΣchsten Start."
-msgstr "The language takes effect at the next start."
-
 msgid "CONFIG.SYS lΣ▀t sich nicht schreiben."
 msgstr "CONFIG.SYS could not be written."
 
@@ -510,3 +357,6 @@ msgstr "P&rotocol:"
 
 msgid "noems"
 msgstr "noems"
+
+msgid "Farbschema \""
+msgstr "Scheme \""

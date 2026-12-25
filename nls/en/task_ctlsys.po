@@ -387,3 +387,9 @@ msgstr "Close"
 
 msgid "D&omΣne..."
 msgstr "D&omain..."
+
+msgid "IPCONFIG /WAIT:10 > NUL\r\nLOGON\r\n"
+msgstr "IPCONFIG /WAIT:10 > NUL\r\nLOGON\r\n"
+
+msgid "Administrator"
+msgstr "Administrator"

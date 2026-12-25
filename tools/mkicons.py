@@ -222,6 +222,31 @@ def i_cpmaus():
     return p
 
 
+def i_cpcursor():
+    """Cursor: grosser Pfeil, dahinter Sanduhr und Fadenkreuz"""
+    p = Pic()
+    p.hline(17, 30, 9, DCYN)                    # Fadenkreuz
+    p.vline(24, 2, 16, DCYN)
+    for i in range(6):                          # Sanduhr
+        p.hline(18 + i, 29 - i, 20 + i, YEL)
+        p.hline(18 + i, 29 - i, 30 - i, YEL)
+    p.hline(17, 30, 19, BLK)
+    p.hline(17, 30, 31, BLK)
+    for y in range(18):                         # Pfeil
+        p.hline(2, 2 + min(y, 17 - y if y > 12 else y), y + 2, WHT)
+        p.px(2, y + 2, BLK)
+        if y <= 12:
+            p.px(2 + y, y + 2, BLK)
+    p.hline(8, 14, 15, BLK)
+    for i in range(9):                          # Schaft
+        p.hline(6 + i // 2, 9 + i // 2, 15 + i, WHT)
+        p.px(6 + i // 2, 15 + i, BLK)
+        p.px(10 + i // 2, 15 + i, BLK)
+    p.hline(10, 14, 24, BLK)
+    p.line(2, 19, 6, 15, BLK)
+    return p
+
+
 def i_cptast():
     p = Pic()
     p.rect(1, 9, 30, 24, LGRY, BLK)
@@ -563,7 +588,7 @@ ICONS = {
     'STANDARD': i_programm, 'CONTROL': i_control, 'CPFARBE': i_cpfarbe,
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
-    'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz,
+    'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'TASKMGR': i_taskmgr,

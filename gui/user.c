@@ -160,7 +160,7 @@ static int rover(const RECT FAR *a, const RECT FAR *b)
 
 short wnd_border(struct wnd FAR *w)
 {
-    if (w->style & WS_THICKFRAME) return 4;
+    if (w->style & WS_THICKFRAME) return dsk_bw;
     if (w->style & WS_DLGFRAME) return 3;
     if (w->style & WS_BORDER) return 1;
     return 0;
@@ -1167,7 +1167,7 @@ static void wnd_state(struct wnd FAR *w, int st)
     if (st == 1) {
         short k, i, x = 4, y = ph - ICH - 4;
         for (k = 0; k < 40; k++) {              /* freien Platz suchen   */
-            x = 4 + (k % 8) * (ICW + 4);
+            x = 4 + (k % 8) * dsk_ic;
             y = ph - (k / 8 + 1) * (ICH + 4);
             for (i = 0; i < ww_top; i++) {
                 struct wnd FAR *o = &ww[i];
@@ -2620,6 +2620,24 @@ static DWORD ev_ticks(WORD t)
     DWORD now = ticks();
     return now - (WORD)((WORD)now - t);
 }
+/* gezogenes Fenster an seinen Platz dgr */
+static void drag_go(struct wnd FAR *w)
+{
+    struct wnd FAR *pp = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    short ox = pp ? pp->cr.left : 0, oy = pp ? pp->cr.top : 0;
+    /* Win16-Fenster: wie Windows 3.1 im Task ueber SetWindowPos
+       (WM_WINDOWPOS*, cur_pending); FX-Programme direkt */
+    if (task_win(w) >= 0 && !px_is_inst(w->hinst)) {
+        mv_req = drag;
+        rset(&mv_r, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left,
+             dgr.bottom - dgr.top);
+        mv_sz = dg_edge != 0;
+    } else
+        win_move(w, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left,
+                 dgr.bottom - dgr.top);
+}
+static RECT __far dg0;                  /* Lage beim Anfassen            */
+static BYTE __far dg_neu;               /* ausgefuellt: Schritt steht an */
 static void mouse_event(short x, short y, BYTE btn)
 {
     HWND h;
@@ -2651,8 +2669,9 @@ static void mouse_event(short x, short y, BYTE btn)
     if (drag) {
         w = wptr(drag);
         if (moved && w) {
-            if (dg_shown) drag_xor();
-            dgr = w->wr;
+            if (!dg_shown) dg0 = w->wr;
+            else if (!dsk_full) drag_xor();
+            dgr = dg0;
             if (!dg_edge) {
                 dgr.left += x - dgx; dgr.right += x - dgx;
                 dgr.top += y - dgy; dgr.bottom += y - dgy;
@@ -2661,28 +2680,18 @@ static void mouse_event(short x, short y, BYTE btn)
                 if (dg_edge & 2) dgr.right += x - dgx;
                 if (dg_edge & 4) dgr.top += y - dgy;
                 if (dg_edge & 8) dgr.bottom += y - dgy;
-                size_clamp(w, dg_edge);
             }
-            drag_xor();
+            dsk_snap(&dgr, dg_edge);
+            if (dg_edge) size_clamp(w, dg_edge);
+            if (dsk_full) dg_neu = 1;           /* user_input verschiebt */
+            else drag_xor();
             dg_shown = 1;
         }
         if (up & 1) {
-            if (dg_shown) drag_xor();
-            dg_shown = 0;
-            if (w && (x != dgx || y != dgy)) {
-                struct wnd FAR *pp = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
-                short ox = pp ? pp->cr.left : 0, oy = pp ? pp->cr.top : 0;
-                /* Win16-Fenster: wie Windows 3.1 im Task ueber SetWindowPos
-                   (WM_WINDOWPOS*, cur_pending); FX-Programme direkt */
-                if (task_win(w) >= 0 && !px_is_inst(w->hinst)) {
-                    mv_req = drag;
-                    rset(&mv_r, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left,
-                         dgr.bottom - dgr.top);
-                    mv_sz = dg_edge != 0;
-                } else
-                    win_move(w, dgr.left - ox, dgr.top - oy, dgr.right - dgr.left,
-                             dgr.bottom - dgr.top);
-            }
+            if (dg_shown && !dsk_full) drag_xor();
+            if (w && dg_shown && (dg_neu || !dsk_full))
+                drag_go(w);
+            dg_shown = dg_neu = 0;
             drag = 0;
         }
         return;
@@ -2963,8 +2972,10 @@ static int cs_ok(struct wnd FAR *w)
 }
 static void cs_draw(int neu)
 {
-    if (cs_i < cs_n)
+    if (cs_i < cs_n && dsk_cool)
         cs_paint(&ww[cs_lst[cs_i]], &cs_r, neu);
+    else if (cs_i < cs_n && neu)        /* CoolSwitch=0: gleich nach vorn */
+        activate(HW(cs_lst[cs_i]));
     cs_t = ticks();
 }
 static void cs_step(int back)
@@ -3002,8 +3013,10 @@ static void cs_poll(void)
         return;
     }
     cs_on = 0;
-    cs_paint(0, 0, 0);
-    expose(&cs_r);                      /* Kasten weg                    */
+    if (dsk_cool) {
+        cs_paint(0, 0, 0);
+        expose(&cs_r);                  /* Kasten weg                    */
+    }
     if (cs_i >= cs_n)
         return;
     w = &ww[cs_lst[cs_i]];
@@ -3348,6 +3361,12 @@ void user_input(void)
         mev_t = ev_ticks(ev.time);              /* Zeit des Eintreffens  */
         mouse_event(ev.e.x, ev.e.y, ev.e.buttons);
         mev_t = 0;
+    }
+    if (dg_neu) {                       /* ausgefuellt ziehen: je Runde   */
+        struct wnd FAR *w = wptr(drag); /* ein Schritt                    */
+        dg_neu = 0;
+        if (w)
+            drag_go(w);
     }
     if (mm_fake) {                      /* nach ReleaseCapture            */
         BYTE b = mbtn;
@@ -4704,33 +4723,7 @@ short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
 void API SetDoubleClickTime(WORD ms) { dbl_t = ms ? (ms + 9) / 10 : 50; }
 WORD API GetDoubleClickTime(void) { return dbl_t * 10; }
 BOOL API SwapMouseButton(BOOL on) { BOOL o = mswap; mswap = on != 0; return o; }
-short API GetSystemMetrics(short i)
-{
-    switch (i) {
-    case 0: return SCR_W;               /* SM_CXSCREEN */
-    case 1: return SCR_H;
-    case 2: case 3: return 16;          /* Bildlaufleisten */
-    case 4: return CAPH;                /* SM_CYCAPTION */
-    case 5: case 6: return 1;           /* Rand */
-    case 7: case 8: return 3;           /* DLGFRAME */
-    case 11: case 12: return 32;        /* Symbol */
-    case 13: case 14: return 32;        /* Zeiger */
-    case 9: case 10: return 16;         /* SM_CYVTHUMB, SM_CXHTHUMB */
-    case 15: return CAPH;               /* SM_CYMENU */
-    case 16: return SCR_W;              /* SM_CXFULLSCREEN: Arbeitsflaeche */
-    case 17: return SCR_H - CAPH;       /* SM_CYFULLSCREEN */
-    case 19: return 1;                  /* SM_MOUSEPRESENT */
-    case 20: case 21: return 16;        /* SM_CYVSCROLL, SM_CXHSCROLL */
-    case 28: return 100; case 29: return CAPH + 8;  /* SM_CXMIN, SM_CYMIN */
-    case 30: case 31: return CAPH;      /* SM_CXSIZE, SM_CYSIZE (Knoepfe) */
-    case 32: case 33: return 4;         /* SM_CXFRAME */
-    case 34: return 100; case 35: return 60;
-    case 36: case 37: return 4;         /* SM_CXDOUBLECLK */
-    case 38: case 39: return 64;        /* SM_CXICONSPACING */
-    case 43: return 3;                  /* SM_CMOUSEBUTTONS */
-    default: return 0;
-    }
-}
+/* GetSystemMetrics: desk.c */
 
 /* Punkte des Systemmenues; upd = nur Grau-Stand der vorhandenen setzen */
 BOOL API EnableMenuItem(HMENU h, WORD id, WORD fl);
@@ -4914,6 +4907,7 @@ static void kbd_track(HWND h, int sz)
     drag_xor();
     track_off();
     SetCursor(cursor_sys(0));
+    dsk_snap(&dgr, sz ? e : 0);
     if (ok && wptr(h) && (dgr.left != r0.left || dgr.top != r0.top ||
                           dgr.right != r0.right || dgr.bottom != r0.bottom)) {
         struct wnd FAR *pp = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
@@ -6278,7 +6272,7 @@ WORD API ArrangeIconicWindows(HWND h)
     short ox = p ? p->cr.left : 0, oy = p ? p->cr.top : 0;
     short pw = p ? p->cr.right - p->cr.left : SCR_W;
     short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
-    short i, k = 0, nx = (pw - 4) / (ICW + 4);
+    short i, k = 0, nx = (pw - 4) / dsk_ic;
     int any = 0;
     if (nx < 1)
         nx = 1;
@@ -6290,7 +6284,7 @@ WORD API ArrangeIconicWindows(HWND h)
         if (p ? (!(o->style & WS_CHILD) || o->parent != h)
               : ((o->style & WS_CHILD) || o->internal))
             continue;
-        x = 4 + (k % nx) * (ICW + 4);
+        x = 4 + (k % nx) * dsk_ic;
         y = ph - (k / nx + 1) * (ICH + 4);
         k++;
         if (o->wr.left - ox != x || o->wr.top - oy != y) {

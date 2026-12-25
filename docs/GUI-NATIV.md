@@ -1017,7 +1017,7 @@ Doppelklick, Eingabe oder Menü „Einstellungen“ öffnet einen Bereich:
 | Bereich | Wirkung | Ablage |
 |---|---|---|
 | Farben | Schemata (auch eigene speichern und löschen), jedes Element einzeln mit Vorschau, Grundfarben und Rot/Grün/Blau, sofort (SetSysColors) | WIN.INI `[colors]` („R G B“), eigene Schemata CONTROL.INI `[color schemes]` wie Windows 3.1 |
-| Desktop (6.7) | Hintergrundbild (BMP, Mitte/Kacheln), Muster mit Editor, Bildschirmschoner (Wartezeit, Test, Einrichten), Blinkrate der Schreibmarke | WIN.INI `[Desktop]` Wallpaper, TileWallpaper, Pattern; `[windows]` ScreenSaveTimeOut, ScreenSaveActive, CursorBlinkRate; SYSTEM.INI `[boot]` SCRNSAVE.EXE |
+| Desktop (6.7, mehr seit 6.8: „Ausbau 6.8“) | Hintergrundbild (BMP, Mitte/Kacheln), Muster mit Editor, Bildschirmschoner (Wartezeit, Test, Einrichten), Blinkrate der Schreibmarke | WIN.INI `[Desktop]` Wallpaper, TileWallpaper, Pattern; `[windows]` ScreenSaveTimeOut, ScreenSaveActive, CursorBlinkRate; SYSTEM.INI `[boot]` SCRNSAVE.EXE |
 | Anzeige | Farben und Bildschirmbereich, sofort (ChangeDisplay), siehe unten | Registry wie NT: `HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VESA\Device0`, `DefaultSettings.BitsPerPel`/`XResolution`/`YResolution` |
 | Maus | Zeigergeschwindigkeit (6.7, sieben Stufen), Doppelklickgeschwindigkeit, Tasten tauschen | `[windows]` MouseSpeed, MouseThreshold1/2, DoubleClickSpeed, SwapMouseButtons |
 | Tastatur | Verzögerung, Wiederholrate (FAPI KbdRate, gleich zu spüren, Feld zum Probieren) | `[windows]` KeyboardDelay 0–3, KeyboardSpeed 0–31 |
@@ -1178,6 +1178,54 @@ bzw. Austreten.
 Geprüft in QEMU gegen einen Samba-AD-DC (4.19): Beitreten, Neustart mit
 Anmeldung, Austreten (Konto auf dem DC weg), falsches Kennwort,
 unbekannte Domäne, englisch. Reine Programmlogik, kein 86Box.
+
+**Desktop, Schriftarten, Cursor** stecken seitdem in einem eigenen
+Programm `CTLDESK.EXE` (`apps/task_ctldesk.c` mit `ctl_desk.c`,
+`ctl_font.c`, `ctl_cur.c`; Diskette 6), weil CONTROL.EXE auf dem 286 an der
+Größengrenze lag. CONTROL startet es wie CTLSYS.
+
+Desktop, neu:
+
+| Schalter | WIN.INI | SystemParametersInfo | wirkt |
+|---|---|---|---|
+| Schnelle Alt+Tab-Umschaltung (Vorgabe an); aus: ohne Kasten, das Fenster kommt gleich nach vorn | `[windows]` CoolSwitch | 23h/24h | sofort |
+| Fenster ausgefüllt ziehen (Vorgabe aus) | `[Desktop]` DragFullWindows | 26h/25h | sofort |
+| Raster in Schritten zu 8 Punkten, 0 = aus | `[Desktop]` GridGranularity | 12h/13h | sofort |
+| Rahmenbreite 1–20 (Vorgabe 3) | `[windows]` BorderWidth | 05h/06h | nach dem Neustart der GUI |
+| Abstand der Symbole 72–512 (Vorgabe 76) | `[Desktop]` IconSpacing | 0Dh | sofort |
+| Beschreibung umbrechen (Vorgabe an) | `[Desktop]` IconTitleWrap | 19h/1Ah | sofort |
+
+- Alles in `gui/desk.c` (`dsk_*`). „Ausgefüllt“ verschiebt je Runde der
+  Hauptschleife höchstens einmal (`drag_go`), egal wie viele
+  Mausereignisse warten; Win16-Fenster wandern wie beim Loslassen über
+  ihren Task. Raster (`dsk_snap`) gilt für Maus und Tastatur.
+- Die Rahmenbreite gilt erst beim nächsten Start: im Betrieb müssten alle
+  Win16-Fenster aus der Hauptschleife heraus neu gerechnet werden.
+- **Bildschirmschoner** `ATSAVER.SCR`: die vier Arten stehen einzeln in der
+  Liste – Laufzeile, Polygone, Schwarzer Schirm, Sternenfeld (eigene
+  Entwürfe). Je Art einzustellen: Tempo, Zahl der Sterne, Text, Farbe und
+  Lage der Laufzeile. Aufruf `/s n` bzw. `/c n` für eine bestimmte Art,
+  Ablage CONTROL.INI `[Schoner.AT-DOS]`.
+- **Kennwort** (`apps/savepw.c`): gesalzener SHA-256 in 64 Runden, das
+  Kennwort selbst steht nirgends. Nach 30 s ohne Antwort läuft der Schoner
+  weiter. Der Schutz gilt nur in der Oberfläche: Alt+Esc (andere Sitzung)
+  und ein Neustart kommen daran vorbei – er hält Neugierige ab, mehr nicht.
+
+Schriftarten: Muster in der gewählten Schrift, Erklärung (skalierbar oder
+Rasterschrift), Größe der Datei. „TrueType...“: „TrueType-Schriften
+verwenden“ (WIN.INI `[TrueType]` TTEnable, nach dem Neustart der GUI;
+`FONTS.LST` bleibt dabei unberührt) und „Nur TrueType-Schriften anbieten“
+(TTOnly: EnumFonts ohne Namen lässt Rasterschriften aus, sofort).
+
+Cursor (`gui/cursor.c`): vier eingebaute Schemata (weiß, schwarz, je auch
+doppelt so groß; WIN.INI `[Cursors]` Scheme), dazu je Zeiger eine eigene
+einfarbige `.CUR`-Datei unter den Namen von NT (Arrow, IBeam, Wait …).
+`SystemParametersInfo(57h)` liest neu und füllt die vorhandenen Zeiger an
+Ort und Stelle, damit die Handles der Programme gültig bleiben. DrawIcon
+zeichnet seitdem auch Mauszeiger.
+
+Geprüft in QEMU: alle Schalter, Schoner mit richtigem und falschem
+Kennwort, eigene Zeigerdatei, TrueType aus, englisch.
 
 ### Euro und vierstelliges Jahr (24.12.2026, Wunsch des Nutzers)
 

@@ -346,48 +346,6 @@ msgstr "&FM Music:"
 msgid "no"
 msgstr "no"
 
-msgid " (TrueType)"
-msgstr " (TrueType)"
-
-msgid "fonts"
-msgstr "fonts"
-
-msgid "(keine - Core Fonts laden)"
-msgstr "(none - load Core Fonts)"
-
-msgid "COREFONT.EXE fehlt (Setup-Diskette 3)."
-msgstr "COREFONT.EXE missing (setup disk 3)."
-
-msgid "Schriftart "
-msgstr "Font "
-
-msgid " aus WIN.INI [fonts] entfernen?"
-msgstr " - remove from WIN.INI?"
-
-msgid " entfernen?\nDie Datei "
-msgstr " - remove?\nThe file "
-
-msgid " wird gel÷scht."
-msgstr " is deleted."
-
-msgid "Die Datei ist in Benutzung (OberflΣche neu starten)."
-msgstr "The file is in use (restart the desktop)."
-
-msgid "&Installierte Schriftarten:"
-msgstr "&Installed Fonts:"
-
-msgid "&Laden..."
-msgstr "&Add..."
-
-msgid "&Entfernen"
-msgstr "&Remove"
-
-msgid "Neue Schriften gelten nach dem Neustart der OberflΣche."
-msgstr "New fonts take effect after a desktop restart."
-
-msgid "Schlie▀en"
-msgstr "Close"
-
 msgid "16 Farben"
 msgstr "16 Colors"
 
@@ -588,3 +546,21 @@ msgstr "&Info..."
 
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "CTLDESK.EXE SCHRIFTEN"
+msgstr "CTLDESK.EXE SCHRIFTEN"
+
+msgid "CTLDESK.EXE DESKTOP"
+msgstr "CTLDESK.EXE DESKTOP"
+
+msgid "MS Sans Serif"
+msgstr "MS Sans Serif"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "WΣhlt Schema und Bilder der Mauszeiger."
+msgstr "Selects scheme and mouse pointers."
+
+msgid "CTLDESK.EXE CURSOR"
+msgstr "CTLDESK.EXE CURSOR"

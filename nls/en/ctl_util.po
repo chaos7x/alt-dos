@@ -3,3 +3,6 @@
 
 msgid "Abbrechen"
 msgstr "Cancel"
+
+msgid "windows"
+msgstr "windows"

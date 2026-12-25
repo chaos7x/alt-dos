@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ctldesk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "CTLDESK läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CTLDESK only runs in the GUI.\r\n"

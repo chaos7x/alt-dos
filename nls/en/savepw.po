@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/savepw.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schoner.AT-DOS"
+msgstr "Schoner.AT-DOS"
+
+msgid "Kennwort"
+msgstr "Kennwort"

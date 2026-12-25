@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_font.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " (TrueType)"
+msgstr " (TrueType)"
+
+msgid "fonts"
+msgstr "fonts"
+
+msgid "(keine - Core Fonts laden)"
+msgstr "(none - load Core Fonts)"
+
+msgid "Skalierbare Schrift: Bildschirm und Drucker zeigen sie in jeder Gr÷▀e gleich."
+msgstr "Scalable font: looks the same at any size, on screen and on the printer."
+
+msgid "Rasterschrift: Es gibt sie nur in festen Gr÷▀en, sie ist fⁿr den Bildschirm gedacht."
+msgstr "Raster font: comes in fixed sizes only and is meant for the screen."
+
+msgid "Gr÷▀e auf dem DatentrΣger: "
+msgstr "Size of the file on disk: "
+
+msgid "TrueType"
+msgstr "TrueType"
+
+msgid "TTEnable"
+msgstr "TTEnable"
+
+msgid "TTOnly"
+msgstr "TTOnly"
+
+msgid "Die ─nderung gilt nach dem Neustart der OberflΣche."
+msgstr "The change takes effect when the GUI restarts."
+
+msgid "TrueType-Schriften &verwenden"
+msgstr "&Use TrueType fonts"
+
+msgid "&Nur TrueType-Schriften anbieten"
+msgstr "&Show only TrueType fonts"
+
+msgid "COREFONT.EXE fehlt (Setup-Diskette 3)."
+msgstr "COREFONT.EXE missing (setup disk 3)."
+
+msgid "Schriftarten"
+msgstr "Fonts"
+
+msgid "Schriftart "
+msgstr "Font "
+
+msgid " aus WIN.INI [fonts] entfernen?"
+msgstr " - remove from WIN.INI?"
+
+msgid " entfernen?\nDie Datei "
+msgstr " - remove?\nThe file "
+
+msgid " wird gel÷scht."
+msgstr " is deleted."
+
+msgid "Die Datei ist in Benutzung (OberflΣche neu starten)."
+msgstr "The file is in use (restart the desktop)."
+
+msgid "&Installierte Schriftarten:"
+msgstr "&Installed Fonts:"
+
+msgid "&Laden..."
+msgstr "&Add..."
+
+msgid "&Entfernen"
+msgstr "&Remove"
+
+msgid "&TrueType..."
+msgstr "&TrueType..."
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "Muster\000"
+msgstr "Pattern"
+
+msgid "Neue Schriften gelten nach dem Neustart der OberflΣche."
+msgstr "New fonts take effect after a desktop restart."

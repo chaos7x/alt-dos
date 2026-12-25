@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_cur.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Pfeil"
+msgstr "Arrow"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Warten"
+msgstr "Wait"
+
+msgid "Kreuz"
+msgstr "Cross"
+
+msgid "Pfeil nach oben"
+msgstr "Up arrow"
+
+msgid "Verschieben"
+msgstr "Move"
+
+msgid "Gr÷▀e diagonal 1"
+msgstr "Size diagonal 1"
+
+msgid "Gr÷▀e diagonal 2"
+msgstr "Size diagonal 2"
+
+msgid "Gr÷▀e waagerecht"
+msgstr "Size horizontal"
+
+msgid "Gr÷▀e senkrecht"
+msgstr "Size vertical"
+
+msgid "Arrow"
+msgstr "Arrow"
+
+msgid "IBeam"
+msgstr "IBeam"
+
+msgid "Wait"
+msgstr "Wait"
+
+msgid "Crosshair"
+msgstr "Crosshair"
+
+msgid "UpArrow"
+msgstr "UpArrow"
+
+msgid "SizeAll"
+msgstr "SizeAll"
+
+msgid "SizeNWSE"
+msgstr "SizeNWSE"
+
+msgid "SizeNESW"
+msgstr "SizeNESW"
+
+msgid "SizeWE"
+msgstr "SizeWE"
+
+msgid "SizeNS"
+msgstr "SizeNS"
+
+msgid "Wei▀ (Vorgabe)\000"
+msgstr "White (default)"
+
+msgid "Schwarz"
+msgstr "Black"
+
+msgid "Wei▀, gro▀"
+msgstr "White, big"
+
+msgid "Schwarz, gro▀"
+msgstr "Black, big"
+
+msgid "Cursors"
+msgstr "Cursors"
+
+msgid "(eingebaut)"
+msgstr "(built in)"
+
+msgid "Scheme"
+msgstr "Scheme"
+
+msgid "Mauszeiger"
+msgstr "Pointer"
+
+msgid "Zeiger (*.CUR)|*.CUR|Alle (*.*)|*.*"
+msgstr "Cursor (*.CUR)|*.CUR|All (*.*)|*.*"
+
+msgid "Das ist kein einfarbiger Mauszeiger (.CUR)."
+msgstr "This is not a monochrome cursor (.CUR)."
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "CpCursor"
+msgstr "CpCursor"
+
+msgid "&Schema:"
+msgstr "&Scheme:"
+
+msgid "&Mauszeiger:"
+msgstr "&Pointers:"
+
+msgid "&Durchsuchen..."
+msgstr "&Browse..."
+
+msgid "&Vorgabe"
+msgstr "&Default"

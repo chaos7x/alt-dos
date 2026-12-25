@@ -400,6 +400,14 @@ extern DWORD vga_rgb[16];
 struct clip { short n; RECT r[NCLIP]; };
 /* ---- Desktop, Bildschirmschoner, Blinken (desk.c, GXFLAGS: fern) ---- */
 extern BYTE FAR dsk_in;                          /* Eingabe kam (user_input) */
+/* Einstellungen der Systemsteuerung (6.8, "Desktop") */
+extern BYTE  FAR dsk_cool;              /* Alt+Tab mit Kasten             */
+extern BYTE  FAR dsk_full;              /* Fenster ausgefuellt ziehen     */
+extern BYTE  FAR dsk_wrap;              /* Symboltitel umbrechen          */
+extern short FAR dsk_grid;              /* Raster in Punkten, 0 = aus     */
+extern short FAR dsk_ic;                /* Abstand der Symbole, >= ICW    */
+extern short FAR dsk_bw;                /* breiter Rahmen, Punkte         */
+void dsk_snap(RECT FAR *r, BYTE e);     /* e = gezogene Kanten, 0 = alles */
 void desk_init(void);
 void desk_poll(void);
 void desk_paint(HDC dc, struct clip FAR *c, BYTE col);
@@ -487,6 +495,8 @@ void wic_draw(HDC dc, short x, short y, struct wnd FAR *w);  /* Symbol */
 #define ICW     72                      /* Fenster als Symbol: Breite, Hoehe  */
 #define ICH     64                      /* (Bild 36, Titel bis zwei Zeilen)   */
 void icon_paint(HDC dc, struct wnd FAR *w, int act);    /* mit Titel  */
+int  cur_icon(HDC dc, short x, short y, WORD c);   /* cursor.c: DrawIcon   */
+void cursor_ini(void);                  /* WIN.INI [Cursors] neu lesen    */
 void cs_paint(struct wnd FAR *w, const RECT FAR *r, int neu); /* Alt+Tab-Feld */
 int  w_grow(void);               /* 0 = kein Platz                        */
 #define CLS_MAX  512             /* so weit waechst die Klassentabelle    */

@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_desk.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Grau 50 %"
+msgstr "Gray 50 %"
+
+msgid "Punkte"
+msgstr "Dots"
+
+msgid "SchrΣgstriche"
+msgstr "Diagonals"
+
+msgid "Gitter"
+msgstr "Grid"
+
+msgid "Ziegel"
+msgstr "Brick"
+
+msgid "Rauten"
+msgstr "Diamnd"
+
+msgid "Wellen"
+msgstr "Waves"
+
+msgid "Karos"
+msgstr "Plaid"
+
+msgid "Pluszeichen"
+msgstr "Plus Signs"
+
+msgid "Treppen"
+msgstr "Stairs"
+
+msgid "Querstreifen"
+msgstr "Horiz. Bars"
+
+msgid "K÷rner"
+msgstr "Grain"
+
+msgid "Laufzeile"
+msgstr "Marquee"
+
+msgid "Polygone"
+msgstr "Polygons"
+
+msgid "Schwarzer Schirm"
+msgstr "Blank screen"
+
+msgid "Sternenfeld"
+msgstr "Star field"
+
+msgid "(None)"
+msgstr "(None)"
+
+msgid "Datei nicht gefunden."
+msgstr "File not found."
+
+msgid "Kein Windows-Bild (BMP)."
+msgstr "No Windows bitmap (BMP)."
+
+msgid ", belegt "
+msgstr ", uses "
+
+msgid "Der Bildschirmschoner lΣ▀t sich nicht starten."
+msgstr "The screen saver could not be started."
+
+msgid "Desktop"
+msgstr "Desktop"
+
+msgid "Kennwort Σndern"
+msgstr "Change password"
+
+msgid "Das alte Kennwort ist falsch."
+msgstr "The old password is wrong."
+
+msgid "Die beiden neuen Kennw÷rter sind verschieden."
+msgstr "The two new passwords do not match."
+
+msgid "&Altes Kennwort:"
+msgstr "&Old password:"
+
+msgid "&Neues Kennwort:"
+msgstr "&New password:"
+
+msgid "&Wiederholen:"
+msgstr "&Repeat:"
+
+msgid "(Kein)"
+msgstr "(None)"
+
+msgid "Patterns"
+msgstr "Patterns"
+
+msgid "TileWallpaper"
+msgstr "TileWallpaper"
+
+msgid "boot"
+msgstr "boot"
+
+msgid "Schutz"
+msgstr "Schutz"
+
+msgid "ScreenSaveTimeOut"
+msgstr "ScreenSaveTimeOut"
+
+msgid "Hintergrundbild"
+msgstr "Wallpaper"
+
+msgid "Bilder (*.BMP)|*.BMP|Alle (*.*)|*.*"
+msgstr "Bitmaps (*.BMP)|*.BMP|All (*.*)|*.*"
+
+msgid "Bitte 1 bis 99 Minuten angeben."
+msgstr "Please enter 1 to 99 minutes."
+
+msgid "Die Rahmenbreite geht von 1 bis 20 Punkten."
+msgstr "The border width is 1 to 20 pixels."
+
+msgid "Das Raster geht von 0 (aus) bis 49."
+msgstr "The grid goes from 0 (off) to 49."
+
+msgid "Der Abstand der Symbole geht von 72 bis 512 Punkten."
+msgstr "Icon spacing goes from 72 to 512 pixels."
+
+msgid "Die Rahmenbreite gilt nach dem Neustart der OberflΣche."
+msgstr "The border width applies after the GUI restarts."
+
+msgid "CursorBlinkRate"
+msgstr "CursorBlinkRate"
+
+msgid "Pattern"
+msgstr "Pattern"
+
+msgid "Wallpaper"
+msgstr "Wallpaper"
+
+msgid "CoolSwitch"
+msgstr "CoolSwitch"
+
+msgid "DragFullWindows"
+msgstr "DragFullWindows"
+
+msgid "IconTitleWrap"
+msgstr "IconTitleWrap"
+
+msgid "GridGranularity"
+msgstr "GridGranularity"
+
+msgid "BorderWidth"
+msgstr "BorderWidth"
+
+msgid "CpMuster"
+msgstr "CpMuster"
+
+msgid "CpBlink"
+msgstr "CpBlink"
+
+msgid "Rechts Punkte"
+msgstr "Click dots"
+
+msgid "anklicken"
+msgstr "on right"
+
+msgid "D&urchsuchen..."
+msgstr "&Browse..."
+
+msgid "&Kacheln"
+msgstr "&Tile"
+
+msgid "Bildschirmschoner"
+msgstr "Screen Saver"
+
+msgid "&Einrichten..."
+msgstr "&Setup..."
+
+msgid "&Test"
+msgstr "&Test"
+
+msgid "&Start in"
+msgstr "&Delay"
+
+msgid "Minuten"
+msgstr "Minutes"
+
+msgid "Kennwort beim &Beenden"
+msgstr "Password on &exit"
+
+msgid "Kennw&ort..."
+msgstr "Passw&ord..."
+
+msgid "Fenster"
+msgstr "Windows"
+
+msgid "Schnelle &Alt+Tab-Umschaltung"
+msgstr "Fast &Alt+Tab switching"
+
+msgid "Fenster aus&gefⁿllt ziehen"
+msgstr "&Drag full windows"
+
+msgid "&Rahmen:"
+msgstr "&Border:"
+
+msgid "Ras&ter x 8:"
+msgstr "&Grid x 8:"
+
+msgid "Symbole"
+msgstr "Icons"
+
+msgid "Abstan&d:"
+msgstr "Spa&cing:"
+
+msgid "Bes&chreibung umbrechen"
+msgstr "&Wrap titles"
+
+msgid "B&linkrate der Schreibmarke"
+msgstr "B&link rate of the caret"
+
+msgid "Langsam"
+msgstr "Slow"
+
+msgid "Schnell"
+msgstr "Fast"

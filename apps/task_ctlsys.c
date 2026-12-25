@@ -113,15 +113,6 @@ static void setnum(HWND h, short id, WORD v)
     GuiSetDlgItemText(h, id, b);
 }
 
-static void center(HWND h)              /* ohne Besitzer: Bildmitte       */
-{
-    RECT r;
-    GuiGetWindowRect(h, &r);
-    GuiSetWindowPos(h, 0, (GuiGetSystemMetrics(SM_CXSCREEN) - (r.right - r.left)) >> 1,
-                    (GuiGetSystemMetrics(SM_CYSCREEN) - (r.bottom - r.top)) >> 1, 0, 0,
-                    SWP_NOSIZE | SWP_NOZORDER);
-}
-
 /* CONFIG.SYS sichern und Neustart anbieten */
 static void finish(HWND h, const char *extra)
 {

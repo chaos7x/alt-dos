@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_cpl.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AT-DOS CPL"
+msgstr "AT-DOS CPL"
+
+msgid "don't load"
+msgstr "don't load"
