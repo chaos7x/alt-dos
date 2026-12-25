@@ -6114,10 +6114,54 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
 struct ifsmodent ifsmod[NIFSMOD];
 int nifsmod;
 
+/* Treiber d ist weg (entladen oder INIT gescheitert): alles zurueck, was
+   er ueber DevHlp angemeldet oder geholt hat, dann sein Platz (wie main,
+   9291bcfa: vorher blieben nach gescheitertem INIT IRQ-Routine und
+   Segmente stehen und zeigten in freien Speicher) */
+static void drv_drop(int d)
+{
+    unsigned long b;
+    unsigned f;
+    int k;
+
+    for (k = 3; k < 16; k++)            /* IRQ, falls noch eingehaengt   */
+        if (irq_hcs[k] == DRVC_SEL(d)) {
+            pic_mask |= 1u << k;
+            pic_update();
+            f = irq_off();
+            irq_hcs[k] = 0;
+            irq_restore(f);
+        }
+    if (gfx_drv == d)
+        gfx_drv = -1;
+    for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
+        if (kseg_own[k] == (0x80 | (d + 1))) {
+            gdt[KSEG_IDX(k)].access = 0;        /* nur eingeblendet      */
+            kseg_own[k] = 0;
+        } else if (kseg_own[k] == d + 1) {
+            struct desc *g = &gdt[KSEG_IDX(k)];
+            b = (unsigned long)g->base_lo | ((unsigned long)g->base_hi << 16);
+            mem_free((unsigned)(b >> 8), (unsigned)(((unsigned long)g->limit + MEM_UNIT) >> 8));
+            g->access = 0;
+            kseg_own[k] = 0;
+        }
+    aud_gone(d);
+    if (mou_drv == d) {
+        vio_mou_unreg();
+        mou_drv = -1;
+    }
+    net_drop(d);
+    mem_free(drv[d].unit, drv[d].cnt);
+    if (drv[d].cunit)
+        mem_free(drv[d].cunit, drv[d].ccnt);
+    gdt[DRVC_IDX(d)].access = 0;
+    gdt[DRVC_IDX(d) + 1].access = 0;
+    drv[d].used = 0;
+}
+
 /* Treiber oder IFS-Modul laden und initialisieren;
    -> Anzahl Einheiten (IFS: 1) oder -1 */
 static unsigned ld_new;                 /* Bit n: Blockgeraet n neu       */
-
 static int load_driver(const char *line, int is_ifs)
 {
     static char path[IFS_PATHLEN], canon[IFS_PATHLEN];
@@ -6210,13 +6254,7 @@ static int load_driver(const char *line, int is_ifs)
     if (req.status != DRV_OK || (req.units == 0 && is_ifs)) {
         /* nichts gefunden: Treiber wieder entfernen (DRV_OK mit 0
            Einheiten: Treiber ohne Blockgeraete, z. B. MOUSE.SYS) */
-        gdt[DRVC_IDX(d)].access = 0;
-        gdt[DRVC_IDX(d) + 1].access = 0;
-        mem_free(u, n);
-        if (ld_cu)
-            mem_free(ld_cu, ld_cn);
-        drv[d].used = 0;
-        net_drop(d);
+        drv_drop(d);
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, is_ifs ? ": Initialisierung fehlgeschlagen\n"
@@ -6458,7 +6496,7 @@ static int drv_byname(const char *p)
    haelt die Hardware an (DRV_DEINIT), den Rest raeumt der Kernel auf */
 static unsigned drv_unload(int d)
 {
-    unsigned long m = drv_mask(d), b;
+    unsigned long m = drv_mask(d);
     int x, k, mi = drv_ifs(d);
     unsigned f;
 
@@ -6495,39 +6533,7 @@ static unsigned drv_unload(int d)
             blk[k].rem = 0;
             blk_nm[k] = blk_chg[k] = 0;
         }
-    for (k = 3; k < 16; k++)            /* IRQ, falls noch eingehaengt   */
-        if (irq_hcs[k] == DRVC_SEL(d)) {
-            pic_mask |= 1u << k;
-            pic_update();
-            f = irq_off();
-            irq_hcs[k] = 0;
-            irq_restore(f);
-        }
-    if (gfx_drv == d)
-        gfx_drv = -1;
-    for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
-        if (kseg_own[k] == (0x80 | (d + 1))) {
-            gdt[KSEG_IDX(k)].access = 0;        /* nur eingeblendet      */
-            kseg_own[k] = 0;
-        } else if (kseg_own[k] == d + 1) {
-            struct desc *g = &gdt[KSEG_IDX(k)];
-            b = (unsigned long)g->base_lo | ((unsigned long)g->base_hi << 16);
-            mem_free((unsigned)(b >> 8), (unsigned)(((unsigned long)g->limit + MEM_UNIT) >> 8));
-            g->access = 0;
-            kseg_own[k] = 0;
-        }
-    aud_gone(d);
-    if (mou_drv == d) {
-        vio_mou_unreg();
-        mou_drv = -1;
-    }
-    net_drop(d);
-    mem_free(drv[d].unit, drv[d].cnt);
-    if (drv[d].cunit)
-        mem_free(drv[d].cunit, drv[d].ccnt);
-    gdt[DRVC_IDX(d)].access = 0;
-    gdt[DRVC_IDX(d) + 1].access = 0;
-    drv[d].used = 0;
+    drv_drop(d);
     return 0;
 }
 
