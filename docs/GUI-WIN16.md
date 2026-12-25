@@ -3863,6 +3863,12 @@ war Zufall (seit c2da482e, nicht in 6.6). Und FindFirst mit der DTA 0:0
 schrieb ins Leere; `dta_ptr` nimmt dann einen eigenen Puffer. QEMU zeigt den
 zweiten Fehler nicht. 86Box 386DX/40 8 MB: Setup kommt über die CD-Suche
 hinaus bis zur Wahl des Verzeichnisses; Testreihe 0 ungeklärt.
+Danach endete das Setup noch mit „nicht vollständig durchgeführt“: Es kopiert
+Microsofts OLE 2 und lädt danach OLE2.DLL. `LoadLibrary` gab das eingebaute
+Modul, `GetProcAddress` darauf aber keine Adresse mehr, weil inzwischen die
+Dateien galten. Jetzt sieht `LoadLibrary` bei den OLE-Modulen neu nach
+(`exp_rescan`), und ein Handle auf ein eingebautes Modul bleibt gültig
+(`exp_ord`). QEMU mit dem Zweig 6.7: Setup vollständig, Access startet.
 
 Zweiter Shareware-Prüfstein, mIRC 5.91 (16 Bit, gleiche Quelle): das
 Installationsprogramm meldete „Unable to display dialog“. Es ruft

@@ -223,13 +223,14 @@ DWORD bda_ticks(void)
     return *(DWORD FAR *)MKFP(bda_sel, 0x6C);
 }
 
+static short __far ex_nr;               /* exp_ord: Platz + 1 in modtab   */
 void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
 {
     const struct ex __far *t;
     const char __far *n;
     short i;
     *isconst = 0;
-    i = exp_builtin(mod);
+    i = ex_nr ? ex_nr : exp_builtin(mod);
     if (!i)
         return 0;
     if (modtab[i - 1].name == m_KERNEL) {
@@ -284,13 +285,22 @@ void FAR *exp_find(LPCSTR mod, WORD ord, WORD FAR *isconst)
     return 0;
 }
 
-/* Eintrag nach Modulnummer (GetProcAddress mit Modulhandle 100h + i) */
+/* Eintrag nach Modulnummer (GetProcAddress mit Modulhandle 100h + i). Wer
+   das Handle hat, bekommt das eingebaute Modul auch dann noch, wenn inzwischen
+   eine echte DLL im Suchweg liegt: Das Setup von Access 2.0 holt sich
+   OleInitialize, kopiert Microsofts OLE 2 und fragt dann nach
+   OleUninitialize - ohne Adresse brach es am Ende ab (25.12.2026) */
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst)
 {
     short k;
+    void FAR *p;
     for (k = 0; modtab[k].name; k++)
-        if (k == (short)i)
-            return exp_find(modtab[k].name, ord, isconst);
+        if (k == (short)i) {
+            ex_nr = k + 1;
+            p = exp_find(modtab[k].name, ord, isconst);
+            ex_nr = 0;
+            return p;
+        }
     *isconst = 0;
     return 0;
 }
