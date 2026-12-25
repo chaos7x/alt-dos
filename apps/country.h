@@ -14,7 +14,8 @@
  * ctry_date(o, d)      FAT-Datum -> "TT.MM.JJJJ" o. ae. (10 Zeichen + 0)
  * ctry_time(o, t, s)   FAT-Zeit -> "hh:mm[:ss]" bzw. 12 Stunden "hh:mma"
  * ctry.th, ctry.dec    Tausender-/Dezimaltrenner
- * Mit CTRY_MIN nur ctry_init und die Werte (ohne die Ausgabehilfen).
+ * Mit CTRY_MIN nur ctry_init und die Werte (ohne die Ausgabehilfen), mit
+ * CTRY_TAB nur die Tabelle.
  */
 
 struct ctry {
@@ -59,6 +60,9 @@ static const struct ctry ctry_tab[] = {
 #define CTRY_N (sizeof(ctry_tab) / sizeof(ctry_tab[0]))
 #define CTRY_DE 19                          /* Vorgabe: 049            */
 
+#ifdef CTRY_TAB
+#define CTRY_MIN
+#else
 static struct ctry ctry;
 
 /* Land aus der Umgebung (COUNTRY=nnn); unbekannt/fehlt -> 049 */
@@ -79,6 +83,7 @@ static void ctry_init(void)
             d[i] = s[i];
     }
 }
+#endif
 
 #ifndef CTRY_MIN                            /* nur Tabelle und Trenner */
 static char *ctry_2(char *o, unsigned v)
