@@ -57,6 +57,12 @@ dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig).
 
+**6.7 in Prüfung** (Entscheidung des Nutzers, 25.12.2026): Zweig `6.7` =
+`main` nach dem Gesamttest, ein Push dorthin baut nur `test-6.7`
+(Vorabversion); Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
+`6.7`. Freigabe als `v6.7` nur auf Wort des Nutzers; 6.8 beginnt erst
+danach (`docs/VERSIONEN.md`).
+
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
 Stand der Freigabe mit der Oberfläche, ein Push dorthin baut per CI das

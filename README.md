@@ -7,8 +7,9 @@ startet sogar Programme für Windows 3.1.**
 
 Aktuelle Version: **6.6.2** (fertig, zum Herunterladen), für den 286 **5.6.2**.
 Was neu ist, steht in [docs/releases/6.6.md](docs/releases/6.6.md), die Korrekturen
-in [6.6.1](docs/releases/6.6.1.md) und [6.6.2](docs/releases/6.6.2.md). Gearbeitet wird
-an **6.7**.
+in [6.6.1](docs/releases/6.6.1.md) und [6.6.2](docs/releases/6.6.2.md). Als
+Nächstes kommt **6.7**, die Testfassung `test-6.7` liegt schon bereit
+([was neu ist](docs/releases/6.7.md)).
 
 ## Die Idee dahinter
 
@@ -123,7 +124,8 @@ heraus, was der 386 kann.
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.6.2** ist die
 fertige Version, **v5.6.2** die für den 286,
-**latest** der neueste Zwischenstand auf dem Weg zu 6.7 (kann Fehler enthalten).
+**test-6.7** die Testfassung der nächsten Version und **latest** der neueste
+Zwischenstand (beide können Fehler enthalten).
 
 Was im Release liegt:
 
@@ -182,7 +184,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | **6.6.2** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
-| 6.7 | 386 | in Arbeit (in *latest* schon enthalten): USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
+| 6.7 | 386 | in Prüfung (Testfassung *test-6.7*): Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
 | 6.8 | 386 | geplant: erste 32-Bit-Windows-Programme |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
