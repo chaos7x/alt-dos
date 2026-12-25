@@ -7,7 +7,7 @@
  * den richtigen Prototypen in gui.h zusammenstoesst.
  *
  * Ergebnis: w ohne, i mit Vorzeichen, l DWORD, 1 immer 1 (Win16: void),
- *   e Fehler der Registrierung
+ *   e Fehler der Registrierung, m WORD ohne Vorzeichen, aber FFFFh = -1
  * Argumente:
  *   w WORD   c Koordinate/Zahl mit Vorzeichen, begrenzt   l DWORD
  *   s Text oder Nummer   t Text, Laenge im naechsten Argument (n)
@@ -86,7 +86,7 @@ X("GetDC", getdc, "ww")
 X("GetDCEx", getdcex, "wwwl")
 X("GetDesktopWindow", getdesktopwindow, "w")
 X("GetDialogBaseUnits", getdialogbaseunits, "l")
-X("GetDlgCtrlID", getdlgctrlid, "iw")
+X("GetDlgCtrlID", getdlgctrlid, "ww")
 X("GetDlgItem", getdlgitem, "www")
 X("GetDlgItemTextA", getdlgitemtext, "wwwbn")
 X("GetDoubleClickTime", getdoubleclicktime, "w")
@@ -99,8 +99,8 @@ X("GetLastActivePopup", getlastactivepopup, "ww")
 X("GetMenu", getmenu, "ww")
 X("GetMenuCheckMarkDimensions", getmenucheckmarkdimensions, "l")
 X("GetMenuItemCount", getmenuitemcount, "iw")
-X("GetMenuItemID", getmenuitemid, "iww")
-X("GetMenuState", getmenustate, "iwww")
+X("GetMenuItemID", getmenuitemid, "mww")
+X("GetMenuState", getmenustate, "mwww")
 X("GetMenuStringA", getmenustring, "wwwbnw")
 X("GetMessagePos", getmessagepos, "l")
 X("GetMessageTime", getmessagetime, "l")

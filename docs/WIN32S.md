@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Win32s für AT-DOS 6.x
 
-Konzept, Ergebnis der Probe W0 (24.12.2026) und Stand von **W1** und
-**W2** (25.12.2026). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
+Konzept, Ergebnis der Probe W0 (24.12.2026) und Stand von **W1**
+bis **W4** (25.12.2026). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
 25.12.2026 (mit der 6.8 im Hintergrund anfangen, mit eigenen DLLs für die
 Subsysteme; „auf main, dann W2“). Nur 6.8 und nur `main`, weder `6.7` noch `5.x`. Grundlage des
 Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die
@@ -346,6 +346,71 @@ Dabei gefundene Fehler der Win16-Schicht (Zeitgeber, `BeginPaint`, Klänge
 über 64 KB) stehen in `docs/GUI-WIN16.md` „Zeitgeber, Malbereich und lange
 Klänge“.
 
+## Stand W4: OLE (25.12.2026)
+
+**TechGraf 2.0 läuft** (MFC 4, Container und Server): Diagramme öffnen,
+bearbeiten, speichern. Ein TechGraf-Diagramm lässt sich in Word 6 (16 Bit)
+einfügen, neu oder aus einer Datei, an Ort und Stelle bearbeiten, mit dem
+Dokument speichern und wieder laden. Umgekehrt geht eine Excel-5-Tabelle in
+TechGraf. Ein 32-Bit-Server im 32-Bit-Programm geht ebenso: TechType
+beschriftet TechGraf-Diagramme, beide als eigene Programme.
+
+### Die Teile
+
+OLE gibt es nur einmal: das eingebaute OLE 2 der Win16-Schicht. Die
+32-Bit-DLLs setzen nur um. Deshalb können 16- und 32-Bit-Programme
+ineinander einbetten.
+
+| Datei | Inhalt |
+|---|---|
+| `win32/ole/olemarsh.c` | Umsetzer: Tabelle aller Schnittstellen und Methoden, je Argument ein Buchstabe |
+| `win32/ole/olemain.c` | Exporte von `OLE32.DLL`, Klassen aus 32-Bit-DLLs (`InprocServer32`) |
+| `win32/ole/olemem.c` | was ohne die 16-Bit-Seite geht: `IMalloc`, Kennungen, Ströme auf globalem Speicher |
+| `win32/ole/oleaut.c` | `OLEAUT32.DLL`: `BSTR` und `VARIANT`, was MFC davon braucht |
+| `win32/ole/oledlg.c` | `OLEDLG.DLL`: Objekt einfügen, Inhalte einfügen, Verknüpfungen u. a., deutsch und mit `LANG=EN` englisch |
+| `gui/w32ole.c`, `include/w32ole.h` | Gegenseite in `WIN32S.DLL`, Liste der weitergereichten Funktionen |
+
+`OLE32.DLL` 27 KB, `OLEAUT32.DLL` 4 KB, `OLEDLG.DLL` 21 KB, Ablage und
+Laden wie bei CRTDLL.
+
+- **Objekte bleiben dieselben**: Geht ein Objekt eines 32-Bit-Programms auf
+  die andere Seite und kommt zurück, bekommt das Programm seinen eigenen
+  Zeiger wieder.
+- **Neue Funktion**: Zeile in `W32OLE_LIST` (`include/w32ole.h`) und
+  `P<n>(Name)` in `olemain.c`. **Neue Schnittstelle**: Tabelle in
+  `olemarsh.c`. Die Exportliste baut `tools/w32exp.py --ol`.
+- **Fehlersuche**: `SET GUITRACE=1` vor dem Start; F11 schaltet die ganze Spur
+  um. Sie nennt seit W4 auch die Aufrufe der Win32-Programme mit Adresse
+  und Argumenten und die Fehlschläge an der OLE-Grenze.
+
+**Noch nicht**: Objekt als Symbol anzeigen (`OleGetIconOf…`, Symbol ändern),
+`OleCreateStaticFromData`, OLE-1-Objekte umwandeln, Schnittstellen, die das
+Programm selbst erfunden hat, Automation (`IDispatch`) über die Grenze.
+Zieldrucker und Palette kommen beim Zeichnen als 0 an. Eine Datei ohne
+OLE-Server als Paket einfügen geht nicht, es gibt keinen Objekt-Manager.
+
+**In TechGraf zu sehen**: Die Messpunkte sind Zeichen der Schrift Wingdings.
+Ohne sie (sie gehört Microsoft und liegt nicht bei) steht dort ein „l“.
+Gedrehter Text wird waagerecht gezeichnet, das fehlt der Oberfläche ganz.
+
+### Geprüft
+
+| Prüfprogramm | Werte | Sollwerte | Ergebnis |
+|---|---|---|---|
+| `W32OTEST` (OLE32) | 132 | Wine 9.0 (`soll-o.txt`) | gleich |
+| `W32UTEST` | 339 | Wine 9.0 (`soll-u.txt`) | gleich |
+
+`W32OTEST` prüft Kennungen, Verbunddateien, Ströme, Moniker, die Tabelle
+laufender Objekte, eine eigene Klasse, ein eigenes Datenobjekt und die
+Zwischenablage (Text und Metadatei). Beide in QEMU und in 86Box auf 386DX/40
+mit 4 MB und P3B-F mit 64 MB. Dort auch TechGraf mit einem TechType-Objekt.
+Word 6 und Excel 5 zusammen mit TechGraf nur in QEMU (16 MB). W32KTEST,
+W32CTEST und W32VTEST in QEMU gleich, Win16-Testreihe ohne ungeklärte
+Abweichung.
+
+Dabei gefundene Fehler der Win16-Schicht stehen in `docs/GUI-WIN16.md`
+„Einbetten und überdeckte Kinder“.
+
 ## Was Win32s ist
 
 Eine Erweiterung von Microsoft (1993–1996, zuletzt 1.30c) für
@@ -494,7 +559,7 @@ W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 | **W1 Kern** (fertig 25.12.2026) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
 | **W2 USER/GDI** (fertig 25.12.2026) | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32 | **FreeCell spielbar**, MIDI JukeBox 2 startet |
 | **W3 Breite** (fertig 25.12.2026, ohne WSOCK32) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`) | **WinImage und SPlot** laufen |
-| **W4 Kür** | OLE32/OLEAUT32 über unser OLE 2, RICHED32 | **TechGraf**, dann Photoshop 3.0.4 |
+| **W4 Kür** (OLE fertig 25.12.2026, ohne RICHED32) | OLE32/OLEAUT32/OLEDLG über unser OLE 2, RICHED32 | **TechGraf** läuft; Photoshop 3.0.4 nicht geprüft |
 
 Nach jeder Stufe lässt sich aufhören, ohne dass etwas Halbes übrig bleibt.
 Mit W2 gibt es das erste vorzeigbare Ergebnis, mit W3 ist Win32s
@@ -514,7 +579,7 @@ Einzelposten.
 | Photoshop 3.0.4 | großer Brocken, viel Speicher [8] | nur mit eigener Lizenz |
 
 Die ersten fünf sind auf Importe geprüft, FreeCell, MIDI JukeBox 2 (W2),
-SPlot und WinImage (W3) laufen. Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
+SPlot und WinImage (W3) und TechGraf (W4) laufen. Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
 
 **Sollwerte**: Das echte Win32s in unserer WfW-3.11-VM im erweiterten
 Modus, dazu eine Testreihe `R_W32` nach dem Muster der Win16-Reihe. Fällt

@@ -14,6 +14,12 @@ Funktionen von KERNEL32, die in TABELLE (gui/w32api.c) stehen.
 COMCTL32.DLL (win32/cctl/): "CC ... WINAPI Name(", davor CC_(n) fuer eine
 feste Ordinalzahl.
 
+    w32exp.py --ol DATEI.o ... -- QUELLE ... > ol.lnk
+
+OLE32, OLEAUT32 und OLEDLG (win32/ole/): "OL ... WINAPI Name(", davor OL_(n)
+fuer eine feste Ordinalzahl, und die Listen P0(Name) bis P7(Name); Importe
+Ot...@n aus W32OLE (gui/w32ole.c).
+
     w32exp.py --crt QUELLE ... > crt.lnk
 
 CRTDLL.DLL (win32/crt/): "CRT ... C name(", die Listen T(...), W(...),
@@ -55,6 +61,19 @@ if sys.argv[1] == '--cc':
         for o, n in re.findall(r'^(?:CC_\((\d+)\) )?CC\b[^;{(]*?\bWINAPI\s+(\w+)\s*\(', t, re.M):
             print("export %s%s='%s'" % (n, o and '.' + o, sym[n]))
     print("option start='%s'" % sym['CcMain'])
+    sys.exit()
+if sys.argv[1] == '--ol':
+    start = None
+    for f in sys.argv[i + 1:]:
+        t = open(f, encoding='latin-1').read()
+        for o, n in re.findall(r'^(?:OL_\((\d+)\) )?OL\b[^;{(]*?\bWINAPI\s+(\w+)\s*\(', t, re.M) + \
+                re.findall(r'^P[0-8](\()(\w+)\)', t, re.M):
+            print("export %s%s='%s'" % (n, '.' + o if o.isdigit() else '', sym[n]))
+        start = (re.findall(r'WINAPI (\w+Main)\(', t) or [start])[0]
+    print("option start='%s'" % sym[start])
+    for n in sorted(sym):
+        if re.match(r'Ot[A-Z]', n):
+            print("import '%s' W32OLE.%s" % (sym[n], n))
     sys.exit()
 tab = open(sys.argv[1], encoding='latin-1').read()
 tab = set(re.findall(r'F\("(\w+)"', tab))

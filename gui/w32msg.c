@@ -521,6 +521,21 @@ static DWORD txt32(LPCSTR s)            /* Text ins Fenster               */
     return w32_xfer(s, (DWORD)fstrlen(s) + 1);
 }
 
+static void md_32(struct md16 FAR *s, struct md32 FAR *c)
+{
+    w32_cv("llwccccll", s, c, 0);
+    c->owner = START->exe_base;
+    c->title = txt32(s->title);
+    c->cls = txt32(s->cls);
+}
+/* Kind eines MDI-Clients, angelegt mit WM_MDICREATE? */
+static int mdikid(struct cs16 FAR *s)
+{
+    char c[12];
+    return s->parent && (s->style & 0x40000000UL) && SELOF(s->param) &&
+           GetClassName(s->parent, c, sizeof(c)) && !fstricmp(c, "MDICLIENT");
+}
+
 /* ---- Oberflaeche -> Programm (w32thk.asm) -------------------------------- */
 /* Nachricht x (h, m16, w16, l16) nach 32 Bit. b[92] auf dem Stapel, also im
    Umschlag; her schreibt nach dem Aufruf zurueck, was sich geaendert hat */
@@ -587,16 +602,15 @@ static void hin(struct xl FAR *x, BYTE FAR *b)
         c->cls = txt32(s->cls);
         c->ex = s->ex;
         x->l32 = flat;
+        if (mdikid(s)) {                /* param = MDICREATESTRUCT        */
+            md_32((struct md16 FAR *)s->param, (struct md32 FAR *)(c + 1));
+            c->param = flat + sizeof(*c);
+        }
         break; }
-    case 'M': {
-        struct md16 FAR *s = (struct md16 FAR *)x->l16;
-        struct md32 FAR *c = (struct md32 FAR *)b;
-        w32_cv("llwccccll", s, c, 0);
-        c->owner = START->exe_base;
-        c->title = txt32(s->title);
-        c->cls = txt32(s->cls);
+    case 'M':
+        md_32((struct md16 FAR *)x->l16, (struct md32 FAR *)b);
         x->l32 = flat;
-        break; }
+        break;
     }
 }
 static void her(struct xl FAR *x, BYTE FAR *b, long r)
@@ -606,9 +620,14 @@ static void her(struct xl FAR *x, BYTE FAR *b, long r)
         switch (x->k) {
         case 'S': w32_cv(x->d, (void FAR *)x->l16, b, 1); break;
         case 'W': *(DWORD FAR *)x->l16 = *(DWORD FAR *)b; break;
-        case 'C': w32_cv("lwwwccccl", (void FAR *)x->l16, b, 1);
-            ((struct cs16 FAR *)x->l16)->hinst = wt[cur_task].hinst;
-            break;
+        case 'C': {
+            struct cs16 FAR *s = (struct cs16 FAR *)x->l16;
+            DWORD o = mdikid(s) ? s->param : 0;
+            w32_cv("lwwwccccl", s, b, 1);
+            s->hinst = wt[cur_task].hinst;
+            if (o)
+                s->param = o;
+            break; }
         case 'G':
             if (SELOF(x->l16) != SELOF(ENV) && x->w16)
                 w32_str(ENV->dsel, x->l32, (void FAR *)x->l16, x->w16 > 0x8000U ? 0x8000U : x->w16);

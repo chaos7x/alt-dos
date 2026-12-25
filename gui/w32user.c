@@ -69,6 +69,7 @@ short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
 WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
+BOOL API GlobalUnlock(WORD h);
 DWORD API GlobalSize(WORD h);
 
 /* ---- Klassen und Fenster ---------------------------------------------------- */
@@ -706,9 +707,22 @@ static DWORD __far __cdecl u_SetClipboardData(DWORD f, DWORD h)
     WORD g;
     if (!h || is_hnd(LOWORD(f)))
         return SetClipboardData(LOWORD(f), LOWORD(h));
-    if (LOWORD(f) == 3)                 /* METAFILEPICT: noch nicht       */
-        return 0;
     n = w32_gsize(h);
+    if (LOWORD(f) == 3) {               /* METAFILEPICT: 16 -> 8 Byte, der */
+        DWORD q[4];                     /* Griff der Metadatei ist gleich  */
+        WORD FAR *w;
+        if (n < 16 || !(p = w32_glock(h)))
+            return 0;
+        GET(p, q, 16);
+        w32_gunlock(h);
+        if (!(g = GlobalAlloc(0x2002, 8)))
+            return 0;
+        w = (WORD FAR *)GlobalLock(g);
+        w[0] = LOWORD(q[0]); w[1] = w32_co(q[1]);
+        w[2] = w32_co(q[2]); w[3] = LOWORD(q[3]);
+        GlobalUnlock(g);
+        return SetClipboardData(3, g) ? h : 0;
+    }
     if (!n || n > 0xFFF0UL || !(p = w32_glock(h)))
         return 0;
     if ((g = GlobalAlloc(0x2002, n)) != 0)
@@ -725,10 +739,18 @@ static DWORD __far __cdecl u_GetClipboardData(DWORD f)
     if (!g || is_hnd(LOWORD(f)))
         return g;
     n = GlobalSize(g);
-    if (LOWORD(f) == 3 || !n || n > 0xFFF0UL || !(h = w32_galloc(0x42, n)))
+    if (!n || n > 0xFFF0UL || !(h = w32_galloc(0x42, LOWORD(f) == 3 ? 16 : n)))
         return 0;
-    if ((p = w32_glock(h)) != 0)
-        PUT(p, (void FAR *)GlobalLock(g), (WORD)n);
+    if ((p = w32_glock(h)) != 0) {
+        if (LOWORD(f) == 3) {
+            short FAR *w = (short FAR *)GlobalLock(g);
+            DWORD q[4];
+            q[0] = (WORD)w[0]; q[1] = (long)w[1]; q[2] = (long)w[2]; q[3] = (WORD)w[3];
+            PUT(p, q, 16);
+        } else
+            PUT(p, (void FAR *)GlobalLock(g), (WORD)n);
+        GlobalUnlock(g);
+    }
     w32_gunlock(h);
     /* gehoert dem System: die letzten vier bleiben gueltig */
     e = ENV;

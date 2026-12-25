@@ -208,8 +208,31 @@ static const struct { const char __far *name; const struct w32imp __far *t; } __
     { "WINMM", w32_mmtab },
     { "MPR", w32_mprtab },
     { "WINSPOOL.DRV", w32_spltab },
+    { "W32OLE", w32_oletab },           /* nur fuer OLE32.DLL             */
 };
 
+void __far __cdecl w32_trace(DWORD a0)
+{
+    struct w32env FAR *e = MKFP(SELOF(&a0), 0);         /* SS = Umschlag  */
+    const struct w32imp __far *t;
+    const char __far *s = 0;
+    static char __far b[120];
+    DWORD ret;
+    WORD i;
+    if (w16_trace != 2)                 /* F11 schaltet um                */
+        return;
+    for (i = 0; !s && i < sizeof(dlls) / sizeof(dlls[0]); i++)
+        for (t = dlls[i].t; t && t->name; t++)
+            if ((DWORD)t->fn == e->fn) {
+                s = t->name;
+                break;
+            }
+    if (!s)                             /* sonst ein Eintrag aus w32tab.c */
+        s = ((const struct w32sig __far *)e->fn)->name;
+    w32_cpy(e->dsel, e->esp + 8, &ret, 4, 0);
+    _wsprintf(b, "%lX: %s %lX %lX %lX %lX %lX %lX", ret, s, a0, (&a0)[1], (&a0)[2], (&a0)[3], (&a0)[4], (&a0)[5]);
+    glogfs("W32 ", b);
+}
 int w32_find(LPCSTR dll, LPCSTR name, struct w32imp FAR *out)
 {
     const struct w32imp __far *t;

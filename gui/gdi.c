@@ -5412,6 +5412,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
     PIX fg, bg;
     BYTE op, oem;
     WORD fsv = fsel;
+    RECT rn;
     if (gx_hook && gx_text(h, x, y, opt, r, s, n, dx))
         return 1;
     (void)dx;
@@ -5419,6 +5420,19 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         return 0;
     if (d->talign & 1) {                /* TA_UPDATECP                  */
         x = d->cx; y = d->cy;
+    }
+    /* verkehrtes Rechteck: Windows dreht es um. MFC zeichnet so die rechte
+       und untere Kante (Draw3dRect: FillSolidRect mit Breite bzw. Hoehe -1) */
+    if (r) {
+        dev_rect(d, r, &rn);                    /* gesaettigt: 32765 bleibt rechts */
+        if (rn.left > rn.right || rn.top > rn.bottom) {
+            RECT v;
+            v = *r;
+            if (rn.left > rn.right) { k = v.left; v.left = v.right; v.right = k; }
+            if (rn.top > rn.bottom) { k = v.top; v.top = v.bottom; v.bottom = k; }
+            rn = v;
+            r = &rn;
+        }
     }
     X = LX(d, x);
     Y = LY(d, y);

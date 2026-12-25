@@ -587,6 +587,8 @@ static void menues(void)
     out("menu.append", AppendMenu(s, MF_STRING, 120, "Neu dazu"));
     out("menu.insert", InsertMenu(m, 120, MF_BYCOMMAND, 119, "Davor"));
     out("menu.id5", GetMenuItemID(s, 5));
+    AppendMenuA(s, MF_STRING, 0xE123, "E");
+    out("menu.id.hoch", GetMenuItemID(s, GetMenuItemCount(s) - 1));
     out("menu.modify", ModifyMenu(m, 119, MF_BYCOMMAND | MF_GRAYED, 118, "Anders"));
     GetMenuString(m, 118, b, sizeof(b), MF_BYCOMMAND);
     outs("menu.anders", b);

@@ -33,7 +33,7 @@ netbios-referenz.md` (Kurzfassung unten).
   und Samba – Namensdienst UDP 137 (Rundruf und WINS), Datagramme UDP
   138, Sitzungen TCP 139. NetBEUI (eigenes Protokoll ohne IP) nicht:
   braucht Rohzugriff auf die Karte und trägt nur im eigenen Segment.
-  Gegenstellen: Samba (Marcs DCs), Windows, andere AT-DOS-Rechner.
+  Gegenstellen: Samba (DCs des Nutzers), Windows, andere AT-DOS-Rechner.
 
 ## 2. Wege (Abwägung)
 

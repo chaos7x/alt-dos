@@ -18,7 +18,7 @@ void full_path(LPCSTR n, LPSTR out, WORD max);
 void task_exit(int t, WORD code);
 void xc_arm(void);
 int  dos_call(WORD FAR *rg);
-short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
+
 WORD API GetSystemDirectory(LPSTR buf, WORD n);
 WORD API GetDriveType(WORD d);
 DWORD free_kb(void);
@@ -384,6 +384,7 @@ out:
    Stapel rufen */
 void w32_end(int t)
 {
+    w32_ole_end(t);
     w32_free((struct w32env FAR *)MKFP(wt[t].hinst, 0));
 }
 
@@ -541,7 +542,7 @@ static DWORD __far __cdecl s_Find(DWORD dll, DWORD name, DWORD out)
     k = w32_find(text(dll, d, sizeof(d)), n, &f);
     if (k == 1 && n[0]) {
         r[0] = (DWORD)f.fn;
-        r[1] = f.n;
+        r[1] = f.n | (w16_trace ? 0x4000 : 0);
         PUT(out, r, 8);
     }
     return k;

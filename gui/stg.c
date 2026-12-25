@@ -15,7 +15,7 @@
  *
  * Bauart (bewusst einfach): die ganze Datei liegt im Speicher. Beim
  * Oeffnen wird sie gelesen (ein Knoten je Element, Daten je Strom in
- * einem globalen Block der Task), beim Commit der Wurzel und beim
+ * einem globalen Block der Task), beim Commit der Wurzel und bei ihrem
  * letzten Release neu und zusammenhaengend geschrieben (Rot-Schwarz-Baum
  * je Speicher ausgeglichen, Stroeme unter 4096 Byte im Ministrom).
  * Direkt- und Transaktionsmodus unterscheiden sich nur bei Revert der
@@ -791,29 +791,46 @@ static WORD df_new(void)
     return i;
 }
 static BYTE __far ofb[136];
-static void df_release(WORD d)
+/* Schreiben und Datei schliessen. Das geschieht wie bei OLE mit dem Ende
+   der Wurzel, nicht erst mit dem letzten Unterspeicher: Word 6 benennt
+   die Datei gleich danach um, waehrend ein Objektserver noch einen
+   Unterspeicher haelt (vorher Fehler 5, "Berechtigungsfehler" beim
+   Speichern). Was noch offen ist, meldet STG_E_REVERTED. */
+static void df_shut(WORD d)
 {
     struct df FAR *f = &dft[d];
-    if (f->refs > 1) {
-        f->refs--;
+    if (f->dirty == 0xFF)
         return;
-    }
-    f->refs = 0;
     if (f->dirty && STGM_RW(f->mode) && !(f->mode & STGM_DELREL) && f->hn)
         df_save(d);
     nd_all_free(d);
     if (f->fh != 0xFFFF)
         f_shut(f->fh);
+    f->fh = 0xFFFF;
+    f->gen++;
+    f->dirty = 0xFF;                            /* zu                    */
     if (f->lb) {
         WORD w[2];
-        ole_meth(f->lb, 2, 2, w);
+        PUNK lb = f->lb;
+        f->lb = 0;
+        ole_meth(lb, 2, 2, w);
     }
     if (f->hpath) {
         if (f->mode & STGM_DELREL)
             OpenFile((LPCSTR)hp(f->hpath, 0), ofb, 0x0200);     /* OF_DELETE */
         GlobalFree(f->hpath);
+        f->hpath = 0;
     }
-    f->used = 0;
+}
+static void df_release(WORD d)
+{
+    if (dft[d].refs > 1) {
+        dft[d].refs--;
+        return;
+    }
+    df_shut(d);
+    dft[d].refs = 0;
+    dft[d].used = 0;
 }
 static OB ob_new(BYTE kind)
 {
@@ -902,6 +919,8 @@ static void ob_drop(OB o)
     if ((k == K_HSTM || k == K_HLB) && (o->fl & 1) && o->h)
         GlobalFree(o->h);
     o->kind = 0;
+    if (k == K_STG && o->n == 0 && dft[o->d].used)
+        df_shut(o->d);
     if (k == K_STG || k == K_STM || k == K_ENUM)
         df_release(o->d);
 }
@@ -1105,6 +1124,17 @@ static HRES APIC s_revert(OB o)
         f->dirty = 1;                           /* leer geschaffen       */
     return r;
 }
+/* naechstes Element in der Reihenfolge der Verbunddatei (cfb_cmp: kurze
+   Namen zuerst), a = NONE: das erste - so zaehlt auch OLE auf */
+static WORD nd_after(WORD d, WORD up, WORD a)
+{
+    WORD i, b = NONE;
+    for (i = ND(d, up)->child; i != NONE; i = ND(d, i)->next)
+        if ((a == NONE || cfb_cmp(ND(d, i)->name, ND(d, a)->name) > 0) &&
+            (b == NONE || cfb_cmp(ND(d, i)->name, ND(d, b)->name) < 0))
+            b = i;
+    return b;
+}
 static HRES APIC s_enum(OB o, DWORD r1, void FAR *r2, DWORD r3, void FAR * FAR *pp)
 {
     struct nd FAR *n = s_nd(o);
@@ -1116,7 +1146,7 @@ static HRES APIC s_enum(OB o, DWORD r1, void FAR *r2, DWORD r3, void FAR * FAR *
         return STG_E_REVERTED;
     if ((x = ob_for(o->d, o->n, K_ENUM, 0)) == 0)
         return STG_E_INSUFFICIENTMEMORY;
-    x->pos = ND(o->d, o->n)->child;
+    x->pos = nd_after(o->d, o->n, NONE);
     *pp = x;
     return S_OK;
 }
@@ -1408,7 +1438,7 @@ static HRES APIC e_next(OB o, DWORD celt, BYTE FAR *rg, DWORD FAR *got)
         return STG_E_REVERTED;
     while (k < celt && (WORD)o->pos != NONE && ND(o->d, (WORD)o->pos)->type) {
         st_fill(rg, o->d, (WORD)o->pos, 0, 0);
-        o->pos = ND(o->d, (WORD)o->pos)->next;
+        o->pos = nd_after(o->d, o->n, (WORD)o->pos);
         rg += 72;
         k++;
     }
@@ -1419,7 +1449,7 @@ static HRES APIC e_next(OB o, DWORD celt, BYTE FAR *rg, DWORD FAR *got)
 static HRES APIC e_skip(OB o, DWORD celt)
 {
     while (celt && (WORD)o->pos != NONE) {
-        o->pos = ND(o->d, (WORD)o->pos)->next;
+        o->pos = nd_after(o->d, o->n, (WORD)o->pos);
         celt--;
     }
     return celt ? S_FALSE : S_OK;
@@ -1428,7 +1458,7 @@ static HRES APIC e_reset(OB o)
 {
     if (o->gen != dft[o->d].gen)
         return STG_E_REVERTED;
-    o->pos = ND(o->d, o->n)->child;
+    o->pos = nd_after(o->d, o->n, NONE);
     return S_OK;
 }
 static void (__far * const __far enum_vt[])() = {

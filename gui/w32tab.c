@@ -173,6 +173,7 @@ done:
     switch (e->sig[0]) {
     case 'w': return LOWORD(r);
     case 'i': return (long)(short)LOWORD(r);
+    case 'm': return LOWORD(r) == 0xFFFFU ? 0xFFFFFFFFUL : LOWORD(r);
     case '1': return 1;
     case 'e': return w32_regerr(r);
     }

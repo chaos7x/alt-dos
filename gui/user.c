@@ -84,6 +84,7 @@ static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
 
 #define WS_CHILD        0x40000000UL
 #define WS_CLIPCHILDREN 0x02000000UL
+#define WS_CLIPSIBLINGS 0x04000000UL
 #define WS_POPUP        0x80000000UL
 #define WS_VISIBLE      0x10000000UL
 #define WS_DISABLED     0x08000000UL
@@ -304,6 +305,18 @@ static short wkid(HWND me, short i)
     return ww_top - wscan_kid(&ww[i], me, ww_top - i);
 }
 
+/* Liegt Geschwister o ueber p? Sonst entscheidet der Rang (wer spaeter
+   angelegt ist, zeichnet zuletzt). WS_CLIPSIBLINGS schneidet dagegen wie
+   unter Windows alles heraus, was in der Liste davor steht: MFC 4 legt den
+   Anfasser-Rahmen (COleResizeBar) als letztes Kind ueber die ganze Flaeche
+   eines In-Place-Rahmens - er verdeckte die Ansicht des Servers */
+static int sib_over(struct wnd FAR *o, struct wnd FAR *p, WORD pz)
+{
+    if (o->z > pz)
+        return !(o->style & WS_CLIPSIBLINGS) || o->zl < p->zl;
+    return (p->style & WS_CLIPSIBLINGS) && o->zl < p->zl;
+}
+
 void clip_window(HWND h, int client, struct clip FAR *c)
 {
     struct wnd FAR *w = wptr(h), FAR *t, FAR *p;
@@ -345,8 +358,9 @@ void clip_window(HWND h, int client, struct clip FAR *c)
            "Verzeichnis:", der Knopf blieb unsichtbar */
         for (i = 0; (i = wkid(pp, i)) < top; i++) {
             struct wnd FAR *o = &ww[i];
-            if (o->z > pz && o->visible &&
+            if (o->visible &&
                 (o->style & WS_CHILD) && o != p && rover(&o->wr, &pr) &&
+                sib_over(o, p, pz) &&
                 !(o->cls == 2 && (WORD)(o->style & 0x1F) >= 7 &&
                   (WORD)(o->style & 0x1F) <= 9) &&
                 !(o->cls == 1 && (o->style & 0x0F) == 7))
@@ -853,6 +867,7 @@ static void nc_paint(struct wnd FAR *w)
 
 /* ---- Fensterverwaltung --------------------------------------------- */
 static int task_win(struct wnd FAR *w) { return w->task; }
+short API GetClipBox(HDC h, LPRECT r);
 /* Eingebaute Fenster, die Code des Programms rufen (Dialog -> Dialog-
    prozedur, DDEML -> Rueckruf): aus einer anderen Task nur mit Task-
    wechsel, der Code des Programms nimmt DS = SS (StarOffice 4.0 stuerzte
@@ -2243,7 +2258,7 @@ static HWND child_at(HWND h, short x, short y)
         if (tr) {
             if (!t || c->z > t->z)
                 t = c;
-        } else if (!b || c->z > b->z)
+        } else if (!b || sib_over(c, b, b->z))      /* wie beim Zeichnen  */
             b = c;
     }
     if (!b)
@@ -5086,7 +5101,9 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         RECT r;
         if (!c || !c->bg)
             return 0;
-        GetClientRect(h, &r);
+        /* wie Windows das Schnittrechteck des DC, nicht den Client-Bereich:
+           MFC fuellt so mit einem Fenster-DC den Rand seiner Leisten */
+        GetClipBox((HDC)wp, &r);
         dc_fillrect((HDC)wp, &r, c->bg);
         return 1;
     }

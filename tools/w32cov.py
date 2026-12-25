@@ -55,13 +55,19 @@ class PE:
         p = self.dirs[0][0]
         return {self.text(self.u4(self.u4(p + 32) + 4 * i)) for i in range(self.u4(p + 24))} if p else set()
 
+    def ordinals(self):
+        p = self.dirs[0][0]
+        return [self.u4(p + 16) + i for i in range(self.u4(p + 20)) if self.u4(self.u4(p + 28) + 4 * i)]
+
 
 def vorhanden():
     k32 = PE('build/kernel32.dll').exports()
     da = {('KERNEL32', n) for n in k32}
-    for d in ('CRTDLL', 'COMCTL32'):
+    for d in ('CRTDLL', 'COMCTL32', 'OLE32'):
         da |= {(d, n) for n in PE('build/%s.dll' % d.lower()).exports()}
     da |= {('COMCTL32', '#' + n) for n in re.findall(r'^export \w+\.(\d+)=', open('build/cc.lnk').read(), re.M)}
+    for d in ('OLEAUT32', 'OLEDLG'):                # Programme binden sie ueber Nummern
+        da |= {(d, '#%d' % n) for n in PE('build/%s.dll' % d.lower()).ordinals()}
     # win32/k32user.c: USER32-Funktionen, die KERNEL32.DLL selbst rechnet
     for n in k32:
         if n.startswith(('LZ', 'CopyLZ', 'GetExpanded')):

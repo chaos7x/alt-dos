@@ -40,6 +40,7 @@ struct w32env {
     WORD  show;
     WORD  utc;                          /* w32ut.c: laufender Aufruf      */
     WORD  mmh, snd;                     /* w32mm.c: Puffer, Klang         */
+    DWORD olecb;                        /* w32ole.c: Methoden im Programm */
     struct fapi_w32mem m;
 };
 typedef DWORD (__far __cdecl *W32FN)();
@@ -51,6 +52,10 @@ struct w32sig { const char __far *name; void (__far __pascal *fn)(void); const c
 const struct w32sig __far *w32_sfind(LPCSTR dll, LPCSTR name);
 DWORD w32_regerr(long e);
 DWORD __far __cdecl w32_sig(const struct w32sig __far *e, DWORD a0);
+
+short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
+/* GUITRACE=2: Name, bis zu 6 Argumente und der Rufer jedes Aufrufs */
+void __far __cdecl w32_trace(DWORD a0);
 
 /* w32thk.asm */
 void __cdecl __far w32_entry(void);
@@ -118,6 +123,10 @@ void  w32_mmsync(void);                         /* Zustand der Puffer     */
 
 /* w32dde.c: DDEML */
 extern const struct w32imp __far w32_ddetab[];
+
+/* w32ole.c: OLE 2 */
+extern const struct w32imp __far w32_oletab[];
+void w32_ole_end(int t);
 
 /* w32ut.c: Universal Thunk */
 DWORD __far __cdecl w32_UtReg(DWORD u);

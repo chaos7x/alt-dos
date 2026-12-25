@@ -197,6 +197,7 @@ menu.enable = 1
 menu.append = 1
 menu.insert = 1
 menu.id5 = 119
+menu.id.hoch = 57635
 menu.modify = 1
 menu.anders = [Anders]
 menu.del = 1

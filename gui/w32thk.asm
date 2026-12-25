@@ -56,7 +56,9 @@ segment W32THK_TEXT public class=W32CODE align=1 use16
 ; Argumente (je 32 Bit) kommen auf den 16-Bit-Stapel, die Funktion ist
 ; cdecl und gibt DX:AX zurueck. Bit 15 der Anzahl: ECX zeigt auf einen
 ; Eintrag der Tabelle in w32tab.c, gerufen wird w32_sig(Eintrag, Argumente).
+; Bit 14: vorher w32_trace(Argumente) rufen (GUITRACE=2).
 extern _w32_sig
+extern _w32_trace
 global _w32_entry
 _w32_entry:
         mov     edx, esp
@@ -82,14 +84,20 @@ _w32_entry:
         push    dword [es:ebx]
         dec     cx
         jnz     .arg
-.go:    or      bp, bp
+.go:    test    bp, 4000h
+        jz      .kurz
+        mov     ds, [ss:W_GDS]
+        cld
+        call    far _w32_trace
+.kurz:  or      bp, bp
         jns     .dir
         push    dword [ss:W_FN]
         mov     word [ss:W_FN], _w32_sig
         mov     word [ss:W_FN+2], seg _w32_sig
         and     bp, 0FFh
         inc     bp
-.dir:   shl     bp, 2
+.dir:   and     bp, 0FFh
+        shl     bp, 2
         mov     ds, [ss:W_GDS]
         cld
         call    far [ss:W_FN]
@@ -165,8 +173,18 @@ _w32_ret:
         pop     dword [ss:W_CB]
         pop     dword [ss:W_ESP]
         pop     dword [ss:W_XL0]
-        pop     es
-        pop     ds
+        ; ES und DS des Rufers koennen auf ein Segment zeigen, das waehrend
+        ; des Rufs verschwand (OLE: letzter Release eines Stellvertreters)
+        pop     cx
+        verr    cx
+        jz      .es
+        xor     cx, cx
+.es:    mov     es, cx
+        pop     cx
+        verr    cx
+        jz      .ds
+        xor     cx, cx
+.ds:    mov     ds, cx
         pop     di
         pop     si
         pop     bp

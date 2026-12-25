@@ -247,11 +247,11 @@ darf schon laufen).
   erst mit 7.0“. In der 6.8 laufen sie in Ring 3, der Kernel bleibt
   16 Bit. 5.x bekommt nichts davon.
 
-Stand: Die Stufen W1 bis W3 sind fertig (25.12.2026): `WIN32S.DLL` und eine
+Stand: Die Stufen W1 bis W4 sind fertig (25.12.2026): `WIN32S.DLL` und eine
 eigene `KERNEL32.DLL` mit PE-Lader, Ausnahmen und TLS, dazu USER32, GDI32 und
-die kleinen DLLs, CRTDLL, COMCTL32, WINMM und Universal Thunk; FreeCell,
-WinImage und SPlot laufen (`docs/WIN32S.md`). W4 (OLE) ist noch nicht
-beauftragt. Das Konzept beschreibt nur Win32s
+die kleinen DLLs, CRTDLL, COMCTL32, WINMM und Universal Thunk; OLE32,
+OLEAUT32 und OLEDLG; FreeCell, WinImage, SPlot und TechGraf laufen
+(`docs/WIN32S.md`). Offen sind WSOCK32 und RICHED32. Das Konzept beschreibt nur Win32s
 und schließt Windows-95-Programme mit Threads noch aus; vor den
 Windows-95-Teilen ist es um Win32c zu ergänzen.
 

@@ -272,11 +272,13 @@ static PX pxl;                                  /* alle Stellvertreter     */
 static const void __far *px_vtp(void);
 #define IS_PX(o) (*(const void __far * FAR *)(o) == px_vtp())
 
+const void __far * __far ole_w32vt;             /* Objekte von 32-Bit-Program-
+                                                   men (gui/w32ole.c)     */
 /* gehoert das Objekt der GUI selbst (laeuft in jeder Task)? */
 static int neutral(PUNK o)
 {
     void FAR * FAR *vt = *(void FAR * FAR * FAR *)o;
-    return gui_code(SELOF(vt[0]));
+    return (const void __far *)vt != ole_w32vt && gui_code(SELOF(vt[0]));
 }
 static DWORD px_rel(PX p);
 /* Objekt o der Task t fuer die Task `fuer` nutzbar machen. out: der
@@ -474,6 +476,10 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
         return px_rel(p);
     if (!d || k - 3 >= d->n)
         return E_NOTIMPL;
+    p->refs++;                                  /* der Ruf selbst haelt den
+                                                   Stellvertreter: das Pro-
+                                                   gramm darf ihn waehrend
+                                                   des Rufs freigeben      */
     nw = 2 + d->nw[k - 3];
     for (i = 0; i + 2 < nw; i++)
         w[i] = a[i];
@@ -509,8 +515,10 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
     }
     while (nt)                                  /* Stellvertreter der Eingaben */
         px_rel((PX)tl[--nt]);
-    if (r & 0x80000000UL)
+    if (r & 0x80000000UL) {
+        px_rel(p);
         return r;
+    }
     for (i = 0; i < d->np; i++) {               /* Objekte heraus */
         const struct parg __far *q = &d->pa[i];
         void FAR * FAR *pv;
@@ -532,6 +540,7 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
                 pv[j] = wrap(pv[j], p->task, p->iid == 0x102 ? 0x0F : 0x000, me, 1, 0);
         }
     }
+    px_rel(p);
     return r;
 }
 
