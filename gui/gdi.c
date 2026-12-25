@@ -3460,6 +3460,7 @@ struct dcs {
     RECT  prc;                          /* Neuzeichnen, zum Ursprung     */
     HGDIOBJ bmo;                        /* Speicher-DC: gewaehlte Bitmap */
     HWND  hwnd;
+    WORD  ccls;                         /* CS_CLASSDC: Klasse + 1        */
     short ox, oy;                       /* Ursprung (Bildschirm)        */
     short wox, woy;                     /* SetWindowOrg                  */
     short vox, voy;                     /* SetViewportOrg                */
@@ -3768,7 +3769,10 @@ void dc_release(HDC h)
     }
 }
 
-/* Eigener DC eines Fensters (Klassenstil CS_OWNDC/CS_CLASSDC): angelegt
+/* CS_CLASSDC (cc = Klasse + 1): ein DC fuer alle Fenster der Klasse, wie
+   unter Windows. Borland C++ 3.1 waehlt Schrift und Hintergrundfarbe nur
+   einmal ueber das erste Textfeld seines Statusfensters.
+   Eigener DC eines Fensters (Klassenstil CS_OWNDC/CS_CLASSDC): angelegt
    beim ersten GetDC/BeginPaint, danach immer derselbe mit allen
    Einstellungen; BeginPaint beschneidet ihn auf das Neuzuzeichnende,
    EndPaint/ReleaseDC heben das wieder auf (dc_release). Merker: Bit 1
@@ -3776,20 +3780,26 @@ void dc_release(HDC h)
    solches Fenster bei BeginPaint einen fremden DC - Excel zeichnet aber
    mit seinem gehaltenen DC, ohne Beschneidung: jedes Neuzeichnen einer
    Zelle loeschte die ganze Tabelle */
-HDC dc_own(HWND h, int paint)
+HDC dc_own(HWND h, int paint, WORD cc)
 {
     struct dcs FAR *d;
     WORD i;
     HDC r;
     for (i = 0; i < NDC; i++)
-        if (dcv[i].used && (dcv[i].client & 2) && dcv[i].hwnd == h)
+        if (dcv[i].used && (dcv[i].client & 2) &&
+            (cc ? dcv[i].ccls == cc : dcv[i].hwnd == h && !dcv[i].ccls))
             break;
-    if (i < NDC)
+    if (i < NDC) {
         r = HDCV(i);
-    else {
+        if (dcv[i].hwnd != h) {         /* CS_CLASSDC: anderes Fenster   */
+            dcv[i].hwnd = h;
+            dcrh[i] = 0;
+        }
+    } else {
         if (!(r = dc_get(h, 1, 0)))
             return 0;
         dptr(r)->client |= 2;
+        dptr(r)->ccls = cc;
     }
     d = dptr(r);
     d->paint = (BYTE)paint;
@@ -3803,6 +3813,20 @@ void dc_own_drop(HWND h)
     WORD i;
     for (i = 0; i < NDC; i++)
         if (dcv[i].used && (dcv[i].client & 2) && dcv[i].hwnd == h) {
+            if (dcv[i].ccls) {          /* bleibt der Klasse erhalten    */
+                dcv[i].hwnd = 0;
+                continue;
+            }
+            dcv[i].used = 0;
+            dsv_drop(i, 0);
+        }
+}
+/* Klasse cc (Nummer + 1) ist weg oder wird neu belegt */
+void dc_cls_drop(WORD cc)
+{
+    WORD i;
+    for (i = 0; i < NDC; i++)
+        if (dcv[i].used && dcv[i].ccls == cc) {
             dcv[i].used = 0;
             dsv_drop(i, 0);
         }

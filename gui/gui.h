@@ -438,7 +438,8 @@ HDC  dc_get(HWND h, int client, int paint);
 int  win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase, int kids);  /* Bits verschieben */
 void dc_release(HDC dc);
 int  dlg_dwlproc(HWND h, int set, DWORD FAR *v);   /* DWL_DLGPROC (dlg.c) */
-HDC  dc_own(HWND h, int paint);      /* CS_OWNDC/CS_CLASSDC */
+HDC  dc_own(HWND h, int paint, WORD cc);    /* CS_OWNDC/CS_CLASSDC */
+void dc_cls_drop(WORD cc);
 void dc_own_drop(HWND h);
 
 /* ---- MDI (mdi.c) ---- */

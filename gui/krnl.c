@@ -1753,8 +1753,10 @@ static void h_close(WORD h)
     }
 }
 WORD API _lclose(WORD h) { h_close(h); return 0; }
-WORD API _lread(WORD h, LPVOID p, WORD n) { return f_rw(NK_READ, h, p, n); }
-WORD API _lwrite(WORD h, LPCSTR p, WORD n) { return f_rw(NK_WRITE, h, (void FAR *)p, n); }
+/* DX = Offset des Puffers wie unter Windows (dort bleibt es vom INT 21h
+   stehen): der Linker in Borland C++ 3.1 rechnet damit sein Pufferende aus */
+DWORD API _lread(WORD h, LPVOID p, WORD n) { return MAKELONG(f_rw(NK_READ, h, p, n), OFFOF(p)); }
+DWORD API _lwrite(WORD h, LPCSTR p, WORD n) { return MAKELONG(f_rw(NK_WRITE, h, (void FAR *)p, n), OFFOF(p)); }
 DWORD API _llseek(WORD h, DWORD pos, short how) { return f_seek(h, pos, how); }
 
 /* voller Pfad wie Windows (OFSTRUCT.szPathName) */

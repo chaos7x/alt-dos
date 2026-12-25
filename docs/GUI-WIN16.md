@@ -5863,3 +5863,22 @@ Fehler, die ebenso für Win16-Programme gelten:
 - `GetWindowPlacement` nennt bei versteckten Fenstern SW_SHOWNORMAL statt 0.
 
 Win16-Testreihe (`RUNALL /X`) danach Zeichen für Zeichen wie vorher (QEMU).
+
+## Borland Pascal 7 und Borland C++ 3.1 für Windows (6.8, 25.12.2026)
+
+BPW.EXE und BCW.EXE bearbeiten, übersetzen und starten Programme unter der
+Win16-Schicht. Vergleich mit Windows 3.11 in QEMU, zwei Funde:
+
+- **`_lread`/`_lwrite` geben in DX den Offset des Puffers zurück.** Unter
+  Windows bleibt er vom INT 21h stehen. Der Linker in BCW.EXE rechnet
+  damit (DX + AX) sein Pufferende aus und meldete sonst „Bad object file
+  record“, sobald eine Bibliothek größer als 4 KB war. Gefunden mit
+  Datenhaltepunkten auf dem Lesepuffer.
+- **`CS_CLASSDC` ist wirklich ein DC je Klasse** (`dc_own` in gdi.c, vorher
+  einer je Fenster). Das Statusfenster von BCW wählt Schrift und
+  Hintergrundfarbe nur einmal über das erste Textfeld; die übrigen Felder
+  standen vorher weiß und in der Systemschrift da. Der DC bleibt, bis die
+  Klasse weg ist.
+
+Geprüft in QEMU: Übersetzen, Linken und Starten aus beiden Oberflächen,
+Testreihe `RUNALL` (alle Protokolle gleich wie davor).

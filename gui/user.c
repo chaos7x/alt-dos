@@ -1518,7 +1518,7 @@ void user_task_end(int t)
         }
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
-            cl[i].used = 0;
+            cl[i].used = 0, dc_cls_drop(i + 1);
     menu_task_end(t);
     if (sb_h && !wptr(sb_h))            /* sein Menue war noch offen      */
         sb_drop();
@@ -3514,6 +3514,7 @@ WORD API RegisterClass(void FAR *wcp)
             return 0;
         }
     }
+    dc_cls_drop(i + 1);
     cl[i].used = 1;
     cl[i].internal = 0;
     cl[i].style = *(WORD FAR *)p;
@@ -4404,7 +4405,11 @@ int user_busy(void)
     return 0;
 }
 
-/* Klasse mit CS_OWNDC (20h) oder CS_CLASSDC (40h, hier je Fenster) */
+/* Klasse mit CS_OWNDC (20h) oder CS_CLASSDC (40h: Klasse + 1 dazu) */
+static WORD cc_of(struct wnd FAR *w)
+{
+    return cl[w->cls - 1].style & 0x20 ? 0 : w->cls;
+}
 static int own_dc(struct wnd FAR *w)
 {
     return w->cls && (cl[w->cls - 1].style & 0x60);
@@ -4427,7 +4432,7 @@ static void erase_now(void)
         if (!w->used || !w->visible || !w->erase || !w->need_paint || !vis_all(w) ||
             !(w->internal || (cur_task >= 0 && task_win(w) == cur_task)))
             continue;
-        dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
+        dc = own_dc(w) ? dc_own(h, 1, cc_of(w)) : dc_get(h, 1, 1);
         if (!dc)
             continue;
         s = w->upd;
@@ -4454,7 +4459,7 @@ HDC API BeginPaint(HWND h, void FAR *pv)
         sb_take(w);
     if (h == ct_h)                      /* Schreibmarke weg wie Windows   */
         caret_paint(0);
-    dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
+    dc = own_dc(w) ? dc_own(h, 1, cc_of(w)) : dc_get(h, 1, 1);
     if (dc)
         paint_open++;
     u = w->upd;
@@ -4498,7 +4503,7 @@ BOOL API EndPaint(HWND h, void FAR *pv)
 HDC API GetDC(HWND h)
 {
     struct wnd FAR *w = wptr(h);
-    return w && own_dc(w) ? dc_own(h, 0) : dc_get(h, 1, 0);
+    return w && own_dc(w) ? dc_own(h, 0, cc_of(w)) : dc_get(h, 1, 0);
 }
 HDC API GetWindowDC(HWND h)
 {
