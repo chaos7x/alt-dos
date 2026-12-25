@@ -166,6 +166,36 @@ void glogs(const char *s, LPCSTR t)
     glog(lbuf);
 }
 
+/* Besitzer der Bloecke, die ein Programm anlegt (GlobalAlloc, LoadResource):
+   Windows gibt beim Ende einer Task frei, was sie nicht selbst freigegeben
+   hat (GlobalFreeAll), beim Entladen eines Moduls dessen Ressourcen und
+   GMEM_SHARE-Bloecke. Word 6 laesst je Lauf rund 140 KB liegen. Ein Byte je
+   LDT-Eintrag, waechst mit; Bloecke der GUI selbst haben keinen Besitzer */
+static WORD __far ownt_s;
+WORD __far ownt_n;
+void own_set(WORD sel, BYTE o)
+{
+    WORD i = sel >> 3;
+    if (i >= ownt_n) {
+        WORD n = (i | 255) + 1, r;
+        if (!o)
+            return;
+        if (!ownt_s) {
+            r = DosAllocSeg(n);         /* nicht seg_new: ruft uns        */
+            if (NK_FAILED(r))
+                return;
+            ownt_s = r;
+        } else if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, ownt_s, n)))
+            return;                     /* dann bleibt der Block liegen   */
+        fmemset(MKFP(ownt_s, ownt_n), 0, n - ownt_n);
+        ownt_n = n;
+    }
+    *(BYTE FAR *)MKFP(ownt_s, i) = o;
+}
+BYTE own_get(WORD sel)
+{
+    return (sel >> 3) < ownt_n ? *(BYTE FAR *)MKFP(ownt_s, sel >> 3) : 0;
+}
 WORD seg_new(WORD bytes)
 {
     WORD s = DosAllocSeg(bytes);
@@ -173,7 +203,10 @@ WORD seg_new(WORD bytes)
     if (NK_FAILED(s) && np_give())      /* beim Nachladen: Reserve        */
         s = DosAllocSeg(bytes);
 #endif
-    return NK_FAILED(s) ? 0 : s;
+    if (NK_FAILED(s))
+        return 0;
+    own_set(s, 0);                      /* Selektor war schon vergeben?   */
+    return s;
 }
 /* Systemtakt (100 Hz, untere 16 Bit) aus dem Speicher des Kernels: beim
    Start von Word fragten die Programme die Uhr 27.000-mal, je Aufruf durch
@@ -191,8 +224,10 @@ WORD gui_tick(void)
 }
 void seg_del(WORD sel)
 {
-    if (sel)
+    if (sel) {
+        own_set(sel, 0);
         DosFreeSeg(sel);
+    }
 }
 
 /* Abstand ganzer Runden der Hauptschleife, solange Programme rechnen
