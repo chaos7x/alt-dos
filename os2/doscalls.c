@@ -55,23 +55,72 @@ USHORT API DOSGETMACHINEMODE(PBYTE m)
     return NO_ERROR;
 }
 
+/* Umgebungssegment wie OS/2 1.x: "NAME=WERT\0...\0\0", dahinter der
+   Programmname "D:\PFAD\PROG.EXE\0" und die Befehlszeile
+   "argv[0]\0Argumente\0\0" (argv[0] ebenfalls der volle Name). Das
+   Programm startet mit AX = Selektor, BX = Offset der Befehlszeile (die
+   Laufzeit von Watcom und Microsoft C liest beides); die Start-Routine
+   (dosinit.asm) ruft das je Prozess einmal, vor dem Programm. Bis 6.7 legte
+   der Kernel das Segment fuer jedes NE-Programm an. */
+static unsigned env_sel;                /* 0 = kein Platz                 */
+unsigned env_cmd;
+
+unsigned os2_mkenv(void)
+{
+    unsigned s, n = 0, i, k, l;
+    char __far *o;
+    if (env_sel)
+        return env_sel;
+    s = F(NK_ALLOCSEG, FAPI_ENVSIZE + 2 * FAPI_PATHLEN + FAPI_ARGLEN + 8, 0, 0);
+    if (!s || s >= NK_E_FIRST)
+        return 0;
+    o = (char __far *)MK_FP(s, 0);
+    for (i = 0; n < FAPI_ENVSIZE - 1; i++) {
+        l = fx(FAPI_ENVENTRY, s, i, n, FAPI_ENVSIZE - n);
+        if (l >= NK_E_FIRST)
+            break;
+        n += l + 1;
+    }
+    if (n > FAPI_ENVSIZE)
+        n = FAPI_ENVSIZE;
+    if (!n)
+        o[n++] = 0;
+    o[n++] = 0;
+    for (k = 0; k < 2; k++) {           /* Programm mit Pfad, dann als    */
+        if (k)                          /* argv[0] noch einmal            */
+            env_cmd = n;
+        if (fx(NK_MODULE, s, MODULE_NAME, 0, n) >= NK_E_FIRST)
+            o[n] = 0;
+        while (o[n++])
+            ;
+    }
+    fx(FAPI_GETARGS, s, n, 0, 0);
+    for (i = n; o[i] == ' '; i++)       /* ohne Leerzeichen davor         */
+        ;
+    do
+        o[n++] = o[i];
+    while (o[i++]);
+    o[n] = 0;
+    env_sel = s;
+    return s;
+}
+
 USHORT API DOSGETENV(PSEL env, PUSHORT cmd)
 {
-    unsigned s = F(NK_SEGCTL, SEG_OS2ENV, 0, 0);
-    if (!s || s >= NK_E_FIRST)
+    if (!env_sel)
         return ERROR_INVALID_FUNCTION;
-    *env = s;
-    *cmd = F(NK_SEGCTL, SEG_OS2ENV, 1, 0);
+    *env = env_sel;
+    *cmd = env_cmd;
     return NO_ERROR;
 }
 
 USHORT API DOSSCANENV(PSZ name, PSZ __far *val)
 {
-    unsigned s = F(NK_SEGCTL, SEG_OS2ENV, 0, 0), i, k;
+    unsigned i, k;
     char __far *e;
-    if (!s || s >= NK_E_FIRST)
+    if (!env_sel)
         return ERROR_ENVVAR_NOT_FOUND;
-    e = (char __far *)MK_FP(s, 0);
+    e = (char __far *)MK_FP(env_sel, 0);
     for (i = 0; e[i]; ) {
         for (k = 0; name[k] && (e[i + k] | 0x20) == (name[k] | 0x20); k++)
             ;
@@ -323,8 +372,8 @@ static void fill_info(void)
     l[5] = 0;                           /* rfProcStatus                    */
     l[6] = 1;                           /* fForeground                     */
     l[7] = 0;                           /* typeProcess: Vollbild           */
-    l[8] = F(NK_SEGCTL, SEG_OS2ENV, 0, 0);
-    l[9] = F(NK_SEGCTL, SEG_OS2ENV, 1, 0);
+    l[8] = env_sel;
+    l[9] = env_cmd;
 }
 
 USHORT API DOSGETINFOSEG(PSEL g, PSEL l)

@@ -63,6 +63,7 @@ typedef long (FAR PASCAL *WNDPROC)(HWND, WORD, WORD, DWORD);
 void __cdecl tsw(WORD FAR *save, WORD ss, WORD sp);
 void __cdecl tstart(void);
 void __cdecl int_entry(void);
+void __cdecl gp_entry(void);             /* #GP: w16gp.c, w16gpa.asm */
 void __cdecl np_entry(void);             /* #NP: Laden bei Bedarf */
 void __cdecl ptr_entry(void);            /* Mauszeiger (SEG_PTRHND)      */
 void FAR gdi_ptrpoll(void);
@@ -347,6 +348,8 @@ void  nb_poll(void);                    /* netbios.c: NetBIOSCall */
 void  nb_task_end(int t);
 void  joy_poll(void);                   /* mm16x.c */
 void  bda_tick(void);                   /* exports.c: __0040H */
+extern WORD bda_sel;
+void  gui_now(WORD FAR *o);
 void  bda_init(void);                   /* exports.c: Selektor 0040h */
 WORD gui_tick(void);                    /* main.c: Takt ohne Kernelaufruf */
 #undef DosQTicks

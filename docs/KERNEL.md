@@ -577,21 +577,21 @@ ihn ein (`mou_new`) und unterbricht der Takt ihn im Ring 3 (16-Bit-Code und
 dorthin; IRET setzt das Programm fort. `mou_new` fällt mit MouReadEvent, auch
 mit `MOU_PEEK` (8: neuestes Ereignis, bleibt in der Schlange).
 
-### Selektor 0040h aus Win16-Code (6.6, 14.12.2026)
+### #GP aus 16-Bit-Code an den Prozess: `SEG_GPHND` (6.8, 25.12.2026)
 
-Windows 3.x hat in der GDT einen Eintrag 40h auf den BIOS-Datenbereich,
-und manche Programme laden ihn fest statt über `KERNEL.__0040H`
-(ClipStack und WPlany aus dem Simtel-Archiv: #GP mit Fehlercode 0040h
-gleich beim Start). Bei AT-DOS ist 40h `SCRATCH2`. FAPI_SEGCTL
-`SEG_SEL40` (13): CX = eigener Datenselektor als Ersatz (0 = aus),
-Ablage `TSEL40` bei TD_CS+48, zurückgesetzt in `ne_hreset`. Ein #GP mit
-Fehlercode 0040h–0043h aus Ring 3 geht in `ne_r3int1` an `ne_sel40`
-(neload.c, KTEXT5): der Befehl wird nachgebildet – `MOV Sreg, r/m16`,
-`POP Sreg` und `LES`/`LDS` mit 16-Bit-Adressen, Ziel ES/SS/DS/FS/GS
-(FS/GS liegen im Rahmen von start.asm `.pm` unter ES) –, das Register
-bekommt den Ersatz, IP läuft weiter. Präfixe 66h/67h und andere Befehle
-gehen wie bisher an den Ausnahme-Handler. Code liest nur nach LSL-Prüfung
-über den Programmselektor; keine Tabellen (FAR_DATA zwischen Code und
-DGROUP bricht build.sh ab). Nutzer: GUI.EXE (Abbild des BIOS-
-Datenbereichs, `docs/GUI-WIN16.md`). Geprüft in QEMU.
+Windows 3.x erlaubt Win16-Programmen Befehle, die hier #GP ergeben: der
+Selektor 40h auf den BIOS-Datenbereich (bei AT-DOS ist 40h `SCRATCH2`),
+die CMOS-Ports 70h/71h, CLI/STI. Bis 6.7 bildete der Kernel sie selbst nach
+(`ne_sel40`, `ne_cmos` in neload.c, 1,1 KB Win16-Wissen). Seit 6.8 kennt er
+nur noch einen neutralen Weg: FAPI_SEGCTL `SEG_GPHND` (19), CX:DX = Handler
+im Ring 3, Ablage `TGPH` bei TD_CS+48, zurückgesetzt in `ne_hreset`.
+`ne_r3gp` legt Fehlercode, IP des Befehls, CS und FLAGS auf den Stapel des
+Programms (mindestens 248 Byte Platz) und springt zum Handler. Der bildet
+den Befehl nach, setzt IP dahinter und endet mit IRET, oder er meldet
+CX = 1 („nicht meiner“) und wiederholt den Befehl; der zweite #GP geht dann
+an `SEG_XCPTHND` mit unveränderten Registern (Marke: Bit 1 von CS in
+`TGPH`). Fehler im Handler selbst und aus 32-Bit-Code gehen nie an ihn,
+INT n weiter an `SEG_INTHND`. Die Nummern 13 (`SEG_SEL40`) und 14
+(`SEG_OS2ENV`) bleiben frei. Nutzer: `WIN16.DLL` (`gui/w16gp.c`,
+`docs/GUI-WIN16.md`).
 

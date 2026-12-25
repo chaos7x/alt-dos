@@ -167,7 +167,7 @@ int exp_builtin(LPCSTR mod)
 static WORD __far thhook[8];
 static DWORD bda_t;
 static WORD bda_last;
-static WORD bda_sel;
+WORD bda_sel;
 void bda_tick(void)
 {
     BYTE FAR *b;
@@ -198,8 +198,8 @@ void gui_now(WORD FAR *o)
     o[1] = dt[1];
 }
 
-/* Beim Start: Abbild anlegen und dem Kernel als Ersatz fuer den fest
-   geladenen Selektor 0040h melden (SEG_SEL40; ClipStack, WPlany) */
+/* Beim Start: Abbild anlegen; der #GP-Handler (w16gp.c) setzt es auch fuer
+   den fest geladenen Selektor 0040h ein (ClipStack, WPlany) */
 void bda_init(void)
 {
     WORD dt[2];
@@ -209,8 +209,8 @@ void bda_init(void)
     bda_last = DosQTicks();
     if (!bda_sel && (bda_sel = seg_new(0x300)) != 0)
         bda_tick();
-    if (bda_sel)
-        fapi_call(NK_SEGCTL, SEG_SEL40, bda_sel, 0);
+    fapi_call(NK_SEGCTL, SEG_GPHND, SELOF((void FAR *)gp_entry),
+              OFFOF((void FAR *)gp_entry));
 }
 
 /* INT 1Ah AH = 0 (Takt seit Mitternacht) fuer Win16-Programme: derselbe

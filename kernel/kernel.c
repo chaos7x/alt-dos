@@ -1395,7 +1395,6 @@ char lm_p[32];                          /* load_mdos                      */
 char ld_a[FAPI_ARGLEN], ld_keep[FAPI_ARGLEN];   /* load_dos               */
 static int scmp_k(const char *a, const char *b);
 
-static signed char ne_new = -1;         /* eben als NE geladen (ne_env)  */
 
 /* Programm in Task t laden. 0 = ok, sonst EXEC_ERR_* */
 static int load_program(int t, int drive, const char *path)
@@ -1442,7 +1441,6 @@ static int load_program(int t, int drive, const char *path)
         ts->ds = ts->es = st.ds;
         ts->ldt = LDT_SEL(t);
         ts->eflags = 0x0202;
-        ne_new = (signed char)t;
         return 0;
     }
     if (err)
@@ -1880,14 +1878,6 @@ fail:
     dos_session &= ~DS_FORCE;
     task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
     far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
-    if (ne_new == t) {                          /* OS/2 1.x: AX/BX Umgebung */
-        unsigned bx, sel = ne_env(t, d, canon, &bx);
-        if (sel) {
-            TSS(t)->eax = sel;
-            TSS(t)->ebx = bx;
-        }
-    }
-    ne_new = -1;
     if (from >= 0) {
         fscopy(TCWD(t), TCWD(from), IFS_PATHLEN);
         dcwd_copy(t, from);

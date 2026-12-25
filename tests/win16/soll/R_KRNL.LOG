@@ -192,4 +192,18 @@ KERNEL.FpEmu.WIN87EM ja
 KERNEL.FpEmu.INT3D "CD 3D CB"
 KERNEL.FpEmu.INT34 "90 D8 C0 9B CB"
 KERNEL.FpEmu.INT3C "90 3E D9 C0 CB"
+KERNEL.Bios40.MovEsAx ja
+KERNEL.Bios40.MovEsMem ja
+KERNEL.Bios40.PopEs ja
+KERNEL.Bios40.PopEs.SP 0
+KERNEL.Bios40.PopDs ja
+KERNEL.Bios40.Les ja
+KERNEL.Bios40.Les.Reg 19
+KERNEL.Bios40.LesBxSi ja
+KERNEL.Bios40.Lds ja
+KERNEL.Bios40.LesStapel ja
+KERNEL.Cmos.Erweitert ja
+KERNEL.Cmos.AH.bleibt 55
+KERNEL.Cmos.Stunde ja
+KERNEL.Cmos.Tag ja
 # Ende

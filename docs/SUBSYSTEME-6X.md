@@ -40,7 +40,7 @@ Subsystem ein Modul bei Bedarf ist – `docs/FAHRPLAN.md` „6.8“.
 
 | 7.x-Modell | 6.x heute | Bewertung |
 |---|---|---|
-| Native API, neutral, nur für Subsysteme | FAPI-Gate `0023:0000` für alle; einige Aufrufe dienen nur Subsystemen (`SEG_OS2ENV`, `VW_*` für CONHOST, DEM-Wege der Box); seit 21.12.2026 rufen die Subsysteme neutrale Namen `NK_*`/`NKD_*` (`include/natapi.h`) | teils (Namen ja, eigenes Gate nein) |
+| Native API, neutral, nur für Subsysteme | FAPI-Gate `0023:0000` für alle; einige Aufrufe dienen nur Subsystemen (`VW_*` für CONHOST, DEM-Wege der Box); seit 21.12.2026 rufen die Subsysteme neutrale Namen `NK_*`/`NKD_*` (`include/natapi.h`) | teils (Namen ja, eigenes Gate nein) |
 | FAPI32 hauseigen, FAPI16 per Thunk darauf | FAPI16 ist die Hausschnittstelle, Werkzeuge sind FX-2-Programme | passt (Vorstufe) |
 | Subsysteme übersetzen in Ring 3 | OS/2-Schicht: DLLs in Ring 3 über FAPI (`os2/`, `docs/OS2-1X.md`) | passt |
 | Win32 nicht Unterbau der anderen | kein Subsystem steht auf einem anderen; OS/2-DLLs und Win16 rufen direkt die FAPI | passt |

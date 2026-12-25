@@ -648,6 +648,144 @@ static void t_misc(void)
     lg_num("MulDiv.-1_1_0", MulDiv(-1, 1, 0));
 }
 
+/* fest geladener Selektor 0040h (BIOS-Datenbereich) und CMOS-Ports: bei
+   AT-DOS bildet WIN16.DLL die Befehle nach (gui/w16gp.c) */
+static WORD m40 = 0x40;
+static struct { WORD off, sel; } p40 = { 0x13, 0x40 };
+static WORD kb_ok(WORD kb) { return kb >= 512 && kb <= 640; }
+
+static void t_bios(void)
+{
+    WORD a = 0, c = 0, d = 0, i0 = 0, i1 = 0;
+    lg_group("KERNEL.Bios40");
+    _asm {
+        push es
+        mov ax, 40h
+        mov es, ax
+        mov ax, es:[13h]
+        mov a, ax
+        pop es
+    }
+    lg_yes("MovEsAx", kb_ok(a));
+    _asm {
+        push es
+        mov es, m40
+        mov ax, es:[13h]
+        mov a, ax
+        pop es
+    }
+    lg_yes("MovEsMem", kb_ok(a));
+    _asm {
+        push es
+        mov c, sp
+        push 40h
+        pop es
+        mov d, sp
+        mov ax, es:[13h]
+        mov a, ax
+        pop es
+    }
+    lg_yes("PopEs", kb_ok(a));
+    lg_num("PopEs.SP", (int)(c - d));
+    _asm {
+        push ds
+        push 40h
+        pop ds
+        mov ax, ds:[13h]
+        pop ds
+        mov a, ax
+    }
+    lg_yes("PopDs", kb_ok(a));
+    _asm {
+        push es
+        push bx
+        les bx, p40
+        mov ax, es:[bx]
+        mov a, ax
+        mov d, bx
+        pop bx
+        pop es
+    }
+    lg_yes("Les", kb_ok(a));
+    lg_num("Les.Reg", d);
+    _asm {
+        push es
+        push bx
+        push si
+        lea si, p40
+        mov bx, 2
+        les di, [bx+si-2]
+        mov ax, es:[di]
+        mov a, ax
+        pop si
+        pop bx
+        pop es
+    }
+    lg_yes("LesBxSi", kb_ok(a));
+    _asm {
+        push ds
+        push bx
+        lds bx, p40
+        mov ax, [bx]
+        pop bx
+        pop ds
+        mov a, ax
+    }
+    lg_yes("Lds", kb_ok(a));
+    _asm {
+        push es
+        push 40h
+        push 13h
+        push bp
+        push bx
+        mov bp, sp
+        les bx, [bp+4]
+        mov ax, es:[bx]
+        pop bx
+        pop bp
+        add sp, 4
+        pop es
+        mov a, ax
+    }
+    lg_yes("LesStapel", kb_ok(a));
+    lg_group("KERNEL.Cmos");
+    _asm {
+        cli
+        mov al, 17h
+        out 70h, al
+        in al, 71h
+        mov ah, al
+        mov al, 18h
+        out 70h, al
+        in al, 71h
+        xchg al, ah
+        mov a, ax
+        mov dx, 70h
+        mov al, 4
+        out dx, al
+        inc dx
+        mov ax, 5500h
+        in al, dx
+        mov i0, ax
+        mov al, 7
+        out 70h, al
+        in al, 71h
+        mov ah, 0
+        mov i1, ax
+        sti
+        mov ah, 2Ch
+        int 21h
+        mov c, cx
+        mov ah, 2Ah
+        int 21h
+        mov d, dx
+    }
+    lg_yes("Erweitert", a >= 1024);
+    lg_hex("AH.bleibt", i0 >> 8);
+    lg_yes("Stunde", (i0 >> 4 & 15) * 10 + (i0 & 15) == c >> 8);
+    lg_yes("Tag", (i1 >> 4) * 10 + (i1 & 15) == (d & 255));
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     lg_open(hi, "R_KRNL");
@@ -660,6 +798,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_mod(hi);
     t_misc();
     t_fpemu();
+    t_bios();
     lg_close();
     return 0;
 }

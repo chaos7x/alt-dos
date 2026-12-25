@@ -59,7 +59,7 @@ FAPI-Tabelle von `docs/FUNKTIONEN.md` eine Klasse:
 | **N** nativ | neutral, gehört keinem Subsystem; Subsysteme bauen darauf | `OPEN` 0Eh, `READ` 0Fh, `WRITE` 19h, `CLOSE` 10h, `SEEK` 2Ch, `DUP`/`DUP2`, `PIPE`, `NPIPE`, `FINDENTRY`, `CREATE`, `DELETE`, `MOVE`, `MKDIR`/`RMDIR`, `SETFINFO`, `FILELOCK`, `QFSINFO`, `FREESPACE`, `OPENDRIVE`, `DEVIOCTL` 71h, `ALLOCSEG`/`FREESEG`/`SEGCTL`/`SHRSEG`, `EXECPGM`, `EXIT`, `CWAIT` 75h, `THREAD`, `PRTY`, `SEM`, `QUEUE`, `TIMER`, `SLEEP`, `YIELD`, `SETSIGHANDLER`/`SIGRETURN`, `QTICKS`, `GETDATETIME`/`SETDATETIME`, `RANDOM`, `MODULE`/`GETMOD`/`GETRES`, `QHANDTYPE`, `FHINFO`, `NEWSIZE`, `LABEL`, `GETVERSION` |
 | **H** Haus | Bequemlichkeit der FAPI für FX-Programme; wird in 7.x Teil von FAPI32, nicht der nativen API | `GETARGS`, `GETENV`/`SETENV`/`ENVENTRY`, `CHDIR`/`QCURDIR`, `SELECTDISK`/`QCURDISK` (Laufwerk/Verzeichnis je Task), `SETTITLE`, `SHUTDOWNHOLD` |
 | **D** Dienst | gehört einem Kerneldienst, den 7.x als eigenen Dienst führt (Konsole, Anzeige, Netz, Ton) | Konsole `VIO*` (Text), `KBD*`, `MOU*`, `CLIPPUT`/`CLIPGET`, `VIOWIN` 6Fh (`VW_*`, CONHOST); Grafik `VIOSETGFX`/`VIOGETPHYSBUF`/`VIOSETPAL`/`VIOSETPLANE`/`VIOSETPAGE`, `VESA`; `AUDIO`, `CDAUDIO`, `BEEP`, `NET`, `NBQ`, `JOYSTICK`, `COMCTL` |
-| **S** Subsystem | nur für eine Subsystemschicht da; Programme rufen sie nicht | `SEG_OS2ENV` (Unterfunktion von `SEGCTL`: OS/2-Umgebung), die Box-Wege über `box_ctl`/`kf_box_fapi` |
+| **S** Subsystem | nur für eine Subsystemschicht da; Programme rufen sie nicht | bis 6.7 `SEG_OS2ENV` (Unterfunktion von `SEGCTL`: OS/2-Umgebung), die Box-Wege über `box_ctl`/`kf_box_fapi` |
 | **V** Verwaltung | Systemwerkzeuge, in 7.x eigene Verwaltungsschnittstelle | `MEMINFO`, `DRIVER`, `LOOP`, `UFS`, `JOIN`/`SUBST`, `EJECT`, `FMTTRACK`, `OPENDISK`, `DISKINFO`, `POWER`, `SHUTDOWN`, `KLOG`, `PROC`, `SYSINFO`, `BUSINFO`, `CACHEINFO`, `CODEPAGE`, `UNINAME` |
 
 Die Zuordnung oben ist ein Vorschlag; die endgültige Liste entsteht
@@ -199,8 +199,8 @@ Regel ab dann. N6 nur auf eigenen Wunsch. Am selben Abend per Karte
 - Ebenso geändert: Konsole, Tastatur, Maus und Zwischenablage gehören
   zur Klasse D (Konsolendienst `CONHOST` in 7.x), nicht zu H; `LABEL`
   und `GETVERSION` zu N, `MEMINFO` und `EJECT` zu V. Eine eigene
-  Klasse S gibt es unter den Aufrufnummern nicht (`SEG_OS2ENV` ist eine
-  Unterfunktion von `SEGCTL`); Unterfunktionen behalten ihre Namen.
+  Klasse S gibt es unter den Aufrufnummern nicht (`SEG_OS2ENV` war eine
+  Unterfunktion von `SEGCTL` und ist seit 6.8 weg); Unterfunktionen behalten ihre Namen.
 - **N2** OS/2-1.x-Schicht (`os2/*.c`, `os2dll.h`), **N3** DEM und
   Redirector (`kernel/dem.c`, `redir.c`), **N4** Win16/GUI (`gui/*.c`,
   `gui.h`): zusammen 644 Namen umgestellt. Die Makros aus `apps/fapi.h`

@@ -267,17 +267,21 @@ Vorschläge, noch nicht entschieden:
 
 Entscheidung des Nutzers (22.12.2026): Als letzte größere Neuerung kommt
 ab 6.7 oder 6.8 die Trennung von Kernel und Subsystemen in die 6.x, so
-weit sie dort geht. Noch kein Code; der Versuch unten beginnt erst nach
-der Freigabe von 6.6.
+weit sie dort geht.
+
+**Umfang für 6.8** (Entscheidung des Nutzers, 25.12.2026, „Punkte 1 bis
+4“): 1. der ganze Code der DOS-Box nur bei Bedarf – erledigt 25.12.2026
+(`docs/BOXCODE-BEDARF.md`); 2. Win16- und OS/2-Sonderwege aus dem Kernel in
+`WIN16.DLL` und `DOSCALLS.DLL` – erledigt 25.12.2026 (`docs/KERNEL.md`
+„SEG_GPHND“, `docs/OS2-1X.md`); 3. Programmstart über eine Tabelle der
+Programmarten; 4. Schnittstellen zu Konsole und Oberfläche festschreiben.
+Nicht für 6.8: NE-Lader und Konsole aus dem Kernel, eigenes Gate.
 
 - **Ausgangslage**: FAPI, OS/2-1.x-Schicht und DOS-Box stehen schon
   gleichrangig auf dem Kernel, die Subsysteme rufen ihn über die Namen
   der nativen API (`docs/NATIVE-API-6X.md`). Was noch vom 7.x-Modell
   abweicht, steht in `docs/SUBSYSTEME-6X.md`.
-- **Umfang noch offen**: Welche der dort genannten Punkte (z. B. eigenes
-  Gate für die native API, Lader und Konsole aus dem Kernel) in 6.x
-  gehen, wird vor Beginn je Punkt festgelegt, mit Kosten bei 4 MB.
-  `fork()`/Copy-on-Write bleibt 7.x.
+- `fork()`/Copy-on-Write bleibt 7.x.
 - **Ausnahme Win16**: Win16 und GUI bleiben ein Prozess wie unter
   Windows 3.1, mit Rücksicht auf die schwachen Prozessoren der Zeit.
   Daran ändert `WIN16.DLL` nichts: ein eigenes Modul, aber im selben

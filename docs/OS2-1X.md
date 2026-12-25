@@ -90,12 +90,16 @@ Argumentgröße (interne wie DosSMxxx) bekommen keinen Stummel.
 
 Kernel (dafür, im selben Zug):
 
-- **Umgebungssegment wie OS/2**: Jedes NE-Programm bekommt beim Start
-  ein eigenes Segment `Umgebung\0\0 D:\PFAD\PROG.EXE\0 argv[0]\0
-  Argumente\0\0`, AX = Selektor, BX = Offset von argv[0] (`ne_env` in
-  neload.c). Die Startcodes von Watcom und Microsoft C lesen das so;
-  vorher fanden OS/2-Programme weder Umgebung noch Argumente.
-  `DosSegCtl` `SEG_OS2ENV` (14) fragt beides ab (DosGetEnv).
+- **Umgebungssegment wie OS/2**: Ein Programm bekommt beim Start ein
+  eigenes Segment `Umgebung\0\0 D:\PFAD\PROG.EXE\0 argv[0]\0
+  Argumente\0\0`, AX = Selektor, BX = Offset von argv[0]. Die Startcodes
+  von Watcom und Microsoft C lesen das so; vorher fanden OS/2-Programme
+  weder Umgebung noch Argumente. Seit 6.8 (25.12.2026) legt es
+  `DOSCALLS.DLL` an (`os2_mkenv`, Start-Routine `os2/dosinit.asm`, je
+  Prozess vor dem Programm); bis 6.7 tat es der Kernel (`ne_env`) für
+  jedes NE-Programm, auch für GUI.EXE (4 KB). Der Kernel nennt den
+  Start-Routinen der DLLs dafür nur neutral die Stelle, an der AX und BX
+  des Programms liegen (SS:SI, `ne_stubc` in neload.c).
 - **DosSeek** (FAPI 2Ch) nimmt in DX die Bezugsstelle 0/1/2 wie
   DosChgFilePtr (Abstand mit Vorzeichen); alle bisherigen Aufrufer
   übergeben 0.

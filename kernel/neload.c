@@ -114,38 +114,43 @@ struct neexe {
     unsigned       rlen;
     unsigned short stat;                /* DLLs der EXE (Importe, Bitmaske) */
     unsigned char  dl[NEMOD];           /* DosLoadModule je DLL (Zaehler)   */
-    unsigned short envsel, cmdoff;      /* OS/2-Umgebung (ne_env)           */
 };
 #define NEX(t) ((struct neexe __far *)MK_FP(TD_SEL(PR(t)), TD_NE))  /* Taskbereich */
 typedef char nex_chk[sizeof(struct neexe) <= TD_MISC - TD_NE ? 1 : -1];
 
 /* Ring-3-Stummel fuer die Start-Routinen der DLLs (gemeinsamer Eintrag).
-   Stapel: je DLL Kennung, DS, Heap, IP, CS; dann 0, DS, IP, CS der EXE.
-     next: pop ax / test ax,ax / jz done / pop ds / pop cx / mov di,ds
-           push ds / pop es / mov bp,sp / call far [bp] / add sp,4
-           test ax,ax / jnz next / mov ax,FAPI_EXIT / mov bx,255
-           call 0023:0000 / jmp $
-     done: pop ds / push ds / pop es / retf
+   Stapel: je DLL Kennung, DS, Heap, SI, IP, CS; dann 0, AX, BX, DS, IP, CS
+   der EXE. SI = Offset des Paars AX, BX auf dem Stapel (SS:SI), mit dem das
+   Programm startet (0, 0): eine Start-Routine darf es setzen, DOSCALLS legt
+   dort die Umgebung von OS/2 1.x ab (os2/dosinit.asm); SI = 0 beim Laden
+   zur Laufzeit.
+     next: pop ax / test ax,ax / jz done / pop ds / pop cx / pop si /
+           mov di,ds / push ds / pop es / mov bp,sp / call far [bp] /
+           add sp,4 / test ax,ax / jnz next / mov ax,FAPI_EXIT /
+           mov bx,255 / call 0023:0000 / jmp $
+     done: pop ax / pop bx / pop ds / push ds / pop es / retf
    Ab NE_RSTUB derselbe Lauf fuer DosLoadModule (FAPI_MODULE): hinter der
    Liste liegen Kennung, BP, SI, DI, BX, CX, DX, ES, DS, IP, CS des
    Aufrufers. Scheitert eine Start-Routine (AX = 0): Rest der Liste weg,
    MODULE_FREE der Kennung, AX = FAPI_ERR_DENIED; sonst AX = 0.
      next: (wie oben) ... test ax,ax / jnz next
-     fail: pop ax / test ax,ax / jz fd / add sp,8 / jmp fail
+     fail: pop ax / test ax,ax / jz fd / add sp,10 / jmp fail
      fd:   pop cx / mov ax,FAPI_MODULE / mov bx,MODULE_FREE
            call 0023:0000 / mov ax,FAPI_ERR_DENIED / jmp rest
      done: pop bp / xor ax,ax
      rest: pop bp/si/di/bx/cx/dx/es/ds / retf                         */
-#define NE_RSTUB 40
+#define NE_IREC  6                      /* Worte je DLL in der Liste      */
+#define NE_RSTUB 43
 static const unsigned char ne_stubc[] = {
-    0x58, 0x85, 0xC0, 0x74, 0x1F, 0x1F, 0x59, 0x8C, 0xDF, 0x1E, 0x07, 0x89,
-    0xE5, 0xFF, 0x5E, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0xE9, 0xB8,
-    FAPI_EXIT, 0x00, 0xBB, 0xFF, 0x00, 0x9A, 0x00, 0x00, 0x23, 0x00, 0xEB, 0xFE,
-    0x1F, 0x1E, 0x07, 0xCB,
+    0x58, 0x85, 0xC0, 0x74, 0x20, 0x1F, 0x59, 0x5E, 0x8C, 0xDF, 0x1E, 0x07,
+    0x89, 0xE5, 0xFF, 0x5E, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0xE8,
+    0xB8, FAPI_EXIT, 0x00, 0xBB, 0xFF, 0x00, 0x9A, 0x00, 0x00, 0x23, 0x00,
+    0xEB, 0xFE,
+    0x58, 0x5B, 0x1F, 0x1E, 0x07, 0xCB,
     /* NE_RSTUB */
-    0x58, 0x85, 0xC0, 0x74, 0x2D, 0x1F, 0x59, 0x8C, 0xDF, 0x1E, 0x07, 0x89,
-    0xE5, 0xFF, 0x5E, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0xE9,
-    0x58, 0x85, 0xC0, 0x74, 0x05, 0x83, 0xC4, 0x08, 0xEB, 0xF6,
+    0x58, 0x85, 0xC0, 0x74, 0x2E, 0x1F, 0x59, 0x5E, 0x8C, 0xDF, 0x1E, 0x07,
+    0x89, 0xE5, 0xFF, 0x5E, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0xE8,
+    0x58, 0x85, 0xC0, 0x74, 0x05, 0x83, 0xC4, 0x0A, 0xEB, 0xF6,
     0x59, 0xB8, FAPI_MODULE, 0x00, 0xBB, MODULE_FREE, 0x00,
     0x9A, 0x00, 0x00, 0x23, 0x00, 0xB8,
     (unsigned char)FAPI_ERR_DENIED, (unsigned char)(FAPI_ERR_DENIED >> 8),
@@ -1018,7 +1023,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         NEX(t)->rlen = H16(c, NE_RESTAB) - H16(c, NE_RSRCTAB);
         task[t].nemods |= NE_EXE;
         if (nil) {                              /* Start-Routinen zuerst  */
-            unsigned w = nil * 5 + 4, sp2 = st->sp - w * 2, q;
+            unsigned w = nil * NE_IREC + 6, sp2 = st->sp - w * 2, q;
             unsigned short __far *s;
             if (!ne_stub || (unsigned long)xseg[ss - 1].size + 1 < w * 2 + 64U) {
                 ne_log("NE: kein Platz fuer DLL-Start ", 0);
@@ -1032,9 +1037,12 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
                 s[q++] = ilist[i] + 1;          /* Modulkennung           */
                 s[q++] = p->ads ? USEL(p->seg[p->ads - 1].idx) : 0;
                 s[q++] = p->heap;
+                s[q++] = sp2 + (nil * NE_IREC + 1) * 2;
                 s[q++] = p->iip;
                 s[q++] = USEL(p->seg[p->ics - 1].idx);
             }
+            s[q++] = 0;
+            s[q++] = 0;                         /* AX, BX beim Start      */
             s[q++] = 0;
             s[q++] = st->ds;
             s[q++] = st->ip;
@@ -1084,7 +1092,6 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
     }
     TLDTLO(t) = 0;
     ne_floor = 2;
-    NEX(t)->envsel = NEX(t)->cmdoff = 0;
     r = ne_do(t, drive, path, -1, st);
     NEX(t)->stat = r ? 0 : task[t].nemods & 0x7FFF;
     if (r) {
@@ -1107,56 +1114,6 @@ int __far ne_load(int t, int drive, const char *path, struct ne_start *st)
     ne_floor = 2;
     ne_ulk();
     return r;
-}
-
-/* Umgebungssegment wie OS/2 1.x fuer ein NE-Programm (docs/OS2-1X.md):
-   "NAME=WERT\0...\0\0", dahinter der Programmname "D:\PFAD\PROG.EXE\0"
-   und die Befehlszeile "argv[0]\0Argumente\0\0" (argv[0] ebenfalls der
-   volle Name). Beim Start AX = Selektor, BX = Offset der Befehlszeile (die
-   OS/2-Laufzeit von Watcom und Microsoft C liest beides). Eigene Seite,
-   freigegeben wie ein DosAllocSeg-Segment. 0 = kein Platz. */
-unsigned __far ne_env(int t, int drive, const char *path, unsigned *bx)
-{
-    char __far *e = (char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV);
-    char __far *a = TARGS(t);
-    char __far *o = (char __far *)MK_FP(SCRATCH2, 0);
-    unsigned i = 0, n = 0, idx, k;
-    pg_t u;
-    for (idx = 2; idx < LDTN(t); idx++)
-        if (!LDT(t, idx)->access && !SH(idx))
-            break;
-    if (idx >= LDTN(t) || !(u = kf_mem_get(1)))
-        return 0;
-    scratch2_map(PG_LIN(u), MEM_PAGE - 1);
-    while (e[i] && i < FAPI_ENVSIZE - 1) {      /* Umgebung               */
-        while (e[i] && i < FAPI_ENVSIZE - 1)
-            o[n++] = e[i++];
-        o[n++] = 0;
-        i++;
-    }
-    if (!n)
-        o[n++] = 0;
-    o[n++] = 0;
-    for (k = 0; k < 2; k++) {                   /* Programm mit Pfad, dann */
-        if (k)                                  /* als argv[0] noch einmal */
-            *bx = n;
-        o[n++] = (char)('A' + drive);
-        o[n++] = ':';
-        for (i = 0; path[i] && i < IFS_PATHLEN; i++)
-            o[n++] = path[i];
-        o[n++] = 0;
-    }
-    for (i = 0; a[i] == ' '; i++)               /* Argumente              */
-        ;
-    for (; a[i] && i < FAPI_ARGLEN; i++)
-        o[n++] = a[i];
-    o[n++] = 0;
-    o[n++] = 0;
-    desc_put(t, idx, PG_LIN(u), n - 1, ACC_UDATA, 0);
-    alloc_units += 1;
-    NEX(t)->envsel = USEL(idx);
-    NEX(t)->cmdoff = *bx;
-    return USEL(idx);
 }
 
 /* FAPI_GETMOD: Kennung der DLL `nm` (Grossbuchstaben, ohne .DLL), die
@@ -1393,7 +1350,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
     iseen = before;
     init_collect(m);
     if (nil) {                                  /* Start-Routinen im Ring 3 */
-        unsigned w = nil * 5 + 1 + 11, sp = fr[12], ss = fr[13], q;
+        unsigned w = nil * NE_IREC + 1 + 11, sp = fr[12], ss = fr[13], q;
         struct desc __far *sd = LDT(t, ss >> 3);
         unsigned short __far *s;
         if (!ne_stub || (ss & 7) != 7 || (sd->access & 0x1A) != 0x12 ||
@@ -1413,6 +1370,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
             s[q++] = ilist[i] + 1;
             s[q++] = p->ads ? USEL(p->seg[p->ads - 1].idx) : 0;
             s[q++] = p->heap;
+            s[q++] = 0;
             s[q++] = p->iip;
             s[q++] = USEL(p->seg[p->ics - 1].idx);
         }
@@ -1785,7 +1743,7 @@ void __far ne_hreset(int t)
         ne_pht = -1;
     ne_ihnd[t] = ne_nphnd[t] = 0;
     TXCPT(t)[1] = 0;
-    TSEL40(t) = 0;
+    TGPH(t)[1] = 0;
 }
 
 unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
@@ -1797,8 +1755,6 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     unsigned long base;
     unsigned oldn, newn;
     pg_t u;
-    if (op == SEG_OS2ENV)               /* DOSCALLS.DosGetEnv          */
-        return a ? NEX(t)->cmdoff : NEX(t)->envsel;
     if (op == SEG_INTHND) {
         ne_ihnd[t] = ((unsigned long)a << 16) | b;
         if (a && (a & 7) != 7)
@@ -1828,10 +1784,16 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         ne_pht = (signed char)t;
         return 0;
     }
-    if (op == SEG_SEL40) {              /* Ersatz fuer Selektor 0040h  */
-        if (a && ((a & 7) != 7 || !own_seg(t, a)))
+    if (op == SEG_GPHND) {
+        unsigned short __far *g = TGPH(t);
+        if (a == 1) {                   /* diesen Fehler nicht: der Befehl */
+            g[1] &= ~2;                 /* laeuft gleich noch einmal       */
+            return 0;
+        }
+        if (a && (a & 7) != 7)
             return FAPI_ERROR;
-        TSEL40(t) = a;
+        g[0] = b;
+        g[1] = a;
         return 0;
     }
     if (op == SEG_NPHND) {
@@ -2047,167 +2009,36 @@ unsigned __far ne_r3int(int t, void *fv)
     return r;
 }
 
-/* Selektor 0040h aus Win16-Code (6.6): Windows 3.x hat in der GDT einen
-   Eintrag 40h auf den BIOS-Datenbereich, und manche Programme laden ihn
-   fest statt ueber KERNEL.__0040H (Laufzeit-Startcode von ClipStack und
-   WPlany: #GP mit Fehlercode 0040h). Bei AT-DOS ist 40h SCRATCH2. Hat der
-   Prozess per SEG_SEL40 einen Ersatz gemeldet (GUI: Abbild des BIOS-
-   Datenbereichs), wird der Befehl hier nachgebildet: MOV Sreg, r/m16, POP
-   Sreg, LES/LDS (nur 16-Bit-Adressen; ES/SS/DS/FS/GS). -> 0 erledigt,
-   1 nicht zustaendig. Lesen ueber den Programmselektor nach LSL-Pruefung. */
-static unsigned ne_rd16(unsigned sel, unsigned off, unsigned *v)
+/* #GP aus 16-Bit-Code im Ring 3 -> Handler des Prozesses (SEG_GPHND) auf
+   dem Stapel des Programms: Fehlercode, IP des Befehls, CS, FLAGS. Wer den
+   Befehl nachbildet (WIN16.DLL: Selektor 0040h, CMOS-Ports; gui/w16gp.c),
+   setzt IP weiter und endet mit IRET; wer ihn nicht kennt, meldet das mit
+   SEG_GPHND CX = 1 und wiederholt ihn - der zweite #GP geht dann den
+   gewohnten Weg (SEG_XCPTHND, sonst Ende). Bit 1 von CS ist die Marke
+   dafuer. Fehler im Handler selbst gehen nie an ihn. */
+static unsigned ne_r3gp(int t, struct v86_frame *f)
 {
-    if (!sel || xc_lsl(sel) < off + 1 || off > 0xFFFEu)
+    unsigned short __far *g = TGPH(t);
+    unsigned sp = (unsigned)f->r.esp - 8;
+    unsigned __far *s;
+    if (!g[1])
         return 1;
-    *v = *(unsigned __far *)MK_FP(sel, off);
-    return 0;
-}
-static unsigned short *ne_sreg(struct v86_frame *f, unsigned r)
-{
-    switch (r) {
-    case 0: return &f->es;
-    case 2: return (unsigned short *)&f->r.ss;
-    case 3: return &f->ds;
-    case 4: return (unsigned short *)f - 1;     /* FS (start.asm .pm: GS,  */
-    case 5: return (unsigned short *)f - 2;     /* FS liegen unter ES)     */
+    if (!(g[1] & 2)) {
+        g[1] |= 2;
+        return 1;
     }
-    return 0;
-}
-static unsigned long *ne_greg(struct v86_frame *f, unsigned r)
-{
-    if (r == 4)
-        return &f->r.esp;
-    return &f->edi + (7 - r);           /* EDI ESI EBP ESP EBX EDX ECX EAX */
-}
-static unsigned ne_sel40(int t, struct v86_frame *f)
-{
-    unsigned cs = (unsigned)f->r.cs, ip = (unsigned)f->r.eip, i;
-    unsigned seg = 0xFFFF, op, m, mod, rm, ea, v, len, sel = TSEL40(t) | 3;
-    unsigned short *sr;
-    unsigned char b[8];
-    if (xc_lsl(cs) < ip + 7 || ip > 0xFFF0u)
+    if ((unsigned)f->r.cs == g[1] || (f->r.eip >> 16) || sp < 248 || sp > 0xFFF7u ||
+        !kf_user_ok((unsigned)f->r.ss, sp, 8, 1))
         return 1;
-    for (i = 0; i < 8; i++)
-        b[i] = *(unsigned char __far *)MK_FP(cs, ip + i);
-    for (i = 0; i < 4; i++) {           /* Praefixe                         */
-        op = b[i];
-        if (op == 0x26) seg = 0;
-        else if (op == 0x2E) seg = 1;
-        else if (op == 0x36) seg = 2;
-        else if (op == 0x3E) seg = 3;
-        else if (op == 0x64) seg = 4;
-        else if (op == 0x65) seg = 5;
-        else if (op == 0x66 || op == 0x67)
-            return 1;                   /* 32 Bit: nicht nachgebildet      */
-        else
-            break;
-    }
-    if (i == 4)
-        return 1;
-    op = b[i++];
-    if (op == 0x07 || op == 0x17 || op == 0x1F ||
-        (op == 0x0F && (b[i] == 0xA1 || b[i] == 0xA9))) {     /* POP Sreg */
-        unsigned r = op == 0x07 ? 0 : op == 0x17 ? 2 : op == 0x1F ? 3 :
-                     b[i] == 0xA1 ? 4 : 5;
-        if (op == 0x0F)
-            i++;
-        if (ne_rd16((unsigned)f->r.ss, (unsigned)f->r.esp, &v) || (v & 0xFFFC) != 0x40)
-            return 1;
-        *ne_sreg(f, r) = sel;
-        f->r.esp = (f->r.esp & 0xFFFF0000UL) | (unsigned)(f->r.esp + 2);
-        f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + i);
-        return 0;
-    }
-    if (op != 0x8E && op != 0xC4 && op != 0xC5)
-        return 1;
-    m = b[i++];
-    mod = m >> 6;
-    rm = m & 7;
-    len = i + (mod == 1 ? 1 : mod == 2 || (mod == 0 && rm == 6) ? 2 : 0);
-    if (op == 0x8E) {
-        sr = ne_sreg(f, (m >> 3) & 7);
-        if (!sr || ((m >> 3) & 7) == 1)
-            return 1;
-        if (mod == 3) {
-            if ((*(unsigned *)ne_greg(f, rm) & 0xFFFC) != 0x40)
-                return 1;
-            *sr = sel;
-            f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + len);
-            return 0;
-        }
-    } else if (mod == 3)
-        return 1;
-    /* Speicheroperand: effektive Adresse (16 Bit) */
-    {
-        /* rm: 0 BX+SI, 1 BX+DI, 2 BP+SI, 3 BP+DI, 4 SI, 5 DI, 6 BP, 7 BX */
-        if (mod == 0 && rm == 6) {
-            ea = b[i] | (unsigned)b[i + 1] << 8;
-            if (seg == 0xFFFF) seg = 3;
-        } else {
-            ea = *(unsigned *)ne_greg(f, rm < 2 || rm == 7 ? 3 : rm < 4 || rm == 6 ? 5 : rm + 2);
-            if (rm < 4)
-                ea += *(unsigned *)ne_greg(f, 6 + (rm & 1));
-            if (mod == 1)
-                ea += (signed char)b[i];
-            else if (mod == 2)
-                ea += b[i] | (unsigned)b[i + 1] << 8;
-            if (seg == 0xFFFF)
-                seg = (rm == 2 || rm == 3 || rm == 6) ? 2 : 3;
-        }
-    }
-    v = seg == 1 ? cs : *ne_sreg(f, seg);
-    if (op == 0x8E) {
-        if (ne_rd16(v, ea, &m) || (m & 0xFFFC) != 0x40)
-            return 1;
-        *sr = sel;
-    } else {                            /* LES/LDS r16, m16:16             */
-        unsigned o;
-        if (ne_rd16(v, ea + 2, &m) || (m & 0xFFFC) != 0x40 || ne_rd16(v, ea, &o))
-            return 1;
-        *(unsigned *)ne_greg(f, (b[i - 1] >> 3) & 7) = o;
-        *ne_sreg(f, op == 0xC4 ? 0 : 3) = sel;
-    }
-    f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + len);
-    return 0;
-}
-
-/* CMOS aus Win16-Code (6.6): Windows 3.x laesst die Ports 70h/71h
-   durch, MSINFO (Word 6 "?"/Info/Systeminfo) liest dort den erweiterten
-   Speicher (#GP mit Fehlercode 0 auf IN/OUT). Nachgebildet nur fuer
-   Prozesse mit Win16-INT-Handler: OUT 70h merkt den Index, IN 71h liest
-   ihn mit CLI am Stueck, IN 70h gibt ihn zurueck, OUT 71h (Schreiben ins
-   CMOS) wird verworfen. Nur IN/OUT AL mit imm8 oder DX. -> 0 erledigt */
-static unsigned char ne_cmix;
-static unsigned ne_cmos(struct v86_frame *f)
-{
-    unsigned cs = (unsigned)f->r.cs, ip = (unsigned)f->r.eip, port, len = 1, fl;
-    unsigned char op;
-    if (xc_lsl(cs) < ip + 1 || ip > 0xFFFDu)
-        return 1;
-    op = *(unsigned char __far *)MK_FP(cs, ip);
-    if (op == 0xE4 || op == 0xE6) {
-        port = *(unsigned char __far *)MK_FP(cs, ip + 1);
-        len = 2;
-    } else if (op == 0xEC || op == 0xEE)
-        port = (unsigned)f->edx;
-    else
-        return 1;
-    if (port != 0x70 && port != 0x71)
-        return 1;
-    if (op == 0xE6 || op == 0xEE) {             /* OUT                     */
-        if (port == 0x70)
-            ne_cmix = (unsigned char)f->eax & 0x7F;
-    } else {                                    /* IN                      */
-        unsigned char v = ne_cmix;
-        if (port == 0x71) {
-            fl = irq_off();
-            outb(0x70, ne_cmix);
-            v = inb(0x71);
-            irq_restore(fl);
-        }
-        f->eax = (f->eax & 0xFFFFFF00UL) | v;
-    }
-    f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + len);
+    s = MK_FP((unsigned)f->r.ss, sp);
+    s[0] = (unsigned)f->err;
+    s[1] = (unsigned)f->r.eip;
+    s[2] = (unsigned)f->r.cs;
+    s[3] = (unsigned)f->r.eflags;
+    f->r.esp = (f->r.esp & 0xFFFF0000UL) | sp;
+    f->r.cs = g[1];
+    f->r.eip = g[0];
+    f->r.eflags &= ~0x100UL;            /* TF                              */
     return 0;
 }
 
@@ -2225,12 +2056,9 @@ static unsigned ne_r3int1(int t, void *fv)
         return 1;
     if (t >= 0 && t < NTASK && f->vec == 11)
         return ne_r3np(t, f);
-    if (t >= 0 && t < NTASK && f->vec == 13 && ((unsigned)f->err & 0xFFFC) == 0x40 &&
-        TSEL40(t) && !(f->r.eflags & 0x20000UL) && !ne_sel40(t, f))
-        return 0;
-    if (t >= 0 && t < NTASK && f->vec == 13 && !f->err && ne_ihnd[t] &&
-        !(f->r.eflags & 0x20000UL) && !ne_cmos(f))
-        return 0;
+    if (t >= 0 && t < NTASK && f->vec == 13 && !(f->err & 2) &&
+        !(f->r.eflags & 0x20000UL))
+        return ne_r3gp(t, f);
     if (t < 0 || t >= NTASK || !ne_ihnd[t] || f->vec != 13 ||
         (f->err & 7) != 2 || (f->r.eflags & 0x20000UL))
         return 1;

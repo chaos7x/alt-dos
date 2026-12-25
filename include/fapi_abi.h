@@ -474,18 +474,9 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        IRET setzt fort). Der Handler zieht
                                        den Mauszeiger nach (MOU_PEEK) und
                                        gibt auf 5.x auch ab              */
-#define SEG_SEL40           13      /* CX = eigener Datenselektor als Ersatz
-                                       fuer Selektor 0040h (6.6, wie der
-                                       GDT-Eintrag 40h von Windows 3.x auf
-                                       den BIOS-Datenbereich), 0 = aus:
-                                       MOV Sreg, POP Sreg, LES/LDS mit 0040h
-                                       aus Ring 3 laden dann ihn statt #GP */
-#define SEG_OS2ENV          14      /* CX = 0: Umgebungssegment des
-                                       NE-Programms (wie OS/2 1.x beim Start
-                                       in AX), CX = 1: Offset der
-                                       Befehlszeile darin (BX); 0 = keins
-                                       (21.12.2026, DOSCALLS.DosGetEnv,
-                                       docs/OS2-1X.md) */
+/* 13 (SEG_SEL40) und 14 (SEG_OS2ENV) gab es bis 6.7: Selektor 0040h bildet
+   seit 6.8 WIN16.DLL nach (SEG_GPHND), die Umgebung von OS/2 1.x legt
+   DOSCALLS.DLL an - die Nummern bleiben frei */
 #define SEG_FRESH           15      /* CX = eigenes Datensegment im
                                        Programmbereich: Inhalt weg, die
                                        Seiten werden frei und kommen beim
@@ -493,6 +484,15 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        Groesse und Zusage bleiben - der
                                        Zugriff kann nicht scheitern (6.7,
                                        Arbeitspuffer der GUI) */
+#define SEG_GPHND           19      /* CX:DX = Handler fuer #GP aus 16-Bit-
+                                       Code (6.8; nicht INT n, dafuer
+                                       SEG_INTHND), CX = 0 aus. Stapel wie
+                                       SEG_NPHND, statt des Selektors der
+                                       Fehlercode: der Handler bildet den
+                                       Befehl nach und setzt IP dahinter,
+                                       oder er meldet CX = 1 ("nicht
+                                       meiner") und wiederholt ihn mit IRET
+                                       - dann gilt SEG_XCPTHND           */
 #define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-1024) ->
                                        erster von drei Selektoren: flach
                                        Code, flach Daten (32 Bit, Grenze =

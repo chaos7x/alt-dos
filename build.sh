@@ -708,15 +708,17 @@ GXFILES="print pal clipbd avi desk about"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
-W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleadv odisp onls otlb msvideo netbios"
+W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleadv odisp onls otlb msvideo netbios w16gp"
 for f in $W16FILES; do
-    wcc $GXFLAGS $W16C -fo=$B/gui_$f.o gui/$f.c
+    d=; [ $f = w16gp ] && d=-DCPU386  # Rahmen mit PUSHAD (w16gpa.asm)
+    wcc $GXFLAGS $d $W16C -fo=$B/gui_$f.o gui/$f.c
 done
 python3 tools/w16split.py class W16_DATA $(for f in exports ole $W16FILES; do echo $B/gui_$f.o; done) || exit 1
 wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
+nasm -f obj -DCPU386 -o $B/gui_w16gpa.o gui/w16gpa.asm
 # WIN32S.DLL (6.8, docs/WIN32S.md): ebenso mit W32CODE und W32_DATA, geladen
 # beim ersten 32-Bit-Programm
 W32FILES="w32 w32api w32res w32msg w32user w32gdi w32dlg w32tab"
@@ -736,7 +738,7 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       file $(o gcrt main krnl w16ldr) \
       file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
       file $(o $GXFILES) \
-      file $(o exports ole $W16FILES) \
+      file $(o exports ole $W16FILES w16gpa) \
       file $(o $W32FILES w32thk)
 # Druckmodule (Druck-DDI, include/pdi.h, docs/DDI.md): NE-DLLs ohne
 # Datensegment fuer DosLoadModule, 286-Code (-2, wie auf 5.x), Texte im
@@ -907,14 +909,16 @@ O2DLLS=""
 for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr netapi; do
     o2M=$(echo $o2m | tr a-z A-Z)
     wcc $O2FLAGS -fo=$B/os2_$o2m.o os2/$o2m.c
-    o2src=os2/$o2m.c; o2obj=$B/os2_$o2m.o
+    o2src=os2/$o2m.c; o2obj=$B/os2_$o2m.o; o2ini=
     if [ $o2m = doscalls ]; then        # Stufe 4: Threads, Signale, Semaphoren ...
         wcc $O2FLAGS -fo=$B/os2_dosproc.o os2/dosproc.c
         o2src=$o2src,os2/dosproc.c; o2obj=$o2obj,$B/os2_dosproc.o
+        nasm -f obj -o $B/os2_dosinit.o os2/dosinit.asm     # Umgebung je Prozess
+        o2obj=$o2obj,$B/os2_dosinit.o; o2ini=" initinstance"
     fi
     python3 tools/os2stubs.py $o2M os2/ordinals.txt $o2src $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
     nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
-    wlink option quiet format os2 dll name $B/$o2m.dll \
+    wlink option quiet format os2 dll$o2ini name $B/$o2m.dll \
           option manyautodata, nodefaultlibs, modname=$o2M \
           file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
     O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"

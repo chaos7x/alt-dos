@@ -106,7 +106,6 @@ struct ctxblk { void *p; unsigned n; };
 /* NE-Lader (neload.c, KTEXT5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);
-unsigned __far ne_env(int t, int drive, const char *path, unsigned *bx);
 void __far ne_task_end(int t);
 unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id);
 unsigned __far ne_getmod(int t, const char *nm);

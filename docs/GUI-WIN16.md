@@ -3427,21 +3427,31 @@ Oberfläche.
   (Simtel-Archiv, `docs/WIN16-TEST.md` Teil C) stürzten beim Start mit
   #GP(0040h) ab – ihr Startcode fragt die BIOS-Uhr (INT 1Ah) und lädt den
   Selektor 40h fest. GUI.EXE legt beim Start das Abbild des BIOS-
-  Datenbereichs an (`bda_init` in exports.c, dasselbe wie `__0040H`) und
-  meldet es dem Kernel mit `SEG_SEL40` als Ersatz (`docs/KERNEL.md`). Der
+  Datenbereichs an (`bda_init` in exports.c, dasselbe wie `__0040H`); den
+  Befehl bildete bis 6.7 der Kernel nach, seit 6.8 `WIN16.DLL` (nächster
+  Punkt). Der
   Takt bei 0040:006C zählt jetzt wie beim BIOS ab Mitternacht (vorher ab
   GUI-Start). INT 1Ah aus Win16-Code (krnl.c `dos_int1`): AH = 0 Takt
   (CX:DX, derselbe Zähler), AH = 2/4 Uhrzeit/Datum in BCD; vorher kam
   INT 1Ah unverändert zurück. Geprüft in QEMU: beide Programme starten,
   Testreihe unverändert (nur die bekannten R_GDI-/R_MF-Reste).
+- **#GP-Handler in WIN16.DLL** (6.8, 25.12.2026, `gui/w16gp.c`,
+  `gui/w16gpa.asm`; Kernelseite `SEG_GPHND` in `docs/KERNEL.md`): bildet
+  nach, was Windows 3.x durchlässt. Selektor 0040h: `MOV Sreg`, `POP Sreg`,
+  `LES`/`LDS` mit 16-Bit-Adressen, Ziel ES/DS/FS/GS (nicht mehr SS).
+  Ports 70h/71h: ein nachgebildetes CMOS (Uhr, Datum, Speicher unten und
+  über 1 MB, Ausstattung; der Rest 0), kein Zugriff mehr auf das echte.
+  Neu: `CLI`/`STI` beenden ein Programm nicht mehr, sie tun nichts
+  (gefunden mit der neuen Prüfung). Prüfung in `R_KRNL`, Gruppen
+  `KERNEL.Bios40` und `KERNEL.Cmos`, Sollwerte aus Windows 3.11.
 - **MSINFO: CMOS und INT 11h/12h** (15.12.2026, vom Nutzer gemeldet):
   Word 6 „?“ → Info → „Systeminfo…“ startet MSINFO.EXE, das sofort mit
   „Ausnahme 13 bei …:4F17, Fehlercode 0000“ abbrach. Spur mit
   `qemu -d int` (nur Register, kein Zerlegen): DX = 0070h, AL = 17h –
   MSINFO liest den erweiterten Speicher direkt aus dem CMOS (Ports
   70h/71h), was Windows 3.1 durchlässt; davor fragt es INT 12h (Speicher
-  unten), das unbeantwortet zurückkam. Der Kernel bildet IN/OUT auf
-  70h/71h für Prozesse mit Win16-INT-Handler nach (`ne_cmos` in
+  unten), das unbeantwortet zurückkam. Der Kernel bildete IN/OUT auf
+  70h/71h für Prozesse mit Win16-INT-Handler nach (bis 6.7, `ne_cmos` in
   neload.c: OUT 70h merkt den Index, IN 71h liest ihn mit CLI am Stück,
   OUT 71h – Schreiben ins CMOS – wird verworfen), GUI.EXE beantwortet
   INT 11h (Ausstattung 0021h) und INT 12h (640) wie 0040:0010/0013.
