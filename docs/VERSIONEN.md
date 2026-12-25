@@ -1522,6 +1522,13 @@ auf 5.8 (`FAPI_VERSION` 0550h), der Zweig `5.7` ist eingefroren.
 
 Neu in 5.8:
 
+- **Fertige 600-MB-Platte als dynamische VHD** (25.12.2026, Wunsch des
+  Nutzers, wie main seit 6.6): `build/atdos-hd600.vhd`, im Release
+  `atdos-vhd.zip` (1219/16/63, FAT16 mit 16-KB-Clustern, Datei rund
+  10 MB), aus `tools/mkvhd.py`. Geprüft in QEMU (Start, CHKDSK, Inhalt
+  gleich `atdos-hd.img`) und in 86Box (mr286, 286/25, 16 MB, IDE, Platte
+  im Setup mit `?`): Start, CHKDSK, Lesen und Schreiben hinter Zylinder
+  1024, danach `fsck.fat` sauber.
 - **Systemsteuerung nach Windows NT 3.51** (25.12.2026, Auswahl des
   Nutzers; Merkliste (219), wie main 6.8):
   - „Netzwerk“: Knopf „Domäne...“ zum Beitreten und Austreten (`KINIT`,

@@ -965,7 +965,7 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/dos5.img, dos5-2.img (Setup-Disketten, 1,44 MB) und build/atdos-hd.img
+    ./build.sh      # -> build/dos5.img, dos5-2.img ff. (Setup-Disketten, 1,44 MB), build/atdos-hd.img und build/atdos-hd600.vhd
 
 `CONFIG.SYS` auf der Diskette lädt beide Plattentreiber; was keine Hardware
 findet, wird wieder entladen.
@@ -1015,6 +1015,13 @@ Zwei Wege auf die Platte:
   `atdos-hd.zip`), 63 MB, Geometrie 130 Zylinder / 16 Köpfe / 63 Sektoren.
   In 86Box als IDE-Platte einhängen und im BIOS-Setup als Typ „User“ mit
   dieser Geometrie eintragen.
+- **Fertige Platte mit 600 MB als VHD:** `build/atdos-hd600.vhd` (ab 5.8,
+  im Release als `atdos-vhd.zip`), derselbe Inhalt, FAT16 mit
+  16-KB-Clustern, Geometrie 1219 / 16 / 63. Dynamische VHD: die Datei ist
+  nur so groß wie die belegten Blöcke (rund 10 MB) und wächst beim
+  Schreiben. Für 86Box (IDE, Geometrie steht in der Datei; im BIOS-Setup
+  dieselben Werte eintragen, beim MR BIOS reicht `?` im Feld „Type“) und QEMU
+  (`-drive file=atdos-hd600.vhd,format=vpc`). Gebaut mit `tools/mkvhd.py`.
 - **Vorhandene FAT16-Partition:** Unter MS-DOS von der AT-DOS-Diskette
   `ATSYS D:` aufrufen. Es kopiert alle Dateien der Diskette (auch die
   versteckte `ATDOS.SYS`) ins Stammverzeichnis, dazu `\DOS`, `\DOS\SYSTEM` und `\DEMO`, und ersetzt
