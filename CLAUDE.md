@@ -1515,6 +1515,10 @@ in `osf_app`, soweit das Zubehör dort gebaut wird. 286-Code.
 `dflt` in gui/ddeprog.c (nur Programme, die es auf 5.x gibt), Symbol
 `i_taskmgr` in tools/mkicons.py und `icons_of` in build.sh. 286-Code,
 braucht (203).
+(208) Wiederherstellen-Knopf vergrößerter MDI-Fenster wirkt mit der Maus
+(main 08a92344, 25.12.2026; für 5.7, Fehler auch in 5.6 bis 5.6.2):
+`menu_track` in gui/menu.c (Befehle der Leiste beim Loslassen), dazu
+`CH` 76 in apps/task_progman.c (drei Titelzeilen). 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
