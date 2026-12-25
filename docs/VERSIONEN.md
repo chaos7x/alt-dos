@@ -68,6 +68,17 @@ gibt er selbst):
   `user_get_msg`). `LocalLock` meldet Griffe hinter der Segmentgrenze als
   ungültig (Excel sucht in der Halde von GDI). QEMU: Word/Excel, RUNALL 0
   ungeklärt; 86Box auf dem 286 mit 5.7.
+- Danach behoben (25.12.2026): Menü öffnen stürzte bei 256 Farben und mehr je nach Zeitverhalten ab
+  (vom Nutzer gemeldet: Word, Info, Systeminformation, dann „Ansicht“):
+  `gdi_save` (Hintergrund unter dem Menü sichern) nahm mit `row8` das Ziel
+  der letzten Ausgabe, und das konnte noch eine Bitmap des Programms sein.
+  Danach hing die Oberfläche: das Menü des beendeten Programms behielt Maus
+  und Tastatur, auch das OK der Fehlermeldung; `menu_task_end` gibt sie jetzt
+  frei. Vor der Fehlermeldung zeichnen die übrigen Programme neu (höchstens
+  2 s), damit vom beendeten nichts stehen bleibt. QEMU (Win16-
+  Testreihe 0 ungeklärt) und 86Box (386DX/40, 16 MB, ET4000/W32i) mit einem
+  Testprogramm: vorher Absturz und Hänger, danach nicht mehr; Word auf dem
+  286 mit 5.7.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

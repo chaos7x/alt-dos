@@ -1533,6 +1533,8 @@ void user_task_end(int t)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
             cl[i].used = 0;
     menu_task_end(t);
+    if (sb_h && !wptr(sb_h))            /* sein Menue war noch offen      */
+        sb_drop();
     hook_task_end(t);                   /* u16x.c: Haken der Task        */
     if (!wptr(focus)) focus = 0;
     if (!wptr(capture)) capture = 0;
