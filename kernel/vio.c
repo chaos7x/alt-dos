@@ -1079,6 +1079,15 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         vio_focus(s);
         return 0;
     }
+    if (sub == VW_LINES) {                  /* nur wachsen: der Puffer ist
+                                               bis Zeile 50 schon leer   */
+        on = (unsigned)(unsigned long)p;
+        if ((on != 43 && on != 50) || !vga_ok || !ses[s].top || on <= ses[s].lines)
+            return FAPI_ERROR;
+        ses[s].lines = (unsigned char)on;
+        ses[s].rows = (unsigned char)(on - 2);
+        return 0;
+    }
     if (sub == VW_MOUSE) {
         on = (unsigned)(unsigned long)p;      /* DX: Zeile << 8 | Spalte */
         vio_wmouse(s, b, on >> 8, on & 0xFF);

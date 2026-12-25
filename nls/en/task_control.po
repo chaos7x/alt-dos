@@ -564,3 +564,24 @@ msgstr "Selects scheme and mouse pointers."
 
 msgid "CTLDESK.EXE CURSOR"
 msgstr "CTLDESK.EXE CURSOR"
+
+msgid "Konsole"
+msgstr "Console"
+
+msgid "Farben, Zeilen und Cursor der Befehlszeile."
+msgstr "Colors, lines and cursor of the prompt."
+
+msgid "Startet und beendet Hintergrundprogramme."
+msgstr "Starts and stops background programs."
+
+msgid "Zeigt GerΣte und ihre Treiber."
+msgstr "Shows devices and drivers."
+
+msgid "CTLSYS.EXE KONSOLE"
+msgstr "CTLSYS.EXE KONSOLE"
+
+msgid "CTLSYS.EXE DIENSTE"
+msgstr "CTLSYS.EXE DIENSTE"
+
+msgid "Dienste\000"
+msgstr "Services"

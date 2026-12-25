@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_con.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schwarz"
+msgstr "Black"
+
+msgid "Blau"
+msgstr "Blue"
+
+msgid "Tⁿrkis"
+msgstr "Cyan"
+
+msgid "Violett"
+msgstr "Magenta"
+
+msgid "Braun"
+msgstr "Brown"
+
+msgid "Hellgrau"
+msgstr "Lt. gray"
+
+msgid "Dunkelgrau"
+msgstr "Dark gray"
+
+msgid "Hellblau"
+msgstr "Lt. blue"
+
+msgid "Hellgrⁿn"
+msgstr "Lt.green"
+
+msgid "Helltⁿrkis"
+msgstr "Light cyan"
+
+msgid "Hellrot"
+msgstr "Lt. red"
+
+msgid "Hellviolett"
+msgstr "Lt. magenta"
+
+msgid "Gelb\000\000"
+msgstr "Yellow"
+
+msgid "Conhost"
+msgstr "Conhost"
+
+msgid "Lines"
+msgstr "Lines"
+
+msgid "FullScreen"
+msgstr "FullScreen"
+
+msgid "AskClose"
+msgstr "AskClose"
+
+msgid "Text und Hintergrund haben dieselbe Farbe."
+msgstr "Text and background have the same color."
+
+msgid "TextColor"
+msgstr "TextColor"
+
+msgid "BackColor"
+msgstr "BackColor"
+
+msgid "BlockCursor"
+msgstr "BlockCursor"
+
+msgid "Konsole"
+msgstr "Console"
+
+msgid "CpKonsole"
+msgstr "CpKonsole"
+
+msgid "Anzeige"
+msgstr "Display"
+
+msgid "&Fenster"
+msgstr "&Window"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "&Strich"
+msgstr "&Line"
+
+msgid "&Block"
+msgstr "&Block"
+
+msgid "Zeilen im Fenster"
+msgstr "Lines in window"
+
+msgid "Farben"
+msgstr "Colors"
+
+msgid "&Text:"
+msgstr "&Text:"
+
+msgid "&Grund:"
+msgstr "&Back:"
+
+msgid "Vor dem &Schlie▀en nachfragen, wenn ein Programm lΣuft"
+msgstr "A&sk before closing while a program is running"
+
+msgid "&Vollbild"
+msgstr "&Full scr"
+
+msgid "Gilt fⁿr neue Fenster. 43 Zeilen ab 1024x768, 50 ab 1280x1024."
+msgstr "For new windows. 43 lines from 1024x768, 50 from 1280x1024."

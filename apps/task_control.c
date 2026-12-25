@@ -13,6 +13,7 @@
  *   Desktop       Muster, Hintergrundbild, Bildschirmschoner, Blinkrate
  *   Anschluesse   COM1-COM4 -> WIN.INI [ports] + DosComCtl
  *   Desktop, Schriftarten, Cursor  eigenes Programm CTLDESK.EXE (seit 6.8)
+ *   Konsole, Dienste  in CTLSYS.EXE, Geraete ruft DEVMGR.EXE (seit 6.8)
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
@@ -27,7 +28,11 @@
 #include "atgui.h"
 #include "country.h"
 
-#define NAPP    14
+#ifdef CPU386
+#define NAPP    17
+#else
+#define NAPP    16                      /* ohne Geraete-Manager           */
+#endif
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
 #define NALL    (NAPP + ncx)            /* eigene + fremde (.CPL)         */
@@ -40,14 +45,18 @@
 static HWND hmain;
 static HMENU mset;                       /* Menue Einstellungen            */
 static HICON ico[NAPP];
-static short sel, cols = 4;              /* Symbole je Zeile, 5 ab 25      */
+static short sel, cols = 4;              /* Symbole je Zeile, 5 ab 17      */
 static char windir[80], line[300], tmp[300];
 static BYTE tpl[2200];
 
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
     "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse",
-    "System", "Netzwerk", "Cursor" };
+    "System", "Netzwerk", "Cursor", "Konsole", "Dienste\0",
+#ifdef CPU386
+    "Ger\xE4te",
+#endif
+};
 /* Erklaerung in der Statuszeile */
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
@@ -67,7 +76,13 @@ static const char *const app_info[NAPP] = {
     "Auslagerungsdatei, Platten-Cache.",
 #endif
     "IP-Adresse, DNS, Rechnername, Firewall.",
-    "W\xE4hlt Schema und Bilder der Mauszeiger." };
+    "W\xE4hlt Schema und Bilder der Mauszeiger.",
+    "Farben, Zeilen und Cursor der Befehlszeile.",
+    "Startet und beendet Hintergrundprogramme.",
+#ifdef CPU386
+    "Zeigt Ger\xE4te und ihre Treiber.",
+#endif
+};
 
 #include "ctl_util.c"                   /* Hilfen, auch fuer CTLSYS.EXE   */
 #include "ctl_cfg.c"                    /* CONFIG.SYS aendern             */
@@ -1296,6 +1311,11 @@ static void open_app(short i)
     case 11: run_app("CTLSYS.EXE SYSTEM"); break;
     case 12: run_app("CTLSYS.EXE NETZWERK"); break;
     case 13: run_app("CTLDESK.EXE CURSOR"); break;
+    case 14: run_app("CTLSYS.EXE KONSOLE"); break;
+    case 15: run_app("CTLSYS.EXE DIENSTE"); break;
+#ifdef CPU386
+    case 16: run_app("DEVMGR.EXE"); break;
+#endif
     default: cpl_open(hmain, i - NAPP); break;
     }
 }
@@ -1395,7 +1415,7 @@ static void fit(HWND h)
 {
     RECT w, c;
     short x, y, m;
-    cols = NALL > 24 ? 5 : 4;
+    cols = NALL > 16 ? 5 : 4;
     GuiGetWindowRect(h, &w);
     GuiGetClientRect(h, &c);
     x = (w.right - w.left) - c.right + cols * CW;

@@ -231,6 +231,7 @@ Beim Aufzählen liefert ein freier Platz `state` 0, erst hinter dem letzten
 kommt `FAPI_ERROR`. `PROC_KILL` fragt das Programm nicht. Es meldet
 `FAPI_ERR_DENIED` für das eigene Programm, dessen Aufrufer und den
 Befehlsinterpreter der ersten Sitzung, `FAPI_ERROR` für einen freien Platz.
+Dienste aus `RUN=` lassen sich seit 6.8/5.8 ebenfalls beenden.
 
 ### DosSetPrty, DosGetPrty
 

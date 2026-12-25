@@ -1227,6 +1227,43 @@ zeichnet seitdem auch Mauszeiger.
 Geprüft in QEMU: alle Schalter, Schoner mit richtigem und falschem
 Kennwort, eigene Zeigerdatei, TrueType aus, englisch.
 
+**Konsole** (`CTLSYS.EXE KONSOLE`, `apps/ctl_con.c`): Vorgaben für Fenster
+mit Befehlszeile oder DOS-Programm. `CONHOST.EXE` liest sie beim Start aus
+WIN.INI `[Conhost]`; offene Fenster bleiben, wie sie sind.
+
+| Eintrag | Bedeutung |
+|---|---|
+| `FullScreen=1` | gleich im Vollbild beginnen |
+| `Lines=43`, `50` | mehr Zeilen (Kernelaufruf `VW_LINES`), nur wenn das Fenster damit auf den Schirm passt (43 ab 1024×768, 50 ab 1280×1024) und mit VGA; sonst 25 |
+| `TextColor=`, `BackColor=` | Farbe 0–15 statt Hellgrau auf Schwarz; Programme mit eigenen Farben behalten diese |
+| `BlockCursor=1` | Block statt Strich |
+| `AskClose=0` | Schließen ohne Rückfrage |
+
+Eine Schriftgröße gibt es nicht zu wählen: Das Fenster kennt nur den
+Zeichensatz 8×16.
+
+**Dienste** (`CTLSYS.EXE DIENSTE`, `apps/ctl_svc.c`): Dienst ist, was die
+CONFIG.SYS mit `RUN=` startet (auch als `REM RUN=NAME.EXE` abgeschaltet),
+dazu die eigenen, soweit sie da sind: Zeitplan (AT), Druckwarteschlange,
+NetBIOS, Registrierung, QEMU-Gastagent (nur 6.x).
+
+- „Starten“ und „Beenden“ wirken gleich (`EXEC_DETACH`, `PROC_KILL`), der
+  Zustand wird jede Sekunde nachgesehen. Endet ein Dienst sofort wieder,
+  sagt es der Dialog. Die Registrierung lässt sich nicht beenden, die
+  Oberfläche braucht sie.
+- „Beim Systemstart starten“ setzt bzw. entfernt nur das `REM` vor der
+  Zeile (Sicherung `CONFIG.BAK`), höchstens acht, wie der Kernel.
+- Kernel: `RUN=`-Programme galten wie die Shell der ersten Sitzung als
+  geschützt, auch der Task-Manager konnte sie nicht beenden. `proc_prot`
+  nimmt losgelöste Tasks jetzt aus.
+
+**Geräte** ruft den Geräte-Manager `DEVMGR.EXE` auf (nur 6.x). Ab 17
+Bereichen zeigt die Systemsteuerung fünf Symbole je Zeile.
+
+Geprüft in QEMU: alle Schalter der Konsole (43 Zeilen mit 1024×768),
+NetBIOS beenden und starten (mit Netz), AT ohne Aufträge, Umstellen der
+CONFIG.SYS, Geräte-Manager, englisch.
+
 ### Euro und vierstelliges Jahr (24.12.2026, Wunsch des Nutzers)
 
 - **EUR** ist die Vorgabe für Deutschland und die übrigen Euro-Länder der

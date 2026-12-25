@@ -24,3 +24,24 @@ msgstr "The program cannot be started."
 
 msgid "ConHost"
 msgstr "ConHost"
+
+msgid "Conhost"
+msgstr "Conhost"
+
+msgid "TextColor"
+msgstr "TextColor"
+
+msgid "BackColor"
+msgstr "BackColor"
+
+msgid "BlockCursor"
+msgstr "BlockCursor"
+
+msgid "AskClose"
+msgstr "AskClose"
+
+msgid "Lines"
+msgstr "Lines"
+
+msgid "FullScreen"
+msgstr "FullScreen"

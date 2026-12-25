@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * CTLSYS - Bereiche "System" und "Netzwerk" der Systemsteuerung
+ * CTLSYS - Bereiche "System", "Netzwerk", "Konsole" und "Dienste" der
+ * Systemsteuerung
  * (docs/GUI-NATIV.md "Ausbau 6.7, Stufe 2"). Eigenes Programm, weil
  * CONTROL.EXE an der Groessengrenze liegt; CONTROL startet es.
  *   CTLSYS SYSTEM     Auslagerungsdatei (SWAPPATH=), Platten-Cache (CACHE=),
@@ -11,6 +12,8 @@
  *                     DEVICE=TCPIP.SYS, Rechnername (/HOST:, HOSTNAME.EXE);
  *                     Knopf "Domaene": beitreten/austreten ueber KINIT und
  *                     DOMJOIN, Anmeldung beim Start (LOGON in AUTOEXEC.CMD)
+ *   CTLSYS KONSOLE    Vorgaben fuer CONHOST-Fenster (ctl_con.c, seit 6.8)
+ *   CTLSYS DIENSTE    RUN=-Programme starten, beenden, abschalten (ctl_svc.c)
  * Was in der CONFIG.SYS steht, gilt ab dem naechsten Start; die alte
  * Fassung wird CONFIG.BAK.
  */
@@ -1502,6 +1505,9 @@ static void a_net(void)
     finish(0, 0);
 }
 
+#include "ctl_con.c"
+#include "ctl_svc.c"
+
 void main(void)
 {
     static char args[FAPI_ARGLEN];
@@ -1515,6 +1521,10 @@ void main(void)
         a++;
     if (upc(*a) == 'N')
         a_net();
+    else if (upc(*a) == 'K')
+        a_con();
+    else if (upc(*a) == 'D')
+        a_svc();
     else
         a_sys();
     GuiTerm();

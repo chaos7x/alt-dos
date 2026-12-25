@@ -409,13 +409,14 @@ static void end_programs(void)
 }
 
 /* Taskmanager: nicht beendbar sind der Aufrufer selbst, alle, auf die er
-   (ueber seine Aufrufer) wartet, und die Shell der ersten Sitzung */
+   (ueber seine Aufrufer) wartet, und die Shell der ersten Sitzung (nicht
+   die Dienste aus RUN=, die auch dort ohne Aufrufer laufen: nocon) */
 static int proc_prot(int t)
 {
     int p;
     if (task[t].state == T_FREE)
         return 0;
-    if (task[t].parent < 0 && task[t].session == boot_session && !task[t].v86)
+    if (task[t].parent < 0 && task[t].session == boot_session && !task[t].v86 && !task[t].nocon)
         return 1;
     for (p = current; p >= 0; p = task[p].parent)
         if (p == t)

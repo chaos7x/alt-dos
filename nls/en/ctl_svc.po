@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/ctl_svc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AT.EXE /SERVICE"
+msgstr "AT.EXE /SERVICE"
+
+msgid "Zeitplan (AT)"
+msgstr "Schedule (AT)"
+
+msgid "Fⁿhrt Befehle zu festen Zeiten aus. Ist nichts geplant, endet er von selbst."
+msgstr "Runs commands at set times. Ends by itself if nothing is planned."
+
+msgid "PRINT.EXE /WORK"
+msgstr "PRINT.EXE /WORK"
+
+msgid "Druckwarteschlange"
+msgstr "Print queue"
+
+msgid "Druckt im Hintergrund. Startet bei Bedarf und endet, wenn die Schlange leer ist."
+msgstr "Prints in the background. Starts on demand and ends when the queue is empty."
+
+msgid "NetBIOS ⁿber TCP/IP fⁿr DOS-Boxen und Programme. Braucht das Netzwerk."
+msgstr "NetBIOS over TCP/IP for DOS boxes and programs. Needs the network."
+
+msgid "Registrierung"
+msgstr "Registry"
+
+msgid "Einstellungen von Programmen. Die OberflΣche braucht ihn, er startet bei Bedarf."
+msgstr "Settings of programs. The GUI needs it; it starts on demand."
+
+msgid "QEMU-Gastagent"
+msgstr "QEMU agent"
+
+msgid "Meldet dem Wirt (QEMU, Proxmox) die Adresse und fΣhrt auf Wunsch herunter."
+msgstr "Reports the address to the host (QEMU, Proxmox), shuts down on request."
+
+msgid "Eintrag RUN= in der CONFIG.SYS."
+msgstr "RUN= entry in CONFIG.SYS."
+
+msgid "Befehl: "
+msgstr "Cmd.: "
+
+msgid "Zustand: gestartet"
+msgstr "State: started"
+
+msgid "Zustand: beendet"
+msgstr "State: stopped"
+
+msgid "Der Dienst lΣ▀t sich nicht starten."
+msgstr "The service cannot be started."
+
+msgid "Der Dienst lΣ▀t sich nicht beenden."
+msgstr "The service cannot be stopped."
+
+msgid "Beim Systemstart gehen h÷chstens 8 Dienste."
+msgstr "At most 8 services start with the system."
+
+msgid "Es ist kein Dienst eingerichtet."
+msgstr "No service is set up."
+
+msgid "&Dienste:"
+msgstr "S&ervice:"
+
+msgid "&Starten"
+msgstr "&Start"
+
+msgid "&Beenden"
+msgstr "St&op"
+
+msgid "Beim S&ystemstart starten"
+msgstr "Start with the s&ystem"
+
+msgid "Dienste\000"
+msgstr "Services"
+
+msgid "Der Dienst ist schon wieder zu Ende: Er hat nichts zu tun, oder ihm fehlt etwas."
+msgstr "The service has already ended: it has nothing to do or something is missing."
