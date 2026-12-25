@@ -1529,6 +1529,17 @@ Neu in 5.7:
     Griff hinter der Segmentgrenze jetzt als ungültig (gui/krnl.c). In
     86Box (mr286) geprüft: Tabelle einfügen, Wert eingeben; Testreihe in
     QEMU ohne Abweichung.
+  - Menü öffnen stürzte bei 256 Farben und mehr je nach Zeitverhalten ab
+    (vom Nutzer gemeldet: Word, Info, Systeminformation, dann „Ansicht“):
+    `gdi_save` (Hintergrund unter dem Menü sichern) nahm mit `row8` das Ziel
+    der letzten Ausgabe, und das konnte noch eine Bitmap des Programms sein.
+    Danach hing die Oberfläche: das Menü des beendeten Programms behielt Maus
+    und Tastatur, auch das OK der Fehlermeldung; `menu_task_end` gibt sie jetzt
+    frei. Vor der Fehlermeldung zeichnen die übrigen Programme neu (höchstens
+    2 s), damit vom beendeten nichts stehen bleibt. Geprüft in 86Box (mr286,
+    286/25, 16 MB, ET4000/W32i, 800x600 mit 256 Farben): vorher in Word genau
+    die gemeldete Ausnahme 13 bei 001F:0D89 samt Hänger, danach nicht mehr;
+    Win16-Testreihe in QEMU ohne ungeklärte Abweichung.
   - Nicht übernommen: Seriell-DDI (150), Mehrsprachigkeit (151),
     Festplatten-Manager (173), GPT (174), Partitionen verlängern (178),
     Geräte-Manager (187), SCSI/IDE-Treiber (194), Audio-CD als WAV (195).
