@@ -3,10 +3,11 @@
  * AT-DOS 6.6 - DOS-Box anlegen: .COM, Startabbild (.IMG), eigener Box-Kern
  * (ATDOSCM.SYS), DOSBOX.INI (EMS-Rahmen, DOS_IMAGE=), Codepage der Box
  *
- * Bis 6.6 in kernel.c (erstes Codesegment); seit 16.12.2026 hier in
- * KTEXT4, um das volle erste Segment zu entlasten (docs/OPTIMIERUNG.md
- * C4). Einspruenge sind __far: load_com, load_img, load_cm, ini_noframe,
- * box_cp. Daten (box_img, box_sec, ini_img ...) stehen weiter in kernel.c.
+ * Bis 6.6 in kernel.c (erstes Codesegment), seit 6.8 in KTEXT6: liegt mit
+ * v86.c nur bei Bedarf im Speicher (docs/BOXCODE-BEDARF.md), der Aufrufer
+ * (load_program) ruft deshalb vorher k3_load. Einspruenge sind __far:
+ * load_dos, load_mdos, load_img, dos_line, box_same, box_cp. Daten
+ * (box_img, box_sec, ini_img ...) stehen weiter in kernel.c.
  */
 #include "kern.h"
 #include "mem.h"
@@ -21,7 +22,9 @@ extern unsigned box_kb;                 /* RMSIZE= (kernel.c)            */
 extern unsigned char lcm_psp[256];      /* Kontext je Task (kern_ctx)    */
 extern struct ifs_file box_img[NBOX];
 extern unsigned char box_sec[512];
-extern char box_prog[13], ini_img[13];
+extern char box_prog[13], ini_img[13], box_iname[NBOX][13];
+extern char dl_sp[IFS_PATHLEN + 2], lm_p[32];           /* Kontext       */
+extern char ld_a[FAPI_ARGLEN], ld_keep[FAPI_ARGLEN];
 extern unsigned char park_owner[NBOX];
 extern unsigned char ems_nf[];
 
@@ -36,6 +39,27 @@ unsigned long __far kf_mem_avail_kb(void);              /* k2thunk.c */
 
 #define UNITS(n)        PAGES(n)        /* wie kernel.c */
 
+static void scopy(char *d, const char *s, unsigned max)
+{
+    while (--max && *s)
+        *d++ = *s++;
+    *d = 0;
+}
+
+static void fscopy(char __far *d, const char __far *s, unsigned max)
+{
+    while (--max && *s)
+        *d++ = *s++;
+    *d = 0;
+}
+
+static int scmp_k(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a - *b;
+}
+
 static char up(char c)
 {
     return c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
@@ -46,7 +70,7 @@ static char up(char c)
    64-KB-Segments mit 0 obenauf (RET -> INT 20h im PSP). */
 #define BOX_SEG 0x1000
 #define psp lcm_psp
-int __far load_com(int t, int drive, const char *path)
+static int load_com(int t, int drive, const char *path)
 {
     struct ifs_file f;
     struct tss386 __far *ts;
@@ -59,7 +83,7 @@ int __far load_com(int t, int drive, const char *path)
         return EXEC_ERR_NOTFOUND;
     if (f.size == 0 || f.size > 0xFF00UL - 0x100)
         return EXEC_ERR_FORMAT;
-    cr3 = k3_load(t) ? v86_create(t, BOX_KB) : 0;     /* Box-Code holen */
+    cr3 = v86_create(t, BOX_KB);
     if (!cr3)
         return EXEC_ERR_NOMEM;
     tn = UNITS(f.size);
@@ -128,7 +152,7 @@ static const char __far *ini_val(const char __far *l)
     return l;
 }
 
-int __far ini_noframe(void)
+static int ini_noframe(void)
 {
     struct ifs_file f;
     unsigned sel, n, i, k;
@@ -217,7 +241,7 @@ int __far load_img(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = dem_box_mem() && k3_load(t) ? v86_create(t, box_kb) : 0;
+    cr3 = dem_box_mem() ? v86_create(t, box_kb) : 0;
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
@@ -240,7 +264,7 @@ int __far load_img(int t, int drive, const char *path)
    Bootsektor direkt nach 0070:0000 der Box, Start dort mit CS = DS = ES =
    SS = 0070h. Er startet BOXSHELL wie ein DOS seine SHELL=. */
 #define CM_SEG  0x70                    /* wie IO.SYS (MS-DOS-MEM rechnet ab 0070h) */
-int __far load_cm(int t, int drive, const char *path)
+static int load_cm(int t, int drive, const char *path)
 {
     struct tss386 __far *ts;
     unsigned long cr3, o;
@@ -257,7 +281,7 @@ int __far load_cm(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = dem_box_mem() && k3_load(t) ? v86_create(t, box_kb) : 0;
+    cr3 = dem_box_mem() ? v86_create(t, box_kb) : 0;
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
@@ -281,6 +305,103 @@ int __far load_cm(int t, int drive, const char *path)
     ts->esp = 0xFFFE;
     ts->eflags = 0x00020202UL;
     return 0;
+}
+
+/* DOS-Programm in der FreeDOS-Box: Befehlszeile der Box = Programm
+   (8.3-Pfad) + Argumente, BOXSHELL startet COMMAND.COM /C damit. Fehlt
+   das Abbild, laeuft ein .COM in der nackten Box (ohne DOS) wie bisher. */
+#define sp dl_sp
+void __far dos_line(int drive, const char *path, const char __far *ua, char __far *a)
+{
+    unsigned i, k = 0;
+
+    sp[0] = (char)('A' + drive);
+    sp[1] = ':';
+    if (ifs_namepath(drive, path, sp + 2, 1))
+        scopy(sp + 2, path, IFS_PATHLEN);
+    for (i = 0; sp[i] && k < FAPI_ARGLEN - 2; i++)
+        a[k++] = sp[i];
+    if (ua[0])
+        a[k++] = ' ';
+    for (i = 0; ua[i] && k < FAPI_ARGLEN - 1; i++)
+        a[k++] = ua[i];
+    a[k] = 0;
+}
+#undef sp
+
+/* DOS der Box nach DOSBOX.INI (DOS_KERNEL=/DOS_IMAGE= unter [*] oder
+   [NAME.EXT], box_prog), sonst BOX_DOS - beides in \DOS\MDOS des
+   Startlaufwerks. Fehlt das gewaehlte, nimmt sie FREEDOS.IMG. Vorgabe
+   seit DOSKERN Stufe 5 der eigene Kern (Entscheidung des Nutzers). */
+#define BOX_DOS "ATDOSCM.SYS"
+int __far load_mdos(int t)
+{
+    char keep[13];
+    int err;
+    scopy(keep, box_prog, sizeof(keep));
+    ini_noframe();                      /* -> ini_img                    */
+    scopy(box_prog, keep, sizeof(box_prog));
+    scopy(lm_p, "\\DOS\\MDOS\\", sizeof(lm_p));
+    scopy(lm_p + 10, ini_img[0] ? ini_img : BOX_DOS, sizeof(lm_p) - 10);
+    {
+        unsigned n;
+        for (n = 0; lm_p[n]; n++)
+            ;
+        if (n > 4 && lm_p[n - 3] == 'S' && lm_p[n - 2] == 'Y' && lm_p[n - 1] == 'S')
+            err = load_cm(t, sys_drive, lm_p);      /* eigener Kern      */
+        else
+            err = load_img(t, sys_drive, lm_p);
+    }
+    if (err && scmp_k(lm_p + 10, "FREEDOS.IMG")) {
+        scopy(box_prog, keep, sizeof(box_prog));
+        scopy(lm_p + 10, "FREEDOS.IMG", sizeof(lm_p) - 10);
+        err = load_img(t, sys_drive, lm_p);
+    }
+    if (!err)
+        scopy(box_iname[t], lm_p + 10, sizeof(box_iname[t]));
+    return err;
+}
+
+#define a ld_a
+#define keep ld_keep
+int __far load_dos(int t, int drive, const char *path)
+{
+    unsigned i;
+    int err;
+
+    dos_line(drive, path, TARGS(t), a);
+    for (i = 0; path[i]; i++)               /* Name fuer DOSBOX.INI      */
+        ;
+    while (i && path[i - 1] != '\\' && path[i - 1] != ':')
+        i--;
+    scopy(box_prog, path + i, sizeof(box_prog));
+    fscopy(keep, TARGS(t), FAPI_ARGLEN);
+    fscopy(TARGS(t), a, FAPI_ARGLEN);
+    err = load_mdos(t);
+    for (i = 0; path[i]; i++)
+        ;
+    if (err == EXEC_ERR_NOTFOUND && path[i - 1] == 'M') {
+        fscopy(TARGS(t), keep, FAPI_ARGLEN);    /* .COM ohne Abbild     */
+        return load_com(t, drive, path);
+    }
+    return err;
+}
+#undef a
+#undef keep
+
+/* passt das Abbild der geparkten Box y zu DOS_IMAGE= fuer name? */
+int __far box_same(int y, const char *name)
+{
+    unsigned i;
+    for (i = 0; name[i]; i++)               /* Name aus dem Pfad         */
+        ;
+    while (i && name[i - 1] != '\\' && name[i - 1] != ':')
+        i--;
+    scopy(box_prog, name + i, sizeof(box_prog));
+    i = (unsigned)ini_noframe();        /* EMS-Rahmen steht beim Anlegen */
+    box_prog[0] = 0;                    /* fest: anderer Wunsch -> neue  */
+    return i == ems_nf[y] &&            /* Box (sonst erbte ein Programm */
+           !scmp_k(ini_img[0] ? ini_img : BOX_DOS, box_iname[y]);  /* die Box ohne Rahmen) */
 }
 
 /* Codepage fuer die Box: nur Paare, die die COUNTRY.SYS von FreeDOS kennt

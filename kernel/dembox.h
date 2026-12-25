@@ -20,9 +20,7 @@ static unsigned char __far *bp(int t, unsigned seg, unsigned off)
     return MK_FP(RWIN_SEL(t), off);
 }
 
-static unsigned r16(unsigned char __far *p) { return p[0] | (p[1] << 8); }
 static void w16(unsigned char __far *p, unsigned v) { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); }
-static unsigned long r32(unsigned char __far *p) { return r16(p) | ((unsigned long)r16(p + 2) << 16); }
 static void w32(unsigned char __far *p, unsigned long v) { w16(p, (unsigned)v); w16(p + 2, (unsigned)(v >> 16)); }
 
 #define FAILED(r)   ((r) >= FAPI_ERR_FIRST)

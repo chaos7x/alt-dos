@@ -356,3 +356,27 @@ int __far bc_gather(unsigned i, unsigned s, unsigned max)
     wb_busy = 0;
     return r ? 0 : n;
 }
+
+/* Groesse einer CD in Bloecken: aus dem PVD (der Treiber kennt sie oft
+   nicht), bei einer Audio-CD aus der TOC (Auslauf), sonst vom Blockgeraet.
+   Bis 6.7 in dem.c, gehoert aber nicht zur Box (Datei-Manager, DF) */
+int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off);
+int __far kf_cdaud(int d, unsigned fn, unsigned long a, unsigned long b);
+unsigned long __far cd_size(int d)
+{
+    unsigned long n = kf_cd_blocks(d);
+    if (!kf_cd_read(d, 16, 0, 0)) {
+        unsigned char __far *b = MK_FP(DMABUF, 0);
+        if (b[1] == 'C' && b[2] == 'D' && b[3] == '0')
+            n = *(unsigned long __far *)(b + 80);
+    } else if (n && kf_cdaud(d, CDA_TOC, 0, 0) == DRV_OK) {
+        unsigned char __far *b = MK_FP(DMABUF, 4);
+        unsigned k;
+        for (k = 0; k < 100 && b[2] != 0xAA; k++)
+            b += 8;
+        if (k < 100)
+            n = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((b[6] << 8) | b[7]);
+    }
+    return n == 0xFFFFFFFFUL ? 0 : n;   /* sonst zeigte der Datei-Manager
+                                           4 TB (Treiber kennt sie nicht) */
+}

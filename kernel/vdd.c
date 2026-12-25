@@ -8,38 +8,33 @@
  * Interrupt nicht selbst behandelt bzw. bei Ereignissen der Box. Hier
  * steht nur die Tabelle und der Fernaufruf; die Nachbildung der Geraete
  * liegt im Modul (DS = Moduldaten, ES:BX = struct vdd_call).
+ *
+ * Was auch ohne Box laeuft (Anmelden, Abmelden, Ereignisse, Dienste eines
+ * Moduls), steht hier; die Vermittlung einer laufenden Box in vddbox.c
+ * (KTEXT6, nur bei Bedarf im Speicher).
  */
 #include "kern.h"
 #include "../include/drv.h"
 #include "../include/vdd.h"
 #include "../include/fapi_abi.h"
 #include "v86int.h"
+#include "vddint.h"
 #include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
 
 unsigned __far kf_box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 unsigned __far kf_box_aud(unsigned usel, unsigned fn, unsigned a, unsigned b);
 int  __far kf_box_ctl(unsigned op, unsigned a);
 
-/* Fernaufruf cs:ip mit DS = ds, ES:BX = es:bx -> AX (wie net.c) */
-unsigned vd_call(unsigned cs, unsigned ip, unsigned ds, unsigned es, unsigned bx);
-#pragma aux vd_call = \
-    "push ds" "push bp" "push ax" "push dx" "mov bp,sp" "mov ds,si" \
-    "call dword ptr ss:[bp]" "add sp,4" "pop bp" "pop ds" \
-    __parm [__ax] [__dx] [__si] [__es] [__bx] __value [__ax] \
-    __modify [__bx __cx __dx __si __di __es];
-
 typedef char vdd_chk[VDD_NTASK == NBOX ? 1 : -1];
-static struct vdd_reg vt[NVDD];         /* Kopie der Anmeldung           */
+struct vdd_reg vt[NVDD];                /* Kopie der Anmeldung           */
 static unsigned vtw[NBOX];              /* VS_TICK je Modul, 2 Bit       */
-static unsigned char vt_drv[NVDD];      /* Treiber + 1, 0 = frei         */
-static unsigned char vd_any;            /* ein Modul will "alle Ports"   */
+unsigned char vt_drv[NVDD];             /* Treiber + 1, 0 = frei         */
+unsigned char vd_any;                   /* ein Modul will "alle Ports"   */
 unsigned char vd_word;                  /* eins will Worte (VDDF_WORDIO)  */
 unsigned char vid_class;                /* Grafikmodul da: 1 CGA, 2 EGA  */
 static unsigned char vid_drv;           /* dessen Treiber + 1            */
 unsigned char vid_regs[64];             /* VS_VREGS (vgagfx.c raw_out)   */
-static unsigned char cb_mod[NBOX];     /* Modul + 1 mit Rueckruf (VS_CBARM) */
-#define CS(i)   DRVC_SEL(vt_drv[i] - 1)
-#define DS(i)   DRVD_SEL(vt_drv[i] - 1)
+unsigned char cb_mod[NBOX];            /* Modul + 1 mit Rueckruf (VS_CBARM) */
 
 static void fcopy(void __far *d, const void __far *s, unsigned n)
 {
@@ -102,162 +97,6 @@ void __far vdd_drop(int d)
     vdd_flags();
 }
 
-/* Port, den der Monitor nicht kennt: IN -> Wert, OUT -> 0; VDD_NOTMINE,
-   wenn kein Modul ihn nimmt */
-unsigned __far vdd_io(int t, unsigned fn, unsigned port, unsigned val, int fgb)
-{
-    struct vdd_call c;                  /* Kernelstapel (SS = KDATA): das
-                                           Modul darf ueber VS_FAPI schlafen */
-    unsigned i, r;
-    if (!vd_any)
-        return VDD_NOTMINE;
-    for (i = 0; i < NVDD; i++) {
-        if (!vt_drv[i] || !vt[i].io_off || !(vt[i].flags & VDDF_ANYPORT))
-            continue;
-        c.fn = fn;
-        c.task = (unsigned)t;
-        c.port = port;
-        c.val = val;
-        c.flags = (unsigned)fgb;
-        r = vd_call(CS(i), vt[i].io_off, DS(i), KDATA, (unsigned)&c);
-        if (r != VDD_NOTMINE)
-            return fn == VDD_IN || fn == VDD_INW ? c.val : 0;
-    }
-    return VDD_NOTMINE;
-}
-
-/* 6.7: Wort an einem Port unter 400h (v86.c nur bei vd_word) bzw. Block
-   (VDD_INSB..VDD_OUTSW, c.val Anzahl, Puffer c.ds:c.si) an die Module mit
-   VDDF_WORDIO -> 1 erledigt (*v: gelesenes Wort), 0 keins */
-static unsigned vdd_wcall(int t, struct vdd_call *c, int fgb)
-{
-    unsigned i;
-    for (i = 0; i < NVDD; i++) {
-        if (!vt_drv[i] || !vt[i].io_off || (vt[i].flags & (VDDF_ANYPORT | VDDF_WORDIO))
-                                           != (VDDF_ANYPORT | VDDF_WORDIO))
-            continue;
-        c->task = (unsigned)t;
-        c->flags = (unsigned)fgb;
-        if (vd_call(CS(i), vt[i].io_off, DS(i), KDATA, (unsigned)c) != VDD_NOTMINE)
-            return 1;
-    }
-    return 0;
-}
-
-int __far vdd_word(int t, unsigned fn, unsigned port, unsigned *v, int fgb)
-{
-    struct vdd_call c;
-    c.fn = fn;
-    c.port = port;
-    c.val = *v;
-    if (!vdd_wcall(t, &c, fgb))
-        return 0;
-    *v = c.val;
-    return 1;
-}
-
-/* REP INS/OUTS der Box im V86-Modus (op 6Ch-6Fh, pfx Segmentvorsatz,
-   w 1/2/4 Byte). Bis 6.6 uebersprang der Monitor sie (nur CX = 0); jetzt
-   gehen sie an die Module - in Bloecken an eins mit VDDF_WORDIO, sonst
-   einzeln. Ports, die kein Modul nimmt, lesen FFh. */
-void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
-                   unsigned pfx, unsigned w, int fgb)
-{
-    unsigned char b[128];               /* Kernelstapel (SS = KDATA)     */
-    struct vdd_call c;
-    unsigned short wsv[8];
-    unsigned n = rep ? (unsigned)f->ecx : 1, k, j, seg, idx, port = (unsigned)f->edx;
-    int in = op < 0x6E, df = (f->r.eflags & 0x400) != 0;
-
-    seg = (unsigned)(in ? f->r.es : pfx == 0x26 ? f->r.es : pfx == 0x2E ? f->r.cs :
-                     pfx == 0x36 ? f->r.ss : pfx == 0x64 ? f->r.fs :
-                     pfx == 0x65 ? f->r.gs : f->r.ds);
-    idx = (unsigned)(in ? f->edi : f->esi);
-    win_save(wsv);
-    while (n) {
-        k = df ? 1 : sizeof(b) / w;     /* rueckwaerts: einzeln          */
-        if (k > n)
-            k = n;
-        if (!df && idx && k > (0U - idx) / w)   /* nicht ueber 64 KB     */
-            k = (0U - idx) / w ? (0U - idx) / w : 1;
-        if (!in)
-            v86_xfer(t, ((unsigned long)seg << 4) + idx, KDATA, (unsigned)b, k * w, 1);
-        c.fn = in ? (w == 1 ? VDD_INSB : VDD_INSW) : (w == 1 ? VDD_OUTSB : VDD_OUTSW);
-        c.port = port;
-        c.val = w == 4 ? k * 2 : k;
-        c.ds = KDATA;
-        c.si = (unsigned)b;
-        if (!vd_word || !vdd_wcall(t, &c, fgb))
-            for (j = 0; j < k * w; j += w > 1 ? 2 : 1) {
-                unsigned v = in ? 0xFFFF : b[j] | (w > 1 ? b[j + 1] << 8 : 0), r;
-                if (w > 1 && vd_word && vdd_word(t, in ? VDD_INW : VDD_OUTW, port, &v, fgb))
-                    ;
-                else if (in) {
-                    r = vdd_io(t, VDD_IN, port, 0, fgb);
-                    v = r == VDD_NOTMINE ? 0xFF : r & 0xFF;
-                    if (w > 1) {
-                        r = vdd_io(t, VDD_IN, port + 1, 0, fgb);
-                        v |= (r == VDD_NOTMINE ? 0xFF : r & 0xFF) << 8;
-                    }
-                } else {
-                    vdd_io(t, VDD_OUT, port, v & 0xFF, fgb);
-                    if (w > 1)
-                        vdd_io(t, VDD_OUT, port + 1, v >> 8, fgb);
-                }
-                if (in) {
-                    b[j] = (unsigned char)v;
-                    if (w > 1)
-                        b[j + 1] = (unsigned char)(v >> 8);
-                }
-            }
-        if (in)
-            v86_xfer(t, ((unsigned long)seg << 4) + idx, KDATA, (unsigned)b, k * w, 0);
-        idx += df ? 0U - k * w : k * w;
-        n -= k;
-    }
-    win_restore(wsv);
-    if (in)
-        *(unsigned short *)&f->edi = idx;
-    else
-        *(unsigned short *)&f->esi = idx;
-    if (rep)
-        *(unsigned short *)&f->ecx = 0;
-}
-
-/* Interrupt n der Box, den ein Modul angemeldet hat: Register in c (der
-   Monitor fuellt und uebernimmt sie) -> 0 erledigt, VDD_NOTMINE */
-unsigned __far vdd_int(int t, unsigned n, struct vdd_call *c)
-{
-    unsigned i, k;
-    for (i = 0; i < NVDD; i++) {
-        if (!vt_drv[i] || !vt[i].int_off)
-            continue;
-        for (k = 0; k < VDD_NINT; k++)
-            if (vt[i].ints[k] == n && n)
-                break;
-        if (k == VDD_NINT)
-            continue;
-        c->fn = VDD_INT;
-        c->task = (unsigned)t;
-        c->port = n;
-        if (vd_call(CS(i), vt[i].int_off, DS(i), KDATA, (unsigned)c) != VDD_NOTMINE)
-            return 0;
-    }
-    return VDD_NOTMINE;
-}
-
-/* Rueckruf der Box faellig? (v86.c, Box hat VS_CBARM) c->val 0 nachsehen,
-   1 nehmen -> 0 mit Registern, VDD_NOTMINE */
-unsigned __far vdd_cbq(int t, struct vdd_call *c)
-{
-    unsigned i = cb_mod[t];
-    if (!i || !vt_drv[--i] || !vt[i].int_off)
-        return VDD_NOTMINE;
-    c->fn = VDD_CBQ;
-    c->task = (unsigned)t;
-    return vd_call(CS(i), vt[i].int_off, DS(i), KDATA, (unsigned)c);
-}
-
 /* Ereignis der Box an alle Module (val: VDD_EV_PMHOOK Vektor) */
 void __far vdd_event(int t, unsigned ev, unsigned val)
 {
@@ -273,23 +112,6 @@ void __far vdd_event(int t, unsigned ev, unsigned val)
         c.port = 0;
         c.val = val;
         vd_call(CS(i), vt[i].ev_off, DS(i), KDATA, (unsigned)&c);
-    }
-}
-
-/* Takt an die Module, die ihn wollen (v86.c ruft nur, wenn eins fuer diese
-   Box VS_TICK gesetzt hat; IF an) */
-void __far vdd_tick(int t, int fgb)
-{
-    struct vdd_call c;
-    unsigned i;
-    for (i = 0; i < NVDD; i++) {
-        if (!vt_drv[i] || !vt[i].tick_off)
-            continue;
-        c.fn = VDD_TICK;
-        c.task = (unsigned)t;
-        c.port = c.val = 0;
-        c.flags = (unsigned)fgb;        /* Bit 0: Box vorn               */
-        vd_call(CS(i), vt[i].tick_off, DS(i), KDATA, (unsigned)&c);
     }
 }
 

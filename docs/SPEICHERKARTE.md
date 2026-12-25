@@ -35,7 +35,7 @@ Speicher“).
 | 08800h – 08BFFh | gemeinsamer FAT-Cache (`FCACHE_LIN`, 1 KB), ebenfalls Rückfall |
 | 09000h – 0AFFFh | Belegungs-Bitmap (8 KB, reicht für 256 MB); bei mehr RAM liegt sie im ersten passenden RAM über 1 MB (bis 128 KB, zwei Selektoren) |
 | 0B000h – 0FFFFh | nach dem Start frei |
-| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 432 KB): Codesegmente KCODE, KCODE2 bis KCODE5 hintereinander, dazu PROCFS (PTEXT) und der Startcode ITEXT/IDATA, dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 (DOS-Box) unter 16 MB RAM ohne Box ausgelagert (`docs/BOXCODE-BEDARF.md`) |
+| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 432 KB): Codesegmente KCODE, KCODE2, KCODE3, KCODE6, KCODE4, KCODE5 hintereinander (KCODE3 und KCODE6 = DOS-Box, unter 16 MB nur bei Bedarf), dazu PROCFS (PTEXT) und der Startcode ITEXT/IDATA, dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 (DOS-Box) unter 16 MB RAM ohne Box ausgelagert (`docs/BOXCODE-BEDARF.md`) |
 | hinter DGROUP | Fenster für den Kernelstapel des laufenden Tasks (`kstk_off`, seit 6.5: je Task eine eigene Seite, eingeblendet beim Taskwechsel) |
 | Kernelende – INT-12h-Grenze | frei, Speicherverwaltung |
 | 7C000h – EBDA | nur beim Start von Platte mit ≥ 600 KB konventionell: Vorladebereich (`PRE_HI`, ~143 KB; bis 24.12.2026 ab 80000h), wird nach `CONFIG.SYS` freigegeben |

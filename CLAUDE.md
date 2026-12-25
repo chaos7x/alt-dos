@@ -410,7 +410,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   der Start; build.sh bricht ab) – voll (6.6: 22 Byte frei, 12.12.2026; seit 15.12.2026 2.597 frei, Ton nach KTEXT5 `kernel/audio.c`; seit 16.12.2026 4.734 frei, Box-Start nach KTEXT4 `kernel/boxld.c`, `docs/OPTIMIERUNG.md` C) – Neues weiter in die anderen. KTEXT2
   (`K2MODS`), KTEXT3 (`v86`; seit 21.12.2026 nur bei Bedarf im
   Speicher, Aufrufe von außen nur über die Weichen in `kernel/boxcode.c`,
-  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
+  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, `vddbox.c`), im Abbild direkt dahinter), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
   DS = CS + Summe der Codegrößen. Selektoren in `kern.h` (build.sh setzt

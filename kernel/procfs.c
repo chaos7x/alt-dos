@@ -798,6 +798,7 @@ static void g_iomem(void)
     IOR("Code 1", KCODE_LIN, kcode_size);
     IOR("Code 2", KCODE2_LIN, kcode2_size);
     IOR("Code 3 (DOS-Box)", KCODE3_LIN, kcode3_size);
+    IOR("Code 6 (DOS-Box)", KCODE6_LIN, kcode6_size);
     IOR("Code 4", KCODE4_LIN, kcode4_size);
     IOR("Code 5", KCODE5_LIN, kcode5_size);
     IOR("PROCFS", KCODEI_LIN, kptext_size);

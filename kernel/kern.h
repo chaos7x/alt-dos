@@ -73,7 +73,9 @@
 #define LDTD2       (LDTD2_IDX * 8)
 #define KCODE5_IDX  (KCODE3_IDX + 10) /* fuenftes Codesegment (IPC, NE-Lader) */
 #define KCODE5      0x368           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
-#define TASKG_IDX   (KCODE3_IDX + 11) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
+#define KCODE6_IDX  (KCODE3_IDX + 11) /* Box-Code neben v86.c (DEM u. a.) */
+#define KCODE6      0x370           /* = KCODE6_IDX * 8; build.sh traegt ihn ein */
+#define TASKG_IDX   (KCODE3_IDX + 12) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
 #define TD_IDX(i)   (TASKG_IDX + 2 * NTASK + (i))   /* Taskbereich (6.5 Stufe 5b) */
@@ -122,7 +124,7 @@ extern unsigned char ne_sh[64];         /* LDT-Eintraege der DLLs (alle Tasks) *
 #define NE_SH(i) ((i) < 512 && (ne_sh[(i) >> 3] & (1 << ((i) & 7))))
 extern const struct ctxblk fat_ctx[], redir_ctx[], dem_ctx[];
 extern const unsigned fat_nctx, redir_nctx, dem_nctx;
-unsigned long __far dem_cd_size(int d);     /* dem.c: CD-Groesse aus dem PVD */
+unsigned long __far cd_size(int d);         /* cdra.c: CD-Groesse aus dem PVD */
 
 /* Kernel: Code ab 10000h, Daten ab dem naechsten Paragraphen dahinter */
 #define KCODE_LIN   0x10000UL
@@ -131,8 +133,12 @@ extern unsigned kcode2_size;        /* start.asm: Groesse von CGROUP2      */
 #define KCODE2_LIN  (KCODE_LIN + ((kcode_size + 15) & ~15u))
 extern unsigned kcode3_size;        /* start.asm: Groesse von CGROUP3      */
 #define KCODE3_LIN  (KCODE2_LIN + ((kcode2_size + 15) & ~15u))
+/* CGROUP6 liegt gleich hinter CGROUP3: beide gehoeren der DOS-Box und
+   werden zusammen abgegeben und geholt (boxcode.c)                     */
+extern unsigned kcode6_size;        /* start.asm: Groesse von CGROUP6      */
+#define KCODE6_LIN  (KCODE3_LIN + ((kcode3_size + 15) & ~15u))
 extern unsigned kcode4_size;        /* start.asm: Groesse von CGROUP4      */
-#define KCODE4_LIN  (KCODE3_LIN + ((kcode3_size + 15) & ~15u))
+#define KCODE4_LIN  (KCODE6_LIN + ((kcode6_size + 15) & ~15u))
 extern unsigned kcode5_size;        /* start.asm: Groesse von CGROUP5      */
 #define KCODE5_LIN  (KCODE4_LIN + ((kcode4_size + 15) & ~15u))
 extern unsigned kcodei_size;        /* start.asm: Groesse von CGROUPI      */
@@ -445,7 +451,7 @@ unsigned __far swap_make_run(unsigned n);   /* n Seiten am Stueck freiraeumen */
 int __far swap_run_alloc(unsigned k);        /* k Plaetze am Stueck -> erster */
 void __far swap_run_free(unsigned s, unsigned k);
 int __far swap_lin_io(unsigned s, unsigned long lin, unsigned n, int wr);
-/* boxcode.c: Box-Code (KTEXT3) nur bei Bedarf, docs/BOXCODE-BEDARF.md */
+/* boxcode.c: Box-Code (KTEXT3, KTEXT6) nur bei Bedarf, docs/BOXCODE-BEDARF.md */
 extern unsigned char k3_on, k3_res;
 extern int k3_kb;                           /* MEM: Kernel um so viel KB anders */
 int __far k3_load(int t);                   /* Box-Start: 0 = kein Speicher */

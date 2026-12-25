@@ -166,7 +166,7 @@ Gebaut sind alle drei Stufen und der Schalter `BOXCODE=RESIDENT`
 - `kernel/boxcode.c` (erstes Segment): `k3_on`, Weichen `k3_tick`,
   `k3_trap`, `k3_key`, `k3_fgbox`, `k3_poll` (ersetzt `v86_poll` im
   Scheduler), `k3_release` (in `swap_loop` nach `swap_boot`),
-  `k3_load` (boxld.c vor jedem `v86_create`). Abgegeben wird nur unter
+  `k3_load` (vor jedem `v86_create`, seit 6.8 in `load_program`). Abgegeben wird nur unter
   16 MB RAM, mit Auslagerungsdatei und ohne `BOXCODE=RESIDENT`.
 - Ausgelagert werden 16 Seiten ab `KCODE3_LIN` (`swap_lin_io` in
   swap.c, 4 Seiten je Auftrag); beim ersten Abgeben gehen die 15 ganzen
@@ -174,7 +174,7 @@ Gebaut sind alle drei Stufen und der Schalter `BOXCODE=RESIDENT`
   geholten Kopie. Die Kopie liegt seitenausgerichtet, der Deskriptor
   bekommt die neue Basis.
 - Abgegeben wird im Scheduler, wenn keine Box mehr da ist, keine im
-  Aufbau (`k3_hold`), nichts mehr zurückzusetzen ist (`v86_idle`:
+  Aufbau (seit 6.8 `task[t].hold`, vorher `k3_hold`), nichts mehr zurückzusetzen ist (`v86_idle`:
   schneller Takt, Lautsprecher, Gameport, DPMI), niemand die
   Kernelsperre hält und 30 s vergangen sind. Eine geparkte Box (CMD
   hält die Box nach einem DOS-Programm offen) zählt als Box – der Code
@@ -193,3 +193,44 @@ Gemessen (MEM „Kernel und Kernel-Tabellen“): QEMU 4 MB 476 KB mit
 `BOXCODE=RESIDENT`, 420 KB abgegeben, 492 KB mit Box, nach dem Ende der
 Box und 30 s 428 KB; konventionell frei 260 -> 316 KB. 86Box 386SX/40
 2 MB: 404 KB ohne Box, 476 KB mit Box, 412 KB nach dem Abgeben.
+
+## 9. Der übrige Box-Code (6.8, 25.12.2026)
+
+Anlass: Trennung von Kernel und Subsystemen in 6.8 (Entscheidung des
+Nutzers, 25.12.2026, `docs/FAHRPLAN.md`). Außer `v86.c` gehörten noch vier
+Teile nur der Box, lagen aber in KTEXT4 immer im Speicher: `dem.c`
+(Dateidienst), `redir.c` (Redirector), `boxld.c` (Box-Start) und die
+Vermittlung der Box-Module aus `vdd.c`.
+
+- Sie bilden das neue Codesegment **KTEXT6** (`K6MODS` in build.sh,
+  Selektor 370h, `KCODE6_IDX`). Es liegt im Abbild direkt hinter KTEXT3;
+  `boxcode.c` gibt beide zusammen ab und holt sie zusammen, jedes in
+  einen eigenen Block – am Stück müssen also weiter nur 16 Seiten frei
+  sein.
+- `vdd.c` ist geteilt: Anmelden, Abmelden, Ereignisse und Dienste eines
+  Moduls laufen auch ohne Box und bleiben in KTEXT4; Ports,
+  Blockbefehle, Interrupts, Rückrufe und Takt stehen in
+  `kernel/vddbox.c` (KTEXT6), gemeinsame Tabelle in `kernel/vddint.h`.
+- `cd_size` (Größe einer CD, bis dahin `dem_cd_size`) braucht auch der
+  Datei-Manager und steht jetzt in `cdra.c`.
+- `load_dos`, `load_mdos`, `dos_line` und `box_same` sind aus dem ersten
+  Segment nach `boxld.c` gezogen. Weil der Lader damit selbst im
+  Box-Code liegt, holt `load_program` ihn vorher (`k3_load`), und
+  `box_any` zählt auch einen Box-Platz, in den gerade geladen wird
+  (`task[t].hold`) – vorher galt der Aufbau schon nach dem nächsten
+  Scheduler-Durchlauf als beendet, was nur wegen der 30 s Frist nie
+  auffiel.
+- `tools/k3check.py` prüft beide Segmente.
+
+Gemessen (MEM „Kernel und Kernel-Tabellen“, ohne Box): QEMU 4 MB
+440 -> 416 KB, 2 MB 432 -> 408 KB, mit Box unverändert 512 bzw. 504 KB,
+30 s nach der Box 448 -> 424 KB. Die Auslagerungsdatei zeigt 88 statt
+64 KB belegt. Ab 16 MB RAM bleibt der Code wie bisher fest im Speicher.
+
+Geprüft in QEMU (2, 4, 32 MB: Box, Abgeben und erneutes Holen, zwei
+Boxen in zwei Sitzungen, GW-BASIC, FreeCOM, GUI, `fsck.fat` sauber) und
+in 86Box (386SX/40 2 MB: 400 KB, 386DX/40 4 MB: 432 KB ohne Box, je AWE32
+und AHA-154xC; Box, GW-BASIC, CHKDSK sauber), Windows 3.11 in der Box mit
+4 MB in QEMU und 86Box. Dabei gesehen, mit dem Kernel davor genauso:
+`WIN` kehrt in QEMU gelegentlich ohne Meldung zur Eingabe zurück (1 von 6
+Starts), mit 2 MB startete das nachgestellte Windows gar nicht.

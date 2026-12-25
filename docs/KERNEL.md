@@ -36,6 +36,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Weichen `k3_trap`/`k3_tick` im ersten Segment; `tools/k3check.py`
   prüft beim Bauen alle Fernaufrufe nach KTEXT3. Der Gameport
   (`joy_fapi`, `joy_read`) steht dafür in `kernel/joy.c` (KTEXT5).
+  Sechstes Codesegment KCODE6 (6.8, 25.12.2026, Selektor 370h,
+  `KCODE6_IDX` = KCODE3_IDX + 11; build.sh `K6MODS`, `-nt=KTEXT6`,
+  Gruppe CGROUP6 zwischen CGROUP3 und CGROUP4): `dem.c`, `redir.c`,
+  `boxld.c`, `vddbox.c` – der übrige Box-Code, wird mit KTEXT3 zusammen
+  abgegeben und geholt (`docs/BOXCODE-BEDARF.md` „Der übrige Box-Code“).
+  Stand 6.8: 65.265 + 63.276 + 63.618 + 22.222 + 40.953 + 55.683 Byte
+  (KTEXT, 2, 3, 6, 4, 5); KTEXT4 hat damit wieder 24 KB frei.
   Viertes Codesegment KCODE4 (16.11.2026, Selektor 280h, `KCODE4_IDX` =
   KCODE3_IDX + 5 hinter LDTD, NGDT + 1; build.sh `K4MODS`, `-nt=KTEXT4`,
   Gruppe CGROUP4 hinter CGROUP3, DS = CS + alle vier Größen; Anlass:

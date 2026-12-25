@@ -142,7 +142,9 @@ Reihenfolge:
 - `include/vdd.h`: `struct vdd_reg` (Anmeldung), `struct vdd_call`
   (Aufruf: Port/Wert, Register bei Interrupts), `struct vdd_svc`
   (Dienste), DH_VDDREG 32, DH_VDDSVC 33, Ereignisse CREATE/DESTROY/PARK.
-- `kernel/vdd.c` (KTEXT4): Tabelle `vt[NVDD]` (4 Module), `vdd_io` (nur
+- `kernel/vdd.c` (KTEXT4; seit 6.8 stehen `vdd_io`, `vdd_word`,
+  `vdd_sio`, `vdd_int`, `vdd_cbq` und `vdd_tick` in `kernel/vddbox.c`,
+  KTEXT6, `docs/BOXCODE-BEDARF.md`): Tabelle `vt[NVDD]` (4 Module), `vdd_io` (nur
   wenn ein Modul VDDF_ANYPORT will, sonst kein Fernaufruf), `vdd_int`,
   `vdd_event`, `vdd_drop` (DEVLOAD /U, gescheitertes INIT), Dienste
   VS_RD (Box-Speicher lesen über `v86_xfer`, neu: Richtung wählbar –

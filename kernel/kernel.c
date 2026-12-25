@@ -72,6 +72,7 @@ struct desc     gdt[NGDT];
 typedef char gdt_chk1[KCODE2 == KCODE2_IDX * 8 ? 1 : -1];
 typedef char gdt_chk2[KCODE3 == KCODE3_IDX * 8 ? 1 : -1];
 typedef char gdt_chk4[KCODE4 == KCODE4_IDX * 8 ? 1 : -1];
+typedef char gdt_chk8[KCODE6 == KCODE6_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
@@ -166,6 +167,7 @@ void gdt_build(void)
     set_desc(1, KCODE_LIN, ((kcode_size + 15) & ~15u) - 1, ACC_KCODE);
     set_desc(KCODE2_IDX, KCODE2_LIN, kcode2_size ? kcode2_size - 1 : 0, ACC_KCODE);
     set_desc(KCODE3_IDX, KCODE3_LIN, kcode3_size ? kcode3_size - 1 : 0, ACC_KCODE);
+    set_desc(KCODE6_IDX, KCODE6_LIN, kcode6_size ? kcode6_size - 1 : 0, ACC_KCODE);
     set_desc(KCODE4_IDX, KCODE4_LIN, kcode4_size ? kcode4_size - 1 : 0, ACC_KCODE);
     set_desc(KCODE5_IDX, KCODE5_LIN, kcode5_size ? kcode5_size - 1 : 0, ACC_KCODE);
     set_desc(KCODEI_IDX, KCODEI_LIN, kcodei_size ? kcodei_size - 1 : 0, ACC_KCODE);
@@ -1320,10 +1322,9 @@ static void tss_init(int t, unsigned long cr3)
                                            INT n faengt der Monitor (VME) */
 }
 
-/* DOS-Box anlegen: .COM (load_com), Startabbild (load_img), eigener
-   Box-Kern (load_cm), DOSBOX.INI (ini_noframe) und Codepage der Box
-   (box_cp) stehen seit 16.12.2026 in boxld.c (KTEXT4, docs/OPTIMIERUNG.md
-   C4); die Daten hier */
+/* DOS-Box anlegen (Programm, Startabbild, eigener Box-Kern, DOSBOX.INI,
+   Codepage der Box) steht in boxld.c (KTEXT6, nur bei Bedarf im Speicher:
+   vor dem ersten Aufruf k3_load, docs/BOXCODE-BEDARF.md); die Daten hier */
 unsigned box_kb = BOX_KB;               /* RMSIZE=: Speicher je Box (KB) */
 unsigned char lcm_psp[256];             /* Kontext (load_com)            */
 struct ifs_file box_img[NBOX];          /* Startabbild je Box            */
@@ -1332,10 +1333,11 @@ extern unsigned char ems_nf[];
 char box_prog[13];                      /* load_dos: "NAME.EXT", sonst "" */
 char ini_img[13];                       /* DOS_IMAGE= (in \DOS\MDOS), sonst "" */
 char box_iname[NBOX][13];              /* Abbild je Box (box_reuse, v86.c) */
-int __far load_com(int t, int drive, const char *path);
+int __far load_dos(int t, int drive, const char *path);
+int __far load_mdos(int t);
 int __far load_img(int t, int drive, const char *path);
-int __far load_cm(int t, int drive, const char *path);
-int __far ini_noframe(void);
+void __far dos_line(int drive, const char *path, const char __far *ua, char __far *a);
+int __far box_same(int y, const char *name);
 unsigned __far box_cp(unsigned c, unsigned cp);
 void __far kf_tss_init(int t, unsigned long cr3) { tss_init(t, cr3); }
 void __far kf_task_end(int t) { task_end(t); }
@@ -1387,91 +1389,11 @@ static int dos_kind(int drive, const char *path)
 #undef f
 #undef hb
 
-/* DOS-Programm in der FreeDOS-Box: Befehlszeile der Box = Programm
-   (8.3-Pfad) + Argumente, BOXSHELL startet COMMAND.COM /C damit. Fehlt
-   das Abbild, laeuft ein .COM in der nackten Box (ohne DOS) wie bisher. */
-static char dl_sp[IFS_PATHLEN + 2];                 /* Kontext */
-#define sp dl_sp
-static void dos_line(int drive, const char *path, const char __far *ua, char __far *a)
-{
-    unsigned i, k = 0;
-
-    sp[0] = (char)('A' + drive);
-    sp[1] = ':';
-    if (ifs_namepath(drive, path, sp + 2, 1))
-        scopy(sp + 2, path, IFS_PATHLEN);
-    for (i = 0; sp[i] && k < FAPI_ARGLEN - 2; i++)
-        a[k++] = sp[i];
-    if (ua[0])
-        a[k++] = ' ';
-    for (i = 0; ua[i] && k < FAPI_ARGLEN - 1; i++)
-        a[k++] = ua[i];
-    a[k] = 0;
-}
-#undef sp
-
-/* DOS der Box nach DOSBOX.INI (DOS_KERNEL=/DOS_IMAGE= unter [*] oder
-   [NAME.EXT], box_prog), sonst BOX_DOS - beides in \DOS\MDOS des
-   Startlaufwerks. Fehlt das gewaehlte, nimmt sie FREEDOS.IMG. Vorgabe
-   seit DOSKERN Stufe 5 der eigene Kern (Entscheidung des Nutzers). */
-#define BOX_DOS "ATDOSCM.SYS"
+/* Puffer der Lader in boxld.c, Kontext je Task (kern_ctx) */
+char dl_sp[IFS_PATHLEN + 2];            /* dos_line                       */
+char lm_p[32];                          /* load_mdos                      */
+char ld_a[FAPI_ARGLEN], ld_keep[FAPI_ARGLEN];   /* load_dos               */
 static int scmp_k(const char *a, const char *b);
-static char lm_p[32];                               /* Kontext */
-static int load_mdos(int t)
-{
-    char keep[13];
-    int err;
-    scopy(keep, box_prog, sizeof(keep));
-    ini_noframe();                      /* -> ini_img                    */
-    scopy(box_prog, keep, sizeof(box_prog));
-    scopy(lm_p, "\\DOS\\MDOS\\", sizeof(lm_p));
-    scopy(lm_p + 10, ini_img[0] ? ini_img : BOX_DOS, sizeof(lm_p) - 10);
-    {
-        unsigned n;
-        for (n = 0; lm_p[n]; n++)
-            ;
-        if (n > 4 && lm_p[n - 3] == 'S' && lm_p[n - 2] == 'Y' && lm_p[n - 1] == 'S')
-            err = load_cm(t, sys_drive, lm_p);      /* eigener Kern      */
-        else
-            err = load_img(t, sys_drive, lm_p);
-    }
-    if (err && scmp_k(lm_p + 10, "FREEDOS.IMG")) {
-        scopy(box_prog, keep, sizeof(box_prog));
-        scopy(lm_p + 10, "FREEDOS.IMG", sizeof(lm_p) - 10);
-        err = load_img(t, sys_drive, lm_p);
-    }
-    if (!err)
-        scopy(box_iname[t], lm_p + 10, sizeof(box_iname[t]));
-    return err;
-}
-
-static char ld_a[FAPI_ARGLEN], ld_keep[FAPI_ARGLEN];  /* Kontext */
-#define a ld_a
-#define keep ld_keep
-static int load_dos(int t, int drive, const char *path)
-{
-    unsigned i;
-    int err;
-
-    dos_line(drive, path, TARGS(t), a);
-    for (i = 0; path[i]; i++)               /* Name fuer DOSBOX.INI      */
-        ;
-    while (i && path[i - 1] != '\\' && path[i - 1] != ':')
-        i--;
-    scopy(box_prog, path + i, sizeof(box_prog));
-    fscopy(keep, TARGS(t), FAPI_ARGLEN);
-    fscopy(TARGS(t), a, FAPI_ARGLEN);
-    err = load_mdos(t);
-    for (i = 0; path[i]; i++)
-        ;
-    if (err == EXEC_ERR_NOTFOUND && path[i - 1] == 'M') {
-        fscopy(TARGS(t), keep, FAPI_ARGLEN);    /* .COM ohne Abbild     */
-        return load_com(t, drive, path);
-    }
-    return err;
-}
-#undef a
-#undef keep
 
 static signed char ne_new = -1;         /* eben als NE geladen (ne_env)  */
 
@@ -1488,13 +1410,14 @@ static int load_program(int t, int drive, const char *path)
     for (n = 0; path[n]; n++)
         ;
     task[t].v86 = 0;
-    if (dos_session & DS_FORCE)                 /* gebunden, Import fehlt */
-        return load_dos(t, drive, path);
-    dos_session &= ~DS_BOUND;
-    if (dos_kind(drive, path))
-        return load_dos(t, drive, path);
+    if (!(dos_session & DS_FORCE))              /* sonst gebunden, Import */
+        dos_session &= ~DS_BOUND;               /* fehlt: DOS-Teil        */
+    if ((dos_session & DS_FORCE) || dos_kind(drive, path))
+        return k3_load(t) ? load_dos(t, drive, path) : EXEC_ERR_NOMEM;
     if (n > 4 && path[n - 4] == '.' && path[n - 3] == 'I' && path[n - 2] == 'M' &&
         path[n - 1] == 'G') {
+        if (!k3_load(t))                        /* Box-Code holen         */
+            return EXEC_ERR_NOMEM;
         if (drive == sys_drive && !scmp_k(path, "\\DOS\\MDOS\\FREEDOS.IMG")) {
             scopy(box_prog, "COMMAND.COM", sizeof(box_prog));  /* %DOSBOX% */
             return load_mdos(t);
@@ -1691,20 +1614,6 @@ static int of_alloc(void);
 unsigned __far of_dup(int k);              /* shrseg.c */
 void __far of_sync(int k);
 int __far kf_of_alloc(void);
-/* passt das Abbild der geparkten Box y zu DOS_IMAGE= fuer name? */
-static int box_same(int y, const char *name)
-{
-    unsigned i;
-    for (i = 0; name[i]; i++)               /* Name aus dem Pfad         */
-        ;
-    while (i && name[i - 1] != '\\' && name[i - 1] != ':')
-        i--;
-    scopy(box_prog, name + i, sizeof(box_prog));
-    i = (unsigned)ini_noframe();        /* EMS-Rahmen steht beim Anlegen */
-    box_prog[0] = 0;                    /* fest: anderer Wunsch -> neue  */
-    return i == ems_nf[y] &&            /* Box (sonst erbte ein Programm */
-           !scmp_k(ini_img[0] ? ini_img : BOX_DOS, box_iname[y]);  /* die Box ohne Rahmen) */
-}
 static int box_reuse(const char *cmd, int s)
 {
     int y, d;
@@ -4719,7 +4628,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         fi->sectors = vol[a1].psize ? vol[a1].psize : blk[dv].blocks;
         if (blk[dv].bsize == 2048 && !blk_nomedia(dv))
-            fi->sectors = dem_cd_size(a1);  /* CD: Groesse aus dem PVD */
+            fi->sectors = cd_size(a1);  /* CD: Groesse aus dem PVD */
         fi->hidden = vol[a1].start;
         fi->ptype = vol[a1].ptype;
         fi->bsize = blk[dv].bsize;

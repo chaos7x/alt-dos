@@ -181,15 +181,19 @@ K2MODS="floppy vgagfx bus pnp mem paging k2misc fat swap blkmnt apm"
 # KTEXT3: DOS-Boxen im dritten Codesegment (KCODE3)
 K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
-K4MODS="loop vio net redir dem vdd ufs panic cdra cfgboot biosdisk vesa boxld"
+K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa"
+# KTEXT6: uebriger Code der DOS-Box (KCODE6), mit KTEXT3 nur bei Bedarf im
+# Speicher (docs/BOXCODE-BEDARF.md); Erreichbarkeit wie KTEXT4
+K6MODS="redir dem boxld vddbox"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
 K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg gpt"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem nls comreg gpt boxcode k2thunk; do
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld vddbox joy nbq vmem nls comreg gpt boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
     case " $K4MODS " in *" $m "*) S="-nt=KTEXT4" ;; esac
     case " $K5MODS " in *" $m "*) S="-nt=KTEXT5" ;; esac
+    case " $K6MODS " in *" $m "*) S="-nt=KTEXT6" ;; esac
     # PROCFS vorn im Start-Segment (frei, wenn PROCFS= fehlt; k2misc.c)
     [ $m = procfs ] && S="-nt=PTEXT"
     # kernel.c ohne Einsetzen eigener Funktionen: sonst setzt -ox die Thunks
@@ -219,7 +223,7 @@ nrel, hdr, relo = struct.unpack('<H', d[6:8])[0], struct.unpack('<H', d[8:10])[0
 g = {}
 for l in open(sys.argv[3]):
     f = l.split()
-    if len(f) == 3 and f[0] in ('CGROUP', 'CGROUP2', 'CGROUP3', 'CGROUP4', 'CGROUP5', 'CGROUPI', 'CGROUPD', 'DGROUP') and ':' in f[1]:
+    if len(f) == 3 and f[0] in ('CGROUP', 'CGROUP2', 'CGROUP3', 'CGROUP4', 'CGROUP5', 'CGROUP6', 'CGROUPI', 'CGROUPD', 'DGROUP') and ':' in f[1]:
         s, o = f[1].split(':')
         g[f[0]] = (int(s, 16) * 16 + int(o, 16), int(f[2], 16))
 code, data = g['CGROUP'][1], g['DGROUP'][1]
@@ -229,9 +233,12 @@ if c2[0] != (code + 15) & ~15:
 c3 = g.get('CGROUP3', ((c2[0] + c2[1] + 15) & ~15, 0))
 if c3[0] != (c2[0] + c2[1] + 15) & ~15:
     sys.exit('FEHLER: CGROUP3 liegt nicht direkt hinter CGROUP2')
-c4 = g.get('CGROUP4', ((c3[0] + c3[1] + 15) & ~15, 0))
-if c4[0] != (c3[0] + c3[1] + 15) & ~15:
-    sys.exit('FEHLER: CGROUP4 liegt nicht direkt hinter CGROUP3')
+c6 = g.get('CGROUP6', ((c3[0] + c3[1] + 15) & ~15, 0))
+if c6[0] != (c3[0] + c3[1] + 15) & ~15:
+    sys.exit('FEHLER: CGROUP6 liegt nicht direkt hinter CGROUP3')
+c4 = g.get('CGROUP4', ((c6[0] + c6[1] + 15) & ~15, 0))
+if c4[0] != (c6[0] + c6[1] + 15) & ~15:
+    sys.exit('FEHLER: CGROUP4 liegt nicht direkt hinter CGROUP6')
 c5 = g.get('CGROUP5', ((c4[0] + c4[1] + 15) & ~15, 0))
 if c5[0] != (c4[0] + c4[1] + 15) & ~15:
     sys.exit('FEHLER: CGROUP5 liegt nicht direkt hinter CGROUP4')
@@ -245,7 +252,7 @@ if g['DGROUP'][0] != (cd[0] + cd[1] + 15) & ~15:
     sys.exit('FEHLER: DGROUP liegt nicht direkt hinter dem Code')
 # Fernaufrufe zwischen CGROUP und CGROUP2: der Kernel liegt immer bei
 # 10000h, also die Segmentwerte gleich als Selektoren eintragen
-# (KCODE 08h, KCODE2 308h, KCODE3 318h, KCODE4 340h, KCODE5 368h, KCODEI 348h, KIDATA 350h, siehe kern.h); alles andere ist ein Fehler
+# (KCODE 08h, KCODE2 308h, KCODE3 318h, KCODE4 340h, KCODE5 368h, KCODE6 370h, KCODEI 348h, KIDATA 350h, siehe kern.h); alles andere ist ein Fehler
 img = hdr * 16
 for i in range(nrel):
     o, s = struct.unpack('<HH', d[relo + 4 * i:relo + 4 * i + 4])
@@ -261,17 +268,19 @@ for i in range(nrel):
         sel = 0x340
     elif v == c5[0] >> 4 and c5[1]:
         sel = 0x368
+    elif v == c6[0] >> 4 and c6[1]:
+        sel = 0x370
     elif v == ci[0] >> 4 and ci[1]:
         sel = 0x348
     elif v == cd[0] >> 4 and cd[1]:
         sel = 0x350
     else:
-        sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE bis KCODE5 erlaubt)' % v)
+        sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE bis KCODE6 erlaubt)' % v)
     d[at:at + 2] = struct.pack('<H', sel)
 open(sys.argv[2], 'wb').write(d[img:])
 if code > 65520:
     sys.exit('FEHLER: erstes Kernel-Codesegment %d Bytes ueber 65520 (start.asm rundet auf 16)' % code)
-if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or c5[1] > 65536 or ci[1] > 65536 or data > 65536:
+if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or c5[1] > 65536 or c6[1] > 65536 or ci[1] > 65536 or data > 65536:
     sys.exit('FEHLER: Kernel-Code %d/%d/%d/%d/%d oder -Daten %d Bytes ueber 64 KB' % (code, c2[1], c3[1], c4[1], c5[1], data))
 # Stapelfenster (6.5 Stufe 5): erste ganze Seite hinter DGROUP, im selben
 # 64-KB-Segment wie DS (kernel.c kstk_off)
@@ -282,8 +291,8 @@ if koff + 4096 > 65536:
         print('  Stapelfenster passt noch nicht hinter DGROUP - IDATA wird aufgefuellt')
     else:
         sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
-print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
-      % (len(d) - img, code, c2[1], c3[1], c4[1], c5[1], ci[1], cd[1], data, nrel))
+print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d + %d + %d (Box) Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
+      % (len(d) - img, code, c2[1], c3[1], c4[1], c5[1], c6[1], ci[1], cd[1], data, nrel))
 PYEOF
 }
 export KSTK_SOFT=1                      # Pruefung des Stapelfensters erst am Ende
@@ -308,11 +317,11 @@ for pass in 1 2 3 4 5; do
     echo "  Spruenge ueber 64 KB (QEMU 8.2): KTEXT2 +$KPAD2, KTEXT3 +$KPAD3, KTEXT4 +$KPAD4 Byte"
     klink || exit 1
 done
-# Box-Code (KTEXT3) nur bei Bedarf im Speicher (docs/BOXCODE-BEDARF.md):
+# Box-Code (KTEXT3, KTEXT6) nur bei Bedarf im Speicher (docs/BOXCODE-BEDARF.md):
 # Aufrufe von aussen nur ueber die Weichen in boxcode.c bzw. Box-Wege
 python3 tools/k3check.py $B/kernel.exe $B/kernel.map || exit 1
-if grep -n "KCODE3:" kernel/start.asm | grep -v "KCODE3:v86_exc_"; then
-    echo "FEHLER: start.asm ruft KTEXT3 direkt - nur ueber boxcode.c (k3_*)"; exit 1
+if grep -n "KCODE[36]:" kernel/start.asm | grep -v "KCODE3:v86_exc_"; then
+    echo "FEHLER: start.asm ruft den Box-Code direkt - nur ueber boxcode.c (k3_*)"; exit 1
 fi
 # Seitengrenze hinter den Starttexten (docs/INIT-SEGMENT.md): kinit_done gibt
 # nur ganze Seiten frei, der Rest der letzten Seite teilt sie mit DGROUP.
@@ -352,7 +361,7 @@ klink || exit 1
 # 7C000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
 # Startcode (ITEXT): nur aus Startcode gerufen, fern ueber Segmentgrenzen
 python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/start.o \
-    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
+    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld vddbox joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
 # Uebersetzte Kerneltexte (nls/*/kernel_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py kernel $B $(ls nls | paste -sd,) || exit 1
 [ $(stat -c %s $B/kernel.bin) -le 442368 ] || { echo "FEHLER: ATDOS.SYS groesser als 432 KB"; exit 1; }

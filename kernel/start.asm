@@ -33,6 +33,11 @@ segment KTEXT2END public class=CODE align=1 use16
 ; drittes Codesegment (KCODE3): DOS-Boxen (v86.c, redir.c), wcc -nt=KTEXT3
 segment KTEXT3 public class=CODE align=16 use16
 segment KTEXT3END public class=CODE align=1 use16
+; sechstes Codesegment (KCODE6): uebriger Code der DOS-Box (DEM, Redirector,
+; Box-Start, Module), wcc -nt=KTEXT6 (build.sh K6MODS); direkt hinter KTEXT3,
+; weil boxcode.c beide zusammen abgibt und holt
+segment KTEXT6 public class=CODE align=16 use16
+segment KTEXT6END public class=CODE align=1 use16
 ; viertes Codesegment (KCODE4): wcc -nt=KTEXT4 (build.sh K4MODS)
 segment KTEXT4 public class=CODE align=16 use16
 segment KTEXT4END public class=CODE align=1 use16
@@ -61,6 +66,7 @@ segment _BSSEND public class=BSS align=2 use16
 group CGROUP _TEXT _TEXTEND
 group CGROUP2 KTEXT2 KTEXT2END
 group CGROUP3 KTEXT3 KTEXT3END
+group CGROUP6 KTEXT6 KTEXT6END
 group CGROUP4 KTEXT4 KTEXT4END
 group CGROUP5 KTEXT5 KTEXT5END
 group CGROUPI PTEXT PTEXTEND ITEXT ITEXTEND
@@ -130,6 +136,10 @@ _start:
         shr     bx, 4
         add     ax, bx
         mov     bx, code3_end
+        add     bx, 15
+        shr     bx, 4
+        add     ax, bx
+        mov     bx, code6_end
         add     bx, 15
         shr     bx, 4
         add     ax, bx
@@ -1908,10 +1918,13 @@ segment KTEXT2END
 code2_end:
 
 segment KTEXT3END
-%ifdef KPAD3
-        times KPAD3 db 0
-%endif
 code3_end:
+
+segment KTEXT6END
+%ifdef KPAD3
+        times KPAD3 db 0                ; Lage von KTEXT4 (KTEXT6 selbst hat
+%endif                                  ; keine Spruenge ueber 64 KB)
+code6_end:
 
 segment KTEXT4END
 %ifdef KPAD4
@@ -1942,6 +1955,8 @@ global _kcode2_size
 _kcode2_size: dw code2_end              ; zweites Codesegment (CGROUP2)
 global _kcode3_size
 _kcode3_size: dw code3_end              ; drittes Codesegment (CGROUP3)
+global _kcode6_size
+_kcode6_size: dw code6_end              ; uebriger Box-Code (CGROUP6)
 global _kcode4_size
 _kcode4_size: dw code4_end              ; viertes Codesegment (CGROUP4)
 global _kcode5_size

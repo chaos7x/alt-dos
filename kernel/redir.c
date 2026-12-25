@@ -51,6 +51,12 @@ unsigned __far dem_xfer(int t, unsigned fn, unsigned h, unsigned long lin, unsig
 #define DX  (*(unsigned short *)&f->edx)
 #define DI  (*(unsigned short *)&f->edi)
 
+static unsigned r16(unsigned char __far *p) { return p[0] | (p[1] << 8); }
+static unsigned long r32(unsigned char __far *p)
+{
+    return r16(p) | ((unsigned long)r16(p + 2) << 16);
+}
+
 static unsigned sda_seg[NBOX], sda_off[NBOX];
 static struct dem_req rq;               /* Auftrag ans DEM               */
 
@@ -599,7 +605,7 @@ static void cd_req(int t, int d, unsigned seg, unsigned off)
         case 4: for (n = 1; n < 9; n++) c[n] = (unsigned char)(n & 1 ? n / 2 : 0xFF); break;
         case 6: w32(c + 1, 0x00000212UL); break;    /* entriegelt, Red Book, Audio */
         case 7: c[1] = 0; w16(c + 2, 2048); break;  /* Sektorgroesse      */
-        case 8: v = dem_cd_size(d); c = bp(t, ts, to); w32(c + 1, v); break;
+        case 8: v = cd_size(d); c = bp(t, ts, to); w32(c + 1, v); break;
         case 9: c[1] = 1; break;                    /* nicht gewechselt   */
         case 10:                                    /* Spuren und Ende    */
             if (kf_cdaud(d, CDA_TOC, 0, 0) == DRV_OK && (e = cd_ent(0xAA)) != 0) {
@@ -612,7 +618,7 @@ static void cd_req(int t, int d, unsigned seg, unsigned off)
             }
             c = bp(t, ts, to);
             c[1] = 1; c[2] = 1;                     /* eine (Daten-)Spur  */
-            v = dem_cd_size(d) + 150;                   /* Ende als MSF       */
+            v = cd_size(d) + 150;                   /* Ende als MSF       */
             c = bp(t, ts, to);
             for (n = 0; v >= 4500 && n < 99; n++)   /* ohne 32-Bit-Division */
                 v -= 4500;

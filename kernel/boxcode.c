@@ -1,16 +1,22 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.6 - Box-Code (KTEXT3, v86.c) nur bei Bedarf im Speicher
+ * AT-DOS 6.6 - Box-Code (KTEXT3, KTEXT6) nur bei Bedarf im Speicher
  *
  * docs/BOXCODE-BEDARF.md (Wunsch des Nutzers, 21.12.2026: „Sparen beim
  * Kernel fuer 6.x noch entscheidend“). Mit wenig RAM (unter 16 MB) und
  * Auslagerungsdatei schreibt der Kernel das dritte Codesegment nach dem
  * Start in einen eigenen Lauf der Auslagerungsdatei, gibt seine ganzen
  * Seiten frei und setzt den Deskriptor KCODE3 auf „nicht vorhanden“.
- * Der erste Box-Start (boxld.c) holt es in 16 Seiten am Stueck zurueck
- * (Code ist segmentrelativ: nur die Basis wandert); 30 s nach der
+ * Der erste Box-Start (load_program) holt es in 16 Seiten am Stueck
+ * zurueck (Code ist segmentrelativ: nur die Basis wandert); 30 s nach der
  * letzten Box gibt der Scheduler es wieder ab. BOXCODE=RESIDENT in der
  * CONFIG.SYS schaltet das ab.
+ *
+ * Seit 6.8 gehoert auch der uebrige Box-Code dazu (KTEXT6: DEM,
+ * Redirector, Box-Start, Vermittlung der Box-Module). Beide Segmente
+ * liegen im Abbild hintereinander und kommen und gehen zusammen; geladen
+ * bekommt jedes seinen eigenen Block, damit nicht mehr als 16 Seiten am
+ * Stueck frei sein muessen.
  *
  * Liegt im ersten Codesegment: die Weichen hier ersetzen die Aufrufe,
  * die auch ohne Box kommen (irq0, Tastatur, Scheduler, Ring-3-Fehler).
@@ -23,7 +29,6 @@
 #include "v86int.h"
 
 extern int current, klock;
-extern unsigned kcode3_size;
 pg_t __far kf_mem_get(unsigned n);              /* kernel.c */
 void __far kf_sleep_ticks(unsigned n);          /* kernel.c */
 int __far v86_idle(void);                       /* v86.c    */
@@ -33,19 +38,23 @@ unsigned char k3_on = 1;                /* KTEXT3 im Speicher (Weichen)   */
 unsigned char k3_res;                   /* BOXCODE=RESIDENT               */
 int k3_kb;                              /* MEM: Kernel um so viel KB anders */
 static int k3_slot = -1;                /* Lauf in der Auslagerungsdatei  */
-static pg_t k3_pg;                      /* geladene Kopie, 0 = im Abbild  */
-static unsigned char k3_busy, k3_hold;  /* laedt; Box-Task im Aufbau + 1  */
+static pg_t k3_pg, k6_pg;               /* geladene Kopien, 0 = im Abbild */
+static unsigned k6_n;                   /* Seiten von KTEXT6 (k3_release)  */
+static unsigned char k3_busy;           /* laedt gerade                   */
 static unsigned long k3_last;           /* letzter Takt mit Box           */
 
 #define K3_PG     16                    /* Seiten der Kopie (64 KB)       */
+#define K6_PG     k6_n                  /* ... und von KTEXT6             */
 #define K3_IDLE   3000UL                /* 30 s ohne Box: abgeben         */
 #define K3_MAXKB  16384UL               /* nur mit wenig RAM              */
 
+/* eine Box oder (hold) ein Programm, das gerade in einen Box-Platz
+   geladen wird - der Lader selbst liegt im Box-Code */
 static int box_any(void)
 {
     int t;
     for (t = 0; t < NBOX; t++)
-        if (task[t].state != T_FREE && task[t].v86)
+        if (task[t].state == T_FREE ? task[t].hold > 1 : task[t].v86)
             return 1;
     return 0;
 }
@@ -57,14 +66,16 @@ static void k3_drop(void)
     unsigned long a, e;
     k3_on = 0;
     gdt[KCODE3_IDX].access &= 0x7F;     /* P = 0: vergessener Aufruf -> #NP */
+    gdt[KCODE6_IDX].access &= 0x7F;
     irq_restore(f);
     if (k3_pg) {
         mem_free(k3_pg, K3_PG);
+        mem_free(k6_pg, K6_PG);
         k3_pg = 0;
-        k3_kb -= K3_PG * 4;
+        k3_kb -= (K3_PG + K6_PG) * 4;
     } else {                            /* erstes Mal: Seiten im Abbild  */
         a = (KCODE3_LIN + 4095) >> 12;
-        e = (KCODE3_LIN + kcode3_size) >> 12;
+        e = (KCODE6_LIN + kcode6_size) >> 12;
         if (e > a) {
             mem_free((pg_t)a, (unsigned)(e - a));
             k3_kb -= (int)(e - a) * 4;
@@ -78,38 +89,48 @@ void k3_release(void)
     if (k3_res || k3_slot >= 0 || !k3_on || !kcode3_size ||
         mem_ram_kb() >= K3_MAXKB || box_any())
         return;
-    if ((k3_slot = swap_run_alloc(K3_PG)) < 0)
+    k6_n = PAGES(kcode6_size);
+    if ((k3_slot = swap_run_alloc(K3_PG + K6_PG)) < 0)
         return;                         /* keine Auslagerungsdatei       */
-    if (swap_lin_io(k3_slot, KCODE3_LIN, K3_PG, 1)) {
-        swap_run_free(k3_slot, K3_PG);
+    if (swap_lin_io(k3_slot, KCODE3_LIN, K3_PG, 1) ||
+        swap_lin_io(k3_slot + K3_PG, KCODE6_LIN, K6_PG, 1)) {
+        swap_run_free(k3_slot, K3_PG + K6_PG);
         k3_slot = -1;
         return;
     }
     k3_drop();
 }
 
-/* Box-Start (boxld.c, vor v86_create): Code holen. -> 0 = kein Speicher */
+/* Box-Start (load_program, vor boxld.c): Code holen. -> 0 = kein Speicher.
+   Bis die Box steht, haelt ihn task[t].hold (box_any) */
 int __far k3_load(int t)
 {
-    pg_t p;
+    pg_t p, q;
     unsigned f;
+    (void)t;
     while (k3_busy)                     /* zweiter Box-Start gleichzeitig */
         kf_sleep_ticks(1);
-    k3_hold = (unsigned char)(t + 1);   /* bis die Box steht (k3_poll)    */
     k3_last = get_ticks();
     if (k3_on)
         return 1;
     k3_busy = 1;
+    q = 0;
     p = kf_mem_get(K3_PG);
-    if (p && swap_lin_io(k3_slot, PG_LIN(p), K3_PG, 0)) {
+    if (p && (!(q = kf_mem_get(K6_PG)) ||
+              swap_lin_io(k3_slot, PG_LIN(p), K3_PG, 0) ||
+              swap_lin_io(k3_slot + K3_PG, PG_LIN(q), K6_PG, 0))) {
         mem_free(p, K3_PG);
+        if (q)
+            mem_free(q, K6_PG);
         p = 0;
     }
     if (p) {
         k3_pg = p;
-        k3_kb += K3_PG * 4;
+        k6_pg = q;
+        k3_kb += (K3_PG + K6_PG) * 4;
         f = irq_off();
         set_desc(KCODE3_IDX, PG_LIN(p), kcode3_size - 1, 0x9A);
+        set_desc(KCODE6_IDX, PG_LIN(q), kcode6_size - 1, 0x9A);
         k3_on = 1;                      /* erst wenn der Deskriptor stimmt */
         irq_restore(f);
     }
@@ -162,18 +183,12 @@ int k3_fgbox(void)
 /* Scheduler: Bild der Boxen; 30 s nach der letzten Box abgeben */
 void k3_poll(void)
 {
-    int t;
     if (!k3_on)
         return;
     v86_poll();
     if (k3_slot < 0 || k3_busy)
         return;                         /* bleibt fest im Speicher       */
-    if (k3_hold) {
-        t = k3_hold - 1;
-        if (task[t].state == T_FREE || task[t].v86)
-            k3_hold = 0;
-    }
-    if (k3_hold || box_any() || !v86_idle()) {
+    if (box_any() || !v86_idle()) {
         k3_last = get_ticks();
         return;
     }
