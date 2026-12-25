@@ -1886,6 +1886,12 @@ bewegtem Mauszeiger (Tseng 8 und 16 Bit, ViRGE/DX 32 Bit). QEMU
 ohne Kartentreiber (16 und 256 Farben): Testreihe bytegleich mit dem
 Stand davor.
 
+### Verkleinerte MDI-Fenster beim Anordnen (25.12.2026)
+
+MDI „Nebeneinander“ und „Überlappend“ (`gui/mdi.c`, 25.12.2026) gaben auch
+verkleinerten Fenstern eine Fenstergröße. Jetzt bleiben sie Symbole am
+unteren Rand, die offenen Fenster reichen bis an das oberste Symbol.
+
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 
 Kann `MGA.SYS` den Zeiger zeichnen (`MGA_CURSOR` gelingt in `acc_setup`),
