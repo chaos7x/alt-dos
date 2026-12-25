@@ -1071,7 +1071,7 @@ static long iproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (wp == 30) {
         GuiGetDlgItemText(h, 11, tmp, sizeof(d3));
-        if (GuiFileDialog(h, 0, "Durchsuchen", FILT_ICO, tmp, sizeof(d3)) && tmp[0]) {
+        if (GuiFileDialog(h, GFD_SHORTNAME, "Durchsuchen", FILT_ICO, tmp, sizeof(d3)) && tmp[0]) {
             GuiSetDlgItemText(h, 11, tmp);
             wp = 34;                            /* neu: ab Nummer 0      */
         } else
@@ -1166,7 +1166,7 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (wp == 30) {                             /* Durchsuchen           */
         GuiGetDlgItemText(h, 12, tmp, sizeof(d2));
-        if (GuiFileDialog(h, 0, "Durchsuchen", FILT_PRG, tmp, sizeof(d2)) && tmp[0]) {
+        if (GuiFileDialog(h, GFD_SHORTNAME, "Durchsuchen", FILT_PRG, tmp, sizeof(d2)) && tmp[0]) {
             GuiSetDlgItemText(h, 12, tmp);
             GuiSetFocus(GuiGetDlgItem(h, 12));
         }
@@ -1260,7 +1260,7 @@ static long rproc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (wp == 30) {                             /* Durchsuchen           */
         GuiGetDlgItemText(h, 11, tmp, sizeof(d1));
-        if (GuiFileDialog(h, 0, "Durchsuchen", FILT_PRG, tmp, sizeof(d1)) && tmp[0]) {
+        if (GuiFileDialog(h, GFD_SHORTNAME, "Durchsuchen", FILT_PRG, tmp, sizeof(d1)) && tmp[0]) {
             GuiSetDlgItemText(h, 11, tmp);
             GuiEnableWindow(GuiGetDlgItem(h, IDOK), 1);
             GuiSetFocus(GuiGetDlgItem(h, 11));
@@ -1890,7 +1890,7 @@ static void cmd_import(void)
         return;
     }
     scpy(tmp, "C:\\WINDOWS\\PROGMAN.INI", sizeof(tmp));
-    if (!GuiFileDialog(hframe, 0, "Windows-Gruppen \xFC" "bernehmen", filt, tmp, 80) || !tmp[0])
+    if (!GuiFileDialog(hframe, GFD_SHORTNAME, "Windows-Gruppen \xFC" "bernehmen", filt, tmp, 80) || !tmp[0])
         return;
     imp_file(tmp);
     open_new();

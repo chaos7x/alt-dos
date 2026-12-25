@@ -2776,7 +2776,7 @@ static void print_topic(void)
 static void open_dlg(void)
 {
     line[0] = 0;
-    if (GuiFileDialog(hmain, 0, "Hilfedatei \xF6" "ffnen", FILTER, line, sizeof(line)) &&
+    if (GuiFileDialog(hmain, 0, "Hilfedatei \xF6" "ffnen", FILTER, line, sizeof(cur_file)) &&
         line[0]) {
         static char f[128];
         scopy(f, line, sizeof(f));

@@ -16,6 +16,14 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt);
 short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
 HGDIOBJ API GetStockObject(short i);
 BOOL API TextOut(HDC h, short x, short y, LPCSTR s, short n);
+DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
+short API AnsiToOem(LPCSTR a, LPSTR o);
+BOOL API OemToAnsi(LPCSTR o, LPSTR a);
+void sb_show(HWND h, WORD bar, int on);         /* user.c */
+HDC   API GetDC(HWND h);
+short API ReleaseDC(HWND h, HDC dc);
+void  API GetClientRect(HWND h, LPRECT r);
+static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
 
 #define WM_COMMAND  0x0111
 #define IDOK        1
@@ -120,7 +128,7 @@ BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC
    Eintrag, Aktion, Zustand, Fenster, DC, Rechteck, Daten */
 static BOOL cd_drawitem(DWORD lp)
 {
-    static char t[80];
+    static char __far t[260];                   /* lange Dateinamen      */
     WORD FAR *di = (WORD FAR *)lp;
     HWND h = di[5];
     HDC dc = di[6];
@@ -171,41 +179,168 @@ static void hide(HWND d, short id)
 #define OFN_ENABLEHOOK 0x0020UL
 #define OFN_ENABLETEMPLATE 0x0040UL
 #define OFN_ENABLETEMPLATEHANDLE 0x0080UL
+#define OFN_NOLONGNAMES 0x00040000UL    /* wie Windows 95                */
+#define OFN_LONGNAMES 0x00200000UL
 
 static struct {
     BYTE FAR *ofn;
     BYTE  save;
+    BYTE  lng;                  /* FD_*                                  */
     DWORD hook;
     WORD  hinst;
     char  pat[80];
-    char  cur[FAPI_PATHLEN];
-    char  buf[FAPI_PATHLEN];
+    char  cur[FAPI_PATHLEN + 2];
+    char  buf[FAPI_PATHLEN + 2];
 } fd;
-struct fapi_dirent fd_e;       /* auch pdi.c */
+struct fapi_dirent_s fd_e;     /* auch pdi.c */
 
+/* Lange Dateinamen (6.8/5.8, docs/GUI-WIN16.md "Lange Dateinamen"): die
+   Listen zeigen sie, ein Win16-Programm bekommt den 8.3-Namen. Wer
+   OFN_LONGNAMES setzt (Windows 95, GuiFileDialog), bekommt den langen. Mit
+   Hook bleibt alles bei 8.3: Hooks lesen die Listen in Puffer fuer 13
+   Zeichen. Namen sind im Dialog ANSI, im Dateisystem OEM. */
+#define FD_83    0
+#define FD_SHOW  1              /* zeigen, 8.3 liefern                   */
+#define FD_LONG  2              /* zeigen und liefern                    */
+
+/* Eintrag i von dir (0 = aktuelles) -> fd_e; sname "" = Name ist 8.3 */
+static int fd_ent(WORD i, char *dir)
+{
+    if (NK_FAILED(fapi_call(NK_FINDENTRY, (WORD)&fd_e,
+                            i | FIND_SNAME | (fd.lng ? FIND_LNAME : 0), (WORD)dir)))
+        return 0;
+    if (!fd.lng)
+        fd_e.sname[0] = 0;
+    return 1;
+}
+/* Name fuer die Listen: 8.3 klein wie Windows, lange Namen im Original */
+static void fd_show(LPSTR o)
+{
+    OemToAnsi(fd_e.name, o);
+    if (fd_e.sname[0])
+        return;
+    for (; *o; o++)
+        if (*o >= 'A' && *o <= 'Z')             /* Umlaute nicht: FAT    */
+            *o += 32;                           /* vergleicht sie genau  */
+}
+/* Eintrag mit diesem langen oder kurzen Namen (OEM) in dir suchen */
+static int fd_look(char *dir, LPCSTR name)
+{
+    WORD i;
+    for (i = 0; fd_ent(i, dir); i++)
+        if (!fstricmp(fd_e.name, name) || (fd_e.sname[0] && !fstricmp(fd_e.sname, name)))
+            return 1;
+    return 0;
+}
+/* Laenge n: gueltiger 8.3-Name? */
+static int fd_is83(LPCSTR s, WORD n)
+{
+    WORD i, dot = 0xFFFF;
+    for (i = 0; i < n; i++) {
+        if (s[i] == '.') {
+            if (!i || dot != 0xFFFF)
+                return 0;
+            dot = i;
+        } else if (s[i] == ' ' || s[i] == '+' || s[i] == ',' || s[i] == ';' ||
+                   s[i] == '=' || s[i] == '[' || s[i] == ']')
+            return 0;
+    }
+    return dot == 0xFFFF ? n <= 8 : dot <= 8 && n - dot <= 4;
+}
+/* voller Pfad zum Namen in fd.buf, Schreibung bleibt (full_path macht
+   alles gross) */
+static void fd_full(void)
+{
+    static char __far nm[FAPI_PATHLEN + 2];
+    WORD dr = 0, k = 0;
+    LPCSTR n = nm;
+    if (fd.buf[0] && fd.buf[1] == ':' && fd.buf[2] == '\\')
+        return;
+    fstrncpy(nm, fd.buf, sizeof(nm));
+    if (n[0] && n[1] == ':') {
+        dr = (n[0] | 32) - 'a' + 1;
+        n += 2;
+    }
+    if (NK_FAILED(fapi_call(FAPI_QCURDIR, (WORD)fd.buf, dr | CURDIR_LNAME, 0))) {
+        fd.buf[0] = nm[0]; fd.buf[1] = ':'; fd.buf[2] = '\\'; fd.buf[3] = 0;
+    }
+    if (n[0] == '\\')
+        k = 2;
+    else {
+        k = fstrlen(fd.buf);
+        if (fd.buf[k - 1] != '\\' && k < sizeof(fd.buf) - 1)
+            fd.buf[k++] = '\\';
+    }
+    fstrncpy(fd.buf + k, n, sizeof(fd.buf) - k);
+}
+/* Pfad in fd.buf (OEM, voll) in 8.3-Namen umsetzen, soweit es die Teile
+   gibt; fd.cur ist Arbeitspuffer */
+static void fd_short(void)
+{
+    static char __far rest[FAPI_PATHLEN + 2];
+    WORD a = 3, e, l;
+    char c;
+    BYTE lng = fd.lng;
+    if (fd.buf[1] != ':')
+        return;
+    fd.lng = FD_SHOW;                           /* fd_ent: beide Namen   */
+    while (fd.buf[a]) {
+        for (e = a; fd.buf[e] && fd.buf[e] != '\\'; e++)
+            ;
+        if (!fd_is83(fd.buf + a, e - a)) {
+            fstrncpy(fd.cur, fd.buf, a > 3 ? a : a + 1);        /* ohne '\' */
+            c = fd.buf[e];
+            fd.buf[e] = 0;
+            l = fd_look(fd.cur, fd.buf + a) && fd_e.sname[0];
+            fd.buf[e] = c;
+            if (l) {
+                fstrncpy(rest, fd.buf + e, sizeof(rest));
+                fstrncpy(fd.buf + a, fd_e.sname, sizeof(fd.buf) - a);
+                e = a + fstrlen(fd_e.sname);
+                fstrncpy(fd.buf + e, rest, sizeof(fd.buf) - e);
+            }
+        }
+        a = fd.buf[e] ? e + 1 : e;
+    }
+    fd.lng = lng;
+}
+
+/* breitester Eintrag: Leiste unten, wenn er nicht in die Liste passt */
+static void fd_ext(HWND l, WORD w)
+{
+    static RECT r;
+    GetClientRect(l, &r);
+    w += 4;                                     /* cd_drawitem: 2 links  */
+    if ((short)w <= r.right)
+        w = 0;
+    sb_show(l, 0, w);
+    send_msg(l, 0x0415, w, 0);                  /* LB_SETHORIZONTALEXTENT */
+}
 static void fd_fill(HWND d)
 {
     WORD i, x;
     HWND lf = GetDlgItem(d, ID_FILES), ld = GetDlgItem(d, ID_DIRS), cd = GetDlgItem(d, ID_DRIVES);
-    static char line[24];
+    static char __far line[262];
+    HDC dc = 0;
+    HGDIOBJ of = 0;
+    WORD wmax = 0, wdir = 0;
     send_msg(lf, LB_RESETCONTENT, 0, 0);
     send_msg(ld, LB_RESETCONTENT, 0, 0);
-    for (i = 0; ; i++) {
-        x = fapi_call(NK_FINDENTRY, (WORD)&fd_e, i, 0);
-        if (NK_FAILED(x))
-            break;
+    if (fd.lng && (dc = GetDC(lf)) != 0 && (x = (WORD)send_msg(lf, 0x0031, 0, 0)) != 0)
+        of = SelectObject(dc, x);               /* WM_GETFONT            */
+    for (i = 0; fd_ent(i, 0); i++) {
         if (fd_e.attr & 0x06)                   /* versteckt, System     */
             continue;
         if (fd_e.attr & 0x10) {
             if (fd_e.name[0] == '.' && !fd_e.name[1])
                 continue;
             line[0] = '[';
-            fstrncpy(line + 1, fd_e.name, 20);
+            fd_show(line + 1);
             x = fstrlen(line);
             line[x] = ']';
             line[x + 1] = 0;
-            for (x = 0; line[x]; x++)
-                if (line[x] >= 'A' && line[x] <= 'Z') line[x] += 32;
+            if (dc && (x = LOWORD(GetTextExtent(dc, line, x + 1))) > wdir)
+                wdir = x;
             send_msg(ld, LB_ADDSTRING, 0, (DWORD)(void FAR *)line);
         } else if (fd.pat[0]) {
             char *p = fd.pat, *q;
@@ -215,15 +350,22 @@ static void fd_fill(HWND d)
                     *q++ = *p++;
                 *q = 0;
                 if (*p) p++;
-                if (wmatch(one, fd_e.name)) {
-                    fstrncpy(line, fd_e.name, sizeof(line));
-                    for (x = 0; line[x]; x++)
-                        if (line[x] >= 'A' && line[x] <= 'Z') line[x] += 32;
+                if (wmatch(one, fd_e.name) || (fd_e.sname[0] && wmatch(one, fd_e.sname))) {
+                    fd_show(line);
+                    if (dc && (x = LOWORD(GetTextExtent(dc, line, fstrlen(line)))) > wmax)
+                        wmax = x;
                     send_msg(lf, LB_ADDSTRING, 0, (DWORD)(void FAR *)line);
                     break;
                 }
             }
         }
+    }
+    if (dc) {
+        if (of)
+            SelectObject(dc, of);
+        ReleaseDC(lf, dc);
+        fd_ext(lf, wmax);
+        fd_ext(ld, wdir);
     }
     send_msg(cd, CB_RESETCONTENT, 0, 0);
     for (i = 0; i < 26; i++) {
@@ -235,10 +377,18 @@ static void fd_fill(HWND d)
         if (i == DosQCurDisk())
             send_msg(cd, CB_SETCURSEL, x, 0);
     }
-    DosQCurDir(fd.cur);
-    for (x = 0; fd.cur[x]; x++)
-        if (fd.cur[x] >= 'A' && fd.cur[x] <= 'Z')
-            fd.cur[x] += 32;
+    fapi_call(FAPI_QCURDIR, (WORD)fd.cur, fd.lng ? CURDIR_LNAME : 0, 0);
+    OemToAnsi(fd.cur, fd.cur);
+    for (x = i = 0; fd.cur[x]; x = i) {         /* 8.3-Teile klein       */
+        for (i = x; fd.cur[i] && fd.cur[i] != '\\'; i++)
+            ;
+        if (fd_is83(fd.cur + x, i - x))
+            for (; x < i; x++)
+                if (fd.cur[x] >= 'A' && fd.cur[x] <= 'Z')
+                    fd.cur[x] += 32;
+        if (fd.cur[i])
+            i++;
+    }
     SetDlgItemText(d, ID_PATH, fd.cur);
 }
 
@@ -305,7 +455,8 @@ static int fd_ok(HWND d)
     WORD tmax = *(WORD FAR *)(o + 36);
     DWORD fl = *(DWORD FAR *)(o + 48);
     LPCSTR defext = *(LPCSTR FAR *)(o + 56);
-    WORD h;
+    WORD h, there, own = 0;
+    static char __far lname[FAPI_PATHLEN + 2];  /* langer Name (OEM)     */
     GetDlgItemText(d, ID_NAME, fd.buf, sizeof(fd.buf));
     if (!fd.buf[0])
         return 0;
@@ -314,6 +465,7 @@ static int fd_ok(HWND d)
         fd_fill(d);
         return 0;
     }
+    AnsiToOem(fd.buf, fd.buf);
     if (!NK_FAILED(DosChDir(fd.buf))) {       /* Verzeichnis           */
         if (fd.buf[1] == ':')
             DosSelectDisk((fd.buf[0] | 32) - 'a');
@@ -321,43 +473,75 @@ static int fd_ok(HWND d)
         fd_fill(d);
         return 0;
     }
-    {                                           /* full_path: Quelle != Ziel */
-        static char nm[FAPI_PATHLEN];
-        fstrncpy(nm, fd.buf, sizeof(nm));
-        full_path(nm, fd.buf, sizeof(fd.buf));
-    }
+    fd_full();
     for (i = 0; fd.buf[i]; i++) {
         if (fd.buf[i] == '\\') { off = i + 1; ext = 0; }
         if (fd.buf[i] == '.') ext = i + 1;
+        if (ext && fd.buf[i] == ' ') ext = 0;   /* "Dr. Weber Brief"     */
     }
     if (!ext && defext && *defext && i + 1 + fstrlen(defext) < sizeof(fd.buf)) {
         fd.buf[i] = '.';
         fstrncpy(fd.buf + i + 1, defext, sizeof(fd.buf) - i - 1);
         ext = i + 1;
-        for (i = ext; fd.buf[i]; i++)
-            if (fd.buf[i] >= 'a' && fd.buf[i] <= 'z') fd.buf[i] -= 32;
+        for (i = ext; fd.buf[i]; i++)           /* langer Name: klein    */
+            if (fd.buf[i] >= 'A' && fd.buf[i] <= 'Z') fd.buf[i] += 32;
     }
+    if (fd_is83(fd.buf + off, fstrlen(fd.buf + off)))   /* 8.3: gross    */
+        for (i = off; fd.buf[i]; i++)
+            fd.buf[i] = up(fd.buf[i]);
     h = DosOpen(fd.buf);
     if (!NK_FAILED(h))
         DosClose(h);
+    there = !NK_FAILED(h) || h == NK_E_INUSE;
     if (!fd.save && NK_FAILED(h) && (fl & 0x1000)) {      /* MUSTEXIST */
-        static char m[FAPI_PATHLEN + 40];
-        fstrncpy(m, fd.buf + off, sizeof(m));
+        static char __far m[FAPI_PATHLEN + 40];
+        OemToAnsi(fd.buf + off, m);
         fstrncpy(m + fstrlen(m), "\nDatei nicht gefunden.", 30);
         MessageBox(d, m, "\xD6" "ffnen", 0x30);
         return 0;
     }
     if (fd.save && !NK_FAILED(h) && (fl & 2)) {           /* OVERWRITEPROMPT */
-        static char m[FAPI_PATHLEN + 60];
-        fstrncpy(m, fd.buf + off, sizeof(m));
+        static char __far m[FAPI_PATHLEN + 60];
+        OemToAnsi(fd.buf + off, m);
         fstrncpy(m + fstrlen(m), " ist schon vorhanden.\nErsetzen?", 40);
         if (MessageBox(d, m, "Speichern unter", 0x34) != 6)
             return 0;
+    }
+    if (fd.lng != FD_LONG || fstrlen(fd.buf) + 1 > nmax) {
+        /* 8.3-Pfad fuer das Programm. Eine neue Datei mit langem Namen
+           hat noch keinen Kurznamen: kurz anlegen, Kurznamen holen,
+           loeschen; f_lnote merkt den langen Namen, und das Programm legt
+           die Datei unter dem Kurznamen damit an (krnl.c) */
+        for (i = 3; fd.buf[i]; i++)
+            if (fd.buf[i] == '\\') off = i + 1;
+        fstrncpy(lname, fd.buf, sizeof(lname));
+        if (!there && !fd_is83(fd.buf + off, fstrlen(fd.buf + off))) {
+            h = DosCreate(fd.buf);
+            if (NK_FAILED(h)) {
+                static char __far m[FAPI_PATHLEN + 60];
+                OemToAnsi(fd.buf + off, m);
+                fstrncpy(m + fstrlen(m), "\nDie Datei l\xE4\xDFt sich nicht anlegen.", 50);
+                MessageBox(d, m, fd.save ? (LPCSTR)"Speichern unter" : (LPCSTR)"\xD6" "ffnen", 0x30);
+                return 0;
+            }
+            DosClose(h);
+            own = 1;
+        }
+        fd_short();
+        if (own)
+            DosDelete(fd.buf);
+        if (fstrlen(fd.buf) + 1 <= nmax && fstricmp(fd.buf, lname))
+            f_lnote(fd.buf, lname);
+        for (off = ext = i = 0; fd.buf[i]; i++) {
+            if (fd.buf[i] == '\\') { off = i + 1; ext = 0; }
+            if (fd.buf[i] == '.') ext = i + 1;
+        }
     }
     if (fstrlen(fd.buf) + 1 > nmax) {
         cderr = 0x3003;                         /* FNERR_BUFFERTOOSMALL  */
         return 0;
     }
+    OemToAnsi(fd.buf, fd.buf);
     fstrncpy(file, fd.buf, nmax);
     *(WORD FAR *)(o + 52) = off;
     *(WORD FAR *)(o + 54) = ext;
@@ -383,6 +567,37 @@ static BOOL fd_fileok(HWND d)                   /* TRUE: Hook lehnt ab   */
                               0, (DWORD)fd.ofn, (IDLGPROC)fd_proc) && cd_ret;
 }
 
+/* Vorgabe des Programms ins Namensfeld: einen Kurznamen lang zeigen */
+static void fd_init(HWND d, LPCSTR file)
+{
+    WORD i, n, off = 0;
+    fstrncpy(fd.buf, file, sizeof(fd.buf));
+    if (fd.lng) {
+        AnsiToOem(fd.buf, fd.buf);
+        fd_full();
+        for (i = 0; fd.buf[i]; i++)
+            if (fd.buf[i] == '\\') off = i + 1;
+        fstrncpy(fd.cur, fd.buf, off > 3 ? off : off + 1);
+        i = fd_look(fd.cur, fd.buf + off) && fd_e.sname[0];
+        DosQCurDir(fd.buf);
+        off = !fstricmp(fd.buf, fd.cur);        /* aktuelles Verzeichnis */
+        fstrncpy(fd.buf, file, sizeof(fd.buf));
+        if (i || off) {
+            WORD k = off;
+            for (n = off = 0; fd.buf[n]; n++)
+                if (fd.buf[n] == '\\' || fd.buf[n] == ':') off = n + 1;
+            if (k) {                            /* nur der Name          */
+                fstrncpy(fd.cur, fd.buf + off, sizeof(fd.cur));
+                fstrncpy(fd.buf, fd.cur, sizeof(fd.buf));
+                off = 0;
+            }
+            if (i && off + fstrlen(fd_e.name) < sizeof(fd.buf))
+                OemToAnsi(fd_e.name, fd.buf + off);
+        }
+    }
+    SetDlgItemText(d, ID_NAME, fd.buf);
+}
+
 static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
     if (cd_hook(fd.hook, fd.hinst, d, m, wp, m == WM_INITDIALOG ? (DWORD)fd.ofn : lp, (IDLGPROC)fd_proc))
@@ -406,7 +621,7 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             if (has_wild(file))
                 fstrncpy(fd.pat, file, sizeof(fd.pat));
             else
-                SetDlgItemText(d, ID_NAME, file);
+                fd_init(d, file);
         }
         if (!GetWindowTextLength(GetDlgItem(d, ID_NAME)))
             SetDlgItemText(d, ID_NAME, fd.pat);
@@ -438,6 +653,7 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 SendDlgItemMessage(d, ID_DIRS, LB_GETTEXT, s, (DWORD)(void FAR *)fd.buf);
                 n = fstrlen(fd.buf);
                 fd.buf[n - 1] = 0;
+                AnsiToOem(fd.buf, fd.buf);
                 DosChDir(fd.buf + 1);
                 SetDlgItemText(d, ID_NAME, fd.pat);   /* wie Windows: Muster */
                 fd_fill(d);
@@ -494,11 +710,14 @@ static BOOL file_dlg(BYTE FAR *o, int save)
     fd.save = (BYTE)save;
     fd.hinst = *(WORD FAR *)(o + 6);
     fd.hook = (fl & OFN_ENABLEHOOK) ? *(DWORD FAR *)(o + 64) : 0;
+    fd.lng = (fl & OFN_NOLONGNAMES) ? FD_83 : (fl & OFN_LONGNAMES) ? FD_LONG :
+             fd.hook ? FD_83 : FD_SHOW;
     DosQCurDir(home);
     if (idir && *idir) {
         if (idir[1] == ':')
             DosSelectDisk((idir[0] | 32) - 'a');
         fstrncpy(fd.buf, idir, sizeof(fd.buf));
+        AnsiToOem(fd.buf, fd.buf);
         DosChDir(fd.buf);
     }
     tpl = cd_tpl(fl, OFN_ENABLETEMPLATE, OFN_ENABLETEMPLATEHANDLE, fd.hinst,

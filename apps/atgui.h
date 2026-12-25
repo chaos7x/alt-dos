@@ -639,7 +639,10 @@ short GuiStartPage(HDC dc);
 short GuiEndPage(HDC dc);
 short GuiEndDoc(HDC dc);
 /* Oeffnen-/Speichern-Dialog: filter "Texte|*.TXT|Alle|*.*", file Vorgabe
-   und Ergebnis (ANSI, voller Pfad) */
+   und Ergebnis (ANSI, voller Pfad). Lange Namen kommen im Original, wenn
+   sie in n passen (seit 6.8/5.8), sonst und mit save | GFD_SHORTNAME als
+   8.3-Name (fuer Befehlszeilen) */
+#define GFD_SHORTNAME 2
 BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
                     char *file, WORD n);
 

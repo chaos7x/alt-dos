@@ -1467,6 +1467,7 @@ static void save_report(void)
                       MB_YESNO | MB_ICONQUESTION) == IDYES) {
         scpy(line, "NOTEPAD.EXE ", sizeof(line));
         scat(line, f);
+        GuiAnsiToOem(line, line);
         GuiWinExec(line, SW_SHOWNORMAL);
     }
 }

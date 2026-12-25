@@ -368,7 +368,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             break;
         case ID_OEFFNEN:
             file[0] = 0;
-            if (GuiFileDialog(h, 0, "\xD6" "ffnen", filt, file, sizeof(file)) && file[0] &&
+            if (GuiFileDialog(h, 0, "\xD6" "ffnen", filt, file, 170 /* do_open: c */) && file[0] &&
                 do_open(file))
                 play();
             return 0;

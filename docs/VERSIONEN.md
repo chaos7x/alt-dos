@@ -1545,6 +1545,18 @@ Neu in 5.8:
     Sprache.
   - Geprüft in QEMU (alle Seiten, Bericht, Maus, Vollbild) und in 86Box
     (mr286, 286/25, 16 MB, ET4000/W32i, NE2000: alle Seiten).
+- **Lange Dateinamen in den Dateidialogen** (25.12.2026, Merkliste (222),
+  wie main 6.8, dort `docs/GUI-WIN16.md`): „Öffnen“ und „Speichern unter“
+  der eingebauten COMMDLG zeigen lange Namen, das Win16-Programm bekommt den
+  8.3-Namen. Tippt man einen neuen langen Namen ein, trägt ihn die Datei
+  auch (`f_lnote` in `gui/krnl.c`). `OFN_LONGNAMES` liefert lange Namen, mit
+  `OFN_NOLONGNAMES` oder eigenem Hook bleibt es bei 8.3. Eigene Programme
+  bekommen sie über `GuiFileDialog` (`GFD_SHORTNAME` = 8.3).
+  - Kernel: `FIND_LNAME` (DosFindEntry) und `CURDIR_LNAME` (DosQCurDir).
+  - Grenze: Programme mit eigenen Dialogen (Word, Kartei) zeigen 8.3.
+  - Geprüft in QEMU mit 4 MB (mit und ohne Hook, Notizen; Win16-Testreihe
+    mit 16 MB: 0 ungeklärt) und in 86Box (mr286, 286/25, 16 MB): Öffnen,
+    Speichern, Umbenennen einer Zwischendatei, Notizen.
 
 Neu in 5.7:
 
