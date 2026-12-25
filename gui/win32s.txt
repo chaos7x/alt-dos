@@ -1,0 +1,6 @@
+# Aufrufe aus GUI.EXE und WIN16.DLL in WIN32S.DLL (docs/WIN32S.md), geprueft
+# von tools/w16split.py wie gui/win16.txt. Alle nur, wenn WIN32S.DLL geladen
+# ist (w32_need bzw. w32_on davor)
+w32_load_
+w32_end_
+w32_xcpt_

@@ -462,6 +462,10 @@ int __far swap_excl(int on);                     /* swap.c: Riegel        */
 /* Programmspeicher in Seiten (segpg.c, KTEXT5): Segmente der Programme im
    Programmbereich linear 1-2 GB, je 64-KB-Platz, Seiten einzeln */
 unsigned long __far sa_new(unsigned n, int lazy);   /* -> lineare Seite, 0 */
+unsigned long __far sa_wnew(unsigned k);        /* Fenster fuer Win32     */
+unsigned __far sa_wmem(unsigned long lp, unsigned n);
+unsigned __far sa_wset(unsigned long lp, unsigned n, unsigned op);
+unsigned __far sa_wfree(unsigned long lp, unsigned k);
 unsigned long __far sa_new_run(unsigned k, unsigned nl); /* k Plaetze am Stueck */
 void __far sa_free(unsigned long lp);
 int __far sa_resize(unsigned long lp, unsigned n);  /* -1 kein Platz */
@@ -472,6 +476,7 @@ void __far sa_idle(void);               /* ein Schritt davon im Leerlauf   */
 void __far sa_vinfo(unsigned long *out, unsigned long *runs);
 unsigned __far sa_out(unsigned n);                  /* n Seiten auslagern */
 int __far sa_is(const struct desc __far *d);
+int __far sa_wend(struct desc __far *d);        /* Fenster freigeben, 0 = keins */
 unsigned long __far sa_lp(const struct desc __far *d);
 unsigned long __far sa_phys(unsigned long lin);
 void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,

@@ -456,6 +456,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `W16FILES` (build.sh); in krnl.c/w16ldr.c auf `#pragma code_seg` achten;
   ruft die Oberfläche Win16-Code, bricht der Bau ab, wenn der Aufruf nicht
   in `gui/win16.txt` steht (nur, was ohne Win16-Programm nie läuft).
+  Win32s ebenso in `WIN32S.DLL` (`gui/w32*.c`, erlaubte Aufrufe
+  `gui/win32s.txt`), 32-Bit-Teil `KERNEL32.DLL` in `win32/` (nur Ring 3,
+  nur 6.8, `docs/WIN32S.md`); neue Exporte als `K32 ... WINAPI Name(`.
   Wer Stil, Lage oder Ende eines Fensters ändert, erhöht `win_gen` bzw.
   `cw_gen`, sonst zeichnet `clip_win` mit altem sichtbaren Bereich
   (24.12.2026, `docs/OPTIMIERUNG.md` B25).
@@ -1136,6 +1139,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor), Grafiktreiber entscheidet über direktes Zeichnen oder Bild im RAM (25.12.2026) |
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), was Wine vom Kernel braucht (Haiku-Portierung und Wine 12.0-rc3 geprüft, 24.12.2026), Dauervorgabe RAM und Prozessorlast mit teuren Stellen und Vorbildern aus Linux und NT, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Einhängen im Baum (auch NFS/SMB), POSIX und MultiUser, Rechte im Dateisystem (23.12.2026), Reihenfolge der Treiber (24.12.2026), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL), Ideen aus Haiku (Vorrang für Ton, Speicherstufen, Suchdienst; 25.12.2026) |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
+| `docs/WIN32S.md` | Win32s für 6.8: Konzept, Stufen W0–W4, Prüfsteine; W1 (PE-Lader, KERNEL32, SEH, TLS) fertig 25.12.2026: `WIN32S.DLL` (`gui/w32*.c`), `KERNEL32.DLL` (`win32/`), Prüfprogramm `tests/win32/w32ktest.c` mit Sollwerten aus Wine |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
 | `docs/FAPI-REFERENZ.md` | Referenz aller öffentlichen FAPI-Aufrufe für Programmierer: C-Aufruf, Ergebnis, Fehler, Beispiele (im SDK `dok\fapi.txt`, geprüft von `tools/refcheck.py`, `tests/sdk/reftest.c`) |

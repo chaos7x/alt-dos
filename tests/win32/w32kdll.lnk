@@ -1,0 +1,4 @@
+option start='_DllEntry@12'
+export DllWert='_DllWert@0'
+export DllAdd.7='_DllAdd@8'
+export DllMelder='_DllMelder@4'

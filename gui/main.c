@@ -512,9 +512,13 @@ void gui_main(void)
                 "Windows-Programme brauchen WIN16.DLL in \\DOS\\SYSTEM. Die Datei "
                 "fehlt oder geh\xF6rt zu einer anderen Fassung der Oberfl\xE4" "che.\n\n"
                 "Abhilfe: Aktualisierung mit SETUP.";
+            static const char __far k_nm32[] =
+                "32-Bit-Windows-Programme brauchen WIN32S.DLL und KERNEL32.DLL in "
+                "\\DOS\\SYSTEM. Eine davon fehlt oder geh\xF6rt zu einer anderen "
+                "Fassung der Oberfl\xE4" "che.\n\nAbhilfe: Aktualisierung mit SETUP.";
             t = nm_note;
             nm_note = 0;
-            MessageBox(0, t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
+            MessageBox(0, t == 3 ? k_nm32 : t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
         }
         any = 0;
         for (t = 0; t < NWT; t++) {

@@ -1,0 +1,877 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * KERNEL32.DLL (Win32s): Griffe, Prozess, Umgebung, Ereignisse, Dateien im
+ * Speicher, Meldungen und was sonst dazugehoert. docs/WIN32S.md.
+ *
+ * Ein Programm hat genau einen Thread (wie Win32s): CreateThread scheitert,
+ * Warten auf etwas, das nicht signalisiert ist, endet nach der Frist.
+ */
+#include "k32.h"
+
+char win_dir[80], sys_dir[80];
+static char *env;                       /* ANSI, "A=B\0C=D\0\0"           */
+static char *cmdline;
+static STARTUPINFOA sinfo;
+static HANDLE std_h[3];
+
+/* ---- Griffe ------------------------------------------------------------------ */
+#define NHND 128
+static struct hnd hnd[NHND];            /* Griff = (Platz + 4) * 4        */
+HANDLE h_new(int type, u32 v)
+{
+    u32 i;
+    for (i = 0; i < NHND; i++)
+        if (!hnd[i].type) {
+            mset(&hnd[i], 0, sizeof(hnd[i]));
+            hnd[i].type = (u8)type;
+            hnd[i].refs = 1;
+            hnd[i].v = v;
+            return (HANDLE)((i + 4) * 4);
+        }
+    err(ERROR_TOO_MANY_OPEN_FILES);
+    return 0;
+}
+struct hnd *h_get(HANDLE h, int type)
+{
+    u32 i = ((u32)h >> 2) - 4;
+    if (!((u32)h & 3) && i < NHND && hnd[i].type && (!type || hnd[i].type == type))
+        return &hnd[i];
+    err(ERROR_INVALID_HANDLE);
+    return 0;
+}
+struct map { HANDLE file; u32 size, prot; void *view; u32 views; char name[40]; u32 refs; };
+static struct map *maps[16];
+static void map_drop(struct map *m);
+
+K32 BOOL WINAPI CloseHandle(HANDLE h)
+{
+    struct hnd *p;
+    if (h == GetCurrentProcess() || h == GetCurrentThread())
+        return TRUE;
+    if (!(p = h_get(h, 0)))
+        return FALSE;
+    if (p->type == H_FILE)
+        file_close(p);
+    else if (p->type == H_FIND)
+        HeapFree(heap0, 0, p->p);
+    else if (p->type == H_MAP)
+        map_drop(p->p);
+    p->type = H_FREE;
+    return TRUE;
+}
+K32 BOOL WINAPI DuplicateHandle(HANDLE sp, HANDLE h, HANDLE dp, LPHANDLE out, DWORD acc, BOOL inh, DWORD fl)
+{
+    struct hnd *p, *q;
+    HANDLE n;
+    (void)sp; (void)dp; (void)acc; (void)inh;
+    if (h == GetCurrentProcess() || h == GetCurrentThread()) {
+        if (out)
+            *out = h;
+        return TRUE;
+    }
+    if (!(p = h_get(h, 0)))
+        return FALSE;
+    if (p->type == H_FIND)
+        return fail(ERROR_INVALID_HANDLE);
+    if (p->type == H_FILE) {
+        if (!dos(0x4500, p->v, 0, 0) || !(n = h_new(H_FILE, REGS->ax)))
+            return FALSE;
+        q = h_get(n, 0);
+        if (p->p && (q->p = HeapAlloc(heap0, 0, slen(p->p) + 1)) != 0)
+            scpy(q->p, p->p, MAX_PATH);
+    } else {
+        if (!(n = h_new(p->type, p->v)))
+            return FALSE;
+        q = h_get(n, 0);
+        *q = *p;
+        if (p->type == H_MAP)
+            ((struct map *)p->p)->refs++;
+    }
+    if (out)
+        *out = n;
+    if (fl & DUPLICATE_CLOSE_SOURCE)
+        CloseHandle(h);
+    return TRUE;
+}
+K32 UINT WINAPI SetHandleCount(UINT n) { return n; }
+K32 HANDLE WINAPI GetStdHandle(DWORD n)
+{
+    n = (u32)STD_INPUT_HANDLE - n;
+    if (n > 2) {
+        err(ERROR_INVALID_HANDLE);
+        return INVALID_HANDLE_VALUE;
+    }
+    return std_h[n];
+}
+K32 BOOL WINAPI SetStdHandle(DWORD n, HANDLE h)
+{
+    n = (u32)STD_INPUT_HANDLE - n;
+    if (n > 2)
+        return fail(ERROR_INVALID_HANDLE);
+    std_h[n] = h;
+    return TRUE;
+}
+/* keine Konsole */
+#define NOCON(n, args) K32 BOOL WINAPI n args { return fail(ERROR_INVALID_HANDLE); }
+NOCON(GetConsoleMode, (HANDLE h, LPDWORD m))
+NOCON(SetConsoleMode, (HANDLE h, DWORD m))
+NOCON(GetNumberOfConsoleInputEvents, (HANDLE h, LPDWORD n))
+NOCON(PeekConsoleInputA, (HANDLE h, PINPUT_RECORD r, DWORD n, LPDWORD k))
+NOCON(ReadConsoleInputA, (HANDLE h, PINPUT_RECORD r, DWORD n, LPDWORD k))
+NOCON(ReadConsoleA, (HANDLE h, LPVOID b, DWORD n, LPDWORD k, PCONSOLE_READCONSOLE_CONTROL r))
+NOCON(WriteConsoleA, (HANDLE h, const VOID *b, DWORD n, LPDWORD k, LPVOID r))
+K32 BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE f, BOOL add) { (void)f; (void)add; return TRUE; }
+K32 BOOL WINAPI AllocConsole(void) { return fail(ERROR_ACCESS_DENIED); }
+K32 BOOL WINAPI FreeConsole(void) { return fail(ERROR_INVALID_PARAMETER); }
+
+/* ---- Ereignisse, Mutexe, Semaphoren ------------------------------------------- */
+K32 HANDLE WINAPI CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL set, LPCSTR n)
+{
+    HANDLE h = h_new(H_EVENT, man);
+    (void)sa; (void)n;
+    if (h)
+        h_get(h, 0)->sig = set != 0;
+    return h;
+}
+K32 BOOL WINAPI SetEvent(HANDLE h)
+{
+    struct hnd *p = h_get(h, H_EVENT);
+    if (p)
+        p->sig = 1;
+    return p != 0;
+}
+K32 BOOL WINAPI ResetEvent(HANDLE h)
+{
+    struct hnd *p = h_get(h, H_EVENT);
+    if (p)
+        p->sig = 0;
+    return p != 0;
+}
+K32 BOOL WINAPI PulseEvent(HANDLE h) { return ResetEvent(h); }
+K32 HANDLE WINAPI CreateMutexA(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCSTR n)
+{
+    HANDLE h = h_new(H_MUTEX, own != 0);
+    (void)sa; (void)n;
+    if (h)
+        err(0);
+    return h;
+}
+K32 BOOL WINAPI ReleaseMutex(HANDLE h)
+{
+    struct hnd *p = h_get(h, H_MUTEX);
+    if (!p)
+        return FALSE;
+    if (!p->v)
+        return fail(ERROR_NOT_OWNER);
+    p->v--;
+    return TRUE;
+}
+K32 HANDLE WINAPI CreateSemaphoreA(LPSECURITY_ATTRIBUTES sa, LONG n, LONG max, LPCSTR nm)
+{
+    HANDLE h = h_new(H_SEM, n);
+    (void)sa; (void)nm;
+    if (h)
+        h_get(h, 0)->p = (void *)max;
+    return h;
+}
+K32 BOOL WINAPI ReleaseSemaphore(HANDLE h, LONG n, LPLONG old)
+{
+    struct hnd *p = h_get(h, H_SEM);
+    if (!p)
+        return FALSE;
+    if (n <= 0 || p->v + n > (u32)p->p)
+        return fail(ERROR_TOO_MANY_POSTS);
+    if (old)
+        *old = p->v;
+    p->v += n;
+    return TRUE;
+}
+/* -> 1 frei (und genommen), 0 nicht, -1 falscher Griff */
+static int ready(HANDLE h, BOOL takeit)
+{
+    struct hnd *p;
+    int r = 1;
+    if (h == GetCurrentProcess() || h == GetCurrentThread())
+        return 0;
+    if (!(p = h_get(h, 0)))
+        return -1;
+    switch (p->type) {
+    case H_EVENT:
+        r = p->sig;
+        if (r && takeit && !p->v)
+            p->sig = 0;
+        break;
+    case H_MUTEX:                       /* gehoert immer dem einen Thread */
+        p->v += takeit;
+        break;
+    case H_SEM:
+        r = p->v != 0;
+        if (r && takeit)
+            p->v--;
+        break;
+    case H_PROC: case H_THREAD:
+        r = !SysAlive(p->v);
+        break;
+    }
+    return r;
+}
+K32 DWORD WINAPI WaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms)
+{
+    u32 t0 = GetTickCount(), i, k;
+    int r;
+    if (!n || n > MAXIMUM_WAIT_OBJECTS) {
+        err(ERROR_INVALID_PARAMETER);
+        return WAIT_FAILED;
+    }
+    for (;;) {
+        for (i = k = 0; i < n; i++) {
+            if ((r = ready(h[i], !all)) < 0)
+                return WAIT_FAILED;
+            if (r && !all)
+                return WAIT_OBJECT_0 + i;
+            k += r;
+        }
+        if (k == n) {
+            for (i = 0; i < n; i++)
+                ready(h[i], TRUE);
+            return WAIT_OBJECT_0;
+        }
+        if (GetTickCount() - t0 >= ms)
+            return WAIT_TIMEOUT;
+        Sleep(ms > 60 ? 56 : 0);        /* andere Programme laufen lassen */
+    }
+}
+K32 DWORD WINAPI WaitForSingleObject(HANDLE h, DWORD ms) { return WaitForMultipleObjects(1, &h, FALSE, ms); }
+
+K32 VOID WINAPI InitializeCriticalSection(LPCRITICAL_SECTION c)
+{
+    mset(c, 0, sizeof(*c));
+    c->LockCount = -1;
+}
+K32 VOID WINAPI DeleteCriticalSection(LPCRITICAL_SECTION c) { mset(c, 0, sizeof(*c)); }
+K32 VOID WINAPI EnterCriticalSection(LPCRITICAL_SECTION c)
+{
+    c->LockCount++;
+    c->RecursionCount++;
+    c->OwningThread = (HANDLE)GetCurrentThreadId();
+}
+K32 VOID WINAPI LeaveCriticalSection(LPCRITICAL_SECTION c)
+{
+    c->LockCount--;
+    if (!--c->RecursionCount)
+        c->OwningThread = 0;
+}
+K32 LONG WINAPI InterlockedIncrement(LONG volatile *p) { return ++*p; }
+K32 LONG WINAPI InterlockedDecrement(LONG volatile *p) { return --*p; }
+K32 LONG WINAPI InterlockedExchange(LONG volatile *p, LONG v) { LONG o = *p; *p = v; return o; }
+
+/* ---- Prozess --------------------------------------------------------------------- */
+K32 HANDLE WINAPI GetCurrentProcess(void) { return (HANDLE)0xFFFFFFFFUL; }
+K32 HANDLE WINAPI GetCurrentThread(void) { return (HANDLE)0xFFFFFFFEUL; }
+K32 DWORD WINAPI GetCurrentProcessId(void) { return fs_get(0x20); }
+K32 DWORD WINAPI GetCurrentThreadId(void) { return fs_get(0x24); }
+K32 VOID WINAPI ExitProcess(UINT rc)
+{
+    static BOOL done;
+    if (!done) {
+        done = TRUE;
+        fs_set(0, 0xFFFFFFFFUL);
+        ldr_exit();
+    }
+    SysExit(rc);
+}
+K32 VOID WINAPI ExitThread(DWORD rc) { ExitProcess(rc); }
+K32 BOOL WINAPI TerminateProcess(HANDLE h, UINT rc)
+{
+    if (h == GetCurrentProcess())
+        SysExit(rc);
+    return fail(ERROR_ACCESS_DENIED);
+}
+K32 BOOL WINAPI GetExitCodeProcess(HANDLE h, LPDWORD rc)
+{
+    struct hnd *p;
+    *rc = STILL_ACTIVE;
+    if (h == GetCurrentProcess())
+        return TRUE;
+    if (!(p = h_get(h, H_PROC)))
+        return FALSE;
+    if (!SysAlive(p->v))
+        *rc = 0;
+    return TRUE;
+}
+K32 BOOL WINAPI GetExitCodeThread(HANDLE h, LPDWORD rc) { (void)h; *rc = STILL_ACTIVE; return TRUE; }
+K32 HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T stk, LPTHREAD_START_ROUTINE f, LPVOID p,
+                               DWORD fl, LPDWORD id)
+{
+    (void)sa; (void)stk; (void)f; (void)p; (void)fl; (void)id;
+    err(ERROR_CALL_NOT_IMPLEMENTED);
+    return 0;
+}
+K32 BOOL WINAPI SetThreadPriority(HANDLE h, int p) { (void)h; (void)p; return TRUE; }
+K32 int WINAPI GetThreadPriority(HANDLE h) { (void)h; return THREAD_PRIORITY_NORMAL; }
+K32 DWORD WINAPI SuspendThread(HANDLE h) { (void)h; err(ERROR_CALL_NOT_IMPLEMENTED); return 0xFFFFFFFFUL; }
+K32 DWORD WINAPI ResumeThread(HANDLE h) { (void)h; err(ERROR_CALL_NOT_IMPLEMENTED); return 0xFFFFFFFFUL; }
+K32 BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta,
+                               BOOL inh, DWORD fl, LPVOID ev, LPCSTR dir, LPSTARTUPINFOA si,
+                               LPPROCESS_INFORMATION pi)
+{
+    char b[260];
+    u32 r;
+    (void)pa; (void)ta; (void)inh; (void)fl; (void)ev; (void)dir;
+    b[0] = 0;
+    if (app) {
+        const char *a = cmd;
+        scpy(b, app, sizeof(b));
+        if (a) {                        /* erstes Wort ist das Programm   */
+            if (*a == '"') {
+                for (a++; *a && *a != '"'; a++)
+                    ;
+                if (*a)
+                    a++;
+            } else
+                while (*a && *a != ' ')
+                    a++;
+            scpy(b + slen(b), a, sizeof(b) - slen(b));
+        }
+    } else if (cmd)
+        scpy(b, cmd, sizeof(b));
+    r = WinExec(b, si && (si->dwFlags & STARTF_USESHOWWINDOW) ? si->wShowWindow : SW_SHOWNORMAL);
+    if (r < 32)
+        return fail(r ? r : ERROR_NOT_ENOUGH_MEMORY);
+    if (pi) {
+        pi->hProcess = h_new(H_PROC, r);
+        pi->hThread = h_new(H_THREAD, r);
+        pi->dwProcessId = pi->dwThreadId = r;
+    }
+    return TRUE;
+}
+K32 DWORD WINAPI LoadModule(LPCSTR name, LPVOID par)
+{
+    struct { char *env, *cmd; u16 *show; } *p = par;
+    char b[260];
+    u32 k, n;
+    scpy(b, name, sizeof(b));
+    k = slen(b);
+    b[k++] = ' ';
+    n = p->cmd ? (u8)p->cmd[0] : 0;     /* Laenge voran wie bei DOS       */
+    if (k + n < sizeof(b)) {
+        mcpy(b + k, p->cmd + 1, n);
+        k += n;
+    }
+    b[k] = 0;
+    return WinExec(b, p->show ? p->show[1] : SW_SHOWNORMAL);
+}
+K32 VOID WINAPI GetStartupInfoA(LPSTARTUPINFOA s) { *s = sinfo; }
+K32 LPSTR WINAPI GetCommandLineA(void) { return cmdline; }
+K32 LPWSTR WINAPI GetCommandLineW(void)
+{
+    static LPWSTR w;
+    int n = slen(cmdline) + 1;
+    if (!w && (w = HeapAlloc(heap0, 0, n * 2)) != 0)
+        MultiByteToWideChar(CP_ACP, 0, cmdline, n, w, n);
+    return w;
+}
+K32 DWORD WINAPI GetVersion(void) { return 0x80AC0A03UL; }      /* Win32s 1.30.172 */
+K32 BOOL WINAPI GetVersionExA(LPOSVERSIONINFOA v)
+{
+    if (v->dwOSVersionInfoSize < sizeof(OSVERSIONINFOA))
+        return fail(ERROR_INSUFFICIENT_BUFFER);
+    v->dwMajorVersion = 3;
+    v->dwMinorVersion = 10;
+    v->dwBuildNumber = 172;
+    v->dwPlatformId = VER_PLATFORM_WIN32s;
+    scpy(v->szCSDVersion, "Win32s 1.30", sizeof(v->szCSDVersion));
+    return TRUE;
+}
+K32 VOID WINAPI GetSystemInfo(LPSYSTEM_INFO s)
+{
+    mset(s, 0, sizeof(*s));
+    SysInfo();
+    s->dwPageSize = 0x1000;
+    s->lpMinimumApplicationAddress = (LPVOID)0x10000UL;
+    s->lpMaximumApplicationAddress = (LPVOID)(W32_WIN - 0x10001UL);
+    s->dwActiveProcessorMask = s->dwNumberOfProcessors = 1;
+    s->dwProcessorType = INFO->cpu >= 4 ? PROCESSOR_INTEL_486 : PROCESSOR_INTEL_386;
+    s->wProcessorLevel = (WORD)INFO->cpu;
+    s->dwAllocationGranularity = 0x10000UL;
+}
+K32 BOOL WINAPI IsProcessorFeaturePresent(DWORD f) { (void)f; return FALSE; }
+K32 BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER *f) { f->u.HighPart = 0; f->u.LowPart = 1000; return TRUE; }
+K32 BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER *c)
+{
+    c->u.HighPart = 0;
+    c->u.LowPart = GetTickCount();
+    return TRUE;
+}
+K32 BOOL WINAPI GetComputerNameA(LPSTR p, LPDWORD n)
+{
+    const char *s = env_get("COMPUTERNAME");
+    u32 k;
+    if (!s)
+        s = "AT-DOS";
+    k = slen(s);
+    if (*n <= k) {
+        *n = k + 1;
+        return fail(ERROR_BUFFER_OVERFLOW);
+    }
+    scpy(p, s, *n);
+    *n = k;
+    return TRUE;
+}
+
+/* ---- Umgebung ---------------------------------------------------------------------- */
+static u32 env_len(const char *e)       /* mit der letzten Null           */
+{
+    const char *p = e;
+    while (*p)
+        p += slen(p) + 1;
+    return p - e + 1;
+}
+static char *env_find(const char *n)
+{
+    char *p;
+    u32 i;
+    for (p = env; *p; p += slen(p) + 1) {
+        for (i = 0; n[i] && up_w((u8)p[i]) == up_w((u8)n[i]); i++)
+            ;
+        if (!n[i] && p[i] == '=' && i)
+            return p;
+    }
+    return 0;
+}
+const char *env_get(const char *n)
+{
+    char *p = env_find(n);
+    return p ? p + slen(n) + 1 : 0;
+}
+K32 DWORD WINAPI GetEnvironmentVariableA(LPCSTR n, LPSTR p, DWORD max)
+{
+    const char *v = env_get(n);
+    u32 k;
+    if (!v) {
+        err(ERROR_ENVVAR_NOT_FOUND);
+        return 0;
+    }
+    k = slen(v);
+    if (k >= max)
+        return k + 1;
+    scpy(p, v, max);
+    return k;
+}
+K32 BOOL WINAPI SetEnvironmentVariableA(LPCSTR n, LPCSTR v)
+{
+    char *p = env_find(n), *e;
+    u32 l = env_len(env), k, m;
+    if (p) {
+        k = slen(p) + 1;
+        RtlMoveMemory(p, p + k, env + l - (p + k));
+        l -= k;
+    } else if (!v)
+        return fail(ERROR_ENVVAR_NOT_FOUND);
+    if (!v)
+        return TRUE;
+    k = slen(n);
+    m = slen(v);
+    if (!(e = HeapReAlloc(heap0, 0, env, l + k + m + 2)))
+        return FALSE;
+    env = e;
+    e += l - 1;
+    scpy(e, n, k + 1);
+    e[k] = '=';
+    scpy(e + k + 1, v, m + 1);
+    e[k + m + 2] = 0;
+    return TRUE;
+}
+K32 LPSTR WINAPI GetEnvironmentStrings(void) { return env; }
+K32 LPSTR WINAPI GetEnvironmentStringsA(void)
+{
+    u32 n = env_len(env);
+    char *p = HeapAlloc(heap0, 0, n);
+    if (p)
+        mcpy(p, env, n);
+    return p;
+}
+K32 LPWSTR WINAPI GetEnvironmentStringsW(void)
+{
+    u32 n = env_len(env);
+    LPWSTR p = HeapAlloc(heap0, 0, n * 2);
+    if (p)
+        MultiByteToWideChar(CP_ACP, 0, env, n, p, n);
+    return p;
+}
+K32 BOOL WINAPI FreeEnvironmentStringsA(LPSTR p) { return p == env || HeapFree(heap0, 0, p); }
+K32 BOOL WINAPI FreeEnvironmentStringsW(LPWSTR p) { return HeapFree(heap0, 0, p); }
+K32 DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR s, LPSTR d, DWORD n)
+{
+    char v[64];
+    const char *e, *q;
+    u32 k = 0, i;
+    while (*s) {
+        if (*s == '%') {
+            for (i = 1; s[i] && s[i] != '%'; i++)
+                ;
+            if (s[i] && i > 1 && i < sizeof(v)) {
+                mcpy(v, s + 1, i - 1);
+                v[i - 1] = 0;
+                if ((e = env_get(v)) != 0) {
+                    for (q = e; *q; q++, k++)
+                        if (k < n)
+                            d[k] = *q;
+                    s += i + 1;
+                    continue;
+                }
+            }
+        }
+        if (k < n)
+            d[k] = *s;
+        k++;
+        s++;
+    }
+    if (k < n)
+        d[k] = 0;
+    return k + 1;
+}
+
+/* ---- Dateien im Speicher ------------------------------------------------------------- */
+/* Ohne Seitenwechsel aus der Datei: MapViewOfFile liest sie ganz ein,
+   geschrieben wird beim Freigeben der letzten Ansicht. Namen gelten nur
+   im selben Programm */
+static void map_flush(struct map *m)
+{
+    DWORD k;
+    u32 pos;
+    if (m->file && m->view && (m->prot & PAGE_READWRITE)) {
+        pos = SetFilePointer(m->file, 0, 0, FILE_CURRENT);
+        SetFilePointer(m->file, 0, 0, FILE_BEGIN);
+        WriteFile(m->file, m->view, m->size, &k, 0);
+        SetFilePointer(m->file, pos, 0, FILE_BEGIN);
+    }
+}
+static void map_drop(struct map *m)
+{
+    u32 i;
+    if (--m->refs || m->views)
+        return;
+    if (m->file)
+        CloseHandle(m->file);
+    for (i = 0; i < 16; i++)
+        if (maps[i] == m)
+            maps[i] = 0;
+    if (m->view)
+        VirtualFree(m->view, 0, MEM_RELEASE);
+    HeapFree(heap0, 0, m);
+}
+static HANDLE map_open(const char *n)
+{
+    u32 i;
+    HANDLE h;
+    for (i = 0; n && i < 16; i++)
+        if (maps[i] && maps[i]->name[0] && !sicmp(maps[i]->name, n)) {
+            if ((h = h_new(H_MAP, 0)) != 0) {
+                h_get(h, 0)->p = maps[i];
+                maps[i]->refs++;
+            }
+            return h;
+        }
+    err(ERROR_FILE_NOT_FOUND);
+    return 0;
+}
+K32 HANDLE WINAPI CreateFileMappingA(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCSTR n)
+{
+    struct map *m;
+    HANDLE h;
+    u32 i, sz = 0;
+    (void)sa; (void)hi;
+    if (n && (h = map_open(n)) != 0) {
+        err(ERROR_ALREADY_EXISTS);
+        return h;
+    }
+    if (f != INVALID_HANDLE_VALUE && (sz = GetFileSize(f, 0)) == 0xFFFFFFFFUL)
+        return 0;
+    if (!lo && !sz) {
+        err(f == INVALID_HANDLE_VALUE ? ERROR_INVALID_PARAMETER : ERROR_FILE_INVALID);
+        return 0;
+    }
+    for (i = 0; i < 16 && maps[i]; i++)
+        ;
+    if (i == 16 || !(m = zalloc(sizeof(*m)))) {
+        err(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+    m->size = lo ? lo : sz;
+    m->prot = prot & 0xFF;
+    m->refs = 1;
+    if (n)
+        scpy(m->name, n, sizeof(m->name));
+    if (f != INVALID_HANDLE_VALUE) {
+        if (!DuplicateHandle(0, f, 0, &m->file, 0, FALSE, 0)) {
+            HeapFree(heap0, 0, m);
+            return 0;
+        }
+        if (m->size > sz && (m->prot & PAGE_READWRITE)) {
+            SetFilePointer(m->file, m->size, 0, FILE_BEGIN);
+            SetEndOfFile(m->file);
+        }
+    }
+    if (!(h = h_new(H_MAP, 0))) {
+        HeapFree(heap0, 0, m);
+        return 0;
+    }
+    h_get(h, 0)->p = maps[i] = m;
+    err(0);
+    return h;
+}
+K32 HANDLE WINAPI OpenFileMappingA(DWORD acc, BOOL inh, LPCSTR n) { (void)acc; (void)inh; return map_open(n); }
+K32 LPVOID WINAPI MapViewOfFileEx(HANDLE h, DWORD acc, DWORD hi, DWORD off, SIZE_T n, LPVOID at)
+{
+    struct hnd *p = h_get(h, H_MAP);
+    struct map *m;
+    DWORD k;
+    u32 pos;
+    (void)acc; (void)hi; (void)at;
+    if (!p)
+        return 0;
+    m = p->p;
+    if (off > m->size || n > m->size - off || (off & 0xFFFF)) {
+        err(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    if (!m->view) {
+        if (!(m->view = VirtualAlloc(0, m->size, MEM_COMMIT, PAGE_READWRITE)))
+            return 0;
+        if (m->file) {
+            pos = SetFilePointer(m->file, 0, 0, FILE_CURRENT);
+            SetFilePointer(m->file, 0, 0, FILE_BEGIN);
+            if (!ReadFile(m->file, m->view, m->size, &k, 0)) {
+                VirtualFree(m->view, 0, MEM_RELEASE);
+                m->view = 0;
+                return 0;
+            }
+            SetFilePointer(m->file, pos, 0, FILE_BEGIN);
+        }
+    }
+    m->views++;
+    return (u8 *)m->view + off;
+}
+K32 LPVOID WINAPI MapViewOfFile(HANDLE h, DWORD acc, DWORD hi, DWORD off, SIZE_T n)
+{
+    return MapViewOfFileEx(h, acc, hi, off, n, 0);
+}
+static struct map *map_at(LPCVOID p)
+{
+    u32 i;
+    for (i = 0; i < 16; i++)
+        if (maps[i] && maps[i]->view && (u32)p - (u32)maps[i]->view < maps[i]->size)
+            return maps[i];
+    err(ERROR_INVALID_ADDRESS);
+    return 0;
+}
+K32 BOOL WINAPI UnmapViewOfFile(LPCVOID p)
+{
+    struct map *m = map_at(p);
+    if (!m)
+        return FALSE;
+    if (!--m->views) {
+        map_flush(m);
+        if (!m->refs) {
+            m->refs = 1;
+            map_drop(m);
+        }
+    }
+    return TRUE;
+}
+K32 BOOL WINAPI FlushViewOfFile(LPCVOID p, SIZE_T n)
+{
+    struct map *m = map_at(p);
+    (void)n;
+    if (m)
+        map_flush(m);
+    return m != 0;
+}
+
+/* ---- Meldungen ------------------------------------------------------------------------- */
+static const struct { u16 n; const char *de, *en; } emsg[] = {
+    { 0, "Kein Fehler.", "The operation completed successfully." },
+    { 1, "Unzul\xE4ssige Funktion.", "Incorrect function." },
+    { 2, "Datei nicht gefunden.", "The system cannot find the file specified." },
+    { 3, "Pfad nicht gefunden.", "The system cannot find the path specified." },
+    { 4, "Zu viele offene Dateien.", "The system cannot open the file." },
+    { 5, "Zugriff verweigert.", "Access is denied." },
+    { 6, "Ung\xFCltiger Griff.", "The handle is invalid." },
+    { 8, "Zu wenig Speicher.", "Not enough storage is available to process this command." },
+    { 11, "Ung\xFCltiges Dateiformat.", "An attempt was made to load a program with an incorrect format." },
+    { 15, "Laufwerk nicht gefunden.", "The system cannot find the drive specified." },
+    { 19, "Datentr\xE4ger ist schreibgesch\xFCtzt.", "The media is write protected." },
+    { 21, "Laufwerk ist nicht bereit.", "The device is not ready." },
+    { 32, "Datei wird von einem anderen Programm benutzt.",
+      "The process cannot access the file because it is being used by another process." },
+    { 80, "Datei ist schon vorhanden.", "The file exists." },
+    { 87, "Falscher Parameter.", "The parameter is incorrect." },
+    { 112, "Datentr\xE4ger ist voll.", "There is not enough space on the disk." },
+    { 126, "Modul nicht gefunden.", "The specified module could not be found." },
+    { 127, "Funktion nicht gefunden.", "The specified procedure could not be found." },
+    { 183, "Datei ist schon vorhanden.", "Cannot create a file when that file already exists." },
+};
+K32 DWORD WINAPI FormatMessageA(DWORD fl, LPCVOID src, DWORD id, DWORD lang, LPSTR buf, DWORD n, va_list *ap)
+{
+    const char *s = 0, *q;
+    char t[48], *o, *out;
+    u32 k = 0, max, i, v;
+    u32 *args = !ap ? 0 : fl & FORMAT_MESSAGE_ARGUMENT_ARRAY ? (u32 *)ap : *(u32 **)ap;
+    (void)lang;
+    if (fl & FORMAT_MESSAGE_FROM_STRING)
+        s = src;
+    else if (fl & FORMAT_MESSAGE_FROM_SYSTEM) {
+        for (i = 0; i < sizeof(emsg) / sizeof(emsg[0]); i++)
+            if (emsg[i].n == id)
+                s = (GetUserDefaultLangID() & 0x3FF) == 7 ? emsg[i].de : emsg[i].en;
+        if (s) {
+            scpy(t, "\r\n", 3);
+        }
+    }
+    if (!s) {
+        err(ERROR_MR_MID_NOT_FOUND);
+        return 0;
+    }
+    max = fl & FORMAT_MESSAGE_ALLOCATE_BUFFER ? 0x4000 : n;
+    if (!(o = HeapAlloc(heap0, 0, max + 1)))
+        return 0;
+#define PUTC(c) { if (k + 1 >= max) goto full; o[k++] = (c); }
+    for (; *s; s++) {
+        if (*s != '%') {
+            PUTC(*s);
+            continue;
+        }
+        s++;
+        if (*s == '0')
+            goto done;
+        if (*s >= '1' && *s <= '9' && !(fl & FORMAT_MESSAGE_IGNORE_INSERTS)) {
+            char spec = 's';
+            i = *s - '0';
+            if (s[1] >= '0' && s[1] <= '9')
+                i = i * 10 + *++s - '0';
+            if (s[1] == '!') {          /* %1!d!: nur die Art, ohne Breite */
+                for (s += 2; *s && *s != '!'; s++)
+                    spec = *s;
+                if (!*s)
+                    s--;
+            }
+            if (!args) {
+                err(ERROR_INVALID_PARAMETER);
+                goto bad;
+            }
+            v = args[i - 1];
+            if (spec == 's')
+                q = v ? (const char *)v : "(null)";
+            else if (spec == 'c') {
+                t[0] = (char)v;
+                t[1] = 0;
+                q = t;
+            } else if (spec == 'x' || spec == 'X') {
+                int z = 9;
+                t[z] = 0;
+                do
+                    t[--z] = (spec == 'x' ? "0123456789abcdef" : "0123456789ABCDEF")[v & 15];
+                while ((v >>= 4) != 0);
+                q = t + z;
+            } else {
+                BOOL neg = spec != 'u' && (v & 0x80000000UL);
+                ord_name(t, neg ? 0 - v : v);
+                t[0] = '-';
+                q = neg ? t : t + 1;
+            }
+            while (*q)
+                PUTC(*q++);
+        } else if (*s == 'n') {
+            PUTC('\r');
+            PUTC('\n');
+        } else if (*s >= '1' && *s <= '9') {
+            PUTC('%');
+            PUTC(*s);
+        } else if (*s) {
+            PUTC(*s);
+        } else
+            break;
+    }
+    if (fl & FORMAT_MESSAGE_FROM_SYSTEM) {
+        PUTC('\r');
+        PUTC('\n');
+    }
+done:
+    o[k] = 0;
+    if (fl & FORMAT_MESSAGE_ALLOCATE_BUFFER) {
+        if (!(out = LocalAlloc(LMEM_FIXED, k + 1 > n ? k + 1 : n)))
+            goto bad;
+        *(char **)buf = out;
+    } else
+        out = buf;
+    mcpy(out, o, k + 1);
+    HeapFree(heap0, 0, o);
+    return k;
+full:
+    err(ERROR_INSUFFICIENT_BUFFER);
+bad:
+    HeapFree(heap0, 0, o);
+    return 0;
+}
+K32 VOID WINAPI FatalAppExitA(UINT a, LPCSTR s) { (void)a; SysFail(s); }
+K32 VOID WINAPI FatalExit(int rc) { ExitProcess(rc); }
+K32 VOID WINAPI DebugBreak(void)
+{
+    extern void int3(void);
+#pragma aux int3 = "int 3";
+    int3();
+}
+K32 BOOL WINAPI DeviceIoControl(HANDLE h, DWORD c, LPVOID in, DWORD ni, LPVOID o, DWORD no,
+                                LPDWORD r, LPOVERLAPPED ov)
+{
+    (void)h; (void)c; (void)in; (void)ni; (void)o; (void)no; (void)r; (void)ov;
+    return fail(ERROR_NOT_SUPPORTED);
+}
+K32 BOOL WINAPI CreatePipe(PHANDLE r, PHANDLE w, LPSECURITY_ATTRIBUTES sa, DWORD n)
+{
+    (void)r; (void)w; (void)sa; (void)n;
+    return fail(ERROR_CALL_NOT_IMPLEMENTED);
+}
+K32 HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR p, BOOL sub, DWORD f)
+{
+    (void)p; (void)sub; (void)f;
+    err(ERROR_CALL_NOT_IMPLEMENTED);
+    return INVALID_HANDLE_VALUE;
+}
+
+void misc_init(void)
+{
+    u32 n, k;
+    const char *p = SPATH;
+    char *q;
+    BOOL quote = FALSE;
+    n = SysEnv();
+    if (!(env = HeapAlloc(heap0, 0, n)))
+        SysFail("Zu wenig Speicher.");
+    mcpy(env, IOBUF, n);
+    nls_init();                         /* Codepage, dann umsetzen        */
+    for (q = env; *q; q += slen(q) + 1)
+        o2a(q);
+    GetWindowsDirectoryA(win_dir, sizeof(win_dir));
+    GetSystemDirectoryA(sys_dir, sizeof(sys_dir));
+    k = slen(p);
+    if (!(cmdline = HeapAlloc(heap0, 0, k + slen(SCMD) + 4)))
+        SysFail("Zu wenig Speicher.");
+    for (n = 0; n < k; n++)
+        quote |= p[n] == ' ';
+    n = 0;
+    if (quote)
+        cmdline[n++] = '"';
+    mcpy(cmdline + n, p, k);
+    n += k;
+    if (quote)
+        cmdline[n++] = '"';
+    if (SCMD[0])
+        cmdline[n++] = ' ';
+    scpy(cmdline + n, SCMD, sizeof(START->cmd));
+    sinfo.cb = sizeof(sinfo);
+    sinfo.lpTitle = SPATH;
+    sinfo.dwFlags = STARTF_USESHOWWINDOW;
+    sinfo.wShowWindow = START->show;
+}

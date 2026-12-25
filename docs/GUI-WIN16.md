@@ -3520,7 +3520,8 @@ Oberfläche.
   `ne_r3x`: bei #PF zuerst `swap_pf` (sonst fing der Handler jedes
   Einlagern ab – erster Versuch: GUI beim Start „Ausnahme 14“), dann auf
   den Stapel des Handlers `struct fapi_xcpt_info` (Vektor, Fehlercode,
-  CS:IP, FLAGS, SS:SP, DS, ES, Thread, CR2) und dorthin springen. Danach
+  CS:IP, FLAGS, SS:SP, DS, ES, Thread, CR2; seit 6.8 auch EIP/ESP und alle
+  Register ungekürzt, für `docs/WIN32S.md`) und dorthin springen. Danach
   ist der Handler aus – er setzt ihn neu. `ne_hreset` (Fernaufruf aus
   `task_end`, statt der zwei Zuweisungen im vollen `_TEXT`) räumt alle
   drei Handler des Platzes ab, der Taskbereich wird nicht genullt.

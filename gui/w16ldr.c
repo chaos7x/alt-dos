@@ -1010,9 +1010,12 @@ out:
    Plaetze nicht vorhanden (P = 0): ruft die Oberflaeche doch einmal
    hinein, laedt np_load sie nach - build.sh prueft gegen gui/win16.txt,
    dass dort nur bekannte Aufrufe stehen. Beide Dateien tragen dieselbe
-   Kennung (NE-Kopf + 8), sonst wird sie nicht genommen. */
-BYTE w16_on;                            /* WIN16.DLL ist geladen          */
-static BYTE __far w16_pl[64];           /* LDT-Index: Platz der WIN16.DLL */
+   Kennung (NE-Kopf + 8), sonst wird sie nicht genommen.
+   Genauso WIN32S.DLL (Klassen W32CODE, W32_DATA, gui/win32s.txt) mit dem
+   ersten 32-Bit-Programm; ihre leeren Plaetze haben 2 Byte. */
+BYTE w16_on, w32_on;                    /* DLL ist geladen                */
+static BYTE __far w16_pl[64];           /* LDT-Index: Platz der WIN16.DLL
+                                           (1) oder der WIN32S.DLL (2)    */
 /* Beim Start, solange die LDT nur die Segmente von GUI.EXE hat (LDT-Index =
    Segmentnummer + 1): Plaetze merken, dazu erstes und letztes Code-
    segment fuer gui_code() - die von WIN16.DLL liegen hinter allen anderen
@@ -1027,8 +1030,8 @@ void w16_stubs(void)
                 gcs_lo = s;
             gcs_hi = s;
         }
-        if (lar_p(s) && !lsl_p(s)) {
-            w16_pl[i] = 1;
+        if (lar_p(s) && lsl_p(s) < 2) {
+            w16_pl[i] = (BYTE)lsl_p(s) + 1;
             fapi_call(NK_SEGCTL, SEG_ABSENT, s, 0);
         }
     }
@@ -1037,7 +1040,7 @@ void w16_stubs(void)
 /* Uebersetzte Texte (tools/nls.py ne, SET LANG=) wie der Kernel bei
    GUI.EXE einsetzen: Liste {Segment, Stelle, Laenge, Bytes}. Fehlt etwas,
    bleiben die deutschen */
-static void w16_texts(WORD h)
+static void w16_texts(WORD h, BYTE pl)
 {
     static char __far lg[8];
     WORD n = *(WORD *)(mz + 0x36), i, t, len;
@@ -1063,7 +1066,7 @@ static void w16_texts(WORD h)
             WORD FAR *e = MKFP(t, i);
             WORD s = ((e[0] + 1) << 3) | 7;
             i += 6;
-            if (!e[0] || e[0] > 62 || !w16_pl[e[0] + 1] || e[2] > len - i)
+            if (!e[0] || e[0] > 62 || w16_pl[e[0] + 1] != pl || e[2] > len - i)
                 break;
             if ((unsigned long)e[1] + e[2] <= (unsigned long)lsl_p(s) + 1)
                 fmemcpy(MKFP(s, e[1]), MKFP(t, i), e[2]);
@@ -1072,11 +1075,14 @@ static void w16_texts(WORD h)
     seg_del(t);
 }
 
-/* -> 0 geladen, 1 fehlt oder passt nicht, 2 zu wenig Speicher, 3 nicht
+/* WIN16.DLL (pl = 1) oder WIN32S.DLL (2) in ihre Plaetze holen ->
+   0 geladen, 1 fehlt oder passt nicht, 2 zu wenig Speicher, 3 nicht
    lesbar. Ruft nur Code aus diesem Segment (np_busy ist belegt) */
-static int w16_fetch(void)
+static int w16_fetch(BYTE pl)
 {
-    static const char __far nm[] = "SYSTEM\\WIN16.DLL";
+    static const char __far nm1[] = "SYSTEM\\WIN16.DLL";
+    static const char __far nm2[] = "SYSTEM\\WIN32S.DLL";
+    LPCSTR nm = pl == 1 ? (LPCSTR)nm1 : (LPCSTR)nm2;
     unsigned long id;
     WORD i, k, s, h, o, len, sh, ns;
     int rc = 1;
@@ -1092,12 +1098,12 @@ static int w16_fetch(void)
     for (i = k = 0; lpath[i]; i++)      /* neben GUI.EXE in \SYSTEM       */
         if (lpath[i] == '\\' || lpath[i] == ':')
             k = i + 1;
-    if (k + sizeof(nm) > sizeof(lpath))
+    if (k + sizeof(nm2) > sizeof(lpath))
         return 1;
-    fstrncpy(lpath + k, nm, sizeof(nm));
+    fstrncpy(lpath + k, nm, sizeof(nm2));
     lh = DosOpen(lpath);
     if (NK_FAILED(lh)) {                /* sonst im selben Verzeichnis    */
-        fstrncpy(lpath + k, nm + 7, sizeof(nm) - 7);
+        fstrncpy(lpath + k, nm + 7, sizeof(nm2) - 7);
         lh = DosOpen(lpath);
     }
     tsel = 0;
@@ -1108,7 +1114,7 @@ static int w16_fetch(void)
     sh = W(nh + 0x32);
     for (i = 1; i <= ns && i < 63; i++) {       /* erst aller Speicher    */
         s = ((i + 1) << 3) | 7;
-        if (!w16_pl[i + 1])
+        if (w16_pl[i + 1] != pl)
             continue;
         fapi_call(NK_SEGCTL, SEG_TODATA, s, 0);
         if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, s, TW(GX_SEGTAB(i) + 6)))) {
@@ -1119,7 +1125,7 @@ static int w16_fetch(void)
     rc = 3;
     for (i = 1; i <= ns && i < 63; i++) {
         s = ((i + 1) << 3) | 7;
-        if (!w16_pl[i + 1])
+        if (w16_pl[i + 1] != pl)
             continue;
         o = TW(GX_SEGTAB(i));
         len = TW(GX_SEGTAB(i) + 2);
@@ -1128,48 +1134,58 @@ static int w16_fetch(void)
                    gx_fix(h, s, ((unsigned long)o << sh) + len))))
             goto out;
     }
-    w16_texts(h);
+    w16_texts(h, pl);
     for (i = 1; i <= ns && i < 63; i++)
-        if (w16_pl[i + 1] && !(TW(GX_SEGTAB(i) + 4) & 1))
+        if (w16_pl[i + 1] == pl && !(TW(GX_SEGTAB(i) + 4) & 1))
             fapi_call(NK_SEGCTL, SEG_TOCODE, ((i + 1) << 3) | 7, 0);
     rc = 0;
 out:
     gx_close();
     if (rc) {                           /* Plaetze wieder leer            */
-        static const char __far k[] = "WIN16.DLL nicht geladen, Fehler ";
+        static const char __far k[] = " nicht geladen, Fehler ";
         for (i = 2; i < 64; i++)
-            if (w16_pl[i]) {
+            if (w16_pl[i] == pl) {
                 s = (i << 3) | 7;
                 fapi_call(NK_SEGCTL, SEG_TODATA, s, 0);
-                fapi_call(NK_SEGCTL, SEG_REALLOC, s, 1);
+                fapi_call(NK_SEGCTL, SEG_REALLOC, s, pl);
                 fapi_call(NK_SEGCTL, SEG_ABSENT, s, 0);
             }
+        glogfs(nm + 7, k);
         glogfn(k, rc);
     } else {
-        static const char __far k[] = "WIN16.DLL geladen";
-        w16_on = 1;
-        glogfs(k, k + sizeof(k) - 1);
+        static const char __far k[] = " geladen";
+        *(pl == 1 ? &w16_on : &w32_on) = 1;
+        glogfs(nm + 7, k);
     }
     return rc;
 }
 
 /* Vor dem Start eines Win16-Programms: 1 = WIN16.DLL ist da, 0 = nicht
-   (nm_note: Meldung aus der Hauptschleife) */
-int w16_need(void)
+   (nm_note: Meldung aus der Hauptschleife). w32_need: WIN32S.DLL vor dem
+   ersten 32-Bit-Programm, WIN16.DLL ist dann schon da */
+static int w16_get(BYTE pl)
 {
     int rc;
-    if (w16_on)
-        return 1;
     while (np_take(&np_busy))
         DosSleep(1);
-    rc = w16_fetch();
+    rc = w16_fetch(pl);
     np_busy = 0;
-    if (rc) {
-        nm_note = rc == 2 ? 1 : 2;
+    if (rc)
+        nm_note = rc == 2 ? 1 : pl + 1;
+    return !rc;
+}
+int w16_need(void)
+{
+    if (w16_on)
+        return 1;
+    if (!w16_get(1))
         return 0;
-    }
     bda_init();                         /* Selektor 0040h (Kernel)        */
     return 1;
+}
+int w32_need(void)
+{
+    return w32_on || w16_get(2);
 }
 
 int np_read(struct w16mod FAR *w, int s);
@@ -1184,19 +1200,20 @@ int np_load(WORD sel, WORD ip, WORD cs)
         np_busy = 0;                    /* geladen: noch einmal hinein-  */
         return 0;                       /* schreiben, liefe er gerade    */
     }                                   /* darin, waere falsch           */
-    if (!w16_on && (sel >> 3) < 64 && w16_pl[sel >> 3]) {
-        /* Oberflaeche ruft ohne Win16-Programm in WIN16.DLL: geht, soll
-           aber nicht vorkommen (gui/win16.txt) */
-        static const char __far k[] = "WIN16.DLL aus der Oberfl\xE4" "che gebraucht, CS ";
+    if ((sel >> 3) < 64 && (w16_pl[sel >> 3] == 1 && !w16_on || w16_pl[sel >> 3] == 2 && !w32_on)) {
+        /* Oberflaeche ruft ohne Win16-Programm in WIN16.DLL (bzw. ohne
+           32-Bit-Programm in WIN32S.DLL): geht, soll aber nicht vorkommen
+           (gui/win16.txt, gui/win32s.txt) */
+        static const char __far k[] = "WIN16.DLL/WIN32S.DLL unerwartet gebraucht, CS ";
         static const char __far k2[] = "  IP ";
         int rc;
         glogfn(k, cs);
         glogfn(k2, ip);
-        rc = w16_fetch();
+        rc = w16_fetch(w16_pl[sel >> 3]);
         np_busy = 0;
         if (rc)
             fapi_call(NK_EXIT, 255, 0, 0);
-        else
+        else if (w16_pl[sel >> 3] == 1)
             bda_init();
         return rc;
     }

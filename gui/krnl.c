@@ -144,6 +144,14 @@ found:
 /* Task t endet (INT 21h 4Ch, Absturz). Laeuft er gerade, steht er noch
    auf seinem eigenen Stapel (im Autodata, das hier frei wird): dann erst
    zur Hauptschleife, die raeumt ihn mit task_reap auf. */
+void w32_end(int t);
+int w32_xcpt(struct fapi_xcpt_info FAR *i);
+/* Task eines 32-Bit-Programms (w32.c)? Ihr Modul hat keine Segmente */
+static int w32_task(int t)
+{
+    WORD m = wt[t].hmod;
+    return w32_on && m && !wm[m - 1].nseg && !wm[m - 1].seg_sel;
+}
 void task_reap(int t)
 {
     ds_cache_clear();
@@ -164,6 +172,8 @@ void task_reap(int t)
         seg_del(wt[t].psp);
     if (wt[t].env)
         seg_del(wt[t].env);
+    if (w32_task(t))
+        w32_end(t);
     if (wt[t].hmod)
         w16_free(wt[t].hmod - 1);
     wt[t].used = 0;
@@ -190,6 +200,7 @@ extern char fbuf[264];
 #pragma code_seg("krnl16_TEXT", "W16CODE")
 WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
 
+int w32_load(int t, LPCSTR path, LPCSTR args, WORD show);       /* w32.c   */
 int task_start16(LPCSTR path, LPCSTR args, WORD show)
 {
     int t, m;
@@ -201,6 +212,18 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
         ;
     if (t == NWT)
         return 1;
+    if (fx_pe) {                                /* PE: w32.c             */
+        fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
+        if (!w32_need())
+            return 4;
+        if (w32_load(t, path, args, show))
+            return 2;
+        ts_cs = SELOF((void FAR *)task_start16);    /* nur fuer NFY_STARTTASK */
+        ts_ip = 0;
+        ts_hinst = hi = wt[t].hinst;
+        glogs("Start (Win32) ", path);
+        goto run;
+    }
     m = w16_load(path);
     if (m < 0)
         return 2;
@@ -285,6 +308,7 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
     glogs("Start ", path);
+run:
     {   /* NFY_STARTTASK im Zusammenhang der neuen Task (GetCurrentTask):
            das Setup von Access 2.0 merkt sich so die Task, die es mit
            WinExec startet - hier endet sie oft, bevor WinExec zurueckkehrt */
@@ -318,7 +342,7 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
    fuer eine Datei, die es nicht gibt, nicht. -> 0 ok, 4 = ohne WIN16.DLL */
 int task_start(LPCSTR path, LPCSTR args, WORD show)
 {
-    if (!w16_on && fx_kind(path) < 0)
+    if (!w16_on && fx_kind(path) < 0)           /* setzt auch fx_pe      */
         return 2;
     return w16_need() ? task_start16(path, args, show) : 4;
 }
@@ -2717,7 +2741,7 @@ static const char __far xc_log[] = "Schutzverletzung, Task ";
 static const char __far xc_gui[] = "Oberfl\xE4" "che";
 void gdi_xreset(void);
 short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
-static void xc_arm(void)
+void xc_arm(void)
 {
     fapi_call(NK_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
 }
@@ -2743,6 +2767,10 @@ static void xc_stack(struct fapi_xcpt_info FAR *i)
 void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
 {
     int t = cur_task;
+    /* Ausnahme im 32-Bit-Teil eines Programms: Stapel vergroessern oder
+       seine Ausnahmebehandlung rufen - kehrt dann nicht zurueck, sonst
+       1 = sein Stapel ist flach (SP allein sagt dann nichts)             */
+    int flat = !i->thread && t >= 0 && wt[t].used && w32_task(t) && w32_xcpt(i);
     gdi_xreset();
     if (i->thread || t < 0 || !wt[t].used || wt[t].state == WT_DEAD) {
         _wsprintf(xc_msg, xc_fmtg, i->vec, i->cs, i->ip, i->err, t, i->thread);
@@ -2754,7 +2782,8 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
         DosExit(255);
     }
     glogfn(xc_log, t);
-    xc_stack(i);
+    if (!flat)
+        xc_stack(i);
     _wsprintf(xc_msg, xc_fmt, px_is(t) ? (LPCSTR)xc_gui : (LPCSTR)wt[t].name,
               i->vec, i->cs, i->ip, i->err);
     glogs("", xc_msg);

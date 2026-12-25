@@ -493,11 +493,35 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        Groesse und Zusage bleiben - der
                                        Zugriff kann nicht scheitern (6.7,
                                        Arbeitspuffer der GUI) */
+#define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-1024) ->
+                                       erster von drei Selektoren: flach
+                                       Code, flach Daten (32 Bit, Grenze =
+                                       Fensterende), letzter Platz als
+                                       16-Bit-Daten (belegt). Alles andere
+                                       ist nur vorgemerkt (Win32s, Probe
+                                       W0); DosFreeSeg auf den zweiten gibt
+                                       das Fenster frei                 */
+#define SEG_W32MEM          18      /* CX = flacher Datenselektor, DS:DX =
+                                       struct fapi_w32mem: Auftrag op fuer
+                                       alle Seiten von off bis off + len - 1,
+                                       nie die ersten 64 KB             */
+struct fapi_w32mem { unsigned long off, len; unsigned short op; };
+#define W32M_COMMIT         0       /* belegen (genullt beim ersten Zugriff,
+                                       schon Belegtes bleibt)           */
+#define W32M_FREE           1       /* freigeben                        */
+#define W32M_RW             2       /* Zugriff: alles, nur lesen, keiner
+                                       (nur belegte Seiten)             */
+#define W32M_RO             3
+#define W32M_NONE           4
+#define W32M_TEST           5       /* -> 0, wenn alle beschreibbar sind */
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
     unsigned short thread;              /* 0 Hauptthread, 1 anderer       */
     unsigned long  cr2;                 /* #PF: Adresse                   */
+    unsigned long  eip, esp, eflags;    /* 6.8: ungekuerzt (32-Bit-Code)  */
+    unsigned long  edi, esi, ebp, ebx, edx, ecx, eax;
+    unsigned short fs, gs;
 };
 #define FAPI_MODULE         0x67    /* DLLs zur Laufzeit (6.5, wie
                                        DosLoadModule/DosFreeModule/

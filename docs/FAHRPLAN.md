@@ -247,10 +247,11 @@ darf schon laufen).
   erst mit 7.0“. In der 6.8 laufen sie in Ring 3, der Kernel bleibt
   16 Bit. 5.x bekommt nichts davon.
 
-Stand: Die Probe W0 ist fertig (Fenster, Zeichnen, in 86Box gemessen), auf dem
-eigenen Zweig `claude/project-thread-15xrp4`, dort auch das Konzept
-`docs/WIN32S.md`. Es beschreibt nur Win32s und schließt Windows-95-
-Programme mit Threads noch aus; vor Beginn ist es um Win32c zu ergänzen.
+Stand: Die Stufe W1 ist fertig (25.12.2026): `WIN32S.DLL` und eine eigene
+`KERNEL32.DLL` mit PE-Lader, Ausnahmen und TLS, `docs/WIN32S.md` „Stand W1“.
+Als Nächstes W2 (USER32/GDI32, FreeCell). Das Konzept beschreibt nur Win32s
+und schließt Windows-95-Programme mit Threads noch aus; vor den
+Windows-95-Teilen ist es um Win32c zu ergänzen.
 
 Vorschläge, noch nicht entschieden:
 

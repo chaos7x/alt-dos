@@ -1598,6 +1598,12 @@ static struct desc __far *own_seg(int t, unsigned sel)
    Speichers im Programmbereich ---- */
 unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 #define LDT_FIRST 2
+/* volle Grenze eines Deskriptors (Bits 16-19, G = 4-KB-Schritte) */
+static unsigned long desc_lim(struct desc __far *d)
+{
+    unsigned long l = d->limit | ((unsigned long)(d->rsv & 0x0F) << 16);
+    return d->rsv & 0x80 ? l << 12 | 0xFFF : l;
+}
 /* lineare Seite lp in einem eigenen Segment (kein Alias) des Programmbereichs? */
 static int own_lp(int t, unsigned long lp)
 {
@@ -1606,8 +1612,9 @@ static int own_lp(int t, unsigned long lp)
     for (i = LDT_FIRST; i < n; i++) {
         d = LDT(t, i);
         if (d->access && !(d->rsv & D_ALIAS) && !SH(i) && sa_is(d) &&
-            (sa_lp(d) >> 4) == (lp >> 4))
-            return 1;
+            ((sa_lp(d) + (D_W32(d) ? desc_lim(d) >> 12 : 0)) >> 4) == (lp >> 4))
+            return 1;                   /* Win32-Fenster: nur der letzte
+                                           Platz ist sicher belegt        */
     }
     return 0;
 }
@@ -1627,12 +1634,6 @@ static unsigned ldt_run(int t, unsigned k)
         if (!kf_ldt_need(t, n + k + 8) || LDTN(t) == n)
             return 0;
     }
-}
-/* volle Grenze eines Deskriptors (Bits 16-19, G = 4-KB-Schritte) */
-static unsigned long desc_lim(struct desc __far *d)
-{
-    unsigned long l = d->limit | ((unsigned long)(d->rsv & 0x0F) << 16);
-    return d->rsv & 0x80 ? l << 12 | 0xFFF : l;
 }
 
 static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
@@ -1678,12 +1679,54 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         }
         return USEL(i);
     }
+    if (op == SEG_W32WIN) {             /* a Plaetze: flach Code, flach
+                                           Daten, letzter Platz 16 Bit    */
+        unsigned long lim = ((unsigned long)a << 4) - 1;
+        if (a < 4 || a > 1024 || !(lp = sa_wnew(a)))
+            return FAPI_ERROR;
+        k = sa_wmem(lp + ((unsigned long)(a - 1) << 4), 16);
+        if (k == 0xFFFF || !(i = ldt_run(t, 3))) {
+            sa_wfree(lp, a);
+            return FAPI_ERROR;
+        }
+        alloc_units += k;
+        sa_desc(LDT(t, i), lp, (unsigned)lim, ACC_UCODE, 0xC0 | D_ALIAS);
+        sa_desc(LDT(t, i + 1), lp, (unsigned)lim, ACC_UDATA, 0xC0);
+        sa_desc(LDT(t, i + 2), lp + ((unsigned long)(a - 1) << 4), 0xFFFF,
+                ACC_UDATA, D_ALIAS);
+        return USEL(i);
+    }
     k = a >> 3;
     if (!(a & 4) || k < LDT_FIRST || k >= LDTN(t) || SH(k))
         return FAPI_ERROR;
     d = LDT(t, k);
     if (!d->access)
         return FAPI_ERROR;
+    if (op == SEG_W32MEM) {             /* Seiten im Fenster a belegen    */
+        struct fapi_w32mem __far *m = MK_FP(ds, b);
+        unsigned long n;
+        if (!D_W32(d) || !kf_user_ok(ds, b, sizeof(*m), 0))
+            return FAPI_ERROR;
+        lp = m->off >> 12;
+        n = m->len;
+        if (!n || lp < 16 || n > desc_lim(d) || m->off > desc_lim(d) - (n - 1))
+            return FAPI_ERROR;
+        n = ((m->off + n - 1) >> 12) - lp + 1;
+        lp += sa_lp(d);
+        if (m->op != W32M_COMMIT) {
+            if (m->op > W32M_TEST)
+                return FAPI_ERROR;
+            k = sa_wset(lp, (unsigned)n, m->op);
+            if (m->op == W32M_FREE)
+                alloc_units -= k;
+            return m->op == W32M_TEST && k ? FAPI_ERROR : 0;
+        }
+        k = sa_wmem(lp, (unsigned)n);
+        if (k == 0xFFFF)
+            return FAPI_ERROR;
+        alloc_units += k;
+        return 0;
+    }
     switch (op) {
     case SEG_ALIAS:                     /* Alias (Daten/Code) auf a       */
         if (!(i = ldt_run(t, 1)))
@@ -1747,7 +1790,7 @@ void __far ne_hreset(int t)
 
 unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 {
-    if (op >= SEG_ALIAS && op <= SEG_HUGE)
+    if ((op >= SEG_ALIAS && op <= SEG_HUGE) || op == SEG_W32WIN || op == SEG_W32MEM)
         return sel_ops(t, op, a, b, ds);
     {
     struct desc __far *d;
@@ -1959,6 +2002,8 @@ static unsigned ne_r3x(int t, int th, struct v86_frame *f)
     unsigned short __far *x = TXCPT(t);
     struct fapi_xcpt_info __far *i;
     unsigned sp;
+    unsigned long cr2 = xc_cr2();       /* bevor unten ein Zugriff auf den
+                                           Handlerstapel selbst fehlt      */
     if (!x[1] || (f->r.eflags & 0x20000UL))
         return 1;
     if (f->vec == 14 && swap_pf())      /* ausgelagerte Seite: wie kx_call */
@@ -1977,7 +2022,14 @@ static unsigned ne_r3x(int t, int th, struct v86_frame *f)
     i->ds = f->ds;
     i->es = f->es;
     i->thread = th != t;
-    i->cr2 = f->vec == 14 ? xc_cr2() : 0;
+    i->cr2 = f->vec == 14 ? cr2 : 0;
+    i->eip = f->r.eip;
+    i->esp = f->r.esp;
+    i->eflags = f->r.eflags;
+    i->edi = f->edi; i->esi = f->esi; i->ebp = f->ebp;
+    i->ebx = f->ebx; i->edx = f->edx; i->ecx = f->ecx; i->eax = f->eax;
+    i->fs = ((unsigned short *)f)[-1];  /* start.asm .pm: GS, FS unter ES */
+    i->gs = ((unsigned short *)f)[-2];
     f->r.ss = x[3];
     f->r.esp = sp;
     f->r.cs = x[1];
@@ -2167,6 +2219,10 @@ static unsigned ne_r3int1(int t, void *fv)
     unsigned __far *s;
     if (t >= 0 && t < NTASK)
         t = PR(t);                      /* Handler gilt fuer den Prozess  */
+    /* Stapel ist das flache Fenster eines Win32-Programms: nichts davon
+       (alles rechnet mit 16-Bit-IP/SP), gleich an SEG_XCPTHND            */
+    if (!(f->r.eflags & 0x20000UL) && !kf_user_ok((unsigned)f->r.ss, 0, 0, 1))
+        return 1;
     if (t >= 0 && t < NTASK && f->vec == 11)
         return ne_r3np(t, f);
     if (t >= 0 && t < NTASK && f->vec == 13 && ((unsigned)f->err & 0xFFFC) == 0x40 &&

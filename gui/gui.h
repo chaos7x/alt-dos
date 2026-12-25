@@ -268,9 +268,11 @@ int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
 int   np_load(WORD sel, WORD ip, WORD cs);    /* #NP (gcrt np_entry) */
-extern BYTE w16_on;                     /* WIN16.DLL ist geladen          */
+extern BYTE w16_on, w32_on;             /* WIN16.DLL, WIN32S.DLL geladen  */
 int   w16_need(void);                   /* laden, 0 = geht nicht          */
+int   w32_need(void);
 void  w16_stubs(void);
+extern BYTE fx_pe;                      /* gsrv.c fx_kind: Datei ist ein PE */
 int   fx_kind(LPCSTR path);             /* gsrv.c                         */
 void  gx_discard(void);                         /* eigene Codesegmente verwerfbar (A3) */
 void  w16_patch(WORD sel);                       /* PatchCodeHandle      */

@@ -703,11 +703,19 @@ W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x wing ole2 stg olereg olerp
 for f in $W16FILES; do
     wcc $GXFLAGS $W16C -fo=$B/gui_$f.o gui/$f.c
 done
-python3 tools/w16split.py class $(for f in exports ole $W16FILES; do echo $B/gui_$f.o; done) || exit 1
+python3 tools/w16split.py class W16_DATA $(for f in exports ole $W16FILES; do echo $B/gui_$f.o; done) || exit 1
 wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
+# WIN32S.DLL (6.8, docs/WIN32S.md): ebenso mit W32CODE und W32_DATA, geladen
+# beim ersten 32-Bit-Programm
+W32FILES="w32 w32api"
+for f in $W32FILES; do
+    wcc $GXFLAGS -nc=W32CODE -i=include -fo=$B/gui_$f.o gui/$f.c
+done
+python3 tools/w16split.py class W32_DATA $(for f in $W32FILES; do echo $B/gui_$f.o; done) || exit 1
+nasm -f obj -o $B/gui_w32thk.o gui/w32thk.asm
 # cursor hinter acq: das Segment von menu bis commdlg ist fast voll
 o() { for f in "$@"; do printf "%s" "$c$B/gui_$f.o"; c=,; done; c=; }
 c=
@@ -715,10 +723,12 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       order clname BEGDATA clname DATA clname BSS clname STACK clname CODE \
             clname FAR_DATA clname W16CODE clname W16_DATA \
+            clname W32CODE clname W32_DATA \
       file $(o gcrt main krnl w16ldr) \
       file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
       file $(o $GXFILES) \
-      file $(o exports ole $W16FILES)
+      file $(o exports ole $W16FILES) \
+      file $(o $W32FILES w32thk)
 # Druckmodule (Druck-DDI, include/pdi.h, docs/DDI.md): NE-DLLs ohne
 # Datensegment fuer DosLoadModule, 286-Code (-2, wie auf 5.x), Texte im
 # Code (-zc), DS bleibt das der GUI (-zdp, nie umgeladen); keine Relokationen,
@@ -740,7 +750,7 @@ if ! python3 - $B/gui.map <<'EOF'
 import re, sys
 bad = 0
 for l in open(sys.argv[1], encoding='latin-1'):
-    m = re.match(r'(\w+_TEXT)\s+(?:W16)?CODE\s+AUTO\s+\w+:(\w+)\s+(\w+)', l)
+    m = re.match(r'(\w+_TEXT)\s+(?:W16|W32)?CODE\s+AUTO\s+\w+:(\w+)\s+(\w+)', l)
     if m and int(m.group(2), 16) + int(m.group(3), 16) > 0xFFF0:
         print('FEHLER: gui.map - Codesegment mit %s reicht ueber FFF0h' % m.group(1))
         bad = 1
@@ -749,8 +759,22 @@ EOF
 then
     exit 1
 fi
-# WIN16.DLL herausteilen und die Grenze pruefen
-python3 tools/w16split.py split $B gui/win16.txt || exit 1
+# WIN16.DLL und WIN32S.DLL herausteilen und die Grenzen pruefen
+python3 tools/w16split.py split $B gui/win16.txt gui/win32s.txt || exit 1
+# KERNEL32.DLL (win32/, docs/WIN32S.md): 32-Bit-DLL an fester Adresse, ohne
+# Laufzeitbibliothek; Exporte und die Importe aus WIN32S.DLL nennt w32exp.py
+K32FLAGS="-q -bt=nt -mf -3s -s -zl -zls -zld -zp8 -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h"
+K32OBJ=$B/k32asm.o
+nasm -f obj -o $B/k32asm.o win32/k32asm.asm
+for f in str mem ldr file nls misc seh; do
+    wcc386 $K32FLAGS -fo=$B/k32$f.o win32/k32$f.c
+    K32OBJ=$K32OBJ,$B/k32$f.o
+done
+python3 tools/w32exp.py gui/w32api.c $B/k32*.o -- win32/*.c win32/*.asm > $B/k32.lnk || exit 1
+wlink option quiet format windows nt dll runtime windows=3.10 name $B/kernel32.dll \
+      option nodefaultlibs, offset=0x3F00000 option map=$B/kernel32.map \
+      file $K32OBJ @$B/k32.lnk
+python3 tools/petrim.py $B/kernel32.dll || exit 1
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/hellow.o gui/demo/hellow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
@@ -782,6 +806,31 @@ python3 tools/w16imp.py $B/w16test.o $B/w16crt.o > $B/w16test.lnk
 wlink option quiet format windows name $B/w16test.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/w16test.o @$B/w16test.lnk
+# Win32s: 32-Bit-Programm W32TEST.EXE und dieselbe Quelle fuer
+# Win16 (W32TST16.EXE) zum Vergleich der Kosten (nur Platte, \DEMO)
+wcc386 -q -bt=nt -mf -3s -s -zl -zls -ox -wx -we -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32test.o tests/win32/w32test.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32test.exe \
+      option nodefaultlibs, start=_start option stack=65536 file $B/w32test.o \
+      library $WATCOM/lib386/nt/kernel32.lib,$WATCOM/lib386/nt/user32.lib,$WATCOM/lib386/nt/gdi32.lib
+wcc -q -bt=windows -zW -ms -s -zl -zls -3 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/w32tst16.o tests/win32/w32test.c
+python3 tools/w16imp.py $B/w32tst16.o $B/w16crt.o > $B/w32tst16.lnk
+wlink option quiet format windows name $B/w32tst16.exe \
+      option stack=8192, heapsize=1024 option nodefaultlibs \
+      file $B/w16crt.o,$B/w32tst16.o @$B/w32tst16.lnk
+# W32KTEST.EXE und W32KDLL.DLL: Pruefprogramm fuer KERNEL32, Lader und
+# Ausnahmen (nur Platte, \DEMO), mit der C-Laufzeit von Open Watcom
+W32T="-q -bt=nt -mf -3s -s -zl -zls -os -wx -we -i=$WATCOM/h/nt -i=$WATCOM/h"
+wcc386 $W32T -fo=$B/w32kdll.o tests/win32/w32kdll.c
+wlink option quiet format windows nt dll runtime windows=3.10 name $B/w32kdll.dll \
+      option nodefaultlibs, offset=0x400000 @tests/win32/w32kdll.lnk file $B/w32kdll.o
+wcc386 -q -bt=nt -mf -3s -s -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32ktest.o tests/win32/w32ktest.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32ktest.exe \
+      option stack=0x100000 file $B/w32ktest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib
+wrc -q -bt=nt -i=$WATCOM/h/nt -i=$WATCOM/h -fo=$B/w32ktest.res tests/win32/w32ktest.rc $B/w32ktest.exe
 # Pruefprogramm der Aufnahme in MMSYSTEM (nur Platte, docs/MULTIMEDIA.md)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/mmtest.o gui/demo/mmtest.c
@@ -959,7 +1008,7 @@ DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TA
 # Werkzeuge der Setup-Diskette 2 (Packprogramme, GNU-Textwerkzeuge, ...)
 HDDOS="$B/task_setver.exe SETVER.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
 # Testprogramme (Setup-Diskette 2)
-HDDEMO="$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_colors.exe COLORS.EXE  $B/task_mousetst.exe MOUSETST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
+HDDEMO="$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w32test.exe W32TEST.EXE  $B/w32tst16.exe W32TST16.EXE  $B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_colors.exe COLORS.EXE  $B/task_mousetst.exe MOUSETST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
 # Startabbild der DOS-Box (Phase 3): 360-KB-Diskette mit FreeDOS-Bootsektor,
 # KERNEL.SYS zuerst (der Bootsektor folgt der FAT-Kette), FreeCOM, BOXSHELL
 echo "DOS-Box: Startabbild freedos.img"
@@ -989,7 +1038,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # GUI.EXE, Diskette 3 war voll)
 HDSYS3="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR"   # Druckmodule (Druck-DDI, 17.12.2026)
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
-HDSYS6="$B/win16.dll WIN16.DLL"
+HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module

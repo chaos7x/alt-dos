@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""WIN16.DLL aus GUI.EXE herausteilen (docs/GUI-WIN16.md "WIN16.DLL")
+"""WIN16.DLL und WIN32S.DLL aus GUI.EXE herausteilen (docs/GUI-WIN16.md
+"WIN16.DLL", docs/WIN32S.md)
 
-    w16split.py class DATEI.o ...       ferne Daten in die Klasse W16_DATA
-    w16split.py split BUILD ERLAUBT     BUILD/gui.exe teilen -> BUILD/win16.dll
+    w16split.py class W16_DATA DATEI.o ...   ferne Daten in diese Klasse
+    w16split.py split BUILD ERLAUBT16 ERLAUBT32
+                    BUILD/gui.exe teilen -> BUILD/win16.dll, BUILD/win32s.dll
 
-GUI.EXE und die Win16-Schicht werden in einem Lauf gelinkt (gemeinsame
+GUI.EXE und beide Schichten werden in einem Lauf gelinkt (gemeinsame
 DGROUP, direkte Aufrufe, Quellen bleiben, wo sie sind). `split` nimmt danach
-die Segmente der Klassen W16CODE und W16_DATA heraus: in GUI.EXE bleiben
-leere Plaetze (keine Dateistelle, 1 Byte), WIN16.DLL ist eine NE-Datei mit
-derselben Segmenttabelle und Inhalt nur in diesen Segmenten. gui/w16ldr.c
-(w16_need) fuellt die Plaetze beim ersten Win16-Programm. Beide Dateien
-bekommen dieselbe Kennung (CRC-32 des ungeteilten Programms) im NE-Kopf + 8.
+die Segmente der Klassen W16CODE und W16_DATA (WIN16.DLL) bzw. W32CODE und
+W32_DATA (WIN32S.DLL) heraus: in GUI.EXE bleiben leere Plaetze (keine
+Dateistelle, 1 Byte fuer WIN16.DLL, 2 Byte fuer WIN32S.DLL), die DLLs sind
+NE-Dateien mit derselben Segmenttabelle und Inhalt nur in ihren Segmenten.
+gui/w16ldr.c (w16_need, w32_need) fuellt die Plaetze beim ersten Win16- bzw.
+Win32-Programm. Alle Dateien bekommen dieselbe Kennung (CRC-32 des
+ungeteilten Programms) im NE-Kopf + 8.
 
 Geprueft wird die Grenze: aus den Segmenten von GUI.EXE duerfen Relokationen
-nur auf die Funktionen in ERLAUBT (gui/win16.txt) zeigen, auf ferne Daten von
-WIN16.DLL gar nicht.
+nur auf die Funktionen in ERLAUBT16 (gui/win16.txt) zeigen, aus GUI.EXE und
+WIN16.DLL nur auf die in ERLAUBT32 (gui/win32s.txt), auf ferne Daten der
+DLLs gar nicht.
 """
 import re
 import struct
@@ -25,8 +30,8 @@ import zlib
 NL_POS = 0x34           # wie tools/nls.py
 
 
-def klasse(files):
-    """OMF: Klassenname FAR_DATA -> W16_DATA in den LNAMES (gleich lang;
+def klasse(name, files):
+    """OMF: Klassenname FAR_DATA -> name in den LNAMES (gleich lang;
     -nc= von wcc nennt nur die Klasse des Codes um)"""
     for f in files:
         d, p, n = bytearray(open(f, 'rb').read()), 0, 0
@@ -36,7 +41,7 @@ def klasse(files):
                 q, e = p + 3, p + 2 + l
                 while q < e:
                     if d[q + 1:q + 1 + d[q]] == b'FAR_DATA':
-                        d[q + 1:q + 9] = b'W16_DATA'
+                        d[q + 1:q + 9] = name
                         n += 1
                     q += 1 + d[q]
                 d[e] = -sum(d[p:e]) & 0xFF              # Pruefsumme
@@ -93,7 +98,36 @@ def texte_an(d, teile):
     return d + body
 
 
-def teilen(build, erlaubt):
+# Datei, Modulname, Klassen, Byte je leerem Platz in GUI.EXE (w16_stubs)
+DLLS = (('win16.dll', 'WIN16', {'W16CODE', 'W16_DATA'}, 1),
+        ('win32s.dll', 'WIN32S', {'W32CODE', 'W32_DATA'}, 2))
+
+
+def grenze(segs, sym, von, nach, erlaubt, wer):
+    """aus den Segmenten `von` nur Erlaubtes in `nach` -> Zahl der Namen"""
+    frei = {l.split('#')[0].strip() for l in open(erlaubt, encoding='latin-1')} - {''}
+    bad, used = {}, set()
+    for s in von:
+        _, rel, fl, _ = segs[s - 1]
+        for k in range(2, len(rel), 8):
+            src, rf, off, a, b = struct.unpack_from('<BBHHH', rel, k)
+            if rf & 3 or (a & 0xFF) not in nach:
+                continue
+            nm = sym.get((a & 0xFF, b), '%04x:%04x' % (a & 0xFF, b))
+            if segs[(a & 0xFF) - 1][2] & 1:
+                nm += ' (Daten)'
+            used.add(nm)
+            if nm not in frei:
+                bad.setdefault(nm, set()).add(s)
+    if bad:
+        sys.exit('w16split.py: Zugriff auf %s, der nicht in %s steht:\n  ' % (wer, erlaubt) + '\n  '.join(
+            '%s aus Segment %s' % (nm, ', '.join(map(str, sorted(s)))) for nm, s in sorted(bad.items())))
+    if frei - used:
+        sys.exit('w16split.py: %s nennt Unbenutztes: %s' % (erlaubt, ', '.join(sorted(frei - used))))
+    return len(used)
+
+
+def teilen(build, *erlaubt):
     d = open(build + '/gui.exe', 'rb').read()
     klassen, sym = karte(build + '/gui.map')
     ne = struct.unpack_from('<I', d, 0x3C)[0]
@@ -107,34 +141,24 @@ def teilen(build, erlaubt):
         if so and fl & 0x100:
             rel = d[p + l:p + l + 2 + 8 * struct.unpack_from('<H', d, p + l)[0]]
         segs.append((d[p:p + l], rel, fl, mn))
-    w16 = {s for s, k in klassen.items() if k <= {'W16CODE', 'W16_DATA'}}
-    for s, k in klassen.items():
-        if s not in w16 and k & {'W16CODE', 'W16_DATA'}:
-            sys.exit('w16split.py: Segment %d mischt %s' % (s, ', '.join(sorted(k))))
-    if not w16:
-        sys.exit('w16split.py: keine Segmente der Klasse W16CODE')
+    alle = set(range(1, n + 1))
+    teile, rest = [], set(alle)
+    for (datei, modul, kl, leer), erl in zip(DLLS, erlaubt):
+        wer = {s for s, k in klassen.items() if k <= kl}
+        for s, k in klassen.items():
+            if s not in wer and k & kl:
+                sys.exit('w16split.py: Segment %d mischt %s' % (s, ', '.join(sorted(k))))
+        if not wer:
+            sys.exit('w16split.py: keine Segmente fuer ' + datei)
+        rest -= wer
+        teile.append((datei, modul, wer, leer, erl))
+    platz = {s: t[3] for t in teile for s in t[2]}
 
-    # Grenze pruefen
-    frei = {l.split('#')[0].strip() for l in open(erlaubt, encoding='latin-1')} - {''}
-    bad, used = {}, set()
-    for i, (_, rel, fl, _) in enumerate(segs):
-        if i + 1 in w16:
-            continue
-        for k in range(2, len(rel), 8):
-            src, rf, off, a, b = struct.unpack_from('<BBHHH', rel, k)
-            if rf & 3 or (a & 0xFF) not in w16:
-                continue
-            nm = sym.get((a & 0xFF, b), '%04x:%04x' % (a & 0xFF, b))
-            if segs[(a & 0xFF) - 1][2] & 1:
-                nm += ' (Daten)'
-            used.add(nm)
-            if nm not in frei:
-                bad.setdefault(nm, set()).add(i + 1)
-    if bad:
-        sys.exit('w16split.py: GUI.EXE greift in WIN16.DLL (nicht in %s):\n  ' % erlaubt + '\n  '.join(
-            '%s aus Segment %s' % (nm, ', '.join(map(str, sorted(s)))) for nm, s in sorted(bad.items())))
-    if frei - used:
-        sys.exit('w16split.py: %s nennt Unbenutztes: %s' % (erlaubt, ', '.join(sorted(frei - used))))
+    # Grenzen pruefen
+    von, rufe = set(rest), []
+    for datei, modul, wer, leer, erl in teile:
+        rufe.append(grenze(segs, sym, sorted(von), wer, erl, datei.upper()))
+        von |= wer
 
     kenn = zlib.crc32(d)
     nl = texte(d)
@@ -154,39 +178,40 @@ def teilen(build, erlaubt):
             elif i + 1 in wer:
                 e = (0, 0, fl, mn)
             else:
-                e = (0, 0, fl & ~0x100, 1)
+                e = (0, 0, fl & ~0x100, platz.get(i + 1, 1))
             struct.pack_into('<HHHH', o, tpos + 8 * i, *e)
         struct.pack_into('<I', o, npos + 8, kenn)
         return texte_an(o, [(l, [x for x in t if x[0] in wer]) for l, t in nl])
 
-    alle = set(range(1, n + 1))
     exe = bytearray(d[:kopf_ende])
     exe[NL_POS:NL_POS + 8] = bytes(8)
-    exe = bauen(exe, ne, ne + tab, alle - w16)
+    exe = bauen(exe, ne, ne + tab, rest)
 
-    # WIN16.DLL: MZ-Kopf und Stub wie GUI.EXE, NE-Kopf neu (Bibliothek ohne
-    # Datensegment, ohne Eintraege, Modulname WIN16)
-    name = b'\x05WIN16\0\0\0'
-    t = 0x40 + 8 * n
-    h = bytearray(0x40)
-    h[0:4] = d[ne:ne + 4]
-    for off, v in ((0x04, t + len(name) + 1), (0x06, 2), (0x0C, 0x8000), (0x1C, n), (0x22, 0x40),
-                   (0x24, t), (0x26, t), (0x28, t + len(name)), (0x2A, t + len(name)), (0x32, al)):
-        struct.pack_into('<H', h, off, v)
-    h[0x36] = d[ne + 0x36]
-    h[0x3E:0x40] = d[ne + 0x3E:ne + 0x40]
-    mz = bytearray(d[:ne])
-    mz[NL_POS:NL_POS + 8] = bytes(8)
-    dll = bauen(mz + h + bytes(8 * n) + name + b'\0' + b'\0\0', ne, ne + 0x40, w16)
+    # DLLs: MZ-Kopf und Stub wie GUI.EXE, NE-Kopf neu (Bibliothek ohne
+    # Datensegment, ohne Eintraege)
+    txt = ''
+    for (datei, modul, wer, leer, erl), nr in zip(teile, rufe):
+        name = bytes((len(modul),)) + modul.encode() + b'\0\0\0'
+        t = 0x40 + 8 * n
+        h = bytearray(0x40)
+        h[0:4] = d[ne:ne + 4]
+        for off, v in ((0x04, t + len(name) + 1), (0x06, 2), (0x0C, 0x8000), (0x1C, n), (0x22, 0x40),
+                       (0x24, t), (0x26, t), (0x28, t + len(name)), (0x2A, t + len(name)), (0x32, al)):
+            struct.pack_into('<H', h, off, v)
+        h[0x36] = d[ne + 0x36]
+        h[0x3E:0x40] = d[ne + 0x3E:ne + 0x40]
+        mz = bytearray(d[:ne])
+        mz[NL_POS:NL_POS + 8] = bytes(8)
+        dll = bauen(mz + h + bytes(8 * n) + name + b'\0' + b'\0\0', ne, ne + 0x40, wer)
+        open(build + '/' + datei, 'wb').write(dll)
+        txt += ', %s %d Byte (%d Segmente, %d Aufrufe hinein)' % (datei.upper(), len(dll), len(wer), nr)
     open(build + '/gui.exe', 'wb').write(exe)
-    open(build + '/win16.dll', 'wb').write(dll)
-    print('  GUI.EXE %d Byte, WIN16.DLL %d Byte (%d Segmente), Kennung %08X, %d Aufrufe hinein'
-          % (len(exe), len(dll), len(w16), kenn, len(used)))
+    print('  GUI.EXE %d Byte%s, Kennung %08X' % (len(exe), txt, kenn))
 
 
-if len(sys.argv) > 2 and sys.argv[1] == 'class':
-    klasse(sys.argv[2:])
-elif len(sys.argv) == 4 and sys.argv[1] == 'split':
-    teilen(sys.argv[2], sys.argv[3])
+if len(sys.argv) > 3 and sys.argv[1] == 'class':
+    klasse(sys.argv[2].encode(), sys.argv[3:])
+elif len(sys.argv) == 5 and sys.argv[1] == 'split':
+    teilen(*sys.argv[2:])
 else:
     sys.exit(__doc__)

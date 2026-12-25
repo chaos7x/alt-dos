@@ -1307,23 +1307,35 @@ far_copy_:
         pop     si
         ret     2
 
+; gemeinsames Ende der beiden folgenden: AX = Selektor. Flache Daten
+; (D-Bit, Fenster eines Win32-Programms, SEG_W32WIN) nimmt der Kernel nicht
+; an - dort kann jede Seite fehlen, der Fehler laege dann im Kernel
+sel_flat:
+        push    eax
+        movzx   eax, ax
+        lar     eax, eax
+        and     eax, 400800h            ; D/B und Code
+        cmp     eax, 400000h
+        pop     eax
+        je      .no
+        mov     ax, 1
+        ret
+.no:    xor     ax, ax
+        ret
+
 ; unsigned sel_readable(unsigned sel)  - 1, wenn Ring 3 lesen darf
 global sel_readable_
 sel_readable_:
         verr    ax
-        mov     ax, 0
-        jnz     .no
-        inc     ax
-.no:    ret
+        jnz     sel_flat.no
+        jmp     sel_flat
 
 ; unsigned sel_writable(unsigned sel)  - 1, wenn Ring 3 schreiben darf
 global sel_writable_
 sel_writable_:
         verw    ax
-        mov     ax, 0
-        jnz     .no
-        inc     ax
-.no:    ret
+        jnz     sel_flat.no
+        jmp     sel_flat
 
 ; unsigned sel_limit(unsigned sel)
 global sel_limit_

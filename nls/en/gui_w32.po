@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/w32.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"%s: Ausnahme %08lX bei %08lX (Adresse %08lX). "
+"Das Programm wird beendet."
+msgstr ""
+"%s: exception %08lX at %08lX (address %08lX). "
+"The program will close."
+
+msgid "%s kann nicht gestartet werden: %s"
+msgstr "%s cannot be started: %s"

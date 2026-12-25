@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Win32s (6.8): Grenze zwischen KERNEL32.DLL (win32/, 32 Bit) und
+ * WIN32S.DLL (gui/w32.c, gui/w32api.c, 16 Bit) - docs/WIN32S.md.
+ *
+ * Fenster eines Programms (64 MB, Adressen darin):
+ *   00010000  frei fuer EXE, DLLs, VirtualAlloc
+ *   03E00000  Stapel, waechst nach unten in vorgemerkten Raum
+ *   03F00000  KERNEL32.DLL
+ *   03FE0000  Stummel fuer die Importe von KERNEL32.DLL
+ *   03FF0000  Umschlag: derselbe Speicher mit einem 16-Bit-Selektor
+ */
+#ifndef W32SYS_H
+#define W32SYS_H
+
+#define W32_WIN         0x04000000UL
+#define W32_STKTOP      0x03F00000UL    /* Ende des Stapels               */
+#define W32_K32BASE     0x03F00000UL
+#define W32_STUBS       0x03FE0000UL
+#define W32_ENV         0x03FF0000UL
+
+/* im Umschlag */
+#define W32E_TEB        0x0400          /* FS:0, 1 KB                     */
+#define W32E_START      0x0800          /* struct w32start                */
+#define W32E_DTA        0x0F00          /* INT 21h 4Eh/4Fh                */
+#define W32E_IO         0x1000          /* Puffer fuer SysDos, SysInfo    */
+#define W32E_IOSZ       0x4000
+#define W32E_STK        0x5000          /* darueber: 16-Bit-Stapel        */
+
+/* Aufruf einer 16-Bit-Funktion aus dem Fenster (gui/w32thk.asm):
+     mov eax, Umschlag << 16 | Zahl der Argumente
+     mov ecx, Fernzeiger
+     call far w32_entry
+     ret  Zahl * 4                                                        */
+#define W32_STUBSZ      20
+
+struct w32start {                       /* von w32_load an KrnlStart      */
+    unsigned long  exe_base, exe_size;  /* Wunschadresse, Laenge          */
+    unsigned long  stk_low;             /* Anfang des Stapelraums         */
+    unsigned long  k32_size;
+    unsigned long  dispatch;            /* <- KrnlStart: Ausnahmen        */
+    unsigned short show, tid;
+    unsigned short envsel, entry_ofs, entry_sel;    /* fuer Stummel       */
+    unsigned short pad;
+    char path[260];                     /* CP der Dateinamen (OEM)        */
+    char cmd[512];                      /* ANSI                           */
+};
+
+struct w32regs {                        /* SysDos: INT 21h, DS = ES =
+                                           Umschlag, steht in W32E_IO - 32 */
+    unsigned short ax, bx, cx, dx, si, di, ds, es, cf;
+};
+#define W32E_REGS       (W32E_IO - 32)
+
+struct w32find { unsigned long fn, nargs; };
+
+struct w32info {                        /* SysInfo -> Puffer              */
+    unsigned long ram_kb, free_kb, swap_kb, swapfree_kb;
+    unsigned long oemcp, drives, cpu;   /* cpu = 3, 4, 5 ...              */
+};
+
+/* Funktionen fuer KERNEL32.DLL ("W32SYS" in gui/w32api.c), alle stdcall:
+   SysFind(DLL, Name, struct w32find *)  1 gefunden, 0 fehlt, 2 DLL fehlt
+   SysMem(op, off, len)                  op = W32M_*, 0 = Erfolg
+   SysDos(struct w32regs *)              -> CF
+   SysInfo()                             fuellt W32E_IO
+   SysEnv()                              Umgebung -> W32E_IO, Laenge
+   SysFault(Kennung, EIP, Adresse)       Meldung, beendet das Programm
+   SysFail(Text)                         ebenso, Laden gescheitert
+   SysExit(Rueckgabewert)
+   SysDriveType(Nr)                      wie GetDriveType von Win16
+   SysAlive(hInst)                       laeuft diese Task noch?
+   SysLog(Text)                          GUI.LOG                          */
+#endif
