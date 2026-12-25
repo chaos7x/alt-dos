@@ -5944,3 +5944,22 @@ Bleibt: maximierte Hauptfenster zeigen ihren Rahmen (Entwurf); Alt allein
 öffnet in StarOffice das Menü nicht (F10 geht); in WordPerfect kleine
 Unterschiede in Dialogen (Text im Setup rechts abgeschnitten, Einzug des
 Eingabefelds in Kombinationsfeldern, Schriftname in der Statuszeile).
+
+## Zeitgeber, Malbereich und lange Klänge, gefunden mit Win32s W3 (25.12.2026, 6.8)
+
+SPlot und WinImage (`docs/WIN32S.md` „Stand W3“) zeigten drei Fehler der
+Win16-Schicht, die ebenso für Win16-Programme gelten:
+
+- **Zeitgeber gingen verloren**: `PeekMessage` mit `PM_NOREMOVE` stellte den
+  fälligen Zeitgeber schon zurück, `GetMessage` danach fand ihn nicht mehr.
+  In SPlot erschien deshalb kein Kurzhinweis. Jetzt bleibt er fällig, bis ihn
+  jemand abholt (`timer_due` in user.c). Und `WM_TIMER` kommt auch bei
+  `GetMessage`/`PeekMessage` mit Fensterfilter.
+- **`BeginPaint` bei `CS_OWNDC`/`CS_CLASSDC`**: `rcPaint` steht jetzt in
+  logischen Koordinaten des DC wie bei `GetClipBox`. SPlot verschiebt den
+  Ursprung mit `SetWindowOrgEx` und malte am Blattrand daneben.
+- **`waveOutWrite` über 64 KB**: Der Zeiger blieb im ersten Segment stehen,
+  jetzt läuft er über die Kacheln weiter (`wo_pump` in mmsystem.c).
+
+Geprüft: `RUNALL /X` in QEMU, 13 Protokolle wie vorher, SPlot in QEMU und in
+86Box (386DX/40 mit 4 MB, P3B-F mit 8 MB).
