@@ -1457,7 +1457,7 @@ Setup-CD (`ask_medium`, für AHA-154x und BIOS ohne Start von CD).
 (215) erledigt 25.12.2026 – Absturz beim Öffnen eines Menüs mit 256 Farben
 (`gdi_save` immer über `SR8`), Hänger nach dem Absturz (`menu_task_end`),
 Neuzeichnen vor der Fehlermeldung (hier gefunden, auf main übernommen).
-(215) nur 5.x, 25.12.2026 – `win_flags()` meldet auf dem 286 den
+(215a) nur 5.x, 25.12.2026 – `win_flags()` meldet auf dem 286 den
 Standard-Modus (0013h/0413h), ab 386 den erweiterten wie `main`.
 (216) erledigt 25.12.2026 – MSCDEX-Abfrage mit nahem Puffer, FindFirst mit
 DTA 0:0 (`dta_ptr` in gui/krnl.c), hier gefunden, auf main übernommen.
@@ -1473,6 +1473,9 @@ Domäne, `CTLDESK.EXE` (Desktop, Schriftarten, Cursor), vier Schoner mit
 Kennwort, Konsole (`VW_LINES`), Dienste. Weicht ab: kein „Geräte“ (kein
 DEVMGR), kein NetBIOS-Dienst und Gastagent; `proc_prot` erkennt Dienste an
 der Eingabe NUL (`nocon_std`), `task.nocon` gibt es hier nicht.
+(220) erledigt 25.12.2026 – `LoadLibrary` sieht bei OLE-Modulen neu nach,
+Handles eingebauter Module bleiben gültig (`exp_ord`), hier gefunden, auf main
+übernommen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

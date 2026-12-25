@@ -1946,3 +1946,14 @@ Neu in 5.7:
 - **SHARE.EXE** (25.12.2026, aus 6.x): Platzhalter wie auf `main` – die
   Dateisperren macht AT-DOS selbst. Im Standard-Modus verlangt das Setup von
   Access 2.0 die Datei. 86Box `mr286`: das Setup läuft damit weiter.
+- **Setup von Access 2.0 läuft bis zum Schluss** (25.12.2026, ebenso auf
+  `main`; vorher „nicht vollständig durchgeführt“, keine SYSTEM.MDA): Das
+  Setup kopiert Microsofts OLE 2 und lädt danach OLE2.DLL. `LoadLibrary`
+  gab noch das eingebaute Modul, `GetProcAddress` darauf aber keine Adresse
+  mehr, weil inzwischen die Dateien galten. Jetzt sieht `LoadLibrary` bei
+  den OLE-Modulen neu nach (`exp_rescan`), und ein Handle auf ein eingebautes
+  Modul bleibt gültig (`exp_ord`). QEMU: Setup vollständig, Access startet
+  mit dem Ratgeber; 86Box `mr286` (286/25, 16 MB) ebenso; Testreihe Win16
+  vorher und nachher gleich. Grenze: das DOS-Programm `_MSRSTRT.EXE` läuft
+  beim Neustart der Oberfläche nicht, der Ordner `C:\~MSSTF*.T` bleibt
+  liegen und kann gelöscht werden.
