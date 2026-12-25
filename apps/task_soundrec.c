@@ -555,7 +555,7 @@ static int save_as(void)
 {
     char line[128];
     scopy(line, file, sizeof(line));
-    if (!GuiFileDialog(hmain, 1, "Speichern unter", FILTER, line, sizeof(line)) || !line[0])
+    if (!GuiFileDialog(hmain, 1, "Speichern unter", FILTER, line, sizeof(file)) || !line[0])
         return 0;
     return save_to(line);
 }
@@ -726,7 +726,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             stop();
             if (ask_save()) {
                 line[0] = 0;
-                if (GuiFileDialog(h, 0, "\xD6" "ffnen", FILTER, line, sizeof(line)) && line[0])
+                if (GuiFileDialog(h, 0, "\xD6" "ffnen", FILTER, line, sizeof(file)) && line[0])
                     load(line);
                 show();
             }

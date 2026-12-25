@@ -21,7 +21,7 @@
 struct pdev __far pdv[NPDV];
 short pdv_n = -1;
 
-extern struct fapi_dirent fd_e; /* commdlg.c                             */
+extern struct fapi_dirent_s fd_e; /* commdlg.c                           */
 static char pnm[32];            /* "C:\DOS\SYSTEM" bzw. mit Dateinamen    */
 static struct fapi_procaddr pq;
 static WORD pmh;

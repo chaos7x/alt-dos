@@ -649,6 +649,11 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   aufgeräumt; Pfade bis 260 Zeichen. Wie bei OS/2 1.2 sehen nur Programme
   mit dem Merker „kann lange Namen“ (`FX_FLAG_LONGNAMES`, bisher COMMAND)
   lange Namen, alle anderen 8.3-Kurznamen (`EIGENE~1`).
+- Lange Namen in der Oberfläche (6.8): „Öffnen“ und „Speichern unter“
+  zeigen sie auch für Win16-Programme; das Programm bekommt den 8.3-Namen,
+  neue Dateien behalten den eingetippten langen Namen. Programme mit
+  eigenen Dialogen (Word) bleiben bei 8.3 (`docs/GUI-WIN16.md` „Lange
+  Dateinamen in den Dateidialogen“)
 - Lange Namen, Stufe 2: auf VFAT-Laufwerken (`LONGNAMES=VFAT` in
   CONFIG.SYS oder `AUTO`, wenn im Stamm schon lange Einträge stehen)
   legen `MD`, `COPY`, `REN` lange Namen wie Windows 95 an (Kurzname
@@ -2255,11 +2260,11 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 14 | DosOpen         | BX = Pfad, CX = 0 lesen / 2 lesen+schreiben (`DosOpenRW`, Datei muss da sein), dazu `OPEN_DENY*` (Bits 4–6 wie INT 21h 3Dh, wirkt beim SMB-Server) → Handle |
 | 15 | DosRead         | BX = Handle, CX = Puffer, DX = Länge → Bytes |
 | 16 | DosClose        | BX = Handle                     |
-| 17 | DosFindEntry    | BX = `struct fapi_dirent`, CX = Nummer, DX = Verzeichnis (0 = aktuelles); CX Bit 15 (`FIND_SNAME`): Puffer `struct fapi_dirent_s` mit 8.3-Namen |
+| 17 | DosFindEntry    | BX = `struct fapi_dirent`, CX = Nummer, DX = Verzeichnis (0 = aktuelles); CX Bit 15 (`FIND_SNAME`): Puffer `struct fapi_dirent_s` mit 8.3-Namen; Bit 14 (`FIND_LNAME`, 6.8): lange Namen auch ohne Merker |
 | 18 | KbdSetLayout    | BX = `.KBL`-Daten (Version 1: 278 Bytes CP437, Version 2: 728 Bytes Unicode), 0 = eingebaute → Anzahl Zeichen, die die aktive Codepage nicht hat / FAPI_ERROR |
 | 19 | KbdGetLayout    | BX = Puffer (4 Bytes) für die Kennung |
 | 20 | DosChDir        | BX = Pfad                       |
-| 21 | DosQCurDir/DosQCurDirD | BX = Puffer (130 Bytes) → z. B. `C:\DOS` |
+| 21 | DosQCurDir/DosQCurDirD | BX = Puffer (130 Bytes) → z. B. `C:\DOS`; CX Bit 15 (`CURDIR_LNAME`, 6.8): lange Namen auch ohne Merker, Puffer 263 Bytes |
 | 22 | DosSelectDisk   | BX = Laufwerk (0 = A:)          |
 | 23 | DosQCurDisk     | → AX = Laufwerk                 |
 | 24 | DosCreate/DosAppend | BX = Pfad, CX = 0 / 1 anhängen, dazu `OPEN_DENY*` → Handle (legt an oder kürzt auf 0) |

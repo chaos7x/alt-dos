@@ -1520,12 +1520,60 @@ WORD f_share(LPCSTR name, WORD mode, WORD how, WORD FAR *e)
         HP(h)[HP_MODE] = (BYTE)mode;
     return h;
 }
+/* Lange Dateinamen aus den Dateidialogen (commdlg.c, 6.8/5.8): das
+   Programm kennt nur den Kurzpfad. Legt es ihn an (oder benennt seine
+   Zwischendatei so) und gibt es die Datei nicht, bekommt sie den langen
+   Namen. Das gilt auf jedem Dateisystem, solange der Eintrag nicht
+   verdraengt ist (Tunneling im Kernel: nur FAT, 15 s). */
+#define NLN 4
+static struct { char s[128]; char l[FAPI_PATHLEN]; } __far ln_t[NLN];
+static BYTE ln_next;                    /* 0 = Tabelle leer, sonst Zahl  */
+void f_lnote(LPCSTR s, LPCSTR l)
+{
+    WORD i;
+    if (fstrlen(s) >= sizeof(ln_t[0].s))
+        return;
+    for (i = 0; i < NLN && fstricmp(ln_t[i].s, s); i++)
+        ;
+    if (i == NLN) {
+        i = ln_next % NLN;
+        ln_next = (BYTE)(i + 1);
+    }
+    fstrncpy(ln_t[i].s, s, sizeof(ln_t[0].s));
+    fstrncpy(ln_t[i].l, l, FAPI_PATHLEN);
+}
+/* Name fuer eine neue Datei p (naher Puffer): langer Name nach fbuf und 1 */
+static int ln_new(char *p)
+{
+    static char __far f[FAPI_PATHLEN];
+    WORD i, h;
+    if (!ln_next)
+        return 0;
+    full_path(p, f, sizeof(f));
+    for (i = 0; i < NLN; i++)
+        if (ln_t[i].s[0] && !fstricmp(ln_t[i].s, f)) {
+            h = DosOpen(p);
+            if (!NK_FAILED(h))
+                DosClose(h);
+            if (!NK_FAILED(h) || h == NK_E_INUSE)
+                return 0;                       /* gibt es schon         */
+            fstrncpy(fbuf, ln_t[i].l, sizeof(fbuf));
+            return 1;
+        }
+    return 0;
+}
 static WORD f_create(LPCSTR name)
 {
-    WORD h;
+    WORD h, l;
+    static char __far kurz[FAPI_PATHLEN];
     fstrncpy(fbuf, name, sizeof(fbuf));
     rh_drop();
+    if (ln_next)
+        fstrncpy(kurz, fbuf, sizeof(kurz));
+    l = ln_new(fbuf);
     h = fapi_call(NK_CREATE, (WORD)fbuf, 0, 0);
+    if (l)
+        fstrncpy(fbuf, kurz, sizeof(fbuf));     /* hp_note: Kurzname     */
     if (!NK_FAILED(h) && h < NFH) {
         fh[h].pos = fh[h].size = 0;
         hp_note(h, 2);
@@ -1591,16 +1639,33 @@ static DWORD f_seek(WORD h, DWORD pos, WORD how)
     return pos;
 }
 
+/* _lopen, _lcreat und OpenFile bekommen Namen in ANSI (INT 21h: OEM).
+   Aufrufe aus der GUI selbst geben OEM-Pfade weiter - geht der umgesetzte
+   Name nicht, gilt daher der Name, wie er ist. 1 = umgesetzt in fbuf */
+static int a2o_name(LPCSTR n)
+{
+    WORD i, u = 0;
+    for (i = 0; n[i] && i < sizeof(fbuf) - 1; i++) {
+        if ((BYTE)n[i] >= 0x80)
+            u = 1;
+        fbuf[i] = ansi2oem(n[i]);
+    }
+    fbuf[i] = 0;
+    return u;
+}
 WORD API _lopen(LPCSTR name, WORD mode)
 {
-    WORD h = f_open(name, mode);
+    WORD h;
+    if (!a2o_name(name) || NK_FAILED(h = f_open(fbuf, mode)))
+        h = f_open(name, mode);
     return NK_FAILED(h) ? 0xFFFF : h;
 }
 WORD API _lcreat(LPCSTR name, WORD attr)
 {
     WORD h;
     (void)attr;
-    h = f_create(name);
+    if (!a2o_name(name) || NK_FAILED(h = f_create(fbuf)))
+        h = f_create(name);
     return NK_FAILED(h) ? 0xFFFF : h;
 }
 /* Schliessen; ein mit 5701h gesetztes Datum wird danach eingetragen
@@ -1773,8 +1838,16 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
 {
     WORD h;
     LPSTR p = (LPSTR)(of + 8);
-    if (!(st & 0x8000))                         /* OF_REOPEN: Pfad gilt     */
+    if (!(st & 0x8000)) {                       /* OF_REOPEN: Pfad gilt     */
         full_path(name, p, 128);
+        if (a2o_name(name)) {                   /* szPathName ist OEM       */
+            static char __far o[128];
+            full_path(fbuf, o, sizeof(o));
+            fstrncpy(fbuf, o, sizeof(fbuf));
+            if ((st & 0x1000) || f_ent())
+                fstrncpy(p, o, 128);
+        }
+    }
     of[0] = 136;
     of[1] = 1;
     *(WORD FAR *)(of + 2) = 0;
@@ -2377,7 +2450,16 @@ static void dos_int1(void FAR *rv)
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         fstrncpy(to, MKFP(r->es, r->di), sizeof(to));
         rh_drop();
-        x = DosMove(fbuf, to);
+        if (ln_next) {                          /* langer Name aus dem   */
+            static char __far von[FAPI_PATHLEN];    /* Dateidialog       */
+            static char lt[FAPI_PATHLEN];
+            fstrncpy(von, fbuf, sizeof(von));
+            x = ln_new(to);
+            fstrncpy(lt, x ? fbuf : to, sizeof(lt));
+            fstrncpy(fbuf, von, sizeof(fbuf));
+            x = DosMove(fbuf, lt);
+        } else
+            x = DosMove(fbuf, to);
         if (NK_FAILED(x)) err(r, derr(x));
         else { ok(r); fsc(0x4100, fbuf); fsc(0x3C00, to); }
         return;

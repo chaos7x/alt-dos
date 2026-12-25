@@ -288,3 +288,6 @@ msgstr "[none]"
 
 msgid "|Bas&is"
 msgstr "|S&olid"
+
+msgid "\nDie Datei läßt sich nicht anlegen."
+msgstr "\nThe file can't be created."

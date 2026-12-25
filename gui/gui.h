@@ -309,6 +309,7 @@ WORD  lh_realloc(WORD ds, WORD h, WORD n);
 WORD  lh_size(WORD ds, WORD a);
 void  lh_free(WORD ds, WORD a);
 void  full_path(LPCSTR n, LPSTR out, WORD max);
+void  f_lnote(LPCSTR s, LPCSTR l);              /* Kurzpfad -> langer Name */
 /* k16x.c: grosse Bloecke (GlobalAlloc ueber 64 KB), Zeitgeber von SYSTEM */
 WORD  g_huge(DWORD size);
 int   dpmi31(void FAR *rv);                       /* k16x.c: INT 31h */

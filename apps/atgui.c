@@ -1140,7 +1140,7 @@ BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
     BYTE __far *c;
     BYTE __far *p;
     if (n > 260) n = 260;
-    if (save) CALL(GetSaveFileName); else CALL(GetOpenFileName);
+    if (save & 1) CALL(GetSaveFileName); else CALL(GetOpenFileName);
     o = gbuf(72);
     c = FP(o);
     for (i = 0; i < 72; i++)
@@ -1185,7 +1185,8 @@ BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
         *(DWORD __far *)(c + 44) = ((DWORD)ssel << 16) | fd;
         fd = (fd + k + 1) & ~1u;
     }
-    *(DWORD __far *)(c + 48) = save ? 0x0806UL : 0x1804UL;  /* HIDEREADONLY, ... */
+    *(DWORD __far *)(c + 48) = ((save & 1) ? 0x0806UL : 0x1804UL) |  /* HIDEREADONLY, ... */
+        ((save & GFD_SHORTNAME) ? 0 : 0x00200000UL);        /* OFN_LONGNAMES     */
     if (!RW())
         return 0;
     out(file, fo, n);

@@ -29,7 +29,8 @@ AT-DOS 6.8 (seit 25.12.2026 auf `main`, Entscheidung des Nutzers: 6.7 und
 `cherry-pick -x` auf `6.7`. Inhalt: `docs/FAHRPLAN.md` „6.8“. Fertig ist die
 `WIN16.DLL` (`docs/GUI-WIN16.md`), dazu die Systemsteuerung nach
 Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
-„Ausbau 6.8“, „Diagnose“).
+„Ausbau 6.8“, „Diagnose“) und lange Namen in den Dateidialogen
+(`docs/GUI-WIN16.md`).
 
 AT-DOS 6.7 zur Prüfung (Entscheidung des Nutzers, 25.12.2026: „Erst die
 zwei Reste, dann Testfassung“): Zweig `6.7` = Stand von `main` nach dem

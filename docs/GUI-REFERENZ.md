@@ -827,6 +827,10 @@ Das alles geht auch in gewöhnlichen Fenstern.
   `file` ist Vorgabe und Ergebnis mit vollem Pfad in ANSI, `n` höchstens
   260. Ergebnis 0 bei Abbruch.
 
+Ab 5.8 / 6.8 zeigt der Dialog lange Namen und liefert sie, wenn sie in `n`
+passen, sonst den 8.3-Namen. `save | GFD_SHORTNAME` liefert immer den
+8.3-Namen, etwa für Befehlszeilen.
+
 ```c
 int oeffnen(HWND h, char *name)          /* name[260] */
 {

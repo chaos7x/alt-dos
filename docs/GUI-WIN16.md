@@ -323,7 +323,8 @@ Neu dafür (Module jetzt KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL;
   IsDialogMessage (Tab, Enter, Esc, Alt+Buchstabe), BUTTON (Druck-,
   Kontroll-, Optionsknopf, Gruppe), STATIC, LISTBOX.
 - `commdlg.c` – GetOpenFileName/GetSaveFileName (eigener Dialog mit
-  Dateiliste, Verzeichnissen und Laufwerken), FindText; PrintDlg & Co.
+  Dateiliste, Verzeichnissen und Laufwerken; lange Namen seit 6.8,
+  „Lange Dateinamen in den Dateidialogen“), FindText; PrintDlg & Co.
   melden „nicht vorhanden“.
 - `misc.c` – AnsiToOem/OemToAnsi, wsprintf/wvsprintf,
   RegisterWindowMessage, ShellAbout, WinHelp (seit 12.12.2026 über WINHELP.EXE, `docs/WINHELP.md`), TabbedTextOut.
@@ -1712,7 +1713,8 @@ Rahmen). Deshalb:
 - `C:\Eigene Dateien`: Startordner der Datei-Dialoge.
 - Lange Namen: eigene GUI-Programme bekommen den LFN-Merker; Win16-
   Programme sehen wie alle Programme ohne Merker die 8.3-Namen
-  (`DESKTOP`, `EIGENE~1`). Langer Name beim Speichern über eine
+  (`DESKTOP`, `EIGENE~1`), außer in den Dateidialogen (seit 6.8,
+  „Lange Dateinamen in den Dateidialogen“ unten). Langer Name beim Speichern über eine
   Zwischendatei bleibt seit 10.12.2026 erhalten (Tunneling im Kernel,
   [DATEISYSTEME.md](DATEISYSTEME.md)).
 - Orte über Variablen, siehe [SYSTEM-DATEN.md](SYSTEM-DATEN.md).
@@ -5789,3 +5791,43 @@ In 86Box (P3B-F, 16 MB): einfügen, tippen, zurück ins Dokument, speichern, Str
 Hinweis: `GUITRACE=1` belegt je nachgeladenem Segment 64 KB Adressraum; mit
 16 MB reicht die Speicherzusage dann nicht für Word und Excel zusammen
 („Laden abgebrochen“) – für solche Spuren mindestens 48 MB geben.
+
+## Lange Dateinamen in den Dateidialogen (25.12.2026, 6.8 und 5.8)
+
+„Öffnen“ und „Speichern unter“ aus der eingebauten COMMDLG zeigen lange
+Namen, das Win16-Programm bekommt weiter den 8.3-Namen. Vorbild der
+Bedienung sind Zusatzprogramme der Zeit wie Name-It und Widen; Code ist
+davon nichts. Bei Bedarf haben Datei- und Verzeichnisliste eine
+waagerechte Rolleiste, die Dialoge sind 30 Einheiten breiter.
+
+| Fall | Anzeige | Das Programm bekommt |
+|---|---|---|
+| Vorgabe | lang | 8.3 |
+| `OFN_LONGNAMES` (0x200000, wie Windows 95) | lang | lang, sonst 8.3, wenn der Puffer nicht reicht |
+| `OFN_NOLONGNAMES` (0x40000) oder eigener Hook ohne `OFN_LONGNAMES` | 8.3 | 8.3 |
+
+- Ein Hook liest die Listen selbst aus, oft in 13 Byte große Puffer.
+  Deshalb bleibt dort alles bei 8.3.
+- **Neue Datei mit langem Namen**: Der Dialog legt sie kurz an, liest den
+  8.3-Namen, löscht sie wieder und merkt sich das Paar (`f_lnote` in
+  `gui/krnl.c`, die letzten vier). Legt das Programm die Datei unter dem
+  8.3-Namen an (INT 21h 3Ch/5Bh/6Ch, `_lcreat`, `OpenFile`) oder benennt
+  es eine Zwischendatei so um (56h), entsteht sie mit dem langen Namen.
+  Das gilt auf jedem Dateisystem mit langen Namen.
+- **Zeichensatz**: Der Dialog liefert ANSI. `_lopen`, `_lcreat` und
+  `OpenFile` setzen nach OEM um wie Windows; gibt es die Datei so nicht,
+  gilt der Name unverändert.
+- **Kernel**: `FIND_LNAME` (DosFindEntry) und `CURDIR_LNAME` (DosQCurDir)
+  liefern lange Namen auch ohne `FX_FLAG_LONGNAMES`. GUI.EXE ist ein
+  Prozess für alle Win16-Programme und kann den Merker nicht tragen.
+- Eigene Programme: `GuiFileDialog` liefert lange Namen; mit
+  `GFD_SHORTNAME` den 8.3-Namen, etwa für Befehlszeilen (PROGMAN).
+- **Grenzen** (Entscheidung des Nutzers, 24.12.2026: kein Sonderweg):
+  Programme mit eigenen Dialogen (Word, Kartei) zeigen weiter 8.3, ebenso
+  Titelleiste und Liste der letzten Dateien in Win16-Programmen.
+
+Geprüft in QEMU: Öffnen, Speichern, Speichern über eine Zwischendatei,
+`OFN_LONGNAMES` auf FAT und HPFS, mit Hook auf FAT, dazu Notizen;
+Win16-Testreihe 0 ungeklärt. In 86Box auf dem 386DX/40 mit 4 MB (6.8) und
+auf dem 286/25 mit 16 MB (5.8): dieselben Schritte auf FAT ohne Hook,
+Speichern in Notizen.
