@@ -63,6 +63,14 @@ Bild auf 560/788/612.
   geschrieben im Leerlauf, beim Verdrängen und am Ende der GUI). Freier
   Speicher zählt jetzt den Platten-Cache mit: vorher blieb es auch bei
   16 MB bei acht statt 16 gleichzeitig eingerichteten Schriften.
+- Schriftmaße (25.12.2026): Die Höhentabelle der eigenen Schriften (`ATht`,
+  `hoehen` in ttf.c, seit 24.12. abends) wurde Größe für Größe abwechselnd
+  mit `OS/2` gelesen, jedes Mal mit neuem Dateipuffer – 0,2 s je Schrift.
+  Jetzt am Stück und beim Laden nur die gebrauchte Größe, dazu merkt
+  `ras_row` seine Antworten. Word auf dem mr286 (25 MHz, 16 MB, 256 Farben,
+  vor der Tabelle / mit ihr / jetzt): erster Start auf frischer Platte bis
+  zur Ruhe 15,1 / 19,2 / 15,1 s, Start nach dem Einschalten bis zur letzten
+  Bildausgabe 11,9 / 12,6 / 11,9 s. RUNALL mit 16 und 256 Farben gleich.
 - INI: Zeilensuche mit `REPNE SCASB`, letzter Abschnitt gemerkt; NE-Lader
   behält seine Reserve (`np_give`) statt sie je Segment neu zu holen;
   CD-Maske für INT 2Fh 15xxh 5 s gemerkt; MEMINFO zählt in ganzen Bytes.
