@@ -1572,6 +1572,12 @@ Alt+Tab, Task-Manager und Strg+Umschalt+Esc zu Programmen mit Meldung
 `NQUE` 24), 32 Zeitgeber (`NTIM`), `VW_FOCUS` 7FFFh, `START` ohne leere
 Sitzung; 286-tauglich, `docs/GUI-NATIV.md` „Alt+Tab“ dort. Die CR2-Korrektur
 (main d9be4bd9) betrifft nur den 386.
+(242) erledigt 25.12.2026 (main c3b21014, nur der Win16-Teil, auch 5.7 und
+6.7) – Word 6 speicherte kein Dokument mit eingebettetem Objekt (stg.c
+`df_shut`), `OleCreateFromFile`, `WS_CLIPSIBLINGS`, aktives MDI-Kind beim
+Zerstören, `ExtTextOut` mit verkehrtem Rechteck (dazu `dev_rect` aus
+02e7ef07), Querrufe halten den Stellvertreter; `docs/GUI-WIN16.md` auf main
+„Einbetten und überdeckte Kinder“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

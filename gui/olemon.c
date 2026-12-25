@@ -291,7 +291,7 @@ HRES API CreateBindCtx(DWORD r, void FAR * FAR *pv)
     b->vt = bc_vtp();
     b->refs = 1;
     b->opt[0] = 16;
-    b->opt[2] = 0x12;                           /* READWRITE|SHARE_EXCLUSIVE */
+    b->opt[2] = 2;                              /* READWRITE (Vorgabe von OLE) */
     *pv = b;
     return S_OK;
 }
@@ -299,7 +299,7 @@ static DWORD bc_mode(PUNK b)
 {
     DWORD o[4];
     WORD w[4];
-    o[0] = 16; o[2] = 0x12;
+    o[0] = 16; o[2] = 2;
     if (b) {
         w[2] = OFFOF(o); w[3] = SELOF(o);
         ole_meth(b, 7, 4, w);
@@ -780,8 +780,12 @@ static HRES APIC mk_bindstg(MK t, PUNK bc, PUNK left, const GUID16 FAR *iid, voi
     WORD w[10];
     HRES r;
     *pv = 0;
-    if (t->kind == K_FILE && ole_isiid(iid, IID_ISTORAGE))
-        return StgOpenStorage(t->a, 0, bc_mode(bc), 0, 0, pv);
+    if (t->kind == K_FILE && ole_isiid(iid, IID_ISTORAGE)) {
+        DWORD md = bc_mode(bc);
+        if (!(md & 0x70))
+            md |= 0x10;                         /* SHARE_EXCLUSIVE          */
+        return StgOpenStorage(t->a, 0, md, 0, 0, pv);
+    }
     if (t->kind == K_ITEM && left) {
         w[2] = OFFOF(bc); w[3] = SELOF(bc);
         w[4] = 0; w[5] = 0;

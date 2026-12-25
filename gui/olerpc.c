@@ -474,6 +474,10 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
         return px_rel(p);
     if (!d || k - 3 >= d->n)
         return E_NOTIMPL;
+    p->refs++;                                  /* der Ruf selbst haelt den
+                                                   Stellvertreter: das Pro-
+                                                   gramm darf ihn waehrend
+                                                   des Rufs freigeben      */
     nw = 2 + d->nw[k - 3];
     for (i = 0; i + 2 < nw; i++)
         w[i] = a[i];
@@ -509,8 +513,10 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
     }
     while (nt)                                  /* Stellvertreter der Eingaben */
         px_rel((PX)tl[--nt]);
-    if (r & 0x80000000UL)
+    if (r & 0x80000000UL) {
+        px_rel(p);
         return r;
+    }
     for (i = 0; i < d->np; i++) {               /* Objekte heraus */
         const struct parg __far *q = &d->pa[i];
         void FAR * FAR *pv;
@@ -532,6 +538,7 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
                 pv[j] = wrap(pv[j], p->task, p->iid == 0x102 ? 0x0F : 0x000, me, 1, 0);
         }
     }
+    px_rel(p);
     return r;
 }
 
