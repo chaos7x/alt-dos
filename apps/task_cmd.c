@@ -16,6 +16,8 @@
 #include "../build/version.h"
 #include "country.h"
 #include "polcli.h"
+#include "../include/fx.h"
+#include "../include/guiproto.h"
 
 #define LINE 126                        /* wie MS-DOS 127 mit Nullbyte */
 #define CMDLEN 256
@@ -4475,6 +4477,31 @@ static void autochk(void)
         run_late();
 }
 
+/* Programm der Oberflaeche (FX_FLAG_GUI), und sie laeuft? START gaebe ihm
+   sonst eine eigene Textsitzung, die leer nach vorn kommt */
+static int gui_prog(const char *path)
+{
+    static unsigned char b[64];
+    static struct fapi_queue q;
+    unsigned h = DosOpen(path);
+    int r = 0;
+    if (FAPI_FAILED(h))
+        return 0;
+    if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
+        unsigned long pos = *(unsigned long *)(b + 0x3C);
+        if (!FAPI_FAILED(DosSeek(h, &pos)) && DosRead(h, b, 16) == 16)
+            r = b[0] == 'C' && b[1] == 'H' && (b[14] & FX_FLAG_GUI);
+    }
+    DosClose(h);
+    if (r) {
+        q.hq = 0;
+        r = !DosQueue(QUEUE_OPEN, &q, GN_QUEUE);
+        if (r)
+            DosQueue(QUEUE_CLOSE, &q, 0);
+    }
+    return r;
+}
+
 static int run_program(char *cmd, int sync, int call)
 {
     static char path[FAPI_PATHLEN], cl[FAPI_PATHLEN + FAPI_ARGLEN];
@@ -4530,7 +4557,8 @@ static int run_program(char *cmd, int sync, int call)
         return 1;
     }
     k = sync != 2 && mac_pass(path, args);   /* CMD erbt die Makros   */
-    r = DosExecPgm(cl, sync == 2 ? EXEC_DETACH : sync ? EXEC_SYNC : EXEC_ASYNC);
+    r = DosExecPgm(cl, sync == 2 ? EXEC_DETACH : sync ? EXEC_SYNC :
+                       type == 1 && gui_prog(path) ? EXEC_DETACH : EXEC_ASYNC);
     if (k)
         set_var("DOSKEYF", "");
     if (r) {
