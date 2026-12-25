@@ -104,14 +104,6 @@ void menu_free(HMENU h)
             menu_free(m->it[i].id);
 }
 
-void menu_task_end(int t)
-{
-    short i;
-    for (i = 0; i < NMENU; i++)
-        if (mts[i / MPERSEG] && MT(i)->used && MT(i)->task == t)
-            MT(i)->used = 0;
-}
-
 static void iset(struct mitem FAR *it, WORD fl, WORD id, LPCSTR s)
 {
     it->flags = fl;
@@ -980,6 +972,22 @@ int track_on(HWND h)
 }
 int track_busy(void) { return mt_on; }
 void track_off(void) { mt_on = 0; mt_cur = -1; }
+
+void menu_task_end(int t)
+{
+    short i;
+    for (i = 0; i < NMENU; i++)
+        if (mts[i / MPERSEG] && MT(i)->used && MT(i)->task == t)
+            MT(i)->used = 0;
+    /* mitten im Verfolgen beendet (Absturz, Task-Manager): seine Fenster
+       sind schon weg. Sonst gingen Maus und Tasten weiter an das tote
+       Menue, auch das OK der Fehlermeldung blieb wirkungslos */
+    if (mt_on && !wptr(mt_h)) {
+        while (nlv)
+            pw_[--nlv] = 0;
+        track_off();
+    }
+}
 
 /* Klappmenue frei auf dem Bildschirm (Systemmenue, TrackPopupMenu):
    -> Kennung, 0 = abgebrochen, FFFFh = Klick in box (Systemfeld).
