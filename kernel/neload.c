@@ -2086,3 +2086,39 @@ static unsigned ne_r3int1(int t, void *fv)
     f->r.eflags &= ~0x100UL;            /* TF                              */
     return 0;
 }
+
+/* NE-Datei f (Kopf bei fx) ein DOS-Programm? Borlands DPMI-Programme (Borland
+   Pascal 7, Borland C++ ab 3.x: BP.EXE, BC.EXE, BCC.EXE und alles, was BP
+   fuer "Protected Mode" uebersetzt) sind NE-Dateien, deren DOS-Teil sie ueber
+   DPMI laedt - Zielsystem 5, oder 1 (OS/2), dann aber mit Aufrufen an RTM
+   oder ohne jede DLL und ohne Fensterart (0300h). Ein OS/2-Programm ruft
+   immer eine DLL (schon DosExit), GUI.EXE hat 0200h. DLLs (8000h) nie.
+   b: Puffer, 64 Byte in DGROUP. -> Bit 0 DOS-Programm, Bit 1 gebunden
+   (Family API, NEBOUND 0800h) */
+int __far ne_dos(struct ifs_file __far *f, unsigned fx, unsigned char *b)
+{
+    unsigned n, i, k, mod, imp;
+    int bound;
+
+    if (ifs_read(f, fx, KDATA, (unsigned)b, 64) != 64 || (b[0x0D] & 0x80))
+        return 0;
+    if (b[0x36] == 5)
+        return 1;
+    bound = b[0x0D] & 8 ? 2 : 0;
+    if (b[0x36] != 1)
+        return bound;
+    n = b[0x1E] | (b[0x1F] << 8);
+    if (!n)                                     /* GUI.EXE: 0200h        */
+        return b[0x0D] & 3 ? bound : 1;
+    mod = b[0x28] | (b[0x29] << 8);
+    imp = b[0x2A] | (b[0x2B] << 8);
+    for (i = 0; i < n && i < 64; i++) {
+        if (ifs_read(f, (unsigned long)fx + mod + i * 2, KDATA, (unsigned)b, 2) != 2)
+            break;
+        k = b[0] | (b[1] << 8);
+        if (ifs_read(f, (unsigned long)fx + imp + k, KDATA, (unsigned)b, 4) == 4 &&
+            b[0] == 3 && b[1] == 'R' && b[2] == 'T' && b[3] == 'M')
+            return 1;
+    }
+    return bound;
+}

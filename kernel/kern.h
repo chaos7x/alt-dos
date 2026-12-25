@@ -103,6 +103,9 @@ extern unsigned long dmab_phys;
 /* Kontext je Task (Phase 6): Variablen, die eine Operation mit Kernel-
    sperre ueber einen Schlafpunkt hinweg haelt (kernel.c ctx_take) */
 struct ctxblk { void *p; unsigned n; };
+/* neload.c: NE-Datei ist ein DOS-Programm (Borlands DPMI-Lader)? */
+struct ifs_file;
+int __far ne_dos(struct ifs_file __far *f, unsigned fx, unsigned char *b);
 /* NE-Lader (neload.c, KTEXT5): Startwerte einer NE-EXE */
 struct ne_start { unsigned cs, ip, ss, sp, ds; unsigned char lfn; };
 int  __far ne_load(int t, int drive, const char *path, struct ne_start *st);

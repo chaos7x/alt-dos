@@ -3510,7 +3510,7 @@ static int mon2f(struct v86_frame *f)
         BX = 1;                                 /* 32-Bit-Programme gehen */
         CL = 3;
         DX = 0x005A;                            /* 0.90                  */
-        *(unsigned short *)&f->esi = 0x0400 >> 4;     /* Absaetze fuer den Host (DP_RMSTK) */
+        *(unsigned short *)&f->esi = DPX_HOST >> 4;   /* Absaetze fuer den Host (v86int.h) */
         f->r.es = VBIOS;
         DI = 0x0510;
         return 1;
@@ -4608,20 +4608,19 @@ static void k2_lldt(unsigned sel);
 #define DP_SW     0x0510                /* Einsprung (Moduswechsel)      */
 #define DP_BACK   0x0520                /* Ruecksprung aus dem Real Mode */
 #define DP_STUB   0x0C00                /* Standard-PM-Vektoren (4 Byte) */
-#define DP_RMSTK  0x0400                /* Real-Mode-Stapel (Bytes, vom Programm) */
 #define NDPM      256                   /* Speicherbloecke je Box (KRNL286
                                            holt seinen Speicher in 1-MB-
                                            Bloecken - mit 24 bekam Windows
                                            hoechstens 24 MB)               */
 #define DPCT      6                     /* Schachtelung Real Mode        */
 #define LDT_N     512
-#define SEL(i)    (((i) << 3) | 7)      /* LDT, RPL 3                    */
 #define IDX(s)    ((s) >> 3)
 #define CT_INT    1
 #define CT_CALL   2                     /* 0300h-0302h                   */
 #define CT_DOSAL  3                     /* 0100h                         */
 #define CT_DOSFR  4                     /* 0101h                         */
 #define CT_MOU    5                     /* Maus-Rueckruf aus dem PM      */
+#define CT_DOS    6                     /* INT 21h (dosx.c)              */
 
 static unsigned char dp_on[NBOX], dp_32[NBOX], dp_dep[NBOX];
 static unsigned s40[NBOX];              /* Selektor fuer 40h (sel40)    */
@@ -4680,13 +4679,6 @@ static struct dpm __far *dpm_tab;       /* NTASK x NDPM, eigenes Kernel-
 /* DPMI 0800h: eingeblendeter Geraetespeicher (z. B. linearer Bild-
    speicher einer VBE-2.0-Karte); Seiten ohne PTE_OWN, nie freigegeben */
 
-
-/* Zustandsseite: 0 PM-Vektoren (256 x 6), 1536 Ausnahme-Handler (32 x 6),
-   2048 Rahmen (DPCT x 64) */
-struct dpctx {
-    unsigned short type, cs, ss, ds, es, fs, gs, rsv;
-    unsigned long eip, eflags, esp, lin, r[8];  /* r: EDI..EAX       */
-};
 
 /* 1/2/4 Byte mit einem Zugriff passender Breite (je Falle mehrfach:
    Befehl lesen, Stapel - byteweise mit 32-Bit-Schieben war es teuer) */
@@ -5170,7 +5162,7 @@ static int al_write(struct v86_frame *f, int t)
 static struct dpctx __far *ctx(int t, unsigned k)
 {
     scratch_map(PG_LIN(dp_st[t]), 4095);
-    return (struct dpctx __far *)MK_FP(SCRATCH, 2048 + k * 64);
+    return (struct dpctx __far *)MK_FP(SCRATCH, DPCTX_AT(k));
 }
 
 static unsigned long __far *pmvec(int t, unsigned n)    /* Offset, dann Sel */
@@ -5443,6 +5435,7 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     dp_exss[t] = dp_cbss[t] = 0;
     for (i = 0; i < NCB; i++)
         CB(t, i)->psel = 0;
+    dosx_init(dp_st[t], DP_PSPSEL);
     dp_on[t] = 1;
     /* Ausnahme-Stapel gleich anlegen, nicht erst bei der ersten
        Ausnahme: KRNL386 schreibt Deskriptoren selbst ueber den LDT-Alias
@@ -5510,15 +5503,85 @@ static unsigned rm_go(struct v86_frame *f, int t, unsigned cs, unsigned ip,
     return 2;
 }
 
-/* INT n an den Real Mode */
+static unsigned dp31(struct v86_frame *f, int t);
+
+/* Segment -> Selektor (0002h, PSP aus 51h/62h): gleiches Segment, wie die
+   Spezifikation, derselbe Selektor - auch wenn die CPU ihn schon als
+   benutzt markiert hat (RTM erkennt seine Programme am PSP-Selektor); 0 =
+   keiner frei */
+static unsigned seg_sel(int t, unsigned seg)
+{
+    unsigned char __far *bm, __far *d;          /* Beide Fenster einmal  */
+    unsigned k;                                 /* (vorher je Eintrag    */
+    if (dp_lbm[t]) {                            /* umgelegt)             */
+        scratch2_map(PG_LIN(dp_lbm[t]), 4095);
+        bm = MK_FP(SCRATCH2, 0);
+    } else
+        bm = (unsigned char __far *)dp_lmap[t];
+    ldt_e(t, 0);
+    for (k = 1; k < LDTN(t); k++) {
+        if (!(k & 7) && !bm[k >> 3]) {
+            k += 7;
+            continue;
+        }
+        if (!(bm[k >> 3] & (1 << (k & 7))))
+            continue;
+        d = MK_FP(SCRATCH, k * 8);
+        if ((d[5] | 1) == 0xF3 && d[6] == 0 && d[7] == 0 && d[0] == 0xFF &&
+            d[1] == 0xFF && *(unsigned short __far *)(d + 2) == (unsigned)(seg << 4) &&
+            d[4] == (unsigned char)(seg >> 12))
+            return SEL(k);
+    }
+    if ((k = (unsigned)ldt_alloc(t, 1)) == 0xFFFF)
+        return 0;
+    ldesc(t, k, (unsigned long)seg << 4, 0xFFFF, 0xF2, 0);
+    return SEL(k);
+}
+
+/* Fuer dosx.c (INT 21h aus dem PM): Basis eines Selektors (0 = keiner),
+   Segment -> Selektor (der PSP behaelt seinen), INT 31h */
+unsigned long __far v86_selb(int t, unsigned s)
+{
+    return s && sel_ok(t, s) ? sel_base(t, s) : 0;
+}
+
+unsigned __far v86_segsel(int t, unsigned seg)
+{
+    return seg == dp_psp[t] ? DP_PSPSEL : seg_sel(t, seg);
+}
+
+unsigned __far v86_dp31(struct v86_frame *f, int t)
+{
+    return dp31(f, t);
+}
+
+/* INT n an den Real Mode; INT 21h uebersetzt dosx.c */
+/* Kam das Programm ueber den alten Vektor (Stummel "HLT; n; IRET(D)"), holt
+   das IRET die Flags vom Stapel: Ergebnis (CF, ZF ...) dort eintragen, sonst
+   geht ein DOS-Fehler verloren. Der Rahmen steht schon im PM. */
+static void stub_fl(struct v86_frame *f, int t)
+{
+    unsigned long l;
+    if ((unsigned)f->r.cs != dp_stub[t])
+        return;
+    l = dp_32[t] ? f->r.esp + 8 : (f->r.esp & 0xFFFF) + 4;
+    l += sel_base(t, (unsigned)f->r.ss);
+    lwr(l, (lrd(l, 2) & ~0x8D5UL) | (f->r.eflags & 0x8D5UL), 2);
+}
+
 static unsigned dp_reflect(struct v86_frame *f, int t, unsigned n)
 {
     unsigned seg = rd16(0, n * 4 + 2), off = rd16(0, n * 4);
     if ((n == 0x21 && AH == 0x4C) || n == 0x20) {   /* Programmende     */
-        dpmi_end(t);                            /* (DOS kehrt nicht zurueck) */
+        /* (DOS kehrt nicht zurueck.) Endet ein anderer PSP als der des
+           Moduswechsels, ist es ein Kind im selben DPMI-Wirt (Borlands RTM
+           schaltet mit 50h um): der Wirt bleibt, DOS kehrt in den Real-
+           Mode-Teil von RTM zurueck, und der wechselt ueber 0306h ins PM */
+        if (redir_psp(t) == dp_psp[t])
+            dpmi_end(t);
         f->r.ds = f->r.es = f->r.fs = f->r.gs = dp_psp[t];
         f->r.ss = dp_rmseg[t];
-        f->r.esp = DP_RMSTK;
+        f->r.esp = DP_RMSTK - dp_dep[t] * 128;
         push16(&f->r, 0x0202);
         push16(&f->r, VBIOS);
         push16(&f->r, DP_BACK);
@@ -5528,8 +5591,16 @@ static unsigned dp_reflect(struct v86_frame *f, int t, unsigned n)
         vfl[t] &= ~FL_IF;
         return 2;
     }
-    if (!ctx_push(f, t, CT_INT))
+    if (!ctx_push(f, t, n == 0x21 ? CT_DOS : CT_INT))
         return 1;
+    if (n == 0x21) {
+        if (dosx_in(f, t, dp_st[t], dp_dep[t] - 1, dp_rmseg[t], dp_32[t])) {
+            dp_dep[t]--;                        /* ohne Real Mode fertig */
+            stub_fl(f, t);
+            return 0;
+        }
+        return rm_go(f, t, seg, off, 0, 0, 1);
+    }
     f->r.ds = f->r.es = f->r.fs = f->r.gs = dp_rmseg[t];
     return rm_go(f, t, seg, off, 0, 0, 1);
 }
@@ -5588,6 +5659,13 @@ static unsigned dp_back(struct v86_frame *f, int t)
         } else if (cf)
             *(unsigned short *)&f->eax = seg;
         rfl = cf ? rfl | 1 : rfl & ~1UL;
+    } else if (type == CT_DOS) {                /* INT 21h (dosx.c)      */
+        if (dosx_out(f, t, dp_st[t], dp_dep[t], dp_rmseg[t], dp_32[t])) {
+            dp_dep[t]++;                        /* naechstes Stueck      */
+            rm_go(f, t, rd16(0, 0x86), rd16(0, 0x84), 0, 0, 1);
+            return 0;                           /* bleibt in V86         */
+        }
+        rfl = f->r.eflags;
     }
     c = ctx(t, dp_dep[t]);
     f->r.eip = c->eip;
@@ -5600,6 +5678,8 @@ static unsigned dp_back(struct v86_frame *f, int t)
     f->r.ds = c->ds;
     f->r.fs = c->fs;
     f->r.gs = c->gs;
+    if (type != CT_MOU)
+        stub_fl(f, t);
     vfl[t] |= FL_IF;
     return 2;
 }
@@ -5630,34 +5710,9 @@ static unsigned dp31(struct v86_frame *f, int t)
         ldt_free(t, IDX(BX));                   /* Register darauf: dp_int */
         return 0;
     case 0x0002:                                /* Segment -> Selektor   */
-        {                                       /* gleiches Segment: wie */
-            unsigned char __far *bm, __far *d;  /* die Spezifikation der- */
-            if (dp_lbm[t]) {                    /* selbe Selektor. Beide */
-                scratch2_map(PG_LIN(dp_lbm[t]), 4095); /* Fenster einmal */
-                bm = MK_FP(SCRATCH2, 0);        /* (vorher je Eintrag    */
-            } else                              /* umgelegt)             */
-                bm = (unsigned char __far *)dp_lmap[t];
-            ldt_e(t, 0);
-            for (k = 1; k < LDTN(t); k++) {
-                if (!(k & 7) && !bm[k >> 3]) {
-                    k += 7;
-                    continue;
-                }
-                if (!(bm[k >> 3] & (1 << (k & 7))))
-                    continue;
-                d = MK_FP(SCRATCH, k * 8);
-                if (d[5] == 0xF2 && d[6] == 0 && d[7] == 0 && d[0] == 0xFF &&
-                    d[1] == 0xFF && *(unsigned short __far *)(d + 2) == (unsigned)(BX << 4) &&
-                    d[4] == (unsigned char)(BX >> 12)) {
-                    AX = SEL(k);
-                    return 0;
-                }
-            }
-        }
-        if ((k = (unsigned)ldt_alloc(t, 1)) == 0xFFFF)
+        if ((k = seg_sel(t, BX)) == 0)
             DERR(0x8011);
-        ldesc(t, k, (unsigned long)BX << 4, 0xFFFF, 0xF2, 0);
-        AX = SEL(k);
+        AX = k;
         return 0;
     case 0x0003:
         AX = 8;
@@ -6070,27 +6125,32 @@ static int dp_2f(struct v86_frame *f, int t)
     return 0;
 }
 
+static unsigned dp_i31(struct v86_frame *f, int t)
+{
+    unsigned short *sg = (unsigned short *)f;   /* [0] ES [1] DS, darunter */
+    unsigned i, r = dp31(f, t);                 /* FS, GS                 */
+    for (i = 0; i < 4; i++) {               /* Register mit freigegebenem */
+        unsigned short *q = i < 2 ? &sg[i] : &sg[1 - (int)i];  /* LDT-  */
+        if ((*q & 4) && !sel_ok(t, *q))     /* Selektor auf 0 wie CWSDPMI */
+            *q = 0;                         /* (Boom gab den in DS frei; */
+    }                                       /* sonst #GP im Kernel)      */
+    return r;
+}
+
 static unsigned dp_int(struct v86_frame *f, int t, unsigned n)
 {
     unsigned long __far *v, off, sp, b;
     unsigned sel;
-    if (n == 0x31) {
-        unsigned short *sg = (unsigned short *)f;   /* [0] ES [1] DS, darunter */
-        unsigned i, r = dp31(f, t);                 /* FS, GS                 */
-        for (i = 0; i < 4; i++) {               /* Register mit freigegebenem */
-            unsigned short *q = i < 2 ? &sg[i] : &sg[1 - (int)i];  /* LDT-  */
-            if ((*q & 4) && !sel_ok(t, *q))     /* Selektor auf 0 wie CWSDPMI */
-                *q = 0;                         /* (Boom gab den in DS frei; */
-        }                                       /* sonst #GP im Kernel)      */
-        return r;
-    }
     if (n == 0x2F && dp_2f(f, t))
         return 0;
     v = pmvec(t, n);
     off = v[0];
     sel = *(unsigned short __far *)((char __far *)v + 4);
-    if (sel == dp_stub[t] && off == DP_STUB + n * 4)
-        return dp_novec(n) ? 0 : dp_reflect(f, t, n);   /* kein Handler */
+    if (sel == dp_stub[t] && off == DP_STUB + n * 4) {  /* kein Handler  */
+        if (n == 0x31)                          /* (Borlands RTM haengt   */
+            return dp_i31(f, t);                /* sich auch in INT 31h)  */
+        return dp_novec(n) ? 0 : dp_reflect(f, t, n);
+    }
     /* Unterbrechung im PM nachbilden: FLAGS, CS, IP auf den Stapel */
     b = sel_base(t, (unsigned)f->r.ss);
     sp = dp_32[t] ? f->r.esp : (unsigned)f->r.esp;
@@ -6877,6 +6937,12 @@ static unsigned dp_trap(struct v86_frame *f, int t)
     if (cs == dp_stub[t] && op == 0xF4) {       /* Standard-Vektor: an RM */
         n = (unsigned)lrd(lin + 1, 1);
         f->r.eip += 2;                          /* weiter bei IRET(D)    */
+        if (n == 0x31) {                        /* ueber den alten Vektor */
+            unsigned r = dp_i31(f, t);
+            if (!r)                             /* sonst dp_back          */
+                stub_fl(f, t);
+            return r;
+        }
         if (n == 0x2F && dp_2f(f, t))
             return 0;
         if (dp_novec(n))

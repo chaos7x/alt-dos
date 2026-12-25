@@ -604,6 +604,13 @@ NE auch unter fremder Endung, gebunden mit und ohne fehlende DLL und mit
 `BOUND=BOX`, .COM, .BAT, PE, FREEDOS.IMG, Treiberdatei, fehlende Datei;
 in 86Box auf 386SX/2 MB und 386DX/4 MB.
 
+**NE-Dateien für DOS (25.12.2026):** Borlands DPMI16-Programme tragen
+ebenfalls einen NE-Kopf. `ne_dos` (neload.c) sieht hinein: Zielsystem 5
+(DOS mit Extender), oder Zielsystem 1 mit Import von RTM bzw. ganz ohne
+Importe und ohne Fenstertyp, heißt `PK_DOS`; DLLs nie. Sonst gilt die
+Tabelle oben. Die OS/2-Prüfprogramme (`OS2TEST`, `CLIBTEST`) laufen
+unverändert nativ (QEMU).
+
 ### #GP aus 16-Bit-Code an den Prozess: `SEG_GPHND` (6.8, 25.12.2026)
 
 Windows 3.x erlaubt Win16-Programmen Befehle, die hier #GP ergeben: der

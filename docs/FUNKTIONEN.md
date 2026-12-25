@@ -1941,7 +1941,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   64-KB-Lücke passt
 - DPMI 0.9 in jeder DOS-Box vom Kernel (wie VDPMI bei OS/2) – DOS/4GW
   (1.95, 2.01a), DJGPP (Boom 2.02 mit Allegro) und andere Extender laufen
-  darauf; dazu die Erweiterung „MS-DOS“ (LDT-Alias) für den Windows-Kern:
+  darauf; seit 6.8 auch Programme, die INT 21h im Protected Mode direkt
+  rufen: Borland Pascal 7.0 und Borland C++ 3.1 samt Oberfläche und den
+  damit übersetzten DPMI-Programmen (`docs/DOSBOX.md` „INT 21h aus dem
+  Protected Mode“); dazu die Erweiterung „MS-DOS“ (LDT-Alias) für den Windows-Kern:
   Windows 3.x im Standardmodus startet über `WINLDR.COM` statt DOSX.EXE
   (ab 2 MB RAM mit Auslagerungsdatei; reicht der Speicher nicht, meldet
   WINLDR das wie DOSX)

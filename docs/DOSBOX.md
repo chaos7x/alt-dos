@@ -1826,3 +1826,52 @@ bleibt frei“ oben). Geprüft in QEMU mit Samba: COPY C:→X: mit
 Quelldatum, X:→C:, X:→X:, 76-KB-Datei hin und zurück gleich.
 
 **Offen:** IPX (NWLINK) noch nicht versucht.
+
+## INT 21h aus dem Protected Mode: Borland Pascal 7, Borland C++ (6.8, 25.12.2026)
+
+DPMI 0.9 regelt nur INT 31h. DOS/4GW, CWSDPMI und DOS/16M übersetzen
+ihre DOS-Aufrufe selbst (0300h) und liefen deshalb immer. Borlands
+DPMI-Programme (BP.EXE, BPC.EXE, BC.EXE, BCC.EXE, TLINK, dazu alles, was
+BPC mit `/CP` übersetzt) rufen dagegen INT 21h direkt mit Selektoren in
+DS:DX und verlassen sich wie unter Windows auf den Wirt. Bis 6.7 kam
+beim DOS ein Selektor als Segment an, das Öffnen der ersten Datei schlug
+fehl.
+
+- `kernel/dosx.c` (KTEXT6) übersetzt: `dosx_in` vor dem Wechsel in den
+  Real Mode (aus `dp_reflect`), `dosx_out` nach der Rückkehr (`dp_back`).
+  Daten laufen über 4 KB hinter dem Real-Mode-Stapel im Wirtsspeicher
+  (1687h meldet dafür mehr Paragraphen in SI), Lesen und Schreiben
+  (3Fh/40h) in Stücken, unter 1 MB ohne Umweg. Umgesetzt sind Namen,
+  Suchen (4Eh/4Fh mit eigener DTA je Programm), Vektoren (25h/35h =
+  PM-Vektoren), Speicher (48h–4Ah, Selektor statt Segment),
+  4Bh mit Umgebung und Befehlszeile, 44h, 50h/51h/62h (PSP-Selektor), 5Ah–60h,
+  65h, 6Ch, lange Namen (71h -> 7100h mit CF). Nicht umgesetzt: Suchen
+  über FCBs (11h–13h).
+- INT 31h läuft über den PM-Vektor: Borlands RTM.EXE hängt sich dort ein
+  und reicht über den alten Vektor weiter; `dp_i31` beantwortet beide
+  Wege. Ergebnisflags landen dann im IRET-Rahmen (`stub_fl`).
+- 0002h gibt für dasselbe Segment immer denselben Selektor, auch wenn die
+  CPU das Benutzt-Bit gesetzt hat (vorher bekam die PSP nach dem ersten
+  Zugriff einen neuen, RTM fand seine Programme nicht mehr).
+- INT 21h/4Ch beendet den Protected Mode der Box nur für das Programm, das
+  ihn betreten hat; Kinder im selben Wirt (RTM -> BPC) enden allein.
+- DPMI16-Programme sind NE-Dateien. `ne_dos` (neload.c) erkennt sie am
+  Zielsystem 5 (Borland) oder, bei Zielsystem 1, am Import von RTM; siehe
+  `docs/KERNEL.md` „Programmarten“.
+
+Geprüft in QEMU (486, 16 MB) und 86Box (386DX/40, 4 MB, AHA-154xC): beide
+Oberflächen (Datei öffnen, übersetzen, beenden), TPC, BPC `/CD` `/CP`
+`/CW`, BCC `-ms` `-ml` `-W`, die übersetzten Programme rechnen richtig,
+das Protected-Mode-Programm sieht 9 MB (4-MB-Rechner mit Auslagerung) bzw.
+21 MB. Gegenprobe in QEMU: DOS/4GW 1.97 (Rechenprogramm, WCC386, WMAKE)
+und Windows 3.11 im Standard-Modus laufen wie vorher.
+
+Gut zu wissen:
+
+- Die Box nimmt PATH aus der `AUTOEXEC.BAT`, nicht vom CMD davor. Für
+  Borlands Compiler gehört das BIN-Verzeichnis dort hinein, sonst findet
+  RTM `DPMIMEM.DLL` nicht.
+- „Runtime error 200“ in älteren Pascal-Programmen kommt von der Unit CRT
+  auf schnellen Rechnern, unter MS-DOS genauso.
+- **Offen:** DOS/32A 9.1.2 bricht mit #GP ab (LGDT/LIDT im V86-Modus), mit
+  dem Kernel davor genauso.

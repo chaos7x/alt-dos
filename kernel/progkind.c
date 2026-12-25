@@ -57,9 +57,12 @@ unsigned __far prog_kind(int drive, const char *path)
         return dos;
     /* NE (OS/2 1.x, Win16). Gebunden (Family API, NEBOUND 0800h im NE-Kopf,
        keine DLL): OS/2-1.x-Schicht, fehlt ein Import oder mit BOUND=BOX der
-       DOS-Teil in der Box (docs/OS2-1X.md) */
-    if (dos == PK_DOS && ifs_read(&dk_f, fx + 0x0C, KDATA, (unsigned)dk_hb, 2) == 2 &&
-        (dk_hb[1] & 0x88) == 0x08)
+       DOS-Teil in der Box (docs/OS2-1X.md). Borlands DPMI-Programme sind
+       NE-Dateien, aber DOS-Programme (ne_dos in neload.c) */
+    n = dos == PK_DOS ? ne_dos(&dk_f, fx, dk_hb) : 0;
+    if (n & 1)
+        return PK_DOS;
+    if (n & 2)
         return dos_session & DS_BOUNDBOX ? PK_DOS : PK_NE | PK_BOUND;
     return PK_NE;
 }
