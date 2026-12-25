@@ -1565,6 +1565,13 @@ Debugger von Borland C++ 4.52 (`InterruptRegister`, `TaskSwitch`,
 `NFY_LOADSEG`, `DirectedYield`, Ausnahme 1 aus Ring 3) und `PALETTEINDEX`
 ohne eigene Palette (`rpd`, `def_pal`); 286-tauglich, bis auf start.asm
 `.k0` (32-Bit-Rahmen, hier 16 Bit).
+(241) offen – Betatest der 6.7 (main 1700ffe0 GUI, 54cfbde6 CMD und Reversi):
+Alt+Tab, Task-Manager und Strg+Umschalt+Esc zu Programmen mit Meldung
+(`pop_up`), zu Symbolen (`icon_open`) und zu minimiertem Vollbild (`RMAX`),
+`SetFocus` lehnt gesperrte Fenster ab (`foc_off`), 20 Programme (`NWT`,
+`NQUE` 24), 32 Zeitgeber (`NTIM`), `VW_FOCUS` 7FFFh, `START` ohne leere
+Sitzung; 286-tauglich, `docs/GUI-NATIV.md` „Alt+Tab“ dort. Die CR2-Korrektur
+(main d9be4bd9) betrifft nur den 386.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
