@@ -1532,6 +1532,19 @@ Neu in 5.8:
     die Schoner laufen flüssig, ein ausgefüllt gezogenes Fenster folgt der
     Maus mit kurzem Nachlauf. MR BIOS richtet die Platte im Setup mit `?`
     selbst ein.
+- **Diagnose** (25.12.2026, Auswahl des Nutzers; Merkliste (221), wie main
+  6.8, `apps/task_sysinfo.c`): `SYSINFO.EXE` zeigt nach dem Vorbild der
+  Windows-NT-Diagnose zehn Seiten: Version, System, Anzeige, Laufwerke,
+  Speicher, Treiber, Dienste, Ressourcen (IRQ, DMA, Ports), Umgebung,
+  Netzwerk. „Bericht“ schreibt alles als Textdatei. Im Programm-Manager
+  heißt der Eintrag bei neuen Installationen „Diagnose“.
+  - Unterschiede zu 6.8: Der Kernel kennt hier kein `DRV_INFO`, Art und Text
+    der Treiber stehen in `dt[]` im Programm (neue Treiber dort
+    nachtragen). Besitzer eines IRQ sind nur bei IDE, PS/2-Maus und
+    Netzkarte bekannt, sonst steht „belegt“. Kein PCI, kein APM, keine
+    Sprache.
+  - Geprüft in QEMU (alle Seiten, Bericht, Maus, Vollbild) und in 86Box
+    (mr286, 286/25, 16 MB, ET4000/W32i, NE2000: alle Seiten).
 
 Neu in 5.7:
 

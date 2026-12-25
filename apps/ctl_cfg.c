@@ -95,6 +95,7 @@ static WORD cfg_next(WORD e)            /* Zeilenende -> naechste Zeile   */
         e++;
     return e;
 }
+#ifndef CFG_NO_PUT                      /* DISKMAN braucht nur die Zeilen */
 /* letzte Zeile mit key (die gilt); *s..*e ohne Zeilenende -> Wert oder 0 */
 static WORD cfg_find(const char *key, WORD *s, WORD *e)
 {
@@ -109,6 +110,8 @@ static WORD cfg_find(const char *key, WORD *s, WORD *e)
     }
     return f;
 }
+#endif
+#ifndef CFG_RDONLY                      /* SYSINFO liest nur            */
 static short cfg_out(const char *path)
 {
     char __far *b = CFGB;
@@ -151,6 +154,7 @@ static void cfg_repl(WORD s, WORD e, const char *t)
     cfg_n = s + k + rest;
     cfg_dirty = 1;
 }
+#ifndef CFG_NO_PUT
 static void cfg_line(WORD s, WORD e, const char *t)     /* nur bei Aenderung */
 {
     WORD i;
@@ -191,6 +195,7 @@ static void cfg_put(const char *key, const char *t)
     s += slen(t);
     cfg_repl(s, s, "\r\n");
 }
+#endif
 
 static short cfg_save(void)             /* CFG_*, gibt den Puffer frei    */
 {
@@ -206,3 +211,4 @@ static short cfg_save(void)             /* CFG_*, gibt den Puffer frei    */
     cfg_free();
     return r;
 }
+#endif

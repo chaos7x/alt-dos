@@ -180,7 +180,7 @@ static const char __far *const __far dflt[] = {
     "CD-Spieler|CDPLAYER.EXE||0", "Medienwiedergabe|MEDIA.EXE||0",
     "Kartei|CARDFILE.EXE||0", 0,
     "Verwaltung|85|205|430|130|1",
-    "Task-Manager|TASKMGR.EXE||0", "Systeminfo|SYSINFO.EXE||0", 0,
+    "Task-Manager|TASKMGR.EXE||0", "Diagnose|SYSINFO.EXE||0", 0,
     "Autostart|110|250|300|110|1", 0,
     "Spiele|160|200|240|110|1",
     "Reversi|REVERSI.EXE||0", 0, 0

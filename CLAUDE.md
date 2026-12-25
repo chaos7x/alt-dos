@@ -1476,6 +1476,9 @@ der Eingabe NUL (`nocon_std`), `task.nocon` gibt es hier nicht.
 (220) erledigt 25.12.2026 – `LoadLibrary` sieht bei OLE-Modulen neu nach,
 Handles eingebauter Module bleiben gültig (`exp_ord`), hier gefunden, auf main
 übernommen.
+(221) erledigt (25.12.2026, 5.8) – Diagnose `SYSINFO.EXE` mit zehn Seiten
+(main 9afd1987, dort `docs/GUI-NATIV.md` „Diagnose“); gleiche Quelle, ohne
+`DRVL_DDI` gilt die Treiberliste `dt[]` – neue Treiber dort eintragen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

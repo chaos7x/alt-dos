@@ -421,7 +421,7 @@ static void defaults(void)
        gibt es nur auf main) */
     gi = def_grp("Verwaltung", 85, 205, 430, 130, 1);
     def_item(gi, "Task-Manager", "TASKMGR.EXE", "", 0);
-    def_item(gi, "Systeminfo", "SYSINFO.EXE", "", 0);
+    def_item(gi, "Diagnose", "SYSINFO.EXE", "", 0);
     /* Autostart leer wie Windows 3.1 */
     def_grp("Autostart", 110, 250, 300, 110, 1);
     gi = def_grp("Spiele", 160, 200, 240, 110, 1);

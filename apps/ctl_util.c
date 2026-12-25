@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * ctl_util.c - Hilfen der Systemsteuerung, per #include in task_control.c,
- * task_ctldesk.c und task_ctlsys.c. Erwartet line[] und tmp[] der Quelle.
+ * task_ctldesk.c, task_ctlsys.c und task_sysinfo.c (CTL_NODLG: ohne die
+ * Dialoghilfen). Erwartet line[] und tmp[] der Quelle.
  */
 /* ---- kleine Hilfen ------------------------------------------------------ */
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
@@ -21,6 +22,7 @@ static char *num(char *d, WORD v)
     *d = 0;
     return d;
 }
+#ifndef CTL_NODLG
 static WORD atou(const char *s)
 {
     WORD v = 0;
@@ -28,14 +30,17 @@ static WORD atou(const char *s)
     while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
     return v;
 }
+#endif
 static short upc(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c; }
 
+#ifndef CTL_NODLG
 static void okcancel(struct dlgb *d, short y, short w)
 {
     DlgItem(d, w / 2 - 54, y, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
     DlgItem(d, w / 2 + 4, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
             "Abbrechen");
 }
+#endif
 #ifndef CTL_SMALL                       /* CONTROL.EXE, CTLDESK.EXE       */
 static void lb_add(HWND h, short id, const char *s)
 {
@@ -94,7 +99,7 @@ static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
     GuiDeleteObject(br);
 }
 #endif
-#if defined(CTL_SMALL) || defined(CTL_OWN)      /* eigenes Programm */
+#if (defined(CTL_SMALL) || defined(CTL_OWN)) && !defined(CTL_NODLG)    /* eigenes Programm */
 static void center(HWND h)              /* ohne Besitzer: Bildmitte       */
 {
     RECT r;
@@ -105,6 +110,7 @@ static void center(HWND h)              /* ohne Besitzer: Bildmitte       */
 }
 #endif
 
+#ifndef CTL_NODLG
 /* Kombinationsfelder, Beschriftungen */
 static long cb_add(HWND h, short id, const char *s)
 {
@@ -118,6 +124,7 @@ static void cb_set(HWND h, short id, short i)
 {
     GuiSendDlgItemMessage(h, id, CB_SETCURSEL, (WORD)i, 0);
 }
+#endif
 #ifndef CTL_SMALL
 static void cb_text(HWND h, short id, short i, char *out)
 {

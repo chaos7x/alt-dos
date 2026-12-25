@@ -77,7 +77,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   Manager, Dateimanager, Editor, Uhr, Rechner, Befehlszeile im Fenster (5.7, Alt+Eingabe: Vollbild),
   Systemsteuerung (seit 5.7 mit Hintergrundbild, Bildschirmschoner und
   eigenen Farbschemata; seit 5.8 Domänenbeitritt, Schriftmuster, Cursor,
-  Konsole, Dienste, Schoner mit Kennwort), Task-Manager, Druck-Manager, Hilfe (WINHELP),
+  Konsole, Dienste, Schoner mit Kennwort), Diagnose (5.8), Task-Manager, Druck-Manager, Hilfe (WINHELP),
   Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), OLE 2, der Win16-Teil liegt in `WIN16.DLL` und wird erst mit dem ersten Windows-Programm geladen (5.8), ein
   abstürzendes Win16-Programm reißt die Oberfläche nicht mit; Windows-
   Verzeichnis `\DOS`, freie Schriften in `\DOS\FONTS`. Das Symbol „DOS-Box“ startet die
