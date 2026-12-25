@@ -405,6 +405,25 @@ int dlg_want(HWND h, HWND f)
         dlg_sf[d - dt] = f;
     return d != 0;
 }
+/* Dialog h als Kindfenster: merkt sich beim Verstecken und bei
+   WM_ACTIVATE(0) sein Feld mit dem Fokus und gibt es ihm bei WM_ACTIVATE(1)
+   einmal zurueck (R_MSG "Kweg.*", "Kakt.*"). Das Setup von Access 2.0
+   schickt sie selbst; bei eigenstaendigen Dialogen macht es activate()
+   ueber dlg_keep */
+#pragma code_seg("acq_TEXT")            /* Segment von dlg_TEXT ist voll */
+static void dlg_kidact(HWND h, WORD m, WORD wp, short i)
+{
+    HWND f = GetFocus();
+    if (!wp) {
+        if (f && dlg_kid(h, f))
+            dlg_sf[i] = f;
+    } else if (m == 0x0006 && (f = dlg_sf[i]) != 0) {
+        dlg_sf[i] = 0;
+        if (dlg_kid(h, f))
+            SetFocus(f);
+    }
+}
+#pragma code_seg("dlg_TEXT")
 /* Fensterprozedur der Dialoge; auch DefDlgProc fuer Dialoge mit eigener
    Klasse (Vorlage nennt eine Klasse des Programms, deren Prozedur alles
    Uebrige an DefDlgProc gibt - so die Medienwiedergabe) */
@@ -476,8 +495,17 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
             d->defid = wp;
         }
         return 1;
+    case 0x0006:                                /* WM_ACTIVATE           */
+    case 0x0018:                                /* WM_SHOWWINDOW         */
+        if (d && (w->style & WS_CHILD)) {
+            dlg_kidact(h, m, wp, d - dt);
+            return 0;
+        }
+        break;
     case WM_SETFOCUS: {
         HWND c = d ? dlg_sf[d - dt] : 0;
+        if (d && (w->style & WS_CHILD))
+            dlg_sf[d - dt] = 0;
         /* der Dialog selbst darf noch unsichtbar sein */
         if (!c || !wptr(c) || !dlg_kid(h, c) || 
             !(w->visible ? IsWindowVisible(c) : wptr(c)->visible) || !IsWindowEnabled(c))
@@ -679,7 +707,8 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
             cls = tstr(&p);
         txt = tstr(&p);
         p += 1 + *p;                            /* Zusatzdaten           */
-        c = CreateWindowEx(0, cls, SELOF(txt) ? txt : "", ist | WS_CHILD,
+        c = CreateWindowEx(0x0004L,             /* WS_EX_NOPARENTNOTIFY: 3.1 */
+                           cls, SELOF(txt) ? txt : "", ist | WS_CHILD,
                            ix, iy, icx, icy, h, id, hinst, 0);
         if (!c) {
             if (SELOF(cls))
