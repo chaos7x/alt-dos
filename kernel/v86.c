@@ -5347,6 +5347,10 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     rcs = rd16(ss, (unsigned)sp + 2);
     if (!dpm_tab) {                             /* Blocktabelle (genullt) */
         unsigned sel = kseg_alloc((unsigned long)NBOX * NDPM * sizeof(struct dpm));
+        /* 16 KB am Stueck: mit 4 MB oft nur verstreut frei - dann wie
+           ldt_grow freiraeumen, sonst endete WIN ohne Meldung */
+        if (!sel && swap_make_run(PAGES((unsigned long)NBOX * NDPM * sizeof(struct dpm))))
+            sel = kseg_alloc((unsigned long)NBOX * NDPM * sizeof(struct dpm));
         if (sel) {
             unsigned long __far *z = MK_FP(sel, 0);
             for (i = 0; i < NBOX * NDPM * sizeof(struct dpm) / 4; i++)

@@ -235,6 +235,15 @@ und AHA-154xC; Box, GW-BASIC, CHKDSK sauber), Windows 3.11 in der Box mit
 `WIN` kehrt in QEMU gelegentlich ohne Meldung zur Eingabe zurück (1 von 6
 Starts), mit 2 MB startete das nachgestellte Windows gar nicht.
 
+Nachtrag (25.12.2026): Die Rückkehr zur Eingabe ist behoben. Die Tabelle
+der DPMI-Speicherblöcke (16 KB, `dp_switch`) braucht vier Seiten am Stück;
+mit 4 MB waren sie oft nur verstreut frei, der Wechsel in den Protected
+Mode meldete CF und `WIN` endete ohne Meldung. Der Box-Code bei Bedarf
+machte es häufiger (6 statt 1 von 12 Starts). Jetzt räumt
+`swap_make_run` sie frei wie bei der großen LDT: 12 von 12 Starts in
+QEMU, 8 davon mit Freiräumen; jetzt auch mit 2 MB (3 von 3), dazu 86Box
+386DX/40 mit 4 MB.
+
 ## 10. Die Daten der DOS-Box (Analyse, 25.12.2026, nicht umgesetzt)
 
 Frage: Lassen sich auch die Daten der Box (~9,8 KB) aus DGROUP nehmen und
