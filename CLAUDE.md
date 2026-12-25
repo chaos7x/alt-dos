@@ -1529,6 +1529,10 @@ stehen (Linker in Borland C++ 3.1), `CS_CLASSDC` ist ein DC je Klasse
 (`dc_own`, `cc_of`, `dc_cls_drop`); main b2541355, reiner GUI-Code, passt
 unverändert für den 286. Nicht übernehmen: INT 21h aus dem Protected Mode
 (main e46f69cd, kernel/dosx.c) – 5.x hat keine DPMI-Box.
+(234) offen – Win16 (main 738716a2): Modul-Handles ab 33 (`HM1`, `IS_HMOD`;
+Borland Resource Workshop), `GWL_WNDPROC` eigener Programme als aufrufbare
+Adresse (`proc_out`/`proc_in`; WinSight), `LocalCompact` ohne die nächste
+Grifftabelle, Register im GUI.LOG. 286-Code.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
