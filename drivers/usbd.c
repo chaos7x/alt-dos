@@ -993,17 +993,52 @@ static void init(void)
 }
 #pragma code_seg("_TEXT", "CODE")
 
+/* Geraeteliste fuer Programme (DEVMGR): liest nur, wartet nicht */
+static void ioctl(struct drv_ioc __far *o)
+{
+    struct usb_item __far *u = MK_FP(o->sel, o->off);
+    unsigned s, i, n, any;
+
+    o->status = DRV_ERR_CMD;
+    if (o->fn != UQ_LIST || o->len < sizeof(*u))
+        return;
+    o->status = DRV_ERR_NOTREADY;
+    n = u->index;
+    for (s = 1; s < NDEV; s++) {
+        if (!dv[s].used)
+            continue;
+        for (i = any = 0; i < dv[s].nif && i < NIF; i++)
+            any |= dv[s].ifc[i].owner != 0xFF;
+        for (i = 0; i < dv[s].nif && i < NIF; i++)
+            if ((!any || dv[s].ifc[i].owner != 0xFF) && !n--) {
+                struct ifc *f = &dv[s].ifc[i];
+                u->vid = dv[s].vid;
+                u->pid = dv[s].pid;
+                u->cls = f->cls;
+                u->sub = f->sub;
+                u->proto = f->proto;
+                u->owned = f->owner != 0xFF;
+                o->len = sizeof(*u);
+                o->status = DRV_OK;
+                return;
+            }
+    }
+}
+
 void strategy(void)
 {
     struct drv_req __far *r = REQ;
 
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
-        drv_info_put(r, DRVC_OTHER, DRVB_USB, 0, "USB-Kern", 0, 0, 0xFF, 0xFFFF);
+        drv_info_put(r, DRVC_OTHER, DRVB_USB, DRVF_IOCTL, "USB-Kern", 0, 0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
         init();
+        break;
+    case DRV_IOCTL:
+        ioctl((struct drv_ioc __far *)r);
         break;
     default:
         r->status = DRV_ERR_CMD;

@@ -153,6 +153,7 @@ G(struct com_io, 24);
 
 G(struct usb_ep, 5);
 G(struct usb_dev, 54);
+G(struct usb_item, 10);
 
 /* include/guiproto.h */
 G(struct gnhdr, 56);

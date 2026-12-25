@@ -448,6 +448,15 @@ msgstr "This device runs through VGA and VESA, without a driver."
 msgid "Fⁿr dieses GerΣt ist kein Treiber geladen."
 msgstr "No driver is loaded for this device."
 
+msgid ""
+"An diesem Controller ist kein Laufwerk angemeldet. Das ist normal, wenn keines angeschlossen ist.\n"
+"\n"
+"Ist doch eines angeschlossen, fehlt in der CONFIG.SYS der Treiber "
+msgstr ""
+"No drive is registered on this controller. This is normal if none is attached.\n"
+"\n"
+"If one is attached, CONFIG.SYS lacks the driver "
+
 msgid "\n\nAT-DOS hat dafⁿr "
 msgstr "\n\nAT-DOS offers "
 
@@ -667,3 +676,27 @@ msgstr "Size:"
 
 msgid "Art: "
 msgstr "Type:"
+
+msgid "USB-Massenspeicher"
+msgstr "USB mass storage"
+
+msgid "USB-Tastatur"
+msgstr "USB keyboard"
+
+msgid "USB-Maus "
+msgstr "USB mouse"
+
+msgid "USB-Seriell-Adapter"
+msgstr "USB serial adapter"
+
+msgid "USB-GerΣt "
+msgstr "USB unit "
+
+msgid "HID-Tastatur"
+msgstr "HID keyboard"
+
+msgid "HID-konforme Maus"
+msgstr "HID mouse"
+
+msgid "Wechselplatte (kein Medium)"
+msgstr "Removable disk (no medium)"

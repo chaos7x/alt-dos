@@ -19,6 +19,9 @@ msgstr "IDE.SYS: IRQ "
 msgid " bleibt aus, Abfragebetrieb\n"
 msgstr " is silent, polling mode\n"
 
+msgid "  IDE-Controller vorhanden, aber kein Laufwerk angeschlossen\n"
+msgstr "  IDE controller present, but no drive attached\n"
+
 msgid "  IDE-Busmaster an "
 msgstr "  IDE bus DMA at "
 

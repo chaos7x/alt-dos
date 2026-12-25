@@ -958,7 +958,10 @@ static void init(void)
         }
         dputs(line);
     }
-    bm_find();
+    if (nunit)
+        bm_find();
+    else if (devhlp(DH_PCICLASS, 0, 0x0101, 0) != 0xFFFF)   /* Chipsatz    */
+        dputs("  IDE-Controller vorhanden, aber kein Laufwerk angeschlossen\n");
     for (i = 0; i < nunit; i++) {           /* Busmaster je Platte       */
         struct unit *u = &unit[i];
         if (!chan[u->ch].bm || u->atapi || !u->dma) {

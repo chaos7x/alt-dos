@@ -62,6 +62,12 @@ hinten, nur 16-Bit-Felder und `unsigned long` (286-tauglich, Regeln aus
   `UD_INFO`.
 - USBD -> Klassentreiber: `CL_ATTACH` (`struct usb_dev`, 0 = genommen),
   `CL_DETACH`.
+- Programm -> USBD (seit 25.12.2026): `DosDevIOCtl` an `USBD.SYS` mit
+  `UQ_LIST` und `struct usb_item` nennt je Nummer eine Schnittstelle der
+  gesteckten Geräte (Klasse, Kennung, ob ein Treiber sie bedient);
+  bei einem laufenden Gerät fehlen Schnittstellen ohne Treiber, etwa die
+  Sondertasten einer Tastatur;
+  `FAPI_ERR_NOTREADY` hinter der letzten. So füllt DEVMGR seine Liste.
 
 Steuer- und Massenaufträge sind synchron (der Aufruf kehrt fertig
 zurück), Interrupt-Aufträge (`UT_INTR`) sind Daueraufträge: der
