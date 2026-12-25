@@ -22,6 +22,7 @@
 ;            PCI   SETUP schaltet frei, wenn eine PCI-Kennung passt
 ;            ISA   SETUP laedt probeweise (Treiber liest erst)
 ;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
+;            USB   SETUP schaltet frei, wenn ein USB-Controller gefunden wurde
 ;            HAND  nur von Hand bzw. auf Wahl in SETUP
 ;            NOFPU SETUP schaltet frei, wenn kein 387 da ist (EMU387)
 ; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
@@ -85,25 +86,25 @@ REM DEVICE=VIOBAL.SYS
 @treiber VIORNG.SYS VM HAND 1AF4:1005,1AF4:1044
 REM virtio-rng: Zufall des Wirts fuer TLS/SSH (Proxmox: VirtIO RNG)
 REM DEVICE=VIORNG.SYS
-@treiber USBD.SYS USB HAND
+@treiber USBD.SYS USB USB
 REM USB-Kern: meldet Geraete an (auch hinter Hubs), vor allen USB-Treibern
 REM DEVICE=USBD.SYS
-@treiber EHCI.SYS USB HAND K0C0320
+@treiber EHCI.SYS USB PCI K0C0320
 REM USB 2.0 (480 Mbit/s), vor UHCI.SYS/OHCI.SYS; langsame Geraete gibt er
 REM an diese ab. /NOIRQ = Abfragebetrieb
 REM DEVICE=EHCI.SYS
-@treiber UHCI.SYS USB HAND K0C0300
+@treiber UHCI.SYS USB PCI K0C0300
 REM USB-Host UHCI (Intel PIIX3/PIIX4, VIA), braucht USBD.SYS davor. /NOIRQ
 REM = Abfragebetrieb. Die USB-Tastatur des BIOS geht danach nur mit USBHID
 REM DEVICE=UHCI.SYS
-@treiber OHCI.SYS USB HAND K0C0310
+@treiber OHCI.SYS USB PCI K0C0310
 REM USB-Host OHCI (SiS, ALi, OPTi, NEC, Apple), braucht USBD.SYS davor.
 REM /NOIRQ = Abfragebetrieb
 REM DEVICE=OHCI.SYS
-@treiber USBSTOR.SYS USB HAND
+@treiber USBSTOR.SYS USB USB
 REM USB-Sticks und -Platten (FAT, mit EXFAT.IFS exFAT), nach dem Host-Treiber
 REM DEVICE=USBSTOR.SYS
-@treiber USBHID.SYS USB HAND
+@treiber USBHID.SYS USB USB
 REM USB-Tastatur und USB-Maus (Boot-Protokoll), nach dem Host-Treiber
 REM DEVICE=USBHID.SYS
 @treiber USBSER.SYS USB HAND

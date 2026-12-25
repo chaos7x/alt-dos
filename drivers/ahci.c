@@ -364,7 +364,7 @@ static void init(void)
     q = scat(q, "h, ");
     q = udec(q, (unsigned)(cap & 31) + 1);
     q = scat(q, " Ports");
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, ahci_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, ahci_irq) ? 1 : 0) : 3;
     q = scat(q, ", IRQ ");
     q = udec(q, irq);
     q = scat(q, k == 1 ? " belegt, Abfragebetrieb" : k == 2 ? " nicht benutzt (/NOIRQ)" :

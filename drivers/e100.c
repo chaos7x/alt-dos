@@ -487,7 +487,7 @@ static void init(void)
     }
     scb_cmd(RUC_START, phys(0));
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, e_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, e_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     outp(io + SCB_ACK, A_ALL);
     outp(io + SCB_MASK, irq_on ? 0 : 1);

@@ -319,7 +319,7 @@ static void init(void)
         reg.mac[i] = rd8(IDR0 + i);
     chip_start();                       /* MAR: alle, bis der Stapel eine Liste gibt */
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, rtl_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, rtl_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     outw(io + ISR, 0xFFFF);
     outw(io + IMR, irq_on ? I_ALL : 0);

@@ -786,14 +786,14 @@ struct fapi_power {
     unsigned char  bat;             /* BL: 0 hoch, 1 niedrig, 2 kritisch,
                                        3 laedt, FFh unbekannt/keiner      */
     unsigned char  pct;             /* CL: Ladung in %, FFh unbekannt     */
-    unsigned char  rsv;
+    unsigned char  noresume2;       /* noresume fuer Treiberplatz 16-23   */
     unsigned short bat_min;         /* Restlaufzeit in Minuten, FFFFh
                                        unbekannt                          */
     unsigned short nsusp;           /* Schlafphasen seit dem Start        */
     unsigned short last_s;          /* zuletzt geschlafen (Sekunden)      */
     unsigned short last_ev;         /* letztes Ereignis des BIOS (530Bh)  */
     unsigned short noresume;        /* Treiber ohne Wiederaufnahme (Bit
-                                       je Treiberplatz)                   */
+                                       je Treiberplatz 0-15)              */
 };
 #define PWRF_CONN           0x01    /* mit dem APM-BIOS verbunden         */
 #define PWRF_OFF            0x02    /* APM=OFF in CONFIG.SYS              */

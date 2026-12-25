@@ -392,7 +392,7 @@ static void init(void)
     }
     reap();
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, t_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, t_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     wcsr(5, 0x1FFFFUL);
     /* NIS, AIS, RU, RI, TI */

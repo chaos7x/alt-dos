@@ -317,7 +317,7 @@ static void init(void)
     outl(io + RXCON, rxcon, 0);
     outl(io + TXCON, 0x79, 0);          /* Halbduplex, Wiederholungen      */
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, e_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, e_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     outl(io + INTSTAT, 0xFFFF, 7);
     outl(io + INTMASK, irq_on ? I_ALL : 0, 0);

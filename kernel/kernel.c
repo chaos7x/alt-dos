@@ -75,8 +75,8 @@ typedef char gdt_chk4[KCODE4 == KCODE4_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
-typedef char gdt_chk3[VWIN == 0x290 ? 1 : -1];   /* VWIN in start.asm */
-typedef char gdt_chk7[KSTKPT == 0x2D8 ? 1 : -1]; /* KSTKPT in start.asm */
+typedef char gdt_chk3[VWIN == 0x310 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk7[KSTKPT == 0x358 ? 1 : -1]; /* KSTKPT in start.asm */
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 

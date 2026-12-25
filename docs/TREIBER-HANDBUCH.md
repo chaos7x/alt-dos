@@ -64,8 +64,8 @@ Es gibt keine C-Laufzeitbibliothek und keine Gleitkommarechnung. Auch die
 Hilfsroutinen für `long`-Multiplikation und -Division fehlen: schieben,
 addieren oder in 16 Bit rechnen.
 
-Die Grenzen: 16 Treiber und Dateisysteme zusammen, 16 Blockgeräte im
-System, 8 Einheiten je Treiber, 4 Dateisystem-Module, 4 Netzkarten,
+Die Grenzen: 24 Treiber und Dateisysteme zusammen (bis 6.6: 16),
+16 Blockgeräte im System, 8 Einheiten je Treiber, 4 Dateisystem-Module, 4 Netzkarten,
 8 Box-Module, 5 Anschlüsse COM5 bis COM9.
 
 ## Die fünf Regeln

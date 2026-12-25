@@ -94,8 +94,10 @@ static unsigned ploc;
 #endif
 #ifdef ISA
 #define DN      "  PCNETISA.SYS: "
+#define IRQ_PCI 0                       /* ISA: Flanken, nicht teilbar    */
 #else
 #define DN      "  PCNET.SYS: "
+#define IRQ_PCI IRQ_SHARE
 #endif
 #ifdef ISA
 static unsigned sw0, dma = 0xFFFF;      /* Stil 0 / Kaskadenkanal           */
@@ -674,7 +676,7 @@ static void init(void)
         return;
     }
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, pc_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_PCI, pc_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     csr_wr(0, C0_IDON | C0_STRT | (irq_on ? C0_IENA : 0));
     outw(io + RAP, 0);

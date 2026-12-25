@@ -299,7 +299,7 @@ static void init(void)
     outp(io + RCR, rcr);
     outp(io + TCR, 0x20);               /* Sendeschwelle, kein Loopback    */
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, r_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, r_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     outw(io + ISR, 0xFFFF);
     outw(io + IMR, irq_on ? I_ALL : 0);

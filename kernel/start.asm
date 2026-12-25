@@ -15,13 +15,13 @@ cpu 386
 
 KCODE   equ 0x08
 KDATA   equ 0x10
-VWIN    equ 0x290                       ; = VWIN_IDX * 8 (kern.h)
-KCODE2  equ 0x288                       ; zweites Codesegment (kern.h)
-KCODE3  equ 0x298                       ; drittes Codesegment (v86.c, redir.c)
-KCODE4  equ 0x2C0                       ; viertes Codesegment (loop.c u. a.)
-KCODE5  equ 0x2E8                       ; fuenftes Codesegment (IPC, NE-Lader)
-KCODEI  equ 0x2C8                       ; Startcode (ITEXT, nach dem Start frei)
-KSTKPT  equ 0x2D8                       ; Eintrag des Stapelfensters (kern.h)
+VWIN    equ 0x310                       ; = VWIN_IDX * 8 (kern.h)
+KCODE2  equ 0x308                       ; zweites Codesegment (kern.h)
+KCODE3  equ 0x318                       ; drittes Codesegment (v86.c, redir.c)
+KCODE4  equ 0x340                       ; viertes Codesegment (loop.c u. a.)
+KCODE5  equ 0x368                       ; fuenftes Codesegment (IPC, NE-Lader)
+KCODEI  equ 0x348                       ; Startcode (ITEXT, nach dem Start frei)
+KSTKPT  equ 0x358                       ; Eintrag des Stapelfensters (kern.h)
 
 segment _TEXT  public class=CODE align=1 use16
 segment _TEXTEND public class=CODE align=1 use16

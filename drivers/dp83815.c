@@ -301,7 +301,7 @@ static void init(void)
     rfcr = has_opt(r->args, "/PROMISC") ? RF_VAL | RF_AAU : RF_VAL;
     outl(io + RFCR, 0, rfcr);
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, n_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, n_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     (void)inl(io + ISR);
     outl(io + IMR, irq_on ? I_ALL : 0, 0);

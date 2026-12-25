@@ -361,7 +361,7 @@ static void init(void)
     p = hex(p, dev, 2);
     p = scat(p, ") an ");
     p = hex(p, io, 4);
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, ncr_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, ncr_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     p = scat(p, "h, IRQ ");
     p = udec(p, irq);

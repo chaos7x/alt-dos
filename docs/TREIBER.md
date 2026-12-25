@@ -1768,3 +1768,31 @@ Treiber mit seiner eigenen Suche.
   (Spannungserkennung der DF-Stufe), Modemkarten als COM2/COM4,
   Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein- und
   Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).
+
+## Treiberplätze und geteilte IRQs (6.7, 25.12.2026)
+
+Gemeldet vom Nutzer (P3B-F mit AHA-2940U, RTL8139, Ton, Box-Modulen):
+`DEVLOAD USBD` und `UHCI` gingen, `USBSTOR` und `USBHID` meldeten „kein
+Treiberplatz mehr frei“.
+
+- `NDRV` 16 -> 24. Die Grenze gilt für Gerätetreiber und IFS-Module
+  zusammen, bei `DEVLOAD` ebenso wie bei `DEVICE=`; eine volle
+  Ausstattung mit USB kommt auf 18 bis 20. Kosten: 548 Byte DGROUP
+  (danach 60.864 von 61.440). Die festen Selektoren dahinter rücken um
+  80h: MEMMAP_SEL 1C8h, KCODE2 308h, VWIN 310h, KCODE3 318h, KCODE4 340h,
+  KCODEI 348h, KIDATA 350h, KSTKPT 358h, KCODE5 368h (kern.h, mem.h,
+  start.asm, build.sh; kernel.c prüft beim Übersetzen).
+- `struct fapi_power`: `noresume` ist eine Maske mit 16 Bit; die Plätze
+  16–23 stehen im bisher freien Byte `noresume2`, Größe und Lage der
+  Felder bleiben.
+- `IRQ_SHARE` jetzt auch in RTL8139, PCNET (nicht PCNETISA), E100, TULIP,
+  RHINE, EPIC, DP83815, NCR8XX und AHCI (vorher nur VirtIO, E1000,
+  AIC7XXX, AM53C974, IDE an PCI-Karten und USB). Ihre Interruptroutinen
+  fragen zuerst den Status der eigenen Karte und kehren sonst zurück.
+  Neue PCI-Treiber immer so.
+- Geprüft in QEMU, je an einem IRQ mit UHCI: RTL8139 (auch zu dritt mit
+  OHCI und EHCI), PCNET, E100, TULIP, dazu zu dritt mit der RTL8139
+  NCR8XX und AHCI als Startplatte (PING, XCOPY vom USB-Stick).
+- 86Box P3B-F: RTL8139 und PIIX4-UHCI an IRQ 5, 18 Plätze belegt, Stick
+  kopiert, PING, DOS-Box, GUI. RHINE, EPIC und DP83815 mit geteiltem IRQ
+  nur am Quelltext geprüft.

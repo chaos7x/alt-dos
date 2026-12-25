@@ -69,7 +69,7 @@ static unsigned char pend;              /* wartende Anforderung: 1/2      */
 static unsigned char slept;             /* eben selbst geschlafen: 0003h
                                            danach nur zur Kenntnis       */
 static unsigned long next_poll;
-static unsigned nsusp, last_s, last_ev, noresume;
+static unsigned nsusp, last_s, last_ev, noresume[2];
 
 static const char m_low[] = "\n\xFE APM: Akku fast leer.\n";
 static const char m_rej[] = "\n\xFE APM: Bereitschaft/Schlaf abgelehnt (POWER EVENTS OFF).\n";
@@ -118,11 +118,13 @@ static unsigned long sec_of(unsigned t)
 }
 
 /* Auftrag an alle Geraetetreiber (nicht an IFS-Module: die deuten die
-   Befehlsnummern anders; sie heissen *.IFS). -> Bitmaske der Treiber,
-   die den Befehl nicht kennen */
-static unsigned drv_all(unsigned char cmd)
+   Befehlsnummern anders; sie heissen *.IFS). noresume = Bitmaske der
+   Treiber, die den Befehl nicht kennen (DRV_RESUME) */
+static void drv_all(unsigned char cmd)
 {
-    unsigned d, n = 0, k;
+    unsigned d, k;
+    if (cmd == DRV_RESUME)
+        noresume[0] = noresume[1] = 0;
     for (d = 0; d < NDRV; d++) {
         if (!drv[d].used)
             continue;
@@ -134,10 +136,9 @@ static unsigned drv_all(unsigned char cmd)
         pr.unit = 0;
         pr.status = DRV_ERR_CMD;
         drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&pr);
-        if (pr.status != DRV_OK)
-            n |= 1u << d;
+        if (pr.status != DRV_OK && cmd == DRV_RESUME)
+            noresume[d >> 4] |= 1u << (d & 15);
     }
-    return n;
 }
 
 /* DRV_INFO (6.6, DDI, docs/DDI.md): einmal nach DRV_INIT fragen und in
@@ -216,7 +217,7 @@ void __far gfx_note(int s, unsigned mode, unsigned w, unsigned h,
 static void wake_up(void)
 {
     pci_pm(1);
-    noresume = drv_all(DRV_RESUME);
+    drv_all(DRV_RESUME);
     kf_kbd_rate(kf_kbd_rate(0xFFFFu));  /* Rate neu an die Tastatur       */
     vio_pm(1);
 }
@@ -368,7 +369,8 @@ unsigned __far apm_fapi(unsigned usel, unsigned fn, unsigned p, unsigned n)
             q.nsusp = nsusp;
             q.last_s = last_s;
             q.last_ev = last_ev;
-            q.noresume = noresume;
+            q.noresume = noresume[0];
+            q.noresume2 = (unsigned char)noresume[1];
             o = MK_FP(usel, p);
             for (i = 0; i < n; i++)
                 ((unsigned char __far *)o)[i] = ((unsigned char *)&q)[i];

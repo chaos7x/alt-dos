@@ -91,10 +91,10 @@ static void show(void)
         puts("h");
         nl();
     }
-    if (pw.noresume) {
+    if (pw.noresume || pw.noresume2) {
         puts("Ohne Wiederaufnahme: ");
-        for (d = 0; d < 16; d++)
-            if ((pw.noresume & (1u << d)) && DosDrvInfo(d, &di) == 0 && di.name[0]) {
+        for (d = 0; d < 24; d++)
+            if (((d < 16 ? pw.noresume : pw.noresume2) & (1u << (d & 15))) && DosDrvInfo(d, &di) == 0 && di.name[0]) {
                 puts(di.name);
                 putc(' ');
             }

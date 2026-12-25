@@ -808,10 +808,10 @@ static int drv_loaded(const char *name)
 #define NHW     80
 #define NPCI    48
 enum { C_PLATTE, C_NETZ, C_PROTO, C_GRAFIK, C_TON, C_MAUS, C_USB, C_VM, C_BOX, C_IFS, C_CPU };
-enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND, E_NOFPU };
+enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND, E_NOFPU, E_USB };
 static const char *const cls_nm[] = { "PLATTE", "NETZ", "PROTO", "GRAFIK", "TON", "MAUS",
                                       "USB", "VM", "BOX", "IFS", "CPU", 0 };
-static const char *const erk_nm[] = { "AN", "PCI", "ISA", "NETZ", "HAND", "NOFPU", 0 };
+static const char *const erk_nm[] = { "AN", "PCI", "ISA", "NETZ", "HAND", "NOFPU", "USB", 0 };
 #define H_HIT   1                       /* PCI-Kennung passt            */
 #define H_TRIED 2                       /* ISA-Versuch gemacht          */
 #define H_BAD   4                       /* hing beim letzten Lauf       */
@@ -830,9 +830,9 @@ static unsigned pv[NPCI], pdv[NPCI];
 static unsigned long pcl[NPCI];         /* Klasse << 16 | Unter << 8 | Schnittstelle */
 static unsigned npci;
 static struct fapi_pcidev pd;
-static unsigned found_net, isa_off, hw_mode;
+static unsigned found_net, found_usb, isa_off, hw_mode;
 static struct hwe *net_pick;            /* erste gefundene Netzkarte    */
-static char hw_list[160];               /* gefundene Treiber, Anzeige   */
+static char hw_list[240];               /* gefundene Treiber, Anzeige   */
 static char bad_note[40];               /* hing beim letzten Lauf       */
 
 static int tok_idx(const char *const *t, const char *w)
@@ -903,9 +903,10 @@ static unsigned hw_read(unsigned d)
     return nhw;
 }
 
-static unsigned hexv(char **pp, unsigned nd)    /* nd Hex-Ziffern       */
+static unsigned long hexv(char **pp, unsigned nd)   /* nd <= 6 Ziffern  */
 {
-    unsigned v = 0, k;
+    unsigned long v = 0;
+    unsigned k;
     char c;
     for (k = 0; k < nd; k++) {
         c = up(**pp);
@@ -944,10 +945,10 @@ static int pci_hit(char *p)             /* passt eine Kennung?           */
                 if (p - s == 4 ? (pcl[i] & 0xFFFF00UL) == k : pcl[i] == k)
                     return 1;
         } else {
-            v = hexv(&p, 4);
+            v = (unsigned)hexv(&p, 4);
             if (*p == ':')
                 p++;
-            dv2 = hexv(&p, 4);
+            dv2 = (unsigned)hexv(&p, 4);
             for (i = 0; i < npci; i++)
                 if (pv[i] == v && pdv[i] == dv2)
                     return 1;
@@ -1008,6 +1009,8 @@ static void detect(void)
     for (i = 0; i < nhw; i++)
         if (hw[i].pci && pci_hit(hw[i].pci)) {
             hw[i].fl |= H_HIT;
+            if (hw[i].cls == C_USB)     /* Host-Treiber: dazu USBD usw.  */
+                found_usb = 1;
             if (hw[i].cls == C_PLATTE && hw[i].erk == E_PCI && !hw_mode)
                 try_load(src, hw[i].name);  /* Ziel kann daran haengen  */
         }
@@ -1160,6 +1163,8 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     }
     if (ld)
         return 2;
+    if (e->cls == C_USB && found_usb && !(e->fl & H_HIT) && e->erk != E_PCI)
+        return e->erk == E_USB ? 2 : 1; /* USBSER.SYS nur als REM        */
     if (e->fl & H_HIT)
         return e->erk == E_HAND ? 1 : 2;
     return 0;
@@ -1171,6 +1176,7 @@ static void hw_names(void)              /* Anzeige der gefundenen       */
     hw_list[0] = 0;
     for (i = 0; i < nhw; i++)
         if ((is_dev(&hw[i]) || hw[i].cls == C_PROTO) && drv_on(&hw[i]) &&
+            (hw[i].cls != C_USB || drv_on(&hw[i]) == 2) &&
             (hw[i].cls != C_MAUS || drv_loaded(hw[i].name))) {
             if (hw_list[0])
                 scat(hw_list, ", ", sizeof(hw_list));
@@ -2114,7 +2120,7 @@ void main(void)
         at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
     }
     if (want_hpfs)                      /* Auswahl: danach umwandeln    */
-        at(15, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
+        at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
     wait_enter();
     mbr_check();
 

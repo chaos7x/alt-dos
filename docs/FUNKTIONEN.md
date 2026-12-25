@@ -2468,7 +2468,7 @@ Stapel). Module gleichzeitig (`NVDD`): 8.
 Grafikmodule `VEGA.SYS`/`VCGA.SYS` (nur auf EGA- bzw. CGA-Karten): Ports
 der Box mit Rohgrafik bleiben gesperrt und gehen ans Modul, das die
 Register mitschreibt (`VDDF_VEGA`/`VDDF_VCGA`, Ereignisse VSAVE/VREST,
-`VS_VREGS`). Treiberplätze (`NDRV`): 16 (in 6.3: 12), CONFIG.SYS bis 8 KB, seit 14.12.2026 bis 16 KB (darüber Meldung „größer als 16 KB – übergangen“; CONTROL, CONVERT und SETUP schreiben eine zu große Datei nicht mehr abgeschnitten zurück).
+`VS_VREGS`). Treiberplätze (`NDRV`): 24 (seit 25.12.2026, davor 16, in 6.3: 12), CONFIG.SYS bis 8 KB, seit 14.12.2026 bis 16 KB (darüber Meldung „größer als 16 KB – übergangen“; CONTROL, CONVERT und SETUP schreiben eine zu große Datei nicht mehr abgeschnitten zurück).
 
 Befehle: `DRV_INIT`, `DRV_READ`, `DRV_WRITE` (je ein Block über den
 DMA-Puffer; meldet der Treiber beim INIT in `count` neben der
@@ -2841,8 +2841,9 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    `REM @ENDE@` stehen die gefundenen Treiber samt Erklärung (Blöcke aus
    `\DOS\CONFIG.TXT`): Treiber mit Erkennung AN, wenn geladen oder per
    PCI erkannt; PCI/ISA, wenn erkannt; die erste Netzkarte und dann
-   TCPIP; HAND nur als REM, wenn die PCI-Kennung passt (VirtIO-Dienste,
-   UHCI); eine erkannte Matrox (MGA) seit 22.12.2026 aktiv; Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
+   TCPIP; USB-Treiber bei gefundenem USB-Controller (seit 25.12.2026,
+   `docs/USB.md`); HAND nur als REM, wenn die PCI-Kennung passt
+   (VirtIO-Dienste); eine erkannte Matrox (MGA) seit 22.12.2026 aktiv; Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
    als REM (HPFS aktiv bei Umwandeln oder HPFS-Ziel, EXT aktiv, wenn SETUP es geladen hat). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
 3. Diskette 1 kopieren, die Disketten 2 bis 5 der Reihe nach anfordern
@@ -2923,7 +2924,7 @@ Disketten etwa eine ganze; DMF 1,68 MB lohnt nicht; der gebundene
 DOS-Stub bleibt, die Box braucht ihn).
 
 Treiberliste (seit 14.12.2026): alle Treiber und Dateisystem-Module stehen
-mit Erklärung, Zeile, Klasse, Erkennung (AN/PCI/ISA/NETZ/HAND) und
+mit Erklärung, Zeile, Klasse, Erkennung (AN/PCI/ISA/NETZ/USB/NOFPU/HAND) und
 PCI-Kennungen in `tools/treiber.def`. `tools/mkhw.py` erzeugt daraus beim
 Bauen die volle `CONFIG.SYS` (die Vorlage im Repository hat nur Marken
 `REM @TREIBER GERAETE@`/`IFS@`), `\DOS\CONFIG.TXT` (alle Treiber als

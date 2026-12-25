@@ -1,6 +1,6 @@
 # USB in AT-DOS 6.7
 
-Stand 23.12.2026. Wunsch des Nutzers (18.12.2026): Hubs, USB-Tastatur
+Stand 25.12.2026. Wunsch des Nutzers (18.12.2026): Hubs, USB-Tastatur
 und -Maus, OHCI und EHCI für 6.7, über eine stabile USB-DDI wie bei den
 anderen Treiberklassen (`docs/DDI.md`). Bis 6.6 war `UHCI.SYS` Host
 und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
@@ -27,10 +27,18 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 Alle Host-Treiber kennen `/NOIRQ` (Abfragebetrieb). Wer bisher nur
 `DEVICE=UHCI.SYS` hatte, braucht `USBD.SYS` davor und `USBSTOR.SYS`
 dahinter (UHCI.SYS meldet sonst „USBD.SYS fehlt“). Alle sieben liegen
-auf Diskette 5 (`HDSYS5`), Einträge in `tools/treiber.def` (Klasse USB,
-von Hand). Größen: USBD 8,1 KB, UHCI 6,8 KB, OHCI 8,0 KB, EHCI 9,2 KB,
+auf Diskette 5 (`HDSYS5`), Einträge in `tools/treiber.def` (Klasse USB). Größen: USBD 8,1 KB, UHCI 6,8 KB, OHCI 8,0 KB, EHCI 9,2 KB,
 USBSTOR 4,3 KB, USBHID 3,2 KB,
 USBSER 3,3 KB (dazu 12 KB Puffer).
+
+**SETUP trägt die Treiber selbst ein** (Entscheidung des Nutzers,
+25.12.2026: „Ja, automatisch“), beim Einrichten, Aktualisieren und mit
+`SETUP /HW`: den Host-Treiber, dessen PCI-Klasse passt (UHCI 0C0300h,
+OHCI 0C0310h, EHCI 0C0320h), dazu `USBD.SYS`, `USBSTOR.SYS` und
+`USBHID.SYS` (Erkennung `USB` in `tools/treiber.def`); `USBSER.SYS`
+steht nur als REM-Zeile dabei. Ohne USB-Controller kommt nichts davon in
+die CONFIG.SYS. Dabei behoben: SETUP schnitt die sechsstelligen
+PCI-Klassen auf 16 Bit ab und erkannte USB-Controller daher nie.
 
 ## USB-DDI 1.0 (`include/usbddi.h`)
 
@@ -129,6 +137,14 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   vorher, unter 5 % danach; OHCI ebenso geprüft; P3B-F in 86Box: UHCI
   ohne Geräte startet wie vorher – 86Box bildet keine USB-Hubs nach).
 
+- **Geteilter IRQ** (25.12.2026): „UHCI.SYS: IRQ belegt, Abfragebetrieb“
+  kam auf dem P3B-F des Nutzers, weil das BIOS dem USB-Controller und der
+  RTL8139 denselben IRQ gibt und `RTL8139.SYS` ihn allein beanspruchte.
+  USB lief dann trotzdem, nur ohne Interrupt. Jetzt melden alle
+  PCI-Treiber ihren IRQ mit `IRQ_SHARE` an (`docs/TREIBER.md`
+  „Treiberplätze und geteilte IRQs“). Die Meldung bleibt richtig, wenn
+  eine ISA-Karte auf dem IRQ sitzt oder schon drei Treiber daran hängen.
+
 ## Nicht unterstützt
 
 - Full/Low-Speed-Geräte hinter einem USB-2.0-Hub (Split-Transaktionen,
@@ -163,6 +179,11 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   Umschalt-/AltGr-Zeichen, Mauszeiger bewegt sich; PCI-Karte OPTi
   82C861 (OHCI, IRQ 11) mit dem Stick (148 Dateien, fsck sauber, alle
   gleich) neben Tastatur/Maus an der UHCI. 86Box hat kein EHCI.
+- SETUP und geteilter IRQ (25.12.2026): QEMU (Setup-CD mit UHCI, mit
+  OHCI+EHCI und ohne USB; Start danach mit 18 Treibern, Stick kopiert,
+  Dateien gleich); 86Box P3B-F mit AHA-2940U, Trio3D/2X, SB16 und
+  RTL8139 am selben IRQ wie die UHCI: `SETUP /HW`, danach 18 Treiber und
+  Module geladen, Stick kopiert (Dateien gleich), PING, DOS-Box, GUI.
 - USB-seriell (23.12.2026): nur in QEMU (`usb-serial`), 86Box hat keinen
   solchen Adapter, an echter Hardware noch nicht gelaufen. UHCI und OHCI:
   20.000 zufällige Bytes in beide Richtungen gleich (`COPY /B`), MODE mit

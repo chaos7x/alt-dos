@@ -512,7 +512,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - Treiber mit Interrupt (DevHlp in `include/drv.h`, Hilfen in drvlib.h):
   `DH_SETIRQ` (IRQ 3–15 außer 6; `| IRQ_SHARE` teilt mit bis zu zwei
   weiteren Treibern, seit 6.6, Plätze Index Platz * 16 + IRQ, Logik in
-  apm.c `irq_set`) trägt die Routine in `irq_hoff/hcs/hds`
+  apm.c `irq_set`; PCI-Treiber immer mit `IRQ_SHARE`, 25.12.2026) trägt die Routine in `irq_hoff/hcs/hds`
   ein (start.asm `irq_common`: Aufruf fern mit DS = Treiberdaten, AX = IRQ,
   IF aus, danach EOI; Geister-IRQ 7/15 über das ISR-Register erkannt).
   `DH_PROCBLOCK` mit CLI rufen, nachdem die Bedingung geprüft ist (kein
