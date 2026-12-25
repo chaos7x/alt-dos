@@ -1482,6 +1482,9 @@ Handles eingebauter Module bleiben gültig (`exp_ord`), hier gefunden, auf main
 (222) erledigt (25.12.2026, 5.8) – lange Namen in den Dateidialogen (main
 `docs/GUI-WIN16.md` „Lange Dateinamen in den Dateidialogen“): `commdlg.c`,
 `f_lnote` in krnl.c, `FIND_LNAME`/`CURDIR_LNAME`, `GFD_SHORTNAME`.
+(223) erledigt 25.12.2026 – Höhentabelle der Schriften am Stück gelesen
+(`hoehen`, `ras_row` in gui/ttf.c), Word-Start wieder wie vorher; hier
+gefunden, auf main übernommen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
