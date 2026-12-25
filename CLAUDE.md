@@ -1508,6 +1508,11 @@ Untermenüs, Tabulatoren in statischen Texten, `GetWindowPlacement` bei
 versteckten Fenstern. Win32s selbst bleibt auf `main`.
 (228) erledigt 25.12.2026 (5.7 und 5.8) – fertige 600-MB-Platte als dynamische
 VHD (`atdos-hd600.vhd`, Release `atdos-vhd.zip`, `tools/mkvhd.py` von main).
+(229) offen – Word-Start mit vielen Schriften (main 4a4ea7b0, dort
+`docs/OPTIMIERUNG.md` B27): Maße in `struct face`/`FONTS.LST` (`ATFL2`),
+`tt_nurmass` für `EnumFonts`, `tt_adv` ab 32 Punkten ohne Bild, vier
+Dateipuffer (4 KB fern), `ATDOS_TTSUM` in build.sh. Mit `-2` übersetzt,
+nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
