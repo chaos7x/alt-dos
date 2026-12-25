@@ -851,7 +851,7 @@ static void overview(void (*out)(void))
         lend();
         out();
         for (i = 0; i < 4; i++)         /* Laufwerke darauf             */
-            if (is_fat(pt[i].type) && (lw[0] = letter(pt[i].start, pt[i].size)) != 0) {
+            if (pt[i].type && !is_ext(pt[i].type) && (lw[0] = letter(pt[i].start, pt[i].size)) != 0) {
                 lw[1] = ':';
                 lw[2] = 0;
                 lclr();
