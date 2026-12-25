@@ -165,7 +165,11 @@ void task_reap(int t)
         seg_del(wt[t].env);
     if (wt[t].hmod)
         w16_free(wt[t].hmod - 1);
+    own_free((BYTE)(t + 1));                    /* wie GlobalFreeAll(PDB) */
+    bm_keepfree();                              /* gdi.c, bm_new        */
     wt[t].used = 0;
+    if (w16_on)
+        w16_gc();
 }
 
 void task_exit(int t, WORD code)
@@ -758,7 +762,10 @@ DWORD rs_of(WORD hinst, WORD hr)
 WORD API LoadResource(WORD hinst, WORD hr)
 {
     DWORD r = rs_of(hinst, hr);
-    return r ? w16_res_load(0, r) : 0;
+    WORD h = r ? w16_res_load(0, r) : 0;
+    if (h && HIWORD(r) && HIWORD(r) <= NMOD)    /* geht mit dem Modul     */
+        own_set(h, (BYTE)(OWN_MOD + HIWORD(r) - 1));
+    return h;
 }
 DWORD API SizeofResource(WORD hinst, WORD hr)
 {
@@ -867,14 +874,51 @@ static void disc_set(WORD h, int on)
                 break;
             }
 }
-WORD API GlobalAlloc(WORD flags, DWORD size)
+#pragma aux lar_r = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+unsigned lar_r(unsigned sel);
+WORD API GlobalFree(WORD h);
+void own_free(BYTE o)
+{
+    WORD i;
+    for (i = 0; i < ownt_n; i++)
+        if (own_get(i << 3) == o) {
+            WORD h = i << 3 | 7;
+            if (lar_r(h) & 0x0800)      /* Code daraus gemacht (Calmira)  */
+                fapi_call(NK_SEGCTL, SEG_TODATA, h, 0);
+            GlobalFree(h);
+            own_set(h, 0);
+        }
+}
+/* Besitzer eines neuen Blocks: cs = Aufrufer. Ruft die GUI selbst, keiner */
+static WORD own_new(WORD cs, WORD flags, WORD h)
+{
+    int m, i;
+    if (!h || cur_task < 0 || gui_code(cs))
+        return h;
+    if (!(flags & 0x2000)) {
+        own_set(h, (BYTE)(cur_task + 1));
+        return h;
+    }
+    for (m = 0; m < NMOD; m++)          /* GMEM_SHARE: Modul des Aufrufers */
+        for (i = 0; wm[m].used && wm[m].seg_sel && i < (int)wm[m].nseg; i++)
+            if ((wm[m].seg[i].sel | 3) == (cs | 3)) {
+                own_set(h, (BYTE)(OWN_MOD + m));
+                return h;
+            }
+    return h;
+}
+#pragma aux get_cs2 = 0x8B 0x46 0x06 __value [__ax];    /* mov ax,[bp+6] */
+unsigned get_cs2(void);         /* in __loadds-Exporten: CS des Aufrufers */
+static WORD g_alloc(WORD cs, WORD flags, DWORD size);
+WORD API GlobalAlloc(WORD flags, DWORD size) { return g_alloc(get_cs2(), flags, size); }
+static WORD g_alloc(WORD cs, WORD flags, DWORD size)
 {
     WORD s;
     if (size > 0x10000UL) {                     /* Kacheln (k16x.c)       */
         s = g_huge(size);
         if (!s)
             glogn("GlobalAlloc ueber 64 KB gescheitert, KB: ", (WORD)(size >> 10));
-        return s;
+        return own_new(cs, flags, s);
     }
     if (size && size <= 0xFFE0UL)               /* wie Windows: 32 Byte */
         size = (size + 31) & ~31UL;
@@ -888,20 +932,25 @@ WORD API GlobalAlloc(WORD flags, DWORD size)
         disc_set(s, !size && (flags & 0x02));   /* GMEM_MOVEABLE         */
         dable_set(s, (flags & 0x0102) == 0x0102);   /* MOVEABLE|DISCARDABLE */
     }
-    return s;
+    return own_new(cs, flags, s);
 }
-#pragma aux lar_r = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
-unsigned lar_r(unsigned sel);
 
 WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 {
     WORD rc, code;
     if (flags & 0x80) {                         /* GMEM_MODIFY: nur Merker */
         dable_set(h, (flags & 0x0100) != 0);
+        if ((flags & 0x2000) && own_get(h) && cur_task >= 0 && wt[cur_task].hmod)
+            own_set(h, (BYTE)(OWN_MOD + wt[cur_task].hmod - 1));
         return h;
     }
-    if (h && (size > 0x10000UL || g_hsize(h)))  /* grosser Block: neu     */
-        return g_hrealloc(h, size);
+    if (h && (size > 0x10000UL || g_hsize(h))) { /* grosser Block: neu    */
+        BYTE o = own_get(h);
+        h = g_hrealloc(h, size);
+        if (h)
+            own_set(h, o);
+        return h;
+    }
     if (!h) {
         glogn("GlobalReAlloc gescheitert, KB: ", (WORD)(size >> 10));
         return 0;
@@ -2954,24 +3003,26 @@ BOOL API TaskFindHandle(WORD FAR *te, WORD task)
 }
 
 /* Modul m einmal freigeben (FreeLibrary, beim Laden nachgeladene DLLs) */
-void lib_release(int m)
+void lib_wep(int m)
 {
-    WORD o, ds;
-    void FAR *wep;
-    if (m < 0 || m >= NMOD || !wm[m].used || !(wm[m].flags & 0x8000u))
-        return;
-    if (wm[m].refs > 1) {
-        wm[m].refs--;
-        return;
-    }
-    o = w16_ord_byname(m, "WEP");
-    wep = o ? w16_entry(m, o) : 0;
+    WORD o = w16_ord_byname(m, "WEP"), ds;
+    void FAR *wep = o ? w16_entry(m, o) : 0;
     if (wep) {
         static WORD wa[1];
         ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
         wa[0] = 0;                              /* WEP_FREE_DLL         */
         call16(wep, ds, 1, wa);
     }
+}
+void lib_release(int m)
+{
+    if (m < 0 || m >= NMOD || !wm[m].used || !(wm[m].flags & 0x8000u))
+        return;
+    if (wm[m].refs > 1) {
+        wm[m].refs--;
+        return;
+    }
+    lib_wep(m);
     w16_free(m);
 }
 

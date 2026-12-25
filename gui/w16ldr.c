@@ -1536,6 +1536,41 @@ void w16_patch(WORD sel)
                 }
 }
 
+/* Verweis auf ein Modul, das noch laedt: DEP_LD | Stelle in ld_name statt
+   der Modulnummer. Ist es geladen (m) oder gescheitert (m < 0), eintragen
+   bzw. streichen - w16_gc braucht alle Verweise */
+#define DEP_LD 0x80
+static void cyc_set(BYTE who, int m)
+{
+    int i, k, n;
+    for (i = 0; i < NMOD; i++) {
+        if (!wm[i].used)
+            continue;
+        for (k = n = 0; k < wm[i].ndep; k++) {
+            BYTE d = wm[i].dep[k];
+            if (d == (BYTE)(DEP_LD | who)) {
+                if (m < 0)
+                    continue;
+                d = (BYTE)m;
+            }
+            wm[i].dep[n++] = d;
+        }
+        wm[i].ndep = (BYTE)n;
+    }
+}
+/* Verweis eines Moduls auf seine DLL (oder im Kreis auf sein Programm)
+   zurueckgeben */
+static void dep_release(BYTE d)
+{
+    if (d & DEP_LD) {
+        if (ld_ref[d & ~DEP_LD])
+            ld_ref[d & ~DEP_LD]--;
+    } else if (wm[d].flags & 0x8000u)
+        lib_release(d);
+    else
+        w16_free(d);
+}
+
 int w16_load(LPCSTR path0)
 {
     int m, s, rc = -1;
@@ -1580,6 +1615,8 @@ int w16_load(LPCSTR path0)
             q[e] = '.';
             if (mm < 0 && h != (WORD)-1) {      /* laedt gerade (Kreis)  */
                 ld_ref[h]++;
+                if (nd < NDEP)                  /* Platz steht noch nicht */
+                    dl[nd++] = (BYTE)(DEP_LD | h);      /* fest: cyc_set */
                 continue;
             }
             if (mm >= 0) {
@@ -1762,12 +1799,12 @@ out:
         w16_free(m);                            /* gibt auch dep[] frei  */
     else if (rc < 0) {
         for (i = 0; i < w->ndep; i++)
-            lib_release(w->dep[i]);
+            dep_release(w->dep[i]);
         w->ndep = 0;
     }
 deps:
     for (i = 0; i < (WORD)nd; i++)              /* ohne Platz: zurueck   */
-        lib_release(dl[i]);
+        dep_release(dl[i]);
     if (dsel)
         seg_del(dsel);
     if (top) {
@@ -1775,6 +1812,8 @@ deps:
             pend_apply(rc, (BYTE)(top - 1));
         if (rc >= 0)
             wm[rc].refs += ld_ref[top - 1];
+        if (ld_ref[top - 1])
+            cyc_set((BYTE)(top - 1), rc);
         ld_sp = top - 1;
     }
     return rc;
@@ -1784,7 +1823,7 @@ void icon_mod_free(int m);              /* icon.c */
 void w16_free(int m)
 {
     struct w16mod FAR *w = &wm[m];
-    int s;
+    int s, n;
     ds_cache_clear();                   /* Codesegmente werden frei      */
     if (!w->used || --w->refs)
         return;
@@ -1808,10 +1847,62 @@ void w16_free(int m)
     if (w->pmdb)
         seg_del(w->pmdb);
     w->pmdb = 0;
+    own_free((BYTE)(OWN_MOD + m));              /* Ressourcen, GMEM_SHARE */
     w->used = 0;
-    for (s = 0; s < w->ndep; s++)               /* DLLs des Moduls       */
-        lib_release(w->dep[s]);
+    n = w->ndep;                                /* DLLs des Moduls       */
     w->ndep = 0;
+    for (s = 0; s < n; s++)
+        dep_release(w->dep[s]);
+}
+
+/* Kreise aufloesen: Word 6 laedt WWINTL.DLL, und die importiert aus
+   WINWORD.EXE. Beide zaehlen den Verweis des anderen und blieben nach dem
+   Ende von Word fuer immer geladen (6,5 MB). Ein Modul lebt, wenn es mehr
+   Verweise hat, als andere Module auf es halten (Task, LoadLibrary), oder
+   wenn ein lebendes es braucht; der Rest geht. Nach dem Ende einer Task. */
+void w16_gc(void)
+{
+    static BYTE __far live[NMOD];
+    static int __far ext[NMOD];
+    int m, k, n, again, dead = 0;
+    if (ld_sp)                                  /* es laedt gerade etwas */
+        return;
+    for (m = 0; m < NMOD; m++)
+        ext[m] = wm[m].used ? wm[m].refs : 0;
+    for (m = 0; m < NMOD; m++)
+        for (k = 0; wm[m].used && k < wm[m].ndep; k++)
+            ext[wm[m].dep[k]]--;
+    for (m = 0; m < NMOD; m++)
+        live[m] = !wm[m].used || ext[m] != 0;
+    do {
+        again = 0;
+        for (m = 0; m < NMOD; m++)
+            for (k = 0; wm[m].used && live[m] && k < wm[m].ndep; k++)
+                if (!live[wm[m].dep[k]])
+                    live[wm[m].dep[k]] = 1, again = 1;
+    } while (again);
+    for (m = 0; m < NMOD; m++)                  /* erst alle WEP, solange */
+        if (!live[m]) {                         /* noch jedes Modul da ist */
+            dead = 1;
+            if (wm[m].flags & 0x8000u)
+                lib_wep(m);
+        }
+    if (!dead)
+        return;
+    for (m = 0; m < NMOD; m++)                  /* Verweise untereinander */
+        if (!live[m] && wm[m].used) {           /* streichen              */
+            for (k = n = 0; k < wm[m].ndep; k++)
+                if (live[wm[m].dep[k]])
+                    wm[m].dep[n++] = wm[m].dep[k];
+            wm[m].ndep = (BYTE)n;
+            wm[m].refs = 1;
+        }
+    for (m = 0; m < NMOD; m++)
+        if (!live[m] && wm[m].used) {
+            static const char __far t[] = "Modulkreis freigegeben: ";
+            glogfs(t, wm[m].name);
+            w16_free(m);
+        }
 }
 
 /* ---- Ressourcen ----------------------------------------------------

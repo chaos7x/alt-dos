@@ -59,6 +59,7 @@ w16_res_size_
 w16_selfload_
 w16_pmdb_
 w16_free_
+w16_gc_
 np_read_                # np_load: Segment eines Win16-Moduls
 TERMINATEAPP            # gsrv GnEndTask
 LOADLIBRARY             # WinExec nach task_start = 3

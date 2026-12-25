@@ -394,7 +394,7 @@ WORD API DiagOutput(LPCSTR s) { OutputDebugString(s); return 0; }
 void API DebugFillBuffer(LPSTR b, WORD n) { fmemset(b, 0xF9, n); }
 BOOL API GetWinDebugInfo(LPVOID p, WORD f) { (void)p; (void)f; return 0; }
 BOOL API SetWinDebugInfo(LPVOID p) { (void)p; return 0; }
-void API FarSetOwner(WORD h, WORD owner) { (void)h; (void)owner; }
+void API FarSetOwner(WORD h, WORD owner) { (void)owner; own_set(h, 0); }
 WORD API FarGetOwner(WORD h) { (void)h; return cur_task >= 0 ? wt[cur_task].hmod : 0; }
 
 /* GetCodeInfo(lpProc, SEGINFO): Lage eines Codesegments */

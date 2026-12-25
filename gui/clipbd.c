@@ -306,6 +306,14 @@ WORD API SetClipboardData(WORD f, WORD h)
     short i, k;
     if (!held() || !f)
         return 0;
+    if (h) {                            /* gehoert jetzt der Ablage und   */
+        own_set(h, 0);                  /* ueberlebt das Programm         */
+        if (f == 3) {     /* CF_METAFILEPICT */ /* samt der Metadatei darin       */
+            WORD FAR *q = (WORD FAR *)GlobalLock(h);
+            if (q)
+                own_set(q[3], 0);
+        }
+    }
     i = cf_find(f);
     if (i >= 0) {
         cf_freeh(i);
