@@ -1743,7 +1743,10 @@ BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
 static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } tm[NTIM];
 static short tm_hi;                     /* hoechster belegter Platz + 1    */
 
-static int timer_due(int t, MSG FAR *out)
+static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg);
+/* nur ansehen (PM_NOREMOVE) laesst den Zeitgeber faellig: SPlot sieht erst
+   nach und holt dann mit GetMessage - so ging jeder Kurzhinweis verloren */
+static int timer_due(int t, HWND filt, int remove, MSG FAR *out)
 {
     short i;
     DWORD now;
@@ -1751,13 +1754,13 @@ static int timer_due(int t, MSG FAR *out)
         return 0;
     now = ticks();
     for (i = 0; i < tm_hi; i++)
-        if (tm[i].ms && tm[i].task == t && (long)(now - tm[i].due) >= 0) {
-            tm[i].due = now + (tm[i].ms + 9) / 10;
-            if (out) {
-                out->hwnd = tm[i].h; out->message = WM_TIMER;
-                out->wParam = tm[i].id; out->lParam = tm[i].proc;
-                out->time = now * 10; out->pt = mpos;
-            }
+        if (tm[i].ms && tm[i].task == t && (long)(now - tm[i].due) >= 0 &&
+            msg_ok(filt, 0, 0, tm[i].h, 0)) {
+            if (remove)
+                tm[i].due = now + (tm[i].ms + 9) / 10;
+            out->hwnd = tm[i].h; out->message = WM_TIMER;
+            out->wParam = tm[i].id; out->lParam = tm[i].proc;
+            out->time = now * 10; out->pt = mpos;
             return 1;
         }
     return 0;
@@ -2140,7 +2143,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
             m->time = ticks() * 10; m->pt = mpos;
             return 1;
         }
-        if (!filt && msg_ok(0, lo, hi, 0, WM_TIMER) && timer_due(t, &tmsg)) {
+        if (msg_ok(0, lo, hi, 0, WM_TIMER) && timer_due(t, filt, remove, &tmsg)) {
             *m = tmsg;
             return 1;
         }
@@ -4441,6 +4444,7 @@ static void erase_now(void)
     }
 }
 
+BOOL API DPtoLP(HDC h, POINT FAR *p, short n);
 HDC API BeginPaint(HWND h, void FAR *pv)
 {
     struct paintst FAR *ps = pv;
@@ -4483,6 +4487,8 @@ HDC API BeginPaint(HWND h, void FAR *pv)
         s.top += w->cr.top; s.bottom += w->cr.top;
         inval_kids(w, &s);
     }
+    if (own_dc(w))                      /* logisch wie GetClipBox (SPlot  */
+        DPtoLP(dc, (POINT FAR *)&ps->rc, 2);    /* mit SetWindowOrgEx)    */
     return dc;
 }
 BOOL API EndPaint(HWND h, void FAR *pv)

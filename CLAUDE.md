@@ -1548,6 +1548,10 @@ im Modul). DEM und `vscroll` (dort auch 241b2f9c) gibt es auf 5.x nicht.
 schließen nur eigene Handles), leere Segmente mit Dateistelle (w16ldr.c und
 neload.c), Modul-Handle als hInstance (`ds_fb`), `TranslateMessage` mehrfach
 je Taste, MDICLIENT füllt bei `WM_ERASEBKGND`, INT 21h 33h; alles 286-Code.
+(238) erledigt 25.12.2026 (main 31a958d6, auch 5.7 und 6.7) – `PeekMessage`
+mit `PM_NOREMOVE` verbrauchte fällige Zeitgeber, `WM_TIMER` mit
+Fensterfilter; `BeginPaint` mit logischem `rcPaint` bei `CS_OWNDC`/
+`CS_CLASSDC`; `waveOutWrite` über 64 KB (`wo_pump`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
