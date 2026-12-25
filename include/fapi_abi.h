@@ -1614,7 +1614,8 @@ struct fapi_devioctl {
    Kernel reicht an den Treiber weiter, der sich mit DH_GFXREG als
    Grafiktreiber angemeldet hat; den Dateinamen muss niemand kennen.
    Koordinaten in Punkten des sichtbaren Bildes (Anfang des Bild-
-   speichers). Jede Operation wartet, bis die Einheit fertig ist.
+   speichers). Jede Operation wartet, bis die Einheit fertig ist - ausser
+   der Aufrufer hat sich mit DDI_SYNC verpflichtet, selbst zu warten.
    FAPI_ERR_NOTREADY: Karte nicht im Grafikmodus der Oberflaeche
    (Sitzung hinten) - dann wie ohne Treiber zeichnen. FAPI_ERROR bei
    einem Auftrag: wie ohne Treiber (die CPU zeichnet selbst).
@@ -1624,7 +1625,7 @@ struct fapi_devioctl {
    vertraeglich - die Oberflaeche nimmt den Treiber dann nicht. */
 #define DDI_DISPLAY         "DISPLAY$"
 #define DDI_VER_MAJ         1
-#define DDI_VER_MIN         1           /* 1: DDI_ROWS                    */
+#define DDI_VER_MIN         2           /* 1: DDI_ROWS, 2: DDI_SYNC       */
 #define DDI_VERSION         (DDI_VER_MAJ << 8 | DDI_VER_MIN)
 #define DDI_INFO            0       /* -> buf: struct ddi_info (len 4: nur
                                        dev/rev wie bis 17.12.2026) -
@@ -1642,6 +1643,15 @@ struct fapi_devioctl {
                                        Zurueckholen selbst her (DRV_GFX) */
 #define DDI_ROWS           10       /* buf: struct ddi_rows - Zeilen
                                        verdoppeln (ab 1.1)                */
+#define DDI_SYNC           11       /* warten, bis die Einheit fertig ist
+                                       (ab 1.2, buf unbenutzt). Ab dem
+                                       ersten Aufruf nach DDI_SETUP duerfen
+                                       FILL, COPY und ROWS vor dem Ende
+                                       zurueckkehren; der Aufrufer ruft
+                                       DDI_SYNC, bevor er selbst in den
+                                       Bildspeicher schreibt oder liest.
+                                       Vor einem Sitzungswechsel wartet der
+                                       Treiber (DRV_GFX)                   */
 /* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):
    6 Strecken, 7 Musterfuellung 8x8, 8 einfarbige Bitmap aufziehen
    (Text), 9 Linie - Strukturen kommen mit dem ersten Treiber */
@@ -1654,6 +1664,7 @@ struct fapi_devioctl {
 #define DDIC_MONO       0x0040      /* vorgesehen                         */
 #define DDIC_LINE       0x0080      /* vorgesehen                         */
 #define DDIC_ROWS       0x0100      /* DDI_ROWS                           */
+#define DDIC_SYNC       0x0200      /* DDI_SYNC: arbeitet ohne Warten      */
 #define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
 #define DDIB_15         0x0002
 #define DDIB_16         0x0004

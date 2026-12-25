@@ -909,9 +909,13 @@ static void blit(short y0, short y1, short b0, short b1)
    VioSetPlane danach liefert 1 -> alles neu */
 static WORD cbank = 0xFFFF;
 static BYTE b8_all;
+static BYTE acc_run;                    /* 2D-Einheit arbeitet noch       */
+static void acc_sync(void);
 static int b8_bank(WORD b)
 {
     WORD r;
+    if (acc_run)                        /* jeder Zugriff auf die Karte    */
+        acc_sync();                     /* kommt hier vorbei              */
     if (b == cbank)
         return 0;
     r = VioSetPlane(b);
@@ -1211,6 +1215,15 @@ static int acc_cb(BYTE fn, WORD len, void *buf)
     return NK_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
 }
 #define acc_call(fn, len) acc_cb((fn), (len), acc_b)
+/* DDI_SYNC: Fuellen, Kopieren und DDI_ROWS kehren sofort zurueck, die CPU
+   arbeitet derweil im Schattenbild weiter; gewartet wird erst, bevor sie
+   selbst in den Bildspeicher schreibt. Haengt die Einheit: alles neu */
+static void acc_sync(void)
+{
+    acc_run = 0;
+    if (acc_call(DDI_SYNC, 2))
+        b8_all = 1;
+}
 /* Zeigerform an den Treiber (struct mga_cursor in fbuf aus krnl.c - DGROUP
    ist knapp, die Form wechselt selten) */
 extern char fbuf[264];
@@ -1258,6 +1271,7 @@ static void acc_setup(void)
     struct ddi_info *inf = (struct ddi_info *)fbuf;
     acc = 0;
     hwc = 0;
+    acc_run = 0;
     if (!b8)
         return;
     acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
@@ -1283,6 +1297,8 @@ static void acc_setup(void)
         glogs("DDI: ", inf->name);
     }
     glogfn(s_acc, acc_caps);
+    if ((acc_caps & DDIC_SYNC) && acc_call(DDI_SYNC, 2))
+        acc_caps &= ~DDIC_SYNC;
     if ((acc_caps & DDIC_CURSOR) && !hwc_shape()) {  /* Zeiger in Hardware */
         hwc = 1;
         hwc_on = 2;
@@ -1301,6 +1317,7 @@ static void acc_pre(short x0, short y0, short x1, short y1)
         cux = -1;
     }
 }
+#define ACC_RUN() (acc_run = (BYTE)((acc_caps & DDIC_SYNC) != 0))
 /* Rechteck auf der Karte fuellen (rfill fuellt danach den Schatten) */
 static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
 {
@@ -1309,6 +1326,7 @@ static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
     acc_b[4] = (WORD)c; acc_b[5] = (WORD)((DWORD)c >> 16);
     if (!(acc_caps & DDIC_FILL) || acc_call(DDI_FILL, 12))
         return;
+    ACC_RUN();
     ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
 }
 /* Bereich verschieben (gdi_move ohne Direktzeichnen): Schatten Zeile fuer
@@ -1318,7 +1336,7 @@ static void acc_fill(short x0, short y0, short x1, short y1, PIX c)
    Aufrufer bei jedem Bildlauf alles neu). */
 static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
 {
-    short y, ya, ye, st;
+    short y, ya, ye, st, ok;
     WORD n = (WORD)(x1 - x0) * bpx;
     if (acc) {
         if (dx0 < dx1 && dx0 < x1 && dx1 > x0 && dy0 < y1 && dy1 > y0)
@@ -1326,6 +1344,13 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
         acc_pre(x0, y0, x1, y1);
         acc_pre(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
     }
+    /* erst die Karte, dann der Schatten: mit DDI_SYNC laeuft beides
+       nebeneinander */
+    acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
+    acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
+    ok = acc && (acc_caps & DDIC_COPY) && !acc_call(DDI_COPY, 12);
+    if (ok)
+        ACC_RUN();
     if (dy > 0) { ya = y1 - 1; ye = y0 - 1; st = -1; }
     else { ya = y0; ye = y1; st = 1; }
     for (y = ya; y != ye; y += st) {
@@ -1336,9 +1361,7 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
         else
             fmemcpy(d, s, n);
     }
-    acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
-    acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
-    if (!acc || !(acc_caps & DDIC_COPY) || acc_call(DDI_COPY, 12))
+    if (!ok)
         gdi_dirty(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
     else if (gdi_sbon)
         sb_out(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
@@ -11320,6 +11343,7 @@ static int vid_rows(const RECT FAR *r, short y0)
         blitpx(a, r->bottom, r->left, r->right);
     if (acc_cb(DDI_ROWS, 8 + ((h + 7) >> 3), fbuf))
         return 0;
+    ACC_RUN();
     ax0 = r->left; ay0 = r->top; ax1 = r->right; ay1 = r->bottom;
     return 1;
 }
