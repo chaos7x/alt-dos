@@ -873,6 +873,15 @@ void menu_track(HWND h, short bar, int bykey)
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
             lbtn = btn;
             k = menu_bar_hit(w, x, y);
+            if ((up & 1) && k >= 0 && k < m->n && !(m->it[k].flags & MF_POPUP)) {
+                /* Befehl der Leiste (Wiederherstellen eines maximierten
+                   MDI-Kindes): Loslassen darueber fuehrt ihn aus */
+                if (!(m->it[k].flags & (MF_GRAYED | MF_DISABLED)))
+                    cmd = m->it[k].id;
+                break;
+            }
+            if ((up & 1) && k < 0 && !pop)      /* weggezogen: Abbruch   */
+                break;
             if (k >= 0) {
                 if (k != mt_cur || (!pop && (btn & 1))) {
                     pop_open(w, k);
