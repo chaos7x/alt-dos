@@ -789,8 +789,16 @@ exc_common:
         pop     es
         pop     ds
         popad
-.k0:    push    bp                      ; Ring 0: Seitenfehler auf eine
-        mov     bp, sp                  ; ausgelagerte Seite einer Box
+.k0:    push    bp
+        mov     bp, sp
+        cmp     word [bp+2], 1          ; Einzelschritt eines Debuggers lief
+        jne     .k1                     ; durch ein Call Gate herein: hier
+        and     word [bp+16], ~100h     ; nicht weiter schrittweise
+        pop     bp
+        add     sp, 6
+        iretd
+.k1:                                    ; Ring 0: Seitenfehler auf eine
+                                        ; ausgelagerte Seite einer Box
         cmp     word [bp+2], 14         ; (Kernel greift fuer sie ueber
         je      .kx                     ; VWIN/RWIN zu) oder #NP auf
         cmp     word [bp+2], 11         ; verworfenen Programmcode (IRET/

@@ -2060,12 +2060,18 @@ static unsigned ne_r3int1(int t, void *fv)
     if (t >= 0 && t < NTASK && f->vec == 13 && !(f->err & 2) &&
         !(f->r.eflags & 0x20000UL))
         return ne_r3gp(t, f);
-    if (t < 0 || t >= NTASK || !ne_ihnd[t] || f->vec != 13 ||
-        (f->err & 7) != 2 || (f->r.eflags & 0x20000UL))
+    if (t < 0 || t >= NTASK || !ne_ihnd[t] || (f->r.eflags & 0x20000UL))
         return 1;
-    n = (unsigned)f->err >> 3;
     cs = (unsigned)f->r.cs;
     ip = (unsigned)f->r.eip;
+    if (f->vec == 1) {                  /* Einzelschritt (Debugger): n = 1,
+                                           IP auf dem naechsten Befehl     */
+        n = 1;
+        goto rahmen;
+    }
+    if (f->vec != 13 || (f->err & 7) != 2)
+        return 1;
+    n = (unsigned)f->err >> 3;
     op = *(unsigned char __far *)MK_FP(cs, ip);
     if (op == 0xCD)
         ip += 2;
@@ -2073,6 +2079,7 @@ static unsigned ne_r3int1(int t, void *fv)
         ip += 1;
     else
         return 1;
+rahmen:
     sp = (unsigned)f->r.esp;
     if (sp < 16)
         return 1;
