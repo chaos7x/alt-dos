@@ -79,6 +79,14 @@ gibt er selbst):
   Testreihe 0 ungeklärt) und 86Box (386DX/40, 16 MB, ET4000/W32i) mit einem
   Testprogramm: vorher Absturz und Hänger, danach nicht mehr; Word auf dem
   286 mit 5.7.
+- Betatest (25.12.2026, Auftrag des Nutzers: ohne Prüfplan durchklicken,
+  Build 2609): acht Fehler gefunden und behoben – Start von Windows 3.11
+  mit 4 MB (`docs/DOSKERN.md`), Alt+Tab zu Programmen mit Meldung, zu
+  Symbolen und zu minimierten Vollbild-Fenstern, höchstens 12 Programme,
+  16 Zeitgeber, Tasten in der Meldung „Programm starten“ (alle
+  `docs/GUI-NATIV.md` „Alt+Tab“), `START` eines Programms der Oberfläche
+  im CMD-Fenster; dazu Textzeile in Reversi. QEMU (Win16-Testreihe 0
+  ungeklärt, W32UTEST gleich), 86Box 486 DX-33 mit 4 MB.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

@@ -1411,7 +1411,7 @@ Lesen, ansehen und leeren darf nur das Programm, das sie angelegt hat. Ein
 Eintrag trägt einen Fernzeiger, die Daten kopiert der Kernel **nicht**; sie
 liegen in einem gemeinsamen Segment. Ist sie leer, kommt mit `ms` 0
 `FAPI_ERR_AGAIN`, sonst nach der Frist `FAPI_ERR_TIMEOUT`. Weitere Fehler:
-`FAPI_ERR_FULL` (64 Einträge oder 16 Schlangen im System), `FAPI_ERR_EXIST`,
+`FAPI_ERR_FULL` (64 Einträge oder 24 Schlangen im System), `FAPI_ERR_EXIST`,
 `FAPI_ERR_INTR`, `FAPI_ERROR`.
 
 ### DosMakeNmPipe, DosConnectNmPipe, DosDisConnectNmPipe

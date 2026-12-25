@@ -117,7 +117,7 @@ static unsigned tmr_fapi(struct fapi_timer __far *p, unsigned op)
    PRIORITY vor dem ersten niedrigeren) - READ nimmt den ersten, PEEK
    geht der Reihe nach. Die Nummer eines Eintrags (seq) bleibt fest,
    damit READ einen gezeigten Eintrag gezielt holen kann. */
-#define NQUE        16
+#define NQUE        24                  /* GUI.EXE und ihre Programme (NWT)  */
 #define NQE         64
 struct qe {
     unsigned short req, len, seq;

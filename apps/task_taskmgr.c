@@ -24,7 +24,7 @@
 #include "polcli.h"
 
 #define NP      96                      /* Plaetze im Kernel (NTASK)      */
-#define NA      16                      /* Tasks der Oberflaeche          */
+#define NA      24                      /* Tasks der Oberflaeche          */
 #define NHIST   256                     /* Verlauf (Ring, Index BYTE)     */
 #define HSTEP   8                       /* Bildpunkte je Messung          */
 #define HGRID   (2 * HSTEP)             /* Gitterabstand = Rollschritt    */
