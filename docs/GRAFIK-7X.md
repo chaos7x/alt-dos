@@ -340,6 +340,11 @@ Sie laufen ohne Anpassung, mit demselben Rahmen und Thema. Unsere
 
 ### Reihenfolge und offene Fragen
 
+**Die erste Oberfläche der 7.x ist der Programm-Manager** (Nutzer,
+26.12.2026: „Das geht schnell.“). Die Oberfläche dieses Abschnitts kommt
+danach; der Programm-Manager wartet nicht auf den Objektdienst.
+Vorschlag für die Schritte danach:
+
 1. Objektdienst mit Ordnern, Programmobjekten, Verweisen (samt
    Nachziehen) und Papierkorb, ein Drucker als erstes Objekt ohne Datei;
    dazu das neutrale Ziehen im Anzeigedienst.
@@ -350,5 +355,5 @@ Sie laufen ohne Anpassung, mit demselben Rahmen und Thema. Unsere
 5. Explorer-Erweiterungen, soweit Programme sie brauchen.
 
 Offen: das Aussehen im Einzelnen (Entwurfsbilder zuerst), ob diese
-Oberfläche Vorgabe oder Wahl neben dem Programm-Manager wird, und ab
-welcher Unterversion von 7.x sie kommt.
+Oberfläche den Programm-Manager später als Vorgabe ablöst oder Wahl
+daneben bleibt, und ab welcher Unterversion von 7.x sie kommt.
