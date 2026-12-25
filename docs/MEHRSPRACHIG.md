@@ -200,9 +200,15 @@ greifen dort nicht. Stattdessen:
   einer deutschen Installation auf Englisch werden nur die Treiberteile
   englisch, der Rest der eigenen Datei bleibt; CONFIG.NEW ist ganz
   englisch. Die Festplattenabbilder behalten die deutsche CONFIG.SYS.
-- `COUNTRY=049` gilt auch für eine englische Installation; das Land stellt
-  man wie bisher selbst ein. Die Tastatur fragt SETUP ab (oben; geprüft in
-  86Box, P3B-F: Setup-CD englisch mit US-Tastatur auf leere Platte).
+- Die Tastatur fragt SETUP ab (oben; geprüft in 86Box, P3B-F: Setup-CD
+  englisch mit US-Tastatur auf leere Platte). Seit 25.12.2026 richtet sich
+  danach bei einer neuen englischen Installation auch das Land
+  (`new_country()` in `apps/task_setup.c`): US-Tastatur `COUNTRY=001`,
+  britische 044, französische 033 usw., dazu die Angaben in `[intl]` der
+  `\DOS\WIN.INI` (`write_intl()`, Tabelle `apps/country.h`), falls es noch
+  keine WIN.INI gibt. Mit deutscher Tastatur bleibt 049. Deutsche
+  Installationen und Aktualisierungen ändert SETUP nicht. Geprüft in QEMU
+  (Setup-CD, englisch mit US-Tastatur, Start von der Platte).
 - Geprüft in QEMU: Installation von den sechs Disketten deutsch und
   englisch samt Start von der Platte, CHKDSK und Vergleich aller Dateien,
   Aktualisieren englisch über englisch und englisch über deutsch,

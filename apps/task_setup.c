@@ -37,6 +37,8 @@
 #include "util.h"
 #include "gptlib.h"
 #include "../build/atver.h"
+#define CTRY_TAB
+#include "country.h"
 
 #define A_BG    0x1F                    /* weiss auf blau               */
 #define A_HI    0x1E                    /* gelb auf blau                */
@@ -1421,6 +1423,23 @@ static void ask_kbd(void)
     run("KEYB.EXE", id);
 }
 
+/* Land einer neuen englischen Installation nach der Tastatur (fuer
+   COUNTRY= und WIN.INI [intl]), 0 = Vorgabe Deutschland behalten */
+static unsigned new_country(void)
+{
+    static const char tab[] = "USGBGRFRITSPDKNOSVPL";
+    static const unsigned char cc[] = { 1, 44, 49, 33, 39, 34, 45, 47, 46, 48 };
+    static char kb[8];
+    unsigned i;
+    if (update || !same(lang, "EN"))
+        return 0;
+    KbdGetLayout(kb);
+    for (i = 0; i < sizeof(cc); i++)
+        if (kb[0] == tab[2 * i] && kb[1] == tab[2 * i + 1])
+            return cc[i] == 49 ? 0 : cc[i];
+    return 0;
+}
+
 /* Sprache waehlen, solange LANG= nicht gesetzt ist. Die Texte setzt der
    Kernel beim Laden ein (docs/MEHRSPRACHIG.md): fuer Englisch startet
    Setup sich mit gleichen Argumenten neu. LANG gilt auch fuer den
@@ -1481,6 +1500,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
 {
     static char sec[16], nm[16];
     unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0, ldone = 0;
+    unsigned land = user ? 0 : new_country();
     int r = 0;
     struct hwe *x;
     if (nhw) {
@@ -1542,6 +1562,15 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
                 ldone = 1;
                 continue;
             }
+        }
+        if (land && pre((char *)buf + s0, "COUNTRY=")) {
+            sec[0] = '0';
+            sec[1] = (char)('0' + land / 10);
+            sec[2] = (char)('0' + land % 10);
+            r |= wr(h, "COUNTRY=", 8);
+            r |= wr(h, sec, 3);
+            r |= wr(h, "\r\n", 2);
+            continue;
         }
         if (mig) {                      /* alte Datei ohne Marken       */
             if (cfg_drv((char *)buf + s0, nm) && hw_find(nm)) {
@@ -1622,6 +1651,84 @@ static int write_config(int again)
     if (gen_cfg(bak, bak, dst, 0))
         return -1;
     return gen_cfg(to, to, dst, 1);
+}
+
+/* WIN.INI mit [intl] zum Land, wie die Laendereinstellungen der
+   Systemsteuerung (a_land in ctl_win.c); ohne die Datei gelten in der
+   Oberflaeche die deutschen Vorgaben (v_intl in gui/ini.c) */
+static void ini_put(unsigned h, const char *k, const char *v)
+{
+    wr(h, k, slen(k));
+    wr(h, "=", 1);
+    wr(h, v, slen(v));
+    wr(h, "\r\n", 2);
+}
+static void ini_chr(unsigned h, const char *k, char c)
+{
+    static char t[2];
+    t[0] = c;
+    ini_put(h, k, t);
+}
+static void write_intl(void)
+{
+    static const char *const nam[] = {
+        "United States", "United Kingdom", "France", "Italy", "Spain",
+        "Denmark", "Norway", "Sweden", "Poland" };
+    static const unsigned char cc[] = { 1, 44, 33, 39, 34, 45, 47, 46, 48 };
+    static const char *const part[3] = { "MMddyyyy", "ddMMyyyy", "yyyyMMdd" };
+    static char t[12];
+    const struct ctry *c = ctry_tab;
+    unsigned land = new_country(), h, i, k, n;
+    if (!land)
+        return;
+    mk(path, dst, "DOS\\WIN.INI");
+    if (exists(path))                   /* schon eine da: gehoert dem Nutzer */
+        return;
+    while (c->code != land)
+        if (++c == ctry_tab + CTRY_N)
+            return;
+    for (i = 0; cc[i] != land; i++)
+        ;
+    mk(cs2, dst, "DOS");
+    DosMkDir(cs2);
+    h = DosCreate(path);
+    if (FAPI_FAILED(h))
+        return;
+    wr(h, "[intl]\r\n", 8);
+    ini_put(h, "sLanguage", "enu");
+    ini_put(h, "sCountry", nam[i]);
+    t[0] = (char)('0' + land / 10);
+    t[1] = (char)('0' + land % 10);
+    t[2] = 0;
+    ini_put(h, "iCountry", t + (land < 10));
+    ini_chr(h, "iDate", (char)('0' + c->dfmt));
+    ini_chr(h, "sDate", c->dsep);
+    for (i = k = 0; i < 8; i++) {       /* Trenner, wo der Buchstabe wechselt */
+        n = (unsigned char)part[c->dfmt][i];
+        if (i && n != (unsigned char)part[c->dfmt][i - 1])
+            t[k++] = c->dsep;
+        t[k++] = (char)n;
+    }
+    t[k] = 0;
+    ini_put(h, "sShortDate", t);
+    ini_put(h, "sLongDate", c->dfmt == 0 ? "dddd, MMMM dd, yyyy" :
+            c->dfmt == 2 ? "yyyy MMMM d" : "dddd, d MMMM yyyy");
+    ini_chr(h, "iTime", (char)('1' - c->h12));
+    ini_chr(h, "iTLZero", (char)('1' - c->h12));
+    ini_chr(h, "sTime", c->tsep);
+    ini_put(h, "s1159", c->h12 ? "AM" : "");
+    ini_put(h, "s2359", c->h12 ? "PM" : "");
+    ini_chr(h, "sThousand", c->th);
+    ini_chr(h, "sDecimal", c->dec);
+    ini_chr(h, "iDigits", '2');
+    ini_chr(h, "iLzero", '1');
+    ini_put(h, "sCurrency", land == 44 ? "\xA3" : land == 48 ? "zl" : c->cur);
+    ini_chr(h, "iCurrency", (char)('0' + (c->cfmt & 3)));
+    ini_chr(h, "iCurrDigits", '2');
+    ini_chr(h, "iNegCurr", (c->cfmt & 3) == 3 ? '8' : (c->cfmt & 3) == 1 ? '5' : '1');
+    ini_chr(h, "sList", c->dec == ',' ? ';' : ',');
+    ini_chr(h, "iMeasure", (char)(land == 1 ? '1' : '0'));
+    DosClose(h);
 }
 
 /* AUTOEXEC.CMD der Diskette nach X:\ (bei Aktualisierung AUTOEXEC.NEW),
@@ -2239,6 +2346,7 @@ void main(void)
         msg("CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden.");
         leave();
     }
+    write_intl();
     {
         static char sa[8];
         sa[0] = (char)('A' + src);
