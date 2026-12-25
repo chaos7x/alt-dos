@@ -29,6 +29,14 @@ Redirector gilt ES in RBSHELL nicht mehr (rd_cache). In QEMU geprüft
 (FreeDOS und IBM DOS 5 als Box-DOS, mit/ohne AUTOEXEC.BAT, mit/ohne SB16)
 und in 86Box SCAT. Auf 6.x (BOXSHELL) noch nicht.
 
+Ein einzelner Befehl (25.12.2026): `RBOX /C Befehl` startet die Box, führt
+den Befehl mit `COMMAND.COM /C` aus und beendet sie ohne Meldung und ohne
+Tastendruck. RBSHELL (`one_cmd`) holt ihn über INT E0h 1Ch (ES:DI Puffer,
+CX Platz, AX = 0: da) und hängt ihn an die Befehlszeile von COMMAND.COM,
+zusammen höchstens 125 Zeichen. Die GUI nimmt es für `ExitWindowsExec` mit
+einem DOS-Programm (`ewx_run` in gui/gsrv.c). Neben der dauerhaften Box
+(`PROTECTONLY=NO`) geht es nicht. Geprüft: QEMU und 86Box mr286 mit 4 MB.
+
 A20 in der Kompatibilitätsbox (vom Nutzer gemeldet, 20.11.2026: Lotus
 Works 3.0 hing auf der mr286 nach dem Startbild, ein anderes Mal „Packed
 file is corrupt“): RBHMA antwortete auf XMS 03h–06h nur mit Erfolg, A20

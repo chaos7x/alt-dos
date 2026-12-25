@@ -1518,6 +1518,12 @@ nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
 gehört es neben `ne_cmos` in `kernel/neload.c`), dazu die neuen Fälle
 `KERNEL.Bios40`/`KERNEL.Cmos` in `gui/demo/r_krnl.c` mit Sollwerten aus
 Windows 3.11. Im Quelltext gelesen, auf dem 286 nicht nachgestellt.
+(231) erledigt 25.12.2026 (main c8a53870, auch 5.7 und 6.7) – Fokus beim
+Zerstören von Kind-Dialogen wie Windows 3.1 (`dw_focus`, `dlg_kidact`;
+Access-Setup nahm nach „Setup fortsetzen“ keine Tasten an), dazu der
+Rückgabewert von Hooks der Standarddialoge (Pinsel bei WM_CTLCOLOR).
+(232) erledigt 25.12.2026 (nur 5.x, auch 5.7) – `ExitWindowsExec` mit einem
+DOS-Programm über `RBOX /C Befehl` (INT E0h 1Ch, `docs/KOMPATBOX.md`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

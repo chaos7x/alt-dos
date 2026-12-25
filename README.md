@@ -407,7 +407,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 - A20 in der Kompatibilitätsbox (5.5): RBHMA schaltet A20 wie HIMEM
   wirklich um – mit Programmen, die mit EXEPACK gepackt sind (z. B.
   Lotus Works 3.0), kam sonst „Packed file is corrupt“ oder ein Hänger.
-- `RBOX [Abbild.IMG | Datei.COM]` (5.1): Kompatibilitätsbox im
+- `RBOX [Abbild.IMG | Datei.COM | /C Befehl]` (5.1): Kompatibilitätsbox im
   echten Real Mode mit FreeDOS (8086-Bau, startet von `\DOS\MDOS\FREEDOS.IMG`;
   COMMAND.COM kommt aus `X:\DOS\MDOS` des Startlaufwerks, dann sind A:/B:
   in der Box die Disketten von AT-DOS – fehlt die Datei, bleibt A: das

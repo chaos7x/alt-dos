@@ -841,7 +841,10 @@ WORD ewx_sel;
 WORD ewx_run(void)
 {
     LPSTR s = MKFP(ewx_sel, 0);
-    WORD n = 0;
+    WORD n = 0, a;
+#ifndef CPU386
+    static const char __far bx[] = "C:\\DOS\\RBOX.EXE /C ";
+#endif
     if (srv_hq != 0xFFFF) {                     /* der neue GUI-Server  */
         sq.hq = srv_hq;                         /* braucht die Schlange */
         DosQueue(QUEUE_CLOSE, &sq, 0);
@@ -853,7 +856,19 @@ WORD ewx_run(void)
     }
     fx_cmd[n] = 0;
     glogs("ExitWindowsExec: ", fx_cmd);
-    if (DosExecPgm(fx_cmd, EXEC_SYNC))          /* EXEC_ERR_* (1..5)     */
+    a = DosExecPgm(fx_cmd, EXEC_SYNC);          /* EXEC_ERR_* (1..5)     */
+#ifndef CPU386
+    /* DOS-Programme allein lehnt der Kernel ab: in der DOS-Box ausfuehren
+       (_MSRSTRT.EXE der Microsoft-Setups: Dateien ersetzen, die Windows
+       offen hatte, und das Hilfsverzeichnis C:\\~MSSTF*.T loeschen) */
+    if (a == EXEC_ERR_FORMAT && n + sizeof(bx) <= sizeof(fx_cmd)) {
+        fmemmove(fx_cmd + sizeof(bx) - 1, fx_cmd, n + 1);
+        fmemcpy(fx_cmd, bx, sizeof(bx) - 1);
+        fx_cmd[0] = gui_drive();
+        a = DosExecPgm(fx_cmd, EXEC_SYNC);
+    }
+#endif
+    if (a)
         glog("ExitWindowsExec: Programm nicht gestartet");
     fstrncpy(fx_cmd, "C:\\DOS\\GUI.EXE", sizeof(fx_cmd));
     fx_cmd[0] = gui_drive();
