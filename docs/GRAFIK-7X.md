@@ -220,6 +220,32 @@ Projektseite von XWorkplace (GPL; nicht der Quelltext).
 Es gelten die Regeln aus `docs/GUI-WIN16.md`: Namen, Symbole und Bilder
 sind eigene.
 
+### Schwerpunkt: die Objekte
+
+Gefragt, was heutigen Oberflächen fehlt, nannte der Nutzer (26.12.2026)
+„Das mit den Objekten.“ Gemeint ist: Auf dem Schreibtisch liegen heute
+meist nur Dateien und Verknüpfungen, und die zeigen nach dem Verschieben
+des Ziels leicht ins Leere. Vorschlag, was ein Objekt deshalb können muss:
+
+- **Auch Dinge, die keine Datei sind**: Drucker, Laufwerk, Netzfreigabe,
+  laufender Druckauftrag, Suche, Gerät. Alle liegen neben Dateien,
+  lassen sich ebenso ziehen und haben Menü und Eigenschaften.
+- **Es zeigt seinen Zustand**: Der Drucker zeigt wartende Aufträge, das
+  Programm, dass es läuft, die Freigabe, dass sie nicht erreichbar ist.
+- **Es kennt seine Verweise.** Wird das Ziel über die Oberfläche oder
+  den Objektdienst (auch `SHFileOperation`) verschoben oder umbenannt,
+  zieht der Dienst die Verweise in seinem Index sofort nach.
+  Verschiebt ein Programm die Datei daran vorbei, hilft auf demselben
+  Datenträger die Dateinummer, wo es sie gibt. Sonst zeigt der Verweis
+  sichtbar an, dass sein Ziel fehlt, und bietet die Suche an, statt still
+  etwas Falsches zu öffnen. Vor dem Löschen eines Ziels nennt die
+  Oberfläche die Verweise darauf.
+- **Mehrere Ansichten**: Ein Ordner öffnet als Symbole, Liste oder Baum,
+  ein Dokument mit jedem passenden Programm. Das Objekt merkt sich seine
+  Vorgabe.
+- **Für alle Programme gleich**: Win32-, Win16- und FAPI32-Programme
+  ziehen dieselben Objekte und bekommen dieselben Antworten.
+
 ### Aussehen: modern
 
 „Nicht altbacken“ lesen wir so: Bedienung wie oben, Aussehen von heute.
@@ -314,12 +340,13 @@ Sie laufen ohne Anpassung, mit demselben Rahmen und Thema. Unsere
 
 ### Reihenfolge und offene Fragen
 
-1. Objektdienst mit Ordnern, Programmobjekten, Verweisen und Papierkorb;
+1. Objektdienst mit Ordnern, Programmobjekten, Verweisen (samt
+   Nachziehen) und Papierkorb, ein Drucker als erstes Objekt ohne Datei;
    dazu das neutrale Ziehen im Anzeigedienst.
 2. Oberfläche mit Eigenschaften, Vorlagen und Leiste.
 3. `SHELL32` nach der Tabelle oben. Der Objektdienst wird schon in
    Schritt 1 gegen sie geprüft, damit nichts Unpassendes entsteht.
-4. Arbeitsbereiche, Drucker und Netz als Objekte, eigene Objektarten.
+4. Arbeitsbereiche, Netz und Geräte als Objekte, eigene Objektarten.
 5. Explorer-Erweiterungen, soweit Programme sie brauchen.
 
 Offen: das Aussehen im Einzelnen (Entwurfsbilder zuerst), ob diese
