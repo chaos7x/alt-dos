@@ -2246,7 +2246,11 @@ static void dos_int1(void FAR *rv)
         lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
         if (!lk.flags && lk_set(r->bx, lk.ofs, lk.len)) { err(r, 0x21); return; }
         x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
+#ifdef CPU386
         if (lk.flags || NK_FAILED(x))
+#else                                           /* 5.x: Kernel kennt ihn nicht (unten) */
+        if (lk.flags || x == NK_E_LOCKED)
+#endif
             lk_del(r->bx, lk.ofs, lk.len);
         if (x == NK_E_LOCKED) err(r, 0x21);
 #ifdef CPU386
