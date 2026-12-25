@@ -1457,6 +1457,12 @@ Handles eingebauter Module bleiben gültig (`exp_ord`), hier gefunden, auf main
 übernommen.
 (228) erledigt 25.12.2026 (5.7 und 5.8) – fertige 600-MB-Platte als dynamische
 VHD (`atdos-hd600.vhd`, Release `atdos-vhd.zip`, `tools/mkvhd.py` von main).
+(231) erledigt 25.12.2026 (main c8a53870, auch 5.7 und 6.7) – Fokus beim
+Zerstören von Kind-Dialogen wie Windows 3.1 (`dw_focus`, `dlg_kidact`;
+Access-Setup nahm nach „Setup fortsetzen“ keine Tasten an), dazu der
+Rückgabewert von Hooks der Standarddialoge (Pinsel bei WM_CTLCOLOR).
+(232) erledigt 25.12.2026 (nur 5.x, auch 5.7) – `ExitWindowsExec` mit einem
+DOS-Programm über `RBOX /C Befehl` (INT E0h 1Ch, `docs/KOMPATBOX.md`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

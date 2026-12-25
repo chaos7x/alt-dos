@@ -15,7 +15,9 @@
 ; beginnt dort; AH=13h -> AL = Startlaufwerk (FreeCOM aus X:\DOS\MDOS, A:/B:
 ; sind dann die Disketten von AT-DOS) oder 0 (vom Abbild A:); AH=15h Tastaturbelegung von AT-DOS
 ; (3 x 90 Zeichen) nach ES:DI -> AX = 0; AH=1Ah BLASTER-Text von SB16.SYS
-; nach ES:DI -> AX = 0 (FFFFh: keine Karte).
+; nach ES:DI -> AX = 0 (FFFFh: keine Karte); AH=1Ch Befehl von RBOX /C
+; (mit Null, bis CX Byte) nach ES:DI -> AX = 0 (FFFFh: keiner): COMMAND.COM
+; /C fuehrt ihn aus, danach endet die Box ohne Rueckfrage.
 cpu 8086
 org 0x100
 
@@ -81,6 +83,8 @@ start:
         int     0x21
         call    mouse_load                      ; CuteMouse, wenn AT-DOS
         pop     dx                              ; eine Maus hat
+        call    one_cmd                         ; RBOX /C: nur ein Befehl
+        jnc     .exec
         cmp     byte [perm], 1                  ; Box beim Start (OS/2 1.x):
         jne     .exec                           ; nach dem ersten Prompt
         cmp     word [pb_tail], tailx           ; meldet RBREADY.COM "bereit",
@@ -124,7 +128,9 @@ start:
         jz      .done                           ; RBOX meldet F0h + Art
         mov     al, ah
         or      al, 0xF0
-.done:  test    al, al                          ; nicht per EXIT 0 beendet:
+.done:  cmp     byte [ctail], 0                 ; RBOX /C: nie anhalten
+        jne     .quit
+        test    al, al                          ; nicht per EXIT 0 beendet:
         jz      .quit                           ; anhalten, damit die Meldung
         push    ax                              ; von FreeDOS (z. B. Invalid
         push    cs                              ; Opcode) lesbar bleibt
@@ -141,6 +147,43 @@ start:
 
 endmsg: db      13, 10, "RBSHELL: COMMAND.COM beendet (Code ungleich 0)."
         db      " Taste beendet die Box.$"
+
+; Befehlszeile " ... /C Befehl" aus der von shellx (nach other_dos) und dem
+; Befehl von RBOX (INT E0h 1Ch); CF: keiner. DX bleibt.
+one_cmd:
+        cmp     word [pb_tail], tailx           ; Start vom Abbild: geht nicht
+        jne     .no
+        push    cs
+        pop     es
+        mov     di, ctail + 1
+        mov     si, tailx + 1
+.cp:    lodsb
+        cmp     al, 13
+        je      .sw
+        stosb
+        jmp     .cp
+.sw:    mov     si, s_c
+        call    cpy
+        mov     cx, ctail + 126                 ; hoechstens 125 Zeichen, 0Dh
+        sub     cx, di
+        mov     ah, 0x1C
+        int     0xE0
+        test    ax, ax
+        jnz     .no
+.end:   cmp     byte [di], 0
+        je      .len
+        inc     di
+        jmp     .end
+.len:   mov     byte [di], 13
+        mov     ax, di
+        sub     ax, ctail + 1
+        mov     [ctail], al
+        mov     word [pb_tail], ctail
+        clc
+        ret
+.no:    stc
+        ret
+s_c:    db      " /C ", 0
 
 ; ---- anderes DOS als FreeDOS (Abbild von MKDOSIMG) ----------------------
 ; RBOX meldet ueber INT E0h 19h den Namen des Abbilds (ohne .IMG, leer bei
@@ -1053,6 +1096,7 @@ tailk:  db      48, " C:\DOS\MDOS\ /E:1024 /K C:\DOS\MDOS\RBREADY.COM", 13
         align   16
 envo:   times   160 db 0                ; Umgebung fuer ein anderes DOS
 perm:   db      0
+ctail:  times   128 db 0                ; Befehlszeile von RBOX /C, sonst 0
 nstart: db      0                       ; Bit 1: Notstart (F5)
 fcb:    db      0, "           ", 0, 0, 0, 0
 pblock: dw      0                               ; Umgebung des Aufrufers

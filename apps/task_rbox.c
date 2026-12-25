@@ -5,6 +5,7 @@
  *   RBOX                startet FreeDOS aus X:\DOS\MDOS\FREEDOS.IMG
  *   RBOX Abbild.IMG     startet ein anderes Diskettenabbild (A: in der Box)
  *   RBOX Datei.COM      ein .COM ohne DOS bei 1000:0100 (Test)
+ *   RBOX /C Befehl      fuehrt einen DOS-Befehl aus und beendet die Box
  *
  * Die Box laeuft, solange ihre Sitzung vorn ist; Alt+Esc wechselt zu den
  * anderen Sitzungen, zurueck setzt sie fort. Strg+Alt+Entf beendet sie.
@@ -238,7 +239,7 @@ void main(void)
     a = skip(args);
     if (a[0] == '/' && a[1] == '?') {
         puts("Startet DOS in der Kompatibilit\x84tsbox (Real Mode).\r\n\r\n"
-             "RBOX [/P] [/W] [Abbild.IMG | Datei.COM]\r\n\r\n"
+             "RBOX [/P] [/W] [Abbild.IMG | Datei.COM | /C Befehl]\r\n\r\n"
              "Ein Abbild ohne Pfad wird auch in \\DOS\\MDOS gesucht.\r\n"
              "Ohne Angabe startet FreeDOS aus \\DOS\\MDOS\\FREEDOS.IMG des\r\n"
              "Startlaufwerks. Alt+Esc wechselt zu den anderen Sitzungen,\r\n"
@@ -246,6 +247,7 @@ void main(void)
              "/P: Box beim Start (PROTECTONLY=NO in CONFIG.SYS, wie OS/2 1.x):\r\n"
              "nach dem ersten Prompt zur\x81" "ck zu AT-DOS, EXIT und\r\n"
              "Strg+Alt+Entf starten sie neu.\r\n"
+             "/C: f\x81hrt einen DOS-Befehl aus und beendet die Box danach.\r\n"
              "/W: bei einem Fehler auf eine Taste warten (Symbol \"DOS-Box\").\r\n");
         return;
     }
@@ -256,6 +258,11 @@ void main(void)
         } else if (a[0] == '/' && (a[1] == 'W' || a[1] == 'w')) {
             rb_wait = 1;                /* Oberflaeche: Fehler lesbar    */
             a = skip(a + 2);
+        } else if (a[0] == '/' && (a[1] == 'C' || a[1] == 'c')) {
+            a = skip(a + 2);            /* der Rest ist der Befehl       */
+            if (*a)
+                rb_cmd = a;
+            a = "";
         } else
             break;
     }
@@ -350,6 +357,8 @@ again:
         puts(").\r\n");
         quit(l);
     }
+    if (rb_cmd)                         /* /C: nur der Rueckgabewert     */
+        DosExit(l);
     puts(l == 0xFF ? "Box mit Strg+Alt+Entf beendet.\r\n" :
          l == 0xF1 ? "Box beendet: COMMAND.COM mit Strg+C abgebrochen.\r\n" :
          l == 0xF2 ? "Box beendet: COMMAND.COM durch einen Fehler abgebrochen.\r\n" :

@@ -47,6 +47,7 @@ static unsigned char rb_perm;
 static unsigned char ms_dos;            /* DOS der Box ist nicht FreeDOS */
 static char rb_iname[13];               /* Abbild von MKDOSIMG (ohne .IMG),
                                            leer bei FreeDOS */           /* RBOX /P: PROTECTONLY=NO      */
+static char *rb_cmd;                    /* RBOX /C: Befehl, sonst 0       */
 static struct fapi_rbmem rm;
 static unsigned long sda_lin;
 static char p1[128], p2[128], tmpl[11];
@@ -1278,6 +1279,18 @@ static void box_call(void)
             break;
         }
         poke(lin(rg.es, rg.di), bl, slen(bl) + 1);
+        rg.ax = 0;
+        break;
+    }
+    case 0x1C: {                                /* Befehl von RBOX /C     */
+        unsigned n;
+        rg.ax = 0xFFFF;
+        if (!rb_cmd || !rg.cx)
+            break;
+        for (n = 0; n < rg.cx - 1 && rb_cmd[n]; n++)
+            ;
+        rb_cmd[n] = 0;
+        poke(lin(rg.es, rg.di), rb_cmd, n + 1);
         rg.ax = 0;
         break;
     }

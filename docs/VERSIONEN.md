@@ -1910,6 +1910,15 @@ Neu in 5.7:
   den OLE-Modulen neu nach (`exp_rescan`), und ein Handle auf ein eingebautes
   Modul bleibt gültig (`exp_ord`). QEMU: Setup vollständig, Access startet
   mit dem Ratgeber; 86Box `mr286` (286/25, 16 MB) ebenso; Testreihe Win16
-  vorher und nachher gleich. Grenze: das DOS-Programm `_MSRSTRT.EXE` läuft
-  beim Neustart der Oberfläche nicht, der Ordner `C:\~MSSTF*.T` bleibt
-  liegen und kann gelöscht werden.
+  vorher und nachher gleich.
+- **DOS-Programm beim Neustart der Oberfläche** (25.12.2026): Setups von
+  Microsoft beenden Windows mit `ExitWindowsExec`, lassen das DOS-Programm
+  `_MSRSTRT.EXE` laufen und starten Windows neu. Hier lehnte der Kernel es
+  ab, der Ordner `C:\~MSSTF*.T` blieb liegen. Jetzt führt es die DOS-Box
+  aus (`RBOX /C`, `docs/KOMPATBOX.md`). QEMU: ganzes Access-Setup, der Ordner
+  ist danach weg; 86Box `mr286` (286/25, 4 MB): Prüfprogramm mit Argumenten.
+  Grenze: mit `PROTECTONLY=NO` ist die Box schon belegt, dann läuft das
+  Programm wie bisher nicht.
+- **Tasten im Access-Setup** (25.12.2026, von `main`): nach „Setup beenden“
+  und „Setup fortsetzen“ hatte kein Feld mehr den Fokus. An Windows 3.11
+  gemessen (R_MSG „Kweg.*“, „Kakt.*“), QEMU: Testreihe Win16 0 ungeklärt.
