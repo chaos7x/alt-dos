@@ -29,6 +29,14 @@ Gesamttest. Ein Push dorthin baut per CI nur die Testfassung `test-6.7`
 (Vorabversion, nicht neueste); `v6.6.2` bleibt die neueste. Die Freigabe
 als `v6.7` gibt nur der Nutzer. Bis dahin Fehlerbehebungen auf `main` und
 per `cherry-pick -x` auf `6.7`. Text: `docs/releases/6.7.md`.
+Nachgezogen am 25.12.2026: 3f505699 (Excel-Tabelle in Word) und die
+Nummer von `ScrollWindow` in `gui/native.txt`, die auf `main` um zwei
+verrutscht war: beim Task-Manager aus 6.6 rollte der Verlauf unter 6.7
+nicht mehr (in QEMU vorher/nachher geprüft). `# @FEST` hält die
+freigegebenen Nummern beim Bauen fest; bei der Freigabe von 6.7 dort eine
+zweite Zeile hinter die letzte Funktion setzen. Ein mit `test-6.7` Build
+2488 oder früher auf `main` gebautes Programm für die Oberfläche neu
+übersetzen.
 
 Gesamttest der 6.7 (24.12.2026, `main`; Auftrag des Nutzers, die Freigabe
 gibt er selbst):
