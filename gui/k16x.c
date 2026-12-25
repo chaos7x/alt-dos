@@ -965,19 +965,22 @@ short mod_builtin_path(WORD h, LPSTR buf, short n)
    und WF_80x87 nur mit Koprozessor (W3.1 /3 auf einem 486: 0C29h). Vorher
    fest 0413h (286, Standardmodus) - das Setup von Paint Shop Pro 3.11
    bricht dann mit "80386 erforderlich" ab, WordPerfect 6.0 verlangt den
-   erweiterten Modus. */
+   erweiterten Modus.
+   Ausnahme 286 (Entscheidung des Nutzers, 25.12.2026): dort gab es unter
+   Windows 3.1 nur den Standardmodus, also WF_PMODE|WF_STANDARD|WF_CPU286
+   (0013h, mit Koprozessor 0413h) - wer den erweiterten Modus sieht, darf
+   386-Befehle benutzen. Laesst sich die CPU nicht erfragen, ebenso. */
 static struct fapi_sysinfo wf_si;       /* fern (-zt0), ueber fapi_sel    */
 static WORD wf_val;
 
 WORD win_flags(void)
 {
     if (!wf_val) {
-        wf_val = 0x0821;
         if (NK_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
                                  OFFOF((void FAR *)&wf_si), 1, 0)))  /* 1: ohne BIOS-Texte */
-            wf_val |= 0x0402;
+            wf_val = 0x0413;
         else
-            wf_val |= (wf_si.cpu >= 4 ? 0x0008 : wf_si.cpu == 3 ? 0x0004 : 0x0002)
+            wf_val = (wf_si.cpu >= 4 ? 0x0829 : wf_si.cpu == 3 ? 0x0825 : 0x0013)
                     | (wf_si.fpu ? 0x0400 : 0);
     }
     return wf_val;
