@@ -17,6 +17,7 @@ static char b[128], k[48];
 static char cc[64];                     /* WM_CTLCOLOR-Arten an P      */
 static int ncc, cmode;
 static HBRUSH rbr;
+static int odl;                         /* WM_DRAWITEM mitschreiben    */
 
 LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -24,6 +25,13 @@ LRESULT CALLBACK __export PProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (nnt)
             nt[nnt++] = ' ';
         nnt += wsprintf(nt + nnt, "%u/%u", w, HIWORD(l));
+    }
+    if (m == WM_DRAWITEM && odl && nnt < (int)sizeof(nt) - 24) {
+        DRAWITEMSTRUCT FAR *d = (DRAWITEMSTRUCT FAR *)l;
+        nnt += wsprintf(nt + nnt, "%s%c%d:%x", (LPSTR)(nnt ? " " : ""),
+                        d->itemAction == ODA_DRAWENTIRE ? 'g' : d->itemAction == ODA_SELECT ? 'a' :
+                        d->itemAction == ODA_FOCUS ? 'f' : '?', d->itemID, d->itemState);
+        return 1;
     }
     if (m == WM_CTLCOLOR) {
         if (ncc < (int)sizeof(cc) - 4)
@@ -355,6 +363,100 @@ static void t_list(void)
     DestroyWindow(m);
     DestroyWindow(s);
     DestroyWindow(l);
+}
+
+/* Owner-Draw-Liste: welche WM_DRAWITEM bei Auswahl und Fokus kommen
+   ("Aktion Eintrag:Zustand", g = ganz, a = Auswahl, f = Fokus). "nach" =
+   was danach noch als Neuzeichnen ansteht. Das Office-4.2c-Setup fuehrt
+   den Balken seiner Optionsliste nur an ODA_FOCUS nach */
+static HWND odh;
+static void od(LPCSTR key)
+{
+    char kk[40];
+    lg_raw(key, nnt ? nt : "-");
+    nclr();
+    UpdateWindow(odh);
+    wsprintf(kk, "%s.nach", key);
+    nlog(kk);
+}
+static void od_run(LPCSTR nm, DWORD st)
+{
+    HWND l, e;
+    int i;
+    char g[32];
+    wsprintf(g, "USER.Ctl.Owner.%s", nm);
+    lg_group(g);
+    e = mk("EDIT", "", WS_BORDER, 5, 200, 100, 20, 311);
+    SetFocus(e);
+    odl = 1;
+    l = odh = mk("LISTBOX", "", WS_BORDER | LBS_NOTIFY | LBS_OWNERDRAWFIXED | st, 5, 5, 100, 82, 310);
+    sm(l, LB_SETITEMHEIGHT, 0, 20);             /* genau 4 Zeilen        */
+    UpdateWindow(l);
+    nclr();
+    for (i = 0; i < 3; i++)
+        sm(l, LB_ADDSTRING, 0, 100 + i);
+    od("Neu");
+    sm(l, LB_ADDSTRING, 0, 103);
+    od("NochEiner");
+    sm(l, LB_SETCURSEL, 1, 0);
+    od("SetCurSel.1");
+    sm(l, LB_SETSEL, 1, MAKELONG(0, 0));
+    od("SetSel.0");
+    sm(l, WM_KEYDOWN, VK_DOWN, 1);
+    od("Runter.ohneFokus");
+    SetFocus(l);
+    od("SetFocus");
+    sm(l, WM_KEYDOWN, VK_UP, 1);
+    od("Hoch");
+    sm(l, WM_KEYDOWN, VK_SPACE, 1);
+    od("Leertaste");
+    sm(l, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 45));
+    od("Klick.2.unten");
+    sm(l, WM_LBUTTONUP, 0, MAKELONG(5, 45));
+    od("Klick.2.oben");
+    sm(l, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(5, 5));
+    sm(l, WM_LBUTTONUP, 0, MAKELONG(5, 5));
+    od("Klick.0");
+    sm(l, LB_SETCURSEL, 2, 0);
+    od("SetCurSel.2");
+    sm(l, LB_SETCURSEL, 2, 0);
+    od("SetCurSel.2.nochmal");
+    sm(l, LB_SETSEL, 0, MAKELONG(2, 0));
+    od("SetSel.2.aus");
+    sm(l, LB_SETSEL, 1, MAKELONG(3, 0));
+    od("SetSel.3.an");
+    sm(l, LB_SETSEL, 1, MAKELONG(-1, -1));
+    od("SetSel.alle");
+    lg_num("SetCaretIndex.1.rueck", sm(l, LB_SETCARETINDEX, 1, 0));
+    lg_num("GetCaretIndex.rueck", sm(l, LB_GETCARETINDEX, 0, 0));
+    od("SetCaretIndex.1");
+    sm(l, LB_INSERTSTRING, 0, 99);
+    od("Insert.0");
+    sm(l, LB_DELETESTRING, 0, 0);
+    od("Delete.0");
+    sm(l, LB_SETCURSEL, (WPARAM)-1, 0);
+    od("SetCurSel.-1");
+    for (i = 4; i < 9; i++)
+        sm(l, LB_ADDSTRING, 0, 100 + i);
+    UpdateWindow(l);
+    nclr();
+    sm(l, LB_SETTOPINDEX, 0, 0);
+    sm(l, LB_SETCARETINDEX, 2, 0);
+    UpdateWindow(l);
+    nclr();
+    sm(l, WM_KEYDOWN, VK_END, 1);
+    od("Ende.rollt");
+    SetFocus(e);
+    od("FokusWeg");
+    odl = 0;
+    DestroyWindow(l);
+    DestroyWindow(e);
+}
+static void t_odlist(void)
+{
+    od_run("Einzel", 0);
+    od_run("Mehrfach", LBS_MULTIPLESEL);
+    od_run("Erweitert", LBS_EXTENDEDSEL);
 }
 
 static void cbtext(LPCSTR key, HWND h)
@@ -723,6 +825,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_static();
     t_color();
     t_bar();
+    t_odlist();
     DestroyWindow(P);
     lg_close();
     return 0;
