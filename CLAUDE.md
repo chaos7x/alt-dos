@@ -1519,6 +1519,10 @@ braucht (203).
 (main 08a92344, 25.12.2026; für 5.7, Fehler auch in 5.6 bis 5.6.2):
 `menu_track` in gui/menu.c (Befehle der Leiste beim Loslassen), dazu
 `CH` 76 in apps/task_progman.c (drei Titelzeilen). 286-Code.
+(209) SETUP: PCI-Klassen mit sechs Ziffern (main 8f1150ee, 25.12.2026;
+für 5.7): `hexv` in apps/task_setup.c liefert `unsigned long`, sonst
+passt eine Kennung `Knnnnnn` aus HW.LST nie. Der Rest des Commits (USB,
+24 Treiberplätze, `IRQ_SHARE` in den PCI-Treibern) gehört nur zu 6.7.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
