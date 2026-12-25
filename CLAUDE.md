@@ -1513,6 +1513,11 @@ VHD (`atdos-hd600.vhd`, Release `atdos-vhd.zip`, `tools/mkvhd.py` von main).
 `tt_nurmass` für `EnumFonts`, `tt_adv` ab 32 Punkten ohne Bild, vier
 Dateipuffer (4 KB fern), `ATDOS_TTSUM` in build.sh. Mit `-2` übersetzt,
 nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
+(230) offen – CLI/STI in Win16-Programmen gibt #GP und beendet das Programm
+(main 8f75e908: wirkungslos wie unter Windows 3.1, dort `gui/w16gp.c`; hier
+gehört es neben `ne_cmos` in `kernel/neload.c`), dazu die neuen Fälle
+`KERNEL.Bios40`/`KERNEL.Cmos` in `gui/demo/r_krnl.c` mit Sollwerten aus
+Windows 3.11. Im Quelltext gelesen, auf dem 286 nicht nachgestellt.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
