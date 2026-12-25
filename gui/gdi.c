@@ -3269,7 +3269,8 @@ static void band_del(WORD sel, BYTE used, WORD h)
         seg_del(v[p]);
     seg_del(sel);
 }
-static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
+/* alle frei: Speicher knapp oder ein Programm zu Ende (task_reap) */
+void bm_keepfree(void)
 {
     WORD k;
     for (k = 0; k < NKEEP; k++)
@@ -3286,7 +3287,10 @@ static void bm_keepfree(void)           /* Speicher knapp: alle frei      */
 static void bm_segfree(struct bmp FAR *b)
 {
     WORD p;
-    if (ISBAND(b)) {
+    if (ISBAND(b) && (DWORD)b->pitch * b->h > 0x40000UL)
+        band_del(b->sel, b->used, b->h);        /* zu gross zum Behalten: Word
+                                                   liess so 1,9 MB liegen */
+    else if (ISBAND(b)) {
         if (bk_band[0].sel)
             band_del(bk_band[0].sel, bk_band[0].used, bk_band[0].h);
         for (p = 0; p < NKEEPB - 1; p++) {

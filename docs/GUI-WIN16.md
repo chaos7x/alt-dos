@@ -5760,3 +5760,42 @@ Win16-Schicht, die ebenso für Win16-Programme gelten:
 
 Geprüft: `RUNALL /X` in QEMU, 13 Protokolle wie vorher, SPlot in QEMU und in
 86Box (386DX/40 mit 4 MB, P3B-F mit 8 MB).
+
+## Speicher nach dem Ende eines Programms (25.12.2026, 6.8, 6.7, 5.8 und 5.7)
+
+Vom Nutzer gemeldet: Word 6 beendet, `GUI.EXE` hielt weiter 6 MB. Gemessen
+wuchs sie dazu mit jedem weiteren Start um rund 140 KB. Drei Ursachen:
+
+- **Module im Kreis**: `WINWORD.EXE` und `WWINTL.DLL` importieren einander,
+  ihre Verweiszähler erreichten nie 0, beide blieben samt `SDM.DLL` geladen.
+  `dep[]` hält jetzt auch Verweise im Kreis fest (während des Ladens als
+  `DEP_LD`, `cyc_set` trägt sie nach), und `w16_gc` (w16ldr.c) entlädt nach
+  dem Ende eines Programms Gruppen, die sich nur noch gegenseitig halten;
+  erst laufen ihre `WEP`. GUI.LOG: „Modulkreis freigegeben“.
+- **Speicherblöcke ohne Besitzer**: Windows gibt die Blöcke eines Programms
+  mit ihm frei, hier blieben sie liegen. `own_set`/`own_get` (main.c) merken
+  je Selektor ein Byte: privater Block -> Task, `GMEM_SHARE` und Ressourcen
+  -> Modul. `own_free` räumt beim Ende des Tasks bzw. Moduls auf. Keinen
+  Besitzer haben Blöcke der Zwischenablage (`SetClipboardData`),
+  `FarSetOwner` und Aufrufe aus der GUI selbst.
+- **Aufgehobene Bitmaps**: `bm_keepfree` läuft jetzt auch beim Programmende,
+  Zeichenbänder über 256 KB werden nicht mehr aufgehoben.
+
+`tools/bp2check.py` prüft auch `get_cs2` (Aufrufer von `GlobalAlloc`).
+
+| `GUI.EXE` (QEMU, 16 MB, 256 Farben) | vorher | jetzt |
+|---|---|---|
+| Word dreimal gestartet und beendet, 6.8 | 5.605 KB | 2.017 KB |
+| Segmente nach jedem weiteren Word, 5.7 | +142 KB | +0 KB |
+| nach dreimal Excel, 5.7 | 2.313 KB | 1.932 KB |
+| nach dreimal PowerPoint, 5.7 | 2.418 KB | 1.807 KB |
+
+Der Rest gegenüber dem Start (1,5 MB) sind vor allem Schriften. Auf dem 286
+(86Box, 16 MB) sind nach drei Word-Läufen 19 statt 61 % Speicher belegt,
+Word startet gleich schnell (14,9 s, danach 9,7 s).
+
+Offen: Bei PowerPoint bleiben je Lauf rund 13 KB liegen. Nach
+`TerminateApp` bleiben GDI-Objekte des Programms stehen.
+
+Geprüft in QEMU: `RUNALL /X` (16 Farben) wie vorher, zwei Word zugleich,
+Zwischenablage nach Programmende.
