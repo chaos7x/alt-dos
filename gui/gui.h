@@ -267,7 +267,11 @@ void FAR *w16_entry(int m, WORD ord);
 int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
-int   np_load(WORD sel);                         /* #NP (gcrt np_entry) */
+int   np_load(WORD sel, WORD ip, WORD cs);    /* #NP (gcrt np_entry) */
+extern BYTE w16_on;                     /* WIN16.DLL ist geladen          */
+int   w16_need(void);                   /* laden, 0 = geht nicht          */
+void  w16_stubs(void);
+int   fx_kind(LPCSTR path);             /* gsrv.c                         */
 void  xc_nomem(int t);                          /* Programm ohne Speicher beenden */
 void  gx_discard(void);                         /* eigene Codesegmente verwerfbar (A3) */
 void  w16_patch(WORD sel);                       /* PatchCodeHandle      */
@@ -642,4 +646,42 @@ WORD API GetWindowsDirectory(LPSTR buf, WORD n);
 void  ini_sysdef(void);                          /* SYSTEM.INI anlegen    */
 short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
                                   LPSTR buf, short n, LPCSTR f);
+
+/* ---- WIN16.DLL (docs/GUI-WIN16.md "WIN16.DLL") ----
+   Win16-Teile, die auch die Oberflaeche ruft (sonst nur dort benutzt).
+   Solange WIN16.DLL nicht geladen ist, gilt der Wert, den sie ohne
+   Win16-Programm lieferten: kein Haken, Vorgaben des DC, keine Ressource.
+   In den Win16-Quellen selbst (-DW16_MOD, krnl.c, w16ldr.c) gelten die
+   Makros nicht. */
+DWORD hook_next(short code, WORD wp, DWORD lp);     /* u16x.c */
+BOOL  hook_journal(void);                           /* nur wenn hk_jr */
+BOOL  hook_jr_due(int t);
+extern WORD __far hk_jr;                            /* user.c */
+void  ddeml_initiate(HWND client, DWORD lp);        /* ddeml.c */
+short gx_escape(HDC h, short e, short n, LPCSTR in);    /* g16x.c */
+void  dca_get(HDC h, BYTE FAR *x);
+void  dca_set(HDC h, const BYTE FAR *x);
+short API GetPolyFillMode(HDC h);
+short API GetStretchBltMode(HDC h);
+short API GetTextCharacterExtra(HDC h);
+#ifndef W16_MOD
+#define hook_cbt(c, w, l)       (w16_on && hook_cbt(c, w, l))
+#define hook_cbt_create(h, c)   (w16_on && hook_cbt_create(h, c))
+#define hook_kbd(m, r)          (w16_on && hook_kbd(m, r))
+#define hook_msgf(m, c)         (w16_on && hook_msgf(m, c))
+#define hook_next(c, w, l)      (w16_on ? hook_next(c, w, l) : 0UL)
+#define hook_getmsg(m, r)       (w16_on ? hook_getmsg(m, r) : (void)0)
+#define hook_kbd_posted(t)      (w16_on ? hook_kbd_posted(t) : (void)0)
+#define hook_task_end(t)        (w16_on ? hook_task_end(t) : (void)0)
+#define ddeml_initiate(h, l)    (w16_on ? ddeml_initiate(h, l) : (void)0)
+#define tr_dump(s)              (w16_on ? tr_dump(s) : (void)0)
+#define tr_tasks()              (w16_on ? tr_tasks() : (void)0)
+#define w16_res_find(m, t, n)   (w16_on ? w16_res_find(m, t, n) : 0UL)
+#define gx_escape(h, e, n, p)   (w16_on ? gx_escape(h, e, n, p) : -1)
+#define dca_get(h, x)           (w16_on ? dca_get(h, x) : dca_def(x))
+#define dca_set(h, x)           (w16_on ? dca_set(h, x) : (void)0)
+#define GetPolyFillMode(h)      (w16_on ? GetPolyFillMode(h) : 1)       /* ALTERNATE    */
+#define GetStretchBltMode(h)    (w16_on ? GetStretchBltMode(h) : 1)     /* BLACKONWHITE */
+#define GetTextCharacterExtra(h) (w16_on ? GetTextCharacterExtra(h) : 0)
+#endif
 #endif

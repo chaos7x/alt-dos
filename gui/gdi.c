@@ -4711,7 +4711,6 @@ static short tt_width(int t, LPCSTR s, WORD n, short FAR *dx)
         w += dx[i];
     return w;
 }
-short API GetTextCharacterExtra(HDC h);
 /* Zusatz hinter Zeichen i (Geraetepunkte): Zeichenabstand - negativ
    nicht hinter dem letzten Zeichen - und Blocksatz an Leerzeichen
    (Fehlerterm *err) wie Windows 3.1 (R_TXT Ausmass2.*) */
@@ -5093,7 +5092,6 @@ static short __far pfx[PMAX];           /* fern: DGROUP ist voll         */
 static short __far pfy[PMAX];
 static short __far pxs[PMAX];
 static signed char __far pxd[PMAX];     /* Richtung der Kante (WINDING) */
-short API GetPolyFillMode(HDC h);
 static BYTE __far pf_wind;              /* 1: WINDING (Polygon setzt es) */
 static short __far pf_rc[32];           /* PolyPolygon: Punkte je Ring   */
 static short __far pf_nr;               /* 0: ein Ring aus n Punkten     */
@@ -6422,8 +6420,6 @@ static struct dcs __far dsave[NSAVE];
 static BYTE __far dsv_dc[NSAVE];        /* DC-Platz + 1, 0 = frei        */
 static BYTE __far dsv_lv[NSAVE], __far dsv_hi;  /* belegt: unter dsv_hi */
 static BYTE __far dsv_x[NSAVE][6];      /* Zustaende aus g16x.c (dca)    */
-void dca_get(HDC h, BYTE FAR *x);
-void dca_set(HDC h, const BYTE FAR *x);
 static void dsv_drop(WORD slot, short from)
 {
     short k;
@@ -6432,6 +6428,12 @@ static void dsv_drop(WORD slot, short from)
             dsv_dc[k] = 0;
     while (dsv_hi && !dsv_dc[dsv_hi - 1])
         dsv_hi--;
+}
+/* Vorgaben eines DC, solange WIN16.DLL fehlt (g16x.c da(), dca_get) */
+static void dca_def(BYTE FAR *x)
+{
+    x[0] = x[1] = x[2] = x[3] = 1;
+    x[4] = x[5] = 0;
 }
 short API SaveDC(HDC h)
 {
@@ -8246,7 +8248,6 @@ static PIX sw78(PIX v)
 }
 
 /* Quellpunkt lesen und ins Zielformat bringen (Quelle per tgt gewaehlt) */
-short API GetStretchBltMode(HDC h);
 static PIX sm_conv(short rx, short ry, BYTE smono, BYTE dmono, PIX sbk,
                    PIX dtx, PIX dbk, short x, short y)
 {

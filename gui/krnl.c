@@ -14,6 +14,7 @@
  * Der Kernel leitet INT n aus Ring 3 an int_entry (gcrt.asm) weiter
  * (NK_SEGCTL SEG_INTHND); dos_int uebersetzt in FAPI-Aufrufe.
  */
+#define W16_MOD                         /* beides: GUI.EXE und WIN16.DLL */
 #include "gui.h"
 #include "../include/fapi_err.h"
 void user_sent(int t);                  /* user.c: an t Gesendetes bearbeiten */
@@ -148,10 +149,12 @@ void task_reap(int t)
     ds_cache_clear();
     if (!wt[t].used)
         return;
-    th_drop_task(t);
-    ws_task_end(t);                             /* WINSOCK: Sockets zu  */
-    dde_task_end(t);                            /* DDEML: Instanzen weg */
-    ole_task_end(t);                            /* OLE: Klassen, Querrufe */
+    if (w16_on) {
+        th_drop_task(t);
+        ws_task_end(t);                         /* WINSOCK: Sockets zu  */
+        dde_task_end(t);                        /* DDEML: Instanzen weg */
+        ole_task_end(t);                        /* OLE: Klassen, Querrufe */
+    }
     user_task_end(t);
     mm_task_end(t);
     pal_task_end(t);                            /* Systempalette        */
@@ -168,7 +171,8 @@ void task_reap(int t)
 void task_exit(int t, WORD code)
 {
     glogn("Task-Ende ", code);
-    th_notify(5, code & 0xFF);                  /* NFY_EXITTASK          */
+    if (w16_on)
+        th_notify(5, code & 0xFF);                  /* NFY_EXITTASK          */
     wt[t].quitcode = code;
     wt[t].state = WT_DEAD;
     if (t == cur_task) {
@@ -182,9 +186,10 @@ void task_exit(int t, WORD code)
 
 /* ---- Start eines Programms ------------------------------------------ */
 extern char fbuf[264];
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
 
-int task_start(LPCSTR path, LPCSTR args, WORD show)
+int task_start16(LPCSTR path, LPCSTR args, WORD show)
 {
     int t, m;
     WORD ds, sp, n, hi;
@@ -305,6 +310,16 @@ int task_start(LPCSTR path, LPCSTR args, WORD show)
        als das von ihm gestartete R_CLS2 endete) */
     ts_hinst = hi;
     return 0;
+}
+
+#pragma code_seg("krnl_TEXT", "CODE")
+/* Win16-Programm starten: dabei kommt WIN16.DLL dazu (w16ldr.c w16_need);
+   fuer eine Datei, die es nicht gibt, nicht. -> 0 ok, 4 = ohne WIN16.DLL */
+int task_start(LPCSTR path, LPCSTR args, WORD show)
+{
+    if (!w16_on && fx_kind(path) < 0)
+        return 2;
+    return w16_need() ? task_start16(path, args, show) : 4;
 }
 
 /* ---- lokale Halde ----------------------------------------------------
@@ -546,6 +561,7 @@ void lh_free(WORD ds, WORD a)
         raw_free(ds, a);
 }
 
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 /* ---- Exporte KERNEL ---------------------------------------------- */
 #define GMEM_ZEROINIT 0x40
 #define LMEM_ZEROINIT 0x40
@@ -791,6 +807,7 @@ void API FatalAppExit(WORD f, LPCSTR msg)
     task_exit(cur_task, 0xFF);
 }
 
+#pragma code_seg("krnl_TEXT", "CODE")
 /* verworfene Bloecke wie Windows: GlobalAlloc/GlobalReAlloc mit Groesse 0
    und GMEM_MOVEABLE liefert einen Griff, dessen GlobalLock NULL ist, bis ihn
    GlobalReAlloc wieder fuellt (PROGMAN laedt seine Gruppen so nach) */
@@ -909,7 +926,7 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (w16_on) ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h)
 {
     /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo
@@ -928,6 +945,126 @@ WORD API GlobalFlags(WORD h)                    /* GMEM_DISCARDED/-ABLE  */
     return (disc_at(h) >= 0 ? 0x4000 : 0) | (dable_at(h) ? 0x0100 : 0);
 }
 DWORD API GlobalCompact(DWORD n) { (void)n; return 0x100000UL; }
+/* ---- grosse Bloecke (GlobalAlloc ueber 64 KB) ---------------------------- */
+#define NHUGE 32
+static WORD  __far hg_sel[NHUGE], __far hg_n;
+static DWORD __far hg_size[NHUGE];
+
+static int hg_at(WORD h)
+{
+    int i;
+    if (!hg_n)                          /* laeuft bei jedem GlobalFree    */
+        return -1;
+    h = h | 7;
+    for (i = 0; i < NHUGE; i++)
+        if (hg_sel[i] && hg_sel[i] == h)
+            return i;
+    return -1;
+}
+WORD g_huge(DWORD size)
+{
+    int i;
+    WORD s, n;
+    if (size > 0x400000UL)                      /* bis 4 MB (64 Kacheln)  */
+        return 0;
+    for (i = 0; i < NHUGE && hg_sel[i]; i++)
+        ;
+    if (i == NHUGE)
+        return 0;
+    n = (WORD)((size + 255) >> 8);
+    s = fapi_call(NK_SEGCTL, SEG_HUGE, n, 0);
+    if (NK_FAILED(s))
+        return 0;
+    hg_sel[i] = s | 7;
+    hg_n++;
+    hg_size[i] = size;
+    return s;
+}
+/* 1 = war ein grosser Block */
+int g_hfree(WORD h)
+{
+    int i = hg_at(h);
+    WORD k, n;
+    if (i < 0)
+        return 0;
+    n = (WORD)((hg_size[i] + 0xFFFFUL) >> 16);
+    for (k = 0; k < n; k++)
+        fapi_call(NK_FREESEG, hg_sel[i] + k * 8, 0, 0);
+    hg_sel[i] = 0;
+    hg_n--;
+    return 1;
+}
+DWORD g_hsize(WORD h)
+{
+    int i = hg_at(h);
+    return i < 0 ? 0 : hg_size[i];
+}
+/* neu anlegen und umkopieren (der Griff aendert sich - GlobalReAlloc
+   liefert ihn zurueck) */
+WORD g_hrealloc(WORD h, DWORD size)
+{
+    DWORD old = g_hsize(h), n;
+    WORD nh, k;
+    if (!old)
+        old = (DWORD)lsl_(h | 7) + 1;
+    nh = size > 0x10000UL ? g_huge(size) : GlobalAlloc(0, size);
+    if (!nh)
+        return 0;
+    n = old < size ? old : size;
+    for (k = 0; n; k++) {                       /* Kachel fuer Kachel     */
+        WORD c = n > 0x8000UL ? 0x8000 : (WORD)n;
+        WORD o = (k & 1) ? 0x8000 : 0;
+        fmemcpy(MKFP((nh | 7) + (k >> 1) * 8, o), MKFP((h | 7) + (k >> 1) * 8, o), c);
+        n -= c;
+    }
+    if (!g_hfree(h))
+        GlobalFree(h);
+    return nh;
+}
+
+/* GetFreeMemInfo: HIWORD = alle Seiten, LOWORD = freie (4 KB) */
+DWORD API GetFreeMemInfo(void)
+{
+    static struct fapi_meminfo __far mi;
+    WORD r = fapi_sel(FAPI_MEMINFO, SELOF((void FAR *)&mi), OFFOF((void FAR *)&mi),
+                      sizeof(mi), 0);
+    if (NK_FAILED(r))
+        return 0xFFFFFFFFUL;
+    return MAKELONG(mi.free_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.free_kb32 >> 2),
+                    mi.total_kb32 >> 2 > 0xFFFFUL ? 0xFFFF : (WORD)(mi.total_kb32 >> 2));
+}
+
+/* ---- GetWinFlags / __WINFLAGS ------------------------------------------ */
+/* Wie Windows 3.1 im erweiterten Modus (Entscheidung des Nutzers,
+   12.12.2026 - AT-DOS hat Paging und Auslagerung wie WIN /3):
+   WF_PMODE|WF_ENHANCED|WF_PAGING, dazu die echte CPU (WF_CPU286/386/486)
+   und WF_80x87 nur mit Koprozessor (W3.1 /3 auf einem 486: 0C29h). Vorher
+   fest 0413h (286, Standardmodus) - das Setup von Paint Shop Pro 3.11
+   bricht dann mit "80386 erforderlich" ab, WordPerfect 6.0 verlangt den
+   erweiterten Modus.
+   Ausnahme 286 (Entscheidung des Nutzers, 25.12.2026): dort gab es unter
+   Windows 3.1 nur den Standardmodus, also WF_PMODE|WF_STANDARD|WF_CPU286
+   (0013h, mit Koprozessor 0413h) - wer den erweiterten Modus sieht, darf
+   386-Befehle benutzen. Laesst sich die CPU nicht erfragen, ebenso. */
+static struct fapi_sysinfo __far wf_si; /* ueber fapi_sel                */
+static WORD __far wf_val;
+
+WORD win_flags(void)
+{
+    if (!wf_val) {
+        if (NK_FAILED(fapi_sel(FAPI_SYSINFO, SELOF((void FAR *)&wf_si),
+                                 OFFOF((void FAR *)&wf_si), 1, 0)))  /* 1: ohne BIOS-Texte */
+            wf_val = 0x0413;
+        else
+            wf_val = (wf_si.cpu >= 4 ? 0x0829 : wf_si.cpu == 3 ? 0x0825 : 0x0013)
+                    | (wf_si.fpu ? 0x0400 : 0);
+    }
+    return wf_val;
+}
+
+DWORD API GetWinFlags(void) { return win_flags(); }
+
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 /* wie Windows (Wine LockSegment16): -1 = Datensegment des Aufrufers */
 WORD API LockSegment(WORD s) { WORD d = get_bp2(); return s == 0xFFFF ? d : s; }
 void API UnlockSegment(WORD s) { (void)s; }
@@ -950,6 +1087,7 @@ WORD API LocalFree(WORD h)
     lh_free(ds, h);
     return 0;
 }
+#pragma code_seg("krnl_TEXT", "CODE")
 static WORD raw_realloc(WORD ds, WORD h, WORD n)
 {
     WORD nh, old;
@@ -979,6 +1117,7 @@ WORD lh_realloc(WORD ds, WORD h, WORD n)
     e[0] = p;
     return h;
 }
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 #define LMEM_MOVEABLE 0x02
 #define LMEM_MODIFY   0x80
 WORD API LocalReAlloc(WORD h, WORD n, WORD flags)
@@ -1143,6 +1282,7 @@ LPSTR API lstrcat(LPSTR d, LPCSTR s)
 }
 
 
+#pragma code_seg("krnl_TEXT", "CODE")
 /* ---- Dateien (KERNEL _lopen & Co., auch fuer INT 21h) ----------------
    NK_SEEK kennt nur die Stelle vom Anfang: Stelle und Groesse fuehrt
    die GUI je Handle selbst. */
@@ -1531,6 +1671,22 @@ DWORD API _llseek(WORD h, DWORD pos, short how) { return f_seek(h, pos, how); }
 
 /* voller Pfad wie Windows (OFSTRUCT.szPathName) */
 static WORD derr(WORD f);
+/* Datei loeschen, Verzeichnis anlegen fuer print.c (Spooler). Die Meldung
+   ueber die Aenderung (FileCDR) hoeren nur Win16-Programme */
+void fsc(WORD op, LPCSTR path);
+void f_unlink(LPCSTR p)
+{
+    fstrncpy(fbuf, p, sizeof(fbuf));
+    rh_drop();
+    if (!NK_FAILED(DosDelete(fbuf)) && w16_on)
+        fsc(0x4100, fbuf);
+}
+void f_mkdir(LPCSTR p)
+{
+    fstrncpy(fbuf, p, sizeof(fbuf));
+    if (!NK_FAILED(DosMkDir(fbuf)) && w16_on)
+        fsc(0x3900, fbuf);
+}
 static char of_cur[FAPI_PATHLEN];
 void full_path(LPCSTR n, LPSTR out, WORD max)
 {
@@ -1584,7 +1740,7 @@ static int bmod_name(LPCSTR name, int noext)
         else if (*q == '.')
             x = q + 1;
     mod_base(name, fbuf, 16);
-    return exp_builtin(fbuf) && !exp_olemod(fbuf) &&
+    return w16_on && exp_builtin(fbuf) && !exp_olemod(fbuf) &&
            (x && *x ? ext_mod(x) : noext);
 }
 /* voller Pfad im Systemverzeichnis und Name eines eingebauten Moduls?
@@ -1711,6 +1867,7 @@ static WORD derr(WORD f)
     return FAPI_ERRCODE_ALT(c);                 /* AX alter Aufrufe     */
 }
 
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 /* Suchzustand wie DOS im reservierten Teil des DTA: Byte 0 Kennung 'S',
    1 Platz in fs_t (Verzeichnis + Muster), 2/3 laufende Nummer,
    12 Attribute aus 4Eh (4Fh liest CX nicht) */
@@ -1855,7 +2012,7 @@ DWORD API FileCDR(DWORD fn)
     cdr_ds = wt[cur_task].hinst;
     return o ? o : 1;
 }
-static void fsc(WORD op, LPCSTR path)
+void fsc(WORD op, LPCSTR path)
 {
     static char p[128];
     static WORD w[3];
@@ -2455,6 +2612,7 @@ static void dos_int1(void FAR *rv)
     }
 }
 
+#pragma code_seg("krnl_TEXT", "CODE")
 /* ---- Schutzverletzung (6.6, wie Windows 3.1) ----------------------
    Eine Ausnahme in einem Win16-Programm (oder in GUI-Code, den es
    gerade aufgerufen hat) beendete frueher die ganze Oberflaeche. Jetzt
@@ -2567,6 +2725,7 @@ void krnl_init(void)
     }
 }
 
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 /* ---- Stufe 1 fuer die osFree-Programme (25.11.2026) ---- */
 WORD API SetErrorMode(WORD m) { WORD o = err_mode; err_mode = m; return o; }
 
@@ -2581,6 +2740,7 @@ LPSTR API lstrcpyn(LPSTR d, LPCSTR s, short n)
     return r;
 }
 
+#pragma code_seg("krnl_TEXT", "CODE")
 /* Name ohne Pfad und Endung, gross -> buf */
 static void mod_base(LPCSTR p, char *buf, short n)
 {
@@ -2594,6 +2754,7 @@ static void mod_base(LPCSTR p, char *buf, short n)
     buf[i] = 0;
 }
 
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 /* hInstance eines geladenen Moduls: Autodata, sonst die Segmenttabelle
    (wie Windows ein Selektor > 32 - LoadLibrary < 32 hiesse Fehler) */
 static WORD mod_inst(int m)
@@ -2720,6 +2881,7 @@ void lib_release(int m)
     w16_free(m);
 }
 
+#pragma code_seg("krnl_TEXT", "CODE")
 /* WinExec: Win16-Programm als neue Task, sonst ueber das FAPI (DOS-
    oder FX-Programm) in eigener Sitzung. > 31 = gestartet */
 static int fstrchr_s(LPCSTR s, char c)
@@ -2847,6 +3009,10 @@ WORD API WinExec(LPCSTR cmd, WORD show)
            wenig Speicher - haeufigster Grund, Einzelheiten im GUI.LOG) */
         if (i == 3)
             return LoadLibrary(we_path);
+        if (i == 4) {                           /* ohne WIN16.DLL        */
+            i = 20;
+            goto fail;
+        }
         if (i != 2 || fx_kind(we_path) == 0) {
             i = 8;
             goto fail;
@@ -3141,6 +3307,7 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
     return 0;
 }
 
+#pragma code_seg("krnl16_TEXT", "W16CODE")
 /* Daten aus der Instanz hinst an dieselbe Stelle im eigenen DS kopieren
    (eine zweite Instanz holt so Einstellungen der ersten) */
 static short gid_impl(WORD ds, WORD hinst, WORD off, short n)

@@ -40,13 +40,23 @@ Testfassung (`docs/VERSIONEN.md`, `docs/releases/`).
 **`5.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
 dorthin nur Fehlerbehebungen, einzeln per `cherry-pick -x` von `5.x`
 (bei Bedarf 5.6.3) – nicht per Nachziehen auf den Stand von `5.x`. Alles
-Neue nur auf `5.x`, es zählt seit 25.12.2026 zur 5.8.
+Neue nur auf `5.x`, es zählt seit 25.12.2026 zur 5.8 (Entscheidung des
+Nutzers: die 5.7 ist eingefroren).
 
 **5.7 zur Prüfung** (Auftrag des Nutzers, 25.12.2026: „du kannst die 5.7
 in github vorbereiten“): Zweig `5.7`, ein Push dorthin baut per CI nur die
 Testfassung `test-5.7` (Vorabversion); neueste bleibt `v6.6.2`. Freigabe
 als `v5.7` nur durch den Nutzer. Bis dahin Fehlerbehebungen auf `5.x` und
 per `cherry-pick -x` auf `5.7`, Text in `docs/releases/5.7.md`.
+
+**`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
+„5.8“): die Win16-Schicht liegt neben GUI.EXE und kommt erst mit dem ersten
+Win16-Programm in den Speicher. Ein Linklauf, `tools/w16split.py` teilt
+danach; GUI.EXE und WIN16.DLL gehören immer zusammen (gemeinsame Kennung,
+beim Testen beide kopieren). Neue Win16-Quellen in `W16FILES` (build.sh), in
+krnl.c/w16ldr.c auf `#pragma code_seg` achten; ruft die Oberfläche
+Win16-Code, bricht der Bau ab, wenn der Aufruf nicht in `gui/win16.txt`
+steht (nur, was ohne Win16-Programm nie läuft).
 
 Erledigt (15.12.2026, vom Nutzer gemeldet 03.12.2026, Build 240.184):
 Hänger der GUI nach dem Wechsel aus der Kompatibilitätsbox – `ldt_set`
@@ -1452,12 +1462,10 @@ Standard-Modus (0013h/0413h), ab 386 den erweiterten wie `main`.
 (216) erledigt 25.12.2026 – MSCDEX-Abfrage mit nahem Puffer, FindFirst mit
 DTA 0:0 (`dta_ptr` in gui/krnl.c), hier gefunden, auf main übernommen.
 (217) erledigt 25.12.2026 – SHARE.EXE (Platzhalter, `\DOS`).
-(218) offen, für 5.8 – Win16-Schicht als `WIN16.DLL`, erst mit dem ersten
-Win16-Programm geladen (main 1c2131c8, `docs/GUI-WIN16.md` „WIN16.DLL“ auf
-main). Der Schnitt braucht kein Paging. Anders als auf main: `SEG_ABSENT`
-nimmt hier nur Codesegmente, und jedes Segment braucht zusammenhängenden
-Speicher. Die SYS-Korrektur (`own_ne`, main 6066677a) betrifft 5.x nicht,
-SYS überspringt hier keine NE-Dateien.
+(218) erledigt 25.12.2026 – Win16-Schicht als `WIN16.DLL` (main 1c2131c8),
+Unterschiede zu main in `docs/VERSIONEN.md` „5.8“. Die SYS-Korrektur
+(`own_ne`, main 6066677a) betrifft 5.x nicht, SYS überspringt hier keine
+NE-Dateien.
 
 (219) erledigt (25.12.2026, 5.8) – Systemsteuerung nach NT 3.51 (main
 41cc0113, a7ff62df, b5673b3a, dort `docs/GUI-NATIV.md` „Ausbau 6.8“):

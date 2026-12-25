@@ -43,7 +43,7 @@ struct xc {
     WORD  w[NXW];
 };
 static struct xc FAR * __far xq[NWT];           /* Schlange je Task       */
-BYTE __far ole_xpend[NWT];                      /* offene Auftraege (user.c) */
+                                                /* ole_xpend[]: user.c   */
 
 /* Ziel-Task: offene Auftraege ausfuehren (user.c process_sent) */
 void ole_xserve(int t)

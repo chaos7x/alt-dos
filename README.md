@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 5.7 zur Prüfung (Zweig `5.7`, Testfassung `test-5.7`; Weiterarbeit auf `5.x`); fertig ist 5.6.2 (Zweig `5.6`, Release `v5.6.2`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
+# alt-dos – AT-DOS 5.7 zur Prüfung (Zweig `5.7`, Testfassung `test-5.7`; Weiterarbeit an 5.8 auf `5.x`); fertig ist 5.6.2 (Zweig `5.6`, Release `v5.6.2`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
@@ -78,7 +78,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   Systemsteuerung (seit 5.7 mit Hintergrundbild, Bildschirmschoner und
   eigenen Farbschemata; seit 5.8 Domänenbeitritt, Schriftmuster, Cursor,
   Konsole, Dienste, Schoner mit Kennwort), Task-Manager, Druck-Manager, Hilfe (WINHELP),
-  Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), OLE 2, Win16-Code wird bei Bedarf geladen, ein
+  Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), OLE 2, der Win16-Teil liegt in `WIN16.DLL` und wird erst mit dem ersten Windows-Programm geladen (5.8), ein
   abstürzendes Win16-Programm reißt die Oberfläche nicht mit; Windows-
   Verzeichnis `\DOS`, freie Schriften in `\DOS\FONTS`. Das Symbol „DOS-Box“ startet die
   Kompatibilitätsbox in eigener Sitzung oder holt die laufende nach vorn

@@ -1144,8 +1144,8 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
 static struct { short id; WORD task, own; DWORD proc; WORD h; } __far hk[NHK];
 static short hk_cur = -1;              /* gerade laufender Haken (DefHookProc) */
 #define WH_JOURNALPLAYBACK 1
-WORD __far hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
-WORD __far hk_jr;                      /* WH_JOURNALPLAYBACK-Haken angemeldet */
+extern WORD __far hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
+extern WORD __far hk_jr;                      /* WH_JOURNALPLAYBACK-Haken angemeldet */
 static DWORD jr_due;                   /* naechstes Ereignis nicht vorher (ms) */
 static WORD jr_in;                     /* laeuft gerade (Task + 1)            */
 static WORD hk_seq = 0x6000;
@@ -1425,7 +1425,7 @@ BOOL API CallMsgFilter(MSG FAR *m, short code) { return hook_msgf(m, code); }
 /* SendMessage: WH_CALLWNDPROC mit CWPSTRUCT {lParam, wParam, message,
    hwnd}; der Haken darf die Werte aendern */
 static WORD cwp_in;                    /* Bit je Task: laeuft gerade im Haken */
-BYTE __far hk_cwp_skip;                       /* DispatchMessage: kein Haken   */
+extern BYTE __far hk_cwp_skip;                       /* DispatchMessage: kein Haken   */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
 {
     struct { DWORD lp; WORD wp, msg, hwnd; } cwp;   /* je Task: Haken darf abgeben */

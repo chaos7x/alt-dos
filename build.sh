@@ -345,40 +345,53 @@ echo "GUI (Win16)"
 python3 tools/mkexp.py gui $B >/dev/null
 python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
 GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-for f in main krnl w16ldr gdi user cursor menu edit dlg combo commdlg misc ole reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv exports; do
+for f in main krnl w16ldr gdi user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv; do
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
+done
+# WIN16.DLL (5.8 wie 6.8, docs/GUI-WIN16.md auf main "WIN16.DLL"): Quellen, die nur Win16-
+# Programme brauchen, bekommen eigene Segmentklassen (Code W16CODE, ferne
+# Daten W16_DATA; krnl.c und w16ldr.c je Funktion ueber code_seg). Gelinkt
+# wird alles zusammen, tools/w16split.py nimmt diese Segmente danach heraus.
+# FAR_DATA liegt dazwischen, sonst packt wlink CODE und W16CODE zusammen
+W16C="-nc=W16CODE -DW16_MOD"
+for f in ole exports; do
+    wcc $GCFLAGS $W16C -fo=$B/gui_$f.o gui/$f.c
 done
 wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Win16-Zusaetze nach dem Umfang von Wine (docs/GUI-WIN16.md "Win16 nach
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="k16x u16x g16x s16x thelp ddeml wsock mm16x print wing pal ole2 stg olereg clipbd olerpc oledh oleclip olemon oleip oleadv odisp onls otlb avi msvideo desk about"
+GXFILES="print pal clipbd avi desk about"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
+W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleadv odisp onls otlb msvideo"
+for f in $W16FILES; do
+    wcc $GXFLAGS $W16C -fo=$B/gui_$f.o gui/$f.c
+done
+python3 tools/w16split.py class $(for f in exports ole $W16FILES; do echo $B/gui_$f.o; done) || exit 1
 wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -o $B/gui_gcrt.o gui/gcrt.asm
+o() { for f in "$@"; do printf "%s" "$c$B/gui_$f.o"; c=,; done; c=; }
+c=
 wlink option quiet format os2 name $B/gui.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
-      file $B/gui_gcrt.o,$B/gui_main.o,$B/gui_krnl.o,$B/gui_w16ldr.o,$B/gui_exports.o \
-      file $B/gui_gdi.o,$B/gui_user.o,$B/gui_cursor.o,$B/gui_menu.o,$B/gui_edit.o,$B/gui_dlg.o,$B/gui_combo.o,$B/gui_commdlg.o,$B/gui_misc.o,$B/gui_ole.o,$B/gui_reg.o,$B/gui_ini.o,$B/gui_icon.o,$B/gui_mdi.o,$B/gui_user2.o,$B/gui_mmsystem.o,$B/gui_mmio.o,$B/gui_mmmidi.o,$B/gui_mci.o,$B/gui_cpl.o,$B/gui_ttf.o,$B/gui_t1.o,$B/gui_ttint.o,$B/gui_ddeprog.o,$B/gui_gsrv.o,$B/gui_gnatab.o,$B/gui_regcli.o \
-      file $B/gui_k16x.o,$B/gui_u16x.o,$B/gui_g16x.o,$B/gui_s16x.o,$B/gui_thelp.o,$B/gui_ddeml.o,$B/gui_wsock.o,$B/gui_mm16x.o,$B/gui_print.o,$B/gui_wing.o,$B/gui_pal.o,$B/gui_ole2.o,$B/gui_stg.o,$B/gui_olereg.o,$B/gui_olerpc.o,$B/gui_oledh.o,$B/gui_oleclip.o,$B/gui_olemon.o,$B/gui_oleip.o,$B/gui_oleadv.o,$B/gui_odisp.o,$B/gui_onls.o,$B/gui_otlb.o,$B/gui_clipbd.o,$B/gui_avi.o,$B/gui_msvideo.o,$B/gui_desk.o,$B/gui_about.o
-# exports liegt beim Lader: np_load braucht exp_find, das Segment darf also nie
-# selbst verworfen sein (gx_discard in gui/w16ldr.c)
-if ! awk '$1=="w16ldr_TEXT"{a=substr($4,1,4)} $1=="exports_TEXT"{b=substr($4,1,4)} END{exit !(a!="" && a==b)}' $B/gui.map; then
-    echo "FEHLER: gui.map - exports_TEXT liegt nicht im Segment von w16ldr_TEXT"
-    exit 1
-fi
+      order clname BEGDATA clname DATA clname BSS clname STACK clname CODE \
+            clname FAR_DATA clname W16CODE clname W16_DATA \
+      file $(o gcrt main krnl w16ldr) \
+      file $(o gdi user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv gnatab regcli) \
+      file $(o $GXFILES) \
+      file $(o exports ole $W16FILES)
 # ein Codesegment mit genau 64 KB baut wlink ohne Meldung, GUI.EXE faellt dann
 # beim ersten Aufruf mit Ausnahme 12 bei xxxx:FFFF um
 if ! python3 - $B/gui.map <<'EOF'
 import re, sys
 bad = 0
 for l in open(sys.argv[1], encoding='latin-1'):
-    m = re.match(r'(\w+_TEXT)\s+CODE\s+AUTO\s+\w+:(\w+)\s+(\w+)', l)
+    m = re.match(r'(\w+_TEXT)\s+(?:W16)?CODE\s+AUTO\s+\w+:(\w+)\s+(\w+)', l)
     if m and int(m.group(2), 16) + int(m.group(3), 16) > 0xFFF0:
         print('FEHLER: gui.map - Codesegment mit %s reicht ueber FFF0h' % m.group(1))
         bad = 1
@@ -387,11 +400,8 @@ EOF
 then
     exit 1
 fi
-# gcs_hi (gui/main.c) nimmt das Segment vor main13_DATA als letztes Codesegment
-if ! awk '$2=="CODE"{c=1;next} c&&$2=="FAR_DATA"{exit !($1=="main13_DATA")} END{}' $B/gui.map; then
-    echo "FEHLER: gui.map - erstes fernes Datensegment nach dem Code ist nicht main13_DATA (gcs_hi)"
-    exit 1
-fi
+# WIN16.DLL herausteilen und die Grenze pruefen
+python3 tools/w16split.py split $B gui/win16.txt || exit 1
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/hellow.o gui/demo/hellow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
@@ -694,6 +704,7 @@ add_extra "$B/drv_emu387.sys EMU387.SYS" "DOS/SYSTEM/"
 add_extra "$B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS" "DOS/SYSTEM/"
 add_extra "$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS" "DOS/SYSTEM/"
 # 5.6: Oberflaeche (GUI.EXE, eigene Programme mit ihren Symbolen)
+add_extra "$B/win16.dll WIN16.DLL" "DOS/SYSTEM/"   # Win16-Schicht der GUI.EXE (5.8)
 add_extra "$B/gui.exe GUI.EXE  $B/task_progman.exe PROGMAN.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_calc.exe CALC.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_control.exe CONTROL.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_corefont.exe COREFONT.EXE" "DOS/"
 # freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1, aus 6.6)
 for f in fonts/*.TTF fonts/OFL.TXT fonts/README.txt; do add_extra "$f $(basename $f | tr a-z A-Z)" "DOS/FONTS/"; done

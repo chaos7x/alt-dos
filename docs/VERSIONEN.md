@@ -4,6 +4,39 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
+
+Entscheidung des Nutzers, 25.12.2026: 5.7 und 6.7 sind eingefroren, Neues
+kommt als 5.8 und 6.8. Den Umfang begrenzt der 286: was er nicht kann,
+bleibt der 6.8 vorbehalten.
+
+**`WIN16.DLL`** (wie 6.8, main 1c2131c8): die Win16-Schicht (Lader für
+fremde Programme, Win16-Seite von KERNEL/USER/GDI, COMMDLG, SHELL, DDEML,
+OLE 2, MMSYSTEM) liegt in `\DOS\SYSTEM\WIN16.DLL` und kommt erst mit dem
+ersten Win16-Programm in den Speicher. GUI.EXE schrumpft von 1.044.584 auf
+689.176 Byte (mit der neuen Systemsteuerung 692.904), WIN16.DLL hat 362.030 Byte. Es bleibt ein Prozess und ein
+Linklauf: `tools/w16split.py` teilt das fertige Programm, beide Dateien
+tragen dieselbe Kennung. Fehlt die DLL oder passt sie nicht, meldet der
+Programm-Manager das, die Oberfläche läuft weiter. Die Plätze der
+Segmente stehen in GUI.EXE mit je 1 Byte und werden beim Laden gefüllt.
+
+Anders als auf main: `SEG_ABSENT` nimmt auf dem 286 nur Codesegmente, die
+Datenplätze behalten daher ihr 1 Byte; jedes Segment braucht
+zusammenhängenden Speicher; die Oberfläche verwirft eigenen Code nicht,
+es gibt keine Threads. DGROUP der GUI unverändert A900h.
+
+Geprüft (alter gegen neuen Stand): QEMU mit 16 und 4 MB: RUNALL (12
+Reihen) bytegleich; Word 6 und Excel 5 mit Eingabe laden und zeichnen
+gleich; die eigenen Programme laufen ohne die DLL; Programm-Manager 298 KB
+weniger. 3 MB: der Programm-Manager startet jetzt (vorher nicht), ein
+Win16-Programm dort nur mit Auslagerungsdatei. 2 MB: die Oberfläche
+startet weiterhin nicht. 86Box SCAT 286/25, 4 MB:
+R_KRNL, R_USER, R_MSG, R_CTL, R_DLG, R_GDI und die erste Hälfte von R_TXT
+gleich (danach abgebrochen, zu langsam). Zusammen mit der neuen
+Systemsteuerung (07c0e7c9): RUNALL in QEMU mit 16 und 4 MB bytegleich,
+auf dem SCAT R_KRNL, R_MF, R_PRN, R_PAL, R_IPC, R_DISP gleich; CONTROL,
+CTLDESK, CTLSYS und der Bildschirmschoner laufen in QEMU ohne die DLL.
+
 AT-DOS 5.6.1 freigegeben (Entscheidung des Nutzers, 24.12.2026: „dann hauen
 wir die 5.6.1 und 6.6.1 raus“; vorbereitet seit 23.12.2026): Zweig `5.6` = 5.6 plus Korrekturen von `5.x` (24d8e9e3
 SEG_REALLOC auf 64 KB und Code nie gelaufener Programme, 581928e2

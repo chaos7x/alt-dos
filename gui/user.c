@@ -13,6 +13,13 @@
  * holt nach vorn, Doppelklick auf das Systemfeld und Alt+F4 schliessen.
  */
 #include "gui.h"
+/* Merker, die WIN16.DLL setzt und die Oberflaeche bei jeder Nachricht
+   liest (Haken u16x.c, OLE oleip.c/olerpc.c) */
+WORD __far hk_cwp;                      /* WH_CALLWNDPROC-Haken angemeldet */
+WORD __far hk_jr;                       /* WH_JOURNALPLAYBACK angemeldet */
+BYTE __far hk_cwp_skip;                 /* DispatchMessage: kein Haken   */
+WORD __far nip;                         /* In-Place-Rahmen (oleip.c)     */
+BYTE __far ole_xpend[NWT];              /* offene Querrufe je Task (olerpc.c) */
 
 struct wnd FAR *ww;
 WORD ww_n, ww_top;
@@ -1797,8 +1804,6 @@ static struct wnd FAR *paint_win(int t)
 }
 
 static int cur_wants(int t);
-extern WORD __far hk_jr;
-BOOL hook_jr_due(int t);
 int user_task_has_work(int t)
 {
     struct wtask *k = &wt[t];
@@ -2052,8 +2057,6 @@ static int click_notify(MSG FAR *m)
     return r == 2 || r == 4;                    /* MA_(NO)ACTIVATEANDEAT */
 }
 
-extern WORD __far hk_jr;                /* u16x.c: Journal-Haken */
-BOOL hook_journal(void);
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
@@ -5196,7 +5199,7 @@ LONG API DispatchMessage(const MSG FAR *m)
         LONG r;
         if (!w->need_paint)
             return 0;
-        hk_cwp_skip = 1;                /* wie Windows: kein WH_CALLWNDPROC */
+        hk_cwp_skip = w16_on;           /* wie Windows: kein WH_CALLWNDPROC */
         /* 2 = WM_PAINT laeuft, noch nicht gezeichnet (zaehlt weiter als
            ungueltig); BeginPaint/ValidateRect setzen 0, ein neues
            InvalidateRect 1 */
@@ -5213,7 +5216,7 @@ LONG API DispatchMessage(const MSG FAR *m)
             w->need_paint = 0;
         return r;
     }
-    hk_cwp_skip = 1;
+    hk_cwp_skip = w16_on;
     if (m->message == 0x0037 && w->dicon == 1) {    /* Antwort auf wic_draw */
         WORD ic = (WORD)send_msg(m->hwnd, 0x0037, 0, 0);
         if (ic > 1 && (w = wptr(m->hwnd)) != 0) {
