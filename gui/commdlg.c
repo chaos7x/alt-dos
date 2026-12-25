@@ -118,8 +118,10 @@ BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC
     if (m == WM_INITDIALOG)
         return 0;
     hq[0] = d; hq[1] = m; hq[2] = wp; hq[3] = HIWORD(lp); hq[4] = LOWORD(lp);
-    cd_ret = 1;
-    return (short)call16((void FAR *)hook, hinst, 5, hq) != 0;
+    /* den Wert selbst zurueckgeben: bei WM_CTLCOLOR ist es der Pinsel (im
+       Access-Setup standen Texte sonst halb auf Weiss statt auf Grau) */
+    cd_ret = (short)call16((void FAR *)hook, hinst, 5, hq);
+    return cd_ret != 0;
 }
 
 /* Owner-Draw-Listen in fremden Vorlagen (MAIN.CPL: Verzeichnisse mit
