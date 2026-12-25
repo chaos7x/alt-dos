@@ -221,9 +221,11 @@ struct shl {
 /* Was je Box bleibt (Suchverzeichnisse, SHARE) liegt in einem Kernel-
    segment fuer alle Boxen (DGROUP ist knapp), angelegt beim ersten
    Start einer Box */
+#define NSD 8                           /* Plaetze: DIR /S braucht einen je Ebene */
 struct rbx {
-    char           sdir[4][80];         /* Verzeichnisse laufender Suchen */
-    unsigned char  sgen[4], snext;      /* Generation je Platz, naechster */
+    char           sdir[NSD][80];       /* Verzeichnisse laufender Suchen */
+    unsigned char  sgen[NSD];           /* Generation je Platz            */
+    unsigned       sage[NSD], sclk;     /* zuletzt benutzt, 0 = Suche fertig */
     struct shf     sh[NSH];
     struct shl     lk[NLK];
     unsigned       dlk[26];             /* Laufwerkssperre: Handle + 1    */
@@ -255,6 +257,9 @@ int __far dem_box_init(int t)
         RBX(t)->sh[i].h1 = 0;
     for (i = 0; i < NLK; i++)
         RBX(t)->lk[i].used = 0;
+    for (i = 0; i < NSD; i++)
+        RBX(t)->sage[i] = 0;
+    RBX(t)->sclk = 0;
     for (i = 0; i < 26; i++)
         RBX(t)->dlk[i] = 0;
     return 0;
@@ -338,12 +343,14 @@ static void p16(dem_u8 *p, unsigned v) { p[0] = (dem_u8)v; p[1] = (dem_u8)(v >> 
 static unsigned find_next(int t, struct dem_req *q)
 {
     dem_u8 *s = q->find;
-    unsigned n = g16(s + 13), slot = s[15] & 3, k, lh = g16(s + 17);
+    unsigned n = g16(s + 13), slot = s[15] & (NSD - 1), k, lh = g16(s + 17);
     unsigned char mask = s[12], a;
     if (n == 0xFFFF)
         return E_NOMORE;                    /* nach der Bezeichnung      */
     if (mask != 0x08 && s[16] != RBX(t)->sgen[slot])
         return E_NOMORE;                    /* Platz inzwischen anders   */
+    if (mask != 0x08)
+        RBX(t)->sage[slot] = ++RBX(t)->sclk;
     for (k = 0; k < 79 && (fn_dir[k] = RBX(t)->sdir[slot][k]) != 0; k++)
         ;                                   /* Pfad nach DGROUP (FAPI)   */
     fn_dir[k] = 0;
@@ -378,8 +385,10 @@ static unsigned find_next(int t, struct dem_req *q)
     }
     for (;; n++) {
         k = FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, n, (unsigned)fn_dir);
-        if (FAILED(k))                      /* leeres Laufwerk: INT 24h  */
+        if (FAILED(k)) {                    /* leeres Laufwerk: INT 24h  */
+            RBX(t)->sage[slot] = 0;         /* Suche fertig, Platz frei  */
             return k == NK_E_NOTREADY ? E_NOTREADY : E_NOMORE;
+        }
         a = de.attr;
         if ((a & 0x08) && mask != 0x08)
             continue;                       /* Datentraegerbezeichnung   */
@@ -409,14 +418,19 @@ static unsigned find_first(int t, struct dem_req *q)
     dem_u8 *s = q->find;
     unsigned slot, k, i;
     n = split(q->path, ff_dir);
-    for (slot = 0; slot < 4; slot++) {      /* gleiches Verzeichnis:     */
+    for (slot = 0; slot < NSD; slot++) {    /* gleiches Verzeichnis:     */
         for (i = 0; ff_dir[i] && ff_dir[i] == RBX(t)->sdir[slot][i]; i++)
             ;                               /* gleicher Platz (Word-5.5- */
         if (ff_dir[i] == RBX(t)->sdir[slot][i])  /* SETUP sucht verschachtelt */
             break;                          /* in A:\ und C:\WORD)      */
     }
-    if (slot == 4) {
-        slot = RBX(t)->snext++ & 3;
+    if (slot == NSD) {
+        /* fertige Suche verdraengen, sonst die aelteste: reihum verlor
+           DIR /S nach vier Unterverzeichnissen die Suche im Stamm und
+           hoerte ohne Meldung auf (6.8) */
+        for (slot = 0, i = 1; i < NSD; i++)
+            if (RBX(t)->sage[i] < RBX(t)->sage[slot])
+                slot = i;
         for (i = 0; (RBX(t)->sdir[slot][i] = ff_dir[i]) != 0; i++)
             ;
         RBX(t)->sgen[slot]++;
@@ -432,6 +446,10 @@ static unsigned find_first(int t, struct dem_req *q)
     for (k = 17; k < 21; k++)
         s[k] = 0;
     k = find_next(t, q);
+    for (i = 0; i < 11 && tmpl[i] != '?'; i++)
+        ;
+    if (i == 11)
+        RBX(t)->sage[slot] = 0;             /* fester Name: nichts mehr  */
     if (k == E_NOMORE && no_dir(q->path))
         k = E_NOPATH;                       /* Verzeichnis fehlt: 03h    */
     return k;                           /* ohne Treffer 12h wie FreeDOS
