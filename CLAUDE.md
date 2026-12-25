@@ -1431,6 +1431,9 @@ Setup-Medium ohne RUN-Fehlzeile (main 207f4eff).
 (211) erledigt 25.12.2026 – Excel-Tabelle in Word: OLE-Querrufe erst aus der
 Nachrichtenschleife, `LocalLock` prüft die Segmentgrenze (hier gefunden, auf
 main übernommen).
+(212) erledigt 25.12.2026 – `# @FEST` in gui/native.txt: tools/mknative.py
+bricht ab, wenn sich freigegebene Funktionsnummern ändern (main 5e52ec23);
+die Nummern sind in 5.x und 6.x gleich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

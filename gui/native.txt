@@ -182,8 +182,8 @@ mciSendString
 mciGetErrorString
 # Verlauf im Task-Manager rollen (22.12.2026)
 ScrollWindow
-# Tastenkombinationen des Programm-Managers (Rueckport main 6.7;
-# dort vor der Rollfunktion - Nummern je Linie verschieden)
+# @FEST 6C50D643 (6.6/5.6 freigegeben: alles darueber behaelt Nummer und Worte)
+# Tastenkombinationen des Programm-Managers (21.12.2026)
 GnSetHotKey
 GnExecDir
 # Systemsteuerung: Desktop, Maus, Schreibmarke (23.12.2026)
