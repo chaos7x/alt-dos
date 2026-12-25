@@ -87,6 +87,9 @@ static short ng;
 static HWND hframe, hclient;
 static HBRUSH hsel;
 static HFONT hfnt;                      /* kleine Schrift der Beschriftung */
+static HGDIOBJ hsysf;                   /* zum Abwaehlen von hfnt         */
+static BYTE chw[256];                   /* Zeichenbreiten von hfnt        */
+static short chh = 13;                  /* Zeilenhoehe von hfnt           */
 static HMENU hwinmenu;
 static char windir[80];
 static const char INI[] = "ATPROG.INI";
@@ -697,24 +700,51 @@ static void inv_item(HWND h, short i)
     GuiInvalidateRect(h, &r, 1);
 }
 
+/* Breite eines Titelstuecks aus der Tabelle: GuiGetTextExtent wartet auf
+   die Oberflaeche und leert dabei jedesmal das Buendel - auf dem 486DX-33
+   sah man die Gruppe dadurch Symbol fuer Symbol entstehen (vom Nutzer
+   gemeldet, 25.12.2026) */
+static short text_w(const char *s, short n)
+{
+    short w = 0;
+    while (n-- > 0)
+        w += chw[(BYTE)*s++];
+    return w;
+}
+static void load_widths(void)
+{
+    TEXTMETRIC tm;
+    short *w = (short *)tpl, i;
+    HDC dc = GuiGetDC(0);
+    HGDIOBJ of = hfnt ? GuiSelectObject(dc, hfnt) : 0;
+    GuiGetTextMetrics(dc, &tm);
+    GuiGetCharWidth(dc, 0, 255, w);
+    if (of)
+        GuiSelectObject(dc, of);
+    GuiReleaseDC(0, dc);
+    for (i = 0; i < 256; i++)
+        chw[i] = (BYTE)w[i];
+    chh = tm.tmHeight;
+}
+
 /* Titel in Zeilen fuer die Breite wmax nach tmp: an Leerzeichen, sonst
    hinter einem Bindestrich, sonst an der Zeichengrenze - wie Windows 3.1
    die Symboltitel umbricht ("Medien-Wiedergabe", vom Nutzer gemeldet,
    17.12.2026: wurde abgeschnitten) */
-static void wrap_title(HDC dc, const char *s, short wmax)
+static void wrap_title(const char *s, short wmax)
 {
     short n = slen(s), a = 0, o = 0, e, best;
     while (a < n && o < (short)sizeof(tmp) - 2) {
         best = -1;
         for (e = a + 1; e <= n; e++)
             if (e == n || s[e] == ' ' || s[e - 1] == '-') {
-                if ((short)LOWORD(GuiGetTextExtent(dc, s + a, e - a)) > wmax)
+                if (text_w(s + a, e - a) > wmax)
                     break;
                 best = e;
             }
         if (best < 0)                           /* kein Umbruch passt */
             for (best = a + 1; best < n &&
-                 (short)LOWORD(GuiGetTextExtent(dc, s + a, best + 1 - a)) <= wmax; best++)
+                 text_w(s + a, best + 1 - a) <= wmax; best++)
                 ;
         while (a < best && o < (short)sizeof(tmp) - 2)
             tmp[o++] = s[a++];
@@ -726,18 +756,32 @@ static void wrap_title(HDC dc, const char *s, short wmax)
     tmp[o] = 0;
 }
 
+/* Alles, was auf eine Antwort der Oberflaeche wartet (Fokus, Farbe, Symbole
+   von der Platte), steht vor GuiBeginPaint - danach nur noch Aufrufe im
+   Buendel: der Hintergrund und die Symbole erscheinen zusammen */
 static void grp_paint(HWND h, short gi)
 {
     PAINTSTRUCT ps;
-    HDC dc = GuiBeginPaint(h, &ps);
+    HDC dc;
     struct grp *p = &g[gi];
-    short i, c = cols_of(h);            /* Spalten, Fokus, Farbe einmal: */
-    HWND foc = GuiGetFocus();           /* jeder Aufruf mit Ergebnis     */
-    DWORD hl = GuiGetSysColor(COLOR_HIGHLIGHTTEXT);     /* leert das Buendel */
+    short i, c;
+    HWND foc = GuiGetFocus();
+    DWORD hl = GuiGetSysColor(COLOR_HIGHLIGHTTEXT);
     RECT r, t;
-    HGDIOBJ of = hfnt ? GuiSelectObject(dc, hfnt) : 0;
+    GuiGetClientRect(h, &r);
+    c = r.right / CW;
+    if (c < 1)
+        c = 1;
+    for (i = 0; i < p->n; i++) {
+        cell_c(c, i, &t, p->sy);
+        if (!p->it[i].hi && t.bottom > 0 && t.top < r.bottom)
+            p->it[i].hi = icon_for(&p->it[i]);
+    }
+    dc = GuiBeginPaint(h, &ps);
+    if (hfnt)
+        GuiSelectObjectB(dc, hfnt);
     GuiSetBkMode(dc, TRANSPARENT);
-    for (i = 0; p && i < p->n; i++) {
+    for (i = 0; i < p->n; i++) {
         struct item *it = &p->it[i];
         cell_c(c, i, &r, p->sy);
         if (r.right <= ps.rcPaint.left || r.left >= ps.rcPaint.right ||
@@ -748,14 +792,15 @@ static void grp_paint(HWND h, short gi)
         GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 2, it->hi);
         t.left = r.left + 2; t.right = r.right - 2;
         t.top = r.top + 36; t.bottom = r.bottom;
-        wrap_title(dc, it->title, t.right - t.left);
+        wrap_title(it->title, t.right - t.left);
         if (i == p->sel && foc == h) {
             RECT m;
-            short tw = 0, a = 0, e, w;          /* breiteste Zeile        */
+            short tw = 0, a = 0, e, w, nl = 0;  /* breiteste Zeile, Zeilen */
             for (e = 0; ; e++)
                 if (!tmp[e] || tmp[e] == '\n') {
-                    w = LOWORD(GuiGetTextExtent(dc, tmp + a, e - a));
+                    w = text_w(tmp + a, e - a);
                     if (w > tw) tw = w;
+                    nl++;
                     if (!tmp[e]) break;
                     a = e + 1;
                 }
@@ -764,22 +809,17 @@ static void grp_paint(HWND h, short gi)
             m.left = r.left + (CW - tw) / 2 - 2;
             m.right = m.left + tw + 4;
             if (m.left < t.left) { m.left = t.left; m.right = t.right; }
-            m.top = t.top;
-            {                           /* so hoch wie der Text (2 Zeilen) */
-                RECT c;
-                c.left = t.left; c.right = t.right; c.top = 0; c.bottom = 0;
-                m.bottom = t.top + GuiDrawText(dc, tmp, -1, &c,
-                                               DT_CENTER | DT_NOPREFIX | 0x0400);
-                if (m.bottom < t.top + 16) m.bottom = t.top + 18;
-            }
+            m.top = t.top;              /* so hoch wie der Text          */
+            m.bottom = t.top + nl * chh;
+            if (m.bottom < t.top + 16) m.bottom = t.top + 18;
             GuiFillRect(dc, &m, hsel);
             GuiSetTextColor(dc, hl);
         } else
             GuiSetTextColor(dc, RGB(0, 0, 0));
         GuiDrawTextB(dc, tmp, -1, &t, DT_CENTER | DT_NOPREFIX);
     }
-    if (of)
-        GuiSelectObject(dc, of);
+    if (hfnt)
+        GuiSelectObjectB(dc, hsysf);
     GuiEndPaint(h, &ps);
 }
 
@@ -2131,6 +2171,8 @@ void main(void)
         lf.lfWeight = 400;
         scpy(lf.lfFaceName, "MS Sans Serif", sizeof(lf.lfFaceName));
         hfnt = GuiCreateFontIndirect(&lf);
+        hsysf = GuiGetStockObject(SYSTEM_FONT);
+        load_widths();
     }
     /* Symbole fuer den minimierten Zustand wie beim Programm-Manager von
        Windows 3.1: Gruppen als Fenster mit kleinen Programmsymbolen

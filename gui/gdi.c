@@ -9383,6 +9383,107 @@ static BYTE FAR *icc_get(struct bmp FAR *a, struct bmp FAR *c, short s)
     return base;
 }
 
+#pragma code_seg("acq_TEXT")
+/* DrawIcon, wenn die Karte selbst zeichnet: nur die deckenden Stuecke als
+   Bitmaps an die 2D-Einheit. Der Weg ueber zwei BitBlt las den Untergrund
+   von der Karte und holte fuer das Arbeitsblatt je Zeile eine frische
+   Seite - auf dem 486DX-33 in True Color 6 bis 18 ms je Symbol, im
+   Programm-Manager sah man sie einzeln erscheinen (25.12.2026).
+   -> 0: umkehrende Punkte, zu gross oder zu viele Stuecke, wie bisher */
+#define IK_MAX  64                      /* Punkte je Seite                */
+#define IK_RUN  8                       /* Stuecke je Zeile               */
+static BYTE __far ik_n[IK_MAX];                         /* Stuecke        */
+static BYTE __far ik_x[IK_MAX][IK_RUN * 2];             /* von, bis       */
+static void ik_put(short x, short y, short w, short h, const BYTE FAR *s, WORD pitch)
+{
+    WORD n = (WORD)w * bpx, st = (n + 3) & ~3u;
+    while (h > 0) {
+        short k = ACQ_STR / st;
+        BYTE *q;
+        if (k > h)
+            k = h;
+        q = acq_bits(x, y, w, k, st);
+        h -= k;
+        y += k;
+        for (; k; k--, q += st, s += pitch)
+            fmemcpy((BYTE FAR *)q, s, n);
+    }
+}
+static int icon_card(struct dcs FAR *d, struct bmp FAR *a, struct bmp FAR *c, short X, short Y)
+{
+    const BYTE FAR *cb = bpl(c, 0);
+    short W = a->w, H = a->h, x, y, k, i;
+    WORD cp = c->pitch;
+    if (W > IK_MAX || H > IK_MAX || ISBAND(c) || ISBAND(a))
+        return 0;
+    for (y = 0; y < H; y++) {           /* Maske 0 = deckend              */
+        const BYTE FAR *m = (const BYTE FAR *)MKFP(a->sel, y * a->pitch);
+        const BYTE FAR *z = cb + (WORD)y * cp;
+        BYTE FAR *e = ik_x[y];
+        BYTE n = 0, b = 0, in = 0;
+        for (x = 0; x < W; ) {
+            if (!(x & 7)) {
+                b = m[x >> 3];
+                if (x + 8 <= W && b == (in ? 0 : 0xFF)) {
+                    x += 8;
+                    continue;
+                }
+            }
+            if (!(b & (0x80 >> (x & 7))) != in) {       /* Wechsel        */
+                if (!in && n == IK_RUN)
+                    return 0;
+                if (!in)
+                    e[n * 2] = (BYTE)x;
+                else
+                    e[n++ * 2 + 1] = (BYTE)x;
+                in = (BYTE)!in;
+            }
+            x++;
+        }
+        if (in)
+            e[n++ * 2 + 1] = (BYTE)W;
+        ik_n[y] = n;
+        for (i = 0, x = 0; i <= n; i++) {       /* durchsichtig: Farbe 0  */
+            short q = i < n ? e[i * 2] : W;
+            for (; x < q; x++)
+                if (TC ? ((const DWORD FAR *)z)[x] & 0xFFFFFFUL :
+                    hc ? ((const WORD FAR *)z)[x] : z[x])
+                    return 0;
+            if (i < n)
+                x = e[i * 2 + 1];
+        }
+    }
+    for (k = 0; k < d->c.n; k++) {
+        RECT q;
+        q.left = X; q.top = Y; q.right = X + W; q.bottom = Y + H;
+        rect_and(&q, &d->c.r[k]);
+        if (q.left >= q.right || q.top >= q.bottom)
+            continue;
+        card_on(q.left, q.top, q.right, q.bottom);
+        for (y = q.top - Y; y < q.bottom - Y; y = x) {
+            const BYTE FAR *z = cb + (WORD)y * cp;
+            /* gleiche Zeilen darunter in einem Auftrag */
+            for (x = y + 1; x < q.bottom - Y && ik_n[x] == ik_n[y]; x++) {
+                for (i = 0; i < ik_n[y] * 2 && ik_x[x][i] == ik_x[y][i]; i++)
+                    ;
+                if (i < ik_n[y] * 2)
+                    break;
+            }
+            for (i = 0; i < ik_n[y]; i++) {
+                short l = X + ik_x[y][i * 2], r = X + ik_x[y][i * 2 + 1];
+                if (l < q.left) l = q.left;
+                if (r > q.right) r = q.right;
+                if (l < r)
+                    ik_put(l, Y + y, r - l, x - y, z + (l - X) * bpx, cp);
+            }
+        }
+        ax0 = q.left; ay0 = q.top; ax1 = q.right; ay1 = q.bottom;
+        gdi_dirty(q.left, q.top, q.right, q.bottom);
+    }
+    return 1;
+}
+#pragma code_seg("GDI2_TEXT")
+
 /* DrawIcon in einem Durchgang je Zeile und Ebene: Ziel = (Ziel UND Maske)
    XOR Farbe (vorher zwei BitBlt mit je eigener Ausrichtung - beim
    Neuzeichnen nach dem Schliessen eines Programms der groesste Posten).
@@ -9396,15 +9497,17 @@ int gdi_icon(HDC hd, short x, short y, HGDIOBJ abm, HGDIOBJ xbm)
     struct bmp FAR *a = bptr(abm), FAR *c = bptr(xbm);
     short X, Y, W, H, k, yy, y0, y1, p, i;
     BYTE FAR *cb;
-    if (!d || !a || !c || a->np != 1 || c->np != 4 || a->w != c->w || a->h != c->h || !rb_sel)
+    if (!d || !a || !c || a->np != 1 || c->np == 1 || a->w != c->w || a->h != c->h || !rb_sel)
         return 0;
     W = a->w; H = a->h;
     X = LX(d, x); Y = LY(d, y);
     if (LX(d, x + W) - X != W || LY(d, y + H) - Y != H || W > 80)
         return 0;
     tgt(d);
-    if (tnp != 4)
+    if (c->np != tnp)
         return 0;
+    if (tnp != 4)
+        return ACQ && icon_card(d, a, c, X, Y);
     cb = icc_get(a, c, X & 7);
     for (k = 0; k < d->c.n; k++) {
         RECT r = d->c.r[k], q;

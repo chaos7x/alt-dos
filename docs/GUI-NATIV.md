@@ -2034,6 +2034,40 @@ bewegtem Mauszeiger (Tseng 8 und 16 Bit, ViRGE/DX 32 Bit). QEMU
 ohne Kartentreiber (16 und 256 Farben): Testreihe bytegleich mit dem
 Stand davor.
 
+### Symbole direkt auf die Karte (6.8, 25.12.2026)
+
+Vom Nutzer gemeldet: Auf dem 486 sieht man beim Programm-Manager ab und an
+den Aufbau. Nachgestellt in 86Box (PVI-486SP3C, i486DX-33, Millennium II,
+1024×768 True Color): Kommt eine Gruppe nach vorn, war sie erst weiß, dann
+erschienen die Symbole einzeln. Zwei Ursachen:
+
+- **Lesen von der Karte je Symbol** (`gui/gdi.c`): `DrawIcon` rechnete ab
+  256 Farben mit zwei BitBlt (UND, XOR). Beide brauchen das Ziel, also las
+  `cpu_on` den Untergrund von der Karte, und das Arbeitsblatt holte in True
+  Color je Zeile eine frische Seite (32 Seitenfehler): 6 bis 18 ms je
+  Symbol. Jetzt schickt `icon_card` nur die deckenden Stücke des Symbols
+  als Bitmaps an die 2D-Einheit, gleiche Zeilen in einem Auftrag. Symbole
+  mit umkehrenden Punkten (Maske 1, Farbe nicht 0), über 64 Punkte oder
+  mit mehr als acht Stücken je Zeile gehen weiter den alten Weg, ebenso
+  alles ohne `DDI_LIST`.
+- **Warten je Titel** (`apps/task_progman.c`): Der Umbruch der Titel rief
+  `GuiGetTextExtent`, jeder Aufruf leert das Bündel und wartet auf die
+  Oberfläche. Jetzt rechnet `text_w` mit einer Breitentabelle, und alles
+  mit Rückgabe (Fokus, Farbe, Symbole laden) steht vor `GuiBeginPaint`.
+  **Regel für eigene Programme**: nach `GuiBeginPaint` nur Aufrufe im
+  Bündel, sonst sieht man das gelöschte Fenster.
+
+Erste bis letzte Änderung am Bild, wenn eine Gruppe nach vorn kommt
+(Aufnahme mit 60 Bildern/s, zwei Gruppen): 6.7 200 und 233 ms, 6.8 vorher
+133 und 133 ms, jetzt 83 und 50 ms. Geprüft: je 12 Bilder (Start, Gruppen
+wechseln, anordnen, Programm öffnen und schließen) mit und ohne
+`GUIKARTE=0` punktgleich, Matrox in 8, 16 und 32 Bit, Tseng W32p in 16 Bit;
+Win16-Testreihe in QEMU (16 und 256 Farben) bytegleich wie vorher.
+
+Dabei gefunden (`gui/mdi.c`): „Nebeneinander“ und „Überlappend“ gaben auch
+verkleinerten MDI-Fenstern eine Fenstergröße. Jetzt bleiben sie Symbole,
+unten bleibt eine Reihe für sie frei.
+
 ### Mauszeiger in Hardware und frisches Bild (11.12.2026)
 
 Kann `MGA.SYS` den Zeiger zeichnen (`MGA_CURSOR` gelingt in `acc_setup`),
