@@ -1883,3 +1883,6 @@ Neu in 5.7:
   dorthin gab Ausnahme 13. `dta_ptr` nimmt dann einen eigenen Puffer. QEMU
   zeigt (2) nicht. 86Box `mr286`: Setup von CD und von der Platte läuft
   weiter; Testreihe Win16 vorher und nachher gleich.
+- **SHARE.EXE** (25.12.2026, aus 6.x): Platzhalter wie auf `main` – die
+  Dateisperren macht AT-DOS selbst. Im Standard-Modus verlangt das Setup von
+  Access 2.0 die Datei. 86Box `mr286`: das Setup läuft damit weiter.

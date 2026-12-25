@@ -1451,6 +1451,7 @@ Neuzeichnen vor der Fehlermeldung (hier gefunden, auf main übernommen).
 Standard-Modus (0013h/0413h), ab 386 den erweiterten wie `main`.
 (216) erledigt 25.12.2026 – MSCDEX-Abfrage mit nahem Puffer, FindFirst mit
 DTA 0:0 (`dta_ptr` in gui/krnl.c), hier gefunden, auf main übernommen.
+(217) erledigt 25.12.2026 – SHARE.EXE (Platzhalter, `\DOS`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

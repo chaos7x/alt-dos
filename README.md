@@ -546,6 +546,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   wie unter Windows, `AT` (Zeitplaner wie NT: `AT 14:30 /EVERY:Mo "Befehl"`,
   Dienst `AT /SERVICE` startet von selbst);
   `PS`, `KILL`, `PSTREE`, `TOP`, `UPTIME` (Rechenzeit je Programm);
+  `SHARE` (Platzhalter für Setups, die die Datei verlangen; Dateisperren
+  macht AT-DOS selbst);
   Netz: `ARP`, `TRACERT`, `ROUTE PRINT`, `CURL` (nur http – TLS gibt es
   erst ab 6.3 für den 386)
 - CMD mit den Befehlen aus FreeCOM/NT (aus 6.3): `PUSHD`/`POPD`/`DIRS`,
