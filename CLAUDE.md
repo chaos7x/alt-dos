@@ -1548,7 +1548,7 @@ im Modul). DEM und `vscroll` (dort auch 241b2f9c) gibt es auf 5.x nicht.
 schließen nur eigene Handles), leere Segmente mit Dateistelle (w16ldr.c und
 neload.c), Modul-Handle als hInstance (`ds_fb`), `TranslateMessage` mehrfach
 je Taste, MDICLIENT füllt bei `WM_ERASEBKGND`, INT 21h 33h; alles 286-Code.
-(238) offen – IDE.SYS (main 723130cc): ohne Laufwerk „IDE-Controller
+(238) offen – IDE.SYS (main 0e21279c): ohne Laufwerk „IDE-Controller
 vorhanden, aber kein Laufwerk angeschlossen“ statt der Busmaster-Zeile
 (286-Code); DEVMGR und USBD.SYS (`UQ_LIST`) desselben Commits nur, falls
 beide nach 5.x kommen.
