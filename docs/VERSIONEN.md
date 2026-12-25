@@ -1486,6 +1486,11 @@ Fehlerbehebungen auf `5.x` und per `cherry-pick -x` auf `5.7`. Text:
 
 Neu in 5.7:
 
+- **Fertige 600-MB-Platte als dynamische VHD** (25.12.2026, Entscheidung
+  des Nutzers, in der Testfassung nachgereicht, wie 5.8): Release
+  `atdos-vhd.zip` (`build/atdos-hd600.vhd`, 1219/16/63, FAT16, Datei rund
+  10 MB), aus `tools/mkvhd.py`; am System ändert sich nichts. Geprüft in
+  QEMU und 86Box (mr286, 286/25, 16 MB, IDE): Start, CHKDSK.
 - **Stand der 6.7 nachgezogen** (25.12.2026, Entscheidung des Nutzers;
   Merkliste (142), (143), (148), (153), (157)–(161), (181), (188), (189),
   (192), (197), (199)–(208) und Funde aus dem Gesamttest der 6.7):
