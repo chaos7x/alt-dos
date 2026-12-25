@@ -466,7 +466,7 @@ fehlen).
   Scheduler); wer lange nicht drankam, wird nicht nachgeholt. Enden mit
   dem Prozess (`ipc7_end` in task_end).
 - FAPI 6Ch `FAPI_QUEUE` (`struct fapi_queue`): CREATE/OPEN `\QUEUES\…`
-  (16 Schlangen zu 64 Einträgen in einem Kernelsegment, beim ersten
+  (24 Schlangen, bis 6.6 16, zu 64 Einträgen in einem Kernelsegment, beim ersten
   Anlegen), WRITE (Kennwort, Länge, Fernzeiger auf die Daten – wie OS/2
   nur weitergereicht, die Daten liegen z. B. in einem gemeinsamen Segment
   aus Stufe 3 –, Priorität 0–15), READ/PEEK (Einträge stehen in Lese-

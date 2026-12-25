@@ -789,7 +789,8 @@ struct fapi_timer {
 #define VW_INFO             0       /* -> struct fapi_viowin bei DX        */
 #define VW_GETBUF           1       /* -> Selektor auf den Textpuffer      */
 #define VW_FOCUS            2       /* CX | 8000h: Tasten an die Sitzung,
-                                       ohne: an die GUI zurueck            */
+                                       ohne: an die GUI zurueck; CX =
+                                       7FFFh: von jeder Sitzung zurueck    */
 #define VW_FULL             3       /* Sitzung ins Vollbild (Alt+Eingabe) */
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */

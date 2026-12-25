@@ -844,6 +844,30 @@ Windows. **Alt+Esc** bleibt der Sitzungswechsel des Kernels (bei
 Windows 3.1 das Weiterblättern ohne Kasten). Geprüft in QEMU (Kasten bei
 gehaltenem Alt, Wechsel PROGMAN <-> TASKMGR, Strg+Esc), RUNALL
 unverändert.
+Seit 25.12.2026 (Betatest der 6.7, Verhalten in Windows 3.11 nachgesehen):
+- Hat das Ziel einen Dialog offen, wird der zuletzt aktive Dialog aktiv
+  (`pop_note`/`pop_last`/`pop_up` in user2.c, gemerkt in `zl` des obersten
+  Fensters; auch bei `GetLastActivePopup`, „Wechseln zu“ und dem Klick auf
+  ein gesperrtes Fenster). Vorher bekam das gesperrte Hauptfenster die
+  Tastatur, Enter und Esc wirkten nicht.
+- `SetFocus` lehnt ein Fenster ab, das selbst oder dessen oberstes Fenster
+  gesperrt oder ein Symbol ist (`foc_off`). Excel nahm sonst seiner
+  Meldung „Änderungen speichern?“ den Fokus weg.
+- Ein Symbol kommt zurück, auch über Strg+Umschalt+Esc (`icon_open`:
+  WM_SYSCOMMAND/SC_RESTORE an das Programm). Seit WM_QUERYOPEN gefragt
+  wird (14.12.2026), galt die fehlende Antwort in der Hauptschleife als
+  Ablehnung. Regel: aus der Hauptschleife (`cur_task < 0`) liefert
+  `send_msg` an ein Programm immer 0 – nie auf eine Antwort bauen.
+- War das Fenster vor dem Minimieren Vollbild, wird es wieder Vollbild
+  (`RMAX` in `wnd.sized`, `WPF_RESTORETOMAXIMIZED` bei
+  Get-/SetWindowPlacement; SW_SHOWNORMAL gibt die normale Größe).
+- Eine Meldung der GUI selbst („Programm starten“) holt die Tasten von
+  einer Textsitzung im Fenster zurück (`VW_FOCUS` mit CX = 7FFFh).
+
+**Grenzen** (25.12.2026): 20 Programme gleichzeitig (`NWT`, vorher 12;
+dazu 24 Warteschlangen im Kernel, `NQUE`), 32 Zeitgeber (`NTIM`, vorher
+16: ab der 17. Uhr stand der Zeiger).
+
 Seit 24.12.2026 entsteht der Kasten in einer Bitmap und kommt auf einmal
 auf den Bildschirm (`cs_paint` in user2.c; ohne Speicher wie vorher
 direkt). Vorher wurden Rahmen, Fläche, Symbol und Text nacheinander auf

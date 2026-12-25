@@ -2279,7 +2279,7 @@ int dos_call(WORD FAR *rg)
 void dos_int(void FAR *rv)
 {
     struct iregs FAR *r = rv;
-    static struct iregs sv[NWT];
+    static struct iregs __far sv[NWT];
     static char nrt[40];
     int t = cur_task;
     for (;;) {

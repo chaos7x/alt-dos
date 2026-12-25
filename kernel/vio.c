@@ -1045,6 +1045,10 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         win_restore(w);
         return 0;
     }
+    if (sub == VW_FOCUS && s == 0x7FFF) {   /* GUI: von jedem Fenster   */
+        vio_unwin();                        /* zurueck                  */
+        return 0;
+    }
     on = s & 0x8000;
     b = (s >> 8) & 7;                       /* VW_MOUSE: Tasten         */
     s &= sub == VW_MOUSE ? 0xFF : 0x7FFF;
