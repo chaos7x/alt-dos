@@ -3655,6 +3655,23 @@ static short LY(struct dcs FAR *d, short y)
     v = mdr((long)y - d->woy, d->vey, d->wey);
     return (short)(v + d->voy + d->oy);
 }
+/* Rechteck logisch -> Geraet, am Rand von 16 Bit festgehalten (32765) */
+static short ladd(short a, short b)
+{
+    long v = (long)a + b;
+    return v > 32767 ? 32767 : v < -32767 ? -32767 : (short)v;
+}
+static void dev_rect(struct dcs FAR *d, const RECT FAR *r, RECT FAR *q)
+{
+    if (d->mm == 1 || !d->wex || !d->wey) {
+        short x = d->vox + d->ox - d->wox, y = d->voy + d->oy - d->woy;
+        q->left = ladd(r->left, x); q->right = ladd(r->right, x);
+        q->top = ladd(r->top, y); q->bottom = ladd(r->bottom, y);
+        return;
+    }
+    q->left = LX(d, r->left); q->top = LY(d, r->top);
+    q->right = LX(d, r->right); q->bottom = LY(d, r->bottom);
+}
 static short DX_(struct dcs FAR *d, short x)
 {
     long v;
@@ -5344,6 +5361,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
     PIX fg, bg;
     BYTE op, oem;
     WORD fsv = fsel;
+    RECT rn;
     if (gx_hook && gx_text(h, x, y, opt, r, s, n, dx))
         return 1;
     (void)dx;
@@ -5351,6 +5369,19 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         return 0;
     if (d->talign & 1) {                /* TA_UPDATECP                  */
         x = d->cx; y = d->cy;
+    }
+    /* verkehrtes Rechteck: Windows dreht es um. MFC zeichnet so die rechte
+       und untere Kante (Draw3dRect: FillSolidRect mit Breite bzw. Hoehe -1) */
+    if (r) {
+        dev_rect(d, r, &rn);                    /* gesaettigt: 32765 bleibt rechts */
+        if (rn.left > rn.right || rn.top > rn.bottom) {
+            RECT v;
+            v = *r;
+            if (rn.left > rn.right) { k = v.left; v.left = v.right; v.right = k; }
+            if (rn.top > rn.bottom) { k = v.top; v.top = v.bottom; v.bottom = k; }
+            rn = v;
+            r = &rn;
+        }
     }
     X = LX(d, x);
     Y = LY(d, y);

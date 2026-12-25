@@ -5799,3 +5799,41 @@ Offen: Bei PowerPoint bleiben je Lauf rund 13 KB liegen. Nach
 
 Geprüft in QEMU: `RUNALL /X` (16 Farben) wie vorher, zwei Word zugleich,
 Zwischenablage nach Programmende.
+
+## Einbetten und überdeckte Kinder, gefunden mit Win32s W4 (25.12.2026)
+
+Übernommen aus 6.8. Dort zeigte ein 32-Bit-Programm in Word 6 Fehler, die
+auch Win16-Programme treffen:
+
+- **Word 6 konnte ein Dokument mit eingebettetem Objekt nicht speichern**
+  („Berechtigungsfehler“). Die Verbunddatei
+  blieb offen, solange noch jemand ein Unterverzeichnis davon hielt, und
+  Word konnte sie nicht umbenennen. Jetzt schließt sie wie unter OLE mit der
+  letzten Freigabe des Stamms, die Kinder melden danach
+  `STG_E_REVERTED` (`df_shut` in `gui/stg.c`).
+- **Allgemeine Schutzverletzung bei Querrufen**: Ein Stellvertreter konnte
+  freigegeben werden, während sein Aufruf noch lief (`px_do` in
+  `gui/olerpc.c`).
+- **`OleCreateFromFile` fehlte**: „Einfügen, Objekt, Aus Datei erstellen“
+  meldete in Word „Server nicht gefunden“. Der Server lädt die Datei und
+  speichert in das Dokument (`Ole2CreateFromFile` in `gui/oledh.c`).
+- **Verbunddateien zählen ihre Einträge** wie OLE auf: kurze Namen zuerst,
+  dann nach dem Alphabet. Die Vorgabe eines `IBindCtx` ist `STGM_READWRITE`.
+- **`WS_CLIPSIBLINGS`** (`sib_over` in `gui/user.c`): Sonst liegt das später
+  angelegte Geschwister oben. Mit diesem Stil gilt wie unter Windows die
+  Reihenfolge der Liste, beim Zeichnen wie bei der Maus. Der Rahmen mit
+  den Anfassern (MFC 4) verdeckte vorher das aktive Objekt.
+- **`WM_MDIGETACTIVE` nannte ein Fenster, das es nicht mehr gab**, wenn beim
+  Zerstören noch `WM_CHILDACTIVATE` kam (`mdi_dead` in `gui/mdi.c`); MFC 4
+  stürzte beim Schließen des letzten Fensters ab.
+- **`ExtTextOut` mit verkehrtem Rechteck** füllt jetzt wie unter Windows. MFC
+  zeichnet so rechte und untere Kanten (`Draw3dRect`).
+- **`WM_INITDIALOG` geht über die Fensterprozedur**: Wer den Dialog schon
+  beim Anlegen unterklassiert, sieht die Nachricht (MFC zentriert danach).
+- **`WM_SETTEXT` am MDI-Rahmen** hängt den Namen des maximierten Kinds
+  wieder an.
+- **`WM_ERASEBKGND`** füllt das Schnittrechteck des DC, nicht nur den
+  Arbeitsbereich: MFC füllt so den Rand seiner Leisten.
+
+Geprüft in QEMU: `RUNALL` ohne ungeklärte Abweichung, Word 6 speichert ein
+Dokument mit einer Excel-Tabelle.
