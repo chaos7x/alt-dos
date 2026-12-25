@@ -757,11 +757,11 @@ selbst nur 8.3 kennt.
 | 14 | DosOpen         | BX = Pfad → Handle              |
 | 15 | DosRead         | BX = Handle, CX = Puffer, DX = Länge → Bytes |
 | 16 | DosClose        | BX = Handle                     |
-| 17 | DosFindEntry    | BX = `struct fapi_dirent`, CX = Nummer, DX = Verzeichnis (0 = aktuelles) |
+| 17 | DosFindEntry    | BX = `struct fapi_dirent`, CX = Nummer, DX = Verzeichnis (0 = aktuelles); CX Bit 14 (`FIND_LNAME`, 5.8): lange Namen auch ohne Merker |
 | 18 | KbdSetLayout    | BX = `.KBL`-Daten (Version 1: 278 Bytes CP437, Version 2: 728 Bytes Unicode), 0 = eingebaute → Anzahl Zeichen, die die aktive Codepage nicht hat / FAPI_ERROR |
 | 19 | KbdGetLayout    | BX = Puffer (4 Bytes) für die Kennung; mit CX >= 278 die ganze aktive Belegung im .KBL-Format (für die Box von 5.1) |
 | 20 | DosChDir        | BX = Pfad                       |
-| 21 | DosQCurDir      | BX = Puffer (130 Bytes) → z. B. `C:\DOS` |
+| 21 | DosQCurDir      | BX = Puffer (130 Bytes) → z. B. `C:\DOS`; CX Bit 15 (`CURDIR_LNAME`, 5.8): lange Namen auch ohne Merker, Puffer 263 Bytes |
 | 22 | DosSelectDisk   | BX = Laufwerk (0 = A:)          |
 | 23 | DosQCurDisk     | → AX = Laufwerk                 |
 | 24 | DosCreate       | BX = Pfad → Handle (legt an oder kürzt auf 0) |
