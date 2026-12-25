@@ -234,3 +234,36 @@ und AHA-154xC; Box, GW-BASIC, CHKDSK sauber), Windows 3.11 in der Box mit
 4 MB in QEMU und 86Box. Dabei gesehen, mit dem Kernel davor genauso:
 `WIN` kehrt in QEMU gelegentlich ohne Meldung zur Eingabe zurück (1 von 6
 Starts), mit 2 MB startete das nachgestellte Windows gar nicht.
+
+## 10. Die Daten der DOS-Box (Analyse, 25.12.2026, nicht umgesetzt)
+
+Frage: Lassen sich auch die Daten der Box (~9,8 KB) aus DGROUP nehmen und
+nur mit der Box laden? DGROUP hat noch 546 Byte frei (60.894 von 61.440).
+
+| Gruppe | Größe | Befund |
+|---|---|---|
+| sechs große Felder in `v86.c` | 3.840 | leicht herauszulösen |
+| Rest von `v86.c` (149 Namen) | 3.613 | viele kleine Merker, sehr oft gebraucht |
+| `dem.c`, `redir.c`, `box_sec` | ~2.600 | großteils in den Kontexttabellen |
+
+Die sechs Felder sind `pf_buf`, `dp_patch`, `vbe_buf`, `ivt_save`,
+`hma_pg` und `dp_lmap`. Alle sind `static` in `v86.c`, werden also nur
+aus KTEXT3 angefasst, und der ist ohne Box ohnehin nicht im Speicher.
+Probeübersetzung mit Fernzugriff: DGROUP 3.840 Byte weniger, KTEXT3 nur
+90 Byte mehr (63.618 -> 63.708, Grenze 65.520), keine Warnung. Sie passen
+zusammen in eine Seite, die `k3_load` holen und nullen und `k3_drop`
+wieder abgeben kann.
+
+- **Kleine Fassung** (die sechs Felder): DGROUP danach rund 4,3 KB frei
+  statt 0,5 KB. Ohne Box höchstens 4 KB RAM weniger, mit Box gleich.
+  Risiko gering; zu prüfen sind DPMI-Programme und Windows 3.1 in der
+  Box, weil drei der Felder zu DPMI gehören.
+- **Ganze Fassung**: lohnt nicht. Geschätzt (3 Byte je Zugriff wie bei
+  `hma_pg` gemessen, rund 1.450 Zugriffe) wüchse KTEXT3 um etwa 4 KB, frei
+  sind 1,9 KB. Die Puffer von DEM und Redirector sichert der
+  Kontexttausch über nahe Zeiger (`ctx_tab`); der müsste mit umgebaut
+  werden. `xh` (768 Byte) wird als naher Zeiger weitergereicht und bleibt
+  ebenfalls.
+
+Empfehlung: nur die kleine Fassung, und vor allem wegen des Platzes in
+DGROUP, nicht wegen des Arbeitsspeichers.
