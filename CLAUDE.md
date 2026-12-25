@@ -1442,6 +1442,8 @@ bricht ab, wenn sich freigegebene Funktionsnummern ändern (main 5e52ec23);
 die Nummern sind in 5.x und 6.x gleich.
 (213) erledigt 25.12.2026 – Systemsteuerung „Netzwerk“ zeigt IPv6-Adressen
 und IPv6-Gateway, Dialog enger für 640x480.
+(214) erledigt 25.12.2026 – SETUP von Diskette 1 fragt: Disketten oder
+Setup-CD (`ask_medium`, für AHA-154x und BIOS ohne Start von CD).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

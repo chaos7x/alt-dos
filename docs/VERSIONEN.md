@@ -1502,6 +1502,12 @@ Neu in 5.7:
     abgemeldet“ (`FSI_DIRTY` vom Einhängen); beim Start von Diskette 1/CD
     keine Zeile für `RUN=`-Programme späterer Disketten (210). SETUP
     vergleicht PCI-Klassen mit sechs Ziffern (209).
+  - SETUP von Diskette 1 fragt, ob es von den Disketten oder von der
+    Setup-CD einrichten soll (214): der Adaptec AHA-154x und die BIOS der
+    286-Zeit starten nicht von CD. Eine CD anderer Version lehnt SETUP ab.
+    Geprüft in QEMU (leere Platte bis zum Start von C:, CD einer anderen
+    Version, Weg über Disketten) und 86Box (mr286, 286/25,
+    8 MB, AHA-154xC mit Platte und SCSI-CD: bis zum Start von C:).
   - Geprüft in QEMU: Win16-Testreihe mit 16 Farben ohne ungeklärte
     Abweichung (vorher 850), CLIPTEST, Treibertest mit gescheitertem INIT,
     Programm-Manager, Start nach hartem Ende, Installation von CD auf eine
