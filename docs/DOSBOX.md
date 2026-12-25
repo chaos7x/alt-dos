@@ -1864,7 +1864,10 @@ Oberflächen (Datei öffnen, übersetzen, beenden), TPC, BPC `/CD` `/CP`
 `/CW`, BCC `-ms` `-ml` `-W`, die übersetzten Programme rechnen richtig,
 das Protected-Mode-Programm sieht 9 MB (4-MB-Rechner mit Auslagerung) bzw.
 21 MB. Gegenprobe in QEMU: DOS/4GW 1.97 (Rechenprogramm, WCC386, WMAKE)
-und Windows 3.11 im Standard-Modus laufen wie vorher.
+und Windows 3.11 im Standard-Modus laufen wie vorher. Aus der Oberfläche
+starten diese Programme wie andere Textprogramme über CONHOST im Fenster
+(`fx_kind` in gui/gsrv.c: NE mit Zielsystem 1 oder 5), Alt+Eingabe
+schaltet auf Vollbild (BP.EXE, QEMU).
 
 Gut zu wissen:
 

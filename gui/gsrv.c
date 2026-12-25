@@ -748,7 +748,11 @@ int fx_kind(LPCSTR path)
             if (fx_buf[0] == 'C' && fx_buf[1] == 'H')
                 k = (*(WORD *)(fx_buf + 14) & FX_FLAG_GUI) ? 2 : 1;
             else if (fx_buf[0] == 'N' && fx_buf[1] == 'E')
-                k = 0;                          /* Win16 (NE)           */
+                /* Win16 - Zielsystem 1 (OS/2) und 5 (Borlands DPMI-
+                   Programme) sind Textprogramme: ueber CONHOST, der
+                   Kernel trennt sie (ne_dos in neload.c)              */
+                k = DosRead(h, fx_buf, 48) == 48 &&
+                    (fx_buf[0x26] == 1 || fx_buf[0x26] == 5) ? 3 : 0;
             else if (fx_buf[0] == 'P' && fx_buf[1] == 'E' && !fx_buf[2] &&
                      DosRead(h, fx_buf, 64) == 64 && DosRead(h, fx_buf, 16) == 16 &&
                      *(WORD *)(fx_buf + 12) == 2)
