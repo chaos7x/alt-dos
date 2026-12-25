@@ -1452,6 +1452,12 @@ Standard-Modus (0013h/0413h), ab 386 den erweiterten wie `main`.
 (216) erledigt 25.12.2026 – MSCDEX-Abfrage mit nahem Puffer, FindFirst mit
 DTA 0:0 (`dta_ptr` in gui/krnl.c), hier gefunden, auf main übernommen.
 (217) erledigt 25.12.2026 – SHARE.EXE (Platzhalter, `\DOS`).
+(218) offen, für 5.8 – Win16-Schicht als `WIN16.DLL`, erst mit dem ersten
+Win16-Programm geladen (main 1c2131c8, `docs/GUI-WIN16.md` „WIN16.DLL“ auf
+main). Der Schnitt braucht kein Paging. Anders als auf main: `SEG_ABSENT`
+nimmt hier nur Codesegmente, und jedes Segment braucht zusammenhängenden
+Speicher. Die SYS-Korrektur (`own_ne`, main 6066677a) betrifft 5.x nicht,
+SYS überspringt hier keine NE-Dateien.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
