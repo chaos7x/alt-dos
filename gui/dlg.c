@@ -469,6 +469,9 @@ static LONG dlg_core(HWND h, WORD m, WORD wp, DWORD lp)
     if (!w)
         return 0;
     if (d && m != WM_DESTROY) {
+        *(LONG FAR *)w->extra = 0;      /* DWL_MSGRESULT einer frueheren
+           Nachricht gilt nicht weiter (News Xpress: Karteiseiten galten
+           als abgelehnt, 26.12.2026)                                     */
         r = call_dlgproc(d, m, wp, lp);
         /* wie Windows: bei diesen Nachrichten gilt der Rueckgabewert der
            Dialogprozedur selbst, nicht DWL_MSGRESULT - WM_CTLCOLOR (Pinsel),
@@ -1686,6 +1689,7 @@ static struct lb {
 #define LBTAB(l) ((WORD FAR *)MKFP((l)->seg, 3144))  /* Tabstopps: Zahl, bis */
                                                 /* 16 Stellen in Pixeln   */
 #define LBVS(l) ((BYTE FAR *)MKFP((l)->seg, 3178))  /* WS_VSCROLL bestellt */
+#define LBHS(l) ((BYTE FAR *)MKFP((l)->seg, 3179))  /* WS_HSCROLL bestellt */
 #define LB_TXT  3180                            /* Texte dahinter        */
 #define LBS_USETABS     0x0080
 #define LB_OD(w)   ((w)->style & (LBS_ODFIXED | LBS_ODVAR))
@@ -1732,11 +1736,13 @@ static void lb_sb(struct lb *l, struct wnd FAR *w)
         }
         return;
     }
-    if (w->style & WS_HSCROLL) {                /* LB_SETHORIZONTALEXTENT */
+    if ((w->style & WS_HSCROLL) || *LBHS(l)) {  /* LB_SETHORIZONTALEXTENT */
         short wd = w->cr.right - w->cr.left;
         short mh = (short)l->hext > wd ? ((short)l->hext - wd + 7) / 8 : 0;
         if (l->xoff > (WORD)mh * 8) l->xoff = mh * 8;
         sb_setrange(l->h, 0, 0, mh, 0);
+        if (*LBHS(l))                           /* wie senkrecht: nur, wenn */
+            sb_show(l->h, 0, mh > 0 || (w->style & 0x1000));    /* noetig  */
         SetScrollPos(l->h, 0, l->xoff / 8, 1);
     }
     mx = l->n > (WORD)r ? l->n - r : 0;
@@ -2126,6 +2132,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!(w->style & WS_BORDER))
             w->style |= WS_BORDER;
         *LBVS(l) = (w->style & WS_VSCROLL) != 0;
+        *LBHS(l) = (w->style & WS_HSCROLL) != 0 && !(w->style & LBS_MULTICOL);
         lb_sb(l, w);
         return 0;
     }
@@ -2461,6 +2468,10 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 1;
     }
+    case 0x040E:                                /* LB_DIR                */
+        return dir_fill(h, wp, (LPCSTR)lp, 0);
+    case 0x0417:                                /* LB_ADDFILE            */
+        return dir_fill(h, 0x27, (LPCSTR)lp, 0);
     case 0x0415:                                /* LB_SETHORIZONTALEXTENT */
         l->hext = wp;
         lb_sb(l, w);

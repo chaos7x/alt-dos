@@ -1906,6 +1906,8 @@ int timer_due_peek(int t)
 }
 
 static DWORD kmsg_lp;                   /* Umschalttasten der letzten Taste */
+BYTE ks_own;                            /* SetKeyboardState: Task + 1     */
+short ks_get(short vk);                 /* user2.c                        */
 BOOL API IsChild(HWND p, HWND h);
 void API ReleaseCapture(void);
 /* Filter von GetMessage/PeekMessage wie Windows: Fenster (samt Kindern)
@@ -2181,6 +2183,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 if (click_notify(m))
                     continue;
             }
+            if (m->message >= 0x0100 && m->message <= 0x0209)
+                ks_own = 0;                     /* wieder die echten Tasten */
             if (m->message >= 0x0100 && m->message <= 0x0108)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
@@ -2770,8 +2774,11 @@ void mouse_event(short x, short y, BYTE btn)
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
         if (tw && (tw->style & WS_DISABLED)) {
             MessageBeep_c();
-            activate(pop_up(HW(tw - ww)));      /* Dialog davor nach vorn */
-            return;
+            h = pop_up(HW(tw - ww));            /* Dialog davor nach vorn */
+            w = wptr(h);                        /* nie das gesperrte      */
+            if (w && !(w->style & WS_DISABLED)) /* selbst (Delphi: der    */
+                activate(h);                    /* Dialog gehoert dem     */
+            return;                             /* Programmfenster)       */
         }
         /* Klick in den Arbeitsbereich eines Win16-Fensters: wie Windows
            3.1 erst beim Abholen nach WM_MOUSEACTIVATE aktivieren
@@ -4090,6 +4097,7 @@ static void dw_free(HWND h)
     }                                   /* mit auf (je Kind war es ein    */
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
+    q_purge(h);
     w->used = 0, cw_gen++;
     dc_own_drop(h);
     prop_drop(h);
@@ -5676,7 +5684,10 @@ void kmsg_sync(void)
 }
 short API GetKeyState(short vk)
 {
-    WORD sh = kb_shift(0);
+    WORD sh;
+    if (ks_own && ks_own == cur_task + 1)
+        return ks_get(vk);
+    sh = kb_shift(0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;

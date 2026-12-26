@@ -6213,3 +6213,34 @@ Der Vergleich mit Wine (`W32NTEST`, `docs/WIN32S.md`) zeigte in
   Programme fragen so nach der eigenen Adresse.
 - `listen` ohne `bind` meldet `WSAEINVAL`, `recv` und `send` ohne Verbindung
   `WSAENOTCONN`. `getsockname` nennt nach `bind` an `INADDR_ANY` die 0.0.0.0.
+
+## Fenster, Menüs und Listen, gefunden mit Windows-95-Programmen (26.12.2026, 6.8)
+
+Der Nachtest fremder Programme (`docs/WIN32S.md` „Nachtest in 86Box“) zeigte
+Fehler, die auch Win16-Programme treffen:
+
+- **Nachrichten an ein zerstörtes Fenster** blieben in der Warteschlange. Weil
+  Fensternummern sofort wieder vergeben werden, bekam sie das nächste Fenster
+  (`q_purge` in `gui/user2.c`). Ein `WM_QUIT` darin beendet das Programm trotzdem.
+- **`CreateDIBitmap`** las aus dem ersten Bitmap-Kopf mehr als die Maße. Ohne
+  Farbtabelle dahinter gab das eine Schutzverletzung, nur auf echter Hardware
+  bzw. in 86Box.
+- **`WM_MDIDESTROY`** macht erst das nächste Kind aktiv und zerstört dann. Vorher
+  bekam das zerstörte Fenster noch `WM_SETFOCUS`.
+- **`SetKeyboardState`** wirkt auf `GetKeyState` und `GetKeyboardState`, bis die
+  nächste Taste oder Maustaste abgeholt wird.
+- **`SetProp`** hat 1278 statt 256 Plätze für alle Fenster zusammen, verkettet je
+  Fenster. Programme mit vielen Steuerelementen (Delphi) verloren sonst
+  Eigenschaften; Anzeichen war eine Maus, die an einem Steuerelement hängen
+  blieb.
+- **Klick auf ein gesperrtes Fenster** aktiviert es nie mehr, auch wenn es keinen
+  eigenen Dialog hat (`mouse_event` in `gui/user.c`). In Delphi gehören Dialoge dem
+  Programmfenster, nicht dem Formular darunter.
+- **`LB_DIR`, `LB_ADDFILE`** in Listenfeldern.
+- **Menüs** schicken `WM_MENUSELECT` und `WM_ENTERIDLE`; Eingabe auf einem grauen
+  Eintrag schließt das Menü.
+- **Waagerechte Leiste in Listen** erscheint nur, wenn der Text breiter ist
+  als die Liste.
+- **`DWL_MSGRESULT`** ist vor jedem Aufruf der Dialogprozedur 0.
+
+Geprüft in QEMU: `RUNALL` ohne ungeklärte Abweichung; die Programme in 86Box.
