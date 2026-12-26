@@ -733,6 +733,11 @@ static BOOL file_dlg(BYTE FAR *o, int save)
         return 0;
     }
     r = dlg_run(d, owner);
+    /* nFilterIndex 0 ohne eigenes Filter heisst "das erste", und so steht
+       es danach auch da - HTML Notepad haelt 0 fuer einen Abbruch        */
+    if (r == 1 && !*(DWORD FAR *)(o + 20) && !*(DWORD FAR *)(o + 12) &&
+        *(DWORD FAR *)(o + 8))
+        *(DWORD FAR *)(o + 20) = 1;
     if (fl & OFN_NOCHANGEDIR) {
         DosSelectDisk(hd);
         DosChDir(home);
