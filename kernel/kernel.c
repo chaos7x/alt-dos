@@ -61,7 +61,7 @@ extern unsigned short isr_table[48];
 extern unsigned short mem_conv_kb, mem_ext_kb;   /* vom BIOS, im Real Mode */
 extern unsigned char cpu_386, bios_date[9], bios_model, vga_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
-static unsigned pic_mask;               /* unten: gesetztes Bit = maskiert */
+extern unsigned pic_mask;               /* unten: gesetztes Bit = maskiert */
 extern unsigned char bios_hdcount, bios_fdpt[32];    /* INT 41h/46h vom Start (IDE.SYS) */
 extern unsigned char  a20_ok;                     /* im Real Mode geprueft  */
 extern unsigned short fapi_dx;                    /* viertes FAPI-Argument  */
@@ -2954,6 +2954,8 @@ static void of_release(int k)
     o->owner = -1;
     if (o->kind == OF_FILE)
         ifs_close(&o->f);
+    else if (o->kind == OF_COM && o->f.drive < 4)
+        comi_close(o->f.drive);
     else if (o->kind == OF_DASD && o->f.attr == DASD_DISK) {
         if (o->pipe) {                  /* ganze Platte: alle Laufwerke  */
             int d;                      /* darauf frei und neu einlesen  */
@@ -3196,45 +3198,13 @@ static int res_name(const char *canon)
 }
 
 extern unsigned short irq_hcs[48];
-static unsigned char lpt_retry[3], com_retry[4];
+static unsigned char lpt_retry[3];
 
-/* COM-Port n (0-3) von einem Treiber belegt (IRQ 4 bzw. 3 vergeben)? */
-static int com_busy(unsigned n)
-{
-    return irq_hcs[(n & 1) ? 3 : 4] != 0;
-}
-
-/* Abfragebetrieb, wie INT 14h: senden, sobald das Halteregister leer ist
-   (LSR Bit 5), empfangen, was da ist (LSR Bit 0). Warten mit yield();
-   Senden gibt nach 30 s auf (MODE ... ,P: nie), Empfangen wartet bis 5 s
-   auf das erste Zeichen. */
 static int com_io(int k, unsigned sel, unsigned off, unsigned len, int write)
 {
-    unsigned n = files[k].f.drive, base = bios_ports[n], i, spin;
-    unsigned char __far *p;
-    unsigned long t0;
-
-    if (n > 3)                              /* COM5-9: Treiber           */
-        return comx_io(n, sel, off, len, write);
-    for (i = 0; i < len; i++) {
-        t0 = get_ticks();
-        for (spin = 0; !(inb(base + 5) & (write ? 0x20 : 0x01)); spin++)
-            if (spin > 100) {
-                if (!write && i)
-                    return (int)i;          /* gelesen, was da war       */
-                if (get_ticks() - t0 > (write ? 3000UL : (com_retry[n] & 2) ? 0UL : 500UL) &&
-                    (!write || !(com_retry[n] & 1)))
-                    return i ? (int)i : (write ? -1 : 0);
-                yield();
-                spin = 0;
-            }
-        p = MK_FP(sel, off);
-        if (write)
-            outb(base, p[i]);
-        else
-            p[i] = (unsigned char)inb(base);
-    }
-    return (int)len;
+    unsigned n = files[k].f.drive;
+    return n > 3 ? comx_io(n, sel, off, len, write)     /* COM5-9: Treiber */
+                 : comi_io(n, sel, off, len, write);    /* comirq.c        */
 }
 
 static unsigned dev_open(int dn)
@@ -3252,16 +3222,18 @@ static unsigned dev_open(int dn)
     if (dn >= 20) {                         /* COM5-9 (comreg.c)         */
         if (!comx_ok(dn - 16))
             return FAPI_ERROR;
-    } else if (dn > 10) {                   /* COM1-4                    */
-        if (!bios_ports[dn - 11])
-            return FAPI_ERROR;
-        if (com_busy(dn - 11))
-            return FAPI_ERR_INUSE;          /* z. B. serielle Maus       */
-    } else if (dn != 9 && !bios_ports[3 + dn] && !ufs_lpt(dn - 1))
+    } else if (dn < 9 && !bios_ports[3 + dn] && !ufs_lpt(dn - 1))
         return FAPI_ERROR;                  /* kein solcher Anschluss    */
     k = of_alloc();
     if (k < 0)
         return FAPI_ERROR;
+    if (dn > 10 && dn < 20) {               /* belegt z. B. serielle Maus */
+        unsigned r = comi_open(dn - 11);
+        if (r) {
+            files[k].refs = 0;
+            return r;
+        }
+    }
     files[k].kind = dn > 10 ? OF_COM : dn == 9 ? OF_NUL : OF_LPT;
     files[k].f.drive = (unsigned char)(dn >= 20 ? dn - 16 : dn > 10 ? dn - 11 : dn - 1);
     files[k].pos = 0;
@@ -3984,45 +3956,21 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_COMCTL: {                         /* MODE COMn / LPTn      */
         struct fapi_comcfg __far *cf;
-        unsigned n = a1 & 0x0F, base, lcr;
+        unsigned n = a1 & 0x0F, base;
         int lpt = (a1 & 0x10) != 0;
         if (!user_ok(usel, a2, sizeof(*cf), 1) || n > (lpt ? 2u : 8u))
             return FAPI_ERROR;
         cf = MK_FP(usel, a2);
-        if (!lpt && n > 3)
-            return comx_ctl(n, usel, a2, a3 != 0);
-        base = bios_ports[lpt ? 4 + n : n];
+        if (!lpt)
+            return n > 3 ? comx_ctl(n, usel, a2, a3 != 0) : comi_ctl(n, usel, a2, a3 != 0);
+        base = bios_ports[4 + n];
         if (!base)
             return FAPI_ERROR;
-        if (lpt) {
-            if (a3)
-                lpt_retry[n] = cf->retry;
-            cf->retry = lpt_retry[n];
-            cf->lsr = (unsigned char)inb(base + 1);   /* Druckerstatus  */
-            cf->msr = 0;
-            cf->base = base;
-            return 0;
-        }
-        if (com_busy(n))
-            return FAPI_ERR_INUSE;
-        if (a3) {                               /* einstellen            */
-            if (!cf->divisor)
-                return FAPI_ERROR;
-            outb(base + 3, (cf->lcr & 0x3F) | 0x80);
-            outb(base, cf->divisor & 0xFF);
-            outb(base + 1, cf->divisor >> 8);
-            outb(base + 3, cf->lcr & 0x3F);
-            outb(base + 4, 0x03);               /* DTR, RTS (ohne OUT2)  */
-            com_retry[n] = cf->retry;
-        }
-        lcr = inb(base + 3);                    /* zuruecklesen          */
-        outb(base + 3, lcr | 0x80);
-        cf->divisor = inb(base) | ((unsigned)inb(base + 1) << 8);
-        outb(base + 3, lcr & 0x7F);
-        cf->lcr = (unsigned char)(lcr & 0x7F);
-        cf->retry = com_retry[n];
-        cf->lsr = (unsigned char)inb(base + 5);
-        cf->msr = (unsigned char)inb(base + 6);
+        if (a3)
+            lpt_retry[n] = cf->retry;
+        cf->retry = lpt_retry[n];
+        cf->lsr = (unsigned char)inb(base + 1);     /* Druckerstatus      */
+        cf->msr = 0;
         cf->base = base;
         return 0;
     }
@@ -5402,7 +5350,7 @@ void fault(unsigned vec, unsigned err, unsigned cs, unsigned ip)
 }
 
 /* ---- Hardware ---------------------------------------------------------- */
-static unsigned pic_mask = 0xFFBC;      /* gesetztes Bit = IRQ maskiert  */
+unsigned pic_mask = 0xFFBC;     /* (auch comirq.c) gesetztes Bit = IRQ maskiert  */
 
 static void pic_update(void)
 {

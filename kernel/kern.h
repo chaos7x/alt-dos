@@ -409,6 +409,10 @@ void __far comx_drop(int d);
 int __far comx_ok(unsigned n);
 int __far comx_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
 unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set);
+unsigned __far comi_open(unsigned n);  /* COM1-4: comirq.c              */
+void __far comi_close(unsigned n);
+int __far comi_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
+unsigned __far comi_ctl(unsigned n, unsigned sel, unsigned off, int set);
 
 /* nbq.c (KTEXT5): NetBIOS der Boxen, Bruecke VNETBIOS.SYS <-> NETBIOS.EXE */
 unsigned __far nbq_fapi(unsigned usel, unsigned fn, unsigned p, unsigned dsel);

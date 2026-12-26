@@ -1921,3 +1921,28 @@ Treiberplatz mehr frei“.
 - 86Box P3B-F: RTL8139 und PIIX4-UHCI an IRQ 5, 18 Plätze belegt, Stick
   kopiert, PING, DOS-Box, GUI. RHINE, EPIC und DP83815 mit geteiltem IRQ
   nur am Quelltext geprüft.
+
+## Serielle Anschlüsse (6.8, 26.12.2026)
+
+`kernel/comirq.c` (KTEXT5) bedient COM1 bis COM4, solange ein Programm sie
+offen hat. Bis 6.7 fragte `com_io` nur ab: Ein 8250 hält ein einziges Zeichen,
+beim Empfang ging daher fast alles verloren.
+
+- Empfang über IRQ 4 (COM1/COM3) bzw. IRQ 3 (COM2/COM4) in einen Ring von
+  4 KB je Anschluss (eigenes Kernelsegment, erst beim ersten Öffnen). Ein
+  16550A bekommt seine Warteschlange, Interrupt ab 8 Zeichen.
+- Die Leitung ist flankengesteuert: `comi_isr` geht erst, wenn beide
+  Anschlüsse nichts mehr melden. Freigegeben wird die Leitung am PIC beim
+  Öffnen und gesperrt beim letzten Schließen (`pic_mask`).
+- Gehört die Leitung einem Treiber (Maus, Netzkarte), kommt
+  `FAPI_ERR_INUSE`. Kommt kein Interrupt an, holt der Leser selbst ab.
+- `retry` Bit 2 in `DosComCtl` schaltet RTS/CTS ein: RTS fällt, wenn der Ring
+  drei viertel voll ist, gesendet wird nur bei CTS. Senden bleibt Abfrage.
+- COM5 bis COM9 (USB) laufen weiter über die Seriell-DDI.
+
+Geprüft in QEMU und 86Box (386DX/40, COM2 mit 16450 ohne Warteschlange).
+QEMU zeigte die fehlende Freigabe am PIC nicht, 86Box verlor damit vier von
+fünf Zeichen. Jetzt: 28.000 Zeichen am Stück bei laufender Anzeige, 9.600
+Baud: 2 verloren, 19.200: 9. Ohne Warteschlange hält irgendein Abschnitt mit
+gesperrten Interrupts also länger als 1 ms an; Übertragungen mit Prüfsumme
+(XMODEM) gleichen das aus. Ein 16550 war in 86Box nicht dabei.

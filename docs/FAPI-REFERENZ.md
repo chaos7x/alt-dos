@@ -1778,7 +1778,9 @@ halbe Sekunde. Ohne sie geht es sofort:
 In `struct fapi_comcfg` ist `divisor` 115200 / Baud, `lcr` setzt sich aus
 `Datenbits - 5 | Stoppbits << 2 | Parität` zusammen. Mit `retry` Bit 0 wartet
 das Schreiben endlos statt 30 s, mit Bit 1 wartet `DosRead` nicht auf das
-erste Byte. `lsr` und `msr` liefern den Zustand der Leitung, bei Druckern
+erste Byte, mit Bit 2 läuft die Leitung über RTS/CTS (ab 6.8, COM1 bis COM4).
+Empfangenes sammelt der Kernel ab 6.8, solange `COM1` bis `COM4` geöffnet
+sind (4 KB je Anschluss). `lsr` und `msr` liefern den Zustand der Leitung, bei Druckern
 steht der Status in `lsr`. Zum Übertragen öffnet man `COM1` mit `DosCreate`.
 
 Fehler: `FAPI_ERR_INUSE` (der Anschluss gehört einem Treiber, etwa der Maus),

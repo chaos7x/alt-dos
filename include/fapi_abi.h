@@ -185,7 +185,7 @@ struct fapi_diskinfo {
 struct fapi_comcfg {
     unsigned short divisor;         /* COM: 115200 / Baud               */
     unsigned char  lcr;             /* COM: Datenbits-5 | Stopp<<2 | Paritaet (UART-LCR) */
-    unsigned char  retry;           /* Bit 0: endlos warten (MODE ...,P), Bit 1: Lesen ohne Warten (Win16 ReadComm) */
+    unsigned char  retry;           /* Bit 0: endlos warten (MODE ...,P), Bit 1: Lesen ohne Warten (Win16 ReadComm), Bit 2: RTS/CTS (6.8) */
     unsigned char  lsr, msr;        /* Status (LPT: Druckerstatus in lsr) */
     unsigned short base;            /* Portadresse                      */
 };
