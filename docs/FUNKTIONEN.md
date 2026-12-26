@@ -137,7 +137,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (OleCreate/OleLoad/OleDraw, zeichnet ohne Server), OLE-Zwischenablage
   (OleSetClipboard mit verzögertem Liefern über Tasks hinweg,
   OleFlushClipboard, OleCreateFromData), Moniker (Datei, Element,
-  zusammengesetzt) mit ROT für alle Tasks und BindMoniker, Verknüpfungen
+  zusammengesetzt) mit ROT für alle Tasks, BindMoniker, Aufzählern und
+  IParseDisplayName, statische Objekte (Metadatei, DIB), Verknüpfungen
   (OleCreateLink*, IOleLink, Strom „\1Ole“), Ziehen und Ablegen
   (DoDragDrop, auch zwischen Programmen), In-Place-Aktivierung
   (Server-Fenster im Container, gemeinsames Menü, OleTranslateAccelerator;

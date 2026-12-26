@@ -385,7 +385,7 @@ Laden wie bei CRTDLL.
   und Argumenten und die Fehlschläge an der OLE-Grenze.
 
 **Noch nicht**: Objekt als Symbol anzeigen (`OleGetIconOf…`, Symbol ändern),
-`OleCreateStaticFromData`, OLE-1-Objekte umwandeln, Schnittstellen, die das
+OLE-1-Objekte umwandeln, Schnittstellen, die das
 Programm selbst erfunden hat, Automation (`IDispatch`) über die Grenze.
 Zieldrucker und Palette kommen beim Zeichnen als 0 an. Eine Datei ohne
 OLE-Server als Paket einfügen geht nicht, es gibt keinen Objekt-Manager.

@@ -565,16 +565,6 @@ DWORD API OleBuildVersion(void) { return 23UL << 16 | 824; }
 HRES API OleInitialize(PUNK m) { return CoInitialize(m); }
 void API OleUninitialize(void) { CoUninitialize(); }
 
-static HRES no_obj(void FAR * FAR *pv, const char __far *what)
-{
-    if (pv) *pv = 0;
-    if (w16_trace)
-        ole_log(what);
-    return E_NOTIMPL;
-}
-HRES API OleCreateStaticFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR *f, PUNK cs, PUNK st,
-                                 void FAR * FAR *pv)
-{ (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateStaticFromData"); }
 /* STGMEDIUM: tymed (DWORD), Handle/Zeiger (DWORD), pUnkForRelease */
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
 void API ReleaseStgMedium(struct stgm FAR *m)

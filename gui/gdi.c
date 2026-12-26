@@ -11025,7 +11025,7 @@ short API StretchDIBits(HDC hd, short x, short y, short w, short h,
         return hs;
     if (rop == 0x00CC0020UL && w == ws && h == hs && vid_dib(hd, x, y, w, h, xs, ys, bits, bi, use))
         return hs;
-    bh = (short)*(const DWORD FAR *)((const BYTE FAR *)bi + 8);
+    bh = ((const short FAR *)bi)[*(const WORD FAR *)bi == 12 ? 3 : 4];
     if (bh < 0) bh = -bh;
     {
         struct dcs FAR *d = dptr(hd);

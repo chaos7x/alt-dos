@@ -50,6 +50,14 @@ DWORD API SetViewportExt(HDC h, short x, short y);
 short API SaveDC(HDC h);
 BOOL  API RestoreDC(HDC h, short n);
 BOOL  API GlobalUnlock(WORD h);
+short API GetObject(HGDIOBJ o, short n, void FAR *buf);
+short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits, void FAR *bi, WORD use);
+short API StretchDIBits(HDC hd, short x, short y, short w, short h, short xs, short ys, short ws,
+                        short hs, const void FAR *bits, const void FAR *bi, WORD use, DWORD rop);
+short API SetStretchBltMode(HDC hd, short m);
+HDC   API GetDC(HWND h);
+short API ReleaseDC(HWND h, HDC d);
+WORD  API OleDuplicateData(WORD h, WORD cf, WORD fl);
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
 void  API ReleaseStgMedium(struct stgm FAR *m);
 HRES API BindMoniker(PUNK m, DWORD opt, const GUID16 FAR *iid, void FAR * FAR *pv);
@@ -67,6 +75,7 @@ WORD API RegisterClipboardFormat(LPCSTR name);
 #define OLE_E_BLANK           0x80040007UL
 #define OLE_E_ADVISENOTSUPPORTED 0x80040003UL
 #define DV_E_FORMATETC        0x80040064UL
+#define DV_E_TYMED            0x80040069UL
 #define CLASS_E_NOAGGREGATION 0x80040110UL
 #define CACHE_S_FORMATETC_NOTSUPPORTED 0x00040170UL
 #define CF_METAFILEPICT 3
@@ -87,6 +96,13 @@ WORD API RegisterClipboardFormat(LPCSTR name);
 #define IID_IOLEIPOBJ   0x113
 #define IID_IOLEIPAOBJ  0x117
 #define CLSID_STDOLELINK 0x300
+#define CLSID_STATMF    0x315                   /* statisch: Metadatei     */
+#define CLSID_STATDIB   0x316                   /* statisch: DIB           */
+#define OLE_E_STATIC    0x8004000BUL
+#define CF_BITMAP       2
+#define CF_DIB          8
+#define TYMED_HGLOBAL   1
+#define TYMED_GDI       16
 
 /* ---- das Objekt ---- */
 struct dh {
@@ -102,7 +118,9 @@ struct dh {
     DWORD vaspect;
     PUNK  srv, srvdo, srvps;                    /* laufender Server       */
     DWORD conn;
-    WORD  mf;                                   /* Bild: Metadatei        */
+    WORD  mf;                                   /* Bild: Metadatei (pcf 3) */
+    WORD  pcf;                                  /* oder DIB am Stueck (8)  */
+    BYTE  stat;                                 /* statisches Objekt: nur Bild */
     long  cx, cy;                               /* Groesse in HIMETRIC    */
     char  hcont[40], hobj[40];
     BYTE  link;                                 /* Verknuepfung: Quelle ueber */
@@ -173,7 +191,11 @@ static HRES qi_of(PUNK o, WORD iid, PUNK FAR *pp)
     return ole_meth(o, 0, 6, w);
 }
 
-/* ---- Bild (Metadatei) ---- */
+static BYTE is_static(const GUID16 FAR *c)
+{
+    return ole_isiid(c, CLSID_STATMF) || ole_isiid(c, CLSID_STATDIB);
+}
+/* ---- Bild (Metadatei oder DIB) ---- */
 static void mf_free(DH d)
 {
     if (d->mf)
@@ -195,6 +217,53 @@ static WORD mf_copy(WORD src)                   /* Metadatei kopieren     */
         hmemcpy((void FAR *)GlobalLock(h), p, n);
     return h;
 }
+/* Laenge des Bilds im Bildstrom */
+static DWORD pic_len(DH d)
+{
+    DWORD n = GlobalSize(d->mf), m;
+    if (d->pcf == CF_DIB)
+        return n;
+    m = *(DWORD FAR *)((BYTE FAR *)GlobalLock(d->mf) + 6) * 2;
+    return m < 18 || m > n ? n : m;
+}
+/* DIB am Stueck (BITMAPINFOHEADER, Farben, Punkte) uebernehmen; Groesse
+   in HIMETRIC aus der Aufloesung der Datei bzw. des Bildschirms (96) */
+static WORD dib_off(const DWORD FAR *b)
+{
+    WORD bc = ((WORD FAR *)b)[7];               /* biBitCount             */
+    DWORD nc = b[8];                            /* biClrUsed              */
+    if (b[0] == 12)                             /* BITMAPCOREHEADER       */
+        return 12 + (((WORD FAR *)b)[5] <= 8 ? 3 << ((WORD FAR *)b)[5] : 0);
+    if (!nc && bc <= 8)
+        nc = 1UL << bc;
+    return (WORD)b[0] + (nc > 256 ? 256 : (WORD)nc) * 4 + (b[4] == 3 ? 12 : 0);
+}
+static long px_him(DWORD n, DWORD ppm)          /* Punkte -> 0,01 mm; n < 32768 */
+{
+    if (ppm < 100 || ppm > 40000UL)
+        return (long)(n * 2540 / 96);
+    return (long)(n * 10000 / ppm * 10);
+}
+static int dib_take(DH d, WORD h)               /* h geht an d ueber      */
+{
+    DWORD FAR *b = (DWORD FAR *)GlobalLock(h);
+    long hh;
+    if (!b || GlobalSize(h) < 40 || (b[0] != 40 && b[0] != 12))
+        return 0;
+    mf_free(d);
+    d->mf = h;
+    d->pcf = CF_DIB;
+    if (b[0] == 12) {
+        d->cx = px_him(((WORD FAR *)b)[2], 0);
+        d->cy = px_him(((WORD FAR *)b)[3], 0);
+    } else {
+        hh = (long)b[2] < 0 ? -(long)b[2] : (long)b[2];
+        d->cx = px_him(b[1] & 0x7FFF, b[6]);
+        d->cy = px_him((DWORD)hh & 0x7FFF, b[7]);
+    }
+    d->dirty = 1;
+    return 1;
+}
 static void view_changed(DH d)
 {
     WORD w[6];
@@ -215,6 +284,7 @@ static int mf_take(DH d, WORD hmfp)
         return 0;
     mf_free(d);
     d->mf = h;
+    d->pcf = CF_METAFILEPICT;
     if (mp[1] > 0 && mp[2] > 0) {
         d->cx = mp[1];
         d->cy = mp[2];
@@ -265,11 +335,9 @@ static void cache_save(DH d, PUNK stg)
     w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
     if (ole_meth(stg, 3, 12, w) || !stm)
         return;
-    n = *(DWORD FAR *)((BYTE FAR *)GlobalLock(d->mf) + 6) * 2;
-    if (n < 18 || n > GlobalSize(d->mf))
-        n = GlobalSize(d->mf);
+    n = pic_len(d);
     h[0] = 0xFFFFFFFFUL;                        /* Zwischenablageformat   */
-    h[1] = CF_METAFILEPICT;
+    h[1] = d->pcf;
     h[2] = 4;                                   /* kein Zielgeraet        */
     h[3] = 1;                                   /* DVASPECT_CONTENT       */
     h[4] = 0xFFFFFFFFUL;                        /* lindex                 */
@@ -304,7 +372,8 @@ static void cache_load(DH d, PUNK stg)
     w[2] = OFFOF(h); w[3] = SELOF(h);
     w[4] = 12; w[5] = 0;
     w[6] = OFFOF(&got); w[7] = SELOF(&got);
-    if (ole_meth(stm, 3, 8, w) || got != 12 || h[0] != 0xFFFFFFFFUL || h[1] != CF_METAFILEPICT)
+    if (ole_meth(stm, 3, 8, w) || got != 12 || h[0] != 0xFFFFFFFFUL ||
+        (h[1] != CF_METAFILEPICT && h[1] != CF_DIB))
         goto aus;
     if (h[2] > 4) {                             /* Zielgeraet ueberspringen */
         DWORD skip = h[2] - 4;
@@ -317,7 +386,8 @@ static void cache_load(DH d, PUNK stg)
     w[2] = OFFOF(&h[3]); w[3] = SELOF(&h[3]);
     w[4] = 28; w[5] = 0;
     w[6] = OFFOF(&got); w[7] = SELOF(&got);
-    if (ole_meth(stm, 3, 8, w) || got != 28 || !h[9] || h[9] > 0xFFE0UL)
+    if (ole_meth(stm, 3, 8, w) || got != 28 || !h[9] ||
+        h[9] > (h[1] == CF_DIB ? 0x00800000UL : 0xFFE0UL))
         goto aus;
     hm = GlobalAlloc(0x2042, h[9]);
     if (!hm)
@@ -334,8 +404,59 @@ static void cache_load(DH d, PUNK stg)
     }
     mf_free(d);
     d->mf = hm;
+    d->pcf = (WORD)h[1];
     d->cx = (long)h[7];
     d->cy = (long)h[8];
+aus:
+    s_rel(&stm);
+}
+
+/* Statisches Objekt ohne Bildstrom: der Strom "CONTENTS" ist eine
+   Metadatei mit Aldus-Kopf bzw. eine .BMP-Datei */
+static void cont_load(DH d, PUNK stg)
+{
+    static const char __far nm[] = "CONTENTS";
+    PUNK stm = 0;
+    WORD w[12], hm = 0, hd[11], sk, u;
+    DWORD st[9], got, n;
+    void FAR *p;
+    int dib = ole_isiid(&d->clsid, CLSID_STATDIB);
+    w[2] = OFFOF(nm); w[3] = SELOF(nm);
+    w[4] = w[5] = 0;
+    w[6] = 0x10; w[7] = 0;                      /* READ|SHARE_EXCLUSIVE   */
+    w[8] = w[9] = 0;
+    w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
+    if (ole_meth(stg, 4, 12, w) || !stm)
+        return;
+    w[2] = OFFOF(st); w[3] = SELOF(st);
+    w[4] = 1; w[5] = 0;                         /* STATFLAG_NONAME        */
+    sk = dib ? 14 : 22;
+    if (ole_meth(stm, 12, 6, w) || st[2] <= sk + 18 || st[2] > 0x00800000UL)
+        goto aus;
+    n = st[2] - sk;                             /* Stat: Laenge           */
+    w[2] = OFFOF(hd); w[3] = SELOF(hd);
+    w[4] = sk; w[5] = 0;
+    w[6] = OFFOF(&got); w[7] = SELOF(&got);
+    if (ole_meth(stm, 3, 8, w) || got != sk ||
+        (dib ? hd[0] != 0x4D42 : hd[0] != 0xCDD7 || hd[1] != 0x9AC6) ||
+        (hm = GlobalAlloc(0x2042, n)) == 0)
+        goto aus;
+    p = (void FAR *)GlobalLock(hm);
+    w[2] = OFFOF(p); w[3] = SELOF(p);
+    w[4] = LOWORD(n); w[5] = HIWORD(n);
+    w[6] = OFFOF(&got); w[7] = SELOF(&got);
+    if (ole_meth(stm, 3, 8, w) || got != n || (dib && !dib_take(d, hm))) {
+        GlobalFree(hm);
+        goto aus;
+    }
+    if (!dib) {
+        d->mf = hm;
+        d->pcf = CF_METAFILEPICT;
+        if ((u = hd[7]) != 0) {                 /* Einheiten je Zoll      */
+            d->cx = (long)(short)(hd[5] - hd[3]) * 2540 / u;
+            d->cy = (long)(short)(hd[6] - hd[4]) * 2540 / u;
+        }
+    }
 aus:
     s_rel(&stm);
 }
@@ -394,6 +515,8 @@ static HRES run(DH d)
         return S_OK;
     if (d->cache_only)
         return OLE_E_NOTRUNNING;
+    if (d->stat)
+        return OLE_E_STATIC;                    /* hat keinen Server      */
     fmemset((void FAR *)&g, 0, sizeof(g));
     g.d1 = IID_IOLEOBJECT; g.d4[0] = 0xC0; g.d4[7] = 0x46;
     if (d->link)
@@ -632,6 +755,10 @@ static HRES APIC oo_enumverbs(PUNK t, void FAR * FAR *pp)
 {
     DH d = DOF(t, O_OO);
     HRES r;
+    if (d->stat) {
+        *pp = 0;
+        return 0x80040180UL;                    /* OLEOBJ_E_NOVERBS       */
+    }
     /* wie Windows 3.1 (Wine: DefaultHandler_EnumVerbs) aus der
        Registrierung, der Server nur, wenn dort nichts steht; vorher
        bekam Word vom laufenden Excel/Graph OLE_S_USEREG ohne Verben und
@@ -665,10 +792,23 @@ static HRES APIC oo_userclsid(PUNK t, GUID16 FAR *c)
     fmemcpy((void FAR *)c, (void FAR *)&d->clsid, sizeof(GUID16));
     return S_OK;
 }
+/* Art eines statischen Objekts, wie sie OLE 2 in der Registrierung hat */
+static HRES stat_type(DH d, char FAR * FAR *pp)
+{
+    static const char __far s_mf[] = "Bild (Metadatei)", __far s_dib[] = "Bild (DIB)";
+    if (!pp)
+        return E_INVALIDARG;
+    if ((*pp = (char FAR *)ole_malloc(24)) == 0)
+        return E_OUTOFMEMORY;
+    fstrncpy(*pp, d->pcf == CF_DIB ? s_dib : s_mf, 24);
+    return S_OK;
+}
 static HRES APIC oo_usertype(PUNK t, DWORD form, char FAR * FAR *pp)
 {
     DH d = DOF(t, O_OO);
     HRES r;
+    if (d->stat)
+        return stat_type(d, pp);
     /* Registrierung zuerst wie Windows 3.1: Word zeigt in WfW bei Graph 5
        "Microsoft Graph 5.0" (Schluessel), der laufende Server sagt
        "Microsoft Graph 5.0 Diagramm" */
@@ -718,9 +858,12 @@ static HRES APIC oo_enumadv(PUNK t, PUNK FAR *pp) { (void)t; *pp = 0; return E_N
 static HRES APIC oo_misc(PUNK t, DWORD asp, DWORD FAR *st)
 {
     DH d = DOF(t, O_OO);
-    (void)st;
     if (running(d) && !fwd(d->srv, 22, 4, ARGS(asp)))
         return S_OK;
+    if (d->stat) {                              /* RENDERINGISDEVICEINDEPENDENT, */
+        *st = 0x218;                            /* CANTLINKINSIDE, STATIC  */
+        return S_OK;
+    }
     return OleRegGetMiscStatus(&d->clsid, asp, st);
 }
 static HRES APIC oo_colors(PUNK t, void FAR *lp)
@@ -734,6 +877,16 @@ static HRES mfpict_out(DH d, WORD FAR *fe, struct stgm FAR *md)
 {
     WORD h, mf;
     short FAR *mp;
+    if (fe[0] == CF_DIB && d->mf && d->pcf == CF_DIB && (fe[7] & TYMED_HGLOBAL)) {
+        if ((h = OleDuplicateData(d->mf, CF_DIB, 0x2042)) == 0)
+            return E_OUTOFMEMORY;
+        md->tymed = TYMED_HGLOBAL;
+        md->h = h;
+        md->rel = 0;
+        return S_OK;
+    }
+    if (d->mf && d->pcf != CF_METAFILEPICT)
+        return DV_E_FORMATETC;
     if (fe[0] != CF_METAFILEPICT || !(fe[7] & TYMED_MFPICT) || LOWORD(*(DWORD FAR *)(fe + 3)) != 1)
         return DV_E_FORMATETC;
     if (!d->mf)
@@ -776,7 +929,8 @@ static HRES APIC do_query(PUNK t, WORD FAR *fe)
     DH d = DOF(t, O_DO);
     if (running(d) && d->srvdo && !fwd(d->srvdo, 5, 2, ARGS(fe)))
         return S_OK;
-    return fe[0] == CF_METAFILEPICT && (fe[7] & TYMED_MFPICT) && d->mf ? S_OK : S_FALSE;
+    return d->mf && fe[0] == d->pcf && (fe[7] & (d->pcf == CF_DIB ? TYMED_HGLOBAL : TYMED_MFPICT))
+         ? S_OK : S_FALSE;
 }
 static HRES APIC do_canon(PUNK t, WORD FAR *fi, WORD FAR *fo)
 {
@@ -986,8 +1140,11 @@ static HRES APIC ps_load(PUNK t, PUNK stg)
             else
                 fmemcpy((void FAR *)&d->clsid, (void FAR *)&g, sizeof(g));
         }
+        d->stat = is_static(&d->clsid);
     }
     cache_load(d, stg);
+    if (d->stat && !d->mf)
+        cont_load(d, stg);
     d->dirty = 0;
     if (running(d) && d->srvps)
         return fwd(d->srvps, 6, 2, ARGS(stg));
@@ -1050,6 +1207,17 @@ static HRES draw(DH d, HDC h, const long FAR *rc)
        eigener Abbildung, z. B. KwikDraw) - erst in Geraetepunkte */
     pt[0].x = (short)rc[0]; pt[0].y = (short)rc[1];
     pt[1].x = (short)rc[2]; pt[1].y = (short)rc[3];
+    if (d->pcf == CF_DIB) {
+        void FAR *b = (void FAR *)GlobalLock(d->mf);
+        WORD o = dib_off((DWORD FAR *)b);
+        long bh = *(DWORD FAR *)b == 12 ? ((WORD FAR *)b)[3] : ((long FAR *)b)[2];
+        n = SetStretchBltMode(h, 3);            /* COLORONCOLOR            */
+        StretchDIBits(h, pt[0].x, pt[0].y, pt[1].x - pt[0].x, pt[1].y - pt[0].y, 0, 0,
+                      ((WORD FAR *)b)[2],                 /* in beiden Koepfen gleich */
+                      (short)(bh < 0 ? -bh : bh), (BYTE FAR *)b + o, b, 0, 0x00CC0020UL);
+        SetStretchBltMode(h, n);
+        return S_OK;
+    }
     LPtoDP(h, pt, 2);
     n = SaveDC(h);
     SetMapMode(h, 8);                           /* MM_ANISOTROPIC          */
@@ -1402,8 +1570,10 @@ static DH dh_new(const GUID16 FAR *c, PUNK outer, int cache_only)
     d->render = 1;
     d->task = cur_task;
     d->outer = outer;
+    d->pcf = CF_METAFILEPICT;
     if (c)
         fmemcpy((void FAR *)&d->clsid, (void FAR *)c, sizeof(GUID16));
+    d->stat = !cache_only && is_static(&d->clsid);
     return d;
 }
 static HRES dh_give(DH d, PUNK outer, const GUID16 FAR *iid, void FAR * FAR *pv)
@@ -1827,5 +1997,126 @@ HRES API OleCreateLinkFromData(PUNK dob, const GUID16 FAR *iid, DWORD render, WO
         return r;
     r = OleCreateLink(mk, iid, render, fe, site, stg, pv);
     s_rel(&mk);
+    return r;
+}
+
+/* ---- Statische Objekte (OLE2.88): nur ein Bild, kein Server ----
+   Klasse {00000315-...} (Metadatei) bzw. {00000316-...} (DIB), das Bild
+   liegt im Bildstrom "\2OlePres000". CF_BITMAP wird ein DIB. */
+static WORD bmp_dib(HBITMAP hb)                 /* Bitmap -> DIB am Stueck */
+{
+    WORD bm[7], h, bpp, nc;
+    DWORD row;
+    BYTE FAR *b;
+    HDC dc;
+    short n;
+    if (GetObject(hb, 14, (void FAR *)bm) < 14 || !bm[1] || !bm[2])
+        return 0;
+    bpp = (bm[4] & 255) * (bm[4] >> 8);         /* bmPlanes * bmBitsPixel  */
+    bpp = bpp <= 1 ? 1 : bpp <= 4 ? 4 : bpp <= 8 ? 8 : 24;
+    nc = bpp <= 8 ? 1 << bpp : 0;
+    row = (((DWORD)bm[1] * bpp + 31) >> 5) << 2;
+    h = GlobalAlloc(0x2042, 40 + nc * 4 + row * bm[2]);
+    if (!h)
+        return 0;
+    b = (BYTE FAR *)GlobalLock(h);
+    b[0] = 40;
+    *(WORD FAR *)(b + 4) = bm[1];
+    *(WORD FAR *)(b + 8) = bm[2];
+    b[12] = 1;
+    b[14] = (BYTE)bpp;
+    dc = GetDC(0);
+    n = GetDIBits(dc, hb, 0, bm[2], b + 40 + nc * 4, b, 0);
+    ReleaseDC(0, dc);
+    if (n <= 0) {
+        GlobalFree(h);
+        return 0;
+    }
+    return h;
+}
+static void stat_fe(WORD FAR *fe, WORD cf)
+{
+    fe[0] = cf;
+    fe[1] = fe[2] = 0;
+    fe[3] = 1; fe[4] = 0;                       /* DVASPECT_CONTENT        */
+    fe[5] = fe[6] = 0xFFFF;
+    fe[7] = cf == CF_METAFILEPICT ? TYMED_MFPICT : cf == CF_DIB ? TYMED_HGLOBAL : TYMED_GDI;
+    fe[8] = 0;
+}
+/* Welches Bild hat die Quelle (nur eines bestimmten Formats: want)? */
+WORD ole_statcf(PUNK dob, WORD want)
+{
+    static const BYTE __far cf[3] = { CF_METAFILEPICT, CF_DIB, CF_BITMAP };
+    WORD fe[9], w[4], i;
+    for (i = 0; i < 3; i++) {
+        if (want && cf[i] != want)
+            continue;
+        stat_fe(fe, cf[i]);
+        w[2] = OFFOF(fe); w[3] = SELOF(fe);
+        if (ole_meth(dob, 5, 4, w) == S_OK)     /* QueryGetData            */
+            return cf[i];
+    }
+    return 0;
+}
+HRES API OleCreateStaticFromData(PUNK dob, const GUID16 FAR *iid, DWORD render, WORD FAR *fe,
+                                 PUNK site, PUNK stg, void FAR * FAR *pv)
+{
+    GUID16 c, g;
+    PUNK oo = 0, ps = 0;
+    WORD f[9], w[6], cf, h;
+    struct stgm md;
+    HRES r;
+    DH d;
+    int ok = 0;
+    if (!pv)
+        return E_INVALIDARG;
+    *pv = 0;
+    /* OLERENDER_NONE und _ASIS sind hier nicht erlaubt (SDK) */
+    if (!dob || !stg || (render != 1 && !(render == 2 && fe)))
+        return E_INVALIDARG;
+    if ((cf = ole_statcf(dob, render == 2 ? fe[0] : 0)) == 0)
+        return DV_E_FORMATETC;
+    fmemset((void FAR *)&md, 0, sizeof(md));
+    stat_fe(f, cf);
+    w[2] = OFFOF(f); w[3] = SELOF(f);
+    w[4] = OFFOF(&md); w[5] = SELOF(&md);
+    if ((r = ole_meth(dob, 3, 6, w)) & 0x80000000UL)
+        return r;
+    fmemset((void FAR *)&g, 0, sizeof(g));
+    g.d4[0] = 0xC0; g.d4[7] = 0x46;
+    fmemcpy((void FAR *)&c, (void FAR *)&g, sizeof(g));
+    c.d1 = cf == CF_METAFILEPICT ? CLSID_STATMF : CLSID_STATDIB;
+    g.d1 = IID_IOLEOBJECT;
+    if ((r = OleCreateDefaultHandler(&c, 0, &g, (void FAR * FAR *)&oo)) == S_OK) {
+        d = DOF(oo, O_OO);
+        if (cf == CF_METAFILEPICT)
+            ok = md.tymed == TYMED_MFPICT && mf_take(d, LOWORD(md.h));
+        else {
+            h = cf == CF_BITMAP ? (md.tymed == TYMED_GDI ? bmp_dib(LOWORD(md.h)) : 0)
+              : md.tymed == TYMED_HGLOBAL ? OleDuplicateData(LOWORD(md.h), CF_DIB, 0x2042) : 0;
+            if (h && !(ok = dib_take(d, h)))
+                GlobalFree(h);
+        }
+        if (!ok)
+            r = DV_E_TYMED;
+    }
+    ReleaseStgMedium(&md);
+    if (r == S_OK) {
+        WriteClassStg(stg, &c);
+        if (!qi_of(oo, IID_IPERSISTSTG, &ps)) {
+            w[2] = OFFOF(stg); w[3] = SELOF(stg);
+            r = ole_meth(ps, 5, 4, w);          /* InitNew                 */
+            s_rel(&ps);
+        }
+        cache_save(d, stg);                     /* Speicher gleich stimmig */
+        if (site) {
+            w[2] = OFFOF(site); w[3] = SELOF(site);
+            ole_meth(oo, 3, 4, w);              /* SetClientSite           */
+        }
+        w[2] = OFFOF(iid); w[3] = SELOF(iid);
+        w[4] = OFFOF(pv); w[5] = SELOF(pv);
+        r = ole_meth(oo, 0, 6, w);
+    }
+    s_rel(&oo);
     return r;
 }

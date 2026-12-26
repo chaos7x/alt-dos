@@ -205,6 +205,7 @@ static const struct parg __far pa_si[] = { { 8, A_OUT, 0, 0x116 }, { 8, A_OUT, 2
 
 static const BYTE __far nw_en[] = { 6, 2, 0, 2 };
 static const struct parg __far pa_eu[] = { { 3, A_AOUT, 2, 0x000 }, { 6, A_OUT, 0, 0x100 } };
+static const struct parg __far pa_em[] = { { 3, A_AOUT, 2, 0x00F }, { 6, A_OUT, 0, 0x102 } };
 static const struct parg __far pa_ef[] = { { 6, A_OUT, 0, 0x103 } };
 static const struct parg __far pa_ev[] = { { 6, A_OUT, 0, 0x104 } };
 static const struct parg __far pa_ed[] = { { 6, A_OUT, 0, 0x105 } };
@@ -226,9 +227,11 @@ static const struct ifd __far ifs[] = {
     DN(0x10B, 6, nw_pf),
     D(0x109, 5, nw_pm, pa_pm),
     D(0x126, 5, nw_ro, pa_ro),
+    D(0x11A, 1, nw_oc, pa_oc),                  /* IParseDisplayName */
     D(0x11B, 3, nw_oc, pa_oc),
     D(0x11C, 6, nw_oc, pa_oc),
     D(0x100, 4, nw_en, pa_eu),
+    D(0x102, 4, nw_en, pa_em),
     D(0x103, 4, nw_en, pa_ef),
     D(0x104, 4, nw_en, pa_ev),
     D(0x105, 4, nw_en, pa_ed),

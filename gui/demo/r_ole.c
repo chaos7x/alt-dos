@@ -13,6 +13,7 @@
  * Ziehen und Ablegen (auch auf ein Fenster von R_OLESV). Teil 7:
  * In-Place-Aktivierung (Kindfenster, gemeinsames Menue, Kuerzel). Teil 8:
  * OLE-Automatisierung ueber OLE2DISP (nur wenn vorhanden; "/8": nur Teil 8).
+ * Teil 9: IEnumMoniker, IParseDisplayName, statische Objekte.
  * Protokoll R_OLE.LOG
  * (Server: R_OLESV.LOG).
  */
@@ -669,7 +670,7 @@ static struct { const void FAR *vt; WORD refs; } icont;
 static WORD getobjs;
 static DWORD METH ic_qi(PU t, const BYTE FAR *r, PU FAR *pv)
 {
-    if (is_iid(r, 0) || is_iid(r, 0x11B) || is_iid(r, 0x11C)) {
+    if (is_iid(r, 0) || is_iid(r, 0x11A) || is_iid(r, 0x11B) || is_iid(r, 0x11C)) {
         icont.refs++;
         *pv = t;
         return 0;
@@ -680,6 +681,21 @@ static DWORD METH ic_qi(PU t, const BYTE FAR *r, PU FAR *pv)
 static DWORD METH ic_add(PU t) { (void)t; return ++icont.refs; }
 static DWORD METH ic_rel(PU t) { (void)t; return --icont.refs; }
 static DWORD METH ic_notimpl(PU t) { (void)t; return 0x80000001UL; }
+static WORD parses;                             /* Teil 9: "#Name" ist ein Element */
+static DWORD METH ic_parse(PU t, PU bc, LPSTR n, DWORD FAR *eaten, PU FAR *pm)
+{
+    typedef DWORD (FAR PASCAL *T_IM9)(LPCSTR, LPCSTR, PU FAR *);
+    T_IM9 pIM = (T_IM9)GetProcAddress(GetModuleHandle("OLE2"), "CreateItemMoniker");
+    (void)t; (void)bc;
+    *pm = 0;
+    *eaten = 0;
+    if (n[0] != '#' || !pIM)
+        return 0x800401E4UL;                    /* MK_E_SYNTAX            */
+    parses++;
+    wo("ic.parse");
+    *eaten = (DWORD)lstrlen(n);
+    return pIM("!", n + 1, pm);
+}
 static DWORD METH ic_lock(PU t, BOOL f) { (void)t; (void)f; return 0; }
 static DWORD METH ic_getobj(PU t, LPSTR item, DWORD speed, PU bc, const BYTE FAR *riid, PU FAR *pv)
 {
@@ -693,7 +709,7 @@ static DWORD METH ic_getobj(PU t, LPSTR item, DWORD speed, PU bc, const BYTE FAR
 }
 static DWORD METH ic_isrun(PU t, LPSTR item) { (void)t; return lstrcmp(item, "Teil1") ? 1 : 0; }
 static const MF vt_icont[] = {
-    (MF)ic_qi, (MF)ic_add, (MF)ic_rel, (MF)ic_notimpl, (MF)ic_notimpl, (MF)ic_lock,
+    (MF)ic_qi, (MF)ic_add, (MF)ic_rel, (MF)ic_parse, (MF)ic_notimpl, (MF)ic_lock,
     (MF)ic_getobj, (MF)ic_notimpl, (MF)ic_isrun
 };
 
@@ -991,6 +1007,262 @@ static void teil5(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
     cf_lnk = 0;
     lg_num("site.refs", site.refs);
     lg_num("cdo.refs", cdo.refs);
+}
+
+/* ---- Teil 9: Aufzaehler der Moniker, IParseDisplayName, statische Objekte ---- */
+static WORD sd_cf;                              /* was die Quelle liefert  */
+static struct { const void FAR *vt; WORD refs; } sdo;
+static DWORD METH sd_add(PU t) { (void)t; return ++sdo.refs; }
+static DWORD METH sd_rel(PU t) { (void)t; return --sdo.refs; }
+static DWORD METH sd_qi(PU t, const BYTE FAR *r, PU FAR *pv)
+{
+    *pv = 0;
+    if (!is_iid(r, 0) && !is_iid(r, 0x10E))
+        return 0x80000004UL;
+    sdo.refs++;
+    *pv = t;
+    return 0;
+}
+/* 4 x 2 Punkte, links schwarz, rechts weiss */
+static DWORD METH sd_getdata(PU t, WORD FAR *fe, WORD FAR *md)
+{
+    static const WORD row[2] = { 0x3030, 0x3030 };
+    HGLOBAL h;
+    LPBITMAPINFOHEADER b;
+    DWORD FAR *q;
+    (void)t;
+    if (fe[0] != sd_cf)
+        return 0x80040064UL;
+    if (sd_cf == CF_METAFILEPICT)
+        return cd_getdata(t, fe, md);
+    md[1] = md[3] = md[4] = md[5] = 0;
+    if (sd_cf == CF_BITMAP) {
+        md[0] = 16;
+        md[2] = (WORD)CreateBitmap(4, 2, 1, 1, (LPSTR)row);
+        return 0;
+    }
+    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 56);
+    b = (LPBITMAPINFOHEADER)GlobalLock(h);
+    b->biSize = 40; b->biWidth = 4; b->biHeight = 2; b->biPlanes = 1; b->biBitCount = 1;
+    b->biXPelsPerMeter = b->biYPelsPerMeter = 1000;
+    q = (DWORD FAR *)(b + 1);
+    q[1] = 0x00FFFFFFUL;
+    q[2] = q[3] = 0x30;
+    GlobalUnlock(h);
+    md[0] = 1;
+    md[2] = (WORD)h;
+    return 0;
+}
+static DWORD METH sd_no(PU t) { (void)t; return 0x80000001UL; }
+static DWORD METH sd_query(PU t, WORD FAR *fe) { (void)t; return fe[0] == sd_cf ? 0L : 1L; }
+static const MF vt_sdo[] = {
+    (MF)sd_qi, (MF)sd_add, (MF)sd_rel, (MF)sd_getdata, (MF)sd_no, (MF)sd_query,
+    (MF)sd_no, (MF)sd_no, (MF)sd_no, (MF)sd_no, (MF)sd_no, (MF)sd_no
+};
+
+static void st_look(LPCSTR k, PU o, T_ODRAW pDraw)  /* Bild und Eigenschaften */
+{
+    char key[40];
+    BYTE g[16];
+    HDC dc, m;
+    HBITMAP b, ob;
+    RECT rc;
+    long ext[2];
+    DWORD v = 0;
+    PU x = 0;
+    LPSTR ut = 0;
+    int i;
+    char pic[12];
+    wsprintf(key, "%s.klasse", k);
+    M(o, 15)(o, (BYTE FAR *)g);
+    lg_bytes(key, g, 16);
+    wsprintf(key, "%s.groesse", k);
+    if (!M(o, 18)(o, 1L, (long FAR *)ext)) {
+        wsprintf(lg_buf, "%ld %ld", ext[0], ext[1]);
+        lg_raw(key, lg_buf);
+    }
+    wsprintf(key, "%s.status", k);
+    M(o, 22)(o, 1L, (DWORD FAR *)&v);
+    lg_hex(key, v);
+    wsprintf(key, "%s.verben", k);
+    lg_hex(key, M(o, 12)(o, (PU FAR *)&x));
+    wsprintf(key, "%s.doverb", k);
+    lg_hex(key, M(o, 11)(o, 0L, (void FAR *)0, (PU)&site, 0L, (WORD)0, (void FAR *)0));
+    wsprintf(key, "%s.art", k);
+    if (!M(o, 16)(o, 1L, (LPSTR FAR *)&ut) && ut)
+        lg_raw(key, ut);
+    dc = GetDC(0);
+    m = CreateCompatibleDC(dc);
+    b = CreateCompatibleBitmap(dc, 40, 20);
+    ReleaseDC(0, dc);
+    ob = SelectObject(m, b);
+    rc.left = rc.top = 0; rc.right = 40; rc.bottom = 20;
+    FillRect(m, &rc, GetStockObject(GRAY_BRUSH));
+    wsprintf(key, "%s.draw", k);
+    lg_hex(key, pDraw(o, 1L, m, (const RECT FAR *)&rc));
+    for (i = 0; i < 4; i++) {
+        COLORREF c = GetPixel(m, 5 + i * 10, 10);
+        pic[i] = c == 0 ? '#' : c == 0xFFFFFFUL ? '.' : 'x';
+    }
+    pic[4] = 0;
+    wsprintf(key, "%s.bild", k);
+    lg_raw(key, pic);
+    SelectObject(m, ob);
+    DeleteObject(b);
+    DeleteDC(m);
+}
+static void em_list(LPCSTR k, PU e, PU bc)      /* Moniker eines Aufzaehlers */
+{
+    PU m = 0;
+    DWORD got = 0;
+    LPSTR nm;
+    int i, n;
+    lg_buf[0] = 0;
+    n = 0;
+    for (i = 0; i < 8 && !M(e, 3)(e, 1L, (PU FAR *)&m, (DWORD FAR *)&got) && m; i++) {
+        nm = 0;
+        M(m, 20)(m, bc, (PU)0, (LPSTR FAR *)&nm);
+        if (nm && n + lstrlen(nm) < 200) {
+            LPSTR q = nm + lstrlen(nm);         /* nur der Dateiname       */
+            while (q > nm && q[-1] != '\\')
+                q--;
+            n += wsprintf(lg_buf + n, "%s ", q);
+        }
+        REL(m);
+    }
+    lg_raw(k, lg_buf[0] ? lg_buf : (LPSTR)"-");
+}
+static void teil9(HINSTANCE ho, HINSTANCE hs, T_CREATE pCreate)
+{
+    static const WORD fmt[3] = { CF_METAFILEPICT, CF_DIB, CF_BITMAP };
+    static const char __far * const kn[3] = { "mf", "dib", "bmp" };
+    T_FM pFM = (T_FM)GetProcAddress(ho, "CreateFileMoniker");
+    T_IM pIM = (T_IM)GetProcAddress(ho, "CreateItemMoniker");
+    T_GC pGC = (T_GC)GetProcAddress(ho, "CreateGenericComposite");
+    T_BC pBC = (T_BC)GetProcAddress(ho, "CreateBindCtx");
+    T_GROT pROT = (T_GROT)GetProcAddress(ho, "GetRunningObjectTable");
+    T_PARSE pParse = (T_PARSE)GetProcAddress(ho, "MkParseDisplayName");
+    T_CFD pStat = (T_CFD)GetProcAddress(ho, "OleCreateStaticFromData");
+    T_QCFD pQ = (T_QCFD)GetProcAddress(ho, "OleQueryCreateFromData");
+    T_OLOAD pLoad = (T_OLOAD)GetProcAddress(ho, "OleLoad");
+    T_OSAVE pSave = (T_OSAVE)GetProcAddress(ho, "OleSave");
+    T_ODRAW pDraw = (T_ODRAW)GetProcAddress(ho, "OleDraw");
+    PU fm = 0, im = 0, i2 = 0, cm = 0, c2 = 0, e = 0, e2 = 0, bc = 0, rot = 0, pm = 0, st = 0, o = 0, p = 0;
+    DWORD r, reg = 0, eaten = 0;
+    char doc[160], full[180], key[24];
+    WORD fe[9];
+    HFILE f;
+    int i;
+    (void)hs;
+    lg_group("t9.");
+    lg_yes("procs", pFM && pIM && pGC && pBC && pROT && pParse && pStat && pQ && pLoad && pSave && pDraw);
+    if (!(pFM && pIM && pGC && pBC && pROT && pParse && pStat && pQ && pLoad && pSave && pDraw))
+        return;
+    icont.vt = (const void FAR *)vt_icont;
+    icont.refs = 1;
+    lg_dir(doc, "R_OLE9.DOC");
+    f = _lcreat(doc, 0);
+    if (f != HFILE_ERROR)
+        _lclose(f);
+    pBC(0L, (PU FAR *)&bc);
+    pFM(doc, (PU FAR *)&fm);
+    pIM("!", "Teil1", (PU FAR *)&im);
+    pIM("!", "Zelle", (PU FAR *)&i2);
+    pGC(fm, im, (PU FAR *)&c2);
+    pGC(c2, i2, (PU FAR *)&cm);
+    if (!bc || !fm || !im || !i2 || !cm)
+        return;
+    /* Aufzaehler: vorwaerts, rueckwaerts, Reset/Skip/Clone */
+    lg_hex("enum", M(cm, 12)(cm, TRUE, (PU FAR *)&e));
+    if (e) {
+        em_list("enum.vor", e, bc);
+        lg_hex("enum.ende", M(e, 3)(e, 1L, (PU FAR *)&p, (DWORD FAR *)&eaten));
+        lg_hex("enum.reset", M(e, 5)(e));
+        lg_hex("enum.skip", M(e, 4)(e, 1L));
+        lg_hex("enum.clone", M(e, 6)(e, (PU FAR *)&e2));
+        if (e2)
+            em_list("enum.clone.rest", e2, bc);
+        REL(e2);
+        lg_hex("enum.skip_zu_weit", M(e, 4)(e, 9L));
+        REL(e);
+    }
+    M(cm, 12)(cm, FALSE, (PU FAR *)&e);
+    if (e)
+        em_list("enum.zurueck", e, bc);
+    REL(e);
+    lg_hex("enum.einfach", M(fm, 12)(fm, TRUE, (PU FAR *)&e));
+    lg_yes("enum.einfach.null", !e);
+    REL(e);
+    /* laufende Objekte; das Dokument uebersetzt "#Name" selbst */
+    pROT(0L, (PU FAR *)&rot);
+    if (rot) {
+        lg_hex("rot.register", M(rot, 3)(rot, 0L, (PU)&icont, fm, (DWORD FAR *)&reg));
+        lg_hex("rot.enum", M(rot, 9)(rot, (PU FAR *)&e));
+        if (e)
+            em_list("rot.liste", e, bc);
+        REL(e);
+        lstrcpy(full, doc);
+        lstrcat(full, "#Zelle");
+        eaten = 0;
+        parses = 0;
+        r = pParse(bc, full, (DWORD FAR *)&eaten, (PU FAR *)&pm);
+        lg_hex("parse.dokument", r);
+        lg_num("parse.aufrufe", parses);
+        lg_num("parse.rest", (long)lstrlen(full) - (long)eaten);
+        if (pm) {
+            REL(c2);
+            pGC(fm, i2, (PU FAR *)&c2);
+            lg_hex("parse.gleich", M(pm, 13)(pm, c2));
+            REL(pm);
+        }
+        lstrcpy(full, doc);
+        lstrcat(full, "?weg");
+        lg_yes("parse.fehler", pParse(bc, full, (DWORD FAR *)&eaten, (PU FAR *)&pm) != 0 && !pm);
+        lg_hex("rot.revoke", M(rot, 4)(rot, reg));
+        REL(rot);
+    }
+    REL(c2); REL(cm); REL(i2); REL(im); REL(fm); REL(bc);
+    lg_num("icont.refs", icont.refs);
+    /* statische Objekte aus Metadatei, DIB und Bitmap */
+    sdo.vt = (const void FAR *)vt_sdo;
+    sdo.refs = 1;
+    sd_cf = CF_TEXT;
+    lg_hex("static.query_text", pQ((PU)&sdo));
+    lg_dir(path, "OLE9.STG");
+    for (i = 0; i < 3; i++) {
+        sd_cf = fmt[i];
+        wsprintf(key, "%s.query", (LPSTR)kn[i]);
+        lg_hex(key, pQ((PU)&sdo));
+        if (pCreate(path, 0x1012L, 0L, (PU FAR *)&st))
+            continue;
+        fe_set(fe, fmt[i], fmt[i] == CF_DIB ? 1 : fmt[i] == CF_BITMAP ? 16 : 32);
+        r = pStat((PU)&sdo, (const void FAR *)mkiid(0x112), i == 1 ? 2L : 1L, i == 1 ? (void FAR *)fe : (void FAR *)0,
+                  (PU)&site, st, (PU FAR *)&o);
+        wsprintf(key, "%s.create", (LPSTR)kn[i]);
+        lg_hex(key, r);
+        if (!r && o) {
+            st_look((LPSTR)kn[i], o, pDraw);
+            M(o, 0)(o, (const void FAR *)mkiid(0x10A), (PU FAR *)&p);
+            wsprintf(key, "%s.save", (LPSTR)kn[i]);
+            lg_hex(key, p ? pSave(p, st, TRUE) : 1L);
+            if (p)
+                M(p, 8)(p, (PU)0);
+            REL(p);
+            M(o, 6)(o, 1L);
+            REL(o);
+            wsprintf(key, "%s.load", (LPSTR)kn[i]);
+            r = pLoad(st, (const void FAR *)mkiid(0x112), (PU)&site, (PU FAR *)&o);
+            lg_hex(key, r);
+            wsprintf(key, "%s2", (LPSTR)kn[i]);
+            if (!r && o)
+                st_look(key, o, pDraw);
+            REL(o);
+        }
+        REL(st);
+    }
+    lg_hex("static.render0", pStat((PU)&sdo, (const void FAR *)mkiid(0x112), 0L, (void FAR *)0, (PU)&site, (PU)&sdo, (PU FAR *)&o));
+    lg_num("sdo.refs", sdo.refs);
+    lg_num("site.refs", site.refs);
 }
 
 /* ---- Teil 6: Ziehen und Ablegen ---- */
@@ -1529,6 +1801,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
         teil3(ho, hs, pCreate);
         teil4(ho, hs, pCreate);
         teil5(ho, hs, pCreate);
+        teil9(ho, hs, pCreate);
         teil6(hi, ho, hs, pCreate);
         teil7(hi, ho, pCreate);
         teil8();
