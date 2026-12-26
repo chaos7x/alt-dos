@@ -79,6 +79,31 @@ keine eigene Sitzung) und andere FX-/DOS-Programme in eigener Sitzung.
 `GUI Programm` nimmt auch ein FX-Programm; ohne Angabe ist die Shell
 `X:\DOS\PROGMAN.EXE` (SYSTEM.INI `[boot] shell=` geht vor).
 
+**Aus CMD** (26.12.2026, 6.8; Wunsch des Nutzers): CMD erkennt Win16-
+Programme (NE, Zielsystem Windows) und Win32-Programme der Oberfläche (PE,
+Subsystem 2) am Kopf (`gui_kind`) und lädt sie nicht selbst – vorher
+versuchte es der Kernel und meldete „DLL fehlt: USER“.
+
+- Läuft die Oberfläche, bekommt sie den vollen Pfad, die Argumente und das
+  aktuelle Verzeichnis: gemeinsames Segment `struct gnexec` und Kennwort
+  `GQ_EXEC` an `\QUEUES\ATGUI`, ohne Verbindung (`include/guiproto.h`).
+  Die Hauptschleife startet es über `GnExecDir` (`ex_run` in
+  `gui/gsrv.c`) und schreibt das Ergebnis zurück. CMD wartet nur auf das
+  Laden, nicht auf das Ende – auch in Stapeldateien und mit `START` oder
+  `DETACH`. Das Programm sieht die Umgebung der Oberfläche, nicht die von
+  CMD.
+- Steht CMD in einer eigenen Sitzung, kommt die Oberfläche vorher nach vorn
+  (`VW_FRONT`): hinten hielte das Programm beim ersten Zeichnen an.
+  Scheitert der Start, meldet es dann ein Fenster statt CMD.
+- Läuft sie nicht, startet CMD `X:\DOS\GUI.EXE Programm` und wartet auf ihr
+  Ende; mit `START` in einer eigenen Sitzung. Dort dürfen Pfad und
+  Argumente zusammen höchstens 127 Zeichen haben.
+- FM und andere, die über `CMD /C` starten, können es damit auch.
+
+Dabei behoben: Nach `START GUI` blieb am Ende eine leere Sitzung stehen,
+weil der losgelöste Dienst REGSRV sie offen hielt (`task_end` in
+kernel.c: losgelöste Programme ziehen in die erste Sitzung um).
+
 Dateinamen (03.12.2026, Entscheidung des Nutzers): die eigenen Programme
 heißen wie ihre Gegenstücke in Windows 3.1 – PROGMAN (vorher PROGRAMM),
 WINFILE (DATEIEN), NOTEPAD (NOTIZEN), CLOCK (UHR), CALC (RECHNER);

@@ -34,6 +34,9 @@
 #define GQ_NOMEM    6               /* kein Speicher fuer die Verbindung:
                                        der Server meldet es, das Programm
                                        endet (23.12.2026)                 */
+#define GQ_EXEC     7               /* Programm starten (CMD, 6.8): oben der
+                                       Selektor auf struct gnexec, keine
+                                       Verbindung noetig                  */
 /* Server -> Kunde */
 #define GQ_REPLY    0x81            /* Aufruf fertig (Rahmen)             */
 #define GQ_PROC     0x82            /* Fernprozedur aufrufen (Rahmen)     */
@@ -51,6 +54,15 @@ struct gnhdr {
     char           queue[32];       /* Schlange des Kunden                */
     char           name[10];        /* Programmname (fuer Fensterliste)   */
 };
+
+/* GQ_EXEC: Win16-/Win32-Programm aus der Befehlszeile; Texte OEM */
+struct gnexec {
+    unsigned short magic, version;
+    unsigned short res;             /* 0 = laeuft noch, > 31 gestartet, sonst
+                                       der Fehler von WinExec (2, 8, ...) */
+    char           dir[264];        /* aktuelles Verzeichnis, mit Laufwerk */
+    char           cmd[392];        /* voller Pfad und Argumente          */
+};                                  /* 662 Byte                           */
 
 /* Rahmen: Aufruf (fn = GA_*) bzw. Fernprozedur (fn = Kennung) */
 struct gnfr {

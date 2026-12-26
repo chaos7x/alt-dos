@@ -461,12 +461,13 @@ Oberfläche miteinander, und fertige Programme tragen sie in sich.
   (`include/fapi_abi.h`). Unbekannte Unterfunktionen liefern
   `FAPI_ERROR` – so fragt ein neuer CONHOST einen älteren Kernel ab.
 - **Oberfläche**: `include/guiproto.h` (Kennwörter `GQ_*`, Aufteilung
-  des gemeinsamen Segments `GN_*`, `struct gnhdr`, `gnfr`, `gtask`, `EW_*`)
+  des gemeinsamen Segments `GN_*`, `struct gnhdr`, `gnfr`, `gtask`,
+  `gnexec`, `EW_*`)
   und die Funktionsnummern aus `gui/native.txt`.
 
 1. Nummern und Werte ändern sich nie und werden nie neu vergeben, Neues
    kommt hinten dazu.
-2. Die vier Strukturen haben **feste Größe**: Der Kernel bzw. die GUI
+2. Die fünf Strukturen haben **feste Größe**: Der Kernel bzw. die GUI
    schreibt sie in einen Puffer des Programms, das nur die alte Größe
    kennt. Neue Angaben bekommen eine neue Unterfunktion oder Funktion mit
    eigener Struktur, nicht ein weiteres Feld.

@@ -163,6 +163,12 @@ msgstr "Too many programs running.\n"
 msgid "Bibliothek (DLL) fehlt oder passt nicht - siehe DMESG.\n"
 msgstr "Library (DLL) missing or does not fit - see DMESG.\n"
 
+msgid "Die Oberfläche konnte das Programm nicht starten - siehe GUI.LOG.\n"
+msgstr "The desktop could not start the program - see GUI.LOG.\n"
+
+msgid "Windows-Programme brauchen die Oberfläche (\\DOS\\GUI.EXE).\n"
+msgstr "Windows programs need the desktop (\\DOS\\GUI.EXE).\n"
+
 msgid "Programm konnte nicht gestartet werden.\n"
 msgstr "Program could not be started.\n"
 

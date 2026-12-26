@@ -246,3 +246,10 @@ aufruf 176 GnCmdIcon
 aufruf 177 ShellAbout
 aufruf 178 GnFontList
 aufruf 179 ChooseFont
+zahl VW_FRONT 7
+zahl GQ_EXEC 7
+feld gnexec 1 unsigned short magic
+feld gnexec 2 unsigned short version
+feld gnexec 3 unsigned short res
+feld gnexec 4 char dir[264]
+feld gnexec 5 char cmd[392]

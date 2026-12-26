@@ -160,6 +160,7 @@ G(struct usb_item, 10);
 G(struct gnhdr, 56);
 G(struct gnfr, 14);
 G(struct gtask, 66);
+G(struct gnexec, 662);
 
 /* include/regproto.h */
 G(struct reg_rq, 22);

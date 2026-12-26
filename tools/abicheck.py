@@ -19,7 +19,7 @@ root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LISTE = os.path.join(root, 'tests', 'sdk', 'schnittstellen.txt')
 QUELLEN = [     # Datei, Konstanten, Strukturen
     ('include/fapi_abi.h', r'VW_\w+|FAPI_VIOWIN', ['fapi_viowin']),
-    ('include/guiproto.h', r'(?:GN|GQ|GT|EW)_\w+', ['gnhdr', 'gnfr', 'gtask']),
+    ('include/guiproto.h', r'(?:GN|GQ|GT|EW)_\w+', ['gnhdr', 'gnfr', 'gtask', 'gnexec']),
 ]
 
 def lies(p):
