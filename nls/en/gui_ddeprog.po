@@ -28,8 +28,8 @@ msgstr "Control Panel|CONTROL.EXE||0"
 msgid "Druck-Manager|PRINTMAN.EXE||0"
 msgstr "Print Manager|PRINTMAN.EXE||0"
 
-msgid "Zubehör|40|120|450|256|0\000\000\000\000"
-msgstr "Accessories|40|120|450|256|0"
+msgid "Zubehör|8|176|620|190|0\000\000\000\000"
+msgstr "Accessories|8|176|620|190|0"
 
 msgid "Uhr|CLOCK.EXE||0\000\000"
 msgstr "Clock|CLOCK.EXE||0"
@@ -102,3 +102,6 @@ msgstr "Calendar|CALENDAR.EXE||0"
 
 msgid "Objekt-Manager|PACKAGER.EXE||0\000"
 msgstr "Object Packager|PACKAGER.EXE||0"
+
+msgid "Schreibprogramm|WRITE.EXE||0"
+msgstr "Write|WRITE.EXE||0"

@@ -527,7 +527,7 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   Monatsansicht, Termine alle 15, 30 oder 60 Minuten, Spezialzeiten, Notiz
   und Markierungen je Tag, Wecker mit Vorwarnzeit (nur solange das Programm
   läuft), Drucken. Dateiformat `.CAL` nach dem SDK von Windows 3.1, bis
-  61 KB je Kalender. Setup-Diskette 4.
+  61 KB je Kalender. Setup-Diskette 7.
 - **Makrorecorder** `RECORDER.EXE` (`apps/task_recorder.c`): zeichnet
   Tastatur und Maus auf (`GuiJournalRecord`, „Eingaben aufzeichnen und
   abspielen“) und spielt sie auf ein Tastenkürzel ab: im selben oder in
@@ -540,7 +540,7 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   hat Microsoft nicht beschrieben. Start mit Datei und Makro:
   `RECORDER -h ^G DATEI.REC` (`^` Strg, `+` Umschalt, `%` Alt; in CMD
   `^^G`). Tasten an Textfenster und DOS-Boxen zeichnet er nicht auf.
-  Einstellungen in `RECORDER.INI`, Setup-Diskette 5.
+  Einstellungen in `RECORDER.INI`, Setup-Diskette 7.
 - **Objekt-Manager** `PACKAGER.EXE` (`gui/packager/`, Win16-Programm):
   verpackt eine Datei oder eine Befehlszeile als Symbol mit Beschriftung.
   „Paket kopieren“, dann im Zielprogramm „Einfügen“; oder dort „Objekt
@@ -549,7 +549,21 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   Programme und Befehle startet er nur nach einer Nachfrage, denn das
   Dokument kann von Fremden stammen. Er spricht nur OLE 2, Pakete aus
   OLE-1-Dokumenten (Write, Kartei von Windows) liest er nicht. Technik:
-  `docs/GUI-WIN16.md` „Objekt-Manager“. Setup-Diskette 2.
+  `docs/GUI-WIN16.md` „Objekt-Manager“. Setup-Diskette 7.
+- **Schreibprogramm** `WRITE.EXE` (`apps/task_write.c`): Text mit Schriften,
+  fett, kursiv, unterstrichen, hoch- und tiefgestellt, Ausrichtung,
+  Zeilenabstand, Einzüge, Tabulatoren (auch dezimal), Lineal, Kopf- und
+  Fußzeile mit Seitenzahl, Suchen/Ersetzen, Seitenumbruch, Drucken. Bilder
+  aus der Zwischenablage lassen sich verschieben und in der Größe ändern.
+  Liest und schreibt `.WRI` (Windows 3.x) und reinen Text; die Bilder
+  bleiben als Daten erhalten, OLE-Objekte werden angezeigt, aber nicht
+  bearbeitet. Rückgängig holt die letzte Änderung zurück („Alle ersetzen“
+  zählt als eine). Grenzen: 64.000 Zeichen, 40 Bilder. Setup-Diskette 7.
+  Lehren zum Format: Bilder, die Metadateien sind, brauchen im Kopf
+  `mm | 80h`, sonst liest das Write von Windows 3.11 einen alten Kopf mit
+  30 statt 40 Byte; Byte 0 eines Zeichenformats bleibt 0, sonst zeigt es
+  die falsche Schrift; das CR LF des letzten Absatzes steht nicht in der
+  Datei, wohl aber in dessen Endposition.
 
 Dazu wirken jetzt Umlaute als Buchstaben hinter `&` in Menüs und Dialogen
 (Alt+Ü öffnet „Übertragung“; `UPL` in menu.c und dlg.c).
@@ -557,6 +571,10 @@ Dazu wirken jetzt Umlaute als Buchstaben hinter `&` in Menüs und Dialogen
 Geprüft in QEMU (16 und 256 Farben, deutsch und englisch), Terminal auch in
 86Box (386DX/40, COM2 mit 16450): XMODEM mit 38.400 Baud in beide Richtungen
 fehlerfrei. Ein Modem und eine echte Gegenstelle waren nicht dabei.
+Schreibprogramm: LIESMICH-Dateien von Windows 3.11 geöffnet, gespeichert und
+verglichen (Text, Zeichen- und Absatzformate, Seite gleich); eine eigene
+Datei mit Bildern im Write von Windows 3.11 geöffnet, das dabei unter unserer
+Oberfläche lief.
 
 ### Verlorene Zeichenplätze (26.12.2026)
 
@@ -613,7 +631,9 @@ if (GuiOpenClipboard(h)) {                /* lesen, 0 = kein Text da */
   der DOS-Box kommt. Beim Ablegen hängt der Server eine 0 an.
 - `GuiGetClipboardData(fmt, off, buf, n)` liest ab `off` und liefert die
   Zahl der Byte. `GuiGetClipboardSize` nennt die Größe, bei Text samt 0,
-  sonst wie `GlobalSize` ggf. aufgerundet.
+  sonst wie `GlobalSize` ggf. aufgerundet. Liegt nur ein `CF_BITMAP` da
+  (Druck-Taste, Win16-Programme), rechnet der Server es für `CF_DIB` um
+  (6.8, 26.12.2026).
 - Blöcke ab 64 KB legt `GuiSetClipboardPart` in Stücken ab (bis 4 MB,
   `off` steigend ab 0); in der Ablage stehen sie nach dem letzten Stück.
 - Bitmaps und Paletten gehen als Griff (`GuiSetClipboardHandle`,

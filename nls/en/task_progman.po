@@ -427,3 +427,6 @@ msgstr "Recorder"
 
 msgid "Objekt-Manager\000"
 msgstr "Object Packager"
+
+msgid "Schreibprogramm"
+msgstr "Write"

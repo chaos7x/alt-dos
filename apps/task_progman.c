@@ -413,13 +413,14 @@ static void defaults(void)
     def_item(gi, "Systemsteuerung", "CONTROL.EXE", "", 0);
     def_item(gi, "Druck-Manager", "PRINTMAN.EXE", "", 0);
     def_item(gi, "Ablage\0\0\0", "CLIPBRD.EXE", "", 0);
-    gi = def_grp("Zubeh\xF6r\0\0\0\0", 40, 120, 450, 256, 0);
+    gi = def_grp("Zubeh\xF6r\0\0\0\0", 8, 176, 620, 190, 0);
     def_item(gi, "Uhr\0\0", "CLOCK.EXE", "", 0);
     def_item(gi, "Rechner\0\0\0", "CALC.EXE", "", 0);
     def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
     def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
     def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
+    def_item(gi, "Schreibprogramm", "WRITE.EXE", "", 0);
     def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
     def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(gi, "Terminal", "TERMINAL.EXE", "", 0);

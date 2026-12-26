@@ -754,8 +754,27 @@ def i_packager():
     return p
 
 
+def i_write():
+    """Schreibprogramm: beschriebenes Blatt mit Fueller"""
+    p = Pic()
+    p.rect(5, 3, 24, 31, DGRY)                  # Schatten
+    p.rect(3, 1, 22, 29, WHT, BLK)
+    p.rect(6, 4, 11, 9, DBLU)                   # Initiale
+    for y, x, w in ((5, 13, 6), (8, 13, 6), (12, 6, 13), (15, 6, 13),
+                    (18, 6, 11), (21, 6, 8), (24, 6, 6)):
+        p.hline(x, x + w, y, DGRY)
+    for i in range(14):                         # Fueller, Spitze unten links
+        for d, c in ((0, BLK), (1, RED), (2, RED), (3, BLK)):
+            p.line(15 + i + d, 25 - i, 16 + i + d, 25 - i, c)
+    p.line(12, 29, 16, 25, BLK)
+    p.line(13, 29, 18, 26, YEL)
+    p.line(12, 29, 14, 27, BLK)
+    return p
+
+
 ICONS = {
-    'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar, 'RECORDER': i_recorder,
+    'SOL': i_sol, 'WRITE': i_write, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar,
+    'RECORDER': i_recorder,
     'CLIPBRD': i_clipbrd, 'PACKAGER': i_packager,
     'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,

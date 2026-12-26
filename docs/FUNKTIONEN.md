@@ -309,7 +309,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
   Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
   Tastenkürzel abspielen), Objekt-Manager (`PACKAGER.EXE`, eine Datei oder
-  einen Befehl als Symbol in ein Dokument einfügen, OLE 2)
+  einen Befehl als Symbol in ein Dokument einfügen, OLE 2),
+  Schreibprogramm (`WRITE.EXE`, Schriften, Absätze, Bilder, Kopf-/Fußzeile,
+  Drucken, liest und schreibt `.WRI`)
 - Serieller Empfang mit Puffer (6.8, 26.12.2026): COM1–COM4 sammeln über den
   Interrupt je 4 KB, 16550 mit Warteschlange, auf Wunsch RTS/CTS
   (`docs/TREIBER.md` „Serielle Anschlüsse“)
@@ -1732,14 +1734,14 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Partition samt Dateisystem in den freien Platz dahinter wachsen, ohne
   Datenverlust (C: beim Neustart). Alles wird erst vorgemerkt, lässt sich
   zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
-  Gruppe „Verwaltung“ (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
+  Gruppe „Verwaltung“ (neue Installationen), Diskette 7 (`docs/WERKZEUGE.md`
   „DISKMAN“).
 - `DEVMGR` (6.7, 24.12.2026), der Geräte-Manager der Oberfläche: was im
   Rechner steckt als Baum – nach Typ, nach Verbindung oder nach
   Ressourcen –, Geräte ohne Treiber unter „Andere Geräte“; Eigenschaften
   mit Treiberdatei, E/A-Bereichen, IRQ, DMA und wer sie mitbenutzt. Zeigt
   nur an, geändert wird nichts. Gruppe „Verwaltung“ und Systemsteuerung,
-  „System“, Diskette 6
+  „System“, Diskette 7
   (`docs/WERKZEUGE.md` „DEVMGR“).
 - `CFGEDIT` (6.8, 26.12.2026) bearbeitet die CONFIG.SYS im Fenster: ein
   Eintrag je Zeile mit Kästchen zum Abschalten, Erklärung aus der Datei,
@@ -2922,11 +2924,11 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd6.img (je 1,44 MB),
+    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd7.img (je 1,44 MB),
                     #    build/atdos-cd.iso, build/atdos-hd.img und build/atdos-hd600.vhd
 
 Verteilt wird AT-DOS wie MS-DOS 6 auf **Setup-Disketten** – inzwischen
-sechs – oder als Setup-CD (unten). Aufteilung (Stand 23.12.2026,
+sieben – oder als Setup-CD (unten). Aufteilung (Stand 26.12.2026,
 maßgeblich sind die Listen in build.sh):
 
 | Diskette | Inhalt |
@@ -2937,6 +2939,7 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
@@ -2977,12 +2980,12 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    (VirtIO-Dienste); eine erkannte Matrox (MGA) seit 22.12.2026 aktiv; Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
    als REM (HPFS aktiv bei Umwandeln oder HPFS-Ziel, EXT aktiv, wenn SETUP es geladen hat). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
-3. Diskette 1 kopieren, die Disketten 2 bis 5 der Reihe nach anfordern
+3. Diskette 1 kopieren, die Disketten 2 bis 7 der Reihe nach anfordern
    und kopieren (Fortschrittsbalken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
-`\DISK6` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
+`\DISK7` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
 `\DISK2\SETUP.ID` und kopiert alles ohne Diskettenwechsel. Die CD
 startet per El Torito **ohne Diskettenabbild** wie Windows NT: der
 Startblock `boot/cdboot.asm` (2 KB, 286-Code) liest ISO 9660 per INT 13h/42h

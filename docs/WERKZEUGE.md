@@ -925,7 +925,7 @@ Startplatte („In 6.7 mit Start von GPT“). Nur auf `main`.
 Wunsch des Nutzers: ein Festplatten-Manager in der Oberfläche. Bedienung
 nach GParted (Balken je Platte, Änderungen sammeln, dann anwenden), das
 Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
-`apps/task_diskman.c`, `DISKMAN.EXE` in `\DOS`, Diskette 6.
+`apps/task_diskman.c`, `DISKMAN.EXE` in `\DOS`, Diskette 7.
 
 - **Gemeinsames Modell** `apps/partplan.c`/`partplan.h`: aus CFDISK
   herausgelöst – alle Platten einlesen, Zeilen bilden, anlegen, löschen,

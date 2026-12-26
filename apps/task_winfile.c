@@ -299,6 +299,7 @@ static int assoc(const char *file, char *cmd, WORD n)
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
                    ext_is(file, "CAL") ? "CALENDAR.EXE" :
                    ext_is(file, "REC") ? "RECORDER.EXE" :
+                   ext_is(file, "WRI") ? "WRITE.EXE" :
                    ext_is(file, "HLP") ? "WINHELP.EXE" : "NOTEPAD.EXE", n);
         return 1;
     }

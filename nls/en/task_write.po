@@ -1,0 +1,362 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_write.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Schreibprogramm"
+msgstr "Write"
+
+msgid "Die Arbeitsdatei fⁿr Bilder lΣ▀t sich nicht anlegen."
+msgstr "Cannot create the work file for pictures."
+
+msgid "OLE-Objekt"
+msgstr "OLE object"
+
+msgid "Grafik"
+msgstr "Image"
+
+msgid "Das Dokument ist zu gro▀."
+msgstr "The document is too big."
+
+msgid "Zu wenig Speicher."
+msgstr "Out of memory."
+
+msgid "Zu viele Bilder im Dokument."
+msgstr "Too many pictures."
+
+msgid "Arial"
+msgstr "Arial"
+
+msgid "Schreibprogramm - "
+msgstr "Write - "
+
+msgid "Unbenannt"
+msgstr "Untitled"
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "Cannot open the file."
+
+msgid "Die Datei ist beschΣdigt."
+msgstr "The file is damaged."
+
+msgid "Dokument speichern"
+msgstr "Save Document"
+
+msgid "Eine Textdatei enthΣlt keine Formate und Bilder. Trotzdem als Text speichern?"
+msgstr "A text file holds no formats or pictures. Save as text anyway?"
+
+msgid "Die Datei lΣ▀t sich nicht schreiben."
+msgstr "Cannot write the file."
+
+msgid "Fehler beim Schreiben. Bitte unter anderem Namen speichern."
+msgstr "Write error. Please save under another name."
+
+msgid "Die ─nderungen speichern?"
+msgstr "Save the changes?"
+
+msgid " (Zoll):"
+msgstr " (in):"
+
+msgid "Einzⁿge"
+msgstr "Indents"
+
+msgid "&Links"
+msgstr "&Left"
+
+msgid "&Erste Zeile"
+msgstr "&First Line"
+
+msgid "&Rechts"
+msgstr "&Right"
+
+msgid "Tabulatoren"
+msgstr "Tabs"
+
+msgid "&Lage"
+msgstr "&Pos."
+
+msgid "&Dezimal:"
+msgstr "&Decimal:"
+
+msgid "&Alle weg"
+msgstr "&Clear"
+
+msgid "Sie gelten fⁿr das ganze Dokument."
+msgstr "They apply to the whole document."
+
+msgid "Seite einrichten"
+msgstr "Page Layout"
+
+msgid "RΣnder (Zoll)"
+msgstr "Margin (in)"
+
+msgid "RΣnder (cm)"
+msgstr "Margin (cm)"
+
+msgid "&Links:"
+msgstr "&Left:"
+
+msgid "&Rechts:"
+msgstr "&Right:"
+
+msgid "&Oben:"
+msgstr "&Top:"
+
+msgid "&Unten:"
+msgstr "&Bott.:"
+
+msgid "&Seitenzahlen ab:"
+msgstr "&Page numbers:"
+
+msgid "Papier &A4"
+msgstr "Paper &A4"
+
+msgid "US &Letter"
+msgstr "US L&etter"
+
+msgid "Fu▀zeile"
+msgstr "Footer"
+
+msgid "Kopfzeile\000"
+msgstr "Header"
+
+msgid "&Text:"
+msgstr "&Text:"
+
+msgid "&&p = Seitenzahl"
+msgstr "&&p = page no."
+
+msgid "&Mitte\000"
+msgstr "&Center"
+
+msgid "Auch auf der &ersten Seite"
+msgstr "On the &first page too"
+
+msgid "&Alles\000"
+msgstr "&All"
+
+msgid "&Seiten:"
+msgstr "&Pages:"
+
+msgid "bis"
+msgstr "to"
+
+msgid "&Exemplare:"
+msgstr "&Copies:"
+
+msgid "Gehe zu Seite"
+msgstr "Go To Page"
+
+msgid "&Seite:"
+msgstr "&Page:"
+
+msgid "Bitte erst ein Bild markieren."
+msgstr "Select a picture first."
+
+msgid "Bild"
+msgstr "Size"
+
+msgid "&Abstand links"
+msgstr "&Left offset"
+
+msgid "&Breite"
+msgstr "&Width"
+
+msgid "&Original"
+msgstr "&Original"
+
+msgid "Der Text kommt nicht vor."
+msgstr "The text was not found."
+
+msgid "Suchen"
+msgstr "Find"
+
+msgid " mal ersetzt."
+msgstr " replaced."
+
+msgid "Ersetzen"
+msgstr "Replace"
+
+msgid "&Suchen nach:"
+msgstr "&Find what:"
+
+msgid "&Ersetzen durch:"
+msgstr "&Replace with:"
+
+msgid "Nur &ganzes Wort"
+msgstr "&Whole word only"
+
+msgid "&Gro▀/klein beachten"
+msgstr "&Match case"
+
+msgid "&Weitersuchen"
+msgstr "Find &Next"
+
+msgid "E&rsetzen"
+msgstr "R&eplace"
+
+msgid "&Alle ersetzen"
+msgstr "Replace &All"
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "Dokument ÷ffnen"
+msgstr "Open Document"
+
+msgid "Texte gestalten und drucken"
+msgstr "Write and print documents"
+
+msgid "Seite "
+msgstr "Page "
+
+msgid "WRITE läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "WRITE needs the GUI.\r\n"
+
+msgid "iMeasure"
+msgstr "iMeasure"
+
+msgid "Schreiben"
+msgstr "Schreiben"
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&╓ffnen..."
+msgstr "&Open..."
+
+msgid "&Speichern\tStrg+S"
+msgstr "&Save\tCtrl+S"
+
+msgid "Speichern &unter..."
+msgstr "Save &As..."
+
+msgid "&Drucken..."
+msgstr "&Print..."
+
+msgid "Seiten&umbruch"
+msgstr "&Repaginate"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&RⁿckgΣngig\tStrg+Z"
+msgstr "&Undo\tCtrl+Z"
+
+msgid "&Ausschneiden\tStrg+X"
+msgstr "Cu&t\tCtrl+X"
+
+msgid "&Kopieren\tStrg+C"
+msgstr "&Copy\tCtrl+C"
+
+msgid "&Einfⁿgen\tStrg+V"
+msgstr "&Paste\tCtrl+V"
+
+msgid "A&lles markieren\tStrg+A"
+msgstr "Select &All\tCtrl+A"
+
+msgid "&Bildgr÷▀e..."
+msgstr "Pict&ure..."
+
+msgid "&Suchen"
+msgstr "F&ind"
+
+msgid "&Suchen..."
+msgstr "&Find..."
+
+msgid "&Weitersuchen\tF3"
+msgstr "Find &Next\tF3"
+
+msgid "&Ersetzen..."
+msgstr "&Replace..."
+
+msgid "&Gehe zu Seite...\tF4"
+msgstr "&Go To Page...\tF4"
+
+msgid "&Zeichen"
+msgstr "&Char"
+
+msgid "&Normal\tF5"
+msgstr "&Normal\tF5"
+
+msgid "&Fett\tStrg+F"
+msgstr "&Bold\tCtrl+B"
+
+msgid "&Kursiv\tStrg+K"
+msgstr "&Italic\tCtrl+I"
+
+msgid "&Unterstrichen\tStrg+U"
+msgstr "&Underline\tCtrl+U"
+
+msgid "&Hochgestellt"
+msgstr "&Superscript"
+
+msgid "&Tiefgestellt"
+msgstr "Subs&cript"
+
+msgid "Schrift &verkleinern"
+msgstr "&Reduce Font"
+
+msgid "Schrift ver&gr÷▀ern"
+msgstr "&Enlarge Font"
+
+msgid "&Schriftart..."
+msgstr "&Fonts..."
+
+msgid "&Absatz"
+msgstr "&Para"
+
+msgid "&Normal"
+msgstr "&Normal"
+
+msgid "&Linksbⁿndig"
+msgstr "&Left"
+
+msgid "&Zentriert"
+msgstr "&Centered"
+
+msgid "&Rechtsbⁿndig"
+msgstr "&Right"
+
+msgid "&Blocksatz"
+msgstr "&Justified"
+
+msgid "&Einzeilig"
+msgstr "&Single"
+
+msgid "&1╜-zeilig"
+msgstr "&1╜ Space"
+
+msgid "Z&weizeilig"
+msgstr "&Double"
+
+msgid "E&inzⁿge..."
+msgstr "&Indents..."
+
+msgid "D&okument"
+msgstr "&Document"
+
+msgid "&Kopfzeile..."
+msgstr "&Header..."
+
+msgid "&Fu▀zeile..."
+msgstr "&Footer..."
+
+msgid "&Lineal"
+msgstr "&Ruler"
+
+msgid "&Tabulatoren..."
+msgstr "&Tabs..."
+
+msgid "&Seite einrichten..."
+msgstr "&Page Layout..."
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "&Info...\000"
+msgstr "&About..."
+
+msgid "Schreibprogramm|*.WRI|Text|*.TXT|Alle Dateien|*.*"
+msgstr "Write|*.WRI|Text|*.TXT|All Files|*.*"
