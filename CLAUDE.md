@@ -58,9 +58,10 @@ bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
-freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**. Ein Push
-dorthin baut das Release `v6.7` (neueste) neu, daher Korrekturen auf
-`main` sammeln und erst auf Wort des Nutzers als 6.7.1 mit Testfassung per
+freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
+Seit 26.12.2026 steht dort **6.7.1 zur Prüfung**: ein Push baut nur die
+Testfassung `test-6.7.1`, `v6.7` bleibt unverändert die neueste, Freigabe
+erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
 `cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
 `--latest=false` eintragen (`docs/VERSIONEN.md`).

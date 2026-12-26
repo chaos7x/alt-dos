@@ -491,7 +491,7 @@ VIOSER, VIORNG, VIOBAL, EMU387 – je ein `case DRV_INFO` und
 `#include "drvinfo.h"`.
 
 Druck-DDI: `include/pdi.h`, `pdr/` (PCL.PDR, PS.PDR, Bau in build.sh,
-HDSYS6 (Diskette 6)), `gui/pdi.c`, `gui/pdev.h`, `gui/print.c`, `fd_e` in
+`HDSYS6`, Diskette 6), `gui/pdi.c`, `gui/pdev.h`, `gui/print.c`, `fd_e` in
 `gui/commdlg.c`; braucht DosLoadModule (auf 5.x seit dem Rückport aus
 6.5 vorhanden).
 

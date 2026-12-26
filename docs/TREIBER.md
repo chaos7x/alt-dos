@@ -1810,7 +1810,7 @@ Treiberplatz mehr frei“.
 ## Serielle Anschlüsse (6.8, 26.12.2026)
 
 `kernel/comirq.c` (KTEXT5) bedient COM1 bis COM4, solange ein Programm sie
-offen hat. Bis 6.7 fragte `com_io` nur ab: Ein 8250 hält ein einziges Zeichen,
+offen hat. Bis 6.7 (vor 6.7.1) fragte `com_io` nur ab: Ein 8250 hält ein einziges Zeichen,
 beim Empfang ging daher fast alles verloren.
 
 - Empfang über IRQ 4 (COM1/COM3) bzw. IRQ 3 (COM2/COM4) in einen Ring von
