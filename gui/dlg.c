@@ -217,12 +217,14 @@ static void dlg_cmd(HWND d, WORD id, HWND c)
     post_msg(d, WM_COMMAND, id, MAKELONG(c, 0));
 }
 
+/* Grossbuchstabe (ANSI, auch Umlaute) fuer Buchstaben hinter '&' */
+#define UPL(c) (BYTE)(((c) >= 'a' && (c) <= 'z') || ((c) >= 0xE0 && (c) != 0xF7 && (c) != 0xFF) ? (c) - 32 : (c))
 static BYTE mnem_of(LPCSTR s)
 {
     for (; *s; s++)
         if (*s == '&' && s[1] && s[1] != '&') {
             BYTE c = s[1];
-            return (BYTE)(c >= 'a' && c <= 'z' ? c - 32 : c);
+            return UPL(c);
         } else if (*s == '&')
             s++;
     return 0;
@@ -384,7 +386,7 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
         !((WORD)send_msg(GetFocus(), WM_GETDLGCODE, 0, 0) & (DLGC_WANTCHARS | DLGC_WANTALLKEYS)))) {
         BYTE u = (BYTE)m->wParam;
         short i, n = child_cnt(d);
-        if (u >= 'a' && u <= 'z') u -= 32;
+        u = UPL(u);
         for (i = 0; i < n; i++) {
             HWND c = child_n(d, i);
             struct wnd FAR *cw = wptr(c);

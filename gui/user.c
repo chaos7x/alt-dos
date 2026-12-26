@@ -3222,7 +3222,8 @@ static void key_event(WORD k)
     keystate[vk] = 0x80;
     post_msg(h, (sh & KBDSHIFT_ALT) || vk == 0x79 ? WM_SYSKEYDOWN : WM_KEYDOWN, vk, lp);
     if ((sh & KBDSHIFT_ALT) && ch <= ' ' && scn >= 0x10 && scn <= 0x32)
-        ch = altkey[scn - 0x10];                /* Alt+Buchstabe: nur Scancode */
+        ch = scn == 0x1A ? 0xFC : scn == 0x27 ? 0xF6 : scn == 0x28 ? 0xE4  /* ue oe ae */
+           : altkey[scn - 0x10];                /* Alt+Buchstabe: nur Scancode */
     if ((sh & KBDSHIFT_ALT) && scn == 0x39)
         ch = ' ';                               /* Alt+Leertaste         */
     if (!ch && scn == 0x12 && (sh & (KBDSHIFT_ALTGR | KBDSHIFT_ALT)) == KBDSHIFT_ALTGR)
