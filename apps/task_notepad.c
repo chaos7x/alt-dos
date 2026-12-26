@@ -7,7 +7,8 @@
  * gaengig, Ausschneiden/Kopieren/Einfuegen, Alles markieren, Suchen und
  * Weitersuchen (F3), Zeichensatz DOS (OEM, Vorgabe - Dateien aus CMD und
  * EDIT) oder Windows (ANSI). LF allein wird beim Laden zu CR LF. Datei als
- * Argument. FX-Prozess neben GUI.EXE.
+ * Argument. Drucken mit Dateiname als Kopf- und Seitenzahl als Fusszeile,
+ * Uhrzeit/Datum (F5) im Format aus WIN.INI [intl]. FX-Prozess neben GUI.EXE.
  */
 #include "fapi.h"
 #include "util.h"
@@ -22,6 +23,7 @@
 #define ID_SPEICH   102
 #define ID_SPUNTER  103
 #define ID_ENDE     104
+#define ID_DRUCKEN  105
 #define ID_UNDO     110
 #define ID_CUT      111
 #define ID_COPY     112
@@ -30,6 +32,7 @@
 #define ID_ALL      115
 #define ID_SUCHEN   116
 #define ID_WEITER   117
+#define ID_ZEIT     118
 #define ID_OEM      120
 #define ID_ANSI     121
 #define ID_INFO     130
@@ -238,6 +241,202 @@ static void find_next(void)
     GuiMessageBox(hmain, line, "Suchen", MB_OK | MB_ICONINFORMATION);
 }
 
+/* ---- Uhrzeit und Datum ------------------------------------------------------ */
+static char *num2(char *p, WORD v, int zwei)
+{
+    if (v >= 1000) *p++ = (char)('0' + v / 1000);
+    if (v >= 100) *p++ = (char)('0' + v / 100 % 10);
+    if (zwei || v >= 10) *p++ = (char)('0' + v / 10 % 10);
+    *p++ = (char)('0' + v % 10);
+    return p;
+}
+
+static void intl(const char *key, const char *def, char *d, short n)
+{
+    GuiGetProfile("WIN.INI", "intl", key, def, d, n);
+}
+
+static void put_time(void)
+{
+    static WORD dt[2];
+    static char sep[10];
+    WORD v[3], y, hh, i, k = 0, order = GuiGetProfileInt("WIN.INI", "intl", "iDate", 1);
+    char *p = line;
+    DosGetDateTime(dt);
+    hh = dt[1] >> 11;                           /* Uhrzeit              */
+    intl("sTime", ":", sep, 2);
+    if (GuiGetProfileInt("WIN.INI", "intl", "iTime", 1))
+        p = num2(p, hh, 1);
+    else
+        p = num2(p, hh % 12 ? hh % 12 : 12, 0);
+    *p++ = sep[0] ? sep[0] : ':';
+    p = num2(p, (dt[1] >> 5) & 63, 1);
+    if (hh >= 12) intl("s2359", "", sep, sizeof(sep));
+    else          intl("s1159", "", sep, sizeof(sep));
+    if (sep[0]) *p++ = ' ';
+    scopy(p, sep, sizeof(sep));
+    p += slen(p);
+    *p++ = ' ';
+    intl("sShortDate", "", buf, 40);            /* yy = zweistellig     */
+    for (i = 0; buf[i]; i++)
+        k += buf[i] == 'y';
+    y = 1980 + (dt[0] >> 9);
+    if (k && k <= 2)
+        y %= 100;
+    v[order == 1 ? 0 : order == 2 ? 2 : 1] = dt[0] & 31;
+    v[order == 0 ? 0 : 1] = (dt[0] >> 5) & 15;
+    v[order == 2 ? 0 : 2] = y;
+    intl("sDate", ".", sep, 2);
+    for (i = 0; i < 3; i++) {
+        if (i) *p++ = sep[0] ? sep[0] : '.';
+        p = num2(p, v[i], 1);
+    }
+    *p = 0;
+    GuiSendMessageStr(hed, EM_REPLACESEL, 0, line);
+}
+
+/* ---- Drucken ------------------------------------------------------------------
+   Schrift gleicher Breite (10 Punkt), daher Umbruch nach Zeichen je Zeile;
+   Kopf: Dateiname, Fuss: Seite. Rand 3/4 Zoll. */
+static struct {
+    HDC dc;
+    short x, top, y, bot, foot, ch, w;          /* Druckerpunkte        */
+    WORD page;
+    BYTE open, err;
+} pr;
+
+static void pr_center(short y, const char *s)
+{
+    short n = slen(s), w = LOWORD(GuiGetTextExtent(pr.dc, s, n));
+    GuiTextOut(pr.dc, pr.x + (w < pr.w ? (pr.w - w) / 2 : 0), y, s, n);
+}
+
+static void pr_end(void)
+{
+    char *p;
+    if (!pr.open)
+        return;
+    scopy(line, "Seite ", 32);
+    p = num2(line + slen(line), pr.page, 0);
+    *p = 0;
+    pr_center(pr.foot, line);
+    if (GuiEndPage(pr.dc) <= 0)
+        pr.err = 1;
+    pr.open = 0;
+}
+
+static void pr_line(const char *s, short n)
+{
+    const char *f = file, *p;
+    if (pr.open && pr.y + pr.ch > pr.bot)
+        pr_end();
+    if (pr.err)
+        return;
+    if (!pr.open) {
+        if (GuiStartPage(pr.dc) <= 0) {
+            pr.err = 1;
+            return;
+        }
+        pr.open = 1;
+        pr.page++;
+        for (p = file; *p; p++)
+            if (*p == '\\' || *p == ':')
+                f = p + 1;
+        pr_center(pr.top - 2 * pr.ch, *f ? f : "(unbenannt)");
+        pr.y = pr.top;
+    }
+    if (n)
+        GuiTextOut(pr.dc, pr.x, pr.y, s, n);
+    pr.y += pr.ch;
+}
+
+static void print_text(void)
+{
+    static LOGFONT lf;
+    static TEXTMETRIC tm;
+    static char zl[256];                        /* Druckzeile           */
+    HFONT f;
+    short dpi, mg, k = 0, cols;
+    WORD len = GuiGetWindowTextLength(hed), off, n, i;
+    BYTE voll = 0;                              /* gerade umbrochen     */
+
+    pr.dc = GuiCreateDC(0, "", 0);
+    if (!pr.dc) {
+        GuiMessageBox(hmain, "Es ist kein Drucker eingerichtet.", "Drucken",
+                      MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    GuiSetCursor(GuiLoadCursor(IDC_WAIT));
+    dpi = GuiGetDeviceCaps(pr.dc, 90);          /* LOGPIXELSY           */
+    if (dpi < 50) dpi = 300;
+    lf.lfHeight = -(short)((dpi * 5 + 18) / 36);        /* 10 Punkt     */
+    lf.lfWeight = 400;
+    lf.lfPitchAndFamily = 0x31;                 /* FIXED_PITCH|FF_MODERN */
+    scopy(lf.lfFaceName, "Courier New", sizeof(lf.lfFaceName));
+    f = GuiCreateFontIndirect(&lf);
+    GuiSelectObjectB(pr.dc, f);
+    GuiGetTextMetrics(pr.dc, &tm);
+    pr.ch = tm.tmHeight + tm.tmExternalLeading;
+    mg = dpi / 4 * 3;
+    pr.x = mg;
+    pr.w = GuiGetDeviceCaps(pr.dc, 8) - 2 * mg;
+    pr.top = mg + 2 * pr.ch;
+    pr.foot = GuiGetDeviceCaps(pr.dc, 10) - mg - pr.ch;
+    pr.bot = pr.foot - pr.ch;
+    pr.page = 0;
+    pr.open = pr.err = 0;
+    n = LOWORD(GuiGetTextExtent(pr.dc, "0000000000", 10));
+    cols = n ? (WORD)pr.w / ((n + 9) / 10) : 80;
+    if (cols > sizeof(zl)) cols = sizeof(zl);
+    if (cols < 10) cols = 10;
+
+    if (GuiStartDoc(pr.dc, file[0] ? file : "Notizen") <= 0)
+        pr.err = 1;
+    for (off = 0; !pr.err && off < len; off += n) {
+        n = GuiGetTextPart(hed, off, buf, CHUNK);
+        if (!n)
+            break;
+        for (i = 0; i < n && !pr.err; i++) {
+            char c = buf[i];
+            if (c == '\r')
+                continue;
+            if (c == '\n') {
+                if (!voll || k)                 /* genau volle Zeile:   */
+                    pr_line(zl, k);             /* keine leere danach   */
+                k = voll = 0;
+                continue;
+            }
+            voll = 0;
+            if (c == '\f') {
+                if (k) pr_line(zl, k);
+                k = 0;
+                pr_end();
+                continue;
+            }
+            do
+                zl[k++] = c == '\t' ? ' ' : c;
+            while (c == '\t' && (k & 7) && k < cols);
+            if (k >= cols) {
+                pr_line(zl, k);
+                k = 0;
+                voll = 1;
+            }
+        }
+    }
+    if (!pr.err && (k || !pr.page))
+        pr_line(zl, k);
+    pr_end();
+    if (!pr.err)
+        GuiEndDoc(pr.dc);
+    GuiSelectObjectB(pr.dc, GuiGetStockObject(SYSTEM_FONT));
+    GuiDeleteObject(f);
+    GuiDeleteDC(pr.dc);
+    GuiSetCursor(GuiLoadCursor(IDC_ARROW));
+    if (pr.err)
+        GuiMessageBox(hmain, "Der Text lie\xDF sich nicht drucken.", "Drucken",
+                      MB_OK | MB_ICONEXCLAMATION);
+}
+
 /* ---- Fenster ------------------------------------------------------------------ */
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -277,6 +476,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         case ID_SPEICH: save(); return 0;
         case ID_SPUNTER: save_as(); return 0;
+        case ID_DRUCKEN: print_text(); return 0;
         case ID_ENDE: GuiPostMessage(h, WM_CLOSE, 0, 0); return 0;
         case ID_UNDO: GuiSendMessage(hed, WM_UNDO, 0, 0); return 0;
         case ID_CUT: GuiSendMessage(hed, WM_CUT, 0, 0); return 0;
@@ -284,6 +484,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_PASTE: GuiSendMessage(hed, WM_PASTE, 0, 0); return 0;
         case ID_DEL: GuiSendMessage(hed, WM_CLEAR, 0, 0); return 0;
         case ID_ALL: GuiSendMessage(hed, EM_SETSEL, 0, MAKELONG(0, 0xFFFF)); return 0;
+        case ID_ZEIT: put_time(); return 0;
         case ID_SUCHEN:
             if (GuiInputBox(h, "Suchen", "Suchen nach:", pat, sizeof(pat)))
                 find_next();
@@ -333,6 +534,8 @@ void main(void)
     GuiAppendMenu(m1, MF_STRING, ID_SPEICH, "&Speichern");
     GuiAppendMenu(m1, MF_STRING, ID_SPUNTER, "Speichern &unter...");
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m1, MF_STRING, ID_DRUCKEN, "&Drucken");
+    GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();
     GuiAppendMenu(m2, MF_STRING, ID_UNDO, "&R\xFC" "ckg\xE4ngig\tStrg+Z");
@@ -343,6 +546,7 @@ void main(void)
     GuiAppendMenu(m2, MF_STRING, ID_DEL, "&L\xF6schen\tEntf");
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, MF_STRING, ID_ALL, "Alles &markieren");
+    GuiAppendMenu(m2, MF_STRING, ID_ZEIT, "Uhrzeit/&Datum\tF5");
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, MF_STRING, ID_SUCHEN, "&Suchen...");
     GuiAppendMenu(m2, MF_STRING, ID_WEITER, "&Weitersuchen\tF3");
@@ -371,6 +575,10 @@ void main(void)
     while (GuiGetMessage(&msg, 0, 0, 0)) {
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_F3) {
             GuiPostMessage(hmain, WM_COMMAND, ID_WEITER, 0);
+            continue;
+        }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F5) {
+            put_time();
             continue;
         }
         GuiTranslateMessage(&msg);

@@ -446,6 +446,43 @@ Geprüft in QEMU: Datei mit CP437-Umlauten und LF-Zeile laden, tippen,
 Suchen (Fund markiert), Speichern (Bytes wieder CP437, CR LF), Speichern
 unter neben die Datei.
 
+Seit 6.8 (26.12.2026): **Drucken** in Courier New 10 Punkt über
+`GuiCreateDC`/`GuiStartDoc`, Umbruch nach Zeichen, Tabulator 8, Dateiname
+oben, „Seite n“ unten, Seitenvorschub (0Ch) beginnt eine neue Seite.
+**Uhrzeit/Datum** (F5) im Format aus WIN.INI `[intl]` (iDate, iTime, sDate,
+sTime, s1159/s2359, sShortDate). QEMU mit PostScript an LPT1, Seiten mit
+Ghostscript angesehen.
+
+## Rechner, wissenschaftliche Ansicht (6.8, 26.12.2026)
+
+Ansicht/Wissenschaftlich (gemerkt in WIN.INI `[Calc] View`). Kein
+Koprozessor, keine Gleitkommazahlen: dieselben Dezimalzahlen mit 36 Stellen,
+nur wandert das Komma (`sc`) für die Reihen von 12 auf 24 Stellen, damit die
+12 gezeigten stimmen. sin/cos: Rest zum Viertelkreis noch in der gewählten
+Einheit (sin 180° ist deshalb genau 0), dann Taylor-Reihe; ln über artanh,
+arctan nach zweimal halbiertem Winkel, e^x als Zehnerpotenz mal Rest. Grenze
+bleibt 24 Stellen vor dem Komma (24!, 10^23), darüber „Fehler“. Hex, Okt und
+Bin: 32 Bit ohne Vorzeichen, negative Zahlen als Zweierkomplement. Der
+Rechenteil lief auf dem Host gegen mpmath: 905 Werte, Abweichung höchstens
+eine Einheit der 12. Nachkommastelle bzw. ab der 22. gültigen Stelle.
+
+## Druck-Taste (6.8, 26.12.2026)
+
+`prt_key` in kbd.c erkennt E0 37h bzw. Alt+54h, `vio_prt_key` (vio.c) legt
+einmal je Druck `KEY_PRTSC` (03FFh) bzw. `KEY_ALTPRTSC` (04FFh) in den
+Tastenring der GUI, auch wenn gerade ein Konsolenfenster (CONHOST) die Tasten
+hat – es holt sie sich mit dem WM_KEYUP von VK_SNAPSHOT zurück. `sys_key`
+(gui/clipbd.c) kopiert den Bildschirm bzw. das aktive Fenster nach CF_BITMAP,
+bei 256 Farben dazu CF_PALETTE; danach bekommt das Fenster mit dem Fokus wie
+unter Windows nur WM_KEYUP. DOS-Boxen im Vollbild behalten die Taste
+(INT 5). Geprüft in QEMU und 86Box (386DX/40 4 MB in 16 Farben, P3B-F in
+256 Farben): Druck, Alt+Druck, Einfügen in Paintbrush.
+
+Dabei behoben: `GetDIBits` schrieb Zeilen hinter 64 KB wieder an den Anfang
+des Puffers; `_lwrite` hinter dem Dateiende schrieb ans alte Ende statt die
+Datei wie DOS zu verlängern (Win16-Programme, die erst die Daten und dann den
+Kopf schreiben).
+
 ## Zwischenablage für eigene Programme (6.7, 23.12.2026)
 
 `atgui.h` hat die Zwischenablage von Windows, bis auf einen Unterschied:

@@ -32,6 +32,10 @@ Dateinamen von Programmen, Klängen und Demos sind englisch (Wunsch des
 Nutzers, 24.12.2026: DRUCKMAN -> PRINTMAN usw., `docs/FUNKTIONEN.md`);
 die Texte darin bleiben deutsch mit `LANG=EN`-Übersetzung.
 
+Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`,
+`KEY_PRTSC`, `KEY_ALTPRTSC`, `include/fapi_abi.h`) verteilt `sys_key` in
+`gui/clipbd.c`; Druck-Taste: `docs/GUI-NATIV.md` „Druck-Taste“ (26.12.2026).
+
 Fremde Programme, Abbilder und Daten (MS-DOS, Windows, Office, Spiele,
 Schriften, Uploads des Nutzers) nur zum Testen unter /tmp/claude-0, nie
 ins Repository oder auf die Disketten. Doku (README, CLAUDE.md, `docs/`)

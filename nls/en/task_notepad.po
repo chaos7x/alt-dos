@@ -119,3 +119,21 @@ msgstr "&Options"
 
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "Es ist kein Drucker eingerichtet."
+msgstr "No printer is installed."
+
+msgid "Drucken"
+msgstr "Print"
+
+msgid "Seite "
+msgstr "Page "
+
+msgid "Der Text lie▀ sich nicht drucken."
+msgstr "The text could not be printed."
+
+msgid "&Drucken"
+msgstr "&Print"
+
+msgid "Uhrzeit/&Datum\tF5"
+msgstr "Time/&Date\tF5"

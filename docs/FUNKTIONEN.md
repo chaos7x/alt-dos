@@ -284,9 +284,20 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
   (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
-  Repository (BSD-3-Clause bzw. LGPL-2.1-or-later), englisch. Im
+  Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
   Programm-Manager unter „Zubehör“ und „Spiele“. Auf der Platte und
-  Setup-Diskette 5
+  Setup-Diskette 5. Kartei und (seit 6.8) Paintbrush sind deutsch, mit
+  `SET LANG=EN` Paintbrush englisch
+- Paintbrush seit 6.8 (26.12.2026) weitgehend neu: Text mit
+  Schriftwahl, Kurve, Vieleck, freie Auswahl, Sprühdose, Farbe aufnehmen,
+  Lupe (2/4/8-fach mit Raster), Auswahl verschieben/kopieren (Strg),
+  Rückgängig, Bild umkehren/spiegeln/drehen/Größe, Öffnen und Speichern
+  (1/4/8/24 Bit, liest auch RLE und OS/2-Bitmaps, bis 2048×2048),
+  Drucken, Nachfrage bei Änderungen
+- Druck-Taste (6.8, 26.12.2026): Druck legt in der Oberfläche den ganzen
+  Bildschirm, Alt+Druck das aktive Fenster als Bild in die Zwischenablage
+  (`docs/GUI-NATIV.md` „Druck-Taste“); im DOS-Vollbild bekommt sie weiter
+  die Box
 - „Dateien“ (`WINFILE.EXE`, vorher `DATEIEN.EXE`, 6.5, nach dem Vorbild des Datei-Managers von
   Microsoft – MIT-Quelltext – und der Fassung von H. Schinagl, eigener
   Code, FX-Prozess mit langen Namen): Laufwerksleiste, mehrere
@@ -309,13 +320,17 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   die Standarddialoge, Rückgängig, Zwischenablage, Alles markieren,
   Suchen/Weitersuchen (F3), Zeichensatz DOS (Codepage, Vorgabe) oder
   Windows (ANSI), LF-Dateien werden beim Laden zu CR LF, Nachfrage bei
-  Änderungen (auch beim Beenden der Oberfläche)
+  Änderungen (auch beim Beenden der Oberfläche); seit 6.8 Drucken
+  (Dateiname als Kopf-, Seitenzahl als Fußzeile) und Uhrzeit/Datum (F5)
 - Uhr, Rechner, Systeminfo (`CLOCK.EXE`, `CALC.EXE`, `SYSINFO.EXE`, 6.5,
   eigene Entwürfe, FX-Prozesse): Zifferblatt mit drei Zeigern und Datum
   (ohne Flackern über ein Speicherbild), Taschenrechner mit Dezimal-
   arithmetik ohne Gleitkomma (36 Stellen, 12 hinter dem Komma; Maus und
   Tastatur; Punkt vor Strich und Klammern, abschaltbar, x^y, Wurzel, 1/x,
-  Prozent, Speicher, Zwischenablage). Systeminfo ist seit 6.8 die
+  Prozent, Speicher, Zwischenablage; seit 6.8 Ansicht „Wissenschaftlich“:
+  Winkelfunktionen samt Umkehrung in Grad/Bogenmaß/Neugrad, ln, log, e^x,
+  10^x, gebrochene Potenzen, n! bis 24, Mod, Int, Hex/Okt/Bin mit 32 Bit
+  und And/Or/Xor/Not/Lsh/Rsh). Systeminfo ist seit 6.8 die
   „Diagnose“: zehn Seiten zu Version, System, Anzeige, Laufwerken,
   Speicher, Treibern, Diensten, Ressourcen (IRQ, DMA, Ports, PCI),
   Umgebung und Netzwerk, dazu ein Bericht als Textdatei
