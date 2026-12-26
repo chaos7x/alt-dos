@@ -640,14 +640,20 @@ static void ed_run(HDC dc, short x0, short y, short lh, const char FAR *lb,
 static HWND er_done;                    /* Grund eben gefuellt (WM_ERASEBKGND) */
 static void paint(struct ed FAR *e, struct wnd FAR *w, WORD wp)
 {
-    static struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
+    /* nicht static: BeginPaint und WM_CTLCOLOR koennen an andere Tasks
+       abgeben. Zeichnete dabei ein Textfeld eines anderen Programms, gab
+       dieses hier danach dessen DC frei und der eigene blieb belegt - nach
+       etwa zehn offenen Notizen waren alle 64 DCs weg, und auf dem
+       Bildschirm kam nichts mehr an (26.12.2026) */
+    struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
     HDC dc = (er_done = 0, ctl_bp(e->h, wp, (void FAR *)&ps));
     char FAR *t = T(e);
     short r = rows(e), x0 = w->cr.left + 2 + e->il, y0 = w->cr.top + 1 + e->it, k;
     WORD a = e->sa < e->sc ? e->sa : e->sc, b = e->sa < e->sc ? e->sc : e->sa;
     int foc = GetFocus() == e->h, nohide = (w->style & 0x0100) != 0;  /* ES_NOHIDESEL */
-    static BYTE __far fg;               /* -zu: nicht auf dem Stapel     */
-    static RECT __far cr;
+    BYTE fg;
+    RECT cr;
+    int filled = er_done == e->h;
     static char __far lb[SCR_WMAX / FONT_W];    /* vorher 96 Spalten: rechts
                                            davon fehlte Text (ab 800x600) */
     if (!e->ml)
@@ -658,8 +664,8 @@ static void paint(struct ed FAR *e, struct wnd FAR *w, WORD wp)
     GetClientRect(e->h, &cr);
     /* hat BeginPaint den Grund eben gefuellt, nur noch die Farben holen -
        NOTEPAD fuellte sein ganzes Feld zweimal */
-    if (!ctl_color(e->h, dc, 1, er_done == e->h ? 0 : (const RECT FAR *)&cr, &fg) &&
-        er_done != e->h)
+    if (!ctl_color(e->h, dc, 1, filled ? 0 : (const RECT FAR *)&cr, &fg) &&
+        !filled)
         dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
     for (k = 0; k < r && e->top + k < e->nl; k++) {
         WORD ln = e->top + k, i = LS(e)[ln], en = line_end(e, ln), c = 0, n = 0, cc = cols(e);
@@ -966,7 +972,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         show_caret(e);
         return 0;
     case WM_ERASEBKGND: {               /* 3.1: Grund mit dem Pinsel des */
-        static RECT __far er;           /* Elternteils (R_CTL)           */
+        RECT er;                        /* Elternteils (R_CTL)           */
         GetClientRect(h, &er);
         if (ctl_color(h, (HDC)wp, 1, &er, 0))
             er_done = h;
