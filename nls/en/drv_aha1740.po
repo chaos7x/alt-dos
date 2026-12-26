@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/aha1740.c, Englisch (docs/MEHRSPRACHIG.md); die uebrigen Texte
+# (scsilib.h) stehen schon in drv_ncr8xx.po
+
+msgid "  AHA1740.SYS: keine AHA-174x gefunden\n"
+msgstr "  AHA1740.SYS: no AHA-174x found\n"
+
+msgid "  AHA1740.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  AHA1740.SYS: ports already used by another driver\n"
+
+msgid "  AHA1740.SYS: Karte im Standardmodus (AHA154X.SYS nehmen)\n"
+msgstr "  AHA1740.SYS: card in standard mode (use AHA154X.SYS)\n"
+
+msgid "  AHA1740.SYS: Karte antwortet nicht auf den Reset\n"
+msgstr "  AHA1740.SYS: card does not answer the reset\n"
+
+msgid "h, kein IRQ (/I:n), Abfragebetrieb, SCSI-ID "
+msgstr "h, no IRQ (/I:n), polling mode, SCSI ID "

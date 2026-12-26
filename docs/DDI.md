@@ -72,7 +72,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 
 | Klasse | Schnittstelle | Ist | Maßnahme |
 |---|---|---|---|
-| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI; seit 6.7 AIC6360, AM53C974, seit 6.8 BUSLOGIC, QLOGIC) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
+| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI; seit 6.7 AIC6360, AM53C974, seit 6.8 BUSLOGIC, QLOGIC, AHA1740) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
 | Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
@@ -121,7 +121,7 @@ was fehlt, ist nur:
     Treiber außer den Plattentreibern, bis sie es lernen). IFS-Module
     fragt er nicht (andere Befehlsnummern).
   - Treiber: `drivers/drvinfo.h` `drv_info_put()`; AHA154X, AHCI,
-    AIC6360, AIC7XXX, AM53C974, BUSLOGIC, QLOGIC, IDE, NCR5380, NCR8XX, VIOBLK, VIOSCSI, UHCI, PCMCIA; seit
+    AIC6360, AIC7XXX, AM53C974, BUSLOGIC, QLOGIC, AHA1740, IDE, NCR5380, NCR8XX, VIOBLK, VIOSCSI, UHCI, PCMCIA; seit
     dem Durchgang der übrigen Klassen (17.12.2026, unten) **alle
     Treiber**: SB16, MOUSE, die 13 Netzkarten (`NET_INFO` in
     `drivers/netlib.h` nimmt Name, Port und IRQ aus `net_reg`), MGA,

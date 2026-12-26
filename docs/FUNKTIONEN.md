@@ -709,6 +709,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - `QLOGIC.SYS` (6.8): QLogic ISP1020/1040/1080/1240/1280/10160/12160
   (PCI), Wide-Geräte und zweiter Kanal; braucht das eingeschaltete BIOS der
   Karte (lädt deren Firmware); `/NOIRQ`, `/ID:n`. SETUP schaltet ihn frei
+- `AHA1740.SYS` (6.8): Adaptec AHA-1740/1740A/1742A/1744 (EISA) im
+  erweiterten Modus, 32-Bit-Busmaster; `/I:9`–`/I:15` nennt den IRQ, wenn
+  die EISA-Einrichtung keinen kennt, `/NOIRQ`, `/ID:n`. SETUP schaltet ihn
+  frei. Im Standardmodus ist die Karte eine AHA-1542 (`AHA154X.SYS`)
 - `AIC6360.SYS` (6.7): Adaptec AIC-6360 am ISA-Bus – AHA-1510/1520/1522,
   AVA-1502/1505, Iomega ZIP Zoom, auf 340h oder 140h – ohne DMA, mit
   Interrupt; `/P:`, `/I:9-12`, `/ID:n`, `/NOIRQ`. 286-tauglicher Code

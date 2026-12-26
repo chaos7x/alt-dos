@@ -338,6 +338,20 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     IRQ und Abfrage, 274xW mit Wide-Platte an ID 12, 274xT; Dauertest mit
     zwei Sitzungen, CD, CHKDSK, Vergleich. Gegenprobe 2940U und 2940U2W.
 
+- `AHA1740.SYS` (`drivers/aha1740.c`, 6.8, 26.12.2026): AHA-174x am
+  EISA-Bus auf `scsilib.h` und `eisa.h` (Kennungen ADP0000–0002, ADP0400).
+  - Erweiterter Modus: Adresse des ECB nach zCD0h (32 Bit), `40h | Ziel`
+    nach ATTN zCD4h; Ergebnis in G2INTST zCD6h und im Statusblock (Byte 2
+    Fehler der Karte, 0Ah = keine Antwort, Byte 3 Status des Ziels). Sense
+    holt der Treiber mit REQUEST SENSE wie die anderen.
+  - PORTADR zCC0h Bit 7 = erweiterter Modus. Ist nur ein ISA-Port
+    eingestellt, lehnt der Treiber ab (`AHA154X.SYS`); ist gar nichts
+    eingerichtet, schaltet er den Modus selbst ein, IRQ dann mit `/I:n`,
+    sonst Abfragebetrieb.
+  - 86Box (AIR 54TDP, Pentium 100): 1740 mit IRQ 11, 1742A in Platz 3 mit
+    Abfrage, doppelte Zeile abgewiesen; Dauertest wie bei der 274x. Der
+    Standardmodus ist nicht geprüft, 86Box bildet ihn nicht nach.
+
 - `NCR5380.SYS` mit Speicherfenster (6.8, 26.12.2026): Trantor T128 und
   T130, Longshine LCS-6821N, Rancho RT1000B, Corel LS2000. Bisher ging
   nur der T130B über Ports.

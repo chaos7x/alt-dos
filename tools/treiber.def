@@ -69,6 +69,11 @@ REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n eigene ID, /NOWIDE,
 REM AHA-274x (EISA, /I:11 = IRQ, wenn keiner eingerichtet ist). /NOIRQ,
 REM /NODISC (nicht trennen). Zweiter Kanal/zweite Karte: Zeile doppelt
 BASEDEV=AIC7XXX.SYS
+@treiber AHA1740.SYS PLATTE ISA
+REM Adaptec AHA-1740/1742/1744 (EISA, erweiterter Modus), von SETUP
+REM freigeschaltet. /I:9-15 = IRQ, wenn keiner eingerichtet ist,
+REM /ID:n eigene ID, /NOIRQ = Abfragebetrieb
+REM BASEDEV=AHA1740.SYS
 @treiber AM53C974.SYS PLATTE PCI 1022:2020
 REM AMD 53C974 (Tekram DC-390, PCI-SCSI), von SETUP freigeschaltet.
 REM /NOIRQ = Abfragebetrieb, /ID:n eigene ID

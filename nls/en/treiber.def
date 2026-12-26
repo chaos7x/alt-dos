@@ -37,6 +37,10 @@ REM PCI SCSI NCR/LSI 53C8xx. /NOIRQ = polling mode, /ID:n own ID
 REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n own ID, /NOWIDE,
 REM AHA-274x (EISA, /I:11 = IRQ if none is configured). /NOIRQ,
 REM /NODISC (no disconnect). Second channel/card: repeat the line
+@treiber AHA1740.SYS
+REM Adaptec AHA-1740/1742/1744 (EISA, enhanced mode), enabled by
+REM SETUP. /I:9-15 = IRQ if none is configured,
+REM /ID:n own ID, /NOIRQ = polling mode
 @treiber AM53C974.SYS
 REM AMD 53C974 (Tekram DC-390, PCI SCSI), enabled by SETUP.
 REM /NOIRQ = polling mode, /ID:n own ID
