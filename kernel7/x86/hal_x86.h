@@ -13,6 +13,11 @@
 #define P2V(p)      ((void *)((uint32_t)(p) + KBASE))
 #define V2P(v)      ((uint32_t)(v) - KBASE)
 
+/* Fenster fuer Kernelstapel hinter dem RAM: je 8 KB, davon die untere
+ * Seite nie abgebildet. 32 MB = hoechstens 4.096 Threads. */
+#define KSTK_BASE   (KBASE + RAM_MAX)
+#define KSTK_MAX    4096
+
 #define SEL_CODE    0x08
 #define SEL_DATA    0x10
 #define SEL_TSS     0x18

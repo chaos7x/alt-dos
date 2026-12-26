@@ -15,6 +15,7 @@ extern char __text[], __init_start[], __init_end[];
 static uint32_t table_pages = 2;        /* boot_pgdir, boot_pt */
 
 void *hal_p2v(uint32_t phys) { return P2V(phys); }
+uint32_t hal_v2p(const void *v) { return V2P(v); }
 uint32_t hal_ram_limit(void) { return RAM_MAX; }
 uint32_t hal_table_pages(void) { return table_pages; }
 
@@ -106,3 +107,59 @@ void hal_free_init(void)
     for (v = (uint32_t)__init_start; v < (uint32_t)__init_end; v += PAGE_SIZE)
         page_free(V2P(v));
 }
+
+/* --- Kernelstapel ------------------------------------------------------- */
+
+static uint32_t kstk_used[KSTK_MAX / 32];       /* 1 Bit je Platz */
+static uint32_t *kstk_pt[KSTK_MAX / 512];       /* bei Bedarf, bleiben */
+static uint32_t kstk_hint, kstk_tables;
+
+void *hal_kstack_alloc(void)
+{
+    uint32_t f = hal_irq_save(), w, n, page, tab;
+    void *r = 0;
+
+    for (w = kstk_hint; w < KSTK_MAX / 32 && !~kstk_used[w]; w++)
+        ;
+    if (w == KSTK_MAX / 32)
+        goto out;
+    kstk_hint = w;
+    n = w * 32 + (uint32_t)__builtin_ctzl(~kstk_used[w]);
+    if (!kstk_pt[n / 512]) {
+        tab = page_alloc();
+        if (tab == NOPAGE)
+            goto out;
+        memset(P2V(tab), 0, PAGE_SIZE);
+        kstk_pt[n / 512] = P2V(tab);
+        kstk_tables++;
+        /* neue Tabelle: vorher war hier nichts, also auch nichts im TLB */
+        boot_pgdir[(KSTK_BASE >> 22) + n / 512] = tab | PTE_P | PTE_W;
+    }
+    page = page_alloc();
+    if (page == NOPAGE)
+        goto out;
+    kstk_used[w] |= 1UL << (n & 31);
+    kstk_pt[n / 512][(n % 512) * 2 + 1] = page | PTE_P | PTE_W |
+        (cpu_features & CPU_PGE ? PTE_G : 0);
+    r = (void *)(KSTK_BASE + n * 8192 + PAGE_SIZE);
+out:
+    hal_irq_restore(f);
+    return r;
+}
+
+void hal_kstack_free(void *stack)
+{
+    uint32_t f = hal_irq_save();
+    uint32_t n = ((uint32_t)stack - KSTK_BASE) / 8192;
+    uint32_t *pte = &kstk_pt[n / 512][(n % 512) * 2 + 1];
+
+    page_free(*pte & ~(PAGE_SIZE - 1));
+    *pte = 0;
+    invlpg((uint32_t)stack);
+    kstk_used[n / 32] &= ~(1UL << (n & 31));
+    if (n / 32 < kstk_hint)
+        kstk_hint = n / 32;
+    hal_irq_restore(f);
+}
+
+uint32_t hal_kstack_tables(void) { return kstk_tables; }

@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 #include "bootinfo.h"
+#include "list.h"
 #include "atver.h"
 
 /* Startcode: der Speicher geht nach dem Start an die Seitenverwaltung.
@@ -39,12 +40,24 @@ uint32_t pmem_free_pages(void);
 uint32_t pmem_total_pages(void);
 uint32_t pmem_map_bytes(void);
 
+/* kmem.c - kleine Objekte, auch aus Interrupts. 0 = kein Speicher. */
+struct kcache {                         /* nur .size setzen, Rest 0 */
+    uint16_t size;
+    uint16_t empty;                     /* Seiten ohne belegtes Stueck */
+    struct list partial;                /* Seiten mit freiem Platz */
+};
+void    *kcache_alloc(struct kcache *c);
+void    *kmalloc(size_t n);             /* bis 2.032 Byte */
+void     kfree(void *p);                /* fuer beide */
+uint32_t kmem_pages(void);
+
 /* main.c */
 void kmain(uint32_t magic, uint32_t bi_phys) __noreturn;
 void panic(const char *fmt, ...) __printf(1, 2) __noreturn;
 
-/* selftest.c */
+/* selftest.c, testsched.c */
 void selftest(const char *cmdline);
+void test_sched(void);
 
 /* Hilfen, die GCC auch von sich aus ruft */
 void *memcpy(void *d, const void *s, size_t n);

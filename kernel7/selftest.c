@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - Pruefungen, nur mit TEST=... in der Befehlszeile (test.sh).
- * MEM laeuft durch, die uebrigen enden absichtlich in einer Ausnahme und
+ * MEM und SCHED (testsched.c) laufen durch, die uebrigen enden absichtlich in einer Ausnahme und
  * zeigen, dass der Schutz greift. */
 #include "kern.h"
 #include "hal.h"
@@ -66,5 +66,7 @@ void selftest(const char *cmd)
         __asm__ volatile("ud2");
     else if (is(cmd, "STACK"))          /* Schutzseite -> Doppelfehler */
         kprintf("%u", (unsigned)dig(0));
+    else if (is(cmd, "SCHED"))
+        test_sched();
     kprintf("TEST %s: Ende\n", cmd);
 }

@@ -4,7 +4,7 @@
         bits 32
         cpu 486
         extern trap_dispatch, df_dispatch
-        global trap_table, df_entry, seg_load
+        global trap_table, df_entry, seg_load, hal_switch
 
 section .text
 ; Ausnahmen 0-31, dann IRQ 0-15 (30h-3Fh)
@@ -68,6 +68,25 @@ seg_load:
         xor     eax, eax
         mov     fs, ax
         mov     gs, ax
+        ret
+
+; void hal_switch(uint32_t *save_sp, uint32_t new_sp) - EAX, ECX, EDX darf
+; ein Aufruf nach der C-Regel ohnehin zerstoeren. Aufbau des Stapels auch in
+; hal_thread_init (cpu.c).
+        align 16
+hal_switch:
+        mov     eax, [esp+4]
+        mov     edx, [esp+8]
+        push    ebp
+        push    ebx
+        push    esi
+        push    edi
+        mov     [eax], esp
+        mov     esp, edx
+        pop     edi
+        pop     esi
+        pop     ebx
+        pop     ebp
         ret
 
 section .rodata

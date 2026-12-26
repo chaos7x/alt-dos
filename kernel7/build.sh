@@ -33,7 +33,7 @@ for f in x86/entry x86/trap; do
     nasm -f elf32 $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main selftest cons print pmem x86/cpu x86/irq x86/paging; do
+for f in main selftest testsched cons print pmem kmem timer sched wait x86/cpu x86/irq x86/paging; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done

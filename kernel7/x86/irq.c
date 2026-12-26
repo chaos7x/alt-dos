@@ -1,16 +1,76 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - Interruptsteuerung (8259A) und Uhr (8254)
  *
- * Der 8254 laeuft so langsam, wie er kann: 18,2 Interrupts je Sekunde.
- * Ein Zeitgeber nur auf den naechsten Termin (docs/KERNEL-7X.md, "RAM und
- * Prozessorlast") kommt mit dem Scheduler. */
+ * Kein fester Takt: Kanal 0 laeuft in Betriebsart 0 (ein Interrupt nach
+ * n Schritten) und wird nur auf den naechsten Termin gestellt. Nach dem
+ * Interrupt zaehlt er unter 0 weiter, daher laesst sich die Zeit auch dann
+ * noch genau ablesen, wenn der Interrupt warten musste. Der Zaehler hat 16
+ * Bit (54,9 ms): spaetestens nach TMR_MAX Schritten kommt ein Interrupt,
+ * auch im Leerlauf, der Rest bis 65536 ist Reserve fuer gesperrte
+ * Interrupts. Laenger schlafen kann erst ein anderer Zeitgeber (APIC).
+ *
+ * Zwischen Ablesen und Neustart des Zaehlers vergehen ein paar Schritte.
+ * hal_irq_init misst sie einmal gegen Kanal 2; danach bleibt der hier
+ * unangetastet (Lautsprecher). */
 #include "kern.h"
 #include "hal_x86.h"
+#include "sched.h"
 
-#define PIT_HZ  1193182UL
+#define TMR_MIN  60                     /* 50 us */
+#define TMR_MAX  60000                  /* 50,3 ms */
 
-static volatile uint32_t seconds, irqs;
-static uint32_t pit_acc;
+static uint32_t irqs;
+static uint64_t base;                   /* Zeit beim Start des Zaehlers */
+static uint32_t period;                 /* geladener Wert */
+static uint32_t loss;                   /* 1/16 Schritt je Neustart */
+static uint32_t loss_acc;
+static uint64_t armed;                  /* Zeitpunkt des Interrupts */
+
+static uint32_t pit_elapsed(void)       /* Interrupts aus */
+{
+    uint32_t c;
+    outb(0x43, 0x00);                   /* Kanal 0 festhalten */
+    c = inb(0x40);
+    c |= (uint32_t)inb(0x40) << 8;
+    return (period - c) & 0xFFFF;
+}
+
+static void pit_start(uint32_t n)
+{
+    base += pit_elapsed() + (loss_acc >> 4);
+    loss_acc = (loss_acc & 15) + loss;
+    outb(0x43, 0x30);                   /* Kanal 0, Betriebsart 0 */
+    outb(0x40, (uint8_t)n);
+    outb(0x40, (uint8_t)(n >> 8));
+    period = n;
+    armed = base + n;
+    /* geladen wird erst mit dem naechsten Takt: ein Ablesen davor saehe
+     * noch den alten Stand */
+    outb(0x80, 0);
+}
+
+uint64_t hal_clock(void)
+{
+    uint32_t f = hal_irq_save();
+    uint64_t t = base + pit_elapsed();
+    hal_irq_restore(f);
+    return t;
+}
+
+void hal_timer_set(uint64_t when)
+{
+    uint32_t f = hal_irq_save();
+    if (when < armed) {                 /* sonst kommt er frueh genug */
+        uint64_t now = base + pit_elapsed();
+        uint32_t n = TMR_MAX;
+        if (when <= now + TMR_MIN)
+            n = TMR_MIN;
+        else if (when - now < TMR_MAX)
+            n = (uint32_t)(when - now);
+        pit_start(n);
+    }
+    hal_irq_restore(f);
+}
 
 void irq_dispatch(unsigned irq)
 {
@@ -25,16 +85,15 @@ void irq_dispatch(unsigned irq)
         }
     }
     irqs++;
-    if (irq == 0) {
-        pit_acc += 65536UL;
-        if (pit_acc >= PIT_HZ) {
-            pit_acc -= PIT_HZ;
-            seconds++;
-        }
-    }
     if (irq >= 8)
         outb(0xA0, 0x20);
-    outb(0x20, 0x20);
+    outb(0x20, 0x20);                   /* Interrupts bleiben aus */
+    if (irq == 0) {
+        armed = ~0ULL;                  /* abgelaufen, neu stellen */
+        timer_irq();
+        if (armed == ~0ULL)
+            pit_start(TMR_MAX);
+    }
 }
 
 /* kurze Pause fuer alte 8259A: Port 80h (Diagnose) stoert niemanden */
@@ -42,6 +101,43 @@ static __init void pic_out(uint16_t port, uint8_t v)
 {
     outb(port, v);
     outb(0x80, 0);
+}
+
+static __init uint32_t ch2_read(void)
+{
+    uint32_t c;
+    outb(0x43, 0x80);                   /* Kanal 2 festhalten */
+    c = inb(0x42);
+    return c | (uint32_t)inb(0x42) << 8;
+}
+
+/* 16 Neustarts von Kanal 0, verglichen mit dem durchlaufenden Kanal 2.
+ * Die kleinste von 8 Messungen gilt: in einer VM kommt oft etwas dazwischen,
+ * und das macht sie nur groesser. */
+static __init void pit_calibrate(void)
+{
+    uint8_t p61 = inb(0x61);
+    uint32_t best = ~0U, i, n;
+
+    outb(0x61, (uint8_t)((p61 & ~2) | 1));      /* zaehlen, stumm */
+    outb(0x43, 0xB0);                   /* Kanal 2, Betriebsart 0 */
+    outb(0x42, 0xFF);
+    outb(0x42, 0xFF);
+    outb(0x80, 0);
+    for (n = 0; n < 8; n++) {
+        uint32_t from = ch2_read();
+        uint64_t t = base + pit_elapsed();
+        for (i = 0; i < 16; i++)
+            pit_start(TMR_MAX);
+        from = (from - ch2_read()) & 0xFFFF;    /* wirklich vergangen */
+        t = base + pit_elapsed() - t;
+        if (from < t)
+            from = (uint32_t)t;
+        if (from - (uint32_t)t < best)
+            best = from - (uint32_t)t;
+    }
+    outb(0x61, p61);
+    loss = best <= 30 * 16 ? best : 0;  /* sonst gestoert */
 }
 
 __init void hal_irq_init(void)
@@ -57,14 +153,41 @@ __init void hal_irq_init(void)
     pic_out(0x21, 0xFE);                /* nur IRQ 0 */
     pic_out(0xA1, 0xFF);
 
-    outb(0x43, 0x34);                   /* Kanal 0, Betriebsart 2 */
-    outb(0x40, 0);                      /* 0 = 65536 */
-    outb(0x40, 0);
+    /* erster Start: noch nichts abzulesen */
+    outb(0x43, 0x30);
+    outb(0x40, (uint8_t)TMR_MAX);
+    outb(0x40, (uint8_t)(TMR_MAX >> 8));
+    period = TMR_MAX;
+    outb(0x80, 0);
+    pit_calibrate();
+    base = 0;
+    pit_start(TMR_MAX);
     __asm__ volatile("sti");
 }
 
-uint32_t hal_seconds(void) { return seconds; }
 uint32_t hal_irq_count(void) { return irqs; }
+uint32_t hal_timer_loss(void) { return loss; }
+
+/* Sekunde der CMOS-Uhr. Waehrend sie weiterstellt (Bit 7 in Register 0Ah),
+ * sind die Werte ungueltig. Bit 7 von Port 70h (NMI) bleibt 0. */
+unsigned hal_rtc_second(void)
+{
+    unsigned v, b;
+    uint32_t f;
+    for (;;) {
+        f = hal_irq_save();
+        outb(0x70, 0x0A);
+        if (!(inb(0x71) & 0x80))
+            break;
+        hal_irq_restore(f);
+    }
+    outb(0x70, 0x00);
+    v = inb(0x71);
+    outb(0x70, 0x0B);
+    b = inb(0x71);
+    hal_irq_restore(f);
+    return b & 4 ? v : (v >> 4) * 10 + (v & 15);
+}
 
 /* STI wirkt erst nach dem naechsten Befehl: kein Interrupt geht zwischen
  * der letzten Pruefung und HLT verloren, wenn der Rufer mit CLI prueft. */

@@ -2,6 +2,7 @@
  * AT-DOS 7.x - Prozessor: Deskriptoren, Ausnahmen, Erkennung */
 #include "kern.h"
 #include "hal_x86.h"
+#include "sched.h"
 
 struct tss {
     uint32_t link, esp0, ss0, esp1, ss1, esp2, ss2, cr3, eip, eflags;
@@ -132,16 +133,14 @@ __init void hal_cpu_init(void)
 
 const char *hal_cpu_name(void) { return cpu_name; }
 
-uint32_t hal_irq_save(void)
+/* Stapel so anlegen, als haette der Thread hal_switch gerufen */
+uint32_t hal_thread_init(void *stack, void (*entry)(void))
 {
-    uint32_t f;
-    __asm__ volatile("pushfl; popl %0; cli" : "=r"(f) : : "memory");
-    return f;
-}
-
-void hal_irq_restore(uint32_t f)
-{
-    __asm__ volatile("pushl %0; popfl" : : "r"(f) : "memory", "cc");
+    uint32_t *sp = (uint32_t *)((char *)stack + HAL_KSTACK);
+    *--sp = 0;                          /* entry kehrt nie zurueck */
+    *--sp = (uint32_t)entry;
+    *--sp = 0; *--sp = 0; *--sp = 0; *--sp = 0;     /* EBP EBX ESI EDI */
+    return (uint32_t)sp;
 }
 
 void hal_halt(void)
@@ -164,10 +163,10 @@ static const char *const trap_name[] = {
 static void __noreturn trap_stop(const struct trapframe *f, uint32_t esp)
 {
     cons_panic();
-    kprintf("\n*** %s (Ausnahme %u, Fehlercode %04x)\n",
+    kprintf("\n*** %s (Ausnahme %u, Fehlercode %04x) im Thread \"%s\"\n",
             f->vec < sizeof trap_name / sizeof *trap_name
                 ? trap_name[f->vec] : "Unbekannte Ausnahme",
-            (unsigned)f->vec, (unsigned)f->err);
+            (unsigned)f->vec, (unsigned)f->err, current->name);
     if (f->vec == 14)
         kprintf("    %s auf Adresse %08x, Seite %s\n",
                 f->err & 2 ? "Schreiben" : "Lesen", (unsigned)read_cr2(),
@@ -189,6 +188,8 @@ void trap_dispatch(struct trapframe *f)
 {
     if (f->vec >= VEC_IRQ) {
         irq_dispatch((unsigned)f->vec - VEC_IRQ);
+        sched_irq_exit();               /* hier wird auch der Kernel
+                                         * verdraengt */
         return;
     }
     if (f->vec == 3) {                  /* INT3: melden und weiter */

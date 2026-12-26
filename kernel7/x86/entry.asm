@@ -34,6 +34,11 @@ entry32:
 
 section .text
 .hoch:  mov     esp, stack_top
+        ; Flags auf Anfang: die Pruefung auf den 486 im Lader laesst NT und
+        ; IOPL gesetzt. Mit NT endet der erste IRET nach einem Threadwechsel
+        ; im Interrupt mit Ausnahme 10 (die Flags wandern dabei mit).
+        push    dword 2
+        popfd
         push    ebx
         push    ebp
         push    dword 0                 ; keine Ruecksprungadresse

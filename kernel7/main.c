@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - Startweg des Kernels (docs/KERNEL7-START.md)
  *
- * Erster Versuch: startet, richtet Schutz und Speicher ein, schreibt Text
- * und wartet im Leerlauf. Keine Tasks, keine Treiber, keine Programme. */
-#include "kern.h"
-#include "hal.h"
+ * Startet, richtet Schutz und Speicher ein, schreibt Text und startet die
+ * ersten Threads. Noch keine Prozesse, Treiber oder Programme. */
+#include "sched.h"
 
 extern char __text[], __init_start[], __init_end[], __end[];
 
@@ -95,10 +94,40 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     return bi->cmd_off ? (const char *)bi + bi->cmd_off : 0;
 }
 
+/* Statuszeile, einmal je Sekunde */
+static void status_thread(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        uint64_t now = hal_clock();
+        uint32_t s = (uint32_t)(now / HAL_CLOCK_HZ);
+        char b[81];
+        ksnprintf(b, sizeof b, " Läuft seit %02u:%02u:%02u   %u KB frei  "
+                  "%u Threads  %u Wechsel  %u IRQs",
+                  (unsigned)(s / 3600), (unsigned)(s / 60 % 60),
+                  (unsigned)(s % 60), (unsigned)(pmem_free_pages() * 4),
+                  (unsigned)sched_threads, (unsigned)sched_switches,
+                  (unsigned)hal_irq_count());
+        cons_status(b);
+        thread_sleep(1000 - (uint32_t)(now % HAL_CLOCK_HZ * 1000 /
+                                       HAL_CLOCK_HZ));
+    }
+}
+
+static void kernel_thread(void *arg)
+{
+    const char *cmd = arg;
+    struct thread *t = thread_create(status_thread, 0, PRIO_LOW, "Status");
+    if (t)
+        thread_put(t);
+    if (cmd && *cmd)
+        selftest(cmd);
+    kprintf("\nBereit. Mehr kann dieser Versuch noch nicht.\n");
+}
+
 void kmain(uint32_t magic, uint32_t bi_phys)
 {
     const char *cmd = start(magic, bi_phys);
-    uint32_t shown = ~0U;
 
     hal_free_init();
     kprintf("Speicher: %u KB ab 1 MB, davon %u KB frei\n",
@@ -113,20 +142,11 @@ void kmain(uint32_t magic, uint32_t bi_phys)
             (unsigned)(hal_table_pages() * 4), (unsigned)pmem_map_bytes());
     kprintf("Kernel ab 80000000h, Paging und Schreibschutz an, "
             "Interrupts laufen.\n");
-    if (cmd && *cmd)
-        selftest(cmd);
-    kprintf("\nBereit. Mehr kann dieser Versuch noch nicht.\n");
-
-    for (;;) {                          /* Leerlauf */
-        uint32_t s = hal_seconds();
-        if (s != shown) {
-            char b[81];
-            shown = s;
-            ksnprintf(b, sizeof b, " Läuft seit %02u:%02u:%02u   %u KB frei",
-                      (unsigned)(s / 3600), (unsigned)(s / 60 % 60),
-                      (unsigned)(s % 60), (unsigned)(pmem_free_pages() * 4));
-            cons_status(b);
-        }
+    kprintf("Uhr: 8254 ohne festen Takt, %u/16 Schritt je Neustart\n",
+            (unsigned)hal_timer_loss());
+    if (!thread_create(kernel_thread, (void *)cmd, PRIO_NORMAL, "Kernel"))
+        panic("Kein Speicher für den ersten Thread");
+    /* ab hier ist der Startweg der Leerlauf-Thread */
+    for (;;)
         hal_idle();
-    }
 }
