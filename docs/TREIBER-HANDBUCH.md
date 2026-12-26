@@ -412,7 +412,8 @@ Nummer 18 · Auftrag
 - `devhlp(DH_CLAIM, laenge, art, anfang)`: trägt Ports (`RES_IO`) oder
   DMA-Kanäle (`RES_DMA`) in die Belegungsliste ein, die auch MSD zeigt.
   Ergebnis 0, 1 (gehört einem anderen Treiber), 2 (Liste voll). Kurz:
-  `claim(art, anfang, laenge)`.
+  `claim(art, anfang, laenge)`. Dazu ganze PCI-Geräte ohne Ports
+  (`RES_PCI`: Anfang = `loc`, Länge 1).
 
 Bei der Suche **vor** dem ersten Zugriff rufen: so greift man einem schon
 geladenen Treiber nicht in die Ports. Interrupts trägt `DH_SETIRQ`

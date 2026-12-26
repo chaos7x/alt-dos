@@ -380,6 +380,8 @@ static unsigned vio_modern(unsigned loc)
 static unsigned vio_bar(unsigned loc)
 {
     unsigned long v = pci_rd(loc, 0x10);
+    if (claim(RES_PCI, loc, 1) == 1)
+        return 0;                       /* Treiber doppelt geladen        */
     if (!(v & 1) || (v & 0xFFFC) < 0x100)
         return vio_modern(loc);
     pci_wr(loc, 0x04, (unsigned)pci_rd(loc, 0x04) | 0x0005, 2);

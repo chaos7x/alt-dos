@@ -513,7 +513,7 @@ static void drv_devs(void)
                 if (dv[i].pci >= 0 && dv[i].drv < 0 && same(phw[dv[i].pci], dt[k].i.name))
                     take_drv(&dv[i], k, 0);
         for (i = 0; DosBusInfo(BUS_RES, i, &rs) == 0; i++)
-            if (same(rs.owner, dt[k].i.name))
+            if (rs.type <= R_IRQ && same(rs.owner, dt[k].i.name))
                 addres(&dv[m], rs.type, rs.start, rs.len);
         if (dt[k].ok && c != C_NPNP) {
             if (x->io)
