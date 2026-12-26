@@ -1456,6 +1456,7 @@ static void activate(HWND h)
             &ww[i] != w && ww[i].z > w->z)
             up = 1;
     active = h;
+    menu_abort(h);
     pop_note(h);
     if (o)                              /* Titel der Kinder (MDI): aktiv/  */
         nc_kids(o);                     /* inaktiv wechselt mit            */
@@ -3061,7 +3062,7 @@ static void cs_poll(void)
    Schluessel wie im .GRP-Format (Kennung 8102h): unten VK, oben
    1 Umschalt, 2 Strg, 4 Alt. Treffer -> WM_HOTKEY (0312h, wp = Nummer)
    an das Fenster, das sie angemeldet hat (PROGMAN.EXE, 21.12.2026) */
-#define NHOTKEY 32
+#define NHOTKEY 64
 BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
 static struct { HWND h; WORD id, key; } __far hotk[NHOTKEY];
 

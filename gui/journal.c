@@ -340,6 +340,7 @@ void jnl_play(void)
     while (KbdPeek()) {
         k = KbdCharIn();
         if (k == KEY_BREAK) {
+            menu_abort(0);
             play_end(JN_BREAK);
             return;
         }
@@ -395,6 +396,7 @@ WORD API GnJrnRec(HWND h)
 {
     if (!h) {
         rec_end();
+        menu_abort(0);
         return 1;
     }
     if (!wptr(h) || ((jnl_on & J_REC) && wptr(r_h) && r_h != h))

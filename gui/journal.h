@@ -27,6 +27,7 @@ extern BYTE __far dsk_in;
 extern BYTE mswap, cs_on;               /* user.c */
 void mouse_event(short x, short y, BYTE btn);
 void key_event(WORD k);
+void menu_abort(HWND h);                /* menu.c */
 void jnl_mouse(short x, short y, BYTE btn);
 int  jnl_key(WORD k);
 void jnl_play(void);
