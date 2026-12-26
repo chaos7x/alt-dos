@@ -4965,6 +4965,40 @@ Geprüft in QEMU: R_OLE Teil 9 (`t9.*`), Testreihe RUNALL ohne ungeklärte
 Fälle, W32OTEST (`statisch.*`). Kein Lauf unter Windows 3.1 oder Wine, die
 Erwartungen stammen aus der OLE-2-Dokumentation.
 
+## Objekt-Manager (26.12.2026, 6.8)
+
+`PACKAGER.EXE` (`gui/packager/`, eigener Code) ist ein OLE-2-Server für die
+Klasse `Package` `{0003000C-0000-0000-C000-000000000046}`; Bedienung in
+`docs/GUI-NATIV.md` „Zubehör 6.8“.
+
+- **Anmeldung**: `gui/reg.c` (`pk_seed`) trägt die Klasse beim ersten Zugriff
+  auf die Registrierung ein, wenn ihr `LocalServer` fehlt. Damit steht
+  „Paket“ in den Dialogen „Objekt einfügen“. Kein `StdFileEditing`, er
+  spricht nur OLE 2.
+- **OleCreateFromFile** (`gui/oledh.c`): hat die Datei keinen OLE-Server,
+  wird sie ein Paket (`IPersistFile::Load` liest sie ein).
+- **Daten** im Strom `\1Ole10Native`: Länge, 2, Beschriftung, Symboldatei,
+  Symbolnummer, Art (3 Datei mit Name und Inhalt, 1 Befehlszeile).
+- **Verb 0** legt die Datei unter ihrem Namen in TEMP ab und öffnet sie mit
+  dem zugeordneten Programm. Bis das endet, sieht der Objekt-Manager jede
+  Sekunde nach Größe und Zeit; nach einer Änderung liest er sie neu ein und
+  lässt den Container speichern (`SaveObject`, `OnSave`). Danach löscht er
+  sie. Das Starten geschieht erst, wenn `DoVerb` zurück ist.
+- **Symbole statt Inhalt** (`gui/oleicon.c`):
+  `OleMetaFilePictFromIconAndLabel`, `OleGetIconOfFile` und
+  `OleGetIconOfClass` waren nur Stummel. Metadatei mit Symbol, dem
+  Kommentar „IconOnly“ und Beschriftung in höchstens zwei Zeilen.
+- **OleCreateFromData** (`gui/oleclip.c`): bringt die Ablage keinen
+  Bildstrom mit, nimmt es das Bild aus der Metadatei daneben (`InitCache`);
+  vorher blieb das Objekt bis zum ersten Aktivieren leer.
+
+Geprüft in QEMU mit R_PKG (`docs/WIN16-TEST.md`): Datei einfügen, öffnen,
+ändern, zurückspeichern, Beschriftung und Symbol ändern, Speichern und
+Laden, über die Zwischenablage (200.001 Byte, danach bytegleich
+herausgespeichert), Befehlszeile, Datei ohne Programm, englisch. Nicht
+geprüft: Office als Container und ein Vergleich mit Paketen, die Windows
+selbst gespeichert hat. Ziehen von Dateien auf das Fenster geht nicht.
+
 ## OLE 2 Stufe 6: Ziehen und Ablegen (15.12.2026, 6.6)
 
 RegisterDragDrop, RevokeDragDrop und DoDragDrop in `gui/oleclip.c`:

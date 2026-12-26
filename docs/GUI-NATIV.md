@@ -541,6 +541,15 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   `RECORDER -h ^G DATEI.REC` (`^` Strg, `+` Umschalt, `%` Alt; in CMD
   `^^G`). Tasten an Textfenster und DOS-Boxen zeichnet er nicht auf.
   Einstellungen in `RECORDER.INI`, Setup-Diskette 5.
+- **Objekt-Manager** `PACKAGER.EXE` (`gui/packager/`, Win16-Programm):
+  verpackt eine Datei oder eine Befehlszeile als Symbol mit Beschriftung.
+  „Paket kopieren“, dann im Zielprogramm „Einfügen“; oder dort „Objekt
+  einfügen“, „Paket“ bzw. „Aus Datei“. Doppelklick öffnet die Datei mit
+  ihrem Programm; was dort gespeichert wird, steht danach im Dokument.
+  Programme und Befehle startet er nur nach einer Nachfrage, denn das
+  Dokument kann von Fremden stammen. Er spricht nur OLE 2, Pakete aus
+  OLE-1-Dokumenten (Write, Kartei von Windows) liest er nicht. Technik:
+  `docs/GUI-WIN16.md` „Objekt-Manager“. Setup-Diskette 2.
 
 Dazu wirken jetzt Umlaute als Buchstaben hinter `&` in Menüs und Dialogen
 (Alt+Ü öffnet „Übertragung“; `UPL` in menu.c und dlg.c).

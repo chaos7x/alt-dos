@@ -740,9 +740,23 @@ def i_recorder():
     return p
 
 
+def i_packager():
+    """Objekt-Manager: offener Karton mit Blatt"""
+    p = Pic()
+    p.rect(10, 2, 21, 16, WHT, BLK)
+    for y in (5, 8, 11):
+        p.hline(12, 19, y, BLU)
+    p.rect(4, 14, 27, 29, DYEL, BLK)
+    p.rect(1, 11, 9, 15, YEL, BLK)
+    p.rect(22, 11, 30, 15, YEL, BLK)
+    p.rect(14, 17, 17, 22, YEL)
+    p.rect(7, 24, 15, 27, WHT, BLK)
+    return p
+
+
 ICONS = {
     'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar, 'RECORDER': i_recorder,
-    'CLIPBRD': i_clipbrd,
+    'CLIPBRD': i_clipbrd, 'PACKAGER': i_packager,
     'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,

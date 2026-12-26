@@ -308,7 +308,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM),
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
   Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
-  Tastenkürzel abspielen)
+  Tastenkürzel abspielen), Objekt-Manager (`PACKAGER.EXE`, eine Datei oder
+  einen Befehl als Symbol in ein Dokument einfügen, OLE 2)
 - Serieller Empfang mit Puffer (6.8, 26.12.2026): COM1–COM4 sammeln über den
   Interrupt je 4 KB, 16550 mit Warteschlange, auf Wunsch RTS/CTS
   (`docs/TREIBER.md` „Serielle Anschlüsse“)

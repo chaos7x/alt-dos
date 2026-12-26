@@ -979,10 +979,57 @@ static int sub_bad(LPCSTR s)
             return 0;
     }
 }
+/* Klasse des Objekt-Managers (gui/packager/): Dialoge "Objekt einfuegen"
+   lesen die Registrierung selbst, daher steht sie dort. Eingetragen beim
+   ersten Zugriff, wenn sie fehlt; eigene Eintraege bleiben. Ohne
+   protocol\StdFileEditing: der Objekt-Manager spricht nur OLE 2 */
+LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n);
+LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
+#define PKG_ID "{0003000C-0000-0000-C000-000000000046}"
+static const char __far pk_id[] = PKG_ID;
+static const char __far pk_exe[] = "PACKAGER.EXE";
+static const char __far pk_name[] = "Paket\0\0";
+static const char __far pk_v0c[] = "&Inhalt aktivieren,0,2";
+static const char __far pk_v1c[] = "&Paket bearbeiten,0,2";
+static const char __far pk_icon[] = "PACKAGER.EXE,0";
+static const char __far pk_k0[] = "Package";
+static const char __far pk_k1[] = "Package\\CLSID";
+static const char __far pk_k2[] = "Package\\Insertable";
+static const char __far pk_c0[] = "CLSID\\" PKG_ID;
+static const char __far pk_c1[] = "CLSID\\" PKG_ID "\\ProgID";
+static const char __far pk_c2[] = "CLSID\\" PKG_ID "\\LocalServer";
+static const char __far pk_c3[] = "CLSID\\" PKG_ID "\\DefaultIcon";
+static const char __far pk_c4[] = "CLSID\\" PKG_ID "\\Verb\\0";
+static const char __far pk_c5[] = "CLSID\\" PKG_ID "\\Verb\\1";
+static const char __far pk_c6[] = "CLSID\\" PKG_ID "\\Insertable";
+static void pk_set(LPCSTR k, LPCSTR v) { RegSetValue(1UL, k, REG_SZ, v, 0); }
+static BYTE pk_done;
+static void pk_seed(void)
+{
+    char b[4];
+    LONG n = sizeof(b);
+    pk_done = 1;
+    b[0] = 0;
+    if (!RegQueryValue(1UL, pk_c2, b, &n) && b[0])
+        return;
+    pk_set(pk_k0, pk_name);
+    pk_set(pk_k1, pk_id);
+    pk_set(pk_k2, "");
+    pk_set(pk_c0, pk_name);
+    pk_set(pk_c1, pk_k0);
+    pk_set(pk_c2, pk_exe);
+    pk_set(pk_c3, pk_icon);
+    pk_set(pk_c4, pk_v0c);
+    pk_set(pk_c5, pk_v1c);
+    pk_set(pk_c6, "");
+}
+#define SEED() (pk_done ? (void)0 : pk_seed())
+
 /* res bleibt bei einem Fehler unberuehrt (wie Windows 3.1) */
 LONG API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *res)
 {
     WORD k;
+    SEED();
     if (sub_bad(sub))
         return ERROR_BADKEY;
     if (reg_load() && rem) {
@@ -1100,6 +1147,7 @@ LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n)
 {
     WORD k, l = 0, i;
     LPCSTR v = "";
+    SEED();
     if (sub_bad(sub))
         return ERROR_BADKEY;
     if (reg_load() && rem) {
@@ -1226,6 +1274,7 @@ LONG reg_set_str(LPCSTR path, LPCSTR name, LPCSTR s)
 LONG API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n)
 {
     WORD k, c;
+    SEED();
     if (reg_load() && rem) {
         long e;
         if (buf && n)

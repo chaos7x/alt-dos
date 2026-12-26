@@ -388,7 +388,9 @@ Laden wie bei CRTDLL.
 OLE-1-Objekte umwandeln, Schnittstellen, die das
 Programm selbst erfunden hat, Automation (`IDispatch`) über die Grenze.
 Zieldrucker und Palette kommen beim Zeichnen als 0 an. Eine Datei ohne
-OLE-Server als Paket einfügen geht nicht, es gibt keinen Objekt-Manager.
+OLE-Server wird seit 26.12.2026 ein Paket des Objekt-Managers
+(`docs/GUI-WIN16.md` „Objekt-Manager“); aus einem Win32-Programm heraus
+noch nicht geprüft.
 
 **In TechGraf zu sehen**: Die Messpunkte sind Zeichen der Schrift Wingdings.
 Ohne sie (sie gehört Microsoft und liegt nicht bei) steht dort ein „l“.

@@ -99,3 +99,6 @@ msgstr "Terminal|TERMINAL.EXE||0"
 
 msgid "Kalender|CALENDAR.EXE||0"
 msgstr "Calendar|CALENDAR.EXE||0"
+
+msgid "Objekt-Manager|PACKAGER.EXE||0\000"
+msgstr "Object Packager|PACKAGER.EXE||0"

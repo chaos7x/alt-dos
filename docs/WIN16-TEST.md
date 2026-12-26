@@ -2021,6 +2021,15 @@ mit Tasten und Maus aus dem Monitor (Groß/Klein, Satzzeichen, Umschalt+Ziffer,
 ß, Rücktaste, Pfeil, Klick, Strg+Untbr). Gegen Windows 3.1 noch nicht
 verglichen.
 
+## R_PKG: Pakete des Objekt-Managers (26.12.2026)
+
+`gui/demo/r_pkg.c` (`R_PKG.EXE` auf `w16ref.img`), kleiner OLE-2-Container
+zum Bedienen von Hand, nicht in RUNALL: `GUI A:\R_PKG C:\DATEI.TXT`, dann D
+Paket aus der Datei, V aus der Zwischenablage, A oder Doppelklick aktivieren,
+B bearbeiten, R speichern und neu laden, S Protokollzeile. `R_PKG.LOG` nennt
+Ergebnisse, Bildgröße und den Anfang des Stroms `\1Ole10Native`. Kein
+Sollwert von Windows: der Objekt-Manager dort spricht OLE 1.
+
 ## Entscheidungen des Nutzers (11.12.2026)
 
 - Konzept freigegeben.
