@@ -271,7 +271,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI CRD CLP TRM CAL HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -298,6 +298,7 @@ static int assoc(const char *file, char *cmd, WORD n)
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
                    ext_is(file, "CAL") ? "CALENDAR.EXE" :
+                   ext_is(file, "REC") ? "RECORDER.EXE" :
                    ext_is(file, "HLP") ? "WINHELP.EXE" : "NOTEPAD.EXE", n);
         return 1;
     }

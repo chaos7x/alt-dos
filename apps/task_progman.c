@@ -424,6 +424,7 @@ static void defaults(void)
     def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(gi, "Terminal", "TERMINAL.EXE", "", 0);
     def_item(gi, "Kalender", "CALENDAR.EXE", "", 0);
+    def_item(gi, "Makrorecorder", "RECORDER.EXE", "", 0);
     /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen
        Systeminfo und Festplatten-Manager in der Hauptgruppe) */
     gi = def_grp("Verwaltung\0\0\0\0\0\0\0\0\0\0", 40, 205, 530, 130, 1);

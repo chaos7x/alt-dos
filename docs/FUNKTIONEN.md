@@ -305,7 +305,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `docs/GUI-NATIV.md` „Zubehör 6.8“): Zeichentabelle (`CHARMAP.EXE`),
   Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`), Solitär
   (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM),
-  Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`)
+  Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
+  Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
+  Tastenkürzel abspielen)
 - Serieller Empfang mit Puffer (6.8, 26.12.2026): COM1–COM4 sammeln über den
   Interrupt je 4 KB, 16550 mit Warteschlange, auf Wunsch RTS/CTS
   (`docs/TREIBER.md` „Serielle Anschlüsse“)

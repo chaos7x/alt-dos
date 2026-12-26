@@ -168,6 +168,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LBS_OWNERDRAWFIXED 0x0010L
 #define LBS_HASSTRINGS 0x0040L
 #define LBS_EXTENDEDSEL 0x0800L
+#define LBS_USETABSTOPS 0x0080L
 #define LBS_STANDARD 0x00A00003L
 #define CBS_DROPDOWN 0x0002L
 #define CBS_DROPDOWNLIST 0x0003L
@@ -176,6 +177,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LBN_SELCHANGE 1
 #define LBN_DBLCLK 2
 #define LBN_SETFOCUS 4
+#define LB_SETTABSTOPS (WM_USER + 19)
 #define LB_GETTOPINDEX (WM_USER + 15)
 #define LB_SETTOPINDEX (WM_USER + 24)
 #define LB_FINDSTRING (WM_USER + 16)

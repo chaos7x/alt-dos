@@ -725,8 +725,23 @@ def i_calendar():
     return p
 
 
+def i_recorder():
+    """Makrorecorder: Kassette mit Aufnahmepunkt"""
+    p = Pic()
+    p.rect(2, 7, 29, 26, DBLU, BLK)
+    p.rect(5, 9, 26, 19, WHT, BLK)
+    p.hline(7, 24, 11, RED)
+    p.rect(8, 13, 23, 17, LGRY, BLK)
+    for x in (11.5, 19.5):
+        p.circle(x, 15, 2.2, WHT, BLK)
+    p.rect(8, 21, 23, 26, DGRY, BLK)
+    p.circle(24.5, 24.5, 5.2, RED, BLK)
+    p.px(23, 22, WHT)
+    return p
+
+
 ICONS = {
-    'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar,
+    'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar, 'RECORDER': i_recorder,
     'CLIPBRD': i_clipbrd,
     'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,

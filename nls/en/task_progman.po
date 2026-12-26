@@ -421,3 +421,6 @@ msgstr "Terminal"
 
 msgid "Kalender"
 msgstr "Calendar"
+
+msgid "Makrorecorder"
+msgstr "Recorder"
