@@ -361,12 +361,14 @@ static void mtext(HDC dc, short x, short y, LPCSTR s, BYTE fg, int left)
         dc_rawfill(dc, x + ul * FONT_W, y + FONT_H - 2, x + ul * FONT_W + FONT_W, y + FONT_H - 1, fg);
 }
 
+/* Grossbuchstabe (ANSI, auch Umlaute) fuer Buchstaben hinter '&' */
+#define UPL(c) (BYTE)(((c) >= 'a' && (c) <= 'z') || ((c) >= 0xE0 && (c) != 0xF7 && (c) != 0xFF) ? (c) - 32 : (c))
 static BYTE mnem(LPCSTR s)                        /* Buchstabe nach '&'    */
 {
     for (; *s; s++)
         if (*s == '&' && s[1] && s[1] != '&') {
             BYTE c = s[1];
-            return (BYTE)(c >= 'a' && c <= 'z' ? c - 32 : c);
+            return UPL(c);
         } else if (*s == '&')
             s++;
     return 0;
@@ -1092,7 +1094,7 @@ short menu_mnemonic(HMENU h, BYTE ch)
 {
     struct menu FAR *m = mptr(h);
     short k;
-    BYTE u = (BYTE)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
+    BYTE u = UPL(ch);
     for (k = 0; m && k < m->n; k++)
         if (mnem(m->it[k].text) == u)
             return k;
