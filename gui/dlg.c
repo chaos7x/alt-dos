@@ -275,6 +275,26 @@ HWND API GetNextDlgGroupItem(HWND d, HWND c, BOOL prev)
    Druckknopf ueber den Dialog-Manager den Fokus, wird er Standardknopf
    (BS_DEFPUSHBUTTON), sonst der Knopf zu DM_GETDEFID; DM_GETDEFID selbst
    bleibt */
+/* WM_PAINT eines Steuerelements: mit DC in wParam (Delphi: BeginPaint hat
+   der Rahmen des Programms schon gerufen) dorthin zeichnen, sonst selbst.
+   Vorher blieb das Zahlenfeld von FontChart leer */
+short API GetClipBox(HDC h, LPRECT r);
+HDC ctl_bp(HWND h, WORD wp, void FAR *pv)
+{
+    struct paintst FAR *ps = pv;
+    if (wp && GetClipBox(wp, &ps->rc)) {
+        ps->hdc = wp;
+        ps->erase = 0;
+        GetClientRect(h, &ps->rc);
+        return wp;
+    }
+    return BeginPaint(h, pv);
+}
+void ctl_ep(HWND h, WORD wp, void FAR *pv)
+{
+    if (!wp || ((struct paintst FAR *)pv)->hdc != wp)
+        EndPaint(h, pv);
+}
 static WORD dlgc(HWND c) { return c ? (WORD)send_msg(c, WM_GETDLGCODE, 0, 0) : 0; }
 static void def_update(HWND d, HWND nf)
 {
@@ -616,6 +636,9 @@ static const char *pcls[] = { "BUTTON", "EDIT", "STATIC", "LISTBOX", "SCROLLBAR"
 #define DUX(v)  ((short)(v) * bux / 4)
 #define DUY(v)  ((short)(v) * buy / 8)
 
+static int is_w32(struct wnd FAR *w);
+HBITMAP API LoadBitmap(WORD hinst, LPCSTR name);
+BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD fl);
 static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD param, BYTE intl)
 {
     DWORD st = *(DWORD FAR *)p;
@@ -727,6 +750,11 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
                 glogs("Dialog: Steuerelement nicht angelegt, Klasse ", cls);
             else
                 glogn("Dialog: Steuerelement nicht angelegt, Klasse #", OFFOF(cls));
+        }
+        if (c && !SELOF(txt) && OFFOF(txt) && wptr(c)->cls == 2 && is_w32(wptr(c))) {
+            WORD ss = (WORD)ist & 0x1F;         /* Bild mit Nummer (Win32) */
+            if (ss == 3 || ss == 0x0E)
+                send_msg(c, 0x0402, ss == 3, ss == 3 ? LoadIcon(hinst, txt) : LoadBitmap(hinst, txt));
         }
         if (c && !(ist & WS_VISIBLE))
             ShowWindow(c, 0);
@@ -1096,6 +1124,55 @@ HBRUSH ctl_color(HWND h, HDC dc, WORD type, const RECT FAR *rc, BYTE FAR *fg)
     return br;
 }
 
+/* Bild eines Steuerelements von Windows 95 (nur Win32-Programme): Symbol
+   oder Bitmap, in der Mitte von r (oben links mit mid = 0) */
+short API GetObject(HGDIOBJ o, short n, void FAR *buf);
+HDC   API CreateCompatibleDC(HDC h);
+BOOL  API DeleteDC(HDC h);
+BOOL  API BitBlt(HDC d, short x, short y, short w, short h, HDC s, short sx, short sy, DWORD rop);
+short API DrawText(HDC h, LPCSTR s, short n, RECT FAR *r, WORD fmt);
+DWORD API SetTextColor(HDC h, DWORD c);
+#define BS_IMG      0x00C0              /* BS_ICON 40h, BS_BITMAP 80h     */
+#define BS_PUSHLIKE 0x1000
+#define BS_MULTI    0x2000
+static int is_w32(struct wnd FAR *w) { return w->task >= 0 && w32_task(w->task); }
+static int img_size(WORD img, int bmp, short FAR *cx, short FAR *cy)
+{
+    short b[7];
+    if (!img)
+        return 0;
+    *cx = *cy = 32;
+    if (bmp) {
+        if (GetObject(img, 14, b) < 14)
+            return 0;
+        *cx = b[1]; *cy = b[2];
+    }
+    return 1;
+}
+static void img_draw(HDC dc, const RECT FAR *r, WORD img, int bmp, int mid, short ofs)
+{
+    short cx, cy, x = r->left, y = r->top;
+    HGDIOBJ o;
+    HDC m;
+    if (!img_size(img, bmp, &cx, &cy))
+        return;
+    if (mid) {
+        x += (r->right - r->left - cx) / 2 + ofs;
+        y += (r->bottom - r->top - cy) / 2 + ofs;
+    }
+    if (!bmp) {
+        DrawIcon(dc, x, y, img);
+        return;
+    }
+    if ((m = CreateCompatibleDC(dc)) != 0) {
+        o = SelectObject(m, img);
+        BitBlt(dc, x, y, cx, cy, m, 0, 0, 0x00CC0020UL);
+        SelectObject(m, o);
+        DeleteDC(m);
+    }
+}
+#define IMGW(w) (*(WORD FAR *)((w)->extra + 4))     /* Bild von STM_/BM_SETIMAGE */
+
 LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -1109,7 +1186,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         HGDIOBJ f = w->font;
         short fh = gfx_fh(f), ty = (t + b - fh) / 2, tw = mwid(f, w_text(w));
@@ -1126,7 +1203,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (BS_TYPE(w) != 0x0B)                 /* 3.1: Knopf, Kaestchen, Rahmen */
             cb = ctl_color(h, dc, 3, 0, &fg);   /* fragen CTLCOLOR_BTN    */
-        switch (BS_TYPE(w)) {
+        switch (is_w32(w) && (w->style & BS_PUSHLIKE) && BS_TYPE(w) < 7 ? 0 : BS_TYPE(w)) {
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
@@ -1178,15 +1255,40 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             break;
         }
         default:                                            /* Druckknopf    */
+            if (BS_TYPE(w) > 1 && ck)
+                dn = 1;                         /* BS_PUSHLIKE: gewaehlt  */
             ui_bevel(dc, l, t, r, b, dn);
             if (BS_TYPE(w) == 1 || foc)
                 frame(dc, l - 1, t - 1, r + 1, b + 1, 0);
+            if ((w->style & (BS_IMG | BS_MULTI)) && is_w32(w)) {
+                if (w->style & BS_IMG) {
+                    img_draw(dc, &rc, IMGW(w), (w->style & 0x80) != 0, 1, dn);
+                } else {                        /* BS_MULTILINE           */
+                    RECT q;
+                    HGDIOBJ of = f ? SelectObject(dc, f) : 0;
+                    q = rc; q.left += 3; q.right -= 3; q.bottom = 0;
+                    DrawText(dc, w_text(w), -1, &q, 0x0411);    /* CENTER, WORDBREAK, CALCRECT */
+                    ty = (rc.bottom - q.bottom) / 2;
+                    if (ty < 0)
+                        ty = 0;
+                    q.left = 3 + dn; q.right = rc.right - 3 + dn;
+                    q.top = ty + dn; q.bottom += ty + dn;
+                    SetTextColor(dc, w->enabled ? 0 : 0x808080UL);
+                    SetBkMode(dc, 1);
+                    DrawText(dc, w_text(w), -1, &q, 0x0011);
+                    if (of)
+                        SelectObject(dc, of);
+                }
+                if (foc)
+                    frame(dc, l + 4, t + 4, r - 4, b - 4, 8);
+                break;
+            }
             mtxt(dc, f, (l + r - tw) / 2 + dn, ty + dn, w_text(w), fg);
             if (foc)
                 frame(dc, (l + r - tw) / 2 - 3, ty, (l + r + tw) / 2 + 3, ty + fh, 8);
             break;
         }
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     case WM_SETFOCUS:                           /* 3.1 (R_DLG): Optionsfeld */
@@ -1257,6 +1359,23 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         cw_gen++;                       /* Gruppenrahmen verdecken nichts */
         InvalidateRect(h, 0, 0);
         return 0;
+    case 0x0405:                                /* BM_CLICK (Windows 95)  */
+        if (is_w32(w) && w->enabled) {
+            send_msg(h, WM_LBUTTONDOWN, 0, 0);
+            send_msg(h, WM_LBUTTONUP, 0, 0);
+        }
+        return 0;
+    case 0x0406:                                /* BM_GETIMAGE, _SETIMAGE */
+    case 0x0407:
+        if (is_w32(w)) {
+            WORD o = IMGW(w);
+            if (m == 0x0407) {
+                IMGW(w) = LOWORD(lp);
+                InvalidateRect(h, 0, 0);
+            }
+            return o;
+        }
+        break;
     case WM_SETTEXT:
         DefWindowProc(h, m, wp, lp);
         InvalidateRect(h, 0, 0);
@@ -1334,12 +1453,54 @@ static void stxt(HDC dc, HGDIOBJ f, short x, short y, LPCSTR s, BYTE fg, WORD no
         mtxt(dc, f, x, y, s, fg);
 }
 
+/* STATIC von Windows 95: SS_BITMAP, STM_SETIMAGE/GETIMAGE (402h/403h),
+   SS_NOTIFY. Rueckgabe 1: erledigt, Ergebnis in *res */
+static int st95(HWND h, struct wnd FAR *w, WORD m, WORD wp, DWORD lp, LONG FAR *res)
+{
+    WORD ss = (WORD)w->style & 0x1F, FAR *im = (WORD FAR *)w->extra;
+    short cx, cy;
+    (void)wp;
+    *res = 0;
+    switch (m) {
+    case 0x0402: case 0x0403:
+        if (ss != 3 && ss != 0x0E)
+            return 1;
+        *res = *im;
+        if (m == 0x0402) {
+            *im = LOWORD(lp);
+            /* wie Windows: das Feld nimmt die Groesse des Bildes an, ausser
+               mit SS_CENTERIMAGE oder SS_REALSIZEIMAGE */
+            if (ss == 0x0E && !(w->style & 0x0A00) && img_size(*im, 1, &cx, &cy))
+                SetWindowPos(h, 0, 0, 0, cx + (w->wr.right - w->wr.left) - (w->cr.right - w->cr.left),
+                             cy + (w->wr.bottom - w->wr.top) - (w->cr.bottom - w->cr.top), 0x16);
+            InvalidateRect(h, 0, 1);
+        }
+        return 1;
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:     /* STN_CLICKED, _DBLCLK */
+        if (!(w->style & 0x0100) || !w->parent)
+            return 0;
+        send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, m == WM_LBUTTONDOWN ? 0 : 1));
+        return 1;
+    case 0x0001:                                /* WM_CREATE: Name des Bildes */
+        if (ss == 0x0E) {
+            LPCSTR nm = *(LPCSTR FAR *)((BYTE FAR *)lp + 22);
+            WORD hi = *(WORD FAR *)((BYTE FAR *)lp + 4);
+            if (nm && SELOF(nm) && *nm)
+                st95(h, w, 0x0402, 0, LoadBitmap(hi, nm), res);
+            *res = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
 LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
     LONG fr;
     if (!w)
         return 0;
+    if (is_w32(w) && st95(h, w, m, wp, lp, &fr))
+        return fr;
     if (ctl_font(h, m, wp, lp, &fr))
         return fr;
     if (m == WM_ERASEBKGND)
@@ -1374,12 +1535,12 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (m == WM_PAINT) {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         WORD ss = (WORD)(w->style & 0x1F);
         BYTE fg = w->enabled ? 0 : 8;
         HBRUSH cb = 0;
-        if (w->parent && ss != 0x0A && (ss < 4 || ss > 9)) {
+        if (w->parent && ss != 0x0A && (ss < 4 || (ss > 9 && ss < 0x10))) {
             /* wie Windows: Farben beim Elternfenster erfragen
                (WM_CTLCOLOR, CTLCOLOR_STATIC); DefWindowProc gibt Weiss
                und Schwarz wie bisher */
@@ -1387,10 +1548,16 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (cb && w->enabled)
                 fg = rgb2c(GetTextColor(dc));
         }
-        if (ss == 3) {                          /* SS_ICON               */
-            WORD ic = *(WORD FAR *)w->extra;
-            if (ic)
-                DrawIcon(dc, 0, 0, ic);
+        if (ss == 3 || (ss == 0x0E && is_w32(w))) { /* SS_ICON, SS_BITMAP */
+            RECT rc;
+            GetClientRect(h, &rc);
+            img_draw(dc, &rc, *(WORD FAR *)w->extra, ss != 3, (w->style & 0x0200) && is_w32(w), 0);
+        } else if (ss >= 0x10 && ss <= 0x12) {  /* SS_ETCHEDHORZ, VERT, FRAME */
+            if (ss == 0x10) b = t + 2;
+            if (ss == 0x11) r = l + 2;
+            frame(dc, l, t, r - 1, b - 1, 8);
+            frame(dc, l + 1, t + 1, r, b, 15);
+            frame(dc, l, t, r - 1, b - 1, 8);
         } else if (ss == 0x0A) {                /* SS_USERITEM: zeichnet */
             ;                                   /* das Elternfenster     */
         } else if (ss >= 4 && ss <= 9) {        /* Rechtecke/Rahmen      */
@@ -1458,7 +1625,9 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                         y += fh;
                         continue;
                     }
-                    len = (w->style & 0x80) ? gfx_ftextw(f, lb, k) : mwid(f, lb);
+                    while ((len = (w->style & 0x80) ? gfx_ftextw(f, lb, k) : mwid(f, lb)) > maxw &&
+                           k && lb[k - 1] == ' ')
+                        lb[--k] = 0;            /* Leerzeichen am Ende zaehlen */
                     k = ss == 1 ? (l + r - len) / 2 : ss == 2 ? r - len : l;
                     stxt(dc, f, k, y, lb, fg, w->style & 0x80);
                 }
@@ -1470,7 +1639,7 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             }
         }
         gfx_ptight(0);
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     return DefWindowProc(h, m, wp, lp);
@@ -1975,7 +2144,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         WORD i, p = lb_page(l, w);
         int foc = GetFocus() == h;
         RECT rc;
@@ -2026,7 +2195,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         LBPS(l)[0] = l->top;
         LBPS(l)[1] = l->cur;
         LBPS(l)[2] = 1;
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     case WM_SETFOCUS:

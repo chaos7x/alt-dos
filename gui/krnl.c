@@ -1897,7 +1897,7 @@ static int h_mine(WORD h)
         return 1;
     if (!hp_sel || !(t = HP(h)[HP_TASK]) || HP(h)[HP_GUI])  /* der GUI   */
         return 0;
-    return cur_task < 0 || t == (BYTE)(cur_task + 1) || !wt[t - 1].used;
+    return cur_task < 0 || t == (BYTE)(own_task() + 1) || !wt[t - 1].used;
 }
 /* Die GUI selbst schliesst ueber f_shut, ohne diese Pruefung. Was sie
    offen haelt (Schriftdatei, Spooldatei, Klang, Verbunddatei), kennzeichnet

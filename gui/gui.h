@@ -596,6 +596,8 @@ void API PostQuitMessage(short code);
 HWND API GetParent(HWND h);
 HDC  API BeginPaint(HWND h, void FAR *ps);
 BOOL API EndPaint(HWND h, void FAR *ps);
+HDC  ctl_bp(HWND h, WORD wp, void FAR *ps);     /* dlg.c: wie BeginPaint/EndPaint, */
+void ctl_ep(HWND h, WORD wp, void FAR *ps);     /* DC in wParam geht vor          */
 /* ---- Menues (menu.c) ---- */
 void  menu_free(HMENU h);
 void  menu_task_end(int t);

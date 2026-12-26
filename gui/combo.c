@@ -113,7 +113,7 @@ static void sel_to_field(struct cb *c, int all)
         if (s >= 0)
             send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
         SetWindowText(c->ed, t);
-        if (all)                                /* CB_SETCURSEL: nicht (3.1) */
+        if (all || GetFocus() == c->ed)         /* CB_SETCURSEL: nur mit Fokus */
             send_msg(c->ed, 0x0401, 0, MAKELONG(0, 0x7FFF));  /* EM_SETSEL */
     }
     InvalidateRect(c->h, 0, 0);
@@ -423,12 +423,12 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         static char t[260];                 /* eigener Puffer: Zeichnen kann abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         short l = w->cr.left, tp = w->cr.top, r = w->cr.right, b = tp + FLD_H;
         BYTE fg = w->enabled ? 0 : 8;
         RECT rc;
         if (c->kind == 1) {
-            EndPaint(h, (void FAR *)&ps);
+            ctl_ep(h, wp, (void FAR *)&ps);
             return 0;
         }
         if (c->kind == 3) {
@@ -457,7 +457,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
                 tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));
                 send_msg(w->parent, 0x002B, w->id, (DWORD)(void FAR *)di);
-                EndPaint(h, (void FAR *)&ps);
+                ctl_ep(h, wp, (void FAR *)&ps);
                 return 0;
             }
             if (s >= 0)
@@ -473,7 +473,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
         tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));  /* gesperrt: grau */
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     /* Fokus wie Windows 3.1 (R_MSG): mit Feld gibt das Kombinationsfeld
