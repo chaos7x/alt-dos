@@ -113,7 +113,8 @@ gibt er selbst):
   maximierte Gruppen im Programm-Manager (`mdi_act`), Dateien (WAV/MID/AVI
   öffnen `MEDIA.EXE`, CRD und HLP zugeordnet, Suchen ohne Punkt, ganze
   Pfade, CD-Größe, auch `DF`), Endung beim Speichern (`GuiFileDialog`) und
-  die Kartei (`osfree/README.md`). Windows 3.11 in der DOS-Box, Netz und
+  die Kartei (`osfree/README.md`; auch nach einem Klick
+  auf die Pfeile landet Getipptes auf der Karte). Windows 3.11 in der DOS-Box, Netz und
   Ton laufen dort. QEMU: Win16-Testreihe bytegleich.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
