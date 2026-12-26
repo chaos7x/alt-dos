@@ -158,10 +158,24 @@ _lol_area: times 82h db 0               ; LoL-2 (erster MCB) .. LoL+7Fh
 ; Dateiaufrufe an ihn weiter. Die FASTOPEN-Tabelle steht wie bei MS-DOS
 ; 6.22 bei DS:0D30h: DEFRAG liest sie dort und bricht sonst mit "FASTOPEN
 ; entdeckt" ab. Die SFT liegt im BSS.
-global _bsec, _sda, _fast_table
+; Vor bsec der Kopf eines leeren Plattenpuffers wie MS-DOS 5/6 (Ring aus
+; einem Eintrag, Laufwerk FFh = frei): LoL+12h -> LoL+47h -> hier. Die
+; echten Puffer hat der Kernel.
+global _bsec, _sda, _fast_table, _bufhdr
+_bufhdr: dw     _bufhdr wrt DGROUP, _bufhdr wrt DGROUP
+        db      0FFh                    ; 04 Laufwerk: frei
+        times   15 db 0                 ; 05 Flags, Sektor, FAT-Kopien, DPB
 _bsec:  times 512 db 0
         times 320h - ($ - $$) db 0
 _sda:   times 78Ch db 0                 ; SDA_SIZE (cm.h)
+        times 0AB0h - ($ - $$) db 0
+; Dateitabelle fuer FCB (LoL+1Ah, FCBS= bei MS-DOS): eigene Tabelle mit
+; FCBS=4, an einer Paragraphengrenze, der Zeiger darauf hat wie bei MS-DOS
+; Offset 0. MSD erkennt daran (ohne Netz) MS-DOS. Immer leer: der Kern
+; fuehrt FCB-Dateien in der normalen SFT (fcb.c).
+global _fcb_sft
+_fcb_sft: dw    0FFFFh, 0FFFFh, 4       ; keine weitere Tabelle, 4 Eintraege
+        times 4 * 3Bh db 0
         times 0D30h - ($ - $$) db 0     ; frei
 _fast_table:
         dw      2                       ; zwei Eintraege (FASTOPEN, FASTSEEK)

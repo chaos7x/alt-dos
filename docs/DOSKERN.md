@@ -873,9 +873,8 @@ Umgesetzt, Abweichungen vom Plan in Klammern:
   Yes“ und die NetBIOS-Karte (MAC aus ADAPTER STATUS, VNETBIOS.SYS).
   Geprüft QEMU und 86Box n386 (NE2000). Ermittelt mit einem eigenen
   Spurprogramm (INT 21h/2Fh eines Kindprogramms mitschreiben), nicht
-  durch Zerlegen von MSD. „Non MS-DOS 6.22“ bleibt: es ist kein MS-DOS
-  (ein verstecktes `IO.SYS` im Stamm ändert daran nichts; woran MSD es
-  festmacht, ist offen).
+  durch Zerlegen von MSD. „Non MS-DOS 6.22“: seit 26.12.2026 behoben,
+  siehe unten (ein verstecktes `IO.SYS` im Stamm ändert daran nichts).
 - 21h 5F4Ch NetServerEnum und 5F3Fh mit CX = 91 NetRemoteTOD
   (24.12.2026, vom Nutzer gemeldet: MSD „Server Connection: Not
   Established“ trotz Domäne und Netzlaufwerken): MSD holt mit 5F4Ch
@@ -918,6 +917,30 @@ Umgesetzt, Abweichungen vom Plan in Klammern:
   Segment der Liste, lange Namen (71h), VER von COMMAND.COM (bestimmt
   nur die Zeile „OEM Version String“; FreeCOM liefert dort nichts).
   Geprüft QEMU und 86Box n386.
+- „MS-DOS 6.22“ in MSD (26.12.2026, Wunsch des Nutzers, 6.8): behoben.
+  Zwei Zeiger der Liste der Listen (21h 52h) waren im Box-Kern leer:
+  - **LoL+12h, Pufferverwaltung** (BUFFERS=): zeigt jetzt wie bei MS-DOS
+    5/6 auf LoL+47h, dort der Zeiger auf den ersten Pufferkopf. Es gibt
+    einen, frei (Laufwerk FFh), der auf sich selbst zeigt (`_bufhdr` in
+    `atdoscm/entry.asm`); die echten Puffer hat der Kernel.
+  - **LoL+1Ah, Dateitabelle für FCB** (FCBS=): eigene, immer leere
+    Tabelle mit vier Einträgen bei DS:0AB0h (`_fcb_sft`), der Zeiger
+    darauf hat wie bei MS-DOS den Offset 0. FCB-Dateien führt der Kern
+    weiter in der normalen SFT.
+  MSD nimmt ein DOS als MS-DOS, wenn die Zeiger der Liste (SFT, CON,
+  CLOCK$, Puffer, CDS, Treiber hinter NUL) nicht leer sind und außerdem
+  ohne Netz der Offset der FCB-Tabelle 0 ist bzw. mit Redirector
+  (2Fh 1100h) die Großschreib-Routine aus 38h im DOS-Datensegment
+  (2Fh 1203h) liegt; das zweite stimmte schon. Dieselbe Prüfung steckt
+  in Teilen von Windows 3.1 („AARD-Code“). Gefunden, indem die
+  Lesezugriffe von MSD unter echtem MS-DOS 6.22 in QEMU mitgeschrieben
+  wurden (TCG-Plugin; MSD las die 48 Byte ab LoL), dazu die
+  veröffentlichte Beschreibung von Geoff Chappell; nicht durch Zerlegen.
+  Die Vermutung oben, MSD entscheide vor 21h 52h, war falsch. Kosten:
+  32 Byte Code in der HMA, kein konventioneller Speicher (die Tabellen
+  liegen in freien Stellen des Kopfs `DOSHDR`). Geprüft: QEMU (mit und ohne Netz; MSD-Bericht, MEM
+  /D und /C, BIOSCMP sonst wie vorher) und 86Box 386DX/40 4 MB (AHA-154xC,
+  ohne Netz und mit NE2000).
 
 Geprüft mit einem eigenen Testprogramm (alle obigen Aufrufe, 4409h
 für C:–Z:, CDS-Flags) gegen einen Samba-Testserver (Freigabe und
@@ -1690,7 +1713,7 @@ oder unten als bewusst genannt.
 
 Bewusst anders: Codepage 437 und Land 49 fest (folgt COUNTRY= nicht),
 5803h mit UMB, 71h (lange Namen) und 7303h, 5D07h–5D09h ohne Netz ohne
-Fehler, MSD zeigt weiter „Non MS-DOS 6.22“ (Entscheidung des Nutzers).
+Fehler. (MSD zeigt seit 26.12.2026 „MS-DOS 6.22“.)
 
 Geprüft: QEMU (Vergleich, BIOSCMP unverändert 38 bekannte Abweichungen,
 FreeCOM, COMMAND.COM 4.0, MS Network Client, `docs/DOSBOX.md`) und 86Box

@@ -17,6 +17,8 @@
 #define SDA_DRIVE   0x16
 #define SDA_BREAK   0x17
 
+extern u8 bufhdr[];             /* entry.asm: leerer Plattenpuffer       */
+extern u8 fcb_sft[];            /* entry.asm DS:0AB0h: SFT fuer FCB       */
 extern u8 lol_area[];           /* entry.asm DS:0024h: LoL-2 = erster MCB */
 #define LOL (lol_area + 2)
 u16 kseg;
@@ -1055,6 +1057,10 @@ void cm_main(void)
     *(u16 *)(LOL + 0x08) = (u16)&devs[DV_CLOCK];
     *(u16 *)(LOL + 0x0A) = kseg;
     *(u16 *)(LOL + 0x10) = 512;
+    *(u16 *)(LOL + 0x12) = (u16)(LOL + 0x47);   /* Pufferverwaltung wie  */
+    *(u16 *)(LOL + 0x14) = kseg;        /* MS-DOS 5/6: erster Puffer     */
+    *(u16 *)(LOL + 0x47) = (u16)bufhdr;
+    *(u16 *)(LOL + 0x49) = kseg;
     *(u16 *)(LOL + 0x16) = (u16)cdstab;
     for (d = 0; d < NDRV; d++) {        /* wie MS-DOS: jeder Eintrag hat */
         cdstab[d].path[0] = (char)('A' + d);    /* "X:\" (Flags 0): IFSHLP */
@@ -1063,6 +1069,8 @@ void cm_main(void)
         cdstab[d].bsoff = 2;            /* als "X:\..." an den Client    */
     }
     *(u16 *)(LOL + 0x18) = kseg;
+    *(u16 *)(LOL + 0x1A) = 0;           /* SFT fuer FCB: Offset 0 wie    */
+    *(u16 *)(LOL + 0x1C) = kseg + ((u16)fcb_sft >> 4);  /* MS-DOS (MSD)  */
     LOL[0x20] = 0;
     LOL[0x63] = 0;                      /* UMBs getrennt                 */
     *(u16 *)(LOL + 0x66) = 0xFFFF;      /* keine UMB-Kette              */

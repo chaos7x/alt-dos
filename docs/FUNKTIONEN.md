@@ -1861,6 +1861,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (INT 2Fh 1100h/B800h, 21h 5E00h Rechnername, 5F02h listet die NET-USE-
   Laufwerke und -Drucker mit UNC, 4409h meldet sie fern); ohne Netz
   bleibt alles wie vorher. Geprüft: QEMU und 86Box 386DX/40 (NE2000).
+  MSD von MS-DOS nennt die Box seit 6.8 „MS-DOS 6.22“ (vorher „Non MS-DOS
+  6.22“; `docs/DOSKERN.md`).
   MSD 2.11 von MS-DOS (23.11.2026, gemessen über eine Spur der INT-
   Aufrufe): zeigt jetzt „MS-NET Compatible“ mit Rechnername – dafür
   beantwortet der Box-Kern INT 2Ah AH=00h (Netz installiert) –, NET-USE-
