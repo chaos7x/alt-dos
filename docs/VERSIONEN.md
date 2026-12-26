@@ -35,6 +35,10 @@ Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
 (FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL` sowie Listen und Bäume wie Windows 95 in `COMCTL32.DLL`, `docs/WIN32S.md`), und Borland Pascal 7.0 und
 Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`).
 
+AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
+freigeben“): Zweig `5.7`, Release `v5.7` (`--latest=false`), Einzelheiten in
+`docs/VERSIONEN.md` auf `5.x`.
+
 AT-DOS 6.7 zur Prüfung (Entscheidung des Nutzers, 25.12.2026: „Erst die
 zwei Reste, dann Testfassung“): Zweig `6.7` = Stand von `main` nach dem
 Gesamttest. Ein Push dorthin baut per CI nur die Testfassung `test-6.7`

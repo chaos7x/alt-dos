@@ -55,7 +55,8 @@ ein Push auf `6.6` baut das Release `v6.6.2` (neueste) neu, `v6.6` und
 dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 6.6.3); alles Neue nur auf `main` für 6.8. Rückport nach 5.x weiter wie
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
-24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig).
+24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
+seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
 
 **6.7 in Prüfung** (Entscheidung des Nutzers, 25.12.2026): Zweig `6.7` =
 `main` nach dem Gesamttest, ein Push dorthin baut nur `test-6.7`
