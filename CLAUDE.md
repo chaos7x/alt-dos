@@ -1681,6 +1681,13 @@ MIDI-Mapper (`gui/midimap.c`, `CTLMIDI.EXE`; ohne CPU386 andere
 Symbolnummer in CONTROL), Dekoder `gui/vdec.c`, IC*, `gui/idrv.c`,
 MCIWnd. Alles 286-Code; auf `5.x` ohne WIN16.DLL in GUI.EXE einhängen und
 DGROUP vergleichen (`docs/MULTIMEDIA.md` Stufe 5–7 auf `main`).
+(262) offen – Hilfe zu den eigenen Programmen (main 0fbc642f, 26.12.2026):
+`hlp/`, `tools/mkhlp.py`, `include/athelp.h`, `apps/guihelp.c` (Haken in
+atgui.c), `AtHelp()` in `osfree/w16libc.c`, `WinHelp` hinten in
+`gui/native.txt`; alles 286-tauglich, Themen und `HELPAPPS` auf die
+Programme von 5.x kürzen. Einzeln lohnt aus `apps/task_winhelp.c`:
+`lay_bar()` nach dem Öffnen (`<<`/`>>` lagen übereinander), Fokus nach
+einem Knopf zurück auf den Text, Buchstabe drückt den Knopf.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
