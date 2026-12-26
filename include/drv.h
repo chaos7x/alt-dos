@@ -375,6 +375,11 @@ struct gfx_xmode {
 #define RES_MEM         4               /* seit DDI 1.3: Speicher unter 1 MB,
                                            Anfang als Segment, Laenge in
                                            Paragraphen                      */
+#define RES_PCI         5               /* seit DDI 1.3: ganzes PCI-Geraet
+                                           (Anfang = loc, Laenge 1), wenn es
+                                           keine Ports hat: haelt nur eine
+                                           zweite Zeile desselben Treibers ab,
+                                           MSD und DEVMGR zeigen es nicht   */
 #define DH_CPTAB        21          /* IFS-Module: BX = 0 -> Selektor, 1 -> Offset
                                        der Unicode-Tabelle der aktiven Codepage
                                        (80h-FFh, 128 Worte); Selektor 0 = CP437 */

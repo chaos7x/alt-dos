@@ -324,8 +324,8 @@ static void init(void)
     lin = r->base;
     abase = (unsigned)(((lin + (unsigned)area + 1023) & ~1023UL) - lin);
     for (k = 0; (loc = devhlp(DH_PCICLASS, k, 0x0106, 0)) != 0xFFFF; k++)
-        if (((pci_rd(loc, 0x08) >> 8) & 0xFF) == 0x01)
-            break;
+        if (((pci_rd(loc, 0x08) >> 8) & 0xFF) == 0x01 && claim(RES_PCI, loc, 1) != 1)
+            break;                      /* belegt: IDE wie AHCI doppelt   */
     if (loc == 0xFFFF) {
         dputs("  AHCI.SYS: kein AHCI-Controller gefunden\n");
         return;

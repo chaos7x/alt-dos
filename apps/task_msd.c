@@ -498,7 +498,7 @@ static void detail(unsigned k)
             v[0] = 0;
             ap(v, di2.kind == 2 ? "Dateisystem" : "Treiber");
             for (d = 0; DosBusInfo(BUS_RES, d, &rs) == 0; d++) {
-                if (!same_name(rs.owner, di2.name) || slen(v) > 34)
+                if (rs.type > 4 || !same_name(rs.owner, di2.name) || slen(v) > 34)
                     continue;
                 ap(v, ", ");
                 if (rs.type == 1 || rs.type == 4) {
