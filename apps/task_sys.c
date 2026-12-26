@@ -30,7 +30,11 @@
 #include "fapi.h"
 #include "util.h"
 #define BOOT32
+#ifdef FAPI32                           /* 7.x: dieselbe Quelle (kernel7/) */
+#include "bootcode.h"
+#else
 #include "../build/bootcode.h"
+#endif
 
 static char args[FAPI_ARGLEN], from[FAPI_PATHLEN], to[FAPI_PATHLEN];
 static char sdir[FAPI_PATHLEN], ddir[FAPI_PATHLEN], cs[FAPI_PATHLEN];
@@ -172,7 +176,7 @@ static int copy_dir(const char *rel)
         return 0;
     if (!is_dir(ddir))
         DosMkDir(ddir);
-    for (n = 0; DosFindEntry(&e, n, sdir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, sdir)); n++) {
         if (e.attr & 0x1C)              /* Verzeichnisse, Bezeichnung,   */
             continue;                   /* Systemdateien (SWAPPER.DAT)   */
         scopy(name, rel, sizeof(name));
@@ -247,7 +251,7 @@ void main(void)
     }
     if ((fi.flags & FSI_REMOVABLE) && !ex) {
         mk(ddir, dst, "");
-        if (DosFindEntry(&e, 0, ddir) != FAPI_ERROR) {
+        if (!FAPI_FAILED(DosFindEntry(&e, 0, ddir))) {
             puts("Die Diskette ist nicht leer. ATDOS.SYS muss am Anfang liegen:\r\n"
                  "FORMAT ");
             putc((char)('A' + dst));
@@ -271,9 +275,22 @@ void main(void)
             DosExit(1);
     } else {
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */
+#ifndef FAPI32
         cp("DOS\\CONFIG.TXT", 0, 0);  /* Treiberbloecke fuer SETUP /HW  */
         cp("DOS\\CONFIGEN.TXT", 0, 0);
+#endif
     }
+
+#ifdef FAPI32                           /* Start ohne BIOS */
+    mk(sdir, src, "EFI\\BOOT");
+    mk(ddir, dst, "EFI");
+    if (is_dir(sdir)) {
+        if (!is_dir(ddir))
+            DosMkDir(ddir);
+        if (copy_dir("EFI\\BOOT"))
+            DosExit(1);
+    }
+#endif
 
     if (ex) {                           /* ext2/3: UEXT, exFAT: UEXFAT   */
         static char cmd[FAPI_ARGLEN];

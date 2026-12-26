@@ -62,11 +62,22 @@ fapi() {                                        # Name, Schalter, Quellen
     ${P}strip -s $B/$n.elf
 }
 fapi hallo "-include fapi32.h" prog/hallo.c
-ALT="-include fapi32.h -include atver.h -I. -funsigned-char -Wno-all -Wno-extra"
+ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
+# Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
+for f in boot hdboot fat32boot mbr; do
+    nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
+done
+python3 - $B > $B/bootcode.h <<'PYEOF'
+import sys
+for name, f, at in ("boot_fd", "boot", 0), ("boot_hd", "hdboot", 0), \
+        ("boot_32", "fat32boot", 0), ("boot_32b", "fat32boot", 512):
+    d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[at:at + 512]
+    print(f"static const unsigned char {name}[512] = {{ {', '.join(map(str, d))} }};")
+PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
-TOOLS="attrib choice deltree edit fc find kill less mem more move ps pstree sleep
- sort taskman top tree xcopy"
+TOOLS="attrib choice deltree edit fc find kill label less mem more move ps pstree sleep
+ sort sys taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
     case $t in less|mem) u=;; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
@@ -74,7 +85,8 @@ for t in $TOOLS; do
 done
 
 fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
-TOOLS="$TOOLS chkdsk"
+fapi format "-include fapi32.h -Ifmt -funsigned-char" fmt/format.c fmt/mkfat.c ../apps/util.c
+TOOLS="$TOOLS chkdsk format"
 
 O=
 for f in x86/entry x86/trap progs; do
@@ -110,9 +122,6 @@ else
 fi
 
 # Datentraeger mit den Bootsektoren der 6.x
-for f in boot hdboot mbr; do
-    nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
-done
 export MTOOLS_SKIP_CHECK=1
 FD=$B/atdos7-fd.img
 rm -f $FD

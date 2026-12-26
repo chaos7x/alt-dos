@@ -101,6 +101,12 @@ static int device(const char *name)
     return t[0] == 'C' && t[1] == 'O' && t[2] == 'N' ? NKO_CONSOLE : -1;
 }
 
+/* Bei Pfaden heisst FORMAT: das Laufwerk hat kein Dateisystem */
+static unsigned file_err(int32_t r)
+{
+    return r == NK_E_FORMAT ? FAPI_ERR_NOFS : lib_err(r);
+}
+
 static unsigned open(const char *name, uint32_t fl)
 {
     struct nk_fileinfo i;
@@ -116,7 +122,9 @@ static unsigned open(const char *name, uint32_t fl)
     if (!p)
         return n;
     h = nk3(NK_OPEN, p, n, fl);
-    if (h >= 0 && !(fl & NKF_WRITE)) {
+    if (h < 0)
+        return file_err(h);
+    if (!(fl & NKF_WRITE)) {
         nk2(NK_FILEINFO, h, &i);
         if (i.attr & NKA_DIR) {
             nk1(NK_CLOSE, h);
@@ -320,7 +328,7 @@ static unsigned info(const char *name, char **p, unsigned *n,
     lib_find_end();                     /* sonst waere es selbst "offen" */
     h = nk3(NK_OPEN, *p, *n, 0);
     if (h < 0)
-        return lib_err(h);
+        return file_err(h);
     nk2(NK_FILEINFO, h, i);
     nk1(NK_CLOSE, h);
     return 0;
@@ -379,7 +387,7 @@ unsigned DosMkDir(const char *name)
         return n;
     h = nk3(NK_OPEN, p, n, NKF_CREATE | NKF_EXCL | NKF_DIR);
     if (h < 0)
-        return lib_err(h);
+        return file_err(h);
     nk1(NK_CLOSE, h);
     return 0;
 }
@@ -411,7 +419,7 @@ unsigned DosSetFInfo(const char *name, const struct fapi_finfo *fi)
         return FAPI_ERR_ARG;
     h = nk3(NK_OPEN, p, n, 0);
     if (h < 0)
-        return lib_err(h);
+        return file_err(h);
     r = nk3(NK_SETINFO, h, &i, (fi->mask & 1 ? NKI_ATTR : 0) |
                                (fi->mask & 2 ? NKI_TIME : 0));
     nk1(NK_CLOSE, h);
@@ -450,7 +458,7 @@ unsigned DosFindEntry(struct fapi_dirent *e, unsigned nr, const char *dir)
         lib_find_end();
         r = nk3(NK_OPEN, p, n, 0);
         if (r < 0)
-            return r == NK_E_NOTFOUND ? FAPI_ERR_NOPATH : lib_err(r);
+            return r == NK_E_NOTFOUND ? FAPI_ERR_NOPATH : file_err(r);
         f_h = r;
         f_next = 0;
         memcpy(f_name, p, n + 1);
@@ -529,11 +537,17 @@ static unsigned vol(unsigned d, struct nk_volinfo *v)
     int32_t r = d > 25 ? NK_E_NOTFOUND : nk2(NK_VOLINFO, 'A' + d, v);
     return r == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE : lib_err(r);
 }
+/* dasselbe, aber nur mit Dateisystem */
+static unsigned fvol(unsigned d, struct nk_volinfo *v)
+{
+    unsigned r = vol(d, v);
+    return !r && v->flags & NKV_RAW ? FAPI_ERR_NOFS : r;
+}
 
 unsigned DosFreeSpaceKB(unsigned d, unsigned long *p)
 {
     struct nk_volinfo v;
-    unsigned r = vol(d, &v);
+    unsigned r = fvol(d, &v);
     if (!r) {
         p[1] = v.free_kb;
         p[0] = v.free_kb >> 22 ? 0xFFFFFFFFUL : v.free_kb << 10;
@@ -559,22 +573,40 @@ unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi)
         fi->fsname[i] = v.fs[i];
     if (i == 5 && fi->fsname[3] == '1')         /* FAT12, FAT16: "FAT" */
         fi->fsname[3] = fi->fsname[4] = 0;
-    fi->sectors = v.total_kb * 2;
+    if (v.flags & NKV_RAW)
+        memcpy(fi->fsname, "RAW", 4);
+    fi->sectors = v.sectors_lo;
+    fi->hidden = v.start_lo;
+    fi->ptype = v.type;
     fi->bsize = 512;
     fi->flags = v.flags & NKV_DIRTY ? FSI_DIRTY : 0;
-    if (v.flags & NKV_FAILED)
+    if (v.flags & (NKV_FAILED | NKV_READONLY))
         fi->flags |= FSI_READONLY;
     return 0;
+}
+unsigned DosQGeometry(unsigned d, unsigned *heads, unsigned *spt)
+{
+    struct nk_volinfo v;
+    unsigned r = vol(d, &v);
+    if (!r) {
+        *heads = v.heads;
+        *spt = v.spt;
+    }
+    return r;
 }
 unsigned DosLabel(unsigned d, struct fapi_label *out, const char *neu)
 {
     struct nk_volinfo v;
-    unsigned r = vol(d, &v);
+    unsigned r = fvol(d, &v);
     if (r)
         return r;
-    if (neu)
-        return FAPI_ERR_NOSUPPORT;
-    memcpy(out->label, v.label, 12);
+    if (neu) {
+        if (!lib_utf8(v.label, sizeof v.label, neu) && *neu)
+            return FAPI_ERR_ARG;
+        r = lib_err(nk3(NK_VOLSET, 'A' + d, &v, NKVI_LABEL));
+        return r == FAPI_ERR_DENIED ? FAPI_ERR_WP : r;
+    }
+    lib_cp437(out->label, 12, v.label, lib_len(v.label));
     out->serial = v.serial;
     return 0;
 }

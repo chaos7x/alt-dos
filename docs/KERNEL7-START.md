@@ -94,10 +94,11 @@ Befehlszeile. Neues nur hinten.
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
 | `pipe.c` | Pipes |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
+| `fmt/` | `FORMAT.EXE` mit dem Formatierkern für FAT (`mkfat.c`); `host.c` macht daraus ein Programm für den Baurechner |
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -364,7 +365,7 @@ Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
 
 Noch offen: Beim Sichern wartet, wer auf demselben Laufwerk etwas liest, das
 nicht im Cache liegt. Eine offene Datei zu löschen und weiter zu benutzen
-(POSIX) geht noch nicht. Laufwerksbezeichnung schreiben und FORMAT fehlen.
+(POSIX) geht noch nicht.
 
 ## CHKDSK und AUTOCHK
 
@@ -402,7 +403,7 @@ anderen.
   Platte steht. Mit `NKF_WRITE` ist es gesperrt: Es geht nur, wenn niemand
   etwas offen hat, andere bekommen `NK_E_BUSY`, und nach dem Schließen hängt
   der Kernel das Laufwerk neu ein. In FAPI32 ist das `DosOpenDrive` mit
-  derselben Bedeutung wie in der 6.x. FORMAT kann später darauf aufbauen.
+  derselben Bedeutung wie in der 6.x. FORMAT und SYS schreiben darüber.
 
 ## FAPI32 und CMD
 
@@ -412,8 +413,9 @@ dieselben `Dos*`-, `Vio*`- und `Kbd*`-Namen und dieselbe Bedeutung wie in der
 eingebunden und setzt jeden Aufruf auf die native API um; der Kernel kennt
 FAPI32 nicht.
 
-- **Gleiche Quelle:** `apps/task_cmd.c` und 19 Werkzeuge (ATTRIB, CHOICE,
-  DELTREE, EDIT, FC, FIND, KILL, LESS, MEM, MORE, MOVE, PS, PSTREE, SLEEP, SORT, TASKMAN,
+- **Gleiche Quelle:** `apps/task_cmd.c` und 21 Werkzeuge (ATTRIB, CHOICE,
+  DELTREE, EDIT, FC, FIND, KILL, LABEL, LESS, MEM, MORE, MOVE, PS, PSTREE,
+  SLEEP, SORT, SYS, TASKMAN,
   TOP, TREE, XCOPY, in `\DOS`) sind die
   Dateien der 6.x. `build.sh` gibt ihnen `fapi/fapi32.h` statt
   `apps/fapi.h`; Strukturen kommen weiter aus `include/fapi_abi.h`. Statt
@@ -576,6 +578,37 @@ Sitzung nach vorn, ein zweiter Druck den schon laufenden.
   `PR_ID`; `PS -p` nimmt bis zu 16 Nummern. In der 6.x ist die Nummer weiter
   der Platz (in QEMU nachgesehen: PS, KILL, PSTREE, TOP, TASKMAN).
 
+## FORMAT, LABEL und SYS
+
+Die 7.x richtet eine zweite Platte selbst ein, bis sie allein davon startet:
+`FORMAT D: /S`. Partitionen anlegen (FDISK) kann sie noch nicht.
+
+- **Nicht formatiert:** Eine Partition mit FAT-Kennung (01, 04, 06, 0B, 0C,
+  0E), in der kein FAT liegt, bekommt trotzdem einen Buchstaben. DIR, VOL und
+  andere melden „Der Datenträger ist nicht formatiert (FORMAT).“
+  (`NK_E_FORMAT`, in FAPI32 Fehler 26). Partitionen anderer Systeme
+  (NTFS, Linux) bekommen keinen; FORMAT kann sie also nicht treffen.
+- **`FORMAT LW: [/V[:Name]] [/Q] [/S] [/FS:FAT|FAT12|FAT16|FAT32]`** mit den
+  Texten der 6.x, aber ein eigenes Programm: ein Formatierkern
+  (`fmt/mkfat.c`) statt einzelner Module. Ohne `/FS` entscheiden die Kennung
+  der Partition und die Größe. Ohne `/Q` liest es die ganze Oberfläche und
+  kennzeichnet, was sich nicht lesen lässt. Das Startlaufwerk und Laufwerke
+  mit offenen Dateien lehnt es ab.
+- **Abbruch:** Der alte Bootsektor wird zuerst gelöscht, der neue zuletzt
+  geschrieben. Fällt der Strom aus, ist das Laufwerk „nicht formatiert“, nie
+  ein halbes. Bei FAT32 beginnen die Cluster an einer 4-KB-Grenze der Platte.
+- **LABEL** ist die Quelle der 6.x. Der Kernel (`NK_VOLSET`) schreibt die
+  Bezeichnung in den Bootsektor (bei FAT32 samt Kopie) und ins
+  Stammverzeichnis, auch auf `C:` im
+  laufenden Betrieb.
+- **SYS** ist ebenfalls die Quelle der 6.x: `ATDOS.SYS` zuerst, dann die
+  übrigen Dateien und `\EFI\BOOT`, am Ende der Bootsektor. Dieselbe Platte
+  startet danach über BIOS und UEFI. Die Bootsektoren (FAT12/16, FAT32)
+  stecken im Programm.
+- **Grenzen:** keine Disketten (die 7.x hat noch keinen Treiber dafür), kein
+  exFAT, HPFS und ext, keine GPT. Den Startcode im ersten Sektor der Platte
+  (MBR) und die aktive Partition schreibt später FDISK.
+
 ## Kosten
 
 Gemessen am 26.12.2026, Angaben des Kernels selbst. Die Tabelle zeigt den
@@ -594,7 +627,12 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
-- **Task-Manager und KILL:** `ATDOS.SYS` hat 120,3 KB (vorher 116,3, die
+- **FORMAT, LABEL und SYS:** `ATDOS.SYS` bleibt bei 120,3 KB, der Kernel hat
+  1,2 KB Code mehr. `FORMAT.EXE` hat 16,3 KB, `SYS.EXE` 20,3 KB, `LABEL.EXE`
+  8,3 KB. In 86Box dauert `FORMAT D: /S` (FAT16, 29 MB, ganze
+  Oberfläche gelesen, System kopiert) auf dem 486 14 s, auf dem P3B-F 6 s;
+  FAT32 mit 38 MB 18 bzw. 4 s, mit `/Q` höchstens 2 s.
+- **Task-Manager und KILL:** `ATDOS.SYS` hatte 120,3 KB (vorher 116,3, die
   Abschnitte wachsen in Schritten von 4 KB), der Kernel 1,1 KB Code mehr. Je
   Prozess kommen 24 Byte dazu und bis zu 64 für den Anfang der Argumente.
   Gemessen je schlafendem Prozess 24.576 statt 24.064 Byte. Die Rechenzeit wird
@@ -697,6 +735,21 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
+**FORMAT, LABEL und SYS:** `fmttest.py` formatiert auf dem Baurechner 112
+Laufwerke (FAT12, FAT16, FAT32, die Grenzen dazwischen, defekte Stellen) mit
+den Prüfungen von GCC auf falsche Zugriffe; `fsck.fat` und der eigene
+Prüfkern finden nichts. `fmtboot.py` richtet im laufenden System (486 mit
+2 MB, UEFI, AHCI) eine leere zweite Platte mit FAT16, FAT32, FAT12 und einer
+fremden Partition ein: Fehlermeldungen, FORMAT mit und ohne `/Q`, `/S`,
+`/V`, LABEL auch auf `C:`, die Sperre bei offenen Dateien. Danach startet der
+Rechner allein von der neuen Platte, über das BIOS von FAT16 und FAT32, über
+UEFI von FAT16. In 86Box auf 486SP3C
+und P3B-F über IDE: FORMAT mit und ohne `/Q`, `/S`, LABEL (auch auf `C:`),
+CHKDSK, SHUTDOWN, danach `fsck.fat` ohne Befund und Start allein von der
+neuen Platte.
+Die geänderten Quellen von CMD und SYS sind auch als 16-Bit-Fassung gebaut;
+SYS macht dort eine leere Diskette startfähig (QEMU).
+
 **Task-Manager und KILL:** `tasktest.py` bedient sie über die Tastatur (486
 mit 2 MB, Pentium II, UEFI): rechnende Programme, auch mit höchstem Vorrang,
 wartende im Vollbild, KILL mit Nummer und Name, ein CMD samt dem Programm
@@ -759,7 +812,7 @@ Umschalten, Liste, Entf, EXIT, SHUTDOWN, `fsck.fat` ohne Befund, `PTEST`
 nicht noch einmal. Dort fiel auf, dass jedes Programmende zuerst das ganze
 Bild neu zeichnete (1,1 ms auf dem 486); behoben.
 
-**QEMU** (`kernel7/test.sh`, 64 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 68 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -870,4 +923,5 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 1. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
    für echte UEFI-Rechner.
-2. FORMAT, LABEL und SYS, damit die 7.x Platten selbst einrichten kann.
+2. FDISK (samt MBR und GPT) und danach ein Setup: Damit richtet die 7.x eine
+   leere Platte ganz allein ein.

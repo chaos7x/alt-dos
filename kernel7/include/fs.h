@@ -73,6 +73,7 @@ struct fs_ops {
     int (*commit)(struct volume *v);
     void (*clean)(struct volume *v);    /* Laufwerk als sauber kennzeichnen */
     int (*space)(struct volume *v, uint32_t *free_kb);
+    int (*label)(struct volume *v, const char *name);   /* CP437, "" = keine */
 };
 #define FS_NAME 768                     /* 255 Zeichen UTF-8 */
 
@@ -90,15 +91,18 @@ struct volume {
     uint8_t flushing;
     uint8_t failed;                     /* Schreibfehler: nichts mehr */
     uint32_t total_kb;                  /* fuer Daten */
-    char label[12];
+    char type[8];                       /* "FAT16"; "" = nicht formatiert */
+    char label[12];                     /* CP437 */
     uint32_t serial;
+    uint8_t ptype, spt;                 /* aus der Partitionstabelle */
+    uint16_t heads;
     uint8_t dirty_mount;                /* war nicht sauber abgemeldet */
     char letter;
     uint8_t locked;                     /* VL_*: gerade nicht eingehaengt */
 };
 #define VL_LOCKED 1                     /* mit NKF_VOLUME | NKF_WRITE offen */
-#define VL_FREE   2                     /* geschlossen: der naechste, der es
-                                         * braucht, haengt es ein */
+#define VL_FREE   2                     /* geschlossen oder nicht formatiert: der
+                                         * naechste, der es braucht, haengt es ein */
 
 extern struct volume *volumes[26];
 extern uint32_t boot_serial;            /* Startlaufwerk, wird C: */

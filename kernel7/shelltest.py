@@ -32,7 +32,7 @@ v.start('-boot', 'a',
         '-drive', f'file={bau}/atdos7-fd.img,if=floppy,format=raw,snapshot=on',
         '-drive', drive, *ort(0)[1],
         '-drive', f'file={T}/d1.img,format=raw,{ort(1)[0]}', *ort(1)[1], *rest)
-cmd('VOL', r'C: +63 MB, +\d+ MB frei  FAT .*\n.*D: .*FAT12\n.*E: .*FAT32\n.*F: .*FAT16\n[^>]*>')
+cmd('VOL', r'C: +63 MB, +\d+ MB frei  FAT16 .*\n.*D: .*FAT12\n.*E: .*FAT32\n.*F: .*FAT16\n[^>]*>')
 cmd('cd e:\\ünter ordner/zwei', r'E:\\ünter ordner\\zwei>')
 cmd('dir', r'700  Größe .uro.txt\n +1 Dateien[^>]*>')
 cmd('cd ..', r'E:\\ünter ordner>')

@@ -57,6 +57,7 @@
 #define FAPI_ERR_NOTREADY   FAPI_ERR(21)    /* NOT_READY                */
 #define FAPI_ERR_READ       FAPI_ERR(30)    /* READ_FAULT               */
 #define FAPI_ERR_INUSE      FAPI_ERR(32)    /* SHARING_VIOLATION        */
+#define FAPI_ERR_NOFS       FAPI_ERR(26)    /* NOT_DOS_DISK: unformatiert */
 #define FAPI_ERR_LOCKED     FAPI_ERR(33)    /* LOCK_VIOLATION           */
 #define FAPI_ERR_NOSUPPORT  FAPI_ERR(50)    /* NOT_SUPPORTED            */
 #define FAPI_ERR_EXIST      FAPI_ERR(80)    /* FILE_EXISTS              */
@@ -109,6 +110,8 @@ unsigned DosQCurDisk(void);
 unsigned DosFreeSpaceKB(unsigned d, unsigned long *p);
 unsigned DosFreeSpace(unsigned d, unsigned long *p);
 unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi);
+/* Koepfe und Sektoren je Spur fuer den Bootsektor (nur FAPI32) */
+unsigned DosQGeometry(unsigned d, unsigned *heads, unsigned *spt);
 unsigned DosLabel(unsigned d, struct fapi_label *out, const char *neu);
 
 /* --- Programme, Umgebung, Speicher, Zeit --- */

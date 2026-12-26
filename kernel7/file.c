@@ -41,6 +41,9 @@ int vol_enter(struct volume *v)
         r = NK_E_BUSY;
     else if (v->locked) {
         cache_forget(v);
+        *v->type = *v->label = 0;
+        v->serial = 0;
+        v->dirty_mount = 0;
         r = v->fs->mount(v);
         if (!r)
             v->locked = 0;
@@ -79,7 +82,8 @@ int vol_open(const char *path, uint32_t len, uint32_t flags,
     r = vol_enter(v);
     if (r == NK_E_FORMAT) {             /* gerade dann braucht man es */
         mutex_lock(&v->lock);
-        r = v->locked == VL_LOCKED ? NK_E_BUSY : 0;
+        r = v->locked == VL_LOCKED ? NK_E_BUSY :
+            flags & NKF_WRITE && v->dev->ro ? NK_E_DENIED : 0;
         if (!r && flags & NKF_WRITE)
             v->locked = VL_LOCKED;
         if (r)

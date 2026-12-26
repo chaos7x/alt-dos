@@ -20,6 +20,7 @@
 #else
 #include "../build/version.h"
 #define CPU_TXT "80386, 16-Bit Protected Mode"
+#define FAPI_ERR_NOFS FAPI_ERR_NOTREADY /* kennt nur die 7.x */
 #endif
 #include "country.h"
 #include "polcli.h"
@@ -1038,6 +1039,12 @@ static unsigned join_at(const char *adir, const char *name)
 static void not_ready_d(unsigned d)
 {
     static struct fapi_fsinfo nf;
+#ifdef FAPI32
+    if (!DosQFSInfo(d, &nf) && same(nf.fsname, "RAW")) {
+        puts("Der Datentr\x84ger ist nicht formatiert (FORMAT).\n");
+        return;
+    }
+#endif
     if (!FAPI_FAILED(DosQFSInfo(d, &nf)) && nf.bsize == 2048)
         puts("Laufwerk nicht bereit - keine CD eingelegt.\n");
     else if (d >= 2)                    /* ZIP, MO: Wechselplatte      */
@@ -1465,7 +1472,8 @@ static void cmd_dir(char *arg)
             dir[n - 1] = 0;
     }
     /* erst lesen: ein abgezogener USB-Stick verliert dabei den Buchstaben */
-    if (DosFindEntry(&e, 0, dir) == FAPI_ERR_NOTREADY) {
+    n = DosFindEntry(&e, 0, dir);
+    if (n == FAPI_ERR_NOTREADY || n == FAPI_ERR_NOFS) {
         not_ready(dir);
         return;
     }
@@ -1723,6 +1731,9 @@ static void file_error(unsigned r)
     case FAPI_ERR_EXIST:  puts("Datei oder Verzeichnis existiert bereits.\n"); break;
     case FAPI_ERR_DENIED: puts("Zugriff verweigert.\n"); break;
     case FAPI_ERR_INUSE:  puts("Datei oder Verzeichnis wird gerade benutzt.\n"); break;
+#ifdef FAPI32
+    case FAPI_ERR_NOFS: puts("Der Datentr\x84ger ist nicht formatiert (FORMAT).\n"); break;
+#endif
     case FAPI_ERR_NOTREADY: puts("Laufwerk oder Ger\x84t nicht bereit (keine Diskette oder CD, Drucker aus?).\n"); break;
     default:              puts("Datei oder Pfad nicht gefunden.\n");
     }
@@ -2633,7 +2644,7 @@ static void cmd_vol(char *arg)
     if (arg[0] && arg[1] == ':')
         d = (unsigned)(up(arg[0]) - 'A');
     if ((n = DosLabel(d, &lb, 0)) != 0) {
-        if (n == FAPI_ERR_NOTREADY)
+        if (n == FAPI_ERR_NOTREADY || n == FAPI_ERR_NOFS)
             not_ready_d(d);
         else
             puts("Ung\x81ltiges Laufwerk.\n");

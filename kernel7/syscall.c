@@ -715,24 +715,68 @@ static int32_t sys_volinfo(const uint32_t *a)
 {
     uint32_t n = (a[0] | 0x20) - 'a';
     struct nk_volinfo i;
+    struct volume *v;
+    uint32_t k;
     int32_t r;
     if (n >= 26 || !volumes[n])
         return NK_E_NOTFOUND;
+    v = volumes[n];
     memset(&i, 0, sizeof i);
-    r = vol_enter(volumes[n]);
+    r = vol_enter(v);
+    if (!r) {
+        r = v->fs->space(v, &i.free_kb);
+        i.total_kb = v->total_kb;
+        memcpy(i.fs, v->type, sizeof i.fs);
+        for (n = k = 0; v->label[n]; n++)
+            k += utf8_put(i.label + k, cp437_uni((uint8_t)v->label[n]));
+        i.serial = v->serial;
+        i.flags = v->dirty_mount ? NKV_DIRTY : 0;
+        mutex_unlock(&v->lock);
+    } else if (r == NK_E_FORMAT) {
+        i.total_kb = v->sectors >> 1;
+        i.flags = NKV_RAW;
+        r = 0;
+    }
     if (r)
         return r;
-    r = volumes[n]->fs->space(volumes[n], &i.free_kb);
-    mutex_unlock(&volumes[n]->lock);
-    if (r)
-        return r;
-    i.total_kb = volumes[n]->total_kb;
-    memcpy(i.fs, volumes[n]->fs->name, strlen(volumes[n]->fs->name));
-    memcpy(i.label, volumes[n]->label, sizeof i.label);
-    i.serial = volumes[n]->serial;
-    i.flags = (volumes[n]->dirty_mount ? NKV_DIRTY : 0) |
-              (volumes[n]->failed ? NKV_FAILED : 0);
+    i.flags |= (v->failed ? NKV_FAILED : 0) | (v->dev->ro ? NKV_READONLY : 0);
+    i.start_lo = v->start;
+    i.sectors_lo = v->sectors;
+    i.type = v->ptype;
+    i.spt = v->spt;
+    i.heads = v->heads;
     return copy_out(a[1], &i, sizeof i);
+}
+
+static int32_t sys_volset(const uint32_t *a)
+{
+    uint32_t n = (a[0] | 0x20) - 'a', k, len;
+    struct nk_volinfo i;
+    struct volume *v;
+    const char *s = i.label;
+    char l[12];
+    int32_t r;
+    if (n >= 26 || !(v = volumes[n]))
+        return NK_E_NOTFOUND;
+    if (a[2] != NKVI_LABEL)
+        return NK_E_ARG;
+    r = copy_in(&i, a[1], sizeof i);
+    if (r)
+        return r;
+    i.label[sizeof i.label - 1] = 0;
+    for (k = 0, len = strlen(s); len; k++)
+        if (k == sizeof l - 1 || !(l[k] = (char)uni_cp437(utf8_get(&s, &len))))
+            return NK_E_ARG;
+    l[k] = 0;
+    r = vol_enter(v);
+    if (r)
+        return r;
+    r = v->fs->prepare(v);
+    if (!r)
+        r = v->fs->label(v, l);
+    vol_wake(v);
+    mutex_unlock(&v->lock);
+    return r;
 }
 
 static int32_t sys_pipe(const uint32_t *a)
@@ -902,7 +946,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_SHUTDOWN] = sys_shutdown,       [NK_CON_INFO] = sys_con_info,
     [NK_CON_SET] = sys_con_set,         [NK_CON_DRAW] = sys_con_draw,
     [NK_PROC_NEXT] = sys_proc_next,     [NK_SCREEN] = sys_screen,
-    [NK_PROC_OPEN] = sys_proc_open,
+    [NK_PROC_OPEN] = sys_proc_open,     [NK_VOLSET] = sys_volset,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

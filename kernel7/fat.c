@@ -1148,6 +1148,82 @@ static int fat_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
     return 0;
 }
 
+/* Bezeichnung: im Bootsektor und als Eintrag im Stammverzeichnis, wie DOS */
+static int fat_label(struct volume *v, const char *name)
+{
+    struct fat *f = FAT(v);
+    char l[11];
+    uint8_t *e;
+    uint32_t pos, run, at, old = MAXENT, frei = MAXENT, i, bs = f->bits == 32 ? 71 : 43;
+    int r;
+
+    memset(l, ' ', 11);
+    for (i = 0; name[i]; i++) {
+        l[i] = name[i] == ' ' && i ? ' '
+               : (char)sfn_char(cp437_uni((uint8_t)name[i]));
+        if (!l[i])
+            return NK_E_ARG;
+    }
+    f->err = 0;
+    for (pos = 0; pos < MAXENT && (at = map(v->root, pos >> 4, 1, &run)); pos++) {
+        const uint8_t *q = sector(v, at);
+        if (!q)
+            return f->err;
+        q += (pos & 15) * 32;
+        if (*q && *q != 0xE5) {
+            if (q[11] & 8 && (q[11] & 0x3F) != 0x0F) {
+                old = pos;
+                break;
+            }
+        } else if (frei == MAXENT)
+            frei = pos;
+        if (!*q)
+            break;
+    }
+    if (f->err)
+        return f->err;
+    if (old == MAXENT && *name) {
+        old = frei;
+        if (old == MAXENT) {            /* pos: hinter dem letzten Cluster */
+            r = pos < MAXENT ? dir_grow(v->root) : NK_E_FULL;
+            if (r)
+                return r;
+            old = pos;
+        }
+    }
+    if (old < MAXENT) {
+        e = slot_w(v->root, old);
+        if (!e)
+            return f->err ? f->err : NK_E_IO;
+        if (*name) {
+            i = !*e;                    /* war es die Endmarke? */
+            memset(e, 0, 32);
+            memcpy(e, l, 11);
+            if (*e == 0xE5)
+                *e = 5;
+            e[11] = 8;
+            put_time(e + 22, now());
+            if (i && old + 1 < MAXENT && (e = slot_w(v->root, old + 1)))
+                *e = 0;
+        } else
+            *e = 0xE5;
+    }
+    for (at = 0;; at = i) {             /* Bootsektor, bei FAT32 samt Kopie */
+        e = sector_w(v, at);
+        if (!e)
+            return f->err;
+        i = f->bits == 32 ? rd16(e + 50) : 0;
+        if (e[bs - 5] == 0x29 && rd16(e + 510) == 0xAA55)
+            memcpy(e + bs, *name ? l : "NO NAME    ", 11);
+        if (at || !i || i >= f->fat)
+            break;
+    }
+    memcpy(v->label, l, 11);
+    for (i = 11; i && v->label[i - 1] == ' '; i--)
+        v->label[i - 1] = 0;
+    return 0;
+}
+
 /* --- Einhaengen --------------------------------------------------------- */
 
 static void fat_unmount(struct volume *v)
@@ -1238,6 +1314,7 @@ static int fat_mount(struct volume *v)
     if (f->nfree > f->nclus || !f->was_clean)
         f->nfree = UNKNOWN;             /* zaehlt, wer es wissen will */
     v->total_kb = (f->nclus << f->shift) >> 1;
+    memcpy(v->type, f->bits == 12 ? "FAT12" : f->bits == 16 ? "FAT16" : "FAT32", 6);
     v->root = vnode_get(v, &n);
     if (v->root)
         return 0;
@@ -1256,5 +1333,5 @@ const struct fs_ops fat_ops = {
     .prepare = fat_prepare, .write = fat_write, .extend = fat_extend,
     .truncate = fat_truncate, .create = fat_create, .remove = fat_remove,
     .rename = fat_rename, .commit = fat_commit, .clean = fat_clean,
-    .space = fat_space,
+    .space = fat_space, .label = fat_label,
 };

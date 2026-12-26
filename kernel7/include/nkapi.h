@@ -56,7 +56,8 @@
 #define NK_PROC_NEXT    35  /* Nummer, struct nk_procstat *     0           */
 #define NK_SCREEN       36  /* Bildschirm, NKG_*, Argumente    0           */
 #define NK_PROC_OPEN    37  /* Nummer aus NK_PROC_NEXT          Handle      */
-#define NK_NCALLS       38
+#define NK_VOLSET       38  /* Buchstabe, struct nk_volinfo *, NKVI_*  0    */
+#define NK_NCALLS       39
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -170,16 +171,26 @@ struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     uint32_t name_len;
     char name[768];         /* UTF-8, mit 0 am Ende */
 };
+/* NK_VOLINFO. Ein Laufwerk, das noch kein Dateisystem hat, liefert NKV_RAW
+ * und fs = ""; Dateien gibt es dort nicht (NK_E_FORMAT), NKF_VOLUME geht. */
 struct nk_volinfo {
     uint32_t total_kb, free_kb;
-    char fs[8];
-    char label[12];
+    char fs[8];             /* "FAT12", "FAT16", "FAT32" */
+    char label[36];         /* UTF-8, mit 0 am Ende */
     uint32_t serial;
     uint32_t flags;         /* NKV_* */
+    uint32_t start_lo, start_hi;        /* erster Sektor auf der Platte */
+    uint32_t sectors_lo, sectors_hi;    /* zu 512 Byte */
+    uint8_t  type;          /* aus der Partitionstabelle */
+    uint8_t  spt;           /* Geometrie von dort, fuer den Bootsektor */
+    uint16_t heads;
 };
+#define NKVI_LABEL       1  /* NK_VOLSET: "" = keine */
 
 #define NKV_DIRTY        1  /* war beim Start nicht sauber abgemeldet */
 #define NKV_FAILED       2  /* Schreibfehler, nimmt nichts mehr an */
+#define NKV_RAW          4  /* nicht formatiert */
+#define NKV_READONLY     8  /* die Platte nimmt nichts an */
 
 /* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem
  * Stapel, args endet mit 0. env reicht der Kernel durch, ohne hineinzusehen.
