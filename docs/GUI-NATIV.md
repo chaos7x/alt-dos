@@ -1492,6 +1492,12 @@ neuen Installationen „Diagnose“ (englisch „Diagnostics“).
   (`apps/svc_list.c`, aus `ctl_svc.c` herausgelöst; `CFG_RDONLY` und
   `CTL_NODLG` lassen in den gemeinsamen Quellen weg, was nur CTLSYS
   braucht).
+- Speicherfehler (26.12.2026): `p_ecc` fragt `ECC.SYS` per `DosDevIOCtl`
+  (`ECC_QUERY`, `struct fapi_ecc`) und zeigt berichtigte und nicht
+  berichtigbare Fehler, Zeit und Adresse des letzten und die Zahl je
+  Speicherbank. Kann der Chipsatz ECC, ist der Treiber aber nicht geladen,
+  steht dort „nicht überwacht“; auf allen anderen Rechnern fehlt der
+  Abschnitt (`docs/TREIBER.md` „ECC-Speicher“).
 - SeaBIOS (QEMU, Proxmox) hat keine BIOS-Kennung im ROM, der Kernel findet
   dort eine Fehlermeldung; die Seite nennt dann „SeaBIOS“.
 

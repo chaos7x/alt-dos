@@ -900,6 +900,21 @@ struct fapi_devioctl {
 #define VBAL_POLL           0       /* VIOBAL.SYS: Vorgabe des Wirts nachziehen,
                                        Statistik -> len = abgegebene MB
                                        (QEMUGA jede Sekunde) */
+#define ECC_QUERY           0       /* ECC.SYS (6.8): buf = struct fapi_ecc,
+                                       zaehlt seit dem Laden              */
+struct fapi_ecc {                   /* Neues nur hinten                   */
+    unsigned short size;            /* gelieferte Byte                    */
+    unsigned char  mode;            /* 1 nur erkennen, 2 berichtigen,
+                                       3 auch im Speicher berichtigen     */
+    unsigned char  banks;           /* Bit n: Bank n hat ECC              */
+    unsigned char  last;            /* Bank des letzten Fehlers, FFh = ?  */
+    unsigned char  rsv;
+    unsigned long  corr, uncorr;    /* berichtigt, nicht berichtigbar     */
+    unsigned long  addr;            /* letzter Fehler, auf 4 KB genau,
+                                       FFFFFFFFh = unbekannt              */
+    unsigned long  age;             /* Sekunden seit dem letzten Fehler   */
+    unsigned short bank[8];         /* Fehler je Bank                     */
+};
 /* Grafik-DDI (6.6, docs/DDI.md): ein Satz Auftraege fuer jede 2D-Einheit
    (MGA.SYS Matrox, W32.SYS Tseng, CIRRUS.SYS Cirrus, kuenftige Karten).
    Programme rufen den Treiber ueber den festen Namen DDI_DISPLAY - der

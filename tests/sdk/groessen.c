@@ -47,6 +47,7 @@ G(struct fapi_timer, 10);
 G(struct fapi_power, 16);
 G(struct fapi_cdaudio, 12);
 G(struct fapi_devioctl, 18);
+G(struct fapi_ecc, 38);
 G(struct ddi_info, 26);
 G(struct ddi_setup, 10);
 G(struct ddi_cursor, 260);

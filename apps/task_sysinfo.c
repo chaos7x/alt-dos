@@ -575,6 +575,71 @@ static void p_drv(void)
     }
 }
 
+#ifdef CPU386
+/* Speicherfehler, die der Chipsatz gefunden hat (ECC.SYS). Ohne Treiber
+   nur eine Zeile, wenn der Chipsatz ECC ueberhaupt kann */
+static void p_ecc(void)
+{
+    static struct fapi_devioctl io = { "ECC.SYS", ECC_QUERY };
+    static struct fapi_ecc ec;
+    short i;
+    WORD d, min = 0;
+    io.len = sizeof(ec);
+    io.buf = (WORD)&ec;
+    if (DosDevIOCtl(&io)) {
+        for (i = 0; !DosBusInfo(BUS_PCI, i, &pd); i++) {
+            d = pd.device & 0xFFFD;     /* 440BX/GX mit und ohne AGP      */
+            if (pd.vendor == 0x8086 && (d == 0x7190 || d == 0x71A0)) {
+                sec("Speicherfehler (ECC)");
+                K("Fehlerkorrektur");
+                S("nicht \xFC" "berwacht (ECC.SYS nicht geladen)");
+                break;
+            }
+        }
+        return;
+    }
+    sec("Speicherfehler (ECC)");
+    K("Fehlerkorrektur");
+    S(ec.mode == 1 ? "aus, Fehler werden nur erkannt" : "aktiv");
+    K("Korrigierte Fehler");
+    N(ec.corr);
+    K("Nicht korrigierbare Fehler");
+    N(ec.uncorr);
+    if (!ec.corr && !ec.uncorr)
+        return;
+    K("Letzter Fehler vor");
+    if (ec.age < 60)
+        S("weniger als 1 Minute");
+    else {
+        while (ec.age >= 60 && min < 0xFFFF) {
+            ec.age -= 60;
+            min++;
+        }
+        if (min >= 60) {
+            N(min / 60);
+            S(" Std. ");
+        }
+        N(min % 60);
+        S(" Minuten");
+    }
+    if (ec.addr != 0xFFFFFFFFUL) {
+        S(", Adresse ");
+        X((WORD)(ec.addr >> 16), 4);
+        X((WORD)ec.addr, 4);
+        ch('h');
+    }
+    for (i = 0; i < 8; i++)             /* welcher Riegel ist es?         */
+        if (ec.bank[i]) {
+            row();
+            S("Speicherbank ");
+            N(i);
+            T();
+            S("Fehler: ");
+            N(ec.bank[i]);
+        }
+}
+#endif
+
 static void p_mem(void)
 {
     DWORD av, a;
@@ -603,6 +668,9 @@ static void p_mem(void)
         S(" %)");
     }
     kkb("Unter 640 KB frei", mi.conv_free_kb);
+#ifdef CPU386
+    p_ecc();
+#endif
     sec("Belegt durch");
     kkb("Kernel", si.kernel_kb);
     for (i = 0; i < sizeof(part) / sizeof(part[0]); i++) {

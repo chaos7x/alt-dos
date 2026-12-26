@@ -10,6 +10,8 @@ Strg+Tab :: nächste Seite
 Eingabe, Doppelklick :: alle Angaben zur Zeile
 F5 :: neu lesen
 
+Mit ECC-Speicher steht auf der Seite „Speicher“, wie viele Speicherfehler berichtigt wurden und in welcher Speicherbank. Kommen immer neue aus derselben Bank, tauschen Sie den Riegel. Dafür muss ECC im BIOS-Setup eingeschaltet und ECC.SYS geladen sein (SETUP /HW trägt es ein). Es geht mit den Chipsätzen Intel 440BX und 440GX.
+
 „Bericht“ schreibt alle Seiten in eine Textdatei. Das hilft, wenn Sie jemandem ein Problem beschreiben.
 
 @thema DEVMGR Geräte-Manager

@@ -1990,3 +1990,39 @@ fünf Zeichen. Jetzt: 28.000 Zeichen am Stück bei laufender Anzeige, 9.600
 Baud: 2 verloren, 19.200: 9. Ohne Warteschlange hält irgendein Abschnitt mit
 gesperrten Interrupts also länger als 1 ms an; Übertragungen mit Prüfsumme
 (XMODEM) gleichen das aus. Ein 16550 war in 86Box nicht dabei.
+
+## ECC-Speicher (6.8, 26.12.2026)
+
+`DEVICE=ECC.SYS` (`drivers/ecc.c`, Diskette 5) zählt die Speicherfehler,
+die der Chipsatz mit ECC-Speicher findet, und die Diagnose zeigt sie auf
+der Seite „Speicher“ (Wunsch des Nutzers). Nützlich auf alter Hardware:
+häufen sich berichtigte Fehler in einer Bank, stirbt der Riegel.
+
+- Chipsätze: Intel 440BX und 440GX (PCI 8086:7190, 7192, 71A0, 71A2).
+  Register nach dem Datenblatt 290633, gegengelesen mit Linux
+  `i82443bxgx_edac.c`: Betriebsart in NBXCFG (50h, Bit 8:7), Adresse in
+  EAP (80h), Bank in ERRSTS (91h).
+- Der Chipsatz merkt sich nur den ersten Fehler, bis Software ihn löscht.
+  Der Treiber sieht daher jede Sekunde nach (`DH_POLL`); mehrere Fehler
+  in derselben Sekunde zählen als einer. Kosten: zwei PCI-Lesezugriffe je
+  Sekunde und rund 2,3 KB.
+- Er stellt nichts um. Ist ECC aus oder fehlen ECC-Riegel, lädt er nicht.
+  **Das BIOS des P3B-F hat ECC in der Vorgabe aus**: Advanced, Chip
+  Configuration, ganz unten „Data Integrity Mode“ auf ECC.
+- Fehler aus dem Speichertest des BIOS werden beim Laden verworfen. Der
+  1., 2., 4., 8. … Fehler steht mit Adresse und Bank im Protokoll (DMESG).
+- Abfrage für Programme: `DosDevIOCtl`, `ECC_QUERY`, `struct fapi_ecc`
+  (`include/fapi_abi.h`). Treiber für andere Chipsätze nehmen dieselbe
+  Struktur.
+- Eine Bank ist eine Seite eines Riegels, meist gehören 0/1 zum ersten,
+  2/3 zum zweiten Steckplatz und so weiter.
+- SETUP probiert den Treiber wie eine ISA-Karte und trägt ihn nur ein,
+  wenn ECC an ist.
+
+Geprüft in 86Box (master vom 26.12.2026, P3B-F, 128 MB, `mem_ecc = 1`,
+`mem_ecc_rate = 1200` im Abschnitt `[Machine]`): Anzahl, Adresse und
+Verteilung auf die Bänke stimmen mit der nachgerechneten Zufallsfolge von
+86Box überein; Entladen, Laden, `SETUP /HW`, englische Fassung. QEMU (kein
+ECC-Chipsatz): kein Abschnitt. Nicht
+berichtigbare Fehler bildet 86Box nicht nach; ihre Zählung ist mit einem
+dafür geänderten 86Box geprüft (ungerade Bänke melden Mehrbitfehler).

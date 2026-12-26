@@ -358,7 +358,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   „Diagnose“: zehn Seiten zu Version, System, Anzeige, Laufwerken,
   Speicher, Treibern, Diensten, Ressourcen (IRQ, DMA, Ports, PCI),
   Umgebung und Netzwerk, dazu ein Bericht als Textdatei
-  (`docs/GUI-NATIV.md` „Diagnose“)
+  (`docs/GUI-NATIV.md` „Diagnose“); mit ECC-Speicher am Intel 440BX/GX
+  zeigt die Seite „Speicher“, wie viele Fehler berichtigt wurden und in
+  welcher Speicherbank (`DEVICE=ECC.SYS`, `docs/TREIBER.md`
+  „ECC-Speicher“)
 - Befehlszeile und DOS-Box im Fenster der Oberfläche (6.6, `CONHOST.EXE`,
   wie DOS-Fenster im erweiterten Modus von Windows 3.x): „Befehlszeile“ und
   „DOS-Box“ aus PROGMAN und jedes Text-/DOS-Programm über WinExec laufen in
@@ -2946,7 +2949,7 @@ maßgeblich sind die Listen in build.sh):
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 
