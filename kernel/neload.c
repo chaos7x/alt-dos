@@ -1673,6 +1673,8 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         n = ((m->off + n - 1) >> 12) - lp + 1;
         lp += sa_lp(d);
         if (m->op != W32M_COMMIT) {
+            if (m->op == W32M_SEG)
+                goto seg;
             if (m->op > W32M_TEST)
                 return FAPI_ERROR;
             k = sa_wset(lp, (unsigned)n, m->op);
@@ -1680,11 +1682,21 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
                 alloc_units -= k;
             return m->op == W32M_TEST && k ? FAPI_ERROR : 0;
         }
+    seg:
+        if (m->op == W32M_SEG && m->len > 0x10000UL)
+            return FAPI_ERROR;
         k = sa_wmem(lp, (unsigned)n);
         if (k == 0xFFFF)
             return FAPI_ERROR;
         alloc_units += k;
-        return 0;
+        if (m->op != W32M_SEG)
+            return 0;
+        if (!(i = ldt_run(t, 1)))       /* kann die LDT verschieben       */
+            return FAPI_ERROR;
+        d = LDT(t, i);
+        sa_desc(d, lp, (unsigned)(m->len - 1), ACC_UDATA, D_ALIAS);
+        d->base_lo |= (unsigned)m->off & 0xFFF;
+        return USEL(i);
     }
     switch (op) {
     case SEG_ALIAS:                     /* Alias (Daten/Code) auf a       */
@@ -1736,12 +1748,17 @@ static unsigned long ne_phnd;           /* SEG_PTRHND: Mauszeiger der GUI  */
 extern int current;                     /* kernel.c                       */
 signed char ne_pht = -1;
 volatile unsigned char mou_new;
+unsigned long ne_tk;                    /* SEG_W32TICK: EIP des Handlers,  */
+static signed char ne_tkt;              /* sein Task, Takte seit zuletzt   */
+static unsigned char ne_tkn;
 
 /* Handler des Platzes t zuruecksetzen (task_end) */
 void __far ne_hreset(int t)
 {
     if (ne_pht == t)
         ne_pht = -1;
+    if (ne_tkt == t)
+        ne_tk = 0;
     ne_ihnd[t] = ne_nphnd[t] = 0;
     TXCPT(t)[1] = 0;
     TGPH(t)[1] = 0;
@@ -1783,6 +1800,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         ne_phnd = ((unsigned long)a << 16) | b;
         ne_pht = (signed char)t;
+        return 0;
+    }
+    if (op == SEG_W32TICK) {
+        ne_tk = ((unsigned long)a << 16) | b;
+        ne_tkt = (signed char)t;
         return 0;
     }
     if (op == SEG_GPHND) {
@@ -1957,6 +1979,40 @@ void __far ne_ptr(struct v86_iret *r)
     r->cs = ne_phnd >> 16;
     r->eip = (unsigned)ne_phnd;
     r->eflags &= ~0x100UL;              /* TF                              */
+}
+
+/* Takt aus Ring 3: rechnet der Prozess in 32-Bit-Code seines Fensters
+   (SEG_W32WIN: flach Code, dahinter flach Daten = Stapel), beim Handler
+   weiter (SEG_W32TICK). Der entscheidet selbst, ob er hier darf */
+static void tk_push(unsigned ss, unsigned long esp, unsigned long v);
+#pragma aux tk_push = \
+    "push es" "mov es,si" "shl edx,16" "mov dx,ax" "shl ecx,16" "mov cx,bx" \
+    "mov es:[edx],ecx" "pop es" \
+    __parm [__si] [__dx __ax] [__cx __bx] __modify [];
+void __far ne_tick32(struct v86_iret *r)
+{
+    unsigned cs = (unsigned)r->cs, ss = (unsigned)r->ss;
+    struct desc __far *d;
+    unsigned long lp, sp = r->esp - 12;
+    if (current != ne_tkt || ++ne_tkn < 4)
+        return;
+    ne_tkn = 4;                         /* sofort, sobald es geht          */
+    if ((r->eflags & 0x20200UL) != 0x200UL || !(cs & 4) || ss != cs + 8)
+        return;
+    d = LDT(ne_tkt, ss >> 3);
+    if (!D_W32(d) || (LDT(ne_tkt, cs >> 3)->rsv & 0x50) != 0x50 || (sp & 3) ||
+        sp < 0x10000UL || r->esp > desc_lim(d))
+        return;
+    lp = sa_lp(d) + (sp >> 12);
+    if (!sa_wlive(lp) || !sa_wlive(sa_lp(d) + ((r->esp - 1) >> 12)))
+        return;
+    tk_push(ss, sp, r->eip);
+    tk_push(ss, sp + 4, cs);
+    tk_push(ss, sp + 8, r->eflags);
+    r->esp = sp;
+    r->eip = ne_tk;
+    r->eflags &= ~0x500UL;              /* TF, DF                          */
+    ne_tkn = 0;
 }
 
 static unsigned ne_r3int1(int t, void *fv);

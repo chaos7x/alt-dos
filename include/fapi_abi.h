@@ -514,6 +514,20 @@ struct fapi_w32mem { unsigned long off, len; unsigned short op; };
 #define W32M_RO             3
 #define W32M_NONE           4
 #define W32M_TEST           5       /* -> 0, wenn alle beschreibbar sind */
+#define W32M_SEG            6       /* belegen und einen 16-Bit-Datenselektor
+                                       darauf (len hoechstens 64 KB, off muss
+                                       an keiner Seite beginnen) -> Selektor,
+                                       frei mit DosFreeSeg (nur er, nicht
+                                       die Seiten; erst er, dann sie)   */
+#define SEG_W32TICK         20      /* CX:DX = 32-Bit-Adresse im Fenster, 0 =
+                                       aus. Rechnet der Prozess in 32-Bit-
+                                       Code eines Fensters (SEG_W32WIN),
+                                       macht der Takt hoechstens 25-mal je
+                                       Sekunde dort weiter; auf dem Stapel
+                                       des Programms EIP, CS, EFLAGS (je 32
+                                       Bit), IRETD setzt fort. Fehlt die
+                                       Stapelseite, erst beim naechsten Takt
+                                       (6.8, Threads in Win32-Programmen) */
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
