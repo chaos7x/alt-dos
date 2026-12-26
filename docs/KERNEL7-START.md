@@ -276,7 +276,7 @@ Tempo, gemessen in 86Box:
 | Prozess starten und beenden | 1,6 ms | 0,18 ms |
 | neue Seite beim ersten Zugriff (4 KB nullen) | 161 µs | 22 µs |
 | zu einem anderen Prozess und zurück (Ereignisse) | 139 µs | 16 µs |
-| Datei mit 5 MB lesen, von der Platte | 2,4 MB/s | 6,5 MB/s |
+| Datei mit 5 MB lesen, von der Platte | 2,2 MB/s | 6,5 MB/s |
 | dieselbe, soweit sie im Cache liegt | 36 MB/s | 265 MB/s |
 | Schlafender läuft wieder, während ein anderer im Kernel rechnet | 86 µs, längstens 88 | 38 µs, längstens 43 |
 
