@@ -2,7 +2,8 @@
 # Win32s für AT-DOS 6.x
 
 Konzept, Ergebnis der Probe W0 (24.12.2026) und Stand von **W1**
-bis **W4** (25.12.2026). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
+bis **W4** (25.12.2026), dazu das Konzept für Windows-95-Programme
+(26.12.2026, „Windows-95-Programme (Win32c)“). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
 25.12.2026 (mit der 6.8 im Hintergrund anfangen, mit eigenen DLLs für die
 Subsysteme; „auf main, dann W2“). Nur 6.8 und nur `main`, weder `6.7` noch `5.x`. Grundlage des
 Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die
@@ -583,6 +584,307 @@ mit RTL8139). Den Assistenten zeigt `W32VTEST /S` zum Bedienen von Hand; mit
 der Tastatur in QEMU durchgeblättert. Ein fremdes Programm mit Assistent oder
 `DIALOGEX` ist noch nicht geprüft.
 
+## Windows-95-Programme (Win32c)
+
+Konzept vom 26.12.2026, Auftrag des Nutzers („Lücken und Konzept“). Nur
+6.8, nur `main`. **Umgesetzt ist davon noch nichts.** Gemessen ist, was als
+gemessen dasteht, alles andere ist geschätzt. „Win32c“ nannte Microsoft den
+Teil der Win32-Schnittstelle, den Windows 95 kann.
+
+### Ergebnis vorab
+
+- **Der Abstand ist kleiner als gedacht.** Von 66 Programmen „für Windows 95“
+  aus den Jahren 1996/97 finden 19 heute schon jede Funktion, 30 weiteren
+  fehlen höchstens drei. Von acht gestarteten zeigen vier ihr Hauptfenster,
+  und das Setup von WinZip 6.3 installiert.
+- **Threads brauchen keinen Umbau.** Ein Thread wird ein weiterer Platz der
+  Oberfläche mit eigenem Stapel, die Umschaltung gibt es schon. Rechnende
+  Threads unterbricht der Zeitgeber, aber nur in ihrem eigenen 32-Bit-Code.
+  So muss die 16-Bit-Schicht nicht gegen sich selbst gesperrt werden.
+- **Lange Dateinamen** kann der Kernel. Es fehlt nur der Weg dorthin:
+  `KERNEL32.DLL` geht heute über die 8.3-Aufrufe der Win16-Schicht.
+- **Empfehlung**: C1 (kleine Funktionen, Windows-Version) und C2 (lange
+  Namen) zuerst, dann C3 (Threads). Danach mit Word 95 messen, was wirklich
+  noch fehlt, statt vorher alles zu bauen.
+
+### Bedarf, gemessen
+
+Stichprobe: 97 zufällig gewählte Archive „für Windows 95“ von einer
+Shareware-CD vom Juni 1997 [10] und WinZip 6.3. Darin stecken 66
+Win32-Programme und 34 DLLs. Verglichen sind nur die Importtabellen mit den
+Exporten unserer DLLs. Eine Funktion, die da ist, kann trotzdem zu wenig
+können, und was ein Programm mit `GetProcAddress` holt, sieht man so nicht.
+
+| Fehlende Funktionen | Programme |
+|---|---|
+| keine, auch keine fremde DLL nötig | 19 |
+| höchstens 3 | 30 |
+| höchstens 10 | 35 |
+| fremde DLL nötig (Visual Basic 4, CTL3D32, WinG, Borland, MFC) | 18 |
+
+Die ersten drei Zeilen zählen aufeinander auf (die 19 stecken in den 30).
+Fremde Laufzeit-DLLs bringen die Programme oder ihre Installation mit, wir
+liefern keine.
+
+**Womit sie arbeiten** (Zahl der Programme von 66):
+
+| Bereich | Funktion | Programme | Stand |
+|---|---|---|---|
+| Dateien | FindFirstFile | 36 | nur 8.3 |
+| Registry | RegOpenKeyEx | 26 | da |
+| Threads | CreateThread | 25 | meldet Fehler |
+| | WaitForSingleObject | 18 | da, ohne Threads |
+| | CreateEvent, SetThreadPriority, CreateMutex | 10, 8, 6 | da, ohne Threads |
+| Oberfläche | SystemParametersInfo | 23 | da, neuere Werte offen |
+| | SetScrollInfo, ImageList, DrawEdge | 18, 14, 9 | da |
+| System | GetVersionEx | 18 | meldet Win32s 1.30 |
+| | CreateProcess | 13 | da, ohne Umleitung |
+| Shell | SHGetFileInfo, Shell_NotifyIcon | 6, 4 | einfach (ohne Bilderliste des Systems); fehlt |
+| OLE | CoCreateInstance | 5 | da |
+
+Bei `CreateThread` ist die Zahl eine Obergrenze: Die Laufzeitbibliotheken
+von Delphi und C++ importieren es auch dann, wenn das Programm keinen Thread
+startet. Echte Verwendung zeigt erst der Lauf.
+
+**Was fehlt**: Über alle Programme zusammen sind es nur 147 verschiedene
+Funktionen, und die meisten hängen in Gruppen:
+
+| Paket | Umfang | betrifft |
+|---|---|---|
+| OLEAUT32: Zeichenketten und Varianten | 6 | 13 Programme, vor allem Delphi |
+| USER32: `InsertMenuItem` und Verwandte, `SetWindowRgn`, `GetIconInfo`, `WaitForInputIdle`, `SetKeyboardState` | rund 10 | 12 |
+| GDI32: erweiterte Metadateien (EMF) | rund 10 | 11, fast immer Delphi |
+| KERNEL32: `TerminateThread` | 1 | 14, gehört zu den Threads |
+| GDI32: `ExtCreatePen`, Pfade, Bézier | rund 10 | 6 |
+| Shell: Symbol in der Statusleiste | 1 | 4 |
+| Rest (Konsole, Rechte, `MoveFileEx`, Registry-Dateien, `CopyImage` …) | rund 110 | je 1 bis 3 |
+
+**Gestartet** in QEMU (16 MB), nur Start und erster Blick, keine Bedienung:
+
+| Programm | Ergebnis |
+|---|---|
+| WinCrypt, HTML Notepad, EcoPad32, Chores & Rewards | Hauptfenster mit Werkzeugleiste und Statuszeile |
+| RealClock (selbstauspackendes Archiv) | lehnt ab: „requires Windows 95 or NT“ |
+| WinZip 6.3, Setup | installiert nach `C:\WinZip` |
+| WinZip 6.3, Programm | startet nicht: 5 Funktionen fehlen (`PeekNamedPipe`, `MoveFileEx`, `SetKeyboardState`, `WaitForInputIdle`, `FindWindowEx`) |
+| WIN911 | bricht mit eigener Meldung ab (Registry-Angaben ungültig), Ursache offen |
+
+RealClock fragt vermutlich die Version ab und bekommt Win32s genannt.
+Geprüft ist nur das äußere Archiv, das Programm darin nicht.
+
+### Threads
+
+Heute laufen alle Win16- und Win32-Programme in einem Prozess, GUI.EXE. Jedes
+hat einen Platz (`struct wtask`) mit eigenem Stapel. Umgeschaltet wird nur,
+wenn ein Programm von selbst wartet. Zwei Wege standen zur Wahl:
+
+| | A: Platz der Oberfläche (empfohlen) | B: Thread des Kernels |
+|---|---|---|
+| Umschalten | wie heute zwischen Programmen, dazu der Zeitgeber (unten) | der Kernel, jederzeit |
+| Sperre um USER/GDI/Win16 | keine | um jeden Aufruf und jeden Rückruf, so löste es Windows 95 |
+| Risiko | begrenzt auf die Win32s-DLLs | die ganze Win16-Schicht, die nie dafür gebaut wurde |
+| Speicher je Thread | ~20–28 KB | dasselbe und ~12 KB im Kernel |
+| Grenze | Plätze der GUI | `TASKS=` |
+| blockierender Plattenzugriff | hält alle an, wie heute | hält nur den einen an |
+
+Mehr Tempo bringt B nicht: Es gibt nur einen Prozessor. Echte Kernel-Threads
+gibt es seit 6.5 (`DosCreateThread`), für den Ton nutzt GUI.EXE schon einen.
+Für Programme lohnen sie sich erst mit 7.0.
+
+**So sieht ein Thread bei A aus**
+
+- **Eigen**: 32-Bit-Stapel, TEB mit eigenem FS-Selektor (Ausnahmekette, TLS,
+  letzter Fehler), Umschlag mit 16-Bit-Stapel, Nachrichtenschlange.
+- **Gemeinsam mit dem Programm**: das 64-MB-Fenster, Halden, Handles, DLLs,
+  offene Dateien, aktuelles Verzeichnis, Fensterklassen.
+- **Der Umschlag ist die eigentliche Arbeit.** Heute gibt es genau einen je
+  Programm an fester Adresse (3FF0000h), und `struct w32env`, TEB und
+  Übergabepuffer sind dort mit festen Versätzen angesprochen. Je Thread wird
+  daraus ein eigener 64-KB-Platz mit eigenem Selektor. `KERNEL32.DLL` und die
+  Stummel finden ihn künftig über FS.
+- **Handle und Kennung**: `GetCurrentThreadId` liefert dann die Nummer des
+  Platzes, `PostThreadMessage` und `GetWindowThreadProcessId` ebenso. Fenster
+  gehören dem Thread, der sie angelegt hat. `SendMessage` an ein Fenster
+  eines anderen Threads wartet auf dessen Antwort, dafür gibt es zwischen
+  Programmen schon den Weg.
+- **Was heute auf „ein Programm = ein Platz“ baut**, muss durchgesehen
+  werden: Aufräumen am Ende (`own_free`), `task_of_inst`, die Suche über
+  `hInstance`. Ein Thread-Ende darf die Fensterklassen und den Speicher des
+  Programms nicht mitnehmen.
+
+**Unterbrechen rechnender Threads**
+
+Wechselte ein Thread nur beim Warten, stünde die Oberfläche still, solange
+ein Hintergrund-Thread rechnet. Genau dafür legen Programme ihn an. Der
+Kernel kennt für den Mauszeiger schon einen Rückruf bei jedem Takt
+(`SEG_PTRHND`), der 32-Bit-Code heute auslässt. Daneben kommt einer für
+32-Bit-Code: Der Takt lenkt auf ein kurzes Stück in `KERNEL32.DLL` um, das
+die Register sichert und einmal abgibt wie `Sleep(0)`.
+
+Drei Bedingungen halten das einfach und sicher:
+
+1. Nur, wenn der Takt **32-Bit-Code des Programms** trifft, nie die
+   16-Bit-Schicht und nie eine unserer eigenen DLLs. Damit sind Halde, Lader
+   und USER/GDI bei jedem Wechsel in Ruhe.
+2. Nur, wenn im Thread **kein Rückruf offen** ist (Fensterprozedur, Haken,
+   Aufzählung). Sonst stünde die Win16-Schicht halb fertig da.
+3. Nur, wenn das Programm **mehr als einen Thread** hat. Alle anderen
+   merken nichts davon und zahlen nichts.
+
+Folge von 2: Rechnet das Programm in einer Fensterprozedur, warten seine
+übrigen Threads, wie heute alle anderen Programme auch. Ein Programm, das
+dort in einer leeren Schleife auf einen Merker wartet, den ein Thread setzt,
+bliebe hängen. Mit `Sleep` oder `WaitFor…` in der Schleife geht es.
+
+Der Zustand der FPU muss bei diesem Wechsel mit (108 Byte, `FNSAVE`/`FRSTOR`),
+aber nur, wenn das Programm Gleitkomma benutzt hat.
+
+**Warten und Sperren**: Ereignisse, Mutexe, Semaphoren und kritische
+Abschnitte gibt es als Funktionen, sie rechnen aber mit einem einzigen
+Thread. `EnterCriticalSection` wartet nie, `PulseEvent` weckt niemanden, ein
+Mutex kennt keinen Besitzer. `WaitFor…` fragt heute alle 56 ms nach. Für
+Threads trägt sich der Wartende beim Objekt ein und wird beim Setzen
+bereit. Das spart zugleich Prozessorlast bei Programmen, die nur warten.
+Namen (`CreateMutex` mit Namen, damit ein Programm nur einmal startet) sind
+eine Tabelle über alle Programme.
+
+**Wegwerfen**: `TerminateThread` gibt den Platz und die Stapel frei, mehr
+nicht. Das ist auch unter Windows 95 gefährlich und wird fast nie gerufen, 14
+Programme importieren es nur. `SuspendThread` hält an der nächsten
+Abgabestelle an.
+
+### Kosten der Threads
+
+| Je Thread | belegt | nur vorgemerkt |
+|---|---|---|
+| 32-Bit-Stapel | 8 KB, wächst beim Zugriff (das Hauptprogramm beginnt heute mit 16) | 1 MB (Vorgabe im Kopf der meisten Programme) |
+| Umschlag und 16-Bit-Stapel | 8–12 KB | 64 KB |
+| TEB, TLS, Nachrichtenschlange | ~4 KB | |
+
+- **Adressraum**: Mehr als 1 MB je Thread ginge bei 64 MB Fenster nicht lange
+  gut. Vorschlag: für weitere Threads höchstens 256 KB vormerken, außer das
+  Programm verlangt ausdrücklich mehr.
+- **Plätze**: Win16-Tasks und eigene Programme teilen sich 20 (`NWT`).
+  Vorschlag: 32, höchstens 16 je Programm. Eine Schlange kostet 48
+  Einträge, `struct wtask` steht in der vollen DGROUP, neue Felder gehören
+  in ein eigenes Segment.
+- **Selektoren**: zwei je Thread (Umschlag, FS).
+- **Rechenzeit**: Ein Wechsel sollte in der Größe eines Übergangs liegen, auf
+  dem 386DX/40 also einige zehn Mikrosekunden. Bei 18 oder mehr Takten je
+  Sekunde fällt das nicht auf. In C3 zu messen.
+- **Programme mit einem Thread** zahlen einen Zugriff über FS mehr je Aufruf.
+  Der Vergleich mit den Zahlen aus W0 ist Teil von C3.
+
+### Lange Dateinamen
+
+- **Heute**: `KERNEL32.DLL` ruft INT 21h der Win16-Schicht. Suchen liefert
+  8.3 in Großbuchstaben, `GetShortPathName` gibt den Namen zurück, wie er ist.
+- **Weg**: eigene Dienste in `WIN32S.DLL`, die für Pfade direkt die FAPI
+  rufen (Öffnen, Suchen, Umbenennen, Löschen, Verzeichnisse, vollständiger
+  Pfad). Die FAPI nimmt schon Pfade bis 260 Zeichen. Die Win16-Schicht bleibt
+  unberührt, 16-Bit-Programme sehen weiter 8.3.
+- **Dazu gehören**: beide Namen in `WIN32_FIND_DATA`, `GetShortPathName` mit
+  dem Ersatznamen vom Datenträger, `GetVolumeInformation` mit 255 statt 12
+  Zeichen und je Datei drei Zeiten, die Datei-Dialoge von COMDLG32 (die langen
+  Dialoge der 6.8 gibt es für eigene Programme schon) und die Befehlszeile mit
+  Anführungszeichen.
+- **Vorsicht**: Programme fragen `lpMaximumComponentLength`. Wer dort 255
+  liest, legt auch auf FAT12-Disketten und fremden Laufwerken lange Namen an.
+  Die Angabe muss deshalb je Laufwerk stimmen.
+- **Kosten**: geschätzt 600 bis 900 Zeilen und 3 bis 5 KB Code, kein
+  Speicher auf Dauer. Je Suchergebnis kommt ein FAPI-Aufruf statt eines
+  INT 21h, also kein Unterschied zu erwarten.
+
+### Gemeldete Windows-Version
+
+Programme verhalten sich nach `GetVersion` verschieden. Unter Win32s
+verzichten sie von selbst auf Threads und lange Namen, darum darf nicht
+jedes auf einmal „Windows 95“ zu sehen bekommen.
+
+- **Vorschlag für die Regel**: Steht im Kopf der EXE „Subsystem 4.0“, melden
+  wir Windows 95 (4.0), sonst Win32s 1.30 wie bisher. Gemessen an 60
+  Programmdateien der Stichprobe: 47 tragen 4.0, 13 tragen 3.10.
+- **Ausnahmen** je Programm in der Registry (nach Dateiname), dazu eine Zeile
+  im Eigenschaftsdialog des Programm-Managers. Ohne Eintrag gilt die Regel.
+- **Reihenfolge**: Der Schalter kommt mit C1, die Regel gilt aber erst ab C3.
+  Vorher bekäme ein Programm Windows 95 gemeldet und fände keine Threads.
+- Auch 4.0 im Kopf ändert unter Windows 95 das Aussehen (3D-Dialoge, andere
+  Maße der Titelleiste). Das Aussehen der Oberfläche bleibt unseres.
+
+### Übrige Bereiche
+
+| Bereich | Vorschlag |
+|---|---|
+| **Unicode (W-Funktionen)** | Wie Windows 95: Die meisten melden „nicht vorhanden“, echt sind nur wenige (`lstrlenW`, `MessageBoxW`, `TextOutW`, Ressourcen). Mehr nur, wenn ein Prüfstein es braucht. |
+| **Erweiterte Metadateien** | Aufzeichnen und Abspielen in `WIN32S.DLL` über die vorhandenen Metadateien, Umwandeln in beide Richtungen. Delphi-Programme importieren es, rufen es aber oft nie. Erst Funktionen, die sauber fehlschlagen, dann nach Bedarf. |
+| **Menüs** | `GetMenuItemInfo` und Verwandte gibt es für Win16 schon, nur weiterreichen. |
+| **Fensterregionen** | `SetWindowRgn` greift in den sichtbaren Bereich ein (`clip_win`). Stufe 1 merkt sich die Region, ohne zu beschneiden. |
+| **Shell** | Es gibt keine Taskleiste und keinen Desktop. `Shell_NotifyIcon` meldet einen Fehler, dann laufen die meisten ohne Symbol weiter. Später könnte der Programm-Manager solche Symbole als verkleinerte Fenster zeigen. `SHGetFileInfo` gibt es schon, es fehlen die Bilderliste des Systems und Typnamen aus der Registry, `SHBrowseForFolder` als eigener Dialog. Keine Explorer-Erweiterungen, keine Verknüpfungen (`.LNK`) außer zum Lesen des Ziels. |
+| **Installationsprogramme** | WinZip geht. InstallShield 3 startet meist einen 16-Bit-Teil und legt Gruppen per DDE an, beides ist vorhanden, aber nicht geprüft. |
+| **Konsolenprogramme** | 8 der 60 Dateien. Brauchen ein Textfenster: über CONHOST, aber aus GUI.EXE heraus. Ohne GUI liefen sie nicht. Vorschlag: zurückstellen. |
+| **CreateProcess mit Umleitung** | Nur zusammen mit Konsolenprogrammen sinnvoll. `PeekNamedPipe` für WinZip vorerst als Fehler. |
+| **Rechte (Token, ACL)** | Wie Windows 95: „nicht vorhanden“. |
+| **Drucken** | Wie Win32s, dazu `DEVMODE` in der Form von Windows 95. |
+| **OLE** | Threads bleiben je für sich (Apartment). Offene Reste aus W4: Objekt als Symbol, `IDispatch` über die Prozessgrenze. Office 95 wird davon mehr brauchen als die Shareware. |
+
+### Stufen
+
+| Stufe | Inhalt | geschätzt | fertig, wenn |
+|---|---|---|---|
+| **C1 Kleine Funktionen** | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 35 der 66 Programme finden alle Funktionen |
+| **C2 Lange Namen** | Dateidienste über die FAPI, Dialoge, Laufwerksangaben | 600–900 Zeilen | WinZip packt ein Archiv mit langen Namen richtig aus, HTML Notepad speichert so |
+| **C3 Threads** | Umschlag je Thread, Umschaltung, Unterbrechen, Warten und Sperren, Version 4.0 nach dem Kopf der EXE | 1.500–2.500 Zeilen, kleiner Teil im Kernel | eigenes `W32TTEST` gleich Wine; ein rechnender Thread lässt das Fenster bedienbar; Win16-Testreihe und alle bisherigen Prüfprogramme unverändert, Zahlen aus W0 höchstens 5 % schlechter |
+| **C4 Shell und Rest** | `SHBrowseForFolder`, Pfade und Bézier, EMF vollständig, W-Funktionen nach Bedarf | 1.500–3.000 Zeilen | 10 fremde Programme der Stichprobe einmal ganz bedient |
+| **C5 Word 95**, danach das übrige Office 95 | was die Messung dann zeigt | nicht schätzbar | Word 95 öffnet, speichert und druckt auf dem 386DX/40 mit 16 MB |
+
+Nach jeder Stufe lässt sich aufhören. C1 und C2 sind voneinander unabhängig
+und haben wenig Risiko. **Vor C5 steht eine Messung**: Office 95 liegt noch
+nicht vor. Es braucht vermutlich mehr OLE (Bindung an Dokumente,
+Strukturspeicher mit Transaktionen, `IDispatch`) und
+bringt eigene Laufzeit-DLLs mit. Ob es in die 6.8 passt, lässt sich erst danach sagen.
+
+**Speicher**: Wer kein Win32-Programm startet, zahlt weiter nichts. C1 bis C4
+machen die DLLs zusammen um geschätzt 40 bis 60 KB größer (heute 430 KB auf
+der Platte, davon lädt jedes Programm nur, was es braucht). FreeCell muss
+nach jeder Stufe weiter mit 4 MB laufen. Auf den Setup-Disketten ist der
+Platz vor C1 zu prüfen.
+
+### Prüfsteine
+
+| Programm | wofür |
+|---|---|
+| WinZip 6.3 | C1, C2: Setup, Ziehen und Ablegen, Listen, lange Namen |
+| HTML Notepad, WinCrypt, EcoPad32, Chores & Rewards | C1: laufen an, müssen sich bedienen lassen |
+| WinImage 3.0 oder neuer | C2, C3: dieselbe Quelle wie 2.20, aber für Windows 95 |
+| `W32TTEST` (neu, eigenes) | C3: Threads, Warten, Sperren, TLS, Nachrichten zwischen Threads |
+| Word 95, dann Excel und PowerPoint 95 | C5, nur mit eigener Lizenz |
+
+Sollwerte liefert weiter Wine 9.0. Wo die Reihenfolge der Threads zählt, darf
+das Prüfprogramm keine erwarten. C3 berührt den Zeitgeber und den Rücksprung
+aus Interrupts im Kernel, **86Box ist dort Pflicht**.
+
+### Risiken
+
+1. **Unterbrechen (C3)** ist die einzige Stelle mit Folgen über Win32s hinaus.
+   Deshalb zuerst die Umschaltung nur beim Warten bauen und prüfen, dann den
+   Takt dazunehmen, mit Schalter zum Abstellen.
+2. **Programme, die auf echte Gleichzeitigkeit bauen**, etwa auf Plattenzugriff
+   im Hintergrund bei laufender Oberfläche. Der Zugriff hält bei Weg A alle an,
+   bei kleinen Blöcken merkt man es kaum, von Diskette deutlich.
+3. **Version 4.0 weckt neue Wege**: Ein Programm, das heute unter Win32s
+   läuft, kann mit gemeldetem Windows 95 mehr verlangen. Darum der Schalter
+   je Programm.
+4. **Office 95** kann an einer einzigen großen Lücke scheitern, die in der
+   Shareware nicht vorkommt.
+
+### Was erst mit 7.0 kommt
+
+Kernel-Threads für Programme, eigener Prozess je Programm, echtes
+gemeinsames Speicherabbild von Dateien, vollständiges Unicode, Dienste,
+Konsolenprogramme ohne Oberfläche, DirectX, Direct3D und OpenGL. Von der
+Arbeit hier nimmt 7.0 die Prüfprogramme, OLEAUT32, die Umwandlung der
+Metadateien und die Stichprobe mit. Die Umschaltung in GUI.EXE nicht.
+
 ## Was Win32s ist
 
 Eine Erweiterung von Microsoft (1993–1996, zuletzt 1.30c) für
@@ -801,8 +1103,9 @@ und `GetVersion()` 80AC0A03h (QEMU).
    (CLAUDE.md) und „32-Bit-Code nur, wo die CPU ihn erzwingt“. Win32s ist
    eine Ausnahme davon, allerdings nur in Ring 3. Der Kernel bleibt 16 Bit.
 4. **Kein Ende nach oben**: Programme für Windows 95 mit Threads oder
-   neuerer API gehören nicht dazu. `CreateThread` meldet wie im Original
-   einen Fehler.
+   neuerer API gehören nicht zu Win32s, `CreateThread` meldet wie im
+   Original einen Fehler. Wie es damit weitergehen könnte, steht oben unter
+   „Windows-95-Programme (Win32c)“.
 
 ## Quellen
 
@@ -825,3 +1128,5 @@ in den Auszügen der Websuche.
    https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/Softlib/MSLFILES/PW1118.EXE
 8. Photoshop 3.x: https://winworldpc.com/product/ad-ps/30
 9. Win32s 1.30 auf Emulatoren: https://winworldpc.com/product/win32s
+10. Stichprobe Windows-95-Programme, Shareware-CD vom Juni 1997:
+    http://cd.textfiles.com/ (Verzeichnis `bhawk9706`)

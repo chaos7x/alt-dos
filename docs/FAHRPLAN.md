@@ -252,10 +252,11 @@ eigene `KERNEL32.DLL` mit PE-Lader, Ausnahmen und TLS, dazu USER32, GDI32 und
 die kleinen DLLs, CRTDLL, COMCTL32, WINMM und Universal Thunk; OLE32,
 OLEAUT32 und OLEDLG; FreeCell, WinImage, SPlot und TechGraf laufen
 (`docs/WIN32S.md`). WSOCK32 seit 26.12.2026, NCSA Mosaic lädt
-Webseiten. RICHED32 (RTF-Textfeld) sowie Listen, Bäume, Karteireiter und
-Spaltenköpfe in COMCTL32 ebenfalls seit 26.12.2026. Das Konzept beschreibt nur Win32s
-und schließt Windows-95-Programme mit Threads noch aus; vor den
-Windows-95-Teilen ist es um Win32c zu ergänzen.
+Webseiten. RICHED32 (RTF-Textfeld), Listen, Bäume, Karteireiter und
+Spaltenköpfe in COMCTL32, Assistenten und die erweiterten Dialog- und
+Menüvorlagen ebenfalls seit 26.12.2026. Für Windows-95-Programme gibt es seit
+26.12.2026 ein Konzept mit Messung und den Stufen C1 bis C5 (`docs/WIN32S.md`
+„Windows-95-Programme (Win32c)“), umgesetzt ist davon noch nichts.
 
 Vorschläge, noch nicht entschieden:
 
@@ -263,6 +264,8 @@ Vorschläge, noch nicht entschieden:
   Windows 95, dann Word 95, zuletzt das übrige Office 95. Neue Teile
   (lange Dateinamen, Registry, Threads, COMCTL32) nach dem Bedarf echter
   Programme.
+- Dieselbe Reihenfolge als Stufen: kleine Funktionen (C1), lange Dateinamen
+  (C2), Threads (C3), Shell und Rest (C4), Word 95 (C5).
 - **Gemeldete Windows-Version je Programm einstellbar**, weil manche
   Programme unter Win32s anderes erwarten als unter Windows 95.
 
