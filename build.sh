@@ -760,7 +760,7 @@ wlink option quiet format os2 name $B/gui.exe option stub=$B/nestub.exe option s
 # Datensegment fuer DosLoadModule, 286-Code (-2, wie auf 5.x), Texte im
 # Code (-zc), DS bleibt das der GUI (-zdp, nie umgeladen); keine Relokationen,
 # kein Datensegment
-for f in pcl ps; do
+for f in pcl ps dotmatrx; do
     wcc -q -mc -zc -zu -zdp -2 -s -zl -zls -zp1 -d0 -ox -wx -we -wcd=202 -fo=$B/pdr_$f.o pdr/$f.c
     wlink option quiet format os2 dll name $B/$f.pdr option stub=$B/nestub.exe option nodefaultlibs \
           option map=$B/pdr_$f.map file $B/pdr_$f.o
@@ -1196,7 +1196,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
+HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
 HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP

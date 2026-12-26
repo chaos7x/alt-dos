@@ -47,8 +47,11 @@ static char line[200], dv[8], fl[FAPI_PATHLEN], ti[64], tmp[FAPI_PATHLEN];
 static struct fapi_dirent de;
 
 /* eingebaute Drucker der Oberflaeche (print.c) */
-static const char *const prn_name[3] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
-                                         "AT-DOS PostScript-Drucker" };
+#define NPRN 7
+static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
+                                         "AT-DOS PostScript-Drucker",
+                                         "AT-DOS Epson 24 Nadeln", "AT-DOS Epson 9 Nadeln",
+                                         "AT-DOS IBM 24 Nadeln", "AT-DOS IBM 9 Nadeln" };
 
 static short port_no(const char *d)
 {
@@ -114,7 +117,7 @@ static void head_text(short p, short state)
         scat(line, ports[p], sizeof(line));
         scat(line, ":  (Standard)", sizeof(line));
     }
-    for (i = 0; i < 3 && !line[0]; i++) {
+    for (i = 0; i < NPRN && !line[0]; i++) {
         GuiGetProfile("WIN.INI", "devices", prn_name[i], "", pv, sizeof(pv));
         for (k = 0; pv[k] && pv[k] != ','; k++)
             ;

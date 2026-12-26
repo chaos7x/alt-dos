@@ -7951,7 +7951,7 @@ void gdi_bmwhite(HGDIOBJ o)
 }
 /* Zeile y -> drei Ebenen Cyan, Magenta, Gelb (1 = Farbe drucken), je
    Grundfarbe gerastert wie die einfarbige Seite (bayer8) */
-void gdi_rowcmy(HGDIOBJ o, WORD y, WORD w, BYTE FAR *c, BYTE FAR *m, BYTE FAR *ye)
+void gdi_rowcmy(HGDIOBJ o, WORD y, WORD x0, WORD w, BYTE FAR *c, BYTE FAR *m, BYTE FAR *ye)
 {
     struct bmp FAR *b = bptr(o);
     BYTE FAR *r;
@@ -7962,7 +7962,7 @@ void gdi_rowcmy(HGDIOBJ o, WORD y, WORD w, BYTE FAR *c, BYTE FAR *m, BYTE FAR *y
     if (!b || y >= b->h)
         return;
     r = bmrow(b, y);
-    for (x = 0; x < w && x < b->w; x++) {
+    for (x = x0; x < w && x < b->w; x++) {
         if (b->np == 8)
             v = px_rgb(NPC == 4 ? (PIX)(r[x] & 15) : (PIX)r[x]);
         else

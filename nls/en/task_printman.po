@@ -10,6 +10,18 @@ msgstr "AT-DOS Farbdrucker"
 msgid "AT-DOS PostScript-Drucker"
 msgstr "AT-DOS PostScript-Drucker"
 
+msgid "AT-DOS Epson 24 Nadeln"
+msgstr "AT-DOS Epson 24 Nadeln"
+
+msgid "AT-DOS Epson 9 Nadeln"
+msgstr "AT-DOS Epson 9 Nadeln"
+
+msgid "AT-DOS IBM 24 Nadeln"
+msgstr "AT-DOS IBM 24 Nadeln"
+
+msgid "AT-DOS IBM 9 Nadeln"
+msgstr "AT-DOS IBM 9 Nadeln"
+
 msgid " KB"
 msgstr " KB"
 

@@ -999,7 +999,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Druck-DDI 1.0: die Druckersprachen stecken in Druckmodulen `*.PDR` in
   `\DOS\SYSTEM` (`PCL.PDR` Laser- und Farbdrucker, `PS.PDR` PostScript,
   NE-DLLs über DosLoadModule, `include/pdi.h`), die Druckerliste kommt
-  aus den Modulen; ein neuer Drucker braucht nur ein Modul (`docs/DDI.md`)
+  aus den Modulen; ein neuer Drucker braucht nur ein Modul (`docs/DDI.md`);
+  seit 26.12.2026 (6.8) Nadeldrucker mit 9 und 24 Nadeln für Epson (ESC/P)
+  und IBM Proprinter (`DOTMATRX.PDR`): 180/90 dpi bzw. 216/144/72 dpi,
+  Endlospapier 12 Zoll, Querformat, Kopien, bei Epson farbig mit
+  Farbband (`Color=1`), `docs/GUI-WIN16.md` „Nadeldrucker“
 - Win16: WinG 1.0 als eingebautes Modul WING (WinGCreateDC/-Bitmap/-BitBlt/
   -StretchBlt, Farbtabellen, Halbtonpalette in der Anordnung von WinG) auf
   DIB-Abschnitten, auch über 64 KB; dazu INT 31h (DPMI-Selektoren) für

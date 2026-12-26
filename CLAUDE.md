@@ -189,7 +189,8 @@ Treibernamen. Neue Treiber beantworten außerdem `DRV_INFO` (13,
 zeigt es; seit 17.12.2026 alle Treiber).
 Drucker sind Druckmodule (`*.PDR`, NE-DLL ohne Datensegment,
 `include/pdi.h`, `pdr/`, seit 17.12.2026): neue Druckersprachen dort,
-nie in `gui/print.c`. Schnittstellen werden in 6.x festgezurrt und nach
+nie in `gui/print.c`. Nadeldrucker: `DOTMATRX.PDR` (Druck-DDI 1.1,
+26.12.2026), Druckdateien ansehen mit `tools/nadelbild.py`. Schnittstellen werden in 6.x festgezurrt und nach
 5.x zurückportiert; 7.x übernimmt sie nur noch (Entscheidung des
 Nutzers, 17.12.2026, `docs/DDI.md`).
 Treiber mit eigener Hardware beantworten `DRV_SUSPEND`/`DRV_RESUME`

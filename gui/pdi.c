@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS GUI - Druckmodule finden und laden (Druck-DDI 1.0, include/pdi.h,
+ * AT-DOS GUI - Druckmodule finden und laden (Druck-DDI 1.1, include/pdi.h,
  * docs/DDI.md "Drucker - Druck-DDI").
  *
  * Sucht beim ersten Gebrauch alle *.PDR in \DOS\SYSTEM des GUI-Laufwerks,
@@ -75,6 +75,14 @@ static void pdi_add(LPCSTR file)
         pdv[pdv_n].caps = in.caps;
         pdv[pdv_n].dpi = in.dpi ? in.dpi : 300;
         pdv[pdv_n].defdpi = in.defdpi ? in.defdpi : pdv[pdv_n].dpi;
+        if (in.res[0]) {                        /* seit Druck-DDI 1.1    */
+            for (k = 0; k < 4; k++)
+                pdv[pdv_n].res[k] = in.res[k];
+        } else {
+            pdv[pdv_n].res[0] = 300;
+            pdv[pdv_n].res[1] = 150;
+            pdv[pdv_n].res[2] = 75;
+        }
         pdv[pdv_n].work = in.work;
         pdv[pdv_n].dev = (BYTE)d;
         pdv[pdv_n].fn = fn;

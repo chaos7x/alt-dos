@@ -1156,9 +1156,11 @@ static void a_anz(void)
 /* ---- Drucker ----------------------------------------------------------- */
 /* wie "Drucker" der Systemsteuerung von Windows 3.1, fuer die eingebauten
    Drucker der GUI: Standarddrucker und Anschluss je Drucker */
-#define NPRN 3
+#define NPRN 7
 static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
-                                            "AT-DOS PostScript-Drucker" };
+                                            "AT-DOS PostScript-Drucker",
+                                            "AT-DOS Epson 24 Nadeln", "AT-DOS Epson 9 Nadeln",
+                                            "AT-DOS IBM 24 Nadeln", "AT-DOS IBM 9 Nadeln" };
 #define NPORT 6
 static const char *const prn_ports[NPORT] = { "LPT1:", "LPT2:", "LPT3:", "COM1:", "COM2:", "FILE:" };
 static char pr_port[NPRN][8];
@@ -1253,21 +1255,21 @@ static void a_druck(void)
     }
     GuiGetProfile("WIN.INI", "windows", "Spooler", "yes", tmp, sizeof(tmp));
     pr_spool = upc(tmp[0]) != 'N' && tmp[0] != '0';
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 220, 146,
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 220, 172,
              "Drucker");
     DlgItem(&d, 8, 6, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "Standarddrucker:");
     DlgItem(&d, 16, 18, 196, 10, 10, SS_LEFT, "STATIC", "");
     DlgItem(&d, 8, 34, 204, 10, 0xFFFF, SS_LEFT, "STATIC", "&Installierte Drucker:");
-    DlgItem(&d, 8, 46, 204, 30, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
+    DlgItem(&d, 8, 46, 204, 56, 11, LBS_NOTIFY | WS_BORDER | WS_VSCROLL | WS_TABSTOP,
             "LISTBOX", "");
-    DlgItem(&d, 8, 82, 44, 10, 0xFFFF, SS_LEFT, "STATIC", "A&nschluss:");
-    DlgItem(&d, 54, 80, 60, 60, 12, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+    DlgItem(&d, 8, 108, 44, 10, 0xFFFF, SS_LEFT, "STATIC", "A&nschluss:");
+    DlgItem(&d, 54, 106, 60, 60, 12, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
             "COMBOBOX", "");
-    DlgItem(&d, 124, 79, 88, 14, 13, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
+    DlgItem(&d, 124, 105, 88, 14, 13, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
             "Als &Standarddrucker");
-    DlgItem(&d, 8, 100, 204, 12, 14, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
+    DlgItem(&d, 8, 126, 204, 12, 14, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "&Druck-Manager verwenden (Spooler)");
-    okcancel(&d, 124, 220);
+    okcancel(&d, 150, 220);
     if (GuiDialogBox(tpl, d.n, hmain, d_druck, 0) != IDOK)
         return;
     for (i = 0; i < NPRN; i++) {

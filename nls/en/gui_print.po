@@ -10,6 +10,9 @@ msgstr " on "
 msgid "Letter 8 1/2 x 11 Zoll"
 msgstr "Letter 8 1/2 x 11 in"
 
+msgid "Endlos 8 1/2 x 12 Zoll"
+msgstr "Fanfold 8 1/2 x 12 in"
+
 msgid "Automatisch"
 msgstr "Automatic"
 

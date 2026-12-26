@@ -1234,6 +1234,80 @@ static void t_printps(void)
     t_printps1(1);
 }
 
+/* Nadeldrucker (DOTMATRX.PDR, Druck-DDI 1.1): alle vier Geraete in jeder
+   Aufloesung, dazu quer, farbig und zwei Kopien. Die Dateien wertet
+   tools/nadelbild.py aus */
+static void t_nadel1(const char *dev, int q, int quer, int color, int kop, const char *fn)
+{
+    static BYTE dm[68];
+    DOCINFO di;
+    HBRUSH b;
+    HDC h;
+    HFILE fh;
+    HPEN pn;
+    RECT r;
+    int dpi, x, w, hh, ok;
+    static const DWORD __far col[6] = { RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255),
+                                        RGB(0, 255, 255), RGB(255, 0, 255), RGB(255, 255, 0) };
+    ok = ExtDeviceMode(0, 0, dm, (LPSTR)dev, "FILE:", 0, 0, 2) == IDOK;
+    *(DWORD FAR *)(dm + 40) |= 0x800 | 0x400 | 0x100 | 1;
+    *(short FAR *)(dm + 44) = quer ? 2 : 1;
+    *(short FAR *)(dm + 54) = kop;
+    *(short FAR *)(dm + 58) = q;
+    *(short FAR *)(dm + 60) = color ? 2 : 1;
+    h = CreateDC("ATPCL", dev, "FILE:", dm);
+    dpi = h ? GetDeviceCaps(h, LOGPIXELSY) : 0;
+    res(ok && dpi == q, fn);
+    if (!h)
+        return;
+    di.cbSize = sizeof(di);
+    di.lpszDocName = fn;
+    di.lpszOutput = fn;
+    ok = StartDoc(h, &di) > 0 && StartPage(h) > 0;
+    w = GetDeviceCaps(h, HORZRES);
+    hh = GetDeviceCaps(h, VERTRES);
+    Rectangle(h, 0, 0, w, hh);                  /* bis an den Rand       */
+    MoveTo(h, 0, 0);                            /* Schraege: jeder       */
+    LineTo(h, w, hh);                           /* Versatz faellt auf    */
+    for (x = 0; x < 6; x++) {
+        b = CreateSolidBrush(col[x]);
+        r.left = dpi / 2 + x * dpi; r.top = dpi * 2; r.right = r.left + dpi * 3 / 4; r.bottom = dpi * 3;
+        FillRect(h, &r, b);
+        DeleteObject(b);
+    }
+    pn = SelectObject(h, CreatePen(PS_SOLID, dpi / 20, RGB(0, 0, 0)));
+    Ellipse(h, dpi * 4, dpi / 2, dpi * 5, dpi * 3 / 2);
+    DeleteObject(SelectObject(h, pn));
+    TextOut(h, dpi / 2, dpi / 2, dev, lstrlen(dev));
+    TextOut(h, dpi / 2, dpi * 4, "Franz jagt im komplett verwahrlosten Taxi", 41);
+    ok = ok && EndPage(h) > 0 && EndDoc(h) > 0;
+    DeleteDC(h);
+    fh = _lopen(fn, 0);
+    res(ok && fh != HFILE_ERROR && _llseek(fh, 0, 2) > 5000, "Nadeldrucker: Seite geschrieben");
+    if (fh != HFILE_ERROR)
+        _lclose(fh);
+}
+static void t_nadel(void)
+{
+    static const char __far e24[] = "AT-DOS Epson 24 Nadeln", e9[] = "AT-DOS Epson 9 Nadeln";
+    static const char __far i24[] = "AT-DOS IBM 24 Nadeln", i9[] = "AT-DOS IBM 9 Nadeln";
+    static char d[4][32];
+    lstrcpy(d[0], e24); lstrcpy(d[1], e9); lstrcpy(d[2], i24); lstrcpy(d[3], i9);
+    t_nadel1(d[0], 180, 0, 0, 1, "NE24_180.PRN");
+    t_nadel1(d[0], 90, 0, 0, 1, "NE24_90.PRN");
+    t_nadel1(d[0], 180, 1, 0, 2, "NE24_Q2.PRN");
+    t_nadel1(d[0], 180, 0, 1, 1, "NE24_F.PRN");
+    t_nadel1(d[0], 90, 1, 1, 1, "NE24_QF.PRN");
+    t_nadel1(d[1], 216, 0, 0, 1, "NE9_216.PRN");
+    t_nadel1(d[1], 144, 0, 0, 1, "NE9_144.PRN");
+    t_nadel1(d[1], 72, 0, 0, 1, "NE9_72.PRN");
+    t_nadel1(d[1], 144, 1, 1, 1, "NE9_QF.PRN");
+    t_nadel1(d[2], 180, 0, 0, 1, "NI24_180.PRN");
+    t_nadel1(d[2], 90, 0, 0, 1, "NI24_90.PRN");
+    t_nadel1(d[3], 216, 0, 0, 1, "NI9_216.PRN");
+    t_nadel1(d[3], 144, 0, 0, 1, "NI9_144.PRN");
+}
+
 /* Druck Stufe 3b: Auftrag an LPT1 geht ueber den Spooler (PRINT) */
 static void t_spool(void)
 {
@@ -1304,6 +1378,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_print();
     t_printc();
     t_printps();
+    t_nadel();
     t_spool();
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
