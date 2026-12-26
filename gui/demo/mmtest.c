@@ -341,7 +341,6 @@ BOOL  FAR PASCAL DrawDibDraw(WORD h, HDC dc, int xd, int yd, int dxd, int dyd,
 BOOL  FAR PASCAL DrawDibEnd(WORD h);
 HPALETTE FAR PASCAL DrawDibGetPalette(WORD h);
 UINT  FAR PASCAL DrawDibRealize(WORD h, HDC dc, BOOL bg);
-WORD  FAR PASCAL ICOpen(DWORD type, DWORD handler, UINT mode);
 WORD  FAR PASCAL ICLocate(DWORD type, DWORD handler, LPBITMAPINFOHEADER in,
                           LPBITMAPINFOHEADER out, WORD fl);
 static void t_vfw(HWND h)
@@ -375,8 +374,8 @@ static void t_vfw(HWND h)
     res("DrawDibGetPalette", DrawDibGetPalette(dd) != 0, 0);
     DrawDibRealize(dd, dc, FALSE);
     ReleaseDC(h, dc);
-    res("ICOpen cvid -> 0", ICOpen(0x63646976UL, 0x64697663UL, 2) == 0, 0);
-    res("ICLocate -> 0", ICLocate(0x63646976UL, 0, &d.b, 0, 2) == 0, 0);
+    /* Dekompressoren: VFWTEST; unverdichtete Bilder brauchen keinen */
+    res("ICLocate DIB -> 0", ICLocate(0x63646976UL, 0, &d.b, 0, 2) == 0, 0);
     res("DrawDibEnd", DrawDibEnd(dd), 0);
     res("DrawDibClose", DrawDibClose(dd), 0);
 }

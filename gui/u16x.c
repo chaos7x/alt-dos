@@ -367,7 +367,6 @@ LONG API DefDriverProc(DWORD id, WORD h, WORD msg, DWORD a, DWORD b)
     }
     return 0;
 }
-BOOL API GetDriverInfo(WORD h, LPVOID p) { (void)h; (void)p; return 0; }
 
 /* ---- Klassen (WNDCLASSEX: cbSize, WNDCLASS, hIconSm) --------------------- */
 WORD API RegisterClassEx(const BYTE FAR *p)

@@ -42,7 +42,8 @@ Objekt-Manager und Schreibprogramm (`docs/GUI-NATIV.md`
 „Zubehör 6.8“), und die Oberfläche druckt auf Nadeldruckern von Epson und
 IBM (`docs/GUI-WIN16.md` „Nadeldrucker“). MIDI-Eingang und einstellbarer
 MIDI-Mapper: `docs/MULTIMEDIA.md` „Stufe 5“ und „Stufe 6“ (mit echtem MIDI-
-Gerät nicht getestet).
+Gerät nicht getestet); Dekompressoren für fremde Programme und MCIWnd:
+ebenda „Stufe 7“.
 
 AT-DOS 6.7.1 zur Prüfung (Entscheidung des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen

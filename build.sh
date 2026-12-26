@@ -723,11 +723,11 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi desk about journal"
+GXFILES="print pal clipbd avi vdec desk about journal"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
-W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo netbios w16gp"
+W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo mciwnd idrv netbios w16gp"
 for f in $W16FILES; do
     d=; [ $f = w16gp ] && d=-DCPU386  # Rahmen mit PUSHAD (w16gpa.asm)
     wcc $GXFLAGS $d $W16C -fo=$B/gui_$f.o gui/$f.c
@@ -999,6 +999,19 @@ python3 tools/w16imp.py $B/mmtest.o $B/w16crt.o > $B/mmtest.lnk
 wlink option quiet format windows name $B/mmtest.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/mmtest.o @$B/mmtest.lnk
+# Pruefprogramm fuer MSVIDEO samt Treiber-DLL (nur Platte, Stufe 7)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/vfwtest.o gui/demo/vfwtest.c
+python3 tools/w16imp.py $B/vfwtest.o $B/w16crt.o > $B/vfwtest.lnk
+wlink option quiet format windows name $B/vfwtest.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/vfwtest.o @$B/vfwtest.lnk
+wcc -q -bt=windows -zW -zu -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
+    -fo=$B/vfwdrv.o gui/demo/vfwdrv.c
+python3 tools/w16imp.py $B/vfwdrv.o $B/w16dll.o > $B/vfwdrv.lnk
+wlink option quiet format windows dll name $B/vfwdrv.dll \
+      option heapsize=1024 option nodefaultlibs \
+      file $B/w16dll.o,$B/vfwdrv.o @$B/vfwdrv.lnk
 # Pruefprogramm fuer NetBIOSCall (nur Platte, docs/NETBIOS-BOX.md N2e)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/nbw16.o gui/demo/nbw16.c
@@ -1448,7 +1461,7 @@ TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
-TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
+TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*

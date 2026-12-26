@@ -4,7 +4,7 @@
  * aus Windows 3.1) ausser den Grundmodulen braucht (docs/GUI-WIN16.md
  * „Stand: Systemsteuerung“): LZEXPAND (mit Entpacken des SZDD-Formats von
  * COMPRESS/EXPAND), VER (Dateien installieren), Comm- und WNet-Stummel,
- * installierbare Treiber (OpenDriver & Co. - es gibt keine), DlgDirList.
+ * DlgDirList (installierbare Treiber: idrv.c).
  * Eigener Code nach dem Verhalten, das die Windows-3.1-SDK beschreibt.
  */
 #include "gui.h"
@@ -453,12 +453,6 @@ WORD API WNetCancelConnection(LPSTR n, BOOL f) { (void)n; (void)f; return 1; }
 WORD API WNetGetError(WORD FAR *e) { if (e) *e = 0; return 1; }
 WORD API WNetGetErrorText(WORD e, LPSTR p, WORD FAR *n) { (void)e; if (n && *n) p[0] = 0; return 1; }
 WORD API WNetConnectionDialog(HWND h, WORD t) { (void)h; (void)t; return 1; }
-
-WORD API OpenDriver(LPCSTR n, LPCSTR s, DWORD lp) { (void)n; (void)s; (void)lp; return 0; }
-LONG API CloseDriver(WORD h, DWORD a, DWORD b) { (void)h; (void)a; (void)b; return 0; }
-LONG API SendDriverMessage(WORD h, WORD m, DWORD a, DWORD b) { (void)h; (void)m; (void)a; (void)b; return 0; }
-WORD API GetDriverModuleHandle(WORD h) { (void)h; return 0; }
-WORD API GetNextDriver(WORD h, DWORD fl) { (void)h; (void)fl; return 0; }
 
 /* ---- kleine USER-Reste ---------------------------------------------- */
 void API ClipCursor(const RECT FAR *r) { (void)r; }

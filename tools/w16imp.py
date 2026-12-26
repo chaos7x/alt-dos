@@ -22,8 +22,8 @@ for f in sys.argv[1:]:
             while p < len(r):
                 n = r[p]; nm = r[p + 1:p + 1 + n].decode(); p += 1 + n
                 p += 1 if r[p] < 0x80 else 2           # Typindex
-                if nm in ords and nm not in seen:
+                if (nm in ords or nm.upper() in ords) and nm not in seen:  # cdecl: _ICDecompress
                     seen.append(nm)
         i += 3 + l
 for nm in seen:
-    print('import %s %s.%s' % (nm, ords[nm][0], ords[nm][1]))
+    print('import %s %s.%s' % ((nm,) + ords[nm if nm in ords else nm.upper()]))

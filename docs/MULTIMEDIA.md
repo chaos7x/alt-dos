@@ -19,9 +19,10 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDPLAYER.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
-| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
+| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; Dekompressoren seit Stufe 7) |
 | 5 | MIDI-Eingang `midiIn*` (nur 6.8) | erledigt (26.12.2026); **mit einem echten MIDI-Gerät nicht getestet** |
 | 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
+| 7 | Dekompressoren für fremde Programme (IC*), DrawDib mit verdichteten Bildern, installierbare Treiber, MCIWnd (nur 6.8) | erledigt (26.12.2026) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -431,16 +432,14 @@ VfW-SDK): `VideoForWindowsVersion` (1.10), DrawDib
 (`Open/Close/Begin/End/Draw/Start/Stop`, `GetPalette/SetPalette/
 Realize`, `ProfileDisplay`) zeichnet unverdichtete und RLE8-DIBs über
 StretchDIBits, Palette je Griff aus der Farbtabelle. Die
-Dekompressoren (IC*) gibt es bewusst nicht: `ICOpen`/`ICLocate` finden
-nichts, `ICInfo` meldet keinen Eintrag, `ICDecompress` usw.
-`ICERR_UNSUPPORTED`; MCIWnd (`MCIWndCreate`) fehlt ebenso. AVI läuft
+Dekompressoren (IC*) und MCIWnd fehlten bis 6.7 und kamen mit Stufe 7
+dazu (unten). AVI läuft
 über MCI avivideo mit den eigenen Dekodern. Liegt eine MSVIDEO.DLL im
 Suchweg (Video für Windows installiert), geht sie vor (`gui/exports.c`
 wie bei OLE 2). Prüfung `MMTEST V` (DrawDib gestreckt, Farben per
-GetPixel, IC* findet nichts): QEMU 0 Fehler; RUNALL unverändert.
+GetPixel): QEMU 0 Fehler; RUNALL unverändert.
 
-Offen: Dekompressoren über IC* (eigene Dekoder aus `avi.c` als
-Treiber), MCIWnd; schnellere Ausgabe (unten, für 6.7); Prüfung mit Programmen aus Windows 3.1, die
+Offen: schnellere Ausgabe (unten, für 6.7); Prüfung mit Programmen aus Windows 3.1, die
 MCIAVI benutzen.
 
 ### Alias je Programm (22.12.2026)
@@ -607,3 +606,38 @@ Prüfprogramm `MMTEST M`. In 86Box (SB16) die Bytes am MIDI-Ausgang
 mitgeschrieben: Kanal, Klang, Lautstärke und Taste stimmen, stumme Kanäle
 bleiben stumm; die FM-Kanäle im Mitschnitt von QEMU (`-device adlib`).
 Mit einem echten MIDI-Gerät oder MT-32 nicht getestet.
+
+## Stufe 7: Dekompressoren und MCIWnd (6.8, 26.12.2026)
+
+Wunsch des Nutzers (26.12.2026). Fremde Programme bekommen über MSVIDEO
+jetzt dieselben Dekoder wie unsere Medienwiedergabe.
+
+- **Dekoder**: aus `gui/avi.c` nach `gui/vdec.c` herausgezogen (RLE8, MS
+  Video 1 mit 8 und 16 Bit, Cinepak), ein Satz für MCI avivideo und IC*.
+- **IC***: `ICLocate`, `ICOpen`, `ICOpenFunction`, `ICInfo`, `ICInstall`,
+  `ICSendMessage`, `ICDecompress`, `ICDraw…`; Ausgabe als DIB mit 8, 16, 24
+  oder 32 Bit. Eigene Kennungen `mrle`, `msvc`, `cvid`. Danach fremde
+  Treiber: `VIDC.xxxx=` aus `[drivers]` der SYSTEM.INI. **Verdichten** geht
+  nur mit einem fremden Treiber, eigene Kompressoren gibt es nicht.
+- **DrawDib** zeichnet verdichtete Bilder (sucht sich den Dekoder selbst).
+- **Installierbare Treiber** (`gui/idrv.c`, USER/WINMM): `OpenDriver`,
+  `SendDriverMessage`, `CloseDriver`, `GetDriverModuleHandle`,
+  `GetNextDriver`, `GetDriverInfo` waren vorher Stummel; DRV_LOAD bis
+  DRV_FREE in der Reihenfolge von Windows, die DLL geht mit dem letzten
+  Griff wieder.
+- **MCIWnd** (`gui/mciwnd.c`): Fenster mit Bild, Wiedergabe/Pause,
+  Aufnahme, Menü und Schieber, `MCIWndCreate` und alle
+  `MCIWNDM_*`-Nachrichten samt Benachrichtigungen an das Elternfenster.
+  Aussehen eigen. Dazu `GetOpenFileNamePreview`/`GetSaveFileNamePreview`
+  (ohne Vorschaubild, wie der normale Dialog).
+
+Alles in `WIN16.DLL` außer `vdec.c`, das die GUI selbst braucht.
+
+Prüfprogramm `VFWTEST` (`gui/demo/vfwtest.c`, `\DEMO`): ohne Parameter die
+Aufrufe, `D DATEI BIT` schreibt jedes zehnte Bild heraus,
+`tests/video/vergleich.py` vergleicht mit ffmpeg: RLE8, Video 1 (8 und 16
+Bit) und Cinepak ohne einen abweichenden Bildpunkt, bei 16, 24 und 32 Bit
+Ausgabe. MCIWnd in QEMU mit der Maus bedient (4 Bit), DrawDib in 8 und 16 Bit
+angesehen, RUNALL ohne neue Abweichung. In 86Box (386DX/40, 4 MB) läuft die
+Prüfung ohne Fehler. Fremde Programme und
+fremde Videotreiber sind nicht probiert.

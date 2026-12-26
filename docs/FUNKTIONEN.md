@@ -165,7 +165,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   einstellbarer MIDI-Mapper (6.8, Systemsteuerung), MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
   RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
-  Video für Windows 1.1, ohne Dekompressoren) – Medienwiedergabe und
+  Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienwiedergabe und
   Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
