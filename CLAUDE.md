@@ -864,7 +864,11 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Der Vorladebereich beginnt seitdem bei 7C000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 432 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
-  (Firmware nur vom Karten-BIOS, nie eine mitliefern).
+  (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
+  `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
+  HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Neue
+  Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,
+  bevor sie die Karte anfassen (doppelte Zeile = Datenverlust).
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
   geprüft: AHA-154x weiter ohne Trennen, kein e1000): NCR synchron/
   Wide, AHA154X mit mehreren CCBs, E1000 außerhalb von QEMU.
