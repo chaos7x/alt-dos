@@ -1617,6 +1617,12 @@ WIN16.DLL und den OS/2-DLLs (main 7c856032, 26.12.2026):
 328ef74a stecken auch zwei Fehler, die 5.x ebenso hat: `GetDIBits` über
 64 KB und `_lwrite` hinter dem Dateiende. Alles 286-Code.
 (251) offen – Zubehör (main c0d664e2, 8dcbfc18, 26.12.2026): Paintbrush neu
+(252) offen – Steuerelemente (main 125d0ffa, 26.12.2026): `gui/edit.c`
+`EM_SETRECT` begrenzt den Text (vorher ohne Wirkung), WM_PAINT mit DC in
+`wParam` (`ctl_bp`/`ctl_ep` in `gui/dlg.c`), `CB_SETCURSEL` markiert bei
+Fokus (`gui/combo.c`), Leerzeichen am Ende brechen Textfelder nicht um; die
+Teile hinter `is_w32` weglassen. Dazu aus main 5a72b12b nur `gx_polypoly`
+in `gui/gdi.c`: Haken je DC statt für alle.
 (`osfree/pbrush`, `osfree/w16math.asm` mit `__I4D`/`__U4D`), Notizen mit
 Drucken und Uhrzeit/Datum, Rechner mit wissenschaftlicher Ansicht; reiner
 C-Code, 286-tauglich.
