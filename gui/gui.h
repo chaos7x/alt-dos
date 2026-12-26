@@ -428,6 +428,9 @@ int  gdi_video(HDC h, const RECT FAR *r, WORD w, WORD hh, BYTE FAR * FAR *rows,
                const BYTE FAR *bi);
 void gdi_flush(void);                            /* Schatten -> Karte  */
 void q_purge(HWND h);                           /* Nachrichten eines Fensters */
+HBITMAP gdi_dsnew(const BYTE FAR *bi, WORD use, WORD fsel, DWORD flat);
+DWORD gdi_dsflat(HGDIOBJ o, BYTE FAR *hd);      /* Abschnitte von Win32        */
+void gdi_dsend(WORD fsel);
 void gdi_dsflush(void);                          /* DIB-Abschnitte: Bitmap -> Bits */
 void gdi_cursor(short x, short y);
 void gdi_setshape(WORD sel);            /* Zeigerform (cursor.c), 0 = keiner */

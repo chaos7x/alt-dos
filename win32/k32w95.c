@@ -181,7 +181,6 @@ K32 int WINAPIV wsprintfW(LPWSTR out, LPCWSTR f, ...)
 /* ---- andere DLLs: gibt es bei Windows 95 nicht oder hier nicht -------------------------- */
 NOWIDE(BOOL, 0, RegisterHotKey, (HWND h, int i, UINT m, UINT v))
 NOWIDE(BOOL, 0, AttachThreadInput, (DWORD a, DWORD b, BOOL c))
-K32 BOOL WINAPI SetKeyboardState(LPBYTE k) { (void)k; return TRUE; }    /* wie die Win16-Seite */
 /* SHELL32: kein Feld fuer Symbole in einer Leiste */
 NOWIDE(BOOL, 0, Shell_NotifyIconA, (DWORD m, void *d))
 K32 BOOL WINAPI SHGetPathFromIDListA(const void *id, LPSTR p);

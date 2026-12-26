@@ -60,6 +60,21 @@ DWORD API GlobalSize(WORD h);
 #define S_PEN   "wccl"
 #define S_BM    "ccccxxl"
 #define S_LF    "cccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+/* Kopf a eines Abschnitts (auch BITMAPCOREHEADER -> INFOHEADER) -> Felder
+   von BITMAP */
+static void ds_shape(BYTE FAR *a, DWORD FAR *b)
+{
+    WORD FAR *w = (WORD FAR *)a;
+    if (w[0] == 12) {
+        WORD x = w[2], y = w[3], n = w[5];
+        fmemset(a, 0, 40);
+        w[0] = 40; w[2] = x; w[4] = y; w[6] = 1; w[7] = n;
+    }
+    b[3] = ((b[1] * w[7] + 31) >> 5) << 2;
+    b[4] = 1 | (DWORD)w[7] << 16;
+    if (!*(DWORD FAR *)(w + 10))
+        *(DWORD FAR *)(w + 10) = b[3] * b[2];
+}
 static DWORD __far __cdecl g_GetObject(DWORD o, DWORD n, DWORD p)
 {
     static const struct { BYTE l16, l32; const char __far *d; } __far t[] = {
@@ -77,6 +92,18 @@ static DWORD __far __cdecl g_GetObject(DWORD o, DWORD n, DWORD p)
         return k;
     fmemset(b, 0, sizeof(b));
     w32_cv(t[i].d, a, b, 0);
+    if (k == 24 && n >= 24 && (*(DWORD FAR *)(b + 20) = gdi_dsflat(LOWORD(o), a)) != 0) {
+        /* DIB-Abschnitt: Zeilenlaenge und Farben des DIB, DIBSECTION     */
+        DWORD d[21];
+        ds_shape(a, (DWORD FAR *)b);
+        if (n >= sizeof(d)) {
+            fmemset(d, 0, sizeof(d));
+            fmemcpy(d, b, 24);
+            fmemcpy(d + 6, a, 40);
+            PUT(p, d, sizeof(d));
+            return sizeof(d);
+        }
+    }
     if (n < k)
         k = LOWORD(n);
     PUT(p, b, k);
@@ -261,6 +288,47 @@ static DWORD __far __cdecl g_CreateDIBitmap(DWORD dc, DWORD ih, DWORD init, DWOR
     init = CreateDIBitmap(LOWORD(dc), ihd, b ? init : 0, b, b ? h : (BYTE FAR *)0, LOWORD(use));
     w32_fardone(0);
     return init;
+}
+/* CreateDIBSection (WING32.DLL): die Bits liegen in der Halde des Programms,
+   gui/gdi.c gleicht sie mit der Bitmap ab */
+static DWORD __far __cdecl g_CreateDIBSection(DWORD dc, DWORD bi, DWORD use, DWORD ppb, DWORD sec, DWORD off)
+{
+    BYTE h[BI_MAX];
+    DWORD n, p;
+    HBITMAP o;
+    (void)dc; (void)off;
+    if (ppb) {
+        p = 0;
+        PUT(ppb, &p, 4);
+    }
+    if (!bi || sec || !(n = bi_get(bi, use, h, 0)) || !(p = w32_galloc(0x40, n)))
+        return 0;                       /* 40h: GMEM_FIXED, genullt       */
+    o = gdi_dsnew(h, LOWORD(use), ENV->dsel, p);
+    if (!o)
+        w32_gfree(p);
+    else if (ppb)
+        PUT(ppb, &p, 4);
+    return o;
+}
+WORD API SetDIBColorTable(HDC h, WORD st, WORD n, const BYTE FAR *c);
+WORD API GetDIBColorTable(HDC h, WORD st, WORD n, BYTE FAR *c);
+static DWORD __far __cdecl g_SetDIBColorTable(DWORD dc, DWORD st, DWORD n, DWORD p)
+{
+    BYTE t[1024];
+    if (st > 255 || !n)
+        return 0;
+    if (n > 256)
+        n = 256;
+    GET(p, t, LOWORD(n) * 4);
+    return SetDIBColorTable(LOWORD(dc), LOWORD(st), LOWORD(n), t);
+}
+static DWORD __far __cdecl g_GetDIBColorTable(DWORD dc, DWORD st, DWORD n, DWORD p)
+{
+    BYTE t[1024];
+    WORD k = st > 255 ? 0 : GetDIBColorTable(LOWORD(dc), LOWORD(st), n > 256 ? 256 : LOWORD(n), t);
+    if (k)
+        PUT(p, t, k * 4);
+    return k;
 }
 static DWORD __far __cdecl g_StretchDIBits(DWORD dc, DWORD x, DWORD y, DWORD w, DWORD hh, DWORD xs,
     DWORD ys, DWORD ws, DWORD hs, DWORD pb, DWORD bi, DWORD use, DWORD rop)
@@ -684,7 +752,7 @@ static DWORD __far __cdecl g_SetBrushOrgEx(DWORD dc, DWORD x, DWORD y, DWORD p)
         w32_put("cc", &o, p);
     return 1;
 }
-static DWORD __far __cdecl g_GdiFlush(void) { return 1; }
+static DWORD __far __cdecl g_GdiFlush(void) { gdi_dsflush(); return 1; }
 static DWORD __far __cdecl g_GdiSetBatchLimit(DWORD n) { (void)n; return 1; }
 
 /* ---- Drucken, Metadateien --------------------------------------------------- */
@@ -836,6 +904,8 @@ const struct w32imp __far w32_gditab[] = {      /* GDI32                  */
     F("SetDIBits", g_SetDIBits, 7),
     F("GetDIBits", g_GetDIBits, 7),
     F("CreateDIBitmap", g_CreateDIBitmap, 6),
+    F("CreateDIBSection", g_CreateDIBSection, 6), F("SetDIBColorTable", g_SetDIBColorTable, 4),
+    F("GetDIBColorTable", g_GetDIBColorTable, 4),
     F("StretchDIBits", g_StretchDIBits, 13),
     F("SetDIBitsToDevice", g_SetDIBitsToDevice, 12),
     F("CreateDIBPatternBrush", g_CreateDIBPatternBrush, 2),

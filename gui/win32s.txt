@@ -2,6 +2,8 @@
 # von tools/w16split.py wie gui/win16.txt. Alle nur, wenn WIN32S.DLL geladen
 # ist (w32_need bzw. w32_on davor)
 w32_load_
+_w32_cpy
+w32_dsfree_
 w32_end_
 w32_xcpt_
 w32_thr_end_

@@ -261,7 +261,10 @@ Menüvorlagen ebenfalls seit 26.12.2026. Für Windows-95-Programme gibt es seit
 „Windows-95-Programme (Win32c)“). C1 und C2 sind fertig: WinZip 6.3 packt und
 entpackt mit langen Namen, HTML Notepad speichert so. Threads (C3) sind
 ebenfalls fertig, ebenso Ordnerwahl, Pfade, Kurven und EMF-Bilder (C4,
-26.12.2026); elf fremde Programme sind einmal bedient. Offen ist C5.
+26.12.2026); elf fremde Programme sind bedient, auch in 86Box, dazu kam eine
+eigene `WING32.DLL`. Damit ist Win32 für die 6.8 fertig (Entscheidung des Nutzers,
+26.12.2026): nur noch Fehlerbehebungen. C5 (Word 95, Office 95) kommt, wenn
+überhaupt, in einer späteren Version.
 
 Vorschläge, noch nicht entschieden:
 

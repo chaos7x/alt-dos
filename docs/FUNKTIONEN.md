@@ -237,7 +237,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   können Ordner aus einem Baum wählen lassen, Pfade und Bézierkurven zeichnen
   und EMF-Bilder aufzeichnen, die auch andere Programme lesen. WinZip 6.3,
   HTML Notepad und elf weitere wie PolyView, UltraEdit und WinImage 3.0 sind
-  bedient (`docs/WIN32S.md` „Stand C1 und C2“ bis „Stand C4“)
+  bedient (`docs/WIN32S.md` „Stand C1 und C2“ bis „Nachtest in 86Box“). Mit der
+  eigenen `WING32.DLL` laufen Spiele und Abspieler, die WinG brauchen
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich

@@ -35,6 +35,9 @@ short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n);
 LONG  API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n);
 LONG  API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
 LONG  API RegEnumKey(DWORD key, DWORD i, LPSTR buf, DWORD n);
+LONG  API RegOpenKey(DWORD key, LPCSTR sub, DWORD FAR *out);
+LONG  API RegCreateKey(DWORD key, LPCSTR sub, DWORD FAR *out);
+LONG  API RegCloseKey(DWORD key);
 LONG  API RegQueryValueEx(DWORD key, LPCSTR name, DWORD FAR *res, DWORD FAR *type,
                           BYTE FAR *data, DWORD FAR *len);
 LONG  API RegSetValueEx(DWORD key, LPCSTR name, DWORD res, DWORD type, const BYTE FAR *data, DWORD len);
@@ -612,6 +615,28 @@ static DWORD __far __cdecl a_RegQueryValueEx(DWORD key, DWORD name, DWORD res, D
         PUT(pt, &t, 4);
     return data_out(p, pn, b, n);
 }
+/* neu angelegt (1) oder schon da (2): danach richten sich Programme, die
+   ihre Voreinstellungen beim ersten Start eintragen */
+static DWORD __far __cdecl a_RegCreateKeyEx(DWORD key, DWORD sub, DWORD res, DWORD cls, DWORD opt,
+                                            DWORD sam, DWORD sec, DWORD pk, DWORD pd)
+{
+    char s[256];
+    DWORD k, d = 1;
+    long e;
+    (void)res; (void)cls; (void)opt; (void)sam; (void)sec;
+    w32_text(sub, s, sizeof(s));
+    if (!RegOpenKey(key, s, &k)) {
+        RegCloseKey(k);
+        d = 2;
+    }
+    e = RegCreateKey(key, s, &k);
+    if (e)
+        return w32_regerr(e);
+    PUT(pk, &k, 4);
+    if (pd)
+        PUT(pd, &d, 4);
+    return 0;
+}
 static DWORD __far __cdecl a_RegSetValueEx(DWORD key, DWORD name, DWORD res, DWORD type, DWORD p, DWORD n)
 {
     char s[256];
@@ -712,6 +737,7 @@ const struct w32imp __far w32_advtab[] = {      /* ADVAPI32               */
     F("RegEnumKeyA", a_RegEnumKey, 4),
     F("RegEnumKeyExA", a_RegEnumKeyEx, 8),
     F("RegQueryValueExA", a_RegQueryValueEx, 6),
+    F("RegCreateKeyExA", a_RegCreateKeyEx, 9),
     F("RegSetValueExA", a_RegSetValueEx, 6),
     F("RegEnumValueA", a_RegEnumValue, 8),
     F("RegQueryInfoKeyA", a_RegQueryInfoKey, 12),

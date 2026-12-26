@@ -58,6 +58,7 @@ void  API SetSysColors(short n, const short FAR *idx, const DWORD FAR *val);
 DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs);
 DWORD API TabbedTextOut(HDC dc, short x, short y, LPCSTR s, short n, short nt, short FAR *tabs, short org);
 void  API GetKeyboardState(BYTE FAR *k);
+void  API SetKeyboardState(BYTE FAR *k);
 short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl);
 BOOL  API GrayString(HDC dc, HBRUSH br, void FAR *proc, LPCSTR s, short n, short x, short y,
                      short cx, short cy);
@@ -572,6 +573,13 @@ static DWORD __far __cdecl u_GetKeyboardState(DWORD p)
     PUT(p, b, 256);
     return 1;
 }
+static DWORD __far __cdecl u_SetKeyboardState(DWORD p)
+{
+    BYTE b[256];
+    GET(p, b, 256);
+    SetKeyboardState(b);
+    return 1;
+}
 static DWORD __far __cdecl u_ToAscii(DWORD vk, DWORD sc, DWORD ks, DWORD out, DWORD fl)
 {
     BYTE b[256];
@@ -877,6 +885,7 @@ const struct w32imp __far w32_usrtab[] = {      /* USER32                 */
     F("WinHelpA", u_WinHelp, 4),
     F("SetSysColors", u_SetSysColors, 3),
     F("GetKeyboardState", u_GetKeyboardState, 1),
+    F("SetKeyboardState", u_SetKeyboardState, 1),
     F("ToAscii", u_ToAscii, 5),
     F("CreateIcon", u_CreateIcon, 7),
     F("CreateCursor", u_CreateCursor, 7),

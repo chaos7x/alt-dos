@@ -489,7 +489,10 @@ static struct mod *load(const char *name, u32 fl)
         append(m);
         return m;
     }
-    if (!SearchPathA(0, name, ".DLL", MAX_PATH, b, &f) || !exists(b)) {
+    /* WING32: immer die in \DOS\SYSTEM - Programme bringen die von
+       Microsoft mit, die neben der EXE nur "falsch eingerichtet" meldet   */
+    if (!(!sicmp(m->name, "WING32") && SearchPathA(sys_dir, "WING32.DLL", 0, MAX_PATH, b, &f)) &&
+        (!SearchPathA(0, name, ".DLL", MAX_PATH, b, &f) || !exists(b))) {
         HeapFree(heap0, 0, m);
         err(ERROR_MOD_NOT_FOUND);
         return 0;
