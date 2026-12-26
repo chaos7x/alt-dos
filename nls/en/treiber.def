@@ -48,6 +48,9 @@ REM /NOIRQ = polling mode, /ID:n own ID
 REM QLogic ISP10x0/1240/1280/10160/12160 (PCI SCSI), enabled by
 REM SETUP. The BIOS of the card must be enabled.
 REM /NOIRQ = polling mode, /ID:n own ID
+@treiber WD33C93.SYS
+REM Maynard 16 bit SCSI (WD33C93, ISA, port 360h/370h), no DMA or IRQ.
+REM /P:370 only this port, /ID:n own ID
 @treiber AHCI.SYS
 REM SATA disks and CDs on an AHCI controller (VMs, ICH6+). /NOIRQ
 @treiber VIOBLK.SYS

@@ -352,6 +352,19 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Abfrage, doppelte Zeile abgewiesen; Dauertest wie bei der 274x. Der
     Standardmodus ist nicht geprüft, 86Box bildet ihn nicht nach.
 
+- `WD33C93.SYS` (`drivers/wd33c93.c`, 6.8, 26.12.2026): Maynard-Karte auf
+  `scsilib.h`. „Select and Transfer“ (08h) macht Auswahl, Befehl und Status
+  allein; die Daten gehen über das Datenregister, sobald DBR steht. Meldet
+  der Chip eine Datenphase zurück (18h/19h, 48h/49h), macht „Transfer Info“
+  (20h) weiter, bei weniger Daten als bestellt holt Befehlsphase 46h den
+  Status. Erkannt wird nur lesend (Hilfsstatus in Ruhe), dann über zwei
+  Befehlsregister. 86Box (54TDP): Dauertest wie bei der 274x, doppelte
+  Zeile abgewiesen. Auf Diskette 5: die Karte hat kein BIOS, starten kann
+  man von ihr nicht.
+- SETUP probiert die Plattentreiber der ISA-Suche schon vor der Wahl des
+  Ziels, wenn sonst keine Platte da ist (`isa_disks`; 86Box: Einrichten auf
+  einer Platte an der AHA-1740).
+
 - `NCR5380.SYS` mit Speicherfenster (6.8, 26.12.2026): Trantor T128 und
   T130, Longshine LCS-6821N, Rancho RT1000B, Corel LS2000. Bisher ging
   nur der T130B über Ports.

@@ -1138,6 +1138,19 @@ static int isa_probe(unsigned drv)
     return got;
 }
 
+/* noch keine Festplatte da: die Plattentreiber, die sonst erst isa_probe()
+   nach der Wahl des Ziels probiert (AHA1740.SYS) */
+static void isa_disks(unsigned drv)
+{
+    static struct fapi_diskinfo di;
+    unsigned i;
+    for (i = 0; i < nhw && DosDiskInfo(0, &di); i++)
+        if (hw[i].cls == C_PLATTE && hw[i].erk == E_ISA) {
+            hw[i].fl |= H_TRIED;
+            try_load(drv, hw[i].name);
+        }
+}
+
 /* gibt es ein HPFS-Laufwerk (Ziel oder Daten)? Dann bleibt IFS=HPFS.IFS
    aktiv; sonst nur als REM (Diskette 1 und Setup laden es fuer FORMAT) */
 static int hpfs_vol(void)
@@ -2278,6 +2291,7 @@ void main(void)
 
     hw_read(src);
     detect();                           /* vor find_target: VirtIO-Platte */
+    isa_disks(src);
     if (!on_cd && src < 2)              /* erst jetzt: CD an PCI-Karte  */
         ask_medium();
     /* HPFS.IFS von Diskette 1: HPFS-Partitionen aus FDISK formatieren

@@ -83,6 +83,10 @@ REM QLogic ISP10x0/1240/1280/10160/12160 (PCI-SCSI), von SETUP
 REM freigeschaltet. Das BIOS der Karte muss eingeschaltet sein.
 REM /NOIRQ = Abfragebetrieb, /ID:n eigene ID
 REM BASEDEV=QLOGIC.SYS
+@treiber WD33C93.SYS PLATTE ISA
+REM Maynard 16-Bit-SCSI (WD33C93, ISA, Port 360h/370h), ohne DMA und IRQ.
+REM /P:370 nur dieser Port, /ID:n eigene ID
+REM BASEDEV=WD33C93.SYS
 @treiber AHCI.SYS PLATTE AN K0106
 REM SATA-Platten und -CD am AHCI-Controller (VMs, ICH6+). /NOIRQ
 BASEDEV=AHCI.SYS

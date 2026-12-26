@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/wd33c93.c, Englisch (docs/MEHRSPRACHIG.md); die uebrigen Texte
+# (scsilib.h) stehen schon in drv_ncr8xx.po
+
+msgid "  WD33C93.SYS: keine Karte gefunden\n"
+msgstr "  WD33C93.SYS: no card found\n"
+
+msgid "  WD33C93.SYS: Karte antwortet nicht auf den Reset\n"
+msgstr "  WD33C93.SYS: card does not answer the reset\n"
+
+msgid "h, Abfragebetrieb, SCSI-ID "
+msgstr "h, polling mode, SCSI ID "

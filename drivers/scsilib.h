@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS 6.7 - gemeinsame obere Schicht fuer SCSI-Treiber (AM53C974.SYS,
- * AIC6360.SYS, seit 6.8 BUSLOGIC.SYS, QLOGIC.SYS und AHA1740.SYS): Geraetesuche, READ/WRITE(10), Wechselplatten, CD-Audio,
+ * AIC6360.SYS, seit 6.8 BUSLOGIC.SYS, QLOGIC.SYS, AHA1740.SYS, WD33C93.SYS): Geraetesuche, READ/WRITE(10), Wechselplatten, CD-Audio,
  * Auswerfen. Ablauf und Meldungen wie NCR8XX.SYS/AHA154X.SYS.
  *
  * Der Treiber liefert nur run(): einen Befehl (cdb[]) ausfuehren, Daten in
@@ -125,6 +125,7 @@ static void sl_hostid(const char __far *a)
 }
 #endif
 
+#ifndef SL_NOIRQ                        /* reiner Abfragebetrieb           */
 /* Ende der Startmeldung: IRQ (k: 0 ok, 1 belegt, 2 /NOIRQ, 3 ungueltig)
    und eigene ID, dann ausgeben */
 static void sl_banner(char *p, unsigned irq, unsigned k)
@@ -138,6 +139,7 @@ static void sl_banner(char *p, unsigned irq, unsigned k)
     scat(p, "\n");
     dputs(line);
 }
+#endif
 
 /* Unit Attention abholen, anlaufen lassen */
 static void sl_ready(unsigned id)

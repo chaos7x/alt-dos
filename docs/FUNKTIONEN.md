@@ -713,6 +713,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   erweiterten Modus, 32-Bit-Busmaster; `/I:9`–`/I:15` nennt den IRQ, wenn
   die EISA-Einrichtung keinen kennt, `/NOIRQ`, `/ID:n`. SETUP schaltet ihn
   frei. Im Standardmodus ist die Karte eine AHA-1542 (`AHA154X.SYS`)
+- `WD33C93.SYS` (6.8, Diskette 5): Maynard 16-Bit-SCSI mit WD33C93 (ISA,
+  Port 360h/370h) – Platten, Wechselplatten, CD; ohne DMA und Interrupt,
+  daher eher langsam; `/P:370`, `/ID:n`
 - `AIC6360.SYS` (6.7): Adaptec AIC-6360 am ISA-Bus – AHA-1510/1520/1522,
   AVA-1502/1505, Iomega ZIP Zoom, auf 340h oder 140h – ohne DMA, mit
   Interrupt; `/P:`, `/I:9-12`, `/ID:n`, `/NOIRQ`. 286-tauglicher Code
