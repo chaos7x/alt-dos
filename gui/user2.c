@@ -746,12 +746,26 @@ WORD API GetDriveType(WORD d)
         return 2;                               /* DRIVE_REMOVABLE       */
     return 3;                                   /* DRIVE_FIXED (auch CD) */
 }
+/* Task t in Sleep, WaitFor... (w32thr.c)? 0 schlaeft oder steht, 1 bereit,
+   2 schlaeft nicht, 3 wartet auch auf Nachrichten */
+DWORD API GetTickCount(void);
+int user_slp(int t)
+{
+    BYTE s = wt_slp[t];
+    if (wt_stop[t])
+        return 0;
+    if (!s)
+        return 2;
+    if (!(s & TS_INF) && (long)(GetTickCount() - wt_due[t]) >= 0 || mm_has_work(t))
+        return 1;
+    return s & TS_MSG ? 3 : 0;
+}
 WORD API GetNumTasks(void)
 {
     WORD n = 0;
     int t;
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && wt[t].state != WT_DEAD)
+        if (wt[t].used && wt[t].state != WT_DEAD && !wt_main[t])
             n++;
     return n;
 }
@@ -1744,12 +1758,15 @@ void API WaitMessage(void)
    eigene Buchfuehrung je Art: liegt etwas an, alle erfragten Bits */
 DWORD API GetQueueStatus(WORD fl)
 {
-    int t = cur_task;
+    int t = cur_task, r;
+    BYTE w;
     if (t < 0)
         return 0;
-    if (wt[t].qh != wt[t].qt || user_task_has_work(t))
-        return ((DWORD)fl << 16) | fl;
-    return 0;
+    w = wt[t].waiting;                  /* sonst gilt: laeuft, hat Arbeit */
+    wt[t].waiting = 1;
+    r = wt[t].qh != wt[t].qt || user_task_has_work(t);
+    wt[t].waiting = w;
+    return r ? ((DWORD)fl << 16) | fl : 0;
 }
 
 /* ---- Rechtecke, Zeichen (aus user.c, dessen Segment ist voll) ------- */

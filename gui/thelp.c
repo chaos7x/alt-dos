@@ -284,7 +284,7 @@ struct tentry {
 static BOOL tfill(struct tentry FAR *e, WORD t)
 {
     for (; t < NWT; t++)
-        if (wt[t].used && wt[t].state != WT_DEAD) {
+        if (wt[t].used && wt[t].state != WT_DEAD && !wt_main[t]) {
             e->h = t + 1;
             e->parent = tparent[t];
             e->inst = wt[t].hinst;
@@ -571,10 +571,10 @@ void API TerminateApp(WORD h, WORD fl)
     (void)fl;
     if (t < 0 || t >= NWT || !wt[t].used)
         return;
-    if (t == cur_task)
+    if (t == cur_task || PROG(t) == own_task())
         task_exit(t, 0xFF);
     wt[t].quitcode = 0xFF;
-    wt[t].state = WT_DEAD;
+    task_mark(t);
 }
 
 /* MemoryRead/MemoryWrite: ueber Selektor und Stelle (32 Bit) */

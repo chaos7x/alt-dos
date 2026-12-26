@@ -1849,15 +1849,22 @@ static struct wnd FAR *paint_win(int t)
 }
 
 static int cur_wants(int t);
+int user_slp(int t);                    /* user2.c                       */
 int user_task_has_work(int t)
 {
     struct wtask *k = &wt[t];
+    int n = user_slp(t);                        /* w32thr.c: Sleep, ...   */
+    if (n < 2)
+        return n;
+    if (n == 3)
+        goto msg;
     if (px_waiting(t))                          /* Vertreter eines Kunden */
         return px_ready(t);
     if (!k->waiting)
         return 1;
     if (k->wait_reply)
         return k->sent == 1 || ole_xpend[t];
+msg:
     return k->qh != k->qt || k->quit || k->sent == 1 || ole_xpend[t] || paint_win(t) || timer_due_peek(t) ||
            mm_has_work(t) || cur_wants(t) || (hk_jr && hook_jr_due(t));
 }

@@ -203,6 +203,7 @@ int   sq_playing(void);
 int   sq_pump(void);                    /* 1 = gerade am Ende angekommen */
 int   sq_ended(void);                   /* seit der letzten Frage am Ende */
 void  md_task_end(int t);
+void  md_task_move(int t, int p);
 /* mci.c */
 void  mci_poll(void);
 void  mci_task_end(int t);

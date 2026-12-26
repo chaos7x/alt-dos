@@ -867,7 +867,7 @@ Seit 25.12.2026 (Betatest der 6.7, Verhalten in Windows 3.11 nachgesehen):
 - Eine Meldung der GUI selbst („Programm starten“) holt die Tasten von
   einer Textsitzung im Fenster zurück (`VW_FOCUS` mit CX = 7FFFh).
 
-**Grenzen** (25.12.2026): 20 Programme gleichzeitig (`NWT`, vorher 12;
+**Grenzen** (25.12.2026): 32 Plätze für Programme und Threads (`NWT`, seit 26.12.2026, vorher 20 und 12;
 dazu 24 Warteschlangen im Kernel, `NQUE`), 32 Zeitgeber (`NTIM`, vorher
 16: ab der 17. Uhr stand der Zeiger).
 

@@ -267,7 +267,7 @@ static DWORD find_proc(DWORD fcc)
 {
     WORD k;
     for (k = 0; k < NIOP; k++)
-        if (H->iop[k].proc && H->iop[k].fcc == fcc && H->iop[k].task == cur_task)
+        if (H->iop[k].proc && H->iop[k].fcc == fcc && H->iop[k].task == own_task())
             return H->iop[k].proc;
     for (k = 0; k < NIOP; k++)
         if (H->iop[k].proc && H->iop[k].fcc == fcc && H->iop[k].task == -2)
@@ -354,7 +354,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
     }
     m = MIO(k);
     fmemset(m, 0, sizeof(*m));
-    m->task = cur_task;
+    m->task = own_task();
     if (proc) {
         long r;
         m->proc = proc;
@@ -641,7 +641,7 @@ DWORD API mmioStringToFOURCC(LPCSTR s, WORD fl)
 DWORD API mmioInstallIOProc(DWORD fcc, DWORD proc, DWORD fl)
 {
     WORD k;
-    int t = (fl & MMIO_PUBLICPROC) ? -2 : cur_task;
+    int t = (fl & MMIO_PUBLICPROC) ? -2 : own_task();
     if (!mio_init())
         return 0;
     if (fl & MMIO_INSTALLPROC) {
@@ -654,13 +654,13 @@ DWORD API mmioInstallIOProc(DWORD fcc, DWORD proc, DWORD fl)
         H->iop[k].fcc = fcc;
         H->iop[k].proc = proc;
         H->iop[k].task = t;
-        H->iop[k].owner = cur_task;
+        H->iop[k].owner = own_task();
         return proc;
     }
     if (fl & MMIO_REMOVEPROC) {
         for (k = NIOP; k-- > 0;)
             if (H->iop[k].proc && H->iop[k].fcc == fcc &&
-                (H->iop[k].task == cur_task || H->iop[k].task == -2) &&
+                (H->iop[k].task == own_task() || H->iop[k].task == -2) &&
                 (!proc || H->iop[k].proc == proc)) {
                 proc = H->iop[k].proc;
                 H->iop[k].proc = 0;

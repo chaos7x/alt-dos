@@ -122,7 +122,8 @@ extern WORD gcs_lo, gcs_hi;                     /* Codeselektoren der GUI */
 #define gui_code(s) (((s) | 7) >= gcs_lo && ((s) | 7) <= gcs_hi)
 
 /* ---- Win16-Tasks (krnl.c) ---- */
-#define NWT     20              /* Win16-Tasks und eigene Programme zusammen */
+#define NWT     32              /* Win16-Tasks, eigene Programme und Threads von
+                                   Win32-Programmen zusammen */
 #define NQ      48              /* Nachrichtenschlange je Task (Ring) */
 struct wtask {
     BYTE  used, state;          /* WT_* */
@@ -161,6 +162,21 @@ extern WORD q_sel;
 #define TQ(k)   ((MSG FAR *)MKFP(q_sel, (WORD)((k) - wt) * (NQ * sizeof(MSG))))
 extern int  cur_task;           /* -1 = GUI selbst (Hauptschleife)    */
 extern WORD main_ss, main_sp;
+/* Threads von Win32-Programmen (w32thr.c) belegen wie Programme einen Platz.
+   Nur Fenster, Nachrichten und Stapel gehoeren dem Thread, alles andere dem
+   Programm: PROG(t) = dessen Platz (ohne Thread t selbst) */
+extern BYTE __far wt_main[NWT]; /* Thread: Platz des Programms + 1, sonst 0 */
+extern BYTE __far wt_slp[NWT];  /* schlaeft: TS_*, 0 = nein (geweckt)     */
+extern BYTE __far wt_stop[NWT]; /* angehalten (SuspendThread)             */
+extern BYTE __far wt_bg[NWT];   /* rechnet, vom Takt unterbrochen: main.c */
+extern DWORD __far wt_due[NWT]; /* Ende der Frist (GetTickCount)          */
+#define TS_ON   1
+#define TS_MSG  2               /* auch bei Nachrichten                   */
+#define TS_INF  4               /* ohne Frist                             */
+extern WORD w32_nthr;           /* Threads aller Programme                */
+#define PROG(t) (wt_main[t] ? wt_main[t] - 1 : (t))
+int  own_task(void);            /* Platz des laufenden Programms oder -1  */
+void task_leave(int t);         /* laufende Task fuer immer verlassen     */
 void task_yield_to_main(void);  /* aus einem Task zur Hauptschleife   */
 void task_run(int t);           /* aus der Hauptschleife in Task t    */
 void sent_reply(int t, WORD d, DWORD r);  /* Antwort auf Gesendetes */
@@ -174,6 +190,7 @@ extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Prog
 int  task_start(LPCSTR path, LPCSTR args, WORD show);
 void user_mod_free(WORD hinst);                 /* Klassen eines Moduls weg */   /* -> 0 ok */
 void task_exit(int t, WORD code);
+void task_mark(int t);          /* Programm von t samt Threads: WT_DEAD */
 void task_reap(int t);
 int  task_of_inst(WORD hinst);
 int  mod_of_inst(WORD hinst);
@@ -661,6 +678,9 @@ void  mm_pump_b(int busy);                       /* ebenso, Programme liefen */
 void  mm_task(int t);                            /* GetMessage: Rueckrufe */
 int   mm_has_work(int t);
 void  mm_task_end(int t);
+void  mm_task_move(int t, int p);      /* Thread t -> Programm p         */
+void  mm_task(int t);                   /* faellige Rueckrufe             */
+int   mm_has_work(int t);
 void  mm_beep(WORD type);
 void  mm_sysnd(LPCSTR key, int sync);
 int   path_find(LPCSTR name, LPSTR out, WORD n);

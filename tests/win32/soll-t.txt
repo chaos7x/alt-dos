@@ -1,0 +1,112 @@
+== Anfang und Ende
+CreateThread 1 1
+Warten 0
+Ergebnis 1 42, Fehler bleibt 5
+nochmal 0
+ExitThread 42
+Kennung 1, Prozess 1
+laeuft 259, Warten 258
+zweiter Griff 1, Warten 0
+Ergebnis 7
+angehalten 0
+SuspendThread 1
+ResumeThread 2
+weiter angehalten 0
+ResumeThread 1
+Warten 0, 1
+Vorrang 0 0
+SetThreadPriority 1
+Vorrang -1
+TerminateThread 1
+Warten 0
+Ergebnis 99
+60 nacheinander: 60
+falscher Griff 0 6
+eigener Griff 1 1, Warten 258
+== Ereignisse
+ein Ereignis weckt 1
+Summe 516
+alle fertig 0, 3
+PulseEvent 1
+alle fertig 0, 3
+danach 258
+eins von drei 1
+nochmal 258
+alle drei 258
+nichts genommen 0
+alle drei spaeter 0
+danach 258 258 0
+einer spaeter 1
+Frist 1
+falscher Griff FFFFFFFF 6
+== Mutexe
+nochmal 0
+fremder 1288
+ReleaseMutex 1
+fremder 1288
+ReleaseMutex 1
+fremder 0
+frei 0
+Fehler 288
+behaelt 0
+verlassen 80
+dann 0
+== Semaphoren, kritische Abschnitte
+leer 258
+zu viel 0 298 -1
+ReleaseSemaphore 1 0
+fertig 0, zugleich 2
+danach 0 298
+fertig 0, Summe 160
+== je Thread
+TLS 11 11
+hier 5
+Stapel 150
+Ausnahme C0000005
+== Namen
+neu 1 0
+nochmal 1 183
+nicht gesetzt 258
+ueber den anderen 0
+einmal 258
+andere Art 0 6
+OpenEvent 0 2
+OpenEvent 1
+lebt noch 0
+weg 0 2
+Mutex: fremder 1288
+Mutex: behaelt 0
+Mutex: verlassen 80
+Mutex da 183
+Semaphore 258 0
+== Nachrichten
+SendMessage aus Thread 12355679
+ReplyMessage 3
+Text 14 [aus dem Thread]
+PostMessage 1
+WM_QUIT 8, gesehen ABCDEF
+PostThreadMessage 1
+Threadnachricht 0 409 11112222 33334444
+Ende 6
+beendeter Thread 0 1444
+Fenster im Thread 1 1 1
+hin und zurueck 8
+MsgWait 0
+in den Thread 3
+Ende 12, Fenster 0
+MsgWait leer 258
+MsgWait 0
+== Rechnen
+beide rechnen 1 1
+weiter 1 1
+SuspendThread 0
+einer steht 0 1
+Ende 1 1
+Gleitkomma 1 1
+TerminateThread 1
+Ergebnis 3
+== C-Laufzeit
+_beginthread 1
+hier errno 3 [b]
+im Thread eins errno 12 [y]
+Der Hauptthread ist zu Ende, dieser noch nicht

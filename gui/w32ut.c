@@ -174,7 +174,7 @@ static DWORD flat_of(struct utc FAR *c, DWORD p, struct frm FAR *f, WORD FAR *nf
     if (!SELOF(p))
         return p;
     if (SELOF(p) == SELOF(ENV))
-        return W32_ENV + OFFOF(p);
+        return ENV->flat + OFFOF(p);
     if (c)
         for (i = 0; i < (WORD)c->a.nreg; i++)
             if (c->d[i] == SELOF(p))

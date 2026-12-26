@@ -135,6 +135,7 @@ static struct wtk {
 } wk[NWT + 1];
 static DWORD (*__far ws_call32)(DWORD);         /* ruft ihn (w32sock.c)  */
 #define WK  (&wk[cur_task + 1])
+#define WP  (&wk[own_task() + 1])       /* WSAStartup: je Programm        */
 
 static void seterr(WORD e) { WK->err = e; }
 
@@ -166,7 +167,7 @@ static WORD maperr(WORD r)
 static struct wsock FAR *sk_of(WORD s)
 {
     struct wsock FAR *w;
-    if (!WK->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
         return 0;
     }
@@ -333,8 +334,8 @@ short API WSAStartup(WORD ver, struct wsadata FAR *d)
         d->maxsock = NWS;
         d->maxudp = 1472;
     }
-    if (WK->up < 255)
-        WK->up++;
+    if (WP->up < 255)
+        WP->up++;
     return 0;
 }
 
@@ -350,12 +351,12 @@ static void close_task(short t)
 
 short API WSACleanup(void)
 {
-    if (!WK->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
         return SOCKET_ERROR;
     }
-    if (--WK->up == 0)
-        close_task(cur_task);
+    if (--WP->up == 0)
+        close_task(own_task());
     return 0;
 }
 
@@ -391,7 +392,7 @@ WORD API ws_socket(short af, short type, short proto)
 {
     short i;
     WORD r;
-    if (!WK->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
         return INVALID_SOCKET;
     }
@@ -423,7 +424,7 @@ WORD API ws_socket(short af, short type, short proto)
     }
     fmemset((void FAR *)&ws[i], 0, sizeof(ws[0]));
     ws[i].h = r;
-    ws[i].task = (short)cur_task;
+    ws[i].task = (short)own_task();
     if (type == SOCK_DGRAM)
         ws[i].fl = WF_UDP;
     wx.io.h = r;
@@ -531,7 +532,7 @@ WORD API ws_accept(WORD s, BYTE FAR *a, short FAR *len)
     sa_out(a, len);
     fmemset((void FAR *)&ws[i], 0, sizeof(ws[0]));
     ws[i].h = r;
-    ws[i].task = (short)cur_task;
+    ws[i].task = (short)own_task();
     ws[i].ahwnd = w->ahwnd;                     /* erbt WSAAsyncSelect  */
     ws[i].amsg = w->amsg;
     ws[i].aev = w->aev;
@@ -1070,7 +1071,7 @@ static WORD resolve(LPCSTR name)
 struct hostent FAR * API gethostbyname(LPCSTR name)
 {
     WORD n;
-    if (!WK->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
         return 0;
     }
@@ -1088,7 +1089,7 @@ struct hostent FAR * API gethostbyname(LPCSTR name)
 struct hostent FAR * API gethostbyaddr(LPCSTR a, short len, short type)
 {
     char nm[64];
-    if (!WK->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
         return 0;
     }
@@ -1231,7 +1232,7 @@ static WORD async_put(HWND h, WORD m, LPSTR buf, short blen, const void FAR *src
                       WORD slen, WORD err)
 {
     short i;
-    if (!WK->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
         return 0;
     }

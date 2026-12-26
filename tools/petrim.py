@@ -23,5 +23,8 @@ for t in tab:
         b += bytes(-len(b) % al)
     struct.pack_into('<II', aus, t + 16, len(b), len(aus) if b else 0)
     aus += b
+# Win32VersionValue (reserviert, immer 0): KERNEL32.DLL erkennt daran unsere
+# DLLs, der Takt unterbricht sie nicht (win32/k32ldr.c, MF_OWN)
+struct.pack_into('<I', aus, pe + 24 + 52, 0x32335441)
 open(sys.argv[1], 'wb').write(aus)
 print('  %s %d -> %d Byte' % (sys.argv[1].split('/')[-1].upper(), len(d), len(aus)))

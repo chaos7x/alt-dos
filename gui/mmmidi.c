@@ -545,6 +545,12 @@ void md_task_end(int t)
         md_close();
 }
 
+void md_task_move(int t, int p)
+{
+    if (md_sel && M->task == t)
+        M->task = p;
+}
+
 /* ---- Sequenzer ----------------------------------------------------------- */
 #define FB(o)   (((BYTE FAR *)MKFP(M->fsel, 0))[o])
 

@@ -64,6 +64,8 @@ u32  WINAPI SysCurDir(u32 d);
 u32  WINAPI SysVol(u32 d);
 u32  WINAPI SysExec(u32 show);
 u32  WINAPI SysHInfo(u32 h, u32 set);
+u32  WINAPI SysThr(u32 op, u32 a, u32 b);
+u32  WINAPI SysObj(u32 op, u32 a, u32 b);
 u32  WINAPI SysUtReg(struct w32ut *u);
 u32  WINAPI SysUtCall(struct w32ut *u);
 u32  WINAPI SysUtFree(u32 lib);
@@ -113,10 +115,42 @@ struct mod {
 #define MF_INIT   2                     /* DllMain lief                   */
 #define MF_BRIDGE 4                     /* USER32 ...: nur in WIN32S.DLL  */
 #define MF_NOTHR  8                     /* DisableThreadLibraryCalls      */
+#define MF_OWN    16                    /* unsere (tools/petrim.py): Takt
+                                           unterbricht sie nicht          */
 extern struct mod *mods;
 struct mod *mod_of(HMODULE h);          /* 0 = das Programm selbst        */
 struct mod *mod_at(u32 addr);
 void ldr_exit(void);
+struct thr;
+BOOL ldr_tls(struct thr *t);            /* __declspec(thread) eines neuen */
+void ldr_thread(struct thr *t, u32 why);        /* DLL_THREAD_...         */
+
+/* k32thr.c: Threads. Der laufende steht im TEB */
+struct thr {
+    struct thr *next;
+    u32  id, block;                     /* Kennung; Stapel samt Umschlag  */
+    u32  refs, rc, susp;                /* Griffe; Ergebnis; angehalten   */
+    int  prio;
+    u8   ended, main, wall;
+    int  pulse;                         /* >= 0: PulseEvent traf diesen   */
+    const HANDLE *wh;                   /* wartet auf wn Griffe           */
+    u32  wn;
+    CRITICAL_SECTION *wcs;
+    u32  fn, arg;
+    void *dir[64];                      /* FS:[2Ch], __declspec(thread)   */
+    u32  val[64];                       /* TlsSetValue                    */
+};
+#define THR ((struct thr *)fs_get(W32T_THR))
+extern struct thr *thrs;
+void thr_init(void);
+void thr_unref(struct thr *t);
+void obj_unref(void *o);
+void obj_ref(void *o);
+void ldr_lock(BOOL on);                 /* wie der "loader lock"           */
+void ldr_free(void);
+FARPROC k32_user(LPCSTR n);             /* k32w95.c: USER32               */
+u32  __cdecl thr_may(u32 eip);
+void __cdecl thr_tick(void);            /* k32asm.asm: SEG_W32TICK        */
 
 /* k32seh.c, k32asm.asm */
 void WINAPI KiDispatch(EXCEPTION_RECORD *r, CONTEXT *c);

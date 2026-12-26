@@ -25,6 +25,7 @@ W_CB    equ     24h                     ; ESP, ab dem der letzte w32_call lief
 W_FN    equ     28h                     ; Ziel von w32_entry
 W_XL    equ     2Ch                     ; laufende Nachrichten (w32msg.c), je
                                         ; ein Wort xl und xf
+TEB_ENV equ     100h                    ; TEB: Umschlag dieses Threads
 W_XL0   equ     30h                     ; dasselbe beim Eintritt in w32_entry
 
 segment W32THK_TEXT public class=W32CODE align=1 use16
@@ -51,19 +52,22 @@ segment W32THK_TEXT public class=W32CODE align=1 use16
 %%ok:
 %endmacro
 
-; Stummel im Fenster (32 Bit, include/w32sys.h): mov eax, Umschlag << 16 |
-; Anzahl; mov ecx, Fernzeiger; call far w32_entry; ret Anzahl * 4. Die
-; Argumente (je 32 Bit) kommen auf den 16-Bit-Stapel, die Funktion ist
+; Stummel im Fenster (32 Bit, include/w32sys.h): mov eax, Anzahl; mov ecx,
+; Fernzeiger; call far w32_entry; ret Anzahl * 4. Die Argumente (je 32 Bit) kommen auf den 16-Bit-Stapel, die Funktion ist
 ; cdecl und gibt DX:AX zurueck. Bit 15 der Anzahl: ECX zeigt auf einen
 ; Eintrag der Tabelle in w32tab.c, gerufen wird w32_sig(Eintrag, Argumente).
 ; Bit 14: vorher w32_trace(Argumente) rufen (GUITRACE=2).
+; Bit 13: ECX zeigt gleich auf die Win16-Funktion, nur Worte und Doppelworte
+; als Argumente (w32_fast in w32tab.c): oben in EAX je Argument zwei Bits
+; (0 Wort, 1 Doppelwort, 2 Koordinate, 3 zwei Nullworte), Bits 8/9 das
+; Ergebnis (0 DX:AX, 1 Wort, 2 mit Vorzeichen, 3 immer 1). Spart den Umweg
+; ueber w32_sig, auf dem 386DX/40 rund 20 us je Aufruf.
 extern _w32_sig
 extern _w32_trace
 global _w32_entry
 _w32_entry:
         mov     edx, esp
-        ror     eax, 16
-        mov     ss, ax                  ; sperrt fuer den naechsten Befehl
+        mov     ss, [fs:TEB_ENV]        ; sperrt fuer den naechsten Befehl
         CLEANUP jb
         push    ebx
         push    esi
@@ -74,8 +78,9 @@ _w32_entry:
         mov     [ss:W_FN], ecx
         mov     ecx, [ss:W_XL]
         mov     [ss:W_XL0], ecx
-        shr     eax, 16
         mov     bp, ax                  ; Anzahl
+        test    ah, 20h
+        jnz     .fast
         movzx   ecx, al
         jcxz    .go
         mov     es, [ss:W_DSEL]
@@ -105,7 +110,7 @@ _w32_entry:
         shl     edx, 16
         mov     dx, ax
         mov     eax, edx
-        pop     edx
+.ret:   pop     edx
         pop     ebp
         pop     edi
         pop     esi
@@ -117,6 +122,58 @@ _w32_entry:
         mov     ss, cx
         mov     esp, edx
         o32 retf
+
+.fast:  movzx   ecx, al
+        jcxz    .fgo
+        shr     eax, 16
+        mov     es, [ss:W_DSEL]
+        lea     ebx, [edx+12]
+.fa:    test    al, 3
+        jnz     .fl
+        push    word [es:ebx]
+.fn:    add     ebx, 4
+        shr     ax, 2
+        dec     cx
+        jnz     .fa
+.fgo:   mov     ds, [ss:W_GDS]
+        cld
+        call    far [ss:W_FN]           ; Pascal: raeumt selbst auf
+        test    bp, 0300h
+        jz      .f0
+        cwde                            ; 2: mit Vorzeichen
+        test    bp, 0100h
+        jz      .ret
+        movzx   eax, ax                 ; 1: Wort
+        test    bp, 0200h
+        jz      .ret
+        mov     eax, 1                  ; 3
+        jmp     .ret
+.f0:    shl     edx, 16
+        mov     dx, ax
+        mov     eax, edx
+        jmp     .ret
+.fl:    test    al, 1
+        jz      .fc
+        test    al, 2
+        jnz     .fz
+        push    dword [es:ebx]          ; oberes Wort zuerst
+        jmp     .fn
+.fz:    push    dword 0
+        jmp     .fn
+.fc:    mov     edi, [es:ebx]           ; wie w32_co (w32msg.c)
+        cmp     edi, 32767
+        jle     .fc1
+        mov     di, 7FFFh
+        jmp     .fc3
+.fc1:   cmp     edi, 80000000h
+        je      .fc2                    ; CW_USEDEFAULT
+        cmp     edi, -32767
+        jge     .fc3
+        mov     di, 8001h
+        jmp     .fc3
+.fc2:   mov     di, 8000h
+.fc3:   push    di
+        jmp     .fn
 
 ; long w32_call(DWORD proc, WORD n, const DWORD far *arg)  cdecl, fern:
 ; ruft 32-Bit-Code (stdcall) aus der GUI; laeuft auf dem Umschlag der Task
@@ -163,11 +220,11 @@ _w32_call:
         push    eax
         o32 retf
 
-; Ruecksprungstelle: mov ecx, Umschlag; jmp far w32_ret
+; Ruecksprungstelle: jmp far w32_ret
 global _w32_ret
 _w32_ret:
         mov     edx, esp
-        mov     ss, cx
+        mov     ss, [fs:TEB_ENV]
         CLEANUP jbe
         pop     word [ss:W_SP]
         pop     dword [ss:W_CB]

@@ -3,9 +3,27 @@
    stdlib - crt.h */
 #include "crt.h"
 
-int crt_errno;
-u32 crt_doserr;
+static struct per per0 = { 0, 0, 1 };   /* der erste Thread               */
+static DWORD tid0, tls;
+struct per *per(void)
+{
+    struct per *p;
+    DWORD e;
+    if (GetCurrentThreadId() == tid0)
+        return &per0;
+    e = GetLastError();
+    if (!(p = TlsGetValue(tls))) {
+        p = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*p));
+        if (!p)
+            return &per0;
+        p->seed = 1;
+        TlsSetValue(tls, p);
+    }
+    SetLastError(e);
+    return p;
+}
 int os_ver, os_major, os_minor;
+void C crt_err(int e) { crt_errno = e; }  /* crtasm.asm                     */
 CRT int *C _errno(void) { return &crt_errno; }
 CRT u32 *C __doserrno(void) { return &crt_doserr; }
 
@@ -373,12 +391,12 @@ CRT void C _searchenv(const char *f, const char *var, char *d)
 }
 
 /* ---- stdlib -------------------------------------------------------------------------------- */
-static u32 seed = 1;
-CRT void C srand(unsigned s) { seed = s; }
+CRT void C srand(unsigned s) { per()->seed = s; }
 CRT int C rand(void)
 {
-    seed = seed * 214013UL + 2531011UL;
-    return seed >> 16 & 0x7FFF;
+    struct per *p = per();
+    p->seed = p->seed * 214013UL + 2531011UL;
+    return p->seed >> 16 & 0x7FFF;
 }
 CRT int C abs(int v) { return v < 0 ? -v : v; }
 CRT long C labs(long v) { return v < 0 ? -v : v; }
@@ -542,8 +560,46 @@ CRT int C _cwait(int *st, int h, int act)
         *st = rc;
     return h;
 }
-CRT u32 C _beginthread(void *f, unsigned st, void *a) { (void)f; (void)st; (void)a; crt_errno = EAGAIN; return (u32)-1; }
-CRT void C _endthread(void) { ExitThread(0); }
+struct thr_arg {
+    void (C *f)(void *);
+    void *a;
+    HANDLE h;
+};
+static DWORD hthr;                      /* TLS: Griff, den _endthread schliesst */
+CRT void C _endthread(void)
+{
+    HANDLE h = TlsGetValue(hthr);
+    if (h)
+        CloseHandle(h);
+    ExitThread(0);
+}
+static DWORD WINAPI thr_go(LPVOID p)
+{
+    struct thr_arg a = *(struct thr_arg *)p;
+    free(p);
+    TlsSetValue(hthr, a.h);
+    a.f(a.a);
+    _endthread();
+    return 0;
+}
+CRT u32 C _beginthread(void (C *f)(void *), unsigned st, void *a)
+{
+    struct thr_arg *p = malloc(sizeof(*p));
+    HANDLE h = 0;
+    DWORD id;
+    if (p) {
+        p->f = f;
+        p->a = a;
+        if ((h = CreateThread(0, st, thr_go, p, CREATE_SUSPENDED, &id)) != 0) {
+            p->h = h;
+            ResumeThread(h);
+            return (u32)h;
+        }
+        free(p);
+    }
+    crt_errno = EAGAIN;
+    return (u32)-1;
+}
 CRT int C _getpid(void) { return GetCurrentProcessId(); }
 CRT void C _sleep(u32 ms) { Sleep(ms ? ms : 1); }
 CRT void C _beep(unsigned f, unsigned ms) { Beep(f, ms); }
@@ -630,8 +686,13 @@ BOOL WINAPI CrtMain(HINSTANCE h, DWORD why, LPVOID r)
     if (why == DLL_PROCESS_ATTACH) {
         _fpreset();
         str_init();
+        tid0 = GetCurrentThreadId();
+        tls = TlsAlloc();
+        hthr = TlsAlloc();
         std_init();
         io_init();
+    } else if (why == DLL_THREAD_DETACH) {
+        HeapFree(GetProcessHeap(), 0, TlsGetValue(tls));
     } else if (why == DLL_PROCESS_DETACH)
         run_exit(0);
     return TRUE;

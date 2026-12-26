@@ -786,7 +786,7 @@ static WORD df_new(void)
     fmemset(&dft[i], 0, sizeof(struct df));
     dft[i].used = 1;
     dft[i].fh = 0xFFFF;
-    dft[i].task = cur_task;
+    dft[i].task = own_task();
     dft[i].hinst = cur_hinst();
     return i;
 }
@@ -851,7 +851,7 @@ static OB ob_new(BYTE kind)
     o->vt = vt_of[kind];
     o->kind = kind;
     o->refs = 1;
-    o->task = cur_task;
+    o->task = own_task();
     o->hinst = cur_hinst();
     return o;
 }

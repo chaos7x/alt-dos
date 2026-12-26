@@ -22,6 +22,10 @@ DWORD API GetTickCount(void);
 
 struct wtask wt[NWT];
 int  cur_task = -1;
+BYTE __far wt_main[NWT], __far wt_slp[NWT], __far wt_stop[NWT], __far wt_bg[NWT];
+DWORD __far wt_due[NWT];
+WORD w32_nthr;
+int own_task(void) { return cur_task < 0 ? -1 : PROG(cur_task); }
 WORD main_ss, main_sp;
 static WORD mainsave[2];
 static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
@@ -52,7 +56,7 @@ int task_of_inst(WORD hinst)
 {
     int t;
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && wt[t].hinst == hinst)
+        if (wt[t].used && wt[t].hinst == hinst && !wt_main[t])
             return t;
     return -1;
 }
@@ -154,11 +158,29 @@ int w32_task(int t)
     WORD m = wt[t].hmod;
     return w32_on && m && !wm[m - HM1].nseg && !wm[m - HM1].seg_sel;
 }
+void w32_thr_end(int t);
 void task_reap(int t)
 {
+    int k;
     ds_cache_clear();
     if (!wt[t].used)
         return;
+    if (wt_main[t]) {                           /* Thread: was er von Win- */
+        dde_task_end(t);                        /* dows hat; das Uebrige  */
+        ole_task_end(t);                        /* gehoert dem Programm   */
+        ws_task_end(t);
+        user_task_end(t);
+        mm_task_move(t, PROG(t));
+        w32_thr_end(t);
+        wt_main[t] = wt_slp[t] = wt_stop[t] = wt_bg[t] = 0;
+        wt[t].used = 0;
+        return;
+    }
+    if (w32_nthr)
+        for (k = 0; k < NWT; k++)
+            if (wt[k].used && wt_main[k] == t + 1)
+                task_reap(k);
+    wt_slp[t] = wt_stop[t] = 0;
     if (w16_on) {
         th_drop_task(t);
         ws_task_end(t);                         /* WINSOCK: Sockets zu  */
@@ -181,8 +203,27 @@ void task_reap(int t)
     own_free((BYTE)(t + 1));                    /* wie GlobalFreeAll(PDB) */
     bm_keepfree();                              /* gdi.c, bm_new        */
     wt[t].used = 0;
+    for (k = 0; k < NWT; k++)                   /* WaitForSingleObject auf */
+        wt_slp[k] = 0;                          /* ein Programm: nachsehen */
     if (w16_on)
         w16_gc();
+}
+
+/* laufende Task t (nicht mehr bereit) fuer immer verlassen */
+void task_leave(int t)
+{
+    cur_task = -1;
+    tsw((WORD FAR *)&wt[t].ss, mainsave[0], mainsave[1]);
+    for (;;)
+        ;                                       /* nie wieder geweckt   */
+}
+/* Programm von t samt Threads als beendet markieren */
+void task_mark(int t)
+{
+    int k, p = PROG(t);
+    for (k = 0; k < NWT; k++)
+        if (wt[k].used && PROG(k) == p)
+            wt[k].state = WT_DEAD;
 }
 
 void task_exit(int t, WORD code)
@@ -190,14 +231,11 @@ void task_exit(int t, WORD code)
     glogn("Task-Ende ", code);
     if (w16_on)
         th_notify(5, code & 0xFF);                  /* NFY_EXITTASK          */
+    t = PROG(t);                                /* auch aus einem Thread */
     wt[t].quitcode = code;
-    wt[t].state = WT_DEAD;
-    if (t == cur_task) {
-        cur_task = -1;
-        tsw((WORD FAR *)&wt[t].ss, mainsave[0], mainsave[1]);
-        for (;;)
-            ;                                   /* nie wieder geweckt   */
-    }
+    task_mark(t);
+    if (t == own_task())
+        task_leave(cur_task);
     task_reap(t);
 }
 
@@ -949,7 +987,7 @@ static WORD own_new(WORD cs, WORD flags, WORD h)
     if (!h || cur_task < 0 || gui_code(cs))
         return h;
     if (!(flags & 0x2000)) {
-        own_set(h, (BYTE)(cur_task + 1));
+        own_set(h, (BYTE)(own_task() + 1));
         return h;
     }
     for (m = 0; m < NMOD; m++)          /* GMEM_SHARE: Modul des Aufrufers */
@@ -1502,7 +1540,7 @@ static void hp_note(WORD h, WORD mode)
         return;
     fstrncpy((LPSTR)HP(h), fbuf, 80);
     HP(h)[85] = 0;
-    HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
+    HP(h)[HP_TASK] = (BYTE)(own_task() + 1);
     HP(h)[HP_OWNPOS] = HP(h)[HP_DUP] = HP(h)[HP_GUI] = 0;
     *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
     HP(h)[HP_MODE] = (BYTE)(mode & 0x73);
@@ -1559,7 +1597,7 @@ static WORD f_reopen(WORD mode)
         return NK_E_INUSE;
     for (k = 0; k < NFH; k++)
         if (((mode & 0x70) ? HP(k)[HP_TASK] && (sh_read(HP(k)[HP_MODE], mode) || sh_both(HP(k)[HP_MODE], mode))
-                           : HP(k)[HP_TASK] == (BYTE)(cur_task + 1)) &&
+                           : HP(k)[HP_TASK] == (BYTE)(own_task() + 1)) &&
             !fstricmp((LPCSTR)HP(k), fbuf)) {
             h = DosDup(k);
             if (NK_FAILED(h) || h >= NFH) {
@@ -1577,7 +1615,7 @@ static WORD f_reopen(WORD mode)
                 if (HP(k)[HP_TASK] && !fstricmp((LPCSTR)HP(k), (LPCSTR)HP(h)))
                     HP(k)[HP_OWNPOS] = 1;
             if (mode & 0x70) {
-                HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
+                HP(h)[HP_TASK] = (BYTE)(own_task() + 1);
                 HP(h)[HP_MODE] = (BYTE)(mode & 0x73) | ((mode & 3) ? 0 : HP_RO);
             }
             return h;
@@ -2658,7 +2696,7 @@ static void dos_int1(void FAR *rv)
                 HP(r->bx)[HP_DUP] = HP(r->bx)[HP_OWNPOS] = 1;  /* der Kernel
                                            fuehrt je Kopie eine Stelle   */
                 fmemcpy(HP(x), HP(r->bx), HP_SZ);
-                HP(x)[HP_TASK] = (BYTE)(cur_task + 1);
+                HP(x)[HP_TASK] = (BYTE)(own_task() + 1);
                 HP(x)[HP_GUI] = 0;
             }
         }
@@ -3232,7 +3270,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
             int n;
             int user_sent_done(int t);          /* user.c */
             for (n = NWT - 1; n >= 0; n--)
-                if (wt[n].used && wt[n].hinst == ts_hinst)
+                if (wt[n].used && wt[n].hinst == ts_hinst && !wt_main[n])
                     break;
             /* laeuft der Rundruf noch, kann er erst bei einem anderen
                Programm sein (Programm-Manager): dann liegt beim Aufrufer

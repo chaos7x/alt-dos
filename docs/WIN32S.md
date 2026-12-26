@@ -3,7 +3,7 @@
 
 Konzept, Ergebnis der Probe W0 (24.12.2026) und Stand von **W1**
 bis **W4** (25.12.2026), dazu das Konzept für Windows-95-Programme
-(26.12.2026, „Windows-95-Programme (Win32c)“). Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
+(26.12.2026, „Windows-95-Programme (Win32c)“) und dessen Stufen C1 bis C3. Auftrag: Nutzer, 24.12.2026 („Probe bauen, Ziel 6.8“) und
 25.12.2026 (mit der 6.8 im Hintergrund anfangen, mit eigenen DLLs für die
 Subsysteme; „auf main, dann W2“). Nur 6.8 und nur `main`, weder `6.7` noch `5.x`. Grundlage des
 Konzepts: `main` 0d06a6f, die Artikel von Microsoft zu Win32s und die
@@ -611,8 +611,8 @@ Ohne Eintrag meldet `GetVersion` weiter Win32s 1.30. Im Programm-Manager
 schaltet „Meldet Windows 95“ (Datei, Eigenschaften) ein Programm auf
 Windows 95 (4.0) um. Gespeichert ist das nach Dateinamen in der Registry,
 `HKEY_LOCAL_MACHINE\SOFTWARE\AT-DOS\Windows-Version`, etwa `WINZIP32.EXE` =
-DWORD 400h; ohne Wert oder mit 0 gilt Win32s. WinZip braucht den Eintrag, sein
-Setup (`SETUP.EXE`) auch. Die Regel nach dem Kopf der EXE kommt erst mit C3.
+DWORD 400h. WinZip brauchte den Eintrag damals, sein Setup (`SETUP.EXE`) auch.
+Seit C3 gilt ohne Eintrag der Kopf der EXE (unten „Stand C3“).
 
 ### Was echte Programme verlangt haben
 
@@ -658,11 +658,112 @@ WinZip. Für den Ordnerbaum und die Mehrfachauswahl gibt es keine
 Prüfreihe, nur WinZip und ein eigenes kleines Programm. Dass 46 Programme
 alle Funktionen finden, heißt nicht, dass sie alle laufen.
 
+## Stand C3: Threads (26.12.2026)
+
+Programme für Windows 95 dürfen mehrere Threads haben. Auftrag des Nutzers:
+„Ja, Threads (C3) bauen“.
+
+### Was dazugekommen ist
+
+| Teil | Datei | Inhalt |
+|---|---|---|
+| Takt | `kernel/neload.c`, `kernel/segpg.c`, `kernel/boxcode.c` | `SEG_W32TICK`: Der Takt lenkt rechnenden 32-Bit-Code höchstens 25-mal je Sekunde auf ein Stück in `KERNEL32.DLL` um; `W32M_SEG`: 16-Bit-Selektor auf den Umschlag eines Threads |
+| Umschaltung | `gui/w32thr.c`, `gui/main.c` | Ein Thread ist ein weiterer Platz in `wt[]` (32 statt 20, höchstens 16 je Programm) mit eigener Nachrichtenschlange; benannte Objekte über alle Programme |
+| Threads und Warten | `win32/k32thr.c` | `CreateThread` bis `TerminateThread`, Vorrang, Anhalten, TLS, Ereignisse, Mutexe mit Besitzer, Semaphoren, kritische Abschnitte, `WaitFor…`, auch mit Nachrichten |
+| C-Laufzeit | `win32/crt/` | `_beginthread`, `_beginthreadex`; `errno`, `rand` und `strtok` je Thread |
+
+Jeder Thread hat einen eigenen Umschlag. `KERNEL32.DLL` und die Stummel
+finden ihn über FS (`fs:[100h]`), nicht mehr an fester Adresse.
+
+### Wann ein Thread unterbrochen wird
+
+Nur in 32-Bit-Code des Programms, nie in unseren DLLs (`tools/petrim.py`
+kennzeichnet sie im Kopf), nie bei offenem Rückruf und nie bei Programmen mit
+einem Thread. Ein unterbrochener Thread rechnet erst weiter, wenn sonst
+niemand etwas zu tun hat, spätestens nach 100 ms (`wt_bg` in `gui/main.c`).
+Darum bleiben auch andere Programme bedienbar.
+
+`SET W32TICK=0` schaltet das Unterbrechen ab, zur Fehlersuche. Threads
+wechseln dann nur beim Warten, und ein Thread, der ohne Pause rechnet, hält
+alles an.
+
+### Gemeldete Windows-Version nach dem Kopf der EXE
+
+Trägt die EXE „Subsystem 4.0“, meldet `GetVersion` Windows 95, sonst Win32s
+1.30. Ein Eintrag in der Registry geht vor: 400h heißt Windows 95, 0 heißt
+Win32s. „Meldet Windows 95“ im Programm-Manager zeigt, was gerade gilt.
+
+### Kosten
+
+| Gemessen in 86Box | 386DX/40, 4 MB | P3B-F |
+|---|---|---|
+| ein Wechsel mit `Sleep(0)` | 245 µs | 11 µs |
+| Ereignis hin und zurück (zwei Wechsel) | 740 µs | 33 µs |
+| Thread anlegen und beenden | 10,8 ms | 0,55 ms |
+
+Ein Wechsel ist teurer als im Konzept geschätzt („einige zehn
+Mikrosekunden“), weil er durch die Hauptschleife der Oberfläche geht. Bei 25
+Unterbrechungen je Sekunde sind das auf dem 386DX/40 rund 0,6 % Rechenzeit.
+Ein wartender Thread kostet nichts Messbares. Je Thread sind rund 12 KB belegt
+(10 Threads: 124 KB), vorgemerkt sind 256 KB Stapel (bis 1 MB auf Verlangen)
+und zweimal 64 KB.
+
+**Tempo der Aufrufe.** Der Vergleich mit W1 zeigte, dass die Stufe W2 einfache
+Aufrufe verdoppelt hatte, weil sie seitdem über eine allgemeine Umsetzung
+laufen. Aufrufe mit nur einfachen Werten gehen jetzt wieder direkt
+(`w32_fast` in `gui/w32tab.c`). `W32TEST /M`, in µs:
+
+| | 386DX/40: W1 | vor C3 | jetzt | P3B-F: W1 | vor C3 | jetzt |
+|---|---|---|---|---|---|---|
+| `IsWindow` | 19,8 | 40,6 | 19,1 | 0,82 | 1,83 | 0,86 |
+| `GetClientRect` | 33,6 | 80,0 | 79,4 | 1,47 | 3,63 | 3,6 |
+| `SendMessage` an sich | 89,7 | nicht gemessen | 165 | 3,82 | 7,54 | 7,6 |
+| `Rectangle` | 613 | 651 | 649 | 60,2 | 61,7 | 59,6 |
+| `TextOut` | 1.058 | 1.111 | 1.111 | 66,1 | 68,1 | 68,1 |
+| Rechnen (Schleife) | 233 | 233 | 233 | 8,0 | 8,03 | 8,03 |
+
+Die Threads selbst kosten also je Aufruf nichts. Das Ziel „höchstens 5 %
+schlechter als die ersten Zahlen“ ist für `GetClientRect` und `SendMessage`
+**nicht** erreicht, das ist die Folge von W2 und bleibt offen. `Rectangle`
+liegt auf dem 386 mit 6 % knapp darüber.
+
+### Was Prüfung und Programme gezeigt haben
+
+- Endete der letzte Thread, während der Hauptthread als „rechnet nur“
+  vorgemerkt war, bekam dieser nie wieder Rechenzeit. Das zeigte nur 86Box auf
+  dem P3B-F, in QEMU trat es zunächst nicht auf.
+- Zwei rechnende Threads ließen die Notizen daneben zuerst verhungern, daher
+  der Nachrang.
+- Ein Programm, das schnell viele Threads anlegt und beendet, stößt an die 16
+  Plätze. `CreateThread` wartet deshalb bis zu 0,4 s auf einen freien.
+
+### Geprüft
+
+`W32TTEST` (neu, 112 Werte, `soll-t.txt` aus Wine 9.0): gleich mit Wine bis
+auf einen Wert, der von Hand gesetzt ist (`PostThreadMessage` an einen
+beendeten Thread meldet 1444 wie Windows, Wine meldet 87). QEMU und 86Box
+(386DX/40 mit 4 MB, P3B-F), dort mehrfach hintereinander. T, K, U, G, A, V, L,
+O und C in QEMU und auf beiden Maschinen, R und N in QEMU, alle ohne neue
+Abweichung. Win16-Testreihe in QEMU ohne die 256-Farben-Reihe: 0 ungeklärt.
+
+Fremde Programme in QEMU: PolyView startet nach dem Kopf der EXE als Windows
+95 und zeigt ein JPEG; CD Player, WinBiff, Icon-Board, KazStamp und TopSide32
+starten. FreeCell und WinZip 6.3 starten weiter mit 4 MB. WIN911 bricht
+weiter mit einer eigenen Meldung zur Registry ab.
+
+### Grenzen
+
+- Rechnet ein Programm in einer Fensterprozedur, warten seine übrigen Threads.
+  Wer dort in einer leeren Schleife auf einen Thread wartet, bleibt hängen.
+- Höchstens 16 Threads je Programm, 32 Plätze für alles zusammen.
+- `SuspendThread` hält an der nächsten Abgabestelle an, nicht sofort.
+- Die fünf fremden Programme außer PolyView sind nur gestartet, nicht bedient.
+
 ## Windows-95-Programme (Win32c)
 
 Konzept vom 26.12.2026, Auftrag des Nutzers („Lücken und Konzept“). Nur
-6.8, nur `main`. **C1 und C2 sind umgesetzt** (oben „Stand C1 und C2“), der
-Text hier ist der Stand davor. C3 bis C5 sind offen. Gemessen ist, was als
+6.8, nur `main`. **C1 bis C3 sind umgesetzt** (oben „Stand C1 und C2“ und
+„Stand C3“), der Text hier ist der Stand davor. C4 und C5 sind offen. Gemessen ist, was als
 gemessen dasteht, alles andere ist geschätzt. „Win32c“ nannte Microsoft den
 Teil der Win32-Schnittstelle, den Windows 95 kann.
 
@@ -908,7 +1009,7 @@ jedes auf einmal „Windows 95“ zu sehen bekommen.
 |---|---|---|---|
 | **C1 Kleine Funktionen** (fertig 26.12.2026) | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 30 der 66 Programme finden alle Funktionen |
 | **C2 Lange Namen** (fertig 26.12.2026) | Dateidienste über die FAPI, Dialoge, Laufwerksangaben | 600–900 Zeilen | WinZip packt ein Archiv mit langen Namen richtig aus, HTML Notepad speichert so |
-| **C3 Threads** | Umschlag je Thread, Umschaltung, Unterbrechen, Warten und Sperren, Version 4.0 nach dem Kopf der EXE | 1.500–2.500 Zeilen, kleiner Teil im Kernel | eigenes `W32TTEST` gleich Wine; ein rechnender Thread lässt das Fenster bedienbar; Win16-Testreihe und alle bisherigen Prüfprogramme unverändert, Zahlen aus W0 höchstens 5 % schlechter |
+| **C3 Threads** (fertig 26.12.2026) | Umschlag je Thread, Umschaltung, Unterbrechen, Warten und Sperren, Version 4.0 nach dem Kopf der EXE | 1.500–2.500 Zeilen, kleiner Teil im Kernel | eigenes `W32TTEST` gleich Wine; ein rechnender Thread lässt das Fenster bedienbar; Win16-Testreihe und alle bisherigen Prüfprogramme unverändert, Zahlen aus W0 höchstens 5 % schlechter |
 | **C4 Shell und Rest** | `SHBrowseForFolder`, Pfade und Bézier, EMF vollständig, W-Funktionen nach Bedarf | 1.500–3.000 Zeilen | 10 fremde Programme der Stichprobe einmal ganz bedient |
 | **C5 Word 95**, danach das übrige Office 95 | was die Messung dann zeigt | nicht schätzbar | Word 95 öffnet, speichert und druckt auf dem 386DX/40 mit 16 MB |
 

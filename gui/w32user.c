@@ -77,7 +77,7 @@ DWORD API GlobalSize(WORD h);
 /* Menuename einer Klasse: RegisterClass merkt sich nur den Zeiger */
 static LPCSTR keep(LPCSTR s)
 {
-    struct w32env FAR *e = ENV;
+    struct w32env FAR *e = PENV;
     LPSTR p;
     WORD n;
     if (!SELOF(s))
@@ -242,9 +242,9 @@ static DWORD __far __cdecl u_SetWindowLong(DWORD h, DWORD ix, DWORD v)
         DWORD s[2];
         s[0] = GetWindowLong(w, i);
         s[1] = v;
-        w32_send(w, 0x007C, (long)i, W32_ENV + OFFOF((void FAR *)s));
+        w32_send(w, 0x007C, (long)i, ENV->flat + OFFOF((void FAR *)s));
         o = SetWindowLong(w, i, s[1]);
-        w32_send(w, 0x007D, (long)i, W32_ENV + OFFOF((void FAR *)s));
+        w32_send(w, 0x007D, (long)i, ENV->flat + OFFOF((void FAR *)s));
         return o;
     }
     return SetWindowLong(w, i, v);
@@ -296,8 +296,9 @@ static DWORD __far __cdecl u_RemoveProp(DWORD h, DWORD s)
 static DWORD __far __cdecl u_GetWindowThreadProcessId(DWORD h, DWORD p)
 {
     DWORD t = GetWindowTask(LOWORD(h));
+    DWORD g = t ? PROG((WORD)t - 1) + 1 : 0;
     if (p)
-        PUT(p, &t, 4);
+        PUT(p, &g, 4);
     return t;
 }
 static DWORD __far __cdecl u_IsWindowUnicode(DWORD h) { (void)h; return 0; }
@@ -746,7 +747,7 @@ static DWORD __far __cdecl u_SetClipboardData(DWORD f, DWORD h)
 }
 static DWORD __far __cdecl u_GetClipboardData(DWORD f)
 {
-    struct w32env FAR *e = ENV;
+    struct w32env FAR *e;
     WORD g = GetClipboardData(LOWORD(f));
     DWORD n, h, p;
     if (!g || is_hnd(LOWORD(f)))
@@ -766,7 +767,7 @@ static DWORD __far __cdecl u_GetClipboardData(DWORD f)
     }
     w32_gunlock(h);
     /* gehoert dem System: die letzten vier bleiben gueltig */
-    e = ENV;
+    e = PENV;
     if (e->cbh[e->cbn])
         w32_gfree(e->cbh[e->cbn]);
     e->cbh[e->cbn] = h;
@@ -781,7 +782,14 @@ static DWORD __far __cdecl u_TrackPopupMenuEx(DWORD m, DWORD fl, DWORD x, DWORD 
 }
 static DWORD __far __cdecl u_PostThreadMessage(DWORD t, DWORD m, DWORD w, DWORD l)
 {
-    return PostAppMessage(LOWORD(t), LOWORD(m), LOWORD(w), l);
+    if (!PostAppMessage(LOWORD(t), LOWORD(m), LOWORD(w), l)) {
+        /* GetLastError: ERROR_INVALID_THREAD_ID */
+        *(DWORD FAR *)MKFP(SELOF(ENV), W32E_TEB + 0x34) = 1444;
+        return 0;
+    }
+    if (PROG(LOWORD(t) - 1) == own_task())
+        w32_wpost(0, LOWORD(m), w, l);
+    return 1;
 }
 
 /* ---- Tastenkuerzel: Win16 hat 5 Byte je Eintrag (Bit 7 = letzter), ACCEL 6 --- */

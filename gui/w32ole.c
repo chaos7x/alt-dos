@@ -88,11 +88,11 @@ static void (__far * const __far sx_vt[])() = {
 };
 #define SXVT ((const void __far *)sx_vt)
 
-static DWORD cbproc(void) { return ENV->olecb; }
+static DWORD cbproc(void) { return PENV->olecb; }
 
 static DWORD __far __cdecl o_Init(DWORD cb)
 {
-    ENV->olecb = cb;
+    PENV->olecb = cb;
     ole_w32vt = SXVT;
     return 1;
 }

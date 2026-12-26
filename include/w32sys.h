@@ -27,8 +27,12 @@
 #define W32E_IOSZ       0x4000
 #define W32E_STK        0x5000          /* darueber: 16-Bit-Stapel        */
 
+/* im TEB, ueber dem, was Programme davon kennen */
+#define W32T_ENV        0x100           /* Wort: Umschlag des Threads     */
+#define W32T_THR        0x104           /* struct thr (win32/k32thr.c)    */
+
 /* Aufruf einer 16-Bit-Funktion aus dem Fenster (gui/w32thk.asm):
-     mov eax, Umschlag << 16 | Zahl der Argumente
+     mov eax, Zahl der Argumente
      mov ecx, Fernzeiger
      call far w32_entry
      ret  Zahl * 4                                                        */
@@ -40,8 +44,9 @@ struct w32start {                       /* von w32_load an KrnlStart      */
     unsigned long  k32_size;
     unsigned long  dispatch;            /* <- KrnlStart: Ausnahmen        */
     unsigned short show, tid;
-    unsigned short envsel, entry_ofs, entry_sel;    /* fuer Stummel       */
+    unsigned short pad1, entry_ofs, entry_sel;      /* fuer Stummel       */
     unsigned short pad;
+    unsigned long  tick;                /* <- KrnlStart: SEG_W32TICK      */
     /* <- KrnlStart: GlobalAlloc, -Lock, -Unlock, -Size, -Free            */
     unsigned long  galloc, glock, gunlock, gsize, gfree;
     char path[260];                     /* CP der Dateinamen (OEM)        */
@@ -53,6 +58,36 @@ struct w32regs {                        /* SysDos: INT 21h, DS = ES =
     unsigned short ax, bx, cx, dx, si, di, ds, es, cf;
 };
 #define W32E_REGS       (W32E_IO - 32)
+
+/* Threads (gui/w32thr.c, win32/k32thr.c): SysThr(Auftrag, a, b) */
+struct w32thrnew {                      /* Speicher eines neuen Threads,  */
+    unsigned long low, top;             /* nur vorgemerkt: Stapel,        */
+    unsigned long xfer, env;            /* je 64 KB: w32_xfer, Umschlag   */
+    unsigned long entry, param;         /* stdcall entry(param)           */
+};
+#define W32T_NEW        0               /* a = struct w32thrnew -> Kennung */
+#define W32T_EXIT       1               /* kehrt nicht zurueck            */
+#define W32T_WAIT       2               /* a = ms, b = 1: auch Nachrichten */
+#define W32T_WAKE       3               /* a = Kennung                    */
+#define W32T_STOP       4               /* a = Kennung (0: alle anderen des
+                                           Programms), b = 1 anhalten     */
+#define W32T_KILL       5               /* a = Kennung                    */
+#define W32T_REAP       6               /* beendete Threads aufraeumen    */
+#define W32T_TICK       7               /* 1 = abgeben erlaubt            */
+#define W32T_FPU        8               /* 1 = es gibt eine (Emulator)    */
+#define W32T_YIELD      9               /* nur abgeben (nach TICK)        */
+/* Objekte mit Namen, ueber alle Programme: SysObj(Auftrag, a, b) */
+struct w32obj { unsigned long type, sig, cnt, max; char name[128]; };
+#define W32O_OPEN       0               /* a = struct w32obj, b = 1: anlegen
+                                           -> Nr + 1, | 100h gab es schon,
+                                           0 fehlt, FFFFh andere Art      */
+#define W32O_CLOSE      1               /* a = Nr                         */
+#define W32O_DUP        2
+#define W32O_TRY        3               /* a = Nr, b = 1 nehmen -> 0, 1, 2
+                                           (Mutex: Besitzer endete)       */
+#define W32O_SET        4               /* Ereignis: b = 0, 1, 2 (Pulse)  */
+#define W32O_REL        5               /* Mutex, Semaphore (b = Anzahl) ->
+                                           voriger Stand, FFFFFFFFh Fehler */
 
 struct w32find { unsigned long fn, nargs; };
 
@@ -116,5 +151,6 @@ struct w32info {                        /* SysInfo -> Puffer              */
                                          Dateinamen bei W32E_IO, 0 = Win32s
    SysUtReg(struct w32ut *)              16-Bit-DLL laden, 0 = Fehler
    SysUtCall(struct w32ut *), SysUtFree(DLL)
+   SysThr, SysObj                        oben
    SysLog(Text)                          GUI.LOG                          */
 #endif

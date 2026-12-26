@@ -803,7 +803,7 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
         return MCIERR_MISSING_PARAMETER;
     if ((fl & MCI_OPEN_ALIAS) && al)    /* wie Windows: je Programm      */
         for (k = 0; k < NMCI; k++)
-            if (C->d[k].used && C->d[k].task == cur_task && ieq(C->d[k].alias, al))
+            if (C->d[k].used && C->d[k].task == own_task() && ieq(C->d[k].alias, al))
                 return MCIERR_DUPLICATE_ALIAS;
     for (k = 0; k < NMCI; k++)                  /* je Art eine Datei     */
         if (C->d[k].used && C->d[k].type == type && C->d[k].loaded && (fl & MCI_OPEN_ELEMENT) &&
@@ -816,7 +816,7 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
     d = &C->d[k];
     fmemset(d, 0, sizeof(*d));
     d->type = (BYTE)type;
-    d->task = cur_task;
+    d->task = own_task();
     if (type == T_CD) {                 /* "open cdaudio", "open d: type cdaudio" */
         if (!cd_find((fl & MCI_OPEN_ELEMENT) ? el : 0))
             return MCIERR_DEVICE_NOT_INSTALLED;
@@ -1079,7 +1079,7 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         if (msg != MCI_CLOSE)
             return MCIERR_CANNOT_USE_ALL;
         for (k = 0; k < NMCI; k++)
-            if (C->d[k].used && C->d[k].task == cur_task)
+            if (C->d[k].used && C->d[k].task == own_task())
                 d_close(k + 1);
         return 0;
     }
@@ -1316,7 +1316,7 @@ WORD API mciGetDeviceID(LPCSTR name)
     /* Namen gelten wie unter Windows je Programm: zwei Programme
      * duerfen denselben Alias benutzen (z. B. zwei Medienwiedergaben) */
     for (k = 0; k < NMCI; k++)
-        if (C->d[k].used && C->d[k].task == cur_task &&
+        if (C->d[k].used && C->d[k].task == own_task() &&
             (ieq(C->d[k].alias, name) || ieq(C->d[k].elem, name)))
             return k + 1;
     return 0;

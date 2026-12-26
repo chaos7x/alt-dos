@@ -71,45 +71,14 @@ K32 DWORD WINAPI WaitForMultipleObjectsEx(DWORD n, const HANDLE *h, BOOL all, DW
 }
 K32 BOOL WINAPI SetPriorityClass(HANDLE h, DWORD c) { (void)h; (void)c; return TRUE; }
 K32 BOOL WINAPI FlushInstructionCache(HANDLE h, LPCVOID p, SIZE_T n) { (void)h; (void)p; (void)n; return TRUE; }
-K32 BOOL WINAPI TerminateThread(HANDLE h, DWORD rc)
-{
-    if (h == GetCurrentThread())
-        ExitThread(rc);
-    return fail(ERROR_INVALID_HANDLE);
-}
 K32 BOOL WINAPI GetThreadContext(HANDLE h, LPCONTEXT c) { (void)h; (void)c; return fail(ERROR_INVALID_HANDLE); }
-K32 HANDLE WINAPI CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL set, LPCWSTR n)
-{
-    (void)n;
-    return CreateEventA(sa, man, set, 0);
-}
-
 /* USER32: der Lader (k32ldr.c) nimmt die Namen auch fuer andere DLLs */
-static FARPROC user(LPCSTR n)
+FARPROC k32_user(LPCSTR n)
 {
     static HMODULE u;
     if (!u)
         u = LoadLibraryA("USER32");
     return u ? GetProcAddress(u, n) : 0;
-}
-/* wartet auch auf Eingaben und Nachrichten */
-K32 DWORD WINAPI MsgWaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms, DWORD mask)
-{
-    DWORD (WINAPI *qs)(UINT) = (DWORD (WINAPI *)(UINT))user("GetQueueStatus");
-    u32 t0 = GetTickCount(), r;
-    if (n >= MAXIMUM_WAIT_OBJECTS || !qs) {
-        err(ERROR_INVALID_PARAMETER);
-        return WAIT_FAILED;
-    }
-    for (;;) {
-        if (n && !all && (r = WaitForMultipleObjects(n, h, FALSE, 0)) != WAIT_TIMEOUT)
-            return r;
-        if (HIWORD(qs(mask)) && (!all || !n || WaitForMultipleObjects(n, h, TRUE, 0) != WAIT_TIMEOUT))
-            return WAIT_OBJECT_0 + n;
-        if (GetTickCount() - t0 >= ms)
-            return WAIT_TIMEOUT;
-        Sleep(ms > 60 ? 56 : 0);
-    }
 }
 /* Programme starten hier erst, wenn der Rufer abgibt: ein paar Runden warten,
    dann hat das neue seine Fenster */

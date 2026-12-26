@@ -104,7 +104,11 @@ DWORD w32_res_find(int m, LPCSTR type, LPCSTR name)
     WORD i;
     if (!e)
         return 0;
-    base = e->rbase ? e->rbase : ((struct w32start FAR *)MKFP(SELOF(e), W32E_START))->exe_base;
+    if (cur_task >= 0 && SELOF(e) == wt[cur_task].hinst)
+        base = ENV->rbase;              /* je Thread                      */
+    else
+        base = e->rbase;
+    base = base ? base : ((struct w32start FAR *)MKFP(SELOF(e), W32E_START))->exe_base;
     if (!(root = root_of(e, base)))
         return 0;
     o = dir(e, root, root, type, 0);

@@ -58,10 +58,10 @@ static void big_get(DWORD off, WORD sel, WORD o, DWORD n)
 /* ---- Klaenge ---------------------------------------------------------------- */
 static void snd_free(void)
 {
-    if (ENV->snd) {
+    if (PENV->snd) {
         sndPlaySound(0, 0);
-        GlobalFree(ENV->snd);
-        ENV->snd = 0;
+        GlobalFree(PENV->snd);
+        PENV->snd = 0;
     }
 }
 static WORD snd_mem(DWORD off, DWORD len, WORD fl)
@@ -72,7 +72,7 @@ static WORD snd_mem(DWORD off, DWORD len, WORD fl)
     big_get(off, SELOF(GlobalLock(g)), 0, len);
     r = sndPlaySound((LPCSTR)GlobalLock(g), (fl & 0x1F) | SND_MEMORY);
     if (r && (fl & SND_ASYNC))
-        ENV->snd = g;                   /* bis zum naechsten Klang        */
+        PENV->snd = g;                   /* bis zum naechsten Klang        */
     else
         GlobalFree(g);
     return r;
@@ -204,7 +204,7 @@ struct mb { WAVEHDR h; WORD next, g; DWORD off, len; };
 
 void w32_mmsync(void)
 {
-    WORD g = ENV->mmh;
+    WORD g = PENV->mmh;
     struct mb FAR *b;
     for (; g; g = b->next) {
         b = MB(g);
@@ -218,7 +218,7 @@ DWORD w32_mmhdr(WORD m, DWORD lp)
     WORD g;
     if (m != MM_WOM_DONE && m != MM_MOM_DONE)
         return lp;
-    for (g = ENV->mmh; g; g = MB(g)->next)
+    for (g = PENV->mmh; g; g = MB(g)->next)
         if (MB(g) == b) {
             PUT(b->off + 16, &b->h.dwFlags, 4);
             return b->off;
@@ -228,7 +228,7 @@ DWORD w32_mmhdr(WORD m, DWORD lp)
 static struct mb FAR *mb_find(DWORD off)
 {
     WORD g;
-    for (g = ENV->mmh; g; g = MB(g)->next)
+    for (g = PENV->mmh; g; g = MB(g)->next)
         if (MB(g)->off == off)
             return MB(g);
     return 0;
@@ -255,15 +255,15 @@ static DWORD hdr_prep(HDRFN fn, WORD h, DWORD off)
         GlobalFree(g);
         return r;
     }
-    b->next = ENV->mmh;
-    ENV->mmh = g;
+    b->next = PENV->mmh;
+    PENV->mmh = g;
     PUT(off + 16, &b->h.dwFlags, 4);
     return 0;
 }
 static DWORD hdr_free(HDRFN fn, WORD h, DWORD off)
 {
     struct mb FAR *b = mb_find(off);
-    WORD g, FAR *v = &ENV->mmh;
+    WORD g, FAR *v = &PENV->mmh;
     DWORD f;
     WORD r;
     if (!b)

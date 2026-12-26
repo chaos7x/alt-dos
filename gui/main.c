@@ -241,6 +241,7 @@ void seg_del(WORD sel)
 #else
 #define RUNDE 20
 #endif
+#define BG_MAX 100                      /* rechnende Threads, ms          */
 static char args[FAPI_ARGLEN];
 static char prog[128];
 extern BYTE __far dy_next;              /* krnl.c DirectedYield   */
@@ -342,6 +343,8 @@ void gui_main(void)
 {
     char *p, *q;
     int any, t, isprg, busy = 0, ran = 0, kurz;
+    DWORD bg_t = 0;                             /* zuletzt gerechnet      */
+    int bg_n = 0, bg;
     DWORD now, voll = 0, xc_t = 0, xc_q = 0; /* Fehlermeldung wartet seit xc_t, still seit xc_q */
     WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
@@ -556,7 +559,7 @@ void gui_main(void)
             nm_note = 0;
             MessageBox(0, t == 3 ? k_nm32 : t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
         }
-        any = 0;
+        any = bg = 0;
         for (t = 0; t < NWT; t++) {
             if (!wt[t].used)
                 continue;
@@ -567,6 +570,10 @@ void gui_main(void)
             any = 1;
             if (wt[t].poll == 0xFFFFFFFFUL)
                 wt[t].poll = now;
+            if (wt_bg[t]) {                     /* rechnet nur: s. unten  */
+                bg = 1;
+                continue;
+            }
             if (wt[t].state == WT_RUN && user_task_has_work(t)) {
                 BYTE n;
                 task_run(t);
@@ -580,6 +587,18 @@ void gui_main(void)
                 busy = 1;
             }
         }
+        /* rechnende 32-Bit-Threads (w32thr.c): einer je Runde reihum, und
+           nur, wenn sonst nichts zu tun ist - spaetestens nach BG_MAX ms */
+        if (bg && (!busy && !srv_act || now - bg_t >= BG_MAX))
+            for (t = 0; t < NWT; t++) {
+                bg_n = (bg_n + 1) % NWT;
+                if (wt_bg[bg_n] && wt[bg_n].state == WT_RUN && user_task_has_work(bg_n)) {
+                    task_run(bg_n);
+                    bg_t = GetTickCount();
+                    busy = 1;
+                    break;
+                }
+            }
         /* Klang zum Start (WIN.INI [sounds] SystemStart), sobald die
            Shell nichts mehr zu tun hat - waehrend sie laedt, stockte er
            auf dem 386 (86Box) */

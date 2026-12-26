@@ -2,9 +2,6 @@
 /*
  * KERNEL32.DLL (Win32s): Griffe, Prozess, Umgebung, Ereignisse, Dateien im
  * Speicher, Meldungen und was sonst dazugehoert. docs/WIN32S.md.
- *
- * Ein Programm hat genau einen Thread (wie Win32s): CreateThread scheitert,
- * Warten auf etwas, das nicht signalisiert ist, endet nach der Frist.
  */
 #include "k32.h"
 
@@ -15,7 +12,7 @@ static STARTUPINFOA sinfo;
 static HANDLE std_h[3];
 
 /* ---- Griffe ------------------------------------------------------------------ */
-#define NHND 128
+#define NHND 256
 static struct hnd hnd[NHND];            /* Griff = (Platz + 4) * 4        */
 HANDLE h_new(int type, u32 v)
 {
@@ -56,6 +53,10 @@ K32 BOOL WINAPI CloseHandle(HANDLE h)
         HeapFree(heap0, 0, p->p);
     else if (p->type == H_MAP)
         map_drop(p->p);
+    else if (p->type >= H_EVENT && p->type <= H_SEM)
+        obj_unref(p->p);
+    else if (p->type == H_THREAD && p->p)
+        thr_unref(p->p);
     p->type = H_FREE;
     return TRUE;
 }
@@ -64,7 +65,16 @@ K32 BOOL WINAPI DuplicateHandle(HANDLE sp, HANDLE h, HANDLE dp, LPHANDLE out, DW
     struct hnd *p, *q;
     HANDLE n;
     (void)sp; (void)dp; (void)acc; (void)inh;
-    if (h == GetCurrentProcess() || h == GetCurrentThread()) {
+    if (h == GetCurrentThread()) {      /* daraus wird ein echter Griff   */
+        if (!(n = h_new(H_THREAD, THR->id)))
+            return FALSE;
+        h_get(n, 0)->p = THR;
+        THR->refs++;
+        if (out)
+            *out = n;
+        return TRUE;
+    }
+    if (h == GetCurrentProcess()) {
         if (out)
             *out = h;
         return TRUE;
@@ -86,6 +96,10 @@ K32 BOOL WINAPI DuplicateHandle(HANDLE sp, HANDLE h, HANDLE dp, LPHANDLE out, DW
         *q = *p;
         if (p->type == H_MAP)
             ((struct map *)p->p)->refs++;
+        else if (p->type >= H_EVENT && p->type <= H_SEM)
+            obj_ref(p->p);
+        else if (p->type == H_THREAD && p->p)
+            ((struct thr *)p->p)->refs++;
     }
     if (out)
         *out = n;
@@ -142,143 +156,7 @@ K32 BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE f, BOOL add) { (void)f; (
 K32 BOOL WINAPI AllocConsole(void) { return fail(ERROR_ACCESS_DENIED); }
 K32 BOOL WINAPI FreeConsole(void) { return fail(ERROR_INVALID_PARAMETER); }
 
-/* ---- Ereignisse, Mutexe, Semaphoren ------------------------------------------- */
-K32 HANDLE WINAPI CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL set, LPCSTR n)
-{
-    HANDLE h = h_new(H_EVENT, man);
-    (void)sa; (void)n;
-    if (h)
-        h_get(h, 0)->sig = set != 0;
-    return h;
-}
-K32 BOOL WINAPI SetEvent(HANDLE h)
-{
-    struct hnd *p = h_get(h, H_EVENT);
-    if (p)
-        p->sig = 1;
-    return p != 0;
-}
-K32 BOOL WINAPI ResetEvent(HANDLE h)
-{
-    struct hnd *p = h_get(h, H_EVENT);
-    if (p)
-        p->sig = 0;
-    return p != 0;
-}
-K32 BOOL WINAPI PulseEvent(HANDLE h) { return ResetEvent(h); }
-K32 HANDLE WINAPI CreateMutexA(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCSTR n)
-{
-    HANDLE h = h_new(H_MUTEX, own != 0);
-    (void)sa; (void)n;
-    if (h)
-        err(0);
-    return h;
-}
-K32 BOOL WINAPI ReleaseMutex(HANDLE h)
-{
-    struct hnd *p = h_get(h, H_MUTEX);
-    if (!p)
-        return FALSE;
-    if (!p->v)
-        return fail(ERROR_NOT_OWNER);
-    p->v--;
-    return TRUE;
-}
-K32 HANDLE WINAPI CreateSemaphoreA(LPSECURITY_ATTRIBUTES sa, LONG n, LONG max, LPCSTR nm)
-{
-    HANDLE h = h_new(H_SEM, n);
-    (void)sa; (void)nm;
-    if (h)
-        h_get(h, 0)->p = (void *)max;
-    return h;
-}
-K32 BOOL WINAPI ReleaseSemaphore(HANDLE h, LONG n, LPLONG old)
-{
-    struct hnd *p = h_get(h, H_SEM);
-    if (!p)
-        return FALSE;
-    if (n <= 0 || p->v + n > (u32)p->p)
-        return fail(ERROR_TOO_MANY_POSTS);
-    if (old)
-        *old = p->v;
-    p->v += n;
-    return TRUE;
-}
-/* -> 1 frei (und genommen), 0 nicht, -1 falscher Griff */
-static int ready(HANDLE h, BOOL takeit)
-{
-    struct hnd *p;
-    int r = 1;
-    if (h == GetCurrentProcess() || h == GetCurrentThread())
-        return 0;
-    if (!(p = h_get(h, 0)))
-        return -1;
-    switch (p->type) {
-    case H_EVENT:
-        r = p->sig;
-        if (r && takeit && !p->v)
-            p->sig = 0;
-        break;
-    case H_MUTEX:                       /* gehoert immer dem einen Thread */
-        p->v += takeit;
-        break;
-    case H_SEM:
-        r = p->v != 0;
-        if (r && takeit)
-            p->v--;
-        break;
-    case H_PROC: case H_THREAD:
-        r = !SysAlive(p->v);
-        break;
-    }
-    return r;
-}
-K32 DWORD WINAPI WaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms)
-{
-    u32 t0 = GetTickCount(), i, k;
-    int r;
-    if (!n || n > MAXIMUM_WAIT_OBJECTS) {
-        err(ERROR_INVALID_PARAMETER);
-        return WAIT_FAILED;
-    }
-    for (;;) {
-        for (i = k = 0; i < n; i++) {
-            if ((r = ready(h[i], !all)) < 0)
-                return WAIT_FAILED;
-            if (r && !all)
-                return WAIT_OBJECT_0 + i;
-            k += r;
-        }
-        if (k == n) {
-            for (i = 0; i < n; i++)
-                ready(h[i], TRUE);
-            return WAIT_OBJECT_0;
-        }
-        if (GetTickCount() - t0 >= ms)
-            return WAIT_TIMEOUT;
-        Sleep(ms > 60 ? 56 : 0);        /* andere Programme laufen lassen */
-    }
-}
-K32 DWORD WINAPI WaitForSingleObject(HANDLE h, DWORD ms) { return WaitForMultipleObjects(1, &h, FALSE, ms); }
-
-K32 VOID WINAPI InitializeCriticalSection(LPCRITICAL_SECTION c)
-{
-    mset(c, 0, sizeof(*c));
-    c->LockCount = -1;
-}
-K32 VOID WINAPI DeleteCriticalSection(LPCRITICAL_SECTION c) { mset(c, 0, sizeof(*c)); }
-K32 VOID WINAPI EnterCriticalSection(LPCRITICAL_SECTION c)
-{
-    c->LockCount++;
-    c->RecursionCount++;
-    c->OwningThread = (HANDLE)GetCurrentThreadId();
-}
-K32 VOID WINAPI LeaveCriticalSection(LPCRITICAL_SECTION c)
-{
-    c->LockCount--;
-    if (!--c->RecursionCount)
-        c->OwningThread = 0;
-}
+/* ---- Prozess und Kleines (Threads, Warten: k32thr.c) ------------------------------ */
 K32 LONG WINAPI InterlockedIncrement(LONG volatile *p) { return ++*p; }
 K32 LONG WINAPI InterlockedDecrement(LONG volatile *p) { return --*p; }
 K32 LONG WINAPI InterlockedExchange(LONG volatile *p, LONG v) { LONG o = *p; *p = v; return o; }
@@ -293,12 +171,13 @@ K32 VOID WINAPI ExitProcess(UINT rc)
     static BOOL done;
     if (!done) {
         done = TRUE;
+        SysThr(W32T_STOP, 0, 1);        /* nur noch dieser Thread         */
+        ldr_free();
         fs_set(0, 0xFFFFFFFFUL);
         ldr_exit();
     }
     SysExit(rc);
 }
-K32 VOID WINAPI ExitThread(DWORD rc) { ExitProcess(rc); }
 K32 BOOL WINAPI TerminateProcess(HANDLE h, UINT rc)
 {
     if (h == GetCurrentProcess())
@@ -317,18 +196,6 @@ K32 BOOL WINAPI GetExitCodeProcess(HANDLE h, LPDWORD rc)
         *rc = 0;
     return TRUE;
 }
-K32 BOOL WINAPI GetExitCodeThread(HANDLE h, LPDWORD rc) { (void)h; *rc = STILL_ACTIVE; return TRUE; }
-K32 HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T stk, LPTHREAD_START_ROUTINE f, LPVOID p,
-                               DWORD fl, LPDWORD id)
-{
-    (void)sa; (void)stk; (void)f; (void)p; (void)fl; (void)id;
-    err(ERROR_CALL_NOT_IMPLEMENTED);
-    return 0;
-}
-K32 BOOL WINAPI SetThreadPriority(HANDLE h, int p) { (void)h; (void)p; return TRUE; }
-K32 int WINAPI GetThreadPriority(HANDLE h) { (void)h; return THREAD_PRIORITY_NORMAL; }
-K32 DWORD WINAPI SuspendThread(HANDLE h) { (void)h; err(ERROR_CALL_NOT_IMPLEMENTED); return 0xFFFFFFFFUL; }
-K32 DWORD WINAPI ResumeThread(HANDLE h) { (void)h; err(ERROR_CALL_NOT_IMPLEMENTED); return 0xFFFFFFFFUL; }
 /* Programm vorn in einer Befehlszeile: Laenge ohne Anfuehrungszeichen, *rest
    dahinter. Ohne Anfuehrungszeichen gilt wie bei Windows der kuerzeste
    Anfang bis zu einem Leerzeichen, den es als Datei gibt */
@@ -446,8 +313,9 @@ K32 LPWSTR WINAPI GetCommandLineW(void)
         MultiByteToWideChar(CP_ACP, 0, cmdline, n, w, n);
     return w;
 }
-/* Win32s, ausser fuer Programme, die in der Registry unter SOFTWARE\AT-DOS\
-   Windows-Version mit 400h stehen (docs/WIN32S.md "Gemeldete Windows-Version") */
+/* Windows 95, wenn das Programm dafuer gebunden ist (Subsystem ab 4.0), sonst
+   Win32s. Ausnahmen je Dateiname in der Registry unter SOFTWARE\AT-DOS\
+   Windows-Version: 400h bzw. 0 (docs/WIN32S.md "Gemeldete Windows-Version") */
 static BOOL win95(void)
 {
     static int v = -1;
@@ -459,7 +327,8 @@ static BOOL win95(void)
             if (b[i] == '\\' || b[i] == ':')
                 k = i + 1;
         scpy(IOBUF, b + k, 64);
-        v = SysVer() >= 0x400;
+        k = SysVer();
+        v = k != 0xFFFFFFFFUL ? k >= 0x400 : HIWORD(GetProcessVersion(0)) >= 4;
     }
     return v;
 }
