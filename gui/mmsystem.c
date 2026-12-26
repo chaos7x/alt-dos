@@ -1364,6 +1364,10 @@ static void mm_pump_u(void)
     if (!mm_sel)
         return;
     sq_pump();
+    if (S->mi_open) {
+        mi_feed();
+        mi_pump();                      /* MM_MIM_DATA                    */
+    }
     if (S->wi_dn)
         wi_retire();                    /* MM_WIM_DATA                    */
     mci_poll();
@@ -1457,6 +1461,10 @@ static int mm_feed(void)
         return 0;
     if (sq_playing()) {
         sq_pump();
+        on = 1;
+    }
+    if (S->mi_open) {
+        mi_feed();
         on = 1;
     }
     if (!S->owner)
@@ -1567,6 +1575,8 @@ void mm_task_move(int t, int p)
         S->wo_task = p;
     if (S->wi_task == t)
         S->wi_task = p;
+    if (S->mi_task == t)
+        S->mi_task = p;
     for (i = 0; i < S->qn; i++)
         if (S->q[i].t == t)
             S->q[i].t = p;
@@ -1593,6 +1603,8 @@ static void mm_task_end_u(int t)
         S->wi_dn = 0;
         S->wi_open = 0;
     }
+    if (S->mi_open && S->mi_task == t)
+        mi_stop();
     md_task_end(t);
     mci_task_end(t);
     mmio_task_end(t);
@@ -1638,7 +1650,33 @@ void mm_sysnd(LPCSTR key, int sync)
 
 /* ---- Zeit, Version, Kleinkram ----------------------------------------- */
 WORD  API mmsystemGetVersion(void) { return 0x030A; }
-DWORD API timeGetTime(void) { return (DWORD)mm_qticks() * 10; }
+/* Takte (100 Hz) mit 32 Bit; DosQTicks laeuft nach 655 s ueber. Weiter
+   zaehlt nur der Hauptthread (mm_ticks), der Tonthread liest mit
+   (timeGetTime): zwei Faecher, umgeschaltet mit einem Byte, damit er nie
+   einen halb geschriebenen Stand sieht. Bis 26.12.2026 gab timeGetTime nur
+   16 Bit * 10 zurueck - ein MIDI-Stueck brach beim Ueberlauf ab. */
+static struct { DWORD t; WORD last; } tk[2];
+static BYTE tk_cur;
+DWORD mm_ticks(void)
+{
+    BYTE c = tk_cur, o = (BYTE)(c ^ 1);
+    WORD n = DosQTicks();
+    tk[o].t = tk[c].t + (WORD)(n - tk[c].last);
+    tk[o].last = n;
+    tk_cur = o;
+    return tk[o].t;
+}
+DWORD mm_tick0(void) { return tk[tk_cur].t; }
+DWORD API timeGetTime(void)
+{
+    BYTE c;
+    DWORD t;
+    do {
+        c = tk_cur;
+        t = tk[c].t + (WORD)(DosQTicks() - tk[c].last);
+    } while (c != tk_cur);
+    return t * 10;
+}
 WORD API timeGetSystemTime(WORD FAR *mt, WORD sz)
 {
     (void)sz;
@@ -1656,7 +1694,7 @@ WORD API timeGetDevCaps(WORD FAR *tc, WORD sz)
 WORD API timeBeginPeriod(WORD p) { (void)p; return 0; }
 WORD API timeEndPeriod(WORD p) { (void)p; return 0; }
 void API OutputDebugStr(LPCSTR s) { glogs("OutputDebugStr: ", s); }
-WORD API midiInGetNumDevs(void) { return 0; }
+WORD API midiInGetNumDevs(void) { return (mm_caps() & AUDCAP_MIDIIN) ? 1 : 0; }
 
 /* Multimedia-Zeitgeber mit Rueckruf. Windows ruft ihn aus dem Interrupt;
    hier wie die anderen Funktionsrueckrufe beim Abholen von Nachrichten im

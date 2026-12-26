@@ -1733,15 +1733,9 @@ static void proc_sent(int t)
     k->in_s = os; k->in_d = od; k->wait_reply = wr;
 }
 
-static DWORD tick32;
-static WORD tick_last;
-static DWORD ticks(void)
-{
-    WORD n = DosQTicks();
-    tick32 += (WORD)(n - tick_last);
-    tick_last = n;
-    return tick32;                      /* 100 Hz                        */
-}
+#define ticks()     mm_ticks()          /* 100 Hz, mmsystem.c             */
+DWORD mm_ticks(void);
+DWORD mm_tick0(void);                   /* Stand des letzten Aufrufs     */
 
 static POINT mpos;
 static DWORD key_tlast;                 /* Zeit der letzten Tastennachricht */
@@ -1896,7 +1890,7 @@ int timer_due_peek(int t)
     for (i = 0; i < tm_hi; i++)
         if (tm[i].ms && tm[i].task == t) {
             if (!got) {                 /* Stand vom Anfang der Runde     */
-                now = tick32;
+                now = mm_tick0();
                 got = 1;
             }
             if ((long)(now - tm[i].due) >= 0)
@@ -2512,7 +2506,6 @@ static void sb_down(struct wnd FAR *w, int v, short x, short y, int ctl)
     sb_post();
     sbm.next = 0;
 }
-static DWORD ticks(void);
 static int sb_mouse(short x, short y, BYTE btn, int moved)
 {
     struct wnd FAR *w = wptr(sbm.h);

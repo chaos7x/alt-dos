@@ -4,8 +4,8 @@
  * "Win16 nach Wine"; Aufrufe aus dlls/winmm/mmsystem.spec von
  * Wine-20020228, X11-Lizenz, nur nachgelesen; Code eigen): Joystick ueber
  * NKD_JOYSTICK, AUX (CD-Lautstaerke ueber den Mischer der Karte),
- * DriverCallback, PlaySound, mmTask, MCI-Treiberhilfen. MIDI-Eingang,
- * Mixer- und midiStream-Geraete (Windows 95) gibt es nicht: die Aufrufe
+ * DriverCallback, PlaySound, mmTask, MCI-Treiberhilfen. MIDI-Eingang:
+ * midiin.c. Mixer- und midiStream-Geraete (Windows 95) gibt es nicht: die Aufrufe
  * melden "kein Geraet".
  *
  * Uebersetzt mit GXFLAGS (Modell large, Texte im Code, Daten fern).
@@ -231,26 +231,6 @@ void joy_poll(void)
         }
     }
 }
-
-/* ---- MIDI-Eingang: keine Geraete ---- */
-WORD API midiInGetDevCaps(WORD id, void FAR *c, WORD sz) { (void)id; (void)c; (void)sz; return MMSYSERR_BADDEVICEID; }
-WORD API midiInGetErrorText(WORD e, LPSTR buf, WORD n) { return midiOutGetErrorText(e, buf, n); }
-WORD API midiInOpen(WORD FAR *h, WORD id, DWORD cb, DWORD inst, DWORD fl)
-{
-    (void)id; (void)cb; (void)inst; (void)fl;
-    if (h)
-        *h = 0;
-    return MMSYSERR_BADDEVICEID;
-}
-WORD API midiInClose(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API midiInPrepareHeader(WORD h, void FAR *m, WORD sz) { (void)h; (void)m; (void)sz; return MMSYSERR_INVALHANDLE; }
-WORD API midiInUnprepareHeader(WORD h, void FAR *m, WORD sz) { (void)h; (void)m; (void)sz; return MMSYSERR_INVALHANDLE; }
-WORD API midiInAddBuffer(WORD h, void FAR *m, WORD sz) { (void)h; (void)m; (void)sz; return MMSYSERR_INVALHANDLE; }
-WORD API midiInStart(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API midiInStop(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API midiInReset(WORD h) { (void)h; return MMSYSERR_INVALHANDLE; }
-WORD API midiInGetID(WORD h, WORD FAR *id) { (void)h; (void)id; return MMSYSERR_INVALHANDLE; }
-DWORD API midiInMessage(WORD h, WORD m, DWORD a, DWORD b) { (void)h; (void)m; (void)a; (void)b; return MMSYSERR_INVALHANDLE; }
 
 /* ---- AUX: CD-Audio ueber den Mischer der Karte ---- */
 static BOOL aux_ok(void)

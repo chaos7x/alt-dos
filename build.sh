@@ -726,7 +726,7 @@ GXFILES="print pal clipbd avi desk about journal"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
-W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo netbios w16gp"
+W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo netbios w16gp"
 for f in $W16FILES; do
     d=; [ $f = w16gp ] && d=-DCPU386  # Rahmen mit PUSHAD (w16gpa.asm)
     wcc $GXFLAGS $d $W16C -fo=$B/gui_$f.o gui/$f.c

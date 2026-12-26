@@ -551,6 +551,66 @@ void md_task_move(int t, int p)
         M->task = p;
 }
 
+/* ---- Eingang: Bytes vom Treiber mit Zeit (Nachrichten: midiin.c) --------- */
+#define NMI     1024
+struct mist { WORD h, t; BYTE b[NMI]; DWORD ms[NMI]; BYTE raw[256]; };
+static WORD mi_sel;
+#define I ((struct mist FAR *)MKFP(mi_sel, 0))
+
+WORD mi_start(void)
+{
+    WORD r;
+    if ((mi_sel = seg_new(sizeof(struct mist))) == 0)
+        return MMSYSERR_NOMEM;
+    I->h = I->t = 0;
+    r = fapi_call(NKD_AUDIO, AUD_MIDIINOPEN, 0, 0);
+    if (!NK_FAILED(r))
+        return 0;
+    seg_del(mi_sel);
+    mi_sel = 0;
+    return r == NK_E_INUSE ? MMSYSERR_ALLOCATED : MMSYSERR_NODRIVER;
+}
+void mi_stop(void)
+{
+    S->mi_open = S->mi_run = 0;
+    if (!mi_sel)
+        return;
+    fapi_call(NKD_AUDIO, AUD_MIDIINCLOSE, 0, 0);
+    seg_del(mi_sel);
+    mi_sel = 0;
+}
+void mi_feed(void)
+{
+    WORD n, k, x;
+    DWORD ms;
+    if (!mi_sel)
+        return;
+    n = (I->t + NMI - 1 - I->h) % NMI;          /* Platz im Ring        */
+    if (n > sizeof(I->raw))
+        n = sizeof(I->raw);
+    if (!n)
+        return;                                 /* wartet im Treiber    */
+    n = fapi_sel(NKD_AUDIO, mi_sel, AUD_MIDIREAD, OFFOF(I->raw), n);
+    if (NK_FAILED(n) || !n)
+        return;
+    ms = timeGetTime();
+    for (k = 0, x = I->h; k < n; k++, x = (x + 1) % NMI) {
+        I->b[x] = I->raw[k];
+        I->ms[x] = ms;
+    }
+    I->h = x;
+}
+int mi_get(BYTE FAR *b, DWORD FAR *t)
+{
+    WORD x;
+    if (!mi_sel || (x = I->t) == I->h)
+        return 0;
+    *b = I->b[x];
+    *t = I->ms[x];
+    I->t = (x + 1) % NMI;
+    return 1;
+}
+
 /* ---- Sequenzer ----------------------------------------------------------- */
 #define FB(o)   (((BYTE FAR *)MKFP(M->fsel, 0))[o])
 

@@ -20,6 +20,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDPLAYER.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
 | 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
+| 5 | MIDI-Eingang `midiIn*` (nur 6.8) | erledigt (26.12.2026); **mit einem echten MIDI-Gerät nicht getestet** |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -537,3 +538,41 @@ und True Color; Standbilder in drei Größen), RUNALL mit 16 und 256 Farben
 (13 Protokolle) unverändert, `MMTEST AVI`, `V` und `T` 0 Fehler; 86Box:
 P3B-F mit Millennium, 386DX/40 mit ET4000/W32i und Cirrus GD5434 (beide
 Bilder gleich), 286/25 mit VGA.
+
+## Stufe 5: MIDI-Eingang (6.8, 26.12.2026)
+
+Entscheidung des Nutzers (26.12.2026): in die 6.8.
+
+> **Mit echtem MIDI nicht getestet.** Kein Keyboard und kein anderes
+> MIDI-Gerät hing je an diesem Eingang. Geprüft ist er nur in 86Box, dort
+> mit MIDI-Daten, die eine Testfassung des Emulators aus einer Datei in
+> den MIDI-Eingang der Karte gibt.
+
+- **Treiber** (Ton-DDI 1.1, `AR_MIDIIN`/`AR_MIDIREAD`): Ring von 512
+  Bytes, gefüllt aus dem Interrupt der Karte. Sound Blaster 16 meldet die
+  MPU-401 über Mixer 82h Bit 2, ESS1688 legt sie auf den Ton-IRQ (Register
+  40h), die GUS meldet ihre 6850 im IRQ-Status. Karten ohne gemeinsamen
+  Interrupt nehmen `/P:n` (eigener IRQ der MPU-401). Ohne beides liest der
+  Treiber nur, wenn die Oberfläche fragt (alle 10 ms) – bei dichtem
+  Datenstrom gehen dann Bytes verloren, denn die MPU-401 puffert kaum.
+- **Kernel**: `AUD_MIDIINOPEN`, `AUD_MIDIREAD`, `AUD_MIDIINCLOSE`, ein
+  Programm zur Zeit; `AUDCAP_MIDIIN` nennt Karten mit Eingang.
+- **MMSYSTEM** (`gui/midiin.c`): alle `midiIn*` mit Fenster-, Task- und
+  Funktionsrückruf, Zeit in ms seit `midiInStart`, laufender Status (wird
+  ausgeschrieben), Echtzeitbytes auch mitten in einer Nachricht,
+  System-Exklusiv über die Puffer von `midiInAddBuffer`, `MIM_ERROR` und
+  `MIM_LONGERROR` bei Bruchstücken. Hat ein Programm keinen Puffer frei,
+  fällt System-Exklusiv weg wie unter Windows.
+- Win32-Programme haben keinen MIDI-Eingang (Win32 ist in der 6.8
+  abgeschlossen).
+
+Prüfprogramm `MMTEST I` (schreibt jede Nachricht in `MMTEST.TXT`).
+86Box 386DX/40 mit 4 MB: Sound Blaster 16, ESS1688, Gravis Ultrasound und
+Windows Sound System mit eigener MPU-401 (`/P:5`, `/P:9` und ganz ohne
+Interrupt) liefern die Daten aus `tests/midi/midiin.txt` Byte für Byte
+richtig, auch neben einem laufenden Klang. PAS16 nicht geprüft. QEMU kennt
+keine MPU-401.
+
+Nebenbei gefunden: `timeGetTime` lief nach rund 11 Minuten über
+(16-Bit-Zähler mal 10), ein laufendes MIDI-Stück brach dann ab. Jetzt
+zählt eine 32-Bit-Uhr, die auch der Tonthread gefahrlos lesen darf.

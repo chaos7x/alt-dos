@@ -29,6 +29,7 @@ sys_timers_
 ws_poll_
 nb_poll_
 joy_poll_
+mi_pump_
 bda_tick_
 th_drop_task_
 th_notify_

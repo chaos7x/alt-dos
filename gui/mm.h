@@ -45,7 +45,7 @@
 #define SND_NOSTOP      0x0010
 
 #define HWO             0x0B01          /* das eine Wave-Geraet          */
-#define NCB             8
+#define NCB             24              /* Funktionsrueckrufe, die warten */
 #define SBUF            4096            /* Lesepuffer fuer sndPlaySound  */
 #define HWI             0x0B02          /* das eine Aufnahmegeraet       */
 #define NWID            8               /* fertige Aufnahmepuffer        */
@@ -118,6 +118,10 @@ struct mmst {
     PCMWAVEFORMAT mr_f;                 /* Format fuer die naechste Aufnahme */
     WAVEHDR mr_h[2];
     char  mr_path[128];
+    /* midiIn (6.8, midiin.c) */
+    BYTE  mi_open, mi_run;
+    int   mi_task;
+    DWORD mi_t0;                        /* timeGetTime bei midiInStart   */
     struct mmcb q[NCB];
     BYTE  qn;
     BYTE  buf[SBUF];
@@ -204,6 +208,11 @@ int   sq_pump(void);                    /* 1 = gerade am Ende angekommen */
 int   sq_ended(void);                   /* seit der letzten Frage am Ende */
 void  md_task_end(int t);
 void  md_task_move(int t, int p);
+WORD  mi_start(void);                   /* MIDI-Eingang: Anschluss auf/zu */
+void  mi_stop(void);
+void  mi_feed(void);                    /* Tonthread: Bytes abholen       */
+int   mi_get(BYTE FAR *b, DWORD FAR *t); /* ... und herausnehmen (t: ms)  */
+void  mi_pump(void);                    /* midiin.c: Nachrichten daraus   */
 /* mci.c */
 void  mci_poll(void);
 void  mci_task_end(int t);

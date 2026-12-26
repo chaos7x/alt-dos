@@ -7,7 +7,10 @@
  * MMTEST CD prueft stattdessen MCI cdaudio (Stufe 3) mit einer Audio-CD
  * aus drei Spuren zu je 8 s im ersten CD-Laufwerk, MMTEST AVI MCI
  * avivideo mit AVITEST.AVI (tools/mkavi.py) im aktuellen Verzeichnis;
- * MMTEST P DATEI spielt eine Datei nur ab (zum Ansehen).
+ * MMTEST P DATEI spielt eine Datei nur ab (zum Ansehen), MMTEST I zeichnet
+ * den MIDI-Eingang auf (erst Fenster-, dann Funktionsrueckruf, je bis zur
+ * Meldung FEh bzw. 40 s; MMTEST M spielt je Kanal eine Note ueber den
+ * Mapper; Daten tests/midi/midiin.txt).
  * Schreibt MMTEST.TXT ins aktuelle Verzeichnis (Zeilen "OK ..."/"FEHLER
  * ...") und beendet sich selbst. Ohne Laufzeitbibliothek wie HELLOW.
  */
@@ -417,6 +420,130 @@ static void t_dibtime(HWND h)
     GlobalFree(g);
 }
 
+/* MMTEST I: MIDI-Eingang. Jede Nachricht eine Zeile (Nachricht, Daten,
+   bei Puffern Laenge und Bytes); FEh (Active Sensing) beendet die Runde */
+static HMIDIIN hmi;
+static MIDIHDR mh[2];
+static char mb[2][16];
+static DWORD mlog[256];                 /* Funktionsrueckruf: nur merken  */
+static WORD mln, mtm[256];
+static int mi_end;
+
+static void mi_line(WORD msg, DWORD p)
+{
+    if (msg == MIM_LONGDATA || msg == MIM_LONGERROR) {
+        MIDIHDR FAR *m = (MIDIHDR FAR *)p;
+        WORD i;
+        int n = wsprintf(buf, "%x lang %ld:", msg, m->dwBytesRecorded);
+        for (i = 0; i < (WORD)m->dwBytesRecorded; i++)
+            n += wsprintf(buf + n, " %02x", (WORD)(BYTE)m->lpData[i]);
+        lstrcat(buf, "\r\n");
+        out(buf);
+        if (m->dwBytesRecorded)
+            midiInAddBuffer(hmi, m, sizeof(MIDIHDR));
+    } else {
+        wsprintf(buf, "%x %06lx\r\n", msg, p);
+        out(buf);
+        if (msg == MIM_DATA && (BYTE)p == 0xFE)
+            mi_end = 1;
+    }
+}
+void FAR PASCAL __export MiProc(HMIDIIN h, UINT msg, DWORD inst, DWORD p1, DWORD p2)
+{
+    (void)h;
+    if (inst == 4711 && mln < 256) {
+        mtm[mln] = (WORD)p2;
+        mlog[mln++] = msg == MIM_DATA ? p1 | 0xFF000000UL : (DWORD)msg;
+    }
+    if (msg == MIM_DATA && (BYTE)p1 == 0xFE)
+        mi_end = 1;
+}
+static void t_midiin(HWND h)
+{
+    MIDIINCAPS c;
+    MSG m;
+    DWORD t;
+    WORD i, last = 0;
+    int mono = 1;
+    res("midiInGetNumDevs", midiInGetNumDevs() == 1, midiInGetNumDevs());
+    res("midiInGetDevCaps", midiInGetDevCaps(0, &c, sizeof(c)) == 0, 0);
+    out(c.szPname);
+    out("\r\n");
+    res("Geraet 1 -> 2", midiInGetDevCaps(1, &c, sizeof(c)) == 2, 0);
+    res("midiInOpen Fenster", midiInOpen(&hmi, 0, (DWORD)(WORD)h, 0, CALLBACK_WINDOW) == 0, hmi);
+    {
+        HMIDIIN h2;
+        res("zweites Oeffnen -> 4", midiInOpen(&h2, 0, 0, 0, 0) == 4, 0);
+    }
+    for (i = 0; i < 2; i++) {
+        mh[i].lpData = mb[i];
+        mh[i].dwBufferLength = 16;
+        mh[i].dwFlags = 0;
+        if (!i)
+            res("unvorbereitet -> 64", midiInAddBuffer(hmi, &mh[i], sizeof(MIDIHDR)) == 64, 0);
+        res("Prepare/Add", !midiInPrepareHeader(hmi, &mh[i], sizeof(MIDIHDR)) &&
+                           !midiInAddBuffer(hmi, &mh[i], sizeof(MIDIHDR)), 0);
+    }
+    res("midiInStart", midiInStart(hmi) == 0, 0);
+    res("Close mit Puffern -> 65", midiInClose(hmi) == 65, 0);
+    for (t = GetTickCount(), mi_end = 0; !mi_end && GetTickCount() - t < 40000UL; )
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            if (m.message >= MM_MIM_OPEN && m.message <= MM_MIM_LONGERROR)
+                mi_line(m.message, m.lParam);
+            DispatchMessage(&m);
+        }
+    res("midiInStop", midiInStop(hmi) == 0, 0);
+    res("midiInReset", midiInReset(hmi) == 0, 0);
+    while (PeekMessage(&m, 0, 0, 0, PM_REMOVE))
+        if (m.message == MM_MIM_LONGDATA)
+            mi_line(m.message, m.lParam);
+    res("Unprepare", !midiInUnprepareHeader(hmi, &mh[0], sizeof(MIDIHDR)) &&
+                     !midiInUnprepareHeader(hmi, &mh[1], sizeof(MIDIHDR)), 0);
+    res("midiInClose", midiInClose(hmi) == 0, 0);
+
+    /* zweite Runde neben einem Klang: beide am selben Interrupt */
+    res("Klang dazu", sndPlaySound("SOUND.WAV", SND_ASYNC | SND_LOOP | SND_NODEFAULT), 0);
+    res("midiInOpen Funktion", midiInOpen(&hmi, 0, (DWORD)(FARPROC)MiProc, 4711, CALLBACK_FUNCTION) == 0, hmi);
+    midiInStart(hmi);
+    for (t = GetTickCount(), mi_end = 0; !mi_end && GetTickCount() - t < 40000UL; )
+        pump(h, 50);
+    midiInStop(hmi);
+    res("midiInClose", midiInClose(hmi) == 0, 0);
+    sndPlaySound(0, 0);
+    for (i = 0; i < mln; i++) {
+        if (mlog[i] & 0xFF000000UL) {
+            wsprintf(buf, "%06lx %u\r\n", mlog[i] & 0xFFFFFFUL, mtm[i]);
+            if (mtm[i] < last)
+                mono = 0;
+            last = mtm[i];
+        } else
+            wsprintf(buf, "%lx\r\n", mlog[i]);
+        out(buf);
+    }
+    res("Zeiten steigen", mono, mln);
+}
+
+/* MMTEST M: je Kanal Klang 12, Lautstaerke 100, Note 36 ueber den MIDI-
+   Mapper (CTLMIDI, docs/MULTIMEDIA.md); was herauskommt, zeigt der Emulator */
+static void t_mapper(HWND h)
+{
+    HMIDIOUT o;
+    MIDIOUTCAPS c;
+    UINT id = 99;
+    DWORD i;
+    res("midiOutGetDevCaps -1", midiOutGetDevCaps((UINT)-1, &c, sizeof(c)) == 0, c.wTechnology);
+    res("midiOutOpen -1", midiOutOpen(&o, (UINT)-1, 0, 0, 0) == 0, o);
+    res("midiOutGetID", midiOutGetID(o, &id) == 0 && id == (UINT)-1, id);
+    for (i = 0; i < 16; i++) {
+        midiOutShortMsg(o, 0x0CC0UL | i);
+        midiOutShortMsg(o, 0x6407B0UL | i);
+        midiOutShortMsg(o, 0x402490UL | i);
+        pump(h, 100);
+        midiOutShortMsg(o, 0x402480UL | i);
+    }
+    res("midiOutClose", midiOutClose(o) == 0, 0);
+}
+
 /* MMTEST P DATEI: Datei ueber MCI abspielen (ohne Pruefung, zum Ansehen) */
 static void t_play(LPSTR f)
 {
@@ -451,6 +578,12 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     if (cmd && (cmd[0] == 'P' || cmd[0] == 'p') && cmd[1] == ' ') {
         out("MMTEST - abspielen\r\n");
         t_play(cmd + 2);
+    } else if (cmd && (cmd[0] == 'I' || cmd[0] == 'i')) {
+        out("MMTEST - MIDI-Eingang\r\n");
+        t_midiin(h);
+    } else if (cmd && (cmd[0] == 'M' || cmd[0] == 'm')) {
+        out("MMTEST - MIDI-Mapper\r\n");
+        t_mapper(h);
     } else if (cmd && (cmd[0] == 'V' || cmd[0] == 'v')) {
         out("MMTEST - MSVIDEO\r\n");
         t_vfw(h);
