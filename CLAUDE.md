@@ -1601,6 +1601,12 @@ dritte Commit (b2cfa411) ist Win32s, nicht für 5.x.
 26.12.2026): `WD33C93.SYS` (Maynard, ISA, nur 286-Befehle) und
 `/CMD640` in `IDE.SYS` gehen auf dem 286; NCR5380 mit Speicherfenster
 nur mit `DH_PHYSMAP`. EISA- und PCI-Treiber nicht übernehmen.
+(248) offen – Dateidialog (main 46fcb877, 26.12.2026): `gui/commdlg.c`
+kann Mehrfachauswahl (`OFN_ALLOWMULTISELECT` fehlte ganz) und setzt
+`nFilterIndex` 0 nach OK auf 1; `gui/krnl.c` INT 21h 56h mit Zielpfad
+über 127 Zeichen. Win32s-Teile (`fd_set32`, `OFN_EXPLORER`) weglassen.
+Der Kernelteil (295164d0, lange Namen bei knappem Speicher) entfällt:
+5.x hat einen festen Zwischenspeicher.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
