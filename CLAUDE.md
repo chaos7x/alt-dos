@@ -1674,6 +1674,13 @@ Bitmaps und CF_DIB für eigene Programme), Umlaute als Zugriffstasten,
 Puffer für COM1–COM4 `kernel/comirq.c` (Kernel, eigener Commit). Die
 Programme sind 286-tauglich, brauchen aber eine weitere Setup-Diskette
 (auf `main` Diskette 7).
+(261) offen – MIDI und Video (main ab48a442 Kernel/Treiber, 7115d74c,
+52ac9d3e, 0133e330, 26.12.2026): Ton-DDI 1.1 mit MIDI-Eingang, `midiIn*`,
+Uhr hinter `timeGetTime` mit 32 Bit (Fehlerbehebung, auch einzeln),
+MIDI-Mapper (`gui/midimap.c`, `CTLMIDI.EXE`; ohne CPU386 andere
+Symbolnummer in CONTROL), Dekoder `gui/vdec.c`, IC*, `gui/idrv.c`,
+MCIWnd. Alles 286-Code; auf `5.x` ohne WIN16.DLL in GUI.EXE einhängen und
+DGROUP vergleichen (`docs/MULTIMEDIA.md` Stufe 5–7 auf `main`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
