@@ -5,13 +5,10 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.6.2** (fertig, zum Herunterladen), für den 286 **5.7**
+Aktuelle Version: **6.7** (fertig, zum Herunterladen,
+[was neu ist](docs/releases/6.7.md)), für den 286 **5.7**
 ([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.7)).
-Was neu ist, steht in [docs/releases/6.6.md](docs/releases/6.6.md), die Korrekturen
-in [6.6.1](docs/releases/6.6.1.md) und [6.6.2](docs/releases/6.6.2.md). Als
-Nächstes kommt **6.7**, die Testfassung `test-6.7` liegt schon bereit
-([was neu ist](docs/releases/6.7.md)). Dahinter hat die Arbeit an 6.8
-begonnen.
+Die Arbeit an 6.8 hat begonnen.
 
 ## Die Idee dahinter
 
@@ -124,10 +121,9 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.6.2** ist die
-fertige Version, **v5.7** die für den 286,
-**test-6.7** die Testfassung der nächsten Version und **latest** der neueste
-Zwischenstand (beide können Fehler enthalten).
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.7** ist die
+fertige Version, **v5.7** die für den 286 und **latest** der neueste
+Zwischenstand der nächsten Version (kann Fehler enthalten).
 
 Was im Release liegt:
 
@@ -186,8 +182,8 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 5.x | 286 | eigene Linie für den 286, aktuell **5.7**: schnellere Oberfläche, Textprogramme im Fenster und für OS/2 1.x |
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
-| **6.6.2** | 386 | **fertig, aktuelle Version**: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
-| 6.7 | 386 | in Prüfung (Testfassung *test-6.7*): Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
+| 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
+| **6.7** | 386 | **fertig, aktuelle Version**: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
 | 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell, WinImage und TechGraf laufen schon, auch als Objekt in Word |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 

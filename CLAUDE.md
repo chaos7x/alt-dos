@@ -40,7 +40,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.6 fertig (Zweig `6.6`, Release `v6.6`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
+## Aktueller Stand: AT-DOS 6.7 fertig (Zweig `6.7`, Release `v6.7`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -48,7 +48,7 @@ CI das Release `v6.6` (neueste, löscht `test-6.6`); `v6.5.1` seitdem mit
 `--latest=false`, Release 6.5 als „ersetzt durch 6.6“ gekennzeichnet.
 Release-Text (Änderungen gegenüber der Vorversion) in `docs/releases/`.
 **6.6.1 und 6.6.2 sind fertig** (Entscheidungen des Nutzers, 24.12.2026):
-ein Push auf `6.6` baut das Release `v6.6.2` (neueste) neu, `v6.6` und
+ein Push auf `6.6` baut das Release `v6.6.2` neu, `v6.6` und
 `v6.6.1` bleiben stehen; weitere Korrekturen daher erst sammeln, dann als
 6.6.3 mit Testfassung (`docs/VERSIONEN.md`).
 **`6.6` bleibt eingefroren** (Entscheidung des Nutzers, 22.12.2026):
@@ -58,11 +58,13 @@ bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
 seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
 
-**6.7 in Prüfung** (Entscheidung des Nutzers, 25.12.2026): Zweig `6.7` =
-`main` nach dem Gesamttest, ein Push dorthin baut nur `test-6.7`
-(Vorabversion); Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
-`6.7`. Freigabe als `v6.7` nur auf Wort des Nutzers; Neues (6.8) kommt
-nur auf `main` (Entscheidung des Nutzers, 25.12.2026, `docs/VERSIONEN.md`).
+**6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
+freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**. Ein Push
+dorthin baut das Release `v6.7` (neueste) neu, daher Korrekturen auf
+`main` sammeln und erst auf Wort des Nutzers als 6.7.1 mit Testfassung per
+`cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
+nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
+`--latest=false` eintragen (`docs/VERSIONEN.md`).
 
 AT-DOS 6.5 ist fertig (Entscheidung des Nutzers, 03.12.2026: „Mach die
 temp Verbesserung noch rein und gib dann die 6.5 frei“): Zweig `6.5` =
