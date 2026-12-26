@@ -1860,6 +1860,8 @@ int timer_due_peek(int t)
 }
 
 static DWORD kmsg_lp;                   /* Umschalttasten der letzten Taste */
+BYTE ks_own;                            /* SetKeyboardState: Task + 1     */
+short ks_get(short vk);                 /* user2.c                        */
 BOOL API IsChild(HWND p, HWND h);
 void API ReleaseCapture(void);
 /* Filter von GetMessage/PeekMessage wie Windows: Fenster (samt Kindern)
@@ -2137,6 +2139,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 if (click_notify(m))
                     continue;
             }
+            if (m->message >= 0x0100 && m->message <= 0x0209)
+                ks_own = 0;                     /* wieder die echten Tasten */
             if (m->message >= 0x0100 && m->message <= 0x0108)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
@@ -2717,8 +2721,11 @@ static void mouse_event(short x, short y, BYTE btn)
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
         if (tw && (tw->style & WS_DISABLED)) {
             MessageBeep_c();
-            activate(pop_up(HW(tw - ww)));      /* Dialog davor nach vorn */
-            return;
+            h = pop_up(HW(tw - ww));            /* Dialog davor nach vorn */
+            w = wptr(h);                        /* nie das gesperrte      */
+            if (w && !(w->style & WS_DISABLED)) /* selbst (Delphi: der    */
+                activate(h);                    /* Dialog gehoert dem     */
+            return;                             /* Programmfenster)       */
         }
         /* Klick in den Arbeitsbereich eines Win16-Fensters: wie Windows
            3.1 erst beim Abholen nach WM_MOUSEACTIVATE aktivieren
@@ -2929,32 +2936,11 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
     pch_n = (BYTE)((pch_n + 1) % NPCH);
 }
 
-/* Strg+Umschalt+Esc (KEY_TASKMGR vom Kernel): Task-Manager nach vorn
-   oder starten. Liest die GUI die Taste nicht binnen 3 s (haengt), nimmt
-   der Kernel den Text-Task-Manager TASKMAN */
-static const char __far k_tmcls[] = "TaskMgr";
-static const char __far k_tmexe[] = "TASKMGR.EXE";
+void taskmgr_key(void);                 /* user2.c                       */
 short API GetClassName(HWND h, LPSTR s, short n);
 BOOL API BringWindowToTop(HWND h);
 BOOL API ShowWindow(HWND h, short cmd);
 WORD API WinExec(LPCSTR cmd, WORD show);
-static void taskmgr_key(void)
-{
-    short k;
-    char cn[12];
-    for (k = 0; k < ww_top; k++) {
-        struct wnd FAR *w = &ww[k];
-        if (w->used && !(w->style & WS_CHILD) && GetClassName(HW(k), cn, sizeof(cn)) &&
-            !fstricmp(cn, k_tmcls)) {
-            if (icon_open(HW(k)))
-                return;
-            activate(HW(k));
-            BringWindowToTop(HW(k));
-            return;
-        }
-    }
-    WinExec(k_tmexe, 1);
-}
 
 /* Alt+Tab wie Windows 3.1 ("CoolSwitch"): solange Alt gehalten wird,
    zeigt ein Kasten in der Bildmitte Symbol und Titel des Ziels, jedes
@@ -4077,6 +4063,7 @@ static void dw_free(HWND h)
     }                                   /* mit auf (je Kind war es ein    */
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
+    q_purge(h);
     w->used = 0, cw_gen++;
     dc_own_drop(h);
     prop_drop(h);
@@ -5711,7 +5698,10 @@ void kmsg_sync(void)
 }
 short API GetKeyState(short vk)
 {
-    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+    WORD sh;
+    if (ks_own && ks_own == cur_task + 1)
+        return ks_get(vk);
+    sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;

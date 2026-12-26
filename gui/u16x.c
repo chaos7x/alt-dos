@@ -318,15 +318,7 @@ short API GetPriorityClipboardFormat(WORD FAR *list, short n)
    leer) */
 short API DlgDirListComboBox(HWND d, LPSTR spec, short idc, short ids, WORD attr)
 {
-    WORD c = GetDlgItem(d, idc);
-    short n = 0;
-    (void)ids;
-    if (!c)
-        return 0;
-    SendMessage(c, 0x040B, 0, 0);                       /* CB_RESETCONTENT */
-    n = (short)SendMessage(c, 0x0405, attr & 0x7FFF,    /* CB_DIR          */
-                           (DWORD)(spec ? spec : (LPSTR)"*.*"));
-    return n >= 0;
+    return dir_list(d, spec, idc, ids, attr, 1);
 }
 BOOL API DlgDirSelectComboBox(HWND d, LPSTR out, short idc)
 {

@@ -647,6 +647,41 @@ static void inv_item(short l, short k)
     InvalidateRect(pw_[l], &r, 0);
 }
 
+/* WM_MENUSELECT und WM_ENTERIDLE wie Windows: ueber beide zeigen Programme
+   den Hilfetext des markierten Eintrags in ihrer Statuszeile (MFC setzt
+   ihn erst bei WM_ENTERIDLE). hm = 0: Menue geschlossen. Eigene Programme
+   (FX) bekommen sie nicht - jede waere eine Runde zum anderen Prozess. */
+#define WM_ENTERIDLE    0x0121
+#define MSGF_MENU       2
+#define MF_HILITE       0x0080
+#define MF_SYSMENU      0x2000
+#define MF_MOUSESELECT  0x8000U
+static BYTE mt_ms, mt_sys;                      /* zuletzt Maus, Systemmenue */
+static void msel(HWND h, HMENU hm, short k)
+{
+    struct menu FAR *m = mptr(hm);
+    WORD fl;
+    if (!wptr(h) || px_is(wptr(h)->task))
+        return;
+    if (!m) {
+        send_msg(h, WM_MENUSELECT, 0, MAKELONG(0xFFFF, 0));
+        return;
+    }
+    if (k < 0 || k >= m->n)
+        return;
+    fl = (m->it[k].flags & 0x095F) | MF_HILITE | (mt_ms ? MF_MOUSESELECT : 0) |
+         (mt_sys ? MF_SYSMENU : 0);
+    send_msg(h, WM_MENUSELECT, m->it[k].id, MAKELONG(fl, hm));
+}
+static int msel_idle(HWND h, BYTE FAR *idle, MSG FAR *msg)
+{
+    if (*idle || !wptr(h) || px_is(wptr(h)->task) || user_get_msg(msg, 0, 0, 0, 0, 0))
+        return 0;
+    *idle = 1;
+    send_msg(h, WM_ENTERIDLE, MSGF_MENU, MAKELONG(nlv ? pw_[nlv - 1] : 0, 0));
+    return 1;
+}
+
 static void pop_cut(short l)                    /* Ebenen ab l schliessen */
 {
     while (nlv > l) {
@@ -718,7 +753,12 @@ static void pop_open(struct wnd FAR *w, short k)
     mt_cur = k;
     w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     if (!m || k < 0 || k >= m->n || !(m->it[k].flags & MF_POPUP) ||
-        (m->it[k].flags & MF_GRAYED))
+        (m->it[k].flags & MF_GRAYED)) {
+        msel(HW(w - ww), w->menu, k);
+        return;
+    }
+    msel(HW(w - ww), w->menu, k);
+    if (!(m = mptr(w->menu)) || k >= m->n)
         return;
     send_msg(HW(w - ww), WM_INITMENUPOPUP, m->it[k].id, MAKELONG(k, 0));
     bar_item(w, k, &x0);
@@ -741,6 +781,7 @@ static void pop_move(short d)                   /* oberste Ebene         */
     inv_item(l, ps_[l]);
     ps_[l] = k;
     inv_item(l, k);
+    msel(mt_h, pm_[l], k);
 }
 
 /* Maus ueber den Ebenen: 1 = in einer Ebene (cmd ggf. gesetzt), 0 daneben */
@@ -758,6 +799,14 @@ static int lv_mouse(HWND own, short x, short y, BYTE up, WORD FAR *cmd)
             inv_item(l, ps_[l]);
             ps_[l] = s;
             inv_item(l, s);
+            if (s >= 0)
+                msel(own, pm_[l], s);
+            else if (l)                         /* daneben: Eintrag, der  */
+                msel(own, pm_[l - 1], ps_[l - 1]);      /* das Menue aufhaelt */
+            else if (mt_cur >= 0 && wptr(own))
+                msel(own, wptr(own)->menu, mt_cur);
+            if (l >= nlv || !mptr(pm_[l]))
+                return 1;
             if (s >= 0 && (mptr(pm_[l])->it[s].flags & MF_POPUP))
                 sub_open(own);
         }
@@ -771,8 +820,8 @@ static int lv_mouse(HWND own, short x, short y, BYTE up, WORD FAR *cmd)
     return 0;
 }
 
-/* Taste in der obersten Ebene: 1 = erledigt (cmd ggf. gesetzt), 0 = nicht
-   behandelt (links/rechts ohne Untermenue, Esc auf Ebene 0) */
+/* Taste in der obersten Ebene: 1 = erledigt (cmd ggf. gesetzt), -1 =
+   Menue schliessen, 0 = nicht behandelt (links/rechts ohne Untermenue, Esc auf Ebene 0) */
 static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
 {
     short l = TOP;
@@ -800,7 +849,9 @@ static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
             return 0;
         if (k >= 0 && !(pm->it[k].flags & (MF_GRAYED | MF_DISABLED)))
             *cmd = pm->it[k].id;
-        return 1;
+        else if (k >= 0)
+            return -1;                          /* gesperrt: wie Windows  */
+        return 1;                               /* nur schliessen         */
     }
     if (ch > ' ') {                             /* Buchstabe             */
         short k;
@@ -815,6 +866,9 @@ static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
         }
         ps_[l] = k;
         InvalidateRect(pw_[l], 0, 0);
+        msel(own, pm_[l], k);
+        if (l >= nlv || !(pm = mptr(pm_[l])) || k >= pm->n)
+            return 1;
         if (pm->it[k].flags & MF_POPUP) {
             if (sub_open(own))
                 pop_move(1);
@@ -849,18 +903,23 @@ void menu_track(HWND h, short bar, int bykey)
     struct menu FAR *m;
     static MSG msg;
     WORD cmd = 0, gen;
-    BYTE lbtn = bykey ? 0 : 1, moved = 0;
+    BYTE lbtn = bykey ? 0 : 1, moved = 0, idle = 0;
+    int lk;
     if (!w || !(m = mptr(w->menu)) || mt_on)
         return;
     send_msg(h, WM_INITMENU, w->menu, 0);
     mt_on = 1;
     mt_h = h;
+    mt_ms = !bykey;
+    mt_sys = 0;
     mt_cur = bar < 0 ? 0 : bar;
     gen = ++mt_gen;
     if (bar >= 0)
         pop_open(w, bar);
-    else
+    else {
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+        msel(h, w->menu, mt_cur);
+    }
     if (bykey && pop)
         pop_move(1);
     if (bykey && bar >= 0 && bar < m->n && !(m->it[bar].flags & (MF_POPUP | MF_GRAYED))) {
@@ -868,9 +927,15 @@ void menu_track(HWND h, short bar, int bykey)
         mt_on = 0;                      /* der Leiste: wie Windows sofort */
     }
     while (mt_on && gen == mt_gen && wptr(h)) {
+        if (msel_idle(h, &idle, &msg))
+            continue;
         if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
             PostQuitMessage(msg.wParam);
             break;
+        }
+        if (msg.hwnd == h && (msg.message == MT_MOUSE || msg.message == MT_KEY)) {
+            idle = 0;
+            mt_ms = msg.message == MT_MOUSE;
         }
         if (msg.hwnd == h && msg.message == MT_MOUSE) {
             short x = LOWORD(msg.lParam), y = HIWORD(msg.lParam), k;
@@ -913,8 +978,8 @@ void menu_track(HWND h, short bar, int bykey)
         }
         if (msg.hwnd == h && msg.message == MT_KEY) {
             BYTE ch = (BYTE)msg.wParam, sc = msg.wParam >> 8;
-            if (pop && lv_key(h, ch, sc, &cmd)) {
-                if (cmd)
+            if (pop && (lk = lv_key(h, ch, sc, &cmd)) != 0) {
+                if (cmd || lk < 0)
                     break;
                 continue;
             }
@@ -966,6 +1031,8 @@ void menu_track(HWND h, short bar, int bykey)
         mt_on = 0;
         mt_cur = -1;
     }
+    if (!mt_on)
+        msel(h, 0, 0);
     if (wptr(h))
         wptr(h)->need_ncpaint = 1, wptr(h)->ncsub = 0, pend_any = 1;
     if (cmd && wptr(h)) {
@@ -1039,7 +1106,8 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
     static MSG msg;
     struct menu FAR *m = mptr(hm);
     WORD cmd = 0, gen;
-    BYTE lbtn = (mouse & MP_TRACK) ? mbtn : mouse ? 1 : 0;
+    BYTE lbtn = (mouse & MP_TRACK) ? mbtn : mouse ? 1 : 0, idle = 0;
+    int lk;
     if (!m || !m->n || mt_on || !wptr(h))
         return 0;
     pop_close();
@@ -1047,14 +1115,22 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         return 0;
     mt_on = 1;
     mt_h = h;
+    mt_ms = mouse != 0;
+    mt_sys = !(mouse & MP_TRACK);
     mt_cur = -1;
     gen = ++mt_gen;
     if (!mouse)
         pop_move(1);
     while (mt_on && gen == mt_gen && wptr(h)) {
+        if (msel_idle(h, &idle, &msg))
+            continue;
         if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
             PostQuitMessage(msg.wParam);
             break;
+        }
+        if (msg.hwnd == h && (msg.message == MT_MOUSE || msg.message == MT_KEY)) {
+            idle = 0;
+            mt_ms = msg.message == MT_MOUSE;
         }
         if (msg.hwnd == h && msg.message == MT_MOUSE) {
             short mx = LOWORD(msg.lParam), my = HIWORD(msg.lParam);
@@ -1079,8 +1155,8 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         }
         if (msg.hwnd == h && msg.message == MT_KEY) {
             BYTE ch = (BYTE)msg.wParam, sc = msg.wParam >> 8;
-            if (lv_key(h, ch, sc, &cmd)) {
-                if (cmd)
+            if ((lk = lv_key(h, ch, sc, &cmd)) != 0) {
+                if (cmd || lk < 0)
                     break;
                 continue;
             }
@@ -1095,6 +1171,8 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         mt_on = 0;
         mt_cur = -1;
     }
+    if (!mt_on)
+        msel(h, 0, 0);
     return cmd;
 }
 

@@ -977,7 +977,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR"   # Druckmodule (Druck-DDI, 17.12.2026)
+HDSYS6="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR"   # Druckmodule (Druck-DDI, 17.12.2026; Diskette 3 war mit 6.7.1 voll)
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
@@ -1035,7 +1035,7 @@ if [ "$WITH_GUI" = 0 ]; then
     HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
     HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_printman\.exe PRINTMAN\.EXE||; s|[^ ]*/task_soundrec\.exe SOUNDREC\.EXE||; s|[^ ]*/task_cdplayer\.exe CDPLAYER\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
     HDGUI3=""
-    HDSYS3=""
+    HDSYS6=""
     echo "ohne GUI (WITH_GUI=0)"
 fi
 # Diskette 1 (startfaehig, Notfall): System, Werkzeuge in \DOS, Treiber;
@@ -1098,7 +1098,6 @@ mmd -i $IMG3 ::DOS ::DOS/MDOS ::DOS/SYSTEM
 TARGET="-i $IMG3" TO="::" copy_list "$HDGUI3" "DOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDMDOS" "DOS/MDOS/"
 TARGET="-i $IMG3" TO="::" copy_list "$HDDOS3" "DOS/"
-TARGET="-i $IMG3" TO="::" copy_list "$HDSYS3" "DOS/SYSTEM/"
 # Diskette 4: freie Schriften der Oberflaeche (fonts/, SIL OFL 1.1,
 # Wunsch des Nutzers 05.12.2026: ganz ohne Core Fonts geht es nicht)
 FONTFILES=""
@@ -1122,8 +1121,9 @@ TARGET="-i $IMG5" TO="::" copy_list "$HDMDOS5" "DOS/MDOS/"
 IMG6=$B/atdos-fd6.img
 rm -f $IMG6
 mformat -i $IMG6 -C -f 1440 -v 'AT-DOS 6' ::
-mmd -i $IMG6 ::DOS
+mmd -i $IMG6 ::DOS ::DOS/SYSTEM
 TARGET="-i $IMG6" TO="::" copy_list "$HDDOS6" "DOS/"
+TARGET="-i $IMG6" TO="::" copy_list "$HDSYS6" "DOS/SYSTEM/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
@@ -1188,7 +1188,7 @@ TARGET="" TO="c:" copy_list "$HDDOS3" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS4" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS5" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS6" "DOS/"
-TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
+TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
