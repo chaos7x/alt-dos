@@ -1700,6 +1700,12 @@ in `apps/awebank.c`, `AWE_STATUS`/`AWE_NAME` in `drivers/awe.h`, Knopf in
 CONTROL „Klang“; das Hilfethema erst mit (262). 286-tauglich gedacht, mit
 `-2` nicht gebaut.
 (265) nichts zu tun – echter Prozessorname im Info-Fenster und in MSD
+(266) offen – Mausrad und rechte Maustaste (main eaf30099 Kernel, Treiber,
+Textprogramme; 94e04c77 Oberfläche, 26.12.2026): `DH_MOUEVENT2` (52), Feld
+`wheel` in `fapi_mouevent`, MOUSE.SYS (PS/2, seriell „MZ“), USBHID.SYS und
+VMOUSE.SYS nur, wo es sie auf 5.x gibt; `gui/wheel.c` und Kontextmenüs der
+eigenen Programme. 286-tauglicher Code; Codesegment von gui/user.c ist voll,
+daher liegen dort Teile in acq_TEXT.
 (main 0783c6d4, 26.12.2026): `include/cpuname.h` braucht 32-Bit-Register
 (CPUID), alles hinter `#ifdef CPU386`; die Quellen lassen sich unverändert
 übernehmen, hier bleibt „286“ bzw. „386 oder neuer“.
