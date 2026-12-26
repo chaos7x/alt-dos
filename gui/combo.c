@@ -296,6 +296,12 @@ static void drop(struct cb *c, struct wnd FAR *w, int mouse)
         ShowWindow(c->lb, 0);
     if (!wptr(c->h))
         return;
+    /* Das Loslassen hat die Schleife oben verbraucht; unter Windows bekommt
+       es das Kombinationsfeld. Delphi faengt beim Druecken die Maus ein und
+       gibt sie erst dabei frei: in Video Launch Pad traf der naechste Klick
+       auf die Verzeichnisliste wieder das Laufwerksfeld (26.12.2026) */
+    if (mouse && !(lbtn & 1))
+        post_msg(c->h, WM_LBUTTONUP, 0, MAKELONG(w->wr.right - w->cr.left - 4, 4));
     if (!ok)
         send_msg(c->lb, 0x0407, old, 0);
     close_pos(c);
