@@ -778,11 +778,41 @@ static int gk_take(unsigned k)
     kbd_tail = (unsigned char)((kbd_tail + 1) % KBD_NBUF);
     return 1;
 }
+/* laeuft GUI.EXE in der Vordergrund-Sitzung? */
+static int gui_fg(void)
+{
+    int t;
+    const char *m, *p;
+    if (fg < 0)
+        return 0;
+    for (t = 0; t < NTASK; t++) {
+        if (task[t].state == T_FREE || task[t].session != fg)
+            continue;
+        for (p = task[t].name, m = "GUI.EXE"; *m && (*p == *m || *p == *m + 32); p++, m++)
+            ;
+        if (!*m && !*p)
+            return 1;
+    }
+    return 0;
+}
+/* Druck, Alt+Druck (kbd_irq, IF aus): Bild macht die GUI (gui/clipbd.c).
+   Haelt jemand die Taste fest, steht sie nur einmal im Puffer */
+void __far vio_prt_key(int alt)
+{
+    unsigned k = alt ? KEY_ALTPRTSC : KEY_PRTSC;
+    unsigned char n = (unsigned char)((kbd_head + 1) % KBD_NBUF);
+    if (n == kbd_tail || !gui_fg() ||
+        (kbd_head != kbd_tail && kbd_buf[(kbd_head + KBD_NBUF - 1) % KBD_NBUF] == k))
+        return;
+    kbd_buf[kbd_head] = k;
+    kbd_bufsh[kbd_head] = 0;
+    kbd_head = n;
+    vio_unwin();
+}
 int __far vio_gui_key(unsigned k)
 {
-    int t, i = k == KEY_CTRLALTDEL;
+    int i = k == KEY_CTRLALTDEL;
     unsigned char n;
-    const char *m, *p;
     if (gk_fwd[i] && gk_take(k)) {
         gk_fwd[i] = 0;
         return 0;
@@ -790,16 +820,8 @@ int __far vio_gui_key(unsigned k)
     gk_fwd[i] = 0;
     if (i && get_ticks() - gk_at[1] < 300)
         return 0;                   /* zweimal: wie Linux (systemd) sofort */
-    for (t = 0; t < NTASK; t++) {
-        if (task[t].state == T_FREE || task[t].session != fg)
-            continue;
-        for (p = task[t].name, m = "GUI.EXE"; *m && (*p == *m || *p == *m + 32); p++, m++)
-            ;
-        if (!*m && !*p)
-            break;
-    }
     n = (unsigned char)((kbd_head + 1) % KBD_NBUF);
-    if (fg < 0 || t == NTASK || n == kbd_tail)
+    if (!gui_fg() || n == kbd_tail)
         return 0;
     kbd_buf[kbd_head] = k;
     kbd_bufsh[kbd_head] = 0;

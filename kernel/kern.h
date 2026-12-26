@@ -726,6 +726,7 @@ void kbd_flush(void);
 #define KBD_NBUF 32                     /* Tastenring (kbd.c)            */
 extern unsigned short kbd_buf[KBD_NBUF];
 extern unsigned char  kbd_bufsh[KBD_NBUF], kbd_head, kbd_tail;
+void __far vio_prt_key(int alt);      /* vio.c: Druck, Alt+Druck an die GUI */
 int  __far vio_gui_key(unsigned k);     /* vio.c: Strg+Umschalt+Esc/Strg+Alt+Entf an die GUI */
 int  kbd_set_layout(unsigned sel, unsigned off);   /* fehlende Zeichen, -1 */
 int  kbd_derive(void);                  /* nach CHCP                        */
