@@ -983,7 +983,8 @@ aus dem Textmodus oder aus der DOS-Box kommt.
 - `r = GuiGetClipboardData(fmt, off, buf, n)`: liest ab `off`. Ergebnis:
   Byte im Puffer, 0 wenn es das Format nicht gibt oder am Ende.
 - `r = GuiGetClipboardSize(fmt)`: Größe in Byte, bei Text mit Null, sonst
-  eventuell aufgerundet. 0: nicht da.
+  eventuell aufgerundet. 0: nicht da. `CF_DIB` gibt es ab 6.8 auch, wenn
+  nur ein `CF_BITMAP` in der Ablage liegt.
 - `r = GuiGetClipboardHandle(fmt)`: Griff bei `CF_BITMAP` und
   `CF_PALETTE`. Er gehört der Ablage, nicht löschen.
 

@@ -2040,37 +2040,7 @@ HRES API OleCreateLinkFromData(PUNK dob, const GUID16 FAR *iid, DWORD render, WO
 /* ---- Statische Objekte (OLE2.88): nur ein Bild, kein Server ----
    Klasse {00000315-...} (Metadatei) bzw. {00000316-...} (DIB), das Bild
    liegt im Bildstrom "\2OlePres000". CF_BITMAP wird ein DIB. */
-static WORD bmp_dib(HBITMAP hb)                 /* Bitmap -> DIB am Stueck */
-{
-    WORD bm[7], h, bpp, nc;
-    DWORD row;
-    BYTE FAR *b;
-    HDC dc;
-    short n;
-    if (GetObject(hb, 14, (void FAR *)bm) < 14 || !bm[1] || !bm[2])
-        return 0;
-    bpp = (bm[4] & 255) * (bm[4] >> 8);         /* bmPlanes * bmBitsPixel  */
-    bpp = bpp <= 1 ? 1 : bpp <= 4 ? 4 : bpp <= 8 ? 8 : 24;
-    nc = bpp <= 8 ? 1 << bpp : 0;
-    row = (((DWORD)bm[1] * bpp + 31) >> 5) << 2;
-    h = GlobalAlloc(0x2042, 40 + nc * 4 + row * bm[2]);
-    if (!h)
-        return 0;
-    b = (BYTE FAR *)GlobalLock(h);
-    b[0] = 40;
-    *(WORD FAR *)(b + 4) = bm[1];
-    *(WORD FAR *)(b + 8) = bm[2];
-    b[12] = 1;
-    b[14] = (BYTE)bpp;
-    dc = GetDC(0);
-    n = GetDIBits(dc, hb, 0, bm[2], b + 40 + nc * 4, b, 0);
-    ReleaseDC(0, dc);
-    if (n <= 0) {
-        GlobalFree(h);
-        return 0;
-    }
-    return h;
-}
+WORD bmp_dib(HBITMAP hb);                       /* clipbd.c               */
 static void stat_fe(WORD FAR *fe, WORD cf)
 {
     fe[0] = cf;

@@ -45,6 +45,8 @@ HWND  API GetActiveWindow(void);
 HWND  API GetFocus(void);
 BOOL  API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
 void  API MessageBeep(WORD t);
+short API GetObject(HGDIOBJ o, short n, void FAR *buf);
+short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits, void FAR *bi, WORD use);
 WORD  API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out);
 WORD  API CreatePalette(const void FAR *lp);
 void taskmgr_key(void);                 /* user2.c                       */
@@ -284,6 +286,7 @@ BOOL API OpenClipboard(HWND h)
     return 1;
 }
 
+static void dib_free(void);
 BOOL API CloseClipboard(void)
 {
     if (!c_open || (c_wnd && !alive(c_wnd))) {
@@ -291,6 +294,7 @@ BOOL API CloseClipboard(void)
         return 0;
     }
     c_open = 0;
+    dib_free();
     if (c_chg) {
         c_chg = 0;
         if (cf_find(CF_TEXT) >= 0 && cf_find(CF_OEMTEXT) < 0)
@@ -311,6 +315,7 @@ BOOL API EmptyClipboard(void)
         return 0;
     own_destroy();
     cf_clear();
+    dib_free();
     c_own = c_wnd;
     c_chg = 1;
     fapi_call(NKD_CLIPPUT, 0, 0, 0);
@@ -456,15 +461,74 @@ static DWORD clen(WORD f, WORD h)
     return n;
 }
 
+/* Bitmap -> DIB am Stueck (auch fuer OleCreateStaticFromData, oledh.c) */
+WORD bmp_dib(HBITMAP hb)
+{
+    WORD bm[7], h, bpp, nc;
+    DWORD row;
+    BYTE FAR *b;
+    HDC dc;
+    short n;
+    if (GetObject(hb, 14, (void FAR *)bm) < 14 || !bm[1] || !bm[2])
+        return 0;
+    bpp = (bm[4] & 255) * (bm[4] >> 8);         /* bmPlanes * bmBitsPixel  */
+    bpp = bpp <= 1 ? 1 : bpp <= 4 ? 4 : bpp <= 8 ? 8 : 24;
+    nc = bpp <= 8 ? 1 << bpp : 0;
+    row = (((DWORD)bm[1] * bpp + 31) >> 5) << 2;
+    h = GlobalAlloc(0x2042, 40 + nc * 4 + row * bm[2]);
+    if (!h)
+        return 0;
+    b = (BYTE FAR *)GlobalLock(h);
+    b[0] = 40;
+    *(WORD FAR *)(b + 4) = bm[1];
+    *(WORD FAR *)(b + 8) = bm[2];
+    b[12] = 1;
+    b[14] = (BYTE)bpp;
+    dc = GetDC(0);
+    n = GetDIBits(dc, hb, 0, bm[2], b + 40 + nc * 4, b, 0);
+    ReleaseDC(0, dc);
+    if (n <= 0) {
+        GlobalFree(h);
+        return 0;
+    }
+    return h;
+}
+
+/* CF_DIB fuer FAPI-Programme aus CF_BITMAP bilden (Schreibprogramm: Bild aus
+   Paintbrush einfuegen). Win16-Programme sehen es wie unter Windows 3.1
+   nicht. Bleibt bis zum naechsten Bild oder CloseClipboard. */
+static WORD d_h, d_bmp;
+static void dib_free(void)
+{
+    if (d_h)
+        GlobalFree(d_h);
+    d_h = d_bmp = 0;
+}
+static WORD cdata(WORD f)
+{
+    WORD b;
+    if (is_obj(f))
+        return 0;
+    if (f != 8 || cf_find(8) >= 0 || cf_find(CF_BITMAP) < 0)
+        return GetClipboardData(f);
+    b = GetClipboardData(CF_BITMAP);
+    if (b != d_bmp || !d_h) {
+        dib_free();
+        d_bmp = b;
+        d_h = b ? bmp_dib(b) : 0;
+    }
+    return d_h;
+}
+
 DWORD API GnClipSize(WORD f)
 {
-    WORD h = is_obj(f) ? 0 : GetClipboardData(f);
+    WORD h = cdata(f);
     return h ? clen(f, h) : 0;
 }
 
 WORD API GnClipGet(WORD f, DWORD off, BYTE FAR *p, WORD n)
 {
-    WORD h = is_obj(f) ? 0 : GetClipboardData(f);
+    WORD h = cdata(f);
     DWORD len = h ? clen(f, h) : 0;
     if (off >= len)
         return 0;
