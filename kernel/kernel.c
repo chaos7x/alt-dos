@@ -2023,6 +2023,7 @@ static unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
    ohne 387 steht MSW.EM, jeder ESC-Befehl kommt als #NM; exc7 ruft dann
    fpu_emu mit dem Registerrahmen. Der Zustand je Task liegt wie beim 387
    in TD_FPU, der Treiber haelt den des letzten Tasks bei sich. */
+static void kseg_give(int k);
 static int drv_of(unsigned dsel);
 static void pic_update(void);
 extern void drv_call(unsigned code_sel, unsigned data_sel, unsigned entry,
@@ -6592,6 +6593,12 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         kseg_own[n] = (unsigned char)(0x80 | (drv_of(dsel) + 1));
         return KSEG_IDX(n) * 8;
     }
+    case DH_PHYSFREE:
+        n = (bx >> 3) - KSEG_IDX(0);
+        if (n >= NKSEG || kseg_own[n] != (unsigned char)(0x80 | (drv_of(dsel) + 1)))
+            return 1;
+        kseg_give(n);
+        return 0;
     case DH_KSEG:                       /* Kernelsegment ohne DMA-Bedingung */
         n = kseg_alloc(bx ? bx : 0x10000UL);
         goto kown;
@@ -6661,6 +6668,22 @@ int nifsmod;
 
 static unsigned ld_new;                 /* Bit n: Blockgeraet n neu       */
 
+/* Segment k eines Treibers zurueck (DH_KSEG, DH_DMABUF, DH_PHYSMAP) */
+static void kseg_give(int k)
+{
+    unsigned long b = desc_base(&gdt[KSEG_IDX(k)]);
+    unsigned np = (unsigned)(((b & 0xFFF) + sel_limit(KSEG_IDX(k) * 8) + 0x1000UL) >> 12);
+    if (kseg_own[k] & 0x80) {           /* eingeblendete Register        */
+        unsigned short w[8];
+        win_save(w);
+        pg_mmio_free(b, np);
+        win_restore(w);
+    } else
+        mem_free(b >> 12, np);
+    gdt[KSEG_IDX(k)].access = 0;
+    kseg_own[k] = 0;
+}
+
 /* Treiber d ist weg (entladen oder INIT gescheitert): alles zurueck, was
    er ueber DevHlp angemeldet oder geholt hat, dann sein Platz */
 static void drv_drop(int d)
@@ -6674,19 +6697,8 @@ static void drv_drop(int d)
         }
     res_free(d, 0, 0);
     for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
-        if ((kseg_own[k] & 0x7F) == d + 1) {
-            unsigned long b = desc_base(&gdt[KSEG_IDX(k)]);
-            unsigned np = (unsigned)(((b & 0xFFF) + sel_limit(KSEG_IDX(k) * 8) + 0x1000UL) >> 12);
-            if (kseg_own[k] & 0x80) {   /* eingeblendete Register      */
-                unsigned short w[8];
-                win_save(w);
-                pg_mmio_free(b, np);
-                win_restore(w);
-            } else
-                mem_free(b >> 12, np);
-            gdt[KSEG_IDX(k)].access = 0;
-            kseg_own[k] = 0;
-        }
+        if ((kseg_own[k] & 0x7F) == d + 1)
+            kseg_give(k);
     if (aud_drv == d)
         aud_reset();
     net_drop(d);

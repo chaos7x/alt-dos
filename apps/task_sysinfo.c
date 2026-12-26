@@ -483,7 +483,7 @@ static short drv_ddi(WORD i) { return di.kind == 1 && !DosDrvDdi(i, &dd); }
 static const struct { const char *name, *art, *desc; } dt[] = {
     { "AHA154X.SYS", "Laufwerke", "Adaptec AHA-154x, BusLogic (SCSI)" },
     { "IDE.SYS", "Laufwerke", "IDE/ATAPI, MFM, RLL, ESDI" },
-    { "NCR5380.SYS", "Laufwerke", "Trantor T130B (SCSI)" },
+    { "NCR5380.SYS", "Laufwerke", "NCR 5380/53C400 (SCSI)" },
     { "MOUSE.SYS", "Eingabe", "Maus (PS/2, seriell, Bus)" },
     { "W32.SYS", "Grafik", "Tseng ET4000/W32" },
     { "CIRRUS.SYS", "Grafik", "Cirrus Logic GD5426-5480" },

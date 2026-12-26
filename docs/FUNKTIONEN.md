@@ -2568,7 +2568,8 @@ dem Controller spricht), `DH_AUDREG` (Audiogerät anmelden), `DH_FPUEMU`
 Treiber) und `DH_KBDEVENT` (Tastatur, die nicht am 8042 hängt), seit
 23.12.2026 `DH_COMREG` (serielle Anschlüsse COM5–9 an-/abmelden,
 `include/comddi.h`, `docs/DDI.md`), seit 24.12.2026 `DH_CDDA`
-(Spurverzeichnis und Audiorahmen einer CD lesen, ISO9660.IFS). Die
+(Spurverzeichnis und Audiorahmen einer CD lesen, ISO9660.IFS), seit 6.8
+`DH_PHYSFREE` (Eingeblendetes wieder ausblenden, NCR5380.SYS). Die
 übrigen stehen unten bei Netz, Box-Modulen und Busdiensten; maßgeblich ist
 `include/drv.h`.
 
@@ -2741,9 +2742,11 @@ sehen die Laufwerke über den Redirector, auch zum Schreiben – auch eine
 schon laufende Box sieht ein später eingehängtes Laufwerk beim nächsten
 Programm. Ein beschreibbar eingehängtes Abbild kann sonst niemand öffnen. In
 `LINUX.MAC`: `mount` und `umount`. Auf Setup-Diskette 2.
-`NCR5380.SYS` (in Arbeit) spricht SCSI-Karten mit NCR 5380/53C400 an,
-zunächst den Trantor T130B (Ports 350h/340h/250h/240h, `/P:340` legt fest),
-Byte für Byte per PIO.
+`NCR5380.SYS` spricht ISA-SCSI-Karten mit NCR 5380/53C400 ohne Busmaster an:
+Trantor T130B (Ports 350h/340h/250h/240h, `/P:340` legt fest) und seit 6.8
+die Karten mit Registern im Speicherfenster ihres BIOS (C800h–DC00h,
+`/M:D800` legt fest): Trantor T128 und T130, Longshine LCS-6821N, Rancho
+RT1000B, Corel LS2000.
 Busdienste (6.0): Der Kernel durchsucht beim Start den PCI-Bus
 (Mechanismus 1, bei frühen Intel-Boards wie dem ASUS PCI/I-486SP3
 auch Mechanismus 2; auch hinter PCI-PCI-Brücken; auf ISA-Rechnern wird

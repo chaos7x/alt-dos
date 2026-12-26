@@ -243,7 +243,7 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0102      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x0103      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -372,6 +372,9 @@ struct gfx_xmode {
 #define RES_IO          1
 #define RES_DMA         2
 #define RES_IRQ         3
+#define RES_MEM         4               /* seit DDI 1.3: Speicher unter 1 MB,
+                                           Anfang als Segment, Laenge in
+                                           Paragraphen                      */
 #define DH_CPTAB        21          /* IFS-Module: BX = 0 -> Selektor, 1 -> Offset
                                        der Unicode-Tabelle der aktiven Codepage
                                        (80h-FFh, 128 Worte); Selektor 0 = CP437 */
@@ -389,6 +392,11 @@ struct gfx_xmode {
                                        Gilt in jedem Adressraum, auch in der
                                        Interruptroutine. DEVLOAD /U gibt es
                                        frei. */
+#define DH_PHYSFREE     51          /* BX = Selektor von DH_PHYSMAP: wieder
+                                       ausblenden (seit DDI 1.3), z. B. bei
+                                       der Suche nach einer Karte -> AX = 0,
+                                       1 = gehoert dem Treiber nicht.
+                                       Danach nicht mehr benutzen.       */
 #define DH_KLOG         31          /* BX = Text (DS des Treibers), CX = Laenge:
                                        nur ins Protokoll (DMESG), nicht auf
                                        den Bildschirm - auch aus dem IRQ */

@@ -65,6 +65,7 @@ static const char *const catn[NCAT] = {
 #define R_IO  1                         /* wie in struct fapi_res         */
 #define R_DMA 2
 #define R_IRQ 3
+#define R_MEM 4
 struct res { unsigned char type; unsigned start, len; };
 #define NRESD 10
 struct dev {
@@ -809,7 +810,7 @@ struct row {
 #define NROW 260
 static struct row rw[NROW];
 static short nrow, cur, top, view;
-static unsigned char catopen[NCAT], devopen[NDEV], resopen[4], rootopen = 1;
+static unsigned char catopen[NCAT], devopen[NDEV], resopen[5], rootopen = 1;
 static HWND hmain, htree;
 static HMENU hmenu, mview, mact, mpop;
 static HFONT hf;
@@ -845,11 +846,11 @@ static void conn(short par, short depth)        /* Geraete an par         */
             conn(d, depth + 1);
     }
 }
-static const char *const rtn[4] = { "", "Ein-/Ausgabe (E/A)", "Direkter Speicherzugriff (DMA)",
-                                    "Interruptanforderung (IRQ)" };
+static const char *const rtn[5] = { "", "Ein-/Ausgabe (E/A)", "Direkter Speicherzugriff (DMA)",
+                                    "Interruptanforderung (IRQ)", "Speicher" };
 static void build(void)
 {
-    static const unsigned char rto[3] = { R_DMA, R_IO, R_IRQ };
+    static const unsigned char rto[4] = { R_DMA, R_IO, R_IRQ, R_MEM };
     short i, k, c, n;
     unsigned mask, t;
     ul lastkey, key, best;
@@ -875,7 +876,7 @@ static void build(void)
     else if (rootopen && view == V_CONN)
         conn(-1, 1);
     else if (rootopen)
-        for (k = 0; k < 3; k++) {
+        for (k = 0; k < 4; k++) {
             t = rto[k];
             r = newrow(K_RTYPE, 1, t, IC_RES);
             r->kids = 1;
@@ -911,6 +912,13 @@ static void build(void)
         cur = nrow - 1;
 }
 
+static void add_mem(char *d, const struct res *r)
+{
+    addx(d, r->start, 4);
+    add(d, "0 - ");
+    addx(d, r->start + r->len - 1, 4);
+    add(d, "F");
+}
 static void row_text(struct row *r)     /* -> tx                          */
 {
     struct res *s;
@@ -927,6 +935,10 @@ static void row_text(struct row *r)     /* -> tx                          */
             addx(tx, s->start, 4);
             add(tx, " - ");
             addx(tx, s->start + s->len - 1, 4);
+            add(tx, "]  ");
+        } else if (s->type == R_MEM) {      /* Segment, Paragraphen     */
+            add(tx, "[");
+            add_mem(tx, s);
             add(tx, "]  ");
         } else {
             if (s->start < 10)
@@ -1400,12 +1412,14 @@ static void add_range(struct res *r)
             add(line, " - ");
             addx(line, r->start + r->len - 1, 4);
         }
-    } else
+    } else if (r->type == R_MEM)
+        add_mem(line, r);
+    else
         two(line, r->start);
 }
 static void page_res(HDC dc, struct dev *d, short w, short h)
 {
-    static const char *const tn[4] = { "", "E/A-Bereich", "DMA", "IRQ" };
+    static const char *const tn[5] = { "", "E/A-Bereich", "DMA", "IRQ", "Speicher" };
     short y = TABH + 58, i, j, k, n = 0, b = y + 18 + 16 + NRESD * 15 + 6;
     struct res *a, *c;
     if (!d->nr) {

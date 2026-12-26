@@ -12,16 +12,29 @@
  * erreichbar), Blockzaehler Basis+1. Scheitert der Blockbetrieb, schaltet
  * der Treiber auf PIO zurueck (Meldung); /PIO erzwingt PIO. Laesst ein
  * Geraet auf sich warten (Platte sucht, CD laeuft an), schlaeft der Task
- * kurz (ProcBlock mit Frist), andere laufen weiter. Geplant: die Karten
- * mit Registern im
- * Speicherfenster (Longshine LCS-6821N, Rancho RT1000B) ueber eine DevHlp
- * fuer physischen Speicher (wie PhysToVirt bei OS/2).
+ * kurz (ProcBlock mit Frist), andere laufen weiter.
+ *
+ * Seit 6.8 auch Karten mit Registern im 16-KB-Fenster des Karten-BIOS
+ * (C800h-DC00h), eingeblendet wird per DH_PHYSMAP nur die eine Seite mit
+ * den Registern:
+ *   53C400 (Longshine LCS-6821N, Rancho RT1000B, Corel LS2000, Trantor
+ *   T130): 5380 bei 3880h, Puffer 3900h (128 Byte), Steuerung 3980h,
+ *   Blockzaehler 3981h
+ *   Trantor T128 (5380 mit eigener Logik): Steuerung 1C00h, Status 1C20h
+ *   (Bit 2 = 512 Byte bereit, Bit 1 = Zeit abgelaufen), 5380 bei 1D00h,
+ *   jedes Register 32 Byte breit, Daten 1E00h-1FFFh
+ * Anordnung nachgelesen in Linux (g_NCR5380.c, t128.c) und 86Box, Code
+ * eigen.
  *
  * Erkennung, erst lesen: Ein freier Port liefert FFh. Beim 5380 sind im
  * Moduswert Bit 6 (Zielmodus) und im Zielbefehlsregister die Bits 4-6
  * gelesen 0. Erst dann dient das Zielbefehlsregister als Probe: Es wirkt
  * nur im Zielmodus auf den Bus, als Initiator ist Schreiben harmlos.
- * DEVICE=NCR5380.SYS /P:340 prueft nur diese Adresse.
+ * Im Speicher koennte dort RAM einer anderen Karte liegen: geschrieben wird
+ * erst, wenn alle Register zu einem ruhenden 5380 passen, und "Phase
+ * passt" muss dem Zielbefehlsregister folgen.
+ * DEVICE=NCR5380.SYS /P:340 prueft nur diesen Port, /M:D800 nur dieses
+ * Fenster.
  */
 #include "drvlib.h"
 #include "drvinfo.h"
@@ -58,6 +71,11 @@
 #define C4_DIR    0x40                  /* Richtung: zum Rechner        */
 #define C4_NRDY   0x04                  /* Puffer nicht bereit          */
 #define C4_5380   0x80                  /* 5380-Register erreichbar     */
+/* Trantor T128 (ab Fenster + 1C00h) */
+#define T1_STAT   0x20                  /* Status                       */
+#define T1_RDY    0x04                  /* 512 Byte bereit              */
+#define T1_TIM    0x02                  /* Zeit abgelaufen              */
+#define T1_CLR    0x02                  /* Steuerung: das loeschen      */
 #define CS_RST    0x80
 #define CS_BSY    0x40
 #define CS_REQ    0x20
@@ -77,6 +95,11 @@
 static const unsigned t130b_ports[] = { 0x350, 0x340, 0x250, 0x240 };
 
 static unsigned base, r5;               /* Kartenbasis, 5380-Register   */
+static unsigned msel;                   /* Speicherfenster, 0 = Ports   */
+static unsigned rbuf;                   /* Puffer (Port bzw. Stelle)    */
+static unsigned char rsh;               /* Registerabstand (T128: 5)    */
+static unsigned bsize;                  /* Block: 128, T128 512 Byte    */
+static unsigned mseg;                   /* Fenster (Segment)            */
 static unsigned char blockmode;         /* 53C400-Puffer benutzen       */
 static unsigned char target[DRV_MAXUNITS];
 static unsigned bsz[DRV_MAXUNITS];
@@ -87,8 +110,27 @@ static char line[128];
 static unsigned char cdb[12];
 
 
-#define IN(r)       inp(r5 + (r))
-#define OUT(r, v)   outp(r5 + (r), (unsigned char)(v))
+#define MREG(o)     (*(volatile unsigned char __far *)MK_FP(msel, o))
+#define T128        (rsh != 0)
+
+/* Register der Karte: Port oder Stelle im Speicherfenster */
+static unsigned char rd(unsigned o)
+{
+    return msel ? MREG(o) : (unsigned char)inp(o);
+}
+static void wr(unsigned o, unsigned char v)
+{
+    if (msel)
+        MREG(o) = v;
+    else
+        outp(o, v);
+}
+#define IN(r)       rd(r5 + ((r) << rsh))
+#define OUT(r, v)   wr(r5 + ((r) << rsh), (unsigned char)(v))
+
+static void far_cpy(void __far *dst, const void __far *src, unsigned n);
+#pragma aux far_cpy = "push ds" "mov ds,dx" "rep movsb" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify [__di __si __cx];
 
 /* kurz warten, dann schlafen: bis (CSBS & m) == v; t Takte; 0 = ok */
 static int wait_bus(unsigned char m, unsigned char v, unsigned t)
@@ -126,15 +168,69 @@ static int looks_like_t130b(unsigned b)
     outp(r + R_TCR, 0x00);
     return 1;
 }
+
+/* Sitzt hinter dem Fenster msel ein 5380 (r5, rsh stehen)? Erst nur lesen.
+   Der Bus muss nicht frei sein: das BIOS der Longshine laesst das letzte
+   Geraet in der Meldungsphase haengen */
+static int looks_like_mem(void)
+{
+    unsigned char tcr = IN(R_TCR), cs = IN(R_CSBS), bs = IN(R_BSR);
+    unsigned char ph = (cs >> 2) & 7, m0, m2;
+
+    if (IN(R_ICR) || IN(R_MR) || (tcr & 0x70) || (cs & (CS_RST | CS_SEL)))
+        return 0;
+    if (!(bs & BSR_PHSM) != (ph != (tcr & 7)))
+        return 0;                       /* Nullen fallen hier durch     */
+    OUT(R_TCR, ph ^ 2);
+    if ((IN(R_TCR) & 0x0F) != (ph ^ 2))
+        return 0;                       /* ROM                          */
+    m2 = IN(R_BSR);
+    OUT(R_TCR, (IN(R_CSBS) >> 2) & 7);
+    m0 = IN(R_BSR);
+    if ((IN(R_TCR) & 8) == 0 && (m0 & BSR_PHSM) && !(m2 & BSR_PHSM))
+        return 1;
+    OUT(R_TCR, tcr);                    /* war RAM: zuruecklegen        */
+    return 0;
+}
+
+/* Speicherfenster suchen; only = nur dieses Segment. 1 = gefunden */
+static int find_mem(unsigned only)
+{
+    unsigned s, k, seg;
+    for (s = 0xC800; s <= 0xDC00; s += 0x400) {
+        if (only && only != s)
+            continue;
+        for (k = 0; k < 2; k++) {       /* 53C400, T128                 */
+            seg = s + (k ? 0x100 : 0x300);
+            msel = devhlp(DH_PHYSMAP, seg >> 12, 0x1000, seg << 4);
+            if (!msel)
+                return 0;               /* kein Platz, 5.x              */
+            rsh = k ? 5 : 0;
+            r5 = k ? 0xD00 : 0x880;
+            if (looks_like_mem() && claim(RES_MEM, s, 0x400) != 1) {
+                base = k ? 0xC00 : 0x980;
+                rbuf = k ? 0xE00 : 0x900;
+                bsize = k ? 512 : 128;
+                mseg = s;
+                return 1;
+            }
+            devhlp(DH_PHYSFREE, 0, msel, 0);
+            msel = 0;
+        }
+    }
+    rsh = 0;
+    return 0;
+}
 #pragma code_seg("_TEXT", "CODE")
 
-/* Status des 53C400: kurz warten, dann schlafen, bis (Status & m) == v */
+/* Status des 53C400 bzw. T128: kurz warten, dann schlafen, bis
+   (Status & m) == v */
 static int c4_wait(unsigned char m, unsigned char v, unsigned t)
 {
     unsigned start = ticks(), spin;
     for (;;) {
         for (spin = 0; spin < 2000; spin++)
-            if ((inp(base + C4_CTL) & m) == v)
+            if ((rd(T128 ? base + T1_STAT : base + C4_CTL) & m) == v)
                 return 0;
         if ((unsigned)(ticks() - start) > t)
             return -1;
@@ -143,11 +239,44 @@ static int c4_wait(unsigned char m, unsigned char v, unsigned t)
     }
 }
 
-/* len Bytes (Vielfaches von 128) im Blockbetrieb; Phase steht im TCR.
+/* Puffer <-> Speicher, n Bytes */
+static void bufcpy(int out, unsigned sel, unsigned off, unsigned n)
+{
+    if (msel) {
+        if (out)
+            far_cpy(MK_FP(msel, rbuf), MK_FP(sel, off), n);
+        else
+            far_cpy(MK_FP(sel, off), MK_FP(msel, rbuf), n);
+    } else if (out)
+        outsb_far(rbuf, sel, off, n);
+    else
+        insb_far(rbuf, MK_FP(sel, off), n);
+}
+
+/* T128: n Bloecke zu 512 Byte; der 5380 ist im DMA-Betrieb. 0 = ok */
+static int t128_blocks(int out, unsigned sel, unsigned off, unsigned n)
+{
+    unsigned t;
+    for (; n; n--, off += 512) {
+        if (c4_wait(T1_RDY, T1_RDY, 300))
+            return -1;
+        bufcpy(out, sel, off, 512);
+    }
+    if (rd(base + T1_STAT) & T1_TIM)
+        return -1;
+    /* Senden: erst wenn das Ziel die Phase verlaesst, sind alle Bytes weg */
+    if (out)
+        for (t = ticks(); IN(R_BSR) & BSR_PHSM; )
+            if ((unsigned)(ticks() - t) > 300)
+                return -1;
+    return 0;
+}
+
+/* len Bytes (Vielfaches von bsize) im Blockbetrieb; Phase steht im TCR.
    0 = ok, sonst ist der Bus zurueckgesetzt (Aufrufer wiederholt per PIO) */
 static int block_xfer(int out, unsigned sel, unsigned off, unsigned len)
 {
-    unsigned n = len >> 7, i;
+    unsigned n = len / bsize, i;
 
     /* Reihenfolge wie im Datenblatt (und bei Linux): erst den 5380 in den
        DMA-Betrieb und starten, dann Richtung und Blockzaehler - der 53C400
@@ -161,27 +290,32 @@ static int block_xfer(int out, unsigned sel, unsigned off, unsigned len)
         OUT(R_ICR, 0);
         OUT(R_SDIR, 0);
     }
-    outp(base + C4_CTL, out ? 0 : C4_DIR);
-    outp(base + C4_BLK, (unsigned char)n);
+    if (T128) {
+        if (t128_blocks(out, sel, off, n))
+            goto fail;
+        goto done;
+    }
+    wr(base + C4_CTL, out ? 0 : C4_DIR);
+    wr(base + C4_BLK, (unsigned char)n);
     for (i = 0; i < n; i++) {
         if (c4_wait(C4_NRDY, 0, 300))
             goto fail;
-        if (out)
-            outsb_far(base + C4_BUF, sel, off + (i << 7), 128);
-        else
-            insb_far(base + C4_BUF, MK_FP(sel, off + (i << 7)), 128);
+        bufcpy(out, sel, off + (i << 7), 128);
     }
     if (out && c4_wait(C4_NRDY, 0, 300))    /* letzter Block gesendet  */
         goto fail;
     if (c4_wait(C4_5380, C4_5380, 300))
         goto fail;
+done:
     OUT(R_MR, 0);
     OUT(R_ICR, 0);
     IN(R_RPI);
     return 0;
 fail:
     OUT(R_MR, 0);
-    outp(base + C4_CTL, 0);
+    wr(base + C4_CTL, T128 ? T1_CLR : 0);
+    if (T128)
+        wr(base + C4_CTL, 0);
     OUT(R_ICR, ICR_RST);                /* Bus zuruecksetzen            */
     delay(1);
     OUT(R_ICR, 0);
@@ -289,13 +423,13 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
         case PH_DATAOUT:
         case PH_DATAIN:
             /* READ CD (dlimit): ganze Bloecke, den Rest per PIO */
-            if (blockmode && di == 0 && len >= 128 && (dlimit || !(len & 127))) {
-                if (block_xfer(ph == PH_DATAOUT, sel, off, len & ~127U)) {
+            if (blockmode && di == 0 && len >= bsize && (dlimit || !(len & (bsize - 1)))) {
+                if (block_xfer(ph == PH_DATAOUT, sel, off, len & ~(bsize - 1))) {
                     blockmode = 0;      /* zurueck auf PIO, Aufrufer wiederholt */
                     dputs("NCR5380.SYS: Blockbetrieb gescheitert, weiter mit PIO\n");
                     return SCSI_FAIL;
                 }
-                di = len & ~127U;
+                di = len & ~(bsize - 1);
                 t0 = ticks();
                 c = 0;
                 break;
@@ -392,8 +526,9 @@ static void init(void)
 {
     struct drv_req __far *r = REQ;
     unsigned char __far *buf = MK_FP(r->buf_sel, r->buf_off);
-    unsigned i, id, n = 0, only = 0;
+    unsigned i, id, n = 0, only = 0, onlym = 0;
     int k;
+    static const char hx[] = "C800CC00D000D400D800DC00";
     char *p;
 
     r->units = 0;
@@ -401,27 +536,49 @@ static void init(void)
     else if (has_opt(r->args, "/P:340")) only = 0x340;
     else if (has_opt(r->args, "/P:250")) only = 0x250;
     else if (has_opt(r->args, "/P:240")) only = 0x240;
+    for (i = 0; i < 6; i++) {           /* /M:C800 ... /M:DC00          */
+        static char mo[8] = "/M:";
+        for (k = 0; k < 4; k++)
+            mo[3 + k] = hx[i * 4 + k];
+        if (has_opt(r->args, mo))
+            onlym = 0xC800 + i * 0x400;
+    }
     base = 0;
+    bsize = 128;
     for (i = 0; i < sizeof(t130b_ports) / sizeof(t130b_ports[0]); i++)
-        if ((!only || only == t130b_ports[i]) && looks_like_t130b(t130b_ports[i]) &&
+        if (!onlym && (!only || only == t130b_ports[i]) && looks_like_t130b(t130b_ports[i]) &&
             claim(RES_IO, t130b_ports[i], 16) != 1) {   /* nicht doppelt geladen */
             base = t130b_ports[i];
             break;
         }
-    if (!base) {
+    if (base) {
+        r5 = base + 8;
+        rbuf = base + C4_BUF;
+    } else if (only || !find_mem(onlym)) {
         r->status = DRV_ERR_NODEV;
         return;
     }
-    r5 = base + 8;
     OUT(R_MR, 0);
     OUT(R_ICR, 0);
     OUT(R_TCR, 0);
     IN(R_RPI);
     blockmode = !has_opt(r->args, "/PIO");
-    outp(base + C4_CTL, 0);             /* 53C400: schreiben, kein IRQ  */
-    claim(RES_IO, base, 16);
-    p = scat(line, "  NCR 53C400 (Trantor T130B) an Port ");
-    p = hex3(p, base);
+    wr(base + C4_CTL, 0);               /* 53C400: schreiben, kein IRQ  */
+    if (IN(R_CSBS) & CS_BSY) {          /* BIOS liess ein Geraet haengen */
+        OUT(R_ICR, ICR_RST);
+        delay(1);
+        OUT(R_ICR, 0);
+        IN(R_RPI);
+        delay(50);                      /* Geraete erholen sich         */
+    }
+    if (msel) {
+        p = scat(line, T128 ? "  Trantor T128 im Speicher ab " : "  NCR 53C400 im Speicher ab ");
+        p = hex(p, mseg, 4);
+        p = scat(p, ":0000");
+    } else {
+        p = scat(line, "  NCR 53C400 (Trantor T130B) an Port ");
+        p = hex3(p, base);
+    }
     scat(p, blockmode ? "h, Blockbetrieb\n" : "h, PIO\n");
     dputs(line);
 
@@ -689,7 +846,8 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISK, DRVB_ISA, DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT,
-                     "NCR 53C400 (Trantor T130B)", base, 0, 0xFF, 0xFFFF);
+                     !msel ? "NCR 53C400 (Trantor T130B)" : T128 ? "NCR 5380 (Trantor T128)" :
+                     "NCR 53C400 (Speicherfenster)", msel ? 0 : base, 0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

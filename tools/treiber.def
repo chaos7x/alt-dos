@@ -53,7 +53,9 @@ REM Auch PCI-Karten (CMD 64x, Promise) und 3./4. Kanal (IRQ mit /I3:11
 REM /I4:10), /NOEXT = nur die ersten beiden
 BASEDEV=IDE.SYS
 @treiber NCR5380.SYS PLATTE AN
-REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block
+REM NCR 5380/53C400 (ISA): Trantor T128/T130/T130B, Longshine LCS-6821N,
+REM Rancho RT1000B, Corel LS2000. /P:350|340|250|240 nur dieser Port,
+REM /M:C800-DC00 nur dieses Speicherfenster, /PIO ohne Block
 BASEDEV=NCR5380.SYS
 @treiber AIC6360.SYS PLATTE AN
 REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).

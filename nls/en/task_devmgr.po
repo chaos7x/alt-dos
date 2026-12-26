@@ -553,6 +553,9 @@ msgstr "no interrupt"
 msgid "Unterstⁿtzt:"
 msgstr "Supports:"
 
+msgid "Speicher"
+msgstr "Memory"
+
 msgid "E/A-Bereich"
 msgstr "I/O range"
 

@@ -499,7 +499,9 @@ static void detail(unsigned k)
                     if (!same_name(rs.owner, si.drivers[i]))
                         continue;
                     ap(v, v[0] ? ", " : "  ");
-                    if (rs.type == 1) {
+                    if (rs.type == 1 || rs.type == 4) {
+                        if (rs.type == 4)
+                            ap(v, "Segment ");
                         aphex(v, rs.start);
                         if (rs.len > 1) {
                             ap(v, "-");

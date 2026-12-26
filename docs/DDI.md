@@ -48,7 +48,7 @@ die Klassen unten setzen darauf auf.
 
 **Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
 `DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
-mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.2).
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.3).
 Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.

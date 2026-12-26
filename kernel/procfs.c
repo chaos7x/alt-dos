@@ -771,7 +771,7 @@ static void iorng(const char __far *n, unsigned long a, unsigned long sz)
     iorng((const char __far *)MK_FP(KCODEI, (unsigned)f_), a, s); } while (0)
 static void g_iomem(void)
 {
-    unsigned i;
+    unsigned i, ty, st, ln;
     int d;
     for (i = 0; i < e820_n && i < E820_MAX; i++) {
         struct e820 *e = &e820_map[i];
@@ -811,6 +811,9 @@ static void g_iomem(void)
             if (dbase(DRVC_IDX(d) + 1) != dbase(DRVC_IDX(d)))
                 iorng(drv[d].name, dbase(DRVC_IDX(d) + 1), (unsigned long)c[1].limit + 1);
         }
+    for (i = 0; (d = res_get(i, &ty, &st, &ln)) >= 0; i++)
+        if (ty == RES_MEM && d < NDRV)  /* Speicherfenster von Karten    */
+            iorng(drv[d].name, (unsigned long)st << 4, (unsigned long)ln << 4);
 }
 
 /* kernel.c: ein Auftrag an Treiber d ist fertig (nur mit PROCFS=) */

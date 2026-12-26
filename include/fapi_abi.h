@@ -1416,7 +1416,8 @@ struct fapi_pcidev {
     unsigned char  irq;             /* Register 3Ch, FFh = keiner       */
 };
 struct fapi_res {
-    unsigned char  type;            /* 1 Ports, 2 DMA, 3 IRQ            */
+    unsigned char  type;            /* 1 Ports, 2 DMA, 3 IRQ, seit 6.8
+                                       4 Speicher (Segment, Paragraphen) */
     unsigned char  rsv;
     unsigned short start, len;
     char           owner[13];       /* Treiberdatei                     */

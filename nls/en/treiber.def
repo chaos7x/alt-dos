@@ -25,7 +25,9 @@ REM UDMA 2), /NODMA turns DMA off, /NOIRQ = polling mode
 REM Also PCI cards (CMD 64x, Promise) and 3rd/4th channel (IRQ by /I3:11
 REM /I4:10), /NOEXT = only the first two
 @treiber NCR5380.SYS
-REM Trantor T130B (NCR 53C400). /P:350|340|250|240 port, /PIO without block
+REM NCR 5380/53C400 (ISA): Trantor T128/T130/T130B, Longshine LCS-6821N,
+REM Rancho RT1000B, Corel LS2000. /P:350|340|250|240 only this port,
+REM /M:C800-DC00 only this memory window, /PIO no block mode
 @treiber AIC6360.SYS
 REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).
 REM /P:340|140 port, /I:9-12 IRQ, /ID:n own ID, /NOIRQ = polling mode

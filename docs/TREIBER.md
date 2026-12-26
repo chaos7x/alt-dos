@@ -324,6 +324,31 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     AHA-1520A. Die Advanced Core AC-520 (AIC-6360) läuft ohne Zutun mit
     `AIC6360.SYS`.
 
+- `NCR5380.SYS` mit Speicherfenster (6.8, 26.12.2026): Trantor T128 und
+  T130, Longshine LCS-6821N, Rancho RT1000B, Corel LS2000. Bisher ging
+  nur der T130B über Ports.
+  - Zwei Bauarten: 53C400 im Fenster (5380 bei 3880h, Puffer 3900h,
+    Steuerung 3980h) und Trantor T128 (Steuerung 1C00h, 5380 bei 1D00h mit
+    32 Byte je Register, Daten 1E00h, Blöcke zu 512 Byte). Alle Zugriffe
+    laufen über `rd`/`wr`/`bufcpy`, der Rest des Treibers ist gemeinsam.
+  - Suche C800h–DC00h in 16-KB-Schritten nach den Ports. `DH_PHYSMAP`
+    blendet je Versuch nur die eine Seite mit den Registern ein,
+    `DH_PHYSFREE` (51, neu) gibt sie wieder her: am Ende ist eine Seite
+    belegt statt bis zu zwölf.
+  - Dort kann RAM einer anderen Karte liegen. Geschrieben wird erst, wenn
+    alle Register zu einem 5380 passen („Phase passt“ gegen Bus und
+    Zielbefehlsregister gerechnet), und das Bit muss dem Register folgen.
+  - Das Longshine-BIOS lässt das letzte Gerät in der Meldungsphase
+    hängen: die Suche verlangt deshalb keinen freien Bus, `init` setzt ihn
+    dann zurück.
+  - `RES_MEM` (4, neu) meldet das Fenster in der Belegungsliste an (Segment,
+    Paragraphen): eine doppelte Zeile findet die Karte nicht noch einmal;
+    MSD, Geräte-Manager und `iomem` zeigen es.
+  - 86Box (P3B-F, dazu IDE): alle fünf und der T130B, zwei Sitzungen
+    kopieren gleichzeitig, CD, CHKDSK, Inhalte verglichen. Mit dem BIOS
+    8.10R des Rancho hängt der P3B-F schon vor dem Start des Systems, mit
+    8.20R läuft er. Auf 5.x fehlt `DH_PHYSMAP`, dort bleibt es beim T130B.
+
 - `NCR5380.SYS` (drivers/ncr5380.c), erste Stufe, in 86Box vom Nutzer
   bestätigt (auf Anhieb): T130B an 350h, zwei IBM-Platten (63/504 MB) und
   CD erkannt, Start von der Trantor-Platte (C:). Das Trantor-BIOS hängt
@@ -335,8 +360,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   4–6 = 0), dann TCR als Probe (wirkt nur im Zielmodus). `/P:340` usw.
   86Box-Karten (scsi_ncr53c400.c, scsi_t128.c, scsi_aic6360.c): T130B per
   I/O; LCS-6821N, RT1000B, LS2000, T128 mit Registern im 16-KB-Fenster
-  des Karten-BIOS (C800h–DC00h) -> braucht DevHlp für physischen Speicher
-  (OS/2: PhysToVirt/PhysToGDTSelector); AHA-1520A und SB16-SCSI: AIC-6360.
+  des Karten-BIOS (C800h–DC00h), seit 6.8 (siehe unten); AHA-1520A und
+  SB16-SCSI: AIC-6360.
   Zweite Stufe (Nutzer: PIO zu langsam). Erster Test in 86Box: Busfehler
   auf D: (Lesen 40h, Schreiben 4F8h) – Reihenfolge war falsch: 86Box (und
   das Datenblatt) beginnen beim Laden des Blockzählers nur, wenn der 5380

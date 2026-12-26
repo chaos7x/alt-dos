@@ -54,3 +54,12 @@ msgstr "NCR 53C400 (Trantor T130B)"
 
 msgid "NCR5380.SYS: READ CD zu langsam, Audiospuren nicht lesbar\n"
 msgstr "NCR5380.SYS: READ CD too slow, audio tracks not readable\n"
+
+msgid "  NCR 53C400 im Speicher ab "
+msgstr "  NCR 53C400 in memory at "
+
+msgid "  Trantor T128 im Speicher ab "
+msgstr "  Trantor T128 in memory at "
+
+msgid "NCR 53C400 (Speicherfenster)"
+msgstr "NCR 53C400 (memory window)"

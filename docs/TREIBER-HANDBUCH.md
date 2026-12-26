@@ -412,7 +412,8 @@ Nummer 18 · Auftrag
 - `devhlp(DH_CLAIM, laenge, art, anfang)`: trägt Ports (`RES_IO`) oder
   DMA-Kanäle (`RES_DMA`) in die Belegungsliste ein, die auch MSD zeigt.
   Ergebnis 0, 1 (gehört einem anderen Treiber), 2 (Liste voll). Kurz:
-  `claim(art, anfang, laenge)`.
+  `claim(art, anfang, laenge)`. Ab 6.8 auch Speicher unter 1 MB
+  (`RES_MEM`): Anfang als Segment, Länge in Paragraphen.
 
 Bei der Suche **vor** dem ersten Zugriff rufen: so greift man einem schon
 geladenen Treiber nicht in die Ports. Interrupts trägt `DH_SETIRQ`
@@ -442,6 +443,16 @@ Nummer 22 · nicht auf 5.x · Auftrag
 
 Für alle Treiber zusammen gibt es 32 Seiten zu 4 KB: nur den Teil
 einblenden, den man braucht.
+
+### DH_PHYSFREE
+
+Nummer 51 · ab 6.8 · nicht auf 5.x · Auftrag
+
+- `devhlp(DH_PHYSFREE, 0, selektor, 0)`: blendet aus, was `DH_PHYSMAP`
+  geholt hat. Ergebnis 0, 1 = der Selektor gehört dem Treiber nicht.
+
+Für die Suche nach einer Karte an mehreren Adressen: einblenden, prüfen,
+wieder ausblenden. Beim Entladen räumt der Kernel selbst auf.
 
 ### DH_PCIFIND, DH_PCICLASS
 
