@@ -280,7 +280,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Seit 26.12.2026 gehört ein Kanal dem ersten Treiber, der ihn belegt:
     Stand `IDE.SYS` doppelt in der CONFIG.SYS, bekam jede Platte zwei
     Buchstaben mit getrennten Puffern, und Schreiben zerstörte das
-    Dateisystem (86Box).
+    Dateisystem (86Box). `AHA154X.SYS` und `NCR5380.SYS` halten es ebenso.
   - Nicht gemacht: BT-958D (MultiMaster) und QLogic; Wide/synchron an den
     neuen Chips.
   - Dabei gefunden (P5SP4 mit 8 MB, Award 4.51G): INT 15h E820h und E801h

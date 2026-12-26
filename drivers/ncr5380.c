@@ -403,7 +403,8 @@ static void init(void)
     else if (has_opt(r->args, "/P:240")) only = 0x240;
     base = 0;
     for (i = 0; i < sizeof(t130b_ports) / sizeof(t130b_ports[0]); i++)
-        if ((!only || only == t130b_ports[i]) && looks_like_t130b(t130b_ports[i])) {
+        if ((!only || only == t130b_ports[i]) && looks_like_t130b(t130b_ports[i]) &&
+            claim(RES_IO, t130b_ports[i], 16) != 1) {   /* nicht doppelt geladen */
             base = t130b_ports[i];
             break;
         }
