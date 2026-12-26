@@ -1587,6 +1587,10 @@ Win32-Teil, auch 5.7 und 6.7) – `WSAAsyncGet…ByName` kopierte nach Erfolg vo
 einem Nullzeiger (Schutzverletzung), eigener Rechnername löst auf, Fehler
 von `listen`/`recv`/`send` und `getsockname` wie Windows;
 `docs/GUI-WIN16.md` auf main „WINSOCK, gefunden mit WSOCK32“.
+(245) erledigt 26.12.2026 (main 14a5fa9e, nur `ctrlc_key` in
+`kernel/k2misc.c`, auch 5.7 und 6.7) – Strg+C kam in der Oberfläche nicht an,
+wenn kein eigenes Programm lief (`GUI PROG.EXE` ohne Programm-Manager).
+RICHED32 aus demselben Commit gehört zu Win32s, nicht für 5.x.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

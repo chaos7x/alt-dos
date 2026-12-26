@@ -134,10 +134,16 @@ void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
 int __far ctrlc_key(void)
 {
     int s = vio_fg(), t;
-    for (t = 0; t < NTASK; t++)
-        if (task[t].state != T_FREE && task[t].session == s &&
-            (task[t].sig_mask & SIG_BREAK) && !task[t].sig_tramp)
+    const char *p;
+    for (t = 0; t < NTASK; t++) {
+        if (task[t].state == T_FREE || task[t].session != s)
+            continue;
+        if ((task[t].sig_mask & SIG_BREAK) && !task[t].sig_tramp)
             return 1;
+        p = task[t].name;               /* GUI.EXE hat eine Weiche (fuer  */
+        if ((p[0] | 32) == 'g' && (p[1] | 32) == 'u' && (p[2] | 32) == 'i' && p[3] == '.')
+            return 1;                   /* SIG_SHUTDOWN), Strg+C ist dort */
+    }                                   /* trotzdem Kopieren              */
     return 0;
 }
 
