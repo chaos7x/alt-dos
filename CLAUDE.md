@@ -1694,6 +1694,11 @@ einem Knopf zurück auf den Text, Buchstabe drückt den Knopf.
 in `gui/w16gp.c`, das es hier nicht gibt), 279d266d (mehrere Filme; hier
 ohne Threads, `aud_sel` anpassen), a7f66923, ebc9c27b, d0734286 (nach 261).
 Alles 286-tauglich.
+(264) offen – Klangbank der AWE32/64 im Fenster (main c7c4b634, 26.12.2026,
+`docs/MULTIMEDIA.md` „Stufe 8“ auf `main`): `CTLAWE.EXE`, Kern von AWELOAD
+in `apps/awebank.c`, `AWE_STATUS`/`AWE_NAME` in `drivers/awe.h`, Knopf in
+CONTROL „Klang“; das Hilfethema erst mit (262). 286-tauglich gedacht, mit
+`-2` nicht gebaut.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
