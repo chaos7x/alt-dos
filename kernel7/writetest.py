@@ -18,6 +18,7 @@ from qemutty import anschluss
 
 art, abbild, platten = sys.argv[1:4]
 rest = sys.argv[4:]
+CHK = os.environ.get('CHKHOST')
 ort = anschluss(rest)
 env = dict(os.environ, MTOOLS_SKIP_CHECK='1', LC_ALL='C.UTF-8')
 bad = 0
@@ -144,6 +145,13 @@ for lauf in range(laeufe):
             if art != 'voll' and re.search(r'share cluster|Bad|bad|contains a free|circular|'
                            r'Contains|Duplicate|Start cluster', aus):
                 fehler(f'Lauf {lauf}: fsck.fat\n{aus}')
+            # mit dem eigenen Pruefkern (chk/host.c) ist danach alles in Ordnung
+            if art == 'absturz' and CHK:
+                r = subprocess.run([CHK, p, '/F'], capture_output=True)
+                chk = r.stdout.decode('cp437')
+                rc2, aus2 = fsck(p)
+                if r.returncode > 1 or rc2:
+                    fehler(f'Lauf {lauf}: CHKDSK /F {r.returncode}\n{chk}\n{aus2}')
     if art == 'voll':
         n = 0
         for m in re.finditer(r'^DATEI ([0-9a-f]+) (\d+) ([0-9a-f]+)', t, re.M):

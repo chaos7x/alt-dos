@@ -47,6 +47,7 @@ struct fsnode {
 struct fs_ops {
     const char *name;
     int (*mount)(struct volume *v);     /* prueft und fuellt v */
+    void (*unmount)(struct volume *v);  /* nach commit und clean */
     int (*lookup)(struct vnode *dir, const char *name, uint32_t len,
                   struct fsnode *out);
     /* naechster Eintrag ab *pos (Anfang 0); name fasst FS_NAME */
@@ -93,7 +94,11 @@ struct volume {
     uint32_t serial;
     uint8_t dirty_mount;                /* war nicht sauber abgemeldet */
     char letter;
+    uint8_t locked;                     /* VL_*: gerade nicht eingehaengt */
 };
+#define VL_LOCKED 1                     /* mit NKF_VOLUME | NKF_WRITE offen */
+#define VL_FREE   2                     /* geschlossen: der naechste, der es
+                                         * braucht, haengt es ein */
 
 extern struct volume *volumes[26];
 extern uint32_t boot_serial;            /* Startlaufwerk, wird C: */
@@ -135,6 +140,7 @@ void vnode_ref(struct vnode *vn);
 void vnode_put(struct vnode *vn);
 
 /* Seite idx der Datei, notfalls von der Platte. [T] 0 oder NK_E_* */
+struct cpage *cache_peek(struct vnode *vn, uint32_t idx);        /* 0 = nicht da */
 int  cache_get(struct vnode *vn, uint32_t idx, struct cpage **out);
 void cache_put(struct cpage *p);
 void cache_put_idx(struct vnode *vn, uint32_t idx);     /* gehaltene Seite */
@@ -153,6 +159,9 @@ uint32_t cache_limit(void);             /* mehr darf nicht warten */
 int  cache_reclaim(void);               /* fuer page_alloc; 1 = eine frei */
 uint32_t cache_idle(void);              /* Seiten, die reclaim holen kann */
 uint32_t cache_pages(void);
+void cache_patch(struct volume *v, uint32_t sec, const void *data);
+int  cache_forget(struct volume *v);    /* 0 = alle Seiten sind weg */
+int  vnode_open(const struct volume *v);        /* hat jemand etwas offen? */
 extern uint32_t cache_hits, cache_misses;
 
 void vnode_changed(struct vnode *vn);   /* unter volume.lock */
@@ -178,6 +187,12 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
                    uint32_t *pos, int append);
 int  file_resize(struct vnode *vn, uint32_t size);
 int  vol_sync(struct volume *v);        /* 0 = alle */
+int  vol_enter(struct volume *v);       /* [T] sperren; Fehler: nicht gesperrt */
+int  vol_open(const char *path, uint32_t len, uint32_t flags,
+              struct vnode **out);      /* NKF_VOLUME */
+/* Sektoren des Laufwerks, buf im Programm; Laenge oder NK_E_* */
+int32_t vol_read(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos);
+int32_t vol_write(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos);
 void vol_wake(struct volume *v);        /* [I] es gibt etwas zu schreiben */
 void file_init(void);                   /* [T] Schreib-Thread */
 void file_shutdown(int how);            /* [I] NKD_*, erst schreiben */

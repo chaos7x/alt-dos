@@ -1,7 +1,7 @@
 REM AT-DOS 7.x - Startdatei des Kernels, dieselben Schluesselwoerter wie 6.x.
 REM Beim Start: F5 = ohne CONFIG.SYS und AUTOEXEC.CMD, F8 = jede Zeile fragen.
 REM
-REM Es gelten schon: SET, PROTSHELL, RUN, COUNTRY. Treiber, Auslagerung und
+REM Es gelten schon: SET, PROTSHELL, RUN, COUNTRY, AUTOCHECK. Treiber, Auslagerung und
 REM Codepages (DEVICE, IFS, SWAPPATH, CODEPAGE ...) nennt der Kernel als
 REM "noch ohne Wirkung", den Rest der 6.x uebergeht er.
 REM
@@ -14,3 +14,7 @@ REM Landesvorwahl fuer Datum und Zahlen:
 COUNTRY=049
 REM Dienste neben dem Befehlsinterpreter, bis zu neun Zeilen, z. B.:
 REM RUN=PROGRAMM.EXE /SCHALTER
+REM Laufwerke, die nicht sauber abgemeldet wurden, prueft und repariert
+REM C:\DOS\SYSTEM\AUTOCHK.EXE beim Start. Nur bestimmte: AUTOCHECK=CD,
+REM gar keine: AUTOCHECK=
+REM AUTOCHECK=CD

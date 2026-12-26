@@ -466,9 +466,12 @@ static int put_meta(struct volume *v, uint32_t lo, uint32_t hi)
             while (i + k < 8 && p->dirty >> (i + k) & 1 && s + i + k < hi)
                 k++;
             c = s + i >= f->fat && s + i < f->fat + f->per ? f->copies : 1;
-            for (m = 0; !r && m < c; m++)
-                r = v->dev->write(v->dev, v->start + s + i + m * f->per, k,
-                                  &pg, i);
+            for (m = 0; !r && m < c; m++) {
+                uint32_t to = s + i + m * f->per, j;
+                r = v->dev->write(v->dev, v->start + to, k, &pg, i);
+                for (j = 0; m && j < k; j++)    /* CHKDSK liest auch sie */
+                    cache_patch(v, to + j, (char *)pg + ((i + j) << 9));
+            }
             f->wrote = 1;
             if (!r)
                 cache_clean(p, (uint8_t)(((1 << k) - 1) << i));
@@ -1147,6 +1150,17 @@ static int fat_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
 
 /* --- Einhaengen --------------------------------------------------------- */
 
+static void fat_unmount(struct volume *v)
+{
+    struct fat *f = FAT(v);
+    if (f->pg)
+        cache_put(f->pg);
+    kfree(f);
+    v->priv = 0;
+    vnode_put(v->root);
+    v->root = 0;
+}
+
 static int fat_mount(struct volume *v)
 {
     struct fsnode n = { .id = ID_ROOT, .attr = NKA_DIR };
@@ -1187,6 +1201,8 @@ static int fat_mount(struct volume *v)
     if (f->nclus + 2 > i)
         goto nein;
     i = f->bits == 32 ? 71 : 43;        /* Bezeichnung */
+    memset(v->label, 0, sizeof v->label);
+    v->serial = 0;
     if (b[i - 5] == 0x29) {
         memcpy(v->label, b + i, 11);
         memcpy(&v->serial, b + i - 4, 4);
@@ -1229,11 +1245,13 @@ nein:
     if (f->pg)
         cache_put(f->pg);
     kfree(f);
+    v->priv = 0;
     return NK_E_FORMAT;
 }
 
 const struct fs_ops fat_ops = {
-    .name = "FAT", .mount = fat_mount, .lookup = fat_lookup,
+    .name = "FAT", .mount = fat_mount, .unmount = fat_unmount,
+    .lookup = fat_lookup,
     .readdir = fat_readdir, .read = fat_read,
     .prepare = fat_prepare, .write = fat_write, .extend = fat_extend,
     .truncate = fat_truncate, .create = fat_create, .remove = fat_remove,

@@ -410,6 +410,10 @@ Entscheidung des Nutzers (19.12.2026):
   Dateisystem) liegt in einer gemeinsamen Bibliothek und wird einmal als
   CHKDSK (FAPI32) und einmal als `AUTOCHK.EXE` (nativ) gebaut.
 
+Für FAT umgesetzt am 26.12.2026 (`docs/KERNEL7-START.md` „CHKDSK und
+AUTOCHK“): Der Kernel startet `AUTOCHK.EXE` nur, wenn etwas zu prüfen ist,
+und aus dem Speicher, damit auch `C:` gesperrt werden kann.
+
 ## Konsole und CMD
 
 Entscheidung des Nutzers (19.12.2026, „Hört sich gut an“):

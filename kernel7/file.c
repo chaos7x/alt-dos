@@ -27,6 +27,174 @@ void set_time(uint32_t t)
     boot_time = t - (uint32_t)(hal_clock() / HAL_CLOCK_HZ);
 }
 
+static struct volume *path_vol(const char *path, uint32_t len, int *r);
+
+/* --- ganze Laufwerke ---------------------------------------------------- */
+
+/* Sperrt v und haengt es wieder ein, wenn es zuletzt jemand fuer sich hatte.
+ * file_close kann das nicht selbst: dort darf nichts warten. */
+int vol_enter(struct volume *v)
+{
+    int r = 0;
+    mutex_lock(&v->lock);
+    if (v->locked == VL_LOCKED)
+        r = NK_E_BUSY;
+    else if (v->locked) {
+        cache_forget(v);
+        r = v->fs->mount(v);
+        if (!r)
+            v->locked = 0;
+    }
+    if (r)
+        mutex_unlock(&v->lock);
+    return r;
+}
+
+/* Alles gesichert, alles aus dem Cache vergessen, was sich aendern kann */
+static int lock_out(struct volume *v)
+{
+    int r = v->failed ? NK_E_IO : v->dev->ro ? NK_E_DENIED :
+            vnode_open(v) ? NK_E_BUSY : v->fs->commit(v);
+    if (r)
+        return r;
+    v->fs->clean(v);
+    if (v->failed)
+        return NK_E_IO;
+    v->fs->unmount(v);
+    v->locked = VL_FREE;
+    if (cache_forget(v))                /* liest noch jemand */
+        return NK_E_BUSY;
+    v->locked = VL_LOCKED;
+    return 0;
+}
+
+int vol_open(const char *path, uint32_t len, uint32_t flags,
+             struct vnode **out)
+{
+    int r;
+    struct volume *v = len == 2 ? path_vol(path, len, &r) : 0;
+
+    if (!v)
+        return len == 2 ? r : NK_E_ARG;
+    r = vol_enter(v);
+    if (r == NK_E_FORMAT) {             /* gerade dann braucht man es */
+        mutex_lock(&v->lock);
+        r = v->locked == VL_LOCKED ? NK_E_BUSY : 0;
+        if (!r && flags & NKF_WRITE)
+            v->locked = VL_LOCKED;
+        if (r)
+            mutex_unlock(&v->lock);
+    } else if (!r) {
+        r = flags & NKF_WRITE ? lock_out(v) : v->fs->commit(v);
+        if (r)
+            mutex_unlock(&v->lock);
+    }
+    if (r)
+        return r;
+    file_use(v->meta, flags);
+    *out = v->meta;
+    mutex_unlock(&v->lock);
+    return 0;
+}
+
+/* am Cache vorbei: höchstens bis zum Ende des Sektors */
+#define MIN_SEC(n, o) ((n) < 512 - ((o) & 511) ? (n) : 512 - ((o) & 511))
+static int read_sectors(struct volume *v, uint32_t buf, uint32_t n,
+                        uint32_t sec, uint32_t off)
+{
+    uint32_t page = page_alloc();
+    void *pg = hal_p2v(page);
+    int r;
+    if (page == NOPAGE)
+        return NK_E_NOMEM;
+    r = v->dev->read(v->dev, v->start + sec, 1, &pg, 0);
+    if (!r)
+        r = copy_out(buf, (char *)pg + off, n);
+    page_free(page);
+    return r;
+}
+
+int32_t vol_read(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos)
+{
+    uint64_t end = (uint64_t)v->sectors << 9;
+    uint32_t done = 0;
+    int r = 0;
+
+    if (pos >= end)
+        return 0;
+    if (len > end - pos)
+        len = (uint32_t)(end - pos);
+    while (done < len && !current->proc->dying) {
+        struct cpage *p;
+        uint32_t o = (uint32_t)(pos + done) & (PAGE_SIZE - 1), n = PAGE_SIZE - o;
+        if (n > len - done)
+            n = len - done;
+        mutex_lock(&v->lock);           /* nicht neben put_meta einlesen */
+        /* Einzelne Sektoren will nur, wem die ganze Seite nicht gelang: dann
+         * nicht jedes Mal den defekten daneben mit einlesen */
+        if (len <= 512)
+            r = (p = cache_peek(v->meta, (uint32_t)((pos + done) >> PAGE_SHIFT)))
+                ? 0 : NK_E_IO;
+        else
+            r = cache_get(v->meta, (uint32_t)((pos + done) >> PAGE_SHIFT), &p);
+        mutex_unlock(&v->lock);
+        if (r == NK_E_IO)
+            r = read_sectors(v, buf + done, n = MIN_SEC(n, o),
+                             (uint32_t)((pos + done) >> 9), o & 511);
+        else if (!r) {
+            r = copy_out(buf + done, (char *)hal_p2v(p->phys) + o, n);
+            cache_put(p);
+        }
+        if (r)
+            break;
+        done += n;
+    }
+    return done ? (int32_t)done : r;
+}
+
+/* Sofort auf die Platte; der Cache bekommt dasselbe */
+int32_t vol_write(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos)
+{
+    uint64_t end = (uint64_t)v->sectors << 9;
+    uint32_t done = 0, page;
+    int r = 0;
+
+    if ((pos | len) & 511 || pos > end || len > end - pos)
+        return NK_E_ARG;
+    page = page_alloc();
+    if (page == NOPAGE)
+        return NK_E_NOMEM;
+    while (!r && done < len && !current->proc->dying) {
+        struct cpage *p;
+        uint32_t o = (uint32_t)(pos + done) & (PAGE_SIZE - 1), n = PAGE_SIZE - o;
+        uint32_t idx = (uint32_t)((pos + done) >> PAGE_SHIFT);
+        if (n > len - done)
+            n = len - done;
+        r = copy_in(hal_p2v(page), buf + done, n);
+        if (r)
+            break;
+        mutex_lock(&v->lock);
+        /* ganze Seiten nicht erst lesen: dort kann ein Sektor defekt sein */
+        r = n == PAGE_SIZE ? cache_zero(v->meta, idx, &p)
+                           : cache_get(v->meta, idx, &p);
+        if (r == NK_E_IO) {             /* daneben ist einer defekt */
+            void *pg = hal_p2v(page);
+            r = v->dev->write(v->dev, v->start + (idx << 3) + (o >> 9), n >> 9,
+                              &pg, 0);
+        } else if (!r) {
+            void *pg = hal_p2v(p->phys);
+            memcpy((char *)pg + o, hal_p2v(page), n);
+            r = v->dev->write(v->dev, v->start + (idx << 3) + (o >> 9), n >> 9,
+                              &pg, o >> 9);
+            cache_put(p);
+        }
+        mutex_unlock(&v->lock);
+        done += r ? 0 : n;
+    }
+    page_free(page);
+    return done ? (int32_t)done : r;
+}
+
 /* --- Pfade -------------------------------------------------------------- */
 
 static int is_sep(char c) { return c == '\\' || c == '/'; }
@@ -130,6 +298,8 @@ void file_close(struct vnode *vn, uint32_t flags)
     vn->opens--;
     if (u)
         --*u;
+    if (vn->n.id == ID_META && flags & NKF_WRITE)
+        vn->vol->locked = VL_FREE;
     vnode_put(vn);
     hal_irq_restore(f);
 }
@@ -162,7 +332,9 @@ int path_open(const char *path, uint32_t len, uint32_t flags,
 
     if (!v)
         return r;
-    mutex_lock(&v->lock);
+    r = vol_enter(v);
+    if (r)
+        return r;
     r = walk(v, path, len, &p, 0);
     if (!r) {
         r = find(&p, &vn);
@@ -210,7 +382,9 @@ int path_remove(const char *path, uint32_t len)
 
     if (!v)
         return r;
-    mutex_lock(&v->lock);
+    r = vol_enter(v);
+    if (r)
+        return r;
     r = walk(v, path, len, &p, 0);
     if (!r) {
         r = find(&p, &vn);
@@ -243,7 +417,9 @@ int path_rename(const char *a, uint32_t alen, const char *b, uint32_t blen,
         return r;
     if (v != w)
         return NK_E_VOLUME;
-    mutex_lock(&v->lock);
+    r = vol_enter(v);
+    if (r)
+        return r;
     r = walk(v, a, alen, &p, 0);
     if (r)
         goto raus;
@@ -451,7 +627,8 @@ int vol_sync(struct volume *v)
     for (i = 0; i < 26; i++)
         if (volumes[i] && (!v || v == volumes[i])) {
             mutex_lock(&volumes[i]->lock);
-            k = volumes[i]->fs->commit(volumes[i]);
+            k = volumes[i]->locked ? volumes[i]->dev->flush(volumes[i]->dev)
+                                   : volumes[i]->fs->commit(volumes[i]);
             mutex_unlock(&volumes[i]->lock);
             if (!r)
                 r = k;
@@ -485,7 +662,7 @@ static void writer(void *arg)
                 continue;
             if (r == WAIT_TIMEOUT) {
                 mutex_lock(&v->lock);
-                if (!v->busy || rebooting)
+                if (!v->locked && (!v->busy || rebooting))
                     v->fs->clean(v);
                 mutex_unlock(&v->lock);
             } else if (v->busy) {
@@ -497,7 +674,7 @@ static void writer(void *arg)
                     mutex_unlock(&v->lock);
                 }
                 mutex_lock(&v->lock);
-                if (v->fs->commit(v) == NK_E_NOMEM)
+                if (!v->locked && v->fs->commit(v) == NK_E_NOMEM)
                     event_set(&wake);
                 f = hal_irq_save();
                 if (list_empty(&v->dirty) && list_empty(&v->mdirty))

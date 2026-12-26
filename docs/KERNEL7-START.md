@@ -94,9 +94,10 @@ Befehlszeile. Neues nur hinten.
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
 | `pipe.c` | Pipes |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
-| `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen (danach freigegeben); Startdateien des Plattenabbilds |
+| `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
+| `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `starttest.py`, `writetest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -340,13 +341,14 @@ Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
   einem Schritt gegen eine neue Fassung tauschen, nach einem Ausfall ist die
   alte oder die neue da. Ausnahme bei FAT: Liegen alter und neuer Name in
   verschiedenen Sektoren, kann die Datei unter beiden Namen stehen; `fsck`
-  meldet dann doppelt belegte Cluster. COPY über eine vorhandene Datei
+  meldet dann doppelt belegte Cluster, AUTOCHK entfernt den zweiten
+  Eintrag. COPY über eine vorhandene Datei
   arbeitet so.
 - **„Sauber abgemeldet“:** Vor der ersten Änderung löscht der Kernel das
   Kennzeichen in der FAT (FAT16/32), nach 3 s Ruhe setzt er es wieder und
   trägt bei FAT32 die freien Cluster nach. Wer dann ausschaltet, braucht
-  keine Prüfung. War das Laufwerk schon beim Start nicht sauber, bleibt es
-  dabei; ein CHKDSK für die 7.x gibt es noch nicht.
+  keine Prüfung. War das Laufwerk schon beim Start nicht sauber, prüft es
+  AUTOCHK (nächster Abschnitt); bis dahin bleibt es dabei.
 - **Strg+Alt+Entf** sichert erst und startet dann neu; beim zweiten Mal
   sofort.
 - **Schreibfehler:** Lässt sich etwas trotz vier Versuchen nicht schreiben,
@@ -363,6 +365,44 @@ Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
 Noch offen: Beim Sichern wartet, wer auf demselben Laufwerk etwas liest, das
 nicht im Cache liegt. Eine offene Datei zu löschen und weiter zu benutzen
 (POSIX) geht noch nicht. Laufwerksbezeichnung schreiben und FORMAT fehlen.
+
+## CHKDSK und AUTOCHK
+
+Ein Prüfkern (`chk/fat.c`, FAT12, FAT16 und FAT32), zwei Hüllen, wie in
+`docs/KERNEL-7X.md` beschlossen: `CHKDSK.EXE` ist ein FAPI32-Programm,
+`AUTOCHK.EXE` benutzt nur die native API und läuft beim Start vor allem
+anderen.
+
+- **`CHKDSK [LW:] [/F] [/V]`** wie in der 6.x, mit denselben Texten und
+  denselben Rückgabewerten (0 keine Fehler, 1 behoben, 3 nicht behoben oder
+  nicht prüfbar). Ohne `/F` ändert es nichts und läuft neben allem anderen.
+  `/F` braucht das Laufwerk für sich. Auf `C:` läuft immer etwas; dann
+  bietet CHKDSK an, beim nächsten Start zu prüfen, und trägt das Laufwerk in
+  `C:\AUTOCHK.LST` ein. `/R` (fehlerhafte Sektoren suchen) fehlt noch.
+- **Beim Start:** Der Kernel sieht nach der CONFIG.SYS nach, ob ein Laufwerk
+  nicht sauber abgemeldet wurde oder `C:\AUTOCHK.LST` da ist. Nur dann lädt
+  er `C:\DOS\SYSTEM\AUTOCHK.EXE`, und zwar ganz in den Speicher, damit auch
+  `C:` frei ist. AUTOCHK fragt nie, repariert, und der Start geht ohne
+  Neustart weiter. `AUTOCHECK=CD` in der CONFIG.SYS beschränkt die Prüfung
+  auf diese Laufwerke, `AUTOCHECK=` schaltet sie ab (Vorgemerktes läuft
+  trotzdem). Mit F5 gibt es nur einen Hinweis.
+- **Was repariert wird:** verlorene Ketten (ganze Verzeichnisbäume als
+  `DIRnnnn.CHK`, sonst `FILEnnnn.CHK`), Querverbindungen, Schleifen, falsche
+  Größen, falsche `.` und `..`, verschiedene FAT-Kopien (die erste gilt, es
+  sei denn, nur die zweite sieht nach einer FAT aus), unlesbare und doppelte
+  Einträge, Reste langer Namen, die Angaben zum freien Platz. Verzeichnisse
+  belegen ihre Cluster zuerst: Zeigt eine Datei in ein Verzeichnis, verliert
+  die Datei, nicht der Baum.
+- **Vorsicht:** Ist ein Verzeichnis nicht lesbar, bleiben verlorene Ketten
+  liegen, denn sie könnten dorthin gehören. Das Laufwerk gilt vom ersten
+  Schreiben an als nicht sauber und erst ganz am Ende wieder als sauber.
+  Fällt dabei der Strom aus, prüft der nächste Start noch einmal.
+- **Rohes Laufwerk:** `NK_OPEN` mit `NKF_VOLUME` öffnet `"D:"` als Ganzes.
+  Nur lesend zeigt es, was gerade gilt, auch wenn es noch nicht auf der
+  Platte steht. Mit `NKF_WRITE` ist es gesperrt: Es geht nur, wenn niemand
+  etwas offen hat, andere bekommen `NK_E_BUSY`, und nach dem Schließen hängt
+  der Kernel das Laufwerk neu ein. In FAPI32 ist das `DosOpenDrive` mit
+  derselben Bedeutung wie in der 6.x. FORMAT kann später darauf aufbauen.
 
 ## FAPI32 und CMD
 
@@ -418,6 +458,7 @@ Startlaufwerk, startet die `RUN=`-Programme und dann `PROTSHELL=`; `CMD.EXE
 | `PROTSHELL` | gesucht in `C:\`, `\DOS`, `\DOS\SYSTEM`; startet sie nicht, kommt CMD.EXE, sonst die eingebaute Befehlszeile |
 | `RUN` | bis zu neun, ohne Bildschirm und Tastatur; ein Fehlschlag wird gemeldet und hält nicht auf |
 | `COUNTRY` | als Umgebungsvariable, wertet CMD aus |
+| `AUTOCHECK` | Laufwerke für die Startprüfung, wie 6.x; leer = keine |
 | `DEVICE`, `IFS`, `BASEDEV`, `SWAPPATH`, `CODEPAGE` … | „noch ohne Wirkung“, eine Zeile Meldung für alle |
 | übrige der 6.x | übergangen; Unbekanntes wird mit Zeilennummer gemeldet |
 
@@ -516,7 +557,15 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
-- **VirtIO und AHCI:** `ATDOS.SYS` hat 112,3 KB (vorher 104,1). Die Treiber
+- **CHKDSK und AUTOCHK:** `ATDOS.SYS` hat 116,3 KB (vorher 112,3), der Kernel
+  3,3 KB Code mehr. `AUTOCHK.EXE` (16 KB) wird nur geladen, wenn es etwas zu
+  prüfen gibt, und ist danach wieder frei; sonst kostet der Start nur die
+  Suche nach `C:\AUTOCHK.LST`. `CHKDSK.EXE` hat 24 KB. Der Prüfkern braucht
+  rund 40 KB feste Puffer, 2 Bit je Cluster und 24 Byte je Verzeichnis. In
+  86Box dauert `CHKDSK E: /F` (FAT32, 40 MB, 80.628 Cluster, 3,2 MB in 30
+  Dateien) samt Sperren und neuem Einhängen auf dem 486 1,4 s, auf dem
+  P3B-F 0,2 s; `CHKDSK C:` (64 MB) auf beiden unter 1 s.
+- **VirtIO und AHCI:** `ATDOS.SYS` hatte 112,3 KB (vorher 104,1). Die Treiber
   belegen 8 KB und werden frei, wenn die PCI-Suche nichts findet: 486 und
   P3B-F behalten genauso viel Speicher wie vorher (486 mit 32 MB: 31.232 KB
   verfügbar). Mit VirtIO sind 28 KB mehr belegt, mit AHCI 20 KB, Warteschlangen
@@ -602,6 +651,23 @@ belegten Seiten durchsucht, jetzt nur die Bereiche des Prozesses. Das
 Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
+
+**CHKDSK und AUTOCHK:** `chktest.py` lässt den Prüfkern auf dem Baurechner
+laufen, mit den Prüfungen von GCC auf falsche Zugriffe: 66 gezielte Schäden
+auf FAT12, FAT16 und FAT32 und 1.900 zufällige, ein Teil davon mit einer
+Reparatur, die mittendrin abbricht. Danach findet `fsck.fat` nichts mehr
+(bei den zufälligen Schäden Schreibweisen ausgenommen, die DOS nicht stören),
+ein zweiter Lauf auch nicht, und Dateien, die der Schaden nicht traf, sind
+Byte für Byte gleich. Ohne `/F` ändert sich kein Byte. Dazu die Abstürze
+mitten im Schreiben (`writetest.py absturz`): nach der Reparatur ist jede
+gesicherte Datei da. `chkboot.py` prüft im laufenden System (486 mit 2 MB,
+AHCI): Reparatur von `C:` beim Start, Vormerken, `D:` mit FAT12, FAT16 und
+FAT32 im Betrieb, die Sperre aus einer zweiten Sitzung, `AUTOCHECK=`, F5,
+fehlendes `AUTOCHK.EXE`, defekte Sektoren (die Prüfung meldet sie und kommt
+zu Ende). In 86Box auf 486SP3C und P3B-F über IDE: beschädigtes `C:` (nicht
+abgemeldet, verlorene Kette) beim Start repariert, Vormerken mit `CHKDSK C:
+/F` und Prüfung beim nächsten Start, `CHKDSK E: /F` im Betrieb, SHUTDOWN;
+danach `fsck.fat` ohne Befund.
 
 **VirtIO und AHCI** (nur QEMU): Start bis zum CMD von virtio-blk (Fassung 1.0
 und alte Fassung), virtio-scsi und AHCI, mit BIOS und mit UEFI (i440fx, q35,
@@ -749,8 +815,6 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
-   einem Ausfall aufräumt.
-2. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.
-3. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
+1. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.
+2. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
    für echte UEFI-Rechner.

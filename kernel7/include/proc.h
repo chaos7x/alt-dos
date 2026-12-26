@@ -150,6 +150,8 @@ struct start {                          /* Angaben im Kernelspeicher */
     struct console *con;
     struct kobj *std[NK_NSTD];
     uint64_t filter;
+    const void *image;                  /* statt der Datei: schon geladen */
+    uint32_t image_size;
 };
 
 int32_t proc_start(const struct start *s, struct process **out);
@@ -170,10 +172,17 @@ extern const struct program programs[];     /* progs.asm, name 0 = Ende */
 /* config.c - CONFIG.SYS */
 struct bootcfg {
     int step;                           /* F8: jede Zeile fragen */
+    uint8_t notstart;                   /* F5 */
+    uint8_t check_set;                  /* AUTOCHECK= stand da: nur diese */
+    uint32_t check;                     /* Laufwerke, Bit 0 = A: */
     char shell[128];                    /* PROTSHELL=, CP437 */
 };
 int         config_sys(struct bootcfg *c);      /* [T] 0 = kein Speicher */
 const char *config_run(unsigned i);
+void        config_check(const struct bootcfg *c);      /* [T] AUTOCHK.EXE */
+/* main.c: Programm aus dem Speicher (Seitengrenze), Rueckgabewert oder NK_E_* */
+int32_t     run_image(const char *name, const char *args, const void *lo,
+                      uint32_t size);
 extern char *boot_env;                  /* Umgebung der ersten Programme */
 extern uint32_t boot_env_len;
 

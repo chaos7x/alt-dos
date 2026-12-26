@@ -70,7 +70,7 @@ static const char still[] =
     "BOUND\0BOXCODE\0TASKS\0LONGNAMES\0";
 static const char fehlt[] =
     "DEVICE\0DEVICEHIGH\0BASEDEV\0IFS\0CACHE\0SWAPPATH\0LOOP\0MOUNT\0"
-    "CODEPAGE\0AUTOCHECK\0APM\0ACPI\0PNP\0";
+    "CODEPAGE\0APM\0ACPI\0PNP\0";
 
 static int in(const char *l, const char *w)     /* Platz ab 1, 0 = nein */
 {
@@ -156,6 +156,11 @@ static void do_line(char *l, unsigned nr, struct bootcfg *c)
             num[3] = (char)('1' + nrun++);
             set(num, 4, v);
         }
+    } else if (kw(l, "AUTOCHECK")) {
+        c->check_set = 1;
+        for (c->check = 0; *v; v++)
+            if (up(*v) >= 'A' && up(*v) <= 'Z')
+                c->check |= 1UL << (up(*v) - 'A');
     } else if (kw(l, "COUNTRY")) {
         for (n = 0; *v >= '0' && *v <= '9'; v++)
             n = n * 10 + (uint32_t)(*v - '0');
@@ -237,7 +242,7 @@ int config_sys(struct bootcfg *c)
 {
     static const char *const vor[] = {
         "COMSPEC=C:\\CMD.EXE", "PATH=C:\\DOS;C:\\", "TEMP=C:\\TEMP",
-        "TMP=C:\\TEMP", "AUTOCHECK=-",  /* noch kein CHKDSK */
+        "TMP=C:\\TEMP", "AUTOCHECK=-",  /* CMD prueft nicht, das war AUTOCHK */
     };
     uint32_t pg = page_alloc();
     unsigned i;
@@ -252,6 +257,7 @@ int config_sys(struct bootcfg *c)
     ksnprintf(c->shell, sizeof c->shell, "CMD.EXE /P");
     i = (unsigned)ask_mode();
     c->step = i == 8;
+    c->notstart = i == 5;
     if (i == 5)
         env_set("NOTSTART=1");
     else
@@ -279,4 +285,73 @@ const char *config_run(unsigned i)      /* RUN-Zeile i (ab 0) oder 0 */
     num[3] = (char)('1' + i);
     p = env_find(num, 4);
     return p ? p + 5 : 0;
+}
+
+/* --- Startpruefung ------------------------------------------------------ */
+
+/* Datei ganz in Seiten am Stueck; NOPAGE und *r bei Fehlern */
+static uint32_t load_whole(const char *name, uint32_t *size, int32_t *r)
+{
+    struct vnode *vn;
+    struct cpage *p;
+    uint32_t mem = NOPAGE, i, n;
+
+    *r = path_open(name, strlen(name), 0, &vn);
+    if (*r)
+        return NOPAGE;
+    *size = vn->n.size;
+    n = (*size + PAGE_SIZE - 1) >> PAGE_SHIFT;
+    if (vn->n.attr & NKA_DIR || !n || n > 64)
+        *r = NK_E_FORMAT;
+    else if ((mem = page_alloc_run(n)) == NOPAGE)
+        *r = NK_E_NOMEM;
+    for (i = 0; !*r && i < n; i++) {
+        *r = cache_get(vn, i, &p);
+        if (*r)
+            break;
+        memcpy(hal_p2v(mem + (i << PAGE_SHIFT)), hal_p2v(p->phys), PAGE_SIZE);
+        cache_put(p);
+    }
+    if (*r && mem != NOPAGE) {
+        for (i = 0; i < n; i++)
+            page_free(mem + (i << PAGE_SHIFT));
+        mem = NOPAGE;
+    }
+    file_close(vn, 0);
+    return mem;
+}
+
+/* Nicht sauber abgemeldete Laufwerke und die aus C:\AUTOCHK.LST pruefen,
+ * solange noch niemand etwas offen hat. Meist ist nichts zu tun, dann kostet
+ * es einen Blick ins Stammverzeichnis. */
+void config_check(const struct bootcfg *c)
+{
+    static const char lst[] = "C:/AUTOCHK.LST";
+    struct vnode *vn;
+    char todo[27];
+    uint32_t mem, size, i, n = 0;
+    int32_t r;
+
+    for (i = 0; i < 26; i++)
+        if (volumes[i] && volumes[i]->dirty_mount &&
+            (!c->check_set || c->check >> i & 1))
+            todo[n++] = (char)('A' + i);
+    todo[n] = 0;
+    if (!path_open(lst, sizeof lst - 1, 0, &vn))
+        file_close(vn, 0);
+    else if (!n)
+        return;
+    if (c->notstart) {
+        kprintf("Laufwerke zu prüfen%s%s, im Notstart unterbleibt das (CHKDSK)\n",
+                n ? ": " : "", todo);
+        return;
+    }
+    mem = load_whole("C:/DOS/SYSTEM/AUTOCHK.EXE", &size, &r);
+    if (mem != NOPAGE) {
+        r = run_image("AUTOCHK", todo, hal_p2v(mem), size);
+        for (i = 0; i < size; i += PAGE_SIZE)
+            page_free(mem + i);
+    }
+    if (r < 0)
+        kprintf("AUTOCHK.EXE startet nicht (Fehler %d), keine Prüfung\n", (int)r);
 }

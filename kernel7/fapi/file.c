@@ -3,6 +3,8 @@
 #include "lib.h"
 
 static uint8_t kind[64];                /* NKH_* + 1 je Handle, 0 = fragen */
+/* ganze Laufwerke: die Stelle fuehrt die Bibliothek */
+static struct { unsigned h; int lba; uint64_t pos; } drv[4];
 
 static unsigned kind_of(unsigned h)
 {
@@ -137,6 +139,10 @@ unsigned DosAppend(const char *n)
 
 unsigned DosClose(unsigned h)
 {
+    unsigned i;
+    for (i = 0; i < 4; i++)
+        if (h && drv[i].h == h)
+            drv[i].h = 0;
     if (h < sizeof kind)
         kind[h] = 0;
     return lib_err(nk1(NK_CLOSE, h));
@@ -178,18 +184,63 @@ static unsigned read_line(char *buf, unsigned n)
     return k;
 }
 
+/* --- ganze Laufwerke --- */
+
+static unsigned drive_io(unsigned nr, unsigned h, const void *buf, unsigned n)
+{
+    unsigned i;
+    int32_t r;
+    for (i = 0; i < 4 && (drv[i].h != h || !h); i++)
+        ;
+    if (i == 4)
+        return FAPI_ERR_HANDLE;
+    r = nk5(nr, h, NK_U(buf), n, (uint32_t)drv[i].pos,
+            (uint32_t)(drv[i].pos >> 32));
+    if (r > 0)
+        drv[i].pos += (uint32_t)r;
+    return lib_err(r);
+}
+
+unsigned DosOpenDrive(unsigned d, unsigned mode)
+{
+    char p[2] = { (char)('A' + d), ':' };
+    unsigned i;
+    int32_t h;
+    if (d > 25)
+        return FAPI_ERR_NODRIVE;
+    if (mode & ~(unsigned)(DRV_OPEN_LOCK | DRV_OPEN_LBA))
+        return FAPI_ERR_NOSUPPORT;
+    for (i = 0; i < 4 && drv[i].h; i++)
+        ;
+    if (i == 4)
+        return FAPI_ERR(4);             /* TOO_MANY_OPEN_FILES */
+    lib_find_end();
+    h = nk3(NK_OPEN, p, 2, NKF_VOLUME | (mode & DRV_OPEN_LOCK ? NKF_WRITE : 0));
+    if (h < 0)
+        return h == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE :
+               h == NK_E_DENIED ? FAPI_ERR_WP : lib_err(h);
+    drv[i].h = (unsigned)h;             /* nie 0: das ist die Eingabe */
+    drv[i].lba = (mode & DRV_OPEN_LBA) != 0;
+    drv[i].pos = 0;
+    return made(h, NKH_VOLUME);
+}
+
 unsigned DosRead(unsigned h, void *buf, unsigned n)
 {
     if (lib_brk_poll())
         return kind_of(h) == NKH_CONSOLE ? 0 : FAPI_ERR_INTR;
     if (kind_of(h) == NKH_CONSOLE)
         return read_line(buf, n);
+    if (kind_of(h) == NKH_VOLUME)
+        return drive_io(NK_READ, h, buf, n);
     return lib_err(nk5(NK_READ, h, NK_U(buf), n, NK_POS, NK_POS));
 }
 
 unsigned DosWrite(unsigned h, const void *buf, unsigned n)
 {
     lib_brk_poll();
+    if (kind_of(h) == NKH_VOLUME)
+        return drive_io(NK_WRITE, h, buf, n);
     return lib_err(nk_write((int32_t)h, buf, n));
 }
 
@@ -197,6 +248,19 @@ unsigned DosSeek(unsigned h, unsigned long *pos)
 {
     struct nk_fileinfo i;
     int32_t r = nk2(NK_FILEINFO, h, &i);
+    if (!r && i.kind == NKH_VOLUME) {
+        unsigned k, s;
+        for (k = 0; k < 4; k++)
+            if (drv[k].h == h) {
+                s = drv[k].lba ? 9 : 0;
+                drv[k].pos = (uint64_t)*pos << s;
+                if (drv[k].pos > ((uint64_t)i.size_hi << 32 | i.size_lo)) {
+                    drv[k].pos = (uint64_t)i.size_hi << 32 | i.size_lo;
+                    *pos = (unsigned long)(drv[k].pos >> s);
+                }
+                return 0;
+            }
+    }
     if (r || i.kind != NKH_FILE)
         return FAPI_ERR_HANDLE;
     if (*pos > i.size_lo)
@@ -239,7 +303,8 @@ unsigned DosQHandType(unsigned h)
 {
     unsigned k = kind_of(h);
     return FAPI_FAILED(k) ? k : k == NKH_CONSOLE ? HT_CONSOLE :
-           k == NKH_PIPE ? HT_PIPE : k == NKH_NULL ? HT_DEVICE : HT_FILE;
+           k == NKH_PIPE ? HT_PIPE :
+           k == NKH_VOLUME ? HT_DRIVE : k == NKH_NULL ? HT_DEVICE : HT_FILE;
 }
 
 /* --- Verzeichnisse ------------------------------------------------------ */

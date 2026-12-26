@@ -85,6 +85,7 @@ unsigned DosOpenRW(const char *name);
 unsigned DosCreate(const char *name);
 unsigned DosAppend(const char *name);
 unsigned DosClose(unsigned h);
+unsigned DosOpenDrive(unsigned d, unsigned mode);       /* DRV_OPEN_*: READ, LOCK, LBA */
 unsigned DosRead(unsigned h, void *buf, unsigned n);
 unsigned DosWrite(unsigned h, const void *buf, unsigned n);
 unsigned DosSeek(unsigned h, unsigned long *pos);

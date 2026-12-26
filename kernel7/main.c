@@ -105,8 +105,9 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
 #define CONSOLE ((struct kobj *)&cons_first)
 
 /* Programm starten; std: die erste Sitzung, nichts oder der Bildschirm */
-static int32_t begin(const char *name, const char *args, struct kobj *std,
-                     struct process **p)
+static int32_t begin_image(const char *name, const char *args,
+                           struct kobj *std, const void *image, uint32_t size,
+                           struct process **p)
 {
     struct start s;
 
@@ -118,6 +119,8 @@ static int32_t begin(const char *name, const char *args, struct kobj *std,
     s.env = boot_env;
     s.env_len = boot_env_len;
     s.filter = NK_ALLCALLS;
+    s.image = image;
+    s.image_size = size;
     s.std[0] = std;
     s.std[1] = std;
     s.std[2] = std;
@@ -126,6 +129,11 @@ static int32_t begin(const char *name, const char *args, struct kobj *std,
     else if (std == &screen)
         s.prio = PRIO_HIGH;             /* schlaeft fast immer */
     return proc_start(&s, p);
+}
+static int32_t begin(const char *name, const char *args, struct kobj *std,
+                     struct process **p)
+{
+    return begin_image(name, args, std, 0, 0, p);
 }
 
 /* Konsolendienst: Titel, Status, Liste der Sitzungen. Ohne ihn geht alles
@@ -168,6 +176,14 @@ int32_t program(const char *name, const char *args)
         return r;
     }
     return finish(p);
+}
+
+int32_t run_image(const char *name, const char *args, const void *lo,
+                  uint32_t size)
+{
+    struct process *p;
+    int32_t r = begin_image(name, args, CONSOLE, lo, size, &p);
+    return r < 0 ? r : finish(p);
 }
 
 /* Befehl aus der CONFIG.SYS (utf: schon UTF-8). Ohne Pfad gesucht wie in der
@@ -223,6 +239,7 @@ static void command(void)
         for (;; thread_sleep(1000))
             program("SHELL", "");
     }
+    config_check(c);
     start_host();
     for (i = 0; (q = config_run(i)) != 0; i++) {
         r = launch(q, 1, &nulldev, &p);

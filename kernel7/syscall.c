@@ -41,6 +41,9 @@ static int32_t write_file(struct file *f, const uint32_t *a)
     int32_t r;
     if (!(f->flags & NKF_WRITE))
         return NK_E_DENIED;
+    if (f->flags & NKF_VOLUME)
+        return a[3] == NK_POS && a[4] == NK_POS ? NK_E_ARG
+               : vol_write(f->vn->vol, a[1], a[2], (uint64_t)a[4] << 32 | a[3]);
     if (a[3] != NK_POS || a[4] != NK_POS)
         return a[4] ? NK_E_FULL : file_write(f->vn, a[1], a[2], &at, 0);
     mutex_lock(&f->lock);
@@ -421,14 +424,15 @@ static int32_t sys_open(const uint32_t *a)
     char *path;
     int32_t r;
 
-    if (a[2] & ~0x3FUL || (a[2] & (NKF_TRUNC | NKF_APPEND) &&
+    if (a[2] & ~0x7FUL || (a[2] & NKF_VOLUME &&
+                           a[2] & ~(uint32_t)(NKF_VOLUME | NKF_WRITE)) || (a[2] & (NKF_TRUNC | NKF_APPEND) &&
                            !(a[2] & NKF_WRITE)) ||
         (a[2] & NKF_DIR && a[2] & NKF_WRITE))
         return NK_E_ARG;
     r = get_path(a[0], a[1], &path);
     if (r)
         return r;
-    r = path_open(path, a[1], a[2], &vn);
+    r = (a[2] & NKF_VOLUME ? vol_open : path_open)(path, a[1], a[2], &vn);
     kfree(path);
     if (r)
         return r;
@@ -520,7 +524,10 @@ static int32_t sys_read(const uint32_t *a)
         r = 0;
     else if (k->kind == KO_FILE && !(((struct file *)k)->vn->n.attr & NKA_DIR)) {
         struct file *f = (struct file *)k;
-        if (a[3] == NK_POS && a[4] == NK_POS) {
+        if (f->flags & NKF_VOLUME)
+            r = a[3] == NK_POS && a[4] == NK_POS ? NK_E_ARG
+                : vol_read(f->vn->vol, a[1], a[2], (uint64_t)a[4] << 32 | a[3]);
+        else if (a[3] == NK_POS && a[4] == NK_POS) {
             mutex_lock(&f->lock);
             r = read_file(f->vn, a[1], a[2], f->pos);
             if (r > 0)
@@ -587,6 +594,12 @@ static int32_t sys_fileinfo(const uint32_t *a)
     {
         fill_info(&i, &((struct file *)k)->vn->n);
         i.pos_lo = ((struct file *)k)->pos;
+        if (((struct file *)k)->flags & NKF_VOLUME) {
+            uint32_t n = ((struct file *)k)->vn->vol->sectors;
+            i.kind = NKH_VOLUME;
+            i.size_lo = n << 9;
+            i.size_hi = n >> 23;
+        }
     }
     else
         i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
@@ -640,6 +653,10 @@ static int32_t sys_setinfo(const uint32_t *a)
     f = (struct file *)obj(a[0], KO_FILE, &r);
     if (!f)
         return r;
+    if (f->flags & NKF_VOLUME) {
+        kobj_put(&f->k);
+        return NK_E_HANDLE;
+    }
     /* Attribute auch ohne NKF_WRITE: sonst bliebe "nur lesen" fuer immer */
     if ((a[2] & NKI_SIZE && !(f->flags & NKF_WRITE)) || (a[2] & 7 && f->vn->n.id == ID_ROOT))
         r = NK_E_DENIED;
@@ -692,7 +709,9 @@ static int32_t sys_volinfo(const uint32_t *a)
     if (n >= 26 || !volumes[n])
         return NK_E_NOTFOUND;
     memset(&i, 0, sizeof i);
-    mutex_lock(&volumes[n]->lock);
+    r = vol_enter(volumes[n]);
+    if (r)
+        return r;
     r = volumes[n]->fs->space(volumes[n], &i.free_kb);
     mutex_unlock(&volumes[n]->lock);
     if (r)

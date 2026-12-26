@@ -44,6 +44,7 @@ struct vnode *vnode_get(struct volume *v, const struct fsnode *n)
         memset(vn, 0, sizeof *vn);
         vn->vol = v;
         memcpy(&vn->n, n, sizeof *n);
+        vn->ahead = n->id == ID_META ? ~0UL : 0;
         vn->hnext = *h;
         *h = vn;
     }
@@ -77,6 +78,18 @@ void vnode_put(struct vnode *vn)
     vn->refs--;
     vnode_check(vn);
     hal_irq_restore(f);
+}
+
+int vnode_open(const struct volume *v)
+{
+    uint32_t f = hal_irq_save(), i, n = 0;
+    struct vnode *vn;
+    for (i = 0; i < NVHASH; i++)
+        for (vn = vhash[i]; vn; vn = vn->hnext)
+            if (vn->vol == v)
+                n += vn->opens;
+    hal_irq_restore(f);
+    return n != 0;
 }
 
 /* Angaben geaendert: stehen erst nach dem naechsten commit auf der Platte */
@@ -302,6 +315,17 @@ int cache_zero(struct vnode *vn, uint32_t idx, struct cpage **out)
     return 0;
 }
 
+/* Sektor sec des Laufwerks steht jetzt mit diesem Inhalt auf der Platte: falls
+ * er im Cache liegt, auch dort. Unter volume.lock. */
+void cache_patch(struct volume *v, uint32_t sec, const void *data)
+{
+    uint32_t f = hal_irq_save();
+    struct cpage *p = find(v->meta, sec >> 3);
+    if (p)
+        memcpy((char *)hal_p2v(p->phys) + ((sec & 7) << 9), data, 512);
+    hal_irq_restore(f);
+}
+
 /* Seiten ab from weg, ob geschrieben oder nicht. Unter volume.lock. */
 void cache_drop(struct vnode *vn, uint32_t from)
 {
@@ -323,6 +347,33 @@ void cache_drop(struct vnode *vn, uint32_t from)
         hal_irq_restore(f);
     }
     vnode_put(vn);
+}
+
+int cache_forget(struct volume *v)
+{
+    uint32_t i;
+    int r = 0;
+    for (i = 0; i < NHASH; i++) {
+        uint32_t f = hal_irq_save();
+        struct cpage *p, *n;
+        for (p = hash[i]; p; p = n) {
+            n = p->hnext;
+            if (p->vn->vol != v)
+                continue;
+            if (p->refs || p->dirty) {
+                r = 1;
+                continue;
+            }
+            list_del(&p->lru);
+            unhash(p);
+            idle--;
+            page_free(p->phys);
+            vnode_check(p->vn);
+            kfree(p);
+        }
+        hal_irq_restore(f);
+    }
+    return r;
 }
 
 /* Ein zusammenhaengendes Stueck schreiben */
@@ -419,10 +470,11 @@ static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
     uint32_t n = 1, i, f, end;
     int r;
 
-    end = vn->n.size ? ((vn->n.size - 1) >> PAGE_SHIFT) + 1 : 0;
-    if (vn->n.id != ID_META && idx >= end)
+    end = vn->n.id == ID_META ? ((vn->vol->sectors - 1) >> 3) + 1 :
+          vn->n.size ? ((vn->n.size - 1) >> PAGE_SHIFT) + 1 : 0;
+    if (idx >= end)
         return NK_E_NOTFOUND;           /* inzwischen gekuerzt */
-    if (vn->n.id != ID_META && idx == vn->ahead)
+    if (idx == vn->ahead)
         n = end - idx < AHEAD ? end - idx : AHEAD;
     for (i = 0; i < n; i++) {
         /* vn haelt der Rufer: die Seiten koennen es nicht ueberleben */
@@ -459,6 +511,11 @@ static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
     hal_irq_restore(f);
     *out = p[0];
     return 0;
+}
+
+struct cpage *cache_peek(struct vnode *vn, uint32_t idx)
+{
+    return hold(vn, idx);
 }
 
 int cache_get(struct vnode *vn, uint32_t idx, struct cpage **out)

@@ -161,6 +161,11 @@ static int32_t find_program(const struct start *s, const char **lo,
     const struct program *pr;
     int r;
 
+    if (s->image) {
+        *lo = s->image;
+        *size = s->image_size;
+        return 0;
+    }
     if (s->name_len < 2 || s->name[1] != ':') {
         for (pr = programs; pr->name && !no_programs; pr++)
             if (strlen(pr->name) == s->name_len &&

@@ -34,10 +34,11 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
-for f in shell conhost ptest dtest wtest; do
-    x=; [ $f != shell ] || x=utf.c
+for f in shell conhost autochk ptest dtest wtest; do
+    x=; q=prog/$f.c
+    case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/fat.c"; x="-Ichk -funsigned-char";; esac
     ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
-        -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c $x -lgcc -o $B/$f.elf
+        -Wl,-z,noexecstack -T prog/prog.ld $q $x -lgcc -o $B/$f.elf
     python3 ../tools/cpucheck.py $B/$f.elf
     ${P}strip -s $B/$f.elf
 done
@@ -70,6 +71,9 @@ for t in $TOOLS; do
     case $t in less|mem) u=;; esac         # kommen ohne util.c aus
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
+
+fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
+TOOLS="$TOOLS chkdsk"
 
 O=
 for f in x86/entry x86/trap progs; do
@@ -133,6 +137,7 @@ for f in CONFIG.SYS AUTOEXEC.CMD; do
 done
 mmd c:DOS c:DOS/SYSTEM
 mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
+mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
 for t in $TOOLS; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done

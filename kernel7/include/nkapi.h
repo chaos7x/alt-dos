@@ -104,6 +104,13 @@
 #define NKF_TRUNC        0x08   /* auf 0 kuerzen, verlangt WRITE */
 #define NKF_DIR          0x10   /* mit CREATE: ein Verzeichnis anlegen */
 #define NKF_APPEND       0x20   /* ab dem Dateizeiger heisst: am Ende */
+#define NKF_VOLUME       0x40   /* "C:" = das ganze Laufwerk, Sektor fuer Sektor.
+     * Gelesen wird, was gerade gilt, auch wenn es noch nicht auf der Platte
+     * steht. Mit NKF_WRITE gesperrt: niemand darf etwas darauf offen haben,
+     * andere bekommen bis zum Schliessen NK_E_BUSY, danach wird es neu
+     * eingehaengt. Einen Dateizeiger gibt es nicht, NK_READ und NK_WRITE
+     * brauchen die Stelle; geschrieben werden ganze Sektoren zu 512 Byte,
+     * sofort und in dieser Reihenfolge (sicher nach NK_SYNC). */
 
 /* NK_REMOVE: Datei oder leeres Verzeichnis. Was noch offen ist oder laeuft:
  * NK_E_BUSY. NK_RENAME: auch in ein anderes Verzeichnis desselben Laufwerks,
@@ -156,6 +163,7 @@ struct nk_fileinfo {
 #define NKH_CONSOLE      1
 #define NKH_PIPE         2
 #define NKH_NULL         3
+#define NKH_VOLUME       4
 struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     struct nk_fileinfo i;
     uint32_t name_len;

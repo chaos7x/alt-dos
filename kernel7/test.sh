@@ -15,6 +15,9 @@ if [ -s $T/kaputt ]; then
     t=$(head -1 $T/kaputt); echo "Bau TEST=$t gescheitert:"; cat "$T/bau$t"; exit 1
 fi
 
+gcc -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -funsigned-char \
+    -o $T/chkhost chk/host.c chk/fat.c || exit 1
+export CHKHOST=$T/chkhost
 python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
 cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1; }
 cp $T/p/d0.img $T/bDISK/atdos7-hd.img
@@ -131,6 +134,12 @@ for b in blk scsi ahci; do
 done
 py "CMD und Werkzeuge, UEFI, virtio-scsi, q35" cmdtest.py $T/b -uefi -bus=scsi -M q35 -m 128
 py "CMD und Werkzeuge, UEFI, AHCI"      cmdtest.py $T/b -uefi -bus=ahci -m 128
+py "Pruefkern, gezielte Schaeden"       chktest.py $T/chkhost faelle
+for i in 1 2 3; do
+    py "Pruefkern, 300 zufaellige Schaeden" chktest.py $T/chkhost zufall 300 $((RANDOM * 1000))
+done
+py "AUTOCHK und CHKDSK, 486, 2 MB"      chkboot.py $T/b -cpu 486 -m 2
+py "AUTOCHK und CHKDSK, AHCI"           chkboot.py $T/b -bus=ahci -m 64
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
 wait
