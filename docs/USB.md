@@ -14,7 +14,7 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 | `OHCI.SYS` | USBOHCD.SYS | Host-Treiber OHCI (SiS, ALi, OPTi, NEC, Apple) |
 | `EHCI.SYS` | USBEHCD.SYS | Host-Treiber USB 2.0, gibt Full/Low-Speed an den Begleiter (UHCI/OHCI) ab |
 | `USBSTOR.SYS` | USBMSD.ADD | Sticks und Platten (Bulk-Only, SCSI), bis 4 Einheiten |
-| `USBHID.SYS` | USBHID.SYS + USBKBD/USBMOUSE | Tastatur und Maus im Boot-Protokoll |
+| `USBHID.SYS` | USBHID.SYS + USBKBD/USBMOUSE | Tastatur im Boot-Protokoll, Maus mit Rad |
 | `USBSER.SYS` | USBCOM.SYS | USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts, bis 4 (23.12.2026) |
 
     DEVICE=USBD.SYS
@@ -118,8 +118,11 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   gegen den letzten verglichen (Umschalttasten, losgelassen, neu
   gedrückt, Pause als E1-Folge), Wiederholung im Nachlauf nach der
   eingestellten Rate (Verzögerung 250–1000 ms), LEDs per SET_REPORT.
-  Maus: Tasten 1–3, dx/dy an `DH_MOUEVENT`; meldet sich beim ersten
-  Gerät mit `DH_MOUREG` an.
+  Maus: Tasten 1–3, dx/dy und Rad an `DH_MOUEVENT2`; meldet sich beim
+  ersten Gerät mit `DH_MOUREG` an. Seit 6.8 (26.12.2026) liest der Treiber
+  die Berichtsbeschreibung der Maus und sucht Tasten, X, Y und Rad darin
+  (auch 12 oder 16 Bit breit, mit Berichtsnummer); versteht er sie nicht,
+  bleibt es beim Boot-Protokoll ohne Rad.
 - **USBSER** (23.12.2026, erster Treiber der Seriell-DDI,
   `docs/DDI.md`): FTDI-Chips (Hersteller 0403h: FT232, FT2232, FT4232,
   FT-X), jeder Anschluss des Chips ein COM-Name. Nach dem Stecken 9600
@@ -156,8 +159,8 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
 - Full/Low-Speed-Geräte hinter einem USB-2.0-Hub (Split-Transaktionen,
   `tt_hub`/`tt_port` sind in `usb_req` vorgesehen): USBD meldet
   „Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt“.
-- Isochrone Übertragungen (USB-Audio, Kameras), HID-Berichtsprotokoll
-  (Mausrad, Sondertasten), Drucker, USB-seriell mit anderen Chips
+- Isochrone Übertragungen (USB-Audio, Kameras), Sondertasten
+  der Tastatur, Drucker, USB-seriell mit anderen Chips
   (CP210x, CH340, PL2303, CDC-ACM).
 - Abfrageabstände der Interrupt-Endpunkte: nur 1 ms (zwei Plätze, UHCI
   und OHCI) oder fest (UHCI 8 ms, OHCI 4 ms, EHCI 8 ms).

@@ -37,7 +37,8 @@ void main(void)
         put_num(ev.col, 2, 0);
         puts(ev.buttons & MOU_LEFT ? "  links" : "       ");
         puts(ev.buttons & MOU_MIDDLE ? " mitte" : "      ");
-        puts(ev.buttons & MOU_RIGHT ? " rechts" : "");
+        puts(ev.buttons & MOU_RIGHT ? " rechts" : "       ");
+        puts(ev.wheel > 0 ? " Rad runter" : ev.wheel < 0 ? " Rad hoch" : "");
         puts("\r\n");
     }
     MouShowPtr(0);

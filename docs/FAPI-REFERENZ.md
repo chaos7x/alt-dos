@@ -1278,7 +1278,8 @@ Eintreffens, `struct fapi_mouevtime`), auch zusammen. `MOU_PEEK` (ab 5.6.1 /
 6.6.1) liefert das neueste Ereignis und lässt es in der Warteschlange. Ohne `MOU_XY` schreibt
 der Aufruf nur 4 Byte. `buttons` nennt die gedrückten Tasten `MOU_LEFT`,
 `MOU_RIGHT`, `MOU_MIDDLE`; `row` und `col` sind Zellen, `row` FFh liegt
-außerhalb. `MouOpen` meldet `FAPI_ERR_NOCON` in einem losgelösten Programm.
+außerhalb. `wheel` (ab 6.8, nur mit `MOU_XY`) nennt die Rasten des Mausrads
+seit dem letzten Ereignis, > 0 abwärts; ältere Versionen liefern 0. `MouOpen` meldet `FAPI_ERR_NOCON` in einem losgelösten Programm.
 
 Wer Maus **und** Tastatur bedient, fragt beide ohne Warten ab und schläft
 dazwischen:

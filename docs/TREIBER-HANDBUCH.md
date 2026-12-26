@@ -526,15 +526,20 @@ Struktur; das macht `idc_call()` aus `usblib.h`. Wer gefunden werden
 will, muss vorher geladen sein. Er darf sich danach nicht mehr entladen
 lassen (`DRV_DEINIT` ablehnen).
 
-### DH_MOUREG, DH_MOUEVENT
+### DH_MOUREG, DH_MOUEVENT, DH_MOUEVENT2
 
-Nummern 9 und 10 · `DH_MOUREG` Auftrag und Nachlauf, `DH_MOUEVENT` überall
+Nummern 9, 10 und 52 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
+überall, `DH_MOUEVENT2` ab 6.8 (`DRV_VERSION` 0105h)
 
 - `devhlp(DH_MOUREG, 0, art_tasten, irq)`: meldet die Maus an. Unteres
   Byte Zahl der Tasten, oberes die Art: 1 Bus, 2 seriell, 3 InPort,
   4 PS/2, 0 unbekannt.
 - `devhlp(DH_MOUEVENT, dy, tasten, dx)`: eine Bewegung in Mickeys, dy > 0
   nach unten; Tasten `MOU_LEFT`, `MOU_RIGHT`, `MOU_MIDDLE`.
+- `devhlp(DH_MOUEVENT2, dy, tasten | rad << 8, dx)`: dasselbe mit Rad.
+  Das obere Byte sind Rasten mit Vorzeichen seit dem letzten Ereignis,
+  > 0 zum Benutzer hin (runter). Ein Treiber ohne Rad bleibt bei
+  `DH_MOUEVENT`; auf einem Kernel vor 6.8 gibt es nur dieses.
 
 ### DH_KBDLOCK, DH_KBDEVENT
 

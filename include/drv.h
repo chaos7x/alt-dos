@@ -243,7 +243,7 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0104      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x0105      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -334,6 +334,11 @@ struct gfx_xmode {
                                        (MOU_* aus fapi_abi.h), CX = dx, DX = dy
                                        (Mickeys, vorzeichenbehaftet, dy > 0
                                        nach unten) */
+#define DH_MOUEVENT2    52          /* 6.8 (DDI 1.5): wie DH_MOUEVENT, dazu im
+                                       oberen Byte von BX die Rasten des
+                                       Mausrads (vorzeichenbehaftet, > 0 = zum
+                                       Benutzer hin, nach unten). Ein Kernel
+                                       davor antwortet FFFFh und tut nichts */
 #define DH_KBDLOCK      11          /* BX Bit 0 = 1: Tastatur-IRQ 1 maskieren
                                        (der Treiber spricht selbst mit dem
                                        Tastaturcontroller, z. B. PS/2-Maus

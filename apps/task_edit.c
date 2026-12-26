@@ -46,6 +46,8 @@ static unsigned SROW = 24;          /* Statuszeile (unterste)          */
 
 #define K_UP        0x48
 #define K_DOWN      0x50
+#define K_WUP       0xFE            /* nur nav(): Mausrad                */
+#define K_WDOWN     0xFF
 #define K_LEFT      0x4B
 #define K_RIGHT     0x4D
 #define K_HOME      0x47
@@ -143,7 +145,7 @@ static unsigned getkey_m(int m)
             /* blosses Bewegen ohne Taste: nichts zu tun (den Zeiger
                zeichnet der Kernel) - sonst zeichnete EDIT bei jeder
                Bewegung neu, auf dem 286 flackerte der Oeffnen-Dialog */
-            if (m && (mev.buttons || mprev))
+            if (m && (mev.buttons || mprev || mev.wheel))
                 return K_MOUSE;
             mprev = mev.buttons;
             continue;
@@ -1216,13 +1218,15 @@ static int open_dialog(char *out)
             VioSetCurPos(0xFF, 0);
 
         /* nur Druecken zaehlt; Loslassen/Ziehen ohne Neuzeichnen */
-        while ((k = getkey_m(1)) == K_MOUSE && !M_PRESS())
+        while ((k = getkey_m(1)) == K_MOUSE && !M_PRESS() && !mev.wheel)
             mprev = mev.buttons;
+        if (k == K_MOUSE && !M_PRESS()) {       /* Rad: durch die Liste  */
+            mprev = mev.buttons;
+            f = 1;
+            k = (mev.wheel > 0 ? K_DOWN : K_UP) << 8;
+        }
         if (k == K_MOUSE) {
-            int press = M_PRESS();
             mprev = mev.buttons;
-            if (!press)
-                continue;
             r = mev.row;
             col = mev.col;
             if (r >= 9 && r < 9 + LROWS && col >= 12 && col < 12 + LCOLS * 14) {
@@ -1781,7 +1785,12 @@ static void nav(unsigned sc, unsigned shiftst)
     tpos ls, e, len = tlen();
     unsigned i;
     int ctrl = (shiftst & KBDSHIFT_CTRL) != 0, vert = 0;
+    unsigned pg = TROWS;
 
+    if (sc == K_WUP || sc == K_WDOWN) { /* Mausrad: Bild samt Marke um 3 */
+        sc = sc == K_WUP ? K_PGUP : K_PGDN;
+        pg = 3;
+    }
     if (shiftst & KBDSHIFT_SHIFT) {
         if (!selon) {
             selon = 1;
@@ -1829,19 +1838,19 @@ static void nav(unsigned sc, unsigned shiftst)
         break;
     case K_PGUP:
         vert = 1;
-        for (i = 0; i < TROWS && top > 0; i++) {
+        for (i = 0; i < pg && top > 0; i++) {
             top = line_start(top - 1);
             top_line--;
         }
         ls = line_start(gs);
-        for (i = 0; i < TROWS && ls > 0; i++)
+        for (i = 0; i < pg && ls > 0; i++)
             ls = line_start(ls - 1);
         goto_col(ls, want);
         break;
     case K_PGDN:
         vert = 1;
         ls = line_start(gs);
-        for (i = 0; i < TROWS; i++) {
+        for (i = 0; i < pg; i++) {
             e = line_end(ls);
             if (e >= len)
                 break;
@@ -1883,10 +1892,22 @@ static void mouse_ev(void)
 {
     unsigned r = mev.row, c = mev.col, l;
     int press = M_PRESS(), held = (mev.buttons & MOU_LEFT) != 0, m;
+    int rpress = (mev.buttons & MOU_RIGHT) && !(mprev & MOU_RIGHT);
 
     mprev = mev.buttons;
+    if (mev.wheel && !held) {
+        for (m = mev.wheel; m < 0; m++)
+            nav(K_WUP, 0);
+        for (; m > 0; m--)
+            nav(K_WDOWN, 0);
+        return;
+    }
     if (r == 0xFF)
         return;
+    if (rpress && r) {                  /* rechte Taste: "Bearbeiten"    */
+        command(menu_run(1, 1));
+        return;
+    }
     if (press && r == 0) {              /* Menueleiste                  */
         if ((m = bar_hit(c)) >= 0)
             command(menu_run(m, 1));

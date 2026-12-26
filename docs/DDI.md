@@ -77,7 +77,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 | Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
-| Maus | `DH_MOUREG`/`DH_MOUEVENT` | einheitlich (MOUSE.SYS: PS/2, seriell, Bus) | Maus-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
+| Maus | `DH_MOUREG`/`DH_MOUEVENT`, mit Rad `DH_MOUEVENT2` (52) | einheitlich (MOUSE.SYS: PS/2, seriell, Bus; USBHID.SYS) | Maus-DDI 1.0 festgeschrieben (17.12.2026), 1.1 mit Mausrad (26.12.2026) |
 | Tastatur | im Kernel (`kernel/kbd.c`), `DH_KBDEVENT` (47) | **umgesetzt 21.12.2026** (USBHID.SYS) | siehe unten |
 | Seriell | COM1–4 im Kernel (16550), COM5–9 über `DH_COMREG` (49), `include/comddi.h` | **umgesetzt 23.12.2026** (USBSER.SYS) | Seriell-DDI 1.0, siehe unten |
 | USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER) | `docs/USB.md` |
@@ -362,10 +362,13 @@ Der Kernel reicht ihn als `DH_CDDA` (50) an ISO9660.IFS weiter
 wie INT 33h 24h, IRQ) und `DH_MOUEVENT` (10: Tasten `MOU_*`, dx/dy in
 Mickeys aus der Interruptroutine) bleiben, wie sie sind; MOUSE.SYS
 beantwortet jetzt `DRV_INFO` (Klasse `DRVC_INPUT`, „PS/2-Maus“, „Serielle
-Maus“, „Busmaus“). Für ein Mausrad oder absolute Lage (Tablett, VirtIO-
-Eingabe, USB-HID) kommt ein **neuer** DevHlp hinten dazu
-(`DH_MOUEVENT2`: Tasten, dx, dy, Rad; Nummer erst mit dem ersten
-Abnehmer), `DH_MOUEVENT` bleibt.
+Maus“, „Busmaus“).Für absolute
+Lage (Tablett, VirtIO-Eingabe) kommt ein **neuer** DevHlp hinten dazu.
+
+**Maus-DDI 1.1** (6.8, 26.12.2026): `DH_MOUEVENT2` (52) ist
+`DH_MOUEVENT` mit Mausrad: DL = Tasten, DH = Rasten mit Vorzeichen (> 0 zum
+Benutzer hin, also abwärts). Ein Treiber ohne Rad ruft weiter
+`DH_MOUEVENT`, das bleibt, wie es ist; ein Kernel vor 6.8 kennt 52 nicht.
 
 **Tastatur – `DH_KBDEVENT` 1.0 (festgeschrieben 21.12.2026).** Die
 Tastatur am Tastaturcontroller gehört weiter dem Kernel (IRQ 1,

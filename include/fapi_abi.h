@@ -809,7 +809,9 @@ struct fapi_timer {
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */
 #define VW_MOUSE            5       /* Maus im Fenster: CX = Sitzung |
-                                       Tasten (MOU_*) << 8, DX = Zeile << 8
+                                       (Tasten (MOU_*) | Rasten des Rads << 3)
+                                       << 8 (6.8; Rasten -15..15, > 0 nach
+                                       unten), DX = Zeile << 8
                                        | Spalte unter dem Zeiger         */
 #define VW_LINES            6       /* 6.8/5.8: mehr Zeilen, DX = 43 oder 50;
                                        der Inhalt bleibt. FAPI_ERROR ohne
@@ -1717,7 +1719,9 @@ struct fapi_gdir {
 struct fapi_mouevent {
     unsigned char  buttons;         /* MOU_* gedrueckt                  */
     unsigned char  row, col;        /* Zelle, row FFh = ausserhalb      */
-    unsigned char  rsv;
+    signed char    wheel;           /* 6.8: Rasten des Mausrads seit dem
+                                       letzten Ereignis, > 0 nach unten;
+                                       davor immer 0                    */
     unsigned short x, y;            /* nur mit MOU_XY                   */
 };
 struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */

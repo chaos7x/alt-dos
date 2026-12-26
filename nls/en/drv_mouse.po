@@ -45,3 +45,9 @@ msgstr "Serial mouse"
 
 msgid "PS/2-Maus\000"
 msgstr "PS/2 mouse"
+
+msgid "  PS/2-Maus mit Rad, IRQ 12\n"
+msgstr "  PS/2 wheel mouse, IRQ 12\n"
+
+msgid "  Serielle Maus mit Rad an COM"
+msgstr "  Serial wheel mouse, COM"

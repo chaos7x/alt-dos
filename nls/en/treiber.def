@@ -81,7 +81,7 @@ REM /NOIRQ = polling mode
 @treiber USBSTOR.SYS
 REM USB sticks and disks (FAT, exFAT with EXFAT.IFS), after the host driver
 @treiber USBHID.SYS
-REM USB keyboard and USB mouse (boot protocol), after the host driver
+REM USB keyboard and USB wheel mouse, after the host driver
 @treiber USBSER.SYS
 REM USB serial adapters (FTDI) as COM5 and up, after the host driver
 @treiber MGA.SYS
@@ -102,7 +102,8 @@ REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)
 REM Counts memory errors with ECC memory (Intel 440BX/GX), shown in
 REM Diagnostics. Loads only if ECC is enabled in the BIOS setup
 @treiber MOUSE.SYS
-REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one
+REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one,
+REM /NOWHEEL = no mouse wheel
 @treiber WSS.SYS
 REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 by hand
 @treiber PAS16.SYS

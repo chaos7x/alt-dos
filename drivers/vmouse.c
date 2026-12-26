@@ -19,6 +19,12 @@
  * wie die PS/2-Maus (Status, X, Y, Z), Zustellung an den Rueckruf aus
  * C207h ueber denselben Weg (VS_CBARM a3 = 1: vier Worte auf dem Stapel
  * wie beim BIOS, RETF).
+ *
+ * Mausrad (6.8) nach der Wheel-API von CuteMouse (Funktion 11h -> AX =
+ * 574Dh, CX Bit 0): danach steht in 03h und im Rueckruf BH = Rasten seit
+ * dem letzten Mal (> 0 nach unten), 05h/06h mit BX = FFFFh fragt sie
+ * einzeln ab, Ereignisbit 7 meldet sie. Eigener Code nach der
+ * Beschreibung; ohne 11h bleibt BH wie bei Microsoft 0.
  */
 #include "drvlib.h"
 #include "netlib.h"                     /* fent()                        */
@@ -30,6 +36,8 @@ static struct vmou {
     unsigned char on, nbtn, btn;
     signed char show;
     unsigned char rx, ry, cw;           /* Mickeys je 8 Punkte, Zellbreite */
+    unsigned char won;                  /* Programm kennt das Rad (11h)  */
+    signed char wz;                     /* Rasten seit dem letzten Mal   */
     int x, y, xmin, xmax, ymin, ymax;
     int mcx, mcy, fx, fy;
     unsigned mask, cbofs, cbseg, evp;
@@ -158,6 +166,11 @@ static void m_poll(unsigned t, struct vmou *o)
     }
     while (vs(VS_MOUSE, t, VM_READ, 0, 0) == 1) {
         b = ev[0] & 7;
+        i = ev[1] >> 8;                 /* Rasten des Rads               */
+        if (i && o->won) {
+            o->wz += (signed char)i;
+            o->evp |= 0x80;
+        }
         ch = b ^ o->btn;
         for (i = 0; i < 3; i++) {
             if (!(ch & (1 << i)))
@@ -176,6 +189,14 @@ static void m_poll(unsigned t, struct vmou *o)
         }
         o->btn = (unsigned char)b;
     }
+}
+
+/* Rasten abholen, im oberen Byte (BH) */
+static unsigned m_wheel(struct vmou *o)
+{
+    unsigned w = (unsigned)o->wz << 8;
+    o->wz = 0;
+    return w;
 }
 
 static void m_clear(struct vmou *o)
@@ -384,7 +405,7 @@ static void mou33(struct vdd_call __far *c, unsigned t, struct vmou *o)
             vs(VS_MOUSE, t, VM_SHOW, 0, 0);
         break;
     case 0x03:
-        c->bx = o->btn;
+        c->bx = o->btn | m_wheel(o);
         c->cx = (unsigned)m_rx(t, o, o->x);
         c->dx = (unsigned)m_ry(t, o->y);
         break;
@@ -395,6 +416,14 @@ static void mou33(struct vdd_call __far *c, unsigned t, struct vmou *o)
         m_ptr(t, o);
         break;
     case 0x05: case 0x06:               /* Druecken/Loslassen            */
+        if (c->bx == 0xFFFF && o->won) {    /* Rad                       */
+            c->ax = o->btn | (unsigned)o->wz << 8;
+            c->bx = (unsigned)(int)o->wz;
+            c->cx = (unsigned)m_rx(t, o, o->x);
+            c->dx = (unsigned)m_ry(t, o->y);
+            o->wz = 0;
+            break;
+        }
         i = c->bx < 3 ? c->bx : 0;
         c->ax = o->btn;
         if (a == 5) {
@@ -442,6 +471,12 @@ static void mou33(struct vdd_call __far *c, unsigned t, struct vmou *o)
         c->es = i;
         o->evp = 0;
         m_arm(t, o);
+        break;
+    case 0x11:                          /* Rad (CuteMouse)               */
+        c->ax = 0x574D;                 /* "WM"                          */
+        c->cx = 1;
+        o->won = 1;
+        o->wz = 0;
         break;
     case 0x0F:                          /* Mickeys je 8 Punkte           */
         if (c->cx) o->rx = (unsigned char)(c->cx > 255 ? 255 : c->cx);
@@ -514,7 +549,7 @@ static unsigned int_fn(void __far *a)
     if (c->val) {                       /* nehmen                        */
         o->evp = 0;
         c->ax = e;
-        c->bx = o->btn;
+        c->bx = o->btn | m_wheel(o);
         c->cx = (unsigned)m_rx(t, o, o->x);
         c->dx = (unsigned)m_ry(t, o->y);
         c->si = (unsigned)o->mcx;

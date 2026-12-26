@@ -192,6 +192,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Neuzeichnen – sonst baut sich der Dialog bei jeder Bewegung neu auf, und
   vio_flush zeigt auf dem 286 halbfertige Zustände.
 
+- Mausrad (6.8, Wunsch des Nutzers, 26.12.2026): `MOUSE.SYS` schaltet eine
+  PS/2-Maus mit der Folge Abtastrate 200, 100, 80 um (Kennung 03h, danach
+  Pakete zu vier Byte) und erkennt serielle Radmäuse an „MZ“; `/NOWHEEL`
+  lässt das weg. Nach dem APM-Schlaf schaltet `DRV_RESUME` das Rad wieder
+  ein; vergisst die Maus es von selbst, merkt der Treiber es am ersten
+  Byte und liest wieder drei. `USBHID.SYS` liest die Berichtsbeschreibung
+  (`docs/USB.md`). Gemeldet wird über `DH_MOUEVENT2` (`docs/DDI.md`),
+  gelesen im Feld `wheel` von `MouReadEvent`. Sitzungen im Vollbild, deren
+  Programm die Maus nicht öffnet und den Cursor versteckt, bekommen
+  Pfeiltasten. Was die Oberfläche daraus macht: `docs/GUI-NATIV.md`
+  „Mausrad und rechte Maustaste“. Geprüft in QEMU (PS/2, USB) und in 86Box:
+  386DX/40 mit serieller Maus, P3B-F mit PS/2- und mit USB-Maus. Falle:
+  Die SDL-Fassung von 86Box zählt eine Raste nur als 1/120 (die Qt-Fassung
+  richtig), im Test also `xdotool click --repeat 120`. Das Aufwachen aus
+  dem Schlaf ist nicht geprüft.
+
 - Konsolenmaus wie gpm (Wunsch des Nutzers), erledigt: Hat in der
   Vordergrund-Sitzung niemand MouOpen gerufen, gehört die Maus dem Kernel
   (vio.c): Zeiger nach der ersten Bewegung, linke Taste ziehen markiert
