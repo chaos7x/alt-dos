@@ -1611,6 +1611,15 @@ Der Kernelteil (295164d0, lange Namen bei knappem Speicher) entfällt:
 WIN16.DLL und den OS/2-DLLs (main 7c856032, 26.12.2026):
 `tools/nestub.asm` und `option stub=$B/nestub.exe` an den
 `wlink`-Aufrufen in build.sh; auf dem 286 unbedenklich.
+(250) offen – Druck-Taste (main 1b1a84eb Kernel, 328ef74a GUI,
+26.12.2026): `prt_key`/`vio_prt_key`, `KEY_PRTSC`/`KEY_ALTPRTSC`,
+`sys_key`/`clip_screen` in `gui/clipbd.c`, WM_KEYUP in CONHOST. In
+328ef74a stecken auch zwei Fehler, die 5.x ebenso hat: `GetDIBits` über
+64 KB und `_lwrite` hinter dem Dateiende. Alles 286-Code.
+(251) offen – Zubehör (main c0d664e2, 8dcbfc18, 26.12.2026): Paintbrush neu
+(`osfree/pbrush`, `osfree/w16math.asm` mit `__I4D`/`__U4D`), Notizen mit
+Drucken und Uhrzeit/Datum, Rechner mit wissenschaftlicher Ansicht; reiner
+C-Code, 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
