@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/guihelp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "ATDOSDE.HLP"
+msgstr "ATDOSEN.HLP"
+
+msgid "&Inhalt\tF1"
+msgstr "&Index\tF1"
+
+msgid "&Inhalt"
+msgstr "&Index"

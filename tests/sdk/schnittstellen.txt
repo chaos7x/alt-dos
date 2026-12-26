@@ -258,3 +258,4 @@ aufruf 181 GnJrnRead
 aufruf 182 GnJrnPlay
 aufruf 183 GnJrnWin
 aufruf 184 GnJrnFind
+aufruf 185 WinHelp

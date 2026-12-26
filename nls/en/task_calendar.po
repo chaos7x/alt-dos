@@ -134,13 +134,13 @@ msgid "Abstand"
 msgstr "Every"
 
 msgid "&15 Minuten"
-msgstr "&15 Minuten"
+msgstr "&15 Minutes"
 
 msgid "&30 Minuten"
-msgstr "&30 Minuten"
+msgstr "&30 Minutes"
 
 msgid "&60 Minuten"
-msgstr "&60 Minuten"
+msgstr "&60 Minutes"
 
 msgid "Uhrzeit"
 msgstr "Time"

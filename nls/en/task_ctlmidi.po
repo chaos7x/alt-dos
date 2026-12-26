@@ -696,3 +696,6 @@ msgstr "&Delete"
 
 msgid "&Anlegen..."
 msgstr "&New..."
+
+msgid "&Hilfe"
+msgstr "&Help"

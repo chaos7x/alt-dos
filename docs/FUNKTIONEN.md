@@ -426,7 +426,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Themas; Win16-Programme rufen sie über `WinHelp()` (F1) auf, die
   Aufträge holt WINHELP mit der Kernfunktion `GnHelpReq` ab; Aufruf von
   Hand `WINHELP datei [-i nummer | -k stichwort]`; Makros der Themen
-  (Office-Ratgeber) seit 23.12.2026 – `docs/WINHELP.md`
+  (Office-Ratgeber) seit 23.12.2026 – `docs/WINHELP.md`. Seit 6.8 eigene
+  Hilfe zu allen Programmen der Oberfläche, deutsch und englisch, über F1
+  oder das Menü „Hilfe“ (`ATDOSDE.HLP`/`ATDOSEN.HLP`, Diskette 7,
+  Texte in `hlp/`, Übersetzer `tools/mkhlp.py`, ebenda „Eigene Hilfe“)
 - Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
   Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
   ihn (läuft er schon, kommt er nach vorn; ebenso Strg+Esc, Alt+Tab
@@ -2941,7 +2944,7 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
-| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI; dazu DISKMAN und DEVMGR |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`

@@ -19,6 +19,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "acc.h"
 
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
@@ -3669,6 +3670,8 @@ void main(void)
     MI(m, ID_TABS, "&Tabulatoren...");
     MI(m, ID_PAGE, "&Seite einrichten...");
     m = popup("&Hilfe");
+    GuiHelpMenu(m, HLP_WRITE, 1);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
     MI(m, ID_INFO, "&Info...\0");
     hmain = GuiCreateWindow(0, "Schreiben", "Schreibprogramm", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             10, 10, 620, 420, 0, mb, 0);

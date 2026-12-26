@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema PROGMAN Programs
+@stichwort Program Manager; Starting programs; Groups; Icons; Run; Shut down
+“Programs” is the first window of the desktop. Its groups hold icons for programs. Double-click an icon to start the program, or choose it with the arrow keys and press Enter.
+
+* [[PM_NEU|Adding programs and groups]]
+* [[PM_OPT|StartUp and settings]]
+
+== Keys
+Enter :: start the program
+Ctrl+F6, Ctrl+Tab :: next group
+F7, F8 :: move or copy the program to another group
+Del :: take a program or group off the list. The file stays.
+Alt+Enter :: properties
+Shift+F5, Shift+F4 :: cascade or tile the groups
+
+== Starting a program without an icon
+“File/Run” takes a command line, with path and parameters if needed. “Browse” helps you find it. Text programs open in a [[CONHOST|window of their own]].
+
+== Leaving
+“File/Exit Desktop” closes all programs and returns to the command line.
+
+@thema PM_NEU Adding programs and groups
+@stichwort Properties, program; Shortcut key; Working directory; GRP files
+“File/New” adds a group or a program. A program has:
+
+Description :: text below the icon
+Command line :: program and parameters, or a document that belongs to a program
+Working directory :: directory in which the program starts
+Shortcut key :: starts the program or brings it to the front
+Minimized :: the program starts as an icon
+Change icon :: icon from a program or an .ICO file
+
+Press Alt+Enter to change these later.
+
+You can take over groups from Windows 3.x: from .GRP files or from a PROGMAN.INI.
+
+@thema PM_OPT StartUp and settings
+@stichwort StartUp; Save settings
+Programs in the “StartUp” group start together with the desktop. Hold Shift meanwhile to skip them this time.
+
+== “Options” menu
+Minimize on use :: the “Programs” window becomes an icon as soon as you start something
+Save settings on exit :: remembers position and size of the windows
+
+Hold Shift and choose “File/Exit Desktop” to save the positions at once without leaving.
+
+@thema WINFILE Files
+@stichwort File Manager; Directories; Drives; Folders
+The directory tree is on the left, the contents of the chosen directory on the right, the drives at the top. Click a drive to go there, double-click it to open a new window for it.
+
+* [[WF_KOPIE|Copying, moving, deleting]]
+* [[WF_ANSICHT|View, search and selection]]
+* [[WF_DISK|Formatting and labeling disks]]
+
+Double-click a file to open it with its program. “File/Associate” sets which program that is.
+
+== Keys
+Enter :: open
+F2 :: rename
+F5 :: refresh
+F12 :: open the file in the editor
+Backspace :: parent directory
+Ctrl+drive letter :: change drive
+Ctrl+G :: go to a directory
+Ctrl+K :: command line in this directory
+Shift+Ctrl+N :: create a directory
+
+@thema WF_KOPIE Copying, moving, deleting
+@stichwort Copying files; Moving files; Deleting files; Drag and drop
+The mouse is easiest: drag the selected files to a directory, another window or a drive.
+
+No key :: moves on the same drive, copies to another one
+With Ctrl :: always copies
+With Alt or Shift :: always moves
+
+With the keyboard: F7 moves, F8 copies, Del deletes. Ctrl+C, Ctrl+X and Ctrl+V work with files too.
+
+Deleted files are gone, there is no recycle bin. “Options/Confirmation” sets which questions you are asked.
+
+@thema WF_ANSICHT View, search and selection
+@stichwort Searching for files; Sorting; Selecting files
+The “View” menu sets whether only names or all details appear, and sorts by name, type, size or date.
+
+== Selecting several files
+Shift+click :: everything up to here
+Ctrl+click :: add or remove one file
+Ctrl+/ :: everything
+Ctrl+\ :: nothing
+
+“File/Select Files” takes a pattern such as *.TXT.
+
+== Searching
+“File/Search” (Ctrl+F) looks through a directory and, if you like, all those below it. The results appear in a window of their own, where you can open and copy them like other files.
+
+@thema WF_DISK Formatting and labeling disks
+@stichwort Formatting, floppy disk; Copying a disk; Labeling a disk
+The “Disk” menu copies, labels and formats floppy disks.
+
+Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
+
+@thema CONTROL Control Panel
+@stichwort Settings; Colors; Screen saver; Mouse, settings; Printers, setup; Fonts, installing; Network, settings; Resolution
+Each icon opens one area. Most changes take effect at once.
+
+== Appearance
+Color :: color scheme or single colors
+Display :: resolution and number of colors
+Desktop :: wallpaper, pattern, screen saver
+Cursor :: mouse pointers
+Fonts :: view, add and remove fonts
+
+== Input and country
+Mouse :: speed, double-click, swap buttons
+Keyboard :: delay and repeat rate
+Date/Time :: the computer's clock
+Regional :: format of dates, numbers and currency
+
+== Devices
+Printers :: default printer and port
+Ports :: serial ports COM1 to COM4
+Sound :: volume and system sounds
+[[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
+[[DEVMGR|Devices]] :: list of devices and drivers
+
+== System
+System :: facts about the computer and its startup
+Network :: address, computer name, logon
+Console :: text color and window of text programs
+Services :: programs that start in the background
+
+The country and entries in CONFIG.SYS take effect after a restart. Windows modules (.CPL) in the directory \DOS\SYSTEM appear as extra icons.
+
+@thema PRINTMAN Print Manager
+@stichwort Printing, pausing; Deleting a print job; Print queue
+Print Manager shows the printer and the waiting jobs for each port.
+
+Pause, Resume :: the port of the selected line
+Delete :: the selected job
+
+Printing goes on when Print Manager is not running. The [[CONTROL|Control Panel]] sets the default printer.
+
+@thema TASKMGR Task Manager
+@stichwort Program hangs; Processes; System load; Priority
+Ctrl+Shift+Esc opens Task Manager from any program on the desktop.
+
+Applications :: programs with a window. “Not responding” means the program hangs. “End Task” closes it, and unsaved work is lost.
+Processes :: everything that runs, with processor time and memory. The right mouse button changes the priority.
+Performance :: load of processor and memory
+
+“Realtime” can block the computer for other programs. End only processes you know.
+
+== Keys
+Ctrl+Tab :: next page
+Enter :: switch to the program
+Del :: end
+F5 :: refresh
+
+@thema CONHOST Command line and DOS programs
+@stichwort Command line; DOS programs; Full screen; CMD; Console
+Text programs and DOS programs run in a window. Alt+Enter switches to the full screen and back.
+
+DOS programs with graphics, such as games, only run on the full screen. They switch by themselves.
+
+EXIT closes the command line and its window. If you close the window with the mouse, the program in it is ended.
+
+At the command line HELP lists the commands, and HELP with a name explains one command. Settings for DOS programs are in the file DOSBOX.INI.
+
+Marking and copying text from the window is not possible yet.

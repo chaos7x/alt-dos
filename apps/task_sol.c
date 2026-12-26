@@ -15,6 +15,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "acc.h"
 #include "../build/icons/cards.h"
 
@@ -1158,6 +1159,7 @@ void main(void)
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING, ID_EXIT, "&Beenden");
     m2 = GuiCreatePopupMenu();
+    GuiHelpMenu(m2, HLP_SOL, 1);
     GuiAppendMenu(m2, MF_STRING, ID_RULE, "&Spielregeln...");
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...\0");

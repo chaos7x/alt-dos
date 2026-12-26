@@ -15,6 +15,7 @@
 #include <i86.h>
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "util.h"
 #include "regedit.h"
 
@@ -665,6 +666,8 @@ static HMENU build_menu(void)
     GuiAppendMenu(m, MF_STRING, C_NEXT, "&Weitersuchen\tF3");
     GuiAppendMenu(mb, MF_POPUP, m, "&Suchen");
     m = GuiCreatePopupMenu();
+    GuiHelpMenu(m, HLP_REGEDIT, 1);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m, MF_STRING, C_ABOUT, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m, "&?");
     return mb;

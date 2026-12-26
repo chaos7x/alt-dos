@@ -12,6 +12,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "util.h"
 
 #define ID_ZURUECK  1
@@ -344,6 +345,8 @@ void main(void)
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();
+    GuiHelpMenu(m2, HLP_CDPLAYER, 1);
+    GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&CD");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");

@@ -10,6 +10,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 static HWND hmain;
 static WORD fdate, ftime;               /* zuletzt gelesene FAT-Zeit    */
@@ -204,6 +205,7 @@ void main(void)
     hmain = GuiCreateWindow(0, "Uhr\0\0", "Uhr\0\0", WS_OVERLAPPEDWINDOW, 390, 40, 248, 270, 0, 0, 0);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
+    GuiHelpKey(HLP_CLOCK);
     GuiRun();
     GuiTerm();
     DosExit(0);

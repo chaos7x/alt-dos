@@ -16,6 +16,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "hlpfile.h"
 
 #define WM_HLPREQ   (WM_USER + 0x0700)
@@ -1626,6 +1627,7 @@ static int find_hlp(const char *name, char *out, WORD n)
     return 0;
 }
 
+static void lay_bar(void);
 static void ubtn_clear(void);
 
 static int open_file(const char *ansi, int quiet)
@@ -1670,6 +1672,7 @@ static int open_file(const char *ansi, int quiet)
         run_macros((const char __far *)FPB(hlp.macro_sel, 0));
     GuiShowWindow(hbtn[ID_PREV - ID_INHALT], browse ? SW_SHOW : SW_HIDE);
     GuiShowWindow(hbtn[ID_NEXT - ID_INHALT], browse ? SW_SHOW : SW_HIDE);
+    lay_bar();                          /* sonst liegen << und >> bei 0,0 */
     caption();
     return 1;
 }
@@ -1969,8 +1972,6 @@ static void ubtn_clear(void)
         GuiShowWindow(hbtn[ID_BTN - ID_INHALT + i], SW_HIDE);
     nubtn = 0;
 }
-
-static void lay_bar(void);
 
 static void macro1(const char *nm, short na, POINT *pt)
 {
@@ -2803,6 +2804,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         get_reqs();
         return 0;
     case WM_COMMAND:
+        if (wp >= ID_INHALT && LOWORD(lp))
+            GuiSetFocus(vw[V_TXT].h);           /* Knopf: Tasten blaettern */
         switch (wp) {
         case ID_OEFFNEN: open_dlg(); return 0;
         case ID_ENDE: GuiPostMessage(h, WM_CLOSE, 0, 0); return 0;
@@ -2818,24 +2821,14 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_NEXT:
             if (next_off != HLP_NONE && next_off != 0xFFFF) show_off(next_off, 1);
             return 0;
-        case ID_HHILFE: {
-            static char f[128];
-            GuiGetWindowsDirectory(f, sizeof(f));
-            scat(f, "\\WINHELP.HLP", sizeof(f));
-            if (exists_ansi(f) || exists_ansi("WINHELP.HLP")) {
+        case ID_HHILFE:                         /* unsere eigene, F1      */
+            if (hlp_isopen())
                 push_back();
-                if (open_file(exists_ansi(f) ? f : "WINHELP.HLP", 0))
-                    show_contents(0);
-            } else
-                GuiMessageBox(h, "Die Hilfe zur Hilfe (WINHELP.HLP) ist nicht installiert.\n"
-                              "Sie liegt Windows 3.1 bei; kopieren Sie sie in das Verzeichnis "
-                              "der Oberfl\xE4" "che, um sie hier zu lesen.", "Hilfe",
-                              MB_OK | MB_ICONINFORMATION);
+            GuiHelp(h, HLP_WINHELP);
             return 0;
-        }
         case ID_INFO:
             GuiMessageBox(h, "Hilfe - zeigt Hilfedateien von Windows 3.x (.HLP)\n\n"
-                          "Teil der AT-DOS-Oberfl\xE4" "che. Bilder und Drucken folgen.",
+                          "Teil der AT-DOS-Oberfl\xE4" "che.",
                           "Info", MB_OK | MB_ICONINFORMATION);
             return 0;
         }
@@ -2851,6 +2844,27 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     }
     return GuiDefWindowProc(h, m, wp, lp);
+}
+
+/* Buchstabe allein = Knopf (wie Windows 3.1: I, S, Z, B, <, >) */
+static BOOL hotkey(WORD c)
+{
+    static char t[24];
+    short i, k;
+    if (c <= ' ' || c > 0xFF)
+        return 0;
+    for (i = 0; i < NBTN; i++) {
+        if (!GuiIsWindowVisible(hbtn[i]) || !GuiIsWindowEnabled(hbtn[i]))
+            continue;
+        GuiGetWindowText(hbtn[i], t, sizeof(t));
+        for (k = 0; t[k] && t[k] != '&'; k++)
+            ;
+        if (t[k] ? up(t[k + 1]) == up((char)c) : (t[0] == '<' || t[0] == '>') && t[0] == (char)c) {
+            GuiPostMessage(hmain, WM_COMMAND, ID_INHALT + i, 0);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 void main(void)
@@ -2974,6 +2988,8 @@ void main(void)
             copy_topic();
             continue;
         }
+        if (msg.message == WM_CHAR && hotkey(msg.wParam))
+            continue;
         GuiTranslateMessage(&msg);
         GuiDispatchMessage(&msg);
     }

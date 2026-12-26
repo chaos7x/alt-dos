@@ -19,6 +19,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 #ifndef WM_CTLCOLOR
 #define WM_CTLCOLOR 0x0019
@@ -1254,6 +1255,8 @@ void main(void)
     GuiAppendMenu(hview, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(hview, MF_STRING | MF_CHECKED, ID_VORRANG, "&Punkt vor Strich");
     m3 = GuiCreatePopupMenu();
+    GuiHelpMenu(m3, HLP_CALC, 1);
+    GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m3, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Bearbeiten");
     GuiAppendMenu(mb, MF_POPUP, hview, "&Ansicht");

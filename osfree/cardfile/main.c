@@ -260,6 +260,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             ShowWindow(hFindDlg, SW_SHOW);
             break;
 
+        case AT_IDHELP:
+            AtHelp(hwnd, HLP_CARDFILE);
+            break;
+
         case IDM_ABOUT:
             DialogBox(hInst, "ABOUTDLG", hwnd, AboutDlgProc);
             break;

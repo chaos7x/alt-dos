@@ -372,6 +372,10 @@ static void Command(WORD id)
         Layout();
         break;
 
+    case AT_IDHELP:
+        AtHelp(g_hMainWnd, HLP_PBRUSH);
+        break;
+
     case IDM_HELP_ABOUT:
         MessageBox(g_hMainWnd,
                    T("Paintbrush f\xFCr AT-DOS\n\nNach \x84Paint 3.0\x93 aus osFree, das auf\n"

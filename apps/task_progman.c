@@ -33,6 +33,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 
 #define NGRP    8
@@ -57,8 +58,7 @@
 #define ID_NEBEN    111
 #define ID_ANORD    112
 #define ID_INFO     120
-#define ID_HINHALT  121                 /* Hilfe (es gibt keine: grau)    */
-#define ID_HSUCHEN  122
+#define ID_HSUCHEN  122                 /* Hilfe                          */
 #define ID_HBENUTZ  123
 #define ID_HLERN    124
 #define ID_CLIENT   1
@@ -2166,6 +2166,10 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_UEBER: GuiSendMessage(hclient, WM_MDICASCADE, 0, 0); return 0;
         case ID_NEBEN: GuiSendMessage(hclient, WM_MDITILE, 0, 0); return 0;
         case ID_ANORD: GuiSendMessage(hclient, WM_MDIICONARRANGE, 0, 0); return 0;
+        case ID_HSUCHEN:
+            GuiWinHelp(h, "ATDOSDE.HLP", HELP_PARTIALKEY, 0);
+            return 0;
+        case ID_HBENUTZ: GuiHelp(h, HLP_WINHELP); return 0;
         case ID_INFO:
             GuiAbout(h, "Programm-Manager",
                      "Doppelklick oder Eingabe startet ein Programm,\n"
@@ -2287,11 +2291,11 @@ void main(void)
     GuiAppendMenu(hwinmenu, MF_STRING, ID_UEBER, "\xDC" "ber&lappend\tUmschalt+F5");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_NEBEN, "&Nebeneinander\tUmschalt+F4");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_ANORD, "&Symbole anordnen");
-    m3 = GuiCreatePopupMenu();                  /* keine Hilfedateien:  */
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HINHALT, "&Inhalt");    /* grau */
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HSUCHEN, "&Suchen...");
+    m3 = GuiCreatePopupMenu();  
+    GuiHelpMenu(m3, HLP_PROGMAN, 1);
+    GuiAppendMenu(m3, MF_STRING, ID_HSUCHEN, "&Suchen...");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HBENUTZ, "&Hilfe benutzen");
+    GuiAppendMenu(m3, MF_STRING, ID_HBENUTZ, "&Hilfe benutzen");
     GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HLERN, "&Lernprogramm");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m3, MF_STRING, ID_INFO, "Inf&o...");

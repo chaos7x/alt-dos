@@ -15,6 +15,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "acc.h"
 
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
@@ -1409,6 +1410,8 @@ void main(void)
     MI(m, ID_SPEC, "&Spezialzeit...\tF7");
     MI(m, ID_SETUP, "&Tageseinstellungen...");
     m = popup(mb, "&Hilfe");
+    GuiHelpMenu(m, HLP_CALENDAR, 1);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
     MI(m, ID_INFO, "&Info...");
     hmain = GuiCreateWindow(0, "Kalender", "Kalender", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             50, 20, 510, 400, 0, mb, 0);

@@ -15,6 +15,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 
 #define TITLE "CONFIG.SYS bearbeiten"
@@ -513,15 +514,6 @@ static short may_close(void)
 }
 
 /* ---- Fenster ------------------------------------------------------------ */
-static void help(void)
-{
-    GuiMessageBox(hmain, "Leertaste oder Klick auf das K\xE4stchen: ein- oder abschalten\n"
-                  "Eingabe oder Doppelklick: \xE4ndern\n"
-                  "Einfg: neu,  Entf: l\xF6schen\n"
-                  "Strg+Pfeil: nach oben oder unten\n\n"
-                  "Treiber l\xE4" "dt AT-DOS in der Reihenfolge der Zeilen, BASEDEV= zuerst.",
-                  TITLE, MB_OK | MB_ICONINFORMATION);
-}
 static void command(WORD id)
 {
     switch (id) {
@@ -727,11 +719,8 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiSetFocus(hlist);
+    GuiHelpKey(HLP_CFGEDIT);
     while (GuiGetMessage(&mg, 0, 0, 0)) {
-        if (mg.message == WM_KEYDOWN && mg.wParam == VK_F1) {
-            help();
-            continue;
-        }
         if (mg.message == WM_KEYDOWN && mg.wParam == VK_RETURN && mg.hwnd == hlist) {
             command(ID_EDIT);
             continue;

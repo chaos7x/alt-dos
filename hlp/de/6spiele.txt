@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema SOL Solitär
+@stichwort Patience; Klondike; Kartenspiel
+Alle Karten kommen auf die vier Ablagen oben, je Farbe vom As bis zum König.
+
+In den Reihen liegen Rot und Schwarz abwechselnd und absteigend. Auf einen leeren Platz passt nur ein König.
+
+== Bedienung
+Klick auf den Stapel, Leertaste :: neue Karten
+Ziehen :: Karten umlegen, auch mehrere
+Doppelklick :: Karte auf die Ablage
+Rechte Maustaste, A :: alles ablegen, was passt
+Strg+Z :: bis zu 20 Züge zurück
+F2 :: neues Spiel
+
+== Optionen
+Sie geben eine oder drei Karten auf einmal und zählen nach Standard, nach Vegas oder gar nicht. Bei Vegas kostet jedes Spiel 52 Dollar, jede abgelegte Karte bringt 5, und der Stapel lässt sich nicht beliebig oft durchsehen.
+
+@thema WINMINE Minesweeper
+@stichwort Minen
+Decken Sie alle Felder auf, unter denen keine Mine liegt. Eine Zahl sagt, wie viele Minen in den acht Feldern rundherum liegen.
+
+Linke Maustaste :: Feld aufdecken
+Rechte Maustaste :: Mine markieren, danach Fragezeichen, danach nichts
+Beide Tasten :: auf einer Zahl: alle Nachbarn aufdecken, wenn die Minen markiert sind
+F2 :: neues Spiel
+
+Das Menü „Game“ wählt die Größe des Felds. Das Spiel ist nur auf Englisch da.
+
+@thema REVERSI Reversi
+@stichwort Othello; Brettspiel
+Wer am Ende die meisten Steine hat, gewinnt.
+
+Setzen Sie so, dass zwischen Ihrem neuen und einem alten Stein nur gegnerische liegen, waagerecht, senkrecht oder schräg. Diese drehen sich um. Geht kein solcher Zug, müssen Sie mit „Pass“ aussetzen.
+
+Klick, Leertaste :: Stein setzen
+Pfeiltasten :: Feld wählen
+Strg+H :: Vorschlag
+Strg+N :: neues Spiel
+
+Das Menü „Options“ stellt die Spielstärke ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen. Das Spiel ist nur auf Englisch da.

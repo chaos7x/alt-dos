@@ -204,6 +204,49 @@ Offen (Thema am 15.12.2026 vom Nutzer abgeschlossen, Reste bei Bedarf
 später): Metadateien, Themen über 32.000 Bildpunkte, Bilder links/rechts umflossen, Fenster aus
 `|SYSTEM` (Größe/Lage, zweite Fenster).
 
+## Eigene Hilfe (6.8, 26.12.2026)
+
+Entscheidung des Nutzers, 26.12.2026: Hilfe zu den eigenen Programmen
+gehört in die 6.8. Eine Datei je Sprache, `\DOS\ATDOSDE.HLP` und
+`\DOS\ATDOSEN.HLP` (zusammen 85 KB, Diskette 7 und Platte), 44 Themen.
+
+- **Texte**: `hlp/de/*.txt` und `hlp/en/*.txt` (UTF-8), dieselben Themen
+  in beiden. `@thema NAME Titel`, `@stichwort a; b`, `== Zwischentitel`,
+  `* Punkt`, `Begriff :: Erklärung`, `[[NAME|Text]]` Sprung,
+  `{{NAME|Text}}` Popup, `**fett**`, Leerzeile trennt Absätze.
+- **Übersetzer** `tools/mkhlp.py` (eigener Code nach „Dateiformat“ oben):
+  schreibt das Format von Windows 3.1 mit LZ77, Schriften, Stichwörtern,
+  Kontextnummern und `<<`/`>>`. Er bricht den Bau ab, wenn ein Verweis ins
+  Leere geht oder eine Nummer aus `include/athelp.h` kein Thema hat.
+- **Nummern** in `include/athelp.h` (`HLP_*`), nur hinten anhängen.
+- **Programme der Oberfläche**: `guihelp.c` (`HELPAPPS` in build.sh).
+  `GuiHelpMenu(menü, HLP_X, 1)` hängt „Inhalt F1“ an und bedient Menü und
+  Taste ganz allein, `GuiHelpKey(HLP_X)` nur die Taste (Fenster ohne
+  Menü), ein Knopf mit der Nummer `GUI_IDHELP` geht ebenso. Terminal hat
+  nur den Menüpunkt, F1 gehört dort der Gegenstelle. Den Dateinamen
+  tauscht `nls/en/guihelp.po`.
+- **Win16-Programme** (Paintbrush, Kartei, Minesweeper, Reversi, Ablage,
+  Objekt-Manager): `AtHelp()` in `osfree/w16libc.c`, Menüpunkt
+  `AT_IDHELP` aus `osfree/athelp16.h`.
+- Fremde Programme nehmen `GuiWinHelp()` mit eigener Datei
+  (`docs/GUI-REFERENZ.md`).
+- Regel: ein neues Programm der Oberfläche bekommt ein Thema in beiden
+  Sprachen, und wer Tasten oder Menüs ändert, zieht den Text nach.
+
+Nicht angeschlossen: CONHOST (F1 gehört dem Programm darin), die Bereiche
+der Systemsteuerung und Dialoge (nur das Thema des Programms). Das
+Lernprogramm bleibt grau, es gibt keines.
+
+Dabei in WINHELP behoben: `<<` und `>>` lagen beim Öffnen übereinander in
+der Ecke, bis jemand die Fenstergröße änderte; nach einem Klick auf einen
+Knopf blätterten die Tasten nicht mehr. Neu: Buchstabe allein drückt den
+Knopf (I, S, Z, B, `<`, `>`), wie bei Windows 3.1. „Hilfe benutzen“ zeigt
+unser Thema statt der WINHELP.HLP von Windows.
+
+Geprüft in QEMU: F1 bzw. Menü in 29 Programmen (15 deutsch, 14 englisch),
+Sprung, Popup, Stichwortsuche, Zurück. Mit der WINHELP.EXE von Windows
+selbst sind die Dateien nicht gegengeprüft.
+
 ## Prüfung
 
 Reine Programmlogik, in QEMU geprüft (12.12.2026): NOTEPAD.HLP und

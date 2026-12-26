@@ -12,6 +12,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 static char line[300], tmp[300];
 static BYTE tpl[2200];
@@ -781,18 +782,20 @@ void main(void)
         DosExit(1);
     }
     load();
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 30, 232, 106, title);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 30, 30, 270, 106, title);
     RB(8, 8, 68, 20, WS_GROUP | WS_TABSTOP, "&Einstellungen");
     RB(80, 8, 68, 21, 0, "&Klangtabellen");
     RB(152, 8, 74, 22, 0, "&Tastentabellen");
     DlgItem(&d, 8, 30, 50, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "&Name:");
-    DlgItem(&d, 60, 28, 164, 80, 10, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
+    DlgItem(&d, 60, 28, 202, 80, 10, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
     LBL(8, 50, 50, "Beschreibung:");
-    DlgItem(&d, 60, 50, 164, 20, 11, SS_LEFT, "STATIC", "");
+    DlgItem(&d, 60, 50, 202, 20, 11, SS_LEFT, "STATIC", "");
     DlgItem(&d, 8, 82, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "Schlie\xDF" "en");
     DlgItem(&d, 62, 82, 54, 14, 12, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Bearbeiten...");
     DlgItem(&d, 120, 82, 50, 14, 13, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Anlegen...");
     DlgItem(&d, 174, 82, 50, 14, 14, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&L\xF6schen");
+    DlgItem(&d, 228, 82, 34, 14, GUI_IDHELP, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Hilfe");
+    GuiHelpKey(HLP_CTLMIDI);
     GuiDialogBox(tpl, d.n, 0, d_main, 0);
     GuiTerm();
     DosExit(0);

@@ -22,6 +22,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 /* ---- Groessen ------------------------------------------------------------- */
 #define NNODE   600             /* Ordner im Baum je Fenster            */
@@ -3311,6 +3312,8 @@ static void make_menus(void)
     GuiAppendMenu(hmenu, MF_POPUP, m, "&Fenster");
     hwin = m;
     m = GuiCreatePopupMenu();
+    GuiHelpMenu(m, HLP_WINFILE, 1);
+    ap(m, 0, 0);
     ap(m, IDM_ABOUT, "&\xDC" "ber Dateien");
     GuiAppendMenu(hmenu, MF_POPUP, m, "&Hilfe");
     ctxmenu = GuiCreatePopupMenu();             /* Kontextmenue (Schinagl) */

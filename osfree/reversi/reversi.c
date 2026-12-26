@@ -455,6 +455,9 @@ case WM_USER: {
             }
             break;
 
+        case AT_IDHELP:
+		AtHelp(hwnd, HLP_REVERSI);
+		break;
         case MI_HELPPRODUCTINFO:
 		{
 		FARPROC lpDlg = MakeProcInstance((FARPROC)dpProdInfo, hInst);

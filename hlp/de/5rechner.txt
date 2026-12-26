@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema SYSINFO Diagnose
+@stichwort Systeminformationen; Speicher, ansehen; IRQ; Bericht
+Die Diagnose zeigt, was im Rechner steckt und wie AT-DOS es benutzt. Sie ändert nichts.
+
+Zehn Seiten: Version, System, Anzeige, Laufwerke, Speicher, Treiber, Dienste, Ressourcen, Umgebung und Netzwerk.
+
+Strg+Tab :: nächste Seite
+Eingabe, Doppelklick :: alle Angaben zur Zeile
+F5 :: neu lesen
+
+„Bericht“ schreibt alle Seiten in eine Textdatei. Das hilft, wenn Sie jemandem ein Problem beschreiben.
+
+@thema DEVMGR Geräte-Manager
+@stichwort Treiber; Gelbes Zeichen; Soundkarte einrichten; Netzwerkkarte einrichten
+Der Geräte-Manager zeigt die Geräte im Rechner und welcher Treiber sie bedient. Er ändert nichts.
+
+Ein Doppelklick auf ein Gerät öffnet die Eigenschaften mit Treiber, Port, IRQ und DMA. Ein gelbes Zeichen heißt: Für das Gerät ist kein Treiber geladen.
+
+„Ansicht“ ordnet nach Typ, nach Verbindung oder zeigt die belegten Ressourcen. F5 liest neu ein.
+
+== Eine neue Karte einrichten
+Geben Sie in der Befehlszeile SETUP /HW ein. Es sucht die Karten und trägt die Treiber in die CONFIG.SYS ein. Von Hand geht das mit [[CFGEDIT|CONFIG.SYS bearbeiten]].
+
+@thema DISKMAN Festplatten-Manager
+@stichwort Partition; Festplatte einteilen; Formatieren, Festplatte; Laufwerksbuchstabe; GPT
+Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wählt aus, die rechte Maustaste zeigt, was damit geht.
+
+**Änderungen werden unten nur vorgemerkt.** Erst „Anwenden“ schreibt sie auf die Festplatte. Bis dahin nimmt Strg+Z den letzten Schritt zurück.
+
+Einfg :: neue Partition im freien Platz
+Entf :: Partition löschen
+Tab :: nächste Festplatte
+F5 :: neu einlesen
+
+Formatieren :: leeres Dateisystem anlegen. Alle Daten darin gehen verloren.
+Verlängern :: Partition vergrößern, wenn direkt dahinter Platz frei ist. Die Daten bleiben erhalten.
+Einhängen :: Buchstabe oder Ordner für die Partition
+Aktiv :: von dieser Partition startet der Rechner
+
+Sichern Sie wichtige Dateien, bevor Sie „Anwenden“ drücken. Partitionen verschieben oder verkleinern kann das Programm nicht. Das Laufwerk, von dem AT-DOS läuft, lässt sich nicht löschen.
+
+@thema CFGEDIT CONFIG.SYS bearbeiten
+@stichwort CONFIG.SYS; Treiber eintragen; F5 beim Start; Startdatei
+Die CONFIG.SYS bestimmt, welche Treiber und Einstellungen AT-DOS beim Start lädt. Jede Zeile der Liste ist ein Eintrag, unten steht die Erklärung dazu.
+
+Leertaste :: Eintrag ein- oder abschalten
+Eingabe :: ändern
+Einfg, Entf :: neu, löschen
+Strg+Pfeil :: nach oben oder unten
+
+Die Reihenfolge zählt: Treiber laden von oben nach unten, die Plattentreiber (BASEDEV=) zuerst.
+
+Die alte Fassung bleibt als CONFIG.BAK erhalten. Änderungen gelten nach einem Neustart.
+
+== Der Rechner startet nicht mehr richtig
+Drücken Sie beim Start F5. Dann lädt AT-DOS nur die Plattentreiber, und Sie können die Datei berichtigen.
+
+@thema REGEDIT Registrierungs-Editor
+@stichwort Registrierung; REG-Dateien; Schlüssel
+Die Registrierung enthält Einstellungen des Systems und der Programme. Links stehen die Schlüssel, rechts ihre Werte.
+
+F7 :: neuer Schlüssel
+F6 :: neuer Wert mit Text
+F2 :: umbenennen
+Eingabe :: Wert ändern
+Entf :: löschen
+Strg+F, F3 :: suchen, weitersuchen
+
+Falsche Werte können Programme unbrauchbar machen. Sichern Sie vorher den Zweig mit „Zweig exportieren“. „Importieren“ trägt eine .REG-Datei wieder ein. Änderungen gelten sofort, ein Zurück gibt es nicht.

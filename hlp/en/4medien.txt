@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema MEDIA Media Player
+@stichwort Video; AVI files; MIDI files; Playing music
+Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
+
+“File/Open” chooses a file, “File/Audio-CD” the CD. Use the slider to go to another position. “Repeat” starts again at the end.
+
+Videos can be in the formats RLE, Video 1 and Cinepak.
+
+If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
+
+@thema CDPLAYER CD Player
+@stichwort Audio CD; Music CD
+CD Player lists the tracks of the CD. Double-click a track to play it. The buttons below play, pause, stop, go to the previous or next track and eject the disc.
+
+The sound comes straight from the drive. If the time runs but you hear nothing, the audio cable between drive and sound card is usually missing.
+
+@thema SOUNDREC Sound Recorder
+@stichwort Recording; Microphone; WAV files
+Sound Recorder records, plays and edits sounds.
+
+Space :: play, stop
+A :: record
+W, S :: play, stop
+Home, End :: to the start, to the end
+Arrows :: half a second back, forward
+
+A recording starts at the position of the slider and replaces everything after it.
+
+“Edit” deletes before or after the position. “Effects” makes the sound louder or softer or reverses it.
+
+A sound may have up to 512 KB. For new recordings that is about 47 seconds.
+
+@thema CTLMIDI MIDI Mapper
+@stichwort MIDI; Synthesizer; General MIDI; MT-32; Patch map
+MIDI Mapper decides where MIDI music goes: to the MIDI port or to the FM synthesis of the sound card. As long as nothing is chosen, everything goes to the first device found.
+
+== Setups
+A setup gives each of the 16 channels a device, a target channel and a patch map. These come with the system, under their German names:
+
+Nur Anschluß :: everything to the MIDI port
+Nur FM-Synthese :: everything to the sound card
+Erweitert, Basis :: only the channels for large or small synthesizers
+Beide :: both at once
+MT-32 :: for a Roland MT-32 at the port
+
+== Maps
+A patch map swaps sounds and changes their volume. A key map swaps notes, mostly for percussion. Maps that are still in use cannot be deleted.
+
+Your choice takes effect the next time something is played.

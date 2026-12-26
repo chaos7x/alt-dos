@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# AT-DOS Help, English (tools/mkhlp.py)
+
+@thema INHALT AT-DOS Help
+@stichwort Contents; Programs, overview
+Click a green word to open that topic. In most programs F1 takes you straight to the right page.
+
+== Basics
+[[BEDIENUNG|Windows, menus and keys]]
+
+[[WINHELP|Using Help]]
+
+== Starting programs and managing files
+[[PROGMAN|Programs]] :: arrange programs in groups and start them
+[[WINFILE|Files]] :: files and directories
+[[CONTROL|Control Panel]] :: appearance, devices and network
+[[PRINTMAN|Print Manager]] :: waiting print jobs
+[[TASKMGR|Task Manager]] :: running programs, system load
+[[CONHOST|Command line and DOS programs]] :: text programs in a window
+
+== Accessories
+[[NOTEPAD|Notepad]] :: plain text
+[[WRITE|Write]] :: text with fonts and pictures
+[[PBRUSH|Paintbrush]] :: paint and change pictures
+[[CARDFILE|Cardfile]] :: addresses and notes
+[[CALENDAR|Calendar]] :: appointments and alarms
+[[CALC|Calculator]] :: standard and scientific
+[[CLOCK|Clock]] :: time and date
+[[CHARMAP|Character Map]] :: find special characters
+[[CLIPBRD|Clipboard Viewer]] :: contents of the clipboard
+[[PACKAGER|Object Packager]] :: put files into documents
+[[RECORDER|Recorder]] :: record keys and mouse
+[[TERMINAL|Terminal]] :: serial connection and modem
+
+== Sound and video
+[[MEDIA|Media Player]] :: video, sound and MIDI
+[[CDPLAYER|CD Player]] :: audio CDs
+[[SOUNDREC|Sound Recorder]] :: record sounds
+[[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
+
+== Managing the computer
+[[SYSINFO|Diagnostics]] :: what is in the computer
+[[DEVMGR|Device Manager]] :: devices and their drivers
+[[DISKMAN|Disk Manager]] :: partitions
+[[CFGEDIT|Edit CONFIG.SYS]] :: the system's startup file
+[[REGEDIT|Registry Editor]] :: view and change the registry
+
+== Games
+[[SOL|Solitaire]] :: card game for one
+[[WINMINE|Minesweeper]] :: find the mines
+[[REVERSI|Reversi]] :: board game against the computer
+
+@thema BEDIENUNG Windows, menus and keys
+@stichwort Windows; Keys; Menus; Alt+Tab; Screen shot; Print Screen; Clipboard; Closing programs
+You can use the desktop with the mouse or with the keyboard alone.
+
+== Switching and closing programs
+Alt+Tab :: next program. Hold Alt and press Tab again to go on.
+Ctrl+Esc :: list of running programs
+Ctrl+Shift+Esc :: [[TASKMGR|Task Manager]]
+Alt+F4 :: close the program
+Alt+Esc :: next session, including those in text mode
+Ctrl+Alt+Del :: shutdown choices, even when a program hangs
+
+== Windows
+Drag the title bar to move a window and its border to change the size. The buttons at the top right turn it into an icon or fill the screen. Alt+Space opens the window's menu, which does the same without a mouse.
+
+== Menus and dialogs
+Alt or F10 :: menu bar
+Alt+letter :: menu or field with that underlined letter
+Tab :: next field in a dialog
+Space :: tick a box, press a button
+Enter, Esc :: confirm, cancel
+
+== Clipboard
+Ctrl+C, Ctrl+X :: copy, cut
+Ctrl+V :: paste
+Print Screen :: picture of the whole screen to the clipboard
+Alt+Print Screen :: picture of the active window
+You can paste the picture into [[PBRUSH|Paintbrush]], for example.
+
+@thema WINHELP Using Help
+@stichwort Using Help; Searching Help; Printing Help
+Green underlined words lead to another topic. Green words with a dotted line show a {{POPUP|short explanation}} that disappears with the next click.
+
+== Buttons
+Index :: first page of Help
+Search :: list of keywords. Type the first letters of the word.
+Back :: previous topic
+Hist. :: all topics you have read
+<<, >> :: neighboring topics
+
+== Keys
+Tab, Enter :: next link, open link
+Backspace :: back
+I, S, B, T, <, > :: the buttons
+Page Up, Page Down :: scroll
+Ctrl+C :: copy the text of the topic
+
+“Print Topic” in the “File” menu prints the page on the default printer. “File/Open” also reads help files from Windows 3.0 and 3.1.
+
+@thema POPUP Short explanation
+This is what a short explanation looks like. A click or a key closes it.

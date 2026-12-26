@@ -22,6 +22,7 @@
  * (osfree/w16libc.c).
  */
 #include <windows.h>
+#include "../../osfree/athelp16.h"
 #include <commdlg.h>
 #include <shellapi.h>
 #include <string.h>
@@ -1182,6 +1183,9 @@ static void Command(HWND h, WORD id)
     case ID_RUN:
         Activate();
         break;
+    case AT_IDHELP:
+        AtHelp(h, HLP_PACKAGER);
+        break;
     case ID_INFO:
         MessageBox(h, T("Objekt-Manager - verpackt eine Datei oder einen Befehl als\n"
                         "Symbol, das sich in ein Dokument einf\xFCgen l\xE4\xDFt.",
@@ -1307,6 +1311,8 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     AppendMenu(p, MF_STRING, ID_RUN, T("Inhalt &aktivieren", "&Activate Contents"));
     AppendMenu(mb, MF_POPUP, (UINT)p, T("&Bearbeiten", "&Edit"));
     p = CreatePopupMenu();
+    AppendMenu(p, MF_STRING, AT_IDHELP, T("&Inhalt\tF1", "&Index\tF1"));
+    AppendMenu(p, MF_SEPARATOR, 0, 0);
     AppendMenu(p, MF_STRING, ID_INFO, "&Info...");
     AppendMenu(mb, MF_POPUP, (UINT)p, T("&Hilfe", "&Help"));
     h = g_wnd = CreateWindow("PackagerWndClass", TITLE, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
@@ -1338,6 +1344,8 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
             Changed();
     }
     while (GetMessage(&msg, NULL, 0, 0)) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F1)
+            AtHelp(h, HLP_PACKAGER);
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }

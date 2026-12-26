@@ -1053,6 +1053,10 @@ LRESULT CALLBACK MainProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     board.lpTimesDlgProc );        
             return 0;
 
+        case AT_IDHELP:
+            AtHelp(hWnd, HLP_WINMINE);
+            return 0;
+
         case IDM_ABOUT:
         {
 		char szApp[120];

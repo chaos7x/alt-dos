@@ -27,6 +27,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "country.h"
 
 #ifdef CPU386
@@ -1533,6 +1534,8 @@ void main(void)
     GuiAppendMenu(mset, 0, ID_ENDE, "&Beenden");
     GuiAppendMenu(mb, MF_POPUP, mset, "&Einstellungen");
     m2 = GuiCreatePopupMenu();
+    GuiHelpMenu(m2, HLP_CONTROL, 1);
+    GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, 0, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
