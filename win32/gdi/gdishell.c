@@ -19,12 +19,10 @@
 #define BADARG  0x80070057UL
 #define NOMEM   0x8007000EUL
 
-typedef struct { u16 cb; u8 art; char name[1]; } ID;
-#define NX(p) ((ID *)((u8 *)(p) + (p)->cb))
 BOOL WINAPI SHGetPathFromIDListA(const void *id, LPSTR p);
 
-static BOOL de(void) { return (GetUserDefaultLangID() & 0x3FF) == LANG_GERMAN; }
-static u32 idlen(const ID *p)           /* ohne die 0 am Ende             */
+BOOL de(void) { return (GetUserDefaultLangID() & 0x3FF) == LANG_GERMAN; }
+u32 idlen(const ID *p)           /* ohne die 0 am Ende             */
 {
     u32 n = 0;
     if (p)
@@ -32,7 +30,7 @@ static u32 idlen(const ID *p)           /* ohne die 0 am Ende             */
             n += p->cb;
     return n;
 }
-static ID *idcat(const ID *a, const ID *b, u32 nb)
+ID *idcat(const ID *a, const ID *b, u32 nb)
 {
     u32 na = idlen(a);
     u8 *o = HeapAlloc(GetProcessHeap(), 0, na + nb + 2);
@@ -55,7 +53,7 @@ static ID *idneu(u8 art, const char *n)
     }
     return p;
 }
-static const ID *letzter(const ID *p)
+const ID *letzter(const ID *p)
 {
     if (!p->cb)
         return p;
@@ -229,7 +227,7 @@ static void lwname(const char *d, char *o)      /* "Bezeichnung (C:)"     */
         lstrcpyA(v, t == DRIVE_REMOVABLE ? (de() ? "Diskette" : "Floppy") : t == DRIVE_CDROM ? "CD-ROM" : "");
     wsprintfA(o, v[0] ? "%s (%c:)" : "%s(%c:)", v, d[0]);
 }
-static void idname(const ID *p, char *o)
+void idname(const ID *p, char *o)
 {
     if (!p->cb)
         lstrcpyA(o, "Desktop");
@@ -396,6 +394,7 @@ static void dazu(EN *e, ID *p)
 /* ---- IShellFolder ---------------------------------------------------------------------- */
 typedef struct { const void *const *v; long ref; ID *id; } FO;
 static const void *const fo_v[];
+static HRESULT WINAPI fo_attr(FO *f, UINT n, const ID **t, u32 *fl);
 static FO *fo_neu(ID *id)               /* uebernimmt id                  */
 {
     FO *f = id ? HeapAlloc(GetProcessHeap(), 0, sizeof(*f)) : 0;
@@ -570,6 +569,35 @@ static HRESULT WINAPI fo_store(FO *f, const ID *p, void *bc, const GUID *g, void
     (void)f; (void)p; (void)bc; (void)g;
     *o = 0;
     return NOTIMPL;
+}
+/* fuer gdibrows.c: alle Eintraege im Ordner id als volle Listen; f je Eintrag */
+void sh_kinder(const ID *id, u32 fl, void (*f)(void *arg, ID *voll), void *arg)
+{
+    FO *o = fo_neu(idcat(id, 0, 0));
+    EN *e = 0;
+    u32 i;
+    if (o && !fo_enum(o, 0, fl, &e)) {
+        for (i = 0; i < e->n; i++) {
+            ID *v = idcat(id, e->t[i], e->t[i]->cb);
+            if (v)
+                f(arg, v);
+        }
+        en_rel(e);
+    }
+    if (o)
+        fo_rel(o);
+}
+/* Attribute des letzten Eintrags (SFGAO_*, nur die in want) */
+u32 sh_attr(const ID *id, u32 want)
+{
+    const ID *l = letzter(id);
+    FO *o = fo_neu(idcat(id, 0, 0));
+    if (!o)
+        return 0;
+    ((ID *)((u8 *)o->id + ((u8 *)l - (u8 *)id)))->cb = 0;
+    fo_attr(o, 1, &l, &want);
+    fo_rel(o);
+    return want;
 }
 static BOOL istdir(FO *f, const ID *p)
 {

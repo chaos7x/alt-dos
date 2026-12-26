@@ -49,6 +49,7 @@ hook_jr_due_            # hk_jr
 ole_xserve_             # ole_xpend
 gx_blt_                 # gx_hook: Metadatei-DCs, eigene Druckertreiber
 gx_delobj_
+gx_isemf_
 gx_ismf_
 gx_lastsel_
 gx_polypoly_

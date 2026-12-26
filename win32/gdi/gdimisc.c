@@ -65,9 +65,25 @@ static BOOL bezier(HDC dc, const POINT *p, DWORD n)     /* n = 1 + 3k     */
     }
     return TRUE;
 }
+static BOOL emf_stelle(HDC dc, int x, int y)
+{
+    POINT p;
+    p.x = x; p.y = y;
+    return w32path(dc, 8, &p) != 0;
+}
+static BOOL emf_punkte(HDC dc, u32 t, const POINT *p, DWORD n)
+{
+    u32 k[5] = { 0, 0, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0 };
+    k[4] = n;
+    return emf_roh(dc, t, k, 5, p, n * sizeof(POINT));
+}
 OL BOOL WINAPI PolyBezier(HDC dc, const POINT *p, DWORD n)
 {
-    return n >= 4 && n % 3 == 1 && bezier(dc, p, n);
+    if (n < 4 || n % 3 != 1)
+        return FALSE;
+    if (emf_dc(dc))
+        return emf_punkte(dc, EMR_POLYBEZIER, p, n);
+    return pfad_offen(dc) ? pfad_bez(dc, p, n, FALSE) : bezier(dc, p, n);
 }
 OL BOOL WINAPI PolyBezierTo(HDC dc, const POINT *p, DWORD n)
 {
@@ -75,6 +91,12 @@ OL BOOL WINAPI PolyBezierTo(HDC dc, const POINT *p, DWORD n)
     DWORD i;
     if (!n || n % 3 || !GetCurrentPositionEx(dc, &q[0]))
         return FALSE;
+    if (emf_dc(dc))                     /* Stelle setzt nur emf_stelle    */
+        return emf_punkte(dc, EMR_POLYBEZIERTO, p, n) && emf_stelle(dc, p[n - 1].x, p[n - 1].y);
+    if (pfad_offen(dc)) {
+        pfad_bez(dc, p, n, TRUE);
+        return MoveToEx(dc, p[n - 1].x, p[n - 1].y, 0);
+    }
     for (i = 0; i < n; i += 3) {
         q[1] = p[i];
         q[2] = p[i + 1];
@@ -124,13 +146,14 @@ OL BOOL WINAPI PolyDraw(HDC dc, const POINT *p, const BYTE *t, int n)
         }
     return TRUE;
 }
-static int arc_dir = AD_COUNTERCLOCKWISE;       /* eine fuer alle DCs     */
+int arc_dir = AD_COUNTERCLOCKWISE;       /* eine fuer alle DCs     */
 OL int WINAPI SetArcDirection(HDC dc, int d)
 {
     int o = arc_dir;
-    (void)dc;
     if (d != AD_CLOCKWISE && d != AD_COUNTERCLOCKWISE)
         return 0;
+    if (emf_dc(dc))
+        emf_roh(dc, EMR_SETARCDIRECTION, (u32 *)&d, 1, 0, 0);
     arc_dir = d;
     return o;
 }
@@ -159,6 +182,18 @@ OL BOOL WINAPI ArcTo(HDC dc, int l, int t, int r, int b, int x1, int y1, int x2,
 {
     POINT p;
     BOOL ok;
+    if (emf_dc(dc)) {
+        u32 k[8];
+        k[0] = l; k[1] = t; k[2] = r - 1; k[3] = b - 1;
+        k[4] = x1; k[5] = y1; k[6] = x2; k[7] = y2;
+        on_ell(l, t, r, b, x2, y2, &p);
+        return emf_roh(dc, EMR_ARCTO, k, 8, 0, 0) && emf_stelle(dc, p.x, p.y);
+    }
+    if (pfad_offen(dc)) {
+        pfad_bogen(dc, l, t, r, b, x1, y1, x2, y2, 3);
+        on_ell(l, t, r, b, x2, y2, &p);
+        return pfad_stelle(dc, p.x, p.y);
+    }
     on_ell(l, t, r, b, x1, y1, &p);
     LineTo(dc, p.x, p.y);
     if (arc_dir == AD_CLOCKWISE)
@@ -362,26 +397,6 @@ OL BOOL WINAPI PlgBlt(HDC d, const POINT *p, HDC s, int sx, int sy, int w, int h
 }
 OL BOOL WINAPI SetColorAdjustment(HDC dc, const COLORADJUSTMENT *a) { (void)dc; (void)a; return FALSE; }
 OL BOOL WINAPI GetColorAdjustment(HDC dc, LPCOLORADJUSTMENT a) { (void)dc; (void)a; return FALSE; }
-
-/* ---- Pfade gibt es nicht ----------------------------------------------------------------- */
-static BOOL nopath(void) { SetLastError(ERROR_CAN_NOT_COMPLETE); return FALSE; }
-OL BOOL WINAPI BeginPath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI EndPath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI AbortPath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI CloseFigure(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI FillPath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI StrokePath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI StrokeAndFillPath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI FlattenPath(HDC dc) { (void)dc; return nopath(); }
-OL BOOL WINAPI WidenPath(HDC dc) { (void)dc; return nopath(); }
-OL HRGN WINAPI PathToRegion(HDC dc) { (void)dc; nopath(); return 0; }
-OL BOOL WINAPI SelectClipPath(HDC dc, int m) { (void)dc; (void)m; return nopath(); }
-OL int WINAPI GetPath(HDC dc, LPPOINT p, LPBYTE t, int n)
-{
-    (void)dc; (void)p; (void)t; (void)n;
-    nopath();
-    return -1;
-}
 
 /* ---- Text ------------------------------------------------------------------------------------ */
 OL BOOL WINAPI TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)

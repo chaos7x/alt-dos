@@ -302,6 +302,11 @@ no:
 #ifdef K32TRACE
 /* Fehlersuche: jeder Aufruf in KERNEL32 mit Ruecksprung und Argumenten ins
    GUI.LOG (uebersetzen mit -dK32TRACE) */
+static BOOL leise(const char *n)        /* zu oft, um etwas zu sagen       */
+{
+    return !lstrcmpA(n, "GetLastError") || !lstrcmpA(n, "SetLastError") || !lstrcmpA(n, "TlsGetValue") ||
+           !lstrcmpA(n, "EnterCriticalSection") || !lstrcmpA(n, "LeaveCriticalSection");
+}
 static void __stdcall ktrace(const char *n, u32 *r)
 {
     static const char hx[] = "0123456789ABCDEF";
@@ -379,7 +384,7 @@ static BOOL imports(struct mod *m)
                 continue;
             }
 #ifdef K32TRACE
-            if ((u32)s >= 0x10000 && a > W32_K32BASE && a < W32_K32BASE + 0x40000)
+            if ((u32)s >= 0x10000 && a > W32_K32BASE && a < W32_K32BASE + 0x40000 && !leise(s))
                 a = relay(s, a);
 #endif
             *iat = a;

@@ -229,8 +229,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Programme. Threads laufen nebeneinander, auch wenn einer rechnet
   (`SET W32TICK=0` schaltet das Unterbrechen ab). Ob ein Programm Windows 95
   oder Win32s gemeldet bekommt, entscheidet der Kopf der EXE oder „Meldet
-  Windows 95“ im Programm-Manager. WinZip 6.3, HTML Notepad und PolyView
-  laufen (`docs/WIN32S.md` „Stand C1 und C2“, „Stand C3“)
+  Windows 95“ im Programm-Manager. Programme
+  können Ordner aus einem Baum wählen lassen, Pfade und Bézierkurven zeichnen
+  und EMF-Bilder aufzeichnen, die auch andere Programme lesen. WinZip 6.3,
+  HTML Notepad und elf weitere wie PolyView, UltraEdit und WinImage 3.0 sind
+  bedient (`docs/WIN32S.md` „Stand C1 und C2“ bis „Stand C4“)
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich

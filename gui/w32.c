@@ -74,6 +74,7 @@ int w32_mem(struct w32env FAR *e, WORD op, DWORD off, DWORD len)
 WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
+WORD  gx_path(HDC h, WORD op, WORD FAR *n);     /* g16x.c                 */
 static void far_mv(struct w32env FAR *e, BYTE FAR *p, WORD out);
 
 /* Speicher des Programms fuer Win16-Funktionen (w32.h). Selektoren auf das
@@ -388,6 +389,8 @@ out:
    Stapel rufen */
 void w32_end(int t)
 {
+    WORD n = t;
+    gx_path(0, 3, &n);                          /* offene Pfade           */
     w32_ole_end(t);
     w32_obj_end(t);
     w32_free((struct w32env FAR *)MKFP(wt[t].hinst, 0));

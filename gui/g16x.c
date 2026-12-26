@@ -157,6 +157,7 @@ static int gx_in;                               /* in eigenem Aufruf        */
 /* ---- Metadateien: Aufzeichnen ------------------------------------------- */
 #define NMFR  4
 #define NMOB  64
+#define NVOLL 48                                /* mal 64 KB je Bild        */
 static struct mfr {
     HDC   h;                                /* Metadatei-DC, 0 = frei    */
     WORD  mem;                              /* Globaler Block (Saetze)   */
@@ -166,6 +167,10 @@ static struct mfr {
     HGDIOBJ ob[NMOB];
     HGDIOBJ cur[3];                         /* gewaehlt: Stift, Pinsel, Schrift */
     char  file[80];                         /* Dateiname oder ""         */
+    BYTE  emf;                              /* Win32: das DC fuehrt seinen
+                                               Zustand mit (gx_path 4)   */
+    WORD  wer;                              /* Win32: Programm           */
+    WORD  voll[NVOLL], nvoll, vlen[NVOLL];  /* Win32: volle Bloecke      */
 } mfr[NMFR];
 extern BYTE gx_hook;                            /* gdi.c                  */
 
@@ -185,7 +190,16 @@ static int mf_put(struct mfr *m, WORD fn, WORD n, const WORD FAR *p)
     DWORD sz = GlobalSize(m->mem);
     if ((DWORD)need * 2 > sz) {
         DWORD ns = sz + 4096 > 0xFFF0UL ? 0xFFF0UL : sz + 4096;
-        if ((DWORD)need * 2 > ns || !GlobalReAlloc(m->mem, ns, 0x0002))
+        if ((DWORD)need * 2 > ns && m->emf && m->nvoll < NVOLL && (i = GlobalAlloc(0x0042, 4096)) != 0) {
+            m->voll[m->nvoll] = m->mem;         /* naechster Block        */
+            m->vlen[m->nvoll++] = m->len;
+            m->mem = i;
+            m->len = 0;
+            need = 3 + n;
+            sz = 4096;
+            ns = (DWORD)need * 2 + 4096 > 0xFFF0UL ? 0xFFF0UL : (DWORD)need * 2 + 4096;
+        }
+        if ((DWORD)need * 2 > ns || ((DWORD)need * 2 > sz && !GlobalReAlloc(m->mem, ns, 0x0002)))
             return 0;
     }
     w = (WORD FAR *)GlobalLock(m->mem);
@@ -436,6 +450,121 @@ static short mf_obj(struct mfr *m, HGDIOBJ o)
     return f;
 }
 static short pa_rec(HDC h, WORD fn, WORD n, const short FAR *p);
+
+/* ---- Pfade von Win32-Programmen -------------------------------------------
+   Hier wird nur mitgeschrieben, was ins DC gezeichnet wuerde: Satz = Nummer
+   (wie in Metadateien), Zahl der Worte, Werte in Geraetepunkten. W32GDI.DLL
+   (win32/gdi/gdipath.c) holt die Saetze ab und baut den Pfad daraus */
+#define NPR 4
+BOOL API LPtoDP(HDC h, POINT FAR *p, short n);
+static struct prec { HDC h; WORD mem, len, wer; } pr[NPR];
+int dc_pathtext(HDC h, short x, short y, LPCSTR s, WORD n, const short FAR *dx, WORD FAR *o);
+static struct prec *pr_of(HDC h)
+{
+    short i;
+    for (i = 0; i < NPR; i++)
+        if (pr[i].mem && pr[i].h == h)
+            return &pr[i];
+    return 0;
+}
+/* Platz fuer einen Satz mit n Worten */
+static WORD FAR *pr_neu(struct prec *a, WORD fn, WORD n)
+{
+    DWORD sz = GlobalSize(a->mem), b = ((DWORD)a->len + 2 + n) * 2;
+    WORD FAR *w;
+    if (b > sz && (b > 0xFFF0UL || !GlobalReAlloc(a->mem, b + 2048 > 0xFFF0UL ? 0xFFF0UL : b + 2048, 0x0002)))
+        return 0;
+    w = (WORD FAR *)GlobalLock(a->mem) + a->len;
+    w[0] = fn;
+    w[1] = n;
+    a->len += 2 + n;
+    return w + 2;
+}
+static short pr_rec(HDC h, WORD fn, WORD n, const short FAR *p)
+{
+    struct prec *a = pr_of(h);
+    WORD FAR *w;
+    WORD k = 0;
+    DWORD c;
+    if (!a)
+        return 0;
+    switch (fn) {
+    case 0x0214: k = 1; break;
+    case 0x0213: k = 2; break;                  /* bisherige Stelle, neue  */
+    case 0x0324: case 0x0325: k = n; break;
+    case 0x041B: case 0x0418: k = 2; break;
+    case 0x061C: k = 3; break;                  /* dazu l + w, t + h       */
+    case 0x0817: case 0x0830: case 0x081A: k = 4; break;
+    }
+    if (!k)
+        return 0;
+    if ((w = pr_neu(a, fn, k * 2)) != 0) {
+        if (fn == 0x0213) {
+            c = GetCurrentPosition(h);
+            w[0] = LOWORD(c); w[1] = HIWORD(c);
+            w[2] = p[0]; w[3] = p[1];
+        } else
+            fmemcpy(w, p, k * 4);
+        if (fn == 0x061C) {
+            w[4] += w[0]; w[5] += w[1];
+        }
+        LPtoDP(h, (POINT FAR *)w, k);
+    }
+    if (fn == 0x0213) {
+        gx_in = 1;
+        MoveTo(h, p[0], p[1]);
+        gx_in = 0;
+    }
+    return fn != 0x0214;                        /* MoveTo gilt auch im DC  */
+}
+/* W32Path (w32w95.c): op 1 anfangen (*n = Programm), 0 aufhoeren, 2 abholen
+   -> Block, *n Worte; 3 Programm *n ist zu Ende.
+   Metadatei-DC (win32/gdi/gdiemf.c): 4 wird Win32-DC, 5 naechsten Block
+   abholen -> Block (Aufrufer gibt ihn frei), *n Worte; 6 zu Ende;
+   7 Satz 0EEEh mit *n Worten anhaengen, 8 Stelle setzen ohne Satz */
+static struct mfr *mf_of(HDC h);
+static WORD mf_aus(HDC h, WORD op, WORD FAR *n);
+WORD gx_path(HDC h, WORD op, WORD FAR *n)
+{
+    struct prec *a = pr_of(h);
+    short i;
+    if (op > 3)
+        return mf_aus(h, op, n);
+    if (op == 3) {
+        mf_aus(0, 3, n);
+        for (i = 0; i < NPR; i++)
+            if (pr[i].mem && pr[i].wer == *n) {
+                GlobalFree(pr[i].mem);
+                pr[i].mem = 0;
+                gx_hook--;
+            }
+        return 0;
+    }
+    if (op == 1) {
+        for (i = 0; !a && i < NPR; i++)
+            if (!pr[i].mem) {
+                a = &pr[i];
+                if ((a->mem = GlobalAlloc(0x0042, 2048)) == 0)
+                    return 0;
+                a->h = h;
+                a->wer = *n;
+                gx_hook++;
+            }
+        if (a)
+            a->len = 0;
+        return a != 0;
+    }
+    if (!a)
+        return 0;
+    *n = a->len;
+    a->len = 0;
+    if (op == 2)
+        return a->mem;
+    GlobalFree(a->mem);
+    a->mem = 0;
+    gx_hook--;
+    return 1;
+}
 static HGDIOBJ gx_sel;
 HGDIOBJ gx_lastsel(void) { return gx_sel; }
 
@@ -446,7 +575,7 @@ int gx_rec(HDC h, WORD fn, WORD n, const short FAR *p)
     short i;
     if (gx_in)
         return 0;
-    if (pa_rec(h, fn, n, p))
+    if (pr_rec(h, fn, n, p) || pa_rec(h, fn, n, p))
         return 1;
     if ((m = mf_of(h)) == 0)
         return 0;
@@ -461,6 +590,14 @@ int gx_rec(HDC h, WORD fn, WORD n, const short FAR *p)
             gx_sel = m->cur[i - 1];
             m->cur[i - 1] = p[0];
         }
+        for (i = 0; m->emf && i < 17; i++)      /* EMF: feste Objekte     */
+            if (GetStockObject(i) == p[0]) {
+                static WORD so[6] = { 37, 0, 12, 0, 0, 0x8000 };        /* EMR_SELECTOBJECT */
+                so[4] = i;
+                mf_put(m, 0x0EEE, 6, (const WORD FAR *)so);
+                gx_in = 0;
+                return 1;
+            }
         i = mf_obj(m, p[0]);
         if (i >= 0) {
             w[0] = i;
@@ -495,6 +632,12 @@ int gx_rec(HDC h, WORD fn, WORD n, const short FAR *p)
             w[i] = p[n - 1 - i];
         mf_put(m, fn, n, (const WORD FAR *)w);
     }
+    if (m->emf) {                               /* Zustand mitfuehren     */
+        if (fn == 0x0213)
+            MoveTo(h, p[0], p[1]);
+        gx_in = 0;
+        return 1;
+    }
     gx_in = 0;
     return 2;                                   /* Metadatei: nicht malen */
 }
@@ -503,6 +646,20 @@ int gx_text(HDC h, short x, short y, WORD opt, const RECT FAR *r, LPCSTR s, WORD
     struct mfr *m;
     WORD FAR *t;
     WORD k, g, o;
+    struct prec *a;
+    if (!gx_in && (a = pr_of(h)) != 0 && n && s) {
+        if (n > 256)
+            n = 256;
+        o = a->len;
+        k = 44 + n + (n + 1) / 2;
+        if ((t = pr_neu(a, 0x0A32, k)) != 0) {
+            t[k - 1] = 0;
+            fmemcpy(t + 44 + n, s, n);
+            if (!dc_pathtext(h, x, y, s, n, dx, t))
+                a->len = o;                     /* Rasterschrift: nichts   */
+        }
+        return 1;
+    }
     if (gx_in || (m = mf_of(h)) == 0)
         return 0;
     k = 4 + ((opt & 6) && r ? 4 : 0) + (n + 1) / 2 + (dx ? n : 0);
@@ -558,6 +715,8 @@ short gx_escape(HDC h, short e, short n, LPCSTR in)
 
 /* ---- Metadatei-DC: weitere Saetze (gdi.c ruft sie fuer GXMF-DCs) ---- */
 int gx_ismf(HDC h) { return mf_of(h) != 0; }
+/* Metadatei-DC eines Win32-Programms: antwortet wie der Bildschirm */
+int gx_isemf(HDC h) { struct mfr *m = mf_of(h); return m && m->emf; }
 
 /* Satz aus n Worten in einem Hilfsblock: Block anlegen -> Zeiger */
 static WORD mf_tg;
@@ -609,8 +768,13 @@ int gx_rgnop(HDC h, WORD fn, WORD rgn, HBRUSH b)
     short i, k;
     if (!m || gx_in)
         return 0;
-    if (!rgn)
+    if (!rgn) {
+        if (m->emf) {                           /* Beschneidung aufheben  */
+            w[0] = 0xFFFF;
+            mf_put(m, 0x012C, 1, (const WORD FAR *)w);
+        }
         return fn == 0x012D;
+    }
     if ((i = mf_obj(m, rgn)) < 0)
         return 0;
     w[0] = i;
@@ -724,6 +888,59 @@ HDC API CreateMetaFile(LPCSTR name)
         fstrncpy(mfr[i].file, name, sizeof(mfr[i].file));
     gx_hook++;
     return h;
+}
+static WORD mf_aus(HDC h, WORD op, WORD FAR *n)
+{
+    struct mfr *m = mf_of(h);
+    WORD i, r;
+    if (op == 3) {                              /* Programmende           */
+        for (i = 0; i < NMFR; i++)
+            if (mfr[i].h && mfr[i].emf && mfr[i].wer == *n)
+                mf_aus(mfr[i].h, 6, n);
+        return 0;
+    }
+    if (!m)
+        return 0;
+    switch (op) {
+    case 4:
+        m->emf = 1;
+        m->wer = *n;
+        m->len = 0;
+        dc_mfmark(h, 0);
+        return 1;
+    case 5:
+        if (m->nvoll) {
+            r = m->voll[0];
+            *n = m->vlen[0];
+            m->nvoll--;
+            for (i = 0; i < m->nvoll; i++) {
+                m->voll[i] = m->voll[i + 1];
+                m->vlen[i] = m->vlen[i + 1];
+            }
+            return r;
+        }
+        r = m->mem;
+        *n = m->len;
+        m->mem = 0;
+        return r;
+    case 6:
+        for (i = 0; i < m->nvoll; i++)
+            GlobalFree(m->voll[i]);
+        if (m->mem)
+            GlobalFree(m->mem);
+        m->h = 0;
+        gx_hook--;
+        DeleteDC(h);
+        return 1;
+    case 7:                                     /* *n = Worte, dahinter   */
+        return mf_put(m, 0x0EEE, *n, n + 1);
+    case 8:                                     /* Stelle ohne Satz        */
+        gx_in = 1;
+        MoveTo(h, n[0], n[1]);
+        gx_in = 0;
+        return 1;
+    }
+    return 0;
 }
 WORD API CloseMetaFile(HDC h)
 {

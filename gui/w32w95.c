@@ -47,6 +47,44 @@ BOOL  API ExitWindows(DWORD rc, WORD res);
 WORD  API GetObject(HGDIOBJ o, short n, void FAR *buf);
 
 /* ---- GDI32 -------------------------------------------------------------------- */
+/* Pfade (win32/gdi/gdipath.c): nur fuer W32GDI.DLL. op wie gx_path; op 2
+   liefert die Zahl der Worte in p (Platz fuer 64 KB) */
+DWORD API GlobalLock(WORD h);
+WORD API GlobalAlloc(WORD fl, DWORD n);
+WORD API GlobalFree(WORD h);
+int gx_ismf(HDC h);
+int gx_isemf(HDC h);
+WORD gx_path(HDC h, WORD op, WORD FAR *n);
+static DWORD __far __cdecl g_W32Path(DWORD dc, DWORD op, DWORD p)
+{
+    WORD n = own_task(), m;
+    if (op == 7) {                      /* p: Zahl der Worte, Worte       */
+        GET(p, &n, 2);
+        if (n > 0x7FF0 || !(m = GlobalAlloc(0x42, n * 2 + 2)))
+            return 0;
+        GET(p, (void FAR *)GlobalLock(m), n * 2 + 2);
+        n = gx_path(LOWORD(dc), 7, (WORD FAR *)GlobalLock(m));
+        GlobalFree(m);
+        return n;
+    }
+    if (op == 8) {
+        long v[2];
+        WORD k[2];
+        GET(p, v, 8);
+        k[0] = w32_co(v[0]); k[1] = w32_co(v[1]);
+        return gx_path(LOWORD(dc), 8, k);
+    }
+    m = gx_path(LOWORD(dc), (WORD)op, &n);
+    if ((op != 2 && op != 5) || !m)
+        return m;
+    if (n)
+        PUT(p, (void FAR *)GlobalLock(m), n * 2);
+    if (op == 5) {
+        GlobalFree(m);
+        return n | 0x10000UL;           /* auch ein leerer Block zaehlt   */
+    }
+    return n;
+}
 /* gewaehltes Objekt: kurz ein anderes waehlen */
 static DWORD __far __cdecl g_GetCurrentObject(DWORD dc, DWORD type)
 {
@@ -79,6 +117,8 @@ static DWORD __far __cdecl g_GetObjectType(DWORD h)
     if (HIWORD(h))
         return 13;                      /* EMF: Adresse (gdiemf.c)        */
     t = IsGDIObject(LOWORD(h));
+    if (gx_ismf(LOWORD(h)))
+        return gx_isemf(LOWORD(h)) ? 12 : 4;    /* OBJ_ENHMETADC, OBJ_METADC */
     if (t == 7 && g_GetCurrentObject(h, 7))
         return 10;                      /* OBJ_MEMDC                      */
     return t < 8 ? ob[t] : 0;
@@ -328,6 +368,7 @@ const struct w32imp __far w32_g95tab[] = {      /* GDI32                  */
     F("GetObjectType", g_GetObjectType, 1),
     F("GetClipRgn", g_GetClipRgn, 2),
     F("ResetDCA", g_ResetDC, 2),
+    F("W32Path", g_W32Path, 3),
     { 0, 0, 0 }
 };
 const struct w32imp __far w32_u95tab[] = {      /* USER32                 */

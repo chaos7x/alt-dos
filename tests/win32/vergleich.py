@@ -18,7 +18,11 @@ soll-o.txt (W32OTEST.EXE, OLE32) soll-n.txt (W32NTEST.EXE, WSOCK32;
 dafuer muss gegen.py laufen), soll-r.txt (W32RTEST.EXE, RICHED32) und
 soll-a.txt (W32ATEST.EXE, OLEAUT32;
 von Hand: Jahre 1930-2029 zweistellig wie das kurze Datum von Windows 95),
-soll-g.txt (W32GTEST.EXE, Menues, Regionen, Kurven, EMF) und soll-t.txt
+soll-g.txt (W32GTEST.EXE, Menues, Regionen, Kurven, Pfade, EMF, Ordnerwahl;
+von Hand: Bildzeilen `pfad.*` und `emf*.spielen`, die um eine Reihe oder
+wenige Punkte von Wine abweichen, weil Ellipsen und Fuellungen wie unter
+Windows 3.1 gezeichnet werden, und `emfp.grenzen` ohne den abgeschnittenen
+Teil) und soll-t.txt
 (W32TTEST.EXE, Threads; von Hand: PostThreadMessage an einen beendeten
 Thread meldet 1444 wie bei Microsoft beschrieben, Wine 87).
 """

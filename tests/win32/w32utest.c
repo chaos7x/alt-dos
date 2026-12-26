@@ -1061,6 +1061,89 @@ static void rest(void)
     out("desktop", GetDesktopWindow() != 0 && GetParent(top) == 0);
 }
 
+/* Kombinationsfeld: wann ist der Text ausgewaehlt? (UltraEdit "Replace") */
+static void kombi(void)
+{
+    HWND c = CreateWindow("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWN, 5, 5, 100, 100, top, (HMENU)77, hi, 0);
+    SendMessage(c, CB_ADDSTRING, 0, (LPARAM)"Eins");
+    SendMessage(c, CB_ADDSTRING, 0, (LPARAM)"Drei");
+    ShowWindow(top, SW_SHOW);
+    SetFocus(top);
+    SendMessage(c, CB_SETCURSEL, 0, 0);
+    outx("kombi.ohne", SendMessage(c, CB_GETEDITSEL, 0, 0));
+    SetFocus(c);
+    outx("kombi.fokus", SendMessage(c, CB_GETEDITSEL, 0, 0));
+    SetWindowText(c, "Vier5");
+    outx("kombi.text", SendMessage(c, CB_GETEDITSEL, 0, 0));
+    SendMessage(c, CB_SETCURSEL, 1, 0);
+    outx("kombi.cursel", SendMessage(c, CB_GETEDITSEL, 0, 0));
+    SendMessage(c, CB_SETEDITSEL, 0, MAKELPARAM(1, 2));    /* # 3.1: weg/alles, NT: bleibt */
+    SetFocus(top);
+    outx("# kombi.weg", SendMessage(c, CB_GETEDITSEL, 0, 0));
+    SetFocus(c);
+    outx("# kombi.wieder", SendMessage(c, CB_GETEDITSEL, 0, 0));
+    DestroyWindow(c);
+}
+
+/* Bilder in Text- und Knopffeldern (Windows 95) */
+#ifndef STM_SETIMAGE
+#define STM_SETIMAGE 0x0172
+#define STM_GETIMAGE 0x0173
+#endif
+static int kl_n;
+static LRESULT CALLBACK bild_proc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_COMMAND)
+        kl_n += LOWORD(w) * 10 + HIWORD(w);
+    return DefWindowProc(h, m, w, l);
+}
+static void bilder(void)
+{
+    WNDCLASS wc;
+    HWND p, c;
+    HBITMAP b1 = CreateBitmap(20, 10, 1, 1, 0), b2 = CreateBitmap(33, 17, 1, 1, 0);
+    HICON ic = LoadIcon(0, IDI_APPLICATION);
+    RECT r;
+    memset(&wc, 0, sizeof(wc));
+    wc.lpfnWndProc = bild_proc;
+    wc.hInstance = hi;
+    wc.lpszClassName = "w32uBild";
+    RegisterClass(&wc);
+    p = CreateWindow("w32uBild", "", WS_OVERLAPPED | WS_VISIBLE, 0, 0, 200, 200, 0, 0, hi, 0);
+    c = CreateWindow("STATIC", "", WS_CHILD | WS_VISIBLE | 0x0E, 5, 5, 50, 50, p, (HMENU)5, hi, 0);
+    out("bild.alt", SendMessage(c, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)b1));
+    out("bild.ist", SendMessage(c, STM_GETIMAGE, IMAGE_BITMAP, 0) == (LRESULT)b1);
+    GetClientRect(c, &r);
+    out("bild.gross", r.right * 1000 + r.bottom);
+    out("bild.neu", SendMessage(c, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)b2) == (LRESULT)b1);
+    GetClientRect(c, &r);
+    out("bild.gross2", r.right * 1000 + r.bottom);
+    DestroyWindow(c);
+    c = CreateWindow("STATIC", "", WS_CHILD | WS_VISIBLE | 0x0E | 0x200, 5, 5, 50, 50, p, (HMENU)5, hi, 0);
+    SendMessage(c, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)b2);
+    GetClientRect(c, &r);
+    out("bild.mitte", r.right * 1000 + r.bottom);
+    DestroyWindow(c);
+    c = CreateWindow("STATIC", "x", WS_CHILD | WS_VISIBLE | 0x100, 5, 5, 50, 50, p, (HMENU)5, hi, 0);
+    kl_n = 0;
+    SendMessage(c, WM_LBUTTONDOWN, 1, 0);
+    out("bild.klick", kl_n);
+    SendMessage(c, WM_LBUTTONDBLCLK, 1, 0);
+    out("bild.doppelt", kl_n);
+    DestroyWindow(c);
+    c = CreateWindow("BUTTON", "x", WS_CHILD | WS_VISIBLE | 0x40, 5, 5, 50, 50, p, (HMENU)7, hi, 0);
+    out("knopf.alt", SendMessage(c, 0x00F7, IMAGE_ICON, (LPARAM)ic));
+    out("knopf.ist", SendMessage(c, 0x00F6, IMAGE_ICON, 0) == (LRESULT)ic);
+    UpdateWindow(p);
+    kl_n = 0;
+    SendMessage(c, 0x00F5, 0, 0);
+    out("knopf.klick", kl_n);
+    DestroyWindow(p);
+    UnregisterClass("w32uBild", hi);
+    DeleteObject(b1);
+    DeleteObject(b2);
+}
+
 int PASCAL WinMain(HINSTANCE i, HINSTANCE v, LPSTR cmd, int show)
 {
     hi = i;
@@ -1074,6 +1157,8 @@ int PASCAL WinMain(HINSTANCE i, HINSTANCE v, LPSTR cmd, int show)
     zeichnen();
     metadatei();
     rest();
+    kombi();
+    bilder();
     out("destroy", DestroyWindow(top));
     out("unreg", UnregisterClass("w32uTop", hi));
     outs("ende", "ja");

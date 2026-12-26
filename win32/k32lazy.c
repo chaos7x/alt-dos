@@ -76,7 +76,9 @@ LAZY2(SetColorAdjustment)
 LAZY2(GetColorAdjustment)
 LAZY3(SetMiterLimit)
 LAZY2(GetMiterLimit)
-/* Pfade: nicht vorhanden, die Aufrufe scheitern */
+/* Pfade, Flaechen aus Vielecken (gdipath.c) */
+LAZY3(CreatePolygonRgn)
+LAZY4(CreatePolyPolygonRgn)
 LAZY1(BeginPath)
 LAZY1(EndPath)
 LAZY1(AbortPath)
@@ -113,6 +115,8 @@ LAZY5(mouse_event)
 LAZY5(SHGetFileInfoA)
 K32 u32 WINAPI SHGetFileInfo(u32 a, u32 b, u32 c, u32 d, u32 e) { return SHGetFileInfoA(a, b, c, d, e); }
 LAZY1(SHGetDesktopFolder)
+LAZY1(SHBrowseForFolderA)
+K32 u32 WINAPI SHBrowseForFolder(u32 a) { return SHBrowseForFolderA(a); }
 
 /* ---- ADVAPI32: Rechte und Dienste kennt erst NT ---------------------------------- */
 #define NOWIDE(t, bad, n, args) K32 t WINAPI n args { SetLastError(120); return bad; }

@@ -3103,6 +3103,7 @@ short API CombineRgn(WORD d, WORD a, WORD b, short mode)
 short API FillRect(HDC dc, const RECT FAR *r, HBRUSH b);
 extern BYTE gx_hook;
 int  gx_ismf(HDC h);
+int  gx_isemf(HDC h);
 short pal_count(WORD hp);
 #define GXMF(h)  (gx_hook && gx_ismf(h))
 int  gx_delobj(HGDIOBJ o);
@@ -5185,7 +5186,7 @@ DWORD API GetNearestColor(HDC h, DWORD c)
 short API GetDeviceCaps(HDC h, short i)
 {
     short v;
-    if (GXMF(h))                        /* Metadatei: nur DT_METAFILE   */
+    if (GXMF(h) && !gx_isemf(h))        /* Metadatei: nur DT_METAFILE   */
         return i == 2 ? 5 : 0;
     v = prn_caps(h, i);                 /* Drucker (print.c)            */
     if (v != (short)0x8000)
@@ -5706,9 +5707,11 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
     short i, k, t = 0, o;
     if (GXMF(h))
         return gx_polypoly(h, p, c, n);
-    if (gx_hook || !d || n <= 0 || n > 32) {    /* Pfad: je Ring         */
+    k = n > 0 && gx_hook && gx_rec(h, 0x0324, c[0], (const short FAR *)p);
+    if (k || !d || n <= 0 || n > 32) {          /* Pfad: je Ring         */
         for (i = 0; i < n; i++) {
-            Polygon(h, p, c[i]);
+            if (i || !k)
+                Polygon(h, p, c[i]);
             p += c[i];
         }
         return 1;
@@ -10403,6 +10406,8 @@ BOOL API RectVisible(HDC h, const RECT FAR *r)
     short i, l, t, rr, b;
     if (!d)
         return 0;
+    if (gx_hook && gx_isemf(h))
+        return 1;
     /* wie Windows: logische Koordinaten ueber die Abbildung (PowerPoint
        zeichnet Folienhintergruende in MM_ANISOTROPIC als Baender und
        uebergeht jedes, das hier nicht sichtbar ist) */
@@ -10422,6 +10427,8 @@ BOOL API PtVisible(HDC h, short x, short y)
     short i, px, py;
     if (!d)
         return 0;
+    if (gx_hook && gx_isemf(h))
+        return 1;
     px = LX(d, x);
     py = LY(d, y);
     for (i = 0; i < d->c.n; i++)
@@ -10537,6 +10544,11 @@ short API GetClipBox(HDC h, LPRECT r)
     short i, l = 32767, t = 32767, rr = -32768, b = -32768;
     if (!d)
         return 0;
+    if (gx_hook && gx_isemf(h)) {               /* EMF: das ganze Geraet  */
+        r->left = DX_(d, 0); r->top = DY_(d, 0);
+        r->right = DX_(d, SCR_W); r->bottom = DY_(d, SCR_H);
+        return 2;
+    }
     for (i = 0; i < d->c.n; i++) {
         if (d->c.r[i].left < l) l = d->c.r[i].left;
         if (d->c.r[i].top < t) t = d->c.r[i].top;
@@ -10615,6 +10627,42 @@ BOOL API GetCharABCWidths(HDC h, WORD first, WORD last, short FAR *abc)
         abc[0] = abc[2] = 0;
         abc[1] = DSX(d, (short)tt_adv(t, (BYTE)c));
     }
+    return 1;
+}
+/* Pfade fuer Win32 (g16x.c): Text s als Angaben fuer w32gdi.dll. o: Punkt auf
+   der Grundlinie (x, y), Pixelgroesse, Schnitt, Dateiname (80 Byte), n
+   Vorschuebe, alles in Geraetepunkten. 0 = keine TrueType-Schrift */
+int tt_quelle(int i, WORD FAR *o);
+int dc_pathtext(HDC h, short x, short y, LPCSTR s, WORD n, const short FAR *dx, WORD FAR *o)
+{
+    struct dcs FAR *d = dptr(h);
+    int t = d ? font_tt(d->font, 0) : -1;
+    short w = 0, k;
+    WORD i;
+    if (t < 0 || !tt_quelle(t, o + 2))
+        return 0;
+    if (d->talign & 1) {
+        x = d->cx; y = d->cy;
+    }
+    for (i = 0; i < n; i++) {
+        k = dx ? LX(d, x + dx[i]) - LX(d, x) : (short)tt_adv(t, (BYTE)s[i]);
+        o[44 + i] = k;
+        w += k;
+    }
+    k = LX(d, x);
+    if ((d->talign & 6) == 2)
+        k -= w;
+    else if ((d->talign & 6) == 6)
+        k -= w / 2;
+    o[0] = k;
+    k = LY(d, y);
+    if ((d->talign & 24) == 0)
+        k += tt_metrics(t)->asc;
+    else if ((d->talign & 24) == 8)
+        k -= tt_metrics(t)->height - tt_metrics(t)->asc;
+    o[1] = k;
+    if (d->talign & 1)
+        d->cx += (d->talign & 6) == 2 ? -DSX(d, w) : (d->talign & 6) == 6 ? 0 : DSX(d, w);
     return 1;
 }
 /* Umrisse einzelner Zeichen: nicht unterstuetzt (GDI_ERROR) */

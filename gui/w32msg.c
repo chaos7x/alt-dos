@@ -235,11 +235,11 @@ static WORD m16of(WORD m)
 {
     if (m >= EM32 && m <= EM32 + 34)
         return m - EM32 + 0x400;
-    if (m >= BM32 && m <= BM32 + 4)
+    if (m >= BM32 && m <= BM32 + 7)
         return m - BM32 + 0x400;
     if (m >= CB32 && m <= CB32 + 24)
         return m - CB32 + 0x400;
-    if (m == STM32 || m == STM32 + 1)
+    if (m >= STM32 && m <= STM32 + 3)
         return m - STM32 + 0x400;
     if (m >= LB32 && m <= LB32 + 34)
         return m - LB32 + 0x401;
@@ -258,13 +258,13 @@ static WORD m32of(HWND h, WORD m, DWORD lp)
     if (!fstricmp(c, "EDIT") || !fstricmp(c, "RICHEDIT"))
         return m <= 34 ? EM32 + m : m + 0x400;
     if (!fstricmp(c, "BUTTON"))
-        return m <= 4 ? BM32 + m : m + 0x400;
+        return m <= 7 ? BM32 + m : m + 0x400;
     if (!fstricmp(c, "COMBOBOX"))
         return m <= 24 ? CB32 + m : m + 0x400;
     if (!fstricmp(c, "LISTBOX") || !fstricmp(c, "COMBOLBOX"))
         return m ? LB32 + m - 1 : 0x400;
     if (!fstricmp(c, "STATIC"))
-        return m <= 1 ? STM32 + m : m + 0x400;
+        return m <= 3 ? STM32 + m : m + 0x400;
     return m + 0x400;
 }
 
@@ -389,8 +389,7 @@ static void to16(HWND h, WORD m, DWORD w, DWORD l, WORD FAR *wp, DWORD FAR *lp)
 #define S_RECT  "cccc"
 #define S_WPOS  "wwccccw"
 struct mk { WORD m; char k; const char __far *d; };
-static const struct mk __far mks[] = {
-    { WM_NCCREATE_,    'C', 0 },
+static const struct mk __far mks[] = {      /* nach m aufsteigend (kind)  */
     { WM_CREATE_,      'C', 0 },
     { WM_SETTEXT_,     'T', 0 },
     { WM_GETTEXT_,     'G', 0 },
@@ -403,8 +402,8 @@ static const struct mk __far mks[] = {
     { 0x0039,          'S', "wwwclcl" },        /* WM_COMPAREITEM         */
     { 0x0046,          'S', S_WPOS },           /* WM_WINDOWPOSCHANGING   */
     { 0x0047,          'S', S_WPOS },
+    { WM_NCCREATE_,    'C', 0 },
     { WM_NCCALCSIZE_,  'S', S_RECT },
-    { WM_MDICREATE_,   'M', 0 },
     { EM32 + 2,        'S', S_RECT },           /* EM_GETRECT, SETRECT... */
     { EM32 + 3,        'S', S_RECT },
     { EM32 + 4,        'S', S_RECT },
@@ -430,7 +429,7 @@ static const struct mk __far mks[] = {
     { LB32 + 22,       'T', 0 },                /* LB_ADDFILE             */
     { LB32 + 24,       'S', S_RECT },           /* LB_GETITEMRECT         */
     { LB32 + 34,       't', 0 },
-    { 0, 0, 0 }
+    { WM_MDICREATE_,   'M', 0 }
 };
 /* selbst gezeichnete Listen ohne Texte: lParam ist eine Zahl */
 static int nostr(HWND h, WORD m)
@@ -443,10 +442,17 @@ static int nostr(HWND h, WORD m)
 static char kind(HWND h, WORD m, DWORD wp, DWORD lp, const char __far * FAR *d)
 {
     const struct mk __far *k;
-    if (!lp)
+    WORD a = 0, b = sizeof(mks) / sizeof(mks[0]), i;
+    if (!lp || m > WM_MDICREATE_)
         return 0;
-    for (k = mks; k->m; k++)
-        if (k->m == m) {
+    while (a < b) {
+        i = (a + b) >> 1;
+        k = mks + i;
+        if (k->m < m)
+            a = i + 1;
+        else if (k->m > m)
+            b = i;
+        else {
             *d = k->d;
             if (m == WM_NCCALCSIZE_ && wp)
                 *d = "cccccccccccc";
@@ -456,6 +462,7 @@ static char kind(HWND h, WORD m, DWORD wp, DWORD lp, const char __far * FAR *d)
                 return 'W';             /* DWORD heraus                   */
             return k->k;
         }
+    }
     return 0;
 }
 
@@ -472,9 +479,9 @@ struct xl {
 static struct xl FAR *xl_find(BYTE dir)
 {
     struct xl FAR *x;
-    WORD o = ENV->xl;
+    WORD sel = w32_tenv[cur_task], o = ((struct w32env FAR *)MKFP(sel, 0))->xl;
     while (o) {
-        x = MKFP(SELOF(ENV), o);
+        x = MKFP(sel, o);
         if (x->dir == dir)
             return x;
         o = x->prev;
@@ -898,6 +905,19 @@ DWORD w32_send(HWND h, DWORD m, DWORD w, DWORD l)       /* fuer w32user.c */
 }
 static DWORD __far __cdecl u_SendMessage(DWORD h, DWORD m, DWORD w, DWORD l)
 {
+    if (m >= 0x400 && m <= 0xFFFFUL) {  /* eigene Nachrichten: nichts umzusetzen */
+        struct xl x;
+        x.h = LOWORD(h);
+        x.m32 = x.m16 = LOWORD(m);
+        x.w32 = w;
+        x.w16 = LOWORD(w);
+        x.l32 = x.l16 = l;
+        x.k = 0;
+        xl_push(&x, 1);
+        l = SendMessage(x.h, x.m16, x.w16, l);
+        xl_pop(&x);
+        return l;
+    }
     return send32(BY_SEND, 0, LOWORD(h), m, w, l);
 }
 static DWORD __far __cdecl u_SendDlgItemMessage(DWORD d, DWORD id, DWORD m, DWORD w, DWORD l)

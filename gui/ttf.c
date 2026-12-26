@@ -2479,6 +2479,18 @@ int tt_realize(int face, short lfh, BYTE bold)
 
 /* Masse einer Rasterschrift (ras_tab)? */
 BYTE tt_ismas(int i) { return rf[i].mas; }
+/* Umrisse fuer Win32 (w32gdi.dll): Datei, Pixelgroesse, nachgebildet fett/kursiv;
+   0 = keine TrueType-Umrisse */
+int tt_quelle(int i, WORD FAR *o)
+{
+    struct rfont *r = &rf[i];
+    if (IS_RASTER(r) || FC(r->face)->t1)
+        return 0;
+    o[0] = r->ppem;
+    o[1] = r->bold | r->ital << 1;
+    tt_full(FC(r->face)->path, (char FAR *)(o + 2));
+    return 1;
+}
 const struct ttm FAR *tt_metrics(int i) { return (const struct ttm FAR *)&rf[i].m; }
 
 /* Rasterschrift: Ueberhang nachgebildeter Schnitte wie Windows 3.1 -

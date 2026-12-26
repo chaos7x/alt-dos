@@ -848,7 +848,7 @@ ol_dll wsock32 0x3A80000 kernel32.lib wsock32 || exit 1
 # W32GDI.DLL (win32/gdi/): seltene Funktionen, EMF; laedt KERNEL32 bei Bedarf
 OL_V=gdi
 OL_F=-fpi87
-ol_dll w32gdi 0x3900000 kernel32.lib,user32.lib,gdi32.lib,shell32.lib gdimisc gdiemf gdishell || exit 1
+ol_dll w32gdi 0x3900000 kernel32.lib,user32.lib,gdi32.lib,shell32.lib gdimisc gdipath gdiemf gdiwmf gdishell gdibrows || exit 1
 OL_F=
 OL_V=ver
 ol_dll version 0x3A00000 kernel32.lib version || exit 1
@@ -935,7 +935,7 @@ wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -wcd=202 -i=$WATCOM/h/nt
     -fo=$B/w32gtest.o tests/win32/w32gtest.c
 wlink option quiet format windows nt runtime windows=3.10 name $B/w32gtest.exe \
       option stack=0x40000 file $B/w32gtest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
-      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib,shell32.lib
 # W32OTEST.EXE: OLE32 gegen Wine (nur Platte, \DEMO)
 wcc386 -q -bt=nt -mf -3s -s -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
     -fo=$B/w32otest.o tests/win32/w32otest.c
