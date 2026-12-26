@@ -35,6 +35,7 @@ void cons_panic(void);          /* Sperren uebergehen: wir halten gleich an */
 #define NOPAGE      0xFFFFFFFFUL
 void     pmem_init(const struct bootinfo *bi, uint32_t limit);
 uint32_t page_alloc(void);              /* NOPAGE = nichts mehr frei */
+uint32_t page_alloc_run(uint32_t n);    /* n Seiten am Stueck, fuer DMA */
 void     page_free(uint32_t phys);
 uint32_t pmem_free_pages(void);
 uint32_t pmem_total_pages(void);

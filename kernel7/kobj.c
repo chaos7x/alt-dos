@@ -86,9 +86,11 @@ int32_t handle_new(struct handles *h, struct kobj *k)
     uint32_t f = hal_irq_save(), i;
     int32_t r;
 
-    for (i = 0; i < h->n && h->tab[i]; i++)
-        ;                               /* kleinste freie Nummer */
-    if (i == h->n && (r = grow(h, !h->n ? HANDLE_MIN :
+    /* kleinste freie Nummer; 0-2 sind Ein- und Ausgabe, auch wenn sie leer
+     * sind: sonst erbte ein Kind dort eine Datei */
+    for (i = NK_NSTD; i < h->n && h->tab[i]; i++)
+        ;
+    if (i >= h->n && (r = grow(h, !h->n ? HANDLE_MIN :
                                h->n == 256 ? HANDLE_MAX : h->n * 2)) < 0)
         goto out;
     h->tab[i] = k;

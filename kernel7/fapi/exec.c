@@ -94,6 +94,7 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
     int32_t h, own = -1;                /* NUL oder die neue Sitzung */
     unsigned i, m = mode & 0xFF;
 
+    lib_find_end();
     memset(&s, 0, sizeof s);
     s.args = args;
     s.env = env;
@@ -121,7 +122,6 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
         s.flags = NKB_CONSOLE;
     } else
         return FAPI_ERR_ARG;
-    lib_find_end();
     sweep(0);
     h = launch(cmd, &s, args);
     if (own >= 0)

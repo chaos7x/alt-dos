@@ -20,6 +20,9 @@ cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1
 cp $T/p/d0.img $T/bDISK/atdos7-hd.img
 P0="-drive file=$T/p/d0.img,format=raw,index=0,snapshot=on"
 P1="-drive file=$T/p/d1.img,format=raw,snapshot=on,index"
+# dieselben ohne Anschluss: p0, p1
+N0="-drive file=$T/p/d0.img,format=raw,if=none,id=p0,snapshot=on"
+N1="-drive file=$T/p/d1.img,format=raw,if=none,id=p1,snapshot=on"
 
 # statt des BIOS die UEFI-Firmware (x64)
 O=/usr/share/OVMF/OVMF; V="if=pflash,format=raw"
@@ -80,6 +83,17 @@ lauf "Platten, 486, 16 MB"          DISK "$D" fd -boot a -cpu 486 -m 16 $P0 $P1=
 lauf "Platten, zweiter Kanal, Pentium II" DISK "$D" fd -boot a -cpu pentium2 -m 256 $P0 $P1=2
 lauf "Platten, Start von C:"        DISK "$D" hd -cpu 486 -m 8 $P1=1
 wait
+lauf "Platten, virtio-blk, 486, 2 MB" DISK "$D" fd -boot a -cpu 486 -m 2 $N0 $N1 \
+    -device virtio-blk-pci,drive=p0 -device virtio-blk-pci,drive=p1
+lauf "Platten, virtio-blk alt und virtio-scsi" DISK "$D" fd -boot a -m 64 $N0 $N1 \
+    -device virtio-blk-pci,drive=p0,disable-modern=on -device virtio-scsi-pci -device scsi-hd,drive=p1
+lauf "Platten, AHCI, q35"           DISK "$D" hd -M q35 -m 64 $N1 \
+    -device ide-hd,drive=p1,bus=ide.1
+lauf "Platten, UEFI, Register ueber 4 GB" DISK "$D" uefi -M q35 -m 256 $N1 \
+    -device pcie-root-port,id=rp -device virtio-blk-pci,drive=p1,bus=rp
+lauf "Platten, UEFI, Start von der zweiten" DISK "$D" uefi -M q35 -m 256 $N1 \
+    -device virtio-blk-pci,drive=p1
+wait
 lauf "INT3 laeuft weiter"       BREAK "TEST BREAK: Ende" fd -cpu 486
 lauf "Lesen ueber Nullzeiger"   NULL "Lesen auf Adresse 00001234, Seite nicht" fd -cpu 486
 lauf "Kernelcode ist geschuetzt" TEXT "Schreiben auf Adresse .*, Seite gesch" fd -cpu 486
@@ -87,7 +101,7 @@ lauf "Ungueltiger Befehl"       UD "ltiger Befehl (Ausnahme 6" fd -cpu 486
 lauf "Stapelueberlauf"          STACK "Doppelfehler (Ausnahme 8" fd -cpu 486
 lauf "normaler Bau"             "" "^HELP zeigt" fd -cpu 486 -m 32
 lauf "ohne IDE (q35)"           "" "^HELP zeigt" fd -M q35 -m 64
-lauf "UEFI, q35, 5 GB, 1920x1080" "" "^HELP zeigt" uefi -M q35 -m 5120 -vga none -device VGA,xres=1920,yres=1080
+lauf "UEFI, q35, 5 GB, 1920x1080" "" "^HILFE zeigt" uefi -M q35 -m 5120 -vga none -device VGA,xres=1920,yres=1080
 wait
 # Skript mit eigener Auswertung: py NAME skript ...
 py() {
@@ -110,7 +124,15 @@ py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8
 py "Schreiben, 486, 2 MB, fsck.fat"     writetest.py voll $W $T/p -cpu 486 -m 2
 py "Schreiben, Pentium II, 256 MB"      writetest.py voll $W $T/p -cpu pentium2 -m 256
 py "Schreiben, defekter Sektor"         writetest.py defekt $W $T/p -cpu 486 -m 8
+for b in blk scsi ahci; do
+    py "Schreiben, $b, fsck.fat"            writetest.py voll $W $T/p -bus=$b -m 64
+    py "Schreiben, $b, defekter Sektor"     writetest.py defekt $W $T/p -bus=$b -m 16
+    py "Lesen, $b, defekte Sektoren"        shelltest.py $T/b $T/p -bus=$b -m 16
+done
+py "CMD und Werkzeuge, UEFI, virtio-scsi, q35" cmdtest.py $T/b -uefi -bus=scsi -M q35 -m 128
+py "CMD und Werkzeuge, UEFI, AHCI"      cmdtest.py $T/b -uefi -bus=ahci -m 128
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
+py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
 wait
 cat $T/erg*
 bad=$(grep -l '^  FEHLER' $T/erg* | wc -l)

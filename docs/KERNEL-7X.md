@@ -562,6 +562,9 @@ wo eine Zielmaschine (`docs/GRAFIK-7X.md` „Zielplattformen“) sie braucht.
 | 2 | Intel PRO/1000 | Netz in VMs ohne VirtIO und in echten Rechnern | `E1000.SYS` (8254x, 82574L) |
 | 2 | HD Audio | Ton in PCs und VMs | neu |
 
+Stand 26.12.2026: VirtIO-Platte (blk, scsi) und AHCI laufen im Versuch
+der 7.x (`docs/KERNEL7-START.md` „Platten am PCI-Bus“).
+
 Neben dieser Reihe, für den P3B-F mit BIOS-Start:
 
 - **IDE** bleibt dabei; ohne IDE startet diese Maschine nicht.

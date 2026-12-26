@@ -5,9 +5,11 @@ Antworten, samt einer Platte mit zwei defekten Sektoren.
 
   shelltest.py bauverzeichnis plattenverzeichnis [qemu-Schalter]"""
 import os, shutil, sys, time
-from qemutty import M, Maschine
+from qemutty import M, Maschine, anschluss
 
 bau, platten = sys.argv[1:3]
+rest = sys.argv[3:]
+ort = anschluss(rest)
 v = Maschine()
 T, cmd, keys, wait, text = v.T, v.cmd, v.keys, v.wait, v.rest
 
@@ -21,15 +23,15 @@ shutil.copy(platten + '/d0.img', T)
 shutil.copy(platten + '/d1.img', T)
 # ohne CMD.EXE startet die kleine Befehlszeile aus dem Kernelabbild
 os.system(f'MTOOLS_SKIP_CHECK=1 mdel -i {T}/d0.img@@32256 ::CMD.EXE')
-drive = ('if=ide,index=0,driver=raw,file.driver=blkdebug,file.image.driver=file,'
+drive = (ort(0)[0] + ',driver=raw,file.driver=blkdebug,file.image.driver=file,'
          f'file.image.filename={T}/d0.img')
 for i, s in enumerate(defekt):
     drive += (f',file.inject-error.{i}.event=read_aio'
               f',file.inject-error.{i}.sector={s}')
 v.start('-boot', 'a',
         '-drive', f'file={bau}/atdos7-fd.img,if=floppy,format=raw,snapshot=on',
-        '-drive', drive,
-        '-drive', f'file={T}/d1.img,index=1,format=raw', *sys.argv[3:])
+        '-drive', drive, *ort(0)[1],
+        '-drive', f'file={T}/d1.img,format=raw,{ort(1)[0]}', *ort(1)[1], *rest)
 cmd('VOL', r'C: +63 MB, +\d+ MB frei  FAT .*\n.*D: .*FAT12\n.*E: .*FAT32\n.*F: .*FAT16\n[^>]*>')
 cmd('cd e:\\ünter ordner/zwei', r'E:\\ünter ordner\\zwei>')
 cmd('dir', r'700  Größe .uro.txt\n +1 Dateien[^>]*>')

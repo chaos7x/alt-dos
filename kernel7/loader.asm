@@ -15,7 +15,7 @@
 BASE    equ 0x10000                     ; linear, 1000:0000
 
 BI_MAGIC equ 0x42375441
-BI_SIZE  equ 76
+BI_SIZE  equ 80
 MAPMAX   equ 64                         ; Eintraege der Speicherkarte
 %ifndef CMDLINE
 %define CMDLINE ""
@@ -73,6 +73,12 @@ start:  cli
         xor     eax, ecx
         test    eax, 1 << 18
         jz      .alt
+
+        mov     eax, [ss:0x7C27]        ; Bootsektor: Seriennummer, damit der
+        cmp     word [ss:0x7C16], 0     ; Kernel das Startlaufwerk erkennt
+        jne     .fat16
+        mov     eax, [ss:0x7C43]        ; FAT32
+.fat16: mov     [bi.serial], eax
 
 ; --- Bild: Textmodus 80 x 25 ---------------------------------------------
         mov     ax, 0x0003
@@ -423,7 +429,7 @@ gdtr    dw $ - gdt - 1
         align 16
 bi:                                     ; struct bootinfo
 .magic  dd BI_MAGIC
-        dw 0x0101, BI_SIZE
+        dw 0x0102, BI_SIZE
         dd 0                            ; total_size
 .checksum dd 0
         dd 1                            ; BOOT_F_BIOS
@@ -437,6 +443,8 @@ bi:                                     ; struct bootinfo
         dd 0xB8000, 0                   ; Bild: Text, 80 x 25
         dw 1, 16, 80, 25
         dd 160
+        times 76 - ($ - bi) db 0
+.serial dd 0
         times BI_SIZE - ($ - bi) db 0   ; bricht ab, wenn der Kopf nicht
         times ($ - bi) - BI_SIZE db 0   ; genau BI_SIZE lang ist
 map_buf times MAPMAX * 20 db 0

@@ -27,17 +27,29 @@ SECTIONS
     .stack (NOLOAD) : AT(ADDR(.stack) - KBASE) { *(.stack) } :stack
     . = ALIGN(4096);
     __text = .;
-    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*config.o) .text EXCLUDE_FILE(*config.o) .text.*) } :text
+    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text.*) } :text
     . = ALIGN(16);
-    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*config.o) .rodata EXCLUDE_FILE(*config.o) .rodata.*) *(.ptab) } :text
+    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata.*) *(.ptab) } :text
     . = ALIGN(4096);
     /* mitgelieferte Programme, eigene Seiten: Prozesse sehen sie direkt */
     .progs : AT(ADDR(.progs) - KBASE) { *(.progs) } :text
     . = ALIGN(4096);
-    /* CONFIG.SYS lesen: wird frei, sobald der Befehlsinterpreter laeuft */
+    /* Treiber fuer VirtIO und AHCI: werden frei, wenn es nichts davon gibt */
+    __pcidrv_start = .;
+    .pcidrv : AT(ADDR(.pcidrv) - KBASE) {
+        *dma.o(.text .text.*) *virtio.o(.text .text.*) *vblk.o(.text .text.*)
+        *vscsi.o(.text .text.*) *ahci.o(.text .text.*)
+    } :text
+    .pcidrvd : AT(ADDR(.pcidrvd) - KBASE) {
+        *dma.o(.rodata .rodata.*) *virtio.o(.rodata .rodata.*) *vblk.o(.rodata .rodata.*)
+        *vscsi.o(.rodata .rodata.*) *ahci.o(.rodata .rodata.*)
+    } :text
+    . = ALIGN(4096);
+    __pcidrv_end = .;
+    /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
-    .late : AT(ADDR(.late) - KBASE) { *config.o(.text .text.*) } :text
-    .laterd : AT(ADDR(.laterd) - KBASE) { *config.o(.rodata .rodata.*) } :text
+    .late : AT(ADDR(.late) - KBASE) { *config.o(.text .text.*) *pci.o(.text .text.*) } :text
+    .laterd : AT(ADDR(.laterd) - KBASE) { *config.o(.rodata .rodata.*) *pci.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __late_end = .;
     __init_start = .;

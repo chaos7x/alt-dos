@@ -100,6 +100,19 @@ typedef struct efi_fs {
     efi_status (*root)(struct efi_fs *, efi_file **);
 } efi_fs;
 
+typedef struct {
+    uint32_t id;
+    uint8_t removable, present, logical, ro, cache;
+    uint32_t block;
+} efi_media;
+typedef struct efi_blockio {
+    uint64_t rev;
+    efi_media *media;
+    void *reset;
+    efi_status (*read)(struct efi_blockio *, uint32_t id, uint64_t lba,
+                       uint64_t size, void *buf);
+} efi_blockio;
+
 enum { GOP_RGBX, GOP_BGRX, GOP_MASK, GOP_BLT };
 typedef struct {
     uint32_t version, width, height, format;
@@ -119,6 +132,8 @@ typedef struct {
 #define GUID_IMAGE { 0x5B1B31A1, 0x9562, 0x11D2, \
     { 0x8E, 0x3F, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B } }
 #define GUID_FS    { 0x964E5B22, 0x6459, 0x11D2, \
+    { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B } }
+#define GUID_BLOCK { 0x964E5B21, 0x6459, 0x11D2, \
     { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B } }
 #define GUID_GOP   { 0x9042A9DE, 0x23DC, 0x4A38, \
     { 0x96, 0xFB, 0x7A, 0xDE, 0xD0, 0x80, 0x51, 0x6A } }

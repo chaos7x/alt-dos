@@ -115,6 +115,26 @@ uint32_t page_alloc(void)
     return r;
 }
 
+/* Nur fuer den Start gedacht: sucht der Reihe nach und nimmt dem Cache nichts
+ * weg */
+uint32_t page_alloc_run(uint32_t n)
+{
+    uint32_t f = hal_irq_save(), i, k = 0, r = NOPAGE;
+
+    for (i = hint << 5; i < words << 5 && k < n; i++)
+        k = map[i >> 5] >> (i & 31) & 1 ? k + 1 : 0;
+    if (k == n) {
+        r = (i - n) << PAGE_SHIFT;
+        nfree -= n;
+        for (; k; k--) {
+            i--;
+            map[i >> 5] &= ~(1UL << (i & 31));
+        }
+    }
+    hal_irq_restore(f);
+    return r;
+}
+
 void page_free(uint32_t phys)
 {
     uint32_t f = hal_irq_save(), pg = phys >> PAGE_SHIFT;

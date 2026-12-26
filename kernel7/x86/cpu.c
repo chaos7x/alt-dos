@@ -37,6 +37,7 @@ static struct tss tss, tss_df;
 static uint32_t df_stack[384];
 
 uint32_t cpu_features;
+uint8_t cpu_physbits = 32;
 static char cpu_name[64];
 
 static __init uint64_t tss_desc(const struct tss *t)
@@ -104,6 +105,13 @@ static __init void identify(void)
     ksnprintf(cpu_name, sizeof cpu_name,
               "%s Familie %u, Modell %u, Stufe %u, %s FPU", (const char *)v,
               family, model, (unsigned)(r[0] & 15), fpu ? "mit" : "ohne");
+    if (cpu_features & CPU_PSE36)
+        cpu_physbits = 36;
+    do_cpuid(0x80000000UL, r);
+    if (r[0] >= 0x80000008UL && r[0] < 0x80010000UL) {
+        do_cpuid(0x80000008UL, r);
+        cpu_physbits = (uint8_t)r[0];
+    }
 }
 
 __init void hal_cpu_init(void)

@@ -549,7 +549,7 @@ static int mark(struct volume *v, int clean)
 
 static int fat_prepare(struct volume *v)
 {
-    int r = v->failed ? NK_E_IO : 0;
+    int r = v->failed ? NK_E_IO : v->dev->ro ? NK_E_DENIED : 0;
     if (!r && !FAT(v)->marked) {
         r = mark(v, 0);
         if (!r)

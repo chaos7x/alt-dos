@@ -22,6 +22,11 @@
 #define SCR_BASE    (KSTK_BASE + 0x02000000UL)
 #define SCR_MAX     0x04000000UL
 
+/* dahinter Register der Geraete: 4 MB in kleinen Seiten, dann Platz fuer
+ * sieben Bereiche ueber 4 GB in 4-MB-Seiten */
+#define IO_BASE     (SCR_BASE + SCR_MAX)
+#define IO_FAR      7
+
 #define SEL_CODE    0x08
 #define SEL_DATA    0x10
 #define SEL_UCODE   0x1B                /* Ring 3; die Reihenfolge der vier */
@@ -37,6 +42,7 @@
 #define PTE_W       0x002
 #define PTE_U       0x004
 #define PTE_PWT     0x008
+#define PTE_PCD     0x010
 #define PTE_PS      0x080               /* 4-MB-Seite, ab Pentium */
 #define PTE_G       0x100               /* global, ab Pentium Pro */
 
@@ -53,6 +59,8 @@ extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
 #define CPU_PSE     (1UL << 3)
 #define CPU_PGE     (1UL << 13)
 #define CPU_PAT     (1UL << 16)
+#define CPU_PSE36   (1UL << 17)
+extern uint8_t cpu_physbits;            /* Adressleitungen */
 
 void irq_dispatch(unsigned irq);
 void tss_stack(void *top);              /* Kernelstapel beim Eintritt */

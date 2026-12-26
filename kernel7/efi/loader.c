@@ -70,8 +70,24 @@ static int overlap(uint64_t a, uint64_t n, uint64_t b, uint64_t m)
     return a < b + m && b < a + n;
 }
 
+/* Seriennummer aus dem Bootsektor (FAT), 0 = keine */
+static uint32_t serial(void *dev)
+{
+    static const efi_guid g = GUID_BLOCK;
+    efi_blockio *b;
+    uint8_t *p;
+    uint32_t r = 0;
+
+    if (bs->protocol(dev, &g, (void **)&b) || b->media->block < 512 ||
+        bs->alloc_pool(EFI_LOADER_DATA, b->media->block, (void **)&p))
+        return 0;
+    if (!b->read(b, b->media->id, 0, b->media->block, p))
+        memcpy(&r, p + (p[22] | p[23] ? 39 : 67), 4);
+    return r;
+}
+
 /* ATDOS.SYS von einer Partition lesen; 0 = dort keine */
-static const uint8_t *load(void *dev, uint32_t *len)
+static const uint8_t *load(void *dev, uint32_t *len, uint32_t *ser)
 {
     static const efi_guid g = GUID_FS;
     efi_fs *fs;
@@ -96,6 +112,7 @@ static const uint8_t *load(void *dev, uint32_t *len)
                     !f->read(f, &n, (void *)at) && n == size) {
                     r = (const uint8_t *)at;
                     *len = (uint32_t)size;
+                    *ser = serial(dev);
                 }
             }
         }
@@ -226,20 +243,20 @@ efi_status efi_main(void *image, efi_system *sys)
     char *map, *p;
     void **h;
     uint64_t low, n, i, key, entry, size, cap;
-    uint32_t len = 0, lo = ~0U, hi = 0, sum, ver, segs = 0, max;
+    uint32_t len = 0, ser = 0, lo = ~0U, hi = 0, sum, ver, segs = 0, max;
 
     st = sys;
     bs = sys->boot;
 
     if (!bs->protocol(image, &gi, (void **)&me))
-        sysf = load(me->device, &len);
+        sysf = load(me->device, &len, &ser);
     /* Die Firmware hat oft nur das Geraet angebunden, von dem sie startet */
     if (!sysf && !bs->handles(EFI_ALL_HANDLES, 0, 0, &n, &h))
         for (i = 0; i < n; i++)
             bs->connect(h[i], 0, 0, 1);
     if (!sysf && !bs->handles(EFI_BY_PROTOCOL, &gf, 0, &n, &h))
         for (i = 0; i < n && !sysf; i++)
-            sysf = load(h[i], &len);
+            sysf = load(h[i], &len, &ser);
     if (!sysf)
         return fail(u"ATDOS.SYS (Version 7) fehlt oder ist nicht lesbar.");
 
@@ -295,6 +312,7 @@ efi_status efi_main(void *image, efi_system *sys)
     bi->kernel_lo = lo;
     bi->kernel_hi = hi;
     bi->acpi_rsdp = acpi();
+    bi->boot_serial = ser;
     if ((why = video(bi)))
         return fail(why);
     p = (char *)(bi + 1);

@@ -27,7 +27,8 @@ struct blkdev {
                  void *const *pg, uint32_t sec);
     int (*flush)(struct blkdev *b);     /* bis hier alles auf dem Medium */
     uint32_t sectors;                   /* zu 512 Byte */
-    char name[8];
+    char name[12];
+    uint8_t ro;                         /* nimmt nichts an */
 };
 
 struct volume;
@@ -95,6 +96,7 @@ struct volume {
 };
 
 extern struct volume *volumes[26];
+extern uint32_t boot_serial;            /* Startlaufwerk, wird C: */
 void blk_init(void);                    /* [T] Platten suchen, einhaengen */
 void blk_add(struct blkdev *b);         /* Treiber: Platte gefunden */
 
@@ -196,6 +198,7 @@ uint16_t uni_up(uint16_t u);            /* Grossbuchstabe, soweit einfach */
 /* --- Treiber ------------------------------------------------------------ */
 
 void ide_init(void);                    /* [T] */
+int  pci_init(void);                    /* [T] VirtIO, AHCI; 0 = nichts da */
 void kbd_init(void);
 uint32_t kbd_mods(void);                /* NKM_* */
 

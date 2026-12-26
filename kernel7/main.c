@@ -98,6 +98,7 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     cons_cache();
     hal_acpi_init(BI_HAS(bi, acpi_rsdp) ? bi->acpi_rsdp : 0);
     hal_irq_init();
+    boot_serial = BI_HAS(bi, boot_serial) ? bi->boot_serial : 0;
     return bi->cmd_off ? (const char *)bi + bi->cmd_off : 0;
 }
 
@@ -119,6 +120,7 @@ static int32_t begin(const char *name, const char *args, struct kobj *std,
     s.filter = NK_ALLCALLS;
     s.std[0] = std;
     s.std[1] = std;
+    s.std[2] = std;
     if (std == CONSOLE)
         s.con = &cons_first;
     else if (std == &screen)

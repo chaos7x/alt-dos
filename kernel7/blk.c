@@ -10,6 +10,9 @@
 #define MAXDISK 8
 
 struct volume *volumes[26];
+extern const char __pcidrv_start[], __pcidrv_end[];
+
+uint32_t boot_serial;
 static struct blkdev *disk[MAXDISK];
 static unsigned ndisk;
 
@@ -47,11 +50,7 @@ static void mount(struct blkdev *b, uint32_t start, uint32_t sectors)
     v->fs = &fat_ops;                   /* bisher das einzige */
     v->meta = vnode_get(v, &meta);
     if (v->meta && !v->fs->mount(v)) {
-        v->letter = (char)('A' + i);
         volumes[i] = v;
-        kprintf("%c: %s, %u MB auf %s%s%s\n", v->letter, v->fs->name,
-                (unsigned)(v->total_kb >> 10), b->name,
-                *v->label ? ", " : "", v->label);
         return;
     }
     /* Reste der Pruefung aus dem Cache holen: sie zeigen auf v */
@@ -91,6 +90,22 @@ static void logical(struct blkdev *b, uint32_t ext, void *buf)
     }
 }
 
+/* Das Laufwerk, von dem gestartet wurde, ist C:, gleich an welchem Controller
+ * es haengt; die davor ruecken nach (wie vol_move der 6.x). */
+static void boot_first(void)
+{
+    struct volume *v;
+    unsigned i;
+
+    for (i = 2; i < 26 && volumes[i] && volumes[i]->serial != boot_serial; i++)
+        ;
+    if (!boot_serial || i == 26 || !(v = volumes[i]))
+        return;
+    for (; i > 2; i--)
+        volumes[i] = volumes[i - 1];
+    volumes[2] = v;
+}
+
 void blk_init(void)
 {
     uint32_t page, i, k;
@@ -98,6 +113,8 @@ void blk_init(void)
     void *buf;
 
     ide_init();
+    if (!pci_init())
+        hal_free_image(__pcidrv_start, __pcidrv_end);
     page = page_alloc();
     if (page == NOPAGE)
         return;
@@ -113,4 +130,12 @@ void blk_init(void)
             if ((t = table(disk[i], 0, buf)) != 0 && is_ext(t[k * 16 + 4]))
                 logical(disk[i], rd32(t + k * 16 + 8), buf);
     page_free(page);
+    boot_first();
+    for (i = 2; i < 26 && volumes[i]; i++) {
+        struct volume *v = volumes[i];
+        v->letter = (char)('A' + i);
+        kprintf("%c: %s, %u MB auf %s%s%s\n", v->letter, v->fs->name,
+                (unsigned)(v->total_kb >> 10), v->dev->name,
+                *v->label ? ", " : "", v->label);
+    }
 }

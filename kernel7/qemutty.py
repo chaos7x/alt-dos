@@ -15,6 +15,29 @@ M = {' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
      '_': 'shift-slash'}
 
 
+def anschluss(opt):
+    """-bus=ide|blk|blk-alt|scsi|single|ahci aus den Schaltern nehmen. Ergebnis:
+    Funktion Plattennummer -> (Teil fuer -drive, weitere Schalter)"""
+    bus = 'ide'
+    for x in [x for x in opt if x.startswith('-bus=')]:
+        opt.remove(x)
+        bus = x[5:]
+
+    def f(i):
+        d = {'ide': [],
+             'blk': [f'virtio-blk-pci,drive=p{i}'],
+             'blk-alt': [f'virtio-blk-pci,drive=p{i},disable-modern=on'],
+             # ein Controller, Platten als LUNs wie in Proxmox
+             'scsi': ['virtio-scsi-pci,id=s'] * (not i) +
+             [f'scsi-hd,drive=p{i},bus=s.0,scsi-id=0,lun={i}'],
+             'single': [f'virtio-scsi-pci,id=s{i}', f'scsi-hd,drive=p{i},bus=s{i}.0'],
+             'ahci': ['ahci,id=sata'] * (not i) + [f'ide-hd,drive=p{i},bus=sata.{i}'],
+             }[bus]
+        return (f'if=none,id=p{i}' if d else f'if=ide,index={i}',
+                [y for x in d for y in ('-device', x)])
+    return f
+
+
 OVMF = '/usr/share/OVMF/OVMF_%s_4M.fd'
 
 

@@ -9,11 +9,16 @@
       war, muss da sein, das Dateisystem darf hoechstens Reste enthalten
   writetest.py defekt  abbild.img plattenverzeichnis [qemu-Schalter]
       Bau TEST=WRITE; auf D: ist ein Sektor nicht beschreibbar: D: nimmt
-      danach nichts mehr an, die anderen Laufwerke laufen weiter"""
+      danach nichts mehr an, die anderen Laufwerke laufen weiter
+
+  Vor den qemu-Schaltern -bus=ide|blk|blk-alt|scsi|single|ahci: woran die
+  Platten haengen (Vorgabe ide)"""
 import os, random, re, shutil, struct, subprocess, sys, tempfile, time, zlib
+from qemutty import anschluss
 
 art, abbild, platten = sys.argv[1:4]
 rest = sys.argv[4:]
+ort = anschluss(rest)
 env = dict(os.environ, MTOOLS_SKIP_CHECK='1', LC_ALL='C.UTF-8')
 bad = 0
 
@@ -61,13 +66,15 @@ def start(T, extra):
          '-debugcon', 'file:' + log, '-boot', 'a',
          '-drive', f'file={abbild},if=floppy,format=raw,snapshot=on']
     for i in (0, 1):
+        drive, dev = ort(i)
+        a += dev
         if i and art == 'defekt':
-            a += ['-drive', f'if=ide,index=1,driver=raw,file.driver=blkdebug,'
+            a += ['-drive', f'{drive},driver=raw,file.driver=blkdebug,'
                   f'file.image.driver=file,file.image.filename={T}/d1.img,'
                   'file.inject-error.0.event=write_aio,'
                   'file.inject-error.0.sector=5000']
             continue
-        a += ['-drive', f'file={T}/d{i}.img,format=raw,index={i},cache=writeback']
+        a += ['-drive', f'file={T}/d{i}.img,format=raw,{drive},cache=writeback']
     return subprocess.Popen(a + extra, stderr=subprocess.DEVNULL), log
 
 

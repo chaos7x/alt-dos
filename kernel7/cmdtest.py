@@ -5,13 +5,15 @@ prueft die Antworten, danach die Platte mit fsck.fat und mtools.
 
   cmdtest.py bauverzeichnis [qemu-Schalter]"""
 import re, shutil, subprocess, sys, time
-from qemutty import Maschine
+from qemutty import Maschine, anschluss
 
 v = Maschine()
 cmd, keys, wait = v.cmd, v.keys, v.wait
 hd = v.T + '/hd.img'
 shutil.copy(sys.argv[1] + '/atdos7-hd.img', hd)
-v.start('-drive', f'file={hd},if=ide,format=raw', *sys.argv[2:])
+rest = sys.argv[2:]
+drive, dev = anschluss(rest)(0)
+v.start('-drive', f'file={hd},{drive},format=raw', *dev, *rest)
 P = r'\n?C:\\>$'
 
 
@@ -101,6 +103,11 @@ keys('n')
 cmd('type neu.txt', r'Grüße aus der 7\.x\nzweite Zeile\nzweite Zeile\n')
 v.sieht(r'^ AT-DOS 7\.0(.*\n)+C:\\>type neu', 'Bild nach EDIT')
 cmd('del neu.txt', P)
+
+# nach COPY (Suche noch offen) startet das naechste Programm
+cmd('copy config.sys k.sys', P)
+cmd('fc k.sys config.sys', r'nterschiede.*\n(.*\n)*' + P)
+cmd('del k.sys', P)
 
 # LESS und MEM
 v.type('less config.sys')

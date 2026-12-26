@@ -89,6 +89,9 @@ Befehlszeile. Neues nur hinten.
 | `file.c` | Pfade, Dateien ändern, verzögertes Sichern |
 | `blk.c`, `fat.c`, `utf.c` | Partitionen und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
 | `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
+| `drivers/pci.c` | PCI absuchen und dem passenden Treiber geben |
+| `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten |
+| `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
 | `pipe.c` | Pipes |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen (danach freigegeben); Startdateien des Plattenabbilds |
@@ -120,7 +123,7 @@ Kernel und Befehlszeile liegen.
   der ersten mit einer solchen Datei. Der Lader kann also auf einer eigenen
   EFI-Partition liegen, der Kernel auf C:.
 - **Vor dem Kernel** holt der Lader Speicherkarte, Bildspeicher (GOP) und die
-  Adresse der ACPI-Tabellen in den Übergabeblock (jetzt 1.1; ein älterer
+  Adresse der ACPI-Tabellen in den Übergabeblock (jetzt 1.2; ein älterer
   Lader mit neuem Kernel geht weiter). Danach beendet er die Dienste der
   Firmware, verlässt den Long Mode und kopiert den Kernel erst dann an seine
   Adressen, weil dort bis dahin Tabellen der Firmware liegen können. Den
@@ -135,11 +138,11 @@ Kernel und Befehlszeile liegen.
   Firmware mit dem nächsten Eintrag weiter.
 
 **In Proxmox** (Einstellungen aus QEMU abgeleitet, dort selbst noch nicht
-geprüft): BIOS „OVMF (UEFI)“, Maschine **i440fx**, Platte an **IDE**, Anzeige
-„Standard-VGA“. Bei der EFI-Disk den Haken „Pre-Enroll keys“ weglassen, sonst
-ist Secure Boot an und lehnt den unsignierten Lader ab. Mit q35 startet der
-Kernel, findet aber keine Platte, weil IDE dort an AHCI hängt; AHCI und
-VirtIO fehlen noch.
+geprüft): Maschine i440fx oder q35, BIOS „SeaBIOS“ oder „OVMF (UEFI)“, Platte
+an SCSI (Controller „VirtIO SCSI single“, die Vorgabe), VirtIO Block, SATA
+oder IDE, Anzeige „Standard-VGA“. Mit OVMF bei der EFI-Disk den Haken
+„Pre-Enroll keys“ weglassen, sonst ist Secure Boot an und lehnt den
+unsignierten Lader ab.
 
 **Grenzen:** Nur 64-Bit-UEFI. Der Bildspeicher muss unter 4 GB liegen und
 32 Bit je Punkt haben (virtio-gpu ohne VGA: Meldung). Der Kernel braucht
@@ -253,10 +256,14 @@ und das muss nicht der Verursacher sein.
   (Verfahren aus `IDE.SYS` der 6.x, neu geschrieben). Bei Fehlern Reset und
   bis zu vier Versuche. Der Reihe nach gelesene Dateien holt der Cache acht
   Seiten voraus.
+- **VirtIO und AHCI:** eigener Abschnitt „Platten am PCI-Bus“.
 - **FAT12/16/32** mit langen Namen, lesend und schreibend (nächster
   Abschnitt). Beschädigte Strukturen ergeben `NK_E_IO`.
 - **Buchstaben** vorerst wie bei DOS: erst die primären Partitionen aller
-  Platten, dann die logischen, ab C:. Die feste Tabelle im System
+  Platten, dann die logischen, ab C:. Das Laufwerk, von dem gestartet wurde,
+  ist immer C:, gleich an welchem Controller es hängt; der Lader nennt dafür
+  seine Seriennummer (Übergabeblock 1.2). Trägt eine Kopie der Platte dieselbe
+  Nummer, gewinnt die zuerst gefundene. Die feste Tabelle im System
   (`docs/KERNEL-7X.md`) kommt später.
 - **Pfade** an der nativen API: `X:\DIR\DATEI`, auch mit `/`, in **UTF-8**
   (Vorschlag, vom Nutzer nicht entschieden), immer ab dem Laufwerk. Das
@@ -274,10 +281,46 @@ und das muss nicht der Verursacher sein.
   Das wird ein FAPI32-Programm. Namen mit Zeichen außerhalb der CP437
   zeigt sie mit `?` und kann sie nicht öffnen.
 
-Bewusst noch offen: DMA, LBA48, GPT, ATAPI, Wechselmedien;
+Bewusst noch offen: DMA und LBA48 bei IDE, GPT, ATAPI, Wechselmedien;
 während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
 ihre Seite nicht im Cache liegt.
 Wem Tasten und Strg+C gehören, steht unter „Sitzungen und Konsolendienst“.
+
+## Platten am PCI-Bus
+
+Beim Start sucht der Kernel einmal alle PCI-Busse ab und gibt jedes bekannte
+Gerät seinem Treiber; einzustellen ist nichts. Gefunden werden Platten an
+**virtio-blk**, an **virtio-scsi** und an **AHCI** (SATA). IDE bleibt daneben,
+für den 486 und den P3B-F.
+
+- **DMA in den Cache:** Die Geräte lesen und schreiben die Seiten des Caches
+  selbst, die CPU kopiert nichts. Je Auftrag bis zu 64 KB in bis zu 20
+  Stücken, je Gerät ein Auftrag zur Zeit (kein NCQ). Drei Versuche, danach
+  gilt der Sektor als defekt.
+- **Warten:** Interrupt über den 8259A, Leitungen dürfen geteilt sein. Bleibt
+  er dreimal aus, obwohl das Gerät fertig ist, fragt der Treiber nur noch ab.
+  Damit laufen auch Rechner, deren Firmware die Leitung nicht zum 8259A
+  führt. MSI verlangt den APIC und fehlt.
+- **VirtIO 1.0 bevorzugt**, die alte Fassung mit Ports als zweiter Weg. In
+  1.0 passt die Warteschlange samt Köpfen in eine Seite, in der alten sind es
+  zwei oder drei. Antwortet ein Gerät zwei Minuten nicht, wird es
+  zurückgesetzt und abgemeldet.
+- **virtio-scsi** findet Platten als LUNs an einem Ziel (so Proxmox) und als
+  Ziele. Bei „single“ hat jede Platte ihren Controller und arbeitet
+  unabhängig von den anderen.
+- **AHCI:** eine Seite je Port mit Platte, LBA48. Die Übergabe vom BIOS
+  (BOHC) ist nach der Spezifikation geschrieben, QEMU hat sie nicht: ungeprüft.
+- **Register über 4 GB:** OVMF legt die von VirtIO gern dorthin. Der Kernel
+  erreicht sie mit 4-MB-Seiten und PSE-36 bis 1 TB (40 Adressbits). Liegen sie
+  noch höher (`-cpu host` mit 46 Bit), hilft bei VirtIO die alte Fassung; fehlt
+  sie, etwa hinter einem PCIe-Port, steht „Register nicht erreichbar“ da.
+- **Kein Ballast:** Die Treiber liegen in eigenen Seiten. Findet die Suche
+  nichts, sind diese 8 KB gleich wieder frei; die Suche selbst wird mit dem
+  Startcode frei.
+
+Grenzen: nur Sektoren zu 512 Byte (sonst Meldung), Platten bis 2 TB (Nummern
+mit 32 Bit; für NVMe kommen 64), keine CD-Laufwerke, kein Umstecken im
+Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
 
 ## Schreiben
 
@@ -473,7 +516,14 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
-- **UEFI-Start und Ausschalten:** `ATDOS.SYS` hat 104,1 KB (vorher 96,1;
+- **VirtIO und AHCI:** `ATDOS.SYS` hat 112,3 KB (vorher 104,1). Die Treiber
+  belegen 8 KB und werden frei, wenn die PCI-Suche nichts findet: 486 und
+  P3B-F behalten genauso viel Speicher wie vorher (486 mit 32 MB: 31.232 KB
+  verfügbar). Mit VirtIO sind 28 KB mehr belegt, mit AHCI 20 KB, Warteschlangen
+  und Seitentabellen eingerechnet. Daten gehen per DMA direkt in den
+  Seiten-Cache. In QEMU ohne KVM schreibt `WTEST` über IDE 9 bis 19 MB/s, über
+  VirtIO und AHCI 50 bis 157 MB/s; das zeigt nur die Größenordnung.
+- **UEFI-Start und Ausschalten:** `ATDOS.SYS` hatte 104,1 KB (vorher 96,1;
   die Abschnitte wachsen in Schritten von 4 KB). Dauerhaft im RAM sind 4 KB
   Code mehr, der Startcode dazu wird frei. Ohne BIOS kommen 4 KB Kopie der
   gezeigten Zeichen hinzu; der Zeichensatz liegt im ersten MB, der
@@ -553,6 +603,22 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
+**VirtIO und AHCI** (nur QEMU): Start bis zum CMD von virtio-blk (Fassung 1.0
+und alte Fassung), virtio-scsi und AHCI, mit BIOS und mit UEFI (i440fx, q35,
+hinter einem PCIe-Port, Register über 4 GB, 5 GB RAM); zweite Platte,
+nur lesbare Platte, 4096-Byte-Sektoren (Meldung). `writetest.py -bus=...`:
+Schreiben je Anschluss ohne Fehler, defekte Sektoren, zwölfmal mitten im
+Schreiben abgeschaltet; dazu mit absichtlich fehlendem Interrupt. Nicht
+geprüft: Proxmox/KVM und echte Rechner. 86Box hat weder VirtIO noch AHCI; dort
+lief die Gegenprobe über IDE auf 486SP3C und P3B-F: Start, `PTEST` 0 Fehler,
+Prozess starten 1.661 und 193 µs wie vorher, COPY, SHUTDOWN, `fsck.fat` ohne
+Befund.
+
+Dabei fiel ein älterer Fehler auf: Nach COPY startete das nächste Programm
+erst beim zweiten Versuch. Die Dateisuche von COPY hatte den leeren Platz 2
+(Fehlerausgabe) belegt und wurde als Fehlerausgabe weitergegeben. Seitdem hat
+das erste Programm alle drei Ausgaben, und neue Handles beginnen bei 3.
+
 **UEFI** (QEMU mit OVMF, x64): die ganze Bedienprüfung von CMD und den
 Sitzungen wie mit BIOS, das Bild aus den Punkten zurückgelesen
 (`qemutty.py`, Schalter `-uefi`), Ausschalten und Neustart, Prüfung der
@@ -574,7 +640,7 @@ Umschalten, Liste, Entf, EXIT, SHUTDOWN, `fsck.fat` ohne Befund, `PTEST`
 nicht noch einmal. Dort fiel auf, dass jedes Programmende zuerst das ganze
 Bild neu zeichnete (1,1 ms auf dem 486); behoben.
 
-**QEMU** (`kernel7/test.sh`, 38 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 55 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -683,7 +749,8 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. VirtIO-Platte und AHCI, damit eine VM in Proxmox ohne IDE auskommt.
-2. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
+1. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
    einem Ausfall aufräumt.
-3. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.
+2. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.
+3. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
+   für echte UEFI-Rechner.

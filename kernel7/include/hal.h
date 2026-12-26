@@ -100,6 +100,9 @@ void        hal_idle(void);             /* bis zum naechsten Interrupt */
 /* Bild. Ohne VGA-Textbild: Bildspeicher einblenden, einmal im Startweg vor
  * hal_map_ram; 0 = geht nicht */
 void       *hal_map_screen(uint32_t phys, uint32_t len);
+/* Register eines Geraets einblenden, ungepuffert und fuer immer. [T]
+ * 0 = kein Platz oder von diesem Prozessor aus nicht erreichbar */
+volatile void *hal_map_io(uint64_t phys, uint32_t len);
 void        hal_cursor(unsigned pos);
 void        hal_debug_write(const char *s, uint32_t n); /* Port E9h, falls da */
 

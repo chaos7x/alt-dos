@@ -76,7 +76,7 @@ for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main config selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/acpi x86/irq x86/paging x86/user; do
+for f in main config selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide drivers/pci drivers/dma drivers/virtio drivers/vblk drivers/vscsi drivers/ahci x86/cpu x86/acpi x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done

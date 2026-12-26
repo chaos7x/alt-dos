@@ -122,6 +122,55 @@ __init void *hal_map_screen(uint32_t phys, uint32_t len)
     return (void *)(SCR_BASE + off);
 }
 
+/* Unter 4 GB in kleinen Seiten, die erste kostet eine Tabelle. Darueber (die
+ * UEFI-Firmware legt 64-Bit-Register gern dorthin) reicht nur eine 4-MB-Seite
+ * mit den Adressbits 32-39 (PSE-36); was naechste 4 MB kreuzt, geht nicht. */
+volatile void *hal_map_io(uint64_t phys, uint32_t len)
+{
+    static uint32_t *pt, used, big[IO_FAR];
+    const uint32_t fl = PTE_P | PTE_W | PTE_PCD | PTE_PWT;
+    uint32_t off = (uint32_t)phys & (PAGE_SIZE - 1), n, i, pde, f, page;
+
+    if (phys + len > 0x100000000ULL) {
+        off = (uint32_t)phys & 0x3FFFFF;
+        if (!(cpu_features & CPU_PSE36) || off + len > 0x400000 ||
+            phys >> (cpu_physbits < 40 ? cpu_physbits : 40))
+            return 0;
+        pde = ((uint32_t)phys & 0xFFC00000UL) |
+              (uint32_t)(phys >> 32) << 13 | fl | PTE_PS;
+        for (i = 0; i < IO_FAR && big[i] && big[i] != pde; i++)
+            ;
+        if (i == IO_FAR)
+            return 0;
+        if (!big[i]) {
+            f = hal_irq_save();
+            big[i] = pde;
+            as_kernel_pde((IO_BASE >> 22) + 1 + i, pde);
+            hal_irq_restore(f);
+        }
+        return (volatile void *)(IO_BASE + ((i + 1) << 22) + off);
+    }
+    n = (off + len + PAGE_SIZE - 1) >> PAGE_SHIFT;
+    if (!len || n > 1024 - used)
+        return 0;
+    if (!pt) {
+        page = page_alloc();
+        if (page == NOPAGE)
+            return 0;
+        pt = P2V(page);
+        memset(pt, 0, PAGE_SIZE);
+        table_pages++;
+        f = hal_irq_save();
+        as_kernel_pde(IO_BASE >> 22, page | PTE_P | PTE_W);
+        hal_irq_restore(f);
+    }
+    page = (uint32_t)phys - off;
+    for (i = 0; i < n; i++)             /* vorher leer: nichts im TLB */
+        pt[used + i] = (page + (i << PAGE_SHIFT)) | fl;
+    used += n;
+    return (volatile void *)(IO_BASE + ((used - n) << PAGE_SHIFT) + off);
+}
+
 /* Selbst nicht __init: gaebe sonst den eigenen Code frei. */
 void hal_free_init(void)
 {
