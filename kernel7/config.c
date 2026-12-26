@@ -111,11 +111,10 @@ static void set(const char *name, uint32_t n, const char *v)
 static int ask(const char *l, int *step)
 {
     uint16_t k;
-    struct waitobj *o = &kbd_ready;
     kprintf("%s [J,N]? ", l);
     do
-        while (!kbd_read(&k, 1))
-            wait_one(o, WAIT_FOREVER);
+        while (!cons_read(&cons_first, &k, 1))
+            wait_one(cons_ready(&cons_first), WAIT_FOREVER);
     while (k != 'j' && k != 'J' && k != 'n' && k != 'N' && k != '\r' &&
            k != 27);
     if (k == 27)
@@ -226,8 +225,8 @@ static int ask_mode(void)
 
     kprintf("F5: Notstart, F8: Startdateien schrittweise");
     while (k != NKK_F1 + 4 && k != NKK_F1 + 7 && (t = hal_clock()) < end)
-        if (!kbd_read(&k, 1))
-            wait_one(&kbd_ready, (uint32_t)(end - t) * 1000 / HAL_CLOCK_HZ + 1);
+        if (!cons_read(&cons_first, &k, 1))
+            wait_one(cons_ready(&cons_first), (uint32_t)(end - t) * 1000 / HAL_CLOCK_HZ + 1);
     kprintf(k == NKK_F1 + 4 ? "\nNotstart ohne CONFIG.SYS und AUTOEXEC.CMD\n"
             : k == NKK_F1 + 7 ? " - F8\n" : "\r%43s\r", "");
     return k == NKK_F1 + 4 ? 5 : k == NKK_F1 + 7 ? 8 : 0;

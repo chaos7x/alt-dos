@@ -39,6 +39,7 @@ unsigned DosProc(unsigned what, unsigned i, void *buf)
               : what == PROC_INFO2 ? sizeof q->p2 : sizeof *q);
     q->p2.p.state = 1;
     q->p2.p.parent = 0xFF;
+    q->p2.p.session = (unsigned char)(ps.session - 1);  /* FFh: keine */
     q->p2.p.kb = (unsigned short)((ps.code_pages + ps.data_pages) * 4);
     lib_cp437(q->p2.p.name, sizeof q->p2.p.name, ps.name, lib_len(ps.name));
     for (n = 0; q->p2.p.name[n]; n++)

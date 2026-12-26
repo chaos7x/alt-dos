@@ -144,6 +144,8 @@ static void unmake(struct process *p)
 {
     uint32_t f;
     handle_close_all(&p->h);
+    if (p->con)
+        cons_detach(p->con, p);
     vm_destroy(&p->vm);
     f = hal_irq_save();
     nprocs--;
@@ -255,7 +257,13 @@ int32_t proc_start(const struct start *s, struct process **out)
     u->args[s->args_len] = 0;
     u->env_len = s->env_len;
     memcpy(u->args + u->args_len, s->env, s->env_len);
-    r = start_thread(p, u, PRIO_NORMAL, 0);
+    r = s->con ? cons_attach(s->con, p->name) : 0;
+    if (r) {
+        free_start(u);
+        goto weg;
+    }
+    p->con = s->con;                    /* gibt unmake wieder ab */
+    r = start_thread(p, u, s->prio ? s->prio : PRIO_NORMAL, 0);
     if (r < 0)
         goto weg;
     *out = p;
@@ -291,6 +299,7 @@ int32_t proc_next(uint32_t id, struct nk_procstat *s)
         s->threads = p->nthreads;
         for (i = 0; i < p->h.n; i++)
             s->handles += p->h.tab[i] != 0;
+        s->session = cons_nr(p->con);
         memcpy(s->name, p->name, sizeof s->name);
     }
     hal_irq_restore(f);
@@ -333,6 +342,14 @@ void proc_end(struct process *p, uint32_t state, int32_t rc)
     sched_end(f);
 }
 
+void proc_end_session(const struct console *c)
+{
+    struct list *l;
+    for (l = procs.next; l != &procs; l = l->next)
+        if (list_entry(l, struct process, all)->con == c)
+            proc_end(list_entry(l, struct process, all), NKS_KILLED, 255);
+}
+
 void proc_leave(void)
 {
     struct thread *t = current;
@@ -362,7 +379,6 @@ void proc_leave(void)
         hal_irq_restore(f);
         if (p->info.state == NKS_RUN)
             p->info.state = NKS_EXIT;   /* letzter Thread ging von selbst */
-        cons_full(p, 0);
         unmake(p);
         event_set(&p->done);
         kobj_put(&p->k);

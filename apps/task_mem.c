@@ -159,7 +159,10 @@ static void classify(void)
             continue;                   /* frei, Thread eines Programms  */
         put("  ");
         col(q.p2.p.name, 14);
-        put_num(q.p2.p.session + 1, 7);
+        if (q.p2.p.session == 0xFF)     /* 7.x: Dienst ohne Sitzung */
+            puts("      -");
+        else
+            put_num(q.p2.p.session + 1, 7);
         if (q.p2.p.kind == 1 || q.p2.p.kind == 2) {
             put(q.p2.p.kind == 1 ? "    (DOS-Box)\n" : "    (DOS-Box, geparkt)\n");
             continue;

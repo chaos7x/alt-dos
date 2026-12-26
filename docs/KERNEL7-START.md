@@ -75,7 +75,7 @@ Befehlszeile. Neues nur hinten.
 | `loader.asm` | BIOS-Startlader |
 | `include/hal.h` | Grenze der HAL: alles, was Prozessor und Rechner kennt |
 | `x86/` | HAL für x86: Einsprung, Ausnahmen, Seitentabellen, 8259A, 8254 |
-| `main.c`, `cons.c`, `print.c`, `pmem.c` | Startweg, Textbild, Ausgabe, Seitenverwaltung; kein Portzugriff |
+| `main.c`, `cons.c`, `print.c`, `pmem.c` | Startweg, Sitzungen mit Textbild und Tasten, Ausgabe, Seitenverwaltung; kein Portzugriff |
 | `kmem.c` | kleine Kernelobjekte: ein Vorrat je Größe |
 | `sched.c`, `timer.c`, `wait.c` | Threads, Zeitgeber, Warten (`include/sched.h`) |
 | `kobj.c` | Verweise auf Kernelobjekte, Handles |
@@ -88,8 +88,8 @@ Befehlszeile. Neues nur hinten.
 | `pipe.c` | Pipes |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen (danach freigegeben); Startdateien des Plattenabbilds |
-| `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `starttest.py`, `writetest.py`, `test.sh` | Prüfungen |
+| `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `starttest.py`, `writetest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -158,7 +158,7 @@ FAPI.
   alle Prozesse direkt, beim ersten Schreiben in eine Datenseite bekommt
   der Prozess eine eigene Kopie.
 - **Kernelaufruf:** `INT C0h`, Nummer in EAX, Argumente in EBX, ECX, EDX,
-  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 36 Aufrufe: Prozesse,
+  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 37 Aufrufe: Prozesse,
   Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Bildschirm,
   Tastatur, Dateien, Laufwerke, Pipes. Die
   Nummern sind **noch nicht festgeschrieben**. Die Reihenfolge in der GDT
@@ -228,9 +228,7 @@ und das muss nicht der Verursacher sein.
 Bewusst noch offen: DMA, LBA48, GPT, ATAPI, Wechselmedien;
 während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
 ihre Seite nicht im Cache liegt.
-Tastatur und Strg+C gehören noch keinem Vordergrundprogramm: Jedes Programm
-kann auf Strg+C warten und es der Befehlszeile wegnehmen (auslösen kann es
-nur die Tastatur). Das regelt später der Konsolendienst.
+Wem Tasten und Strg+C gehören, steht unter „Sitzungen und Konsolendienst“.
 
 ## Schreiben
 
@@ -282,8 +280,8 @@ dieselben `Dos*`-, `Vio*`- und `Kbd*`-Namen und dieselbe Bedeutung wie in der
 eingebunden und setzt jeden Aufruf auf die native API um; der Kernel kennt
 FAPI32 nicht.
 
-- **Gleiche Quelle:** `apps/task_cmd.c` und 13 Werkzeuge (ATTRIB, CHOICE,
-  DELTREE, EDIT, FC, FIND, LESS, MEM, MORE, MOVE, SORT, TREE, XCOPY, in `\DOS`) sind die
+- **Gleiche Quelle:** `apps/task_cmd.c` und 14 Werkzeuge (ATTRIB, CHOICE,
+  DELTREE, EDIT, FC, FIND, LESS, MEM, MORE, MOVE, PS, SORT, TREE, XCOPY, in `\DOS`) sind die
   Dateien der 6.x. `build.sh` gibt ihnen `fapi/fapi32.h` statt
   `apps/fapi.h`; Strukturen kommen weiter aus `include/fapi_abi.h`. Statt
   eines Selektors liefert `DosAllocSeg` eine Adresse, `MK_FP` addiert.
@@ -299,7 +297,8 @@ FAPI32 nicht.
   Win32; der Kernel führt keins.
 - **Pipes:** `a | b` startet beide Programme gleichzeitig, eine Pipe fasst
   4 KB. Endet der Leser, bekommt der Schreiber `NK_E_PIPE`.
-- **Strg+C** erreicht immer das zuletzt angelegte `NKO_BREAK`-Ereignis. Wer
+- **Strg+C** erreicht das zuletzt angelegte `NKO_BREAK`-Ereignis der
+  Sitzung vorn. Wer
   auf ein Kind wartet, hält eins und beendet es dann; CMD hält eins,
   solange es eine Zeile liest. Fängt ein Programm Strg+C selbst ab, wirkt
   es bei ihm, wie in der 6.x.
@@ -307,12 +306,11 @@ FAPI32 nicht.
   gestartet hat; so bleibt nach Strg+C kein Teil einer Pipe übrig.
 - **Neue Aufrufe:** `NK_PIPE`, `NK_DUP`, `NK_SETTIME` (stellt auch die
   CMOS-Uhr), `NK_SHUTDOWN`. Der Aufruffilter fasst seit CONFIG.SYS/EDIT
-  64 Nummern (vorher 32), 36 sind belegt.
+  64 Nummern (vorher 32), 37 sind belegt.
 
 **Grenzen:** Texte nur in CP437; ein Zeichen, das dort fehlt, wird in
 Dateinamen `_`, und die Datei lässt sich so nicht öffnen (die 6.x hilft mit
-dem kurzen Namen). Keine Sitzungen: `START` lässt das Programm nebenher
-laufen, ohne Tastatur. Ohne Wirkung sind Ton, Titel, SUBST und JOIN; LABEL
+dem kurzen Namen). Ohne Wirkung sind Ton, SUBST und JOIN; LABEL
 kann nichts schreiben und liegt nicht bei. Richtlinien gelten
 ohne Registry-Dienst immer mit der Vorgabe.
 
@@ -358,6 +356,56 @@ Startlaufwerk, startet die `RUN=`-Programme und dann `PROTSHELL=`; `CMD.EXE
 **Grenzen:** Keine Maus. Die Zwischenablage gilt nur innerhalb von EDIT.
 Strg+Alt+Entf fragt EDIT nicht nach ungesichertem Text. Nur 80 × 25.
 
+## Sitzungen und Konsolendienst
+
+`START` öffnet wie in der 6.x eine Sitzung mit eigenem Bildschirm, eigener
+Tastatur, eigenem Strg+C, Titel und Vollbild. Sie besteht, solange ein
+Prozess zu ihr gehört; Kinder erben sie.
+
+| Taste | Wirkung |
+|---|---|
+| Alt+Esc | nächste Sitzung, mit Umschalt die vorige |
+| Strg+Esc | Liste: Pfeile, Eingabe holt nach vorn, Entf beendet die Sitzung mit allen Programmen, Esc zurück |
+| Strg+C | an die Sitzung vorn. Fängt es dort niemand ab, endet die Sitzung; die erste nie |
+
+- **`EXEC_ASYNC`** (START) startet in einer neuen Sitzung und holt sie nach
+  vorn, sofern die eigene vorn ist. Umgeleitete Handles bleiben umgeleitet.
+- **`EXEC_DETACH`** läuft ohne Sitzung: Tastaturaufrufe geben
+  `FAPI_ERR_NOCON`, Ausgaben landen weiter im Bild des Starters.
+- **Endet eine Sitzung**, kommt die zuletzt gezeigte nach vorn. Stürzt ihr
+  letztes Programm ab, steht die Meldung auch in der ersten Sitzung.
+
+**Aufteilung.** Beschlossen ist `CONHOST` als eigener, neutraler Dienst mit
+Zeichenpuffer, Eingabe und Sitzungen (`docs/KERNEL-7X.md`, „Konsole und
+CMD“). Dieser Versuch **weicht davon ab**, vom Nutzer noch nicht
+entschieden:
+
+| Im Kernel (`cons.c`) | Im Dienst (`prog/conhost.c`, Ring 3) |
+|---|---|
+| Textbild, Cursor, Tasten und Strg+C je Sitzung; Kopieren auf die Karte; Alt+Esc | Titelzeile, Statuszeile, Liste der Sitzungen |
+
+Grund ist die Vorgabe zu RAM und Rechenzeit: Läge das Textbild im Dienst,
+kostete jede einzelne Ausgabe und jede Taste einen Wechsel dorthin und
+zurück, auf dem i486DX/33 139 µs statt eines Kernelaufrufs von 9,4 µs plus
+Zeichnen. Außerdem schalten die Sitzungen auch dann noch um, wenn der Dienst
+fehlt oder abstürzt; der Kernel startet ihn höchstens dreimal neu. Neutral
+bleiben beide: Sie kennen weder FAPI noch Win32 noch POSIX, die Anpassung
+steckt in den Bibliotheken (`fapi/con.c`). Kommen Fenster oder eine serielle
+Konsole dazu, gehört deren Ausgabe in den Dienst. Dafür müsste er die Bilder
+der Sitzungen lesen können, etwa als gemeinsamen Speicher.
+
+- **Native API:** `NK_CREATE(NKO_CONSOLE, NKC_NEW)` legt eine Konsole an,
+  `NK_PROC_START` mit `NKB_CONSOLE` macht sie zur Sitzung,
+  `NKB_NOCONSOLE` startet ohne. `NK_CON_SET` setzt auch den Titel. Neu ist
+  `NK_SCREEN` (Sitzungen aufzählen, zeigen, beenden, Leisten zeichnen); das
+  Handle dafür bekommt nur der Dienst.
+- **Geändert für beide Fassungen:** PS und MEM zeigen „?“ bzw. „-“ für ein
+  Programm ohne Sitzung. Den Fall gibt es in der 6.x nicht.
+
+**Grenzen:** Kein TASKMAN; Strg+Umschalt+Esc öffnet dieselbe Liste. Alle
+Sitzungen haben 80 × 25. `EXEC_WINDOW` öffnet eine Sitzung im Hintergrund,
+Fenster gibt es noch nicht.
+
 ## Kosten
 
 Gemessen am 26.12.2026, Angaben des Kernels selbst. Die Tabelle zeigt den
@@ -376,6 +424,14 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **Sitzungen und Konsolendienst:** `ATDOS.SYS` wächst um 288 Byte auf
+  96,1 KB. Der Dienst belegt 24 KB (Prozess samt Stapel und Seitentabellen).
+  Er wacht nur auf, wenn sich eine Sitzung ändert, und einmal je Minute.
+  Eine weitere Sitzung kostet ein Bild (4 KB) und 256 Byte, dazu das
+  Programm darin; mit einem zweiten CMD sind es 52 KB. Nach dem Ende kommt
+  alles zurück. Ausgabe und Programmstart kosten nicht mehr als mit einer
+  einzigen Konsole (Prozess starten und beenden auf dem 486 1,66 ms, vorher
+  1,64 ms).
 - **CONFIG.SYS, Vollbild, EDIT, LESS, MEM:** 6 KB Code im Kernel, davon 3 KB
   nach dem Start wieder frei. `ATDOS.SYS` hat damit 95,8 KB, der Kernel
   80 KB Code und 28 KB Daten. EDIT hat 25 KB, LESS 12 KB, MEM 8 KB; das
@@ -442,7 +498,17 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
-**QEMU** (`kernel7/test.sh`, 32 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**Sitzungen** (`sesstest.py`, QEMU 486 mit 8 MB): Bild, Tasten, Titel und
+Vollbild je Sitzung, Alt+Esc in beide Richtungen, Liste mit Auswahl und
+Beenden, Strg+C nur vorn, EXIT, DETACH, Speicher danach zurück; dasselbe
+ohne `CONHOST.EXE`. `PTEST` legt dazu 20-mal zwei Sitzungen an und prüft die
+Fehlerfälle. In 86Box (486SP3C und P3B-F) von Hand: START mit CMD und EDIT,
+Umschalten, Liste, Entf, EXIT, SHUTDOWN, `fsck.fat` ohne Befund, `PTEST`
+0 Fehler. Threads, Platten und Schreiben liefen in 86Box mit diesem Stand
+nicht noch einmal. Dort fiel auf, dass jedes Programmende zuerst das ganze
+Bild neu zeichnete (1,1 ms auf dem 486); behoben.
+
+**QEMU** (`kernel7/test.sh`, 33 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -554,4 +620,4 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 1. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
 2. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
    einem Ausfall aufräumt.
-3. Konsolendienst mit mehreren Sitzungen.
+3. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.

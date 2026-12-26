@@ -93,7 +93,7 @@ wait(r'Datenträger nicht lesbar', 'defekte Datei')
 wait(r'>', 'nach der defekten Datei')
 cmd('ptest', r'"ptest.EXE" beendet: Datenträger nicht lesbar[^>]*>',
     'defektes Programm')
-ende = cmd('mem', r'(\d+) KB frei[^>]*1 Prozesse[^>]*>')
+ende = cmd('mem', r'(\d+) KB frei[^>]*2 Prozesse[^>]*>')
 if frei and ende and int(frei[1]) - int(ende[1]) > 16:
     v.fehler(f'Speicher fehlt: {frei[1]} -> {ende[1]} KB')
 keys('ctrl-alt-delete')

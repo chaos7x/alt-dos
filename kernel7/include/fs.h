@@ -197,9 +197,6 @@ uint16_t uni_up(uint16_t u);            /* Grossbuchstabe, soweit einfach */
 
 void ide_init(void);                    /* [T] */
 void kbd_init(void);
-extern struct waitobj kbd_ready;
 uint32_t kbd_mods(void);                /* NKM_* */
-uint32_t kbd_mods(void);                /* NKM_* */        /* gesetzt, solange etwas da ist */
-uint32_t kbd_read(uint16_t *d, uint32_t n);     /* wartet nicht */
 
 #endif

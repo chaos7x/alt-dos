@@ -97,27 +97,9 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     return bi->cmd_off ? (const char *)bi + bi->cmd_off : 0;
 }
 
-/* Statuszeile, einmal je Sekunde */
-static void status_thread(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        uint64_t now = hal_clock();
-        uint32_t s = (uint32_t)(now / HAL_CLOCK_HZ);
-        char b[81];
-        ksnprintf(b, sizeof b, " Läuft seit %02u:%02u:%02u   %u KB frei  "
-                  "%u Threads  %u Wechsel  %u IRQs",
-                  (unsigned)(s / 3600), (unsigned)(s / 60 % 60),
-                  (unsigned)(s % 60), (unsigned)(pmem_free_pages() * 4),
-                  (unsigned)sched_threads, (unsigned)sched_switches,
-                  (unsigned)hal_irq_count());
-        cons_status(b);
-        thread_sleep(1000 - (uint32_t)(now % HAL_CLOCK_HZ * 1000 /
-                                       HAL_CLOCK_HZ));
-    }
-}
+#define CONSOLE ((struct kobj *)&cons_first)
 
-/* Programm starten; std: die Konsole oder nichts */
+/* Programm starten; std: die erste Sitzung, nichts oder der Bildschirm */
 static int32_t begin(const char *name, const char *args, struct kobj *std,
                      struct process **p)
 {
@@ -133,13 +115,37 @@ static int32_t begin(const char *name, const char *args, struct kobj *std,
     s.filter = NK_ALLCALLS;
     s.std[0] = std;
     s.std[1] = std;
+    if (std == CONSOLE)
+        s.con = &cons_first;
+    else if (std == &screen)
+        s.prio = PRIO_HIGH;             /* schlaeft fast immer */
     return proc_start(&s, p);
+}
+
+/* Konsolendienst: Titel, Status, Liste der Sitzungen. Ohne ihn geht alles
+ * andere weiter; stuerzt er ab, kommt er hoechstens dreimal wieder. */
+static struct process *host;
+static uint8_t host_tries;
+static int32_t launch(const char *cmd, int utf, struct kobj *std,
+                      struct process **p);
+static void start_host(void)
+{
+    if (host)
+        kobj_put(&host->k);
+    host = 0;
+    if (host_tries++ < 4 && launch("CONHOST.EXE", 0, &screen, &host))
+        kprintf("CONHOST.EXE startet nicht: ohne Titel und Sitzungsliste\n");
 }
 
 static int32_t finish(struct process *p)
 {
     int32_t r;
-    wait_one(&p->done, WAIT_FOREVER);
+    for (;;) {
+        struct waitobj *o[2] = { &p->done, host ? &host->done : 0 };
+        if (!wait_many(o, host ? 2 : 1, 0, WAIT_FOREVER))
+            break;
+        start_host();
+    }
     r = p->info.rc;
     kobj_put(&p->k);
     return r;
@@ -150,7 +156,7 @@ static int32_t finish(struct process *p)
 int32_t program(const char *name, const char *args)
 {
     struct process *p;
-    int32_t r = begin(name, args, &console, &p);
+    int32_t r = begin(name, args, CONSOLE, &p);
     if (r < 0) {
         kprintf("Programm \"%s\" startet nicht (Fehler %d)\n", name, (int)r);
         return r;
@@ -211,6 +217,7 @@ static void command(void)
         for (;; thread_sleep(1000))
             program("SHELL", "");
     }
+    start_host();
     for (i = 0; (q = config_run(i)) != 0; i++) {
         r = launch(q, 1, &nulldev, &p);
         kprintf("RUN=%s%s\n", q, r ? ": startet nicht" : "");
@@ -218,7 +225,7 @@ static void command(void)
             kobj_put(&p->k);
     }
     for (sh = c->shell;;) {
-        r = launch(sh, 0, &console, &p);
+        r = launch(sh, 0, CONSOLE, &p);
         if (!r) {
             proc_free_programs();
             finish(p);
@@ -236,9 +243,6 @@ static void command(void)
 static void kernel_thread(void *arg)
 {
     const char *cmd = arg;
-    struct thread *t = thread_create(status_thread, 0, PRIO_LOW, "Status");
-    if (t)
-        thread_put(t);
     kbd_init();
     if (cmd && *cmd)
         selftest(cmd);

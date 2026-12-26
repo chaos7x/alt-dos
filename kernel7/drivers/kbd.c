@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - Tastatur am 8042, deutsche Belegung (tools/mkkbl.py)
  *
+ * Jede Taste geht an die Sitzung vorn (cons.c), Alt+Esc wechselt sie.
  * Tasten sind 16-Bit-Werte: unter 100h ein Zeichen in CP437 (Strg+A = 1),
  * darueber NKK_*. Das BIOS hat den Controller eingestellt (Satz 1,
  * Interrupt an); geaendert werden nur die Leuchten. */
@@ -9,41 +10,12 @@
 #include "hal_io.h"
 #include "kbd_gr.h"
 
-#define RING 64
-
-static uint16_t ring[RING];
-static uint8_t head, tail;
 static uint8_t mods, e0, skip, leds, alt_only;
 static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
 static uint8_t waiting;
 
 enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
        CAPS = 64, NUM = 128 };
-
-struct waitobj kbd_ready;
-
-static void put(uint16_t k)
-{
-    uint8_t n = (uint8_t)((head + 1) % RING);
-    if (n == tail)
-        return;                         /* voll: Taste verfaellt */
-    ring[head] = k;
-    head = n;
-    event_set(&kbd_ready);
-}
-
-uint32_t kbd_read(uint16_t *d, uint32_t n)
-{
-    uint32_t f = hal_irq_save(), i;
-    for (i = 0; i < n && tail != head; i++) {
-        d[i] = ring[tail];
-        tail = (uint8_t)((tail + 1) % RING);
-    }
-    if (tail == head)
-        event_reset(&kbd_ready);
-    hal_irq_restore(f);
-    return i;
-}
 
 static void send(void)                  /* naechstes Byte, ohne zu warten */
 {
@@ -85,7 +57,7 @@ static void key(uint8_t sc, int up)
 
     if (sc == 0x38 && !e0) {            /* Alt allein: Menue */
         if (up && alt_only)
-            put(NKK_ALT);
+            cons_key(NKK_ALT);
         alt_only = !up && (alt_only || !(mods & ALT));
     } else if (!up)
         alt_only = 0;
@@ -106,20 +78,28 @@ static void key(uint8_t sc, int up)
         file_shutdown(NKD_REBOOT);                 /* Strg+Alt+Entf */
         return;
     }
+    if (sc == 1 && mods & (CTRL | RCTRL)) {
+        cons_list_key();                /* Strg+Esc, auch mit Umschalt */
+        return;
+    }
+    if (sc == 1 && mods & ALT) {
+        cons_next(shift ? -1 : 1);      /* Alt+Esc */
+        return;
+    }
     if (sc >= 0x47 && sc <= 0x53) {
         if (!e0 && !(mods & (CTRL | RCTRL | ALT | ALTGR)) &&
             (shift != ((mods & NUM) != 0) || sc == 0x4A || sc == 0x4E))
-            put((uint8_t)block[sc - 0x47]);
+            cons_key((uint8_t)block[sc - 0x47]);
         else
-            put((uint16_t)(0x100 | sc));
+            cons_key((uint16_t)(0x100 | sc));
         return;
     }
     if ((sc >= 0x3B && sc <= 0x44) || sc == 0x57 || sc == 0x58) {
-        put((uint16_t)(0x100 | sc));    /* F1-F12 */
+        cons_key((uint16_t)(0x100 | sc));    /* F1-F12 */
         return;
     }
     if (e0 && sc == 0x35) {
-        put('/');
+        cons_key('/');
         return;
     }
     if (sc >= 90 || sc == 0x46 || (e0 && sc != 0x1C))
@@ -133,7 +113,7 @@ static void key(uint8_t sc, int up)
         c = t[180 + sc];
     else if (mods & (CTRL | RCTRL)) {
         if (c == 'c') {
-            kbreak_set();
+            cons_break();
             return;
         }
         c = c >= 'a' && c <= 'z' ? (uint8_t)(c - 'a' + 1) : 0;
@@ -141,7 +121,7 @@ static void key(uint8_t sc, int up)
         c = 0;                          /* Alt+Taste: nur ihre Nummer */
     else if (shift)
         c = t[90 + sc];
-    put(c ? c : (uint16_t)(0x100 | sc));
+    cons_key(c ? c : (uint16_t)(0x100 | sc));
 }
 
 static void irq(void *arg)
@@ -179,7 +159,6 @@ void kbd_init(void)
     static struct irqh h = { .fn = irq };
     unsigned i;
 
-    event_init(&kbd_ready, WO_MANUAL, 0);
     if (inb(0x64) == 0xFF)
         return;                         /* kein Controller */
     for (i = 0; i < 16 && (inb(0x64) & 1); i++)

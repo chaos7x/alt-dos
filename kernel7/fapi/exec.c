@@ -91,7 +91,7 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
     static char args[NK_ARGMAX], env[NK_ENVMAX];
     struct nk_start s;
     struct nk_fileinfo fi;
-    int32_t h, null = -1;
+    int32_t h, own = -1;                /* NUL oder die neue Sitzung */
     unsigned i, m = mode & 0xFF;
 
     memset(&s, 0, sizeof s);
@@ -105,15 +105,27 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
         s.std[i] = nk2(NK_FILEINFO, i, &fi) ? -1 : (int32_t)i;
     if (m == EXEC_SYNC || m == EXEC_BG || m == EXEC_REPLACE)
         s.flags = NKB_TIED;
-    else {                              /* bis es Sitzungen gibt: nebenher, */
-        null = nk2(NK_CREATE, NKO_NULL, 0);     /* ohne Tastatur */
-        s.std[0] = null;
-    }
+    else if (m == EXEC_DETACH) {        /* schreibt weiter in diese Sitzung */
+        own = nk2(NK_CREATE, NKO_NULL, 0);
+        if (!nk2(NK_FILEINFO, 0, &fi) && fi.kind == NKH_CONSOLE)
+            s.std[0] = own;
+        s.flags = NKB_NOCONSOLE;
+    } else if (m == EXEC_ASYNC || m == EXEC_WINDOW) {
+        own = nk2(NK_CREATE, NKO_CONSOLE, m == EXEC_ASYNC ? NKC_NEWFRONT : NKC_NEW);
+        if (own < 0)
+            return lib_err(own);
+        for (i = 0; i < NK_NSTD; i++)   /* Umgeleitetes bleibt es */
+            if (!nk2(NK_FILEINFO, i, &fi) && fi.kind == NKH_CONSOLE)
+                s.std[i] = own;
+        s.con = own;
+        s.flags = NKB_CONSOLE;
+    } else
+        return FAPI_ERR_ARG;
     lib_find_end();
     sweep(0);
     h = launch(cmd, &s, args);
-    if (null >= 0)
-        nk1(NK_CLOSE, null);
+    if (own >= 0)
+        nk1(NK_CLOSE, own);
     if (h < 0)
         return lib_err(h);
     if (m == EXEC_BG) {

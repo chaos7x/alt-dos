@@ -22,19 +22,10 @@ int  kvsnprintf(char *buf, size_t size, const char *fmt, va_list ap);
 int  ksnprintf(char *buf, size_t size, const char *fmt, ...) __printf(3, 4);
 void kprintf(const char *fmt, ...) __printf(1, 2);
 
-/* cons.c - Textbild: Titelzeile, 23 Zeilen Ausgabe, Statuszeile; oder ein
- * Programm hat alle 25 (NK_CON_SET) */
-struct nk_coninfo;
+/* cons.c - Meldungen des Kernels; Sitzungen der Programme: proc.h */
 void cons_init(const struct bootinfo *bi);
 void cons_write(const char *s, size_t n);
 void cons_attr(uint8_t attr);
-void cons_status(const char *s);
-void cons_print(const char *s, size_t n);       /* Programme: sichtbares Bild */
-void cons_info(struct nk_coninfo *i);
-void cons_cursor(uint32_t row, uint32_t col, int hidden);
-void cons_cells(uint32_t pos, const uint16_t *c, uint32_t n);
-void cons_show(void);
-int  cons_full(const void *owner, int on);      /* 0 oder NK_E_BUSY, _NOMEM */
 void cons_panic(void);          /* Sperren uebergehen: wir halten gleich an */
 
 /* pmem.c - Speicher in 4-KB-Seiten, Adressen physisch */

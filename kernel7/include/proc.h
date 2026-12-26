@@ -16,9 +16,38 @@ struct ksync {                          /* Ereignis, Zaehler, Mutex */
 
 void         kobj_get(struct kobj *k);
 struct ksync *ksync_new(int type, int32_t start);       /* 0: kein Speicher */
-struct ksync *kbreak_new(void);
-void         kbreak_set(void);          /* [I] Strg+C an den juengsten */
-extern struct kobj console, nulldev;
+extern struct kobj nulldev;
+
+/* --- cons.c: Sitzungen -------------------------------------------------- */
+
+struct console;                         /* beginnt mit struct kobj */
+extern struct console cons_first;
+extern struct kobj screen;              /* fuer den Konsolendienst */
+struct console *cons_new(int to_front); /* [T] 0: kein Speicher */
+void     cons_free(struct console *c);  /* von kobj_put */
+int      cons_attach(struct console *c, const char *name);
+void     cons_detach(struct console *c, const void *owner);
+void     cons_next(int dir);            /* [I] */
+void     cons_list_key(void);           /* [I] */
+int      cons_session(uint32_t nr, struct nk_session *s);
+int      cons_show(struct console *c, uint32_t id);
+int      cons_kill(uint32_t id);
+void     cons_bar(unsigned i, const uint16_t *c);
+uint32_t cons_events(void);
+uint32_t cons_nr(const struct console *c);
+void     cons_key(uint16_t k);          /* [I] */
+void     cons_break(void);              /* [I] */
+void     cons_add_break(struct console *c, struct ksync *s);
+int32_t  cons_read(struct console *c, uint16_t *d, uint32_t n);
+struct waitobj *cons_ready(struct console *c);
+int      cons_full(struct console *c, const void *owner, int on);
+void     cons_info(struct console *c, struct nk_coninfo *i);
+void     cons_title(struct console *c, const char *t);
+void     cons_cursor(struct console *c, uint32_t row, uint32_t col, int hidden);
+void     cons_cells(struct console *c, uint32_t pos, const uint16_t *z,
+                    uint32_t n);
+void     cons_flush(void);
+void     cons_print(struct console *c, const char *s, size_t n);
 
 /* pipe.c */
 int     pipe_new(struct kobj **r, struct kobj **w);
@@ -104,6 +133,7 @@ struct process {
     struct process *master;             /* endet er, endet dieser auch */
     struct nk_procinfo info;
     struct waitobj done;
+    struct console *con;                /* Sitzung oder 0 */
     char name[16];
 };
 extern uint32_t nprocs;
@@ -116,6 +146,8 @@ struct start {                          /* Angaben im Kernelspeicher */
     const char *env;
     uint32_t env_len;
     int tied;
+    int prio;                           /* 0: normal */
+    struct console *con;
     struct kobj *std[NK_NSTD];
     uint64_t filter;
 };
@@ -124,6 +156,7 @@ int32_t proc_start(const struct start *s, struct process **out);
 int     proc_thread(struct process *p, uint32_t ip, uint32_t sp, uint32_t arg,
                     int prio, struct thread **out);
 void    proc_end(struct process *p, uint32_t state, int32_t rc);
+void    proc_end_session(const struct console *c);      /* Interrupts aus */
 void    proc_leave(void) __noreturn;    /* der laufende Thread endet */
 void    proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write);
 

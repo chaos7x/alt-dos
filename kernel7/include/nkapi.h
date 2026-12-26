@@ -54,16 +54,22 @@
 #define NK_CON_SET      33  /* Konsole, struct nk_coninfo *, NKC_SET_*  0   */
 #define NK_CON_DRAW     34  /* Konsole, Zellen, Anzahl, ab Zelle  0         */
 #define NK_PROC_NEXT    35  /* Nummer, struct nk_procstat *     0           */
-#define NK_NCALLS       36
+#define NK_SCREEN       36  /* Bildschirm, NKG_*, Argumente    0           */
+#define NK_NCALLS       37
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
 #define NKO_EVENT_AUTO   1  /* weckt einen, ist dann wieder aus */
 #define NKO_SEM          2
 #define NKO_MUTEX        3  /* Freigabe mit NK_SIGNAL */
-#define NKO_BREAK        4  /* Strg+C: gesetzt wird immer das zuletzt angelegte,
-                             * das es noch gibt (bis zum Konsolendienst) */
-#define NKO_CONSOLE      5  /* die Konsole, auch wenn 0 bis 2 umgeleitet sind */
+#define NKO_BREAK        4  /* Strg+C der eigenen Sitzung: gesetzt wird immer
+                             * das zuletzt angelegte, das es noch gibt. Gibt
+                             * es keins, endet die Sitzung, nur die erste nicht */
+#define NKO_CONSOLE      5  /* Anfangswert 0: die der eigenen Sitzung, auch wenn
+                             * 0 bis 2 umgeleitet sind (NK_E_NOTFOUND: keine);
+                             * NKC_NEW, NKC_NEWFRONT: eine neue */
+#define NKC_NEW          1  /* wird mit NKB_CONSOLE zur Sitzung ... */
+#define NKC_NEWFRONT     2  /* ... und kommt nach vorn, wenn die eigene es ist */
 #define NKO_NULL         6  /* liest nichts, verschluckt alles */
 
 /* NK_PIPE: Lesen wartet auf das erste Byte und liefert, was da ist; 0 =
@@ -182,10 +188,13 @@ struct nk_start {
     const char *env;
     uint32_t    env_len;    /* bis NK_ENVMAX */
     uint32_t    flags;      /* NKB_* */
+    int32_t     con;        /* nur mit NKB_CONSOLE */
 };
 #define NK_ARGMAX        512
 #define NK_ENVMAX        3072
 #define NKB_TIED         1  /* endet spaetestens mit dem, der es startet */
+#define NKB_CONSOLE      2  /* gehoert zur Sitzung von con, sonst zur eigenen */
+#define NKB_NOCONSOLE    4  /* zu keiner: keine Tasten, kein Strg+C */
 #define NK_ALLCALLS      (~0ULL)
 
 struct nk_procinfo {
@@ -229,6 +238,7 @@ struct nk_procstat {
     uint32_t stack_pages;
     uint32_t alloc_pages;   /* NK_MEM_ALLOC */
     uint32_t file, volume;  /* gleiche Programmdatei = beides gleich */
+    uint32_t session;       /* Nummer der Sitzung, 0 = keine */
     char name[16];
 };
 
@@ -242,17 +252,39 @@ struct nk_coninfo {
     uint32_t row, col;      /* Cursor */
     uint32_t flags;         /* NKC_* */
     uint32_t mods;          /* NKM_*: gerade gedrueckt, nur NK_CON_INFO */
+    char title[32];         /* CP437, mit 0 am Ende */
 };
+#define NK_TITLE         32
 #define NKC_FULL         1
 #define NKC_HIDDEN       2  /* Cursor aus */
+#define NKC_FRONT        4  /* auf dem Bildschirm, nur NK_CON_INFO */
 #define NKC_SET_CURSOR   1  /* NK_CON_SET: row, col und NKC_HIDDEN gelten */
-#define NKC_SET_FULL     2  /* ... NKC_FULL gilt */
+#define NKC_SET_FULL     2  /* ... NKC_FULL gilt, nur in der eigenen Sitzung */
+#define NKC_SET_TITLE    4  /* ... title gilt, leer = Name des Programms */
 #define NKM_SHIFT        0x01
 #define NKM_CTRL         0x02
 #define NKM_ALT          0x04
 #define NKM_ALTGR        0x08
 #define NKM_NUM          0x20
 #define NKM_CAPS         0x40
+
+/* Bildschirm: bekommt nur der Konsolendienst, vom Kernel als Handle 0. NK_READ
+ * liefert ein uint32_t mit NKE_*, NK_WAIT wartet darauf. Eine Sitzung endet mit
+ * ihrem letzten Prozess, dann kommt die zuletzt gezeigte nach vorn. Alt+Esc
+ * wechselt der Kernel selbst. */
+#define NKE_LIST         1  /* Strg+Esc */
+#define NKE_CHANGED      2  /* andere Sitzung vorn, neue, beendete, Titel */
+#define NKG_NEXT         0  /* Nummer, struct nk_session *: die danach */
+#define NKG_SHOW         1  /* id */
+#define NKG_POPUP        2  /* Konsole: vor alle Sitzungen, bis zum Schliessen */
+#define NKG_END          3  /* id: alle ihre Prozesse beenden */
+#define NKG_BAR          4  /* 0 = Titel, 1 = Status; 80 Zellen */
+struct nk_session {
+    uint32_t id;            /* wird nicht wiederverwendet */
+    uint32_t nr;            /* ab 1, kleinste freie */
+    uint32_t flags;         /* NKC_FRONT */
+    char title[NK_TITLE];
+};
 
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
 #define NK_E_ARG        (-2)

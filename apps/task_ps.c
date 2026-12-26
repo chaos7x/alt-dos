@@ -144,8 +144,12 @@ void main(void)
                 o = pr_num(o, pt[t].p.parent, 4);
         }
         *o++ = ' ';
-        *o++ = 'S';
-        o = pr_num(o, pt[t].p.session + 1, 0);
+        if (pt[t].p.session == 0xFF)    /* 7.x: Dienst ohne Sitzung */
+            *o++ = '?';
+        else {
+            *o++ = 'S';
+            o = pr_num(o, pt[t].p.session + 1, 0);
+        }
         while (o < ln + (full ? 17 : lng ? 12 : 13))
             *o++ = ' ';
         if (lng) {

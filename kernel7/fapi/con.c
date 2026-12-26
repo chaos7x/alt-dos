@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
  * AT-DOS 7.x - FAPI32: Tastatur, Bildschirm, Strg+C
  *
- * Spricht die Konsole des Kernels an, bis es den Konsolendienst gibt. */
+ * Duenne Anpassung an die Konsole der eigenen Sitzung (NK_CON_*). Losgeloeste
+ * Programme (EXEC_DETACH) haben keine: FAPI_ERR_NOCON. */
 #include "lib.h"
 
 _Static_assert(NKM_SHIFT == KBDSHIFT_SHIFT && NKM_CTRL == KBDSHIFT_CTRL &&
@@ -76,6 +77,8 @@ unsigned KbdCharIn(void)
         return k;
     }
     w[0] = lib_con();
+    if (w[0] < 0)
+        return FAPI_ERR_NOCON;
     w[1] = lib_brk;
     if (lib_brk >= 0 &&
         nk4(NK_WAIT, w, 2, NKW_ANY, NK_FOREVER) == 1) {
@@ -139,6 +142,16 @@ unsigned VioSetCurPos(unsigned r, unsigned c)
     i.col = c;
     i.flags = r == 0xFF ? NKC_HIDDEN : 0;
     return lib_err(nk3(NK_CON_SET, lib_con(), &i, NKC_SET_CURSOR));
+}
+
+unsigned lib_title(const char *t)       /* VioSetTitle */
+{
+    struct nk_coninfo i;
+    unsigned n;
+    for (n = 0; t && t[n] && n < NK_TITLE - 1; n++)
+        i.title[n] = t[n];
+    i.title[n] = 0;
+    return lib_err(nk3(NK_CON_SET, lib_con(), &i, NKC_SET_TITLE));
 }
 
 unsigned VioSetMode(unsigned on)        /* 1 = alle Zeilen; -> Zeilen */

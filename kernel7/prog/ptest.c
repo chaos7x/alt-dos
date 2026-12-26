@@ -84,7 +84,7 @@ static uint32_t selbst_len = 5;
 static int32_t startf(const char *args, int32_t h0, int32_t h2, uint64_t filter)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
-                          filter, 0, 0, 0 };
+                          filter, 0, 0, 0, 0 };
     return nk1(NK_PROC_START, &s);
 }
 static int32_t start(const char *args) { return startf(args, -1, -1, NK_ALLCALLS); }
@@ -96,7 +96,7 @@ static uint32_t env_len;
 static int32_t startp(const char *args, int32_t h1, uint32_t flags)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { -1, h1, -1 },
-                          NK_ALLCALLS, umg, sizeof umg, flags };
+                          NK_ALLCALLS, umg, sizeof umg, flags, 0 };
     return nk1(NK_PROC_START, &s);
 }
 
@@ -252,6 +252,29 @@ static int32_t faden_start(void (*fn)(void *), int nr, int arg)
     return nk4(NK_THREAD_START, fn, stapel[nr] + sizeof stapel[nr], arg, 8);
 }
 
+static int gleich(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
+/* Kind "W": eigene Sitzung; W-: keine, Ww: wartet */
+static void sitzung(char art)
+{
+    int32_t c = nk2(NK_CREATE, NKO_CONSOLE, 0);
+    if (art == '-')
+        nk_exit(c == NK_E_NOTFOUND &&
+                nk2(NK_CREATE, NKO_BREAK, 0) == NK_E_NOTFOUND ? 7 : 0);
+    if (art == 'w') {
+        nk2(NK_CREATE, NKO_BREAK, 0);
+        nk_sleep(NK_FOREVER);
+    }
+    con = c;
+    nk_exit(nk_write(c, "abc", 3) == 3 && konsole(NKC_FULL) == 0 &&
+            konsole(0) == 0 && nk2(NK_CON_INFO, c, &ci) == 0 && ci.col == 3 &&
+            !(ci.flags & NKC_FRONT) && gleich(ci.title, "Probe") ? 7 : 0);
+}
 static void child(const char *a)
 {
     int i;
@@ -310,6 +333,7 @@ static void child(const char *a)
         nk_exit(nk0(NK_YIELD) == NK_E_DENIED &&
                 nk2(NK_FILTER, 0xFFFFFFFF, 0xFFFFFFFF) == NK_E_DENIED &&
                 nk4(NK_WAIT, 0, 0, 0, 0) == 0 ? 42 : 1);
+    case 'W': sitzung(a[1]); break;
     case 'C':                           /* Vollbild nehmen, damit enden */
         i = konsole(NKC_FULL);
         if (a[1] == '!')
@@ -540,10 +564,10 @@ static void test_konsole(void)
     int ok, i;
 
     ok = konsole(0) == 0 && nk2(NK_CON_INFO, con, &ci) == 0 && ci.cols == 80 &&
-         ci.rows == 23 && !ci.flags;
+         ci.rows == 23 && ci.flags == NKC_FRONT;
     row = ci.row;
     ok &= konsole(NKC_FULL) == 0 && nk2(NK_CON_INFO, con, &ci) == 0 &&
-          ci.rows == 25 && ci.flags == NKC_FULL && konsole(NKC_FULL) == 0;
+          ci.rows == 25 && ci.flags == (NKC_FULL | NKC_FRONT) && konsole(NKC_FULL) == 0;
     lauf("C");                          /* ein zweiter bekommt es nicht */
     ok &= info.rc == NK_E_BUSY;
     for (i = 0; i < 81; i++)
@@ -562,7 +586,7 @@ static void test_konsole(void)
     ci.flags = 0;
     ok &= nk3(NK_CON_SET, con, &ci, NKC_SET_CURSOR) == 0 &&
           nk2(NK_CON_INFO, con, &ci) == 0 && ci.row == 24 && ci.col == 79 &&
-          nk3(NK_CON_SET, con, &ci, 4) == NK_E_ARG;
+          nk3(NK_CON_SET, con, &ci, 8) == NK_E_ARG;
     ok &= konsole(0) == 0 && nk2(NK_CON_INFO, con, &ci) == 0 && ci.rows == 23 &&
           ci.row == row;
     lauf("C");                          /* wer endet oder abstuerzt, gibt ab */
@@ -571,6 +595,69 @@ static void test_konsole(void)
     ok &= info.state == NKS_FAULT && nk2(NK_CON_INFO, con, &ci) == 0 &&
           ci.rows == 23;
     check("Vollbild und Zellen", ok);
+}
+
+static int32_t startw(const char *args, uint32_t flags, int32_t c)
+{
+    struct nk_start s = { selbst, selbst_len, args, len(args), { -1, 1, -1 },
+                          NK_ALLCALLS, 0, 0, flags, c };
+    return nk1(NK_PROC_START, &s);
+}
+static uint32_t nummer(uint32_t *n)     /* Sitzung des letzten Prozesses */
+{
+    struct nk_procstat p;
+    p.session = 0;
+    for (p.id = *n = 0; !nk2(NK_PROC_NEXT, p.id, &p);)
+        ++*n;
+    return p.session;
+}
+
+static void test_sitzung(void)
+{
+    int32_t c = nk2(NK_CREATE, NKO_CONSOLE, NKC_NEW), h;
+    uint32_t n, m;
+    uint16_t k;
+    int ok, i;
+
+    for (i = 0; i < NK_TITLE; i++)
+        ci.title[i] = "Probe"[i < 5 ? i : 5];
+    ok = c > 0 && nk3(NK_CON_SET, c, &ci, NKC_SET_TITLE) == 0;
+    ci.flags = NKC_FULL;                /* nur in der eigenen */
+    ok &= nk3(NK_CON_SET, c, &ci, NKC_SET_FULL) == NK_E_DENIED;
+    ende(startw("W", NKB_CONSOLE, c), 5000);
+    ok &= info.rc == 7;
+    /* ihr letzter Prozess ist weg: sie ist zu */
+    ok &= nk5(NK_READ, NK_U(c), NK_U(&k), 2, NK_POS, NK_POS) == 0 &&
+          nk_write(c, "x", 1) == 1 &&
+          startw("W", NKB_CONSOLE, c) == NK_E_NOTFOUND;
+    nk1(NK_CLOSE, c);
+    ende(startw("W-", NKB_NOCONSOLE, 0), 5000);
+    ok &= info.rc == 7;
+    ok &= startw("W", NKB_CONSOLE, 99) == NK_E_HANDLE &&
+          nk2(NK_CREATE, NKO_CONSOLE, 3) == NK_E_ARG &&
+          nk4(NK_SCREEN, 1, NKG_SHOW, 1, 0) == NK_E_HANDLE;
+    check("Sitzungen", ok);
+
+    /* zwei nebeneinander: eigene Nummern, die kleinste freie zuerst */
+    ok = 1;
+    for (i = 0; i < 20; i++) {
+        int32_t d;
+        c = nk2(NK_CREATE, NKO_CONSOLE, i & 1 ? NKC_NEWFRONT : NKC_NEW);
+        d = nk2(NK_CREATE, NKO_CONSOLE, NKC_NEWFRONT);
+        h = startw("Ww", NKB_CONSOLE | NKB_TIED, c);
+        m = nummer(&n);
+        ok &= m > 1;
+        c = (nk1(NK_CLOSE, c), startw("Ww", NKB_CONSOLE, d));
+        ok &= nummer(&n) == m + 1;
+        nk1(NK_CLOSE, d);
+        nk2(NK_PROC_KILL, h, 1);
+        ok &= ende(h, 1000) == 0;
+        nk2(NK_PROC_KILL, c, 1);
+        ok &= ende(c, 1000) == 0;
+    }
+    ok &= nk2(NK_CON_INFO, nk2(NK_CREATE, NKO_CONSOLE, 0), &ci) == 0 &&
+          ci.flags & NKC_FRONT;         /* die eigene ist wieder vorn */
+    check("20-mal zwei neue Sitzungen", ok);
 }
 
 static void test_liste(void)
@@ -702,6 +789,7 @@ void _start(const char *args, const char *e, uint32_t en)
     ende(startf("Q", -1, -1, 1ULL << NK_WAIT | 1ULL << NK_EXIT), 5000);
     check("Aufruffilter", info.rc == 42);
     test_konsole();
+    test_sitzung();
     test_liste();
     test_zufall();                      /* danach sind die Vorraete da */
     z = frei();

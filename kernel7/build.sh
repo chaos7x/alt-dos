@@ -34,9 +34,9 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
-for f in shell ptest dtest wtest; do
+for f in shell conhost ptest dtest wtest; do
     x=; [ $f != shell ] || x=utf.c
-    ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
+    ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c $x -lgcc -o $B/$f.elf
     python3 ../tools/cpucheck.py $B/$f.elf
     ${P}strip -s $B/$f.elf
@@ -64,7 +64,7 @@ fapi hallo "-include fapi32.h" prog/hallo.c
 ALT="-include fapi32.h -include atver.h -I. -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
-TOOLS="attrib choice deltree edit fc find less mem more move sort tree xcopy"
+TOOLS="attrib choice deltree edit fc find less mem more move ps sort tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
     case $t in less|mem) u=;; esac         # kommen ohne util.c aus
@@ -118,7 +118,8 @@ mcopy $B/cmd.elf c:CMD.EXE
 for f in CONFIG.SYS AUTOEXEC.CMD; do
     sed 's/$/\r/' $f | mcopy - c:$f
 done
-mmd c:DOS
+mmd c:DOS c:DOS/SYSTEM
+mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 for t in $TOOLS; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done

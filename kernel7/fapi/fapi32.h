@@ -66,6 +66,7 @@
 #define FAPI_ERR_FULL       FAPI_ERR(112)   /* DISK_FULL                */
 #define FAPI_ERR_FORMAT     FAPI_ERR(193)   /* BAD_EXE_FORMAT           */
 #define FAPI_ERR_NOENV      FAPI_ERR(203)   /* ENVVAR_NOT_FOUND         */
+#define FAPI_ERR_NOCON      FAPI_ERR(464)   /* KBD_DETACHED             */
 #define FAPI_ERR_TIMEOUT    FAPI_ERR(640)   /* TIMEOUT                  */
 
 /* DosExecPgm: anders als in der 6.x richtige Fehlernummern */
@@ -142,6 +143,8 @@ unsigned DosSetSigHandler(sig_fn fn, unsigned mask);    /* nur SIG_BREAK */
 unsigned KbdCharIn(void);
 unsigned KbdPeek(void);
 unsigned VioWrtTTY(const char *s, unsigned n);
+unsigned lib_title(const char *t);           /* 0 oder leer: Programmname */
+#define VioSetTitle(t)      lib_title((const char *)(t))
 unsigned VioCls(void);
 unsigned VioGetRows(void);
 unsigned VioWrtStr(unsigned r, unsigned c, const char *s);
@@ -170,7 +173,6 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define MouOpen()           0u
 #define MouShowPtr(on)      fapi32_no()
 #define MouReadEvent(e, w)  ((void)(e), fapi32_no())
-#define VioSetTitle(t)      ((void)(t), fapi32_no())
 
 /* Namen der 6.x fuer Segmente und einzelne Aufrufe ueber ihre Nummer */
 #define DosAllocSeg(n)      DosAllocMem((n) ? (n) : 0x10000UL)

@@ -76,7 +76,7 @@ static int32_t sys_write(const uint32_t *a)
             n = sizeof b;
         r = copy_in(b, a[1] + done, n);
         if (!r) {
-            cons_print(b, n);
+            cons_print((struct console *)k, b, n);
             done += n;
         }
     }
@@ -93,14 +93,27 @@ static int32_t sys_create(const uint32_t *a)
 {
     static const uint8_t art[] = { WO_MANUAL, WO_AUTO, WO_SEM, WO_MUTEX };
     struct ksync *s;
+    if (a[0] == NKO_CONSOLE && a[1]) {
+        struct console *c = a[1] > NKC_NEWFRONT ? 0
+                                                : cons_new(a[1] == NKC_NEWFRONT);
+        return c ? give((struct kobj *)c)
+                 : a[1] > NKC_NEWFRONT ? NK_E_ARG : NK_E_NOMEM;
+    }
     if (a[0] == NKO_CONSOLE || a[0] == NKO_NULL) {
-        struct kobj *k = a[0] == NKO_NULL ? &nulldev : &console;
+        struct kobj *k = a[0] == NKO_NULL ? &nulldev : (struct kobj *)ME->con;
+        if (!k)
+            return NK_E_NOTFOUND;
         kobj_get(k);
         return give(k);
     }
     if (a[0] == NKO_BREAK) {
-        s = kbreak_new();
-        return s ? give(&s->k) : NK_E_NOMEM;
+        if (!ME->con)
+            return NK_E_NOTFOUND;
+        s = ksync_new(WO_AUTO, 0);
+        if (!s)
+            return NK_E_NOMEM;
+        cons_add_break(ME->con, s);
+        return give(&s->k);
     }
     if (a[0] >= sizeof art || (int32_t)a[1] < 0)
         return NK_E_ARG;
@@ -213,6 +226,7 @@ static int32_t sys_proc_start(const uint32_t *a)
     struct nk_start u;
     struct start s;
     struct process *p;
+    struct kobj *con = 0;
     char *args = 0, *name, *env;
     uint32_t page;
     int32_t r = copy_in(&u, a[0], sizeof u);
@@ -222,7 +236,7 @@ static int32_t sys_proc_start(const uint32_t *a)
         return r;
     memset(&s, 0, sizeof s);
     if (!u.name_len || u.name_len > NK_PATHMAX || u.args_len > NK_ARGMAX ||
-        u.env_len > NK_ENVMAX || u.flags & ~(uint32_t)NKB_TIED)
+        u.env_len > NK_ENVMAX || u.flags & ~7UL)
         return NK_E_ARG;
     name = kmalloc(u.name_len + u.args_len);    /* beide hintereinander */
     if (!name)
@@ -242,6 +256,13 @@ static int32_t sys_proc_start(const uint32_t *a)
     s.env = env;
     s.env_len = u.env_len;
     s.tied = u.flags & NKB_TIED;
+    s.con = ME->con;
+    if (u.flags & NKB_NOCONSOLE)
+        s.con = 0;
+    else if (!r && u.flags & NKB_CONSOLE)
+        con = obj((uint32_t)u.con, KO_CONSOLE, &r);
+    if (con)
+        s.con = (struct console *)con;
     for (i = 0; !r && i < NK_NSTD; i++)
         if (u.std[i] != -1 && !(s.std[i] = handle_get(&ME->h, u.std[i])))
             r = NK_E_HANDLE;
@@ -262,6 +283,8 @@ static int32_t sys_proc_start(const uint32_t *a)
     for (i = 0; i < NK_NSTD; i++)
         if (s.std[i])
             kobj_put(s.std[i]);
+    if (con)
+        kobj_put(con);
     if (page)
         page_free(page);
     kfree(name);
@@ -424,18 +447,30 @@ static int32_t sys_open(const uint32_t *a)
     return give(&f->k);
 }
 
-static int32_t read_console(uint32_t buf, uint32_t len)
+static int32_t read_console(struct console *c, uint32_t buf, uint32_t len)
 {
-    struct waitobj *o = &kbd_ready;
+    struct waitobj *o = cons_ready(c);
     uint16_t k[16];
-    uint32_t n = len / 2 < 16 ? len / 2 : 16, got;
+    uint32_t n = len / 2 < 16 ? len / 2 : 16;
+    int32_t got;
     if (!n)
         return NK_E_ARG;
     /* zwei Leser: wer leer ausgeht, wartet weiter */
-    while (!(got = kbd_read(k, n)))
+    while (!(got = cons_read(c, k, n)))
         if (wait_user(&o, 1, 0, WAIT_FOREVER) == WAIT_KILLED)
             return NK_E_INTR;
-    return copy_out(buf, k, got * 2) ? NK_E_PTR : (int32_t)(got * 2);
+    if (got < 0)
+        return 0;                       /* Sitzung geschlossen */
+    return copy_out(buf, k, (uint32_t)got * 2) ? NK_E_PTR : got * 2;
+}
+
+static int32_t read_screen(uint32_t buf, uint32_t len)
+{
+    uint32_t e;
+    if (len != sizeof e)
+        return NK_E_ARG;
+    e = cons_events();
+    return copy_out(buf, &e, sizeof e) ? NK_E_PTR : (int32_t)sizeof e;
 }
 
 /* Der Weg jeder gelesenen Seite: Cache -> Programm, eine Kopie */
@@ -476,7 +511,9 @@ static int32_t sys_read(const uint32_t *a)
     if (a[2] > 0x7FFFFFFFUL)
         r = NK_E_ARG;
     else if (k->kind == KO_CONSOLE)
-        r = read_console(a[1], a[2]);
+        r = read_console((struct console *)k, a[1], a[2]);
+    else if (k->kind == KO_SCREEN)
+        r = read_screen(a[1], a[2]);
     else if (k->kind == KO_PIPER)
         r = pipe_read(k, a[1], a[2]);
     else if (k->kind == KO_NULL)
@@ -555,7 +592,8 @@ static int32_t sys_fileinfo(const uint32_t *a)
         i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
                                                                    : NKH_PIPE;
     kobj_put(k);
-    if (kind == KO_SYNC || kind == KO_THREAD || kind == KO_PROC)
+    if (kind == KO_SYNC || kind == KO_THREAD || kind == KO_PROC ||
+        kind == KO_SCREEN)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
@@ -716,40 +754,39 @@ static int32_t sys_shutdown(const uint32_t *a)
 
 /* --- Konsole ------------------------------------------------------------ */
 
-static int32_t console_arg(uint32_t h)
-{
-    int32_t r = 0;
-    struct kobj *k = obj(h, KO_CONSOLE, &r);
-    if (k)
-        kobj_put(k);                    /* es gibt nur eine, sie bleibt */
-    return r;
-}
-
 static int32_t sys_con_info(const uint32_t *a)
 {
     struct nk_coninfo i;
-    int32_t r = console_arg(a[0]);
-    if (r)
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_CONSOLE, &r);
+    if (!k)
         return r;
-    cons_info(&i);
-    i.mods = kbd_mods();
+    cons_info((struct console *)k, &i);
+    kobj_put(k);
     return copy_out(a[1], &i, sizeof i);
 }
 
 static int32_t sys_con_set(const uint32_t *a)
 {
     struct nk_coninfo i;
-    int32_t r = console_arg(a[0]);
-    if (!r)
-        r = copy_in(&i, a[1], sizeof i);
-    if (r)
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_CONSOLE, &r);
+    struct console *c = (struct console *)k;
+    if (!k)
         return r;
-    if (a[2] & ~3UL || i.flags & ~3UL)
-        return NK_E_ARG;
-    if (a[2] & NKC_SET_FULL)
-        r = cons_full(ME, (int)(i.flags & NKC_FULL));
+    r = copy_in(&i, a[1], a[2] & NKC_SET_TITLE ? sizeof i
+                                               : offsetof(struct nk_coninfo, title));
+    i.title[NK_TITLE - 1] = 0;
+    if (!r && (a[2] & ~7UL || (a[2] & 3 && i.flags & ~7UL)))
+        r = NK_E_ARG;
+    if (!r && a[2] & NKC_SET_FULL)
+        r = c == ME->con ? cons_full(c, ME, (int)(i.flags & NKC_FULL))
+                         : NK_E_DENIED;
     if (!r && a[2] & NKC_SET_CURSOR)
-        cons_cursor(i.row, i.col, (i.flags & NKC_HIDDEN) != 0);
+        cons_cursor(c, i.row, i.col, (i.flags & NKC_HIDDEN) != 0);
+    if (!r && a[2] & NKC_SET_TITLE)
+        cons_title(c, i.title);
+    kobj_put(k);
     return r;
 }
 
@@ -757,17 +794,56 @@ static int32_t sys_con_draw(const uint32_t *a)
 {
     uint16_t c[64];
     uint32_t done, n;
-    int32_t r = console_arg(a[0]);
-    if (!r && (a[2] > 0x4000 || a[3] > 0x4000))
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_CONSOLE, &r);
+    if (!k)
+        return r;
+    if (a[2] > 0x4000 || a[3] > 0x4000)
         r = NK_E_ARG;
     for (done = 0; !r && done < a[2]; done += n) {
         n = a[2] - done < 64 ? a[2] - done : 64;
         r = copy_in(c, a[1] + done * 2, n * 2);
         if (!r)
-            cons_cells(a[3] + done, c, n);
+            cons_cells((struct console *)k, a[3] + done, c, n);
     }
-    cons_show();
+    cons_flush();
+    kobj_put(k);
     return r;
+}
+
+static int32_t sys_screen(const uint32_t *a)
+{
+    union {
+        struct nk_session s;
+        uint16_t c[80];
+    } u;
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_SCREEN, &r), *c;
+    if (!k)
+        return r;
+    kobj_put(k);                        /* es gibt nur einen, er bleibt */
+    switch (a[1]) {
+    case NKG_NEXT:
+        r = cons_session(a[2], &u.s);
+        return r ? r : copy_out(a[3], &u.s, sizeof u.s);
+    case NKG_SHOW:
+        return cons_show(0, a[2]);
+    case NKG_POPUP:
+        c = obj(a[2], KO_CONSOLE, &r);
+        if (c) {
+            r = cons_show((struct console *)c, 0);
+            kobj_put(c);
+        }
+        return r;
+    case NKG_END:
+        return cons_kill(a[2]);
+    case NKG_BAR:
+        r = a[2] > 1 ? NK_E_ARG : copy_in(u.c, a[3], sizeof u.c);
+        if (!r)
+            cons_bar(a[2], u.c);
+        return r;
+    }
+    return NK_E_ARG;
 }
 
 static int32_t sys_proc_next(const uint32_t *a)
@@ -796,7 +872,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_DUP] = sys_dup,                 [NK_SETTIME] = sys_settime,
     [NK_SHUTDOWN] = sys_shutdown,       [NK_CON_INFO] = sys_con_info,
     [NK_CON_SET] = sys_con_set,         [NK_CON_DRAW] = sys_con_draw,
-    [NK_PROC_NEXT] = sys_proc_next,
+    [NK_PROC_NEXT] = sys_proc_next,     [NK_SCREEN] = sys_screen,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

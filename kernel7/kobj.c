@@ -7,10 +7,7 @@
 #include "proc.h"
 #include "fs.h"
 
-struct kobj console = { .refs = 1, .kind = KO_CONSOLE,
-                        .wo = &kbd_ready };
 struct kobj nulldev = { .refs = 1, .kind = KO_NULL };
-static struct list breaks = { &breaks, &breaks };
 
 void kobj_get(struct kobj *k)
 {
@@ -38,6 +35,10 @@ void kobj_put(struct kobj *k)
         pipe_close(k);
         return;
     }
+    if (last && k->kind == KO_CONSOLE) {
+        cons_free((struct console *)k);
+        return;
+    }
     if (last && k->kind == KO_FILE)
         file_close(((struct file *)k)->vn, ((struct file *)k)->flags);
     if (last)
@@ -59,26 +60,6 @@ struct ksync *ksync_new(int type, int32_t start)
     else if (type != WO_MUTEX)
         event_init(&s->m.o, type, start);
     return s;
-}
-
-/* Strg+C bekommt, wer sich zuletzt dafuer angemeldet hat: startet ein
- * Befehlsinterpreter einen zweiten, gehoert es bis zu dessen Ende dem. */
-struct ksync *kbreak_new(void)
-{
-    struct ksync *s = ksync_new(WO_AUTO, 0);
-    uint32_t f = hal_irq_save();
-    if (s)
-        list_add_tail(&breaks, &s->brk);
-    hal_irq_restore(f);
-    return s;
-}
-
-void kbreak_set(void)
-{
-    uint32_t f = hal_irq_save();
-    if (!list_empty(&breaks))
-        event_set(&list_entry(breaks.prev, struct ksync, brk)->m.o);
-    hal_irq_restore(f);
 }
 
 /* --- Handles ------------------------------------------------------------ */
