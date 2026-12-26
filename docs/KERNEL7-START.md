@@ -377,8 +377,8 @@ Prozess zu ihr gehört; Kinder erben sie.
 
 **Aufteilung.** Beschlossen ist `CONHOST` als eigener, neutraler Dienst mit
 Zeichenpuffer, Eingabe und Sitzungen (`docs/KERNEL-7X.md`, „Konsole und
-CMD“). Dieser Versuch **weicht davon ab**, vom Nutzer noch nicht
-entschieden:
+CMD“). Davon weicht die Umsetzung ab, nach den Messwerten unten vom Nutzer
+so angenommen (26.12.2026, „Dann so“):
 
 | Im Kernel (`cons.c`) | Im Dienst (`prog/conhost.c`, Ring 3) |
 |---|---|

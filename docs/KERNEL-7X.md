@@ -423,10 +423,10 @@ Entscheidung des Nutzers (19.12.2026, „Hört sich gut an“):
 - In 6.x gibt es `CONHOST` schon als Fenster für Textprogramme und
   DOS-Boxen in der GUI; in 7.x wird daraus der Dienst, der auch ohne
   GUI (Textmodus, serielle Konsole) die Sitzungen trägt.
-- Stand 26.12.2026: Der erste Versuch hat Sitzungen, aber Textbild und
-  Tasten liegen noch im Kernel, nur Leisten und Sitzungsliste im Dienst;
-  Gründe und Kosten in `docs/KERNEL7-START.md` „Sitzungen und
-  Konsolendienst“. Vom Nutzer nicht entschieden.
+- **Geändert** (Nutzer, 26.12.2026, „Dann so“): Textbild und Tasten je
+  Sitzung liegen im Kernel, Leisten und Sitzungsliste im Dienst. Grund ist
+  der Prozesswechsel je Ausgabe (i486DX/33 139 µs, Kernelaufruf 9,4 µs);
+  Einzelheiten in `docs/KERNEL7-START.md` „Sitzungen und Konsolendienst“.
 
 ## Anregungen aus Impossible OS
 
