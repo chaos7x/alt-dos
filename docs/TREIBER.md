@@ -71,6 +71,13 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   den Rücklauf je 4 statt zusammen 2 Takte (2 Takte konnten gut 10 ms
   sein – Bild zerriss unten). In 86Box und QEMU geprüft.
 
+- Plattentreiber doppelt in der CONFIG.SYS (26.12.2026): `cfg_dup`
+  (blkmnt.c) lässt eine zweite BASEDEV=/DEVICE=-Zeile aus, wenn der
+  Treiber schon Platten hat („schon geladen“). Vorher bekam jede Platte
+  zwei Buchstaben mit getrennten Puffern, und Schreiben zerstörte das
+  Dateisystem. `main` prüft das in den Treibern (Belegungsliste). 86Box
+  (P3B-F) mit doppeltem IDE.SYS und AHA154X.SYS.
+
 - MFM/RLL (WD1003) und ESDI (WD1007) in `IDE.SYS`: IDENTIFY abgebrochen
   (ERR + ABRT, keine ATAPI-Signatur) -> `old_disk()`: Geometrie aus der
   BIOS-Tabelle (`DH_BIOSDISK`; `start.asm` kopiert INT 41h/46h und
