@@ -4,6 +4,12 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
+freigeben“, zusammen mit der 6.7): Zweig `5.7`, Programmcode wie in
+`test-5.7` Build 240.658 (4b7665de). Ein Push dorthin baut per CI das
+Release `v5.7` (`--latest=false`), `test-5.7` entfällt; `v5.6`, `v5.6.1`
+und `v5.6.2` bleiben stehen. Text: `docs/releases/5.7.md`.
+
 Funde aus dem Betatest der 5.7 (26.12.2026, auch 5.7; 86Box mr286, ohne
 Prüfplan wie ein Nutzer):
 - **Datum**: Das MR BIOS lässt das Jahrhundert im CMOS (32h) auf 19, AT-DOS
@@ -1519,7 +1525,7 @@ ist bei 564b440e eingefroren und bekommt nur noch Fehlerbehebungen
 `v5.x`, aus `5.6` seit der Freigabe
 (23.12.2026) das Release `v5.6`, seit 24.12.2026 `v5.6.1`, dann `v5.6.2`.
 
-5.7 zur Prüfung (Auftrag des Nutzers, 25.12.2026): Zweig `5.7` = Stand von
+5.7 war bis 26.12.2026 zur Prüfung (Auftrag des Nutzers, 25.12.2026): Zweig `5.7` = Stand von
 `5.x` nach dem Nachziehen der 6.7-Punkte. Ein Push dorthin baut per CI nur
 die Testfassung `test-5.7` (Vorabversion, nicht neueste); fertig ist weiter
 `v5.6.2`. Die Freigabe als `v5.7` gibt nur der Nutzer. Bis dahin

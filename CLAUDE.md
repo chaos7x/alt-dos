@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.6.2 fertig (Zweig `5.6`, Release `v5.6.2`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
+## Aktueller Stand: AT-DOS 5.7 fertig (Zweig `5.7`, Release `v5.7`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
@@ -42,11 +42,12 @@ dorthin nur Fehlerbehebungen, einzeln per `cherry-pick -x` von `5.x`
 (bei Bedarf 5.6.3) – nicht per Nachziehen auf den Stand von `5.x`. Alles
 Neue nur auf `5.x`, es zählt zur 5.7.
 
-**5.7 zur Prüfung** (Auftrag des Nutzers, 25.12.2026: „du kannst die 5.7
-in github vorbereiten“): Zweig `5.7`, ein Push dorthin baut per CI nur die
-Testfassung `test-5.7` (Vorabversion); neueste bleibt `v6.6.2`. Freigabe
-als `v5.7` nur durch den Nutzer. Bis dahin Fehlerbehebungen auf `5.x` und
-per `cherry-pick -x` auf `5.7`, Text in `docs/releases/5.7.md`.
+**5.7 ist freigegeben** (Entscheidung des Nutzers, 26.12.2026: „Beide
+freigeben“): Zweig `5.7`, ein Push dorthin baut per CI das Release `v5.7`
+(`--latest=false`, neueste bleibt die 6.x-Linie), Text in `docs/releases/5.7.md`.
+Auf `5.7` nur noch Fehlerbehebungen, erst auf `5.x`, dann per
+`cherry-pick -x`; erst sammeln, dann als 5.7.1 mit Testfassung. Neues nur
+auf `5.x` (5.8).
 
 Erledigt (15.12.2026, vom Nutzer gemeldet 03.12.2026, Build 240.184):
 Hänger der GUI nach dem Wechsel aus der Kompatibilitätsbox – `ldt_set`
