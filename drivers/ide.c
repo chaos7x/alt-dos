@@ -773,17 +773,49 @@ static struct chan *add_chan(unsigned char kind, unsigned base, unsigned ctl,
    vier Laufwerke aus (51h Bit 6/7, 57h Bit 2/3; der Chip vertraegt keine
    32-Bit-Schreibzugriffe) und beide Kanaele in eine Sperrgruppe */
 static unsigned cmd640 = 0xFFFF;        /* PCI-Ort                       */
+static unsigned cmd640_vl;              /* VL-Bus: Port 78h/178h, Register-
+                                           nummer dort, Wert 4 dahinter  */
 #pragma code_seg("_TEXT", "CODE")
 static void cmd640_safe(void)
 {
+    if (cmd640_vl) {                    /* dazu der zweite Kanal (Bit 3) */
+        outp(cmd640_vl, 0x51);
+        outp(cmd640_vl + 4, inp(cmd640_vl + 4) | 0xC8);
+        outp(cmd640_vl, 0x57);
+        outp(cmd640_vl + 4, inp(cmd640_vl + 4) | 0x0C);
+        return;
+    }
     pci_wr(cmd640, 0x51, ((pci_rd(cmd640, 0x50) >> 8) & 0xFF) | 0xC0, 1);
     pci_wr(cmd640, 0x57, ((pci_rd(cmd640, 0x54) >> 24) & 0xFF) | 0x0C, 1);
 }
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 
+/* CMD 640 am VL-Bus, nur mit /CMD640 (die Suche schreibt auf Port 78h bzw.
+   178h): Register 50h, Bit 5 = welcher der beiden Ports, Bit 0-1 Ausgabe */
+static void cmd640_vlb(void)
+{
+    unsigned p;
+    unsigned char s;
+    for (p = 0x178; ; p = 0x78) {
+        outp(p, 0x50);
+        s = inp(p + 4);
+        if (s != 0xFF && s && !(s & 0x20) == (p == 0x178))
+            break;
+        if (p == 0x78) {
+            dputs("  /CMD640: kein CMD 640 am VL-Bus gefunden\n");
+            return;
+        }
+    }
+    cmd640_vl = p;
+    cmd640_safe();
+    chan[1].grp = 0;
+    dputs("  CMD 640 am VL-Bus, zweiter Kanal eingeschaltet\n");
+}
+
 /* Kanaele eines PCI-Geraets im nativen Modus: Befehlsregister in BAR 0/2,
    Steuerregister in BAR 1/3 + 2, Busmaster in BAR 4, ein PCI-Interrupt.
-   nat = Bit 0/1: Kanal 1/2; fl: 1 CMD 646-649, 2 Promise TX2, 4 keine DMA */
+   nat = Bit 0/1: Kanal 1/2; fl: 1 CMD 646-649, 2 Promise TX2, 4 keine DMA,
+   8 HighPoint 1103:0004 */
 static void pci_dev(unsigned loc, unsigned nat, unsigned fl)
 {
     struct chan *c;
@@ -820,18 +852,21 @@ static void pci_dev(unsigned loc, unsigned nat, unsigned fl)
 }
 
 /* Controller, die sich nicht als IDE (Klasse 01/01) melden: Promise
-   (01/80) und CMD 648/649 mit RAID-BIOS (01/04). Aeltere Promise-Karten
-   nur mit PIO: ihre DMA braucht eigene Zeitregister */
+   und HighPoint (01/80), CMD 648/649 mit RAID-BIOS (01/04). Aeltere
+   Promise-Karten und HighPoint nur mit PIO: ihre DMA braucht eigene
+   Zeitregister */
 static const struct { unsigned ven, id, fl; } natives[] = {
     { 0x1095, 0x0648, 1 }, { 0x1095, 0x0649, 1 },
     { 0x105A, 0x4D69, 2 }, { 0x105A, 0x4D68, 2 },   /* Ultra133/100 TX2 */
     { 0x105A, 0x4D38, 4 }, { 0x105A, 0x4D30, 4 },   /* Ultra66, Ultra100 */
-    { 0x105A, 0x4D33, 4 }                           /* Ultra33          */
+    { 0x105A, 0x4D33, 4 },                          /* Ultra33          */
+    { 0x1103, 0x0004, 4 | 8 }, { 0x1103, 0x0005, 4 },   /* HighPoint 366- */
+    { 0x1103, 0x0007, 4 }, { 0x1103, 0x0008, 4 }    /* 372, 371, 374    */
 };
 
 static void pci_chans(void)
 {
-    unsigned loc, n, k, nat, fl;
+    unsigned loc, n, k, i, nat, fl;
     unsigned long v, id;
 
     for (n = 0; n < 8 && (loc = devhlp(DH_PCICLASS, n, 0x0101, 0)) != 0xFFFF; n++) {
@@ -870,7 +905,12 @@ static void pci_chans(void)
                 v = pci_rd(loc, 0x50);
                 nat = (v & 0x0400UL ? 1 : 0) | (v & 0x0800UL ? 2 : 0);
             }
+            i = (natives[k].fl & 8) && (v & 0xFF) < 3 ? nchan : NCHAN;
+            if (i < NCHAN)
+                nat = 1;                /* HPT366: je Kanal eine Funktion */
             pci_dev(loc, nat, natives[k].fl);
+            if (i < nchan && (loc & 7))
+                chan[i].kind = CK_PCI1;
         }
 }
 
@@ -922,6 +962,8 @@ static void init(void)
     add_chan(CK_SEC, 0x170, 0x376, 15);
     if (!has_opt(r->args, "/NOEXT"))
         pci_chans();
+    if (has_opt(r->args, "/CMD640") && cmd640 == 0xFFFF)
+        cmd640_vlb();
     for (ch = 0; ch < nchan; ch++) {
         s = inp(chan[ch].base + R_STATUS);
         if (s == 0xFF || s == 0x7F)         /* Kanal nicht vorhanden    */
@@ -1314,7 +1356,7 @@ static void power(int wake)
         for (i = 0; i < 3; i++)
             if (pci_rd(bm_loc, 0x40 + 4 * i) != pm_tim[i])
                 pci_wr(bm_loc, 0x40 + 4 * i, pm_tim[i], 4);
-    if (cmd640 != 0xFFFF)
+    if (cmd640 != 0xFFFF || cmd640_vl)
         cmd640_safe();
     for (ch = 0; ch < nchan; ch++)
         if (chan[ch].cmd)

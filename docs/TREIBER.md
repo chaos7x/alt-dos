@@ -352,6 +352,20 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Abfrage, doppelte Zeile abgewiesen; Dauertest wie bei der 274x. Der
     Standardmodus ist nicht geprüft, 86Box bildet ihn nicht nach.
 
+- `IDE.SYS` (6.8, 26.12.2026): HighPoint (1103h: 0004, 0005, 0007, 0008).
+  Der HPT366 hat je Kanal eine PCI-Funktion (Ausgabe unter 3), die
+  späteren beide in einer. Nur PIO wie bei den älteren Promise-Karten.
+  86Box: HPT366 (ABIT BE6-II), HPT370 (BE6-II 1.2), Promise Ultra66 mit
+  Platte; CD am Ultra66 ungeprüft, das BIOS der Karte bleibt dort schon vor
+  AT-DOS stehen. VL-Bus im 486DX2/66: QDI QD6500, OPTi 82C611, Winbond
+  W83769F laufen ohne Zutun.
+  `/CMD640`: der CMD 640 am VL-Bus lässt sich nur über Port 78h/178h
+  finden (schreibend, daher nicht von selbst); der Schalter macht den
+  zweiten Kanal auf und stellt das Vorauslesen ab wie am PCI.
+- `RES_PCI` (DDI 1.3): PCI-Geräte ohne eigene Ports in der Belegungsliste.
+  `AHCI.SYS` doppelt in der CONFIG.SYS zeigte jede Platte zweimal, VirtIO
+  hielt den Start an; die zweite Zeile findet jetzt nichts (QEMU, AHCI,
+  VirtIO-Block und -SCSI, alt und 1.0).
 - `WD33C93.SYS` (`drivers/wd33c93.c`, 6.8, 26.12.2026): Maynard-Karte auf
   `scsilib.h`. „Select and Transfer“ (08h) macht Auswahl, Befehl und Status
   allein; die Daten gehen über das Datenregister, sobald DBR steht. Meldet

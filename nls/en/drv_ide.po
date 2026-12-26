@@ -96,3 +96,9 @@ msgstr "h, error "
 
 msgid "IDE.SYS: Busmaster-DMA aus, weiter mit PIO\n"
 msgstr "IDE.SYS: bus master DMA off, using PIO\n"
+
+msgid "  /CMD640: kein CMD 640 am VL-Bus gefunden\n"
+msgstr "  /CMD640: no CMD 640 on the VL-Bus found\n"
+
+msgid "  CMD 640 am VL-Bus, zweiter Kanal eingeschaltet\n"
+msgstr "  CMD 640 on VL-Bus, second channel enabled\n"

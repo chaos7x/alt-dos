@@ -50,7 +50,8 @@ BASEDEV=AHA154X.SYS
 REM IDE/ATAPI, MFM/RLL/ESDI. /DMA stellt Busmaster-DMA selbst ein (PIIX4:
 REM UDMA 2), /NODMA schaltet DMA ab, /NOIRQ = Abfragebetrieb
 REM Auch PCI-Karten (CMD 64x, Promise) und 3./4. Kanal (IRQ mit /I3:11
-REM /I4:10), /NOEXT = nur die ersten beiden
+REM /I4:10), /NOEXT = nur die ersten beiden. /CMD640 = CMD 640 am VL-Bus:
+REM zweiter Kanal und Schutz vor Datenfehlern des Chips
 BASEDEV=IDE.SYS
 @treiber NCR5380.SYS PLATTE AN
 REM NCR 5380/53C400 (ISA): Trantor T128/T130/T130B, Longshine LCS-6821N,

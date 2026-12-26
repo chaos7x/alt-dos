@@ -2831,7 +2831,9 @@ Controller im nativen Modus (CMD 646/648/649, Promise Ultra33 bis
 Ultra133 TX2; Ports und IRQ aus der PCI-Konfiguration, IRQ geteilt) und
 den dritten und vierten Kanal am ISA-Bus (1E8h/3EEh IRQ 11, 168h/36Eh
 IRQ 10; andere IRQs mit `/I3:n` und `/I4:n`), zusammen höchstens acht
-Geräte. `/NOEXT` beschränkt ihn auf die ersten beiden Kanäle.
+Geräte. `/NOEXT` beschränkt ihn auf die ersten beiden Kanäle. Seit 6.8
+auch HighPoint HPT366/368/370/371/372/374 (PCI, PIO) und mit `/CMD640` der
+CMD 640 am VL-Bus (zweiter Kanal, Vorauslesen des Chips aus).
 Busmaster-DMA benutzt er dort, wo das BIOS der Karte einen Modus
 eingestellt hat (CMD 648/649, Promise TX2); an den TX2-Karten stellt
 `/DMA` ihn selbst ein. CMD 646 und ältere Promise-Karten laufen mit PIO.
