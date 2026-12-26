@@ -6950,25 +6950,8 @@ static unsigned num_arg(const char *v)
 void k_hlt(void);
 #pragma aux k_hlt = "sti" "hlt";
 
-/* IFS=-Zeile doppelt (z. B. von Hand und von CONVERT): Modul gleichen
-   Namens schon geladen? -> Treibernummer + 1, 0 = nein */
-static int cfg_dupifs(const char *v)
-{
-    unsigned s = 0, n, k;
-    int d;
-    for (n = 0; v[n] && v[n] != ' '; n++)
-        if (v[n] == '\\' || v[n] == ':')
-            s = n + 1;
-    for (d = 0; d < NDRV; d++) {
-        if (!drv[d].used)
-            continue;
-        for (k = 0; s + k < n && drv[d].name[k] && up(drv[d].name[k]) == up(v[s + k]); k++)
-            ;
-        if (s + k == n && !drv[d].name[k])
-            return d + 1;
-    }
-    return 0;
-}
+/* Zeile doppelt? Treibernummer + 1, 0 = nein (blkmnt.c, KTEXT3) */
+int __far cfg_dup(const char __far *v, int disk);
 
 /* fuer blkmnt.c (KTEXT3): cfg_drvpath, cfg_hpfs_mod */
 int __far kf_boot_vol(void) { return find_boot_vol(); }
@@ -6992,7 +6975,7 @@ static void config_sys(void)
     if (size < 0)
         return;
     if (cfg_hpfs_mod(boot_session, cfg_sel, size, line))  /* HPFS-Modul vor */
-        hp_auto = cfg_dupifs(line);                       /* den Treibern   */
+        hp_auto = cfg_dup(line, 0);                       /* den Treibern   */
     for (pass = 0; pass < 2; pass++)    /* erst BASEDEV=, dann der Rest  */
     for (p = 0; next_line(&p, (unsigned)size, line); ) {
         if (line[0] == ';' || cfg_skip(line, pass, boot_session))
@@ -7036,11 +7019,13 @@ static void config_sys(void)
             vio_kputs(boot_session, v);
             vio_kputs(boot_session, "\n");
             dev0 = nblk;
-            if (load_driver(cfg_drvpath(v), 0) > 0)
+            if (cfg_dup(v, 1))          /* Plattentreiber doppelt        */
+                vio_kputs(boot_session, "  schon geladen\n");
+            else if (load_driver(cfg_drvpath(v), 0) > 0)
                 for (i = dev0; i < nblk; i++)
                     mount_disk(i);
         } else if (kw(line, "IFS")) {
-            i = cfg_dupifs(v);
+            i = cfg_dup(v, 0);
             if (i && i == hp_auto)      /* beim HPFS-Start schon selbst  */
                 continue;               /* geladen: Zeile still (Nutzer) */
             vio_kputs(boot_session, "\xFE IFS=");
@@ -7135,6 +7120,7 @@ static int fd_ok;
 
 /* Laufwerksliste: blkmnt.c (KTEXT3) */
 const char __far * __far kf_drv_name(int d) { return drv[d].name; }
+int __far kf_drv_used(int d) { return drv[d].used; }
 
 void kmain(void)
 {

@@ -585,3 +585,33 @@ int __far cd_ra(int dev, unsigned long lba, unsigned n)
     far_copy(DMABUF, 0, cd_sel, 0, 2048);
     return 0;
 }
+
+/* CONFIG.SYS: Treiber gleichen Namens schon geladen? -> Treibernummer + 1,
+   0 = nein. IFS=-Zeile doppelt (z. B. von Hand und von CONVERT); disk:
+   BASEDEV=/DEVICE= (26.12.2026), nur wenn er schon Platten hat - jede kaeme
+   sonst zweimal, mit getrennten Puffern, und Schreiben zerstoert dann das
+   Dateisystem. Zwei Netzkarten mit demselben Treiber bleiben erlaubt */
+int __far kf_drv_used(int d);           /* kernel.c                       */
+int __far cfg_dup(const char __far *v, int disk)
+{
+    unsigned s = 0, n, k;
+    int d;
+    for (n = 0; v[n] && v[n] != ' '; n++)
+        if (v[n] == '\\' || v[n] == ':')
+            s = n + 1;
+    for (d = 0; d < NDRV; d++) {
+        const char __far *nm = kf_drv_name(d);
+        if (!kf_drv_used(d))
+            continue;
+        for (k = 0; s + k < n && nm[k] && (nm[k] & 0xDF) == (v[s + k] & 0xDF); k++)
+            ;
+        if (s + k != n || nm[k])
+            continue;
+        if (!disk)
+            return d + 1;
+        for (k = 1; k < nblk; k++)
+            if (blk[k].bsize && blk[k].drv == d)
+                return d + 1;
+    }
+    return 0;
+}
