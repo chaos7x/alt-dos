@@ -4,6 +4,20 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.7.1 zur Prüfung (Entscheidung des Nutzers, 26.12.2026: „Ja, auch
+5.7.1“): Zweig `5.7` = 5.7 plus Fehlerbehebungen, keine neuen Funktionen.
+Textfelder geben den richtigen Zeichenplatz frei (nach etwa zehn offenen
+Notizen stand die Oberfläche), keine leere Sitzung nach `START GUI`,
+COM1–COM4 empfangen über den Interrupt (`kernel/comirq.c`), CLI/STI in
+Win16-Programmen, dazu die Win16-Funde aus den Programmtests der 6.8
+(Merkliste 230, 250, 252, 253, 256–258, 260, jeweils nur die Fehler). Ein
+Push auf `5.7` baut per CI nur noch die Testfassung `test-5.7.1`; `v5.7`
+bleibt unverändert. Freigabe erst auf Wort des Nutzers. Text:
+`docs/releases/5.7.1.md`. Geprüft: QEMU (Win16-Testreihe mit 16 und 256
+Farben ohne Abweichung; zwölf Notizen: 5.7 bleibt stehen, 5.7.1 nicht;
+`START GUI`) und 86Box mr286 (286/25, 16 MB: 12.000 Zeichen mit 9.600 Baud
+ohne Verlust, 5.7 verliert dabei 35; Oberfläche).
+
 AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“, zusammen mit der 6.7): Zweig `5.7`, Programmcode wie in
 `test-5.7` Build 240.658 (4b7665de). Ein Push dorthin baut per CI das

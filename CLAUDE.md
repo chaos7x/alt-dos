@@ -1514,7 +1514,8 @@ VHD (`atdos-hd600.vhd`, Release `atdos-vhd.zip`, `tools/mkvhd.py` von main).
 `tt_nurmass` für `EnumFonts`, `tt_adv` ab 32 Punkten ohne Bild, vier
 Dateipuffer (4 KB fern), `ATDOS_TTSUM` in build.sh. Mit `-2` übersetzt,
 nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
-(230) offen – CLI/STI in Win16-Programmen gibt #GP und beendet das Programm
+(230) erledigt 26.12.2026 (auch 5.7.1, in `ne_cmos`; offen nur die neuen Fälle in
+`r_krnl.c`) – CLI/STI in Win16-Programmen gibt #GP und beendet das Programm
 (main 8f75e908: wirkungslos wie unter Windows 3.1, dort `gui/w16gp.c`; hier
 gehört es neben `ne_cmos` in `kernel/neload.c`), dazu die neuen Fälle
 `KERNEL.Bios40`/`KERNEL.Cmos` in `gui/demo/r_krnl.c` mit Sollwerten aus
@@ -1615,18 +1616,19 @@ WIN16.DLL und den OS/2-DLLs (main 7c856032, 26.12.2026):
 26.12.2026): `prt_key`/`vio_prt_key`, `KEY_PRTSC`/`KEY_ALTPRTSC`,
 `sys_key`/`clip_screen` in `gui/clipbd.c`, WM_KEYUP in CONHOST. In
 328ef74a stecken auch zwei Fehler, die 5.x ebenso hat: `GetDIBits` über
-64 KB und `_lwrite` hinter dem Dateiende. Alles 286-Code.
+64 KB und `_lwrite` hinter dem Dateiende; diese beiden sind erledigt
+(26.12.2026, auch 5.7.1). Alles 286-Code.
 (251) offen – Zubehör (main c0d664e2, 8dcbfc18, 26.12.2026): Paintbrush neu
 (`osfree/pbrush`, `osfree/w16math.asm` mit `__I4D`/`__U4D`), Notizen mit
 Drucken und Uhrzeit/Datum, Rechner mit wissenschaftlicher Ansicht; reiner
 C-Code, 286-tauglich.
-(252) offen – Steuerelemente (main 125d0ffa, 26.12.2026): `gui/edit.c`
+(252) erledigt 26.12.2026 (auch 5.7.1) – Steuerelemente (main 125d0ffa, 26.12.2026): `gui/edit.c`
 `EM_SETRECT` begrenzt den Text (vorher ohne Wirkung), WM_PAINT mit DC in
 `wParam` (`ctl_bp`/`ctl_ep` in `gui/dlg.c`), `CB_SETCURSEL` markiert bei
 Fokus (`gui/combo.c`), Leerzeichen am Ende brechen Textfelder nicht um; die
 Teile hinter `is_w32` weglassen. Dazu aus main 5a72b12b nur `gx_polypoly`
 in `gui/gdi.c`: Haken je DC statt für alle.
-(253) offen – Windows-Programme aus CMD (main 8d670305 Kernel, 4e01340f GUI
+(253) offen, der Umzug in `task_end` erledigt (26.12.2026, auch 5.7.1) – Windows-Programme aus CMD (main 8d670305 Kernel, 4e01340f GUI
 und CMD, 26.12.2026): `VW_FRONT`, Umzug losgelöster Programme in
 `task_end` (die leere Sitzung nach `START GUI` dürfte es hier auch geben),
 `GQ_EXEC`/`struct gnexec`, `ex_run` in `gui/gsrv.c`, `gui_kind`/`run_win`
@@ -1643,7 +1645,7 @@ nötig), in QEMU/86Box hier noch zu prüfen. Kernel: `DH_AUDREG` mit BX = 1;
 SETUP `snd_free`/`snd_back`; treiber.def (vor SB16.SYS), nls,
 SYSINFO-Tabelle `dt[]` (Zeilen stehen auf `main` schon im `#else`),
 Diskettenplatz ~35 KB.
-(256) offen – Fenster, Menüs, Listen (main 7c9d3f26, 26.12.2026): `q_purge`
+(256) erledigt 26.12.2026 (auch 5.7.1) – Fenster, Menüs, Listen (main 7c9d3f26, 26.12.2026): `q_purge`
 (Nachrichten zerstörter Fenster verfallen, WM_QUIT gilt), `SetProp` mit
 Ketten je Fenster und 1278 Plätzen, Klick auf gesperrtes Fenster, `cdib`
 liest nur die Maße (#GP auf echter Hardware), `WM_MDIDESTROY`,
@@ -1651,11 +1653,11 @@ liest nur die Maße (#GP auf echter Hardware), `WM_MDIDESTROY`,
 `WM_MENUSELECT`/`WM_ENTERIDLE` in `gui/menu.c` (baut auf `menu_abort`, main
 3247bbd0, auf), `DWL_MSGRESULT`. 286-tauglich; `docs/GUI-WIN16.md` „Fenster,
 Menüs und Listen“. Nicht mitnehmen: Win32-Abschnitte in `gui/gdi.c` (ds_*).
-(257) offen, Fehlerbehebung – Textfelder geben den falschen DC frei (main
+(257) erledigt 26.12.2026 (auch 5.7.1) – Textfelder geben den falschen DC frei (main
 2dbe8892, 26.12.2026): `paint` in `gui/edit.c` hält BeginPaint-Struktur und
 Farben statisch, nach etwa zehn offenen Notizen sind alle 64 DCs vergeben
 und die Oberfläche scheint zu stehen; auf den Stapel legen (Menüs ebenso).
-(258) offen – Aufzeichnen/Abspielen, Makrorecorder, OLE-Reste (main 9b56cb76,
+(258) offen, `menu_abort` erledigt (26.12.2026, auch 5.7.1) – Aufzeichnen/Abspielen, Makrorecorder, OLE-Reste (main 9b56cb76,
 b4213227, 3247bbd0, 260b6f7e, 26.12.2026): `gui/journal.c`, `KEY_BREAK`,
 `GuiJournal*`, `menu_abort`, 64 Tastenkürzel, `apps/guijrn.c`,
 `apps/task_recorder.c`; `gui/olemon.c`, `olerpc.c`, `oledh.c` (IEnumMoniker,
@@ -1663,7 +1665,8 @@ IParseDisplayName, statische Objekte). 286-tauglich.
 (259) offen – Objekt-Manager (main c88525f1, 26.12.2026): `gui/packager/`
 (`osf_app`, `own_ne` in SYS), `gui/oleicon.c`, `pk_seed` in `gui/reg.c`,
 `has_server`/`ole_pic_from` in `gui/oledh.c`, `oleclip.c`. 286-tauglich.
-(260) offen – Zubehör und Empfangspuffer (main 060f343b, 8d6152d5,
+(260) offen, erledigt sind 8d6152d5, 8d332a8f und 6cbfcbe9 (`kernel/comirq.c`
+in KTEXT3, 26.12.2026, auch 5.7.1) – Zubehör und Empfangspuffer (main 060f343b, 8d6152d5,
 8d332a8f, 6cbfcbe9, 6bd21d27, 0c66f127, cd284efd, 26.12.2026): CHARMAP,
 CLIPBRD, SOL, TERMINAL, CALENDAR, WRITE (`apps/task_*.c`, `GuiFontList`,
 Bitmaps und CF_DIB für eigene Programme), Umlaute als Zugriffstasten,
