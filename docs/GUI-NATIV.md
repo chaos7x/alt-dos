@@ -311,6 +311,14 @@ eigener Code, nichts übernommen.
   dort nachziehen (`CLS_MAX`, `*_freep`). `GetFreeSystemResources` gibt
   Programmen weiter fest 80. QEMU (16 und 4 MB, deutsch/englisch, PROGMAN
   und Minesweeper).
+  Seit 26.12.2026 (6.8, Wunsch des Nutzers, P3B-F) steht dort der echte
+  Prozessorname statt „486 oder neuer“: „Protected Mode, Pentium II“. Er
+  kommt aus CPUID über `include/cpuname.h`, gemeinsam mit SYSINFO und MSD
+  (dort mit Familie und Modell); neue Prozessoren nur dort eintragen.
+  Markennamen erscheinen ohne „(R)“, „(TM)“ und Takt, ab 30 Zeichen ohne
+  „Protected Mode“ davor. Ein 486 ohne CPUID heißt weiter „486 oder
+  neuer“. QEMU (Pentium II, Pentium III, 486, Core i7), 86Box
+  P3B-F (Pentium II) und 486SP3C (486DX ohne CPUID).
 - **`[Restrictions]`** wie Windows 3.1, aus ATPROG.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden

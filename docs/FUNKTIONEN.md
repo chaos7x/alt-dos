@@ -290,7 +290,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Info-Fenster mit Speicher (6.7, 24.12.2026): Hilfe/Info im
   Programm-Manager und `ShellAbout` der Win16-Programme zeigen Version,
   Prozessor, Arbeitsspeicher gesamt und frei, freie Auslagerung und die
-  freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“)
+  freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“); seit
+  26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“)
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
   (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
@@ -1524,7 +1525,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (Computer, Speicher, Video, Betriebssystem, Maus, Laufwerke, LPT, COM,
   IRQ-Status mit Besitzer, Treiber mit Ports/DMA; PCI-Geräte auf der
   Computer-Seite), Einzelheiten im Fenster, Bedienung mit Buchstaben,
-  Pfeilen oder Maus; `/S` als Bericht auf die Standardausgabe
+  Pfeilen oder Maus; `/S` als Bericht auf die Standardausgabe; Prozessor
+  mit Namen, Familie und Modell aus CPUID (6.8)
 - `TASKMAN [/L | /K Nummer|Name]` Taskmanager: zeigt Programme und
   DOS-Boxen (Sitzung, Zustand, Größe, Befehlszeile), Entf bzw. `/K`
   beendet einen Task samt allem, was er gestartet hat – z. B. eine

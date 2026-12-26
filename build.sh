@@ -734,7 +734,8 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
 GXFILES="print pal clipbd avi vdec desk about journal"
 for f in $GXFILES; do
-    wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
+    d=; [ $f = about ] && d=-DCPU386  # Prozessorname (include/cpuname.h)
+    wcc $GXFLAGS $d -fo=$B/gui_$f.o gui/$f.c
 done
 W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo mciwnd idrv netbios w16gp"
 for f in $W16FILES; do

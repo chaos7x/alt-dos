@@ -13,6 +13,10 @@
 #include "gui.h"
 #include "atver.h"
 #include "icons/atlogo.h"
+#ifdef CPU386
+#include "../include/cpuname.h"
+static struct cpuname cn;
+#endif
 
 BOOL  API EndDialog(HWND h, short r);
 BOOL  API SetDlgItemText(HWND d, short id, LPCSTR s);
@@ -100,8 +104,18 @@ static BOOL FAR about_proc(HWND d, WORD m, WORD wp, DWORD lp)
         SetDlgItemText(d, ID_T(3), "AT-DOS ist freie Software (GPL)");
         SetDlgItemText(d, ID_T(4), a_text);
         SendDlgItemMessage(d, ID_ICON, STM_SETICON, a_icon, 0);
-        SetDlgItemText(d, ID_T(6), GetWinFlags() & 2 ? "Protected Mode, 286" :
-                       GetWinFlags() & 4 ? "Protected Mode, 386" : "Protected Mode, 486 oder neuer");
+        n = (WORD)GetWinFlags();
+        SetDlgItemText(d, ID_T(6), n & 2 ? "Protected Mode, 286" :
+                       n & 4 ? "Protected Mode, 386" : "Protected Mode, 486 oder neuer");
+#ifdef CPU386
+        if (!(n & 6) && cpu_name(&cn, 1)) {
+            line[0] = 0;
+            if (fstrlen(cn.s) < 30)     /* lange Markennamen allein       */
+                add("Protected Mode, ");
+            add(cn.s);
+            SetDlgItemText(d, ID_T(6), line);
+        }
+#endif
         SetDlgItemText(d, ID_T(7), "Arbeitsspeicher:");
         SetDlgItemText(d, ID_T(9), "Davon frei:");
         SetDlgItemText(d, ID_T(11), "Auslagerung frei:");

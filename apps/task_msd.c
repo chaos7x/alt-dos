@@ -18,9 +18,13 @@
 /* cpu = 3: auf main genau der 386 (486 meldet 4), auf 5.x (ohne CPU386)
    "386 oder neuer" - der 5.x-Kernel unterscheidet den 486 nicht */
 #ifdef CPU386
+#include "../include/cpuname.h"
+static struct cpuname cn;               /* leer: kein CPUID (386, 486)    */
 #define T386  "80386"
 #define T386K "80386"
+#define CPUN  (cn.s[0] ? cn.s : (char *)0)
 #else
+#define CPUN  (char *)0
 #define T386  "80386 oder neuer"
 #define T386K "80386+"
 #endif
@@ -240,8 +244,17 @@ static void detail(unsigned k)
     nl = 0;
     switch (k) {
     case 0:
-        line("Prozessor:", si.cpu >= 4 ? "80486 oder neuer" :
-                          si.cpu == 3 ? T386 : "80286");
+        l = line("Prozessor:", CPUN ? CPUN : si.cpu >= 4 ? "80486 oder neuer" :
+                              si.cpu == 3 ? T386 : "80286");
+#ifdef CPU386
+        if (cn.s[0] && !cn.marke) {
+            ap(l, " (Familie ");
+            apn(l, cn.fam);
+            ap(l, ", Modell ");
+            apn(l, cn.mod);
+            ap(l, ")");
+        }
+#endif
         line("Koprozessor:", !si.fpu ? "keiner" : si.fpu == 1 ? "80287" :
                              si.cpu >= 4 ? "im Prozessor" :
                              si.cpu == 3 ? "80387" : "80287XL (387-Kern)");
@@ -528,9 +541,14 @@ static void detail(unsigned k)
 static void summary(void)
 {
     unsigned i, d;
+    const char *p;
     for (i = 0; i < NB; i++)
         sum[i][0] = 0;
-    ap(sum[0], si.cpu >= 4 ? "80486+" : si.cpu == 3 ? T386K : "80286");
+    p = CPUN;                           /* 18 Zeichen: ohne "Intel "      */
+    if (p && slen(p) > 18 && p[0] == 'I' && p[5] == ' ')
+        p += 6;
+    ap(sum[0], p ? p : si.cpu >= 4 ? "80486+" : si.cpu == 3 ? T386K : "80286");
+    sum[0][25] = 0;                     /* lange Markennamen, 18 sichtbar */
     if (si.fpu)
         ap(sum[0], si.fpu == 1 ? ", 80287" : si.cpu >= 4 ? ", FPU" :
                    si.cpu == 3 ? ", 80387" : ", 80287XL");
@@ -732,6 +750,10 @@ void main(void)
         puts("DosSysInfo fehlt im Kernel.\r\n");
         DosExit(1);
     }
+#ifdef CPU386
+    if (si.cpu >= 4)
+        cpu_name(&cn, 1);
+#endif
     DosMemInfo(&mi);
     rows = VioGetRows();
     if (skip(args)[0] == '/' && up(skip(args)[1]) == 'S') {
