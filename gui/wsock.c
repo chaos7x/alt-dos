@@ -95,6 +95,7 @@ static struct wsx {
     struct fapi_hostname hn;
     struct fapi_netif   nif;
     char   name[16];
+    char   ln[160];                 /* HOSTS: Dateiname, Zeile          */
     char   buf[WBUF];
 } wx;
 #define WSEL    SELOF((void FAR *)&wx)
@@ -951,7 +952,92 @@ static WORD own_addr(LPCSTR name)
     return n;
 }
 
-/* Namen aufloesen -> Zahl der IPv4-Adressen in hd.ad */
+/* naechstes Wort in wx.ln ab *i -> Anfang oder 0; endet mit 0 */
+static LPSTR hosts_word(WORD FAR *i)
+{
+    WORD k = *i, a;
+    while (wx.ln[k] == ' ' || wx.ln[k] == '\t')
+        k++;
+    a = k;
+    while (wx.ln[k] && wx.ln[k] != ' ' && wx.ln[k] != '\t')
+        k++;
+    if (wx.ln[k])
+        wx.ln[k++] = 0;
+    *i = k;
+    return k > a && wx.ln[a] ? (LPSTR)wx.ln + a : 0;
+}
+
+/* Eine Zeile "Adresse Name [Name ...]": Adresse nach hd.ad[n]. name: 1,
+   wenn sie den Namen nennt; name 0: 1, wenn sie die Adresse in hd.ad[0]
+   nennt, der erste Name steht dann in out */
+static WORD hosts_line(LPCSTR name, WORD n, LPSTR out)
+{
+    WORD i = 0;
+    LPSTR w = hosts_word(&i);
+    DWORD a;
+    if (!w || (a = inet_addr(w)) == 0xFFFFFFFFUL)       /* leer, IPv6    */
+        return 0;
+    if (!name) {
+        if (a != *(DWORD FAR *)hd.ad[0] || (w = hosts_word(&i)) == 0)
+            return 0;
+        fstrncpy(out, w, 64);
+        return 1;
+    }
+    while ((w = hosts_word(&i)) != 0)
+        if (!fstricmp(w, name)) {
+            fmemcpy((void FAR *)hd.ad[n], (void FAR *)&a, 4);
+            return 1;
+        }
+    return 0;
+}
+
+/* HOSTS wie bei den Netzbefehlen (apps/net.h): %ETC%\HOSTS, sonst
+   X:\DOS\SYSTEM\HOSTS (X = Laufwerk von COMSPEC) -> Zahl der Treffer */
+static WORD hosts(LPCSTR name, LPSTR out)
+{
+    WORD h, r, i, k = 0, n = 0;
+    BYTE skip = 0;
+    fmemcpy((void FAR *)wx.name, (const void FAR *)"ETC", 4);
+    r = fapi_sel(FAPI_GETENV, WSEL, WOFF(name), WOFF(ln), 128);
+    if (NK_FAILED(r) || !wx.ln[0]) {
+        fmemcpy((void FAR *)wx.name, (const void FAR *)"COMSPEC", 8);
+        r = fapi_sel(FAPI_GETENV, WSEL, WOFF(name), WOFF(ln), 128);
+        if (NK_FAILED(r) || wx.ln[1] != ':')
+            return 0;
+        fmemcpy((void FAR *)(wx.ln + 2), (const void FAR *)"\\DOS\\SYSTEM", 12);
+    }
+    k = fstrlen(wx.ln);
+    if (wx.ln[k - 1] != '\\')
+        wx.ln[k++] = '\\';
+    fmemcpy((void FAR *)(wx.ln + k), (const void FAR *)"HOSTS", 6);
+    h = fapi_sel(NK_OPEN, WSEL, WOFF(ln), 0, 0);
+    if (NK_FAILED(h))
+        return 0;
+    k = 0;
+    do {
+        r = fapi_sel(NK_READ, WSEL, h, WOFF(buf), WBUF);
+        if (NK_FAILED(r) || !r) {
+            r = 0;
+            wx.buf[0] = '\n';           /* letzte Zeile ohne Zeilenende */
+        }
+        for (i = 0; i < (r ? r : 1) && n < (name ? 4 : 1); i++) {
+            char c = wx.buf[i];
+            if (c == '\r' || c == '\n') {
+                wx.ln[k] = 0;
+                n += hosts_line(name, n, out);
+                k = skip = 0;
+            } else if (c == '#')
+                skip = 1;
+            else if (!skip && k < sizeof(wx.ln) - 1)
+                wx.ln[k++] = c;
+        }
+    } while (r && n < (name ? 4 : 1));
+    fapi_sel(NK_CLOSE, WSEL, h, 0, 0);
+    return n;
+}
+
+/* Namen aufloesen -> Zahl der IPv4-Adressen in hd.ad: eigener Name, HOSTS,
+   localhost, DNS */
 static WORD resolve(LPCSTR name)
 {
     WORD r, i, n = 0;
@@ -960,8 +1046,12 @@ static WORD resolve(LPCSTR name)
         fmemcpy((void FAR *)hd.ad[0], (void FAR *)&a, 4);
         return 1;
     }
-    if ((n = own_addr(name)) != 0)
+    if ((n = own_addr(name)) != 0 || (n = hosts(name, 0)) != 0)
         return n;
+    if (!fstricmp(name, "localhost")) {
+        *(DWORD FAR *)hd.ad[0] = 0x0100007FUL;
+        return 1;
+    }
     fstrncpy(wx.rs.name, name, sizeof(wx.rs.name));
     wx.rs.family = AF_INET;
     wx.rs.count = 0;
@@ -997,6 +1087,7 @@ struct hostent FAR * API gethostbyname(LPCSTR name)
 
 struct hostent FAR * API gethostbyaddr(LPCSTR a, short len, short type)
 {
+    char nm[64];
     if (!WK->up) {
         seterr(WSANOTINITIALISED);
         return 0;
@@ -1005,8 +1096,13 @@ struct hostent FAR * API gethostbyaddr(LPCSTR a, short len, short type)
         seterr(WSAEFAULT);
         return 0;
     }
-    /* kein Rueckwaertsaufloesen im Kernel: Name = Zahlenadresse */
+    /* HOSTS und localhost; das DNS fragt der Stapel nicht rueckwaerts,
+       sonst ist der Name die Zahlenadresse */
     fmemcpy((void FAR *)hd.ad[0], a, 4);
+    if (hosts(0, nm))
+        return mkhost(nm, 1);
+    if (*(DWORD FAR *)hd.ad[0] == 0x0100007FUL)
+        return mkhost("localhost", 1);
     return mkhost(inet_ntoa(*(const DWORD FAR *)a), 1);
 }
 

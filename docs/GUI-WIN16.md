@@ -2175,7 +2175,8 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
   und WSAAsyncGet* melden sich aus der Hauptschleife (`ws_poll`), die
   Get*-Aufträge werden gleich erledigt (DNS mit Frist im Kernel), die
   Nachricht kommt danach. Nur IPv4 (AF_INET), gethostbyaddr ohne
-  Rückwärtsauflösung (Name = Zahlenadresse), Dienste und Protokolle aus
+  DNS (seit 26.12.2026 Name aus HOSTS, sonst die Zahlenadresse;
+  gethostbyname liest HOSTS ebenso und kennt `localhost`), Dienste und Protokolle aus
   einer kleinen Tabelle. Sockets einer Task schließen bei WSACleanup und
   beim Taskende.
 - **DDEML** (`gui/ddeml.c`, 27 Aufrufe) wie bei Windows auf den
