@@ -1663,6 +1663,13 @@ IParseDisplayName, statische Objekte). 286-tauglich.
 (259) offen – Objekt-Manager (main c88525f1, 26.12.2026): `gui/packager/`
 (`osf_app`, `own_ne` in SYS), `gui/oleicon.c`, `pk_seed` in `gui/reg.c`,
 `has_server`/`ole_pic_from` in `gui/oledh.c`, `oleclip.c`. 286-tauglich.
+(260) offen – Zubehör und Empfangspuffer (main 060f343b, 8d6152d5,
+8d332a8f, 6cbfcbe9, 6bd21d27, 0c66f127, cd284efd, 26.12.2026): CHARMAP,
+CLIPBRD, SOL, TERMINAL, CALENDAR, WRITE (`apps/task_*.c`, `GuiFontList`,
+Bitmaps und CF_DIB für eigene Programme), Umlaute als Zugriffstasten,
+Puffer für COM1–COM4 `kernel/comirq.c` (Kernel, eigener Commit). Die
+Programme sind 286-tauglich, brauchen aber eine weitere Setup-Diskette
+(auf `main` Diskette 7).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
