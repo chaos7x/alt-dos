@@ -263,6 +263,26 @@ HWND API GetNextDlgGroupItem(HWND d, HWND c, BOOL prev)
    Druckknopf ueber den Dialog-Manager den Fokus, wird er Standardknopf
    (BS_DEFPUSHBUTTON), sonst der Knopf zu DM_GETDEFID; DM_GETDEFID selbst
    bleibt */
+/* WM_PAINT eines Steuerelements: mit DC in wParam (Delphi: BeginPaint hat
+   der Rahmen des Programms schon gerufen) dorthin zeichnen, sonst selbst.
+   Vorher blieb das Zahlenfeld von FontChart leer */
+short API GetClipBox(HDC h, LPRECT r);
+HDC ctl_bp(HWND h, WORD wp, void FAR *pv)
+{
+    struct paintst FAR *ps = pv;
+    if (wp && GetClipBox(wp, &ps->rc)) {
+        ps->hdc = wp;
+        ps->erase = 0;
+        GetClientRect(h, &ps->rc);
+        return wp;
+    }
+    return BeginPaint(h, pv);
+}
+void ctl_ep(HWND h, WORD wp, void FAR *pv)
+{
+    if (!wp || ((struct paintst FAR *)pv)->hdc != wp)
+        EndPaint(h, pv);
+}
 static WORD dlgc(HWND c) { return c ? (WORD)send_msg(c, WM_GETDLGCODE, 0, 0) : 0; }
 static void def_update(HWND d, HWND nf)
 {
@@ -1097,7 +1117,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         HGDIOBJ f = w->font;
         short fh = gfx_fh(f), ty = (t + b - fh) / 2, tw = mwid(f, w_text(w));
@@ -1174,7 +1194,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 frame(dc, (l + r - tw) / 2 - 3, ty, (l + r + tw) / 2 + 3, ty + fh, 8);
             break;
         }
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     case WM_SETFOCUS:                           /* 3.1 (R_DLG): Optionsfeld */
@@ -1362,7 +1382,7 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (m == WM_PAINT) {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom;
         WORD ss = (WORD)(w->style & 0x1F);
         BYTE fg = w->enabled ? 0 : 8;
@@ -1446,7 +1466,9 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                         y += fh;
                         continue;
                     }
-                    len = (w->style & 0x80) ? gfx_ftextw(f, lb, k) : mwid(f, lb);
+                    while ((len = (w->style & 0x80) ? gfx_ftextw(f, lb, k) : mwid(f, lb)) > maxw &&
+                           k && lb[k - 1] == ' ')
+                        lb[--k] = 0;            /* Leerzeichen am Ende zaehlen */
                     k = ss == 1 ? (l + r - len) / 2 : ss == 2 ? r - len : l;
                     stxt(dc, f, k, y, lb, fg, w->style & 0x80);
                 }
@@ -1458,7 +1480,7 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             }
         }
         gfx_ptight(0);
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     return DefWindowProc(h, m, wp, lp);
@@ -1963,7 +1985,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
+        HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
         WORD i, p = lb_page(l, w);
         int foc = GetFocus() == h;
         RECT rc;
@@ -2014,7 +2036,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         LBPS(l)[0] = l->top;
         LBPS(l)[1] = l->cur;
         LBPS(l)[2] = 1;
-        EndPaint(h, (void FAR *)&ps);
+        ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
     case WM_SETFOCUS:
