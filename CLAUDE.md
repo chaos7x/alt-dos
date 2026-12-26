@@ -1596,6 +1596,10 @@ RICHED32 aus demselben Commit gehört zu Win32s, nicht für 5.x.
 `gui/wsock.c`); reiner C-Code, 286-tauglich, Kernel unberührt. Neue
 Funktion, also nicht für 5.7. `docs/NETZWERK.md` auf main „Schleife“. Der
 dritte Commit (b2cfa411) ist Win32s, nicht für 5.x.
+(247) offen – Plattencontroller (main 9a9c1543, 77b2658e, 96ba18c7,
+26.12.2026): `WD33C93.SYS` (Maynard, ISA, nur 286-Befehle) und
+`/CMD640` in `IDE.SYS` gehen auf dem 286; NCR5380 mit Speicherfenster
+nur mit `DH_PHYSMAP`. EISA- und PCI-Treiber nicht übernehmen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
