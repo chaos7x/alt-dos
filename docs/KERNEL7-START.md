@@ -2,8 +2,8 @@
 # Erster Startversuch des 7.x-Kernels
 
 Stand 26.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
-danach „Threads und Scheduler“, „Erstes Programm in Ring 3“ und
-„Tastatur und Festplatte“). Der erste 7.0-Code: ein kleiner
+danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
+„Tastatur und Festplatte“ und „Schreiben auf FAT“). Der erste 7.0-Code: ein kleiner
 32-Bit-Kernel, der startet, Schutz und Speicher einrichtet, Text ausgibt,
 Threads nach Vorrang laufen lässt und Programme in Ring 3 von der
 Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er über
@@ -12,7 +12,7 @@ einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
 16-Bit-Kernel sind unberührt.
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
-nicht vorhanden: Schreiben auf Platten, DMA, GPT, Diskettenzugriff nach dem
+nicht vorhanden: DMA, GPT, Diskettenzugriff nach dem
 Start, UEFI-Start, FAPI32. Nur die Befehlszeile kommt mit dem Kernel
 (`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist.
 
@@ -77,11 +77,12 @@ Befehlszeile. Neues nur hinten.
 | `kobj.c` | Verweise auf Kernelobjekte, Handles |
 | `vm.c`, `proc.c` | Adressraum, Prozesse, ELF-Lader (`include/proc.h`) |
 | `syscall.c`, `include/nkapi.h` | Kernelaufrufe der nativen API |
-| `cache.c`, `include/fs.h` | gemeinsamer Seiten-Cache, Pfade |
+| `cache.c`, `include/fs.h` | gemeinsamer Seiten-Cache |
+| `file.c` | Pfade, Dateien ändern, verzögertes Sichern |
 | `blk.c`, `fat.c`, `utf.c` | Partitionen und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
 | `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `mkdisk.py`, `shelltest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `shelltest.py`, `writetest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -196,8 +197,8 @@ und das muss nicht der Verursacher sein.
   (Verfahren aus `IDE.SYS` der 6.x, neu geschrieben). Bei Fehlern Reset und
   bis zu vier Versuche. Der Reihe nach gelesene Dateien holt der Cache acht
   Seiten voraus.
-- **FAT12/16/32** mit langen Namen, nur lesend. Beschädigte Strukturen
-  ergeben `NK_E_IO`.
+- **FAT12/16/32** mit langen Namen, lesend und schreibend (nächster
+  Abschnitt). Beschädigte Strukturen ergeben `NK_E_IO`.
 - **Buchstaben** vorerst wie bei DOS: erst die primären Partitionen aller
   Platten, dann die logischen, ab C:. Die feste Tabelle im System
   (`docs/KERNEL-7X.md`) kommt später.
@@ -210,18 +211,61 @@ und das muss nicht der Verursacher sein.
   können darauf warten wie auf jedes andere Objekt; Strg+C ist ein eigenes
   Ereignis (`NKO_BREAK`), Strg+Alt+Entf startet neu. Tote Tasten und Maus
   fehlen.
-- **Befehlszeile** (`prog/shell.c`): DIR, CD, TYPE, VOL, MEM, CLS, HELP,
-  Laufwerkswechsel, Programme (`.ELF`) mit Argumenten, Verlauf; Strg+C
+- **Befehlszeile** (`prog/shell.c`): DIR, CD, TYPE, COPY, DEL, REN (auch
+  zum Verschieben), MD, RD, VOL, MEM, CLS, HELP, Umleitung mit `>` und
+  `>>`, Laufwerkswechsel, Programme (`.ELF`) mit Argumenten, Verlauf; Strg+C
   beendet das laufende Programm. Sie ist zum Ausprobieren da und kein CMD:
   Das wird ein FAPI32-Programm. Namen mit Zeichen außerhalb der CP437
   zeigt sie mit `?` und kann sie nicht öffnen.
 
-Bewusst noch offen: Schreiben, DMA, LBA48, GPT, ATAPI, Wechselmedien;
+Bewusst noch offen: DMA, LBA48, GPT, ATAPI, Wechselmedien;
 während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
 ihre Seite nicht im Cache liegt.
 Tastatur und Strg+C gehören noch keinem Vordergrundprogramm: Jedes Programm
 kann auf Strg+C warten und es der Befehlszeile wegnehmen (auslösen kann es
 nur die Tastatur). Das regelt später der Konsolendienst.
+
+## Schreiben
+
+- **Zuerst in den Cache:** Was ein Programm schreibt, sehen alle sofort,
+  denn es sind dieselben Seiten. Nach 1,5 s bringt ein eigener Thread das
+  Geänderte auf die Platte, zusammenhängende Stücke mit einem Auftrag. Mehr
+  als ein Achtel des Speichers (höchstens 2 MB) wartet nie: Dann schreibt
+  der Rufer selbst, bevor er weitermacht. `NK_SYNC` sichert sofort.
+- **Reihenfolge für den Stromausfall:** erst die Daten, dann die belegten
+  Cluster in beiden FATs, dann die Verzeichnisse, zuletzt freigegebene
+  Cluster; dazwischen leert der Treiber den Schreibpuffer der Platte (FLUSH
+  CACHE, falls sie ihn kennt). Gelöschtes wird erst wieder belegt, wenn das
+  Löschen auf der Platte steht. Bricht es mittendrin ab, bleiben Cluster
+  übrig, die zu keiner Datei gehören; Gesichertes ist vollständig da, und
+  keine Datei zeigt auf fremden Inhalt.
+- **Umbenennen und Ersetzen** (`NKR_REPLACE`): Eine Datei lässt sich in
+  einem Schritt gegen eine neue Fassung tauschen, nach einem Ausfall ist die
+  alte oder die neue da. Ausnahme bei FAT: Liegen alter und neuer Name in
+  verschiedenen Sektoren, kann die Datei unter beiden Namen stehen; `fsck`
+  meldet dann doppelt belegte Cluster. COPY über eine vorhandene Datei
+  arbeitet so.
+- **„Sauber abgemeldet“:** Vor der ersten Änderung löscht der Kernel das
+  Kennzeichen in der FAT (FAT16/32), nach 3 s Ruhe setzt er es wieder und
+  trägt bei FAT32 die freien Cluster nach. Wer dann ausschaltet, braucht
+  keine Prüfung. War das Laufwerk schon beim Start nicht sauber, bleibt es
+  dabei; ein CHKDSK für die 7.x gibt es noch nicht.
+- **Strg+Alt+Entf** sichert erst und startet dann neu; beim zweiten Mal
+  sofort.
+- **Schreibfehler:** Lässt sich etwas trotz vier Versuchen nicht schreiben,
+  nimmt das Laufwerk bis zum Neustart nichts mehr an, mit Meldung. Lesen geht
+  weiter, die anderen Laufwerke auch.
+- **Schutz:** Offene Dateien lassen sich nicht löschen, laufende Programme
+  nicht ändern (`NK_E_BUSY`), Dateien mit Schreibschutz weder noch
+  (`NK_E_DENIED`). Namen mit Punkt oder Leerzeichen am Ende lehnt der
+  Kernel ab, weil DOS sie nicht öffnen könnte.
+- **Aufrufe:** neue Flags für `NK_OPEN` (`NKF_*`), `NK_WRITE` auch auf
+  Dateien, dazu `NK_REMOVE`, `NK_RENAME`, `NK_SETINFO` (Größe, Attribute,
+  Zeit) und `NK_SYNC`: 28 von 32 Nummern, die der Filter fasst.
+
+Noch offen: Beim Sichern wartet, wer auf demselben Laufwerk etwas liest, das
+nicht im Cache liegt. Eine offene Datei zu löschen und weiter zu benutzen
+(POSIX) geht noch nicht. Laufwerksbezeichnung und FORMAT fehlen.
 
 ## Kosten
 
@@ -241,11 +285,16 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
-- **Platte, FAT, Cache, Tastatur:** 9 KB Code (`cache`, `blk`, `fat`,
+- **Schreiben:** 13 KB Code (davon 6,5 KB im FAT-Teil), dazu 4 KB in der
+  Befehlszeile. `ATDOS.SYS` hat damit 83,6 KB, der Kernel im RAM 68 KB Code
+  und 28 KB Daten. Eine geänderte Seite kostet keinen Speicher zusätzlich,
+  der Schreib-Thread 4 KB Stapel. Belegt sind auf dem 486 mit 32 MB, wenn
+  die Befehlszeile wartet, 236 KB.
+- **Platte, FAT, Cache, Tastatur** (Stand nur lesend): 9 KB Code (`cache`, `blk`, `fat`,
   `utf`, `ide`, `kbd`), 3 KB für die neuen Aufrufe und Bereiche, dazu
-  12 KB im Abbild für die Befehlszeile. `ATDOS.SYS` hat jetzt 67,6 KB, der Kernel im RAM
-  52 KB Code und 28 KB Daten.
-- **Belegt, wenn die Befehlszeile wartet:** 220 KB auf dem 486 mit 32 MB;
+  12 KB im Abbild für die Befehlszeile. `ATDOS.SYS` hatte 67,6 KB,
+  der Kernel im RAM 52 KB Code und 28 KB Daten.
+- **Belegt, wenn die Befehlszeile wartet** (Stand nur lesend): 220 KB auf dem 486 mit 32 MB;
   100 KB davon kommen nach dem Start dazu (Befehlszeile, Threads, 32 KB
   Vorräte, die gehaltene FAT-Seite).
 - **Cache:** 32 Byte Verwaltung je Seite (0,8 %), nur für belegte Seiten.
@@ -278,6 +327,9 @@ Tempo, gemessen in 86Box:
 | zu einem anderen Prozess und zurück (Ereignisse) | 139 µs | 16 µs |
 | Datei mit 5 MB lesen, von der Platte | 2,2 MB/s | 6,5 MB/s |
 | dieselbe, soweit sie im Cache liegt | 36 MB/s | 265 MB/s |
+| Datei mit 4 MB neu schreiben und sichern | 1,6 MB/s | 5,8 MB/s |
+| dieselbe überschreiben und sichern | 1,9 MB/s | 6,6 MB/s |
+| kleine Datei anlegen, schreiben, schließen | 4,6 ms | 0,5 ms |
 | Schlafender läuft wieder, während ein anderer im Kernel rechnet | 86 µs, längstens 88 | 38 µs, längstens 43 |
 
 Der kurze Weg für freie Mutexe und die eingebetteten Interruptsperren
@@ -288,7 +340,7 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
-**QEMU** (`kernel7/test.sh`, 25 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 29 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -320,18 +372,45 @@ von drei Threads zugleich, 500-mal an beliebiger Stelle; Programm von der
 Platte; der Cache macht einem Programm Platz, das fast allen Speicher
 belegt, und Lesen geht dann weiter.
 
+`TEST=WRITE` (486 mit 2, 3, 4 und 16 MB, Pentium II mit 256 MB; dazu
+86Box) läuft in Ring 3 (`prog/wtest.c`) auf allen vier Laufwerken: 15 Arten
+von Namen, verbotene Namen, Anhängen, Lücken, Kürzen, falsche Zeiger,
+Attribute, Umbenennen und Verschieben, 300 Dateien in einem Verzeichnis,
+1.500 zufällige Schritte gegen eine Kopie im Speicher, drei Threads
+zugleich, Laufwerk und Stammverzeichnis voll. `writetest.py` prüft danach
+mit fremden Werkzeugen: `fsck.fat` ohne Befund, beide FATs gleich,
+Kennzeichen „sauber“, 116 neue Dateien gegen ihre CRC-32, die alten
+unverändert. Dazu:
+
+- **Ausschalten mittendrin** (`TEST=CRASH`, zwölf Läufe je Durchgang, 486
+  mit 2 und 8 MB): Ein Programm legt an, ersetzt und löscht ohne Pause, QEMU
+  wird zu einem zufälligen Zeitpunkt beendet. Alles als gesichert Gemeldete
+  war vollständig da; `fsck.fat` fand höchstens übrige Cluster, eine
+  ältere zweite FAT oder den doppelten Namen von oben.
+- **Sektor nicht beschreibbar:** D: meldet sich ab, die anderen drei
+  Laufwerke bestehen die ganze Prüfung.
+
+Mit 2 MB fand die Prüfung einen echten Fehler: Beim Löschen einer Datei mit
+36 MB auf FAT32 ging der Speicher für die geänderte FAT aus, und Cluster
+blieben belegt. Seitdem wird die FAT dabei zwischendurch geschrieben. In
+86Box fiel auf dem 486 eine Bremse auf: Beim Anhängen an große Dateien lief
+der Kernel deren Clusterkette immer wieder von vorn ab; das Ende merkt er
+sich jetzt eigens.
+
 `shelltest.py` bedient die Befehlszeile über die Tastatur: alle Befehle,
 Verlauf, Strg+C, zwei defekte Sektoren (in einer Datei und mitten in einem
-Programm), Strg+Alt+Entf, am Ende fehlt kein Speicher. Einmalig dazu 32
+Programm), Strg+Alt+Entf (danach `fsck.fat` ohne Befund), am Ende fehlt
+kein Speicher. Einmalig dazu 32
 Läufe von `TEST=DISK` mit zufällig beschädigten FATs, Verzeichnissen und
-Bootsektoren auf der zweiten Platte: kein Absturz, kein Hänger.
+Bootsektoren auf der zweiten Platte: kein Absturz, kein Hänger; ebenso 15
+Läufe von `TEST=WRITE`.
 
 **86Box:**
 
 | Maschine | Ergebnis |
 |---|---|
-| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads und Platten ohne Fehler, Uhr höchstens 2,7 ms in 5 s; Befehlszeile bedient; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
-| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads und Platten ohne Fehler; Befehlszeile bedient; Uhr +0,4 und +3,4 ms in 5 s |
+| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler, Uhr höchstens 2,7 ms in 5 s; Befehlszeile bedient; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
+| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler (alle Laufwerke danach mit `fsck.fat` ohne Befund); mittendrin ausgeschaltet, 41 gesicherte Dateien vollständig; Befehlszeile bedient; Uhr +0,4 und +3,4 ms in 5 s |
 | dieselbe Maschine mit i486SX/33 ohne FPU | Prüfung der Programme ohne Fehler (Stand 82795af9); wer rechnet, endet mit Ausnahme 7 (ein FPU-Emulator fehlt noch) |
 | ASUS 386, 386DX/40, 4 MB | hält wie gewollt mit der Meldung, dass ein 486 nötig ist (c403d65) |
 
@@ -347,7 +426,8 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Schreiben auf FAT, damit das System Dateien anlegen kann.
-2. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
-3. Die erste Bibliothek über der nativen API (FAPI32) und CMD als erstes
+1. Die erste Bibliothek über der nativen API (FAPI32) und CMD als erstes
    Programm darauf.
+2. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
+3. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
+   einem Ausfall aufräumt.

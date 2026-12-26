@@ -38,7 +38,7 @@ static uint32_t len(const char *s)
         n++;
     return n;
 }
-static void out(const char *s) { nk3(NK_WRITE, 1, s, len(s)); }
+static void out(const char *s) { nk_write(1, s, len(s)); }
 static void num(uint32_t v, unsigned base)
 {
     char b[12], *p = b + sizeof b;

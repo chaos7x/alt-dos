@@ -84,6 +84,7 @@ uint32_t    hal_timer_loss(void);       /* gemessen, siehe irq.c */
 #define HAL_CLOCK_HZ 1193182UL
 uint64_t    hal_clock(void);
 void        hal_timer_set(uint64_t when);
+uint32_t    hal_rtc_time(void);         /* Sekunden seit 1970, wie eingestellt */
 unsigned    hal_rtc_second(void);       /* Sekunde der CMOS-Uhr, 0-59 */
 static inline uint64_t hal_ms(uint32_t ms)      /* Dauer in Schritten */
 {

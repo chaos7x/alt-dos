@@ -4,7 +4,7 @@
 Antworten, samt einer Platte mit zwei defekten Sektoren.
 
   shelltest.py bauverzeichnis plattenverzeichnis [qemu-Schalter]"""
-import os, re, shutil, socket, subprocess, sys, tempfile, time
+import os, re, shutil, socket, struct, subprocess, sys, tempfile, time
 
 bau, platten = sys.argv[1:3]
 T = tempfile.mkdtemp()
@@ -12,7 +12,7 @@ log, mon = T + '/log', T + '/mon'
 # Taste je Zeichen, QEMU nennt US-Namen
 M = {' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
      '/': 'shift-7', 'z': 'y', 'y': 'z', 'ö': 'semicolon', 'ä': 'apostrophe',
-     'ü': 'bracket_left', 'ß': 'minus'}
+     'ü': 'bracket_left', 'ß': 'minus', '>': 'shift-less', '"': 'shift-2'}
 
 # defekt: Seite 1 von PTEST.ELF und die Mitte von "mittel ..." auf C:
 d0 = open(platten + '/d0.img', 'rb').read()
@@ -20,7 +20,8 @@ elf = open(bau + '/ptest.elf', 'rb').read()
 defekt = [d0.index(elf[4096:4608]) // 512]
 liste = open(platten + '/mittel.bin', 'rb').read()
 defekt.append(d0.index(liste[30208:30720]) // 512)
-shutil.copy(platten + '/d0.img', T + '/d0.img')
+shutil.copy(platten + '/d0.img', T)
+shutil.copy(platten + '/d1.img', T)
 drive = ('if=ide,index=0,driver=raw,file.driver=blkdebug,file.image.driver=file,'
          f'file.image.filename={T}/d0.img')
 for i, s in enumerate(defekt):
@@ -32,7 +33,7 @@ q = subprocess.Popen(
      '-boot', 'a',
      '-drive', f'file={bau}/atdos7-fd.img,if=floppy,format=raw,snapshot=on',
      '-drive', drive,
-     '-drive', f'file={platten}/d1.img,index=1,format=raw,snapshot=on',
+     '-drive', f'file={T}/d1.img,index=1,format=raw',
      *sys.argv[3:]], stderr=subprocess.DEVNULL)
 bad = 0
 at = 0
@@ -76,7 +77,7 @@ def cmd(line, want, what=None):
 wait(r'>', 'Start')
 s = socket.socket(socket.AF_UNIX)
 s.connect(mon)
-cmd('VOL', r'C: +63 MB  FAT .*\n.*D: .*FAT12\n.*E: .*FAT32\n.*F: .*FAT16\n[^>]*>')
+cmd('VOL', r'C: +63 MB, +\d+ MB frei  FAT .*\n.*D: .*FAT12\n.*E: .*FAT32\n.*F: .*FAT16\n[^>]*>')
 cmd('cd e:\\ünter ordner/zwei', r'E:\\ünter ordner\\zwei>')
 cmd('dir', r'700  Größe .uro.txt\n +1 Dateien[^>]*>')
 cmd('cd ..', r'E:\\ünter ordner>')
@@ -99,6 +100,29 @@ for _ in range(2):
     wait(r'\^C\n[^>]*>', 'Strg+C')
     if not _:
         frei = cmd('mem', r'(\d+) KB frei[^>]*>')
+# schreiben
+cmd('c:', r'C:\\>')
+cmd('md neuer ordner', r'C:\\>')
+cmd('md neuer ordner', r'Gibt es schon[^>]*>')
+cmd('copy g4097.bin "neuer ordner"', r'Kopiert[^>]*>')
+cmd('copy hallo.elf "neuer ordner\\grüße aus c.elf"', r'Kopiert[^>]*>')
+cmd('copy hallo.elf "neuer ordner\\g4097.bin"', r'Kopiert[^>]*>')
+cmd('cd neuer ordner', r'C:\\neuer ordner>')
+cmd('rd c:\\neuer ordner', r'nicht leer[^>]*>')
+cmd('c:hallo in eine datei > a.txt', r'>')
+cmd('dir >> a.txt', r'ordner>')
+cmd('type a.txt', r'Argumente: in eine datei\n[^>]*g4097.bin\n[^>]*grüße aus c.elf\n'
+    r'[^>]*a.txt\n +3 Dateien[^>]*>')
+cmd('ren a.txt "b c.txt"', r'>')
+cmd('ren "b c.txt" ..\\weg.txt', r'>')
+cmd('ren c:\\weg.txt d:\\weg.txt', r'innerhalb eines[^>]*>')
+cmd('del ..\\weg.txt', r'>')
+cmd('type c:\\weg.txt', r'Nicht gefunden[^>]*>')
+cmd('copy c:\\gross.bin d:\\eins', r'Kopiert[^>]*>')
+cmd('copy c:\\gross.bin d:\\zwei', r'voll[^>]*>')
+cmd('type d:\\zwei', r'Nicht gefunden[^>]*>')
+cmd('dir', r' 2 Dateien[^>]*>')
+frei = cmd('mem', r'(\d+) KB frei[^>]*>')
 # defekte Sektoren
 for c in 'type c:\\mittel mit langem namen.dat':
     keys(M.get(c, c))
@@ -130,6 +154,16 @@ else:
 if q.poll() is None:
     q.kill()
 q.wait()
+# vor dem Neustart ist alles gesichert: C: und D: ohne Befund, C: "sauber"
+for n in (0, 1):
+    d = open(f'{T}/d{n}.img', 'rb').read()
+    a, k = struct.unpack_from('<II', d, 0x1C6)
+    d = d[a * 512:(a + k) * 512]
+    open(T + '/p.img', 'wb').write(d)
+    r = subprocess.run(['fsck.fat', '-n', T + '/p.img'], capture_output=True)
+    if r.returncode or not n and not d[struct.unpack_from('<H', d, 14)[0] * 512 + 3] & 0x80:
+        print(f'  FEHLER Platte {n} nach dem Neustart:', r.stdout.decode('latin-1'))
+        bad += 1
 shutil.rmtree(T)
 print(f'TEST SHELL: {bad} Fehler, ' + ('FEHLER' if bad else 'OK'))
 sys.exit(bad != 0)

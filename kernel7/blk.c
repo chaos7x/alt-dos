@@ -41,6 +41,9 @@ static void mount(struct blkdev *b, uint32_t start, uint32_t sectors)
     v->dev = b;
     v->start = start;
     v->sectors = sectors;
+    list_init(&v->dirty);
+    list_init(&v->mdirty);
+    list_init(&v->changed);
     v->fs = &fat_ops;                   /* bisher das einzige */
     v->meta = vnode_get(v, &meta);
     if (v->meta && !v->fs->mount(v)) {

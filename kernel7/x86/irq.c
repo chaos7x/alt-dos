@@ -223,6 +223,39 @@ unsigned hal_rtc_second(void)
     return b & 4 ? v : (v >> 4) * 10 + (v & 15);
 }
 
+static unsigned rtc(uint8_t reg)
+{
+    outb(0x70, reg);
+    return inb(0x71);
+}
+
+uint32_t hal_rtc_time(void)
+{
+    static const uint8_t reg[6] = { 0, 2, 4, 7, 8, 9 };
+    static const uint16_t tage[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243,
+                                     273, 304, 334 };
+    unsigned v[6], b, pm, i, y, d;
+    do {                                /* zweimal gleich: kein Uebertrag */
+        v[0] = hal_rtc_second();
+        for (i = 1; i < 6; i++)
+            v[i] = rtc(reg[i]);
+        b = rtc(0x0B);
+    } while (hal_rtc_second() != v[0]);
+    pm = v[2] & 0x80;
+    v[2] &= 0x7F;
+    if (!(b & 4))
+        for (i = 1; i < 6; i++)
+            v[i] = (v[i] >> 4) * 10 + (v[i] & 15);
+    if (!(b & 2))                       /* 12 Stunden */
+        v[2] = v[2] % 12 + (pm ? 12 : 0);
+    if (v[4] < 1 || v[4] > 12)
+        return 0;
+    y = v[5] + (v[5] < 80 ? 2000 : 1900);
+    d = (y - 1970) * 365 + (y - 1969) / 4 + tage[v[4] - 1] + v[3] - 1 +
+        (v[4] > 2 && !(y & 3));
+    return d * 86400UL + v[2] * 3600UL + v[1] * 60UL + v[0];
+}
+
 /* STI wirkt erst nach dem naechsten Befehl: kein Interrupt geht zwischen
  * der letzten Pruefung und HLT verloren, wenn der Rufer mit CLI prueft. */
 void hal_idle(void)

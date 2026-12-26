@@ -8,6 +8,7 @@
 #define LINE    76
 #define NHIST   8
 #define ROWS    22
+#define BLOCK   32768                   /* COPY */
 
 uint16_t cp437_uni(uint8_t c);          /* utf.c, wie im Kernel */
 uint32_t utf8_put(char *d, uint16_t u);
@@ -44,7 +45,14 @@ static uint32_t len(const char *s)
         n++;
     return n;
 }
-static void outn(const char *s, uint32_t n) { nk3(NK_WRITE, 1, s, n); }
+static int32_t outh = 1;                /* > Datei: deren Handle */
+static int32_t outerr;
+static void outn(const char *s, uint32_t n)
+{
+    int32_t r = nk_write(outh, s, n);
+    if (r < (int32_t)n && !outerr)
+        outerr = r < 0 ? r : NK_E_FULL;
+}
 static void out(const char *s) { outn(s, len(s)); }
 
 /* rechtsbuendig in w Stellen */
@@ -95,7 +103,7 @@ static void newline(void)
     out("\n");
     if (nk_wait1(brk, 0) == 0)
         stop = 1;
-    if (++rows < ROWS || stop)
+    if (outh != 1 || ++rows < ROWS || stop)
         return;
     out("-- weiter mit einer Taste --");
     if (!key())
@@ -106,15 +114,24 @@ static void newline(void)
 
 static void error(int32_t r)
 {
+    int32_t alt = outh;
+    outh = 1;                           /* Fehler immer auf den Schirm */
     switch (r) {
     case NK_E_NOTFOUND: out("Nicht gefunden"); break;
     case NK_E_IO:       out("Datenträger nicht lesbar"); break;
+    case NK_E_EXISTS:   out("Gibt es schon"); break;
+    case NK_E_FULL:     out("Datenträger voll"); break;
+    case NK_E_DENIED:   out("Zugriff verweigert"); break;
+    case NK_E_BUSY:     out("Wird gerade benutzt"); break;
+    case NK_E_NOTEMPTY: out("Verzeichnis ist nicht leer"); break;
+    case NK_E_VOLUME:   out("Geht nur innerhalb eines Laufwerks"); break;
     case NK_E_NOMEM:    out("Kein Speicher frei"); break;
     case NK_E_FORMAT:   out("Das ist kein Programm für AT-DOS 7"); break;
     case NK_E_ARG:      out("Ungültige Angabe"); break;
     default:            out("Fehler "); num((uint32_t)-r, 1, ' ');
     }
     out("\n");
+    outh = alt;
 }
 
 /* --- Pfade -------------------------------------------------------------- */
@@ -160,7 +177,7 @@ static int full(char *d, const char *s)
     return 1;
 }
 
-static char path[NK_PATHMAX];
+static char path[NK_PATHMAX], path2[NK_PATHMAX];
 
 static int32_t open(const char *arg, struct nk_fileinfo *i)
 {
@@ -289,6 +306,154 @@ ende:
     nk1(NK_CLOSE, h);
 }
 
+/* --- Dateien aendern ---------------------------------------------------- */
+
+static int32_t open2(uint32_t flags)
+{
+    return nk3(NK_OPEN, path2, len(path2), flags);
+}
+
+/* path2 = Ziel; ist es ein Verzeichnis, kommt der Name aus path dazu */
+static int32_t target(const char *arg)
+{
+    struct nk_fileinfo i;
+    uint32_t n, k;
+    int32_t h;
+
+    if (!full(path2, *arg ? arg : "."))
+        return NK_E_ARG;
+    h = open2(0);
+    if (h < 0)
+        return h == NK_E_NOTFOUND ? 0 : h;
+    nk2(NK_FILEINFO, h, &i);
+    nk1(NK_CLOSE, h);
+    if (!(i.attr & NKA_DIR))
+        return 0;
+    n = len(path2);
+    if (path2[n - 1] != '\\')
+        path2[n++] = '\\';
+    for (k = len(path); path[k - 1] != '\\'; k--)
+        ;
+    if (n + len(path + k) >= NK_PATHMAX)
+        return NK_E_ARG;
+    memcpy(path2 + n, path + k, len(path + k) + 1);
+    return 0;
+}
+
+static void copy(const char *von, const char *nach)
+{
+    static char ziel[NK_PATHMAX];
+    char *b = 0;                        /* nur geliehen */
+    struct nk_fileinfo i;
+    int32_t h = open(von, &i), z = -1, r, n = 0;
+    uint32_t k;
+    int ersetzen = 0;
+
+    if (h < 0) {
+        error(h);
+        return;
+    }
+    r = i.attr & NKA_DIR ? NK_E_ARG : target(nach);
+    if (!r) {
+        z = r = open2(NKF_CREATE | NKF_EXCL | NKF_WRITE);
+        if (r == NK_E_EXISTS) {
+            /* Erst daneben, dann in einem Schritt tauschen: bricht es ab,
+             * ist die alte Datei noch da */
+            ersetzen = 1;
+            memcpy(ziel, path2, len(path2) + 1);
+            for (k = len(path2); path2[k - 1] != '\\'; k--)
+                ;
+            memcpy(path2 + k, "~COPY.TMP", 10);
+            z = r = open2(NKF_CREATE | NKF_TRUNC | NKF_WRITE);
+        }
+    }
+    if (z >= 0) {
+        r = nk3(NK_MEM_ALLOC, 0, BLOCK, NKP_R | NKP_W);
+        b = r < 0 ? 0 : (char *)r;
+        while (r >= 0 && !stop && (n = nk5(NK_READ, h, NK_U(b), BLOCK,
+                                           NK_POS, NK_POS)) > 0) {
+            r = nk_write(z, b, (uint32_t)n);
+            if (r < n) {                /* halb geschrieben: voll */
+                r = r < 0 ? r : NK_E_FULL;
+                break;
+            }
+            if (!nk_wait1(brk, 0))
+                stop = 1;
+        }
+        if (n < 0)
+            r = n;
+        i.attr &= NKA_READONLY | NKA_HIDDEN | NKA_SYSTEM | NKA_ARCHIVE;
+        if (r >= 0 && !stop)
+            r = nk3(NK_SETINFO, z, &i, NKI_ATTR | NKI_TIME);
+        nk1(NK_CLOSE, z);
+        if (r >= 0 && !stop && ersetzen)
+            r = nk5(NK_RENAME, NK_U(path2), len(path2), NK_U(ziel), len(ziel),
+                    NKR_REPLACE);
+        if (r < 0 || stop)
+            nk2(NK_REMOVE, path2, len(path2));
+        if (b)
+            nk2(NK_MEM_FREE, b, BLOCK);
+    }
+    nk1(NK_CLOSE, h);
+    if (r < 0)
+        error(r);
+    else
+        out(stop ? "^C, nichts kopiert\n" : "Kopiert\n");
+}
+
+/* REN alt neu: neu ohne Pfad bleibt im Verzeichnis, mit Pfad zieht es um */
+static void ren(const char *von, const char *nach)
+{
+    int32_t r = NK_E_ARG;
+    uint32_t k;
+
+    for (k = 0; nach[k] && nach[k] != '\\' && nach[k] != '/' &&
+                nach[k] != ':'; k++)
+        ;
+    if (*nach && full(path, von)) {
+        if (nach[k])
+            r = target(nach);
+        else {
+            uint32_t n = len(path);
+            memcpy(path2, path, n);
+            while (path2[n - 1] != '\\')
+                n--;
+            for (k = 0; nach[k] && n < NK_PATHMAX - 4; k++)
+                n += utf8_put(path2 + n, cp437_uni((uint8_t)nach[k]));
+            path2[n] = 0;
+            r = 0;
+        }
+    }
+    if (!r)
+        r = nk5(NK_RENAME, NK_U(path), len(path), NK_U(path2), len(path2), 0);
+    if (r)
+        error(r);
+}
+
+static void del(const char *arg, int dir)       /* DEL, RD */
+{
+    struct nk_fileinfo i;
+    int32_t h = *arg ? open(arg, &i) : NK_E_ARG;
+    if (h >= 0) {
+        nk1(NK_CLOSE, h);
+        h = !(i.attr & NKA_DIR) == !dir ? nk2(NK_REMOVE, path, len(path))
+                                        : NK_E_ARG;
+    }
+    if (h < 0)
+        error(h);
+}
+
+static void md(const char *arg)
+{
+    int32_t h = *arg && full(path, arg)
+                ? nk3(NK_OPEN, path, len(path),
+                      NKF_CREATE | NKF_EXCL | NKF_DIR) : NK_E_ARG;
+    if (h < 0)
+        error(h);
+    else
+        nk1(NK_CLOSE, h);
+}
+
 static void vol(void)
 {
     struct nk_volinfo v;
@@ -299,7 +464,9 @@ static void vol(void)
             name[0] = (char)c;
             out(name);
             num(v.total_kb >> 10, 6, ' ');
-            out(" MB  ");
+            out(" MB, ");
+            num(v.free_kb >> 10, 5, ' ');
+            out(" MB frei  ");
             out(v.fs);
             out("  ");
             out(v.label);
@@ -318,6 +485,7 @@ static void mem(void)
     num(s.free_pages * 4, 8, ' '); out(" KB frei, davon ");
     num(s.cache_pages * 4, 1, ' ');
     out(" KB als Zwischenspeicher genutzt\n");
+    num(s.dirty_pages * 4, 8, ' '); out(" KB noch nicht auf der Platte\n");
     num(s.procs, 8, ' '); out(" Prozesse, ");
     num(s.threads, 1, ' '); out(" Threads\n");
 }
@@ -326,8 +494,13 @@ static void help(void)
 {
     out("DIR [Pfad]   Verzeichnis zeigen        CD [Pfad]   wechseln\n"
         "TYPE Datei   Text zeigen               D:          Laufwerk wechseln\n"
+        "COPY von nach                          DEL Datei   löschen\n"
+        "REN alt neu  umbenennen, verschieben   MD, RD      Verzeichnis anlegen, "
+        "löschen\n"
         "VOL          Laufwerke                 MEM         Speicher\n"
         "CLS          Bild löschen              HELP        diese Übersicht\n"
+        "Befehl > Datei schreibt die Ausgabe in eine Datei, >> hängt sie an. "
+        "Namen mit\nLeerzeichen bei zwei Angaben in \"...\".\n"
         "Alles andere startet ein Programm (.ELF), aus dem Verzeichnis oder "
         "aus C:\\\n"
         "Strg+C beendet das laufende Programm, Strg+Alt+Entf startet neu.\n");
@@ -337,7 +510,7 @@ static void help(void)
 
 static int32_t start(const char *name, const char *args)
 {
-    struct nk_start s = { .std = { 0, 1, -1 }, .filter = NK_ALLCALLS };
+    struct nk_start s = { .std = { 0, outh, -1 }, .filter = NK_ALLCALLS };
     static char file[LINE + 8];
     uint32_t n = len(name), k;
     int32_t h = NK_E_NOTFOUND;
@@ -482,10 +655,51 @@ static int is(const char *a, const char *b)
     return !*a && !*b;
 }
 
+/* Anfuehrungszeichen weg. zwei: ab dem ersten Leerzeichen ausserhalb beginnt
+ * die zweite Angabe */
+static char *angabe(char *s, int zwei)
+{
+    char *d = s;
+    int in = 0;
+    for (; *s && (in || !zwei || *s != ' '); s++)
+        if (*s == '"')
+            in = !in;
+        else
+            *d++ = *s;
+    while (*s == ' ')
+        s++;
+    *d = 0;
+    return s;                           /* d <= s: steht noch da */
+}
+
+/* "> Datei" oder ">> Datei" abtrennen und oeffnen */
+static int32_t umleiten(char *p)
+{
+    uint32_t fl = NKF_CREATE | NKF_WRITE | NKF_APPEND, n;
+    int in = 0;
+
+    for (; *p && (in || *p != '>'); p++)
+        if (*p == '"')
+            in = !in;
+    if (!*p)
+        return 1;
+    *p++ = 0;
+    if (*p == '>')
+        p++;
+    else
+        fl |= NKF_TRUNC;
+    while (*p == ' ')
+        p++;
+    angabe(p, 0);
+    for (n = len(p); n && p[n - 1] == ' '; n--)
+        p[n - 1] = 0;
+    return *p && full(path2, p) ? open2(fl) : NK_E_ARG;
+}
+
 void _start(const char *args)
 {
     static char line[LINE + 1];
-    char *p, *arg;
+    char *p, *arg, *arg2;
     uint32_t n;
 
     (void)args;
@@ -502,6 +716,13 @@ void _start(const char *args)
         if (!*p)
             continue;
         memcpy(hist[nhist++ % NHIST], line, len(line) + 1);
+        outerr = 0;
+        outh = umleiten(p);
+        if (outh < 0) {
+            error(outh);
+            outh = 1;
+            continue;
+        }
         for (arg = p; *arg && *arg != ' '; arg++)
             ;
         while (*arg == ' ')
@@ -511,12 +732,28 @@ void _start(const char *args)
         rows = 1;
         stop = 0;
         nk_wait1(brk, 0);               /* altes Strg+C vergessen */
+        arg2 = 0;
+        if (is(p, "COPY") || is(p, "REN"))
+            arg2 = angabe(arg, 1);
+        if (arg2)
+            angabe(arg2, 0);
+        else if (is(p, "DIR") || is(p, "CD") || is(p, "TYPE") || is(p, "DEL") ||
+                 is(p, "MD") || is(p, "RD"))
+            angabe(arg, 0);
         if (is(p, "DIR"))
             dir(arg);
         else if (is(p, "CD"))
             cd(arg);
         else if (is(p, "TYPE"))
             type(arg);
+        else if (is(p, "COPY"))
+            copy(arg, arg2);
+        else if (is(p, "REN"))
+            ren(arg, arg2);
+        else if (is(p, "DEL") || is(p, "RD"))
+            del(arg, is(p, "RD"));
+        else if (is(p, "MD"))
+            md(arg);
         else if (is(p, "VOL"))
             vol();
         else if (is(p, "MEM"))
@@ -529,5 +766,11 @@ void _start(const char *args)
             cd(p);
         else
             run(p, arg);
+        if (outh != 1) {
+            nk1(NK_CLOSE, outh);
+            outh = 1;
+            if (outerr)
+                error(outerr);
+        }
     }
 }

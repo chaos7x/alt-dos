@@ -7,7 +7,7 @@ static void out(const char *s)
     uint32_t n = 0;
     while (s[n])
         n++;
-    nk3(NK_WRITE, 1, s, n);
+    nk_write(1, s, n);
 }
 
 void _start(const char *args)

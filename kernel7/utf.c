@@ -24,6 +24,17 @@ static const uint16_t hi437[128] = {
 
 uint16_t cp437_uni(uint8_t c) { return c < 0x80 ? c : hi437[c - 0x80]; }
 
+uint8_t uni_cp437(uint16_t u)
+{
+    unsigned i;
+    if (u < 0x80)
+        return (uint8_t)u;
+    for (i = 0; i < 128; i++)
+        if (hi437[i] == u)
+            return (uint8_t)(i + 0x80);
+    return 0;
+}
+
 uint32_t utf8_put(char *d, uint16_t u)
 {
     if (u < 0x80) {

@@ -5,7 +5,12 @@
  * Caches. Lesen, Programmcode in Ring 3 und die Verwaltungsdaten des
  * Dateisystems benutzen dieselben Seiten (docs/KERNEL-7X.md, "RAM und
  * Prozessorlast"). Seiten ohne Benutzer sind freier Speicher, der nur noch
- * etwas weiss: page_alloc nimmt sie zurueck, die aeltesten zuerst. */
+ * etwas weiss: page_alloc nimmt sie zurueck, die aeltesten zuerst.
+ *
+ * Geaenderte Seiten bleiben, bis sie geschrieben sind; wie viele es sein
+ * duerfen, ist begrenzt (cache_limit). Reihenfolge der Sperren: file.lock,
+ * vm.lock, volume.lock, Kanal. Unter volume.lock also nie auf Speicher eines
+ * Programms zugreifen: der Seitenfehler braucht vm.lock. */
 #ifndef FS_H
 #define FS_H
 
@@ -18,6 +23,9 @@ struct blkdev {
      * 0 oder NK_E_IO */
     int (*read)(struct blkdev *b, uint32_t lba, uint32_t n,
                 void *const *pg, uint32_t sec);
+    int (*write)(struct blkdev *b, uint32_t lba, uint32_t n,
+                 void *const *pg, uint32_t sec);
+    int (*flush)(struct blkdev *b);     /* bis hier alles auf dem Medium */
     uint32_t sectors;                   /* zu 512 Byte */
     char name[8];
 };
@@ -45,6 +53,24 @@ struct fs_ops {
                    char *name);
     /* n Seiten ab Seite idx, hinter dem Dateiende Nullen */
     int (*read)(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg);
+
+    /* Schreiben. prepare gehoert vor jede Aenderung. */
+    int (*prepare)(struct volume *v);
+    int (*write)(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg);
+    int (*extend)(struct vnode *vn, uint32_t size);     /* belegt Platz */
+    int (*truncate)(struct vnode *vn, uint32_t size);
+    int (*create)(struct vnode *dir, const char *name, uint32_t len,
+                  uint32_t attr, struct fsnode *out);
+    /* der Rufer hat geprueft und nimmt vn danach mit vnode_kill weg */
+    int (*remove)(struct vnode *dir, struct vnode *vn);
+    /* ziel: diese Datei ersetzen (verschwindet wie bei remove), oder 0 */
+    int (*rename)(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
+                  const char *name, uint32_t len, struct vnode *ziel);
+    /* Alles Geaenderte auf die Platte, in einer Reihenfolge, die jederzeit
+     * abbrechen darf; auch mehrfach. NK_E_NOMEM: der Rest beim naechsten */
+    int (*commit)(struct volume *v);
+    void (*clean)(struct volume *v);    /* Laufwerk als sauber kennzeichnen */
+    int (*space)(struct volume *v, uint32_t *free_kb);
 };
 #define FS_NAME 768                     /* 255 Zeichen UTF-8 */
 
@@ -56,6 +82,11 @@ struct volume {
     void *priv;
     struct vnode *meta;                 /* das Laufwerk roh, als Cache */
     struct vnode *root;
+    struct list dirty, mdirty;          /* geaenderte Seiten: Daten, meta */
+    struct list changed;                /* vnodes mit neuen Angaben */
+    uint8_t busy;                       /* der Schreib-Thread ist dran */
+    uint8_t flushing;
+    uint8_t failed;                     /* Schreibfehler: nichts mehr */
     uint32_t total_kb;                  /* fuer Daten */
     char label[12];
     char letter;
@@ -73,18 +104,26 @@ struct vnode {                          /* Datei oder Verzeichnis */
     uint32_t refs, pages;               /* Benutzer, Seiten im Cache */
     struct fsnode n;
     uint32_t ahead;                     /* hier ginge es der Reihe nach */
-    uint32_t pos_i, pos_c;              /* Merker des Dateisystems */
+    /* Merker des Dateisystems: zuletzt benutzte Stelle und das Ende. Beim
+     * Anhaengen wandert das Ende, waehrend dahinter geschrieben wird. */
+    uint32_t pos_i, pos_c, end_i, end_c;
+    struct list chg;                    /* in vol->changed, haelt Verweis */
+    uint8_t changed;
+    /* Nutzer (Handles, Programme). Zaehlen unter volume.lock hoch */
+    uint32_t opens, writers, execs;
 };
 #define ID_META 0xFFFFFFFFUL
 #define ID_ROOT 0xFFFFFFFEUL
 
 struct cpage {
     struct cpage *hnext;
-    struct list lru;                    /* nur mit refs == 0 */
+    struct list lru;                    /* dirty: vol->(m)dirty, sonst nur
+                                         * mit refs == 0 */
     struct vnode *vn;
     uint32_t idx;
     uint32_t phys;
     uint32_t refs;
+    uint8_t dirty;                      /* 1 Bit je Sektor, Daten: 255 */
 };
 
 struct vnode *vnode_get(struct volume *v, const struct fsnode *n); /* 0: RAM */
@@ -95,18 +134,56 @@ void vnode_put(struct vnode *vn);
 int  cache_get(struct vnode *vn, uint32_t idx, struct cpage **out);
 void cache_put(struct cpage *p);
 void cache_put_idx(struct vnode *vn, uint32_t idx);     /* gehaltene Seite */
+void cache_dirty(struct cpage *p, uint8_t mask);        /* [I] gehalten */
+void cache_clean(struct cpage *p, uint8_t mask);        /* [I] */
+/* unter volume.lock: geaenderte Datenseiten schreiben; 0 oder NK_E_* */
+int  cache_flush(struct volume *v);
+int  cache_flush_some(struct volume *v);        /* ein Stueck; 1 = mehr da */
+void cache_discard(struct volume *v);   /* nach einem Schreibfehler */
+void cache_drop(struct vnode *vn, uint32_t from);       /* Seiten vergessen */
+int  cache_zero(struct vnode *vn, uint32_t idx, struct cpage **out);
+                                        /* statt lesen: Nullen */
+int  cache_relief(void);                /* [T] 1 = etwas wurde frei */
+uint32_t cache_ndirty(void);
+uint32_t cache_limit(void);             /* mehr darf nicht warten */
 int  cache_reclaim(void);               /* fuer page_alloc; 1 = eine frei */
 uint32_t cache_idle(void);              /* Seiten, die reclaim holen kann */
 uint32_t cache_pages(void);
 
-/* "C:\DIR\DATEI" oder mit /, UTF-8, immer ab dem Laufwerk. [T] */
-int  path_open(const char *path, uint32_t len, struct vnode **out);
+void vnode_changed(struct vnode *vn);   /* unter volume.lock */
+void vnode_same(struct vnode *vn);      /* steht im Verzeichnis */
+int  vnode_peek(const struct volume *v, uint32_t id, struct fsnode *n);
+void vnode_rekey(struct vnode *vn, uint32_t id);
+void vnode_kill(struct vnode *vn);      /* geloescht; nimmt den Verweis */
+
+/* --- file.c: Pfade und Dateien ------------------------------------------ */
+
+/* "C:\DIR\DATEI" oder mit /, UTF-8, immer ab dem Laufwerk. [T]
+ * flags: NKF_*, F_EXEC fuer Programme. Ende mit file_close(vn, flags). */
+#define F_EXEC 0x10000UL
+int  path_open(const char *path, uint32_t len, uint32_t flags,
+               struct vnode **out);
+void file_use(struct vnode *vn, uint32_t flags);        /* [I] noch einer */
+void file_close(struct vnode *vn, uint32_t flags);      /* [I] */
+int  path_remove(const char *path, uint32_t len);
+int  path_rename(const char *a, uint32_t alen, const char *b, uint32_t blen,
+                 int replace);
+/* buf im Programm; *pos wandert mit. Ergebnis Laenge oder NK_E_* */
+int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
+                   uint32_t *pos, int append);
+int  file_resize(struct vnode *vn, uint32_t size);
+int  vol_sync(struct volume *v);        /* 0 = alle */
+void vol_wake(struct volume *v);        /* [I] es gibt etwas zu schreiben */
+void file_init(void);                   /* [T] Schreib-Thread */
+void file_reboot(void);                 /* [I] erst schreiben, dann neu */
+uint32_t now(void);                     /* Sekunden seit 1970, Ortszeit */
 
 /* --- fat.c, utf.c ------------------------------------------------------- */
 
 extern const struct fs_ops fat_ops;
 
 uint16_t cp437_uni(uint8_t c);
+uint8_t  uni_cp437(uint16_t u);         /* 0: gibt es dort nicht */
 uint32_t utf8_put(char *d, uint16_t u);                 /* 1-3 Byte */
 /* ein Zeichen; *len faellt um das Gelesene. Ungueltiges: FFFDh */
 uint16_t utf8_get(const char **s, uint32_t *len);

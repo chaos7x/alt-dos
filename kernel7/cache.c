@@ -2,19 +2,21 @@
  * AT-DOS 7.x - gemeinsamer Seiten-Cache (include/fs.h)
  *
  * Treffer brauchen nur kurz gesperrte Interrupts; erst wer von der Platte
- * lesen muss, nimmt die Sperre des Laufwerks. Bisher wird nur gelesen, jede
- * Seite ohne Benutzer darf also jederzeit weg. */
+ * lesen muss, nimmt die Sperre des Laufwerks. Unveraenderte Seiten ohne
+ * Benutzer duerfen jederzeit weg. Geaenderte schreibt cache_flush (Daten) oder
+ * das Dateisystem selbst (seine Verwaltungsdaten, wegen der Reihenfolge). */
 #include "fs.h"
 #include "nkapi.h"
 
 #define NHASH   256                     /* 1 KB; Ketten bei 32 MB: bis 32 */
 #define NVHASH  32
+#define RUN     16                      /* Seiten je Schreibauftrag */
 #define AHEAD   8                       /* Seiten, wenn der Reihe nach */
 
 static struct cpage *hash[NHASH];
 static struct vnode *vhash[NVHASH];
 static struct list lru = LIST_INIT(lru);        /* vorn die aeltesten */
-static uint32_t idle, total;
+static uint32_t idle, total, ndirty;
 static struct kcache page_cache = { .size = sizeof(struct cpage) };
 static struct kcache vnode_cache = { .size = sizeof(struct vnode) };
 
@@ -76,6 +78,59 @@ void vnode_put(struct vnode *vn)
     hal_irq_restore(f);
 }
 
+/* Angaben geaendert: stehen erst nach dem naechsten commit auf der Platte */
+void vnode_changed(struct vnode *vn)
+{
+    if (vn->changed)
+        return;
+    vn->changed = 1;
+    vnode_ref(vn);
+    list_add_tail(&vn->vol->changed, &vn->chg);
+}
+
+void vnode_same(struct vnode *vn)
+{
+    if (!vn->changed)
+        return;
+    vn->changed = 0;
+    list_del(&vn->chg);
+    vnode_put(vn);
+}
+
+int vnode_peek(const struct volume *v, uint32_t id, struct fsnode *n)
+{
+    uint32_t f = hal_irq_save();
+    struct vnode *vn;
+    for (vn = *vslot(v, id); vn; vn = vn->hnext)
+        if (vn->vol == v && vn->n.id == id) {
+            memcpy(n, &vn->n, sizeof *n);
+            break;
+        }
+    hal_irq_restore(f);
+    return vn != 0;
+}
+
+void vnode_rekey(struct vnode *vn, uint32_t id)
+{
+    uint32_t f = hal_irq_save();
+    struct vnode **p;
+    for (p = vslot(vn->vol, vn->n.id); *p != vn; p = &(*p)->hnext)
+        ;
+    *p = vn->hnext;
+    vn->n.id = id;
+    p = vslot(vn->vol, id);
+    vn->hnext = *p;
+    *p = vn;
+    hal_irq_restore(f);
+}
+
+void vnode_kill(struct vnode *vn)
+{
+    cache_drop(vn, 0);
+    vnode_same(vn);
+    vnode_put(vn);
+}
+
 /* --- Seiten ------------------------------------------------------------- */
 
 static struct cpage *find(struct vnode *vn, uint32_t idx)
@@ -93,7 +148,7 @@ static struct cpage *hold(struct vnode *vn, uint32_t idx)
 {
     uint32_t f = hal_irq_save();
     struct cpage *p = find(vn, idx);
-    if (p && !p->refs++) {
+    if (p && !p->refs++ && !p->dirty) {
         list_del(&p->lru);
         idle--;
     }
@@ -104,11 +159,54 @@ static struct cpage *hold(struct vnode *vn, uint32_t idx)
 void cache_put(struct cpage *p)
 {
     uint32_t f = hal_irq_save();
-    if (!--p->refs) {
-        list_add_tail(&lru, &p->lru);
-        idle++;
+    if (!--p->refs && !p->dirty) {
+        if (p->vn) {
+            list_add_tail(&lru, &p->lru);
+            idle++;
+        } else {                        /* cache_drop, als einer noch las */
+            page_free(p->phys);
+            kfree(p);
+        }
     }
     hal_irq_restore(f);
+}
+
+void cache_dirty(struct cpage *p, uint8_t mask)
+{
+    uint32_t f = hal_irq_save();
+    if (p->vn) {
+        if (!p->dirty) {
+            struct volume *v = p->vn->vol;
+            list_add_tail(p->vn->n.id == ID_META ? &v->mdirty : &v->dirty,
+                          &p->lru);
+            ndirty++;
+            vol_wake(v);
+        }
+        p->dirty |= mask;
+    }
+    hal_irq_restore(f);
+}
+
+void cache_clean(struct cpage *p, uint8_t mask)
+{
+    uint32_t f = hal_irq_save();
+    if (p->dirty && !(p->dirty &= (uint8_t)~mask)) {
+        list_del(&p->lru);
+        ndirty--;
+        if (!p->refs) {
+            list_add_tail(&lru, &p->lru);
+            idle++;
+        }
+    }
+    hal_irq_restore(f);
+}
+
+uint32_t cache_ndirty(void) { return ndirty; }
+
+uint32_t cache_limit(void)
+{
+    uint32_t n = pmem_total_pages() / 8;
+    return n < 16 ? 16 : n > 512 ? 512 : n;
 }
 
 void cache_put_idx(struct vnode *vn, uint32_t idx)
@@ -118,20 +216,26 @@ void cache_put_idx(struct vnode *vn, uint32_t idx)
     hal_irq_restore(f);
 }
 
+static void unhash(struct cpage *p)     /* Interrupts aus */
+{
+    struct cpage **h;
+    for (h = &hash[slot(p->vn, p->idx)]; *h != p; h = &(*h)->hnext)
+        ;
+    *h = p->hnext;
+    total--;
+    p->vn->pages--;
+}
+
 int cache_reclaim(void)
 {
     uint32_t f = hal_irq_save();
     int r = !list_empty(&lru);
     if (r) {
-        struct cpage *p = list_entry(lru.next, struct cpage, lru), **h;
+        struct cpage *p = list_entry(lru.next, struct cpage, lru);
         list_del(&p->lru);
-        for (h = &hash[slot(p->vn, p->idx)]; *h != p; h = &(*h)->hnext)
-            ;
-        *h = p->hnext;
+        unhash(p);
         idle--;
-        total--;
         page_free(p->phys);
-        p->vn->pages--;
         vnode_check(p->vn);
         kfree(p);
     }
@@ -155,7 +259,155 @@ static struct cpage *page_new(struct vnode *vn, uint32_t idx)
     p->vn = vn;
     p->idx = idx;
     p->refs = 1;
+    p->dirty = 0;
     return p;
+}
+
+static void insert(struct cpage *p)     /* Interrupts aus */
+{
+    struct cpage **h = &hash[slot(p->vn, p->idx)];
+    p->hnext = *h;
+    *h = p;
+    p->vn->pages++;
+    total++;
+}
+
+/* Speicher ist aus: geaenderte Datenseiten schreiben, dann sind sie wieder
+ * zurueckholbar. Unter volume.lock. */
+static struct cpage *page_new_wb(struct vnode *vn, uint32_t idx)
+{
+    struct cpage *p = page_new(vn, idx);
+    if (!p && !vn->vol->flushing && !cache_flush(vn->vol))
+        p = page_new(vn, idx);
+    return p;
+}
+
+int cache_zero(struct vnode *vn, uint32_t idx, struct cpage **out)
+{
+    struct cpage *p = hold(vn, idx);
+    uint32_t f;
+    if (p) {                            /* liegt schon hier */
+        *out = p;
+        return 0;
+    }
+    p = page_new_wb(vn, idx);
+    if (!p)
+        return NK_E_NOMEM;
+    memset(hal_p2v(p->phys), 0, PAGE_SIZE);
+    f = hal_irq_save();
+    insert(p);
+    hal_irq_restore(f);
+    *out = p;
+    return 0;
+}
+
+/* Seiten ab from weg, ob geschrieben oder nicht. Unter volume.lock. */
+void cache_drop(struct vnode *vn, uint32_t from)
+{
+    uint32_t end = vn->n.size ? ((vn->n.size - 1) >> PAGE_SHIFT) + 1 : 0;
+    vn->refs++;                         /* bis hier fertig */
+    for (; from < end && vn->pages; from++) {
+        uint32_t f = hal_irq_save();
+        struct cpage *p = find(vn, from);
+        if (p) {
+            cache_clean(p, 255);
+            if (!p->refs++) {
+                list_del(&p->lru);
+                idle--;
+            }
+            unhash(p);
+            p->vn = 0;
+            cache_put(p);
+        }
+        hal_irq_restore(f);
+    }
+    vnode_put(vn);
+}
+
+/* Ein zusammenhaengendes Stueck schreiben */
+static int flush_run(struct volume *v)
+{
+    struct cpage *run[RUN], *p;
+    void *pg[RUN];
+    struct vnode *vn;
+    uint32_t f = hal_irq_save(), n = 0, i, at;
+    int r;
+
+    p = list_entry(v->dirty.next, struct cpage, lru);
+    vn = p->vn;
+    at = p->idx;
+    do {
+        /* erst sauber, dann schreiben: wer inzwischen aendert, macht die
+         * Seite wieder schmutzig */
+        p->refs++;
+        cache_clean(p, 255);
+        run[n] = p;
+        pg[n++] = hal_p2v(p->phys);
+        p = find(vn, at + n);
+    } while (n < RUN && p && p->dirty);
+    hal_irq_restore(f);
+    r = v->fs->write(vn, at, n, pg);
+    for (i = 0; i < n; i++) {
+        if (r)
+            cache_dirty(run[i], 255);
+        cache_put(run[i]);
+    }
+    if (r == NK_E_IO)
+        cache_discard(v);
+    return r;
+}
+
+int cache_flush(struct volume *v)
+{
+    int r = 0;
+    v->flushing = 1;                    /* nicht aus sich selbst heraus */
+    while (!r && !list_empty(&v->dirty))
+        r = flush_run(v);
+    v->flushing = 0;
+    return r;
+}
+
+int cache_flush_some(struct volume *v)
+{
+    int r;
+    if (list_empty(&v->dirty))
+        return 0;
+    v->flushing = 1;
+    r = flush_run(v);
+    v->flushing = 0;
+    return !r;
+}
+
+void cache_discard(struct volume *v)
+{
+    uint32_t f;
+    if (!v->failed)
+        kprintf("%c: Schreiben gescheitert. Das Laufwerk nimmt nichts mehr an, "
+                "die letzten Änderungen sind verloren.\n", v->letter);
+    v->failed = 1;
+    f = hal_irq_save();
+    while (!list_empty(&v->dirty))
+        cache_clean(list_entry(v->dirty.next, struct cpage, lru), 255);
+    while (!list_empty(&v->mdirty))
+        cache_clean(list_entry(v->mdirty.next, struct cpage, lru), 255);
+    hal_irq_restore(f);
+    while (!list_empty(&v->changed))
+        vnode_same(list_entry(v->changed.next, struct vnode, chg));
+}
+
+int cache_relief(void)
+{
+    uint32_t i, r = 0;
+    for (i = 0; i < 26; i++) {
+        struct volume *v = volumes[i];
+        if (!v || list_empty(&v->dirty))
+            continue;
+        mutex_lock(&v->lock);
+        if (!v->flushing && !cache_flush(v))
+            r = 1;
+        mutex_unlock(&v->lock);
+    }
+    return (int)r;
 }
 
 /* unter der Sperre des Laufwerks: nur hier kommen Seiten dazu */
@@ -166,13 +418,15 @@ static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
     uint32_t n = 1, i, f, end;
     int r;
 
-    if (vn->n.id != ID_META && idx == vn->ahead) {
-        end = (vn->n.size + PAGE_SIZE - 1) >> PAGE_SHIFT;
+    end = vn->n.size ? ((vn->n.size - 1) >> PAGE_SHIFT) + 1 : 0;
+    if (vn->n.id != ID_META && idx >= end)
+        return NK_E_NOTFOUND;           /* inzwischen gekuerzt */
+    if (vn->n.id != ID_META && idx == vn->ahead)
         n = end - idx < AHEAD ? end - idx : AHEAD;
-    }
     for (i = 0; i < n; i++) {
         /* vn haelt der Rufer: die Seiten koennen es nicht ueberleben */
-        if ((i && find(vn, idx + i)) || !(p[i] = page_new(vn, idx + i)))
+        if ((i && find(vn, idx + i)) ||
+            !(p[i] = i ? page_new(vn, idx + i) : page_new_wb(vn, idx)))
             break;
         v[i] = hal_p2v(p[i]->phys);
     }
@@ -196,11 +450,7 @@ static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
     }
     f = hal_irq_save();
     for (i = 0; i < n; i++) {
-        struct cpage **h = &hash[slot(vn, idx + i)];
-        p[i]->hnext = *h;
-        *h = p[i];
-        vn->pages++;
-        total++;
+        insert(p[i]);
         if (i)
             cache_put(p[i]);
     }
@@ -221,45 +471,5 @@ int cache_get(struct vnode *vn, uint32_t idx, struct cpage **out)
     if (!*out)
         r = load(vn, idx, out);
     mutex_unlock(&vn->vol->lock);
-    return r;
-}
-
-/* --- Pfade -------------------------------------------------------------- */
-
-static int is_sep(char c) { return c == '\\' || c == '/'; }
-
-int path_open(const char *path, uint32_t len, struct vnode **out)
-{
-    struct volume *v;
-    struct vnode *vn;
-    struct fsnode n;
-    uint32_t i;
-    int r = 0;
-
-    if (len < 2 || path[1] != ':' || (len > 2 && !is_sep(path[2])))
-        return NK_E_ARG;
-    i = (uint32_t)((path[0] | 0x20) - 'a');
-    if (i >= 26 || !(v = volumes[i]))
-        return NK_E_NOTFOUND;
-    vn = v->root;
-    vnode_ref(vn);
-    mutex_lock(&v->lock);
-    for (i = 2; !r;) {
-        uint32_t from;
-        while (i < len && is_sep(path[i]))
-            i++;
-        if (i == len)
-            break;
-        for (from = i; i < len && !is_sep(path[i]); i++)
-            ;
-        r = vn->n.attr & NKA_DIR ? v->fs->lookup(vn, path + from, i - from, &n)
-                                 : NK_E_NOTFOUND;
-        vnode_put(vn);
-        vn = 0;
-        if (!r && !(vn = vnode_get(v, &n)))
-            r = NK_E_NOMEM;
-    }
-    mutex_unlock(&v->lock);
-    *out = vn;
     return r;
 }

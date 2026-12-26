@@ -33,8 +33,8 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
-# auf der Platte (DTEST nur auf den Testplatten von mkdisk.py).
-for f in shell hallo ptest dtest; do
+# auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
+for f in shell hallo ptest dtest wtest; do
     x=; [ $f != shell ] || x=utf.c
     ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c $x -lgcc -o $B/$f.elf
@@ -46,7 +46,7 @@ for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main selftest testsched cons print pmem kmem timer sched wait kobj vm proc syscall cache blk fat utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
+for f in main selftest testsched cons print pmem kmem timer sched wait kobj vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done

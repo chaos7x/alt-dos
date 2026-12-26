@@ -19,7 +19,7 @@
 
 /*                      Nr     EBX, ECX, ...                    Ergebnis    */
 #define NK_EXIT          0  /* rc                               -           */
-#define NK_WRITE         1  /* Handle, Puffer, Laenge           Laenge      */
+#define NK_WRITE         1  /* Handle, Puffer, Laenge, Stelle lo, hi  Laenge */
 #define NK_CLOSE         2  /* Handle                           0           */
 #define NK_CREATE        3  /* NKO_*, Anfangswert               Handle      */
 #define NK_SIGNAL        4  /* Handle, Anzahl (nur Zaehler)     0           */
@@ -37,12 +37,16 @@
 #define NK_CLOCK        16  /* uint64_t * (Mikrosekunden)       0           */
 #define NK_FILTER       17  /* Maske erlaubter Aufrufe          0           */
 #define NK_SYSINFO      18  /* struct nk_sysinfo *              0           */
-#define NK_OPEN         19  /* Pfad, Laenge, 0                  Handle      */
+#define NK_OPEN         19  /* Pfad, Laenge, NKF_*              Handle      */
 #define NK_READ         20  /* Handle, Puffer, Laenge, Stelle lo, hi  Laenge */
 #define NK_READDIR      21  /* Handle, struct nk_dirent *       0           */
 #define NK_FILEINFO     22  /* Handle, struct nk_fileinfo *     0           */
 #define NK_VOLINFO      23  /* Buchstabe, struct nk_volinfo *   0           */
-#define NK_NCALLS       24
+#define NK_REMOVE       24  /* Pfad, Laenge                     0           */
+#define NK_RENAME       25  /* alt, Laenge, neu, Laenge, NKR_*  0           */
+#define NK_SETINFO      26  /* Handle, struct nk_fileinfo *, NKI_*  0       */
+#define NK_SYNC         27  /* Handle oder -1 = alle Laufwerke  0           */
+#define NK_NCALLS       28
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -65,8 +69,28 @@
 
 /* NK_OPEN: "C:\DIR\DATEI", auch mit /, in UTF-8; immer ab dem Laufwerk, das
  * aktuelle Verzeichnis fuehrt die Bibliothek. Oeffnet Dateien und
- * Verzeichnisse, bisher nur zum Lesen. */
+ * Verzeichnisse; ohne NKF_WRITE nur zum Lesen. */
 #define NK_PATHMAX       1024
+#define NKF_WRITE        0x01
+#define NKF_CREATE       0x02   /* anlegen, falls es sie nicht gibt */
+#define NKF_EXCL         0x04   /* mit CREATE: gibt es sie, NK_E_EXISTS */
+#define NKF_TRUNC        0x08   /* auf 0 kuerzen, verlangt WRITE */
+#define NKF_DIR          0x10   /* mit CREATE: ein Verzeichnis anlegen */
+#define NKF_APPEND       0x20   /* ab dem Dateizeiger heisst: am Ende */
+
+/* NK_REMOVE: Datei oder leeres Verzeichnis. Was noch offen ist oder laeuft:
+ * NK_E_BUSY. NK_RENAME: auch in ein anderes Verzeichnis desselben Laufwerks,
+ * offene Handles gelten weiter. */
+#define NKR_REPLACE      1      /* vorhandene Datei in einem Schritt ersetzen */
+
+/* NK_SETINFO: was gilt. Groesser wird mit Nullen gefuellt. */
+#define NKI_SIZE         1
+#define NKI_ATTR         2      /* ohne NKA_DIR */
+#define NKI_TIME         4
+
+/* NK_WRITE auf Dateien: Stelle wie bei NK_READ. Geschriebenes sehen alle
+ * sofort, auf der Platte steht es spaetestens nach einigen Sekunden, sicher
+ * nach NK_SYNC. */
 
 /* NK_READ. Datei: ab der angegebenen Stelle, beide Haelften -1 = ab dem
  * Dateizeiger, der dann weitergeht; 0 = Dateiende. Konsole: wartet auf
@@ -102,7 +126,7 @@ struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     char name[768];         /* UTF-8, mit 0 am Ende */
 };
 struct nk_volinfo {
-    uint32_t total_kb;
+    uint32_t total_kb, free_kb;
     char fs[8];
     char label[12];
 };
@@ -136,6 +160,8 @@ struct nk_procinfo {
 struct nk_sysinfo {
     uint32_t free_pages, threads, procs, switches;  /* frei: samt Cache */
     uint32_t cache_pages, total_pages;
+    uint32_t dirty_pages;   /* davon noch nicht auf der Platte */
+    uint32_t time;          /* Sekunden seit 1970, bisher Ortszeit */
 };
 
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
@@ -149,5 +175,10 @@ struct nk_sysinfo {
 #define NK_E_DENIED     (-9)
 #define NK_E_INTR       (-10)
 #define NK_E_IO         (-11)   /* Datentraeger nicht lesbar oder defekt */
+#define NK_E_EXISTS     (-12)
+#define NK_E_FULL       (-13)   /* Datentraeger oder Verzeichnis voll */
+#define NK_E_BUSY       (-14)   /* offen, oder das Programm laeuft */
+#define NK_E_NOTEMPTY   (-15)
+#define NK_E_VOLUME     (-16)   /* geht nur innerhalb eines Laufwerks */
 
 #endif

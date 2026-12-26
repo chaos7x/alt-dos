@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - IDE-Platten an den beiden ueblichen Kanaelen, nur lesend
+ * AT-DOS 7.x - IDE-Platten an den beiden ueblichen Kanaelen
  *
  * PIO mit Interrupt: waehrend die Platte sucht, laufen andere Threads. Nach
  * jedem Wecken zaehlt trotzdem der Status; bleibt der Interrupt dreimal aus,
@@ -42,6 +42,7 @@ struct unit {
     uint8_t sel;                        /* A0h oder B0h */
     uint8_t lba;
     uint8_t multi;                      /* Sektoren je Interrupt */
+    uint8_t noflush;                    /* kennt FLUSH CACHE nicht */
     uint16_t cyls, heads, spt;
 };
 
@@ -108,7 +109,7 @@ static void set_multi(struct unit *u)
         u->multi = 1;                   /* -1 trifft hier ebenso zu */
 }
 
-static int issue(struct unit *u, uint32_t lba, uint32_t n)
+static int issue(struct unit *u, uint32_t lba, uint32_t n, uint8_t cmd)
 {
     uint16_t p = u->c->base;
     uint32_t head, sect, cyl;
@@ -130,7 +131,7 @@ static int issue(struct unit *u, uint32_t lba, uint32_t n)
     outb((uint16_t)(p + R_SECT), (uint8_t)sect);
     outb((uint16_t)(p + R_CYL_LO), (uint8_t)cyl);
     outb((uint16_t)(p + R_CYL_HI), (uint8_t)(cyl >> 8));
-    outb((uint16_t)(p + R_CMD), u->multi > 1 ? 0xC4 : 0x20);
+    outb((uint16_t)(p + R_CMD), cmd);
     settle(u->c);
     return 0;
 }
@@ -158,7 +159,7 @@ static int ide_read(struct blkdev *b, uint32_t lba, uint32_t n,
     mutex_lock(&c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0;
-        int s = issue(u, lba, want);
+        int s = issue(u, lba, want, u->multi > 1 ? 0xC4 : 0x20);
 
         while (s >= 0 && done < want) {
             uint32_t k = want - done < u->multi ? want - done : u->multi;
@@ -185,6 +186,93 @@ static int ide_read(struct blkdev *b, uint32_t lba, uint32_t n,
                     b->name, (unsigned)lba, inb(c->ctl),
                     inb((uint16_t)(c->base + R_ERROR)));
             r = NK_E_IO;
+        }
+    }
+    mutex_unlock(&c->lock);
+    return r;
+}
+
+static int ide_write(struct blkdev *b, uint32_t lba, uint32_t n,
+                     void *const *pg, uint32_t sec)
+{
+    struct unit *u = (struct unit *)b;
+    struct chan *c = u->c;
+    unsigned tries = 0;
+    int r = 0;
+
+    if (lba >= b->sectors || n > b->sectors - lba)
+        return NK_E_IO;
+    mutex_lock(&c->lock);
+    while (n && !r) {
+        uint32_t want = n < 256 ? n : 256, done = 0, i, k;
+        int s = issue(u, lba, want, u->multi > 1 ? 0xC5 : 0x30);
+
+        /* fuer den ersten Block meldet sich die Platte ohne Interrupt */
+        if (s >= 0)
+            s = wait_status(c, ST_DRQ, 10000, 0);
+        while (s >= 0 && done < want) {
+            if (s & (ST_ERR | ST_DF) || !(s & ST_DRQ)) {
+                s = -1;
+                break;
+            }
+            k = want - done < u->multi ? want - done : u->multi;
+            event_reset(&c->ev);
+            for (i = sec + done; i < sec + done + k; i++)
+                outsw(c->base, (char *)pg[i >> 3] + (i & 7) * 512, 256);
+            settle(c);
+            /* erst mit diesem Status ist der Block angekommen */
+            s = wait_status(c, done + k < want ? ST_DRQ : 0, 10000, 1);
+            if (s < 0 || s & (ST_ERR | ST_DF))
+                s = -1;
+            else
+                done += k;
+        }
+        lba += done;
+        sec += done;
+        n -= done;
+        if (s >= 0)
+            tries = 0;
+        else if (++tries < 4) {
+            reset(u);
+            pick(u, 0);
+            set_multi(u);
+        } else {
+            kprintf("%s: ab Sektor %u nicht beschreibbar (Status %02x, "
+                    "Fehler %02x)\n", b->name, (unsigned)lba, inb(c->ctl),
+                    inb((uint16_t)(c->base + R_ERROR)));
+            r = NK_E_IO;
+        }
+    }
+    mutex_unlock(&c->lock);
+    return r;
+}
+
+/* Schreibpuffer der Platte leeren. Alte Platten kennen den Befehl nicht und
+ * lehnen ihn ab; die haben auch keinen Puffer, der laenger wartet. */
+static int ide_flush(struct blkdev *b)
+{
+    struct unit *u = (struct unit *)b;
+    struct chan *c = u->c;
+    int s, r = 0;
+
+    if (u->noflush)
+        return 0;
+    mutex_lock(&c->lock);
+    if (pick(u, 0) < 0)
+        r = NK_E_IO;
+    else {
+        event_reset(&c->ev);
+        outb((uint16_t)(c->base + R_CMD), 0xE7);
+        settle(c);
+        s = wait_status(c, 0, 30000, 1);
+        if (s < 0) {
+            reset(u);
+            r = NK_E_IO;
+        } else if (s & (ST_ERR | ST_DF)) {
+            if (inb((uint16_t)(c->base + R_ERROR)) & 4)
+                u->noflush = 1;         /* ABRT */
+            else
+                r = NK_E_IO;
         }
     }
     mutex_unlock(&c->lock);
@@ -245,6 +333,8 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
         u->multi = 1;
     set_multi(u);
     u->b.read = ide_read;
+    u->b.write = ide_write;
+    u->b.flush = ide_flush;
     u->b.sectors = n;
     ksnprintf(u->b.name, sizeof u->b.name, "IDE %u", (c == chan + 1) * 2 + dev);
     for (i = 0; i < 40; i += 2) {

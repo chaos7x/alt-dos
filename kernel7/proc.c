@@ -153,13 +153,13 @@ static int32_t find_program(const struct start *s, const char **lo,
             }
         return NK_E_NOTFOUND;
     }
-    r = path_open(s->name, s->name_len, vn);
+    r = path_open(s->name, s->name_len, F_EXEC, vn);
     if (r)
         return r;
     *size = (*vn)->n.size;
     r = (*vn)->n.attr & NKA_DIR || !*size ? NK_E_FORMAT : cache_get(*vn, 0, cp);
     if (r) {
-        vnode_put(*vn);
+        file_close(*vn, F_EXEC);
         *vn = 0;
         return r;
     }
@@ -237,7 +237,7 @@ weg:
 ende:
     if (vn) {                           /* der Prozess hat eigene Verweise */
         cache_put(cp);
-        vnode_put(vn);
+        file_close(vn, F_EXEC);
     }
     return r;
 }

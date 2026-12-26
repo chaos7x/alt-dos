@@ -20,5 +20,10 @@ static inline void insw(uint16_t port, void *d, uint32_t words)
     __asm__ volatile("rep insw" : "+D"(d), "+c"(words) : "d"(port)
                      : "memory", "cc");
 }
+static inline void outsw(uint16_t port, const void *s, uint32_t words)
+{
+    __asm__ volatile("rep outsw" : "+S"(s), "+c"(words) : "d"(port)
+                     : "memory", "cc");
+}
 
 #endif

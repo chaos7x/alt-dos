@@ -31,7 +31,7 @@ void kobj_put(struct kobj *k)
     }
     hal_irq_restore(f);
     if (last && k->kind == KO_FILE)
-        vnode_put(((struct file *)k)->vn);
+        file_close(((struct file *)k)->vn, ((struct file *)k)->flags);
     if (last)
         kfree(k);                       /* k steht ueberall vorn */
 }

@@ -32,6 +32,11 @@ static inline int32_t nk_wait1(int32_t h, uint32_t ms)
 {
     return nk4(NK_WAIT, &h, 1, NKW_ANY, ms);
 }
+/* Ausgabe an der Reihe nach: Bildschirm oder Datei */
+static inline int32_t nk_write(int32_t h, const void *p, uint32_t n)
+{
+    return nk5(NK_WRITE, NK_U(h), NK_U(p), n, NK_POS, NK_POS);
+}
 static inline void nk_sleep(uint32_t ms) { nk4(NK_WAIT, 0, 0, 0, ms); }
 
 #endif

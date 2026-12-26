@@ -90,9 +90,10 @@ static void key(uint8_t sc, int up)
         set_leds();
         return;
     }
-    if (sc == 0x53 && mods & (CTRL | RCTRL) && mods & (ALT | ALTGR))
-        hal_reboot();                   /* Strg+Alt+Entf; nichts zu retten:
-                                         * geschrieben wird noch nicht */
+    if (sc == 0x53 && mods & (CTRL | RCTRL) && mods & (ALT | ALTGR)) {
+        file_reboot();                  /* Strg+Alt+Entf */
+        return;
+    }
     if (sc >= 0x47 && sc <= 0x53) {
         if (!e0 && (mods & NUM || sc == 0x4A || sc == 0x4E))
             put((uint8_t)block[sc - 0x47]);

@@ -21,6 +21,7 @@ struct vnode;
 struct file {                           /* geoeffnete Datei */
     struct kobj k;
     struct vnode *vn;
+    uint32_t flags;                     /* NKF_* */
     struct mutex lock;                  /* Stelle; darf beim Lesen warten */
     uint32_t pos;                       /* Verzeichnis: Eintrag */
 };

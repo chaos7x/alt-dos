@@ -62,7 +62,7 @@ static int add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
     r->vn = vn;
     r->pg = pg;
     if (vn)
-        vnode_ref(vn);
+        file_use(vn, F_EXEC);
     r->srclen = srclen;
     list_before(p, &r->node);
     return 0;
@@ -120,7 +120,7 @@ static int split(struct vm *vm, uint32_t addr)
         if (n->src)
             n->src += d;
         else
-            vnode_ref(n->vn);
+            file_use(n->vn, F_EXEC);
         n->pg += d >> PAGE_SHIFT;
         n->srclen = n->srclen > d ? n->srclen - d : 0;
         if (r->srclen > d)
@@ -145,7 +145,7 @@ static void drop(struct vm *vm, struct region *r)
         lo += PAGE_SIZE;
     }
     if (r->vn)
-        vnode_put(r->vn);
+        file_close(r->vn, F_EXEC);
     list_del(&r->node);
     kfree(r);
 }
@@ -280,6 +280,8 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
     /* neue eigene Seite: Kopie oder Nullen */
     rc = NK_E_NOMEM;
     neu = page_alloc();
+    if (neu == NOPAGE && cache_relief())
+        neu = page_alloc();             /* Geaendertes ist geschrieben */
     if (neu == NOPAGE)
         goto out;
     v = hal_p2v(neu);

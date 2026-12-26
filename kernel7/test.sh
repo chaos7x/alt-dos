@@ -7,7 +7,7 @@
 cd "$(dirname "$0")"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
-for t in MEM SCHED PROC DISK BREAK NULL TEXT UD STACK ""; do
+for t in MEM SCHED PROC DISK WRITE CRASH BREAK NULL TEXT UD STACK ""; do
     (K7OUT=$T/b$t ./build.sh ${t:+TEST=$t} >$T/bau$t 2>&1 || echo "$t" >>$T/kaputt) &
 done
 wait
@@ -16,6 +16,7 @@ if [ -s $T/kaputt ]; then
 fi
 
 python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
+cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1; }
 cp $T/p/d0.img $T/bDISK/atdos7-hd.img
 P0="-drive file=$T/p/d0.img,format=raw,index=0,snapshot=on"
 P1="-drive file=$T/p/d1.img,format=raw,snapshot=on,index"
@@ -78,10 +79,23 @@ lauf "Ungueltiger Befehl"       UD "ltiger Befehl (Ausnahme 6" fd -cpu 486
 lauf "Stapelueberlauf"          STACK "Doppelfehler (Ausnahme 8" fd -cpu 486
 lauf "normaler Bau"             "" "^HELP zeigt" fd -cpu 486 -m 32
 lauf "ohne IDE (q35)"           "" "^HELP zeigt" fd -M q35 -m 64
-# die Befehlszeile von Hand, mit defekten Sektoren
-nr=$((nr+1))
-python3 shelltest.py $T/b $T/p -cpu 486 -m 8 >$T/shell 2>&1 && r=ok || r=FEHLER
-{ printf '  %-7s Befehlszeile, defekte Sektoren\n' $r; [ $r = ok ] || cat $T/shell; } >$T/erg99
+wait
+# Skript mit eigener Auswertung: py NAME skript ...
+py() {
+    nr=$((nr+1)); py1 $nr "$@" &
+    [ $((++nebenher % 4)) != 0 ] || wait
+}
+py1() {
+    local n=$1 name=$2 r=FEHLER; shift 2
+    python3 "$@" >$T/py$n 2>&1 && r=ok
+    { printf '  %-7s %s\n' $r "$name"; [ $r = ok ] || cat $T/py$n; } >$T/erg$(printf %02d $n)
+}
+W=$T/bWRITE/atdos7-fd.img
+py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8
+py "Schreiben, 486, 2 MB, fsck.fat"     writetest.py voll $W $T/p -cpu 486 -m 2
+py "Schreiben, Pentium II, 256 MB"      writetest.py voll $W $T/p -cpu pentium2 -m 256
+py "Schreiben, defekter Sektor"         writetest.py defekt $W $T/p -cpu 486 -m 8
+py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 wait
 cat $T/erg*
 bad=$(grep -c '^  FEHLER' $T/erg* | awk -F: '{s+=$2} END {print s}')

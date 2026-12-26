@@ -154,6 +154,7 @@ static void kernel_thread(void *arg)
         selftest(cmd);
     else {
         blk_init();
+        file_init();
         for (;;) {
             program("SHELL", "");
             kprintf("Die Befehlszeile ist beendet, sie startet neu.\n");
