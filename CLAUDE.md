@@ -1651,6 +1651,18 @@ liest nur die Maße (#GP auf echter Hardware), `WM_MDIDESTROY`,
 `WM_MENUSELECT`/`WM_ENTERIDLE` in `gui/menu.c` (baut auf `menu_abort`, main
 3247bbd0, auf), `DWL_MSGRESULT`. 286-tauglich; `docs/GUI-WIN16.md` „Fenster,
 Menüs und Listen“. Nicht mitnehmen: Win32-Abschnitte in `gui/gdi.c` (ds_*).
+(257) offen, Fehlerbehebung – Textfelder geben den falschen DC frei (main
+2dbe8892, 26.12.2026): `paint` in `gui/edit.c` hält BeginPaint-Struktur und
+Farben statisch, nach etwa zehn offenen Notizen sind alle 64 DCs vergeben
+und die Oberfläche scheint zu stehen; auf den Stapel legen (Menüs ebenso).
+(258) offen – Aufzeichnen/Abspielen, Makrorecorder, OLE-Reste (main 9b56cb76,
+b4213227, 3247bbd0, 260b6f7e, 26.12.2026): `gui/journal.c`, `KEY_BREAK`,
+`GuiJournal*`, `menu_abort`, 64 Tastenkürzel, `apps/guijrn.c`,
+`apps/task_recorder.c`; `gui/olemon.c`, `olerpc.c`, `oledh.c` (IEnumMoniker,
+IParseDisplayName, statische Objekte). 286-tauglich.
+(259) offen – Objekt-Manager (main c88525f1, 26.12.2026): `gui/packager/`
+(`osf_app`, `own_ne` in SYS), `gui/oleicon.c`, `pk_seed` in `gui/reg.c`,
+`has_server`/`ole_pic_from` in `gui/oledh.c`, `oleclip.c`. 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
