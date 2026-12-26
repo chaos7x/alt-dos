@@ -672,6 +672,18 @@ HWND  GuiGetClipboardOwner(void);
 HWND  GuiSetClipboardViewer(HWND h);            /* -> naechster der Kette */
 BOOL  GuiChangeClipboardChain(HWND h, HWND next);
 
+/* ---- Schriften (guifont.c, mit einbinden) ------------------------------ */
+/* alle Schriftfamilien: je Familie ein Byte Art (GFL_*, nie 0), Name, 0; am
+   Ende eine 0 -> Anzahl. 4 KB reichen fuer gut 200 Schriften */
+#define GFL_TRUETYPE 0x01               /* frei skalierbar                */
+#define GFL_SYMBOL   0x02
+#define GFL_FIXED    0x04               /* feste Breite                   */
+#define GFL_OEM      0x08               /* Codepage der DOS-Programme     */
+WORD  GuiFontList(char *buf, WORD n);
+/* Schriftdialog: lf Vorgabe und Ergebnis (Hoehe negativ, 96 je Zoll) -> 1 = OK.
+   color (oder 0): mit Unterstreichen, Durchstreichen und Farbe */
+BOOL  GuiChooseFont(HWND owner, LOGFONT *lf, DWORD *color);
+
 /* Text abfragen: buf ist Vorgabe und Ergebnis (ANSI), 1 = OK */
 BOOL  GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n);
 

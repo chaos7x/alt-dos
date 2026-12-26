@@ -412,7 +412,8 @@ static void defaults(void)
     def_item(gi, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
     def_item(gi, "Systemsteuerung", "CONTROL.EXE", "", 0);
     def_item(gi, "Druck-Manager", "PRINTMAN.EXE", "", 0);
-    gi = def_grp("Zubeh\xF6r\0\0\0\0", 60, 160, 360, 160, 0);
+    def_item(gi, "Ablage\0\0\0", "CLIPBRD.EXE", "", 0);
+    gi = def_grp("Zubeh\xF6r\0\0\0\0", 40, 120, 450, 240, 0);
     def_item(gi, "Uhr\0\0", "CLOCK.EXE", "", 0);
     def_item(gi, "Rechner\0\0\0", "CALC.EXE", "", 0);
     def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
@@ -420,6 +421,7 @@ static void defaults(void)
     def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
     def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
     def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
+    def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen
        Systeminfo und Festplatten-Manager in der Hauptgruppe) */
     gi = def_grp("Verwaltung\0\0\0\0\0\0\0\0\0\0", 40, 205, 530, 130, 1);
@@ -430,7 +432,8 @@ static void defaults(void)
     def_item(gi, "Diagnose\0\0\0", "SYSINFO.EXE", "", 0);
     /* Autostart leer wie Windows 3.1 */
     def_grp("Autostart", 110, 250, 300, 110, 1);
-    gi = def_grp("Spiele", 160, 200, 240, 110, 1);
+    gi = def_grp("Spiele", 160, 200, 260, 110, 1);
+    def_item(gi, "Solit\xE4r\0\0", "SOL.EXE", "", 0);
     def_item(gi, "Reversi", "REVERSI.EXE", "", 0);
     def_item(gi, "Minesweeper", "WINMINE.EXE", "", 0);
     for (gi = 0; gi < ng; gi++)

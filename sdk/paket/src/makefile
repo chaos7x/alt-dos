@@ -15,8 +15,8 @@ fapi.lib : puts.obj sig.obj os2.obj lmath.obj
 util.lib : util.obj
     wlib -q -n -b $@ +util.obj
 
-atgui.lib : atgui.obj guiclip.obj
-    wlib -q -n -b $@ +atgui.obj +guiclip.obj
+atgui.lib : atgui.obj guiclip.obj guifont.obj
+    wlib -q -n -b $@ +atgui.obj +guiclip.obj +guifont.obj
 
 netbios.lib : nbapi.obj
     wlib -q -n -b $@ +nbapi.obj

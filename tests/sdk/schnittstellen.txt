@@ -244,3 +244,5 @@ aufruf 174 ChangeClipboardChain
 aufruf 175 RegisterClipboardFormat
 aufruf 176 GnCmdIcon
 aufruf 177 ShellAbout
+aufruf 178 GnFontList
+aufruf 179 ChooseFont

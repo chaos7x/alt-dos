@@ -1829,6 +1829,9 @@ nur unter /tmp. Daraus:
 - **GDI.BmBits** (R_GDI): GetBitmapBits/SetBitmapBits einer Bitmap mit
   vier Ebenen liefern Zeile für Zeile die Ebenen hintereinander wie
   Windows, mit derselben 7/8-Vertauschung (`bm_bits4` in gdi.c).
+  Seit 26.12.2026 (6.8) auch mit 256 Farben, High und True Color sowie
+  über 64 KB (`bm_bits8` in gdi.c; vorher gab es 0 bzw. ein schwarzes
+  Bild, aufgefallen am Ablage-Betrachter mit `.CLP`-Dateien).
 - **GDI.EnumObj** (R_GDI): EnumObjects auf dem VGA-Schirm liefert 80
   Stifte (Stil 0–4 je 16 Farben in Windows-Reihenfolge) und 221 Pinsel
   (125 Vollfarben aus den Stufen FF C0 80 40 00, dann Schraffur 5 bis 0

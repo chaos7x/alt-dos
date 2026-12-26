@@ -639,7 +639,62 @@ def i_winhelp():
     return p
 
 
+def i_charmap():
+    """Zeichentabelle: Gitter mit Zeichen, eins vergroessert"""
+    p = Pic()
+    p.rect(1, 3, 30, 28, WHT, BLK)
+    for x in (8, 15, 22):
+        p.vline(x, 3, 28, DGRY)
+    for y in (9, 15, 21):
+        p.hline(1, 30, y, DGRY)
+    for x, y in ((3, 5), (25, 5), (3, 23), (25, 17), (10, 23), (25, 23), (3, 11)):
+        p.rect(x, y, x + 2, y + 2, DBLU)
+    p.rect(10, 8, 24, 24, DGRY)                 # Lupe mit Alpha
+    p.rect(8, 6, 22, 22, YEL, BLK)
+    for d in (0, 1):
+        p.line(11 + d, 10, 18 + d, 18, BLK)
+        p.line(19 - d, 10, 12 - d, 17, BLK)
+    p.hline(11, 14, 9, BLK)
+    p.hline(11, 14, 18, BLK)
+    p.vline(10, 10, 17, BLK)
+    p.vline(11, 10, 17, BLK)
+    p.vline(19, 17, 19, BLK)
+    return p
+
+
+def i_clipbrd():
+    """Klemmbrett mit Blatt"""
+    p = Pic()
+    p.rect(6, 5, 27, 31, DGRY)                  # Schatten
+    p.rect(4, 3, 25, 30, DYEL, BLK)
+    p.rect(7, 7, 22, 27, WHT, BLK)
+    p.rect(10, 1, 19, 5, LGRY, BLK)             # Klemme
+    p.rect(13, 0, 16, 2, LGRY, BLK)
+    p.hline(11, 18, 2, WHT)
+    for y in (11, 14, 17, 20, 23):
+        p.hline(9, 20 if y != 23 else 15, y, DBLU)
+    return p
+
+
+def i_sol():
+    """Solitaer: drei Karten im Faecher"""
+    p = Pic()
+    for x, y, c in ((2, 8, BLK), (8, 5, RED), (14, 2, BLK)):
+        p.rect(x + 1, y + 1, x + 16, y + 22, DGRY)
+        p.rect(x, y, x + 15, y + 21, WHT, BLK)
+        p.rect(x + 2, y + 2, x + 3, y + 5, c)
+    for i, w in enumerate((0, 1, 2, 3, 4, 5, 5, 4)):    # Pik
+        p.hline(22 - w, 22 + w, 7 + i, BLK)
+    p.hline(20, 21, 14, BLK)
+    p.vline(22, 14, 17, BLK)
+    p.hline(20, 24, 18, BLK)
+    return p
+
+
 ICONS = {
+    'SOL': i_sol,
+    'CLIPBRD': i_clipbrd,
+    'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
     'SYSINFO': i_sysinfo, 'FENSTER': i_fenster, 'DOS': i_dos,

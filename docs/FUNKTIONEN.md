@@ -297,6 +297,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Rückgängig, Bild umkehren/spiegeln/drehen/Größe, Öffnen und Speichern
   (1/4/8/24 Bit, liest auch RLE und OS/2-Bitmaps, bis 2048×2048),
   Drucken, Nachfrage bei Änderungen
+- Neues Zubehör (6.8, 26.12.2026, eigene Programme, Setup-Diskette 3,
+  `docs/GUI-NATIV.md` „Zubehör 6.8“): Zeichentabelle (`CHARMAP.EXE`),
+  Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`), Solitär
+  (`SOL.EXE`)
 - Druck-Taste (6.8, 26.12.2026): Druck legt in der Oberfläche den ganzen
   Bildschirm, Alt+Druck das aktive Fenster als Bild in die Zwischenablage
   (`docs/GUI-NATIV.md` „Druck-Taste“); im DOS-Vollbild bekommt sie weiter

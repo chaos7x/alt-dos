@@ -406,3 +406,12 @@ msgstr "Added: "
 
 msgid "\nFⁿr den Rest ist kein Platz (8 Gruppen zu 24 Programmen)."
 msgstr "\nNo room for the rest (8 groups of 24 programs)."
+
+msgid "Ablage\000\000\000"
+msgstr "Clipboard"
+
+msgid "Zeichentabelle"
+msgstr "Character Map"
+
+msgid "SolitΣr\000\000"
+msgstr "Solitaire"

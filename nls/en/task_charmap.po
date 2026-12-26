@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_charmap.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Tastenanschlag: "
+msgstr "Keystroke: "
+
+msgid "Leertaste"
+msgstr "Space"
+
+msgid "Font"
+msgstr "Font"
+
+msgid "Symbol"
+msgstr "Symbol"
+
+msgid "&Schriftart:"
+msgstr "F&ont:"
+
+msgid "&Zeichenfolge:"
+msgstr "Characters:"
+
+msgid "Aus&wΣhlen"
+msgstr "&Select"
+
+msgid "&Kopieren"
+msgstr "&Copy"
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "CHARMAP läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CHARMAP runs only in the desktop (GUI).\r\n"
+
+msgid "CharMap"
+msgstr "CharMap"
+
+msgid "Zeichentabelle"
+msgstr "Character Map"

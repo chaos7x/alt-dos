@@ -466,6 +466,31 @@ Bin: 32 Bit ohne Vorzeichen, negative Zahlen als Zweierkomplement. Der
 Rechenteil lief auf dem Host gegen mpmath: 905 Werte, Abweichung höchstens
 eine Einheit der 12. Nachkommastelle bzw. ab der 22. gültigen Stelle.
 
+## Zubehör 6.8 (26.12.2026, Wunsch des Nutzers)
+
+Die Programme, die gegenüber Windows 3.1 noch fehlten, als eigene Entwürfe.
+Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
+(`ACCAPPS` in build.sh), Schriftliste und Schriftdialog in `apps/guifont.c`
+(`GuiFontList`, `GuiChooseFont`; auch in `atgui.lib`), Setup-Diskette 3.
+
+- **Zeichentabelle** `CHARMAP.EXE` (`apps/task_charmap.c`): alle Zeichen
+  einer Schrift, Lupe beim Drücken der Maustaste, Tastenkombination,
+  Doppelklick bzw. „Auswählen“ sammelt, „Kopieren“ legt den Text in die
+  Zwischenablage.
+- **Ablage-Betrachter** `CLIPBRD.EXE` (`gui/clipbrd/`, Win16-Programm):
+  Text, Bilder, Metadateien, Paletten; Formatwahl, Löschen, `.CLP` öffnen
+  und speichern (Format nach dem SDK von Windows 3.1; zu einem Bild legt
+  er zusätzlich ein geräteunabhängiges ab).
+- **Solitär** `SOL.EXE` (`apps/task_sol.c`): eine oder drei Karten,
+  Wertung Standard/Vegas/keine, Zeit, Rückgängig (20 Züge), sechs
+  Rückseiten, Doppelklick legt ab, rechte Taste bzw. A alles, was geht.
+  Einstellungen in WIN.INI `[Solitaire]`. Die Karten zeichnet
+  `tools/mkcards.py` beim Bauen (keine fremden Bilder). Der Tisch
+  entsteht im eigenen Speicher (116 KB) und geht als Bild in Ausschnitten
+  zur Oberfläche – ein Aufruf je Zug statt vieler, kein Flackern.
+
+Geprüft in QEMU (16 und 256 Farben, deutsch und englisch).
+
 ## Druck-Taste (6.8, 26.12.2026)
 
 `prt_key` in kbd.c erkennt E0 37h bzw. Alt+54h, `vio_prt_key` (vio.c) legt
