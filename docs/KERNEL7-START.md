@@ -190,8 +190,8 @@ Gemessen am 26.12.2026, Angaben des Kernels selbst:
 
 - **Scheduler, Zeitgeber, Warten und kleine Objekte** zusammen: 4,3 KB
   Code.
-- **Jeder weitere Thread:** 4.232 Byte. Der Stapel war im Dauerlauf bis
-  564 Byte gefüllt.
+- **Jeder weitere Thread:** 4.266 Byte. Der Stapel war im Dauerlauf bis
+  604 Byte gefüllt.
 - **Jeder Prozess:** 19.968 Byte, solange er nur wartet: Seitenverzeichnis,
   zwei Seitentabellen, eine Seite Stapel, Kernelstapel, kleine Objekte.
   Dazu eigene Daten, Code nur einmal. Nach dem Ende kommt alles zurück
