@@ -1582,6 +1582,11 @@ Zerstören, `ExtTextOut` mit verkehrtem Rechteck (dazu `dev_rect` aus
 bearbeiten, dazu Knopf in CTLSYS „System“ und Eintrag in der Gruppe
 „Verwaltung“ (task_progman.c, ddeprog.c); reiner C-Code, 286-tauglich.
 Schlüsselwörter in `is_rem()` und Diskette hier prüfen; nicht für 5.7.
+(244) erledigt 26.12.2026 (main 892133c8, nur `gui/wsock.c` ohne den
+Win32-Teil, auch 5.7 und 6.7) – `WSAAsyncGet…ByName` kopierte nach Erfolg von
+einem Nullzeiger (Schutzverletzung), eigener Rechnername löst auf, Fehler
+von `listen`/`recv`/`send` und `getsockname` wie Windows;
+`docs/GUI-WIN16.md` auf main „WINSOCK, gefunden mit WSOCK32“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

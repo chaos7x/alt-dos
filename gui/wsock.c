@@ -93,6 +93,7 @@ static struct wsx {
     struct fapi_select  sl;
     struct fapi_resolve rs;
     struct fapi_hostname hn;
+    struct fapi_netif   nif;
     char   name[16];
     char   buf[WBUF];
 } wx;
@@ -113,10 +114,12 @@ static WORD net(WORD fn, WORD off, WORD n)
 #define WF_RDSHUT   0x10
 #define WF_CLOSED   0x20            /* FD_CLOSE gemeldet                 */
 #define WF_WRSENT   0x40            /* FD_WRITE gemeldet (bis WOULDBLOCK) */
+#define WF_BOUND    0x80            /* bind war da                       */
 static struct wsock {
     WORD  h;                        /* Handle des Kernels, 0 = frei      */
     short task;
     BYTE  fl, last;                 /* WF_*, zuletzt gemeldete Bereitschaft */
+    BYTE  any;                      /* an INADDR_ANY gebunden            */
     HWND  ahwnd;                    /* WSAAsyncSelect                    */
     WORD  amsg, aev;
 } ws[NWS];
@@ -211,6 +214,12 @@ static WORD wait_for(WORD h, BYTE want)
     }
     k->blk = 0;
     return r;
+}
+
+static BYTE has_peer(WORD s)                    /* verbunden?           */
+{
+    wx.io.h = s;
+    return !NK_FAILED(net(NET_GETPEER, WOFF(io), sizeof(wx.io)));
 }
 
 static void sa_in(const BYTE FAR *a, WORD len)  /* Windows -> Kernel */
@@ -439,6 +448,8 @@ short API ws_bind(WORD s, const BYTE FAR *a, short len)
         seterr(r == NK_E_INUSE ? WSAEADDRINUSE : WSAEINVAL);
         return SOCKET_ERROR;
     }
+    w->fl |= WF_BOUND;
+    w->any = !*(const DWORD FAR *)(a + 4);
     return 0;
 }
 
@@ -450,6 +461,10 @@ short API ws_listen(WORD s, short n)
         return SOCKET_ERROR;
     if (w->fl & WF_UDP) {
         seterr(WSAEOPNOTSUPP);
+        return SOCKET_ERROR;
+    }
+    if (!(w->fl & WF_BOUND)) {
+        seterr(WSAEINVAL);
         return SOCKET_ERROR;
     }
     wx.io.h = s;
@@ -619,7 +634,7 @@ static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
         if (NK_FAILED(r)) {
             if (done)
                 return (short)done;
-            seterr(!send && r == NK_E_RESET ? WSAECONNRESET : maperr(r));
+            seterr(!(w->fl & WF_UDP) && r != NK_E_RESET && !has_peer(s) ? WSAENOTCONN : maperr(r));
             return SOCKET_ERROR;
         }
         if (!send) {
@@ -686,6 +701,8 @@ static short getname(WORD s, BYTE FAR *a, short FAR *len, WORD fn)
         return SOCKET_ERROR;
     }
     sa_out(a, len);
+    if (fn == NET_GETNAME && w->any && !has_peer(s))
+        *(DWORD FAR *)(a + 4) = 0;              /* der Kernel nennt die Karte */
     return 0;
 }
 short API getpeername(WORD s, BYTE FAR *a, short FAR *l) { return getname(s, a, l, NET_GETPEER); }
@@ -872,6 +889,7 @@ short API ws_select(short nfds, struct fdset FAR *rd, struct fdset FAR *wr,
 }
 
 /* ---- Namen ---- */
+short API gethostname(LPSTR s, short n);
 struct hostent {
     LPSTR name;
     LPSTR FAR *aliases;
@@ -902,6 +920,27 @@ static struct hostent FAR *mkhost(LPCSTR name, WORD n)
     return (struct hostent FAR *)&hd.h;
 }
 
+/* Eigener Name: Adressen der Karten. Programme fragen so nach der eigenen
+   Adresse (gethostname + gethostbyname), der DNS kennt sie oft nicht */
+static WORD own_addr(LPCSTR name)
+{
+    WORD i, k, n = 0;
+    char me[64];
+    if (gethostname(me, sizeof(me)) || fstricmp(name, me))
+        return 0;
+    for (i = 0; i < 4 && n < 4; i++) {
+        wx.nif.ifc = i;
+        if (NK_FAILED(net(NET_IFINFO, WOFF(nif), sizeof(wx.nif))))
+            break;
+        for (k = 0; k < wx.nif.naddr && k < NET_MAXADDR && n < 4; k++) {
+            const BYTE FAR *a = wx.nif.addr[k].a;
+            if (!a[9] && a[10] == 0xFF && a[11] == 0xFF)
+                fmemcpy((void FAR *)hd.ad[n++], a + 12, 4);
+        }
+    }
+    return n;
+}
+
 /* Namen aufloesen -> Zahl der IPv4-Adressen in hd.ad */
 static WORD resolve(LPCSTR name)
 {
@@ -911,6 +950,8 @@ static WORD resolve(LPCSTR name)
         fmemcpy((void FAR *)hd.ad[0], (void FAR *)&a, 4);
         return 1;
     }
+    if ((n = own_addr(name)) != 0)
+        return n;
     fstrncpy(wx.rs.name, name, sizeof(wx.rs.name));
     wx.rs.family = AF_INET;
     wx.rs.count = 0;
@@ -1097,7 +1138,7 @@ static WORD async_put(HWND h, WORD m, LPSTR buf, short blen, const void FAR *src
     if (!err) {
         if (slen > (WORD)blen)
             err = WSAENOBUFS;
-        else
+        else if (src)                           /* 0: steht schon in buf */
             fmemcpy(buf, src, slen);
     }
     as[i].used = 1;
