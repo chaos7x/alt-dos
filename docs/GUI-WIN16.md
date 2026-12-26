@@ -2650,6 +2650,12 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   der Task mit dem aktiven Fenster): HC_GETNEXT/HC_SKIP, Tasten und Maus
   über die Wege von keybd_event/mouse_event, WM_QUEUESYNC meldet WH_CBT
   HCBT_QS. Echte Eingaben sperrt der Haken – anders als Windows – nicht.
+  WH_JOURNALRECORD seit 6.8 (26.12.2026, `gui/journal.c`, `hook_record` in
+  u16x.c): Tasten und Maus kommen als EVENTMSG in der Task des Hakens an,
+  mit denselben Werten, die das Abspielen erwartet. Strg+Untbr (Kernel:
+  `KEY_BREAK` 05FFh) kommt als VK_CANCEL und wird mit aufgezeichnet. Tasten
+  in Konsolenfenstern (CMD, DOS-Box) gehen direkt an die Konsole und werden
+  nicht aufgezeichnet. Prüfprogramm R_JRN (`docs/WIN16-TEST.md`).
   InSendMessage und ReplyMessage arbeiten jetzt wirklich. Anlass: Excel 5
   startet beim ersten Mal (EXCEL5.INI `Basics=0`) und über „? /
   Kurzübersicht“ das Lernprogramm EXCELCBT.CBT (Microsoft CBT); dessen
@@ -3187,6 +3193,53 @@ Fortsetzen druckte den anderen (5.809 Byte an LPT1), danach „[Bereit]“.
 Systemsteuerung: Schalter sichtbar und umschaltbar. Reine
 Programmlogik (Dateien, Programmstart), daher ohne 86Box; LPT selbst
 ist seit 6.0 in 86Box geprüft.
+
+### Nadeldrucker (26.12.2026, 6.8)
+
+Wunsch des Nutzers (Lücken zu Windows 3.1). `DOTMATRX.PDR`
+(`pdr/dotmatrx.c`, Diskette 3) bringt vier Drucker mit:
+
+| Drucker | Befehle | Auflösungen (dpi) |
+|---|---|---|
+| AT-DOS Epson 24 Nadeln | ESC/P (LQ), `ESC * 39`/`38` | 180, 90 |
+| AT-DOS Epson 9 Nadeln | ESC/P (FX), `ESC Z`/`ESC L` | 216, 144, 72 |
+| AT-DOS IBM 24 Nadeln | Proprinter X24, `ESC [ g` | 180, 90 |
+| AT-DOS IBM 9 Nadeln | Proprinter, `ESC Z`/`ESC L` | 216, 144, 72 |
+
+- Gedruckt wird wie bei den anderen Druckern die fertig gerasterte Seite,
+  Text also in der Schrift des Programms und nicht in der des Druckers.
+- Neun Nadeln stehen 1/72 Zoll auseinander: 144 dpi braucht zwei, 216 dpi
+  drei Durchgänge je Streifen. Waagerecht kommt jeder Punkt auf die
+  nächste Spalte des Rasters mit 240 bzw. 120 Punkten je Zoll. Leere
+  Streifen und leere Zeilenenden werden übersprungen.
+- Papier A4, Letter und Endlos 8 1/2 × 12 Zoll (Seitenlänge über `ESC C`,
+  am Seitenende Seitenvorschub). Querformat dreht die GUI, Kopien
+  wiederholt sie (Druck-DDI 1.1, `docs/DDI.md`).
+- Farbe nur bei Epson mit Farbband: `Color=1` im Abschnitt des Druckers in
+  der WIN.INI oder `dmColor`, wie beim PostScript-Drucker.
+- Grenzen: Ein Nadelpunkt ist etwa 1/72 Zoll dick, Graustufen laufen bei
+  216 und 144 dpi daher fast schwarz zu; für Bilder 72 dpi wählen. 360 dpi
+  der jüngeren 24-Nadler gibt es nicht. Breites Papier (Wagen über 8 Zoll)
+  wird nicht ausgenutzt.
+- Quellen: Epson ESC/P Reference Manual, Programmierhandbücher der
+  Proprinter-Nachbauten von Compuprint (SP40, 4247, 4056).
+
+`tools/nadelbild.py [--ibm] [--9] [--roh] DATEI AUSGABE` liest eine Druckdatei
+streng (unbekannter Befehl = Fehler) und zeichnet die Seiten Nadelpunkt für
+Nadelpunkt als PNG.
+
+Geprüft in QEMU: W16TEST schreibt 13 Testseiten (`NE24_*`, `NE9_*`, `NI24_*`,
+`NI9_*.PRN`: jede Auflösung, quer, farbig, zwei Kopien), alle mit
+nadelbild.py gelesen und angesehen; W16TEST.PRN, W16TESTC.PRN, W16TESTP.PS
+und W16TESTQ.PS Byte für Byte wie vorher; RUNALL 0 ungeklärt;
+Systemsteuerung, Druckereinrichtung und Spooler. In 86Box (386DX/40, 4 MB)
+an dessen nachgebildeten Epson EX-1000 (9 Nadeln) und ESC/P-2-Drucker (24
+Nadeln): Testseiten hoch, quer, farbig und ein zweiseitiger Text aus
+Notizen, dazu die Seite des IBM-Druckers mit 9 Nadeln (dieselben
+Grafikbefehle). Notizen ist bei zwei Seiten (24 Nadeln,
+180 dpi) nach 20–28 s wieder frei, beim Laserdrucker (300 dpi) nach
+37–49 s. Die Befehle für IBM mit 24 Nadeln
+kennt 86Box nicht, sie sind nur gegen Handbuch und nadelbild.py geprüft.
 
 ### Access-Rest (08.12.2026, nach dem Drucken)
 

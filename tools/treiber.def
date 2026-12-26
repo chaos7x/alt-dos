@@ -156,6 +156,18 @@ REM DEVICE=EMU387.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
 DEVICE=MOUSE.SYS
+@treiber WSS.SYS TON ISA
+REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 von Hand
+REM DEVICE=WSS.SYS
+@treiber PAS16.SYS TON ISA
+REM Pro Audio Spectrum 16/Plus: sucht selbst, /I:7 /D:1 von Hand
+REM DEVICE=PAS16.SYS
+@treiber ESS.SYS TON ISA
+REM ESS AudioDrive ES688/ES1688 mit 16 Bit (SB16.SYS nur mit 8)
+REM DEVICE=ESS.SYS
+@treiber GUS.SYS TON ISA
+REM Gravis Ultrasound, auch MAX: /A:220 /I:7 /D:1 von Hand
+REM DEVICE=GUS.SYS
 @treiber SB16.SYS TON AN
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
 REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401

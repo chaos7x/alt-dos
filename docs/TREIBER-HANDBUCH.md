@@ -554,7 +554,13 @@ Nummern 11 und 47 · `DH_KBDLOCK` Auftrag, `DH_KBDEVENT` ab 6.7, überall
 Nummer 13 · Auftrag
 
 - `devhlp(DH_AUDREG, 0, 0, 0)`: dieser Treiber ist das Audiogerät. Danach
-  kommt `DRV_AUDIO`. Der zuletzt geladene gewinnt. Ergebnis 0.
+  kommt `DRV_AUDIO`. Der zuletzt geladene gewinnt. Ergebnis 0; seit 6.8
+  auch 1, wenn ein anderer Tontreiber gemeldet ist und gerade benutzt
+  wird (dann bleibt der alte).
+- `devhlp(DH_AUDREG, 0, 1, 0)` (ab 6.8): nur fragen. 1 = ein anderer
+  Tontreiber ist schon gemeldet, sonst 0. Die mitgelieferten Treiber
+  fragen vor der Kartensuche und laden dann nicht. Ältere Kernel melden
+  dabei an und geben 0 zurück.
 
 ### DH_GFXREG, DH_GFXFG, DH_GFXMODE
 
@@ -1015,6 +1021,20 @@ Einziger Einsprung ist `PDIENTRY` mit einer `struct pdi_req`; Ergebnis
 | `PDI_END` (5) | Auftrag fertig |
 | `PDI_ABORT` (6) | Auftrag abgebrochen, nichts mehr schreiben |
 | `PDI_ESCAPE` (7) | Befehl eines Windows-Programms durchreichen |
+
+Seit Druck-DDI 1.1:
+
+- **Auflösungen** in `pdi_info.res[]`, höchste zuerst, 0 = Ende. Steht
+  dort nichts, gelten 300, 150 und 75 dpi.
+- **`PDI_MORE`** (4) als Ergebnis von `PDI_ROWS` oder `PDI_ENDPAGE`: der
+  Puffer ist voll, die Arbeit noch nicht fertig. Die Oberfläche holt die
+  Ausgabe ab und wiederholt denselben Aufruf mit leerem Puffer, bis
+  `PDI_OK` kommt. Wie weit das Modul war, merkt es sich in `work`.
+- **`PDC_PORTRAIT`**: der Drucker kann nicht drehen. Querseiten kommen
+  dann schon gedreht, `job` beschreibt sie als Hochformat.
+- **`PDC_FANFOLD`**: Endlospapier 8 1/2 x 12 Zoll (`paper` = 40).
+- Ohne `PDC_COPIES` schickt die Oberfläche die Seite so oft, wie Kopien
+  verlangt sind.
 
 Geschrieben wird in den Puffer `out` mit den Hilfen aus `pdrlib.h`
 (`put()`, `pstr()`, `numtxt()`). Vor jedem Befehl sind dort mindestens

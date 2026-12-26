@@ -1,0 +1,284 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_recorder.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Makrorecorder"
+msgstr "Recorder"
+
+msgid "Rⁿcktaste"
+msgstr "Backspace"
+
+msgid "Eingabe"
+msgstr "Enter"
+
+msgid "Leertaste"
+msgstr "Space"
+
+msgid "Bild auf"
+msgstr "Page Up"
+
+msgid "Bild ab"
+msgstr "PgDn"
+
+msgid "Ende"
+msgstr "End"
+
+msgid "Links"
+msgstr "Left"
+
+msgid "Oben"
+msgstr "Up"
+
+msgid "Rechts"
+msgstr "Right"
+
+msgid "Unten"
+msgstr "Down"
+
+msgid "Einfg"
+msgstr "Ins"
+
+msgid "Entf"
+msgstr "Del"
+
+msgid "Strg+"
+msgstr "Ctrl+"
+
+msgid "Umschalt+"
+msgstr "Shift+"
+
+msgid "(ohne Namen)"
+msgstr "(no name)"
+
+msgid "Makrorecorder - "
+msgstr "Recorder - "
+
+msgid "Makros speichern"
+msgstr "Save Macros"
+
+msgid "Die Datei lΣ▀t sich nicht schreiben."
+msgstr "The file cannot be written."
+
+msgid "Die ─nderungen speichern?"
+msgstr "Save the changes?"
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Die Datei enthΣlt keine Makros des Recorders oder ist beschΣdigt."
+msgstr "This is not a Recorder macro file, or it is damaged."
+
+msgid "Kein Platz fⁿr alle Makros."
+msgstr "Too many macros."
+
+msgid "&Tempo:"
+msgstr "Spee&d:"
+
+msgid "demselben Programm"
+msgstr "Same Application"
+
+msgid "jedem Programm"
+msgstr "Any Appl."
+
+msgid "schnell"
+msgstr "Fast"
+
+msgid "wie aufgezeichnet"
+msgstr "Recorded Speed"
+
+msgid "&Maus:"
+msgstr "&Mouse"
+
+msgid "Be&zug:"
+msgstr "&Rel.:"
+
+msgid "Klicken und Ziehen"
+msgstr "Clicks + Drags"
+
+msgid "alles"
+msgstr "All"
+
+msgid "nichts"
+msgstr "Ignore"
+
+msgid "Fenster"
+msgstr "Window"
+
+msgid "Bildschirm"
+msgstr "Screen"
+
+msgid "(keine)"
+msgstr "(none)"
+
+msgid "Zum Tastenkⁿrzel geh÷rt Strg oder Alt."
+msgstr "The shortcut key needs Ctrl or Alt."
+
+msgid "Dieses Tastenkⁿrzel hat schon ein anderes Makro."
+msgstr "Another macro already uses this shortcut key."
+
+msgid "Das Makro braucht einen Namen oder ein Tastenkⁿrzel."
+msgstr "The macro needs a name or a shortcut key."
+
+msgid "Makro aufzeichnen"
+msgstr "Record Macro"
+
+msgid "Makroeigenschaften"
+msgstr "Macro Properties"
+
+msgid "&Name:"
+msgstr "&Name:"
+
+msgid "Tastenkⁿrzel"
+msgstr "Shortcut"
+
+msgid "&Strg"
+msgstr "&Ctrl"
+
+msgid "&Umschalt"
+msgstr "&Shift"
+
+msgid "Wiedergabe"
+msgstr "Playback"
+
+msgid "&Endlos"
+msgstr "&Loop"
+
+msgid "Ma&kros im Makro"
+msgstr "N&ested macros"
+
+msgid "Aufzeichnung"
+msgstr "Record"
+
+msgid "&Beschreibung:"
+msgstr "Descri&ption:"
+
+msgid "Starten"
+msgstr "Start"
+
+msgid "Recorder"
+msgstr "Recorder"
+
+msgid "Vorgaben"
+msgstr "Defaults"
+
+msgid "Flags"
+msgstr "Flags"
+
+msgid "Mouse"
+msgstr "Mouse"
+
+msgid "Es zeichnet schon ein anderes Programm auf."
+msgstr "Another program is already recording."
+
+msgid "Kein Platz fⁿr weitere Makros."
+msgstr "No room for more macros."
+
+msgid "Zu wenig Speicher."
+msgstr "Out of memory."
+
+msgid "Es wurde nichts aufgezeichnet."
+msgstr "Nothing was recorded."
+
+msgid "Makro &speichern"
+msgstr "&Save Macro"
+
+msgid "Aufzeichnung &fortsetzen"
+msgstr "&Resume Recording"
+
+msgid "Aufzeichnung &verwerfen"
+msgstr "&Cancel Recording"
+
+msgid "Das Makro ist voll."
+msgstr "The macro is full."
+
+msgid "Das Makro wurde abgebrochen.\n\n"
+msgstr "Playback was aborted.\n\n"
+
+msgid "Dieses Fenster ist nicht offen: "
+msgstr "This window is not open: "
+
+msgid "Es spielt schon ein anderes Programm ab."
+msgstr "Another program is already playing."
+
+msgid "Zeichnet Tasten und Maus auf und spielt sie ab."
+msgstr "Records keystrokes and mouse actions."
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid "Dazuladen"
+msgstr "Merge"
+
+msgid "Das markierte Makro l÷schen?"
+msgstr "Delete the selected macro?"
+
+msgid "Shortcuts"
+msgstr "Shortcuts"
+
+msgid "Minimize"
+msgstr "Minimize"
+
+msgid "Strg+Untbr wurde gedrⁿckt."
+msgstr "Ctrl+Break was pressed."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&╓ffnen..."
+msgstr "&Open..."
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid "Speichern &unter..."
+msgstr "Save &As..."
+
+msgid "&Dazuladen..."
+msgstr "&Merge..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Makro"
+msgstr "&Macro"
+
+msgid "&Ausfⁿhren"
+msgstr "&Run"
+
+msgid "Auf&zeichnen..."
+msgstr "Re&cord..."
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "&Eigenschaften..."
+msgstr "&Properties..."
+
+msgid "&Optionen"
+msgstr "&Options"
+
+msgid "&Tastenkⁿrzel"
+msgstr "&Shortcuts"
+
+msgid "&Symbol nach Programmstart"
+msgstr "&Minimize On Use"
+
+msgid "&Vorgaben..."
+msgstr "&Defaults..."
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "&Info..."
+msgstr "&About"
+
+msgid "Aufnahme\000"
+msgstr "RECORDING"
+
+msgid "Makros|*.REC|Alle Dateien|*.*"
+msgstr "Macros|*.REC|All Files|*.*"
+
+msgid "RECORDER\000Recorder\000"
+msgstr "RECORDER\000Recorder\000"
+
+msgid "RECORDER läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "RECORDER runs only in the desktop (GUI).\r\n"

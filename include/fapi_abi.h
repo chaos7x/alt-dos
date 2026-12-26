@@ -185,7 +185,7 @@ struct fapi_diskinfo {
 struct fapi_comcfg {
     unsigned short divisor;         /* COM: 115200 / Baud               */
     unsigned char  lcr;             /* COM: Datenbits-5 | Stopp<<2 | Paritaet (UART-LCR) */
-    unsigned char  retry;           /* Bit 0: endlos warten (MODE ...,P), Bit 1: Lesen ohne Warten (Win16 ReadComm) */
+    unsigned char  retry;           /* Bit 0: endlos warten (MODE ...,P), Bit 1: Lesen ohne Warten (Win16 ReadComm), Bit 2: RTS/CTS (6.8) */
     unsigned char  lsr, msr;        /* Status (LPT: Druckerstatus in lsr) */
     unsigned short base;            /* Portadresse                      */
 };
@@ -1717,6 +1717,9 @@ struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */
    sonst tut die Taste nichts */
 #define KEY_PRTSC           0x03FF
 #define KEY_ALTPRTSC        0x04FF
+/* Strg+Untbr (Strg+Pause) in der Oberflaeche (6.8): bricht Aufzeichnen und
+   Abspielen des Makrorecorders ab, sonst VK_CANCEL an das aktive Fenster */
+#define KEY_BREAK           0x05FF
 #define FAPI_QFSINFO        0x2D    /* BX = Laufwerk, CX = struct fapi_fsinfo */
 struct fapi_fsinfo {
     char           fsname[10];      /* "FAT", "ISO9660" -> Pruefprogramm U<name>.EXE;

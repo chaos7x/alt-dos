@@ -415,3 +415,12 @@ msgstr "Character Map"
 
 msgid "SolitΣr\000\000"
 msgstr "Solitaire"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Kalender"
+msgstr "Calendar"
+
+msgid "Makrorecorder"
+msgstr "Recorder"

@@ -319,8 +319,8 @@ msgstr "Beep"
 msgid "yes"
 msgstr "yes"
 
-msgid "Keine Soundkarte (DEVICE=SB16.SYS)"
-msgstr "No sound card (DEVICE=SB16.SYS)"
+msgid "Keine Soundkarte (siehe SETUP /HW)"
+msgstr "No sound card (see SETUP /HW)"
 
 msgid "&Ereignisse:"
 msgstr "&Events:"
@@ -465,6 +465,18 @@ msgstr "AT-DOS Farbdrucker"
 
 msgid "AT-DOS PostScript-Drucker"
 msgstr "AT-DOS PostScript-Drucker"
+
+msgid "AT-DOS Epson 24 Nadeln"
+msgstr "AT-DOS Epson 24 Nadeln"
+
+msgid "AT-DOS Epson 9 Nadeln"
+msgstr "AT-DOS Epson 9 Nadeln"
+
+msgid "AT-DOS IBM 24 Nadeln"
+msgstr "AT-DOS IBM 24 Nadeln"
+
+msgid "AT-DOS IBM 9 Nadeln"
+msgstr "AT-DOS IBM 9 Nadeln"
 
 msgid " an "
 msgstr " on "

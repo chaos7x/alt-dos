@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/wss.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "WSS.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "WSS.SYS: another sound driver is loaded\n"
+
+msgid "WSS.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "WSS.SYS: no memory for the DMA buffer\n"
+
+msgid "WSS.SYS: Ton ist gerade in Benutzung\n"
+msgstr "WSS.SYS: sound is in use\n"
+
+msgid "WSS.SYS: DMA-Kanal belegt oder ungültig (/D)\n"
+msgstr "WSS.SYS: DMA channel in use or bad (/D)\n"
+
+msgid "WSS.SYS: IRQ belegt oder ungültig (/I)\n"
+msgstr "WSS.SYS: IRQ in use or bad (/I)\n"
+
+msgid "WSS.SYS: kein Windows Sound System gefunden\n"
+msgstr "WSS.SYS: no Windows Sound System found\n"

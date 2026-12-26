@@ -50,7 +50,7 @@ void main(void)
         return;
     }
     if (FAPI_FAILED(AudInfo(info))) {
-        puts("MIXER: keine Soundkarte (DEVICE=SB16.SYS in CONFIG.SYS)\r\n");
+        puts("MIXER: keine Soundkarte (SETUP /HW sucht den Treiber)\r\n");
         DosExit(1);
     }
     if (*a) {

@@ -795,11 +795,10 @@ static int gui_fg(void)
     }
     return 0;
 }
-/* Druck, Alt+Druck (kbd_irq, IF aus): Bild macht die GUI (gui/clipbd.c).
+/* Druck, Alt+Druck, Strg+Untbr (kbd_irq, IF aus): macht die GUI (clipbd.c).
    Haelt jemand die Taste fest, steht sie nur einmal im Puffer */
-void __far vio_prt_key(int alt)
+void __far vio_prt_key(unsigned k)
 {
-    unsigned k = alt ? KEY_ALTPRTSC : KEY_PRTSC;
     unsigned char n = (unsigned char)((kbd_head + 1) % KBD_NBUF);
     if (n == kbd_tail || !gui_fg() ||
         (kbd_head != kbd_tail && kbd_buf[(kbd_head + KBD_NBUF - 1) % KBD_NBUF] == k))
@@ -807,7 +806,8 @@ void __far vio_prt_key(int alt)
     kbd_buf[kbd_head] = k;
     kbd_bufsh[kbd_head] = 0;
     kbd_head = n;
-    vio_unwin();
+    if (k != KEY_BREAK)             /* ein CMD-Fenster behaelt die Tasten */
+        vio_unwin();
 }
 int __far vio_gui_key(unsigned k)
 {

@@ -14,6 +14,7 @@
  * und die Aufrufe, die unter Windows 3.1 nur noch nichts taten.
  */
 #include "gui.h"
+#include "journal.h"
 
 /* USER/GDI, die hier gerufen werden (Definition in user*.c/gdi.c) */
 WORD  API SetTimer(HWND h, WORD id, WORD ms, DWORD proc);
@@ -1145,8 +1146,10 @@ DWORD API MsgWaitForMultipleObjects(DWORD n, const DWORD FAR *h, BOOL all,
 static struct { short id; WORD task, own; DWORD proc; WORD h; } __far hk[NHK];
 static short hk_cur = -1;              /* gerade laufender Haken (DefHookProc) */
 #define WH_JOURNALPLAYBACK 1
+#define WH_JOURNALRECORD 0
 extern WORD __far hk_cwp;                     /* WH_CALLWNDPROC-Haken angemeldet */
-extern WORD __far hk_jr;                      /* WH_JOURNALPLAYBACK-Haken angemeldet */
+extern WORD __far hk_jr;                      /* WH_JOURNAL*-Haken angemeldet */
+static WORD jp_n, jc_n;                 /* Haken PLAYBACK, RECORD             */
 static DWORD jr_due;                   /* naechstes Ereignis nicht vorher (ms) */
 static WORD jr_in;                     /* laeuft gerade (Task + 1)            */
 static WORD hk_seq = 0x6000;
@@ -1167,7 +1170,13 @@ DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
             hk_cwp++;
         if (id == WH_JOURNALPLAYBACK) {
             hk_jr++;
+            jp_n++;
             jr_due = 0;
+        }
+        if (id == WH_JOURNALRECORD) {
+            hk_jr++;
+            jc_n++;
+            jnl_hook_set(1);
         }
         return MAKELONG(hk[i].h, 0x6000);
     }
@@ -1178,8 +1187,15 @@ static void hk_drop(short i)
 {
     if (hk[i].id == WH_CALLWNDPROC && hk_cwp)
         hk_cwp--;
-    if (hk[i].id == WH_JOURNALPLAYBACK && hk_jr)
+    if (hk[i].id == WH_JOURNALPLAYBACK && jp_n) {
+        jp_n--;
         hk_jr--;
+    }
+    if (hk[i].id == WH_JOURNALRECORD && jc_n) {
+        hk_jr--;
+        if (!--jc_n)
+            jnl_hook_set(0);
+    }
     hk[i].h = 0;
 }
 
@@ -1357,11 +1373,39 @@ extern WORD rg_ss, rg_sp;
 void rg_keybd(void);
 void rg_mouse(void);
 
+/* WH_JOURNALRECORD: der juengste Haken bekommt, was die Hauptschleife an
+   Tasten und Maus verteilt hat (journal.c), HC_ACTION mit EVENTMSG, in der
+   Task, die ihn angemeldet hat; aeltere ruft er selbst (CallNextHookEx) */
+static int rec_task(void)
+{
+    short i, b = -1;
+    for (i = 0; i < NHK; i++)
+        if (hk[i].h && hk[i].id == WH_JOURNALRECORD && (b < 0 || hk[i].h > hk[b].h))
+            b = i;
+    return b < 0 ? -1 : (int)hk[b].own - 1;
+}
+static BOOL hook_record(void)
+{
+    struct jnl_em ev;
+    short i;
+    static BYTE in;                     /* Haken holt selbst Nachrichten  */
+    if (!jc_n || in || rec_task() != cur_task || !jnl_hook_next((struct jnl_em FAR *)&ev))
+        return 0;
+    if ((i = hk_find(WH_JOURNALRECORD, 0)) >= 0) {
+        in = 1;
+        hk_call(i, 0, 0, (DWORD)(void FAR *)&ev);       /* HC_ACTION      */
+        in = 0;
+    }
+    return 1;
+}
+
 /* user_task_has_work: Task t soll ihr naechstes Ereignis abholen */
 BOOL hook_jr_due(int t)
 {
     HWND a = GetActiveWindow();
-    return (!a || GetWindowTask(a) == (WORD)(t + 1)) &&
+    if (jc_n && rec_task() == t && jnl_hook_more())
+        return 1;
+    return jp_n && (!a || GetWindowTask(a) == (WORD)(t + 1)) &&
            (long)(GetTickCount() - jr_due) >= 0;
 }
 
@@ -1373,6 +1417,8 @@ BOOL hook_journal(void)
     POINT p;
     DWORD r;
     short i = hk_find(WH_JOURNALPLAYBACK, 0);
+    if (jc_n && hook_record())
+        return 1;
     if (i < 0 || jr_in || !hook_jr_due(cur_task))
         return 0;
     ev.msg = ev.pl = ev.ph = 0;

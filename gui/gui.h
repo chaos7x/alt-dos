@@ -225,7 +225,7 @@ short prn_ht(HGDIOBJ bmo, short ht, LPCSTR nm);
 int   prn_isbm(HGDIOBJ bmo);                 /* Seite eines Druckers? */
 HGDIOBJ gdi_pagebm(WORD w, WORD h);            /* Farbseite (print.c)   */
 void  gdi_bmwhite(HGDIOBJ o);
-void  gdi_rowcmy(HGDIOBJ o, WORD y, WORD w, BYTE FAR *c, BYTE FAR *m, BYTE FAR *ye);
+void  gdi_rowcmy(HGDIOBJ o, WORD y, WORD x0, WORD w, BYTE FAR *c, BYTE FAR *m, BYTE FAR *ye);
 BYTE FAR *gdi_bmrow(HGDIOBJ o, WORD y, WORD FAR *pitch);   /* gdi.c */
 /* commdlg.c: fuer die Druckdialoge */
 extern DWORD cderr;

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/pas16.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "PAS16.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "PAS16.SYS: another sound driver is loaded\n"
+
+msgid "PAS16.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "PAS16.SYS: no memory for the DMA buffer\n"
+
+msgid "PAS16.SYS: Ton ist gerade in Benutzung\n"
+msgstr "PAS16.SYS: sound is in use\n"
+
+msgid "PAS16.SYS: DMA-Kanal belegt oder ungültig (/D)\n"
+msgstr "PAS16.SYS: DMA channel in use or bad (/D)\n"
+
+msgid "PAS16.SYS: IRQ belegt oder ungültig (/I)\n"
+msgstr "PAS16.SYS: IRQ in use or bad (/I)\n"
+
+msgid "PAS16.SYS: keine Pro Audio Spectrum gefunden\n"
+msgstr "PAS16.SYS: no Pro Audio Spectrum found\n"

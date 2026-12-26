@@ -691,8 +691,57 @@ def i_sol():
     return p
 
 
+def i_terminal():
+    """Terminal: Bildschirm mit Eingabezeichen, davor ein Telefon"""
+    p = Pic()
+    p.rect(1, 1, 24, 18, LGRY, BLK)
+    p.rect(3, 3, 22, 16, BLK)
+    for y, w in ((5, 12), (7, 8), (9, 15), (11, 5)):
+        p.hline(5, 5 + w, y, GRN)
+    p.rect(12, 11, 14, 12, GRN)
+    p.rect(12, 24, 29, 30, RED, BLK)            # Telefon
+    p.rect(15, 22, 26, 25, RED, BLK)
+    for x in (17, 20, 23):
+        for y in (26, 28):
+            p.rect(x, y, x + 1, y, WHT)
+    p.rect(9, 18, 31, 21, RED, BLK)             # Hoerer
+    p.rect(9, 20, 13, 23, RED, BLK)
+    p.rect(27, 20, 31, 23, RED, BLK)
+    return p
+
+
+def i_calendar():
+    """Kalender: Abreissblatt mit Ringen"""
+    p = Pic()
+    p.rect(4, 5, 27, 29, WHT, BLK)
+    p.rect(5, 6, 26, 11, RED)
+    for x in (9, 15, 21):
+        p.rect(x, 2, x + 1, 7, DGRY, None)
+    for y in range(14, 28, 4):
+        for x in range(7, 25, 5):
+            p.rect(x, y, x + 2, y + 1, DGRY)
+    p.rect(16, 17, 20, 20, YEL, RED)
+    p.hline(6, 28, 30, DGRY)
+    return p
+
+
+def i_recorder():
+    """Makrorecorder: Kassette mit Aufnahmepunkt"""
+    p = Pic()
+    p.rect(2, 7, 29, 26, DBLU, BLK)
+    p.rect(5, 9, 26, 19, WHT, BLK)
+    p.hline(7, 24, 11, RED)
+    p.rect(8, 13, 23, 17, LGRY, BLK)
+    for x in (11.5, 19.5):
+        p.circle(x, 15, 2.2, WHT, BLK)
+    p.rect(8, 21, 23, 26, DGRY, BLK)
+    p.circle(24.5, 24.5, 5.2, RED, BLK)
+    p.px(23, 22, WHT)
+    return p
+
+
 ICONS = {
-    'SOL': i_sol,
+    'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar, 'RECORDER': i_recorder,
     'CLIPBRD': i_clipbrd,
     'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,

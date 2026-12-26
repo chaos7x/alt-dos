@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_terminal.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "  belegt (Maus oder Treiber)"
+msgstr "  in use (mouse or driver)"
+
+msgid "  nicht vorhanden"
+msgstr "  not present"
+
+msgid "  Senden: "
+msgstr "  Send: "
+
+msgid "  Empfang: "
+msgstr "  Recv.: "
+
+msgid " Byte"
+msgstr " Byte"
+
+msgid "  Versuch "
+msgstr "  Retry "
+
+msgid "  TrΣger"
+msgstr "  Online"
+
+msgid "  bereit"
+msgstr "  ready"
+
+msgid "  angehalten (XOFF)"
+msgstr "  paused (XOFF)"
+
+msgid "Texte|*.TXT|Alle Dateien|*.*"
+msgstr "Texts|*.TXT|All Files|*.*"
+
+msgid "Alle Dateien|*.*"
+msgstr "All Files|*.*"
+
+msgid "Text senden"
+msgstr "Send Text"
+
+msgid "Text empfangen"
+msgstr "Receive Text"
+
+msgid "Datei senden (XMODEM)"
+msgstr "Send File (XMODEM)"
+
+msgid "Datei empfangen (XMODEM)"
+msgstr "Receive File (XMODEM)"
+
+msgid "Die Datei lΣ▀t sich nicht anlegen."
+msgstr "The file cannot be created."
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Die Gegenstelle hat abgebrochen."
+msgstr "The other side has cancelled."
+
+msgid "Die Datei ist gesendet."
+msgstr "The file was sent."
+
+msgid "Zu viele Fehler auf der Leitung."
+msgstr "Too many errors on the line."
+
+msgid "Die Gegenstelle antwortet nicht."
+msgstr "The other side does not answer."
+
+msgid "Die Datei ist empfangen."
+msgstr "The file was received."
+
+msgid "Schreiben nicht m÷glich - ist der DatentrΣger voll?"
+msgstr "Cannot write to the file - is the disk full?"
+
+msgid "Reihenfolge der Bl÷cke gest÷rt."
+msgstr "Blocks out of sequence."
+
+msgid "Terminal - "
+msgstr "Terminal - "
+
+msgid "Unbenannt"
+msgstr "Untitled"
+
+msgid "Port"
+msgstr "Port"
+
+msgid "Baud"
+msgstr "Baud"
+
+msgid "Bits"
+msgstr "Bits"
+
+msgid "Parity"
+msgstr "Parity"
+
+msgid "Stop2"
+msgstr "Stop2"
+
+msgid "Flow"
+msgstr "Flow"
+
+msgid "Rows25"
+msgstr "Rows25"
+
+msgid "Charset"
+msgstr "Charset"
+
+msgid "Echo"
+msgstr "Echo"
+
+msgid "Delete"
+msgstr "Delete"
+
+msgid "Sound"
+msgstr "Sound"
+
+msgid "Wrap"
+msgstr "Wrap"
+
+msgid "Phone"
+msgstr "Phone"
+
+msgid "Init"
+msgstr "Init"
+
+msgid "Dial"
+msgstr "Dial"
+
+msgid "Hangup"
+msgstr "Hangup"
+
+msgid "Suffix"
+msgstr "Suffix"
+
+msgid "Einstellungen speichern"
+msgstr "Save Settings"
+
+msgid "Datenⁿbertragung"
+msgstr "Communications"
+
+msgid "&Anschlu▀:"
+msgstr "&Port:"
+
+msgid "&Baud:"
+msgstr "&Baud:"
+
+msgid "Datenbits"
+msgstr "Data Bits"
+
+msgid "ParitΣt"
+msgstr "Parity"
+
+msgid "&Keine"
+msgstr "&None"
+
+msgid "&Gerade"
+msgstr "&Even"
+
+msgid "&Ungerade"
+msgstr "&Odd"
+
+msgid "Stoppbits"
+msgstr "Stop Bits"
+
+msgid "Protokoll"
+msgstr "Protocol"
+
+msgid "K&eines"
+msgstr "N&one"
+
+msgid "&Xon/Xoff"
+msgstr "&Xon/Xoff"
+
+msgid "Terminal-Einstellungen"
+msgstr "Terminal Preferences"
+
+msgid "Bildschirm"
+msgstr "Screen"
+
+msgid "2&4 Zeilen"
+msgstr "2&4 Lines"
+
+msgid "2&5 Zeilen"
+msgstr "2&5 Lines"
+
+msgid "Zeichensatz"
+msgstr "Characters"
+
+msgid "&IBM (CP437)"
+msgstr "&IBM (CP437)"
+
+msgid "ISO &Latin-1"
+msgstr "ISO &Latin-1"
+
+msgid "Zeilenvorschub ergΣnzen"
+msgstr "Add Line Feed"
+
+msgid "&Nein"
+msgstr "N&o"
+
+msgid "Beim &Senden"
+msgstr "On &Send"
+
+msgid "Beim &Empfang"
+msgstr "On &Receipt"
+
+msgid "&Eingaben selbst anzeigen (Echo)"
+msgstr "Local &Echo"
+
+msgid "Lange &Zeilen umbrechen"
+msgstr "Line &Wrap"
+
+msgid "S&ignalton"
+msgstr "So&und"
+
+msgid "&Rⁿcktaste sendet Entf (127)"
+msgstr "&Backspace sends Del (127)"
+
+msgid "&Einrichten:"
+msgstr "&Set up:"
+
+msgid "&WΣhlen:"
+msgstr "&Dial:"
+
+msgid "&Auflegen:"
+msgstr "&Hang up:"
+
+msgid "&Nach der Nummer:"
+msgstr "&After number:"
+
+msgid "Modem-Befehle"
+msgstr "Modem Strings"
+
+msgid "Telefonnummer"
+msgstr "Phone Number"
+
+msgid "Die ▄bertragung abbrechen?"
+msgstr "Stop the transfer?"
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid "VT100, ANSI, XMODEM"
+msgstr "VT100, ANSI, XMODEM"
+
+msgid "TERMINAL läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "TERMINAL runs only in the GUI.\r\n"
+
+msgid "Zu wenig Speicher."
+msgstr "Out of memory."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&╓ffnen..."
+msgstr "&Open..."
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid "Speichern &unter..."
+msgstr "Save &As..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Kopieren\tStrg+Einfg"
+msgstr "&Copy\tCtrl+Ins"
+
+msgid "&Einfⁿgen\tUmschalt+Einfg"
+msgstr "&Paste\tShift+Ins"
+
+msgid "&Alles markieren"
+msgstr "Select &All"
+
+msgid "&Bildschirm l÷schen"
+msgstr "C&lear Buffer"
+
+msgid "&Einstellungen"
+msgstr "&Settings"
+
+msgid "Telefon&nummer..."
+msgstr "Phone &Number..."
+
+msgid "&Terminal..."
+msgstr "&Terminal..."
+
+msgid "&Datenⁿbertragung..."
+msgstr "&Communications..."
+
+msgid "&Modem-Befehle..."
+msgstr "&Modem Strings..."
+
+msgid "&Telefon"
+msgstr "&Phone"
+
+msgid "&WΣhlen"
+msgstr "&Dial"
+
+msgid "&Auflegen"
+msgstr "&Hangup"
+
+msgid "&▄bertragung"
+msgstr "&Transfers"
+
+msgid "Text &senden..."
+msgstr "&Send Text..."
+
+msgid "Text &empfangen..."
+msgstr "&Receive Text..."
+
+msgid "&Datei senden (XMODEM)..."
+msgstr "Send &File (XMODEM)..."
+
+msgid "Datei e&mpfangen (XMODEM)..."
+msgstr "Receive &Binary (XMODEM)..."
+
+msgid "&Beenden\tEsc"
+msgstr "S&top\tEsc"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "Terminal|*.TRM|Alle Dateien|*.*"
+msgstr "Terminal|*.TRM|All Files|*.*"

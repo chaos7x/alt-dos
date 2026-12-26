@@ -302,9 +302,26 @@ in der GUI. Seit der Druck-DDI (Entscheidung des Nutzers: jetzt auf
   schreibt W16TEST.PRN, W16TESTC.PRN, W16TESTP.PS und W16TESTQ.PS **Byte
   für Byte gleich** wie vor dem Umbau (147 OK, 1 bekannter Fehler wie
   vorher), R_PRN.LOG gleich.
-- Neue Drucker (ESC/P-Nadeldrucker, HP DeskJet, PCL 5 mit Text)
+- Neue Drucker (HP DeskJet, PCL 5 mit Text)
   brauchen nur ein Modul. Gilt auch für 5.x (Module sind 286-Code) und
   für 7.0 (GDI32 rastert ebenso, die Befehle bleiben).
+- **Druck-DDI 1.1** (26.12.2026, 6.8, mit den Nadeldruckern
+  `DOTMATRX.PDR`; Module für 1.0 laufen unverändert, ihre Ausgabe ist
+  Byte für Byte gleich geblieben):
+  - `pdi_info.res[4]`: Auflösungen des Geräts, höchste zuerst. Dialoge,
+    DEVMODE, WIN.INI und `DeviceCapabilities` richten sich danach; leer
+    heißt 300/150/75. Bis dahin standen die drei Werte fest in print.c.
+  - `PDI_MORE`: ein Modul darf mehr ausgeben, als in den Puffer passt. Ein
+    Streifen von 24 Zeilen hat 4,3 KB je Farbe, `PDI_OUTMIN` sichert nur
+    4 KB zu. Die GUI holt ab und wiederholt den Aufruf.
+  - `PDC_PORTRAIT`: die GUI dreht Querseiten (`page_rot`, in Streifen bis
+    60 KB, unter Speichermangel kleiner). `job` beschreibt dann das Blatt
+    hochkant, die Ränder bleiben die des Blatts.
+  - `PDC_FANFOLD`: Endlospapier 8 1/2 × 12 Zoll (`DMPAPER_FANFOLD_STD_GERMAN`).
+  - Ohne `PDC_COPIES` wiederholt die GUI die Seite. Das Bit gab es schon,
+    ausgewertet wurde es nicht, weil beide alten Module es melden.
+  - Bis 12 Geräte (`NPDV`). Fehlt der Drucker aus der WIN.INI, gilt der
+    Laserdrucker, nicht das erste Modul der Liste.
 - Offen für den Nutzer: zusätzlich echte Win-3.1-Druckertreiber
   (`HPPCL.DRV`, `PSCRIPT.DRV` …) laden? Das wäre die DDI von Windows
   selbst (Enable/Output/StretchBlt …) – viele Drucker auf einen Schlag,
@@ -325,6 +342,11 @@ MPU-401, AWE, Aufnahme …), Name der Karte über `AR_INFO`. Neu nur
 `DRV_INFO` (Klasse `DRVC_AUDIO`, Port, IRQ, 8-Bit-DMA). Ein zweiter
 Tontreiber (AC'97, ES1371, HDA in 7.x) schreibt gegen genau diese
 Aufträge; FAPI 4Fh und MMSYSTEM ändern sich dafür nicht.
+Nachtrag für 6.8 (26.12.2026): WSS.SYS, PAS16.SYS, ESS.SYS und GUS.SYS
+bestätigen das – kein neuer Auftrag, keine Änderung an FAPI, Box oder
+Oberfläche. Gemeinsames steht in `drivers/audlib.h`; `DH_AUDREG` mit
+BX = 1 fragt, ob schon ein anderer Tontreiber gemeldet ist
+(`docs/TREIBER.md` „Ältere Soundkarten“).
 **CD-Audio**: `DRV_CDAUDIO` mit `drivers/cdaudio.h` in allen
 CD-fähigen Plattentreibern, `DRVF_CDAUDIO` in `DRV_INFO` – festgeschrieben.
 Nachtrag für 6.7 (24.12.2026, Treiberschnittstelle 1.2): Unterbefehl
@@ -519,6 +541,9 @@ kernel.c (`load_driver`, `drv_fapi`), DEVLOAD.
 `drivers/netlib.h`, NE2000 merkt `n_loc`), MGA (`g_loc`), W32, CIRRUS,
 VIOSER, VIORNG, VIOBAL, EMU387 – je ein `case DRV_INFO` und
 `#include "drvinfo.h"`.
+
+Druck-DDI 1.1 (26.12.2026): dazu `pdr/dotmatrx.c` (286-Code),
+`gui/gdi.c` `gdi_rowcmy` (Bereich), `gui/ini.c`, CONTROL, PRINTMAN.
 
 Druck-DDI: `include/pdi.h`, `pdr/` (PCL.PDR, PS.PDR, Bau in build.sh,
 HDSYS3), `gui/pdi.c`, `gui/pdev.h`, `gui/print.c`, `fd_e` in

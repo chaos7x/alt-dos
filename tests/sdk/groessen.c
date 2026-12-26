@@ -133,7 +133,7 @@ G(struct ifs_dirent, 278);
 G(struct ifs_req, 861);
 
 /* include/pdi.h */
-G(struct pdi_info, 62);
+G(struct pdi_info, 70);
 G(struct pdi_job, 66);
 G(struct pdi_req, 56);
 

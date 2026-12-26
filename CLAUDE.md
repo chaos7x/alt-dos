@@ -32,7 +32,7 @@ Dateinamen von Programmen, Klängen und Demos sind englisch (Wunsch des
 Nutzers, 24.12.2026: DRUCKMAN -> PRINTMAN usw., `docs/FUNKTIONEN.md`);
 die Texte darin bleiben deutsch mit `LANG=EN`-Übersetzung.
 
-Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`,
+Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`, `KEY_BREAK`,
 `KEY_PRTSC`, `KEY_ALTPRTSC`, `include/fapi_abi.h`) verteilt `sys_key` in
 `gui/clipbd.c`; Druck-Taste: `docs/GUI-NATIV.md` „Druck-Taste“ (26.12.2026).
 
@@ -189,7 +189,8 @@ Treibernamen. Neue Treiber beantworten außerdem `DRV_INFO` (13,
 zeigt es; seit 17.12.2026 alle Treiber).
 Drucker sind Druckmodule (`*.PDR`, NE-DLL ohne Datensegment,
 `include/pdi.h`, `pdr/`, seit 17.12.2026): neue Druckersprachen dort,
-nie in `gui/print.c`. Schnittstellen werden in 6.x festgezurrt und nach
+nie in `gui/print.c`. Nadeldrucker: `DOTMATRX.PDR` (Druck-DDI 1.1,
+26.12.2026), Druckdateien ansehen mit `tools/nadelbild.py`. Schnittstellen werden in 6.x festgezurrt und nach
 5.x zurückportiert; 7.x übernimmt sie nur noch (Entscheidung des
 Nutzers, 17.12.2026, `docs/DDI.md`).
 Treiber mit eigener Hardware beantworten `DRV_SUSPEND`/`DRV_RESUME`
@@ -875,7 +876,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
   (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
-  HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Neue
+  HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Tontreiber
+  seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben,
+  `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS. Neue
   Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,
   bevor sie die Karte anfassen (doppelte Zeile = Datenverlust).
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec

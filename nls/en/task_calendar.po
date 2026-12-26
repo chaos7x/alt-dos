@@ -1,0 +1,269 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_calendar.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Montag"
+msgstr "Monday"
+
+msgid "Dienstag"
+msgstr "Tuesday"
+
+msgid "Mittwoch\000"
+msgstr "Wednesday"
+
+msgid "Donnerstag"
+msgstr "Thursday"
+
+msgid "Freitag"
+msgstr "Friday"
+
+msgid "Samstag\000"
+msgstr "Saturday"
+
+msgid "Sonntag"
+msgstr "Sunday"
+
+msgid "Januar\000"
+msgstr "January"
+
+msgid "Februar\000"
+msgstr "February"
+
+msgid "April"
+msgstr "April"
+
+msgid "Juni"
+msgstr "June"
+
+msgid "Juli"
+msgstr "July"
+
+msgid "August"
+msgstr "August"
+
+msgid "September"
+msgstr "September"
+
+msgid "Oktober"
+msgstr "October"
+
+msgid "November"
+msgstr "November"
+
+msgid "Dezember"
+msgstr "December"
+
+msgid "Kalender"
+msgstr "Calendar"
+
+msgid "Der Kalender ist voll."
+msgstr "The calendar is full."
+
+msgid "Kalender - "
+msgstr "Calendar - "
+
+msgid "Unbenannt"
+msgstr "Untitled"
+
+msgid "Bitte denken Sie an..."
+msgstr "Please remember..."
+
+msgid "Kalender speichern"
+msgstr "Save Calendar"
+
+msgid "Die Datei lΣ▀t sich nicht schreiben."
+msgstr "The file cannot be written."
+
+msgid "Die ─nderungen speichern?"
+msgstr "Save the changes?"
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Die Datei ist kein Kalender."
+msgstr "The file is not a calendar."
+
+msgid "Der Kalender ist zu gro▀."
+msgstr "The calendar is too big."
+
+msgid "Wecker"
+msgstr "Alarm"
+
+msgid "&Vorwarnzeit (0-10 Min.):"
+msgstr "&Early ring (0-10 min.):"
+
+msgid "&Signalton"
+msgstr "So&und"
+
+msgid "[ ]  &Rechteck"
+msgstr "[ ]  &Box"
+
+msgid "( )  &Klammern"
+msgstr "( )  &Paren."
+
+msgid "o  K&reis\000"
+msgstr "o  &Circle"
+
+msgid "x  K&reuz"
+msgstr "x  C&ross"
+
+msgid "__  &Unterstrich"
+msgstr "__  &Underscore"
+
+msgid "Tag markieren"
+msgstr "Day Markings"
+
+msgid "Spezialzeit\000"
+msgstr "Special Time"
+
+msgid "&Uhrzeit:"
+msgstr "&Time:"
+
+msgid "&Einfⁿgen"
+msgstr "&Insert"
+
+msgid "&L÷schen"
+msgstr "&Delete"
+
+msgid "Zu dieser Uhrzeit gibt es keine Spezialzeit."
+msgstr "There is no special time at this hour."
+
+msgid "Tageseinstellungen"
+msgstr "Day Settings"
+
+msgid "Abstand"
+msgstr "Every"
+
+msgid "&15 Minuten"
+msgstr "&15 Minuten"
+
+msgid "&30 Minuten"
+msgstr "&30 Minuten"
+
+msgid "&60 Minuten"
+msgstr "&60 Minuten"
+
+msgid "Uhrzeit"
+msgstr "Time"
+
+msgid "1&2 Stunden"
+msgstr "1&2 Hours"
+
+msgid "2&4 Stunden"
+msgstr "2&4 Hours"
+
+msgid "&Beginn des Tages:"
+msgstr "&Starting time:"
+
+msgid "In diesem Zeitraum gibt es keine Termine."
+msgstr "There are no entries in this period."
+
+msgid "Arial"
+msgstr "Arial"
+
+msgid "Tage entfernen"
+msgstr "Remove Days"
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid "Zum Datum gehen"
+msgstr "Show Date"
+
+msgid "&Datum:"
+msgstr "&Date:"
+
+msgid "Das ist kein Datum zwischen 1980 und 2099."
+msgstr "This is not a date from 1980 to 2099."
+
+msgid "Termine, Wecker und Notizen"
+msgstr "Appointments, alarms, notes"
+
+msgid "CALENDAR läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CALENDAR runs only in the GUI.\r\n"
+
+msgid "Zu wenig Speicher."
+msgstr "Out of memory."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&╓ffnen..."
+msgstr "&Open..."
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid "Speichern &unter..."
+msgstr "Save &As..."
+
+msgid "&Drucken..."
+msgstr "&Print..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&Ausschneiden\tStrg+X"
+msgstr "Cu&t\tCtrl+X"
+
+msgid "&Kopieren\tStrg+C"
+msgstr "&Copy\tCtrl+C"
+
+msgid "&Einfⁿgen\tStrg+V"
+msgstr "&Paste\tCtrl+V"
+
+msgid "&Tage entfernen..."
+msgstr "&Remove Days..."
+
+msgid "&Ansicht"
+msgstr "&View"
+
+msgid "&Monat\tF9"
+msgstr "&Month\tF9"
+
+msgid "&Zeigen"
+msgstr "&Show"
+
+msgid "&Heute"
+msgstr "&Today"
+
+msgid "&Zurⁿck\tStrg+Bild auf"
+msgstr "&Previous\tCtrl+PgUp"
+
+msgid "&Vor\tStrg+Bild ab"
+msgstr "&Next\tCtrl+PgDn"
+
+msgid "&Datum...\tF4"
+msgstr "&Date...\tF4"
+
+msgid "&Wecker"
+msgstr "&Alarm"
+
+msgid "&Stellen\tF5"
+msgstr "&Set\tF5"
+
+msgid "&Einstellungen..."
+msgstr "&Controls..."
+
+msgid "&Optionen"
+msgstr "&Options"
+
+msgid "&Markieren...\tF6"
+msgstr "&Mark...\tF6"
+
+msgid "&Spezialzeit...\tF7"
+msgstr "&Special Time\tF7"
+
+msgid "&Tageseinstellungen..."
+msgstr "&Day Settings..."
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "&Info..."
+msgstr "&Info..."
+
+msgid "Kalender|*.CAL|Alle Dateien|*.*"
+msgstr "Calendar|*.CAL|All Files|*.*"

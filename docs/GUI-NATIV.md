@@ -514,7 +514,55 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   entsteht im eigenen Speicher (116 KB) und geht als Bild in Ausschnitten
   zur Oberfläche – ein Aufruf je Zug statt vieler, kein Flackern.
 
-Geprüft in QEMU (16 und 256 Farben, deutsch und englisch).
+- **Terminal** `TERMINAL.EXE` (`apps/task_terminal.c`): COM1 bis COM9,
+  VT100/ANSI (`apps/vt.h`, gemeinsam mit SSH), Zeichensatz CP437, Latin-1
+  oder UTF-8, 250 Zeilen Rückblick, Modem wählen und auflegen, Text senden
+  und empfangen, XMODEM (CRC und Prüfsumme) in beide Richtungen.
+  Einstellungen als `.TRM` (INI-Format) bzw. in WIN.INI `[Terminal]`; die
+  `.TRM` von Windows liest es nicht. Den Empfang puffert der Kernel
+  (`docs/TREIBER.md` „Serielle Anschlüsse“). Gesendet wird aus einem eigenen
+  Puffer, damit XON/XOFF und CTS die Oberfläche nicht anhalten.
+  Setup-Diskette 2.
+- **Kalender** `CALENDAR.EXE` (`apps/task_calendar.c`): Tages- und
+  Monatsansicht, Termine alle 15, 30 oder 60 Minuten, Spezialzeiten, Notiz
+  und Markierungen je Tag, Wecker mit Vorwarnzeit (nur solange das Programm
+  läuft), Drucken. Dateiformat `.CAL` nach dem SDK von Windows 3.1, bis
+  61 KB je Kalender. Setup-Diskette 4.
+- **Makrorecorder** `RECORDER.EXE` (`apps/task_recorder.c`): zeichnet
+  Tastatur und Maus auf (`GuiJournalRecord`, „Eingaben aufzeichnen und
+  abspielen“) und spielt sie auf ein Tastenkürzel ab: im selben oder in
+  jedem Programm, schnell oder im aufgezeichneten Tempo, einmal oder
+  endlos, Makros im Makro (bis fünf Ebenen), Mausposition zum Fenster oder
+  zum Bildschirm. Beim Abspielen wartet er bis zu 10 Sekunden auf das
+  aufgezeichnete Fenster. Aufzeichnung beenden: Strg+Untbr oder Klick auf
+  das Symbol; Wiedergabe abbrechen: Strg+Untbr. Eigenes Dateiformat `.REC`
+  (Kennung `ATREC`); die `.REC` von Windows liest er nicht, deren Aufbau
+  hat Microsoft nicht beschrieben. Start mit Datei und Makro:
+  `RECORDER -h ^G DATEI.REC` (`^` Strg, `+` Umschalt, `%` Alt; in CMD
+  `^^G`). Tasten an Textfenster und DOS-Boxen zeichnet er nicht auf.
+  Einstellungen in `RECORDER.INI`, Setup-Diskette 5.
+
+Dazu wirken jetzt Umlaute als Buchstaben hinter `&` in Menüs und Dialogen
+(Alt+Ü öffnet „Übertragung“; `UPL` in menu.c und dlg.c).
+
+Geprüft in QEMU (16 und 256 Farben, deutsch und englisch), Terminal auch in
+86Box (386DX/40, COM2 mit 16450): XMODEM mit 38.400 Baud in beide Richtungen
+fehlerfrei. Ein Modem und eine echte Gegenstelle waren nicht dabei.
+
+### Verlorene Zeichenplätze (26.12.2026)
+
+Mit etwa zehn offenen Notizen schien die Oberfläche zu stehen: Fenster
+kamen nach vorn, blieben aber leer, Tasten wirkten unsichtbar. `paint` in
+edit.c hielt die Struktur von BeginPaint statisch; fragt es den Elternteil
+nach den Farben (WM_CTLCOLOR) und ist der ein eigenes Programm, zeichnet
+unterdessen ein anderer Task sein Textfeld – das erste gab danach den
+falschen DC frei, bis alle 64 vergeben waren. Jetzt liegt sie auf dem
+Stapel (Menüs ebenso, Knöpfe und Listen schon länger). Regel: Zeichencode
+eingebauter Fenster hält über SendMessage hinweg nichts statisch.
+
+`menu_abort` (menu.c) schließt außerdem ein offenes Menü, wenn ein anderes
+Hauptfenster aktiv wird oder eine Aufzeichnung endet. Geprüft in QEMU:
+zwölf Notizen, RUNALL ohne Abweichung.
 
 ## Druck-Taste (6.8, 26.12.2026)
 

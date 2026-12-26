@@ -15,6 +15,11 @@
  * vt_put(d, n) wertet aus, vt_flush() zeigt an; vt_key(KbdCharIn()) liefert
  * die zu sendenden Bytes in vt_kb/vt_kn. Antworten (DSR, DA) landen
  * ebenfalls in vt_kb (vt_kn > 0 nach vt_put).
+ *
+ * VT_GUI (TERMINAL.EXE): ohne vt_open/vt_flush/vt_close - das Programm setzt
+ * vt_scr und vt_rows, ruft vt_reset() und zeichnet vt_dlo..vt_dhi selbst.
+ * vt_cs waehlt den Zeichensatz der Gegenseite, VT_BELL() und VT_OFF() (die
+ * oberste Zeile rollt gleich hinaus) liefert es als Makros.
  */
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
 
@@ -33,7 +38,14 @@ static unsigned vt_p[16];
 static unsigned vt_uc, vt_un;           /* UTF-8 im Bau                   */
 static unsigned char vt_kb[64];
 static unsigned vt_kn;
+#ifdef VT_GUI
+static unsigned char vt_cs;             /* 0 UTF-8, 1 CP437, 2 ISO 8859-1 */
+static unsigned vt_alt[25 * 80];
+#else
+#define VT_BELL()
+#define VT_OFF()
 static unsigned vt_alt[50 * 80];        /* Hauptbild beim Wechsel (?1049) */
+#endif
 static unsigned char vt_altd, vt_altx, vt_alty;
 
 static const unsigned vt_437[128] = {
@@ -127,6 +139,8 @@ static void vt_scroll(unsigned top, unsigned bot, int n)
         k = (unsigned)n;
         if (k > bot - top + 1)
             k = bot - top + 1;
+        if (!top && !vt_altd)
+            VT_OFF();
         for (y = top; y + k <= bot; y++)
             for (x = 0; x < 80; x++)
                 vt_scr[y * 80 + x] = vt_scr[(y + k) * 80 + x];
@@ -519,6 +533,12 @@ static void vt_byte(unsigned char c)
         return;
     }
     /* Text */
+#ifdef VT_GUI
+    if (vt_cs && c >= 0x80) {
+        vt_char(vt_cs == 1 ? c : vt_from_uni(c));
+        return;
+    }
+#endif
     if (vt_un) {                        /* UTF-8 fortsetzen               */
         if ((c & 0xC0) == 0x80) {
             vt_uc = vt_uc << 6 | (c & 0x3F);
@@ -538,7 +558,7 @@ static void vt_byte(unsigned char c)
         return;
     }
     switch (c) {
-    case 7: break;
+    case 7: VT_BELL(); break;
     case 8:
         if (vt_x)
             vt_x--;
@@ -560,6 +580,11 @@ static void vt_byte(unsigned char c)
     case 14: vt_gl = 1; break;
     case 15: vt_gl = 0; break;
     case 27: vt_st = 1; break;
+#ifdef VT_GUI
+    default:                            /* Zeichen von CP437 (Mailboxen)  */
+        if (vt_cs == 1 && c < ' ' && c)
+            vt_char(c);
+#endif
     }
 }
 
@@ -569,6 +594,7 @@ static void vt_put(const unsigned char *d, unsigned n)
         vt_byte(*d++);
 }
 
+#ifndef VT_GUI
 static void vt_flush(void)
 {
     if (vt_dlo != 0xFFFF) {
@@ -606,6 +632,7 @@ static void vt_close(void)
 {
     VioSetMode(0);
 }
+#endif
 
 /* Taste -> Bytes fuer die Gegenseite in vt_kb/vt_kn (UTF-8) */
 static void vt_key(unsigned k)

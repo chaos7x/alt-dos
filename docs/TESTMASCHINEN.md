@@ -124,6 +124,14 @@ dazu PCnet-PCI II über SLiRP (PCNET.SYS).
   für AT-DOS reicht der PostScript-Drucker: in der Systemsteuerung
   (Drucker) „AT-DOS PostScript-Drucker“ an LPT1 wählen.
 
+- Nadeldrucker an LPT1 (26.12.2026): `lpt1_device = dot_matrix` und Abschnitt
+  `[Generic ESC/P 2 Dot-Matrix Printer #1]` mit `language = 0` (Epson
+  EX-1000, 9 Nadeln) oder `3` (ESC/P 2, 24 Nadeln) und `paper_size = 1`
+  (A4). 86Box braucht dafür FreeType und legt jede Seite als PNG nach
+  `<VM>/printer/`, eine Seite ohne Seitenvorschub erst nach einigen
+  Sekunden Ruhe. Proprinter (IBM) kennt es nicht; dafür
+  `tools/nadelbild.py --ibm`.
+
 - Zweite Referenzmaschine: 286 mit 10–12 MHz für zeitgemäße Geschwindigkeit.
   Nutzer: SCAT mit 12 MHz in 86Box bootet AT-DOS schnell.
 

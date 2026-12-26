@@ -409,6 +409,10 @@ void __far comx_drop(int d);
 int __far comx_ok(unsigned n);
 int __far comx_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
 unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set);
+unsigned __far comi_open(unsigned n);  /* COM1-4: comirq.c              */
+void __far comi_close(unsigned n);
+int __far comi_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
+unsigned __far comi_ctl(unsigned n, unsigned sel, unsigned off, int set);
 
 /* nbq.c (KTEXT5): NetBIOS der Boxen, Bruecke VNETBIOS.SYS <-> NETBIOS.EXE */
 unsigned __far nbq_fapi(unsigned usel, unsigned fn, unsigned p, unsigned dsel);
@@ -726,7 +730,7 @@ void kbd_flush(void);
 #define KBD_NBUF 32                     /* Tastenring (kbd.c)            */
 extern unsigned short kbd_buf[KBD_NBUF];
 extern unsigned char  kbd_bufsh[KBD_NBUF], kbd_head, kbd_tail;
-void __far vio_prt_key(int alt);      /* vio.c: Druck, Alt+Druck an die GUI */
+void __far vio_prt_key(unsigned k);   /* vio.c: Druck, Strg+Untbr an die GUI */
 int  __far vio_gui_key(unsigned k);     /* vio.c: Strg+Umschalt+Esc/Strg+Alt+Entf an die GUI */
 int  kbd_set_layout(unsigned sel, unsigned off);   /* fehlende Zeichen, -1 */
 int  kbd_derive(void);                  /* nach CHCP                        */
