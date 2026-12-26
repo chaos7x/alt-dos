@@ -1578,6 +1578,10 @@ Sitzung; 286-tauglich, `docs/GUI-NATIV.md` „Alt+Tab“ dort. Die CR2-Korrektur
 Zerstören, `ExtTextOut` mit verkehrtem Rechteck (dazu `dev_rect` aus
 02e7ef07), Querrufe halten den Stellvertreter; `docs/GUI-WIN16.md` auf main
 „Einbetten und überdeckte Kinder“.
+(243) offen – `CFGEDIT.EXE` (main 5b8fb7ab): CONFIG.SYS im eigenen Fenster
+bearbeiten, dazu Knopf in CTLSYS „System“ und Eintrag in der Gruppe
+„Verwaltung“ (task_progman.c, ddeprog.c); reiner C-Code, 286-tauglich.
+Schlüsselwörter in `is_rem()` und Diskette hier prüfen; nicht für 5.7.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
