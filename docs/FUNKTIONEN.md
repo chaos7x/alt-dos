@@ -2185,6 +2185,11 @@ schreiben und wird per #GP beendet.
 FAPI-Programme sind `.EXE`-Dateien mit einem MZ-Stub vorn: Unter MS-DOS
 gestartet, meldet er nur „Diese FAPI-Anwendung kann nicht im Real Mode
 ausgeführt werden.“
+Denselben Hinweis tragen seit 6.8 auch die NE- und PE-Dateien des Systems
+(GUI.EXE, WIN16.DLL, WIN32S.DLL, die OS/2-DLLs, die Druckmodule, KERNEL32.DLL
+und die übrigen 32-Bit-DLLs; `tools/nestub.asm`, `option stub=` in build.sh)
+statt „This is an OS/2 executable“ aus wlink. Win16-Programme wie Kartei
+und Reversi behalten den Hinweis auf Windows, denn dort laufen sie auch.
 
 **Gebundene Programme laufen auch unter MS-DOS** – wie die Family API von
 OS/2 mit `BIND`: Statt der Meldung tragen sie den FAPI-Stub (`stub/`,
