@@ -1626,6 +1626,11 @@ C-Code, 286-tauglich.
 Fokus (`gui/combo.c`), Leerzeichen am Ende brechen Textfelder nicht um; die
 Teile hinter `is_w32` weglassen. Dazu aus main 5a72b12b nur `gx_polypoly`
 in `gui/gdi.c`: Haken je DC statt für alle.
+(253) offen – Windows-Programme aus CMD (main 8d670305 Kernel, 4e01340f GUI
+und CMD, 26.12.2026): `VW_FRONT`, Umzug losgelöster Programme in
+`task_end` (die leere Sitzung nach `START GUI` dürfte es hier auch geben),
+`GQ_EXEC`/`struct gnexec`, `ex_run` in `gui/gsrv.c`, `gui_kind`/`run_win`
+in `apps/task_cmd.c`; 286-tauglich, den PE-Zweig in `gui_kind` weglassen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
