@@ -6,7 +6,10 @@
  * Formatbeschreibungen von MS Video 1 (CRAM) und Cinepak (cvid) in der
  * Wiki von multimedia.cx; nichts uebernommen.
  *
- * Eine AVI-Datei zur Zeit (wie waveaudio). Beim Oeffnen liest avi.c die
+ * Mehrere AVI-Dateien nebeneinander (seit 26.12.2026, vorher eine: TZ-Video
+ * Master oeffnet die naechste, bevor es die vorige schliesst): der Zustand
+ * liegt je Datei in einem Segment, mci.c waehlt es mit av_use(). Ton hat
+ * wie bisher nur einer (aud_sel). Beim Oeffnen liest avi.c die
  * Kopfteile (hdrl: avih, strh/strf je Strom) und baut aus idx1 - ohne
  * idx1 aus einem Lauf durch movi - zwei Tabellen: Stelle und Laenge
  * jedes Bildes (Bit 31: Schluesselbild) und jedes Tonstuecks. Bilder
@@ -118,10 +121,19 @@ struct avst {
     char  path[128];
     BYTE  abuf[ABUF];
 };
-static WORD av_sel;
+#define NAV     8                       /* Filme zugleich (mci.c NMCI)    */
+static WORD av_tab[NAV];
+static WORD av_sel;                     /* gerade gewaehlter Film         */
+static WORD aud_sel;                    /* wessen Ton laeuft (Tonthread)  */
 #define A ((struct avst FAR *)MKFP(av_sel, 0))
 
 static const char __far k_cls[] = "AVIWnd";
+
+/* Film fuer die folgenden av_*-Aufrufe. Aufrufe an Fenster koennen an ein
+   anderes Programm abgeben, das seinen eigenen Film waehlt: danach av_use()
+   mit der gemerkten Nummer */
+void av_use(WORD s) { av_sel = s; }
+WORD av_cur(void) { return av_sel; }
 
 /* ---- Tabellen -------------------------------------------------------- */
 static DWORD FAR *ent(WORD FAR *t, DWORD i)
@@ -456,13 +468,14 @@ static void paint_sc(HDC hd, const RECT FAR *d)
 }
 static void paint(HDC hd, const RECT FAR *d)
 {
-    WORD op = 0;
+    WORD op = 0, me = av_sel;
     vf_check();
     if (A->cur == NONE)
         show(A->pos);
     if (A->hpal) {                      /* wie MCIAVI: Farben des Films   */
         op = SelectPalette(hd, A->hpal, 0);
         RealizePalette(hd);
+        av_sel = me;                    /* WM_PALETTECHANGED              */
     }
     if (!A->nofb && d->right > 0 && d->bottom > 0 &&
         !gdi_video(hd, d, A->v.w, A->v.h, (BYTE FAR * FAR *)MKFP(A->v.rowsel, 0), A->v.vf ? 0 : A->bi))
@@ -474,10 +487,12 @@ static void draw(void)
 {
     HDC hd;
     RECT d;
+    WORD me = av_sel;
     if (!A->owin || !IsWindow(A->owin) || !IsWindowVisible(A->owin))
         return;
     out_rect(&d);
     hd = GetDC(A->owin);
+    av_sel = me;
     if (!hd)
         return;
     paint(hd, &d);
@@ -485,12 +500,14 @@ static void draw(void)
     gdi_flush();                        /* gleich auf die Karte (auch     */
 }                                       /* waehrend MCI_WAIT)              */
 
-LONG WPROC avi_wnd_proc(HWND h, WORD m, WORD wp, DWORD lp)
+static LONG wnd_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     switch (m) {
     case WM_PAINT: {
         BYTE ps[32];
+        WORD me = av_sel;
         HDC hd = BeginPaint(h, ps);
+        av_sel = me;
         if (av_sel && h == A->owin && A->nf) {
             RECT d;
             out_rect(&d);
@@ -524,18 +541,37 @@ LONG WPROC avi_wnd_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return DefWindowProc(h, m, wp, lp);
 }
+LONG WPROC avi_wnd_proc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    WORD old = av_sel, k;
+    LONG r;
+    for (k = 0; k < NAV; k++)
+        if ((av_sel = av_tab[k]) != 0 && (A->dwnd == h || A->owin == h))
+            break;
+    if (k == NAV)
+        av_sel = 0;
+    r = wnd_msg(h, m, wp, lp);
+    for (k = 0; k < NAV && av_tab[k] != old; k++)
+        ;
+    av_sel = k < NAV ? old : 0;         /* inzwischen geschlossen?        */
+    return r;
+}
 
 /* ---- Oeffnen und Schliessen ------------------------------------------ */
+static void audio_stop(void);
 void av_close(void)
 {
-    WORD k;
+    WORD k, me = av_sel;
     if (!av_sel)
         return;
     av_halt();
+    if (aud_sel == av_sel)              /* Rest nach dem letzten Bild     */
+        audio_stop();
     if (A->dwnd && IsWindow(A->dwnd)) {
         DestroyWindow(A->dwnd);
         gdi_flush();                    /* Fenster weg, bevor die Palette
                                            geht (sonst kurz falsche Farben) */
+        av_sel = me;
     }
     A->dwnd = A->owin = 0;
     if (A->vfh)
@@ -554,6 +590,9 @@ void av_close(void)
         seg_del(A->rbuf);
     if (A->sbuf)
         seg_del(A->sbuf);
+    for (k = 0; k < NAV; k++)
+        if (av_tab[k] == av_sel)
+            av_tab[k] = 0;
     seg_del(av_sel);
     av_sel = 0;
 }
@@ -565,10 +604,15 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
     WORD tmp = 0, r = MCIERR_INVALID_FILE;
     DWORD p, end, movi = 0, mend = 0, ip = 0, isz = 0, hp = 0, hsz = 0, maxv = 0, i;
     int vs, as;
+    WORD me;
     LPCSTR nm;
-    av_close();
-    if ((av_sel = seg_new(sizeof(struct avst))) == 0)
+    for (me = 0; me < NAV && av_tab[me]; me++)
+        ;
+    av_sel = 0;
+    if (me == NAV || (av_sel = seg_new(sizeof(struct avst))) == 0)
         return MCIERR_OUT_OF_MEMORY;
+    av_tab[me] = av_sel;
+    me = av_sel;
     fmemset(A, 0, sizeof(struct avst));
     A->cur = NONE;
     fstrncpy(A->path, path, sizeof(A->path));
@@ -679,16 +723,18 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
     fstrncpy(A->title, nm, sizeof(A->title));
     {
         RECT wr;
+        HWND nw;
         DWORD st = use_style ? style : WS_AVIWND;
         wr.left = wr.top = 0;
         wr.right = A->v.w;
         wr.bottom = A->v.h;
         AdjustWindowRect(&wr, st, 0);
-        A->dwnd = CreateWindow(k_cls, A->title, st,
+        nw = CreateWindow(k_cls, A->title, st,
                                (st & WS_CHILD) ? 0 : CW_USEDEFAULT, (st & WS_CHILD) ? 0 : CW_USEDEFAULT,
                                wr.right - wr.left, wr.bottom - wr.top,
                                use_style || parent ? parent : 0, 0, 0, 0);
-        A->owin = A->dwnd;
+        av_sel = me;
+        A->dwnd = A->owin = nw;
     }
     return 0;
 fail:
@@ -699,55 +745,60 @@ fail:
 }
 
 /* ---- Wiedergabe --------------------------------------------------------- */
+/* nur ueber aud_sel: der Tonthread laeuft neben av_use()                */
 int av_feed(void)                       /* Tonthread/Hauptschleife, gesperrt */
 {
-    if (!av_sel || S->owner != 4)
+    struct avst FAR *P = MKFP(aud_sel, 0);
+    if (!aud_sel || S->owner != 4)
         return 0;
     for (;;) {
         WORD w;
-        if (A->abpos == A->ablen) {
+        if (P->abpos == P->ablen) {
             WORD n;
             DWORD FAR *e;
-            if (!A->adleft)
+            if (!P->adleft)
                 return 0;
-            while (!A->aleft) {
-                if (++A->ai >= A->na) {
-                    A->adleft = 0;
+            while (!P->aleft) {
+                if (++P->ai >= P->na) {
+                    P->adleft = 0;
                     return 0;
                 }
-                e = ent(A->at, A->ai);
-                A->aleft = e[1];
-                A->aseek = e[0];
-                fapi_sel(NK_SEEK, av_sel, A->afh, OFFOF(&A->aseek), 0);
+                e = ent(P->at, P->ai);
+                P->aleft = e[1];
+                P->aseek = e[0];
+                fapi_sel(NK_SEEK, aud_sel, P->afh, OFFOF(&P->aseek), 0);
             }
-            n = A->aleft > ABUF ? ABUF : (WORD)A->aleft;
-            if (n > A->adleft)
-                n = (WORD)A->adleft;
-            n -= n % A->af.nBlockAlign;
+            n = P->aleft > ABUF ? ABUF : (WORD)P->aleft;
+            if (n > P->adleft)
+                n = (WORD)P->adleft;
+            n -= n % P->af.nBlockAlign;
             if (!n) {
-                A->aleft = 0;
+                P->aleft = 0;
                 continue;
             }
-            if (fapi_sel(NK_READ, av_sel, A->afh, OFFOF(A->abuf), n) != n) {
-                A->adleft = 0;
+            if (fapi_sel(NK_READ, aud_sel, P->afh, OFFOF(P->abuf), n) != n) {
+                P->adleft = 0;
                 return 0;
             }
-            A->aleft -= n;
-            A->adleft -= n;
-            A->abpos = 0;
-            A->ablen = n;
+            P->aleft -= n;
+            P->adleft -= n;
+            P->abpos = 0;
+            P->ablen = n;
         }
-        w = mm_stwrite(av_sel, OFFOF(A->abuf) + A->abpos, A->ablen - A->abpos);
+        w = mm_stwrite(aud_sel, OFFOF(P->abuf) + P->abpos, P->ablen - P->abpos);
         if (!w)
             return 1;
-        A->abpos += w;
+        P->abpos += w;
     }
 }
 static void audio_stop(void)
 {
     mm_lock();
-    if (mm_sel && S->owner == 4)
-        mm_stclose();
+    if (aud_sel == av_sel) {
+        if (mm_sel && S->owner == 4)
+            mm_stclose();
+        aud_sel = 0;
+    }
     mm_unlock();
     A->aon = 0;
 }
@@ -785,6 +836,7 @@ static void audio_start(void)
         A->adleft = 0;
     A->abase = b2ms(ab);
     A->aon = 1;
+    aud_sel = av_sel;
     av_feed();
     mm_unlock();
 }
@@ -799,7 +851,7 @@ static DWORD av_clock(void)
     WORD now;
     if (A->aon) {
         mm_lock();
-        if (S->owner == 4) {
+        if (S->owner == 4 && aud_sel == av_sel) {
             DWORD p;
             mm_stclock();
             p = S->written - S->backlog;
@@ -839,8 +891,11 @@ WORD av_play(DWORD from, DWORD to, int loop)
     A->loop = (BYTE)loop;
     A->pos = from;
     if (A->owin == A->dwnd && A->dwnd && !IsWindowVisible(A->dwnd)) {
+        WORD me = av_sel;
         ShowWindow(A->dwnd, SW_SHOWNORMAL);
+        av_sel = me;
         UpdateWindow(A->dwnd);          /* Rahmen gleich (auch bei wait)  */
+        av_sel = me;
     }
     show(from);
     draw();
@@ -867,7 +922,7 @@ void av_seek(DWORD f)
     draw();
 }
 /* Hauptschleife: faelliges Bild zeigen, Ende erkennen */
-void av_tick(void)
+static void tick1(void)
 {
     DWORD f, k;
     WORD now;
@@ -912,6 +967,14 @@ void av_tick(void)
         draw();
         A->tdraw = now;
     }
+}
+
+void av_tick(void)
+{
+    WORD k;
+    for (k = 0; k < NAV; k++)
+        if ((av_sel = av_tab[k]) != 0)
+            tick1();
 }
 
 /* ---- Fenster und Ziel ---------------------------------------------------- */
@@ -1008,8 +1071,11 @@ void av_step(long n)
         p = A->nf - 1;
     A->pos = (DWORD)p;
     if (A->owin == A->dwnd && A->dwnd && !IsWindowVisible(A->dwnd)) {
+        WORD me = av_sel;
         ShowWindow(A->dwnd, SW_SHOWNORMAL);
+        av_sel = me;
         UpdateWindow(A->dwnd);
+        av_sel = me;
     }
     show(A->pos);
     draw();
