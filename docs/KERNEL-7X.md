@@ -3,8 +3,8 @@
 
 Stand 25.12.2026 (ergänzt: „Ideen aus Haiku“);
 Grundlage 19.12.2026, Entscheidung des Nutzers („32 Bit braucht ja eh einen
-neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, noch kein Code
-und kein Entwurf. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
+neuen Kernel“, Vorschlag angenommen). Nur Anforderungen, kein Entwurf;
+der erste Startversuch steht in `docs/KERNEL7-START.md`. Ziel: alle Subsysteme setzen **gleichrangig** auf dem
 Kernel auf – Win32 (PE), WOW (NE), AT-DOS 16 (FX 2, FAPI), DOS-Box
 (MZ/COM), ggf. OS/2 (LX) und POSIX/Linux (ELF). POSIX ist seit dem
 23.12.2026 ein echtes Ziel (Abschnitt „POSIX und MultiUser“). Leitbild und

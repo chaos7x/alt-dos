@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Innenteil der HAL fuer x86 (32 Bit, ab 486) */
+#ifndef HAL_X86_H
+#define HAL_X86_H
+
+#include "hal.h"
+
+/* Linear: unten 2 GB fuer Prozesse und Boxen, ab 2 GB der Kernel mit dem
+ * RAM 1:1 (wie der Kernel-Alias der 6.x). Ueber RAM_MAX bleibt Platz fuer
+ * Geraete und Fenster. */
+#define KBASE       0x80000000UL
+#define RAM_MAX     0x70000000UL        /* 1.792 MB direkt abgebildet */
+#define P2V(p)      ((void *)((uint32_t)(p) + KBASE))
+#define V2P(v)      ((uint32_t)(v) - KBASE)
+
+#define SEL_CODE    0x08
+#define SEL_DATA    0x10
+#define SEL_TSS     0x18
+#define SEL_TSS_DF  0x20
+
+/* IRQ 0-15 auf 30h-3Fh. 20h-2Fh bleiben frei: INT 21h und Verwandte fuer
+ * die Boxen, INT 2Eh laesst Wine frei ausloesen (docs/KERNEL-7X.md). */
+#define VEC_IRQ     0x30
+
+#define PTE_P       0x001
+#define PTE_W       0x002
+#define PTE_U       0x004
+#define PTE_PS      0x080               /* 4-MB-Seite, ab Pentium */
+#define PTE_G       0x100               /* global, ab Pentium Pro */
+
+/* Rahmen, den trap.asm auf den Stapel legt */
+struct trapframe {
+    uint32_t gs, fs, es, ds;
+    uint32_t edi, esi, ebp, esp0, ebx, edx, ecx, eax;
+    uint32_t vec, err;
+    uint32_t eip, cs, eflags;
+};
+
+extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
+#define CPU_PSE     (1UL << 3)
+#define CPU_PGE     (1UL << 13)
+
+void irq_dispatch(unsigned irq);
+
+static inline void outb(uint16_t port, uint8_t v)
+{
+    __asm__ volatile("outb %0, %1" : : "a"(v), "Nd"(port));
+}
+static inline uint8_t inb(uint16_t port)
+{
+    uint8_t v;
+    __asm__ volatile("inb %1, %0" : "=a"(v) : "Nd"(port));
+    return v;
+}
+static inline uint32_t read_cr0(void)
+{
+    uint32_t v;
+    __asm__ volatile("movl %%cr0, %0" : "=r"(v));
+    return v;
+}
+static inline void write_cr0(uint32_t v)
+{
+    __asm__ volatile("movl %0, %%cr0" : : "r"(v) : "memory");
+}
+static inline uint32_t read_cr2(void)
+{
+    uint32_t v;
+    __asm__ volatile("movl %%cr2, %0" : "=r"(v));
+    return v;
+}
+static inline uint32_t read_cr3(void)
+{
+    uint32_t v;
+    __asm__ volatile("movl %%cr3, %0" : "=r"(v));
+    return v;
+}
+static inline void write_cr3(uint32_t v)
+{
+    __asm__ volatile("movl %0, %%cr3" : : "r"(v) : "memory");
+}
+static inline void invlpg(uint32_t lin)
+{
+    __asm__ volatile("invlpg (%0)" : : "r"(lin) : "memory");
+}
+
+#endif

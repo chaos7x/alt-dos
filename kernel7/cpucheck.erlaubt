@@ -1,0 +1,3 @@
+# Ausnahmen fuer tools/cpucheck.py: Funktion  Befehle  # Grund
+do_cpuid  cpuid  # nur, wenn sich das ID-Bit in EFLAGS umschalten laesst (have_cpuid)
+cr4_set  mov  # CR4 nur, wenn CPUID PSE oder PGE meldet

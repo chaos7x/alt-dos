@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Startweg des Kernels (docs/KERNEL7-START.md)
+ *
+ * Erster Versuch: startet, richtet Schutz und Speicher ein, schreibt Text
+ * und wartet im Leerlauf. Keine Tasks, keine Treiber, keine Programme. */
+#include "kern.h"
+#include "hal.h"
+
+extern char __text[], __init_start[], __init_end[], __end[];
+
+void panic(const char *fmt, ...)
+{
+    char buf[120];
+    va_list ap;
+    hal_irq_save();
+    va_start(ap, fmt);
+    kvsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    cons_panic();
+    kprintf("\n*** %s\nSystem angehalten.", buf);
+    hal_halt();
+}
+
+/* Fehler im Block, bevor es ein Bild gibt: Textbild an der ueblichen Stelle
+ * annehmen. Der BIOS-Lader hat es eingestellt, ein UEFI-Lader mit falscher
+ * Version waere ohnehin unser eigener. */
+static __init const struct bootinfo *check_boot(uint32_t magic, uint32_t phys)
+{
+    static const struct bootinfo fallback = {
+        .vid_addr_lo = 0xB8000, .vid_type = VID_TEXT,
+        .vid_width = 80, .vid_height = 25,
+    };
+    const struct bootinfo *bi = hal_p2v(phys);
+    const char *why = 0;
+    uint32_t sum = 0, i;
+
+    if (magic != BOOT_MAGIC || (phys & 3) || phys > 0x3F0000 ||
+        bi->magic != BOOT_MAGIC)
+        why = "kein Übergabeblock";
+    else if (bi->version >> 8 != BOOT_VERSION >> 8 ||
+             bi->hdr_size < sizeof *bi)
+        why = "andere Version des Startladers";
+    else if (bi->total_size > 0x10000 || (bi->total_size & 3) ||
+             bi->mem_entsize != sizeof(struct boot_mem) ||
+             bi->mem_off > bi->total_size || bi->cmd_off >= bi->total_size ||
+             bi->mem_off + bi->mem_count * sizeof(struct boot_mem) >
+                 bi->total_size)
+        why = "Größe stimmt nicht";
+    else {
+        for (i = 0; i < bi->total_size / 4; i++)
+            sum += ((const uint32_t *)bi)[i];
+        if (sum)
+            why = "Prüfsumme stimmt nicht";
+    }
+    if (why) {
+        cons_init(&fallback);
+        panic("Übergabe vom Startlader: %s", why);
+    }
+    return bi;
+}
+
+static __init void show_map(const struct bootinfo *bi)
+{
+    static const char *const art[] = {
+        "?", "RAM", "belegt", "ACPI", "ACPI NVS"
+    };
+    const struct boot_mem *m =
+        (const struct boot_mem *)((const char *)bi + bi->mem_off);
+    unsigned n;
+
+    kprintf("Speicherkarte des BIOS:\n");
+    for (n = 0; n < bi->mem_count; n++, m++) {
+        uint64_t end = (((uint64_t)m->base_hi << 32) | m->base_lo) +
+                       (((uint64_t)m->len_hi << 32) | m->len_lo) - 1;
+        kprintf("  %02x%08x - %02x%08x  %s\n", (unsigned)m->base_hi,
+                (unsigned)m->base_lo, (unsigned)(end >> 32), (unsigned)end,
+                art[m->type <= 4 ? m->type : 0]);
+    }
+}
+
+static __init const char *start(uint32_t magic, uint32_t bi_phys)
+{
+    const struct bootinfo *bi = check_boot(magic, bi_phys);
+
+    cons_init(bi);
+    hal_cpu_init();
+    cons_attr(0x0F);
+    kprintf("AT-DOS " ATDOS_VER " Kernel, Build " ATDOS_BUILD "\n");
+    cons_attr(0);
+    kprintf("Prozessor: %s\n", hal_cpu_name());
+    show_map(bi);
+    pmem_init(bi, hal_ram_limit());
+    hal_map_ram(bi);
+    hal_irq_init();
+    return bi->cmd_off ? (const char *)bi + bi->cmd_off : 0;
+}
+
+void kmain(uint32_t magic, uint32_t bi_phys)
+{
+    const char *cmd = start(magic, bi_phys);
+    uint32_t shown = ~0U;
+
+    hal_free_init();
+    kprintf("Speicher: %u KB ab 1 MB, davon %u KB frei\n",
+            (unsigned)(pmem_total_pages() * 4),
+            (unsigned)(pmem_free_pages() * 4));
+    kprintf("Kernel: %u KB Code (nur lesbar), %u KB Daten, "
+            "%u KB Startcode freigegeben\n",
+            (unsigned)(__init_start - __text) >> 10,
+            (unsigned)(__end - __init_end) >> 10,
+            (unsigned)(__init_end - __init_start) >> 10);
+    kprintf("Tabellen: %u KB Seitentabellen, %u Byte Speicherverwaltung\n",
+            (unsigned)(hal_table_pages() * 4), (unsigned)pmem_map_bytes());
+    kprintf("Kernel ab 80000000h, Paging und Schreibschutz an, "
+            "Interrupts laufen.\n");
+    if (cmd && *cmd)
+        selftest(cmd);
+    kprintf("\nBereit. Mehr kann dieser Versuch noch nicht.\n");
+
+    for (;;) {                          /* Leerlauf */
+        uint32_t s = hal_seconds();
+        if (s != shown) {
+            char b[81];
+            shown = s;
+            ksnprintf(b, sizeof b, " Läuft seit %02u:%02u:%02u   %u KB frei",
+                      (unsigned)(s / 3600), (unsigned)(s / 60 % 60),
+                      (unsigned)(s % 60), (unsigned)(pmem_free_pages() * 4));
+            cons_status(b);
+        }
+        hal_idle();
+    }
+}

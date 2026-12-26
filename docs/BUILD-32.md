@@ -1,6 +1,7 @@
 # Entwicklungsumgebung für AT-DOS 7.0 (32 Bit)
 
-Stand 24.12.2026. Nur Werkzeuge, noch kein 7.0-Code. Der 16-Bit-Bau
+Stand 26.12.2026. Werkzeuge; der erste 7.0-Code (`kernel7/`) steht in
+`docs/KERNEL7-START.md`. Der 16-Bit-Bau
 (`./build.sh`, Abschnitt „Bauen und testen“ in CLAUDE.md) bleibt davon
 unberührt: das Skript legt nur neue Dateien außerhalb des Repositorys an
 (`~/at32`, `~/.atdos32-env`) und nutzt dasselbe `~/watcom`.
@@ -35,8 +36,9 @@ der „AT32“ auf Port E9h schreibt.
 | 86Box | Quelltext, `--86box` | echte Testmaschinen (86box/*.cfg); ROMs nur für P3B-F, 486SP3, 486SP3C, asus386, arb1374 |
 | pefile, Pillow | apt | PE-Dateien prüfen, Bildschirmabzüge |
 
-Compiler für den 7.0-Kernel: noch offen (Entscheidung des Nutzers,
-15.11.2026: beides einrichten, Wahl beim ersten Kernel-Code). Für
+Compiler für den 7.0-Kernel: der erste Startversuch (26.12.2026,
+`docs/KERNEL7-START.md`) nimmt GCC (`i486-elf`), vom Nutzer noch nicht
+bestätigt (15.11.2026: beides einrichten, Wahl beim ersten Kernel-Code). Für
 Watcom spricht die gemeinsame Konvention mit dem 16-Bit-Code, für GCC
 das Wine-Erbe und der Crosscompiler-Weg ohne Linux-Annahmen.
 
@@ -98,9 +100,8 @@ auch wenn niemand daran gedacht hat. Ergebnis 1 bei einem Fund, 2, wenn
 sich eine Datei nicht prüfen ließ; so bricht ein Bau mit `set -e` ab.
 Ausnahmen brauchen je Zeile Funktion, Befehle und einen Grund.
 16-Bit-Code und Daten in Codeabschnitten liest `objdump` falsch, solche
-Stücke gehören in einen eigenen Abschnitt (`--skip-section`). Ein
-7.x-Bau, der das Werkzeug aufruft, existiert noch nicht; `build.sh`
-(16 Bit) ist unverändert.
+Stücke gehören in einen eigenen Abschnitt (`--skip-section`). `kernel7/build.sh`
+ruft das Werkzeug bei jedem Bau auf; `build.sh` (16 Bit) ist unverändert.
 
 ### Test auf dem 486
 

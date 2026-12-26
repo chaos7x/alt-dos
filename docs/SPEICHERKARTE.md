@@ -4,7 +4,7 @@
 Stand: 17.11.2026 (6.1), nachgezogen am 21.12.2026 (6.6/`main`). Teil 1 beschreibt, wie AT-DOS den
 Speicher heute aufteilt (geprüft gegen `kernel/mem.c`, `kernel/kernel.c`
 kmain, `kernel/paging.c`, `kernel/v86.c`, `kernel/start.asm`), Teil 2
-die Planung für AT-DOS 7.0 (32 Bit, noch kein Code).
+die Planung für AT-DOS 7.0 (32 Bit).
 
 Grundsatz: Im Protected Mode tut der Prozessor mit dem ersten MB nichts
 Besonderes – es ist gewöhnlicher physischer Speicher, und der Kernel
@@ -116,8 +116,7 @@ Programme laufen in Segmenten, die Kompatibilitätsbox (5.1) belegt
 
 ## Teil 2: Planung 7.0 (32 Bit)
 
-Noch kein Code; Was sich aus 6.x bewährt hat,
-bleibt, damit es sich zurückportieren lässt.
+Was sich aus 6.x bewährt hat, bleibt, damit es sich zurückportieren lässt.
 
 - **Speicherkarte nur aus E820h** (davor E801h/88h), nichts hart kodieren.
   Wie heute: alles belegt, nur gemeldetes RAM freigeben, Typen 3/4 (ACPI)
@@ -149,5 +148,7 @@ bleibt, damit es sich zurückportieren lässt.
   Abbildung), Grafik über den linearen Bildspeicher (VBE bzw. GOP bei
   UEFI, dort gibt es kein B8000h).
 
-Offene Punkte: Lage der Kernel-Abbildung (2 oder 3 GB), PAE, ob 7.0 den
+Der erste Startversuch (`docs/KERNEL7-START.md`, 26.12.2026) nimmt 2 GB.
+
+Offene Punkte: Lage der Kernel-Abbildung (2 oder 3 GB) endgültig, PAE, ob 7.0 den
 Real-Mode-Ausflug behält oder Video-BIOS/APM nur noch per V86 ruft.

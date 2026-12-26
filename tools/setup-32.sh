@@ -144,7 +144,7 @@ if [ $DO_86BOX = 1 ] && [ ! -x "$AT32/86box/build/src/86Box" ]; then
     say "86Box (ohne Qt) und ROMs"
     $SUDO apt-get install -y -qq cmake ninja-build pkg-config libsdl2-dev \
         libfreetype-dev libpng-dev libopenal-dev libslirp-dev libsndfile1-dev \
-        libevdev-dev libxkbcommon-dev libzstd-dev libarchive-dev >/dev/null
+        libevdev-dev libxkbcommon-dev libzstd-dev libarchive-dev libserialport-dev >/dev/null
     [ -d "$AT32/86box" ] ||
         git clone -q --depth 1 https://github.com/86Box/86Box.git "$AT32/86box"
     (cd "$AT32/86box" && cmake -S . -B build -G Ninja -DQT=OFF -DSDL2=ON \

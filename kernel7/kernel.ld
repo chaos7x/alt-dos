@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Lage des Kernels: physisch ab 1 MB, linear ab KBASE.
+ *
+ *   1 MB        .boot   Einsprung ohne Paging; danach unbenutzt und
+ *                       ausgeblendet = Schutzseite unter dem Stapel
+ *   + 4 KB      Stapel des Startwegs (4 KB)
+ *   danach      Code und Konstanten (nur lesen), Startcode (wird nach dem
+ *               Start freigegeben), Daten, BSS
+ */
+ENTRY(entry32)
+KBASE = 0x80000000;     /* wie x86/hal_x86.h */
+
+PHDRS
+{
+    boot  PT_LOAD FLAGS(5);
+    stack PT_LOAD FLAGS(6);
+    text  PT_LOAD FLAGS(5);
+    init  PT_LOAD FLAGS(7);
+    data  PT_LOAD FLAGS(6);
+}
+
+SECTIONS
+{
+    . = 0x100000;
+    .boot : { *(.boot) } :boot
+    . = 0x101000 + KBASE;
+    .stack (NOLOAD) : AT(ADDR(.stack) - KBASE) { *(.stack) } :stack
+    . = ALIGN(4096);
+    __text = .;
+    .text : AT(ADDR(.text) - KBASE) { *(.text .text.*) } :text
+    . = ALIGN(16);
+    .rodata : AT(ADDR(.rodata) - KBASE) { *(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __init_start = .;
+    .init : AT(ADDR(.init) - KBASE) { *(.init.text) *(.init.data) } :init
+    . = ALIGN(4096);
+    __init_end = .;
+    .data : AT(ADDR(.data) - KBASE) { *(.data .data.*) } :data
+    .bss : AT(ADDR(.bss) - KBASE) { *(.bss.page) *(.bss .bss.*) *(COMMON) } :data
+    . = ALIGN(4096);
+    __end = .;
+    /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
+}
