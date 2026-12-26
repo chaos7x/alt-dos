@@ -2032,10 +2032,10 @@ static unsigned ea_csel;                /* Segment von fat_ksel          */
    zeigte AT-DOS nur 362 lang, der Rest kam als LAN~1495.TXT. Gehoert wie
    bisher unter die EA-Sperre (VK_EA). */
 #define EAC_N  8
-#define EAC_SZ 0xFFF0U
 static unsigned eac_sel;
 static pg_t eac_pg[EAC_N];
 static unsigned eac_used[EAC_N];
+static unsigned char eac_np[EAC_N];     /* Seiten je Stueck               */
 static unsigned char eac_n, eac_last, eac_cur = 0xFF, ea_uchunk;
 
 static unsigned char __far *eac_map(unsigned k)
@@ -2045,6 +2045,19 @@ static unsigned char __far *eac_map(unsigned k)
         eac_cur = (unsigned char)k;
     }
     return (unsigned char __far *)MK_FP(eac_sel, 0);
+}
+/* Stueck k holen: 64 KB, sonst halb so gross bis zu einer Seite. Mit 4 MB
+   und einem grossen Programm gibt es keine 16 Seiten am Stueck; ohne Namen
+   fand WinZip seine eben angelegten Dateien nicht wieder. 0 = nichts     */
+static int eac_get(unsigned k)
+{
+    unsigned n;
+    for (n = 16; n; n >>= 1)
+        if ((eac_pg[k] = mem_alloc(n)) != 0) {
+            eac_np[k] = (unsigned char)n;
+            return 1;
+        }
+    return 0;
 }
 static unsigned ea_uoff;                /* ea_find: UCS-2 des Treffers, 0 = keins */
 
@@ -2146,10 +2159,12 @@ static void ea_load(int d, clus_t dc)
     if (!eac_sel && !(eac_sel = kseg_alloc(16)))
         return;
     while (eac_n > 1)                   /* Stuecke vom letzten grossen Ordner */
-        mem_free(eac_pg[--eac_n], 16);
+        eac_n--, mem_free(eac_pg[eac_n], eac_np[eac_n]);
     if (!eac_n) {
-        if (!(eac_pg[0] = mem_alloc(16)))
+        if (!eac_get(0)) {
+            ea_cdrv = -1;               /* beim naechsten Mal wieder      */
             return;
+        }
         eac_n = 1;
     }
     eac_cur = 0xFF;
@@ -2161,11 +2176,12 @@ static void ea_load(int d, clus_t dc)
         if ((ea_rec[0] != 'L' && ea_rec[0] != 'W') || ea_dc() != dc)
             continue;
         len = ea_rec[17];
-        if (eac_used[eac_last] + 13 + 3 * len > EAC_SZ) {   /* naechstes Stueck */
+        /* voll: naechstes Stueck; 16 Seiten << 12 ist 0, minus 16 also FFF0h */
+        if (eac_used[eac_last] > ((unsigned)eac_np[eac_last] << 12) - 16 - 13 - 3 * len) {
             if (eac_last + 1 >= EAC_N)
                 break;                  /* voll: Rest ohne lange Namen    */
             if (eac_last + 1 >= eac_n) {
-                if (!(eac_pg[eac_n] = mem_alloc(16)))
+                if (!eac_get(eac_n))
                     break;
                 eac_n++;
             }

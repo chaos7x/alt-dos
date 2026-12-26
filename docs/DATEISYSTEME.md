@@ -1044,3 +1044,22 @@ mit logischem HPFS-Laufwerk -> MBR 07h/05h, EBR 07h; nach dem Neustart
 D:/E: „nicht formatiert“, `FORMAT D: /FS:HPFS /Q` und `FORMAT D: /Q`
 legen HPFS an, `hpfsck` sauber; FDISK zeigt „PRI HPFS … HPFS“ und das
 logische Laufwerk E: mit System HPFS.
+
+## Lange Namen bei knappem Speicher (26.12.2026)
+
+Die Namen eines Verzeichnisses aus `EA DATA. SF` hält der Kernel im Speicher
+(`ea_load` in `kernel/fat.c`), in Stücken zu 64 KB. Mit 4 MB und einem großen
+Programm gab es kein freies Stück dieser Größe. Der Kernel merkte sich dann
+„keine Namen“, und Dateien waren unter ihrem langen Namen nicht zu finden,
+auch eben angelegte. Gefunden mit WinZip 6.3.
+
+Jetzt nimmt `eac_get` das größte Stück, das es gibt, von 64 KB bis hinab zu
+4 KB (rund 100 Namen), und höchstens acht davon. Gibt es gar nichts, versucht
+es der nächste Zugriff wieder. Nebenbei behoben: Die Prüfung, ob ein Name noch
+in das Stück passt, konnte bei fast vollen 64 KB überlaufen (am Quelltext
+gesehen, nicht nachgestellt).
+
+Geprüft in QEMU mit 4 und 16 MB: 900 Dateien mit langen Namen in einem Ordner
+(95 KB Namen), alle angezeigt und die letzte unter ihrem Namen gelesen.
+WinZip 6.3 mit 4 MB entpackt in QEMU (vorher zweimal abgebrochen, danach
+zweimal vollständig) und in 86Box auf dem 386DX/40.
