@@ -95,7 +95,7 @@ Ein Hinweis zeigt, dass es ein Notstart ist:
 ## Das Henne-Ei-Problem
 
 Der Plattentreiber für das Startlaufwerk (IDE.SYS, AHA154X.SYS,
-NCR8XX.SYS, AIC7XXX.SYS, AIC6360.SYS, AM53C974.SYS, AHCI.SYS,
+NCR8XX.SYS, AIC7XXX.SYS, AIC6360.SYS, AM53C974.SYS, BUSLOGIC.SYS, QLOGIC.SYS, AHCI.SYS,
 VIOBLK.SYS …) steht in der CONFIG.SYS.
 Ohne ihn findet der Kernel die Startpartition nicht und hält heute mit
 „Startpartition nicht gefunden – Treiber in CONFIG.SYS?“ an

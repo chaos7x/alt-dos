@@ -13,6 +13,10 @@ REM PC Card socket (Intel 82365SL/ExCA), UNTESTED, from the data sheet only:
 REM sets up ATA cards as IDE channel 170h/1F0h and NE2000 network cards at
 REM 300h, must come BEFORE IDE.SYS/NE2000.SYS. /I:n IRQ of the network card,
 REM /M:D000 memory window, /S:n only socket n, /CB CardBus, /V verbose
+@treiber BUSLOGIC.SYS
+REM BusLogic BT-946/948/956/958 (PCI SCSI, 32 bit mode), enabled by
+REM SETUP. Goes before AHA154X.SYS. /NOIRQ = polling mode,
+REM /P:330 = VLB and EISA cards (BT-445S/C, BT-74x)
 @treiber AHA154X.SYS
 REM Adaptec AHA-154x/BusLogic (ISA SCSI)          /NOIRQ = polling mode
 @treiber IDE.SYS
@@ -32,6 +36,10 @@ REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n own ID, /NOWIDE,
 REM /NOIRQ, /NODISC (no disconnect). Second channel/card: repeat the line
 @treiber AM53C974.SYS
 REM AMD 53C974 (Tekram DC-390, PCI SCSI), enabled by SETUP.
+REM /NOIRQ = polling mode, /ID:n own ID
+@treiber QLOGIC.SYS
+REM QLogic ISP10x0/1240/1280/10160/12160 (PCI SCSI), enabled by
+REM SETUP. The BIOS of the card must be enabled.
 REM /NOIRQ = polling mode, /ID:n own ID
 @treiber AHCI.SYS
 REM SATA disks and CDs on an AHCI controller (VMs, ICH6+). /NOIRQ

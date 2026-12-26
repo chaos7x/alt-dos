@@ -456,6 +456,8 @@ und ext auf die Startdiskette) liegen HPFS.IFS, UHPFS.EXE, HPFSBOOT.BIN
 und UEXT2.EXE auf Diskette 1, HOSTNAME.EXE ebenfalls (AUTOEXEC.CMD ruft
 es; von Diskette 1 kam sonst „Befehl oder Dateiname nicht gefunden“),
 CACERT.PEM dafür auf Diskette 5. Diskette 1 danach 52 KB frei.
+Seit 26.12.2026 (6.8) liegt COMP.EXE auf Diskette 2, Diskette 1 trägt
+dafür BUSLOGIC.SYS und QLOGIC.SYS.
 
 AT-DOS 5.1 ist fertig (Release `v5.1`). Zweige (Entscheidung des
 Nutzers, 13.11.2026, wie bei 5.0): `5.0` und `5.1` halten den

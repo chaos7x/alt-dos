@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/qlogic.c, Englisch (docs/MEHRSPRACHIG.md); die uebrigen Texte
+# (scsilib.h) stehen schon in drv_ncr8xx.po
+
+msgid "  QLOGIC.SYS: kein QLogic ISP1xxx gefunden\n"
+msgstr "  QLOGIC.SYS: no QLogic ISP1xxx found\n"
+
+msgid "  QLOGIC.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  QLOGIC.SYS: ports already used by another driver\n"
+
+msgid "  QLOGIC.SYS: keine Firmware auf der Karte - Karten-BIOS einschalten\n"
+msgstr "  QLOGIC.SYS: no firmware on the card - enable the card BIOS\n"
+
+msgid "  QLOGIC.SYS: Karte antwortet nicht\n"
+msgstr "  QLOGIC.SYS: card does not answer\n"

@@ -701,6 +701,12 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - `AM53C974.SYS` (6.7): AMD 53C974, Tekram DC-390 (PCI) – Platten,
   Wechselplatten, CD, CD-Audio, DMA und PCI-Interrupt; `/NOIRQ`, `/ID:n`.
   SETUP schaltet ihn frei, wenn die Karte da ist
+- `BUSLOGIC.SYS` (6.8): BusLogic BT-946/948/956/958 (PCI) im 32-Bit-
+  Betrieb, Wide-Geräte (IDs 0–15), PCI-Interrupt; `/NOIRQ`, `/P:330` für
+  BT-445 (VL-Bus) und BT-74x (EISA). SETUP schaltet ihn frei
+- `QLOGIC.SYS` (6.8): QLogic ISP1020/1040/1080/1240/1280/10160/12160
+  (PCI), Wide-Geräte und zweiter Kanal; braucht das eingeschaltete BIOS der
+  Karte (lädt deren Firmware); `/NOIRQ`, `/ID:n`. SETUP schaltet ihn frei
 - `AIC6360.SYS` (6.7): Adaptec AIC-6360 am ISA-Bus – AHA-1510/1520/1522,
   AVA-1502/1505, Iomega ZIP Zoom, auf 340h oder 140h – ohne DMA, mit
   Interrupt; `/P:`, `/I:9-12`, `/ID:n`, `/NOIRQ`. 286-tauglicher Code

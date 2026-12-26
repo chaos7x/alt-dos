@@ -42,3 +42,6 @@ msgstr "NCR/Symbios 53C8xx (SCSI)"
 
 msgid ") an "
 msgstr ") at "
+
+msgid " (Kanal B)"
+msgstr " (chan. B)"

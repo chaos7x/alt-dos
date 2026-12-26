@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS 6.7 - gemeinsame obere Schicht fuer SCSI-Treiber (AM53C974.SYS,
- * AIC6360.SYS): Geraetesuche, READ/WRITE(10), Wechselplatten, CD-Audio,
+ * AIC6360.SYS, seit 6.8 BUSLOGIC.SYS und QLOGIC.SYS): Geraetesuche, READ/WRITE(10), Wechselplatten, CD-Audio,
  * Auswerfen. Ablauf und Meldungen wie NCR8XX.SYS/AHA154X.SYS.
  *
  * Der Treiber liefert nur run(): einen Befehl (cdb[]) ausfuehren, Daten in
@@ -30,6 +30,8 @@ static unsigned long b_phys;            /* Datenpuffer, physisch ...      */
 static unsigned b_sel, b_off;           /* ... und als Ring-0-Zeiger      */
 static unsigned long lin;               /* lineare = physische Basis (DS) */
 static unsigned host = 7;               /* eigene SCSI-ID                 */
+static unsigned sl_ids = 8;             /* so viele IDs fragen: 16 = Wide,
+                                           32 = zwei Kanaele (id >> 4)    */
 static char line[128];
 
 /* Treiber: Befehl an Ziel id, len Bytes Daten, Frist in Takten -> SCSI_* */
@@ -56,6 +58,15 @@ static void cdb_op(unsigned char o)
         cdb[i] = 0;
     cdb[0] = o;
 }
+
+#ifdef SL_CDBOUT                        /* vor dem Einbinden setzen       */
+/* Datenrichtung fuer Karten, die sie vorher wissen wollen: 1 = zum Geraet
+   (WRITE, MODE SELECT); alles andere, was hier vorkommt, liest */
+static int cdb_out(void)
+{
+    return cdb[0] == 0x2A || cdb[0] == 0x15 || cdb[0] == 0x55;
+}
+#endif
 
 static int cmd6(unsigned id, unsigned char o, unsigned char p4, unsigned len, unsigned tmo)
 {
@@ -101,6 +112,7 @@ static void spin_wait(void)
 }
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+#ifndef SL_CARDID                       /* die Karte kennt ihre ID selbst  */
 /* /ID:n - eigene SCSI-ID */
 static void sl_hostid(const char __far *a)
 {
@@ -111,6 +123,7 @@ static void sl_hostid(const char __far *a)
     if (*a == ':' && a[1] >= '0' && a[1] <= '7')
         host = a[1] - '0';
 }
+#endif
 
 /* Ende der Startmeldung: IRQ (k: 0 ok, 1 belegt, 2 /NOIRQ, 3 ungueltig)
    und eigene ID, dann ausgeben */
@@ -151,8 +164,8 @@ static void sl_scan(struct drv_req __far *r)
     char *p;
 
     sl_buf(r);
-    for (id = 0; id < 8; id++) {
-        if (id == host)
+    for (id = 0; id < sl_ids; id++) {
+        if ((id & 15) == host)
             continue;
         for (k = 0; k < 36; k++)
             b[k] = 0;
@@ -166,7 +179,9 @@ static void sl_scan(struct drv_req __far *r)
         type = b[0] & 0x1F;
         rmb = b[1] & 0x80;
         p = scat(line, "  SCSI-ID ");
-        *p++ = (char)('0' + id);
+        p = udec(p, id & 15);
+        if (id > 15)
+            p = scat(p, " (Kanal B)");
         p = scat(p, type == 0 ? (rmb ? ": Wechselplatte " : ": Festplatte ") :
                     type == 7 ? ": MO-Laufwerk " : type == 5 ? ": CD-ROM " : ": Ger\x84t ");
         for (k = 8; k < 32; k++)

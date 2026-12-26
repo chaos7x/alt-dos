@@ -38,6 +38,11 @@ REM richtet ATA-Karten als IDE-Kanal 170h/1F0h und NE2000-Netzkarten an
 REM 300h ein, muss VOR IDE.SYS/NE2000.SYS stehen. /I:n IRQ der Netzkarte,
 REM /M:D000 Speicherfenster, /S:n nur Sockel n, /CB CardBus, /V ausfuehrlich
 REM BASEDEV=PCMCIA.SYS
+@treiber BUSLOGIC.SYS PLATTE PCI 104B:1040,104B:0140
+REM BusLogic BT-946/948/956/958 (PCI-SCSI, 32-Bit-Betrieb), von SETUP
+REM freigeschaltet. Vor AHA154X.SYS. /NOIRQ = Abfragebetrieb,
+REM /P:330 = VLB- und EISA-Karten (BT-445S/C, BT-74x)
+REM BASEDEV=BUSLOGIC.SYS
 @treiber AHA154X.SYS PLATTE AN
 REM Adaptec AHA-154x/BusLogic (ISA-SCSI)          /NOIRQ = Abfragebetrieb
 BASEDEV=AHA154X.SYS
@@ -65,6 +70,11 @@ BASEDEV=AIC7XXX.SYS
 REM AMD 53C974 (Tekram DC-390, PCI-SCSI), von SETUP freigeschaltet.
 REM /NOIRQ = Abfragebetrieb, /ID:n eigene ID
 REM BASEDEV=AM53C974.SYS
+@treiber QLOGIC.SYS PLATTE PCI 1077:1020,1077:1080,1077:1240,1077:1280,1077:1016,1077:1216
+REM QLogic ISP10x0/1240/1280/10160/12160 (PCI-SCSI), von SETUP
+REM freigeschaltet. Das BIOS der Karte muss eingeschaltet sein.
+REM /NOIRQ = Abfragebetrieb, /ID:n eigene ID
+REM BASEDEV=QLOGIC.SYS
 @treiber AHCI.SYS PLATTE AN K0106
 REM SATA-Platten und -CD am AHCI-Controller (VMs, ICH6+). /NOIRQ
 BASEDEV=AHCI.SYS

@@ -375,6 +375,8 @@ static void init(void)
     base = 0;
     for (i = 0; i < sizeof(ports) / sizeof(ports[0]); i++)
         if (looks_like_aha(ports[i])) {
+            if (claim(RES_IO, ports[i], 4) == 1)
+                continue;               /* gehoert schon BUSLOGIC.SYS   */
             base = ports[i];
             if (reset() == 0)
                 break;

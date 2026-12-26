@@ -131,7 +131,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platte (2 GB, D:) und CD erkannt und eingehängt; Schreiben bestätigt
   (COPY nach D:, Datei von dort ausgeführt). Meldung
   lautet noch „Adaptec 154x“ – BusLogic-Erkennung (Board-ID aus INQUIRY)
-  wäre nur Kosmetik; der native BusLogic-Modus lohnt erst ab 6.0.
+  wäre nur Kosmetik. Den nativen 32-Bit-Betrieb (PCI, VLB, EISA) macht
+  seit 6.8 `BUSLOGIC.SYS` (unten).
 
 - CD über den Adaptec (SCSI-ID 6) auf dem SCAT bestätigt: ISO9660.IFS
   liest eine echte CD von 1994/95 mit korrekten Datumsangaben.
@@ -281,13 +282,47 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Stand `IDE.SYS` doppelt in der CONFIG.SYS, bekam jede Platte zwei
     Buchstaben mit getrennten Puffern, und Schreiben zerstörte das
     Dateisystem (86Box).
-  - Nicht gemacht: BT-958D (MultiMaster) und QLogic; Wide/synchron an den
-    neuen Chips.
+  - Nicht gemacht: Wide/synchron an den neuen Chips.
   - Dabei gefunden (P5SP4 mit 8 MB, Award 4.51G): INT 15h E820h und E801h
     nennen immer 14 MB ab 1 MB. Der Kernel vergab Speicher, den es nicht
     gibt, und schrieb ihn als FFh in die FAT. `start.asm` („mem_cap“):
     meldet die Karte über 16 MB nichts, endet der RAM spätestens dort, wo
     AH=88h es sagt.
+
+- BusLogic und QLogic für 6.8 (Wunsch des Nutzers, 26.12.2026), auf
+  `scsilib.h`. Nachgelesen in den Linux-Treibern BusLogic.c und qla1280.c
+  und in 86Box, kein fremder Code. Alles in 86Box geprüft, P3B-F, wo nichts
+  anderes steht: Start von der Platte an der Karte, zwei Sitzungen kopieren
+  gleichzeitig zwischen zwei Platten und CD, CHKDSK, danach `fsck.fat` und
+  Vergleich der Inhalte. Beide Treiber sind 286-tauglicher Code.
+  - `scsilib.h`: `sl_ids` = 8, 16 (Wide) oder 32 (zwei Kanäle; ID Bit 4 =
+    Kanal B). Vor dem Einbinden `SL_CDBOUT` (Treiber braucht die Daten-
+    richtung im Voraus, `cdb_out()`) und `SL_CARDID` (Karte kennt ihre ID,
+    kein `/ID:`).
+  - `BUSLOGIC.SYS` (`drivers/buslogic.c`, PCI 104B:1040 und 0140):
+    MultiMaster im 32-Bit-Betrieb (Befehl 81h, erweiterte Mailboxen und
+    CCB), dadurch auch über 16 MB ohne Umkopieren. Steht vor
+    `AHA154X.SYS`: Die PCI-Karten zeigen sich wahlweise auch unter 330h,
+    diesen Zugang schaltet der Treiber ab (95h), und `AHA154X.SYS` lässt
+    belegte Ports in Ruhe. VLB- und EISA-Karten (BT-445, BT-74x) sehen aus
+    wie ein Adaptec, laufen ohne Zutun weiter mit `AHA154X.SYS` und nur
+    mit `/P:330` hier. IRQ, eigene ID und Wide nennt die Karte. Geprüft:
+    BT-958D (IDs 0–12, `/NOIRQ`, ohne Karten-BIOS neben einer IDE-Platte)
+    und BT-445S im 486DX2/66 mit VL-Bus.
+  - `QLOGIC.SYS` (`drivers/qlogic.c`, PCI 1077: 1020, 1080, 1240, 1280,
+    1016, 1216): Anforderungs- und Antwortring zu je 16 Einträgen,
+    Auto-Sense der Karte. Die Karten brauchen eine Firmware, deren Lizenz
+    nicht zur GPL passt. Der Treiber bringt keine mit, sondern startet die,
+    die das Karten-BIOS beim Einschalten geladen hat. Ist das BIOS
+    abgeschaltet, sagt er das und lädt nicht. Geprüft: ISP1020A, 1040B,
+    1080, 1240, 1280 und 12160A mit den BIOS-Fassungen aus 86Box, Wide-IDs,
+    Kanal B, `/NOIRQ`, BIOS aus. Der ISP10160 ist nicht geprüft (86Box hat
+    ihn nicht). Kein APM-Schlaf (nach dem Aufwachen fehlt die Firmware).
+  - Die Suche an Zweikanalkarten dauert rund 13 s: 250 ms Wartezeit je
+    leere ID.
+  - Gegenprobe nach der Änderung an `scsilib.h`: AHA-1542CP, DC-390,
+    AHA-1520A. Die Advanced Core AC-520 (AIC-6360) läuft ohne Zutun mit
+    `AIC6360.SYS`.
 
 - `NCR5380.SYS` (drivers/ncr5380.c), erste Stufe, in 86Box vom Nutzer
   bestätigt (auf Anhieb): T130B an 350h, zwei IBM-Platten (63/504 MB) und

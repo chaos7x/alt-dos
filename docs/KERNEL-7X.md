@@ -600,7 +600,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Platte | – (1) | NVMe | fehlt | Schritt 1 |
 | Platte | LSI 53C895A (Vorgabe von `scsihw`), 53C810 | – | `NCR8XX.SYS` | Nebenprodukt |
 | Platte | – | LSI 53C10xx | fehlt (2) | niedrig |
-| Platte | – | BusLogic BT-958 | offen (3) | niedrig |
+| Platte | – | BusLogic BT-958 | `BUSLOGIC.SYS` (6.8) (3) | Nebenprodukt |
 | Platte | PVSCSI | PVSCSI (4) | fehlt | niedrig |
 | Platte | MegaRAID SAS | – | fehlt | niedrig |
 | Netz | VirtIO | – | `VIONET.SYS` | Schritt 1 |
@@ -622,9 +622,8 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
    (`-device nvme`) – dort wird der Treiber geprüft.
 2. Der 53C10xx ist trotz des Namens kein 53C8xx: er spricht Fusion-MPT
    und braucht einen eigenen Treiber.
-3. `AHA154X.SYS` läuft mit dem BT-545C (ISA) in 86Box. Der BT-958 ist
-   eine PCI-Karte und geht damit nur, wenn seine ISA-kompatible Adresse
-   eingeschaltet ist; mit VMware nicht geprüft.
+3. Seit 26.12.2026 eigener Treiber für die PCI-Karten im 32-Bit-Betrieb
+   (geprüft in 86Box mit BT-958D); mit VMware nicht geprüft.
 4. Fehlt in der Geräteliste von Fusion 13. Nach Berichten aus Foren geht
    es über die `.vmx`-Datei, nicht geprüft.
 5. `RTL8139`, `PCNET`, `E100`, `NE2000`.
@@ -632,7 +631,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 Reihenfolge, falls es sich ergibt (Vorschlag): **e1000e** gleich mit dem
 PRO/1000-Treiber (in 6.x erledigt), danach **SVGA II**, weil es beide Umgebungen bieten und
 Fusion kein VirtIO-Bild hat. **PVSCSI** und **vmxnet3** bringen nur Tempo,
-keine neue Geräteart. LSI 53C10xx, BT-958, MegaRAID, QXL, AC'97 und
+keine neue Geräteart. LSI 53C10xx, MegaRAID, QXL, AC'97 und
 ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon
 können oder ohnehin planen.
 

@@ -149,7 +149,7 @@ static const struct { unsigned id; const char *n; } vendors[] = {
     { 0x1039, "SiS" }, { 0x10B9, "ALi" }, { 0x1013, "Cirrus Logic" }, { 0x5333, "S3" },
     { 0x1002, "ATI" }, { 0x10DE, "NVIDIA" }, { 0x102B, "Matrox" }, { 0x121A, "3dfx" },
     { 0x100C, "Tseng Labs" }, { 0x1023, "Trident" }, { 0x10EC, "Realtek" }, { 0x1011, "DEC" },
-    { 0x10B7, "3Com" }, { 0x9004, "Adaptec" }, { 0x9005, "Adaptec" }, { 0x104B, "BusLogic" },
+    { 0x10B7, "3Com" }, { 0x9004, "Adaptec" }, { 0x9005, "Adaptec" }, { 0x104B, "BusLogic" }, { 0x1077, "QLogic" },
     { 0x1274, "Ensoniq" }, { 0x1102, "Creative" }, { 0x125D, "ESS" }, { 0x1234, "QEMU" },
     { 0x1B36, "Red Hat" }, { 0x1AF4, "Red Hat (VirtIO)" }, { 0x80EE, "VirtualBox" },
     { 0x15AD, "VMware" }, { 0x100B, "National Semiconductor" }, { 0x10B8, "SMC" },

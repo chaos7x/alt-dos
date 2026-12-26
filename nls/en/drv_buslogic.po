@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/buslogic.c, Englisch (docs/MEHRSPRACHIG.md); die uebrigen Texte
+# (scsilib.h) stehen schon in drv_ncr8xx.po
+
+msgid "  BUSLOGIC.SYS: an diesem Port antwortet keine Karte\n"
+msgstr "  BUSLOGIC.SYS: no card answers at this port\n"
+
+msgid "  BUSLOGIC.SYS: kein BusLogic MultiMaster gefunden\n"
+msgstr "  BUSLOGIC.SYS: no BusLogic MultiMaster found\n"
+
+msgid "  BUSLOGIC.SYS: Ports gehören schon einem anderen Treiber\n"
+msgstr "  BUSLOGIC.SYS: ports already used by another driver\n"
+
+msgid "  BUSLOGIC.SYS: Karte antwortet nicht auf den Reset\n"
+msgstr "  BUSLOGIC.SYS: card does not answer the reset\n"
+
+msgid "  BUSLOGIC.SYS: keine BusLogic-Karte\n"
+msgstr "  BUSLOGIC.SYS: not a BusLogic card\n"
+
+msgid "  BUSLOGIC.SYS: Karte kennt keine 32-Bit-Mailboxen (AHA154X.SYS nehmen)\n"
+msgstr "  BUSLOGIC.SYS: card has no 32-bit mailboxes (use AHA154X.SYS)\n"
+
+msgid " an "
+msgstr " at "
