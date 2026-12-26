@@ -257,7 +257,8 @@ Spaltenköpfe in COMCTL32, Assistenten und die erweiterten Dialog- und
 Menüvorlagen ebenfalls seit 26.12.2026. Für Windows-95-Programme gibt es seit
 26.12.2026 ein Konzept mit Messung und den Stufen C1 bis C5 (`docs/WIN32S.md`
 „Windows-95-Programme (Win32c)“). C1 und C2 sind fertig: WinZip 6.3 packt und
-entpackt mit langen Namen, HTML Notepad speichert so. Threads (C3) sind offen.
+entpackt mit langen Namen, HTML Notepad speichert so. Threads (C3) sind
+ebenfalls fertig (26.12.2026), offen sind C4 und C5.
 
 Vorschläge, noch nicht entschieden:
 
@@ -268,7 +269,8 @@ Vorschläge, noch nicht entschieden:
 - Dieselbe Reihenfolge als Stufen: kleine Funktionen (C1), lange Dateinamen
   (C2), Threads (C3), Shell und Rest (C4), Word 95 (C5).
 - **Gemeldete Windows-Version je Programm einstellbar**, weil manche
-  Programme unter Win32s anderes erwarten als unter Windows 95.
+  Programme unter Win32s anderes erwarten als unter Windows 95 (umgesetzt,
+  ohne Eintrag entscheidet der Kopf der EXE).
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 

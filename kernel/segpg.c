@@ -1195,6 +1195,18 @@ unsigned __far sa_wset(unsigned long lp, unsigned n, unsigned op)
     return r;
 }
 
+/* Seite lp da und fuer Ring 3 beschreibbar? (Takt: kein Seitenfehler) */
+int __far sa_wlive(unsigned long lp)
+{
+    unsigned short w[8];
+    unsigned long e;
+    pg_t pt;
+    win_save(w);
+    e = sa_pte(lp, &pt);
+    win_restore(w);
+    return (e & (PTE_P | PTE_W | PTE_U)) == (PTE_P | PTE_W | PTE_U);
+}
+
 /* Fenster von k Plaetzen frei -> so viele Seiten waren belegt */
 unsigned __far sa_wfree(unsigned long lp, unsigned k)
 {

@@ -36,18 +36,7 @@ static DWORD __far __cdecl k_OutputDebugString(DWORD s)
     OutputDebugString(w32_text(s, b, sizeof(b)));
     return 0;
 }
-/* andere Programme laufen lassen, bis die Zeit um ist */
-static DWORD __far __cdecl k_Sleep(DWORD ms)
-{
-    DWORD t = GetTickCount();
-    do {
-        w32_mmsync();
-        task_yield_to_main();
-        if (ms > 55 && GetTickCount() - t < ms)
-            DosSleep(1);
-    } while (GetTickCount() - t < ms);
-    return 0;
-}
+DWORD __far __cdecl k_Sleep(DWORD ms);         /* w32thr.c               */
 static DWORD __far __cdecl k_Beep(DWORD f, DWORD ms)
 {
     (void)f; (void)ms;

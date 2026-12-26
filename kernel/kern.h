@@ -487,6 +487,7 @@ unsigned long __far sa_new(unsigned n, int lazy);   /* -> lineare Seite, 0 */
 unsigned long __far sa_wnew(unsigned k);        /* Fenster fuer Win32     */
 unsigned __far sa_wmem(unsigned long lp, unsigned n);
 unsigned __far sa_wset(unsigned long lp, unsigned n, unsigned op);
+int __far sa_wlive(unsigned long lp);   /* da und beschreibbar            */
 unsigned __far sa_wfree(unsigned long lp, unsigned k);
 unsigned long __far sa_new_run(unsigned k, unsigned nl); /* k Plaetze am Stueck */
 void __far sa_free(unsigned long lp);
@@ -565,6 +566,7 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrup
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
 int __far vio_mou_read(int s, unsigned char *e, int peek);  /* 1 = Ereignis (10 Byte) */
 extern volatile unsigned char mou_new;  /* SEG_PTRHND: Mausereignis wartet */
+extern unsigned long ne_tk;             /* SEG_W32TICK, 0 = aus           */
 extern signed char ne_pht;              /* ... Task des Handlers, -1 keiner */
 void __far vio_mou_show(int s, int on);
 unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v);

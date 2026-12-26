@@ -11,6 +11,10 @@
 
 #define W32_CSEG  (256 * 16)            /* Stummel der Prozeduren         */
 
+/* Jeder Thread hat seinen eigenen Umschlag (w32thr.c): Kopf, TEB, 16-Bit-
+   Stapel. Was dem Programm gehoert, steht nur im Umschlag des Hauptthreads
+   (PENV, zugleich hInstance); csel, dsel, gds, lin, show und eret sind in
+   beiden gleich. */
 /* Kopf des Umschlags, Lage auch in w32thk.asm. 0-15 bleibt leer wie der
    Anfang eines Win16-Datensegments (Halde: ds:6) */
 struct w32env {
@@ -43,6 +47,11 @@ struct w32env {
     DWORD olecb;                        /* w32ole.c: Methoden im Programm */
     WORD  skb;                          /* w32sock.c: Zwischenpuffer      */
     struct fapi_w32mem m;
+    DWORD flat;                         /* Adresse des Umschlags im Fenster */
+    DWORD xfb;                          /* Bereich von w32_xfer           */
+    DWORD stklow;                       /* Anfang des Stapelraums         */
+    DWORD cb0;                          /* cb ohne offenen Rueckruf       */
+    WORD  fcw;                          /* Steuerwort der FPU (w32thr.c)  */
 };
 typedef DWORD (__far __cdecl *W32FN)();
 struct w32imp { const char __far *name; W32FN fn; WORD n; };
@@ -51,6 +60,7 @@ struct w32imp { const char __far *name; W32FN fn; WORD n; };
    Ergebnis und Argumente als Buchstaben, siehe dort */
 struct w32sig { const char __far *name; void (__far __pascal *fn)(void); const char __far *sig; };
 const struct w32sig __far *w32_sfind(LPCSTR dll, LPCSTR name);
+DWORD w32_fast(const struct w32sig __far *g);
 DWORD w32_regerr(long e);
 DWORD __far __cdecl w32_sig(const struct w32sig __far *e, DWORD a0);
 
@@ -135,6 +145,13 @@ void w32_ole_end(int t);
 /* w32sock.c: Sockets fuer WSOCK32.DLL */
 extern const struct w32imp __far w32_socktab[];
 
+/* w32thr.c: Threads, Warten, Objekte mit Namen */
+DWORD __far __cdecl w32_Thr(DWORD op, DWORD a, DWORD b);
+DWORD __far __cdecl w32_Obj(DWORD op, DWORD a, DWORD b);
+void w32_obj_end(int t);                        /* Programm (oder Thread) */
+DWORD w32_wpost(HWND h, WORD m, DWORD w, DWORD l);      /* 32-Bit-wParam: */
+DWORD w32_wtake(HWND h, WORD m, WORD w, DWORD l, int del);      /* merken */
+
 /* w32file.c: lange Dateinamen */
 DWORD __far __cdecl w32_Ent(DWORD n0);
 DWORD __far __cdecl w32_CurDir(DWORD d);
@@ -162,7 +179,9 @@ void  w32_gunlock(DWORD h);
 DWORD w32_gsize(DWORD h);
 void  w32_gfree(DWORD h);
 
-#define ENV ((struct w32env FAR *)MKFP(wt[cur_task].hinst, 0))
+extern WORD __far w32_tenv[NWT];        /* Umschlag je Platz              */
+#define ENV ((struct w32env FAR *)MKFP(w32_tenv[cur_task], 0))
+#define PENV ((struct w32env FAR *)MKFP(wt[cur_task].hinst, 0))
 #define GET(off, p, n) w32_cpy(ENV->dsel, off, p, n, 0)
 #define START ((struct w32start FAR *)MKFP(wt[cur_task].hinst, W32E_START))
 #define PUT(off, p, n) w32_cpy(ENV->dsel, off, (void FAR *)(p), n, 1)

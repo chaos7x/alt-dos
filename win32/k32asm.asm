@@ -170,3 +170,30 @@ _start_exe:
         call    eax
         push    eax
         call    _ExitProcess@4
+
+; Takt in rechnendem Code dieses Fensters (SEG_W32TICK, nur mit mehreren
+; Threads): Stapel EIP, CS, EFLAGS. thr_may (k32thr.c) entscheidet: 0 weiter,
+; sonst abgeben, 2 = davor die FPU sichern. Danach gilt fuer andere Threads
+; wieder das Steuerwort, das FNSAVE auf die Grundstellung setzt
+extern _thr_may
+extern _thr_yield
+global _thr_tick
+_thr_tick:
+        pushad
+        push    dword [esp+32]
+        call    _thr_may
+        add     esp, 4
+        or      eax, eax
+        jz      .out
+        cmp     eax, 2
+        je      .fpu
+        call    _thr_yield
+.out:   popad
+        iretd
+.fpu:   sub     esp, 108
+        fnsave  [esp]
+        fldcw   [esp]
+        call    _thr_yield
+        frstor  [esp]
+        add     esp, 108
+        jmp     .out

@@ -131,20 +131,20 @@ DWORD w32_xfer(const void FAR *p, DWORD n)
     k = o + (WORD)n;
     if (k > (e->xfc < XF_LO ? XF_LO : e->xfc)) {
         WORD c = e->xfc < XF_LO ? XF_LO : e->xfc;
-        if (!w32_mem(e, W32M_COMMIT, W32_STUBS + c, k - c))
+        if (!w32_mem(e, W32M_COMMIT, e->xfb + c, k - c))
             return 0;
         e->xfc = (k + 0xFFF) & 0xF000;
     }
     e->xf = (k + 3) & ~3;
     if (p)
-        w32_cpy(e->dsel, W32_STUBS + o, (void FAR *)p, (WORD)n, 1);
-    return W32_STUBS + o;
+        w32_cpy(e->dsel, e->xfb + o, (void FAR *)p, (WORD)n, 1);
+    return e->xfb + o;
 }
 
 /* ---- Prozeduren ---------------------------------------------------------- */
 DWORD w32_mkproc(DWORD proc, BYTE kind)
 {
-    struct w32env FAR *e = ENV;
+    struct w32env FAR *e = PENV;
     BYTE FAR *q = MKFP(e->cs16, 0);
     WORD i;
     if (!proc)
@@ -183,7 +183,7 @@ DWORD w32_mkproc(DWORD proc, BYTE kind)
    und SetWindowLong */
 DWORD w32_unproc(DWORD proc)
 {
-    struct w32env FAR *e = ENV;
+    struct w32env FAR *e = PENV;
     BYTE FAR *q = MKFP(e->cs16, 0);
     WORD i;
     if (!proc)
@@ -481,6 +481,16 @@ static struct xl FAR *xl_find(BYTE dir)
     }
     return 0;
 }
+/* was Thread t desselben Programms gerade sendet */
+static struct xl FAR *xl_from(int t)
+{
+    struct w32env FAR *e;
+    struct xl FAR *x;
+    if (PROG(t) != own_task() || !(e = MKFP(w32_tenv[t], 0))->xl)
+        return 0;
+    x = MKFP(SELOF(e), e->xl);
+    return x->dir == 1 ? x : 0;
+}
 static void xl_push(struct xl FAR *x, BYTE dir)
 {
     struct w32env FAR *e = ENV;
@@ -517,7 +527,7 @@ static DWORD txt32(LPCSTR s)            /* Text ins Fenster               */
     if (!SELOF(s))
         return (DWORD)s;
     if (SELOF(s) == SELOF(ENV))
-        return W32_ENV + OFFOF(s);
+        return ENV->flat + OFFOF(s);
     return w32_xfer(s, (DWORD)fstrlen(s) + 1);
 }
 
@@ -541,7 +551,7 @@ static int mdikid(struct cs16 FAR *s)
    Umschlag; her schreibt nach dem Aufruf zurueck, was sich geaendert hat */
 static void hin(struct xl FAR *x, BYTE FAR *b)
 {
-    DWORD flat = W32_ENV + OFFOF(b);
+    DWORD flat = ENV->flat + OFFOF(b);
     WORD i, n;
     x->m32 = m32of(x->h, x->m16, x->l16);
     to32(x->m32, x->w16, x->l16, &x->w32, &x->l32);
@@ -564,7 +574,7 @@ static void hin(struct xl FAR *x, BYTE FAR *b)
         break;
     case 'G':
         if (SELOF(x->l16) == SELOF(ENV))
-            x->l32 = W32_ENV + OFFOF(x->l16);
+            x->l32 = ENV->flat + OFFOF(x->l16);
         else {
             if (x->w32 > 0x8000UL)
                 x->w32 = 0x8000UL;
@@ -653,6 +663,12 @@ long __far __pascal __loadds W32_WP(HWND h, WORD m, WORD wp, DWORD lp, DWORD pro
     a[0] = h;
     if (u && u->h == h && u->m16 == m && u->w16 == wp && u->l16 == lp) {
         u->direct = 1;
+        a[1] = u->m32; a[2] = u->w32; a[3] = u->l32;
+        return w32_call(proc, 4, a);
+    }
+    if (w32_nthr && wt[cur_task].in_s && (u = xl_from(wt[cur_task].in_s - 1)) != 0 &&
+        u->h == h && u->m16 == m && u->w16 == wp && u->l16 == lp) {
+        u->direct = 1;                  /* von einem anderen Thread       */
         a[1] = u->m32; a[2] = u->w32; a[3] = u->l32;
         return w32_call(proc, 4, a);
     }
@@ -918,12 +934,15 @@ static DWORD __far __cdecl u_PostMessage(DWORD h, DWORD m, DWORD w, DWORD l)
     WORD wp;
     DWORD lp;
     to16(LOWORD(h), LOWORD(m), w, l, &wp, &lp);
-    return PostMessage(LOWORD(h), m16of(LOWORD(m)), wp, lp);
+    if (!PostMessage(LOWORD(h), m16of(LOWORD(m)), wp, lp))
+        return 0;
+    w32_wpost(LOWORD(h), LOWORD(m), w, l);
+    return 1;
 }
 
 /* ---- Schlange ---------------------------------------------------------------- */
 struct msg32 { DWORD hwnd, msg, wp, lp, time; long x, y; };
-static void mput(DWORD pm, const MSG FAR *m)
+static void mput(DWORD pm, const MSG FAR *m, int del)
 {
     struct msg32 q;
     q.hwnd = m->hwnd;
@@ -931,6 +950,8 @@ static void mput(DWORD pm, const MSG FAR *m)
     to32((WORD)q.msg, m->wParam, m->lParam, &q.wp, &q.lp);
     if (m->message == 0x0012)           /* WM_QUIT: volle 32 Bit          */
         q.wp = w32_wide(m->wParam, ENV->quit, ENV->quitv);
+    else if (q.msg >= 0x0400)
+        q.wp = w32_wtake(m->hwnd, (WORD)q.msg, m->wParam, q.lp, del);
     q.time = m->time;
     q.x = m->pt.x;
     q.y = m->pt.y;
@@ -953,7 +974,7 @@ static DWORD __far __cdecl u_GetMessage(DWORD pm, DWORD h, DWORD lo, DWORD hi)
     BOOL r;
     w32_mmsync();
     r = GetMessage(&m, LOWORD(h), LOWORD(lo), LOWORD(hi));
-    mput(pm, &m);
+    mput(pm, &m, 1);
     return r;
 }
 static DWORD __far __cdecl u_PeekMessage(DWORD pm, DWORD h, DWORD lo, DWORD hi, DWORD rem)
@@ -962,7 +983,7 @@ static DWORD __far __cdecl u_PeekMessage(DWORD pm, DWORD h, DWORD lo, DWORD hi, 
     w32_mmsync();
     if (!PeekMessage(&m, LOWORD(h), LOWORD(lo), LOWORD(hi), LOWORD(rem)))
         return 0;
-    mput(pm, &m);
+    mput(pm, &m, LOWORD(rem) & 1);
     return 1;
 }
 static DWORD __far __cdecl u_TranslateMessage(DWORD pm)
@@ -974,8 +995,22 @@ static DWORD __far __cdecl u_TranslateMessage(DWORD pm)
 static DWORD __far __cdecl u_DispatchMessage(DWORD pm)
 {
     MSG m;
+    struct msg32 q;
+    struct xl x;
+    long r;
     mget(pm, &m);
-    return DispatchMessage(&m);
+    GET(pm, &q, sizeof(q));
+    if (!HIWORD(q.wp) || LOWORD(q.msg) < 0x0400)
+        return DispatchMessage(&m);
+    /* eigene Nachricht mit 32 Bit in wParam: wie beim Senden zeigt xl der
+       Fensterprozedur die vollen Werte */
+    x.h = m.hwnd; x.k = 0;
+    x.m16 = m.message; x.w16 = m.wParam; x.l16 = m.lParam;
+    x.m32 = LOWORD(q.msg); x.w32 = q.wp; x.l32 = q.lp;
+    xl_push(&x, 1);
+    r = DispatchMessage(&m);
+    xl_pop(&x);
+    return r;
 }
 static DWORD __far __cdecl u_IsDialogMessage(DWORD d, DWORD pm)
 {
@@ -1023,8 +1058,7 @@ DWORD API CallNextHookEx(DWORD hh, short code, WORD wp, DWORD lp);
 
 long __far __pascal __loadds W32_HP(short code, WORD wp, DWORD lp, DWORD stub)
 {
-    struct w32env FAR *e = ENV;
-    BYTE FAR *q = MKFP(e->cs16, LOWORD(stub));
+    BYTE FAR *q = MKFP(PENV->cs16, LOWORD(stub));
     DWORD proc = *(DWORD FAR *)(q + 12), a[3], flat;
     short id = q[11] - P_HOOK - 1;
     struct xl x, y;
@@ -1033,7 +1067,7 @@ long __far __pascal __loadds W32_HP(short code, WORD wp, DWORD lp, DWORD stub)
     MSG FAR *pm = 0;
     WORD n = 0, i;
     long r;
-    flat = W32_ENV + OFFOF((void FAR *)b);
+    flat = ENV->flat + OFFOF((void FAR *)b);
     x.h = 0; x.k = 0; x.m16 = (WORD)code; x.w16 = wp; x.l16 = lp;
     y.k = 0;
     a[0] = (long)code; a[1] = wp; a[2] = lp;
@@ -1042,7 +1076,7 @@ long __far __pascal __loadds W32_HP(short code, WORD wp, DWORD lp, DWORD stub)
         switch (id) {
         case WH_MSGFILTER_: case WH_GETMESSAGE_: case WH_SYSMSGFILT_:
             pm = (MSG FAR *)lp;
-            mput(flat, pm);
+            mput(flat, pm, 0);
             n = sizeof(struct msg32);
             break;
         case WH_JOURNALREC_: case WH_JOURNALPLAY_:

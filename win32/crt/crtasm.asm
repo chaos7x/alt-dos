@@ -7,10 +7,19 @@ segment _TEXT public class=CODE align=16 use32
 %define A1 qword [esp+4]
 %define A2 qword [esp+12]
 group FLAT
-extern crt_errno:wrt FLAT      ; sonst rechnet wlink ab DGROUP
+extern _crt_err                         ; crtstd.c
 EDOM    equ     33
 ERANGE  equ     34
 
+%macro ERRNO 1                          ; errno des Threads, laesst alles stehen
+        pushad
+        pushfd
+        push    dword %1
+        call    _crt_err
+        add     esp, 4
+        popfd
+        popad
+%endmacro
 %macro EIN 2                            ; Name, Kern: ein Argument
 global _%1
 _%1:    fld     A1
@@ -162,7 +171,7 @@ unit:   fld1
         fnstsw  ax
         sahf
         jae     .ok
-        mov     dword [crt_errno], EDOM
+        ERRNO   EDOM
 .ok:    fsqrt
         ret
 k_asin: call    unit
@@ -176,16 +185,16 @@ k_sqrt: ftst
         fnstsw  ax
         sahf
         jae     .ok
-        mov     dword [crt_errno], EDOM
+        ERRNO   EDOM
 .ok:    fsqrt
         ret
 logchk: ftst
         fnstsw  ax
         sahf
         ja      .ok
-        mov     dword [crt_errno], ERANGE
+        ERRNO   ERANGE
         je      .ok
-        mov     dword [crt_errno], EDOM
+        ERRNO   EDOM
 .ok:    ret
 k_log:  call    logchk
         fldln2
@@ -226,7 +235,7 @@ range:  sub     esp, 8
         and     eax, 7FF00000h
         cmp     eax, 7FF00000h
         jne     .ok
-        mov     dword [crt_errno], ERANGE
+        ERRNO   ERANGE
 .ok:    fstp    st0
         fld     qword [esp]
         add     esp, 8
@@ -388,7 +397,7 @@ k_pow:  sub     esp, 16
 .vz:    fstp    st1
         add     esp, 16
         ret
-.nn:    mov     dword [crt_errno], ERANGE
+.nn:    ERRNO   ERANGE
         call    odd
         cmp     eax, 2
         je      .n1
@@ -411,7 +420,7 @@ k_pow:  sub     esp, 16
         fchs
 .p:     add     esp, 16
         jmp     range
-.dom:   mov     dword [crt_errno], EDOM
+.dom:   ERRNO   EDOM
         fstp    st0
         fstp    st0
         fldz

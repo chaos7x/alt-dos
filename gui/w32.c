@@ -177,8 +177,8 @@ static DWORD k32_load(WORD bs, struct w32env FAR *e)
     }
     if (!w32_mem(e, W32M_COMMIT, W32_STUBS, 0x1000))
         goto out;
-    *(WORD FAR *)(c + 3) = SELOF(e);
-    c[0] = 0xB8;                        /* mov eax, Umschlag << 16 | Zahl */
+    *(WORD FAR *)(c + 3) = 0;
+    c[0] = 0xB8;                        /* mov eax, Zahl                  */
     c[5] = 0xB9;                        /* mov ecx, Fernzeiger            */
     c[10] = 0x9A;                       /* call far w32_entry             */
     *(DWORD FAR *)(c + 11) = OFFOF((void FAR *)w32_entry);
@@ -219,6 +219,8 @@ static void __far w32_main(void)
     w32_call(a, 0, (DWORD FAR *)0);
     task_exit(cur_task, 0);
 }
+
+WORD __far w32_tenv[NWT];
 
 static void w32_free(struct w32env FAR *e)
 {
@@ -295,7 +297,6 @@ int w32_load(int t, LPCSTR path, LPCSTR args, WORD show)
     s->stk_low = W32_STKTOP - W32_STKMAX;
     s->show = show;
     s->tid = t + 1;
-    s->envsel = env;
     s->entry_ofs = OFFOF((void FAR *)w32_entry);
     s->entry_sel = SELOF((void FAR *)w32_entry);
     full_path(path, s->path, sizeof(s->path));
@@ -304,15 +305,16 @@ int w32_load(int t, LPCSTR path, LPCSTR args, WORD show)
         goto fail;
     e->esp = W32_STKTOP - 16;
     e->cb = 0xFFFFFFFFUL;
+    e->cb0 = e->esp;
+    e->flat = W32_ENV;
+    e->xfb = W32_STUBS;
+    e->stklow = s->stk_low;
     e->eret = W32_STUBS + 0xFF0;
-    c[0] = 0xB9;                        /* mov ecx, Umschlag              */
-    *(WORD FAR *)(c + 1) = env;
+    c[0] = 0xEA;                        /* jmp far w32_ret                */
+    *(WORD FAR *)(c + 1) = OFFOF((void FAR *)w32_ret);
     *(WORD FAR *)(c + 3) = 0;
-    c[5] = 0xEA;                        /* jmp far w32_ret                */
-    *(WORD FAR *)(c + 6) = OFFOF((void FAR *)w32_ret);
-    *(WORD FAR *)(c + 8) = 0;
-    *(WORD FAR *)(c + 10) = SELOF((void FAR *)w32_ret);
-    w32_cpy(dsel, e->eret, c, 12, 1);
+    *(WORD FAR *)(c + 5) = SELOF((void FAR *)w32_ret);
+    w32_cpy(dsel, e->eret, c, 8, 1);
     if (NK_FAILED(fapi_sel(NK_SEGCTL, bs, SEG_GETDESC, dsel, OFFOF(&b->d))))
         goto fail;
     e->lin = b->d.base;
@@ -334,6 +336,8 @@ int w32_load(int t, LPCSTR path, LPCSTR args, WORD show)
     teb[2] = e->stk;
     teb[6] = W32_ENV + W32E_TEB;
     teb[8] = teb[9] = t + 1;            /* Prozess, Thread                */
+    teb[W32T_ENV / 4] = env;
+    w32_tenv[t] = env;
     /* Stummel der Fensterprozeduren: 16-Bit-Code, damit call_proc und
        call16 sie wie jede Win16-Prozedur rufen */
     if (!(e->cs16 = seg_new(W32_CSEG)))
@@ -385,6 +389,7 @@ out:
 void w32_end(int t)
 {
     w32_ole_end(t);
+    w32_obj_end(t);
     w32_free((struct w32env FAR *)MKFP(wt[t].hinst, 0));
 }
 
@@ -409,10 +414,9 @@ struct xcctx {
                                            vollem Stapel                  */
 static int stk_grow(struct w32env FAR *e, DWORD a)
 {
-    struct w32start FAR *s = MKFP(SELOF(e), W32E_START);
     DWORD lo = (a & ~0xFFFUL) - 0x3000;
-    if (lo < s->stk_low + STK_RES)
-        lo = s->stk_low + STK_RES;
+    if (lo < e->stklow + STK_RES)
+        lo = e->stklow + STK_RES;
     if (lo < e->stk) {
         if (!w32_mem(e, W32M_COMMIT, lo, e->stk - lo))
             return 0;
@@ -457,7 +461,7 @@ int w32_xcpt(struct fapi_xcpt_info FAR *i)
         0xC0000005UL, 0xC0000005UL, 0xC0000005UL, 0xC0000005UL, 0xC0000090UL, 0x80000002UL
     };
     struct w32env FAR *e = ENV;
-    struct w32start FAR *s = MKFP(SELOF(e), W32E_START);
+    struct w32start FAR *s = START;
     int flat = i->ss == e->dsel;
     DWORD a = 0xFFFFFFFFUL, esp = i->esp, o;
     struct { DWORD ret, rec, ctx; struct xcrec r; struct xcctx c; } f;
@@ -465,9 +469,9 @@ int w32_xcpt(struct fapi_xcpt_info FAR *i)
     f.r.code = i->vec < 18 ? code[i->vec] : 0xC0000005UL;
     if (i->vec == 14) {
         a = i->cr2 - e->lin;
-        if (a >= s->stk_low && a < e->stk) {
+        if (a >= e->stklow && a < e->stk) {
             /* auch, wo ESP steht: go_on legt etwas darunter ab */
-            o = flat && esp - 64 < a && esp - 64 >= s->stk_low ? esp - 64 : a;
+            o = flat && esp - 64 < a && esp - 64 >= e->stklow ? esp - 64 : a;
             if (stk_grow(e, o))
                 go_on(e, i, i->cs, i->eip, flat ? esp : LOWORD(esp));
             f.r.code = 0xC00000FDUL;            /* Stapel voll            */
@@ -478,12 +482,12 @@ int w32_xcpt(struct fapi_xcpt_info FAR *i)
     if (i->cs != e->csel || !s->dispatch)
         return 1;
     o = (esp & ~3UL) - sizeof(f);
-    if (o < e->stk && o >= s->stk_low && !stk_grow(e, o)) {
+    if (o < e->stk && o >= e->stklow && !stk_grow(e, o)) {
         /* letzte Seiten fuer den Handler (danach ist keine Reserve mehr da:
            ein zweites Mal faellt der Zugriff unter den Stapel, wie bei NT) */
-        if (!w32_mem(e, W32M_COMMIT, s->stk_low, STK_RES))
+        if (!w32_mem(e, W32M_COMMIT, e->stklow, STK_RES))
             return 1;
-        e->stk = ((DWORD FAR *)MKFP(SELOF(e), W32E_TEB))[2] = s->stk_low;
+        e->stk = ((DWORD FAR *)MKFP(SELOF(e), W32E_TEB))[2] = e->stklow;
     }
     if (!w32_mem(e, W32M_TEST, o, sizeof(f)))
         return 1;
@@ -534,7 +538,7 @@ static DWORD __far __cdecl s_Find(DWORD dll, DWORD name, DWORD out)
 {
     char d[16], n[64];
     struct w32imp f;
-    DWORD r[2];
+    DWORD r[2], v;
     int k;
     n[0] = 0;
     if (name)
@@ -543,6 +547,10 @@ static DWORD __far __cdecl s_Find(DWORD dll, DWORD name, DWORD out)
     if (k == 1 && n[0]) {
         r[0] = (DWORD)f.fn;
         r[1] = f.n | (w16_trace ? 0x4000 : 0);
+        if ((f.n & 0x8000U) && !w16_trace && (v = w32_fast((const struct w32sig __far *)f.fn)) != 0) {
+            r[0] = (DWORD)((const struct w32sig __far *)f.fn)->fn;
+            r[1] = v;
+        }
         PUT(out, r, 8);
     }
     return k;
@@ -581,7 +589,7 @@ DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def);
 static DWORD __far __cdecl s_Ver(void)
 {
     static const char __far key[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Windows-Version";
-    return RegGetDword(key, MKFP(wt[cur_task].hinst, W32E_IO), 0);
+    return RegGetDword(key, MKFP(wt[cur_task].hinst, W32E_IO), 0xFFFFFFFFUL);
 }
 static DWORD __far __cdecl s_DriveType(DWORD d) { return GetDriveType(LOWORD(d)); }
 static DWORD __far __cdecl s_Env(void)
@@ -651,6 +659,8 @@ const struct w32imp __far w32_sys[] = {
     F("SysFault", s_Fault, 3),
     F("SysFail", s_Fail, 1),
     F("SysLog", s_Log, 1),
+    F("SysThr", w32_Thr, 3),
+    F("SysObj", w32_Obj, 3),
     F("SysUtReg", w32_UtReg, 1),
     F("SysUtCall", w32_UtCall, 1),
     F("SysUtFree", w32_UtFree, 1),

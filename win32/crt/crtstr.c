@@ -179,16 +179,16 @@ CRT char *C strstr(const char *s, const char *m)
             return 0;
     }
 }
-static char *tok;
 CRT char *C strtok(char *s, const char *m)
 {
-    if (!s && !(s = tok))
+    struct per *p = per();
+    if (!s && !(s = p->tok))
         return 0;
     s += strspn(s, m);
     if (!*s)
-        return tok = 0;
-    if ((tok = strpbrk(s, m)) != 0)
-        *tok++ = 0;
+        return p->tok = 0;
+    if ((p->tok = strpbrk(s, m)) != 0)
+        *p->tok++ = 0;
     return s;
 }
 CRT char *C _strdup(const char *s)

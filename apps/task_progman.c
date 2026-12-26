@@ -1193,6 +1193,43 @@ static short vname(char *o, const char *c)      /* Befehlszeile -> NAME.EXE */
     return k;
 }
 
+/* meldet KERNEL32.DLL dem Programm Windows 95? Eintrag, sonst nach dem Kopf
+   der Datei (Subsystem ab 4.0) */
+static short is95(const char *cmd, const char *dir)
+{
+    char p[128], e = ' ';
+    BYTE b[64];
+    DWORD v;
+    WORD h;
+    short k = 0, r = 0;
+    if (!vname(p, cmd))
+        return 0;
+    if ((v = GuiRegGetDword(VKEY, p, 0xFFFFFFFFUL)) != 0xFFFFFFFFUL)
+        return v >= 0x400;
+    if (*cmd == '"')
+        e = *cmd++;
+    if (cmd[0] != '\\' && cmd[0] && cmd[1] != ':')
+        for (; dir[k] && k < 48; k++)
+            p[k] = dir[k];
+    if (k && p[k - 1] != '\\')
+        p[k++] = '\\';
+    for (; *cmd && *cmd != e && k < (short)sizeof(p) - 1; cmd++)
+        p[k++] = *cmd;
+    p[k] = 0;
+    GuiAnsiToOem(p, p);
+    h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return 0;
+    if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
+        v = *(DWORD *)(b + 60);
+        if (!FAPI_FAILED(DosSeek(h, &v)) && DosRead(h, b, 64) == 64 && b[0] == 'P' && b[1] == 'E' && !b[2] &&
+            DosRead(h, b, 12) == 12)
+            r = b[8] >= 4;              /* MajorSubsystemVersion          */
+    }
+    DosClose(h);
+    return r;
+}
+
 /* Eigenschaften: Beschreibung 11, Befehlszeile 12, Arbeitsverzeichnis 15,
    Taste 16, Als Symbol 23, Windows 95 24, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
 static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -1204,7 +1241,7 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiSetDlgItemText(h, 15, d4);
         GuiSetDlgItemText(h, 16, d5);
         GuiCheckDlgButton(h, 23, dmin);
-        dw95 = vname(tmp, d2) && GuiRegGetDword(VKEY, tmp, 0) >= 0x400;
+        dw95 = (BYTE)is95(d2, d4);
         GuiCheckDlgButton(h, 24, dw95);
         dhi = 0;
         {                                       /* Vorschau wie im Fenster */

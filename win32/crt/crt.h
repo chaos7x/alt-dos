@@ -60,8 +60,14 @@ extern u32 hi64(u64 v);
 #define ENOTEMPTY 41
 
 /* crtstd.c */
-extern int crt_errno;
-extern u32 crt_doserr;
+struct per {                            /* je Thread                      */
+    int  err;
+    u32  doserr, seed;
+    char *tok;
+};
+struct per *per(void);
+#define crt_errno  (per()->err)
+#define crt_doserr (per()->doserr)
 int  oserr(void);                       /* GetLastError -> errno, -1      */
 extern int os_ver, os_major, os_minor;
 void std_init(void);

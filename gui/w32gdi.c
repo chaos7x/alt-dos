@@ -401,7 +401,7 @@ static DWORD __far __cdecl g_GetTextMetrics(DWORD dc, DWORD p)
 short __far __pascal __loadds W32_FP(BYTE FAR *lf, BYTE FAR *tm, short type, DWORD lp, DWORD proc)
 {
     struct { BYTE lf[60 + 64 + 32]; long tm[18]; } b;
-    DWORD a[4], flat = W32_ENV + OFFOF((void FAR *)&b);
+    DWORD a[4], flat = ENV->flat + OFFOF((void FAR *)&b);
     fmemset(&b, 0, sizeof(b));
     w32_cv(S_LF, lf, b.lf, 0);
     if (type & 4) {                     /* TrueType: voller Name und Stil */

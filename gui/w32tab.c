@@ -30,6 +30,27 @@ const struct w32sig __far *w32_sfind(LPCSTR dll, LPCSTR name)
     return 0;
 }
 
+/* Nur Worte, Doppelworte und Koordinaten: w32_entry ruft die Funktion selbst
+   -> Zahl fuer den Stummel (w32thk.asm, Bit 13), sonst 0 */
+DWORD w32_fast(const struct w32sig __far *g)
+{
+    static const char __far ar[] = "wlcZ", __far re[] = "lwi1";
+    DWORD m = 0;
+    WORD n, r, k;
+    for (r = 0; re[r] != g->sig[0]; r++)
+        if (r == 3)
+            return 0;
+    for (n = 0; g->sig[n + 1]; n++) {
+        if (n == 8)
+            return 0;
+        for (k = 0; ar[k] != g->sig[n + 1]; k++)
+            if (k == 3)
+                return 0;
+        m |= (DWORD)k << (2 * n);
+    }
+    return m << 16 | 0x2000 | r << 8 | n;
+}
+
 /* Fehler der Registrierung: Windows 3.1 -> Win32 */
 DWORD w32_regerr(long e)
 {

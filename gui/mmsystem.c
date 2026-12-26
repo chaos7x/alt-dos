@@ -1553,6 +1553,26 @@ void mm_task_end(int t)
     mm_task_end_u(t);
     mm_unlock();
 }
+/* Thread t endet: Klang und Zeitgeber gehen an das Programm p */
+void mm_task_move(int t, int p)
+{
+    WORD i;
+    for (i = 0; i < NTE; i++)
+        if (te[i].t == (BYTE)t)
+            te[i].t = (BYTE)p;
+    if (!mm_sel)
+        return;
+    mm_lock();
+    if (S->wo_task == t)
+        S->wo_task = p;
+    if (S->wi_task == t)
+        S->wi_task = p;
+    for (i = 0; i < S->qn; i++)
+        if (S->q[i].t == t)
+            S->q[i].t = p;
+    md_task_move(t, p);
+    mm_unlock();
+}
 static void mm_task_end_u(int t)
 {
     WORD i;

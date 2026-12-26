@@ -577,6 +577,18 @@ ihn ein (`mou_new`) und unterbricht der Takt ihn im Ring 3 (16-Bit-Code und
 dorthin; IRET setzt das Programm fort. `mou_new` fällt mit MouReadEvent, auch
 mit `MOU_PEEK` (8: neuestes Ereignis, bleibt in der Schlange).
 
+### Takt für rechnenden 32-Bit-Code (6.8, 26.12.2026)
+
+FAPI_SEGCTL `SEG_W32TICK` (20): CX:DX = 32-Bit-Adresse in einem Fenster aus
+`SEG_W32WIN`, 0 aus. Unterbricht der Takt 32-Bit-Code dieses Fensters, legt
+der Kernel höchstens 25-mal je Sekunde EIP, CS, EFLAGS auf den Stapel des
+Programms und macht an der Adresse weiter; IRETD setzt fort. Fehlt die
+Stapelseite, versucht er es beim nächsten Takt wieder. Der Kernel weiß nichts
+von Threads, die Entscheidung trifft `KERNEL32.DLL` (`docs/WIN32S.md` „Stand
+C3“). `W32M_SEG` in `SEG_W32MEM` legt einen 16-Bit-Selektor auf einen Teil des
+Fensters; erst den Selektor freigeben, dann die Seiten. Geprüft in QEMU und
+86Box (386DX/40, P3B-F) mit W32TTEST.
+
 ### Programmarten: eine Tabelle für den Start (6.8, 25.12.2026)
 
 Bis 6.7 war die Frage „was ist das für ein Programm?“ über drei Stellen

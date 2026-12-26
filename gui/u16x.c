@@ -1425,25 +1425,25 @@ BOOL API CallMsgFilter(MSG FAR *m, short code) { return hook_msgf(m, code); }
 
 /* SendMessage: WH_CALLWNDPROC mit CWPSTRUCT {lParam, wParam, message,
    hwnd}; der Haken darf die Werte aendern */
-static WORD cwp_in;                    /* Bit je Task: laeuft gerade im Haken */
+static BYTE __far cwp_in[NWT + 1];      /* je Task: laeuft gerade im Haken */
 extern BYTE __far hk_cwp_skip;                       /* DispatchMessage: kein Haken   */
 void hook_cwp(HWND FAR *h, WORD FAR *m, WORD FAR *wp, DWORD FAR *lp)
 {
     struct { DWORD lp; WORD wp, msg, hwnd; } cwp;   /* je Task: Haken darf abgeben */
     short i;
-    WORD bit = 1U << (cur_task + 1);
+    BYTE FAR *in = &cwp_in[cur_task + 1];
     if (hk_cwp_skip) {
         hk_cwp_skip = 0;
         return;
     }
     ole_menu_cwp(*h, *m, *wp, *lp);             /* OLE: gemeinsames Menue */
-    if (!hk_cwp || (cwp_in & bit) || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
+    if (!hk_cwp || *in || (i = hk_find(WH_CALLWNDPROC, 0)) < 0)
         return;
-    cwp_in |= bit;                      /* Haken sendet selbst: nicht nochmal */
+    *in = 1;                            /* Haken sendet selbst: nicht nochmal */
     cwp.lp = *lp; cwp.wp = *wp; cwp.msg = *m; cwp.hwnd = *h;
     hk_call(i, 0, 0, (DWORD)(void FAR *)&cwp);
     *lp = cwp.lp; *wp = cwp.wp; *m = cwp.msg; *h = cwp.hwnd;
-    cwp_in &= ~bit;
+    *in = 0;
 }
 
 

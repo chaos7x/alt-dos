@@ -14,8 +14,6 @@ static struct mod *busy;                /* gerade beim Laden              */
 static struct mod *exe;
 static u32 tls_used;                    /* Bitmaske der TLS-Plaetze 0-31  */
 static u32 tls_used2;                   /* 32-63                          */
-static void *tls_dir[64];               /* Zeiger fuer __declspec(thread) */
-static u32 tls_val[64];
 static char msg[128];
 
 #define NT(b)   ((IMAGE_NT_HEADERS *)((b) + ((IMAGE_DOS_HEADER *)(b))->e_lfanew))
@@ -118,7 +116,7 @@ static u32 stub(const struct w32find *f)
     u32 i;
     for (p = stubs; p; p = p->next)
         for (i = 0, c = (u8 *)p + W32_STUBSZ; i < p->n; i++, c += W32_STUBSZ)
-            if (*(u32 *)(c + 6) == f->fn)
+            if (*(u32 *)(c + 6) == f->fn && *(u32 *)(c + 1) == f->nargs)
                 return (u32)c;
     p = stubs;
     if (!p || (p->n + 2) * W32_STUBSZ > STUB_PG) {
@@ -129,7 +127,7 @@ static u32 stub(const struct w32find *f)
     }
     c = (u8 *)p + W32_STUBSZ * ++p->n;
     c[0] = 0xB8;
-    *(u32 *)(c + 1) = f->nargs | (u32)START->envsel << 16;
+    *(u32 *)(c + 1) = f->nargs;
     c[5] = 0xB9;
     *(u32 *)(c + 6) = f->fn;
     c[10] = 0x9A;
@@ -390,28 +388,46 @@ static BOOL imports(struct mod *m)
     return ok;
 }
 
-/* TLS-Verzeichnis: eigener Bereich des (einzigen) Threads */
+/* TLS-Verzeichnis: je Thread ein eigener Bereich */
+static BOOL tls_new(struct mod *m, struct thr *t)
+{
+    IMAGE_TLS_DIRECTORY *d = (void *)m->tls;
+    u32 n = (u32)d->EndAddressOfRawData - (u32)d->StartAddressOfRawData;
+    void *p = zalloc(n + d->SizeOfZeroFill + 4);
+    if (!p)
+        return FALSE;
+    mcpy(p, (void *)d->StartAddressOfRawData, n);
+    t->dir[m->tlsidx] = p;
+    return TRUE;
+}
 static BOOL tls(struct mod *m)
 {
-    IMAGE_TLS_DIRECTORY *t;
-    u32 n, i;
-    void *p;
+    IMAGE_TLS_DIRECTORY *d;
+    struct thr *t;
+    u32 i;
     m->tlsidx = -1;
     if (!DIR(m->base, 9).VirtualAddress)
         return TRUE;
-    t = (void *)(m->base + DIR(m->base, 9).VirtualAddress);
-    for (i = 0; i < 64 && tls_dir[i]; i++)
+    d = (void *)(m->base + DIR(m->base, 9).VirtualAddress);
+    for (i = 0; i < 64 && THR->dir[i]; i++)
         ;
-    n = (u32)t->EndAddressOfRawData - (u32)t->StartAddressOfRawData;
-    if (i == 64 || !(p = zalloc(n + t->SizeOfZeroFill + 4)))
+    if (i == 64)
         return FALSE;
-    mcpy(p, (void *)t->StartAddressOfRawData, n);
-    tls_dir[i] = p;
     m->tlsidx = i;
-    m->tls = (u32)t;
-    if (t->AddressOfIndex)
-        *(DWORD *)t->AddressOfIndex = i;
-    fs_set(0x2C, (u32)tls_dir);
+    m->tls = (u32)d;
+    for (t = thrs; t; t = t->next)
+        if (!t->ended && !tls_new(m, t))
+            return FALSE;
+    if (d->AddressOfIndex)
+        *(DWORD *)d->AddressOfIndex = i;
+    return TRUE;
+}
+BOOL ldr_tls(struct thr *t)
+{
+    struct mod *m;
+    for (m = mods; m; m = m->next)
+        if (m->tlsidx >= 0 && !tls_new(m, t))
+            return FALSE;
     return TRUE;
 }
 static void tls_call(struct mod *m, u32 why)
@@ -430,10 +446,12 @@ static BOOL exists(char *p)
 
 static void drop(struct mod *m)
 {
-    if (m->tlsidx >= 0) {
-        HeapFree(heap0, 0, tls_dir[m->tlsidx]);
-        tls_dir[m->tlsidx] = 0;
-    }
+    struct thr *t;
+    if (m->tlsidx >= 0)
+        for (t = thrs; t; t = t->next) {
+            HeapFree(heap0, 0, t->dir[m->tlsidx]);
+            t->dir[m->tlsidx] = 0;
+        }
     if (m->base && !(m->flags & MF_BRIDGE))
         VirtualFree((void *)m->base, 0, MEM_RELEASE);
     HeapFree(heap0, 0, m);
@@ -487,6 +505,8 @@ static struct mod *load(const char *name, u32 fl)
     if (NT(m->base)->OptionalHeader.AddressOfEntryPoint &&
         (NT(m->base)->FileHeader.Characteristics & IMAGE_FILE_DLL))
         m->entry = m->base + NT(m->base)->OptionalHeader.AddressOfEntryPoint;
+    if (NT(m->base)->OptionalHeader.Win32VersionValue == 0x32335441UL)
+        m->flags |= MF_OWN;             /* "AT32", tools/petrim.py        */
     m->next = busy;
     busy = m;
     if (!imports(m)) {
@@ -525,6 +545,34 @@ static void detach(struct mod *m, void *res)
             call4((void *)m->entry, m->base, DLL_PROCESS_DETACH, (u32)res);
         tls_call(m, DLL_PROCESS_DETACH);
     }
+}
+/* Beginn (von vorn) und Ende (von hinten) eines Threads an alle DLLs */
+void ldr_thread(struct thr *t, u32 why)
+{
+    struct mod *m, *q, *stop = 0;
+    u32 i;
+    ldr_lock(TRUE);
+    for (;;) {
+        if (why == DLL_THREAD_ATTACH)
+            m = stop ? stop->next : mods;
+        else
+            for (m = 0, q = mods; q != stop && q; q = q->next)
+                m = q;
+        if (!m)
+            break;
+        stop = m;
+        if ((m->flags & MF_EXE) || (m->flags & (MF_INIT | MF_BRIDGE | MF_NOTHR)) == MF_INIT) {
+            if (m->entry && !(m->flags & MF_EXE))
+                call4((void *)m->entry, m->base, why, 0);
+            tls_call(m, why);
+        }
+    }
+    if (why == DLL_THREAD_DETACH)
+        for (i = 0; i < 64; i++) {
+            HeapFree(heap0, 0, t->dir[i]);
+            t->dir[i] = 0;
+        }
+    ldr_lock(FALSE);
 }
 static void unref(struct mod *m)
 {
@@ -570,6 +618,8 @@ void WINAPI KrnlStart(void)
     START->gunlock = (u32)GlobalUnlock;
     START->gsize = (u32)GlobalSize;
     START->gfree = (u32)GlobalFree;
+    START->tick = (u32)thr_tick;
+    thr_init();
     mem_init();
     if (!(heap0 = HeapCreate(0, 0, 0)))
         SysFail("Zu wenig Speicher.");
@@ -611,11 +661,13 @@ void WINAPI KrnlStart(void)
     if (!tls(x))
         SysFail("Zu wenig Speicher.");
     append(x);
+    ldr_lock(TRUE);
     if ((m = attach((void *)1)) != 0) {
         say(m->name, ".DLL meldet einen Fehler.", "");
         SysFail(msg);
     }
     tls_call(x, DLL_PROCESS_ATTACH);
+    ldr_lock(FALSE);
     err(0);
     if (!NT(x->base)->OptionalHeader.AddressOfEntryPoint)
         ExitProcess(0);
@@ -631,16 +683,16 @@ K32 HMODULE WINAPI LoadLibraryExA(LPCSTR name, HANDLE hf, DWORD fl)
         err(ERROR_INVALID_PARAMETER);
         return 0;
     }
+    ldr_lock(TRUE);
     msg[0] = 0;
-    if (!(m = load(name, 0)))
-        return 0;
-    if ((bad = attach(0)) != 0) {
+    if ((m = load(name, 0)) != 0 && (bad = attach(0)) != 0) {
         bad->flags &= ~MF_INIT;
         unref(m);
+        m = 0;
         err(ERROR_DLL_INIT_FAILED);
-        return 0;
     }
-    return (HMODULE)m->base;
+    ldr_lock(FALSE);
+    return m ? (HMODULE)m->base : 0;
 }
 K32 HMODULE WINAPI LoadLibraryA(LPCSTR name) { return LoadLibraryExA(name, 0, 0); }
 K32 BOOL WINAPI FreeLibrary(HMODULE h)
@@ -648,8 +700,15 @@ K32 BOOL WINAPI FreeLibrary(HMODULE h)
     struct mod *m = h ? mod_of(h) : 0;
     if (!m)
         return fail(ERROR_INVALID_HANDLE);
+    ldr_lock(TRUE);
     unref(m);
+    ldr_lock(FALSE);
     return TRUE;
+}
+K32 VOID WINAPI FreeLibraryAndExitThread(HMODULE h, DWORD rc)
+{
+    FreeLibrary(h);
+    ExitThread(rc);
 }
 K32 FARPROC WINAPI GetProcAddress(HMODULE h, LPCSTR name)
 {
@@ -694,7 +753,13 @@ K32 DWORD WINAPI GetModuleFileNameW(HMODULE h, LPWSTR p, DWORD n)
     p[k] = 0;
     return k;
 }
-K32 BOOL WINAPI DisableThreadLibraryCalls(HMODULE h) { return mod_of(h) != 0; }
+K32 BOOL WINAPI DisableThreadLibraryCalls(HMODULE h)
+{
+    struct mod *m = mod_of(h);
+    if (m)
+        m->flags |= MF_NOTHR;
+    return m != 0;
+}
 K32 DWORD WINAPI GetProcessVersion(DWORD pid)
 {
     IMAGE_OPTIONAL_HEADER *o = &NT(exe->base)->OptionalHeader;
@@ -704,12 +769,14 @@ K32 DWORD WINAPI GetProcessVersion(DWORD pid)
 
 K32 DWORD WINAPI TlsAlloc(void)
 {
+    struct thr *t;
     u32 i;
     for (i = 0; i < 64; i++) {
         u32 *w = i < 32 ? &tls_used : &tls_used2;
         if (!(*w & 1UL << (i & 31))) {
             *w |= 1UL << (i & 31);
-            tls_val[i] = 0;
+            for (t = thrs; t; t = t->next)
+                t->val[i] = 0;
             return i;
         }
     }
@@ -733,13 +800,13 @@ K32 LPVOID WINAPI TlsGetValue(DWORD i)
     if (!tls_ok(i))
         return 0;
     err(NO_ERROR);
-    return (LPVOID)tls_val[i];
+    return (LPVOID)THR->val[i];
 }
 K32 BOOL WINAPI TlsSetValue(DWORD i, LPVOID v)
 {
     if (!tls_ok(i))
         return FALSE;
-    tls_val[i] = (u32)v;
+    THR->val[i] = (u32)v;
     return TRUE;
 }
 

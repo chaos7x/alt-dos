@@ -84,7 +84,7 @@ static HMENU mnew(void)
         if (!MT(i)->used) {
             fmemset(MT(i), 0, sizeof(struct menu));
             MT(i)->used = 1;
-            MT(i)->task = cur_task;
+            MT(i)->task = own_task();
             return HM(i);
         }
     }
