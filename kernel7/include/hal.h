@@ -77,6 +77,8 @@ struct irqh {
 };
 void        hal_irq_attach(unsigned irq, struct irqh *h);
 void        hal_reboot(void) __attribute__((noreturn));
+void        hal_acpi_init(uint32_t rsdp);       /* nach hal_map_ram, 0 = suchen */
+void        hal_poweroff(void);         /* kehrt zurueck, wenn es nicht geht */
 uint32_t    hal_irq_count(void);
 uint32_t    hal_timer_loss(void);       /* gemessen, siehe irq.c */
 
@@ -95,7 +97,9 @@ static inline uint64_t hal_ms(uint32_t ms)      /* Dauer in Schritten */
 }
 void        hal_idle(void);             /* bis zum naechsten Interrupt */
 
-/* Textbild */
+/* Bild. Ohne VGA-Textbild: Bildspeicher einblenden, einmal im Startweg vor
+ * hal_map_ram; 0 = geht nicht */
+void       *hal_map_screen(uint32_t phys, uint32_t len);
 void        hal_cursor(unsigned pos);
 void        hal_debug_write(const char *s, uint32_t n); /* Port E9h, falls da */
 

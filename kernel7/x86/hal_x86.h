@@ -18,6 +18,9 @@
  * Seite nie abgebildet. 32 MB = hoechstens 4.096 Threads. */
 #define KSTK_BASE   (KBASE + RAM_MAX)
 #define KSTK_MAX    4096
+/* dahinter der Bildspeicher, in 4-MB-Seiten: 64 MB reichen fuer 4K */
+#define SCR_BASE    (KSTK_BASE + 0x02000000UL)
+#define SCR_MAX     0x04000000UL
 
 #define SEL_CODE    0x08
 #define SEL_DATA    0x10
@@ -33,6 +36,7 @@
 #define PTE_P       0x001
 #define PTE_W       0x002
 #define PTE_U       0x004
+#define PTE_PWT     0x008
 #define PTE_PS      0x080               /* 4-MB-Seite, ab Pentium */
 #define PTE_G       0x100               /* global, ab Pentium Pro */
 
@@ -48,6 +52,7 @@ struct trapframe {
 extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
 #define CPU_PSE     (1UL << 3)
 #define CPU_PGE     (1UL << 13)
+#define CPU_PAT     (1UL << 16)
 
 void irq_dispatch(unsigned irq);
 void tss_stack(void *top);              /* Kernelstapel beim Eintritt */

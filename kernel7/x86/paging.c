@@ -100,6 +100,28 @@ __init void hal_map_ram(const struct bootinfo *bi)
     write_cr0(read_cr0() | (1UL << 16));    /* WP: gilt auch im Kernel */
 }
 
+/* Der Bildspeicher der Firmware (UEFI). Das gibt es nur auf Rechnern, deren
+ * Prozessor PSE und PAT kennt: 4-MB-Seiten kosten keine Tabellen, und
+ * "Write Combining" sammelt die Punkte zu ganzen Buszugriffen - fuer PWT = 1
+ * in der PAT eingetragen, das nutzt sonst niemand. */
+__init void *hal_map_screen(uint32_t phys, uint32_t len)
+{
+    uint32_t off = phys & 0x3FFFFF, i, wc = 0;
+
+    if (!(cpu_features & CPU_PSE) || !len || len > SCR_MAX - off)
+        return 0;
+    cr4_set(1UL << 4);
+    if (cpu_features & CPU_PAT) {
+        __asm__ volatile("rdmsr; movb $1, %%ah; wbinvd; wrmsr"
+                         : : "c"(0x277) : "eax", "edx");
+        wc = PTE_PWT;
+    }
+    for (i = 0; i < off + len; i += 0x400000)
+        boot_pgdir[(SCR_BASE + i) >> 22] =
+            (phys - off + i) | PTE_P | PTE_W | PTE_PS | wc;
+    return (void *)(SCR_BASE + off);
+}
+
 /* Selbst nicht __init: gaebe sonst den eigenen Code frei. */
 void hal_free_init(void)
 {

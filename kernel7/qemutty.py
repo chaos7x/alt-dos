@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Eine QEMU-Maschine ueber die Tastatur bedienen und ihre Ausgabe pruefen
-(Debugport E9h), fuer shelltest.py und cmdtest.py."""
+(Debugport E9h), fuer shelltest.py und cmdtest.py. Mit dem Schalter "-uefi"
+startet sie ueber OVMF statt ueber das BIOS."""
 import os, re, shutil, socket, struct, subprocess, tempfile, time
 
 # Taste je Zeichen, QEMU nennt US-Namen
@@ -12,6 +13,19 @@ M = {' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
      '!': 'shift-1', ',': 'comma', '@': 'alt_r-q', '$': 'shift-4',
      '*': 'shift-bracket_right', '+': 'bracket_right', '-': 'slash',
      '_': 'shift-slash'}
+
+
+OVMF = '/usr/share/OVMF/OVMF_%s_4M.fd'
+
+
+def zeichensatz():
+    """efi/font.c als {16 Byte: Zeichen}; gleiche Bilder: das erste zaehlt"""
+    q = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'efi/font.c')
+    b = bytes(int(x, 16) for x in re.findall(r'\b0x(..),', open(q).read()))
+    d = {}
+    for i in [*range(32, 256), 0]:
+        d.setdefault(b[i * 16:i * 16 + 16], bytes([i]).decode('cp437'))
+    return d
 
 
 def anzeigen(t):
@@ -38,12 +52,21 @@ class Maschine:
 
     def start(self, *opt, bis='>'):
         mon = self.T + '/mon'
+        self.uefi = '-uefi' in opt
+        qemu = ['qemu-system-i386']
+        if self.uefi:
+            opt = [o for o in opt if o != '-uefi']
+            self.font = zeichensatz()
+            qemu = ['qemu-system-x86_64']
+            for n, f in ('on', OVMF % 'CODE'), ('off', self.T + '/vars'):
+                qemu += ['-drive', f'if=pflash,format=raw,readonly={n},file={f}']
+            shutil.copy(OVMF % 'VARS', self.T + '/vars')
         self.q = subprocess.Popen(
-            ['qemu-system-i386', '-display', 'none', '-net', 'none',
+            [*qemu, '-display', 'none', '-net', 'none',
              '-no-reboot', '-debugcon', f'file:{self.T}/log',
              '-monitor', f'unix:{mon},server,nowait', *opt],
             stderr=subprocess.DEVNULL)
-        self.wait(bis, 'Start')
+        self.wait(bis, 'Start', 60 if self.uefi else 20)
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(mon)
 
@@ -83,6 +106,8 @@ class Maschine:
     def bild(self):
         """das Textbild der Karte, wo der Debugport nichts sieht (EDIT)"""
         f = self.T + '/bild'
+        if self.uefi:
+            return self.punkte(f)
         self.s.sendall(f'pmemsave 0xb8000 4000 "{f}"\n'.encode())
         for _ in range(40):
             time.sleep(.05)
@@ -92,6 +117,39 @@ class Maschine:
         os.remove(f)
         return '\n'.join(d[z:z + 160:2].decode('cp437').rstrip()
                          for z in range(0, 4000, 160))
+
+    def punkte(self, f):
+        """dasselbe aus den Bildpunkten gelesen; ? = kein ganzes Zeichen"""
+        self.s.sendall(f'screendump "{f}"\n'.encode())
+        n = None
+        for _ in range(100):
+            time.sleep(.05)
+            if os.path.exists(f) and os.path.getsize(f) == n:
+                break
+            n = os.path.exists(f) and os.path.getsize(f)
+        d = open(f, 'rb').read()
+        os.remove(f)
+        w, h = map(int, d.split(b'\n', 2)[1].split())
+        d = d[-w * h * 3:]
+        z = min(w // 640, h // 400)
+        x0, y0 = (w - 640 * z) // 2, (h - 400 * z) // 2
+        out = ''
+        for r in range(25):
+            for c in range(80):
+                p = [[d[i:i + 3] for i in range(a, a + 24 * z, 3 * z)]
+                     for a in (((y0 + (r * 16 + y) * z) * w + x0 + c * 8 * z) * 3
+                               for y in range(16))]
+                zz = '?'
+                for grund in {q for l in p for q in l}:
+                    b = bytes(sum((q != grund) << 7 - x for x, q in enumerate(l))
+                              for l in p)
+                    cur = b[:13] + b'\0\0' + b[15:]
+                    zz = self.font.get(b) or self.font.get(cur) or zz
+                    if zz != '?':
+                        break
+                out += zz
+            out = out.rstrip(' \0') + '\n'
+        return out.replace('\0', ' ')
 
     def sieht(self, want, what, sek=10):
         for _ in range(sek * 5):

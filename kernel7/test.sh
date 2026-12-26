@@ -21,17 +21,23 @@ cp $T/p/d0.img $T/bDISK/atdos7-hd.img
 P0="-drive file=$T/p/d0.img,format=raw,index=0,snapshot=on"
 P1="-drive file=$T/p/d1.img,format=raw,snapshot=on,index"
 
-# lauf NAME TEST "erwarteter Text" fd|hd [qemu-Schalter]
+# statt des BIOS die UEFI-Firmware (x64)
+O=/usr/share/OVMF/OVMF; V="if=pflash,format=raw"
+UEFI="-drive $V,readonly=on,file=${O}_CODE_4M.fd -drive $V,snapshot=on,file=${O}_VARS_4M.fd"
+[ -f ${O}_CODE_4M.fd ] || { echo "Es fehlt OVMF (Paket ovmf)"; exit 1; }
+
+# lauf NAME TEST "erwarteter Text" fd|hd|uefi [qemu-Schalter]
 nr=0
 lauf() {
     nr=$((nr+1)); lauf1 $nr "$@" &
     [ $((nr % 4)) != 0 ] || wait
 }
 lauf1() {
-    local n=$1 name=$2 bau=$3 want=$4 dev=$5 if=ide q i ende r=FEHLER L=$T/log$1; shift 5
+    local n=$1 name=$2 bau=$3 want=$4 dev=$5 if=ide q i ende r=FEHLER L=$T/log$1 qemu=i386; shift 5
     [ $dev = fd ] && if=floppy
+    [ $dev = uefi ] && { dev=hd; qemu=x86_64; set -- $UEFI "$@"; }
     : > $L
-    qemu-system-i386 -display none -net none -no-reboot -debugcon file:$L \
+    qemu-system-$qemu -display none -net none -no-reboot -debugcon file:$L \
         -drive file=$T/b$bau/atdos7-$dev.img,format=raw,if=$if,snapshot=on \
         "$@" >$T/qemu$n 2>&1 &
     q=$!
@@ -56,6 +62,7 @@ lauf "Pentium, 64 MB (PSE)"         MEM "$M" fd -cpu pentium -m 64
 lauf "Pentium II, 256 MB (PSE, PGE)" MEM "$M" fd -cpu pentium2 -m 256
 lauf "Pentium II, 3 GB (Grenze 1.792 MB)" MEM "$M" hd -cpu pentium2 -m 3072
 lauf "q35, qemu64, 128 MB"          MEM "$M" fd -M q35 -m 128
+lauf "UEFI, 3 GB (Grenze 1.792 MB)"  MEM "$M" uefi -m 3072
 S="TEST SCHED: 0 Fehler, OK"
 lauf "Threads, 486, 2 MB"           SCHED "$S" fd -cpu 486 -m 2
 lauf "Threads, 486, 32 MB"          SCHED "$S" fd -cpu 486 -m 32
@@ -65,6 +72,7 @@ P="TEST PROC: 0 Fehler, OK"
 lauf "Programme, 486, 2 MB"         PROC "$P" fd -cpu 486 -m 2
 lauf "Programme, 486, 32 MB"        PROC "$P" fd -cpu 486 -m 32
 lauf "Programme, Pentium II, 256 MB" PROC "$P" hd -cpu pentium2 -m 256
+lauf "Programme, UEFI, 256 MB"      PROC "$P" uefi -m 256
 wait                                    # Zeitmessung: nichts nebenher
 D="TEST DISK: 0 Fehler, OK"
 lauf "Platten, 486, 2 MB"           DISK "$D" fd -boot a -cpu 486 -m 2 $P0 $P1=1
@@ -79,6 +87,7 @@ lauf "Ungueltiger Befehl"       UD "ltiger Befehl (Ausnahme 6" fd -cpu 486
 lauf "Stapelueberlauf"          STACK "Doppelfehler (Ausnahme 8" fd -cpu 486
 lauf "normaler Bau"             "" "^HELP zeigt" fd -cpu 486 -m 32
 lauf "ohne IDE (q35)"           "" "^HELP zeigt" fd -M q35 -m 64
+lauf "UEFI, q35, 5 GB, 1920x1080" "" "^HELP zeigt" uefi -M q35 -m 5120 -vga none -device VGA,xres=1920,yres=1080
 wait
 # Skript mit eigener Auswertung: py NAME skript ...
 py() {
@@ -90,9 +99,11 @@ py1() {
     python3 "$@" >$T/py$n 2>&1 && r=ok
     { printf '  %-7s %s\n' $r "$name"; [ $r = ok ] || cat $T/py$n; } >$T/erg$(printf %02d $n)
 }
-py "CMD und Werkzeuge, 486, 2 MB"       cmdtest.py $T/b -cpu 486 -m 2
+py "CMD und Werkzeuge, 486, 2 MB"       cmdtest.py $T/b -cpu 486 -m 2 -M pc,acpi=off
 py "CMD und Werkzeuge, Pentium II"      cmdtest.py $T/b -cpu pentium2 -m 256
 py "Sitzungen, 486, 8 MB"             sesstest.py $T/b -cpu 486 -m 8
+py "CMD und Werkzeuge, UEFI"            cmdtest.py $T/b -uefi -m 128
+py "Sitzungen, UEFI"                    sesstest.py $T/b -uefi -m 128
 W=$T/bWRITE/atdos7-fd.img
 py "CONFIG.SYS: F5, F8, 6.x, fehlerhaft" starttest.py $T/b -cpu 486 -m 8
 py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8

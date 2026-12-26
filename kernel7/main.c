@@ -23,8 +23,7 @@ void panic(const char *fmt, ...)
 }
 
 /* Fehler im Block, bevor es ein Bild gibt: Textbild an der ueblichen Stelle
- * annehmen. Der BIOS-Lader hat es eingestellt, ein UEFI-Lader mit falscher
- * Version waere ohnehin unser eigener. */
+ * annehmen, wenn der Kopf nichts anderes sagt. */
 static __init const struct bootinfo *check_boot(uint32_t magic, uint32_t phys)
 {
     static const struct bootinfo fallback = {
@@ -39,7 +38,7 @@ static __init const struct bootinfo *check_boot(uint32_t magic, uint32_t phys)
         bi->magic != BOOT_MAGIC)
         why = "kein Übergabeblock";
     else if (bi->version >> 8 != BOOT_VERSION >> 8 ||
-             bi->hdr_size < sizeof *bi)
+             bi->hdr_size < BOOT_HDR_MIN)
         why = "andere Version des Startladers";
     else if (bi->total_size > 0x10000 || (bi->total_size & 3) ||
              bi->mem_entsize != sizeof(struct boot_mem) ||
@@ -54,7 +53,9 @@ static __init const struct bootinfo *check_boot(uint32_t magic, uint32_t phys)
             why = "Prüfsumme stimmt nicht";
     }
     if (why) {
-        cons_init(&fallback);
+        cons_init(magic == BOOT_MAGIC && bi->magic == BOOT_MAGIC &&
+                  bi->vid_type == VID_LINEAR && bi->total_size <= 0x10000 ?
+                  bi : &fallback);
         panic("Übergabe vom Startlader: %s", why);
     }
     return bi;
@@ -69,7 +70,7 @@ static __init void show_map(const struct bootinfo *bi)
         (const struct boot_mem *)((const char *)bi + bi->mem_off);
     unsigned n;
 
-    kprintf("Speicherkarte des BIOS:\n");
+    kprintf("Speicherkarte (%s):\n", bi->flags & BOOT_F_UEFI ? "UEFI" : "BIOS");
     for (n = 0; n < bi->mem_count; n++, m++) {
         uint64_t end = (((uint64_t)m->base_hi << 32) | m->base_lo) +
                        (((uint64_t)m->len_hi << 32) | m->len_lo) - 1;
@@ -81,10 +82,11 @@ static __init void show_map(const struct bootinfo *bi)
 
 static __init const char *start(uint32_t magic, uint32_t bi_phys)
 {
-    const struct bootinfo *bi = check_boot(magic, bi_phys);
+    const struct bootinfo *bi;
 
+    hal_cpu_init();                     /* fb.c fragt, was die CPU kann */
+    bi = check_boot(magic, bi_phys);
     cons_init(bi);
-    hal_cpu_init();
     cons_attr(0x0F);
     kprintf("AT-DOS " ATDOS_VER " Kernel, Build " ATDOS_BUILD " (" ATDOS_REV ", " ATDOS_DATE
             ")\n");
@@ -93,6 +95,8 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     show_map(bi);
     pmem_init(bi, hal_ram_limit());
     hal_map_ram(bi);
+    cons_cache();
+    hal_acpi_init(BI_HAS(bi, acpi_rsdp) ? bi->acpi_rsdp : 0);
     hal_irq_init();
     return bi->cmd_off ? (const char *)bi + bi->cmd_off : 0;
 }

@@ -24,6 +24,7 @@ void kprintf(const char *fmt, ...) __printf(1, 2);
 
 /* cons.c - Meldungen des Kernels; Sitzungen der Programme: proc.h */
 void cons_init(const struct bootinfo *bi);
+void cons_cache(void);
 void cons_write(const char *s, size_t n);
 void cons_attr(uint8_t attr);
 void cons_panic(void);          /* Sperren uebergehen: wir halten gleich an */

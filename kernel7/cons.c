@@ -19,6 +19,7 @@
  * jedem Zusammenhang. */
 #include "proc.h"
 #include "fs.h"
+#include "fb.h"
 
 #define COLS     80
 #define ROWS     25
@@ -72,7 +73,8 @@ static struct waitobj screen_ev = { .type = WO_MANUAL,
 struct kobj screen = { .refs = 1, .kind = KO_SCREEN, .wo = &screen_ev };
 static uint32_t events;
 
-static volatile uint16_t *vid;          /* 0 = kein Textbild */
+static volatile uint16_t *vid;          /* Textbild der VGA */
+static uint8_t fb;                      /* statt dessen Punkte (fb.c) */
 static uint8_t attr = A_TEXT;
 static uint32_t dirty;                  /* zu kopierende Zeilen der Karte */
 static uint8_t painting;                /* jemand kopiert gerade */
@@ -92,7 +94,7 @@ static void flush(void)
     uint32_t f = hal_irq_save();
     const struct screen *s;
 
-    if (!vid || (painting && !frozen))
+    if ((!vid && !fb) || (painting && !frozen))
         goto out;
     painting = 1;
     while (dirty) {
@@ -104,15 +106,19 @@ static void flush(void)
             c = s->cell + (l - s->top) * COLS;
         dirty &= dirty - 1;
         hal_irq_restore(f);             /* aendert sich die Zeile jetzt, */
-        for (x = 0; x < COLS; x++)      /* kommt sie noch einmal dran */
-            p[x] = c[x];
+        if (fb)                         /* kommt sie noch einmal dran */
+            fb_row(l, c);
+        else
+            for (x = 0; x < COLS; x++)
+                p[x] = c[x];
         hal_irq_save();
     }
     painting = 0;
     s = front->act;
-    hal_cursor(s->hidden ? ROWS * COLS :        /* hinter dem Bild */
-               (unsigned)(s->row + s->top) * COLS +
-               (s->col < COLS ? s->col : COLS - 1));
+    (fb ? fb_cursor : hal_cursor)(
+        s->hidden ? ROWS * COLS :       /* hinter dem Bild */
+        (unsigned)(s->row + s->top) * COLS +
+        (s->col < COLS ? s->col : COLS - 1));
 out:
     hal_irq_restore(f);
 }
@@ -130,6 +136,8 @@ __init void cons_init(const struct bootinfo *bi)
     if (bi->vid_type == VID_TEXT && bi->vid_width == COLS &&
         bi->vid_height == ROWS && !bi->vid_addr_hi)
         vid = hal_p2v(bi->vid_addr_lo);
+    else if (bi->vid_type == VID_LINEAR)
+        fb = (uint8_t)fb_init(bi, COLS, ROWS);
     for (r = 0; r < ROWS - 2; r++)
         clear_row(&cons_first.normal, r);
     for (r = 0; r < COLS; r++) {
@@ -138,6 +146,14 @@ __init void cons_init(const struct bootinfo *bi)
     }
     dirty = ALL;
     flush();
+}
+
+__init void cons_cache(void)            /* nach pmem_init */
+{
+    if (fb_cache()) {
+        dirty = ALL;
+        flush();
+    }
 }
 
 void cons_attr(uint8_t a) { attr = a ? a : A_TEXT; }

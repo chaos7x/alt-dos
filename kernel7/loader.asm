@@ -8,13 +8,14 @@
 ; Adressen ab 1 MB und springt in den flachen Protected Mode (Paging aus),
 ; EAX = BOOT_MAGIC, EBX = Uebergabeblock (include/bootinfo.h).
 ;
-; Alles, was der Kernel braucht, steht in diesem Block. Ein UEFI-Lader
-; kann diese Datei daher ganz ersetzen.
+; Alles, was der Kernel braucht, steht in diesem Block. Der UEFI-
+; Lader (efi/) fuellt denselben Block und nimmt aus dieser Datei nur den
+; Kernel und die Befehlszeile (Kopf ab Byte 4, struct sys_head).
 
 BASE    equ 0x10000                     ; linear, 1000:0000
 
 BI_MAGIC equ 0x42375441
-BI_SIZE  equ 64
+BI_SIZE  equ 76
 MAPMAX   equ 64                         ; Eintraege der Speicherkarte
 %ifndef CMDLINE
 %define CMDLINE ""
@@ -23,6 +24,10 @@ MAPMAX   equ 64                         ; Eintraege der Speicherkarte
         org 0
         bits 16
         cpu 8086
+        jmp     start
+        times 4 - ($ - $$) db 0
+        db "AT7L"                       ; struct sys_head
+        dd kernel, kernel_end - kernel, cmdline
 start:  cli
         cld
         mov     ax, cs
@@ -418,7 +423,7 @@ gdtr    dw $ - gdt - 1
         align 16
 bi:                                     ; struct bootinfo
 .magic  dd BI_MAGIC
-        dw 0x0100, BI_SIZE
+        dw 0x0101, BI_SIZE
         dd 0                            ; total_size
 .checksum dd 0
         dd 1                            ; BOOT_F_BIOS
@@ -441,3 +446,4 @@ bi_end:
 
         align 16, db 0
 kernel: incbin "kernel.elf"
+kernel_end:

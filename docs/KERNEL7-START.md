@@ -16,7 +16,7 @@ die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
 nicht vorhanden: DMA, GPT, Diskettenzugriff nach dem
-Start, UEFI-Start. Eine kleine Befehlszeile kommt mit dem Kernel
+Start. Eine kleine Befehlszeile kommt mit dem Kernel
 (`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist; startet
 `C:\CMD.EXE`, wird ihr Speicher frei.
 
@@ -40,7 +40,7 @@ Prozessorlast.
 | Punkt | Gewählt | Grund |
 |---|---|---|
 | Compiler | GCC (`i486-elf`, ELF), Assembler NASM | für 7.x ist ELF mit GNU-Kette vorgesehen (`docs/FAHRPLAN.md`); Watcom bleibt bei der 6.x |
-| Start | BIOS zuerst | 486 und P3B-F starten nur so; UEFI bekommt einen eigenen Lader mit demselben Übergabeblock |
+| Start | BIOS zuerst, danach UEFI | 486 und P3B-F starten nur über das BIOS; UEFI hat einen eigenen Lader mit demselben Übergabeblock und demselben `ATDOS.SYS` |
 | Bootsektoren | unverändert die der 6.x | `ATDOS.SYS` liegt weiter als Datei auf FAT, SYS und SETUP könnten sie so lassen |
 | Kernel linear | ab 2 GB (80000000h) | wie der Alias der 6.x und wie NT; unten 2 GB für Prozesse und Boxen |
 | RAM | bis 1.792 MB direkt abgebildet, mehr bleibt ungenutzt | kein Umweg über Fenster; darüber ist Platz für Geräte |
@@ -59,6 +59,8 @@ lässt sich ändern, solange es keine Programme gibt.
    6.x), öffnet A20 und misst nach, geht in den Protected Mode, kopiert
    den ELF-Kernel ab 1 MB und füllt den Übergabeblock.
 3. `x86/entry.asm`: Paging an, Sprung nach oben.
+   Mit UEFI ersetzt `BOOTX64.EFI` die Schritte 1 und 2 (Abschnitt
+   „Start mit UEFI“).
 4. `main.c`: Block prüfen, Bild, Prozessor, Speicher, Seitentabellen,
    Uhr; danach geht der Startcode an die Speicherverwaltung, der Thread
    „Kernel“ beginnt, und der Startweg selbst wird zum Leerlauf.
@@ -73,8 +75,10 @@ Befehlszeile. Neues nur hinten.
 | Datei | Inhalt |
 |---|---|
 | `loader.asm` | BIOS-Startlader |
+| `efi/` | UEFI-Startlader `BOOTX64.EFI` mit dem Zeichensatz 8×16 |
+| `fb.c` | Textbild auf linearem Bildspeicher |
 | `include/hal.h` | Grenze der HAL: alles, was Prozessor und Rechner kennt |
-| `x86/` | HAL für x86: Einsprung, Ausnahmen, Seitentabellen, 8259A, 8254 |
+| `x86/` | HAL für x86: Einsprung, Ausnahmen, Seitentabellen, 8259A, 8254, Ausschalten über ACPI |
 | `main.c`, `cons.c`, `print.c`, `pmem.c` | Startweg, Sitzungen mit Textbild und Tasten, Ausgabe, Seitenverwaltung; kein Portzugriff |
 | `kmem.c` | kleine Kernelobjekte: ein Vorrat je Größe |
 | `sched.c`, `timer.c`, `wait.c` | Threads, Zeitgeber, Warten (`include/sched.h`) |
@@ -103,6 +107,51 @@ ein eigener Task mit eigenem Stapel, statt dass der Rechner neu startet.
 geänderte Zeilen schreibt und nie aus dem Bildspeicher liest, A20 über vier
 Wege mit Nachmessen und Frist, Prüfung von Port E9h vor dem ersten
 Schreiben. Übernommen ist davon noch nichts.
+
+## Start mit UEFI
+
+Für Rechner und VMs ohne BIOS, ab x64. Dieselbe Platte startet auf beiden
+Wegen: Der BIOS-Weg nimmt den Bootsektor, UEFI die Datei
+`\EFI\BOOT\BOOTX64.EFI` (11 KB). Beide laden dasselbe `ATDOS.SYS`; ein
+Kopf ab Byte 4 der Datei (`struct sys_head`) sagt dem UEFI-Lader, wo darin
+Kernel und Befehlszeile liegen.
+
+- **Wo `ATDOS.SYS` liegt:** zuerst auf der Partition des Laders, sonst auf
+  der ersten mit einer solchen Datei. Der Lader kann also auf einer eigenen
+  EFI-Partition liegen, der Kernel auf C:.
+- **Vor dem Kernel** holt der Lader Speicherkarte, Bildspeicher (GOP) und die
+  Adresse der ACPI-Tabellen in den Übergabeblock (jetzt 1.1; ein älterer
+  Lader mit neuem Kernel geht weiter). Danach beendet er die Dienste der
+  Firmware, verlässt den Long Mode und kopiert den Kernel erst dann an seine
+  Adressen, weil dort bis dahin Tabellen der Firmware liegen können. Den
+  lokalen APIC schaltet er ab: Der 8259A arbeitet wie nach einem BIOS-Start.
+- **Bild:** Es gibt keinen Textmodus. `fb.c` zeichnet die 80 × 25 Zeichen
+  auf den Bildspeicher, ganzzahlig vergrößert und in der Mitte (1280 × 800:
+  doppelt, bildfüllend). Die Auflösung der Firmware bleibt. Gezeichnet
+  werden nur geänderte Zeichen, gelesen wird der Bildspeicher nie; „Write
+  Combining“ (PAT) fasst die Punkte zusammen. Der Cursor blinkt nicht.
+  Der Zeichensatz ist gemeinfrei (aus SeaBIOS, Herkunft in `efi/font.c`).
+- **Meldungen des Laders** stehen acht Sekunden auf dem Bild, dann macht die
+  Firmware mit dem nächsten Eintrag weiter.
+
+**In Proxmox** (Einstellungen aus QEMU abgeleitet, dort selbst noch nicht
+geprüft): BIOS „OVMF (UEFI)“, Maschine **i440fx**, Platte an **IDE**, Anzeige
+„Standard-VGA“. Bei der EFI-Disk den Haken „Pre-Enroll keys“ weglassen, sonst
+ist Secure Boot an und lehnt den unsignierten Lader ab. Mit q35 startet der
+Kernel, findet aber keine Platte, weil IDE dort an AHCI hängt; AHCI und
+VirtIO fehlen noch.
+
+**Grenzen:** Nur 64-Bit-UEFI. Der Bildspeicher muss unter 4 GB liegen und
+32 Bit je Punkt haben (virtio-gpu ohne VGA: Meldung). Der Kernel braucht
+weiter 8259A, 8254, CMOS-Uhr und eine Tastatur am 8042; in QEMU gibt es sie,
+auf neuen echten Rechnern oft nicht mehr alle (USB-Tastatur: xHCI fehlt).
+
+**Ausschalten:** `SHUTDOWN` schaltet den Rechner jetzt aus, auf beiden
+Startwegen (`x86/acpi.c`, Verfahren wie in der 6.x). Ohne ACPI bleibt es bei
+„Der Rechner kann jetzt ausgeschaltet werden“. Das gilt auch für den P3B-F
+in 86Box: Seine Tabelle nennt für „aus“ den Wert 7, den 86Box bei diesem
+Chipsatz nicht kennt; ob das echte Board vorher die ACPI-Methode `_PTS`
+braucht, ist offen.
 
 ## Threads und Scheduler
 
@@ -424,6 +473,12 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **UEFI-Start und Ausschalten:** `ATDOS.SYS` hat 104,1 KB (vorher 96,1;
+  die Abschnitte wachsen in Schritten von 4 KB). Dauerhaft im RAM sind 4 KB
+  Code mehr, der Startcode dazu wird frei. Ohne BIOS kommen 4 KB Kopie der
+  gezeigten Zeichen hinzu; der Zeichensatz liegt im ersten MB, der
+  Bildspeicher braucht keine Seitentabellen. Auf BIOS-Rechnern ist nichts
+  langsamer (486: Prozess starten und beenden 1,66 ms wie vorher).
 - **Sitzungen und Konsolendienst:** `ATDOS.SYS` wächst um 288 Byte auf
   96,1 KB. Der Dienst belegt 24 KB (Prozess samt Stapel und Seitentabellen).
   Er wacht nur auf, wenn sich eine Sitzung ändert, und einmal je Minute.
@@ -498,6 +553,17 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
+**UEFI** (QEMU mit OVMF, x64): die ganze Bedienprüfung von CMD und den
+Sitzungen wie mit BIOS, das Bild aus den Punkten zurückgelesen
+(`qemutty.py`, Schalter `-uefi`), Ausschalten und Neustart, Prüfung der
+Programme, Speicherprüfung mit 3 GB, q35 mit 5 GB und 1920 × 1080. Von Hand:
+800 × 600, virtio-vga, Lader auf einem USB-Stick mit GPT und Kernel auf der
+IDE-Platte, dazu die Meldungen bei fehlendem oder beschädigtem `ATDOS.SYS`
+und bei virtio-gpu ohne linearen Bildspeicher. Nicht geprüft: Proxmox/KVM und
+echte UEFI-Rechner. 86Box hat kein UEFI; dort liefen mit diesem Stand der
+BIOS-Start, `PTEST` (0 Fehler), SHUTDOWN und `fsck.fat` ohne Befund, auf
+486SP3C und P3B-F.
+
 **Sitzungen** (`sesstest.py`, QEMU 486 mit 8 MB): Bild, Tasten, Titel und
 Vollbild je Sitzung, Alt+Esc in beide Richtungen, Liste mit Auswahl und
 Beenden, Strg+C nur vorn, EXIT, DETACH, Speicher danach zurück; dasselbe
@@ -508,7 +574,7 @@ Umschalten, Liste, Entf, EXIT, SHUTDOWN, `fsck.fat` ohne Befund, `PTEST`
 nicht noch einmal. Dort fiel auf, dass jedes Programmende zuerst das ganze
 Bild neu zeichnete (1,1 ms auf dem 486); behoben.
 
-**QEMU** (`kernel7/test.sh`, 33 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 38 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -617,7 +683,7 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
+1. VirtIO-Platte und AHCI, damit eine VM in Proxmox ohne IDE auskommt.
 2. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
    einem Ausfall aufräumt.
 3. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.

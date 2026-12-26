@@ -510,8 +510,9 @@ static void writer(void *arg)
         if (rebooting && r == WAIT_TIMEOUT) {
             if (!halt_only)
                 hal_reboot();
+            hal_poweroff();             /* kehrt nur zurueck, wenn der */
             kprintf("\nAlles gesichert. Der Rechner kann jetzt ausgeschaltet "
-                    "werden.\n");
+                    "werden.\n");       /* Rechner es nicht kann */
             for (;;)                    /* Strg+Alt+Entf geht noch */
                 thread_sleep(WAIT_FOREVER);
         }

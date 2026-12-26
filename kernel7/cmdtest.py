@@ -165,9 +165,10 @@ cmd('echo spaeter> s.txt', P)
 cmd('dir s.txt', r'24\.12\.2027 ')
 v.type('shutdown')
 keys('ret', 'j')
-wait('ausgeschaltet werden', 'SHUTDOWN')
-v.q.kill()
-v.aus([hd])
+if any('acpi=off' in o for o in sys.argv):
+    wait('ausgeschaltet werden', 'SHUTDOWN')
+    v.q.kill()
+v.aus([hd], 'SHUTDOWN schaltet nicht aus')
 r = subprocess.run(['mdir', '-b', '-/', '-i', hd + '@@32256', '::'],
                    capture_output=True, text=True, env={'MTOOLS_SKIP_CHECK': '1',
                    'PATH': '/usr/bin:/bin', 'LC_ALL': 'C.UTF-8'})

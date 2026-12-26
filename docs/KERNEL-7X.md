@@ -165,6 +165,12 @@ Regeln:
 - **Nur zahlen, was läuft.** Subsysteme, Dienste und Treiber kommen erst
   in den Speicher, wenn ein Programm sie braucht. Puffer entstehen beim
   ersten Gebrauch.
+- **Beim Start erkennen, was der Rechner kann** (vom Nutzer angenommen,
+  26.12.2026): Der Kernel wählt bei jedem Start das Beste, was Prozessor und
+  Rechner bieten, etwa SYSENTER statt INT, sparsamere Prozesswechsel oder
+  VirtIO statt IDE. Nicht im Setup, denn die Platte kann später in einem
+  anderen Rechner stecken. Zwei Wege nur, wo es sich messbar lohnt; die
+  Konsole behält einen einzigen.
 
 Teure Stellen der bisherigen Konzepte und der Weg, sie billig zu halten
 (Vorschlag, beim Entwurf zu prüfen; Größen gerechnet, nicht gemessen):

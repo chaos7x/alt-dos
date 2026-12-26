@@ -76,7 +76,7 @@ for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main config selftest testsched cons print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
+for f in main config selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/acpi x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
@@ -90,6 +90,19 @@ ${P}strip -s $B/kernel.elf
 nasm -f bin -I$B/ -DCMDLINE="\"$1\"" loader.asm -o $B/ATDOS.SYS
 N=$(stat -c %s $B/ATDOS.SYS)
 [ $N -le $((432 * 1024)) ] || { echo "ATDOS.SYS zu gross ($N, Grenze 432 KB)"; exit 1; }
+
+# UEFI-Lader (64-Bit-PE, nur ab x64). Er nimmt den Kernel aus ATDOS.SYS.
+EFI=$B/BOOTX64.EFI; W=x86_64-w64-mingw32-gcc
+rm -f $EFI
+if command -v $W >/dev/null; then
+    nasm -f win64 efi/jump.asm -o $B/jump.o
+    $W -std=gnu11 -Os -ffreestanding -mno-red-zone -mgeneral-regs-only -fshort-wchar \
+        -fno-stack-protector -fno-asynchronous-unwind-tables -fno-ident \
+        -Wall -Wextra -Werror -Iinclude -nostdlib -Wl,--subsystem,10 -Wl,-e,efi_main \
+        -Wl,--no-insert-timestamp -s efi/loader.c efi/font.c $B/jump.o -o $EFI
+else
+    echo "Ohne $W (tools/setup-32.sh): die Platte startet nur ueber das BIOS"
+fi
 
 # Datentraeger mit den Bootsektoren der 6.x
 for f in boot hdboot mbr; do
@@ -123,6 +136,10 @@ mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 for t in $TOOLS; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
+if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS
+    mmd c:EFI c:EFI/BOOT
+    mcopy $EFI c:EFI/BOOT/BOOTX64.EFI
+fi
 
 ${P}size $B/kernel.sym
 echo "ATDOS.SYS $N Byte -> $FD, $HD"
