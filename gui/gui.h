@@ -545,6 +545,7 @@ void ctl_ep(HWND h, WORD wp, void FAR *ps);     /* DC in wParam geht vor        
 /* ---- Menues (menu.c) ---- */
 void  menu_free(HMENU h);
 void  menu_task_end(int t);
+void  menu_abort(HWND h);              /* anderes Fenster wird aktiv: Menue zu */
 void  menu_bar_paint(HDC dc, struct wnd FAR *w);
 void  menu_bar_rect(struct wnd FAR *w, RECT FAR *r);
 short menu_bar_hit(struct wnd FAR *w, short x, short y);
