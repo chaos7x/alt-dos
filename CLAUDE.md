@@ -1636,6 +1636,13 @@ in `apps/task_cmd.c`; 286-tauglich, den PE-Zweig in `gui_kind` weglassen.
 `gui/pdev.h`, `gui/print.c`, `gdi_rowcmy` in `gui/gdi.c`, `gui/ini.c`,
 CONTROL und PRINTMAN (NPRN 7), `tools/nadelbild.py`; Dateiliste und Regeln
 in `docs/DDI.md` auf `main`.
+(255) offen – ältere Soundkarten (main 0dce32cc, 26.12.2026):
+`drivers/audlib.h`, `wss.c`, `pas16.c`, `ess.c`, `gus.c`, `sb16.c` darauf
+umgestellt; alles 286-tauglich (keine 32-Bit-Division, INSW/OUTSW nicht
+nötig), in QEMU/86Box hier noch zu prüfen. Kernel: `DH_AUDREG` mit BX = 1;
+SETUP `snd_free`/`snd_back`; treiber.def (vor SB16.SYS), nls,
+SYSINFO-Tabelle `dt[]` (Zeilen stehen auf `main` schon im `#else`),
+Diskettenplatz ~35 KB.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
