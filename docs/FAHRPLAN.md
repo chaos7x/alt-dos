@@ -17,8 +17,8 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.7** (Datei `VERSION`), freigegeben sind 6.6 und,
-für den 286, 5.6 (23.12.2026).
+`main` ist AT-DOS **6.8** (Datei `VERSION`), freigegeben sind 6.7 und,
+für den 286, 5.7 (26.12.2026).
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
 (`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,

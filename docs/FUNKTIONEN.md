@@ -6,11 +6,11 @@ FAPI-Tabelle, Gerätetreiber, Speicher, Bauen und Start von Festplatte.
 Die allgemeinverständliche Einführung steht im [README](../README.md),
 der Verlauf der Versionen in [VERSIONEN.md](VERSIONEN.md).
 
-Zweige (Stand 25.12.2026): `6.7` = Testfassung `test-6.7`, `main` = Weiterarbeit der 386-Linie an 6.7 (was
-davon nicht im Release `v6.6` steckt, nennt
-[VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.6` = freigegebene Fassungen
-(neueste: `v6.6`; ein Push baut das jeweilige Release). `5.x` =
-Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
+Zweige (Stand 26.12.2026): `main` = Weiterarbeit der 386-Linie an 6.8 (was
+davon nicht im Release `v6.7` steckt, nennt
+[VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.7` = freigegebene Fassungen
+(neueste: `v6.7`; ein Push baut das jeweilige Release). `5.x` =
+Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 
 ## Was läuft
 

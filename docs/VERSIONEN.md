@@ -23,6 +23,33 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+AT-DOS 6.8 (seit 25.12.2026 auf `main`, Entscheidung des Nutzers: 6.7 und
+5.7 sind eingefroren): `VERSION` auf `main` steht auf 6.8 (`FAPI_VERSION`
+0650h, OEM „ATDOS6.8“). Fehlerbehebungen für 6.7 weiter auf `main` und per
+`cherry-pick -x` auf `6.7`. Inhalt: `docs/FAHRPLAN.md` „6.8“. Fertig ist die
+`WIN16.DLL` (`docs/GUI-WIN16.md`), dazu die Systemsteuerung nach
+Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
+„Ausbau 6.8“, „Diagnose“), das Fenster für die CONFIG.SYS (`CFGEDIT.EXE`,
+`docs/WERKZEUGE.md` „CFGEDIT“) und lange Namen in den Dateidialogen
+(`docs/GUI-WIN16.md`), außerdem Win32s Stufe W1 bis W4
+(FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL` sowie Listen und Bäume wie Windows 95 in `COMCTL32.DLL`, `docs/WIN32S.md`), und Borland Pascal 7.0 und
+Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`).
+
+AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
+freigeben“): Zweig `5.7`, Release `v5.7` (`--latest=false`), Einzelheiten in
+`docs/VERSIONEN.md` auf `5.x`.
+
+AT-DOS 6.7 ist fertig (Entscheidung des Nutzers, 26.12.2026: „Beide
+freigeben“): Zweig `6.7` = Stand der Freigabe, ein Push dorthin baut per CI
+das Release `v6.7` (neueste, löscht `test-6.7`); `v6.6.2` seitdem mit
+`--latest=false`. Quellen wie Testbuild 2674 (3a6e4122), danach nur CI,
+Doku und die zweite `@FEST`-Zeile. Build 2674 = 2670 plus die Korrektur für
+doppelte Zeilen mit `AHCI.SYS`, `VIOBLK.SYS` und `VIOSCSI.SYS`, auf Wort des
+Nutzers mit hineingenommen. Geprüft: Setup von der CD auf dem P3B-F
+(86Box), AHCI und Geräte-Manager in QEMU. Auf dem Zweig `6.6` steht in
+build.yml noch `--latest`: dort vor dem nächsten Push ändern, sonst wird
+`v6.6.2` wieder die neueste. Text: `docs/releases/6.7.md`.
+
 AT-DOS 6.7 zur Prüfung (Entscheidung des Nutzers, 25.12.2026: „Erst die
 zwei Reste, dann Testfassung“): Zweig `6.7` = Stand von `main` nach dem
 Gesamttest. Ein Push dorthin baut per CI nur die Testfassung `test-6.7`
@@ -33,8 +60,8 @@ Nachgezogen am 25.12.2026: 3f505699 (Excel-Tabelle in Word) und die
 Nummer von `ScrollWindow` in `gui/native.txt`, die auf `main` um zwei
 verrutscht war: beim Task-Manager aus 6.6 rollte der Verlauf unter 6.7
 nicht mehr (in QEMU vorher/nachher geprüft). `# @FEST` hält die
-freigegebenen Nummern beim Bauen fest; bei der Freigabe von 6.7 dort eine
-zweite Zeile hinter die letzte Funktion setzen. Ein mit `test-6.7` Build
+freigegebenen Nummern beim Bauen fest; seit der Freigabe von 6.7 steht dort
+eine zweite Zeile hinter der letzten Funktion. Ein mit `test-6.7` Build
 2488 oder früher auf `main` gebautes Programm für die Oberfläche neu
 übersetzen.
 
