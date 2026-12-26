@@ -160,6 +160,9 @@ msgstr "&Shortcut Key:"
 msgid "Als &Symbol"
 msgstr "&Minimized"
 
+msgid "Meldet &Windows 95"
+msgstr "Report &Win 95"
+
 msgid "Anderes S&ymbol..."
 msgstr "Change &Icon..."
 

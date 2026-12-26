@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * WIN32S.DLL - COMDLG32 (Dateien, Farbe, Schrift, Drucken; ohne eigene
- * Vorlagen und Haken) und ADVAPI32 (Registrierung).
+ * WIN32S.DLL - COMDLG32 (Dateien, Farbe, Schrift, Drucken; eigene Vorlagen
+ * und Haken nur im Dateidialog mit OFN_EXPLORER) und ADVAPI32 (Registrierung).
  */
 #include "w32.h"
 
@@ -18,6 +18,18 @@ BOOL  API IsWindow(HWND h);
 HWND  API FindText(BYTE FAR *f);
 HWND  API ReplaceText(BYTE FAR *f);
 void  fr_set32(DWORD (*out)(void));
+void  fd_set32(DWORD (*fn)(HWND d, WORD ev, WORD wp, DWORD lp));
+HWND  API CreateDialogParam(WORD hinst, LPCSTR name, HWND owner, DWORD proc, DWORD param);
+HWND  API CreateDialogIndirectParam(WORD hinst, LPCSTR tpl, HWND owner, DWORD proc, DWORD param);
+HWND  API GetDlgItem(HWND d, short id);
+HWND  API GetWindow(HWND h, WORD c);
+short API GetDlgItemText(HWND d, short id, LPSTR b, short n);
+BOOL  API SetDlgItemText(HWND d, short id, LPCSTR s);
+void  API GetWindowRect(HWND h, RECT FAR *r);
+void  API GetClientRect(HWND h, RECT FAR *r);
+BOOL  API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
+BOOL  API ShowWindow(HWND h, short cmd);
+WORD  API RegisterWindowMessage(LPCSTR s);
 DWORD API CommDlgExtendedError(void);
 short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n);
 LONG  API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n);
@@ -59,10 +71,158 @@ static void list(DWORD off, char FAR *b, WORD n)
     } while (k && o < n - 2);
     b[o < n ? o : n - 1] = 0;
 }
+/* Ergebnis des Dialogs in die OPENFILENAME des Programms */
+static void fd_back(DWORD p, struct ofnbuf FAR *f)
+{
+    WORD k = 0, nf = (WORD)f->b.nfile;
+    while (k < nf - 1 && (f->file[k] || f->file[k + 1]))
+        k++;
+    PUT(f->a.file, f->file, k + 2 < nf ? k + 2 : nf);
+    if (f->a.title && f->b.ntitle)
+        PUT(f->a.title, f->title, fstrlen(f->title) + 1);
+    f->a.ifilter = f->b.ifilter;
+    f->a.flags = (f->a.flags & ~0x401UL) | (f->b.flags & 0x401);
+    f->a.ofile = f->b.ofile;
+    f->a.oext = f->b.oext;
+    PUT(p, &f->a, sizeof(f->a));
+}
+/* OFN_EXPLORER mit Haken oder Vorlage: ein Kinddialog unter unseren Feldern,
+   der Haken ist seine Prozedur und bekommt WM_NOTIFY mit CDN_*; an unseren
+   Dialog schickt er CDM_*. stc32 (45Fh) in der Vorlage steht fuer unsere
+   Felder, was darunter liegt, rueckt nach oben */
+static struct { DWORD p, nm; struct ofnbuf FAR *f; HWND child; } fx;
+static short fx_low(HWND c, short dy)   /* Unterkante; dy: unterhalb stc32 schieben */
+{
+    HWND h, st = GetDlgItem(c, 0x45F);
+    RECT o, r, q;
+    short cap, low = 0, lim = 0;
+    GetWindowRect(c, &o);
+    GetClientRect(c, &r);
+    cap = (o.bottom - o.top) - r.bottom;
+    if (st) {
+        GetWindowRect(st, &q);
+        lim = q.bottom - o.top;
+        dy = q.bottom - q.top;
+        ShowWindow(st, 0);
+    }
+    for (h = GetWindow(c, 5); h; h = GetWindow(h, 2)) {
+        if (h == st)
+            continue;
+        GetWindowRect(h, &q);
+        if (st && q.top - o.top >= lim - 2) {
+            MoveWindow(h, q.left - o.left, q.top - o.top - cap - dy, q.right - q.left, q.bottom - q.top, 0);
+            GetWindowRect(h, &q);
+        }
+        if (q.bottom - o.top > low)
+            low = q.bottom - o.top;
+    }
+    return st ? low + 4 : o.bottom - o.top;
+}
+static void fx_open(HWND d)
+{
+    struct w32env FAR *e = ENV;
+    struct ofnbuf FAR *f = fx.f;
+    DWORD base = e->rbase, proc = (f->a.flags & 0x20) ? w32_mkproc(f->a.hook, P_WND) : 0;
+    static BYTE __far leer[18] = { 0, 4, 0, 0x50 };     /* WS_CHILD, sichtbar, DS_CONTROL */
+    char nm[64];
+    RECT w, c, k;
+    WORD s;
+    short h;
+    e->rbase = f->a.inst;
+    if (f->a.flags & 0x40)              /* OFN_ENABLETEMPLATE             */
+        fx.child = CreateDialogParam(wt[cur_task].hinst, w32_text(f->a.tmpl, nm, sizeof(nm)), d, proc, fx.p);
+    else if (f->a.flags & 0x80) {       /* ..HANDLE: Vorlage im Speicher  */
+        if ((s = w32_dlg16(w32_glock(f->a.inst))) != 0) {
+            fx.child = CreateDialogIndirectParam(wt[cur_task].hinst, MKFP(s, 0), d, proc, fx.p);
+            seg_del(s);
+        }
+        w32_gunlock(f->a.inst);
+    } else
+        fx.child = CreateDialogIndirectParam(wt[cur_task].hinst, (LPCSTR)leer, d, proc, fx.p);
+    e->rbase = base;
+    if (!fx.child)
+        return;
+    GetWindowRect(d, &w);
+    GetClientRect(d, &c);
+    GetWindowRect(fx.child, &k);
+    h = (f->a.flags & 0xC0) ? fx_low(fx.child, 0) : 0;
+    if ((k.right -= k.left) < c.right)
+        k.right = c.right;
+    w.right += k.right - c.right;
+    MoveWindow(d, w.left, w.top > h / 2 ? w.top - h / 2 : 0, w.right - w.left, w.bottom - w.top + h, 1);
+    MoveWindow(fx.child, 0, c.bottom, k.right, h, 1);
+    if (h)
+        ShowWindow(fx.child, 8);
+}
+/* CDM_GETSPEC, _GETFILEPATH, _GETFOLDERPATH: Laenge mit 0 */
+static DWORD fx_text(HWND d, WORD m, WORD n, DWORD to)
+{
+    char b[520];
+    WORD k = 0;
+    b[0] = 0;
+    if (m != 0x464) {
+        GetDlgItemText(d, 0x440, b, 260);
+        k = fstrlen(b);
+        if (m == 0x465 && k && b[k - 1] != '\\')
+            b[k++] = '\\';
+    }
+    if (m != 0x466) {
+        GetDlgItemText(d, 0x480, b + k, 259);
+        if (m == 0x465 && b[k] && (b[k + 1] == ':' || b[k] == '\\'))
+            fmemmove(b, b + k, fstrlen(b + k) + 1);
+    }
+    k = fstrlen(b) + 1;
+    if (to && n) {
+        if (k > n)
+            b[n - 1] = 0;
+        PUT(to, b, k > n ? n : k);
+    }
+    return k;
+}
+static DWORD fx_event(HWND d, WORD ev, WORD wp, DWORD lp)
+{
+    DWORD a[5];
+    char b[260];
+    switch (ev) {
+    case 0x464: case 0x465: case 0x466:
+        return fx_text(d, ev, wp, lp);
+    case 0x468:                         /* CDM_SETCONTROLTEXT             */
+        SetDlgItemText(d, wp == 0x47C ? 0x480 : wp, w32_text(lp, b, sizeof(b)));
+        return 0;
+    case 0x469:                         /* CDM_HIDECONTROL                */
+        if ((wp = GetDlgItem(d, wp)) != 0)
+            ShowWindow(wp, 0);
+        return 0;
+    case 0x46A:                         /* CDM_SETDEFEXT                  */
+        w32_text(lp, fx.f->ext, sizeof(fx.f->ext));
+        fx.f->b.defext = fx.f->ext;
+        return 0;
+    case 0x467:
+        return 0;
+    case 0u - 601:
+        fx_open(d);
+        break;
+    case 0u - 606:
+        fd_back(fx.p, fx.f);
+        break;
+    }
+    if (!fx.child || !fx.nm)
+        return 0;
+    a[0] = d;                           /* OFNOTIFY                       */
+    a[1] = 0;
+    a[2] = (DWORD)(long)(short)ev;
+    a[3] = fx.p;
+    a[4] = 0;
+    PUT(fx.nm, a, sizeof(a));
+    lp = send_msg(fx.child, 0x4E, 0, fx.nm);
+    if (ev == 0u - 606 && !lp)          /* FILEOKSTRING geht auch hier noch an den Haken (WinZip) */
+        lp = send_msg(fx.child, RegisterWindowMessage("commdlg_FileNameOK"), 0, fx.p);
+    return lp;
+}
 static DWORD file_dlg(DWORD p, int save)
 {
     struct ofnbuf FAR *f;
-    DWORD nf, r;
+    DWORD nf, r, hm = 0;
     WORD s;
     GET(p + 32, &nf, 4);
     if (nf > 0x4000UL)
@@ -99,22 +259,29 @@ static DWORD file_dlg(DWORD p, int save)
     if (f->a.defext)
         f->b.defext = w32_text(f->a.defext, f->ext, sizeof(f->ext));
     /* ohne Haken und Vorlagen; die Bits von Windows 95 kennt der Dialog
-       nicht ausser den langen Namen */
-    f->b.flags = f->a.flags & 0x0027FF1FUL & ~0x40000UL;
-    r = save ? GetSaveFileName((BYTE FAR *)&f->b) : GetOpenFileName((BYTE FAR *)&f->b);
-    if (r) {
-        WORD k = 0;
-        while (k < (WORD)nf - 1 && (f->file[k] || f->file[k + 1]))
-            k++;
-        PUT(f->a.file, f->file, k + 2 < (WORD)nf ? k + 2 : (WORD)nf);
-        if (f->a.title && f->b.ntitle)
-            PUT(f->a.title, f->title, fstrlen(f->title) + 1);
-        f->a.ifilter = f->b.ifilter;
-        f->a.flags = (f->a.flags & ~0x401UL) | (f->b.flags & 0x401);
-        f->a.ofile = f->b.ofile;
-        f->a.oext = f->b.oext;
-        PUT(p, &f->a, sizeof(f->a));
+       nicht ausser den langen Namen und OFN_EXPLORER, das immer lange
+       Namen meint und mehrere durch 0 trennt */
+    f->b.flags = f->a.flags & 0x002BFF1FUL;     /* 20h-80h: fx_open       */
+    /* ohne Haken und Vorlage nimmt Windows 95 immer den neuen Dialog, also
+       lange Namen; mehrere ohne OFN_EXPLORER bleiben bei 8.3             */
+    if ((f->a.flags & 0x80000UL) || !(f->a.flags & 0x2E0))
+        f->b.flags |= 0x200000UL;
+    if ((f->a.flags & 0x80000UL) && (f->a.flags & 0xE0)) {
+        hm = w32_galloc(0x42, 20);
+        fx.nm = w32_glock(hm);
+        fx.p = p;
+        fx.f = f;
+        fx.child = 0;
+        fd_set32(fx_event);
     }
+    r = save ? GetSaveFileName((BYTE FAR *)&f->b) : GetOpenFileName((BYTE FAR *)&f->b);
+    fd_set32(0);
+    if (hm) {
+        w32_gunlock(hm);
+        w32_gfree(hm);
+    }
+    if (r)
+        fd_back(p, f);
     seg_del(s);
     return r;
 }
@@ -522,51 +689,8 @@ static DWORD __far __cdecl a_no5(void) { return 0; }
 static DWORD __far __cdecl a_no3(void) { return 0; }
 
 /* ---- SHELL32 ------------------------------------------------------------------------ */
-WORD API ExtractIcon(WORD hinst, LPCSTR file, WORD idx);
-WORD API FindExecutable(LPCSTR file, LPCSTR dir, LPSTR res);
-static void w32_cat(LPSTR d, LPCSTR s)
-{
-    d += fstrlen(d);
-    while ((*d++ = *s++) != 0)
-        ;
-}
-/* Name, Art und Symbol einer Datei; Bilderlisten des Systems gibt es nicht */
-static DWORD __far __cdecl s_SHGetFileInfo(DWORD file, DWORD at, DWORD p, DWORD n, DWORD fl)
-{
-    char b[260], x[260];
-    LPSTR s, e = 0;
-    WORD i, ic = 0;
-    if (!p || n < 352 || (fl & 8))      /* SHGFI_PIDL                     */
-        return 0;
-    w32_text(file, b, sizeof(b));
-    for (s = b, i = 0; b[i]; i++)
-        if (b[i] == '\\' || b[i] == ':')
-            s = b + i + 1, e = 0;
-        else if (b[i] == '.')
-            e = b + i + 1;
-    if (fl & 0x100) {                   /* SHGFI_ICON                     */
-        ic = ExtractIcon(wt[cur_task].hinst, b, 0);
-        if (ic < 2 && FindExecutable(b, "", x) > 32)
-            ic = ExtractIcon(wt[cur_task].hinst, x, 0);
-        if (ic < 2)
-            return 0;
-        at = ic;
-        PUT(p, &at, 4);
-    }
-    if (fl & 0x200)                     /* SHGFI_DISPLAYNAME              */
-        PUT(p + 12, s, fstrlen(s) + 1);
-    if (fl & 0x400) {                   /* SHGFI_TYPENAME                 */
-        x[0] = 0;
-        w32_cat(x, e ? e : (LPSTR)"");
-        w32_cat(x, e ? "-Datei" : "Datei");
-        PUT(p + 272, x, fstrlen(x) + 1);
-    }
-    return fl & 0x4000 ? 0 : 1;         /* SHGFI_SYSICONINDEX             */
-}
-
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_shltab[] = {      /* SHELL32                */
-    F("SHGetFileInfoA", s_SHGetFileInfo, 5),
     { 0, 0, 0 }
 };
 const struct w32imp __far w32_dlgtab[] = {      /* COMDLG32               */

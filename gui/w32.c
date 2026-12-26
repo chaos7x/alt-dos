@@ -576,6 +576,13 @@ static DWORD __far __cdecl s_Info(void)
             w->drives |= 1UL << i;
     return 0;
 }
+/* gemeldete Windows-Version je Programm (Eigenschaften im Programm-Manager) */
+DWORD API RegGetDword(LPCSTR path, LPCSTR name, DWORD def);
+static DWORD __far __cdecl s_Ver(void)
+{
+    static const char __far key[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Windows-Version";
+    return RegGetDword(key, MKFP(wt[cur_task].hinst, W32E_IO), 0);
+}
 static DWORD __far __cdecl s_DriveType(DWORD d) { return GetDriveType(LOWORD(d)); }
 static DWORD __far __cdecl s_Env(void)
 {
@@ -634,6 +641,12 @@ const struct w32imp __far w32_sys[] = {
     F("SysEnv", s_Env, 0),
     F("SysDriveType", s_DriveType, 1),
     F("SysAlive", s_Alive, 1),
+    F("SysVer", s_Ver, 0),
+    F("SysEnt", w32_Ent, 1),
+    F("SysCurDir", w32_CurDir, 1),
+    F("SysVol", w32_Vol, 1),
+    F("SysExec", w32_Exec, 1),
+    F("SysHInfo", w32_HInfo, 2),
     F("SysExit", s_Exit, 1),
     F("SysFault", s_Fault, 3),
     F("SysFail", s_Fail, 1),

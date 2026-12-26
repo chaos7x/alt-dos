@@ -727,7 +727,7 @@ nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
 nasm -f obj -DCPU386 -o $B/gui_w16gpa.o gui/w16gpa.asm
 # WIN32S.DLL (6.8, docs/WIN32S.md): ebenso mit W32CODE und W32_DATA, geladen
 # beim ersten 32-Bit-Programm
-W32FILES="w32 w32api w32res w32msg w32user w32gdi w32dlg w32tab w32mm w32ut w32dde w32ole w32sock"
+W32FILES="w32 w32api w32res w32msg w32user w32gdi w32dlg w32tab w32mm w32ut w32dde w32ole w32sock w32file w32w95"
 for f in $W32FILES; do
     wcc $GXFLAGS -nc=W32CODE -i=include -fo=$B/gui_$f.o gui/$f.c
 done
@@ -783,7 +783,7 @@ python3 tools/w16split.py split $B gui/win16.txt gui/win32s.txt || exit 1
 K32FLAGS="-q -bt=nt -mf -3s -s -zl -zls -zld -zp8 -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h"
 K32OBJ=$B/k32asm.o
 nasm -f obj -o $B/k32asm.o win32/k32asm.asm
-for f in str mem ldr file nls misc seh user ut lz; do
+for f in str mem ldr file nls misc seh user ut lz w95 lazy; do
     wcc386 $K32FLAGS -fo=$B/k32$f.o win32/k32$f.c
     K32OBJ=$K32OBJ,$B/k32$f.o
 done
@@ -825,7 +825,7 @@ ol_dll() { # DLL Adresse Bibliotheken Quellen... (Verzeichnis: OL_V)
     OL_D=$1; OL_A=$2; OL_L=$3; shift 3
     OL_O=; OL_Q=
     for f in "$@"; do
-        wcc386 $K32FLAGS -fo=$B/ol_$f.o win32/$OL_V/$f.c || return 1
+        wcc386 $K32FLAGS $OL_F -fo=$B/ol_$f.o win32/$OL_V/$f.c || return 1
         OL_O="$OL_O${OL_O:+,}$B/ol_$f.o"; OL_Q="$OL_Q win32/$OL_V/$f.c"
     done
     python3 tools/w32exp.py --ol $(echo $OL_O | tr , ' ') -- $OL_Q > $B/$OL_D.lnk || return 1
@@ -836,11 +836,18 @@ ol_dll() { # DLL Adresse Bibliotheken Quellen... (Verzeichnis: OL_V)
 }
 OL_V=ole
 ol_dll ole32 0x3C00000 kernel32.lib,user32.lib,gdi32.lib,advapi32.lib olemarsh olemem olemain || exit 1
-ol_dll oleaut32 0x3B80000 kernel32.lib oleaut || exit 1
+OL_F=-fpi87
+ol_dll oleaut32 0x3B80000 kernel32.lib,user32.lib oleaut oavar oaarr || exit 1
+OL_F=
 ol_dll oledlg 0x3B00000 kernel32.lib,user32.lib,advapi32.lib,comdlg32.lib,ole32.lib oledlg || exit 1
 # WSOCK32.DLL (win32/sock/): Windows Sockets 1.1 vor gui/wsock.c
 OL_V=sock
 ol_dll wsock32 0x3A80000 kernel32.lib wsock32 || exit 1
+# W32GDI.DLL (win32/gdi/): seltene Funktionen, EMF; laedt KERNEL32 bei Bedarf
+OL_V=gdi
+OL_F=-fpi87
+ol_dll w32gdi 0x3900000 kernel32.lib,user32.lib,gdi32.lib,shell32.lib gdimisc gdiemf gdishell || exit 1
+OL_F=
 OL_V=ver
 ol_dll version 0x3A00000 kernel32.lib version || exit 1
 # RICHED32.DLL (win32/rich/): formatiertes Textfeld RICHEDIT
@@ -909,6 +916,18 @@ wlink option quiet format windows nt runtime windows=3.10 name $B/w32utest.exe \
       option stack=0x40000 file $B/w32utest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
       library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib,advapi32.lib
 wrc -q -bt=nt -i=$WATCOM/h/nt -i=$WATCOM/h -fo=$B/w32utest.res tests/win32/w32utest.rc $B/w32utest.exe
+# W32ATEST.EXE: Pruefprogramm fuer OLEAUT32 (nur Platte, \DEMO)
+wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32atest.o tests/win32/w32atest.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32atest.exe \
+      option stack=0x40000 file $B/w32atest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,oleaut32.lib,uuid.lib
+# W32GTEST.EXE: Menues, Regionen, Kurven, EMF (nur Platte, \DEMO)
+wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -wcd=202 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32gtest.o tests/win32/w32gtest.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32gtest.exe \
+      option stack=0x40000 file $B/w32gtest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,gdi32.lib
 # W32OTEST.EXE: OLE32 gegen Wine (nur Platte, \DEMO)
 wcc386 -q -bt=nt -mf -3s -s -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
     -fo=$B/w32otest.o tests/win32/w32otest.c
@@ -1159,7 +1178,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
+HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
 HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
@@ -1381,7 +1400,7 @@ TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
-TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
+TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"

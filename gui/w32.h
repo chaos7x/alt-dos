@@ -117,6 +117,9 @@ extern const struct w32imp __far w32_usrtab[];
 /* w32gdi.c, w32dlg.c: Funktionen mit Strukturen, Bits, Griffen */
 extern const struct w32imp __far w32_gditab[], __far w32_dlgtab[], __far w32_advtab[], __far w32_shltab[];
 
+/* w32w95.c: USER32 und GDI32 fuer Programme fuer Windows 95 */
+extern const struct w32imp __far w32_u95tab[], __far w32_g95tab[];
+
 /* w32mm.c: WINMM, MPR, WINSPOOL */
 extern const struct w32imp __far w32_mmtab[], __far w32_mprtab[], __far w32_spltab[];
 DWORD w32_mmhdr(WORD m, DWORD lp);              /* WAVEHDR, MIDIHDR       */
@@ -131,6 +134,13 @@ void w32_ole_end(int t);
 
 /* w32sock.c: Sockets fuer WSOCK32.DLL */
 extern const struct w32imp __far w32_socktab[];
+
+/* w32file.c: lange Dateinamen */
+DWORD __far __cdecl w32_Ent(DWORD n0);
+DWORD __far __cdecl w32_CurDir(DWORD d);
+DWORD __far __cdecl w32_Vol(DWORD d);
+DWORD __far __cdecl w32_Exec(DWORD show);
+DWORD __far __cdecl w32_HInfo(DWORD h, DWORD set);
 
 /* w32ut.c: Universal Thunk */
 DWORD __far __cdecl w32_UtReg(DWORD u);

@@ -12,7 +12,6 @@
 #include "w32.h"
 
 void API OutputDebugString(LPCSTR s);
-WORD API WinExec(LPCSTR cmd, WORD show);
 void task_yield_to_main(void);
 void API MessageBeep(WORD t);
 WORD API SetErrorMode(WORD m);
@@ -36,11 +35,6 @@ static DWORD __far __cdecl k_OutputDebugString(DWORD s)
     char b[256];
     OutputDebugString(w32_text(s, b, sizeof(b)));
     return 0;
-}
-static DWORD __far __cdecl k_WinExec(DWORD cmd, DWORD show)
-{
-    char b[260];
-    return WinExec(w32_text(cmd, b, sizeof(b)), LOWORD(show));
 }
 /* andere Programme laufen lassen, bis die Zeit um ist */
 static DWORD __far __cdecl k_Sleep(DWORD ms)
@@ -176,7 +170,6 @@ static DWORD __far __cdecl k_GetSystemDirectory(DWORD p, DWORD n)
 static const struct w32imp __far w32_tab[] = {
     F("GetTickCount", k_GetTickCount, 0),
     F("OutputDebugStringA", k_OutputDebugString, 1),
-    F("WinExec", k_WinExec, 2),
     F("Sleep", k_Sleep, 1),
     F("Beep", k_Beep, 2),
     F("SetErrorMode", k_SetErrorMode, 1),
@@ -200,7 +193,9 @@ static const struct { const char __far *name; const struct w32imp __far *t; } __
     { "USER32", w32_msgtab },
     { 0, w32_usrtab },
     { 0, w32_ddetab },
+    { 0, w32_u95tab },
     { "GDI32", w32_gditab },
+    { 0, w32_g95tab },
     { "SHELL32", w32_shltab },
     { "LZ32", 0 },                      /* win32/k32lz.c                  */
     { "COMDLG32", w32_dlgtab },

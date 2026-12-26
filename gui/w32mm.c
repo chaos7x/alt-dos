@@ -718,6 +718,8 @@ const struct w32imp __far w32_mprtab[] = {      /* MPR                    */
     F("WNetGetConnectionA", n_nc, 3),
     F("WNetAddConnectionA", n_nn, 3),
     F("WNetCancelConnectionA", n_nc, 2),
+    F("WNetAddConnection2A", n_nn, 4),
+    F("WNetCancelConnection2A", n_nc, 3),
     F("WNetConnectionDialog", n_nn, 2),
     F("WNetDisconnectDialog", n_nn, 2),
     F("WNetOpenEnumA", n_nn, 5),

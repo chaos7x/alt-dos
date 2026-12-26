@@ -63,7 +63,7 @@ class PE:
 def vorhanden():
     k32 = PE('build/kernel32.dll').exports()
     da = {('KERNEL32', n) for n in k32}
-    for d in ('CRTDLL', 'COMCTL32', 'OLE32', 'VERSION'):
+    for d in ('CRTDLL', 'COMCTL32', 'OLE32', 'VERSION', 'OLEAUT32', 'OLEDLG', 'WSOCK32'):
         da |= {(d, n) for n in PE('build/%s.dll' % d.lower()).exports()}
     da |= {('COMCTL32', '#' + n) for n in re.findall(r'^export \w+\.(\d+)=', open('build/cc.lnk').read(), re.M)}
     for d in ('OLEAUT32', 'OLEDLG', 'WSOCK32'):                # Programme binden sie ueber Nummern
@@ -77,12 +77,16 @@ def vorhanden():
     for m in re.finditer(r'\bWINAPIV? (\w+)\(', open('win32/k32user.c', encoding='utf-8').read()):
         if m[1] in k32:
             da.add(('USER32', m[1]))
+    # win32/k32w95.c, k32lazy.c: Funktionen anderer DLLs; der Lader nimmt sie fuer jede
+    t = open('win32/k32w95.c', encoding='utf-8').read() + open('win32/k32lazy.c', encoding='utf-8').read()
+    for m in re.finditer(r'^(?:LAZY\d+\(|NOWIDE\(\w+, -?\w+, |K32 .*\bWINAPIV? )(\w+)', t, re.M):
+        da |= {(d, m[1]) for d in ('USER32', 'GDI32', 'SHELL32', 'ADVAPI32')}
     for f in ['gui/w32sig.h'] + sorted(glob.glob('gui/w32*.c')):
         dll = {'w32user': 'USER32', 'w32msg': 'USER32', 'w32gdi': 'GDI32'}.get(f[4:-2], '')
         for l in open(f, encoding='utf-8'):
             if m := re.search(r'^(?:static )?const struct w32imp __far w32_(\w*)tab\b', l):
                 dll = {"": "KERNEL32", "dlg": "COMDLG32", 'adv': 'ADVAPI32',
-                       'dde': 'USER32', 'shl': 'SHELL32', 'mm': 'WINMM', 'mpr': 'MPR', 'spl': 'WINSPOOL.DRV'}.get(m[1], dll)
+                       'dde': 'USER32', 'u95': 'USER32', 'g95': 'GDI32', 'shl': 'SHELL32', 'mm': 'WINMM', 'mpr': 'MPR', 'spl': 'WINSPOOL.DRV'}.get(m[1], dll)
             if m := re.match(r'\s*[LD]\("(\w+)"\)', l):
                 dll = m[1]
             elif m := re.match(r'\s*[XF]\("(\w+)"', l):

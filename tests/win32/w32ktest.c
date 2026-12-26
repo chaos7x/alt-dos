@@ -372,6 +372,100 @@ static void t_ldr(HINSTANCE inst)
 }
 
 /* ---- Dateien ---------------------------------------------------------------------- */
+/* lange Namen (Stufe C2): anlegen, suchen, 8.3-Name, umbenennen, Zeit */
+static void lange_namen(void)
+{
+    static const char ln[] = "Langer Name mit Umlaut \xE4\xF6\xFC.Dokument";
+    char b[MAX_PATH], c[MAX_PATH], *q;
+    WIN32_FIND_DATA fd;
+    FILETIME ft, f2;
+    HANDLE h;
+    DWORD n, m, fl;
+    int i;
+    out("lang.dir", CreateDirectory("Ein langes Verzeichnis", 0));
+    out("lang.dir2", CreateDirectory("ein LANGES verzeichnis", 0));
+    out("lang.dir2.err", GetLastError());
+    out("lang.cd", SetCurrentDirectory("Ein langes Verzeichnis"));
+    n = GetCurrentDirectory(sizeof(b), b);
+    out("lang.cwd", n == strlen(b) && !strcmp(strrchr(b, '\\'), "\\Ein langes Verzeichnis"));
+    h = CreateFile(ln, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_NEW, 0, 0);
+    out("lang.neu", h != INVALID_HANDLE_VALUE);
+    out("lang.schreib", WriteFile(h, "0123456789", 10, &n, 0));
+    ft.dwLowDateTime = 0x3B5F6000; ft.dwHighDateTime = 0x01B9A3C5;
+    out("lang.zeit", SetFileTime(h, 0, 0, &ft));
+    out("lang.zeit.l", GetFileTime(h, 0, 0, &f2));
+    CloseHandle(h);
+    h = CreateFile(ln, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+    GetFileTime(h, 0, 0, &f2);
+    CloseHandle(h);
+    FileTimeToDosDateTime(&ft, (LPWORD)&n, (LPWORD)&m);
+    FileTimeToDosDateTime(&f2, (LPWORD)&fl, (LPWORD)&i);
+    out("lang.zeit.gleich", LOWORD(n) == LOWORD(fl) && LOWORD(m) == LOWORD(i));
+    h = CreateFile(ln, GENERIC_WRITE, 0, 0, CREATE_NEW, 0, 0);
+    out("lang.neu2", h != INVALID_HANDLE_VALUE);
+    out("lang.neu2.err", GetLastError());
+    out("lang.attr", GetFileAttributes("LANGER name MIT umlaut \xC4\xD6\xDC.dokument") != 0xFFFFFFFF);
+    h = FindFirstFile("*.Dokument", &fd);
+    out("lang.find", h != INVALID_HANDLE_VALUE);
+    out("lang.find.name", !strcmp(fd.cFileName, ln));
+    out("lang.find.kurz", fd.cAlternateFileName[0] && strlen(fd.cAlternateFileName) <= 12);
+    out("lang.find.groesse", fd.nFileSizeLow);
+    FindClose(h);
+    strcpy(c, fd.cAlternateFileName);
+    out("lang.kurz.attr", GetFileAttributes(c) != 0xFFFFFFFF);
+    out("lang.kurz", GetShortPathName(ln, b, sizeof(b)) == strlen(c) && !lstrcmpi(b, c));
+    out("lang.kurz.fehlt", GetShortPathName("Gibt es hier nicht.txt", b, sizeof(b)));
+    out("lang.kurz.err", GetLastError());
+    n = GetFullPathName(ln, sizeof(b), b, &q);
+    out("lang.voll", n == strlen(b) && !strcmp(q, ln));
+    n = GetShortPathName(b, c, sizeof(c));
+    out("lang.voll.kurz", n && !strchr(c, ' ') && GetFileAttributes(c) != 0xFFFFFFFF);
+    out("lang.ren", MoveFile(ln, "Neuer langer Name.txt"));
+    out("lang.ren.alt", GetFileAttributes(ln));
+    out("lang.ren.gross", MoveFile("Neuer langer Name.txt", "neuer LANGER name.TXT"));
+    h = FindFirstFile("*", &fd);
+    for (n = m = 0; h != INVALID_HANDLE_VALUE; ) {
+        n++;
+        m |= !strcmp(fd.cFileName, "neuer LANGER name.TXT");
+        if (!FindNextFile(h, &fd))
+            break;
+    }
+    FindClose(h);
+    out("lang.ren.name", m);
+    out("lang.anzahl", n);
+    /* loeschen waehrend der Suche */
+    for (i = 0; i < 5; i++) {
+        wsprintf(b, "Probe Nummer %d.lange", i);
+        CloseHandle(CreateFile(b, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0));
+    }
+    h = FindFirstFile("*.lange", &fd);
+    for (n = 0; h != INVALID_HANDLE_VALUE; ) {
+        n += DeleteFile(fd.cFileName);
+        if (!FindNextFile(h, &fd))
+            break;
+    }
+    FindClose(h);
+    out("lang.loesch", n);
+    CloseHandle(CreateFile("Zweite Datei.txt", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0));
+    out("lang.ex0", MoveFileEx("neuer LANGER name.TXT", "Zweite Datei.txt", 0));
+    out("lang.ex0.err", GetLastError());
+    out("lang.ex1", MoveFileEx("neuer LANGER name.TXT", "Zweite Datei.txt", MOVEFILE_REPLACE_EXISTING));
+    h = FindFirstFile("zweite datei.TXT", &fd);
+    out("lang.ex1.groesse", h != INVALID_HANDLE_VALUE ? fd.nFileSizeLow : 0xFFFFFFFF);
+    FindClose(h);
+    out("lang.such", SearchPath(".", "Zweite Datei", ".txt", sizeof(b), b, &q) == strlen(b) && !lstrcmpi(q, "Zweite Datei.txt"));
+    out("lang.del", DeleteFile("Zweite Datei.txt"));
+    SetCurrentDirectory("..");
+    out("lang.rd", RemoveDirectory("Ein langes Verzeichnis"));
+    out("lang.pfad", CreateFile("Kein Verzeichnis hier\\x.txt", GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0) == INVALID_HANDLE_VALUE);
+    out("lang.pfad.err", GetLastError());
+    out("lang.pfad.find", FindFirstFile("Kein Verzeichnis hier\\*.*", &fd) == INVALID_HANDLE_VALUE);
+    out("lang.pfad.find.err", GetLastError());
+    out("lang.vol", GetVolumeInformation(0, b, sizeof(b), &n, &m, &fl, c, sizeof(c)));
+    out("lang.vol.len", m);
+    out("lang.vol.fl", (fl & FS_CASE_IS_PRESERVED) != 0);
+}
+
 static void t_file(void)
 {
     HANDLE h, h2, mp;
@@ -458,6 +552,7 @@ static void t_file(void)
     h = FindFirstFile("*.XYZ", &fd);
     out("find.nix", h == INVALID_HANDLE_VALUE);
     out("find.nix.err", GetLastError());
+    lange_namen();
     /* Zeit */
     memset(&st, 0, sizeof(st));
     st.wYear = 1994; st.wMonth = 2; st.wDay = 28; st.wHour = 23; st.wMinute = 59; st.wSecond = 58;

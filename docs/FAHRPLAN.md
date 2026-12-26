@@ -256,7 +256,8 @@ Webseiten. RICHED32 (RTF-Textfeld), Listen, Bäume, Karteireiter und
 Spaltenköpfe in COMCTL32, Assistenten und die erweiterten Dialog- und
 Menüvorlagen ebenfalls seit 26.12.2026. Für Windows-95-Programme gibt es seit
 26.12.2026 ein Konzept mit Messung und den Stufen C1 bis C5 (`docs/WIN32S.md`
-„Windows-95-Programme (Win32c)“), umgesetzt ist davon noch nichts.
+„Windows-95-Programme (Win32c)“). C1 und C2 sind fertig: WinZip 6.3 packt und
+entpackt mit langen Namen, HTML Notepad speichert so. Threads (C3) sind offen.
 
 Vorschläge, noch nicht entschieden:
 

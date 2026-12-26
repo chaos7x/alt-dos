@@ -7,13 +7,18 @@
 
 soll.txt stammt aus einem Lauf von W32KTEST.EXE unter Wine 9.0. Von Hand
 gesetzt sind nur die beiden Zeilen `fenster.*`: Wine gibt nach 28 Ausnahmen
-quer durch eine Fensterprozedur auf, 2000 von 2000 ist das Ziel. Zeilen mit
+quer durch eine Fensterprozedur auf, 2000 von 2000 ist das Ziel; und
+`lang.ren.name`: Umbenennen nur in der Schreibung wirkt bei Windows, bei
+Wine nicht (Wine mit LC_ALL=C.UTF-8 starten, sonst keine Umlaute). Zeilen mit
 # haengen vom Rechner ab und zaehlen nicht. soll-u.txt: W32UTEST.EXE unter
 Wine 9.0, ohne Aenderung von Hand. Ebenso soll-c.txt (W32CTEST.EXE, CRTDLL;
 args* haengt von der Befehlszeile ab), soll-v.txt (W32VTEST.EXE, COMCTL32
 und VERSION), soll-l.txt (W32LTEST.EXE, Listen und Baeume in COMCTL32),
 soll-o.txt (W32OTEST.EXE, OLE32) soll-n.txt (W32NTEST.EXE, WSOCK32;
-dafuer muss gegen.py laufen) und soll-r.txt (W32RTEST.EXE, RICHED32).
+dafuer muss gegen.py laufen), soll-r.txt (W32RTEST.EXE, RICHED32) und
+soll-a.txt (W32ATEST.EXE, OLEAUT32;
+von Hand: Jahre 1930-2029 zweistellig wie das kurze Datum von Windows 95),
+soll-g.txt (W32GTEST.EXE, Menues, Regionen, Kurven, EMF).
 """
 import difflib
 import os

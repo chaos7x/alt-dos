@@ -241,6 +241,28 @@ OL HRESULT WINAPI OleConvertIStorageToOLESTREAM(void *stg, void *s)
     return E_NOTIMPL;
 }
 
+/* kleine Funktionen, die Programme fuer Windows 95 dazu importieren */
+OL HRESULT WINAPI CoFileTimeNow(FILETIME *t) { GetSystemTimeAsFileTime(t); return S_OK; }
+OL BOOL WINAPI IsValidInterface(void *o) { return o && !IsBadReadPtr(o, 4) && !IsBadReadPtr(*(void **)o, 12); }
+OL HRESULT WINAPI OleGetAutoConvert(const GID *a, GID *b)
+{
+    if (b)
+        *b = *a;
+    return REGDB_E_KEYMISSING;
+}
+OL HRESULT WINAPI OleDoAutoConvert(void *stg, GID *g)
+{
+    (void)stg; (void)g;
+    return REGDB_E_KEYMISSING;
+}
+OL HRESULT WINAPI OleCreateEmbeddingHelper(const GID *c, void *own, u32 fl, void *cf, const GID *i, void **o)
+{
+    (void)c; (void)own; (void)fl; (void)cf; (void)i;
+    if (o)
+        *o = 0;
+    return E_NOTIMPL;
+}
+
 BOOL WINAPI OlMain(HINSTANCE h, DWORD why, void *res)
 {
     (void)res;

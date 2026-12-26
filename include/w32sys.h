@@ -69,6 +69,30 @@ struct w32ut {
     unsigned long var[W32UT_NVAR];      /* Adressen der Zeiger            */
 };
 
+/* Aufbau wie in include/fapi_abi.h (dort 16-Bit-Kopf), Texte in OEM       */
+#pragma pack(push, 1)
+struct w32ent {                         /* fapi_dirent_s                  */
+    char           name[256];
+    unsigned char  attr;
+    unsigned long  size;
+    unsigned short date, time;
+    char           sname[13];           /* "" = name ist schon 8.3        */
+};
+struct w32vol {                         /* fapi_fsinfo, ab 40h fapi_label */
+    char           fs[10];
+    unsigned long  sectors;
+    unsigned short bsize, flags;
+    unsigned long  hidden;
+    unsigned char  ptype, disk, pad[40];
+    char           label[12];
+    unsigned long  serial;
+};
+struct w32hinfo {                       /* fapi_fhinfo                    */
+    unsigned short mask, attr, date, time;
+    unsigned long  size;
+};
+#pragma pack(pop)
+
 struct w32info {                        /* SysInfo -> Puffer              */
     unsigned long ram_kb, free_kb, swap_kb, swapfree_kb;
     unsigned long oemcp, drives, cpu;   /* cpu = 3, 4, 5 ...              */
@@ -84,7 +108,12 @@ struct w32info {                        /* SysInfo -> Puffer              */
    SysFail(Text)                         ebenso, Laden gescheitert
    SysExit(Rueckgabewert)
    SysDriveType(Nr)                      wie GetDriveType von Win16
+   SysEnt(n)                             Verzeichniseintrag, siehe gui/w32file.c
+   SysCurDir(Nr), SysVol(Nr), SysHInfo(Griff, setzen)     ebenda
+   SysExec(Anzeige)                      WinExec, Befehlszeile bei W32E_IO
    SysAlive(hInst)                       laeuft diese Task noch?
+   SysVer()                              gemeldete Windows-Version fuer den
+                                         Dateinamen bei W32E_IO, 0 = Win32s
    SysUtReg(struct w32ut *)              16-Bit-DLL laden, 0 = Fehler
    SysUtCall(struct w32ut *), SysUtFree(DLL)
    SysLog(Text)                          GUI.LOG                          */

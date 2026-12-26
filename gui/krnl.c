@@ -1555,7 +1555,7 @@ static void fh_dup(WORD h)
 static WORD f_reopen(WORD mode)
 {
     WORD k, h;
-    if (!hp_sel)
+    if (!hp_sel || fstrlen(fbuf) >= 79)         /* HP: 80 Byte Pfad      */
         return NK_E_INUSE;
     for (k = 0; k < NFH; k++)
         if (((mode & 0x70) ? HP(k)[HP_TASK] && (sh_read(HP(k)[HP_MODE], mode) || sh_both(HP(k)[HP_MODE], mode))
@@ -2623,18 +2623,20 @@ static void dos_int1(void FAR *rv)
         else { ok(r); del_gen++; fsc(ah << 8, fbuf); }
         return;
     case 0x56: {                                /* umbenennen/verschieben */
-        static char to[128];
+        static char to[FAPI_PATHLEN];           /* nah: DosMove          */
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         fstrncpy(to, MKFP(r->es, r->di), sizeof(to));
         rh_drop();
         if (ln_next) {                          /* langer Name aus dem   */
             static char __far von[FAPI_PATHLEN];    /* Dateidialog       */
-            static char lt[FAPI_PATHLEN];
+            static char __far kz[FAPI_PATHLEN];
             fstrncpy(von, fbuf, sizeof(von));
-            x = ln_new(to);
-            fstrncpy(lt, x ? fbuf : to, sizeof(lt));
+            fstrncpy(kz, to, sizeof(kz));
+            if (ln_new(to))
+                fstrncpy(to, fbuf, sizeof(to));
             fstrncpy(fbuf, von, sizeof(fbuf));
-            x = DosMove(fbuf, lt);
+            x = DosMove(fbuf, to);
+            fstrncpy(to, kz, sizeof(to));       /* fsc: Kurzname         */
         } else
             x = DosMove(fbuf, to);
         if (NK_FAILED(x)) err(r, derr(x));

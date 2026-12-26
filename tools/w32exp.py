@@ -17,7 +17,8 @@ feste Ordinalzahl.
     w32exp.py --ol DATEI.o ... -- QUELLE ... > ol.lnk
 
 OLE32, OLEAUT32 und OLEDLG (win32/ole/): "OL ... WINAPI Name(", davor OL_(n)
-fuer eine feste Ordinalzahl, und die Listen P0(Name) bis P7(Name); Importe
+fuer eine feste Ordinalzahl, und die Listen P0(Name) bis P7(Name) und V1(n, Name bis
+V5(n, Name; Importe
 Ot...@n aus W32OLE (gui/w32ole.c). WSOCK32 (win32/sock/) ebenso, dort nur
 OtSock aus W32SOCK (gui/w32sock.c).
 
@@ -54,8 +55,8 @@ for f in sys.argv[2:i]:
         n = d[m.start():m.start() + d[m.start() - 1]]
         if re.fullmatch(rb'_\w+@\d+', n):
             sym[n[1:n.index(b'@')].decode()] = n.decode()
-    for m in re.finditer(rb'\x0a_(wsprintfA)', d):      # WINAPIV: cdecl
-        sym['wsprintfA'] = '_wsprintfA'
+    for m in re.finditer(rb'\x0a_(wsprintf[AW])', d):   # WINAPIV: cdecl
+        sym[m[1].decode()] = '_' + m[1].decode()
 if sys.argv[1] == '--cc':
     for f in sys.argv[i + 1:]:
         t = open(f, encoding='latin-1').read()
@@ -68,7 +69,7 @@ if sys.argv[1] == '--ol':
     for f in sys.argv[i + 1:]:
         t = open(f, encoding='latin-1').read()
         for o, n in re.findall(r'^(?:OL_\((\d+)\) )?OL\b[^;{(]*?\bWINAPI\s+(\w+)\s*\(', t, re.M) + \
-                re.findall(r'^P[0-8](\()(\w+)\)', t, re.M):
+                re.findall(r'^P[0-8](\()(\w+)\)', t, re.M) + re.findall(r'^V[1-5]\((\d+), (\w+)', t, re.M):
             print("export %s%s='%s'" % (n, '.' + o if o.isdigit() else '', sym[n]))
         start = (re.findall(r'WINAPI (\w+Main)\(', t) or [start])[0]
     print("option start='%s'" % sym[start])
@@ -82,7 +83,8 @@ exp = set()
 for f in sys.argv[i + 1:]:
     t = open(f, encoding='latin-1').read()
     exp |= set(re.findall(r'^K32\b[^;{(]*?\bWINAPIV?\s+(\w+)\s*\(', t, re.M))
-    exp |= set(re.findall(r'^NOCON\((\w+)', t, re.M)) | set(re.findall(r'^NOWIDE\(\w+, -?\d, (\w+)', t, re.M)) | set(re.findall(r'^; K32 (\w+)', t, re.M))
+    exp |= set(re.findall(r'^NOCON\((\w+)', t, re.M)) | set(re.findall(r'^NOWIDE\(\w+, -?\w+, (\w+)', t, re.M)) | \
+        set(re.findall(r'^LAZY\d+\((\w+)', t, re.M)) | set(re.findall(r'^; K32 (\w+)', t, re.M))
 fehlt = sorted(exp - set(sym))
 if fehlt:
     sys.exit('w32exp.py: nicht in den Objektdateien: ' + ', '.join(fehlt))

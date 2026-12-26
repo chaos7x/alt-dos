@@ -1174,8 +1174,27 @@ static short dlg_symbol(HWND owner)
     return 0;
 }
 
+/* gemeldete Windows-Version (Win32-Programme): Eintrag je Dateiname, gelesen
+   von GetVersion in KERNEL32.DLL (docs/WIN32S.md) */
+static const char VKEY[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Windows-Version";
+static BYTE dw95;                       /* angekreuzt beim Oeffnen       */
+static short vname(char *o, const char *c)      /* Befehlszeile -> NAME.EXE */
+{
+    short k = 0;
+    char e = ' ';
+    if (*c == '"')
+        e = *c++;
+    for (; *c && *c != e; c++)
+        if (*c == '\\' || *c == ':')
+            k = 0;
+        else if (k < 39)
+            o[k++] = *c >= 'a' && *c <= 'z' ? *c - 32 : *c;
+    o[k] = 0;
+    return k;
+}
+
 /* Eigenschaften: Beschreibung 11, Befehlszeile 12, Arbeitsverzeichnis 15,
-   Taste 16, Als Symbol 23, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
+   Taste 16, Als Symbol 23, Windows 95 24, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
 static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     (void)lp;
@@ -1185,6 +1204,8 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiSetDlgItemText(h, 15, d4);
         GuiSetDlgItemText(h, 16, d5);
         GuiCheckDlgButton(h, 23, dmin);
+        dw95 = vname(tmp, d2) && GuiRegGetDword(VKEY, tmp, 0) >= 0x400;
+        GuiCheckDlgButton(h, 24, dw95);
         dhi = 0;
         {                                       /* Vorschau wie im Fenster */
             struct item t;
@@ -1200,7 +1221,7 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (r_edit >= 4) {
             short k;
-            static const short ids[] = { 11, 15, 16, 23, 31, 0 };
+            static const short ids[] = { 11, 15, 16, 23, 24, 31, 0 };
             for (k = 0; ids[k]; k++)
                 GuiEnableWindow(GuiGetDlgItem(h, ids[k]), 0);
         }
@@ -1252,6 +1273,11 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiGetDlgItemText(h, 11, d1, sizeof(d1));
         GuiGetDlgItemText(h, 12, d2, sizeof(d2));
         GuiGetDlgItemText(h, 15, d4, sizeof(d4));
+        {
+            BYTE n = (BYTE)(GuiIsDlgButtonChecked(h, 24) != 0);
+            if (n != dw95 && vname(tmp, d2))
+                GuiRegSetDword(VKEY, tmp, n ? 0x400 : 0);
+        }
         dmin = (BYTE)(GuiIsDlgButtonChecked(h, 23) != 0);
     }
     if (wp == IDOK || wp == IDCANCEL) {
@@ -1277,6 +1303,7 @@ static short dlg_item(const char *title)
     DlgItem(&d, 8, 58, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "&Tastenkombination:");
     DlgItem(&d, 86, 56, 110, 12, 16, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
     DlgItem(&d, 86, 74, 100, 12, 23, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "Als &Symbol");
+    DlgItem(&d, 86, 86, 100, 12, 24, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "Meldet &Windows 95");
     DlgItem(&d, 12, 78, 20, 20, 40, SS_ICON, "STATIC", "");
     DlgItem(&d, 204, 8, 66, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
     DlgItem(&d, 204, 26, 66, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");

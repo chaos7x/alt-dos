@@ -5847,6 +5847,17 @@ Win16-Testreihe 0 ungeklärt. In 86Box auf dem 386DX/40 mit 4 MB (6.8) und
 auf dem 286/25 mit 16 MB (5.8): dieselben Schritte auf FAT ohne Hook,
 Speichern in Notizen.
 
+### Mehrere Dateien wählen (26.12.2026, 6.8)
+
+`OFN_ALLOWMULTISELECT` fehlte ganz, auch für Win16-Programme: Der Dialog ließ
+nur eine Datei zu. Jetzt gehen mehrere, das Programm bekommt wie unter
+Windows 3.1 „Verzeichnis Name Name …“ mit 8.3-Namen. Mit `OFN_EXPLORER`
+(32-Bit-Programme) trennt eine Null statt des Leerzeichens, die Namen sind
+lang. Übergibt ein Programm `nFilterIndex` 0, steht nach „OK“ 1 darin, wenn es
+kein eigenes Filter hat. INT 21h 56h (Umbenennen) nimmt außerdem Zielpfade über 127 Zeichen.
+Geprüft mit 32-Bit-Programmen (WinZip 6.3, HTML Notepad) in QEMU, mit einem
+Win16-Programm die Mehrfachauswahl noch nicht.
+
 ## Kleine Lücken in USER, gefunden mit Win32s (25.12.2026, 6.8)
 
 Der Vergleich der Win32-Schicht mit Wine (`docs/WIN32S.md` „Stand W2“) zeigte

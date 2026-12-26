@@ -584,10 +584,85 @@ mit RTL8139). Den Assistenten zeigt `W32VTEST /S` zum Bedienen von Hand; mit
 der Tastatur in QEMU durchgeblättert. Ein fremdes Programm mit Assistent oder
 `DIALOGEX` ist noch nicht geprüft.
 
+## Stand C1 und C2: kleine Funktionen, lange Dateinamen (26.12.2026)
+
+Auftrag des Nutzers (26.12.2026): „C1 und C2: Funktionen, lange Namen“, die
+ersten beiden Stufen aus „Windows-95-Programme (Win32c)“ unten. Threads (C3)
+gehören nicht dazu. WinZip 6.3 packt und entpackt mit langen Namen, HTML
+Notepad speichert so. Von den 66 Programmen der Stichprobe finden 46 alle
+Funktionen (vorher 19).
+
+### Die Teile
+
+| Teil | Quelle | Inhalt |
+|---|---|---|
+| Lange Namen | `gui/w32file.c`, `win32/k32file.c` | Suchen, aktuelles Verzeichnis, kurzer und langer Pfad, Laufwerksangaben und Dateizeiten direkt über die FAPI; Öffnen, Löschen und Umbenennen bleiben bei INT 21h, das lange Pfade annimmt |
+| Kleine Funktionen | `win32/k32w95.c`, `win32/k32misc.c`, `win32/k32lz.c`, `gui/w32w95.c` | `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle`, Menüs, Regionen, Ordnerwahl, `SHFileOperation` und andere; Konsole und asynchrone Dateien melden einen Fehler |
+| `W32GDI.DLL` | `win32/gdi/` | Selten Gebrauchtes, geladen erst beim ersten Aufruf (`win32/k32lazy.c`): Pfade und Umrechnungen von GDI32, EMF in einfacher Form, Bilderliste des Systems und Ordnerbaum der Shell (`gdishell.c`) |
+| OLEAUT32 | `win32/ole/oavar.c`, `oaarr.c` | `VARIANT` umwandeln, Datum, Währung, Felder (`SAFEARRAY`) |
+| Dateidialog | `gui/commdlg.c`, `gui/w32dlg.c` | Mehrfachauswahl, Haken und eigene Felder wie im Explorer-Dialog (`OFN_EXPLORER`, `CDN_*`, `CDM_*`) |
+
+Nachgeahmt ist das Verhalten, nicht das Aussehen: Der Dateidialog bleibt
+unserer, die eigenen Felder eines Programms stehen darunter.
+
+### Gemeldete Windows-Version
+
+Ohne Eintrag meldet `GetVersion` weiter Win32s 1.30. Im Programm-Manager
+schaltet „Meldet Windows 95“ (Datei, Eigenschaften) ein Programm auf
+Windows 95 (4.0) um. Gespeichert ist das nach Dateinamen in der Registry,
+`HKEY_LOCAL_MACHINE\SOFTWARE\AT-DOS\Windows-Version`, etwa `WINZIP32.EXE` =
+DWORD 400h; ohne Wert oder mit 0 gilt Win32s. WinZip braucht den Eintrag, sein
+Setup (`SETUP.EXE`) auch. Die Regel nach dem Kopf der EXE kommt erst mit C3.
+
+### Was echte Programme verlangt haben
+
+- **WinZip, Ordnerbaum**: `TVM_GETITEM` liefert `lParam` immer, auch ohne
+  `TVIF_PARAM`; `BindToObject` mit leerem Namen muss scheitern, sonst steht
+  der Arbeitsplatz doppelt da.
+- **WinZip, Hinzufügen**: liest seine Felder erst bei der registrierten
+  Nachricht `commdlg_FileNameOK`, die nach `CDN_FILEOK` kommt.
+- **HTML Notepad**: hält `nFilterIndex` 0 nach dem Dialog für einen Abbruch.
+  Der Dialog setzt jetzt 1, wenn das Programm 0 übergibt.
+- **WinZip mit 4 MB**: brach das Entpacken bei der zweiten Datei ab, weil der
+  Kernel bei knappem Speicher keine langen Namen mehr fand
+  (`docs/DATEISYSTEME.md` „Lange Namen bei knappem Speicher“).
+- **Ohne Haken und Vorlage** liefert der Dialog 32-Bit-Programmen immer lange
+  Namen, wie der von Windows 95.
+- Zur Fehlersuche: `win32/k32ldr.c` mit `-dK32TRACE` übersetzt schreibt die
+  Aufrufe von `KERNEL32.DLL` nach GUI.LOG.
+
+Auf FAT-Laufwerken ohne lange Namen legt AT-DOS diese in `EA DATA. SF` ab
+(`LONGNAMES=AUTO`), `mdir` zeigt dort nur 8.3.
+
+### Geprüft
+
+| Prüfprogramm | Werte | Inhalt |
+|---|---|---|
+| `W32KTEST` | 291 | dazu lange Namen, `MoveFile`, Suchen |
+| `W32ATEST` (neu) | 388 | OLEAUT32: Umwandlungen, Datum, Währung, Felder |
+| `W32GTEST` (neu) | 95 | `W32GDI.DLL`: Pfade, EMF, Regionen |
+
+Sollwerte aus Wine 9.0 (`soll-a.txt`, `soll-g.txt`). Diese drei und U, C, V,
+L und O in QEMU und in 86Box (386DX/40 mit 4 MB, P3B-F) ohne Abweichung, R
+und N in QEMU; C in 86Box ohne Argumente aufgerufen, daher ohne die Werte
+`args`. Win16-Testreihe in QEMU: 0 ungeklärt.
+
+WinZip 6.3 in QEMU: einrichten, Archiv öffnen, Dateien hinzufügen (auch
+mehrere, mit den eigenen Feldern des Dialogs), in einen neuen Ordner samt
+Unterordner entpacken. Auf dem 386DX/40 mit 4 MB in 86Box Archiv geöffnet und
+mit Unterordner entpackt. HTML Notepad 2.95 in QEMU: Seite unter langem
+Namen gespeichert, `DIR` zeigt ihn.
+
+Nicht geprüft: `SHFileOperation`, Installationsprogramme außer dem von
+WinZip. Für den Ordnerbaum und die Mehrfachauswahl gibt es keine
+Prüfreihe, nur WinZip und ein eigenes kleines Programm. Dass 46 Programme
+alle Funktionen finden, heißt nicht, dass sie alle laufen.
+
 ## Windows-95-Programme (Win32c)
 
 Konzept vom 26.12.2026, Auftrag des Nutzers („Lücken und Konzept“). Nur
-6.8, nur `main`. **Umgesetzt ist davon noch nichts.** Gemessen ist, was als
+6.8, nur `main`. **C1 und C2 sind umgesetzt** (oben „Stand C1 und C2“), der
+Text hier ist der Stand davor. C3 bis C5 sind offen. Gemessen ist, was als
 gemessen dasteht, alles andere ist geschätzt. „Win32c“ nannte Microsoft den
 Teil der Win32-Schnittstelle, den Windows 95 kann.
 
@@ -831,8 +906,8 @@ jedes auf einmal „Windows 95“ zu sehen bekommen.
 
 | Stufe | Inhalt | geschätzt | fertig, wenn |
 |---|---|---|---|
-| **C1 Kleine Funktionen** | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 30 der 66 Programme finden alle Funktionen |
-| **C2 Lange Namen** | Dateidienste über die FAPI, Dialoge, Laufwerksangaben | 600–900 Zeilen | WinZip packt ein Archiv mit langen Namen richtig aus, HTML Notepad speichert so |
+| **C1 Kleine Funktionen** (fertig 26.12.2026) | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 30 der 66 Programme finden alle Funktionen |
+| **C2 Lange Namen** (fertig 26.12.2026) | Dateidienste über die FAPI, Dialoge, Laufwerksangaben | 600–900 Zeilen | WinZip packt ein Archiv mit langen Namen richtig aus, HTML Notepad speichert so |
 | **C3 Threads** | Umschlag je Thread, Umschaltung, Unterbrechen, Warten und Sperren, Version 4.0 nach dem Kopf der EXE | 1.500–2.500 Zeilen, kleiner Teil im Kernel | eigenes `W32TTEST` gleich Wine; ein rechnender Thread lässt das Fenster bedienbar; Win16-Testreihe und alle bisherigen Prüfprogramme unverändert, Zahlen aus W0 höchstens 5 % schlechter |
 | **C4 Shell und Rest** | `SHBrowseForFolder`, Pfade und Bézier, EMF vollständig, W-Funktionen nach Bedarf | 1.500–3.000 Zeilen | 10 fremde Programme der Stichprobe einmal ganz bedient |
 | **C5 Word 95**, danach das übrige Office 95 | was die Messung dann zeigt | nicht schätzbar | Word 95 öffnet, speichert und druckt auf dem 386DX/40 mit 16 MB |

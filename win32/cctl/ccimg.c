@@ -536,3 +536,6 @@ CC HIMAGELIST WINAPI ImageList_GetDragImage(POINT *p, POINT *q)
     if (q) q->x = dr.hx, q->y = dr.hy;
     return dr.il;
 }
+/* Liste in einen OLE-Strom schreiben und daraus lesen: gibt es hier nicht */
+CC HIMAGELIST WINAPI ImageList_Read(void *stm) { (void)stm; return 0; }
+CC BOOL WINAPI ImageList_Write(HIMAGELIST h, void *stm) { (void)h; (void)stm; return FALSE; }

@@ -255,6 +255,57 @@ OL DWORD WINAPI VerLanguageNameA(DWORD lang, LPSTR b, DWORD n)
     return GetLocaleInfoA(lang & 0xFFFF, LOCALE_SLANGUAGE, b, n) ? lstrlenA(b) : 0;
 }
 
+/* Datei einrichten: neuere bleiben stehen (VIF_SRCOLD), ausser mit
+   VIFF_FORCEINSTALL. Eine alte unter gleichem Namen in cur wird geloescht,
+   wenn sie woanders liegt und VIFF_DONTDELETEOLD fehlt */
+static void join(char *o, const char *d, const char *f)
+{
+    int n = 0;
+    if (d) {
+        lstrcpynA(o, d, MAX_PATH);
+        n = lstrlenA(o);
+        if (n && o[n - 1] != '\\' && o[n - 1] != ':')
+            o[n++] = '\\';
+    }
+    lstrcpynA(o + n, f, MAX_PATH - n);
+}
+static BOOL fvers(const char *f, u32 *v)
+{
+    static u8 b[4096];
+    void *p;
+    UINT n;
+    DWORD h, k = GetFileVersionInfoSizeA(f, &h);
+    if (!k || k > sizeof(b) || !GetFileVersionInfoA(f, 0, k, b) || !VerQueryValueA(b, "\\", &p, &n))
+        return FALSE;
+    v[0] = ((u32 *)p)[2];               /* dwFileVersionMS, LS            */
+    v[1] = ((u32 *)p)[3];
+    return TRUE;
+}
+OL DWORD WINAPI VerInstallFileA(UINT fl, LPSTR src, LPSTR dst, LPSTR sdir, LPSTR ddir, LPSTR cdir, LPSTR tmp, PUINT nt)
+{
+    char s[MAX_PATH], d[MAX_PATH], c[MAX_PATH];
+    u32 a[2], b[2];
+    (void)tmp;
+    if (nt)
+        *nt = 0;
+    join(s, sdir, src);
+    join(d, ddir, dst);
+    if (GetFileAttributesA(s) == 0xFFFFFFFFUL)
+        return 0x10000L;                /* VIF_CANNOTREADSRC              */
+    if (!(fl & 1) && fvers(d, b) && (!fvers(s, a) || a[0] < b[0] || a[0] == b[0] && a[1] < b[1]))
+        return 4 | 1;                   /* VIF_SRCOLD | VIF_TEMPFILE      */
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && GetFileAttributesA(d) & FILE_ATTRIBUTE_READONLY)
+        return 0x40;                    /* VIF_WRITEPROT                  */
+    if (!CopyFileA(s, d, FALSE))
+        return GetLastError() == ERROR_SHARING_VIOLATION ? 0x80 : 0x800;        /* INUSE, CANNOTCREATE */
+    if (!(fl & 2) && cdir && *cdir && ddir && lstrcmpiA(cdir, ddir)) {
+        join(c, cdir, dst);
+        if (GetFileAttributesA(c) != 0xFFFFFFFFUL && !DeleteFileA(c))
+            return 0x1000;              /* VIF_CANNOTDELETECUR            */
+    }
+    return 0;
+}
+
 BOOL WINAPI VeMain(HINSTANCE h, DWORD why, void *res)
 {
     (void)res;

@@ -511,8 +511,8 @@ static BOOL getitem(HWND h, struct tv *d, TVITEMA *q)
     if (q->mask & TVIF_IMAGE)         q->iImage = image(h, d, n, 0);
     if (q->mask & TVIF_SELECTEDIMAGE) q->iSelectedImage = image(h, d, n, 1);
     if (q->mask & TVIF_CHILDREN)      q->cChildren = haskids(h, d, n);
-    if (q->mask & TVIF_PARAM)         q->lParam = n->lp;
-    q->state = n->st;                   /* auch ohne TVIF_STATE           */
+    q->lParam = n->lp;                  /* beides auch ohne TVIF_PARAM und */
+    q->state = n->st;                   /* TVIF_STATE (WinZip 6.3)        */
     return TRUE;
 }
 static BOOL setitem(HWND h, struct tv *d, const TVITEMA *q)

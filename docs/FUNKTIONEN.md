@@ -222,7 +222,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Spaltenköpfe und Assistenten wie Windows 95; Dialoge und Menüs dürfen
   `DIALOGEX`/`MENUEX` sein. Prüfprogramme `\DEMO\W32TEST.EXE`,
   `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE`,
-  `W32LTEST.EXE`, `W32OTEST.EXE`, `W32NTEST.EXE` und `W32RTEST.EXE` (`docs/WIN32S.md`)
+  `W32LTEST.EXE`, `W32OTEST.EXE`, `W32NTEST.EXE`, `W32RTEST.EXE`,
+  `W32ATEST.EXE` und `W32GTEST.EXE` (`docs/WIN32S.md`)
+- Programme für Windows 95 (6.8, erste Stufen): 32-Bit-Programme sehen lange
+  Dateinamen, der Dateidialog kann Mehrfachauswahl und eigene Felder der
+  Programme, und im Programm-Manager lässt sich je Programm „Meldet
+  Windows 95“ einschalten. WinZip 6.3 und HTML Notepad laufen; Programme mit
+  Threads noch nicht (`docs/WIN32S.md` „Stand C1 und C2“)
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich

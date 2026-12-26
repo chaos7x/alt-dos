@@ -252,7 +252,9 @@ Wine (siehe unten), die Struktur der Hives wie NT:
   `Microsoft\Windows\CurrentVersion` mit den Werten, die Programme
   abfragen (Version, Pfade) – nötig für Wine/Win32, Inhalt beim Anlegen
   aus einer Vorlage wie `wine.inf` bzw. `hivesft.inf` von ReactOS.
-  Eigene Einstellungen unter `SOFTWARE\AT-DOS\…`.
+  Eigene Einstellungen unter `SOFTWARE\AT-DOS\…`, dort auch
+  `Windows-Version`: Dateiname eines 32-Bit-Programms = DWORD 400h meldet ihm
+  Windows 95 (6.8, `docs/WIN32S.md` „Gemeldete Windows-Version“).
 - `HKEY_LOCAL_MACHINE\HARDWARE`: flüchtig, beim Start des Dienstes aus
   DosSysInfo/DosBusInfo gefüllt (`DESCRIPTION\System`, CPU, PCI, wie
   NTDETECT unter NT) – MSD und Win32-Programme lesen dort.

@@ -301,6 +301,52 @@ no:
     return 0;
 }
 
+#ifdef K32TRACE
+/* Fehlersuche: jeder Aufruf in KERNEL32 mit Ruecksprung und Argumenten ins
+   GUI.LOG (uebersetzen mit -dK32TRACE) */
+static void __stdcall ktrace(const char *n, u32 *r)
+{
+    static const char hx[] = "0123456789ABCDEF";
+    char b[200];
+    u32 i, k = 4, j;
+    scpy(b, "K32 ", 5);
+    for (i = 8; i < 13; i++) {
+        for (j = 28; (long)j >= 0; j -= 4)
+            b[k++] = hx[(r[i] >> j) & 15];
+        b[k++] = ' ';
+        if (i == 8) {
+            scpy(b + k, n, 40);
+            k = slen(b);
+            b[k++] = ' ';
+        }
+    }
+    b[k] = 0;
+    if (r[9] > 0x400000 && !IsBadReadPtr((void *)r[9], 1) && *(char *)r[9] > 32)
+        scpy(b + k, (char *)r[9], 50);
+    if (r[10] > 0x400000 && !IsBadReadPtr((void *)r[10], 1) && *(char *)r[10] > 32) {
+        k += slen(b + k);
+        b[k++] = '|';
+        scpy(b + k, (char *)r[10], 50);
+    }
+    SysLog(b);
+}
+static u32 relay(const char *n, u32 a)
+{
+    static u8 *p, *e;
+    u32 r;
+    if (p + 32 > e) {
+        p = VirtualAlloc(0, 0x4000, MEM_COMMIT, PAGE_READWRITE);
+        e = p + 0x4000;
+    }
+    r = (u32)p;
+    *p++ = 0x60; *p++ = 0x54;           /* pushad; push esp               */
+    *p++ = 0x68; *(u32 *)p = (u32)n; p += 4;
+    *p++ = 0xE8; *(u32 *)p = (u32)ktrace - (u32)(p + 4); p += 4;
+    *p++ = 0x61;
+    *p++ = 0xE9; *(u32 *)p = a - (u32)(p + 4); p += 4;
+    return r;
+}
+#endif
 static void unref(struct mod *m);
 static BOOL imports(struct mod *m)
 {
@@ -334,6 +380,10 @@ static BOOL imports(struct mod *m)
                 ok = FALSE;
                 continue;
             }
+#ifdef K32TRACE
+            if ((u32)s >= 0x10000 && a > W32_K32BASE && a < W32_K32BASE + 0x40000)
+                a = relay(s, a);
+#endif
             *iat = a;
         }
     }

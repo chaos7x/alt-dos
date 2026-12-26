@@ -1132,6 +1132,7 @@ static DWORD __far __cdecl u_CallNextHookEx(DWORD hh, DWORD code, DWORD w, DWORD
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_msgtab[] = {      /* USER32                 */
     F("SendMessageA", u_SendMessage, 4),
+    F("SendNotifyMessageA", u_SendMessage, 4),
     F("SendDlgItemMessageA", u_SendDlgItemMessage, 5),
     F("PostMessageA", u_PostMessage, 4),
     F("DefWindowProcA", u_DefWindowProc, 4),

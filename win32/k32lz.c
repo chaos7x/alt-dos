@@ -214,8 +214,9 @@ K32 INT WINAPI GetExpandedNameA(LPSTR s, LPSTR d)
 }
 
 /* ---- SHELL32: Speicher und Ordnerwahl ------------------------------------------------
-   Ein ITEMIDLIST ist hier ein Block mit dem Pfad: Groesse, Text, 0 - nur
-   SHGetPathFromIDList soll hineinsehen */
+   ITEMIDLIST: { u16 Laenge; u8 Art; Name, 0 } ..., Arten 'C' Arbeitsplatz,
+   'D' Laufwerk "C:\\", 'F' Datei oder Verzeichnis; den Namensraum dazu gibt
+   win32/gdi/gdishell.c */
 typedef struct imal { const void *const *v; } IMAL;
 static HRESULT WINAPI im_qi(IMAL *t, const GUID *g, void **p) { (void)g; *p = t; return 0; }
 static DWORD WINAPI im_ref(IMAL *t) { (void)t; return 1; }
@@ -240,14 +241,57 @@ static const void *const im_v[9] = {
 static IMAL im = { im_v };
 K32 HRESULT WINAPI SHGetMalloc(IMAL **p) { *p = &im; return 0; }
 
-K32 BOOL WINAPI SHGetPathFromIDListA(const u16 *id, LPSTR p)
+K32 BOOL WINAPI SHGetPathFromIDListA(const u8 *id, LPSTR p)
 {
-    if (!id || *id < 3) {
-        p[0] = 0;
-        return FALSE;
+    u32 n = 0;
+    BOOL ok = FALSE;
+    p[0] = 0;
+    for (; id && *(const u16 *)id; id += *(const u16 *)id) {
+        if (id[2] == 'D')
+            n = 0, ok = TRUE;
+        else if (id[2] != 'F' || !ok)
+            continue;
+        if (n && p[n - 1] != '\\' && n < MAX_PATH - 1)
+            p[n++] = '\\';
+        scpy(p + n, (const char *)id + 3, MAX_PATH - n);
+        n += slen(p + n);
     }
-    scpy(p, (const char *)(id + 1), MAX_PATH);
-    return TRUE;
+    return ok;
+}
+static u8 *id_add(u8 *o, char art, const char *s, u32 n)
+{
+    *(u16 *)o = (u16)(n + 4);
+    o[2] = art;
+    scpy((char *)o + 3, s, n + 1);
+    return o + n + 4;
+}
+/* Arbeitsplatz, Laufwerk und Verzeichnisse zu einem vollen Pfad */
+static void *id_of(const char *s)
+{
+    u8 *id = HeapAlloc(heap0, HEAP_ZERO_MEMORY, 4 * slen(s) + 24), *o = id;
+    char d[4];
+    u32 n;
+    if (!id)
+        return 0;
+    o = id_add(o, 'C', "", 0);
+    if (s[0] && s[1] == ':') {
+        d[0] = s[0];
+        d[1] = ':';
+        d[2] = '\\';
+        d[3] = 0;
+        o = id_add(o, 'D', d, 3);
+        s += 2;
+        while (*s) {
+            while (*s == '\\')
+                s++;
+            for (n = 0; s[n] && s[n] != '\\'; n++)
+                ;
+            if (n)
+                o = id_add(o, 'F', s, n);
+            s += n;
+        }
+    }
+    return id;
 }
 
 struct browse {                         /* BROWSEINFOA                    */
@@ -361,7 +405,7 @@ static u16 *br_item(u16 *q, u32 st, int x, int y, int cx, int cy, int id, u16 cl
 K32 void *WINAPI SHBrowseForFolderA(struct browse *p)
 {
     static u32 buf[96];
-    u16 *q = (u16 *)buf, *id;
+    u16 *q = (u16 *)buf;
     HMODULE u = GetModuleHandleA("USER32");
     INT_PTR (WINAPI *dlg)(HINSTANCE, const void *, HWND, DLGPROC, LPARAM);
     char cur[MAX_PATH];
@@ -397,11 +441,146 @@ K32 void *WINAPI SHBrowseForFolderA(struct browse *p)
         for (; n && br_dir[n - 1] != '\\'; n--)
             ;
         scpy(p->name, br_dir + n, MAX_PATH);
-        n = slen(br_dir);
     }
-    if ((id = HeapAlloc(heap0, HEAP_ZERO_MEMORY, n + 6)) != 0) {
-        id[0] = (u16)(n + 4);
-        scpy((char *)(id + 1), br_dir, n + 1);
-    }
-    return id;
+    return id_of(br_dir);
 }
+
+/* besondere Ordner: Desktop, Arbeitsplatz, Schriften */
+K32 HRESULT WINAPI SHGetSpecialFolderLocation(HWND h, int n, void **p)
+{
+    char b[MAX_PATH];
+    (void)h;
+    *p = 0;
+    if (!(n & 0xFF))                    /* Desktop: leere Liste           */
+        return (*p = HeapAlloc(heap0, HEAP_ZERO_MEMORY, 2)) != 0 ? 0 : 0x8007000EL;
+    if ((n & 0xFF) == 0x11)             /* Arbeitsplatz                   */
+        return (*p = id_of("")) != 0 ? 0 : 0x8007000EL;
+    if ((n & 0xFF) != 0x14)
+        return 0x80070057L;             /* E_INVALIDARG                   */
+    GetWindowsDirectoryA(b, sizeof(b));
+    scpy(b + slen(b), "\\FONTS", 8);
+    return (*p = id_of(b)) != 0 ? 0 : 0x8007000EL;
+}
+K32 VOID WINAPI SHChangeNotify(LONG ev, UINT fl, const void *a, const void *b) { (void)ev; (void)fl; (void)a; (void)b; }
+K32 VOID WINAPI SHAddToRecentDocs(UINT fl, const void *p) { (void)fl; (void)p; }
+
+/* ---- SHFileOperation: ohne Fortschrittsanzeige und Rueckfragen ------------------------
+   pFrom: mehrere Namen, auch mit Platzhaltern, am Ende zwei Nullen */
+#pragma pack(push, 1)
+struct fop {
+    HWND h;
+    UINT fn;                            /* 1 verschieben, 2 kopieren, 3 loeschen, 4 umbenennen */
+    const char *from, *to;
+    WORD fl;                            /* 1 mehrere Ziele, 80h nur Dateien */
+    BOOL abort;
+    void *map;
+    LPCSTR title;
+};
+#pragma pack(pop)
+static void fo_join(char *o, const char *d, const char *f)
+{
+    u32 n;
+    scpy(o, d, MAX_PATH);
+    n = slen(o);
+    if (n && o[n - 1] != '\\' && o[n - 1] != ':' && n < MAX_PATH - 1)
+        o[n++] = '\\';
+    scpy(o + n, f, MAX_PATH - n);
+}
+static DWORD fo_one(UINT fn, const char *a, const char *b);
+/* alles, was auf dir\mask passt, nach b (Verzeichnis) */
+static DWORD fo_all(UINT fn, const char *dir, const char *mask, const char *b, WORD fl)
+{
+    WIN32_FIND_DATAA *d = HeapAlloc(heap0, 0, sizeof(*d) + 2 * MAX_PATH);
+    char *x = (char *)(d + 1), *y = x + MAX_PATH;
+    HANDLE h;
+    DWORD e = 0;
+    if (!d)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    fo_join(x, dir, mask);
+    if ((h = FindFirstFileA(x, d)) == INVALID_HANDLE_VALUE)
+        e = GetLastError();
+    else {
+        do {
+            if (d->cFileName[0] == '.' && (!d->cFileName[1] || (d->cFileName[1] == '.' && !d->cFileName[2])))
+                continue;
+            if ((fl & 0x80) && (d->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                continue;
+            fo_join(x, dir, d->cFileName);
+            if (b)
+                fo_join(y, b, d->cFileName);
+            e = fo_one(fn, x, b ? y : 0);
+        } while (!e && FindNextFileA(h, d));
+        FindClose(h);
+    }
+    HeapFree(heap0, 0, d);
+    return e;
+}
+static DWORD fo_one(UINT fn, const char *a, const char *b)
+{
+    DWORD at = GetFileAttributesA(a), e;
+    BOOL dir = at != 0xFFFFFFFFUL && (at & FILE_ATTRIBUTE_DIRECTORY);
+    if (at == 0xFFFFFFFFUL)
+        return GetLastError();
+    if ((fn == 1 || fn == 4) && MoveFileA(a, b))
+        return 0;
+    if (fn == 4)
+        return GetLastError();
+    if (dir) {
+        if (b) {                        /* nicht in sich selbst hinein    */
+            u32 n = slen(a), i;
+            for (i = 0; i < n && (a[i] == b[i] || ((a[i] ^ b[i]) == 32 && (a[i] | 32) >= 'a')); i++)
+                ;
+            if (i == n && (!b[n] || b[n] == '\\'))
+                return ERROR_ACCESS_DENIED;
+            if (!CreateDirectoryA(b, 0) && GetFileAttributesA(b) == 0xFFFFFFFFUL)
+                return GetLastError();
+        }
+        e = fo_all(fn, a, "*", b, 0);
+        if (e == ERROR_FILE_NOT_FOUND || e == ERROR_NO_MORE_FILES)
+            e = 0;
+        return e || fn == 2 || RemoveDirectoryA(a) ? e : GetLastError();
+    }
+    if (b && !CopyFileA(a, b, FALSE))
+        return GetLastError();
+    return fn == 2 || DeleteFileA(a) ? 0 : GetLastError();
+}
+K32 int WINAPI SHFileOperationA(struct fop *f)
+{
+    const char *a, *b = f->to, *q;
+    char d[MAX_PATH], t[MAX_PATH];
+    DWORD e = 0, at;
+    u32 k;
+    BOOL viele, joker;
+    f->abort = FALSE;
+    if (!f->from || f->fn < 1 || f->fn > 4 || (f->fn != 3 && !b))
+        return ERROR_INVALID_PARAMETER;
+    viele = f->from[slen(f->from) + 1] != 0;
+    for (a = f->from; *a && !e; a += slen(a) + 1) {
+        GetFullPathNameA(a, sizeof(d), d, 0);   /* absolut: sonst loescht ein leerer Name zu viel */
+        for (k = 0, joker = FALSE, q = d; *q; q++) {
+            if (*q == '*' || *q == '?')
+                joker = TRUE;
+            if (*q == '\\')
+                k = (u32)(q - d) + 1;
+        }
+        if (joker) {
+            char m[MAX_PATH];
+            scpy(m, d + k, sizeof(m));
+            d[k > 3 ? k - 1 : k] = 0;
+            e = fo_all(f->fn, d, m, f->fn == 3 ? 0 : b, f->fl);
+        } else if (f->fn == 3)
+            e = d[k] ? fo_one(3, d, 0) : ERROR_ACCESS_DENIED;   /* nie ein ganzes Laufwerk */
+        else {
+            at = GetFileAttributesA(b);
+            if (!(f->fl & 1) && f->fn != 4 && (viele || (at != 0xFFFFFFFFUL && (at & FILE_ATTRIBUTE_DIRECTORY))))
+                fo_join(t, b, d + k);
+            else
+                GetFullPathNameA(b, sizeof(t), t, 0);
+            e = fo_one(f->fn, d, t);
+        }
+        if (f->fl & 1)
+            b += slen(b) + 1;
+    }
+    return (int)e;
+}
+K32 int WINAPI SHFileOperation(struct fop *f) { return SHFileOperationA(f); }

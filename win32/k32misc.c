@@ -329,31 +329,88 @@ K32 BOOL WINAPI SetThreadPriority(HANDLE h, int p) { (void)h; (void)p; return TR
 K32 int WINAPI GetThreadPriority(HANDLE h) { (void)h; return THREAD_PRIORITY_NORMAL; }
 K32 DWORD WINAPI SuspendThread(HANDLE h) { (void)h; err(ERROR_CALL_NOT_IMPLEMENTED); return 0xFFFFFFFFUL; }
 K32 DWORD WINAPI ResumeThread(HANDLE h) { (void)h; err(ERROR_CALL_NOT_IMPLEMENTED); return 0xFFFFFFFFUL; }
+/* Programm vorn in einer Befehlszeile: Laenge ohne Anfuehrungszeichen, *rest
+   dahinter. Ohne Anfuehrungszeichen gilt wie bei Windows der kuerzeste
+   Anfang bis zu einem Leerzeichen, den es als Datei gibt */
+static u32 prog_word(const char *c, const char **rest)
+{
+    char b[MAX_PATH + 4];
+    u32 i, n, first = 0;
+    if (*c == '"') {
+        for (i = 1; c[i] && c[i] != '"'; i++)
+            ;
+        *rest = c[i] ? c + i + 1 : c + i;
+        return i - 1;
+    }
+    for (i = 0; ; i++)
+        if (!c[i] || c[i] == ' ') {
+            if (!first && i)
+                first = i;
+            if (!c[i] && i == first)
+                break;                  /* nur ein Wort                   */
+            n = i < MAX_PATH ? i : MAX_PATH - 1;
+            scpy(b, c, n + 1);
+            if (SearchPathA(0, b, ".EXE", 0, b, 0) && !(GetFileAttributesA(b) != 0xFFFFFFFFUL &&
+                                                       (GetFileAttributesA(b) & 0x10))) {
+                *rest = c + i;
+                return i;
+            }
+            if (!c[i])
+                break;
+        }
+    *rest = c + first;
+    return first;
+}
+/* starten: langer Name des Programms als 8.3, die Argumente bleiben */
+static u32 prog_run(char *prog, const char *arg, u32 show)
+{
+    char s[MAX_PATH], *o = IOBUF;
+    u32 n;
+    if (!GetShortPathNameA(prog, s, sizeof(s))) {
+        scpy(s, prog, sizeof(s));       /* ohne Endung?                   */
+        n = slen(s);
+        if (n + 5 < sizeof(s)) {
+            scpy(s + n, ".EXE", 5);
+            if (!GetShortPathNameA(s, s, sizeof(s)))
+                scpy(s, prog, sizeof(s));
+        }
+    }
+    scpy(o, s, 400);
+    n = slen(o);
+    if (*arg && *arg != ' ')
+        o[n++] = ' ';
+    scpy(o + n, arg, 400 - n);
+    return SysExec(show);
+}
+K32 UINT WINAPI WinExec(LPCSTR cmd, UINT show)
+{
+    char b[MAX_PATH + 1];
+    const char *a;
+    u32 n = prog_word(cmd, &a);
+    scpy(b, *cmd == '"' ? cmd + 1 : cmd, n + 1 > sizeof(b) ? sizeof(b) : n + 1);
+    return prog_run(b, a, show);
+}
 K32 BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta,
                                BOOL inh, DWORD fl, LPVOID ev, LPCSTR dir, LPSTARTUPINFOA si,
                                LPPROCESS_INFORMATION pi)
 {
-    char b[260];
+    char b[MAX_PATH + 1], old[MAX_PATH];
+    const char *a = cmd ? cmd : "";
     u32 r;
-    (void)pa; (void)ta; (void)inh; (void)fl; (void)ev; (void)dir;
-    b[0] = 0;
+    BOOL cd = FALSE;
+    (void)pa; (void)ta; (void)inh; (void)fl; (void)ev;
     if (app) {
-        const char *a = cmd;
         scpy(b, app, sizeof(b));
-        if (a) {                        /* erstes Wort ist das Programm   */
-            if (*a == '"') {
-                for (a++; *a && *a != '"'; a++)
-                    ;
-                if (*a)
-                    a++;
-            } else
-                while (*a && *a != ' ')
-                    a++;
-            scpy(b + slen(b), a, sizeof(b) - slen(b));
-        }
-    } else if (cmd)
-        scpy(b, cmd, sizeof(b));
-    r = WinExec(b, si && (si->dwFlags & STARTF_USESHOWWINDOW) ? si->wShowWindow : SW_SHOWNORMAL);
+        prog_word(a, &a);               /* erstes Wort ist das Programm   */
+    } else {
+        u32 n = prog_word(a, &a);
+        scpy(b, *cmd == '"' ? cmd + 1 : cmd, n + 1 > sizeof(b) ? sizeof(b) : n + 1);
+    }
+    if (dir && *dir && GetCurrentDirectoryA(sizeof(old), old))
+        cd = SetCurrentDirectoryA(dir);
+    r = prog_run(b, a, si && (si->dwFlags & STARTF_USESHOWWINDOW) ? si->wShowWindow : SW_SHOWNORMAL);
+    if (cd)
+        SetCurrentDirectoryA(old);
     if (r < 32)
         return fail(r ? r : ERROR_NOT_ENOUGH_MEMORY);
     if (pi) {
@@ -389,11 +446,36 @@ K32 LPWSTR WINAPI GetCommandLineW(void)
         MultiByteToWideChar(CP_ACP, 0, cmdline, n, w, n);
     return w;
 }
-K32 DWORD WINAPI GetVersion(void) { return 0x80AC0A03UL; }      /* Win32s 1.30.172 */
+/* Win32s, ausser fuer Programme, die in der Registry unter SOFTWARE\AT-DOS\
+   Windows-Version mit 400h stehen (docs/WIN32S.md "Gemeldete Windows-Version") */
+static BOOL win95(void)
+{
+    static int v = -1;
+    char b[MAX_PATH];
+    u32 i, k = 0;
+    if (v < 0) {
+        GetModuleFileNameA(0, b, sizeof(b));
+        for (i = 0; b[i]; i++)
+            if (b[i] == '\\' || b[i] == ':')
+                k = i + 1;
+        scpy(IOBUF, b + k, 64);
+        v = SysVer() >= 0x400;
+    }
+    return v;
+}
+K32 DWORD WINAPI GetVersion(void) { return win95() ? 0xC3B60004UL : 0x80AC0A03UL; }     /* 4.0.950, Win32s 1.30.172 */
 K32 BOOL WINAPI GetVersionExA(LPOSVERSIONINFOA v)
 {
     if (v->dwOSVersionInfoSize < sizeof(OSVERSIONINFOA))
         return fail(ERROR_INSUFFICIENT_BUFFER);
+    if (win95()) {
+        v->dwMajorVersion = 4;
+        v->dwMinorVersion = 0;
+        v->dwBuildNumber = 0x040003B6UL;
+        v->dwPlatformId = VER_PLATFORM_WIN32_WINDOWS;
+        v->szCSDVersion[0] = 0;
+        return TRUE;
+    }
     v->dwMajorVersion = 3;
     v->dwMinorVersion = 10;
     v->dwBuildNumber = 172;

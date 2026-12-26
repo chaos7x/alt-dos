@@ -42,9 +42,11 @@ static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
 #define LB_ADDSTRING 0x0401
 #define LB_INSERTSTRING 0x0402
 #define LB_RESETCONTENT 0x0405
+#define LB_GETSEL    0x0408
 #define LB_GETCURSEL 0x0409
 #define LB_GETTEXT  0x040A
 #define LB_GETCOUNT 0x040C
+#define LB_GETSELCOUNT 0x0411
 #define BM_GETCHECK 0x0400
 #define BM_SETCHECK 0x0401
 
@@ -181,9 +183,13 @@ static void hide(HWND d, short id)
 #define OFN_ENABLEHOOK 0x0020UL
 #define OFN_ENABLETEMPLATE 0x0040UL
 #define OFN_ENABLETEMPLATEHANDLE 0x0080UL
+#define OFN_ALLOWMULTISELECT 0x0200UL
+#define OFN_EXPLORER  0x00080000UL      /* nur: Namen durch 0 getrennt   */
 #define OFN_NOLONGNAMES 0x00040000UL    /* wie Windows 95                */
 #define OFN_LONGNAMES 0x00200000UL
 
+LONG API GetWindowLong(HWND h, short i);
+LONG API SetWindowLong(HWND h, short i, LONG v);
 static struct {
     BYTE FAR *ofn;
     BYTE  save;
@@ -193,6 +199,8 @@ static struct {
     char  pat[80];
     char  cur[FAPI_PATHLEN + 2];
     char  buf[FAPI_PATHLEN + 2];
+    HWND  list;
+    BYTE  multi;                /* mehrere Dateien in der Liste gewaehlt */
 } fd;
 struct fapi_dirent_s fd_e;     /* auch pdi.c */
 
@@ -448,6 +456,54 @@ static int has_wild(LPCSTR s)
     return 0;
 }
 
+/* OFN_ALLOWMULTISELECT, mehr als eine Datei: "Verzeichnis Name Name ..."
+   mit 8.3-Namen; mit OFN_EXPLORER durch 0 getrennt, zwei Nullen am Ende
+   und lange Namen wie bei Windows 95 */
+static int fd_mok(void)
+{
+    BYTE FAR *o = fd.ofn;
+    LPSTR file = *(LPSTR FAR *)(o + 24), title = *(LPSTR FAR *)(o + 32);
+    WORD nmax = *(WORD FAR *)(o + 28), k, n, i;
+    char sep = (*(DWORD FAR *)(o + 48) & OFN_EXPLORER) ? 0 : ' ';
+    int lng = !sep && fd.lng == FD_LONG;
+    HWND l = fd.list;
+    if (NK_FAILED(fapi_call(FAPI_QCURDIR, (WORD)fd.buf, CURDIR_LNAME, 0)))
+        return 0;
+    if (!lng)
+        fd_short();
+    k = fstrlen(fd.buf);
+    if (k + 2 > nmax)
+        goto full;
+    OemToAnsi(fd.buf, fd.buf);
+    fstrncpy(file, fd.buf, nmax);
+    *(WORD FAR *)(o + 52) = k + 1;
+    *(WORD FAR *)(o + 54) = 0;
+    n = (WORD)send_msg(l, LB_GETCOUNT, 0, 0);
+    for (i = 0; i < n; i++) {
+        if (!send_msg(l, LB_GETSEL, i, 0))
+            continue;
+        send_msg(l, LB_GETTEXT, i, (DWORD)(void FAR *)fd.buf);
+        if (!lng) {
+            AnsiToOem(fd.buf, fd.buf);
+            if (fd_look(0, fd.buf) && fd_e.sname[0])
+                fstrncpy(fd.buf, fd_e.sname, sizeof(fd.buf));
+            OemToAnsi(fd.buf, fd.buf);
+        }
+        if (k + fstrlen(fd.buf) + 3 > nmax)
+            goto full;
+        file[k++] = sep;
+        fstrncpy(file + k, fd.buf, nmax - k);
+        k += fstrlen(fd.buf);
+    }
+    file[k] = file[k + 1] = 0;
+    if (title && *(WORD FAR *)(o + 36))
+        title[0] = 0;
+    return 1;
+full:
+    cderr = 0x3003;                             /* FNERR_BUFFERTOOSMALL  */
+    return 0;
+}
+
 static int fd_ok(HWND d)
 {
     BYTE FAR *o = fd.ofn;
@@ -459,6 +515,8 @@ static int fd_ok(HWND d)
     LPCSTR defext = *(LPCSTR FAR *)(o + 56);
     WORD h, there, own = 0;
     static char __far lname[FAPI_PATHLEN + 2];  /* langer Name (OEM)     */
+    if (fd.multi)
+        return fd_mok();
     GetDlgItemText(d, ID_NAME, fd.buf, sizeof(fd.buf));
     if (!fd.buf[0])
         return 0;
@@ -509,7 +567,8 @@ static int fd_ok(HWND d)
         if (MessageBox(d, m, "Speichern unter", 0x34) != 6)
             return 0;
     }
-    if (fd.lng != FD_LONG || fstrlen(fd.buf) + 1 > nmax) {
+    if (fd.lng != FD_LONG || fstrlen(fd.buf) + 1 > nmax ||
+        (fl & (OFN_ALLOWMULTISELECT | OFN_EXPLORER)) == OFN_ALLOWMULTISELECT) {
         /* 8.3-Pfad fuer das Programm. Eine neue Datei mit langem Namen
            hat noch keinen Kurznamen: kurz anlegen, Kurznamen holen,
            loeschen; f_lnote merkt den langen Namen, und das Programm legt
@@ -545,12 +604,20 @@ static int fd_ok(HWND d)
     }
     OemToAnsi(fd.buf, fd.buf);
     fstrncpy(file, fd.buf, nmax);
+    if ((fl & OFN_EXPLORER) && (i = fstrlen(file) + 1) < nmax)
+        file[i] = 0;                            /* nur ein Name          */
     *(WORD FAR *)(o + 52) = off;
     *(WORD FAR *)(o + 54) = ext;
     if (title && tmax)
         fstrncpy(title, fd.buf + off, tmax);
     return 1;
 }
+
+/* Win32-Programm mit OFN_EXPLORER: Haken und eigene Felder stehen in einem
+   Kinddialog, den WIN32S.DLL anlegt (gui/w32dlg.c). ev = CDN_* bzw. CDM_* */
+static DWORD (*fd_x)(HWND d, WORD ev, WORD wp, DWORD lp);
+void fd_set32(DWORD (*fn)(HWND d, WORD ev, WORD wp, DWORD lp)) { fd_x = fn; }
+#define CDN(n) (0u - (n))
 
 /* registrierte Nachrichten an den Hook wie Windows: nach Verzeichnis-/
    Laufwerkswechsel und Auswahl in der Dateiliste LBSELCHSTRING (wParam =
@@ -559,12 +626,43 @@ static int fd_ok(HWND d)
 static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp);
 static void fd_notify(HWND d, WORD ctl, short idx)
 {
+    if (fd_x)
+        fd_x(d, ctl == ID_FILES ? CDN(602) : CDN(603), 0, 0);
     if (fd.hook)
         cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_LBSelChangedNotify"),
                 ctl, MAKELONG(idx, 0), (IDLGPROC)fd_proc);
 }
+/* mehrere gewaehlt: Namen anzeigen, die mit Leerzeichen in "" */
+static void fd_names(HWND d)
+{
+    WORD i, k = 0, j, n = (WORD)send_msg(fd.list, LB_GETCOUNT, 0, 0);
+    char q;
+    for (i = 0; i < n; i++) {
+        if (!send_msg(fd.list, LB_GETSEL, i, 0))
+            continue;
+        send_msg(fd.list, LB_GETTEXT, i, (DWORD)(void FAR *)fd.cur);
+        if (k + fstrlen(fd.cur) + 4 > sizeof(fd.buf))
+            break;
+        for (q = j = 0; fd.cur[j]; j++)
+            if (fd.cur[j] == ' ')
+                q = '"';
+        if (k)
+            fd.buf[k++] = ' ';
+        if (q)
+            fd.buf[k++] = q;
+        fstrncpy(fd.buf + k, fd.cur, sizeof(fd.buf) - k);
+        k += j;
+        if (q)
+            fd.buf[k++] = q;
+    }
+    fd.buf[k] = 0;
+    SetDlgItemText(d, ID_NAME, fd.buf);
+    fd.multi = 1;                               /* nach EN_CHANGE        */
+}
 static BOOL fd_fileok(HWND d)                   /* TRUE: Hook lehnt ab   */
 {
+    if (fd_x)
+        return fd_x(d, CDN(606), 0, 0) != 0;
     return fd.hook && cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_FileNameOK"),
                               0, (DWORD)fd.ofn, (IDLGPROC)fd_proc) && cd_ret;
 }
@@ -618,6 +716,10 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             SendDlgItemMessage(d, ID_RO, BM_SETCHECK, (fl & OFN_READONLY) ? 1 : 0, 0);
         if (!(fl & OFN_SHOWHELP))
             hide(d, ID_HELP);
+        fd.multi = 0;
+        fd.list = GetDlgItem(d, ID_FILES);
+        if ((fl & OFN_ALLOWMULTISELECT) && !fd.save)    /* LBS_EXTENDEDSEL */
+            SetWindowLong(fd.list, -16, GetWindowLong(fd.list, -16) | 0x0800UL);
         fd_types(d);
         if (file && *file) {
             if (has_wild(file))
@@ -630,15 +732,28 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
         fd_fill(d);
         SetFocus(GetDlgItem(d, ID_NAME));
         SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
+        if (fd_x)
+            fd_x(d, CDN(601), 0, 0);
         return 0;
+    }
+    if (fd_x && m >= 0x0464 && m <= 0x046A) {   /* CDM_*                 */
+        SetWindowLong(d, 0, fd_x(d, m, wp, lp));
+        return 1;
     }
     if (m != WM_COMMAND)
         return 0;
     switch (wp) {
+    case ID_NAME:
+        if (HIWORD(lp) == 0x0300)               /* EN_CHANGE: das gilt   */
+            fd.multi = 0;
+        break;
     case ID_FILES:
         if (HIWORD(lp) == 1 || HIWORD(lp) == 2) {
             short s = (short)SendDlgItemMessage(d, ID_FILES, LB_GETCURSEL, 0, 0);
-            if (s >= 0) {
+            if ((short)send_msg(fd.list, LB_GETSELCOUNT, 0, 0) > 1) {
+                fd_names(d);
+                fd_notify(d, ID_FILES, s);
+            } else if (s >= 0) {
                 SendDlgItemMessage(d, ID_FILES, LB_GETTEXT, s, (DWORD)(void FAR *)fd.buf);
                 SetDlgItemText(d, ID_NAME, fd.buf);
                 fd_notify(d, ID_FILES, s);
@@ -677,8 +792,15 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
         }
         return 1;
     case ID_TYPES:
-        if (HIWORD(lp) == 1)
+        if (HIWORD(lp) == 1) {
             fd_type_sel(d);
+            if (fd_x)
+                fd_x(d, CDN(607), 0, 0);
+        }
+        return 1;
+    case ID_HELP:
+        if (fd_x)
+            fd_x(d, CDN(605), 0, 0);
         return 1;
     case IDOK:
         if (fd_ok(d) && !fd_fileok(d)) {
@@ -733,6 +855,11 @@ static BOOL file_dlg(BYTE FAR *o, int save)
         return 0;
     }
     r = dlg_run(d, owner);
+    /* nFilterIndex 0 ohne eigenes Filter heisst "das erste", und so steht
+       es danach auch da - HTML Notepad haelt 0 fuer einen Abbruch        */
+    if (r == 1 && !*(DWORD FAR *)(o + 20) && !*(DWORD FAR *)(o + 12) &&
+        *(DWORD FAR *)(o + 8))
+        *(DWORD FAR *)(o + 20) = 1;
     if (fl & OFN_NOCHANGEDIR) {
         DosSelectDisk(hd);
         DosChDir(home);
