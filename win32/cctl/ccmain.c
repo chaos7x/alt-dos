@@ -91,7 +91,7 @@ static void reg(const char *name, WNDPROC p, UINT st, HBRUSH b)
     if (GetClassInfoA(cc_inst, name, &c))
         return;
     cc_zero(&c, sizeof(c));
-    c.style = st | CS_DBLCLKS;
+    c.style = st | CS_DBLCLKS | CS_GLOBALCLASS;
     c.lpfnWndProc = p;
     c.cbWndExtra = 4;
     c.hInstance = cc_inst;
@@ -116,6 +116,10 @@ BOOL WINAPI CcMain(HINSTANCE h, DWORD why, LPVOID r)
         reg(UPDOWN_CLASSA, UpDownProc, CS_HREDRAW | CS_VREDRAW, 0);
         reg(PROGRESS_CLASSA, ProgProc, CS_HREDRAW | CS_VREDRAW, (HBRUSH)(COLOR_BTNFACE + 1));
         reg(TRACKBAR_CLASSA, TrackProc, CS_HREDRAW | CS_VREDRAW, 0);
+        reg(WC_HEADERA, HeadProc, 0, (HBRUSH)(COLOR_BTNFACE + 1));
+        reg(WC_TABCONTROLA, TabProc, CS_HREDRAW | CS_VREDRAW, (HBRUSH)(COLOR_BTNFACE + 1));
+        reg(WC_LISTVIEWA, ListProc, 0, 0);
+        reg(WC_TREEVIEWA, TreeProc, 0, 0);
     } else if (why == DLL_PROCESS_DETACH && font)
         DeleteObject(font);
     return TRUE;

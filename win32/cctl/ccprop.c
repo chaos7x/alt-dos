@@ -2,9 +2,8 @@
 /*
  * COMCTL32.DLL - PropertySheet: Dialog mit Registerkarten. Jede Seite ist ein
  * Kind-Dialog aus der Vorlage des Programms, angelegt erst beim Aufschlagen.
- * Die Reiter malt der Rahmen selbst (ein Steuerelement SysTabControl32 gibt es
- * noch nicht, PSM_GETTABCONTROL liefert 0). Assistenten (PSH_WIZARD) gehen
- * nicht. Meldungen an die Seiten (PSN_*) und Nachrichten an den Rahmen (PSM_*)
+ * Die Reiter sind ein SysTabControl32 (cctab.c). Assistenten (PSH_WIZARD)
+ * gehen nicht. Meldungen an die Seiten (PSN_*) und Nachrichten an den Rahmen (PSM_*)
  * nach prsht.h.
  */
 #include "cc.h"
@@ -15,9 +14,9 @@
 #define NTAB  32
 #define PG_KENN 0x47504343UL
 struct pg { DWORD kenn; PROPSHEETPAGEA p; };        /* HPROPSHEETPAGE     */
-struct tab { struct pg *pg; HWND h; char *cap; BYTE dirty; RECT r; };
+struct tab { struct pg *pg; HWND h; char *cap; BYTE dirty; };
 struct sheet {
-    HWND h, own;
+    HWND h, own, tab;
     HFONT font;
     int  n, cur, rc, done, noapply, modeless;
     UINT fl;
@@ -128,8 +127,8 @@ static HWND mkpage(struct sheet *s, int i)
     t->h = CreateDialogIndirectParamA(t->pg->p.hInstance, c, s->h, t->pg->p.pfnDlgProc, (LPARAM)&t->pg->p);
     cc_free(c);
     if (t->h)
-        SetWindowPos(t->h, HWND_TOP, s->box.left + 3, s->box.top + 3, s->box.right - s->box.left - 6,
-                     s->box.bottom - s->box.top - 6, SWP_NOACTIVATE);
+        SetWindowPos(t->h, HWND_TOP, s->box.left, s->box.top, s->box.right - s->box.left,
+                     s->box.bottom - s->box.top, SWP_NOACTIVATE);
     return t->h;
 }
 /* Seite aufschlagen; die alte darf ablehnen, die neue weiterschicken */
@@ -165,7 +164,7 @@ static BOOL turn(struct sheet *s, int i)
     if (old >= 0 && old != i && s->t[old].h)
         ShowWindow(s->t[old].h, SW_HIDE);
     ShowWindow(s->t[i].h, SW_SHOW);
-    InvalidateRect(s->h, 0, TRUE);
+    SendMessageA(s->tab, TCM_SETCURSEL, i, 0);
     if ((f = GetNextDlgTabItem(s->t[i].h, 0, FALSE)) != 0 && GetFocus() != s->h)
         SetFocus(f);
     return TRUE;
@@ -226,70 +225,12 @@ static void cancel(struct sheet *s)
     finish(s, 0);
 }
 
-/* Lage der Reiter fuer die Breite w -> Hoehe aller Zeilen */
-static int tabs(struct sheet *s, int x0, int y0, int w)
+static void tabitem(struct sheet *s, int i)
 {
-    HDC dc = GetDC(s->h);
-    HGDIOBJ f = SelectObject(dc, s->font);
-    SIZE z;
-    int i, x = x0, y = y0, hh = 0;
-    for (i = 0; i < s->n; i++) {
-        GetTextExtentPoint32A(dc, s->t[i].cap, lstrlenA(s->t[i].cap), &z);
-        if (!hh)
-            hh = z.cy + 8;
-        if (x > x0 && x + z.cx + 14 > x0 + w) {
-            x = x0;
-            y += hh;
-        }
-        SetRect(&s->t[i].r, x, y, x + z.cx + 14, y + hh);
-        x += z.cx + 14;
-    }
-    SelectObject(dc, f);
-    ReleaseDC(s->h, dc);
-    return y + hh - y0;
-}
-static void line(HDC dc, int col, int x, int y, int x2, int y2)
-{
-    HGDIOBJ o = SelectObject(dc, CreatePen(PS_SOLID, 1, GetSysColor(col)));
-    MoveToEx(dc, x, y, 0);
-    LineTo(dc, x2, y2);
-    DeleteObject(SelectObject(dc, o));
-}
-static void paint(struct sheet *s)
-{
-    PAINTSTRUCT ps;
-    HDC dc = BeginPaint(s->h, &ps);
-    HGDIOBJ f = SelectObject(dc, s->font);
-    RECT r = s->box;
-    int i, k;
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
-    FillRect(dc, &r, GetSysColorBrush(COLOR_BTNFACE));
-    line(dc, COLOR_BTNHIGHLIGHT, r.left, r.bottom - 1, r.left, r.top);
-    line(dc, COLOR_BTNHIGHLIGHT, r.left, r.top, r.right, r.top);
-    line(dc, COLOR_BTNSHADOW, r.right - 1, r.top, r.right - 1, r.bottom);
-    line(dc, COLOR_BTNSHADOW, r.left, r.bottom - 1, r.right, r.bottom - 1);
-    for (k = 0; k < 2; k++)                         /* gewaehlter zuletzt */
-        for (i = 0; i < s->n; i++) {
-            if ((i == s->cur) != k)
-                continue;
-            r = s->t[i].r;
-            if (!k)
-                r.top += 2;
-            FillRect(dc, &r, GetSysColorBrush(COLOR_BTNFACE));
-            line(dc, COLOR_BTNHIGHLIGHT, r.left, r.bottom - 1, r.left, r.top + 1);
-            line(dc, COLOR_BTNHIGHLIGHT, r.left + 1, r.top, r.right - 1, r.top);
-            line(dc, COLOR_BTNSHADOW, r.right - 1, r.top + 1, r.right - 1, r.bottom);
-            if (k && r.bottom >= s->box.top) {      /* offen zur Seite    */
-                RECT q;
-                SetRect(&q, r.left + 1, s->box.top, r.right - 1, s->box.top + 1);
-                FillRect(dc, &q, GetSysColorBrush(COLOR_BTNFACE));
-            } else
-                line(dc, COLOR_BTNHIGHLIGHT, r.left, r.bottom - 1, r.right, r.bottom - 1);
-            DrawTextA(dc, s->t[i].cap, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        }
-    SelectObject(dc, f);
-    EndPaint(s->h, &ps);
+    TCITEMA t;
+    t.mask = TCIF_TEXT;
+    t.pszText = s->t[i].cap ? s->t[i].cap : "";
+    SendMessageA(s->tab, TCM_INSERTITEMA, i, (LPARAM)&t);
 }
 static BOOL addpage(struct sheet *s, struct pg *g)
 {
@@ -309,7 +250,7 @@ static void layout(struct sheet *s)
     static const char *const en[] = { "OK", "Cancel", "&Apply", "Help" };
     static const WORD id[] = { IDOK, IDCANCEL, ID_APPLY, IDHELP };
     RECT r, w;
-    int i, cx = 0, cy = 0, k = 0, th, bx, by, bw, bh, x;
+    int i, cx = 0, cy = 0, k = 0, bx, by, bw, bh, x, bot;
     DWORD n;
     for (i = 0; i < s->n; i++) {
         const DLGTEMPLATE *t = tpl(&s->t[i].pg->p, &n);
@@ -326,11 +267,23 @@ static void layout(struct sheet *s)
     bx = r.left, by = r.top, bw = r.right, bh = r.bottom;
     if (cx < 4 * (bw + bx))
         cx = 4 * (bw + bx);
-    cx += 6;
-    cy += 6;
-    th = tabs(s, bx, by, cx);
-    SetRect(&s->box, bx, by + th, bx + cx, by + th + cy);
-    SetRect(&w, 0, 0, cx + 2 * bx, s->box.bottom + 2 * by + bh);
+    s->tab = CreateWindowExA(0, WC_TABCONTROLA, "", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_MULTILINE |
+                             TCS_FOCUSNEVER | TCS_RAGGEDRIGHT, bx, by, cx, cy, s->h, (HMENU)0x3020, cc_inst, 0);
+    SendMessageA(s->tab, WM_SETFONT, (WPARAM)s->font, 0);
+    for (i = 0; i < s->n; i++)
+        tabitem(s, i);
+    SetRect(&w, 0, 0, cx, cy);          /* erst die Breite, dann die Zeilen */
+    SendMessageA(s->tab, TCM_ADJUSTRECT, TRUE, (LPARAM)&w);
+    SetWindowPos(s->tab, 0, 0, 0, w.right - w.left, w.bottom - w.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetRect(&s->box, 0, 0, cx, cy);
+    SendMessageA(s->tab, TCM_ADJUSTRECT, TRUE, (LPARAM)&s->box);
+    cx = s->box.right - s->box.left;
+    cy = s->box.bottom - s->box.top;
+    SetWindowPos(s->tab, 0, 0, 0, cx, cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    bot = by + cy;                      /* Unterkante der Karten          */
+    SetRect(&s->box, bx, by, bx + cx, by + cy);
+    SendMessageA(s->tab, TCM_ADJUSTRECT, FALSE, (LPARAM)&s->box);
+    SetRect(&w, 0, 0, cx + 2 * bx, bot + 2 * by + bh);
     AdjustWindowRect(&w, GetWindowLongA(s->h, GWL_STYLE), FALSE);
     SetWindowPos(s->h, 0, 0, 0, w.right - w.left, w.bottom - w.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     for (i = 0; i < 4; i++)
@@ -343,7 +296,7 @@ static void layout(struct sheet *s)
             continue;
         b = CreateWindowExA(0, "BUTTON", DE ? de[i] : en[i], WS_CHILD | WS_VISIBLE | WS_TABSTOP |
                             (i ? BS_PUSHBUTTON : BS_DEFPUSHBUTTON) | (i == 2 ? WS_DISABLED : 0),
-                            x, s->box.bottom + by, bw, bh, s->h, (HMENU)(DWORD)id[i], cc_inst, 0);
+                            x, bot + by, bw, bh, s->h, (HMENU)(DWORD)id[i], cc_inst, 0);
         SendMessageA(b, WM_SETFONT, (WPARAM)s->font, 0);
         x += bw + bx;
     }
@@ -450,18 +403,12 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     if (!s)
         return FALSE;
     switch (m) {
-    case WM_PAINT:
-        paint(s);
-        return TRUE;
-    case WM_LBUTTONDOWN: {
-        POINT pt;
-        pt.x = (short)LOWORD(l);
-        pt.y = (short)HIWORD(l);
-        for (i = 0; i < s->n; i++)
-            if (PtInRect(&s->t[i].r, pt))
-                turn(s, i);
-        return TRUE;
-    }
+    case WM_NOTIFY:
+        if (((NMHDR *)l)->hwndFrom != s->tab || !s->tab)
+            return FALSE;
+        if (((NMHDR *)l)->code == TCN_SELCHANGE && !turn(s, SendMessageA(s->tab, TCM_GETCURSEL, 0, 0)))
+            SendMessageA(s->tab, TCM_SETCURSEL, s->cur, 0);     /* Seite lehnt ab */
+        break;
     case WM_CLOSE:
         cancel(s);
         return TRUE;
@@ -493,8 +440,8 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         break;
     case PSM_ADDPAGE:
         r = addpage(s, (struct pg *)l);
-        tabs(s, s->t[0].r.left, s->t[0].r.top, s->box.right - s->box.left);
-        InvalidateRect(h, 0, TRUE);
+        if (r)
+            tabitem(s, s->n - 1);
         break;
     case PSM_CHANGED:   dirty(s, (HWND)w, 1); break;
     case PSM_UNCHANGED: dirty(s, (HWND)w, 0); break;
@@ -519,7 +466,7 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             w == PSBTN_HELP ? IDHELP : 0;
         press(s, i);
         break;
-    case PSM_GETTABCONTROL: break;
+    case PSM_GETTABCONTROL: r = (LRESULT)s->tab; break;
     case PSM_ISDIALOGMESSAGE: r = dlgmsg(s, (MSG *)l); break;
     case PSM_GETCURRENTPAGEHWND: r = s->done ? 0 : (LRESULT)(s->cur >= 0 ? s->t[s->cur].h : 0); break;
     default:

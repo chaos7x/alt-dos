@@ -32,7 +32,7 @@ Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
 „Ausbau 6.8“, „Diagnose“), das Fenster für die CONFIG.SYS (`CFGEDIT.EXE`,
 `docs/WERKZEUGE.md` „CFGEDIT“) und lange Namen in den Dateidialogen
 (`docs/GUI-WIN16.md`), außerdem Win32s Stufe W1 bis W4
-(FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL`, `docs/WIN32S.md`), und Borland Pascal 7.0 und
+(FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL` sowie Listen und Bäume wie Windows 95 in `COMCTL32.DLL`, `docs/WIN32S.md`), und Borland Pascal 7.0 und
 Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`).
 
 AT-DOS 6.7 zur Prüfung (Entscheidung des Nutzers, 25.12.2026: „Erst die

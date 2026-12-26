@@ -70,6 +70,12 @@ static LRESULT CALLBACK topproc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_HSCROLL: case WM_VSCROLL:
         if (an) tr("%s(%d,%d,%s)", m == WM_HSCROLL ? "HS" : "VS", LOWORD(w), HIWORD(w), hn((HWND)l));
         return 0;
+    case WM_STYLECHANGING: case WM_STYLECHANGED: {
+        STYLESTRUCT *s = (STYLESTRUCT *)l;
+        if (!an) break;
+        tr("%s(%d,%lX)", m == WM_STYLECHANGING ? "STILVOR" : "STIL", (int)w, s->styleOld ^ s->styleNew);
+        if (m == WM_STYLECHANGING) s->styleNew &= ~WS_MAXIMIZEBOX;      /* Fenster darf aendern */
+        return 0; }
     case WM_USER + 1:
         tr("U1(%lX,%lX)", w, l);
         return 0x87654321;
@@ -160,6 +166,14 @@ static void fenster(void)
     out("long.proc", GetWindowLong(top, GWL_WNDPROC) == (LONG)topproc);
     out("long.inst", GetWindowLong(top, GWL_HINSTANCE) == (LONG)hi);
     outx("long.stil", GetWindowLong(top, GWL_STYLE));
+    an = 1;
+    SetWindowLong(top, GWL_STYLE, GetWindowLong(top, GWL_STYLE) ^ WS_THICKFRAME);
+    spuraus("long.meldung");
+    outx("long.stil2", GetWindowLong(top, GWL_STYLE));
+    SetWindowLong(top, GWL_STYLE, GetWindowLong(top, GWL_STYLE) ^ (WS_THICKFRAME | WS_MAXIMIZEBOX));
+    an = 0;
+    spuraus("long.meldung2");
+    outx("long.stil3", GetWindowLong(top, GWL_STYLE));
     SetWindowLong(top, GWL_USERDATA, 0xDEADBEEF);
     outx("long.user", GetWindowLong(top, GWL_USERDATA));
     SetClassLong(top, 4, 0x11223344);

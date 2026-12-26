@@ -218,6 +218,8 @@ static DWORD __far __cdecl u_GetWindowLong(DWORD h, DWORD ix)
     v = GetWindowLong(w, i);
     return i == -4 || (i == 4 && is_dlg(w)) ? w32_unproc(v) : v;
 }
+DWORD w32_send(HWND h, DWORD m, DWORD w, DWORD l);
+BOOL  API IsWindow(HWND h);
 static DWORD __far __cdecl u_SetWindowLong(DWORD h, DWORD ix, DWORD v)
 {
     HWND w = LOWORD(h);
@@ -234,6 +236,17 @@ static DWORD __far __cdecl u_SetWindowLong(DWORD h, DWORD ix, DWORD v)
     }
     if (i == -4 || (i == 4 && is_dlg(w)))
         return w32_unproc(SetWindowLong(w, i, w32_mkproc(v, P_WND)));
+    if ((i == -16 || i == -20) && IsWindow(w)) {
+        /* WM_STYLECHANGING/WM_STYLECHANGED gibt es bei Win16 nicht; Listen
+           wechseln daran ihre Ansicht (STYLESTRUCT, liegt flach im Stapel) */
+        DWORD s[2];
+        s[0] = GetWindowLong(w, i);
+        s[1] = v;
+        w32_send(w, 0x007C, (long)i, W32_ENV + OFFOF((void FAR *)s));
+        o = SetWindowLong(w, i, s[1]);
+        w32_send(w, 0x007D, (long)i, W32_ENV + OFFOF((void FAR *)s));
+        return o;
+    }
     return SetWindowLong(w, i, v);
 }
 static DWORD __far __cdecl u_GetWindowWord(DWORD h, DWORD i)

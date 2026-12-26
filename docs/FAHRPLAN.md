@@ -252,7 +252,8 @@ eigene `KERNEL32.DLL` mit PE-Lader, Ausnahmen und TLS, dazu USER32, GDI32 und
 die kleinen DLLs, CRTDLL, COMCTL32, WINMM und Universal Thunk; OLE32,
 OLEAUT32 und OLEDLG; FreeCell, WinImage, SPlot und TechGraf laufen
 (`docs/WIN32S.md`). WSOCK32 seit 26.12.2026, NCSA Mosaic lädt
-Webseiten. RICHED32 (RTF-Textfeld) ebenfalls seit 26.12.2026. Das Konzept beschreibt nur Win32s
+Webseiten. RICHED32 (RTF-Textfeld) sowie Listen, Bäume, Karteireiter und
+Spaltenköpfe in COMCTL32 ebenfalls seit 26.12.2026. Das Konzept beschreibt nur Win32s
 und schließt Windows-95-Programme mit Threads noch aus; vor den
 Windows-95-Teilen ist es um Win32c zu ergänzen.
 

@@ -293,7 +293,7 @@ abgedeckt.
 `CRTDLL.DLL` 46 KB, `COMCTL32.DLL` 41 KB. CRTDLL und COMCTL32 lädt der Lader
 nur, wenn ein Programm sie braucht; ein Programm darf eine eigene Fassung
 mitbringen. Sie liegen in `\DOS\SYSTEM`, auf der Platte sofort, bei den
-Setup-Disketten auf Diskette 6 (WSOCK32, VERSION und RICHED32 seit
+Setup-Disketten auf Diskette 6 (WSOCK32, VERSION, RICHED32 und COMCTL32 seit
 26.12.2026 auf Diskette 3, die 6 war voll).
 
 - **Universal Thunk arbeitet mit Kopien.** Selektoren auf das Fenster eines
@@ -309,11 +309,11 @@ Setup-Disketten auf Diskette 6 (WSOCK32, VERSION und RICHED32 seit
   Export steht (`tools/w32exp.py --crt`, `--cc`); nennt `tools/w32cov.py` ein
   Loch in USER32 & Co., gilt die Regel aus W2.
 
-**Noch nicht**: Liste, Baum, Karteireiter und Spaltenkopf in COMCTL32
-(Windows-95-Programme, Office 95); `DLGTEMPLATEEX`/`MENUEX`; Haken und eigene Vorlagen der
+**Noch nicht**: `DLGTEMPLATEEX`/`MENUEX`; Haken und eigene Vorlagen der
 Standarddialoge; Ränder im Dialog „Seite einrichten“; DDE ohne DDEML zwischen
 einem Win32- und einem Win16-Programm (`WM_DDE_…` mit gepacktem `lParam`);
-`PropertySheet` und WSOCK32 kamen am 26.12.2026 dazu (unten).
+`PropertySheet`, WSOCK32 sowie Liste, Baum, Karteireiter und Spaltenkopf
+kamen am 26.12.2026 dazu (unten).
 
 ### Geprüft
 
@@ -441,8 +441,8 @@ sucht im Text, zeigt die Seitenansicht und seine 13 Einstellungsseiten. Mit
 **Grenzen**: höchstens 32 Sockets; ein UDP-Paket bis 4096 Byte; keine
 Schleife auf 127.0.0.1; die Datei HOSTS wird nicht gelesen; Adresse zu Namen
 (`gethostbyaddr`) geht nicht; `TransmitFile`, `AcceptEx` und `SO_RCVTIMEO`
-fehlen. `PropertySheet` kennt keine Assistenten (`PSH_WIZARD`) und nennt kein
-Reiter-Fenster. `VariantChangeType` wandelt nichts um.
+fehlen. `PropertySheet` kennt keine Assistenten (`PSH_WIZARD`).
+`VariantChangeType` wandelt nichts um.
 
 ### Geprüft
 
@@ -503,6 +503,50 @@ am Bildschirm geprüft, nicht auf Papier.
 
 Nebenfund: Strg+C kam in der Oberfläche nicht an, solange kein eigenes
 Programm (Programm-Manager) lief – `docs/GUI-NATIV.md`.
+
+## Stand COMCTL32: Listen und Bäume (26.12.2026)
+
+`COMCTL32.DLL` hat jetzt auch die vier Steuerelemente, die ein Programm für
+Windows 95 fast immer benutzt. Eigener Code nach der veröffentlichten
+Beschreibung, die DLL wächst von 41 auf 99 KB. **Mit einem fremden Programm
+ist das noch nicht geprüft**, nur mit dem eigenen Prüfprogramm.
+
+| Datei | Klasse | Inhalt |
+|---|---|---|
+| `win32/cctl/cclist.c` | `SysListView32` | Tabelle, Symbole, kleine Symbole, Liste; Sortieren, Umbenennen, Rahmen aufziehen, Kästchen, virtuelle Liste (`LVS_OWNERDATA`), eigene Farben (`NM_CUSTOMDRAW`) |
+| `win32/cctl/cctree.c` | `SysTreeView32` | Baum mit Linien, Knöpfen, Symbolen, Umbenennen, Sortieren, Ziehbild |
+| `win32/cctl/cctab.c` | `SysTabControl32` | Karten in einer oder mehreren Reihen, auch als Knöpfe |
+| `win32/cctl/cchead.c` | `SysHeader32` | Spaltenkopf, Breite mit der Maus |
+| `win32/cctl/ccview.c` | – | Gemeinsames: Bildlaufleisten, Sortieren, Eingabefeld, Suche nach getippten Buchstaben |
+
+- **Bildlauf**: Die Leisten der Oberfläche rechnen mit 16 Bit. `ccview.c`
+  teilt große Bereiche passend, eine Liste mit 100.000 Zeilen rollt damit.
+- **`PropertySheet`** benutzt jetzt `SysTabControl32` statt selbst gemalter
+  Reiter, `PSM_GETTABCONTROL` liefert das Fenster.
+- **`SetWindowLong`** meldet einem Win32-Fenster Änderungen am Stil
+  (`WM_STYLECHANGING`, `WM_STYLECHANGED`). Win16 kennt das nicht; ohne die
+  Meldung blieb die Liste beim Wechsel der Ansicht stehen.
+- **Grenzen**: Karten nur oben (kein `TCS_BOTTOM`, `TCS_VERTICAL`), Spalten
+  nicht mit der Maus umsortieren, nur ANSI-Nachrichten, kein Kurzhinweis für
+  abgeschnittenen Text.
+
+### Geprüft
+
+`\DEMO\W32LTEST.EXE` (`tests/win32/w32ltest.c`): 208 Werte wie Wine 9.0
+(`soll-l.txt`), in QEMU und in 86Box (386DX/40 mit 4 MB, P3B-F). Zeilen mit
+`#` hängen von der Schrift ab oder sind Eigenheiten von Wine. W32UTEST hat 352 Werte (vier neue
+für die Stil-Meldungen), W32VTEST bleibt bei 150. Mit `/S` stehen alle vier in einem Fenster:
+Aufklappen, Sortieren, Spalten ziehen, alle vier Ansichten, Rollen und
+Umbenennen in QEMU mit Maus und Tastatur bedient. `/T 1000` füllt eine
+Tabelle mit 1000 Zeilen zu drei Spalten: 2,0 s auf dem 386DX/40, 0,1 s auf
+dem P3B-F.
+
+NCSA Mosaic zeigt seine 13 Einstellungsseiten über die neuen Karten (QEMU, Blättern mit
+der Tastatur). W32KTEST und W32RTEST in 86Box auf beiden Maschinen gleich.
+
+Nur in 86Box fiel auf: Eine virtuelle Liste meldete beim Schließen jede Zeile
+als gelöscht. Bei 100.000 Zeilen stand der 386 minutenlang, in QEMU merkte man
+nichts. Sie meldet jetzt nichts, wie es sich gehört.
 
 ## Was Win32s ist
 
@@ -651,7 +695,7 @@ W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 | **W0 Probe** (erledigt 24.12.2026, eigener Zweig) | Fenster und flache Selektoren im Kernel, Minimal-Lader, Umschlag, rund 20 Funktionen | eigenes Testprogramm zeigt ein Fenster und nimmt Eingaben an; Kosten eines Aufrufs gegen Win16 gemessen, QEMU und 86Box |
 | **W1 Kern** (fertig 25.12.2026) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
 | **W2 USER/GDI** (fertig 25.12.2026) | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32 | **FreeCell spielbar**, MIDI JukeBox 2 startet |
-| **W3 Breite** (fertig 25.12.2026, WSOCK32 26.12.2026) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen, dazu NCSA Mosaic |
+| **W3 Breite** (fertig 25.12.2026, WSOCK32 sowie Listen und Bäume 26.12.2026) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen, dazu NCSA Mosaic |
 | **W4 Kür** (OLE fertig 25.12.2026, RICHED32 26.12.2026) | OLE32/OLEAUT32/OLEDLG über unser OLE 2, RICHED32 | **TechGraf** läuft; Photoshop 3.0.4 nicht geprüft |
 
 Nach jeder Stufe lässt sich aufhören, ohne dass etwas Halbes übrig bleibt.

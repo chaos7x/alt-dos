@@ -1,0 +1,215 @@
+kopf.ein 0
+kopf.ein 1
+kopf.ein 2
+kopf.n 3 -1
+kopf.lies 1 'Zwei' 80 4001 101 1
+kopf.lies9 0
+kopf.lage 60 0 140
+kopf.still:
+kopf.setz 1
+kopf.setz: hdn0(0,w70) hdn1(0,w70)
+kopf.nein 0
+kopf.nein: hdn0(0,w90)
+kopf.breit 70
+kopf.treffer 30: 0 2
+kopf.treffer 68: 0 4
+kopf.treffer 74: 0 4
+kopf.treffer 100: 1 2
+kopf.treffer 148: 1 4
+kopf.treffer 248: 2 4
+kopf.treffer 254: 2 4
+kopf.treffer 290: -1 1
+kopf.treffer -5: -1 800
+kopf.layout 1 5 6 200 1 106
+kopf.folge 1 0 2
+kopf.lage0 100 170
+kopf.klick: hdn2(0)
+#kopf.daneben: hdn2(0)
+kopf.doppelt: hdn3(0) hdn5(0)
+#kopf.zieh: hdn6(0,w70) hdn8(0,w90) hdn7(0,w90) hdn0(0,w90) hdn1(0,w90)
+kopf.nachher 90
+kopf.weg 1 3 0
+kopf.lage1 100
+karte.leer 0 -1
+karte.ein 0
+karte.ein 1
+karte.ein 2
+karte.ein 0
+karte.wahl 4 1
+karte.lies 1 'Karte 3' 53 -1
+karte.lies9 0
+karte.setz 1 1
+karte.setz9 -1 2
+karte.still:
+karte.lage 2 1 2 1
+karte.lage0 2 2 0
+#karte.hoch 21 breit 54
+karte.treffer 1 6
+karte.treffer2 -1 1
+karte.innen 4 2 296 96
+karte.aussen 0 0 300 100
+karte.klick: tcn2(0) tcn1(1) nm2
+karte.nein: tcn2(1) nm2
+karte.bleibt 1
+karte.rechts: tcnkey(39) tcn2(1) tcn1(2)
+karte.weg 1 2 4
+karte.weg1 1 1
+karte.zeilen 1
+karte.alle 1 2
+karte.fest 3
+karte.fest1 65 20
+karte.vorn 1
+karte.groesse 14003c
+liste.spalte 0
+liste.spalte 1
+liste.spalte 2
+liste.ein 0
+liste.ein 1
+liste.ein 2
+liste.ein 3
+liste.ein 4
+liste.ein 2
+liste.neu: lvn2(0.0) lvn2(1.0) lvn2(2.0) lvn2(3.0) lvn2(4.0) lvn2(2.0)
+liste.folge Birne Apfel Feige Dattel Citrone Erdbeere
+liste.unter 1
+liste.unter 1
+liste.unter 1
+liste.unter 1
+liste.unter 1
+liste.unter 1
+liste.unter:
+liste.lies 1 'R1/1' 0
+liste.lies0 1 'Apfel' 11 0
+liste.lies77 0
+liste.sp1 1 'Groesse' 80 1 1
+liste.kopf 1
+liste.spn 3
+liste.farbe 1 ff000000
+liste.wahl: ing(2.0,0>3,8) ed(2.0,0>3,8)
+liste.wahl2: ing(4.0,0>3,8) ing(2.0,3>2,8) ed(2.0,3>2,8) ed(4.0,0>3,8)
+liste.gleich: ing(4.0,3>3,8)
+liste.zahl 2 2 4 -1
+liste.fokus 4 3
+liste.nein: ing(0.0,0>2,8)
+liste.zahl2 2
+liste.keine: ing(0.0,0>0,8) ing(1.0,0>0,8) ing(2.0,2>0,8) ed(2.0,2>0,8) ing(3.0,0>0,8) ing(4.0,3>1,8) ed(4.0,3>1,8) ing(5.0,0>0,8)
+liste.schnitt 4
+liste.such 3
+liste.such2 4 -1
+liste.such3 5
+liste.sort 1
+liste.folge2 Feige Erdbeere Citrone Dattel Apfel Birne
+liste.fokus2 2
+liste.sort:
+liste.breite:
+liste.zeile 0 230 1
+#liste.hoch 29 13
+liste.zelle 1 90 170 1
+liste.treffer 1 1 4
+liste.treffer1 1 4
+liste.unten 1
+liste.weg -1 50
+liste.ab: lvkey(40) ing(0.0,3>1,8) ed(0.0,3>1,8) ing(1.0,0>3,8) ing(0.0,1>0,8) ed(0.0,1>0,8) ed(1.0,0>3,8)
+liste.ende: lvkey(35) ing(1.0,3>1,8) ed(1.0,3>1,8) ing(5.0,0>3,8) ing(1.0,1>0,8) ed(1.0,1>0,8) ed(5.0,0>3,8)
+liste.auf: lvkey(38) ing(5.0,3>1,8) ed(5.0,3>1,8) ing(4.0,4>7,8) ing(5.0,1>0,8) ed(5.0,1>0,8) ed(4.0,4>7,8)
+liste.enter: lvkey(13) nm4 aktiv
+liste.klick: ing(4.0,7>5,8) ed(4.0,7>5,8) ing(1.0,0>3,8) ing(4.0,5>4,8) ed(4.0,5>4,8) ed(1.0,0>3,8) nm2
+liste.strg 2
+liste.wieder 1 1
+#liste.zieh: lvn9(1.0) nm2
+liste.feld 1
+liste.umben: lvend(1,Neuer Name) ing(1.0,0>0,1) ed(1.0,0>0,1)
+liste.folge3 Feige Neuer Name Citrone Dattel Apfel Birne
+liste.del 1 3
+liste.del: ing(0.0,0>0,8) lvn3(0.0)
+liste.del9 0
+liste.spweg 1
+liste.sprest Art
+liste.leer 1 5
+liste.leer: lvn4(-1.0) lvn3(4.0) lvn3(3.0) lvn3(2.0) lvn3(1.0) lvn3(0.0)
+liste.ein 0
+liste.ein 0
+liste.ein 2
+liste.ein 2
+liste.ein 4
+liste.ein 5
+liste.sortiert Apfel Birne Citrone Dattel Erdbeere Feige
+liste.eins 1 3
+liste.oben 0
+virt.n 1 0
+virt.text R99999/0
+virt.sicht 1
+virt.oben 100000
+virt.wahl 50000 1
+virt.ende:
+sym.bilder 0 0
+sym.bild 1
+sym.raster 1 1
+sym.umbruch 4 1
+sym.rechts: lvkey(39) ing(0.0,3>1,8) ed(0.0,3>1,8) ing(1.0,0>3,8) ing(0.0,1>0,8) ed(0.0,1>0,8) ed(1.0,0>3,8)
+sym.ab 5
+sym.links 4
+sym.klein 6
+sym.klein1 1 1
+sym.tabelle 6
+sym.geteilt 4
+baum.leer 0 0
+baum.still:
+baum.n 8 0
+baum.wurzel A B C
+baum.a A1 A2 Ruf13
+baum.a1 A10 A11
+baum.wege A1 A B
+baum.lies 1 'A' 1 1 0
+baum.auf 1 0
+baum.auf: tvn5(A,2) tvn6(A,2)
+baum.zustand 60
+baum.sicht A1 Ruf13
+baum.lage 1 0 1
+#baum.text 19 38 hoch 15
+baum.stufe 19 19
+baum.zu 0
+baum.treffer0 A 10
+baum.treffer1 A 4
+baum.treffer2 A 20
+baum.treffer3 - 800
+baum.unten 0 1
+baum.wahl 1
+baum.wahl: seling(->B,0) seled(->B,0)
+baum.tief 1
+baum.tief: seling(B>A11,0) tvn5(A1,2) tvn6(A1,2) seled(B>A11,0)
+baum.auf2 20
+baum.nein 0
+baum.nein: seling(A11>C,0)
+baum.klapp 1
+baum.klapp:
+baum.jetzt A1
+baum.ab: tvkey(40) seling(A>A1,2) seled(A>A1,2)
+baum.links: tvkey(37) seling(A1>A,2) seled(A1>A,2)
+baum.links2: tvkey(37) tvn5(A,1) tvn6(A,1)
+baum.rechts: tvkey(39) tvn5(A,2) tvn6(A,2)
+baum.rechts2: tvkey(39) seling(A>A1,2) seled(A>A1,2)
+baum.ende: tvkey(35) seling(A1>C,2) seled(A1>C,2)
+baum.pos1: tvkey(36) seling(C>A,2) seled(C>A,2)
+baum.enter: tvkey(13) nm4
+baum.klick: nm2 seling(A>B,1) seled(A>B,1)
+baum.knopf: nm2 tvn5(A,1) tvn6(A,1)
+baum.doppelt: nm3 tvn5(A,2) tvn6(A,2)
+baum.feld 1
+baum.fertig 1
+#baum.umben: tvend(Bneu) tvend(Bneu)
+baum.neu Bneu
+baum.sort 1
+baum.folge C Bneu A
+baum.sort2 1
+baum.folge2 A Bneu C
+baum.weg 1
+baum.weg: del(12) seling(->Ruf13,0) seled(->Ruf13,0)
+baum.rest A1 Ruf13
+baum.weg2 1 7
+baum.weg2: del(110) del(111) del(11) del(13) del(1) seling(->Bneu,0) seled(->Bneu,0)
+baum.alle 1 2
+baum.alle: del(2) del(3)
+baum.roll 1
+baum.seite 1
+baum.oben Z0

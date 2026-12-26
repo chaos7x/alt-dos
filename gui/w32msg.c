@@ -876,6 +876,10 @@ static DWORD send32(BYTE how, DWORD extra, HWND h, DWORD m, DWORD w, DWORD l)
     return fixr((WORD)m, r);
 }
 
+DWORD w32_send(HWND h, DWORD m, DWORD w, DWORD l)       /* fuer w32user.c */
+{
+    return send32(BY_SEND, 0, h, m, w, l);
+}
 static DWORD __far __cdecl u_SendMessage(DWORD h, DWORD m, DWORD w, DWORD l)
 {
     return send32(BY_SEND, 0, LOWORD(h), m, w, l);
