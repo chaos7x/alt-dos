@@ -5167,9 +5167,12 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
     short i, k, t = 0, o;
     if (GXMF(h))
         return gx_polypoly(h, p, c, n);
-    if (gx_hook || !d || n <= 0 || n > 32) {    /* Pfad: je Ring         */
+    /* gx_hook gilt fuer alle DCs: nur ein Pfad dieses DCs nimmt den Ring */
+    k = n > 0 && gx_hook && gx_rec(h, 0x0324, c[0], (const short FAR *)p);
+    if (k || !d || n <= 0 || n > 32) {          /* Pfad: je Ring         */
         for (i = 0; i < n; i++) {
-            Polygon(h, p, c[i]);
+            if (i || !k)
+                Polygon(h, p, c[i]);
             p += c[i];
         }
         return 1;
