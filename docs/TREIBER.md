@@ -524,6 +524,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Offen: synchron/Ultra (SDTR; 86Box überträgt ohnehin ohne Takt), echte
   Hardware.
 
+- SB16-IRQ (26.12.2026): Beim SB16 (DSP 4.xx) steht der IRQ nur im
+  Mixerregister 80h. Liegt auf dem eingestellten ein PCI-Gerät (P3B-F: USB
+  und RTL8139 an IRQ 5) oder ein anderer Treiber, nimmt `take_irq` den
+  nächsten freien aus 5, 7, 10, 9 und schreibt ihn in den Mixer; `/I:`
+  gilt immer. Vorher meldete der Treiber nur OPL3, und es gab keinen Ton.
+  86Box P3B-F mit AWE32: IRQ 7, PLAY mit WAV und MIDI, Klangrecorder.
 - Ton (Wunsch des Nutzers: lieber SB16 als AIC-6360; Vorrang Vordergrund
   für Spiele), Stufe 1 und 2 erledigt, in QEMU mit `-device sb16` und
   `-audiodev wav` geprüft (Mitschnitt nach Frequenz je Viertelsekunde

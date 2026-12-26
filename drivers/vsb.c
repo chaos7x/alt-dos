@@ -967,7 +967,7 @@ static void init(void)
         r->status = DRV_ERR_NODEV;
         return;
     }
-    dputs("  Sound Blaster 16 (220h, IRQ 5/7, DMA 1/5), AdLib, MPU-401 und AWE der DOS-Boxen\n");
+    dputs("  Sound Blaster 16 (220h, IRQ 5/7, DMA 1/5), AdLib, MPU-401, AWE (DOS-Boxen)\n");
     r->units = 0;
     r->status = DRV_OK;
 }

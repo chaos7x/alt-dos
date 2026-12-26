@@ -16,8 +16,8 @@ msgstr "  S3VIRGE.SYS: registers not reachable (BAR)\n"
 msgid "  S3VIRGE.SYS: kein Platz zum Einblenden der Register\n"
 msgstr "  S3VIRGE.SYS: no room to map the registers\n"
 
-msgid "h, 2D-Einheit fuer die Oberflaeche\n"
-msgstr "h, 2D engine for the GUI\n"
+msgid "h, 2D-Einheit\n"
+msgstr "h, 2D engine\n"
 
 msgid "S3 Trio3D/2X, ViRGE"
 msgstr "S3 Trio3D/2X, ViRGE"

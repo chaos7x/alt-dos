@@ -91,7 +91,9 @@ unsigned long __far rtc_stamp(void)
     mm = from_bcd(cmos(0x08), bin);
     yy = from_bcd(cmos(0x09), bin);
     cc = from_bcd(cmos(0x32), bin);
-    if (cc != 19 && cc != 20)
+    /* 32h ist nur RAM: MR BIOS (286) laesst dort 19 stehen; vor 1980 gibt
+       es hier nicht, also 20xx */
+    if (cc != 20)
         cc = yy < 80 ? 20 : 19;
     yy += cc == 20 ? 100 : 0;                   /* Jahre seit 1900       */
     yy = yy < 80 ? 0 : yy - 80;                 /* FAT zaehlt ab 1980    */

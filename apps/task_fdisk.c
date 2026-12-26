@@ -978,8 +978,7 @@ void main(void)
 
     DosGetArgs(args);
     a = skip(args);
-    for (ndisks = 0; DosDiskInfo(ndisks, &di) == 0; ndisks++)
-        ;
+    ndisks = count_disks();
     if (!ndisks) {
         puts("Keine Festplatte gefunden.\r\n");
         DosExit(1);
@@ -1043,8 +1042,7 @@ void main(void)
         at(10, 4, "Sie M\x9A" "SSEN das System neu starten, damit die \x8E" "nderungen wirksam");
         at(11, 4, "werden. Alle Laufwerke, die Sie erstellt oder ge\x84ndert haben, m\x81ssen");
         at(12, 4, "nach dem Neustart formatiert werden.");
-        at(15, 4, "Das System wird neu gestartet.");
-        wait_esc("dr\x81" "cken, um FDISK zu beenden");
+        wait_esc("dr\x81" "cken, um das System neu zu starten");
         DosShutdown(1);
     }
     VioSetMode(0);

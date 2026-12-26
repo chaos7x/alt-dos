@@ -28,8 +28,14 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Karten).
 - `pbrush/paint.c`: `LB_DIR` mit fernem Zeiger.
 - `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
-  oben abgeschnitten; `cardfile/cardfile.rc`: „Find...“ ohne das
-  Kürzel Strg+F, das es nicht gibt (25.12.2026).
+  oben abgeschnitten (25.12.2026).
+- `cardfile/*` (26.12.2026, Betatest der 5.7): deutsche Texte, Dialoge der
+  COMMDLG, Fenster passend für 640x480; Klick in die Liste zeigt die
+  richtige Karte, Sortierung ohne Groß-/Kleinschreibung, getippter Text
+  geht beim Schließen nicht mehr verloren, Zusammenführen ohne
+  Endlosschleife, Löschen fragt nach, Strg+N/O/S/F; Dateien im Format von
+  Windows 3.1 (schreibt MGC, liest MGC und RRG; Karten mit Bildern oder
+  Objekten lehnt sie ab), Datei als Argument.
 - Symbole (25.12.2026): Reversi und Kartei hatten keins (die Zeile in
   `reversi.rc` war auskommentiert, `othello.ico` fehlt bei osFree),
   Minesweeper zeigte das Wine-Zahnrad. Alle drei nehmen jetzt eigene
@@ -43,7 +49,7 @@ die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
 
 Nicht übernommen: Charmap (aus ReactOS, Win32/Unicode, bräuchte eine
 Portierung), Solitaire (C++ mit der CardLib aus ReactOS). Bekannt: die
-Programme sind englisch; der Mauszeiger von Paintbrush ist laut
+Programme außer der Kartei sind englisch; der Mauszeiger von Paintbrush ist laut
 Cursor-Datei ein weißes Quadrat mit Stift (so auch unter Windows).
 
 Geprüft in QEMU (Oberfläche, 16 MB): Kartei (Karten anlegen,

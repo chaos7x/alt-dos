@@ -617,6 +617,20 @@ int put_code(void)
     return rw(0, 1);
 }
 
+/* Zahl der Festplatten. USBSTOR.SYS haelt Plaetze fuer Sticks frei; sie
+   stehen hinter den Platten und zaehlen erst, wenn ein Stick steckt. */
+unsigned count_disks(void)
+{
+    unsigned n, k = 0;
+
+    for (n = 2; n < 26; n++)            /* neue Sticks bemerken (hot_scan) */
+        DosQFSInfo(n, &fsi);
+    for (n = 0; DosDiskInfo(n, &di) == 0; n++)
+        if (di.sectors)
+            k = n + 1;
+    return k;
+}
+
 void close_disk(void)
 {
     if (hd)

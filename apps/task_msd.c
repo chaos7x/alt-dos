@@ -30,6 +30,7 @@
 #define NL      24
 
 static struct fapi_sysinfo si;
+static struct fapi_drvinfo di2;
 static struct fapi_meminfo mi;
 static struct fapi_fsinfo fi;
 static struct fapi_diskinfo di;
@@ -428,6 +429,8 @@ static void detail(unsigned k)
                 line(v, 0);
             }
         for (d = 0; d < 8 && DosDiskInfo(d, &di) == 0; d++) {
+            if (!di.sectors)            /* leerer USB-Anschluss, ZIP     */
+                continue;
             v[0] = 0;
             ap(v, "Platte ");
             apn(v, d + 1);
@@ -487,34 +490,31 @@ static void detail(unsigned k)
         }
         break;
     case 9:
-        for (i = 0, n = 0; i < 6; i++)
-            if (si.drivers[i][0]) {
-            {
-                unsigned e = slen(si.drivers[i]);
-                line(si.drivers[i], e > 4 && si.drivers[i][e - 3] == 'I' && si.drivers[i][e - 2] == 'F' ?
-                     "Dateisystem (IFS=)" : "Ger\x84tetreiber (DEVICE=)");
-                n++;
-                v[0] = 0;
-                for (d = 0; DosBusInfo(BUS_RES, d, &rs) == 0; d++) {
-                    if (!same_name(rs.owner, si.drivers[i]))
-                        continue;
-                    ap(v, v[0] ? ", " : "  ");
-                    if (rs.type == 1) {
-                        aphex(v, rs.start);
-                        if (rs.len > 1) {
-                            ap(v, "-");
-                            aphex(v, rs.start + rs.len - 1);
-                        }
-                        ap(v, "h");
-                    } else {
-                        ap(v, rs.type == 2 ? "DMA " : "IRQ ");
-                        apn(v, rs.start);
+        /* DosDrvInfo statt si.drivers: dort ist nur Platz fuer sechs */
+        for (i = 0, n = 0; DosDrvInfo(i, &di2) == 0; i++) {
+            if (!di2.kind)
+                continue;
+            n++;
+            v[0] = 0;
+            ap(v, di2.kind == 2 ? "Dateisystem" : "Treiber");
+            for (d = 0; DosBusInfo(BUS_RES, d, &rs) == 0; d++) {
+                if (!same_name(rs.owner, di2.name) || slen(v) > 34)
+                    continue;
+                ap(v, ", ");
+                if (rs.type == 1) {
+                    aphex(v, rs.start);
+                    if (rs.len > 1) {
+                        ap(v, "-");
+                        aphex(v, rs.start + rs.len - 1);
                     }
+                    ap(v, "h");
+                } else {
+                    ap(v, rs.type == 2 ? "DMA " : "IRQ ");
+                    apn(v, rs.start);
                 }
-                if (v[0])
-                    line(v, 0);
             }
-            }
+            line(di2.name, v);
+        }
         if (!n)
             line("Keine Treiber geladen.", 0);
         line("Fest im Kernel:", "Diskette, Tastatur, Bildschirm, FAT12/16");
@@ -576,8 +576,8 @@ static void summary(void)
         d += (si.irq_used >> i) & 1;
     apn(sum[8], d);
     ap(sum[8], " freigegeben");
-    for (i = 0, d = 0; i < 6; i++)
-        d += si.drivers[i][0] != 0;
+    for (i = 0, d = 0; DosDrvInfo(i, &di2) == 0; i++)
+        d += di2.kind != 0;
     apn(sum[9], d);
 }
 

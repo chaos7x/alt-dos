@@ -1913,6 +1913,12 @@ bewegtem Mauszeiger (Tseng 8 und 16 Bit, ViRGE/DX 32 Bit). QEMU
 ohne Kartentreiber (16 und 256 Farben): Testreihe bytegleich mit dem
 Stand davor.
 
+Moduswechsel (26.12.2026): `gdi_mode` markiert zuletzt das ganze Bild als
+geändert. Zeichnet die Karte selbst (`acq_on`), ist das Schattenbild leer
+und nur Arbeitsblatt; es überdeckte dann, was die Karte schon gezeichnet
+hatte (schwarze Stellen nach 16 Farben -> High Color, 86Box P3B-F mit
+Trio3D/2X). Bei `acq_on` bleibt die Liste deshalb leer.
+
 ### Verkleinerte MDI-Fenster beim Anordnen (25.12.2026)
 
 MDI „Nebeneinander“ und „Überlappend“ (`gui/mdi.c`, 25.12.2026) gaben auch

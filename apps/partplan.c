@@ -276,8 +276,9 @@ void load_one(unsigned d)
 void load_all(void)
 {
     unsigned d;
-    for (nd = 0; nd < MAXDISK && DosDiskInfo(nd, &di) == 0; nd++)
-        ;
+    nd = count_disks();
+    if (nd > MAXDISK)
+        nd = MAXDISK;
     for (d = 0; d < nd; d++)
         load_one(d);
     load_mounts();

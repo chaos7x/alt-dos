@@ -13,7 +13,7 @@ msgstr "  CIRRUS.SYS: no room to map the window\n"
 msgid "  Cirrus Logic "
 msgstr "  Cirrus Logic "
 
-msgid "), BitBLT fuer die Oberflaeche\n"
+msgid "), BitBLT für die Oberfläche\n"
 msgstr "), BitBLT for the GUI\n"
 
 msgid "Cirrus Logic GD54xx"

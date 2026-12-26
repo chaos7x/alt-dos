@@ -4,6 +4,8 @@
  
    SPDX-License-Identifier: BSD-3-Clause
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md): Sortieren,
+   Dateiformat wie Windows 3.1 (Q99340), Karte nach Listenplatz.
 */
 
 /* cardfile.c */
@@ -96,36 +98,53 @@ BOOL CardIndexEqual(const Card *a, const char *str)
 /*--------------------------------------------------------------------*/
 void InsertCardSorted(CardNode **nodePtr)
 {
-    CardNode *node = *nodePtr;
+    CardNode *node = *nodePtr, *cur = firstcard;
     if (!firstcard) {
         firstcard = lastcard = topcard = node;
         node->prev = node->next = node;
         return;
     }
-
-    {
-        CardNode *cur = topcard;
-        if (CompareCards(&node->data, &cur->data) <= 0) {
-            while (CompareCards(&node->data, &cur->prev->data) <= 0 &&
-                   cur->prev != topcard)
-                cur = cur->prev;
-        } else {
-            while (CompareCards(&node->data, &cur->next->data) > 0 &&
-                   cur->next != topcard)
-                cur = cur->next;
-            cur = cur->next;
-        }
-
-        node->next = cur;
-        node->prev = cur->prev;
-        cur->prev->next = node;
-        cur->prev = node;
-        if (cur == firstcard && CompareCards(&node->data, &firstcard->data) < 0)
+    do {
+        if (CompareCards(&node->data, &cur->data) < 0)
+            break;
+        cur = cur->next;
+    } while (cur != firstcard);
+    if (cur == firstcard) {                 /* ganz vorn oder ganz hinten */
+        if (CompareCards(&node->data, &cur->data) < 0)
             firstcard = node;
-        if (cur == lastcard->next)
+        else
             lastcard = node;
-        topcard = node;
     }
+    node->next = cur;
+    node->prev = cur->prev;
+    cur->prev->next = node;
+    cur->prev = node;
+    topcard = node;
+}
+
+/* Karte am Listenplatz n und umgekehrt (Namen koennen doppelt sein) */
+CardNode* CardAt(int n)
+{
+    CardNode *cur = firstcard;
+    if (!cur) return NULL;
+    while (n-- > 0) {
+        cur = cur->next;
+        if (cur == firstcard) return NULL;
+    }
+    return cur;
+}
+
+int CardPos(CardNode *node)
+{
+    CardNode *cur = firstcard;
+    int n = 0;
+    if (!cur || !node) return -1;
+    do {
+        if (cur == node) return n;
+        n++;
+        cur = cur->next;
+    } while (cur != firstcard);
+    return -1;
 }
 
 /*--------------------------------------------------------------------*/
@@ -201,200 +220,103 @@ void DeleteAllCards(void)
     firstcard = lastcard = topcard = NULL;
 }
 
-/* ======== Чтение файла .crd (только MGC и RRG) ======== */
-BOOL LoadCards(const char *filename)
+/* ======== .CRD wie Windows 3.1 (Microsoft Q99340) ========
+   "MGC", Zahl der Karten (WORD) - oder "RRG", letzte Objektnummer (DWORD),
+   Zahl der Karten; je Karte 52 Byte Stichwort, Kartendaten ohne Bild:
+   WORD 0, WORD Textlaenge, Text. */
+/* 1 = ok, 0 = keine Kartei oder Lesefehler, -1 = Karten mit Bild/Objekt.
+   Vorhandene Karten bleiben (Zusammenfuehren); bei Fehler kommt keine dazu */
+int LoadCards(const char *filename)
 {
     HFILE hf;
     OFSTRUCT of;
-    BYTE sig[3];
-    DWORD last_obj_id;
-    WORD  numcards;
-    WORD  i;
+    BYTE  sig[3], ent[INDEX_ENTRY_SIZE];
+    WORD  numcards, i, w[2], n;
+    LONG  base = 5;
+    CardNode *neu = NULL, *node;
+    int   ret = 0;
 
     hf = OpenFile(filename, &of, OF_READ);
-    if (hf == HFILE_ERROR) return FALSE;
+    if (hf == HFILE_ERROR) return 0;
+    if (_lread(hf, sig, 3) != 3) goto ende;
+    if (memcmp(sig, "RRG", 3) == 0) {
+        base = 9;
+        _llseek(hf, 7L, 0);
+    } else if (memcmp(sig, "MGC", 3) != 0)
+        goto ende;
+    if (_lread(hf, &numcards, 2) != 2) goto ende;
 
-    if (_lread(hf, sig, 3) != 3) { _lclose(hf); return FALSE; }
-
-    /* Принимаем только MGC и RRG; DKO не поддерживаем в Win16 */
-    if (memcmp(sig, "MGC", 3) != 0 && memcmp(sig, "RRG", 3) != 0) {
-        _lclose(hf);
-        return FALSE;
-    }
-
-    if (_lread(hf, &last_obj_id, sizeof(DWORD)) != sizeof(DWORD) ||
-        _lread(hf, &numcards, sizeof(WORD)) != sizeof(WORD))
-    { _lclose(hf); return FALSE; }
-
-    for (i = 0; i < numcards; i++)
-    {
-        LONG   data_pos;
-        BYTE   flag;
-        char   idx_buf[MAX_INDEX_LEN + 1];
-        Card   card;
-        LONG   entry_start = HEADER_SIZE + i * INDEX_ENTRY_SIZE;
-
-        _llseek(hf, entry_start, SEEK_SET);
-        _llseek(hf, INDEX_RESERVED, SEEK_CUR);
-        if (_lread(hf, &data_pos, sizeof(LONG)) != sizeof(LONG)) break;
-        if (_lread(hf, &flag, 1) != 1) break;
-        memset(idx_buf, 0, sizeof(idx_buf));
-        if (_lread(hf, idx_buf, INDEX_TEXT_SIZE) != INDEX_TEXT_SIZE) break;
-        idx_buf[MAX_INDEX_LEN] = '\0';
-
-        _llseek(hf, data_pos, SEEK_SET);
-        memset(&card, 0, sizeof(card));
-        if (_lread(hf, &card.flags, sizeof(WORD)) != sizeof(WORD)) break;
-        if (_lread(hf, &card.object_id, sizeof(DWORD)) != sizeof(DWORD)) break;
-        {
-            DWORD ole;
-            if (_lread(hf, &ole, sizeof(DWORD)) != sizeof(DWORD)) break;
-        }
-        if (_lread(hf, &card.char_width, sizeof(WORD)) != sizeof(WORD)) break;
-        if (_lread(hf, &card.char_height, sizeof(WORD)) != sizeof(WORD)) break;
-        if (_lread(hf, &card.rect, sizeof(RECT)) != sizeof(RECT)) break;
-        if (_lread(hf, &card.obj_type, sizeof(WORD)) != sizeof(WORD)) break;
-
-        {
-            WORD text_len;
-            if (_lread(hf, &text_len, sizeof(WORD)) != sizeof(WORD)) break;
-
-            if (text_len > 0) {
-                card.text = (char*) malloc(text_len + 1);
-                if (card.text) {
-                    if (_lread(hf, card.text, text_len) != text_len) {
-                        free(card.text);
-                        break;
-                    }
-                    card.text[text_len] = '\0';
-                    card.textlen = text_len;
-                }
-            } else {
-                card.text = NULL;
-                card.textlen = 0;
-            }
-        }
-
-        /* Копируем индекс */
-        {
-            int len = strlen(idx_buf);
-            if (len > MAX_INDEX_LEN) len = MAX_INDEX_LEN;
-            memcpy(card.index, idx_buf, len);
-            card.index[len] = '\0';
-        }
-
-        {
-            CardNode *node = (CardNode*) malloc(sizeof(CardNode));
-            if (!node) {
-                if (card.text) free(card.text);
-                break;
-            }
-            memcpy(&node->data, &card, sizeof(Card));
-            {
-                CardNode *p = node;
-                InsertCardSorted(&p);
-            }
+    for (i = 0; i < numcards; i++) {
+        _llseek(hf, base + (LONG)i * INDEX_ENTRY_SIZE, 0);
+        if (_lread(hf, ent, INDEX_ENTRY_SIZE) != INDEX_ENTRY_SIZE) goto ende;
+        ent[INDEX_NULL_OFFSET] = 0;
+        _llseek(hf, *(LONG *)(ent + INDEX_RESERVED), 0);
+        if (_lread(hf, w, 4) != 4) goto ende;
+        if (w[0]) { ret = -1; goto ende; }
+        n = w[1];
+        if (n > 0x7000) goto ende;
+        node = CreateCardNode((char *)ent + INDEX_TEXT_OFFSET, NULL);
+        if (!node) goto ende;
+        node->next = neu;
+        neu = node;
+        if (n) {
+            node->data.text = (char *) malloc(n + 1);
+            if (!node->data.text || _lread(hf, node->data.text, n) != n) goto ende;
+            node->data.text[n] = 0;
+            node->data.textlen = n;
         }
     }
-
+    ret = 1;
+ende:
     _lclose(hf);
-    if (firstcard) topcard = firstcard;
-    return (i == numcards);
+    while (neu) {
+        node = neu;
+        neu = node->next;
+        if (ret == 1) {
+            CardNode *p = node;
+            InsertCardSorted(&p);
+        } else
+            FreeCardNode(node);
+    }
+    if (ret == 1 && firstcard) topcard = firstcard;
+    return ret;
 }
 
-/* ======== Сохранение в формате MGC (ASCII) через Windows API ======== */
 BOOL SaveCards(const char *filename)
 {
     HFILE hf;
     OFSTRUCT of;
-    WORD  numcards = 0;
-    LONG  last_obj_id = 0;
-    LONG *data_positions = NULL;
-    LONG *data_sizes = NULL;
-    WORD  i;
-    CardNode *cur;
+    WORD  numcards = 0, w[2];
+    LONG  pos;
+    BYTE  ent[INDEX_ENTRY_SIZE];
+    CardNode *cur = firstcard;
+    BOOL  ok = TRUE;
 
-    if (firstcard) {
-        cur = firstcard;
+    if (cur)
         do { numcards++; cur = cur->next; } while (cur != firstcard);
-    }
-
-    if (numcards > 0) {
-        data_positions = (LONG*) malloc(numcards * sizeof(LONG));
-        data_sizes     = (LONG*) malloc(numcards * sizeof(LONG));
-        if (!data_positions || !data_sizes) {
-            if (data_positions) free(data_positions);
-            if (data_sizes)     free(data_sizes);
-            return FALSE;
-        }
-        cur = firstcard;
-        for (i = 0; i < numcards; i++) {
-            data_sizes[i] = 24 + cur->data.textlen;
-            cur = cur->next;
-        }
-        data_positions[0] = HEADER_SIZE + numcards * INDEX_ENTRY_SIZE;
-        for (i = 1; i < numcards; i++) {
-            data_positions[i] = data_positions[i-1] + data_sizes[i-1];
-        }
-    }
-
     hf = OpenFile(filename, &of, OF_CREATE | OF_WRITE);
-    if (hf == HFILE_ERROR) {
-        if (data_positions) free(data_positions);
-        if (data_sizes)     free(data_sizes);
-        return FALSE;
-    }
-
-    _lwrite(hf, "MGC", 3);
-    _lwrite(hf, &last_obj_id, sizeof(DWORD));
-    _lwrite(hf, &numcards, sizeof(WORD));
-
-    if (firstcard) {
-        cur = firstcard;
-        for (i = 0; i < numcards; i++) {
-            BYTE reserved[6] = {0};
-            BYTE flag = 0;
-            char idx_buf[MAX_INDEX_LEN + 1];
-            BYTE null_byte = 0;
-
-            _lwrite(hf, reserved, INDEX_RESERVED);
-            _lwrite(hf, &data_positions[i], sizeof(LONG));
-            _lwrite(hf, &flag, 1);
-
-            memset(idx_buf, 0, sizeof(idx_buf));
-            {
-                int len = strlen(cur->data.index);
-                if (len > MAX_INDEX_LEN) len = MAX_INDEX_LEN;
-                memcpy(idx_buf, cur->data.index, len);
-                for (; len < INDEX_TEXT_SIZE; len++) idx_buf[len] = ' ';
-            }
-            _lwrite(hf, idx_buf, INDEX_TEXT_SIZE);
-            _lwrite(hf, &null_byte, 1);
+    if (hf == HFILE_ERROR) return FALSE;
+    ok &= _lwrite(hf, "MGC", 3) == 3;
+    ok &= _lwrite(hf, &numcards, 2) == 2;
+    if (cur) {
+        pos = 5 + (LONG)numcards * INDEX_ENTRY_SIZE;
+        do {
+            memset(ent, 0, sizeof(ent));
+            *(LONG *)(ent + INDEX_RESERVED) = pos;
+            memcpy(ent + INDEX_TEXT_OFFSET, cur->data.index, strlen(cur->data.index));
+            ok &= _lwrite(hf, ent, sizeof(ent)) == sizeof(ent);
+            pos += 4 + cur->data.textlen;
             cur = cur->next;
-        }
-    }
-
-    if (firstcard) {
-        cur = firstcard;
-        for (i = 0; i < numcards; i++) {
-            DWORD ole_zero = 0;
-            _lwrite(hf, &cur->data.flags, sizeof(WORD));
-            _lwrite(hf, &cur->data.object_id, sizeof(DWORD));
-            _lwrite(hf, &ole_zero, sizeof(DWORD));
-            _lwrite(hf, &cur->data.char_width, sizeof(WORD));
-            _lwrite(hf, &cur->data.char_height, sizeof(WORD));
-            _lwrite(hf, &cur->data.rect, sizeof(RECT));
-            _lwrite(hf, &cur->data.obj_type, sizeof(WORD));
-            _lwrite(hf, &cur->data.textlen, sizeof(WORD));
-            if (cur->data.text && cur->data.textlen > 0) {
-                _lwrite(hf, cur->data.text, cur->data.textlen);
-            }
+        } while (cur != firstcard);
+        do {
+            w[0] = 0;
+            w[1] = cur->data.textlen;
+            ok &= _lwrite(hf, w, 4) == 4;
+            if (w[1])
+                ok &= _lwrite(hf, cur->data.text, w[1]) == w[1];
             cur = cur->next;
-        }
+        } while (cur != firstcard);
     }
-
-    if (data_positions) free(data_positions);
-    if (data_sizes)     free(data_sizes);
-    _lclose(hf);
-    return TRUE;
+    if (_lclose(hf) == HFILE_ERROR) ok = FALSE;
+    return ok;
 }

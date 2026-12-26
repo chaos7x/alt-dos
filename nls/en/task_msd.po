@@ -358,11 +358,11 @@ msgstr "used  "
 msgid "frei    "
 msgstr "free    "
 
-msgid "Dateisystem (IFS=)"
-msgstr "File system (IFS=)"
+msgid "Dateisystem"
+msgstr "File system"
 
-msgid "Gerätetreiber (DEVICE=)"
-msgstr "Device driver (DEVICE=)"
+msgid "Treiber"
+msgstr "Driver"
 
 msgid "Keine Treiber geladen."
 msgstr "No drivers loaded."

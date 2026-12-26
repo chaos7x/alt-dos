@@ -7675,6 +7675,9 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
     gdi_cursor(SCR_W / 2, SCR_H / 2);
     dx0 = 0; dy0 = 0; dx1 = SCR_W; dy1 = SCR_H;
     ndr = DR_ALL;
+    if (acq_on) {                       /* die Karte zeichnet: der leere  */
+        dx0 = 32767; dx1 = -1; ndr = 0; /* Schatten darf nicht darueber   */
+    }
     return r;
 }
 

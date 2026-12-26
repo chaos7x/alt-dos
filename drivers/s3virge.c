@@ -800,7 +800,7 @@ static void init(void)
     p = hex(p, (loc >> 3) & 31, 2);
     p = scat(p, "), Register bei ");
     p = hex(p, fb_ph + 0x1000000UL, 8);
-    scat(p, "h, 2D-Einheit fuer die Oberflaeche\n");
+    scat(p, "h, 2D-Einheit\n");
     dputs(line);
     devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
     r->units = 0;                       /* kein Blockgeraet              */
