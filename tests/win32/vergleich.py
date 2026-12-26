@@ -14,7 +14,8 @@ Wine nicht (Wine mit LC_ALL=C.UTF-8 starten, sonst keine Umlaute). Zeilen mit
 Wine 9.0, ohne Aenderung von Hand. Ebenso soll-c.txt (W32CTEST.EXE, CRTDLL;
 args* haengt von der Befehlszeile ab), soll-v.txt (W32VTEST.EXE, COMCTL32
 und VERSION), soll-l.txt (W32LTEST.EXE, Listen und Baeume in COMCTL32),
-soll-o.txt (W32OTEST.EXE, OLE32) soll-n.txt (W32NTEST.EXE, WSOCK32;
+soll-o.txt (W32OTEST.EXE, OLE32; `statisch.*` von Hand nach der
+OLE-2-Dokumentation, nicht unter Wine gelaufen), soll-n.txt (W32NTEST.EXE, WSOCK32;
 dafuer muss gegen.py laufen), soll-r.txt (W32RTEST.EXE, RICHED32) und
 soll-a.txt (W32ATEST.EXE, OLEAUT32;
 von Hand: Jahre 1930-2029 zweistellig wie das kurze Datum von Windows 95),

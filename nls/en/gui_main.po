@@ -74,6 +74,13 @@ msgstr ""
 "Remedy: update with SETUP."
 
 msgid ""
+"Das Programm konnte nicht gestartet werden. Einzelheiten "
+"stehen in der Datei GUI.LOG."
+msgstr ""
+"The program could not be started. See the file GUI.LOG "
+"for details."
+
+msgid ""
 "32-Bit-Windows-Programme brauchen WIN32S.DLL und KERNEL32.DLL in "
 "\\DOS\\SYSTEM. Eine davon fehlt oder gehört zu einer anderen "
 "Fassung der Oberfläche.\n"

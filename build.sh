@@ -432,6 +432,7 @@ wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, 
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/nbapi.o apps/nbapi.c      # NetBios* wie LAN Manager (NBFTEST, docs/NETBIOS-BOX.md)
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
+mkdir -p $B/icons                           # frischer Baum (CI)
 python3 tools/mkcards.py $B/icons/cards.h     # Karten (SOL)
 python3 tools/mkicons.py $B/icons            # Symbole (icons_of), devicons.h
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv $UTILAPPS; do

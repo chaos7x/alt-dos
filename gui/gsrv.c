@@ -553,6 +553,48 @@ int srv_init(void)
     return NK_FAILED(rc);
 }
 
+/* ---- Start aus CMD (GQ_EXEC, 26.12.2026) ------------------------------ */
+/* CMD kann Win16- und Win32-Programme nicht selbst laden und gibt sie der
+   laufenden Oberflaeche. Hier nur merken - gestartet wird in der Haupt-
+   schleife (task_run). Wartet schon einer, bekommt der naechste 1 = noch
+   einmal versuchen */
+BYTE ex_any;
+static WORD ex_sel;
+WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir);
+BOOL API OemToAnsi(LPCSTR o, LPSTR a);
+static void ex_take(WORD sel)
+{
+    struct gnexec FAR *e = MKFP(sel, 0);
+    if (e->magic == GN_MAGIC && e->version == GN_VERSION) {
+        if (!ex_any) {
+            ex_sel = sel;
+            ex_any = 1;
+            return;
+        }
+        e->res = 1;
+    }
+    seg_del(sel);
+}
+void ex_run(void)
+{
+    struct gnexec FAR *e = MKFP(ex_sel, 0);
+    WORD r, vorn = fapi_call(NKD_MOUSHOWPTR, MOU_ISFG, 0, 0);
+    /* CMD in einer eigenen Sitzung: erst die GUI nach vorn - hinten hielte
+       das Programm beim ersten Zeichnen an, und CMD wartete ewig */
+    if (!vorn)
+        fapi_call(NKD_VIOWIN, VW_FRONT, 0, 0);
+    e->dir[sizeof(e->dir) - 1] = 0;
+    e->cmd[sizeof(e->cmd) - 1] = 0;
+    OemToAnsi(e->cmd, e->cmd);                  /* GnExecDir will beides  */
+    OemToAnsi(e->dir, e->dir);                  /* in ANSI                */
+    r = GnExecDir(e->cmd, 1, e->dir);           /* SW_SHOWNORMAL          */
+    if (r < 32 && !vorn && !nm_note)            /* die Meldung von CMD    */
+        nm_note = 4;                            /* saehe man nicht        */
+    e->res = r > 1 ? r : 2;
+    seg_del(ex_sel);
+    ex_any = 0;
+}
+
 /* einen gelesenen Eintrag (sq) verteilen */
 BYTE srv_act;                           /* Kunde hat eben gerufen (main.c) */
 static void srv_route(void)
@@ -566,6 +608,10 @@ static void srv_route(void)
     if (c == GQ_CONNECT) {
         px_cpid = sq.pid;               /* sq wird in px_connect neu belegt */
         px_connect((WORD)(sq.data >> 16));
+        return;
+    }
+    if (c == GQ_EXEC) {                 /* CMD: kein Kunde                */
+        ex_take((WORD)(sq.data >> 16));
         return;
     }
     if (c == GQ_NOMEM) {                /* noch kein Vertreter            */

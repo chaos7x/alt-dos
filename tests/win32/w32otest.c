@@ -730,6 +730,55 @@ static HRESULT STDMETHODCALLTYPE t_leave(IDropTarget *t) { (void)t; return S_OK;
 static IDropTargetVtbl tgt_vt = { t_qi, t_add, t_rel, t_enter, t_over, t_leave, t_enter };
 static struct { IDropTargetVtbl *vt; } tgt = { &tgt_vt };
 
+/* statisches Objekt aus dem Bild des Datenobjekts, sichern und wieder laden */
+static void static_look(const char *n, IOleObject *o)
+{
+    CLSID c;
+    SIZEL z = { 0, 0 };
+    DWORD st = 0;
+    HRESULT r = IOleObject_GetUserClassID(o, &c);
+    val("%s.klasse = %08X %s", n, r, G(&c));
+    r = IOleObject_GetExtent(o, DVASPECT_CONTENT, &z);
+    val("%s.groesse = %08X %d %d", n, r, z.cx, z.cy);
+    r = IOleObject_GetMiscStatus(o, DVASPECT_CONTENT, &st);
+    val("%s.statisch = %d", n, (st & OLEMISC_STATIC) != 0);
+}
+static void statics(void)
+{
+    IDataObject *d = dob_new();
+    IStorage *s = 0;
+    IOleObject *o = 0;
+    IPersistStorage *p = 0;
+    HRESULT r;
+    HRESULT (WINAPI *ask)(IDataObject *) = (HRESULT (WINAPI *)(IDataObject *))
+        GetProcAddress(GetModuleHandleA("OLE32.DLL"), "OleQueryCreateStaticFromData");
+    val("statisch.fragen = %08X", ask ? ask(d) : -1);     /* fehlt bei Watcom */
+    r = StgCreateDocfile(L"OTEST2.STG", STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &s);
+    if (r)
+        return;
+    r = OleCreateStaticFromData(d, &IID_IOleObject, OLERENDER_DRAW, 0, 0, s, (void **)&o);
+    val("statisch.anlegen = %08X %d", r, o != 0);
+    if (o) {
+        static_look("statisch", o);
+        r = IOleObject_QueryInterface(o, &IID_IPersistStorage, (void **)&p);
+        if (!r) {
+            val("statisch.sichern = %08X", OleSave(p, s, TRUE));
+            IPersistStorage_SaveCompleted(p, 0);
+            IPersistStorage_Release(p);
+        }
+        IOleObject_Release(o);
+        o = 0;
+        r = OleLoad(s, &IID_IOleObject, 0, (void **)&o);
+        val("statisch.laden = %08X %d", r, o != 0);
+        if (o) {
+            static_look("statisch.geladen", o);
+            IOleObject_Release(o);
+        }
+    }
+    IStorage_Release(s);
+    DeleteFileA("OTEST2.STG");
+    val("statisch.objekt.frei = %d", IDataObject_Release(d));
+}
 static void misc(void)
 {
     IOleAdviseHolder *a = 0;
@@ -797,6 +846,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     monikers();
     objects();
     clipboard();
+    statics();
     misc();
     OleUninitialize();
     val("objekte.uebrig = %d", alive);

@@ -4229,13 +4229,10 @@ static void endlocal(void)
 }
 
 /* ---- TRUENAME: echter Pfad hinter SUBST und JOIN ---------------------- */
-static void cmd_truename(char *arg)
+/* "C:\\A\\..\\B" -> "C:\\B" */
+static void no_dots(char *out)
 {
-    static char in[FAPI_PATHLEN], out[FAPI_PATHLEN], t[FAPI_CURDIRLEN];
-    unsigned i, o, k, d;
-
-    word(arg, in, sizeof(in));
-    dir_abs(in, out);                           /* "C:\\A\\..\\B" */
+    unsigned i, o;
     for (i = 3, o = 3; out[i]; ) {              /* . und .. auflösen     */
         if (out[i] == '.' && (out[i + 1] == '\\' || !out[i + 1])) {
             i += out[i + 1] ? 2 : 1;
@@ -4256,6 +4253,16 @@ static void cmd_truename(char *arg)
     if (o > 3 && out[o - 1] == '\\')
         o--;
     out[o] = 0;
+}
+
+static void cmd_truename(char *arg)
+{
+    static char in[FAPI_PATHLEN], out[FAPI_PATHLEN], t[FAPI_CURDIRLEN];
+    unsigned i, k, d;
+
+    word(arg, in, sizeof(in));
+    dir_abs(in, out);                           /* "C:\\A\\..\\B" */
+    no_dots(out);
     for (i = 0; out[i]; i++)
         out[i] = up(out[i]);
     d = (unsigned)(out[0] - 'A');
@@ -4492,37 +4499,172 @@ static void autochk(void)
         run_late();
 }
 
-/* Programm der Oberflaeche (FX_FLAG_GUI), und sie laeuft? START gaebe ihm
-   sonst eine eigene Textsitzung, die leer nach vorn kommt */
-static int gui_prog(const char *path)
+/* Programm der Oberflaeche? -> GK_FX (FX_FLAG_GUI), GK_WIN (Win16, auch
+   Win32 fuer die Oberflaeche: das DOS-Programm darin meldet nur "braucht
+   Windows"), sonst 0. Bibliotheken, OS/2- und DPMI-Programme laedt der
+   Kernel selbst (kernel/progkind.c, gui/gsrv.c fx_kind) */
+#define GK_FX   1
+#define GK_WIN  2
+static int gui_kind(const char *path)
 {
-    static unsigned char b[64];
-    static struct fapi_queue q;
+    unsigned char *b = (unsigned char *)cbuf;
     unsigned h = DosOpen(path);
     int r = 0;
     if (FAPI_FAILED(h))
         return 0;
     if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
         unsigned long pos = *(unsigned long *)(b + 0x3C);
-        if (!FAPI_FAILED(DosSeek(h, &pos)) && DosRead(h, b, 16) == 16)
-            r = b[0] == 'C' && b[1] == 'H' && (b[14] & FX_FLAG_GUI);
+        unsigned n = FAPI_FAILED(DosSeek(h, &pos)) ? 0 : DosRead(h, b, 96);
+        if (FAPI_FAILED(n) || n < 16)
+            ;
+        else if (b[0] == 'C' && b[1] == 'H')
+            r = b[14] & FX_FLAG_GUI ? GK_FX : 0;
+        else if (n >= 64 && b[0] == 'N' && b[1] == 'E')
+            r = b[0x36] == 2 && !(b[0x0D] & 0x80) ? GK_WIN : 0;
+        else if (n == 96 && b[0] == 'P' && b[1] == 'E' && !b[2])
+            r = b[0x5C] == 2 && !(b[0x17] & 0x20) ? GK_WIN : 0;
     }
     DosClose(h);
-    if (r) {
-        q.hq = 0;
-        r = !DosQueue(QUEUE_OPEN, &q, GN_QUEUE);
-        if (r)
-            DosQueue(QUEUE_CLOSE, &q, 0);
-    }
     return r;
+}
+
+static struct fapi_queue gq;            /* Schlange der Oberflaeche      */
+static int gui_open(void)               /* laeuft sie?                   */
+{
+    gq.hq = 0;
+    return !DosQueue(QUEUE_OPEN, &gq, GN_QUEUE);
+}
+
+/* START gaebe einem FX-Programm der laufenden Oberflaeche sonst eine
+   eigene Textsitzung, die leer nach vorn kommt */
+static int gui_prog(int kind)
+{
+    if (kind != GK_FX || !gui_open())
+        return 0;
+    DosQueue(QUEUE_CLOSE, &gq, 0);
+    return 1;
+}
+
+/* Win16-/Win32-Programm der laufenden Oberflaeche geben (gq offen) und
+   warten, bis es geladen ist. cl: voller Pfad und Argumente.
+   -> Ergebnis wie WinExec (> 31 = gestartet), 0 = keine Antwort,
+   3 = kein Speicher fuer die Uebergabe */
+static unsigned gui_exec(const char *cl)
+{
+    char *cur = cbuf + 512;             /* vorn arbeitet run_win          */
+    struct gnexec __far *e;
+    unsigned sel, gs, i, r = 3;
+
+    sel = DosAllocShrSeg(sizeof(struct gnexec), 0);
+    if (FAPI_FAILED(sel))
+        goto out;
+    e = (struct gnexec __far *)MK_FP(sel, 0);
+    if (DosQCurDir(cur))
+        cur[0] = 0;
+    do {
+        gs = DosGiveSeg(sel, gq.pid);
+        if (FAPI_FAILED(gs)) {
+            r = 3;
+            break;
+        }
+        e->magic = GN_MAGIC;
+        e->version = GN_VERSION;
+        e->res = 0;
+        for (i = 0; (e->dir[i] = cur[i]) != 0; i++)
+            ;
+        for (i = 0; (e->cmd[i] = cl[i]) != 0; i++)
+            ;
+        gq.request = GQ_EXEC;
+        gq.len = sizeof(struct gnexec);
+        gq.data = (unsigned long)gs << 16;
+        gq.prty = 0;
+        if (DosQueue(QUEUE_WRITE, &gq, 0)) {
+            r = 0;
+            break;
+        }
+        while ((r = e->res) == 0) {
+            DosSleep(20);
+            if (FAPI_FAILED(DosQueue(QUEUE_QUERY, &gq, 0)))
+                break;                  /* Oberflaeche beendet           */
+        }
+    } while (r == 1);                   /* sie startet gerade ein anderes */
+    DosFreeSeg(sel);
+out:
+    DosQueue(QUEUE_CLOSE, &gq, 0);
+    return r;
+}
+
+/* Windows-Programm: laeuft die Oberflaeche, startet sie es, und CMD ist
+   gleich wieder bereit; sonst startet GUI.EXE mit dem Programm (wie
+   "GUI Programm": CMD wartet auf ihr Ende, START nimmt eine Sitzung) */
+#define CLSZ (FAPI_PATHLEN + FAPI_ARGLEN)       /* cl in run_program     */
+static int run_win(char *path, char *args, int sync, char *cl)
+{
+    char *in = cbuf;                    /* DGROUP ist fast voll           */
+    unsigned r, k;
+
+    if (path[0] && path[1] == ':' && path[2] != '\\' &&
+        !DosQCurDirD(up(path[0]) - 'A', in)) {
+        if (slen(in) > 3)               /* D:PROG.EXE: Verzeichnis von D: */
+            scat(in, "\\", FAPI_PATHLEN);
+        scat(in, path + 2, FAPI_PATHLEN);
+    } else
+        scopy(in, path, FAPI_PATHLEN);
+    dir_abs(in, cl);
+    no_dots(cl);
+    k = slen(cl);
+    if (gui_open()) {
+        if (*args) {
+            scat(cl, " ", CLSZ);
+            scat(cl, args, CLSZ);
+        }
+        r = gui_exec(cl);
+        if (r > 31) {
+            errorlevel = 0;
+            return 1;
+        }
+        if (r == 3)                     /* WinExec kennt keine 3         */
+            exec_error(EXEC_ERR_NOMEM);
+        else
+            puts("Die Oberfl\x84" "che konnte das Programm nicht starten - siehe GUI.LOG.\n");
+        errorlevel = 1;
+        return 1;
+    }
+    if (k + slen(args) + 2 > FAPI_ARGLEN) {
+        puts("Befehlszeile zu lang.\n");
+        errorlevel = 1;
+        return 1;
+    }
+    scopy(in, cl, FAPI_PATHLEN);
+    if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, CLSZ)) || cl[1] != ':')
+        scopy(cl, "C:", CLSZ);
+    scopy(cl + 2, "\\DOS\\GUI.EXE", CLSZ - 2);
+    if (!exists(cl)) {
+        puts("Windows-Programme brauchen die Oberfl\x84" "che (\\DOS\\GUI.EXE).\n");
+        errorlevel = 1;
+        return 1;
+    }
+    scat(cl, " ", CLSZ);
+    scat(cl, in, CLSZ);
+    if (*args) {
+        scat(cl, " ", CLSZ);
+        scat(cl, args, CLSZ);
+    }
+    r = DosExecPgm(cl, sync == 3 ? EXEC_REPLACE : sync == 1 ? EXEC_SYNC : EXEC_ASYNC);
+    if (r) {
+        exec_error(r);
+        errorlevel = 1;
+    } else if (sync == 1)
+        errorlevel = F2(FAPI_QCHILDRC, 1, 0) & 0xFF;
+    return 1;
 }
 
 static int run_program(char *cmd, int sync, int call)
 {
-    static char path[FAPI_PATHLEN], cl[FAPI_PATHLEN + FAPI_ARGLEN];
+    static char path[FAPI_PATHLEN], cl[CLSZ];
     char *args = next_word(cmd);
     unsigned wl, i, k, r;
-    int type;
+    int type, kind;
 
     for (wl = 0; cmd[wl] && cmd[wl] != ' '; wl++)
         ;
@@ -4546,6 +4688,9 @@ static int run_program(char *cmd, int sync, int call)
             batch_stop = 1;             /* ohne CALL: Kette, nicht zurueck */
         return r;
     }
+    kind = type == 1 ? gui_kind(path) : 0;
+    if (kind == GK_WIN)
+        return run_win(path, args, sync, cl);
     k = 0;
     if (type == 2) {                    /* START x.BAT: CMD /C x.BAT */
         if (!FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))))
@@ -4575,7 +4720,7 @@ static int run_program(char *cmd, int sync, int call)
     k = sync != 2 && mac_pass(path, args);   /* CMD erbt die Makros   */
     r = DosExecPgm(cl, sync == 3 ? EXEC_REPLACE : sync == 2 ? EXEC_DETACH :
                        sync ? EXEC_SYNC :
-                       type == 1 && gui_prog(path) ? EXEC_DETACH : EXEC_ASYNC);
+                       gui_prog(kind) ? EXEC_DETACH : EXEC_ASYNC);
     if (k)
         set_var("DOSKEYF", "");
     if (r) {

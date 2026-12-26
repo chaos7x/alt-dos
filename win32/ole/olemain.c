@@ -54,6 +54,7 @@ P4(OleDraw)
 P7(OleCreateLink)
 P7(OleCreateLinkToFile)
 P7(OleCreateFromData)
+P7(OleCreateStaticFromData)
 P8(OleCreateFromFile)
 P7(OleCreateLinkFromData)
 P1(OleQueryCreateFromData)
@@ -212,15 +213,22 @@ OL HRESULT WINAPI CoCreateInstance(const GID *c, void *outer, u32 ctx, const GID
 }
 
 /* ---- was dem OLE 2 der Win16-Schicht fehlt ------------------------------------------- */
-OL HRESULT WINAPI OleCreateStaticFromData(void *d, const GID *iid, u32 render, FMT *fe, void *site, void *stg,
-                                          void **pv)
+OL HRESULT WINAPI OleQueryCreateStaticFromData(void *d)
 {
-    (void)d; (void)iid; (void)render; (void)fe; (void)site; (void)stg;
-    if (pv)
-        *pv = 0;
-    return E_NOTIMPL;
+    static const u16 cf[3] = { 3, 8, 2 }, ty[3] = { 32, 1, 16 };   /* Metadatei, DIB, Bitmap */
+    FMT f;
+    int i;
+    for (i = 0; d && i < 3; i++) {
+        f.cf = cf[i];
+        f.ptd = 0;
+        f.aspect = 1;
+        f.lindex = -1;
+        f.tymed = ty[i];
+        if (C2(d, 5, &f) == S_OK)       /* QueryGetData                   */
+            return S_OK;
+    }
+    return S_FALSE;
 }
-OL HRESULT WINAPI OleQueryCreateStaticFromData(void *d) { (void)d; return S_FALSE; }
 OL HGLOBAL WINAPI OleGetIconOfClass(const GID *c, WCHAR *l, BOOL t) { (void)c; (void)l; (void)t; return 0; }
 OL HGLOBAL WINAPI OleGetIconOfFile(WCHAR *f, BOOL t) { (void)f; (void)t; return 0; }
 OL HGLOBAL WINAPI OleMetafilePictFromIconAndLabel(HICON i, WCHAR *l, WCHAR *f, UINT n)

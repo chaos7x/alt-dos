@@ -506,6 +506,8 @@ void gui_main(void)
             if (WinExec(k_tmquit, 1) < 32)
                 break;
         }
+        if (ex_any)                             /* Start aus CMD (gsrv.c) */
+            ex_run();
         /* Kurze Runde: in den letzten RUNDE ms lief schon eine ganze, und
            nur Programme arbeiten (leeres PeekMessage gibt hierher ab) -
            Eingabe, Ton, Netz und andere Prozesse kommen erst mit dem
@@ -555,9 +557,12 @@ void gui_main(void)
                 "32-Bit-Windows-Programme brauchen WIN32S.DLL und KERNEL32.DLL in "
                 "\\DOS\\SYSTEM. Eine davon fehlt oder geh\xF6rt zu einer anderen "
                 "Fassung der Oberfl\xE4" "che.\n\nAbhilfe: Aktualisierung mit SETUP.";
+            static const char __far k_nmx[] =
+                "Das Programm konnte nicht gestartet werden. Einzelheiten "
+                "stehen in der Datei GUI.LOG.";
             t = nm_note;
             nm_note = 0;
-            MessageBox(0, t == 3 ? k_nm32 : t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
+            MessageBox(0, t == 4 ? k_nmx : t == 3 ? k_nm32 : t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
         }
         any = bg = 0;
         for (t = 0; t < NWT; t++) {

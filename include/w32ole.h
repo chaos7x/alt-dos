@@ -77,6 +77,7 @@ struct w32oc {
     X(OleCreateLink, olecreatelink, "i0Fglfi98i0BQ") \
     X(OleCreateLinkToFile, olecreatelinktofile, "sglfi98i0BQ") \
     X(OleCreateFromData, olecreatefromdata, "i8Eglfi98i0BQ") \
+    X(OleCreateStaticFromData, olecreatestaticfromdata, "i8Eglfi98i0BQ") \
     X(OleCreateLinkFromData, olecreatelinkfromdata, "i8Eglfi98i0BQ") \
     X(OleQueryCreateFromData, olequerycreatefromdata, "i8E") \
     X(OleQueryLinkFromData, olequerylinkfromdata, "i8E") \

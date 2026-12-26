@@ -4780,7 +4780,7 @@ OleIsCurrentClipboard, OleQueryCreateFromData, OleCreateFromData.
   es in den Speicher des Containers (GetDataHere, sonst GetData + CopyTo)
   und lädt es mit OleLoad – der Handler zeichnet aus dem mitgebrachten
   Bildstrom, ohne Server. Statische Objekte (OleCreateStaticFromData)
-  und Verknüpfungen fehlen noch.
+  seit 26.12.2026, siehe „OLE-Reste 6.8“.
 
 Herkunft: Ablauf nach Wine-20020228 `dlls/ole32/clipboard.c`
 (X11-Lizenz) als Landkarte, Code eigen.
@@ -4825,9 +4825,9 @@ OleLoadFromStream (OLE2 22, 25, 44–47 neu in `ordinals.txt`).
   IOleItemContainer und ruft GetObject; zusammengesetzt bindet den
   letzten Teil mit dem Rest als linkem Moniker. BindToStorage öffnet
   beim Dateimoniker die Verbunddatei, beim Element GetObjectStorage.
-- **MkParseDisplayName** zerlegt vereinfacht: Datei bis zum ersten „!“,
-  dann je „!“ ein Element (OLE 2 fragt für den Rest die Objekte über
-  IParseDisplayName; das fehlt noch, ebenso IEnumMoniker).
+- **MkParseDisplayName** fragt seit 26.12.2026 die Objekte über
+  IParseDisplayName („OLE-Reste 6.8“); kennt es keines, bleibt es bei
+  Datei bis zum ersten „!“, dann je „!“ ein Element.
 
 Herkunft: Aufbau nach Wine-20020228 `filemoniker.c`, `itemmoniker.c`,
 `compositemoniker.c`, `antimoniker.c`, `bindctx.c`, `moniker.c`
@@ -4881,7 +4881,36 @@ kein „Daten“; Close löst; OleLoad zeichnet ohne Quelle, Update bindet
 neu, UnbindSource löst; OleQueryLinkFromData/OleCreateLinkFromData über
 „Link Source“ aus dem eigenen IDataObject. In QEMU wie erwartet.
 Offen: Ziehen (seit Stufe 6, unten), In-Place-Aktivierung, OLE2DISP,
-OleCreateStaticFromData, relative Moniker, IParseDisplayName.
+relative Moniker.
+
+## OLE-Reste 6.8 (26.12.2026)
+
+- **IEnumMoniker** (`gui/olemon.c`): `IMoniker::Enum` zählt die Teile eines
+  zusammengesetzten Monikers auf, vorwärts oder rückwärts; einfache Moniker
+  geben wie OLE 2 keinen Aufzähler. `IRunningObjectTable::EnumRunning`
+  liefert die laufenden Objekte (die ROT merkt sich dazu den Moniker,
+  bei fremden eine Kopie in der eigenen Task). Next, Skip, Reset und Clone.
+- **IParseDisplayName**: `MkParseDisplayName` nimmt den längsten Dateinamen,
+  den es gibt (Platte oder ROT), und gibt den Rest an das Objekt: erst das
+  laufende aus der ROT, dann die Klasse der Datei, zuletzt die geladene
+  Datei. Bei einem Element fragt es den Container links davon.
+  `@ProgID!Name` geht an das Klassenobjekt. Versteht keines den Rest, gilt
+  die alte Zerlegung an den „!“. Querruf für beide Schnittstellen in
+  `gui/olerpc.c`.
+- **Statische Objekte** (`gui/oledh.c`): `OleCreateStaticFromData` macht aus
+  Metadatei, DIB oder Bitmap ein Objekt, das nur aus seinem Bild besteht
+  (Klasse `{00000315-…}` bzw. `{00000316-…}`, eine Bitmap wird zum DIB,
+  gesichert in `\2OlePres000`; beim Laden zählt auch der Strom `CONTENTS`).
+  Verben hat es keine, `DoVerb` meldet `OLE_E_STATIC`.
+  `OleQueryCreateFromData` meldet `OLE_S_STATIC`, wenn die Quelle nur ein
+  Bild hat. Für Win32-Programme ebenso, dort auch
+  `OleQueryCreateStaticFromData`.
+- Nebenfund: `StretchDIBits` nahm bei DIBs mit altem Kopf
+  (BITMAPCOREHEADER) eine falsche Höhe für den Ausschnitt.
+
+Geprüft in QEMU: R_OLE Teil 9 (`t9.*`), Testreihe RUNALL ohne ungeklärte
+Fälle, W32OTEST (`statisch.*`). Kein Lauf unter Windows 3.1 oder Wine, die
+Erwartungen stammen aus der OLE-2-Dokumentation.
 
 ## OLE 2 Stufe 6: Ziehen und Ablegen (15.12.2026, 6.6)
 
@@ -4958,7 +4987,7 @@ SetObjectRects verschiebt das Kindfenster, UIDeactivate stellt das Menü
 des Containers wieder her (danach gehen alle Befehle an den Rahmen),
 InPlaceDeactivate zerstört das Fenster; Referenzen enden bei 1. In QEMU
 wie erwartet.
-Offen: OleCreateStaticFromData, Hilfe mit F1/Umschalt+F1
+Offen: Hilfe mit F1/Umschalt+F1
 (ContextSensitiveHelp), MDI-Systemkürzel in OleTranslateAccelerator.
 
 ## OLE 2 mit Office 4.3c: Excel-Tabelle in Word 6 (15.12.2026, 6.6)

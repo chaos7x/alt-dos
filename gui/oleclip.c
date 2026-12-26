@@ -707,9 +707,13 @@ static WORD emb_cf(PUNK d)
     return 0;
 }
 
+/* einbettbar? sonst wenigstens ein Bild fuer ein statisches Objekt */
+WORD ole_statcf(PUNK dob, WORD want);           /* oledh.c                 */
 HRES API OleQueryCreateFromData(PUNK d)
 {
-    return d && emb_cf(d) ? S_OK : S_FALSE;
+    if (!d)
+        return S_FALSE;
+    return emb_cf(d) ? S_OK : ole_statcf(d, 0) ? 0x00040001UL : S_FALSE;  /* OLE_S_STATIC */
 }
 
 /* Objekt aus der Ablage (oder beim Ziehen) in den Speicher des Containers

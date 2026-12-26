@@ -1986,12 +1986,20 @@ static void task_end(int t)
     else if (p >= 0 && task[p].state == T_WAIT)
         task[p].state = T_READY;            /* Aufrufer macht weiter     */
     else if (p < 0) {
-        /* Sitzungsinhaber beendet: Sitzung schliessen */
+        /* Sitzungsinhaber beendet: Sitzung schliessen. Losgeloeste
+           Programme halten sie nicht offen, sie ziehen in die erste um -
+           REGSRV liess sonst nach START GUI eine leere Sitzung zurueck,
+           die nie mehr endete (26.12.2026) */
         for (i = 0; i < NTASK; i++)
-            if (task[i].state != T_FREE && task[i].session == s)
+            if (task[i].state != T_FREE && task[i].session == s &&
+                (!task[i].nocon || s == boot_session))
                 break;
-        if (i == NTASK)
+        if (i == NTASK) {
+            for (i = 0; i < NTASK; i++)
+                if (task[i].state != T_FREE && task[i].session == s)
+                    task[i].session = boot_session;
             vio_close(s);
+        }
     }
 }
 
@@ -4882,6 +4890,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_VIOWIN:                           /* 6.6: Sitzung im Fenster */
+        if (a1 == VW_FRONT) {
+            vio_focus(s);
+            return 0;
+        }
         k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 : 0;
         if (k && !user_ok(usel, a3, k, 1))
             return FAPI_ERROR;
