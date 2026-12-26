@@ -2113,6 +2113,10 @@ static unsigned ne_cmos(unsigned *f)
     if (xc_lsl(cs) < ip + 1 || ip > 0xFFFDu)
         return 1;
     op = *(unsigned char __far *)MK_FP(cs, ip);
+    if (op == 0xFA || op == 0xFB) {             /* CLI/STI: ohne Wirkung wie */
+        f[2] = ip + 1;                          /* unter Windows 3.x (5.7.1) */
+        return 0;
+    }
     if (op == 0xE4 || op == 0xE6) {
         port = *(unsigned char __far *)MK_FP(cs, ip + 1);
         len = 2;
