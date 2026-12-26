@@ -1643,6 +1643,14 @@ nötig), in QEMU/86Box hier noch zu prüfen. Kernel: `DH_AUDREG` mit BX = 1;
 SETUP `snd_free`/`snd_back`; treiber.def (vor SB16.SYS), nls,
 SYSINFO-Tabelle `dt[]` (Zeilen stehen auf `main` schon im `#else`),
 Diskettenplatz ~35 KB.
+(256) offen – Fenster, Menüs, Listen (main 7c9d3f26, 26.12.2026): `q_purge`
+(Nachrichten zerstörter Fenster verfallen, WM_QUIT gilt), `SetProp` mit
+Ketten je Fenster und 1278 Plätzen, Klick auf gesperrtes Fenster, `cdib`
+liest nur die Maße (#GP auf echter Hardware), `WM_MDIDESTROY`,
+`SetKeyboardState`, `LB_DIR`/`LB_ADDFILE` (`dir_fill` in `gui/cpl.c`),
+`WM_MENUSELECT`/`WM_ENTERIDLE` in `gui/menu.c` (baut auf `menu_abort`, main
+3247bbd0, auf), `DWL_MSGRESULT`. 286-tauglich; `docs/GUI-WIN16.md` „Fenster,
+Menüs und Listen“. Nicht mitnehmen: Win32-Abschnitte in `gui/gdi.c` (ds_*).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
