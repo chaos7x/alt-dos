@@ -29,7 +29,10 @@ SECTIONS
     __text = .;
     .text : AT(ADDR(.text) - KBASE) { *(.text .text.*) } :text
     . = ALIGN(16);
-    .rodata : AT(ADDR(.rodata) - KBASE) { *(.rodata .rodata.*) } :text
+    .rodata : AT(ADDR(.rodata) - KBASE) { *(.rodata .rodata.*) *(.ptab) } :text
+    . = ALIGN(4096);
+    /* mitgelieferte Programme, eigene Seiten: Prozesse sehen sie direkt */
+    .progs : AT(ADDR(.progs) - KBASE) { *(.progs) } :text
     . = ALIGN(4096);
     __init_start = .;
     .init : AT(ADDR(.init) - KBASE) { *(.init.text) *(.init.data) } :init

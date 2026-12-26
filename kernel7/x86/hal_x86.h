@@ -20,8 +20,10 @@
 
 #define SEL_CODE    0x08
 #define SEL_DATA    0x10
-#define SEL_TSS     0x18
-#define SEL_TSS_DF  0x20
+#define SEL_UCODE   0x1B                /* Ring 3; die Reihenfolge der vier */
+#define SEL_UDATA   0x23                /* verlangt spaeter SYSENTER/SYSEXIT */
+#define SEL_TSS     0x28
+#define SEL_TSS_DF  0x30
 
 /* IRQ 0-15 auf 30h-3Fh. 20h-2Fh bleiben frei: INT 21h und Verwandte fuer
  * die Boxen, INT 2Eh laesst Wine frei ausloesen (docs/KERNEL-7X.md). */
@@ -39,6 +41,7 @@ struct trapframe {
     uint32_t edi, esi, ebp, esp0, ebx, edx, ecx, eax;
     uint32_t vec, err;
     uint32_t eip, cs, eflags;
+    uint32_t uesp, uss;                 /* nur, wenn er aus Ring 3 kam */
 };
 
 extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
@@ -46,6 +49,9 @@ extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
 #define CPU_PGE     (1UL << 13)
 
 void irq_dispatch(unsigned irq);
+void tss_stack(void *top);              /* Kernelstapel beim Eintritt */
+void as_kernel_pde(unsigned i, uint32_t pde);
+int  fpu_use(void **fpu);
 
 static inline void outb(uint16_t port, uint8_t v)
 {

@@ -1,0 +1,546 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Prueft Prozesse, Kernelaufrufe und Schutz von Ring 3 aus.
+ * Startet sich selbst mit anderen Argumenten als Kind; das erste Zeichen
+ * waehlt die Aufgabe (child). Endzeile: "TEST PROC: n Fehler, OK". */
+#include "nk.h"
+
+#define SEITE       4096u
+#define N(a)        (sizeof(a) / sizeof *(a))
+
+void _start(const char *args);
+
+static int bad, ohne_fpu;
+static int wert = 1234;                 /* Datenseite aus dem Abbild */
+static const char fest[] = "nur lesen";
+static volatile int zahl;
+
+/* GCC ruft die beiden auch ungefragt auf */
+void *memset(void *d, int c, uint32_t n)
+{
+    char *p = d;
+    while (n--)
+        *p++ = (char)c;
+    return d;
+}
+void *memcpy(void *d, const void *s, uint32_t n)
+{
+    char *p = d;
+    const char *q = s;
+    while (n--)
+        *p++ = *q++;
+    return d;
+}
+
+static uint32_t len(const char *s)
+{
+    uint32_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+static void out(const char *s) { nk3(NK_WRITE, 1, s, len(s)); }
+static void num(uint32_t v, unsigned base)
+{
+    char b[12], *p = b + sizeof b;
+    *--p = 0;
+    do
+        *--p = "0123456789abcdef"[v % base];
+    while (v /= base);
+    out(p);
+}
+
+static void check(const char *name, int ok)
+{
+    out(ok ? "  ok     " : "  FEHLER ");
+    out(name);
+    out("\n");
+    bad += !ok;
+}
+
+static uint32_t us(void)
+{
+    uint64_t t;
+    nk1(NK_CLOCK, &t);
+    return (uint32_t)t;
+}
+static uint32_t frei(void)
+{
+    struct nk_sysinfo s;
+    nk1(NK_SYSINFO, &s);
+    return s.free_pages;
+}
+
+static int32_t startf(const char *args, int32_t h0, int32_t h2, uint32_t filter)
+{
+    struct nk_start s = { "PTEST", 5, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
+                          filter };
+    return nk1(NK_PROC_START, &s);
+}
+static int32_t start(const char *args) { return startf(args, -1, -1, NK_ALLCALLS); }
+
+static struct nk_procinfo info;
+static int ende(int32_t h, uint32_t ms) /* warten, Ergebnis in info */
+{
+    int32_t r = nk_wait1(h, ms);
+    memset(&info, 0xEE, sizeof info);
+    if (nk2(NK_PROC_INFO, h, &info) < 0)
+        return -1;
+    nk1(NK_CLOSE, h);
+    return r;
+}
+static int lauf(const char *args) { return ende(start(args), 20000); }
+
+/* --- Kinder ------------------------------------------------------------- */
+
+static void __attribute__((noinline)) tief(uint32_t n)
+{
+    volatile char a[1000];
+    a[0] = (char)n;
+    if (n != ~0u)
+        tief(n + 1);
+    a[1] = a[0];
+}
+
+static void absturz(char k)
+{
+    volatile uint32_t null = 0;
+    switch (k) {
+    case 'a': (void)*(volatile uint32_t *)0x80102000; break;
+    case 'b': *(volatile uint32_t *)0x80102000 = 0; break;
+    case 'c': (void)*(volatile uint32_t *)null; break;
+    case 'd': __asm__ volatile("cli"); break;
+    case 'e': __asm__ volatile("outb %%al, $0x21" : : "a"(0xFF)); break;
+    case 'f': *(volatile char *)_start = 0; break;
+    case 'g': *(volatile char *)fest = 0; break;
+    case 'h': __asm__ volatile("divl %1" : "+a"(null) : "r"(0), "d"(0)); break;
+    case 'i': __asm__ volatile("ud2"); break;
+    case 'j': tief(0); break;
+    case 'k': __asm__ volatile("int $0x40"); break;
+    case 'l': ((void (*)(void))0x80102000)(); break;
+    case 'm': __asm__ volatile("movl %0, %%cr3" : : "r"(0)); break;
+    case 'n': __asm__ volatile("movw %w0, %%ds" : : "r"(0x10)); break;
+    case 'o': __asm__ volatile("int3"); break;
+    case 'p': __asm__ volatile("hlt"); break;
+    case 'q': __asm__ volatile("movl $0x80103000, %esp; push %eax"); break;
+    case 'r': (void)*(volatile uint32_t *)0xF0001000; break;
+    case 's':                           /* Trap-Flag */
+        __asm__ volatile("pushfl; orl $0x100, (%esp); popfl; nop; nop");
+        break;
+    case 't':                           /* FPU: Division durch 0, demaskiert */
+        __asm__ volatile("fninit; pushl $0x37B; fldcw (%esp); popl %eax;"
+                         "fld1; fldz; fdivrp; fwait");
+        break;
+    }
+}
+static const struct { uint32_t vec; const char *name; } erwartet[] = {
+    { 14, "Kernel lesen" }, { 14, "Kernel beschreiben" },
+    { 14, "Nullzeiger" }, { 13, "CLI" }, { 13, "Port 21h" },
+    { 14, "eigenen Code beschreiben" }, { 14, "Konstante beschreiben" },
+    { 0, "Division durch 0" }, { 6, "ungültiger Befehl" },
+    { 14, "Stapelüberlauf" }, { 13, "INT 40h" }, { 14, "Sprung in den Kernel" },
+    { 13, "CR3 laden" }, { 13, "Kernelselektor laden" }, { 3, "INT3" },
+    { 13, "HLT" }, { 14, "Stapel im Kernel" }, { 14, "Kernelstapel lesen" },
+    { 1, "Einzelschritt" }, { 16, "FPU-Fehler" },
+};
+
+static uint32_t seed;
+static uint32_t rnd(void)
+{
+    seed = seed * 1103515245 + 12345;
+    return seed >> 8 ^ seed << 16;
+}
+static uint32_t boese(void)             /* gern Grenzwerte */
+{
+    static const uint32_t w[] = {
+        0, 1, 2, 3, 0xFFFF, 0x10000, 0x400000, 0x401000, 0x402000, 0x7FFEFFFC,
+        0x7FFF0000, 0x7FFFFFFF, 0x80000000, 0x80101000, 0xF0000000,
+        0xFFFFFFF0, 0xFFFFFFFF, 4096, 8192, 0x100000, 0x7FEF0000, 64, 65,
+    };
+    static uint32_t puf[64];
+    uint32_t r = rnd();
+    switch (r & 7) {
+    case 0: return r >> 3;
+    case 1: return (uint32_t)puf + (r >> 3 & 255);
+    case 2: puf[r >> 3 & 63] = r; return (uint32_t)puf;
+    case 3: return r >> 3 & 15;
+    default: return w[(r >> 3) % N(w)];
+    }
+}
+
+static void rechnen(uint32_t n)         /* FPU, mit vielen Wechseln */
+{
+    volatile double x = (double)n, s = 0;
+    uint32_t i;
+    for (i = 0; i < 3000; i++) {
+        s = s + x / 3.0;
+        if (!(i & 15))
+            nk0(NK_YIELD);
+    }
+    s = s / 1000.0;                     /* = n */
+    nk_exit(s > n - 0.0001 && s < n + 0.0001 ? 77 : (int)s);
+}
+
+static char stapel[4][2048] __attribute__((aligned(16)));
+static int32_t warte_h;
+static void faden(void *arg)
+{
+    int i, n = (int)arg;
+    for (i = 0; i < 1000; i++) {
+        nk_wait1(warte_h, NK_FOREVER);  /* Mutex */
+        {
+            int z = zahl;
+            if (!(i & 63))
+                nk0(NK_YIELD);
+            zahl = z + n;
+        }
+        nk1(NK_SIGNAL, warte_h);
+    }
+    nk0(NK_THREAD_EXIT);
+}
+static void ewig(void *arg)
+{
+    if (arg)
+        nk_sleep(NK_FOREVER);
+    for (;;)
+        ;
+}
+static void faellt(void *arg) { (void)arg; *(volatile int *)0 = 1; }
+
+static int32_t faden_start(void (*fn)(void *), int nr, int arg)
+{
+    return nk4(NK_THREAD_START, fn, stapel[nr] + sizeof stapel[nr], arg, 8);
+}
+
+static void child(const char *a)
+{
+    int i;
+    switch (*a) {
+    case 'K':
+        absturz(a[1]);
+        nk_exit(5);
+    case 'V':                           /* Daten wie im Abbild? */
+        i = wert;
+        wert = 99;
+        nk_exit(i == 1234 && wert == 99 && nk_wait1(0, 0) == NK_E_HANDLE
+                ? 42 : 1);
+    case 'E': nk_exit(-7);
+    case 'L': ewig(0); break;
+    case 'S': ewig((void *)1); break;
+    case 'M':                           /* Mutex behalten und gehen */
+        nk_wait1(0, NK_FOREVER);
+        nk1(NK_SIGNAL, 2);
+        nk_sleep(50);
+        nk_exit(0);
+    case 'P':                           /* Ping auf 0, Pong auf 2 */
+        for (;;) {
+            nk_wait1(0, NK_FOREVER);
+            nk1(NK_SIGNAL, 2);
+        }
+    case 'F': rechnen((uint32_t)a[1]); break;
+    case 'T':                           /* einer stuerzt, alle enden */
+        faden_start(ewig, 0, 0);
+        faden_start(ewig, 1, 1);
+        faden_start(faellt, 2, 0);
+        ewig((void *)1);
+        break;
+    case 'O':                           /* Speicher ausgehen lassen */
+    {
+        char *p = (char *)nk3(NK_MEM_ALLOC, 0, 0x70000000, NKP_R | NKP_W);
+        if ((int32_t)p < 0)
+            nk_exit(1);
+        for (;; p += SEITE)
+            *p = 1;
+    }
+    case 'Q':                           /* Filter: WAIT und EXIT erlaubt */
+        nk_exit(nk0(NK_YIELD) == NK_E_DENIED &&
+                nk1(NK_FILTER, NK_ALLCALLS) == NK_E_DENIED &&
+                nk4(NK_WAIT, 0, 0, 0, 0) == 0 ? 42 : 1);
+    case 'Z':                           /* beliebige Aufrufe */
+        seed = (uint32_t)(a[1] * 7919 + a[2]);
+        for (i = 0; i < 3000; i++) {
+            uint32_t nr = rnd() % (NK_NCALLS + 1);
+            nk5(nr, boese(), boese(), boese(), boese(), boese());
+        }
+        nk_exit(0);
+    }
+    nk_exit(3);
+}
+
+/* --- Pruefungen --------------------------------------------------------- */
+
+static void test_absturz(void)
+{
+    unsigned i;
+    int ok;
+    char arg[3] = "K?";
+    for (i = 0; i < N(erwartet); i++) {
+        arg[1] = (char)('a' + i);
+        lauf(arg);
+        /* mit 2 MB ist der Speicher vor dem Stapel zu Ende */
+        ok = info.state == NKS_FAULT && (info.fault == erwartet[i].vec ||
+             (arg[1] == 'j' && info.fault == NK_FAULT_NOMEM));
+        if (arg[1] == 't' && info.state == NKS_FAULT && info.fault == 7)
+            ok = ohne_fpu = 1;          /* endet am ersten FPU-Befehl */
+        check(erwartet[i].name, ok);
+        if (!ok) {
+            out("    Zustand "); num(info.state, 10);
+            out(", Ausnahme "); num(info.fault, 10); out("\n");
+        }
+    }
+}
+
+static void test_zeiger(void)
+{
+    static const uint32_t w[] = { 0, 0xFFFF, 0x80102000, 0xF0000000,
+                                  0x7FFEFFFE, 0x7FFF0000, 0xFFFFFFFC,
+                                  0x30000000 };
+    unsigned i;
+    int ok = 1;
+    for (i = 0; i < N(w); i++)
+        if (nk3(NK_WRITE, 1, w[i], 8) != NK_E_PTR ||
+            nk1(NK_CLOCK, w[i]) != NK_E_PTR ||
+            nk4(NK_WAIT, w[i], 3, 0, 0) != NK_E_PTR ||
+            nk1(NK_PROC_START, w[i]) != NK_E_PTR)
+            ok = 0;
+    ok &= nk1(NK_CLOCK, fest) == NK_E_PTR;      /* nur lesbar */
+    ok &= nk3(NK_WRITE, 1, fest, 0xFFFFFFFF) == NK_E_ARG;
+    check("falsche Zeiger werden abgewiesen", ok);
+    ok = nk1(NK_CLOSE, 99) == NK_E_HANDLE && nk1(NK_CLOSE, -5) == NK_E_HANDLE &&
+         nk1(NK_SIGNAL, 1) == NK_E_HANDLE && nk_wait1(1, 0) == NK_E_HANDLE &&
+         nk0(NK_NCALLS) == NK_E_NOCALL && nk0(0x7FFFFFFF) == NK_E_NOCALL &&
+         nk0(0x80000000) == NK_E_NOCALL;
+    check("falsche Handles und Nummern", ok);
+}
+
+static void test_objekte(void)
+{
+    int32_t a = nk2(NK_CREATE, NKO_EVENT_AUTO, 0), m = nk2(NK_CREATE, NKO_MUTEX, 0);
+    int32_t s = nk2(NK_CREATE, NKO_SEM, 2), l[3], h;
+    uint32_t t;
+    int ok;
+
+    l[0] = a; l[1] = s; l[2] = m;
+    ok = nk4(NK_WAIT, l, 2, NKW_ANY, 0) == 1 && nk_wait1(s, 0) == 0 &&
+         nk_wait1(s, 0) == NK_E_TIMEOUT && nk2(NK_SIGNAL, s, 1) == 0 &&
+         nk2(NK_SIGNAL, s, 0x7FFFFFFF) == NK_E_ARG &&
+         nk4(NK_WAIT, l, 3, NKW_ALL, 0) == NK_E_TIMEOUT &&
+         nk1(NK_SIGNAL, a) == 0 && nk4(NK_WAIT, l, 3, NKW_ALL, 0) == 0 &&
+         nk1(NK_SIGNAL, m) == 0 && nk1(NK_SIGNAL, m) == NK_E_DENIED;
+    t = us();
+    ok &= nk_wait1(a, 50) == NK_E_TIMEOUT && us() - t >= 45000;
+    check("Ereignis, Zähler, Mutex, Frist", ok);
+
+    h = startf("M", m, a, NK_ALLCALLS); /* gleiche Objekte im Kind */
+    ok = nk_wait1(a, 5000) == 0 && nk_wait1(m, 0) == NK_E_TIMEOUT &&
+         nk_wait1(m, 5000) == NK_ABANDONED && nk1(NK_SIGNAL, m) == 0;
+    ende(h, 5000);
+    check("Objekte über Prozesse, verwaister Mutex", ok);
+    nk1(NK_CLOSE, a); nk1(NK_CLOSE, s); nk1(NK_CLOSE, m);
+}
+
+static void test_threads(void)
+{
+    int32_t h[4];
+    int i, ok = 1;
+    zahl = 0;
+    warte_h = nk2(NK_CREATE, NKO_MUTEX, 0);
+    for (i = 0; i < 4; i++)
+        ok &= (h[i] = faden_start(faden, i, i + 1)) >= 0;
+    ok &= nk4(NK_WAIT, h, 4, NKW_ALL, 30000) == 0;
+    for (i = 0; i < 4; i++)
+        nk1(NK_CLOSE, h[i]);
+    nk1(NK_CLOSE, warte_h);
+    check("4 Threads, ein Mutex", ok && zahl == 10000);
+    lauf("T");
+    check("Absturz beendet alle Threads", info.state == NKS_FAULT &&
+                                          info.fault == 14);
+}
+
+static void test_ende(void)
+{
+    int32_t h;
+    lauf("E");
+    check("Rückgabewert", info.state == NKS_EXIT && info.rc == -7);
+    h = start("L");
+    nk_sleep(30);
+    nk2(NK_PROC_INFO, h, &info);
+    check("Kind läuft noch", info.state == NKS_RUN);
+    nk2(NK_PROC_KILL, h, 9);
+    check("Rechnenden beenden", ende(h, 2000) == 0 &&
+                                info.state == NKS_KILLED && info.rc == 9);
+    h = start("S");
+    nk_sleep(30);
+    nk2(NK_PROC_KILL, h, 8);
+    check("Schlafenden beenden", ende(h, 2000) == 0 &&
+                                 info.state == NKS_KILLED && info.rc == 8);
+    h = start("S");                     /* noch vor seinem ersten Befehl */
+    nk2(NK_PROC_KILL, h, 7);
+    check("sofort beenden", ende(h, 2000) == 0 && info.rc == 7);
+}
+
+static void test_speicher(void)
+{
+    uint32_t v = frei(), i;
+    volatile char *p = (char *)nk3(NK_MEM_ALLOC, 0, 0x20000000, NKP_R | NKP_W);
+    int ok = (int32_t)p > 0 && v - frei() < 4;
+    check("512 MB reservieren kostet nichts", ok);
+    if (!ok)
+        return;
+    for (i = 0; i < 8; i++) {
+        ok &= p[i * 0x4000000] == 0;
+        p[i * 0x4000000 + 5] = (char)i;
+    }
+    for (i = 0; i < 8; i++)
+        ok &= p[i * 0x4000000 + 5] == (char)i;
+    ok &= v - frei() <= 8 * 2 + 3;
+    check("8 Seiten darin belegt", ok);
+    ok = nk3(NK_MEM_PROTECT, p, SEITE, NKP_R) == 0 && p[5] == 0 &&
+         nk1(NK_CLOCK, p) == NK_E_PTR &&
+         nk3(NK_MEM_PROTECT, p, SEITE, 0) == 0 &&
+         nk3(NK_WRITE, 1, p, 4) == NK_E_PTR &&
+         nk3(NK_MEM_PROTECT, p, SEITE, NKP_R | NKP_W) == 0;
+    p[6] = 1;
+    check("Rechte ändern", ok && p[6] == 1);
+    ok = nk2(NK_MEM_FREE, p + 0x4000000, 0x4000000) == 0 &&
+         nk1(NK_CLOCK, p + 0x4000000) == NK_E_PTR &&
+         nk2(NK_MEM_FREE, p, 0x20000000) == NK_E_ARG &&      /* Luecke */
+         nk3(NK_MEM_ALLOC, p + 0x4000000, 0x4000000, NKP_R) ==
+             (int32_t)(p + 0x4000000) &&
+         nk3(NK_MEM_ALLOC, p, SEITE, NKP_R) == NK_E_ARG &&
+         nk2(NK_MEM_FREE, p, 0x20000000) == 0;
+    check("teilweise freigeben", ok);
+    lauf("O");
+    check("Speicher geht aus: nur das Programm endet",
+          info.state == NKS_FAULT && info.fault == NK_FAULT_NOMEM);
+}
+
+static void test_fpu(void)
+{
+    int32_t a, b;
+    int ok;
+    if (ohne_fpu) {
+        out("  --     Rechner ohne FPU\n");
+        return;
+    }
+    a = start("F!");
+    b = start("FZ");
+    ok = ende(a, 30000) == 0 && info.rc == 77;
+    ok &= ende(b, 30000) == 0 && info.rc == 77;
+    check("FPU in zwei Prozessen", ok);
+}
+
+static void test_zufall(void)
+{
+    char arg[4] = "Z??";
+    int i, ok = 1;
+    for (i = 0; i < 40; i++) {
+        int32_t h;
+        arg[1] = (char)('A' + i);
+        arg[2] = (char)('a' + i % 26);
+        /* die Haelfte ohne Aufrufe, die ihn vorzeitig beenden */
+        h = startf(arg, -1, -1, i & 1 ? NK_ALLCALLS :
+                   ~(1u << NK_EXIT | 1u << NK_THREAD_EXIT | 1u << NK_WAIT |
+                     1u << NK_THREAD_START | 1u << NK_FILTER |
+                     1u << NK_MEM_FREE | 1u << NK_MEM_PROTECT));
+        if (nk_wait1(h, 400) == NK_E_TIMEOUT)
+            nk2(NK_PROC_KILL, h, 0);
+        ok &= ende(h, 5000) == 0;
+    }
+    check("40-mal beliebige Aufrufe", ok);
+}
+
+static void zeit(const char *was, uint32_t t, uint32_t n)
+{
+    t = t * 10 / n;
+    out("  Zeit   ");
+    out(was);
+    out(": ");
+    num(t / 10, 10); out(","); num(t % 10, 10);
+    out(" µs\n");
+}
+
+static void test_tempo(void)
+{
+    uint32_t t, i, n = 5000;
+    int32_t a, b, h, k[8];
+    char *p;
+
+    t = us();
+    for (i = 0; i < n; i++)
+        nk0(NK_NCALLS);
+    zeit("leerer Kernelaufruf", us() - t, n);
+    t = us();
+    for (i = 0; i < 50; i++)
+        lauf("E");
+    zeit("Prozess starten und beenden", us() - t, 50);
+    p = (char *)nk3(NK_MEM_ALLOC, 0, 64 * SEITE, NKP_R | NKP_W);
+    t = us();
+    for (i = 0; i < 64; i++)
+        p[i * SEITE] = 1;
+    zeit("neue Seite beim Zugriff", us() - t, 64);
+    nk2(NK_MEM_FREE, p, 64 * SEITE);
+    t = frei();
+    for (i = 0; i < N(k); i++)
+        k[i] = start("S");
+    nk_sleep(100);
+    t -= frei();
+    for (i = 0; i < N(k); i++) {
+        nk2(NK_PROC_KILL, k[i], 0);
+        ende(k[i], 1000);
+    }
+    out("  RAM    je schlafendem Prozess: ");
+    num(t * SEITE / N(k), 10);
+    out(" Byte\n");
+    a = nk2(NK_CREATE, NKO_EVENT_AUTO, 0);
+    b = nk2(NK_CREATE, NKO_EVENT_AUTO, 0);
+    h = startf("P", a, b, NK_ALLCALLS);
+    t = us();
+    for (i = 0; i < 1000; i++) {
+        nk1(NK_SIGNAL, a);
+        nk_wait1(b, NK_FOREVER);
+    }
+    zeit("Hin und zurück zwischen Prozessen", us() - t, 1000);
+    nk2(NK_PROC_KILL, h, 0);
+    ende(h, 1000);
+    nk1(NK_CLOSE, a);
+    nk1(NK_CLOSE, b);
+}
+
+void _start(const char *args)
+{
+    uint16_t cs;
+    uint32_t v, z, n;
+
+    if (*args)
+        child(args);
+    __asm__ volatile("movw %%cs, %0" : "=r"(cs));
+    check("läuft in Ring 3", (cs & 3) == 3);
+    lauf("V");                          /* fuellt Vorraete des Kernels */
+    wert = 4321;
+    lauf("V");
+    check("eigener Speicher je Prozess", info.rc == 42 && wert == 4321);
+    lauf("O");
+    v = frei();
+    test_absturz();
+    test_zeiger();
+    test_objekte();
+    test_threads();
+    test_ende();
+    test_speicher();
+    test_fpu();
+    ende(startf("Q", -1, -1, 1u << NK_WAIT | 1u << NK_EXIT), 5000);
+    check("Aufruffilter", info.rc == 42);
+    z = frei();
+    test_zufall();
+    test_tempo();
+    nk_sleep(50);
+    n = frei();
+    out("  frei zu Beginn/vor den Zufallsaufrufen/am Ende: ");
+    num(v, 10); out("/"); num(z, 10); out("/"); num(n, 10); out(" Seiten\n");
+    /* zuerst duerfen eigene Daten und die Vorraete im Kernel wachsen */
+    check("kein Speicher verloren", z + 8 >= v && n + 1 >= z);
+    out("TEST PROC: ");
+    num((uint32_t)bad, 10);
+    out(bad ? " Fehler, FEHLER\n" : " Fehler, OK\n");
+    nk_exit(bad);
+}

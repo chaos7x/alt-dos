@@ -2,7 +2,7 @@
  * AT-DOS 7.x - Prozessor: Deskriptoren, Ausnahmen, Erkennung */
 #include "kern.h"
 #include "hal_x86.h"
-#include "sched.h"
+#include "proc.h"
 
 struct tss {
     uint32_t link, esp0, ss0, esp1, ss1, esp2, ss2, cr3, eip, eflags;
@@ -22,12 +22,17 @@ void seg_load(const struct dtr *gdt, const struct dtr *idt);
 void trap_dispatch(struct trapframe *f);
 void df_dispatch(void) __noreturn;
 
-static uint64_t gdt[5] = {
+extern char sys_entry[], hal_ucopy_[] __asm__("hal_ucopy");
+extern char ucopy_end[], ucopy_fault[];
+
+static uint64_t gdt[7] = {
     0,
     0x00CF9A000000FFFFULL,              /* 08h Code */
     0x00CF92000000FFFFULL,              /* 10h Daten */
+    0x00CFFA000000FFFFULL,              /* 18h Code, Ring 3 */
+    0x00CFF2000000FFFFULL,              /* 20h Daten, Ring 3 */
 };
-static uint64_t idt[VEC_IRQ + 16];
+static uint64_t idt[NK_VECTOR + 1];
 static struct tss tss, tss_df;
 static uint32_t df_stack[384];
 
@@ -41,9 +46,9 @@ static __init uint64_t tss_desc(const struct tss *t)
            | (b << 16) | (sizeof *t - 1);
 }
 
-static __init void set_gate(unsigned vec, uint32_t target)
+static __init void set_gate(unsigned vec, uint32_t target, uint32_t dpl)
 {
-    idt[vec] = ((uint64_t)((target & 0xFFFF0000UL) | 0x8E00) << 32)
+    idt[vec] = ((uint64_t)((target & 0xFFFF0000UL) | 0x8E00 | dpl << 13) << 32)
                | ((uint32_t)SEL_CODE << 16) | (target & 0xFFFF);
 }
 
@@ -108,9 +113,10 @@ __init void hal_cpu_init(void)
     unsigned n;
 
     for (n = 0; n < 32; n++)
-        set_gate(n, trap_table[n]);
+        set_gate(n, trap_table[n], n == 3 || n == 4 ? 3 : 0);
     for (n = 0; n < 16; n++)
-        set_gate(VEC_IRQ + n, trap_table[32 + n]);
+        set_gate(VEC_IRQ + n, trap_table[32 + n], 0);
+    set_gate(NK_VECTOR, (uint32_t)sys_entry, 3);
     idt[8] = ((uint64_t)0x8500 << 32) | ((uint32_t)SEL_TSS_DF << 16);
 
     tss.ss0 = SEL_DATA;
@@ -130,6 +136,8 @@ __init void hal_cpu_init(void)
     __asm__ volatile("ltr %w0" : : "r"(SEL_TSS));
     identify();
 }
+
+void tss_stack(void *top) { tss.esp0 = (uint32_t)top; }
 
 const char *hal_cpu_name(void) { return cpu_name; }
 
@@ -160,13 +168,17 @@ static const char *const trap_name[] = {
     "Machine Check",
 };
 
+const char *hal_trap_name(uint32_t vec)
+{
+    return vec < sizeof trap_name / sizeof *trap_name ? trap_name[vec]
+                                                      : "Unbekannte Ausnahme";
+}
+
 static void __noreturn trap_stop(const struct trapframe *f, uint32_t esp)
 {
     cons_panic();
     kprintf("\n*** %s (Ausnahme %u, Fehlercode %04x) im Thread \"%s\"\n",
-            f->vec < sizeof trap_name / sizeof *trap_name
-                ? trap_name[f->vec] : "Unbekannte Ausnahme",
-            (unsigned)f->vec, (unsigned)f->err, current->name);
+            hal_trap_name(f->vec), (unsigned)f->vec, (unsigned)f->err, current->name);
     if (f->vec == 14)
         kprintf("    %s auf Adresse %08x, Seite %s\n",
                 f->err & 2 ? "Schreiben" : "Lesen", (unsigned)read_cr2(),
@@ -184,21 +196,61 @@ static void __noreturn trap_stop(const struct trapframe *f, uint32_t esp)
     hal_halt();
 }
 
+/* Seitenfehler: 1 = erledigt */
+static int page_fault(struct trapframe *f)
+{
+    uint32_t addr = read_cr2();         /* bevor ein anderer Thread laeuft */
+    int user = (f->cs & 3) != 0, r, write = (f->err & 2) != 0;
+    int copying = !user && f->eip >= (uint32_t)hal_ucopy_ &&
+                  f->eip < (uint32_t)ucopy_end;
+
+    if (!current->proc || (!user && !copying))
+        return 0;                       /* Fehler im Kernel selbst */
+    hal_irq_enable();
+    r = addr < KBASE ? vm_fault(&current->proc->vm, addr, write) : NK_E_PTR;
+    if (r < 0) {
+        if (user)
+            proc_fault(r == NK_E_NOMEM ? NK_FAULT_NOMEM : 14, f->eip, addr,
+                       write);
+        else
+            f->eip = (uint32_t)ucopy_fault;
+    }
+    return 1;
+}
+
+/* Kam der Aufruf aus Ring 3, laeuft hier jeder Rueckweg dorthin durch */
 void trap_dispatch(struct trapframe *f)
 {
-    if (f->vec >= VEC_IRQ) {
+    int user = (f->cs & 3) != 0, r;
+
+    if (f->vec == NK_VECTOR) {
+        hal_irq_enable();
+        {
+            uint32_t a[5] = { f->ebx, f->ecx, f->edx, f->esi, f->edi };
+            f->eax = (uint32_t)syscall(f->eax, a);
+        }
+    } else if (f->vec >= VEC_IRQ) {
         irq_dispatch((unsigned)f->vec - VEC_IRQ);
         sched_irq_exit();               /* hier wird auch der Kernel
                                          * verdraengt */
-        return;
-    }
-    if (f->vec == 3) {                  /* INT3: melden und weiter */
+    } else if (f->vec == 14 && page_fault(f)) {
+        ;
+    } else if (user && f->vec != 2 && f->vec != 8 && f->vec != 18) {
+        r = f->vec == 7 ? fpu_use(&current->fpu) : 0;
+        hal_irq_enable();
+        if (r <= 0)
+            proc_fault(r ? NK_FAULT_NOMEM : f->vec, f->eip, 0, 0);
+    } else if (f->vec == 3) {           /* INT3 im Kernel: melden, weiter */
         kprintf("Haltepunkt bei %08x\n", (unsigned)f->eip);
-        return;
+    } else
+        trap_stop(f, user ? f->uesp : (uint32_t)&f->uesp);
+    if (user) {
+        __asm__ volatile("cli");        /* bis IRET gilt die Pruefung */
+        if (current->proc->dying) {
+            hal_irq_enable();
+            proc_leave();
+        }
     }
-    /* aus Ring 0 legt die CPU kein SS:ESP ab, der alte Stapel beginnt
-     * hinter dem Rahmen */
-    trap_stop(f, (uint32_t)(f + 1));
 }
 
 void df_dispatch(void)

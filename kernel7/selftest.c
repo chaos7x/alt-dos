@@ -68,5 +68,7 @@ void selftest(const char *cmd)
         kprintf("%u", (unsigned)dig(0));
     else if (is(cmd, "SCHED"))
         test_sched();
+    else if (is(cmd, "PROC"))
+        program("PTEST", "");
     kprintf("TEST %s: Ende\n", cmd);
 }

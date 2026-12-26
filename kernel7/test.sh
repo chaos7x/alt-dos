@@ -7,7 +7,7 @@
 cd "$(dirname "$0")"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
-for t in MEM SCHED BREAK NULL TEXT UD STACK ""; do
+for t in MEM SCHED PROC BREAK NULL TEXT UD STACK ""; do
     (K7OUT=$T/b$t ./build.sh ${t:+TEST=$t} >$T/bau$t 2>&1 || echo "$t" >>$T/kaputt) &
 done
 wait
@@ -54,13 +54,18 @@ S="TEST SCHED: 0 Fehler, OK"
 lauf "Threads, 486, 2 MB"           SCHED "$S" fd -cpu 486 -m 2
 lauf "Threads, 486, 32 MB"          SCHED "$S" fd -cpu 486 -m 32
 lauf "Threads, Pentium II, 256 MB"  SCHED "$S" hd -cpu pentium2 -m 256
+wait
+P="TEST PROC: 0 Fehler, OK"
+lauf "Programme, 486, 2 MB"         PROC "$P" fd -cpu 486 -m 2
+lauf "Programme, 486, 32 MB"        PROC "$P" fd -cpu 486 -m 32
+lauf "Programme, Pentium II, 256 MB" PROC "$P" hd -cpu pentium2 -m 256
 wait                                    # Zeitmessung: nichts nebenher
 lauf "INT3 laeuft weiter"       BREAK "TEST BREAK: Ende" fd -cpu 486
 lauf "Lesen ueber Nullzeiger"   NULL "Lesen auf Adresse 00001234, Seite nicht" fd -cpu 486
 lauf "Kernelcode ist geschuetzt" TEXT "Schreiben auf Adresse .*, Seite gesch" fd -cpu 486
 lauf "Ungueltiger Befehl"       UD "ltiger Befehl (Ausnahme 6" fd -cpu 486
 lauf "Stapelueberlauf"          STACK "Doppelfehler (Ausnahme 8" fd -cpu 486
-lauf "normaler Bau"             "" "^Bereit" fd -cpu 486 -m 32
+lauf "normaler Bau"             "" "^Hallo aus Ring 3" fd -cpu 486 -m 32
 wait
 cat $T/erg*
 bad=$(grep -c '^  FEHLER' $T/erg* | awk -F: '{s+=$2} END {print s}')

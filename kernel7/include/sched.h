@@ -20,6 +20,15 @@
 #define PRIO_HIGH    12
 #define PRIO_RT      16
 
+/* Kopf jedes Kernelobjekts, das hinter einem Handle stehen kann (kobj.c) */
+enum { KO_CONSOLE, KO_SYNC, KO_THREAD, KO_PROC };
+struct kobj {
+    uint32_t refs;
+    uint8_t kind;                       /* KO_* */
+    struct waitobj *wo;                 /* 0: darauf kann man nicht warten */
+};
+void kobj_put(struct kobj *k);          /* [I] letzter Verweis: frei */
+
 /* --- timer.c ------------------------------------------------------------ */
 
 /* fn laeuft im Interrupt, Interrupts aus: kurz halten, nie warten */
@@ -60,6 +69,7 @@ struct waitblk {
 #define WAIT_MAX        64
 #define WAIT_FOREVER    0xFFFFFFFFUL
 #define WAIT_TIMEOUT    (-1)
+#define WAIT_KILLED     (-2)            /* nur wait_user */
 #define WAIT_ABANDONED  0x80            /* + Nummer: Mutex war verwaist */
 
 void event_init(struct waitobj *o, int type, int set);  /* WO_MANUAL/AUTO */
@@ -77,13 +87,19 @@ void mutex_unlock(struct mutex *m);                 /* nur der Besitzer */
  * "alle" wird nichts genommen, bevor alle frei sind; dasselbe Objekt darf
  * dort nicht zweimal stehen. */
 int  wait_many(struct waitobj *const *obj, unsigned n, int all, uint32_t ms);
+/* fuer Kernelaufrufe: endet auch, wenn der Prozess beendet wird */
+int  wait_user(struct waitobj *const *obj, unsigned n, int all, uint32_t ms);
+void wait_interrupt(struct thread *t);  /* Interrupts aus */
 int  wait_one(struct waitobj *o, uint32_t ms);
 
 /* --- sched.c ------------------------------------------------------------ */
 
 enum { T_READY, T_RUN, T_WAIT, T_DEAD };
 
+struct process;
+
 struct thread {
+    struct kobj k;                      /* muss vorn stehen */
     uint32_t sp;                        /* Stapelzeiger, solange er ruht */
     void *stack;                        /* unterste Adresse */
     struct list run;                    /* in der Warteschlange */
@@ -94,7 +110,7 @@ struct thread {
     uint8_t braked;                     /* Echtzeit: Anteil verbraucht */
     uint8_t wait_all;
     uint8_t nwb;                        /* gerade erwartete Objekte */
-    uint8_t refs;
+    uint8_t killable;                   /* wartet in einem Kernelaufruf */
     struct waitblk *wb;
     int wait_rc;
     struct timer tmo;                   /* Frist des Wartens */
@@ -103,6 +119,9 @@ struct thread {
     struct timer rt_tmr;                /* Ende der Bremse */
     uint64_t rt_win, rt_in;             /* Abschnitt, letzter Einsatz */
     uint32_t rt_used;
+    struct process *proc;               /* 0: Kernel-Thread */
+    struct list plink;                  /* in proc->threads */
+    void *fpu;                          /* Ablage, ab dem ersten Gebrauch */
     const char *name;
     void (*fn)(void *);
     void *arg;
@@ -115,7 +134,9 @@ extern uint32_t sched_switches, sched_threads;
  * wait_one(&t->done, ...), am Ende thread_put. */
 struct thread *thread_create(void (*fn)(void *), void *arg, int prio,
                              const char *name);     /* [T] */
-void thread_put(struct thread *t);                  /* [I] */
+struct thread *thread_create_in(struct process *p, void (*fn)(void *),
+                                void *arg, int prio, const char *name);
+static inline void thread_put(struct thread *t) { kobj_put(&t->k); }
 void thread_exit(void) __noreturn;                  /* [T] */
 void thread_yield(void);                            /* [T] */
 void thread_sleep(uint32_t ms);                     /* [T] */

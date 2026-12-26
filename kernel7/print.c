@@ -137,6 +137,14 @@ void *memmove(void *d, const void *s, size_t n)
     return d;
 }
 
+size_t strlen(const char *s)
+{
+    size_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+
 int memcmp(const void *a, const void *b, size_t n)
 {
     const uint8_t *p = a, *q = b;

@@ -2,8 +2,8 @@
  * AT-DOS 7.x - Startweg des Kernels (docs/KERNEL7-START.md)
  *
  * Startet, richtet Schutz und Speicher ein, schreibt Text und startet die
- * ersten Threads. Noch keine Prozesse, Treiber oder Programme. */
-#include "sched.h"
+ * ersten Threads und ein Programm in Ring 3. Noch keine Treiber und Dateien. */
+#include "proc.h"
 
 extern char __text[], __init_start[], __init_end[], __end[];
 
@@ -114,6 +114,31 @@ static void status_thread(void *arg)
     }
 }
 
+/* Mitgeladenes Programm starten und sein Ende abwarten. Liefert den
+ * Rueckgabewert, NK_E_*, wenn es nicht startet, -1 nach einem Absturz. */
+int32_t program(const char *name, const char *args)
+{
+    struct start s;
+    struct process *p;
+    int32_t r;
+
+    memset(&s, 0, sizeof s);
+    memcpy(s.name, name, strlen(name) + 1);
+    s.args = args;
+    s.args_len = strlen(args);
+    s.filter = NK_ALLCALLS;
+    s.std[1] = &console;
+    r = proc_start(&s, &p);
+    if (r < 0) {
+        kprintf("Programm \"%s\" startet nicht (Fehler %d)\n", name, (int)r);
+        return r;
+    }
+    wait_one(&p->done, WAIT_FOREVER);
+    r = p->info.rc;
+    kobj_put(&p->k);
+    return r;
+}
+
 static void kernel_thread(void *arg)
 {
     const char *cmd = arg;
@@ -122,6 +147,8 @@ static void kernel_thread(void *arg)
         thread_put(t);
     if (cmd && *cmd)
         selftest(cmd);
+    else
+        program("HALLO", "erster Start");
     kprintf("\nBereit. Mehr kann dieser Versuch noch nicht.\n");
 }
 

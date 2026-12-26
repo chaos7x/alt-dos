@@ -28,12 +28,22 @@ CF="-std=gnu11 -march=i486 -mtune=i486 -Os -ffreestanding -fno-pic
  -mgeneral-regs-only -fno-stack-protector -fno-asynchronous-unwind-tables
  -fcf-protection=none -fomit-frame-pointer -fexec-charset=CP437
  -Wall -Wextra -Werror -Iinclude -Ix86 -I$B"
+
+# Programme (Ring 3), eingebettet in den Kernel, bis es Dateien gibt. PTEST
+# nur fuer die Pruefung.
+prog=hallo; [ "$1" != TEST=PROC ] || prog="hallo ptest"
+for f in $prog; do
+    ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
+        -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c -lgcc -o $B/$f.elf
+    python3 ../tools/cpucheck.py $B/$f.elf
+    ${P}strip -s $B/$f.elf
+done
 O=
-for f in x86/entry x86/trap; do
-    nasm -f elf32 $f.asm -o $B/$(basename $f).o
+for f in x86/entry x86/trap progs; do
+    nasm -f elf32 -I$B/ $([ "$prog" = hallo ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main selftest testsched cons print pmem kmem timer sched wait x86/cpu x86/irq x86/paging; do
+for f in main selftest testsched cons print pmem kmem timer sched wait kobj vm proc syscall x86/cpu x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done

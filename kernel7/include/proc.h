@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Kernelobjekte, Adressraeume, Prozesse */
+#ifndef PROC_H
+#define PROC_H
+
+#include "sched.h"
+#include "nkapi.h"
+
+/* --- kobj.c: Objekte hinter Handles ------------------------------------- */
+
+struct ksync {                          /* Ereignis, Zaehler, Mutex */
+    struct kobj k;
+    struct mutex m;                     /* m.o gilt fuer alle Arten */
+};
+
+void         kobj_get(struct kobj *k);
+struct ksync *ksync_new(int type, int32_t start);       /* 0: kein Speicher */
+extern struct kobj console;
+
+/* Handle-Tabelle je Prozess: beginnt klein, waechst bis HANDLE_MAX */
+#define HANDLE_MIN   8
+#define HANDLE_MAX   504
+struct handles {
+    struct kobj **tab;
+    uint32_t n;
+};
+int32_t      handle_new(struct handles *h, struct kobj *k);  /* nimmt den
+                                         * Verweis nur bei Erfolg */
+int          handle_set(struct handles *h, uint32_t nr, struct kobj *k);
+struct kobj *handle_get(struct handles *h, int32_t nr);  /* mit Verweis */
+int          handle_close(struct handles *h, int32_t nr);
+void         handle_close_all(struct handles *h);
+
+/* --- vm.c: Adressraum --------------------------------------------------- */
+
+#define USER_LO     0x00010000UL        /* darunter faengt Nullzeiger ab */
+#define USER_HI     0x7FFF0000UL
+#define USER_STACK  0x00100000UL        /* reserviert, nicht belegt */
+
+struct region {
+    struct list node;                   /* nach Adresse geordnet */
+    uint32_t lo, hi;                    /* [lo, hi), ganze Seiten */
+    uint32_t prot;                      /* NKP_* */
+    const char *src;                    /* Abbild ab lo oder 0 */
+    uint32_t srclen;                    /* dahinter Nullen */
+};
+
+struct vm {
+    struct hal_as as;
+    struct list regions;
+    struct mutex lock;
+};
+
+int      vm_init(struct vm *vm);
+void     vm_destroy(struct vm *vm);
+int      vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
+                const char *src, uint32_t srclen);
+int32_t  vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
+int      vm_free(struct vm *vm, uint32_t addr, uint32_t len);
+int      vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
+int      vm_fault(struct vm *vm, uint32_t addr, int write);
+                                        /* 0, NK_E_PTR oder NK_E_NOMEM */
+
+/* Speicher des laufenden Programms; 0 oder NK_E_PTR. [T] */
+int      copy_in(void *d, uint32_t user, uint32_t n);
+int      copy_out(uint32_t user, const void *s, uint32_t n);
+
+/* --- proc.c ------------------------------------------------------------- */
+
+struct process {
+    struct kobj k;                      /* ein Verweis fuer alle Threads */
+    struct vm vm;
+    struct handles h;
+    struct list threads;                /* struct thread.plink */
+    uint32_t nthreads;
+    uint32_t filter;                    /* erlaubte Aufrufe */
+    uint8_t dying;                      /* Threads enden vor Ring 3 */
+    struct nk_procinfo info;
+    struct waitobj done;
+    char name[16];
+};
+extern uint32_t nprocs;
+
+struct start {                          /* Angaben im Kernelspeicher */
+    char name[16];
+    const char *args;
+    uint32_t args_len;
+    struct kobj *std[NK_NSTD];
+    uint32_t filter;
+};
+
+int32_t proc_start(const struct start *s, struct process **out);
+int     proc_thread(struct process *p, uint32_t ip, uint32_t sp, uint32_t arg,
+                    int prio, struct thread **out);
+void    proc_end(struct process *p, uint32_t state, int32_t rc);
+void    proc_leave(void) __noreturn;    /* der laufende Thread endet */
+void    proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write);
+
+struct program { const char *name; const char *lo, *hi; };
+extern const struct program programs[];     /* progs.asm, name 0 = Ende */
+
+/* syscall.c */
+int32_t syscall(uint32_t nr, const uint32_t a[5]);
+
+#endif

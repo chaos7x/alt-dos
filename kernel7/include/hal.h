@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include "bootinfo.h"
 #include "hal_inline.h"
+#include "list.h"
 
 /* Prozessor */
 void        hal_cpu_init(void);         /* Deskriptoren, Ausnahmen, FPU */
@@ -34,6 +35,34 @@ uint32_t    hal_ram_limit(void);
 void        hal_map_ram(const struct bootinfo *bi);  /* nach pmem_init */
 void        hal_free_init(void);        /* Startcode an pmem geben */
 uint32_t    hal_table_pages(void);      /* belegte Seitentabellen */
+
+/* Adressraeume der Programme: die unteren 2 GB, darueber ueberall derselbe
+ * Kernel. Aufrufe zu einem Adressraum ordnet der Rufer (vm.c). */
+struct hal_as {
+    struct list node;
+    uint32_t dir;
+};
+#define HP_W        1                   /* beschreibbar */
+#define HP_SHARED   2                   /* gehoert nicht dem Prozess */
+#define HP_HIDDEN   4                   /* behalten, aber jeder Zugriff faellt */
+int         hal_as_init(struct hal_as *as);         /* 0 = kein Speicher */
+void        hal_as_free(struct hal_as *as);
+void        hal_as_load(struct hal_as *as);         /* 0 = nur Kernel */
+int         hal_as_map(struct hal_as *as, uint32_t lin, uint32_t phys,
+                       unsigned fl);                /* 0 = kein Speicher */
+void        hal_as_trim(struct hal_as *as, uint32_t lin, uint32_t end);
+                                        /* leeren Bereich: Tabellen zurueck */
+void        hal_as_clear(struct hal_as *as, uint32_t lin);
+uint32_t    hal_as_get(struct hal_as *as, uint32_t lin, unsigned *fl);
+uint32_t    hal_as_next(struct hal_as *as, uint32_t lin, uint32_t end);
+                                        /* naechste belegte Seite oder end */
+
+/* Ring 3 */
+void        hal_user_switch(struct hal_as *as, void *stack, void *fpu);
+void        hal_enter_user(uint32_t ip, uint32_t sp) __attribute__((noreturn));
+int         hal_ucopy(void *d, const void *s, uint32_t n);  /* 0 = gut */
+void        hal_fpu_drop(void *fpu);
+const char *hal_trap_name(uint32_t vec);
 
 /* Interrupts und Uhr */
 void        hal_irq_init(void);         /* Steuerung und Zeitgeber an */

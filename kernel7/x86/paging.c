@@ -133,7 +133,7 @@ void *hal_kstack_alloc(void)
         kstk_pt[n / 512] = P2V(tab);
         kstk_tables++;
         /* neue Tabelle: vorher war hier nichts, also auch nichts im TLB */
-        boot_pgdir[(KSTK_BASE >> 22) + n / 512] = tab | PTE_P | PTE_W;
+        as_kernel_pde((KSTK_BASE >> 22) + n / 512, tab | PTE_P | PTE_W);
     }
     page = page_alloc();
     if (page == NOPAGE)

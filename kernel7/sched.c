@@ -14,14 +14,14 @@
  *
  * Alles hier laeuft auf einem Prozessor; "Interrupts aus" ist die Sperre
  * des Schedulers. Mehrere Prozessoren brauchen dort eine echte. */
-#include "sched.h"
+#include "proc.h"
 
 #define SLICE_MS    20
 #define RT_WIN_MS   100                 /* Bremse: hoechstens RT_MAX_MS */
 #define RT_MAX_MS   80                  /* Rechenzeit je Abschnitt */
 
 static struct thread idle = {
-    .state = T_RUN, .refs = 1, .name = "Leerlauf",
+    .state = T_RUN, .k = { .refs = 1, .kind = KO_THREAD }, .name = "Leerlauf",
     .held = LIST_INIT(idle.held),
 };
 struct thread *current = &idle;
@@ -258,6 +258,8 @@ static void schedule(void)              /* Interrupts aus */
         rt_start(next);
     current = next;
     sched_switches++;
+    if (next->proc)                     /* Kernel-Threads nehmen, was ist */
+        hal_user_switch(&next->proc->vm.as, next->stack, next->fpu);
     hal_switch(&prev->sp, next->sp);
     sched_tail();
 }
@@ -319,6 +321,12 @@ static void thread_start(void)
 struct thread *thread_create(void (*fn)(void *), void *arg, int prio,
                              const char *name)
 {
+    return thread_create_in(0, fn, arg, prio, name);
+}
+
+struct thread *thread_create_in(struct process *p, void (*fn)(void *),
+                                void *arg, int prio, const char *name)
+{
     struct thread *t = kcache_alloc(&thread_cache);
     uint32_t f;
 
@@ -336,24 +344,22 @@ struct thread *thread_create(void (*fn)(void *), void *arg, int prio,
     t->name = name;
     t->base = t->prio =
         (uint8_t)(prio < 1 ? 1 : prio >= NPRIO ? NPRIO - 1 : prio);
-    t->refs = 2;                        /* der Rufer und der Thread selbst */
+    t->k.kind = KO_THREAD;
+    t->k.wo = &t->done;
+    t->proc = p;
+    t->k.refs = 2;                      /* der Rufer und der Thread selbst */
     t->rt_tmr.fn = rt_release;
     list_init(&t->held);
     event_init(&t->done, WO_MANUAL, 0);
     f = hal_irq_save();
     sched_threads++;
+    if (p) {
+        p->nthreads++;
+        list_add_tail(&p->threads, &t->plink);
+    }
     sched_ready(t);
     sched_end(f);
     return t;
-}
-
-void thread_put(struct thread *t)
-{
-    uint32_t f = hal_irq_save();
-    int last = --t->refs == 0;
-    hal_irq_restore(f);
-    if (last)
-        kfree(t);
 }
 
 void thread_exit(void)

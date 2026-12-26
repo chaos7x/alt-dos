@@ -1,0 +1,292 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Adressraum eines Prozesses
+ *
+ * Eine geordnete Liste von Bereichen sagt, was erlaubt ist; Speicher
+ * bekommt eine Seite erst beim ersten Zugriff (vm_fault). Unveraenderte
+ * Seiten eines Programmabbilds sind bei allen Prozessen dieselben, beim
+ * ersten Schreiben bekommt der Prozess eine eigene Kopie. */
+#include "proc.h"
+
+#define DOWN(x)  ((x) & ~(PAGE_SIZE - 1))
+#define UP(x)    DOWN((x) + PAGE_SIZE - 1)
+#define GRAIN    0x10000UL              /* Lage frei gewaehlter Bereiche */
+
+#define reg(p) list_entry(p, struct region, node)
+
+static struct kcache region_cache = { .size = sizeof(struct region) };
+
+int vm_init(struct vm *vm)
+{
+    list_init(&vm->regions);
+    mutex_init(&vm->lock);
+    return hal_as_init(&vm->as) ? 0 : NK_E_NOMEM;
+}
+
+/* Bereich muss ganz im Programmteil liegen; Laenge auf Seiten gerundet */
+static int range_ok(uint32_t addr, uint32_t *len)
+{
+    if ((addr & (PAGE_SIZE - 1)) || addr < USER_LO || addr >= USER_HI ||
+        !*len || *len > USER_HI - addr)
+        return 0;
+    *len = UP(*len);
+    return *len <= USER_HI - addr;
+}
+
+/* erster Bereich, der hinter addr endet, sonst der Listenkopf */
+static struct list *find(struct vm *vm, uint32_t addr)
+{
+    struct list *p;
+    for (p = vm->regions.next; p != &vm->regions; p = p->next)
+        if (reg(p)->hi > addr)
+            break;
+    return p;
+}
+
+static int add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
+               const char *src, uint32_t srclen)
+{
+    struct list *p = find(vm, lo);
+    struct region *r;
+
+    if (p != &vm->regions && reg(p)->lo < lo + len)
+        return NK_E_ARG;                /* ueberschneidet sich */
+    r = kcache_alloc(&region_cache);
+    if (!r)
+        return NK_E_NOMEM;
+    r->lo = lo;
+    r->hi = lo + len;
+    r->prot = prot;
+    r->src = src;
+    r->srclen = srclen;
+    list_before(p, &r->node);
+    return 0;
+}
+
+int vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
+           const char *src, uint32_t srclen)
+{
+    int r;
+    if (!range_ok(lo, &len))
+        return NK_E_ARG;
+    mutex_lock(&vm->lock);
+    r = add(vm, lo, len, prot, src, srclen);
+    mutex_unlock(&vm->lock);
+    return r;
+}
+
+int32_t vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
+{
+    struct list *p;
+    uint32_t at = addr ? addr : GRAIN;
+    int r = NK_E_NOMEM;
+
+    if ((prot & ~7UL) || !range_ok(at, &len))
+        return NK_E_ARG;
+    mutex_lock(&vm->lock);
+    if (!addr)                          /* erste Luecke, die reicht */
+        for (p = vm->regions.next; p != &vm->regions; p = p->next) {
+            if (reg(p)->lo >= at && reg(p)->lo - at >= len)
+                break;
+            at = (reg(p)->hi + GRAIN - 1) & ~(GRAIN - 1);
+        }
+    if (at < USER_HI && len <= USER_HI - at)
+        r = add(vm, at, len, prot, 0, 0);
+    mutex_unlock(&vm->lock);
+    return r < 0 ? r : (int32_t)at;
+}
+
+/* Bereich bei addr teilen, falls er darueber hinweggeht */
+static int split(struct vm *vm, uint32_t addr)
+{
+    struct list *p = find(vm, addr);
+    struct region *r, *n;
+
+    if (p == &vm->regions || reg(p)->lo >= addr)
+        return 0;
+    r = reg(p);
+    n = kcache_alloc(&region_cache);
+    if (!n)
+        return NK_E_NOMEM;
+    memcpy(n, r, sizeof *n);
+    n->lo = r->hi = addr;
+    if (n->src) {
+        uint32_t d = addr - r->lo;
+        n->src += d;
+        n->srclen = n->srclen > d ? n->srclen - d : 0;
+        if (r->srclen > d)
+            r->srclen = d;
+    }
+    list_add_head(&r->node, &n->node);  /* hinter r */
+    return 0;
+}
+
+static void drop_pages(struct vm *vm, uint32_t lo, uint32_t hi)
+{
+    while ((lo = hal_as_next(&vm->as, lo, hi)) < hi) {
+        unsigned fl;
+        uint32_t phys = hal_as_get(&vm->as, lo, &fl);
+        hal_as_clear(&vm->as, lo);
+        if (!(fl & HP_SHARED))
+            page_free(phys);
+        lo += PAGE_SIZE;
+    }
+}
+
+/* [lo, hi) vollstaendig belegt? Luecken sind ein Fehler des Rufers. */
+static int covered(struct vm *vm, uint32_t lo, uint32_t hi)
+{
+    struct list *p;
+    for (p = find(vm, lo); lo < hi; p = p->next) {
+        if (p == &vm->regions || reg(p)->lo > lo)
+            return 0;
+        lo = reg(p)->hi;
+    }
+    return 1;
+}
+
+int vm_free(struct vm *vm, uint32_t addr, uint32_t len)
+{
+    struct list *p, *next;
+    int r = NK_E_ARG;
+
+    if (!range_ok(addr, &len))
+        return r;
+    mutex_lock(&vm->lock);
+    if (covered(vm, addr, addr + len) && !(r = split(vm, addr)) &&
+        !(r = split(vm, addr + len))) {
+        for (p = find(vm, addr); p != &vm->regions && reg(p)->lo < addr + len;
+             p = next) {
+            next = p->next;
+            list_del(p);
+            kfree(reg(p));
+        }
+        drop_pages(vm, addr, addr + len);
+        hal_as_trim(&vm->as, addr, addr + len);
+    }
+    mutex_unlock(&vm->lock);
+    return r;
+}
+
+int vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
+{
+    struct list *p;
+    uint32_t a;
+    int r = NK_E_ARG;
+
+    if ((prot & ~7UL) || !range_ok(addr, &len))
+        return r;
+    mutex_lock(&vm->lock);
+    if (covered(vm, addr, addr + len) && !(r = split(vm, addr)) &&
+        !(r = split(vm, addr + len))) {
+        for (p = find(vm, addr); p != &vm->regions && reg(p)->lo < addr + len;
+             p = p->next)
+            reg(p)->prot = prot;
+        /* nur wegnehmen; was dazukommt, traegt vm_fault nach */
+        for (a = addr; (a = hal_as_next(&vm->as, a, addr + len)) < addr + len;
+             a += PAGE_SIZE) {
+            unsigned fl;
+            uint32_t phys = hal_as_get(&vm->as, a, &fl);
+            if (!(prot & NKP_W))
+                fl &= ~HP_W;
+            if (!prot)
+                fl |= HP_HIDDEN;
+            hal_as_map(&vm->as, a, phys, fl);   /* Tabelle ist da */
+        }
+    }
+    mutex_unlock(&vm->lock);
+    return r;
+}
+
+int vm_fault(struct vm *vm, uint32_t addr, int write)
+{
+    struct list *p;
+    struct region *r;
+    uint32_t page = DOWN(addr), phys, off;
+    unsigned fl;
+    int rc = NK_E_PTR;
+
+    mutex_lock(&vm->lock);
+    p = find(vm, addr);
+    if (p == &vm->regions || reg(p)->lo > addr)
+        goto out;
+    r = reg(p);
+    if (!r->prot || (write && !(r->prot & NKP_W)))
+        goto out;
+    off = page - r->lo;
+    rc = NK_E_NOMEM;
+    phys = hal_as_get(&vm->as, page, &fl);
+    if (phys == NOPAGE) {
+        /* Seite des Abbilds unveraendert zeigen, solange keiner schreibt.
+         * Bei Code darf das Ende der Seite auch Fremdes aus derselben Datei
+         * enthalten, beschreibbare Seiten brauchen dort Nullen. */
+        if (r->src && !write && off < r->srclen &&
+            (!(r->prot & NKP_W) || r->srclen - off >= PAGE_SIZE)) {
+            if (hal_as_map(&vm->as, page, hal_v2p(r->src + off), HP_SHARED))
+                rc = 0;
+            goto out;
+        }
+        fl = 0;
+    } else if (!(fl & HP_SHARED) || !write) {
+        /* eigene Seite, Rechte kamen dazu (oder ein anderer Thread war
+         * schneller): nur eintragen */
+        fl &= ~HP_HIDDEN;
+        if ((r->prot & NKP_W) && !(fl & HP_SHARED))
+            fl |= HP_W;
+        hal_as_map(&vm->as, page, phys, fl);
+        rc = 0;
+        goto out;
+    }
+    /* neue eigene Seite: Kopie oder Nullen */
+    {
+        uint32_t neu = page_alloc(), n = 0;
+        char *v;
+        if (neu == NOPAGE)
+            goto out;
+        v = hal_p2v(neu);
+        if (r->src && off < r->srclen) {
+            n = r->srclen - off;
+            if (n > PAGE_SIZE)
+                n = PAGE_SIZE;
+            memcpy(v, r->src + off, n);
+        }
+        memset(v + n, 0, PAGE_SIZE - n);
+        if (!hal_as_map(&vm->as, page, neu, r->prot & NKP_W ? HP_W : 0)) {
+            page_free(neu);
+            goto out;
+        }
+        rc = 0;
+    }
+out:
+    mutex_unlock(&vm->lock);
+    return rc;
+}
+
+void vm_destroy(struct vm *vm)          /* niemand benutzt ihn mehr */
+{
+    while (!list_empty(&vm->regions)) {
+        struct region *r = reg(vm->regions.next);
+        drop_pages(vm, r->lo, r->hi);
+        list_del(&r->node);
+        kfree(r);
+    }
+    hal_as_free(&vm->as);
+}
+
+/* --- Zugriff auf das laufende Programm ---------------------------------- */
+
+static int user_ok(uint32_t a, uint32_t n)
+{
+    return a >= USER_LO && a < USER_HI && n <= USER_HI - a;
+}
+
+int copy_in(void *d, uint32_t user, uint32_t n)
+{
+    return !n || (user_ok(user, n) && !hal_ucopy(d, (void *)user, n))
+           ? 0 : NK_E_PTR;
+}
+
+int copy_out(uint32_t user, const void *s, uint32_t n)
+{
+    return !n || (user_ok(user, n) && !hal_ucopy((void *)user, s, n))
+           ? 0 : NK_E_PTR;
+}

@@ -1,0 +1,262 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Prozesse: anlegen, Programm laden (ELF), beenden
+ *
+ * Ein Prozess endet, wenn sein letzter Thread endet. Beenden von aussen
+ * (oder nach einem Fehler) setzt nur "dying": jeder Thread verlaesst den
+ * Kernel ganz normal und endet vor der Rueckkehr nach Ring 3, Wartende
+ * werden dafuer geweckt. So bleibt nie etwas halb erledigt liegen. */
+#include "proc.h"
+
+struct elf_head {
+    uint8_t ident[16];
+    uint16_t type, machine;
+    uint32_t version, entry, phoff, shoff, flags;
+    uint16_t ehsize, phentsize, phnum, shentsize, shnum, shstrndx;
+};
+struct elf_seg {
+    uint32_t type, offset, vaddr, paddr, filesz, memsz, flags, align;
+};
+
+uint32_t nprocs;
+static struct kcache proc_cache = { .size = sizeof(struct process) };
+
+/* Abbild [lo, hi), beginnt an einer Seitengrenze */
+static int32_t load_elf(struct vm *vm, const char *lo, const char *hi)
+{
+    const struct elf_head *h = (const void *)lo;
+    const struct elf_seg *s;
+    uint32_t size = (uint32_t)(hi - lo);
+    unsigned i, n = 0;
+    int r;
+
+    if (size < sizeof *h || memcmp(h->ident, "\177ELF\1\1\1", 7) ||
+        h->type != 2 || h->machine != 3 || h->phentsize != sizeof *s ||
+        h->phnum > 16 || (h->phoff & 3) || h->phoff > size ||
+        h->phnum * sizeof *s > size - h->phoff)
+        return NK_E_FORMAT;
+    s = (const void *)(lo + h->phoff);
+    for (i = 0; i < h->phnum; i++, s++) {
+        uint32_t in = s->vaddr & (PAGE_SIZE - 1), prot;
+        if (s->type != 1 || !s->memsz)
+            continue;
+        if (s->offset > size || s->filesz > size - s->offset ||
+            s->filesz > s->memsz || s->memsz > USER_HI ||
+            (s->offset & (PAGE_SIZE - 1)) != in)
+            return NK_E_FORMAT;
+        prot = NKP_R | (s->flags & 2 ? NKP_W : 0) | (s->flags & 1 ? NKP_X : 0);
+        if (!(prot & NKP_W) && s->filesz != s->memsz)
+            return NK_E_FORMAT;         /* Nullen, die keiner beschreibt */
+        r = vm_add(vm, s->vaddr - in, s->memsz + in, prot,
+                   lo + s->offset - in, s->filesz + in);
+        if (r < 0)
+            return r == NK_E_ARG ? NK_E_FORMAT : r;
+        n++;
+    }
+    return n && h->entry >= USER_LO && h->entry < USER_HI
+           ? (int32_t)h->entry : NK_E_FORMAT;
+}
+
+/* --- Threads eines Prozesses -------------------------------------------- */
+
+struct ustart {
+    uint32_t ip, sp, arg;
+    uint32_t args_len;                  /* > 0: Text auf den Stapel, arg */
+    char args[];                        /* zeigt dorthin */
+};
+
+static void user_thread(void *arg)
+{
+    struct ustart *u = arg;
+    uint32_t ip = u->ip, sp = u->sp & ~3UL, frame[2];
+    int bad = 0;
+
+    if (u->args_len) {
+        sp -= (u->args_len + 3) & ~3UL;
+        bad = copy_out(sp, u->args, u->args_len);
+        u->arg = sp;
+    }
+    frame[0] = 0;                       /* Einsprung kehrt nicht zurueck */
+    frame[1] = u->arg;
+    sp -= sizeof frame;
+    bad |= copy_out(sp, frame, sizeof frame);
+    kfree(u);
+    if (bad)
+        proc_fault(14, ip, sp, 1);
+    hal_irq_save();
+    if (current->proc->dying) {
+        hal_irq_enable();
+        proc_leave();
+    }
+    hal_enter_user(ip, sp);
+}
+
+static int start_thread(struct process *p, struct ustart *u, int prio,
+                        struct thread **out)
+{
+    struct thread *t = thread_create_in(p, user_thread, u, prio, p->name);
+    if (!t) {
+        kfree(u);
+        return NK_E_NOMEM;
+    }
+    if (out)
+        *out = t;
+    else
+        thread_put(t);
+    return 0;
+}
+
+int proc_thread(struct process *p, uint32_t ip, uint32_t sp, uint32_t arg,
+                int prio, struct thread **out)
+{
+    struct ustart *u = kmalloc(sizeof *u);
+    if (!u)
+        return NK_E_NOMEM;
+    u->ip = ip;
+    u->sp = sp;
+    u->arg = arg;
+    u->args_len = 0;
+    return start_thread(p, u, prio, out);
+}
+
+/* --- Anfang und Ende ---------------------------------------------------- */
+
+static void unmake(struct process *p)
+{
+    uint32_t f;
+    handle_close_all(&p->h);
+    vm_destroy(&p->vm);
+    f = hal_irq_save();
+    nprocs--;
+    hal_irq_restore(f);
+}
+
+int32_t proc_start(const struct start *s, struct process **out)
+{
+    const struct program *pr;
+    struct process *p;
+    struct ustart *u;
+    uint32_t f;
+    int32_t r;
+    unsigned i;
+
+    for (pr = programs; pr->name; pr++)
+        if (!memcmp(pr->name, s->name, strlen(s->name) + 1))
+            break;
+    if (!pr->name)
+        return NK_E_NOTFOUND;
+    p = kcache_alloc(&proc_cache);
+    if (!p)
+        return NK_E_NOMEM;
+    memset(p, 0, sizeof *p);
+    if (vm_init(&p->vm)) {
+        kfree(p);
+        return NK_E_NOMEM;
+    }
+    f = hal_irq_save();
+    nprocs++;
+    hal_irq_restore(f);
+    p->k.refs = 2;                      /* der Rufer und die Threads */
+    p->k.kind = KO_PROC;
+    p->k.wo = &p->done;
+    p->filter = s->filter;
+    list_init(&p->threads);
+    event_init(&p->done, WO_MANUAL, 0);
+    memcpy(p->name, s->name, sizeof p->name);
+
+    r = load_elf(&p->vm, pr->lo, pr->hi);
+    if (r < 0)
+        goto weg;
+    for (i = 0; i < NK_NSTD; i++)
+        if (s->std[i] && handle_set(&p->h, i, s->std[i])) {
+            r = NK_E_NOMEM;
+            goto weg;
+        }
+    i = (unsigned)vm_add(&p->vm, USER_HI - USER_STACK, USER_STACK,
+                         NKP_R | NKP_W, 0, 0);
+    u = i ? 0 : kmalloc(sizeof *u + s->args_len + 1);
+    if (!u) {
+        r = NK_E_NOMEM;
+        goto weg;
+    }
+    u->ip = (uint32_t)r;
+    u->sp = USER_HI;
+    u->args_len = s->args_len + 1;
+    memcpy(u->args, s->args, s->args_len);
+    u->args[s->args_len] = 0;
+    r = start_thread(p, u, PRIO_NORMAL, 0);
+    if (r < 0)
+        goto weg;
+    *out = p;
+    return 0;
+weg:
+    unmake(p);
+    kfree(p);
+    return r;
+}
+
+void proc_end(struct process *p, uint32_t state, int32_t rc)
+{
+    uint32_t f = hal_irq_save();
+    struct list *l;
+
+    if (!p->dying && p->nthreads) {
+        p->dying = 1;
+        p->info.state = state;
+        p->info.rc = rc;
+        for (l = p->threads.next; l != &p->threads; l = l->next)
+            wait_interrupt(list_entry(l, struct thread, plink));
+    }
+    sched_end(f);
+}
+
+void proc_leave(void)
+{
+    struct thread *t = current;
+    struct process *p = t->proc;
+    uint32_t f = hal_irq_save();
+    int last;
+
+    mutex_abandon_all(t);
+    list_del(&t->plink);
+    last = --p->nthreads == 0;
+    hal_fpu_drop(t->fpu);
+    t->fpu = 0;
+    t->proc = 0;                        /* ab hier ein Kernel-Thread */
+    t->name = "beendet";
+    hal_as_load(0);
+    hal_irq_restore(f);
+    if (last) {
+        if (p->info.state == NKS_RUN)
+            p->info.state = NKS_EXIT;   /* letzter Thread ging von selbst */
+        unmake(p);
+        event_set(&p->done);
+        kobj_put(&p->k);
+    }
+    thread_exit();
+}
+
+void proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write)
+{
+    struct process *p = current->proc;
+    uint32_t f = hal_irq_save();
+    int first = !p->dying;
+
+    if (first) {
+        p->info.fault = vec;
+        p->info.fault_ip = ip;
+        p->info.fault_addr = addr;
+        proc_end(p, NKS_FAULT, -1);
+    }
+    hal_irq_restore(f);
+    if (!first)
+        return;
+    if (vec == NK_FAULT_NOMEM)
+        kprintf("Programm \"%s\" beendet: kein Speicher mehr frei\n", p->name);
+    else if (vec == 14)
+        kprintf("Programm \"%s\" beendet: %s auf Adresse %08x, EIP %08x\n",
+                p->name, write ? "Schreiben" : "Lesen", (unsigned)addr,
+                (unsigned)ip);
+    else
+        kprintf("Programm \"%s\" beendet: %s (Ausnahme %u), EIP %08x\n",
+                p->name, hal_trap_name(vec), (unsigned)vec, (unsigned)ip);
+}

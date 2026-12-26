@@ -2,15 +2,16 @@
 # Erster Startversuch des 7.x-Kernels
 
 Stand 26.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
-danach „Threads und Scheduler“). Der erste 7.0-Code: ein kleiner
-32-Bit-Kernel, der startet, Schutz und Speicher einrichtet, Text ausgibt
-und Threads nach Vorrang laufen lässt. Er liegt auf
+danach „Threads und Scheduler“ und „Erstes Programm in Ring 3“). Der erste 7.0-Code: ein kleiner
+32-Bit-Kernel, der startet, Schutz und Speicher einrichtet, Text ausgibt,
+Threads nach Vorrang laufen lässt und Programme in Ring 3 startet, jedes
+in seinem eigenen Speicher. Er liegt auf
 einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
 16-Bit-Kernel sind unberührt.
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
-nicht vorhanden: Prozesse, Programme, Kernelaufrufe, Treiber, Dateisysteme,
-Tastatur, UEFI-Start.
+nicht vorhanden: Treiber, Dateisysteme, Tastatur, UEFI-Start. Programme
+kommen deshalb mit dem Kernel (`progs.asm`), nicht von der Diskette.
 
 ## Bauen und prüfen
 
@@ -70,7 +71,11 @@ Befehlszeile. Neues nur hinten.
 | `main.c`, `cons.c`, `print.c`, `pmem.c` | Startweg, Textbild, Ausgabe, Seitenverwaltung; kein Portzugriff |
 | `kmem.c` | kleine Kernelobjekte: ein Vorrat je Größe |
 | `sched.c`, `timer.c`, `wait.c` | Threads, Zeitgeber, Warten (`include/sched.h`) |
-| `selftest.c`, `testsched.c`, `test.sh` | Prüfungen |
+| `kobj.c` | Verweise auf Kernelobjekte, Handles |
+| `vm.c`, `proc.c` | Adressraum, Prozesse, ELF-Lader (`include/proc.h`) |
+| `syscall.c`, `include/nkapi.h` | Kernelaufrufe der nativen API |
+| `prog/`, `progs.asm` | Programme in Ring 3: `HALLO`, `PTEST` (nur im Prüfbau) |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -121,9 +126,51 @@ bekannten Vorbildern, eigener Code.
 Bewusst noch offen: niedrige Threads bekommen nichts, solange ein höherer
 normaler dauernd rechnet (NT hebt sie von Zeit zu Zeit an); der Zeitgeber
 führt eine geordnete Liste, die bei Tausenden Terminen zu langsam würde;
-Rechenzeit je Thread wird nur für Echtzeit gezählt; FPU-Register,
-Adressraum und FS-Basis kommen mit dem ersten Prozess; alles läuft auf
-einem Prozessor.
+Rechenzeit je Thread wird nur für Echtzeit gezählt; alles läuft auf einem
+Prozessor.
+
+## Prozesse und Ring 3
+
+Umgesetzt nach `docs/KERNEL-7X.md` (neutrale API, einheitliche Handles,
+Speicher erst beim Zugriff). Der Kernel kennt weder Win32 noch POSIX noch
+FAPI.
+
+- **Adressraum:** je Prozess 64 KB bis 2 GB, darüber überall derselbe
+  Kernel, von Ring 3 aus weder lesbar noch beschreibbar. Eine Liste von
+  Bereichen sagt, was erlaubt ist; eine Seite RAM gibt es erst beim ersten
+  Zugriff. 512 MB zu reservieren kostet daher nichts. Der Stapel hat 1 MB
+  reserviert und beginnt mit einer Seite.
+- **Code wird geteilt:** Unveränderte Seiten des Programmabbilds sehen
+  alle Prozesse direkt, beim ersten Schreiben in eine Datenseite bekommt
+  der Prozess eine eigene Kopie.
+- **Kernelaufruf:** `INT C0h`, Nummer in EAX, Argumente in EBX, ECX, EDX,
+  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 19 Aufrufe: Prozesse,
+  Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Textausgabe. Die
+  Nummern sind **noch nicht festgeschrieben**. Die Reihenfolge in der GDT
+  passt schon für SYSENTER (ab Pentium II), benutzt wird es noch nicht.
+- **Handles** je Prozess, Tabelle ab 8 bis 504 Plätze. Wer eins benutzt,
+  hält für die Dauer des Aufrufs einen eigenen Verweis; ein anderer Thread
+  darf es inzwischen schließen. Handle 0–2 gibt der Startende mit.
+- **Alles vom Programm ist ungeprüft:** Zeiger nur über
+  `copy_in`/`copy_out`. Ein falscher Zeiger ergibt `NK_E_PTR`, auch wenn
+  ein anderer Thread den Speicher mitten im Aufruf freigibt.
+- **Absturz:** Jede Ausnahme in Ring 3 beendet nur dieses Programm, mit
+  Meldung und Angaben für den Startenden (`NK_PROC_INFO`). Dasselbe gilt,
+  wenn der Speicher ausgeht. Beenden setzt nur eine Marke: Die Threads
+  verlassen den Kernel geordnet und enden vor der Rückkehr nach Ring 3,
+  Wartende werden dafür geweckt.
+- **Aufruffilter:** eine Maske erlaubter Aufrufe je Prozess, vererbt und
+  nur enger zu stellen.
+- **FPU:** Register werden erst getauscht, wenn ein anderer Thread
+  wirklich rechnet (Ausnahme 7). MMX geht mit; SSE bleibt gesperrt, bis der
+  Kernel dessen Register sichert.
+
+Bewusst noch offen: `fork` mit gemeinsamen Seiten (braucht Verweiszähler
+je Seite), FS-Basis je Thread (TEB für Win32), Signale bzw. Ausnahmen an
+das Programm selbst, Handles an laufende Prozesse übergeben, Obergrenzen
+für Speicher und Threads je Prozess. **Ohne Obergrenze kann ein Programm den
+ganzen Speicher belegen**; dann endet, wer als Nächster eine Seite braucht,
+und das muss nicht der Verursacher sein.
 
 ## Kosten
 
@@ -131,19 +178,25 @@ Gemessen am 26.12.2026, Angaben des Kernels selbst:
 
 | | 486, 32 MB | Pentium II, 256 MB |
 |---|---|---|
-| `ATDOS.SYS` auf der Diskette | 35,3 KB | ebenso |
-| Code und Konstanten (davon 6 KB Prüfungen) | 20 KB | 20 KB |
+| `ATDOS.SYS` auf der Diskette | 47,4 KB | ebenso |
+| Code und Konstanten (davon 6 KB Prüfungen, 4 KB Programm `HALLO`) | 32 KB | 32 KB |
 | Daten samt den beiden ersten Seitentabellen (davon 4 KB Prüfungen) | 24 KB | 24 KB |
 | Startstapel (Leerlauf) und Schutzseite | 8 KB | 8 KB |
 | weitere Seitentabellen | 28 KB | 4 KB |
 | Belegungsliste der Seiten (1 Bit je Seite) | 4 KB | 8 KB |
 | ein Thread (Stapel, Stapeltabelle, Verwaltung) | 12 KB | 12 KB |
-| **zusammen belegt** | **96 KB** | **76 KB** |
+| Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
+| **zusammen belegt** | **120 KB** | **100 KB** |
 
 - **Scheduler, Zeitgeber, Warten und kleine Objekte** zusammen: 4,3 KB
   Code.
 - **Jeder weitere Thread:** 4.232 Byte. Der Stapel war im Dauerlauf bis
   564 Byte gefüllt.
+- **Jeder Prozess:** 19.968 Byte, solange er nur wartet: Seitenverzeichnis,
+  zwei Seitentabellen, eine Seite Stapel, Kernelstapel, kleine Objekte.
+  Dazu eigene Daten, Code nur einmal. Nach dem Ende kommt alles zurück
+  (16 Durchläufe der Prüfungen ohne Zufallsaufrufe: auf die Seite genau
+  gleich viel frei).
 - **Seitentabellen:** ab dem Pentium mit 4-MB-Seiten, auf dem 486 kostet
   jedes MB RAM 1 KB.
 - **Startcode** (4 KB) wird nach dem Start freigegeben.
@@ -158,14 +211,21 @@ Tempo, gemessen in 86Box:
 | Wecken und selbst warten | 26 µs | 2,3 µs |
 | Mutex ohne Streit, nehmen und geben | 5,6 µs | 0,55 µs |
 | Thread anlegen | 41 µs | 3 µs |
+| leerer Kernelaufruf aus Ring 3 | 9,4 µs | 1,3 µs |
+| Prozess starten und beenden | 1,6 ms | 0,18 ms |
+| neue Seite beim ersten Zugriff (4 KB nullen) | 161 µs | 22 µs |
+| zu einem anderen Prozess und zurück (Ereignisse) | 139 µs | 16 µs |
 | Schlafender läuft wieder, während ein anderer im Kernel rechnet | 86 µs, längstens 88 | 38 µs, längstens 43 |
 
 Der kurze Weg für freie Mutexe und die eingebetteten Interruptsperren
-haben die Mutexzeit auf dem 486 halbiert (vorher 11,5 µs).
+haben die Mutexzeit auf dem 486 halbiert (vorher 11,5 µs). Der
+Prozessstart brauchte zuerst 3,8 ms: Beim Beenden wurden alle 2 GB nach
+belegten Seiten durchsucht, jetzt nur die Bereiche des Prozesses. Das
+Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
-**QEMU** (`kernel7/test.sh`, 16 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 19 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -178,12 +238,23 @@ Prioritätsvererbung, Warten auf eines oder alle, Bremse (19 % bleiben den
 anderen), 600 Threads samt Rückgabe des Speichers und 3 s Dauerlauf mit
 zwölf Threads.
 
+`TEST=PROC` (486 mit 2 und 32 MB, Pentium II mit 256 MB; dazu 86Box) läuft
+selbst in Ring 3 (`prog/ptest.c`): 20 Arten abzustürzen, vom Nullzeiger
+über `CLI` und Portzugriff bis zum Schreiben in den Kernel, jede mit der
+erwarteten Ausnahme und ohne Folgen für die anderen; getrennter Speicher;
+falsche Zeiger, Handles und Nummern; gemeinsame Objekte zweier Prozesse
+samt verwaistem Mutex; Threads; Beenden von außen; Reservieren, Rechte,
+Rückgabe; Speicher bis zum Letzten belegen; FPU in zwei Prozessen; Filter;
+40 Programme mit je bis zu 3.000 beliebigen Aufrufen; am Ende kein Speicher
+verloren.
+
 **86Box:**
 
 | Maschine | Ergebnis |
 |---|---|
-| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten) | startet; Thread-Prüfung ohne Fehler, Uhr −0,4 ms in 5 s; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
-| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platte | startet; Thread-Prüfung ohne Fehler, Uhr +0,4 und +3,4 ms in 5 s |
+| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten) | startet; Prüfung der Programme und der Threads ohne Fehler, Uhr −0,4 ms in 5 s; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
+| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platte | startet; Prüfung der Programme und der Threads ohne Fehler, Uhr +0,4 und +3,4 ms in 5 s |
+| dieselbe Maschine mit i486SX/33 ohne FPU | Prüfung der Programme ohne Fehler; wer rechnet, endet mit Ausnahme 7 (ein FPU-Emulator fehlt noch) |
 | ASUS 386, 386DX/40, 4 MB | hält wie gewollt mit der Meldung, dass ein 486 nötig ist (c403d65) |
 
 Nur in 86Box aufgefallen: Legt die CPU `CS` auf den Stapel, steht in der
@@ -194,12 +265,12 @@ Beim Bau der Threads gefunden: Die 486-Prüfung im Lader lässt das
 NT-Flag gesetzt. Mit Threadwechseln im Interrupt führte das zu
 Ausnahme 10 beim `IRET`; `x86/entry.asm` setzt die Flags jetzt zurück.
 
-Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein 486 ohne
-FPU, ein BIOS ohne E820h.
+Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Erster **Prozess in Ring 3** mit eigenem Adressraum und einem
-   Kernelaufruf; Handles auf die Objekte aus `wait.c`.
+1. Tastatur und ein Plattentreiber (IDE), dann das erste Programm von
+   Platte. Damit wird aus dem Versuch etwas Bedienbares.
 2. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
-3. Tastatur und ein Plattentreiber, dann das erste Programm von Platte.
+3. Danach die erste Bibliothek über der nativen API (FAPI32) und ein
+   Befehlsinterpreter.

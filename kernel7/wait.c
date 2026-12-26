@@ -4,7 +4,7 @@
  * von Threads sind Objekte gleicher Art, auf die man einzeln oder zu
  * mehreren wartet. Geweckt wird, wer dann auch bekommt, worauf er wartete -
  * niemand laeuft vergeblich los. */
-#include "sched.h"
+#include "proc.h"
 
 static int is_free(const struct waitobj *o, const struct thread *t)
 {
@@ -100,7 +100,8 @@ static void timed_out(struct timer *tm)
     wake(list_entry(tm, struct thread, tmo), WAIT_TIMEOUT);
 }
 
-int wait_many(struct waitobj *const *obj, unsigned n, int all, uint32_t ms)
+static int waitn(struct waitobj *const *obj, unsigned n, int all, uint32_t ms,
+                 int user)
 {
     struct thread *t = current;
     struct waitblk wb[n ? n : 1];
@@ -124,6 +125,10 @@ int wait_many(struct waitobj *const *obj, unsigned n, int all, uint32_t ms)
             rc |= take(obj[i], t);
         goto out;
     }
+    if (user && t->proc->dying) {       /* wait_interrupt kam vorher */
+        rc = WAIT_KILLED;
+        goto out;
+    }
     if (!ms) {
         rc = WAIT_TIMEOUT;
         goto out;
@@ -136,6 +141,7 @@ int wait_many(struct waitobj *const *obj, unsigned n, int all, uint32_t ms)
     t->wb = wb;
     t->nwb = (uint8_t)n;
     t->wait_all = (uint8_t)all;
+    t->killable = (uint8_t)user;
     t->state = T_WAIT;
     if (ms != WAIT_FOREVER) {
         t->tmo.fn = timed_out;
@@ -149,6 +155,22 @@ int wait_many(struct waitobj *const *obj, unsigned n, int all, uint32_t ms)
 out:
     hal_irq_restore(f);
     return rc;
+}
+
+int wait_many(struct waitobj *const *obj, unsigned n, int all, uint32_t ms)
+{
+    return waitn(obj, n, all, ms, 0);
+}
+
+int wait_user(struct waitobj *const *obj, unsigned n, int all, uint32_t ms)
+{
+    return waitn(obj, n, all, ms, 1);
+}
+
+void wait_interrupt(struct thread *t)
+{
+    if (t->state == T_WAIT && t->killable && t->nwb)
+        wake(t, WAIT_KILLED);
 }
 
 int wait_one(struct waitobj *o, uint32_t ms) { return wait_many(&o, 1, 0, ms); }
