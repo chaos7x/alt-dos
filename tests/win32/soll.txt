@@ -277,6 +277,7 @@ seh.priv.code = C0000096
 seh.priv.info = 0 0 00000000
 seh.raise.code = C0FFEE01
 seh.raise.info = 2 7 00000008
+seh.stdcall = 2
 seh.folge = [a filter b c d ]
 seh.innen = [eins zwei ]
 seh.weiter = 99

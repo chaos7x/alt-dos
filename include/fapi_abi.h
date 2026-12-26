@@ -1709,6 +1709,11 @@ struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */
    Task-Manager/Neu starten/Herunterfahren); ungelesen nach 3 s oder
    zweimal binnen 3 s: geordneter Neustart durch den Kernel */
 #define KEY_CTRLALTDEL      0x02FF
+/* Druck und Alt+Druck in der Oberflaeche (6.8): Bildschirm bzw. aktives
+   Fenster als Bild in die Zwischenablage; nur an GUI.EXE im Vordergrund,
+   sonst tut die Taste nichts */
+#define KEY_PRTSC           0x03FF
+#define KEY_ALTPRTSC        0x04FF
 #define FAPI_QFSINFO        0x2D    /* BX = Laufwerk, CX = struct fapi_fsinfo */
 struct fapi_fsinfo {
     char           fsname[10];      /* "FAT", "ISO9660" -> Pruefprogramm U<name>.EXE;

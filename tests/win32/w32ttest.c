@@ -582,6 +582,26 @@ static void crt(void)
     WaitForSingleObject(ev1, 20000);
 }
 
+/* Datei im Thread: schliesst sie wirklich? (PolyView schrieb 0 Byte) */
+static DWORD WINAPI t_datei(LPVOID p)
+{
+    DWORD n;
+    HANDLE h = CreateFile("W32TT.TMP", GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+    (void)p;
+    WriteFile(h, "abcdef", 6, &n, 0);
+    val("geschrieben %ld, zu %d", n, CloseHandle(h));
+    return 0;
+}
+static void datei(void)
+{
+    HANDLE h, t = go(t_datei, 0, 0);
+    join(t);
+    h = CreateFile("W32TT.TMP", GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+    val("wieder auf %d, Laenge %ld", h != INVALID_HANDLE_VALUE, GetFileSize(h, 0));
+    CloseHandle(h);
+    val("geloescht %d", DeleteFile("W32TT.TMP"));
+}
+
 static DWORD WINAPI t_last(LPVOID p)
 {
     (void)p;
@@ -614,6 +634,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     preempt();
     val("== C-Laufzeit");
     crt();
+    val("== Dateien");
+    datei();
     CloseHandle(go(t_last, 0, 0));
     ExitThread(0);
     return 0;

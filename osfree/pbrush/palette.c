@@ -5,6 +5,8 @@
  
    SPDX-License-Identifier: LGPL-2.1-or-later
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md): Pinsel freigeben.
+
 */
 #include "palette.h"
 #include <string.h>
@@ -94,7 +96,9 @@ LRESULT CALLBACK PaletteWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             rcBox.bottom = rcBox.top  + cyIndicator;
 
             /* Fill with background color (no checkerboard for simplicity) */
-            FillRect(hdcMem, &rcBox, CreateSolidBrush(GetSysColor(COLOR_BTNFACE)));
+            hbrBkgnd = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
+            FillRect(hdcMem, &rcBox, hbrBkgnd);
+            DeleteObject(hbrBkgnd);
 
             /* sunken border */
             {

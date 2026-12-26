@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * W32GDI.DLL: erweiterte Metadateien (EMF) in einfacher Form (docs/WIN32S.md
- * "Stand C1"). Ein Griff ist die Adresse einer Kopie im Speicher. Beim
- * Aufzeichnen (CreateEnhMetaFile, SetWinMetaFileBits) steckt eine
- * Windows-Metadatei als Kommentarsatz "WMFC" darin, denn mehr kann die
- * 16-Bit-GDI nicht aufzeichnen; fremde EMF spielt emf_play Satz fuer Satz
- * ab. Satzaufbau nach der veroeffentlichten Beschreibung (wingdi.h, MS-EMF).
+ * W32GDI.DLL: erweiterte Metadateien (EMF; docs/WIN32S.md "Stand C4"). Ein
+ * Griff ist die Adresse einer Kopie im Speicher. Aufzeichnen kann die
+ * 16-Bit-GDI nur Saetze von Windows-Metadateien (gui/g16x.c, W32Path); beim
+ * Schliessen macht gdiwmf.c daraus EMF-Saetze, so dass auch andere Programme
+ * das Bild lesen. Was es in Windows-Metadateien nicht gibt (Kurven, Pfade,
+ * Kommentare), haengt emf_roh als fertigen Satz an. Aus SetWinMetaFileBits
+ * bleibt die Windows-Metadatei zusaetzlich als Kommentar "WMFC" erhalten;
+ * abgespielt wird Satz fuer Satz (emf_play). Satzaufbau nach der veroeffentlichten Beschreibung (wingdi.h, MS-EMF).
  * Eigener Code.
  */
 #include "w32gdi.h"
@@ -161,30 +163,36 @@ OL HENHMETAFILE WINAPI CopyEnhMetaFileA(HENHMETAFILE h, LPCSTR f)
 /* ---- aus einer Windows-Metadatei ------------------------------------------------- */
 #define WMFC 0x43464D57UL
 struct wmfc { u32 type, size, data, id, kind, vers, sum, flags, n, all, len; }; /* dahinter die Metadatei */
-static HENHMETAFILE wrap(const u8 *w, u32 n, HDC ref, const RECT *frame, LPCSTR desc)
+/* w: Windows-Metadatei; roh: samt Kopf, bleibt als Kommentar erhalten, sonst
+   nur die Saetze aus eigener Aufzeichnung */
+static HENHMETAFILE wrap(const u8 *w, u32 n, HDC ref, const RECT *frame, LPCSTR desc, BOOL roh)
 {
     HDC dc = ref ? ref : GetDC(0);
     u32 dn = 0, hs, cs = sizeof(struct wmfc) + ((n + 3) & ~3UL), i;
     ENHMETAHEADER *q;
     struct wmfc *c;
-    EMREOF *z;
     HENHMETAFILE h;
+    u32 rn, nz, nh;
+    u8 *r;
     if (desc) {                         /* "Programm\0Bild\0\0"           */
         while (desc[dn] || desc[dn + 1])
             dn++;
         dn += 2;
     }
     hs = sizeof(*q) + ((dn * 2 + 3) & ~3UL);
-    if ((h = neu(hs + cs + 20)) != 0) {
+    if (!roh)
+        cs = 0;
+    r = wmf2emf(w, n, roh, frame, dc, &rn, &nz, &nh);
+    if ((h = r ? neu(hs + cs + rn) : 0) != 0) {
         q = (ENHMETAHEADER *)BITS(h);
         q->iType = EMR_HEADER;
         q->nSize = hs;
         q->rclFrame = *(const RECTL *)frame;
         q->dSignature = ENHMETA_SIGNATURE;
         q->nVersion = 0x10000;
-        q->nBytes = hs + cs + 20;
-        q->nRecords = 3;
-        q->nHandles = 1;
+        q->nBytes = hs + cs + rn;
+        q->nRecords = nz + 1 + (cs != 0);
+        q->nHandles = (WORD)nh;
         q->szlDevice.cx = GetDeviceCaps(dc, HORZRES);
         q->szlDevice.cy = GetDeviceCaps(dc, VERTRES);
         q->szlMillimeters.cx = GetDeviceCaps(dc, HORZSIZE);
@@ -198,24 +206,24 @@ static HENHMETAFILE wrap(const u8 *w, u32 n, HDC ref, const RECT *frame, LPCSTR 
             q->offDescription = sizeof(*q);
             MultiByteToWideChar(CP_ACP, 0, desc, dn, (LPWSTR)(q + 1), dn);
         }
-        c = (struct wmfc *)(BITS(h) + hs);
-        c->type = EMR_GDICOMMENT;
-        c->size = cs;
-        c->data = cs - 12;
-        c->id = WMFC;
-        c->kind = 1;
-        c->vers = 0x300;
-        c->n = 1;
-        c->all = c->len = n;
-        CopyMemory(c + 1, w, n);
-        for (i = 0; i + 1 < cs; i += 2)
-            c->sum += *(u16 *)((u8 *)c + i);
-        z = (EMREOF *)(BITS(h) + hs + cs);
-        z->emr.iType = EMR_EOF;
-        z->emr.nSize = 20;
-        z->offPalEntries = 16;
-        z->nSizeLast = 20;
+        if (cs) {
+            c = (struct wmfc *)(BITS(h) + hs);
+            c->type = EMR_GDICOMMENT;
+            c->size = cs;
+            c->data = cs - 12;
+            c->id = WMFC;
+            c->kind = 1;
+            c->vers = 0x300;
+            c->n = 1;
+            c->all = c->len = n;
+            CopyMemory(c + 1, w, n);
+            for (i = 0; i + 1 < cs; i += 2)
+                c->sum += *(u16 *)((u8 *)c + i);
+        }
+        CopyMemory(BITS(h) + hs + cs, r, rn);
     }
+    if (r)
+        HeapFree(GetProcessHeap(), 0, r);
     if (!ref)
         ReleaseDC(0, dc);
     return h;
@@ -256,7 +264,7 @@ OL HENHMETAFILE WINAPI SetWinMetaFileBits(UINT n, const BYTE *p, HDC ref, const 
         if (!ref)
             ReleaseDC(0, dc);
     }
-    return wrap(p, n, ref, &f, 0);
+    return wrap(p, n, ref, &f, 0, TRUE);
 }
 
 /* ---- aufzeichnen --------------------------------------------------------------------- */
@@ -283,43 +291,60 @@ OL HDC WINAPI CreateEnhMetaFileA(HDC ref, LPCSTR file, const RECT *f, LPCSTR des
         if ((r->desc = HeapAlloc(GetProcessHeap(), 0, n + 2)) != 0)
             CopyMemory(r->desc, desc, n + 2);
     }
-    if ((r->dc = CreateMetaFileA(0)) != 0) {
-        /* gezeichnet wird in Bildpunkten des Bezugsgeraets; der Ausschnitt
-           fuellt spaeter das Ziel */
-        int w = GetDeviceCaps(d, HORZRES), h = GetDeviceCaps(d, VERTRES);
-        int mw = GetDeviceCaps(d, HORZSIZE) * 100, mh = GetDeviceCaps(d, VERTSIZE) * 100;
-        int cx = MulDiv(r->f.right - r->f.left, w, mw), cy = MulDiv(r->f.bottom - r->f.top, h, mh);
-        SetMapMode(r->dc, MM_ANISOTROPIC);
-        SetWindowOrgEx(r->dc, MulDiv(r->f.left, w, mw), MulDiv(r->f.top, h, mh), 0);
-        SetWindowExtEx(r->dc, cx ? cx : 1, cy ? cy : 1, 0);
+    if ((r->dc = CreateMetaFileA(0)) != 0 && w32path(r->dc, 4, 0)) {
         r->next = recs;
         recs = r;
-    } else
+    } else {
         HeapFree(GetProcessHeap(), 0, r);
+        r = 0;
+    }
     if (!ref)
         ReleaseDC(0, d);
     return r ? r->dc : 0;
 }
+BOOL emf_dc(HDC dc)
+{
+    struct rec *r = recs;
+    while (r && r->dc != dc)
+        r = r->next;
+    return r != 0;
+}
+/* fertigen Satz anhaengen: Kopf h (nh Worte zu 32 Bit), dahinter nd Byte */
+BOOL emf_roh(HDC dc, u32 type, const u32 *h, u32 nh, const void *d, u32 nd)
+{
+    u32 n = 8 + nh * 4 + ((nd + 3) & ~3UL);
+    u16 *b;
+    BOOL ok;
+    if (!emf_dc(dc) || n > 0xE000 || !(b = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n + 4)))
+        return FALSE;
+    b[0] = (u16)(n / 2);
+    *(u32 *)(b + 1) = type;
+    *(u32 *)(b + 3) = n;
+    CopyMemory(b + 5, h, nh * 4);
+    CopyMemory(b + 5 + nh * 2, d, nd);
+    ok = w32path(dc, 7, b) != 0;
+    HeapFree(GetProcessHeap(), 0, b);
+    return ok;
+}
 /* Bereich, den die Aufzeichnung beruehrt, in Bildpunkten des Bildschirms:
    einmal auf Weiss und einmal auf Schwarz abspielen, was sich aendert,
    gehoert dazu */
-static BOOL grenzen(HMETAFILE m, int w, int h, RECT *o)
+static BOOL emf_play(HDC dc, HENHMETAFILE h, const RECT *r, ENHMFENUMPROC f, LPARAM l);
+static BOOL grenzen(HENHMETAFILE m, int w, int h, RECT *o)
 {
     HDC dc = CreateCompatibleDC(0);
     HBITMAP b = CreateBitmap(w, h, 1, 1, 0), alt;
     int zb = ((w + 15) >> 4) * 2, i, x, y, k;
     u8 *p = HeapAlloc(GetProcessHeap(), 0, zb * h);
     BOOL ok = FALSE;
+    RECT g;
     if (dc && b && p) {
         alt = SelectObject(dc, b);
         for (i = 0; i < 2; i++) {
             u8 leer = i ? 0 : 0xFF;
             PatBlt(dc, 0, 0, w, h, i ? BLACKNESS : WHITENESS);
-            SaveDC(dc);
-            SetMapMode(dc, MM_ANISOTROPIC);
-            SetViewportExtEx(dc, w, h, 0);
-            PlayMetaFile(dc, m);
-            RestoreDC(dc, -1);
+            SetRect(&g, 0, 0, w, h);
+            emf_play(dc, m, &g, 0, 0);
             GetBitmapBits(b, zb * h, p);
             for (y = 0; y < h; y++)
                 for (x = 0; x < w; x += 8) {
@@ -351,41 +376,42 @@ static BOOL grenzen(HMETAFILE m, int w, int h, RECT *o)
 OL HENHMETAFILE WINAPI CloseEnhMetaFile(HDC dc)
 {
     struct rec **p, *r;
-    HMETAFILE m;
     HENHMETAFILE h = 0;
-    u32 n;
-    void *b;
+    u32 n = 0, k;
+    u8 *b = 0, *c;
     for (p = &recs; (r = *p) != 0 && r->dc != dc; p = &r->next)
         ;
     if (!r)
         return 0;
-    *p = r->next;
-    if ((m = CloseMetaFile(dc)) != 0) {
-        n = GetMetaFileBitsEx(m, 0, 0);
-        if (n && (b = HeapAlloc(GetProcessHeap(), 0, n)) != 0) {
-            GetMetaFileBitsEx(m, n, b);
-            if (r->own) {
-                HDC s = GetDC(0);
-                int w = GetDeviceCaps(s, HORZRES), hh = GetDeviceCaps(s, VERTRES);
-                int mw = GetDeviceCaps(s, HORZSIZE) * 100, mh = GetDeviceCaps(s, VERTSIZE) * 100;
-                RECT g;
-                ReleaseDC(0, s);
-                if (grenzen(m, w, hh, &g)) {
-                    u16 *q = (u16 *)((u8 *)b + 18);
-                    int i;
-                    SetRect(&r->f, MulDiv(g.left, mw, w), MulDiv(g.top, mh, hh), MulDiv(g.right, mw, w), MulDiv(g.bottom, mh, hh));
-                    /* die ersten drei Saetze stammen von CreateEnhMetaFile */
-                    for (i = 0; i < 3 && (u8 *)(q + 5) < (u8 *)b + n; i++, q += *(u32 *)q)
-                        if (q[2] == 0x020B)
-                            q[3] = g.top, q[4] = g.left;
-                        else if (q[2] == 0x020C)
-                            q[3] = max(g.bottom - g.top, 1), q[4] = max(g.right - g.left, 1);
-                }
-            }
-            h = wrap(b, n, 0, &r->f, r->desc);
+    for (;;) {                          /* Bloecke zu 64 KB               */
+        c = HeapAlloc(GetProcessHeap(), 0, n + 0x10000);
+        if (c && b)
+            CopyMemory(c, b, n);
+        if (b)
             HeapFree(GetProcessHeap(), 0, b);
+        if (!(b = c) || !(k = w32path(dc, 5, b + n)))
+            break;
+        n += (k & 0xFFFF) * 2;
+    }
+    w32path(dc, 6, 0);
+    *p = r->next;
+    if (b) {
+        HDC s = GetDC(0);
+        int w = GetDeviceCaps(s, HORZRES), hh = GetDeviceCaps(s, VERTRES);
+        int mw = GetDeviceCaps(s, HORZSIZE) * 100, mh = GetDeviceCaps(s, VERTSIZE) * 100;
+        RECT g;
+        ReleaseDC(0, s);
+        SetRect(&g, 0, 0, mw, mh);      /* erst das ganze Geraet          */
+        if ((h = wrap(b, n, 0, &g, r->desc, FALSE)) != 0) {
+            ENHMETAHEADER *q = (ENHMETAHEADER *)BITS(h);
+            if (!grenzen(h, w, hh, &g))
+                SetRect(&g, 0, 0, -1, -1);
+            q->rclBounds = *(RECTL *)&g;
+            if (r->own)
+                SetRect(&r->f, MulDiv(g.left, mw, w), MulDiv(g.top, mh, hh), MulDiv(g.right, mw, w), MulDiv(g.bottom, mh, hh));
+            q->rclFrame = *(RECTL *)&r->f;
         }
-        DeleteMetaFile(m);
+        HeapFree(GetProcessHeap(), 0, b);
     }
     if (h && r->file[0])
         save(h, r->file);
@@ -394,7 +420,11 @@ OL HENHMETAFILE WINAPI CloseEnhMetaFile(HDC dc)
     HeapFree(GetProcessHeap(), 0, r);
     return h;
 }
-OL BOOL WINAPI GdiComment(HDC dc, UINT n, const BYTE *p) { (void)dc; (void)n; (void)p; return TRUE; }
+OL BOOL WINAPI GdiComment(HDC dc, UINT n, const BYTE *p)
+{
+    u32 k = n;
+    return emf_roh(dc, EMR_GDICOMMENT, &k, 1, p, n);
+}
 
 /* ---- abspielen: Koordinaten rechnet emf_play selbst um, das Ziel behaelt seine ----------
    Welt -> Seite -> Bildpunkte des Bezugsgeraets -> Rechteck im Ziel */
@@ -443,6 +473,15 @@ static void box(const struct play *p, const RECTL *r, RECT *o)
     tr(p, r->right, r->bottom, (POINT *)&o->right);
     if (o->left > o->right) { int t = o->left; o->left = o->right; o->right = t; }
     if (o->top > o->bottom) { int t = o->top; o->top = o->bottom; o->bottom = t; }
+}
+/* Figuren: im Satz gehoert die Ecke rechts unten dazu, in o nicht mehr
+   (wie Rectangle es will) */
+static void figur(const struct play *p, const RECTL *r, RECT *o)
+{
+    RECTL q = *r;
+    q.right++;
+    q.bottom++;
+    box(p, &q, o);
 }
 static void mapmode(struct play *p)     /* feste Massstaebe               */
 {
@@ -699,25 +738,26 @@ static void one(struct play *p, const ENHMETARECORD *r)
         if (d[0] < p->nh)
             put(p, d[0], 0);
         break;
-    case EMR_ELLIPSE: NEED(4); box(p, (const RECTL *)d, &c); Ellipse(dc, c.left, c.top, c.right + 1, c.bottom + 1); break;
-    case EMR_RECTANGLE: NEED(4); box(p, (const RECTL *)d, &c); Rectangle(dc, c.left, c.top, c.right + 1, c.bottom + 1); break;
+    case EMR_ELLIPSE: NEED(4); figur(p, (const RECTL *)d, &c); Ellipse(dc, c.left, c.top, c.right, c.bottom); break;
+    case EMR_RECTANGLE: NEED(4); figur(p, (const RECTL *)d, &c); Rectangle(dc, c.left, c.top, c.right, c.bottom); break;
     case EMR_ROUNDRECT: NEED(6);
-        box(p, (const RECTL *)d, &c);
-        RoundRect(dc, c.left, c.top, c.right + 1, c.bottom + 1, lenx(p, l[4]), leny(p, l[5]));
+        figur(p, (const RECTL *)d, &c);
+        RoundRect(dc, c.left, c.top, c.right, c.bottom, lenx(p, l[4]), leny(p, l[5]));
         break;
     case EMR_ARC: case EMR_CHORD: case EMR_PIE: case EMR_ARCTO: NEED(8);
-        box(p, (const RECTL *)d, &c);
+        figur(p, (const RECTL *)d, &c);
         tr(p, l[4], l[5], &a);
         tr(p, l[6], l[7], &b);
         if (r->iType == EMR_ARC)
-            Arc(dc, c.left, c.top, c.right + 1, c.bottom + 1, a.x, a.y, b.x, b.y);
+            Arc(dc, c.left, c.top, c.right, c.bottom, a.x, a.y, b.x, b.y);
         else if (r->iType == EMR_CHORD)
-            Chord(dc, c.left, c.top, c.right + 1, c.bottom + 1, a.x, a.y, b.x, b.y);
+            Chord(dc, c.left, c.top, c.right, c.bottom, a.x, a.y, b.x, b.y);
         else if (r->iType == EMR_PIE)
-            Pie(dc, c.left, c.top, c.right + 1, c.bottom + 1, a.x, a.y, b.x, b.y);
+            Pie(dc, c.left, c.top, c.right, c.bottom, a.x, a.y, b.x, b.y);
         else
-            ArcTo(dc, c.left, c.top, c.right + 1, c.bottom + 1, a.x, a.y, b.x, b.y);
+            ArcTo(dc, c.left, c.top, c.right, c.bottom, a.x, a.y, b.x, b.y);
         break;
+    case 120: NEED(2); SetTextJustification(dc, l[0], l[1]); break;     /* EMR_SETTEXTJUSTIFICATION */
     case EMR_SETARCDIRECTION: NEED(1); SetArcDirection(dc, d[0]); break;
     case EMR_POLYDRAW: case EMR_POLYDRAW16: {
         BOOL w = r->iType == EMR_POLYDRAW16;
@@ -789,6 +829,59 @@ static void one(struct play *p, const ENHMETARECORD *r)
         if (q->offBmiSrc + q->cbBmiSrc <= r->nSize && q->offBitsSrc + q->cbBitsSrc <= r->nSize && q->cbBmiSrc)
             StretchDIBits(dc, c.left, c.top, c.right - c.left, c.bottom - c.top, q->xSrc, q->ySrc, q->cxSrc, q->cySrc,
                           (u8 *)r + q->offBitsSrc, (const BITMAPINFO *)((u8 *)r + q->offBmiSrc), q->iUsageSrc, q->dwRop);
+        break; }
+    case EMR_EXTFLOODFILL: NEED(4); tr(p, l[0], l[1], &a); ExtFloodFill(dc, a.x, a.y, d[2], d[3]); break;
+    case EMR_BEGINPATH: BeginPath(dc); break;
+    case EMR_ENDPATH: EndPath(dc); break;
+    case EMR_CLOSEFIGURE: CloseFigure(dc); break;
+    case EMR_FILLPATH: FillPath(dc); break;
+    case EMR_STROKEPATH: StrokePath(dc); break;
+    case EMR_STROKEANDFILLPATH: StrokeAndFillPath(dc); break;
+    case EMR_FLATTENPATH: FlattenPath(dc); break;
+    case EMR_WIDENPATH: WidenPath(dc); break;
+    case EMR_ABORTPATH: AbortPath(dc); break;
+    case EMR_SELECTCLIPPATH: NEED(1); SelectClipPath(dc, d[0]); break;
+    case EMR_SETMITERLIMIT: NEED(1); SetMiterLimit(dc, *(FLOAT *)d, 0); break;
+    case EMR_ANGLEARC: {
+        const FLOAT *f = (const FLOAT *)d;
+        NEED(5);
+        tr(p, l[0], l[1], &a);
+        AngleArc(dc, a.x, a.y, lenx(p, l[2]), f[3], f[4]);
+        break; }
+    case EMR_FILLRGN: case EMR_FRAMERGN: case EMR_INVERTRGN: case EMR_PAINTRGN: {
+        u32 k = r->iType == EMR_FILLRGN ? 6 : r->iType == EMR_FRAMERGN ? 8 : 5;
+        const RGNDATA *g = (const RGNDATA *)(d + k);
+        HGDIOBJ alt = 0;
+        const RECT *q;
+        NEED(k + 8);
+        if (g->rdh.nCount > (r->nSize - 8 - k * 4 - sizeof(RGNDATAHEADER)) / 16)
+            break;
+        if (k > 5 && d[5] & 0x80000000UL)
+            alt = SelectObject(dc, GetStockObject(d[5] & 0x7FFFFFFFUL));
+        else if (k > 5 && d[5] < p->nh && p->ht->objectHandle[d[5]])
+            alt = SelectObject(dc, p->ht->objectHandle[d[5]]);
+        for (i = 0, q = (const RECT *)g->Buffer; i < g->rdh.nCount; i++, q++) {
+            box(p, (const RECTL *)q, &c);
+            PatBlt(dc, c.left, c.top, c.right - c.left, c.bottom - c.top, r->iType == EMR_INVERTRGN ? DSTINVERT : PATCOPY);
+        }
+        if (alt)
+            SelectObject(dc, alt);
+        break; }
+    case EMR_MASKBLT: case EMR_PLGBLT: break;   /* selten: ausgelassen    */
+    case EMR_SETDIBITSTODEVICE: {
+        const EMRSETDIBITSTODEVICE *q = (const EMRSETDIBITSTODEVICE *)r;
+        const BITMAPINFOHEADER *bi;
+        NEED(17);
+        if (!q->cbBmiSrc || q->offBmiSrc + q->cbBmiSrc > r->nSize || q->offBitsSrc + q->cbBitsSrc > r->nSize)
+            break;
+        bi = (const BITMAPINFOHEADER *)((u8 *)r + q->offBmiSrc);
+        tr(p, q->xDest, q->yDest, &a);
+        if (q->iStartScan == 0 && q->cScans == (DWORD)abl(bi->biHeight))        /* im Massstab des Ziels */
+            StretchDIBits(dc, a.x, a.y, rnd(q->cxSrc * abl(p->ax)), rnd(q->cySrc * abl(p->ay)), q->xSrc, q->ySrc,
+                          q->cxSrc, q->cySrc, (u8 *)r + q->offBitsSrc, (const BITMAPINFO *)bi, q->iUsageSrc, SRCCOPY);
+        else
+            SetDIBitsToDevice(dc, a.x, a.y, q->cxSrc, q->cySrc, q->xSrc, q->ySrc, q->iStartScan, q->cScans,
+                              (u8 *)r + q->offBitsSrc, (const BITMAPINFO *)bi, q->iUsageSrc);
         break; }
     case EMR_EXTTEXTOUTA: NEED(17); text(p, r, r->nSize, FALSE); break;
     case EMR_EXTTEXTOUTW: NEED(17); text(p, r, r->nSize, TRUE); break;

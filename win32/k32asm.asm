@@ -67,7 +67,9 @@ _call_handler:
         call    [ebp+24]
         mov     esp, [fs:0]
         pop     dword [fs:0]
-        add     esp, 8
+        lea     esp, [ebp-12]           ; nicht ueber ESP: Delphi wickelt im
+                                        ; Handler ab, wirft dann weiter und
+                                        ; kommt mit anderem Rahmen zurueck
         pop     edi
         pop     esi
         pop     ebx

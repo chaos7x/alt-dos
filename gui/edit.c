@@ -34,6 +34,7 @@ struct ed {
     BYTE  prop;                 /* Dialogschrift: proportional (Punkte)    */
     BYTE  lh;                   /* Zeilenhoehe (Schrift)                   */
     HGDIOBJ fnt;                /* WM_SETFONT (0 = eingebaute Schrift)     */
+    short il, it, ir, ib;       /* EM_SETRECT: Raender innerhalb des Feldes */
 };
 #define PF_DIRTY 1              /* Text geaendert: alles neu               */
 #define PF_SEL   2              /* Markierung war zu sehen                 */
@@ -140,13 +141,13 @@ static void notify(struct ed FAR *e, WORD code)
 static short rows(struct ed FAR *e)
 {
     struct wnd FAR *w = wptr(e->h);
-    short r = w ? (w->cr.bottom - w->cr.top - 2) / e->lh : 1;
+    short r = w ? (w->cr.bottom - w->cr.top - 2 - e->it - e->ib) / e->lh : 1;
     return r < 1 ? 1 : r;
 }
 static short cols(struct ed FAR *e)
 {
     struct wnd FAR *w = wptr(e->h);
-    short c = w ? (w->cr.right - w->cr.left - 4) / FONT_W : 1;
+    short c = w ? (w->cr.right - w->cr.left - 4 - e->il - e->ir) / FONT_W : 1;
     return c < 1 ? 1 : c;
 }
 
@@ -176,7 +177,7 @@ static short pm(struct wnd FAR *w) { return (w->style & 0x00800000UL) ? 2 : 0; }
 static short tw(struct ed FAR *e)                    /* Breite des Textbereichs */
 {
     struct wnd FAR *w = wptr(e->h);
-    return w ? w->cr.right - w->cr.left - 2 * pm(w) : 0;
+    return w ? w->cr.right - w->cr.left - 2 * pm(w) - e->il - e->ir : 0;
 }
 
 /* Versatz fuer ES_CENTER/ES_RIGHT (nur proportional, Text passt) */
@@ -309,10 +310,10 @@ static void redraw(struct ed FAR *e)
 static void rows_rect(struct ed FAR *e, RECT *r, short k0, short k1, int txt)
 {
     struct wnd FAR *w = wptr(e->h);
-    r->left = txt ? 2 : 0;
-    r->top = 1 + k0 * e->lh;
-    r->right = txt ? 2 + cols(e) * FONT_W : w ? w->cr.right - w->cr.left : 0;
-    r->bottom = 1 + k1 * e->lh;
+    r->left = txt ? 2 + e->il : 0;
+    r->top = 1 + e->it + k0 * e->lh;
+    r->right = txt ? 2 + e->il + cols(e) * FONT_W : w ? w->cr.right - w->cr.left : 0;
+    r->bottom = 1 + e->it + k1 * e->lh;
 }
 
 /* Nach Rollen (e->ptop -> e->top bzw. ol -> e->left, eines von beiden)
@@ -637,12 +638,12 @@ static void ed_run(HDC dc, short x0, short y, short lh, const char FAR *lb,
     dc_rawtext(dc, x0 + a * FONT_W, y, lb + a, b - a, sel ? 15 : fg);
 }
 static HWND er_done;                    /* Grund eben gefuellt (WM_ERASEBKGND) */
-static void paint(struct ed FAR *e, struct wnd FAR *w)
+static void paint(struct ed FAR *e, struct wnd FAR *w, WORD wp)
 {
     static struct { HDC hdc; BOOL er; RECT rc; BOOL r, i; BYTE x[16]; } ps;
-    HDC dc = (er_done = 0, BeginPaint(e->h, (void FAR *)&ps));
+    HDC dc = (er_done = 0, ctl_bp(e->h, wp, (void FAR *)&ps));
     char FAR *t = T(e);
-    short r = rows(e), x0 = w->cr.left + 2, y0 = w->cr.top + 1, k;
+    short r = rows(e), x0 = w->cr.left + 2 + e->il, y0 = w->cr.top + 1 + e->it, k;
     WORD a = e->sa < e->sc ? e->sa : e->sc, b = e->sa < e->sc ? e->sc : e->sa;
     int foc = GetFocus() == e->h, nohide = (w->style & 0x0100) != 0;  /* ES_NOHIDESEL */
     static BYTE __far fg;               /* -zu: nicht auf dem Stapel     */
@@ -668,7 +669,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
         if (y + e->lh <= w->cr.top + ps.rc.top || y >= w->cr.top + ps.rc.bottom)
             continue;                   /* Zeile nicht im neuen Bereich  */
         if (e->prop) {                  /* proportional, in Punkten      */
-            short x = w->cr.left + pm(w) + pal(e, w, ln), xe = w->cr.right - pm(w);
+            short x = w->cr.left + e->il + pm(w) + pal(e, w, ln), xe = w->cr.right - e->ir - pm(w);
             if (!e->wrap) i += e->left;
             for (; i < en && x < xe; i++) {
                 char ch = e->pwc ? (char)e->pwc : t[i];
@@ -719,7 +720,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
         WORD ln = line_of(e, e->sc), s0 = LS(e)[ln] + (e->wrap ? 0 : e->left);
         short cy = ln - e->top, cx;
         if (cy >= 0 && cy < r && e->sc >= s0) {
-            cx = w->cr.left + pm(w) + pal(e, w, ln) + xw(e, s0, e->sc);
+            cx = w->cr.left + e->il + pm(w) + pal(e, w, ln) + xw(e, s0, e->sc);
             if (cx > w->cr.right - 2)
                 cx = w->cr.right - 2;           /* Marke am Ende sichtbar */
             if (cx >= w->cr.left)
@@ -734,12 +735,12 @@ static void paint(struct ed FAR *e, struct wnd FAR *w)
     e->pln = line_of(e, e->sc);
     e->ptop = e->top;
     e->pfl = (BYTE)((foc || nohide) && a < b ? PF_SEL : 0);
-    EndPaint(e->h, (void FAR *)&ps);
+    ctl_ep(e->h, wp, (void FAR *)&ps);
 }
 
 static WORD hit(struct ed FAR *e, struct wnd FAR *w, short x, short y)
 {
-    short k = e->ml ? y / e->lh : 0, c = (x - 2 + FONT_W / 2) / FONT_W;
+    short k = e->ml ? (y - e->it) / e->lh : 0, c = ((x -= e->il) - 2 + FONT_W / 2) / FONT_W;
     WORD ln;
     if (k < 0) k = 0;
     if (c < 0) c = 0;
@@ -959,6 +960,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         e->h = 0;
         return 0;
     case WM_SIZE:
+        e->il = e->it = e->ir = e->ib = 0;
         recalc(e);
         if (e->sc > e->len) e->sa = e->sc = e->len;
         show_caret(e);
@@ -971,7 +973,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     case WM_PAINT:
-        paint(e, w);
+        paint(e, w, wp);
         return 0;
     case WM_SETFOCUS:
         focus_draw(e);
@@ -1077,7 +1079,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (e->drag && (wp & 1)) {
             short x = LOWORD(lp), y = HIWORD(lp);
             if (y < 0 && e->top) e->top--;
-            if (y >= rows(e) * e->lh && e->top + rows(e) < e->nl) e->top++;
+            if (y - e->it >= rows(e) * e->lh && e->top + rows(e) < e->nl) e->top++;
             move_to(e, hit(e, w, x, y), 1);
         }
         return 0;
@@ -1149,10 +1151,26 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0402: {                              /* EM_GETRECT            */
         RECT FAR *r = (RECT FAR *)lp;
         GetClientRect(h, r);
+        r->left += e->il; r->top += e->it;
+        r->right -= e->ir; r->bottom -= e->ib;
         return 0;
     }
-    case 0x0403: case 0x0404:                   /* EM_SETRECT(NP)        */
+    case 0x0403: case 0x0404: {                 /* EM_SETRECT(NP): Textbereich, */
+        const RECT FAR *r = (const RECT FAR *)lp;   /* nur mehrzeilig    */
+        RECT c;
+        if (!e->ml)
+            return 0;
+        e->il = e->it = e->ir = e->ib = 0;
+        GetClientRect(h, &c);
+        if (r && r->right > r->left && r->bottom > r->top) {
+            e->il = r->left; e->it = r->top;
+            e->ir = c.right - r->right; e->ib = c.bottom - r->bottom;
+        }
+        recalc(e);
+        if (m == 0x0403)
+            redraw(e);
         return 0;
+    }
     case 0x0405:                                /* EM_SCROLL             */
         send_msg(h, WM_VSCROLL, wp, 0);
         return 1;

@@ -5,91 +5,229 @@
  
    SPDX-License-Identifier: LGPL-2.1-or-later
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md): Menues deutsch
+   (MENUE) und englisch (MENUEN), Dateidialoge kommen aus der COMMDLG.
 */
 #include <windows.h>
 #include "paint.h"
 #include "toolbox.h"
 
-MAINMENU MENU
+MENUE MENU
+BEGIN
+    POPUP "&Datei"
+    BEGIN
+        MENUITEM "&Neu\tStrg+N", IDM_FILE_NEW
+        MENUITEM "&Öffnen...\tStrg+O", IDM_FILE_OPEN
+        MENUITEM "&Speichern\tStrg+S", IDM_FILE_SAVE
+        MENUITEM "Speichern &unter...", IDM_FILE_SAVEAS
+        MENUITEM SEPARATOR
+        MENUITEM "&Drucken...\tStrg+P", IDM_FILE_PRINT
+        MENUITEM SEPARATOR
+        MENUITEM "&Beenden", IDM_FILE_EXIT
+    END
+    POPUP "&Bearbeiten"
+    BEGIN
+        MENUITEM "&Rückgängig\tStrg+Z", IDM_EDIT_UNDO
+        MENUITEM SEPARATOR
+        MENUITEM "&Ausschneiden\tStrg+X", IDM_EDIT_CUT
+        MENUITEM "&Kopieren\tStrg+C", IDM_EDIT_COPY
+        MENUITEM "&Einfügen\tStrg+V", IDM_EDIT_PASTE
+        MENUITEM "&Löschen\tEntf", IDM_EDIT_CLEAR
+        MENUITEM SEPARATOR
+        MENUITEM "Alles &markieren\tStrg+A", IDM_EDIT_SELECTALL
+    END
+    POPUP "&Werkzeuge"
+    BEGIN
+        MENUITEM "&Freie Auswahl", IDM_TB_FREESEL
+        MENUITEM "&Auswahl", IDM_TB_RECTSEL
+        MENUITEM "Ra&diergummi", IDM_TB_RUBBER
+        MENUITEM "F&üllen", IDM_TB_FILL
+        MENUITEM "Fa&rbe aufnehmen", IDM_TB_COLOR
+        MENUITEM "&Lupe", IDM_TB_ZOOM
+        MENUITEM "&Stift", IDM_TB_PEN
+        MENUITEM "&Pinsel", IDM_TB_BRUSH
+        MENUITEM "Sprühd&ose", IDM_TB_AIRBRUSH
+        MENUITEM "&Text", IDM_TB_TEXT
+        MENUITEM "L&inie", IDM_TB_LINE
+        MENUITEM "&Kurve", IDM_TB_BEZIER
+        MENUITEM "Re&chteck", IDM_TB_RECT
+        MENUITEM "&Vieleck", IDM_TB_SHAPE
+        MENUITEM "&Ellipse", IDM_TB_ELLIPSE
+        MENUITEM "A&bgerundetes Rechteck", IDM_TB_RRECT
+    END
+    POPUP "&Optionen"
+    BEGIN
+        MENUITEM "&Vordergrundfarbe...", IDM_EDIT_FORECOLOR
+        MENUITEM "&Hintergrundfarbe...", IDM_EDIT_BACKCOLOR
+        MENUITEM "&Schriftart...", IDM_EDIT_FONT
+        MENUITEM SEPARATOR
+        MENUITEM "Linienstärke &1", IDM_WIDTH_FIRST
+        MENUITEM "Linienstärke &2", IDM_WIDTH_FIRST + 1
+        MENUITEM "Linienstärke &4", IDM_WIDTH_FIRST + 2
+        MENUITEM "Linienstärke &6", IDM_WIDTH_FIRST + 3
+        MENUITEM "Linienstärke &8", IDM_WIDTH_FIRST + 4
+        MENUITEM SEPARATOR
+        MENUITEM "&Formen füllen", IDM_FILLSHAPES
+    END
+    POPUP "B&ild"
+    BEGIN
+        MENUITEM "&Größe...", IDM_IMAGE_SIZE
+        MENUITEM "&Löschen", IDM_IMAGE_CLEAR
+        MENUITEM "&Farben umkehren", IDM_IMAGE_INVERT
+        MENUITEM SEPARATOR
+        MENUITEM "&Waagerecht spiegeln", IDM_IMAGE_FLIPH
+        MENUITEM "&Senkrecht spiegeln", IDM_IMAGE_FLIPV
+        MENUITEM SEPARATOR
+        MENUITEM "Um &90 Grad drehen", IDM_IMAGE_ROT90
+        MENUITEM "Um &180 Grad drehen", IDM_IMAGE_ROT180
+        MENUITEM "Um &270 Grad drehen", IDM_IMAGE_ROT270
+    END
+    POPUP "&Ansicht"
+    BEGIN
+        MENUITEM "&Normalgröße", IDM_VIEW_ZOOM1
+        MENUITEM "&2-fach", IDM_VIEW_ZOOM2
+        MENUITEM "&4-fach", IDM_VIEW_ZOOM4
+        MENUITEM "&8-fach", IDM_VIEW_ZOOM8
+        MENUITEM SEPARATOR
+        MENUITEM "&Raster (ab 4-fach)", IDM_VIEW_GRID
+        MENUITEM SEPARATOR
+        MENUITEM "&Werkzeuge", IDM_VIEW_TOOLBOX
+        MENUITEM "&Farben", IDM_VIEW_PALETTE
+    END
+    POPUP "&Hilfe"
+    BEGIN
+        MENUITEM "&Info...", IDM_HELP_ABOUT
+    END
+END
+
+MENUEN MENU
 BEGIN
     POPUP "&File"
     BEGIN
-        MENUITEM "&New",        IDM_FILE_NEW
-        MENUITEM "&Open...",    IDM_FILE_OPEN
-        MENUITEM "&Save",       IDM_FILE_SAVE
-        MENUITEM "Save &as...", IDM_FILE_SAVEAS
+        MENUITEM "&New\tCtrl+N", IDM_FILE_NEW
+        MENUITEM "&Open...\tCtrl+O", IDM_FILE_OPEN
+        MENUITEM "&Save\tCtrl+S", IDM_FILE_SAVE
+        MENUITEM "Save &As...", IDM_FILE_SAVEAS
         MENUITEM SEPARATOR
-        MENUITEM "E&xit",       IDM_FILE_EXIT
+        MENUITEM "&Print...\tCtrl+P", IDM_FILE_PRINT
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", IDM_FILE_EXIT
     END
     POPUP "&Edit"
     BEGIN
-        MENUITEM "&Color...",   IDM_EDIT_COLOR
+        MENUITEM "&Undo\tCtrl+Z", IDM_EDIT_UNDO
         MENUITEM SEPARATOR
-        MENUITEM "&Select All", IDM_EDIT_SELECTALL
-        MENUITEM "&Copy",       IDM_EDIT_COPY
-        MENUITEM "&Paste",      IDM_EDIT_PASTE
-        MENUITEM "C&lear",      IDM_EDIT_CLEAR
+        MENUITEM "Cu&t\tCtrl+X", IDM_EDIT_CUT
+        MENUITEM "&Copy\tCtrl+C", IDM_EDIT_COPY
+        MENUITEM "&Paste\tCtrl+V", IDM_EDIT_PASTE
+        MENUITEM "C&lear\tDel", IDM_EDIT_CLEAR
+        MENUITEM SEPARATOR
+        MENUITEM "Select &All\tCtrl+A", IDM_EDIT_SELECTALL
     END
     POPUP "&Tools"
     BEGIN
-        MENUITEM "&Pen",        IDM_TOOL_PEN
-        MENUITEM "&Line",       IDM_TOOL_LINE
-        MENUITEM "&Rectangle",  IDM_TOOL_RECT
-        MENUITEM "&Ellipse",    IDM_TOOL_ELLIPSE
-        MENUITEM "&Fill",       IDM_TOOL_FILL
-        MENUITEM "&Eraser",     IDM_TOOL_ERASER
-        MENUITEM "Color &Pick", IDM_TOOL_COLORPICK
-        MENUITEM "&Select",     IDM_TOOL_SELECT
+        MENUITEM "&Free Selection", IDM_TB_FREESEL
+        MENUITEM "&Selection", IDM_TB_RECTSEL
+        MENUITEM "Er&aser", IDM_TB_RUBBER
+        MENUITEM "F&ill", IDM_TB_FILL
+        MENUITEM "Pick &Color", IDM_TB_COLOR
+        MENUITEM "&Zoom", IDM_TB_ZOOM
+        MENUITEM "&Pencil", IDM_TB_PEN
+        MENUITEM "&Brush", IDM_TB_BRUSH
+        MENUITEM "Spray Ca&n", IDM_TB_AIRBRUSH
+        MENUITEM "&Text", IDM_TB_TEXT
+        MENUITEM "&Line", IDM_TB_LINE
+        MENUITEM "C&urve", IDM_TB_BEZIER
+        MENUITEM "&Rectangle", IDM_TB_RECT
+        MENUITEM "Pol&ygon", IDM_TB_SHAPE
+        MENUITEM "&Ellipse", IDM_TB_ELLIPSE
+        MENUITEM "R&ounded Rectangle", IDM_TB_RRECT
+    END
+    POPUP "&Options"
+    BEGIN
+        MENUITEM "&Foreground Color...", IDM_EDIT_FORECOLOR
+        MENUITEM "&Background Color...", IDM_EDIT_BACKCOLOR
+        MENUITEM "F&ont...", IDM_EDIT_FONT
+        MENUITEM SEPARATOR
+        MENUITEM "Line Width &1", IDM_WIDTH_FIRST
+        MENUITEM "Line Width &2", IDM_WIDTH_FIRST + 1
+        MENUITEM "Line Width &4", IDM_WIDTH_FIRST + 2
+        MENUITEM "Line Width &6", IDM_WIDTH_FIRST + 3
+        MENUITEM "Line Width &8", IDM_WIDTH_FIRST + 4
+        MENUITEM SEPARATOR
+        MENUITEM "Fill &Shapes", IDM_FILLSHAPES
     END
     POPUP "&Image"
     BEGIN
-        MENUITEM "&Invert",     IDM_IMAGE_INVERT
+        MENUITEM "&Size...", IDM_IMAGE_SIZE
+        MENUITEM "&Clear", IDM_IMAGE_CLEAR
+        MENUITEM "&Invert Colors", IDM_IMAGE_INVERT
+        MENUITEM SEPARATOR
         MENUITEM "Flip &Horizontal", IDM_IMAGE_FLIPH
-        MENUITEM "Flip &Vertical",   IDM_IMAGE_FLIPV
-        MENUITEM "Rotate &90",  IDM_IMAGE_ROT90
+        MENUITEM "Flip &Vertical", IDM_IMAGE_FLIPV
+        MENUITEM SEPARATOR
+        MENUITEM "Rotate &90", IDM_IMAGE_ROT90
         MENUITEM "Rotate &180", IDM_IMAGE_ROT180
         MENUITEM "Rotate &270", IDM_IMAGE_ROT270
     END
     POPUP "&View"
     BEGIN
-        MENUITEM "&Zoom 1x",    IDM_VIEW_ZOOM1
-        MENUITEM "Zoom &2x",    IDM_VIEW_ZOOM2
-        MENUITEM "Zoom &4x",    IDM_VIEW_ZOOM4
-        MENUITEM "Zoom &8x",    IDM_VIEW_ZOOM8
-        MENUITEM "&Grid",       IDM_VIEW_GRID
-        MENUITEM "&Palette",    IDM_VIEW_PALETTE
-        MENUITEM "&Toolbox",    IDM_VIEW_TOOLBOX
+        MENUITEM "&Normal Size", IDM_VIEW_ZOOM1
+        MENUITEM "&2x", IDM_VIEW_ZOOM2
+        MENUITEM "&4x", IDM_VIEW_ZOOM4
+        MENUITEM "&8x", IDM_VIEW_ZOOM8
+        MENUITEM SEPARATOR
+        MENUITEM "&Grid (4x and up)", IDM_VIEW_GRID
+        MENUITEM SEPARATOR
+        MENUITEM "&Toolbox", IDM_VIEW_TOOLBOX
+        MENUITEM "&Palette", IDM_VIEW_PALETTE
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About...", IDM_HELP_ABOUT
     END
 END
 
-IDD_OPENFILE DIALOG 50, 50, 220, 120
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Open File"
+TASTEN ACCELERATORS
 BEGIN
-    LTEXT "File name:", -1, 10, 10, 50, 10
-    EDITTEXT IDC_FILENAME, 70, 8, 140, 12
-    LTEXT "Files:", -1, 10, 30, 50, 10
-    LISTBOX IDC_FILELIST, 70, 28, 140, 40, LBS_NOTIFY | WS_BORDER | WS_VSCROLL
-    LTEXT "Drive:", -1, 10, 80, 50, 10
-    COMBOBOX IDC_DRIVELIST, 70, 78, 60, 40, CBS_DROPDOWNLIST | WS_VSCROLL
-    DEFPUSHBUTTON "OK", IDOK, 180, 8, 30, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 180, 28, 30, 14
+    "N", IDM_FILE_NEW, VIRTKEY, CONTROL
+    "O", IDM_FILE_OPEN, VIRTKEY, CONTROL
+    "S", IDM_FILE_SAVE, VIRTKEY, CONTROL
+    "P", IDM_FILE_PRINT, VIRTKEY, CONTROL
+    "Z", IDM_EDIT_UNDO, VIRTKEY, CONTROL
+    "X", IDM_EDIT_CUT, VIRTKEY, CONTROL
+    "C", IDM_EDIT_COPY, VIRTKEY, CONTROL
+    "V", IDM_EDIT_PASTE, VIRTKEY, CONTROL
+    "A", IDM_EDIT_SELECTALL, VIRTKEY, CONTROL
+    VK_DELETE, IDM_EDIT_CLEAR, VIRTKEY
 END
 
-IDD_SAVEFILE DIALOG 50, 50, 220, 70
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Save As"
+GROESSE DIALOG 60, 50, 140, 62
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Größe des Bildes"
+FONT 8, "Helv"
 BEGIN
-    LTEXT "File name:", -1, 10, 10, 50, 10
-    EDITTEXT IDC_FILENAME, 70, 8, 140, 12
-    DEFPUSHBUTTON "OK", IDOK, 180, 8, 30, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 180, 28, 30, 14
+    LTEXT "&Breite:", -1, 8, 11, 34, 8
+    EDITTEXT IDC_WIDTH, 44, 9, 36, 12
+    LTEXT "&Höhe:", -1, 8, 29, 34, 8
+    EDITTEXT IDC_HEIGHT, 44, 27, 36, 12
+    LTEXT "in Bildpunkten", -1, 8, 47, 76, 8
+    DEFPUSHBUTTON "OK", IDOK, 90, 8, 44, 14
+    PUSHBUTTON "Abbrechen", IDCANCEL, 90, 26, 44, 14
 END
 
-IDD_COLOR DIALOG 50, 50, 120, 120
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Choose Color"
+SIZE DIALOG 60, 50, 140, 62
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Picture Size"
+FONT 8, "Helv"
 BEGIN
+    LTEXT "&Width:", -1, 8, 11, 34, 8
+    EDITTEXT IDC_WIDTH, 44, 9, 36, 12
+    LTEXT "&Height:", -1, 8, 29, 34, 8
+    EDITTEXT IDC_HEIGHT, 44, 27, 36, 12
+    LTEXT "in pixels", -1, 8, 47, 76, 8
+    DEFPUSHBUTTON "OK", IDOK, 90, 8, 44, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 90, 26, 44, 14
 END
 
 IDB_TOOLBARICONS BITMAP "toolbar.bmp"

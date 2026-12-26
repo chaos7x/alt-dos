@@ -261,12 +261,17 @@ static unsigned char kp_dec(void)
 }
 
 /* Taste der Oberflaeche, waehrend ein Fenster (CONHOST) die Tasten hat:
-   Strg+Esc, Alt+Tab, Alt+Leertaste - wie im Fenster einer DOS-Anwendung
-   unter Windows 3.x. Im Vollbild gehoeren sie dem Programm. */
+   Strg+Esc, Alt+Tab, Alt+Leertaste, Druck, Alt+Druck - wie im Fenster
+   einer DOS-Anwendung unter Windows 3.x. Im Vollbild gehoeren sie dem
+   Programm. */
+static int prt_key(unsigned code)       /* E0 37 bzw. mit Alt 54        */
+{
+    return (e0 && code == 0x37) || (alt && code == 0x54);
+}
 static int gui_key(unsigned code)
 {
-    return vio_fg() != vio_front() &&
-           ((ctrl && !alt && code == 0x01) || (alt && !ctrl && (code == 0x0F || code == 0x39)));
+    return vio_fg() != vio_front() && (prt_key(code) ||
+           ((ctrl && !alt && code == 0x01) || (alt && !ctrl && (code == 0x0F || code == 0x39))));
 }
 
 void kbd_irq(unsigned sc)
@@ -295,6 +300,12 @@ void kbd_irq(unsigned sc)
     }
     if (!rel && code != 0x38)
         alt_only = 0;               /* Alt nicht mehr allein gedrueckt  */
+    if (prt_key(code)) {
+        e0 = 0;
+        if (!rel)
+            vio_prt_key(alt);
+        return;
+    }
     if (e0) {                       /* erweiterte Tasten                */
         e0 = 0;
         if (code == 0x38) altgr = !rel;

@@ -7,7 +7,7 @@
 
 */
 /*
- * clipboard.h – Работа с буфером обмена (C89, Win16)
+ * clipboard.h - Clipboard (C89, Win16)
  */
 
 #ifndef CLIPBOARD_H
@@ -15,7 +15,7 @@
 
 #include <windows.h>
 
-BOOL Clipboard_Copy(HBITMAP hbm);
-HBITMAP Clipboard_Paste(void);
+BOOL Clipboard_Copy(HWND hwnd, HBITMAP hbm);
+HBITMAP Clipboard_Paste(HWND hwnd);
 
 #endif

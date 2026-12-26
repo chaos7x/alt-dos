@@ -325,6 +325,10 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_KEYDOWN: case WM_CHAR:
         VioWin(VW_FOCUS, ses | 0x8000, 0);  /* Tasten kamen hier an: */
         return 0;                           /* zurueck an die Sitzung */
+    case WM_KEYUP:
+        if (wp == 0x2C && hasfoc)           /* nach Druck (VK_SNAPSHOT) */
+            VioWin(VW_FOCUS, ses | 0x8000, 0);
+        return 0;
     case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
         if (gfx) {
             VioWin(VW_FULL, ses, 0);

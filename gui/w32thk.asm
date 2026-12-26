@@ -60,7 +60,9 @@ segment W32THK_TEXT public class=W32CODE align=1 use16
 ; Bit 13: ECX zeigt gleich auf die Win16-Funktion, nur Worte und Doppelworte
 ; als Argumente (w32_fast in w32tab.c): oben in EAX je Argument zwei Bits
 ; (0 Wort, 1 Doppelwort, 2 Koordinate, 3 zwei Nullworte), Bits 8/9 das
-; Ergebnis (0 DX:AX, 1 Wort, 2 mit Vorzeichen, 3 immer 1). Spart den Umweg
+; Ergebnis (0 DX:AX, 1 Wort, 2 mit Vorzeichen, 3 immer 1). Bit 10: das
+; letzte Argument zeigt auf ein POINT, mit Bit 11 auf ein RECT, das die
+; Funktion fuellt; es entsteht auf dem 16-Bit-Stapel. Spart den Umweg
 ; ueber w32_sig, auf dem 386DX/40 rund 20 us je Aufruf.
 extern _w32_sig
 extern _w32_trace
@@ -128,6 +130,14 @@ _w32_entry:
         shr     eax, 16
         mov     es, [ss:W_DSEL]
         lea     ebx, [edx+12]
+        test    bp, 0400h
+        jz      .fa
+        dec     cx                      ; Ergebnis: Zeiger und Platz
+        push    dword [es:ebx+ecx*4]
+        push    dword 0
+        push    dword 0
+        mov     si, sp
+        jcxz    .fp
 .fa:    test    al, 3
         jnz     .fl
         push    word [es:ebx]
@@ -135,9 +145,20 @@ _w32_entry:
         shr     ax, 2
         dec     cx
         jnz     .fa
+        test    bp, 0400h
+        jz      .fgo
+.fp:    cmp     dword [ss:si+8], 0
+        je      .fp0
+        push    ss
+        push    si
+        jmp     .fgo
+.fp0:   push    dword 0
 .fgo:   mov     ds, [ss:W_GDS]
         cld
         call    far [ss:W_FN]           ; Pascal: raeumt selbst auf
+        test    bp, 0400h
+        jnz     .fout
+.fr:
         test    bp, 0300h
         jz      .f0
         cwde                            ; 2: mit Vorzeichen
@@ -152,6 +173,23 @@ _w32_entry:
         mov     dx, ax
         mov     eax, edx
         jmp     .ret
+.fout:  mov     si, sp                  ; short -> long ins Fenster
+        mov     edi, [ss:si+8]
+        or      edi, edi
+        jz      .fo2
+        mov     es, [ss:W_DSEL]
+        mov     cx, 2
+        test    bp, 0800h
+        jz      .fo1
+        mov     cx, 4
+.fo1:   movsx   ebx, word [ss:si]
+        mov     [es:edi], ebx
+        add     si, 2
+        add     edi, 4
+        dec     cx
+        jnz     .fo1
+.fo2:   add     sp, 12
+        jmp     .fr
 .fl:    test    al, 1
         jz      .fc
         test    al, 2

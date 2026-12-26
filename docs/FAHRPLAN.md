@@ -258,7 +258,8 @@ Menüvorlagen ebenfalls seit 26.12.2026. Für Windows-95-Programme gibt es seit
 26.12.2026 ein Konzept mit Messung und den Stufen C1 bis C5 (`docs/WIN32S.md`
 „Windows-95-Programme (Win32c)“). C1 und C2 sind fertig: WinZip 6.3 packt und
 entpackt mit langen Namen, HTML Notepad speichert so. Threads (C3) sind
-ebenfalls fertig (26.12.2026), offen sind C4 und C5.
+ebenfalls fertig, ebenso Ordnerwahl, Pfade, Kurven und EMF-Bilder (C4,
+26.12.2026); elf fremde Programme sind einmal bedient. Offen ist C5.
 
 Vorschläge, noch nicht entschieden:
 

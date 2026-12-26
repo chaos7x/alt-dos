@@ -109,4 +109,8 @@ Ergebnis 3
 _beginthread 1
 hier errno 3 [b]
 im Thread eins errno 12 [y]
+== Dateien
+geschrieben 6, zu 1
+wieder auf 1, Laenge 6
+geloescht 1
 Der Hauptthread ist zu Ende, dieser noch nicht

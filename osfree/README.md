@@ -26,7 +26,14 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   verloren), Dateidialog unterscheidet Öffnen, Speichern unter und
   Zusammenführen (vorher lud er in allen drei Fällen und verwarf die
   Karten).
-- `pbrush/paint.c`: `LB_DIR` mit fernem Zeiger.
+- `pbrush/*` (26.12.2026): `paint.c`, `canvas.c`, `tools.c`, `textedit.c`,
+  `file.c`, `clipboard.c`, `pbrush.rc` neu geschrieben – im Original taten
+  die Menüs Werkzeuge, Bild, Ansicht und Farbe nichts, Text, Kurve,
+  Vieleck und freie Auswahl waren Platzhalter, eingefügte Bilder blieben
+  unsichtbar. Menüs deutsch und englisch (`LANG=EN`), Dialoge der COMMDLG,
+  Dateien in Streifen (Bilder über 64 KB), Drucken, Rückgängig;
+  `palette.c` gibt Pinsel frei. Werkzeugkasten, Farbleiste, Symbole und
+  Zeiger sind die von osFree.
 - `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
   oben abgeschnitten (25.12.2026).
 - `cardfile/*` (26.12.2026, Betatest der 5.7): deutsche Texte, Dialoge der
@@ -45,14 +52,15 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
 `wvsprintf`, Zeichenketten, `rand`, `sscanf` für `%lx`) und
-`w16math.asm` (`__I4M`/`__U4M`).
+`w16math.asm` (`__I4M`/`__U4M`, `__I4D`/`__U4D`).
 
 Nicht übernommen: Charmap (aus ReactOS, Win32/Unicode, bräuchte eine
 Portierung), Solitaire (C++ mit der CardLib aus ReactOS). Bekannt: die
-Programme außer der Kartei sind englisch; der Mauszeiger von Paintbrush ist laut
+Spiele sind englisch; der Mauszeiger von Paintbrush ist laut
 Cursor-Datei ein weißes Quadrat mit Stift (so auch unter Windows).
 
 Geprüft in QEMU (Oberfläche, 16 MB): Kartei (Karten anlegen,
 sortieren, speichern), Reversi (Züge, Gegenzug), Minesweeper
-(Aufdecken, Zeit), Paintbrush (Stift, Ellipse). Reine Programmlogik,
-daher kein 86Box-Lauf.
+(Aufdecken, Zeit), Paintbrush (alle Werkzeuge, Drehen, Speichern und
+wieder Öffnen in 16 und 256 Farben, Drucken als PostScript; Einfügen auch
+in 86Box).

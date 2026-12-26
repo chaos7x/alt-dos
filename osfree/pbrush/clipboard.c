@@ -5,57 +5,49 @@
  
    SPDX-License-Identifier: LGPL-2.1-or-later
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md): die Ablage gehoert
+   dem Fenster; Kopieren gibt eine eigene Kopie hinein.
 */
 /*
- * clipboard.c – Работа с буфером обмена (C89, Win16)
- * Исправлено: ручное копирование HBITMAP вместо CopyBitmap.
+ * clipboard.c - Clipboard (C89, Win16)
  */
 
 #include "clipboard.h"
+#include "canvas.h"
+#include "tools.h"
 
-BOOL Clipboard_Copy(HBITMAP hbm)
+/* hbm gehoert danach der Zwischenablage (bei Fehler wird sie geloescht) */
+BOOL Clipboard_Copy(HWND hwnd, HBITMAP hbm)
 {
     if (!hbm) return FALSE;
-    if (!OpenClipboard(NULL)) return FALSE;
+    if (!OpenClipboard(hwnd))
+    {
+        DeleteObject(hbm);
+        return FALSE;
+    }
     EmptyClipboard();
     SetClipboardData(CF_BITMAP, hbm);
     CloseClipboard();
     return TRUE;
 }
 
-HBITMAP Clipboard_Paste(void)
+HBITMAP Clipboard_Paste(HWND hwnd)
 {
-    HBITMAP hbmClip, hbmCopy;
-    HDC hdc, hdcSrc, hdcDst;
+    HBITMAP hbmClip, hbmCopy = NULL, hOld;
+    HDC hdcSrc;
     BITMAP bm;
-    HBITMAP hOldSrc, hOldDst;
 
-    if (!OpenClipboard(NULL)) return NULL;
+    if (!OpenClipboard(hwnd)) return NULL;
 
     hbmClip = (HBITMAP)GetClipboardData(CF_BITMAP);
-    if (!hbmClip)
+    if (hbmClip && GetObject(hbmClip, sizeof(BITMAP), (LPSTR)&bm))
     {
-        CloseClipboard();
-        return NULL;
+        hdcSrc = CreateCompatibleDC(g_Canvas.hdcMem);
+        hOld = SelectObject(hdcSrc, hbmClip);
+        hbmCopy = CopyBitmapPart(hdcSrc, 0, 0, bm.bmWidth, bm.bmHeight);
+        SelectObject(hdcSrc, hOld);
+        DeleteDC(hdcSrc);
     }
-
-    /* Получаем размеры исходного битмапа */
-    GetObject(hbmClip, sizeof(BITMAP), &bm);
-
-    /* Создаём копию */
-    hdc = GetDC(NULL);
-    hdcSrc = CreateCompatibleDC(hdc);
-    hdcDst = CreateCompatibleDC(hdc);
-    hbmCopy = CreateCompatibleBitmap(hdc, bm.bmWidth, bm.bmHeight);
-
-    hOldSrc = SelectObject(hdcSrc, hbmClip);
-    hOldDst = SelectObject(hdcDst, hbmCopy);
-    BitBlt(hdcDst, 0, 0, bm.bmWidth, bm.bmHeight, hdcSrc, 0, 0, SRCCOPY);
-    SelectObject(hdcSrc, hOldSrc);
-    SelectObject(hdcDst, hOldDst);
-    DeleteDC(hdcSrc);
-    DeleteDC(hdcDst);
-    ReleaseDC(NULL, hdc);
 
     CloseClipboard();
     return hbmCopy;

@@ -109,6 +109,32 @@ static void eins(void)
         tr("eins");
     }
 }
+/* Behandler von Hand: Delphi raeumt den Stapel selbst ab (stdcall) und
+   kehrt mit anderem ESP zurueck als ein C-Behandler */
+static volatile int h_n;
+static LONG __stdcall h_std(EXCEPTION_RECORD *r, void *f, CONTEXT *c, void *d)
+{
+    (void)f; (void)c; (void)d;
+    if (r->ExceptionCode != 0xE0000077)
+        return 1;                       /* ExceptionContinueSearch        */
+    h_n++;
+    return 0;                           /* ExceptionContinueExecution     */
+}
+extern DWORD fs_get(void);
+#pragma aux fs_get = "mov eax, fs:[0]" value [eax]
+extern void fs_set(void *);
+#pragma aux fs_set = "mov fs:[0], eax" parm [eax]
+static int von_hand(void)
+{
+    struct { DWORD vor; void *fn; } r;
+    r.vor = fs_get();
+    r.fn = (void *)h_std;
+    fs_set(&r);
+    RaiseException(0xE0000077, 0, 0, 0);
+    RaiseException(0xE0000077, 0, 0, 0);
+    fs_set((void *)r.vor);
+    return h_n;
+}
 static void t_seh(HINSTANCE inst)
 {
     static const char *nm[] = { "seh.lesen0", "seh.schreiben0", "seh.div0", "seh.int3", "seh.priv", "seh.raise" };
@@ -132,6 +158,7 @@ static void t_seh(HINSTANCE inst)
             xout(nm[i]);
         }
     }
+    out("seh.stdcall", von_hand());
     /* Reihenfolge: Filter, dann __finally, dann __except */
     spur[0] = 0;
     __try {

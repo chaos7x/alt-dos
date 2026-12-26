@@ -273,6 +273,202 @@ static void kurven(void)
     DeleteObject(m);
 }
 
+/* ---- Pfade (Stufe C4) --------------------------------------------------- */
+static void punkte(const char *n, HDC dc)
+{
+    POINT p[64];
+    BYTE t[64];
+    char b[512];
+    int i, k = GetPath(dc, p, t, 64), l;
+    l = wsprintfA(b, "%s = %d", n, k);
+    for (i = 0; i < k && i < 20; i++)
+        l += wsprintfA(b + l, " %d:%d,%d", t[i], p[i].x, p[i].y);
+    val("%s", b);
+}
+static void rahmen(const char *n, HDC dc)       /* Rahmen, erster Punkt, letzte Art */
+{
+    POINT p[64];
+    BYTE t[64];
+    int i, k = GetPath(dc, p, t, 64), x = 99, y = 99, r = -99, b = -99;
+    for (i = 0; i < k; i++) {
+        if (p[i].x < x) x = p[i].x;
+        if (p[i].x > r) r = p[i].x;
+        if (p[i].y < y) y = p[i].y;
+        if (p[i].y > b) b = p[i].y;
+    }
+#define V(z) (((z) + 2) / 4)            /* Wine schneidet 19,999 ab       */
+    val("%s = %d %d %d %d ab %d,%d Ende %d bei %d,%d", n, V(x), V(y), V(r), V(b), V(p[0].x), V(p[0].y), t[k - 1],
+        V(p[k - 1].x), V(p[k - 1].y));
+}
+static void pfad(HDC dc)                /* Haus mit Loch und Bogen        */
+{
+    static const POINT bz[] = { { 40, 20 }, { 60, 20 }, { 60, 60 } }, lo[] = { { 20, 30 }, { 30, 30 }, { 30, 45 }, { 20, 45 } };
+    BeginPath(dc);
+    MoveToEx(dc, 10, 60, 0);
+    LineTo(dc, 10, 20);
+    PolyBezierTo(dc, bz, 3);
+    CloseFigure(dc);
+    Polygon(dc, lo, 4);
+    EndPath(dc);
+}
+static void pfade(void)
+{
+    static const POINT pl[] = { { 5, 5 }, { 20, 8 }, { 9, 30 } }, zw[] = { { 1, 1 }, { 9, 1 }, { 9, 9 }, { 20, 20 }, { 30, 20 }, { 30, 30 } };
+    static const INT an[] = { 3, 3 };
+    HRGN r;
+    RECT q;
+    HPEN stift, op;
+    HBRUSH pin, ob;
+    LOGBRUSH lb;
+    POINT p;
+    int i;
+    SetLastError(0);
+    val("pfad.leer = %d %d", GetPath(md, 0, 0, 0), GetLastError());
+    val("pfad.ende0 = %d", EndPath(md));
+    val("pfad.anfang = %d", BeginPath(md));
+    val("pfad.offen = %d", GetPath(md, 0, 0, 0));
+    val("pfad.malen0 = %d", StrokePath(md));
+    MoveToEx(md, 3, 3, 0);
+    LineTo(md, 30, 3);
+    GetCurrentPositionEx(md, &p);
+    val("pfad.stelle = %d %d", p.x, p.y);
+    val("pfad.zu = %d", CloseFigure(md));
+    LineTo(md, 30, 30);
+    val("pfad.ende = %d", EndPath(md));
+    punkte("pfad.linien", md);
+    val("pfad.ab = %d", AbortPath(md));
+    leer();
+    BeginPath(md); Rectangle(md, 4, 5, 20, 30); EndPath(md); punkte("pfad.rechteck", md);
+    BeginPath(md); Polyline(md, pl, 3); PolylineTo(md, pl, 2); EndPath(md); punkte("pfad.zug", md);
+    BeginPath(md); Polygon(md, pl, 3); EndPath(md); punkte("pfad.vieleck", md);
+    BeginPath(md); PolyPolygon(md, zw, an, 2); EndPath(md); punkte("pfad.vielecke", md);
+    BeginPath(md); PolyBezier(md, zw, 4); EndPath(md); punkte("pfad.bezier", md);
+    BeginPath(md); Ellipse(md, 4, 4, 45, 25); EndPath(md); punkte("pfad.ellipse", md);
+    BeginPath(md); Arc(md, 0, 0, 41, 41, 40, 20, 20, 0); EndPath(md); rahmen("pfad.bogen", md);
+    BeginPath(md); Pie(md, 0, 0, 41, 41, 40, 20, 0, 20); EndPath(md); rahmen("pfad.torte", md);
+    BeginPath(md); Chord(md, 0, 0, 41, 41, 20, 0, 40, 20); EndPath(md); rahmen("pfad.sehne", md);
+    BeginPath(md); RoundRect(md, 2, 2, 50, 40, 10, 12); EndPath(md); punkte("pfad.rund", md);
+    MoveToEx(md, 2, 2, 0);
+    BeginPath(md); ArcTo(md, 0, 0, 41, 41, 40, 20, 20, 0); EndPath(md); rahmen("pfad.bogenzu", md);
+    bild("pfad.nichts", FALSE);
+    /* Abbildung zwischen Aufzeichnen und Malen */
+    BeginPath(md); MoveToEx(md, 4, 4, 0); LineTo(md, 8, 12); EndPath(md);
+    SetMapMode(md, MM_ANISOTROPIC);
+    SetViewportExtEx(md, 2, 2, 0);
+    punkte("pfad.massstab", md);
+    SetMapMode(md, MM_TEXT);
+    pfad(md);
+    punkte("pfad.haus", md);
+    val("pfad.flach = %d", FlattenPath(md));
+    i = GetPath(md, 0, 0, 0);
+    val("pfad.flach.n = %d", i > 9);
+    AbortPath(md);
+    leer();
+    pin = CreateSolidBrush(0);
+    ob = SelectObject(md, pin);
+    pfad(md); val("pfad.fuellen = %d", FillPath(md)); bild("pfad.fuellen", TRUE);
+    val("pfad.verbraucht = %d", GetPath(md, 0, 0, 0));
+    leer(); pfad(md); val("pfad.umriss = %d", StrokePath(md)); bild("pfad.umriss", TRUE);
+    SelectObject(md, GetStockObject(WHITE_BRUSH));
+    PatBlt(md, 0, 0, 64, 64, BLACKNESS); pfad(md); val("pfad.beides = %d", StrokeAndFillPath(md)); bild("pfad.beides", TRUE);
+    SelectObject(md, pin);
+    SetPolyFillMode(md, WINDING);
+    leer(); pfad(md); FillPath(md); bild("pfad.winding", TRUE);
+    pfad(md); r = PathToRegion(md);
+    val("pfad.region = %d", r != 0);
+    val("pfad.region.art = %d", GetRgnBox(r, &q));
+    val("pfad.region.box = %d %d %d %d", q.left, q.top, q.right, q.bottom);
+    val("pfad.region.in = %d %d %d", PtInRegion(r, 25, 35), PtInRegion(r, 12, 30), PtInRegion(r, 60, 60));
+    DeleteObject(r);
+    SetPolyFillMode(md, ALTERNATE);
+    pfad(md); r = PathToRegion(md);
+    val("pfad.region.loch = %d %d", PtInRegion(r, 25, 35), PtInRegion(r, 12, 30));
+    DeleteObject(r);
+    leer();
+    SaveDC(md);
+    pfad(md); val("pfad.schnitt = %d", SelectClipPath(md, RGN_COPY));
+    PatBlt(md, 0, 0, 64, 64, BLACKNESS);
+    RestoreDC(md, -1);
+    bild("pfad.schnitt", TRUE);
+    /* Schrift: Umrisse des I und des O */
+    {
+        HFONT f = CreateFontA(-40, 0, 0, 0, FW_NORMAL, 0, 0, 0, ANSI_CHARSET, 0, 0, 0, 0, "Arial"), of = SelectObject(md, f);
+        POINT z[200];
+        BYTE t[200];
+        int m, k, ob = 99, un = -99, zu = 0;
+        SetBkMode(md, TRANSPARENT);
+        BeginPath(md); val("pfad.text = %d", TextOutA(md, 4, 4, "IO", 2)); EndPath(md);
+        m = GetPath(md, z, t, 200);
+        for (k = 0; k < m; k++) {
+            if (z[k].y < ob) ob = z[k].y;
+            if (z[k].y > un) un = z[k].y;
+            zu += t[k] & 1;
+        }
+        val("pfad.text.zu = %d", zu > 1);
+        val("pfad.text.hoehe = %d", (un - ob + 1) / 4);
+        leer(); FillPath(md); bild("pfad.text", TRUE);
+        SelectObject(md, of);
+        DeleteObject(f);
+    }
+    /* breiter Stift */
+    lb.lbStyle = BS_SOLID; lb.lbColor = 0; lb.lbHatch = 0;
+    stift = ExtCreatePen(PS_GEOMETRIC | PS_SOLID | PS_ENDCAP_FLAT | PS_JOIN_MITER, 6, &lb, 0, 0);
+    op = SelectObject(md, stift);
+    leer(); BeginPath(md); MoveToEx(md, 10, 10, 0); LineTo(md, 50, 10); LineTo(md, 50, 50); EndPath(md);
+    val("pfad.breit = %d", WidenPath(md));
+    FillPath(md); bild("pfad.breit", TRUE);
+    leer(); BeginPath(md); Rectangle(md, 10, 10, 50, 40); EndPath(md);
+    WidenPath(md); FillPath(md); bild("pfad.breit.zu", TRUE);
+    SelectObject(md, op);
+    DeleteObject(stift);
+    SelectObject(md, ob);
+    DeleteObject(pin);
+}
+
+/* ---- Ordnerwahl ------------------------------------------------------------- */
+struct browse { HWND own; const void *root; LPSTR name; LPCSTR title; UINT fl;
+                int (CALLBACK *fn)(HWND, UINT, LPARAM, LPARAM); LPARAM lp; int img; };
+void *WINAPI SHBrowseForFolderA(struct browse *);
+BOOL WINAPI SHGetPathFromIDListA(const void *, LPSTR);
+static char ziel[MAX_PATH], gew[MAX_PATH];
+static int CALLBACK ruf(HWND h, UINT m, LPARAM l, LPARAM a)
+{
+    if (m == 1) {
+        val("ordner.init = %d", a);
+        SendMessageA(h, WM_USER + 102, TRUE, (LPARAM)ziel);
+        if (a == 1)
+            PostMessageA(h, WM_COMMAND, IDOK, 0);
+        else {
+            SendMessageA(h, WM_USER + 101, 0, 0);
+            val("ordner.ok.aus = %d", IsWindowEnabled(GetDlgItem(h, IDOK)));
+            PostMessageA(h, WM_COMMAND, IDCANCEL, 0);
+        }
+    } else if (m == 2)
+        SHGetPathFromIDListA((void *)l, gew);
+    return 0;
+}
+static void ordner(void)
+{
+    struct browse b;
+    char n[MAX_PATH], p[MAX_PATH];
+    void *id;
+    GetWindowsDirectoryA(ziel, sizeof(ziel));
+    ZeroMemory(&b, sizeof(b));
+    b.name = n;
+    b.title = "Probe";
+    b.fl = 1;
+    b.fn = ruf;
+    b.lp = 1;
+    n[0] = p[0] = 0;
+    id = SHBrowseForFolderA(&b);
+    val("ordner.liste = %d", id != 0);
+    SHGetPathFromIDListA(id, p);
+    val("ordner.pfad = %d %d", lstrcmpiA(p, ziel), lstrcmpiA(gew, ziel));
+    val("ordner.name = %d", n[0] != 0);
+    b.lp = 2;
+    val("ordner.abbruch = %d", SHBrowseForFolderA(&b) != 0);
+}
+
 static int CALLBACK jeder(HDC dc, HANDLETABLE *t, const ENHMETARECORD *r, int n, LPARAM l)
 {
     ((DWORD *)l)[0]++;
@@ -338,6 +534,173 @@ static void emf(void)
     DeleteEnhMetaFile(h);
 }
 
+/* Saetze einer EMF: welche Arten kommen vor? */
+static BYTE art[128];
+static int CALLBACK sammeln(HDC dc, HANDLETABLE *t, const ENHMETARECORD *r, int n, LPARAM l)
+{
+    if (r->iType < 128 && r->nSize >= 8 && !(r->nSize & 3))
+        art[r->iType]++;
+    else
+        ((DWORD *)l)[0]++;
+    return 1;
+}
+static void arten(const char *name, HENHMETAFILE h, const BYTE *a, int n)
+{
+    RECT z = { 0, 0, 64, 64 };
+    DWORD falsch = 0;
+    char t[200];
+    int i, k = 0;
+    ZeroMemory(art, sizeof(art));
+    EnumEnhMetaFile(0, h, (ENHMFENUMPROC)sammeln, &falsch, &z);
+    for (i = 0; i < n; i++)
+        k += wsprintfA(t + k, " %d:%d", a[i], art[a[i]]);
+    val("%s.arten = %d%s", name, falsch, t);
+}
+static void emf_saetze(void)
+{
+    static const BYTE a1[] = { EMR_RECTANGLE, EMR_ELLIPSE, EMR_ROUNDRECT, EMR_ARC, EMR_PIE, EMR_CHORD, EMR_POLYGON16,
+        EMR_POLYLINE16, EMR_CREATEPEN, EMR_CREATEBRUSHINDIRECT, EMR_BITBLT, EMR_SETBKMODE, EMR_SETTEXTCOLOR,
+        EMR_SAVEDC, EMR_RESTOREDC, EMR_INTERSECTCLIPRECT, EMR_EOF, EMR_HEADER };
+    static const BYTE a2[] = { EMR_BEGINPATH, EMR_ENDPATH, EMR_CLOSEFIGURE, EMR_FILLPATH, EMR_GDICOMMENT,
+        EMR_SELECTCLIPPATH, EMR_EXTCREATEFONTINDIRECTW, EMR_EXTTEXTOUTW, EMR_STRETCHDIBITS, EMR_EXTSELECTCLIPRGN };
+    static const POINT dr[3] = { { 40, 40 }, { 60, 40 }, { 50, 60 } };
+    static const POINT bz[4] = { { 4, 60 }, { 4, 40 }, { 30, 40 }, { 30, 60 } };
+    static const DWORD bits[8] = { 0xFF, 0x81, 0xBD, 0xA5, 0xA5, 0xBD, 0x81, 0xFF };
+    struct { BITMAPINFOHEADER h; RGBQUAD c[2]; } bi;
+    RECT g = { 0, 0, 64, 64 }, c;
+    HDC dc, s = GetDC(0);
+    HENHMETAFILE h;
+    HMETAFILE m;
+    METAFILEPICT mp;
+    ENHMETAHEADER k;
+    HGDIOBJ b, p, o, q;
+    HRGN r;
+    HFONT f;
+    LOGFONTA lf2;
+    BYTE *z;
+    DWORD n;
+    POINT pt;
+    dc = CreateEnhMetaFileA(0, 0, 0, 0);
+    val("emfs.dc = %d %d", GetObjectType(dc), GetDeviceCaps(dc, HORZRES) == GetDeviceCaps(s, HORZRES));
+    val("emfs.sichtbar = %d %d", RectVisible(dc, &g), PtVisible(dc, 20, 20));
+    b = CreateSolidBrush(0);
+    p = CreatePen(PS_SOLID, 1, 0);
+    val("emfs.wahl = %d", (o = SelectObject(dc, b)) != 0);
+    q = SelectObject(dc, p);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, 0);
+    Rectangle(dc, 2, 2, 12, 12);
+    Ellipse(dc, 14, 2, 34, 22);
+    RoundRect(dc, 36, 2, 60, 20, 8, 8);
+    SaveDC(dc);
+    IntersectClipRect(dc, 0, 24, 10, 40);
+    PatBlt(dc, 2, 24, 30, 6, PATCOPY);
+    RestoreDC(dc, -1);
+    SelectObject(dc, GetStockObject(NULL_BRUSH));
+    Arc(dc, 14, 24, 34, 40, 34, 32, 14, 32);
+    Pie(dc, 2, 40, 20, 60, 20, 50, 11, 40);
+    Chord(dc, 20, 42, 38, 60, 38, 50, 20, 50);
+    Polygon(dc, dr, 3);
+    MoveToEx(dc, 1, 62, 0);
+    LineTo(dc, 30, 62);
+    GetCurrentPositionEx(dc, &pt);
+    val("emfs.stelle = %d %d", pt.x, pt.y);
+    Polyline(dc, dr, 2);
+    SelectObject(dc, o);
+    SelectObject(dc, q);
+    DeleteObject(b);
+    DeleteObject(p);
+    h = CloseEnhMetaFile(dc);
+    GetEnhMetaFileHeader(h, sizeof(k), &k);
+    val("emfs.grenzen = %d %d %d %d", k.rclBounds.left, k.rclBounds.top, k.rclBounds.right, k.rclBounds.bottom);
+    val("emfs.griffe = %d", k.nHandles);
+    arten("emfs", h, a1, sizeof(a1));
+    leer();
+    val("emfs.spielen = %d", PlayEnhMetaFile(md, h, &k.rclBounds));
+    bild("emfs.spielen", TRUE);
+    DeleteEnhMetaFile(h);
+
+    dc = CreateEnhMetaFileA(0, 0, 0, 0);
+    val("emfp.anfang = %d", BeginPath(dc));
+    MoveToEx(dc, 2, 2, 0);
+    LineTo(dc, 30, 2);
+    LineTo(dc, 30, 30);
+    val("emfp.zu = %d", CloseFigure(dc));
+    val("emfp.ende = %d", EndPath(dc));
+    b = SelectObject(dc, GetStockObject(BLACK_BRUSH));
+    val("emfp.fuellen = %d", FillPath(dc));
+    val("emfp.bezier = %d", PolyBezier(dc, bz, 4));
+    MoveToEx(dc, 34, 60, 0);
+    val("emfp.bezierto = %d", PolyBezierTo(dc, bz + 1, 3));
+    GetCurrentPositionEx(dc, &pt);
+    val("emfp.stelle = %d %d", pt.x, pt.y);
+    val("emfp.notiz = %d", GdiComment(dc, 5, (const BYTE *)"Notiz"));
+    r = CreateRectRgn(36, 4, 60, 40);
+    val("emfp.region = %d", SelectClipRgn(dc, r) != 0);
+    DeleteObject(r);
+    PatBlt(dc, 40, 0, 10, 60, BLACKNESS);
+    ZeroMemory(&bi, sizeof(bi));
+    bi.h.biSize = 40;
+    bi.h.biWidth = bi.h.biHeight = 8;
+    bi.h.biPlanes = bi.h.biBitCount = 1;
+    bi.c[1].rgbBlue = bi.c[1].rgbGreen = bi.c[1].rgbRed = 255;
+    SelectClipRgn(dc, 0);
+    StretchDIBits(dc, 50, 44, 8, 8, 0, 0, 8, 8, bits, (BITMAPINFO *)&bi, DIB_RGB_COLORS, SRCCOPY);
+    SelectObject(dc, b);
+    h = CloseEnhMetaFile(dc);
+    GetEnhMetaFileHeader(h, sizeof(k), &k);
+    val("emfp.grenzen = %d %d %d %d", k.rclBounds.left, k.rclBounds.top, k.rclBounds.right, k.rclBounds.bottom);
+    arten("emfp", h, a2, sizeof(a2));
+    leer();
+    val("emfp.spielen = %d", PlayEnhMetaFile(md, h, &k.rclBounds));
+    bild("emfp.spielen", TRUE);
+    DeleteEnhMetaFile(h);
+
+    dc = CreateEnhMetaFileA(0, 0, 0, 0);        /* Text                   */
+    ZeroMemory(&lf2, sizeof(lf2));
+    lf2.lfHeight = -20;
+    lstrcpyA(lf2.lfFaceName, "Arial");
+    f = CreateFontIndirectA(&lf2);
+    b = SelectObject(dc, f);
+    val("emft.text = %d", TextOutA(dc, 4, 10, "HiH", 3));
+    SetRect(&c, 0, 40, 20, 60);
+    val("emft.flaeche = %d", ExtTextOutA(dc, 0, 40, ETO_OPAQUE, &c, "", 0, 0));
+    SelectObject(dc, b);
+    DeleteObject(f);
+    h = CloseEnhMetaFile(dc);
+    arten("emft", h, a2, sizeof(a2));
+    leer();
+    GetEnhMetaFileHeader(h, sizeof(k), &k);
+    val("emft.spielen = %d", PlayEnhMetaFile(md, h, &k.rclBounds));
+    DeleteEnhMetaFile(h);
+
+    dc = CreateMetaFileA(0);                    /* aus einer WMF          */
+    val("wmf.dc = %d", GetObjectType(dc));
+    SetMapMode(dc, MM_ANISOTROPIC);
+    SetWindowOrgEx(dc, 0, 0, 0);
+    SetWindowExtEx(dc, 100, 100, 0);
+    b = SelectObject(dc, GetStockObject(BLACK_BRUSH));
+    Rectangle(dc, 0, 0, 50, 100);
+    SelectObject(dc, b);
+    m = CloseMetaFile(dc);
+    n = GetMetaFileBitsEx(m, 0, 0);
+    z = HeapAlloc(GetProcessHeap(), 0, n);
+    GetMetaFileBitsEx(m, n, z);
+    mp.mm = MM_ANISOTROPIC;
+    mp.xExt = mp.yExt = 2000;
+    mp.hMF = 0;
+    h = SetWinMetaFileBits(n, z, 0, &mp);
+    val("wmf.zu = %d", h != 0);
+    arten("wmf", h, a1, sizeof(a1));
+    leer();
+    val("wmf.spielen = %d", PlayEnhMetaFile(md, h, &g));
+    bild("wmf.spielen", TRUE);
+    HeapFree(GetProcessHeap(), 0, z);
+    DeleteMetaFile(m);
+    DeleteEnhMetaFile(h);
+    ReleaseDC(0, s);
+}
+
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR c, int s)
 {
     lf = CreateFileA("W32GTEST.LOG", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
@@ -349,7 +712,10 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR c, int s)
     fenster(hi);
     objekte();
     kurven();
+    pfade();
     emf();
+    emf_saetze();
+    ordner();
     DeleteDC(md);
     DeleteObject(mb);
     val("ende = 1");

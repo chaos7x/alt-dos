@@ -596,6 +596,8 @@ void API PostQuitMessage(short code);
 HWND API GetParent(HWND h);
 HDC  API BeginPaint(HWND h, void FAR *ps);
 BOOL API EndPaint(HWND h, void FAR *ps);
+HDC  ctl_bp(HWND h, WORD wp, void FAR *ps);     /* dlg.c: wie BeginPaint/EndPaint, */
+void ctl_ep(HWND h, WORD wp, void FAR *ps);     /* DC in wParam geht vor          */
 /* ---- Menues (menu.c) ---- */
 void  menu_free(HMENU h);
 void  menu_task_end(int t);
@@ -694,6 +696,7 @@ BYTE  ansi2oem(BYTE c);
 void  clip_wdestroy(HWND h);                    /* clipbd.c */
 char FAR *clip_text(void);
 extern BYTE ew_down;                    /* ExitWindows: 1 aus, 2 Neustart */
+int   sys_key(WORD k);                  /* Tasten vom Kernel (clipbd.c)   */
 void  cad_key(void);                    /* Strg+Alt+Entf (user2.c)       */
 extern WORD ewx_sel;                    /* ExitWindowsExec      */
 WORD  ewx_run(void);

@@ -31,6 +31,23 @@ BOOL  API GlobalUnlock(WORD h);
 DWORD API GlobalSize(WORD h);
 LONG  API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
 BOOL  API DeleteObject(HGDIOBJ o);
+HDC   API GetDC(HWND h);
+short API ReleaseDC(HWND h, HDC dc);
+HDC   API CreateCompatibleDC(HDC h);
+BOOL  API DeleteDC(HDC h);
+HBITMAP API CreateCompatibleBitmap(HDC h, short w, short hh);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
+BOOL  API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop);
+short API GetSystemMetrics(short i);
+short API GetDeviceCaps(HDC h, short i);
+void  API GetWindowRect(HWND h, LPRECT r);
+HWND  API GetActiveWindow(void);
+HWND  API GetFocus(void);
+BOOL  API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
+void  API MessageBeep(WORD t);
+WORD  API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out);
+WORD  API CreatePalette(const void FAR *lp);
+void taskmgr_key(void);                 /* user2.c                       */
 
 #define WM_RENDERFORMAT     0x0305
 #define WM_RENDERALLFORMATS 0x0306
@@ -504,6 +521,92 @@ void clip_wdestroy(HWND h)
     }
     if (h == c_view)
         c_view = 0;
+}
+
+/* ---- Druck-Taste (6.8) -----------------------------------------------
+   Wie Windows: Druck legt den ganzen Bildschirm, Alt+Druck das aktive
+   Fenster als CF_BITMAP in die Ablage (mit 256 Farben dazu die Palette);
+   die Taste selbst kommt beim Programm nur als WM_KEYUP mit VK_SNAPSHOT
+   an - CONHOST holt sich daran die Tasten zurueck */
+static void clip_screen(HWND h)
+{
+    RECT r;
+    HDC d, m;
+    HBITMAP b;
+    HGDIOBJ o;
+    short x = GetSystemMetrics(0), y = GetSystemMetrics(1);
+    if (held()) {                       /* jemand arbeitet gerade damit  */
+        MessageBeep(0);
+        return;
+    }
+    r.left = r.top = 0;
+    r.right = x;
+    r.bottom = y;
+    if (h) {
+        GetWindowRect(h, &r);
+        if (r.left < 0) r.left = 0;
+        if (r.top < 0) r.top = 0;
+        if (r.right > x) r.right = x;
+        if (r.bottom > y) r.bottom = y;
+    }
+    x = r.right - r.left;
+    y = r.bottom - r.top;
+    if (x <= 0 || y <= 0 || !(d = GetDC(0)))
+        return;
+    m = CreateCompatibleDC(d);
+    b = m ? CreateCompatibleBitmap(d, x, y) : 0;
+    if (b) {
+        o = SelectObject(m, b);
+        BitBlt(m, 0, 0, x, y, d, r.left, r.top, 0x00CC0020UL);
+        SelectObject(m, o);
+    }
+    if (m)
+        DeleteDC(m);
+    if (b) {
+        own_destroy();
+        cf_clear();
+        c_own = 0;
+        fapi_call(NKD_CLIPPUT, 0, 0, 0);
+        kseen();
+        own_set(b, 0);
+        cf_add(CF_BITMAP, b, 0);
+        if (GetDeviceCaps(d, 38) & 0x0100) {    /* RASTERCAPS, RC_PALETTE */
+            WORD s = seg_new(4 + 256 * 4), FAR *p;
+            if (s) {
+                p = (WORD FAR *)MKFP(s, 0);
+                p[0] = 0x300;
+                p[1] = 256;
+                GetSystemPaletteEntries(d, 0, 256, p + 2);
+                if ((o = CreatePalette(p)) != 0) {
+                    own_set(o, 0);
+                    cf_add(CF_PALETTE, o, 0);
+                }
+                seg_del(s);
+            }
+        }
+    }
+    ReleaseDC(0, d);
+    if (b)
+        draw_view();
+    else
+        MessageBeep(0);
+}
+
+/* Tasten, die der Kernel mit Zeichen FFh durchreicht (key_event) */
+int sys_key(WORD k)
+{
+    HWND h;
+    if (k == KEY_TASKMGR)
+        taskmgr_key();
+    else if (k == KEY_CTRLALTDEL)       /* Dialog wie NT (TASKMGR /C)    */
+        cad_key();
+    else if (k == KEY_PRTSC || k == KEY_ALTPRTSC) {
+        clip_screen(k == KEY_PRTSC ? 0 : GetActiveWindow());
+        if ((h = GetFocus()) != 0 || (h = GetActiveWindow()) != 0)
+            PostMessage(h, 0x0101, 0x2C, 0xC1370001UL);
+    } else
+        return 0;
+    return 1;
 }
 
 /* Einfuegen im Eingabefeld (edit.c): CF_TEXT, auch ohne offene Ablage;

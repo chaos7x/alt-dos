@@ -5,80 +5,48 @@
  
    SPDX-License-Identifier: LGPL-2.1-or-later
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md).
 */
 /*
- * tools.h – Prototypes for all drawing tools (C89, Win16)
+ * tools.h - Drawing tools, selection and undo (C89, Win16)
  */
 
 #ifndef TOOLS_H
 #define TOOLS_H
 
 #include <windows.h>
-#include "canvas.h"
-#include "palette.h"
 
-void Tool_PenDown(int x, int y, BOOL left);
-void Tool_PenMove(int x, int y, BOOL left);
-void Tool_PenUp(int x, int y, BOOL left);
+/* Werkzeuge: Bildkoordinaten, auch ausserhalb des Bildes */
+void Tool_Down(int x, int y, BOOL left);
+void Tool_Move(int x, int y, BOOL left);
+void Tool_Up(int x, int y, BOOL left);
+void Tool_DblClk(int x, int y, BOOL left);
+void Tool_Finish(void);                 /* Angefangenes abschliessen    */
+BOOL Tool_Cancel(void);                 /* Angefangenes verwerfen       */
+void Tool_Preview(HDC hdc);             /* Gummiband (Fensterkoord.)    */
 
-void Tool_LineDown(int x, int y, BOOL left);
-void Tool_LineMove(int x, int y, BOOL left);
-void Tool_LineUp(int x, int y, BOOL left);
+/* Auswahl */
+extern BOOL g_bHasSelection;            /* g_selRect gilt               */
+extern BOOL g_bFloating;                /* liegt lose ueber dem Bild    */
+extern RECT g_selRect;
+void    Sel_SelectAll(void);
+void    Sel_Drop(void);                 /* festkleben, Auswahl weg      */
+void    Sel_Clear(void);
+BOOL    Sel_Paste(HBITMAP hbm);         /* hbm gehoert danach der Auswahl */
+HBITMAP Sel_GetBitmap(void);            /* Kopie fuer die Ablage        */
+void    Sel_DrawFloating(HDC hdc, int xImage, int yImage);
 
-void Tool_RectDown(int x, int y, BOOL left);
-void Tool_RectMove(int x, int y, BOOL left);
-void Tool_RectUp(int x, int y, BOOL left);
+/* Rueckgaengig (eine Stufe, nochmal = wiederherstellen) */
+void Undo_Save(void);
+BOOL Undo_Swap(void);
+void Undo_Free(void);
 
-void Tool_EllipseDown(int x, int y, BOOL left);
-void Tool_EllipseMove(int x, int y, BOOL left);
-void Tool_EllipseUp(int x, int y, BOOL left);
+/* ganzes Bild */
+void Image_Invert(void);
+void Image_Flip(BOOL bHorz);
+void Image_Clear(void);
+void Image_Rotate(int nAngle);
 
-void Tool_FillDown(int x, int y, BOOL left);
-void Tool_FillMove(int x, int y, BOOL left);
-void Tool_FillUp(int x, int y, BOOL left);
-
-void Tool_EraserDown(int x, int y, BOOL left);
-void Tool_EraserMove(int x, int y, BOOL left);
-void Tool_EraserUp(int x, int y, BOOL left);
-
-void Tool_ColorPickDown(int x, int y, BOOL left);
-void Tool_ColorPickMove(int x, int y, BOOL left);
-void Tool_ColorPickUp(int x, int y, BOOL left);
-
-void Tool_SelectDown(int x, int y, BOOL left);
-void Tool_SelectMove(int x, int y, BOOL left);
-void Tool_SelectUp(int x, int y, BOOL left);
-
-void Tool_FreeSelDown(int x, int y, BOOL left);
-void Tool_FreeSelMove(int x, int y, BOOL left);
-void Tool_FreeSelUp(int x, int y, BOOL left);
-
-void Tool_ZoomDown(int x, int y, BOOL left);
-void Tool_ZoomMove(int x, int y, BOOL left);
-void Tool_ZoomUp(int x, int y, BOOL left);
-
-void Tool_BrushDown(int x, int y, BOOL left);
-void Tool_BrushMove(int x, int y, BOOL left);
-void Tool_BrushUp(int x, int y, BOOL left);
-
-void Tool_AirBrushDown(int x, int y, BOOL left);
-void Tool_AirBrushMove(int x, int y, BOOL left);
-void Tool_AirBrushUp(int x, int y, BOOL left);
-
-void Tool_TextDown(int x, int y, BOOL left);
-void Tool_TextMove(int x, int y, BOOL left);
-void Tool_TextUp(int x, int y, BOOL left);
-
-void Tool_BezierDown(int x, int y, BOOL left);
-void Tool_BezierMove(int x, int y, BOOL left);
-void Tool_BezierUp(int x, int y, BOOL left);
-
-void Tool_ShapeDown(int x, int y, BOOL left);
-void Tool_ShapeMove(int x, int y, BOOL left);
-void Tool_ShapeUp(int x, int y, BOOL left);
-
-void Tool_RRectDown(int x, int y, BOOL left);
-void Tool_RRectMove(int x, int y, BOOL left);
-void Tool_RRectUp(int x, int y, BOOL left);
+HBITMAP CopyBitmapPart(HDC hdcSrc, int x, int y, int cx, int cy);
 
 #endif

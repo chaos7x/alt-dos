@@ -285,7 +285,7 @@ abgedeckt.
 | `win32/crt/` -> `CRTDLL.DLL` | C-Laufzeit, eigener Code: Texte, Dateien, `printf`/`scanf`, Zeit, Rechnen (`crtasm.asm`, x87), Ausnahmen |
 | `win32/cctl/` -> `COMCTL32.DLL` | Statuszeile, Werkzeugleiste, Kurzhinweise, Auf/Ab-Feld, Fortschritt, Schieberegler, Bildlisten (`ImageList_*`) |
 | `win32/k32ut.c`, `gui/w32ut.c` | Universal Thunk (`UTRegister`, `UTUnRegister`, `UTSelectorOffsetToLinear`, `UTLinearToSelectorOffset`) |
-| `win32/k32lz.c` | LZ32 (SZDD), `SHBrowseForFolder`, `SHGetPathFromIDList` |
+| `win32/k32lz.c` | LZ32 (SZDD), `SHGetPathFromIDList` (die Ordnerwahl steht seit C4 in `win32/gdi/gdibrows.c`) |
 | `gui/w32mm.c` | WINMM (Klang, MIDI, Zeitgeber, `mmio`), Drucker (WINSPOOL), Netzlaufwerke (MPR) |
 | `gui/w32dde.c` | DDEML |
 | `gui/w32msg.c`, `w32thk.asm` | dazu Haken (`SetWindowsHookEx`) und Rückrufe der DDEML |
@@ -724,8 +724,8 @@ laufen. Aufrufe mit nur einfachen Werten gehen jetzt wieder direkt
 
 Die Threads selbst kosten also je Aufruf nichts. Das Ziel „höchstens 5 %
 schlechter als die ersten Zahlen“ ist für `GetClientRect` und `SendMessage`
-**nicht** erreicht, das ist die Folge von W2 und bleibt offen. `Rectangle`
-liegt auf dem 386 mit 6 % knapp darüber.
+**nicht** erreicht, das ist die Folge von W2 (seit C4 behoben bzw. verkürzt, siehe
+„Stand C4“). `Rectangle` liegt auf dem 386 mit 6 % knapp darüber.
 
 ### Was Prüfung und Programme gezeigt haben
 
@@ -759,11 +759,106 @@ weiter mit einer eigenen Meldung zur Registry ab.
 - `SuspendThread` hält an der nächsten Abgabestelle an, nicht sofort.
 - Die fünf fremden Programme außer PolyView sind nur gestartet, nicht bedient.
 
+## Stand C4: Shell, Kurven, Bilder und Tempo (26.12.2026)
+
+Auftrag des Nutzers: „Fremde Programme durchtesten“ und „nimm b und c noch
+mitt.“, also dazu die Stufe C4 und das Tempo der einfachen Aufrufe.
+
+### Was dazugekommen ist
+
+| Teil | Datei | Inhalt |
+|---|---|---|
+| Ordnerwahl | `win32/gdi/gdibrows.c` | `SHBrowseForFolder` als Baum (`SysTreeView32`) mit Arbeitsplatz, Laufwerken und Ordnern; Statuszeile, Eingabefeld, Dateien, Rückruf des Programms (`BFFM_*`) |
+| Pfade und Kurven | `win32/gdi/gdipath.c` | `BeginPath` bis `WidenPath`, Bögen als Bézierkurven, Umrisse von TrueType-Schrift, `PathToRegion`, `SelectClipPath`; `CreatePolygonRgn` und `CreatePolyPolygonRgn` richtig statt als umschließendes Rechteck |
+| Bilder (EMF) | `win32/gdi/gdiwmf.c`, `win32/gdi/gdiemf.c` | Eigene Aufzeichnungen bestehen jetzt aus echten EMF-Sätzen, auch andere Programme können sie lesen; Pfade, Kurven und Kommentare werden mit aufgezeichnet; der Abspieler kennt Pfade, Regionen, Flutfüllen, Bogen und `SetDIBitsToDevice` |
+| Aufzeichner | `gui/g16x.c`, `gui/ttf.c`, `gui/w32w95.c` | schreibt mit, was ins DC gezeichnet würde; `W32GDI.DLL` holt es über den internen Eintrag `W32Path` ab |
+
+`W32GDI.DLL` ist dadurch von 34 auf 59 KB gewachsen. Sie wird erst geladen,
+wenn ein Programm eine dieser Funktionen ruft.
+
+**W-Funktionen**: Von 96 PE-Dateien der Stichprobe verlangt keine eine, die
+fehlt. Es kam deshalb keine dazu.
+
+### Tempo
+
+`GetClientRect` und `SendMessage` gehen jetzt ebenfalls den kurzen Weg
+(`w32_fast`, `gui/w32thk.asm`). `W32TEST /M` in 86Box, in µs:
+
+| | 386DX/40: W1 | vor C4 | jetzt | P3B-F: W1 | vor C4 | jetzt |
+|---|---|---|---|---|---|---|
+| `IsWindow` | 19,8 | 19,1 | 19,9 | 0,82 | 0,86 | 0,90 |
+| `GetClientRect` | 33,6 | 79,4 | 29,3 | 1,47 | 3,6 | 1,25 |
+| `SendMessage` an sich | 89,7 | 165 | 101 | 3,82 | 7,6 | 4,44 |
+| `Rectangle` | 613 | 649 | 608 | 60,2 | 59,6 | 59,6 |
+| `TextOut` | 1.058 | 1.111 | 1.111 | 66,1 | 68,1 | 68,1 |
+
+`GetClientRect` ist jetzt schneller als in W1. `SendMessage` bleibt 13 bis
+16 % darüber: Seit W2 wird jede Nachricht an eine 32-Bit-Prozedur vermerkt,
+damit Nachrichten mit Zeigern richtig zurückkommen. `TextOut` liegt 3 bis 5 % über
+W1.
+
+### Fremde Programme
+
+Einmal bedient (Datei öffnen oder anlegen, ändern, Dialoge, beenden), in QEMU
+mit 16 MB: PolyView, UltraEdit, OttoSource, Icon-Board, FontChart, CalcIt,
+WinImage 3.0, EcoPad32, TopSide32, KazStamp, Chores & Rewards. Das sind elf,
+verlangt waren zehn.
+
+Laufen nicht:
+
+| Programm | Grund |
+|---|---|
+| GLEANING | `MSVCRT20.DLL` fehlt, die bringt das Archiv nicht mit |
+| ADVENT | braucht die Laufzeit von Visual Basic |
+| SPRANIM, Ladybug | brauchen `WING32.DLL` von Microsoft |
+| RSU32, EASYICON, NT95 | verhalten sich unter Wine 9.0 genauso |
+| ARCHIE | Konsolenprogramm (zurückgestellt) |
+
+### Was dabei gefunden und behoben wurde
+
+- **Icon-Board**: Eine Schrift, die es nicht gibt, wird wie unter Windows 95
+  durch Arial, Times New Roman oder Courier New ersetzt, nicht durch die
+  feste Schrift „System“ wie unter Windows 3.1.
+- **KazStamp**: `CreateDC` mit leerem Treibernamen, der Name des Druckers
+  genügt. Querformat aus `DEVMODE` zählt.
+- **FontChart** (Delphi): Steuerelemente zeichnen bei `WM_PAINT` in das DC, das
+  in `wParam` steht. Vorher blieb das Zahlenfeld leer.
+- **Steuerelemente von Windows 95**, nur für 32-Bit-Programme: Knöpfe mit Symbol
+  oder Bitmap, mehrzeilig oder als Schalter (`BS_PUSHLIKE`), `BM_CLICK`,
+  `BM_SETIMAGE`; Bilder in Textfeldern (`SS_BITMAP`, `STM_SETIMAGE`),
+  `SS_NOTIFY`, eingravierte Linien.
+- `EM_SETRECT` begrenzt den Text in mehrzeiligen Feldern (vorher ohne Wirkung).
+- `CB_SETCURSEL` markiert den Text, wenn das Feld den Fokus hat.
+- Textfelder brechen nicht mehr um, nur weil Leerzeichen am Ende überstehen.
+- Speicher gehört dem Programm, nicht dem Thread, der ihn anfordert
+  (`h_mine`).
+- `PolyPolygon` schließt offene Ringe unter Win32 von selbst.
+
+### Geprüft
+
+`W32GTEST` hat jetzt 181 Werte (vorher 95), Sollwerte aus Wine 9.0. Von Hand
+gesetzt sind die Bildzeilen, bei denen eine Reihe oder wenige Punkte
+abweichen, weil Ellipsen und Füllungen wie unter Windows 3.1 gezeichnet
+werden (`tests/win32/vergleich.py`). K, U, G, A, V, L, O, C, T und R in QEMU und in
+86Box (386DX/40 mit 4 MB, P3B-F) ohne Abweichung, N in QEMU; C in 86Box ohne
+Argumente, daher ohne die Werte `args`. Win16-Testreihe in QEMU: 0 ungeklärt.
+
+### Grenzen
+
+- Eine Region hat höchstens 48 Rechtecke (16-Bit-GDI). Wer auf einen runden
+  oder schrägen Pfad beschneidet, sieht Stufen.
+- Umrisse gibt es nur von TrueType-Schriften, nicht von Bitmapschriften.
+- EMF: `MaskBlt`, `PlgBlt` und Verläufe spielt der Abspieler nicht. Die 16-Bit-GDI
+  rechnet mit 16 Bit, größere Koordinaten werden beim Aufzeichnen begrenzt.
+- In der Ordnerwahl gibt es kein Netzwerk und keinen Knopf für neue Ordner.
+- Die elf Programme sind einmal bedient, nicht im Alltag erprobt, und nur in
+  QEMU.
+
 ## Windows-95-Programme (Win32c)
 
 Konzept vom 26.12.2026, Auftrag des Nutzers („Lücken und Konzept“). Nur
 6.8, nur `main`. **C1 bis C3 sind umgesetzt** (oben „Stand C1 und C2“ und
-„Stand C3“), der Text hier ist der Stand davor. C4 und C5 sind offen. Gemessen ist, was als
+„Stand C3“), **C4 ebenso** („Stand C4“), der Text hier ist der Stand davor. C5 ist offen. Gemessen ist, was als
 gemessen dasteht, alles andere ist geschätzt. „Win32c“ nannte Microsoft den
 Teil der Win32-Schnittstelle, den Windows 95 kann.
 
@@ -1010,7 +1105,7 @@ jedes auf einmal „Windows 95“ zu sehen bekommen.
 | **C1 Kleine Funktionen** (fertig 26.12.2026) | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 30 der 66 Programme finden alle Funktionen |
 | **C2 Lange Namen** (fertig 26.12.2026) | Dateidienste über die FAPI, Dialoge, Laufwerksangaben | 600–900 Zeilen | WinZip packt ein Archiv mit langen Namen richtig aus, HTML Notepad speichert so |
 | **C3 Threads** (fertig 26.12.2026) | Umschlag je Thread, Umschaltung, Unterbrechen, Warten und Sperren, Version 4.0 nach dem Kopf der EXE | 1.500–2.500 Zeilen, kleiner Teil im Kernel | eigenes `W32TTEST` gleich Wine; ein rechnender Thread lässt das Fenster bedienbar; Win16-Testreihe und alle bisherigen Prüfprogramme unverändert, Zahlen aus W0 höchstens 5 % schlechter |
-| **C4 Shell und Rest** | `SHBrowseForFolder`, Pfade und Bézier, EMF vollständig, W-Funktionen nach Bedarf | 1.500–3.000 Zeilen | 10 fremde Programme der Stichprobe einmal ganz bedient |
+| **C4 Shell und Rest** (fertig 26.12.2026) | `SHBrowseForFolder`, Pfade und Bézier, EMF vollständig, W-Funktionen nach Bedarf | 1.500–3.000 Zeilen | 10 fremde Programme der Stichprobe einmal ganz bedient |
 | **C5 Word 95**, danach das übrige Office 95 | was die Messung dann zeigt | nicht schätzbar | Word 95 öffnet, speichert und druckt auf dem 386DX/40 mit 16 MB |
 
 Nach jeder Stufe lässt sich aufhören. C1 und C2 sind voneinander unabhängig

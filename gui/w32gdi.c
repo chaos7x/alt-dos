@@ -82,12 +82,72 @@ static DWORD __far __cdecl g_GetObject(DWORD o, DWORD n, DWORD p)
     PUT(p, b, k);
     return k;
 }
+/* Unbekannte Familie wie Windows 95: Ersatz nach lfPitchAndFamily, sonst
+   Arial. Windows 3.1 (und damit die Oberflaeche) nimmt "System" in fester
+   Groesse - Icon-Board: Titel in Brush Script winzig statt gross */
+int tt_find(LPCSTR fam, BYTE style);
+static HFONT mk_font(BYTE *a)
+{
+    static const char __far bek[] = "System\0Fixedsys\0Terminal\0";
+    const char __far *t = bek, __far *n = "Arial";
+    if (a[18] && tt_find((LPCSTR)(a + 18), 0) < 0) {
+        while (*t && fstricmp(t, (LPCSTR)(a + 18)))
+            while (*t++)
+                ;
+        if (!*t) {
+            if ((a[17] & 0xF0) == 0x30 || (a[17] & 3) == 1)
+                n = "Courier New";
+            else if ((a[17] & 0xF0) == 0x10)
+                n = "Times New Roman";
+            fstrncpy((LPSTR)(a + 18), n, 32);
+        }
+    }
+    return CreateFontIndirect(a);
+}
 static DWORD __far __cdecl g_CreateFontIndirect(DWORD p)
 {
     BYTE a[50];
     w32_get(S_LF, a, p);
-    return CreateFontIndirect(a);
+    return mk_font(a);
 }
+static DWORD __far __cdecl g_CreateFont(DWORD h, DWORD w, DWORD e, DWORD o, DWORD wt, DWORD it, DWORD ul, DWORD so,
+                                        DWORD cs, DWORD op, DWORD cp, DWORD q, DWORD pf, DWORD name)
+{
+    BYTE a[50];
+    fmemset((void FAR *)a, 0, 50);
+    ((WORD *)a)[0] = (WORD)h; ((WORD *)a)[1] = (WORD)w; ((WORD *)a)[2] = (WORD)e;
+    ((WORD *)a)[3] = (WORD)o; ((WORD *)a)[4] = (WORD)wt;
+    a[10] = (BYTE)it; a[11] = (BYTE)ul; a[12] = (BYTE)so; a[13] = (BYTE)cs;
+    a[14] = (BYTE)op; a[15] = (BYTE)cp; a[16] = (BYTE)q; a[17] = (BYTE)pf;
+    if (name)
+        w32_str(ENV->dsel, name, (void FAR *)(a + 18), 32);
+    return mk_font(a);
+}
+/* CreateDC/CreateIC: bei Win32 darf der Treiber leer sein, der Drucker
+   allein genuegt (KazStamp: "Printer selected is not valid"); ausserdem
+   zaehlt das DEVMODE (Querformat) */
+HDC API CreateDC(LPCSTR drv, LPCSTR dev, LPCSTR prt, LPVOID init);
+HDC API CreateIC(LPCSTR drv, LPCSTR dev, LPCSTR prt, LPVOID init);
+static HDC mk_dc(DWORD drv, DWORD dev, DWORD prt, DWORD init, int ic)
+{
+    char a[40], b[64], c[80];
+    BYTE dm[80];
+    LPCSTR d = drv ? w32_text(drv, a, sizeof(a)) : 0, v = dev ? w32_text(dev, b, sizeof(b)) : 0;
+    LPCSTR p = prt ? w32_text(prt, c, sizeof(c)) : 0;
+    WORD n = 0;
+    if (d && v && *v && (!*d || !fstricmp(d, "WINSPOOL")))
+        d = 0;
+    if (init) {
+        fmemset((void FAR *)dm, 0, sizeof(dm));
+        GET(init, dm, 40);
+        n = *(WORD *)(dm + 36);
+        if (n >= 54)
+            GET(init, dm, n > 68 ? 68 : n);
+    }
+    return ic ? CreateIC(d, v, p, n >= 54 ? dm : 0) : CreateDC(d, v, p, n >= 54 ? dm : 0);
+}
+static DWORD __far __cdecl g_CreateDC(DWORD a, DWORD b, DWORD c, DWORD d) { return mk_dc(a, b, c, d, 0); }
+static DWORD __far __cdecl g_CreateIC(DWORD a, DWORD b, DWORD c, DWORD d) { return mk_dc(a, b, c, d, 1); }
 static DWORD __far __cdecl g_CreatePenIndirect(DWORD p)
 {
     BYTE a[10];
@@ -560,25 +620,38 @@ static DWORD __far __cdecl g_Polygon(DWORD dc, DWORD p, DWORD n)
     seg_del(s);
     return r;
 }
-static DWORD polypoly(DWORD dc, DWORD p, DWORD c, DWORD n, DWORD mode, int rgn)
+static DWORD __far __cdecl g_PolyPolygon(DWORD dc, DWORD p, DWORD c, DWORD n)
 {
-    WORD cs = nums(c, n), s, i, r = 0;
+    WORD cs = nums(c, n), s, z, i, k, r = 0;
     DWORD sum = 0;
     if (!cs)
         return 0;
     for (i = 0; i < (WORD)n; i++)
         sum += ((WORD FAR *)MKFP(cs, 0))[i];
     if ((s = nums(p, sum * 2)) != 0) {
-        r = rgn ? CreatePolyPolygonRgn(MKFP(s, 0), MKFP(cs, 0), (short)n, LOWORD(mode)) :
-                  PolyPolygon(LOWORD(dc), MKFP(s, 0), MKFP(cs, 0), (short)n);
+        /* Win32 schliesst die Ringe selbst, Windows 3.1 nicht (gdi.c) */
+        if (sum + n < 16000 && (z = seg_new((WORD)(sum + n) * 4)) != 0) {
+            DWORD FAR *a = MKFP(s, 0), FAR *b = MKFP(z, 0);
+            for (i = 0; i < (WORD)n; i++) {
+                WORD FAR *m = (WORD FAR *)MKFP(cs, 0) + i;
+                k = *m;
+                if (!k)
+                    continue;
+                fmemcpy(b, a, k * 4);
+                b += k;
+                if (a[0] != a[k - 1]) {
+                    *b++ = a[0];
+                    ++*m;
+                }
+                a += k;
+            }
+            r = PolyPolygon(LOWORD(dc), MKFP(z, 0), MKFP(cs, 0), (short)n);
+            seg_del(z);
+        }
         seg_del(s);
     }
     seg_del(cs);
     return r;
-}
-static DWORD __far __cdecl g_PolyPolygon(DWORD dc, DWORD p, DWORD c, DWORD n)
-{
-    return polypoly(dc, p, c, n, 0, 0);
 }
 static DWORD __far __cdecl g_PolyPolyline(DWORD dc, DWORD p, DWORD c, DWORD n)
 {
@@ -589,19 +662,6 @@ static DWORD __far __cdecl g_PolyPolyline(DWORD dc, DWORD p, DWORD c, DWORD n)
         r &= g_Polyline(dc, p, k) != 0;
         p += k * 8;
     }
-    return r;
-}
-static DWORD __far __cdecl g_CreatePolyPolygonRgn(DWORD p, DWORD c, DWORD n, DWORD mode)
-{
-    return polypoly(0, p, c, n, mode, 1);
-}
-static DWORD __far __cdecl g_CreatePolygonRgn(DWORD p, DWORD n, DWORD mode)
-{
-    WORD s = nums(p, n * 2), r;
-    if (!s)
-        return 0;
-    r = CreatePolygonRgn(MKFP(s, 0), (short)n, LOWORD(mode));
-    seg_del(s);
     return r;
 }
 static DWORD lpdp(DWORD dc, DWORD p, DWORD n, int dir)
@@ -763,6 +823,9 @@ static DWORD __far __cdecl g_PlayMetaFileRecord(DWORD dc, DWORD tab, DWORD mr, D
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_gditab[] = {      /* GDI32                  */
     F("GetObjectA", g_GetObject, 3),
+    F("CreateDCA", g_CreateDC, 4),
+    F("CreateICA", g_CreateIC, 4),
+    F("CreateFontA", g_CreateFont, 14),
     F("CreateFontIndirectA", g_CreateFontIndirect, 1),
     F("CreatePenIndirect", g_CreatePenIndirect, 1),
     F("CreateBrushIndirect", g_CreateBrushIndirect, 1),
@@ -795,8 +858,6 @@ const struct w32imp __far w32_gditab[] = {      /* GDI32                  */
     F("Polygon", g_Polygon, 3),
     F("PolyPolygon", g_PolyPolygon, 4),
     F("PolyPolyline", g_PolyPolyline, 4),
-    F("CreatePolygonRgn", g_CreatePolygonRgn, 3),
-    F("CreatePolyPolygonRgn", g_CreatePolyPolygonRgn, 4),
     F("LPtoDP", g_LPtoDP, 3),
     F("DPtoLP", g_DPtoLP, 3),
     F("SetBrushOrgEx", g_SetBrushOrgEx, 4),
