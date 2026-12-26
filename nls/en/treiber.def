@@ -111,7 +111,8 @@ REM Gravis Ultrasound, also MAX: /A:220 /I:7 /D:1 by hand
 @treiber SB16.SYS
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
 REM set by hand, /NOFM /NOMPU /NOAWE turn off, /MPU = MIDI to the MPU-401
-REM instead of the AWE synthesizer, /AWETEST test tone of the AWE
+REM instead of the AWE synthesizer, /AWETEST test tone of the AWE, /P:9 IRQ
+REM of a separate MPU-401 for MIDI input (all sound drivers)
 @text
 REM Network: first the card, then TCPIP. SETUP enters the one it finds.
 @treiber RTL8139.SYS

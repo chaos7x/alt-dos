@@ -171,7 +171,8 @@ REM DEVICE=GUS.SYS
 @treiber SB16.SYS TON AN
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
 REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401
-REM statt an den AWE-Synthesizer, /AWETEST Probeton der AWE
+REM statt an den AWE-Synthesizer, /AWETEST Probeton der AWE, /P:9 Interrupt
+REM einer eigenen MPU-401 fuer den MIDI-Eingang (alle Tontreiber)
 DEVICE=SB16.SYS
 @text
 REM Netz: erst die Karte, dann TCPIP. SETUP traegt die gefundene ein.

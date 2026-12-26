@@ -865,6 +865,8 @@ Treiber spielt einen Datenstrom.
 | `AR_RECSTART` (13) | Aufnahme beginnen, Format wie `AR_CHECK` |
 | `AR_READ` (14) | Aufnahme abholen; wartet auf den ersten Abschnitt |
 | `AR_RECSTOP` (15) | Aufnahme beenden, `result` = verlorene Abschnitte |
+| `AR_MIDIIN` (16) | MIDI-Eingang an (`a1` = 1, Puffer leer) oder aus (0), `result` = verlorene Bytes; nur mit `AUDCAP_MIDIIN` (ab 6.8) |
+| `AR_MIDIREAD` (17) | empfangene MIDI-Bytes holen, wartet nie, `result` = Bytes |
 
 `AR_WRITE` und `AR_READ` schlafen auf den Interrupt der Karte. In dieser
 Zeit kann `AR_STOP` kommen: es weckt den Schläfer, und der kehrt mit dem

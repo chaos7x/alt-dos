@@ -659,7 +659,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   | `GUS.SYS` | Gravis Ultrasound, 3.7, MAX | Ton im Speicher der Karte (GF1-Stimmen), Aufnahme nur 8 Bit, keine FM, kein GF1-Synthesizer für MIDI |
 
   `/A:` Port, `/I:` IRQ, `/D:` DMA von Hand; `/NOFM`, `/NOMPU` wie bei
-  SB16.SYS. Nur einer kann geladen sein (`DH_AUDREG` mit BX = 1), der
+  SB16.SYS. `/P:n` nennt den eigenen Interrupt einer MPU-401 für den
+  MIDI-Eingang (`docs/MULTIMEDIA.md` „Stufe 5“; SB16, ESS1688 und GUS
+  brauchen ihn nicht, PAS16 wird nur alle 10 ms abgefragt). Nur einer kann geladen sein (`DH_AUDREG` mit BX = 1), der
   erste gilt – in `tools/treiber.def` stehen die vier deshalb vor
   SB16.SYS. SETUP entlädt vor der Tonsuche SB16.SYS (Diskette 1 lädt ihn
   immer; nicht bei einer SB16/AWE) und lädt ihn wieder, wenn keiner der

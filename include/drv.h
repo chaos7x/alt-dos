@@ -243,7 +243,7 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0103      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x0104      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -488,6 +488,11 @@ struct drv_ioc {
 #define AR_READ         14          /* sel:off, len -> result = Bytes (wartet
                                        auf den ersten vollen Abschnitt)  */
 #define AR_RECSTOP      15          /* -> result = verlorene Abschnitte  */
+/* MIDI-Eingang (6.8, nur wenn AR_CAPS AUDCAP_MIDIIN meldet) */
+#define AR_MIDIIN       16          /* a1 = 1 Empfang an (Puffer leer), 0 aus
+                                       -> result = verlorene Bytes       */
+#define AR_MIDIREAD     17          /* sel:off, len -> result = Bytes; wartet
+                                       nie (0 = nichts da)               */
 
 #pragma pack(pop)
 

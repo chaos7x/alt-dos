@@ -104,6 +104,9 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define AudRecOpen(f)       F2(FAPI_AUDIO, AUD_RECOPEN, (unsigned short)(f))   /* 6.6 */
 #define AudRead(b, n)       fapi_call(FAPI_AUDIO, AUD_READ, (unsigned short)(b), (n))
 #define AudRecClose()       F2(FAPI_AUDIO, AUD_RECCLOSE, 0)
+#define AudMidiInOpen()     F2(FAPI_AUDIO, AUD_MIDIINOPEN, 0)     /* 6.8 */
+#define AudMidiRead(b, n)   F3(FAPI_AUDIO, AUD_MIDIREAD, (unsigned short)(b), n)
+#define AudMidiInClose()    F2(FAPI_AUDIO, AUD_MIDIINCLOSE, 0)
 #define FmOpen()            F2(FAPI_AUDIO, AUD_FMOPEN, 0)
 #define FmWrite(r, n)       fapi_call(FAPI_AUDIO, AUD_FMWRITE, (unsigned short)(r), (n))
 #define FmClose()           F2(FAPI_AUDIO, AUD_FMCLOSE, 0)
