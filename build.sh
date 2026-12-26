@@ -183,8 +183,8 @@ K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
 K4MODS="loop vio net redir dem vdd ufs panic cdra cfgboot biosdisk vesa boxld"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
-K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg gpt"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem nls comreg gpt boxcode k2thunk; do
+K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg comirq gpt"
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld joy nbq vmem nls comreg comirq gpt boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
