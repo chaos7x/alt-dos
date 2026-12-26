@@ -274,8 +274,8 @@ versteckten Fenstern 0.
 **WinImage 2.20 und SPlot 3.1 laufen.** WinImage liest, schreibt und
 formatiert Disketten, das Abbild ist bitgleich. SPlot lässt sich mit seinem
 eigenen Setup einrichten, zeichnet, druckt, zeigt Hilfe und Kurzhinweise.
-Der Umfang des Originals (Win32s 1.30) ist seit W4 und WSOCK32 (26.12.2026) bis auf
-RICHED32 abgedeckt.
+Der Umfang des Originals (Win32s 1.30) ist seit W4, WSOCK32 und RICHED32 (26.12.2026)
+abgedeckt.
 
 ### Die Teile
 
@@ -293,7 +293,8 @@ RICHED32 abgedeckt.
 `CRTDLL.DLL` 46 KB, `COMCTL32.DLL` 41 KB. CRTDLL und COMCTL32 lädt der Lader
 nur, wenn ein Programm sie braucht; ein Programm darf eine eigene Fassung
 mitbringen. Sie liegen in `\DOS\SYSTEM`, auf der Platte sofort, bei den
-Setup-Disketten auf Diskette 6.
+Setup-Disketten auf Diskette 6 (WSOCK32, VERSION und RICHED32 seit
+26.12.2026 auf Diskette 3, die 6 war voll).
 
 - **Universal Thunk arbeitet mit Kopien.** Selektoren auf das Fenster eines
   Win32-Programms verweigert der Kernel. Speicher, den ein Programm mit
@@ -463,6 +464,46 @@ Einstellungen und Seitenansicht nur in QEMU, ebenso W32KTEST, W32UTEST,
 W32CTEST, W32VTEST, W32OTEST und die Win16-Testreihe, alle ohne neue
 Abweichung.
 
+## Stand RICHED32: formatierter Text (26.12.2026)
+
+`RICHED32.DLL` stellt die Fensterklasse `RICHEDIT` bereit, das Textfeld mit
+Schriften, Farben, Absätzen und RTF (Rich Edit 1.0). Eigener Code nach der
+veröffentlichten Beschreibung, 37 KB. **Ein fremdes Programm, das es unter
+Win32s braucht, war nicht zu finden**; geprüft ist es daher nur mit dem
+eigenen Prüfprogramm.
+
+| Datei | Inhalt |
+|---|---|
+| `win32/rich/richtext.c` | Text am Stück, Formate als Läufe daneben, Rückgängig (ein Schritt, wie 1.0) |
+| `win32/rich/richline.c` | Umbruch (nur ab dem geänderten Absatz), Zeichnen, Lage und Zeichen, `EM_FORMATRANGE` |
+| `win32/rich/richrtf.c` | RTF und Text lesen und schreiben, Zwischenablage (Text und „Rich Text Format“) |
+| `win32/rich/richmain.c` | Nachrichten, Tasten, Maus, Schieber, Meldungen |
+
+- **Kann**: Schrift, Größe, Farbe, fett, kursiv, unterstrichen,
+  durchgestrichen, hoch und tief, geschützter Text; Einzüge, Ausrichtung,
+  Tabulatoren, Aufzählungspunkte; Suchen, Laden und Speichern über
+  `EM_STREAMIN`/`EM_STREAMOUT`, alle Meldungen (`EN_SELCHANGE`,
+  `EN_PROTECTED`, `EN_MSGFILTER`, `EN_REQUESTRESIZE` …).
+- **Absatzenden** bleiben, wie sie kamen (CR LF, CR, LF, CR CR LF), und
+  zählen mit ihrer Länge, wie in 1.0.
+- **Grenzen**: keine Objekte und Bilder im Text (`IRichEditOle` meldet immer 0
+  Objekte, Bilder im RTF fallen weg); Tabellen werden zu Text mit
+  Tabulatoren; ein eigener Umbruch (`EM_SETWORDBREAKPROC`), das Zielgerät von
+  `EM_SETTARGETDEVICE` und Ziehen mit der Maus fehlen.
+
+### Geprüft
+
+`\DEMO\W32RTEST.EXE` (`tests/win32/w32rtest.c`): 185 Werte wie Wine 9.0
+(`soll-r.txt`), in QEMU und in 86Box (386DX/40 mit 4 MB, P3B-F). Wo Wine von
+der Beschreibung abweicht oder nichts tut (geschützter Text, `EN_MAXTEXT`,
+Wortgrenzen, Pfeil nach rechts am Zeilenende), steht `#` vor der Zeile, sie
+zählt nicht. Mit `/S` bleibt das Fenster stehen: Tippen, Markieren, Kopieren,
+Einfügen und Rollen auf allen drei Maschinen angesehen. Seiten umbrechen nur
+am Bildschirm geprüft, nicht auf Papier.
+
+Nebenfund: Strg+C kam in der Oberfläche nicht an, solange kein eigenes
+Programm (Programm-Manager) lief – `docs/GUI-NATIV.md`.
+
 ## Was Win32s ist
 
 Eine Erweiterung von Microsoft (1993–1996, zuletzt 1.30c) für
@@ -611,7 +652,7 @@ W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 | **W1 Kern** (fertig 25.12.2026) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
 | **W2 USER/GDI** (fertig 25.12.2026) | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32 | **FreeCell spielbar**, MIDI JukeBox 2 startet |
 | **W3 Breite** (fertig 25.12.2026, WSOCK32 26.12.2026) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen, dazu NCSA Mosaic |
-| **W4 Kür** (OLE fertig 25.12.2026, ohne RICHED32) | OLE32/OLEAUT32/OLEDLG über unser OLE 2, RICHED32 | **TechGraf** läuft; Photoshop 3.0.4 nicht geprüft |
+| **W4 Kür** (OLE fertig 25.12.2026, RICHED32 26.12.2026) | OLE32/OLEAUT32/OLEDLG über unser OLE 2, RICHED32 | **TechGraf** läuft; Photoshop 3.0.4 nicht geprüft |
 
 Nach jeder Stufe lässt sich aufhören, ohne dass etwas Halbes übrig bleibt.
 Mit W2 gibt es das erste vorzeigbare Ergebnis, mit W3 ist Win32s

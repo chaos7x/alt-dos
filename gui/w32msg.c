@@ -255,7 +255,7 @@ static WORD m32of(HWND h, WORD m, DWORD lp)
     if (m < 0x400 || m > 0x423 || !GetClassName(h, c, sizeof(c)))
         return m;
     m -= 0x400;
-    if (!fstricmp(c, "EDIT"))
+    if (!fstricmp(c, "EDIT") || !fstricmp(c, "RICHEDIT"))
         return m <= 34 ? EM32 + m : m + 0x400;
     if (!fstricmp(c, "BUTTON"))
         return m <= 4 ? BM32 + m : m + 0x400;

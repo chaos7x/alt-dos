@@ -1,0 +1,214 @@
+dll 1
+fenster 1
+start limit 32767 zeilen 1 mod 0 optionen 40 maske 0
+settext 1
+a.text 48 48 Erste Zeile\r\nzweite\nDritte Zeile, Wort_a\r\n\r\nEnde
+a.zeilen 5 mod 0
+a.zeile0 hol 13 Erste Zeile\r\n
+a.zeile0 index 0 laenge 11
+a.zeile1 hol 7 zweite\n
+a.zeile1 index 13 laenge 6
+a.zeile2 hol 22 Dritte Zeile, Wort_a\r\n
+a.zeile2 index 20 laenge 20
+a.zeile3 hol 2 \r\n
+a.zeile3 index 42 laenge 0
+#a.zeile4 hol 6 Ende\r\n
+a.zeile4 index 44 laenge 4
+a.zeile5 hol 0 
+a.zeile5 index -1 laenge 0
+a.zeilevon 0: 0 0
+a.zeilevon 5: 0 0
+a.zeilevon 10: 0 0
+a.zeilevon 15: 1 1
+a.zeilevon 20: 2 2
+a.zeilevon 25: 2 2
+a.zeilevon 30: 2 2
+a.zeilevon 35: 2 2
+a.zeilevon 40: 2 2
+a.zeilevon 45: 4 4
+b.sel 3-8 typ 5, 5 te Ze
+b.getsel 80003 3 8
+c.sel 6-15 typ 5, 9 Zeile\r\nzw
+d.sel 11-11 typ 0, 0 
+e.sel 2-4 typ 5, 2 st
+f.leer 0
+g.bereich 10 Zeile\r\nzwe
+h.text 47 47 Neue Zeile\r\nzweite\nDritte Zeile, Wort_a\r\n\r\nEnde
+h.sel 4-4 typ 0, 0 
+h.mod -1 undo 1
+h.zurueck 1
+i.text 48 48 Erste Zeile\r\nzweite\nDritte Zeile, Wort_a\r\n\r\nEnde
+i.undo 0
+i.mod 0
+j.text 52 52 Erste\nX\r\n Zeile\r\nzweite\nDritte Zeile, Wort_a\r\n\r\nEnde
+k.lage zeile gleich 1 rechts davon 1
+k.zeichen 3
+k.zeile2 1 1
+suchen0 4: 4-8, 4
+suchen1 42: 42-46, 42
+suchen2 4: 4-8, 4
+suchen3 4: 4-8, 4
+suchen4 19: 19-23, 19
+suchen5 4: 4-8, 4
+suchen6 19: 19-23, 19
+suchen7 0: 0-3, 0
+suchen8 -1: -1--1, -1
+suchen9 27: 27-30, 27
+#wort 0: links 0 rechts 0 trenner 0
+#wort 1: links 0 rechts 0 trenner 0
+#wort 2: links 0 rechts 0 trenner 0
+#wort 3: links 0 rechts 0 trenner 0
+#wort 4: links 0 rechts 0 trenner 0
+#wort 5: links 0 rechts 0 trenner 0
+#wort 6: links 0 rechts 0 trenner 0
+#wort 7: links 0 rechts 0 trenner 0
+#wort 8: links 0 rechts 0 trenner 0
+#wort 9: links 0 rechts 0 trenner 0
+#wort 10: links 0 rechts 0 trenner 0
+#wort 11: links 0 rechts 0 trenner 0
+#schrift 0
+schrift.zeichen 0-0 maske f000001f eff 40000000 h 300 off 0 farbe 000000 Arial
+f1.zeichen 0-4 maske f000001f eff 40000000 h 200 off 0 farbe 000000 Arial
+f2.zeichen 5-9 maske f000001f eff 40000001 h 200 off 0 farbe 000000 Arial
+f2.zeichen 0-9 maske f000001e eff 40000000 h 200 off 0 farbe 000000 Arial
+f2.zeichen 9-9 maske f000001f eff 40000001 h 200 off 0 farbe 000000 Arial
+f2.zeichen 5-5 maske f000001f eff 40000000 h 200 off 0 farbe 000000 Arial
+f3.zeichen 0-14 maske f000001e eff 00000000 h 480 off 0 farbe 030201 Arial
+f3.zeichen 0-20 maske 3000001e eff 00000000 h 0 off 0 farbe 000000 Arial
+f4.text 29 29 eins zwXYei drei\r\nvier\r\nfuenf
+f4.zeichen 7-9 maske f000001f eff 00000005 h 480 off 0 farbe 030201 Arial
+f4.zeichen 9-10 maske f000001f eff 00000001 h 480 off 0 farbe 030201 Arial
+f5.zeichen 18-22 maske f000001f eff 40000008 h 200 off 0 farbe 000000 Arial
+f6 vorgabe 1f eff 0
+p1.absatz 0-0 maske 3f num 0 li 0 re 0 off 0 aus 1 tab
+p2 1
+p2.absatz 0-5 maske 3f num 0 li 0 re 0 off 0 aus 1 tab
+p2.absatz 18-18 maske 3f num 0 li 300 re 90 off 150 aus 3 tab 500 1000
+p2.absatz 24-24 maske 3f num 0 li 0 re 0 off 0 aus 1 tab
+p2.absatz 5-24 maske 20 num 0 li 0 re 0 off 0 aus 0 tab
+p3.absatz 0-5 maske 3f num 0 li 200 re 0 off 0 aus 1 tab
+p3.absatz 18-18 maske 3f num 0 li 500 re 90 off 150 aus 3 tab 500 1000
+p4.absatz 24-24 maske 3f num 1 li 0 re 0 off 0 aus 1 tab
+p5.absatz 18-18 maske 3f num 0 li 500 re 90 off 150 aus 3 tab 500 1000
+p5.absatz 22-22 maske 3f num 0 li 500 re 90 off 150 aus 3 tab 500 1000
+p5.text 31 31 eins zwXYei drei\r\nvi\r\ner\r\nfuenf
+#rtf.laden 0 fehler 0
+rtf.text 66 66 Zeile fett und kursiv, unter.\r\nMitte\r\na\tb<e4>{}\\r\nrechts weg\r\nzu ende
+rtf.mod -1 zeilen 5
+rtf.sel 0-0 typ 0, 0 
+r1.zeichen 0-5 maske f000001f eff 40000000 h 240 off 0 farbe 000000 Times New Roman
+r1.zeichen 6-10 maske f000001f eff 40000001 h 240 off 0 farbe 000000 Times New Roman
+r1.zeichen 15-21 maske f000001f eff 40000002 h 240 off 0 farbe 000000 Times New Roman
+r1.zeichen 23-28 maske f000001f eff 40000004 h 240 off 0 farbe 000000 Times New Roman
+r1.zeichen 31-36 maske f000001f eff 00000000 h 360 off 0 farbe 0000ff Arial
+r1.zeichen 38-40 maske f000001f eff 40000000 h 200 off 0 farbe 000000 Courier New
+r1.zeichen 47-53 maske f000001f eff 00000000 h 480 off 0 farbe ff0000 Times New Roman
+r1.zeichen 54-57 maske f000001f eff 40000008 h 200 off 0 farbe 000000 Courier New
+#r1.zeichen 59-61 maske f000001f eff 40000000 h 240 off 0 farbe 000000 Times New Roman
+r2.absatz 0-0 maske 3f num 0 li 0 re 0 off 0 aus 1 tab
+r2.absatz 32-32 maske 3f num 0 li 0 re 0 off 0 aus 3 tab
+r2.absatz 38-38 maske 3f num 0 li 360 re 360 off 360 aus 1 tab 1440 2880
+r2.absatz 47-47 maske 3f num 0 li 0 re 0 off 0 aus 2 tab
+#r2.absatz 59-59 maske 3f num 0 li 0 re 0 off 0 aus 2 tab
+rtf.text 66 Zeile fett und kursiv, unter.\r\nMitte\r\na\tb<e4>{}\\r\nrechts weg\r\nzu ende
+#rtf.raus 559
+#{\rtf1\ansi\ansicpg1252\uc1\deff0\deflang1033\deflangfe1033{\fonttbl{\f0 Times New Roman;}{\f1 Arial;}{\f2 Courier New;}}\r\n{\colortbl;\red255\green0\blue0;\red0\green0\blue255;}\r\n{\*\generator Wine Riched20 2.0;}\r\n\pard\sl-240\slmult1 \lang1033\fs24\f0 Zeile \b fett\b0  und \i kursiv\i0 , \ul unter\ulnone .\par\r\n\pard\qc\sl-240\slmult1 \cf1\fs36\f1 Mitte\cf0 \par\r\n\pard\sl-240\slmult1\li360\fi360\ri360\tx1440\tx2880 \fs20\f2 a\tab b\'e4\{\}\\\par\r\n\pard\qr\sl-240\slmult1 \cf2\fs48\f0 rechts\cf0\fs20\f2  \strike weg\strike0 \par\r\n\fs24\f0 zu ende\par\r\n}
+s.text 66 66 Zeile fett und kursiv, unter.\r\nMitte\r\na\tb<e4>{}\\r\nrechts weg\r\nzu ende
+s1.zeichen 0-5 maske f000001f eff 40000000 h 240 off 0 farbe 000000 Times New Roman
+s1.zeichen 6-10 maske f000001f eff 40000001 h 240 off 0 farbe 000000 Times New Roman
+s1.zeichen 15-21 maske f000001f eff 40000002 h 240 off 0 farbe 000000 Times New Roman
+s1.zeichen 31-36 maske f000001f eff 00000000 h 360 off 0 farbe 0000ff Arial
+s1.zeichen 47-53 maske f000001f eff 00000000 h 480 off 0 farbe ff0000 Times New Roman
+#s1.zeichen 59-61 maske f000001f eff 40000000 h 240 off 0 farbe 000000 Times New Roman
+s2.absatz 32-32 maske 3f num 0 li 0 re 0 off 0 aus 3 tab
+#s2.absatz 38-38 maske 3f num 0 li 720 re 360 off -360 aus 1 tab 1440 2880
+s2.absatz 47-47 maske 3f num 0 li 0 re 0 off 0 aus 2 tab
+#s2.absatz 59-59 maske 3f num 0 li 0 re 0 off 0 aus 2 tab
+t0 fehler 0
+t0.text 3 3 abc
+t1 fehler 0
+t1.text 8 8 abc\r\ndef
+t2 fehler 0
+t2.text 5 5 a b\r\n
+t3 fehler 0
+t3.text 6 6 a<a0>b-cd
+t4 fehler 0
+t4.text 8 8 <91>x<92> <95> <97><96>
+t5 fehler 0
+t5.text 6 6 dadoch
+t6 fehler 0
+t6.text 5 5 <e4>x<f6> y
+t7 fehler 0
+t7.text 2 2 xy
+t8 fehler 0
+t8.text 5 5 abcde
+t9 fehler 0
+t9.text 4 4 a\r\nb
+t10 fehler -16
+t10.text 0 0 
+u.text 20 20 vorher mittennachher
+u.sel 13-13 typ 0, 0 
+u.zeichen 7-13 maske f000001f eff 40000001 h 300 off 0 farbe 000000 Arial
+u.zeichen 0-7 maske f000001f eff 40000000 h 300 off 0 farbe 000000 Arial
+u.auswahl 3 itt
+v.text 10 10 nur\nText\r\n
+w.text 11 11 aus settext
+m.maske 0
+m.maske 280001
+m.auswahl: S1-3/5
+m.gleich:
+m.ersetzen: S3-3/0 C300
+m.taste: S4-4/0 C300
+m.rueck: S3-3/0 C300
+m.entf: C300
+m.text 5 5 Axxng
+m.eingabe: S5-5/0 C300
+m2.text 7 7 Axx\r\nng
+m.hoch.sel 0-0 typ 0, 0 
+m.ende.sel 3-3 typ 0, 0 
+#m.rechts.sel 4-4 typ 0, 0 
+m.links.sel 3-3 typ 0, 0 
+m.anfang.sel 0-0 typ 0, 0 
+#m.schutz: S8-8/0 C300
+#m3 15
+m.offen: S3-3/0 C300
+m4.text 15 15 ofqfen zu offen
+m.filter: F102
+m.limit 5
+#m.voll:
+m5.text 5 5 abcde
+m6.text 5 5 abcde
+m.lesen 1 800
+m.optionen 140
+m.optionen 40
+m.farbe 1
+m.farbe ffff
+z.leer 0
+z.formate 1 1 kann 1 1
+z1.text 25 25 beta\r\ngaalpha beta\r\ngamma
+z1.zeichen 0-4 maske f000001f eff 40000001 h 300 off 0 farbe 000000 Arial
+z1.zeichen 6-8 maske f000001f eff 40000000 h 300 off 0 farbe 000000 Arial
+z2.text 17 17 alpha beta\r\ngamma
+z3.text 11 11 beta\r\ngamma
+z4.text 13 13 alpha \r\ngamma
+z4.zeichen 0-5 maske f000001f eff 40000001 h 300 off 0 farbe 000000 Arial
+#d.fertig 0 mehrere 0
+#d.seiten 0
+d.zeilen 100
+#d.oben 38
+d.marke 0
+o.schnitt 1 1
+o.objekte 0
+n.text 5 5 a\rb\rc
+n.zeilen 3
+n.text 4 4 a\n\nb
+n.zeilen 3
+n.text 5 5 a\r\r\nb
+n.zeilen 2
+n.text 6 6 a\r\r\n\rb
+n.zeilen 3
+n.text 9 9 a\r\n\r\r\n\r\nb
+n.zeilen 4
+e.text 10 10 eine Zeile
+e.zeilen 1
+ende

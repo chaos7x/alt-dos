@@ -217,9 +217,10 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   über `OLE32.DLL`, `OLEAUT32.DLL` und `OLEDLG.DLL` mit dem eingebauten
   OLE 2: 16- und 32-Bit-Programme betten ineinander ein und bearbeiten an
   Ort und Stelle. Ins Netz kommen sie über `WSOCK32.DLL` (NCSA Mosaic 2.1
-  lädt Webseiten). Prüfprogramme `\DEMO\W32TEST.EXE`,
+  lädt Webseiten), formatierten Text (RTF) zeigt und bearbeitet
+  `RICHED32.DLL`. Prüfprogramme `\DEMO\W32TEST.EXE`,
   `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE`,
-  `W32OTEST.EXE` und `W32NTEST.EXE` (`docs/WIN32S.md`)
+  `W32OTEST.EXE`, `W32NTEST.EXE` und `W32RTEST.EXE` (`docs/WIN32S.md`)
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich

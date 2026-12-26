@@ -843,6 +843,9 @@ OL_V=sock
 ol_dll wsock32 0x3A80000 kernel32.lib wsock32 || exit 1
 OL_V=ver
 ol_dll version 0x3A00000 kernel32.lib version || exit 1
+# RICHED32.DLL (win32/rich/): formatiertes Textfeld RICHEDIT
+OL_V=rich
+ol_dll riched32 0x3980000 kernel32.lib,user32.lib,gdi32.lib richtext richline richrtf richmain || exit 1
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/hellow.o gui/demo/hellow.c
 nasm -f obj -o $B/w16crt.o gui/demo/w16crt.asm
@@ -936,6 +939,12 @@ wcc386 -q -bt=nt -mf -3s -s -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
 wlink option quiet format windows nt runtime windows=3.10 name $B/w32ntest.exe \
       option stack=0x40000 file $B/w32ntest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
       library clib3s.lib,math3s.lib,kernel32.lib,user32.lib,wsock32.lib
+# W32RTEST.EXE: RICHED32 gegen Wine (nur Platte, \DEMO)
+wcc386 -q -bt=nt -mf -3s -s -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32rtest.o tests/win32/w32rtest.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32rtest.exe \
+      option stack=0x20000 file $B/w32rtest.o libpath $WATCOM/lib386 \
+      libpath $WATCOM/lib386/nt library clib3s.lib,kernel32.lib,user32.lib,gdi32.lib
 # Pruefprogramm der Aufnahme in MMSYSTEM (nur Platte, docs/MULTIMEDIA.md)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/mmtest.o gui/demo/mmtest.c
@@ -1143,9 +1152,9 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR"   # Druckmodule (Druck-DDI, 17.12.2026)
+HDSYS3="$B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
-HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/comctl32.dll COMCTL32.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL"
+HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/comctl32.dll COMCTL32.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
@@ -1365,7 +1374,7 @@ TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
-TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32ntest.exe W32NTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
+TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"
