@@ -99,6 +99,22 @@ gibt er selbst):
   `docs/GUI-NATIV.md` „Alt+Tab“), `START` eines Programms der Oberfläche
   im CMD-Fenster; dazu Textzeile in Reversi. QEMU (Win16-Testreihe 0
   ungeklärt, W32UTEST gleich), 86Box 486 DX-33 mit 4 MB.
+- Betatest auf dem P3B-F (26.12.2026, 86Box, 256 MB, Setup-CD auf leere
+  Platte, Trio3D/2X und Millennium II): die Plätze von `USBSTOR.SYS` ohne
+  Stick standen in FDISK, CFDISK, DISKMAN und MSD als „Festplatte, nicht
+  lesbar“, auch nach dem Abziehen (`count_disks` in partlib.c,
+  `hot_drop`), `DIR` zeigte danach ein leeres Laufwerk; beim Umstellen von 16 Farben auf
+  High Color überdeckte das leere Schattenbild, was die Karte schon
+  gezeichnet hatte (`gdi_mode`, `docs/GUI-NATIV.md`); kein Ton, wenn USB
+  oder Netz an IRQ 5 liegen (`docs/TREIBER.md`); MSD zeigte nur sechs
+  Treiber; FDISK kündigte am Ende einen Neustart an, wartete aber auf Esc.
+  Dazu die Funde aus dem Betatest der 5.7 (286): Jahrhundert 19 im CMOS
+  ergab 1980 (`rtc_stamp`), CD als Slave ohne Signatur (`IDE.SYS`),
+  maximierte Gruppen im Programm-Manager (`mdi_act`), Dateien (WAV/MID/AVI
+  öffnen `MEDIA.EXE`, CRD und HLP zugeordnet, Suchen ohne Punkt, ganze
+  Pfade, CD-Größe, auch `DF`), Endung beim Speichern (`GuiFileDialog`) und
+  die Kartei (`osfree/README.md`). Windows 3.11 in der DOS-Box, Netz und
+  Ton laufen dort. QEMU: Win16-Testreihe bytegleich.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

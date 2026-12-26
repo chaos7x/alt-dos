@@ -423,7 +423,7 @@ msgstr "&Run..."
 msgid "Zuord&nen..."
 msgstr "Assoc&iate"
 
-msgid "Ver&zeichnis erstellen...\tUmschalt+Strg+N"
+msgid "Ver&zeichnis erstellen...\tUmsch+Strg+N"
 msgstr "Cr&eate Directory...\tShift+Ctrl+N"
 
 msgid "&Suchen...\tStrg+F"

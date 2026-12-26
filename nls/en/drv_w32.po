@@ -16,7 +16,7 @@ msgstr "ET4000/W32 type"
 msgid "  Tseng "
 msgstr "  Tseng "
 
-msgid "), Beschleuniger fuer die Oberflaeche\n"
+msgid "), Beschleuniger für die Oberfläche\n"
 msgstr "), accelerator for the GUI\n"
 
 msgid "Tseng ET4000/W32"

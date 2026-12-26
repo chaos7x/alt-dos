@@ -375,8 +375,8 @@ msgstr "Any drives you have created or changed must be formatted"
 msgid "nach dem Neustart formatiert werden."
 msgstr "AFTER you restart."
 
-msgid "Das System wird neu gestartet."
-msgstr "System will now restart."
+msgid "drücken, um das System neu zu starten"
+msgstr "to restart the system"
 
 msgid "Festplatte mit GPT - die Partitionen zeigt CFDISK."
 msgstr "GPT disk - CFDISK shows the partitions."

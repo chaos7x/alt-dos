@@ -904,8 +904,9 @@ void main(void)
              "Geschrieben wird erst nach \"Schreiben\" und einer R\x81" "ckfrage.\r\n");
         return;
     }
-    for (nd = 0; nd < MAXDISK && DosDiskInfo(nd, &di) == 0; nd++)
-        ;
+    nd = count_disks();
+    if (nd > MAXDISK)
+        nd = MAXDISK;
     if (!nd) {
         puts("Keine Festplatte gefunden.\r\n");
         DosExit(1);

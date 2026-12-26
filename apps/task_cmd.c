@@ -1458,6 +1458,11 @@ static void cmd_dir(char *arg)
         if (n > 1 && dir[n - 1] == '\\' && dir[n - 2] != ':')
             dir[n - 1] = 0;
     }
+    /* erst lesen: ein abgezogener USB-Stick verliert dabei den Buchstaben */
+    if (DosFindEntry(&e, 0, dir) == FAPI_ERR_NOTREADY) {
+        not_ready(dir);
+        return;
+    }
     if (dir[0] && dir[1] == ':') {          /* Laufwerk gibt es?         */
         static struct fapi_fsinfo fi;
         static char sb[FAPI_CURDIRLEN];
@@ -1466,10 +1471,6 @@ static void cmd_dir(char *arg)
             puts("Ung\x81ltiges Laufwerk.\n");
             return;
         }
-    }
-    if (DosFindEntry(&e, 0, dir) == FAPI_ERR_NOTREADY) {
-        not_ready(dir);
-        return;
     }
     n = slen(dir);                          /* Stamm ("D:", "D:\\", "\\")
                                                gibt es immer, auch leer */

@@ -372,4 +372,7 @@ void __far hot_drop(int dev)
         vol[d].drv = 0;
         hot_log(d, "USB-Stick abgemeldet");
     }
+    if (blk_nomedia(dev))               /* sonst zeigt FDISK den leeren   */
+        blk[dev].blocks = 0;            /* Platz weiter (rem_media setzt  */
+                                        /* die Groesse beim Einstecken)   */
 }

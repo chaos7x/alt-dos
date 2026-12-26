@@ -105,7 +105,9 @@ void      MoveTopCard(int offset);
 void      DeleteAllCards(void);
 
 /* ---------- Файловые операции ---------- */
-BOOL LoadCards(const char *filename);
+int  LoadCards(const char *filename);
+CardNode* CardAt(int n);
+int  CardPos(CardNode *node);
 BOOL SaveCards(const char *filename);
 
 /* ---------- Сравнение карточек ---------- */

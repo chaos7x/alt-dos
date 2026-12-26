@@ -4,5 +4,5 @@
 msgid "VSB.SYS: Anmeldung beim Kernel gescheitert\n"
 msgstr "VSB.SYS: kernel registration failed\n"
 
-msgid "  Sound Blaster 16 (220h, IRQ 5/7, DMA 1/5), AdLib, MPU-401 und AWE der DOS-Boxen\n"
+msgid "  Sound Blaster 16 (220h, IRQ 5/7, DMA 1/5), AdLib, MPU-401, AWE (DOS-Boxen)\n"
 msgstr "  DOS boxes: Sound Blaster 16 (220h, IRQ 5/7, DMA 1/5), AdLib, MPU-401, AWE\n"

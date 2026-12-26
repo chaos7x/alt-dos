@@ -690,7 +690,7 @@ static void init(void)
     p = scat(p, nm);
     p = scat(p, " (ID ");
     p = hex(p, id, 2);
-    p = scat(p, "), BitBLT fuer die Oberflaeche\n");
+    p = scat(p, "), BitBLT f\x81r die Oberfl\x84" "che\n");
     dputs(line);
     devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
     r->units = 0;

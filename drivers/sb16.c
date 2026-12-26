@@ -731,6 +731,48 @@ static const char __far *arg(const char __far *s, char key)
 #pragma code_seg("_TEXT", "CODE")
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+/* IRQs der PCI-Geraete als Bitmaske: dort teilt eine ISA-Karte nicht */
+static unsigned pci_irqs(void)
+{
+    unsigned n, loc, i, m = 0;
+    for (n = 0; n < 32; n++) {
+        loc = pci_find(0xFFFF, 0xFFFF, n);
+        if (loc == 0xFFFF)
+            break;
+        i = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
+        if (i && i < 16)
+            m |= 1u << i;
+    }
+    return m;
+}
+#pragma code_seg("_TEXT", "CODE")
+
+/* IRQ belegen. Beim SB16 steht er nur im Mixerregister 80h, ist also frei
+   waehlbar: liegt auf dem eingestellten ein PCI-Geraet (P3B-F: USB und Netz
+   an IRQ 5), den naechsten freien nehmen. /I: gilt immer. */
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+static int take_irq(int fixed)
+{
+    static const unsigned char cand[4] = { 5, 7, 10, 9 };
+    static const unsigned char bit[4] = { 2, 4, 8, 1 };
+    unsigned i, busy;
+
+    if (dspv < 0x400 || fixed)
+        return set_irq(irq, sb_irq);
+    busy = pci_irqs();
+    if (!(busy & (1u << irq)) && !set_irq(irq, sb_irq))
+        return 0;
+    for (i = 0; i < 4; i++)
+        if (cand[i] != irq && !(busy & (1u << cand[i])) && !set_irq(cand[i], sb_irq)) {
+            irq = cand[i];
+            mix_w(0x80, bit[i]);
+            return 0;
+        }
+    return set_irq(irq, sb_irq);
+}
+#pragma code_seg("_TEXT", "CODE")
+
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static int init_pcm(struct drv_req __far *r)
 {
     static const unsigned ports[4] = { 0x220, 0x240, 0x260, 0x280 };
@@ -788,7 +830,7 @@ static int init_pcm(struct drv_req __far *r)
         dputs("SB16.SYS: kein Speicher f\x81r den DMA-Puffer\n");
         return -1;
     }
-    if (set_irq(irq, sb_irq)) {
+    if (take_irq(arg(r->args, 'I') != 0)) {
         dputs("SB16.SYS: IRQ belegt\n");
         return -1;
     }
