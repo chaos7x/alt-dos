@@ -814,6 +814,9 @@ struct fapi_timer {
 #define VW_LINES            6       /* 6.8/5.8: mehr Zeilen, DX = 43 oder 50;
                                        der Inhalt bleibt. FAPI_ERROR ohne
                                        VGA und wenn es weniger wuerden     */
+#define VW_FRONT            7       /* 6.8: Sitzung des Aufrufers nach vorn
+                                       (GUI vor einem Start aus CMD); CX,
+                                       DX egal                             */
 #define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
                                        POWER.EXE): BX = PWR_*, CX = Puffer,
                                        DX = Groesse */
