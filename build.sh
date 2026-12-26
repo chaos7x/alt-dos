@@ -629,7 +629,7 @@ done
 
 echo "Treiber"
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser mga w32 cirrus s3virge mach64 emu387 pcmcia; do
+for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser mga w32 cirrus s3virge mach64 emu387 pcmcia; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -1222,7 +1222,7 @@ HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EH
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
-HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS   $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS"
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS   $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS  $B/drv_wss.sys WSS.SYS  $B/drv_pas16.sys PAS16.SYS  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS"
 # Symbole: bis 17.12.2026 als .ICO-Dateien in \DOS, jetzt im Programm
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""

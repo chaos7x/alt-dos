@@ -34,8 +34,8 @@ msgstr ""
 "  Controls: MASTER, WAVE, FM, CD, LINE, MIC   Value: 0-100\r\n"
 "Example:  MIXER MASTER 80\r\n"
 
-msgid "MIXER: keine Soundkarte (DEVICE=SB16.SYS in CONFIG.SYS)\r\n"
-msgstr "MIXER: no sound card (DEVICE=SB16.SYS in CONFIG.SYS)\r\n"
+msgid "MIXER: keine Soundkarte (SETUP /HW sucht den Treiber)\r\n"
+msgstr "MIXER: no sound card (SETUP /HW finds the driver)\r\n"
 
 msgid "MIXER: Regler und Wert 0-100 angeben, z. B. MIXER MASTER 80\r\n"
 msgstr "MIXER: give control and value 0-100, e.g. MIXER MASTER 80\r\n"

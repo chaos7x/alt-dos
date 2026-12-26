@@ -837,7 +837,7 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     if (!(caps & AUDCAP_PCM))
-        GuiMessageBox(hmain, "Keine Klangkarte gefunden (SB16.SYS in der CONFIG.SYS?).",
+        GuiMessageBox(hmain, "Keine Klangkarte gefunden (SETUP /HW sucht den Treiber).",
                       app, MB_OK | MB_ICONINFORMATION);
     GuiRun();
     GuiTerm();

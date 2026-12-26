@@ -142,5 +142,5 @@ msgstr "&Effects"
 msgid "&Hilfe"
 msgstr "&Help"
 
-msgid "Keine Klangkarte gefunden (SB16.SYS in der CONFIG.SYS?)."
-msgstr "No sound card found (SB16.SYS in CONFIG.SYS?)."
+msgid "Keine Klangkarte gefunden (SETUP /HW sucht den Treiber)."
+msgstr "No sound card found (try SETUP /HW)."

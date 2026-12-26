@@ -36,3 +36,9 @@ msgstr "MIDI MPU-401 at "
 
 msgid " an "
 msgstr " at "
+
+msgid "SB16.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "SB16.SYS: another sound driver is loaded\n"
+
+msgid "SB16.SYS: Ton ist gerade in Benutzung\n"
+msgstr "SB16.SYS: sound is in use\n"

@@ -649,7 +649,7 @@ static void a_klang(void)
     beep = upc(tmp[0]) != 'N' && tmp[0] != '0';
     k_card = !FAPI_FAILED(AudInfo(info));
     if (!k_card)
-        scpy(info, "Keine Soundkarte (DEVICE=SB16.SYS)", sizeof(info));
+        scpy(info, "Keine Soundkarte (siehe SETUP /HW)", sizeof(info));
     k_load();
     scpy(k_dir, windir, sizeof(k_dir));
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 16, 272, 214,

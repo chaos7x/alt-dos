@@ -210,7 +210,7 @@ void main(void)
                  "  /Q      keine Anzeige            Esc bricht ab.\r\n"
                  "  /FM     MIDI \x81" "ber die FM-Synthese statt den MPU-401\r\n"
                  "  /R:700  IMF mit 700 Hz statt 560 Hz\r\n"
-                 "Lautst\x84rke mit MIXER, Treiber: DEVICE=SB16.SYS\r\n");
+                 "Lautst\x84rke mit MIXER\r\n");
             return;
         }
         if (a[0] == '/' && up(a[1]) == 'Q')
@@ -226,7 +226,7 @@ void main(void)
         }
     }
     if (FAPI_FAILED(AudInfo(info))) {
-        err("keine Soundkarte (DEVICE=SB16.SYS in CONFIG.SYS)", "");
+        err("keine Soundkarte (SETUP /HW sucht den Treiber)", "");
         DosExit(1);
     }
     for (a = skip(args); *a && !stop; a = next_word(a)) {

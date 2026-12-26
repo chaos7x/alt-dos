@@ -645,6 +645,48 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nächsten freien aus 5, 7, 10, 9 und schreibt ihn in den Mixer; `/I:`
   gilt immer. Vorher meldete der Treiber nur OPL3, und es gab keinen Ton.
   86Box P3B-F mit AWE32: IRQ 7, PLAY mit WAV und MIDI, Klangrecorder.
+- **Ältere Soundkarten** (Wunsch des Nutzers, 26.12.2026, 6.8). Neben
+  `SB16.SYS` vier Treiber, je Karte nur die Hardware; alles andere
+  (Ringpuffer, Aufträge, OPL, MPU-401, Formatwandlung, Wahl von IRQ und
+  DMA) steht in `drivers/audlib.h`:
+
+  | Treiber | Karten | Besonderes |
+  |---|---|---|
+  | `SB16.SYS` | Sound Blaster 1.0 bis AWE64, Thunder Board, AdLib | 8-Bit-Karten spielen jetzt auch 16 Bit und Stereo (umgerechnet) |
+  | `WSS.SYS` | Windows Sound System, AD1848/CS4231 an 530h, 604h, E80h, F40h | 16 Bit, 48 kHz |
+  | `PAS16.SYS` | Pro Audio Spectrum 16, 16D, Plus | Plus: 8 Bit, kein Mixer; die SB-Nachbildung der Karte ist aus |
+  | `ESS.SYS` | ESS ES688, ES1688 | 16 Bit; mit `SB16.SYS` laufen sie als SB Pro mit 8 Bit |
+  | `GUS.SYS` | Gravis Ultrasound, 3.7, MAX | Ton im Speicher der Karte (GF1-Stimmen), Aufnahme nur 8 Bit, keine FM, kein GF1-Synthesizer für MIDI |
+
+  `/A:` Port, `/I:` IRQ, `/D:` DMA von Hand; `/NOFM`, `/NOMPU` wie bei
+  SB16.SYS. Nur einer kann geladen sein (`DH_AUDREG` mit BX = 1), der
+  erste gilt – in `tools/treiber.def` stehen die vier deshalb vor
+  SB16.SYS. SETUP entlädt vor der Tonsuche SB16.SYS (Diskette 1 lädt ihn
+  immer; nicht bei einer SB16/AWE) und lädt ihn wieder, wenn keiner der
+  vier seine Karte findet (`snd_free`/`snd_back` in task_setup.c).
+
+  **Formatwandlung** (`conv` in audlib.h): `hw_fmt` der Karte sagt, was
+  sie statt des verlangten Formats spielt; Bits, Kanäle und Rate rechnet
+  der Treiber beim Füllen um (ohne 32-Bit-Division, 286-tauglich).
+  Aufnahme wird nicht umgerechnet: Was die Karte nicht kann, lehnt
+  `AUD_RECOPEN` ab (SB 1.x/2.0 über 15 kHz und Stereo; PAS16 mit 44,1 kHz
+  stereo, weil ihr Zähler nur 42,6 oder 45,9 kHz trifft).
+
+  **GF1**: Stimme 0 und 1 laufen im Kreis über die 16 KB im Kartenspeicher
+  (stereo verschachtelt, Schritt 2), eine dritte, stumme Stimme meldet je
+  Viertelabschnitt den IRQ; die fertigen Abschnitte gehen per DMA hinauf.
+
+  Geprüft in 86Box, 386DX/40 mit 4 MB (`asus386`), Mitschnitt nach
+  Frequenz ausgewertet: fünf Formate (8/16 Bit, mono/stereo, 8–44,1 kHz)
+  ohne Lücken auf SB 1.0, 1.5, 2.0, Pro v1/v2, 16, Thunder Board, WSS,
+  PAS16, PAS16D, PAS Plus, ES688, ES1688, GUS, GUS 3.7, GUS MAX; Aufnahme
+  (Takt und Länge, 86Box liefert Stille), Mixer und FM auf je einer Karte
+  jeder Art, AdLib allein, AWE32 (Erkennung, WAV, FM); Ton der DOS-Box und
+  `MMTEST` der Oberfläche auf GUS, WSS und SB 1.5 (die zwei Meldungen
+  „nach 2 s“ kommen vom Startklang, der die Karte noch belegt; mit dem
+  alten SB16.SYS genauso); `SETUP /HW` mit WSS, ESS, GUS MAX, PAS16, SB Pro.
+  Nicht geprüft: MIDI am Ausgang (86Box ohne MIDI-Gerät), APM-Schlaf,
+  PnP-Karten mit CS4231 (nur von Hand mit `/A /I /D` oder als SB Pro).
 - Ton (Wunsch des Nutzers: lieber SB16 als AIC-6360; Vorrang Vordergrund
   für Spiele), Stufe 1 und 2 erledigt, in QEMU mit `-device sb16` und
   `-audiodev wav` geprüft (Mitschnitt nach Frequenz je Viertelsekunde

@@ -348,7 +348,10 @@ struct gfx_xmode {
                                        im Treiber-DS fuer die physische
                                        Adresse -> AX = Selektor, 0 = keiner */
 #define DH_AUDREG       13          /* Treiber ist das Audiogeraet (FAPI_AUDIO
-                                       kommt als DRV_AUDIO an)           */
+                                       kommt als DRV_AUDIO an). BX = 0
+                                       anmelden -> 0, 1 = ein anderer spielt
+                                       gerade; BX = 1 (6.8) nur fragen: 1 =
+                                       ein anderer Tontreiber ist gemeldet */
 /* PCI (6.0): der Kernel durchsucht den Bus beim Start; loc = Bus << 8 |
    Geraet << 3 | Funktion. Ohne PCI liefern die Aufrufe FFFFh/1. */
 #define DH_PCIFIND      14          /* BX = Hersteller, CX = Geraet (FFFFh =

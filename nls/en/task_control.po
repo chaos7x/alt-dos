@@ -319,8 +319,8 @@ msgstr "Beep"
 msgid "yes"
 msgstr "yes"
 
-msgid "Keine Soundkarte (DEVICE=SB16.SYS)"
-msgstr "No sound card (DEVICE=SB16.SYS)"
+msgid "Keine Soundkarte (siehe SETUP /HW)"
+msgstr "No sound card (see SETUP /HW)"
 
 msgid "&Ereignisse:"
 msgstr "&Events:"

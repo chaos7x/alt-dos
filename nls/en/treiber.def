@@ -100,6 +100,14 @@ REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)
 @treiber MOUSE.SYS
 REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one
+@treiber WSS.SYS
+REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 by hand
+@treiber PAS16.SYS
+REM Pro Audio Spectrum 16/Plus: finds itself, /I:7 /D:1 by hand
+@treiber ESS.SYS
+REM ESS AudioDrive ES688/ES1688 with 16 bits (SB16.SYS only 8)
+@treiber GUS.SYS
+REM Gravis Ultrasound, also MAX: /A:220 /I:7 /D:1 by hand
 @treiber SB16.SYS
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
 REM set by hand, /NOFM /NOMPU /NOAWE turn off, /MPU = MIDI to the MPU-401

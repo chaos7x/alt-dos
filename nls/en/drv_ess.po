@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ess.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "ESS.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "ESS.SYS: another sound driver is loaded\n"
+
+msgid "ESS.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "ESS.SYS: no memory for the DMA buffer\n"
+
+msgid "ESS.SYS: Ton ist gerade in Benutzung\n"
+msgstr "ESS.SYS: sound is in use\n"
+
+msgid "ESS.SYS: DMA-Kanal belegt oder ungültig (/D)\n"
+msgstr "ESS.SYS: DMA channel in use or bad (/D)\n"
+
+msgid "ESS.SYS: IRQ belegt oder ungültig (/I)\n"
+msgstr "ESS.SYS: IRQ in use or bad (/I)\n"
+
+msgid "ESS.SYS: kein ESS AudioDrive gefunden\n"
+msgstr "ESS.SYS: no ESS AudioDrive found\n"

@@ -234,6 +234,8 @@ darf schon laufen).
   `docs/GUI-NATIV.md` „Diagnose“.
 - **Erledigt (25.12.2026): lange Dateinamen in den Dateidialogen** (6.8 und
   5.8), `docs/GUI-WIN16.md`.
+- **Erledigt (26.12.2026): ältere Soundkarten** (WSS, PAS16, ESS, GUS; alle
+  Sound Blaster mit jedem Format), `docs/TREIBER.md` „Ältere Soundkarten“.
 
 - **`WIN16.DLL` und `WIN32S.DLL` als eigene Module**, geladen erst, wenn
   ein Programm sie braucht. GUI.EXE behält die eigene Oberfläche. Wer nur

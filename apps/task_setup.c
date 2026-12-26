@@ -1094,6 +1094,46 @@ static void log_read(void)
     }
 }
 
+/* Tontreiber: nur einer kann gemeldet sein, und Diskette 1 laedt SB16.SYS
+   immer. Deshalb vor der Suche entladen (nicht bei einer echten Sound
+   Blaster 16/AWE - die ist die beste Wahl) und wieder laden, wenn keiner
+   der anderen (WSS, PAS16, ESS, GUS) seine Karte findet. */
+static struct hwe *snd_off;             /* entladener Tontreiber        */
+
+static struct hwe *snd_loaded(void)
+{
+    unsigned i;
+    for (i = 0; i < nhw; i++)
+        if (hw[i].cls == C_TON && drv_loaded(hw[i].name))
+            return &hw[i];
+    return 0;
+}
+
+static int snd_free(void)               /* -> 1, wenn gesucht werden kann */
+{
+    static char nm[64];
+    struct hwe *e = snd_loaded();
+    if (!e)
+        return 1;
+    if (e->erk != E_AN)
+        return 0;                       /* schon einer gefunden          */
+    fapi_call(FAPI_AUDIO, AUD_INFO, (unsigned short)nm, 0);
+    nm[16] = 0;
+    if (same(nm, "Sound Blaster 16") || FAPI_FAILED(DosUnloadDriver(e->name)))
+        return 0;
+    snd_off = e;
+    return 1;
+}
+
+static void snd_back(unsigned drv)
+{
+    if (snd_off && !snd_loaded()) {
+        try_load(drv, snd_off->name);
+        snd_off->fl |= H_HIT;           /* Karte war da (eigene Schalter) */
+    }
+    snd_off = 0;
+}
+
 /* 2. ISA probeweise von Laufwerk drv -> 1, wenn etwas gefunden wurde */
 static int isa_probe(unsigned drv)
 {
@@ -1109,6 +1149,8 @@ static int isa_probe(unsigned drv)
         if (e->cls == C_NETZ && found_net)
             continue;
         if (drv_loaded(e->name) || !hw_file(drv, e->name))
+            continue;
+        if (e->cls == C_TON && !snd_free())
             continue;
         if (!any) {
             screen("ESC=ISA-Suche \x81" "berspringen");
@@ -1135,6 +1177,7 @@ static int isa_probe(unsigned drv)
         }
         log_write(0);
     }
+    snd_back(drv);
     return got;
 }
 

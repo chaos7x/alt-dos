@@ -876,7 +876,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
   (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
-  HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Neue
+  HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Tontreiber
+  seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben,
+  `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS. Neue
   Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,
   bevor sie die Karte anfassen (doppelte Zeile = Datenverlust).
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec

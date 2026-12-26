@@ -2846,12 +2846,16 @@ und für EDIT (DosClipPut/DosClipGet); es gibt sie auch ohne Maus (seit
 Maustreiber – ohne Maus ging Kopieren/Einfügen in Eingabefeldern der
 Oberfläche nicht).
 `SB16.SYS` spielt Ton über eine Sound Blaster (SB16: 8/16 Bit, mono/stereo
-bis 44,1 kHz; SB/SB Pro: 8 Bit mono bis 22 kHz) per Auto-Init-DMA in vier
+bis 44,1 kHz; SB/SB Pro: 8 Bit, anderes rechnet er seit 6.8 um) per Auto-Init-DMA in vier
 Abschnitten (Interrupt je Abschnitt); sucht an
 220h–280h, IRQ und DMA liest er beim SB16 aus dem Mixer (`/A:220 /I:5 /D:1
 /H:5` legt fest), dazu die FM-Synthese (OPL2/AdLib oder OPL3 an 388h) und
 MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
-Sound Blaster. `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
+Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
+`PAS16.SYS` (Pro Audio Spectrum 16/Plus), `ESS.SYS` (ESS ES688/ES1688 mit
+16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), alle auf Diskette 4;
+SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
+`PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
 Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`

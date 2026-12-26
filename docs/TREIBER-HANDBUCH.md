@@ -554,7 +554,13 @@ Nummern 11 und 47 · `DH_KBDLOCK` Auftrag, `DH_KBDEVENT` ab 6.7, überall
 Nummer 13 · Auftrag
 
 - `devhlp(DH_AUDREG, 0, 0, 0)`: dieser Treiber ist das Audiogerät. Danach
-  kommt `DRV_AUDIO`. Der zuletzt geladene gewinnt. Ergebnis 0.
+  kommt `DRV_AUDIO`. Der zuletzt geladene gewinnt. Ergebnis 0; seit 6.8
+  auch 1, wenn ein anderer Tontreiber gemeldet ist und gerade benutzt
+  wird (dann bleibt der alte).
+- `devhlp(DH_AUDREG, 0, 1, 0)` (ab 6.8): nur fragen. 1 = ein anderer
+  Tontreiber ist schon gemeldet, sonst 0. Die mitgelieferten Treiber
+  fragen vor der Kartensuche und laden dann nicht. Ältere Kernel melden
+  dabei an und geben 0 zurück.
 
 ### DH_GFXREG, DH_GFXFG, DH_GFXMODE
 

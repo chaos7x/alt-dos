@@ -342,6 +342,11 @@ MPU-401, AWE, Aufnahme …), Name der Karte über `AR_INFO`. Neu nur
 `DRV_INFO` (Klasse `DRVC_AUDIO`, Port, IRQ, 8-Bit-DMA). Ein zweiter
 Tontreiber (AC'97, ES1371, HDA in 7.x) schreibt gegen genau diese
 Aufträge; FAPI 4Fh und MMSYSTEM ändern sich dafür nicht.
+Nachtrag für 6.8 (26.12.2026): WSS.SYS, PAS16.SYS, ESS.SYS und GUS.SYS
+bestätigen das – kein neuer Auftrag, keine Änderung an FAPI, Box oder
+Oberfläche. Gemeinsames steht in `drivers/audlib.h`; `DH_AUDREG` mit
+BX = 1 fragt, ob schon ein anderer Tontreiber gemeldet ist
+(`docs/TREIBER.md` „Ältere Soundkarten“).
 **CD-Audio**: `DRV_CDAUDIO` mit `drivers/cdaudio.h` in allen
 CD-fähigen Plattentreibern, `DRVF_CDAUDIO` in `DRV_INFO` – festgeschrieben.
 Nachtrag für 6.7 (24.12.2026, Treiberschnittstelle 1.2): Unterbefehl

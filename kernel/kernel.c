@@ -6572,8 +6572,13 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
             kseg_own[(n >> 3) - KSEG_IDX(0)] = (unsigned char)(drv_of(dsel) + 1);
         return n;
     }
-    case DH_AUDREG:
-        aud_drv = drv_of(dsel);
+    case DH_AUDREG:                     /* BX = 1 (6.8): nur fragen      */
+        d = drv_of(dsel);
+        if (bx == 1)
+            return aud_drv >= 0 && aud_drv != d;
+        if (aud_drv >= 0 && aud_drv != d && aud_inuse())
+            return 1;
+        aud_drv = d;
         return aud_drv < 0;
     case DH_PCIFIND:
         return pci_find(bx, cx, devhlp_dx);
