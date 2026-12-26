@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
+ * AT-DOS 7.x - FAPI32: Programme starten */
+#include "lib.h"
+
+static uint16_t child_rc;               /* Bit 8: abgebrochen */
+static int32_t bg[8];                   /* EXEC_BG, 0 = frei */
+
+unsigned DosQChildRC(void)  { return child_rc & 0xFF; }
+unsigned DosQChildEnd(void) { return child_rc; }
+
+/* beendete Hintergrundprogramme vergessen; alle = 1: sie abbrechen */
+static void sweep(int alle)
+{
+    unsigned i;
+    for (i = 0; i < 8; i++)
+        if (bg[i] && (alle || !nk_wait1(bg[i], 0))) {
+            if (alle)
+                nk2(NK_PROC_KILL, bg[i], 255);
+            nk1(NK_CLOSE, bg[i]);
+            bg[i] = 0;
+        }
+}
+
+static void wait_child(int32_t h)
+{
+    struct nk_procinfo i;
+    int32_t w[2];
+    int alt = lib_brk_hold(), ab = 0;
+
+    w[0] = h;
+    w[1] = lib_brk;
+    while (nk4(NK_WAIT, w, lib_brk < 0 ? 1 : 2, NKW_ANY, NK_FOREVER) == 1) {
+        nk2(NK_PROC_KILL, h, 255);
+        sweep(1);
+        ab = 1;
+    }
+    if (ab)
+        VioWrtTTY("^C\n", 3);
+    if (!alt)
+        lib_brk_drop();
+    child_rc = 0x1FF;
+    if (!nk2(NK_PROC_INFO, h, &i) && i.state == NKS_EXIT)
+        child_rc = (uint16_t)(i.rc & 0xFF);
+}
+
+/* Name bis zum ersten Leerzeichen, in "..." auch darueber hinaus. Passt
+ * nichts, gehoert vielleicht das naechste Wort noch dazu. */
+static int32_t launch(const char *cmd, struct nk_start *s, char *args)
+{
+    char name[FAPI_PATHLEN + 4];
+    unsigned n = 0, dot = 0, len;
+    int q = 0;
+    int32_t r = NK_E_NOTFOUND;
+
+    while (*cmd == ' ')
+        cmd++;
+    while (r == NK_E_NOTFOUND && (*cmd || q >= 0)) {
+        for (; *cmd && (*cmd != ' ' || q || !n || name[n - 1] == ' '); cmd++) {
+            if (*cmd == '"') {
+                q = !q;
+                continue;
+            }
+            if (n >= FAPI_PATHLEN - 1)
+                return NK_E_ARG;
+            dot = *cmd == '.' ? 1 : *cmd == '\\' || *cmd == '/' ? 0 : dot;
+            name[n++] = *cmd;
+        }
+        if (!n)
+            break;
+        memcpy(name + n, dot ? "" : ".EXE", dot ? 1 : 5);
+        while (*cmd == ' ')
+            cmd++;
+        s->args_len = lib_utf8(args, NK_ARGMAX, cmd);
+        if (*cmd && !s->args_len)
+            return NK_E_ARG;
+        s->name = lib_path(name, 0, &len);
+        if (!s->name)
+            return NK_E_NOTFOUND;
+        s->name_len = len;
+        r = nk1(NK_PROC_START, s);
+        if (!*cmd)
+            break;
+        name[n++] = ' ';
+        q = 0;
+    }
+    return r;
+}
+
+unsigned DosExecPgm(const char *cmd, unsigned mode)
+{
+    static char args[NK_ARGMAX], env[NK_ENVMAX];
+    struct nk_start s;
+    struct nk_fileinfo fi;
+    int32_t h, null = -1;
+    unsigned i, m = mode & 0xFF;
+
+    memset(&s, 0, sizeof s);
+    s.args = args;
+    s.env = env;
+    s.env_len = lib_env_pack(env);
+    if (!s.env_len)
+        return FAPI_ERR(10);            /* BAD_ENVIRONMENT */
+    s.filter = NK_ALLCALLS;
+    for (i = 0; i < NK_NSTD; i++)
+        s.std[i] = nk2(NK_FILEINFO, i, &fi) ? -1 : (int32_t)i;
+    if (m == EXEC_SYNC || m == EXEC_BG || m == EXEC_REPLACE)
+        s.flags = NKB_TIED;
+    else {                              /* bis es Sitzungen gibt: nebenher, */
+        null = nk2(NK_CREATE, NKO_NULL, 0);     /* ohne Tastatur */
+        s.std[0] = null;
+    }
+    lib_find_end();
+    sweep(0);
+    h = launch(cmd, &s, args);
+    if (null >= 0)
+        nk1(NK_CLOSE, null);
+    if (h < 0)
+        return lib_err(h);
+    if (m == EXEC_BG) {
+        for (i = 0; i < 8 && bg[i]; i++)
+            ;
+        if (i < 8) {
+            bg[i] = h;
+            return 0;
+        }
+    } else if (m == EXEC_SYNC || m == EXEC_REPLACE)
+        wait_child(h);
+    nk1(NK_CLOSE, h);
+    if (m == EXEC_REPLACE)
+        DosExit(child_rc);
+    return 0;
+}

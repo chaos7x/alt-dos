@@ -133,7 +133,7 @@ static void leser(void *arg)
 static int32_t child(const char *path, const char *args)
 {
     struct nk_start s = { path, len(path), args, len(args), { -1, 1, -1 },
-                          NK_ALLCALLS };
+                          NK_ALLCALLS, 0, 0, 0 };
     return nk1(NK_PROC_START, &s);
 }
 
@@ -295,7 +295,7 @@ void _start(const char *args)
         w[i] = nk4(NK_THREAD_START, leser, stapel[i] + sizeof stapel[i], i, 8);
     nk4(NK_WAIT, w, 3, NKW_ALL, NK_FOREVER);
     check("drei Threads lesen zugleich", tgut == 3);
-    h = child("c:/dtest.elf", "k");
+    h = child("c:/dtest.exe", "k");
     nk_wait1(h, 20000);
     check("Programm von der Platte starten",
           !nk2(NK_PROC_INFO, h, &pi) && pi.state == NKS_EXIT && pi.rc == 42);

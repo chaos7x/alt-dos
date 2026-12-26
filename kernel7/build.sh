@@ -17,8 +17,8 @@ command -v ${P}gcc >/dev/null || { echo "Es fehlt ${P}gcc: tools/setup-32.sh --c
 VER=$(head -n1 VERSION | tr -d ' \r\n')
 REV=$(git rev-parse --short HEAD 2>/dev/null || echo unbekannt)
 [ -z "$(git status --porcelain -- . 2>/dev/null)" ] || REV=$REV+
-printf '#define ATDOS_VER "%s"\n#define ATDOS_BUILD "%s, %s"\n' \
-    "$VER" "$REV" "$(date +%d.%m.%Y)" > $B/atver.h
+D=$(date +%d.%m.%Y); NR=$(git rev-list --count HEAD 2>/dev/null || echo 0)
+printf '#define ATDOS_%s "%s"\n' VER "$VER" BUILD "$NR" REV "$REV" DATE "$D" > $B/atver.h
 printf '%%define ATDOS_VER "%s"\n%%define ATDOS_OEM "%-8.8s"\n' "$VER" "ATDOS$VER" > $B/atver.inc
 
 # -Os: auf dem 486 zaehlt jedes Byte im 8-KB-Cache. Ganzzahlregister, damit
@@ -34,19 +34,47 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
-for f in shell hallo ptest dtest wtest; do
+for f in shell ptest dtest wtest; do
     x=; [ $f != shell ] || x=utf.c
     ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c $x -lgcc -o $B/$f.elf
     python3 ../tools/cpucheck.py $B/$f.elf
     ${P}strip -s $B/$f.elf
 done
+# FAPI32 (fapi/) und die Programme darauf. Quellen der 6.x bleiben, wo sie
+# sind, und bekommen statt apps/fapi.h die Fassung fuer 32 Bit.
+mkdir -p $B/fapi
+FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
+L=
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con utf; do
+    ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
+    L="$L $B/fapi/$(basename $f).o"
+done
+rm -f $B/libfapi32.a
+${P}ar rcs $B/libfapi32.a $L
+fapi() {                                        # Name, Schalter, Quellen
+    local n=$1 opt=$2; shift 2
+    ${P}gcc $FF $opt -Ifapi -Iprog -nostdlib -static -Wl,--gc-sections \
+        -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld "$@" \
+        $B/libfapi32.a -lgcc -o $B/$n.elf
+    python3 ../tools/cpucheck.py $B/$n.elf
+    ${P}strip -s $B/$n.elf
+}
+fapi hallo "-include fapi32.h" prog/hallo.c
+ALT="-include fapi32.h -I. -funsigned-char -Wno-all -Wno-extra"
+fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
+# Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
+TOOLS="attrib choice deltree fc find more move sort tree xcopy"
+for t in $TOOLS; do
+    fapi $t "$ALT" ../apps/task_$t.c ../apps/util.c
+done
+
 O=
 for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main selftest testsched cons print pmem kmem timer sched wait kobj vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
+for f in main selftest testsched cons print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
@@ -82,8 +110,13 @@ mformat -H 63 -v AT-DOS7 c:
 python3 ../tools/sysboot.py $HD $((63 * 512)) $B/hdboot.bin
 mcopy $B/ATDOS.SYS c:ATDOS.SYS
 mattrib +r +s +h c:ATDOS.SYS
-mcopy $B/hallo.elf c:HALLO.ELF
-mcopy $B/ptest.elf c:PTEST.ELF
+mcopy $B/hallo.elf c:HALLO.EXE
+mcopy $B/ptest.elf c:PTEST.EXE
+mcopy $B/cmd.elf c:CMD.EXE
+mmd c:DOS
+for t in $TOOLS; do
+    mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
+done
 
 ${P}size $B/kernel.sym
 echo "ATDOS.SYS $N Byte -> $FD, $HD"

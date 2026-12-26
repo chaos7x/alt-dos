@@ -501,7 +501,7 @@ static void help(void)
         "CLS          Bild löschen              HELP        diese Übersicht\n"
         "Befehl > Datei schreibt die Ausgabe in eine Datei, >> hängt sie an. "
         "Namen mit\nLeerzeichen bei zwei Angaben in \"...\".\n"
-        "Alles andere startet ein Programm (.ELF), aus dem Verzeichnis oder "
+        "Alles andere startet ein Programm (.EXE), aus dem Verzeichnis oder "
         "aus C:\\\n"
         "Strg+C beendet das laufende Programm, Strg+Alt+Entf startet neu.\n");
 }
@@ -511,7 +511,7 @@ static void help(void)
 static int32_t start(const char *name, const char *args)
 {
     struct nk_start s = { .std = { 0, outh, -1 }, .filter = NK_ALLCALLS };
-    static char file[LINE + 8];
+    static char file[LINE + 8], utf[3 * LINE];
     uint32_t n = len(name), k;
     int32_t h = NK_E_NOTFOUND;
 
@@ -519,9 +519,10 @@ static int32_t start(const char *name, const char *args)
         ;
     memcpy(file, name, n + 1);
     if (!k || name[k - 1] != '.')
-        memcpy(file + n, ".ELF", 5);
-    s.args = args;
-    s.args_len = len(args);
+        memcpy(file + n, ".EXE", 5);
+    s.args = utf;
+    for (; *args; args++)
+        s.args_len += utf8_put(utf + s.args_len, cp437_uni((uint8_t)*args));
     s.name = path;
     if (full(path, file)) {
         s.name_len = len(path);

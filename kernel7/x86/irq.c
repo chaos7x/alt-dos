@@ -256,6 +256,49 @@ uint32_t hal_rtc_time(void)
     return d * 86400UL + v[2] * 3600UL + v[1] * 60UL + v[0];
 }
 
+static void rtc_set(uint8_t reg, unsigned v, unsigned b)
+{
+    outb(0x70, reg);
+    outb(0x71, (uint8_t)(b & 4 ? v : v / 10 << 4 | v % 10));
+}
+
+void hal_rtc_set(uint32_t t)
+{
+    static const uint8_t tage[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31,
+                                    30, 31 };
+    uint32_t d = t / 86400, s = t % 86400, y = 1970, m = 0, n, f, b, h;
+    unsigned wtag = (d + 4) % 7 + 1;    /* 1.1.1970: Donnerstag */
+
+    while (d >= (n = y & 3 ? 365 : 366)) {      /* 2100 liegt dahinter */
+        d -= n;
+        y++;
+    }
+    for (; d >= (n = tage[m] + (m == 1 && !(y & 3))); m++)
+        d -= n;
+    f = hal_irq_save();
+    b = rtc(0x0B);
+    outb(0x70, 0x0B);
+    outb(0x71, (uint8_t)(b | 0x80));    /* Uhr anhalten */
+    h = s / 3600;
+    if (!(b & 2))                       /* 12 Stunden */
+        h = (h + 11) % 12 + 1;
+    rtc_set(0, s % 60, b);
+    rtc_set(2, s / 60 % 60, b);
+    rtc_set(4, h, b);
+    if (!(b & 2) && s >= 43200) {       /* nachmittags: Bit 7 */
+        h = rtc(4);
+        outb(0x70, 4);
+        outb(0x71, (uint8_t)(h | 0x80));
+    }
+    rtc_set(6, wtag, b);
+    rtc_set(7, d + 1, b);
+    rtc_set(8, m + 1, b);
+    rtc_set(9, y % 100, b);
+    outb(0x70, 0x0B);
+    outb(0x71, (uint8_t)(b & 0x7F));
+    hal_irq_restore(f);
+}
+
 /* STI wirkt erst nach dem naechsten Befehl: kein Interrupt geht zwischen
  * der letzten Pruefung und HLT verloren, wenn der Rufer mit CLI prueft. */
 void hal_idle(void)

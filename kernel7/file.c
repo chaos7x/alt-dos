@@ -13,11 +13,18 @@
 
 static struct waitobj wake;
 static volatile uint8_t rebooting;
+static uint8_t halt_only;
 static uint32_t boot_time;              /* Uhrzeit beim Start der Zaehlung */
 
 uint32_t now(void)
 {
     return boot_time + (uint32_t)(hal_clock() / HAL_CLOCK_HZ);
+}
+
+void set_time(uint32_t t)
+{
+    hal_rtc_set(t);
+    boot_time = t - (uint32_t)(hal_clock() / HAL_CLOCK_HZ);
 }
 
 /* --- Pfade -------------------------------------------------------------- */
@@ -500,8 +507,14 @@ static void writer(void *arg)
             }
         }
         open = r != WAIT_TIMEOUT;
-        if (rebooting && r == WAIT_TIMEOUT)
-            hal_reboot();
+        if (rebooting && r == WAIT_TIMEOUT) {
+            if (!halt_only)
+                hal_reboot();
+            kprintf("\nAlles gesichert. Der Rechner kann jetzt ausgeschaltet "
+                    "werden.\n");
+            for (;;)                    /* Strg+Alt+Entf geht noch */
+                thread_sleep(WAIT_FOREVER);
+        }
     }
 }
 
@@ -517,8 +530,11 @@ void file_init(void)
 }
 
 /* Beim zweiten Mal sofort: falls das Schreiben haengt */
-void file_reboot(void)
+void file_shutdown(int how)
 {
+    if (how == NKD_HALT && rebooting)
+        return;
+    halt_only = how == NKD_HALT;
     if (rebooting || !boot_time)
         hal_reboot();
     rebooting = 1;

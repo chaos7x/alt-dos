@@ -39,7 +39,7 @@ static int load(const char *name, struct txt *t)
 {
     unsigned h, n, i, used = 0, start = 0;
     char __far *d;
-    unsigned __far *tb;
+    unsigned short __far *tb;
 
     h = DosOpen(name);
     bad = name;
@@ -66,14 +66,14 @@ static int load(const char *name, struct txt *t)
             }
             if (buf[i] == '\n') {
                 d[used++] = 0;
-                tb[t->n++] = start;
+                tb[t->n++] = (unsigned short)start;
                 start = used;
             } else
                 d[used++] = buf[i];
         }
     if (used > start) {
         d[used++] = 0;
-        tb[t->n++] = start;
+        tb[t->n++] = (unsigned short)start;
     }
     DosClose(h);
     return 0;
@@ -81,7 +81,7 @@ static int load(const char *name, struct txt *t)
 
 static char __far *ln(struct txt *t, unsigned i)
 {
-    unsigned __far *tb = MK_FP(t->tab, 0);
+    unsigned short __far *tb = MK_FP(t->tab, 0);
     return MK_FP(t->seg, tb[i]);
 }
 
@@ -307,7 +307,7 @@ void main(void)
         *b = 0;
         if (slen(dir1) > 3)
             dir1[slen(dir1) - 1] = 0;
-        for (k = 0; DosFindEntry(&e, k, dir1) != FAPI_ERROR; k++) {
+        for (k = 0; !FAPI_FAILED(DosFindEntry(&e, k, dir1)); k++) {
             if ((e.attr & 0x18) || !match(e.name, pat1))
                 continue;
             any = 1;

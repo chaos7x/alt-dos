@@ -97,6 +97,12 @@ void cons_panic(void)
     frozen = 1;
 }
 
+void cons_size(uint32_t *cols, uint32_t *rows)
+{
+    *cols = COLS;
+    *rows = ROWS - 2;
+}
+
 void cons_write(const char *s, size_t n)
 {
     while (n) {                         /* je Durchgang hoechstens 1 Zeile */
@@ -115,6 +121,14 @@ void cons_write(const char *s, size_t n)
                     clear_row(row);
                 row = col = 0;
                 dirty = (1UL << (ROWS - 2)) - 1;
+                s++, n--;
+                continue;
+            }
+            if (*s == '\t' && col < COLS) {
+                dirty |= 1UL << row;
+                do
+                    shadow[row * COLS + col++] = (uint16_t)(attr << 8 | ' ');
+                while (col & 7);
                 s++, n--;
                 continue;
             }

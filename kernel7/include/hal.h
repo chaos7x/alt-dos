@@ -34,6 +34,7 @@ uint32_t    hal_v2p(const void *v);     /* nur fuer Adressen aus hal_p2v */
 uint32_t    hal_ram_limit(void);
 void        hal_map_ram(const struct bootinfo *bi);  /* nach pmem_init */
 void        hal_free_init(void);        /* Startcode an pmem geben */
+void        hal_free_image(const void *lo, const void *hi);
 uint32_t    hal_table_pages(void);      /* belegte Seitentabellen */
 
 /* Adressraeume der Programme: die unteren 2 GB, darueber ueberall derselbe
@@ -85,6 +86,7 @@ uint32_t    hal_timer_loss(void);       /* gemessen, siehe irq.c */
 uint64_t    hal_clock(void);
 void        hal_timer_set(uint64_t when);
 uint32_t    hal_rtc_time(void);         /* Sekunden seit 1970, wie eingestellt */
+void        hal_rtc_set(uint32_t t);
 unsigned    hal_rtc_second(void);       /* Sekunde der CMOS-Uhr, 0-59 */
 static inline uint64_t hal_ms(uint32_t ms)      /* Dauer in Schritten */
 {

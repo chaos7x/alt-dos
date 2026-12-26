@@ -43,7 +43,7 @@ void main(void)
             return;
         }
     }
-    while ((n = DosRead(h, in, sizeof(in))) != 0 && n != FAPI_ERROR) {
+    while ((n = DosRead(h, in, sizeof(in))) != 0 && !FAPI_FAILED(n)) {
         for (i = 0; i < n; i++) {
             c = in[i];
             if (c == 0x1A)

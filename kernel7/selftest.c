@@ -74,11 +74,11 @@ void selftest(const char *cmd)
     else if (is(cmd, "DISK")) {
         blk_init();
         file_init();
-        program("C:/DTEST.ELF", "");
+        program("C:/DTEST.EXE", "");
     } else if (is(cmd, "WRITE") || is(cmd, "CRASH")) {
         blk_init();
         file_init();
-        program("C:/WTEST.ELF", *cmd == 'C' ? "k" : "");
+        program("C:/WTEST.EXE", *cmd == 'C' ? "k" : "");
     }
     kprintf("TEST %s: Ende\n", cmd);
 }

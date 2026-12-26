@@ -108,6 +108,17 @@ void hal_free_init(void)
         page_free(V2P(v));
 }
 
+/* Seiten aus dem Abbild (.progs) freigeben: waren nur lesbar */
+void hal_free_image(const void *lo, const void *hi)
+{
+    uint32_t v;
+    for (v = (uint32_t)lo; v < (uint32_t)hi; v += PAGE_SIZE) {
+        boot_pt[V2P(v) >> PAGE_SHIFT] |= PTE_W;
+        __asm__ volatile("invlpg (%0)" : : "r"(v) : "memory");
+        page_free(V2P(v));
+    }
+}
+
 /* --- Kernelstapel ------------------------------------------------------- */
 
 static uint32_t kstk_used[KSTK_MAX / 32];       /* 1 Bit je Platz */

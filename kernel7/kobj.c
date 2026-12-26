@@ -9,6 +9,8 @@
 
 struct kobj console = { .refs = 1, .kind = KO_CONSOLE,
                         .wo = &kbd_ready };
+struct kobj nulldev = { .refs = 1, .kind = KO_NULL };
+static struct list breaks = { &breaks, &breaks };
 
 void kobj_get(struct kobj *k)
 {
@@ -28,8 +30,14 @@ void kobj_put(struct kobj *k)
         struct mutex *m = &((struct ksync *)k)->m;
         if (m->owner)
             list_del(&m->held);
+        if (((struct ksync *)k)->brk.next)
+            list_del(&((struct ksync *)k)->brk);
     }
     hal_irq_restore(f);
+    if (last && (k->kind == KO_PIPER || k->kind == KO_PIPEW)) {
+        pipe_close(k);
+        return;
+    }
     if (last && k->kind == KO_FILE)
         file_close(((struct file *)k)->vn, ((struct file *)k)->flags);
     if (last)
@@ -44,12 +52,33 @@ struct ksync *ksync_new(int type, int32_t start)
     s->k.refs = 1;
     s->k.kind = KO_SYNC;
     s->k.wo = &s->m.o;
+    s->brk.next = 0;
     mutex_init(&s->m);
     if (type == WO_SEM)
         sem_init(&s->m.o, start);
     else if (type != WO_MUTEX)
         event_init(&s->m.o, type, start);
     return s;
+}
+
+/* Strg+C bekommt, wer sich zuletzt dafuer angemeldet hat: startet ein
+ * Befehlsinterpreter einen zweiten, gehoert es bis zu dessen Ende dem. */
+struct ksync *kbreak_new(void)
+{
+    struct ksync *s = ksync_new(WO_AUTO, 0);
+    uint32_t f = hal_irq_save();
+    if (s)
+        list_add_tail(&breaks, &s->brk);
+    hal_irq_restore(f);
+    return s;
+}
+
+void kbreak_set(void)
+{
+    uint32_t f = hal_irq_save();
+    if (!list_empty(&breaks))
+        event_set(&list_entry(breaks.prev, struct ksync, brk)->m.o);
+    hal_irq_restore(f);
 }
 
 /* --- Handles ------------------------------------------------------------ */
@@ -96,6 +125,24 @@ int handle_set(struct handles *h, uint32_t nr, struct kobj *k)
     kobj_get(k);
     h->tab[nr] = k;
     return 0;
+}
+
+int32_t handle_put(struct handles *h, uint32_t nr, struct kobj *k)
+{
+    uint32_t f = hal_irq_save();
+    struct kobj *alt = 0;
+    int32_t r = nr < h->n ? 0 : NK_E_ARG;
+    if (!h->n && nr < HANDLE_MIN)
+        r = grow(h, HANDLE_MIN);
+    if (!r) {
+        alt = h->tab[nr];
+        h->tab[nr] = k;
+        r = (int32_t)nr;
+    }
+    hal_irq_restore(f);
+    if (alt)
+        kobj_put(alt);
+    return r;
 }
 
 struct kobj *handle_get(struct handles *h, int32_t nr)

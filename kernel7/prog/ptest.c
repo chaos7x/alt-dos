@@ -7,7 +7,7 @@
 #define SEITE       4096u
 #define N(a)        (sizeof(a) / sizeof *(a))
 
-void _start(const char *args);
+void _start(const char *args, const char *e, uint32_t n);
 
 static int bad, ohne_fpu;
 static int wert = 1234;                 /* Datenseite aus dem Abbild */
@@ -29,6 +29,13 @@ void *memcpy(void *d, const void *s, uint32_t n)
     while (n--)
         *p++ = *q++;
     return d;
+}
+
+static int memcmp(const char *a, const char *b, uint32_t n)
+{
+    while (n && *a == *b)
+        a++, b++, n--;
+    return n != 0;
 }
 
 static uint32_t len(const char *s)
@@ -77,10 +84,31 @@ static uint32_t selbst_len = 5;
 static int32_t startf(const char *args, int32_t h0, int32_t h2, uint32_t filter)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
-                          filter };
+                          filter, 0, 0, 0 };
     return nk1(NK_PROC_START, &s);
 }
 static int32_t start(const char *args) { return startf(args, -1, -1, NK_ALLCALLS); }
+
+/* mit Umgebung, Ausgabe nach h1 */
+static const char umg[] = "A=1\0=C:=C:\\DOS\0LEER=";
+static const char *env;
+static uint32_t env_len;
+static int32_t startp(const char *args, int32_t h1, uint32_t flags)
+{
+    struct nk_start s = { selbst, selbst_len, args, len(args), { -1, h1, -1 },
+                          NK_ALLCALLS, umg, sizeof umg, flags };
+    return nk1(NK_PROC_START, &s);
+}
+
+static void suchen(void)
+{
+    int32_t h = start("E");
+    if (h == NK_E_NOTFOUND) {
+        selbst = "C:\\PTEST.EXE";
+        selbst_len = 12;
+    } else
+        nk1(NK_CLOSE, h);
+}
 
 static struct nk_procinfo info;
 static int ende(int32_t h, uint32_t ms) /* warten, Ergebnis in info */
@@ -228,6 +256,7 @@ static void child(const char *a)
         nk_exit(i == 1234 && wert == 99 && nk_wait1(0, 0) == NK_E_HANDLE
                 ? 42 : 1);
     case 'E': nk_exit(-7);
+    case 'N': num(frei(), 10); out(" Seiten frei\n"); nk_exit(0);
     case 'L': ewig(0); break;
     case 'S': ewig((void *)1); break;
     case 'M':                           /* Mutex behalten und gehen */
@@ -255,6 +284,19 @@ static void child(const char *a)
         for (;; p += SEITE)
             *p = 1;
     }
+    case 'I':                           /* 10000 Byte in die Pipe */
+        for (i = 0; i < 100; i++) {
+            char b[100];
+            memset(b, (int)i, sizeof b);
+            if (nk_write(1, b, sizeof b) != sizeof b)
+                nk_exit(1);
+        }
+        nk_exit(42);
+    case 'U':                           /* Umgebung wie uebergeben? */
+        nk_exit(env_len == sizeof umg && !memcmp(env, umg, sizeof umg) ? 42 : 1);
+    case 'B':                           /* Enkel haelt die Pipe, endet mit */
+        suchen();
+        nk_exit(startp("S", 1, NKB_TIED) >= 0 ? 42 : 1);
     case 'Q':                           /* Filter: WAIT und EXIT erlaubt */
         nk_exit(nk0(NK_YIELD) == NK_E_DENIED &&
                 nk1(NK_FILTER, NK_ALLCALLS) == NK_E_DENIED &&
@@ -263,6 +305,8 @@ static void child(const char *a)
         seed = (uint32_t)(a[1] * 7919 + a[2]);
         for (i = 0; i < 3000; i++) {
             uint32_t nr = rnd() % (NK_NCALLS + 1);
+            if (nr == NK_SHUTDOWN || nr == NK_SETTIME)
+                continue;
             nk5(nr, boese(), boese(), boese(), boese(), boese());
         }
         nk_exit(0);
@@ -341,6 +385,47 @@ static void test_objekte(void)
     ende(h, 5000);
     check("Objekte über Prozesse, verwaister Mutex", ok);
     nk1(NK_CLOSE, a); nk1(NK_CLOSE, s); nk1(NK_CLOSE, m);
+}
+
+static void test_pipe(void)
+{
+    int32_t p[2], h, r;
+    char b[300];
+    uint32_t n = 0;
+    int ok = nk1(NK_PIPE, p) == 0;
+    h = startp("I", p[1], 0);
+    ok &= nk1(NK_CLOSE, p[1]) == 0;
+    while ((r = nk5(NK_READ, p[0], (uint32_t)b, sizeof b, NK_POS, NK_POS)) > 0)
+        for (; r; r--, n++)             /* erstes Byte des Stuecks reicht */
+            ok &= n % 100 || r != (int32_t)sizeof b || b[0] == (char)(n / 100);
+    ok &= r == 0 && n == 10000;
+    ende(h, 5000);
+    check("Pipe zwischen Prozessen", ok && info.rc == 42);
+    nk1(NK_CLOSE, p[0]);
+
+    ok = nk1(NK_PIPE, p) == 0;
+    h = nk2(NK_DUP, p[1], -1);
+    ok &= h >= 0 && nk1(NK_CLOSE, p[1]) == 0 && nk_wait1(p[0], 0) != 0 &&
+          nk_write(h, "x", 1) == 1 && nk_wait1(p[0], 0) == 0;
+    nk1(NK_CLOSE, p[0]);
+    ok &= nk_write(h, "x", 1) == NK_E_PIPE;
+    nk1(NK_CLOSE, h);
+    check("zweites Handle, Pipe ohne Leser", ok);
+
+    lauf("U");
+    ok = info.rc == 1;                  /* ohne Umgebung: leer */
+    ende(startp("U", -1, 0), 5000);
+    check("Umgebung", ok && info.rc == 42);
+
+    ok = nk1(NK_PIPE, p) == 0;          /* Ende der Pipe = Enkel ist weg */
+    h = startp("B", p[1], 0);
+    nk1(NK_CLOSE, p[1]);
+    ende(h, 5000);
+    ok &= info.rc == 42 && nk_wait1(p[0], 2000) == 0 &&
+          nk5(NK_READ, p[0], (uint32_t)b, 1, NK_POS, NK_POS) == 0;
+    nk1(NK_CLOSE, p[0]);
+    check("gebundenes Kind endet mit", ok);
+    check("Ausschalten: falsche Art", nk1(NK_SHUTDOWN, 99) == NK_E_ARG);
 }
 
 static void test_threads(void)
@@ -511,21 +596,18 @@ static void test_tempo(void)
     nk1(NK_CLOSE, b);
 }
 
-void _start(const char *args)
+void _start(const char *args, const char *e, uint32_t en)
 {
     uint16_t cs;
     uint32_t v, z, n;
 
+    env = e;
+    env_len = en;
     if (*args)
         child(args);
     __asm__ volatile("movw %%cs, %0" : "=r"(cs));
     check("läuft in Ring 3", (cs & 3) == 3);
-    v = (uint32_t)start("E");
-    if ((int32_t)v == NK_E_NOTFOUND) {
-        selbst = "C:\\PTEST.ELF";
-        selbst_len = 12;
-    } else
-        nk1(NK_CLOSE, v);
+    suchen();
     lauf("V");                          /* fuellt Vorraete des Kernels */
     wert = 4321;
     lauf("V");
@@ -535,6 +617,7 @@ void _start(const char *args)
     test_absturz();
     test_zeiger();
     test_objekte();
+    test_pipe();
     test_threads();
     test_ende();
     test_speicher();

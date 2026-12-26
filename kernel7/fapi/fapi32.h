@@ -1,0 +1,165 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
+ * AT-DOS 7.x - FAPI32, die hauseigene API fuer native 32-Bit-Programme
+ *
+ * Dieselben Namen und Bedeutungen wie apps/fapi.h der 6.x (Referenz:
+ * docs/FAPI-REFERENZ.md), aber flache Zeiger, und Fehler sind die Nummern
+ * von OS/2, negativ: DosOpen liefert ein Handle oder -2 (Datei nicht
+ * gefunden). FAPI_FAILED erkennt jeden Fehler, FAPI_ERRNO nennt die Nummer.
+ * Strukturen und Schalter kommen unveraendert aus fapi_abi.h.
+ *
+ * Quellen der 6.x uebersetzt man mit "-include fapi32.h -Ifapi": der Schutz
+ * FAPI_H haelt apps/fapi.h heraus, <i86.h> liegt daneben. Texte sind CP437.
+ * Ein Programm hat main(void) und endet mit dessen Ende oder DosExit. */
+#ifndef FAPI_H
+#define FAPI_H
+#define FAPI32
+
+#include <stdint.h>
+#define FAPI_VERSION        0x0700
+#include "../../include/fapi_abi.h"
+
+#undef FAPI_ERR_FIRST
+#undef FAPI_ERROR
+#undef FAPI_ERR_WP
+#undef FAPI_ERR_FULL
+#undef FAPI_ERR_EXIST
+#undef FAPI_ERR_DENIED
+#undef FAPI_ERR_INUSE
+#undef FAPI_ERR_NOTREADY
+#undef FAPI_ERR_NOCON
+#undef FAPI_ERR_LOCKED
+#undef FAPI_ERR_INTR
+#undef FAPI_ERR_TIMEOUT
+#undef EXEC_ERR_NOTFOUND
+#undef EXEC_ERR_NOMEM
+#undef EXEC_ERR_FORMAT
+#undef EXEC_ERR_NOSLOT
+#undef EXEC_ERR_DLL
+#undef FAPI_ARGLEN
+#undef FAPI_ENVSIZE
+
+#define FAPI_ERR(n)         ((unsigned)-(n))
+#define FAPI_ERR_FIRST      FAPI_ERR(4095)
+#define FAPI_FAILED(r)      ((unsigned)(r) >= FAPI_ERR_FIRST)
+#define FAPI_ERRNO(r)       (FAPI_FAILED(r) ? -(int)(r) : 0)
+
+#define FAPI_ERROR          FAPI_ERR(1)     /* ERROR_INVALID_FUNCTION   */
+#define FAPI_ERR_NOFILE     FAPI_ERR(2)     /* FILE_NOT_FOUND           */
+#define FAPI_ERR_NOPATH     FAPI_ERR(3)     /* PATH_NOT_FOUND           */
+#define FAPI_ERR_DENIED     FAPI_ERR(5)     /* ACCESS_DENIED            */
+#define FAPI_ERR_HANDLE     FAPI_ERR(6)     /* INVALID_HANDLE           */
+#define FAPI_ERR_NOMEM      FAPI_ERR(8)     /* NOT_ENOUGH_MEMORY        */
+#define FAPI_ERR_NODRIVE    FAPI_ERR(15)    /* INVALID_DRIVE            */
+#define FAPI_ERR_CURDIR     FAPI_ERR(16)    /* CURRENT_DIRECTORY        */
+#define FAPI_ERR_DEVICE     FAPI_ERR(17)    /* NOT_SAME_DEVICE          */
+#define FAPI_ERR_NOMORE     FAPI_ERR(18)    /* NO_MORE_FILES            */
+#define FAPI_ERR_WP         FAPI_ERR(19)    /* WRITE_PROTECT            */
+#define FAPI_ERR_NOTREADY   FAPI_ERR(21)    /* NOT_READY                */
+#define FAPI_ERR_READ       FAPI_ERR(30)    /* READ_FAULT               */
+#define FAPI_ERR_INUSE      FAPI_ERR(32)    /* SHARING_VIOLATION        */
+#define FAPI_ERR_LOCKED     FAPI_ERR(33)    /* LOCK_VIOLATION           */
+#define FAPI_ERR_NOSUPPORT  FAPI_ERR(50)    /* NOT_SUPPORTED            */
+#define FAPI_ERR_EXIST      FAPI_ERR(80)    /* FILE_EXISTS              */
+#define FAPI_ERR_ARG        FAPI_ERR(87)    /* INVALID_PARAMETER        */
+#define FAPI_ERR_INTR       FAPI_ERR(95)    /* INTERRUPT                */
+#define FAPI_ERR_PIPE       FAPI_ERR(109)   /* BROKEN_PIPE              */
+#define FAPI_ERR_FULL       FAPI_ERR(112)   /* DISK_FULL                */
+#define FAPI_ERR_FORMAT     FAPI_ERR(193)   /* BAD_EXE_FORMAT           */
+#define FAPI_ERR_NOENV      FAPI_ERR(203)   /* ENVVAR_NOT_FOUND         */
+#define FAPI_ERR_TIMEOUT    FAPI_ERR(640)   /* TIMEOUT                  */
+
+/* DosExecPgm: anders als in der 6.x richtige Fehlernummern */
+#define EXEC_ERR_NOTFOUND   FAPI_ERR_NOFILE
+#define EXEC_ERR_NOMEM      FAPI_ERR_NOMEM
+#define EXEC_ERR_FORMAT     FAPI_ERR_FORMAT
+#define EXEC_ERR_NOSLOT     FAPI_ERR(89)    /* NO_PROC_SLOTS            */
+#define EXEC_ERR_DLL        FAPI_ERR(126)   /* MOD_NOT_FOUND            */
+
+#define FAPI_ARGLEN         512
+#define FAPI_ENVSIZE        2048
+
+/* --- Dateien und Verzeichnisse --- */
+unsigned DosOpen(const char *name);
+unsigned DosOpenRW(const char *name);
+unsigned DosCreate(const char *name);
+unsigned DosAppend(const char *name);
+unsigned DosClose(unsigned h);
+unsigned DosRead(unsigned h, void *buf, unsigned n);
+unsigned DosWrite(unsigned h, const void *buf, unsigned n);
+unsigned DosSeek(unsigned h, unsigned long *pos);
+unsigned DosNewSize(unsigned h, unsigned long *size);
+unsigned DosBufReset(void);                 /* alles sichern            */
+unsigned DosDup(unsigned h);                /* gemeinsame Stelle (OS/2) */
+unsigned DosDup2(unsigned h, unsigned std); /* h FFFFh = Konsole        */
+unsigned DosPipe(unsigned *hh);
+unsigned DosQHandType(unsigned h);
+unsigned DosDelete(const char *name);
+unsigned DosMkDir(const char *name);
+unsigned DosRmDir(const char *name);
+unsigned DosMove(const char *from, const char *to);
+unsigned DosSetFInfo(const char *name, const struct fapi_finfo *fi);
+unsigned DosFindEntry(struct fapi_dirent *e, unsigned n, const char *dir);
+unsigned DosChDir(const char *name);
+unsigned DosQCurDirD(unsigned d, char *buf);
+unsigned DosQCurDir(char *buf);
+unsigned DosSelectDisk(unsigned d);
+unsigned DosQCurDisk(void);
+unsigned DosFreeSpaceKB(unsigned d, unsigned long *p);
+unsigned DosFreeSpace(unsigned d, unsigned long *p);
+unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi);
+unsigned DosLabel(unsigned d, struct fapi_label *out, const char *neu);
+
+/* --- Programme, Umgebung, Speicher, Zeit --- */
+void     DosExit(unsigned rc) __attribute__((noreturn));
+unsigned DosExecPgm(const char *cmd, unsigned mode);
+unsigned DosQChildRC(void);
+unsigned DosQChildEnd(void);                /* dazu Bit 8: abgebrochen  */
+unsigned DosGetArgs(char *buf);             /* FAPI_ARGLEN              */
+unsigned DosGetEnv(const char *name, char *buf, unsigned n);
+unsigned DosSetEnv(const char *entry);
+unsigned DosEnvEntry(unsigned i, char *buf, unsigned n);
+unsigned DosAllocMem(unsigned long bytes);  /* Adresse oder Fehler      */
+unsigned DosFreeMem(unsigned addr);
+unsigned DosSleep(unsigned ms);
+unsigned DosYield(void);
+unsigned DosGetDateTime(unsigned short *p);
+unsigned DosSetDateTime(const unsigned short *p);
+unsigned DosQTicks(void);
+unsigned DosShutdown(unsigned restart);
+unsigned DosGetCp(void);
+unsigned DosCpList(unsigned i);
+unsigned DosSetCp(unsigned cp);
+#define  DosGetVersion()    FAPI_VERSION
+
+typedef void (*sig_fn)(unsigned sig);
+unsigned DosSetSigHandler(sig_fn fn, unsigned mask);    /* nur SIG_BREAK */
+
+/* --- Konsole --- */
+unsigned KbdCharIn(void);
+unsigned KbdPeek(void);
+unsigned VioWrtTTY(const char *s, unsigned n);
+unsigned VioCls(void);
+unsigned VioGetRows(void);
+void     puts(const char *s);
+#define  KEY_EXT(c, sc)     ((c) == 0 || ((c) == 0xE0 && (unsigned char)(sc) >= 0x47 && \
+                                          (unsigned char)(sc) <= 0x53))
+
+/* Fehlt der 7.x noch: meldet FAPI_ERR_NOSUPPORT, damit gemeinsame Quellen
+   ihren Weg fuer "gibt es nicht" gehen */
+static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
+#define DosQSubst(d, b)     ((void)(d), (void)(b), fapi32_no())
+#define DosQJoin(d, b)      ((void)(d), (void)(b), fapi32_no())
+#define DosLoop(w, a, b)    fapi32_no()
+#define DosQueue(o, q, n)   ((void)(q), fapi32_no())
+#define DosCallNmPipe(n, c) ((void)(c), fapi32_no())
+#define DosBeep(hz, ms)     ((void)(hz), (void)(ms), fapi32_no())
+#define VioSetTitle(t)      ((void)(t), fapi32_no())
+
+/* Namen der 6.x fuer Segmente und einzelne Aufrufe ueber ihre Nummer */
+#define DosAllocSeg(n)      DosAllocMem((n) ? (n) : 0x10000UL)
+#define DosFreeSeg(s)       DosFreeMem(s)
+#define F2(fn, a, b)        F2_##fn(a, b)
+#define F2_FAPI_SETSIGHANDLER(a, b) DosSetSigHandler(0, 0)
+#define F2_FAPI_QCHILDRC(a, b)      ((a) ? DosQChildEnd() : DosQChildRC())
+
+#endif

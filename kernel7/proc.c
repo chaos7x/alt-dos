@@ -19,6 +19,8 @@ struct elf_seg {
 };
 
 uint32_t nprocs;
+static uint8_t no_programs;
+static struct list procs = { &procs, &procs };
 static struct kcache proc_cache = { .size = sizeof(struct process) };
 
 /* Abbild im Kernel (vn = 0, beginnt an einer Seitengrenze) oder Datei; lo
@@ -65,26 +67,37 @@ static int32_t load_elf(struct vm *vm, const char *lo, uint32_t size,
 
 struct ustart {
     uint32_t ip, sp, arg;
-    uint32_t args_len;                  /* > 0: Text auf den Stapel, arg */
-    char args[];                        /* zeigt dorthin */
+    uint32_t args_len, env_len;         /* > 0: beides auf den Stapel, arg */
+    char args[];                        /* zeigt auf den Text */
 };
+
+/* der Text eines neuen Prozesses kann eine ganze Seite brauchen */
+static void free_start(struct ustart *u)
+{
+    if ((uint32_t)u & (PAGE_SIZE - 1))
+        kfree(u);
+    else
+        page_free(hal_v2p(u));
+}
 
 static void user_thread(void *arg)
 {
     struct ustart *u = arg;
-    uint32_t ip = u->ip, sp = u->sp & ~3UL, frame[2];
+    uint32_t ip = u->ip, sp = u->sp & ~3UL, frame[4];
     int bad = 0;
 
     if (u->args_len) {
-        sp -= (u->args_len + 3) & ~3UL;
-        bad = copy_out(sp, u->args, u->args_len);
+        sp -= (u->args_len + u->env_len + 3) & ~3UL;
+        bad = copy_out(sp, u->args, u->args_len + u->env_len);
         u->arg = sp;
     }
     frame[0] = 0;                       /* Einsprung kehrt nicht zurueck */
     frame[1] = u->arg;
+    frame[2] = sp + u->args_len;
+    frame[3] = u->env_len;
     sp -= sizeof frame;
     bad |= copy_out(sp, frame, sizeof frame);
-    kfree(u);
+    free_start(u);
     if (bad)
         proc_fault(14, ip, sp, 1);
     hal_irq_save();
@@ -100,7 +113,7 @@ static int start_thread(struct process *p, struct ustart *u, int prio,
 {
     struct thread *t = thread_create_in(p, user_thread, u, prio, p->name);
     if (!t) {
-        kfree(u);
+        free_start(u);
         return NK_E_NOMEM;
     }
     if (out)
@@ -119,7 +132,7 @@ int proc_thread(struct process *p, uint32_t ip, uint32_t sp, uint32_t arg,
     u->ip = ip;
     u->sp = sp;
     u->arg = arg;
-    u->args_len = 0;
+    u->args_len = u->env_len = 0;
     return start_thread(p, u, prio, out);
 }
 
@@ -132,6 +145,7 @@ static void unmake(struct process *p)
     vm_destroy(&p->vm);
     f = hal_irq_save();
     nprocs--;
+    list_del(&p->all);
     hal_irq_restore(f);
 }
 
@@ -144,7 +158,7 @@ static int32_t find_program(const struct start *s, const char **lo,
     int r;
 
     if (s->name_len < 2 || s->name[1] != ':') {
-        for (pr = programs; pr->name; pr++)
+        for (pr = programs; pr->name && !no_programs; pr++)
             if (strlen(pr->name) == s->name_len &&
                 !memcmp(pr->name, s->name, s->name_len)) {
                 *lo = pr->lo;
@@ -193,7 +207,9 @@ int32_t proc_start(const struct start *s, struct process **out)
     }
     f = hal_irq_save();
     nprocs++;
+    list_add_tail(&procs, &p->all);
     hal_irq_restore(f);
+    p->master = s->tied ? current->proc : 0;
     p->k.refs = 2;                      /* der Rufer und die Threads */
     p->k.kind = KO_PROC;
     p->k.wo = &p->done;
@@ -216,7 +232,13 @@ int32_t proc_start(const struct start *s, struct process **out)
         }
     i = (unsigned)vm_add(&p->vm, USER_HI - USER_STACK, USER_STACK,
                          NKP_R | NKP_W, 0, 0, 0, 0);
-    u = i ? 0 : kmalloc(sizeof *u + s->args_len + 1);
+    u = 0;
+    if (!i) {
+        size = sizeof *u + s->args_len + 1 + s->env_len;
+        u = kmalloc(size);
+        if (!u && size <= PAGE_SIZE && (size = page_alloc()) != NOPAGE)
+            u = hal_p2v(size);
+    }
     if (!u) {
         r = NK_E_NOMEM;
         goto weg;
@@ -226,6 +248,8 @@ int32_t proc_start(const struct start *s, struct process **out)
     u->args_len = s->args_len + 1;
     memcpy(u->args, s->args, s->args_len);
     u->args[s->args_len] = 0;
+    u->env_len = s->env_len;
+    memcpy(u->args + u->args_len, s->env, s->env_len);
     r = start_thread(p, u, PRIO_NORMAL, 0);
     if (r < 0)
         goto weg;
@@ -240,6 +264,17 @@ ende:
         file_close(vn, F_EXEC);
     }
     return r;
+}
+
+/* Die mitgeladenen braucht es nur, solange keins von der Platte kommt */
+void proc_free_programs(void)
+{
+    const struct program *pr;
+    if (no_programs)
+        return;
+    no_programs = 1;
+    for (pr = programs; pr->name; pr++)
+        hal_free_image(pr->lo, pr->hi);
 }
 
 void proc_end(struct process *p, uint32_t state, int32_t rc)
@@ -274,6 +309,16 @@ void proc_leave(void)
     hal_as_load(0);
     hal_irq_restore(f);
     if (last) {
+        struct list *l;
+        f = hal_irq_save();             /* wer an ihm haengt, endet mit */
+        for (l = procs.next; l != &procs; l = l->next) {
+            struct process *q = list_entry(l, struct process, all);
+            if (q->master == p) {
+                q->master = 0;
+                proc_end(q, NKS_KILLED, 255);
+            }
+        }
+        hal_irq_restore(f);
         if (p->info.state == NKS_RUN)
             p->info.state = NKS_EXIT;   /* letzter Thread ging von selbst */
         unmake(p);

@@ -194,10 +194,10 @@ int is_dir(const char *p)
     if (n == 0 || p[n - 1] == '\\' || p[n - 1] == ':' || (p[0] == '.' && (!p[1] ||
         (p[1] == '.' && !p[2]))))
         return 1;
-    if (DosFindEntry(&e, 0, p) != FAPI_ERROR)
+    if (!FAPI_FAILED(DosFindEntry(&e, 0, p)))
         return 1;
     DosQCurDir(cur);                    /* leeres Verzeichnis: per CD   */
-    if (DosChDir(p) != FAPI_ERROR) {
+    if (!FAPI_FAILED(DosChDir(p))) {
         DosChDir(cur + 2);
         return 1;
     }
@@ -267,7 +267,7 @@ int walk_tree(char *path, walk_fn fn)
     unsigned n = 0, l;
 
     for (;;) {
-        if (DosFindEntry(&e, n, path) == FAPI_ERROR) {
+        if (FAPI_FAILED(DosFindEntry(&e, n, path))) {
             r = fn(path, 0, WT_LEAVE, depth);
             if (r & WT_STOP)
                 return 1;

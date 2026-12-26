@@ -90,6 +90,8 @@ py1() {
     python3 "$@" >$T/py$n 2>&1 && r=ok
     { printf '  %-7s %s\n' $r "$name"; [ $r = ok ] || cat $T/py$n; } >$T/erg$(printf %02d $n)
 }
+py "CMD und Werkzeuge, 486, 2 MB"       cmdtest.py $T/b -cpu 486 -m 2
+py "CMD und Werkzeuge, Pentium II"      cmdtest.py $T/b -cpu pentium2 -m 256
 W=$T/bWRITE/atdos7-fd.img
 py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8
 py "Schreiben, 486, 2 MB, fsck.fat"     writetest.py voll $W $T/p -cpu 486 -m 2
@@ -98,6 +100,6 @@ py "Schreiben, defekter Sektor"         writetest.py defekt $W $T/p -cpu 486 -m 
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 wait
 cat $T/erg*
-bad=$(grep -c '^  FEHLER' $T/erg* | awk -F: '{s+=$2} END {print s}')
+bad=$(grep -l '^  FEHLER' $T/erg* | wc -l)
 echo "$((nr - bad)) ok, $bad Fehler"
 [ $bad = 0 ]

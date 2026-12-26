@@ -14,7 +14,13 @@
  */
 #include <i86.h>
 #include "fapi.h"
+#ifdef FAPI32                           /* 7.x: dieselbe Quelle (kernel7/) */
+#include "atver.h"
+#define CPU_TXT "ab 80486, 32 Bit"
+#else
 #include "../build/version.h"
+#define CPU_TXT "80386, 16-Bit Protected Mode"
+#endif
 #include "country.h"
 #include "polcli.h"
 #include "../include/fx.h"
@@ -254,7 +260,7 @@ static void scan_dir(const char *dir, const char *p, unsigned pl, int progs)
     static char nm[CANDLEN];
     unsigned n, k;
 
-    for (n = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++) {
         if ((e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))) || (e.attr & 0x0E) || !pfx(e.name, p, pl))
             continue;
         if (progs) {
@@ -287,7 +293,7 @@ static void collect(char *w, unsigned wl, int first, unsigned *plen)
             if (pfx(builtin[i], w, wl))
                 add_cand(builtin[i], 0);
         scan_dir(0, w, wl, 1);
-        if (DosGetEnv("PATH", pv, sizeof(pv)) != FAPI_ERROR)
+        if (!FAPI_FAILED(DosGetEnv("PATH", pv, sizeof(pv))))
             for (i = 0; pv[i]; ) {
                 for (k = 0; pv[i] && pv[i] != ';' && k < sizeof(dir) - 1; )
                     dir[k++] = pv[i++];
@@ -1061,9 +1067,9 @@ static unsigned char __far *ds_rec(unsigned i)
     return (unsigned char __far *)MK_FP(ds_sel, i * DS_REC);
 }
 
-static unsigned __far *ds_ix(unsigned i)
+static unsigned short __far *ds_ix(unsigned i)
 {
-    return (unsigned __far *)MK_FP(ds_sel, DS_IDX + i * 2);
+    return (unsigned short __far *)MK_FP(ds_sel, DS_IDX + i * 2);
 }
 
 /* Name (ext = 0) bzw. Endung (ext = 1) ohne Gross/klein vergleichen */
@@ -1203,7 +1209,7 @@ static void dir_one(const char *d)
                 ds_sel = 0;
         }
         ds_n = 0;
-        for (n = 0; ds_sel && DosFindEntry(&e, n, d[0] ? d : 0) != FAPI_ERROR; n++) {
+        for (n = 0; ds_sel && !FAPI_FAILED(DosFindEntry(&e, n, d[0] ? d : 0)); n++) {
             if (!all && (e.attr & 0x06) && !(e.name[0] == '.' &&
                 (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
                 continue;
@@ -1229,7 +1235,7 @@ static void dir_one(const char *d)
                 break;
             ds_get(n, &e, d);
         } else {
-            if (DosFindEntry(&e, n, d[0] ? d : 0) == FAPI_ERROR)
+            if (FAPI_FAILED(DosFindEntry(&e, n, d[0] ? d : 0)))
                 break;
             if (((e.attr & 0x10) != 0) != (pass == 0))
                 continue;
@@ -1475,7 +1481,7 @@ static void cmd_dir(char *arg)
     n = slen(dir);                          /* Stamm ("D:", "D:\\", "\\")
                                                gibt es immer, auch leer */
     if (dir[0] && !(n <= 3 && (dir[n - 1] == ':' || dir[n - 1] == '\\')) &&
-        DosFindEntry(&e, 0, dir) == FAPI_ERROR) {
+        FAPI_FAILED(DosFindEntry(&e, 0, dir))) {
         puts("Verzeichnis nicht gefunden.\n");
         return;
     }
@@ -1555,11 +1561,11 @@ static void cmd_dir(char *arg)
             for (k = 0; m[fr[depth - 1] + k]; k++)     /* Pfad der Ebene */
                 sp[k] = m[fr[depth - 1] + k];
             sp[k] = 0;
-            for (n = fn[depth - 1]; DosFindEntry(&e, n, sp) != FAPI_ERROR; n++)
+            for (n = fn[depth - 1]; !FAPI_FAILED(DosFindEntry(&e, n, sp)); n++)
                 if ((e.attr & 0x10) && !(e.name[0] == '.' && (!e.name[1] ||
                      (e.name[1] == '.' && !e.name[2]))) && (all || !(e.attr & 0x06)))
                     break;
-            if (DosFindEntry(&e, n, sp) == FAPI_ERROR) {   /* Ebene fertig */
+            if (FAPI_FAILED(DosFindEntry(&e, n, sp))) {   /* Ebene fertig */
                 top = fr[--depth];
                 continue;
             }
@@ -1657,7 +1663,7 @@ static int cmd_cd(char *arg)
             n--;
         p[n] = 0;
     }
-    if (DosChDir(p) == FAPI_ERROR) {
+    if (FAPI_FAILED(DosChDir(p))) {
         puts("Ung\x81ltiges Verzeichnis.\n");
         return 0;
     }
@@ -1685,7 +1691,7 @@ static void cmd_type(char *arg)
                                      : "Datei nicht gefunden.\n");
         return;
     }
-    while ((n = DosRead(h, buf, sizeof(buf))) != 0 && n != FAPI_ERROR) {
+    while ((n = DosRead(h, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
         DosWrite(STDOUT, buf, n);
         last = buf[n - 1];
     }
@@ -1821,14 +1827,14 @@ static int is_dir(char *p)
     for (; p[n]; n++) ;
     if (n == 0 || p[n - 1] == '\\' || p[n - 1] == ':' || (p[0] == '.' && p[1] == 0))
         return 1;
-    if (DosFindEntry(&e, 0, p) != FAPI_ERROR)
+    if (!FAPI_FAILED(DosFindEntry(&e, 0, p)))
         return 1;
     /* leeres Stammverzeichnis oder leeres Unterverzeichnis: ueber CD pruefen;
        zurueck auf das Verzeichnis des Laufwerks von p (nicht des aktuellen,
        sonst blieb "DIR D:\\X" auf D:\\X stehen) */
     if (p[1] == ':' ? DosQCurDirD(up(p[0]) - 'A', cur) : DosQCurDir(cur))
         return 0;
-    if (DosChDir(p) != FAPI_ERROR) {
+    if (!FAPI_FAILED(DosChDir(p))) {
         DosChDir(cur);
         return 1;
     }
@@ -1847,7 +1853,7 @@ static int file_stamp(const char *path, unsigned short *date, unsigned short *ti
     for (n = 0; n < dl; n++)
         dir[n] = path[n];
     dir[dl] = 0;
-    for (n = 0; DosFindEntry(&e, n, dl ? dir : 0) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? dir : 0)); n++)
         if (same(nm, e.name)) {          /* e.name gross */
             *date = e.date;
             *time = e.time;
@@ -1899,7 +1905,7 @@ static int copy_one(const char *src, const char *dst)
     }
     while ((n = DosRead(hs, cbuf, sizeof(cbuf))) != 0) {
         int eof = 0;
-        if (n == FAPI_ERROR) {
+        if (FAPI_FAILED(n)) {
             puts("Lesefehler.\n");
             break;
         }
@@ -1921,13 +1927,13 @@ static int copy_one(const char *src, const char *dst)
             break;
         }
     }
-    if (n != FAPI_ERROR && cp_adst) {           /* Ziel /A: ^Z anhaengen  */
+    if (!FAPI_FAILED(n) && cp_adst) {           /* Ziel /A: ^Z anhaengen  */
         cbuf[0] = 0x1A;
         DosWrite(hd, cbuf, 1);
     }
     DosClose(hs);
     w = DosClose(hd);
-    if (n == FAPI_ERROR || FAPI_FAILED(w)) {
+    if (FAPI_FAILED(n) || FAPI_FAILED(w)) {
         DosDelete(dst);                         /* halbe Datei weg      */
         return -1;
     }
@@ -1974,7 +1980,7 @@ static int copy_data(unsigned hs, unsigned hd)
 {
     unsigned n, w;
     while ((n = DosRead(hs, cbuf, sizeof(cbuf))) != 0) {
-        if (n == FAPI_ERROR) {
+        if (FAPI_FAILED(n)) {
             puts("Lesefehler.\n");
             return -1;
         }
@@ -2088,7 +2094,7 @@ static int tree_walk(const char *root, int (*cb)(const char *dir))
         for (k = 0; (cur[k] = c[k]) != 0; k++)    /* cb kann cur aendern */
             ;
         a = n;
-        for (i = 0; DosFindEntry(&e, i, cur[0] ? cur : 0) != FAPI_ERROR; i++) {
+        for (i = 0; !FAPI_FAILED(DosFindEntry(&e, i, cur[0] ? cur : 0)); i++) {
             char __far *d;
             if (!(e.attr & 0x10) || (e.attr & 0x06) || (e.name[0] == '.' &&
                 (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
@@ -2321,7 +2327,7 @@ static void cmd_copy(char *arg)
             puts("Bei mehreren Dateien muss das Ziel ein Verzeichnis sein.\n");
             return;
         }
-        for (n = 0; DosFindEntry(&e, n, dl ? sdir : 0) != FAPI_ERROR; n++) {
+        for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? sdir : 0)); n++) {
             if ((e.attr & 0x16) || !match(e.name, pat))
                 continue;                       /* Ordner, versteckt    */
             join(from, sdir, dl, e.name);
@@ -2366,7 +2372,7 @@ static int del_in(const char *dir)
     static struct fapi_dirent e;
     static char f[FAPI_PATHLEN];
     unsigned n, r, dl = slen(dir);
-    for (n = 0; DosFindEntry(&e, n, dl ? dir : 0) != FAPI_ERROR; ) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? dir : 0)); ) {
         if ((e.attr & 0x16) || !match(e.name, del_pat)) {
             n++;
             continue;
@@ -2544,7 +2550,7 @@ static void cmd_ren(char *arg)
     pt[k] = 0;
     pat = pt;
     from[dl] = 0;
-    for (n = 0; DosFindEntry(&e, n, dl ? from : 0) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? from : 0)); n++)
         if (!(e.attr & 0x0E) && match(e.name, pat) &&
             !(e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))) &&
             used + slen(e.name) + 1 < sizeof(list)) {
@@ -2782,7 +2788,7 @@ static void cmd_time(char *arg)
 static void cmd_ver(void)
 {
     unsigned v = DosGetVersion();
-    puts("\nAT-DOS " ATDOS_VER " (alternative Zeitlinie), 80386, 16-Bit Protected Mode\n"
+    puts("\nAT-DOS " ATDOS_VER " (alternative Zeitlinie), " CPU_TXT "\n"
          "Build " ATDOS_BUILD " (" ATDOS_REV ", " ATDOS_DATE "), FAPI-Version ");
     putc((char)('0' + (v >> 8)));
     putc('.');
@@ -3090,7 +3096,7 @@ static void cmd_set(char *arg)
     char *q;
 
     if (!*arg) {
-        for (i = 0; DosEnvEntry(i, e, sizeof(e)) != FAPI_ERROR; i++) {
+        for (i = 0; !FAPI_FAILED(DosEnvEntry(i, e, sizeof(e))); i++) {
             puts(e);
             puts("\n");
         }
@@ -3175,10 +3181,10 @@ static void set_var(const char *name, const char *arg)
 static void show_prompt(void)
 {
     static char pr[128], cur[FAPI_CURDIRLEN];
-    static unsigned dt[2];
+    static unsigned short dt[2];
     char *p;
 
-    if (DosGetEnv("PROMPT", pr, sizeof(pr)) == FAPI_ERROR)
+    if (FAPI_FAILED(DosGetEnv("PROMPT", pr, sizeof(pr))))
         pr[0] = 0;
     if (!pr[0]) {
         pr[0] = '$'; pr[1] = 'P'; pr[2] = '$'; pr[3] = 'G'; pr[4] = 0;
@@ -3236,7 +3242,7 @@ static int find_program(const char *w, unsigned wl, char *out)
         } else if (w[i] == '.')
             has_ext = 1;
     }
-    if (!has_path && DosGetEnv("PATH", pbuf, sizeof(pbuf)) != FAPI_ERROR)
+    if (!has_path && !FAPI_FAILED(DosGetEnv("PATH", pbuf, sizeof(pbuf))))
         pp = pbuf;
     for (;;) {                          /* erst "", dann PATH-Eintraege */
         for (k = 0; k < dl; k++)
@@ -3372,7 +3378,7 @@ static void expand(struct batch *b, const char *in)
             for (k = 0; in + k < q; k++)
                 nm[k] = in[k];
             nm[k] = 0;
-            if (DosGetEnv(nm, val, sizeof(val)) != FAPI_ERROR)
+            if (!FAPI_FAILED(DosGetEnv(nm, val, sizeof(val))))
                 for (s = val; *s && o < CMDLEN - 1; )
                     ebuf[o++] = *s++;
             in = q + 1;
@@ -3536,11 +3542,11 @@ static int run_batch(const char *path, const char *args)
         puts("Stapeldatei nicht gefunden.\n");
         return 1;
     }
-    while ((n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && n != FAPI_ERROR)
+    while ((n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && !FAPI_FAILED(n))
         total += n;
     DosClose(h);
     sel = DosAllocSeg(total ? total : 1);
-    if (sel == FAPI_ERROR || sel == 0) {
+    if (FAPI_FAILED(sel) || sel == 0) {
         puts("Nicht gen\x81gend Arbeitsspeicher.\n");
         return 1;
     }
@@ -3552,7 +3558,7 @@ static int run_batch(const char *path, const char *args)
     d = bdata(b);
     h = DosOpen(path);
     for (total = 0; !FAPI_FAILED(h) &&
-         (n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && n != FAPI_ERROR; total += n)
+         (n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && !FAPI_FAILED(n); total += n)
         for (i = 0; i < n && total + i < b->len; i++)
             d[total + i] = cbuf[i];
     if (!FAPI_FAILED(h))
@@ -3797,7 +3803,7 @@ static int for_items(struct forlv *L, const char *dir)
         if (dl > 1 && L->full[dl - 1] == '\\' && L->full[dl - 2] != ':')
             L->full[--dl] = 0;
         scopy(L->ln, L->full, sizeof(L->ln));   /* Suchverzeichnis        */
-        for (n = 0; rc && DosFindEntry(&L->e, n, L->ln[0] ? L->ln : 0) != FAPI_ERROR; n++) {
+        for (n = 0; rc && !FAPI_FAILED(DosFindEntry(&L->e, n, L->ln[0] ? L->ln : 0)); n++) {
             if (L->d ? (!(L->e.attr & 0x10) || (L->e.attr & 0x06) ||
                         L->e.name[0] == '.')
                      : (L->e.attr & 0x16))
@@ -4177,7 +4183,7 @@ static void setlocal(void)
     for (k = 0; e[k]; k++)
         d[o++] = e[k];
     d[o++] = 0;
-    for (i = 0; DosEnvEntry(i, e, sizeof(e)) != FAPI_ERROR; i++) {
+    for (i = 0; !FAPI_FAILED(DosEnvEntry(i, e, sizeof(e))); i++) {
         for (k = 0; e[k] && o < FAPI_ENVSIZE + FAPI_CURDIRLEN; k++)
             d[o++] = e[k];
         d[o++] = 0;
@@ -4196,7 +4202,7 @@ static void endlocal(void)
     if (!nlocal)
         return;
     d = MK_FP(local_sel[--nlocal], 0);
-    while (DosEnvEntry(0, e, sizeof(e)) != FAPI_ERROR) {   /* alles weg */
+    while (!FAPI_FAILED(DosEnvEntry(0, e, sizeof(e)))) {   /* alles weg */
         for (k = 0; e[k] && e[k] != '='; k++)
             ;
         e[k] = '=';
@@ -4522,7 +4528,7 @@ static int run_program(char *cmd, int sync, int call)
         ;
     type = find_program(cmd, wl, path);
     if (type == 0 && (same(cmd, "COMMAND") || same(cmd, "COMMAND.COM")) &&
-        DosGetEnv("DOSBOX", path, sizeof(path)) != FAPI_ERROR) {
+        !FAPI_FAILED(DosGetEnv("DOSBOX", path, sizeof(path)))) {
         type = 1;                       /* DOS-Befehlsinterpreter: Box  */
         if (args[0] == '/' && up(args[1]) == 'C' && args[2] == ' ')
             args = skip(args + 3);      /* COMMAND /C x = Box mit x     */
@@ -4542,7 +4548,7 @@ static int run_program(char *cmd, int sync, int call)
     }
     k = 0;
     if (type == 2) {                    /* START x.BAT: CMD /C x.BAT */
-        if (DosGetEnv("COMSPEC", cl, sizeof(cl)) != FAPI_ERROR)
+        if (!FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))))
             for (; cl[k]; k++)
                 ;
         else
@@ -4710,7 +4716,7 @@ static void cmd_popd(void)
     for (k = 0; d[k] && k < sizeof(p) - 1; k++)
         p[k] = d[k];
     p[k] = 0;
-    if (DosChDir(p) == FAPI_ERROR)
+    if (FAPI_FAILED(DosChDir(p)))
         puts("Ung\x81ltiges Verzeichnis.\n");
     else if (p[1] == ':')
         DosSelectDisk(up(p[0]) - 'A');
@@ -4781,7 +4787,7 @@ static int execute(char *l)
         unsigned r = DosSelectDisk(up(cmd[0]) - 'A');
         if (r == FAPI_ERR_NOTREADY)
             not_ready_d(up(cmd[0]) - 'A');
-        else if (r == FAPI_ERROR)
+        else if (FAPI_FAILED(r))
             puts("Ung\x81ltiges Laufwerk.\n");
     } else if (same(cmd, "CLS"))
         VioCls();
@@ -4864,7 +4870,7 @@ static int execute(char *l)
         cmd_set(arg);
     else if (same(cmd, "PATH")) {
         if (!*arg) {
-            if (DosGetEnv("PATH", pbuf, sizeof(pbuf)) == FAPI_ERROR || !pbuf[0])
+            if (FAPI_FAILED(DosGetEnv("PATH", pbuf, sizeof(pbuf))) || !pbuf[0])
                 puts("Kein Pfad\n");
             else {
                 puts("PATH=");
@@ -5088,7 +5094,7 @@ static void run_bg(char *cmd)
     static char cl[FAPI_PATHLEN + FAPI_ARGLEN];
     unsigned k = 0, i;
 
-    if (DosGetEnv("COMSPEC", cl, sizeof(cl)) == FAPI_ERROR)
+    if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))))
         for (; "CMD.EXE"[k]; k++)
             cl[k] = "CMD.EXE"[k];
     else
@@ -5226,7 +5232,7 @@ void main(void)
     } else if (permanent)
         autochk();
     if (permanent) {
-        if (DosGetEnv("TEMP", pbuf, sizeof(pbuf)) != FAPI_ERROR && pbuf[0])
+        if (!FAPI_FAILED(DosGetEnv("TEMP", pbuf, sizeof(pbuf))) && pbuf[0])
             DosMkDir(pbuf);             /* fehlt %TEMP%: anlegen        */
     }
     /* AUTOEXEC.CMD ist die native Startdatei; AUTOEXEC.BAT gehoert (wie bei

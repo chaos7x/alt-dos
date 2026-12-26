@@ -1189,6 +1189,7 @@ static int fat_mount(struct volume *v)
     i = f->bits == 32 ? 71 : 43;        /* Bezeichnung */
     if (b[i - 5] == 0x29) {
         memcpy(v->label, b + i, 11);
+        memcpy(&v->serial, b + i - 4, 4);
         for (i = 11; i && (v->label[i - 1] == ' ' || !v->label[i - 1]); i--)
             v->label[i - 1] = 0;
         if (!memcmp(v->label, "NO NAME", 8))
@@ -1217,6 +1218,7 @@ static int fat_mount(struct volume *v)
     }
     if (f->bits > 12)
         f->was_clean = (raw(v, 1) >> (f->bits == 32 ? 27 : 15) & 1) != 0;
+    v->dirty_mount = !f->was_clean;
     if (f->nfree > f->nclus || !f->was_clean)
         f->nfree = UNKNOWN;             /* zaehlt, wer es wissen will */
     v->total_kb = (f->nclus << f->shift) >> 1;

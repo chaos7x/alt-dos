@@ -114,7 +114,7 @@ void main(void)
         *b = 0;
         if (slen(dir) > 3)
             dir[slen(dir) - 1] = 0;
-        for (n = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR; ) {
+        for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); ) {
             if ((e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))) || (e.attr & 0x08) || !match(e.name, pat)) {
                 n++;
                 continue;

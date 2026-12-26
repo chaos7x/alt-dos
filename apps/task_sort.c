@@ -19,7 +19,7 @@ static int rev;
 
 static char __far *line(unsigned i)
 {
-    unsigned __far *t = MK_FP(lseg, 0);
+    unsigned short __far *t = MK_FP(lseg, 0);
     return MK_FP(dseg, t[i]);
 }
 
@@ -38,7 +38,7 @@ static int cmp(char __far *a, char __far *b)
 void main(void)
 {
     char __far *d;
-    unsigned __far *t;
+    unsigned short __far *t;
     unsigned n, i, k, gap, used = 0, start = 0, x;
     char *a;
     int c;
@@ -78,7 +78,7 @@ void main(void)
             }
             if (c == '\n') {
                 d[used++] = 0;
-                t[nlines++] = start;
+                t[nlines++] = (unsigned short)start;
                 start = used;
             } else
                 d[used++] = (char)c;
@@ -86,7 +86,7 @@ void main(void)
     }
     if (used > start) {                 /* letzte Zeile ohne Zeilenende */
         d[used++] = 0;
-        t[nlines++] = start;
+        t[nlines++] = (unsigned short)start;
     }
     for (gap = nlines / 2; gap; gap /= 2)   /* Shellsort               */
         for (i = gap; i < nlines; i++)

@@ -167,6 +167,13 @@ int vm_free(struct vm *vm, uint32_t addr, uint32_t len)
     struct list *p, *next;
     int r = NK_E_ARG;
 
+    if (!len) {                         /* so gross, wie er angelegt wurde */
+        mutex_lock(&vm->lock);
+        p = find(vm, addr);
+        if (p != &vm->regions && reg(p)->lo == addr)
+            len = reg(p)->hi - addr;
+        mutex_unlock(&vm->lock);
+    }
     if (!range_ok(addr, &len))
         return r;
     mutex_lock(&vm->lock);

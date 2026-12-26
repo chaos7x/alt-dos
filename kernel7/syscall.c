@@ -64,6 +64,10 @@ static int32_t sys_write(const uint32_t *a)
         r = write_file((struct file *)k, a);
         kobj_put(k);
         return r;
+    } else if (k->kind == KO_PIPEW || k->kind == KO_NULL) {
+        r = k->kind == KO_NULL ? (int32_t)a[2] : pipe_write(k, a[1], a[2]);
+        kobj_put(k);
+        return r;
     } else if (k->kind != KO_CONSOLE)
         r = NK_E_HANDLE;
     while (!r && done < a[2] && !ME->dying) {
@@ -89,9 +93,14 @@ static int32_t sys_create(const uint32_t *a)
 {
     static const uint8_t art[] = { WO_MANUAL, WO_AUTO, WO_SEM, WO_MUTEX };
     struct ksync *s;
+    if (a[0] == NKO_CONSOLE || a[0] == NKO_NULL) {
+        struct kobj *k = a[0] == NKO_NULL ? &nulldev : &console;
+        kobj_get(k);
+        return give(k);
+    }
     if (a[0] == NKO_BREAK) {
-        kobj_get(kbd_break);
-        return give(kbd_break);
+        s = kbreak_new();
+        return s ? give(&s->k) : NK_E_NOMEM;
     }
     if (a[0] >= sizeof art || (int32_t)a[1] < 0)
         return NK_E_ARG;
@@ -108,7 +117,7 @@ static int32_t sys_signal(const uint32_t *a)
 
     if (!k)
         return r;
-    if (k == kbd_break) {               /* setzt nur die Tastatur */
+    if (((struct ksync *)k)->brk.next) {        /* setzt nur die Tastatur */
         kobj_put(k);
         return NK_E_DENIED;
     }
@@ -144,7 +153,7 @@ static int32_t sys_reset(const uint32_t *a)
     if (!k)
         return r;
     o = k->wo;
-    if (k == kbd_break)
+    if (((struct ksync *)k)->brk.next)
         r = NK_E_DENIED;
     else if (o->type == WO_MANUAL || o->type == WO_AUTO)
         event_reset(o);
@@ -204,22 +213,35 @@ static int32_t sys_proc_start(const uint32_t *a)
     struct nk_start u;
     struct start s;
     struct process *p;
-    char *args = 0, *name;
+    char *args = 0, *name, *env;
+    uint32_t page;
     int32_t r = copy_in(&u, a[0], sizeof u);
     unsigned i;
 
     if (r)
         return r;
     memset(&s, 0, sizeof s);
-    if (!u.name_len || u.name_len > NK_PATHMAX || u.args_len > NK_ARGMAX)
+    if (!u.name_len || u.name_len > NK_PATHMAX || u.args_len > NK_ARGMAX ||
+        u.env_len > NK_ENVMAX || u.flags & ~(uint32_t)NKB_TIED)
         return NK_E_ARG;
     name = kmalloc(u.name_len + u.args_len);    /* beide hintereinander */
     if (!name)
         return NK_E_NOMEM;
+    page = u.env_len ? page_alloc() : 0;
+    if (page == NOPAGE) {
+        kfree(name);
+        return NK_E_NOMEM;
+    }
+    env = hal_p2v(page);
     args = name + u.name_len;
     r = copy_in(name, (uint32_t)u.name, u.name_len);
     if (!r)
         r = copy_in(args, (uint32_t)u.args, u.args_len);
+    if (!r)
+        r = copy_in(env, (uint32_t)u.env, u.env_len);
+    s.env = env;
+    s.env_len = u.env_len;
+    s.tied = u.flags & NKB_TIED;
     for (i = 0; !r && i < NK_NSTD; i++)
         if (u.std[i] != -1 && !(s.std[i] = handle_get(&ME->h, u.std[i])))
             r = NK_E_HANDLE;
@@ -240,6 +262,8 @@ static int32_t sys_proc_start(const uint32_t *a)
     for (i = 0; i < NK_NSTD; i++)
         if (s.std[i])
             kobj_put(s.std[i]);
+    if (page)
+        page_free(page);
     kfree(name);
     return r;
 }
@@ -333,6 +357,7 @@ static int32_t sys_sysinfo(const uint32_t *a)
     s.total_pages = pmem_total_pages();
     s.dirty_pages = cache_ndirty();
     s.time = now();
+    cons_size(&s.con_cols, &s.con_rows);
     return copy_out(a[0], &s, sizeof s);
 }
 
@@ -439,6 +464,10 @@ static int32_t sys_read(const uint32_t *a)
         r = NK_E_ARG;
     else if (k->kind == KO_CONSOLE)
         r = read_console(a[1], a[2]);
+    else if (k->kind == KO_PIPER)
+        r = pipe_read(k, a[1], a[2]);
+    else if (k->kind == KO_NULL)
+        r = 0;
     else if (k->kind == KO_FILE && !(((struct file *)k)->vn->n.attr & NKA_DIR)) {
         struct file *f = (struct file *)k;
         if (a[3] == NK_POS && a[4] == NK_POS) {
@@ -460,6 +489,7 @@ static void fill_info(struct nk_fileinfo *i, const struct fsnode *n)
     i->size_hi = 0;
     i->attr = n->attr;
     i->mtime = n->mtime;
+    i->kind = NKH_FILE;
 }
 
 static int32_t sys_readdir(const uint32_t *a)
@@ -496,13 +526,24 @@ static int32_t sys_readdir(const uint32_t *a)
 
 static int32_t sys_fileinfo(const uint32_t *a)
 {
-    int32_t r = 0;
-    struct file *f = (struct file *)obj(a[0], KO_FILE, &r);
+    struct kobj *k = handle_get(&ME->h, (int32_t)a[0]);
     struct nk_fileinfo i;
-    if (!f)
-        return r;
-    fill_info(&i, &f->vn->n);
-    kobj_put(&f->k);
+    int kind;
+    if (!k)
+        return NK_E_HANDLE;
+    kind = k->kind;
+    memset(&i, 0, sizeof i);
+    if (kind == KO_FILE)
+    {
+        fill_info(&i, &((struct file *)k)->vn->n);
+        i.pos_lo = ((struct file *)k)->pos;
+    }
+    else
+        i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
+                                                                   : NKH_PIPE;
+    kobj_put(k);
+    if (kind == KO_SYNC || kind == KO_THREAD || kind == KO_PROC)
+        return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
 
@@ -542,17 +583,25 @@ static int32_t sys_setinfo(const uint32_t *a)
     r = copy_in(&i, a[1], sizeof i);
     if (r)
         return r;
-    if (a[2] & ~7UL || i.attr & ~(uint32_t)(NKA_READONLY | NKA_HIDDEN |
+    if (a[2] & ~15UL || i.attr & ~(uint32_t)(NKA_READONLY | NKA_HIDDEN |
                                             NKA_SYSTEM | NKA_ARCHIVE))
         return NK_E_ARG;
     f = (struct file *)obj(a[0], KO_FILE, &r);
     if (!f)
         return r;
     /* Attribute auch ohne NKF_WRITE: sonst bliebe "nur lesen" fuer immer */
-    if ((a[2] & NKI_SIZE && !(f->flags & NKF_WRITE)) || f->vn->n.id == ID_ROOT)
+    if ((a[2] & NKI_SIZE && !(f->flags & NKF_WRITE)) || (a[2] & 7 && f->vn->n.id == ID_ROOT))
         r = NK_E_DENIED;
     else if (a[2] & NKI_SIZE)
         r = i.size_hi ? NK_E_FULL : file_resize(f->vn, i.size_lo);
+    if (!r && a[2] & NKI_POS) {
+        if (i.pos_hi)
+            r = NK_E_ARG;
+        mutex_lock(&f->lock);
+        if (!r)
+            f->pos = i.pos_lo;
+        mutex_unlock(&f->lock);
+    }
     v = f->vn->vol;
     mutex_lock(&v->lock);
     if (!r && a[2] & (NKI_ATTR | NKI_TIME))
@@ -600,7 +649,56 @@ static int32_t sys_volinfo(const uint32_t *a)
     i.total_kb = volumes[n]->total_kb;
     memcpy(i.fs, volumes[n]->fs->name, strlen(volumes[n]->fs->name));
     memcpy(i.label, volumes[n]->label, sizeof i.label);
+    i.serial = volumes[n]->serial;
+    i.flags = (volumes[n]->dirty_mount ? NKV_DIRTY : 0) |
+              (volumes[n]->failed ? NKV_FAILED : 0);
     return copy_out(a[1], &i, sizeof i);
+}
+
+static int32_t sys_pipe(const uint32_t *a)
+{
+    struct kobj *e[2];
+    int32_t h[2], r = pipe_new(&e[0], &e[1]);
+    if (r)
+        return r;
+    h[0] = give(e[0]);
+    h[1] = give(e[1]);
+    r = h[0] < 0 ? h[0] : h[1] < 0 ? h[1] : copy_out(a[0], h, sizeof h);
+    if (r) {
+        handle_close(&ME->h, h[0]);     /* negativ: nichts */
+        handle_close(&ME->h, h[1]);
+    }
+    return r;
+}
+
+static int32_t sys_dup(const uint32_t *a)
+{
+    struct kobj *k = handle_get(&ME->h, (int32_t)a[0]);
+    int32_t r;
+    if (!k)
+        return NK_E_HANDLE;
+    if (a[1] == 0xFFFFFFFFUL)
+        return give(k);
+    r = a[1] < NK_NSTD ? handle_put(&ME->h, a[1], k) : NK_E_ARG;
+    if (r < 0)
+        kobj_put(k);
+    return r;
+}
+
+static int32_t sys_settime(const uint32_t *a)
+{
+    if (a[0] < 315532800UL)             /* 1980: davor fasst FAT nichts */
+        return NK_E_ARG;
+    set_time(a[0]);
+    return 0;
+}
+
+static int32_t sys_shutdown(const uint32_t *a)
+{
+    if (a[0] > NKD_REBOOT)
+        return NK_E_ARG;
+    file_shutdown((int)a[0]);
+    return 0;
 }
 
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
@@ -618,7 +716,9 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_READDIR] = sys_readdir,         [NK_FILEINFO] = sys_fileinfo,
     [NK_VOLINFO] = sys_volinfo,         [NK_REMOVE] = sys_remove,
     [NK_RENAME] = sys_rename,           [NK_SETINFO] = sys_setinfo,
-    [NK_SYNC] = sys_sync,
+    [NK_SYNC] = sys_sync,               [NK_PIPE] = sys_pipe,
+    [NK_DUP] = sys_dup,                 [NK_SETTIME] = sys_settime,
+    [NK_SHUTDOWN] = sys_shutdown,
 };
 _Static_assert(NK_NCALLS <= 32, "Filter hat 32 Bit");
 

@@ -3,7 +3,7 @@
  *
  * Startet, richtet Schutz und Speicher ein, schreibt Text und startet die
  * ersten Threads und ein Programm in Ring 3. Danach die
- * Befehlszeile (prog/shell.c). */
+ * CMD.EXE von C:, ersatzweise die Befehlszeile prog/shell.c. */
 #include "proc.h"
 #include "fs.h"
 
@@ -86,7 +86,8 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     cons_init(bi);
     hal_cpu_init();
     cons_attr(0x0F);
-    kprintf("AT-DOS " ATDOS_VER " Kernel, Build " ATDOS_BUILD "\n");
+    kprintf("AT-DOS " ATDOS_VER " Kernel, Build " ATDOS_BUILD " (" ATDOS_REV ", " ATDOS_DATE
+            ")\n");
     cons_attr(0);
     kprintf("Prozessor: %s\n", hal_cpu_name());
     show_map(bi);
@@ -118,7 +119,8 @@ static void status_thread(void *arg)
 
 /* Mitgeladenes Programm starten und sein Ende abwarten. Liefert den
  * Rueckgabewert, NK_E_*, wenn es nicht startet, -1 nach einem Absturz. */
-int32_t program(const char *name, const char *args)
+static int32_t run(const char *name, const char *args, const char *env,
+                   uint32_t env_len, void (*started)(void))
 {
     struct start s;
     struct process *p;
@@ -129,6 +131,8 @@ int32_t program(const char *name, const char *args)
     s.name_len = strlen(name);
     s.args = args;
     s.args_len = strlen(args);
+    s.env = env;
+    s.env_len = env_len;
     s.filter = NK_ALLCALLS;
     s.std[0] = &console;
     s.std[1] = &console;
@@ -137,10 +141,39 @@ int32_t program(const char *name, const char *args)
         kprintf("Programm \"%s\" startet nicht (Fehler %d)\n", name, (int)r);
         return r;
     }
+    if (started)
+        started();
     wait_one(&p->done, WAIT_FOREVER);
     r = p->info.rc;
     kobj_put(&p->k);
     return r;
+}
+
+int32_t program(const char *name, const char *args)
+{
+    return run(name, args, 0, 0, 0);
+}
+
+/* CMD von der Platte. Gibt es keins, die kleine Befehlszeile aus dem
+ * Kernelabbild (prog/shell.c); sonst wird deren Speicher frei. Die Umgebung
+ * kommt spaeter aus der CONFIG.SYS. */
+static void command(void)
+{
+    static const char env[] = "AUTOCHECK=-\0COMSPEC=C:\\CMD.EXE\0PATH=C:\\DOS;C:\\\0=:=C";
+    struct vnode *vn;
+    int cmd = !path_open("C:/CMD.EXE", 10, 0, &vn);
+
+    if (cmd)
+        file_close(vn, 0);
+    for (;;) {
+        int32_t r = !cmd ? program("SHELL", "")
+            : run("C:/CMD.EXE", "/P", env, sizeof env, proc_free_programs);
+        if (r == NK_E_FORMAT)
+            cmd = 0;                    /* gehoert zu einer anderen Version */
+        else
+            kprintf("Der Befehlsinterpreter ist beendet, er startet neu.\n");
+        thread_sleep(1000);             /* falls er sofort wieder endet */
+    }
 }
 
 static void kernel_thread(void *arg)
@@ -155,11 +188,7 @@ static void kernel_thread(void *arg)
     else {
         blk_init();
         file_init();
-        for (;;) {
-            program("SHELL", "");
-            kprintf("Die Befehlszeile ist beendet, sie startet neu.\n");
-            thread_sleep(1000);         /* falls sie sofort wieder endet */
-        }
+        command();
     }
     kprintf("\nBereit. Mehr kann dieser Versuch noch nicht.\n");
 }

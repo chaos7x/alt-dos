@@ -3,18 +3,21 @@
 
 Stand 26.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
 danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
-„Tastatur und Festplatte“ und „Schreiben auf FAT“). Der erste 7.0-Code: ein kleiner
+„Tastatur und Festplatte“, „Schreiben auf FAT“ und „FAPI32 und CMD“). Der erste 7.0-Code: ein kleiner
 32-Bit-Kernel, der startet, Schutz und Speicher einrichtet, Text ausgibt,
 Threads nach Vorrang laufen lässt und Programme in Ring 3 von der
-Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er über
-eine kleine Befehlszeile. Er liegt auf
+Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er mit
+`CMD.EXE`, derselben Quelle wie in der 6.x, neu übersetzt für 32 Bit. Er
+liegt auf
 einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
-16-Bit-Kernel sind unberührt.
+16-Bit-Kernel sind unberührt; in `apps/` änderten sich nur wenige Zeilen,
+die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
 nicht vorhanden: DMA, GPT, Diskettenzugriff nach dem
-Start, UEFI-Start, FAPI32. Nur die Befehlszeile kommt mit dem Kernel
-(`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist.
+Start, UEFI-Start. Eine kleine Befehlszeile kommt mit dem Kernel
+(`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist; startet
+`C:\CMD.EXE`, wird ihr Speicher frei.
 
 ## Bauen und prüfen
 
@@ -81,8 +84,10 @@ Befehlszeile. Neues nur hinten.
 | `file.c` | Pfade, Dateien ändern, verzögertes Sichern |
 | `blk.c`, `fat.c`, `utf.c` | Partitionen und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
 | `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
+| `pipe.c` | Pipes |
+| `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `shelltest.py`, `writetest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `writetest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -261,11 +266,55 @@ nur die Tastatur). Das regelt später der Konsolendienst.
   Kernel ab, weil DOS sie nicht öffnen könnte.
 - **Aufrufe:** neue Flags für `NK_OPEN` (`NKF_*`), `NK_WRITE` auch auf
   Dateien, dazu `NK_REMOVE`, `NK_RENAME`, `NK_SETINFO` (Größe, Attribute,
-  Zeit) und `NK_SYNC`: 28 von 32 Nummern, die der Filter fasst.
+  Zeit) und `NK_SYNC`.
 
 Noch offen: Beim Sichern wartet, wer auf demselben Laufwerk etwas liest, das
 nicht im Cache liegt. Eine offene Datei zu löschen und weiter zu benutzen
-(POSIX) geht noch nicht. Laufwerksbezeichnung und FORMAT fehlen.
+(POSIX) geht noch nicht. Laufwerksbezeichnung schreiben und FORMAT fehlen.
+
+## FAPI32 und CMD
+
+FAPI32 ist die hauseigene Schnittstelle der 7.x (`docs/KERNEL-7X.md`):
+dieselben `Dos*`-, `Vio*`- und `Kbd*`-Namen und dieselbe Bedeutung wie in der
+6.x, aber 32 Bit und flach. Die Bibliothek `libfapi32.a` wird fest
+eingebunden und setzt jeden Aufruf auf die native API um; der Kernel kennt
+FAPI32 nicht.
+
+- **Gleiche Quelle:** `apps/task_cmd.c` und zehn Werkzeuge (ATTRIB, CHOICE,
+  DELTREE, FC, FIND, MORE, MOVE, SORT, TREE, XCOPY, in `\DOS`) sind die
+  Dateien der 6.x. `build.sh` gibt ihnen `fapi/fapi32.h` statt
+  `apps/fapi.h`; Strukturen kommen weiter aus `include/fapi_abi.h`. Statt
+  eines Selektors liefert `DosAllocSeg` eine Adresse, `MK_FP` addiert.
+- **Geändert für beide Fassungen:** Fehler prüft `FAPI_FAILED(x)` statt eines
+  Vergleichs mit `FAPI_ERROR` (bei FAPI32 trägt jeder Fehler seine
+  OS/2-Nummer), Tabellen in Segmenten haben `unsigned short` statt
+  `unsigned`. Die 16-Bit-Übersetzung mit Watcom wurde gegengeprüft: gleich
+  groß, höchstens zwei Byte Unterschied je Objektdatei. Im Betrieb der 6.x
+  ist das noch nicht geprüft.
+- **Fehler:** `(unsigned)-n` mit der OS/2-Nummer n; alles ab -4095 ist einer.
+- **Umgebung:** Der Kernel reicht sie beim Start nur durch. Auch das
+  aktuelle Verzeichnis je Laufwerk steht darin (`=C:=C:\DOS`), wie bei
+  Win32; der Kernel führt keins.
+- **Pipes:** `a | b` startet beide Programme gleichzeitig, eine Pipe fasst
+  4 KB. Endet der Leser, bekommt der Schreiber `NK_E_PIPE`.
+- **Strg+C** erreicht immer das zuletzt angelegte `NKO_BREAK`-Ereignis. Wer
+  auf ein Kind wartet, hält eins und beendet es dann; CMD hält eins,
+  solange es eine Zeile liest. Fängt ein Programm Strg+C selbst ab, wirkt
+  es bei ihm, wie in der 6.x.
+- **Gebundene Kinder** (`NKB_TIED`) enden spätestens mit dem, der sie
+  gestartet hat; so bleibt nach Strg+C kein Teil einer Pipe übrig.
+- **Neue Aufrufe:** `NK_PIPE`, `NK_DUP`, `NK_SETTIME` (stellt auch die
+  CMOS-Uhr), `NK_SHUTDOWN`. Damit sind **alle 32 Nummern belegt, die der
+  Aufruffilter fasst**; vor dem nächsten Aufruf braucht er 64 Bit.
+
+**Grenzen:** Texte nur in CP437; ein Zeichen, das dort fehlt, wird in
+Dateinamen `_`, und die Datei lässt sich so nicht öffnen (die 6.x hilft mit
+dem kurzen Namen). Keine Sitzungen: `START` lässt das Programm nebenher
+laufen, ohne Tastatur. Ohne Wirkung sind Ton, Titel, SUBST und JOIN; LABEL
+kann nichts schreiben und liegt nicht bei. CONFIG.SYS und AUTOEXEC liest
+noch niemand, die ersten Variablen stehen in `main.c`. Richtlinien gelten
+ohne Registry-Dienst immer mit der Vorgabe. EDIT, LESS und MEM brauchen
+noch Bildschirm- bzw. Speicheraufrufe, die FAPI32 fehlen.
 
 ## Kosten
 
@@ -285,6 +334,12 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **FAPI32 und CMD:** Kernel 72 KB Code und 28 KB Daten (Pipes, Umgebung,
+  Strg+C: 4 KB mehr), `ATDOS.SYS` 87,7 KB. `CMD.EXE` hat 60 KB und wird
+  seitenweise geladen, die Werkzeuge 4 bis 12 KB samt Bibliothek. Belegt
+  sind auf dem 486 mit 32 MB 312 KB, wenn CMD wartet (mit der kleinen
+  Befehlszeile 236 KB). CMD samt Pipes und verschachteltem CMD läuft mit
+  2 MB.
 - **Schreiben:** 13 KB Code (davon 6,5 KB im FAT-Teil), dazu 4 KB in der
   Befehlszeile. `ATDOS.SYS` hat damit 83,6 KB, der Kernel im RAM 68 KB Code
   und 28 KB Daten. Eine geänderte Seite kostet keinen Speicher zusätzlich,
@@ -340,7 +395,7 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
-**QEMU** (`kernel7/test.sh`, 29 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 31 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -400,7 +455,19 @@ sich jetzt eigens.
 `shelltest.py` bedient die Befehlszeile über die Tastatur: alle Befehle,
 Verlauf, Strg+C, zwei defekte Sektoren (in einer Datei und mitten in einem
 Programm), Strg+Alt+Entf (danach `fsck.fat` ohne Befund), am Ende fehlt
-kein Speicher. Einmalig dazu 32
+kein Speicher. Dafür fehlt auf der Platte `CMD.EXE`.
+
+`cmdtest.py` (486 mit 2 MB, Pentium II mit 256 MB; dazu 86Box) bedient CMD
+ebenso: Umlenkung, Pipes mit bis zu drei Programmen, `&`, `&&`, `||`,
+Verzeichnisse und Namen mit Umlauten, die zehn Werkzeuge, Ergänzen mit Tab,
+Umgebung und verschachteltes CMD, Stapeldateien mit FOR, IF, GOTO, SHIFT und
+CALL, Strg+C in der Zeile, im Programm, in der Pipe und im inneren CMD, Datum
+stellen, SHUTDOWN. Danach `fsck.fat` ohne Befund und genau die erwarteten
+Dateien; Pipes und verschachteltes CMD in Folge lassen keinen Speicher
+liegen.
+`prog/ptest.c` prüft Pipes, zweite Handles, Umgebung und gebundene Kinder.
+
+Einmalig dazu 32
 Läufe von `TEST=DISK` mit zufällig beschädigten FATs, Verzeichnissen und
 Bootsektoren auf der zweiten Platte: kein Absturz, kein Hänger; ebenso 15
 Läufe von `TEST=WRITE`.
@@ -409,8 +476,8 @@ Läufe von `TEST=WRITE`.
 
 | Maschine | Ergebnis |
 |---|---|
-| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler, Uhr höchstens 2,7 ms in 5 s; Befehlszeile bedient; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
-| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler (alle Laufwerke danach mit `fsck.fat` ohne Befund); mittendrin ausgeschaltet, 41 gesicherte Dateien vollständig; Befehlszeile bedient; Uhr +0,4 und +3,4 ms in 5 s |
+| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler, Uhr höchstens 2,7 ms in 5 s; CMD mit Kopieren und Vergleichen von 5 MB, Pipes, Strg+C, Uhr stellen und Neustart; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
+| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler (alle Laufwerke danach mit `fsck.fat` ohne Befund); mittendrin ausgeschaltet, 41 gesicherte Dateien vollständig; CMD wie auf dem 486; Uhr +0,4 und +3,4 ms in 5 s |
 | dieselbe Maschine mit i486SX/33 ohne FPU | Prüfung der Programme ohne Fehler (Stand 82795af9); wer rechnet, endet mit Ausnahme 7 (ein FPU-Emulator fehlt noch) |
 | ASUS 386, 386DX/40, 4 MB | hält wie gewollt mit der Meldung, dass ein 486 nötig ist (c403d65) |
 
@@ -426,8 +493,8 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Die erste Bibliothek über der nativen API (FAPI32) und CMD als erstes
-   Programm darauf.
-2. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
-3. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
+1. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
+2. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
    einem Ausfall aufräumt.
+3. CONFIG.SYS und AUTOEXEC.CMD beim Start, dazu EDIT und MEM.
+4. Konsolendienst mit mehreren Sitzungen.

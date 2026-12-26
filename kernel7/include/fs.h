@@ -89,6 +89,8 @@ struct volume {
     uint8_t failed;                     /* Schreibfehler: nichts mehr */
     uint32_t total_kb;                  /* fuer Daten */
     char label[12];
+    uint32_t serial;
+    uint8_t dirty_mount;                /* war nicht sauber abgemeldet */
     char letter;
 };
 
@@ -175,8 +177,9 @@ int  file_resize(struct vnode *vn, uint32_t size);
 int  vol_sync(struct volume *v);        /* 0 = alle */
 void vol_wake(struct volume *v);        /* [I] es gibt etwas zu schreiben */
 void file_init(void);                   /* [T] Schreib-Thread */
-void file_reboot(void);                 /* [I] erst schreiben, dann neu */
+void file_shutdown(int how);            /* [I] NKD_*, erst schreiben */
 uint32_t now(void);                     /* Sekunden seit 1970, Ortszeit */
+void set_time(uint32_t t);
 
 /* --- fat.c, utf.c ------------------------------------------------------- */
 
@@ -194,7 +197,6 @@ uint16_t uni_up(uint16_t u);            /* Grossbuchstabe, soweit einfach */
 void ide_init(void);                    /* [T] */
 void kbd_init(void);
 extern struct waitobj kbd_ready;        /* gesetzt, solange etwas da ist */
-extern struct kobj *const kbd_break;    /* Ereignis: Strg+C */
 uint32_t kbd_read(uint16_t *d, uint32_t n);     /* wartet nicht */
 
 #endif

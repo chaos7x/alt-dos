@@ -11,11 +11,20 @@
 struct ksync {                          /* Ereignis, Zaehler, Mutex */
     struct kobj k;
     struct mutex m;                     /* m.o gilt fuer alle Arten */
+    struct list brk;                    /* Strg+C: in der Liste; sonst 0 */
 };
 
 void         kobj_get(struct kobj *k);
 struct ksync *ksync_new(int type, int32_t start);       /* 0: kein Speicher */
-extern struct kobj console;
+struct ksync *kbreak_new(void);
+void         kbreak_set(void);          /* [I] Strg+C an den juengsten */
+extern struct kobj console, nulldev;
+
+/* pipe.c */
+int     pipe_new(struct kobj **r, struct kobj **w);
+void    pipe_close(struct kobj *k);     /* letzter Verweis auf ein Ende */
+int32_t pipe_read(struct kobj *k, uint32_t buf, uint32_t len);
+int32_t pipe_write(struct kobj *k, uint32_t buf, uint32_t len);
 
 struct vnode;
 struct file {                           /* geoeffnete Datei */
@@ -36,6 +45,8 @@ struct handles {
 int32_t      handle_new(struct handles *h, struct kobj *k);  /* nimmt den
                                          * Verweis nur bei Erfolg */
 int          handle_set(struct handles *h, uint32_t nr, struct kobj *k);
+int32_t      handle_put(struct handles *h, uint32_t nr, struct kobj *k);
+                                        /* Platz frei machen und belegen */
 struct kobj *handle_get(struct handles *h, int32_t nr);  /* mit Verweis */
 int          handle_close(struct handles *h, int32_t nr);
 void         handle_close_all(struct handles *h);
@@ -87,6 +98,8 @@ struct process {
     uint32_t nthreads;
     uint32_t filter;                    /* erlaubte Aufrufe */
     uint8_t dying;                      /* Threads enden vor Ring 3 */
+    struct list all;
+    struct process *master;             /* endet er, endet dieser auch */
     struct nk_procinfo info;
     struct waitobj done;
     char name[16];
@@ -98,6 +111,9 @@ struct start {                          /* Angaben im Kernelspeicher */
     uint32_t name_len;
     const char *args;
     uint32_t args_len;
+    const char *env;
+    uint32_t env_len;
+    int tied;
     struct kobj *std[NK_NSTD];
     uint32_t filter;
 };
@@ -108,6 +124,8 @@ int     proc_thread(struct process *p, uint32_t ip, uint32_t sp, uint32_t arg,
 void    proc_end(struct process *p, uint32_t state, int32_t rc);
 void    proc_leave(void) __noreturn;    /* der laufende Thread endet */
 void    proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write);
+
+void    proc_free_programs(void);       /* die mitgeladenen; keins laeuft */
 
 struct program { const char *name; const char *lo, *hi; };
 extern const struct program programs[];     /* progs.asm, name 0 = Ende */

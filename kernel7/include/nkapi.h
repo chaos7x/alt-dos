@@ -32,7 +32,7 @@
 #define NK_THREAD_EXIT  11  /* -                                -           */
 #define NK_YIELD        12  /* -                                0           */
 #define NK_MEM_ALLOC    13  /* Adresse oder 0, Groesse, NKP_*   Adresse     */
-#define NK_MEM_FREE     14  /* Adresse, Groesse                 0           */
+#define NK_MEM_FREE     14  /* Adresse, Groesse; 0 = Bereich     0           */
 #define NK_MEM_PROTECT  15  /* Adresse, Groesse, NKP_*          0           */
 #define NK_CLOCK        16  /* uint64_t * (Mikrosekunden)       0           */
 #define NK_FILTER       17  /* Maske erlaubter Aufrufe          0           */
@@ -46,14 +46,31 @@
 #define NK_RENAME       25  /* alt, Laenge, neu, Laenge, NKR_*  0           */
 #define NK_SETINFO      26  /* Handle, struct nk_fileinfo *, NKI_*  0       */
 #define NK_SYNC         27  /* Handle oder -1 = alle Laufwerke  0           */
-#define NK_NCALLS       28
+#define NK_PIPE         28  /* int32_t[2]: Lese-, Schreibende   0           */
+#define NK_DUP          29  /* Handle, Platz oder -1            Handle      */
+#define NK_SETTIME      30  /* Sekunden seit 1970, Ortszeit     0           */
+#define NK_SHUTDOWN     31  /* NKD_*                            0           */
+#define NK_NCALLS       32
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
 #define NKO_EVENT_AUTO   1  /* weckt einen, ist dann wieder aus */
 #define NKO_SEM          2
 #define NKO_MUTEX        3  /* Freigabe mit NK_SIGNAL */
-#define NKO_BREAK        4  /* das eine Ereignis "Strg+C" der Konsole */
+#define NKO_BREAK        4  /* Strg+C: gesetzt wird immer das zuletzt angelegte,
+                             * das es noch gibt (bis zum Konsolendienst) */
+#define NKO_CONSOLE      5  /* die Konsole, auch wenn 0 bis 2 umgeleitet sind */
+#define NKO_NULL         6  /* liest nichts, verschluckt alles */
+
+/* NK_PIPE: Lesen wartet auf das erste Byte und liefert, was da ist; 0 =
+ * niemand schreibt mehr. Schreiben wartet, bis alles untergebracht ist;
+ * NK_E_PIPE = niemand liest mehr. Auf beide Enden kann man warten.
+ * NK_DUP: zweites Handle auf dasselbe Objekt, die Stelle in der Datei ist
+ * gemeinsam. Ein Platz unter NK_NSTD wird vorher frei gemacht. */
+
+/* NK_SHUTDOWN: erst alles sichern. Kehrt sofort zurueck. */
+#define NKD_HALT         0
+#define NKD_REBOOT       1
 
 /* NK_WAIT: auf 0 bis 64 Handles (0 = nur schlafen). Ergebnis: Nummer in der
  * Liste, + NK_ABANDONED bei verwaistem Mutex, oder NK_E_TIMEOUT. */
@@ -87,6 +104,7 @@
 #define NKI_SIZE         1
 #define NKI_ATTR         2      /* ohne NKA_DIR */
 #define NKI_TIME         4
+#define NKI_POS          8      /* Dateizeiger, die Datei bleibt gleich */
 
 /* NK_WRITE auf Dateien: Stelle wie bei NK_READ. Geschriebenes sehen alle
  * sofort, auf der Platte steht es spaetestens nach einigen Sekunden, sicher
@@ -119,7 +137,13 @@ struct nk_fileinfo {
     uint32_t size_lo, size_hi;
     uint32_t attr;          /* NKA_* */
     uint32_t mtime;         /* Sekunden seit 1970, bisher Ortszeit */
+    uint32_t kind;          /* NKH_*, nur NK_FILEINFO */
+    uint32_t pos_lo, pos_hi;    /* Dateizeiger, ebenso */
 };
+#define NKH_FILE         0
+#define NKH_CONSOLE      1
+#define NKH_PIPE         2
+#define NKH_NULL         3
 struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     struct nk_fileinfo i;
     uint32_t name_len;
@@ -129,8 +153,18 @@ struct nk_volinfo {
     uint32_t total_kb, free_kb;
     char fs[8];
     char label[12];
+    uint32_t serial;
+    uint32_t flags;         /* NKV_* */
 };
 
+#define NKV_DIRTY        1  /* war beim Start nicht sauber abgemeldet */
+#define NKV_FAILED       2  /* Schreibfehler, nimmt nichts mehr an */
+
+/* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem
+ * Stapel, args endet mit 0. env reicht der Kernel durch, ohne hineinzusehen.
+ * Vereinbart ist "NAME=WERT" in UTF-8, je mit 0 am Ende; "=C:=C:\DIR" ist das
+ * Verzeichnis auf C:, "=:=C" das aktuelle Laufwerk. So versteht jedes
+ * Subsystem die Umgebung des anderen. */
 #define NK_NSTD          3
 struct nk_start {
     const char *name;       /* Pfad, oder Name eines mitgeladenen Programms */
@@ -139,8 +173,13 @@ struct nk_start {
     uint32_t    args_len;   /* bis NK_ARGMAX */
     int32_t     std[NK_NSTD];   /* werden Handle 0-2 des neuen, -1 = keins */
     uint32_t    filter;     /* wird mit dem eigenen Filter verknuepft */
+    const char *env;
+    uint32_t    env_len;    /* bis NK_ENVMAX */
+    uint32_t    flags;      /* NKB_* */
 };
 #define NK_ARGMAX        512
+#define NK_ENVMAX        3072
+#define NKB_TIED         1  /* endet spaetestens mit dem, der es startet */
 #define NK_ALLCALLS      0xFFFFFFFFUL
 
 struct nk_procinfo {
@@ -162,6 +201,7 @@ struct nk_sysinfo {
     uint32_t cache_pages, total_pages;
     uint32_t dirty_pages;   /* davon noch nicht auf der Platte */
     uint32_t time;          /* Sekunden seit 1970, bisher Ortszeit */
+    uint32_t con_cols, con_rows;    /* bis zum Konsolendienst */
 };
 
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
@@ -180,5 +220,6 @@ struct nk_sysinfo {
 #define NK_E_BUSY       (-14)   /* offen, oder das Programm laeuft */
 #define NK_E_NOTEMPTY   (-15)
 #define NK_E_VOLUME     (-16)   /* geht nur innerhalb eines Laufwerks */
+#define NK_E_PIPE       (-17)   /* niemand liest mehr */
 
 #endif

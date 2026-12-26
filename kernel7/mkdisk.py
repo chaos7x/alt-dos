@@ -60,8 +60,9 @@ d0 = os.path.join(out, 'd0.img')
 data = bytearray(open(src, 'rb').read())
 start, count = struct.unpack_from('<II', data, 0x1BE + 8)
 p = part(src, start, count)
-for f in ('DTEST.ELF', 'WTEST.ELF'):
-    run('mcopy', '-i', p, os.path.join(os.path.dirname(src), f.lower()), '::' + f)
+for f in ('DTEST.EXE', 'WTEST.EXE'):
+    run('mcopy', '-i', p, os.path.join(os.path.dirname(src),
+                                 f.lower().replace('.exe', '.elf')), '::' + f)
 fill(p, 'C', 5000000)
 run('mmd', '-i', p, '::UNTER')
 many = os.path.join(out, 'viele')

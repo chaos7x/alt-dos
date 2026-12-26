@@ -21,8 +21,6 @@ enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
        CAPS = 64, NUM = 128 };
 
 struct waitobj kbd_ready;
-static struct ksync brk;
-struct kobj *const kbd_break = &brk.k;
 
 static void put(uint16_t k)
 {
@@ -91,7 +89,7 @@ static void key(uint8_t sc, int up)
         return;
     }
     if (sc == 0x53 && mods & (CTRL | RCTRL) && mods & (ALT | ALTGR)) {
-        file_reboot();                  /* Strg+Alt+Entf */
+        file_shutdown(NKD_REBOOT);                 /* Strg+Alt+Entf */
         return;
     }
     if (sc >= 0x47 && sc <= 0x53) {
@@ -121,7 +119,7 @@ static void key(uint8_t sc, int up)
         c = t[180 + sc];
     else if (mods & (CTRL | RCTRL)) {
         if (c == 'c') {
-            event_set(&brk.m.o);
+            kbreak_set();
             return;
         }
         c = c >= 'a' && c <= 'z' ? (uint8_t)(c - 'a' + 1) : 0;
@@ -167,10 +165,6 @@ void kbd_init(void)
     unsigned i;
 
     event_init(&kbd_ready, WO_MANUAL, 0);
-    brk.k.refs = 1;
-    brk.k.kind = KO_SYNC;
-    brk.k.wo = &brk.m.o;
-    event_init(&brk.m.o, WO_AUTO, 0);
     if (inb(0x64) == 0xFF)
         return;                         /* kein Controller */
     for (i = 0; i < 16 && (inb(0x64) & 1); i++)

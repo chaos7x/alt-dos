@@ -481,9 +481,9 @@ static void faeden(void)
 
 static void laufend(void)               /* das laufende Programm selbst */
 {
-    int ok = nk3(NK_OPEN, "C:\\WTEST.ELF", 12, NKF_WRITE) == NK_E_BUSY &&
-             nk2(NK_REMOVE, "C:\\WTEST.ELF", 12) == NK_E_BUSY &&
-             nk5(NK_RENAME, NK_U("C:\\WTEST.ELF"), 12, NK_U("D:\\X"), 4, 0) < 0;
+    int ok = nk3(NK_OPEN, "C:\\WTEST.EXE", 12, NKF_WRITE) == NK_E_BUSY &&
+             nk2(NK_REMOVE, "C:\\WTEST.EXE", 12) == NK_E_BUSY &&
+             nk5(NK_RENAME, NK_U("C:\\WTEST.EXE"), 12, NK_U("D:\\X"), 4, 0) < 0;
     check("laufendes Programm ist geschuetzt", ok);
 }
 

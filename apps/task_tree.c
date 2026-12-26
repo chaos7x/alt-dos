@@ -24,7 +24,7 @@ static int is_sub(void)
 /* naechstes Unterverzeichnis ab Index n -> Index oder -1 */
 static int next_dir(unsigned n)
 {
-    for (; DosFindEntry(&e, n, path) != FAPI_ERROR; n++)
+    for (; !FAPI_FAILED(DosFindEntry(&e, n, path)); n++)
         if (is_sub())
             return (int)n;
     return -1;
@@ -34,7 +34,7 @@ static void list_files(void)
 {
     unsigned n, shown = 0;
     int more = next_dir(0) >= 0;
-    for (n = 0; DosFindEntry(&e, n, path) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, path)); n++) {
         if (e.attr & 0x1E)              /* wie MS-DOS: ohne versteckte,
                                            System, Bezeichnung */
             continue;

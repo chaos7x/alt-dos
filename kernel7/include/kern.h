@@ -27,6 +27,7 @@ void cons_init(const struct bootinfo *bi);
 void cons_write(const char *s, size_t n);
 void cons_attr(uint8_t attr);
 void cons_status(const char *s);
+void cons_size(uint32_t *cols, uint32_t *rows);
 void cons_panic(void);          /* Sperren uebergehen: wir halten gleich an */
 
 /* pmem.c - Speicher in 4-KB-Seiten, Adressen physisch */

@@ -21,7 +21,8 @@
 #define PRIO_RT      16
 
 /* Kopf jedes Kernelobjekts, das hinter einem Handle stehen kann (kobj.c) */
-enum { KO_CONSOLE, KO_SYNC, KO_THREAD, KO_PROC, KO_FILE };
+enum { KO_CONSOLE, KO_SYNC, KO_THREAD, KO_PROC, KO_FILE, KO_PIPER, KO_PIPEW,
+       KO_NULL };
 struct kobj {
     uint32_t refs;
     uint8_t kind;                       /* KO_* */
