@@ -14,6 +14,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 #include "../include/drv.h"
 #include "../build/version.h"
@@ -1786,6 +1787,7 @@ void main(void)
     GuiUpdateWindow(hmain);
     GuiSetFocus(hlist);
     GuiSetTimer(hmain, 1, 2000);
+    GuiHelpKey(HLP_SYSINFO);
     while (GuiGetMessage(&mg, 0, 0, 0)) {
         if (mg.message == WM_KEYDOWN && key(mg.wParam))
             continue;

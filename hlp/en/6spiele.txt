@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema SOL Solitaire
+@stichwort Patience; Klondike; Card game
+All cards go to the four piles at the top, each suit from ace to king.
+
+In the rows red and black alternate, going down. Only a king fits an empty place.
+
+== Playing
+Click the deck, Space :: deal cards
+Drag :: move cards, also several at once
+Double-click :: put a card on its pile
+Right mouse button, A :: put up everything that fits
+Ctrl+Z :: undo up to 20 moves
+F2 :: new game
+
+== Options
+You can draw one card or three and score the standard way, the Vegas way or not at all. In Vegas a game costs 52 dollars, each card on a pile earns 5, and you cannot go through the deck as often as you like.
+
+@thema WINMINE Minesweeper
+@stichwort Mines
+Uncover all squares that hide no mine. A number tells how many mines are in the eight squares around it.
+
+Left mouse button :: uncover a square
+Right mouse button :: mark a mine, then a question mark, then nothing
+Both buttons :: on a number: uncover all neighbors if the mines are marked
+F2 :: new game
+
+The “Game” menu sets the size of the field.
+
+@thema REVERSI Reversi
+@stichwort Othello; Board game
+The player with more pieces at the end wins.
+
+Place your piece so that only the other player's pieces lie between it and one of yours, across, down or diagonally. Those turn over. If you have no such move, you must “Pass”.
+
+Click, Space :: place a piece
+Arrow keys :: choose a square
+Ctrl+H :: hint
+Ctrl+N :: new game
+
+The “Options” menu sets the level and who starts. Corners are valuable, because they never turn over.

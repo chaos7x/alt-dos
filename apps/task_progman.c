@@ -33,6 +33,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 
 #define NGRP    8
@@ -57,8 +58,7 @@
 #define ID_NEBEN    111
 #define ID_ANORD    112
 #define ID_INFO     120
-#define ID_HINHALT  121                 /* Hilfe (es gibt keine: grau)    */
-#define ID_HSUCHEN  122
+#define ID_HSUCHEN  122                 /* Hilfe                          */
 #define ID_HBENUTZ  123
 #define ID_HLERN    124
 #define ID_CLIENT   1
@@ -413,18 +413,20 @@ static void defaults(void)
     def_item(gi, "Systemsteuerung", "CONTROL.EXE", "", 0);
     def_item(gi, "Druck-Manager", "PRINTMAN.EXE", "", 0);
     def_item(gi, "Ablage\0\0\0", "CLIPBRD.EXE", "", 0);
-    gi = def_grp("Zubeh\xF6r\0\0\0\0", 40, 120, 450, 256, 0);
+    gi = def_grp("Zubeh\xF6r\0\0\0\0", 8, 176, 620, 190, 0);
     def_item(gi, "Uhr\0\0", "CLOCK.EXE", "", 0);
     def_item(gi, "Rechner\0\0\0", "CALC.EXE", "", 0);
     def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
     def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
     def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
+    def_item(gi, "Schreibprogramm", "WRITE.EXE", "", 0);
     def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
     def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(gi, "Terminal", "TERMINAL.EXE", "", 0);
     def_item(gi, "Kalender", "CALENDAR.EXE", "", 0);
     def_item(gi, "Makrorecorder", "RECORDER.EXE", "", 0);
+    def_item(gi, "Objekt-Manager\0", "PACKAGER.EXE", "", 0);
     /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen
        Systeminfo und Festplatten-Manager in der Hauptgruppe) */
     gi = def_grp("Verwaltung\0\0\0\0\0\0\0\0\0\0", 40, 205, 530, 130, 1);
@@ -2164,6 +2166,10 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_UEBER: GuiSendMessage(hclient, WM_MDICASCADE, 0, 0); return 0;
         case ID_NEBEN: GuiSendMessage(hclient, WM_MDITILE, 0, 0); return 0;
         case ID_ANORD: GuiSendMessage(hclient, WM_MDIICONARRANGE, 0, 0); return 0;
+        case ID_HSUCHEN:
+            GuiWinHelp(h, "ATDOSDE.HLP", HELP_PARTIALKEY, 0);
+            return 0;
+        case ID_HBENUTZ: GuiHelp(h, HLP_WINHELP); return 0;
         case ID_INFO:
             GuiAbout(h, "Programm-Manager",
                      "Doppelklick oder Eingabe startet ein Programm,\n"
@@ -2285,11 +2291,11 @@ void main(void)
     GuiAppendMenu(hwinmenu, MF_STRING, ID_UEBER, "\xDC" "ber&lappend\tUmschalt+F5");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_NEBEN, "&Nebeneinander\tUmschalt+F4");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_ANORD, "&Symbole anordnen");
-    m3 = GuiCreatePopupMenu();                  /* keine Hilfedateien:  */
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HINHALT, "&Inhalt");    /* grau */
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HSUCHEN, "&Suchen...");
+    m3 = GuiCreatePopupMenu();  
+    GuiHelpMenu(m3, HLP_PROGMAN, 1);
+    GuiAppendMenu(m3, MF_STRING, ID_HSUCHEN, "&Suchen...");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HBENUTZ, "&Hilfe benutzen");
+    GuiAppendMenu(m3, MF_STRING, ID_HBENUTZ, "&Hilfe benutzen");
     GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HLERN, "&Lernprogramm");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m3, MF_STRING, ID_INFO, "Inf&o...");

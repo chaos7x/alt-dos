@@ -13,6 +13,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 #define MAXTEXT 60000u
 #define CHUNK   4096
@@ -554,6 +555,8 @@ void main(void)
     GuiAppendMenu(hopt, MF_STRING, ID_OEM, "Zeichensatz &DOS (Codepage)");
     GuiAppendMenu(hopt, MF_STRING, ID_ANSI, "Zeichensatz &Windows (ANSI)");
     m4 = GuiCreatePopupMenu();
+    GuiHelpMenu(m4, HLP_NOTEPAD, 1);
+    GuiAppendMenu(m4, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m4, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Bearbeiten");

@@ -18,6 +18,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "acc.h"
 
 #define ID_LIST   10
@@ -1059,6 +1060,8 @@ void main(void)
     MS(m);
     MI(m, ID_PREF, "&Vorgaben...");
     m = popup(mb, "&Hilfe");
+    GuiHelpMenu(m, HLP_RECORDER, 1);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
     MI(m, ID_INFO, "&Info...");
     hmain = GuiCreateWindow(0, "Recorder", "Makrorecorder", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             70, 60, 400, 240, 0, mb, 0);

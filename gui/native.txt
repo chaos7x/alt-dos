@@ -215,3 +215,5 @@ GnJrnRead
 GnJrnPlay
 GnJrnWin
 GnJrnFind
+# Hilfe (26.12.2026)
+WinHelp

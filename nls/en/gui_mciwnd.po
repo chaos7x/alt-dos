@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/mciwnd.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Wiedergabe"
+msgstr "&Play"
+
+msgid "W&iederholen"
+msgstr "&Repeat"
+
+msgid "&Halbe Größe"
+msgstr "&Half Size"
+
+msgid "&Normale Größe"
+msgstr "&Normal Size"
+
+msgid "&Doppelte Größe"
+msgstr "&Double Size"
+
+msgid "Ö&ffnen..."
+msgstr "&Open..."
+
+msgid "S&chließen"
+msgstr "&Close"

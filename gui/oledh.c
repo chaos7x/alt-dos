@@ -69,6 +69,7 @@ HRES API Ole2LoadFromStream(PUNK st, const GUID16 FAR *iid, void FAR * FAR *pv);
 HRES API CreateStreamOnHGlobal(WORD h, BOOL del, void FAR * FAR *pp);
 HRES API GetHGlobalFromStream(PUNK p, WORD FAR *h);
 HRES API GetClassFile(LPCSTR fn, GUID16 FAR *c);
+LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
 HRES API WriteClassStg(PUNK st, const GUID16 FAR *c);
 WORD API RegisterClipboardFormat(LPCSTR name);
 
@@ -1690,6 +1691,23 @@ HRES API OleLoad(PUNK stg, const GUID16 FAR *iid, PUNK site, void FAR * FAR *pv)
     s_rel(&oo);
     return r;
 }
+/* noch kein Bild im Handler: das aus den Daten nehmen (InitCache) */
+void ole_pic_from(PUNK o, PUNK dob)
+{
+    PUNK oc = 0, oo = 0;
+    WORD w[6];
+    long e[2];
+    if (qi_of(o, IID_IOLEOBJECT, &oo))
+        return;
+    w[2] = 1; w[3] = 0;                         /* DVASPECT_CONTENT       */
+    w[4] = OFFOF(e); w[5] = SELOF(e);
+    if (ole_meth(oo, 18, 6, w) && !qi_of(o, IID_IOLECACHE, &oc)) {
+        w[2] = OFFOF(dob); w[3] = SELOF(dob);
+        ole_meth(oc, 6, 4, w);
+        s_rel(&oc);
+    }
+    s_rel(&oo);
+}
 HRES API OleRun(PUNK o)
 {
     PUNK ro = 0;
@@ -1706,8 +1724,25 @@ HRES API OleRun(PUNK o)
 }
 /* OleCreateFromFile: der Server laedt die Datei (IPersistFile) und legt
    sein Dokument in den Speicher des Containers; danach wie OleLoad, das
-   Bild holt der laufende Server. Kein Server fuer die Datei: Fehler
-   (Windows nimmt dann den Objekt-Manager, den es hier nicht gibt) */
+   Bild holt der laufende Server. Kein Server fuer die Datei: Paket des
+   Objekt-Managers (gui/packager/), wie unter Windows */
+static int has_server(const GUID16 FAR *c)
+{
+    static const char __far k_sv[3][16] = { "\\LocalServer", "\\LocalServer32", "\\InprocServer" };
+    static char __far kb[64], __far b[8];
+    LONG n;
+    WORD i, k;
+    fstrncpy(kb, "CLSID\\", sizeof(kb));
+    i = 6 + ole_gstr(c, kb + 6);
+    for (k = 0; k < 3; k++) {
+        fstrncpy(kb + i, k_sv[k], sizeof(kb) - i);
+        b[0] = 0;
+        n = sizeof(b);
+        if (!RegQueryValue(1UL, kb, b, &n) && b[0])
+            return 1;
+    }
+    return 0;
+}
 HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *iid, DWORD render,
                             WORD FAR *fe, PUNK site, PUNK stg, void FAR * FAR *pv)
 {
@@ -1719,8 +1754,10 @@ HRES API Ole2CreateFromFile(const GUID16 FAR *c, LPCSTR fn, const GUID16 FAR *ii
     if (!pv || !fn || !stg)
         return E_INVALIDARG;
     *pv = 0;
-    if ((r = GetClassFile(fn, &k)) & 0x80000000UL)
-        return r;
+    if ((GetClassFile(fn, &k) & 0x80000000UL) || !has_server(&k)) {
+        fmemset((void FAR *)&k, 0, sizeof(k));
+        k.d1 = 0x3000C; k.d4[0] = 0xC0; k.d4[7] = 0x46;
+    }
     fmemset((void FAR *)&g, 0, sizeof(g));
     g.d1 = IID_IPERSISTFILE; g.d4[0] = 0xC0; g.d4[7] = 0x46;
     if ((r = CoCreateInstance(&k, 0, 5L, &g, (void FAR * FAR *)&pf)) & 0x80000000UL)
@@ -2003,37 +2040,7 @@ HRES API OleCreateLinkFromData(PUNK dob, const GUID16 FAR *iid, DWORD render, WO
 /* ---- Statische Objekte (OLE2.88): nur ein Bild, kein Server ----
    Klasse {00000315-...} (Metadatei) bzw. {00000316-...} (DIB), das Bild
    liegt im Bildstrom "\2OlePres000". CF_BITMAP wird ein DIB. */
-static WORD bmp_dib(HBITMAP hb)                 /* Bitmap -> DIB am Stueck */
-{
-    WORD bm[7], h, bpp, nc;
-    DWORD row;
-    BYTE FAR *b;
-    HDC dc;
-    short n;
-    if (GetObject(hb, 14, (void FAR *)bm) < 14 || !bm[1] || !bm[2])
-        return 0;
-    bpp = (bm[4] & 255) * (bm[4] >> 8);         /* bmPlanes * bmBitsPixel  */
-    bpp = bpp <= 1 ? 1 : bpp <= 4 ? 4 : bpp <= 8 ? 8 : 24;
-    nc = bpp <= 8 ? 1 << bpp : 0;
-    row = (((DWORD)bm[1] * bpp + 31) >> 5) << 2;
-    h = GlobalAlloc(0x2042, 40 + nc * 4 + row * bm[2]);
-    if (!h)
-        return 0;
-    b = (BYTE FAR *)GlobalLock(h);
-    b[0] = 40;
-    *(WORD FAR *)(b + 4) = bm[1];
-    *(WORD FAR *)(b + 8) = bm[2];
-    b[12] = 1;
-    b[14] = (BYTE)bpp;
-    dc = GetDC(0);
-    n = GetDIBits(dc, hb, 0, bm[2], b + 40 + nc * 4, b, 0);
-    ReleaseDC(0, dc);
-    if (n <= 0) {
-        GlobalFree(h);
-        return 0;
-    }
-    return h;
-}
+WORD bmp_dib(HBITMAP hb);                       /* clipbd.c               */
 static void stat_fe(WORD FAR *fe, WORD cf)
 {
     fe[0] = cf;

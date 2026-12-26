@@ -186,7 +186,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | **6.7** | 386 | **fertig, aktuelle Version**: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
-| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell, WinImage und TechGraf laufen schon, auch als Objekt in Word |
+| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell, WinImage und TechGraf laufen schon, auch als Objekt in Word; eine Hilfe zu jedem Programm der Oberfläche (F1) |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

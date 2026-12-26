@@ -19,6 +19,9 @@
 #define gcall guii_gcall
 
 extern WORD guii_csel;                          /* gemeinsames Segment    */
+#define gui_hook guii_hook
+/* F1 und Menue "Inhalt" (guihelp.c): 1 = erledigt */
+extern BOOL (*gui_hook)(HWND h, WORD m, WORD wp);
 WORD  slen(const char __far *s);
 void  gb(WORD fn, WORD nw, BYTE batch);         /* Rahmen beginnen        */
 void  gw(WORD v);                               /* ein Wort               */

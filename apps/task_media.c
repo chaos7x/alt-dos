@@ -13,6 +13,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "util.h"
 
 #define ID_PLAY     1
@@ -429,6 +430,8 @@ void main(void)
     GuiAppendMenu(hdev, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(hdev, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();
+    GuiHelpMenu(m2, HLP_MEDIA, 1);
+    GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, hdev, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");

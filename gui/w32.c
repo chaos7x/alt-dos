@@ -127,6 +127,14 @@ void  w32_gunlock(DWORD h) { w32_call(START->gunlock, 1, &h); }
 DWORD w32_gsize(DWORD h) { return w32_call(START->gsize, 1, &h); }
 void  w32_gfree(DWORD h) { w32_call(START->gfree, 1, &h); }
 
+/* Bits eines DIB-Abschnitts freigeben: nur in der Task, der sie gehoeren
+   (sonst raeumt das Ende des Programms auf) */
+void w32_dsfree(WORD sel, DWORD p)
+{
+    if (w32_task(cur_task) && ENV->dsel == sel)
+        w32_gfree(p);
+}
+
 static DWORD rd4(WORD sel, DWORD off)
 {
     DWORD v;
@@ -226,6 +234,7 @@ WORD __far w32_tenv[NWT];
 static void w32_free(struct w32env FAR *e)
 {
     WORD dsel = e->dsel;
+    gdi_dsend(dsel);
     if (e->cs16x)
         seg_del(e->cs16x);
     if (e->cs16)

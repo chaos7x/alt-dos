@@ -361,8 +361,8 @@ msgstr "&Type..."
 msgid "&Partition"
 msgstr "&Partition"
 
-msgid "&Bedienung\tF1"
-msgstr "&Usage\tF1"
+msgid "&Inhalt\tF1"
+msgstr "&Index\tF1"
 
 msgid "&Hilfe"
 msgstr "&Help"
@@ -483,9 +483,6 @@ msgstr "\n\nYour data is kept. A backup is still a good idea, and the computer s
 
 msgid "Ein benutztes Laufwerk wΣchst erst beim Neustart. Bis dahin lΣuft alles weiter wie bisher.\n\nJetzt neu starten?"
 msgstr "A drive in use only grows at the restart. Until then everything goes on as before.\n\nRestart now?"
-
-msgid "Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wΣhlt aus, die rechte Taste zeigt, was damit geht.\n\n─nderungen werden unten nur vorgemerkt. Erst \"Anwenden\" schreibt sie auf die Festplatte, bis dahin lassen sie sich zurⁿcknehmen.\n\nVerlΣngern geht, wenn direkt hinter der Partition Platz frei ist. Die Daten bleiben erhalten.\n\nTab: nΣchste Festplatte   Einfg: neu   Entf: l÷schen\nStrg+Z: zurⁿck   F5: neu einlesen"
-msgstr "Each disk is shown as a bar, with its partitions below. Click to select, right-click to see what can be done.\n\nChanges are only noted below. \"Apply\" writes them to the disk, until then you can undo them.\n\nExtending works if there is free space right behind the partition. The data is kept.\n\nTab: next disk   Ins: new   Del: delete\nCtrl+Z: undo   F5: reload"
 
 msgid "&VerlΣngern..."
 msgstr "E&xtend..."

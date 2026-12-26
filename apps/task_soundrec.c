@@ -19,6 +19,7 @@
 #include <i86.h>
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "util.h"
 
 #define SEGSZ   32768U
@@ -818,6 +819,8 @@ void main(void)
     GuiAppendMenu(m3, MF_STRING, ID_LEISER, "Lei&ser (-25 %)");
     GuiAppendMenu(m3, MF_STRING, ID_UMKEHR, "&Umkehren");
     m4 = GuiCreatePopupMenu();
+    GuiHelpMenu(m4, HLP_SOUNDREC, 1);
+    GuiAppendMenu(m4, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m4, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Bearbeiten");

@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema SYSINFO Diagnostics
+@stichwort System information; Memory, viewing; IRQ; Report
+Diagnostics shows what is in the computer and how AT-DOS uses it. It changes nothing.
+
+There are ten pages: version, system, display, drives, memory, drivers, services, resources, environment and network.
+
+Ctrl+Tab :: next page
+Enter, double-click :: all details of the line
+F5 :: read again
+
+The report button writes all pages to a text file. That helps when you describe a problem to somebody.
+
+@thema DEVMGR Device Manager
+@stichwort Drivers; Yellow sign; Sound card, setup; Network card, setup
+Device Manager shows the devices in the computer and the driver for each. It changes nothing.
+
+Double-click a device to see its driver, port, IRQ and DMA. A yellow sign means that no driver is loaded for the device.
+
+“View” sorts by type, by connection or shows the resources in use. F5 reads everything again.
+
+== Setting up a new card
+Enter SETUP /HW at the command line. It looks for cards and adds the drivers to CONFIG.SYS. You can also do that by hand with [[CFGEDIT|Edit CONFIG.SYS]].
+
+@thema DISKMAN Disk Manager
+@stichwort Partition; Partitioning a hard disk; Formatting, hard disk; Drive letter; GPT
+At the top each hard disk is a bar, with its partitions below. Click one to select it. The right mouse button shows what you can do with it.
+
+**Changes are only noted at first.** “Apply” writes them to the disk. Until then Ctrl+Z takes back the last step.
+
+Ins :: new partition in free space
+Del :: delete a partition
+Tab :: next hard disk
+F5 :: read again
+
+Format :: creates an empty file system. All data in it is lost.
+Extend :: makes the partition larger if there is free space right behind it. The data is kept.
+Mount :: letter or folder for the partition
+Active :: the computer starts from this partition
+
+Back up important files before you press “Apply”. The program cannot move or shrink partitions. You cannot delete the drive AT-DOS is running from.
+
+@thema CFGEDIT Edit CONFIG.SYS
+@stichwort CONFIG.SYS; Adding a driver; F5 at startup; Startup file
+CONFIG.SYS sets which drivers and settings AT-DOS loads at startup. Each line of the list is one entry, with an explanation below.
+
+Space :: switch an entry on or off
+Enter :: change
+Ins, Del :: new, delete
+Ctrl+arrow :: move up or down
+
+The order matters: drivers load from top to bottom, disk drivers (BASEDEV=) first.
+
+The old version is kept as CONFIG.BAK. Changes take effect after a restart.
+
+== The computer no longer starts properly
+Press F5 during startup. AT-DOS then loads only the disk drivers, and you can correct the file.
+
+@thema REGEDIT Registry Editor
+@stichwort Registry; REG files; Keys, registry
+The registry holds settings of the system and of programs. Keys are on the left, their values on the right.
+
+F7 :: new key
+F6 :: new text value
+F2 :: rename
+Enter :: change the value
+Del :: delete
+Ctrl+F, F3 :: find, find next
+
+Wrong values can make programs unusable. Export the branch first. Importing the .REG file puts it back. Changes take effect at once and cannot be undone.

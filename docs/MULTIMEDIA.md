@@ -19,7 +19,10 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 1 | Klang der Systemsteuerung wie Windows 3.1, eigene Systemklänge, Klänge zu Start/Ende der Oberfläche und zu MessageBox | erledigt (17.12.2026) |
 | 2 | Aufnahme: SB16 per DMA, Audio-FAPI, `waveIn*`, MCI `waveaudio` record/save, eigener Klangrecorder | erledigt (17.12.2026) |
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDPLAYER.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
-| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
+| 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; Dekompressoren seit Stufe 7) |
+| 5 | MIDI-Eingang `midiIn*` (nur 6.8) | erledigt (26.12.2026); **mit einem echten MIDI-Gerät nicht getestet** |
+| 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
+| 7 | Dekompressoren für fremde Programme (IC*), DrawDib mit verdichteten Bildern, installierbare Treiber, MCIWnd (nur 6.8) | erledigt (26.12.2026) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -429,16 +432,14 @@ VfW-SDK): `VideoForWindowsVersion` (1.10), DrawDib
 (`Open/Close/Begin/End/Draw/Start/Stop`, `GetPalette/SetPalette/
 Realize`, `ProfileDisplay`) zeichnet unverdichtete und RLE8-DIBs über
 StretchDIBits, Palette je Griff aus der Farbtabelle. Die
-Dekompressoren (IC*) gibt es bewusst nicht: `ICOpen`/`ICLocate` finden
-nichts, `ICInfo` meldet keinen Eintrag, `ICDecompress` usw.
-`ICERR_UNSUPPORTED`; MCIWnd (`MCIWndCreate`) fehlt ebenso. AVI läuft
+Dekompressoren (IC*) und MCIWnd fehlten bis 6.7 und kamen mit Stufe 7
+dazu (unten). AVI läuft
 über MCI avivideo mit den eigenen Dekodern. Liegt eine MSVIDEO.DLL im
 Suchweg (Video für Windows installiert), geht sie vor (`gui/exports.c`
 wie bei OLE 2). Prüfung `MMTEST V` (DrawDib gestreckt, Farben per
-GetPixel, IC* findet nichts): QEMU 0 Fehler; RUNALL unverändert.
+GetPixel): QEMU 0 Fehler; RUNALL unverändert.
 
-Offen: Dekompressoren über IC* (eigene Dekoder aus `avi.c` als
-Treiber), MCIWnd; schnellere Ausgabe (unten, für 6.7); Prüfung mit Programmen aus Windows 3.1, die
+Offen: schnellere Ausgabe (unten, für 6.7); Prüfung mit Programmen aus Windows 3.1, die
 MCIAVI benutzen.
 
 ### Alias je Programm (22.12.2026)
@@ -537,3 +538,106 @@ und True Color; Standbilder in drei Größen), RUNALL mit 16 und 256 Farben
 (13 Protokolle) unverändert, `MMTEST AVI`, `V` und `T` 0 Fehler; 86Box:
 P3B-F mit Millennium, 386DX/40 mit ET4000/W32i und Cirrus GD5434 (beide
 Bilder gleich), 286/25 mit VGA.
+
+## Stufe 5: MIDI-Eingang (6.8, 26.12.2026)
+
+Entscheidung des Nutzers (26.12.2026): in die 6.8.
+
+> **Mit echtem MIDI nicht getestet.** Kein Keyboard und kein anderes
+> MIDI-Gerät hing je an diesem Eingang. Geprüft ist er nur in 86Box, dort
+> mit MIDI-Daten, die eine Testfassung des Emulators aus einer Datei in
+> den MIDI-Eingang der Karte gibt.
+
+- **Treiber** (Ton-DDI 1.1, `AR_MIDIIN`/`AR_MIDIREAD`): Ring von 512
+  Bytes, gefüllt aus dem Interrupt der Karte. Sound Blaster 16 meldet die
+  MPU-401 über Mixer 82h Bit 2, ESS1688 legt sie auf den Ton-IRQ (Register
+  40h), die GUS meldet ihre 6850 im IRQ-Status. Karten ohne gemeinsamen
+  Interrupt nehmen `/P:n` (eigener IRQ der MPU-401). Ohne beides liest der
+  Treiber nur, wenn die Oberfläche fragt (alle 10 ms) – bei dichtem
+  Datenstrom gehen dann Bytes verloren, denn die MPU-401 puffert kaum.
+- **Kernel**: `AUD_MIDIINOPEN`, `AUD_MIDIREAD`, `AUD_MIDIINCLOSE`, ein
+  Programm zur Zeit; `AUDCAP_MIDIIN` nennt Karten mit Eingang.
+- **MMSYSTEM** (`gui/midiin.c`): alle `midiIn*` mit Fenster-, Task- und
+  Funktionsrückruf, Zeit in ms seit `midiInStart`, laufender Status (wird
+  ausgeschrieben), Echtzeitbytes auch mitten in einer Nachricht,
+  System-Exklusiv über die Puffer von `midiInAddBuffer`, `MIM_ERROR` und
+  `MIM_LONGERROR` bei Bruchstücken. Hat ein Programm keinen Puffer frei,
+  fällt System-Exklusiv weg wie unter Windows.
+- Win32-Programme haben keinen MIDI-Eingang (Win32 ist in der 6.8
+  abgeschlossen).
+
+Prüfprogramm `MMTEST I` (schreibt jede Nachricht in `MMTEST.TXT`).
+86Box 386DX/40 mit 4 MB: Sound Blaster 16, ESS1688, Gravis Ultrasound und
+Windows Sound System mit eigener MPU-401 (`/P:5`, `/P:9` und ganz ohne
+Interrupt) liefern die Daten aus `tests/midi/midiin.txt` Byte für Byte
+richtig, auch neben einem laufenden Klang. PAS16 nicht geprüft. QEMU kennt
+keine MPU-401.
+
+Nebenbei gefunden: `timeGetTime` lief nach rund 11 Minuten über
+(16-Bit-Zähler mal 10), ein laufendes MIDI-Stück brach dann ab. Jetzt
+zählt eine 32-Bit-Uhr, die auch der Tonthread gefahrlos lesen darf.
+
+## Stufe 6: MIDI-Mapper (6.8, 26.12.2026)
+
+Wunsch des Nutzers (26.12.2026). Bisher nahm der Mapper (Gerät −1, auch
+der MCI-Sequenzer) einfach das erste vorhandene Gerät; so bleibt es,
+solange nichts eingestellt ist („(automatisch)“).
+
+- **Bedienung**: `CTLMIDI.EXE` (Systemsteuerung, „MIDI-Mapper“, Diskette
+  7), Aufteilung wie Windows 3.1: *Einstellungen* (je Quellkanal Gerät,
+  Zielkanal, Klangtabelle), *Klangtabellen* (Klang 0–127 → Klang,
+  Lautstärke in %, Tastentabelle), *Tastentabellen* (Note → Note). Die
+  gewählte Einstellung gilt ab dem nächsten Öffnen eines MIDI-Geräts.
+- **Mitgeliefert** (legt CTLMIDI beim ersten Aufruf an): Nur Anschluß, Nur
+  FM-Synthese, Erweitert (Kanal 1–10 an den Anschluß), Basis (13–16 an FM,
+  Schlagzeug von 16 auf 10), Beide, MT-32 (General MIDI auf die Klänge des
+  Roland MT-32, eigene Zuordnung; Kanal 1 geht an 9, weil der MT-32 erst
+  ab Kanal 2 hört).
+- **Datei**: `MIDIMAP.INI` im Windows-Verzeichnis, Text, Aufbau im Kopf von
+  `gui/midimap.c`. Die `MIDIMAP.CFG` von Windows wird nicht gelesen (nicht
+  dokumentiertes Format).
+- **Umsetzung**: `gui/midimap.c` liest die Datei beim Öffnen in fertige
+  Tabellen (rund 5 KB, nur solange der Mapper offen ist), `map_msg` in
+  `gui/mmmidi.c` setzt um und bedient Anschluß und FM gleichzeitig. Je
+  Einstellung höchstens 8 Klang- und 8 Tastentabellen, Datei bis 24 KB. Fehlt
+  das eingestellte Gerät, gilt „(automatisch)“.
+
+Prüfprogramm `MMTEST M`. In 86Box (SB16) die Bytes am MIDI-Ausgang
+mitgeschrieben: Kanal, Klang, Lautstärke und Taste stimmen, stumme Kanäle
+bleiben stumm; die FM-Kanäle im Mitschnitt von QEMU (`-device adlib`).
+Mit einem echten MIDI-Gerät oder MT-32 nicht getestet.
+
+## Stufe 7: Dekompressoren und MCIWnd (6.8, 26.12.2026)
+
+Wunsch des Nutzers (26.12.2026). Fremde Programme bekommen über MSVIDEO
+jetzt dieselben Dekoder wie unsere Medienwiedergabe.
+
+- **Dekoder**: aus `gui/avi.c` nach `gui/vdec.c` herausgezogen (RLE8, MS
+  Video 1 mit 8 und 16 Bit, Cinepak), ein Satz für MCI avivideo und IC*.
+- **IC***: `ICLocate`, `ICOpen`, `ICOpenFunction`, `ICInfo`, `ICInstall`,
+  `ICSendMessage`, `ICDecompress`, `ICDraw…`; Ausgabe als DIB mit 8, 16, 24
+  oder 32 Bit. Eigene Kennungen `mrle`, `msvc`, `cvid`. Danach fremde
+  Treiber: `VIDC.xxxx=` aus `[drivers]` der SYSTEM.INI. **Verdichten** geht
+  nur mit einem fremden Treiber, eigene Kompressoren gibt es nicht.
+- **DrawDib** zeichnet verdichtete Bilder (sucht sich den Dekoder selbst).
+- **Installierbare Treiber** (`gui/idrv.c`, USER/WINMM): `OpenDriver`,
+  `SendDriverMessage`, `CloseDriver`, `GetDriverModuleHandle`,
+  `GetNextDriver`, `GetDriverInfo` waren vorher Stummel; DRV_LOAD bis
+  DRV_FREE in der Reihenfolge von Windows, die DLL geht mit dem letzten
+  Griff wieder.
+- **MCIWnd** (`gui/mciwnd.c`): Fenster mit Bild, Wiedergabe/Pause,
+  Aufnahme, Menü und Schieber, `MCIWndCreate` und alle
+  `MCIWNDM_*`-Nachrichten samt Benachrichtigungen an das Elternfenster.
+  Aussehen eigen. Dazu `GetOpenFileNamePreview`/`GetSaveFileNamePreview`
+  (ohne Vorschaubild, wie der normale Dialog).
+
+Alles in `WIN16.DLL` außer `vdec.c`, das die GUI selbst braucht.
+
+Prüfprogramm `VFWTEST` (`gui/demo/vfwtest.c`, `\DEMO`): ohne Parameter die
+Aufrufe, `D DATEI BIT` schreibt jedes zehnte Bild heraus,
+`tests/video/vergleich.py` vergleicht mit ffmpeg: RLE8, Video 1 (8 und 16
+Bit) und Cinepak ohne einen abweichenden Bildpunkt, bei 16, 24 und 32 Bit
+Ausgabe. MCIWnd in QEMU mit der Maus bedient (4 Bit), DrawDib in 8 und 16 Bit
+angesehen, RUNALL ohne neue Abweichung. In 86Box (386DX/40, 4 MB) läuft die
+Prüfung ohne Fehler. Fremde Programme und
+fremde Videotreiber sind nicht probiert.

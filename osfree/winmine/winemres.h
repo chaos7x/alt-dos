@@ -24,6 +24,7 @@
 #define ID_TIMER        1000
 
 /* menu defines */
+#include "../athelp16.h"
 #define IDM_NEW        1001
 #define IDM_EXIT       1002
 #define IDM_TIMES      1003

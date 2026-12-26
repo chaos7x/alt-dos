@@ -16,6 +16,7 @@
 #define PAINT_H
 
 #include <windows.h>
+#include "../athelp16.h"
 
 /* Menu identifiers */
 #define IDM_FILE_NEW       100

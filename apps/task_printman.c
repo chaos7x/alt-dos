@@ -17,6 +17,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "util.h"
 #include "printq.h"
 
@@ -386,6 +387,7 @@ void main(void)
     GuiSetTimer(hmain, 1, 1000);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
+    GuiHelpKey(HLP_PRINTMAN);
     GuiRun();
     GuiTerm();
     DosExit(0);

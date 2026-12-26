@@ -4965,6 +4965,40 @@ Geprüft in QEMU: R_OLE Teil 9 (`t9.*`), Testreihe RUNALL ohne ungeklärte
 Fälle, W32OTEST (`statisch.*`). Kein Lauf unter Windows 3.1 oder Wine, die
 Erwartungen stammen aus der OLE-2-Dokumentation.
 
+## Objekt-Manager (26.12.2026, 6.8)
+
+`PACKAGER.EXE` (`gui/packager/`, eigener Code) ist ein OLE-2-Server für die
+Klasse `Package` `{0003000C-0000-0000-C000-000000000046}`; Bedienung in
+`docs/GUI-NATIV.md` „Zubehör 6.8“.
+
+- **Anmeldung**: `gui/reg.c` (`pk_seed`) trägt die Klasse beim ersten Zugriff
+  auf die Registrierung ein, wenn ihr `LocalServer` fehlt. Damit steht
+  „Paket“ in den Dialogen „Objekt einfügen“. Kein `StdFileEditing`, er
+  spricht nur OLE 2.
+- **OleCreateFromFile** (`gui/oledh.c`): hat die Datei keinen OLE-Server,
+  wird sie ein Paket (`IPersistFile::Load` liest sie ein).
+- **Daten** im Strom `\1Ole10Native`: Länge, 2, Beschriftung, Symboldatei,
+  Symbolnummer, Art (3 Datei mit Name und Inhalt, 1 Befehlszeile).
+- **Verb 0** legt die Datei unter ihrem Namen in TEMP ab und öffnet sie mit
+  dem zugeordneten Programm. Bis das endet, sieht der Objekt-Manager jede
+  Sekunde nach Größe und Zeit; nach einer Änderung liest er sie neu ein und
+  lässt den Container speichern (`SaveObject`, `OnSave`). Danach löscht er
+  sie. Das Starten geschieht erst, wenn `DoVerb` zurück ist.
+- **Symbole statt Inhalt** (`gui/oleicon.c`):
+  `OleMetaFilePictFromIconAndLabel`, `OleGetIconOfFile` und
+  `OleGetIconOfClass` waren nur Stummel. Metadatei mit Symbol, dem
+  Kommentar „IconOnly“ und Beschriftung in höchstens zwei Zeilen.
+- **OleCreateFromData** (`gui/oleclip.c`): bringt die Ablage keinen
+  Bildstrom mit, nimmt es das Bild aus der Metadatei daneben (`InitCache`);
+  vorher blieb das Objekt bis zum ersten Aktivieren leer.
+
+Geprüft in QEMU mit R_PKG (`docs/WIN16-TEST.md`): Datei einfügen, öffnen,
+ändern, zurückspeichern, Beschriftung und Symbol ändern, Speichern und
+Laden, über die Zwischenablage (200.001 Byte, danach bytegleich
+herausgespeichert), Befehlszeile, Datei ohne Programm, englisch. Nicht
+geprüft: Office als Container und ein Vergleich mit Paketen, die Windows
+selbst gespeichert hat. Ziehen von Dateien auf das Fenster geht nicht.
+
 ## OLE 2 Stufe 6: Ziehen und Ablegen (15.12.2026, 6.6)
 
 RegisterDragDrop, RevokeDragDrop und DoDragDrop in `gui/oleclip.c`:
@@ -6213,3 +6247,34 @@ Der Vergleich mit Wine (`W32NTEST`, `docs/WIN32S.md`) zeigte in
   Programme fragen so nach der eigenen Adresse.
 - `listen` ohne `bind` meldet `WSAEINVAL`, `recv` und `send` ohne Verbindung
   `WSAENOTCONN`. `getsockname` nennt nach `bind` an `INADDR_ANY` die 0.0.0.0.
+
+## Fenster, Menüs und Listen, gefunden mit Windows-95-Programmen (26.12.2026, 6.8)
+
+Der Nachtest fremder Programme (`docs/WIN32S.md` „Nachtest in 86Box“) zeigte
+Fehler, die auch Win16-Programme treffen:
+
+- **Nachrichten an ein zerstörtes Fenster** blieben in der Warteschlange. Weil
+  Fensternummern sofort wieder vergeben werden, bekam sie das nächste Fenster
+  (`q_purge` in `gui/user2.c`). Ein `WM_QUIT` darin beendet das Programm trotzdem.
+- **`CreateDIBitmap`** las aus dem ersten Bitmap-Kopf mehr als die Maße. Ohne
+  Farbtabelle dahinter gab das eine Schutzverletzung, nur auf echter Hardware
+  bzw. in 86Box.
+- **`WM_MDIDESTROY`** macht erst das nächste Kind aktiv und zerstört dann. Vorher
+  bekam das zerstörte Fenster noch `WM_SETFOCUS`.
+- **`SetKeyboardState`** wirkt auf `GetKeyState` und `GetKeyboardState`, bis die
+  nächste Taste oder Maustaste abgeholt wird.
+- **`SetProp`** hat 1278 statt 256 Plätze für alle Fenster zusammen, verkettet je
+  Fenster. Programme mit vielen Steuerelementen (Delphi) verloren sonst
+  Eigenschaften; Anzeichen war eine Maus, die an einem Steuerelement hängen
+  blieb.
+- **Klick auf ein gesperrtes Fenster** aktiviert es nie mehr, auch wenn es keinen
+  eigenen Dialog hat (`mouse_event` in `gui/user.c`). In Delphi gehören Dialoge dem
+  Programmfenster, nicht dem Formular darunter.
+- **`LB_DIR`, `LB_ADDFILE`** in Listenfeldern.
+- **Menüs** schicken `WM_MENUSELECT` und `WM_ENTERIDLE`; Eingabe auf einem grauen
+  Eintrag schließt das Menü.
+- **Waagerechte Leiste in Listen** erscheint nur, wenn der Text breiter ist
+  als die Liste.
+- **`DWL_MSGRESULT`** ist vor jedem Aufruf der Dialogprozedur 0.
+
+Geprüft in QEMU: `RUNALL` ohne ungeklärte Abweichung; die Programme in 86Box.

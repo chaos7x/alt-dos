@@ -32,14 +32,39 @@ Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
 „Ausbau 6.8“, „Diagnose“), das Fenster für die CONFIG.SYS (`CFGEDIT.EXE`,
 `docs/WERKZEUGE.md` „CFGEDIT“) und lange Namen in den Dateidialogen
 (`docs/GUI-WIN16.md`), außerdem Win32s Stufe W1 bis W4
-(FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL` sowie Listen und Bäume wie Windows 95 in `COMCTL32.DLL`; seit 26.12.2026 lange Dateinamen und kleine Funktionen für Windows-95-Programme, WinZip 6.3 läuft, Threads, Ordnerwahl, Pfade und EMF-Bilder, `docs/WIN32S.md`), und Borland Pascal 7.0 und
+(FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL` sowie Listen und Bäume wie Windows 95 in `COMCTL32.DLL`; seit 26.12.2026 lange Dateinamen und kleine Funktionen für Windows-95-Programme, WinZip 6.3 läuft, Threads, Ordnerwahl, Pfade und EMF-Bilder, eine eigene `WING32.DLL`, `docs/WIN32S.md`), und Borland Pascal 7.0 und
 Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`), die Druck-Taste legt
 Bildschirm oder Fenster in die Zwischenablage, Paintbrush ist neu und deutsch
 (Text, Rückgängig, Drucken), Notizen druckt und fügt Uhrzeit/Datum ein, der
 Rechner hat eine wissenschaftliche Ansicht, neu sind Zeichentabelle,
-Ablage-Betrachter, Solitär, Terminal, Kalender und Makrorecorder (`docs/GUI-NATIV.md`
+Ablage-Betrachter, Solitär, Terminal, Kalender, Makrorecorder,
+Objekt-Manager und Schreibprogramm (`docs/GUI-NATIV.md`
 „Zubehör 6.8“), und die Oberfläche druckt auf Nadeldruckern von Epson und
-IBM (`docs/GUI-WIN16.md` „Nadeldrucker“).
+IBM (`docs/GUI-WIN16.md` „Nadeldrucker“). MIDI-Eingang und einstellbarer
+MIDI-Mapper: `docs/MULTIMEDIA.md` „Stufe 5“ und „Stufe 6“ (mit echtem MIDI-
+Gerät nicht getestet); Dekompressoren für fremde Programme und MCIWnd:
+ebenda „Stufe 7“. Alle Programme der Oberfläche haben eine Hilfe auf Deutsch
+und Englisch (F1, `docs/WINHELP.md` „Eigene Hilfe“).
+
+AT-DOS 6.7.1 zur Prüfung (Entscheidung des Nutzers, 26.12.2026: „Ja, auch
+5.7.1“): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
+Funktionen: 295164d0 lange Namen bei knappem Speicher, 2dbe8892 Textfelder
+(mit etwa zehn offenen Notizen stand die Oberfläche), 6cbfcbe9 COM1–COM4
+über den Interrupt, 7c9d3f26, 125d0ffa, 8d6152d5, 8d332a8f; nur in Teilen
+328ef74a (`GetDIBits`, `_lwrite`), 9b56cb76 (`StretchDIBits`), 3247bbd0
+(`menu_abort`), 8d670305 (keine leere Sitzung nach `START GUI`), 5a72b12b
+(`PolyPolygon`), 46fcb877 (`nFilterIndex`); CLI/STI in Win16-Programmen
+eigens in `ne_cmos`. Die Druckmodule liegen auf Diskette 6, Diskette 3 war
+voll. Nicht enthalten: neues Zubehör, Win32, neue Treiber, der Umbau für
+Borland und StarOffice. Ein Push auf `6.7` baut per CI nur noch die
+Testfassung `test-6.7.1` (Vorabversion); `v6.7` bleibt unverändert und die
+neueste. Freigabe erst auf Wort des Nutzers. Text:
+`docs/releases/6.7.1.md`. Geprüft: QEMU (Win16-Testreihe mit 16 und 256
+Farben ohne neue Abweichung; zwölf Notizen: 6.7 bleibt stehen, 6.7.1
+nicht; `START GUI` mit 4 MB) und 86Box – 386DX/40 4 MB (12.000 Zeichen mit
+9.600 Baud ohne Verlust, 6.7 verliert dabei 30) und P3B-F, Oberfläche auf
+beiden. Dieselben Behebungen für den 286: 5.7.1 (`docs/VERSIONEN.md` auf
+`5.x`), Testfassung `test-5.7.1`.
 
 AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `5.7`, Release `v5.7` (`--latest=false`), Einzelheiten in

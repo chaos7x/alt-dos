@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/reg.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Paket\000\000"
+msgstr "Package"
+
+msgid "&Inhalt aktivieren,0,2"
+msgstr "&Activate Contents,0,2"
+
+msgid "&Paket bearbeiten,0,2"
+msgstr "&Edit Package,0,2"

@@ -388,8 +388,9 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-ACCAPPS="charmap sol terminal calendar recorder"              # Zubehoer mit acc.o
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder soundrec cdplayer media atsaver ctlsys ctldesk diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+ACCAPPS="charmap sol terminal calendar recorder write"              # Zubehoer mit acc.o
+HELPAPPS="progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi diskman devmgr cfgedit"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -397,6 +398,7 @@ python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
 wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
 wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
+wcc $CFLAGS -fo=$B/guihelp.o apps/guihelp.c    # Hilfe: F1, Menue "Inhalt" (HELPAPPS)
 wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
 wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
 nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
@@ -464,9 +466,10 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
-    case " cliptest charmap terminal calendar " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
-    case " charmap " in *" $t "*) U="$U file $B/guifont.o" ;; esac
+    case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
+    case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac
     case " recorder jrntest " in *" $t "*) U="$U file $B/guijrn.o" ;; esac
+    case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     [ $t = nbftest ] && U="$U file $B/nbapi.o"         # NetBios* (docs/NETBIOS-BOX.md)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
@@ -546,12 +549,12 @@ nasm -f obj apps/crt0.asm -o $B/sdk/crt0.obj
 nasm -f obj drivers/dcrt0.asm -o $B/sdk/dcrt0.obj
 nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/sdk/dcrt0fx2.obj
 cp $B/stub.bin $B/fapi.lib $B/sdk/
-for t in util atgui guiclip guifont guijrn nbapi; do
+for t in util atgui guiclip guifont guijrn guihelp nbapi; do
     wcc $SFLAGS -fo=$B/sdk/$t.obj apps/$t.c
 done
 rm -f $B/sdk/util.lib $B/sdk/atgui.lib $B/sdk/netbios.lib
 wlib -q -n -b $B/sdk/util.lib +$B/sdk/util.obj
-wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guifont.obj +$B/sdk/guijrn.obj
+wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guifont.obj +$B/sdk/guijrn.obj +$B/sdk/guihelp.obj
 wlib -q -n -b $B/sdk/netbios.lib +$B/sdk/nbapi.obj
 # pruefen Aussagen der Referenzen am laufenden System (nur bauen)
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/reftest.o tests/sdk/reftest.c
@@ -596,18 +599,22 @@ wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, 
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
-        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST DEVMGR" ;;
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST DEVMGR CPMIDI" ;;
         printman) N="CPDRUCK" ;;
         diskman) N="DISKMAN" ;;
         devmgr) N="DEVMGR" ;;
         cfgedit) N="CFGEDIT" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|charmap|sol|terminal|calendar|recorder|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
+        ctlmidi) N="CPMIDI" ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
     for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
     echo "$R"
 }
+# Hilfe zu den Programmen (hlp/, docs/WINHELP.md "Eigene Hilfe")
+python3 tools/mkhlp.py $B/atdosde.hlp "Hilfe zu AT-DOS" include/athelp.h hlp/de/*.txt || exit 1
+python3 tools/mkhlp.py $B/atdosen.hlp "AT-DOS Help" include/athelp.h hlp/en/*.txt || exit 1
 # Uebersetzte Texte (nls/en/*.po, docs/MEHRSPRACHIG.md): Sprachteil je Programm
 echo "Sprachen"
 for l in $(ls nls); do
@@ -705,7 +712,7 @@ python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
 # -DCPU386 (6.6): nur Rechenkerne mit 386-Weiche (gcrt.asm, ttint.c) -
 # der Code bleibt -2, 5.x baut ohne
 GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386 -i=$B"
-for f in main krnl w16ldr gdi acq user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv pdi; do
+for f in main krnl w16ldr gdi acq user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv pdi; do
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
 # WIN16.DLL (6.8, docs/GUI-WIN16.md "WIN16.DLL"): Quellen, die nur Win16-
@@ -722,11 +729,11 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi desk about journal"
+GXFILES="print pal clipbd avi vdec desk about journal"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
-W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleadv odisp onls otlb msvideo netbios w16gp"
+W16FILES="k16x u16x g16x s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo mciwnd idrv netbios w16gp"
 for f in $W16FILES; do
     d=; [ $f = w16gp ] && d=-DCPU386  # Rahmen mit PUSHAD (w16gpa.asm)
     wcc $GXFLAGS $d $W16C -fo=$B/gui_$f.o gui/$f.c
@@ -754,7 +761,7 @@ wlink option quiet format os2 name $B/gui.exe option stub=$B/nestub.exe option s
             clname FAR_DATA clname W16CODE clname W16_DATA \
             clname W32CODE clname W32_DATA \
       file $(o gcrt main krnl w16ldr) \
-      file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
+      file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
       file $(o $GXFILES) \
       file $(o exports ole $W16FILES w16gpa) \
       file $(o $W32FILES w32thk)
@@ -862,6 +869,9 @@ ol_dll w32gdi 0x3900000 kernel32.lib,user32.lib,gdi32.lib,shell32.lib gdimisc gd
 OL_F=
 OL_V=ver
 ol_dll version 0x3A00000 kernel32.lib version || exit 1
+# WING32.DLL (win32/wing/): WinG fuer 32 Bit, auf den DIB-Abschnitten von GDI32
+OL_V=wing
+ol_dll wing32 0x3880000 kernel32.lib,gdi32.lib wing32 || exit 1
 # RICHED32.DLL (win32/rich/): formatiertes Textfeld RICHEDIT
 OL_V=rich
 ol_dll riched32 0x3980000 kernel32.lib,user32.lib,gdi32.lib richtext richline richrtf richmain || exit 1
@@ -995,6 +1005,19 @@ python3 tools/w16imp.py $B/mmtest.o $B/w16crt.o > $B/mmtest.lnk
 wlink option quiet format windows name $B/mmtest.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/mmtest.o @$B/mmtest.lnk
+# Pruefprogramm fuer MSVIDEO samt Treiber-DLL (nur Platte, Stufe 7)
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
+    -fo=$B/vfwtest.o gui/demo/vfwtest.c
+python3 tools/w16imp.py $B/vfwtest.o $B/w16crt.o > $B/vfwtest.lnk
+wlink option quiet format windows name $B/vfwtest.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/vfwtest.o @$B/vfwtest.lnk
+wcc -q -bt=windows -zW -zu -ms -s -zl -zls -2 -os -wx -we -i=$WATCOM/h/win \
+    -fo=$B/vfwdrv.o gui/demo/vfwdrv.c
+python3 tools/w16imp.py $B/vfwdrv.o $B/w16dll.o > $B/vfwdrv.lnk
+wlink option quiet format windows dll name $B/vfwdrv.dll \
+      option heapsize=1024 option nodefaultlibs \
+      file $B/w16dll.o,$B/vfwdrv.o @$B/vfwdrv.lnk
 # Pruefprogramm fuer NetBIOSCall (nur Platte, docs/NETBIOS-BOX.md N2e)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/nbw16.o gui/demo/nbw16.c
@@ -1041,6 +1064,8 @@ osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
 # Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
 osf_app clipbrd gui/clipbrd "WNDPROC"
+# Objekt-Manager: OLE-2-Server fuer Pakete
+osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
 # je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);
 # fehlende Funktionen als Stummel aus tools/os2stubs.py
@@ -1082,7 +1107,7 @@ python3 tools/mkavi.py --cvid $B/cvtest.avi   # Cinepak (Stufe 4 Schritt 2)
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
     -fo=$B/w16log.o gui/demo/w16log.c
-for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb r_ell r_shr r_jrn runall; do
+for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb r_ell r_shr r_jrn r_pkg runall; do
     wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
         -fo=$B/$t.o gui/demo/$t.c
     python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
@@ -1093,7 +1118,7 @@ done
 # R_USER hat zwei Symbole als Ressource (USER.Icon)
 wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
 wrc -q -bt=windows $B/r_user.res $B/r_user.exe
-python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/r_jrn.exe $B/runall.exe
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/r_jrn.exe $B/r_pkg.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img
 MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
@@ -1122,6 +1147,8 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_shr.exe ::R_SHR.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/runall.exe ::RUNALL.EXE
 # Aufzeichnen/Abspielen: braucht echte Eingaben, nicht in RUNALL
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_jrn.exe ::R_JRN.EXE
+# Pakete des Objekt-Managers, von Hand (GUI A:\R_PKG DATEI)
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_pkg.exe ::R_PKG.EXE
 # Messprogramm fuer Ellipsen/Linienstile, nicht in RUNALL (WIN A:\R_ELL.EXE /X bzw. /S)
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ell.exe ::R_ELL.EXE
 
@@ -1170,9 +1197,9 @@ DEMOFILES="$B/bioscmp.com BIOSCMP.COM  $B/task_a.exe TASKA.EXE  $B/task_b.exe TA
        $B/ODE.MID ODE.MID  $B/ODE.IMF ODE.IMF"
 # Werkzeuge der Setup-Diskette 2 (Packprogramme, GNU-Textwerkzeuge, ...)
 # COMP.EXE seit 26.12.2026 hier (BUSLOGIC.SYS und QLOGIC.SYS auf Diskette 1)
-# REPLACE.EXE und TERMINAL.EXE seit 26.12.2026 hier (Diskette 2): 1 und 3
+# REPLACE.EXE und CALC.EXE seit 26.12.2026 hier (Diskette 2): 1 und 3
 # waren voll
-HDDOS="$B/task_terminal.exe TERMINAL.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_comp.exe COMP.EXE  $B/task_setver.exe SETVER.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
+HDDOS="$B/task_calc.exe CALC.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_comp.exe COMP.EXE  $B/task_setver.exe SETVER.EXE  $B/task_klist.exe KLIST.EXE  $B/task_kdestroy.exe KDESTROY.EXE  $B/task_gzip.exe GZIP.EXE  $B/task_gunzip.exe GUNZIP.EXE  $B/task_tar.exe TAR.EXE  $B/task_zip.exe ZIP.EXE  $B/task_unzip.exe UNZIP.EXE  $B/task_unarj.exe UNARJ.EXE  $B/task_unzoo.exe UNZOO.EXE  $B/task_unlha.exe UNLHA.EXE  $B/task_7zdec.exe 7ZDEC.EXE  $B/task_lha.exe LHA.EXE  $B/task_arj.exe ARJ.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_7za.exe 7ZA.EXE  $B/task_cat.exe CAT.EXE  $B/task_strings.exe STRINGS.EXE  $B/task_md5sum.exe MD5SUM.EXE  $B/task_sha1sum.exe SHA1SUM.EXE  $B/task_hexdump.exe HEXDUMP.EXE  $B/task_xxd.exe XXD.EXE  $B/task_loop.exe LOOP.EXE  $B/task_packdisk.exe PACKDISK.EXE  $B/task_mkdosimg.exe MKDOSIMG.EXE  $B/task_aweload.exe AWELOAD.EXE  $B/task_cut.exe CUT.EXE  $B/task_head.exe HEAD.EXE  $B/task_tail.exe TAIL.EXE  $B/task_wc.exe WC.EXE  $B/task_uniq.exe UNIQ.EXE  $B/task_tr.exe TR.EXE  $B/task_compress.exe COMPRESS.EXE  $B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE"
 # Testprogramme (Setup-Diskette 2)
 HDDEMO="$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/w32test.exe W32TEST.EXE  $B/w32tst16.exe W32TST16.EXE  $B/w16test.exe W16TEST.EXE  $B/mmtest.exe MMTEST.EXE  $B/dosbench.com DOSBENCH.COM  $B/dosstruc.com DOSSTRUC.COM  $B/task_fragtest.exe FRAGTEST.EXE  $B/task_swptest.exe SWPTEST.EXE  $B/task_semtest.exe SEMTEST.EXE  $B/task_shrtest.exe SHRTEST.EXE  $B/task_nptest.exe NPTEST.EXE  $B/task_thrtest.exe THRTEST.EXE  $B/task_ipctest.exe IPCTEST.EXE  $B/task_os2ntest.exe OS2NTEST.EXE  $B/task_gtest.exe GTEST.EXE  $B/task_colors.exe COLORS.EXE  $B/task_mousetst.exe MOUSETST.EXE  $B/task_fputest.exe FPUTEST.EXE  $B/task_busy.exe BUSY.EXE  $B/task_joytest.exe JOYTEST.EXE  $B/bgtest.com BGTEST.COM $B/bankt.com BANKT.COM  $B/svbg.com SVBG.COM  $B/opltest.com OPLTEST.COM  $B/fpuprob.com FPUPROB.COM  $B/task_fpt.exe FPT.EXE  $B/fptv86.com FPTV86.COM  $B/vbetest.com VBETEST.COM  $B/task_vdemo.exe VDEMO.EXE"
 # Startabbild der DOS-Box (Phase 3): 360-KB-Diskette mit FreeDOS-Bootsektor,
@@ -1202,7 +1229,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
+HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL  $B/w32gdi.dll W32GDI.DLL  $B/wing32.dll WING32.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
 HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
@@ -1226,8 +1253,8 @@ HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.s
 # Symbole: bis 17.12.2026 als .ICO-Dateien in \DOS, jetzt im Programm
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""
-# seit 26.12.2026 (6.8) das neue Zubehoer: hier waren 138 KB frei
-HDDOS3="$B/gui.exe GUI.EXE  $B/clipbrd.exe CLIPBRD.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_sol.exe SOL.EXE"
+# seit 26.12.2026 (6.8) PLAY (vorher Diskette 5)
+HDDOS3="$B/gui.exe GUI.EXE  $B/task_play.exe PLAY.EXE"
 # Seit 17.12.2026 spaet (Diskette 1 hatte 1 KB frei, Entscheidung des
 # Nutzers: Kern-OS bleibt auf 1, Zusatzwerkzeuge wandern) auch die
 # Netzprogramme samt TCPIP.SYS (Kartentreiber bleiben fuer die Erkennung
@@ -1241,31 +1268,39 @@ HDDOS3="$B/gui.exe GUI.EXE  $B/clipbrd.exe CLIPBRD.EXE  $B/task_charmap.exe CHAR
 # mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
 # OLE2DISP/OLE2NLS (15.12.2026), NOTEPAD mit der schnelleren Videoausgabe
 # (22.12.2026)
-HDDOS5="$B/task_recorder.exe RECORDER.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_play.exe PLAY.EXE $B/task_mixer.exe MIXER.EXE $B/task_msd.exe MSD.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_fc.exe FC.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_calc.exe CALC.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE  $B/pbrush.exe PBRUSH.EXE"
+HDDOS5="$B/task_clock.exe CLOCK.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_fc.exe FC.EXE $B/task_mixer.exe MIXER.EXE $B/task_msd.exe MSD.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE  $B/pbrush.exe PBRUSH.EXE"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)
-HDDOS4="$B/task_calendar.exe CALENDAR.EXE  $B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_reg.exe REG.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_uptime.exe UPTIME.EXE $B/task_share.exe SHARE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_where.exe WHERE.EXE $B/task_tracert.exe TRACERT.EXE $B/task_arp.exe ARP.EXE $B/task_route.exe ROUTE.EXE"
+HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_reg.exe REG.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_uptime.exe UPTIME.EXE $B/task_share.exe SHARE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_where.exe WHERE.EXE $B/task_tracert.exe TRACERT.EXE $B/task_arp.exe ARP.EXE $B/task_route.exe ROUTE.EXE"
 # Diskette 6 (23.12.2026): die Sprachteile der Programme (nls/) machten 2 bis
 # 5 zu gross; dafuer diese Programme und die Klaenge hierher
 HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/task_restore.exe RESTORE.EXE
        $B/task_dig.exe DIG.EXE  $B/task_logon.exe LOGON.EXE  $B/task_kinit.exe KINIT.EXE
-       $B/task_progman.exe PROGMAN.EXE  $B/task_atsaver.exe ATSAVER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_ctldesk.exe CTLDESK.EXE  $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_ugrow.exe UGROW.EXE  $B/cplrun.exe CPLRUN.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
+       $B/task_progman.exe PROGMAN.EXE  $B/task_atsaver.exe ATSAVER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_ctldesk.exe CTLDESK.EXE  $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_ugrow.exe UGROW.EXE  $B/cplrun.exe CPLRUN.EXE  $B/task_curl.exe CURL.EXE  $B/task_domjoin.exe DOMJOIN.EXE
        $B/task_corefont.exe COREFONT.EXE  $B/task_whois.exe WHOIS.EXE  $B/BELL.WAV BELL.WAV
        $B/NOTICE.WAV NOTICE.WAV  $B/STOP.WAV STOP.WAV  $B/QUESTION.WAV QUESTION.WAV
        $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
+# Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
+# RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
+HDDOS7="$B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
+       $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_sol.exe SOL.EXE
+       $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
+       $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE
+       $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.
 WITH_GUI=${WITH_GUI:-1}
 if [ "$WITH_GUI" = 0 ]; then
     HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hellow\.exe HELLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/mmtest\.exe MMTEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
-    HDDOS=$(echo "$HDDOS" | sed 's|[^ ]*/task_terminal\.exe TERMINAL\.EXE||')
-    HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||; s|[^ ]*/task_calendar\.exe CALENDAR\.EXE||')
-    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/clipbrd\.exe CLIPBRD\.EXE||; s|[^ ]*/task_charmap\.exe CHARMAP\.EXE||; s|[^ ]*/task_sol\.exe SOL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
-    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_recorder\.exe RECORDER\.EXE||; s|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_printman\.exe PRINTMAN\.EXE||; s|[^ ]*/task_soundrec\.exe SOUNDREC\.EXE||; s|[^ ]*/task_cdplayer\.exe CDPLAYER\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
+    HDDOS=$(echo "$HDDOS" | sed 's|[^ ]*/task_calc\.exe CALC\.EXE||')
+    HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||')
+    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
+    HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_printman\.exe PRINTMAN\.EXE||; s|[^ ]*/task_soundrec\.exe SOUNDREC\.EXE||; s|[^ ]*/task_cdplayer\.exe CDPLAYER\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
     HDGUI3=""
     HDSYS3=""
     HDSYS6=""
+    HDDOS7=""
     echo "ohne GUI (WITH_GUI=0)"
 fi
 # Diskette 1 (startfaehig, Notfall): System, Werkzeuge in \DOS, Treiber;
@@ -1355,13 +1390,18 @@ mformat -i $IMG6 -C -f 1440 -v 'AT-DOS 6' ::
 mmd -i $IMG6 ::DOS ::DOS/SYSTEM
 TARGET="-i $IMG6" TO="::" copy_list "$HDDOS6" "DOS/"
 TARGET="-i $IMG6" TO="::" copy_list "$HDSYS6" "DOS/SYSTEM/"
+IMG7=$B/atdos-fd7.img
+rm -f $IMG7
+mformat -i $IMG7 -C -f 1440 -v 'AT-DOS 7' ::
+mmd -i $IMG7 ::DOS
+TARGET="-i $IMG7" TO="::" copy_list "$HDDOS7" "DOS/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
 KB1=$(used_kb $IMG); KB2=$(used_kb $IMG2); KB3=$(used_kb $IMG3); KB4=$(used_kb $IMG4)
-KB5=$(used_kb $IMG5); KB6=$(used_kb $IMG6)
-for n in 1 2 3 4 5 6; do
-    printf 'ATDOS %s %s %s %s %s %s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 $KB5 $KB6 > $B/setup$n.id
+KB5=$(used_kb $IMG5); KB6=$(used_kb $IMG6); KB7=$(used_kb $IMG7)
+for n in 1 2 3 4 5 6 7; do
+    printf 'ATDOS %s %s %s %s %s %s %s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 $KB5 $KB6 $KB7 > $B/setup$n.id
 done
 mcopy -i $IMG $B/setup1.id ::SETUP.ID
 mcopy -i $IMG2 $B/setup2.id ::SETUP.ID
@@ -1369,6 +1409,7 @@ mcopy -i $IMG3 $B/setup3.id ::SETUP.ID
 mcopy -i $IMG4 $B/setup4.id ::SETUP.ID
 mcopy -i $IMG5 $B/setup5.id ::SETUP.ID
 mcopy -i $IMG6 $B/setup6.id ::SETUP.ID
+mcopy -i $IMG7 $B/setup7.id ::SETUP.ID
 mdir -a -i $IMG :: | sed 's/^/  /'
 mdir -i $IMG ::DOS | sed 's/^/  /'
 echo "Setup-Diskette 2 (atdos-fd2.img)"
@@ -1381,8 +1422,10 @@ echo "Setup-Diskette 5 (atdos-fd5.img)"
 mdir -i $IMG5 :: | tail -2 | sed 's/^/  /'
 echo "Setup-Diskette 6 (atdos-fd6.img)"
 mdir -i $IMG6 :: | tail -2 | sed 's/^/  /'
+echo "Setup-Diskette 7 (atdos-fd7.img)"
+mdir -i $IMG7 :: | tail -2 | sed 's/^/  /'
 
-# Setup-CD (6.6, wie NT/2000): Stamm = Diskette 1, \DISK2..\DISK6 die
+# Setup-CD (6.6, wie NT/2000): Stamm = Diskette 1, \DISK2..\DISK7 die
 # weiteren Disketten; startet per El Torito ohne Emulation (cdboot.asm,
 # Micro-FSD fuer ISO 9660), Kernel liest sie danach mit IDE.SYS und
 # ISO9660.IFS; SETUP kopiert alles ohne Diskettenwechsel
@@ -1390,7 +1433,7 @@ echo "Setup-CD (atdos-cd.iso)"
 rm -rf $B/cdtree && mkdir -p $B/cdtree
 mcopy -s -n -m -Q -i $IMG ::* $B/cdtree/
 n=2
-for im in $IMG2 $IMG3 $IMG4 $IMG5 $IMG6; do
+for im in $IMG2 $IMG3 $IMG4 $IMG5 $IMG6 $IMG7; do
     mkdir -p $B/cdtree/DISK$n
     mcopy -s -n -m -Q -i $im ::* $B/cdtree/DISK$n/
     n=$((n + 1))
@@ -1419,12 +1462,13 @@ TARGET="" TO="c:" copy_list "$HDDOS3" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS4" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS5" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS6" "DOS/"
+TARGET="" TO="c:" copy_list "$HDDOS7" "DOS/"
 TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
-TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI" "DEMO/"   # nur Platte (133 KB)
+TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*

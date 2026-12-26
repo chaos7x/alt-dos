@@ -714,6 +714,21 @@ WORD  GuiFontList(char *buf, WORD n);
    color (oder 0): mit Unterstreichen, Durchstreichen und Farbe */
 BOOL  GuiChooseFont(HWND owner, LOGFONT *lf, DWORD *color);
 
+/* ---- Hilfe (guihelp.c, mit einbinden) ---------------------------------- */
+#define HELP_CONTEXT  0x0001            /* data = Nummer des Themas       */
+#define HELP_QUIT     0x0002            /* Hilfe wird nicht mehr gebraucht */
+#define HELP_CONTENTS 0x0003
+#define HELP_PARTIALKEY 0x0105          /* Stichwortliste, data 0         */
+/* Hilfedatei (.HLP) in WINHELP.EXE zeigen, wie WinHelp() von Windows */
+BOOL  GuiWinHelp(HWND h, const char *file, WORD cmd, DWORD data);
+/* Programme von AT-DOS: Themen aus include/athelp.h. GuiHelpMenu haengt
+   "Inhalt" an das Menue, mit f1 gilt auch die Taste; GuiHelpKey nur F1.
+   Ein Knopf mit GUI_IDHELP oeffnet dasselbe Thema */
+#define GUI_IDHELP    0x7FF1
+BOOL  GuiHelp(HWND h, WORD topic);              /* @INTERN */
+void  GuiHelpMenu(HMENU m, WORD topic, BOOL f1); /* @INTERN */
+void  GuiHelpKey(WORD topic);                   /* @INTERN */
+
 /* Text abfragen: buf ist Vorgabe und Ergebnis (ANSI), 1 = OK */
 BOOL  GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n);
 

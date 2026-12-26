@@ -602,10 +602,8 @@ WORD API OleDuplicateData(WORD h, WORD cf, WORD fl)
     hmemcpy((void FAR *)GlobalLock(d), (void FAR *)GlobalLock(h), n);
     return d;
 }
-WORD API OleGetIconOfClass(const GUID16 FAR *c, LPCSTR l, BOOL tl) { (void)c; (void)l; (void)tl; return 0; }
-WORD API OleGetIconOfFile(LPCSTR f, BOOL tl) { (void)f; (void)tl; return 0; }
-WORD API OleMetaFilePictFromIconAndLabel(WORD ic, LPCSTR l, LPCSTR f, WORD i)
-{ (void)ic; (void)l; (void)f; (void)i; return 0; }
+/* OleGetIconOfClass, OleGetIconOfFile, OleMetaFilePictFromIconAndLabel:
+   gui/oleicon.c */
 
 /* STORAGE, Verbunddateien und Speicherstroeme: gui/stg.c;
    Anmeldung der Klassen (ProgID, TreatAs, OleReg*): gui/olereg.c */

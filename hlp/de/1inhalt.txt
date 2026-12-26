@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Hilfe zu AT-DOS, deutsch (tools/mkhlp.py)
+
+@thema INHALT Hilfe zu AT-DOS
+@stichwort Inhalt; Programme, Übersicht
+Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Programmen führt F1 direkt zur passenden Seite.
+
+== Grundlagen
+[[BEDIENUNG|Fenster, Menüs und Tasten]]
+
+[[WINHELP|Diese Hilfe benutzen]]
+
+== Programme starten und Dateien verwalten
+[[PROGMAN|Programme]] :: Programme in Gruppen ordnen und starten
+[[WINFILE|Dateien]] :: Dateien und Verzeichnisse
+[[CONTROL|Systemsteuerung]] :: Aussehen, Geräte und Netzwerk einstellen
+[[PRINTMAN|Druck-Manager]] :: wartende Druckaufträge
+[[TASKMGR|Task-Manager]] :: laufende Programme, Auslastung
+[[CONHOST|Befehlszeile und DOS-Programme]] :: Textprogramme im Fenster
+
+== Zubehör
+[[NOTEPAD|Notizen]] :: einfache Texte
+[[WRITE|Schreibprogramm]] :: Texte mit Schriften und Bildern
+[[PBRUSH|Paintbrush]] :: malen und Bilder ändern
+[[CARDFILE|Kartei]] :: Adressen und Stichwörter
+[[CALENDAR|Kalender]] :: Termine und Wecker
+[[CALC|Rechner]] :: einfach und wissenschaftlich
+[[CLOCK|Uhr]] :: Uhrzeit und Datum
+[[CHARMAP|Zeichentabelle]] :: Sonderzeichen finden
+[[CLIPBRD|Ablage-Betrachter]] :: Inhalt der Zwischenablage
+[[PACKAGER|Objekt-Manager]] :: Dateien in Dokumente einpacken
+[[RECORDER|Makrorecorder]] :: Tasten und Maus aufzeichnen
+[[TERMINAL|Terminal]] :: serielle Verbindung und Modem
+
+== Klang und Bild
+[[MEDIA|Medienwiedergabe]] :: Videos, Klänge und MIDI
+[[CDPLAYER|CD-Spieler]] :: Audio-CDs
+[[SOUNDREC|Klangrecorder]] :: Klänge aufnehmen
+[[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
+
+== Rechner verwalten
+[[SYSINFO|Diagnose]] :: was im Rechner steckt
+[[DEVMGR|Geräte-Manager]] :: Geräte und ihre Treiber
+[[DISKMAN|Festplatten-Manager]] :: Partitionen
+[[CFGEDIT|CONFIG.SYS bearbeiten]] :: Startdatei des Systems
+[[REGEDIT|Registrierungs-Editor]] :: Registrierung ansehen und ändern
+
+== Spiele
+[[SOL|Solitär]] :: Patience
+[[WINMINE|Minesweeper]] :: Minen suchen
+[[REVERSI|Reversi]] :: Brettspiel gegen den Rechner
+
+@thema BEDIENUNG Fenster, Menüs und Tasten
+@stichwort Fenster; Tasten; Menüs; Alt+Tab; Bildschirmfoto; Druck-Taste; Zwischenablage; Beenden
+Die Oberfläche bedienen Sie mit der Maus oder nur mit der Tastatur.
+
+== Programme wechseln und beenden
+Alt+Tab :: zum nächsten Programm. Alt halten und Tab mehrmals drücken blättert weiter.
+Strg+Esc :: Liste der laufenden Programme
+Strg+Umschalt+Esc :: [[TASKMGR|Task-Manager]]
+Alt+F4 :: Programm beenden
+Alt+Esc :: nächste Sitzung, auch die im Textmodus
+Strg+Alt+Entf :: Auswahl zum Herunterfahren, auch wenn ein Programm hängt
+
+== Fenster
+Ziehen Sie die Titelleiste, um ein Fenster zu verschieben, und den Rand, um seine Größe zu ändern. Die Knöpfe rechts oben machen es zum Symbol oder so groß wie den Bildschirm. Alt+Leertaste öffnet das Menü des Fensters, damit geht dasselbe ohne Maus.
+
+== Menüs und Dialoge
+Alt oder F10 :: Menüleiste
+Alt+Buchstabe :: Menü oder Feld mit dem unterstrichenen Buchstaben
+Tab :: nächstes Feld im Dialog
+Leertaste :: Kästchen ankreuzen, Knopf drücken
+Eingabe, Esc :: bestätigen, abbrechen
+
+== Zwischenablage
+Strg+C, Strg+X :: kopieren, ausschneiden
+Strg+V :: einfügen
+Druck :: Bild des ganzen Bildschirms in die Zwischenablage
+Alt+Druck :: Bild des aktiven Fensters
+Das Bild können Sie zum Beispiel in [[PBRUSH|Paintbrush]] einfügen.
+
+@thema WINHELP Diese Hilfe benutzen
+@stichwort Hilfe benutzen; Suchen in der Hilfe; Hilfe drucken
+Grüne, unterstrichene Wörter führen zu einem anderen Thema. Grüne Wörter mit gestrichelter Linie zeigen eine {{POPUP|kurze Erklärung}}, die beim nächsten Klick wieder verschwindet.
+
+== Knöpfe
+Inhalt :: erste Seite der Hilfe
+Suchen :: Liste der Stichwörter. Tippen Sie den Anfang des Worts.
+Zurück :: Thema davor
+Bisher :: alle Themen, die Sie schon gelesen haben
+<<, >> :: benachbarte Themen
+
+== Tasten
+Tab, Eingabe :: nächster Verweis, Verweis öffnen
+Rücktaste :: zurück
+I, S, Z, B, <, > :: die Knöpfe
+Bild auf, Bild ab :: blättern
+Strg+C :: Text des Themas kopieren
+
+„Thema drucken“ im Menü „Datei“ gibt die Seite auf dem Standarddrucker aus. Mit „Datei/Öffnen“ lesen Sie auch Hilfedateien von Windows 3.0 und 3.1.
+
+@thema POPUP Kurze Erklärung
+So sieht eine kurze Erklärung aus. Ein Klick oder eine Taste schließt sie.

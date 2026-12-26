@@ -709,6 +709,7 @@ static WORD emb_cf(PUNK d)
 
 /* einbettbar? sonst wenigstens ein Bild fuer ein statisches Objekt */
 WORD ole_statcf(PUNK dob, WORD want);           /* oledh.c                 */
+void ole_pic_from(PUNK o, PUNK dob);
 HRES API OleQueryCreateFromData(PUNK d)
 {
     if (!d)
@@ -717,8 +718,9 @@ HRES API OleQueryCreateFromData(PUNK d)
 }
 
 /* Objekt aus der Ablage (oder beim Ziehen) in den Speicher des Containers
-   kopieren und laden; Bildwunsch (render, fe) nimmt der Handler aus dem
-   mitgebrachten Bildstrom */
+   kopieren und laden; das Bild nimmt der Handler aus dem mitgebrachten
+   Bildstrom, sonst aus der Metadatei daneben (ein Server legt seinen
+   Speicher ohne Bildstrom ab, z. B. der Objekt-Manager) */
 HRES API OleCreateFromData(PUNK d, const GUID16 FAR *iid, DWORD render, void FAR *fe, PUNK cs,
                            PUNK st, void FAR * FAR *pv)
 {
@@ -726,7 +728,7 @@ HRES API OleCreateFromData(PUNK d, const GUID16 FAR *iid, DWORD render, void FAR
     struct stgm m;
     WORD w[10];
     HRES r;
-    (void)render; (void)fe;
+    (void)fe;
     if (!pv)
         return E_INVALIDARG;
     *pv = 0;
@@ -753,7 +755,9 @@ HRES API OleCreateFromData(PUNK d, const GUID16 FAR *iid, DWORD render, void FAR
         if (r)
             return r;
     }
-    return OleLoad(st, iid, cs, pv);
+    if ((r = OleLoad(st, iid, cs, pv)) == S_OK && (render == 1 || render == 2))
+        ole_pic_from((PUNK)*pv, d);
+    return r;
 }
 
 /* ---- Ziehen und Ablegen (RegisterDragDrop, RevokeDragDrop, DoDragDrop) ----

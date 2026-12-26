@@ -34,6 +34,7 @@ static void up_add(unsigned k);
 #define AUD_SEGFULL(k)  up_add(k)
 static int  syn_on(void);
 static void syn_midi(unsigned char b);
+#define AUD_MIDIRX                      /* eigener MIDI-Eingang          */
 static void syn_reset(void);
 #define syn_cmd(q)      1
 #include "audlib.h"
@@ -292,7 +293,9 @@ static unsigned cur_seg(void)
 static int hw_ack(void)
 {
     unsigned char s, tick = 0, done = 0, n;
-    for (n = 0; n < 20 && ((s = (unsigned char)inp(G_IRQST)) & 0xE0) != 0; n++) {
+    for (n = 0; n < 20 && ((s = (unsigned char)inp(G_IRQST)) & 0xE2) != 0; n++) {
+        if (s & 2)
+            mi_rx();                    /* MIDI-Eingang (6850)           */
         if (s & 0x80) {
             if (r8(0x41) & 0x40) {      /* Abschnitt ist in der Karte    */
                 up_busy = 0;
@@ -331,6 +334,28 @@ static int hw_mixer(unsigned ch, unsigned v, unsigned *res)
 }
 
 /* ---- MIDI (6850) ------------------------------------------------------ */
+static void mi_rx(void)
+{
+    unsigned n;
+    if (caps & AUDCAP_MPU401) {         /* doch eine MPU-401 daneben     */
+        for (n = 0; n < 256 && !(inp(mpu + 1) & 0x80); n++)
+            mi_put((unsigned char)inp(mpu));
+        return;
+    }
+    if (midi_ok)
+        for (n = 0; n < 64 && (inp(G_MIDIC) & 1); n++)
+            mi_put((unsigned char)inp(G_MIDID));
+}
+
+static void mi_ctl(int on)              /* Interrupt beim Empfang        */
+{
+    if (syn_on()) {
+        outp(G_MIDIC, 0);               /* erst aus dem Ruecksetzen heraus */
+        if (on)
+            outp(G_MIDIC, 0x80);
+    }
+}
+
 static int syn_on(void)
 {
     return midi_ok && !(caps & AUDCAP_MPU401);
@@ -421,8 +446,11 @@ static void hw_setup(void)
     w8(0x4C, 7);                        /* Interrupts und Wandler an     */
     wait_us();
     up_r = up_w = up_busy = 0;
-    if (midi_ok)
+    if (midi_ok) {
         outp(G_MIDIC, 0);               /* MIDI: normaler Betrieb        */
+        if (mi_on)
+            outp(G_MIDIC, 0x80);
+    }
     if (rev >= 5 && rev <= 9)
         for (i = 0; i < 6; i++)         /* Mikrofon 0, Leitung, CD, GF1, -, gesamt */
             ics(i, (unsigned char)(i == 0 ? 0 : 127));
@@ -509,7 +537,7 @@ static int hw_probe(struct drv_req __far *r)
     p = scat(p, ", ");
     p = udec(p, kb);
     scat(p, " KB");
-    caps = AUDCAP_PCM | AUDCAP_REC;
+    caps = AUDCAP_PCM | AUDCAP_REC | (midi_ok ? AUDCAP_MIDIIN : 0);
     return 0;
 }
 #pragma code_seg("_TEXT", "CODE")

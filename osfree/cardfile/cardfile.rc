@@ -21,7 +21,6 @@ BEGIN
         MENUITEM "Speichern &unter...",              IDM_SAVEAS
         MENUITEM "&Zusammenführen...",                IDM_MERGE
         MENUITEM SEPARATOR
-        MENUITEM "&Info...",                IDM_ABOUT
         MENUITEM "&Beenden\tF3",                IDM_EXIT
     END
     POPUP "&Bearbeiten"
@@ -38,11 +37,18 @@ BEGIN
         MENUITEM "&Duplizieren",               IDM_DUP
     END
     MENUITEM "&Suchen...",                     IDM_FIND
+    POPUP "&Hilfe"
+    BEGIN
+        MENUITEM "&Inhalt\tF1",              AT_IDHELP
+        MENUITEM SEPARATOR
+        MENUITEM "&Info...",                IDM_ABOUT
+    END
 END
 
 /* Àêñåëåðàòîðû */
 ACCELTABLE ACCELERATORS
 BEGIN
+    VK_F1,   AT_IDHELP,  VIRTKEY
     VK_F3,   IDM_EXIT,   VIRTKEY
     VK_F6,   IDM_INDEX,  VIRTKEY
     VK_F7,   IDM_ADD,    VIRTKEY

@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema NOTEPAD Notepad
+@stichwort Text editor; Inserting the time
+Notepad edits plain text without fonts, such as .TXT, .CMD and .INI files. A file may have up to 60 KB. Of larger files the program shows only that much and protects them from being saved.
+
+== Keys
+Ctrl+Z :: undo the last change
+Ctrl+X, Ctrl+C, Ctrl+V :: cut, copy, paste
+F3 :: find next
+F5 :: insert time and date
+
+== Accented letters look wrong?
+Files from the command line and from DOS programs use the DOS character set, files from Windows programs the Windows character set. Switch in the “Options” menu.
+
+“File/Print” prints with the file name at the top and the page number at the bottom.
+
+@thema WRITE Write
+@stichwort Word processing; Writing letters; WRI files
+Write is for letters and other text with fonts and pictures. It reads and writes Write files (.WRI) and plain text.
+
+* [[WR_ZEICHEN|Fonts and paragraphs]]
+* [[WR_SEITE|Pages, header and printing]]
+* [[WR_BILD|Pictures]]
+
+== Keys
+Ctrl+S :: save
+Ctrl+Z :: undo the last change
+Ctrl+A :: select everything
+F3 :: find next
+F4 :: go to a page
+Ctrl+Enter :: start a new page
+
+A document has room for about 64,000 characters and 40 pictures.
+
+@thema WR_ZEICHEN Fonts and paragraphs
+@stichwort Bold; Italic; Underline; Choosing a font; Alignment; Line spacing; Indent; Tab stops; Ruler
+== Characters
+Select the text and choose from the “Char” menu. Without a selection, your choice applies to what you type next.
+
+Ctrl+B :: bold
+Ctrl+I :: italic
+Ctrl+U :: underline
+F5 :: back to normal
+
+== Paragraphs
+The “Para” menu sets alignment, line spacing and indents. It affects the paragraph with the cursor or all selected ones.
+
+== Ruler
+“Document/Ruler” shows the ruler, where you drag indents and tab stops with the mouse. “Document/Tabs” takes exact values, including decimal tabs for numbers.
+
+@thema WR_SEITE Pages, header and printing
+@stichwort Header; Footer; Page number; Margins; Page break; Printing text
+The “Document” menu opens the header and the footer. Type &p where the page number should appear. “Page Layout” sets the margins and the first page number.
+
+“File/Repaginate” divides the text into pages. After that, “Find/Go To Page” (F4) finds the page.
+
+@thema WR_BILD Pictures in the text
+@stichwort Inserting pictures; Picture size
+Copy the picture in another program, such as [[PBRUSH|Paintbrush]], and paste it with Ctrl+V.
+
+Click the picture to select it. “Edit/Picture” changes its size and its distance from the left.
+
+Embedded objects from Windows programs are shown and kept, but you cannot edit them here.
+
+@thema PBRUSH Paintbrush
+@stichwort Painting; Editing pictures; BMP files; Drawing
+Paintbrush paints pictures and changes existing ones (.BMP). The tools are on the left, the colors at the bottom.
+
+The left mouse button paints in the foreground color, the right one in the background color. Choose both colors the same way in the color bar.
+
+* [[PB_WERKZEUG|The tools]]
+* [[PB_BILD|Rotating, flipping, zooming]]
+
+== Keys
+Ctrl+Z :: undo
+Ctrl+X, Ctrl+C, Ctrl+V :: cut, copy, paste the selection
+Del :: delete the selection
+Ctrl+A :: select the whole picture
+
+@thema PB_WERKZEUG The tools
+@stichwort Brush; Eraser; Airbrush; Fill; Text in a picture; Curve; Polygon; Magnifier
+Select, free-form select :: mark a part of the picture. You can drag the selection.
+Eraser :: cover with the background color
+Fill :: color an area of one color
+Pick color :: take a color from the picture
+Magnifier :: enlarge the view
+Pencil, brush, airbrush :: paint freehand
+Text :: draw a box and type. “Options” sets the font.
+Line, curve :: for a curve, draw the line first, then bend it
+Rectangle, ellipse :: drag to draw, also the rounded rectangle
+Polygon :: click the corners one by one, double-click to close
+
+“Options” also sets the line width and whether shapes are filled.
+
+@thema PB_BILD Rotating, flipping, zooming
+@stichwort Rotating a picture; Flipping a picture; Resizing a picture; Zoom
+The “Image” menu changes the size, rotates by 90, 180 or 270 degrees, flips and inverts the colors.
+
+You can also change the size by dragging the edge of the picture.
+
+“View” enlarges two, four or eight times. From four times on, a grid helps you hit single dots.
+
+@thema CARDFILE Cardfile
+@stichwort Addresses; Index cards; CRD files
+Cardfile keeps addresses and notes on cards. Each card has an index line at the top, and the cards are sorted by it.
+
+F7 :: new card
+F6 :: change the index line
+Ctrl+N, Ctrl+O, Ctrl+S :: new file, open, save
+
+Click an index line to bring that card to the front. “Suchen” (search) finds text on the cards. “Datei/Zusammenführen” (merge) adds another card file. The menus of this program are in German only.
+
+Cardfile reads files from Windows 3.1 (.CRD), but no cards with pictures.
+
+@thema CALENDAR Calendar
+@stichwort Appointments; Alarm; Reminder; Month view; CAL files
+Calendar shows one day with its times or a whole month. Type the appointment on the line with its time. There is room for a note at the bottom.
+
+F8, F9 :: day, month
+F4 :: go to a date
+Ctrl+Page Up, Ctrl+Page Down :: back or forward one day or month
+F5 :: switch the alarm for this time on or off
+F6 :: mark a day, for a birthday perhaps
+F7 :: insert a special time
+
+== Alarm
+The alarm only rings while Calendar is running, even as an icon. “Alarm/Controls” sets an early ring of up to 10 minutes and the sound.
+
+== Times of the day
+“Options/Day Settings” sets whether the lines are 15, 30 or 60 minutes apart and when the day starts.
+
+Calendar also reads files from Windows 3.1 (.CAL).
+
+@thema CALC Calculator
+@stichwort Scientific; Hexadecimal; Trigonometry
+Calculator multiplies before it adds and knows brackets. If you prefer to calculate step by step, switch that off in the “View” menu.
+
+== Keys
+Enter, = :: result
+Esc, Del :: clear everything, clear the last number
+F9 :: change the sign
+@ :: square root
+R :: reciprocal
+^ :: power
+Ctrl+M, Ctrl+R :: store in memory, recall
+Ctrl+P, Ctrl+L :: add to memory, clear memory
+Ctrl+C, Ctrl+V :: copy, paste the number
+
+== Scientific
+“View/Scientific” shows trigonometric functions (degrees, radians, gradients), logarithms and factorial. Hex, Oct and Bin calculate in other number systems, with 32 bits and whole numbers.
+
+@thema CLOCK Clock
+@stichwort Time; Date
+Clock shows hands, time and date. Change the size of the window, and the dial follows.
+
+Set the clock in the [[CONTROL|Control Panel]] under “Date/Time”.
+
+@thema CHARMAP Character Map
+@stichwort Special characters; Alt+number
+Character Map helps with characters that are not on the keyboard.
+
+* Choose the font at the top.
+* Hold the mouse button on a character to see it enlarged.
+* Double-click it or choose “Select” to add it to the text.
+* “Copy” puts the text on the clipboard. Paste it into the other program with Ctrl+V and choose the same font there.
+
+The bottom line shows how to type the character directly. “Alt+0228” means: hold Alt and type 0228 on the number pad.
+
+@thema CLIPBRD Clipboard Viewer
+@stichwort Clipboard, viewing; CLP files
+Clipboard Viewer shows what is on the clipboard: text, pictures or color palettes.
+
+“Display” chooses the format if there are several. It cannot show the gray ones, but other programs may be able to use them.
+
+“File/Save As” keeps the contents as .CLP, “File/Open” brings them back. Del empties the clipboard.
+
+@thema PACKAGER Object Packager
+@stichwort Package; Putting a file into a document; OLE
+Object Packager puts a file or a command into a document as an icon, for example into a Word text.
+
+* “File/Import” gets the file. “Edit/Command Line” takes a command instead.
+* “Edit/Label” and “Insert Icon” change how it looks.
+* “Edit/Copy Package” puts the package on the clipboard.
+* Paste it in the other program.
+
+Double-click the icon in the document to open the file. You are asked before a program starts. Say yes only if you know where the document came from.
+
+The other program must support OLE 2. Write and Cardfile do not.
+
+@thema RECORDER Recorder
+@stichwort Macro; Recording keys; Automation
+Recorder records keys and mouse and plays them back when you press a shortcut key.
+
+== Recording
+* Choose “Macro/Record”, enter a name or a shortcut key and start.
+* Do the steps.
+* Stop with Ctrl+Break or a click on Recorder's icon and choose “Save Macro”.
+
+Use keys rather than the mouse: windows are not always in the same place.
+
+== Playing
+Press the shortcut key, or select the macro and press Enter. Ctrl+Break stops it. Recorder must be running, but may be an icon.
+
+== Good to know
+Recorder does not record keys in text windows and DOS programs. It does not read files from the Windows Recorder (.REC). Never put passwords into macros.
+
+@thema TERMINAL Terminal
+@stichwort Modem; Serial port; COM port; XMODEM; File transfer; TRM files
+Terminal connects through a serial port (COM1 to COM9) to a modem, another computer or a device.
+
+== Setting up
+* “Settings/Communications”: port, speed, data bits, parity and flow control. Both sides must match.
+* “Settings/Terminal”: character set, line length and echo. If you do not see what you type, switch the echo on. If you see everything twice, switch it off.
+* For a modem also “Phone Number” and, if needed, “Modem Strings”, then “Phone/Dial”.
+
+“File/Save” keeps all this as .TRM.
+
+== Transferring files
+“Transfers/Send File” and “Receive Binary” use XMODEM. Start the other side first. “Send Text” and “Receive Text” transfer without checking.
+
+The scroll bar shows the last 250 lines.

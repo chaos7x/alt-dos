@@ -613,7 +613,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return send_msg(c->lb, 0x0402, (WORD)send_msg(c->lb, 0x040C, 0, 0), lp);
         return send_msg(c->lb, 0x0401, 0, lp);
     case 0x0404: return send_msg(c->lb, 0x0403, wp, 0);                  /* DELETESTRING */
-    case 0x0405: return send_msg(c->lb, 0x040E, wp, lp);                 /* DIR          */
+    case 0x0405: return dir_fill(h, wp, (LPCSTR)lp, 1);                  /* DIR          */
     case 0x0406: return send_msg(c->lb, 0x040C, 0, 0);                   /* GETCOUNT     */
     case 0x0407: return cursel(c);                                       /* GETCURSEL    */
     case 0x0408: return send_msg(c->lb, 0x040A, wp, lp);                 /* GETLBTEXT    */

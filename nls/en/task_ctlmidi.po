@@ -1,0 +1,701 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ctlmidi.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "[Setup:"
+msgstr "[Setup:"
+
+msgid "[Patch:"
+msgstr "[Patch:"
+
+msgid "[Keys:"
+msgstr "[Keys:"
+
+msgid "Einstellung"
+msgstr "Setup"
+
+msgid "Klangtabelle"
+msgstr "Patch map"
+
+msgid "Tastentabelle"
+msgstr "Key map"
+
+msgid "MIDI-Mapper"
+msgstr "MIDI Mapper"
+
+msgid "Acoustic Grand Piano"
+msgstr "Acoustic Grand Piano"
+
+msgid "Bright Acoustic Piano"
+msgstr "Bright Acoustic Piano"
+
+msgid "Electric Grand Piano"
+msgstr "Electric Grand Piano"
+
+msgid "Honky-tonk Piano"
+msgstr "Honky-tonk Piano"
+
+msgid "Electric Piano 1"
+msgstr "Electric Piano 1"
+
+msgid "Electric Piano 2"
+msgstr "Electric Piano 2"
+
+msgid "Harpsichord"
+msgstr "Harpsichord"
+
+msgid "Clavi"
+msgstr "Clavi"
+
+msgid "Celesta"
+msgstr "Celesta"
+
+msgid "Glockenspiel"
+msgstr "Glockenspiel"
+
+msgid "Music Box"
+msgstr "Music Box"
+
+msgid "Vibraphone"
+msgstr "Vibraphone"
+
+msgid "Marimba"
+msgstr "Marimba"
+
+msgid "Xylophone"
+msgstr "Xylophone"
+
+msgid "Tubular Bells"
+msgstr "Tubular Bells"
+
+msgid "Dulcimer"
+msgstr "Dulcimer"
+
+msgid "Drawbar Organ"
+msgstr "Drawbar Organ"
+
+msgid "Percussive Organ"
+msgstr "Percussive Organ"
+
+msgid "Rock Organ"
+msgstr "Rock Organ"
+
+msgid "Church Organ"
+msgstr "Church Organ"
+
+msgid "Reed Organ"
+msgstr "Reed Organ"
+
+msgid "Accordion"
+msgstr "Accordion"
+
+msgid "Harmonica"
+msgstr "Harmonica"
+
+msgid "Tango Accordion"
+msgstr "Tango Accordion"
+
+msgid "Nylon Guitar"
+msgstr "Nylon Guitar"
+
+msgid "Steel Guitar"
+msgstr "Steel Guitar"
+
+msgid "Jazz Guitar"
+msgstr "Jazz Guitar"
+
+msgid "Clean Guitar"
+msgstr "Clean Guitar"
+
+msgid "Muted Guitar"
+msgstr "Muted Guitar"
+
+msgid "Overdriven Guitar"
+msgstr "Overdriven Guitar"
+
+msgid "Distortion Guitar"
+msgstr "Distortion Guitar"
+
+msgid "Guitar Harmonics"
+msgstr "Guitar Harmonics"
+
+msgid "Acoustic Bass"
+msgstr "Acoustic Bass"
+
+msgid "Finger Bass"
+msgstr "Finger Bass"
+
+msgid "Pick Bass"
+msgstr "Pick Bass"
+
+msgid "Fretless Bass"
+msgstr "Fretless Bass"
+
+msgid "Slap Bass 1"
+msgstr "Slap Bass 1"
+
+msgid "Slap Bass 2"
+msgstr "Slap Bass 2"
+
+msgid "Synth Bass 1"
+msgstr "Synth Bass 1"
+
+msgid "Synth Bass 2"
+msgstr "Synth Bass 2"
+
+msgid "Violin"
+msgstr "Violin"
+
+msgid "Viola"
+msgstr "Viola"
+
+msgid "Cello"
+msgstr "Cello"
+
+msgid "Contrabass"
+msgstr "Contrabass"
+
+msgid "Tremolo Strings"
+msgstr "Tremolo Strings"
+
+msgid "Pizzicato Strings"
+msgstr "Pizzicato Strings"
+
+msgid "Orchestral Harp"
+msgstr "Orchestral Harp"
+
+msgid "Timpani"
+msgstr "Timpani"
+
+msgid "Strings 1"
+msgstr "Strings 1"
+
+msgid "Strings 2"
+msgstr "Strings 2"
+
+msgid "Synth Strings 1"
+msgstr "Synth Strings 1"
+
+msgid "Synth Strings 2"
+msgstr "Synth Strings 2"
+
+msgid "Choir Aahs"
+msgstr "Choir Aahs"
+
+msgid "Voice Oohs"
+msgstr "Voice Oohs"
+
+msgid "Synth Voice"
+msgstr "Synth Voice"
+
+msgid "Orchestra Hit"
+msgstr "Orchestra Hit"
+
+msgid "Trumpet"
+msgstr "Trumpet"
+
+msgid "Trombone"
+msgstr "Trombone"
+
+msgid "Tuba"
+msgstr "Tuba"
+
+msgid "Muted Trumpet"
+msgstr "Muted Trumpet"
+
+msgid "French Horn"
+msgstr "French Horn"
+
+msgid "Brass Section"
+msgstr "Brass Section"
+
+msgid "Synth Brass 1"
+msgstr "Synth Brass 1"
+
+msgid "Synth Brass 2"
+msgstr "Synth Brass 2"
+
+msgid "Soprano Sax"
+msgstr "Soprano Sax"
+
+msgid "Alto Sax"
+msgstr "Alto Sax"
+
+msgid "Tenor Sax"
+msgstr "Tenor Sax"
+
+msgid "Baritone Sax"
+msgstr "Baritone Sax"
+
+msgid "Oboe"
+msgstr "Oboe"
+
+msgid "English Horn"
+msgstr "English Horn"
+
+msgid "Bassoon"
+msgstr "Bassoon"
+
+msgid "Clarinet"
+msgstr "Clarinet"
+
+msgid "Piccolo"
+msgstr "Piccolo"
+
+msgid "Flute"
+msgstr "Flute"
+
+msgid "Recorder"
+msgstr "Recorder"
+
+msgid "Pan Flute"
+msgstr "Pan Flute"
+
+msgid "Blown Bottle"
+msgstr "Blown Bottle"
+
+msgid "Shakuhachi"
+msgstr "Shakuhachi"
+
+msgid "Whistle"
+msgstr "Whistle"
+
+msgid "Ocarina"
+msgstr "Ocarina"
+
+msgid "Lead 1 (square)"
+msgstr "Lead 1 (square)"
+
+msgid "Lead 2 (sawtooth)"
+msgstr "Lead 2 (sawtooth)"
+
+msgid "Lead 3 (calliope)"
+msgstr "Lead 3 (calliope)"
+
+msgid "Lead 4 (chiff)"
+msgstr "Lead 4 (chiff)"
+
+msgid "Lead 5 (charang)"
+msgstr "Lead 5 (charang)"
+
+msgid "Lead 6 (voice)"
+msgstr "Lead 6 (voice)"
+
+msgid "Lead 7 (fifths)"
+msgstr "Lead 7 (fifths)"
+
+msgid "Lead 8 (bass+lead)"
+msgstr "Lead 8 (bass+lead)"
+
+msgid "Pad 1 (new age)"
+msgstr "Pad 1 (new age)"
+
+msgid "Pad 2 (warm)"
+msgstr "Pad 2 (warm)"
+
+msgid "Pad 3 (polysynth)"
+msgstr "Pad 3 (polysynth)"
+
+msgid "Pad 4 (choir)"
+msgstr "Pad 4 (choir)"
+
+msgid "Pad 5 (bowed)"
+msgstr "Pad 5 (bowed)"
+
+msgid "Pad 6 (metallic)"
+msgstr "Pad 6 (metallic)"
+
+msgid "Pad 7 (halo)"
+msgstr "Pad 7 (halo)"
+
+msgid "Pad 8 (sweep)"
+msgstr "Pad 8 (sweep)"
+
+msgid "FX 1 (rain)"
+msgstr "FX 1 (rain)"
+
+msgid "FX 2 (soundtrack)"
+msgstr "FX 2 (soundtrack)"
+
+msgid "FX 3 (crystal)"
+msgstr "FX 3 (crystal)"
+
+msgid "FX 4 (atmosphere)"
+msgstr "FX 4 (atmosphere)"
+
+msgid "FX 5 (brightness)"
+msgstr "FX 5 (brightness)"
+
+msgid "FX 6 (goblins)"
+msgstr "FX 6 (goblins)"
+
+msgid "FX 7 (echoes)"
+msgstr "FX 7 (echoes)"
+
+msgid "FX 8 (sci-fi)"
+msgstr "FX 8 (sci-fi)"
+
+msgid "Sitar"
+msgstr "Sitar"
+
+msgid "Banjo"
+msgstr "Banjo"
+
+msgid "Shamisen"
+msgstr "Shamisen"
+
+msgid "Koto"
+msgstr "Koto"
+
+msgid "Kalimba"
+msgstr "Kalimba"
+
+msgid "Bag Pipe"
+msgstr "Bag Pipe"
+
+msgid "Fiddle"
+msgstr "Fiddle"
+
+msgid "Shanai"
+msgstr "Shanai"
+
+msgid "Tinkle Bell"
+msgstr "Tinkle Bell"
+
+msgid "Agogo"
+msgstr "Agogo"
+
+msgid "Steel Drums"
+msgstr "Steel Drums"
+
+msgid "Woodblock"
+msgstr "Woodblock"
+
+msgid "Taiko Drum"
+msgstr "Taiko Drum"
+
+msgid "Melodic Tom"
+msgstr "Melodic Tom"
+
+msgid "Synth Drum"
+msgstr "Synth Drum"
+
+msgid "Reverse Cymbal"
+msgstr "Reverse Cymbal"
+
+msgid "Guitar Fret Noise"
+msgstr "Guitar Fret Noise"
+
+msgid "Breath Noise"
+msgstr "Breath Noise"
+
+msgid "Seashore"
+msgstr "Seashore"
+
+msgid "Bird Tweet"
+msgstr "Bird Tweet"
+
+msgid "Telephone Ring"
+msgstr "Telephone Ring"
+
+msgid "Helicopter"
+msgstr "Helicopter"
+
+msgid "Applause"
+msgstr "Applause"
+
+msgid "Gunshot"
+msgstr "Gunshot"
+
+msgid "Acoustic Bass Drum"
+msgstr "Acoustic Bass Drum"
+
+msgid "Bass Drum 1"
+msgstr "Bass Drum 1"
+
+msgid "Side Stick"
+msgstr "Side Stick"
+
+msgid "Acoustic Snare"
+msgstr "Acoustic Snare"
+
+msgid "Hand Clap"
+msgstr "Hand Clap"
+
+msgid "Electric Snare"
+msgstr "Electric Snare"
+
+msgid "Low Floor Tom"
+msgstr "Low Floor Tom"
+
+msgid "Closed Hi-Hat"
+msgstr "Closed Hi-Hat"
+
+msgid "High Floor Tom"
+msgstr "High Floor Tom"
+
+msgid "Pedal Hi-Hat"
+msgstr "Pedal Hi-Hat"
+
+msgid "Open Hi-Hat"
+msgstr "Open Hi-Hat"
+
+msgid "Crash Cymbal 1"
+msgstr "Crash Cymbal 1"
+
+msgid "High Tom"
+msgstr "High Tom"
+
+msgid "Ride Cymbal 1"
+msgstr "Ride Cymbal 1"
+
+msgid "Chinese Cymbal"
+msgstr "Chinese Cymbal"
+
+msgid "Ride Bell"
+msgstr "Ride Bell"
+
+msgid "Tambourine"
+msgstr "Tambourine"
+
+msgid "Splash Cymbal"
+msgstr "Splash Cymbal"
+
+msgid "Cowbell"
+msgstr "Cowbell"
+
+msgid "Crash Cymbal 2"
+msgstr "Crash Cymbal 2"
+
+msgid "Vibraslap"
+msgstr "Vibraslap"
+
+msgid "Ride Cymbal 2"
+msgstr "Ride Cymbal 2"
+
+msgid "Hi Bongo"
+msgstr "Hi Bongo"
+
+msgid "Low Bongo"
+msgstr "Low Bongo"
+
+msgid "Mute Hi Conga"
+msgstr "Mute Hi Conga"
+
+msgid "Open Hi Conga"
+msgstr "Open Hi Conga"
+
+msgid "Low Conga"
+msgstr "Low Conga"
+
+msgid "High Timbale"
+msgstr "High Timbale"
+
+msgid "Low Timbale"
+msgstr "Low Timbale"
+
+msgid "High Agogo"
+msgstr "High Agogo"
+
+msgid "Low Agogo"
+msgstr "Low Agogo"
+
+msgid "Cabasa"
+msgstr "Cabasa"
+
+msgid "Maracas"
+msgstr "Maracas"
+
+msgid "Short Whistle"
+msgstr "Short Whistle"
+
+msgid "Long Whistle"
+msgstr "Long Whistle"
+
+msgid "Short Guiro"
+msgstr "Short Guiro"
+
+msgid "Long Guiro"
+msgstr "Long Guiro"
+
+msgid "Claves"
+msgstr "Claves"
+
+msgid "Hi Wood Block"
+msgstr "Hi Wood Block"
+
+msgid "Low Wood Block"
+msgstr "Low Wood Block"
+
+msgid "Mute Cuica"
+msgstr "Mute Cuica"
+
+msgid "Open Cuica"
+msgstr "Open Cuica"
+
+msgid "Mute Triangle"
+msgstr "Mute Triangle"
+
+msgid "Open Triangle"
+msgstr "Open Triangle"
+
+msgid "[MIDI Mapper]"
+msgstr "[MIDI Mapper]"
+
+msgid "\r\nSetup="
+msgstr "\r\nSetup="
+
+msgid "MIDIMAP.INI lΣ▀t sich nicht schreiben."
+msgstr "MIDIMAP.INI cannot be written."
+
+msgid "MIDIMAP.INI ist voll."
+msgstr "MIDIMAP.INI is full."
+
+msgid "Text="
+msgstr "Text="
+
+msgid "Nur Anschlu▀"
+msgstr "Port only"
+
+msgid "Alle KanΣle an den MIDI-Anschlu▀"
+msgstr "All channels to the MIDI port"
+
+msgid "Nur FM-Synthese"
+msgstr "FM only"
+
+msgid "Alle KanΣle an die FM-Synthese"
+msgstr "All channels to FM synthesis"
+
+msgid "Erweitert"
+msgstr "Extended"
+
+msgid "Kanal 1 bis 10 an den MIDI-Anschlu▀"
+msgstr "Channels 1-10 to the MIDI port"
+
+msgid "Basis"
+msgstr "Base"
+
+msgid "Kanal 13 bis 16 an die FM-Synthese"
+msgstr "Channels 13-16 to FM synthesis"
+
+msgid "Beide"
+msgstr "Both"
+
+msgid "1 bis 10 an den Anschlu▀, 13 bis 16 an FM"
+msgstr "1-10 to the port, 13-16 to FM synthesis"
+
+msgid "Roland MT-32 am MIDI-Anschlu▀"
+msgstr "Roland MT-32 on the MIDI port"
+
+msgid "Text=General MIDI -> Roland MT-32\r\n"
+msgstr "Text=General MIDI -> Roland MT-32\r\n"
+
+msgid "Setup"
+msgstr "Setup"
+
+msgid "(aus)"
+msgstr "(off)"
+
+msgid "MIDI-Anschlu▀"
+msgstr "MIDI port"
+
+msgid "FM-Synthese"
+msgstr "FM synth"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "(keine)"
+msgstr "(none)"
+
+msgid "&Beschreibung:"
+msgstr "&Description:"
+
+msgid "Kanal"
+msgstr "Chan."
+
+msgid "nach"
+msgstr "to"
+
+msgid "Klang (General MIDI)"
+msgstr "Patch (General MIDI)"
+
+msgid "Lautst."
+msgstr "Volume"
+
+msgid "Note"
+msgstr "Note"
+
+msgid "Schlagzeug"
+msgstr "Drums"
+
+msgid "nach Taste"
+msgstr "to key"
+
+msgid "&nach:"
+msgstr "&to:"
+
+msgid "&Klang:"
+msgstr "&Map:"
+
+msgid "&nach Klang:"
+msgstr "&To patch:"
+
+msgid "&nach Taste:"
+msgstr "&To key:"
+
+msgid "&Lautst. in %:"
+msgstr "&Volume %:"
+
+msgid "&Tasten:"
+msgstr "&Keys:"
+
+msgid "Alles an das erste vorhandene GerΣt, unverΣndert"
+msgstr "All to the first device found, unchanged"
+
+msgid "(automatisch)"
+msgstr "(automatic)"
+
+msgid "&Name:"
+msgstr "&Name:"
+
+msgid "Der Name darf nicht mit einer Ziffer beginnen."
+msgstr "The name must not start with a digit."
+
+msgid "Den Namen gibt es schon."
+msgstr "The name already exists."
+
+msgid "Diese Tabelle wird noch benutzt."
+msgstr "This map is still in use."
+
+msgid " l÷schen?"
+msgstr " delete?"
+
+msgid "CTLMIDI läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CTLMIDI runs only in the desktop (GUI).\r\n"
+
+msgid "&Einstellungen"
+msgstr "&Setups"
+
+msgid "&Klangtabellen"
+msgstr "&Patch maps"
+
+msgid "&Tastentabellen"
+msgstr "&Key maps"
+
+msgid "Beschreibung:"
+msgstr "Description:"
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "&Bearbeiten..."
+msgstr "&Edit..."
+
+msgid "&L÷schen"
+msgstr "&Delete"
+
+msgid "&Anlegen..."
+msgstr "&New..."
+
+msgid "&Hilfe"
+msgstr "&Help"

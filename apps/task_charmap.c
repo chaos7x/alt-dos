@@ -12,6 +12,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "acc.h"
 
 #define ID_FONT  10
@@ -380,6 +381,7 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiSetFocus(hmain);
+    GuiHelpKey(HLP_CHARMAP);
     while (GuiGetMessage(&msg, 0, 0, 0)) {
         /* Pfeile gehoeren der Tabelle, sonst Tabulator usw. wie im Dialog */
         if (msg.hwnd == hmain && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP) &&

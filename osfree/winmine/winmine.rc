@@ -30,6 +30,7 @@
 IDA_WINEMINE ACCELERATORS
 {
 //    VK_F1, IDM_NEW, VIRTKEY
+    VK_F1, AT_IDHELP, VIRTKEY
     VK_F2, IDM_NEW, VIRTKEY
     "X", IDM_EXIT
 }
@@ -70,6 +71,8 @@ BEGIN
         MENUITEM "E&xit\tAlt+X",      IDM_EXIT
     END
     POPUP "&Help" BEGIN
+        MENUITEM "&Index\tF1",       AT_IDHELP
+        MENUITEM SEPARATOR
 //        MENUITEM "&Contents\tF1",    IDM_TIMES
 //        MENUITEM "&Search for Help On...",    IDM_TIMES
 //        MENUITEM "&How to Use Help",    IDM_TIMES

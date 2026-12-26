@@ -1606,12 +1606,27 @@ Nur, wenn `AudCaps` das Bit `AUDCAP_REC` nennt. Im ganzen System nimmt einer
 auf (`FAPI_ERR_INUSE`), solange ist keine Wiedergabe zu hören. Die Quelle
 wählt der Mischer.
 
+### AudMidiInOpen, AudMidiRead, AudMidiInClose
+
+`4Fh` · ab 6.8
+
+- `r = AudMidiInOpen()`: den MIDI-Eingang der Karte öffnen.
+- `n = AudMidiRead(b, n)`: empfangene Bytes holen, wartet nie (0 = nichts
+  da). Der Treiber puffert 512 Byte, das sind bei vollem Strom 160 ms.
+- `n = AudMidiInClose()`: schließen. Liefert die Zahl der Bytes, die verloren
+  gingen, weil das Programm zu langsam las.
+
+Nur, wenn `AudCaps` das Bit `AUDCAP_MIDIIN` nennt. Ein Programm zur Zeit
+(`FAPI_ERR_INUSE`). Es kommen die rohen MIDI-Bytes, auch mit laufendem
+Status und Echtzeitbytes (F8h bis FFh) mitten in einer Nachricht.
+
 ### AudCaps, AudInfo, AudMixer
 
 `4Fh` · ab 5.0 / 6.0
 
 - `m = AudCaps()`: was die Karte kann: `AUDCAP_PCM`, `AUDCAP_OPL2`,
-  `AUDCAP_OPL3`, `AUDCAP_MPU401`, `AUDCAP_AWE`, `AUDCAP_REC`.
+  `AUDCAP_OPL3`, `AUDCAP_MPU401`, `AUDCAP_AWE`, `AUDCAP_REC`,
+  `AUDCAP_MIDIIN`.
 - `r = AudInfo(b)`: Name der Karte (64 Byte).
 - `v = AudMixer(c, v)`: Regler `AUDMIX_*` auf 0 bis 100 stellen, FFFFh fragt
   nur. Liefert den Wert, `FAPI_ERROR` ohne diesen Regler.

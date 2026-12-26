@@ -13,6 +13,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 #include "../include/drv.h"
 #include "../include/usbddi.h"
@@ -1663,12 +1664,7 @@ static void command(WORD id)
         hidden = !hidden;
         cur = top = 0;
         break;
-    case ID_HELP:
-        GuiMessageBox(hmain, "Der Ger\xE4te-Manager zeigt, was in diesem Rechner steckt und welcher Treiber es bedient. Er \xE4ndert nichts.\n\n"
-            "Ein Doppelklick auf ein Ger\xE4t \xF6" "ffnet die Eigenschaften mit Treiber, Port, IRQ und DMA. "
-            "Ein gelbes Zeichen hei\xDFt: F\xFCr das Ger\xE4t ist kein Treiber geladen.\n\n"
-            "Neue Karten richtet SETUP /HW ein.", TITLE, MB_OK | MB_ICONINFORMATION);
-        return;
+    case ID_HELP: GuiHelp(hmain, HLP_DEVMGR); return;
     default: return;
     }
     menu_state();
@@ -1935,7 +1931,7 @@ static void menus(void)
     GuiAppendMenu(mview, MF_STRING, ID_HIDDEN, "&Ausgeblendete Ger\xE4te anzeigen");
     GuiAppendMenu(hmenu, MF_POPUP, mview, "&Ansicht");
     m = GuiCreatePopupMenu();
-    GuiAppendMenu(m, MF_STRING, ID_HELP, "&Bedienung\tF1");
+    GuiAppendMenu(m, MF_STRING, ID_HELP, "&Inhalt\tF1");
     GuiAppendMenu(hmenu, MF_POPUP, m, "&Hilfe");
     mpop = GuiCreatePopupMenu();
     GuiAppendMenu(mpop, MF_STRING, ID_SCAN, "&Neu einlesen");

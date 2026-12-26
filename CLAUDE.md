@@ -63,9 +63,10 @@ bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
-freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**. Ein Push
-dorthin baut das Release `v6.7` (neueste) neu, daher Korrekturen auf
-`main` sammeln und erst auf Wort des Nutzers als 6.7.1 mit Testfassung per
+freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
+Seit 26.12.2026 steht dort **6.7.1 zur Prüfung**: ein Push baut nur die
+Testfassung `test-6.7.1`, `v6.7` bleibt unverändert die neueste, Freigabe
+erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
 `cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
 `--latest=false` eintragen (`docs/VERSIONEN.md`).
@@ -167,7 +168,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, DISKMAN, DEVMGR, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, DISKMAN, DEVMGR, CTLMIDI, dort ist viel Platz);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
@@ -210,7 +211,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Emulation, Micro-FSD für ISO 9660 (B200h wie HPFS), Ersatz-BPB „CD“ bei
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
   „Taste drücken“ bei startfähiger Platte; ISO aus `tools/mkiso.py`
-  (Stamm = Diskette 1, `\DISK2`–`\DISK6`), `docs/FUNKTIONEN.md` „Setup-CD“
+  (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das
   Pseudo-Dateisystem `BOOT` stellt sie während `CONFIG.SYS` als `Z:` bereit.
@@ -478,7 +479,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   nur 6.8, `docs/WIN32S.md`); neue Exporte als `K32 ... WINAPI Name(`,
   neue USER32-/GDI32-Funktionen als Zeile in `gui/w32sig.h` oder `F("Name", …)`
   in `gui/w32*.c`; CRTDLL in `win32/crt/`, COMCTL32 in `win32/cctl/`,
-  OLE32 & Co. in `win32/ole/` (setzt nur um, Tabellen in `olemarsh.c` und
+  WING32 in `win32/wing/`, OLE32 & Co. in `win32/ole/` (setzt nur um, Tabellen in `olemarsh.c` und
   `include/w32ole.h`), WSOCK32 in `win32/sock/` (über `gui/wsock.c`), VERSION
   in `win32/ver/`, RICHED32 in `win32/rich/`, selten Gebrauchtes in `win32/gdi/` (`W32GDI.DLL`,
   Eingänge in `win32/k32lazy.c`); danach W32KTEST, W32ATEST, W32GTEST, W32TTEST (Threads, auch in 86Box), W32UTEST, W32CTEST, W32VTEST, W32LTEST, W32OTEST, W32RTEST und
@@ -1157,8 +1158,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
-| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI – Stufen und Stand |
-| `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand |
+| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd – Stufen und Stand |
+| `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
@@ -1174,7 +1175,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), was Wine vom Kernel braucht (Haiku-Portierung und Wine 12.0-rc3 geprüft, 24.12.2026), Dauervorgabe RAM und Prozessorlast mit teuren Stellen und Vorbildern aus Linux und NT, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Einhängen im Baum (auch NFS/SMB), POSIX und MultiUser, Rechte im Dateisystem (23.12.2026), Reihenfolge der Treiber (24.12.2026), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL), Ideen aus Haiku (Vorrang für Ton, Speicherstufen, Suchdienst; 25.12.2026) |
 | `docs/KERNEL7-START.md` | 7.x: erster Startversuch (`kernel7/`, eigener Zweig, 26.12.2026): BIOS-Lader, Übergabeblock, HAL-Schnitt, Threads und Scheduler, Prozesse in Ring 3, Seiten-Cache, IDE und FAT lesend und schreibend (sichere Reihenfolge, verzögertes Sichern), Tastatur, FAPI32 (`kernel7/fapi/`) mit CMD, EDIT, LESS, MEM und Werkzeugen aus den Quellen in `apps/`, CONFIG.SYS und AUTOEXEC.CMD beim Start (F5/F8), Sitzungen mit Konsolendienst `CONHOST` (START, Alt+Esc) (in `apps/` Fehler mit `FAPI_FAILED` prüfen, in Segmenten `unsigned short` statt `unsigned`; native API `kernel7/include/nkapi.h`, noch nicht festgeschrieben), Bauen und Prüfen, Kosten, nächste Schritte |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
-| `docs/WIN32S.md` | Win32s für 6.8: Konzept, Stufen W0–W4, Prüfsteine; W1 (PE-Lader, KERNEL32, SEH, TLS) fertig 25.12.2026: `WIN32S.DLL` (`gui/w32*.c`), `KERNEL32.DLL` (`win32/`), Prüfprogramm `tests/win32/w32ktest.c` mit Sollwerten aus Wine; W2 (USER32, GDI32, ADVAPI32, SHELL32, COMDLG32) fertig 25.12.2026, FreeCell spielbar, `tests/win32/w32utest.c`; W3 (CRTDLL, COMCTL32, WINMM, DDEML, Universal Thunk) fertig 25.12.2026, WinImage und SPlot laufen; W4 (OLE32, OLEAUT32, OLEDLG über das eingebaute OLE 2) fertig 25.12.2026, TechGraf läuft, `tests/win32/w32otest.c`; WSOCK32, VERSION und PropertySheet 26.12.2026, NCSA Mosaic lädt Webseiten, `tests/win32/w32ntest.c`; RICHED32 (RTF-Textfeld) 26.12.2026, `tests/win32/w32rtest.c`; Listen, Bäume, Karteireiter, Spaltenkopf in COMCTL32 26.12.2026, `tests/win32/w32ltest.c`; DIALOGEX/MENUEX, Assistenten, HOSTS und 127.0.0.1 26.12.2026; Konzept für Windows-95-Programme (Threads, lange Namen, Windows-Version, gemessen an 66 Programmen, Stufen C1–C5) 26.12.2026, davon C1 und C2 fertig 26.12.2026: `W32GDI.DLL` (`win32/gdi/`), lange Namen, Windows-Version je Programm, WinZip 6.3 läuft, `tests/win32/w32atest.c`, `w32gtest.c`; C3 (Threads, `gui/w32thr.c`, `win32/k32thr.c`, Kernel `SEG_W32TICK`, `SET W32TICK=0`; Version nach dem Kopf der EXE) fertig 26.12.2026, `tests/win32/w32ttest.c`; C4 (Ordnerwahl als Baum `win32/gdi/gdibrows.c`, Pfade und Kurven `gdipath.c`, EMF mit echten Sätzen `gdiwmf.c`, Aufzeichner `gx_path` in `gui/g16x.c`, elf fremde Programme bedient, `GetClientRect`/`SendMessage` wieder schnell) fertig 26.12.2026; C5 offen |
+| `docs/WIN32S.md` | Win32s für 6.8: Konzept, Stufen W0–W4, Prüfsteine; W1 (PE-Lader, KERNEL32, SEH, TLS) fertig 25.12.2026: `WIN32S.DLL` (`gui/w32*.c`), `KERNEL32.DLL` (`win32/`), Prüfprogramm `tests/win32/w32ktest.c` mit Sollwerten aus Wine; W2 (USER32, GDI32, ADVAPI32, SHELL32, COMDLG32) fertig 25.12.2026, FreeCell spielbar, `tests/win32/w32utest.c`; W3 (CRTDLL, COMCTL32, WINMM, DDEML, Universal Thunk) fertig 25.12.2026, WinImage und SPlot laufen; W4 (OLE32, OLEAUT32, OLEDLG über das eingebaute OLE 2) fertig 25.12.2026, TechGraf läuft, `tests/win32/w32otest.c`; WSOCK32, VERSION und PropertySheet 26.12.2026, NCSA Mosaic lädt Webseiten, `tests/win32/w32ntest.c`; RICHED32 (RTF-Textfeld) 26.12.2026, `tests/win32/w32rtest.c`; Listen, Bäume, Karteireiter, Spaltenkopf in COMCTL32 26.12.2026, `tests/win32/w32ltest.c`; DIALOGEX/MENUEX, Assistenten, HOSTS und 127.0.0.1 26.12.2026; Konzept für Windows-95-Programme (Threads, lange Namen, Windows-Version, gemessen an 66 Programmen, Stufen C1–C5) 26.12.2026, davon C1 und C2 fertig 26.12.2026: `W32GDI.DLL` (`win32/gdi/`), lange Namen, Windows-Version je Programm, WinZip 6.3 läuft, `tests/win32/w32atest.c`, `w32gtest.c`; C3 (Threads, `gui/w32thr.c`, `win32/k32thr.c`, Kernel `SEG_W32TICK`, `SET W32TICK=0`; Version nach dem Kopf der EXE) fertig 26.12.2026, `tests/win32/w32ttest.c`; C4 (Ordnerwahl als Baum `win32/gdi/gdibrows.c`, Pfade und Kurven `gdipath.c`, EMF mit echten Sätzen `gdiwmf.c`, Aufzeichner `gx_path` in `gui/g16x.c`, elf fremde Programme bedient, `GetClientRect`/`SendMessage` wieder schnell) fertig 26.12.2026; Nachtest in 86Box und eigene `WING32.DLL` (`win32/wing/`) 26.12.2026, danach in 6.8 nur noch Fehlerbehebungen, C5 nicht in 6.8 |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |
 | `docs/FAPI-REFERENZ.md` | Referenz aller öffentlichen FAPI-Aufrufe für Programmierer: C-Aufruf, Ergebnis, Fehler, Beispiele (im SDK `dok\fapi.txt`, geprüft von `tools/refcheck.py`, `tests/sdk/reftest.c`) |

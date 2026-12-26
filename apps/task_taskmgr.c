@@ -19,6 +19,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "util.h"
 #include "../include/guiproto.h"
 #include "polcli.h"
@@ -1068,6 +1069,8 @@ static HMENU make_menu(void)
     mspeed = m;
     GuiAppendMenu(bar, MF_POPUP, m, "&Ansicht");
     m = GuiCreatePopupMenu();
+    GuiHelpMenu(m, HLP_TASKMGR, 1);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m, MF_STRING, ID_INFO, "&Info...");
     GuiAppendMenu(bar, MF_POPUP, m, "&Hilfe");
     return bar;

@@ -19,6 +19,11 @@
  *   int  hw_mixer(unsigned ch, unsigned v, unsigned *res)
  *                            AUDMIX_*, v 0-100 oder FFFFh = nur lesen
  *
+ * MIDI-Eingang (6.8): kommt der Interrupt der MPU-401 ueber den der Karte,
+ * genuegt es, wenn hw_ack 0 liefert, falls nur er es war - aud_irq leert
+ * den Eingang immer. Eine Karte mit eigenem Anschluss (GUS) setzt AUD_MIDIRX
+ * und schreibt mi_rx() und mi_ctl(an).
+ *
  * Wiedergabe ueber Auto-Init-DMA in einem Puffer aus vier Abschnitten
  * (Interrupt je Abschnitt): der Schreiber fuellt reihum die Abschnitte vor
  * dem spielenden, gestartet wird mit zwei vollen; ist der naechste beim
@@ -261,10 +266,17 @@ static void stop_play(void)
     proc_run(EV_AUD);
 }
 
+static void mi_rx(void);
 static void aud_irq(unsigned n)
 {
-    (void)n;
-    if (!hw_ack())
+    int k;
+    if (n != irq) {                     /* eigener Interrupt der MPU-401 */
+        mi_rx();                        /* (set_irq kennt je Treiber nur */
+        return;                         /* eine Routine)                 */
+    }
+    k = hw_ack();
+    mi_rx();                            /* MPU-401 am selben Interrupt   */
+    if (!k)
         return;
     if (recording) {                    /* ein Abschnitt ist voll        */
         if (rd_ready < NSEG - 1)
@@ -595,12 +607,21 @@ static int mpu_cmd(unsigned char c)
 }
 #pragma code_seg("_TEXT", "CODE")
 
+static void mi_put(unsigned char b);
+static void mi_take(void)               /* ein Byte, nicht vom IRQ gestoert */
+{
+    cli();
+    if (!(inp(mpu + 1) & 0x80))
+        mi_put((unsigned char)inp(mpu));
+    sti();
+}
+
 static void midi_w(unsigned char v)
 {
     unsigned n;
     for (n = 0; n < 30000u && (inp(mpu + 1) & 0x40); n++)
-        if (!(inp(mpu + 1) & 0x80))
-            inp(mpu);                   /* Eingang leeren                */
+        if (!(inp(mpu + 1) & 0x80))     /* Eingang leeren                */
+            mi_take();
     outp(mpu, v);
 }
 
@@ -616,6 +637,57 @@ static int mpu_detect(void)
     return AUDCAP_MPU401;
 }
 #pragma code_seg("_TEXT", "CODE")
+
+/* ---- MIDI-Eingang (6.8) ------------------------------------------------
+   Ring aus 512 Byte: der Interrupt (oder AR_MIDIREAD selbst, wenn die MPU
+   keinen hat) legt ab, AR_MIDIREAD holt. Eine MPU-401 ohne FIFO haelt nur
+   ein Byte (320 us) - ohne Interrupt gehen dann schnelle Folgen verloren. */
+#define MIBUF   512
+static unsigned char mi_buf[MIBUF];
+static volatile unsigned mi_h, mi_t, mi_lost;
+static volatile unsigned char mi_on;
+static unsigned mpu_irq;                /* eigener Interrupt (/P)         */
+
+static void mi_put(unsigned char b)
+{
+    unsigned n = (mi_h + 1) & (MIBUF - 1);
+    if (!mi_on)
+        return;
+    if (n == mi_t) {
+        mi_lost++;
+        return;
+    }
+    mi_buf[mi_h] = b;
+    mi_h = n;
+}
+
+#ifdef AUD_MIDIRX
+static void mi_rx(void);
+static void mi_ctl(int on);
+#else
+#define mi_ctl(on)      ((void)0)
+static void mi_rx(void)
+{
+    unsigned n;
+    if (caps & AUDCAP_MPU401)
+        for (n = 0; n < 256 && !(inp(mpu + 1) & 0x80); n++)
+            mi_put((unsigned char)inp(mpu));
+}
+#endif
+
+static void mi_read(struct aud_req __far *q)
+{
+    unsigned char __far *d = MK_FP(q->sel, q->off);
+    unsigned k;
+    cli();
+    mi_rx();
+    sti();
+    for (k = 0; k < q->len && mi_t != mi_h; k++) {
+        d[k] = mi_buf[mi_t];
+        mi_t = (mi_t + 1) & (MIBUF - 1);
+    }
+    q->result = k;
+}
 
 /* ---- Auftraege (Ton-DDI) --------------------------------------------- */
 #ifndef AUD_SYNTH                       /* eigener Synthesizer (AWE)     */
@@ -732,6 +804,26 @@ static void audio(void)
                 midi_w(0);
             }
         break;
+    case AR_MIDIIN:
+        if (!(caps & AUDCAP_MIDIIN)) {
+            q->status = DRV_ERR_CMD;
+            break;
+        }
+        cli();
+        mi_on = 0;
+        mi_rx();                        /* Altes weg                     */
+        q->result = mi_lost;
+        mi_h = mi_t = mi_lost = 0;
+        mi_on = (unsigned char)(q->a1 != 0);
+        mi_ctl(mi_on);
+        sti();
+        break;
+    case AR_MIDIREAD:
+        if (!mi_on)
+            q->status = DRV_ERR_CMD;
+        else
+            mi_read(q);
+        break;
     case AR_INFO: {
         char __far *d = MK_FP(q->sel, q->off);
         for (k = 0; name[k] && k < 63; k++)
@@ -808,7 +900,8 @@ static int aud_buf(void)
     return -1;
 }
 
-/* FM und MIDI suchen: /NOFM, /NOMPU, /M:330 */
+/* FM und MIDI suchen: /NOFM, /NOMPU, /M:330, /P:9 (eigener Interrupt der
+   MPU-401, nur fuer den Eingang) */
 #ifndef AUD_NOFM
 static void aud_fm_init(struct drv_req __far *r)
 {
@@ -826,7 +919,16 @@ static void aud_mpu_init(struct drv_req __far *r)
     if ((a = arg(r->args, 'M')) != 0)
         mpu = hexval(a);
     if (!has_opt(r->args, "NOMPU") && mpu_detect())
-        caps |= AUDCAP_MPU401;
+        caps |= AUDCAP_MPU401 | AUDCAP_MIDIIN;
+    if ((caps & AUDCAP_MPU401) && (a = arg(r->args, 'P')) != 0) {
+        mpu_irq = decval(a);
+        if (mpu_irq == 2)
+            mpu_irq = 9;
+        if (mpu_irq != irq && set_irq(mpu_irq, aud_irq)) {
+            dputs(AUD_NAME ": Interrupt der MPU-401 belegt oder ung\x81ltig (/P)\n");
+            mpu_irq = 0;
+        }
+    }
 }
 
 /* Belegung melden, FM/MIDI anzeigen, als Tongeraet anmelden */
@@ -849,6 +951,10 @@ static void aud_done(struct drv_req __far *r)
             p = scat(p, "MIDI MPU-401 an ");
             p = hex(p, mpu, 3);
             p = scat(p, "h");
+            if (mpu_irq) {
+                p = scat(p, ", IRQ ");
+                p = udec(p, mpu_irq);
+            }
         }
         scat(p, "\n");
         dputs(line);

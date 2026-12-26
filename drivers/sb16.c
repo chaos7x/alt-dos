@@ -251,6 +251,8 @@ static int hw_ack(void)
             inp(base + 0x0E);
         if (st & 2)
             inp(base + 0x0F);
+        if ((st & 7) == 4)              /* nur die MPU-401 (MIDI-Eingang) */
+            return 0;
     } else {
         inp(base + 0x0E);
         if ((playing || recording) && is_single())

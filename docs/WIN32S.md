@@ -388,7 +388,9 @@ Laden wie bei CRTDLL.
 OLE-1-Objekte umwandeln, Schnittstellen, die das
 Programm selbst erfunden hat, Automation (`IDispatch`) über die Grenze.
 Zieldrucker und Palette kommen beim Zeichnen als 0 an. Eine Datei ohne
-OLE-Server als Paket einfügen geht nicht, es gibt keinen Objekt-Manager.
+OLE-Server wird seit 26.12.2026 ein Paket des Objekt-Managers
+(`docs/GUI-WIN16.md` „Objekt-Manager“); aus einem Win32-Programm heraus
+noch nicht geprüft.
 
 **In TechGraf zu sehen**: Die Messpunkte sind Zeichen der Schrift Wingdings.
 Ohne sie (sie gehört Microsoft und liegt nicht bei) steht dort ein „l“.
@@ -810,7 +812,6 @@ Laufen nicht:
 |---|---|
 | GLEANING | `MSVCRT20.DLL` fehlt, die bringt das Archiv nicht mit |
 | ADVENT | braucht die Laufzeit von Visual Basic |
-| SPRANIM, Ladybug | brauchen `WING32.DLL` von Microsoft |
 | RSU32, EASYICON, NT95 | verhalten sich unter Wine 9.0 genauso |
 | ARCHIE | Konsolenprogramm (zurückgestellt) |
 
@@ -851,8 +852,98 @@ Argumente, daher ohne die Werte `args`. Win16-Testreihe in QEMU: 0 ungeklärt.
 - EMF: `MaskBlt`, `PlgBlt` und Verläufe spielt der Abspieler nicht. Die 16-Bit-GDI
   rechnet mit 16 Bit, größere Koordinaten werden beim Aufzeichnen begrenzt.
 - In der Ordnerwahl gibt es kein Netzwerk und keinen Knopf für neue Ordner.
-- Die elf Programme sind einmal bedient, nicht im Alltag erprobt, und nur in
-  QEMU.
+- Die elf Programme sind einmal bedient, nicht im Alltag erprobt. In 86Box
+  sind sie nachgetestet, siehe unten.
+
+## Nachtest in 86Box und WING32.DLL (26.12.2026)
+
+Wunsch des Nutzers, 26.12.2026: die elf Programme auch auf der nachgebildeten
+Hardware bedienen, etwas mehr Praxis mit weiteren Programmen, dazu eine eigene
+`WING32.DLL`. Danach bekommt Win32 in der 6.8 nur noch Fehlerbehebungen.
+
+### WING32.DLL
+
+`win32/wing/wing32.c`, 4 KB, Diskette 3, `\DOS\SYSTEM`. Alle zehn Funktionen von
+WinG, umgesetzt auf `CreateDIBSection`, `BitBlt` und `StretchBlt`. Das ist
+derselbe Weg wie bei WinG für Windows 95: Das Programm schreibt in einen eigenen
+Bildspeicher, WinG bringt ihn auf den Bildschirm.
+
+- `CreateDIBSection` gibt jetzt echten Bildspeicher im Fenster des Programms
+  zurück. Die 16-Bit-GDI hält daneben ihre Bitmap und gleicht zeilenweise ab,
+  was sich geändert hat: vor dem Lesen, vor dem Zeichnen, bei `GdiFlush` und
+  beim Holen einer Nachricht (`ds_in`, `ds_out` in `gui/gdi.c`). Höchstens 16
+  solche Bitmaps zugleich.
+- Auch die `WING32.DLL` von Microsoft läuft, wenn sie statt der eigenen in
+  `\DOS\SYSTEM` liegt. Eine Kopie im Ordner des Programms bleibt ungenutzt, die aus
+  `\DOS\SYSTEM` gilt immer. Sie wird nicht mitgeliefert.
+- Sprite Animator (SPRANIM) spielt seine Animation, Ladybug spielt MPEG-Filme ab,
+  beides auch auf dem 386DX/40 mit 4 MB, dort langsam.
+
+### Bediente Programme
+
+In 86Box auf dem 386DX/40 (4 MB) und dem P3B-F, wenn nichts anderes dasteht:
+
+| Programm | Bedient |
+|---|---|
+| PolyView, UltraEdit, OttoSource, Icon-Board | wie unter „Stand C4“ |
+| CalcIt | Werte öffnen, ändern, übernehmen |
+| WinImage 3.0 | Abbild anlegen, Datei hineinlegen; Diskette siehe unten |
+| EcoPad32 | schreiben, speichern, suchen (der erste Klick setzt den Fokus, wie unter Wine) |
+| TopSide32, KazStamp, Chores & Rewards, FontChart | starten, Dialoge, Menüs, Fenster schließen, speichern |
+| SPRANIM, Ladybug | Animation, MPEG-Film |
+| News Xpress 2.0 | Beitrag schreiben und in den Postausgang legen |
+| Firm Plan 32 | Kalender, Termin anlegen (Termin in QEMU) |
+| WIN911 | Start (Hilfe in QEMU) |
+| ResSched, RealClocks 95 | einrichten, starten (nur QEMU) |
+
+**WinImage 3.0 und Disketten:** Als Windows-95-Programm liest es Disketten über
+Aufrufe an den Windows-95-Kern, die es hier nicht gibt („Floppy can't be
+accessed“). Mit abgeschaltetem „Meldet Windows 95“ (Programm-Manager, Datei,
+Eigenschaften) nimmt es seinen Weg für Win32s und liest die Diskette (QEMU).
+
+### Was dabei gefunden und behoben wurde
+
+- **CalcIt** stürzte nur auf echter Hardware ab: `CreateDIBitmap` ohne Bilddaten
+  las hinter dem Bitmap-Kopf weiter. QEMU prüft die Segmentgrenze nicht.
+- **Firm Plan 32**: `SetKeyboardState` wirkt jetzt. Nachrichten an ein zerstörtes
+  Fenster verfallen; vorher bekam sie das nächste Fenster mit derselben Nummer.
+  Außerdem ging die Tabelle der Fenstereigenschaften (`SetProp`) über: 256 Plätze
+  für alle Fenster, Delphi braucht vier je Fenster. Ab etwa 64 Fenstern hielt ein
+  Steuerelement die Maus fest und die Knöpfe daneben waren tot. Jetzt sind es
+  1278 Plätze, nach Fenstern verkettet und damit auch schneller zu finden.
+  Ein Klick auf ein gesperrtes Hauptfenster holte es vor den offenen Dialog, wenn
+  der Dialog einem anderen Fenster gehört. Das Programm schien dann zu hängen.
+- **News Xpress**: Beim Schließen eines MDI-Fensters wird erst das nächste
+  Fenster aktiv, dann das alte zerstört. Ein `WM_QUIT`, das an ein eigenes
+  Fenster geschickt wurde, gilt auch, wenn das Fenster schon weg ist.
+- **OttoSource**: Dateilisten über `LB_DIR` und `LB_ADDFILE`, Hilfetexte zu
+  Menüpunkten (`WM_MENUSELECT`, `WM_ENTERIDLE`).
+- **WIN911**: `RegCreateKeyEx` meldet, ob der Schlüssel neu ist.
+- **RealClocks 95**: WINMM auch über Ordinalzahl 2.
+- Eine Dialogprozedur, die kein Ergebnis setzt, liefert 0 und nicht das Ergebnis
+  der vorigen Nachricht.
+
+Was davon auch Win16-Programme betrifft, steht in `docs/GUI-WIN16.md`.
+
+### Geprüft
+
+`W32UTEST` hat jetzt 430 Werte, `W32GTEST` 210; die 53 neuen decken die Funde oben,
+`CreateDIBSection` und `WING32.DLL` ab und stimmen mit Wine 9.0 überein. Alle Reihen
+in QEMU und in 86Box (386DX/40 mit 4 MB, P3B-F) ohne Abweichung, N nur in QEMU,
+C in 86Box ohne Argumente. Win16-Testreihe in QEMU: 0 ungeklärt.
+
+### Grenzen
+
+- Firm Plan 32 braucht auf dem 386DX/40 mit 4 MB rund vier Minuten bis zum
+  ersten Fenster nach dem Startbild.
+- News Xpress öffnet seine Einstellungen beim ersten Start auf einer anderen
+  Seite als unter Wine. Der Grund ist nicht gesucht.
+- Die Schrift „Terminal“ erscheint als Systemschrift, Spalten in Firm Plan 32
+  stehen deshalb nicht genau untereinander.
+- RealClocks 95 richtet sich nach `C:\Program Files` ein. Den Ordner muss man
+  vorher anlegen.
+- Programme, die `VB40032.DLL` brauchen, liegen ohne diese Datei vor und sind
+  nicht geprüft.
 
 ## Windows-95-Programme (Win32c)
 

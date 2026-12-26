@@ -14,6 +14,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 #include "partplan.h"
 
@@ -2298,13 +2299,7 @@ static void command(WORD id)
     case ID_TABLE: do_table(); break;
     case ID_FMT: do_fmt(); break;
     case ID_MNT: do_mnt(); break;
-    case ID_HELP:
-        ask(hmain, "Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick w\xE4hlt aus, die rechte Taste zeigt, was damit geht.\n\n"
-            "\xC4nderungen werden unten nur vorgemerkt. Erst \"Anwenden\" schreibt sie auf die Festplatte, bis dahin lassen sie sich zur\xFC" "cknehmen.\n\n"
-            "Verl\xE4ngern geht, wenn direkt hinter der Partition Platz frei ist. Die Daten bleiben erhalten.\n\n"
-            "Tab: n\xE4" "chste Festplatte   Einfg: neu   Entf: l\xF6schen\nStrg+Z: zur\xFC" "ck   F5: neu einlesen",
-            MB_OK | MB_ICONINFORMATION);
-        break;
+    case ID_HELP: GuiHelp(hmain, HLP_DISKMAN); return;  /* Fokus bleibt bei der Hilfe */
     default:
         return;
     }
@@ -2454,7 +2449,7 @@ static void menus(void)
     GuiAppendMenu(mpart, MF_STRING, ID_TABLE, "&MBR/GPT wechseln...");
     GuiAppendMenu(hmenu, MF_POPUP, mpart, "&Partition");
     m = GuiCreatePopupMenu();
-    GuiAppendMenu(m, MF_STRING, ID_HELP, "&Bedienung\tF1");
+    GuiAppendMenu(m, MF_STRING, ID_HELP, "&Inhalt\tF1");
     GuiAppendMenu(hmenu, MF_POPUP, m, "&Hilfe");
 }
 

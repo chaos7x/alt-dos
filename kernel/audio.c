@@ -45,6 +45,7 @@ static struct aud_req areq[NAUD + 2];   /* je Programm eine, [NAUD] fuer
 /* Aufnahme (6.6): einer zur Zeit; solange sie laeuft, spielt niemand
    (Schreiber laufen stumm im Echtzeittempo weiter) */
 static signed char rec_task = -1;
+static signed char mi_task = -1;        /* wer den MIDI-Eingang liest     */
 
 static unsigned aud_call(int r, unsigned fn, unsigned a1, unsigned a2, unsigned a3)
 {
@@ -146,6 +147,10 @@ void __far aud_task_end(int t)
     if (rec_task == t) {
         aud_call(NAUD, AR_RECSTOP, 0, 0, 0);
         rec_task = -1;
+    }
+    if (mi_task == t) {
+        aud_call(NAUD, AR_MIDIIN, 0, 0, 0);
+        mi_task = -1;
     }
     if ((i = cl_find(fmc, t)) >= 0) {
         if (fm_cur == i) {
@@ -476,6 +481,30 @@ unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
         aud_call(NAUD, AR_RECSTOP, 0, 0, 0);
         rec_task = -1;
         return areq[NAUD].result;
+    case AUD_MIDIINOPEN:
+        if (!(aud_caps() & AUDCAP_MIDIIN))
+            return FAPI_ERROR;
+        if (mi_task >= 0 && mi_task != me)
+            return FAPI_ERR_INUSE;
+        if (aud_call(NAUD, AR_MIDIIN, 1, 0, 0) != DRV_OK)
+            return FAPI_ERROR;
+        mi_task = (signed char)me;
+        return 0;
+    case AUD_MIDIREAD:
+        if (mi_task != me || !kf_user_ok(usel, a, b, 1))
+            return FAPI_ERROR;
+        q = &areq[NAUD];
+        q->sel = usel;
+        q->off = a;
+        q->len = b;
+        aud_call(NAUD, AR_MIDIREAD, 0, 0, 0);
+        return areq[NAUD].result;
+    case AUD_MIDIINCLOSE:
+        if (mi_task != me)
+            return FAPI_ERROR;
+        aud_call(NAUD, AR_MIDIIN, 0, 0, 0);
+        mi_task = -1;
+        return areq[NAUD].result;
     case AUD_INFO:
         if (!kf_user_ok(usel, a, 64, 1))
             return FAPI_ERROR;
@@ -507,13 +536,13 @@ int __far aud_inuse(void)
     for (k = 0; k < NFM; k++)           /* NAUD == NFM                   */
         if (aud[k].task >= 0 || fmc[k].task >= 0 || mdc[k].task >= 0)
             return 1;
-    return rec_task >= 0;
+    return rec_task >= 0 || mi_task >= 0;
 }
 
 /* ... und danach vergessen */
 void __far aud_reset(void)
 {
-    aud_drv = aud_cur = fm_cur = md_cur = rec_task = -1;
+    aud_drv = aud_cur = fm_cur = md_cur = rec_task = mi_task = -1;
 }
 
 /* ---- CD-Audio (FAPI_CDAUDIO, 6.6) ---------------------------------------

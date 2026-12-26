@@ -120,6 +120,8 @@ static void gwait(WORD off)
     depth--;
 }
 
+BOOL (*gui_hook)(HWND h, WORD m, WORD wp);
+
 /* Fenster-/Dialogprozedur des Programms aufrufen */
 static void doproc(WORD off)
 {
@@ -133,7 +135,8 @@ static void doproc(WORD off)
             lp = MAKELONG(f->w[4], f->w[3]);
         else if (nw == 4)
             lp = f->w[3];
-        r = procs[id](f->w[0], f->w[1], f->w[2], lp);
+        if (!(f->w[1] == WM_COMMAND && gui_hook && gui_hook(f->w[0], WM_COMMAND, f->w[2])))
+            r = procs[id](f->w[0], f->w[1], f->w[2], lp);
     }
     gflush();
     csp = sp;
@@ -619,6 +622,8 @@ BOOL GuiGetMessage(MSG *m, HWND h, WORD lo, WORD hi)
     CALL(GetMessage); o = gbuf(sizeof(MSG)); gw(h); gw(lo); gw(hi);
     r = RW();
     out(m, o, sizeof(MSG));
+    if (gui_hook && m->message == WM_KEYDOWN && gui_hook(m->hwnd, WM_KEYDOWN, m->wParam))
+        m->message = 0;                         /* WM_NULL                */
     return r;
 }
 BOOL GuiPeekMessage(MSG *m, HWND h, WORD lo, WORD hi, WORD rem)

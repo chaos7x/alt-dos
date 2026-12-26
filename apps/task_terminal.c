@@ -14,6 +14,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "acc.h"
 
 static void bell(void);
@@ -1519,6 +1520,8 @@ void main(void)
     MS(m);
     MI(m, ID_STOP, "&Beenden\tEsc");
     m = popup(mb, "&Hilfe");
+    GuiHelpMenu(m, HLP_TERMINAL, 0);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
     MI(m, ID_INFO, "&Info...");
     hmain = GuiCreateWindow(0, "Terminal", "Terminal", WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
                             0, 0, 640, 470, 0, mb, 0);

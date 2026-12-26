@@ -1474,6 +1474,12 @@ struct fapi_res {
 #define AUD_READ            15      /* CX = Puffer, DX = Laenge -> Bytes (wartet
                                        auf die ersten, 0 = Karte liefert nichts) */
 #define AUD_RECCLOSE        16      /* -> verlorene Abschnitte (Leser zu langsam) */
+/* MIDI-Eingang (6.8, AUDCAP_MIDIIN): rohe Bytes vom Anschluss, ein
+   Programm zur Zeit. Der Treiber puffert 512 Byte (etwa 160 ms). */
+#define AUD_MIDIINOPEN      17      /* -> 0, FAPI_ERROR, FAPI_ERR_INUSE   */
+#define AUD_MIDIREAD        18      /* CX = Puffer, DX = Laenge -> Bytes,
+                                       0 = nichts da (wartet nie)        */
+#define AUD_MIDIINCLOSE     19      /* -> verlorene Bytes (Leser zu langsam) */
 struct fapi_awecmd {
     unsigned short op;              /* AWE_*                             */
     unsigned short n;               /* Anzahl (Zonen, Presets, Worte)    */
@@ -1517,6 +1523,7 @@ struct fapi_awepre {
 #define AUDCAP_MPU401       0x08
 #define AUDCAP_AWE          0x10    /* Wavetable EMU8000 (AWE32/AWE64)   */
 #define AUDCAP_REC          0x20    /* Aufnahme (AUD_RECOPEN)            */
+#define AUDCAP_MIDIIN       0x40    /* MIDI-Eingang (AUD_MIDIINOPEN)     */
 struct fapi_fmreg {
     unsigned short reg;             /* 000h-0F5h, OPL3 auch 100h-1F5h    */
     unsigned char  val, rsv;

@@ -64,6 +64,7 @@ fragt die Version ab. Ab wann es gibt, was später dazukam:
 |---|---|
 | Zwischenablage (Abschnitt „Zwischenablage“), `GuiUnregisterClass` | 6.7 (nicht auf 5.x) |
 | `GuiFontList`, `GuiChooseFont` | 6.8 |
+| `GuiWinHelp` | 6.8 |
 | `GuiJournalRecord`, `GuiJournalRead`, `GuiJournalPlay`, `GuiJournalWindow`, `GuiJournalFind` | 6.8 |
 | `GuiAbout` | 6.7 |
 | `GuiSetHotKey`, `GuiExecDir`, `GuiCmdIcon`, `GuiShowCursor`, `GuiSetCaretBlinkTime`, `GuiSysParam` | 5.7 / 6.7 |
@@ -690,6 +691,25 @@ void zeigen(HDC dc, short w, short h)
 Das eigene Programm findet seine Symbole unter seinem Dateinamen; hinein
 kommen sie mit `mkfx --res`.
 
+### GuiWinHelp
+
+- `r = GuiWinHelp(h, file, cmd, data)`: zeigt eine Hilfedatei (`.HLP`,
+  Format von Windows 3.x) in WINHELP.EXE, wie `WinHelp()` von Windows (ab
+  6.8). `cmd`: `HELP_CONTEXT` (Thema mit der Nummer `data`),
+  `HELP_CONTENTS` (erste Seite), `HELP_PARTIALKEY` mit `data` 0
+  (Stichwortliste), `HELP_QUIT` (Hilfe wird nicht mehr gebraucht). `file`
+  ohne Pfad sucht im aktuellen Verzeichnis, in `\DOS`, `\DOS\SYSTEM` und
+  im PATH. Steht in `guihelp.c`, im SDK in `atgui.lib`.
+
+```c
+/* aus WM_KEYDOWN aufrufen */
+void hilfe(HWND h, WORD taste)
+{
+    if (taste == VK_F1)
+        GuiWinHelp(h, "MEINPROG.HLP", HELP_CONTENTS, 0);
+}
+```
+
 ### GuiFontList, GuiChooseFont
 
 - `r = GuiFontList(buf, n)`: alle Schriftfamilien (ab 6.8). Je Familie ein
@@ -983,7 +1003,8 @@ aus dem Textmodus oder aus der DOS-Box kommt.
 - `r = GuiGetClipboardData(fmt, off, buf, n)`: liest ab `off`. Ergebnis:
   Byte im Puffer, 0 wenn es das Format nicht gibt oder am Ende.
 - `r = GuiGetClipboardSize(fmt)`: Größe in Byte, bei Text mit Null, sonst
-  eventuell aufgerundet. 0: nicht da.
+  eventuell aufgerundet. 0: nicht da. `CF_DIB` gibt es ab 6.8 auch, wenn
+  nur ein `CF_BITMAP` in der Ablage liegt.
 - `r = GuiGetClipboardHandle(fmt)`: Griff bei `CF_BITMAP` und
   `CF_PALETTE`. Er gehört der Ablage, nicht löschen.
 

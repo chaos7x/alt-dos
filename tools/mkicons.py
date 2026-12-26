@@ -264,6 +264,26 @@ def i_cpdienst():
     return p
 
 
+def i_cpmidi():
+    """MIDI-Mapper: fuenfpolige DIN-Buchse, darunter eine Note"""
+    p = Pic()
+
+    def kreis(cx, cy, r, c):
+        for y in range(-r, r + 1):
+            for x in range(-r, r + 1):
+                if x * x + y * y <= r * r + r // 2:
+                    p.px(cx + x, cy + y, c)
+
+    kreis(15, 15, 13, BLK)
+    kreis(15, 15, 12, LGRY)
+    kreis(15, 15, 9, BLK)
+    kreis(15, 15, 8, DGRY)
+    p.rect(14, 5, 17, 9, BLK, BLK)              # Fuehrungsnase
+    for x, y in ((9, 15), (11, 19), (15, 21), (19, 19), (21, 15)):
+        p.rect(x - 1, y - 1, x + 2, y + 2, YEL, BLK)
+    return p
+
+
 def i_cpcursor():
     """Cursor: grosser Pfeil, dahinter Sanduhr und Fadenkreuz"""
     p = Pic()
@@ -740,9 +760,42 @@ def i_recorder():
     return p
 
 
+def i_packager():
+    """Objekt-Manager: offener Karton mit Blatt"""
+    p = Pic()
+    p.rect(10, 2, 21, 16, WHT, BLK)
+    for y in (5, 8, 11):
+        p.hline(12, 19, y, BLU)
+    p.rect(4, 14, 27, 29, DYEL, BLK)
+    p.rect(1, 11, 9, 15, YEL, BLK)
+    p.rect(22, 11, 30, 15, YEL, BLK)
+    p.rect(14, 17, 17, 22, YEL)
+    p.rect(7, 24, 15, 27, WHT, BLK)
+    return p
+
+
+def i_write():
+    """Schreibprogramm: beschriebenes Blatt mit Fueller"""
+    p = Pic()
+    p.rect(5, 3, 24, 31, DGRY)                  # Schatten
+    p.rect(3, 1, 22, 29, WHT, BLK)
+    p.rect(6, 4, 11, 9, DBLU)                   # Initiale
+    for y, x, w in ((5, 13, 6), (8, 13, 6), (12, 6, 13), (15, 6, 13),
+                    (18, 6, 11), (21, 6, 8), (24, 6, 6)):
+        p.hline(x, x + w, y, DGRY)
+    for i in range(14):                         # Fueller, Spitze unten links
+        for d, c in ((0, BLK), (1, RED), (2, RED), (3, BLK)):
+            p.line(15 + i + d, 25 - i, 16 + i + d, 25 - i, c)
+    p.line(12, 29, 16, 25, BLK)
+    p.line(13, 29, 18, 26, YEL)
+    p.line(12, 29, 14, 27, BLK)
+    return p
+
+
 ICONS = {
-    'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar, 'RECORDER': i_recorder,
-    'CLIPBRD': i_clipbrd,
+    'SOL': i_sol, 'WRITE': i_write, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar,
+    'RECORDER': i_recorder,
+    'CLIPBRD': i_clipbrd, 'PACKAGER': i_packager,
     'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
@@ -751,7 +804,7 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
-    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst,
+    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'TASKMGR': i_taskmgr,

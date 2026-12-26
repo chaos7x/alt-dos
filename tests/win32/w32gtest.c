@@ -701,6 +701,127 @@ static void emf_saetze(void)
     ReleaseDC(0, s);
 }
 
+/* ---- Bitmap mit eigenen Bildpunkten (CreateDIBSection), WING32.DLL ------ */
+typedef HDC (WINAPI *wgdc_t)(void);
+typedef HBITMAP (WINAPI *wgbm_t)(HDC, const BITMAPINFO *, void **);
+typedef UINT (WINAPI *wgct_t)(HDC, UINT, UINT, RGBQUAD *);
+typedef BOOL (WINAPI *wgbb_t)(HDC, int, int, int, int, HDC, int, int);
+typedef BOOL (WINAPI *wgsb_t)(HDC, int, int, int, int, HDC, int, int, int, int);
+typedef BOOL (WINAPI *wgrf_t)(BITMAPINFO *);
+typedef void *(WINAPI *wgbp_t)(HBITMAP, BITMAPINFO *);
+
+static struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } bi;
+
+static void kopf(int w, int h, int n)
+{
+    int i;
+    ZeroMemory(&bi, sizeof(bi));
+    bi.h.biSize = sizeof(bi.h);
+    bi.h.biWidth = w;
+    bi.h.biHeight = h;
+    bi.h.biPlanes = 1;
+    bi.h.biBitCount = n;
+    for (i = 0; i < 256; i++)           /* 0 weiss, sonst schwarz          */
+        bi.c[i].rgbRed = bi.c[i].rgbGreen = bi.c[i].rgbBlue = i ? 0 : 255;
+}
+static void dibs(void)
+{
+    BYTE *b;
+    HBITMAP h, o;
+    HDC dc = CreateCompatibleDC(0);
+    DIBSECTION ds;
+    BITMAP bm;
+    RGBQUAD q[4];
+    HINSTANCE l;
+    void *vb;
+    RECT r;
+    int i;
+    kopf(20, 16, 8);
+    b = 0;
+    h = CreateDIBSection(dc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, (void **)&b, 0, 0);
+    val("dib.neu = %d %d", h != 0, b != 0);
+    if (!h || !b)
+        return;
+    ZeroMemory(b, 20 * 16);             /* Programm schreibt selbst        */
+    for (i = 0; i < 16; i++)
+        b[i * 20 + i] = 1;
+    val("dib.klein = %d", GetObjectA(h, sizeof(bm), &bm));
+    val("dib.bitmap = %d %d %d %d %d %d", bm.bmWidth, bm.bmHeight, bm.bmWidthBytes, bm.bmPlanes, bm.bmBitsPixel, bm.bmBits == b);
+    val("dib.gross = %d", GetObjectA(h, sizeof(ds), &ds));
+    val("dib.kopf = %d %d %d %d %d", ds.dsBmih.biWidth, ds.dsBmih.biHeight, ds.dsBmih.biBitCount, ds.dsBmih.biCompression, ds.dsBmih.biSizeImage);
+    o = SelectObject(dc, h);
+    leer();
+    BitBlt(md, 0, 0, 20, 16, dc, 0, 0, SRCCOPY);
+    bild("dib.programm", FALSE);
+    SetRect(&r, 10, 0, 20, 1);          /* GDI zeichnet, unten im Speicher */
+    FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
+    GdiFlush();
+    for (i = 0; b[15 * 20 + 10 + i] && i < 10; i++)
+        ;
+    val("dib.gdi = %d %d", i, b[14 * 20 + 10]);
+    val("dib.farben = %d", GetDIBColorTable(dc, 0, 2, q));
+    val("dib.farbe0 = %d %d %d", q[0].rgbRed, q[0].rgbGreen, q[0].rgbBlue);
+    q[0].rgbRed = q[0].rgbGreen = q[0].rgbBlue = 0;
+    val("dib.setzen = %d", SetDIBColorTable(dc, 0, 1, q));
+    val("dib.umgefaerbt = %06X %06X", GetPixel(dc, 1, 0), GetPixel(dc, 15, 0));
+    SelectObject(dc, o);
+    val("dib.weg = %d", DeleteObject(h));
+
+    kopf(20, -16, 24);                  /* oben zuerst, 24 Bit             */
+    h = CreateDIBSection(dc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, (void **)&b, 0, 0);
+    val("dib24.neu = %d", h != 0 && b != 0);
+    FillMemory(b, 60 * 16, 255);
+    ZeroMemory(b, 60 * 4);
+    o = SelectObject(dc, h);
+    leer();
+    BitBlt(md, 0, 0, 20, 16, dc, 0, 0, SRCCOPY);
+    bild("dib24.oben", FALSE);
+    SelectObject(dc, o);
+    DeleteObject(h);
+    DeleteDC(dc);
+
+    kopf(20, 16, 8);                    /* CreateDIBitmap nur mit Kopf     */
+    dc = GetDC(0);
+    h = CreateDIBitmap(dc, &bi.h, 0, 0, 0, 0);
+    val("ddb.kopf = %d", h != 0);
+    GetObjectA(h, sizeof(bm), &bm);
+    val("ddb.masse = %d %d", bm.bmWidth, bm.bmHeight);
+    DeleteObject(h);
+    ReleaseDC(0, dc);
+
+    l = LoadLibraryA("WING32.DLL");
+    val("wing.da = %d", (DWORD)l > 32);
+    if ((DWORD)l <= 32)
+        return;
+    val("wing.format = %d", ((wgrf_t)GetProcAddress(l, "WinGRecommendDIBFormat"))((BITMAPINFO *)&bi));
+    val("wing.bits = %d %d", bi.h.biBitCount, bi.h.biHeight == 1 || bi.h.biHeight == -1);
+    dc = ((wgdc_t)GetProcAddress(l, "WinGCreateDC"))();
+    val("wing.dc = %d", dc != 0);
+    kopf(20, 16, 8);
+    h = ((wgbm_t)GetProcAddress(l, "WinGCreateBitmap"))(dc, (BITMAPINFO *)&bi, &vb);
+    val("wing.neu = %d %d", h != 0, vb != 0);
+    b = vb;
+    ZeroMemory(b, 20 * 16);
+    for (i = 0; i < 16; i++)
+        b[i * 20 + 3] = 1;
+    val("wing.zeiger = %d", ((wgbp_t)GetProcAddress(l, "WinGGetDIBPointer"))(h, (BITMAPINFO *)&bi) == vb);
+    o = SelectObject(dc, h);
+    leer();
+    val("wing.blt = %d", ((wgbb_t)GetProcAddress(l, "WinGBitBlt"))(md, 8, 8, 20, 16, dc, 0, 0));
+    bild("wing.blt", FALSE);
+    leer();
+    val("wing.dehnen = %d", ((wgsb_t)GetProcAddress(l, "WinGStretchBlt"))(md, 0, 0, 40, 32, dc, 0, 0, 20, 16));
+    bild("wing.dehnen", FALSE);
+    q[0].rgbRed = q[0].rgbGreen = q[0].rgbBlue = q[0].rgbReserved = 0;
+    val("wing.farben = %d", ((wgct_t)GetProcAddress(l, "WinGSetDIBColorTable"))(dc, 0, 1, q));
+    val("wing.lesen = %d", ((wgct_t)GetProcAddress(l, "WinGGetDIBColorTable"))(dc, 0, 2, q));
+    val("wing.farbe0 = %d", q[0].rgbRed);
+    SelectObject(dc, o);
+    DeleteObject(h);
+    DeleteDC(dc);
+    FreeLibrary(l);
+}
+
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR c, int s)
 {
     lf = CreateFileA("W32GTEST.LOG", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
@@ -716,6 +837,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR c, int s)
     emf();
     emf_saetze();
     ordner();
+    dibs();
     DeleteDC(md);
     DeleteObject(mb);
     val("ende = 1");

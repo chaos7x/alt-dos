@@ -1144,6 +1144,124 @@ static void bilder(void)
     DeleteObject(b2);
 }
 
+/* ---- Funde an fremden Programmen, 86Box-Nachtest (docs/WIN32S.md) -------- */
+static int npost;
+static BOOL CALLBACK dlgerg(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_USER + 1) {             /* setzt ein Ergebnis              */
+        SetWindowLong(h, DWL_MSGRESULT, 77);
+        return TRUE;
+    }
+    if (m == WM_USER + 2)               /* setzt keines: 0, nicht 77       */
+        return TRUE;
+    return FALSE;
+}
+static LRESULT CALLBACK postz(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_USER + 9)
+        npost++;
+    return DefWindowProc(h, m, w, l);
+}
+static void nachtest(void)
+{
+    WNDCLASS c;
+    HWND a, b, d, li;
+    MSG m;
+    HKEY k;
+    DWORD di = 0, i;
+    BYTE ks[256];
+    static HWND viele[100];
+    HANDLE f;
+    char t[MAX_PATH];
+    struct { DLGTEMPLATE t; WORD x[4]; } v;
+
+    memset(&c, 0, sizeof(c));           /* Post fuer ein totes Fenster     */
+    c.lpfnWndProc = postz;
+    c.hInstance = hi;
+    c.lpszClassName = "w32uPost";
+    RegisterClass(&c);
+    a = CreateWindow("w32uPost", "", WS_CHILD, 0, 0, 10, 10, top, 0, hi, 0);
+    PostMessage(a, WM_USER + 9, 0, 0);
+    DestroyWindow(a);
+    b = CreateWindow("w32uPost", "", WS_CHILD, 0, 0, 10, 10, top, 0, hi, 0);
+    while (PeekMessage(&m, 0, 0, 0, PM_REMOVE))
+        DispatchMessage(&m);
+    out("post.tot", npost);
+    PostMessage(b, WM_USER + 9, 0, 0);
+    while (PeekMessage(&m, 0, 0, 0, PM_REMOVE))
+        DispatchMessage(&m);
+    out("post.lebt", npost);
+    a = CreateWindow("w32uPost", "", WS_CHILD, 0, 0, 10, 10, top, 0, hi, 0);
+    PostMessage(a, WM_QUIT, 5, 0);      /* WM_QUIT an ein eigenes Fenster  */
+    DestroyWindow(b);
+    for (i = 0; i < 20 && PeekMessage(&m, 0, 0, 0, PM_REMOVE) && m.message != WM_QUIT; i++)
+        ;
+    out("post.quit", m.message == WM_QUIT ? (long)m.wParam : -1);
+    DestroyWindow(a);
+    UnregisterClass("w32uPost", hi);
+
+    for (i = 0; i < 100; i++) {         /* viele Fenster, je vier Werte    */
+        viele[i] = CreateWindow("STATIC", "", WS_CHILD, 0, 0, 5, 5, top, 0, hi, 0);
+        SetProp(viele[i], "w32uA", (HANDLE)(0x10001 + i));
+        SetProp(viele[i], "w32uB", (HANDLE)(0x20001 + i));
+    }
+    for (di = i = 0; i < 100; i++)
+        di += GetProp(viele[i], "w32uA") == (HANDLE)(0x10001 + i) && GetProp(viele[i], "w32uB") == (HANDLE)(0x20001 + i);
+    out("prop.viele", di);
+    out("prop.weg", (long)RemoveProp(viele[50], "w32uA"));
+    out("prop.weg2", (long)GetProp(viele[50], "w32uA"));
+    out("prop.bleibt", (long)GetProp(viele[50], "w32uB"));
+    for (i = 0; i < 100; i++)
+        DestroyWindow(viele[i]);
+    di = 0;
+
+    memset(&v, 0, sizeof(v));           /* Ergebnis der Dialogprozedur     */
+    v.t.style = WS_POPUP;
+    v.t.cx = v.t.cy = 20;
+    d = CreateDialogIndirect(hi, &v.t, top, dlgerg);
+    out("dlg.erg.1", SendMessage(d, WM_USER + 1, 0, 0));
+    out("dlg.erg.2", SendMessage(d, WM_USER + 2, 0, 0));
+    DestroyWindow(d);
+
+    GetKeyboardState(ks);               /* SetKeyboardState                */
+    ks[VK_CAPITAL] = 1;
+    ks[VK_CONTROL] = 0x80;
+    out("tast.setzen", SetKeyboardState(ks));
+    out("tast.strg", GetKeyState(VK_CONTROL) < 0);
+    out("tast.fest", GetKeyState(VK_CAPITAL) & 1);
+    memset(ks, 0, sizeof(ks));
+    SetKeyboardState(ks);
+    out("tast.weg", GetKeyState(VK_CONTROL) < 0);
+
+    out("reg.neu", RegCreateKeyEx(HKEY_CURRENT_USER, "Software\\AT-DOS-Probe", 0, 0, 0, KEY_ALL_ACCESS, 0, &k, &di));
+    out("reg.neu.art", di);
+    RegCloseKey(k);
+    out("reg.da", RegCreateKeyEx(HKEY_CURRENT_USER, "Software\\AT-DOS-Probe", 0, 0, 0, KEY_ALL_ACCESS, 0, &k, &di));
+    out("reg.da.art", di);
+    RegCloseKey(k);
+    out("reg.weg", RegDeleteKey(HKEY_CURRENT_USER, "Software\\AT-DOS-Probe"));
+
+    CreateDirectory("W32UDIR", 0);      /* Dateiliste                      */
+    for (i = 0; i < 3; i++) {
+        wsprintf(t, "W32UDIR\\%s", i == 0 ? "A.TXT" : i == 1 ? "B.TXT" : "C.DAT");
+        f = CreateFile(t, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+        CloseHandle(f);
+    }
+    li = CreateWindow("LISTBOX", "", WS_CHILD | LBS_SORT, 0, 0, 100, 100, top, 0, hi, 0);
+    out("lb.dir", SendMessage(li, LB_DIR, 0, (LPARAM)"W32UDIR\\*.TXT"));
+    out("lb.dir.n", SendMessage(li, LB_GETCOUNT, 0, 0));
+    SendMessage(li, LB_GETTEXT, 0, (LPARAM)t);
+    outs("lb.dir.0", CharUpper(t));
+    out("lb.addfile", SendMessage(li, LB_ADDFILE, 0, (LPARAM)"W32UDIR\\C.DAT"));
+    out("lb.addfile.n", SendMessage(li, LB_GETCOUNT, 0, 0));
+    out("lb.dir.fehlt", SendMessage(li, LB_DIR, 0, (LPARAM)"W32UDIR\\*.XYZ"));
+    DestroyWindow(li);
+    DeleteFile("W32UDIR\\A.TXT");
+    DeleteFile("W32UDIR\\B.TXT");
+    DeleteFile("W32UDIR\\C.DAT");
+    RemoveDirectory("W32UDIR");
+}
+
 int PASCAL WinMain(HINSTANCE i, HINSTANCE v, LPSTR cmd, int show)
 {
     hi = i;
@@ -1159,6 +1277,7 @@ int PASCAL WinMain(HINSTANCE i, HINSTANCE v, LPSTR cmd, int show)
     rest();
     kombi();
     bilder();
+    nachtest();
     out("destroy", DestroyWindow(top));
     out("unreg", UnregisterClass("w32uTop", hi));
     outs("ende", "ja");

@@ -132,8 +132,11 @@ static void hw_stop(void)
 
 static int hw_ack(void)
 {
+    unsigned char s = (unsigned char)inp(base + 0x0C);
     inp(base + 0x0E);
-    return 1;
+    /* ES1688: die MPU-401 teilt den Interrupt (Mixer 40h); Bit 0-2 des
+       Status sagen, ob der Ton dabei war */
+    return !r40 || (s & 7) || !(caps & AUDCAP_MPU401);
 }
 
 /* ---- Mixer (4 Bit je Seite) ------------------------------------------ */
@@ -211,7 +214,7 @@ static int hw_probe(struct drv_req __far *r)
         r40 = 0x03;
         mix_w(0x40, r40);
         if (!has_opt(r->args, "NOMPU") && !arg(r->args, 'M') && inp(0x331) == 0xFF)
-            r40 = 0x3B;                 /* 330h frei: MPU-401 dort, ohne IRQ */
+            r40 = 0x5B;                 /* 330h frei: MPU-401 dort, IRQ des Tons */
     }
     scat(name, ver >= 0x6888 ? "ESS AudioDrive ES1688" : "ESS AudioDrive ES688");
     caps = AUDCAP_PCM | AUDCAP_REC;

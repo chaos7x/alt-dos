@@ -13,6 +13,7 @@
  */
 #define STRICT
 #include <windows.h>
+#include "../../osfree/athelp16.h"
 #include <commdlg.h>
 #include <string.h>
 
@@ -871,6 +872,9 @@ long FAR PASCAL WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
                 CloseClipboard();
             }
             return 0;
+        case AT_IDHELP:
+            AtHelp(h, HLP_CLIPBRD);
+            return 0;
         case ID_INFO:
             MessageBox(h, T("Zwischenablage - zeigt, was Ausschneiden und Kopieren\n"
                             "abgelegt haben, und speichert es als .CLP-Datei.",
@@ -926,6 +930,8 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     g_view = CreatePopupMenu();
     AppendMenu(mb, MF_POPUP, (UINT)g_view, T("&Anzeige", "&Display"));
     p = CreatePopupMenu();
+    AppendMenu(p, MF_STRING, AT_IDHELP, T("&Inhalt\tF1", "&Index\tF1"));
+    AppendMenu(p, MF_SEPARATOR, 0, 0);
     AppendMenu(p, MF_STRING, ID_INFO, "&Info...");
     AppendMenu(mb, MF_POPUP, (UINT)p, T("&Hilfe", "&Help"));
     h = CreateWindow("ClipbrdWndClass", T("Zwischenablage", "Clipboard"),
@@ -942,6 +948,8 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         Load(g_file);
     }
     while (GetMessage(&msg, NULL, 0, 0)) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F1)
+            AtHelp(h, HLP_CLIPBRD);
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }

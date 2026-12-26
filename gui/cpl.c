@@ -4,7 +4,7 @@
  * aus Windows 3.1) ausser den Grundmodulen braucht (docs/GUI-WIN16.md
  * „Stand: Systemsteuerung“): LZEXPAND (mit Entpacken des SZDD-Formats von
  * COMPRESS/EXPAND), VER (Dateien installieren), Comm- und WNet-Stummel,
- * installierbare Treiber (OpenDriver & Co. - es gibt keine), DlgDirList.
+ * DlgDirList (installierbare Treiber: idrv.c).
  * Eigener Code nach dem Verhalten, das die Windows-3.1-SDK beschreibt.
  */
 #include "gui.h"
@@ -454,12 +454,6 @@ WORD API WNetGetError(WORD FAR *e) { if (e) *e = 0; return 1; }
 WORD API WNetGetErrorText(WORD e, LPSTR p, WORD FAR *n) { (void)e; if (n && *n) p[0] = 0; return 1; }
 WORD API WNetConnectionDialog(HWND h, WORD t) { (void)h; (void)t; return 1; }
 
-WORD API OpenDriver(LPCSTR n, LPCSTR s, DWORD lp) { (void)n; (void)s; (void)lp; return 0; }
-LONG API CloseDriver(WORD h, DWORD a, DWORD b) { (void)h; (void)a; (void)b; return 0; }
-LONG API SendDriverMessage(WORD h, WORD m, DWORD a, DWORD b) { (void)h; (void)m; (void)a; (void)b; return 0; }
-WORD API GetDriverModuleHandle(WORD h) { (void)h; return 0; }
-WORD API GetNextDriver(WORD h, DWORD fl) { (void)h; (void)fl; return 0; }
-
 /* ---- kleine USER-Reste ---------------------------------------------- */
 void API ClipCursor(const RECT FAR *r) { (void)r; }
 BOOL API EqualRect(const RECT FAR *a, const RECT FAR *b)
@@ -489,61 +483,91 @@ HWND API ChildWindowFromPoint(HWND h, POINT p)
     return h;
 }
 
-/* DlgDirList: Liste mit Dateien des Musters (Verzeichnisteil wechselt das
-   aktuelle Verzeichnis), [Verzeichnisse] und [-x-] Laufwerke nach attr */
+/* LB_DIR/CB_DIR: Dateien des Musters (auch mit Verzeichnis davor),
+   [Verzeichnisse] und [-x-] Laufwerke nach attr -> Nummer des letzten
+   Eintrags oder -1. Win32-Programme bekommen lange Namen, wie sie sind,
+   Win16-Programme den DOS-Namen in Kleinbuchstaben. */
 #define LB_RESETCONTENT 0x0405
 #define LB_ADDSTRING    0x0401
 #define LB_GETCURSEL    0x0409
 #define LB_GETTEXT      0x040A
+#define CB_RESETCONTENT 0x040B
+#define CB_ADDSTRING    0x0403
 static struct fapi_dirent dd_e;
-static char dd_pat[80], dd_ln[24];
-short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
+static char dd_pat[80];
+static char __far dd_ln[260], __far dd_dir[FAPI_PATHLEN];
+BOOL API OemToAnsi(LPCSTR s, LPSTR d);
+LPSTR API AnsiLower(LPSTR s);
+static WORD dd_split(LPCSTR spec)               /* -> Laenge des Verzeichnisses */
 {
-    HWND lb = idl ? GetDlgItem(d, idl) : 0;
-    WORD i, x, k = 0;
+    WORD i, k = 0;
     for (i = 0; spec && spec[i]; i++)
         if (spec[i] == '\\' || spec[i] == ':')
             k = i + 1;
+    return k;
+}
+short dir_fill(HWND l, WORD attr, LPCSTR spec, int combo)
+{
+    WORD i, x, k = dd_split(spec), ln = w32_task(cur_task) ? FIND_LNAME : 0;
+    WORD add = combo ? CB_ADDSTRING : LB_ADDSTRING;
+    short r = -1;
+    fstrncpy(dd_dir, spec ? spec : "", FAPI_PATHLEN);
+    if (k < FAPI_PATHLEN)
+        dd_dir[k > 1 && dd_dir[k - 1] == '\\' && dd_dir[k - 2] != ':' ? k - 1 : k] = 0;
+    fstrncpy(dd_pat, spec && spec[k] ? spec + k : "*.*", sizeof(dd_pat));
+    for (i = 0; ; i++) {
+        fstrncpy(vi_a, dd_dir, FAPI_PATHLEN);   /* das Einfuegen kann ihn */
+        x = fapi_call(NK_FINDENTRY, (WORD)&dd_e, i | ln,        /* aendern */
+                      vi_a[0] ? (WORD)vi_a : 0);
+        if (NK_FAILED(x))
+            break;
+        x = 0;
+        if (dd_e.attr & 0x10) {
+            if (!(attr & 0x10) || (dd_e.name[0] == '.' && !dd_e.name[1]))
+                continue;
+            dd_ln[x++] = '[';
+        } else if ((attr & 0x8000u) || (dd_e.attr & 0x06 & ~attr) ||
+                   !wmatch(dd_pat, dd_e.name))
+            continue;
+        dd_e.name[250] = 0;
+        OemToAnsi(dd_e.name, dd_ln + x);
+        if (!ln)
+            AnsiLower(dd_ln);
+        if (x) {
+            x = fstrlen(dd_ln);
+            dd_ln[x] = ']'; dd_ln[x + 1] = 0;
+        }
+        r = (short)SendMessage(l, add, 0, (DWORD)(void FAR *)dd_ln);
+        if (r < 0)
+            return r;
+    }
+    if (attr & 0x4000)                          /* DDL_DRIVES           */
+        for (i = 0; i < 26; i++) {
+            if (NK_FAILED(DosQCurDirD(i, vi_b)))
+                continue;
+            dd_ln[0] = '['; dd_ln[1] = '-'; dd_ln[2] = (char)('a' + i);
+            dd_ln[3] = '-'; dd_ln[4] = ']'; dd_ln[5] = 0;
+            r = (short)SendMessage(l, add, 0, (DWORD)(void FAR *)dd_ln);
+        }
+    return r;
+}
+/* DlgDirList/DlgDirListComboBox: ein Verzeichnis im Muster wird das
+   aktuelle, ids zeigt es an */
+short dir_list(HWND d, LPSTR spec, short id, short ids, WORD attr, int combo)
+{
+    HWND lb = id ? GetDlgItem(d, id) : 0;
+    WORD x, k = dd_split(spec);
     if (k) {
         fstrncpy(vi_a, spec, FAPI_PATHLEN);
         vi_a[k > 1 && vi_a[k - 1] == '\\' && vi_a[k - 2] != ':' ? k - 1 : k] = 0;
         if (NK_FAILED(DosChDir(vi_a)))
             return 0;
-    }
-    fstrncpy(dd_pat, spec && spec[k] ? spec + k : "*.*", sizeof(dd_pat));
-    if (spec && k)
+        fstrncpy(dd_pat, spec[k] ? spec + k : "*.*", sizeof(dd_pat));
         fstrncpy(spec, dd_pat, 80);
+    }
     if (lb) {
-        SendMessage(lb, LB_RESETCONTENT, 0, 0);
-        for (i = 0; ; i++) {
-            x = fapi_call(NK_FINDENTRY, (WORD)&dd_e, i, 0);
-            if (NK_FAILED(x))
-                break;
-            if (dd_e.attr & 0x10) {
-                if (!(attr & 0x10) || (dd_e.name[0] == '.' && !dd_e.name[1]))
-                    continue;
-                dd_ln[0] = '[';
-                fstrncpy(dd_ln + 1, dd_e.name, 20);
-                x = fstrlen(dd_ln);
-                dd_ln[x] = ']'; dd_ln[x + 1] = 0;
-            } else {
-                if ((attr & 0x8000u) || (dd_e.attr & 0x06 & ~attr) ||
-                    !wmatch(dd_pat, dd_e.name))
-                    continue;
-                fstrncpy(dd_ln, dd_e.name, sizeof(dd_ln));
-            }
-            for (x = 0; dd_ln[x]; x++)
-                if (dd_ln[x] >= 'A' && dd_ln[x] <= 'Z') dd_ln[x] += 32;
-            SendMessage(lb, LB_ADDSTRING, 0, (DWORD)(void FAR *)dd_ln);
-        }
-        if (attr & 0x4000)                      /* DDL_DRIVES           */
-            for (i = 0; i < 26; i++) {
-                if (NK_FAILED(DosQCurDirD(i, vi_b)))
-                    continue;
-                dd_ln[0] = '['; dd_ln[1] = '-'; dd_ln[2] = (char)('a' + i);
-                dd_ln[3] = '-'; dd_ln[4] = ']'; dd_ln[5] = 0;
-                SendMessage(lb, LB_ADDSTRING, 0, (DWORD)(void FAR *)dd_ln);
-            }
+        SendMessage(lb, combo ? CB_RESETCONTENT : LB_RESETCONTENT, 0, 0);
+        dir_fill(lb, attr, spec, combo);
     }
     if (ids) {
         DosQCurDir(vi_b);                       /* mit Laufwerk          */
@@ -552,6 +576,10 @@ short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
         SetDlgItemText(d, ids, vi_b);
     }
     return 1;
+}
+short API DlgDirList(HWND d, LPSTR spec, short idl, short ids, WORD attr)
+{
+    return dir_list(d, spec, idl, ids, attr, 0);
 }
 
 /* Auswahl der Liste -> Name (Verzeichnis mit '\', Laufwerk mit ':');

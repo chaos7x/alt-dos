@@ -11,6 +11,7 @@
 /* #define GERMAN */
 
 #include <windows.h>
+#include "../athelp16.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>

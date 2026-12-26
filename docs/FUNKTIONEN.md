@@ -160,10 +160,12 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   nur bei Bedarf, proportionale Beschriftungen in Dialogen, Zuordnungen
   Dokument → Programm aus WIN.INI, Symbole zwischen Gruppen ziehen;
   MMSYSTEM mit sndPlaySound, MessageBeep-Klängen und waveOut über die
-  Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, MCI
+  Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, midiIn (6.8,
+  mit echtem MIDI-Gerät nicht getestet, `docs/MULTIMEDIA.md`),
+  einstellbarer MIDI-Mapper (6.8, Systemsteuerung), MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
   RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
-  Video für Windows 1.1, ohne Dekompressoren) – Medienwiedergabe und
+  Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienwiedergabe und
   Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
@@ -237,7 +239,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   können Ordner aus einem Baum wählen lassen, Pfade und Bézierkurven zeichnen
   und EMF-Bilder aufzeichnen, die auch andere Programme lesen. WinZip 6.3,
   HTML Notepad und elf weitere wie PolyView, UltraEdit und WinImage 3.0 sind
-  bedient (`docs/WIN32S.md` „Stand C1 und C2“ bis „Stand C4“)
+  bedient (`docs/WIN32S.md` „Stand C1 und C2“ bis „Nachtest in 86Box“). Mit der
+  eigenen `WING32.DLL` laufen Spiele und Abspieler, die WinG brauchen
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich
@@ -307,7 +310,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM),
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
   Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
-  Tastenkürzel abspielen)
+  Tastenkürzel abspielen), Objekt-Manager (`PACKAGER.EXE`, eine Datei oder
+  einen Befehl als Symbol in ein Dokument einfügen, OLE 2),
+  Schreibprogramm (`WRITE.EXE`, Schriften, Absätze, Bilder, Kopf-/Fußzeile,
+  Drucken, liest und schreibt `.WRI`)
 - Serieller Empfang mit Puffer (6.8, 26.12.2026): COM1–COM4 sammeln über den
   Interrupt je 4 KB, 16550 mit Warteschlange, auf Wunsch RTS/CTS
   (`docs/TREIBER.md` „Serielle Anschlüsse“)
@@ -420,7 +426,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Themas; Win16-Programme rufen sie über `WinHelp()` (F1) auf, die
   Aufträge holt WINHELP mit der Kernfunktion `GnHelpReq` ab; Aufruf von
   Hand `WINHELP datei [-i nummer | -k stichwort]`; Makros der Themen
-  (Office-Ratgeber) seit 23.12.2026 – `docs/WINHELP.md`
+  (Office-Ratgeber) seit 23.12.2026 – `docs/WINHELP.md`. Seit 6.8 eigene
+  Hilfe zu allen Programmen der Oberfläche, deutsch und englisch, über F1
+  oder das Menü „Hilfe“ (`ATDOSDE.HLP`/`ATDOSEN.HLP`, Diskette 7,
+  Texte in `hlp/`, Übersetzer `tools/mkhlp.py`, ebenda „Eigene Hilfe“)
 - Task-Manager (`TASKMGR.EXE`, 6.6, eigener Entwurf nach dem Vorbild von
   Windows NT, FX-Prozess): **Strg+Umschalt+Esc** in der Oberfläche öffnet
   ihn (läuft er schon, kommt er nach vorn; ebenso Strg+Esc, Alt+Tab
@@ -1730,14 +1739,14 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Partition samt Dateisystem in den freien Platz dahinter wachsen, ohne
   Datenverlust (C: beim Neustart). Alles wird erst vorgemerkt, lässt sich
   zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
-  Gruppe „Verwaltung“ (neue Installationen), Diskette 6 (`docs/WERKZEUGE.md`
+  Gruppe „Verwaltung“ (neue Installationen), Diskette 7 (`docs/WERKZEUGE.md`
   „DISKMAN“).
 - `DEVMGR` (6.7, 24.12.2026), der Geräte-Manager der Oberfläche: was im
   Rechner steckt als Baum – nach Typ, nach Verbindung oder nach
   Ressourcen –, Geräte ohne Treiber unter „Andere Geräte“; Eigenschaften
   mit Treiberdatei, E/A-Bereichen, IRQ, DMA und wer sie mitbenutzt. Zeigt
   nur an, geändert wird nichts. Gruppe „Verwaltung“ und Systemsteuerung,
-  „System“, Diskette 6
+  „System“, Diskette 7
   (`docs/WERKZEUGE.md` „DEVMGR“).
 - `CFGEDIT` (6.8, 26.12.2026) bearbeitet die CONFIG.SYS im Fenster: ein
   Eintrag je Zeile mit Kästchen zum Abschalten, Erklärung aus der Datei,
@@ -2417,7 +2426,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 75 | DosJoin (intern) | BX = Laufwerk, CX = leeres Verzeichnis (wird angelegt, wenn es fehlt) oder 0 (aufheben) → 0, FAPI_ERROR, FAPI_ERR_INUSE, FAPI_ERR_DENIED (nicht leer) |
 | 76 | DosQJoin (intern) | BX = Laufwerk, CX = Puffer → "C:\CDROM" oder FAPI_ERROR |
 | 77 | DosCacheInfo (intern) | BX = struct fapi_cacheinfo, CX = Größe (0 = 5.0) → Größe des Platten-Caches (KB), Frist für verzögertes Schreiben (s), Treffer/Fehltreffer, ungeschriebene Blöcke; ab CX = 18 Mindest-/Höchstgröße des dynamischen Caches |
-| 79 | Aud*            | Ton (FAPI_AUDIO), BX = Unterfunktion: AudOpen (CX = struct fapi_audfmt: Rate, Kanäle, Bits; Bits | `AUD_SMALL` = kurzer Puffer, Abschnitte ~1/32 s statt 4 KB, `AUD_NOWAIT` = AudWrite wartet nie, was nicht passt, fällt weg – für DOS-Boxen), AudWrite (CX = Puffer, DX = Länge, wartet auf Platz), AudDrain, AudClose, AudMixer (CX = Regler, DX = 0–100 oder FFFFh), AudInfo (Name der Karte), AudCaps, FmOpen/FmWrite (OPL-Register direkt)/FmClose, MidiOpen/MidiWrite (rohe MIDI-Bytes)/MidiClose, AweCmd (AUD_AWE, CX = struct fapi_awecmd: SoundFont-Bank laden – Info, Zonen, Presets, Samples), Aufnahme (6.6, `AUDCAP_REC`): AudRecOpen (Format wie AudOpen), AudRead (CX = Puffer, DX = Länge → Bytes, wartet auf den ersten vollen Abschnitt), AudRecClose (→ verlorene Abschnitte) – einer zur Zeit, solange er aufnimmt, spielt niemand. Zu hören ist das Programm der Vordergrund-Sitzung, sonst das zuletzt geöffnete; die anderen laufen stumm im Echtzeittempo weiter |
+| 79 | Aud*            | Ton (FAPI_AUDIO), BX = Unterfunktion: AudOpen (CX = struct fapi_audfmt: Rate, Kanäle, Bits; Bits | `AUD_SMALL` = kurzer Puffer, Abschnitte ~1/32 s statt 4 KB, `AUD_NOWAIT` = AudWrite wartet nie, was nicht passt, fällt weg – für DOS-Boxen), AudWrite (CX = Puffer, DX = Länge, wartet auf Platz), AudDrain, AudClose, AudMixer (CX = Regler, DX = 0–100 oder FFFFh), AudInfo (Name der Karte), AudCaps, FmOpen/FmWrite (OPL-Register direkt)/FmClose, MidiOpen/MidiWrite (rohe MIDI-Bytes)/MidiClose, AweCmd (AUD_AWE, CX = struct fapi_awecmd: SoundFont-Bank laden – Info, Zonen, Presets, Samples), Aufnahme (6.6, `AUDCAP_REC`): AudRecOpen (Format wie AudOpen), AudRead (CX = Puffer, DX = Länge → Bytes, wartet auf den ersten vollen Abschnitt), AudRecClose (→ verlorene Abschnitte) – einer zur Zeit, solange er aufnimmt, spielt niemand; MIDI-Eingang (6.8, `AUDCAP_MIDIIN`): AudMidiInOpen, AudMidiRead (CX = Puffer, DX = Länge → Bytes, wartet nie), AudMidiInClose (→ verlorene Bytes). Zu hören ist das Programm der Vordergrund-Sitzung, sonst das zuletzt geöffnete; die anderen laufen stumm im Echtzeittempo weiter |
 | 80 | DosQTicks       | → Systemtakt (100 Hz), untere 16 Bit – Zeitmessung für Spieler und Spiele |
 | 81 | DosBusInfo (intern) | BX = 0 PCI-Gerät / 1 Belegungsliste / 2 ISA-PnP-Gerät, CX = Nummer, DX = struct fapi_pcidev, fapi_res bzw. fapi_pnpdev → 0, FAPI_ERROR am Ende (MSD) |
 | 83 | VioVesa         | BX = 0 (`VESA_MODE`): CX = n → n-ter brauchbare VESA-Modus mit linearem Bildspeicher (8/15/16/24/32 Bit, bis 16 MB Bild, bis 11.12.2026 3,4 MB) oder bei VBE 1.2 mit 64-KB-Fenster (ohne 24 Bit; `model` Bit 7 = `VESA_BANKED`; ab 6.6 meldet ein „16-Bit“-Modus mit 5 Bit Grün als 15) in `struct fapi_vesamode` bei DX (Nummer, Breite, Höhe, Byte je Zeile, Bit, Farbmodell, Bildspeicher der Karte, VBE-Version), Fehler hinter dem letzten; BX = 1 (`VESA_SET`): CX = Modusnummer einstellen (DX wie oben). Danach VioGetPhysBuf = 64-KB-Fenster aufs Bild, VioSetPlane(n) = n-ter 64-KB-Abschnitt, VioSetPal für 8 Bit, VioSetGfx(0) = zurück auf Text. Sitzungswechsel sichert das Bild, im Hintergrund zeichnet das Programm in den Puffer; BX = 2 (`VESA_SETNS`, 6.6): wie VESA_SET ohne Sicherung (kein Puffer fürs ganze Bild) – hinten scheitert VioSetPlane, das erste danach liefert 1 = alles neu zeichnen (die GUI) |
@@ -2920,11 +2929,11 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd6.img (je 1,44 MB),
+    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd7.img (je 1,44 MB),
                     #    build/atdos-cd.iso, build/atdos-hd.img und build/atdos-hd600.vhd
 
 Verteilt wird AT-DOS wie MS-DOS 6 auf **Setup-Disketten** – inzwischen
-sechs – oder als Setup-CD (unten). Aufteilung (Stand 23.12.2026,
+sieben – oder als Setup-CD (unten). Aufteilung (Stand 26.12.2026,
 maßgeblich sind die Listen in build.sh):
 
 | Diskette | Inhalt |
@@ -2935,6 +2944,7 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
@@ -2975,12 +2985,12 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    (VirtIO-Dienste); eine erkannte Matrox (MGA) seit 22.12.2026 aktiv; Box-Module immer; Dateisysteme ISO9660 aktiv, die übrigen
    als REM (HPFS aktiv bei Umwandeln oder HPFS-Ziel, EXT aktiv, wenn SETUP es geladen hat). In QEMU mit RTL8139: 5,4 statt 7,9 KB.
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
-3. Diskette 1 kopieren, die Disketten 2 bis 5 der Reihe nach anfordern
+3. Diskette 1 kopieren, die Disketten 2 bis 7 der Reihe nach anfordern
    und kopieren (Fortschrittsbalken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
-`\DISK6` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
+`\DISK7` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
 `\DISK2\SETUP.ID` und kopiert alles ohne Diskettenwechsel. Die CD
 startet per El Torito **ohne Diskettenabbild** wie Windows NT: der
 Startblock `boot/cdboot.asm` (2 KB, 286-Code) liest ISO 9660 per INT 13h/42h

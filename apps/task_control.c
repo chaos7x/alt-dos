@@ -14,6 +14,7 @@
  *   Anschluesse   COM1-COM4 -> WIN.INI [ports] + DosComCtl
  *   Desktop, Schriftarten, Cursor  eigenes Programm CTLDESK.EXE (seit 6.8)
  *   Konsole, Dienste  in CTLSYS.EXE, Geraete ruft DEVMGR.EXE (seit 6.8)
+ *   MIDI-Mapper  eigenes Programm CTLMIDI.EXE (seit 6.8)
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
@@ -26,12 +27,13 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "country.h"
 
 #ifdef CPU386
-#define NAPP    17
+#define NAPP    18
 #else
-#define NAPP    16                      /* ohne Geraete-Manager           */
+#define NAPP    17                      /* ohne Geraete-Manager           */
 #endif
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
@@ -56,6 +58,7 @@ static const char *const app_name[NAPP] = {
 #ifdef CPU386
     "Ger\xE4te",
 #endif
+    "MIDI-Mapper",
 };
 /* Erklaerung in der Statuszeile */
 static const char *const app_info[NAPP] = {
@@ -82,6 +85,7 @@ static const char *const app_info[NAPP] = {
 #ifdef CPU386
     "Zeigt Ger\xE4te und ihre Treiber.",
 #endif
+    "Verteilt MIDI-Kan\xE4le auf Ger\xE4te und Kl\xE4nge.",
 };
 
 #include "ctl_util.c"                   /* Hilfen, auch fuer CTLSYS.EXE   */
@@ -1290,7 +1294,7 @@ static void a_druck(void)
 static void run_app(const char *cmd)            /* Bereich als eigenes Programm */
 {
     if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
-        GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Diskette 6).",
+        GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Disk. 6 oder 7).",
                       "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
 }
 
@@ -1318,6 +1322,7 @@ static void open_app(short i)
 #ifdef CPU386
     case 16: run_app("DEVMGR.EXE"); break;
 #endif
+    case NAPP - 1: run_app("CTLMIDI.EXE"); break;
     default: cpl_open(hmain, i - NAPP); break;
     }
 }
@@ -1529,6 +1534,8 @@ void main(void)
     GuiAppendMenu(mset, 0, ID_ENDE, "&Beenden");
     GuiAppendMenu(mb, MF_POPUP, mset, "&Einstellungen");
     m2 = GuiCreatePopupMenu();
+    GuiHelpMenu(m2, HLP_CONTROL, 1);
+    GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, 0, ID_INFO, "&Info...");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);

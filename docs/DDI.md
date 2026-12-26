@@ -48,7 +48,7 @@ die Klassen unten setzen darauf auf.
 
 **Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
 `DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
-mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.3).
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.4).
 Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
@@ -347,6 +347,9 @@ bestätigen das – kein neuer Auftrag, keine Änderung an FAPI, Box oder
 Oberfläche. Gemeinsames steht in `drivers/audlib.h`; `DH_AUDREG` mit
 BX = 1 fragt, ob schon ein anderer Tontreiber gemeldet ist
 (`docs/TREIBER.md` „Ältere Soundkarten“).
+**Ton-DDI 1.1** (6.8, 26.12.2026): MIDI-Eingang mit `AR_MIDIIN` (16) und
+`AR_MIDIREAD` (17), gemeldet durch `AUDCAP_MIDIIN`; ein Treiber ohne
+Eingang ändert nichts.
 **CD-Audio**: `DRV_CDAUDIO` mit `drivers/cdaudio.h` in allen
 CD-fähigen Plattentreibern, `DRVF_CDAUDIO` in `DRV_INFO` – festgeschrieben.
 Nachtrag für 6.7 (24.12.2026, Treiberschnittstelle 1.2): Unterbefehl

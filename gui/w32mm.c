@@ -687,6 +687,7 @@ static DWORD __far __cdecl p_EnumPrinters(DWORD fl, DWORD name, DWORD lev, DWORD
 const struct w32imp __far w32_mmtab[] = {       /* WINMM                  */
     F("PlaySoundA", m_PlaySound, 3),
     F("PlaySound", m_PlaySound, 3),
+    F("#2", m_PlaySound, 3),            /* aeltere Importbibliotheken     */
     F("sndPlaySoundA", m_sndPlaySound, 2),
     F("mciSendCommandA", m_mciSendCommand, 4),
     F("waveOutOpen", m_waveOutOpen, 6),

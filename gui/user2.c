@@ -467,11 +467,16 @@ short API GetClipboardFormatName(WORD fmt, LPSTR buf, short n)
 void API GetCaretPos(POINT FAR *p) { p->x = ct_x; p->y = ct_y; }
 
 /* ---- Fenster-Eigenschaften (SetProp/GetProp): Name als Atom, eine
-   Tabelle fuer alle Fenster in eigenem Segment ----------------------- */
-#define NPROP 256
-struct prop { HWND h; WORD atom, val; };
+   Tabelle fuer alle Fenster in eigenem Segment. Je Fenster eine Kette in
+   der Reihenfolge des Anlegens, damit GetProp nicht alles absucht.
+   Delphi legt je Fenster vier an (zwei Namen mit je 32 Bit): mit 256
+   Plaetzen fanden sich Steuerelemente ab etwa 64 Fenstern nicht mehr ---- */
+#define NPROP 1278                      /* 1..NPROP, mit PHEAD 8 KB      */
+struct prop { WORD next, atom, val; };
 static WORD prop_sel;
-#define PROP(i) (((struct prop FAR *)MKFP(prop_sel, 0))[i])
+#define PHEAD(i) (((WORD FAR *)MKFP(prop_sel, 0))[i])   /* je Fenster     */
+#define PFREE    PHEAD(NWMAX + 1)                       /* freie Plaetze  */
+#define PROP(i) (((struct prop FAR *)MKFP(prop_sel, (NWMAX + 2) * 2 - sizeof(struct prop)))[i])
 static WORD prop_key(LPCSTR s, int add)
 {
     WORD API GlobalAddAtom(LPCSTR s);
@@ -480,59 +485,74 @@ static WORD prop_key(LPCSTR s, int add)
         return OFFOF(s);
     return add ? GlobalAddAtom(s) : GlobalFindAtom(s);
 }
-static short prop_find(HWND h, WORD a)
+/* Platz der Eigenschaft oder 0; h: gueltiges Fenster (WI bis NWMAX)     */
+static WORD prop_find(HWND h, WORD a)
 {
-    short i;
-    if (!prop_sel || !a)
-        return -1;
-    for (i = 0; i < NPROP; i++)
-        if (PROP(i).h == h && PROP(i).atom == a)
-            return i;
-    return -1;
+    WORD i;
+    if (!prop_sel || !a || h < 0x4000u || WI(h) > NWMAX)
+        return 0;
+    for (i = PHEAD(WI(h)); i && PROP(i).atom != a; i = PROP(i).next)
+        ;
+    return i;
 }
 BOOL API SetProp(HWND h, LPCSTR name, WORD v)
 {
-    WORD a = prop_key(name, 1);
-    short i = prop_find(h, a);
+    WORD a = prop_key(name, 1), i, k;
+    WORD FAR *p;
     if (!a || !wptr(h))
         return 0;
-    if (!prop_sel && (prop_sel = seg_new(NPROP * sizeof(struct prop))) == 0)
-        return 0;
-    if (i < 0)
-        for (i = 0; i < NPROP && PROP(i).h; i++)
+    if (!prop_sel) {
+        if ((prop_sel = seg_new((NWMAX + 2) * 2 + NPROP * sizeof(struct prop))) == 0)
+            return 0;
+        for (i = 1; i < NPROP; i++)
+            PROP(i).next = i + 1;
+        PFREE = 1;
+    }
+    i = prop_find(h, a);
+    if (!i) {
+        if ((i = PFREE) == 0)
+            return 0;
+        PFREE = PROP(i).next;
+        PROP(i).next = 0;
+        PROP(i).atom = a;
+        for (p = &PHEAD(WI(h)); (k = *p) != 0; p = &PROP(k).next)
             ;
-    if (i >= NPROP)
-        return 0;
-    PROP(i).h = h;
-    PROP(i).atom = a;
+        *p = i;                         /* hinten an die Kette           */
+    }
     PROP(i).val = v;
     return 1;
 }
 WORD API GetProp(HWND h, LPCSTR name)
 {
-    short i = prop_find(h, prop_key(name, 0));
-    return i < 0 ? 0 : PROP(i).val;
+    WORD i = prop_find(h, prop_key(name, 0));
+    return i ? PROP(i).val : 0;
 }
 WORD API RemoveProp(HWND h, LPCSTR name)
 {
-    short i = prop_find(h, prop_key(name, 0));
-    WORD v;
-    if (i < 0)
+    WORD i = prop_find(h, prop_key(name, 0));
+    WORD FAR *p;
+    if (!i)
         return 0;
-    v = PROP(i).val;
-    PROP(i).h = 0;
-    return v;
+    for (p = &PHEAD(WI(h)); *p != i; p = &PROP(*p).next)
+        ;
+    *p = PROP(i).next;
+    PROP(i).next = PFREE;
+    PFREE = i;
+    return PROP(i).val;
 }
 /* beim Zerstoeren des Fensters (Windows verlangt RemoveProp vorher -
    bleibt etwas stehen, traefe es sonst ein spaeteres Fenster gleicher
    Nummer) */
 void prop_drop(HWND h)
 {
-    short i;
-    if (prop_sel)
-        for (i = 0; i < NPROP; i++)
-            if (PROP(i).h == h)
-                PROP(i).h = 0;
+    WORD i, k;
+    if (!prop_sel || (i = PHEAD(WI(h))) == 0)
+        return;
+    for (k = i; PROP(k).next; k = PROP(k).next)
+        ;
+    PROP(k).next = PFREE;               /* ganze Kette frei              */
+    PFREE = i;
+    PHEAD(WI(h)) = 0;
 }
 HWND API SetSysModalWindow(HWND h) { (void)h; return 0; }
 /* Schlangen haben feste Groesse - Wunsch angenommen */
@@ -1158,7 +1178,23 @@ void API GetKeyboardState(BYTE FAR *k)
     for (i = 0; i < 256; i++)
         k[i] = (BYTE)(GetKeyState(i) >> 8 ? 0x80 : 0) | (BYTE)(GetKeyState(i) & 1);
 }
-void API SetKeyboardState(BYTE FAR *k) { (void)k; }
+/* Tastenstand des Programms selbst setzen: gilt fuer GetKeyState, bis es die
+   naechste Taste oder Maustaste abholt (user_get_msg). TMaskEdit (Delphi)
+   schickt sich so Umschalt+Strg+Pfeil und lief ohne in eine Endlosschleife */
+static BYTE __far ks_tab[256];
+extern BYTE ks_own;
+short ks_get(short vk)
+{
+    BYTE b = vk >= 0 && vk < 256 ? ks_tab[vk] : 0;
+    return ((b & 0x80) ? 0x8000 : 0) | (b & 1);
+}
+void API SetKeyboardState(BYTE FAR *k)
+{
+    if (cur_task < 0)
+        return;
+    fmemcpy(ks_tab, k, 256);
+    ks_own = (BYTE)(cur_task + 1);
+}
 BOOL API GetInputState(void) { return 0; }
 BOOL API IsCharUpper(BYTE c)
 {
@@ -1236,14 +1272,13 @@ extern char fbuf[264];                  /* krnl.c, Arbeitspuffer         */
 short API EnumProps(HWND h, DWORD proc)
 {
     WORD API GlobalGetAtomName(WORD a, LPSTR s, short n);
-    short i, r = -1;
-    WORD w[4];
-    if (!prop_sel || !proc)
+    short r = -1;
+    WORD w[4], i, k;
+    if (!prop_sel || !proc || h < 0x4000u || WI(h) > NWMAX)
         return -1;
-    for (i = 0; i < NPROP; i++) {
+    for (i = PHEAD(WI(h)); i; i = k) {
         LPCSTR nm;
-        if (PROP(i).h != h)
-            continue;
+        k = PROP(i).next;               /* der Rueckruf darf entfernen   */
         if (PROP(i).atom >= 0xC000 && GlobalGetAtomName(PROP(i).atom, fbuf, 64))
             nm = (LPCSTR)fbuf;
         else
@@ -1900,4 +1935,28 @@ void taskmgr_key(void)
         }
     }
     WinExec(k_tmexe, 1);
+}
+
+/* Fenster geht: seine wartenden Nachrichten verfallen (Windows raeumt die
+   Schlange beim Zerstoeren). Die Platznummer - und damit der Griff - wird
+   gleich wieder vergeben: Firm Plan 32 schloss den naechsten Dialog mit dem
+   CM_RELEASE des vorigen (26.12.2026). Griff 1 verwirft user_get_msg */
+void q_purge(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    int t = w ? w->task : -1;
+    struct wtask *k;
+    WORD i;
+    if (t < 0 || !wt[t].used)
+        return;
+    k = &wt[t];
+    for (i = k->qh; i != k->qt; i = (i + 1) % NQ)
+        if (TQ(k)[i].hwnd == h) {
+            if (TQ(k)[i].message == 0x0012 && !k->quit) {
+                k->quit = 1;            /* WM_QUIT an das eigene Haupt-  */
+                k->quitcode = TQ(k)[i].wParam;  /* fenster gilt trotzdem  */
+            }                           /* (News Xpress endete nie)       */
+            TQ(k)[i].hwnd = 1;
+            TQ(k)[i].message = 0;
+        }
 }

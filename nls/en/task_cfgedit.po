@@ -55,15 +55,6 @@ msgstr "CONFIG.SYS could not be written. The old version is in CONFIG.BAK."
 msgid "Die ─nderungen sind nicht gespeichert. Verwerfen?"
 msgstr "The changes have not been saved. Discard?"
 
-msgid ""
-"Leertaste oder Klick auf das KΣstchen: ein- oder abschalten\n"
-"Eingabe oder Doppelklick: Σndern\n"
-"Einfg: neu,  Entf: l÷schen\n"
-"Strg+Pfeil: nach oben oder unten\n"
-"\n"
-"Treiber lΣdt AT-DOS in der Reihenfolge der Zeilen, BASEDEV= zuerst."
-msgstr "Space or click on the box: turn on or off\nEnter or double-click: edit\nIns: new,  Del: delete\nCtrl+arrow: move up or down\n\nAT-DOS loads drivers in the order of the lines, BASEDEV= first."
-
 msgid "CFGEDIT läuft nur in der Oberfläche (GUI); in der Befehlszeile: EDIT \\CONFIG.SYS\r\n"
 msgstr "CFGEDIT runs only in the graphical interface (GUI); use EDIT \\CONFIG.SYS\r\n"
 
