@@ -508,8 +508,9 @@ Programm (Programm-Manager) lief – `docs/GUI-NATIV.md`.
 
 `COMCTL32.DLL` hat jetzt auch die vier Steuerelemente, die ein Programm für
 Windows 95 fast immer benutzt. Eigener Code nach der veröffentlichten
-Beschreibung, die DLL wächst von 41 auf 99 KB. **Mit einem fremden Programm
-ist das noch nicht geprüft**, nur mit dem eigenen Prüfprogramm.
+Beschreibung, die DLL wächst von 41 auf 99 KB. **Liste und Baum
+sind noch mit keinem fremden Programm geprüft**, nur mit dem eigenen
+Prüfprogramm; die Karten auch mit NCSA Mosaic.
 
 | Datei | Klasse | Inhalt |
 |---|---|---|
