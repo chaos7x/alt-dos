@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Eine QEMU-Maschine ueber die Tastatur bedienen und ihre Ausgabe pruefen
 (Debugport E9h), fuer shelltest.py und cmdtest.py."""
-import re, shutil, socket, struct, subprocess, tempfile, time
+import os, re, shutil, socket, struct, subprocess, tempfile, time
 
 # Taste je Zeichen, QEMU nennt US-Namen
 M = {' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
@@ -36,14 +36,14 @@ class Maschine:
         self.T = tempfile.mkdtemp()
         self.bad = self.at = 0
 
-    def start(self, *opt):
+    def start(self, *opt, bis='>'):
         mon = self.T + '/mon'
         self.q = subprocess.Popen(
             ['qemu-system-i386', '-display', 'none', '-net', 'none',
              '-no-reboot', '-debugcon', f'file:{self.T}/log',
              '-monitor', f'unix:{mon},server,nowait', *opt],
             stderr=subprocess.DEVNULL)
-        self.wait('>', 'Start')
+        self.wait(bis, 'Start')
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(mon)
 
@@ -79,6 +79,27 @@ class Maschine:
         for c in line:
             lo = c.lower()
             self.keys(('shift-' if c != lo else '') + M.get(lo, lo))
+
+    def bild(self):
+        """das Textbild der Karte, wo der Debugport nichts sieht (EDIT)"""
+        f = self.T + '/bild'
+        self.s.sendall(f'pmemsave 0xb8000 4000 "{f}"\n'.encode())
+        for _ in range(40):
+            time.sleep(.05)
+            if os.path.exists(f) and os.path.getsize(f) == 4000:
+                break
+        d = open(f, 'rb').read()
+        os.remove(f)
+        return '\n'.join(d[z:z + 160:2].decode('cp437').rstrip()
+                         for z in range(0, 4000, 160))
+
+    def sieht(self, want, what, sek=10):
+        for _ in range(sek * 5):
+            b = self.bild()
+            if re.search(want, b):
+                return
+            time.sleep(.1)
+        self.fehler(f'{what}: "{want}" fehlt im Bild\n{b}')
 
     def cmd(self, line, want, what=None):
         self.type(line)

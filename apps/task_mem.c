@@ -153,7 +153,7 @@ static void classify(void)
         "  ------------  -------  --------  --------  --------  --------\n");
     for (i = 0; i < 255; i++) {
         unsigned long c;
-        if (DosProc(PROC_INFO3, i, &q) == FAPI_ERROR)
+        if (FAPI_FAILED(DosProc(PROC_INFO3, i, &q)))
             break;                      /* hinter dem letzten Platz      */
         if (!q.p2.p.state || q.p2.p.kind == 3)
             continue;                   /* frei, Thread eines Programms  */
@@ -240,7 +240,7 @@ void main(void)
             rows--;
     }
 
-    if (DosMemInfo(&mi) == FAPI_ERROR) {
+    if (FAPI_FAILED(DosMemInfo(&mi))) {
         put("DosMemInfo fehlgeschlagen.\n");
         return;
     }

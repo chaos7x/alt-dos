@@ -220,6 +220,29 @@ int vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
     return r;
 }
 
+/* belegte Seiten nach Art; Abbild und erster Stapel stehen fest */
+void vm_count(struct vm *vm, struct nk_procstat *s)
+{
+    struct list *p;
+    mutex_lock(&vm->lock);
+    for (p = vm->regions.next; p != &vm->regions; p = p->next) {
+        struct region *r = reg(p);
+        uint32_t a, *own = r->src || r->vn ? &s->data_pages :
+                           r->hi == USER_HI ? &s->stack_pages : &s->alloc_pages;
+        if (r->vn) {
+            s->file = r->vn->n.id;
+            s->volume = r->vn->vol->letter;
+        }
+        for (a = r->lo; (a = hal_as_next(&vm->as, a, r->hi)) < r->hi;
+             a += PAGE_SIZE) {
+            unsigned fl;
+            hal_as_get(&vm->as, a, &fl);
+            ++*(fl & HP_SHARED ? &s->code_pages : own);
+        }
+    }
+    mutex_unlock(&vm->lock);
+}
+
 /* Seite des Abbilds, off Byte hinter r->lo; bei Dateien gehalten (*cp) */
 static int image_page(struct region *r, uint32_t off, uint32_t *phys,
                       struct cpage **cp)
@@ -311,10 +334,12 @@ out:
     return rc;
 }
 
-void vm_destroy(struct vm *vm)          /* niemand benutzt ihn mehr */
+void vm_destroy(struct vm *vm)          /* nur noch vm_count kann kommen */
 {
+    mutex_lock(&vm->lock);
     while (!list_empty(&vm->regions))
         drop(vm, reg(vm->regions.next));
+    mutex_unlock(&vm->lock);
     hal_as_free(&vm->as);
 }
 

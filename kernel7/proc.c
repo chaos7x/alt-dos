@@ -19,6 +19,8 @@ struct elf_seg {
 };
 
 uint32_t nprocs;
+static uint32_t last_id;
+uint32_t freed_pages;                   /* aus dem Abbild zurueckgegeben */
 static uint8_t no_programs;
 static struct list procs = { &procs, &procs };
 static struct kcache proc_cache = { .size = sizeof(struct process) };
@@ -205,15 +207,13 @@ int32_t proc_start(const struct start *s, struct process **out)
         kfree(p);
         goto ende;
     }
-    f = hal_irq_save();
-    nprocs++;
-    list_add_tail(&procs, &p->all);
-    hal_irq_restore(f);
     p->master = s->tied ? current->proc : 0;
     p->k.refs = 2;                      /* der Rufer und die Threads */
     p->k.kind = KO_PROC;
     p->k.wo = &p->done;
-    p->filter = s->filter;
+    p->parent = current->proc ? current->proc->id : 0;
+    p->filter[0] = (uint32_t)s->filter;
+    p->filter[1] = (uint32_t)(s->filter >> 32);
     list_init(&p->threads);
     event_init(&p->done, WO_MANUAL, 0);
     for (base = s->name + s->name_len; base > s->name && base[-1] != '\\' &&
@@ -221,6 +221,11 @@ int32_t proc_start(const struct start *s, struct process **out)
         ;
     i = (unsigned)(s->name + s->name_len - base);
     memcpy(p->name, base, i < sizeof p->name ? i : sizeof p->name - 1);
+    f = hal_irq_save();                 /* ab jetzt zaehlt proc_next ihn auf */
+    nprocs++;
+    p->id = ++last_id;
+    list_add_tail(&procs, &p->all);     /* also nach Nummern geordnet */
+    hal_irq_restore(f);
 
     r = load_elf(&p->vm, lo, size, vn);
     if (r < 0)
@@ -257,7 +262,8 @@ int32_t proc_start(const struct start *s, struct process **out)
     goto ende;
 weg:
     unmake(p);
-    kfree(p);
+    p->k.refs--;                        /* Threads gibt es keine */
+    kobj_put(&p->k);
 ende:
     if (vn) {                           /* der Prozess hat eigene Verweise */
         cache_put(cp);
@@ -266,15 +272,50 @@ ende:
     return r;
 }
 
-/* Die mitgeladenen braucht es nur, solange keins von der Platte kommt */
+int32_t proc_next(uint32_t id, struct nk_procstat *s)
+{
+    uint32_t f = hal_irq_save(), i;
+    struct process *p = 0;
+    struct list *l;
+
+    for (l = procs.next; l != &procs; l = l->next)
+        if (list_entry(l, struct process, all)->id > id) {
+            p = list_entry(l, struct process, all);
+            p->k.refs++;                /* wer in der Liste ist, hat einen */
+            break;
+        }
+    if (p) {
+        memset(s, 0, sizeof *s);
+        s->id = p->id;
+        s->parent = p->parent;
+        s->threads = p->nthreads;
+        for (i = 0; i < p->h.n; i++)
+            s->handles += p->h.tab[i] != 0;
+        memcpy(s->name, p->name, sizeof s->name);
+    }
+    hal_irq_restore(f);
+    if (!p)
+        return NK_E_NOTFOUND;
+    vm_count(&p->vm, s);
+    kobj_put(&p->k);
+    return 0;
+}
+
+/* Die mitgeladenen und config.c braucht es nur, bis ein Befehlsinterpreter
+ * von der Platte laeuft */
 void proc_free_programs(void)
 {
+    extern const char __late_start[], __late_end[];
     const struct program *pr;
     if (no_programs)
         return;
+    hal_free_image(__late_start, __late_end);
+    freed_pages = (uint32_t)(__late_end - __late_start) >> PAGE_SHIFT;
     no_programs = 1;
-    for (pr = programs; pr->name; pr++)
+    for (pr = programs; pr->name; pr++) {
         hal_free_image(pr->lo, pr->hi);
+        freed_pages += (uint32_t)(pr->hi - pr->lo) >> PAGE_SHIFT;
+    }
 }
 
 void proc_end(struct process *p, uint32_t state, int32_t rc)
@@ -321,6 +362,7 @@ void proc_leave(void)
         hal_irq_restore(f);
         if (p->info.state == NKS_RUN)
             p->info.state = NKS_EXIT;   /* letzter Thread ging von selbst */
+        cons_full(p, 0);
         unmake(p);
         event_set(&p->done);
         kobj_put(&p->k);

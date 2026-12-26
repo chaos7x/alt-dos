@@ -76,7 +76,7 @@ static int32_t sys_write(const uint32_t *a)
             n = sizeof b;
         r = copy_in(b, a[1] + done, n);
         if (!r) {
-            cons_write(b, n);
+            cons_print(b, n);
             done += n;
         }
     }
@@ -249,7 +249,7 @@ static int32_t sys_proc_start(const uint32_t *a)
     s.name_len = u.name_len;
     s.args = args;
     s.args_len = u.args_len;
-    s.filter = u.filter & ME->filter;
+    s.filter = u.filter & ((uint64_t)ME->filter[1] << 32 | ME->filter[0]);
     if (!r)
         r = proc_start(&s, &p);
     if (!r) {
@@ -342,12 +342,14 @@ static int32_t sys_clock(const uint32_t *a)
 
 static int32_t sys_filter(const uint32_t *a)
 {
-    ME->filter &= a[0];                 /* nur enger, nie weiter */
+    ME->filter[0] &= a[0];              /* nur enger, nie weiter */
+    ME->filter[1] &= a[1];
     return 0;
 }
 
 static int32_t sys_sysinfo(const uint32_t *a)
 {
+    extern char __text[], __init_start[], __init_end[], __end[];
     struct nk_sysinfo s;
     s.free_pages = pmem_free_pages();
     s.threads = sched_threads;
@@ -357,7 +359,18 @@ static int32_t sys_sysinfo(const uint32_t *a)
     s.total_pages = pmem_total_pages();
     s.dirty_pages = cache_ndirty();
     s.time = now();
-    cons_size(&s.con_cols, &s.con_rows);
+    s.idle_pages = cache_idle();
+    s.cache_hits = cache_hits;
+    s.cache_misses = cache_misses;
+    s.kernel_pages = ((uint32_t)(__end - __text) -
+                      (uint32_t)(__init_end - __init_start) +
+                      pmem_map_bytes() + 3 * PAGE_SIZE - 1) / PAGE_SIZE -
+                     freed_pages;       /* + 2: Stapel und Schutzseite */
+    s.object_pages = kmem_pages();
+    s.stack_pages = sched_threads - 1 + hal_kstack_tables();
+    s.table_pages = hal_table_pages() - 2;      /* zwei sind in .bss */
+    s.space_pages = hal_as_pages();
+    s.low_kb = pmem_low_kb();
     return copy_out(a[0], &s, sizeof s);
 }
 
@@ -701,6 +714,69 @@ static int32_t sys_shutdown(const uint32_t *a)
     return 0;
 }
 
+/* --- Konsole ------------------------------------------------------------ */
+
+static int32_t console_arg(uint32_t h)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(h, KO_CONSOLE, &r);
+    if (k)
+        kobj_put(k);                    /* es gibt nur eine, sie bleibt */
+    return r;
+}
+
+static int32_t sys_con_info(const uint32_t *a)
+{
+    struct nk_coninfo i;
+    int32_t r = console_arg(a[0]);
+    if (r)
+        return r;
+    cons_info(&i);
+    i.mods = kbd_mods();
+    return copy_out(a[1], &i, sizeof i);
+}
+
+static int32_t sys_con_set(const uint32_t *a)
+{
+    struct nk_coninfo i;
+    int32_t r = console_arg(a[0]);
+    if (!r)
+        r = copy_in(&i, a[1], sizeof i);
+    if (r)
+        return r;
+    if (a[2] & ~3UL || i.flags & ~3UL)
+        return NK_E_ARG;
+    if (a[2] & NKC_SET_FULL)
+        r = cons_full(ME, (int)(i.flags & NKC_FULL));
+    if (!r && a[2] & NKC_SET_CURSOR)
+        cons_cursor(i.row, i.col, (i.flags & NKC_HIDDEN) != 0);
+    return r;
+}
+
+static int32_t sys_con_draw(const uint32_t *a)
+{
+    uint16_t c[64];
+    uint32_t done, n;
+    int32_t r = console_arg(a[0]);
+    if (!r && (a[2] > 0x4000 || a[3] > 0x4000))
+        r = NK_E_ARG;
+    for (done = 0; !r && done < a[2]; done += n) {
+        n = a[2] - done < 64 ? a[2] - done : 64;
+        r = copy_in(c, a[1] + done * 2, n * 2);
+        if (!r)
+            cons_cells(a[3] + done, c, n);
+    }
+    cons_show();
+    return r;
+}
+
+static int32_t sys_proc_next(const uint32_t *a)
+{
+    struct nk_procstat s;
+    int32_t r = proc_next(a[0], &s);
+    return r ? r : copy_out(a[1], &s, sizeof s);
+}
+
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_EXIT] = sys_exit,               [NK_WRITE] = sys_write,
     [NK_CLOSE] = sys_close,             [NK_CREATE] = sys_create,
@@ -718,15 +794,17 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_RENAME] = sys_rename,           [NK_SETINFO] = sys_setinfo,
     [NK_SYNC] = sys_sync,               [NK_PIPE] = sys_pipe,
     [NK_DUP] = sys_dup,                 [NK_SETTIME] = sys_settime,
-    [NK_SHUTDOWN] = sys_shutdown,
+    [NK_SHUTDOWN] = sys_shutdown,       [NK_CON_INFO] = sys_con_info,
+    [NK_CON_SET] = sys_con_set,         [NK_CON_DRAW] = sys_con_draw,
+    [NK_PROC_NEXT] = sys_proc_next,
 };
-_Static_assert(NK_NCALLS <= 32, "Filter hat 32 Bit");
+_Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 
 int32_t syscall(uint32_t nr, const uint32_t a[5])
 {
     if (nr >= NK_NCALLS)
         return NK_E_NOCALL;
-    if (!(ME->filter >> nr & 1))
+    if (!(ME->filter[nr >> 5] >> (nr & 31) & 1))
         return NK_E_DENIED;
     return calls[nr](a);
 }

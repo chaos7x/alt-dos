@@ -13,6 +13,9 @@ extern uint32_t boot_pgdir[];
 static struct list spaces = LIST_INIT(spaces);
 static struct hal_as *loaded;           /* 0: nur der Kernel */
 
+static uint32_t as_pages;               /* Verzeichnisse und Tabellen */
+uint32_t hal_as_pages(void) { return as_pages; }
+
 int hal_as_init(struct hal_as *as)
 {
     uint32_t f, *d;
@@ -22,6 +25,7 @@ int hal_as_init(struct hal_as *as)
     d = P2V(as->dir);
     memset(d, 0, NUSER * 4);
     f = hal_irq_save();
+    as_pages++;
     memcpy(d + NUSER, boot_pgdir + NUSER, PAGE_SIZE - NUSER * 4);
     list_add_tail(&spaces, &as->node);
     hal_irq_restore(f);
@@ -47,15 +51,18 @@ void hal_as_load(struct hal_as *as)     /* Interrupts aus */
 
 void hal_as_free(struct hal_as *as)     /* Programmseiten sind schon weg */
 {
-    uint32_t *d = P2V(as->dir), i, f = hal_irq_save();
+    uint32_t *d = P2V(as->dir), i, n = 1, f = hal_irq_save();
     if (loaded == as)
         hal_as_load(0);
     list_del(&as->node);
     hal_irq_restore(f);
     for (i = 0; i < NUSER; i++)
-        if (d[i])
+        if (d[i]) {
             page_free(d[i] & ~(PAGE_SIZE - 1));
+            n++;
+        }
     page_free(as->dir);
+    __sync_fetch_and_sub(&as_pages, n);
 }
 
 static uint32_t *pte_of(struct hal_as *as, uint32_t lin)
@@ -74,6 +81,7 @@ int hal_as_map(struct hal_as *as, uint32_t lin, uint32_t phys, unsigned fl)
         if (tab == NOPAGE)
             return 0;
         memset(P2V(tab), 0, PAGE_SIZE);
+        __sync_fetch_and_add(&as_pages, 1);
         ((uint32_t *)P2V(as->dir))[lin >> 22] = tab | PTE_P | PTE_W | PTE_U;
         pte = pte_of(as, lin);
     }
@@ -100,6 +108,7 @@ void hal_as_trim(struct hal_as *as, uint32_t lin, uint32_t end)
             d[i] = 0;
             invlpg(i << 22);            /* neuere merken sich auch Tabellen */
             page_free(tab);
+            __sync_fetch_and_sub(&as_pages, 1);
         }
 }
 

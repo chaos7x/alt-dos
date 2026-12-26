@@ -4,6 +4,10 @@
  * Spricht die Konsole des Kernels an, bis es den Konsolendienst gibt. */
 #include "lib.h"
 
+_Static_assert(NKM_SHIFT == KBDSHIFT_SHIFT && NKM_CTRL == KBDSHIFT_CTRL &&
+               NKM_ALT == KBDSHIFT_ALT && NKM_ALTGR == KBDSHIFT_ALTGR &&
+               NKM_NUM == KBDSHIFT_NUM && NKM_CAPS == KBDSHIFT_CAPS, "KbdShift");
+
 static int32_t con = -1;
 int32_t lib_brk = -1;
 static sig_fn handler;
@@ -98,8 +102,76 @@ unsigned VioWrtTTY(const char *s, unsigned n)
 unsigned VioCls(void) { return VioWrtTTY("\f", 1); }
 unsigned VioGetRows(void)
 {
-    struct nk_sysinfo i;
-    nk1(NK_SYSINFO, &i);
-    return i.con_rows;
+    struct nk_coninfo i;
+    nk2(NK_CON_INFO, lib_con(), &i);
+    return i.rows;
 }
+
+static unsigned draw(unsigned pos, const uint16_t *c, unsigned n)
+{
+    return lib_err(nk4(NK_CON_DRAW, lib_con(), c, n, pos));
+}
+
+/* Text ab Zeile r, Spalte c, hoechstens bis zum Zeilenende */
+unsigned VioWrtStrAtt(unsigned r, unsigned c, const char *s, unsigned a)
+{
+    uint16_t z[80];
+    unsigned n;
+    if (c >= 80)
+        return FAPI_ERR_ARG;
+    for (n = 0; s[n] && c + n < 80; n++)
+        z[n] = (uint16_t)((uint8_t)s[n] | a << 8);
+    return draw(r * 80 + c, z, n);
+}
+unsigned VioWrtStr(unsigned r, unsigned c, const char *s)
+{
+    return VioWrtStrAtt(r, c, s, 0x07);
+}
+
+unsigned VioSetCurPos(unsigned r, unsigned c)
+{
+    struct nk_coninfo i;
+    if (r == 0xFF && c == 0xFE) {       /* nur fragen */
+        nk2(NK_CON_INFO, lib_con(), &i);
+        return i.row << 8 | i.col | (i.flags & NKC_HIDDEN ? 0x8000 : 0);
+    }
+    i.row = r;                          /* FFh liegt ausserhalb: bleibt */
+    i.col = c;
+    i.flags = r == 0xFF ? NKC_HIDDEN : 0;
+    return lib_err(nk3(NK_CON_SET, lib_con(), &i, NKC_SET_CURSOR));
+}
+
+unsigned VioSetMode(unsigned on)        /* 1 = alle Zeilen; -> Zeilen */
+{
+    struct nk_coninfo i;
+    unsigned r;
+    i.flags = on ? NKC_FULL : 0;
+    r = lib_err(nk3(NK_CON_SET, lib_con(), &i, NKC_SET_FULL));
+    return r ? r : VioGetRows();
+}
+
+/* Bild im Programm: beginnt leer (6.x: was die Sitzung gerade zeigt) */
+static uint16_t lvb[50 * 80];
+unsigned VioGetBuf(void)
+{
+    unsigned i;
+    if (!lvb[0])
+        for (i = 0; i < 50 * 80; i++)
+            lvb[i] = 0x0720;
+    return (unsigned)lvb;
+}
+unsigned VioShowBuf(unsigned a, unsigned b)
+{
+    if (a > b || b >= 50)
+        return FAPI_ERR_ARG;
+    return draw(a * 80, lvb + a * 80, (b - a + 1) * 80);
+}
+
+unsigned KbdShift(void)                 /* Bits wie KBDSHIFT_* */
+{
+    struct nk_coninfo i;
+    nk2(NK_CON_INFO, lib_con(), &i);
+    return i.mods;
+}
+
 void puts(const char *s) { DosWrite(STDOUT, s, lib_len(s)); }

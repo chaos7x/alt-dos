@@ -151,6 +151,7 @@ uint32_t cache_limit(void);             /* mehr darf nicht warten */
 int  cache_reclaim(void);               /* fuer page_alloc; 1 = eine frei */
 uint32_t cache_idle(void);              /* Seiten, die reclaim holen kann */
 uint32_t cache_pages(void);
+extern uint32_t cache_hits, cache_misses;
 
 void vnode_changed(struct vnode *vn);   /* unter volume.lock */
 void vnode_same(struct vnode *vn);      /* steht im Verzeichnis */
@@ -196,7 +197,9 @@ uint16_t uni_up(uint16_t u);            /* Grossbuchstabe, soweit einfach */
 
 void ide_init(void);                    /* [T] */
 void kbd_init(void);
-extern struct waitobj kbd_ready;        /* gesetzt, solange etwas da ist */
+extern struct waitobj kbd_ready;
+uint32_t kbd_mods(void);                /* NKM_* */
+uint32_t kbd_mods(void);                /* NKM_* */        /* gesetzt, solange etwas da ist */
 uint32_t kbd_read(uint16_t *d, uint32_t n);     /* wartet nicht */
 
 #endif

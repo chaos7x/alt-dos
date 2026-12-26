@@ -13,7 +13,7 @@
 
 static uint16_t ring[RING];
 static uint8_t head, tail;
-static uint8_t mods, e0, skip, leds;
+static uint8_t mods, e0, skip, leds, alt_only;
 static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
 static uint8_t waiting;
 
@@ -68,13 +68,27 @@ static void modifier(uint8_t bit, int up)
     mods = (uint8_t)(up ? mods & ~bit : mods | bit);
 }
 
+uint32_t kbd_mods(void)
+{
+    return (mods & (LSHIFT | RSHIFT) ? NKM_SHIFT : 0) |
+           (mods & (CTRL | RCTRL) ? NKM_CTRL : 0) |
+           (mods & ALT ? NKM_ALT : 0) | (mods & ALTGR ? NKM_ALTGR : 0) |
+           (mods & NUM ? NKM_NUM : 0) | (mods & CAPS ? NKM_CAPS : 0);
+}
+
 static void key(uint8_t sc, int up)
 {
     static const char block[] = "789-456+1230,";       /* 47h-53h */
     const uint8_t *t;
     uint8_t c;
-    int shift;
+    int shift = (mods & (LSHIFT | RSHIFT)) != 0;
 
+    if (sc == 0x38 && !e0) {            /* Alt allein: Menue */
+        if (up && alt_only)
+            put(NKK_ALT);
+        alt_only = !up && (alt_only || !(mods & ALT));
+    } else if (!up)
+        alt_only = 0;
     switch (sc) {
     case 0x2A: if (!e0) modifier(LSHIFT, up); return;   /* E0 2A: Beiwerk */
     case 0x36: if (!e0) modifier(RSHIFT, up); return;
@@ -93,7 +107,8 @@ static void key(uint8_t sc, int up)
         return;
     }
     if (sc >= 0x47 && sc <= 0x53) {
-        if (!e0 && (mods & NUM || sc == 0x4A || sc == 0x4E))
+        if (!e0 && !(mods & (CTRL | RCTRL | ALT | ALTGR)) &&
+            (shift != ((mods & NUM) != 0) || sc == 0x4A || sc == 0x4E))
             put((uint8_t)block[sc - 0x47]);
         else
             put((uint16_t)(0x100 | sc));
@@ -107,10 +122,9 @@ static void key(uint8_t sc, int up)
         put('/');
         return;
     }
-    if (sc >= 90 || (e0 && sc != 0x1C))
+    if (sc >= 90 || sc == 0x46 || (e0 && sc != 0x1C))
         return;
     t = kbl_gr + 8;
-    shift = (mods & (LSHIFT | RSHIFT)) != 0;
     c = t[sc];
     if (mods & CAPS && ((c >= 'a' && c <= 'z') || c == 0x84 || c == 0x94 ||
                         c == 0x81))
@@ -123,10 +137,11 @@ static void key(uint8_t sc, int up)
             return;
         }
         c = c >= 'a' && c <= 'z' ? (uint8_t)(c - 'a' + 1) : 0;
-    } else if (shift)
+    } else if (mods & ALT)
+        c = 0;                          /* Alt+Taste: nur ihre Nummer */
+    else if (shift)
         c = t[90 + sc];
-    if (c)
-        put(c);
+    put(c ? c : (uint16_t)(0x100 | sc));
 }
 
 static void irq(void *arg)

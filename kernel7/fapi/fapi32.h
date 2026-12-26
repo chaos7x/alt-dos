@@ -126,6 +126,10 @@ unsigned DosGetDateTime(unsigned short *p);
 unsigned DosSetDateTime(const unsigned short *p);
 unsigned DosQTicks(void);
 unsigned DosShutdown(unsigned restart);
+unsigned DosMemInfo(struct fapi_meminfo *m);
+unsigned DosProc(unsigned what, unsigned i, void *buf); /* PROC_INFO*   */
+unsigned lib_cacheinfo(struct fapi_cacheinfo *c, unsigned n);
+#define  DosCacheInfo(p)    lib_cacheinfo((p), sizeof *(p))
 unsigned DosGetCp(void);
 unsigned DosCpList(unsigned i);
 unsigned DosSetCp(unsigned cp);
@@ -140,6 +144,13 @@ unsigned KbdPeek(void);
 unsigned VioWrtTTY(const char *s, unsigned n);
 unsigned VioCls(void);
 unsigned VioGetRows(void);
+unsigned VioWrtStr(unsigned r, unsigned c, const char *s);
+unsigned VioWrtStrAtt(unsigned r, unsigned c, const char *s, unsigned a);
+unsigned VioSetCurPos(unsigned r, unsigned c);  /* r = FFh: Cursor aus  */
+unsigned VioSetMode(unsigned full);         /* -> Zeilen                */
+unsigned VioGetBuf(void);                   /* Adresse, 80 Zellen je Zeile */
+unsigned VioShowBuf(unsigned a, unsigned b);
+unsigned KbdShift(void);
 void     puts(const char *s);
 #define  KEY_EXT(c, sc)     ((c) == 0 || ((c) == 0xE0 && (unsigned char)(sc) >= 0x47 && \
                                           (unsigned char)(sc) <= 0x53))
@@ -153,6 +164,12 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define DosQueue(o, q, n)   ((void)(q), fapi32_no())
 #define DosCallNmPipe(n, c) ((void)(c), fapi32_no())
 #define DosBeep(hz, ms)     ((void)(hz), (void)(ms), fapi32_no())
+#define DosClipPut(s, o, n) ((void)(s), fapi32_no())
+#define DosClipGet(s, o, n) fapi32_no()
+#define DosShutdownHold()   fapi32_no()
+#define MouOpen()           0u
+#define MouShowPtr(on)      fapi32_no()
+#define MouReadEvent(e, w)  ((void)(e), fapi32_no())
 #define VioSetTitle(t)      ((void)(t), fapi32_no())
 
 /* Namen der 6.x fuer Segmente und einzelne Aufrufe ueber ihre Nummer */

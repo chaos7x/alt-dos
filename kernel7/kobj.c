@@ -174,7 +174,9 @@ void handle_close_all(struct handles *h)
     for (i = 0; i < h->n; i++)
         if (h->tab[i])
             handle_close(h, (int32_t)i);
+    i = hal_irq_save();                 /* proc_next liest mit */
     kfree(h->tab);
     h->tab = 0;
     h->n = 0;
+    hal_irq_restore(i);
 }

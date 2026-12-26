@@ -95,7 +95,7 @@ static void lvb_str(int r, int c, const char *s, unsigned char a)
 {
     unsigned short __far *p;
     if (!lvb) {
-        fapi_call(FAPI_VIOWRTSTRATT, (unsigned short)s, (r << 8) | c, a);
+        VioWrtStrAtt(r, c, s, a);
         return;
     }
     if (r < 0 || r >= (int)lvb_rows || c < 0 || c >= 80)
@@ -161,7 +161,8 @@ static unsigned getkey(void)
 #define M_PRESS()   ((mev.buttons & MOU_LEFT) && !(mprev & MOU_LEFT))
 #define M_RELEASE() (!(mev.buttons & MOU_LEFT) && (mprev & MOU_LEFT))
 
-#define TBP(p)  ((char __far *)MK_FP(segs[(unsigned)((p) >> 16)], (unsigned)(p)))
+#define LOW(p)  ((unsigned short)(p))   /* Offset im Segment, auch mit 32 Bit */
+#define TBP(p)  ((char __far *)MK_FP(segs[(unsigned)((p) >> 16)], LOW(p)))
 #define CAP     ((tpos)nseg << 16)
 
 /* ---- Textpuffer -------------------------------------------------------- */
@@ -186,10 +187,10 @@ static void move_to(tpos p)
 
     while (gs > p) {                    /* rueckwaerts: [.., gs) -> [.., ge) */
         k = gs - p;
-        run = (unsigned)(gs - 1) + 1u;  /* bis Segmentanfang (0 = 64 KB) */
+        run = LOW(gs - 1) + 1u;         /* bis Segmentanfang (0 = 64 KB) */
         if (run && k > run)
             k = run;
-        run = (unsigned)(ge - 1) + 1u;
+        run = LOW(ge - 1) + 1u;
         if (run && k > run)
             k = run;
         run = k > 0xFFFFUL ? 0xFFFFU : (unsigned)k;
@@ -206,10 +207,10 @@ static void move_to(tpos p)
     }
     while (gs < p) {                    /* vorwaerts: [ge, ..) -> [gs, ..) */
         k = p - gs;
-        run = 0u - (unsigned)gs;        /* bis Segmentende (0 = 64 KB)   */
+        run = LOW(0u - LOW(gs));        /* bis Segmentende (0 = 64 KB)   */
         if (run && k > run)
             k = run;
-        run = 0u - (unsigned)ge;
+        run = LOW(0u - LOW(ge));
         if (run && k > run)
             k = run;
         run = k > 0xFFFFUL ? 0xFFFFU : (unsigned)k;
@@ -242,7 +243,7 @@ static int grow(void)
     for (si = nseg - 1; si-- > (unsigned)(ge >> 16); ) {
         s = MK_FP(segs[si], 0);
         d = MK_FP(segs[si + 1], 0);
-        lo = si == (unsigned)(ge >> 16) ? (unsigned)ge : 0;
+        lo = si == (unsigned)(ge >> 16) ? LOW(ge) : 0;
         for (o = 0xFFFFU; ; o--) {
             d[o] = s[o];
             if (o == lo)
@@ -1064,7 +1065,7 @@ static void read_dir(void)
     pool_n = 0;
     if (slen(odir) > 3)                         /* nicht im Stamm: ..   */
         ent_add("..", 1);
-    for (i = 0; nent < NENT && DosFindEntry(&e, i, odir) != FAPI_ERROR; i++) {
+    for (i = 0; nent < NENT && !FAPI_FAILED(DosFindEntry(&e, i, odir)); i++) {
         if ((e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))) ||
             (e.attr & 0x0E))                    /* ., .., versteckt,
                                                    System, Bezeichnung */

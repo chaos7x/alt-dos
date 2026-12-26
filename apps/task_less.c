@@ -63,7 +63,7 @@ static int new_seg(void)
     if (ndata == NDATA)
         return -1;
     s = DosAllocSeg(0);                 /* 64 KB                         */
-    if (s == FAPI_ERROR || s == 0)
+    if (FAPI_FAILED(s) || s == 0)
         return -1;
     data[ndata++] = s;
     dpos = 0;
@@ -80,7 +80,7 @@ static void read_all(unsigned h)
         return;
     for (;;) {
         n = DosRead(h, in, sizeof(in));
-        if (n == 0 || n == FAPI_ERROR)
+        if (n == 0 || FAPI_FAILED(n))
             break;
         for (i = 0; i < n; i++) {
             c = in[i];
@@ -397,8 +397,8 @@ void main(void)
         name[0] = '('; name[1] = 'E'; name[2] = 'i'; name[3] = 'n';
         name[4] = 'g'; name[5] = 'a'; name[6] = 'b'; name[7] = 'e'; name[8] = ')';
     }
-    idxsel = DosAllocSeg(0);
-    if (idxsel == FAPI_ERROR || idxsel == 0) {
+    idxsel = DosAllocSeg((unsigned)(MAXLINES * sizeof(struct lidx)));
+    if (FAPI_FAILED(idxsel) || idxsel == 0) {
         puts("LESS: nicht gen\x81gend Arbeitsspeicher\r\n");
         return;
     }

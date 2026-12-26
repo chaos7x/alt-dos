@@ -3,7 +3,8 @@
 
 Stand 26.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
 danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
-„Tastatur und Festplatte“, „Schreiben auf FAT“ und „FAPI32 und CMD“). Der erste 7.0-Code: ein kleiner
+„Tastatur und Festplatte“, „Schreiben auf FAT“, „FAPI32 und CMD“ und
+„CONFIG.SYS, AUTOEXEC, EDIT und MEM“). Der erste 7.0-Code: ein kleiner
 32-Bit-Kernel, der startet, Schutz und Speicher einrichtet, Text ausgibt,
 Threads nach Vorrang laufen lässt und Programme in Ring 3 von der
 Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er mit
@@ -86,8 +87,9 @@ Befehlszeile. Neues nur hinten.
 | `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
 | `pipe.c` | Pipes |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
+| `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `writetest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `starttest.py`, `writetest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -156,9 +158,9 @@ FAPI.
   alle Prozesse direkt, beim ersten Schreiben in eine Datenseite bekommt
   der Prozess eine eigene Kopie.
 - **Kernelaufruf:** `INT C0h`, Nummer in EAX, Argumente in EBX, ECX, EDX,
-  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 24 Aufrufe: Prozesse,
-  Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Textausgabe,
-  Dateien (öffnen, lesen, Verzeichnis, Angaben, Laufwerk). Die
+  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 36 Aufrufe: Prozesse,
+  Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Bildschirm,
+  Tastatur, Dateien, Laufwerke, Pipes. Die
   Nummern sind **noch nicht festgeschrieben**. Die Reihenfolge in der GDT
   passt schon für SYSENTER (ab Pentium II), benutzt wird es noch nicht.
 - **Handles** je Prozess, Tabelle ab 8 bis 504 Plätze. Wer eins benutzt,
@@ -280,8 +282,8 @@ dieselben `Dos*`-, `Vio*`- und `Kbd*`-Namen und dieselbe Bedeutung wie in der
 eingebunden und setzt jeden Aufruf auf die native API um; der Kernel kennt
 FAPI32 nicht.
 
-- **Gleiche Quelle:** `apps/task_cmd.c` und zehn Werkzeuge (ATTRIB, CHOICE,
-  DELTREE, FC, FIND, MORE, MOVE, SORT, TREE, XCOPY, in `\DOS`) sind die
+- **Gleiche Quelle:** `apps/task_cmd.c` und 13 Werkzeuge (ATTRIB, CHOICE,
+  DELTREE, EDIT, FC, FIND, LESS, MEM, MORE, MOVE, SORT, TREE, XCOPY, in `\DOS`) sind die
   Dateien der 6.x. `build.sh` gibt ihnen `fapi/fapi32.h` statt
   `apps/fapi.h`; Strukturen kommen weiter aus `include/fapi_abi.h`. Statt
   eines Selektors liefert `DosAllocSeg` eine Adresse, `MK_FP` addiert.
@@ -304,17 +306,57 @@ FAPI32 nicht.
 - **Gebundene Kinder** (`NKB_TIED`) enden spätestens mit dem, der sie
   gestartet hat; so bleibt nach Strg+C kein Teil einer Pipe übrig.
 - **Neue Aufrufe:** `NK_PIPE`, `NK_DUP`, `NK_SETTIME` (stellt auch die
-  CMOS-Uhr), `NK_SHUTDOWN`. Damit sind **alle 32 Nummern belegt, die der
-  Aufruffilter fasst**; vor dem nächsten Aufruf braucht er 64 Bit.
+  CMOS-Uhr), `NK_SHUTDOWN`. Der Aufruffilter fasst seit CONFIG.SYS/EDIT
+  64 Nummern (vorher 32), 36 sind belegt.
 
 **Grenzen:** Texte nur in CP437; ein Zeichen, das dort fehlt, wird in
 Dateinamen `_`, und die Datei lässt sich so nicht öffnen (die 6.x hilft mit
 dem kurzen Namen). Keine Sitzungen: `START` lässt das Programm nebenher
 laufen, ohne Tastatur. Ohne Wirkung sind Ton, Titel, SUBST und JOIN; LABEL
-kann nichts schreiben und liegt nicht bei. CONFIG.SYS und AUTOEXEC liest
-noch niemand, die ersten Variablen stehen in `main.c`. Richtlinien gelten
-ohne Registry-Dienst immer mit der Vorgabe. EDIT, LESS und MEM brauchen
-noch Bildschirm- bzw. Speicheraufrufe, die FAPI32 fehlen.
+kann nichts schreiben und liegt nicht bei. Richtlinien gelten
+ohne Registry-Dienst immer mit der Vorgabe.
+
+## CONFIG.SYS und AUTOEXEC.CMD
+
+Der Start läuft wie in der 6.x: Der Kernel liest `CONFIG.SYS` auf dem
+Startlaufwerk, startet die `RUN=`-Programme und dann `PROTSHELL=`; `CMD.EXE
+/P` führt `AUTOEXEC.CMD` aus. Eine Registry braucht er dafür nicht.
+
+| Schlüsselwort | Stand |
+|---|---|
+| `SET` | wie 6.x; leerer Wert löscht. Vorbelegt sind COMSPEC, PATH, TEMP, TMP |
+| `PROTSHELL` | gesucht in `C:\`, `\DOS`, `\DOS\SYSTEM`; startet sie nicht, kommt CMD.EXE, sonst die eingebaute Befehlszeile |
+| `RUN` | bis zu neun, ohne Bildschirm und Tastatur; ein Fehlschlag wird gemeldet und hält nicht auf |
+| `COUNTRY` | als Umgebungsvariable, wertet CMD aus |
+| `DEVICE`, `IFS`, `BASEDEV`, `SWAPPATH`, `CODEPAGE` … | „noch ohne Wirkung“, eine Zeile Meldung für alle |
+| übrige der 6.x | übergangen; Unbekanntes wird mit Zeilennummer gemeldet |
+
+- **F5** startet ohne beide Dateien, **F8** fragt jede Zeile. Der Kernel
+  wartet dafür wie die 6.x eine Sekunde.
+- Eine CONFIG.SYS der 6.x lässt sich unverändert verwenden.
+- Der Lesecode (3 KB) liegt in einem eigenen Abschnitt und wird frei,
+  sobald der Befehlsinterpreter läuft.
+
+## Bildschirm, EDIT, LESS und MEM
+
+- **Vollbild:** Ein Programm kann alle 25 Zeilen übernehmen
+  (`VioSetMode(1)`). Der Kernel hebt das normale Bild auf und stellt es
+  wieder her, auch wenn das Programm abstürzt. Nimmt es schon ein anderes,
+  gibt es `NK_E_BUSY`. Meldungen des Kernels gehen so lange ins normale
+  Bild. Die Seite dafür gibt es nur, solange jemand sie braucht.
+- **Neue Aufrufe:** `NK_CON_INFO`, `NK_CON_SET`, `NK_CON_DRAW` (Zellen aus
+  einem Feld ins Bild; EDIT zeichnet ein ganzes Bild mit einem Aufruf) und
+  `NK_PROC_NEXT` (Prozesse aufzählen, für MEM /C).
+- **Tastatur:** Umschalt mit Pfeilen, Alt allein und Alt mit Buchstaben
+  kommen jetzt bei Programmen an, dazu der Stand der Umschalttasten.
+- **MEM** zeigt dieselbe Aufteilung wie die 6.x. „System“ enthält auch das
+  erste MB (639 KB): Dort liegt der Lader, der Kernel vergibt es noch nicht.
+- **Geändert für beide Fassungen:** in `task_edit.c`, `task_less.c` und
+  `task_mem.c` nur Fehlerprüfung und Zahlentypen; die 16-Bit-Objekte sind
+  gleich groß (LESS 1 Byte mehr), im Betrieb der 6.x nicht geprüft.
+
+**Grenzen:** Keine Maus. Die Zwischenablage gilt nur innerhalb von EDIT.
+Strg+Alt+Entf fragt EDIT nicht nach ungesichertem Text. Nur 80 × 25.
 
 ## Kosten
 
@@ -334,6 +376,11 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **CONFIG.SYS, Vollbild, EDIT, LESS, MEM:** 6 KB Code im Kernel, davon 3 KB
+  nach dem Start wieder frei. `ATDOS.SYS` hat damit 95,8 KB, der Kernel
+  80 KB Code und 28 KB Daten. EDIT hat 25 KB, LESS 12 KB, MEM 8 KB; das
+  Vollbild kostet 4 KB, solange es offen ist. Belegt sind auf dem 486 mit
+  32 MB 344 KB, wenn CMD wartet (vorher 312 KB).
 - **FAPI32 und CMD:** Kernel 72 KB Code und 28 KB Daten (Pipes, Umgebung,
   Strg+C: 4 KB mehr), `ATDOS.SYS` 87,7 KB. `CMD.EXE` hat 60 KB und wird
   seitenweise geladen, die Werkzeuge 4 bis 12 KB samt Bibliothek. Belegt
@@ -395,7 +442,7 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
-**QEMU** (`kernel7/test.sh`, 31 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 32 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -459,13 +506,21 @@ kein Speicher. Dafür fehlt auf der Platte `CMD.EXE`.
 
 `cmdtest.py` (486 mit 2 MB, Pentium II mit 256 MB; dazu 86Box) bedient CMD
 ebenso: Umlenkung, Pipes mit bis zu drei Programmen, `&`, `&&`, `||`,
-Verzeichnisse und Namen mit Umlauten, die zehn Werkzeuge, Ergänzen mit Tab,
+Verzeichnisse und Namen mit Umlauten, die Werkzeuge, EDIT (Schreiben,
+Markieren, Kopieren, Suchen, Menü, Speichern), LESS auch hinter einer Pipe, Ergänzen mit Tab,
 Umgebung und verschachteltes CMD, Stapeldateien mit FOR, IF, GOTO, SHIFT und
 CALL, Strg+C in der Zeile, im Programm, in der Pipe und im inneren CMD, Datum
 stellen, SHUTDOWN. Danach `fsck.fat` ohne Befund und genau die erwarteten
 Dateien; Pipes und verschachteltes CMD in Folge lassen keinen Speicher
 liegen.
-`prog/ptest.c` prüft Pipes, zweite Handles, Umgebung und gebundene Kinder.
+`prog/ptest.c` prüft Pipes, zweite Handles, Umgebung und gebundene Kinder,
+dazu Vollbild (zweiter Bewerber, Absturz im Vollbild, falsche Zeiger und
+Längen) und das Aufzählen der Prozesse.
+
+`starttest.py` startet mit vier CONFIG.SYS: F5, F8, der Datei der 6.x und
+einer mit Fehlern (falsche Schlüsselwörter, überlange Zeile, fehlende
+Programme, PROTSHELL, die es nicht gibt); jedes Mal steht am Ende CMD mit der
+richtigen Umgebung da.
 
 Einmalig dazu 32
 Läufe von `TEST=DISK` mit zufällig beschädigten FATs, Verzeichnissen und
@@ -476,10 +531,13 @@ Läufe von `TEST=WRITE`.
 
 | Maschine | Ergebnis |
 |---|---|
-| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler, Uhr höchstens 2,7 ms in 5 s; CMD mit Kopieren und Vergleichen von 5 MB, Pipes, Strg+C, Uhr stellen und Neustart; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
-| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler (alle Laufwerke danach mit `fsck.fat` ohne Befund); mittendrin ausgeschaltet, 41 gesicherte Dateien vollständig; CMD wie auf dem 486; Uhr +0,4 und +3,4 ms in 5 s |
+| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler, Uhr höchstens 2,7 ms in 5 s; CMD mit Kopieren und Vergleichen von 5 MB, Pipes, Strg+C, Uhr stellen und Neustart; CONFIG.SYS und AUTOEXEC.CMD, F8, EDIT (ändern, speichern), LESS, MEM und die Prüfung der Programme samt Vollbild ohne Fehler, danach `fsck.fat` ohne Befund; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
+| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads, Platten und des Schreibens ohne Fehler (alle Laufwerke danach mit `fsck.fat` ohne Befund); mittendrin ausgeschaltet, 41 gesicherte Dateien vollständig; CMD, Startdateien, EDIT, LESS und MEM wie auf dem 486; Uhr +0,4 und +3,4 ms in 5 s |
 | dieselbe Maschine mit i486SX/33 ohne FPU | Prüfung der Programme ohne Fehler (Stand 82795af9); wer rechnet, endet mit Ausnahme 7 (ein FPU-Emulator fehlt noch) |
 | ASUS 386, 386DX/40, 4 MB | hält wie gewollt mit der Meldung, dass ein 486 nötig ist (c403d65) |
+
+Die Prüfungen von Threads, Platten und Schreiben liefen in 86Box mit dem Stand
+vor CONFIG.SYS und EDIT, in QEMU mit dem neuen.
 
 Nur in 86Box aufgefallen: Legt die CPU `CS` auf den Stapel, steht in der
 oberen Hälfte Zufall (QEMU legt 0 ab). Segmentwerte aus dem Rahmen immer
@@ -496,5 +554,4 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 1. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
 2. Prüfprogramm für FAT (`AUTOCHK.EXE`, `docs/KERNEL-7X.md`), das nach
    einem Ausfall aufräumt.
-3. CONFIG.SYS und AUTOEXEC.CMD beim Start, dazu EDIT und MEM.
-4. Konsolendienst mit mehreren Sitzungen.
+3. Konsolendienst mit mehreren Sitzungen.

@@ -117,61 +117,118 @@ static void status_thread(void *arg)
     }
 }
 
-/* Mitgeladenes Programm starten und sein Ende abwarten. Liefert den
- * Rueckgabewert, NK_E_*, wenn es nicht startet, -1 nach einem Absturz. */
-static int32_t run(const char *name, const char *args, const char *env,
-                   uint32_t env_len, void (*started)(void))
+/* Programm starten; std: die Konsole oder nichts */
+static int32_t begin(const char *name, const char *args, struct kobj *std,
+                     struct process **p)
 {
     struct start s;
-    struct process *p;
-    int32_t r;
 
     memset(&s, 0, sizeof s);
     s.name = name;
     s.name_len = strlen(name);
     s.args = args;
     s.args_len = strlen(args);
-    s.env = env;
-    s.env_len = env_len;
+    s.env = boot_env;
+    s.env_len = boot_env_len;
     s.filter = NK_ALLCALLS;
-    s.std[0] = &console;
-    s.std[1] = &console;
-    r = proc_start(&s, &p);
-    if (r < 0) {
-        kprintf("Programm \"%s\" startet nicht (Fehler %d)\n", name, (int)r);
-        return r;
-    }
-    if (started)
-        started();
+    s.std[0] = std;
+    s.std[1] = std;
+    return proc_start(&s, p);
+}
+
+static int32_t finish(struct process *p)
+{
+    int32_t r;
     wait_one(&p->done, WAIT_FOREVER);
     r = p->info.rc;
     kobj_put(&p->k);
     return r;
 }
 
+/* Mitgeladenes Programm starten und sein Ende abwarten. Liefert den
+ * Rueckgabewert, NK_E_*, wenn es nicht startet, -1 nach einem Absturz. */
 int32_t program(const char *name, const char *args)
 {
-    return run(name, args, 0, 0, 0);
+    struct process *p;
+    int32_t r = begin(name, args, &console, &p);
+    if (r < 0) {
+        kprintf("Programm \"%s\" startet nicht (Fehler %d)\n", name, (int)r);
+        return r;
+    }
+    return finish(p);
 }
 
-/* CMD von der Platte. Gibt es keins, die kleine Befehlszeile aus dem
- * Kernelabbild (prog/shell.c); sonst wird deren Speicher frei. Die Umgebung
- * kommt spaeter aus der CONFIG.SYS. */
+/* Befehl aus der CONFIG.SYS (utf: schon UTF-8). Ohne Pfad gesucht wie in der
+ * 6.x: Stamm, \DOS, \DOS\SYSTEM */
+static int32_t launch(const char *cmd, int utf, struct kobj *std,
+                      struct process **p)
+{
+    static const char *const dir[] = { "C:/", "C:/DOS/", "C:/DOS/SYSTEM/" };
+    char *b = kmalloc(1016), *args;
+    uint32_t n = 0, i, k;
+    int32_t r = NK_E_NOTFOUND;
+    int pfad = 0;
+
+    if (!b)
+        return NK_E_NOMEM;
+    while (cmd[n] && cmd[n] != ' ') {
+        pfad |= cmd[n] == '\\' || cmd[n] == '/' || cmd[n] == ':';
+        n++;
+    }
+    for (i = 0; r == NK_E_NOTFOUND && i < (pfad ? 1 : 3); i++) {
+        const char *q = pfad && cmd[1] == ':' ? "" : pfad ? "C:" : dir[i];
+        k = strlen(q);
+        memcpy(b, q, k);
+        for (q = cmd; q < cmd + n && k < 400; q++)
+            k += utf ? (b[k] = *q, 1) : utf8_put(b + k, cp437_uni((uint8_t)*q));
+        b[k++] = 0;
+        args = b + k;
+        while (*q == ' ')
+            q++;
+        for (k = 0; *q && k < NK_ARGMAX - 3; q++)
+            k += utf ? (args[k] = *q, 1)
+                     : utf8_put(args + k, cp437_uni((uint8_t)*q));
+        args[k] = 0;
+        r = begin(b, args, std, p);
+    }
+    kfree(b);
+    return r;
+}
+
+/* Start zu Ende bringen: CONFIG.SYS, Dienste, Befehlsinterpreter. Startet
+ * der eingetragene nicht, CMD.EXE; ohne Platte die kleine Befehlszeile aus dem
+ * Kernelabbild (prog/shell.c), sonst wird deren Speicher frei. */
 static void command(void)
 {
-    static const char env[] = "AUTOCHECK=-\0COMSPEC=C:\\CMD.EXE\0PATH=C:\\DOS;C:\\\0=:=C";
-    struct vnode *vn;
-    int cmd = !path_open("C:/CMD.EXE", 10, 0, &vn);
+    static const char cmd[] = "CMD.EXE /P";
+    struct bootcfg *c = volumes[2] ? kmalloc(sizeof *c) : 0;
+    struct process *p;
+    const char *sh, *q;
+    unsigned i;
+    int32_t r;
 
-    if (cmd)
-        file_close(vn, 0);
-    for (;;) {
-        int32_t r = !cmd ? program("SHELL", "")
-            : run("C:/CMD.EXE", "/P", env, sizeof env, proc_free_programs);
-        if (r == NK_E_FORMAT)
-            cmd = 0;                    /* gehoert zu einer anderen Version */
-        else
+    if (!c || !config_sys(c)) {
+        for (;; thread_sleep(1000))
+            program("SHELL", "");
+    }
+    for (i = 0; (q = config_run(i)) != 0; i++) {
+        r = launch(q, 1, &nulldev, &p);
+        kprintf("RUN=%s%s\n", q, r ? ": startet nicht" : "");
+        if (!r)
+            kobj_put(&p->k);
+    }
+    for (sh = c->shell;;) {
+        r = launch(sh, 0, &console, &p);
+        if (!r) {
+            proc_free_programs();
+            finish(p);
             kprintf("Der Befehlsinterpreter ist beendet, er startet neu.\n");
+        } else if (sh != cmd) {
+            kprintf("PROTSHELL=%s startet nicht (Fehler %d)\n", sh, (int)r);
+            sh = cmd;
+            continue;
+        } else
+            program("SHELL", "");       /* gibt es nur, wenn CMD nie lief */
         thread_sleep(1000);             /* falls er sofort wieder endet */
     }
 }

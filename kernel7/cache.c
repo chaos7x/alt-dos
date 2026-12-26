@@ -17,6 +17,7 @@ static struct cpage *hash[NHASH];
 static struct vnode *vhash[NVHASH];
 static struct list lru = LIST_INIT(lru);        /* vorn die aeltesten */
 static uint32_t idle, total, ndirty;
+uint32_t cache_hits, cache_misses;      /* nur zur Anzeige */
 static struct kcache page_cache = { .size = sizeof(struct cpage) };
 static struct kcache vnode_cache = { .size = sizeof(struct vnode) };
 
@@ -464,8 +465,11 @@ int cache_get(struct vnode *vn, uint32_t idx, struct cpage **out)
 {
     int r = 0;
     *out = hold(vn, idx);
-    if (*out)
+    if (*out) {
+        cache_hits++;
         return 0;
+    }
+    cache_misses++;
     mutex_lock(&vn->vol->lock);
     *out = hold(vn, idx);               /* war ein anderer schneller? */
     if (!*out)

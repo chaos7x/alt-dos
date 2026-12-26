@@ -46,7 +46,7 @@ done
 mkdir -p $B/fapi
 FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
 L=
-for f in fapi/base fapi/env fapi/file fapi/exec fapi/con utf; do
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info utf; do
     ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
     L="$L $B/fapi/$(basename $f).o"
 done
@@ -61,12 +61,14 @@ fapi() {                                        # Name, Schalter, Quellen
     ${P}strip -s $B/$n.elf
 }
 fapi hallo "-include fapi32.h" prog/hallo.c
-ALT="-include fapi32.h -I. -funsigned-char -Wno-all -Wno-extra"
+ALT="-include fapi32.h -include atver.h -I. -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
-TOOLS="attrib choice deltree fc find more move sort tree xcopy"
+TOOLS="attrib choice deltree edit fc find less mem more move sort tree xcopy"
 for t in $TOOLS; do
-    fapi $t "$ALT" ../apps/task_$t.c ../apps/util.c
+    u=../apps/util.c
+    case $t in less|mem) u=;; esac         # kommen ohne util.c aus
+    fapi $t "$ALT" ../apps/task_$t.c $u
 done
 
 O=
@@ -74,7 +76,7 @@ for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main selftest testsched cons print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
+for f in main config selftest testsched cons print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
@@ -113,6 +115,9 @@ mattrib +r +s +h c:ATDOS.SYS
 mcopy $B/hallo.elf c:HALLO.EXE
 mcopy $B/ptest.elf c:PTEST.EXE
 mcopy $B/cmd.elf c:CMD.EXE
+for f in CONFIG.SYS AUTOEXEC.CMD; do
+    sed 's/$/\r/' $f | mcopy - c:$f
+done
 mmd c:DOS
 for t in $TOOLS; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE

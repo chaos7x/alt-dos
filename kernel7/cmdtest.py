@@ -4,7 +4,7 @@
 prueft die Antworten, danach die Platte mit fsck.fat und mtools.
 
   cmdtest.py bauverzeichnis [qemu-Schalter]"""
-import shutil, subprocess, sys, time
+import re, shutil, subprocess, sys, time
 from qemutty import Maschine
 
 v = Maschine()
@@ -28,8 +28,10 @@ def endlos():
     keys('ctrl-c')
 
 
+if not re.search(r'AT-DOS 7\.0 .*32 Bit\r?\n(.*\n)*EDIT .*AUTOEXEC\.CMD\r?\n', v.text()):
+    v.fehler('AUTOEXEC.CMD lief beim Start nicht')
 cmd('ver', r'AT-DOS 7\.0 .*32 Bit\nBuild .*\n(.*\n)*' + P)
-cmd('dir /o:-s', r'CMD\.EXE\n(.*\n)*.*HALLO\.EXE\n.*<DIR> +DOS\n +3 Datei')
+cmd('dir /o:-s', r'CMD\.EXE\n(.*\n)*.*HALLO\.EXE\n(.*\n)*.*<DIR> +DOS\n(.*\n)* +5 Datei')
 cmd('ptest E & echo da', r'da' + P)
 
 # Umlenkung und Pipes
@@ -61,7 +63,7 @@ cmd('move z.txt neu', r'\[ok\]')
 cmd('ren s.txt t.txt', P)
 cmd('deltree /y größe', r'gelöscht')
 cmd('dir größe', r'nicht gefunden')
-keys('t', 'y', 'spc', 't', 'tab')       # Dateinamen ergaenzen
+keys('t', 'y', 'spc', 't', 'dot', 'tab')       # Dateinamen ergaenzen
 wait(r'tz t\.txt |ty t\.txt ', 'Tab')
 keys('esc')
 
@@ -74,6 +76,48 @@ cmd('if errorlevel 3 echo drei', r'\ndrei' + P)
 cmd('set', r'WORT=eins')
 cmd('cmd /c dir | find "Bytes"', r'Bytes\n(.*\n)*.*Bytes frei' + P)
 cmd('set /a 7*6+1', r'\n43')
+
+# EDIT: schreiben, markieren, kopieren, suchen, speichern, Menue
+v.type('edit neu.txt')
+keys('ret')
+v.sieht(r'(?s)Datei +Bearbeiten.* NEU\.TXT .*AT-DOS Editor .*00001:001', 'EDIT')
+v.type('Grüße aus der 7.x')
+keys('ret')
+v.type('zweite Zeile')
+keys('ret', 'up', 'shift-end', 'ctrl-insert', 'end', 'ret', 'shift-insert')
+v.sieht(r'Grüße aus der 7\.x *▒?.?\n.zweite Zeile .*\n.zweite Zeile ', 'EDIT: Kopie')
+keys('alt')
+v.type('s')                             # Menue Suchen
+v.sieht('Weitersuchen +F3', 'EDIT: Menue')
+keys('ret')
+v.type('grüße')
+keys('ret')
+v.sieht('00001:0', 'EDIT: gefunden')
+keys('ctrl-s', 'end')
+v.type('!')
+keys('alt-d', 'b')
+v.sieht('Jetzt speichern', 'EDIT: Nachfrage')
+keys('n')
+cmd('type neu.txt', r'Grüße aus der 7\.x\nzweite Zeile\nzweite Zeile\n')
+v.sieht(r'^ AT-DOS 7\.0(.*\n)+C:\\>type neu', 'Bild nach EDIT')
+cmd('del neu.txt', P)
+
+# LESS und MEM
+v.type('less config.sys')
+keys('ret')
+v.sieht(r'REM AT-DOS 7\.x(.*\n)+config\.sys', 'LESS')
+v.type('/PROTSH')
+keys('ret')
+v.sieht('PROTSHELL=', 'LESS: suchen')
+v.type('q')
+wait(P, 'LESS Ende')
+v.type('dir \\dos | less')
+keys('ret')
+v.sieht(r'EDIT\.EXE(.*\n)+\(Eingabe\)', 'LESS in der Pipe')
+v.type('q')
+wait(P, 'LESS Ende')
+cmd('mem /c', r'Gesamt +[\d.]+K +100 %\n(.*\n)*  CMD\.EXE +1 +\d+K .*\n  MEM\.EXE .*\n(.*\n)*'
+    r'.*DOS-Boxen stehen')
 
 # Stapeldateien
 stapel('t.cmd', '@echo off', 'echo Wort %wort% %1', 'if "%1"=="x" goto ende',

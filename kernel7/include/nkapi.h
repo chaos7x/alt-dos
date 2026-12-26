@@ -35,7 +35,7 @@
 #define NK_MEM_FREE     14  /* Adresse, Groesse; 0 = Bereich     0           */
 #define NK_MEM_PROTECT  15  /* Adresse, Groesse, NKP_*          0           */
 #define NK_CLOCK        16  /* uint64_t * (Mikrosekunden)       0           */
-#define NK_FILTER       17  /* Maske erlaubter Aufrufe          0           */
+#define NK_FILTER       17  /* erlaubte Aufrufe: 0-31, 32-63    0           */
 #define NK_SYSINFO      18  /* struct nk_sysinfo *              0           */
 #define NK_OPEN         19  /* Pfad, Laenge, NKF_*              Handle      */
 #define NK_READ         20  /* Handle, Puffer, Laenge, Stelle lo, hi  Laenge */
@@ -50,7 +50,11 @@
 #define NK_DUP          29  /* Handle, Platz oder -1            Handle      */
 #define NK_SETTIME      30  /* Sekunden seit 1970, Ortszeit     0           */
 #define NK_SHUTDOWN     31  /* NKD_*                            0           */
-#define NK_NCALLS       32
+#define NK_CON_INFO     32  /* Konsole, struct nk_coninfo *     0           */
+#define NK_CON_SET      33  /* Konsole, struct nk_coninfo *, NKC_SET_*  0   */
+#define NK_CON_DRAW     34  /* Konsole, Zellen, Anzahl, ab Zelle  0         */
+#define NK_PROC_NEXT    35  /* Nummer, struct nk_procstat *     0           */
+#define NK_NCALLS       36
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -126,6 +130,8 @@
 #define NKK_PGDN         0x151
 #define NKK_INS          0x152
 #define NKK_DEL          0x153
+#define NKK_ALT          0x138  /* Alt allein gedrueckt und losgelassen */
+/* Ergibt eine Taste kein Zeichen (Alt+D, Strg+1), kommt 100h + Scancode. */
 
 #define NKA_READONLY     0x01
 #define NKA_HIDDEN       0x02
@@ -172,7 +178,7 @@ struct nk_start {
     const char *args;
     uint32_t    args_len;   /* bis NK_ARGMAX */
     int32_t     std[NK_NSTD];   /* werden Handle 0-2 des neuen, -1 = keins */
-    uint32_t    filter;     /* wird mit dem eigenen Filter verknuepft */
+    uint64_t    filter;     /* wird mit dem eigenen Filter verknuepft */
     const char *env;
     uint32_t    env_len;    /* bis NK_ENVMAX */
     uint32_t    flags;      /* NKB_* */
@@ -180,7 +186,7 @@ struct nk_start {
 #define NK_ARGMAX        512
 #define NK_ENVMAX        3072
 #define NKB_TIED         1  /* endet spaetestens mit dem, der es startet */
-#define NK_ALLCALLS      0xFFFFFFFFUL
+#define NK_ALLCALLS      (~0ULL)
 
 struct nk_procinfo {
     uint32_t state;         /* NKS_* */
@@ -201,8 +207,52 @@ struct nk_sysinfo {
     uint32_t cache_pages, total_pages;
     uint32_t dirty_pages;   /* davon noch nicht auf der Platte */
     uint32_t time;          /* Sekunden seit 1970, bisher Ortszeit */
-    uint32_t con_cols, con_rows;    /* bis zum Konsolendienst */
+    uint32_t idle_pages;    /* Seiten des Caches, die in "frei" stecken */
+    uint32_t cache_hits, cache_misses;
+    uint32_t kernel_pages;  /* Code und Daten samt Belegungsliste */
+    uint32_t object_pages;  /* kleine Kernelobjekte */
+    uint32_t stack_pages;   /* Kernelstapel samt ihren Tabellen */
+    uint32_t table_pages;   /* Seitentabellen des Kernels ... */
+    uint32_t space_pages;   /* ... und der Prozesse */
+    uint32_t low_kb;        /* RAM unter 1 MB, vergibt der Kernel nicht */
 };
+
+/* NK_PROC_NEXT: der Prozess mit der naechsten Nummer nach der angegebenen,
+ * 0 = der erste; NK_E_NOTFOUND = keiner mehr. Nummern steigen und werden nicht
+ * wiederverwendet; sie dienen nur zum Aufzaehlen, Rechte gibt nur ein Handle.
+ * Seiten: gemeint sind belegte. */
+struct nk_procstat {
+    uint32_t id, parent;    /* parent 0: vom Kernel gestartet */
+    uint32_t threads, handles;
+    uint32_t code_pages;    /* gemeinsam mit dem Cache */
+    uint32_t data_pages;    /* eigene des Programmabbilds */
+    uint32_t stack_pages;
+    uint32_t alloc_pages;   /* NK_MEM_ALLOC */
+    uint32_t file, volume;  /* gleiche Programmdatei = beides gleich */
+    char name[16];
+};
+
+/* Konsole als Bild. Zelle = Zeichen in CP437 | Farbe << 8, gezaehlt ab links
+ * oben, zeilenweise. NK_CON_DRAW zeigt alles in einem Zug, was hinter dem Bild
+ * laege, faellt weg. NKC_FULL gibt dem Programm alle Zeilen, auch Titel und
+ * Status; das Bild darunter kommt zurueck, wenn es sie abgibt oder endet. Hat
+ * sie schon ein anderer: NK_E_BUSY. */
+struct nk_coninfo {
+    uint32_t cols, rows;    /* nur NK_CON_INFO */
+    uint32_t row, col;      /* Cursor */
+    uint32_t flags;         /* NKC_* */
+    uint32_t mods;          /* NKM_*: gerade gedrueckt, nur NK_CON_INFO */
+};
+#define NKC_FULL         1
+#define NKC_HIDDEN       2  /* Cursor aus */
+#define NKC_SET_CURSOR   1  /* NK_CON_SET: row, col und NKC_HIDDEN gelten */
+#define NKC_SET_FULL     2  /* ... NKC_FULL gilt */
+#define NKM_SHIFT        0x01
+#define NKM_CTRL         0x02
+#define NKM_ALT          0x04
+#define NKM_ALTGR        0x08
+#define NKM_NUM          0x20
+#define NKM_CAPS         0x40
 
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
 #define NK_E_ARG        (-2)

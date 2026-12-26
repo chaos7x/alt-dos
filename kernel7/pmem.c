@@ -12,7 +12,7 @@
 
 static uint32_t *map;
 static uint32_t words, hint;            /* unter hint ist nichts frei */
-static uint32_t nfree, ntotal;
+static uint32_t nfree, ntotal, low;
 
 static __init uint64_t mem_base(const struct boot_mem *m)
 {
@@ -73,8 +73,10 @@ __init void pmem_init(const struct bootinfo *bi, uint32_t limit)
             continue;
         if (e > limit)
             e = limit;
-        if (b < 0x100000)
+        if (b < 0x100000) {
+            low += (uint32_t)(e < 0x100000 ? e - b : 0x100000 - b);
             b = 0x100000;
+        }
         if (b < e)
             mark((uint32_t)(b + PAGE_SIZE - 1) >> PAGE_SHIFT,
                  (uint32_t)e >> PAGE_SHIFT, 1);
@@ -129,4 +131,5 @@ void page_free(uint32_t phys)
 
 uint32_t pmem_free_pages(void) { return nfree + cache_idle(); }
 uint32_t pmem_total_pages(void) { return ntotal; }
+uint32_t pmem_low_kb(void) { return low >> 10; }
 uint32_t pmem_map_bytes(void) { return words * 4; }

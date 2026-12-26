@@ -81,7 +81,7 @@ static uint32_t frei(void)
 static const char *selbst = "PTEST";
 static uint32_t selbst_len = 5;
 
-static int32_t startf(const char *args, int32_t h0, int32_t h2, uint32_t filter)
+static int32_t startf(const char *args, int32_t h0, int32_t h2, uint64_t filter)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
                           filter, 0, 0, 0 };
@@ -123,6 +123,15 @@ static int ende(int32_t h, uint32_t ms) /* warten, Ergebnis in info */
 static int lauf(const char *args) { return ende(start(args), 20000); }
 
 /* --- Kinder ------------------------------------------------------------- */
+
+static int32_t con;
+static struct nk_coninfo ci;
+static int32_t konsole(uint32_t full)
+{
+    con = nk2(NK_CREATE, NKO_CONSOLE, 0);
+    ci.flags = full;
+    return nk3(NK_CON_SET, con, &ci, NKC_SET_FULL);
+}
 
 static void __attribute__((noinline)) tief(uint32_t n)
 {
@@ -299,8 +308,13 @@ static void child(const char *a)
         nk_exit(startp("S", 1, NKB_TIED) >= 0 ? 42 : 1);
     case 'Q':                           /* Filter: WAIT und EXIT erlaubt */
         nk_exit(nk0(NK_YIELD) == NK_E_DENIED &&
-                nk1(NK_FILTER, NK_ALLCALLS) == NK_E_DENIED &&
+                nk2(NK_FILTER, 0xFFFFFFFF, 0xFFFFFFFF) == NK_E_DENIED &&
                 nk4(NK_WAIT, 0, 0, 0, 0) == 0 ? 42 : 1);
+    case 'C':                           /* Vollbild nehmen, damit enden */
+        i = konsole(NKC_FULL);
+        if (a[1] == '!')
+            *(volatile int *)0 = 1;
+        nk_exit(i);
     case 'Z':                           /* beliebige Aufrufe */
         seed = (uint32_t)(a[1] * 7919 + a[2]);
         for (i = 0; i < 3000; i++) {
@@ -519,6 +533,69 @@ static void test_fpu(void)
     check("FPU in zwei Prozessen", ok);
 }
 
+static void test_konsole(void)
+{
+    static uint16_t z[81];
+    uint32_t row;
+    int ok, i;
+
+    ok = konsole(0) == 0 && nk2(NK_CON_INFO, con, &ci) == 0 && ci.cols == 80 &&
+         ci.rows == 23 && !ci.flags;
+    row = ci.row;
+    ok &= konsole(NKC_FULL) == 0 && nk2(NK_CON_INFO, con, &ci) == 0 &&
+          ci.rows == 25 && ci.flags == NKC_FULL && konsole(NKC_FULL) == 0;
+    lauf("C");                          /* ein zweiter bekommt es nicht */
+    ok &= info.rc == NK_E_BUSY;
+    for (i = 0; i < 81; i++)
+        z[i] = (uint16_t)(0x1F00 | ('A' + i % 26));
+    ok &= nk4(NK_CON_DRAW, con, z, 81, 0) == 0 &&
+          nk4(NK_CON_DRAW, con, z, 81, 25 * 80 - 3) == 0 &&
+          nk4(NK_CON_DRAW, con, z, 1, 0x4001) == NK_E_ARG &&
+          nk4(NK_CON_DRAW, con, z, 0xFFFFFFFF, 0) == NK_E_ARG &&
+          nk4(NK_CON_DRAW, con, 0x80102000, 1, 0) == NK_E_PTR &&
+          nk4(NK_CON_DRAW, 99, z, 1, 0) == NK_E_HANDLE;
+    ci.row = 24;
+    ci.col = 79;
+    ci.flags = NKC_HIDDEN;
+    ok &= nk3(NK_CON_SET, con, &ci, NKC_SET_CURSOR) == 0;
+    ci.row = 25;                        /* ausserhalb: bleibt */
+    ci.flags = 0;
+    ok &= nk3(NK_CON_SET, con, &ci, NKC_SET_CURSOR) == 0 &&
+          nk2(NK_CON_INFO, con, &ci) == 0 && ci.row == 24 && ci.col == 79 &&
+          nk3(NK_CON_SET, con, &ci, 4) == NK_E_ARG;
+    ok &= konsole(0) == 0 && nk2(NK_CON_INFO, con, &ci) == 0 && ci.rows == 23 &&
+          ci.row == row;
+    lauf("C");                          /* wer endet oder abstuerzt, gibt ab */
+    ok &= info.rc == 0;
+    lauf("C!");
+    ok &= info.state == NKS_FAULT && nk2(NK_CON_INFO, con, &ci) == 0 &&
+          ci.rows == 23;
+    check("Vollbild und Zellen", ok);
+}
+
+static void test_liste(void)
+{
+    struct nk_procstat p;
+    int32_t h = start("S");
+    uint32_t vor = 0;
+    int n = 0, ich = 0, ok = 1;
+
+    nk_sleep(20);
+    p.id = 0;
+    while (nk2(NK_PROC_NEXT, p.id, &p) == 0) {
+        ok &= p.id > vor && p.threads && p.stack_pages && p.code_pages;
+        if (p.parent == vor && n)
+            ich = 1;                    /* der letzte ist mein Kind */
+        vor = p.id;
+        n++;
+    }
+    ok &= n >= 2 && ich && nk2(NK_PROC_NEXT, 0xFFFFFFFF, &p) == NK_E_NOTFOUND &&
+          nk2(NK_PROC_NEXT, 0, 0x80102000) == NK_E_PTR;
+    nk2(NK_PROC_KILL, h, 0);
+    ende(h, 1000);
+    check("Prozesse aufzählen", ok);
+}
+
 static void test_zufall(void)
 {
     char arg[4] = "Z??";
@@ -529,9 +606,9 @@ static void test_zufall(void)
         arg[2] = (char)('a' + i % 26);
         /* die Haelfte ohne Aufrufe, die ihn vorzeitig beenden */
         h = startf(arg, -1, -1, i & 1 ? NK_ALLCALLS :
-                   ~(1u << NK_EXIT | 1u << NK_THREAD_EXIT | 1u << NK_WAIT |
-                     1u << NK_THREAD_START | 1u << NK_FILTER |
-                     1u << NK_MEM_FREE | 1u << NK_MEM_PROTECT));
+                   ~(1ULL << NK_EXIT | 1ULL << NK_THREAD_EXIT | 1ULL << NK_WAIT |
+                     1ULL << NK_THREAD_START | 1ULL << NK_FILTER |
+                     1ULL << NK_MEM_FREE | 1ULL << NK_MEM_PROTECT));
         if (nk_wait1(h, 400) == NK_E_TIMEOUT)
             nk2(NK_PROC_KILL, h, 0);
         ok &= ende(h, 5000) == 0;
@@ -622,8 +699,10 @@ void _start(const char *args, const char *e, uint32_t en)
     test_ende();
     test_speicher();
     test_fpu();
-    ende(startf("Q", -1, -1, 1u << NK_WAIT | 1u << NK_EXIT), 5000);
+    ende(startf("Q", -1, -1, 1ULL << NK_WAIT | 1ULL << NK_EXIT), 5000);
     check("Aufruffilter", info.rc == 42);
+    test_konsole();
+    test_liste();
     test_zufall();                      /* danach sind die Vorraete da */
     z = frei();
     test_zufall();

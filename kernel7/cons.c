@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - Textbild des Kernels, aufgeteilt wie in der 6.x: Zeile 0
- * Titel, dann die Ausgabe, unten der Status.
+ * Titel, dann die Ausgabe, unten der Status. Ein Programm kann das ganze Bild
+ * bekommen (EDIT); die Ausgabe laeuft darunter weiter und kommt danach zurueck.
  *
  * Geschrieben wird in ein Schattenbild; der Bildspeicher wird nie gelesen
  * (Lesen ist auf ISA- und PCI-Karten teuer). Mit gesperrten Interrupts
@@ -12,6 +13,7 @@
  * (docs/KERNEL-7X.md, "Konsole und CMD"). */
 #include "kern.h"
 #include "hal.h"
+#include "nkapi.h"
 
 #define COLS     80
 #define ROWS     25
@@ -19,30 +21,47 @@
 #define A_TEXT   0x07
 #define A_PANIC  0x4F
 
+struct screen {
+    uint16_t *cell;
+    uint8_t rows, top;                  /* erste Zeile auf der Karte */
+    uint8_t row, col, hidden;           /* Cursor */
+};
 static uint16_t shadow[COLS * (ROWS - 2)];
+static struct screen normal = { shadow, ROWS - 2, 1, 0, 0, 0 };
+static struct screen full = { 0, ROWS, 0, 0, 0, 0 };    /* cell: eine Seite */
+static struct screen *act = &normal;    /* das sichtbare */
+static const void *full_owner;
+static char status[COLS + 1];
 static volatile uint16_t *vid;          /* 0 = kein Textbild */
-static unsigned row, col;
 static uint8_t attr = A_TEXT;
-static uint32_t dirty;                  /* zu kopierende Zeilen, 1 Bit je */
+static uint32_t dirty;                  /* zu kopierende Zeilen der Karte */
 static uint8_t painting;                /* jemand kopiert gerade */
 static uint8_t frozen;                  /* nach cons_panic */
 
-static void bar(unsigned line, const char *s)
+#define ALL ((1UL << ROWS) - 1)
+
+static void clear_row(struct screen *s, unsigned r)
 {
-    volatile uint16_t *p;
     unsigned x;
-    if (!vid)
-        return;
-    p = vid + line * COLS;
     for (x = 0; x < COLS; x++)
-        p[x] = (uint16_t)(A_BAR << 8 | (*s ? (uint8_t)*s++ : ' '));
+        s->cell[r * COLS + x] = A_TEXT << 8 | ' ';
 }
 
-static void clear_row(unsigned r)
+/* Zeile l der Karte; laeuft mit Interrupts */
+static void paint(unsigned l)
 {
+    const struct screen *s = act;
+    volatile uint16_t *p = vid + l * COLS;
+    const uint16_t *c = s->cell;
+    const char *t = l ? status : " AT-DOS " ATDOS_VER
+                                 "  -  Kernel-Versuch, 32 Bit";
     unsigned x;
-    for (x = 0; x < COLS; x++)
-        shadow[r * COLS + x] = A_TEXT << 8 | ' ';
+    if (l >= s->top && l < (unsigned)s->top + s->rows)
+        for (c += (l - s->top) * COLS, x = 0; x < COLS; x++)
+            p[x] = c[x];
+    else
+        for (x = 0; x < COLS; x++)
+            p[x] = (uint16_t)(A_BAR << 8 | (*t ? (uint8_t)*t++ : ' '));
 }
 
 static void flush(void)
@@ -53,15 +72,16 @@ static void flush(void)
         goto out;
     painting = 1;
     while (dirty) {
-        unsigned r = (unsigned)__builtin_ctzl(dirty), x;
+        unsigned l = (unsigned)__builtin_ctzl(dirty);
         dirty &= dirty - 1;
         hal_irq_restore(f);             /* aendert sich die Zeile jetzt, */
-        for (x = r * COLS; x < (r + 1) * COLS; x++)     /* kommt sie noch */
-            vid[COLS + x] = shadow[x];                  /* einmal dran */
+        paint(l);                       /* kommt sie noch einmal dran */
         hal_irq_save();
     }
     painting = 0;
-    hal_cursor((row + 1) * COLS + (col < COLS ? col : COLS - 1));
+    hal_cursor(act->hidden ? ROWS * COLS :      /* hinter dem Bild */
+               (unsigned)(act->row + act->top) * COLS +
+               (act->col < COLS ? act->col : COLS - 1));
 out:
     hal_irq_restore(f);
 }
@@ -73,11 +93,9 @@ __init void cons_init(const struct bootinfo *bi)
         bi->vid_height == ROWS && !bi->vid_addr_hi)
         vid = hal_p2v(bi->vid_addr_lo);
     for (r = 0; r < ROWS - 2; r++)
-        clear_row(r);
-    dirty = (1UL << (ROWS - 2)) - 1;
+        clear_row(&normal, r);
+    dirty = ALL;
     flush();
-    bar(0, " AT-DOS " ATDOS_VER "  -  Kernel-Versuch, 32 Bit");
-    bar(ROWS - 1, "");
 }
 
 void cons_attr(uint8_t a) { attr = a ? a : A_TEXT; }
@@ -85,73 +103,154 @@ void cons_attr(uint8_t a) { attr = a ? a : A_TEXT; }
 void cons_status(const char *s)
 {
     uint32_t f = hal_irq_save();
-    if (!frozen)
-        bar(ROWS - 1, s);
+    if (!frozen) {
+        ksnprintf(status, sizeof status, "%s", s);
+        if (act == &normal)
+            dirty |= 1UL << (ROWS - 1);
+    }
     hal_irq_restore(f);
+    flush();
 }
 
 void cons_panic(void)
 {
     attr = A_PANIC;
-    bar(ROWS - 1, " Angehalten");
+    act = &normal;
+    cons_status(" Angehalten");
+    dirty = ALL;
     frozen = 1;
 }
 
-void cons_size(uint32_t *cols, uint32_t *rows)
+/* --- fuer Programme (NK_CON_*) ------------------------------------------ */
+
+int cons_full(const void *owner, int on)
 {
-    *cols = COLS;
-    *rows = ROWS - 2;
+    uint32_t f, pg = on && full_owner != owner ? page_alloc() : 0;
+    uint16_t *alt = 0;
+    int r = 0;
+
+    if (pg == NOPAGE)
+        return NK_E_NOMEM;
+    f = hal_irq_save();
+    if (pg && full_owner)
+        r = NK_E_BUSY;
+    else if (pg) {
+        full.cell = hal_p2v(pg);
+        for (pg = 0; pg < ROWS; pg++)
+            clear_row(&full, pg);
+        full.row = full.col = full.hidden = 0;
+        pg = 0;
+        full_owner = owner;
+        act = &full;
+        dirty = ALL;
+    } else if (!on && full_owner == owner) {
+        alt = full.cell;
+        full_owner = 0;
+        act = &normal;
+        dirty = ALL;
+    }
+    hal_irq_restore(f);
+    if (pg)
+        page_free(pg);
+    flush();
+    if (alt)                            /* wer noch daraus kopiert, malt */
+        page_free(hal_v2p(alt));        /* die Zeile gleich noch einmal */
+    return r;
 }
 
-void cons_write(const char *s, size_t n)
+void cons_info(struct nk_coninfo *i)
+{
+    uint32_t f = hal_irq_save();
+    i->cols = COLS;
+    i->rows = act->rows;
+    i->row = act->row;
+    i->col = act->col;
+    i->flags = (act == &full ? NKC_FULL : 0) | (act->hidden ? NKC_HIDDEN : 0);
+    hal_irq_restore(f);
+}
+
+void cons_cursor(uint32_t row, uint32_t col, int hidden)
+{
+    uint32_t f = hal_irq_save();
+    if (row < act->rows && col < COLS) {
+        act->row = (uint8_t)row;
+        act->col = (uint8_t)col;
+    }
+    act->hidden = (uint8_t)hidden;
+    hal_irq_restore(f);
+    flush();
+}
+
+/* n Zellen ab pos (Zeile * Spalten + Spalte); was nicht passt, faellt weg.
+ * Der Rufer zeigt mit cons_show, wenn alles da ist. */
+void cons_cells(uint32_t pos, const uint16_t *c, uint32_t n)
+{
+    uint32_t f = hal_irq_save(), i;
+    for (i = 0; i < n && pos + i < (uint32_t)act->rows * COLS; i++) {
+        act->cell[pos + i] = c[i];
+        dirty |= 1UL << (act->top + (pos + i) / COLS);
+    }
+    hal_irq_restore(f);
+}
+void cons_show(void) { flush(); }
+
+static void put(const char *s, size_t n, int prog)
 {
     while (n) {                         /* je Durchgang hoechstens 1 Zeile */
-        uint32_t f = hal_irq_save();
+        uint32_t f = hal_irq_save(), d = 0;
+        struct screen *c = prog ? act : &normal;
         const char *from = s;
         int ende = 0;
 
         while (n && !ende) {
             if (*s == '\b' || *s == '\r') {
-                col = *s == '\r' ? 0 : col ? col - 1 : 0;
+                c->col = *s == '\r' ? 0 : c->col ? c->col - 1 : 0;
                 s++, n--;
                 continue;
             }
             if (*s == '\f') {           /* Bild loeschen */
-                for (row = ROWS - 2; row--;)
-                    clear_row(row);
-                row = col = 0;
-                dirty = (1UL << (ROWS - 2)) - 1;
+                for (c->row = c->rows; c->row--;)
+                    clear_row(c, c->row);
+                c->row = c->col = 0;
+                d = (1UL << c->rows) - 1;
                 s++, n--;
                 continue;
             }
-            if (*s == '\t' && col < COLS) {
-                dirty |= 1UL << row;
+            if (*s == '\t' && c->col < COLS) {
+                d |= 1UL << c->row;
                 do
-                    shadow[row * COLS + col++] = (uint16_t)(attr << 8 | ' ');
-                while (col & 7);
+                    c->cell[c->row * COLS + c->col++] =
+                        (uint16_t)(attr << 8 | ' ');
+                while (c->col & 7);
                 s++, n--;
                 continue;
             }
-            if (*s == '\n' || col == COLS) {
+            if (*s == '\n' || c->col == COLS) {
                 ende = 1;
-                col = 0;
-                if (++row == ROWS - 2) {
-                    row--;
-                    memmove(shadow, shadow + COLS, sizeof shadow - COLS * 2);
-                    clear_row(row);
-                    dirty = (1UL << (ROWS - 2)) - 1;
+                c->col = 0;
+                if (++c->row == c->rows) {
+                    c->row--;
+                    memmove(c->cell, c->cell + COLS, c->row * COLS * 2);
+                    clear_row(c, c->row);
+                    d = (1UL << c->rows) - 1;
                 }
                 if (*s == '\n') {
                     s++, n--;
                     continue;
                 }
             }
-            shadow[row * COLS + col++] = (uint16_t)(attr << 8 | (uint8_t)*s);
-            dirty |= 1UL << row;
+            c->cell[c->row * COLS + c->col++] =
+                (uint16_t)(attr << 8 | (uint8_t)*s);
+            d |= 1UL << c->row;
             s++, n--;
         }
+        if (c == act)
+            dirty |= d << c->top;
         hal_debug_write(from, (uint32_t)(s - from));
         hal_irq_restore(f);
     }
     flush();
 }
+
+void cons_write(const char *s, size_t n) { put(s, n, 0); }
+void cons_print(const char *s, size_t n) { put(s, n, 1); }

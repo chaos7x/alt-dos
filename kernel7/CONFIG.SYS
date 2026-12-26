@@ -1,0 +1,16 @@
+REM AT-DOS 7.x - Startdatei des Kernels, dieselben Schluesselwoerter wie 6.x.
+REM Beim Start: F5 = ohne CONFIG.SYS und AUTOEXEC.CMD, F8 = jede Zeile fragen.
+REM
+REM Es gelten schon: SET, PROTSHELL, RUN, COUNTRY. Treiber, Auslagerung und
+REM Codepages (DEVICE, IFS, SWAPPATH, CODEPAGE ...) nennt der Kernel als
+REM "noch ohne Wirkung", den Rest der 6.x uebergeht er.
+REM
+REM Umgebung aller Programme (COMSPEC, TEMP und TMP sind vorbelegt):
+SET PATH=C:\DOS;C:\
+SET PROMPT=$P$G
+REM Befehlsinterpreter; /P fuehrt C:\AUTOEXEC.CMD aus:
+PROTSHELL=CMD.EXE /P
+REM Landesvorwahl fuer Datum und Zahlen:
+COUNTRY=049
+REM Dienste neben dem Befehlsinterpreter, bis zu neun Zeilen, z. B.:
+REM RUN=PROGRAMM.EXE /SCHALTER

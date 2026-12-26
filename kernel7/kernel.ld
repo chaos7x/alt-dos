@@ -27,13 +27,19 @@ SECTIONS
     .stack (NOLOAD) : AT(ADDR(.stack) - KBASE) { *(.stack) } :stack
     . = ALIGN(4096);
     __text = .;
-    .text : AT(ADDR(.text) - KBASE) { *(.text .text.*) } :text
+    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*config.o) .text EXCLUDE_FILE(*config.o) .text.*) } :text
     . = ALIGN(16);
-    .rodata : AT(ADDR(.rodata) - KBASE) { *(.rodata .rodata.*) *(.ptab) } :text
+    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*config.o) .rodata EXCLUDE_FILE(*config.o) .rodata.*) *(.ptab) } :text
     . = ALIGN(4096);
     /* mitgelieferte Programme, eigene Seiten: Prozesse sehen sie direkt */
     .progs : AT(ADDR(.progs) - KBASE) { *(.progs) } :text
     . = ALIGN(4096);
+    /* CONFIG.SYS lesen: wird frei, sobald der Befehlsinterpreter laeuft */
+    __late_start = .;
+    .late : AT(ADDR(.late) - KBASE) { *config.o(.text .text.*) } :text
+    .laterd : AT(ADDR(.laterd) - KBASE) { *config.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __late_end = .;
     __init_start = .;
     .init : AT(ADDR(.init) - KBASE) { *(.init.text) *(.init.data) } :init
     . = ALIGN(4096);

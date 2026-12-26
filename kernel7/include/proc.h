@@ -81,6 +81,7 @@ int      vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
 int32_t  vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
 int      vm_free(struct vm *vm, uint32_t addr, uint32_t len);
 int      vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
+void     vm_count(struct vm *vm, struct nk_procstat *s);
 int      vm_fault(struct vm *vm, uint32_t addr, int write);
                                         /* 0 oder NK_E_PTR, _NOMEM, _IO */
 
@@ -96,7 +97,8 @@ struct process {
     struct handles h;
     struct list threads;                /* struct thread.plink */
     uint32_t nthreads;
-    uint32_t filter;                    /* erlaubte Aufrufe */
+    uint32_t filter[2];                 /* erlaubte Aufrufe, 1 Bit je */
+    uint32_t id, parent;
     uint8_t dying;                      /* Threads enden vor Ring 3 */
     struct list all;
     struct process *master;             /* endet er, endet dieser auch */
@@ -115,7 +117,7 @@ struct start {                          /* Angaben im Kernelspeicher */
     uint32_t env_len;
     int tied;
     struct kobj *std[NK_NSTD];
-    uint32_t filter;
+    uint64_t filter;
 };
 
 int32_t proc_start(const struct start *s, struct process **out);
@@ -125,10 +127,22 @@ void    proc_end(struct process *p, uint32_t state, int32_t rc);
 void    proc_leave(void) __noreturn;    /* der laufende Thread endet */
 void    proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write);
 
+int32_t proc_next(uint32_t id, struct nk_procstat *s);  /* [T] */
+extern uint32_t freed_pages;
 void    proc_free_programs(void);       /* die mitgeladenen; keins laeuft */
 
 struct program { const char *name; const char *lo, *hi; };
 extern const struct program programs[];     /* progs.asm, name 0 = Ende */
+
+/* config.c - CONFIG.SYS */
+struct bootcfg {
+    int step;                           /* F8: jede Zeile fragen */
+    char shell[128];                    /* PROTSHELL=, CP437 */
+};
+int         config_sys(struct bootcfg *c);      /* [T] 0 = kein Speicher */
+const char *config_run(unsigned i);
+extern char *boot_env;                  /* Umgebung der ersten Programme */
+extern uint32_t boot_env_len;
 
 /* syscall.c */
 int32_t syscall(uint32_t nr, const uint32_t a[5]);

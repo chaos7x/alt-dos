@@ -46,6 +46,7 @@ struct hal_as {
 #define HP_W        1                   /* beschreibbar */
 #define HP_SHARED   2                   /* gehoert nicht dem Prozess */
 #define HP_HIDDEN   4                   /* behalten, aber jeder Zugriff faellt */
+uint32_t    hal_as_pages(void);         /* ihre Verzeichnisse und Tabellen */
 int         hal_as_init(struct hal_as *as);         /* 0 = kein Speicher */
 void        hal_as_free(struct hal_as *as);
 void        hal_as_load(struct hal_as *as);         /* 0 = nur Kernel */
