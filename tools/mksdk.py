@@ -43,7 +43,7 @@ dazu('h', *('apps/%s.h' % n for n in 'fapi fapios2 util atgui nbapi'.split()))
 dazu('lib', *(B + '/sdk/' + n for n in
               'crt0.obj stub.bin fapi.lib util.lib atgui.lib netbios.lib'.split()))
 dazu('bin', B + '/sdk/mkfx.exe', B + '/sdk/mkfxnt.exe', B + '/sdk/mkfx')
-dazu('src', *('apps/' + n for n in 'crt0.asm util.c atgui.c atguiint.h guiclip.c guifont.c nbapi.c'.split()))
+dazu('src', *('apps/' + n for n in 'crt0.asm util.c atgui.c atguiint.h guiclip.c guifont.c guijrn.c nbapi.c'.split()))
 dazu('src', *('sdk/' + n for n in 'puts.c sig.c os2.c lmath.asm'.split()))
 dazu('src', 'tools/stub.asm', 'tools/mkfx.c', B + '/guinat.h', 'sdk/paket/src/makefile')
 DATEIEN['src/nbkern.h'] = 'include/nbapi.h'

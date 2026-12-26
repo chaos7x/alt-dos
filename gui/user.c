@@ -13,6 +13,7 @@
  * holt nach vorn, Doppelklick auf das Systemfeld und Alt+F4 schliessen.
  */
 #include "gui.h"
+#include "journal.h"
 /* Merker, die WIN16.DLL setzt und die Oberflaeche bei jeder Nachricht
    liest (Haken u16x.c, OLE oleip.c/olerpc.c) */
 WORD __far hk_cwp;                      /* WH_CALLWNDPROC-Haken angemeldet */
@@ -2183,7 +2184,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
                 /* Maus: Umschalttasten jetzt (Ziehen mit Strg/Umschalt) */
-                WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+                WORD sh = kb_shift(0);
                 kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
                           (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
                           (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
@@ -2239,7 +2240,7 @@ static HWND last_click_h;
 static POINT last_click_pt;
 static DWORD ldown_t;                   /* Zeit des letzten Druecks links */
 static WORD dbl_t = 50;                 /* Doppelklick in Takten (10 ms) */
-static BYTE mswap;                      /* SwapMouseButton               */
+BYTE mswap;                             /* SwapMouseButton               */
 static BYTE keystate[256];
 
 /* Statics und Gruppenrahmen sind wie unter Windows durchlaessig
@@ -2693,7 +2694,7 @@ static void drag_go(struct wnd FAR *w)
 }
 static RECT __far dg0;                  /* Lage beim Anfassen            */
 static BYTE __far dg_neu;               /* ausgefuellt: Schritt steht an */
-static void mouse_event(short x, short y, BYTE btn)
+void mouse_event(short x, short y, BYTE btn)
 {
     HWND h;
     struct wnd FAR *w;
@@ -2708,7 +2709,7 @@ static void mouse_event(short x, short y, BYTE btn)
     if (down & 1)                               /* Systemfeld: Doppelklick */
         ldown_t = mev_t ? mev_t : ticks();      /* (sys_menu)             */
     if (down && moddn)                          /* Umschalt/Strg los?    */
-        mod_sync(focus ? focus : active, fapi_call(NKD_KBDSHIFT, 0, 0, 0));
+        mod_sync(focus ? focus : active, kb_shift(0));
     mpos.x = x; mpos.y = y;
     if (moved)
         gdi_cursor(x, y);
@@ -2908,18 +2909,6 @@ static void mouse_event(short x, short y, BYTE btn)
     }
 }
 
-static const BYTE scvk[0x59] = {
-    0, 0x1B, 0,0,0,0,0,0,0,0,0,0,0,0, 0x08, 0x09,
-    0,0,0,0,0,0,0,0,0,0,0,0, 0x0D, 0x11, 0,0,
-    0,0,0,0,0,0,0,0,0,0, 0x10, 0,0,0,0,0,
-    0,0,0,0,0,0, 0x10, 0x6A, 0x12, 0x20, 0x14, 0x70,0x71,0x72,0x73,0x74,
-    0x75,0x76,0x77,0x78,0x79, 0x90, 0x91, 0x24, 0x26, 0x21, 0x6D, 0x25, 0x0C, 0x27, 0x6B, 0x23,
-    0x28, 0x22, 0x2D, 0x2E, 0,0,0, 0x7A, 0x7B
-};
-
-/* Alt+Buchstabe liefert die Tastatur nur als Scancode (deutsche Lage) */
-static const char altkey[0x23] = "qwertzuiop\0\0\0\0asdfghjkl\0\0\0\0\0yxcvbnm";
-
 /* Umschalt/Strg als eigene Tasten wie Windows (VK_SHIFT 10h, VK_CONTROL
    11h): Word 6 merkt sich den Zustand daraus - ohne sie markierte
    Umschalt+Pfeil erst ab der zweiten Taste. Der Kernel meldet sie nicht
@@ -2996,7 +2985,8 @@ void taskmgr_key(void);                 /* user2.c */
    Umschaltzustand ab (cs_poll). Alt+Esc bleibt der Sitzungswechsel des
    Kernels (vom Nutzer gemeldet: Alt+Tab ging nicht, 17.12.2026) */
 #define NCS 24
-static BYTE cs_on, cs_n, cs_i;
+BYTE cs_on;
+static BYTE cs_n, cs_i;
 static BYTE cs_lst[NCS];
 static DWORD cs_t;
 static RECT cs_r;
@@ -3043,7 +3033,7 @@ static void cs_poll(void)
 {
     HWND h;
     struct wnd FAR *w;
-    if (fapi_call(NKD_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
+    if (kb_shift(0) & KBDSHIFT_ALT) {
         if (ticks() - cs_t >= 20)       /* von Programmen uebermalt?     */
             cs_draw(0);
         return;
@@ -3117,11 +3107,11 @@ static int hotkey_hit(BYTE vk, WORD sh)
     return 0;
 }
 
-static void key_event(WORD k)
+void key_event(WORD k)
 {
-    BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
+    BYTE ch = (BYTE)k, scn = k >> 8, vk;
     DWORD lp;
-    WORD sh = fapi_call(NKD_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
+    WORD sh = kb_shift(1);   /* beim Druecken */
     HWND h = focus ? focus : active;
     int ext = KEY_EXT(ch, scn);
     if (ch == 0xFF && sys_key(k))       /* Strg+Umschalt+Esc, Strg+Alt+  */
@@ -3137,32 +3127,7 @@ static void key_event(WORD k)
                                            "Wechseln zu", hier TASKMGR)  */
         return;
     }
-    if (ch >= 'a' && ch <= 'z' && !ext)
-        vk = ch - 32;
-    else if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'))
-        vk = ext ? 0 : ch;
-    if (!vk && (sh & KBDSHIFT_CTRL) && ch < ' ' && scn >= 0x10 && scn < 0x10 + sizeof(altkey)
-        && altkey[scn - 0x10])
-        vk = altkey[scn - 0x10] - 32;           /* Strg+Buchstabe: VK wie Windows */
-    if (scn == 0x53 && ch && !ext)
-        vk = 0x6E;                              /* Ziffernblock , = VK_DECIMAL */
-    if (!vk && scn < sizeof(scvk))
-        vk = scvk[scn];
-    if (!vk) {                                  /* Satzzeichen: VK_OEM_* nach
-                                                   deutscher Lage, nie ASCII
-                                                   ('.' = 2Eh waere VK_DELETE) */
-        static const BYTE oem[][2] = {
-            { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x1A, 0xBA }, { 0x1B, 0xBB },
-            { 0x27, 0xC0 }, { 0x28, 0xDE }, { 0x29, 0xDC }, { 0x2B, 0xBF },
-            { 0x33, 0xBC }, { 0x34, 0xBE }, { 0x35, 0xBD }, { 0x56, 0xE2 }
-        };
-        WORD i;
-        for (i = 0; i < sizeof(oem) / 2; i++)
-            if (oem[i][0] == scn)
-                vk = oem[i][1];
-        if (!vk && ch < ' ')
-            vk = ch;
-    }
+    vk = key_vk(k, sh);
     if (hotkey_hit(vk, sh))
         return;
     if (w16_trace && scn == 0x58) {             /* F12: Spur ins GUI.LOG */
@@ -3316,7 +3281,8 @@ void rg_keybd(void)
             ch = vk - 'A' + 1;          /* Strg+Buchstabe                */
         else if (ch != 8 && ch != 9 && ch != 13 && ch != 27)
             ch = 0;
-    }
+    } else if (!ch || (vk <= '9' && vk >= '0' && (keystate[0x10] & 0x80)))
+        ch = vk_oem(vk, keystate[0x10] & 0x80, 0);
     if (ch)
         key_char(h, WM_CHAR, ch, lp);
 }
@@ -3372,7 +3338,7 @@ static BYTE mou_now(POINT FAR *p)
 {
     BYTE b = mbtn;
     short x = mpos.x, y = mpos.y;
-    if (!MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK)) {
+    if (!(jnl_on & J_PLAY) && !MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK)) {
         b = ev.e.buttons;
         if (mswap)
             b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
@@ -3388,9 +3354,13 @@ void user_input(void)
     short n = 0;
     if (cs_on)
         cs_poll();
+    if (jnl_on & J_PLAY)                /* Makrorecorder spielt ab       */
+        jnl_play();
     while (n++ < 32 && MouReadEvent(&ev, MOU_XY | MOU_TIME) == 0) {
         dsk_in = 1;                             /* Bildschirmschoner     */
         mev_t = ev_ticks(ev.time);              /* Zeit des Eintreffens  */
+        if (jnl_on)
+            jnl_mouse(ev.e.x, ev.e.y, ev.e.buttons);
         mouse_event(ev.e.x, ev.e.y, ev.e.buttons);
         mev_t = 0;
     }
@@ -3415,7 +3385,8 @@ void user_input(void)
             break;
         k = KbdCharIn();
         dsk_in = 1;
-        key_event(k);
+        if (!jnl_on || !jnl_key(k))
+            key_event(k);
     }
 }
 
@@ -5697,14 +5668,14 @@ static BYTE mkey_sync(void)
    sichern) wirkte nicht (vom Nutzer erwartet, 18.12.2026) */
 void kmsg_sync(void)
 {
-    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+    WORD sh = kb_shift(0);
     kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
               (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
               (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
 }
 short API GetKeyState(short vk)
 {
-    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+    WORD sh = kb_shift(0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;

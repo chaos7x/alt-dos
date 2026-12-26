@@ -1717,6 +1717,9 @@ struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */
    sonst tut die Taste nichts */
 #define KEY_PRTSC           0x03FF
 #define KEY_ALTPRTSC        0x04FF
+/* Strg+Untbr (Strg+Pause) in der Oberflaeche (6.8): bricht Aufzeichnen und
+   Abspielen des Makrorecorders ab, sonst VK_CANCEL an das aktive Fenster */
+#define KEY_BREAK           0x05FF
 #define FAPI_QFSINFO        0x2D    /* BX = Laufwerk, CX = struct fapi_fsinfo */
 struct fapi_fsinfo {
     char           fsname[10];      /* "FAT", "ISO9660" -> Pruefprogramm U<name>.EXE;

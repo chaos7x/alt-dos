@@ -604,6 +604,11 @@ int sys_key(WORD k)
         clip_screen(k == KEY_PRTSC ? 0 : GetActiveWindow());
         if ((h = GetFocus()) != 0 || (h = GetActiveWindow()) != 0)
             PostMessage(h, 0x0101, 0x2C, 0xC1370001UL);
+    } else if (k == KEY_BREAK) {        /* Strg+Untbr: VK_CANCEL          */
+        if ((h = GetFocus()) != 0 || (h = GetActiveWindow()) != 0) {
+            PostMessage(h, 0x0100, 3, 0x05460001UL);
+            PostMessage(h, 0x0101, 3, 0xC5460001UL);
+        }
     } else
         return 0;
     return 1;

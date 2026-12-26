@@ -580,6 +580,34 @@ WORD  GuiExecDir(const char *cmd, WORD show, const char *dir);
 #ifndef WM_HOTKEY
 #define WM_HOTKEY 0x0312
 #endif
+
+/* ---- Eingaben aufzeichnen und abspielen (6.8, Makrorecorder) ----------
+   Aufgezeichnet wird, was Maus und Tastatur an die Fenster der Oberflaeche
+   schicken, ausser an das eigene Programm. Beides meldet sich mit
+   WM_JOURNAL (wp = JN_*) beim Fenster h. */
+typedef struct {
+    WORD  msg;                          /* WM_MOUSEMOVE..WM_MBUTTONUP, WM_KEYDOWN */
+    WORD  pl, ph;                       /* Maus: Stelle auf dem Bildschirm */
+    DWORD t;                            /* ms: Zeitpunkt; Abspielen: Pause davor */
+    WORD  k;                            /* Taste wie KbdCharIn; Maus: Tasten */
+    WORD  sh;                           /* KBDSHIFT_*, GJE_REL            */
+    HWND  top;                          /* Hauptfenster                   */
+    short ox, oy;                       /* dessen linke obere Ecke        */
+} GUIJOURNAL;
+#define GJE_REL    0x8000               /* Abspielen: pl/ph ab der Ecke von top */
+#define WM_JOURNAL 0x0313
+#define JN_DATA    1                    /* Aufgezeichnetes abholen        */
+#define JN_STOP    2                    /* Strg+Untbr beim Aufzeichnen    */
+#define JN_EMPTY   3                    /* alles abgespielt: mehr geben oder aufhoeren */
+#define JN_BREAK   4                    /* Strg+Untbr: abgebrochen        */
+BOOL  GuiJournalRecord(HWND h);         /* beginnen; 0 = beenden          */
+WORD  GuiJournalRead(GUIJOURNAL *ev, WORD n);           /* -> Anzahl      */
+/* n Ereignisse anhaengen (bis 128 warten) -> angenommen; n = 0: aufhoeren */
+WORD  GuiJournalPlay(HWND h, const GUIJOURNAL *ev, WORD n);
+/* Fenster beschreiben (Programm, Klasse, Titel, je mit 0; n ab 60, 124
+   reichen) -> Laenge; so ein Fenster suchen und nach vorn holen -> Fenster */
+WORD  GuiJournalWindow(HWND h, char *b, WORD n);
+HWND  GuiJournalFind(const char *b, WORD n);
 void  GuiDrawIcon(HDC dc, short x, short y, HICON i);
 void  GuiDestroyIcon(HICON i);
 

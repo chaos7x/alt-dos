@@ -32,7 +32,7 @@ Dateinamen von Programmen, Klängen und Demos sind englisch (Wunsch des
 Nutzers, 24.12.2026: DRUCKMAN -> PRINTMAN usw., `docs/FUNKTIONEN.md`);
 die Texte darin bleiben deutsch mit `LANG=EN`-Übersetzung.
 
-Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`,
+Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`, `KEY_BREAK`,
 `KEY_PRTSC`, `KEY_ALTPRTSC`, `include/fapi_abi.h`) verteilt `sys_key` in
 `gui/clipbd.c`; Druck-Taste: `docs/GUI-NATIV.md` „Druck-Taste“ (26.12.2026).
 

@@ -397,6 +397,7 @@ python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
 wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
 wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
+wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
 wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
 nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
@@ -465,6 +466,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
     case " cliptest charmap terminal calendar " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
     case " charmap " in *" $t "*) U="$U file $B/guifont.o" ;; esac
+    case " recorder jrntest " in *" $t "*) U="$U file $B/guijrn.o" ;; esac
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     [ $t = nbftest ] && U="$U file $B/nbapi.o"         # NetBios* (docs/NETBIOS-BOX.md)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
@@ -544,12 +546,12 @@ nasm -f obj apps/crt0.asm -o $B/sdk/crt0.obj
 nasm -f obj drivers/dcrt0.asm -o $B/sdk/dcrt0.obj
 nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/sdk/dcrt0fx2.obj
 cp $B/stub.bin $B/fapi.lib $B/sdk/
-for t in util atgui guiclip guifont nbapi; do
+for t in util atgui guiclip guifont guijrn nbapi; do
     wcc $SFLAGS -fo=$B/sdk/$t.obj apps/$t.c
 done
 rm -f $B/sdk/util.lib $B/sdk/atgui.lib $B/sdk/netbios.lib
 wlib -q -n -b $B/sdk/util.lib +$B/sdk/util.obj
-wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guifont.obj
+wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guifont.obj +$B/sdk/guijrn.obj
 wlib -q -n -b $B/sdk/netbios.lib +$B/sdk/nbapi.obj
 # pruefen Aussagen der Referenzen am laufenden System (nur bauen)
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/reftest.o tests/sdk/reftest.c
@@ -720,7 +722,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi desk about"
+GXFILES="print pal clipbd avi desk about journal"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -1080,7 +1082,7 @@ python3 tools/mkavi.py --cvid $B/cvtest.avi   # Cinepak (Stufe 4 Schritt 2)
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
     -fo=$B/w16log.o gui/demo/w16log.c
-for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb r_ell r_shr runall; do
+for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb r_ell r_shr r_jrn runall; do
     wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
         -fo=$B/$t.o gui/demo/$t.c
     python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
@@ -1091,7 +1093,7 @@ done
 # R_USER hat zwei Symbole als Ressource (USER.Icon)
 wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
 wrc -q -bt=windows $B/r_user.res $B/r_user.exe
-python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/runall.exe
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/r_jrn.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img
 MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
@@ -1118,6 +1120,8 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ole.exe ::R_OLE.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_disp.exe ::R_DISP.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_shr.exe ::R_SHR.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/runall.exe ::RUNALL.EXE
+# Aufzeichnen/Abspielen: braucht echte Eingaben, nicht in RUNALL
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_jrn.exe ::R_JRN.EXE
 # Messprogramm fuer Ellipsen/Linienstile, nicht in RUNALL (WIN A:\R_ELL.EXE /X bzw. /S)
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ell.exe ::R_ELL.EXE
 

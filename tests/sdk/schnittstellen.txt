@@ -253,3 +253,8 @@ feld gnexec 2 unsigned short version
 feld gnexec 3 unsigned short res
 feld gnexec 4 char dir[264]
 feld gnexec 5 char cmd[392]
+aufruf 180 GnJrnRec
+aufruf 181 GnJrnRead
+aufruf 182 GnJrnPlay
+aufruf 183 GnJrnWin
+aufruf 184 GnJrnFind

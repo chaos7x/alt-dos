@@ -64,6 +64,7 @@ fragt die Version ab. Ab wann es gibt, was später dazukam:
 |---|---|
 | Zwischenablage (Abschnitt „Zwischenablage“), `GuiUnregisterClass` | 6.7 (nicht auf 5.x) |
 | `GuiFontList`, `GuiChooseFont` | 6.8 |
+| `GuiJournalRecord`, `GuiJournalRead`, `GuiJournalPlay`, `GuiJournalWindow`, `GuiJournalFind` | 6.8 |
 | `GuiAbout` | 6.7 |
 | `GuiSetHotKey`, `GuiExecDir`, `GuiCmdIcon`, `GuiShowCursor`, `GuiSetCaretBlinkTime`, `GuiSysParam` | 5.7 / 6.7 |
 | `GuiCreateDC`, `GuiStartDoc`, `GuiStartPage`, `GuiEndPage`, `GuiEndDoc`, `GuiGetCharWidth`, `GuiSetDIBitsToDevice`, `GuiStretchDIBits`, `GuiScrollWindow`, `GuiSetSysColors`, `GuiChangeDisplay`, `GuiGetDoubleClickTime`, `GuiSetDoubleClickTime`, `GuiSwapMouseButton`, `GuiTaskInfo`, `GuiEndTask`, `GuiRegGetDword`, `GuiRegSetDword`, `GuiPlaySound`, `GuiMciSend`, `GuiMciError` | 5.6 / 6.6 |
@@ -495,6 +496,47 @@ das Programm beendet.
   ein anderes Programm vorn ist. `key` ist `VK_*` + 100h Umschalt + 200h
   Strg + 400h Alt, 0 meldet sie ab. `h` bekommt `WM_HOTKEY` mit `wp` =
   `id`. Ergebnis 0, wenn alle 32 Plätze belegt sind.
+
+### GuiJournalRecord, GuiJournalRead, GuiJournalPlay, GuiJournalWindow, GuiJournalFind
+
+Eingaben aufzeichnen und abspielen (ab 6.8, so arbeitet der Makrorecorder).
+Beides meldet sich beim Fenster `h` mit `WM_JOURNAL`; `wp` ist `JN_DATA`
+(Aufgezeichnetes abholen), `JN_STOP` (Strg+Untbr beim Aufzeichnen),
+`JN_EMPTY` (alles abgespielt) oder `JN_BREAK` (Strg+Untbr, abgebrochen).
+
+- `r = GuiJournalRecord(h)`: beginnt mit dem Aufzeichnen, `h` = 0 beendet
+  es. Eingaben an das eigene Programm fehlen. Ergebnis 0, wenn schon ein
+  anderes Programm aufzeichnet.
+- `r = GuiJournalRead(ev, n)`: holt bis zu `n` Ereignisse, Ergebnis Anzahl.
+  Bis 128 warten; danach fallen zuerst Mausbewegungen weg.
+- `r = GuiJournalPlay(h, ev, n)`: hängt `n` Ereignisse zum Abspielen an,
+  Ergebnis die angenommene Anzahl (höchstens 128 warten). `t` ist die Pause
+  davor in ms; die Oberfläche wartet zusätzlich, bis das aktive Programm
+  seine Nachrichten verarbeitet hat. Mit `GJE_REL` in `sh` zählen `pl`/`ph`
+  ab der Ecke von `top`. Solange abgespielt wird, verfallen echte Eingaben.
+  Nach `JN_EMPTY` mehr geben oder mit `n` = 0 aufhören.
+- `r = GuiJournalWindow(h, b, n)`: beschreibt ein Fenster: Programm, Klasse,
+  Titel, je mit einer 0. `n` ab 60, 124 reichen. Ergebnis Länge.
+- `r = GuiJournalFind(b, n)`: sucht ein Fenster zu einer solchen
+  Beschreibung und holt es nach vorn. Programm und Klasse müssen gleich
+  sein, der Titel entscheidet bei mehreren. Ergebnis 0, wenn keins offen ist.
+
+Text an ein CMD- oder DOS-Fenster geht an der Oberfläche vorbei und fehlt.
+Die fünf stehen in `guijrn.c`, im SDK in `atgui.lib`.
+
+```c
+/* bei WM_JOURNAL mit JN_DATA: Tasten zaehlen */
+WORD tasten(void)
+{
+    static GUIJOURNAL ev[32];
+    WORD n, i, z = 0;
+    while ((n = GuiJournalRead(ev, 32)) != 0)
+        for (i = 0; i < n; i++)
+            if (ev[i].msg == WM_KEYDOWN)
+                z++;
+    return z;
+}
+```
 
 ## Zeichnen
 

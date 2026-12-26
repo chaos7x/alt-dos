@@ -2650,6 +2650,12 @@ Danach Access selbst (08.12.2026, Nachfrage des Nutzers):
   der Task mit dem aktiven Fenster): HC_GETNEXT/HC_SKIP, Tasten und Maus
   über die Wege von keybd_event/mouse_event, WM_QUEUESYNC meldet WH_CBT
   HCBT_QS. Echte Eingaben sperrt der Haken – anders als Windows – nicht.
+  WH_JOURNALRECORD seit 6.8 (26.12.2026, `gui/journal.c`, `hook_record` in
+  u16x.c): Tasten und Maus kommen als EVENTMSG in der Task des Hakens an,
+  mit denselben Werten, die das Abspielen erwartet. Strg+Untbr (Kernel:
+  `KEY_BREAK` 05FFh) kommt als VK_CANCEL und wird mit aufgezeichnet. Tasten
+  in Konsolenfenstern (CMD, DOS-Box) gehen direkt an die Konsole und werden
+  nicht aufgezeichnet. Prüfprogramm R_JRN (`docs/WIN16-TEST.md`).
   InSendMessage und ReplyMessage arbeiten jetzt wirklich. Anlass: Excel 5
   startet beim ersten Mal (EXCEL5.INI `Basics=0`) und über „? /
   Kurzübersicht“ das Lernprogramm EXCELCBT.CBT (Microsoft CBT); dessen

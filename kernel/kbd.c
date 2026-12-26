@@ -303,7 +303,7 @@ void kbd_irq(unsigned sc)
     if (prt_key(code)) {
         e0 = 0;
         if (!rel)
-            vio_prt_key(alt);
+            vio_prt_key(alt ? KEY_ALTPRTSC : KEY_PRTSC);
         return;
     }
     if (e0) {                       /* erweiterte Tasten                */
@@ -316,6 +316,8 @@ void kbd_irq(unsigned sc)
             cad();                          /* Strg+Alt+Entf (Entf-Taste)       */
         else if (code == 0x4F && !rel && ctrl && (alt || altgr) && k3_fgbox())
             kbd_break_req = 1;              /* Strg+Alt+Ende: DOS-Box beenden   */
+        else if (code == 0x46 && !rel && ctrl)
+            vio_prt_key(KEY_BREAK);         /* Strg+Untbr                      */
         else if (!rel && code >= 0x47 && code <= 0x53)
             put(0xE0 | (code << 8));        /* graue Pfeile, Bild, Pos1, Ende,
                                                Einfg, Entf: wie das AT-BIOS  */

@@ -209,3 +209,9 @@ ShellAbout
 # Schriften fuer Zeichentabelle und Schreibprogramm (26.12.2026)
 GnFontList
 ChooseFont
+# Makrorecorder RECORDER.EXE (26.12.2026)
+GnJrnRec
+GnJrnRead
+GnJrnPlay
+GnJrnWin
+GnJrnFind

@@ -1209,7 +1209,8 @@ short API ExcludeUpdateRgn(HDC dc, HWND h)
     }
     return GetClipBox(dc, &ur);
 }
-/* Tastatur: virtuelle Taste -> Zeichen (nur Buchstaben, Ziffern, Leer) */
+/* Tastatur: virtuelle Taste -> Zeichen (Satzzeichen nach deutscher Lage) */
+BYTE vk_oem(BYTE vk, int shift, int altgr);     /* journal.c */
 short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl)
 {
     BYTE c = 0;
@@ -1221,6 +1222,8 @@ short API ToAscii(WORD vk, WORD sc, BYTE FAR *ks, DWORD FAR *out, WORD fl)
         c = (BYTE)vk;
     else if (vk == ' ' || vk == 13 || vk == 8 || vk == 27 || vk == 9)
         c = (BYTE)vk;
+    else                                        /* Satzzeichen, Umschalt+Ziffer */
+        c = vk_oem((BYTE)vk, sh, 0);
     if (!c)
         return 0;
     *out = c;

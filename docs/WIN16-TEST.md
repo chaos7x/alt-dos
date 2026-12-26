@@ -2011,6 +2011,16 @@ und `USER.NcAct.*` (lParam von WM_NCACTIVATE); R_CTL
   anfasst. Undokumentiertes Verhalten, auf das ein Programm baut, findet
   weiter nur der Prüfstein (Teil C).
 
+## R_JRN: Aufzeichnen und Abspielen (26.12.2026)
+
+`gui/demo/r_jrn.c` (`R_JRN.EXE` auf `w16ref.img`) braucht echte Eingaben und
+läuft deshalb nicht in RUNALL: starten, in das Feld tippen und klicken, F10.
+Das Programm zeichnet mit WH_JOURNALRECORD auf, leert das Feld, spielt mit
+WH_JOURNALPLAYBACK ab und vergleicht den Text (`.gleich ja`). Geprüft in QEMU
+mit Tasten und Maus aus dem Monitor (Groß/Klein, Satzzeichen, Umschalt+Ziffer,
+ß, Rücktaste, Pfeil, Klick, Strg+Untbr). Gegen Windows 3.1 noch nicht
+verglichen.
+
 ## Entscheidungen des Nutzers (11.12.2026)
 
 - Konzept freigegeben.
