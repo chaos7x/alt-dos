@@ -968,6 +968,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiCheckMenuItem(mopt, ID_KEYS, keys_on ? MF_CHECKED : 0);
         GuiCheckMenuItem(mopt, ID_MIN, usemin ? MF_CHECKED : 0);
         return 0;
+    case WM_CONTEXTMENU:
+        if (!rec) GuiContextMenu(h, 1, lp);
+        return 0;
     case WM_COMMAND:
         if (rec) return 0;
         if (wp == ID_LIST) {

@@ -3515,6 +3515,23 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 1;
         }
         break;
+    case WM_RBUTTONDOWN:                /* daneben: Schreibmarke dorthin  */
+        if (y < VT || y >= VB) break;
+        {
+            WORD c = xtocp(hit(y), x);
+            sel();
+            if (c < s1 || c >= s2) setcaret(c, 0);
+        }
+        break;
+    case WM_CONTEXTMENU:                /* Lineal: Absatz, Text: Bearbeiten */
+        {
+            POINT p;
+            p.x = LOWORD(lp);
+            p.y = HIWORD(lp);
+            GuiScreenToClient(h, &p);
+            GuiContextMenu(h, p.y < VT ? 4 : 1, lp);
+        }
+        return 0;
     case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
         if (y < VT) { if (m == WM_LBUTTONDOWN) ruler_down(x, y); return 0; }
         if (y >= VB) return 0;

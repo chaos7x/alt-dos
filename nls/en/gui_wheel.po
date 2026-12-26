@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/wheel.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Rückgängig"
+msgstr "&Undo"
+
+msgid "&Ausschneiden"
+msgstr "Cu&t"
+
+msgid "&Kopieren"
+msgstr "&Copy"
+
+msgid "&Einfügen"
+msgstr "&Paste"
+
+msgid "&Löschen"
+msgstr "&Delete"
+
+msgid "Alles &markieren"
+msgstr "Select &all"

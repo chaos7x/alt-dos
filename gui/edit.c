@@ -1134,6 +1134,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     }
+    case 0x007B:                                /* WM_CONTEXTMENU         */
+        return edit_menu(h, lp, e->ro) ? 0 : DefWindowProc(h, m, wp, lp);
     case WM_CUT: copy_sel(e); if (!e->ro) repl(e, e->sa, e->sc, "", 0, 0); return 0;
     case WM_COPY: copy_sel(e); return 0;
     case WM_PASTE: if (!e->ro) paste(e); return 0;

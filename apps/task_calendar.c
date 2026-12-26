@@ -1296,6 +1296,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_SETFOCUS:
         if (!month && hed) GuiSetFocus(hed);
         return 0;
+    case WM_CONTEXTMENU: GuiContextMenu(h, 2, lp); return 0;    /* Ansicht */
     case WM_LBUTTONDOWN: click((short)LOWORD(lp), (short)HIWORD(lp), 0); return 0;
     case WM_LBUTTONDBLCLK: click((short)LOWORD(lp), (short)HIWORD(lp), 1); return 0;
     case WM_VSCROLL:

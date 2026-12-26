@@ -329,10 +329,15 @@ static void command(WORD id)
         rebuild();
 }
 
+static HMENU hctx;                      /* rechte Taste in der Liste      */
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     switch (m) {
     case WM_CREATE:
+        hctx = GuiCreatePopupMenu();
+        GuiAppendMenu(hctx, MF_STRING, ID_HOLD, "&Anhalten");
+        GuiAppendMenu(hctx, MF_STRING, ID_RES, "&Fortsetzen");
+        GuiAppendMenu(hctx, MF_STRING, ID_DEL, "&L\xF6schen");
         hbtn[0] = GuiCreateWindow(0, "BUTTON", "&Anhalten", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                   0, 0, 10, 10, h, ID_HOLD, 0);
         hbtn[1] = GuiCreateWindow(0, "BUTTON", "&Fortsetzen", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
@@ -354,6 +359,10 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_TIMER:
         if (changed())
             rebuild();
+        return 0;
+    case WM_CONTEXTMENU:
+        if (wp == hlist)
+            GuiTrackPopupMenu(hctx, 2, LOWORD(lp), HIWORD(lp), h);
         return 0;
     case WM_COMMAND:
         if (wp == ID_HOLD || wp == ID_RES || wp == ID_DEL) {

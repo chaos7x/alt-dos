@@ -1400,6 +1400,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     }
+    case WM_CONTEXTMENU:
+        GuiContextMenu(h, 1, lp);
+        return 0;
     case WM_LBUTTONDOWN:
         mpos(lp, &sx0, &sy0);
         sx1 = sx0;

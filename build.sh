@@ -732,7 +732,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi vdec desk about journal"
+GXFILES="print pal clipbd avi vdec desk about journal wheel"
 for f in $GXFILES; do
     d=; [ $f = about ] && d=-DCPU386  # Prozessorname (include/cpuname.h)
     wcc $GXFLAGS $d -fo=$B/gui_$f.o gui/$f.c

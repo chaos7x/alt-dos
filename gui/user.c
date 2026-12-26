@@ -2250,9 +2250,10 @@ static BYTE keystate[256];
    anderes Steuerelement liegt ("Verzeichnis aendern..." im Rahmen
    "Verzeichnis:" war sonst nur ueber die Tastatur erreichbar). */
 /* Klick fuer click_notify vormerken (nur Fenster von Win16-Tasks) */
-static void click_mark(struct wnd FAR *w, HWND h, WORD m, DWORD lp)
+void click_mark(HWND h, WORD m, DWORD lp)
 {
-    if (task_win(w) < 0 || px_is_inst(w->hinst))
+    struct wnd FAR *w = wptr(h);
+    if (!w || task_win(w) < 0 || px_is_inst(w->hinst))
         return;
     mc_h = h;
     mc_m = m;
@@ -2869,7 +2870,7 @@ void mouse_event(short x, short y, BYTE btn)
         }
         return;
     }
-    if (ht == HTSYSMENU && (down & 1)) {
+    if ((ht == HTSYSMENU || ht == HTCAPTION) && (down & 3)) {   /* rechts:    */
         last_click = mev_t ? mev_t : ticks();
         last_click_h = h;
         last_click_pt.x = x; last_click_pt.y = y;
@@ -2890,23 +2891,20 @@ void mouse_event(short x, short y, BYTE btn)
                 && dbl_near(now, x, y)) {
                 last_click_h = 0;
                 post_msg(h, WM_LBUTTONDBLCLK, kf, lp);
-                click_mark(w, h, WM_LBUTTONDBLCLK, lp);
+                click_mark(h, WM_LBUTTONDBLCLK, lp);
             } else {
                 last_click = now;
                 last_click_h = h;
                 last_click_pt.x = x; last_click_pt.y = y;
                 post_msg(h, WM_LBUTTONDOWN, kf, lp);
-                click_mark(w, h, WM_LBUTTONDOWN, lp);
+                click_mark(h, WM_LBUTTONDOWN, lp);
             }
         }
         if (up & 1)
             post_msg(h, WM_LBUTTONUP, kf, lp);
-        if (down & 2) {
-            post_msg(h, WM_RBUTTONDOWN, kf, lp);
-            click_mark(w, h, WM_RBUTTONDOWN, lp);
-        }
-        if (up & 2)
-            post_msg(h, WM_RBUTTONUP, kf, lp);
+        if ((down | up) & 6)                    /* rechts, Mitte: wheel.c */
+            btn_event(h, down, up, kf, lp, x, y, mev_t ? mev_t : ticks(),
+                      w->cls && (cl[w->cls - 1].style & 0x0008));
     }
 }
 
@@ -3363,8 +3361,12 @@ void user_input(void)
         if (jnl_on)
             jnl_mouse(ev.e.x, ev.e.y, ev.e.buttons);
         mouse_event(ev.e.x, ev.e.y, ev.e.buttons);
+        if (ev.e.wheel)
+            wheel_event(ev.e.x, ev.e.y, ev.e.wheel);
         mev_t = 0;
     }
+    if (whl_on)
+        wheel_pump();
     if (dg_neu) {                       /* ausgefuellt ziehen: je Runde   */
         struct wnd FAR *w = wptr(drag); /* ein Schritt                    */
         dg_neu = 0;
@@ -4761,6 +4763,7 @@ BOOL API SwapMouseButton(BOOL on) { BOOL o = mswap; mswap = on != 0; return o; }
 
 /* Punkte des Systemmenues; upd = nur Grau-Stand der vorhandenen setzen */
 BOOL API EnableMenuItem(HMENU h, WORD id, WORD fl);
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
 static void sys_fill(struct wnd FAR *w, HMENU m, int upd)
 {
     /* MDI-Menue (Strg+F4, Naechstes) nur fuer Kinder eines MDICLIENT; andere
@@ -4828,7 +4831,11 @@ static void sys_menu(HWND h, int mouse)
         x = box.left;
         y = box.bottom;
     }
-    c = menu_popup(h, m, x, y, mouse ? &box : 0, mouse);
+    if (mouse & 0x4000) {                       /* rechte Taste im Titel  */
+        x = mpos.x;                             /* (menu.c MP_TRACK)      */
+        y = mpos.y;
+    }
+    c = menu_popup(h, m, x, y, mouse == 1 ? &box : 0, mouse);
     if (m != w->sysm)
         DestroyMenu(m);
     if (c == 0xFFFF)                            /* zweiter Klick aufs Feld */
@@ -4954,6 +4961,7 @@ static void kbd_track(HWND h, int sz)
     if (wptr(h))
         send_msg(h, 0x0232, 0, 0);      /* WM_EXITSIZEMOVE               */
 }
+#pragma code_seg("user_TEXT")
 
 DWORD API SetBkColor(HDC h, DWORD c);
 DWORD API SetTextColor(HDC h, DWORD c);
@@ -5039,8 +5047,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             desk_saver();
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
-            if (ht == HTSYSMENU || (ht == HTCAPTION && (w->style & WS_MINIMIZE)))
-                sys_menu(h, 1);
+            if (ht == HTSYSMENU || ht == HTCAPTION)     /* Titel: rechte Taste */
+                sys_menu(h, ht == HTSYSMENU || (w->style & WS_MINIMIZE) ? 1 : 0x4002);
             else
                 menu_track(h, menu_bar_hit(w, LOWORD(lp), HIWORD(lp)), 0);
         } else if ((wp & 0xFFF0) == SC_KEYMENU && LOWORD(lp) == ' ')
@@ -5104,6 +5112,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
                 send_msg(HW(t - ww), WM_SYSCOMMAND, SC_KEYMENU, 0);
         }
         return 0;
+    case WM_RBUTTONUP: case 0x007B: case 0x020A:    /* Menue, Rad: wheel.c  */
+        return mouse_def(h, m, wp, lp);
     }
     return 0;
 }

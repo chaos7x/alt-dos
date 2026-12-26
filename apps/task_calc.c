@@ -1139,6 +1139,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiCreateChild("BUTTON", "Umkehrung (arcsin ...)", WS_CHILD | BS_AUTOCHECKBOX,
                        8, 58, 240, 18, h, ID_INV);
         return 0;
+    case WM_CONTEXTMENU:
+        GuiContextMenu(h, 0, lp);
+        return 0;
     case WM_COMMAND:
         if (wp >= 100 && wp < 100 + NB) {
             key(codes[wp - 100]);

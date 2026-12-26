@@ -844,6 +844,7 @@ static short hit(HWND h, short gi, short x, short y)
     return i;
 }
 
+static HMENU hitem, hfree;              /* rechte Taste: Symbol, daneben  */
 static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short gi = grp_of(h), i;
@@ -857,6 +858,7 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_KILLFOCUS:
         inv_item(h, g[gi].sel);
         break;
+    case WM_RBUTTONDOWN:
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
         i = hit(h, gi, (short)LOWORD(lp), (short)HIWORD(lp));
@@ -868,6 +870,16 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (m == WM_LBUTTONDBLCLK && i >= 0)
             start(&g[gi].it[i]);
         break;
+    case WM_CONTEXTMENU: {              /* Symbol bzw. freie Flaeche      */
+        POINT p;
+        p.x = LOWORD(lp);
+        p.y = HIWORD(lp);
+        GuiScreenToClient(h, &p);
+        if (!r_nofile)
+            GuiTrackPopupMenu(hit(h, gi, p.x, p.y) >= 0 ? hitem : hfree, 2,
+                              LOWORD(lp), HIWORD(lp), hframe);
+        return 0;
+    }
     case WM_KEYDOWN: {
         short c = cols_of(h), s = g[gi].sel, n = g[gi].n;
         if ((wp == VK_F6 || wp == VK_TAB) && GuiGetKeyState(VK_CONTROL) < 0) {
@@ -2122,6 +2134,10 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_CREATE:
         hclient = GuiCreateMDIClient(h, hwinmenu, ID_FIRST, ID_CLIENT);
         return 0;
+    case WM_CONTEXTMENU:                /* zwischen den Gruppen           */
+        if (wp == hclient)
+            GuiTrackPopupMenu(hwinmenu, 2, LOWORD(lp), HIWORD(lp), h);
+        return 0;
     case WM_COMMAND:
         switch (wp) {
         case ID_NEU: cmd_neu(); return 0;
@@ -2277,7 +2293,20 @@ void main(void)
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING | (r_noclose ? MF_GRAYED : 0), ID_ENDE,
                   "Oberfl\xE4" "che &beenden...");
+    hitem = GuiCreatePopupMenu();               /* Kontextmenues          */
+    GuiAppendMenu(hitem, MF_STRING, ID_OEFFNEN, "\xD6&ffnen\tEingabetaste");
+    GuiAppendMenu(hitem, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hitem, MF_STRING, ID_VERSCH, "&Verschieben...\tF7");
+    GuiAppendMenu(hitem, MF_STRING, ID_KOPIE, "&Kopieren...\tF8");
+    GuiAppendMenu(hitem, MF_STRING, ID_LOESCHEN, "&L\xF6schen\tEntf");
+    GuiAppendMenu(hitem, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hitem, MF_STRING, ID_EIGEN, "&Eigenschaften...\tAlt+Eingabetaste");
+    hfree = GuiCreatePopupMenu();
+    GuiAppendMenu(hfree, MF_STRING, ID_NEU, "&Neu...");
+    GuiAppendMenu(hfree, MF_STRING | (r_norun ? MF_GRAYED : 0), ID_AUSF, "&Ausf\xFChren...");
     if (r_edit >= 2) {                          /* [Restrictions] EditLevel */
+        GuiEnableMenuItem(hitem, ID_VERSCH, MF_GRAYED);
+        GuiEnableMenuItem(hitem, ID_KOPIE, MF_GRAYED);
         GuiEnableMenuItem(m1, ID_VERSCH, MF_GRAYED);
         GuiEnableMenuItem(m1, ID_KOPIE, MF_GRAYED);
     }

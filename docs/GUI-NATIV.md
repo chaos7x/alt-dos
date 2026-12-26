@@ -616,6 +616,44 @@ des Puffers; `_lwrite` hinter dem Dateiende schrieb ans alte Ende statt die
 Datei wie DOS zu verlängern (Win16-Programme, die erst die Daten und dann den
 Kopf schreiben).
 
+## Mausrad und rechte Maustaste (6.8, 26.12.2026)
+
+Wunsch des Nutzers. Beides sitzt in `gui/wheel.c`.
+
+**Rad**: Der Kernel reiht das Rad als eigenes Ereignis ein, die GUI
+sammelt die Rasten und stellt sie zu, sobald die Warteschlange leer ist.
+Win32- und eigene Programme bekommen `WM_MOUSEWHEEL` (020Ah) an das Fenster
+unter dem Zeiger; wer es nicht behandelt, landet über DefWindowProc beim
+selben Weg wie ein Win16-Programm: Das Fenster unter dem Zeiger oder das
+nächste darüber mit einer brauchbaren senkrechten Bildlaufleiste (auch
+eine daneben liegende eigene) bekommt je Raste drei `SB_LINEUP`/
+`SB_LINEDOWN` und ein `SB_ENDSCROLL`, als hätte man den Pfeil geklickt. So
+rollen auch Programme, die 1992 kein Rad kannten. Zahl der Zeilen: WIN.INI
+`[windows] WheelScrollLines=` (0 = aus), auch über SystemParametersInfo
+68h/69h. Über einem offenen Menü tut das Rad nichts.
+
+**Rechte Taste**: `WM_RBUTTONUP` wird in DefWindowProc zu
+`WM_CONTEXTMENU`, aber nur in eigenen und Win32-Programmen; ein
+Win16-Programm sieht genau die Nachrichten von Windows 3.1 (Testreihe
+R_MSG 0 ungeklärt). Rechtsklick auf Titelleiste oder Symbol öffnet das
+Systemmenü. Eingabefelder haben ein Menü mit Rückgängig, Ausschneiden,
+Kopieren, Einfügen, Löschen, Alles markieren. Eigene Programme rufen
+`GuiContextMenu(h, pos, lp)` und zeigen damit ein Untermenü ihrer
+Menüleiste (`docs/GUI-REFERENZ.md`), die Texte gibt es also nur einmal:
+PROGMAN (Symbol, freie Fläche, zwischen den Gruppen), WRITE, NOTEPAD,
+CFGEDIT, TERMINAL, REGEDIT, CALC, RECORDER, CALENDAR, PRINTMAN, WINHELP;
+WINFILE, DISKMAN und TASKMGR hatten ihres schon. Dazu gibt es die mittlere
+Taste und den Doppelklick rechts als Nachrichten.
+
+**Textprogramme**: LESS, EDIT, FM, REGEDIT und CFDISK rollen mit dem Rad,
+im Vollbild wie im Fenster (CONHOST reicht es mit `VW_MOUSE` weiter,
+Rasten in den Bits 3–7 der Tasten); EDIT öffnet mit rechts sein
+Bearbeiten-Menü.
+
+Geprüft: QEMU (PS/2, USB, alle Menüs, eigene Win16- und Win32-Prüf-
+programme, RUNALL 0 ungeklärt), 86Box 386DX/40 mit serieller Maus und
+P3B-F mit PS/2- und USB-Maus (Rad in beide Richtungen, Menü).
+
 ## Zwischenablage für eigene Programme (6.7, 23.12.2026)
 
 `atgui.h` hat die Zwischenablage von Windows, bis auf einen Unterschied:

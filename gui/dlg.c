@@ -2216,6 +2216,17 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_GETDLGCODE:
         return DLGC_WANTARROWS | DLGC_WANTCHARS;
+    case 0x0204: {                              /* WM_RBUTTONDOWN: eigene */
+        WORD i = lb_hit(l, w, (short)LOWORD(lp), (short)HIWORD(lp));
+        if (w->task < 0 || !px_is(w->task))     /* Programme waehlen fuer */
+            return 0;                           /* das Kontextmenue       */
+        if (GetFocus() != h) SetFocus(h);
+        if (i < l->n && !(LB_MSEL(w) ? lb_issel(l, i) : i == l->cur)) {
+            lb_move(l, w, i, 0x8000);
+            lb_notify(w, l, 1);                 /* LBN_SELCHANGE          */
+        }
+        return 0;
+    }
     case WM_LBUTTONDOWN: {
         WORD i = lb_hit(l, w, (short)LOWORD(lp), (short)HIWORD(lp));
         DWORD now = GetTickCount();

@@ -99,6 +99,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Kernelstapel und Taskbereich (TSS, LDT, Befehlszeile, Umgebung …) je
   Task in eigenen Seiten. PS, TOP, KILL, PSTREE, TASKMAN und UPTIME zeigen
   alle Plätze
+- Mausrad und rechte Maustaste (6.8, 26.12.2026): PS/2-, serielle und
+  USB-Mäuse mit Rad; in der Oberfläche rollt das Rad das Fenster unter dem
+  Zeiger, auch in Win16-Programmen, die kein Rad kennen, dazu in LESS,
+  EDIT, FM, REGEDIT und CFDISK im Textmodus und in DOS-Programmen mit
+  CuteMouse-Erweiterung. Die rechte Taste öffnet in den eigenen Programmen,
+  in Eingabefeldern und auf Titelleisten ein Kontextmenü
+  (`docs/GUI-NATIV.md` „Mausrad und rechte Maustaste“)
 - Grafische Oberfläche mit Windows-3.x-Programmen (6.x, erster Stand):
   `GUI Programm.EXE` startet die Oberfläche in einer Grafiksitzung (VGA
   640×480×16) und darin ein Win16-Programm. Seit 6.8 genügt in CMD der
@@ -2413,7 +2420,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 54 | VioGetRows      | → Zeilen, die das Programm beschreiben kann (normal Bildschirm − 2, Vollbild alle) |
 | 55 | DosShutdownHold | nach SIG_SHUTDOWN: Herunterfahren aufhalten, weil das Programm den Benutzer fragt; Sitzung kommt nach vorn, der Kernel wartet bis zum Programmende (sonst 5 s) |
 | 56 | MouOpen         | → Anzahl Maustasten (0 = keine Maus); Ereignisse für die eigene Sitzung an, Zeiger zunächst aus |
-| 57 | MouReadEvent    | BX = Puffer (Tasten, Zeile, Spalte; mit MOU_XY zusätzlich x, y), CX = MOU_WAIT (1) warten \| MOU_PEEK (8) nur nachsehen: neuestes Ereignis, bleibt in der Schlange \| MOU_XY (2) 8 statt 4 Byte \| MOU_TIME (4, 6.6) 10 Byte, dazu Takt beim Eintreffen (100 Hz, untere 16 Bit) → 0 Ereignis, 1 keins; Zeile/Spalte als Textzelle der Sitzung, Zeile FFh = Titel-/Statusleiste; x/y in Grafiksitzungen in Bildpunkten (12h 640×480, 13h 320×200), sonst Mickeys (8 je Spalte, 16 je Zeile) |
+| 57 | MouReadEvent    | BX = Puffer (Tasten, Zeile, Spalte; mit MOU_XY zusätzlich x, y; seit 6.8 `wheel` = Rasten des Mausrads, > 0 abwärts), CX = MOU_WAIT (1) warten \| MOU_PEEK (8) nur nachsehen: neuestes Ereignis, bleibt in der Schlange \| MOU_XY (2) 8 statt 4 Byte \| MOU_TIME (4, 6.6) 10 Byte, dazu Takt beim Eintreffen (100 Hz, untere 16 Bit) → 0 Ereignis, 1 keins; Zeile/Spalte als Textzelle der Sitzung, Zeile FFh = Titel-/Statusleiste; x/y in Grafiksitzungen in Bildpunkten (12h 640×480, 13h 320×200), sonst Mickeys (8 je Spalte, 16 je Zeile) |
 | 58 | MouShowPtr      | BX = 1 Mauszeiger zeigen (invertierte Zelle), 0 verbergen; seit 6.7 BX = 2 (`MOU_ACCEL`) Beschleunigung setzen (CX = Stufe 0–2 << 14 \| Schwelle 2 << 7 \| Schwelle 1, 0 = aus), BX = 3 (`MOU_ISFG`) nur fragen; beide liefern 1, wenn die Sitzung vorn ist |
 | 59 | DosClipPut      | BX = Selektor (0 = eigenes Datensegment), CX = Offset, DX = Länge → gespeichert (bis 16 KB); Zwischenablage für alle Sitzungen |
 | 60 | DosClipGet      | BX = Selektor (0 = eigenes), CX = Offset, DX = Platz → Länge des Inhalts |
@@ -2634,7 +2641,7 @@ weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864), `DH_VERSION` (6.7: Version des Kernels bzw. der Treiberschnittstelle, `DHV_KERNEL`/`DHV_DDI`; ältere Kernel antworten FFFFh).
 Dazu: `DH_BLKWRITE` (6.6: Block eines anderen Geräts schreiben, für
 IFS-Module), `DH_CPTAB`/`DH_UNINOTE` (Codepage-Tabelle und verlustbehaftete
-Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT` (Maus an-/abmelden, Ereignis
+Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT`/`DH_MOUEVENT2` (Maus an-/abmelden, Ereignis, mit Rad
 melden), `DH_KBDLOCK` (Tastatur-IRQ sperren, solange der Maustreiber mit
 dem Controller spricht), `DH_AUDREG` (Audiogerät anmelden), `DH_FPUEMU`
 (x87-Emulator) und seit 21.12.2026 für USB (`docs/USB.md`) `DH_IDCREG`/
@@ -2851,7 +2858,7 @@ ein Wechsel wird wie bei der Diskette erkannt (Partition 4 der ZIP-
 Disketten und Medien ohne Partitionstabelle gehen beide) – ebenso am
 Adaptec/BusLogic (`AHA154X.SYS`) und am Trantor T130B (`NCR5380.SYS`).
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
-Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest) und meldet ihre Bewegungen
+Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest), seit 6.8 mit Mausrad (`/NOWHEEL` ohne), und meldet ihre Bewegungen
 dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
 eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter

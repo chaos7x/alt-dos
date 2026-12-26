@@ -717,6 +717,10 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp >= C_IMPORT && wp <= C_ABOUT)
             command(wp);
         return 0;
+    case WM_CONTEXTMENU:                /* Liste: Eintrag ist gewaehlt    */
+        if (wp == htree || wp == hvals)
+            GuiContextMenu(h, 1, lp);
+        return 0;
     case WM_DESTROY:
         GuiPostQuitMessage(0);
         return 0;
