@@ -698,6 +698,13 @@ WORD API GetModuleHandle(LPCSTR name)
         if (wm[m].used && !fstricmp(wm[m].name, name))
             return m + HM1;
     m = exp_builtin(name);
+    if (!m) {
+        /* TIMER.DRV laedt Windows mit MMSYSTEM. QuickTime 2.1.2 fragt
+           danach und spielt ohne ihn keinen Film (Zeitgeber aus) */
+        static const char __far k_tim[] = "TIMER", k_mm[] = "MMSYSTEM";
+        if (!fstricmp(name, k_tim))
+            m = exp_builtin(k_mm);
+    }
     if (m)
         return 0x100 + m - 1;
     {   /* wie Windows (Regeln nachgelesen in Wine GetModuleHandle16): auch
@@ -853,7 +860,39 @@ DWORD API SizeofResource(WORD hinst, WORD hr)
 int icon_is(WORD h);
 BOOL API DestroyIcon(WORD h);
 int own_sel(WORD h);
-BOOL API FreeResource(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (own_sel(h)) return h; if (h && !g_hfree(h)) seg_del(h); return 0; }
+/* Eine freigegebene Ressource bleibt unter Windows verwerfbar liegen, bis
+   der Speicher gebraucht wird. Das Setup von QuickTime 2.1.2 gibt seine
+   Dialogvorlage frei und ruft erst dann DialogBoxIndirect damit. Kleine
+   Ressourcen gehen deshalb erst nach den naechsten vier; der Besitzer
+   OWN_LATE zeigt, dass der Selektor inzwischen nicht neu vergeben ist */
+#define OWN_LATE 0xFE
+#define NLATE    4
+static WORD __far lt_h[NLATE];
+static WORD __far lt_i;
+DWORD API GlobalSize(WORD h);
+BOOL API FreeResource(WORD h)
+{
+    WORD o;
+    if (icon_is(h)) {
+        DestroyIcon(h);
+        return 0;
+    }
+    if (own_sel(h))
+        return h;
+    if (!h || own_get(h) == OWN_LATE || g_hfree(h))
+        return 0;
+    if (GlobalSize(h) > 4096) {
+        seg_del(h);
+        return 0;
+    }
+    lt_i = (lt_i + 1) % NLATE;
+    o = lt_h[lt_i];
+    if (o && own_get(o) == OWN_LATE)
+        seg_del(o);
+    lt_h[lt_i] = h;
+    own_set(h, OWN_LATE);
+    return 0;
+}
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
 /* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -
