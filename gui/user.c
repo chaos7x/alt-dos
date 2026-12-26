@@ -1425,6 +1425,7 @@ static void activate(HWND h)
             &ww[i] != w && ww[i].z > w->z)
             up = 1;
     active = h;
+    menu_abort(h);
     pop_note(h);
     if (o)                              /* Titel der Kinder (MDI): aktiv/  */
         nc_kids(o);                     /* inaktiv wechselt mit            */

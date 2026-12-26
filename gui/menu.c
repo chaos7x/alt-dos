@@ -440,6 +440,7 @@ short menu_bar_hit(struct wnd FAR *w, short x, short y)
 static HWND mt_h;                               /* Fenster beim Verfolgen */
 static short mt_cur = -1;                       /* hervorgehoben          */
 static BYTE  mt_on;
+static WORD  mt_gen;                    /* zaehlt mit jedem Verfolger      */
 
 void menu_bar_paint(HDC dc, struct wnd FAR *w)
 {
@@ -573,7 +574,7 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     if (msg == WM_ERASEBKGND)
         return 1;
     if (msg == WM_PAINT) {
-        static struct { HDC hdc; BOOL e; RECT rc; BOOL r, i; BYTE x[16]; } ps;
+        struct { HDC hdc; BOOL e; RECT rc; BOOL r, i; BYTE x[16]; } ps;
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short k, y = w->cr.top + 2, x = w->cr.left, rw = 0;
         for (k = 0; m && k < m->n; k++) {       /* Breite der Tab-Spalte */
@@ -847,7 +848,7 @@ void menu_track(HWND h, short bar, int bykey)
     struct wnd FAR *w = wptr(h);
     struct menu FAR *m;
     static MSG msg;
-    WORD cmd = 0;
+    WORD cmd = 0, gen;
     BYTE lbtn = bykey ? 0 : 1, moved = 0;
     if (!w || !(m = mptr(w->menu)) || mt_on)
         return;
@@ -855,6 +856,7 @@ void menu_track(HWND h, short bar, int bykey)
     mt_on = 1;
     mt_h = h;
     mt_cur = bar < 0 ? 0 : bar;
+    gen = ++mt_gen;
     if (bar >= 0)
         pop_open(w, bar);
     else
@@ -865,7 +867,7 @@ void menu_track(HWND h, short bar, int bykey)
         cmd = m->it[bar].id;            /* Alt+Buchstabe auf einen Befehl */
         mt_on = 0;                      /* der Leiste: wie Windows sofort */
     }
-    while (mt_on && wptr(h)) {
+    while (mt_on && gen == mt_gen && wptr(h)) {
         if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
             PostQuitMessage(msg.wParam);
             break;
@@ -959,9 +961,11 @@ void menu_track(HWND h, short bar, int bykey)
         }
         DispatchMessage(&msg);
     }
-    pop_close();
-    mt_on = 0;
-    mt_cur = -1;
+    if (gen == mt_gen) {                /* sonst schon menu_abort         */
+        pop_close();
+        mt_on = 0;
+        mt_cur = -1;
+    }
     if (wptr(h))
         wptr(h)->need_ncpaint = 1, wptr(h)->ncsub = 0, pend_any = 1;
     if (cmd && wptr(h)) {
@@ -982,6 +986,25 @@ int track_on(HWND h)
 }
 int track_busy(void) { return mt_on; }
 void track_off(void) { mt_on = 0; mt_cur = -1; }
+/* offenes Menue schliessen, ohne dass jemand klickt: ein anderes Haupt-
+   fenster (h) wird aktiv, 0 = immer (Makrorecorder) */
+void menu_abort(HWND h)
+{
+    HWND t = mt_h, p;
+    if (!mt_on || !nlv || !wptr(t))
+        return;
+    while ((wptr(t)->style & 0x40000000UL) && (p = wptr(t)->parent) != 0 && wptr(p))
+        t = p;
+    if (t != h) {
+        pop_close();
+        mt_on = 0;
+        mt_cur = -1;
+        mt_gen++;                       /* sein Verfolger hoert auf, auch */
+        t = mt_h;                       /* wenn schon ein neuer laeuft    */
+        wptr(t)->need_ncpaint = 1, wptr(t)->ncsub = 0, pend_any = 1;
+        post_msg(t, 0, 0, 0);
+    }
+}
 
 void menu_task_end(int t)
 {
@@ -1015,7 +1038,7 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
 {
     static MSG msg;
     struct menu FAR *m = mptr(hm);
-    WORD cmd = 0;
+    WORD cmd = 0, gen;
     BYTE lbtn = (mouse & MP_TRACK) ? mbtn : mouse ? 1 : 0;
     if (!m || !m->n || mt_on || !wptr(h))
         return 0;
@@ -1025,9 +1048,10 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
     mt_on = 1;
     mt_h = h;
     mt_cur = -1;
+    gen = ++mt_gen;
     if (!mouse)
         pop_move(1);
-    while (mt_on && wptr(h)) {
+    while (mt_on && gen == mt_gen && wptr(h)) {
         if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
             PostQuitMessage(msg.wParam);
             break;
@@ -1066,9 +1090,11 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
         }
         DispatchMessage(&msg);
     }
-    pop_close();
-    mt_on = 0;
-    mt_cur = -1;
+    if (gen == mt_gen) {                /* sonst schon menu_abort         */
+        pop_close();
+        mt_on = 0;
+        mt_cur = -1;
+    }
     return cmd;
 }
 
