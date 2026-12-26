@@ -1591,6 +1591,11 @@ von `listen`/`recv`/`send` und `getsockname` wie Windows;
 `kernel/k2misc.c`, auch 5.7 und 6.7) – Strg+C kam in der Oberfläche nicht an,
 wenn kein eigenes Programm lief (`GUI PROG.EXE` ohne Programm-Manager).
 RICHED32 aus demselben Commit gehört zu Win32s, nicht für 5.x.
+(246) offen – 127.0.0.1, eigene Adresse und `localhost` (main 3a7d91f6:
+`net/`, `apps/net.h`) und HOSTS für WINSOCK (main 9f821dfb,
+`gui/wsock.c`); reiner C-Code, 286-tauglich, Kernel unberührt. Neue
+Funktion, also nicht für 5.7. `docs/NETZWERK.md` auf main „Schleife“. Der
+dritte Commit (b2cfa411) ist Win32s, nicht für 5.x.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
