@@ -5837,3 +5837,16 @@ auch Win16-Programme treffen:
 
 Geprüft in QEMU: `RUNALL` ohne ungeklärte Abweichung, Word 6 speichert ein
 Dokument mit einer Excel-Tabelle.
+
+## WINSOCK, gefunden mit WSOCK32 (26.12.2026)
+
+Übernommen von `main` (892133c8), ohne den Win32-Teil. In `gui/wsock.c`:
+
+- **`WSAAsyncGetHostByName`, `…ServByName` und `…ProtoByName`** kopierten nach
+  Erfolg noch einmal von einem Nullzeiger (`async_put`). In 86Box (P3B-F)
+  endete ein Win16-Programm so mit einer Schutzverletzung, mit der Korrektur
+  läuft es (386DX/40). QEMU zeigt den Fehler nicht, es prüft das nicht.
+- **Der eigene Rechnername** löst jetzt auf die Adressen der Netzkarten auf.
+  Programme fragen so nach der eigenen Adresse.
+- `listen` ohne `bind` meldet `WSAEINVAL`, `recv` und `send` ohne Verbindung
+  `WSAENOTCONN`. `getsockname` nennt nach `bind` an `INADDR_ANY` die 0.0.0.0.
