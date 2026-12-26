@@ -37,9 +37,9 @@ Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`), die Druck-Taste legt
 Bildschirm oder Fenster in die Zwischenablage, Paintbrush ist neu und deutsch
 (Text, Rückgängig, Drucken), Notizen druckt und fügt Uhrzeit/Datum ein, der
 Rechner hat eine wissenschaftliche Ansicht, neu sind Zeichentabelle,
-Ablage-Betrachter und Solitär (`docs/GUI-NATIV.md` „Zubehör 6.8“),
-und die Oberfläche druckt auf Nadeldruckern von Epson und IBM
-(`docs/GUI-WIN16.md` „Nadeldrucker“).
+Ablage-Betrachter, Solitär, Terminal und Kalender (`docs/GUI-NATIV.md`
+„Zubehör 6.8“), und die Oberfläche druckt auf Nadeldruckern von Epson und
+IBM (`docs/GUI-WIN16.md` „Nadeldrucker“).
 
 AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `5.7`, Release `v5.7` (`--latest=false`), Einzelheiten in

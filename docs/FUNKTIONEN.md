@@ -304,7 +304,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Neues Zubehör (6.8, 26.12.2026, eigene Programme, Setup-Diskette 3,
   `docs/GUI-NATIV.md` „Zubehör 6.8“): Zeichentabelle (`CHARMAP.EXE`),
   Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`), Solitär
-  (`SOL.EXE`)
+  (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM),
+  Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`)
+- Serieller Empfang mit Puffer (6.8, 26.12.2026): COM1–COM4 sammeln über den
+  Interrupt je 4 KB, 16550 mit Warteschlange, auf Wunsch RTS/CTS
+  (`docs/TREIBER.md` „Serielle Anschlüsse“)
 - Druck-Taste (6.8, 26.12.2026): Druck legt in der Oberfläche den ganzen
   Bildschirm, Alt+Druck das aktive Fenster als Bild in die Zwischenablage
   (`docs/GUI-NATIV.md` „Druck-Taste“); im DOS-Vollbild bekommt sie weiter

@@ -514,7 +514,27 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   entsteht im eigenen Speicher (116 KB) und geht als Bild in Ausschnitten
   zur Oberfläche – ein Aufruf je Zug statt vieler, kein Flackern.
 
-Geprüft in QEMU (16 und 256 Farben, deutsch und englisch).
+- **Terminal** `TERMINAL.EXE` (`apps/task_terminal.c`): COM1 bis COM9,
+  VT100/ANSI (`apps/vt.h`, gemeinsam mit SSH), Zeichensatz CP437, Latin-1
+  oder UTF-8, 250 Zeilen Rückblick, Modem wählen und auflegen, Text senden
+  und empfangen, XMODEM (CRC und Prüfsumme) in beide Richtungen.
+  Einstellungen als `.TRM` (INI-Format) bzw. in WIN.INI `[Terminal]`; die
+  `.TRM` von Windows liest es nicht. Den Empfang puffert der Kernel
+  (`docs/TREIBER.md` „Serielle Anschlüsse“). Gesendet wird aus einem eigenen
+  Puffer, damit XON/XOFF und CTS die Oberfläche nicht anhalten.
+  Setup-Diskette 2.
+- **Kalender** `CALENDAR.EXE` (`apps/task_calendar.c`): Tages- und
+  Monatsansicht, Termine alle 15, 30 oder 60 Minuten, Spezialzeiten, Notiz
+  und Markierungen je Tag, Wecker mit Vorwarnzeit (nur solange das Programm
+  läuft), Drucken. Dateiformat `.CAL` nach dem SDK von Windows 3.1, bis
+  61 KB je Kalender. Setup-Diskette 4.
+
+Dazu wirken jetzt Umlaute als Buchstaben hinter `&` in Menüs und Dialogen
+(Alt+Ü öffnet „Übertragung“; `UPL` in menu.c und dlg.c).
+
+Geprüft in QEMU (16 und 256 Farben, deutsch und englisch), Terminal auch in
+86Box (386DX/40, COM2 mit 16450): XMODEM mit 38.400 Baud in beide Richtungen
+fehlerfrei. Ein Modem und eine echte Gegenstelle waren nicht dabei.
 
 ## Druck-Taste (6.8, 26.12.2026)
 

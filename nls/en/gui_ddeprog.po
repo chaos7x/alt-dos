@@ -28,8 +28,8 @@ msgstr "Control Panel|CONTROL.EXE||0"
 msgid "Druck-Manager|PRINTMAN.EXE||0"
 msgstr "Print Manager|PRINTMAN.EXE||0"
 
-msgid "Zubehör|40|120|450|240|0\000\000\000\000"
-msgstr "Accessories|40|120|450|240|0"
+msgid "Zubehör|40|120|450|256|0\000\000\000\000"
+msgstr "Accessories|40|120|450|256|0"
 
 msgid "Uhr|CLOCK.EXE||0\000\000"
 msgstr "Clock|CLOCK.EXE||0"
@@ -90,3 +90,9 @@ msgstr "Character Map|CHARMAP.EXE||0"
 
 msgid "Solitär|SOL.EXE||0\000\000"
 msgstr "Solitaire|SOL.EXE||0"
+
+msgid "Terminal|TERMINAL.EXE||0"
+msgstr "Terminal|TERMINAL.EXE||0"
+
+msgid "Kalender|CALENDAR.EXE||0"
+msgstr "Calendar|CALENDAR.EXE||0"

@@ -691,8 +691,42 @@ def i_sol():
     return p
 
 
+def i_terminal():
+    """Terminal: Bildschirm mit Eingabezeichen, davor ein Telefon"""
+    p = Pic()
+    p.rect(1, 1, 24, 18, LGRY, BLK)
+    p.rect(3, 3, 22, 16, BLK)
+    for y, w in ((5, 12), (7, 8), (9, 15), (11, 5)):
+        p.hline(5, 5 + w, y, GRN)
+    p.rect(12, 11, 14, 12, GRN)
+    p.rect(12, 24, 29, 30, RED, BLK)            # Telefon
+    p.rect(15, 22, 26, 25, RED, BLK)
+    for x in (17, 20, 23):
+        for y in (26, 28):
+            p.rect(x, y, x + 1, y, WHT)
+    p.rect(9, 18, 31, 21, RED, BLK)             # Hoerer
+    p.rect(9, 20, 13, 23, RED, BLK)
+    p.rect(27, 20, 31, 23, RED, BLK)
+    return p
+
+
+def i_calendar():
+    """Kalender: Abreissblatt mit Ringen"""
+    p = Pic()
+    p.rect(4, 5, 27, 29, WHT, BLK)
+    p.rect(5, 6, 26, 11, RED)
+    for x in (9, 15, 21):
+        p.rect(x, 2, x + 1, 7, DGRY, None)
+    for y in range(14, 28, 4):
+        for x in range(7, 25, 5):
+            p.rect(x, y, x + 2, y + 1, DGRY)
+    p.rect(16, 17, 20, 20, YEL, RED)
+    p.hline(6, 28, 30, DGRY)
+    return p
+
+
 ICONS = {
-    'SOL': i_sol,
+    'SOL': i_sol, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar,
     'CLIPBRD': i_clipbrd,
     'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
