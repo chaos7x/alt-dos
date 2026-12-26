@@ -5,300 +5,173 @@
  
    SPDX-License-Identifier: LGPL-2.1-or-later
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md): neu geschrieben -
+   das Werkzeug war nicht angeschlossen. Ein Eingabefeld waechst mit dem
+   Text; beim Abschliessen kommt er durchsichtig ins Bild.
 */
 /*
- * textedit.c – Simplified text editor for Paint 3.0 (C89, Win16)
- * No Unicode. Uses system font to avoid CreateFontIndirect issues.
+ * textedit.c - Text tool (C89, Win16)
  */
 
+#include "paint.h"
 #include "textedit.h"
-#include <string.h>
 #include "canvas.h"
-#include "paint.h"      /* for IDM_TEXT_CANCEL */
+#include "palette.h"
+#include "tools.h"
+#include <commdlg.h>
+#include <string.h>
 
-#ifndef GWL_WNDPROC
-#define GWL_WNDPROC (-4)
-#endif
+#define MAX_TEXT 1000
 
-#ifndef CTLCOLOR_EDIT
-#define CTLCOLOR_EDIT 1
-#endif
+extern PALETTE g_Palette;
 
-#define MAX_TEXT 2048
+static HWND    s_hEdit;
+static HFONT   s_hFontEdit;             /* in der Vergroesserung        */
+static HBRUSH  s_hbrBack;
+static POINT   s_pt;                    /* Bildpunkt links oben         */
+static LOGFONT s_lf;
+static BOOL    s_bFont;
+static char    s_szText[MAX_TEXT + 2];
 
-static TEXTEDIT* g_pTE = NULL;
-static WNDPROC   g_oldEditProc = NULL;
-static WNDPROC   g_ourEditProc = NULL;
+HWND TextEdit_Wnd(void) { return s_hEdit; }
 
-static void FixEditPos(TEXTEDIT* pTE);
-static void DrawGrips(HDC hdc, const RECT* rc);
-
-BOOL TextEdit_Init(TEXTEDIT* pTE, HWND hParent, HINSTANCE hInst)
+static HFONT MakeFont(int nZoom)
 {
-    memset(pTE, 0, sizeof(TEXTEDIT));
-    pTE->hParent     = hParent;
-    pTE->nZoom       = 1;
-    pTE->bTransparent = FALSE;
-    pTE->crText      = RGB(0,0,0);
-    pTE->crBack      = RGB(255,255,255);
-
-    pTE->hEdit = CreateWindow("EDIT", "",
-                               WS_CHILD | ES_LEFT | ES_MULTILINE | ES_WANTRETURN |
-                               ES_AUTOVSCROLL | ES_AUTOHSCROLL,
-                               0, 0, 100, 50, hParent, NULL, hInst, NULL);
-    if (!pTE->hEdit) return FALSE;
-
-    g_ourEditProc = (WNDPROC)MakeProcInstance((FARPROC)TextEdit_SubclassProc, hInst);
-    if (!g_ourEditProc) return FALSE;
-
-    g_oldEditProc = (WNDPROC)GetWindowLong(pTE->hEdit, GWL_WNDPROC);
-    SetWindowLong(pTE->hEdit, GWL_WNDPROC, (LONG)g_ourEditProc);
-
-    g_pTE = pTE;
-
-    /* Use system font to avoid potential issues with CreateFontIndirect */
-    pTE->hFont = GetStockObject(SYSTEM_FONT);
-    pTE->hFontZoomed = GetStockObject(SYSTEM_FONT);
-    SendMessage(pTE->hEdit, WM_SETFONT, (WPARAM)pTE->hFontZoomed, FALSE);
-
-    return TRUE;
-}
-
-void TextEdit_Free(TEXTEDIT* pTE)
-{
-    if (pTE->hEdit)
+    LOGFONT lf;
+    if (!s_bFont)
     {
-        SetWindowLong(pTE->hEdit, GWL_WNDPROC, (LONG)g_oldEditProc);
-        if (g_ourEditProc) FreeProcInstance((FARPROC)g_ourEditProc);
-        g_ourEditProc = NULL;
-        DestroyWindow(pTE->hEdit);
+        s_bFont = TRUE;
+        memset(&s_lf, 0, sizeof(s_lf));
+        s_lf.lfHeight = -16;
+        s_lf.lfWeight = FW_NORMAL;
+        lstrcpy(s_lf.lfFaceName, "Arial");
     }
-    g_pTE = NULL;
-    g_oldEditProc = NULL;
+    lf = s_lf;
+    lf.lfHeight *= nZoom;
+    return CreateFontIndirect(&lf);
 }
 
-void TextEdit_Show(TEXTEDIT* pTE, int x, int y, int w, int h)
+static UINT s_uFmt = DT_LEFT | DT_TOP | DT_NOPREFIX | DT_EXPANDTABS | DT_NOCLIP;
+
+/* Feld so gross wie der Text, mindestens ein paar Zeichen */
+void TextEdit_Changed(void)
 {
-    RECT rc;
-    if (!g_pActiveCanvas) return;
-    rc.left = x; rc.top = y; rc.right = x + w; rc.bottom = y + h;
-    Canvas_ImageToCanvas(g_pActiveCanvas, (POINT*)&rc.left);
-    Canvas_ImageToCanvas(g_pActiveCanvas, (POINT*)&rc.right);
-    SetWindowPos(pTE->hEdit, NULL, rc.left, rc.top,
-                 rc.right - rc.left, rc.bottom - rc.top, SWP_NOZORDER);
-    ShowWindow(pTE->hEdit, SW_SHOW);
-    SetFocus(pTE->hEdit);
-    FixEditPos(pTE);
-}
-
-void TextEdit_Hide(TEXTEDIT* pTE, HDC hdcImage)
-{
-    char szText[MAX_TEXT];
-    RECT rcWnd;
-    HDC hdcEdit;
-    HFONT hOldFont;
-
-    if (!IsWindowVisible(pTE->hEdit)) return;
-
-    GetWindowText(pTE->hEdit, szText, sizeof(szText)-1);
-    ShowWindow(pTE->hEdit, SW_HIDE);
-
-    GetWindowRect(pTE->hEdit, &rcWnd);
-    MapWindowPoints(NULL, pTE->hParent, (POINT*)&rcWnd, 2);
-    if (g_pActiveCanvas)
-        Canvas_CanvasToImage(g_pActiveCanvas, (POINT*)&rcWnd.left);
-
-    hdcEdit = GetDC(pTE->hEdit);
-    if (hdcEdit)
-    {
-        hOldFont = SelectObject(hdcEdit, pTE->hFont);
-        if (!pTE->bTransparent)
-        {
-            HBRUSH hbr = CreateSolidBrush(pTE->crBack);
-            FillRect(hdcImage, &rcWnd, hbr);
-            DeleteObject(hbr);
-        }
-        SetBkMode(hdcImage, pTE->bTransparent ? TRANSPARENT : OPAQUE);
-        SetBkColor(hdcImage, pTE->crBack);
-        SetTextColor(hdcImage, pTE->crText);
-        DrawText(hdcImage, szText, -1, &rcWnd, DT_LEFT | DT_TOP);
-        SelectObject(hdcEdit, hOldFont);
-        ReleaseDC(pTE->hEdit, hdcEdit);
-    }
-}
-
-void TextEdit_UpdateColors(TEXTEDIT* pTE, COLORREF crText, COLORREF crBack)
-{
-    pTE->crText = crText;
-    pTE->crBack = crBack;
-    InvalidateRect(pTE->hEdit, NULL, TRUE);
-}
-
-void TextEdit_UpdateFont(TEXTEDIT* pTE, const char* szFace, int ptSize,
-                         BOOL bBold, BOOL bItalic, BOOL bUnderline)
-{
-    /* Stub for future implementation */
-    (void)szFace; (void)ptSize; (void)bBold; (void)bItalic; (void)bUnderline;
-}
-
-void TextEdit_SetZoom(TEXTEDIT* pTE, int nZoom)
-{
-    pTE->nZoom = nZoom;
-}
-
-static void FixEditPos(TEXTEDIT* pTE)
-{
-    char szText[MAX_TEXT];
     HDC hdc;
+    HGDIOBJ hOld;
+    RECT rc, rcWnd;
+    int n, cx;
+
+    if (!s_hEdit) return;
+    n = GetWindowText(s_hEdit, s_szText, MAX_TEXT);
+    if (!n || s_szText[n - 1] == '\n')  /* leere letzte Zeile zaehlt    */
+        lstrcpy(s_szText + n, "X");
+    hdc = GetDC(s_hEdit);
+    hOld = SelectObject(hdc, s_hFontEdit);
+    SetRect(&rc, 0, 0, 32000, 32000);
+    DrawText(hdc, s_szText, -1, &rc, s_uFmt | DT_CALCRECT);
+    cx = LOWORD(GetTextExtent(hdc, "MMM", 3));
+    SelectObject(hdc, hOld);
+    ReleaseDC(s_hEdit, hdc);
+    rc.right += cx;                     /* Platz zum Weitertippen       */
+    rc.bottom += 4;
+    GetWindowRect(s_hEdit, &rcWnd);
+    if (rcWnd.right - rcWnd.left != rc.right || rcWnd.bottom - rcWnd.top != rc.bottom)
+        SetWindowPos(s_hEdit, NULL, 0, 0, rc.right, rc.bottom, SWP_NOMOVE | SWP_NOZORDER);
+}
+
+void TextEdit_Begin(int x, int y)
+{
+    POINT pt;
     RECT rc;
 
-    GetWindowText(pTE->hEdit, szText, sizeof(szText)-1);
-    if (szText[0] == '\0')
-        lstrcpy(szText, " ");
-
-    hdc = GetDC(pTE->hEdit);
-    if (!hdc) return;
-
-    SelectObject(hdc, pTE->hFontZoomed);
-    SetRect(&rc, 0, 0, 100, 100);
-    DrawText(hdc, szText, -1, &rc, DT_LEFT | DT_TOP | DT_CALCRECT);
-    rc.right += 4;
-    rc.bottom += 4;
-    ReleaseDC(pTE->hEdit, hdc);
-
-    SetWindowPos(pTE->hEdit, NULL, 0, 0, rc.right, rc.bottom,
-                 SWP_NOZORDER | SWP_NOMOVE);
-    SendMessage(pTE->hEdit, WM_HSCROLL, SB_LEFT, 0);
-    SendMessage(pTE->hEdit, WM_VSCROLL, SB_TOP, 0);
-    InvalidateRect(pTE->hEdit, NULL, TRUE);
+    TextEdit_End(TRUE);
+    s_pt.x = x;
+    s_pt.y = y;
+    pt = s_pt;
+    Canvas_ImageToCanvas(&g_Canvas, &pt);
+    s_hFontEdit = MakeFont(g_Canvas.nZoom);
+    s_hbrBack = CreateSolidBrush(Palette_GetBackColor(&g_Palette));
+    s_hEdit = CreateWindow("EDIT", "", WS_CHILD | ES_LEFT | ES_MULTILINE | ES_WANTRETURN |
+                           ES_AUTOVSCROLL | ES_AUTOHSCROLL, pt.x, pt.y, 40, 20,
+                           g_Canvas.hWnd, (HMENU)IDC_TEXTEDIT, g_hInst, NULL);
+    if (!s_hEdit)
+    {
+        DeleteObject(s_hFontEdit);
+        DeleteObject(s_hbrBack);
+        return;
+    }
+    SendMessage(s_hEdit, EM_LIMITTEXT, MAX_TEXT - 2, 0L);
+    SendMessage(s_hEdit, WM_SETFONT, (WPARAM)s_hFontEdit, 0L);
+    TextEdit_Changed();
+    /* Das Feld rueckt den Text ein: so verschieben, dass er da steht,
+       wo er spaeter im Bild steht */
+    SendMessage(s_hEdit, EM_GETRECT, 0, (LPARAM)(LPRECT)&rc);
+    SetWindowPos(s_hEdit, NULL, pt.x - rc.left, pt.y - rc.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    ShowWindow(s_hEdit, SW_SHOW);
+    SetFocus(s_hEdit);
 }
 
-static void DrawGrips(HDC hdc, const RECT* rc)
+void TextEdit_End(BOOL bDraw)
 {
-    int w, h;
-    RECT grip;
-    HBRUSH hbr;
+    HWND hEdit = s_hEdit;
+    int n;
 
-    w = rc->right - rc->left;
-    h = rc->bottom - rc->top;
-    hbr = CreateSolidBrush(RGB(0,0,0));
-
-    SetRect(&grip, rc->left, rc->top, rc->left+CX_GRIP, rc->top+CX_GRIP);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->right-CX_GRIP, rc->top, rc->right, rc->top+CX_GRIP);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->left, rc->bottom-CX_GRIP, rc->left+CX_GRIP, rc->bottom);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->right-CX_GRIP, rc->bottom-CX_GRIP, rc->right, rc->bottom);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->left + (w-CX_GRIP)/2, rc->top, rc->left + (w+CX_GRIP)/2, rc->top+CX_GRIP);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->left + (w-CX_GRIP)/2, rc->bottom-CX_GRIP, rc->left + (w+CX_GRIP)/2, rc->bottom);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->left, rc->top + (h-CX_GRIP)/2, rc->left+CX_GRIP, rc->top + (h+CX_GRIP)/2);
-    FillRect(hdc, &grip, hbr);
-    SetRect(&grip, rc->right-CX_GRIP, rc->top + (h-CX_GRIP)/2, rc->right, rc->top + (h+CX_GRIP)/2);
-    FillRect(hdc, &grip, hbr);
-
-    DeleteObject(hbr);
-}
-
-LRESULT CALLBACK TextEdit_SubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    TEXTEDIT* pTE = g_pTE;
-    WNDPROC oldProc = g_oldEditProc;
-
-    if (!pTE || !oldProc)
-        return DefWindowProc(hwnd, msg, wParam, lParam);
-
-    switch (msg)
+    if (!hEdit) return;
+    s_hEdit = NULL;
+    n = GetWindowText(hEdit, s_szText, MAX_TEXT);
+    DestroyWindow(hEdit);
+    DeleteObject(s_hFontEdit);
+    DeleteObject(s_hbrBack);
+    if (bDraw && n)
     {
-    case WM_CHAR:
-        if (wParam == VK_TAB) return 0;
-        CallWindowProc((WNDPROC)oldProc, hwnd, msg, wParam, lParam);
-        FixEditPos(pTE);
-        return 0;
-
-    case WM_KEYDOWN:
-        if (wParam == VK_ESCAPE)
-        {
-            SendMessage(pTE->hParent, WM_COMMAND, IDM_TEXT_CANCEL, 0);
-            return 0;
-        }
-        CallWindowProc((WNDPROC)oldProc, hwnd, msg, wParam, lParam);
-        FixEditPos(pTE);
-        return 0;
-
-    case WM_PAINT:
-    {
-        PAINTSTRUCT ps;
-        HDC hdc;
+        HFONT hFont = MakeFont(1);
+        HGDIOBJ hOld;
+        HDC hdc = g_Canvas.hdcMem;
         RECT rc;
 
-        hdc = BeginPaint(hwnd, &ps);
-        GetClientRect(hwnd, &rc);
-        if (!pTE->bTransparent)
-        {
-            HBRUSH hbr = CreateSolidBrush(pTE->crBack);
-            FillRect(hdc, &rc, hbr);
-            DeleteObject(hbr);
-        }
-        CallWindowProc((WNDPROC)oldProc, hwnd, msg, wParam, lParam);
-        DrawGrips(hdc, &rc);
-        EndPaint(hwnd, &ps);
-        return 0;
+        Undo_Save();
+        hOld = SelectObject(hdc, hFont);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, Palette_GetForeColor(&g_Palette));
+        SetRect(&rc, s_pt.x, s_pt.y, s_pt.x + 8000, s_pt.y + 8000);
+        DrawText(hdc, s_szText, -1, &rc, s_uFmt);
+        SelectObject(hdc, hOld);
+        SetTextColor(hdc, RGB(0, 0, 0));
+        DeleteObject(hFont);
+        SetDirty(TRUE);
     }
+    Canvas_Invalidate(&g_Canvas);
+}
 
-    case WM_CTLCOLOR:
-        if (HIWORD(wParam) == CTLCOLOR_EDIT)
-        {
-            SetTextColor((HDC)lParam, pTE->crText);
-            if (pTE->bTransparent)
-            {
-                SetBkMode((HDC)lParam, TRANSPARENT);
-                return (LRESULT)GetStockObject(NULL_BRUSH);
-            }
-            else
-            {
-                SetBkColor((HDC)lParam, pTE->crBack);
-                return (LRESULT)CreateSolidBrush(pTE->crBack);
-            }
-        }
-        return DefWindowProc(hwnd, msg, wParam, lParam);
+HBRUSH TextEdit_CtlColor(HDC hdc)
+{
+    SetTextColor(hdc, Palette_GetForeColor(&g_Palette));
+    SetBkColor(hdc, Palette_GetBackColor(&g_Palette));
+    return s_hbrBack;
+}
 
-    case WM_NCHITTEST:
+void TextEdit_ChooseFont(HWND hwnd)
+{
+    static CHOOSEFONT cf;
+    HFONT hOld;
+
+    DeleteObject(MakeFont(1));          /* Vorgabe einsetzen            */
+    memset(&cf, 0, sizeof(cf));
+    cf.lStructSize = sizeof(cf);
+    cf.hwndOwner = hwnd;
+    cf.lpLogFont = &s_lf;
+    cf.Flags = CF_SCREENFONTS | CF_INITTOLOGFONTSTRUCT | CF_EFFECTS;
+    cf.rgbColors = Palette_GetForeColor(&g_Palette);
+    if (!ChooseFont(&cf))
+        return;
+    Palette_SetForeColor(&g_Palette, cf.rgbColors);
+    if (s_hEdit)
     {
-        POINT pt;
-        RECT rcWnd;
-
-        pt.x = LOWORD(lParam);
-        pt.y = HIWORD(lParam);
-        GetWindowRect(hwnd, &rcWnd);
-        ScreenToClient(hwnd, &pt);
-        if (PtInRect(&rcWnd, pt))
-            return HTCAPTION;
-        return HTCLIENT;
+        hOld = s_hFontEdit;
+        s_hFontEdit = MakeFont(g_Canvas.nZoom);
+        SendMessage(s_hEdit, WM_SETFONT, (WPARAM)s_hFontEdit, 1L);
+        DeleteObject(hOld);
+        TextEdit_Changed();
+        SetFocus(s_hEdit);
     }
-
-    case WM_LBUTTONDOWN:
-    {
-        POINT pt;
-        pt.x = LOWORD(lParam);
-        pt.y = HIWORD(lParam);
-        SendMessage(pTE->hParent, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, MAKELPARAM(pt.x, pt.y));
-        return 0;
-    }
-
-    case WM_DESTROY:
-        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldProc);
-        if (g_ourEditProc)
-        {
-            FreeProcInstance((FARPROC)g_ourEditProc);
-            g_ourEditProc = NULL;
-        }
-        g_pTE = NULL;
-        g_oldEditProc = NULL;
-        break;
-    }
-    return CallWindowProc((WNDPROC)oldProc, hwnd, msg, wParam, lParam);
 }

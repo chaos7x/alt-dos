@@ -5,9 +5,10 @@
  
    SPDX-License-Identifier: LGPL-2.1-or-later
 
+   Geaendert fuer AT-DOS (26.12.2026, osfree/README.md).
 */
 /*
- * textedit.h – Текстовый редактор поверх холста (Windows 3.0, C89)
+ * textedit.h - Text tool (C89, Win16)
  */
 
 #ifndef TEXTEDIT_H
@@ -15,28 +16,11 @@
 
 #include <windows.h>
 
-#define CX_GRIP 4
-
-typedef struct tagTEXTEDIT {
-    HWND      hEdit;
-    HWND      hParent;
-    HFONT     hFont;
-    HFONT     hFontZoomed;
-    RECT      rc;
-    int       nZoom;
-    BOOL      bTransparent;
-    COLORREF  crText, crBack;
-} TEXTEDIT;
-
-BOOL TextEdit_Init(TEXTEDIT* pTE, HWND hParent, HINSTANCE hInst);
-void TextEdit_Free(TEXTEDIT* pTE);
-void TextEdit_Show(TEXTEDIT* pTE, int x, int y, int w, int h);
-void TextEdit_Hide(TEXTEDIT* pTE, HDC hdcImage);
-void TextEdit_UpdateColors(TEXTEDIT* pTE, COLORREF crText, COLORREF crBack);
-void TextEdit_UpdateFont(TEXTEDIT* pTE, const char* szFace, int ptSize,
-                         BOOL bBold, BOOL bItalic, BOOL bUnderline);
-void TextEdit_SetZoom(TEXTEDIT* pTE, int nZoom);
-
-LRESULT CALLBACK TextEdit_SubclassProc(HWND, UINT, WPARAM, LPARAM);
+void   TextEdit_Begin(int x, int y);        /* Eingabefeld am Bildpunkt */
+void   TextEdit_End(BOOL bDraw);            /* ins Bild zeichnen oder weg */
+HWND   TextEdit_Wnd(void);                  /* 0 = nicht offen          */
+void   TextEdit_Changed(void);              /* EN_CHANGE                */
+HBRUSH TextEdit_CtlColor(HDC hdc);
+void   TextEdit_ChooseFont(HWND hwnd);
 
 #endif
