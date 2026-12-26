@@ -594,7 +594,7 @@ Teil der Win32-Schnittstelle, den Windows 95 kann.
 ### Ergebnis vorab
 
 - **Der Abstand ist kleiner als gedacht.** Von 66 Programmen „für Windows 95“
-  aus den Jahren 1996/97 finden 19 heute schon jede Funktion, 30 weiteren
+  aus den Jahren 1996/97 finden 19 heute schon jede Funktion, elf weiteren
   fehlen höchstens drei. Von acht gestarteten zeigen vier ihr Hauptfenster,
   und das Setup von WinZip 6.3 installiert.
 - **Threads brauchen keinen Umbau.** Ein Thread wird ein weiterer Platz der
@@ -618,11 +618,11 @@ können, und was ein Programm mit `GetProcAddress` holt, sieht man so nicht.
 | Fehlende Funktionen | Programme |
 |---|---|
 | keine, auch keine fremde DLL nötig | 19 |
-| höchstens 3 | 30 |
-| höchstens 10 | 35 |
-| fremde DLL nötig (Visual Basic 4, CTL3D32, WinG, Borland, MFC) | 18 |
+| 1 bis 3 | 11 |
+| 4 bis 10 | 5 |
+| mehr als 10, meist mit Delphi übersetzt | 14 |
+| fremde DLL nötig (Visual Basic 4, CTL3D32, WinG, Borland, MFC) | 17 |
 
-Die ersten drei Zeilen zählen aufeinander auf (die 19 stecken in den 30).
 Fremde Laufzeit-DLLs bringen die Programme oder ihre Installation mit, wir
 liefern keine.
 
@@ -831,7 +831,7 @@ jedes auf einmal „Windows 95“ zu sehen bekommen.
 
 | Stufe | Inhalt | geschätzt | fertig, wenn |
 |---|---|---|---|
-| **C1 Kleine Funktionen** | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 35 der 66 Programme finden alle Funktionen |
+| **C1 Kleine Funktionen** | OLEAUT32-Varianten, Menüs, `MoveFileEx`, `FindWindowEx`, `WaitForInputIdle` und die übrigen Einzelstücke, EMF und Regionen in einfacher Form, Schalter für die Windows-Version | 1.500–2.500 Zeilen, 10–15 KB | **WinZip 6.3** packt ein und aus; mindestens 30 der 66 Programme finden alle Funktionen |
 | **C2 Lange Namen** | Dateidienste über die FAPI, Dialoge, Laufwerksangaben | 600–900 Zeilen | WinZip packt ein Archiv mit langen Namen richtig aus, HTML Notepad speichert so |
 | **C3 Threads** | Umschlag je Thread, Umschaltung, Unterbrechen, Warten und Sperren, Version 4.0 nach dem Kopf der EXE | 1.500–2.500 Zeilen, kleiner Teil im Kernel | eigenes `W32TTEST` gleich Wine; ein rechnender Thread lässt das Fenster bedienbar; Win16-Testreihe und alle bisherigen Prüfprogramme unverändert, Zahlen aus W0 höchstens 5 % schlechter |
 | **C4 Shell und Rest** | `SHBrowseForFolder`, Pfade und Bézier, EMF vollständig, W-Funktionen nach Bedarf | 1.500–3.000 Zeilen | 10 fremde Programme der Stichprobe einmal ganz bedient |
