@@ -6112,8 +6112,9 @@ Der Vergleich mit Wine (`W32NTEST`, `docs/WIN32S.md`) zeigte in
 `gui/wsock.c`:
 
 - **`WSAAsyncGetHostByName`, `…ServByName` und `…ProtoByName`** kopierten nach
-  Erfolg noch einmal von einem Nullzeiger (`async_put`). Am Quelltext
-  gefunden, mit einem Win16-Programm nicht nachgestellt.
+  Erfolg noch einmal von einem Nullzeiger (`async_put`). In 86Box (P3B-F)
+  endete ein Win16-Programm so mit einer Schutzverletzung, mit der Korrektur
+  läuft es. QEMU zeigt den Fehler nicht, es prüft das nicht.
 - **Der eigene Rechnername** löst jetzt auf die Adressen der Netzkarten auf.
   Programme fragen so nach der eigenen Adresse.
 - `listen` ohne `bind` meldet `WSAEINVAL`, `recv` und `send` ohne Verbindung
