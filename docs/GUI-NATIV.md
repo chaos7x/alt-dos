@@ -394,7 +394,10 @@ das Abbruchsignal an den ersten Task der Sitzung (oft GUI.EXE). Neu
 `SIG_IGNORE` (FAPI_SETSIGHANDLER mit BX = 0): GUI.EXE und jedes FX-
 Programm (GuiInit) ignorieren Strg+C; solange ein Task der Vordergrund-
 Sitzung das tut, reicht kbd.c die Taste durch (`ctrlc_key`, k2misc.c) –
-in der Oberfläche heißt Strg+C Kopieren. Im Server: Mausnachrichten
+in der Oberfläche heißt Strg+C Kopieren. Seit 09.12.2026 hat GUI.EXE einen
+Handler für das Herunterfahren, damit galt das nur noch mit einem eigenen
+Programm daneben (`GUI PROG.EXE` allein: Strg+C tot); `ctrlc_key` erkennt
+GUI.EXE jetzt selbst (26.12.2026). Im Server: Mausnachrichten
 liefern den Zustand von Umschalt/Strg/Alt von jetzt (GetKeyState beim
 Ziehen), Strg+Buchstabe kommt als Buchstabe (VK) wie bei Windows.
 
