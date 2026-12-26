@@ -182,6 +182,12 @@ int __far loop_write(int dev, unsigned long lba);
 int __far loop_drop(int dev);
 void __far loop_sync_all(void);
 int __far loop_room(int dev);
+/* comirq.c (KTEXT3): COM1-4 mit Empfang ueber den Interrupt */
+unsigned __far comi_open(unsigned n);
+void __far comi_close(unsigned n);
+int __far comi_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
+unsigned __far comi_ctl(unsigned n, unsigned sel, unsigned off, int set);
+
 /* net.c (KTEXT2): Netzwerk, Vermittlung Karte <-> Stapel (5.5, aus 6.2) */
 unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsigned cx);
 void __far net_poll(void);
