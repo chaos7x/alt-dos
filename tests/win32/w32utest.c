@@ -509,7 +509,7 @@ static BOOL CALLBACK dlg(HWND h, UINT m, WPARAM w, LPARAM l)
     return FALSE;
 }
 /* Vorlage im Speicher: ein Text, ein Knopf */
-static DWORD mem[64];
+static DWORD mem[96];
 static WORD *ws(WORD *p, const char *s)
 {
     do *p++ = (BYTE)*s; while (*s++);
@@ -547,6 +547,7 @@ static BOOL CALLBACK dlg2(HWND h, UINT m, WPARAM w, LPARAM l)
         GetClassName(GetDlgItem(h, IDOK), b, sizeof(b));
         outs("mdlg.klasse", b);
         out("mdlg.param", l);
+        out("mdlg.menu", GetMenu(h) ? GetMenuItemCount(GetMenu(h)) : -1);
         EndDialog(h, -9);
         return TRUE;
     }
@@ -566,6 +567,118 @@ static void dialoge(void)
     MapDialogRect(h, &r);
     out("ndlg.map", MAKELONG(LOWORD(GetDialogBaseUnits()), 0) > 0 && r.right > 4);
     out("ndlg.weg", DestroyWindow(h));
+}
+
+/* ---- Vorlagen von Windows 95: MENUEX, DIALOGEX ------------------------------- */
+static void zeige(const char *n, HMENU m, int tief)
+{
+    char b[80], t[120];
+    int i, k = GetMenuItemCount(m);
+    for (i = 0; i < k; i++) {
+        HMENU s = GetSubMenu(m, i);
+        UINT f = GetMenuState(m, i, MF_BYPOSITION);
+        b[0] = 0;
+        GetMenuString(m, i, b, sizeof(b), MF_BYPOSITION);
+        sprintf(t, "%s.%d.%d", n, tief, i);
+        /* MF_USECHECKBITMAPS (Punkt statt Haken) gibt es in 3.1 nicht */
+        fprintf(lg, "%s = '%s' %d %04X\n", t, b, s ? -1 : (int)GetMenuItemID(m, i), s ? f & 0xFF10 :
+                f & MF_SEPARATOR ? f & ~3 : f & ~0x200);   /* Trennlinie: 3.1 auch gesperrt */
+        if (s)
+            zeige(n, s, tief + 1);
+    }
+}
+static BOOL CALLBACK dlg95(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    char b[40];
+    RECT r, q;
+    if (m == WM_INITDIALOG) {
+        GetWindowText(h, b, sizeof(b));
+        outs("dlg95.titel", b);
+        out("dlg95.param", l);
+        outx("dlg95.stil", GetWindowLong(h, GWL_STYLE) & 0x80C80000);
+        out("dlg95.schrift", SendMessage(h, WM_GETFONT, 0, 0) != 0);
+        GetDlgItemText(h, 10, b, sizeof(b));
+        outs("dlg95.10", b);
+        out("dlg95.11", IsWindow(GetDlgItem(h, 11)));
+        GetClassName(GetDlgItem(h, 14), b, sizeof(b));
+        outs("dlg95.14.klasse", b);
+        GetDlgItemText(h, 14, b, sizeof(b));
+        outs("dlg95.14", b);
+        outx("dlg95.14.stil", GetWindowLong(GetDlgItem(h, 14), GWL_STYLE));
+        out("dlg95.13", SendDlgItemMessage(h, 13, LB_ADDSTRING, 0, (LPARAM)"x"));
+        out("dlg95.def", SendMessage(h, DM_GETDEFID, 0, 0));
+        SetRect(&q, 80, 60, 40, 14);
+        MapDialogRect(h, &q);
+        GetClientRect(GetDlgItem(h, IDOK), &r);
+        out("dlg95.ok.w", r.right == q.right && r.bottom == q.bottom);
+        EndDialog(h, 95);
+        return TRUE;
+    }
+    return FALSE;
+}
+/* dieselben im Speicher */
+static void vorlage95(void)
+{
+    WORD *p = (WORD *)mem;
+    *p++ = 1; *p++ = 0xFFFF;
+    *(DWORD *)p = 7; p += 2;                    /* Hilfe, erw. Stil, Stil */
+    *(DWORD *)p = 0; p += 2;
+    *(DWORD *)p = WS_POPUP | WS_CAPTION | DS_MODALFRAME | DS_SETFONT; p += 2;
+    *p++ = 2;
+    *p++ = 5; *p++ = 5; *p++ = 100; *p++ = 60;
+    *p++ = 0xFFFF; *p++ = 95; *p++ = 0;         /* Menue 95, Klasse       */
+    p = ws(p, "Aus dem Speicher");
+    *p++ = 8; *p++ = 400; *p++ = 0x0100;
+    p = ws(p, "MS Shell Dlg");
+    p = (WORD *)(((DWORD)p + 3) & ~3);
+    *(DWORD *)p = 0; *(DWORD *)(p + 2) = 0;
+    *(DWORD *)(p + 4) = WS_CHILD | WS_VISIBLE; p += 6;
+    *p++ = 5; *p++ = 5; *p++ = 60; *p++ = 10; *(DWORD *)p = 10; p += 2;
+    *p++ = 0xFFFF; *p++ = 0x82;
+    p = ws(p, "Hallo");
+    *p++ = 0;
+    p = (WORD *)(((DWORD)p + 3) & ~3);
+    *(DWORD *)p = 0; *(DWORD *)(p + 2) = 0;
+    *(DWORD *)(p + 4) = WS_CHILD | WS_VISIBLE | WS_TABSTOP; p += 6;
+    *p++ = 5; *p++ = 25; *p++ = 40; *p++ = 14; *(DWORD *)p = IDOK; p += 2;
+    p = ws(p, "BUTTON");
+    p = ws(p, "Gut");
+    *p++ = 0;
+}
+static WORD *mx(WORD *p, DWORD typ, DWORD st, DWORD id, WORD ri, const char *t)
+{
+    p = (WORD *)(((DWORD)p + 3) & ~3);
+    *(DWORD *)p = typ; *(DWORD *)(p + 2) = st; *(DWORD *)(p + 4) = id;
+    p[6] = ri;
+    p = ws(p + 7, t);
+    if (ri & 1) {
+        p = (WORD *)(((DWORD)p + 3) & ~3);
+        *(DWORD *)p = 0;
+        p += 2;
+    }
+    return p;
+}
+static void neu95(void)
+{
+    WORD *p = (WORD *)mem;
+    HMENU m = LoadMenu(hi, MAKEINTRESOURCE(95));
+    zeige("mx", m, 0);
+    out("mx.weg", DestroyMenu(m));
+    *p++ = 1; *p++ = 4;
+    *(DWORD *)p = 0; p += 2;
+    p = mx(p, 0, 0, 0, 1, "Auf");
+    p = mx(p, 0, 0, 0, 1, "Zu");
+    p = mx(p, 0, 8, 501, 0x80, "Innen");
+    p = mx(p, 0, 0, 502, 0x80, "Danach");
+    p = mx(p, 0, 0, 0, 0x81, "Letzt");
+    p = mx(p, 0, 0, 503, 0, "Eins");
+    p = mx(p, 0, 3, 504, 0x80, "Zwei");
+    m = LoadMenuIndirect((MENUTEMPLATE *)mem);
+    zeige("mxi", m, 0);
+    DestroyMenu(m);
+    out("dlg95", DialogBoxParam(hi, "DLG95", top, dlg95, 4242));
+    vorlage95();
+    out("mdlg95", DialogBoxIndirectParam(hi, (DLGTEMPLATE *)mem, top, dlg2, 322));
 }
 
 /* ---- Menues, Ressourcen --------------------------------------------------------- */
@@ -956,6 +1069,7 @@ int PASCAL WinMain(HINSTANCE i, HINSTANCE v, LPSTR cmd, int show)
     senden();
     elemente();
     dialoge();
+    neu95();
     menues();
     zeichnen();
     metadatei();

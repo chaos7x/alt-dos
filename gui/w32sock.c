@@ -43,6 +43,7 @@ short API setsockopt(WORD s, short lvl, short opt, LPCSTR v, short len);
 short API ws_select(short nfds, struct fdset FAR *rd, struct fdset FAR *wr, struct fdset FAR *ex,
                     const struct timeval FAR *tv);
 struct hostent FAR * API gethostbyname(LPCSTR name);
+struct hostent FAR * API gethostbyaddr(LPCSTR a, short len, short type);
 short API gethostname(LPSTR s, short n);
 struct servent FAR * API getservbyname(LPCSTR n, LPCSTR p);
 struct servent FAR * API getservbyport(short port, LPCSTR p);
@@ -82,7 +83,8 @@ static DWORD sk_host(struct w32sk FAR *c)
     WORD i;
     GET(c->p, &h, sizeof(h));
     h.name[sizeof(h.name) - 1] = 0;
-    if (!(e = gethostbyname(h.name)))
+    e = c->a ? gethostbyaddr((LPCSTR)h.addr, 4, 2) : gethostbyname(h.name);
+    if (!e)
         return SK_FEHL;
     fstrncpy(h.name, e->name, sizeof(h.name));
     for (i = 0; i < 4 && e->addrs[i]; i++)

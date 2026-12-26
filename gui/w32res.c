@@ -12,6 +12,15 @@
  */
 #include "w32.h"
 
+#define MF_GRAYED       0x0003          /* wie MFS_GRAYED: auch gesperrt  */
+#define MF_BITMAP       0x0004
+#define MF_CHECKED      0x0008
+#define MF_MENUBARBREAK 0x0020
+#define MF_MENUBREAK    0x0040
+#define MF_OWNERDRAW    0x0100
+#define MF_SEPARATOR    0x0800
+#define MF_HELP         0x4000          /* = MFT_RIGHTJUSTIFY             */
+
 static struct w32env FAR *env_of(int m)
 {
     int t;
@@ -191,13 +200,66 @@ static void uord(struct cur FAR *c, int cls)
     *(WORD FAR *)(c->b + c->d) = v;
     c->d += 2;
 }
+#define DW(c)   (*(DWORD FAR *)((c)->b + (c)->s))
+/* Erweiterte Vorlagen von Windows 95 (MENUEX, DIALOGEX) werden ebenso zur
+   einfachen Fassung. Was es dort nicht gibt, entfaellt: Hilfenummern,
+   Kennung eines Untermenues, MFS_DEFAULT, erweiterte Stile, Fettgrad */
+#define MX_END  0x80                    /* wResInfo                       */
+#define MX_POP  0x01
+static WORD mx_fl(DWORD typ, DWORD st, WORD ri)
+{
+    WORD f = (WORD)typ & (MF_BITMAP | MF_MENUBARBREAK | MF_MENUBREAK | MF_OWNERDRAW | MF_SEPARATOR | MF_HELP);
+    if (st & 3)                         /* MFS_GRAYED                     */
+        f |= MF_GRAYED;
+    if (st & 8)
+        f |= MF_CHECKED;
+    return f | (ri & MX_END ? MF_END : 0) | (ri & MX_POP ? MF_POPUP : 0);
+}
+static void menux_cv(BYTE FAR *b, WORD len)
+{
+    struct cur c;
+    WORD ri, fl, id, i, tief = 0, letzt = 0;    /* letzt: Bit je Ebene    */
+    c.b = b;
+    c.s = 4 + *(WORD FAR *)(b + 2);
+    *(DWORD FAR *)b = 0;
+    c.d = 4;
+    do {
+        c.s = (c.s + 3) & ~3;
+        if (c.s + 16 > len || tief > 15) {
+            c.b[c.d] = MF_END;          /* beschaedigt: hier Schluss      */
+            break;
+        }
+        ri = *(WORD FAR *)(b + c.s + 12);
+        fl = mx_fl(DW(&c), *(DWORD FAR *)(b + c.s + 4), ri);
+        id = *(WORD FAR *)(b + c.s + 8);
+        c.s += 14;
+        *(WORD FAR *)(b + c.d) = fl;
+        c.d += 2;
+        if (!(fl & MF_POPUP)) {
+            *(WORD FAR *)(b + c.d) = id;
+            c.d += 2;
+        }
+        ustr(&c);
+        i = 1 << tief;
+        letzt = ri & MX_END ? letzt | i : letzt & ~i;
+        if (ri & MX_POP) {              /* Hilfenummer, dann seine Ebene  */
+            c.s = ((c.s + 3) & ~3) + 4;
+            tief++;
+            continue;
+        }
+        while (tief && (letzt & 1 << tief))
+            tief--;
+    } while (tief || !(letzt & 1));
+}
 static void menu_cv(BYTE FAR *b, WORD len)
 {
     struct cur c;
     WORD fl;
     c.b = b;
-    if (*(WORD FAR *)b)                 /* MENUEX: kennt Win32s nicht     */
+    if (*(WORD FAR *)b) {
+        menux_cv(b, len);
         return;
+    }
     c.s = 4 + *(WORD FAR *)(b + 2);
     *(WORD FAR *)(b + 2) = 0;
     for (c.d = 4; c.s + 4 <= len; ) {
@@ -214,16 +276,19 @@ static void menu_cv(BYTE FAR *b, WORD len)
         ustr(&c);
     }
 }
+#define DLG_EX(b)   (((WORD FAR *)(b))[0] == 1 && ((WORD FAR *)(b))[1] == 0xFFFF)
 static void dlg_cv(BYTE FAR *b, WORD len)
 {
     struct cur c;
-    DWORD st = *(DWORD FAR *)b;
-    WORD n = *(WORD FAR *)(b + 8), i, k, r[5];
+    WORD ex = DLG_EX(b), i, k, n, r[5], at = ex ? 16 : 8;
+    DWORD st = *(DWORD FAR *)(b + (ex ? 12 : 0));
+    n = *(WORD FAR *)(b + at);
     c.b = b;
+    *(DWORD FAR *)b = st;
     b[4] = (BYTE)n;
     for (i = 0; i < 8; i++)
-        b[5 + i] = b[10 + i];
-    c.s = 18;
+        b[5 + i] = b[at + 2 + i];
+    c.s = at + 10;
     c.d = 13;
     uord(&c, 0);                        /* Menue                          */
     uord(&c, 0);                        /* Klasse                         */
@@ -231,16 +296,25 @@ static void dlg_cv(BYTE FAR *b, WORD len)
     if (st & 0x40) {                    /* DS_SETFONT                     */
         k = W(&c);
         *(WORD FAR *)(b + c.d) = k;
-        c.s += 2;
+        c.s += ex ? 6 : 2;              /* + Staerke, kursiv, Zeichensatz */
         c.d += 2;
+        k = c.d;
         ustr(&c);
+        if (!fstricmp((LPCSTR)b + k, "MS Shell Dlg")) {
+            fmemcpy(b + k, "Helv", 5);  /* Deckname von Windows 95 fuer   */
+            c.d = k + 5;                /* MS Sans Serif, in 3.1 Helv     */
+        }
     }
     for (; n && c.s + 18 <= len; n--) {
         c.s = (c.s + 3) & ~3;
-        st = *(DWORD FAR *)(b + c.s);
+        if (ex) {                       /* Hilfe, erw. Stil, Stil, Lage,  */
+            st = *(DWORD FAR *)(b + c.s + 8);   /* Kennung mit 32 Bit     */
+            c.s += 4;
+        } else
+            st = *(DWORD FAR *)(b + c.s);
         for (i = 0; i < 5; i++)
             r[i] = *(WORD FAR *)(b + c.s + 8 + 2 * i);
-        c.s += 18;
+        c.s += ex ? 20 : 18;
         for (i = 0; i < 5; i++, c.d += 2)
             *(WORD FAR *)(b + c.d) = r[i];
         *(DWORD FAR *)(b + c.d) = st;
@@ -330,12 +404,13 @@ static WORD take(DWORD off, DWORD end)
 }
 WORD w32_dlg16(DWORD off)
 {
-    DWORD o = skip(skip(skip(off + 18)));
-    WORD n = rd2(off + 8), sel;
-    if (rd2(off) & 0x40)                /* DS_SETFONT                     */
-        o = skip(o + 2);
+    WORD ex = rd2(off) == 1 && rd2(off + 2) == 0xFFFF, n, sel;
+    DWORD o = skip(skip(skip(off + (ex ? 26 : 18))));
+    n = rd2(off + (ex ? 16 : 8));
+    if (rd2(off + (ex ? 12 : 0)) & 0x40)        /* DS_SETFONT             */
+        o = skip(o + (ex ? 6 : 2));
     for (; n; n--) {
-        o = skip(skip(((o + 3) & ~3UL) + 18));
+        o = skip(skip(((o - off + 3) & ~3UL) + off + (ex ? 24 : 18)));
         o += 2 + rd2(o);
     }
     if ((sel = take(off, o)) != 0)
@@ -353,10 +428,26 @@ static DWORD menu_end(DWORD o)
     } while (!(fl & MF_END));
     return o;
 }
+static DWORD menux_end(DWORD o, DWORD off)
+{
+    WORD ri;
+    do {
+        o = ((o - off + 3) & ~3UL) + off;
+        ri = rd2(o + 12);
+        for (o += 14; rd2(o); o += 2)
+            ;
+        o += 2;
+        if (ri & MX_POP)
+            o = menux_end(((o - off + 3) & ~3UL) + 4 + off, off);
+    } while (!(ri & MX_END));
+    return o;
+}
 WORD w32_menu16(DWORD off)
 {
-    DWORD o = menu_end(off + 4 + rd2(off + 2));
-    WORD sel = take(off, o);
+    DWORD o = off + 4 + rd2(off + 2);
+    WORD sel;
+    o = rd2(off) ? menux_end(o, off) : menu_end(o);
+    sel = take(off, o);
     if (sel)
         menu_cv(MKFP(sel, 0), (WORD)(o - off));
     return sel;

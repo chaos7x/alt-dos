@@ -2,15 +2,20 @@
 /*
  * COMCTL32.DLL - PropertySheet: Dialog mit Registerkarten. Jede Seite ist ein
  * Kind-Dialog aus der Vorlage des Programms, angelegt erst beim Aufschlagen.
- * Die Reiter sind ein SysTabControl32 (cctab.c). Assistenten (PSH_WIZARD)
- * gehen nicht. Meldungen an die Seiten (PSN_*) und Nachrichten an den Rahmen (PSM_*)
+ * Die Reiter sind ein SysTabControl32 (cctab.c); ein Assistent (PSH_WIZARD)
+ * hat stattdessen Zurueck/Weiter/Fertigstellen, der Titel kommt von der Seite.
+ * PSH_WIZARD97 sieht aus wie ein einfacher Assistent. Meldungen an die Seiten (PSN_*) und Nachrichten an den Rahmen (PSM_*)
  * nach prsht.h.
  */
 #include "cc.h"
 #include <winnls.h>
 #include <prsht.h>
 
-#define ID_APPLY 0x3021
+#define ID_APPLY  0x3021
+#define ID_BACK   0x3023                            /* Nummern wie Windows */
+#define ID_NEXT   0x3024
+#define ID_FINISH 0x3025
+#define ANYWIZ    (PSH_WIZARD | 0x2000 | 0x01000000)        /* + WIZARD97 alt, neu */
 #define NTAB  32
 #define PG_KENN 0x47504343UL
 struct pg { DWORD kenn; PROPSHEETPAGEA p; };        /* HPROPSHEETPAGE     */
@@ -18,7 +23,7 @@ struct tab { struct pg *pg; HWND h; char *cap; BYTE dirty; };
 struct sheet {
     HWND h, own, tab;
     HFONT font;
-    int  n, cur, rc, done, noapply, modeless;
+    int  n, cur, rc, done, noapply, modeless, wiz;
     UINT fl;
     RECT box;                                       /* Flaeche der Seiten */
     PFNPROPSHEETCALLBACK cb;
@@ -68,6 +73,10 @@ static const DLGTEMPLATE *tpl(const PROPSHEETPAGEA *p, DWORD *n)
     *n = SizeofResource(p->hInstance, r);
     return (const DLGTEMPLATE *)LockResource(LoadResource(p->hInstance, r));
 }
+/* DIALOGEX? Stil, Lage und Texte stehen dort weiter hinten */
+#define DLG_EX(t)  (((const WORD *)(t))[0] == 1 && ((const WORD *)(t))[1] == 0xFFFF)
+#define DLG_ST(t)  ((DWORD *)(t) + (DLG_EX(t) ? 3 : 0))
+#define DLG_POS(t) ((short *)(t) + (DLG_EX(t) ? 9 : 5))     /* x, y, cx, cy   */
 static const WORD *over(const WORD *w)              /* Name, Zahl oder 0  */
 {
     if (*w == 0xFFFF)
@@ -85,7 +94,7 @@ static char *caption(const PROPSHEETPAGEA *p, const DLGTEMPLATE *t)
             return cc_dup(p->pszTitle);
         LoadStringA(p->hInstance, LOWORD((DWORD)p->pszTitle), b, sizeof(b));
     } else
-        WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)over(over((const WORD *)(t + 1))), -1, b, sizeof(b), 0, 0);
+        WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)over(over((const WORD *)DLG_POS(t) + 4)), -1, b, sizeof(b), 0, 0);
     b[sizeof(b) - 1] = 0;
     return cc_dup(b);
 }
@@ -114,10 +123,10 @@ static HWND mkpage(struct sheet *s, int i)
     if (!(q = tpl(&t->pg->p, &n)) || n < sizeof(*q) || !(c = cc_alloc(n)))
         return 0;
     cc_copy(c, q, n);
-    c->style &= ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX |
+    *DLG_ST(c) &= ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX |
                   WS_VISIBLE | WS_DISABLED | DS_MODALFRAME | DS_ABSALIGN | DS_SYSMODAL);
-    c->style |= WS_CHILD | WS_TABSTOP;
-    c->x = c->y = 0;
+    *DLG_ST(c) |= WS_CHILD | WS_TABSTOP;
+    DLG_POS(c)[0] = DLG_POS(c)[1] = 0;
     /* erst hier: MFC setzt in PSPCB_CREATE den Haken fuer dieses Fenster */
     if ((t->pg->p.dwFlags & PSP_USECALLBACK) && t->pg->p.pfnCallback &&
         !t->pg->p.pfnCallback(0, PSPCB_CREATE, &t->pg->p)) {
@@ -131,8 +140,9 @@ static HWND mkpage(struct sheet *s, int i)
                      s->box.bottom - s->box.top, SWP_NOACTIVATE);
     return t->h;
 }
-/* Seite aufschlagen; die alte darf ablehnen, die neue weiterschicken */
-static BOOL turn(struct sheet *s, int i)
+/* Seite aufschlagen; die alte darf ablehnen, die neue weiterschicken: -1 in
+   die Richtung dir, sonst zur Seite mit dieser Kennung */
+static BOOL go(struct sheet *s, int i, int dir)
 {
     int k, old = s->cur;
     LRESULT r;
@@ -149,9 +159,11 @@ static BOOL turn(struct sheet *s, int i)
         r = note(s, i, PSN_SETACTIVE, 0);
         if (!r)
             break;
-        if (r == -1)                                /* naechste           */
-            i = (i + 1) % s->n;
-        else {
+        if (r == -1) {
+            if (i + dir < 0 || i + dir >= s->n)
+                break;
+            i += dir;
+        } else {
             int j;
             for (j = 0; j < s->n && LOWORD((DWORD)s->t[j].pg->p.pszTemplate) != LOWORD(r); j++)
                 ;
@@ -164,11 +176,66 @@ static BOOL turn(struct sheet *s, int i)
     if (old >= 0 && old != i && s->t[old].h)
         ShowWindow(s->t[old].h, SW_HIDE);
     ShowWindow(s->t[i].h, SW_SHOW);
-    SendMessageA(s->tab, TCM_SETCURSEL, i, 0);
+    if (GetDlgItem(s->h, IDHELP))
+        EnableWindow(GetDlgItem(s->h, IDHELP), (s->t[i].pg->p.dwFlags & PSP_HASHELP) != 0);
+    if (s->wiz)
+        SetWindowTextA(s->h, s->t[i].cap ? s->t[i].cap : "");
+    else
+        SendMessageA(s->tab, TCM_SETCURSEL, i, 0);
     if ((f = GetNextDlgTabItem(s->t[i].h, 0, FALSE)) != 0 && GetFocus() != s->h)
         SetFocus(f);
     return TRUE;
 }
+static BOOL turn(struct sheet *s, int i) { return go(s, i, 1); }
+
+/* ---- Assistent ---- */
+static void show(struct sheet *s, int id, int an)
+{
+    HWND b = GetDlgItem(s->h, id);
+    if (GetFocus() == b && !an)
+        SetFocus(s->h);
+    ShowWindow(b, an ? SW_SHOW : SW_HIDE);
+}
+/* Vorgabeknopf: Fertigstellen, wenn sichtbar, sonst Weiter */
+static int defid(struct sheet *s)
+{
+    if (!s->wiz)
+        return IDOK;
+    return GetWindowLongA(GetDlgItem(s->h, ID_FINISH), GWL_STYLE) & WS_VISIBLE &&
+           IsWindowEnabled(GetDlgItem(s->h, ID_FINISH)) ? ID_FINISH : ID_NEXT;
+}
+static void wizdef(struct sheet *s)
+{
+    int d = defid(s);
+    SendDlgItemMessageA(s->h, ID_NEXT, BM_SETSTYLE, d == ID_NEXT ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON, TRUE);
+    SendDlgItemMessageA(s->h, ID_FINISH, BM_SETSTYLE, d == ID_FINISH ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON, TRUE);
+    SendMessageA(s->h, DM_SETDEFID, d, 0);
+}
+static void wizbtn(struct sheet *s, DWORD f)        /* PSM_SETWIZBUTTONS  */
+{
+    int fin = (f & (PSWIZB_FINISH | PSWIZB_DISABLEDFINISH)) != 0;
+    EnableWindow(GetDlgItem(s->h, ID_BACK), (f & PSWIZB_BACK) != 0);
+    EnableWindow(GetDlgItem(s->h, ID_NEXT), (f & PSWIZB_NEXT) != 0);
+    EnableWindow(GetDlgItem(s->h, ID_FINISH), (f & PSWIZB_FINISH) != 0);
+    if (!(s->fl & PSH_WIZARDHASFINISH)) {           /* beide am selben Ort */
+        show(s, ID_NEXT, !fin);
+        show(s, ID_FINISH, fin);
+    }
+    wizdef(s);
+}
+/* Zurueck, Weiter: die Seite darf ablehnen (-1) oder eine andere nennen */
+static BOOL wizgo(struct sheet *s, int dir)
+{
+    LRESULT r = note(s, s->cur, dir < 0 ? PSN_WIZBACK : PSN_WIZNEXT, 0);
+    int i = s->cur + dir;
+    if (r == -1)
+        return FALSE;
+    if (r)
+        for (i = 0; i < s->n && LOWORD((DWORD)s->t[i].pg->p.pszTemplate) != LOWORD(r); i++)
+            ;
+    return go(s, i, dir);
+}
+
 static void dirty(struct sheet *s, HWND pg, BYTE v)
 {
     int i, any = 0;
@@ -251,11 +318,12 @@ static void layout(struct sheet *s)
     static const WORD id[] = { IDOK, IDCANCEL, ID_APPLY, IDHELP };
     RECT r, w;
     int i, cx = 0, cy = 0, k = 0, bx, by, bw, bh, x, bot;
+    HWND b;
     DWORD n;
     for (i = 0; i < s->n; i++) {
         const DLGTEMPLATE *t = tpl(&s->t[i].pg->p, &n);
         RECT u;
-        SetRect(&u, 0, 0, t->cx, t->cy);
+        SetRect(&u, 0, 0, DLG_POS(t)[2], DLG_POS(t)[3]);
         MapDialogRect(s->h, &u);
         if (u.right > cx)
             cx = u.right;
@@ -267,6 +335,33 @@ static void layout(struct sheet *s)
     bx = r.left, by = r.top, bw = r.right, bh = r.bottom;
     if (cx < 4 * (bw + bx))
         cx = 4 * (bw + bx);
+    if (s->wiz) {
+        static const char *const wd[] = { "< &Zur\374ck", "&Weiter >", "&Fertigstellen", "Abbrechen", "&Hilfe" };
+        static const char *const we[] = { "< &Back", "&Next >", "&Finish", "Cancel", "&Help" };
+        static const WORD wi[] = { ID_BACK, ID_NEXT, ID_FINISH, IDCANCEL, IDHELP };
+        int hf = (s->fl & PSH_WIZARDHASFINISH) != 0, hh = (s->fl & PSH_HASHELP) != 0;
+        SetRect(&s->box, bx, by, bx + cx, by + cy);
+        SetRect(&w, 0, 0, cx + 2 * bx, 4 * by + cy + bh + 1);
+        AdjustWindowRect(&w, GetWindowLongA(s->h, GWL_STYLE), FALSE);
+        SetWindowPos(s->h, 0, 0, 0, w.right - w.left, w.bottom - w.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        CreateWindowExA(0, "STATIC", "", WS_CHILD | WS_VISIBLE | SS_BLACKRECT, 0, 2 * by + cy, cx + 2 * bx, 1,
+                        s->h, (HMENU)0x3026, cc_inst, 0);
+        x = 2 * bx + cx - (3 + hf + hh) * bw - (2 + hf + hh) * bx;      /* Zurueck und Weiter ohne Luecke */
+        for (i = 0; i < 5; i++) {
+            if (i == 4 && !hh)
+                break;
+            b = CreateWindowExA(0, "BUTTON", DE ? wd[i] : we[i], WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON |
+                                (i == 2 && !hf ? 0 : WS_VISIBLE), x, 3 * by + cy + 1, bw, bh, s->h,
+                                (HMENU)(DWORD)wi[i], cc_inst, 0);
+            SendMessageA(b, WM_SETFONT, (WPARAM)s->font, 0);
+            if (i == 0)
+                x += bw;
+            else if (i != 1 || hf)
+                x += bw + bx;
+        }
+        wizbtn(s, PSWIZB_BACK | PSWIZB_NEXT);
+        return;
+    }
     s->tab = CreateWindowExA(0, WC_TABCONTROLA, "", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_MULTILINE |
                              TCS_FOCUSNEVER | TCS_RAGGEDRIGHT, bx, by, cx, cy, s->h, (HMENU)0x3020, cc_inst, 0);
     SendMessageA(s->tab, WM_SETFONT, (WPARAM)s->font, 0);
@@ -291,7 +386,6 @@ static void layout(struct sheet *s)
             k++;
     x = bx + cx - k * (bw + bx) + bx;
     for (i = 0; i < 4; i++) {
-        HWND b;
         if ((i == 2 && s->noapply) || (i == 3 && !(s->fl & PSH_HASHELP)))
             continue;
         b = CreateWindowExA(0, "BUTTON", DE ? de[i] : en[i], WS_CHILD | WS_VISIBLE | WS_TABSTOP |
@@ -318,6 +412,20 @@ static void center(HWND h, HWND own)
         y = GetSystemMetrics(SM_CYSCREEN) - (r.bottom - r.top);
     SetWindowPos(h, 0, x < 0 ? 0 : x, y < 0 ? 0 : y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+static HWND knopf(struct sheet *s, BOOL last)       /* erster/letzter Knopf unten */
+{
+    HWND z = GetWindow(s->h, GW_CHILD), a = 0;
+    for (; z; z = GetWindow(z, GW_HWNDNEXT)) {
+        int id = GetDlgCtrlID(z);
+        if ((id == IDOK || id == IDCANCEL || id == IDHELP || id == ID_APPLY || (id >= ID_BACK && id <= ID_FINISH)) &&
+            IsWindowEnabled(z) && (GetWindowLongA(z, GWL_STYLE) & WS_VISIBLE)) {
+            a = z;
+            if (!last)
+                break;
+        }
+    }
+    return a;
+}
 static BOOL enter(struct sheet *s, HWND f, BOOL back)       /* Tab ueber den Rand */
 {
     HWND p = s->cur >= 0 ? s->t[s->cur].h : 0, a, z;
@@ -328,22 +436,12 @@ static BOOL enter(struct sheet *s, HWND f, BOOL back)       /* Tab ueber den Ran
     if (IsChild(p, f)) {
         if (f != (back ? a : z))
             return FALSE;
-        a = GetDlgItem(s->h, IDOK);
-        if (back) {
-            for (z = a; (z = GetWindow(z, GW_HWNDNEXT)) != 0;)
-                if (GetParent(z) == s->h && GetDlgCtrlID(z) && IsWindowEnabled(z) && z != p &&
-                    (GetDlgCtrlID(z) == IDCANCEL || GetDlgCtrlID(z) == ID_APPLY || GetDlgCtrlID(z) == IDHELP))
-                    a = z;
-        }
-        SetFocus(a);
+        SetFocus(knopf(s, back));
         return TRUE;
     }
     if (!a)
         return FALSE;
-    if (back ? GetDlgCtrlID(f) == IDOK : (GetDlgCtrlID(f) == IDHELP ||
-            (GetDlgCtrlID(f) == ID_APPLY && !GetDlgItem(s->h, IDHELP)) ||
-            (GetDlgCtrlID(f) == IDCANCEL && !(GetDlgItem(s->h, ID_APPLY) &&
-             IsWindowEnabled(GetDlgItem(s->h, ID_APPLY))) && !GetDlgItem(s->h, IDHELP)))) {
+    if (f == knopf(s, !back)) {
         SetFocus(back ? z : a);
         return TRUE;
     }
@@ -357,7 +455,8 @@ static BOOL dlgmsg(struct sheet *s, MSG *m)
     if (m->message == WM_KEYDOWN) {
         BOOL sh = GetKeyState(VK_SHIFT) < 0;
         if (m->wParam == VK_TAB && GetKeyState(VK_CONTROL) < 0) {
-            turn(s, (s->cur + (sh ? s->n - 1 : 1)) % s->n);
+            if (!s->wiz)
+                turn(s, (s->cur + (sh ? s->n - 1 : 1)) % s->n);
             return TRUE;
         }
         if (m->wParam == VK_TAB && enter(s, m->hwnd, sh))
@@ -369,7 +468,9 @@ static BOOL dlgmsg(struct sheet *s, MSG *m)
                 return TRUE;
             }
             if (m->wParam == VK_RETURN && !(c & (DLGC_WANTALLKEYS | DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON))) {
-                SendMessageA(s->h, WM_COMMAND, IDOK, (LPARAM)GetDlgItem(s->h, IDOK));
+                HWND b = GetDlgItem(s->h, defid(s));
+                if (IsWindowEnabled(b))
+                    SendMessageA(s->h, WM_COMMAND, GetDlgCtrlID(b), (LPARAM)b);
                 return TRUE;
             }
         }
@@ -387,6 +488,12 @@ static BOOL press(struct sheet *s, int id)
     case IDCANCEL: cancel(s); return TRUE;
     case ID_APPLY: apply(s, FALSE); return TRUE;
     case IDHELP:   note(s, s->cur, PSN_HELP, 0); return TRUE;
+    case ID_BACK:  wizgo(s, -1); return TRUE;
+    case ID_NEXT:  wizgo(s, 1); return TRUE;
+    case ID_FINISH:
+        if (!note(s, s->cur, PSN_WIZFINISH, 0))
+            finish(s, s->rc > 1 ? s->rc : 1);
+        return TRUE;
     }
     return FALSE;
 }
@@ -440,7 +547,7 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         break;
     case PSM_ADDPAGE:
         r = addpage(s, (struct pg *)l);
-        if (r)
+        if (r && s->tab)
             tabitem(s, s->n - 1);
         break;
     case PSM_CHANGED:   dirty(s, (HWND)w, 1); break;
@@ -457,8 +564,27 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             if (s->t[i].h)
                 r = SendMessageA(s->t[i].h, m, w, l);
         break;
+    case PSM_SETWIZBUTTONS:
+        if (s->wiz)
+            wizbtn(s, (DWORD)l);
+        break;
+    case PSM_SETFINISHTEXTA:                        /* nur noch Fertigstellen, mit eigenem Text */
+        if (!s->wiz)
+            break;
+        if (l)
+            SetDlgItemTextA(h, ID_FINISH, (LPCSTR)l);
+        show(s, ID_BACK, 0);
+        show(s, ID_NEXT, 0);
+        show(s, ID_FINISH, 1);
+        EnableWindow(GetDlgItem(h, ID_FINISH), TRUE);
+        wizdef(s);
+        break;
     case PSM_SETTITLEA: SetWindowTextA(h, (LPCSTR)l); break;
     case PSM_PRESSBUTTON:
+        if (s->wiz && w <= PSBTN_FINISH) {
+            press(s, w == PSBTN_BACK ? ID_BACK : w == PSBTN_NEXT ? ID_NEXT : ID_FINISH);
+            break;
+        }
         /* BACK, NEXT, FINISH gibt es ohne Assistent nicht; Mosaic (MFC) schickt
            fuer Abbrechen 2 und meint IDCANCEL. Nicht ueber WM_COMMAND: MFC
            faengt das ab und schickt wieder PSM_PRESSBUTTON */
@@ -484,11 +610,12 @@ CC INT_PTR WINAPI PropertySheetA(LPCPROPSHEETHEADERA h)
     UINT i;
     int rc, start = 0;
     MSG m;
-    if (!h || h->dwSize < 40 || (h->dwFlags & PSH_WIZARD) || !h->nPages || !(s = cc_alloc(sizeof(*s))))
+    if (!h || h->dwSize < 40 || !h->nPages || !(s = cc_alloc(sizeof(*s))))
         return -1;
     s->fl = h->dwFlags;
     s->own = h->hwndParent;
     s->modeless = (h->dwFlags & PSH_MODELESS) != 0;
+    s->wiz = (h->dwFlags & ANYWIZ) != 0;
     s->noapply = (h->dwFlags & PSH_NOAPPLYNOW) != 0;
     s->cur = -1;
     if (h->dwFlags & PSH_PROPSHEETPAGE) {
@@ -544,7 +671,7 @@ CC INT_PTR WINAPI PropertySheetA(LPCPROPSHEETHEADERA h)
     ShowWindow(s->h, SW_SHOW);
     if (!IsChild(s->t[s->cur].h, GetFocus())) {
         HWND f = GetNextDlgTabItem(s->t[s->cur].h, 0, FALSE);
-        SetFocus(f ? f : GetDlgItem(s->h, IDOK));
+        SetFocus(f ? f : GetDlgItem(s->h, defid(s)));
     }
     while (!s->done && IsWindow(s->h)) {
         if (!GetMessageA(&m, 0, 0, 0)) {

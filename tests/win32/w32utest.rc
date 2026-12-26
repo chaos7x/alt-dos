@@ -61,3 +61,40 @@ ROH RCDATA
 BEGIN
     1, 2, "abc", 0x12345678L
 END
+
+// Vorlagen von Windows 95 (Zahlen statt MFT_*/MFS_*)
+95 MENUEX
+BEGIN
+    POPUP "&Datei", 900, 0, 0, 77
+    BEGIN
+        MENUITEM "&Neu\tF2", 1100
+        MENUITEM "", 1190, 0x800L
+        MENUITEM "Grau", 1101, 0, 3
+        MENUITEM "Haken", 1102, 0, 8
+        POPUP "Unter"
+        BEGIN
+            MENUITEM "Tief", 1110
+            POPUP "Tiefer"
+            BEGIN
+                MENUITEM "Ganz tief", 1111, 0x200L, 8
+            END
+        END
+    END
+    MENUITEM "&Hilfe", 1200, 0x4000L
+END
+
+DLG95 DIALOGEX 10, 10, 160, 80, 4711
+STYLE DS_MODALFRAME | 0x04L | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE 0x400L
+CAPTION "Neu\374"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    LTEXT "Name:", 10, 5, 5, 40, 10
+    EDITTEXT 11, 50, 5, 80, 12, ES_AUTOHSCROLL, 0x200L, 12
+    CONTROL "Frei", 14, "BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, 5, 20, 60, 10, 0, 34
+    BEGIN
+        "abcd", 1, 2
+    END
+    LISTBOX 13, 5, 35, 60, 30, LBS_NOTIFY | WS_TABSTOP | WS_BORDER
+    DEFPUSHBUTTON "OK", IDOK, 80, 60, 40, 14
+END

@@ -40,7 +40,8 @@ struct w32sk {
 #define SK_SETOPT   15                  /* a, b, n = Wert                 */
 #define SK_SELECT   16                  /* p = struct w32sel, a = ms oder
                                            SK_FEHL (ohne Frist) -> Anzahl */
-#define SK_HOST     17                  /* p = struct w32host, name       */
+#define SK_HOST     17                  /* p = struct w32host, name;
+                                           a = 1: nach addr[0] suchen     */
 #define SK_HNAME    18                  /* p, n: eigener Name             */
 #define SK_SERV     19                  /* p = struct w32host: name, proto
                                            bzw. name leer, a = Port;

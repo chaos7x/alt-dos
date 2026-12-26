@@ -387,6 +387,109 @@ static void eigen(void)
     erg("hostname.kurz", gethostname(b, 1));
 }
 
+/* ---- der eigene Rechner: localhost, 127.0.0.1, accept ------------------------ */
+static void selbst(const char *n, u_long ziel, u_long gebunden)
+{
+    static char b[6000], c[6000];
+    struct sockaddr_in a, p;
+    SOCKET l, k, s;
+    int i, g, e;
+    char t[60];
+    u_long an = 1;
+#define V(x) (wsprintfA(t, "%s." x, n), t)
+    zero(&a, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(7711);
+    a.sin_addr.s_addr = gebunden;
+    l = socket(AF_INET, SOCK_STREAM, 0);
+    val(V("bind = %d"), bind(l, (struct sockaddr *)&a, 16));
+    val(V("listen = %d"), listen(l, 2));
+    seen = err = 0;
+    ak = l;
+    val(V("async = %d"), WSAAsyncSelect(l, win, WM_S, FD_ACCEPT));
+    k = socket(AF_INET, SOCK_STREAM, 0);
+    a.sin_addr.s_addr = ziel;
+    WSASetLastError(0);
+    erg(V("connect"), connect(k, (struct sockaddr *)&a, 16));
+    pump(FD_ACCEPT, 5000);
+    val(V("gemeldet = %02X %d"), seen, err);
+    i = 16;
+    s = accept(l, (struct sockaddr *)&p, &i);
+    val(V("accept = %d %d"), s != INVALID_SOCKET, i);
+    WSAAsyncSelect(s, win, 0, 0);
+    ioctlsocket(s, FIONBIO, (an = 0, &an));
+    val(V("absender = %d"), p.sin_addr.s_addr == ziel);
+    i = 16;
+    getsockname(k, (struct sockaddr *)&a, &i);
+    val(V("name = %d %d"), a.sin_addr.s_addr == ziel, a.sin_port == p.sin_port);
+    i = 16;
+    getsockname(s, (struct sockaddr *)&a, &i);
+    val(V("name.2 = %d %d"), a.sin_addr.s_addr == ziel, ntohs(a.sin_port));
+    for (i = 0; i < sizeof(b); i++)
+        b[i] = (char)(i * 7 + (i >> 8));
+    for (i = e = 0; i < 20; i++) {              /* hin und zurueck         */
+        if (send(k, b, sizeof(b), 0) != sizeof(b))
+            e++;
+        for (g = 0; g < sizeof(c); g += an) {
+            int r = recv(s, c + g, sizeof(c) - g, 0);
+            if (r <= 0)
+                break;
+            an = r;
+        }
+        while (g && c[g - 1] == b[g - 1])
+            g--;
+        e += g;
+        send(s, b + i, 100, 0);
+        if (recv(k, c, 100, 0) != 100 || c[99] != b[i + 99])
+            e++;
+    }
+    val(V("daten = %d Fehler"), e);
+    val(V("shutdown = %d"), shutdown(k, 1));
+    val(V("ende = %d"), recv(s, c, 10, 0));
+    closesocket(s);
+    val(V("ende.2 = %d"), recv(k, c, 10, 0));
+    closesocket(k);
+    closesocket(l);
+    a.sin_port = htons(7719);
+    a.sin_addr.s_addr = ziel;
+    k = socket(AF_INET, SOCK_STREAM, 0);
+    erg(V("abgelehnt"), connect(k, (struct sockaddr *)&a, 16));
+    closesocket(k);
+
+    k = socket(AF_INET, SOCK_DGRAM, 0);
+    s = socket(AF_INET, SOCK_DGRAM, 0);
+    a.sin_port = htons(7712);
+    a.sin_addr.s_addr = gebunden;
+    val(V("udp.bind = %d"), bind(s, (struct sockaddr *)&a, 16));
+    a.sin_addr.s_addr = ziel;
+    val(V("udp.sendto = %d"), sendto(k, "Paket", 5, 0, (struct sockaddr *)&a, 16));
+    i = 16;
+    zero(c, 10);
+    g = recvfrom(s, c, 100, 0, (struct sockaddr *)&p, &i);
+    val(V("udp.recvfrom = %d %s %d"), g, c, p.sin_addr.s_addr == ziel);
+    closesocket(k);
+    closesocket(s);
+}
+
+static void lokal(void)
+{
+    char b[100];
+    u_long a = inet_addr("127.0.0.1");
+    struct hostent *h = gethostbyname("localhost");
+    val("localhost = %s", h ? inet_ntoa(*(struct in_addr *)h->h_addr) : "-");
+    h = gethostbyname("LocalHost");
+    val("localhost.2 = %s", h ? inet_ntoa(*(struct in_addr *)h->h_addr) : "-");
+    h = gethostbyaddr((char *)&a, 4, AF_INET);
+    val("127.0.0.1 = %s", h ? h->h_name : "-");
+    selbst("lo", a, a);
+    selbst("lo.any", a, 0);
+    gethostname(b, sizeof(b));
+    if ((h = gethostbyname(b)) != 0) {
+        a = *(u_long *)h->h_addr;
+        selbst("ich", a, 0);
+    }
+}
+
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASSA c;
@@ -404,6 +507,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     peer.sin_addr.s_addr = inet_addr(cmd && *cmd ? cmd : "10.0.2.2");
     grund();
     eigen();
+    lokal();
     tcp();
     udp();
     async();

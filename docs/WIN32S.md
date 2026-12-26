@@ -241,7 +241,7 @@ FreeCell bringt seine mit.
 - **Platz**: das Codesegment von `WIN32S.DLL` hat noch 6,7 KB frei. W3
   braucht ein zweites.
 
-**Noch nicht** (Stand W2, das meiste kam mit W3): `DLGTEMPLATEEX`/`MENUEX`, Haken, DDE, CRTDLL, COMCTL32, der
+**Noch nicht** (Stand W2, das meiste kam mit W3): Haken, DDE, CRTDLL, COMCTL32, der
 Rest von WINMM (W3), OLE (W4). Fehlt einem Programm etwas, nennt eine
 Meldung die Funktion, die Liste steht in GUI.LOG.
 
@@ -309,11 +309,11 @@ Setup-Disketten auf Diskette 6 (WSOCK32, VERSION, RICHED32 und COMCTL32 seit
   Export steht (`tools/w32exp.py --crt`, `--cc`); nennt `tools/w32cov.py` ein
   Loch in USER32 & Co., gilt die Regel aus W2.
 
-**Noch nicht**: `DLGTEMPLATEEX`/`MENUEX`; Haken und eigene Vorlagen der
+**Noch nicht**: Haken und eigene Vorlagen der
 Standarddialoge; Ränder im Dialog „Seite einrichten“; DDE ohne DDEML zwischen
 einem Win32- und einem Win16-Programm (`WM_DDE_…` mit gepacktem `lParam`);
 `PropertySheet`, WSOCK32 sowie Liste, Baum, Karteireiter und Spaltenkopf
-kamen am 26.12.2026 dazu (unten).
+kamen am 26.12.2026 dazu (unten), ebenso `DIALOGEX`/`MENUEX`.
 
 ### Geprüft
 
@@ -438,10 +438,9 @@ sucht im Text, zeigt die Seitenansicht und seine 13 Einstellungsseiten. Mit
   (`CreateFileW` …) sind nur zum Binden da und melden
   `ERROR_CALL_NOT_IMPLEMENTED`, wie bei Win32s. MSVCRT20.DLL verlangt sie.
 
-**Grenzen**: höchstens 32 Sockets; ein UDP-Paket bis 4096 Byte; keine
-Schleife auf 127.0.0.1; die Datei HOSTS wird nicht gelesen; Adresse zu Namen
-(`gethostbyaddr`) geht nicht; `TransmitFile`, `AcceptEx` und `SO_RCVTIMEO`
-fehlen. `PropertySheet` kennt keine Assistenten (`PSH_WIZARD`).
+**Grenzen**: höchstens 32 Sockets; ein UDP-Paket bis 4096 Byte;
+Adresse zu Namen (`gethostbyaddr`) nur aus HOSTS, nicht über das DNS;
+`TransmitFile`, `AcceptEx` und `SO_RCVTIMEO` fehlen.
 `VariantChangeType` wandelt nichts um.
 
 ### Geprüft
@@ -456,7 +455,8 @@ fehlen. `PropertySheet` kennt keine Assistenten (`PSH_WIZARD`).
 tests/win32/gegen.py` auf dem Wirtsrechner (Vorgabe 10.0.2.2, das
 Benutzernetz von QEMU und 86Box). Es prüft TCP, UDP, `select`, 40 KB senden,
 100 KB empfangen, Fehler und asynchrone Meldungen. Annehmen von
-Verbindungen (`accept`) ist nicht geprüft, die Seitenansicht nur angesehen.
+Verbindungen (`accept`) kam mit den Lücken unten dazu, die Seitenansicht ist
+nur angesehen.
 
 `W32NTEST` und das Laden der Seite mit Mosaic in QEMU (RTL8139, 16 MB) und in
 86Box (386DX/40 mit 4 MB und NE2000, P3B-F mit 64 MB und RTL8139). Suchen,
@@ -548,6 +548,40 @@ der Tastatur). W32KTEST und W32RTEST in 86Box auf beiden Maschinen gleich.
 Nur in 86Box fiel auf: Eine virtuelle Liste meldete beim Schließen jede Zeile
 als gelöscht. Bei 100.000 Zeilen stand der 386 minutenlang, in QEMU merkte man
 nichts. Sie meldet jetzt nichts, wie es sich gehört.
+
+## Stand Lücken: Vorlagen, Assistenten, eigener Rechner (26.12.2026)
+
+Auftrag des Nutzers (26.12.2026): die kleinen Lücken schließen, danach das
+Konzept für Windows-95-Programme (unten „Windows-95-Programme (Win32c)“).
+
+- **`DIALOGEX` und `MENUEX`** (`gui/w32res.c`): Die erweiterten Vorlagen von
+  Windows 95 werden beim Laden zur einfachen Fassung, aus der Datei und aus
+  dem Speicher (`DialogBoxIndirect`, `LoadMenuIndirect`), auch als Seite eines
+  `PropertySheet`. Es entfällt, was die Oberfläche nicht kennt: Hilfenummern,
+  erweiterte Stile, Fettgrad der Schrift, Kennung eines Untermenüs,
+  Vorgabepunkt (`MFS_DEFAULT`), Punkt statt Haken. „MS Shell Dlg“ wird zu
+  Helv.
+- **Assistenten** (`PSH_WIZARD`, `win32/cctl/ccprop.c`): Zurück, Weiter,
+  Fertigstellen, Abbrechen, Hilfe; Seiten dürfen ablehnen, überspringen oder
+  zu einer anderen springen. `PSM_SETWIZBUTTONS`, `PSM_SETFINISHTEXT`.
+  `PSH_WIZARD97` sieht aus wie ein einfacher Assistent, ohne Kopfzeile und
+  Randbild.
+- **Eigener Rechner**: 127.0.0.1, die eigene Adresse, `localhost` und die
+  Datei HOSTS gehen jetzt, auch für Win16-Programme und die Netzbefehle
+  (`docs/NETZWERK.md` „Schleife“).
+
+### Geprüft
+
+| Prüfprogramm | Werte | davon neu |
+|---|---|---|
+| `W32UTEST` | 391 | 39: `MENUEX` und `DIALOGEX`, aus der Datei und aus dem Speicher |
+| `W32VTEST` | 193 | 43: Assistent mit vier Seiten, eine davon `DIALOGEX` |
+| `W32NTEST` | 159 | 54: `localhost`, `accept`, TCP und UDP an 127.0.0.1 und die eigene Adresse |
+
+Alle wie Wine 9.0, in QEMU und in 86Box (386DX/40 mit 4 MB und NE2000, P3B-F
+mit RTL8139). Den Assistenten zeigt `W32VTEST /S` zum Bedienen von Hand; mit
+der Tastatur in QEMU durchgeblättert. Ein fremdes Programm mit Assistent oder
+`DIALOGEX` ist noch nicht geprüft.
 
 ## Was Win32s ist
 

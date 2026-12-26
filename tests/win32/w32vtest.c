@@ -59,6 +59,7 @@ static void pump(void)
 #define S(h, m, w, l) SendMessageA(h, m, (WPARAM)(w), (LPARAM)(l))
 
 static void sheetmsg(HWND s);
+static void wizmsg(HWND s);
 static LRESULT CALLBACK Main(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
@@ -81,6 +82,9 @@ static LRESULT CALLBACK Main(HWND h, UINT m, WPARAM w, LPARAM l)
         return TRUE;
     case WM_USER + 77:
         sheetmsg((HWND)l);
+        return 0;
+    case WM_USER + 78:
+        wizmsg((HWND)l);
         return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
@@ -477,6 +481,130 @@ static void sheet(void)
     val("ps.cancel %d", (int)PropertySheetA(&h));
     val("ps.destroy %d", DestroyPropertySheetPage(CreatePropertySheetPageA(P(0))));
 }
+/* Assistent (PSH_WIZARD): vier Seiten; 2 lehnt Weiter einmal ab, 3 laesst sich
+   ueberspringen, 4 springt mit Zurueck auf Seite 1 */
+static BOOL CALLBACK Wiz(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    int id = (int)GetWindowLongA(h, DWL_USER);
+    LONG r = 0;
+    if (m == WM_INITDIALOG) {
+        SetWindowLongA(h, DWL_USER, id = (int)((const PROPSHEETPAGEA *)l)->lParam);
+        val("wz.init %d feld %d", id, GetDlgItem(h, 100) != 0);
+        if (id == 1)
+            PostMessageA(win, WM_USER + 78, 0, (LPARAM)GetParent(h));
+        return TRUE;
+    }
+    if (m != WM_NOTIFY)
+        return FALSE;
+    val("wz.note %d %d", id, (int)((NMHDR *)l)->code);
+    switch (((NMHDR *)l)->code) {
+    case PSN_SETACTIVE:
+        if (id == 3)
+            r = -1;
+        else
+            PostMessageA(GetParent(h), PSM_SETWIZBUTTONS, 0, id == 1 ? PSWIZB_NEXT : id == 4 ? PSWIZB_BACK | PSWIZB_FINISH :
+                         PSWIZB_BACK | PSWIZB_NEXT);
+        break;
+    case PSN_WIZNEXT:
+        if (id == 2 && abl) {
+            abl--;
+            r = -1;
+        }
+        break;
+    case PSN_WIZBACK:
+        if (id == 4)
+            r = 201;
+        break;
+    case PSN_WIZFINISH:
+        r = abl;                        /* 1 = noch nicht fertig          */
+        abl = 0;
+        break;
+    }
+    SetWindowLongA(h, DWL_MSGRESULT, r);
+    return TRUE;
+}
+static void wstand(HWND s, const char *n)
+{
+    static const WORD id[] = { 0x3023, 0x3024, 0x3025, IDCANCEL, IDHELP, IDOK, 0x3021 };
+    char b[60], k[16];
+    MSG m;
+    int i;
+    while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE))        /* PSM_SETWIZBUTTONS  */
+        DispatchMessageA(&m);
+    for (i = 0; i < 7; i++) {
+        HWND b1 = GetDlgItem(s, id[i]);
+        k[i] = !b1 || !(GetWindowLongA(b1, GWL_STYLE) & WS_VISIBLE) ? '-' : IsWindowEnabled(b1) ? 'a' : 'g';
+    }
+    k[i] = 0;
+    b[0] = 0;
+    GetWindowTextA(s, b, sizeof(b));
+    val("wz.%s: Seite %d '%s' Knoepfe %s Vorgabe %x", n, (int)GetWindowLongA((HWND)SendMessageA(s, PSM_GETCURRENTPAGEHWND, 0, 0),
+        DWL_USER), b, k, LOWORD(SendMessageA(s, DM_GETDEFID, 0, 0)));
+}
+static void wizmsg(HWND s)              /* aus WM_USER + 78               */
+{
+    RECT a, b;
+    if (plan == 2)                      /* /S: von Hand bedienen          */
+        return;
+    wstand(s, "start");
+    if (plan == 1) {
+        PostMessageA(s, PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+        return;
+    }
+    SendMessageA(s, PSM_PRESSBUTTON, PSBTN_NEXT, 0);
+    wstand(s, "weiter");
+    abl = 1;
+    SendMessageA(s, PSM_PRESSBUTTON, PSBTN_NEXT, 0);
+    wstand(s, "abgelehnt");
+    SendMessageA(s, PSM_PRESSBUTTON, PSBTN_BACK, 0);
+    wstand(s, "zurueck");
+    SendMessageA(s, PSM_SETCURSEL, 1, 0);
+    wstand(s, "setcursel");
+    GetClientRect((HWND)SendMessageA(s, PSM_GETCURRENTPAGEHWND, 0, 0), &a);
+    SetRect(&b, 0, 0, 200, 90);
+    MapDialogRect((HWND)SendMessageA(s, PSM_GETCURRENTPAGEHWND, 0, 0), &b);
+    val("wz.gross %d", a.right >= b.right && a.bottom >= b.bottom);
+    SendMessageA(s, WM_COMMAND, 0x3024, (LPARAM)GetDlgItem(s, 0x3024));
+    wstand(s, "ende");
+    SendMessageA(s, PSM_PRESSBUTTON, PSBTN_BACK, 0);
+    wstand(s, "sprung");
+    SendMessageA(s, PSM_SETCURSELID, 0, 204);
+    wstand(s, "kennung");
+    abl = 1;
+    SendMessageA(s, PSM_PRESSBUTTON, PSBTN_FINISH, 0);
+    wstand(s, "nochnicht");
+    SendMessageA(s, PSM_SETFINISHTEXTA, 0, (LPARAM)"Los");
+    wstand(s, "text");
+    PostMessageA(s, PSM_PRESSBUTTON, PSBTN_FINISH, 0);
+}
+static void wizard(int show)
+{
+    static PROPSHEETPAGEA p;
+    static PROPSHEETHEADERA h;
+    HPROPSHEETPAGE hp[4];
+    int i;
+    for (plan = 0; plan < 2 + show; plan++) {
+        for (i = 0; i < 4; i++) {
+            p.dwSize = 40;
+            p.dwFlags = i == 3 ? PSP_USETITLE : 0;
+            p.hInstance = GetModuleHandleA(0);
+            p.pszTemplate = MAKEINTRESOURCEA(201 + i);
+            p.pszTitle = "Schluss";
+            p.pfnDlgProc = (DLGPROC)Wiz;
+            p.lParam = i + 1;
+            hp[i] = CreatePropertySheetPageA(&p);
+        }
+        h.dwSize = 40;
+        h.dwFlags = PSH_WIZARD | (plan ? PSH_HASHELP : 0);
+        h.hwndParent = win;
+        h.hInstance = p.hInstance;
+        h.pszCaption = "Assistent";
+        h.nPages = 4;
+        h.phpage = hp;
+        abl = 0;
+        val("wz.ergebnis %d", (int)PropertySheetA(&h));
+    }
+}
 /* VERSION.DLL an der eigenen Datei */
 static void version(void)
 {
@@ -534,6 +662,7 @@ void WINAPI start(void)
     tips();
     misc(st);
     sheet();
+    wizard(show);
     version();
     CloseHandle(lf);
     if (show)

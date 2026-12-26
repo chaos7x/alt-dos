@@ -468,10 +468,10 @@ static u32 by_addr(void *o, const u32 *a, int len, int type)
         SetLastError(WSAEAFNOSUPPORT);
         return 0;
     }
-    c.p = (u32)&w;                      /* der Kernel fragt nicht rueckwaerts:
-                                           Name = Adresse als Text        */
+    c.p = (u32)&w;                      /* HOSTS, sonst Adresse als Text  */
+    c.a = 1;
     zero(&w, sizeof(w));
-    cpy(w.name, inet_ntoa(*a), 16);
+    w.addr[0] = *a;
     return go(&c, SK_HOST, 0) == SK_FEHL ? 0 : mk_host(o, &w);
 }
 static u32 serv(void *o, const char *nm, int port, const char *pr)

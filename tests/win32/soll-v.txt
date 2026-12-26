@@ -143,6 +143,49 @@ ps.cb 2 1
 ps.cancel 0
 ps.cb 1 1
 ps.destroy 1
+wz.init 1 feld 1
+wz.note 1 -200
+wz.start: Seite 1 'Anfang' Knoepfe ga-a--- Vorgabe 3024
+wz.note 1 -207
+wz.note 1 -201
+wz.init 2 feld 1
+wz.note 2 -200
+wz.weiter: Seite 2 'Mitte' Knoepfe aa-a--- Vorgabe 3024
+wz.note 2 -207
+wz.abgelehnt: Seite 2 'Mitte' Knoepfe aa-a--- Vorgabe 3024
+wz.note 2 -206
+wz.note 2 -201
+wz.note 1 -200
+wz.zurueck: Seite 1 'Anfang' Knoepfe ga-a--- Vorgabe 3024
+wz.note 1 -201
+wz.note 2 -200
+wz.setcursel: Seite 2 'Mitte' Knoepfe aa-a--- Vorgabe 3024
+wz.gross 1
+wz.note 2 -207
+wz.note 2 -201
+wz.init 3 feld 1
+wz.note 3 -200
+wz.init 4 feld 1
+wz.note 4 -200
+wz.ende: Seite 4 'Schluss' Knoepfe a-aa--- Vorgabe 3025
+wz.note 4 -206
+wz.note 4 -201
+wz.note 1 -200
+wz.sprung: Seite 1 'Anfang' Knoepfe ga-a--- Vorgabe 3024
+wz.note 1 -201
+wz.note 4 -200
+wz.kennung: Seite 4 'Schluss' Knoepfe a-aa--- Vorgabe 3025
+wz.note 4 -208
+wz.nochnicht: Seite 4 'Schluss' Knoepfe a-aa--- Vorgabe 3025
+wz.text: Seite 4 'Schluss' Knoepfe --aa--- Vorgabe 3025
+wz.note 4 -208
+wz.ergebnis 1
+wz.init 1 feld 1
+wz.note 1 -200
+wz.start: Seite 1 'Anfang' Knoepfe ga-ag-- Vorgabe 3024
+wz.note 1 -209
+wz.note 1 -203
+wz.ergebnis 0
 ver.size 1 h 0
 ver.info 1
 ver.fix 52 feef04bd 60008 10002 1
