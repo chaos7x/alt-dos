@@ -163,6 +163,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     }
 
+    case WM_SETFOCUS:               /* nach Dialogen: Getipptes gehoert auf die Karte */
+        SetFocus(topcard ? hEdit : hListBox);
+        return 0;
+
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case IDM_NEW:
@@ -308,6 +312,7 @@ void GotoCard(int offset)
         MoveTopCard(offset);
     }
     LoadCardToEdit(topcard);
+    SetFocus(hEdit);
 }
 
 void GotoCardByLetter(char c)

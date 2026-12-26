@@ -35,7 +35,8 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   geht beim Schließen nicht mehr verloren, Zusammenführen ohne
   Endlosschleife, Löschen fragt nach, Strg+N/O/S/F; Dateien im Format von
   Windows 3.1 (schreibt MGC, liest MGC und RRG; Karten mit Bildern oder
-  Objekten lehnt sie ab), Datei als Argument.
+  Objekten lehnt sie ab), Datei als Argument; nach „Karte hinzufügen“ und
+  den Pfeilen landet getippter Text auf der Karte (`WM_SETFOCUS`).
 
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über

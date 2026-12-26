@@ -22,12 +22,18 @@ Prüfplan wie ein Nutzer):
 - **Notizen** und andere Programme mit `GuiFileDialog`: Speichern hängt die
   Endung des Filters an.
 - **Kartei**: siehe `osfree/README.md`.
+- **MSD** zeigt alle Treiber statt sechs (`DosDrvInfo`), **FDISK** sagt am
+  Ende richtig, dass Esc das System neu startet (beides von `main`
+  56990a77).
 - Umlaute in Meldungen von CMD, NET, NET1, MD5SUM, RBOX, SMBCLI, W32.SYS und
   CIRRUS.SYS.
 
 Geprüft: QEMU (RUNALL vorher und nachher bytegleich), 86Box mr286 mit 16 MB
 (alles oben), 4 MB (Start, CMD-Fenster, Dateien, Kompatibilitätsbox),
-Aktualisieren einer 5.6.2 von Disketten.
+Aktualisieren einer 5.6.2 von Disketten. Build 240.657 ebenso: Einrichten
+von der Setup-CD auf eine leere Platte; Word 6 und Excel 5 zugleich,
+Excel-Tabelle in Word bearbeitet und aus Word gedruckt (PCL, Seite aus
+86Box dekodiert und angesehen).
 
 Funde aus dem Betatest der 6.7 (25.12.2026, wie 6.7 c2f634a3, auch 5.7):
 Alt+Tab, Task-Manager und Strg+Umschalt+Esc holen den offenen Dialog
