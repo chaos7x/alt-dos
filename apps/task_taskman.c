@@ -27,6 +27,15 @@ static unsigned char used[NT];
 static char args[FAPI_ARGLEN], row[81];
 static unsigned rows;
 
+/* Nummer, die der Benutzer sieht: der Platz, in der 7.x eine eindeutige */
+#ifdef FAPI32
+#define ID(t)   DosProcId(t)
+#define X       3                       /* Spalten mehr dafuer            */
+#else
+#define ID(t)   (t)
+#define X       0
+#endif
+
 static void read_all(void)
 {
     unsigned t;
@@ -60,19 +69,25 @@ static void fmt(unsigned t)
     for (i = 0; i < 80; i++)
         row[i] = ' ';
     row[80] = 0;
-    if (t >= 10)
-        row[1] = (char)('0' + t / 10);
-    row[2] = (char)('0' + t % 10);
-    p = row + 4;
-    for (s = pr[t].name; *s && p < row + 17; )
+    i = ID(t);
+    p = row + 2 + X;
+    do
+        *p-- = (char)('0' + i % 10);
+    while ((i /= 10) != 0 && p > row);
+    p = row + 4 + X;
+    for (s = pr[t].name; *s && p < row + 17 + X; )
         *p++ = *s++;
-    p = row + 18;
+    p = row + 18 + X;
     for (s = kind_s(t); *s; )
         *p++ = *s++;
     i = pr[t].session + 1u;
     if (i >= 10)
         row[34] = (char)('0' + i / 10);
     row[35] = (char)('0' + i % 10);
+    if (i > 255) {                              /* 7.x: Dienst ohne Sitzung */
+        row[34] = ' ';
+        row[35] = '-';
+    }
     p = row + 39;
     for (s = state_s(t); *s; )
         *p++ = *s++;
@@ -94,7 +109,11 @@ static void fmt(unsigned t)
 }
 
 static const char head[] =
+#ifdef FAPI32
+    "    Nr Programm      Art      Sitzung  Zustand Gr\x94\xE1" "e  Befehlszeile";
+#else
     "  Nr  Programm     Art            Sitzung  Zustand  Gr\x94\xE1" "e  Befehlszeile";
+#endif
 
 static void list(void)
 {
@@ -133,11 +152,12 @@ static void kill_cmd(char *a)
     char w[16];
     word(a, w, sizeof(w));
     read_all();
-    if (w[0] >= '0' && w[0] <= '9' && (!w[1] || (w[1] >= '0' && w[1] <= '9' && !w[2]))) {
-        t = (unsigned)(w[0] - '0');
-        if (w[1])
-            t = t * 10 + (unsigned)(w[1] - '0');
-        if (t >= NT || !used[t]) {
+    for (r = n = 0; w[n] >= '0' && w[n] <= '9' && n < 5; n++)
+        r = r * 10 + (unsigned)(w[n] - '0');
+    if (n && !w[n]) {
+        for (t = 0; t < NT && !(used[t] && ID(t) == r); t++)
+            ;
+        if (t >= NT) {
             puts("Kein Task mit dieser Nummer.\r\n");
             DosExit(1);
         }
@@ -150,7 +170,7 @@ static void kill_cmd(char *a)
         puts("Beendet.\r\n");
         return;
     }
-    for (t = 0; t < NT; t++) {
+    for (t = n = 0; t < NT; t++) {
         char nm[16];
         unsigned i;
         if (!used[t] || pr[t].kind == 3)        /* Threads: beim Prozess */

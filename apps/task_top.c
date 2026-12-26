@@ -25,7 +25,7 @@ static unsigned char last_used[NP];
 static unsigned pct[NP];                /* Zehntel Prozent               */
 static unsigned rows = 25, batch, delay = 10;   /* Zehntelsekunden        */
 static struct fapi_meminfo mi;
-static unsigned dt[2];           /* FAT-Datum, -Uhrzeit            */
+static unsigned short dt[2];         /* FAT-Datum, -Uhrzeit            */
 static unsigned row;
 
 /* Zehntel-Prozent: d * 1000 / span (beide klein genug fuer 32 Bit) */
@@ -135,7 +135,11 @@ static void screen(void)
     o = pr_num(o, nr, 0);
     scopy(o, " bereit, ", 10); o += slen(o);
     o = pr_num(o, ns, 0);
+#ifdef FAPI32                           /* "wartet" heisst hier: auf irgend etwas */
+    scopy(o, " warten, ", 10); o += slen(o);
+#else
     scopy(o, " warten auf ein Kind, ", 23); o += slen(o);
+#endif
     o = pr_num(o, nd, 0);
     scopy(o, " im Treiber", 12);
     out(b, 0x07);
@@ -165,12 +169,16 @@ static void screen(void)
     for (i = 0; i < n; i++) {
         t = order[i];
         o = b;
-        o = pr_num(o, t, 5);
+        o = pr_num(o, PR_ID(t), 5);
         *o++ = ' ';
         *o++ = pr_stat(t);
         *o++ = ' ';
-        *o++ = 'S';
-        o = pr_num(o, pt[t].p.session + 1, 0);
+        if (pt[t].p.session == 0xFF)    /* 7.x: Dienst ohne Sitzung */
+            *o++ = '?';
+        else {
+            *o++ = 'S';
+            o = pr_num(o, pt[t].p.session + 1, 0);
+        }
         while (o < b + 12) *o++ = ' ';
         o = pr_num(o, pt[t].p.kb, 5);
         o = pr_num(o, pct[t] / 10, 5);
@@ -284,16 +292,17 @@ void main(void)
         if (c == 'k' || c == 'K') {
             row = rows - 1;
             out(" PID beenden (Nummer + Eingabe, Esc = nichts): ", 0x1F);
-            for (c = 0, d = 0; ; ) {    /* bis zu zwei Ziffern           */
+            for (c = 0, d = 0; ; ) {    /* Ziffern                       */
                 k = KbdCharIn() & 0xFF;
-                if (k >= '0' && k <= '9' && d < 2) {
+                if (k >= '0' && k <= '9' && d < PR_W) {
                     c = c * 10 + (k - '0');
                     d++;
                 } else if (k == 13 || k == 27)
                     break;
             }
-            if (k == 13 && d && c < NP) {
+            if (k == 13 && d) {
                 pr_read();
+                c = pr_slot(c);
                 row = rows - 1;
                 out(pu[c] && pr_kill(c) == 0 ? " Beendet." :
                     " Beenden ging nicht.", 0x1F);

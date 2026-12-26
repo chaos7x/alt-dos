@@ -84,7 +84,7 @@ static uint32_t selbst_len = 5;
 static int32_t startf(const char *args, int32_t h0, int32_t h2, uint64_t filter)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
-                          filter, 0, 0, 0, 0 };
+                          filter, 0, 0, 0, 0, 0 };
     return nk1(NK_PROC_START, &s);
 }
 static int32_t start(const char *args) { return startf(args, -1, -1, NK_ALLCALLS); }
@@ -96,7 +96,7 @@ static uint32_t env_len;
 static int32_t startp(const char *args, int32_t h1, uint32_t flags)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { -1, h1, -1 },
-                          NK_ALLCALLS, umg, sizeof umg, flags, 0 };
+                          NK_ALLCALLS, umg, sizeof umg, flags, 0, 0 };
     return nk1(NK_PROC_START, &s);
 }
 
@@ -291,6 +291,11 @@ static void child(const char *a)
     case 'N': num(frei(), 10); out(" Seiten frei\n"); nk_exit(0);
     case 'L': ewig(0); break;
     case 'S': ewig((void *)1); break;
+    case 'H':                           /* rechnet mit hoechstem Vorrang */
+        faden_start(ewig, 0, 0);
+        nk4(NK_THREAD_START, ewig, stapel[1] + sizeof stapel[1], 0, 15);
+        ewig(0);
+        break;
     case 'M':                           /* Mutex behalten und gehen */
         nk_wait1(0, NK_FOREVER);
         nk1(NK_SIGNAL, 2);
@@ -345,7 +350,9 @@ static void child(const char *a)
             uint32_t nr = rnd() % (NK_NCALLS + 1);
             if (nr == NK_SHUTDOWN || nr == NK_SETTIME)
                 continue;
-            nk5(nr, boese(), boese(), boese(), boese(), boese());
+            /* keinen Fremden treffen: der koennte ihn dann beenden */
+            nk5(nr, boese() | (nr == NK_PROC_OPEN ? 0x10000 : 0), boese(),
+                boese(), boese(), boese());
         }
         nk_exit(0);
     }
@@ -600,7 +607,7 @@ static void test_konsole(void)
 static int32_t startw(const char *args, uint32_t flags, int32_t c)
 {
     struct nk_start s = { selbst, selbst_len, args, len(args), { -1, 1, -1 },
-                          NK_ALLCALLS, 0, 0, flags, c };
+                          NK_ALLCALLS, 0, 0, flags, c, 0 };
     return nk1(NK_PROC_START, &s);
 }
 static uint32_t nummer(uint32_t *n)     /* Sitzung des letzten Prozesses */
@@ -681,6 +688,43 @@ static void test_liste(void)
     nk2(NK_PROC_KILL, h, 0);
     ende(h, 1000);
     check("Prozesse aufzählen", ok);
+}
+
+/* Kind ueber seine Nummer statt ueber das eigene Handle */
+static void test_fremd(void)
+{
+    struct nk_procstat p, q;
+    struct nk_start s = { selbst, selbst_len, "S", 1, { -1, -1, -1 },
+                          NK_ALLCALLS, 0, 0, 0, 0, 16 };
+    int32_t h = start("L"), o;
+    uint32_t t = us();
+    int ok, fest = 0;
+
+    nk_sleep(200);
+    for (q.id = 0; !nk2(NK_PROC_NEXT, q.id, &q);)
+        if (q.flags & NKQ_FIXED) {
+            o = nk1(NK_PROC_OPEN, q.id);
+            fest += o > 0 && nk2(NK_PROC_KILL, o, 0) == NK_E_DENIED;
+            nk1(NK_CLOSE, o);
+        } else
+            p = q;
+    t = us() - t;
+    check("Rechenzeit", p.flags == NKQ_READY && p.args[0] == 'L' && !p.args[1] &&
+                        p.age_us >= 190000 && p.age_us <= t + 1000 &&
+                        p.cpu_us >= 100000 && p.cpu_us <= p.age_us + 1000);
+    check("Prozesse des Systems bleiben", fest > 0);
+    o = nk1(NK_PROC_OPEN, p.id);
+    ok = o > 0 && nk2(NK_PROC_KILL, o, 3) == 0 && ende(o, 2000) == 0 &&
+         info.state == NKS_KILLED && info.rc == 3 && ende(h, 0) == 0 &&
+         info.rc == 3 && nk1(NK_PROC_OPEN, p.id) == NK_E_NOTFOUND &&
+         nk1(NK_PROC_OPEN, 0) == NK_E_NOTFOUND;
+    h = start("S");
+    nk_sleep(100);
+    ok &= nk2(NK_PROC_NEXT, p.id, &p) == 0 && !p.flags && p.cpu_us < 50000 &&
+          nk1(NK_PROC_START, &s) == NK_E_ARG;
+    nk2(NK_PROC_KILL, h, 0);
+    ende(h, 1000);
+    check("fremden Prozess öffnen und beenden", ok);
 }
 
 static void test_zufall(void)
@@ -791,6 +835,7 @@ void _start(const char *args, const char *e, uint32_t en)
     test_konsole();
     test_sitzung();
     test_liste();
+    test_fremd();
     test_zufall();                      /* danach sind die Vorraete da */
     z = frei();
     test_zufall();

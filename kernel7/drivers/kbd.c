@@ -79,7 +79,7 @@ static void key(uint8_t sc, int up)
         return;
     }
     if (sc == 1 && mods & (CTRL | RCTRL)) {
-        cons_list_key();                /* Strg+Esc, auch mit Umschalt */
+        cons_sys_key(shift ? NKE_TASKS : NKE_LIST);     /* Strg+Esc */
         return;
     }
     if (sc == 1 && mods & ALT) {

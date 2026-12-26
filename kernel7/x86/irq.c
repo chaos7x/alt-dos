@@ -58,6 +58,39 @@ uint64_t hal_clock(void)
     return t;
 }
 
+/* Der Taktzaehler ab dem Pentium kostet fast nichts, den 8254 abzulesen
+ * drei Zugriffe auf den ISA-Bus (rund 3 us) */
+static uint64_t tsc0, clock0;           /* beide zur selben Zeit gelesen */
+
+static uint64_t tsc(void)
+{
+    uint64_t t;
+    __asm__ volatile("rdtsc" : "=A"(t));
+    return t;
+}
+
+uint64_t hal_cycles(void)
+{
+    return cpu_features & CPU_TSC ? tsc() : base + pit_elapsed();
+}
+
+/* Wie schnell er laeuft, sagt der ganze Zeitraum seit dem Start */
+uint64_t hal_cycles_us(uint64_t c)
+{
+    if (cpu_features & CPU_TSC) {
+        uint32_t f = hal_irq_save();
+        uint64_t t = tsc() - tsc0, k = base + pit_elapsed() - clock0, rate;
+        hal_irq_restore(f);
+        for (; t >> 55; t >>= 1)
+            k >>= 1;
+        rate = k ? (t << 8) / k : 0;    /* je Schritt, mal 256 */
+        if (!rate)
+            return 0;
+        c = c / rate * 256 + c % rate * 256 / rate;
+    }
+    return c / HAL_CLOCK_HZ * 1000000 + c % HAL_CLOCK_HZ * 1000000 / HAL_CLOCK_HZ;
+}
+
 void hal_timer_set(uint64_t when)
 {
     uint32_t f = hal_irq_save();
@@ -196,6 +229,10 @@ __init void hal_irq_init(void)
     pit_calibrate();
     base = 0;
     pit_start(TMR_MAX);
+    if (cpu_features & CPU_TSC) {
+        clock0 = base + pit_elapsed();
+        tsc0 = tsc();
+    }
     __asm__ volatile("sti");
 }
 

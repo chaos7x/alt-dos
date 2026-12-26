@@ -119,8 +119,11 @@ py1() {
 py "CMD und Werkzeuge, 486, 2 MB"       cmdtest.py $T/b -cpu 486 -m 2 -M pc,acpi=off
 py "CMD und Werkzeuge, Pentium II"      cmdtest.py $T/b -cpu pentium2 -m 256
 py "Sitzungen, 486, 8 MB"             sesstest.py $T/b -cpu 486 -m 8
+py "Task-Manager, KILL, 486, 2 MB"      tasktest.py $T/b -cpu 486 -m 2
+py "Task-Manager, KILL, Pentium II"     tasktest.py $T/b -cpu pentium2 -m 256
 py "CMD und Werkzeuge, UEFI"            cmdtest.py $T/b -uefi -m 128
 py "Sitzungen, UEFI"                    sesstest.py $T/b -uefi -m 128
+py "Task-Manager, KILL, UEFI"           tasktest.py $T/b -uefi -m 128
 W=$T/bWRITE/atdos7-fd.img
 py "CONFIG.SYS: F5, F8, 6.x, fehlerhaft" starttest.py $T/b -cpu 486 -m 8
 py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8

@@ -127,7 +127,8 @@ static int32_t begin_image(const char *name, const char *args,
     if (std == CONSOLE)
         s.con = &cons_first;
     else if (std == &screen)
-        s.prio = PRIO_HIGH;             /* schlaeft fast immer */
+        s.prio = PRIO_RT - 1;           /* schlaeft fast immer, muss aber */
+    s.fixed = std != &nulldev;          /* an die Reihe kommen */
     return proc_start(&s, p);
 }
 static int32_t begin(const char *name, const char *args, struct kobj *std,

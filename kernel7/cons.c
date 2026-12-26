@@ -310,7 +310,7 @@ void cons_next(int dir)
     flush();
 }
 
-void cons_list_key(void) { event(NKE_LIST); }
+void cons_sys_key(uint32_t e) { event(e); }
 
 static struct console *find(uint32_t id, int next)      /* Interrupts aus */
 {

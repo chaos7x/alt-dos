@@ -24,6 +24,7 @@ void     lib_cp437(char *d, unsigned max, const char *s, uint32_t n);
 char    *lib_path(const char *name, int nr, unsigned *len);
 void     lib_find_end(void);            /* gemerktes Verzeichnis zu */
 unsigned lib_fat(uint32_t t);           /* Sekunden -> Datum << 16 | Zeit */
+unsigned lib_ticks(uint64_t us);
 uint32_t lib_unix(unsigned date, unsigned time);
 
 extern char lib_cur[26][FAPI_CURDIRLEN];        /* "" = Stammverzeichnis */

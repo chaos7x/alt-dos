@@ -28,7 +28,7 @@ void     cons_free(struct console *c);  /* von kobj_put */
 int      cons_attach(struct console *c, const char *name);
 void     cons_detach(struct console *c, const void *owner);
 void     cons_next(int dir);            /* [I] */
-void     cons_list_key(void);           /* [I] */
+void     cons_sys_key(uint32_t e);      /* [I] NKE_* */
 int      cons_session(uint32_t nr, struct nk_session *s);
 int      cons_show(struct console *c, uint32_t id);
 int      cons_kill(uint32_t id);
@@ -134,6 +134,9 @@ struct process {
     struct nk_procinfo info;
     struct waitobj done;
     struct console *con;                /* Sitzung oder 0 */
+    uint64_t cpu, started;              /* hal_cycles, hal_clock */
+    uint8_t fixed;                      /* von aussen nicht zu beenden */
+    char *args;                         /* hoechstens NK_ARGSHOW, oder 0 */
     char name[16];
 };
 extern uint32_t nprocs;
@@ -147,6 +150,7 @@ struct start {                          /* Angaben im Kernelspeicher */
     uint32_t env_len;
     int tied;
     int prio;                           /* 0: normal */
+    int fixed;
     struct console *con;
     struct kobj *std[NK_NSTD];
     uint64_t filter;
@@ -162,6 +166,7 @@ void    proc_end_session(const struct console *c);      /* Interrupts aus */
 void    proc_leave(void) __noreturn;    /* der laufende Thread endet */
 void    proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write);
 
+struct process *proc_find(uint32_t id); /* mit Verweis oder 0 */
 int32_t proc_next(uint32_t id, struct nk_procstat *s);  /* [T] */
 extern uint32_t freed_pages;
 void    proc_free_programs(void);       /* die mitgeladenen; keins laeuft */

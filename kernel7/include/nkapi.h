@@ -55,7 +55,8 @@
 #define NK_CON_DRAW     34  /* Konsole, Zellen, Anzahl, ab Zelle  0         */
 #define NK_PROC_NEXT    35  /* Nummer, struct nk_procstat *     0           */
 #define NK_SCREEN       36  /* Bildschirm, NKG_*, Argumente    0           */
-#define NK_NCALLS       37
+#define NK_PROC_OPEN    37  /* Nummer aus NK_PROC_NEXT          Handle      */
+#define NK_NCALLS       38
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -197,6 +198,7 @@ struct nk_start {
     uint32_t    env_len;    /* bis NK_ENVMAX */
     uint32_t    flags;      /* NKB_* */
     int32_t     con;        /* nur mit NKB_CONSOLE */
+    uint32_t    prio;       /* wie NK_THREAD_START, 0 = normal */
 };
 #define NK_ARGMAX        512
 #define NK_ENVMAX        3072
@@ -234,10 +236,16 @@ struct nk_sysinfo {
     uint32_t low_kb;        /* RAM unter 1 MB, vergibt der Kernel nicht */
 };
 
-/* NK_PROC_NEXT: der Prozess mit der naechsten Nummer nach der angegebenen,
+/* NK_PROC_OPEN: Handle auf einen beliebigen laufenden Prozess, als haette man
+ * ihn selbst gestartet; NK_E_NOTFOUND = inzwischen beendet. NK_PROC_KILL kehrt
+ * sofort zurueck, das Ende zeigt NK_WAIT. Alle mit NKB_TIED daran enden mit.
+ * NK_E_DENIED bei denen mit NKQ_FIXED: das System braucht sie.
+ *
+ * NK_PROC_NEXT: der Prozess mit der naechsten Nummer nach der angegebenen,
  * 0 = der erste; NK_E_NOTFOUND = keiner mehr. Nummern steigen und werden nicht
  * wiederverwendet; sie dienen nur zum Aufzaehlen, Rechte gibt nur ein Handle.
  * Seiten: gemeint sind belegte. */
+#define NK_ARGSHOW       64
 struct nk_procstat {
     uint32_t id, parent;    /* parent 0: vom Kernel gestartet */
     uint32_t threads, handles;
@@ -247,8 +255,16 @@ struct nk_procstat {
     uint32_t alloc_pages;   /* NK_MEM_ALLOC */
     uint32_t file, volume;  /* gleiche Programmdatei = beides gleich */
     uint32_t session;       /* Nummer der Sitzung, 0 = keine */
+    uint32_t flags;         /* NKQ_* */
+    uint64_t cpu_us;        /* Rechenzeit aller Threads, auch im Kernel */
+    uint64_t age_us;        /* seit dem Start */
     char name[16];
+    char args[NK_ARGSHOW];  /* Anfang der Argumente, UTF-8 */
 };
+#define NKQ_SELF         1  /* der Aufrufer selbst */
+#define NKQ_FIXED        2  /* nicht zu beenden */
+#define NKQ_TIED         4  /* haengt an parent (NKB_TIED) */
+#define NKQ_READY        8  /* rechnet oder will rechnen, sonst wartet er */
 
 /* Konsole als Bild. Zelle = Zeichen in CP437 | Farbe << 8, gezaehlt ab links
  * oben, zeilenweise. NK_CON_DRAW zeigt alles in einem Zug, was hinter dem Bild
@@ -281,6 +297,7 @@ struct nk_coninfo {
  * ihrem letzten Prozess, dann kommt die zuletzt gezeigte nach vorn. Alt+Esc
  * wechselt der Kernel selbst. */
 #define NKE_LIST         1  /* Strg+Esc */
+#define NKE_TASKS        4  /* Strg+Umschalt+Esc */
 #define NKE_CHANGED      2  /* andere Sitzung vorn, neue, beendete, Titel */
 #define NKG_NEXT         0  /* Nummer, struct nk_session *: die danach */
 #define NKG_SHOW         1  /* id */

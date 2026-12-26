@@ -18,6 +18,9 @@
 static uint16_t line[COLS];
 static int32_t list = -1;               /* Konsole der Liste */
 static uint32_t sel_id, sel_nr;
+static int32_t tm = -1, tm_con = -1;    /* Task-Manager: Prozess, Konsole */
+static const char *env;
+static uint32_t env_len;
 
 void *memset(void *d, int c, uint32_t n)
 {
@@ -205,16 +208,68 @@ static void list_key(void)
         draw(k == NKK_UP ? -1 : 1);
 }
 
-void _start(const char *args)
+/* --- Task-Manager (Strg+Umschalt+Esc) ----------------------------------- */
+
+static void tasks_end(void)
+{
+    if (tm >= 0)
+        nk1(NK_CLOSE, tm);
+    if (tm_con >= 0)
+        nk1(NK_CLOSE, tm_con);
+    tm = tm_con = -1;
+}
+
+/* In eigener Sitzung und mit Vorrang, damit er auch neben einem Programm
+ * drankommt, das rechnet und rechnet. Laeuft er schon, kommt er nach vorn;
+ * startet er nicht (kein Speicher), muss die Liste reichen. */
+static void tasks(void)
+{
+    static const char name[] = "C:/DOS/TASKMAN.EXE";
+    static const struct nk_coninfo i = { .title = "Task-Manager" };
+    struct nk_start s;
+
+    if (tm < 0) {
+        tm_con = nk2(NK_CREATE, NKO_CONSOLE, NKC_NEW);
+        nk3(NK_CON_SET, tm_con, &i, NKC_SET_TITLE);
+        memset(&s, 0, sizeof s);
+        s.name = name;
+        s.name_len = sizeof name - 1;
+        s.args = name;
+        s.std[0] = s.std[1] = s.std[2] = s.con = tm_con;
+        s.filter = NK_ALLCALLS;
+        s.env = env;
+        s.env_len = env_len;
+        s.flags = NKB_CONSOLE;
+        s.prio = 15;
+        tm = nk1(NK_PROC_START, &s);
+    }
+    if (tm >= 0)
+        nk3(NK_SCREEN, 0, NKG_POPUP, tm_con);
+    else {
+        tasks_end();
+        if (list < 0)
+            open_list();
+    }
+}
+
+void _start(const char *args, const char *e, uint32_t e_len)
 {
     (void)args;
+    env = e;
+    env_len = e_len;
     for (title();;) {
         struct nk_coninfo i;
-        int32_t w[2] = { 0, list };
-        uint32_t e = 0, ms = status();
-        int32_t r = nk4(NK_WAIT, w, list < 0 ? 1 : 2, NKW_ANY, ms);
-        if (r == 1) {
-            list_key();
+        int32_t w[3] = { 0, list, list };
+        uint32_t e = 0, ms = status(), n = list < 0 ? 1 : 2;
+        int32_t r;
+        if (tm >= 0)
+            w[n++] = tm;
+        r = nk4(NK_WAIT, w, n, NKW_ANY, ms);
+        if (r > 0) {
+            if (w[r] == tm)
+                tasks_end();
+            else
+                list_key();
             continue;
         }
         if (r)                          /* Minute um */
@@ -222,6 +277,8 @@ void _start(const char *args)
         nk5(NK_READ, 0, NK_U(&e), sizeof e, NK_POS, NK_POS);
         if (e & NKE_LIST)
             open_list();
+        if (e & NKE_TASKS)
+            tasks();
         if (e & NKE_CHANGED) {
             title();
             if (list >= 0) {            /* mit Alt+Esc verlassen? */

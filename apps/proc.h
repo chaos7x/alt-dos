@@ -11,7 +11,16 @@
 #define NP      96                      /* Plaetze (NTASK im Kernel)      */
 
 static struct fapi_proc2 pt[NP];
-static unsigned char pu[NP];            /* Platz belegt                   */
+static unsigned char pu[NP + 1];        /* Platz belegt, der letzte nie   */
+
+/* Nummer, die der Benutzer sieht: der Platz, in der 7.x eine eindeutige */
+#ifdef FAPI32
+#define PR_ID(t)    DosProcId(t)
+#define PR_W        5                   /* Stellen                        */
+#else
+#define PR_ID(t)    (t)
+#define PR_W        2
+#endif
 
 static void pr_read(void)
 {
@@ -24,6 +33,26 @@ static void pr_read(void)
             pt[t].p.args[n - 1] = 0;    /* Leerzeichen am Ende weg       */
     }
 }
+
+#ifdef PR_KILL
+/* Platz zu einer Nummer, NP = keiner */
+static unsigned pr_slot(unsigned id)
+{
+    unsigned t;
+    for (t = 0; t < NP && !(pu[t] && PR_ID(t) == id); t++)
+        ;
+    return t;
+}
+#endif
+
+#ifdef PR_PUT
+static void pr_put(unsigned v)
+{
+    if (v >= 10)
+        pr_put(v / 10);
+    putc((char)('0' + v % 10));
+}
+#endif
 
 #ifndef PR_NONUM
 /* v / d (d 16 Bit) ohne __U4D -> Quotient, Rest in *r */
@@ -108,14 +137,14 @@ static char pr_stat(unsigned t)
 #endif
 
 #ifdef PR_NAMES
-/* Pid aus Text ("3") -> 0..7, sonst -1 */
+/* Platz aus Text ("3"), NP = keiner mit dieser Nummer; -1 = keine Zahl */
 static int pr_pid(const char *s)
 {
     unsigned v = 0, n = 0;
-    while (s[n] >= '0' && s[n] <= '9' && n < 3)
+    while (s[n] >= '0' && s[n] <= '9' && n <= PR_W)
         v = v * 10 + (unsigned)(s[n++] - '0');
-    if (n && v < NP && (s[n] == 0 || s[n] == ' '))
-        return (int)v;
+    if (n && n <= PR_W && (s[n] == 0 || s[n] == ' '))
+        return (int)pr_slot(v);
     return -1;
 }
 

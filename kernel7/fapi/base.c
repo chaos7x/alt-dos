@@ -146,15 +146,17 @@ unsigned DosSetDateTime(const unsigned short *p)
     uint32_t t = lib_unix(p[0], p[1]);
     return t ? lib_err(nk1(NK_SETTIME, t)) : FAPI_ERR_ARG;
 }
-unsigned DosQTicks(void)                /* 100 Hz */
+unsigned lib_ticks(uint64_t us)         /* 100 Hz */
 {
-    uint64_t us;
-    uint32_t hi, lo;
-    nk1(NK_CLOCK, &us);
-    hi = (uint32_t)(us >> 32);
-    lo = (uint32_t)us;
+    uint32_t hi = (uint32_t)(us >> 32), lo = (uint32_t)us;
     __asm__("divl %2" : "+a"(lo), "+d"(hi) : "r"(10000));   /* < 497 Tage */
     return lo;
+}
+unsigned DosQTicks(void)
+{
+    uint64_t us;
+    nk1(NK_CLOCK, &us);
+    return lib_ticks(us);
 }
 unsigned DosYield(void) { return lib_err(nk0(NK_YIELD)); }
 

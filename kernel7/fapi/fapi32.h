@@ -129,7 +129,12 @@ unsigned DosSetDateTime(const unsigned short *p);
 unsigned DosQTicks(void);
 unsigned DosShutdown(unsigned restart);
 unsigned DosMemInfo(struct fapi_meminfo *m);
-unsigned DosProc(unsigned what, unsigned i, void *buf); /* PROC_INFO*   */
+/* what = PROC_*, i = Platz ab 0 (Platz 0 liest die Liste neu). Anders als in
+   der 6.x ist die Nummer eines Programms nicht sein Platz, sondern eindeutig:
+   DosProcId, 0 = frei. */
+#define FAPI_NPROC          96
+unsigned DosProc(unsigned what, unsigned i, void *buf);
+unsigned DosProcId(unsigned i);
 unsigned lib_cacheinfo(struct fapi_cacheinfo *c, unsigned n);
 #define  DosCacheInfo(p)    lib_cacheinfo((p), sizeof *(p))
 unsigned DosGetCp(void);

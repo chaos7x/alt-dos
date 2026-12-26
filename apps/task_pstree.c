@@ -10,6 +10,7 @@
 #include "fapi.h"
 #include "util.h"
 #define PR_NONUM
+#define PR_PUT
 #include "proc.h"
 
 static char args[FAPI_ARGLEN], pre[80];
@@ -28,9 +29,7 @@ static void node(unsigned t, unsigned depth, int last)
     puts(pt[t].p.name);
     if (show_pid) {
         puts("(");
-        if (t >= 10)
-            putc((char)('0' + t / 10));
-        putc((char)('0' + t % 10));
+        pr_put(PR_ID(t));
         puts(")");
     }
     if (show_args && pt[t].p.args[0]) {
@@ -74,15 +73,16 @@ void main(void)
         }
     }
     pr_read();
-    for (s = 0; s < NP; s++)            /* je Sitzung die Wurzeln        */
+    for (s = 0; s < 256; s++)           /* je Sitzung die Wurzeln        */
         for (t = 0; t < NP; t++)
             if (pu[t] && pt[t].p.session == s &&
                 (pt[t].p.parent >= NP || !pu[pt[t].p.parent] ||
                  pt[t].p.parent == t)) {
                 puts("S");
-                if (s >= 9)
-                    putc((char)('0' + (s + 1) / 10));
-                putc((char)('0' + (s + 1) % 10));
+                if (s == 0xFF)          /* 7.x: Dienst ohne Sitzung */
+                    putc('?');
+                else
+                    pr_put(s + 1);
                 puts(" ");
                 pre[0] = 0;
                 scopy(pre, "   ", sizeof(pre));

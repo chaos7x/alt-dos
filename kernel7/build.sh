@@ -65,10 +65,11 @@ fapi hallo "-include fapi32.h" prog/hallo.c
 ALT="-include fapi32.h -include atver.h -I. -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
-TOOLS="attrib choice deltree edit fc find less mem more move ps sort tree xcopy"
+TOOLS="attrib choice deltree edit fc find kill less mem more move ps pstree sleep
+ sort taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
-    case $t in less|mem) u=;; esac         # kommen ohne util.c aus
+    case $t in less|mem) u=;; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
 

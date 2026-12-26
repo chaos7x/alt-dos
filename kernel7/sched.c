@@ -219,6 +219,17 @@ void thread_set_prio(struct thread *t, int prio)
 
 /* --- Umschalten --------------------------------------------------------- */
 
+/* Rechenzeit seit dem letzten Mal dem laufenden Prozess anschreiben. Gelesen
+ * wird die Uhr nur, wenn der Prozess wechselt, nicht bei jedem Thread. */
+void sched_charge(void)
+{
+    static uint64_t since;
+    uint64_t t = hal_cycles();
+    if (current->proc)
+        current->proc->cpu += t - since;
+    since = t;
+}
+
 static void sched_tail(void)            /* im neuen Thread, nach dem Wechsel */
 {
     struct thread *t = dead;
@@ -252,6 +263,8 @@ static void schedule(void)              /* Interrupts aus */
     if (next == prev)
         return;
     next->fresh = !voll;
+    if (prev->proc != next->proc)
+        sched_charge();
     if (rt_counts(prev))
         rt_stop(prev);
     if (rt_counts(next))

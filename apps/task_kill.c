@@ -16,6 +16,7 @@
 #define PR_NAMES
 #define PR_KILL
 #define PR_NONUM
+#define PR_PUT
 #include "proc.h"
 
 static char args[FAPI_ARGLEN];
@@ -32,20 +33,16 @@ static void usage(void)
 
 static int kill_one(unsigned t)
 {
-    unsigned r = pr_kill(t);
+    unsigned id = PR_ID(t), r = pr_kill(t);
     if (r == FAPI_ERR_DENIED) {
         puts("kill: (");
-        if (t >= 10)
-            putc((char)('0' + t / 10));
-        putc((char)('0' + t % 10));
+        pr_put(id);
         puts(") darf nicht beendet werden\r\n");
         return 1;
     }
     if (r) {
         puts("kill: (");
-        if (t >= 10)
-            putc((char)('0' + t / 10));
-        putc((char)('0' + t % 10));
+        pr_put(id);
         puts(") - kein solcher Prozess\r\n");
         return 1;
     }

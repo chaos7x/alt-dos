@@ -151,6 +151,7 @@ static void unmake(struct process *p)
     nprocs--;
     list_del(&p->all);
     hal_irq_restore(f);
+    kfree(p->args);                     /* las nur, wer ihn in der Liste fand */
 }
 
 /* Programm finden; bei Dateien ist die erste Seite gehalten */
@@ -228,6 +229,15 @@ int32_t proc_start(const struct start *s, struct process **out)
         ;
     i = (unsigned)(s->name + s->name_len - base);
     memcpy(p->name, base, i < sizeof p->name ? i : sizeof p->name - 1);
+    i = s->args_len < NK_ARGSHOW ? s->args_len : NK_ARGSHOW - 1;
+    while (i && i < s->args_len && (s->args[i] & 0xC0) == 0x80)
+        i--;                            /* kein halbes Zeichen */
+    if (i && (p->args = kmalloc(i + 1)) != 0) {
+        memcpy(p->args, s->args, i);    /* sonst eben ohne */
+        p->args[i] = 0;
+    }
+    p->fixed = (uint8_t)s->fixed;
+    p->started = hal_clock();
     f = hal_irq_save();                 /* ab jetzt zaehlt proc_next ihn auf */
     nprocs++;
     p->id = ++last_id;
@@ -285,9 +295,29 @@ ende:
     return r;
 }
 
+struct process *proc_find(uint32_t id)
+{
+    uint32_t f = hal_irq_save();
+    struct process *p = 0;
+    struct list *l;
+
+    for (l = procs.next; l != &procs; l = l->next)
+        if (list_entry(l, struct process, all)->id == id) {
+            p = list_entry(l, struct process, all);
+            if (p->nthreads)
+                p->k.refs++;
+            else
+                p = 0;                  /* entsteht oder raeumt schon auf */
+            break;
+        }
+    hal_irq_restore(f);
+    return p;
+}
+
 int32_t proc_next(uint32_t id, struct nk_procstat *s)
 {
     uint32_t f = hal_irq_save(), i;
+    uint64_t cpu = 0, start = 0;
     struct process *p = 0;
     struct list *l;
 
@@ -305,11 +335,26 @@ int32_t proc_next(uint32_t id, struct nk_procstat *s)
         for (i = 0; i < p->h.n; i++)
             s->handles += p->h.tab[i] != 0;
         s->session = cons_nr(p->con);
+        s->flags = (p == current->proc ? NKQ_SELF : 0) |
+                   (p->fixed ? NKQ_FIXED : 0) | (p->master ? NKQ_TIED : 0);
+        for (l = p->threads.next; l != &p->threads; l = l->next)
+            if (list_entry(l, struct thread, plink)->state <= T_RUN)
+                s->flags |= NKQ_READY;
         memcpy(s->name, p->name, sizeof s->name);
+        if (p->args)
+            memcpy(s->args, p->args, strlen(p->args));
+        if (p == current->proc)
+            sched_charge();
+        cpu = p->cpu;
+        start = p->started;
     }
     hal_irq_restore(f);
     if (!p)
         return NK_E_NOTFOUND;
+    s->cpu_us = hal_cycles_us(cpu);
+    cpu = hal_clock() - start;
+    s->age_us = cpu / HAL_CLOCK_HZ * 1000000 +
+                cpu % HAL_CLOCK_HZ * 1000000 / HAL_CLOCK_HZ;
     vm_count(&p->vm, s);
     kobj_put(&p->k);
     return 0;
@@ -367,6 +412,7 @@ void proc_leave(void)
     last = --p->nthreads == 0;
     hal_fpu_drop(t->fpu);
     t->fpu = 0;
+    sched_charge();
     t->proc = 0;                        /* ab hier ein Kernel-Thread */
     t->name = "beendet";
     hal_as_load(0);

@@ -142,11 +142,17 @@ def check(name, fs, heil=(), text='', rc=1, stop=0):
             err.append(n + ': ' + r.stderr.decode('latin-1')[:600])
     if rc is not None and (a.returncode, b.returncode) != (3 if rc else 0, rc):
         err.append(f'Rueckgabe {a.returncode}, {b.returncode}')
-    if c.returncode and rc != 3:
+    # zu viele verlorene Ketten fuer FAT12/16: der Rest bleibt, und CHKDSK sagt es
+    voll = rc is None and 'Das Stammverzeichnis ist voll' in b.stdout.decode('cp437')
+    if voll and (b.returncode, c.returncode) != (3, 3):
+        err.append(f'voll, aber Rueckgabe {b.returncode}, {c.returncode}')
+    if c.returncode and rc != 3 and not voll:
         err.append('zweiter Lauf findet noch etwas: ' + c.stdout.decode('cp437')[:300])
     # Schoenheitsfehler, die DOS nicht stoeren und die der Zufall erzeugt
     harmlos = ('  Bad short file name', '  Auto-renaming', '  Renamed to', '/', '  Is a dot with no',
                'Start cluster field in VFAT', 'Reserved field in VFAT', 'There is no label', '  Auto-copying', 'Auto-setting', '\n', 'Leaving file', 'fsck.fat')
+    if voll:
+        harmlos += ('Reclaimed ', 'Orphaned ', 'Unused ')
     if rc is None and all(z.startswith(harmlos) or not z.strip()
                           for z in f.stdout.decode('latin-1').split('\n')):
         f.returncode = 0

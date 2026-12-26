@@ -57,6 +57,7 @@ struct trapframe {
 
 extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
 #define CPU_PSE     (1UL << 3)
+#define CPU_TSC     (1UL << 4)
 #define CPU_PGE     (1UL << 13)
 #define CPU_PAT     (1UL << 16)
 #define CPU_PSE36   (1UL << 17)

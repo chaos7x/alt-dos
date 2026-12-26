@@ -239,7 +239,7 @@ static int32_t sys_proc_start(const uint32_t *a)
         return r;
     memset(&s, 0, sizeof s);
     if (!u.name_len || u.name_len > NK_PATHMAX || u.args_len > NK_ARGMAX ||
-        u.env_len > NK_ENVMAX || u.flags & ~7UL)
+        u.env_len > NK_ENVMAX || u.flags & ~7UL || u.prio >= PRIO_RT)
         return NK_E_ARG;
     name = kmalloc(u.name_len + u.args_len);    /* beide hintereinander */
     if (!name)
@@ -259,6 +259,7 @@ static int32_t sys_proc_start(const uint32_t *a)
     s.env = env;
     s.env_len = u.env_len;
     s.tied = u.flags & NKB_TIED;
+    s.prio = (int)u.prio;
     s.con = ME->con;
     if (u.flags & NKB_NOCONSOLE)
         s.con = 0;
@@ -299,10 +300,19 @@ static int32_t sys_proc_kill(const uint32_t *a)
     int32_t r = 0;
     struct kobj *k = obj(a[0], KO_PROC, &r);
     if (k) {
-        proc_end((struct process *)k, NKS_KILLED, (int32_t)a[1]);
+        if (((struct process *)k)->fixed)
+            r = NK_E_DENIED;
+        else
+            proc_end((struct process *)k, NKS_KILLED, (int32_t)a[1]);
         kobj_put(k);
     }
     return r;
+}
+
+static int32_t sys_proc_open(const uint32_t *a)
+{
+    struct process *p = proc_find(a[0]);
+    return p ? give(&p->k) : NK_E_NOTFOUND;
 }
 
 static int32_t sys_proc_info(const uint32_t *a)
@@ -892,6 +902,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_SHUTDOWN] = sys_shutdown,       [NK_CON_INFO] = sys_con_info,
     [NK_CON_SET] = sys_con_set,         [NK_CON_DRAW] = sys_con_draw,
     [NK_PROC_NEXT] = sys_proc_next,     [NK_SCREEN] = sys_screen,
+    [NK_PROC_OPEN] = sys_proc_open,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

@@ -152,6 +152,7 @@ void preempt_enable(void);
 void sched_irq_exit(void);
 void sched_ready(struct thread *t);
 void sched_block(uint32_t irqs);        /* state ist gesetzt */
+void sched_charge(void);                /* Interrupts aus */
 void sched_reprio(struct thread *t);
 void sched_end(uint32_t irqs);          /* Umschalten, wenn noetig; Ende */
 void mutex_abandon_all(struct thread *t);

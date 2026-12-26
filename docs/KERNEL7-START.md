@@ -97,7 +97,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -412,8 +412,9 @@ dieselben `Dos*`-, `Vio*`- und `Kbd*`-Namen und dieselbe Bedeutung wie in der
 eingebunden und setzt jeden Aufruf auf die native API um; der Kernel kennt
 FAPI32 nicht.
 
-- **Gleiche Quelle:** `apps/task_cmd.c` und 14 Werkzeuge (ATTRIB, CHOICE,
-  DELTREE, EDIT, FC, FIND, LESS, MEM, MORE, MOVE, PS, SORT, TREE, XCOPY, in `\DOS`) sind die
+- **Gleiche Quelle:** `apps/task_cmd.c` und 19 Werkzeuge (ATTRIB, CHOICE,
+  DELTREE, EDIT, FC, FIND, KILL, LESS, MEM, MORE, MOVE, PS, PSTREE, SLEEP, SORT, TASKMAN,
+  TOP, TREE, XCOPY, in `\DOS`) sind die
   Dateien der 6.x. `build.sh` gibt ihnen `fapi/fapi32.h` statt
   `apps/fapi.h`; Strukturen kommen weiter aus `include/fapi_abi.h`. Statt
   eines Selektors liefert `DosAllocSeg` eine Adresse, `MK_FP` addiert.
@@ -535,9 +536,45 @@ der Sitzungen lesen können, etwa als gemeinsamen Speicher.
 - **Geändert für beide Fassungen:** PS und MEM zeigen „?“ bzw. „-“ für ein
   Programm ohne Sitzung. Den Fall gibt es in der 6.x nicht.
 
-**Grenzen:** Kein TASKMAN; Strg+Umschalt+Esc öffnet dieselbe Liste. Alle
-Sitzungen haben 80 × 25. `EXEC_WINDOW` öffnet eine Sitzung im Hintergrund,
+**Grenzen:** Alle Sitzungen haben 80 × 25. `EXEC_WINDOW` öffnet eine Sitzung im Hintergrund,
 Fenster gibt es noch nicht.
+
+## Task-Manager und KILL
+
+`TASKMAN`, `KILL`, `PS`, `PSTREE` und `TOP` sind die Programme der 6.x aus
+derselben Quelle. Strg+Umschalt+Esc holt den Task-Manager in eine eigene
+Sitzung nach vorn, ein zweiter Druck den schon laufenden.
+
+- **Native API:** `NK_PROC_OPEN` macht aus der Nummer eines Prozesses
+  (`NK_PROC_NEXT`) ein Handle, ganz wie das eines eigenen Kindes: warten,
+  abfragen, mit `NK_PROC_KILL` beenden. Wer angebunden gestartet ist
+  (`NKB_TIED`), endet mit. CONHOST und den ersten Befehlsinterpreter kann
+  niemand beenden (`NKQ_FIXED`, `NK_E_DENIED`), Programme aus `RUN=` schon.
+  Benutzer und Rechte gibt es noch nicht: Jedes Programm darf jedes andere
+  beenden, außer sein Aufruffilter verbietet `NK_PROC_OPEN`.
+- **Nummern sind eindeutig** und werden nicht wieder vergeben. In der 6.x ist
+  die Nummer der Platz (0 bis 95), den nach dem Ende ein anderes Programm
+  bekommt; KILL könnte so das falsche treffen. FAPI32 behält die Plätze für
+  `DosProc`, führt sie aber je Programm selbst und merkt sich dazu die
+  Nummer (`DosProcId`), die der Benutzer sieht. Mehr als 96 Programme zeigen
+  die Werkzeuge nicht.
+- **Vorrang:** Ein Programm darf Threads bis Priorität 15 haben. Rechnet einer
+  davon ohne Ende, kommt CMD (8) nicht mehr dran, also auch kein KILL.
+  Deshalb läuft CONHOST jetzt mit 15 und startet den Task-Manager ebenso
+  (`nk_start.prio`): Beide teilen sich die Zeit mit dem Rechnenden. Reicht der
+  Speicher für TASKMAN nicht, erscheint die Liste der Sitzungen, in der Entf
+  eine ganze Sitzung beendet.
+- **Rechenzeit:** Der Kernel schreibt sie an, wenn der Prozess wechselt, nicht
+  bei jedem Threadwechsel. Dafür liest er ab dem Pentium den Taktzähler
+  (RDTSC) und nur ohne ihn den 8254. Wie schnell der Taktzähler läuft, ergibt
+  der Vergleich beider Uhren seit dem Start; eine Messschleife beim Start
+  entfällt.
+- **Zustand:** „läuft“ heißt, ein Thread rechnet oder will rechnen, sonst
+  „wartet“. Ein hängendes Programm erkennt man also an „läuft“ und in TOP an
+  der Rechenzeit.
+- **Geändert für beide Fassungen:** Die Werkzeuge nennen Programme über
+  `PR_ID`; `PS -p` nimmt bis zu 16 Nummern. In der 6.x ist die Nummer weiter
+  der Platz (in QEMU nachgesehen: PS, KILL, PSTREE, TOP, TASKMAN).
 
 ## Kosten
 
@@ -557,7 +594,15 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
-- **CHKDSK und AUTOCHK:** `ATDOS.SYS` hat 116,3 KB (vorher 112,3), der Kernel
+- **Task-Manager und KILL:** `ATDOS.SYS` hat 120,3 KB (vorher 116,3, die
+  Abschnitte wachsen in Schritten von 4 KB), der Kernel 1,1 KB Code mehr. Je
+  Prozess kommen 24 Byte dazu und bis zu 64 für den Anfang der Argumente.
+  Gemessen je schlafendem Prozess 24.576 statt 24.064 Byte. Die Rechenzeit wird
+  nur beim Prozesswechsel gemessen. In 86Box vorher -> nachher, 486 (mit dem
+  8254) / Pentium II (mit RDTSC): hin und zurück zwischen zwei Prozessen
+  143,1 -> 156,9 µs / 17,1 -> 17,5 µs, Prozess starten und beenden 1,66 ->
+  1,70 ms / 193 -> 197 µs, leerer Kernelaufruf unverändert (9,8 / 1,4 µs).
+- **CHKDSK und AUTOCHK:** `ATDOS.SYS` hatte 116,3 KB (vorher 112,3), der Kernel
   3,3 KB Code mehr. `AUTOCHK.EXE` (16 KB) wird nur geladen, wenn es etwas zu
   prüfen gibt, und ist danach wieder frei; sonst kostet der Start nur die
   Suche nach `C:\AUTOCHK.LST`. `CHKDSK.EXE` hat 24 KB. Der Prüfkern braucht
@@ -652,6 +697,14 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
+**Task-Manager und KILL:** `tasktest.py` bedient sie über die Tastatur (486
+mit 2 MB, Pentium II, UEFI): rechnende Programme, auch mit höchstem Vorrang,
+wartende im Vollbild, KILL mit Nummer und Name, ein CMD samt dem Programm
+darunter, was nicht zu beenden ist, danach der Speicher. `PTEST` prüft die
+Aufrufe selbst. In 86Box (486SP3C und P3B-F) `PTEST` ohne Fehler; ein Programm,
+das mit höchstem Vorrang rechnet, mit Strg+Umschalt+Esc beendet, CMD lässt sich
+nicht beenden, nach SHUTDOWN `fsck.fat` sauber.
+
 **CHKDSK und AUTOCHK:** `chktest.py` lässt den Prüfkern auf dem Baurechner
 laufen, mit den Prüfungen von GCC auf falsche Zugriffe: 66 gezielte Schäden
 auf FAT12, FAT16 und FAT32 und 1.900 zufällige, ein Teil davon mit einer
@@ -706,7 +759,7 @@ Umschalten, Liste, Entf, EXIT, SHUTDOWN, `fsck.fat` ohne Befund, `PTEST`
 nicht noch einmal. Dort fiel auf, dass jedes Programmende zuerst das ganze
 Bild neu zeichnete (1,1 ms auf dem 486); behoben.
 
-**QEMU** (`kernel7/test.sh`, 55 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 64 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -815,6 +868,6 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. TASKMAN und KILL: Dafür fehlt ein Handle auf einen fremden Prozess.
-2. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
+1. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
    für echte UEFI-Rechner.
+2. FORMAT, LABEL und SYS, damit die 7.x Platten selbst einrichten kann.

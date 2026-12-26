@@ -133,7 +133,7 @@ static void leser(void *arg)
 static int32_t child(const char *path, const char *args)
 {
     struct nk_start s = { path, len(path), args, len(args), { -1, 1, -1 },
-                          NK_ALLCALLS, 0, 0, 0, 0 };
+                          NK_ALLCALLS, 0, 0, 0, 0, 0 };
     return nk1(NK_PROC_START, &s);
 }
 

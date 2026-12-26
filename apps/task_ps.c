@@ -22,7 +22,13 @@
 
 static char ln[200], args[FAPI_ARGLEN];
 static int all, full, lng;
-static unsigned char psel[NP], pany;   /* -p: gewaehlte PIDs            */
+static unsigned psel[16], pany;         /* -p: gewaehlte PIDs            */
+#ifdef FAPI32
+#define SP          "   "               /* laengere Nummern               */
+#else
+#define SP          ""
+#endif
+#define X           (PR_W - 2)
 
 static void usage(void)
 {
@@ -76,8 +82,8 @@ static void pids(const char *s)
     while (*s) {
         for (v = 0, n = 0; *s >= '0' && *s <= '9'; s++, n++)
             v = v * 10 + (unsigned)(*s - '0');
-        if (n && v < NP)
-            psel[v] = pany = 1;
+        if (n && pany < sizeof(psel) / sizeof(psel[0]))
+            psel[pany++] = v;
         if (!n)
             s++;                        /* Trenner (Komma)               */
     }
@@ -116,17 +122,19 @@ void main(void)
         if (pu[t] && (pt[t].p.flags & PROC_SELF))
             self = t;
     if (full && lng)
-        puts("S  PID PPID TTY    KB      TIME  ELAPSED CMD\r\n");
+        puts("S  " SP "PID " SP "PPID TTY    KB      TIME  ELAPSED CMD\r\n");
     else if (full)
-        puts("S  PID PPID TTY      TIME  ELAPSED CMD\r\n");
+        puts("S  " SP "PID " SP "PPID TTY      TIME  ELAPSED CMD\r\n");
     else if (lng)
-        puts("S  PID TTY    KB      TIME CMD\r\n");
+        puts("S  " SP "PID TTY    KB      TIME CMD\r\n");
     else
         puts("  PID TTY          TIME CMD\r\n");
     for (t = 0; t < NP; t++) {
         if (!pu[t])
             continue;
-        if (pany && !psel[t])
+        for (n = 0; n < pany && psel[n] != PR_ID(t); n++)
+            ;
+        if (pany && n == pany)
             continue;
         if (!all && self < NP && pt[t].p.session != pt[self].p.session)
             continue;
@@ -135,13 +143,13 @@ void main(void)
             *o++ = pr_stat(t);
             *o++ = ' ';
         }
-        o = pr_num(o, t, full || lng ? 3 : 5);
+        o = pr_num(o, PR_ID(t), full || lng ? PR_W + 1 : 5);
         if (full) {
             *o++ = ' ';
             if (pt[t].p.parent == 0xFF)
-                o = pr_num(o, 0, 4), o[-1] = '-';
+                o = pr_num(o, 0, PR_W + 2), o[-1] = '-';
             else
-                o = pr_num(o, pt[t].p.parent, 4);
+                o = pr_num(o, PR_ID(pt[t].p.parent), PR_W + 2);
         }
         *o++ = ' ';
         if (pt[t].p.session == 0xFF)    /* 7.x: Dienst ohne Sitzung */
@@ -150,7 +158,7 @@ void main(void)
             *o++ = 'S';
             o = pr_num(o, pt[t].p.session + 1, 0);
         }
-        while (o < ln + (full ? 17 : lng ? 12 : 13))
+        while (o < ln + (full ? 17 + 2 * X : lng ? 12 + X : 13))
             *o++ = ' ';
         if (lng) {
             o = pr_num(o, pt[t].p.kb, 4);

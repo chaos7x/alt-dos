@@ -87,6 +87,10 @@ uint32_t    hal_timer_loss(void);       /* gemessen, siehe irq.c */
  * darf frueher kommen, und mit ~0 kommt er so selten wie moeglich. */
 #define HAL_CLOCK_HZ 1193182UL
 uint64_t    hal_clock(void);
+/* Rechenzeit messen: nur Unterschiede zaehlen, die Einheit ist die des
+ * billigsten Zaehlers, den der Prozessor hat */
+uint64_t    hal_cycles(void);           /* Interrupts aus */
+uint64_t    hal_cycles_us(uint64_t c);
 void        hal_timer_set(uint64_t when);
 uint32_t    hal_rtc_time(void);         /* Sekunden seit 1970, wie eingestellt */
 void        hal_rtc_set(uint32_t t);
