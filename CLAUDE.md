@@ -1607,6 +1607,10 @@ kann Mehrfachauswahl (`OFN_ALLOWMULTISELECT` fehlte ganz) und setzt
 über 127 Zeichen. Win32s-Teile (`fd_set32`, `OFN_EXPLORER`) weglassen.
 Der Kernelteil (295164d0, lange Namen bei knappem Speicher) entfällt:
 5.x hat einen festen Zwischenspeicher.
+(249) offen – FAPI-Hinweis statt „This is an OS/2 executable“ in GUI.EXE,
+WIN16.DLL und den OS/2-DLLs (main 7c856032, 26.12.2026):
+`tools/nestub.asm` und `option stub=$B/nestub.exe` an den
+`wlink`-Aufrufen in build.sh; auf dem 286 unbedenklich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
