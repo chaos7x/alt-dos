@@ -161,7 +161,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Dokument → Programm aus WIN.INI, Symbole zwischen Gruppen ziehen;
   MMSYSTEM mit sndPlaySound, MessageBeep-Klängen und waveOut über die
   Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, midiIn (6.8,
-  mit echtem MIDI-Gerät nicht getestet, `docs/MULTIMEDIA.md`), MCI
+  mit echtem MIDI-Gerät nicht getestet, `docs/MULTIMEDIA.md`),
+  einstellbarer MIDI-Mapper (6.8, Systemsteuerung), MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
   RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
   Video für Windows 1.1, ohne Dekompressoren) – Medienwiedergabe und
@@ -2940,7 +2941,7 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
-| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER; dazu DISKMAN und DEVMGR |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`

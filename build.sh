@@ -389,7 +389,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="charmap sol terminal calendar recorder write"              # Zubehoer mit acc.o
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -596,11 +596,12 @@ wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, 
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
-        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST DEVMGR" ;;
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST DEVMGR CPMIDI" ;;
         printman) N="CPDRUCK" ;;
         diskman) N="DISKMAN" ;;
         devmgr) N="DEVMGR" ;;
         cfgedit) N="CFGEDIT" ;;
+        ctlmidi) N="CPMIDI" ;;
         winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
@@ -705,7 +706,7 @@ python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
 # -DCPU386 (6.6): nur Rechenkerne mit 386-Weiche (gcrt.asm, ttint.c) -
 # der Code bleibt -2, 5.x baut ohne
 GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386 -i=$B"
-for f in main krnl w16ldr gdi acq user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv pdi; do
+for f in main krnl w16ldr gdi acq user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv pdi; do
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
 # WIN16.DLL (6.8, docs/GUI-WIN16.md "WIN16.DLL"): Quellen, die nur Win16-
@@ -754,7 +755,7 @@ wlink option quiet format os2 name $B/gui.exe option stub=$B/nestub.exe option s
             clname FAR_DATA clname W16CODE clname W16_DATA \
             clname W32CODE clname W32_DATA \
       file $(o gcrt main krnl w16ldr) \
-      file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
+      file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
       file $(o $GXFILES) \
       file $(o exports ole $W16FILES w16gpa) \
       file $(o $W32FILES w32thk)
@@ -1262,7 +1263,7 @@ HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/tas
        $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
-HDDOS7="$B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
+HDDOS7="$B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_sol.exe SOL.EXE
        $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE"

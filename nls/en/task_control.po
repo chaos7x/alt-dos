@@ -520,8 +520,8 @@ msgstr "PrinterPorts"
 msgid ",ATPCL,"
 msgstr ",ATPCL,"
 
-msgid "Das Programm fⁿr diesen Bereich fehlt (Setup-Diskette 6)."
-msgstr "The program for this item is missing (Setup disk 6)."
+msgid "Das Programm fⁿr diesen Bereich fehlt (Setup-Disk. 6 oder 7)."
+msgstr "The program for this item is missing (Setup disk 6 or 7)."
 
 msgid "Der Bereich lΣ▀t sich nicht ÷ffnen."
 msgstr "This item could not be opened."
@@ -597,3 +597,9 @@ msgstr "CTLSYS.EXE DIENSTE"
 
 msgid "Dienste\000"
 msgstr "Services"
+
+msgid "MIDI-Mapper"
+msgstr "MIDI Mapper"
+
+msgid "Verteilt MIDI-KanΣle auf GerΣte und KlΣnge."
+msgstr "Routes MIDI channels to devices."

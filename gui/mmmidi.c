@@ -8,7 +8,10 @@
  * und die FM-Synthese (OPL, AUD_FM*). Fuer FM spielt die GUI selbst: die
  * Klangfamilien, das Schlagzeug und die Stimmenverwaltung stammen aus
  * PLAY.EXE (apps/midiplay.h), hier mit dem Zustand in einem eigenen
- * Segment. Der MIDI-Mapper (Geraet -1) nimmt das erste vorhandene.
+ * Segment. Der MIDI-Mapper (Geraet -1) nimmt das erste vorhandene, solange
+ * in der Systemsteuerung nichts eingestellt ist (CTLMIDI, midimap.c); sonst
+ * verteilt map_msg die Kanaele auf beide Geraete und setzt Klaenge, Laut-
+ * staerken und Tasten um.
  *
  * Der Kernel gibt je AT-DOS-Task einen MIDI- und einen FM-Platz her - die
  * GUI ist ein Task: ein Programm (oder der Sequenzer) zur Zeit.
@@ -19,6 +22,7 @@
  * (Programme und Regler gehen dabei hinaus, Noten nicht).
  */
 #include "mm.h"
+#include "midimap.h"
 
 #define HMO     0x0D01
 #define MHDR_DONE       0x01
@@ -92,7 +96,9 @@ struct trk { WORD pos, end; DWORD next; BYTE rs, done; };
 struct mdst {
     /* Ausgabe */
     BYTE  who;                          /* 0 zu, 1 Programm, 2 Sequenzer  */
-    BYTE  kind;                         /* 1 MIDI-Anschluss, 2 FM         */
+    BYTE  kind;                         /* 1 MIDI-Anschluss | 2 FM        */
+    WORD  map;                          /* Mapper: Tabellen, 0 = direkt   */
+    WORD  dev;                          /* geoeffnet als (FFFFh = Mapper) */
     BYTE  opl3, nvc;
     int   task;
     DWORD cb, inst, flags;
@@ -120,6 +126,7 @@ struct mdst {
 };
 static WORD md_sel;
 #define M ((struct mdst FAR *)MKFP(md_sel, 0))
+#define MP ((struct midimap FAR *)MKFP(M->map, 0))
 
 static int md_init(void)
 {
@@ -144,6 +151,11 @@ static BYTE dev_kind(WORD dev)
     if (dev == 0xFFFF)
         dev = 0;
     return dev < n ? k[dev] : 0;
+}
+static BYTE have(void)                  /* 1 Anschluss | 2 FM            */
+{
+    WORD c = mm_caps();
+    return (BYTE)(((c & AUDCAP_MPU401) ? 1 : 0) | ((c & (AUDCAP_OPL2 | AUDCAP_OPL3)) ? 2 : 0));
 }
 WORD md_ndev(void)
 {
@@ -276,9 +288,9 @@ static void mpu_byte(BYTE b)
     if (M->mbn == sizeof(M->mb))
         mpu_flush();
 }
-static void out_msg(BYTE st, BYTE d1, BYTE d2)
+static void dev_msg(BYTE k, BYTE st, BYTE d1, BYTE d2)
 {
-    if (M->kind == 1) {
+    if (k == 1) {
         mpu_byte(st);
         mpu_byte(d1);
         if ((st & 0xE0) != 0xC0)
@@ -286,11 +298,52 @@ static void out_msg(BYTE st, BYTE d1, BYTE d2)
     } else
         fm_msg(st, d1, d2);
 }
+static BYTE scale(BYTE v, BYTE pct)
+{
+    WORD w = (WORD)v * pct / 100;
+    return (BYTE)(w > 127 ? 127 : w);
+}
+static void map_msg(BYTE st, BYTE d1, BYTE d2)
+{
+    BYTE c = st & 15, k = MP->dev[c], pm = MP->pm[c], to, p, km;
+    if (!(k & M->kind))                 /* Kanal aus, Geraet fehlt       */
+        return;
+    to = MP->ch[c];
+    st &= 0xF0;
+    if (pm != 0xFF) {
+        p = MP->cprog[c];
+        if (st == 0xC0) {
+            km = MP->key[pm][p];
+            MP->cprog[c] = p = d1;
+            if (km != MP->key[pm][p])   /* andere Tasten: nichts haengt  */
+                dev_msg(k, (BYTE)(0xB0 | to), 123, 0);
+            dev_msg(k, (BYTE)(0xC0 | to), MP->prog[pm][p], 0);
+            if (MP->vol[pm][p] != MP->avol[c]) {
+                MP->avol[c] = MP->vol[pm][p];
+                dev_msg(k, (BYTE)(0xB0 | to), 7, scale(MP->cvol[c], MP->avol[c]));
+            }
+            return;
+        }
+        if (st == 0xB0 && d1 == 7) {
+            MP->cvol[c] = d2;
+            d2 = scale(d2, MP->vol[pm][p]);
+        } else if (st <= 0xA0 && (km = MP->key[pm][p]) != 0xFF)
+            d1 = MP->km[km][d1 & 127];
+    }
+    dev_msg(k, (BYTE)(st | to), d1, d2);
+}
+static void out_msg(BYTE st, BYTE d1, BYTE d2)
+{
+    if (M->map)
+        map_msg(st, d1, d2);
+    else
+        dev_msg(M->kind, st, d1, d2);
+}
 static void out_flush(void)
 {
-    if (M->kind == 1)
+    if (M->kind & 1)
         mpu_flush();
-    else
+    if (M->kind & 2)
         fm_flush();
 }
 
@@ -304,9 +357,31 @@ WORD md_open(WORD dev, BYTE who)
     k = dev_kind(dev);
     if (!k)
         return md_ndev() ? MMSYSERR_BADDEVICEID : MMSYSERR_NODRIVER;
-    r = fapi_call(NKD_AUDIO, k == 1 ? AUD_MIDIOPEN : AUD_FMOPEN, 0, 0);
-    if (NK_FAILED(r))
+    M->map = dev == 0xFFFF ? mm_mapload() : 0;
+    if (M->map) {
+        r = MP->used & have();
+        if (r)
+            k = r;
+        else {                          /* andere Karte als eingestellt  */
+            seg_del(M->map);
+            M->map = 0;
+        }
+    }
+    M->dev = dev;
+    r = 0;
+    if (k & 1)
+        r = fapi_call(NKD_AUDIO, AUD_MIDIOPEN, 0, 0);
+    if (!NK_FAILED(r) && (k & 2)) {
+        r = fapi_call(NKD_AUDIO, AUD_FMOPEN, 0, 0);
+        if (NK_FAILED(r) && (k & 1))
+            fapi_call(NKD_AUDIO, AUD_MIDICLOSE, 0, 0);
+    }
+    if (NK_FAILED(r)) {
+        if (M->map)
+            seg_del(M->map);
+        M->map = 0;
         return r == NK_E_INUSE ? MMSYSERR_ALLOCATED : MMSYSERR_NODRIVER;
+    }
     M->who = who;
     M->kind = (BYTE)k;
     M->rs = 0;
@@ -315,7 +390,7 @@ WORD md_open(WORD dev, BYTE who)
         M->prog[i] = 0;
         M->vol[i] = 100;
     }
-    if (k == 2) {
+    if (k & 2) {
         M->opl3 = (mm_caps() & AUDCAP_OPL3) != 0;
         M->nvc = M->opl3 ? 18 : 9;
         for (i = 0; i < 18; i++)
@@ -332,12 +407,12 @@ void md_reset(void)
     BYTE c;
     if (!md_sel || !M->who)
         return;
-    if (M->kind == 2)
+    if (M->kind & 2)
         fm_alloff(0xFF);
-    else
+    if (M->kind & 1)
         for (c = 0; c < 16; c++) {
-            out_msg((BYTE)(0xB0 | c), 123, 0);      /* alle Noten aus    */
-            out_msg((BYTE)(0xB0 | c), 121, 0);      /* Regler zurueck    */
+            dev_msg(1, (BYTE)(0xB0 | c), 123, 0);   /* alle Noten aus    */
+            dev_msg(1, (BYTE)(0xB0 | c), 121, 0);   /* Regler zurueck    */
         }
     out_flush();
 }
@@ -346,7 +421,13 @@ void md_close(void)
     if (!md_sel || !M->who)
         return;
     md_reset();
-    fapi_call(NKD_AUDIO, M->kind == 1 ? AUD_MIDICLOSE : AUD_FMCLOSE, 0, 0);
+    if (M->kind & 1)
+        fapi_call(NKD_AUDIO, AUD_MIDICLOSE, 0, 0);
+    if (M->kind & 2)
+        fapi_call(NKD_AUDIO, AUD_FMCLOSE, 0, 0);
+    if (M->map)
+        seg_del(M->map);
+    M->map = 0;
     M->who = 0;
 }
 void md_short(DWORD m)
@@ -360,7 +441,7 @@ void md_short(DWORD m)
             return;
     }
     if (st >= 0xF0) {                   /* System: nur an den Anschluss */
-        if (M->kind == 1) {
+        if (M->kind & 1) {
             mpu_byte(st);
             mpu_flush();
         }
@@ -491,7 +572,7 @@ static WORD midiOutLongMsg_u(WORD h, MIDIHDR FAR *m, WORD sz)
         return MMSYSERR_INVALHANDLE;
     if (!(m->dwFlags & MHDR_PREPARED))
         return 64;                      /* MIDIERR_UNPREPARED          */
-    if (M->kind == 1) {
+    if (M->kind & 1) {
         const BYTE FAR *b = (const BYTE FAR *)m->lpData;
         for (i = 0; i < m->dwBufferLength && OFFOF(b) + (WORD)i >= OFFOF(b); i++)
             mpu_byte(b[(WORD)i]);
@@ -532,7 +613,7 @@ WORD API midiOutGetID(WORD h, WORD FAR *id)
 {
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
-    *id = M->kind == 1 || md_ndev() == 1 ? 0 : 1;
+    *id = M->dev;
     return 0;
 }
 DWORD API midiOutMessage(WORD h, WORD m, DWORD a, DWORD b) { (void)h; (void)m; (void)a; (void)b; return MMSYSERR_NOTSUPPORTED; }

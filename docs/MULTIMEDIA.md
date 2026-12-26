@@ -21,6 +21,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 3 | CD-Audio: Audiobefehle ATAPI/SCSI (`DRV_CDAUDIO`), FAPI `DosCdAudio`, MCI `cdaudio`, `CDPLAY.EXE`, MSCDEX-Audio in der DOS-Box, CD-Spieler `CDPLAYER.EXE`; seit 6.7 Audio-CD als WAV-Dateien | erledigt (17.12.2026, WAV 24.12.2026) |
 | 4 | Video für Windows: AVI mit RLE8 und MS Video 1 samt Ton, MCI `avivideo`, eigene Medienwiedergabe `MEDIA.EXE` (Schritt 1); Cinepak und MSVIDEO (DrawDib, IC*) als Schritt 2 | Schritt 1 und 2 erledigt (18.12.2026; MSVIDEO ohne Dekompressoren) |
 | 5 | MIDI-Eingang `midiIn*` (nur 6.8) | erledigt (26.12.2026); **mit einem echten MIDI-Gerät nicht getestet** |
+| 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -576,3 +577,33 @@ keine MPU-401.
 Nebenbei gefunden: `timeGetTime` lief nach rund 11 Minuten über
 (16-Bit-Zähler mal 10), ein laufendes MIDI-Stück brach dann ab. Jetzt
 zählt eine 32-Bit-Uhr, die auch der Tonthread gefahrlos lesen darf.
+
+## Stufe 6: MIDI-Mapper (6.8, 26.12.2026)
+
+Wunsch des Nutzers (26.12.2026). Bisher nahm der Mapper (Gerät −1, auch
+der MCI-Sequenzer) einfach das erste vorhandene Gerät; so bleibt es,
+solange nichts eingestellt ist („(automatisch)“).
+
+- **Bedienung**: `CTLMIDI.EXE` (Systemsteuerung, „MIDI-Mapper“, Diskette
+  7), Aufteilung wie Windows 3.1: *Einstellungen* (je Quellkanal Gerät,
+  Zielkanal, Klangtabelle), *Klangtabellen* (Klang 0–127 → Klang,
+  Lautstärke in %, Tastentabelle), *Tastentabellen* (Note → Note). Die
+  gewählte Einstellung gilt ab dem nächsten Öffnen eines MIDI-Geräts.
+- **Mitgeliefert** (legt CTLMIDI beim ersten Aufruf an): Nur Anschluß, Nur
+  FM-Synthese, Erweitert (Kanal 1–10 an den Anschluß), Basis (13–16 an FM,
+  Schlagzeug von 16 auf 10), Beide, MT-32 (General MIDI auf die Klänge des
+  Roland MT-32, eigene Zuordnung; Kanal 1 geht an 9, weil der MT-32 erst
+  ab Kanal 2 hört).
+- **Datei**: `MIDIMAP.INI` im Windows-Verzeichnis, Text, Aufbau im Kopf von
+  `gui/midimap.c`. Die `MIDIMAP.CFG` von Windows wird nicht gelesen (nicht
+  dokumentiertes Format).
+- **Umsetzung**: `gui/midimap.c` liest die Datei beim Öffnen in fertige
+  Tabellen (rund 5 KB, nur solange der Mapper offen ist), `map_msg` in
+  `gui/mmmidi.c` setzt um und bedient Anschluß und FM gleichzeitig. Je
+  Einstellung höchstens 8 Klang- und 8 Tastentabellen, Datei bis 24 KB. Fehlt
+  das eingestellte Gerät, gilt „(automatisch)“.
+
+Prüfprogramm `MMTEST M`. In 86Box (SB16) die Bytes am MIDI-Ausgang
+mitgeschrieben: Kanal, Klang, Lautstärke und Taste stimmen, stumme Kanäle
+bleiben stumm; die FM-Kanäle im Mitschnitt von QEMU (`-device adlib`).
+Mit einem echten MIDI-Gerät oder MT-32 nicht getestet.

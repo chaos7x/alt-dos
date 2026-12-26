@@ -264,6 +264,26 @@ def i_cpdienst():
     return p
 
 
+def i_cpmidi():
+    """MIDI-Mapper: fuenfpolige DIN-Buchse, darunter eine Note"""
+    p = Pic()
+
+    def kreis(cx, cy, r, c):
+        for y in range(-r, r + 1):
+            for x in range(-r, r + 1):
+                if x * x + y * y <= r * r + r // 2:
+                    p.px(cx + x, cy + y, c)
+
+    kreis(15, 15, 13, BLK)
+    kreis(15, 15, 12, LGRY)
+    kreis(15, 15, 9, BLK)
+    kreis(15, 15, 8, DGRY)
+    p.rect(14, 5, 17, 9, BLK, BLK)              # Fuehrungsnase
+    for x, y in ((9, 15), (11, 19), (15, 21), (19, 19), (21, 15)):
+        p.rect(x - 1, y - 1, x + 2, y + 2, YEL, BLK)
+    return p
+
+
 def i_cpcursor():
     """Cursor: grosser Pfeil, dahinter Sanduhr und Fadenkreuz"""
     p = Pic()
@@ -784,7 +804,7 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
-    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst,
+    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'TASKMGR': i_taskmgr,
