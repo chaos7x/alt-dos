@@ -3260,11 +3260,11 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         fstrncpy(we_path, fbuf, sizeof(we_path));
     }
     if (we_regedit(a))
-        return 33;
+        return HI_NONE;
     /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
        von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
-       FX-Programme haben keine hInstance, dort weiter 33 */
+       FX-Programme haben keine hInstance, dort HI_NONE */
     if ((i = fx_kind(we_path)) <= 0) {
         i = task_start(we_path, a, show);
         if (!i) {
@@ -3276,7 +3276,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                Gezielt Gesendetes bleibt liegen, bis der Aufrufer selbst
                Nachrichten holt: Access 2.0 oeffnet seinen Ratgeber nur
                dann */
-            WORD hi = ts_hinst > 32 ? ts_hinst : 33;
+            WORD hi = ts_hinst > 32 ? ts_hinst : HI_NONE;
             struct wtask *k = &wt[cur_task];
             int n;
             int user_sent_done(int t);          /* user.c */
@@ -3329,7 +3329,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                 task_yield_to_main();
             fx_wait = 0;
         }
-        return 33;
+        return HI_NONE;
     }
     i = 2;
 fail:
@@ -3361,7 +3361,7 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
         return 31;
     if (i) {
         if (shell_dde())                        /* Programm laeuft schon */
-            return 33;
+            return HI_NONE;
         shell_doc(cmd, &c);                     /* Puffer ist ueberholt  */
         cmd = c;
     }

@@ -4091,6 +4091,7 @@ static void dw_free(HWND h)
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
     q_purge(h);
+    w_settext(w, 0);                    /* langer Text: eigenes Segment  */
     w->used = 0, cw_gen++;
     dc_own_drop(h);
     prop_drop(h);
@@ -6112,22 +6113,6 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     if (ow)
         activate(owner);
     return mb_result;
-}
-
-/* Fenstertexte (bis 255 Zeichen) stehen je Fenster in einem eigenen
-   Segment. Frueher hielt struct wnd zusaetzlich die ersten 63 Zeichen in
-   DGROUP (PowerPoint 4 mit Symbolleisten braucht mehr als 64 Fenster) */
-#define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
-void w_settext(struct wnd FAR *w, LPCSTR s)
-{
-    if (!s)
-        s = "";
-    if (ltx_sel)
-        fstrncpy(LTX(w), s, LTXN);
-}
-LPCSTR w_text(struct wnd FAR *w)
-{
-    return ltx_sel ? (LPCSTR)LTX(w) : (LPCSTR)"";
 }
 
 /* Einstellungen der Systemsteuerung aus WIN.INI wie Windows 3.1: [colors]
