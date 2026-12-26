@@ -206,3 +206,6 @@ GnCmdIcon
 # Info-Fenster mit Speicher und Systemressourcen (24.12.2026)
 ShellAbout
 # @FEST 38393DB4 (6.7/5.7 freigegeben: alles darueber behaelt Nummer und Worte)
+# Schriften fuer Zeichentabelle und Schreibprogramm (26.12.2026)
+GnFontList
+ChooseFont

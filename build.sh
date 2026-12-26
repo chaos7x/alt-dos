@@ -388,13 +388,17 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys ctldesk diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+ACCAPPS="charmap sol"              # Zubehoer mit acc.o
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol soundrec cdplayer media atsaver ctlsys ctldesk diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
 wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
+wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
+wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
+nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
 wcc $CFLAGS -fo=$B/tz.o apps/tz.c
@@ -428,6 +432,7 @@ wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, 
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/nbapi.o apps/nbapi.c      # NetBios* wie LAN Manager (NBFTEST, docs/NETBIOS-BOX.md)
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
+python3 tools/mkcards.py $B/icons/cards.h     # Karten (SOL)
 python3 tools/mkicons.py $B/icons            # Symbole (icons_of), devicons.h
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv $UTILAPPS; do
     U=""
@@ -457,7 +462,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
-    [ $t = cliptest ] && U="$U file $B/guiclip.o"       # Zwischenablage (docs/SDK-DDK.md)
+    case " cliptest charmap " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
+    case " charmap " in *" $t "*) U="$U file $B/guifont.o" ;; esac
+    case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     [ $t = nbftest ] && U="$U file $B/nbapi.o"         # NetBios* (docs/NETBIOS-BOX.md)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     X=""; [ $t = uexfat ] && X="$XFRW"
@@ -536,12 +543,12 @@ nasm -f obj apps/crt0.asm -o $B/sdk/crt0.obj
 nasm -f obj drivers/dcrt0.asm -o $B/sdk/dcrt0.obj
 nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/sdk/dcrt0fx2.obj
 cp $B/stub.bin $B/fapi.lib $B/sdk/
-for t in util atgui guiclip nbapi; do
+for t in util atgui guiclip guifont nbapi; do
     wcc $SFLAGS -fo=$B/sdk/$t.obj apps/$t.c
 done
 rm -f $B/sdk/util.lib $B/sdk/atgui.lib $B/sdk/netbios.lib
 wlib -q -n -b $B/sdk/util.lib +$B/sdk/util.obj
-wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj
+wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guifont.obj
 wlib -q -n -b $B/sdk/netbios.lib +$B/sdk/nbapi.obj
 # pruefen Aussagen der Referenzen am laufenden System (nur bauen)
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/reftest.o tests/sdk/reftest.c
@@ -591,7 +598,7 @@ icons_of() {
         diskman) N="DISKMAN" ;;
         devmgr) N="DEVMGR" ;;
         cfgedit) N="CFGEDIT" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|charmap|sol|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -1006,7 +1013,7 @@ wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -i=$WATCOM/h/win \
     -fo=$B/w16libc.o osfree/w16libc.c
 nasm -f obj -o $B/w16math.o osfree/w16math.asm
 osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
-    osf_n=$1; osf_d=osfree/$2; osf_cf=$4; osf_objs=""
+    osf_n=$1; osf_d=$2; [ -d $osf_d ] || osf_d=osfree/$2; osf_cf=$4; osf_objs=""
     for osf_f in $osf_d/*.c; do
         osf_o=$B/osf_$(basename $osf_f .c).o
         wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os $osf_cf -i=$WATCOM/h/win -i=$osf_d -fo=$osf_o $osf_f
@@ -1029,6 +1036,8 @@ osf_app cardfile cardfile "WNDPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDL
 osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
 osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
+# Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
+osf_app clipbrd gui/clipbrd "WNDPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
 # je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);
 # fehlende Funktionen als Stummel aus tools/os2stubs.py
@@ -1210,7 +1219,8 @@ HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.s
 # Symbole: bis 17.12.2026 als .ICO-Dateien in \DOS, jetzt im Programm
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""
-HDDOS3="$B/gui.exe GUI.EXE  "
+# seit 26.12.2026 (6.8) das neue Zubehoer: hier waren 138 KB frei
+HDDOS3="$B/gui.exe GUI.EXE  $B/clipbrd.exe CLIPBRD.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_sol.exe SOL.EXE"
 # Seit 17.12.2026 spaet (Diskette 1 hatte 1 KB frei, Entscheidung des
 # Nutzers: Kern-OS bleibt auf 1, Zusatzwerkzeuge wandern) auch die
 # Netzprogramme samt TCPIP.SYS (Kartentreiber bleiben fuer die Erkennung
@@ -1243,7 +1253,7 @@ WITH_GUI=${WITH_GUI:-1}
 if [ "$WITH_GUI" = 0 ]; then
     HDDEMO=$(echo "$HDDEMO" | sed 's|[^ ]*/hellow\.exe HELLOW\.EXE||; s|[^ ]*/w16test\.exe W16TEST\.EXE||; s|[^ ]*/mmtest\.exe MMTEST\.EXE||; s|[^ ]*/task_gtest\.exe GTEST\.EXE||')
     HDDOS4=$(echo "$HDDOS4" | sed 's|[^ ]*/task_corefont\.exe COREFONT\.EXE||; s|[^ ]*/task_taskmgr\.exe TASKMGR\.EXE||; s|[^ ]*/task_winhelp\.exe WINHELP\.EXE||')
-    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
+    HDDOS3=$(echo "$HDDOS3" | sed 's|[^ ]*/gui\.exe GUI\.EXE||; s|[^ ]*/clipbrd\.exe CLIPBRD\.EXE||; s|[^ ]*/task_charmap\.exe CHARMAP\.EXE||; s|[^ ]*/task_sol\.exe SOL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||')
     HDDOS5=$(echo "$HDDOS5" | sed 's|[^ ]*/task_notepad\.exe NOTEPAD\.EXE||; s|[^ ]*/task_printman\.exe PRINTMAN\.EXE||; s|[^ ]*/task_soundrec\.exe SOUNDREC\.EXE||; s|[^ ]*/task_cdplayer\.exe CDPLAYER\.EXE||; s|[^ ]*/task_media\.exe MEDIA\.EXE||; s|[^ ]*/task_sysinfo\.exe SYSINFO\.EXE||; s|[^ ]*/task_conhost\.exe CONHOST\.EXE||; s|[^ ]*/task_calc\.exe CALC\.EXE||; s|[^ ]*/task_clock\.exe CLOCK\.EXE||; s|[^ ]*/task_control\.exe CONTROL\.EXE||; s|[^ ]*/task_winfile\.exe WINFILE\.EXE||; s|[^ ]*/cardfile\.exe CARDFILE\.EXE||; s|[^ ]*/reversi\.exe REVERSI\.EXE||; s|[^ ]*/winmine\.exe WINMINE\.EXE||; s|[^ ]*/pbrush\.exe PBRUSH\.EXE||')
     HDGUI3=""
     HDSYS3=""

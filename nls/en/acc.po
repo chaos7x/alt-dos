@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/acc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "intl"
+msgstr "intl"
+
+msgid "iTime"
+msgstr "iTime"
+
+msgid "sTime"
+msgstr "sTime"
+
+msgid "iDate"
+msgstr "iDate"
+
+msgid "sShortDate"
+msgstr "sShortDate"
+
+msgid "sDate"
+msgstr "sDate"
+
+msgid "Es ist kein Drucker eingerichtet."
+msgstr "No printer is installed."
+
+msgid "Drucken"
+msgstr "Print"
+
+msgid "Das Dokument lie▀ sich nicht drucken."
+msgstr "The document could not be printed."

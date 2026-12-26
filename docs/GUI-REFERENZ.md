@@ -63,6 +63,7 @@ fragt die Version ab. Ab wann es gibt, was später dazukam:
 | Aufrufe | ab |
 |---|---|
 | Zwischenablage (Abschnitt „Zwischenablage“), `GuiUnregisterClass` | 6.7 (nicht auf 5.x) |
+| `GuiFontList`, `GuiChooseFont` | 6.8 |
 | `GuiAbout` | 6.7 |
 | `GuiSetHotKey`, `GuiExecDir`, `GuiCmdIcon`, `GuiShowCursor`, `GuiSetCaretBlinkTime`, `GuiSysParam` | 5.7 / 6.7 |
 | `GuiCreateDC`, `GuiStartDoc`, `GuiStartPage`, `GuiEndPage`, `GuiEndDoc`, `GuiGetCharWidth`, `GuiSetDIBitsToDevice`, `GuiStretchDIBits`, `GuiScrollWindow`, `GuiSetSysColors`, `GuiChangeDisplay`, `GuiGetDoubleClickTime`, `GuiSetDoubleClickTime`, `GuiSwapMouseButton`, `GuiTaskInfo`, `GuiEndTask`, `GuiRegGetDword`, `GuiRegSetDword`, `GuiPlaySound`, `GuiMciSend`, `GuiMciError` | 5.6 / 6.6 |
@@ -646,6 +647,34 @@ void zeigen(HDC dc, short w, short h)
 
 Das eigene Programm findet seine Symbole unter seinem Dateinamen; hinein
 kommen sie mit `mkfx --res`.
+
+### GuiFontList, GuiChooseFont
+
+- `r = GuiFontList(buf, n)`: alle Schriftfamilien (ab 6.8). Je Familie ein
+  Byte Art, der Name und eine 0, am Ende eine 0 mehr. Die Art ist nie 0:
+  `GFL_TRUETYPE` (frei skalierbar), `GFL_SYMBOL`, `GFL_FIXED` (feste
+  Breite), `GFL_OEM` (Codepage der DOS-Programme). Ergebnis: Anzahl.
+- `r = GuiChooseFont(owner, lf, color)`: Schriftdialog (ab 6.8). `lf` ist
+  Vorgabe und Ergebnis, die Höhe negativ mit 96 Punkten je Zoll. Mit
+  `color` ungleich 0 fragt er auch Unterstreichen, Durchstreichen und
+  Farbe. Ergebnis 1 bei OK.
+
+Beide stehen in `guifont.c`, im SDK in `atgui.lib`.
+
+```c
+/* Namen aller Schriften in ein Listenfeld */
+void schriften(HWND liste)
+{
+    static char buf[4096];
+    char *p;
+    GuiFontList(buf, sizeof(buf));
+    for (p = buf; *p; p++) {
+        GuiSendMessageStr(liste, LB_ADDSTRING, 0, p + 1);
+        while (*p)
+            p++;
+    }
+}
+```
 
 ### GuiGetDeviceCaps
 

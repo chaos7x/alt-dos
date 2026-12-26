@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sol.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Punkte: "
+msgstr "Score: "
+
+msgid "Zeit: "
+msgstr "Time: "
+
+msgid "   Zeit: "
+msgstr "   Time: "
+
+msgid "Gewonnen! Neues Spiel?"
+msgstr "You win! Deal again?"
+
+msgid "SolitΣr\000\000"
+msgstr "Solitaire"
+
+msgid "Solitaire"
+msgstr "Solitaire"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Back"
+msgstr "Back"
+
+msgid "Optionen"
+msgstr "Options"
+
+msgid "Geben\000\000"
+msgstr "Draw"
+
+msgid "&Eine Karte"
+msgstr "Draw &One"
+
+msgid "&Drei Karten"
+msgstr "Draw &Three"
+
+msgid "Wertung"
+msgstr "Scoring"
+
+msgid "&Standard"
+msgstr "&Standard"
+
+msgid "&Vegas"
+msgstr "&Vegas"
+
+msgid "&Keine"
+msgstr "&None"
+
+msgid "Spiel mit &Zeit"
+msgstr "&Timed game"
+
+msgid "Status&zeile"
+msgstr "Status &bar"
+
+msgid "Kartenrⁿckseite"
+msgstr "Card Back"
+
+msgid ""
+"Alle Karten kommen auf die vier Ablagen oben, je Farbe\n"
+"vom As bis zum K÷nig. In den Reihen liegen Rot und Schwarz\n"
+"abwechselnd und absteigend, auf leere PlΣtze passt ein K÷nig.\n"
+"\n"
+"Klick auf den Stapel (Leertaste) gibt neue Karten.\n"
+"Doppelklick legt eine Karte ab, die rechte Maustaste alle,\n"
+"die passen. Strg+Z nimmt Zⁿge zurⁿck, F2 gibt neu."
+msgstr "Move all cards to the four foundations at the top,\neach suit from ace to king. Build the rows in\nalternating colors, descending; only a king fits an empty row.\n\nClick the deck (Space) to turn over cards.\nDouble-click moves a card up, the right mouse button\nmoves all that fit. Ctrl+Z is undo, F2 deals."
+
+msgid "Spielregeln"
+msgstr "Rules"
+
+msgid "Karten und Spiel: AT-DOS, GPL"
+msgstr "Cards and game: AT-DOS, GPL"
+
+msgid "Buben"
+msgstr "Jacks"
+
+msgid "SOL läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "SOL runs only in the desktop (GUI).\r\n"
+
+msgid "Zu wenig Speicher."
+msgstr "Not enough memory."
+
+msgid "&Neu geben\tF2"
+msgstr "&Deal\tF2"
+
+msgid "&RⁿckgΣngig\tStrg+Z"
+msgstr "&Undo\tCtrl+Z"
+
+msgid "&Kartenrⁿckseite..."
+msgstr "&Card Back..."
+
+msgid "&Optionen..."
+msgstr "&Options..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Spielregeln..."
+msgstr "&Rules..."
+
+msgid "&Info...\000"
+msgstr "&About..."
+
+msgid "&Spiel"
+msgstr "&Game"
+
+msgid "&Hilfe"
+msgstr "&Help"

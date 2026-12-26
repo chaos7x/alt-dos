@@ -28,8 +28,8 @@ msgstr "Control Panel|CONTROL.EXE||0"
 msgid "Druck-Manager|PRINTMAN.EXE||0"
 msgstr "Print Manager|PRINTMAN.EXE||0"
 
-msgid "Zubehör|60|160|360|160|0\000\000\000\000"
-msgstr "Accessories|60|160|360|160|0"
+msgid "Zubehör|40|120|450|240|0\000\000\000\000"
+msgstr "Accessories|40|120|450|240|0"
 
 msgid "Uhr|CLOCK.EXE||0\000\000"
 msgstr "Clock|CLOCK.EXE||0"
@@ -67,8 +67,8 @@ msgstr "Task Manager|TASKMGR.EXE||0"
 msgid "Autostart|110|250|300|110|1"
 msgstr "StartUp|110|250|300|110|1"
 
-msgid "Spiele|160|200|240|110|1"
-msgstr "Games|160|200|240|110|1"
+msgid "Spiele|160|200|260|110|1"
+msgstr "Games|160|200|260|110|1"
 
 msgid "Reversi|REVERSI.EXE||0"
 msgstr "Reversi|REVERSI.EXE||0"
@@ -81,3 +81,12 @@ msgstr "Programme"
 
 msgid "Gruppen"
 msgstr "Gruppen"
+
+msgid "Ablage|CLIPBRD.EXE||0\000\000\000"
+msgstr "Clipboard|CLIPBRD.EXE||0"
+
+msgid "Zeichentabelle|CHARMAP.EXE||0"
+msgstr "Character Map|CHARMAP.EXE||0"
+
+msgid "Solitär|SOL.EXE||0\000\000"
+msgstr "Solitaire|SOL.EXE||0"
