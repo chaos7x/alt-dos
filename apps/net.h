@@ -253,6 +253,13 @@ static unsigned net_lookup(const char *name, unsigned char *a)
 #ifndef NET_NO_PTON
     if (!net_pton(name, a) || !net_hosts(name, a))
         return 0;
+    if (net_fam != AF_INET6) {              /* ohne DNS, ohne HOSTS         */
+        static const char lo[] = "LOCALHOST";
+        for (k = 0; k < 10 && (name[k] >= 'a' ? name[k] - 32 : name[k]) == lo[k]; k++)
+            ;
+        if (k == 10)
+            return net_pton("127.0.0.1", a);
+    }
 #endif
     for (k = 0; name[k] && k < sizeof(net_rs.name) - 1; k++)
         net_rs.name[k] = name[k];

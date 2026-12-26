@@ -111,6 +111,17 @@ static int port_used(unsigned char type, unsigned p)
     return 0;
 }
 
+/* bind: eine Verbindung ohne Programm, die nur noch abgebaut wird, haelt
+   den Port nicht fest (Dienst neu gestartet) */
+static int port_taken(unsigned char type, unsigned p)
+{
+    int i;
+    for (i = 0; i < NSOCK; i++)
+        if (sk[i].used && sk[i].type == type && sk[i].lport == p && !sk[i].orphan)
+            return 1;
+    return 0;
+}
+
 static unsigned port_new(unsigned char type)
 {
     unsigned k, p;
@@ -209,6 +220,12 @@ static int fam_ok(struct sock *s, const unsigned char __far *a)
     return s->fam == AF_INET6;
 }
 
+/* An 127.x gebunden: nur vom eigenen Rechner erreichbar (rx_d) */
+static int lo_ok(struct sock *s)
+{
+    return !is_v4(s->laddr) || s->laddr[12] != 127 || rx_d[12] == 127;
+}
+
 /* Datagramm in den Ring des Sockets */
 static int ring_put(struct sock *s, const unsigned char __far *src16, unsigned sport,
                     const unsigned char __far *data, unsigned n)
@@ -302,7 +319,7 @@ static void udp_in(int i, fp u, unsigned sl)
     for (k = 0; k < NSOCK; k++) {
         s = &sk[k];
         if (!s->used || s->type != SOCK_DGRAM || s->lport != dp || (s->flags & SF_NORD) ||
-            !fam_ok(s, src))
+            !fam_ok(s, src) || !lo_ok(s))
             continue;
         if (s->flags & SF_CONN) {
             if (s->rport != sp || !eq(s->raddr, src, 16))
@@ -784,7 +801,7 @@ static unsigned sk_call(struct net_call __far *c)
             return FAPI_ERROR;
         if (!port && !(port = port_new(s->type)))
             return FAPI_ERR_FULL;
-        if (port_used(s->type, port) && s->lport != port)
+        if (port_taken(s->type, port) && s->lport != port)
             return FAPI_ERR_INUSE;
         s->lport = port;
         cpy(s->laddr, a, 16);

@@ -72,7 +72,13 @@ struct nif {
 #define D_DISCOVER  1
 #define D_REQUEST   2
 #define D_BOUND     3
-static struct nif nif[NNETIF];
+unsigned irq_off(void);
+#pragma aux irq_off = "pushf" "pop ax" "cli" __value [__ax];
+void irq_restore(unsigned f);
+#pragma aux irq_restore = "push ax" "popf" __parm [__ax];
+#define NLO     NNETIF                  /* Schleife 127.0.0.0/8 (keine Karte) */
+#define RX_LO   0x80                    /* rifc: Paket an sich selbst    */
+static struct nif nif[NNETIF + 1];
 
 static unsigned char bcast[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 static char host[32] = "ATDOS";
@@ -416,12 +422,53 @@ static int v6_onlink(int i, const unsigned char __far *a)
            (nif[i].uast == 2 && eq(a, nif[i].ua, 8));
 }
 
+/* Adresse dieses Rechners (127.0.0.0/8 oder die einer Karte)? */
+static int own4(const unsigned char __far *a)
+{
+    int i;
+    if (a[0] == 127)
+        return 1;
+    for (i = 0; i < NNETIF; i++)
+        if (nif[i].up && !is_zero4(nif[i].ip) && eq(a, nif[i].ip, 4))
+            return 1;
+    return 0;
+}
+
+/* Paket an sich selbst: aus txb in den Empfangsring, der Nachlauf stellt
+   es zu wie eins von der Karte. Gesperrt, denn den Ring fuellt sonst der
+   IRQ; ist er voll, geht das Paket verloren wie im Netz auch */
+static int lo_put(int i, unsigned len)
+{
+    unsigned fl = irq_off();
+    unsigned char h = rhead;
+    if (len > SLOT || (unsigned char)((h + 1) % NSLOT) == rtail)
+        rx_drop++;
+    else {
+        cpy((fp)MK_FP(rsel, h * SLOT), txb, len);
+        rlen[h] = len;
+        rifc[h] = (unsigned char)(i | RX_LO);
+        rhead = (unsigned char)((h + 1) % NSLOT);
+    }
+    irq_restore(fl);
+    devhlp(DH_NETKICK, 0, 0, 0);
+    return 0;
+}
+
 #include "fw.h"                         /* Firewall-Regeln               */
 
 /* Karte und naechsten Halt fuer Ziel a -> Karte oder -1 */
 static int route4(const unsigned char __far *a, unsigned char __far *hop)
 {
     int i;
+    if (a[0] == 127) {
+        cpy(hop, a, 4);
+        return NLO;
+    }
+    for (i = 0; i < NNETIF; i++)        /* eigene Adresse: diese Karte   */
+        if (nif[i].up && !is_zero4(nif[i].ip) && eq(a, nif[i].ip, 4)) {
+            cpy(hop, a, 4);
+            return i;
+        }
     for (i = 0; i < NNETIF; i++)
         if (nif[i].up && !is_zero4(nif[i].ip) && same_net(&nif[i], a)) {
             cpy(hop, a, 4);
@@ -456,6 +503,8 @@ static int ip4_out(int i, const unsigned char __far *dst, unsigned char proto,
     P16(txb + 24, csum(csum_add(0, txb + 14, 20)));
     cpy(txb + 6, n->mac, 6);
     P16(txb + 12, 0x0800);
+    if (i == NLO || (!is_zero4(n->ip) && eq(dst, n->ip, 4)))
+        return lo_put(i, 34 + dlen);
     if ((dst[0] == 255 && dst[1] == 255 && dst[2] == 255 && dst[3] == 255) ||
         net_bcast(n, dst)) {
         cpy(txb, bcast, 6);
@@ -796,7 +845,7 @@ static void ip4_in(int i, fp f, unsigned len)
         return;
     if (hl != 20)                       /* IP-Optionen (Source-Route ...): */
         return;                         /* gar nicht erst ansehen          */
-    if (f[26] == 0 || f[26] == 127 || f[26] >= 224 || eq(f + 26, n->ip, 4))
+    if (f[26] == 0 || f[26] == 127 || f[26] >= 224 || own4(f + 26))
         return;                         /* unsinniger Absender             */
     rnd_mix((unsigned long)G16(f + 18) << 16 | G16(f + 24));
     if (!(eq(f + 30, n->ip, 4) && !is_zero4(n->ip)) &&
@@ -994,7 +1043,11 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
         }
     while (rtail != rhead) {
         unsigned char t = rtail;
-        frame_in(rifc[t], (fp)MK_FP(rsel, t * SLOT), rlen[t]);
+        fp f = MK_FP(rsel, t * SLOT);
+        if (rifc[t] & RX_LO)            /* selbst gebaut: Kopf stimmt     */
+            ip4_dispatch(rifc[t] & 0x7F, f, rlen[t], G16(f + 16));
+        else
+            frame_in(rifc[t], f, rlen[t]);
         rtail = (unsigned char)((t + 1) % NSLOT);
     }
     arp_tick();
@@ -1382,6 +1435,10 @@ static void init(void)
         dputs("  TCPIP.SYS: kein Speicher f\x81r den Empfangsring\n");
         return;
     }
+    nif[NLO].up = 1;                    /* Schleife: 127.0.0.1/8         */
+    nif[NLO].ip[0] = 127;
+    nif[NLO].ip[3] = 1;
+    nif[NLO].mask[0] = 255;
     pr.version = 1;
     pr.size = sizeof(pr);
     pr.rx_off = fent(0, e_rx);

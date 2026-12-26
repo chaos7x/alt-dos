@@ -1040,6 +1040,31 @@ verfälschtem Kennwort (RC4-Ticket) und verfälschtem AES-Schlüssel
 Realm mit und ohne DOMAIN.KEY (QEMU `domainname=`). Reine Programmlogik
 und eine FAPI-Erweiterung ohne Hardware – kein 86Box.
 
+## Schleife: 127.0.0.1 und die eigene Adresse (26.12.2026)
+
+Pakete an 127.0.0.0/8 oder an eine Adresse des Rechners verlassen ihn nicht.
+`ip4_out` legt sie mit gesperrten Interrupts in den Empfangsring, der Nachlauf
+stellt sie zu wie ein Paket der Karte (`lo_put`, `e_run`, `net/tcpip.c`). Das
+geht auch ohne Netzkarte; `TCPIP.SYS` muss geladen sein.
+
+- **Firewall**: Der eigene Rechner ist immer erlaubt, ein geschlossener Port
+  lehnt ihn sofort ab (RST) statt zu schweigen. Pakete von außen mit einer
+  eigenen Adresse oder 127.x als Absender fallen weg.
+- **An 127.0.0.1 gebunden** heißt: von außen nicht erreichbar (`lo_ok`).
+  Andere Adressen beim Binden zählen weiter nicht, der Port gilt für alle.
+- **Port wieder frei**: `bind` stört sich nicht mehr an Verbindungen, deren
+  Programm schon weg ist und die nur noch abgebaut werden. Ein Dienst lässt
+  sich dadurch sofort neu starten.
+- **Namen**: `localhost` ist 127.0.0.1, außer HOSTS sagt etwas anderes. HOSTS
+  lesen jetzt auch Win16- und Win32-Programme (`gui/wsock.c`), auch rückwärts
+  (`gethostbyaddr`). IPv6-Zeilen überspringen sie.
+- **Nicht dabei**: `::1` (IPv6). Der Ring hält höchstens 15 Pakete,
+  darüber gehen UDP-Pakete verloren wie im Netz.
+
+Geprüft in QEMU und 86Box (386DX/40 mit NE2000, P3B-F mit RTL8139): PING auf
+127.0.0.1, `localhost`, die eigene Adresse und einen Namen aus HOSTS;
+`W32NTEST` (`docs/WIN32S.md`) mit TCP und UDP, 20-mal 6000 Byte je Verbindung.
+
 ## HOSTS und HOSTNAME (21.11.2026, Anregung des Nutzers)
 
 - `HOSTS` wie `/etc/hosts`: `X:\DOS\SYSTEM\HOSTS` (X = Laufwerk von
@@ -1048,8 +1073,8 @@ und eine FAPI-Erweiterung ohne Hardware – kein 86Box.
   Name [Namen]`, `#` bis Zeilenende Kommentar, Namen ohne Groß/klein,
   Familie wie `-4`/`-6`. Kein Laden, kein Cache – Änderungen gelten sofort,
   TCPIP.SYS bleibt unberührt. NSLOOKUP fragt weiter nur den DNS (wie
-  nslookup unter Windows/Linux). Mitgeliefert nur mit Kommentaren (der
-  Stapel hat kein Loopback, also kein `localhost`). Puffer klein
+  nslookup unter Windows/Linux). Mitgeliefert nur mit Kommentaren;
+  `localhost` gilt auch ohne Eintrag (26.12.2026, „Schleife“). Puffer klein
   (64 + 160 Byte) – SFTP steht knapp an 64 KB.
 - `HOSTNAME.EXE` wie `/etc/hostname`: Datei `HOSTNAME` am selben Ort, eine
   Zeile. `HOSTNAME Name` schreibt sie und setzt den Namen,

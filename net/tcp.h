@@ -414,12 +414,12 @@ static void tcp_in(int i, fp t, unsigned tl)
     if (si < 0 && (fl & (TF_SYN | TF_ACK | TF_RST)) == TF_SYN)
         for (k = 0; k < NSOCK; k++)     /* Listener                        */
             if (sk[k].used && sk[k].type == SOCK_STREAM && sk[k].st == TS_LISTEN &&
-                sk[k].lport == dp && fam_ok(&sk[k], src)) {
+                sk[k].lport == dp && fam_ok(&sk[k], src) && lo_ok(&sk[k])) {
                 si = k;
                 break;
             }
     if (si < 0) {                       /* niemand: Firewall schweigt      */
-        if (fw_on)
+        if (fw_on && !own16(src))
             fw_drop++;
         else
             tcp_rst_to(i, t, dlen);

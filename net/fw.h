@@ -26,6 +26,13 @@ static unsigned long fw_drop, fw_pass;
 static unsigned long fw_lsec = 0xFFFFFFFFUL;    /* letzte Meldung          */
 static unsigned fw_quiet;               /* seitdem verschluckt             */
 
+/* Der eigene Rechner (Schleife) ist immer erlaubt. Als Absender kommt so
+   ein Paket nie von aussen (ip4_in laesst es fallen). */
+static int own16(const unsigned char __far *a)
+{
+    return is_v4(a) && own4(a + 12);
+}
+
 static int up(int c)
 {
     return c >= 'a' && c <= 'z' ? c - 32 : c;
@@ -177,7 +184,7 @@ static int fw_allow(const char __far *prog, unsigned char proto, unsigned dp,
                     const unsigned char __far *a, unsigned sp, int i)
 {
     int k;
-    if (!fw_on)
+    if (!fw_on || own16(a))
         return 1;
     k = fw_find(0, prog, proto, dp, a, i);
     if (k >= 0 && !(fwr[k].flags & FWR_DENY)) {
@@ -192,7 +199,7 @@ static int fw_allow(const char __far *prog, unsigned char proto, unsigned dp,
 static int fw_local(const unsigned char __far *a, int i)
 {
     int k;
-    if (!fw_on)
+    if (!fw_on || own16(a))
         return 1;
     k = fw_find(0, "", FWP_ICMP, 0, a, i);
     if (k < 0 || !(fwr[k].flags & FWR_DENY))
@@ -207,7 +214,7 @@ static int fw_out(const char __far *prog, unsigned char proto, unsigned dp,
                   const unsigned char __far *a)
 {
     int k;
-    if (!fw_on || !prog[0])
+    if (!fw_on || !prog[0] || own16(a))
         return 1;
     k = fw_find(FWR_OUT, prog, proto, dp, a, -1);
     if (k >= 0 ? !(fwr[k].flags & FWR_DENY) : !fw_opol)
