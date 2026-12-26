@@ -384,6 +384,7 @@ void gdi_vrgb(const BYTE FAR *p, BYTE FAR *bgr, WORD n); /* und zurueck         
 int  gdi_video(HDC h, const RECT FAR *r, WORD w, WORD hh, BYTE FAR * FAR *rows,
                const BYTE FAR *bi);
 void gdi_flush(void);                            /* Schatten -> Karte  */
+void q_purge(HWND h);                           /* Nachrichten eines Fensters */
 void gdi_dsflush(void);                          /* DIB-Abschnitte: Bitmap -> Bits */
 void gdi_cursor(short x, short y);
 void gdi_setshape(WORD sel);            /* Zeigerform (cursor.c), 0 = keiner */
@@ -606,6 +607,8 @@ HWND API SetFocus(HWND h);
 HWND API GetFocus(void);
 BOOL API IsChild(HWND p, HWND h);
 int   wmatch(const char NP *p, const char FAR *n);
+short dir_fill(HWND l, WORD attr, LPCSTR spec, int combo);      /* cpl.c: LB_DIR */
+short dir_list(HWND d, LPSTR spec, short id, short ids, WORD attr, int combo);
 void user_task_end(int t);
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp);
 int  gdi_paldev(void);                     /* Palettengeraet? (gdi.c) */

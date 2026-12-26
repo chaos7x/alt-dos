@@ -492,6 +492,16 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         for (i = 0; i < NMDIC; i++)
             if (m->kid[i] == k)
                 m->kid[i] = 0;
+        /* das aktive Kind geht: erst wird das naechste aktiv (WM_MDIACTIVATE
+           an beide, Fokus), ohne ein naechstes nimmt der Client den Fokus.
+           Sonst bekam das Fenster WM_SETFOCUS erst nach seinem WM_DESTROY,
+           wenn die Kinder gehen (News Xpress: Absturz, 26.12.2026; Folge
+           wie Wine)                                                      */
+        for (i = NMDIC - 1; m->act == k && i >= 0; i--)
+            if (m->kid[i] && (w = wptr(m->kid[i])) != 0 && w->visible)
+                mdi_act(m, m->kid[i]);
+        if (m->act == k && GetFocus() && IsChild(k, GetFocus()))
+            SetFocus(h);
         if (m->act == k) {
             m->act = 0;
             m->maxed = 0;

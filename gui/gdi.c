@@ -9737,7 +9737,10 @@ static HBITMAP cdib(HDC dc, const BYTE FAR *bih, DWORD init,
     WORD w, h, bpp, i;
     if (!bih)
         return 0;
-    gdi_dibhdr(bih, &w, &h, &bpp, map);
+    /* nur die Masse: hinter bih steht keine Farbtabelle (CalcIt reicht den
+       Kopf allein vom Stapelende - #GP auf dem 386, 26.12.2026)          */
+    w = *(const WORD FAR *)(bih + 4);
+    h = *(const WORD FAR *)(bih + (*(const WORD FAR *)bih == 12 ? 6 : 8));
     if (!(init & 4) || !bits || !bi)
         return bm_new(w, h, NPC);
     gdi_dibhdr(bi, &w, &h, &bpp, map);
