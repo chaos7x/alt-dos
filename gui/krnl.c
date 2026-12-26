@@ -1746,6 +1746,17 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
         f_sp = fh[h].pos;
         fapi_call(NK_SEEK, h, (WORD)&f_sp, 0);
     }
+    if (fn == NK_WRITE && h < NFH && fh[h].pos > fh[h].size) {
+        f_sp = 0;                               /* hinter dem Ende: wie DOS */
+        fapi_call(NK_SEEK, h, (WORD)&f_sp, 2);  /* Datei erst verlaengern, */
+        if (fh[h].pos > f_sp) {                 /* NK_SEEK bleibt am Ende  */
+            f_sp = fh[h].pos;                   /* stehen (6.8)            */
+            if (NK_FAILED(fapi_call(NK_NEWSIZE, h, (WORD)&f_sp, 0)))
+                return 0;
+        }
+        f_sp = fh[h].pos;
+        fapi_call(NK_SEEK, h, (WORD)&f_sp, 0);
+    }
     while (n) {
         k = n > 0x7000 ? 0x7000 : n;
         r = fapi_sel(fn, SELOF(p), h, OFFOF(p) + got, k);

@@ -3124,14 +3124,8 @@ static void key_event(WORD k)
     WORD sh = fapi_call(NKD_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
     HWND h = focus ? focus : active;
     int ext = KEY_EXT(ch, scn);
-    if (k == KEY_TASKMGR) {
-        taskmgr_key();
-        return;
-    }
-    if (k == KEY_CTRLALTDEL) {          /* Dialog wie NT (TASKMGR /C)    */
-        cad_key();
-        return;
-    }
+    if (ch == 0xFF && sys_key(k))       /* Strg+Umschalt+Esc, Strg+Alt+  */
+        return;                         /* Entf, Druck (clipbd.c)        */
     if (scn == 0x0F && (sh & KBDSHIFT_ALT) && !(sh & KBDSHIFT_CTRL)) {
         cs_step((sh & KBDSHIFT_SHIFT) != 0);    /* Alt+Tab, Alt+Umschalt+Tab */
         return;

@@ -9797,7 +9797,7 @@ static void rle_put(BYTE FAR *d, WORD lp, WORD bpp, WORD x, WORD y, BYTE v)
    dib_fill = alle. Streifen fuer Bitmaps ueber 64 KB (LoadBitmap) */
 static void dib_rows(struct bmp FAR *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td, WORD r0, WORD nr);
-static BYTE __far dr_rb[4096];          /* Zeile ueber eine Kachelgrenze */
+static BYTE __far dr_rb[6144];          /* Zeile ueber eine Kachelgrenze */
 /* Nummer des Punkts x einer DIB-Zeile mit 1/4/8 Bit */
 #define DIBK(row, x, bpp) ((bpp) == 8 ? (row)[x] : (bpp) == 4 ? \
     (((x) & 1) ? (row)[(x) >> 1] & 15 : (row)[(x) >> 1] >> 4) : \
@@ -11131,7 +11131,19 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
     if (n > b->h - start)
         n = b->h - start;
     for (i = 0; i < n; i++) {
-        BYTE FAR *row = (BYTE FAR *)bits + mulw(i, lp);
+        /* Puffer ueber 64 KB: Kacheln im Abstand 8, eine Zeile ueber die
+           Kachelgrenze geht ueber ein eigenes Segment (6.8; vorher lief
+           alles ab 64 KB wieder an den Anfang) */
+        DWORD l = (DWORD)OFFOF(bits) + mulw(i, lp);
+        BYTE FAR *ziel = MKFP(SELOF(bits) + (WORD)(l >> 16) * 8, (WORD)l);
+        BYTE FAR *row = ziel;
+        WORD a = (WORD)l + (DWORD)lp > 0x10000UL ? (WORD)(0x10000UL - (WORD)l) : 0, ts = 0;
+        if (a) {
+            if (!(ts = seg_new(lp)))
+                return (short)i;
+            row = MKFP(ts, 0);
+            fmemset(row, 0, lp);
+        }
         y = td ? start + i : b->h - 1 - (start + i);
         for (x = 0; x < b->w; x++) {
             PIX v = bm_px(b, x, y);
@@ -11142,6 +11154,11 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
                 row[x * 3 + 2] = (BYTE)c;
             } else
                 dib_put(row, x, bpp, px_idx(b, v, bpp));
+        }
+        if (a) {
+            fmemcpy(ziel, row, a);
+            fmemcpy(MKFP(SELOF(ziel) + 8, 0), row + a, lp - a);
+            seg_del(ts);
         }
     }
     return (short)n;
