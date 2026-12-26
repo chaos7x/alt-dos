@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Portzugriffe, fuer die HAL und fuer Treiber (drivers/) */
+#ifndef HAL_IO_H
+#define HAL_IO_H
+
+#include <stdint.h>
+
+static inline void outb(uint16_t port, uint8_t v)
+{
+    __asm__ volatile("outb %0, %1" : : "a"(v), "Nd"(port));
+}
+static inline uint8_t inb(uint16_t port)
+{
+    uint8_t v;
+    __asm__ volatile("inb %1, %0" : "=a"(v) : "Nd"(port));
+    return v;
+}
+static inline void insw(uint16_t port, void *d, uint32_t words)
+{
+    __asm__ volatile("rep insw" : "+D"(d), "+c"(words) : "d"(port)
+                     : "memory", "cc");
+}
+
+#endif

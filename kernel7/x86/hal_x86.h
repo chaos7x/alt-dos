@@ -4,6 +4,7 @@
 #define HAL_X86_H
 
 #include "hal.h"
+#include "hal_io.h"
 
 /* Linear: unten 2 GB fuer Prozesse und Boxen, ab 2 GB der Kernel mit dem
  * RAM 1:1 (wie der Kernel-Alias der 6.x). Ueber RAM_MAX bleibt Platz fuer
@@ -53,16 +54,6 @@ void tss_stack(void *top);              /* Kernelstapel beim Eintritt */
 void as_kernel_pde(unsigned i, uint32_t pde);
 int  fpu_use(void **fpu);
 
-static inline void outb(uint16_t port, uint8_t v)
-{
-    __asm__ volatile("outb %0, %1" : : "a"(v), "Nd"(port));
-}
-static inline uint8_t inb(uint16_t port)
-{
-    uint8_t v;
-    __asm__ volatile("inb %1, %0" : "=a"(v) : "Nd"(port));
-    return v;
-}
 static inline uint32_t read_cr0(void)
 {
     uint32_t v;

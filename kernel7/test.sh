@@ -7,13 +7,18 @@
 cd "$(dirname "$0")"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
-for t in MEM SCHED PROC BREAK NULL TEXT UD STACK ""; do
+for t in MEM SCHED PROC DISK BREAK NULL TEXT UD STACK ""; do
     (K7OUT=$T/b$t ./build.sh ${t:+TEST=$t} >$T/bau$t 2>&1 || echo "$t" >>$T/kaputt) &
 done
 wait
 if [ -s $T/kaputt ]; then
     t=$(head -1 $T/kaputt); echo "Bau TEST=$t gescheitert:"; cat "$T/bau$t"; exit 1
 fi
+
+python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
+cp $T/p/d0.img $T/bDISK/atdos7-hd.img
+P0="-drive file=$T/p/d0.img,format=raw,index=0,snapshot=on"
+P1="-drive file=$T/p/d1.img,format=raw,snapshot=on,index"
 
 # lauf NAME TEST "erwarteter Text" fd|hd [qemu-Schalter]
 nr=0
@@ -60,12 +65,23 @@ lauf "Programme, 486, 2 MB"         PROC "$P" fd -cpu 486 -m 2
 lauf "Programme, 486, 32 MB"        PROC "$P" fd -cpu 486 -m 32
 lauf "Programme, Pentium II, 256 MB" PROC "$P" hd -cpu pentium2 -m 256
 wait                                    # Zeitmessung: nichts nebenher
+D="TEST DISK: 0 Fehler, OK"
+lauf "Platten, 486, 2 MB"           DISK "$D" fd -boot a -cpu 486 -m 2 $P0 $P1=1
+lauf "Platten, 486, 16 MB"          DISK "$D" fd -boot a -cpu 486 -m 16 $P0 $P1=1
+lauf "Platten, zweiter Kanal, Pentium II" DISK "$D" fd -boot a -cpu pentium2 -m 256 $P0 $P1=2
+lauf "Platten, Start von C:"        DISK "$D" hd -cpu 486 -m 8 $P1=1
+wait
 lauf "INT3 laeuft weiter"       BREAK "TEST BREAK: Ende" fd -cpu 486
 lauf "Lesen ueber Nullzeiger"   NULL "Lesen auf Adresse 00001234, Seite nicht" fd -cpu 486
 lauf "Kernelcode ist geschuetzt" TEXT "Schreiben auf Adresse .*, Seite gesch" fd -cpu 486
 lauf "Ungueltiger Befehl"       UD "ltiger Befehl (Ausnahme 6" fd -cpu 486
 lauf "Stapelueberlauf"          STACK "Doppelfehler (Ausnahme 8" fd -cpu 486
-lauf "normaler Bau"             "" "^Hallo aus Ring 3" fd -cpu 486 -m 32
+lauf "normaler Bau"             "" "^HELP zeigt" fd -cpu 486 -m 32
+lauf "ohne IDE (q35)"           "" "^HELP zeigt" fd -M q35 -m 64
+# die Befehlszeile von Hand, mit defekten Sektoren
+nr=$((nr+1))
+python3 shelltest.py $T/b $T/p -cpu 486 -m 8 >$T/shell 2>&1 && r=ok || r=FEHLER
+{ printf '  %-7s Befehlszeile, defekte Sektoren\n' $r; [ $r = ok ] || cat $T/shell; } >$T/erg99
 wait
 cat $T/erg*
 bad=$(grep -c '^  FEHLER' $T/erg* | awk -F: '{s+=$2} END {print s}')

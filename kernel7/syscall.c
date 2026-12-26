@@ -4,6 +4,7 @@
  * Alles vom Programm ist ungeprueft: Zeiger nur ueber copy_in/copy_out,
  * Handles nur ueber handle_get, Strukturen erst kopieren, dann pruefen. */
 #include "proc.h"
+#include "fs.h"
 
 #define ME (current->proc)
 
@@ -68,6 +69,10 @@ static int32_t sys_create(const uint32_t *a)
 {
     static const uint8_t art[] = { WO_MANUAL, WO_AUTO, WO_SEM, WO_MUTEX };
     struct ksync *s;
+    if (a[0] == NKO_BREAK) {
+        kobj_get(kbd_break);
+        return give(kbd_break);
+    }
     if (a[0] >= sizeof art || (int32_t)a[1] < 0)
         return NK_E_ARG;
     s = ksync_new(art[a[0]], (int32_t)a[1]);
@@ -83,6 +88,10 @@ static int32_t sys_signal(const uint32_t *a)
 
     if (!k)
         return r;
+    if (k == kbd_break) {               /* setzt nur die Tastatur */
+        kobj_put(k);
+        return NK_E_DENIED;
+    }
     m = &((struct ksync *)k)->m;
     switch (m->o.type) {
     case WO_MUTEX:
@@ -115,7 +124,9 @@ static int32_t sys_reset(const uint32_t *a)
     if (!k)
         return r;
     o = k->wo;
-    if (o->type == WO_MANUAL || o->type == WO_AUTO)
+    if (k == kbd_break)
+        r = NK_E_DENIED;
+    else if (o->type == WO_MANUAL || o->type == WO_AUTO)
         event_reset(o);
     else
         r = NK_E_HANDLE;
@@ -173,25 +184,27 @@ static int32_t sys_proc_start(const uint32_t *a)
     struct nk_start u;
     struct start s;
     struct process *p;
-    char *args = 0;
+    char *args = 0, *name;
     int32_t r = copy_in(&u, a[0], sizeof u);
     unsigned i;
 
     if (r)
         return r;
     memset(&s, 0, sizeof s);
-    if (!u.name_len || u.name_len >= sizeof s.name || u.args_len > NK_ARGMAX)
+    if (!u.name_len || u.name_len > NK_PATHMAX || u.args_len > NK_ARGMAX)
         return NK_E_ARG;
-    r = copy_in(s.name, (uint32_t)u.name, u.name_len);
-    if (r)
-        return r;
-    args = kmalloc(u.args_len + 1);
-    if (!args)
+    name = kmalloc(u.name_len + u.args_len);    /* beide hintereinander */
+    if (!name)
         return NK_E_NOMEM;
-    r = copy_in(args, (uint32_t)u.args, u.args_len);
+    args = name + u.name_len;
+    r = copy_in(name, (uint32_t)u.name, u.name_len);
+    if (!r)
+        r = copy_in(args, (uint32_t)u.args, u.args_len);
     for (i = 0; !r && i < NK_NSTD; i++)
         if (u.std[i] != -1 && !(s.std[i] = handle_get(&ME->h, u.std[i])))
             r = NK_E_HANDLE;
+    s.name = name;
+    s.name_len = u.name_len;
     s.args = args;
     s.args_len = u.args_len;
     s.filter = u.filter & ME->filter;
@@ -207,7 +220,7 @@ static int32_t sys_proc_start(const uint32_t *a)
     for (i = 0; i < NK_NSTD; i++)
         if (s.std[i])
             kobj_put(s.std[i]);
-    kfree(args);
+    kfree(name);
     return r;
 }
 
@@ -296,7 +309,176 @@ static int32_t sys_sysinfo(const uint32_t *a)
     s.threads = sched_threads;
     s.procs = nprocs;
     s.switches = sched_switches;
+    s.cache_pages = cache_pages();
+    s.total_pages = pmem_total_pages();
     return copy_out(a[0], &s, sizeof s);
+}
+
+/* --- Dateien ------------------------------------------------------------ */
+
+static int32_t sys_open(const uint32_t *a)
+{
+    struct file *f;
+    struct vnode *vn;
+    char *path;
+    int32_t r;
+
+    if (!a[1] || a[1] > NK_PATHMAX || a[2])
+        return NK_E_ARG;
+    path = kmalloc(a[1]);
+    if (!path)
+        return NK_E_NOMEM;
+    r = copy_in(path, a[0], a[1]);
+    if (!r)
+        r = path_open(path, a[1], &vn);
+    kfree(path);
+    if (r)
+        return r;
+    f = kmalloc(sizeof *f);
+    if (!f) {
+        vnode_put(vn);
+        return NK_E_NOMEM;
+    }
+    f->k.refs = 1;
+    f->k.kind = KO_FILE;
+    f->k.wo = 0;
+    f->vn = vn;
+    f->pos = 0;
+    mutex_init(&f->lock);
+    return give(&f->k);
+}
+
+static int32_t read_console(uint32_t buf, uint32_t len)
+{
+    struct waitobj *o = &kbd_ready;
+    uint16_t k[16];
+    uint32_t n = len / 2 < 16 ? len / 2 : 16, got;
+    if (!n)
+        return NK_E_ARG;
+    /* zwei Leser: wer leer ausgeht, wartet weiter */
+    while (!(got = kbd_read(k, n)))
+        if (wait_user(&o, 1, 0, WAIT_FOREVER) == WAIT_KILLED)
+            return NK_E_INTR;
+    return copy_out(buf, k, got * 2) ? NK_E_PTR : (int32_t)(got * 2);
+}
+
+/* Der Weg jeder gelesenen Seite: Cache -> Programm, eine Kopie */
+static int32_t read_file(struct vnode *vn, uint32_t buf, uint32_t len,
+                         uint32_t pos)
+{
+    uint32_t done = 0;
+    int32_t r = 0;
+
+    if (pos >= vn->n.size)
+        return 0;
+    if (len > vn->n.size - pos)
+        len = vn->n.size - pos;
+    while (done < len && !ME->dying) {
+        struct cpage *p;
+        uint32_t o = (pos + done) & (PAGE_SIZE - 1), n = PAGE_SIZE - o;
+        if (n > len - done)
+            n = len - done;
+        r = cache_get(vn, (pos + done) >> PAGE_SHIFT, &p);
+        if (r)
+            break;
+        r = copy_out(buf + done, (char *)hal_p2v(p->phys) + o, n);
+        cache_put(p);
+        if (r)
+            break;
+        done += n;
+    }
+    return done ? (int32_t)done : r;    /* der Fehler kommt beim naechsten */
+}
+
+static int32_t sys_read(const uint32_t *a)
+{
+    struct kobj *k = handle_get(&ME->h, (int32_t)a[0]);
+    int32_t r = NK_E_HANDLE;
+
+    if (!k)
+        return r;
+    if (a[2] > 0x7FFFFFFFUL)
+        r = NK_E_ARG;
+    else if (k->kind == KO_CONSOLE)
+        r = read_console(a[1], a[2]);
+    else if (k->kind == KO_FILE && !(((struct file *)k)->vn->n.attr & NKA_DIR)) {
+        struct file *f = (struct file *)k;
+        if (a[3] == NK_POS && a[4] == NK_POS) {
+            mutex_lock(&f->lock);
+            r = read_file(f->vn, a[1], a[2], f->pos);
+            if (r > 0)
+                f->pos += (uint32_t)r;
+            mutex_unlock(&f->lock);
+        } else
+            r = a[4] ? 0 : read_file(f->vn, a[1], a[2], a[3]);
+    }
+    kobj_put(k);
+    return r;
+}
+
+static void fill_info(struct nk_fileinfo *i, const struct fsnode *n)
+{
+    i->size_lo = n->size;
+    i->size_hi = 0;
+    i->attr = n->attr;
+    i->mtime = n->mtime;
+}
+
+static int32_t sys_readdir(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct file *f = (struct file *)obj(a[0], KO_FILE, &r);
+    struct nk_dirent *d;
+    struct fsnode n;
+    struct volume *v;
+
+    if (!f)
+        return r;
+    d = kmalloc(sizeof *d);
+    if (!(f->vn->n.attr & NKA_DIR))
+        r = NK_E_HANDLE;
+    else if (!d)
+        r = NK_E_NOMEM;
+    else {
+        v = f->vn->vol;
+        mutex_lock(&v->lock);           /* schuetzt auch f->pos */
+        r = v->fs->readdir(f->vn, &f->pos, &n, d->name);
+        mutex_unlock(&v->lock);
+        if (!r) {
+            fill_info(&d->i, &n);
+            d->name_len = strlen(d->name);
+            r = copy_out(a[1], d, offsetof(struct nk_dirent, name) +
+                                  d->name_len + 1);
+        }
+    }
+    kfree(d);
+    kobj_put(&f->k);
+    return r;
+}
+
+static int32_t sys_fileinfo(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct file *f = (struct file *)obj(a[0], KO_FILE, &r);
+    struct nk_fileinfo i;
+    if (!f)
+        return r;
+    fill_info(&i, &f->vn->n);
+    kobj_put(&f->k);
+    return copy_out(a[1], &i, sizeof i);
+}
+
+static int32_t sys_volinfo(const uint32_t *a)
+{
+    uint32_t n = (a[0] | 0x20) - 'a';
+    struct nk_volinfo i;
+    if (n >= 26 || !volumes[n])
+        return NK_E_NOTFOUND;
+    memset(&i, 0, sizeof i);
+    i.total_kb = volumes[n]->total_kb;
+    memcpy(i.fs, volumes[n]->fs->name, strlen(volumes[n]->fs->name));
+    memcpy(i.label, volumes[n]->label, sizeof i.label);
+    return copy_out(a[1], &i, sizeof i);
 }
 
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
@@ -310,6 +492,9 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_MEM_ALLOC] = sys_mem_alloc,     [NK_MEM_FREE] = sys_mem_free,
     [NK_MEM_PROTECT] = sys_mem_protect, [NK_CLOCK] = sys_clock,
     [NK_FILTER] = sys_filter,           [NK_SYSINFO] = sys_sysinfo,
+    [NK_OPEN] = sys_open,               [NK_READ] = sys_read,
+    [NK_READDIR] = sys_readdir,         [NK_FILEINFO] = sys_fileinfo,
+    [NK_VOLINFO] = sys_volinfo,
 };
 _Static_assert(NK_NCALLS <= 32, "Filter hat 32 Bit");
 

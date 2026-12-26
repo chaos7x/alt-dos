@@ -17,6 +17,14 @@ void         kobj_get(struct kobj *k);
 struct ksync *ksync_new(int type, int32_t start);       /* 0: kein Speicher */
 extern struct kobj console;
 
+struct vnode;
+struct file {                           /* geoeffnete Datei */
+    struct kobj k;
+    struct vnode *vn;
+    struct mutex lock;                  /* Stelle; darf beim Lesen warten */
+    uint32_t pos;                       /* Verzeichnis: Eintrag */
+};
+
 /* Handle-Tabelle je Prozess: beginnt klein, waechst bis HANDLE_MAX */
 #define HANDLE_MIN   8
 #define HANDLE_MAX   504
@@ -41,7 +49,9 @@ struct region {
     struct list node;                   /* nach Adresse geordnet */
     uint32_t lo, hi;                    /* [lo, hi), ganze Seiten */
     uint32_t prot;                      /* NKP_* */
-    const char *src;                    /* Abbild ab lo oder 0 */
+    const char *src;                    /* Abbild ab lo: im Kernel */
+    struct vnode *vn;                   /* oder in einer Datei ... */
+    uint32_t pg;                        /* ... ab dieser Seite */
     uint32_t srclen;                    /* dahinter Nullen */
 };
 
@@ -54,12 +64,13 @@ struct vm {
 int      vm_init(struct vm *vm);
 void     vm_destroy(struct vm *vm);
 int      vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
-                const char *src, uint32_t srclen);
+                const char *src, struct vnode *vn, uint32_t pg,
+                uint32_t srclen);
 int32_t  vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
 int      vm_free(struct vm *vm, uint32_t addr, uint32_t len);
 int      vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
 int      vm_fault(struct vm *vm, uint32_t addr, int write);
-                                        /* 0, NK_E_PTR oder NK_E_NOMEM */
+                                        /* 0 oder NK_E_PTR, _NOMEM, _IO */
 
 /* Speicher des laufenden Programms; 0 oder NK_E_PTR. [T] */
 int      copy_in(void *d, uint32_t user, uint32_t n);
@@ -82,7 +93,8 @@ struct process {
 extern uint32_t nprocs;
 
 struct start {                          /* Angaben im Kernelspeicher */
-    char name[16];
+    const char *name;                   /* Pfad oder Programm im Kernel */
+    uint32_t name_len;
     const char *args;
     uint32_t args_len;
     struct kobj *std[NK_NSTD];

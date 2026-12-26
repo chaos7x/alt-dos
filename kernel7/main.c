@@ -2,8 +2,10 @@
  * AT-DOS 7.x - Startweg des Kernels (docs/KERNEL7-START.md)
  *
  * Startet, richtet Schutz und Speicher ein, schreibt Text und startet die
- * ersten Threads und ein Programm in Ring 3. Noch keine Treiber und Dateien. */
+ * ersten Threads und ein Programm in Ring 3. Danach die
+ * Befehlszeile (prog/shell.c). */
 #include "proc.h"
+#include "fs.h"
 
 extern char __text[], __init_start[], __init_end[], __end[];
 
@@ -123,10 +125,12 @@ int32_t program(const char *name, const char *args)
     int32_t r;
 
     memset(&s, 0, sizeof s);
-    memcpy(s.name, name, strlen(name) + 1);
+    s.name = name;
+    s.name_len = strlen(name);
     s.args = args;
     s.args_len = strlen(args);
     s.filter = NK_ALLCALLS;
+    s.std[0] = &console;
     s.std[1] = &console;
     r = proc_start(&s, &p);
     if (r < 0) {
@@ -145,10 +149,17 @@ static void kernel_thread(void *arg)
     struct thread *t = thread_create(status_thread, 0, PRIO_LOW, "Status");
     if (t)
         thread_put(t);
+    kbd_init();
     if (cmd && *cmd)
         selftest(cmd);
-    else
-        program("HALLO", "erster Start");
+    else {
+        blk_init();
+        for (;;) {
+            program("SHELL", "");
+            kprintf("Die Befehlszeile ist beendet, sie startet neu.\n");
+            thread_sleep(1000);         /* falls sie sofort wieder endet */
+        }
+    }
     kprintf("\nBereit. Mehr kann dieser Versuch noch nicht.\n");
 }
 

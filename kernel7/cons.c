@@ -105,6 +105,19 @@ void cons_write(const char *s, size_t n)
         int ende = 0;
 
         while (n && !ende) {
+            if (*s == '\b' || *s == '\r') {
+                col = *s == '\r' ? 0 : col ? col - 1 : 0;
+                s++, n--;
+                continue;
+            }
+            if (*s == '\f') {           /* Bild loeschen */
+                for (row = ROWS - 2; row--;)
+                    clear_row(row);
+                row = col = 0;
+                dirty = (1UL << (ROWS - 2)) - 1;
+                s++, n--;
+                continue;
+            }
             if (*s == '\n' || col == COLS) {
                 ende = 1;
                 col = 0;

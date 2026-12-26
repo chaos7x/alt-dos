@@ -6,6 +6,7 @@
  * Kernel ganz normal und endet vor der Rueckkehr nach Ring 3, Wartende
  * werden dafuer geweckt. So bleibt nie etwas halb erledigt liegen. */
 #include "proc.h"
+#include "fs.h"
 
 struct elf_head {
     uint8_t ident[16];
@@ -20,19 +21,22 @@ struct elf_seg {
 uint32_t nprocs;
 static struct kcache proc_cache = { .size = sizeof(struct process) };
 
-/* Abbild [lo, hi), beginnt an einer Seitengrenze */
-static int32_t load_elf(struct vm *vm, const char *lo, const char *hi)
+/* Abbild im Kernel (vn = 0, beginnt an einer Seitengrenze) oder Datei; lo
+ * zeigt auf seine erste Seite, darin muss die Segmenttabelle liegen. Geladen
+ * wird hier nichts, das macht der erste Zugriff. */
+static int32_t load_elf(struct vm *vm, const char *lo, uint32_t size,
+                        struct vnode *vn)
 {
     const struct elf_head *h = (const void *)lo;
     const struct elf_seg *s;
-    uint32_t size = (uint32_t)(hi - lo);
     unsigned i, n = 0;
     int r;
 
     if (size < sizeof *h || memcmp(h->ident, "\177ELF\1\1\1", 7) ||
         h->type != 2 || h->machine != 3 || h->phentsize != sizeof *s ||
         h->phnum > 16 || (h->phoff & 3) || h->phoff > size ||
-        h->phnum * sizeof *s > size - h->phoff)
+        h->phnum * sizeof *s > size - h->phoff ||
+        h->phoff + h->phnum * sizeof *s > PAGE_SIZE)
         return NK_E_FORMAT;
     s = (const void *)(lo + h->phoff);
     for (i = 0; i < h->phnum; i++, s++) {
@@ -47,7 +51,8 @@ static int32_t load_elf(struct vm *vm, const char *lo, const char *hi)
         if (!(prot & NKP_W) && s->filesz != s->memsz)
             return NK_E_FORMAT;         /* Nullen, die keiner beschreibt */
         r = vm_add(vm, s->vaddr - in, s->memsz + in, prot,
-                   lo + s->offset - in, s->filesz + in);
+                   vn ? 0 : lo + s->offset - in, vn, s->offset >> PAGE_SHIFT,
+                   s->filesz ? s->filesz + in : 0);
         if (r < 0)
             return r == NK_E_ARG ? NK_E_FORMAT : r;
         n++;
@@ -130,27 +135,61 @@ static void unmake(struct process *p)
     hal_irq_restore(f);
 }
 
-int32_t proc_start(const struct start *s, struct process **out)
+/* Programm finden; bei Dateien ist die erste Seite gehalten */
+static int32_t find_program(const struct start *s, const char **lo,
+                            uint32_t *size, struct vnode **vn,
+                            struct cpage **cp)
 {
     const struct program *pr;
+    int r;
+
+    if (s->name_len < 2 || s->name[1] != ':') {
+        for (pr = programs; pr->name; pr++)
+            if (strlen(pr->name) == s->name_len &&
+                !memcmp(pr->name, s->name, s->name_len)) {
+                *lo = pr->lo;
+                *size = (uint32_t)(pr->hi - pr->lo);
+                return 0;
+            }
+        return NK_E_NOTFOUND;
+    }
+    r = path_open(s->name, s->name_len, vn);
+    if (r)
+        return r;
+    *size = (*vn)->n.size;
+    r = (*vn)->n.attr & NKA_DIR || !*size ? NK_E_FORMAT : cache_get(*vn, 0, cp);
+    if (r) {
+        vnode_put(*vn);
+        *vn = 0;
+        return r;
+    }
+    *lo = hal_p2v((*cp)->phys);
+    return 0;
+}
+
+int32_t proc_start(const struct start *s, struct process **out)
+{
+    const char *lo, *base;
+    struct vnode *vn = 0;
+    struct cpage *cp = 0;
+    uint32_t size;
     struct process *p;
     struct ustart *u;
     uint32_t f;
     int32_t r;
     unsigned i;
 
-    for (pr = programs; pr->name; pr++)
-        if (!memcmp(pr->name, s->name, strlen(s->name) + 1))
-            break;
-    if (!pr->name)
-        return NK_E_NOTFOUND;
+    r = find_program(s, &lo, &size, &vn, &cp);
+    if (r)
+        return r;
+    r = NK_E_NOMEM;
     p = kcache_alloc(&proc_cache);
     if (!p)
-        return NK_E_NOMEM;
+        goto ende;
     memset(p, 0, sizeof *p);
     if (vm_init(&p->vm)) {
         kfree(p);
-        return NK_E_NOMEM;
+        goto ende;
     }
     f = hal_irq_save();
     nprocs++;
@@ -161,9 +200,13 @@ int32_t proc_start(const struct start *s, struct process **out)
     p->filter = s->filter;
     list_init(&p->threads);
     event_init(&p->done, WO_MANUAL, 0);
-    memcpy(p->name, s->name, sizeof p->name);
+    for (base = s->name + s->name_len; base > s->name && base[-1] != '\\' &&
+                                       base[-1] != '/'; base--)
+        ;
+    i = (unsigned)(s->name + s->name_len - base);
+    memcpy(p->name, base, i < sizeof p->name ? i : sizeof p->name - 1);
 
-    r = load_elf(&p->vm, pr->lo, pr->hi);
+    r = load_elf(&p->vm, lo, size, vn);
     if (r < 0)
         goto weg;
     for (i = 0; i < NK_NSTD; i++)
@@ -172,7 +215,7 @@ int32_t proc_start(const struct start *s, struct process **out)
             goto weg;
         }
     i = (unsigned)vm_add(&p->vm, USER_HI - USER_STACK, USER_STACK,
-                         NKP_R | NKP_W, 0, 0);
+                         NKP_R | NKP_W, 0, 0, 0, 0);
     u = i ? 0 : kmalloc(sizeof *u + s->args_len + 1);
     if (!u) {
         r = NK_E_NOMEM;
@@ -187,10 +230,15 @@ int32_t proc_start(const struct start *s, struct process **out)
     if (r < 0)
         goto weg;
     *out = p;
-    return 0;
+    goto ende;
 weg:
     unmake(p);
     kfree(p);
+ende:
+    if (vn) {                           /* der Prozess hat eigene Verweise */
+        cache_put(cp);
+        vnode_put(vn);
+    }
     return r;
 }
 
@@ -252,6 +300,9 @@ void proc_fault(uint32_t vec, uint32_t ip, uint32_t addr, int write)
         return;
     if (vec == NK_FAULT_NOMEM)
         kprintf("Programm \"%s\" beendet: kein Speicher mehr frei\n", p->name);
+    else if (vec == NK_FAULT_IO)
+        kprintf("Programm \"%s\" beendet: Datenträger nicht lesbar\n",
+                p->name);
     else if (vec == 14)
         kprintf("Programm \"%s\" beendet: %s auf Adresse %08x, EIP %08x\n",
                 p->name, write ? "Schreiben" : "Lesen", (unsigned)addr,

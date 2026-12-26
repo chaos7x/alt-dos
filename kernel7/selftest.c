@@ -4,6 +4,7 @@
  * zeigen, dass der Schutz greift. */
 #include "kern.h"
 #include "hal.h"
+#include "fs.h"
 
 extern char __text[];
 
@@ -70,5 +71,9 @@ void selftest(const char *cmd)
         test_sched();
     else if (is(cmd, "PROC"))
         program("PTEST", "");
+    else if (is(cmd, "DISK")) {
+        blk_init();
+        program("C:/DTEST.ELF", "");
+    }
     kprintf("TEST %s: Ende\n", cmd);
 }

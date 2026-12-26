@@ -70,9 +70,13 @@ static uint32_t frei(void)
     return s.free_pages;
 }
 
+/* mitgeladen (TEST=PROC) oder von der Platte gestartet */
+static const char *selbst = "PTEST";
+static uint32_t selbst_len = 5;
+
 static int32_t startf(const char *args, int32_t h0, int32_t h2, uint32_t filter)
 {
-    struct nk_start s = { "PTEST", 5, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
+    struct nk_start s = { selbst, selbst_len, args, len(args), { h0, *args == 'Z' ? -1 : 1, h2 },
                           filter };
     return nk1(NK_PROC_START, &s);
 }
@@ -306,7 +310,8 @@ static void test_zeiger(void)
     ok &= nk3(NK_WRITE, 1, fest, 0xFFFFFFFF) == NK_E_ARG;
     check("falsche Zeiger werden abgewiesen", ok);
     ok = nk1(NK_CLOSE, 99) == NK_E_HANDLE && nk1(NK_CLOSE, -5) == NK_E_HANDLE &&
-         nk1(NK_SIGNAL, 1) == NK_E_HANDLE && nk_wait1(1, 0) == NK_E_HANDLE &&
+         nk1(NK_SIGNAL, 1) == NK_E_HANDLE && nk_wait1(77, 0) == NK_E_HANDLE &&
+          nk2(NK_SIGNAL, nk2(NK_CREATE, NKO_BREAK, 0), 0) == NK_E_DENIED &&
          nk0(NK_NCALLS) == NK_E_NOCALL && nk0(0x7FFFFFFF) == NK_E_NOCALL &&
          nk0(0x80000000) == NK_E_NOCALL;
     check("falsche Handles und Nummern", ok);
@@ -515,6 +520,12 @@ void _start(const char *args)
         child(args);
     __asm__ volatile("movw %%cs, %0" : "=r"(cs));
     check("läuft in Ring 3", (cs & 3) == 3);
+    v = (uint32_t)start("E");
+    if ((int32_t)v == NK_E_NOTFOUND) {
+        selbst = "C:\\PTEST.ELF";
+        selbst_len = 12;
+    } else
+        nk1(NK_CLOSE, v);
     lauf("V");                          /* fuellt Vorraete des Kernels */
     wert = 4321;
     lauf("V");
@@ -530,15 +541,16 @@ void _start(const char *args)
     test_fpu();
     ende(startf("Q", -1, -1, 1u << NK_WAIT | 1u << NK_EXIT), 5000);
     check("Aufruffilter", info.rc == 42);
+    test_zufall();                      /* danach sind die Vorraete da */
     z = frei();
     test_zufall();
     test_tempo();
     nk_sleep(50);
     n = frei();
-    out("  frei zu Beginn/vor den Zufallsaufrufen/am Ende: ");
+    out("  frei zu Beginn/nach den ersten Zufallsaufrufen/am Ende: ");
     num(v, 10); out("/"); num(z, 10); out("/"); num(n, 10); out(" Seiten\n");
     /* zuerst duerfen eigene Daten und die Vorraete im Kernel wachsen */
-    check("kein Speicher verloren", z + 8 >= v && n + 1 >= z);
+    check("kein Speicher verloren", z + 12 >= v && n + 1 >= z);
     out("TEST PROC: ");
     num((uint32_t)bad, 10);
     out(bad ? " Fehler, FEHLER\n" : " Fehler, OK\n");

@@ -210,7 +210,8 @@ static int page_fault(struct trapframe *f)
     r = addr < KBASE ? vm_fault(&current->proc->vm, addr, write) : NK_E_PTR;
     if (r < 0) {
         if (user)
-            proc_fault(r == NK_E_NOMEM ? NK_FAULT_NOMEM : 14, f->eip, addr,
+            proc_fault(r == NK_E_NOMEM ? NK_FAULT_NOMEM :
+                       r == NK_E_IO ? NK_FAULT_IO : 14, f->eip, addr,
                        write);
         else
             f->eip = (uint32_t)ucopy_fault;

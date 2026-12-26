@@ -2,23 +2,26 @@
 # Erster Startversuch des 7.x-Kernels
 
 Stand 26.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
-danach „Threads und Scheduler“ und „Erstes Programm in Ring 3“). Der erste 7.0-Code: ein kleiner
+danach „Threads und Scheduler“, „Erstes Programm in Ring 3“ und
+„Tastatur und Festplatte“). Der erste 7.0-Code: ein kleiner
 32-Bit-Kernel, der startet, Schutz und Speicher einrichtet, Text ausgibt,
-Threads nach Vorrang laufen lässt und Programme in Ring 3 startet, jedes
-in seinem eigenen Speicher. Er liegt auf
+Threads nach Vorrang laufen lässt und Programme in Ring 3 von der
+Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er über
+eine kleine Befehlszeile. Er liegt auf
 einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
 16-Bit-Kernel sind unberührt.
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
-nicht vorhanden: Treiber, Dateisysteme, Tastatur, UEFI-Start. Programme
-kommen deshalb mit dem Kernel (`progs.asm`), nicht von der Diskette.
+nicht vorhanden: Schreiben auf Platten, DMA, GPT, Diskettenzugriff nach dem
+Start, UEFI-Start, FAPI32. Nur die Befehlszeile kommt mit dem Kernel
+(`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist.
 
 ## Bauen und prüfen
 
     tools/setup-32.sh --cross && . ~/.atdos32-env
     kernel7/build.sh          # build/k7/atdos7-fd.img und atdos7-hd.img
     kernel7/test.sh           # Prüfreihe in QEMU
-    qemu-system-i386 -cpu 486 -m 32 -fda build/k7/atdos7-fd.img
+    qemu-system-i386 -cpu 486 -m 32 -hda build/k7/atdos7-hd.img
 
 `build.sh` nimmt eine Befehlszeile für den Kernel entgegen, z. B.
 `kernel7/build.sh TEST=MEM` (Prüfungen in `selftest.c`). Jeder Bau läuft
@@ -74,8 +77,11 @@ Befehlszeile. Neues nur hinten.
 | `kobj.c` | Verweise auf Kernelobjekte, Handles |
 | `vm.c`, `proc.c` | Adressraum, Prozesse, ELF-Lader (`include/proc.h`) |
 | `syscall.c`, `include/nkapi.h` | Kernelaufrufe der nativen API |
-| `prog/`, `progs.asm` | Programme in Ring 3: `HALLO`, `PTEST` (nur im Prüfbau) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `test.sh` | Prüfungen |
+| `cache.c`, `include/fs.h` | gemeinsamer Seiten-Cache, Pfade |
+| `blk.c`, `fat.c`, `utf.c` | Partitionen und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
+| `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
+| `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `mkdisk.py`, `shelltest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -144,8 +150,9 @@ FAPI.
   alle Prozesse direkt, beim ersten Schreiben in eine Datenseite bekommt
   der Prozess eine eigene Kopie.
 - **Kernelaufruf:** `INT C0h`, Nummer in EAX, Argumente in EBX, ECX, EDX,
-  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 19 Aufrufe: Prozesse,
-  Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Textausgabe. Die
+  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 24 Aufrufe: Prozesse,
+  Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Textausgabe,
+  Dateien (öffnen, lesen, Verzeichnis, Angaben, Laufwerk). Die
   Nummern sind **noch nicht festgeschrieben**. Die Reihenfolge in der GDT
   passt schon für SYSENTER (ab Pentium II), benutzt wird es noch nicht.
 - **Handles** je Prozess, Tabelle ab 8 bis 504 Plätze. Wer eins benutzt,
@@ -172,9 +179,55 @@ für Speicher und Threads je Prozess. **Ohne Obergrenze kann ein Programm den
 ganzen Speicher belegen**; dann endet, wer als Nächster eine Seite braucht,
 und das muss nicht der Verursacher sein.
 
+## Platte, Dateien und Tastatur
+
+- **Ein Cache für alles** (`docs/KERNEL-7X.md`): Dateiinhalte,
+  Programmcode und die Verwaltungsdaten des Dateisystems liegen in
+  denselben Seiten, jede genau einmal im RAM. Seiten ohne Benutzer zählen
+  als frei; braucht jemand Speicher, geht die älteste sofort zurück. Eine
+  feste Größe gibt es nicht.
+- **Programme laden sich selbst:** Beim Start wird nur die erste Seite der
+  Datei gelesen, alles andere beim ersten Zugriff. Code zeigt direkt auf die
+  Seiten des Caches, Daten werden beim Schreiben kopiert. Lässt sich eine
+  Seite nicht lesen, endet nur dieses Programm (`NK_FAULT_IO`).
+- **IDE:** beide üblichen Kanäle, je zwei Platten, PIO mit mehreren
+  Sektoren je Interrupt, LBA28 oder CHS. Während die Platte arbeitet, laufen
+  andere Threads. Bleibt der Interrupt aus, wird nur noch abgefragt
+  (Verfahren aus `IDE.SYS` der 6.x, neu geschrieben). Bei Fehlern Reset und
+  bis zu vier Versuche. Der Reihe nach gelesene Dateien holt der Cache acht
+  Seiten voraus.
+- **FAT12/16/32** mit langen Namen, nur lesend. Beschädigte Strukturen
+  ergeben `NK_E_IO`.
+- **Buchstaben** vorerst wie bei DOS: erst die primären Partitionen aller
+  Platten, dann die logischen, ab C:. Die feste Tabelle im System
+  (`docs/KERNEL-7X.md`) kommt später.
+- **Pfade** an der nativen API: `X:\DIR\DATEI`, auch mit `/`, in **UTF-8**
+  (Vorschlag, vom Nutzer nicht entschieden), immer ab dem Laufwerk. Das
+  aktuelle Verzeichnis und `..` sind Sache des Programms bzw. später der
+  Bibliothek.
+- **Tastatur:** 8042 mit der deutschen Belegung aus `tools/mkkbl.py`,
+  Leuchten, AltGr, Ziffernblock. Programme lesen Tasten über Handle 0 und
+  können darauf warten wie auf jedes andere Objekt; Strg+C ist ein eigenes
+  Ereignis (`NKO_BREAK`), Strg+Alt+Entf startet neu. Tote Tasten und Maus
+  fehlen.
+- **Befehlszeile** (`prog/shell.c`): DIR, CD, TYPE, VOL, MEM, CLS, HELP,
+  Laufwerkswechsel, Programme (`.ELF`) mit Argumenten, Verlauf; Strg+C
+  beendet das laufende Programm. Sie ist zum Ausprobieren da und kein CMD:
+  Das wird ein FAPI32-Programm. Namen mit Zeichen außerhalb der CP437
+  zeigt sie mit `?` und kann sie nicht öffnen.
+
+Bewusst noch offen: Schreiben, DMA, LBA48, GPT, ATAPI, Wechselmedien;
+während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
+ihre Seite nicht im Cache liegt.
+Tastatur und Strg+C gehören noch keinem Vordergrundprogramm: Jedes Programm
+kann auf Strg+C warten und es der Befehlszeile wegnehmen (auslösen kann es
+nur die Tastatur). Das regelt später der Konsolendienst.
+
 ## Kosten
 
-Gemessen am 26.12.2026, Angaben des Kernels selbst:
+Gemessen am 26.12.2026, Angaben des Kernels selbst. Die Tabelle zeigt den
+Stand „Ring 3“ mit `HALLO`, die Zahlen für Platte und Tastatur stehen
+darunter:
 
 | | 486, 32 MB | Pentium II, 256 MB |
 |---|---|---|
@@ -188,6 +241,14 @@ Gemessen am 26.12.2026, Angaben des Kernels selbst:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **Platte, FAT, Cache, Tastatur:** 9 KB Code (`cache`, `blk`, `fat`,
+  `utf`, `ide`, `kbd`), 3 KB für die neuen Aufrufe und Bereiche, dazu
+  12 KB im Abbild für die Befehlszeile. `ATDOS.SYS` hat jetzt 67,6 KB, der Kernel im RAM
+  52 KB Code und 28 KB Daten.
+- **Belegt, wenn die Befehlszeile wartet:** 220 KB auf dem 486 mit 32 MB;
+  100 KB davon kommen nach dem Start dazu (Befehlszeile, Threads, 32 KB
+  Vorräte, die gehaltene FAT-Seite).
+- **Cache:** 32 Byte Verwaltung je Seite (0,8 %), nur für belegte Seiten.
 - **Scheduler, Zeitgeber, Warten und kleine Objekte** zusammen: 4,3 KB
   Code.
 - **Jeder weitere Thread:** 4.266 Byte. Der Stapel war im Dauerlauf bis
@@ -215,6 +276,8 @@ Tempo, gemessen in 86Box:
 | Prozess starten und beenden | 1,6 ms | 0,18 ms |
 | neue Seite beim ersten Zugriff (4 KB nullen) | 161 µs | 22 µs |
 | zu einem anderen Prozess und zurück (Ereignisse) | 139 µs | 16 µs |
+| Datei mit 5 MB lesen, von der Platte | 2,4 MB/s | 6,5 MB/s |
+| dieselbe, soweit sie im Cache liegt | 36 MB/s | 265 MB/s |
 | Schlafender läuft wieder, während ein anderer im Kernel rechnet | 86 µs, längstens 88 | 38 µs, längstens 43 |
 
 Der kurze Weg für freie Mutexe und die eingebetteten Interruptsperren
@@ -225,7 +288,7 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
-**QEMU** (`kernel7/test.sh`, 19 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
+**QEMU** (`kernel7/test.sh`, 25 Prüfungen, 0 Fehler): 486 mit 2 und 32 MB,
 Pentium 64 MB, Pentium II mit 256 MB und 3 GB, q35, Diskette und Platte;
 jede freie Seite beschrieben und nachgeprüft; Nullzeiger, Schreiben in den
 Kernelcode, ungültiger Befehl, Stapelüberlauf und INT3 enden wie
@@ -248,13 +311,28 @@ Rückgabe; Speicher bis zum Letzten belegen; FPU in zwei Prozessen; Filter;
 40 Programme mit je bis zu 3.000 beliebigen Aufrufen; am Ende kein Speicher
 verloren.
 
+`TEST=DISK` (486 mit 2, 8 und 16 MB, Pentium II mit 256 MB; dazu 86Box)
+läuft in Ring 3 (`prog/dtest.c`) auf zwei Platten, die `mkdisk.py` mit
+mtools und mkfs.fat füllt: FAT12, FAT16 und FAT32, primär und logisch,
+zerstückelte Dateien, Verzeichnis mit 303 Einträgen, lange Namen mit
+Umlauten. 41 Dateien gegen ihre CRC-32, in großen und krummen Stücken,
+von drei Threads zugleich, 500-mal an beliebiger Stelle; Programm von der
+Platte; der Cache macht einem Programm Platz, das fast allen Speicher
+belegt, und Lesen geht dann weiter.
+
+`shelltest.py` bedient die Befehlszeile über die Tastatur: alle Befehle,
+Verlauf, Strg+C, zwei defekte Sektoren (in einer Datei und mitten in einem
+Programm), Strg+Alt+Entf, am Ende fehlt kein Speicher. Einmalig dazu 32
+Läufe von `TEST=DISK` mit zufällig beschädigten FATs, Verzeichnissen und
+Bootsektoren auf der zweiten Platte: kein Absturz, kein Hänger.
+
 **86Box:**
 
 | Maschine | Ergebnis |
 |---|---|
-| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten) | startet; Prüfung der Programme und der Threads ohne Fehler, Uhr −0,4 ms in 5 s; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
-| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platte | startet; Prüfung der Programme und der Threads ohne Fehler, Uhr +0,4 und +3,4 ms in 5 s |
-| dieselbe Maschine mit i486SX/33 ohne FPU | Prüfung der Programme ohne Fehler; wer rechnet, endet mit Ausnahme 7 (ein FPU-Emulator fehlt noch) |
+| 486SP3C, i486DX/33, 32 MB, Millennium II, Diskette (Maschine des Nutzers, ohne seine SCSI-Platten), dazu zwei IDE-Platten (CHS, 5.400 U/min) | startet; Prüfung der Programme, Threads und Platten ohne Fehler, Uhr höchstens 2,7 ms in 5 s; Befehlszeile bedient; Stapelüberlauf im Thread wird gemeldet. Speicherprüfung und Schreibschutz mit dem ersten Stand (c403d65) |
+| P3B-F, Pentium II/233, 256 MB, S3 Trio3D/2X, IDE-Platten an beiden Kanälen (5.400 U/min) | startet von C:; Prüfung der Programme, Threads und Platten ohne Fehler; Befehlszeile bedient; Uhr +0,4 und +3,4 ms in 5 s |
+| dieselbe Maschine mit i486SX/33 ohne FPU | Prüfung der Programme ohne Fehler (Stand 82795af9); wer rechnet, endet mit Ausnahme 7 (ein FPU-Emulator fehlt noch) |
 | ASUS 386, 386DX/40, 4 MB | hält wie gewollt mit der Meldung, dass ein 486 nötig ist (c403d65) |
 
 Nur in 86Box aufgefallen: Legt die CPU `CS` auf den Stapel, steht in der
@@ -269,8 +347,7 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Tastatur und ein Plattentreiber (IDE), dann das erste Programm von
-   Platte. Damit wird aus dem Versuch etwas Bedienbares.
+1. Schreiben auf FAT, damit das System Dateien anlegen kann.
 2. UEFI-Lader mit demselben Übergabeblock (OVMF, Proxmox).
-3. Danach die erste Bibliothek über der nativen API (FAPI32) und ein
-   Befehlsinterpreter.
+3. Die erste Bibliothek über der nativen API (FAPI32) und CMD als erstes
+   Programm darauf.

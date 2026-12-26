@@ -66,6 +66,15 @@ const char *hal_trap_name(uint32_t vec);
 
 /* Interrupts und Uhr */
 void        hal_irq_init(void);         /* Steuerung und Zeitgeber an */
+/* Leitung irq gehoert ab jetzt (auch) h. fn laeuft im Interrupt, muss das
+ * Geraet zum Schweigen bringen und darf nie warten. Fuer immer. */
+struct irqh {
+    struct irqh *next;
+    void (*fn)(void *arg);
+    void *arg;
+};
+void        hal_irq_attach(unsigned irq, struct irqh *h);
+void        hal_reboot(void) __attribute__((noreturn));
 uint32_t    hal_irq_count(void);
 uint32_t    hal_timer_loss(void);       /* gemessen, siehe irq.c */
 

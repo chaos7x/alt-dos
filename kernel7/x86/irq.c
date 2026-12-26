@@ -20,6 +20,7 @@
 #define TMR_MAX  60000                  /* 50,3 ms */
 
 static uint32_t irqs;
+static struct irqh *handler[16];
 static uint64_t base;                   /* Zeit beim Start des Zaehlers */
 static uint32_t period;                 /* geladener Wert */
 static uint32_t loss;                   /* 1/16 Schritt je Neustart */
@@ -85,6 +86,11 @@ void irq_dispatch(unsigned irq)
         }
     }
     irqs++;
+    if (irq) {                          /* erst das Geraet, dann EOI: sonst */
+        struct irqh *h;                 /* kaeme ein pegelgesteuerter IRQ */
+        for (h = handler[irq]; h; h = h->next)          /* gleich wieder */
+            h->fn(h->arg);
+    }
     if (irq >= 8)
         outb(0xA0, 0x20);
     outb(0x20, 0x20);                   /* Interrupts bleiben aus */
@@ -94,6 +100,34 @@ void irq_dispatch(unsigned irq)
         if (armed == ~0ULL)
             pit_start(TMR_MAX);
     }
+}
+
+void hal_irq_attach(unsigned irq, struct irqh *h)
+{
+    uint32_t f = hal_irq_save();
+    h->next = handler[irq];
+    handler[irq] = h;
+    if (irq >= 8) {
+        outb(0xA1, (uint8_t)(inb(0xA1) & ~(1U << (irq - 8))));
+        irq = 2;                        /* Kaskade am Master */
+    }
+    outb(0x21, (uint8_t)(inb(0x21) & ~(1U << irq)));
+    hal_irq_restore(f);
+}
+
+/* Neustart ueber den Tastaturcontroller, sonst ueber einen Dreifachfehler */
+void hal_reboot(void)
+{
+    static const uint8_t leer[6];
+    uint32_t i;
+    hal_irq_save();
+    for (i = 0; i < 0x10000 && (inb(0x64) & 2); i++)
+        ;
+    outb(0x64, 0xFE);
+    for (i = 0; i < 0x100000; i++)
+        outb(0x80, 0);
+    __asm__ volatile("lidt %0; int3" : : "m"(leer));
+    hal_halt();
 }
 
 /* kurze Pause fuer alte 8259A: Port 80h (Diagnose) stoert niemanden */

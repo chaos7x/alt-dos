@@ -7,6 +7,7 @@
  * nicht (docs/SPEICHERKARTE.md, 7.0). Verweiszaehler fuer geteilte Seiten
  * (Copy-on-Write) kommen getrennt dazu, nur fuer wirklich geteilte. */
 #include "kern.h"
+#include "fs.h"
 #include "hal.h"
 
 static uint32_t *map;
@@ -105,6 +106,9 @@ uint32_t page_alloc(void)
             break;
         }
     hint = w;
+    /* der Cache gibt eine Seite her; hint zeigt danach auf sie */
+    if (r == NOPAGE && cache_reclaim())
+        r = page_alloc();
     hal_irq_restore(f);
     return r;
 }
@@ -123,6 +127,6 @@ void page_free(uint32_t phys)
     hal_irq_restore(f);
 }
 
-uint32_t pmem_free_pages(void) { return nfree; }
+uint32_t pmem_free_pages(void) { return nfree + cache_idle(); }
 uint32_t pmem_total_pages(void) { return ntotal; }
 uint32_t pmem_map_bytes(void) { return words * 4; }

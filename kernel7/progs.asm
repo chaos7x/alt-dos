@@ -18,7 +18,7 @@ section .ptab progbits alloc noexec nowrite align=4
 
 section .ptab progbits alloc noexec nowrite align=4
 programs:
-        prog "HALLO", "hallo.elf"
+        prog "SHELL", "shell.elf"
 %ifdef PTEST
         prog "PTEST", "ptest.elf"
 %endif

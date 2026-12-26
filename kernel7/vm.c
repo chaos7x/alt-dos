@@ -6,6 +6,7 @@
  * Seiten eines Programmabbilds sind bei allen Prozessen dieselben, beim
  * ersten Schreiben bekommt der Prozess eine eigene Kopie. */
 #include "proc.h"
+#include "fs.h"
 
 #define DOWN(x)  ((x) & ~(PAGE_SIZE - 1))
 #define UP(x)    DOWN((x) + PAGE_SIZE - 1)
@@ -43,7 +44,8 @@ static struct list *find(struct vm *vm, uint32_t addr)
 }
 
 static int add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
-               const char *src, uint32_t srclen)
+               const char *src, struct vnode *vn, uint32_t pg,
+               uint32_t srclen)
 {
     struct list *p = find(vm, lo);
     struct region *r;
@@ -57,19 +59,23 @@ static int add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
     r->hi = lo + len;
     r->prot = prot;
     r->src = src;
+    r->vn = vn;
+    r->pg = pg;
+    if (vn)
+        vnode_ref(vn);
     r->srclen = srclen;
     list_before(p, &r->node);
     return 0;
 }
 
 int vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
-           const char *src, uint32_t srclen)
+           const char *src, struct vnode *vn, uint32_t pg, uint32_t srclen)
 {
     int r;
     if (!range_ok(lo, &len))
         return NK_E_ARG;
     mutex_lock(&vm->lock);
-    r = add(vm, lo, len, prot, src, srclen);
+    r = add(vm, lo, len, prot, src, vn, pg, srclen);
     mutex_unlock(&vm->lock);
     return r;
 }
@@ -90,7 +96,7 @@ int32_t vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
             at = (reg(p)->hi + GRAIN - 1) & ~(GRAIN - 1);
         }
     if (at < USER_HI && len <= USER_HI - at)
-        r = add(vm, at, len, prot, 0, 0);
+        r = add(vm, at, len, prot, 0, 0, 0, 0);
     mutex_unlock(&vm->lock);
     return r < 0 ? r : (int32_t)at;
 }
@@ -109,9 +115,13 @@ static int split(struct vm *vm, uint32_t addr)
         return NK_E_NOMEM;
     memcpy(n, r, sizeof *n);
     n->lo = r->hi = addr;
-    if (n->src) {
+    if (n->src || n->vn) {
         uint32_t d = addr - r->lo;
-        n->src += d;
+        if (n->src)
+            n->src += d;
+        else
+            vnode_ref(n->vn);
+        n->pg += d >> PAGE_SHIFT;
         n->srclen = n->srclen > d ? n->srclen - d : 0;
         if (r->srclen > d)
             r->srclen = d;
@@ -120,16 +130,24 @@ static int split(struct vm *vm, uint32_t addr)
     return 0;
 }
 
-static void drop_pages(struct vm *vm, uint32_t lo, uint32_t hi)
+/* Bereich samt seinen Seiten */
+static void drop(struct vm *vm, struct region *r)
 {
+    uint32_t lo = r->lo, hi = r->hi;
     while ((lo = hal_as_next(&vm->as, lo, hi)) < hi) {
         unsigned fl;
         uint32_t phys = hal_as_get(&vm->as, lo, &fl);
         hal_as_clear(&vm->as, lo);
         if (!(fl & HP_SHARED))
             page_free(phys);
+        else if (r->vn)
+            cache_put_idx(r->vn, r->pg + ((lo - r->lo) >> PAGE_SHIFT));
         lo += PAGE_SIZE;
     }
+    if (r->vn)
+        vnode_put(r->vn);
+    list_del(&r->node);
+    kfree(r);
 }
 
 /* [lo, hi) vollstaendig belegt? Luecken sind ein Fehler des Rufers. */
@@ -157,10 +175,8 @@ int vm_free(struct vm *vm, uint32_t addr, uint32_t len)
         for (p = find(vm, addr); p != &vm->regions && reg(p)->lo < addr + len;
              p = next) {
             next = p->next;
-            list_del(p);
-            kfree(reg(p));
+            drop(vm, reg(p));
         }
-        drop_pages(vm, addr, addr + len);
         hal_as_trim(&vm->as, addr, addr + len);
     }
     mutex_unlock(&vm->lock);
@@ -197,12 +213,30 @@ int vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
     return r;
 }
 
+/* Seite des Abbilds, off Byte hinter r->lo; bei Dateien gehalten (*cp) */
+static int image_page(struct region *r, uint32_t off, uint32_t *phys,
+                      struct cpage **cp)
+{
+    int rc;
+    *cp = 0;
+    if (r->src) {
+        *phys = hal_v2p(r->src + off);
+        return 0;
+    }
+    rc = cache_get(r->vn, r->pg + (off >> PAGE_SHIFT), cp);
+    if (!rc)
+        *phys = (*cp)->phys;
+    return rc;
+}
+
 int vm_fault(struct vm *vm, uint32_t addr, int write)
 {
     struct list *p;
     struct region *r;
-    uint32_t page = DOWN(addr), phys, off;
+    struct cpage *cp = 0;               /* hier geholt, noch abzugeben */
+    uint32_t page = DOWN(addr), phys, off, neu, n = 0;
     unsigned fl;
+    char *v;
     int rc = NK_E_PTR;
 
     mutex_lock(&vm->lock);
@@ -213,19 +247,26 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
     if (!r->prot || (write && !(r->prot & NKP_W)))
         goto out;
     off = page - r->lo;
-    rc = NK_E_NOMEM;
     phys = hal_as_get(&vm->as, page, &fl);
     if (phys == NOPAGE) {
+        fl = 0;
+        if (off < r->srclen) {
+            rc = image_page(r, off, &phys, &cp);
+            if (rc)
+                goto out;
+        }
+        rc = NK_E_NOMEM;
         /* Seite des Abbilds unveraendert zeigen, solange keiner schreibt.
          * Bei Code darf das Ende der Seite auch Fremdes aus derselben Datei
          * enthalten, beschreibbare Seiten brauchen dort Nullen. */
-        if (r->src && !write && off < r->srclen &&
+        if (off < r->srclen && !write &&
             (!(r->prot & NKP_W) || r->srclen - off >= PAGE_SIZE)) {
-            if (hal_as_map(&vm->as, page, hal_v2p(r->src + off), HP_SHARED))
+            if (hal_as_map(&vm->as, page, phys, HP_SHARED)) {
                 rc = 0;
+                cp = 0;                 /* haelt jetzt die Abbildung */
+            }
             goto out;
         }
-        fl = 0;
     } else if (!(fl & HP_SHARED) || !write) {
         /* eigene Seite, Rechte kamen dazu (oder ein anderer Thread war
          * schneller): nur eintragen */
@@ -237,38 +278,34 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
         goto out;
     }
     /* neue eigene Seite: Kopie oder Nullen */
-    {
-        uint32_t neu = page_alloc(), n = 0;
-        char *v;
-        if (neu == NOPAGE)
-            goto out;
-        v = hal_p2v(neu);
-        if (r->src && off < r->srclen) {
-            n = r->srclen - off;
-            if (n > PAGE_SIZE)
-                n = PAGE_SIZE;
-            memcpy(v, r->src + off, n);
-        }
-        memset(v + n, 0, PAGE_SIZE - n);
-        if (!hal_as_map(&vm->as, page, neu, r->prot & NKP_W ? HP_W : 0)) {
-            page_free(neu);
-            goto out;
-        }
-        rc = 0;
+    rc = NK_E_NOMEM;
+    neu = page_alloc();
+    if (neu == NOPAGE)
+        goto out;
+    v = hal_p2v(neu);
+    if (off < r->srclen) {
+        n = r->srclen - off < PAGE_SIZE ? r->srclen - off : PAGE_SIZE;
+        memcpy(v, hal_p2v(phys), n);
     }
+    memset(v + n, 0, PAGE_SIZE - n);
+    if (!hal_as_map(&vm->as, page, neu, r->prot & NKP_W ? HP_W : 0)) {
+        page_free(neu);
+        goto out;
+    }
+    if (fl & HP_SHARED && r->vn)        /* die gezeigte ist abgeloest */
+        cache_put_idx(r->vn, r->pg + (off >> PAGE_SHIFT));
+    rc = 0;
 out:
+    if (cp)
+        cache_put(cp);
     mutex_unlock(&vm->lock);
     return rc;
 }
 
 void vm_destroy(struct vm *vm)          /* niemand benutzt ihn mehr */
 {
-    while (!list_empty(&vm->regions)) {
-        struct region *r = reg(vm->regions.next);
-        drop_pages(vm, r->lo, r->hi);
-        list_del(&r->node);
-        kfree(r);
-    }
+    while (!list_empty(&vm->regions))
+        drop(vm, reg(vm->regions.next));
     hal_as_free(&vm->as);
 }
 

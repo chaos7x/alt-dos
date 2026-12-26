@@ -29,21 +29,24 @@ CF="-std=gnu11 -march=i486 -mtune=i486 -Os -ffreestanding -fno-pic
  -fcf-protection=none -fomit-frame-pointer -fexec-charset=CP437
  -Wall -Wextra -Werror -Iinclude -Ix86 -I$B"
 
-# Programme (Ring 3), eingebettet in den Kernel, bis es Dateien gibt. PTEST
-# nur fuer die Pruefung.
-prog=hallo; [ "$1" != TEST=PROC ] || prog="hallo ptest"
-for f in $prog; do
+python3 ../tools/mkkbl.py $B                    # kbd_gr.h
+
+# Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
+# Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
+# auf der Platte (DTEST nur auf den Testplatten von mkdisk.py).
+for f in shell hallo ptest dtest; do
+    x=; [ $f != shell ] || x=utf.c
     ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
-        -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c -lgcc -o $B/$f.elf
+        -Wl,-z,noexecstack -T prog/prog.ld prog/$f.c $x -lgcc -o $B/$f.elf
     python3 ../tools/cpucheck.py $B/$f.elf
     ${P}strip -s $B/$f.elf
 done
 O=
 for f in x86/entry x86/trap progs; do
-    nasm -f elf32 -I$B/ $([ "$prog" = hallo ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
+    nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main selftest testsched cons print pmem kmem timer sched wait kobj vm proc syscall x86/cpu x86/irq x86/paging x86/user; do
+for f in main selftest testsched cons print pmem kmem timer sched wait kobj vm proc syscall cache blk fat utf drivers/kbd drivers/ide x86/cpu x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
@@ -79,6 +82,8 @@ mformat -H 63 -v AT-DOS7 c:
 python3 ../tools/sysboot.py $HD $((63 * 512)) $B/hdboot.bin
 mcopy $B/ATDOS.SYS c:ATDOS.SYS
 mattrib +r +s +h c:ATDOS.SYS
+mcopy $B/hallo.elf c:HALLO.ELF
+mcopy $B/ptest.elf c:PTEST.ELF
 
 ${P}size $B/kernel.sym
 echo "ATDOS.SYS $N Byte -> $FD, $HD"

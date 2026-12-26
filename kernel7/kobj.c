@@ -5,8 +5,10 @@
  * Handle aufloest, haelt fuer die Dauer des Aufrufs einen eigenen Verweis:
  * schliesst ein anderer Thread es inzwischen, bleibt das Objekt gueltig. */
 #include "proc.h"
+#include "fs.h"
 
-struct kobj console = { .refs = 1, .kind = KO_CONSOLE };
+struct kobj console = { .refs = 1, .kind = KO_CONSOLE,
+                        .wo = &kbd_ready };
 
 void kobj_get(struct kobj *k)
 {
@@ -28,6 +30,8 @@ void kobj_put(struct kobj *k)
             list_del(&m->held);
     }
     hal_irq_restore(f);
+    if (last && k->kind == KO_FILE)
+        vnode_put(((struct file *)k)->vn);
     if (last)
         kfree(k);                       /* k steht ueberall vorn */
 }

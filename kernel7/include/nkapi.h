@@ -37,13 +37,19 @@
 #define NK_CLOCK        16  /* uint64_t * (Mikrosekunden)       0           */
 #define NK_FILTER       17  /* Maske erlaubter Aufrufe          0           */
 #define NK_SYSINFO      18  /* struct nk_sysinfo *              0           */
-#define NK_NCALLS       19
+#define NK_OPEN         19  /* Pfad, Laenge, 0                  Handle      */
+#define NK_READ         20  /* Handle, Puffer, Laenge, Stelle lo, hi  Laenge */
+#define NK_READDIR      21  /* Handle, struct nk_dirent *       0           */
+#define NK_FILEINFO     22  /* Handle, struct nk_fileinfo *     0           */
+#define NK_VOLINFO      23  /* Buchstabe, struct nk_volinfo *   0           */
+#define NK_NCALLS       24
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
 #define NKO_EVENT_AUTO   1  /* weckt einen, ist dann wieder aus */
 #define NKO_SEM          2
 #define NKO_MUTEX        3  /* Freigabe mit NK_SIGNAL */
+#define NKO_BREAK        4  /* das eine Ereignis "Strg+C" der Konsole */
 
 /* NK_WAIT: auf 0 bis 64 Handles (0 = nur schlafen). Ergebnis: Nummer in der
  * Liste, + NK_ABANDONED bei verwaistem Mutex, oder NK_E_TIMEOUT. */
@@ -57,9 +63,53 @@
 #define NKP_W            2
 #define NKP_X            4  /* ohne NX-Bit nur zur Kenntnis */
 
+/* NK_OPEN: "C:\DIR\DATEI", auch mit /, in UTF-8; immer ab dem Laufwerk, das
+ * aktuelle Verzeichnis fuehrt die Bibliothek. Oeffnet Dateien und
+ * Verzeichnisse, bisher nur zum Lesen. */
+#define NK_PATHMAX       1024
+
+/* NK_READ. Datei: ab der angegebenen Stelle, beide Haelften -1 = ab dem
+ * Dateizeiger, der dann weitergeht; 0 = Dateiende. Konsole: wartet auf
+ * Tasten und liefert uint16_t, Laenge in Byte: Zeichen in CP437 oder NKK_*.
+ * Auf die Konsole kann man auch mit NK_WAIT warten. */
+#define NK_POS           0xFFFFFFFFUL
+#define NKK_F1           0x13B  /* bis F10 144h, F11 157h, F12 158h */
+#define NKK_HOME         0x147
+#define NKK_UP           0x148
+#define NKK_PGUP         0x149
+#define NKK_LEFT         0x14B
+#define NKK_RIGHT        0x14D
+#define NKK_END          0x14F
+#define NKK_DOWN         0x150
+#define NKK_PGDN         0x151
+#define NKK_INS          0x152
+#define NKK_DEL          0x153
+
+#define NKA_READONLY     0x01
+#define NKA_HIDDEN       0x02
+#define NKA_SYSTEM       0x04
+#define NKA_DIR          0x10
+#define NKA_ARCHIVE      0x20
+
+struct nk_fileinfo {
+    uint32_t size_lo, size_hi;
+    uint32_t attr;          /* NKA_* */
+    uint32_t mtime;         /* Sekunden seit 1970, bisher Ortszeit */
+};
+struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
+    struct nk_fileinfo i;
+    uint32_t name_len;
+    char name[768];         /* UTF-8, mit 0 am Ende */
+};
+struct nk_volinfo {
+    uint32_t total_kb;
+    char fs[8];
+    char label[12];
+};
+
 #define NK_NSTD          3
 struct nk_start {
-    const char *name;       /* bisher: Name eines mitgeladenen Programms */
+    const char *name;       /* Pfad, oder Name eines mitgeladenen Programms */
     uint32_t    name_len;
     const char *args;
     uint32_t    args_len;   /* bis NK_ARGMAX */
@@ -81,9 +131,11 @@ struct nk_procinfo {
 #define NKS_KILLED       2
 #define NKS_FAULT        3
 #define NK_FAULT_NOMEM   0x100
+#define NK_FAULT_IO      0x101  /* Seite nicht von der Platte zu lesen */
 
 struct nk_sysinfo {
-    uint32_t free_pages, threads, procs, switches;
+    uint32_t free_pages, threads, procs, switches;  /* frei: samt Cache */
+    uint32_t cache_pages, total_pages;
 };
 
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
@@ -96,5 +148,6 @@ struct nk_sysinfo {
 #define NK_E_FORMAT     (-8)    /* kein ausfuehrbares Programm */
 #define NK_E_DENIED     (-9)
 #define NK_E_INTR       (-10)
+#define NK_E_IO         (-11)   /* Datentraeger nicht lesbar oder defekt */
 
 #endif
