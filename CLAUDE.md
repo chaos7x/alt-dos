@@ -43,8 +43,9 @@ dorthin nur Fehlerbehebungen, einzeln per `cherry-pick -x` von `5.x`
 Neue nur auf `5.x`, es zählt zur 5.7.
 
 **5.7 ist freigegeben** (Entscheidung des Nutzers, 26.12.2026: „Beide
-freigeben“): Zweig `5.7`, ein Push dorthin baut per CI das Release `v5.7`
-(`--latest=false`, neueste bleibt die 6.x-Linie), Text in `docs/releases/5.7.md`.
+freigeben“): Zweig `5.7`, Release `v5.7`, Text in `docs/releases/5.7.md`.
+Seit 26.12.2026 steht dort **5.7.1 zur Prüfung**: ein Push baut nur die
+Testfassung `test-5.7.1`, Freigabe erst auf Wort des Nutzers.
 Auf `5.7` nur noch Fehlerbehebungen, erst auf `5.x`, dann per
 `cherry-pick -x`; erst sammeln, dann als 5.7.1 mit Testfassung. Neues nur
 auf `5.x` (5.8).
