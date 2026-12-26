@@ -393,3 +393,6 @@ msgstr "IPCONFIG /WAIT:10 > NUL\r\nLOGON\r\n"
 
 msgid "Administrator"
 msgstr "Administrator"
+
+msgid "CFGEDIT.EXE fehlt (Setup-Diskette 6)."
+msgstr "CFGEDIT.EXE missing (setup disk 6)."

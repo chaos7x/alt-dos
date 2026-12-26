@@ -1673,6 +1673,11 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   nur an, geändert wird nichts. Gruppe „Verwaltung“ und Systemsteuerung,
   „System“, Diskette 6
   (`docs/WERKZEUGE.md` „DEVMGR“).
+- `CFGEDIT` (6.8, 26.12.2026) bearbeitet die CONFIG.SYS im Fenster: ein
+  Eintrag je Zeile mit Kästchen zum Abschalten, Erklärung aus der Datei,
+  ändern, neu, löschen, Reihenfolge; Kommentare bleiben, die alte Fassung
+  wird `CONFIG.BAK`. Gruppe „Verwaltung“ und Systemsteuerung, „System“,
+  Diskette 6 (`docs/WERKZEUGE.md` „CFGEDIT“).
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor. `ATDOS.SYS` schreibt SYS auf Platten am

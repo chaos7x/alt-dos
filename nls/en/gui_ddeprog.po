@@ -52,8 +52,8 @@ msgstr "Cardfile|CARDFILE.EXE||0"
 msgid "Paintbrush|PBRUSH.EXE||0"
 msgstr "Paintbrush|PBRUSH.EXE||0"
 
-msgid "Verwaltung|85|205|430|130|1\000\000\000\000\000\000\000\000\000\000"
-msgstr "Administrative Tools|85|205|430|130|1"
+msgid "Verwaltung|40|205|530|130|1\000\000\000\000\000\000\000\000\000\000"
+msgstr "Administrative Tools|40|205|530|130|1"
 
 msgid "Festplatten-Manager|DISKMAN.EXE||0"
 msgstr "Disk Manager|DISKMAN.EXE||0"

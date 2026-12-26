@@ -1078,3 +1078,38 @@ Geprüft: QEMU (PCI mit RTL8139, SB16, UHCI, dazu AHCI, HD-Audio, e1000 und
 VirtIO ohne Treiber; ISA-Rechner mit 4 MB; 16 und 256 Farben; Maus und
 Tastatur; Englisch) und 86Box (386DX/40, 4 MB, AHA-154xC, NE2000, SB AWE32,
 GD5434, serielle Maus; P3B-F mit Trio3D, AIC-7xxx, RTL8139, UHCI).
+
+## CFGEDIT (6.8, 26.12.2026)
+
+Die CONFIG.SYS im eigenen Fenster bearbeiten (Entscheidung des Nutzers:
+ein Fenster in der Art von MSCONFIG statt eines Zweigs in REGEDIT).
+`apps/task_cfgedit.c`, `CFGEDIT.EXE` in `\DOS`, Diskette 6; Aufruf über
+„CONFIG.SYS“ in der Gruppe „Verwaltung“ des Programm-Managers (neue
+Installationen) oder Systemsteuerung, „System“, „CONFIG.SYS...“.
+
+- **Liste**: ein Eintrag je Zeile mit Kästchen. Abschalten setzt `REM `
+  davor, Einschalten nimmt es weg. Darunter steht die Erklärung, die in
+  der Datei über dem Eintrag steht. Ändern, Neu, Löschen, nach oben und
+  nach unten; abgeschaltete Einträge lassen sich ausblenden.
+- **Tasten**: Leertaste schaltet, Eingabe ändert, Einfg/Entf, Strg+Pfeil
+  verschiebt, F1 zeigt sie.
+- **Die Datei bleibt das Original**: gearbeitet wird im Text
+  (`ctl_cfg.c`), Kommentare, Leerzeilen und Unbekanntes bleiben Byte für
+  Byte. Beim Verschieben wandert die Erklärung mit.
+- **REM-Zeilen**: Als abgeschalteter Eintrag gilt `REM SCHLÜSSELWORT=Wert`
+  mit bekanntem Schlüsselwort, wenn kein erklärender Satz folgt (zwei
+  Leerzeichen, `: `). Wäre eine Zeile so nicht wiederzuerkennen, schreibt
+  CFGEDIT `REM @AUS@ ` davor; für den Kernel ist beides ein Kommentar.
+  Neue Schlüsselwörter in `is_rem()` nachtragen.
+- **Treiberteile** (`REM @TREIBER x@` bis `REM @ENDE@`) schreibt
+  `SETUP /HW` neu. Darum verschiebt CFGEDIT nichts über die Marken und
+  legt neue Zeilen dahinter an.
+- **Speichern**: erst Kopie nach `CONFIG.BAK`, dann die Datei, danach das
+  Angebot zum Neustart. Scheitert das Schreiben, kommt die Kopie zurück.
+  Über 16 KB (Grenze des Kernels) speichert es nicht. Hat ein anderes
+  Programm die Datei inzwischen geändert, fragt es.
+
+Geprüft in QEMU (4 und 8 MB, deutsch und englisch, Tastatur und Maus):
+Dateien vorher und nachher verglichen, Neustart mit geänderter Datei,
+auch mit abgeschaltetem `IDE.SYS`. Reine Programmlogik, daher ohne 86Box.
+Nicht nachgestellt: volle Platte beim Speichern.

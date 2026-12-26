@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_cfgedit.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "CONFIG.SYS bearbeiten"
+msgstr "Edit CONFIG.SYS"
+
+msgid "REM @AUS@ "
+msgstr "REM @AUS@ "
+
+msgid "Zu diesem Eintrag steht keine ErklΣrung in der CONFIG.SYS."
+msgstr "CONFIG.SYS has no explanation for this entry."
+
+msgid "Zeile (NAME=Wert):"
+msgstr "Line (NAME=value):"
+
+msgid "Eine Zeile darf h÷chstens 127 Zeichen haben."
+msgstr "A line can have at most 127 characters."
+
+msgid "So sieht eine Zeile aus: DEVICE=TREIBER.SYS oder SET NAME=Wert."
+msgstr "A line looks like this: DEVICE=DRIVER.SYS or SET NAME=value."
+
+msgid "Die Zeile ist lΣnger als 127 Zeichen. Bitte mit EDIT Σndern."
+msgstr "The line is longer than 127 characters. Please use EDIT."
+
+msgid "Eintrag Σndern"
+msgstr "Edit entry"
+
+msgid "REM @TREIBER "
+msgstr "REM @TREIBER "
+
+msgid "REM @ENDE@"
+msgstr "REM @ENDE@"
+
+msgid "Neuer Eintrag"
+msgstr "New entry"
+
+msgid "Weiter geht es hier nicht: Diesen Teil mit den Treibern verwaltet SETUP /HW. Seine Zeilen bleiben unter sich."
+msgstr "It can't go any further: SETUP /HW manages this part with the drivers. Its lines stay together."
+
+msgid "Die CONFIG.SYS wⁿrde gr÷▀er als 16 KB. Es wurde nichts geΣndert."
+msgstr "CONFIG.SYS would be larger than 16 KB. Nothing was changed."
+
+msgid "Die CONFIG.SYS wurde inzwischen von einem anderen Programm geΣndert. Trotzdem ⁿberschreiben?"
+msgstr "Another program has changed CONFIG.SYS in the meantime. Overwrite it anyway?"
+
+msgid "Die Sicherung CONFIG.BAK lie▀ sich nicht schreiben. Es wurde nichts geΣndert."
+msgstr "The backup CONFIG.BAK could not be written. Nothing was changed."
+
+msgid "Die CONFIG.SYS lie▀ sich nicht schreiben. Die alte Fassung ist wiederhergestellt."
+msgstr "CONFIG.SYS could not be written. The old version has been restored."
+
+msgid "Die CONFIG.SYS lie▀ sich nicht schreiben. Die alte Fassung steht in CONFIG.BAK."
+msgstr "CONFIG.SYS could not be written. The old version is in CONFIG.BAK."
+
+msgid "Die ─nderungen sind nicht gespeichert. Verwerfen?"
+msgstr "The changes have not been saved. Discard?"
+
+msgid ""
+"Leertaste oder Klick auf das KΣstchen: ein- oder abschalten\n"
+"Eingabe oder Doppelklick: Σndern\n"
+"Einfg: neu,  Entf: l÷schen\n"
+"Strg+Pfeil: nach oben oder unten\n"
+"\n"
+"Treiber lΣdt AT-DOS in der Reihenfolge der Zeilen, BASEDEV= zuerst."
+msgstr "Space or click on the box: turn on or off\nEnter or double-click: edit\nIns: new,  Del: delete\nCtrl+arrow: move up or down\n\nAT-DOS loads drivers in the order of the lines, BASEDEV= first."
+
+msgid "CFGEDIT läuft nur in der Oberfläche (GUI); in der Befehlszeile: EDIT \\CONFIG.SYS\r\n"
+msgstr "CFGEDIT runs only in the graphical interface (GUI); use EDIT \\CONFIG.SYS\r\n"
+
+msgid "Die CONFIG.SYS lΣ▀t sich nicht lesen."
+msgstr "CONFIG.SYS could not be read."
+
+msgid "Helv"
+msgstr "Helv"
+
+msgid "CfgEdit"
+msgstr "CfgEdit"
+
+msgid "CfgListe"
+msgstr "CfgListe"
+
+msgid "Abgeschaltete EintrΣge an&zeigen"
+msgstr "Show &disabled entries"
+
+msgid "─&ndern..."
+msgstr "&Edit..."
+
+msgid "&L÷schen"
+msgstr "De&lete"
+
+msgid "Nach &oben"
+msgstr "Move &up"
+
+msgid "Nach un&ten"
+msgstr "Move d&own"
+
+msgid "&Speichern"
+msgstr "&Save"
+
+msgid ""
+"Die CONFIG.SYS ist gespeichert, die alte Fassung hei▀t CONFIG.BAK. Die ─nderungen gelten nach einem Neustart.\n"
+"\n"
+"Startet der Rechner danach nicht richtig: F5 beim Start lΣdt nur die Plattentreiber (BASEDEV=).\n"
+"\n"
+"Jetzt neu starten?"
+msgstr "CONFIG.SYS has been saved, the old version is now CONFIG.BAK. The changes take effect after a restart.\n\nIf the computer then doesn't start properly: F5 at startup loads only the disk drivers.\n\nRestart now?"
+
+msgid "Ein Programm hat das Beenden abgelehnt."
+msgstr "A program has refused to end."
+
+msgid "Ne&u..."
+msgstr "&New..."

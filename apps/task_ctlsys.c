@@ -6,7 +6,8 @@
  * CONTROL.EXE an der Groessengrenze liegt; CONTROL startet es.
  *   CTLSYS SYSTEM     Auslagerungsdatei (SWAPPATH=), Platten-Cache (CACHE=),
  *                     Sprache der Programme (SET LANG=), Knopf zum Geraete-
- *                     Manager (DEVMGR.EXE) - beides nur 6.x
+ *                     Manager (DEVMGR.EXE) und zum Bearbeiten der
+ *                     CONFIG.SYS (CFGEDIT.EXE) - alles nur 6.x
  *   CTLSYS NETZWERK   Zustand der Karten, DHCP erneuern/freigeben; feste
  *                     Adresse, DNS, Firewall, IPv6 in der Zeile
  *                     DEVICE=TCPIP.SYS, Rechnername (/HOST:, HOSTNAME.EXE);
@@ -407,6 +408,12 @@ static long d_sys(HWND h, WORD m, WORD wp, DWORD lp)
             if (GuiWinExec("DEVMGR.EXE", SW_SHOWNORMAL) < 32)
                 warn(h, "Der Ger\xE4te-Manager fehlt (Setup-Diskette 6).", 0);
             return 1;
+        case 52:                        /* zwei Bearbeiter zugleich: nein */
+            if (GuiWinExec("CFGEDIT.EXE", SW_SHOWNORMAL) < 32)
+                warn(h, "CFGEDIT.EXE fehlt (Setup-Diskette 6).", 0);
+            else
+                GuiEndDialog(h, IDCANCEL);
+            return 1;
 #endif
         case IDOK:
             if (!sys_take(h))
@@ -473,7 +480,8 @@ static void a_sys(void)
     y = 162;
 #ifdef CPU386
     DlgItem(&d, 8, 166, 100, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "Sprache der &Programme:");
-    COMBO(110, 164, 80, 50, 40);
+    COMBO(110, 164, 62, 50, 40);
+    DlgItem(&d, 176, 163, 54, 14, 52, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "CON&FIG.SYS...");
     LBL(8, 180, 222, "Programme ohne \xDC" "bersetzung bleiben deutsch.");
     y = 194;
 #endif

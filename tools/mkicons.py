@@ -483,6 +483,22 @@ def i_devmgr():
     return p
 
 
+def i_cfgedit():
+    """CONFIG.SYS bearbeiten: Blatt mit Kaestchen, davor ein Stift"""
+    p = Pic()
+    p.rect(4, 2, 24, 29, WHT, BLK)
+    for i, y in enumerate((5, 11, 17, 23)):     # Zeilen mit Kaestchen
+        p.rect(6, y, 10, y + 4, WHT, BLK)
+        if i != 2:
+            p.line(7, y + 2, 8, y + 3, RED)
+            p.line(8, y + 3, 11, y, RED)
+        p.hline(13, 21 if i % 2 else 19, y + 2, DGRY if i == 2 else DBLU)
+    for i in range(12):                         # Stift
+        p.line(29 - i, 13 + i, 31 - i, 15 + i, BLK if i in (0, 11) else YEL)
+    p.rect(17, 25, 18, 26, BLK)
+    return p
+
+
 def i_taskmgr():
     """Task-Manager: Fenster mit Auslastungskurve"""
     p = Pic()
@@ -634,7 +650,7 @@ ICONS = {
     'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
-    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'TASKMGR': i_taskmgr,
+    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'TASKMGR': i_taskmgr,
     'WINHELP': i_winhelp,
     'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,
 }

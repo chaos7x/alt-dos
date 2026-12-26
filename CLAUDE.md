@@ -520,7 +520,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   (next_line überspringt REM-Zeilen, preload nur Zeilen, die mit DEVICE/
   IFS beginnen); AHA154X mit DEVICE (DEVICEHIGH nur als Beispiel, es
   wirkt wie DEVICE). Grenze: der Kernel liest höchstens 16 KB (`CFG_MAX`, seit 14.12.2026, vorher 8 KB; darüber Meldung und ohne Treiber; Datei 7,7 KB – Abhilfe unter „Setup mit Hardware-Erkennung“). Neue
-  Schlüsselwörter oder Schalter dort mit eintragen.
+  Schlüsselwörter oder Schalter dort mit eintragen, Schlüsselwörter auch in
+  `is_rem()` von `apps/task_cfgedit.c`.
 - Pfade: der Kernel löst sie je Task auf (aktuelles Laufwerk und Verzeichnis)
   und reicht den IFS-Treibern kanonische Pfade `\DIR\DATEI` weiter.
 - Sektornummern sind 32 Bit (`unsigned long`); Multiplikation mit der
@@ -1125,7 +1126,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), IDC zwischen Treibern, Grenzen, Prüfung |
-| `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
+| `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |
 | `docs/DOSBOX.md` | V86, DPMI, XMS/EMS, virtuelle VGA/SB/MPU/AWE, Maus, Spiele, MS-DOS-Abbilder |

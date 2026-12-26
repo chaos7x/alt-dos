@@ -422,9 +422,10 @@ static void defaults(void)
     def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
     /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen
        Systeminfo und Festplatten-Manager in der Hauptgruppe) */
-    gi = def_grp("Verwaltung\0\0\0\0\0\0\0\0\0\0", 85, 205, 430, 130, 1);
+    gi = def_grp("Verwaltung\0\0\0\0\0\0\0\0\0\0", 40, 205, 530, 130, 1);
     def_item(gi, "Festplatten-Manager", "DISKMAN.EXE", "", 0);
     def_item(gi, "Ger\xE4te-Manager", "DEVMGR.EXE", "", 0);
+    def_item(gi, "CONFIG.SYS", "CFGEDIT.EXE", "", 0);
     def_item(gi, "Task-Manager", "TASKMGR.EXE", "", 0);
     def_item(gi, "Diagnose\0\0\0", "SYSINFO.EXE", "", 0);
     /* Autostart leer wie Windows 3.1 */
