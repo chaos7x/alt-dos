@@ -1688,6 +1688,12 @@ atgui.c), `AtHelp()` in `osfree/w16libc.c`, `WinHelp` hinten in
 Programme von 5.x kürzen. Einzeln lohnt aus `apps/task_winhelp.c`:
 `lay_bar()` nach dem Öffnen (`<<`/`>>` lagen übereinander), Fokus nach
 einem Knopf zurück auf den Text, Buchstabe drückt den Knopf.
+(263) offen – fremde Videoprogramme (26.12.2026, `docs/MULTIMEDIA.md` auf
+`main`): a71fd83e (`HI_NONE`, Texte ab 255 Zeichen), 3c9468b8
+(`FreeResource` verzögert, `GetModuleHandle("TIMER")`; der Port-Teil steht
+in `gui/w16gp.c`, das es hier nicht gibt), 279d266d (mehrere Filme; hier
+ohne Threads, `aud_sel` anpassen), a7f66923, ebc9c27b, d0734286 (nach 261).
+Alles 286-tauglich.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
