@@ -509,6 +509,8 @@ PYEOF
 
 echo "Programme (FX mit DOS-Stub)"
 nasm -f bin tools/stub.asm -o $B/stub.bin
+# derselbe Hinweis fuer NE/PE-Dateien des Systems (sonst setzt wlink seinen ein)
+nasm -f bin -I$B/ tools/nestub.asm -o $B/nestub.exe
 # FAPI.LIB fuer das SDK (sdk/, docs/SDK-DDK.md): puts, Signalweiche, OS/2-
 # Signaturen, Rechnen mit long; 286-Code fuer 5.x und 6.x. Das Pruef-
 # programm libtest.exe bindet sie so ein wie ein fremdes Programm
@@ -736,7 +738,7 @@ nasm -f obj -o $B/gui_w32thk.o gui/w32thk.asm
 # cursor hinter acq: das Segment von menu bis commdlg ist fast voll
 o() { for f in "$@"; do printf "%s" "$c$B/gui_$f.o"; c=,; done; c=; }
 c=
-wlink option quiet format os2 name $B/gui.exe option stack=8192 \
+wlink option quiet format os2 name $B/gui.exe option stub=$B/nestub.exe option stack=8192 \
       option nodefaultlibs option map=$B/gui.map \
       order clname BEGDATA clname DATA clname BSS clname STACK clname CODE \
             clname FAR_DATA clname W16CODE clname W16_DATA \
@@ -752,7 +754,7 @@ wlink option quiet format os2 name $B/gui.exe option stack=8192 \
 # kein Datensegment
 for f in pcl ps; do
     wcc -q -mc -zc -zu -zdp -2 -s -zl -zls -zp1 -d0 -ox -wx -we -wcd=202 -fo=$B/pdr_$f.o pdr/$f.c
-    wlink option quiet format os2 dll name $B/$f.pdr option nodefaultlibs \
+    wlink option quiet format os2 dll name $B/$f.pdr option stub=$B/nestub.exe option nodefaultlibs \
           option map=$B/pdr_$f.map file $B/pdr_$f.o
     if awk '$1=="DGROUP" && $3!="00000000" {e=1} END {exit !e}' $B/pdr_$f.map; then
         echo "FEHLER: $f.pdr hat Daten (Druckmodule ohne Datensegment)"
@@ -788,7 +790,7 @@ for f in str mem ldr file nls misc seh user ut lz w95 lazy; do
     K32OBJ=$K32OBJ,$B/k32$f.o
 done
 python3 tools/w32exp.py gui/w32api.c $B/k32*.o -- win32/*.c win32/*.asm > $B/k32.lnk || exit 1
-wlink option quiet format windows nt dll runtime windows=3.10 name $B/kernel32.dll \
+wlink option quiet format windows nt dll runtime windows=3.10 name $B/kernel32.dll option stub=$B/nestub.exe \
       option nodefaultlibs, offset=0x3F00000 option map=$B/kernel32.map \
       file $K32OBJ @$B/k32.lnk
 python3 tools/petrim.py $B/kernel32.dll || exit 1
@@ -801,7 +803,7 @@ for f in str fmt std io time; do
     CRTOBJ=$CRTOBJ,$B/crt$f.o
 done
 python3 tools/w32exp.py --crt win32/crt/*.c win32/crt/crtasm.asm > $B/crt.lnk || exit 1
-wlink option quiet format windows nt dll runtime windows=3.10 name $B/crtdll.dll \
+wlink option quiet format windows nt dll runtime windows=3.10 name $B/crtdll.dll option stub=$B/nestub.exe \
       option nodefaultlibs, offset=0x3E00000 option map=$B/crtdll.map \
       file $CRTOBJ @$B/crt.lnk libpath $WATCOM/lib386/nt library kernel32.lib
 python3 tools/petrim.py $B/crtdll.dll || exit 1
@@ -814,7 +816,7 @@ for f in main stat tip tool misc img prop view head tab list tree; do
     CCOBJ=$CCOBJ,$B/cc$f.o
 done
 python3 tools/w32exp.py --cc $B/cc*.o -- win32/cctl/*.c > $B/cc.lnk || exit 1
-wlink option quiet format windows nt dll runtime windows=3.10 name $B/comctl32.dll \
+wlink option quiet format windows nt dll runtime windows=3.10 name $B/comctl32.dll option stub=$B/nestub.exe \
       option nodefaultlibs, offset=0x3D00000 option map=$B/comctl32.map \
       file $CCOBJ @$B/cc.lnk libpath $WATCOM/lib386/nt library kernel32.lib,user32.lib,gdi32.lib
 wrc -q -bt=nt -i=$WATCOM/h/nt -i=$WATCOM/h -fo=$B/cc.res win32/cctl/cc.rc $B/comctl32.dll || exit 1
@@ -829,7 +831,7 @@ ol_dll() { # DLL Adresse Bibliotheken Quellen... (Verzeichnis: OL_V)
         OL_O="$OL_O${OL_O:+,}$B/ol_$f.o"; OL_Q="$OL_Q win32/$OL_V/$f.c"
     done
     python3 tools/w32exp.py --ol $(echo $OL_O | tr , ' ') -- $OL_Q > $B/$OL_D.lnk || return 1
-    wlink option quiet format windows nt dll runtime windows=3.10 name $B/$OL_D.dll \
+    wlink option quiet format windows nt dll runtime windows=3.10 name $B/$OL_D.dll option stub=$B/nestub.exe \
           option nodefaultlibs, offset=$OL_A option map=$B/$OL_D.map \
           file $OL_O @$B/$OL_D.lnk libpath $WATCOM/lib386/nt library $OL_L || return 1
     python3 tools/petrim.py $B/$OL_D.dll
@@ -1039,7 +1041,7 @@ for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr netapi; d
     fi
     python3 tools/os2stubs.py $o2M os2/ordinals.txt $o2src $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
     nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
-    wlink option quiet format os2 dll$o2ini name $B/$o2m.dll \
+    wlink option quiet format os2 dll$o2ini name $B/$o2m.dll option stub=$B/nestub.exe \
           option manyautodata, nodefaultlibs, modname=$o2M \
           file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
     O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"

@@ -310,7 +310,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `partplan.c` (CFDISK und der Festplatten-Manager DISKMAN, 24.12.2026,
   ebenda „DISKMAN“). GPT nur über `gptlib.c` bzw. `kernel/gpt.c`, Format
   in `include/gpt.h`; bei `FSI_GPT` nennt `ptype` nur die Art.
-- `tools/` – `stub.asm` (DOS-Stub), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
+- `tools/` – `stub.asm` (DOS-Stub; `nestub.asm` derselbe für NE/PE-Dateien
+  des Systems, neue DLLs mit `option stub=$B/nestub.exe` linken), `mkfx.py` (Abbild + Map -> FX-`.EXE`),
   `mkfx.c` (dasselbe in C fürs SDK, build.sh vergleicht beide – Änderungen
   am Format in beiden),
   `mkkbl.py` (alle Tastaturbelegungen: `.KBL`-Dateien und `kbd_gr.h` für den
