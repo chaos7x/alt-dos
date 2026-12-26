@@ -314,6 +314,7 @@ void GotoCard(int offset)
         MoveTopCard(offset);
     }
     LoadCardToEdit(topcard);
+    SetFocus(hEdit);            /* nach Klick auf die Pfeile weitertippen */
 }
 
 void GotoCardByLetter(char c)
