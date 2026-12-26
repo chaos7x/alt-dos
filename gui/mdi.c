@@ -19,6 +19,7 @@ BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
 BOOL API BringWindowToTop(HWND h);
 WORD API ArrangeIconicWindows(HWND h);
 BOOL API IsIconic(HWND h);
+BOOL API IsZoomed(HWND h);
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
 void API OffsetRect(LPRECT r, short x, short y);
 HMENU API GetMenu(HWND h);
@@ -203,6 +204,15 @@ static void mdi_act(struct mdi *m, HWND h)
         if (ow) {
             ow->need_ncpaint = 1, ow->ncsub = 0, pend_any = 1;
             send_msg(o, WM_MDIACTIVATE, 0, MAKELONG(h, o));
+        }
+        /* war das alte Kind maximiert, wird es das neue und das alte
+           normal, vor WM_MDIACTIVATE(1) - so gemessen in Windows 3.11
+           (von main; im Programm-Manager gefunden, 26.12.2026) */
+        if (m->maxed && ow && IsZoomed(o)) {
+            ShowWindow(h, 3);
+            ShowWindow(o, 4);
+            if ((w = wptr(h)) == 0 || m->act != h)
+                return;
         }
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         send_msg(h, WM_MDIACTIVATE, 1, MAKELONG(h, o));

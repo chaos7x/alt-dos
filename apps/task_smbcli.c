@@ -524,7 +524,7 @@ static int klogin(void)
     cr_cpy(fsk, sc->key, fskl);
     n = krb_gss(sc, rx, KBUF);
     if (!n) {
-        kmsg = "Ticket zu gross.";
+        kmsg = "Ticket zu gro\xE1.";
         return 1;
     }
     cr_zero(BODY, 24);
@@ -2302,7 +2302,7 @@ static const char *sconnect(void)
             o = (o + 8 + dl + 7) & ~7u;
         }
         if (!hs)
-            return "SMB 3.1.1 ohne SHA-512-Vorabpruefung.";
+            return "SMB 3.1.1 ohne SHA-512-Vorabpr\x81" "fung.";
     }
     if (!srv && !view)
         out("Verbunden mit ");

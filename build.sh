@@ -473,7 +473,7 @@ osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
     wrc -q -bt=windows $B/$osf_n.res $B/$osf_n.exe
     rm -f $B/osf_*.o
 }
-osf_app cardfile cardfile "WNDPROC FILEOPENDLGPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
+osf_app cardfile cardfile "WNDPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
 osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
 # je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);

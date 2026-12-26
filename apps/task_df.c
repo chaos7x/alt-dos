@@ -55,7 +55,7 @@ static void one(unsigned d)
     if (FAPI_FAILED(DosQFSInfo(d, &fi)) || (fi.flags & FSI_NOMEDIA))
         return;
     /* Groesse: Sektoren * Bytes je Sektor / 1024 */
-    tot = fi.sectors;
+    tot = fi.sectors == 0xFFFFFFFFUL ? 0 : fi.sectors;  /* CD: unbekannt */
     if (fi.bsize == 512) tot >>= 1;
     else if (fi.bsize == 2048) tot <<= 1;
     else if (fi.bsize == 4096) tot <<= 2;
