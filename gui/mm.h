@@ -170,6 +170,8 @@ WORD  mm_stwrite(WORD sel, WORD off, WORD n);
 /* avi.c: AVI-Wiedergabe fuer MCI avivideo (eine Datei zur Zeit) */
 WORD  av_open(LPCSTR path, DWORD style, int use_style, HWND parent);
 void  av_close(void);
+void  av_use(WORD s);                  /* Film waehlen (mdev.av)         */
+WORD  av_cur(void);
 int   av_feed(void);                    /* Tonthread: Ton nachschieben   */
 void  av_tick(void);                    /* Hauptschleife: Bild zeigen    */
 DWORD av_frames(void);

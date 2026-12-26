@@ -124,7 +124,7 @@
 #define MCI_FORMAT_BYTES        8
 #define MCI_FORMAT_SAMPLES      9
 
-#define NMCI    4
+#define NMCI    8
 #define T_WAVE  1
 #define T_SEQ   2
 #define T_CD    3
@@ -138,6 +138,7 @@ struct mdev {
     WORD  nwnd;                         /* Fenster fuer Benachrichtigung  */
     BYTE  pend;                         /* PLAY wartet auf Benachrichtigung */
     BYTE  rep;                          /* avivideo: play repeat          */
+    WORD  av;                           /* avivideo: sein Film (av_use)   */
     DWORD to;                           /* Ende (intern)                 */
     char  alias[32];
     char  elem[128];
@@ -321,9 +322,16 @@ static void notify(WORD id, WORD wnd, WORD code)
 
 /* ---- Zeit: intern Wave = Byte der Daten, Sequenzer = ms ----------------- */
 static DWORD bps(void) { return (DWORD)S->mw_f.nSamplesPerSec * S->mw_f.nBlockAlign; }
+/* den Film dieses Geraets waehlen (avi.c kennt mehrere) */
+static void avu(struct mdev FAR *d)
+{
+    if (d->type == T_AVI)
+        av_use(d->av);
+}
 static DWORD to_int(struct mdev FAR *d, DWORD v)
 {
     DWORD b = bps();
+    avu(d);
     if (d->type == T_AVI)               /* intern Bilder                 */
         return d->tfmt == MCI_FORMAT_FRAMES ? v :
                (v / av_usf()) * 1000 + (v % av_usf()) * 1000 / av_usf();
@@ -338,6 +346,7 @@ static DWORD to_int(struct mdev FAR *d, DWORD v)
 static DWORD from_int(struct mdev FAR *d, DWORD v)
 {
     DWORD b = bps();
+    avu(d);
     if (d->type == T_AVI)
         return d->tfmt == MCI_FORMAT_FRAMES ? v :
                (v / 1000) * av_usf() + ((v % 1000) * av_usf() + 500) / 1000;
@@ -353,6 +362,7 @@ static DWORD d_len(struct mdev FAR *d)
 {
     if (!d->loaded)
         return 0;
+    avu(d);
     if (d->type == T_AVI)
         return av_frames();
     if (d->mode == 3)
@@ -363,6 +373,7 @@ static DWORD d_pos(struct mdev FAR *d)
 {
     if (!d->loaded)
         return 0;
+    avu(d);
     if (d->type == T_AVI)
         return av_where();
     if (d->mode == 3)
@@ -373,6 +384,7 @@ static void d_halt(struct mdev FAR *d)
 {
     if (d->type == T_CD)                /* CD spielt nach CLOSE weiter    */
         return;                         /* (wie MCICDA)                   */
+    avu(d);
     if (d->type == T_AVI)
         av_halt();
     else if (d->type == T_WAVE && d->mode == 3) {
@@ -400,9 +412,11 @@ static void d_close(WORD id)
         if (d->type == T_WAVE) {
             mr_discard();               /* Zwischendatei der Aufnahme    */
             mw_unload();
-        } else if (d->type == T_AVI)
+        } else if (d->type == T_AVI) {
+            avu(d);
             av_close();
-        else
+            d->av = 0;
+        } else
             sq_unload();
     }
     d->used = 0;
@@ -805,9 +819,9 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
         for (k = 0; k < NMCI; k++)
             if (C->d[k].used && C->d[k].task == own_task() && ieq(C->d[k].alias, al))
                 return MCIERR_DUPLICATE_ALIAS;
-    for (k = 0; k < NMCI; k++)                  /* je Art eine Datei     */
+    for (k = 0; k < NMCI; k++)                  /* je Art eine Datei,    */
         if (C->d[k].used && C->d[k].type == type && C->d[k].loaded && (fl & MCI_OPEN_ELEMENT) &&
-            type != T_CD)
+            type != T_CD && type != T_AVI)      /* nur Filme mehrere     */
             return MCIERR_DEVICE_OPEN;
     for (k = 0; k < NMCI && C->d[k].used; k++)
         ;
@@ -837,8 +851,10 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
         if (r)
             return r;
         d->loaded = 1;
-        if (type == T_AVI)
+        if (type == T_AVI) {
             d->tfmt = MCI_FORMAT_FRAMES;
+            d->av = av_cur();
+        }
     }
     if ((fl & MCI_OPEN_ALIAS) && al)
         fstrncpy(d->alias, al, sizeof(d->alias));
@@ -870,6 +886,7 @@ static DWORD m_play(WORD id, DWORD fl, DWORD FAR *p)
     d_abort(id, MCI_NOTIFY_SUPERSEDED);
     if (d->type == T_AVI && (fl & MCI_DGV_PLAY_REVERSE))
         return MCIERR_UNSUPPORTED_FUNCTION;
+    avu(d);
     r = d->type == T_WAVE ? mw_play(from, to) :
         d->type == T_AVI ? av_play(from, to, (fl & MCI_DGV_PLAY_REPEAT) != 0) : sq_play(from, to);
     if (r)
@@ -888,6 +905,7 @@ static DWORD m_play(WORD id, DWORD fl, DWORD FAR *p)
             mm_pump();
             DosSleep(10);
             mm_lkback(k);
+            avu(d);
         }
         mci_poll();
     }
@@ -1085,7 +1103,10 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
     }
     if (!id || id > NMCI || !DEV(id)->used)
         return MCIERR_INVALID_DEVICE_ID;
+    if (msg < 0x0800)                   /* DRV_QUERYCONFIGURE & Co.: der */
+        return 0;                       /* Treiber hat keinen Dialog     */
     d = DEV(id);
+    avu(d);
     if (d->type == T_CD)
         return cd_cmd(id, msg, fl, p);
     if (!p && msg != MCI_CLOSE && msg != MCI_STOP && msg != MCI_PAUSE &&
@@ -1281,6 +1302,7 @@ void mci_poll(void)
             }
             continue;
         }
+        avu(d);
         if (d->type == T_AVI ? av_playing() : d->type == T_WAVE ? (mw_playing() || !S->mw_done) : !sqe)
             continue;
         if (d->type == T_WAVE)

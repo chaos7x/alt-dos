@@ -12,9 +12,14 @@
  * Ports 70h/71h: Windows laesst das CMOS durch, MSINFO (Word 6 "?"/Info/
  * Systeminfo) liest dort den erweiterten Speicher. Das Programm sieht ein
  * nachgebildetes CMOS (Uhr, Speicher, Ausstattung), Schreiben wird
- * verworfen. Nur IN/OUT AL mit imm8 oder DX. CLI und STI laufen unter
+ * verworfen. Nur IN/OUT mit imm8 oder DX. CLI und STI laufen unter
  * Windows ebenfalls; hier tun sie nichts (Treiber gibt es nicht, und der
  * Taktgeber darf nicht stehen bleiben).
+ *
+ * Alle uebrigen Ports antworten wie ein leerer Steckplatz: IN liefert
+ * FFh, OUT verpufft. Windows laesst sie zur Hardware durch; QuickTime
+ * 2.1.2 (QTHVWD.QTC) sucht dort beim Start nach bekannten Grafikchips
+ * und nimmt ohne Treffer den Weg ueber GDI.
  *
  * Alles andere geht zurueck: SEG_GPHND CX = 1, dann behandelt der Kernel
  * den Fehler als Ausnahme (gui_xcpt).
@@ -224,16 +229,24 @@ static int gp_priv(struct gpfr FAR *f)
         f->ip++;
         return 1;
     }
-    if (op == 0xE4 || op == 0xE6) {
+    if (op >= 0xE4 && op <= 0xE7) {
         if (!gp_rd(f->cs, f->ip + 1, 1, &port))
             return 0;
         len = 2;
-    } else if (op == 0xEC || op == 0xEE)
+    } else if (op >= 0xEC && op <= 0xEF)
         port = REG(f, R_DX);
     else
         return 0;
-    if (port != 0x70 && port != 0x71)
-        return 0;
+    if ((op & 1) || (port != 0x70 && port != 0x71)) {
+        if (!(op & 2)) {                /* IN AX bzw. IN AL               */
+            if (op & 1)
+                REG(f, R_AX) = 0xFFFF;
+            else
+                *(BYTE FAR *)&REG(f, R_AX) = 0xFF;
+        }
+        f->ip += len;
+        return 1;
+    }
     if (op & 2) {                       /* OUT                            */
         if (port == 0x70)
             cm_ix = (BYTE)(REG(f, R_AX) & 0x7F);

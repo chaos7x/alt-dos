@@ -333,6 +333,11 @@ void  exp_rescan(void);                         /* OLE 2: echte DLLs neu suchen 
    "WORKLIB2.DLL nicht gefunden") */
 #define HM1     33
 #define IS_HMOD(h) ((h) >= HM1 && (h) < HM1 + NMOD)
+/* "Gestartet" ohne eigene Instanz (FX-Programm, REGEDIT /S eingebaut, DDE):
+   groesser als 32, aber weder Modul noch Selektor. Frueher 33 = HM1, also
+   das erste geladene Modul: das Setup von Video fuer Windows 1.1 wartete mit
+   GetModuleUsage(33) ewig auf das Ende von REGEDIT (26.12.2026) */
+#define HI_NONE 0x7FF1
 /* GWL_/GCL_WNDPROC fuer Win16-Programme: Fernprozeduren (gsrv.c) als
    aufrufbare Adresse (k16x.c proc_out) und zurueck */
 DWORD proc_out(DWORD p);
@@ -572,7 +577,7 @@ short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
 struct wnd FAR *wptr(HWND h);
-void  w_settext(struct wnd FAR *w, LPCSTR s);      /* Fenstertext (bis 255) */
+void  w_settext(struct wnd FAR *w, LPCSTR s);      /* Fenstertext           */
 LPCSTR w_text(struct wnd FAR *w);
 void user_init(void);
 void user_input(void);           /* Maus/Tastatur abholen, zustellen   */

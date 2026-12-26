@@ -14,6 +14,9 @@
  * Treiber aus SYSTEM.INI [Drivers] VIDC.xxxx (idrv.c). Verdichten koennen
  * nur fremde. AVI spielt MCI (gui/avi.c), MCIWnd steht in mciwnd.c.
  *
+ * Aufnahme (video*): es gibt keine Aufnahmekarte, die Funktionen melden
+ * das nur. Ohne sie endete ein Programm, das bloss danach fragt.
+ *
  * Ordinalzahlen aus der Exportliste von Wine (dlls/msvideo.dll16, nur
  * nachgelesen); Verhalten nach der Doku des Video-for-Windows-SDK.
  * Liegt eine MSVIDEO.DLL im Suchweg, geht sie vor (exports.c, wie OLE).
@@ -1118,3 +1121,58 @@ BOOL API GetOpenFileName(BYTE FAR *o);
 BOOL API GetSaveFileName(BYTE FAR *o);
 BOOL API GetOpenFileNamePreview(BYTE FAR *o) { return GetOpenFileName(o); }
 BOOL API GetSaveFileNamePreview(BYTE FAR *o) { return GetSaveFileName(o); }
+
+/* ----- Aufnahme: keine Karte da ----------------------------------------- */
+#define DV_NOHANDLE     5               /* MMSYSERR_INVALHANDLE           */
+#define DV_NOTDETECTED  7               /* DV_ERR_NOTDETECTED             */
+/* 0 vorn: davor liegt eine Tabelle, tools/nls.py braucht den Textanfang */
+static const char __far k_vnone[] = "\0Kein Ger\xE4t zur Videoaufnahme.";
+DWORD API VideoGetNumDevs(void) { return 0; }
+WORD  API VideoCapDriverDescAndVer(WORD i, LPSTR d, WORD nd, LPSTR v, WORD nv)
+{
+    (void)i;
+    if (SELOF(d) && nd) *d = 0;
+    if (SELOF(v) && nv) *v = 0;
+    return DV_NOTDETECTED;
+}
+DWORD API VideoGetErrorText(WORD h, WORD e, LPSTR s, WORD n)
+{
+    WORD i;
+    (void)h; (void)e;
+    if (!SELOF(s) || !n)
+        return DV_NOHANDLE;
+    for (i = 0; i + 1 < n && k_vnone[i + 1]; i++)
+        s[i] = k_vnone[i + 1];
+    s[i] = 0;
+    return 0;
+}
+DWORD API VideoOpen(WORD FAR *ph, DWORD dev, DWORD fl)
+{
+    (void)dev; (void)fl;
+    if (SELOF(ph))
+        *ph = 0;
+    return DV_NOTDETECTED;
+}
+/* alle uebrigen brauchen einen Griff aus videoOpen, den es nie gibt */
+#define VNONE(name, args) DWORD API name args { return DV_NOHANDLE; }
+#pragma disable_message(303)            /* Parameter unbenutzt            */
+VNONE(VideoClose, (WORD h))
+VNONE(VideoDialog, (WORD h, HWND w, DWORD fl))
+VNONE(VideoFrame, (WORD h, LPSTR hdr))
+VNONE(VideoConfigure, (WORD h, WORD msg, DWORD fl, LPSTR r, LPSTR d1, DWORD s1, LPSTR d2, DWORD s2))
+VNONE(VideoConfigureStorage, (WORD h, LPSTR id, DWORD fl))
+VNONE(VideoGetChannelCaps, (WORD h, LPSTR caps, DWORD n))
+VNONE(VideoUpdate, (WORD h, HWND w, HDC dc))
+VNONE(VideoStreamAddBuffer, (WORD h, LPSTR hdr, DWORD n))
+VNONE(VideoStreamFini, (WORD h))
+VNONE(VideoStreamGetError, (WORD h, LPSTR e, LPSTR n))
+VNONE(VideoStreamGetPosition, (WORD h, LPSTR t, DWORD n))
+VNONE(VideoStreamInit, (WORD h, DWORD us, DWORD cb, DWORD inst, DWORD fl))
+VNONE(VideoStreamPrepareHeader, (WORD h, LPSTR hdr, DWORD n))
+VNONE(VideoStreamReset, (WORD h))
+VNONE(VideoStreamStart, (WORD h))
+VNONE(VideoStreamStop, (WORD h))
+VNONE(VideoStreamUnprepareHeader, (WORD h, LPSTR hdr, DWORD n))
+VNONE(VideoStreamAllocHdrAndBuffer, (WORD h, LPSTR hdr, DWORD n))
+VNONE(VideoStreamFreeHdrAndBuffer, (WORD h, LPSTR hdr))
+VNONE(VideoMessage, (WORD h, WORD msg, DWORD a, DWORD b))

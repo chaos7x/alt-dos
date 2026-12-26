@@ -32,7 +32,8 @@ int w_grow(void)
         if ((s = wg_seg(wx_sel, n, WXN - 16)) != 0) {
             wx_sel = s;
             if ((s = wg_seg(ltx_sel, n, LTXN)) != 0) {
-                ltx_sel = s;
+                ltx_sel = s;            /* Merker langer Texte (w_text)  */
+                fmemset(MKFP(s, ww_n * LTXN), 0, (n - ww_n) * LTXN);
                 ww_n = n;
                 return 1;
             }
@@ -42,6 +43,44 @@ int w_grow(void)
         glogfn(k_wfull, ww_n);          /* Fenster ohne jeden Hinweis    */
     return 0;
 }
+/* Fenstertexte bis 254 Zeichen stehen in einem gemeinsamen Segment,
+   laengere je Fenster in einem eigenen (Selektor in den ersten zwei Bytes,
+   Merker im letzten Byte des Platzes): Windows kennt keine Grenze, das
+   Setup von Video Launch Pad zeigt 260 Zeichen in einem STATIC. Frueher hielt struct wnd zusaetzlich die ersten 63 Zeichen in
+   DGROUP (PowerPoint 4 mit Symbolleisten braucht mehr als 64 Fenster) */
+#define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
+void w_settext(struct wnd FAR *w, LPCSTR s)
+{
+    char FAR *t;
+    WORD n, old = 0, h;
+    if (!s)
+        s = "";
+    if (!ltx_sel)
+        return;
+    t = LTX(w);
+    if (t[LTXN - 1])
+        old = *(WORD FAR *)t;           /* erst am Ende frei: s zeigt    */
+    n = fstrlen(s);                     /* vielleicht hinein             */
+    if (n >= LTXN - 1 && n < 0x8000U && (h = seg_new(n + 1)) != 0) {
+        fmemcpy(MKFP(h, 0), s, n + 1);
+        *(WORD FAR *)t = h;
+        t[LTXN - 1] = 1;
+    } else {
+        fstrncpy(t, s, LTXN - 1);
+        t[LTXN - 1] = 0;
+    }
+    if (old)
+        seg_del(old);
+}
+LPCSTR w_text(struct wnd FAR *w)
+{
+    char FAR *t;
+    if (!ltx_sel)
+        return "";
+    t = LTX(w);
+    return t[LTXN - 1] ? (LPCSTR)MKFP(*(WORD FAR *)t, 0) : (LPCSTR)t;
+}
+
 /* Klassentabelle (user.c) von n auf n + CSTEP Klassen zu sz Byte; der
    Selektor bleibt. Neue Zahl oder 0 */
 #define CSTEP  32
@@ -1138,7 +1177,7 @@ WORD API ShellExecute(HWND h, LPCSTR op, LPCSTR file, LPCSTR par, LPCSTR dir, sh
             fstrncpy(sx_cmd + n, par, sizeof(sx_cmd) - n);
         }
     } else if (dde_doc(file))
-        return 33;
+        return HI_NONE;
     else if (!assoc(file))
         return 31;                              /* SE_ERR_NOASSOC        */
     return WinExec(sx_cmd, show);
@@ -1148,13 +1187,13 @@ WORD API FindExecutable(LPCSTR file, LPCSTR dir, LPSTR res)
     (void)dir;
     if (exe_like(file)) {
         fstrncpy(res, file, FAPI_PATHLEN);
-        return 33;
+        return HI_NONE;
     }
     if (!shell_assoc(file, res, FAPI_PATHLEN)) {
         res[0] = 0;
         return 31;
     }
-    return 33;
+    return HI_NONE;
 }
 
 /* SHELL.FindEnvironmentString: Wert einer Variablen (oder NULL) */

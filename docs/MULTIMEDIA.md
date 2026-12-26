@@ -452,7 +452,8 @@ MCIERR_DUPLICATE_ALIAS. Unter Windows gelten Alias und Gerätename je
 Programm („in dieser Anwendung“). Jetzt ebenso: `m_open` prüft doppelte
 Aliase nur im eigenen Programm, `mciGetDeviceID` (und damit
 mciSendString) findet nur eigene Geräte (`gui/mci.c`). Weil `avi.c`
-nur ein Video zur Zeit kennt, bekommt die zweite Medienwiedergabe bei
+damals nur ein Video zur Zeit kannte (seit 26.12.2026 acht, siehe „Fremde
+Videoprogramme“), bekam die zweite Medienwiedergabe bei
 einem zweiten Video MCIERR_DEVICE_OPEN; MEDIA.EXE sagt dann, dass ein
 anderes Programm schon eine Datei dieser Art geöffnet hat. Prüfung in
 QEMU mit einem Prüflauf aus zwei Programmen (erstes öffnet `vid`, das
@@ -639,5 +640,57 @@ Aufrufe, `D DATEI BIT` schreibt jedes zehnte Bild heraus,
 Bit) und Cinepak ohne einen abweichenden Bildpunkt, bei 16, 24 und 32 Bit
 Ausgabe. MCIWnd in QEMU mit der Maus bedient (4 Bit), DrawDib in 8 und 16 Bit
 angesehen, RUNALL ohne neue Abweichung. In 86Box (386DX/40, 4 MB) läuft die
-Prüfung ohne Fehler. Fremde Programme und
-fremde Videotreiber sind nicht probiert.
+Prüfung ohne Fehler. Fremde Programme: nächster Abschnitt.
+
+### Fremde Videoprogramme (26.12.2026, nur 6.8)
+
+Rund 20 freie Win16-Programme aus den Shareware-Archiven (CICA und Simtel
+bei FUNET und SUNET, dazu Microsofts frei verteilte Laufzeit von Video für
+Windows 1.1) in QEMU bedient (640×480, 256 Farben), nur zum Testen und
+nicht im Repository.
+
+| Programm | Ergebnis |
+|---|---|
+| Setup von Video für Windows 1.1 | läuft durch |
+| QuickTime 2.1.2 | Setup läuft durch, der Movie Player spielt den Beispielfilm |
+| TZ-Video Master (VIDCOMP) | öffnet und spielt mehrere Filme; sein INSTALL.EXE stürzt ab (offen) |
+| AVI Constructor 1.7 | holt Bilder aus einem Film und schreibt einen neuen |
+| Video Launch Pad 3.0 | Setup und Wiedergabe im Fenster |
+| VidLoop Lite 1.3 | Setup und Wiedergabe |
+| MooseCap, JVidCapt | starten, ohne Aufnahmekarte ohne Bild |
+| ScrAVI 5, Animate 1.10, VuePrint 5.1, CU-SeeMe, MCIShow 3.0 | starten, Oberfläche richtig; keinen Film damit abgespielt |
+| Microsoft Media Player 3.15 | startet, öffnet aber keine Datei (offen) |
+| Movie Credits 1.2 | Schutzverletzung in der Laufzeit von Visual Basic 3 (offen) |
+| FreeVue | „Invalid module specified for window“ aus ObjectWindows (offen) |
+| VMPEG 1.7 | Grenze: 32-Bit-Erweiterung Win386 von Watcom braucht DPMI für 32-Bit-Code in Win16-Programmen |
+
+Behoben:
+
+- `WinExec` und Verwandte melden ein gestartetes Programm ohne eigenes
+  Modul als `HI_NONE` (7FF1h) statt 33: das Setup von Video für Windows
+  wartete sonst ewig mit `GetModuleUsage(33)`.
+- Fenstertexte ab 255 Zeichen liegen in einem eigenen Segment
+  (`w_settext` in `gui/user2.c`), vorher abgeschnitten (Lizenztexte).
+- Mehrere Filme zugleich, je Gerät ein Eintrag (`NAV` 8 in `gui/avi.c`,
+  `NMCI` 8 in `gui/mci.c`). Wave und MIDI bleiben je einmal offen.
+- SYSTEM.INI `[mci]` nennt auch WaveAudio und Sequencer, WIN.INI
+  `[mci extensions]` wav, mid, rmi; Nachrichten unter 0800h
+  (`DRV_QUERYCONFIGURE`) an ein offenes Gerät geben 0.
+- Fehlt einem Programm beim Laden eine DLL oder ruft es eine Funktion, die
+  es nicht gibt, sagt das jetzt ein Fenster mit dem Namen der Datei.
+- `FreeResource` gibt kleine Ressourcen erst nach den nächsten vier frei:
+  QuickTime benutzt eine Dialogvorlage danach noch.
+- `IN`/`OUT` auf beliebige Ports in Win16-Programmen: FFh bzw. ohne
+  Wirkung statt Absturz (`gui/w16gp.c`). QuickTime sucht so nach
+  Grafikchips.
+- `GetModuleHandle("TIMER")` liefert MMSYSTEM (Windows lädt TIMER.DRV
+  immer mit). QuickTime schaltet ohne ihn seinen Zeitgeber ab und zeigt
+  kein Bild.
+- Die Aufnahmefunktionen von MSVIDEO (`video*`) melden „kein Gerät“;
+  vorher endete das Programm beim Aufruf.
+- Kombinationsfeld: nach der mit der Maus geöffneten Klappliste kommt
+  `WM_LBUTTONUP`, sonst hielten Delphi-Programme die Maus fest.
+
+Danach RUNALL (16 Farben) ohne ungeklärte Abweichung, VFWTEST und MMTEST
+(`AVI`, `V`) 0 Fehler, zwei Filme mit eigener Medienwiedergabe
+nebeneinander. Nicht in 86Box wiederholt (kein Hardwarezugriff geändert).

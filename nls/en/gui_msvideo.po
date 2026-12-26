@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/msvideo.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Kein Gerät zur Videoaufnahme."
+msgstr "No video capture device."

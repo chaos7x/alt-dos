@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/w16ldr.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "%s wurde beendet: Die Datei %s fehlt."
+msgstr "%s was closed: file %s is missing."
+
+msgid "%s wurde beendet: Das Programm braucht eine Funktion, die es hier nicht gibt."
+msgstr "%s was closed: it needs a function that is not available here."

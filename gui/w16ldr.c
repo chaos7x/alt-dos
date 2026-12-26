@@ -1670,6 +1670,8 @@ static void dep_release(BYTE d)
         w16_free(d);
 }
 
+static char __far ms_dll[13];           /* fehlende DLL (w16_missing)    */
+
 int w16_load(LPCSTR path0)
 {
     int m, s, rc = -1;
@@ -1681,6 +1683,8 @@ int w16_load(LPCSTR path0)
     LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;
     BYTE top = 0;                       /* eigener Platz in ld_name       */
     ds_cache_clear();                   /* neue Codesegmente (call16)     */
+    if (!ld_sp)
+        ms_dll[0] = 0;
     if (ld_sp < NLDS) {                 /* Namen fuer Importe aus dem     */
         WORD j, k = 0, e;               /* ladenden Modul merken: Programm */
         char __far *pn = ld_name[ld_sp]; /* (DLL importiert vom EXE) und  */
@@ -1731,6 +1735,8 @@ int w16_load(LPCSTR path0)
                 q[e] = '.';
                 if (mm < 0) {
                     glogs("DLL fehlt: ", q);
+                    if (!ms_dll[0])
+                        fstrncpy(ms_dll, q, sizeof(ms_dll));
                     continue;
                 }
             }
@@ -2420,9 +2426,21 @@ out:
     return ord;
 }
 
+/* Windows meldet eine fehlende DLL schon beim Start und startet das Programm
+   nicht. Hier laeuft es, bis es sie wirklich braucht; dann sagt die
+   Hauptschleife (xc_msg), woran es lag - vorher verschwand es stumm */
+short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
+static const char __far ms_f1[] =
+    "%s wurde beendet: Die Datei %s fehlt.";
+static const char __far ms_f2[] =
+    "%s wurde beendet: Das Programm braucht eine Funktion, die es hier nicht gibt.";
 void w16_missing(void)
 {
     glog("Aufruf einer fehlenden Win16-Funktion - Programm beendet");
-    if (cur_task >= 0)
+    if (cur_task >= 0) {
+        if (!xc_msg[0])
+            _wsprintf(xc_msg, ms_dll[0] ? ms_f1 : ms_f2, (LPCSTR)wt[cur_task].name,
+                      (LPCSTR)ms_dll);
         task_exit(cur_task, 0xFF);
+    }
 }
