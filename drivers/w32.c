@@ -486,7 +486,7 @@ static void init(void)
     p = scat(p, nm);
     p = scat(p, " (Rev. ");
     p = hex(p, rev, 1);
-    p = scat(p, "), Beschleuniger fuer die Oberflaeche\n");
+    p = scat(p, "), Beschleuniger f\x81r die Oberfl\x84" "che\n");
     dputs(line);
     devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
     r->units = 0;

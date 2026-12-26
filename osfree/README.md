@@ -28,16 +28,22 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
 - `cardfile/cardfile.rc`, `reversi/reversi.rc`: eigenes Symbol aus
   `tools/mkicons.py` (25.12.2026, wie `main`).
 - `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
-  oben abgeschnitten; `cardfile/cardfile.rc`: „Find...“ ohne das
-  Kürzel Strg+F, das es nicht gibt (25.12.2026).
+  oben abgeschnitten (25.12.2026).
+- `cardfile/*` (26.12.2026, Betatest der 5.7): deutsche Texte, Dialoge der
+  COMMDLG, Fenster passend für 640x480; Klick in die Liste zeigt die
+  richtige Karte, Sortierung ohne Groß-/Kleinschreibung, getippter Text
+  geht beim Schließen nicht mehr verloren, Zusammenführen ohne
+  Endlosschleife, Löschen fragt nach, Strg+N/O/S/F; Dateien im Format von
+  Windows 3.1 (schreibt MGC, liest MGC und RRG; Karten mit Bildern oder
+  Objekten lehnt sie ab), Datei als Argument.
 
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
 `wvsprintf`, Zeichenketten, `rand`, `sscanf` für `%lx`) und
 `w16math.asm` (`__I4M`/`__U4M`).
 
-Bekannt: die Programme sind englisch.
+Bekannt: Reversi ist englisch.
 
-Geprüft auf 5.x in QEMU (Oberfläche, 12 MB): Kartei (Karte anlegen,
-speichern), Reversi (Start). Reine Programmlogik, daher kein
-86Box-Lauf.
+Geprüft auf 5.x in 86Box (mr286, 16 MB): Kartei (anlegen, sortieren,
+suchen, ändern, speichern, RRG und MGC öffnen, auch per Doppelklick),
+Reversi (Zug).

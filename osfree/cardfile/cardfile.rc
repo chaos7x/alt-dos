@@ -13,31 +13,31 @@ CARDFILE ICON "CARDFILE.ICO"
 
 MAINMENU MENU
 BEGIN
-    POPUP "&File"
+    POPUP "&Datei"
     BEGIN
-        MENUITEM "&New\tCtrl+N",              IDM_NEW
-        MENUITEM "&Open...\tCtrl+O",         IDM_OPEN
-        MENUITEM "&Save\tCtrl+S",            IDM_SAVE
-        MENUITEM "Save &as...",              IDM_SAVEAS
-        MENUITEM "&Merge...",                IDM_MERGE
+        MENUITEM "&Neu\tStrg+N",              IDM_NEW
+        MENUITEM "Ö&ffnen...\tStrg+O",         IDM_OPEN
+        MENUITEM "&Speichern\tStrg+S",            IDM_SAVE
+        MENUITEM "Speichern &unter...",              IDM_SAVEAS
+        MENUITEM "&Zusammenführen...",                IDM_MERGE
         MENUITEM SEPARATOR
-        MENUITEM "&About...",                IDM_ABOUT
-        MENUITEM "E&xit\tF3",                IDM_EXIT
+        MENUITEM "&Info...",                IDM_ABOUT
+        MENUITEM "&Beenden\tF3",                IDM_EXIT
     END
-    POPUP "&Edit"
+    POPUP "&Bearbeiten"
     BEGIN
-        MENUITEM "&Copy\tCtrl+C",            IDM_COPY
-        MENUITEM "Cu&t\tCtrl+X",            IDM_CUT
-        MENUITEM "&Paste\tCtrl+V",           IDM_PASTE
-        MENUITEM "&Index...\tF6",            IDM_INDEX
+        MENUITEM "&Kopieren\tStrg+C",            IDM_COPY
+        MENUITEM "&Ausschneiden\tStrg+X",            IDM_CUT
+        MENUITEM "&Einfügen\tStrg+V",           IDM_PASTE
+        MENUITEM "&Stichwort...\tF6",            IDM_INDEX
     END
-    POPUP "&Card"
+    POPUP "&Karte"
     BEGIN
-        MENUITEM "&Add...\tF7",              IDM_ADD
-        MENUITEM "&Delete",                  IDM_DELETE
-        MENUITEM "D&uplicate",               IDM_DUP
+        MENUITEM "&Hinzufügen...\tF7",              IDM_ADD
+        MENUITEM "&Löschen...",                  IDM_DELETE
+        MENUITEM "&Duplizieren",               IDM_DUP
     END
-    MENUITEM "F&ind...",                     IDM_FIND
+    MENUITEM "&Suchen...",                     IDM_FIND
 END
 
 /* Àêñåëåðàòîðû */
@@ -46,78 +46,55 @@ BEGIN
     VK_F3,   IDM_EXIT,   VIRTKEY
     VK_F6,   IDM_INDEX,  VIRTKEY
     VK_F7,   IDM_ADD,    VIRTKEY
-    "^S",    IDM_SAVE
-    "^F",    IDM_FIND
-    "^C",    IDM_COPY
-    "^X",    IDM_CUT
-    "^V",    IDM_PASTE
-    "^+C",   SRCH_C      /* Ctrl+Shift+C */
-    "^+V",   SRCH_V
-    "^+X",   SRCH_X
+    "N",    IDM_NEW, CONTROL, VIRTKEY
+    "O",    IDM_OPEN, CONTROL, VIRTKEY
+    "S",    IDM_SAVE, CONTROL, VIRTKEY
+    "F",    IDM_FIND, CONTROL, VIRTKEY
+    "C",    IDM_COPY, CONTROL, VIRTKEY
+    "X",    IDM_CUT, CONTROL, VIRTKEY
+    "V",    IDM_PASTE, CONTROL, VIRTKEY
 END
 
 /* Ñîáñòâåííûé äèàëîã îòêðûòèÿ/ñîõðàíåíèÿ ôàéëîâ */
-FILEOPEN DIALOG 0, 0, 200, 80
+FINDDLG DIALOG 40, 40, 200, 60
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Select File"
+CAPTION "Suchen"
 FONT 8, "Helv"
 BEGIN
-    LTEXT "File &Name:", -1, 5, 10, 40, 12
-    EDITTEXT 500, 50, 8, 100, 12, ES_AUTOHSCROLL
-    DEFPUSHBUTTON "OK", IDOK, 5, 30, 50, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 65, 30, 50, 14
-END
-
-FILESAVE DIALOG 0, 0, 200, 80
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Save File As"
-FONT 8, "Helv"
-BEGIN
-    LTEXT "File &Name:", -1, 5, 10, 40, 12
-    EDITTEXT 500, 50, 8, 100, 12, ES_AUTOHSCROLL
-    DEFPUSHBUTTON "OK", IDOK, 5, 30, 50, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 65, 30, 50, 14
-END
-
-FINDDLG DIALOG 0, 0, 200, 60
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Find"
-FONT 8, "Helv"
-BEGIN
-    LTEXT "Search for:", -1, 5, 10, 40, 12
+    LTEXT "&Suchen nach:", -1, 5, 10, 40, 12
     EDITTEXT IDD_SEARCH, 50, 8, 100, 12, ES_AUTOHSCROLL
     DEFPUSHBUTTON "OK", IDOK, 5, 30, 50, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 65, 30, 50, 14
+    PUSHBUTTON "Abbrechen", IDCANCEL, 65, 30, 50, 14
 END
 
-ADDDLG DIALOG 0, 0, 200, 60
+ADDDLG DIALOG 40, 40, 200, 60
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Add Card"
+CAPTION "Karte hinzufügen"
 FONT 8, "Helv"
 BEGIN
-    LTEXT "Add card:", -1, 5, 10, 40, 12
+    LTEXT "&Stichwort:", -1, 5, 10, 40, 12
     EDITTEXT IDD_ADD, 50, 8, 100, 12, ES_AUTOHSCROLL
     DEFPUSHBUTTON "OK", IDOK, 5, 30, 50, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 65, 30, 50, 14
+    PUSHBUTTON "Abbrechen", IDCANCEL, 65, 30, 50, 14
 END
 
-INDEXDLG DIALOG 0, 0, 200, 60
+INDEXDLG DIALOG 40, 40, 200, 60
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Edit Index"
+CAPTION "Stichwort ändern"
 FONT 8, "Helv"
 BEGIN
-    LTEXT "Index:", -1, 5, 10, 40, 12
+    LTEXT "&Stichwort:", -1, 5, 10, 40, 12
     EDITTEXT IDD_INDEX, 50, 8, 100, 12, ES_AUTOHSCROLL
     DEFPUSHBUTTON "OK", IDOK, 5, 30, 50, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 65, 30, 50, 14
+    PUSHBUTTON "Abbrechen", IDCANCEL, 65, 30, 50, 14
 END
 
-ABOUTDLG DIALOG 0, 0, 150, 70
+ABOUTDLG DIALOG 40, 40, 150, 70
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "About Wincards"
+CAPTION "Info über Kartei"
 FONT 8, "Helv"
 BEGIN
-    CTEXT "Wincards for Windows 3.0", -1, 0, 10, 150, 12
-    CTEXT "Ported from OS/2 Presentation Manager", -1, 0, 25, 150, 12
+    CTEXT "Kartei (Wincards aus osFree)", -1, 0, 10, 150, 12
+    CTEXT "(c) osFree Project, BSD-3-Clause", -1, 0, 25, 150, 12
     DEFPUSHBUTTON "OK", IDOK, 50, 45, 50, 14
 END

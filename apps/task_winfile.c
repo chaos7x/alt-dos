@@ -271,7 +271,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI CRD HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -293,7 +293,9 @@ static int assoc(const char *file, char *cmd, WORD n)
         return 1;
     }
     if (ext_is(file, docs)) {
-        scopy(cmd, ext_is(file, "WAV MID") ? "MPLAYER.EXE" : "NOTEPAD.EXE", n);
+        scopy(cmd, ext_is(file, "WAV MID AVI") ? "MEDIA.EXE" :
+                   ext_is(file, "CRD") ? "CARDFILE.EXE" :
+                   ext_is(file, "HLP") ? "WINHELP.EXE" : "NOTEPAD.EXE", n);
         return 1;
     }
     return 0;
@@ -358,7 +360,8 @@ static void status_text(char *l, char *rt)
         l[0] = up(cwd[0]); l[1] = ':'; l[2] = ' '; l[3] = 0;
         fmtnum(l + 3, fr[1]);
         scat(l, " KB", 100);
-        if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.sectors) {
+        /* CD-Laufwerke am IDE melden keine Groesse (FFFFFFFFh) */
+        if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.sectors && fs.sectors != 0xFFFFFFFFUL) {
             DWORD kb = fs.bsize == 2048 ? fs.sectors << 1 : fs.sectors >> 1;
             scat(l, " von ", 100);
             fmtnum(l + slen(l), kb);
@@ -1547,6 +1550,13 @@ static void cmd_delete(void)
     report("L\xF6schen");
 }
 
+/* Eingabe -> voller Pfad in path: ein Name gilt im Ordner dir, ein Pfad
+   mit Laufwerk oder \ gilt, wie er ist (26.12.2026) */
+static void in_dir(const char *dir, char *in)
+{
+    if (base_name(in) == in || abs_path(in, path))
+        join(path, dir, in, sizeof(path));
+}
 static void cmd_rename(void)
 {
     static char par[FAPI_PATHLEN];
@@ -1564,7 +1574,7 @@ static void cmd_rename(void)
         return;
     GuiAnsiToOem(d1, line);
     parent_of(sl, par);
-    join(path, par, line, sizeof(path));
+    in_dir(par, line);
     if (FAPI_FAILED(DosMove(sl, path)))
         err("Fehler beim Umbenennen einer Datei.");
     dirty(par);
@@ -1581,7 +1591,7 @@ static void cmd_mkdir(void)
     if (!ask("Verzeichnis erstellen", "&Name:", an) || !d1[0])
         return;
     GuiAnsiToOem(d1, line);
-    join(path, cwd, line, sizeof(path));
+    in_dir(cwd, line);
     if (FAPI_FAILED(DosMkDir(path)))
         err("Das Verzeichnis lie\xDF sich nicht erstellen.");
     dirty(cwd);
@@ -1752,6 +1762,16 @@ static void cmd_assoc(void)
         GuiWriteProfile("WIN.INI", "Extensions", ext, 0);
     GuiInvalidateRect(hlist, 0, 1);
 }
+/* Muster ohne Punkt gilt fuer jede Endung, wie bei DIR ("brief*" fand
+   sonst BRIEF.TXT nicht, 26.12.2026) */
+static void anyext(char *p, unsigned max)
+{
+    const char *q;
+    for (q = p; *q; q++)
+        if (*q == '.')
+            return;
+    scat(p, ".*", max);
+}
 /* Dateien auswaehlen nach Muster (Dialog wiederholt bis Schliessen) */
 static void cmd_select(void)
 {
@@ -1772,6 +1792,7 @@ static void cmd_select(void)
         if (dret != 31 && dret != 32)
             break;
         GuiAnsiToOem(d1, line);
+        anyext(line, sizeof(line));
         for (i = 0; i < nent; i++) {
             if (de[i].attr == UPDIR)
                 continue;
@@ -1823,6 +1844,7 @@ static void cmd_search(void)
     if (dbuttons(64, 240, "OK") != IDOK || !d1[0])
         return;
     GuiAnsiToOem(d1, spat);
+    anyext(spat, sizeof(spat));
     GuiAnsiToOem(d2, line);
     if (abs_path(line, start) || !is_dir(start)) {
         err("Der Startordner ist ung\xFCltig.");
@@ -3219,7 +3241,7 @@ static void make_menus(void)
     ap(m, IDM_RUN, "&Ausf\xFChren...");
     ap(m, IDM_ASSOC, "Zuord&nen...");
     ap(m, 0, 0);
-    ap(m, IDM_MAKEDIR, "Ver&zeichnis erstellen...\tUmschalt+Strg+N");
+    ap(m, IDM_MAKEDIR, "Ver&zeichnis erstellen...\tUmsch+Strg+N");
     ap(m, IDM_SEARCH, "&Suchen...\tStrg+F");
     ap(m, IDM_SELECT, "Dateien aus&w\xE4hlen...");
     ap(m, IDM_CMDSHELL, "&Cmd Shell\tStrg+K");

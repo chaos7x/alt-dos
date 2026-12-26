@@ -4,6 +4,31 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+Funde aus dem Betatest der 5.7 (26.12.2026, auch 5.7; 86Box mr286, ohne
+Prüfplan wie ein Nutzer):
+- **Datum**: Das MR BIOS lässt das Jahrhundert im CMOS (32h) auf 19, AT-DOS
+  zeigte dann 1980. `rtc_stamp` nimmt bei Jahren unter 80 das Jahrhundert 20.
+- **CD als Slave** am Kabel der Platte: `IDE.SYS` fand sie nicht, wenn das
+  BIOS vorher auf die Platte zugriff, denn das überschreibt auch die
+  ATAPI-Signatur des Slaves. Bei Status 00h jetzt immer IDENTIFY PACKET
+  DEVICE.
+- **Programm-Manager**: Ist eine Gruppe maximiert, wird es auch die nächste,
+  die man wählt (`mdi_act`, von `main` 02e7ef07).
+- **Dateien**: Doppelklick auf WAV/MID startete `MPLAYER.EXE`, das es nicht
+  gibt (jetzt `MEDIA.EXE`), dazu AVI, CRD und HLP; „Suchen“ ohne Punkt im
+  Muster gilt für jede Endung wie bei `DIR`; Verzeichnis erstellen und
+  Umbenennen nehmen auch ganze Pfade; keine Phantasiegröße bei CDs (auch
+  `DF`); „Umsch+Strg+N“ nicht mehr abgeschnitten.
+- **Notizen** und andere Programme mit `GuiFileDialog`: Speichern hängt die
+  Endung des Filters an.
+- **Kartei**: siehe `osfree/README.md`.
+- Umlaute in Meldungen von CMD, NET, NET1, MD5SUM, RBOX, SMBCLI, W32.SYS und
+  CIRRUS.SYS.
+
+Geprüft: QEMU (RUNALL vorher und nachher bytegleich), 86Box mr286 mit 16 MB
+(alles oben), 4 MB (Start, CMD-Fenster, Dateien, Kompatibilitätsbox),
+Aktualisieren einer 5.6.2 von Disketten.
+
 Funde aus dem Betatest der 6.7 (25.12.2026, wie 6.7 c2f634a3, auch 5.7):
 Alt+Tab, Task-Manager und Strg+Umschalt+Esc holen den offenen Dialog
 (`pop_up`), Symbole (`icon_open`) und minimiertes Vollbild (`RMAX`) zurück,

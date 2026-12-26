@@ -173,7 +173,7 @@ static void load_com(const char *p)
         if (FAPI_FAILED(n) || n == 0)
             break;
         if (len + n > 0xFE00) {
-            puts("Programm zu gross.\r\n");
+            puts("Programm zu gro\xE1.\r\n");
             quit(3);
         }
         for (i = 0; i < n; i++)

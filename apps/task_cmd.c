@@ -2594,7 +2594,7 @@ static void cmd_help(void)
          "                  FOR [/D] [/R] [/L] [/F] %%v IN (Satz) DO, SETLOCAL/ENDLOCAL\n"
          "  a & b, a && b, a || b  nacheinander / nur bei Erfolg / nur bei Fehler\n"
          "  TRUENAME, BREAK, VERIFY, CHCP, CTTY, KEYS [ON|OFF|LIST], LH\n"
-         "  EXIT [n]        Befehlsinterpreter beenden (n = R\x81ckgabewert)\n"
+         "  EXIT [n]        Befehlsinterpreter beenden (n = R\x81" "ckgabewert)\n"
          "Programme in \\DOS (HELP Befehl zeigt die Hilfe dazu):\n"
          "  ANSI ATTRIB CFDISK CHKDSK CHOICE COMP COMPRESS CUT DEFRAG DELTREE DISKCOMP\n"
          "  DISKCOPY EDIT EXPAND FC FDISK FIND FM FORMAT GREP HEAD JOIN KEYB LABEL\n"

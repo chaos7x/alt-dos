@@ -1157,6 +1157,18 @@ BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
     *(DWORD __far *)(c + 8) = ((DWORD)ssel << 16) | fd;
     fd = (fd + nf + 3) & ~1u;
     *(DWORD __far *)(c + 20) = 1;               /* erster Filter           */
+    if (save) {                                 /* Endung wie der 1. Filter */
+        for (i = 0; filter[i] && filter[i] != '|'; i++)
+            ;
+        if (filter[i] && filter[i + 1] == '*' && filter[i + 2] == '.' && filter[i + 3] != '*') {
+            p = FP(fd);
+            for (nf = 0; filter[i + 3 + nf] && filter[i + 3 + nf] != '|'; nf++)
+                p[nf] = (BYTE)filter[i + 3 + nf];
+            p[nf] = 0;
+            *(DWORD __far *)(c + 56) = ((DWORD)ssel << 16) | fd;
+            fd = (fd + nf + 2) & ~1u;
+        }
+    }
     {                                           /* Pfad: Startverzeichnis  */
         WORD k, cut = 0, dl;
         for (k = 0; file[k]; k++)

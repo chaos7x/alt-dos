@@ -529,10 +529,12 @@ static void probe(int ch, int dev)
     s = inp(base + R_STATUS);
     if (s == 0x00) {
         /* ATAPI-Geraete loeschen DRDY nach dem Reset (ATA-4): Status 00h,
-           aber Signatur 14h/EBh im Zylinderregister (86Box ide_isa) */
-        if (inp(base + R_CYL_LO) == 0x14 && inp(base + R_CYL_HI) == 0xEB)
-            goto atapi;
-        return;                             /* kein Geraet              */
+           aber Signatur 14h/EBh im Zylinderregister (86Box ide_isa). Hat
+           das BIOS inzwischen mit der Platte am selben Kanal gearbeitet,
+           ist auch die Signatur ueberschrieben (CD als Slave, MR BIOS auf
+           dem 286, 26.12.2026) - daher immer IDENTIFY PACKET DEVICE:
+           fehlt das Geraet, bleibt der Status 00h */
+        goto atapi;
     }
     if (s == 0xFF || s == 0x7F)
         return;                             /* kein Geraet              */
@@ -557,6 +559,8 @@ static void probe(int ch, int dev)
 atapi:
         outp(base + R_CMD, 0xA1);           /* IDENTIFY PACKET DEVICE   */
         settle(ctl);
+        if (inp(base + R_STATUS) == 0)
+            return;                         /* kein Geraet              */
         if (wait_status(base, ST_DRQ, ST_DRQ, 300))
             return;
         insw_far(base + R_DATA, (void __far *)id, 256);
