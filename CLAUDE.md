@@ -1631,6 +1631,11 @@ und CMD, 26.12.2026): `VW_FRONT`, Umzug losgelöster Programme in
 `task_end` (die leere Sitzung nach `START GUI` dürfte es hier auch geben),
 `GQ_EXEC`/`struct gnexec`, `ex_run` in `gui/gsrv.c`, `gui_kind`/`run_win`
 in `apps/task_cmd.c`; 286-tauglich, den PE-Zweig in `gui_kind` weglassen.
+(254) offen – Nadeldrucker und Druck-DDI 1.1 (main ad652985, 26.12.2026):
+`pdr/dotmatrx.c` (286-Code, `DOTMATRX.PDR`), `include/pdi.h`, `gui/pdi.c`,
+`gui/pdev.h`, `gui/print.c`, `gdi_rowcmy` in `gui/gdi.c`, `gui/ini.c`,
+CONTROL und PRINTMAN (NPRN 7), `tools/nadelbild.py`; Dateiliste und Regeln
+in `docs/DDI.md` auf `main`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
