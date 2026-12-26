@@ -1699,6 +1699,10 @@ Alles 286-tauglich.
 in `apps/awebank.c`, `AWE_STATUS`/`AWE_NAME` in `drivers/awe.h`, Knopf in
 CONTROL „Klang“; das Hilfethema erst mit (262). 286-tauglich gedacht, mit
 `-2` nicht gebaut.
+(265) nichts zu tun – echter Prozessorname im Info-Fenster und in MSD
+(main 0783c6d4, 26.12.2026): `include/cpuname.h` braucht 32-Bit-Register
+(CPUID), alles hinter `#ifdef CPU386`; die Quellen lassen sich unverändert
+übernehmen, hier bleibt „286“ bzw. „386 oder neuer“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
