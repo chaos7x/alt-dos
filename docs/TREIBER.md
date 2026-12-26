@@ -205,8 +205,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   „Mausrad und rechte Maustaste“. Geprüft in QEMU (PS/2, USB) und in 86Box:
   386DX/40 mit serieller Maus, P3B-F mit PS/2- und mit USB-Maus. Falle:
   Die SDL-Fassung von 86Box zählt eine Raste nur als 1/120 (die Qt-Fassung
-  richtig), im Test also `xdotool click --repeat 120`. Das Aufwachen aus
-  dem Schlaf ist nicht geprüft.
+  richtig), im Test also `xdotool click --repeat 120`. Nach
+  `POWER SUSPEND` (echter Schlaf auf dem P3B-F) gehen Rad und rechte Taste
+  weiter.
 
 - Konsolenmaus wie gpm (Wunsch des Nutzers), erledigt: Hat in der
   Vordergrund-Sitzung niemand MouOpen gerufen, gehört die Maus dem Kernel
