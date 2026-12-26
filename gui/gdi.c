@@ -7985,13 +7985,52 @@ static void bm_setbits(struct bmp FAR *b, BYTE bpp, const BYTE FAR *bits)
         }
     }
 }
+/* Stelle j eines Puffers ueber 64 KB: Kacheln im Abstand 8 */
+#define HPJ(p, j) ((BYTE FAR *)MKFP(SELOF(p) + (WORD)(((DWORD)OFFOF(p) + (j)) >> 16) * 8, \
+                                    (WORD)(OFFOF(p) + (WORD)(j))))
+/* Get/SetBitmapBits mit 256 Farben, High und True Color: Zeilen wie im
+   Speicher, bei 256 Farben die Nummern der Plaetze von Windows. Seit 6.8;
+   vorher 0 - der Ablage-Betrachter speicherte ein schwarzes Bild */
+#pragma code_seg("acq_TEXT")
+static DWORD __far bm_bits8(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
+{
+    DWORD k = (DWORD)b->pitch * b->h, i = 0;
+    WORD x, y, m;
+    if (n < k)
+        k = n;
+    for (y = 0; y < b->h && i < k; y++, i += b->pitch) {
+        WORD sh = b->used & 15;
+        BYTE FAR *r = ISBAND(b) ?
+            (BYTE FAR *)MKFP(((WORD FAR *)MKFP(b->sel, 0))[y >> sh], (y & ((1u << sh) - 1)) * b->pitch) :
+            (BYTE FAR *)MKFP(b->sel, y * b->pitch);
+        BYTE FAR *q = HPJ(d, i);
+        m = k - i < b->pitch ? (WORD)(k - i) : b->pitch;
+        for (x = 0; x < m; x++) {
+            if (put)
+                r[x] = b->np == 8 ? pal_w2h(*q) : *q;
+            else
+                *q = b->np == 8 ? pal_h2w(r[x]) : r[x];
+            if (OFFOF(q) == 0xFFFF)
+                q = MKFP(SELOF(q) + 8, 0);
+            else
+                q++;
+        }
+    }
+    return k;
+}
+#pragma code_seg("GDI2_TEXT")
 HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits)
 {
     BYTE np = (BYTE)(planes * bpp == 1 ? 1 : NPC);
     HBITMAP o = bm_new(w, h, np);
     struct bmp FAR *b = bptr(o);
-    if (b && bits)
-        bm_setbits(b, (BYTE)(planes * bpp), bits);
+    if (b && bits) {
+        if (planes == 1 && bpp >= 8 && bpp == np) {     /* wie der Schirm */
+            bmgen++;
+            bm_bits8(b, 0x7FFFFFFFUL, (BYTE FAR *)bits, 1);
+        } else
+            bm_setbits(b, (BYTE)(planes * bpp), bits);
+    }
     return o;
 }
 HBITMAP API CreateBitmapIndirect(const void FAR *lp)
@@ -8023,7 +8062,7 @@ static DWORD bm_bits4(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
             if (put) {
                 for (p = 0; p < 4; p++) {
                     DWORD j = i + (DWORD)p * b->pitch + x;
-                    a[p] = j < k ? d[j] : a[p];
+                    a[p] = j < k ? *HPJ(d, j) : a[p];
                 }
             }
             m = (a[0] & a[1] & a[2] & ~a[3]) | (~a[0] & ~a[1] & ~a[2] & a[3]);
@@ -8032,7 +8071,7 @@ static DWORD bm_bits4(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
                 if (put)
                     q[p][x] = a[p] ^ m;
                 else if (j < k)
-                    d[j] = a[p] ^ m;
+                    *HPJ(d, j) = a[p] ^ m;
             }
         }
         i += (DWORD)b->pitch * 4;
@@ -8044,6 +8083,10 @@ DWORD API SetBitmapBits(HBITMAP o, DWORD n, const void FAR *bits)
     struct bmp FAR *b = bptr(o);
     if (b && b->np == 4 && !ISBAND(b))
         return bm_bits4(b, n, (BYTE FAR *)bits, 1);
+    if (b && b->np >= 8) {
+        bmgen++;
+        return bm_bits8(b, n, (BYTE FAR *)bits, 1);
+    }
     if (!b || b->np != 1)
         return 0;
     bm_setbits(b, 1, bits);
@@ -8127,6 +8170,8 @@ DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits)
     WORD k;
     if (b && b->np == 4 && !ISBAND(b))
         return bm_bits4(b, n, (BYTE FAR *)bits, 0);
+    if (b && b->np >= 8)
+        return bm_bits8(b, n, (BYTE FAR *)bits, 0);
     if (!b || b->np != 1)
         return 0;
     k = b->pitch * b->h;
@@ -9548,7 +9593,7 @@ static void rle_put(BYTE FAR *d, WORD lp, WORD bpp, WORD x, WORD y, BYTE v)
    dib_fill = alle. Streifen fuer Bitmaps ueber 64 KB (LoadBitmap) */
 static void dib_rows(struct bmp FAR *b, WORD w, WORD h, WORD bpp, const BYTE FAR *map,
                      const BYTE FAR *bits, BYTE td, WORD r0, WORD nr);
-static BYTE __far dr_rb[4096];          /* Zeile ueber eine Kachelgrenze */
+static BYTE __far dr_rb[6144];          /* Zeile ueber eine Kachelgrenze */
 /* Nummer des Punkts x einer DIB-Zeile mit 1/4/8 Bit */
 #define DIBK(row, x, bpp) ((bpp) == 8 ? (row)[x] : (bpp) == 4 ? \
     (((x) & 1) ? (row)[(x) >> 1] & 15 : (row)[(x) >> 1] >> 4) : \
@@ -10880,7 +10925,19 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
     if (n > b->h - start)
         n = b->h - start;
     for (i = 0; i < n; i++) {
-        BYTE FAR *row = (BYTE FAR *)bits + mulw(i, lp);
+        /* Puffer ueber 64 KB: Kacheln im Abstand 8, eine Zeile ueber die
+           Kachelgrenze geht ueber ein eigenes Segment (6.8; vorher lief
+           alles ab 64 KB wieder an den Anfang) */
+        DWORD l = (DWORD)OFFOF(bits) + mulw(i, lp);
+        BYTE FAR *ziel = MKFP(SELOF(bits) + (WORD)(l >> 16) * 8, (WORD)l);
+        BYTE FAR *row = ziel;
+        WORD a = (WORD)l + (DWORD)lp > 0x10000UL ? (WORD)(0x10000UL - (WORD)l) : 0, ts = 0;
+        if (a) {
+            if (!(ts = seg_new(lp)))
+                return (short)i;
+            row = MKFP(ts, 0);
+            fmemset(row, 0, lp);
+        }
         y = td ? start + i : b->h - 1 - (start + i);
         for (x = 0; x < b->w; x++) {
             PIX v = bm_px(b, x, y);
@@ -10891,6 +10948,11 @@ short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits,
                 row[x * 3 + 2] = (BYTE)c;
             } else
                 dib_put(row, x, bpp, px_idx(b, v, bpp));
+        }
+        if (a) {
+            fmemcpy(ziel, row, a);
+            fmemcpy(MKFP(SELOF(ziel) + 8, 0), row + a, lp - a);
+            seg_del(ts);
         }
     }
     return (short)n;
