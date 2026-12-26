@@ -49,3 +49,19 @@ MT-32 :: für einen Roland MT-32 am Anschluss
 Eine Klangtabelle tauscht Klänge und ändert ihre Lautstärke. Eine Tastentabelle tauscht Noten, meist für das Schlagzeug. Tabellen, die noch benutzt werden, lassen sich nicht löschen.
 
 Die Wahl gilt ab dem nächsten Abspielen.
+
+@thema CTLAWE Klangbank
+@stichwort AWE32; AWE64; SoundFont; Wavetable; SBK-Dateien; SF2-Dateien; Klangbank
+Die Sound Blaster AWE32 und AWE64 spielen MIDI-Musik mit echten Instrumentenklängen. Dafür brauchen sie eine Klangbank im SoundFont-Format (.SBK oder .SF2). Sie öffnen das Fenster in der [[CONTROL|Systemsteuerung]] unter „Klang“ mit dem Knopf „Klangbank“.
+
+== Bank besorgen
+AT-DOS bringt keine Klangbank mit. SYNTHGM.SBK liegt den Treiberdisketten der Karte bei. Kopieren Sie die Datei nach \DOS\SYSTEM\SFBANK, dann steht sie in der Liste.
+
+Laden :: lädt die gewählte Bank, die vorige wird ersetzt
+Durchsuchen :: lädt eine Bank aus einem anderen Verzeichnis
+Entfernen :: gibt die Bank frei. MIDI geht dann wieder an den MIDI-Anschluss oder die FM-Synthese.
+
+Manche Bänke bringen eigene Klänge mit, die ins RAM der Karte müssen. Reicht es nicht, gehen nur die Klänge aus dem ROM.
+
+== Bei jedem Start
+Die Bank bleibt bis zum Ausschalten in der Karte. Soll sie immer geladen sein, tragen Sie AWELOAD in die AUTOEXEC.CMD ein, bei einer anderen Bank als SYNTHGM.SBK mit deren Namen dahinter.

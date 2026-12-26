@@ -37,6 +37,7 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[CDPLAYER|CD-Spieler]] :: Audio-CDs
 [[SOUNDREC|Klangrecorder]] :: Klänge aufnehmen
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
+[[CTLAWE|Klangbank]] :: Klänge für die AWE32/64 laden
 
 == Rechner verwalten
 [[SYSINFO|Diagnose]] :: was im Rechner steckt

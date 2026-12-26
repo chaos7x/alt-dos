@@ -1663,8 +1663,11 @@ Fehler wie bei `FmOpen`.
 - `r = AweCmd(b, n)`: Klangbank in eine AWE32 laden: `struct fapi_awecmd`,
   dahinter die Daten.
 
-Reihenfolge: `AWE_INFO`, `AWE_RESET`, `AWE_ZONES`, `AWE_PRESETS`,
-`AWE_SAMPLE`, `AWE_DONE`. Danach spielt `MidiWrite` diese Bank.
+Reihenfolge: `AWE_INFO`, `AWE_RESET`, `AWE_SAMPLE`, `AWE_ZONES`,
+`AWE_PRESETS`, `AWE_DONE`. Danach spielt `MidiWrite` diese Bank.
+
+Ab 6.8: `AWE_NAME` merkt sich den Namen der Bank, `AWE_STATUS` füllt
+`struct fapi_awestat` (Speicher der Karte, geladene Bank).
 
 ### DosCdAudio
 

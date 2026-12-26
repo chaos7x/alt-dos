@@ -15,6 +15,7 @@
  *   Desktop, Schriftarten, Cursor  eigenes Programm CTLDESK.EXE (seit 6.8)
  *   Konsole, Dienste  in CTLSYS.EXE, Geraete ruft DEVMGR.EXE (seit 6.8)
  *   MIDI-Mapper  eigenes Programm CTLMIDI.EXE (seit 6.8)
+ *   Klangbank    (Knopf unter Klang) eigenes Programm CTLAWE.EXE (seit 6.8)
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
  *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
@@ -382,6 +383,8 @@ static short cfg_country(WORD code)
     return cfg_save() == CFG_OK;
 }
 
+static void run_app(const char *cmd);
+
 /* ---- Klang -------------------------------------------------------------- */
 /* Wie der Klang der Systemsteuerung von Windows 3.1: links die Ereignisse
    aus WIN.INI [sounds] (Schluessel=Datei,Beschreibung), rechts die
@@ -580,6 +583,8 @@ static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
         k_show(h);
         if (!k_card)
             GuiEnableWindow(GuiGetDlgItem(h, 24), 0);
+        i = AudCaps();
+        GuiEnableWindow(GuiGetDlgItem(h, 25), !FAPI_FAILED((WORD)i) && (i & AUDCAP_AWE));
         return 1;
     }
     if (m == WM_HSCROLL) {
@@ -608,6 +613,10 @@ static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (wp == 24) {
         k_play();
+        return 1;
+    }
+    if (wp == 25) {                             /* Klangbank der AWE32/64 */
+        run_app("CTLAWE.EXE");
         return 1;
     }
     if (wp == IDOK || wp == IDCANCEL) {
@@ -669,6 +678,7 @@ static void a_klang(void)
     DlgItem(&d, 8, 116, 124, 12, 15, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "&Systemkl\xE4nge aktivieren");
     DlgItem(&d, 214, 126, 50, 14, 24, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Test");
+    DlgItem(&d, 150, 126, 60, 14, 25, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Klangbank...");
     DlgItem(&d, 8, 146, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Gesamt:");
     DlgItem(&d, 70, 146, 194, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
     DlgItem(&d, 8, 160, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "D&igital:");

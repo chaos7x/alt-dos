@@ -1094,7 +1094,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   KCODE3 258h); FmOpen meldet dann FAPI_ERR_FULL („kein Platz im Kernel
   für die FM-Register“), AWELOAD „zu viele Zonen oder kein Kernel-
   segment frei“. In 86Box (486, AWE32 ohne PnP) geprüft: AWELOAD, dann
-  IMF und MID.
+  IMF und MID. (Seit 6.8 steht der Kern von AWELOAD in `apps/awebank.c`,
+  gemeinsam mit `CTLAWE.EXE`, `docs/MULTIMEDIA.md` „Stufe 8“.)
   Virtuelle SB, Rest (in QEMU mit SBT.COM geprüft: Mixer 22h zurück-
   lesbar, 24h füllt 1.000 Byte mit 80h und meldet IRQ 5, Mixer 0Eh = 2
   + 14h mit IRQ, 38h/35h + Reset liefert wieder AAh): `vsb` hat `rec`

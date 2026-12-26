@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/awebank.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "phdr"
+msgstr "phdr"
+
+msgid "pbag"
+msgstr "pbag"
+
+msgid "pgen"
+msgstr "pgen"
+
+msgid "inst"
+msgstr "inst"
+
+msgid "ibag"
+msgstr "ibag"
+
+msgid "igen"
+msgstr "igen"
+
+msgid "shdr"
+msgstr "shdr"
+
+msgid "ifil"
+msgstr "ifil"
+
+msgid "smpl"
+msgstr "smpl"
+
+msgid "sfbk"
+msgstr "sfbk"

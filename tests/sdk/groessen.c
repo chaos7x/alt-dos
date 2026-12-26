@@ -83,6 +83,7 @@ G(struct fapi_res, 19);
 G(struct fapi_awecmd, 8);
 G(struct fapi_awezone, 58);
 G(struct fapi_awepre, 6);
+G(struct fapi_awestat, 88);
 G(struct fapi_fmreg, 4);
 G(struct fapi_audfmt, 4);
 G(struct fapi_cacheinfo, 18);

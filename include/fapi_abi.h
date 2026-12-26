@@ -1494,6 +1494,10 @@ struct fapi_awecmd {
 #define AWE_PRESETS         3       /* n struct fapi_awepre (alle auf einmal) */
 #define AWE_SAMPLE          4       /* n Worte ins RAM der Karte ab addr */
 #define AWE_DONE            5       /* Bank fertig: MIDI auf den EMU8000 */
+#define AWE_STATUS          6       /* (6.8) Daten: struct fapi_awestat, wird
+                                       gefuellt                          */
+#define AWE_NAME            7       /* (6.8) n Byte: Dateiname der Bank (OEM)
+                                       fuer AWE_STATUS, vor AWE_DONE     */
 /* Eine Zone: ein Sample mit allen Parametern, schon in EMU8000-Werten
    (AWELOAD rechnet sie aus dem SoundFont um) */
 struct fapi_awezone {
@@ -1517,6 +1521,14 @@ struct fapi_awepre {
     unsigned char  bank, prog;      /* Bank 128 = Schlagzeug             */
     unsigned short first, n;        /* Zonen first .. first + n - 1      */
 };
+struct fapi_awestat {               /* AWE_STATUS                        */
+    unsigned short presets, zones;  /* 0 = keine Bank geladen            */
+    unsigned short flags;           /* AWEF_*                            */
+    unsigned short rsv;
+    char           file[80];        /* "" = unbekannt                    */
+};
+#define AWEF_MPU            1       /* SB16.SYS /MPU: MIDI geht trotz Bank
+                                       an den MPU-401                    */
 #define AUDCAP_PCM          0x01    /* digitaler Ton (AUD_OPEN)          */
 #define AUDCAP_OPL2         0x02
 #define AUDCAP_OPL3         0x04    /* 18 Stimmen, Register 100h-1FFh    */
