@@ -2124,7 +2124,8 @@ static unsigned ne_sel40(int t, struct v86_frame *f)
    Speicher (#GP mit Fehlercode 0 auf IN/OUT). Nachgebildet nur fuer
    Prozesse mit Win16-INT-Handler: OUT 70h merkt den Index, IN 71h liest
    ihn mit CLI am Stueck, IN 70h gibt ihn zurueck, OUT 71h (Schreiben ins
-   CMOS) wird verworfen. Nur IN/OUT AL mit imm8 oder DX. -> 0 erledigt */
+   CMOS) wird verworfen. Nur IN/OUT AL mit imm8 oder DX. CLI/STI (6.7.1)
+   bleiben ohne Wirkung wie unter Windows 3.x (dort virtuell). -> 0 erledigt */
 static unsigned char ne_cmix;
 static unsigned ne_cmos(struct v86_frame *f)
 {
@@ -2133,6 +2134,10 @@ static unsigned ne_cmos(struct v86_frame *f)
     if (xc_lsl(cs) < ip + 1 || ip > 0xFFFDu)
         return 1;
     op = *(unsigned char __far *)MK_FP(cs, ip);
+    if (op == 0xFA || op == 0xFB) {
+        f->r.eip = (f->r.eip & 0xFFFF0000UL) | (unsigned)(ip + 1);
+        return 0;
+    }
     if (op == 0xE4 || op == 0xE6) {
         port = *(unsigned char __far *)MK_FP(cs, ip + 1);
         len = 2;
