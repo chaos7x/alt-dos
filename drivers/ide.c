@@ -882,7 +882,7 @@ static void isa_chan(unsigned char kind, unsigned base, unsigned ctl, unsigned i
     if (s == 0 ? inp(base + R_CYL_LO) != 0x14 || inp(base + R_CYL_HI) != 0xEB
                : (s & (ST_BSY | ST_DRDY | ST_DRQ)) != ST_DRDY)
         return;
-    if (add_chan(kind, base, ctl, irq)) {
+    if (claim(RES_IO, base, 8) != 1 && add_chan(kind, base, ctl, irq)) {
         probe(ch, 0);
         probe(ch, 1);
     }
@@ -922,6 +922,9 @@ static void init(void)
         s = inp(chan[ch].base + R_STATUS);
         if (s == 0xFF || s == 0x7F)         /* Kanal nicht vorhanden    */
             continue;
+        if (claim(RES_IO, chan[ch].base, 8) == 1)
+            continue;       /* IDE.SYS doppelt geladen: die Platten kaemen
+                               sonst zweimal, jede mit eigenem Cache       */
         probe(ch, 0);
         probe(ch, 1);
     }

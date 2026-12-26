@@ -277,6 +277,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Ultra133 TX2 mit `/DMA` (UDMA), Start der Setup-CD am Promise; CMD
     640B auf dem ASUS PCI/I-P5SP4 (Platten ohne LBA). QEMU: PIIX3 wie
     vorher, Weg ohne IDENTIFY (WD1003) mit 00h statt ECh. PCI-Karten im Ruhezustand (APM) sind nicht geprüft.
+    Seit 26.12.2026 gehört ein Kanal dem ersten Treiber, der ihn belegt:
+    Stand `IDE.SYS` doppelt in der CONFIG.SYS, bekam jede Platte zwei
+    Buchstaben mit getrennten Puffern, und Schreiben zerstörte das
+    Dateisystem (86Box).
   - Nicht gemacht: BT-958D (MultiMaster) und QLogic; Wide/synchron an den
     neuen Chips.
   - Dabei gefunden (P5SP4 mit 8 MB, Award 4.51G): INT 15h E820h und E801h
