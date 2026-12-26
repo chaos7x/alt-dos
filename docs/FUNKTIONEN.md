@@ -206,19 +206,20 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
 - Seit 6.8 liegt die Win16-Schicht in `\DOS\SYSTEM\WIN16.DLL` und wird erst
   mit dem ersten Windows-Programm geladen; wer nur eigene Programme benutzt,
   spart rund 300 KB (`docs/GUI-WIN16.md` „WIN16.DLL“)
-- Win32s, Stufe W4 (6.8): 32-Bit-Windows-Programme (PE) laufen über
+- Win32s, Stufe W4 und Netz (6.8): 32-Bit-Windows-Programme (PE) laufen über
   `WIN32S.DLL` und die eigene `KERNEL32.DLL` in einem eigenen, geschützten
   64-MB-Fenster, mit Ausnahmebehandlung und TLS; dazu USER32, GDI32,
   ADVAPI32, SHELL32 und COMDLG32 (rund 460 Funktionen, Dialoge, Menüs,
   Ressourcen), die eigenen `CRTDLL.DLL` und `COMCTL32.DLL` (Statuszeile,
-  Werkzeugleiste, Kurzhinweise, Bildlisten), WINMM, DDEML, Drucken, Haken
+  Werkzeugleiste, Kurzhinweise, Bildlisten, Registerkarten), WINMM, DDEML, Drucken, Haken
   und Universal Thunk. FreeCell, WinImage (Disketten lesen, schreiben,
   formatieren), SPlot und TechGraf laufen, MIDI JukeBox 2 startet. OLE geht
   über `OLE32.DLL`, `OLEAUT32.DLL` und `OLEDLG.DLL` mit dem eingebauten
   OLE 2: 16- und 32-Bit-Programme betten ineinander ein und bearbeiten an
-  Ort und Stelle; Winsock fehlt noch. Prüfprogramme `\DEMO\W32TEST.EXE`,
-  `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE` und
-  `W32OTEST.EXE` (`docs/WIN32S.md`)
+  Ort und Stelle. Ins Netz kommen sie über `WSOCK32.DLL` (NCSA Mosaic 2.1
+  lädt Webseiten). Prüfprogramme `\DEMO\W32TEST.EXE`,
+  `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE`,
+  `W32OTEST.EXE` und `W32NTEST.EXE` (`docs/WIN32S.md`)
 - Die Oberfläche läuft seit 6.6 auch mit 2 MB RAM (mit
   Auslagerungsdatei): der NE-Lader lädt Segment für Segment in den
   auslagerbaren Programmbereich

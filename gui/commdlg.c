@@ -771,6 +771,9 @@ static HWND fr_dlg;
 static WORD fr_msg;
 static BYTE fr_rep;
 static DWORD fr_hook;
+/* Win32s: Felder in die FINDREPLACE des Programms legen -> deren Adresse */
+static DWORD (*fr_out)(void);
+void fr_set32(DWORD (*out)(void)) { fr_out = out; }
 
 static void fr_send(HWND d, WORD flags)
 {
@@ -791,7 +794,7 @@ static void fr_send(HWND d, WORD flags)
     }
     fl |= flags;
     *(DWORD FAR *)(fr + 8) = fl;
-    send_msg(owner, fr_msg, 0, (DWORD)(void FAR *)fr);
+    send_msg(owner, fr_msg, 0, fr_out ? fr_out() : (DWORD)(void FAR *)fr);
 }
 
 static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp)
@@ -848,6 +851,7 @@ static HWND find_dlg(BYTE FAR *f, int rep)
     static WORD sel;
     const BYTE FAR *ours = rep ? dlg_REPLACEDLGORD : dlg_FINDDLGORD, FAR *tpl;
     cderr = 0;
+    fr_out = 0;
     if (fr_dlg && wptr(fr_dlg))
         return fr_dlg;
     fr = f;

@@ -811,6 +811,49 @@ static void zeichnen(void)
 }
 
 /* ---- Rechtecke, Texte, Zwischenablage, Registrierung ------------------------------ */
+/* Metadatei Satz fuer Satz */
+static int CALLBACK satz(HDC dc, HANDLETABLE *t, METARECORD *r, int n, LPARAM lp)
+{
+    long *z = (long *)lp;
+    z[0]++;
+    z[1] = z[1] * 3 + r->rdFunction;
+    z[2] += r->rdSize;
+    z[3] = n;
+    PlayMetaFileRecord(dc, t, r, n);
+    return z[0] < z[4];
+}
+static void metadatei(void)
+{
+    HDC m = CreateMetaFile(0), dc = CreateCompatibleDC(0);
+    HBITMAP b = CreateCompatibleBitmap(GetDC(top), 20, 20);
+    HBRUSH br = CreateSolidBrush(RGB(255, 0, 0));
+    HMETAFILE f;
+    long z[5];
+    SelectObject(m, br);
+    SelectObject(m, GetStockObject(NULL_PEN));
+    Rectangle(m, 2, 2, 12, 12);
+    f = CloseMetaFile(m);
+    SelectObject(dc, b);
+    PatBlt(dc, 0, 0, 20, 20, WHITENESS);
+    memset(z, 0, sizeof(z));
+    z[4] = 100;
+    out("mf.enum", EnumMetaFile(dc, f, satz, (LPARAM)z));
+    out("mf.saetze", z[0]);
+    out("mf.art", z[1]);
+    out("mf.worte", z[2]);
+    out("mf.griffe", z[3]);
+    out("mf.innen", GetPixel(dc, 5, 5));
+    out("mf.aussen", GetPixel(dc, 15, 15));
+    memset(z, 0, sizeof(z));
+    z[4] = 2;
+    out("mf.abbruch", EnumMetaFile(dc, f, satz, (LPARAM)z));
+    out("mf.saetze2", z[0]);
+    DeleteMetaFile(f);
+    DeleteDC(dc);
+    DeleteObject(b);
+    DeleteObject(br);
+}
+
 static void rest(void)
 {
     RECT a, b, r;
@@ -901,6 +944,7 @@ int PASCAL WinMain(HINSTANCE i, HINSTANCE v, LPSTR cmd, int show)
     dialoge();
     menues();
     zeichnen();
+    metadatei();
     rest();
     out("destroy", DestroyWindow(top));
     out("unreg", UnregisterClass("w32uTop", hi));

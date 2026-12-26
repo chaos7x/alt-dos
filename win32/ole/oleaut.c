@@ -95,6 +95,21 @@ OL_(10) OL HRESULT WINAPI VariantCopy(VAR *d, const VAR *s)
     *d = t;
     return S_OK;
 }
+/* Umwandeln nur in dieselbe Art, Typbibliotheken gibt es nicht */
+OL_(12) OL HRESULT WINAPI VariantChangeType(VAR *d, const VAR *s, u16 fl, u16 vt)
+{
+    (void)fl;
+    if (!d || !s)
+        return E_INVALIDARG;
+    return s->vt == vt ? VariantCopy(d, s) : 0x80020005L;       /* DISP_E_TYPEMISMATCH */
+}
+OL_(161) OL HRESULT WINAPI LoadTypeLib(const WCHAR *f, void **pv)
+{
+    (void)f;
+    if (pv)
+        *pv = 0;
+    return 0x80029C4AL;                 /* TYPE_E_CANTLOADLIBRARY         */
+}
 OL_(170) OL u32 WINAPI OaBuildVersion(void) { return 10UL << 16 | 2134; }
 
 BOOL WINAPI OaMain(HINSTANCE h, DWORD why, void *res)

@@ -63,10 +63,10 @@ class PE:
 def vorhanden():
     k32 = PE('build/kernel32.dll').exports()
     da = {('KERNEL32', n) for n in k32}
-    for d in ('CRTDLL', 'COMCTL32', 'OLE32'):
+    for d in ('CRTDLL', 'COMCTL32', 'OLE32', 'VERSION'):
         da |= {(d, n) for n in PE('build/%s.dll' % d.lower()).exports()}
     da |= {('COMCTL32', '#' + n) for n in re.findall(r'^export \w+\.(\d+)=', open('build/cc.lnk').read(), re.M)}
-    for d in ('OLEAUT32', 'OLEDLG'):                # Programme binden sie ueber Nummern
+    for d in ('OLEAUT32', 'OLEDLG', 'WSOCK32'):                # Programme binden sie ueber Nummern
         da |= {(d, '#%d' % n) for n in PE('build/%s.dll' % d.lower()).ordinals()}
     # win32/k32user.c: USER32-Funktionen, die KERNEL32.DLL selbst rechnet
     for n in k32:

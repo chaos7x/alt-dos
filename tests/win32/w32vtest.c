@@ -14,6 +14,8 @@
 #include <wingdi.h>
 #include <winuser.h>
 #include <commctrl.h>
+#include <prsht.h>
+#include <winver.h>
 
 static HANDLE lf;
 static HWND win;
@@ -56,6 +58,7 @@ static void pump(void)
 }
 #define S(h, m, w, l) SendMessageA(h, m, (WPARAM)(w), (LPARAM)(l))
 
+static void sheetmsg(HWND s);
 static LRESULT CALLBACK Main(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
@@ -76,6 +79,9 @@ static LRESULT CALLBACK Main(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_DRAWITEM:
         note(" draw(%d,%x)", ((DRAWITEMSTRUCT *)l)->itemID, ((DRAWITEMSTRUCT *)l)->itemData, 0);
         return TRUE;
+    case WM_USER + 77:
+        sheetmsg((HWND)l);
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -384,6 +390,118 @@ static void misc(HWND st)
     val("lb.drag %d", MakeDragList(lb));
     val("status.id %d", GetDlgCtrlID(st));
 }
+/* PropertySheet: zwei Seiten, ferngesteuert ueber PSM_* */
+static const WORD ptpl[] = {
+    0x0040, 0x40C8, 0, 0, 1, 0, 0, 120, 60, 0, 0, 'S', 'e', 'i', 't', 'e', 0, 8, 'H', 'e', 'l', 'v', 0, 0,
+    0, 0x5081, 0, 0, 10, 10, 60, 12, 100, 0xFFFF, 0x81, 0, 0
+};
+static int plan, abl;                   /* Ablauf; Seite 2 lehnt ab       */
+static BOOL CALLBACK Page(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    int id = (int)GetWindowLongA(h, DWL_USER);
+    if (m == WM_INITDIALOG) {
+        const PROPSHEETPAGEA *p = (const PROPSHEETPAGEA *)l;
+        SetWindowLongA(h, DWL_USER, id = (int)p->lParam);
+        val("ps.init %d fl %lx kind %d feld %d", id, p->dwFlags & 0xFF, (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) != 0,
+            GetDlgItem(h, 100) != 0);
+        if (id == 1) {
+            HWND s = GetParent(h);
+            PostMessageA(s, PSM_CHANGED, (WPARAM)h, 0);
+            PostMessageA(win, WM_USER + 77, 0, (LPARAM)s);
+        }
+        return TRUE;
+    }
+    if (m == WM_NOTIFY) {
+        const PSHNOTIFY *n = (const PSHNOTIFY *)l;
+        val("ps.note %d %d l %d", id, (int)n->hdr.code, n->hdr.code == PSN_APPLY ? (int)n->lParam : 0);
+        if (n->hdr.code == PSN_APPLY && id == 2 && abl) {
+            abl--;
+            SetWindowLongA(h, DWL_MSGRESULT, PSNRET_INVALID);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+static UINT CALLBACK pagecb(HWND h, UINT m, LPPROPSHEETPAGEA p)
+{
+    val("ps.cb %d %d", (int)p->lParam, m);
+    return 1;
+}
+static void sheetmsg(HWND s)            /* aus WM_USER + 77               */
+{
+    HWND a = (HWND)SendMessageA(s, PSM_GETCURRENTPAGEHWND, 0, 0);
+    val("ps.seite %d", a != 0);
+    val("ps.sichtbar %d", IsWindowVisible(s) != 0);
+    if (plan == 0) {
+        val("ps.setcur %d", (int)SendMessageA(s, PSM_SETCURSEL, 1, 0));
+        val("ps.andere %d", (HWND)SendMessageA(s, PSM_GETCURRENTPAGEHWND, 0, 0) != a);
+        val("ps.titel %d", (int)SendMessageA(s, PSM_SETTITLEA, 0, (LPARAM)"Neu") * 0);
+        val("ps.apply %d", (int)SendMessageA(s, PSM_APPLY, 0, 0));
+        val("ps.apply %d", (int)SendMessageA(s, PSM_APPLY, 0, 0));
+        PostMessageA(s, PSM_PRESSBUTTON, PSBTN_OK, 0);
+    } else
+        PostMessageA(s, PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+}
+#define P(i) ((PROPSHEETPAGEA *)(pb + 40 * (i)))
+static void sheet(void)
+{
+    static BYTE pb[40 + sizeof(PROPSHEETPAGEA)];     /* Abstand = dwSize       */
+    static PROPSHEETHEADERA h;
+    HPROPSHEETPAGE hp[2];
+    int i;
+    for (i = 0; i < 2; i++) {
+        P(i)->dwSize = 40;                /* wie Win32s 1.2x                */
+        P(i)->dwFlags = PSP_DLGINDIRECT | PSP_USECALLBACK | (i ? PSP_USETITLE : 0);
+        P(i)->hInstance = GetModuleHandleA(0);
+        P(i)->pResource = (LPCDLGTEMPLATEA)ptpl;
+        P(i)->pszTitle = "Zwei";
+        P(i)->pfnDlgProc = (DLGPROC)Page;
+        P(i)->lParam = i + 1;
+        P(i)->pfnCallback = pagecb;
+    }
+    h.dwSize = 40;
+    h.dwFlags = PSH_PROPSHEETPAGE;
+    h.hwndParent = win;
+    h.hInstance = GetModuleHandleA(0);
+    h.pszCaption = "Blatt";
+    h.nPages = 2;
+    h.ppsp = P(0);
+    abl = 1;
+    val("ps.ok %d", (int)PropertySheetA(&h) > 0);
+    val("ps.frei %d", IsWindowEnabled(win) != 0);
+    plan = 1;
+    h.dwFlags = 0;
+    for (i = 0; i < 2; i++)
+        hp[i] = CreatePropertySheetPageA(P(i));
+    h.phpage = hp;
+    val("ps.cancel %d", (int)PropertySheetA(&h));
+    val("ps.destroy %d", DestroyPropertySheetPage(CreatePropertySheetPageA(P(0))));
+}
+/* VERSION.DLL an der eigenen Datei */
+static void version(void)
+{
+    static char f[260];
+    static BYTE b[2048];
+    DWORD h = 1, n;
+    UINT k = 0;
+    void *q = 0;
+    GetModuleFileNameA(0, f, sizeof(f));
+    n = GetFileVersionInfoSizeA(f, &h);
+    val("ver.size %d h %ld", n > 100 && n < sizeof(b), h);
+    val("ver.info %d", GetFileVersionInfoA(f, 0, sizeof(b), b) != 0);
+    if (VerQueryValueA(b, "\\", &q, &k)) {
+        const VS_FIXEDFILEINFO *v = q;
+        val("ver.fix %d %lx %lx %lx %lx", k, v->dwSignature, v->dwFileVersionMS, v->dwFileVersionLS, v->dwFileType);
+    }
+    if (VerQueryValueA(b, "\\VarFileInfo\\Translation", &q, &k))
+        val("ver.trans %d %lx", k, *(DWORD *)q);
+    if (VerQueryValueA(b, "\\StringFileInfo\\040704E4\\FileDescription", &q, &k))
+        val("ver.text %d '%s'", k, q);
+    if (VerQueryValueA(b, "\\stringfileinfo\\040704e4\\PRODUCTVERSION", &q, &k))
+        val("ver.klein %d '%s'", k, q);
+    val("ver.fehlt %d", VerQueryValueA(b, "\\StringFileInfo\\040704E4\\Nix", &q, &k) != 0);
+    val("ver.ohne %d", (int)GetFileVersionInfoSizeA("gibtsnet.exe", &h));
+}
 void WINAPI start(void)
 {
     static WNDCLASSA c;
@@ -415,6 +533,8 @@ void WINAPI start(void)
     ReleaseDC(win, dc);
     tips();
     misc(st);
+    sheet();
+    version();
     CloseHandle(lf);
     if (show)
         while (GetMessageA(&m, 0, 0, 0)) {

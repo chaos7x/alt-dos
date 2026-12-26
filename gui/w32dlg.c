@@ -14,6 +14,10 @@ short API MulDiv(short a, short b, short c);
 WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 BOOL  API DeleteDC(HDC h);
 BOOL  API PrintDlg(BYTE FAR *p);
+BOOL  API IsWindow(HWND h);
+HWND  API FindText(BYTE FAR *f);
+HWND  API ReplaceText(BYTE FAR *f);
+void  fr_set32(DWORD (*out)(void));
 DWORD API CommDlgExtendedError(void);
 short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n);
 LONG  API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n);
@@ -189,6 +193,59 @@ static DWORD __far __cdecl d_ChooseFont(DWORD p)
     PUT(p, &a, sizeof(a));
     return 1;
 }
+/* Suchen und Ersetzen: das Fenster ist nicht modal, die 16-Bit-Struktur
+   bleibt daher stehen; das Programm bekommt mit "commdlg_FindReplace" die
+   Adresse seiner eigenen. Es gibt nur ein solches Fenster zugleich */
+struct fr32 { DWORD size, owner, inst, fl, what, with; WORD nwhat, nwith; DWORD data, hook, tmpl; };
+static struct { DWORD size; WORD owner, inst; DWORD fl; LPSTR what, with; WORD nwhat, nwith;
+                DWORD data, hook, tmpl; } fr16;
+static DWORD fr_p;
+static char __far fr_txt[2][256];
+static DWORD fr_back(void)
+{
+    struct fr32 a;
+    WORD n;
+    GET(fr_p, &a, sizeof(a));
+    a.fl = (a.fl & 0x3300UL) | (fr16.fl & ~0x3300UL);
+    PUT(fr_p + 12, &a.fl, 4);
+    n = fstrlen(fr_txt[0]) + 1;
+    if (a.what && n <= a.nwhat)
+        PUT(a.what, fr_txt[0], n);
+    n = fstrlen(fr_txt[1]) + 1;
+    if (a.with && n <= a.nwith)
+        PUT(a.with, fr_txt[1], n);
+    return fr_p;
+}
+static DWORD fr_open(DWORD p, int rep)
+{
+    struct fr32 a;
+    HWND h;
+    if (fr_p && fr16.owner && IsWindow(fr16.owner) && (fr16.fl & 0x40) == 0)
+        return 0;
+    GET(p, &a, sizeof(a));
+    fr16.size = sizeof(fr16);
+    fr16.owner = LOWORD(a.owner);
+    fr16.inst = wt[cur_task].hinst;
+    fr16.fl = a.fl & ~0x3340UL;         /* ohne Haken und Vorlagen        */
+    fr16.what = fr_txt[0];
+    fr16.with = fr_txt[1];
+    fr16.nwhat = a.nwhat < 256 ? a.nwhat : 256;
+    fr16.nwith = a.nwith < 256 ? a.nwith : 256;
+    fr_txt[0][0] = fr_txt[1][0] = 0;
+    if (a.what)
+        w32_text(a.what, fr_txt[0], 256);
+    if (a.with)
+        w32_text(a.with, fr_txt[1], 256);
+    fr_p = p;
+    h = rep ? ReplaceText((BYTE FAR *)&fr16) : FindText((BYTE FAR *)&fr16);
+    if (h)
+        fr_set32(fr_back);
+    else
+        fr_p = 0;
+    return h;
+}
+static DWORD __far __cdecl d_FindText(DWORD p) { return fr_open(p, 0); }
+static DWORD __far __cdecl d_ReplaceText(DWORD p) { return fr_open(p, 1); }
 /* DEVMODE und DEVNAMES haben bei 3.1 und Win32 denselben Aufbau (Win32
    haengt Felder an) */
 static WORD to_g16(DWORD h)
@@ -519,6 +576,8 @@ const struct w32imp __far w32_dlgtab[] = {      /* COMDLG32               */
     F("ChooseColorA", d_ChooseColor, 1),
     F("ChooseFontA", d_ChooseFont, 1),
     F("PrintDlgA", d_PrintDlg, 1),
+    F("FindTextA", d_FindText, 1),
+    F("ReplaceTextA", d_ReplaceText, 1),
     F("PageSetupDlgA", d_PageSetupDlg, 1),
     F("CommDlgExtendedError", d_CommDlgExtendedError, 0),
     { 0, 0, 0 }

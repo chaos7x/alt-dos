@@ -41,6 +41,7 @@ struct w32env {
     WORD  utc;                          /* w32ut.c: laufender Aufruf      */
     WORD  mmh, snd;                     /* w32mm.c: Puffer, Klang         */
     DWORD olecb;                        /* w32ole.c: Methoden im Programm */
+    WORD  skb;                          /* w32sock.c: Zwischenpuffer      */
     struct fapi_w32mem m;
 };
 typedef DWORD (__far __cdecl *W32FN)();
@@ -127,6 +128,9 @@ extern const struct w32imp __far w32_ddetab[];
 /* w32ole.c: OLE 2 */
 extern const struct w32imp __far w32_oletab[];
 void w32_ole_end(int t);
+
+/* w32sock.c: Sockets fuer WSOCK32.DLL */
+extern const struct w32imp __far w32_socktab[];
 
 /* w32ut.c: Universal Thunk */
 DWORD __far __cdecl w32_UtReg(DWORD u);

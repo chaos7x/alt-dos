@@ -120,6 +120,24 @@ NOCON(PeekConsoleInputA, (HANDLE h, PINPUT_RECORD r, DWORD n, LPDWORD k))
 NOCON(ReadConsoleInputA, (HANDLE h, PINPUT_RECORD r, DWORD n, LPDWORD k))
 NOCON(ReadConsoleA, (HANDLE h, LPVOID b, DWORD n, LPDWORD k, PCONSOLE_READCONSOLE_CONTROL r))
 NOCON(WriteConsoleA, (HANDLE h, const VOID *b, DWORD n, LPDWORD k, LPVOID r))
+/* Dateien mit Unicode-Namen: wie bei Win32s und Windows 95 nur zum Binden da */
+#define NOWIDE(t, bad, n, args) K32 t WINAPI n args { err(ERROR_CALL_NOT_IMPLEMENTED); return (t)(bad); }
+NOWIDE(BOOL, 0, CreateDirectoryW, (LPCWSTR p, LPSECURITY_ATTRIBUTES s))
+NOWIDE(HANDLE, -1, CreateFileW, (LPCWSTR p, DWORD a, DWORD m, LPSECURITY_ATTRIBUTES s, DWORD c, DWORD f, HANDLE t))
+NOWIDE(BOOL, 0, CreateProcessW, (LPCWSTR p, LPWSTR c, LPSECURITY_ATTRIBUTES a, LPSECURITY_ATTRIBUTES t, BOOL i,
+                                 DWORD f, LPVOID e, LPCWSTR d, LPSTARTUPINFOW s, LPPROCESS_INFORMATION o))
+NOWIDE(BOOL, 0, DeleteFileW, (LPCWSTR p))
+NOWIDE(HANDLE, -1, FindFirstFileW, (LPCWSTR p, LPWIN32_FIND_DATAW d))
+NOWIDE(BOOL, 0, FindNextFileW, (HANDLE h, LPWIN32_FIND_DATAW d))
+NOWIDE(DWORD, 0, GetCurrentDirectoryW, (DWORD n, LPWSTR b))
+NOWIDE(UINT, 0, GetDriveTypeW, (LPCWSTR p))
+NOWIDE(DWORD, -1, GetFileAttributesW, (LPCWSTR p))
+NOWIDE(DWORD, 0, GetFullPathNameW, (LPCWSTR p, DWORD n, LPWSTR b, LPWSTR *f))
+NOWIDE(BOOL, 0, MoveFileW, (LPCWSTR p, LPCWSTR q))
+NOWIDE(BOOL, 0, RemoveDirectoryW, (LPCWSTR p))
+NOWIDE(BOOL, 0, SetCurrentDirectoryW, (LPCWSTR p))
+NOWIDE(BOOL, 0, SetEnvironmentVariableW, (LPCWSTR p, LPCWSTR v))
+NOWIDE(BOOL, 0, SetFileAttributesW, (LPCWSTR p, DWORD a))
 K32 BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE f, BOOL add) { (void)f; (void)add; return TRUE; }
 K32 BOOL WINAPI AllocConsole(void) { return fail(ERROR_ACCESS_DENIED); }
 K32 BOOL WINAPI FreeConsole(void) { return fail(ERROR_INVALID_PARAMETER); }

@@ -209,6 +209,7 @@ static const struct { const char __far *name; const struct w32imp __far *t; } __
     { "MPR", w32_mprtab },
     { "WINSPOOL.DRV", w32_spltab },
     { "W32OLE", w32_oletab },           /* nur fuer OLE32.DLL             */
+    { "W32SOCK", w32_socktab },         /* nur fuer WSOCK32.DLL           */
 };
 
 void __far __cdecl w32_trace(DWORD a0)

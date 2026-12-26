@@ -18,7 +18,8 @@ feste Ordinalzahl.
 
 OLE32, OLEAUT32 und OLEDLG (win32/ole/): "OL ... WINAPI Name(", davor OL_(n)
 fuer eine feste Ordinalzahl, und die Listen P0(Name) bis P7(Name); Importe
-Ot...@n aus W32OLE (gui/w32ole.c).
+Ot...@n aus W32OLE (gui/w32ole.c). WSOCK32 (win32/sock/) ebenso, dort nur
+OtSock aus W32SOCK (gui/w32sock.c).
 
     w32exp.py --crt QUELLE ... > crt.lnk
 
@@ -73,7 +74,7 @@ if sys.argv[1] == '--ol':
     print("option start='%s'" % sym[start])
     for n in sorted(sym):
         if re.match(r'Ot[A-Z]', n):
-            print("import '%s' W32OLE.%s" % (sym[n], n))
+            print("import '%s' %s.%s" % (sym[n], 'W32SOCK' if n == 'OtSock' else 'W32OLE', n))
     sys.exit()
 tab = open(sys.argv[1], encoding='latin-1').read()
 tab = set(re.findall(r'F\("(\w+)"', tab))
@@ -81,7 +82,7 @@ exp = set()
 for f in sys.argv[i + 1:]:
     t = open(f, encoding='latin-1').read()
     exp |= set(re.findall(r'^K32\b[^;{(]*?\bWINAPIV?\s+(\w+)\s*\(', t, re.M))
-    exp |= set(re.findall(r'^NOCON\((\w+)', t, re.M)) | set(re.findall(r'^; K32 (\w+)', t, re.M))
+    exp |= set(re.findall(r'^NOCON\((\w+)', t, re.M)) | set(re.findall(r'^NOWIDE\(\w+, -?\d, (\w+)', t, re.M)) | set(re.findall(r'^; K32 (\w+)', t, re.M))
 fehlt = sorted(exp - set(sym))
 if fehlt:
     sys.exit('w32exp.py: nicht in den Objektdateien: ' + ', '.join(fehlt))

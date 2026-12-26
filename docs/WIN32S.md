@@ -274,8 +274,8 @@ versteckten Fenstern 0.
 **WinImage 2.20 und SPlot 3.1 laufen.** WinImage liest, schreibt und
 formatiert Disketten, das Abbild ist bitgleich. SPlot lässt sich mit seinem
 eigenen Setup einrichten, zeichnet, druckt, zeigt Hilfe und Kurzhinweise.
-Der Umfang des Originals (Win32s 1.30) ist bis auf Winsock, OLE und RICHED32
-abgedeckt.
+Der Umfang des Originals (Win32s 1.30) ist seit W4 und WSOCK32 (26.12.2026) bis auf
+RICHED32 abgedeckt.
 
 ### Die Teile
 
@@ -308,12 +308,11 @@ Setup-Disketten auf Diskette 6.
   Export steht (`tools/w32exp.py --crt`, `--cc`); nennt `tools/w32cov.py` ein
   Loch in USER32 & Co., gilt die Regel aus W2.
 
-**Noch nicht**: `PropertySheet`, Liste, Baum, Karteireiter und Spaltenkopf in
-COMCTL32 (Windows-95-Programme, Office 95); WSOCK32 (kein Prüfstein außer
-Mosaic braucht es); `DLGTEMPLATEEX`/`MENUEX`; Haken und eigene Vorlagen der
+**Noch nicht**: Liste, Baum, Karteireiter und Spaltenkopf in COMCTL32
+(Windows-95-Programme, Office 95); `DLGTEMPLATEEX`/`MENUEX`; Haken und eigene Vorlagen der
 Standarddialoge; Ränder im Dialog „Seite einrichten“; DDE ohne DDEML zwischen
 einem Win32- und einem Win16-Programm (`WM_DDE_…` mit gepacktem `lParam`);
-OLE (W4).
+`PropertySheet` und WSOCK32 kamen am 26.12.2026 dazu (unten).
 
 ### Geprüft
 
@@ -410,6 +409,59 @@ Abweichung.
 
 Dabei gefundene Fehler der Win16-Schicht stehen in `docs/GUI-WIN16.md`
 „Einbetten und überdeckte Kinder“.
+
+## Stand WSOCK32: Netz für 32-Bit-Programme (26.12.2026)
+
+**NCSA Mosaic 2.1 läuft**: Es lädt Seiten mit Bildern über HTTP, folgt Links,
+sucht im Text, zeigt die Seitenansicht und seine 13 Einstellungsseiten. Mit
+4 MB auf dem 386DX/40 ebenso.
+
+### Die Teile
+
+| Datei | Inhalt |
+|---|---|
+| `win32/sock/wsock32.c` | `WSOCK32.DLL` (14 KB): Windows Sockets 1.1 mit den festen Ordinalzahlen, `hostent`/`servent`, Bytefolge und `fd_set` in 32 Bit |
+| `gui/w32sock.c`, `include/w32sock.h` | Übergang in `WIN32S.DLL`: ein Aufruf `OtSock` mit einem Auftragsblock, dahinter das WINSOCK von Win16 (`gui/wsock.c`) |
+| `win32/ver/version.c` | `VERSION.DLL` (5 KB): Versionsdaten aus PE- und NE-Dateien |
+| `win32/cctl/ccprop.c`, `cc.rc` | `PropertySheet` in `COMCTL32.DLL`: Dialog mit Registerkarten, modal und nicht modal |
+
+- **Ein Socket für beide Welten**: 32-Bit-Programme benutzen dieselben Sockets,
+  dieselben Fehler und dieselben Meldungen (`WSAAsyncSelect`) wie
+  Win16-Programme. Fehler stehen wie bei NT in `GetLastError`.
+- **MFC und PropertySheet**: MFC liest die Schrift seiner Seiten aus der
+  Vorlage 1006 (Assistent 1020) von `COMCTL32.DLL`. Fehlt sie, kommt eine
+  zufällige Schrift heraus. Den Rückruf `PSPCB_CREATE` erwartet es direkt vor
+  dem Anlegen der Seite.
+- **Dazu**: `FindText`/`ReplaceText` in COMDLG32 (ein Fenster zugleich),
+  `EnumMetaFile`/`PlayMetaFileRecord`. Die Dateifunktionen mit Unicode-Namen
+  (`CreateFileW` …) sind nur zum Binden da und melden
+  `ERROR_CALL_NOT_IMPLEMENTED`, wie bei Win32s. MSVCRT20.DLL verlangt sie.
+
+**Grenzen**: höchstens 32 Sockets; ein UDP-Paket bis 4096 Byte; keine
+Schleife auf 127.0.0.1; die Datei HOSTS wird nicht gelesen; Adresse zu Namen
+(`gethostbyaddr`) geht nicht; `TransmitFile`, `AcceptEx` und `SO_RCVTIMEO`
+fehlen. `PropertySheet` kennt keine Assistenten (`PSH_WIZARD`) und nennt kein
+Reiter-Fenster. `VariantChangeType` wandelt nichts um.
+
+### Geprüft
+
+| Prüfprogramm | Werte | Sollwerte | Ergebnis |
+|---|---|---|---|
+| `W32NTEST` (WSOCK32) | 105 | Wine 9.0 (`soll-n.txt`) | gleich |
+| `W32VTEST` (dazu PropertySheet, VERSION) | 150 | Wine 9.0 (`soll-v.txt`) | gleich |
+| `W32UTEST` (dazu Metadateien Satz für Satz) | 348 | Wine 9.0 (`soll-u.txt`) | gleich |
+
+`W32NTEST.EXE [Adresse]` braucht eine Gegenstelle: `python3
+tests/win32/gegen.py` auf dem Wirtsrechner (Vorgabe 10.0.2.2, das
+Benutzernetz von QEMU und 86Box). Es prüft TCP, UDP, `select`, 40 KB senden,
+100 KB empfangen, Fehler und asynchrone Meldungen. Annehmen von
+Verbindungen (`accept`) ist nicht geprüft, die Seitenansicht nur angesehen.
+
+`W32NTEST` und das Laden der Seite mit Mosaic in QEMU (RTL8139, 16 MB) und in
+86Box (386DX/40 mit 4 MB und NE2000, P3B-F mit 64 MB und RTL8139). Suchen,
+Einstellungen und Seitenansicht nur in QEMU, ebenso W32KTEST, W32UTEST,
+W32CTEST, W32VTEST, W32OTEST und die Win16-Testreihe, alle ohne neue
+Abweichung.
 
 ## Was Win32s ist
 
@@ -558,7 +610,7 @@ W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 | **W0 Probe** (erledigt 24.12.2026, eigener Zweig) | Fenster und flache Selektoren im Kernel, Minimal-Lader, Umschlag, rund 20 Funktionen | eigenes Testprogramm zeigt ein Fenster und nimmt Eingaben an; Kosten eines Aufrufs gegen Win16 gemessen, QEMU und 86Box |
 | **W1 Kern** (fertig 25.12.2026) | PE-Lader vollständig, KERNEL32, Ausnahmen/SEH, TLS | Testprogramme für Speicher, Dateien, SEH; Absturz beendet nur das Programm |
 | **W2 USER/GDI** (fertig 25.12.2026) | Nachrichten, Strukturen, Dialoge, Menüs, Ressourcen, ADVAPI32, SHELL32, COMDLG32 | **FreeCell spielbar**, MIDI JukeBox 2 startet |
-| **W3 Breite** (fertig 25.12.2026, ohne WSOCK32) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`) | **WinImage und SPlot** laufen |
+| **W3 Breite** (fertig 25.12.2026, WSOCK32 26.12.2026) | CRTDLL, COMCTL32, WINMM, Drucken, Universal Thunk (`UTRegister`), WSOCK32 | **WinImage und SPlot** laufen, dazu NCSA Mosaic |
 | **W4 Kür** (OLE fertig 25.12.2026, ohne RICHED32) | OLE32/OLEAUT32/OLEDLG über unser OLE 2, RICHED32 | **TechGraf** läuft; Photoshop 3.0.4 nicht geprüft |
 
 Nach jeder Stufe lässt sich aufhören, ohne dass etwas Halbes übrig bleibt.
@@ -579,7 +631,7 @@ Einzelposten.
 | Photoshop 3.0.4 | großer Brocken, viel Speicher [8] | nur mit eigener Lizenz |
 
 Die ersten fünf sind auf Importe geprüft, FreeCell, MIDI JukeBox 2 (W2),
-SPlot und WinImage (W3) und TechGraf (W4) laufen. Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
+SPlot und WinImage (W3), TechGraf (W4) und Mosaic (WSOCK32) laufen. Alle haben Relokationen. Fremde Programme bleiben wie immer unter `/tmp`.
 
 **Sollwerte**: Das echte Win32s in unserer WfW-3.11-VM im erweiterten
 Modus, dazu eine Testreihe `R_W32` nach dem Muster der Win16-Reihe. Fällt

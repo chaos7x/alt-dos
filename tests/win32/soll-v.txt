@@ -103,3 +103,51 @@ eff 0 0 1
 lb.item 0
 lb.drag 1
 status.id 100
+ps.cb 1 2
+ps.init 1 fl 81 kind 1 feld 1
+ps.note 1 -200 l 0
+ps.seite 1
+ps.sichtbar 1
+ps.note 1 -201 l 0
+ps.cb 2 2
+ps.init 2 fl 89 kind 1 feld 1
+ps.note 2 -200 l 0
+ps.setcur 1
+ps.andere 1
+ps.titel 0
+ps.note 2 -201 l 0
+ps.note 1 -202 l 0
+ps.note 2 -202 l 0
+ps.apply 0
+ps.note 2 -201 l 0
+ps.note 1 -202 l 0
+ps.note 2 -202 l 0
+ps.note 2 -200 l 0
+ps.apply 1
+ps.note 2 -201 l 0
+ps.note 1 -202 l 1
+ps.note 2 -202 l 1
+ps.cb 1 1
+ps.cb 2 1
+ps.ok 1
+ps.frei 1
+ps.cb 1 2
+ps.init 1 fl 81 kind 1 feld 1
+ps.note 1 -200 l 0
+ps.seite 1
+ps.sichtbar 1
+ps.note 1 -209 l 0
+ps.note 1 -203 l 0
+ps.cb 1 1
+ps.cb 2 1
+ps.cancel 0
+ps.cb 1 1
+ps.destroy 1
+ver.size 1 h 0
+ver.info 1
+ver.fix 52 feef04bd 60008 10002 1
+ver.trans 4 4e40407
+ver.text 23 'Pruefprogramm COMCTL32'
+ver.klein 5 '6.8a'
+ver.fehlt 0
+ver.ohne 0

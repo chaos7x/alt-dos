@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Leerer Rahmen fuer PropertySheet. Die Nummern (1006 Eigenschaften, 1020
+   Assistent) sind fest: MFC liest die Schrift seiner Seiten aus diesen
+   Vorlagen von COMCTL32.DLL */
+#include <windows.h>
+
+1006 DIALOG 0, 0, 100, 100
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME
+FONT 8, "MS Sans Serif"
+BEGIN
+END
+
+1020 DIALOG 0, 0, 100, 100
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME
+FONT 8, "MS Sans Serif"
+BEGIN
+END

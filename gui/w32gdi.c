@@ -48,6 +48,8 @@ short API StartDoc(HDC h, const void FAR *di);
 short API SetAbortProc(HDC h, DWORD proc);
 short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out);
 DWORD API SetBrushOrg(HDC dc, short x, short y);
+BOOL  API DeleteObject(WORD h);
+void  API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh);
 WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
@@ -685,6 +687,79 @@ static DWORD __far __cdecl g_SetMetaFileBitsEx(DWORD n, DWORD p)
     return h;
 }
 
+/* Metadateien Satz fuer Satz: Win32 hat eine Tabelle aus 32-Bit-Griffen, die
+   Saetze sind gleich. Satz und Tabelle liegen dafuer im Speicher des Programms */
+static DWORD __far __cdecl g_EnumMetaFile(DWORD dc, DWORD mf, DWORD proc, DWORD lp)
+{
+    DWORD k = GlobalSize(LOWORD(mf)), o, n, a[5], ht, hr, z;
+    BYTE FAR *q = (BYTE FAR *)GlobalLock(LOWORD(mf));
+    WORD nh, i;
+    BOOL ok = 1;
+    if (!q || !proc || k < 18 || k > 0xFFF0UL)
+        return 0;
+    nh = *(WORD FAR *)(q + 10);
+    n = *(DWORD FAR *)(q + 12) * 2;     /* mtMaxRecord                    */
+    if (n < 6 || n > k)
+        n = k;
+    ht = w32_galloc(0x42, (nh ? nh : 1) * 4UL);
+    hr = w32_galloc(0x42, n);
+    if (ht && hr) {
+        a[0] = dc;
+        a[1] = w32_glock(ht);
+        a[2] = w32_glock(hr);
+        a[3] = nh;
+        a[4] = lp;
+        for (o = *(WORD FAR *)(q + 2) * 2; o + 6 <= k; o += n) {
+            n = *(DWORD FAR *)(q + (WORD)o);
+            if (n < 3 || n > 0x7FFFUL || o + (n *= 2) > k || !*(WORD FAR *)(q + (WORD)o + 4))
+                break;
+            if (n > w32_gsize(hr))
+                break;
+            PUT(a[2], q + (WORD)o, (WORD)n);
+            if (!w32_call(proc, 5, a)) {
+                ok = 0;
+                break;
+            }
+        }
+        for (i = 0; i < nh; i++) {      /* was das Programm liegen liess  */
+            GET(a[1] + i * 4UL, &z, 4);
+            if (z)
+                DeleteObject(LOWORD(z));
+        }
+    } else
+        ok = 0;
+    if (ht)
+        w32_gfree(ht);
+    if (hr)
+        w32_gfree(hr);
+    return ok;
+}
+static DWORD __far __cdecl g_PlayMetaFileRecord(DWORD dc, DWORD tab, DWORD mr, DWORD nh)
+{
+    DWORD n, v;
+    WORD g, FAR *t, i, k;
+    GET(mr, &n, 4);
+    if (n < 3 || n > 0x7FF0UL || nh > 0x1000)
+        return 0;
+    k = (WORD)n * 2;
+    n = (n * 2 + 15) & ~15UL;
+    if (!(g = GlobalAlloc(0x42, n + (nh ? nh : 1) * 2)))
+        return 0;
+    t = (WORD FAR *)GlobalLock(g);
+    GET(mr, t, k);
+    for (i = 0; i < (WORD)nh; i++) {
+        GET(tab + i * 4UL, &v, 4);
+        t[(WORD)n / 2 + i] = LOWORD(v);
+    }
+    PlayMetaFileRecord(LOWORD(dc), t + (WORD)n / 2, t, (WORD)nh);
+    for (i = 0; i < (WORD)nh; i++) {
+        v = t[(WORD)n / 2 + i];
+        PUT(tab + i * 4UL, &v, 4);
+    }
+    GlobalFree(g);
+    return 1;
+}
+
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_gditab[] = {      /* GDI32                  */
     F("GetObjectA", g_GetObject, 3),
@@ -730,6 +805,8 @@ const struct w32imp __far w32_gditab[] = {      /* GDI32                  */
     F("StartDocA", g_StartDoc, 2),
     F("SetAbortProc", g_SetAbortProc, 2),
     F("Escape", g_Escape, 5),
+    F("EnumMetaFile", g_EnumMetaFile, 4),
+    F("PlayMetaFileRecord", g_PlayMetaFileRecord, 4),
     F("GetMetaFileBitsEx", g_GetMetaFileBitsEx, 3),
     F("SetMetaFileBitsEx", g_SetMetaFileBitsEx, 2),
     { 0, 0, 0 }

@@ -10,8 +10,9 @@ gesetzt sind nur die beiden Zeilen `fenster.*`: Wine gibt nach 28 Ausnahmen
 quer durch eine Fensterprozedur auf, 2000 von 2000 ist das Ziel. Zeilen mit
 # haengen vom Rechner ab und zaehlen nicht. soll-u.txt: W32UTEST.EXE unter
 Wine 9.0, ohne Aenderung von Hand. Ebenso soll-c.txt (W32CTEST.EXE, CRTDLL;
-args* haengt von der Befehlszeile ab), soll-v.txt (W32VTEST.EXE, COMCTL32)
-und soll-o.txt (W32OTEST.EXE, OLE32).
+args* haengt von der Befehlszeile ab), soll-v.txt (W32VTEST.EXE, COMCTL32
+und VERSION), soll-o.txt (W32OTEST.EXE, OLE32) und soll-n.txt (W32NTEST.EXE,
+WSOCK32; dafuer muss gegen.py laufen).
 """
 import difflib
 import os

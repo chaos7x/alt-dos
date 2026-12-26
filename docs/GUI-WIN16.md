@@ -6105,3 +6105,16 @@ Win16-Programme treffen:
 
 Geprüft in QEMU: `RUNALL` ohne ungeklärte Abweichung, Word 6 mit
 TechGraf-Objekt anlegen, speichern, laden und bearbeiten.
+
+## WINSOCK, gefunden mit WSOCK32 (26.12.2026, 6.8)
+
+Der Vergleich mit Wine (`W32NTEST`, `docs/WIN32S.md`) zeigte in
+`gui/wsock.c`:
+
+- **`WSAAsyncGetHostByName`, `…ServByName` und `…ProtoByName`** kopierten nach
+  Erfolg noch einmal von einem Nullzeiger (`async_put`). Am Quelltext
+  gefunden, mit einem Win16-Programm nicht nachgestellt.
+- **Der eigene Rechnername** löst jetzt auf die Adressen der Netzkarten auf.
+  Programme fragen so nach der eigenen Adresse.
+- `listen` ohne `bind` meldet `WSAEINVAL`, `recv` und `send` ohne Verbindung
+  `WSAENOTCONN`. `getsockname` nennt nach `bind` an `INADDR_ANY` die 0.0.0.0.
