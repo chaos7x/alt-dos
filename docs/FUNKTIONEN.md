@@ -697,7 +697,9 @@ Weiterarbeit der 286-Linie an 5.7 (freigegeben: `5.0` bis `5.6`).
   seine eigene Sperre im Kernel. `/NODISC` schaltet das ab
   Seit 6.7 auch Ultra2 (AIC-7890/7896: AHA-2940U2W, 2930U2, 3950U2) und
   mehrere Karten bzw. Kanäle: je Karte oder Kanal eine Zeile
-  `BASEDEV=AIC7XXX.SYS`, jede nimmt den nächsten freien
+  `BASEDEV=AIC7XXX.SYS`, jede nimmt den nächsten freien. Seit 6.8 auch am
+  EISA-Bus: AHA-2740/2742, 2740W, 2744W (AIC-7770), an der 274xT Kanal A;
+  `/I:11` legt den IRQ fest, wenn die EISA-Einrichtung keinen nennt
 - `AM53C974.SYS` (6.7): AMD 53C974, Tekram DC-390 (PCI) – Platten,
   Wechselplatten, CD, CD-Audio, DMA und PCI-Interrupt; `/NOIRQ`, `/ID:n`.
   SETUP schaltet ihn frei, wenn die Karte da ist

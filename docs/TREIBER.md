@@ -324,6 +324,20 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     AHA-1520A. Die Advanced Core AC-520 (AIC-6360) läuft ohne Zutun mit
     `AIC6360.SYS`.
 
+- `AIC7XXX.SYS` am EISA-Bus (6.8, 26.12.2026): AHA-274x mit AIC-7770.
+  - Suche über `drivers/eisa.h` (für alle EISA-Treiber): erst „EISA“ im
+    BIOS bei F000:FFD9, dann die Kennung je Steckplatz (zC80h; ADP7770/
+    7771). Register ab zC00h wie bei den PCI-Chips.
+  - Anders: BCTL Bit 0 gibt Busmaster und Interrupt frei; IRQ, ID,
+    Abschluss und FIFO-Schwelle stehen bei 5Ah–5Dh (vom EISA-BIOS
+    geladen). Ohne EISA-Einrichtung ist der IRQ 0: Abfragebetrieb oder
+    `/I:9`–`/I:15`. Ob Pegel oder Flanke (HCNTRL IRQMS), sagt das ELCR.
+  - Der zweite Kanal der 274xT wird nicht bedient (beide Kanäle liegen
+    hinter denselben Registern, ein Treiber je Chip).
+  - 86Box, AIR 54TDP (EISA/PCI, Pentium 100, Start von Diskette): 274x mit
+    IRQ und Abfrage, 274xW mit Wide-Platte an ID 12, 274xT; Dauertest mit
+    zwei Sitzungen, CD, CHKDSK, Vergleich. Gegenprobe 2940U und 2940U2W.
+
 - `NCR5380.SYS` mit Speicherfenster (6.8, 26.12.2026): Trantor T128 und
   T130, Longshine LCS-6821N, Rancho RT1000B, Corel LS2000. Bisher ging
   nur der T130B über Ports.

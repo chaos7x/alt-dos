@@ -66,7 +66,8 @@ REM PCI-SCSI NCR/LSI 53C8xx. /NOIRQ = Abfragebetrieb, /ID:n eigene ID
 BASEDEV=NCR8XX.SYS
 @treiber AIC7XXX.SYS PLATTE AN 9004:7178,9004:7078,9004:7278,9004:7478,9004:8178,9004:8078,9004:8278,9004:8478,9005:0010,9005:0011,9005:001F,9005:0050,9005:0051,9005:005F
 REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n eigene ID, /NOWIDE,
-REM /NOIRQ, /NODISC (nicht trennen). Zweiter Kanal/zweite Karte: Zeile doppelt
+REM AHA-274x (EISA, /I:11 = IRQ, wenn keiner eingerichtet ist). /NOIRQ,
+REM /NODISC (nicht trennen). Zweiter Kanal/zweite Karte: Zeile doppelt
 BASEDEV=AIC7XXX.SYS
 @treiber AM53C974.SYS PLATTE PCI 1022:2020
 REM AMD 53C974 (Tekram DC-390, PCI-SCSI), von SETUP freigeschaltet.

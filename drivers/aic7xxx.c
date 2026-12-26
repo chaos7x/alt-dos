@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AIC7XXX.SYS - Adaptec PCI-SCSI mit AIC-7870/7880: AHA-2940, 2940W,
+ * AIC7XXX.SYS - Adaptec-SCSI mit AIC-7870/7880 (PCI): AHA-2940, 2940W,
  * 2940 Ultra (UW), 2944UW und der Chip auf Hauptplatinen, seit 6.7 auch
  * Ultra2 mit AIC-7890/7896: AHA-2940U2W, 3950U2 - braucht einen 386
  *
- * CONFIG.SYS:  DEVICE=AIC7XXX.SYS [/ID:7] [/NOIRQ] [/NOWIDE]
+ * und seit 6.8 AIC-7770 (EISA): AHA-2740, 2742, 2740W, 2744W.
+ *
+ * CONFIG.SYS:  DEVICE=AIC7XXX.SYS [/ID:7] [/NOIRQ] [/NOWIDE] [/I:11]
  *
  * Der Chip hat einen eigenen kleinen Prozessor (Sequenzer), dessen
  * Programm sonst der Treiber laedt. Dieser Treiber laesst ihn angehalten
@@ -28,6 +30,13 @@
  * dann PRELOADEN; STCNT laedt der Chip selbst). SBLKCTL Bit 3/2 melden
  * dort die Art der Treiber (LVD/SE), nicht Kanal B.
  *
+ * EISA (AIC-7770, der Vorgaenger): dieselben Register ab zC00h (z =
+ * Steckplatz). BCTL gibt Bus und Interrupt frei, IRQ und ID stehen in den
+ * Einstellungen der Karte (5Ah-5Dh, vom EISA-BIOS geladen); ist dort kein
+ * IRQ eingerichtet, legt /I:n ihn fest, sonst Abfragebetrieb. Den Pegel
+ * waehlt IRQMS passend zum Interruptcontroller (ELCR). An der 274xT
+ * bedient der Treiber nur Kanal A.
+ *
  * Mehrere Karten oder zwei Kanaele (3940, 3950U2: zwei PCI-Geraete):
  * jede Zeile DEVICE=AIC7XXX.SYS nimmt den naechsten noch freien.
  *
@@ -40,6 +49,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#include "eisa.h"
 
 /* ---- AIC-7xxx-Register (I/O, BAR 0) ------------------------------------ */
 #define SCSISEQ     0x00
@@ -89,10 +99,17 @@
 #define SBLKCTL     0x1F
 #define  SELWIDE    0x02
 #define  SELBUSB    0x08
+#define SCSICONF    0x5A                /* EISA: Bit 7 Abschluss, 0-2/3 ID */
+#define INTDEF      0x5C                /* EISA: Bit 0-3 IRQ               */
+#define HOSTCONF    0x5D                /* EISA: FIFO-Schwelle, Busfreigabe */
+#define BCTL        0x84                /* EISA: Bit 0 = Karte an          */
+#define BUSTIME     0x85
+#define BUSSPD      0x86
 #define DSCOMMAND1  0x85                /* Ultra2: HADDLDSEL (Bit 0/1)     */
 #define HCNTRL      0x87
 #define  INTEN      0x02
 #define  PAUSE      0x04
+#define  IRQMS      0x08                /* EISA: IRQ pegelgesteuert        */
 #define  CHIPRST    0x01
 #define HADDR       0x88                /* 4 Byte                          */
 #define HCNT        0x8C                /* 3 Byte                          */
@@ -125,6 +142,9 @@ static unsigned char cdb[12];           /* wird gebaut, run() kopiert ihn  */
    Stand der Verhandlung je Ziel: 0 offen, 1 Wide, 2 schmal */
 static unsigned char wide, probed, wd[16];
 static unsigned char u2;                /* AIC-789x                        */
+static unsigned char eisa;              /* AIC-7770: Steckplatz            */
+static unsigned char hcb = PAUSE;       /* HCNTRL angehalten [+ IRQMS]     */
+static unsigned char sx1 = ENSTIMER | ACTNEGEN | STPWEN;   /* SXFRCTL1    */
 
 static void sx0(unsigned char v)        /* SXFRCTL0                        */
 {
@@ -191,7 +211,7 @@ static void aic_irq(unsigned n)
     (void)n;
     if (!(rd8(HCNTRL) & INTEN) || !(rd8(INTSTAT) & 0x0F))
         return;                         /* nicht unserer (geteilter IRQ)  */
-    wr8(HCNTRL, PAUSE);                 /* Leitung frei, Sequenzer steht  */
+    wr8(HCNTRL, hcb);                   /* Leitung frei, Sequenzer steht  */
     woke = 1;
     proc_run(EV_AIC);
 }
@@ -204,7 +224,7 @@ static void rearm(void)                 /* mit CLI                        */
     wr8(CLRINT, 0x04);                  /* altes SCSIINT weg, die Masken  */
     wr8(SIMODE0, m0);                   /* melden, was jetzt schon gilt   */
     wr8(SIMODE1, m1);
-    wr8(HCNTRL, (m0 | m1) && irq_on ? PAUSE | INTEN : PAUSE);
+    wr8(HCNTRL, (m0 | m1) && irq_on ? hcb | INTEN : hcb);
 }
 
 static int wait_ev(unsigned t0, unsigned tmo)
@@ -256,12 +276,18 @@ static void bus_release(void)
 static void chip_reset(void)
 {
     unsigned k;
-    wr8(HCNTRL, CHIPRST | PAUSE);
+    wr8(HCNTRL, CHIPRST | hcb);
     for (k = 0; k < 100; k++)
         inp(0x80);
-    wr8(HCNTRL, PAUSE);                 /* Sequenzer bleibt angehalten    */
+    wr8(HCNTRL, hcb);                   /* Sequenzer bleibt angehalten    */
     for (k = 0; k < 1000 && !(rd8(HCNTRL) & PAUSE); k++)
         ;
+    if (eisa) {
+        k = rd8(HOSTCONF);
+        wr8(BUSSPD, (unsigned char)(k & 0xC0 ? k & 0xC0 : 0x80));
+        wr8(BUSTIME, (unsigned char)((k << 2) & 0xF0));     /* Freigabe   */
+        wr8(BCTL, 1);
+    }
     if (!probed) {                      /* Anschluss der Karte: 02h = Wide */
         probed = 1;
         if ((rd8(SBLKCTL) & (u2 ? SELWIDE : SELWIDE | SELBUSB)) != SELWIDE)
@@ -277,7 +303,7 @@ static void chip_reset(void)
             wd[k] = 0;
     wr8(SCSISEQ, 0);
     sx0(CLRSTCNT | CLRCHN);
-    wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);    /* Auswahlfrist ~256 ms */
+    wr8(SXFRCTL1, sx1);    /* Auswahlfrist ~256 ms */
     wr8(SCSIRATE, 0);                   /* asynchron                      */
     set_id((unsigned char)host);
     wr8(SIMODE0, 0);
@@ -380,7 +406,7 @@ static void serve(struct cmd *c, unsigned id)
         }
         ph = rd8(SCSISIG) & PHASE_MASK;
         wr8(SCSISIG, ph);               /* Phase uebernehmen              */
-        wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);
+        wr8(SXFRCTL1, sx1);
         switch (ph) {
         case P_MESGOUT:                 /* IDENTIFY [+ WDTR], dann NOP     */
             if (c->moi + 1 >= c->mon)
@@ -400,10 +426,10 @@ static void serve(struct cmd *c, unsigned id)
                 c->done += dma(c, c->buf + c->done, c->len - c->done, ph == P_DATAOUT);
             else {                      /* mehr als erwartet: verwerfen    */
                 sx0(0);
-                wr8(SXFRCTL1, BITBUCKET | ENSTIMER | ACTNEGEN | STPWEN);
+                wr8(SXFRCTL1, BITBUCKET | sx1);
                 while ((rd8(SCSISIG) & (BSYI | PHASE_MASK)) == (BSYI | ph) && later(c))
                     ;
-                wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);
+                wr8(SXFRCTL1, sx1);
             }
             break;
         case P_STATUS:
@@ -481,7 +507,7 @@ static void resel(void)
     own = id + 1;
     c->done = c->sdp;                   /* Zeiger wie zuletzt gesichert    */
     wr8(SCSIRATE, wd[id] == 1 ? WIDEXFER : 0);
-    wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);
+    wr8(SXFRCTL1, sx1);
     serve(c, id);
 }
 
@@ -493,7 +519,7 @@ static void select(struct cmd *c, unsigned id)
     c->spins = 0;
     wr8(SSTAT0, 0xFF & ~SELDI);
     wr8(SSTAT1, 0xFF);
-    wr8(SXFRCTL1, ENSTIMER | ACTNEGEN | STPWEN);
+    wr8(SXFRCTL1, sx1);
     wr8(SCSIRATE, wd[id] == 1 ? WIDEXFER : 0);
     set_id((unsigned char)((id << 4) | host));
     wr8(SCSISEQ, ENSELO | ENAUTOATNO | (ndisc ? ENRSELI : 0));  /* mit ATN */
@@ -677,7 +703,50 @@ static int find_card(void)
             u2 = chips[k].ven == 0x9005;
             return 0;
         }
+    if (rc == 1 && eisa_bus())
+        for (i = 1; i < 16; i++) {
+            v = eisa_id(i);
+            if ((v & 0xFFFFFFF0UL) != 0x04907770UL)     /* ADP7770/7771   */
+                continue;
+            io = (i << 12) | 0xC00;
+            if (claim(RES_IO, io, 0x100)) {
+                rc = 2;
+                continue;
+            }
+            chip = "AHA-274x (AIC-7770)";
+            eisa = (unsigned char)i;
+            ploc = 0xFFFF;
+            return 0;
+        }
     return rc;
+}
+
+/* EISA: ID, Abschluss und IRQ aus den Einstellungen der Karte */
+static void eisa_setup(const char __far *a, int idopt)
+{
+    unsigned k;
+    wr8(HCNTRL, PAUSE);
+    for (k = 0; k < 1000 && !(rd8(HCNTRL) & PAUSE); k++)
+        ;
+    irq = rd8(INTDEF) & 0x0F;
+    for (; *a; a++)                     /* /I:n                            */
+        if (a[0] == '/' && (a[1] & 0xDF) == 'I' && a[2] == ':') {
+            for (k = 0, a += 3; *a >= '0' && *a <= '9'; a++)
+                k = k * 10 + *a - '0';
+            if (k > 8 && k < 16 && k != 13) {
+                irq = k;
+                wr8(INTDEF, (unsigned char)((rd8(INTDEF) & 0xF0) | k));
+            }
+            break;
+        }
+    k = rd8(SCSICONF);
+    if (!idopt)
+        host = (rd8(SBLKCTL) & SELWIDE) && (rd8(SCSICONF + 1) & 15) ?
+               rd8(SCSICONF + 1) & 15 : k & 7;      /* 0 = nicht gesetzt  */
+    if (!(k & 0x80))
+        sx1 &= ~STPWEN;                 /* Abschluss aus                   */
+    if (irq && eisa_level(irq))
+        hcb |= IRQMS;
 }
 #pragma code_seg("_TEXT", "CODE")
 
@@ -705,15 +774,19 @@ static void init(void)
     }
     wide = has_opt(r->args, "/NOWIDE") ? 0 : 1;     /* chip_reset prueft */
     if ((k = find_card()) != 0) {
-        dputs(k == 1 ? "  AIC7XXX.SYS: kein Adaptec AIC-7870/7880/789x gefunden\n"
+        dputs(k == 1 ? "  AIC7XXX.SYS: kein Adaptec AIC-7770/7870/7880/789x gefunden\n"
                      : "  AIC7XXX.SYS: Ports geh\x94ren schon einem anderen Treiber\n");
         return;
     }
     bus = ploc >> 8;
     dev = (ploc >> 3) & 31;
-    irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
-    v = pci_rd(ploc, 0x04);
-    pci_wr(ploc, 0x04, (unsigned)v | 0x0005, 2);        /* I/O + Busmaster */
+    if (eisa)
+        eisa_setup(r->args, a != 0);
+    else {
+        irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
+        v = pci_rd(ploc, 0x04);
+        pci_wr(ploc, 0x04, (unsigned)v | 0x0005, 2);    /* I/O + Busmaster */
+    }
     chip_reset();
     if (host > (wide ? 15u : 7u))
         host = 7;
@@ -721,18 +794,24 @@ static void init(void)
 
     p = scat(line, "  Adaptec ");
     p = scat(p, chip);
-    p = scat(p, ", PCI ");
-    p = hex(p, bus, 2);
-    p = scat(p, ":");
-    p = hex(p, dev, 2);
+    if (eisa) {
+        p = scat(p, ", EISA ");
+        p = udec(p, eisa);
+    } else {
+        p = scat(p, ", PCI ");
+        p = hex(p, bus, 2);
+        p = scat(p, ":");
+        p = hex(p, dev, 2);
+    }
     p = scat(p, ", ");
     p = hex(p, io, 4);
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, aic_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
-    p = scat(p, "h, IRQ ");
-    p = udec(p, irq);
+    p = scat(p, irq ? "h, IRQ " : "h, kein IRQ");
+    if (irq)
+        p = udec(p, irq);
     p = scat(p, k == 1 ? " belegt, Abfragebetrieb" : k == 2 ? " nicht benutzt (/NOIRQ)" :
-                k == 3 ? " ung\x81ltig, Abfragebetrieb" : "");
+                k == 3 ? (irq ? " ung\x81ltig, Abfragebetrieb" : ", Abfragebetrieb") : "");
     p = scat(p, wide ? ", Wide" : "");
     p = scat(p, k == 0 && !has_opt(r->args, "/NODISC") ? ", Trennen" : "");
     p = scat(p, ", ID ");
@@ -967,7 +1046,7 @@ void strategy(void)
 
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
-        drv_info_put(r, DRVC_DISK, DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
+        drv_info_put(r, DRVC_DISK, eisa ? DRVB_ISA : DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
                      DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "Adaptec AIC-7xxx (SCSI)", io,
                      irq_on ? irq : 0, 0xFF, ploc);
         break;
@@ -995,7 +1074,7 @@ void strategy(void)
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Interrupts aus,    */
         wr8(SCSISEQ, 0);                /* keine Wiederauswahl mehr       */
-        wr8(HCNTRL, PAUSE);
+        wr8(HCNTRL, hcb);
         r->status = DRV_OK;
         break;
     default:
