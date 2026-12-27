@@ -18,8 +18,8 @@ REM CACHE=512,5,4096
 REM SWAPPATH=X:\dir kb  swap file SWAPPER.DAT for DOS boxes; if omitted,
 REM   up to 16 MB RAM X:\SWAP, 2x RAM (2-8 MB); OFF = none
 REM SWAPPATH=C:\SWAP 4096
-REM BOXCODE=RESIDENT  keep the DOS box code (64 KB) in memory; otherwise
-REM   it is loaded with the first box if there is less than 16 MB RAM
+REM BOXCODE=RESIDENT  load the DOS box code (100 KB, BOXCODE.BIN) at startup
+REM   and keep it; otherwise it is loaded with the first DOS box
 REM LOOP=[X:,]file[,/RO]  image (ISO, IMG, VHD) as a drive, up to 8 lines
 REM LOOP=E:,C:\ISO\GAME.ISO
 REM RUN=program [arguments]  start detached like OS/2 (no keyboard, output

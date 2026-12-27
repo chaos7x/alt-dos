@@ -90,6 +90,22 @@ static int cp_kernel(void)
     return rc;
 }
 
+/* BOXCODE.BIN gehoert zu genau einer ATDOS.SYS (6.8); auf der Setup-
+   Diskette 1 ist dafuer kein Platz - dann Bescheid sagen. Gleich nach dem
+   Kopieren: am Startlaufwerk endet SYS ohne den Bootsektor */
+#ifndef FAPI32
+static void box_hint(void)
+{
+    unsigned h;
+    mk(from, src, "DOS\\SYSTEM\\BOXCODE.BIN");
+    if (!FAPI_FAILED(h = DosOpen(from)))
+        DosClose(h);
+    else if (!(fi.flags & FSI_REMOVABLE))
+        puts("F\x81r DOS-Programme fehlt noch BOXCODE.BIN: von Setup-Diskette 7\r\n"
+             "nach \\DOS\\SYSTEM kopieren.\r\n");
+}
+#endif
+
 static int cp(const char *name, int only_new, unsigned attr)
 {
     unsigned h;
@@ -296,6 +312,9 @@ void main(void)
         if (copy_dir("EFI\\BOOT"))
             DosExit(1);
     }
+#endif
+#ifndef FAPI32
+    box_hint();
 #endif
 
     if (ex) {                           /* ext2/3: UEXT, exFAT: UEXFAT   */

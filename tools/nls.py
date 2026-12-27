@@ -455,12 +455,17 @@ def drivers(build, langs, files):
 
 def kernel(build, langs):
     """nls_ktab (kernel/cfgboot.c) fuellen: Texte in DGROUP und IDATA"""
-    img, grp = bytearray(open(build + '/kernel.bin', 'rb').read()), {}
+    img, grp, box = bytearray(open(build + '/kernel.bin', 'rb').read()), {}, {}
     for l in open(build + '/kernel.map', errors='replace'):
         m = re.match(r'(CGROUPD|DGROUP)\s+([0-9a-f]{4}):([0-9a-f]{4})\s+([0-9a-f]{8})\s*$', l)
         if m:
             a = int(m[2], 16) * 16 + int(m[3], 16)
-            grp[2 if m[1] == 'CGROUPD' else 1] = (a, min(a + int(m[4], 16), len(img)))
+            grp[2 if m[1] == 'CGROUPD' else 1] = (a, a + int(m[4], 16))
+        m = re.match(r'(CGROUP[34])\s+([0-9a-f]{4}):([0-9a-f]{4})\s', l)
+        if m:
+            box[m[1]] = int(m[2], 16) * 16 + int(m[3], 16)
+    cut = box['CGROUP4'] - box['CGROUP3']       # Box-Code: BOXCODE.BIN (build.sh)
+    grp = {k: (a - cut, min(e - cut, len(img))) for k, (a, e) in grp.items()}
     size = int(re.search(r'#define NLS_KTAB (\d+)', open('kernel/cfgboot.c', encoding='latin-1').read())[1])
     tab = img.find(b'NLS-KTAB\0')
     if tab < 0 or not grp[2][0] <= tab < grp[2][1]:

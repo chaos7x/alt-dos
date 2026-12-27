@@ -15,7 +15,7 @@ Projekt, wie der FreeDOS-Kernel (`LICENSE`, SPDX-Zeile in jeder Quelldatei
 – neue Dateien bekommen sie auch). Grund: Ableger sollen offen bleiben,
 die Arbeit geht nicht verloren, wenn jemand anderes fortsetzt. Fremder
 Code darf übernommen werden – Herkunft je Übernahme vermerken (Datei,
-Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen),
+Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`),
 Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
@@ -169,7 +169,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, DISKMAN, DEVMGR, CTLMIDI, CTLAWE, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht, dort ist viel Platz);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, DISKMAN, DEVMGR, CTLMIDI, CTLAWE, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, dort ist viel Platz);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
@@ -433,9 +433,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - Codesegmente des Kernels (Verlauf in `docs/KERNEL.md`): erstes Segment
   `_TEXT` höchstens 65.520 Byte (start.asm rundet auf 16, darüber hängt
   der Start; build.sh bricht ab) – voll (6.6: 22 Byte frei, 12.12.2026; seit 15.12.2026 2.597 frei, Ton nach KTEXT5 `kernel/audio.c`; seit 16.12.2026 4.734 frei, Box-Start nach KTEXT4 `kernel/boxld.c`, `docs/OPTIMIERUNG.md` C) – Neues weiter in die anderen. KTEXT2
-  (`K2MODS`), KTEXT3 (`v86`; seit 21.12.2026 nur bei Bedarf im
-  Speicher, Aufrufe von außen nur über die Weichen in `kernel/boxcode.c`,
-  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, `vddbox.c`), im Abbild direkt dahinter), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
+  (`K2MODS`), KTEXT3 (`v86`; seit 27.12.2026 nicht mehr in
+  `ATDOS.SYS`, sondern in `BOXCODE.BIN` (Diskette 7, Kennung `k3_id`: nur
+  zusammen mit der `ATDOS.SYS` aus demselben Bau), geladen mit der ersten
+  Box, Aufrufe von außen nur über die Weichen in `kernel/boxcode.c`,
+  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, `vddbox.c`)), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
   DS = CS + Summe der Codegrößen. Selektoren in `kern.h` (build.sh setzt
@@ -1188,7 +1190,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Trennung von Kernel und Subsystemen 6.7/6.8, Versuch 6.99 (GUI/Win16 getrennt), Versionsschema 7.x–9.x (15./17./22.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
-| `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher: `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026; Abschnitt 10: große Felder der Box in eigener Seite `BOXDAT` statt DGROUP, 25.12.2026) |
+| `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher, seit 27.12.2026 als eigene Datei `BOXCODE.BIN` (Abschnitt 11): `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026; Abschnitt 10: große Felder der Box in eigener Seite `BOXDAT` statt DGROUP, 25.12.2026) |
 | `docs/LEITLINIEN.md` | Leitlinien, Ideen, alter Fahrplan nach 6.0, Zeitlinie |
 | `docs/TESTMASCHINEN.md` | 86Box-Maschinen und -Bau, Testplan |
 | `docs/SWAP-5X.md` | Auslagerung auf dem 286 |

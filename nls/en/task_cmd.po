@@ -163,6 +163,13 @@ msgstr "Too many programs running.\n"
 msgid "Bibliothek (DLL) fehlt oder passt nicht - siehe DMESG.\n"
 msgstr "Library (DLL) missing or does not fit - see DMESG.\n"
 
+msgid ""
+"\\DOS\\SYSTEM\\BOXCODE.BIN fehlt oder passt nicht zur ATDOS.SYS\n"
+"(Setup-Diskette 7, danach neu starten).\n"
+msgstr ""
+"\\DOS\\SYSTEM\\BOXCODE.BIN is missing or does not match ATDOS.SYS\n"
+"(setup disk 7, then restart).\n"
+
 msgid "Die Oberfläche konnte das Programm nicht starten - siehe GUI.LOG.\n"
 msgstr "The desktop could not start the program - see GUI.LOG.\n"
 

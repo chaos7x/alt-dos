@@ -221,7 +221,7 @@ wlink option quiet format dos option nodefaultlibs \
       option map order clname CODE clname FAR_DATA clname DATA clname BSS \
       name $B/kernel.exe option map=$B/kernel.map file $KOBJ 2>&1 | grep -v W1014 || true
 python3 - $B/kernel.exe $B/kernel.bin $B/kernel.map <<'PYEOF'
-import struct, sys, os
+import struct, sys, os, zlib
 d = bytearray(open(sys.argv[1], 'rb').read())
 nrel, hdr, relo = struct.unpack('<H', d[6:8])[0], struct.unpack('<H', d[8:10])[0], \
                   struct.unpack('<H', d[0x18:0x1A])[0]
@@ -282,44 +282,62 @@ for i in range(nrel):
     else:
         sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE bis KCODE6 erlaubt)' % v)
     d[at:at + 2] = struct.pack('<H', sel)
-open(sys.argv[2], 'wb').write(d[img:])
+# Box-Code (CGROUP3, CGROUP6) aus dem Abbild nehmen: eigene Datei BOXCODE.BIN
+# (kernel/boxcode.c struct k3_head: "ATBX", Kennung, Groessen; Sektor 1 KTEXT3,
+# dahinter KTEXT6, je auf Sektoren aufgefuellt). Die Kennung steht auch im
+# Kernel (k3_id): Pruefsumme ueber beide Teile, Kernel und Datei gehoeren zusammen
+cut = c4[0] - c3[0]
+body = d[img:]
+if body.count(b'K3ID') != 1:
+    sys.exit('FEHLER: Marke K3ID (start.asm k3_id) nicht genau einmal im Kernel')
+kid = struct.pack('<L', zlib.crc32(body))
+at = body.find(b'K3ID')
+body[at:at + 4] = kid
+sec = lambda b: bytes(b) + bytes(-len(b) % 512)
+open(os.path.dirname(sys.argv[2]) + '/boxcode.bin', 'wb').write(
+    sec(b'ATBX' + kid + struct.pack('<HH', c3[1], c6[1])) +
+    sec(body[c3[0]:c3[0] + c3[1]]) + sec(body[c6[0]:c6[0] + c6[1]]))
+body = body[:c3[0]] + body[c4[0]:]
+open(sys.argv[2], 'wb').write(body)
 if code > 65520:
     sys.exit('FEHLER: erstes Kernel-Codesegment %d Bytes ueber 65520 (start.asm rundet auf 16)' % code)
 if code > 65536 or c2[1] > 65536 or c3[1] > 65536 or c4[1] > 65536 or c5[1] > 65536 or c6[1] > 65536 or ci[1] > 65536 or data > 65536:
     sys.exit('FEHLER: Kernel-Code %d/%d/%d/%d/%d oder -Daten %d Bytes ueber 64 KB' % (code, c2[1], c3[1], c4[1], c5[1], data))
 # Stapelfenster (6.5 Stufe 5): erste ganze Seite hinter DGROUP, im selben
 # 64-KB-Segment wie DS (kernel.c kstk_off)
-dlin = 0x10000 + g['DGROUP'][0]
+dlin = 0x10000 + g['DGROUP'][0] - cut
 koff = ((dlin + data + 4095) & ~4095) - dlin
 if koff + 4096 > 65536:
     if os.environ.get('KSTK_SOFT'):             # Auffuellen von IDATA folgt
         print('  Stapelfenster passt noch nicht hinter DGROUP - IDATA wird aufgefuellt')
     else:
         sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
-print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d + %d + %d (Box) Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
-      % (len(d) - img, code, c2[1], c3[1], c4[1], c5[1], c6[1], ci[1], cd[1], data, nrel))
+print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d Bytes, Box-Code %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
+      % (len(body), code, c2[1], c4[1], c5[1], c3[1], c6[1], ci[1], cd[1], data, nrel))
 PYEOF
 }
 export KSTK_SOFT=1                      # Pruefung des Stapelfensters erst am Ende
 klink || exit 1
 # Spruenge ueber die 64-KB-Grenze (tools/wrapcheck.py): QEMU 8.2 kuerzt den
 # IP dabei nicht, wenn das ungekuerzte Ziel auf derselben Seite liegt - dann
-# KTEXT3, KTEXT4 bzw. KTEXT5 durch Auffuellen der Gruppe davor verschieben
+# KTEXT4 bzw. KTEXT5 durch Auffuellen der Gruppe davor verschieben (KTEXT3
+# liegt immer auf einer Seitengrenze, dort kommt es nicht vor)
 K3OBJ=$(for m in $K3MODS; do echo -n "$B/$m.o,"; done)
 K4OBJ=$(for m in $K4MODS; do echo -n "$B/$m.o,"; done)
 K5OBJ=$(for m in $K5MODS; do echo -n "$B/$m.o,"; done)
 K2OBJ=$(for m in $K2MODS; do echo -n "$B/$m.o,"; done)
-KPAD2=0; KPAD3=0; KPAD4=0
+KPAD2=0; KPAD4=0
 for pass in 1 2 3 4 5; do
     W=$(python3 tools/wrapcheck.py $B/kernel.map CGROUP3=${K3OBJ%,} CGROUP4=${K4OBJ%,} CGROUP5=${K5OBJ%,} CGROUP2=${K2OBJ%,}) || exit 1
     set -- $W
     [ "${11}" = 0 ] || { echo "FEHLER: KTEXT2 hat Spruenge ueber 64 KB, die QEMU 8.2 falsch ausfuehrt (tools/wrapcheck.py)"; exit 1; }
-    [ "$2" = 0 ] && [ "$5" = 0 ] && [ "$8" = 0 ] && break
+    [ "$2" = 0 ] || { echo "FEHLER: KTEXT3 hat Spruenge ueber 64 KB auf derselben Seite (tools/wrapcheck.py)"; exit 1; }
+    [ "$5" = 0 ] && [ "$8" = 0 ] && break
     [ $pass = 5 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
-    [ "$2" -ge 4096 ] || [ "$5" -ge 4096 ] || [ "$8" -ge 4096 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
-    KPAD2=$((KPAD2 + $2)); KPAD3=$((KPAD3 + $5)); KPAD4=$((KPAD4 + $8))
-    nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 -DKPAD4=$KPAD4 kernel/start.asm -o $B/start.o
-    echo "  Spruenge ueber 64 KB (QEMU 8.2): KTEXT2 +$KPAD2, KTEXT3 +$KPAD3, KTEXT4 +$KPAD4 Byte"
+    [ "$5" -ge 4096 ] || [ "$8" -ge 4096 ] && { echo "FEHLER: wrapcheck findet keine Lage"; exit 1; }
+    KPAD2=$((KPAD2 + $5)); KPAD4=$((KPAD4 + $8))
+    nasm -f obj -DKPAD2=$KPAD2 -DKPAD4=$KPAD4 kernel/start.asm -o $B/start.o
+    echo "  Spruenge ueber 64 KB (QEMU 8.2): KTEXT2 +$KPAD2, KTEXT4 +$KPAD4 Byte"
     klink || exit 1
 done
 # Box-Code (KTEXT3, KTEXT6) nur bei Bedarf im Speicher (docs/BOXCODE-BEDARF.md):
@@ -335,13 +353,18 @@ fi
 IPAD=$(python3 - $B/kernel.map <<'PYEOF'
 import sys
 e = data = None
+box = {}
 for l in open(sys.argv[1]):
     f = l.split()
     if len(f) == 3 and f[0] == 'CGROUPD' and ':' in f[1]:
         s, o = f[1].split(':')
         e = 0x10000 + int(s, 16) * 16 + int(o, 16) + int(f[2], 16)
+    if len(f) == 3 and f[0] in ('CGROUP3', 'CGROUP4') and ':' in f[1]:
+        s, o = f[1].split(':')
+        box[f[0]] = int(s, 16) * 16 + int(o, 16)
     if len(f) == 3 and f[0] == 'DGROUP' and ':' in f[1]:
         data = int(f[2], 16)
+e -= box['CGROUP4'] - box['CGROUP3']           # BOXCODE.BIN
 r = e & 4095
 pad = 4096 - r if r > 2048 else 0
 # Stapelfenster (erste ganze Seite hinter DGROUP) muss ins 64-KB-Segment
@@ -360,7 +383,7 @@ print(pad)
 PYEOF
 )
 if [ "${IPAD:-0}" -gt 0 ]; then
-    nasm -f obj -DKPAD2=$KPAD2 -DKPAD3=$KPAD3 -DKPAD4=$KPAD4 -DIDATA_PAD=$IPAD kernel/start.asm -o $B/start.o
+    nasm -f obj -DKPAD2=$KPAD2 -DKPAD4=$KPAD4 -DIDATA_PAD=$IPAD kernel/start.asm -o $B/start.o
     echo "  Starttexte bis zur Seitengrenze aufgefuellt: $IPAD Byte"
 fi
 unset KSTK_SOFT
@@ -376,9 +399,10 @@ python3 tools/nls.py kernel $B $(ls nls | paste -sd,) || exit 1
 [ $(stat -c %s $B/kernel.bin) -le 442368 ] || { echo "FEHLER: ATDOS.SYS groesser als 432 KB"; exit 1; }
 # ab 7D000h liegen die vorgeladenen Treiber (PRE_HI in kernel/kern.h): Kernel
 # samt BSS, Auffuellung und Stapelfenster (2 Seiten) muessen darunter enden
-awk '$1 == "DGROUP" && NF == 3 { split($2, a, ":"); print a[1], $3 }' $B/kernel.map | {
-    read seg gr
-    e=$((0x10000 + 0x$seg * 16 + 0x$gr + 8192))
+# (Segmente von CGROUP3 bis CGROUP4: Box-Code, nicht im Abbild)
+awk 'NF == 3 && $1 ~ /^(CGROUP3|CGROUP4|DGROUP)$/ { split($2, a, ":"); s = s " " a[1]; if ($1 == "DGROUP") g = $3 } END { print s, g }' $B/kernel.map | {
+    read s3 s4 seg gr
+    e=$((0x10000 + (0x$seg - 0x$s4 + 0x$s3) * 16 + 0x$gr + 8192))
     [ $e -le $((0x7D000)) ] || { echo "FEHLER: Kernel endet bei $e, ab 7D000h (PRE_HI) liegen die vorgeladenen Treiber"; exit 1; }
     echo "  Kernel bis $((e / 1024)) KB, Vorladebereich ab 496 KB"
 } || exit 1
@@ -391,11 +415,12 @@ ALINK="option quiet format dos option nodefaultlibs \
       option map order clname CODE clname BEGDATA clname DATA clname BSS"
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
+BZAPPS="bzip2 bunzip2 bzcat"                  # bzip2-Format (bz2.c, bz2enc.c)
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="pifedit charmap sol terminal calendar recorder write"              # Zubehoer mit acc.o
 HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe diskman devmgr cfgedit"      # mit Hilfe (guihelp.o)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="$ARCAPPS $BZAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -409,6 +434,12 @@ wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
 nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
+wcc $CFLAGS -fo=$B/bz2.o apps/bz2.c          # bzip2 entpacken, packen
+wcc $CFLAGS -fo=$B/bz2enc.o apps/bz2enc.c
+wcc $CFLAGS -dbz_work=fl_win -fo=$B/bz2tar.o apps/bz2.c          # TAR -j: Arbeits-
+wcc $CFLAGS -dbz_work=fl_win -fo=$B/bz2enctar.o apps/bz2enc.c    # bereich = Fenster von flate.c
+nasm -f obj apps/bz386.asm -o $B/bz386.o     # Rechenkerne dazu
+nasm -f obj apps/bzenc386.asm -o $B/bzenc386.o
 wcc $CFLAGS -fo=$B/tz.o apps/tz.c
 wcc $CFLAGS -fo=$B/crypto.o apps/crypto.c      # SHA-256, AES-GCM, X25519 (TLS)
 nasm -f obj apps/fpt.asm -o $B/fpt.o
@@ -450,6 +481,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o file $B/arc386.o" ;; esac
+    case " $BZAPPS " in *" $t "*) U="$U file $B/bz2.o file $B/bz386.o file $B/arcutil.o" ;; esac
+    [ $t = tar ] && U="$U file $B/bz2tar.o file $B/bz2enctar.o file $B/bz386.o file $B/bzenc386.o"
+    [ $t = bzip2 ] && U="$U file $B/bz2enc.o file $B/bzenc386.o"
     case " $GUIAPPS " in *" $t "*) U="$U file $B/atgui.o" ;; esac
     case " $LZHAPPS " in *" $t "*) U="$U file $B/lzh.o file $B/arcutil.o file $B/arc386.o" ;; esac
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
@@ -602,10 +636,10 @@ nasm -f bin apps/fpuprob.asm -o $B/fpuprob.com
 nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 # Programme, die auch unter MS-DOS laufen (gebunden wie mit BIND bei OS/2:
 # der Stub uebersetzt die FAPI in DOS-/BIOS-Aufrufe, die .EXE wird groesser)
-BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
+BINDAPPS="semtest share $ARCAPPS $BZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof"
+LFNAPPS="$ARCAPPS $BZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -1322,8 +1356,8 @@ HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/tas
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
-HDSYS7="$B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-HDDOS7="$B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
+HDSYS7="$B/boxcode.bin BOXCODE.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
+HDDOS7="$B/task_bzip2.exe BZIP2.EXE  $B/task_bunzip2.exe BUNZIP2.EXE  $B/task_bzcat.exe BZCAT.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
        $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE

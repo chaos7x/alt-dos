@@ -59,6 +59,13 @@ msgstr "Boot code not written (UEXT.EXE, EXTBOOT.BIN in \\DOS\\SYSTEM).\r\n"
 msgid "System übertragen\r\n"
 msgstr "System copied\r\n"
 
+msgid ""
+"Für DOS-Programme fehlt noch BOXCODE.BIN: von Setup-Diskette 7\r\n"
+"nach \\DOS\\SYSTEM kopieren.\r\n"
+msgstr ""
+"DOS programs still need BOXCODE.BIN: copy it from setup disk 7\r\n"
+"to \\DOS\\SYSTEM.\r\n"
+
 msgid "HPFSBOOT.BIN fehlt oder ist kaputt - Bootblock nicht geändert.\r\n"
 msgstr "HPFSBOOT.BIN missing or damaged - boot block not changed.\r\n"
 

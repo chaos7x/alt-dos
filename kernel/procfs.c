@@ -797,8 +797,10 @@ static void g_iomem(void)
     IOR("DMA-Puffer, FAT-Cache", DMABUF_LIN, 4096);
     IOR("Code 1", KCODE_LIN, kcode_size);
     IOR("Code 2", KCODE2_LIN, kcode2_size);
-    IOR("Code 3 (DOS-Box)", KCODE3_LIN, kcode3_size);
-    IOR("Code 6 (DOS-Box)", KCODE6_LIN, kcode6_size);
+    if (k3_on) {                        /* nur mit Box (boxcode.c)        */
+        IOR("Code 3 (DOS-Box)", k3_pg << 12, kcode3_size);
+        IOR("Code 6 (DOS-Box)", k6_pg << 12, kcode6_size);
+    }
     IOR("Code 4", KCODE4_LIN, kcode4_size);
     IOR("Code 5", KCODE5_LIN, kcode5_size);
     IOR("PROCFS", KCODEI_LIN, kptext_size);

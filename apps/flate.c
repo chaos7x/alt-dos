@@ -25,7 +25,7 @@ unsigned long fl_nin, fl_nout;
 /* ---- Eingabe ------------------------------------------------------------ */
 static unsigned char ib[2048];
 static unsigned ipos, ilen;
-static unsigned char pb[4], npb;        /* zurueckgegebene Bytes         */
+static unsigned char pb[6], npb;        /* zurueckgegebene Bytes         */
 
 void fl_reset(void)
 {
@@ -135,7 +135,8 @@ static const unsigned char clord[19] = {
 #define WSIZE   32768U
 #define WMASK   32767U
 
-static unsigned char win[WSIZE];        /* Fenster = Ausgabepuffer      */
+#define win     fl_win                  /* Fenster = Ausgabepuffer      */
+unsigned char win[WSIZE];               /* TAR -j: Arbeitsbereich bz2.c */
 static unsigned wpos;
 static unsigned long wtot;              /* bisher ausgegeben             */
 static unsigned bb;                     /* Bitpuffer (bis 16 Bit)       */

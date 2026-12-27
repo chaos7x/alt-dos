@@ -4,11 +4,12 @@
  * anlegen, auflisten und entpacken; Bedienung wie GNU tar (nur Verhalten
  * nachgebaut, kein GNU-Code):
  *
- *   TAR -c|-t|-x [-v] [-z] [-k] [-f Archiv] [-C Verzeichnis] [Name...]
+ *   TAR -c|-t|-x [-v] [-z|-j] [-k] [-f Archiv] [-C Verzeichnis] [Name...]
  *
  * Die Buchstaben duerfen wie bei tar ohne Strich zusammenstehen
  * ("tar xzvf a.tgz"). -z packt mit gzip (Deflate aus flate.c); beim
  * Lesen wird gzip am Kopf erkannt, beim Anlegen an der Endung .tgz/.gz.
+ * Ebenso -j mit bzip2 (bz2.c/bz2enc.c; Endungen .tbz, .tbz2, .bz2).
  * Ohne -f bzw. mit "-f -": Standardein-/ausgabe. Namen im Archiv mit '/',
  * ohne Laufwerk und ohne fuehrenden Strich; beim Entpacken werden Namen
  * mit ".." uebergangen. Verweise (Links) werden nicht angelegt.
@@ -17,13 +18,14 @@
 #include "fapi.h"
 #include "util.h"
 #include "flate.h"
+#include "bz2.h"
 #include "arcutil.h"
 
 static char args[FAPI_ARGLEN], arcname[FAPI_PATHLEN], arcfull[FAPI_PATHLEN];
 static char cdir[FAPI_PATHLEN], word_buf[FAPI_PATHLEN], full[FAPI_PATHLEN];
 static char aname[FAPI_PATHLEN], abase[FAPI_PATHLEN], dir[FAPI_PATHLEN], pat[FAPI_PATHLEN];
 static char longname[FAPI_PATHLEN], ename[FAPI_PATHLEN], opath[FAPI_PATHLEN];
-static int mode, o_v, o_z, o_k, have_f;
+static int mode, o_v, o_z, o_j, o_k, have_f;
 static unsigned harc = 0xFFFF, hfile, errors;
 static unsigned fbase;
 static unsigned long crc, total;
@@ -69,8 +71,14 @@ static void arc_write(const unsigned char *p, unsigned n)
         crc = crc32(crc, p, n);
         if (deflate_feed(p, n))
             werr = 1;
-    } else if (wr_h(harc, p, n))
+    } else if (o_j ? bz_feed(p, n) : wr_h(harc, p, n))
         werr = 1;
+}
+
+static int ends(const char *s, const char *e)   /* e gross              */
+{
+    unsigned n = slen(s), k = slen(e);
+    return n > k && same(s + n - k, e);
 }
 
 static void hdr_sum(void)
@@ -301,9 +309,10 @@ static void create(char *a)
         }
         arcfull[0] = 0;
     } else {
-        i = slen(arcname);
-        if ((i > 3 && same(arcname + i - 3, ".GZ")) || (i > 4 && same(arcname + i - 4, ".TGZ")))
+        if (!o_j && (ends(arcname, ".GZ") || ends(arcname, ".TGZ")))
             o_z = 1;
+        if (!o_z && (ends(arcname, ".BZ2") || ends(arcname, ".TBZ") || ends(arcname, ".TBZ2")))
+            o_j = 1;
         harc = DosCreate(arcfull);
         if (FAPI_FAILED(harc)) {
             say("tar: ", arcname, ": kann nicht angelegt werden\r\n");
@@ -319,6 +328,12 @@ static void create(char *a)
         fl_write = arc_out;
         crc = 0;
         deflate_begin(6);
+    } else if (o_j) {
+        bz_write = arc_out;
+        if (bz_open(0)) {
+            puts("tar: nicht gen\x81gend Arbeitsspeicher\r\n");
+            DosExit(2);
+        }
     }
     if (cdir[0] && FAPI_FAILED(DosChDir(cdir))) {
         say("tar: ", cdir, ": Verzeichnis nicht gefunden\r\n");
@@ -355,6 +370,10 @@ static void create(char *a)
         if (wr_h(harc, gh, 8))
             werr = 1;
         deflate_close();
+    } else if (o_j) {
+        if (bz_end())
+            werr = 1;
+        bz_close();
     }
     if (harc != STDOUT)
         DosClose(harc);
@@ -666,6 +685,25 @@ static int feed_cb(const unsigned char *p, unsigned n)
     return feed(p, n);
 }
 
+static int bz_out(const unsigned char *p, unsigned n)
+{
+    return ended ? 0 : feed(p, n);
+}
+
+/* bzip2 am Kopf erkennen: "BZh", Ziffer, Anfang der Blockkennung; das
+   Gelesene geht zurueck */
+static int is_bz(void)
+{
+    static unsigned char t[6];
+    int c, i, n;
+    for (n = 0; n < 6 && (c = fl_getc()) >= 0; n++)
+        t[n] = (unsigned char)c;
+    for (i = n; i; )
+        fl_ungetc(t[--i]);
+    return n == 6 && t[0] == 'B' && t[1] == 'Z' && t[2] == 'h' && t[3] >= '1' && t[3] <= '9' &&
+           ((t[4] == 0x31 && t[5] == 0x41) || (t[4] == 0x17 && t[5] == 0x72));
+}
+
 static void extract(char *a)
 {
     int c, f = -1, i, rc;
@@ -687,6 +725,18 @@ static void extract(char *a)
     }
     fl_reset();
     fl_read = rd_arc;
+    if (is_bz()) {
+        bz_read = fl_readbuf;
+        bz_write = bz_out;
+        rc = bz_unpack(0, &i);
+        if (rc) {
+            puts(rc == BZ_EWRITE ? "tar: abgebrochen\r\n" : rc == BZ_EEOF ?
+                 "tar: unerwartetes Ende des Archivs\r\n" : rc == BZ_EMEM ?
+                 "tar: nicht gen\x81gend Arbeitsspeicher\r\n" : "tar: bzip2-Daten fehlerhaft\r\n");
+            errors++;
+        }
+        goto done;
+    }
     c = fl_getc();
     if (c == 0x1F && (f = fl_getc()) == 0x8B) {     /* gzip            */
         for (;;) {
@@ -749,6 +799,7 @@ static void extract(char *a)
             if (feed(buf, n))
                 break;
     }
+done:
     if (dleft && skipping == 0) {
         DosClose(hfile);
         say("tar: ", ename, ": Archiv endet mitten in der Datei\r\n");
@@ -766,18 +817,19 @@ static int is_cluster(const char *w)    /* "cvf" als erstes Wort        */
         return 0;
     for (q = w; *q; q++)
         if (!(*q == 'c' || *q == 't' || *q == 'x' || *q == 'v' || *q == 'z' ||
-              *q == 'k' || *q == 'f' || *q == 'C' || *q == 'p' || *q == 'o' || *q == 'm'))
+              *q == 'j' || *q == 'k' || *q == 'f' || *q == 'C' || *q == 'p' || *q == 'o' || *q == 'm'))
             return 0;
     return 1;
 }
 
 static void usage(void)
 {
-    puts("Legt Bandarchive (.TAR, mit gzip .TGZ) an, listet und entpackt sie.\r\n\r\n"
-         "TAR -c|-t|-x [-v] [-z] [-k] [-f Archiv] [-C Verzeichnis] [Name...]\r\n\r\n"
+    puts("Legt Bandarchive (.TAR, gzip .TGZ, bzip2 .TBZ) an, listet und entpackt sie.\r\n\r\n"
+         "TAR -c|-t|-x [-v] [-z|-j] [-k] [-f Archiv] [-C Verzeichnis] [Name...]\r\n\r\n"
          "  -c  anlegen        -t  Inhalt zeigen     -x  entpacken\r\n"
          "  -f  Archivdatei (- = Standardein-/ausgabe)\r\n"
          "  -z  mit gzip packen (beim Lesen erkannt, beim Anlegen auch an .tgz/.gz)\r\n"
+         "  -j  mit bzip2 packen (ebenso, .tbz/.tbz2/.bz2)\r\n"
          "  -v  ausf\x81hrlich      -k  vorhandene Dateien nicht \x81" "berschreiben\r\n"
          "  -C  vorher in dieses Verzeichnis wechseln\r\n\r\n"
          "Beispiele: TAR cvf DOS.TAR \\DOS     TAR xzvf QUELLEN.TGZ\r\n");
@@ -824,6 +876,7 @@ void main(void)
                     break;
                 case 'v': o_v = 1; break;
                 case 'z': o_z = 1; break;
+                case 'j': o_j = 1; break;
                 case 'k': o_k = 1; break;
                 case 'f': need_f = 1; break;
                 case 'C': need_c = 1; break;
@@ -844,6 +897,7 @@ void main(void)
             else if (same(w, "--list")) mode = 't';
             else if (same(w, "--verbose")) o_v = 1;
             else if (same(w, "--gzip") || same(w, "--gunzip")) o_z = 1;
+            else if (same(w, "--bzip2")) o_j = 1;
             else if (same(w, "--keep-old-files")) o_k = 1;
             else if (same(w, "--file")) need_f = 1;
             else if (same(w, "--directory")) need_c = 1;
@@ -871,6 +925,10 @@ void main(void)
     if (need_f || need_c || !mode) {
         puts(!mode ? "tar: -c, -t oder -x angeben (TAR /? zeigt die Optionen)\r\n" :
                      "tar: Name hinter -f bzw. -C fehlt\r\n");
+        DosExit(2);
+    }
+    if (o_z && o_j) {
+        puts("tar: -z oder -j, nicht beides\r\n");
         DosExit(2);
     }
     if (have_f && !(arcname[0] == '-' && !arcname[1]))

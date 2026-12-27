@@ -135,14 +135,8 @@ _start:
         add     bx, 15
         shr     bx, 4
         add     ax, bx
-        mov     bx, code3_end
-        add     bx, 15
-        shr     bx, 4
-        add     ax, bx
-        mov     bx, code6_end
-        add     bx, 15
-        shr     bx, 4
-        add     ax, bx
+        ; CGROUP3 und CGROUP6 (DOS-Box) schneidet build.sh aus dem Abbild
+        ; heraus (BOXCODE.BIN, boxcode.c)
         mov     bx, code4_end
         add     bx, 15
         shr     bx, 4
@@ -1916,7 +1910,7 @@ rm_int10_:
 segment _TEXTEND
 code_end:
 
-; KPAD2/KPAD3: Auffuellen, damit die naechste Codegruppe so liegt, dass
+; KPAD2/KPAD4: Auffuellen, damit die naechste Codegruppe so liegt, dass
 ; QEMU 8.2 ihre Spruenge ueber die 64-KB-Grenze richtig ausfuehrt
 ; (tools/wrapcheck.py, build.sh)
 segment KTEXT2END
@@ -1929,9 +1923,6 @@ segment KTEXT3END
 code3_end:
 
 segment KTEXT6END
-%ifdef KPAD3
-        times KPAD3 db 0                ; Lage von KTEXT4 (KTEXT6 selbst hat
-%endif                                  ; keine Spruenge ueber 64 KB)
 code6_end:
 
 segment KTEXT4END
@@ -1957,6 +1948,8 @@ idata_end:
 
 segment _DATA
 
+global _k3_id
+_k3_id: db "K3ID"                       ; Kennung von BOXCODE.BIN (build.sh)
 global _kcode_size
 _kcode_size: dw code_end                ; Codegroesse (Offset in CGROUP)
 global _kcode2_size

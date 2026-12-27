@@ -597,10 +597,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Auslagerungsdatei `SWAPPER.DAT` für die DOS-Boxen; ohne Angabe auf
   Rechnern bis 16 MB in `\SWAP` des Startlaufwerks (eigenes Verzeichnis:
   nicht im Stamm, nicht bei den Systemdateien), doppelte
-  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Mit wenig RAM
-  (unter 16 MB) legt der Kernel dort seit 21.12.2026 auch den Code der
-  DOS-Box (64 KB) ab und holt ihn erst mit der ersten Box;
-  `BOXCODE=RESIDENT` lässt ihn fest im Speicher
+  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Den Code der DOS-Box
+  (98 KB) lädt der Kernel seit 27.12.2026 erst mit der ersten Box aus
+  `\DOS\SYSTEM\BOXCODE.BIN` (Diskette 7, gehört zur `ATDOS.SYS` aus
+  demselben Bau); `BOXCODE=RESIDENT` lädt ihn gleich beim Start
   (`docs/BOXCODE-BEDARF.md`). Reicht der Speicher
   nicht – auch nicht, nachdem der Platten-Cache abgegeben hat –, gehen
   selten benutzte Seiten der Boxen in die Datei und kommen beim nächsten
@@ -1598,11 +1598,21 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   auf Setup-Diskette 2, gebunden – laufen auch unter MS-DOS und in den
   Boxen): `GZIP`/`GUNZIP [-d -c -k -f -l -t -v -1..-9] [Datei…]` wie GNU
   gzip (`BRIEF.TXT` -> `BRIEF.TXT.gz`, ohne Datei als Filter, mehrteilige
-  `.gz`), `TAR -c|-t|-x [-v -z -k] [-f Archiv] [-C Verz] [Name…]` wie GNU
+  `.gz`), `TAR -c|-t|-x [-v -z|-j -k] [-f Archiv] [-C Verz] [Name…]` wie GNU
   tar (`tar xzvf a.tgz`, ustar mit langen Namen über 100 Zeichen, gzip
-  wird beim Lesen erkannt), `ZIP [-r -j -0..-9 -q] Archiv Datei…` (ergänzt
+  und bzip2 werden beim Lesen erkannt), `ZIP [-r -j -0..-9 -q] Archiv Datei…` (ergänzt
   vorhandene Archive) und `UNZIP [-l -v -t -o -n -j -q -d Ziel] Archiv
   [Name…]` wie Info-ZIP (PKZIP 2.x: gespeichert und Deflate)
+- `BZIP2`/`BUNZIP2`/`BZCAT [-d -z -t -c -k -f -s -v -q -1..-9] [Datei…]`
+  (6.8, 27.12.2026, Wunsch des Nutzers): bzip2 1.0.8 von Julian Seward
+  (Lizenz `LICENSES/bzip2-1.0.6.txt`), für 64-KB-Segmente umgebaut, gleiche
+  Ausgabe wie das Original. Ohne `-1`…`-9` so große Blöcke, wie der freie
+  Speicher erlaubt (Packen braucht das Achtfache der Blockgröße, Entpacken
+  das Vierfache, mit `-s` das Zweieinhalbfache). Gebunden: läuft auch unter
+  MS-DOS und in der Box, dort Blöcke zu 45–60 KB, Entpacken großer Blöcke
+  über XMS. Auf 8.3-Laufwerken `BRIEF.TXT` -> `BRIEF.BZ2`, `.TAR` ->
+  `.TBZ`. `TAR -j` (Endungen `.tbz`, `.tbz2`, `.bz2`). Setup-Diskette 7,
+  `docs/WERKZEUGE.md` „bzip2“
 - Entpacker für ältere DOS-Archive (eigener Kern `lzh.c`): `UNARJ`,
   `UNZOO` und `UNLHA [e|x|l|v|t] [-l -v -t -o -n -j -q -d Ziel] Archiv
   [Ziel\] [Name…]` – jedes erkennt ARJ, ZOO und LHA am Inhalt, auch in
@@ -2304,7 +2314,7 @@ Umgebung, Programmstart, Tastatur, Bildschirm samt VioGetBuf und
 Vollbild, VGA-Grafik 13h/12h/Mode X, Maus über INT 33h, Strg+C als
 SIG_BREAK). Dieselbe Datei läuft also unter AT-DOS und unter MS-DOS.
 Gebunden sind MORE, FIND, GREP, LESS, SORT, FC, COMP, CUT, HEAD, TAIL,
-WC, UNIQ, TR, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, EXPAND, COMPRESS, GZIP, GUNZIP, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
+WC, UNIQ, TR, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, EXPAND, COMPRESS, GZIP, GUNZIP, BZIP2, BUNZIP2, BZCAT, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
 DELTREE, CHOICE, REPLACE, LABEL, MSD, SETVER und die Demo GRAFIK
 (`BINDAPPS` in build.sh, `mkfx.py --bind`) – sie laufen damit auch in
 den DOS-Boxen.
@@ -3202,9 +3212,9 @@ In 86Box als Diskette A: einlegen, beliebige Maschine ab 386 mit VGA
 ## Zusatz-CD mit freien DOS-Programmen
 
 `tools/mkzusatz.py` (6.8, 27.12.2026, Wunsch des Nutzers) baut eine eigene
-Daten-CD mit 22 freien DOS-Programmen aus dem Archiv von FreeDOS 1.4, die in
+Daten-CD mit 21 freien DOS-Programmen aus dem Archiv von FreeDOS 1.4, die in
 der DOS-Box laufen: DEBUG, Insight, NASM, FASM, Regina REXX (mit DOS/32A
-statt DOS4GW), Lua, bc, bzip2, Lynx, Links, der Packet-Treiber NE2000,
+statt DOS4GW), Lua, bc, Lynx, Links, der Packet-Treiber NE2000,
 NANSI.SYS, Doszip, DosView und die Spiele Zmiy, Sudoku86, Vitetris, Wing,
 Kraptor, Mirror Magic, Dungeon Crawl und NetHack. Auf der CD: `\PROG`
 (Programme mit Lizenztext), `\QUELLEN` (Quelltexte), `LIESMICH.TXT` und
@@ -3220,7 +3230,8 @@ den AT-DOS-Releases und nie das neueste. Es entsteht über den Workflow
 anlegen und ihn mit `zusatz-2` starten, Vorhandenes überschreibt er nicht.
 
 Im Repository liegt nur die Liste mit Prüfsummen, kein fremdes Programm; die
-CD gehört nicht zu den Setup-Disketten. Neue
+CD gehört nicht zu den Setup-Disketten. bzip2 von FreeDOS steht nur noch auf
+`zusatz-1`, seit 27.12.2026 hat AT-DOS ein eigenes (`BZIP2`). Neue
 Programme nur, wenn sie in der Box laufen, der Quelltext beiliegt und die
 Lizenz die Weitergabe erlaubt (kein GPL-3-only, kein DOS4GW).
 `tools/mkiso.py` legt dafür ohne `--boot` eine reine Daten-CD an.
@@ -3228,7 +3239,7 @@ Lizenz die Weitergabe erlaubt (kein GPL-3-only, kein DOS4GW).
 ## Zusatz-Programme auf der Setup-CD
 
 Seit 27.12.2026 (6.8, Wunsch des Nutzers: „Auswahl-Menü um Setup“) liegen
-dieselben 22 Programme und das ReelMagic-Paket (`docs/REELMAGIC.md`) auch auf
+dieselben 21 Programme und das ReelMagic-Paket (`docs/REELMAGIC.md`) auch auf
 `atdos-cd.iso`, im Verzeichnis `\ZUSATZ`. Die Setup-Disketten bleiben ohne.
 Das Auswahlmenü ist `\ZUSATZ\ADDONS.EXE` (`apps/task_addons.c`), nur auf der
 CD; SETUP ruft es auf:

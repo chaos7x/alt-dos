@@ -151,13 +151,11 @@ extern unsigned kcode_size;         /* start.asm: Groesse von CGROUP       */
 extern unsigned kcode2_size;        /* start.asm: Groesse von CGROUP2      */
 #define KCODE2_LIN  (KCODE_LIN + ((kcode_size + 15) & ~15u))
 extern unsigned kcode3_size;        /* start.asm: Groesse von CGROUP3      */
-#define KCODE3_LIN  (KCODE2_LIN + ((kcode2_size + 15) & ~15u))
 /* CGROUP6 liegt gleich hinter CGROUP3: beide gehoeren der DOS-Box und
    werden zusammen abgegeben und geholt (boxcode.c)                     */
 extern unsigned kcode6_size;        /* start.asm: Groesse von CGROUP6      */
-#define KCODE6_LIN  (KCODE3_LIN + ((kcode3_size + 15) & ~15u))
 extern unsigned kcode4_size;        /* start.asm: Groesse von CGROUP4      */
-#define KCODE4_LIN  (KCODE6_LIN + ((kcode6_size + 15) & ~15u))
+#define KCODE4_LIN  (KCODE2_LIN + ((kcode2_size + 15) & ~15u))
 extern unsigned kcode5_size;        /* start.asm: Groesse von CGROUP5      */
 #define KCODE5_LIN  (KCODE4_LIN + ((kcode4_size + 15) & ~15u))
 extern unsigned kcodei_size;        /* start.asm: Groesse von CGROUPI      */
@@ -481,12 +479,11 @@ unsigned __far swap_out(unsigned n);    /* n Seiten hinaus -> geschafft */
 unsigned __far swap_make_run(unsigned n);   /* n Seiten am Stueck freiraeumen */
 int __far swap_run_alloc(unsigned k);        /* k Plaetze am Stueck -> erster */
 void __far swap_run_free(unsigned s, unsigned k);
-int __far swap_lin_io(unsigned s, unsigned long lin, unsigned n, int wr);
 /* boxcode.c: Box-Code (KTEXT3, KTEXT6) nur bei Bedarf, docs/BOXCODE-BEDARF.md */
 extern unsigned char k3_on, k3_res;
 extern int k3_kb;                           /* MEM: Kernel um so viel KB anders */
-int __far k3_load(int t);                   /* Box-Start: 0 = kein Speicher */
-void k3_release(void);                      /* nach swap_boot: abgeben    */
+extern unsigned long k3_pg, k6_pg;          /* Seiten des Box-Codes, 0 = nicht da */
+int __far k3_load(void);                    /* Box-Start: 0 = da, sonst EXEC_ERR_* */
 void k3_poll(void);                         /* Scheduler (statt v86_poll) */
 void k3_key(unsigned sc);                   /* kbd_irq (statt v86_key)    */
 int  k3_fgbox(void);                        /* kbd.c (statt v86_fgbox)    */
