@@ -164,6 +164,12 @@ gibt er selbst):
   die Kartei (`osfree/README.md`; auch nach einem Klick
   auf die Pfeile landet Getipptes auf der Karte). Windows 3.11 in der DOS-Box, Netz und
   Ton laufen dort. QEMU: Win16-Testreihe bytegleich.
+- OS/2-1.x-Textprogramme fertig (27.12.2026, Entscheidung des Nutzers:
+  „Ja, Textprogramme fertig machen“, nur `main`): Named Pipes, Zeitgeber,
+  Meldungsdateien, Umgebung bei DosExecPgm, Signale und DosSetVec. Mit
+  echter Software kamen fünf Fehler heraus, die fast jedes mit Microsoft C
+  gebaute Programm trafen (`docs/OS2-1X.md` „Stufe 5“); ARJ, LH16, ZOO,
+  ARC, Microsoft LIB und fünf Editoren laufen jetzt.
 - Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
   spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
   die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,

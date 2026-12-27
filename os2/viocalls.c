@@ -416,3 +416,84 @@ USHORT API VIOSETSTATE(PUSHORT st, USHORT h)
     (void)st; (void)h;
     return NO_ERROR;
 }
+
+/* ---- Meldung ueber dem Bild, Umschalten -------------------------------- */
+
+/* VioPopUp: Bild merken und loeschen, VioEndPopUp stellt es wieder her. Die
+   Sitzung bleibt dieselbe (OS/2 nimmt eine eigene fuer alle Programme) */
+static SEL psave;
+static unsigned pcur;
+
+USHORT API VIOPOPUP(PUSHORT opt, USHORT h)
+{
+    unsigned i, s;
+    unsigned char __far *b = buf();
+    (void)opt; (void)h;
+    if (!b)
+        return ERROR_VIO_MODE;
+    if (psave)
+        return 406;                     /* ERROR_VIO_EXISTING_POPUP        */
+    s = F(NK_ALLOCSEG, rows * 160, 0, 0);
+    if (!s || s >= NK_E_FIRST)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    psave = s;
+    pcur = F(NKD_VIOSETCURPOS, 0xFFFE, 0, 0);
+    for (i = 0; i < rows * 160; i++)
+        ((PBYTE)MK_FP(psave, 0))[i] = b[i];
+    for (i = 0; i < rows * 160; i += 2) {
+        b[i] = ' ';
+        b[i + 1] = 7;
+    }
+    show(0, rows - 1);
+    F(NKD_VIOSETCURPOS, 0, 0, 0);
+    return NO_ERROR;
+}
+
+USHORT API VIOENDPOPUP(USHORT h)
+{
+    unsigned i;
+    unsigned char __far *b = buf();
+    (void)h;
+    if (!psave || !b)
+        return 405;                     /* ERROR_VIO_NO_POPUP              */
+    for (i = 0; i < rows * 160; i++)
+        b[i] = ((PBYTE)MK_FP(psave, 0))[i];
+    F(NK_FREESEG, psave, 0, 0);
+    psave = 0;
+    show(0, rows - 1);
+    F(NKD_VIOSETCURPOS, pcur & 0x8000 ? 0xFF00 : pcur, 0, 0);
+    return NO_ERROR;
+}
+
+/* Threads, die auf das Umschalten der Sitzung warten, um Grafik zu retten:
+   das Bild rettet AT-DOS selbst, sie werden nie geweckt */
+static USHORT never(void)
+{
+    while (F(NK_SLEEP, 30000, 0, 0) != NK_E_INTR)
+        ;
+    return ERROR_INTERRUPT;
+}
+
+USHORT API VIOSAVREDRAWWAIT(USHORT what, PUSHORT note, USHORT h)
+{
+    (void)what; (void)note; (void)h;
+    return never();
+}
+
+USHORT API VIOMODEWAIT(USHORT what, PUSHORT note, USHORT rsv)
+{
+    (void)what; (void)note; (void)rsv;
+    return never();
+}
+
+USHORT API VIOSAVREDRAWUNDO(USHORT own, USHORT kill, USHORT h)
+{
+    (void)own; (void)kill; (void)h;
+    return NO_ERROR;
+}
+
+USHORT API VIOMODEUNDO(USHORT own, USHORT kill, USHORT rsv)
+{
+    (void)own; (void)kill; (void)rsv;
+    return NO_ERROR;
+}

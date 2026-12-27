@@ -74,6 +74,8 @@ Namen und Ordinalzahlen wie OS/2 1.x, innen Aufrufe der FAPI.
 
 ## Stand
 
+Kurz: Stufe 1–5 sind umgesetzt, Stufe 5 seit 6.8 (unten).
+
 **Stufe 1 umgesetzt (21.12.2026, QEMU):** `os2/` mit DOSCALLS.DLL,
 VIOCALLS.DLL, KBDCALLS.DLL, MOUCALLS.DLL, NLS.DLL und MSG.DLL in
 `\DOS\SYSTEM` (Diskette 5, zusammen 21 KB). Je DLL eine C-Quelle
@@ -233,10 +235,88 @@ Kern mit den FAPI-Programmen (`include/nbapi.h`); Ordinalzahlen des
 Originals unbekannt, Export per Name (eigene Zahlen 901–905).
 Prüfprogramm `tests/os2/nbos2.c`, `docs/NETBIOS-BOX.md` Abschnitt 13.
 
-Offen: DosTimerAsync/Start/Stop, Named Pipes (NAMPIPES über
-FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung bei DosExecPgm,
-DosHoldSignal/SIGA_ACKNOWLEDGE halten nichts zurück; DosExecPgm sucht
-wie bisher nicht im PATH.
+**Stufe 5 umgesetzt (6.8, 27.12.2026, Entscheidung des Nutzers: „Ja,
+Textprogramme fertig machen“):** die Reste der Stufen 1–4 und was echte
+Programme darüber hinaus verlangen.
+
+- **Named Pipes**: `NAMPIPES.DLL` (`os2/nampipes.c`) – DosMakeNmPipe,
+  ConnectNmPipe, DisConnectNmPipe, PeekNmPipe, QNmPHandState,
+  SetNmPHandState, QNmPipeInfo, WaitNmPipe, TransactNmPipe, CallNmPipe;
+  der Kunde öffnet mit DosOpen. Fehlernummern wie OS/2 (230–234).
+  Dafür kann der Kernel seit 6.8 nicht wartenden Betrieb, Richtung und
+  Höchstzahl der Instanzen (`docs/FAPI-IPC.md`).
+- **Zeitgeber**: DosTimerAsync/Start/Stop über FAPI_TIMER.
+- **Meldungsdateien**: DosGetMessage/DosPutMessage/DosInsMessage lesen
+  `.MSG`-Dateien im Format von MKMSGF (`os2/msg.c`; angegebener Pfad,
+  Verzeichnis der MSG.DLL, `DPATH`). Eigene Systemmeldungen
+  `OSO001.MSG` (deutsch) und `OSO001EN.MSG` (bei `LANG=EN`) entstehen aus
+  `os2/msg/*.txt` mit `tools/mkmsg.py` und liegen auf Diskette 7.
+- **DosExecPgm** mit eigener Umgebung (`EXEC_ENV`, `DosExecPgmEnv`),
+  Suche im PATH bei bloßem Namen (EXEC sucht wie OS/2 erst im aktuellen
+  Verzeichnis), Name des fehlenden Moduls im Puffer.
+- **Signale**: DosHoldSignal hält zurück, SIGA_ACKNOWLEDGE gibt das
+  nächste frei; ein Handler darf per `longjmp` weggehen.
+- **DosSetVec** (Division durch 0, INTO, BOUND, ungültiger Befehl,
+  fehlende FPU): der Kernel meldet die Ausnahme an `xv_entry`
+  (`os2/dosinit.asm`), die DLL springt in den Handler wie nach einem INT.
+  Jedes Programm von Microsoft C meldet beim Start so etwas an.
+- **Konstanten** DOSHUGESHIFT und DOSHUGEINCR: OS/2 exportiert sie als
+  Eintrag vom Typ FEh. wlink kann das nicht, `tools/neconst.py` trägt sie
+  nach dem Linken ein, der NE-Lader setzt den Wert ein (`ENT_CONST`).
+- Dazu DosSubSet/SubAlloc/SubFree, ReallocHuge, EditName, Copy, MkDir2,
+  Open2, FindFirst2 (Stufe 2 auch bei FindNext), EnumAttribute, FileLocks,
+  ReadAsync/WriteAsync, SearchPath, QFHandState/SetFHandState, SetFSInfo,
+  QFSAttach, DevConfig, QSysInfo, ErrClass, SetCp/SetProcCp,
+  GetResource2/FreeResource; VioPopUp/EndPopUp, VioSavRedrawWait,
+  VioModeWait; KbdSetCp, KbdSetCustXt, KbdGetHWID; MouSetPtrShape.
+
+**Funde mit echter Software** (nur unter /tmp, nichts im Repository; Liste
+unten), alle behoben:
+
+- Die Aufrufe veränderten BX, CX, DX und ES. OS/2 ändert nur AX, und der
+  Startcode von Microsoft C zählt in BX über DosQHandType: ARJ lief in
+  einer Endlosschleife. Jetzt `modify exact [ax]` für alle Exporte
+  (`os2/os2dll.h`); nur wer ein Segment freigibt, legt ES nicht zurück.
+- CX beim Programmstart war zufällig, OS/2 nennt dort die Größe des
+  Datensegments (0 = 64 KB). Microsoft C richtet danach den Heap ein und
+  schrieb hinter das Segmentende (`ne_stubc` in neload.c; QEMU prüft
+  Segmentgrenzen nicht, dort fehlten nur Ausgaben).
+- Gepackte Segmente (LINK /EXEPACK, Bit 3 der Segmenttabelle) entpackt
+  der Lader jetzt (`nread_iter`); LH16 stürzte sonst beim Start ab.
+- DosChgFilePtr hinter das Dateiende hielt am Ende an. OS/2 erlaubt es
+  und verlängert erst beim Schreiben; LH16 überschrieb so den Kopf seines
+  Archivs.
+- DosQFileMode und DosQPathInfo nahmen Platzhalter an (`DAT\*.*` galt als
+  Verzeichnis). Stufe 2 und 3 (erweiterte Attribute) melden eine leere
+  Liste statt eines Fehlers.
+- Die grauen Cursortasten kamen mit Zeichen E0h, Blackbeard/2 schrieb es
+  in den Text; jetzt 0 mit gesetztem fbStatus-Bit 1.
+
+| Programm | Ergebnis |
+|---|---|
+| ARJ/2 2.78, REARJ, REGISTER | packt, prüft und entpackt, Inhalt gleich |
+| LH16 2.22, ZOO 2.0, FIZ, ARC 5.21, MARC, ARC 4.5, XARC 7.12 | packen, auflisten, entpacken |
+| Microsoft LIB 3.10 (aus dem MIT-Quellpaket von MS-DOS 4.0) | legt eine Bibliothek an und listet sie |
+| T2 2.20, TKEY, AEDIT 1.0, WE 1.2, TED, Blackbeard/2 1.20, SG2MAN | starten, zeigen und bearbeiten Text; AEDIT speichert |
+| Extract2 1.8 (OS/2 und gebunden), UNSHAR, PAR, DETAB, ANA, ACVT | laufen |
+| E2 (Rand) | startet, seine Tastaturdatei wurde nicht eingerichtet |
+
+Microsoft C 6.0, MASM 5.1 und der M-Editor sind nicht frei verfügbar und
+daher nicht geprüft; ihr Startcode ist aber derselbe wie der der
+Programme oben.
+
+Prüfung: `tests/os2/os2neu.c` (`\DEMO\OS2NEU.EXE`, nur Platte), 115
+Prüfungen, `OS2NEU S` für Strg+C von Hand; OS2TEST, CLIBTEST und OS2THR
+unverändert, NPTEST und REFTEST ohne Fehler (QEMU). 86Box
+386DX/40 mit 4 MB und 486DX/33 mit 16 MB: OS2NEU, OS2TEST, CLIBTEST, die Packer und LIB von
+oben mit gleichem Ergebnis, Blackbeard/2 von Hand.
+
+Grenzen: Semaphoren an Named Pipes (DosSetNmPipeSem, QNmPipeSemState) und
+DosRawReadNmPipe/RawWriteNmPipe fehlen; Befehlszeile höchstens 127
+Zeichen; DosReallocHuge wächst nicht über das erste Segment hinaus;
+MONCALLS.DLL gibt es nur, damit Programme laden (DosMonOpen meldet „nicht
+unterstützt“); DosDevIOCtl, DosPTrace und DosFlagProcess fehlen. Kein
+Presentation Manager.
 
 ## FamilyAPI als Vorlage
 

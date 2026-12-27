@@ -1,0 +1,80 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Systemmeldungen der OS/2-1.x-Schicht (deutsch): Fehlernummern von OS/2 1.x
+; mit eigenen Texten. tools/mkmsg.py macht daraus OSO001.MSG (docs/OS2-1X.md);
+; neue Meldungen in beiden Sprachen eintragen.
+SYS
+SYS0001E: Die Funktion gibt es nicht.
+SYS0002E: Die Datei wurde nicht gefunden.
+SYS0003E: Der Pfad wurde nicht gefunden.
+SYS0004E: Zu viele Dateien sind geöffnet.
+SYS0005E: Der Zugriff wurde verweigert.
+SYS0006E: Das Handle ist ungültig.
+SYS0008E: Der Speicher reicht nicht aus.
+SYS0010E: Die Umgebung ist ungültig.
+SYS0011E: Das Programmformat ist ungültig.
+SYS0015E: Das Laufwerk gibt es nicht.
+SYS0016E: Das aktuelle Verzeichnis lässt sich nicht löschen.
+SYS0017E: Das Ziel liegt auf einem anderen Laufwerk.
+SYS0018E: Es gibt keine weiteren Dateien.
+SYS0019E: Der Datenträger ist schreibgeschützt.
+SYS0020E: Das Gerät ist unbekannt.
+SYS0021E: Das Laufwerk ist nicht bereit.
+SYS0023E: Prüfsummenfehler beim Lesen.
+SYS0024E: Die Länge ist ungültig.
+SYS0025E: Fehler beim Positionieren.
+SYS0026E: Der Datenträger hat kein bekanntes Format.
+SYS0027E: Der Sektor wurde nicht gefunden.
+SYS0028E: Der Drucker hat kein Papier.
+SYS0029E: Fehler beim Schreiben.
+SYS0030E: Fehler beim Lesen.
+SYS0031E: Das Gerät meldet einen Fehler.
+SYS0032E: Ein anderes Programm benutzt die Datei.
+SYS0033E: Ein anderes Programm sperrt diesen Bereich.
+SYS0080E: Die Datei gibt es schon.
+SYS0082E: Das Verzeichnis lässt sich nicht anlegen.
+SYS0087E: Ein Parameter ist ungültig.
+SYS0089E: Es laufen zu viele Programme.
+SYS0095E: Der Aufruf wurde unterbrochen.
+SYS0100E: Es gibt keine freie Semaphore.
+SYS0101E: Die Semaphore gehört einem anderen Programm.
+SYS0102E: Die Semaphore ist gesetzt.
+SYS0105E: Der Besitzer der Semaphore ist beendet.
+SYS0108E: Ein anderes Programm sperrt das Laufwerk.
+SYS0109E: Die Gegenseite der Pipe ist geschlossen.
+SYS0110E: Die Datei ließ sich nicht öffnen.
+SYS0111E: Der Puffer ist zu klein.
+SYS0112E: Der Datenträger ist voll.
+SYS0113E: Zu viele Suchen laufen zugleich.
+SYS0121E: Die Wartezeit ist abgelaufen.
+SYS0123E: Der Name ist ungültig.
+SYS0124E: Die Stufe ist ungültig.
+SYS0125E: Der Datenträger hat keine Bezeichnung.
+SYS0126E: Die Bibliothek wurde nicht gefunden.
+SYS0127E: Die Bibliothek hat diese Funktion nicht.
+SYS0128E: Es gibt kein gestartetes Programm zum Warten.
+SYS0129E: Das gestartete Programm läuft noch.
+SYS0131E: Die Stelle liegt vor dem Dateianfang.
+SYS0132E: Auf einem Gerät lässt sich nicht positionieren.
+SYS0145E: Das Verzeichnis ist nicht leer.
+SYS0154E: Die Bezeichnung ist zu lang.
+SYS0165E: Das Gerät erlaubt keine Monitore.
+SYS0183E: Den Namen gibt es schon.
+SYS0187E: Die Semaphore wurde nicht gefunden.
+SYS0193E: %1 ist kein ausführbares Programm.
+SYS0203E: Die Umgebungsvariable wurde nicht gefunden.
+SYS0206E: Der Name oder die Endung ist zu lang.
+SYS0230E: Der Zustand der Pipe passt nicht.
+SYS0231E: Alle Instanzen der Pipe sind belegt.
+SYS0232E: In der Pipe sind keine Daten.
+SYS0233E: Mit der Pipe ist niemand verbunden.
+SYS0234E: Es sind noch mehr Daten da.
+SYS0303E: Die Programmnummer ist ungültig.
+SYS0309E: Die Threadnummer ist ungültig.
+SYS0316E: Die Meldung ist länger als der Puffer.
+SYS0317E: Die Meldung %1 fehlt in %2.
+SYS0318E: Die Meldungsdatei %1 fehlt.
+SYS0319E: Die Meldungsdatei %1 ist beschädigt.
+SYS0323E: Die Semaphore des Zeitgebers ist ungültig.
+SYS0324E: Alle Zeitgeber sind belegt.
+SYS0326E: Der Zeitgeber ist ungültig.
+SYS0472E: Die Codepage ist nicht vorbereitet.

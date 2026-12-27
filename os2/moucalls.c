@@ -168,3 +168,27 @@ USHORT API MOUREADEVENTQUE(PUSHORT e, PUSHORT wait, USHORT h)
         return NO_ERROR;
     }
 }
+
+/* der Zeiger im Text ist immer die umgekehrte Zelle; eine eigene Form wird
+   angenommen, abgefragt kommt die von OS/2 */
+USHORT API MOUSETPTRSHAPE(PVOID m, PUSHORT p, USHORT h)
+{
+    CHK();
+    (void)m; (void)p;
+    return 0;
+}
+
+USHORT API MOUGETPTRSHAPE(PUSHORT m, PUSHORT p, USHORT h)
+{
+    CHK();
+    if (p[0] < 4) {
+        p[0] = 4;
+        return ERROR_MOUSE_INV_PARMS;
+    }
+    m[0] = 0xFFFF;                      /* AND, XOR                        */
+    m[1] = 0x7700;
+    p[0] = 4;                           /* Laenge, Breite, Hoehe, Treffer  */
+    p[1] = p[2] = 1;
+    p[3] = p[4] = 0;
+    return 0;
+}

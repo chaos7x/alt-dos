@@ -18,7 +18,6 @@
 #define ERROR_EXCL_SEM_ALREADY_OWNED 101
 #define ERROR_SEM_IS_SET             102
 #define ERROR_SEM_OWNER_DIED         105
-#define ERROR_SEM_TIMEOUT            121
 #define ERROR_INVALID_NAME           123
 #define ERROR_MOD_NOT_FOUND          126
 #define ERROR_PROC_NOT_FOUND         127
@@ -263,6 +262,11 @@ USHORT API DOSEXITLIST(USHORT fn, PVOID p)
 
 static void __far *sh_fn[8];
 static unsigned char sh_act[8];
+/* Der Handler hat das Signal noch nicht quittiert (SIGA_ACKNOWLEDGE), seit-
+   dem kam es wieder; DosHoldSignal: Zaehler und zurueckgehaltene FAPI-
+   Signale */
+static unsigned char sh_busy[8], sh_pend[8];
+static unsigned hold, held;
 
 static void sig_tramp(unsigned sig);
 
@@ -280,6 +284,8 @@ static void sig_update(void)
         m |= SIG_BREAK;
     if (accepted(3) || nexl)
         m |= SIG_SHUTDOWN;
+    if (hold)
+        m = SIG_BREAK | SIG_SHUTDOWN;   /* auch die Vorgabe muss warten    */
     if (m)
         F(NK_SETSIGHANDLER, (unsigned)sig_tramp, m, 0);
     else if (sh_act[1] == SIGA_IGNORE || sh_act[1] == SIGA_ERROR)
@@ -290,7 +296,7 @@ static void sig_update(void)
 
 /* Weiche: der Kernel springt mit AX = Signal hierher (DS = diese DLL,
    Stapel des Programms) und erwartet am Ende NK_SIGRETURN */
-static void sig_tramp(unsigned sig)
+static void sig_run(unsigned sig)
 {
     unsigned s = 0;
     if (!exiting) {
@@ -303,10 +309,50 @@ static void sig_tramp(unsigned sig)
             if (!s)
                 do_exit(255, 3);
         }
-        if (s)
+        if (s && sh_busy[s])
+            sh_pend[s] = 1;             /* erst nach dem Quittieren        */
+        else if (s) {
+            sh_busy[s] = 1;
             call2(sh_fn[s], 0, s, my_ss());
+        }
     }
+}
+
+static void sig_tramp(unsigned sig)
+{
+    if (hold)
+        held |= sig;
+    else
+        sig_run(sig);
     F(NK_SIGRETURN, 0, 0, 0);
+}
+
+/* 1 = Signale zurueckhalten, 0 = wieder zustellen (zaehlt) */
+USHORT API DOSHOLDSIGNAL(USHORT f)
+{
+    unsigned s;
+    if (f > 1)
+        return ERROR_INVALID_PARAMETER;
+    if (f) {
+        if (!hold++)
+            sig_update();
+        return NO_ERROR;
+    }
+    if (!hold)
+        return ERROR_INVALID_PARAMETER;
+    if (!--hold) {
+        s = held;
+        held = 0;
+        sig_update();
+        if (s & SIG_SHUTDOWN)
+            sig_run(SIG_SHUTDOWN);
+        if (s & SIG_BREAK) {
+            if (sh_act[1] == 0 && !accepted(1) && !accepted(4))
+                do_exit(255, 3);
+            sig_run(SIG_BREAK);
+        }
+    }
+    return NO_ERROR;
 }
 
 USHORT API DOSSETSIGHANDLER(PVOID fn, PVOID __far *prev, PUSHORT pact,
@@ -314,8 +360,14 @@ USHORT API DOSSETSIGHANDLER(PVOID fn, PVOID __far *prev, PUSHORT pact,
 {
     if (!sig || sig > 7)
         return ERROR_INVALID_SIGNAL_NUMBER;
-    if (act == SIGA_ACK)                /* nichts zurueckhalten (Stufe 4)  */
+    if (act == SIGA_ACK) {              /* das naechste darf kommen        */
+        sh_busy[sig] = 0;
+        if (sh_pend[sig]) {
+            sh_pend[sig] = 0;
+            sig_run(sig == 3 ? SIG_SHUTDOWN : SIG_BREAK);
+        }
         return NO_ERROR;
+    }
     if (act > SIGA_ACK || (act == SIGA_ACCEPT && !fn))
         return ERROR_INVALID_PARAMETER;
     if (prev)
@@ -324,6 +376,7 @@ USHORT API DOSSETSIGHANDLER(PVOID fn, PVOID __far *prev, PUSHORT pact,
         *pact = sh_act[sig];
     sh_fn[sig] = act == SIGA_ACCEPT ? fn : 0;
     sh_act[sig] = (UCHAR)act;
+    sh_busy[sig] = sh_pend[sig] = 0;
     sig_update();
     return NO_ERROR;
 }
@@ -367,6 +420,38 @@ static int getname(PSZ s)
             return 0;
     return 1;
 }
+
+/* ---- Zeitgeber: geben eine Systemsemaphore frei ------------------------ */
+static struct fapi_timer tmr;
+
+static USHORT timer(unsigned op, ULONG ms, PVOID sem, PUSHORT ht)
+{
+    unsigned r;
+    tmr.ms = ms;
+    tmr.sem = (ULONG)sem;
+    r = F(NK_TIMER, op, OWN(&tmr), 0);
+    if (r)
+        return r == NK_E_FULL ? 324 :   /* ERROR_TS_NOTIMER                */
+               323;                     /* ERROR_TS_SEMHANDLE              */
+    *ht = tmr.ht;
+    return NO_ERROR;
+}
+
+USHORT API DOSTIMERASYNC(ULONG ms, PVOID sem, PUSHORT ht)
+{
+    return timer(TIMER_ASYNC, ms, sem, ht);
+}
+
+USHORT API DOSTIMERSTART(ULONG ms, PVOID sem, PUSHORT ht)
+{
+    return timer(TIMER_START, ms, sem, ht);
+}
+
+USHORT API DOSTIMERSTOP(USHORT ht)
+{
+    tmr.ht = ht;
+    return F(NK_TIMER, TIMER_STOP, OWN(&tmr), 0) ? 326 : NO_ERROR;
+}                                       /* ERROR_TS_HANDLE                 */
 
 static USHORT semop(unsigned op, PVOID h, LONG ms)
 {
@@ -486,6 +571,7 @@ USHORT API DOSLOADMODULE(PSZ fail, USHORT cbfail, PSZ name, PUSHORT ph)
            r == NK_E_DENIED ? ERROR_INVALID_FUNCTION : ERROR_FILE_NOT_FOUND;
 }
 
+#pragma aux (__pascal) DOSFREEMODULE API_ES;
 USHORT API DOSFREEMODULE(USHORT h)
 {
     return F(NK_MODULE, MODULE_FREE, h, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;

@@ -34,9 +34,11 @@ static unsigned state(void)
 static void fill(PBYTE ki, unsigned k)
 {
     unsigned c = k & 0xFF;
+    if (c == 0xE0 && k != c)            /* grauer Block als 0: das kennen  */
+        c = 0;                          /* alle (Blackbeard schrieb E0h)   */
     ki[0] = (UCHAR)c;
     ki[1] = (UCHAR)(k >> 8);
-    ki[2] = k ? (UCHAR)(0x40 | ((c == 0 || c == 0xE0) ? 0x02 : 0)) : 0;
+    ki[2] = k ? (UCHAR)(0x40 | (c ? 0 : 0x02)) : 0;
     ki[3] = 0;
     *(PUSHORT)(ki + 4) = state();
     *(PULONG)(ki + 6) = 0;
@@ -193,3 +195,22 @@ USHORT API KBDCLOSE(USHORT h)          { (void)h; return NO_ERROR; }
 USHORT API KBDGETFOCUS(USHORT w, USHORT h) { (void)w; (void)h; return NO_ERROR; }
 USHORT API KBDFREEFOCUS(USHORT h)      { (void)h; return NO_ERROR; }
 USHORT API KBDSYNCH(USHORT w)          { (void)w; return NO_ERROR; }
+
+/* Codepage der Tastatur folgt der Sitzung; eigene Tabellen nimmt AT-DOS an,
+   benutzt aber die Belegung aus KEYB */
+USHORT API KBDSETCP(USHORT rsv, USHORT cp, USHORT h)
+{
+    (void)h;
+    return rsv || (cp && F(FAPI_CODEPAGE, cp, 0, 0)) ? 472 : NO_ERROR;
+}                                       /* ERROR_INVALID_CODE_PAGE         */
+
+USHORT API KBDSETCUSTXT(PVOID t, USHORT h) { (void)t; (void)h; return NO_ERROR; }
+
+USHORT API KBDGETHWID(PUSHORT p, USHORT h)
+{
+    (void)h;
+    if (p[0] < 4)
+        return ERROR_INVALID_PARAMETER;
+    p[1] = 0xAB41;                      /* erweiterte Tastatur             */
+    return NO_ERROR;
+}

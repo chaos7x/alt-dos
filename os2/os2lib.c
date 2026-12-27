@@ -15,6 +15,26 @@ unsigned os2_strlen(const char __far *s)
     return n;
 }
 
+struct fapi_npstate os2_nps;
+
+unsigned os2_npstat(USHORT h)
+{
+    os2_nps.mask = 0;
+    os2_nps.name = 0;
+    return F(NK_NPIPE, NPIPE_STATE, h, OWN(&os2_nps));
+}
+
+USHORT os2_nperr(USHORT h, unsigned r)
+{
+    if (r == NK_E_AGAIN)
+        return ERROR_NO_DATA;
+    if (r != NK_ERROR)
+        return os2_err(r, ERROR_BAD_PIPE);
+    if (os2_npstat(h) || os2_nps.state == NPS_DISC || os2_nps.state == NPS_LISTEN)
+        return ERROR_PIPE_NOT_CONNECTED;
+    return ERROR_BROKEN_PIPE;
+}
+
 /* "OS/2: DOSCALLS.123 fehlt" auf die Fehlerausgabe (Handle 2) - so sieht
    man, welche Funktion ein Programm noch braucht */
 void __far __loadds os2_missing(unsigned ord)

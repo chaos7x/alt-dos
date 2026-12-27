@@ -39,6 +39,9 @@ def main():
     for o, n, b in sorted(rows):
         if n in have:
             e.append('export %s.%d' % (n, o))
+        elif b[0] == '=':               # Konstante: Platzhalter, neconst.py
+            a += ['global %s' % n, '%s:' % n]
+            e.append('export %s.%d' % (n, o))
         elif b != '-':
             a += ['global %s' % n,
                   '%s:' % n,

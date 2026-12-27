@@ -2,7 +2,8 @@
 # OS/2-1.x-Schicht (docs/OS2-1X.md): Ordinalzahlen und Argumentbytes der
 # Funktionen von OS/2 1.x je DLL. Spalten: Modul Ordinalzahl Name Bytes
 # (Bytes auf dem Stapel, PASCAL: der Aufgerufene raeumt; "-" = unbekannt,
-# dafuer gibt es keinen Stummel). Herkunft: Schnittstellenfakten aus der
+# dafuer gibt es keinen Stummel; "=n" = Konstante, die der Lader statt einer
+# Adresse einsetzt, tools/neconst.py). Herkunft: Schnittstellenfakten aus der
 # Importbibliothek lib286/os2/os2.lib und den Kopfdateien h/os21x von
 # Open Watcom (Sybase Open Watcom Public License); hier nur die Zahlen,
 # kein Code. tools/os2stubs.py macht daraus Exportlisten und Stummel fuer
@@ -105,8 +106,8 @@ DOSCALLS 127 DOSMEMAVAIL 4
 DOSCALLS 129 DOSPHYSICALDISK 14
 DOSCALLS 130 DOSGETCP 10
 DOSCALLS 134 DOSSENDSIGNAL 4
-DOSCALLS 135 DOSHUGESHIFT -
-DOSCALLS 136 DOSHUGEINCR -
+DOSCALLS 135 DOSHUGESHIFT =3
+DOSCALLS 136 DOSHUGEINCR =8
 DOSCALLS 137 DOSREAD 12
 DOSCALLS 138 DOSWRITE 12
 DOSCALLS 139 DOSERRCLASS 14
@@ -209,7 +210,7 @@ MOUCALLS 25 MOUSETDEVSTATUS 6
 MOUCALLS 26 MOUDRAWPTR 2
 MOUCALLS 27 MOUINITREAL 4
 MSG 1 DOSPUTMESSAGE 8
-MSG 2 DOSTRUEGETMESSAGE -
+MSG 2 DOSTRUEGETMESSAGE 26
 MSG 3 DOSINSMESSAGE 22
 NAMPIPES 1 DOSMAKENMPIPE 20
 NAMPIPES 2 DOSQNMPIPEINFO 10

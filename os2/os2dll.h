@@ -32,6 +32,13 @@ typedef ULONG __far   *PULONG;
 typedef UCHAR __far   *PBYTE;
 typedef SEL __far     *PSEL;
 
+/* Wie bei OS/2: ein Aufruf veraendert nur AX, alle anderen Register
+   bekommt das Programm zurueck. Das Startstueck von Microsoft C zaehlt
+   in BX ueber DosQHandType (6.8, vorher Endlosschleife in ARJ). Wer
+   ein Segment freigibt, darf ES nicht zuruecklegen, es kann gerade
+   ungueltig geworden sein (der Kernel setzt es dann auf 0): API_ES. */
+#pragma aux __pascal "^" parm routine [] modify exact [ax];
+#define API_ES   "^" parm routine [] modify exact [ax es]
 #define API      __far __pascal __loadds
 #define FP_SEG(p) ((unsigned)((unsigned long)(void __far *)(p) >> 16))
 #define FP_OFF(p) ((unsigned)(unsigned long)(void __far *)(p))
@@ -80,11 +87,24 @@ unsigned my_ds(void);
 #define ERROR_INVALID_SEGMENT_NUMBER 180
 #define ERROR_ENVVAR_NOT_FOUND   203
 #define ERROR_NO_DATA            232
+#define ERROR_BAD_PIPE           230
+#define ERROR_PIPE_BUSY          231
+#define ERROR_PIPE_NOT_CONNECTED 233
+#define ERROR_MORE_DATA          234
+#define ERROR_BROKEN_PIPE        109
+#define ERROR_SEM_TIMEOUT        121
+#define ERROR_FILENAME_EXCED_RANGE 206
 #define ERROR_VIO_INVALID_PARMS  421
 #define ERROR_KBD_INVALID_IOWAIT 445
 
 /* FAPI-Fehler -> OS/2-Fehler; `allg` fuer NK_ERROR */
 USHORT os2_err(unsigned r, USHORT allg);
+
+/* Fehler r eines Lese-, Schreib- oder CONNECT-Aufrufs auf einer Named Pipe
+   (os2/nampipes.c, DosRead/DosWrite); os2_nps = Zustand von h */
+extern struct fapi_npstate os2_nps;
+unsigned os2_npstat(USHORT h);          /* 0 = os2_nps gilt               */
+USHORT os2_nperr(USHORT h, unsigned r);
 
 /* fehlende Funktion (Stummel aus tools/os2stubs.py): Meldung auf die
    Fehlerausgabe; os2_mod = Name der DLL */
