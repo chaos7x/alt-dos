@@ -3184,6 +3184,13 @@ Kraptor, Mirror Magic, Dungeon Crawl und NetHack. Auf der CD: `\PROG`
 
     python3 tools/mkzusatz.py build/zusatz.iso
 
+Fertig zum Herunterladen: Release `zusatz-1`
+(<https://github.com/chaos7x/alt-dos/releases/tag/zusatz-1>), getrennt von
+den AT-DOS-Releases und nie das neueste. Es entsteht über den Workflow
+`.github/workflows/zusatz.yml` (nur von Hand, Text in
+`docs/releases/zusatz-1.md`); für eine neue Fassung `docs/releases/zusatz-2.md`
+anlegen und ihn mit `zusatz-2` starten, Vorhandenes überschreibt er nicht.
+
 Im Repository liegt nur die Liste mit Prüfsummen, kein fremdes Programm; die
 CD gehört nicht zu den Setup-Disketten und nicht zum normalen Bau. Neue
 Programme nur, wenn sie in der Box laufen, der Quelltext beiliegt und die
