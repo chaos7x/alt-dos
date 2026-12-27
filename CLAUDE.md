@@ -1709,6 +1709,9 @@ Textprogramme; 94e04c77 Oberfläche, 26.12.2026): `DH_MOUEVENT2` (52), Feld
 VMOUSE.SYS nur, wo es sie auf 5.x gibt; `gui/wheel.c` und Kontextmenüs der
 eigenen Programme. 286-tauglicher Code; Codesegment von gui/user.c ist voll,
 daher liegen dort Teile in acq_TEXT.
+(267) erledigt 27.12.2026 (nur 5.8) – Dateidialoge mit Ordnerbaum und
+Symbolen wie Windows 3.1 (main, dort `docs/GUI-WIN16.md` „Ordnerbaum und
+Symbole“).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

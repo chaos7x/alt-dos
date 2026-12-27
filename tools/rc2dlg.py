@@ -7,7 +7,8 @@ Kennt nur, was gui/res/commdlg.rc braucht: DIALOG mit STYLE/CAPTION/FONT,
 LTEXT/RTEXT/CTEXT, EDITTEXT, LISTBOX, COMBOBOX, GROUPBOX, (DEF)PUSHBUTTON,
 CHECKBOX, RADIOBUTTON, ICON, CONTROL; Stile als Namen mit | und NOT.
 Texte werden in Windows-1252 (ANSI) abgelegt. Selbstgezeichnete Listen
-(OWNERDRAW) werden zu gewoehnlichen: die Dialoge fuellen Text ein.
+(OWNERDRAW) werden zu gewoehnlichen: die Dialoge fuellen Text ein. Nur die
+Verzeichnis- und Laufwerksliste (lst2, cmb2) zeichnet commdlg.c mit Symbol.
 Je Dialog entsteht `static const unsigned char dlg_NAME[]`.
 """
 import re, sys
@@ -155,7 +156,8 @@ def dialog(name, head, body):
     if font:
         b += font[0].to_bytes(2, 'little') + sz(font[1])
     for txt, iid, cls, s, pos in items:
-        if cls in ('LISTBOX', 'COMBOBOX'):
+        if cls in ('LISTBOX', 'COMBOBOX') and not (
+                name in ('OPEN_FILE', 'SAVE_FILE') and iid in (0x461, 0x471)):
             s &= ~0x30                          # OWNERDRAW weg
         for v in pos:
             b += v.to_bytes(2, 'little', signed=True)

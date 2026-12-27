@@ -10,6 +10,8 @@
 
 HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 BOOL API DeleteObject(HGDIOBJ o);
+HBRUSH API CreateSolidBrush(DWORD c);
+DWORD API GetSysColor(short i);
 DWORD API SetTextColor(HDC h, DWORD c);
 HGDIOBJ API CreateFontIndirect(const void FAR *lf);
 short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt);
@@ -124,13 +126,22 @@ BOOL cd_hook(DWORD hook, WORD hinst, HWND d, WORD m, WORD wp, DWORD lp, IDLGPROC
     return cd_ret != 0;
 }
 
+#define ID_NAME  0x480          /* edt1 */
+#define ID_FILES 0x460          /* lst1 */
+#define ID_DIRS  0x461          /* lst2 */
+#define ID_PATH  0x440          /* stc1 */
+#define ID_TYPES 0x470          /* cmb1 */
+#define ID_DRIVES 0x471         /* cmb2 */
 /* Owner-Draw-Listen in fremden Vorlagen (MAIN.CPL: Verzeichnisse mit
    LBS_OWNERDRAWFIXED|LBS_HASSTRINGS) - bei Windows zeichnet COMMDLG sie
    selbst: Text, gewaehlt hervorgehoben. DRAWITEMSTRUCT (Win16): Art, Id,
    Eintrag, Aktion, Zustand, Fenster, DC, Rechteck, Daten */
+static short cd_sym(WORD FAR *di, BYTE sel);
 static BOOL cd_drawitem(DWORD lp)
 {
     static char __far t[260];                   /* lange Dateinamen      */
+    short x;
+    HBRUSH br;
     WORD FAR *di = (WORD FAR *)lp;
     HWND h = di[5];
     HDC dc = di[6];
@@ -146,11 +157,16 @@ static BOOL cd_drawitem(DWORD lp)
                                                    WM_USER+8, nicht 148h)    */
     else
         return 0;
+    if (di[1] == ID_DIRS && GetFocus() != h)    /* wie Windows 3.1       */
+        sel = 0;
     r.left = di[7]; r.top = di[8]; r.right = di[9]; r.bottom = di[10];
-    FillRect(dc, (const RECT FAR *)&r, GetStockObject(sel ? 4 : 0));  /* BLACK/WHITE_BRUSH */
+    br = CreateSolidBrush(GetSysColor(sel ? 13 : 5));   /* COLOR_HIGHLIGHT, _WINDOW */
+    FillRect(dc, (const RECT FAR *)&r, br);
+    DeleteObject(br);
+    x = cd_sym(di, sel);
     SetBkMode(dc, 1);
-    SetTextColor(dc, sel ? 0x00FFFFFFUL : 0);
-    TextOut(dc, r.left + 2, r.top, t, fstrlen(t));
+    SetTextColor(dc, GetSysColor(sel ? 14 : 8));        /* ..TEXT        */
+    TextOut(dc, r.left + x, r.top, t, fstrlen(t));
     return 1;
 }
 
@@ -161,15 +177,11 @@ static void hide(HWND d, short id)
 }
 
 /* ---- Datei oeffnen / speichern ---- */
-#define ID_NAME  0x480          /* edt1 */
-#define ID_FILES 0x460          /* lst1 */
-#define ID_DIRS  0x461          /* lst2 */
-#define ID_PATH  0x440          /* stc1 */
-#define ID_TYPES 0x470          /* cmb1 */
-#define ID_DRIVES 0x471         /* cmb2 */
 #define ID_RO    0x410          /* chx1 */
 #define ID_HELP  0x40E          /* pshHelp */
+#define LB_SETCURSEL  0x0407
 #define CB_ADDSTRING  0x0403
+#define CB_SETITEMDATA 0x0411
 #define CB_GETCURSEL  0x0407
 #define CB_GETLBTEXT  0x0408
 #define CB_RESETCONTENT 0x040B
@@ -193,6 +205,7 @@ static struct {
     char  pat[80];
     char  cur[FAPI_PATHLEN + 2];
     char  buf[FAPI_PATHLEN + 2];
+    BYTE  up;                   /* Eintraege des Pfads vorn in lst2      */
 } fd;
 struct fapi_dirent_s fd_e;     /* auch pdi.c */
 
@@ -318,6 +331,194 @@ static void fd_ext(HWND l, WORD w)
     sb_show(l, 0, w);
     send_msg(l, 0x0415, w, 0);                  /* LB_SETHORIZONTALEXTENT */
 }
+/* ---- Symbole der Verzeichnis- und Laufwerksliste ----
+   Eigene Zeichnungen, 16 x 12: # schwarz, y gelb/weiss gerastert, b Rueckseite
+   (beim aktuellen Verzeichnis dunkel), w weiss, g grau, r gruen */
+#define SYM_W 16
+#define SYM_H 12
+static const char __far sy_dir[] =              /* Verzeichnis           */
+    "  ####          "
+    " #yyyy#         "
+    "#############   "
+    "#yyyyyyyyyyy#   "
+    "#yyyyyyyyyyy#   "
+    "#yyyyyyyyyyy#   "
+    "#yyyyyyyyyyy#   "
+    "#yyyyyyyyyyy#   "
+    "#yyyyyyyyyyy#   "
+    "#yyyyyyyyyyy#   "
+    "#ggggggggggg#   "
+    "#############   ";
+static const char __far sy_open[] =             /* auf dem Weg dorthin   */
+    "  ####          "
+    " #bbbb#         "
+    "#bbbbbb#####    "
+    "#bbbbbbbbbb#    "
+    "#bbb########### "
+    "#bb#yyyyyyyyyy# "
+    "#bb#yyyyyyyyyy# "
+    "#b#yyyyyyyyyy#  "
+    "#b#yyyyyyyyyy#  "
+    "##yyyyyyyyyy#   "
+    "##gggggggggg#   "
+    "############    ";
+static const char __far sy_fdd[] =
+    "                "
+    "                "
+    " ############## "
+    " #wwwwwwwwwwww# "
+    " #gggggggggggg# "
+    " #gg########gg# "
+    " #ggggg##ggggg# "
+    " #gggggggggggg# "
+    " #grrggggggggg# "
+    " ############## "
+    "                "
+    "                ";
+static const char __far sy_hdd[] =
+    "                "
+    "                "
+    "                "
+    " ############## "
+    " #wwwwwwwwwwww# "
+    " #gggggggggggg# "
+    " #gggggggggrrg# "
+    " #gggggggggggg# "
+    " ############## "
+    "                "
+    "                "
+    "                ";
+static const char __far sy_cd[] =
+    "     ######     "
+    "   ##wwwwww##   "
+    "  #wwww##wwww#  "
+    "  #wwww##wwww#  "
+    "   ##wwwwww##   "
+    " ############## "
+    " #wwwwwwwwwwww# "
+    " #gggggggggrrg# "
+    " #gggggggggggg# "
+    " ############## "
+    "                "
+    "                ";
+static const char __far sy_net[] =
+    " ############## "
+    " #wwwwwwwwwwww# "
+    " #gggggggggrrg# "
+    " #gggggggggggg# "
+    " ############## "
+    "       ##       "
+    "       ##       "
+    "   ##########   "
+    "   #gggggggg#   "
+    "################"
+    "   #gggggggg#   "
+    "   ##########   ";
+#define SY_FDD 3                /* Elementdaten der Laufwerksliste: 3, 4 */
+#define SY_HDD 4                /* wie Windows 3.1 (gemessen)            */
+#define SY_CD  5
+#define SY_NET 6
+
+short API SetDIBitsToDevice(HDC hd, short x, short y, short w, short h,
+                            short xs, short ys, WORD start, WORD n,
+                            const void FAR *bits, const void FAR *bi, WORD use);
+
+/* Symbol vor den Text zeichnen -> Abstand des Texts vom linken Rand */
+static short cd_sym(WORD FAR *di, BYTE sel)
+{
+    static const DWORD __far pal[8] = {         /* 0 = Hintergrund       */
+        0x00FFFFFFUL, 0, 0x00FFFF00UL, 0x00FFFFFFUL, 0x00C0C0C0UL, 0x00008000UL, 0, 0
+    };
+    static struct {
+        DWORD sz, w, h;
+        WORD  planes, bpp;
+        DWORD comp, isz, xp, yp, used, imp;
+        DWORD pal[16];
+        BYTE  bits[SYM_H * SYM_W / 2];
+    } __far b;
+    const char __far *s;
+    WORD i = di[2], x, y;
+    short in = 2;                               /* Einzug                */
+    BYTE c, now = 0;
+    DWORD bg;
+
+    if (di[1] == ID_DIRS) {
+        s = i < fd.up ? sy_open : sy_dir;
+        now = i + 1 == fd.up;
+        in += 4 * (i < fd.up ? i : fd.up);
+    } else if (di[1] == ID_DRIVES && di[0] == 3)
+        switch (di[11]) {
+        case SY_FDD: s = sy_fdd; break;
+        case SY_CD:  s = sy_cd; break;
+        case SY_NET: s = sy_net; break;
+        default:     s = sy_hdd;
+        }
+    else
+        return 2;
+    fmemset((void FAR *)&b, 0, sizeof(b));
+    b.sz = 40; b.w = SYM_W; b.h = SYM_H; b.planes = 1; b.bpp = 4;
+    for (x = 0; x < 8; x++)
+        b.pal[x] = pal[x];
+    bg = GetSysColor(sel ? 13 : 5);             /* COLORREF -> RGBQUAD   */
+    b.pal[0] = (bg & 0xFF00UL) | (DWORD)(BYTE)bg << 16 | (BYTE)(bg >> 16);
+    for (y = SYM_H; y-- > 0; )                  /* DIB: unten zuerst     */
+        for (x = 0; x < SYM_W; x++) {
+            switch (*s++) {
+            case '#': c = 1; break;
+            case 'b': if (now) { c = (x + y) & 1 ? 1 : 3; break; }
+            case 'y': c = (x + y) & 1 ? 2 : 3; break;
+            case 'w': c = 3; break;
+            case 'g': c = 4; break;
+            case 'r': c = 5; break;
+            default:  c = 0;
+            }
+            b.bits[y * (SYM_W / 2) + (x >> 1)] |= x & 1 ? c : c << 4;
+        }
+    SetDIBitsToDevice(di[6], di[7] + in, di[8] + ((short)(di[10] - di[8]) - SYM_H) / 2,
+                      SYM_W, SYM_H, 0, 0, 0, SYM_H, (void FAR *)b.bits, (void FAR *)&b, 0);
+    return in + SYM_W + 4;
+}
+
+/* Laufwerk i -> Symbol. Leere Disketten nicht ansehen (0,3 s) */
+static WORD fd_drv(WORD i)
+{
+    struct fapi_fsinfo *fi = (struct fapi_fsinfo *)fd.buf;
+    if (i < 2)
+        return SY_FDD;
+    if (NK_FAILED(DosQFSInfo(i | QFS_NOPROBE, fi)))
+        return SY_HDD;
+    if (fi->flags & FSI_REMOTE)
+        return SY_NET;
+    return fi->bsize == 2048 ? SY_CD : fi->flags & FSI_REMDISK ? SY_FDD : SY_HDD;
+}
+
+/* Wie Windows 3.1 (gemessen): vorn der Weg vom Stamm bis zum aktuellen
+   Verzeichnis (fd.cur), das letzte Stueck gewaehlt, dahinter sortiert die
+   Unterverzeichnisse (schon in der Liste, w breit), alles ohne Klammern
+   -> Breite der Liste samt Symbolen (nur mit dc) */
+static WORD fd_path(HWND ld, HDC dc, WORD w)
+{
+    WORD a = 0, e, x;
+    char c;
+    fd.up = 0;
+    while (fd.cur[a]) {
+        for (e = a; fd.cur[e] && fd.cur[e] != '\\'; e++)
+            ;
+        if (!fd.up && fd.cur[e])
+            e++;                                /* "c:\"                 */
+        c = fd.cur[e];
+        fd.cur[e] = 0;
+        send_msg(ld, LB_INSERTSTRING, fd.up, (DWORD)(void FAR *)(fd.cur + a));
+        if (dc && (x = LOWORD(GetTextExtent(dc, fd.cur + a, e - a)) + 4 * fd.up) > w)
+            w = x;
+        fd.up++;
+        fd.cur[e] = c;
+        a = c == '\\' ? e + 1 : e;
+    }
+    send_msg(ld, LB_SETCURSEL, fd.up - 1, 0);
+    return w + SYM_W + 4;
+}
+
 static void fd_fill(HWND d)
 {
     WORD i, x;
@@ -334,14 +535,10 @@ static void fd_fill(HWND d)
         if (fd_e.attr & 0x06)                   /* versteckt, System     */
             continue;
         if (fd_e.attr & 0x10) {
-            if (fd_e.name[0] == '.' && !fd_e.name[1])
+            if (fd_e.name[0] == '.' && (!fd_e.name[1] || (fd_e.name[1] == '.' && !fd_e.name[2])))
                 continue;
-            line[0] = '[';
-            fd_show(line + 1);
-            x = fstrlen(line);
-            line[x] = ']';
-            line[x + 1] = 0;
-            if (dc && (x = LOWORD(GetTextExtent(dc, line, x + 1))) > wdir)
+            fd_show(line);
+            if (dc && (x = LOWORD(GetTextExtent(dc, line, fstrlen(line)))) > wdir)
                 wdir = x;
             send_msg(ld, LB_ADDSTRING, 0, (DWORD)(void FAR *)line);
         } else if (fd.pat[0]) {
@@ -362,13 +559,6 @@ static void fd_fill(HWND d)
             }
         }
     }
-    if (dc) {
-        if (of)
-            SelectObject(dc, of);
-        ReleaseDC(lf, dc);
-        fd_ext(lf, wmax);
-        fd_ext(ld, wdir);
-    }
     send_msg(cd, CB_RESETCONTENT, 0, 0);
     for (i = 0; i < 26; i++) {
         static char dummy[FAPI_PATHLEN];
@@ -376,6 +566,7 @@ static void fd_fill(HWND d)
             continue;
         line[0] = (char)('a' + i); line[1] = ':'; line[2] = 0;
         x = (WORD)send_msg(cd, CB_ADDSTRING, 0, (DWORD)(void FAR *)line);
+        send_msg(cd, CB_SETITEMDATA, x, fd_drv(i));
         if (i == DosQCurDisk())
             send_msg(cd, CB_SETCURSEL, x, 0);
     }
@@ -392,6 +583,43 @@ static void fd_fill(HWND d)
             i++;
     }
     SetDlgItemText(d, ID_PATH, fd.cur);
+    for (i = x = 0; fd.cur[i]; i++)             /* Tiefe fuer den Einzug */
+        if (fd.cur[i] == '\\' && fd.cur[i + 1])
+            x++;
+    wdir = fd_path(ld, dc, wdir + 4 * (x + 1));
+    if (dc) {
+        if (of)
+            SelectObject(dc, of);
+        ReleaseDC(lf, dc);
+        fd_ext(lf, wmax);
+        fd_ext(ld, wdir);
+    }
+}
+/* gewaehlten Eintrag der Verzeichnisliste oeffnen */
+static void fd_notify(HWND d, WORD ctl, short idx);
+static void fd_godir(HWND d)
+{
+    HWND l = GetDlgItem(d, ID_DIRS);
+    short s = (short)send_msg(l, LB_GETCURSEL, 0, 0);
+    WORD a, n;
+    if (s < 0)
+        return;
+    if ((WORD)s < fd.up) {                      /* Stueck des Pfads      */
+        DosQCurDir(fd.buf);
+        for (a = 2, n = 0; fd.buf[a]; a++)
+            if (fd.buf[a] == '\\' && n++ == (WORD)s)
+                break;
+        if (!s)
+            a++;                                /* "C:\\" bleibt         */
+        fd.buf[a] = 0;
+    } else {
+        send_msg(l, LB_GETTEXT, s, (DWORD)(void FAR *)fd.buf);
+        AnsiToOem(fd.buf, fd.buf);
+    }
+    DosChDir(fd.buf);
+    SetDlgItemText(d, ID_NAME, fd.pat);         /* wie Windows: Muster   */
+    fd_fill(d);
+    fd_notify(d, ID_DIRS, s);
 }
 
 /* Filter nFilterIndex: Liste der Typen fuellen, Muster setzen */
@@ -648,20 +876,8 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
         }
         return 1;
     case ID_DIRS:
-        if (HIWORD(lp) == 2) {
-            short s = (short)SendDlgItemMessage(d, ID_DIRS, LB_GETCURSEL, 0, 0);
-            if (s >= 0) {
-                WORD n;
-                SendDlgItemMessage(d, ID_DIRS, LB_GETTEXT, s, (DWORD)(void FAR *)fd.buf);
-                n = fstrlen(fd.buf);
-                fd.buf[n - 1] = 0;
-                AnsiToOem(fd.buf, fd.buf);
-                DosChDir(fd.buf + 1);
-                SetDlgItemText(d, ID_NAME, fd.pat);   /* wie Windows: Muster */
-                fd_fill(d);
-                fd_notify(d, ID_DIRS, s);
-            }
-        }
+        if (HIWORD(lp) == 2)
+            fd_godir(d);
         return 1;
     case ID_DRIVES:
         if (HIWORD(lp) == 1) {                  /* CBN_SELCHANGE         */
@@ -681,6 +897,10 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             fd_type_sel(d);
         return 1;
     case IDOK:
+        if (GetFocus() == GetDlgItem(d, ID_DIRS)) {     /* EINGABE dort  */
+            fd_godir(d);
+            return 1;
+        }
         if (fd_ok(d) && !fd_fileok(d)) {
             DWORD FAR *fl = (DWORD FAR *)(fd.ofn + 48);
             if (IsWindowVisible(GetDlgItem(d, ID_RO))) {

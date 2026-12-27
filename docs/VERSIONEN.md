@@ -1626,6 +1626,9 @@ Neu in 5.8:
     Sprache.
   - Geprüft in QEMU (alle Seiten, Bericht, Maus, Vollbild) und in 86Box
     (mr286, 286/25, 16 MB, ET4000/W32i, NE2000: alle Seiten).
+- **Ordnerbaum in den Dateidialogen** (27.12.2026, Merkliste (267), von
+  `main`): Weg zum aktuellen Verzeichnis und Ordnersymbole wie Windows 3.1,
+  Laufwerke mit Symbol, Eingabetaste öffnet das Verzeichnis. QEMU.
 - **Lange Dateinamen in den Dateidialogen** (25.12.2026, Merkliste (222),
   wie main 6.8, dort `docs/GUI-WIN16.md`): „Öffnen“ und „Speichern unter“
   der eingebauten COMMDLG zeigen lange Namen, das Win16-Programm bekommt den
