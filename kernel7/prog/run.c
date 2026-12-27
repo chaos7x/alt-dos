@@ -1,0 +1,209 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
+ * AT-DOS 7.x - Programme finden, ansehen und starten (Programm-Manager und
+ * Datei-Manager; braucht FAPI32) */
+#include "fapi32.h"
+#include "run.h"
+
+int memcmp(const void *a, const void *b, size_t n);
+
+static int upper(char c) { return (uint8_t)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+static int ends(const char *s, const char *e)
+{
+    unsigned n = ui_len(s), k = ui_len(e), i;
+    for (i = 0; i < k && n >= k && upper(s[n - k + i]) == upper(e[i]); i++)
+        ;
+    return i == k;
+}
+static void complain(struct ui_win *me, const char *who, const char *a, const char *b)
+{
+    char t[320];
+    ui_copy(t, a, sizeof t);
+    ui_add(t, b, sizeof t);
+    ui_message(me, who, t, UM_OK);
+}
+
+/* erstes Wort der Befehlszeile, auch in "..."; liefert, was danach kommt */
+const char *run_word(const char *s, char *d, unsigned max)
+{
+    unsigned n = 0;
+    int q = 0;
+    while (*s == ' ')
+        s++;
+    for (; *s && (*s != ' ' || q); s++)
+        if (*s == '"')
+            q = !q;
+        else if (n + 1 < max)
+            d[n++] = *s;
+    d[n] = 0;
+    while (*s == ' ')
+        s++;
+    return s;
+}
+static int exists(const char *p)
+{
+    unsigned h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+static int with_ending(char *p, unsigned max)
+{
+    static const char *const e[] = { "", ".EXE", ".CMD" };
+    unsigned i, n = ui_len(p), dot = 0;
+    for (i = 0; i < n; i++)
+        dot = p[i] == '.' ? 1 : p[i] == '\\' ? 0 : dot;
+    for (i = dot ? 0 : 1; i < (dot ? 1U : 3U); i++) {
+        ui_copy(p + n, e[i], max - n);
+        if (exists(p))
+            return 1;
+    }
+    p[n] = 0;
+    return 0;
+}
+/* ganzer Name des Programms: Arbeitsverzeichnis, dann PATH */
+int run_find(const char *cmd, const char *dir, char *p, unsigned max)
+{
+    char w[128], path[512], *s = path;
+    unsigned i;
+    run_word(cmd, w, sizeof w);
+    if (!*w)
+        return 0;
+    for (i = 0; w[i] && w[i] != ':' && w[i] != '\\'; i++)
+        ;
+    if (w[i]) {
+        ui_copy(p, w, max);
+        return with_ending(p, max);
+    }
+    if (FAPI_FAILED(DosGetEnv("PATH", path, sizeof path)))
+        ui_copy(path, "C:\\DOS;C:\\", sizeof path);
+    for (;;) {
+        ui_copy(p, dir, max);
+        if (*p) {
+            if (p[ui_len(p) - 1] != '\\')
+                ui_add(p, "\\", max);
+            ui_add(p, w, max);
+            if (with_ending(p, max))
+                return 1;
+        }
+        if (!*s)
+            return 0;
+        dir = s;
+        while (*s && *s != ';')
+            s++;
+        if (*s)
+            *s++ = 0;
+    }
+}
+
+struct elf {
+    uint8_t id[16];
+    uint16_t type, machine;
+    uint32_t version, entry, phoff, shoff, flags;
+    uint16_t ehsize, phentsize, phnum, shentsize, shnum, shstrndx;
+};
+struct section { uint32_t name, type, flags, addr, off, size, link, info, align, entsize; };
+
+static int read_at(unsigned h, uint32_t at, void *b, unsigned n)
+{
+    unsigned long p = at;
+    return !DosSeek(h, &p) && DosRead(h, b, n) == n;
+}
+/* Abschnitt .atdos: Anzahl der Symbole oder -1; Symbol nr nach s */
+int run_about(const char *path, unsigned nr, struct symbol *s, uint32_t *flags)
+{
+    unsigned h = DosOpen(path), i;
+    struct elf e;
+    struct section names, k;
+    char n[8];
+    int r = -1;
+    *flags = 0;
+    if (FAPI_FAILED(h))
+        return -1;
+    if (read_at(h, 0, &e, sizeof e) && e.id[0] == 127 && e.id[1] == 'E' &&
+        e.shentsize == sizeof k && e.shnum < 64 &&
+        read_at(h, e.shoff + e.shstrndx * sizeof k, &names, sizeof names))
+        for (i = 1; i < e.shnum && r < 0; i++) {
+            struct { char magic[4]; uint32_t flags; } a;
+            if (!read_at(h, e.shoff + i * sizeof k, &k, sizeof k) ||
+                !read_at(h, names.off + k.name, n, 7) || memcmp(n, DA_SECTION, 7) ||
+                !read_at(h, k.off, &a, sizeof a) || memcmp(a.magic, "ATS1", 4))
+                continue;
+            *flags = a.flags;
+            r = (int)((k.size - sizeof a) / sizeof *s);
+            if (s && nr < (unsigned)r &&
+                !read_at(h, k.off + sizeof a + nr * sizeof *s, s, sizeof *s))
+                r = 0;
+        }
+    DosClose(h);
+    return r;
+}
+
+/* Programme mit Fenster laufen selbst, andere in einem Textfenster */
+int run_start(struct ui_win *me, const char *who, const char *title, const char *cmd,
+              const char *dir, int small)
+{
+    char p[260], w[128], line[FAPI_ARGLEN], was[FAPI_PATHLEN + 4];
+    const char *args = run_word(cmd, w, sizeof w);
+    uint32_t flags = 0;
+    int text = 0;
+    unsigned r, disk = DosQCurDisk();
+    if (!run_find(cmd, dir, p, sizeof p)) {
+        complain(me, who, "Nicht gefunden: ", w);
+        return 0;
+    }
+    if (ends(p, ".EXE") || ends(p, ".CMD"))
+        ;
+    else {                              /* ein Text: im Editor ansehen */
+        ui_copy(line, "C:\\DOS\\NOTEPAD.EXE \"", sizeof line);
+        ui_add(line, p, sizeof line);
+        ui_add(line, "\"", sizeof line);
+        text = 1;
+    }
+    if (ends(p, ".EXE"))
+        run_about(p, 0, 0, &flags);
+    if (!text)
+        *line = 0;
+    if (!text && !(flags & DA_WINDOW)) {
+        ui_copy(line, "C:\\DOS\\TERM.EXE /T\"", sizeof line);
+        ui_add(line, title, sizeof line);
+        ui_add(line, "\" ", sizeof line);
+    }
+    if (!text && (flags & DA_WINDOW || !ends(p, "\\CMD.EXE") || *args)) {
+        const char *q = p;
+        while (*q && *q != ' ')
+            q++;
+        q = *q ? "\"" : "";              /* sonst sucht CMD danach */
+        ui_add(line, q, sizeof line);
+        ui_add(line, p, sizeof line);
+        ui_add(line, q, sizeof line);
+        if (*args) {
+            ui_add(line, " ", sizeof line);
+            ui_add(line, args, sizeof line);
+        }
+    }
+    if (*dir) {
+        if (dir[1] == ':')
+            DosSelectDisk((unsigned)(upper(*dir) - 'A'));
+        DosQCurDir(was);
+        if (DosChDir(dir)) {
+            DosSelectDisk(disk);
+            complain(me, who, "Das Arbeitsverzeichnis gibt es nicht: ", dir);
+            return 0;
+        }
+    }
+    if (small) {
+        dsp_state(me->id, DS_NEXT);
+        dsp_flush();
+    }
+    r = DosExecPgm(line, EXEC_DETACH);
+    if (*dir) {
+        DosChDir(was);
+        DosSelectDisk(disk);
+    }
+    if (FAPI_FAILED(r)) {
+        complain(me, who, "Startet nicht: ", p);
+        return 0;
+    }
+    return 1;
+}

@@ -8,7 +8,9 @@
 #include <stddef.h>
 #include "nk.h"
 #include "display.h"
+#include "look.h"
 
+extern const struct look *look;         /* Aussehen, stellt dsp_event um */
 extern int32_t dsp_in;                  /* zum Warten auf Ereignisse */
 
 /* verbinden; ohne Anzeigedienst endet das Programm mit einer Meldung */
@@ -32,6 +34,11 @@ void dsp_icon(uint8_t win, int x, int y, const struct symbol *s);
 void dsp_state(uint8_t win, uint32_t ds);       /* DS_* */
 void dsp_end(uint8_t win, uint32_t force);      /* DM_END */
 void dsp_stay(uint8_t win);                     /* DM_STAY */
+void dsp_look(uint32_t n);                      /* DM_LOOK, fuer alle */
+/* Zwischenablage, CP437 mit CR LF; geht auch ohne dsp_start. put: 0 = nein. get:
+ * Laenge, hoechstens max; mit d = 0 nur die Laenge */
+int dsp_put_text(const char *s, uint32_t n);
+uint32_t dsp_get_text(char *d, uint32_t max);
 
 /* Angaben eines Programms fuer den Programm-Manager und fuer sein Fenster: ein
  * eigener Abschnitt der ELF-Datei, build.sh erzeugt ihn (mksym.py). */

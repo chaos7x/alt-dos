@@ -71,6 +71,8 @@ struct ui_win {
 void ui_open(struct ui_win *u, uint32_t ground, uint32_t flags, const char *title,
              int x, int y, struct ui_win *owner);
 void ui_close(struct ui_win *u);
+/* Menue an der Stelle x, y im Inhalt, key: mit den Tasten. 0 = nichts gewaehlt */
+unsigned ui_menu_at(struct ui_win *u, int x, int y, const struct ui_menu *m, int key);
 int  ui_next(struct de *e, uint32_t ms);        /* 0 = Frist um */
 void ui_dispatch(struct de *e);
 /* Maus festhalten: naechste Bewegung, 0 = losgelassen. Anderes laeuft weiter */
@@ -83,10 +85,11 @@ void ui_edge(uint8_t win, int x, int y, int w, int h, uint32_t c);
 void ui_amp(uint8_t win, int x, int y, const char *s, uint32_t fg);
 void ui_fit(char *d, const char *s, int w, unsigned font);      /* kuerzen, d >= 128 */
 
-/* Bildlaufleiste, UI_SB breit: pos 0 bis max, page = wieviel man sieht */
+/* Bildlaufleiste, UI_SB breit und h lang: pos 0 bis max, page = wieviel man sieht */
 #define UI_SB       17
 struct ui_scroll {
     int x, y, h, pos, max, page, line;
+    int across;                         /* waagerecht */
 };
 void ui_scroll_paint(uint8_t win, const struct ui_scroll *s);
 /* bis die Taste losgelassen ist; moved, sooft sich pos aendert */
@@ -125,6 +128,7 @@ void ui_refresh(struct ui_ctl *c);      /* aus hook: c neu zeichnen */
 #define UM_OK       0
 #define UM_OKCANCEL 1
 #define UM_YESNO    2
+#define UM_YESNOCANCEL 3
 int ui_message(struct ui_win *owner, const char *title, const char *text, int kind);
 
 unsigned ui_len(const char *s);

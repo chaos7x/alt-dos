@@ -10,7 +10,9 @@ WEISS, SCHWARZ, BLAU, GRAU, HELL, DUNKEL = (
     bytes(x) for x in ([255] * 3, [0] * 3, [0, 0, 128], [160, 160, 164], [192] * 3,
                        [128] * 3))
 # Schrift, Grund: so steht Text auf dem Bildschirm
-ARTEN = ((SCHWARZ, WEISS), (WEISS, BLAU), (SCHWARZ, HELL), (SCHWARZ, GRAU))
+ARTEN = ((SCHWARZ, WEISS), (WEISS, BLAU), (SCHWARZ, HELL), (SCHWARZ, GRAU),
+         (HELL, bytes([58, 110, 165])))
+TITEL = ((WEISS, BLAU), (SCHWARZ, WEISS), (HELL, DUNKEL))       # von Fenstern, fett
 
 
 def schrift():
@@ -98,23 +100,34 @@ class Bild:
                         for k in range(2, 12)):
                     yield x, y
 
-    def finde(self, text, fett=0, arten=ARTEN):
-        """Mitte von text oder None"""
-        for x, y in self.suche(text, fett, arten):
-            return x + sum(self.v.schrift[0][c + fett * 256]
-                           for c in text.encode('cp437')) // 2, y + 8
+    def finde(self, text, fett=None, arten=ARTEN):
+        """Mitte von text oder None; fett=None: erst normal, dann fett"""
+        for f in (0, 1) if fett is None else (fett,):
+            for x, y in self.suche(text, f, arten):
+                return x + sum(self.v.schrift[0][c + f * 256]
+                               for c in text.encode('cp437')) // 2, y + 8
 
     def fenster(self, titel, aktiv=None):
         """Ecke des Inhalts, gesucht ueber den Titel; aktiv: nur (nicht) aktive"""
-        for a, art in (True, (WEISS, BLAU)), (False, (HELL, DUNKEL)):
-            if aktiv in (None, a):
-                for x, y in self.suche(titel, 1, (art,)):
-                    if self.p(x - 7, y - 3) == tuple(HELL):
-                        return x - 6, y + 18
+        for a, art in (True, TITEL[:1]), (False, TITEL[1:]):
+            if aktiv not in (None, a):
+                continue
+            for x, y in self.suche(titel, 1, art):
+                if y > 2 and self.p(x - 7, y - 3) == tuple(HELL):         # Aussehen AT-DOS
+                    return x - 6, y + 18
+                # NT 3.51: Titel mittig, links ein Strich und das Systemmenue
+                grund, k, u = self.p(x - 1, y), x - 1, y
+                while k > 18 and self.p(k, y) == grund:
+                    k -= 1
+                while u < self.h - 1 and self.p(k + 1, u) == grund:
+                    u += 1
+                if self.p(k, y) == self.p(k + 1, u) == (0, 0, 0) and \
+                        self.p(k - 3, y) == tuple(HELL) and self.p(k - 9, y + 8) != grund:
+                    return k - 18, u + 1
 
 
 class Oberflaeche(Maschine):
-    def __init__(self, build, opt):
+    def __init__(self, build, opt, fuellen=None):
         super().__init__()
         self.maus = 'ps2'
         for x in [x for x in opt if x.startswith('-maus=')]:
@@ -127,6 +140,8 @@ class Oberflaeche(Maschine):
             opt += ['-qmp', f'unix:{self.T}/qmp,server,nowait']
         self.hd = self.T + '/hd.img'
         shutil.copy(build + '/atdos7-hd.img', self.hd)
+        if fuellen:                     # Dateien fuer die Pruefung dazu
+            fuellen(self.hd)
         self.start('-hda', self.hd, *opt)
         atexit.register(self.q.kill)
         self.font = zeichensatz()

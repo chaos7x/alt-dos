@@ -26,6 +26,8 @@ void ui_add(char *d, const char *s, unsigned max)
     unsigned n = ui_len(d);
     ui_copy(d + n, s, max - n);
 }
+#define UF      (look->bold ? DF_BOLD : DF_UI)  /* Menues, Beschriftungen */
+
 static int up(int c)
 {
     return c >= 'a' && c <= 'z' ? c - 32 : c == 0x84 ? 0x8E : c == 0x94 ? 0x99
@@ -72,7 +74,7 @@ static int amp_width(const char *s)
         if (*s != '&')
             b[n++] = *s;
     b[n] = 0;
-    return dsp_width(b, DF_UI);
+    return dsp_width(b, UF);
 }
 void ui_amp(uint8_t win, int x, int y, const char *s, uint32_t fg)
 {
@@ -82,14 +84,14 @@ void ui_amp(uint8_t win, int x, int y, const char *s, uint32_t fg)
     for (; *s && n < sizeof b - 1; s++) {
         if (*s == '&' && at < 0) {
             b[n] = 0;
-            at = dsp_width(b, DF_UI);
-            w = ui_width[0][(uint8_t)s[1]];
+            at = dsp_width(b, UF);
+            w = ui_width[UF - 1][(uint8_t)s[1]];
             continue;
         }
         b[n++] = *s;
     }
     b[n] = 0;
-    dsp_label(win, x, y, b, fg, DC_NONE, DF_UI);
+    dsp_label(win, x, y, b, fg, DC_NONE, UF);
     if (at >= 0)
         dsp_fill(win, x + at, y + 13, (unsigned)w - 1, 1, fg);
 }
@@ -157,11 +159,13 @@ static unsigned bar_m;                  /* ... dieser Titel */
 static void bar_one(const struct ui_win *u, unsigned m, int on)
 {
     int x = bar_x(u, m), w = amp_width(u->menu[m].text) + 16;
-    dsp_fill(u->id, x, 0, (unsigned)w, UI_BAR - 1, on ? UC_BLUE : UC_WHITE);
-    ui_amp(u->id, x + 8, 2, u->menu[m].text, on ? UC_WHITE : UC_BLACK);
+    dsp_fill(u->id, x, 0, (unsigned)w, UI_BAR - 1, on ? look->on : UC_WHITE);
+    ui_amp(u->id, x + 8, 2, u->menu[m].text, on ? look->on_text : UC_BLACK);
 }
 static void bar_open(const struct ui_win *u, unsigned m, int on)
 {
+    if (m >= u->nmenu)
+        return;
     bar_u = on ? u : 0;
     bar_m = m;
     bar_one(u, m, on);
@@ -203,7 +207,7 @@ static void item_paint(const struct popup *p, int i, int on)
 {
     const struct ui_item *t = &p->m->item[i];
     int y = item_y(p, (unsigned)i);
-    uint32_t c = t->flags & UI_GRAY ? UC_DARK : on ? UC_WHITE : UC_BLACK;
+    uint32_t c = t->flags & UI_GRAY ? UC_DARK : on ? look->on_text : UC_BLACK;
     char a[80];
     const char *b;
     static const uint8_t tick[8] = { 0x01, 0x03, 0x06, 0x8C, 0xD8, 0x70, 0x20, 0 };
@@ -211,10 +215,10 @@ static void item_paint(const struct popup *p, int i, int on)
         dsp_fill(p->id, 1, y + LINE / 2, (unsigned)p->w - 2, 1, UC_BLACK);
         return;
     }
-    dsp_fill(p->id, 1, y, (unsigned)p->w - 2, ROW, on ? UC_BLUE : UC_WHITE);
+    dsp_fill(p->id, 1, y, (unsigned)p->w - 2, ROW, on ? look->on : UC_WHITE);
     split(t->text, a, &b);
     ui_amp(p->id, 22, y + 2, a, c);
-    dsp_label(p->id, p->keys, y + 2, b, c, DC_NONE, DF_UI);
+    dsp_label(p->id, p->keys, y + 2, b, c, DC_NONE, UF);
     if (t->flags & UI_CHECK)
         dsp_mono(p->id, 8, y + 5, 8, 8, tick, 1, c, DC_NONE);
 }
@@ -228,11 +232,13 @@ static int item_hit(const struct popup *p, int x, int y)
             return (int)i;
     return -1;
 }
+static const struct ui_menu *own;       /* ui_menu_at statt der Leiste */
+static int own_x, own_y;
 static void popup_open(struct popup *p, const struct ui_win *u, int m)
 {
     unsigned i;
     int a = 0, b = 0;
-    p->m = &u->menu[m];
+    p->m = m < 0 ? own : &u->menu[m];
     for (i = 0; i < p->m->n; i++) {
         char l[80];
         const char *k;
@@ -242,14 +248,14 @@ static void popup_open(struct popup *p, const struct ui_win *u, int m)
         split(p->m->item[i].text, l, &k);
         w = amp_width(l);
         a = w > a ? w : a;
-        w = dsp_width(k, DF_UI);
+        w = dsp_width(k, UF);
         b = w > b ? w : b;
     }
     p->keys = 22 + a + 16;
     p->w = b ? p->keys + b + 12 : 22 + a + 16;
     p->h = item_y(p, p->m->n) + 2;
-    p->x = bar_x(u, (unsigned)m);
-    p->y = UI_BAR - 1;
+    p->x = m < 0 ? own_x : bar_x(u, (unsigned)m);
+    p->y = m < 0 ? own_y : UI_BAR - 1;
     p->id = p->id == 254 ? 255 : 254;   /* spaete Ereignisse gehoeren dem alten */
     dsp_open_at(p->id, (unsigned)p->w, (unsigned)p->h, UC_WHITE, DW_POPUP, "", p->x,
                 p->y, u->id);
@@ -301,7 +307,7 @@ static unsigned menu_run(struct ui_win *u, int m, int key)
             int inside = e.win == p.id, was = held;
             held = e.buttons;
             k = item_hit(&p, inside ? e.x : e.x - p.x, inside ? e.y : e.y - p.y);
-            to = inside ? -1 : bar_hit(u, e.x, e.y);
+            to = inside || m < 0 ? -1 : bar_hit(u, e.x, e.y);
             if (held && !was) {
                 if (k < 0 && (to < 0 || to == m)) {
                     if (!inside)
@@ -329,7 +335,9 @@ static unsigned menu_run(struct ui_win *u, int m, int key)
             k = UI_CODE(&e);
             if (k == UK_ESC || k == UK_F(10))
                 break;
-            if (k == UK_LEFT)
+            if (m < 0 && (k == UK_LEFT || k == UK_RIGHT))
+                ;
+            else if (k == UK_LEFT)
                 to = m ? m - 1 : (int)u->nmenu - 1;
             else if (k == UK_RIGHT)
                 to = m + 1 < (int)u->nmenu ? m + 1 : 0;
@@ -370,6 +378,13 @@ static unsigned menu_run(struct ui_win *u, int m, int key)
     bar_open(u, (unsigned)m, 0);
     dsp_close(p.id);
     return id;
+}
+unsigned ui_menu_at(struct ui_win *u, int x, int y, const struct ui_menu *m, int key)
+{
+    own = m;
+    own_x = x;
+    own_y = y;
+    return menu_run(u, -1, key);
 }
 static void menu(struct ui_win *u, int m, int key)
 {
@@ -457,46 +472,69 @@ int ui_track(struct ui_win *u, struct de *e)
 
 /* --- Bildlaufleiste --------------------------------------------------------- */
 
-static int thumb(const struct ui_scroll *s, int *len)
+/* Rechteck der Leiste: laengs ab at, quer ab from */
+static void sfill(uint8_t win, const struct ui_scroll *s, int at, int from, int len, int thick,
+                  uint32_t c)
+{
+    if (s->across)
+        dsp_fill(win, s->x + at, s->y + from, (unsigned)len, (unsigned)thick, c);
+    else
+        dsp_fill(win, s->x + from, s->y + at, (unsigned)thick, (unsigned)len, c);
+}
+static int thumb(const struct ui_scroll *s, int *len)   /* ab Anfang der Leiste */
 {
     int way = s->h - 2 * UI_SB, l;
     if (way < 8 || s->max <= 0) {
         *len = 0;
-        return s->y + UI_SB;
+        return UI_SB;
     }
     l = way * s->page / (s->page + s->max);
     *len = l = l < 16 ? (way < 16 ? way : 16) : l;
-    return s->y + UI_SB + (way - l) * s->pos / s->max;
+    return UI_SB + (int)((int64_t)(way - l) * s->pos / s->max);
 }
-static void arrow(uint8_t win, int x, int y, int down)
+static void arrow(uint8_t win, const struct ui_scroll *s, int at, int down)
 {
-    static const uint8_t a[2][8] = { { 0, 0x10, 0x38, 0x7C, 0xFE, 0, 0, 0 },
-                                     { 0, 0, 0xFE, 0x7C, 0x38, 0x10, 0, 0 } };
+    static const uint8_t a[4][8] = { { 0, 0x10, 0x38, 0x7C, 0xFE, 0, 0, 0 },
+                                     { 0, 0, 0xFE, 0x7C, 0x38, 0x10, 0, 0 },
+                                     { 0x10, 0x38, 0x7C, 0xFE, 0x38, 0x38, 0x38, 0 },
+                                     { 0x38, 0x38, 0x38, 0xFE, 0x7C, 0x38, 0x10, 0 } };
+    const uint8_t *p = a[look->nt * 2 + down];
+    uint8_t turned[8];
+    int x = s->x + (s->across ? at : 0), y = s->y + (s->across ? 0 : at), i, k;
+    if (s->across) {
+        for (i = 0; i < 8; i++)
+            for (turned[i] = 0, k = 0; k < 8; k++)
+                turned[i] |= (uint8_t)((p[k] >> (7 - i) & 1) << (7 - k));
+        p = turned;
+    }
     dsp_fill(win, x, y, UI_SB, UI_SB, UC_FACE);
     ui_edge(win, x, y, UI_SB, UI_SB, UC_BLACK);
     ui_box(win, x + 1, y + 1, UI_SB - 2, UI_SB - 2, 0);
-    dsp_mono(win, x + 5, y + 5, 8, 8, a[down], 1, UC_BLACK, DC_NONE);
+    dsp_mono(win, x + 5, y + 5, 8, 8, p, 1, UC_BLACK, DC_NONE);
 }
 static void trough(uint8_t win, const struct ui_scroll *s)
 {
-    int l, t = thumb(s, &l), y = s->y + UI_SB, e = s->y + s->h - UI_SB;
+    int l, t = thumb(s, &l), y = UI_SB, e = s->h - UI_SB;
     if (e <= y)
         return;
-    dsp_fill(win, s->x, y, 1, (unsigned)(e - y), UC_BLACK);
-    dsp_fill(win, s->x + UI_SB - 1, y, 1, (unsigned)(e - y), UC_BLACK);
+    sfill(win, s, y, 0, e - y, 1, UC_BLACK);
+    sfill(win, s, y, UI_SB - 1, e - y, 1, UC_BLACK);
     if (t > y)
-        dsp_fill(win, s->x + 1, y, UI_SB - 2, (unsigned)(t - y), 0xE0E0E0);
+        sfill(win, s, y, 1, t - y, UI_SB - 2, 0xE0E0E0);
     if (t + l < e)
-        dsp_fill(win, s->x + 1, t + l, UI_SB - 2, (unsigned)(e - t - l), 0xE0E0E0);
+        sfill(win, s, t + l, 1, e - t - l, UI_SB - 2, 0xE0E0E0);
     if (l) {
-        dsp_fill(win, s->x + 1, t, UI_SB - 2, (unsigned)l, UC_FACE);
-        ui_box(win, s->x + 1, t, UI_SB - 2, l, 0);
+        sfill(win, s, t, 1, l, UI_SB - 2, UC_FACE);
+        if (s->across)
+            ui_box(win, s->x + t, s->y + 1, l, UI_SB - 2, 0);
+        else
+            ui_box(win, s->x + 1, s->y + t, UI_SB - 2, l, 0);
     }
 }
 void ui_scroll_paint(uint8_t win, const struct ui_scroll *s)
 {
-    arrow(win, s->x, s->y, 0);
-    arrow(win, s->x, s->y + s->h - UI_SB, 1);
+    arrow(win, s, 0, 0);
+    arrow(win, s, s->h - UI_SB, 1);
     trough(win, s);
 }
 static void to_pos(struct ui_win *u, struct ui_scroll *s, int p,
@@ -514,17 +552,17 @@ void ui_scroll_mouse(struct ui_win *u, struct ui_scroll *s, const struct de *e0,
                      void (*moved)(void *), void *arg)
 {
     struct de e = *e0;
-    int l, t = thumb(s, &l), y = e.y, d, way = s->h - 2 * UI_SB - l, at;
+#define ALONG(e) (s->across ? (e).x - s->x : (e).y - s->y)
+    int l, t = thumb(s, &l), y = ALONG(e), d, way = s->h - 2 * UI_SB - l, at;
     if (l && y >= t && y < t + l) {     /* Schieber ziehen */
         at = y - t;
         while (ui_track(u, &e))
             if (way > 0)
-                to_pos(u, s, ((e.y - at - s->y - UI_SB) * s->max + way / 2) / way,
+                to_pos(u, s, (int)(((int64_t)(ALONG(e) - at - UI_SB) * s->max + way / 2) / way),
                        moved, arg);
         return;
     }
-    d = y < s->y + UI_SB ? -s->line : y >= s->y + s->h - UI_SB ? s->line
-        : y < t ? -s->page : s->page;
+    d = y < UI_SB ? -s->line : y >= s->h - UI_SB ? s->line : y < t ? -s->page : s->page;
     to_pos(u, s, s->pos + d, moved, arg);
     for (l = 400; held; l = 80) {       /* gehalten: weiter */
         if (!ui_next(&e, (uint32_t)l))
@@ -559,7 +597,7 @@ static struct ui_scroll bar_of(const struct ui_ctl *c)
 {
     int max = (int)c->n - rows(c);
     return (struct ui_scroll){ c->x + c->w - UI_SB - 2, c->y + 2, c->h - 4, c->top,
-                               max < 0 ? 0 : max, rows(c), 1 };
+                               max < 0 ? 0 : max, rows(c), 1, 0 };
 }
 static void dots(uint8_t id, int x, int y, int w, int h)        /* Fokus */
 {
@@ -595,7 +633,7 @@ static void edit_paint(struct dialog *d, struct ui_ctl *c, int on)
     dsp_clip(d->u.id, x, c->y + 2, (unsigned)room, (unsigned)c->h - 4);
     w = dsp_width(c->text, DF_UI);
     if (on && c->all && w) {
-        dsp_fill(d->u.id, x - c->top, c->y + 3, (unsigned)w, (unsigned)c->h - 6, UC_BLUE);
+        dsp_fill(d->u.id, x - c->top, c->y + 3, (unsigned)w, (unsigned)c->h - 6, look->on);
         dsp_label(d->u.id, x - c->top, c->y + 4, c->text, UC_WHITE, DC_NONE, DF_UI);
     } else
         dsp_label(d->u.id, x - c->top, c->y + 4, c->text,
@@ -614,7 +652,7 @@ static void list_rows(struct dialog *d, struct ui_ctl *c, int on)
         if (h <= 0)
             break;
         dsp_fill(d->u.id, c->x + 2, y, (unsigned)w, (unsigned)h,
-                 sel && i < r ? UC_BLUE : UC_WHITE);
+                 sel && i < r ? look->on : UC_WHITE);
         if (i == r || k >= (int)c->n)
             continue;
         ui_fit(t, c->row((unsigned)k), w - 8, DF_UI);
@@ -632,6 +670,9 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
         ring[24] = { 0x0F, 0x00, 0x30, 0xC0, 0x40, 0x20, 0x40, 0x20, 0x80, 0x10,
                      0x80, 0x10, 0x80, 0x10, 0x80, 0x10, 0x40, 0x20, 0x40, 0x20,
                      0x30, 0xC0, 0x0F, 0x00 },
+        cross[22] = { 0x80, 0x20, 0x40, 0x40, 0x20, 0x80, 0x11, 0x00, 0x0A, 0x00,
+                      0x04, 0x00, 0x0A, 0x00, 0x11, 0x00, 0x20, 0x80, 0x40, 0x40,
+                      0x80, 0x20 },
         dot[6] = { 0x78, 0xFC, 0xFC, 0xFC, 0xFC, 0x78 };
     switch (c->type) {
     case UT_LABEL: {                    /* mehrzeilig mit \n */
@@ -652,6 +693,10 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
     case UT_BUTTON:
         down = d->down == (int)(c - d->c);
         ui_edge(id, x, y, c->w, c->h, UC_BLACK);
+        if (look->nt)                   /* runde Ecken */
+            for (w = 0; w < 4; w++)
+                dsp_fill(id, x + (w & 1 ? c->w - 1 : 0), y + (w & 2 ? c->h - 1 : 0), 1, 1,
+                         UC_FACE);
         if (c->flags & UF_DEFAULT)
             ui_edge(id, x + 1, y + 1, c->w - 2, c->h - 2, UC_BLACK);
         w = c->flags & UF_DEFAULT ? 2 : 1;
@@ -674,7 +719,9 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
         if (c->type == UT_CHECK) {
             dsp_fill(id, x, y + 1, 13, 13, UC_WHITE);
             ui_edge(id, x, y + 1, 13, 13, UC_BLACK);
-            if (c->value)
+            if (c->value && look->nt)
+                dsp_mono(id, x + 1, y + 2, 11, 11, cross, 2, fg, DC_NONE);
+            else if (c->value)
                 dsp_mono(id, x + 3, y + 4, 8, 8, tick, 1, fg, DC_NONE);
         } else {
             dsp_mono(id, x, y + 1, 12, 12, ring, 2, UC_BLACK, DC_NONE);
@@ -879,7 +926,9 @@ static void dlg_key(struct dialog *d, const struct de *e)
     int k = UI_CODE(e), i;
     if (!UI_DOWN(e))
         return;
-    if (e->mods & NKM_ALT && k != 0x38) {
+    /* ohne Alt nur, wo Buchstaben sonst nichts bedeuten */
+    if ((e->mods & NKM_ALT && k != 0x38) ||
+        (UI_CHAR(e) > 32 && (!c || (c->type != UT_EDIT && c->type != UT_LIST)))) {
         for (i = 0; i < (int)d->n; i++)
             if (d->c[i].type != UT_EDIT && d->c[i].type != UT_LIST &&
                 d->c[i].text && amp(d->c[i].text) == letter(e)) {
@@ -1070,10 +1119,10 @@ int ui_message(struct ui_win *owner, const char *title, const char *text, int ki
         const char *a, *b;
         uint16_t ia, ib;
     } t[] = { { "OK", 0, UI_OK, 0 }, { "OK", "Abbrechen", UI_OK, UI_CANCEL },
-              { "&Ja", "&Nein", UI_YES, UI_NO } };
-    struct ui_ctl c[3];
+              { "&Ja", "&Nein", UI_YES, UI_NO }, { "&Ja", "&Nein", UI_YES, UI_NO } };
+    struct ui_ctl c[4];
     const char *s = text;
-    int w = 200, l, h = 1, n = kind == UM_OK ? 2 : 3;
+    int w = kind == UM_YESNOCANCEL ? 260 : 200, l, h = 1, n = kind == UM_OK ? 2 : 3, first, gap = 96;
     char b[128];
     memset(c, 0, sizeof c);
     while (*s) {
@@ -1090,11 +1139,17 @@ int ui_message(struct ui_win *owner, const char *title, const char *text, int ki
     c[0] = (struct ui_ctl){ .type = UT_LABEL, .x = 20, .y = 18, .w = (int16_t)(w - 40),
                             .h = (int16_t)(h * 16), .text = (char *)text };
     l = h * 16 + 36;
+    if (kind == UM_YESNOCANCEL)
+        n = 4;
+    first = (w - (n - 1) * gap + 16) / 2;
+    c[3] = (struct ui_ctl){ .type = UT_BUTTON, .flags = UF_END, .id = UI_CANCEL,
+        .x = (int16_t)(first + 2 * gap), .y = (int16_t)l, .w = 80, .h = 26,
+        .text = "Abbrechen" };
     c[1] = (struct ui_ctl){ .type = UT_BUTTON, .flags = UF_DEFAULT | UF_END,
-        .id = t[kind].ia, .x = (int16_t)(n == 2 ? (w - 80) / 2 : w / 2 - 88),
+        .id = t[kind].ia, .x = (int16_t)first,
         .y = (int16_t)l, .w = 80, .h = 26, .text = (char *)t[kind].a };
     c[2] = (struct ui_ctl){ .type = UT_BUTTON, .flags = UF_END, .id = t[kind].ib,
-        .x = (int16_t)(w / 2 + 8), .y = (int16_t)l, .w = 80, .h = 26,
+        .x = (int16_t)(first + gap), .y = (int16_t)l, .w = 80, .h = 26,
         .text = (char *)t[kind].b };
     return ui_dialog(owner, title, w, l + 40, c, (unsigned)n, 0);
 }

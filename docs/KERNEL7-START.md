@@ -110,7 +110,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -945,8 +945,10 @@ Sitzungen. Dieser Abschnitt beschreibt den Unterbau (`docs/GRAFIK-7X.md`).
 | Bedienung | |
 |---|---|
 | Titel ziehen, Rand ziehen | verschieben, Größe ändern (nur, wo das Programm es kann) |
-| Doppelklick auf den Titel oder Knopf | ganzer Bildschirm und zurück |
-| Knopf mit dem Strich | als Symbol unten auf den Grund, Doppelklick holt es zurück |
+| Doppelklick auf den Titel oder Pfeil nach oben | ganzer Bildschirm und zurück |
+| Pfeil nach unten | als Symbol unten auf den Grund, Doppelklick holt es zurück |
+| Kästchen links oben, `Alt+Leertaste`, Klick auf ein Symbol | Systemmenü; ein Doppelklick auf das Kästchen schließt |
+| Verschieben und Größe im Systemmenü | mit den Pfeiltasten, mit `Strg` punktweise, Eingabe oder `Esc` |
 | `Alt+Tab`, `Alt+F4` | nächstes Fenster, Fenster schließen |
 | `DISPLAY [1280x1024[x32]] [PROGRAMM ...]` | andere Auflösung, andere Programme; mit Parametern in Anführungszeichen: `DISPLAY "TERM EDIT A.TXT" CLOCK` |
 
@@ -967,6 +969,7 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 | Aufträge und Ereignisse zwischen Programm und Dienst | `include/display.h` |
 | Bibliothek und Programme: Textfenster, Uhr, Prüfbild | `prog/dsp.c`, `term.c`, `clock.c`, `wintest.c` |
 | Menüs, Dialoge, Knöpfe, Listen, Felder | `prog/ui.c`, Dateiauswahl `prog/uifile.c` |
+| Aussehen: Farben, Rahmen, Bilder in den Titeln | `include/look.h` |
 | Schrift der Oberfläche (AT Sans, normal und fett) | `display/uifont.c` aus `tools/mkuifont.py` |
 
 - **Kein Bild im RAM.** Der Dienst schneidet jeden Auftrag an dem ab, was
@@ -976,6 +979,15 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
   verdeckt war.
 - **Niemand hält den Dienst auf.** Liest ein Programm seine Ereignisse nicht,
   bekommt es sie später; schickt es Unsinn, wird nur seine Verbindung beendet.
+- **Aussehen** (Wunsch des Nutzers, 27.12.2026): Vorgabe ist NT 3.51 – Titel in der
+  Mitte, Systemmenü links, Pfeile, fette Menüs, weißer Arbeitsbereich, grauer
+  Grund. Das zweite, „AT-DOS“, ist die erste Fassung dieser Oberfläche.
+  Umgeschaltet wird im laufenden Betrieb für alle Fenster, im Programm-Manager
+  unter „Optionen“; gemerkt als `Look=` in `ATPROG.INI`. Ein weiteres Aussehen
+  ist eine Zeile in `LOOK_TABLE`.
+- **Zwischenablage:** Sie liegt im Dienst, Text in CP437 bis 1 MB (`DM_PUT`,
+  `DM_GET`; `dsp_put_text`, `dsp_get_text`), und überlebt das Programm, aus dem der
+  Text kommt. Sie belegt nur so viel, wie darin steht.
 - **Textprogramme im Fenster** (`TERM`): Der Kernel führt ihren Bildschirm wie bei
   jeder Sitzung, `TERM` malt nur, was sich geändert hat. CMD, EDIT und alle
   anderen laufen darin unverändert.
@@ -1010,7 +1022,8 @@ zusammen, 86Box, 1024×768 mit 16 Bit:
 
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 
-**Grenzen:** Zwei Schriften in je einer Größe, keine Zwischenablage, noch keine
+**Grenzen:** Zwei Schriften in je einer Größe, die Zwischenablage kennt nur Text
+und `TERM` nutzt sie noch nicht, noch keine
 FAPI32-Schnittstelle für Fenster; `include/display.h` ist nicht festgeschrieben.
 Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
 (ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
@@ -1019,7 +1032,7 @@ Matrox macht das nichts aus, sie zeichnet selbst.
 ## Programm-Manager
 
 Auftrag des Nutzers, 27.12.2026. `PROGMAN.EXE` ist die erste Oberfläche der 7.x:
-Gruppen mit Symbolen, Aussehen zwischen OS/2 und Windows 3.1, Bedienung wie der
+Gruppen mit Symbolen, Aussehen wie NT 3.51 oder wählbar, Bedienung wie der
 Programm-Manager der 6.x.
 
 | Bedienung | |
@@ -1050,7 +1063,7 @@ Menüs und Dialoge zeichnet das Programm mit `prog/ui.c`, die Gruppen der
 Programm-Manager selbst. `ui.c` ist die Grundlage für weitere Programme mit
 Fenster und noch nicht festgeschrieben.
 
-**Kosten** (486, 32 MB, `MEM /C`): Dienst 68 KB, Programm-Manager 104, ein
+**Kosten** (486, 32 MB, `MEM /C`): Dienst 68 KB, Programm-Manager 88, ein
 Textfenster 40 (dazu CMD und das Programm darin). Mit Kernel, CMD und Cache sind
 1,8 MB belegt; in QEMU startet die Oberfläche auch mit 2 MB, dann bleibt aber nur noch
 Platz für kleine Programme. Vom Tastendruck bis zum fertigen Bild, 86Box,
@@ -1068,6 +1081,54 @@ Der größte Teil davon ist die Übertragung der Taste in den Emulator.
 wirken aber noch nicht. Gruppendateien von Windows 3.1 (`.GRP`) und die
 Einschränkungen (`[Restrictions]`) der 6.x fehlen, ebenso eine Hilfe. Befehle, die
 CMD selbst ausführt, brauchen `CMD /C` davor.
+
+## Datei-Manager und Editor
+
+Auftrag des Nutzers, 27.12.2026. Beide liegen in der Hauptgruppe und laufen auch
+allein (`WINFILE [VERZEICHNIS]`, `NOTEPAD [DATEI]`).
+
+**`WINFILE.EXE`**: oben die Laufwerke, links der Baum, rechts der Inhalt, als
+Namen in Spalten oder mit allen Angaben.
+
+| Bedienung | |
+|---|---|
+| Doppelklick, Eingabe | Verzeichnis öffnen, Programm starten, alles andere im Editor |
+| Ziehen auf ein Verzeichnis oder Laufwerk | verschieben auf demselben Laufwerk, sonst kopieren; `Strg` kopiert, `Umschalt` verschiebt immer |
+| `F7`, `F8`, `Entf`, `F2`, `Alt+Eingabe` | verschieben, kopieren, löschen, umbenennen, Eigenschaften |
+| `Strg`- und `Umschalt`-Klick, Leertaste, `Strg+A` | mehrere auswählen |
+| `+`, `-`, `*`, Pfeile im Baum | Zweige ein- und ausblenden |
+| `Tab`, `F5`, Rücktaste, Buchstabe | andere Seite, neu lesen, eine Ebene höher, zum nächsten Namen |
+| Neues Fenster | ein zweiter Datei-Manager, jeder zeigt ein Verzeichnis |
+
+- **Ersetzt wird erst, wenn die Kopie fertig ist:** Sie entsteht unter anderem Namen
+  und tritt dann an die Stelle der alten Datei. Vorher wird gefragt, ebenso vor dem
+  Löschen geschützter Dateien.
+- **Beim Verschieben auf ein anderes Laufwerk** fällt jede Datei erst weg, wenn ihre
+  Kopie steht. Datum und Attribute gehen mit.
+- Dauert etwas länger als eine halbe Sekunde, erscheint ein Fenster mit Abbrechen.
+  Ein Fehler nennt den Grund und fragt, ob es mit dem Rest weitergehen soll.
+- Ansicht, Sortierung und Teiler stehen in `C:\DOS\WINFILE.INI`.
+
+**`NOTEPAD.EXE`**: Texte bis 1 MB. Den Zeichensatz (DOS, Windows, UTF-8) und die
+Zeilenenden erkennt er beim Öffnen und behält sie beim Speichern bei. Steht etwas
+darin, das CP437 nicht kennt, lässt sich die Datei nur ansehen, damit nichts
+verlorengeht. `Strg+Z/X/C/V`, Suchen mit `Strg+F` und `F3`, Uhrzeit mit `F5`,
+rechte Maustaste. Gespeichert wird erst neu, dann getauscht.
+
+Programme finden und starten beide Manager mit derselben Datei (`prog/run.c`);
+`WINFILE` und `NOTEPAD` sind Programme der FAPI32 mit Fenstern aus `prog/ui.c`.
+
+**Kosten:** je 80 KB, eine große Datei oder ein großes Verzeichnis kommt dazu. Vom
+Tastendruck bis zum fertigen Bild, 86Box, 1024×768 mit 16 Bit:
+
+| | 486DX/33, Millennium | Pentium II/233, Millennium II |
+|---|---|---|
+| Datei-Manager: Seite blättern | 0,08 s | 0,04 s |
+| Editor: Buchstabe | 0,04 s | 0,02 s |
+| Editor: einfügen | 0,08 s | 0,06 s |
+
+**Grenzen:** keine Suche nach Dateien, kein Formatieren und Bezeichnen aus dem Menü,
+keine festen Zuordnungen von Endungen, kein Umbruch und kein Drucken im Editor.
 
 ## Kosten
 
@@ -1486,7 +1547,18 @@ Ausnahme 10 beim `IRET`; `x86/entry.asm` setzt die Flags jetzt zurück.
 
 Nicht geprüft: Proxmox/KVM, ein BIOS ohne E820h.
 
+Datei-Manager, Editor, Zwischenablage und Aussehen (27.12.2026): `kernel7/filetest.py`
+kopiert, ersetzt, zieht, verschiebt, benennt um und löscht mit Maus und Tasten,
+ändert einen UTF-8-Text und trägt ihn über die Zwischenablage in einen zweiten Editor;
+danach vergleicht es die Platte Byte für Byte (mtools, `fsck.fat`). Auf dem 486 mit
+4 MB und USB-Maus und unter UEFI mit Tablett. `pmtest.py` schaltet dazu das Aussehen
+um und zurück. Vier Läufe mit zusammen 520 zufälligen Klicks und Tasten auf beide
+Programme und den Programm-Manager: neu gezeichnet immer dasselbe Bild. 86Box: 486 mit
+Millennium und Pentium II mit Millennium II, beide Programme, Aussehen, Ausschalten. Dabei
+gefunden: Feste Fenster ließen sich im neuen Aussehen nicht am Titel ziehen
+(gelesen wurde hinter einer Tabelle). Nicht geprüft: echte Hardware.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme mit Fenster (Dateimanager, Editor) auf `prog/ui.c`; NVMe.
+1. NVMe; weitere Grafikkarten.
 2. GPT im Kernel und CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

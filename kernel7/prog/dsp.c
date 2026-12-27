@@ -5,6 +5,8 @@
 #include "../display/uifont.c"
 
 int32_t dsp_in;
+static const struct look looks[NLOOK] = LOOK_TABLE;
+const struct look *look = looks;
 static int32_t out;
 static uint8_t buf[4096];
 static uint32_t used;
@@ -127,6 +129,87 @@ void dsp_icon(uint8_t win, int x, int y, const struct symbol *s)
 void dsp_state(uint8_t win, uint32_t ds) { *(uint32_t *)rec(DM_STATE, win, 4) = ds; }
 void dsp_end(uint8_t win, uint32_t force) { *(uint32_t *)rec(DM_END, win, 4) = force; }
 void dsp_stay(uint8_t win) { rec(DM_STAY, win, 0); }
+void dsp_look(uint32_t n) { *(uint32_t *)rec(DM_LOOK, 0, 4) = n; }
+
+static int all(int32_t h, void *b, uint32_t n)  /* genau n Byte lesen */
+{
+    uint32_t i = 0;
+    while (i < n) {
+        int32_t r = nk5(NK_READ, NK_U(h), NK_U((uint8_t *)b + i), n - i, NK_POS, NK_POS);
+        if (r <= 0)
+            return 0;
+        i += (uint32_t)r;
+    }
+    return 1;
+}
+/* eigene Verbindung: dort kommen ausser DE_SCREEN keine Ereignisse */
+static int line_open(int32_t *h)
+{
+    struct de e;
+    if (nk3(NK_CONNECT, DSP_PORT, sizeof DSP_PORT - 1, h))
+        return 0;
+    if (all(h[0], &e, sizeof e))
+        return 1;
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return 0;
+}
+static int ask(int32_t *h, uint32_t at, struct dm_data *d)
+{
+    struct { struct dm m; uint32_t at; } q = { { sizeof q, DM_GET, 0 }, at };
+    return nk_write(h[1], &q, sizeof q) == sizeof q && all(h[0], d, sizeof *d);
+}
+int dsp_put_text(const char *s, uint32_t n)
+{
+    struct { struct dm m; struct dm_put p; uint8_t b[DM_PIECE]; } q;
+    struct dm_data d;
+    int32_t h[2];
+    uint32_t at = 0, k, r = 0;
+    char c[DM_PIECE];
+    if (n > DM_CLIPMAX || !line_open(h))
+        return 0;
+    do {
+        k = n - at < DM_PIECE ? n - at : DM_PIECE;
+        q.m = (struct dm){ (uint16_t)((sizeof q - DM_PIECE + k + 3) & ~3UL), DM_PUT, 0 };
+        q.p = (struct dm_put){ n, at };
+        memcpy(q.b, s + at, k);
+        if (nk_write(h[1], &q, q.m.len) != q.m.len)
+            break;
+        at += k;
+    } while (at < n);
+    /* die Antwort heisst: es ist angekommen */
+    if (at == n && ask(h, 0, &d) && all(h[0], c, d.n))
+        r = d.total == n;
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return (int)r;
+}
+uint32_t dsp_get_text(char *d, uint32_t max)
+{
+    struct dm_data a;
+    uint32_t at = 0, count = 0, n = 0;
+    int32_t h[2];
+    char c[DM_PIECE];
+    if (!line_open(h))
+        return 0;
+    while (ask(h, at, &a) && a.n <= DM_PIECE && all(h[0], c, a.n)) {
+        if (at && a.count != count) {   /* gerade kam etwas Neues: von vorn */
+            at = 0;
+            continue;
+        }
+        count = a.count;
+        n = a.total;
+        if (!d || at >= n || at >= max)
+            break;
+        memcpy(d + at, c, a.n < max - at ? a.n : max - at);
+        at += a.n;
+        if (at >= n)
+            break;
+    }
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return d && n > max ? max : n;
+}
 
 void dsp_label(uint8_t win, int x, int y, const char *s, uint32_t fg, uint32_t bg,
                unsigned font)
@@ -204,5 +287,7 @@ int dsp_event(struct de *e, uint32_t ms)
         evi = 0;
     }
     *e = ev[evi++];
+    if ((e->type == DE_SCREEN || e->type == DE_LOOK) && (uint16_t)e->x < NLOOK)
+        look = &looks[e->x];
     return 1;
 }

@@ -6,21 +6,18 @@
 Gelesen wird das Bild (Text in der Schrift der Oberflaeche), am Ende ATPROG.INI
 und die Platte."""
 import sys, time
-from guitty import BLAU, DUNKEL, HELL, SCHWARZ, WEISS, Bild, Oberflaeche
+from guitty import TITEL, Bild, Oberflaeche
 
 build, *opt = sys.argv[1:]
 v = Oberflaeche(build, opt)
 ok = v.ok
-TITEL = ((WEISS, BLAU), (HELL, DUNKEL))
 
 
-def bild(was=None, fett=0, sek=5):
-    """Bild, sobald der Text was darin steht"""
+def bild(was=None, fett=None, sek=5):
+    """Bild, sobald der Text was darin steht; fett=1: als Titel"""
     for _ in range(sek * 5):
         b = Bild(v)
-        if was is None or b.finde(was, fett, TITEL if fett else ((
-                SCHWARZ, WEISS), (WEISS, BLAU), (SCHWARZ, HELL), (SCHWARZ, bytes(
-                    [160, 160, 164])), (HELL, BLAU[:0] + bytes([58, 110, 165])))):
+        if was is None or (b.finde(was, 1, TITEL) if fett else b.finde(was)):
             return b
         time.sleep(.1)
     ok(0, f'"{was}" fehlt im Bild')
@@ -68,7 +65,7 @@ neu_gleich('Anfang')
 # Menues: Maus, Pfeile, Alt allein; danach sieht alles aus wie vorher
 v.beiseite()
 b0 = Bild(v)
-v.klick(*b0.finde('Datei'))
+v.klick(*b0.finde('Datei', 1))
 b = bild('Ausführen...')
 neu_gleich('Menue')
 v.keys('right')
@@ -82,6 +79,16 @@ v.keys('esc', 'esc')
 v.beiseite()
 time.sleep(.3)
 ok(Bild(v).d == b0.d, 'Bild nach den Menues')
+
+# das andere Aussehen und zurueck
+v.keys('alt-o', '2')
+time.sleep(1)
+f = Bild(v).fenster('Programm-Manager')
+ok(f and Bild(v).p(5, 5) == (58, 110, 165), 'Aussehen AT-DOS')
+neu_gleich('Aussehen AT-DOS')
+v.keys('alt-o', '1')
+time.sleep(1)
+ok(Bild(v).d == b0.d, 'zurueck zum Aussehen NT 3.51')
 
 # Programme starten: mit eigenem Fenster und im Textfenster
 v.klick(*b0.finde('Uhr'), 2)
@@ -137,7 +144,7 @@ neu_gleich('Gruppen')
 
 # Programm-Manager als Symbol und zurueck, Vollbild
 f = b.fenster('Programm-Manager')
-v.klick(f[0] + v.w * 7 // 8 - 56, f[1] - 11)
+v.klick(f[0] + v.w * 7 // 8 - 37, f[1] - 10)
 weg('Programm-Manager')
 b = bild()
 v.klick(40, v.h - 56, 2)
@@ -146,7 +153,7 @@ ok(b.fenster('Programm-Manager', True), 'vom Symbol zurueck')
 v.klick(f[0] + 100, f[1] - 10, 2)
 time.sleep(.5)
 b = Bild(v)
-ok(b.fenster('Programm-Manager') == (4, 24), 'Vollbild')
+ok(b.fenster('Programm-Manager') == (0, 20), 'Vollbild')
 neu_gleich('Vollbild')
 
 # eine Befehlszeile, in der noch etwas laeuft, fragt vor dem Schliessen
@@ -172,7 +179,7 @@ bild('Zurück zur Textoberfläche')
 v.keys('ret')
 v.wait('>', 'Ende der Oberflaeche')
 time.sleep(.5)
-v.cmd('type c:\\dos\\atprog.ini', r'5=Eigene\|(.|\n)*Editor\|EDIT.EXE(.|\n)*>')
+v.cmd('type c:\\dos\\atprog.ini', r'5=Eigene\|(.|\n)*Editor\|NOTEPAD.EXE(.|\n)*>')
 b = gui()
 ok(b.fenster('Programm-Manager') and b.finde('Eigene', 1, TITEL), 'gemerkte Gruppen')
 

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
- * AT-DOS 7.x - Dialog "Datei waehlen" (braucht FAPI32) */
+ * AT-DOS 7.x - Dialoge "Datei waehlen" und "Speichern unter" (braucht FAPI32) */
 #include "fapi32.h"
 #include "ui.h"
 #include "uifile.h"
@@ -132,14 +132,11 @@ static int hook(struct ui_ctl *w, unsigned what)
     return 0;
 }
 
-int ui_file(struct ui_win *owner, const char *title, const char *endings, char *path,
-            unsigned max)
+static int choose(struct ui_win *owner, const char *title, char *path, unsigned max)
 {
     unsigned i;
-    ends = endings;
-    *name = 0;
     if (!*where)
-        ui_copy(where, "C:\\DOS", sizeof where);
+        ui_copy(where, "C:\\", sizeof where);
     show();
     if (ui_dialog(owner, title, 494, 238, c, sizeof c / sizeof *c, hook) != UI_OK)
         return 0;
@@ -153,4 +150,41 @@ int ui_file(struct ui_win *owner, const char *title, const char *endings, char *
     }
     ui_add(path, name, max);
     return 1;
+}
+int ui_file(struct ui_win *owner, const char *title, const char *endings, char *path,
+            unsigned max)
+{
+    ends = endings;
+    *name = 0;
+    if (!*where)
+        ui_copy(where, *endings ? "C:\\DOS" : "C:\\", sizeof where);
+    return choose(owner, title, path, max);
+}
+int ui_file_save(struct ui_win *owner, char *path, unsigned max)
+{
+    unsigned i, at = 0, h;
+    char t[FAPI_PATHLEN + 64];
+    ends = "";
+    for (i = 0; path[i]; i++)
+        if (path[i] == '\\' || path[i] == ':')
+            at = i + 1;
+    ui_copy(name, path + at, sizeof name);
+    if (at > 2 && path[1] == ':') {     /* im selben Verzeichnis anfangen */
+        ui_copy(where, path, at < sizeof where ? at : sizeof where);
+        if (at == 3)
+            ui_copy(where + 2, "\\", 2);
+    }
+    for (;;) {
+        if (!choose(owner, "Speichern unter", path, max))
+            return 0;
+        h = DosOpen(path);
+        if (FAPI_FAILED(h))
+            return 1;
+        DosClose(h);
+        ui_copy(t, "Diese Datei gibt es schon:\n", sizeof t);
+        ui_add(t, path, sizeof t);
+        ui_add(t, "\n\nErsetzen?", sizeof t);
+        if (ui_message(owner, "Speichern unter", t, UM_YESNO) == UI_YES)
+            return 1;
+    }
 }

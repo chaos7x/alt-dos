@@ -42,11 +42,12 @@ cmd('echo Zeile a>> z.txt', P)
 cmd('sort < z.txt > s.txt', P)
 cmd('type s.txt', r'Zeile a\nzeile b' + P)
 cmd('type z.txt | find "b" | sort', r'\| sort\nzeile b' + P)
-cmd('dir \\dos | sort /r | more', r'SMBCLI\.EXE\n(.*\n)*-- Mehr --')
-keys('spc')
-wait(r'ATTRIB\.EXE\n(.*\n)*-- Mehr --', 'MORE, zweite Seite')
-keys('spc')
-wait(P, 'MORE, dritte Seite')
+cmd('dir \\dos | sort /r | more', r'\.EXE\n(.*\n)*-- Mehr --')
+for n in range(2, 9):                   # so viele Seiten, wie es Programme gibt
+    keys('spc')
+    m = wait(r'-- Mehr --|' + P, f'MORE, Seite {n}')
+    if not m or 'Mehr' not in m.group():
+        break
 cmd('nichts 2> nul || echo oder', r'oder' + P)
 cmd('hallo > con && echo und', r'keine\nund' + P)
 cmd('type nichtda > nul', P)

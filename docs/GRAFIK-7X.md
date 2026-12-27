@@ -355,7 +355,10 @@ Sie laufen ohne Anpassung, mit demselben Rahmen und Thema. Unsere
 **Die erste Oberfläche der 7.x ist der Programm-Manager** (Nutzer,
 26.12.2026: „Das geht schnell.“). Die Oberfläche dieses Abschnitts kommt
 danach; der Programm-Manager wartet nicht auf den Objektdienst. Er läuft seit
-27.12.2026 (`docs/KERNEL7-START.md` „Programm-Manager“).
+27.12.2026 (`docs/KERNEL7-START.md` „Programm-Manager“), dazu Datei-Manager
+und Editor. Das Aussehen ist wählbar (Nutzer, 27.12.2026): Vorgabe wie
+NT 3.51, daneben die erste eigene Fassung „AT-DOS“; weitere sind Zeilen in
+`kernel7/include/look.h`.
 Vorschlag für die Schritte danach:
 
 1. Objektdienst mit Ordnern, Programmobjekten, Verweisen (samt

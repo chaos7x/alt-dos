@@ -58,6 +58,8 @@ sym wintest fenster FENSTER
 sym progman fenster PROGMAN GRUPPE STANDARD FENSTER DOS
 sym edit text NOTEPAD
 sym taskman text TASKMGR
+sym notepad fenster NOTEPAD
+sym winfile fenster WINFILE
 sym mem text SYSINFO
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
@@ -86,7 +88,9 @@ fapi() {                                        # Name, Schalter, Quellen
     ${P}strip -s $B/$n.elf
 }
 fapi hallo "-include fapi32.h" prog/hallo.c
-fapi progman "-include atver.h -I$B" prog/progman.c prog/uifile.c prog/ui.c prog/dsp.c
+fapi progman "-include atver.h -I$B" prog/progman.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c
+fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c
+fapi winfile "-include atver.h -I$B" prog/winfile.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
@@ -215,7 +219,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS display progman term clock wintest; do
+for t in $TOOLS display progman winfile notepad term clock wintest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS

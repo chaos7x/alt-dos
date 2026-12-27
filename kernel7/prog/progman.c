@@ -5,7 +5,8 @@
  * und dieselbe Datei \DOS\ATPROG.INI (in der Codepage von Windows):
  *   [Gruppen]   1=Name|x|y|b|h|Zustand (0 normal, 1 Symbol, 2 gross) ...
  *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer|Verzeichnis|Taste|Als Symbol
- *   [Settings]  Window=, SaveSettings=, MinOnRun=, Startup=, Order=
+ *   [Settings]  Window=, SaveSettings=, MinOnRun=, Startup=, Order=,
+ *               Look= (Platz in look.h)
  * Andere Abschnitte bleiben, wie sie sind.
  *
  * Fenster in Fenstern kennt der Anzeigedienst nicht: die Gruppen zeichnet und
@@ -13,6 +14,7 @@
 #include "fapi32.h"
 #include "ui.h"
 #include "uifile.h"
+#include "run.h"
 
 int memcmp(const void *a, const void *b, size_t n);
 uint16_t cp437_uni(uint8_t c);          /* utf.c */
@@ -26,7 +28,6 @@ uint8_t uni_cp437(uint16_t u);
 #define TITLE   19
 #define MINW    140
 #define MINH    80
-#define GROUND  0xA0A0A4                /* hinter den Gruppen */
 #define ME      1
 
 struct item {
@@ -47,6 +48,8 @@ struct r { int x0, y0, x1, y1; };
 static struct group g[NGRP];
 static int ng, z[NGRP];                 /* z[0] = vorn */
 static struct ui_win me;
+static uint32_t ground;                 /* damit wurde das Fenster geoeffnet */
+static int want_look = -1;              /* Look= */
 static uint8_t active, save_end = 1, small_run;
 static char startup[32] = "Autostart";
 static char *rest;                      /* fremde Abschnitte der INI */
@@ -112,124 +115,7 @@ static void complain(const char *a, const char *b)
     ui_message(&me, ME_TITLE, t, UM_OK);
 }
 
-/* --- Programme finden und ansehen -------------------------------------------- */
-
-/* erstes Wort der Befehlszeile, auch in "..."; liefert, was danach kommt */
-static const char *word(const char *s, char *d, unsigned max)
-{
-    unsigned n = 0;
-    int q = 0;
-    while (*s == ' ')
-        s++;
-    for (; *s && (*s != ' ' || q); s++)
-        if (*s == '"')
-            q = !q;
-        else if (n + 1 < max)
-            d[n++] = *s;
-    d[n] = 0;
-    while (*s == ' ')
-        s++;
-    return s;
-}
-static int exists(const char *p)
-{
-    unsigned h = DosOpen(p);
-    if (FAPI_FAILED(h))
-        return 0;
-    DosClose(h);
-    return 1;
-}
-static int with_ending(char *p, unsigned max)
-{
-    static const char *const e[] = { "", ".EXE", ".CMD" };
-    unsigned i, n = ui_len(p), dot = 0;
-    for (i = 0; i < n; i++)
-        dot = p[i] == '.' ? 1 : p[i] == '\\' ? 0 : dot;
-    for (i = dot ? 0 : 1; i < (dot ? 1U : 3U); i++) {
-        ui_copy(p + n, e[i], max - n);
-        if (exists(p))
-            return 1;
-    }
-    p[n] = 0;
-    return 0;
-}
-/* ganzer Name des Programms: Arbeitsverzeichnis, dann PATH */
-static int find(const char *cmd, const char *dir, char *p, unsigned max)
-{
-    char w[128], path[512], *s = path;
-    unsigned i;
-    word(cmd, w, sizeof w);
-    if (!*w)
-        return 0;
-    for (i = 0; w[i] && w[i] != ':' && w[i] != '\\'; i++)
-        ;
-    if (w[i]) {
-        ui_copy(p, w, max);
-        return with_ending(p, max);
-    }
-    if (FAPI_FAILED(DosGetEnv("PATH", path, sizeof path)))
-        ui_copy(path, "C:\\DOS;C:\\", sizeof path);
-    for (;;) {
-        ui_copy(p, dir, max);
-        if (*p) {
-            if (p[ui_len(p) - 1] != '\\')
-                ui_add(p, "\\", max);
-            ui_add(p, w, max);
-            if (with_ending(p, max))
-                return 1;
-        }
-        if (!*s)
-            return 0;
-        dir = s;
-        while (*s && *s != ';')
-            s++;
-        if (*s)
-            *s++ = 0;
-    }
-}
-
-struct elf {
-    uint8_t id[16];
-    uint16_t type, machine;
-    uint32_t version, entry, phoff, shoff, flags;
-    uint16_t ehsize, phentsize, phnum, shentsize, shnum, shstrndx;
-};
-struct section { uint32_t name, type, flags, addr, off, size, link, info, align, entsize; };
-
-static int read_at(unsigned h, uint32_t at, void *b, unsigned n)
-{
-    unsigned long p = at;
-    return !DosSeek(h, &p) && DosRead(h, b, n) == n;
-}
-/* Abschnitt .atdos: Anzahl der Symbole oder -1; Symbol nr nach s */
-static int about(const char *path, unsigned nr, struct symbol *s, uint32_t *flags)
-{
-    unsigned h = DosOpen(path), i;
-    struct elf e;
-    struct section names, k;
-    char n[8];
-    int r = -1;
-    *flags = 0;
-    if (FAPI_FAILED(h))
-        return -1;
-    if (read_at(h, 0, &e, sizeof e) && e.id[0] == 127 && e.id[1] == 'E' &&
-        e.shentsize == sizeof k && e.shnum < 64 &&
-        read_at(h, e.shoff + e.shstrndx * sizeof k, &names, sizeof names))
-        for (i = 1; i < e.shnum && r < 0; i++) {
-            struct { char magic[4]; uint32_t flags; } a;
-            if (!read_at(h, e.shoff + i * sizeof k, &k, sizeof k) ||
-                !read_at(h, names.off + k.name, n, 7) || memcmp(n, DA_SECTION, 7) ||
-                !read_at(h, k.off, &a, sizeof a) || memcmp(a.magic, "ATS1", 4))
-                continue;
-            *flags = a.flags;
-            r = (int)((k.size - sizeof a) / sizeof *s);
-            if (s && nr < (unsigned)r &&
-                !read_at(h, k.off + sizeof a + nr * sizeof *s, s, sizeof *s))
-                r = 0;
-        }
-    DosClose(h);
-    return r;
-}
+/* --- Symbole der Programme (run.c) -------------------------------------------- */
 
 /* Symbole werden einmal gelesen */
 static struct pic {
@@ -253,7 +139,7 @@ static const struct symbol *symbol(const char *path, unsigned nr)
         pic = (struct pic *)a;
     }
     if (npic == NPIC || ui_len(path) >= sizeof pic->file ||
-        about(path, nr, &pic[npic].s, &f) <= (int)nr)
+        run_about(path, nr, &pic[npic].s, &f) <= (int)nr)
         return &dsp_about.sym[2];
     ui_copy(pic[npic].file, path, sizeof pic->file);
     pic[npic].nr = nr;
@@ -263,7 +149,7 @@ static const struct symbol *icon_of(const char *cmd, const char *icon, unsigned 
                                     const char *dir)
 {
     char p[260];
-    if (find(*icon ? icon : cmd, dir, p, sizeof p)) {
+    if (run_find(*icon ? icon : cmd, dir, p, sizeof p)) {
         if (ends(p, ".EXE"))
             return symbol(p, *icon ? nr : 0);
         if (ends(p, ".CMD"))
@@ -280,64 +166,10 @@ static const struct symbol *sym(struct item *t)
     return t->sym;
 }
 
-/* Programme mit Fenster laufen selbst, andere in einem Textfenster */
-static int start(const char *title, const char *cmd, const char *dir, int small)
+static void start(const char *title, const char *cmd, const char *dir, int small)
 {
-    char p[260], w[128], line[FAPI_ARGLEN], was[FAPI_PATHLEN + 4];
-    const char *args = word(cmd, w, sizeof w);
-    uint32_t flags = 0;
-    unsigned r, disk = DosQCurDisk();
-    if (!find(cmd, dir, p, sizeof p)) {
-        complain("Nicht gefunden: ", w);
-        return 0;
-    }
-    if (ends(p, ".EXE"))
-        about(p, 0, 0, &flags);
-    *line = 0;
-    if (!(flags & DA_WINDOW)) {
-        ui_copy(line, "C:\\DOS\\TERM.EXE /T\"", sizeof line);
-        ui_add(line, title, sizeof line);
-        ui_add(line, "\" ", sizeof line);
-    }
-    if (flags & DA_WINDOW || !ends(p, "\\CMD.EXE") || *args) {
-        const char *q = p;
-        while (*q && *q != ' ')
-            q++;
-        q = *q ? "\"" : "";              /* sonst sucht CMD danach */
-        ui_add(line, q, sizeof line);
-        ui_add(line, p, sizeof line);
-        ui_add(line, q, sizeof line);
-        if (*args) {
-            ui_add(line, " ", sizeof line);
-            ui_add(line, args, sizeof line);
-        }
-    }
-    if (*dir) {
-        if (dir[1] == ':')
-            DosSelectDisk((unsigned)(upper(*dir) - 'A'));
-        DosQCurDir(was);
-        if (DosChDir(dir)) {
-            DosSelectDisk(disk);
-            complain("Das Arbeitsverzeichnis gibt es nicht: ", dir);
-            return 0;
-        }
-    }
-    if (small) {
-        dsp_state(ME, DS_NEXT);
-        dsp_flush();
-    }
-    r = DosExecPgm(line, EXEC_DETACH);
-    if (*dir) {
-        DosChDir(was);
-        DosSelectDisk(disk);
-    }
-    if (FAPI_FAILED(r)) {
-        complain("Startet nicht: ", p);
-        return 0;
-    }
-    if (small_run)
+    if (run_start(&me, ME_TITLE, title, cmd, dir, small) && small_run)
         dsp_state(ME, DS_SYMBOL);
-    return 1;
 }
 
 /* --- ATPROG.INI ---------------------------------------------------------------- */
@@ -376,6 +208,7 @@ static int save(void)
     put_num(" ", frame_st == DS_BIG ? 3 : 1);
     put_num("\r\nSaveSettings=", save_end);
     put_num("\r\nMinOnRun=", small_run);
+    put_num("\r\nLook=", want_look < 0 ? 0 : want_look);
     put("\r\nStartup=");
     put(startup);
     put("\r\nOrder=");
@@ -590,6 +423,8 @@ static int load(void)
                 save_end = value(s) != 0;
             else if (equal(line, "MinOnRun"))
                 small_run = value(s) != 0;
+            else if (equal(line, "Look"))
+                want_look = value(s) >= 0 && value(s) < NLOOK ? value(s) : 0;
             else if (equal(line, "Startup"))
                 ui_copy(startup, s, sizeof startup);
             else if (equal(line, "Order"))
@@ -671,14 +506,15 @@ static void defaults(void)
     q = def_group("Verwaltung", 60, 90, 420, 210, 1);
     def_item(q, "Partitionen", "FDISK.EXE", "", 0);
     def_item(q, "Laufwerk C: pr\x81" "fen", "CHKDSK.EXE C:", "FDISK.EXE", 0);
-    def_item(q, "CONFIG.SYS", "EDIT.EXE C:\\CONFIG.SYS", "", 0);
+    def_item(q, "CONFIG.SYS", "NOTEPAD.EXE C:\\CONFIG.SYS", "", 0);
     def_item(q, "Netzwerk", "IPCONFIG.EXE", "", 0);
     q = def_group("Zubeh\x94r", 250, 210, 420, 170, 0);
     def_item(q, "Uhr", "CLOCK.EXE", "", 0);
     def_item(q, "Speicher", "MEM.EXE", "", 0);
     q = def_group("Hauptgruppe", 12, 12, 420, 180, 0);
     def_item(q, "Befehlszeile", "CMD.EXE", "TERM.EXE", 0);
-    def_item(q, "Editor", "EDIT.EXE", "", 0);
+    def_item(q, "Datei-Manager", "WINFILE.EXE", "", 0);
+    def_item(q, "Editor", "NOTEPAD.EXE", "", 0);
     def_item(q, "Task-Manager", "TASKMAN.EXE", "", 0);
 }
 
@@ -771,8 +607,8 @@ static void draw_item(int i, int t, int c)
     struct r a = cell(i, t, c);
     int sel = g[i].sel == t, on = sel && z[0] == i && active;
     dsp_icon(ME, a.x0 + (CW - 32) / 2, a.y0 + 2, sym(&g[i].it[t]));
-    caption(a.x0, a.y0 + 35, CW, g[i].it[t].title, 3, on ? UC_WHITE : UC_BLACK,
-            on ? UC_BLUE : sel ? UC_FACE : DC_NONE);
+    caption(a.x0, a.y0 + 35, CW, g[i].it[t].title, 3, on ? look->on_text : UC_BLACK,
+            on ? look->on : sel ? UC_FACE : DC_NONE);
 }
 
 #define NBTN    2
@@ -791,33 +627,56 @@ static void draw_group(int i, const struct r *p)
     char b[128];
 
     if (q->st == 1) {
-        dsp_fill(ME, a.x0, a.y0, CW, ICON_H, GROUND);
+        dsp_fill(ME, a.x0, a.y0, CW, ICON_H, look->work);
         dsp_icon(ME, a.x0 + (CW - 32) / 2, a.y0 + 2, &dsp_about.sym[1]);
-        caption(a.x0, a.y0 + 37, CW, q->name, 2, on ? UC_WHITE : UC_BLACK,
-                on ? UC_BLUE : DC_NONE);
+        caption(a.x0, a.y0 + 37, CW, q->name, 2, on ? look->on_text : UC_BLACK,
+                on ? look->on : DC_NONE);
         return;
     }
     if (p->y0 < n.y0 || p->x0 < n.x0 || p->x1 > n.x1 || p->y1 > n.y1) {
-        static const uint8_t box[2][8] = {
-            { 0xFF, 0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF },
-            { 0, 0, 0, 0, 0, 0, 0x7E, 0x7E } };
+        static const uint8_t pics[][8] = LOOK_PICS;
+        int l = n.x0, r = n.x1 - NBTN * (TITLE - 1);
         ui_edge(ME, a.x0, a.y0, w, h, UC_BLACK);
-        ui_box(ME, a.x0 + 1, a.y0 + 1, w - 2, h - 2, 0);
-        ui_edge(ME, a.x0 + 2, a.y0 + 2, w - 4, h - 4, UC_FACE);
+        if (look->nt) {
+            uint32_t v = on ? look->edge : look->edge_off;
+            ui_edge(ME, a.x0 + 1, a.y0 + 1, w - 2, h - 2, v);
+            ui_edge(ME, a.x0 + 2, a.y0 + 2, w - 4, h - 4, v);
+            for (t = 0; t < 2; t++) {   /* Ecken */
+                int k = EDGE + TITLE - 1, u = t ? a.x1 - k - 1 : a.x0 + k,
+                    q1 = t ? a.y1 - k - 1 : a.y0 + k;
+                dsp_fill(ME, u, a.y0 + 1, 1, 2, UC_BLACK);
+                dsp_fill(ME, u, a.y1 - 3, 1, 2, UC_BLACK);
+                dsp_fill(ME, a.x0 + 1, q1, 2, 1, UC_BLACK);
+                dsp_fill(ME, a.x1 - 3, q1, 2, 1, UC_BLACK);
+            }
+        } else {
+            ui_box(ME, a.x0 + 1, a.y0 + 1, w - 2, h - 2, 0);
+            ui_edge(ME, a.x0 + 2, a.y0 + 2, w - 4, h - 4, UC_FACE);
+        }
         ui_edge(ME, a.x0 + 3, a.y0 + 3, w - 6, h - 6, UC_BLACK);
         dsp_fill(ME, n.x0, a.y0 + EDGE, (unsigned)(n.x1 - n.x0), TITLE - 1,
-                 on ? UC_BLUE : UC_DARK);
+                 on ? look->on : look->off);
         dsp_fill(ME, n.x0, n.y0 - 1, (unsigned)(n.x1 - n.x0), 1, UC_BLACK);
+        if (look->nt) {                 /* Systemmenue */
+            dsp_fill(ME, l, a.y0 + EDGE, TITLE - 2, TITLE - 1, UC_FACE);
+            dsp_fill(ME, l + 6, a.y0 + EDGE + 9, 7, 3, UC_DARK);
+            dsp_fill(ME, l + 5, a.y0 + EDGE + 8, 7, 3, UC_BLACK);
+            dsp_fill(ME, l + 6, a.y0 + EDGE + 9, 5, 1, UC_WHITE);
+            dsp_fill(ME, l + TITLE - 2, a.y0 + EDGE, 1, TITLE - 1, UC_BLACK);
+            l += TITLE - 1;
+        }
         for (t = 0; t < NBTN; t++) {
             struct r k = button(i, t);
             dsp_fill(ME, k.x0, k.y0, 1, TITLE - 1, UC_BLACK);
             dsp_fill(ME, k.x0 + 1, k.y0, TITLE - 2, TITLE - 1, UC_FACE);
             ui_box(ME, k.x0 + 1, k.y0, TITLE - 2, TITLE - 1, 0);
-            dsp_mono(ME, k.x0 + 6, k.y0 + 5, 8, 8, box[t], 1, UC_BLACK, DC_NONE);
+            dsp_mono(ME, k.x0 + 6, k.y0 + 5, 8, 8,
+                     pics[!look->nt ? t + LP_ZOOM : !t && q->st == 2 ? LP_BACK
+                          : LP_NT + t + LP_ZOOM], 1, UC_BLACK, DC_NONE);
         }
-        ui_fit(b, q->name, n.x1 - n.x0 - NBTN * TITLE - 12, DF_BOLD);
-        dsp_label(ME, n.x0 + 6, a.y0 + EDGE + 1, b, on ? UC_WHITE : UC_FACE, DC_NONE,
-                  DF_BOLD);
+        ui_fit(b, q->name, r - l - 12, DF_BOLD);
+        dsp_label(ME, l + 6 + (look->nt ? (r - l - 12 - dsp_width(b, DF_BOLD)) / 2 : 0),
+                  a.y0 + EDGE + 1, b, on ? look->on_text : look->off_text, DC_NONE, DF_BOLD);
     }
     c = columns(i, &s);
     if (s.max && p->x1 > s.x)
@@ -889,13 +748,13 @@ static void paint(const struct r *what, int clean)
     dsp_clip(ME, 0, 0, 0, 0);
     for (k = 0; k < n && !clean; k++)
         dsp_fill(ME, l[k].x0, l[k].y0, (unsigned)(l[k].x1 - l[k].x0),
-                 (unsigned)(l[k].y1 - l[k].y0), GROUND);
+                 (unsigned)(l[k].y1 - l[k].y0), look->work);
 }
 static void expose(struct ui_win *u, int x, int y, int w, int h)
 {
     struct r a = { x, y, x + w, y + h };
     (void)u;
-    paint(&a, 1);
+    paint(&a, look->work == ground);    /* der Grund ist schon da */
 }
 static void all(void)
 {
@@ -923,8 +782,12 @@ static void titles(int i)               /* nur Titel und Auswahl */
 {
     struct r a = rect(i);
     if (g[i].st != 1) {
-        a.y1 = a.y0 + EDGE + TITLE;
+        struct r n = inner(i), o[4];
+        int k = look->nt ? without(&a, &n, o) : 0;
         redo_item(i, g[i].sel);
+        while (k-- > 1)                 /* der Rahmen wechselt auch die Farbe */
+            paint(&o[k], 0);
+        a.y1 = n.y0;
     }
     paint(&a, 0);
 }
@@ -1111,6 +974,12 @@ static void open_item(int i, int t)
         start(p->title, p->cmd, p->dir, p->small);
 }
 
+static void next_group(void)
+{
+    if (ng > 1)                         /* die hinterste kommt nach vorn */
+        to_front(z[ng - 1]);
+}
+
 struct scrolling {
     int i;
     struct ui_scroll s;
@@ -1134,6 +1003,25 @@ static void scrolled(void *a)
             top.y1 = b.y0 + d;
     }
     paint(&top, 0);
+}
+
+/* Systemmenue einer Gruppe */
+static void group_menu(int i, int keys)
+{
+    static struct ui_item m[] = { { "&Wiederherstellen", 1, 0 }, { "S&ymbol\tStrg+F4", 2, 0 },
+        { "Vo&llbild", 3, 0 }, { 0, 0, 0 }, { "&N\x84" "chste Gruppe\tStrg+F6", 4, 0 } };
+    static const struct ui_menu all_m = { "", m, sizeof m / sizeof *m };
+    struct r a = g[i].st == 1 ? rect(i) : inner(i);
+    unsigned id;
+    m[0].flags = g[i].st ? 0 : UI_GRAY;
+    m[1].flags = g[i].st == 1 ? UI_GRAY : 0;
+    m[2].flags = g[i].st == 2 ? UI_GRAY : 0;
+    m[4].flags = ng > 1 ? 0 : UI_GRAY;
+    id = ui_menu_at(&me, a.x0, g[i].st == 1 ? a.y0 - 84 : a.y0 - 1, &all_m, keys);
+    if (id == 4)
+        next_group();
+    else if (id)
+        set_state(i, id == 1 ? 0 : id == 2 ? 1 : 2);
 }
 
 static void mouse(struct de *e)
@@ -1198,7 +1086,12 @@ static void mouse(struct de *e)
         return;
     }
     if (e->y >= a.y0 + EDGE && e->y < n.y0 && e->x >= n.x0 && e->x < n.x1) {
-        if (k)
+        if (look->nt && e->x < n.x0 + TITLE - 1) {
+            if (k)                      /* doppelt: weg damit */
+                set_state(i, 1);
+            else
+                group_menu(i, 0);
+        } else if (k)
             set_state(i, g[i].st == 2 ? 0 : 2);
         else if (!g[i].st)
             drag_group(i, e);
@@ -1251,11 +1144,11 @@ static void f_look(void)
     char p[260];
     uint32_t fl;
     f_count = -1;
-    if (find(f_icon, f_dir, p, sizeof p)) {
-        f_count = about(p, f_nr, &f_sym, &fl);
+    if (run_find(f_icon, f_dir, p, sizeof p)) {
+        f_count = run_about(p, f_nr, &f_sym, &fl);
         if (f_count > 0 && (int)f_nr >= f_count) {
             f_nr = 0;
-            about(p, 0, &f_sym, &fl);
+            run_about(p, 0, &f_sym, &fl);
         }
     }
     icon_c[4].sym = f_count > 0 ? &f_sym : &dsp_about.sym[2];
@@ -1308,7 +1201,7 @@ static int item_hook(struct ui_ctl *c, unsigned what)
         unsigned nr = f_nr;
         ui_copy(was, f_icon, sizeof was);
         if (!*f_icon)
-            find(f_cmd, f_dir, f_icon, sizeof f_icon);
+            run_find(f_cmd, f_dir, f_icon, sizeof f_icon);
         f_look();
         if (ui_dialog(&me, "Anderes Symbol", 414, 116, icon_c,
                       sizeof icon_c / sizeof *icon_c, icon_hook) != UI_OK) {
@@ -1346,7 +1239,7 @@ static void edit_item(struct item *p, int i)    /* p = 0: neu in Gruppe i */
     }
     if (!*f_title) {                    /* wie die Datei, ohne Pfad und Endung */
         const char *s = w;
-        word(f_cmd, w, sizeof w);
+        run_word(f_cmd, w, sizeof w);
         for (k = 0; w[k]; k++)
             if (w[k] == '\\' || w[k] == ':')
                 s = w + k + 1;
@@ -1437,7 +1330,7 @@ static void run_dialog(void)
         char w[128];
         const char *s = w;
         unsigned k;
-        word(f_cmd, w, sizeof w);
+        run_word(f_cmd, w, sizeof w);
         for (k = 0; w[k]; k++)
             if (w[k] == '\\' || w[k] == ':')
                 s = w + k + 1;
@@ -1494,7 +1387,7 @@ static void ended(void)
 /* --- Menue ------------------------------------------------------------------------------ */
 
 enum { M_NEW = 1, M_OPEN, M_MOVE, M_COPY, M_DEL, M_PROP, M_RUN, M_DEF, M_END, M_SMALL, M_SAVE,
-       M_NOW, M_CASC, M_TILE, M_INFO, M_GROUP = 100 };
+       M_NOW, M_CASC, M_TILE, M_INFO, M_LOOK = 80, M_GROUP = 100 };
 static struct ui_item file_m[] = {
     { "&Neu...", M_NEW, 0 }, { "&\x99" "ffnen\tEingabe", M_OPEN, 0 },
     { "&Verschieben...\tF7", M_MOVE, 0 }, { "&Kopieren...\tF8", M_COPY, 0 },
@@ -1502,10 +1395,11 @@ static struct ui_item file_m[] = {
     { 0, 0, 0 }, { "&Ausf\x81hren...", M_RUN, 0 },
     { "&Standardgruppen wiederherstellen", M_DEF, 0 },
     { 0, 0, 0 }, { "&Beenden...\tAlt+F4", M_END, 0 },
-}, opt_m[] = {
+}, opt_m[4 + NLOOK] = {
     { "&Symbol nach Programmstart", M_SMALL, 0 },
     { "&Lage beim Beenden speichern", M_SAVE, 0 },
     { "Lage &jetzt speichern", M_NOW, 0 },
+    { 0, 0, 0 },
 }, win_m[4 + NGRP] = {
     { "&\x9A" "berlappend\tUmschalt+F5", M_CASC, 0 },
     { "&Nebeneinander\tUmschalt+F4", M_TILE, 0 }, { 0, 0, 0 },
@@ -1520,7 +1414,8 @@ static struct ui_menu menu[] = {
 };
 static void menus(void)                 /* an den Zustand anpassen */
 {
-    static char t[NGRP][40];
+    static char t[NGRP][40], l[NLOOK][32];
+    static const struct look looks[NLOOK] = LOOK_TABLE;
     int i, it = has_item();
     static const uint8_t need_item[] = { 2, 3 };
     for (i = 0; i < 2; i++)
@@ -1528,6 +1423,13 @@ static void menus(void)                 /* an den Zustand anpassen */
     file_m[1].flags = file_m[4].flags = file_m[5].flags = ng ? 0 : UI_GRAY;
     opt_m[0].flags = small_run ? UI_CHECK : 0;
     opt_m[1].flags = save_end ? UI_CHECK : 0;
+    for (i = 0; i < NLOOK; i++) {
+        ui_copy(l[i], "Aussehen & : ", sizeof l[i]);
+        l[i][10] = (char)('1' + i);
+        ui_add(l[i], looks[i].name, sizeof l[i]);
+        opt_m[4 + i] = (struct ui_item){ l[i], (uint16_t)(M_LOOK + i),
+                                         i == (want_look < 0 ? 0 : want_look) ? UI_CHECK : 0 };
+    }
     for (i = 0; i < ng; i++) {
         t[i][0] = 0;
         if (i < 9) {
@@ -1690,6 +1592,12 @@ static void command(struct ui_win *u, unsigned id)
     case M_INFO:
         info();
         break;
+    case M_LOOK:
+    case M_LOOK + 1:
+        want_look = (int)id - M_LOOK;
+        dsp_look((uint32_t)want_look);
+        save();
+        break;
     default:
         if (id >= M_GROUP && id < M_GROUP + (unsigned)ng) {
             i = (int)id - M_GROUP;
@@ -1701,11 +1609,6 @@ static void command(struct ui_win *u, unsigned id)
     menus();
 }
 
-static void next_group(void)
-{
-    if (ng > 1)                         /* die hinterste kommt nach vorn */
-        to_front(z[ng - 1]);
-}
 static void key(const struct de *e)
 {
     int k = UI_CODE(e), i = cur(), t, c, n;
@@ -1738,6 +1641,8 @@ static void key(const struct de *e)
             command(&me, k == UK_F(4) ? M_TILE : M_CASC);
         return;
     }
+    if (e->mods & NKM_ALT && k == 0x35 && i >= 0)       /* Alt+- */
+        group_menu(i, 1);
     if (!has_item() || e->mods & NKM_ALT)
         return;
     c = columns(i, &s);
@@ -1818,7 +1723,10 @@ void main(void)
     me.command = command;
     me.event = event;
     menus();
-    ui_open(&me, GROUND, DW_SIZEABLE | DW_PLACE | (frame_st == DS_BIG ? DW_BIG : 0),
+    if (want_look >= 0)
+        dsp_look((uint32_t)want_look);
+    ground = look->work;
+    ui_open(&me, ground, DW_SIZEABLE | DW_PLACE | (frame_st == DS_BIG ? DW_BIG : 0),
             ME_TITLE, frame_x, frame_y, 0);
     for (;;) {
         if (first) {

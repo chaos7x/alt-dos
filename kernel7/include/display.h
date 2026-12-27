@@ -47,6 +47,12 @@ struct dm {
                                  * bitten (DE_CLOSE), 1 = trennen; dann DE_END.
                                  * 2 = doch nicht */
 #define DM_STAY     14          /* Antwort auf DE_CLOSE: es bleibt offen */
+#define DM_LOOK     15          /* uint32_t: Aussehen (look.h); alle bekommen DE_LOOK */
+/* Zwischenablage. Gehen auch ohne Fenster (win = 0), am besten auf einer eigenen
+ * Verbindung, denn DM_GET beantwortet der Dienst mit struct dm_data und n Byte
+ * mitten im Strom der Ereignisse (dsp_put_text, dsp_get_text) */
+#define DM_PUT      16          /* struct dm_put und Inhalt */
+#define DM_GET      17          /* uint32_t: ab welcher Stelle */
 
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
@@ -98,6 +104,15 @@ struct dm_clip {
     int16_t x, y;
     uint16_t w, h;
 };
+struct dm_put {
+    uint32_t total, at;         /* at = 0 beginnt neu; gilt, wenn alles da ist */
+};
+struct dm_data {
+    uint32_t count;             /* aendert sich mit jedem neuen Inhalt */
+    uint32_t total, n;
+};
+#define DM_PIECE    1024        /* so viel je DM_PUT und DM_GET, zuletzt der Rest */
+#define DM_CLIPMAX  (1024 * 1024UL)     /* CP437, Zeilen enden mit CR LF */
 /* Symbol, 32 x 32 mit den 16 Farben der VGA in der Folge von Windows */
 struct symbol {
     uint8_t mask[128];          /* 1 = durchsichtig */
@@ -124,7 +139,7 @@ struct de {
     int16_t x, y;
     uint16_t w, h;
 };
-#define DE_SCREEN   1           /* gleich nach dem Verbinden: w, h */
+#define DE_SCREEN   1           /* gleich nach dem Verbinden: w, h, x: Aussehen */
 #define DE_EXPOSE   2           /* x, y, w, h neu zeichnen */
 #define DE_KEY      3           /* w: Taste wie von der Konsole oder 0, h: Code
                                  * | 100h beim Loslassen */
@@ -134,6 +149,7 @@ struct de {
 #define DE_CLOSE    6           /* der Benutzer moechte es schliessen */
 #define DE_FOCUS    7           /* w: 1 = bekommt jetzt die Tasten */
 #define DE_PLACE    8           /* x, y wie bei DM_OPEN, w: DS_*, h: 0 */
+#define DE_LOOK     10          /* x: neues Aussehen, danach DE_EXPOSE */
 #define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben */
 
 #endif
