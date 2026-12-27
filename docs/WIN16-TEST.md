@@ -415,7 +415,7 @@ getrennt, je Fund ein Commit mit dem Testfall, der ihn zeigt.
 - Erster Vergleich (main + Stufe 2): **251 Fälle gleich, 2 frei,
   42 Abweichungen**, alle reproduzierbar:
   - KERNEL: `AddAtom("")` gibt C000h statt 0; `GlobalFlags` ohne
-    GMEM_DISCARDABLE (100h); `LocalSize(100)` = 102;
+    GMEM_DISCARDABLE (100h); `LocalSize(100)` = 102 (behoben 27.12.2026);
     `GetPrivateProfileString` schneidet führende Leerzeichen in
     Anführungszeichen ab, Schlüsselliste ohne zweite Null am Ende und
     bei zu kleinem Puffer falsch abgeschnitten; `GetPrivateProfileInt`

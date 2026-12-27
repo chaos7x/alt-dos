@@ -564,6 +564,15 @@ again:
     return 0;
 }
 
+/* fester Block (LMEM_FIXED): Windows 3.1 rundet die Laenge auf 4 auf, erst
+   dahinter kommt der naechste Kopf. Mit unserem Kopf von 2 Byte blieben von
+   5 angeforderten Byte nur 6 - LIBW aus C/C++ 7.0 schreibt 8 und loeschte den
+   naechsten Kopf (Setup blieb beim Bauen der Bibliotheken stehen) */
+static WORD lh_fixed(WORD ds, WORD n, WORD zero)
+{
+    return n > 0xFF00u ? 0 : lh_alloc(ds, ((n + 3) & ~3u) + 2, zero);
+}
+
 static WORD raw_size(WORD ds, WORD a)
 {
     return a ? (*(WORD FAR *)MKFP(ds, a - 2) & ~1u) - 2 : 0;
@@ -678,7 +687,8 @@ void lh_check(WORD ds)
 
 WORD lh_size(WORD ds, WORD a)
 {
-    return raw_size(ds, lh_ptr(ds, a));
+    WORD p = lh_ptr(ds, a), n = raw_size(ds, p);
+    return p == a && n > 2 ? n - 2 : n;         /* fest: s. lh_fixed       */
 }
 
 void lh_free(WORD ds, WORD a)
@@ -1308,7 +1318,7 @@ BOOL API GlobalUnWire(WORD h) { (void)h; return 1; }
 static WORD la_impl(WORD ds, WORD flags, WORD n)
 {
     WORD r = (flags & 0x02) ? lh_hnew(ds, n, flags & LMEM_ZEROINIT)   /* Griff */
-                            : lh_alloc(ds, n, flags & LMEM_ZEROINIT);
+                            : lh_fixed(ds, n, flags & LMEM_ZEROINIT);
     if (!r)
         glogn("LocalAlloc gescheitert: ", n);
     return r;
@@ -1322,15 +1332,15 @@ WORD API LocalFree(WORD h)
     return 0;
 }
 #pragma code_seg("krnl_TEXT", "CODE")
-static WORD raw_realloc(WORD ds, WORD h, WORD n)
+static WORD raw_realloc(WORD ds, WORD h, WORD n, BOOL fest)
 {
     WORD nh, old;
     if (!h)
-        return lh_alloc(ds, n, 1);
+        return fest ? lh_fixed(ds, n, 1) : lh_alloc(ds, n, 1);
     old = raw_size(ds, h);
-    if (n <= old)
+    if (n <= (fest && old > 2 ? old - 2 : old))
         return h;
-    nh = lh_alloc(ds, n, 1);
+    nh = fest ? lh_fixed(ds, n, 1) : lh_alloc(ds, n, 1);
     if (!nh)
         return 0;
     fmemcpy(MKFP(ds, nh), MKFP(ds, h), old);
@@ -1343,8 +1353,8 @@ WORD lh_realloc(WORD ds, WORD h, WORD n)
     WORD FAR *e = lh_hent(ds, h);
     WORD p;
     if (!e)
-        return raw_realloc(ds, h, n);
-    p = raw_realloc(ds, e[0], n);
+        return raw_realloc(ds, h, n, 1);
+    p = raw_realloc(ds, e[0], n, 0);
     if (!p)
         return 0;
     e = lh_hent(ds, h);                         /* Segment kann gewachsen sein */
