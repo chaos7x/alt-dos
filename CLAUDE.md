@@ -1868,6 +1868,11 @@ zweiten Satz der Meldung („in CMD einfach ihren Namen eingeben“) nur
 (289) nichts zu tun – Umgebungsvariable `DOSBOX` heißt auf main `MDOS`
 (main ac6aa0ae, nur der Ordner `X:\DOS\MDOS`). 5.x setzt und liest `DOSBOX`
 nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
+(290) offen – MSD wie das Vorbild (main 16d7b392): `apps/task_msd.c` übersetzt mit
+`-2` ohne Warnung (USB und Treibertexte hinter `#ifdef DRVL_DDI`); dazu
+`apps/pcinames.h`, `nls/en/task_msd.po`. Prüfen: PROC_INFO/NET_IFINFO auf
+5.x, `WIN16.DLL`-Zeile (dort steckt Win16 in GUI.EXE), Platz auf den
+Disketten.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
