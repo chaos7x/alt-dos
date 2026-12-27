@@ -619,6 +619,65 @@ static uint32_t nummer(uint32_t *n)     /* Sitzung des letzten Prozesses */
     return p.session;
 }
 
+static void test_fenster(void)          /* NKO_VIEW und NK_PORT */
+{
+    static uint32_t b[NK_VIEWMAX / 4 + 1];
+    static uint8_t voll[4096];
+    const struct nk_view *w = (const void *)b;
+    const uint16_t *z = (const uint16_t *)(w + 1);
+    int32_t c = nk2(NK_CREATE, NKO_CONSOLE, NKC_VIEW), h[2], g[2], p, v;
+    uint16_t k = 'q';
+    int ok;
+
+    v = nk2(NK_CREATE, NKO_VIEW, c);
+    ok = c > 0 && v > 0 && nk2(NK_CREATE, NKO_VIEW, c) == NK_E_BUSY &&
+         nk2(NK_CREATE, NKO_VIEW, con) == NK_E_ARG &&
+         nk2(NK_CREATE, NKO_VIEW, 99) == NK_E_HANDLE;
+    ok &= nk5(NK_READ, NK_U(v), NK_U(b), 100, NK_POS, NK_POS) < 0;
+    nk5(NK_READ, NK_U(v), NK_U(b), sizeof b, NK_POS, NK_POS);
+    ok &= nk_wait1(v, 0) == NK_E_TIMEOUT && nk_write(c, "Hallo", 5) == 5 &&
+          nk_wait1(v, 0) == 0 &&
+          nk5(NK_READ, NK_U(v), NK_U(b), sizeof b, NK_POS, NK_POS) ==
+              (int32_t)sizeof *w + 160 &&
+          w->rows == 1 && w->col == 5 && (z[0] & 255) == 'H' && (z[4] & 255) == 'o';
+    ok &= nk5(NK_WRITE, NK_U(v), NK_U(&k), 2, NK_POS, NK_POS) == 2;
+    k = 0;
+    ok &= nk5(NK_READ, NK_U(c), NK_U(&k), 2, NK_POS, NK_POS) == 2 && k == 'q';
+    p = startw("S", NKB_CONSOLE, c);    /* mit dem Fenster endet, was darin laeuft */
+    nk1(NK_CLOSE, c);
+    nk1(NK_CLOSE, v);
+    ok &= p > 0 && nk_wait1(p, 5000) == 0;
+    nk1(NK_CLOSE, p);
+    check("Textsitzung für ein Fenster", ok);
+
+    p = nk2(NK_PORT, "PTEST.A", 7);
+    ok = p > 0 && nk2(NK_PORT, "PTEST.A", 7) == NK_E_EXISTS &&
+         nk3(NK_CONNECT, "PTEST.B", 7, h) == NK_E_NOTFOUND &&
+         nk2(NK_PORT, "", 0) == NK_E_ARG && nk2(NK_ACCEPT, p, g) == NK_E_TIMEOUT &&
+         nk_wait1(p, 0) == NK_E_TIMEOUT && nk3(NK_CONNECT, "PTEST.A", 7, h) == 0 &&
+         nk_write(h[1], "vorab", 5) == 5 && nk_wait1(p, 0) == 0 &&
+         nk2(NK_ACCEPT, p, g) == 0 && nk_wait1(p, 0) == NK_E_TIMEOUT &&
+         nk5(NK_READ, NK_U(g[0]), NK_U(b), 99, NK_POS, NK_POS) == 5;
+    /* ohne Warten: alles oder nichts */
+    ok &= nk5(NK_WRITE, NK_U(g[1]), NK_U(voll), 3000, NK_TRY, NK_TRY) == 3000 &&
+          nk5(NK_WRITE, NK_U(g[1]), NK_U(voll), 3000, NK_TRY, NK_TRY) == NK_E_FULL &&
+          nk5(NK_READ, NK_U(h[0]), NK_U(voll), 4096, NK_POS, NK_POS) == 3000;
+    nk1(NK_CLOSE, g[0]);
+    nk1(NK_CLOSE, g[1]);
+    ok &= nk5(NK_READ, NK_U(h[0]), NK_U(voll), 4096, NK_POS, NK_POS) == 0;
+    ok &= nk3(NK_CONNECT, "PTEST.A", 7, g) == 0;        /* wird nie geholt */
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    nk1(NK_CLOSE, p);
+    ok &= nk5(NK_READ, NK_U(g[0]), NK_U(voll), 4096, NK_POS, NK_POS) == 0;
+    nk1(NK_CLOSE, g[0]);
+    nk1(NK_CLOSE, g[1]);
+    p = nk2(NK_PORT, "PTEST.A", 7);     /* der Name ist wieder frei */
+    ok &= p > 0;
+    nk1(NK_CLOSE, p);
+    check("Dienste unter einem Namen", ok);
+}
+
 static void test_sitzung(void)
 {
     int32_t c = nk2(NK_CREATE, NKO_CONSOLE, NKC_NEW), h;
@@ -641,7 +700,7 @@ static void test_sitzung(void)
     ende(startw("W-", NKB_NOCONSOLE, 0), 5000);
     ok &= info.rc == 7;
     ok &= startw("W", NKB_CONSOLE, 99) == NK_E_HANDLE &&
-          nk2(NK_CREATE, NKO_CONSOLE, 3) == NK_E_ARG &&
+          nk2(NK_CREATE, NKO_CONSOLE, 4) == NK_E_ARG &&
           nk4(NK_SCREEN, 1, NKG_SHOW, 1, 0) == NK_E_HANDLE;
     check("Sitzungen", ok);
 
@@ -834,6 +893,7 @@ void _start(const char *args, const char *e, uint32_t en)
     check("Aufruffilter", info.rc == 42);
     test_konsole();
     test_sitzung();
+    test_fenster();
     test_liste();
     test_fremd();
     test_zufall();                      /* danach sind die Vorraete da */
