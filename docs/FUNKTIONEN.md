@@ -237,6 +237,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE`,
   `W32LTEST.EXE`, `W32OTEST.EXE`, `W32NTEST.EXE`, `W32RTEST.EXE`,
   `W32ATEST.EXE`, `W32GTEST.EXE` und `W32TTEST.EXE` (`docs/WIN32S.md`)
+- Dateidialoge zeigen wie Windows 3.1 den Weg zum aktuellen Verzeichnis als
+  Ordnerbaum mit Symbolen, auch Laufwerke haben Symbole (`docs/GUI-WIN16.md`
+  „Ordnerbaum und Symbole“)
 - Programme für Windows 95 (6.8, erste Stufen): 32-Bit-Programme sehen lange
   Dateinamen, der Dateidialog kann Mehrfachauswahl und eigene Felder der
   Programme. Threads laufen nebeneinander, auch wenn einer rechnet

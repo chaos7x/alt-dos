@@ -6278,3 +6278,22 @@ Fehler, die auch Win16-Programme treffen:
 - **`DWL_MSGRESULT`** ist vor jedem Aufruf der Dialogprozedur 0.
 
 Geprüft in QEMU: `RUNALL` ohne ungeklärte Abweichung; die Programme in 86Box.
+
+## Ordnerbaum und Symbole in den Dateidialogen (27.12.2026, 6.8 und 5.8)
+
+Anlass: „Verzeichnis suchen“ im Access-2.0-Setup zeigte `[access]` statt
+eines Ordnersymbols. An Windows für Workgroups 3.11 gemessen (Prüfprogramm
+mit Hook, Listeninhalt, Auswahl, Elementdaten) und so nachgebaut:
+
+- Die Verzeichnisliste (`lst2`) beginnt mit dem Weg vom Stamm bis zum
+  aktuellen Verzeichnis, je Stufe 4 Punkte eingerückt, dahinter sortiert die
+  Unterverzeichnisse. Keine Klammern, kein `..`; das aktuelle Verzeichnis ist
+  gewählt, hervorgehoben nur mit Fokus in der Liste.
+- Laufwerke (`cmb2`) tragen als Elementdaten 3 (Diskette, Wechselplatte) und
+  4 (Festplatte) wie Windows, dazu 5 (CD) und 6 (Netz) ohne Messung.
+- Doppelklick oder Eingabetaste in der Liste öffnet das Verzeichnis, auch
+  ein höheres (`fd_godir`).
+- Die Symbole sind eigene Zeichnungen (`sy_*` in `gui/commdlg.c`), gewählte
+  Einträge haben die Farben der Systemsteuerung.
+- Gewollt anders: Windows führt die Namen groß und zeichnet sie klein, hier
+  stehen sie schon klein in der Liste; der Datenträgername fehlt.
