@@ -47,6 +47,8 @@ struct task {
     unsigned char may_rel;                      /* Treiberauftrag mit eigenem DMABUF:
                                                    ProcBlock gibt die Kernelsperre ab */
     unsigned char kill_req;                     /* beenden, sobald die Operation fertig */
+    unsigned char susp;                         /* THREAD_SUSPREQ: anhalten, sobald
+                                                   der Aufruf fertig ist */
     unsigned char lk_quiet;                     /* Sperre freiwillig abgegeben (EXEC,
                                                    Schlafen): kein Plattenzustand offen */
     unsigned long cpu;                          /* Rechenzeit in Takten (PS/TOP) */
@@ -120,6 +122,9 @@ extern unsigned char ntask;                     /* TASKS= (16..NTASK)       */
 #define TSIGDS(t)   (*(unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 38))  /* von DosSetSigHandler */
 #define TXCPT(t)    ((unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 40))   /* SEG_XCPTHND: IP, CS, SP, SS (CS 0 = aus) */
 #define TRTC(t)     ((unsigned long __far *)MK_FP(TD_SEL(t), TD_CS + 52))    /* FAPI_GETDATETIME: Datum/Zeit (0 = keine), Takt dazu */
+#define THINH(t)    ((unsigned char __far *)MK_FP(TD_SEL(t), TD_CS + 60))   /* Handles, die Kinder erben (Bit je Eintrag, 28 Byte) */
+#define THGOT(t)    ((unsigned char __far *)MK_FP(TD_SEL(t), TD_CS + 88))   /* ... vom Elternprogramm geerbte      */
+#define NHBITS      28
 #define TGPH(t)     ((unsigned short __far *)MK_FP(TD_SEL(t), TD_CS + 48))   /* SEG_GPHND: IP, CS (0 = aus; Bit 1 von CS 0 = naechsten #GP durchlassen) */
 #define TCKEY(t)    (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 32))  /* gleiches Programm? */
 #define TCFSIZE(t)  (*(unsigned long __far *)MK_FP(TD_SEL(PR(t)), TD_MISC + 36))

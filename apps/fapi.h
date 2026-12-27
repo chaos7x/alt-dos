@@ -48,6 +48,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosAppend(name)     F2(FAPI_CREATE, (name), 1)          /* >> */
 #define DosDup2(h, std)     F2(FAPI_DUP2, (h), (std))
 #define DosDup(h)           F2(FAPI_DUP, (h), 0)
+#define DosInheritHandle(h, on) F2(FAPI_DUP, (h), (on) ? DUP_INHERIT : DUP_NOINHERIT)   /* 6.8 */
 #define DosPipe(hh)         F2(FAPI_PIPE, (hh), 0)
 #define DosQHandType(h)     F2(FAPI_QHANDTYPE, (h), 0)
 #define DosWrite(h, buf, n) fapi_call(FAPI_WRITE, (h), (unsigned short)(buf), (n))
@@ -64,6 +65,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosGetDateTime(p)        F2(FAPI_GETDATETIME, (p), 0)
 #define DosFreeSpace(d, p)  F2(FAPI_FREESPACE, (d), (p))   /* freie Bytes */
 #define DosFreeSpaceKB(d, p) F2(FAPI_FREESPACE, (d) | FREESPACE_KB, (p)) /* p[0] Bytes, p[1] KB */
+#define DosFreeSpaceGeo(d, p) F2(FAPI_FREESPACE, (d) | FREESPACE_GEO, (p)) /* + p[2] Cluster, Sektoren je Cluster */
 #define DosOpenDrive(d, mode)  F2(FAPI_OPENDRIVE, (d), (mode))  /* DRV_OPEN_* */
 #define DosComCtl(n, c, set) fapi_call(FAPI_COMCTL, (n), (unsigned short)(c), (set))
 #define DosSysInfo(p)       F2(FAPI_SYSINFO, (p), 0)
@@ -163,6 +165,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosThreadSelf()      fapi_call(FAPI_THREAD, THREAD_SELF, 0, 0)
 #define DosThreadState(n)    fapi_call(FAPI_THREAD, THREAD_STATE, (n), 0)
 #define DosSuspendThread(n)  fapi_call(FAPI_THREAD, THREAD_SUSPEND, (n), 0)
+#define DosSuspendThreadReq(n) fapi_call(FAPI_THREAD, THREAD_SUSPREQ, (n), 0)   /* 6.8 */
 #define DosResumeThread(n)   fapi_call(FAPI_THREAD, THREAD_RESUME, (n), 0)
 /* Stufe 7 (6.5): Warteschlangen (struct fapi_queue, Name), Prioritaeten
    (struct fapi_prty), Zeitgeber (struct fapi_timer) */

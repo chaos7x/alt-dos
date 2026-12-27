@@ -295,3 +295,67 @@ void __far of_sync(int k)
             far_copy(FP_SEG(files), FP_OFF(&p->f), FP_SEG(files), FP_OFF(&o->f), sizeof(struct ifs_file));
     }
 }
+
+/* ---- Offene Handles an Kinder vererben (6.8, wie OS/2 1.x) --------------
+   Der Besitzer merkt je Handle vor, ob Kinder es erben (DUP_INHERIT, bei
+   FAPI-Programmen aus). Das Kind bekommt keine Kopie, sondern einen
+   weiteren Verweis auf denselben Eintrag: gleiche Nummer, gemeinsame
+   Stelle in der Datei, eine Pipe endet erst mit dem letzten Verweis. */
+void __far kf_of_release(int k);                               /* kernel.c */
+
+typedef char hbits_chk[(0xFFFFu / sizeof(struct ofile)) <= NHBITS * 8 ? 1 : -1];
+
+/* Hat Prozess t den Eintrag k geerbt? */
+int __far hnd_got(int t, unsigned k)
+{
+    return THGOT(t)[k >> 3] >> (k & 7) & 1;
+}
+
+/* Eintrag k des laufenden Programms: Kinder erben ihn (on) oder nicht */
+void __far hnd_mark(unsigned k, int on)
+{
+    unsigned char __far *p = THINH(PR(current)) + (k >> 3);
+    unsigned char b = (unsigned char)(1 << (k & 7));
+    *p = (unsigned char)(on ? *p | b : *p & ~b);
+}
+
+/* Das laufende Programm schliesst Eintrag k (den Verweis nimmt der Aufrufer) */
+void __far hnd_drop(unsigned k)
+{
+    hnd_mark(k, 0);
+    if (hnd_got(PR(current), k))
+        THGOT(PR(current))[k >> 3] &= (unsigned char)~(1 << (k & 7));
+    else
+        files[k].owner = -1;
+}
+
+/* Neues Programm t: Handles von from uebernehmen (< 0: keine) */
+void __far hnd_inherit(int t, int from)
+{
+    unsigned k;
+    unsigned char b;
+    for (k = 0; k < NHBITS; k++)
+        THINH(t)[k] = THGOT(t)[k] = 0;
+    if (from < 0)
+        return;
+    from = PR(from);
+    for (k = 0; k < nfiles; k++) {
+        b = (unsigned char)(1 << (k & 7));
+        if (!(THINH(from)[k >> 3] & b) || !files[k].refs)
+            continue;
+        files[k].refs++;
+        THINH(t)[k >> 3] |= b;
+        THGOT(t)[k >> 3] |= b;
+    }
+}
+
+/* Programm t endet: geerbte Verweise zurueckgeben */
+void __far hnd_end(int t)
+{
+    unsigned k;
+    for (k = 0; k < nfiles; k++)
+        if (hnd_got(t, k)) {
+            THGOT(t)[k >> 3] &= (unsigned char)~(1 << (k & 7));
+            kf_of_release((int)k);
+        }
+}

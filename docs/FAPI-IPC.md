@@ -78,7 +78,7 @@ Verteiler in kernel.c (`FAPI_MODULE`), Wrapper in apps/fapi.h
   kommen den gemeinsamen DLL-Plätzen von oben nicht in die Quere.
 - Suchweg ohne Pfad: aktuelles Verzeichnis (wie `LIBPATH=.`), Verzeichnis
   des NE-Programms, `\DOS\SYSTEM`, `\DOS`; mit `:` oder `\` nur der Pfad.
-  `LIBPATH=` aus der CONFIG.SYS fehlt noch.
+  danach `LIBPATH=` aus der CONFIG.SYS (seit 27.12.2026) und `PATH`.
 - Zähler je Task und DLL (`NEX(t)->dl`), Importe der EXE (`NEX(t)->stat`)
   bleiben immer; `ne_detach` hängt ab, was keiner mehr braucht (Abhängig-
   keiten mitgerechnet), Instanzkopien frei, letzter Benutzer gibt die DLL
@@ -92,7 +92,7 @@ Verteiler in kernel.c (`FAPI_MODULE`), Wrapper in apps/fapi.h
 - Nebenbei: die Suche nach nicht residenten Namen (`ord_byname`) schließt
   die DLL-Datei jetzt (vorher blieb sie offen – auf Netzlaufwerken ein
   Leck).
-- Noch nicht: Ende-Routine der DLL beim Freigeben (WEP), `LIBPATH=`,
+- Noch nicht: Ende-Routine der DLL beim Freigeben (WEP),
   Fehlername wie OS/2 (pszFailName).
 
 Geprüft mit Testprogrammen im Scratchpad (NETDLL mit Start-Routine und

@@ -117,6 +117,9 @@
 #define FAPI_GETDATETIME    0x25    /* BX = Puffer (4 Bytes): Datum, Uhrzeit im FAT-Format */
 #define FAPI_DUP2           0x26    /* BX = Handle (FFFFh = Konsole), CX = Standard-Handle 0-2 */
 #define FAPI_DUP            0x27    /* BX = Handle -> neues Handle auf dasselbe */
+#define DUP_INHERIT         1       /* CX: kein neues Handle, sondern: Kinder (EXEC)
+                                       erben BX unter derselben Nummer -> 0 (6.8) */
+#define DUP_NOINHERIT       2       /* ... wieder nicht (Vorgabe)       */
 #define FAPI_PIPE           0x28    /* BX = Puffer (2 Worte) -> Lese-, Schreib-Handle */
 #define FAPI_VIOWRTSTRATT   0x29    /* wie VioWrtStr, DX = Farbattribut */
 #define FAPI_QHANDTYPE      0x2A    /* BX = Handle -> HT_*              */
@@ -757,6 +760,10 @@ struct fapi_npcall {
                                        (wartet gerade oder steckt im Kernel
                                        - spaeter nochmal) */
 #define THREAD_RESUME       5       /* CX = Nummer -> 0                   */
+#define THREAD_SUSPREQ      6       /* (6.8) wie SUSPEND, aber wartet der
+                                       Thread im Kernel, haelt er an, sobald
+                                       sein Aufruf fertig ist (wie
+                                       DosSuspendThread von OS/2) -> 0    */
 #define FAPI_QUEUE          0x6C    /* Warteschlangen (6.5 Stufe 7, wie
                                        DosCreateQueue/DosOpenQueue/
                                        DosWriteQueue/DosReadQueue/
@@ -1652,7 +1659,10 @@ struct fapi_label {
 };
 #define FAPI_VIOSETMODE     0x32    /* BX = 1 Vollbild (alle Zeilen, ohne Titel- und
                                        Statusleiste), 0 normal (2 weniger) -> Zeilenzahl;
-                                       endet das Programm, gilt wieder normal */
+                                       endet das Programm, gilt wieder normal;
+                                       | VIOSM_KEEP: der Inhalt des Vollbilds
+                                       bleibt danach stehen (6.8)            */
+#define VIOSM_KEEP          2
 #define FAPI_VIOSETCURPOS   0x33    /* BX = Zeile << 8 | Spalte, Zeile FFh = Cursor aus;
                                        BX = FFFEh fragt -> Zeile << 8 | Spalte,
                                        Bit 15 = aus (21.12.2026) */
@@ -1842,6 +1852,9 @@ struct fapi_fsinfo {
                                        (bei 4 GB gekappt); BX | FREESPACE_KB:
                                        8 Bytes = Bytes, dann KB (bis 4 TB) */
 #define FREESPACE_KB        0x8000
+#define FREESPACE_GEO       0x4000  /* BX | : 14 Bytes = Bytes, KB, Cluster ins-
+                                       gesamt (4 Bytes), Sektoren je Cluster
+                                       (2; 0 = kein FAT) - 6.8            */
 
 /* Fehler: alle Werte ab FAPI_ERR_FIRST. FAPI_ERROR heisst "nicht gefunden
    oder unzulaessig", die uebrigen sagen genauer, was schiefging. Neue

@@ -84,7 +84,7 @@ static short is_rem(WORD i, WORD z)
     static const char *const kw[] = { "DEVICE", "DEVICEHIGH", "BASEDEV", "IFS", "RUN", "SET",
         "FILES", "BUFFERS", "CACHE", "SWAPPATH", "BOXCODE", "LOOP", "LONGNAMES", "AUTOCHECK",
         "MOUNT", "COUNTRY", "CODEPAGE", "PROTSHELL", "SHELL", "TASKS", "DOS", "RMSIZE",
-        "EMS_FRAME_LOCATION", "DOSSTART", "BOUND", "PNP", "APM", "ACPI", 0 };
+        "EMS_FRAME_LOCATION", "DOSSTART", "BOUND", "LIBPATH", "PNP", "APM", "ACPI", 0 };
     char __far *b = CFGB;
     WORD k, n;
     short bl = 0;

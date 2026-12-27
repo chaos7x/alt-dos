@@ -212,7 +212,7 @@ struct tss386 {
 #define TD_FPU      656                 /* 287-Zustand (FNSAVE, 94)      */
 #define TD_ENV      752                 /* Umgebung (FAPI_ENVSIZE)       */
 #define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
-#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), SEG_XCPTHND (8), Rest frei */
+#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), SEG_XCPTHND (8), SEG_GPHND (4), Datum (8), Handle-Vererbung (56), Rest frei */
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
 #define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
