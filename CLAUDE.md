@@ -1748,6 +1748,13 @@ in `apps/task_net.c`), Dateien ziehen (`GuiDropAccept` & Co., `wheel.c`,
 setzt (266) voraus). Alles 286-Code. Vom Kernel: `COM_LINES` (DTR, RTS,
 Break; setzt die Seriell-DDI voraus) und `MOU_SETXY`. Prüfreihe `R_GAP`
 mit Sollwerten übernehmen; user_TEXT ist auf 5.x knapp.
+(273) gemeinsame Kartenkerne (Entscheidung des Nutzers, 27.12.2026;
+`docs/TREIBERKERN.md` auf `main`): `drivers/chip/` ist auf `main`, `5.x`
+und dem 7.x-Zweig **dieselbe Datei**, Korrekturen auf alle drei
+übernehmen. Erledigt: NE2000 (`drivers/ne2000.c` ebenfalls dieselbe Datei
+wie auf `main`, in 86Box auf dem mr286 geprüft: DHCP, PING, 3 MB laden und
+senden, MD5 gleich); build.sh prüft die Kerne mit `-2` und GCC. Es folgt
+AHA-154x.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

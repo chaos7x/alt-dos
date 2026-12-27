@@ -317,6 +317,16 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
 done
 
 echo "Treiber"
+# Kartenkerne (docs/TREIBERKERN.md) sind fuer 5.x, 6.x und 7.x dieselbe
+# Datei: jeder muss auch mit -2 und mit GCC (32 Bit) ohne Warnung durch
+for t in drivers/chip/*.h; do
+    echo "#include \"$t\"" > $B/chip.c
+    wcc -q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -zu -i=. -fo=$B/chip.o $B/chip.c || exit 1
+    if command -v gcc >/dev/null; then
+        gcc -m32 -march=i486 -Os -ffreestanding -fsyntax-only -Wall -Wextra -Werror -I. $B/chip.c || exit 1
+    fi
+done
+rm -f $B/chip.c $B/chip.o
 nasm -f obj drivers/dcrt0.asm -o $B/dcrt0.o
 for t in aha154x ide mouse ncr5380 sb16 emu387 w32 cirrus; do
     wcc $CFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
