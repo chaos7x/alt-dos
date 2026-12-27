@@ -242,6 +242,11 @@ gibt er selbst):
   stehen bleibt (`docs/WERKZEUGE.md`; steckt auch in 6.7.1, Kandidat für
   6.7.2: `apps/mnt.c`, DELTREE, CMD, WINFILE, PACKDISK, FM, `is_dir` in
   util.c, `in_use` in kernel.c – ohne die Teile mit `DosReadLink`).
+- SSH und SFTP (27.12.2026): `DosQTicks` läuft nach 655 s um; fiel das in
+  eine Wartezeit, trennte der Kunde zu früh mit „Keine Antwort vom
+  Server“, und SFTP zeigte falsche Zeiten und KB/s (`apps/ssh.c`,
+  `apps/task_sftp.c`; steckt auch in 6.7.1, Kandidat für 6.7.2; auf `5.x`
+  ae0799b6).
 - Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
   spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
   die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,

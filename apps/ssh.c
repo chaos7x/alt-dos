@@ -402,7 +402,8 @@ static int get(unsigned ms)
 {
     int r;
     const u8 *p, *e, *s;
-    unsigned long n, t0 = DosQTicks();
+    unsigned long n;
+    unsigned t0 = DosQTicks();
     for (;;) {
         r = rx_pk(ms == 0xFFFF ? 200 : ms);
         if (r < 0)
@@ -410,7 +411,7 @@ static int get(unsigned ms)
         if (!r) {
             if (ms != 0xFFFF)
                 return 0;
-            if (DosQTicks() - t0 > 6000) {
+            if ((unsigned)(DosQTicks() - t0) > 6000) {  /* 16 Bit: laeuft um */
                 fail("Keine Antwort vom Server.");
                 return -1;
             }
