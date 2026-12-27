@@ -6087,7 +6087,8 @@ in QEMU (16 MB, 640×480×16) neben Windows 3.11. Ursachen:
   ungeprüft.
 
 Bleibt: maximierte Hauptfenster zeigen ihren Rahmen (Entwurf); Alt allein
-öffnet in StarOffice das Menü nicht (F10 geht); in WordPerfect kleine
+öffnete in StarOffice das Menü nicht (Ursache behoben, „Delphi 1.0“, dort
+nicht nachgeprüft); in WordPerfect kleine
 Unterschiede in Dialogen (Text im Setup rechts abgeschnitten, Einzug des
 Eingabefelds in Kombinationsfeldern, Schriftname in der Statuszeile).
 
@@ -6463,8 +6464,8 @@ VB-Programmen, Jet/DAO (VISDATA mit SQL auf BIBLIO.MDB). Behoben:
   und das gab #GP. Jetzt liegt je Task ein Abbild der TDB bereit, mit den
   Feldern, die Windows 3.11 zeigt (Kennung „TD“ bei FAh, Name bei F2h,
   Module 1Ch/1Eh, PSP 60h). **Regel**: innen Task + 1, nach außen `th_out`,
-  von außen `th_in` (nimmt beides). `mmio.c` und `mci.c` liegen in GUI.EXE
-  und geben weiter die Zahl aus. `GetCurrentTask` liefert nie 0, auch nicht
+  von außen `th_in` (nimmt beides; `task_nr`: nur laufende). `mmio.c` und
+  `mci.c` liegen in GUI.EXE und nehmen `th_sel`. `GetCurrentTask` liefert nie 0, auch nicht
   in LibEntry einer importierten DLL (OC25.DLL stürzte daran ab).
 - **OLE erst geladen, wenn es jemand benutzt** (`ole_loaded`,
   `gui/krnl.c`): `GetModuleHandle("OLE2")` ist 0, solange kein laufendes
@@ -6503,3 +6504,44 @@ Die 32-Bit-Fassung läuft in der 6.8 nicht: `docs/WIN32S.md` „Visual Basic
 Geprüft in QEMU; Win16-Testreihe (16 Farben) 0 ungeklärt, auch in Bochs,
 das anders als QEMU Nullselektoren und Zugriffsrechte streng prüft;
 Win32-Reihe wie zuvor. Kein Lauf in 86Box, reine Programmlogik.
+
+## Delphi 1.0 (6.8, 27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (deutsch, 16 Disketten). Setup,
+Umgebung, Übersetzen, Start mit F9, Debugger (Haltepunkt, Einzelschritt,
+Auswerten, Aufruf-Stack, Zurücksetzen) laufen, dazu Beispiele samt Paradox-
+Tabelle über die BDE (FISHFACT). Das übersetzte Programm ist Byte für Byte
+dasselbe wie unter Windows 3.11. Ursachen, jeweils neben Windows gemessen:
+
+- **LibEntry in der neuen Task** (`task_libs` in `gui/krnl.c`, gerufen aus
+  `tstart`): Der Startcode fest eingebundener DLLs läuft unter Windows auf
+  dem Stapel des neuen Programms, bei uns lief er beim Laden auf dem des
+  Aufrufers. Die Skriptmaschine des Setups merkt sich dort SS und übersprang
+  danach alle Auswahldialoge. Scheitert LibEntry, endet das Programm wie
+  unter Windows ohne Meldung; `LoadLibrary` liefert dann 0. Eine DLL, deren
+  LibEntry nie lief, bekommt kein WEP (`nolib`). Reihe `R_LIB`.
+- **Moduldatenbank über TOOLHELP** (`gui/thelp.c`): `GlobalHandleToSel(
+  hModule)` gab einen toten Selektor, der Debugger las 0 Segmente und lief
+  65.535-mal. `GLOBALENTRY.wData` nennt jetzt die Segmentnummer, sonst
+  erkannte Delphi seinen eigenen Haltepunkt nicht.
+- **Stapelablauf** (`StackTraceCSIPFirst`, `StackTraceNext`) nachgebildet.
+  `StackTraceFirst` für eine wartende Task liefert weiter nichts: ihr Stapel
+  endet bei uns im Code der Oberfläche.
+- **PM_NOYIELD** (`PeekMessage`): Der Debugger fragt so nach seiner
+  Nachricht, während das Programm im Haltepunkt steht. Wir gaben trotzdem
+  ab, das Programm lief weiter, und Delphi meldete „Division durch Null“.
+  Jetzt kommt nur die Hauptschleife dran (Eingabe) und danach gleich wieder
+  dieselbe Task (`dy_next`), höchstens achtmal hintereinander.
+- **SP beim Start gerade** (`gui/w16ldr.c`): Bei ungerader Datengröße war
+  auch der Stapelzeiger ungerade. Bit 0 im gesicherten BP heißt aber
+  „ferner Aufruf“; „Auswerten“ (Strg+F7) stürzte damit ab.
+- **Menü per Tastatur** (`def_key` in `gui/user2.c`): `DefWindowProc` macht
+  aus Alt+Zeichen, F10 und Alt allein WM_SYSCOMMAND/SC_KEYMENU, auch ohne
+  eigenes Menü und erst beim Loslassen (F10, Alt). Alt allein erreichte
+  die Programme vorher nicht (auch StarOffice). R_MSG `USER.Taste.*`.
+- Das Segment mit dem Einsprung liegt beim Start im Speicher, auch bei
+  LOADONCALL (`seg_here`): Delphi setzt dort seinen ersten Haltepunkt.
+
+Bekannt: `ModuleFirst`/`ModuleNext` nennen die eingebauten Module (KERNEL,
+USER, GDI …) nicht. Mit eingeschalteter Spur (`GUITRACE`) schreibt F10 die
+Fensterliste, statt das Menü zu öffnen.

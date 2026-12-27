@@ -209,6 +209,12 @@ gibt er selbst):
   6.7.1 enthalten, also Kandidaten für 6.7.2: Rückgabe von Tastatur- und
   CBT-Haken, INT 21h 5Ah/5Bh aus Win16-Programmen, markiertes Muster im
   Dateidialog, WM_NCPAINT für Fenster ohne Rand.
+- Delphi 1.0 (27.12.2026, Disketten des Nutzers, nur `main`): Setup,
+  Umgebung, Übersetzen, Debugger und Beispiele laufen (`docs/GUI-WIN16.md`
+  „Delphi 1.0“). Behoben und am Quelltext auch in 6.7.1 enthalten, also
+  Kandidaten für 6.7.2: Startcode von DLLs in der neuen Task, TOOLHELP
+  (Moduldatenbank, Segmentnummer, Stapelablauf), PM_NOYIELD, ungerader
+  Stapelzeiger, Menü mit Alt allein und F10 aus Fenstern ohne Menü.
 - Visual Basic 4.0, 16 Bit (27.12.2026, CD des Nutzers, nur `main`):
   Setup, Entwicklungsumgebung, übersetzte Programme, alle 36 Beispiele,
   OLE-Automatisierung und Datenbank laufen (`docs/GUI-WIN16.md` „Visual

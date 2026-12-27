@@ -80,6 +80,7 @@ OLE_CLIP_PROC
 # gcrt.asm: Weichen, die nur Win16-Code erreicht
 dos_int_
 init_task_c_
+TASK_LIBS
 ENTRYADDRPROCC
 rg_debug_
 rg_netbios_

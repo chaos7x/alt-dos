@@ -224,7 +224,10 @@ void th_set_parent(int t, int p);
 WORD th_parent(int t);
 extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
 WORD th_in(WORD h);                     /* HTASK -> Task + 1 (user2.c)     */
+WORD task_nr(WORD h);                   /* wie th_in, 0 = keine laufende  */
 WORD th_out(WORD n);                    /* Task + 1 -> HTASK (thelp.c)    */
+/* wie th_out, auch ohne WIN16.DLL (Multimedia); n = laufende Task + 1 */
+#define th_sel(n) (tdb_sel[(n) - 1] ? tdb_sel[(n) - 1] : (WORD)(n))
 WORD win_task(HWND h);                  /* Fenster -> Task + 1            */
 /* print.c: Drucker (docs/GUI-WIN16.md "Drucken") */
 short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Drucker */
@@ -276,6 +279,7 @@ struct w16mod {
                                    (GlobalLock(hModule), w16_pmdb)     */
     BYTE  ole;                  /* importiert OLE 2 (GetModuleHandle)   */
     WORD  expver;               /* verlangte Windows-Version (NE 3Eh)   */
+    BYTE  nolib;                /* LibEntry steht noch aus (task_libs)  */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);
@@ -310,6 +314,7 @@ void FAR *w16_entry(int m, WORD ord);
 int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
+void  seg_here(WORD s);             /* k16x.c: Codesegment laden, wenn P = 0 */
 int   np_load(WORD sel, WORD ip, WORD cs);    /* #NP (gcrt np_entry) */
 extern BYTE w16_on, w32_on;             /* WIN16.DLL, WIN32S.DLL geladen  */
 int   w16_need(void);                   /* laden, 0 = geht nicht          */

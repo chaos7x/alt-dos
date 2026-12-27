@@ -1838,7 +1838,10 @@ int w16_load(LPCSTR path0)
                 if ((long)room > 0)
                     w->stack += (WORD)(room > 2UL * STK_EXTRA ? STK_EXTRA : room / 2);
             }
-            sz32 += w->stack;
+            /* SP gerade wie unter Windows: Bit 0 im gesicherten BP heisst
+               "ferner Aufruf", daran haengt die BP-Kette (Delphi 1.0) */
+            w->stack &= ~1u;
+            sz32 = (sz32 + 1 & ~1UL) + w->stack;
             if (w->ss == w->autodata && w->sp == 0)
                 w->sp = (WORD)(sz32 > 0xFFFE ? 0xFFFE : sz32);
             sz32 += w->heap ? w->heap : 1024;

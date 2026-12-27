@@ -1781,5 +1781,5 @@ BOOL  API mciSetYieldProc(WORD id, DWORD proc, DWORD data) { (void)id; (void)pro
 DWORD API mciGetYieldProc(WORD id, DWORD FAR *data) { (void)id; if (data) *data = 0; return 0; }
 WORD  API mciGetCreatorTask(WORD id)
 {
-    return mci_sel && id && id <= NMCI && DEV(id)->used ? DEV(id)->task + 1 : 0;
+    return mci_sel && id && id <= NMCI && DEV(id)->used ? th_sel(DEV(id)->task + 1) : 0;
 }

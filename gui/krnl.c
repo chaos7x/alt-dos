@@ -299,6 +299,43 @@ void task_exit(int t, WORD code)
 /* ---- Start eines Programms ------------------------------------------ */
 extern char fbuf[264];
 #pragma code_seg("krnl16_TEXT", "W16CODE")
+/* Startcode (LibEntry) der DLLs, die ein Programm fest einbindet: Windows
+   ruft ihn erst in der neuen Task, auf deren Stapel und vor dem ersten
+   Befehl des Programms (R_LIB, gemessen). Hier lief er beim Laden, also auf
+   dem Stapel des Aufrufers und mit dessen GetCurrentTask/GetCurrentPDB: Die
+   Skriptmaschine im Setup von Delphi 1.0 merkt sich dort SS, hielt spaeter
+   ihre eigenen Variablen fuer fremde und uebersprang alle Auswahldialoge.
+   LoadLibrary legt die Module waehrend li_on in Ladereihenfolge ab,
+   task_libs (tstart in gcrt.asm) ruft sie */
+#define LIMAX 40
+static WORD lib_entry(int m);
+static BYTE li_on;
+static BYTE __far li_m[LIMAX], __far li_n;
+void API task_libs(void)
+{
+    BYTE m[LIMAX];
+    WORD r[10];                         /* ein LibEntry kann selbst ein  */
+    int i, n = li_n;                    /* Programm starten: ts_* sichern */
+    r[0] = ts_ax; r[1] = ts_bx; r[2] = ts_cx; r[3] = ts_dx; r[4] = ts_si;
+    r[5] = ts_di; r[6] = ts_es; r[7] = ts_ds; r[8] = ts_ip; r[9] = ts_cs;
+    for (i = 0; i < n; i++)
+        m[i] = li_m[i];
+    li_n = 0;
+    for (i = 0; i < n; i++) {
+        struct w16mod FAR *w = &wm[m[i]];
+        w->nolib = 0;
+        if (!lib_entry(m[i])) {         /* Windows: Programm endet stumm */
+            glogs("LibEntry gescheitert: ", w->name);
+            tr_dump("LE");
+            for (; i < n; i++)
+                wm[m[i]].nolib = 1;     /* kein WEP ohne LibEntry        */
+            task_exit(cur_task, 0);
+        }
+    }
+    ts_ax = r[0]; ts_bx = r[1]; ts_cx = r[2]; ts_dx = r[3]; ts_si = r[4];
+    ts_di = r[5]; ts_es = r[6]; ts_ds = r[7]; ts_ip = r[8]; ts_cs = r[9];
+}
+
 WORD ts_hinst;                          /* hInstance der zuletzt gestarteten Task (WinExec) */
 
 int w32_load(int t, LPCSTR path, LPCSTR args, WORD show);       /* w32.c   */
@@ -325,7 +362,10 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
         glogs("Start (Win32) ", path);
         goto run;
     }
+    li_on = 1;
+    li_n = 0;
     m = w16_load(path);
+    li_on = 0;
     if (m < 0)
         return 2;
     w = &wm[m];
@@ -409,6 +449,12 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     ts_ax = 0; ts_bx = w->stack; ts_cx = w->heap;
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
+    th_out(t + 1);                              /* TDB steht ab Start    */
+    /* das Segment mit dem Einsprung liegt beim Start, auch LOADONCALL: der
+       Debugger von Delphi 1.0 setzt bei NFY_STARTTASK dort seinen ersten
+       Haltepunkt (NFY_LOADSEG kommt wie unter Windows davor) */
+    if (!(w->flags & 0x0800))
+        seg_here(ts_cs);
     glogs("Start ", w->path);                   /* path kann ll_path sein */
     if (w16_trace) {
         static const char __far k1[] = "  Befehlszeile ";
@@ -3328,6 +3374,13 @@ void lib_abort(void)
         THROW(lc_buf, 1);
 }
 
+static WORD lib_entry(int m)
+{
+    WORD ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
+    return lib_call(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
+                    wm[m].heap, 0);
+}
+
 static char we_path[FAPI_PATHLEN];
 #define ll_path we_path                  /* nie gleichzeitig in Gebrauch  */
 WORD API LoadLibrary(LPCSTR name)
@@ -3367,13 +3420,14 @@ WORD API LoadLibrary(LPCSTR name)
         return 11;
     }
     if (wm[m].entcs && wm[m].entcs <= wm[m].nseg) {
-        WORD ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
-        if (!lib_call(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
-                      wm[m].heap, 0)) {
+        if (li_on && li_n < LIMAX) {        /* erst in der neuen Task   */
+            wm[m].nolib = 1;
+            li_m[li_n++] = (BYTE)m;
+        } else if (!lib_entry(m)) {
             glogs("LibEntry gescheitert: ", name);
             tr_dump("LE");                  /* Spur (GUITRACE=1) */
             w16_free(m);
-            return 14;
+            return 0;                       /* wie Windows (R_LIB)      */
         }
     }
     return mod_inst(m);
@@ -3434,7 +3488,7 @@ BOOL API TaskFindHandle(WORD FAR *te, WORD task)
 /* Modul m einmal freigeben (FreeLibrary, beim Laden nachgeladene DLLs) */
 void lib_wep(int m)
 {
-    WORD o = w16_ord_byname(m, "WEP"), ds;
+    WORD o = wm[m].nolib ? 0 : w16_ord_byname(m, "WEP"), ds;
     void FAR *wep = o ? w16_entry(m, o) : 0;
     if (wep) {
         static WORD wa[1];
@@ -4129,10 +4183,10 @@ BYTE __far dy_next;                     /* Task + 1 (main.c)             */
 void th_wake(WORD t);
 void API DirectedYield(WORD t)
 {
-    t = th_in(t);
+    t = task_nr(t);
     if (w16_on)
         th_wake(t);
-    if (IsTask(t) && (int)t - 1 != cur_task)
+    if (t && (int)t - 1 != cur_task)
         dy_next = (BYTE)t;
     task_yield_to_main();
 }

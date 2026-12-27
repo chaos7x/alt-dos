@@ -1339,6 +1339,65 @@ static void t_vb(HINSTANCE hi)
     }
 }
 
+/* Menue per Tastatur aus einem Fenster ohne Menue (Editor von Delphi 1.0):
+   DefWindowProc schickt WM_SYSCOMMAND/SC_KEYMENU auch dann; das Programm
+   reicht es an sein Hauptfenster weiter. Nur mitschreiben, kein Menue. */
+LRESULT CALLBACK __export KeyMProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_SYSCOMMAND) {
+        char b[48];
+        wsprintf(b, " %c:SYSCOMMAND(%X,%lX)", wname(h), w, l);
+        add(b);
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_keym(HINSTANCE hi)
+{
+    static const struct { LPCSTR n; UINT m; WPARAM w; LPARAM l; } f[] = {
+        { "Alt.x",       WM_SYSCHAR, 'x',       0x20000001L },
+        { "Alt.leer",    WM_SYSCHAR, ' ',       0x20000001L },
+        { "Alt.esc",     WM_SYSCHAR, 27,        0x20000001L },
+        { "Alt.tab",     WM_SYSCHAR, 9,         0x20000001L },
+        { "ohneAlt.x",   WM_SYSCHAR, 'x',       0x00000001L },
+        { "F10.ab",      WM_SYSKEYDOWN, VK_F10, 0x00000001L },
+        { "F10.auf",     WM_SYSKEYUP, VK_F10,   0xC0000001L },
+        { "Alt.ab",      WM_SYSKEYDOWN, VK_MENU, 0x20000001L },
+        { "Alt.auf",     WM_KEYUP, VK_MENU,     0xC0000001L },
+        { "Alt.ab2",     WM_SYSKEYDOWN, VK_MENU, 0x20000001L },
+        { "Alt.auf2",    WM_SYSKEYUP, VK_MENU,  0xC0000001L },
+    };
+    static const char wer[] = "OMK";
+    HWND x[3];
+    HMENU mb;
+    static WNDCLASS c;
+    char k[40];
+    int i, j;
+    c.lpfnWndProc = KeyMProc;
+    c.hInstance = hi;
+    c.lpszClassName = "R_KeyM";
+    RegisterClass(&c);
+    lg_group("USER.Taste");
+    mb = CreateMenu();
+    AppendMenu(mb, MF_STRING, 1, "&Datei");
+    x[0] = CreateWindow("R_KeyM", "O", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 10, 10, 200, 100, 0, 0, hi, NULL);
+    x[1] = CreateWindow("R_KeyM", "M", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 10, 120, 200, 100, 0, mb, hi, NULL);
+    x[2] = CreateWindow("R_KeyM", "K", WS_CHILD | WS_VISIBLE, 0, 0, 50, 20, x[0], 0, hi, NULL);
+    for (j = 0; j < 3; j++) {
+        SetFocus(x[j]);
+        for (i = 0; i < sizeof(f) / sizeof(f[0]); i++) {
+            hw[0] = x[0]; hw[1] = x[1]; hw[2] = x[2];
+            pump(); nseq = 0; seq[0] = 0;
+            SendMessage(x[j], f[i].m, f[i].w, f[i].l);
+            wsprintf(k, "%c.%s", wer[j], f[i].n);
+            lg_raw(k, seq[0] ? seq + 1 : "-");
+        }
+    }
+    DestroyWindow(x[1]);
+    DestroyWindow(x[0]);
+    hw[0] = hw[1] = hw[2] = 0;
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1534,6 +1593,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_kweg(hi);
     t_ncact(hi);
     t_vb(hi);
+    t_keym(hi);
     lg_close();
     return 0;
 }

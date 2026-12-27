@@ -23,6 +23,11 @@ WORD th_in(WORD h)
             return i + 1;
     return 0xFFFF;
 }
+WORD task_nr(WORD h)                    /* nur eine laufende Task, sonst 0 */
+{
+    h = th_in(h);
+    return h && h <= NWT && wt[h - 1].used ? h : 0;
+}
 
 /* Task + 1 zum Fenster; GetWindowTask selbst: thelp.c */
 WORD win_task(HWND h)
@@ -1474,6 +1479,55 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
     for (i = 0; i < n; i++)
         if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
             break;
+    return 1;
+}
+/* DefWindowProc: Menue per Tastatur wie Windows 3.1 (R_MSG Taste.*):
+   Alt+Zeichen wird WM_SYSCOMMAND/SC_KEYMENU, auch ohne eigenes Menue - der
+   Editor von Delphi 1.0 reicht es an sein Hauptfenster weiter. F10 und Alt
+   allein wirken erst beim Loslassen und am Hauptfenster. */
+void def_key(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    static WORD __far solo;             /* gedrueckt und nichts dazwischen */
+    struct wnd FAR *w = wptr(h);
+    WORD s = solo;
+    solo = 0;
+    if (!w)
+        return;
+    if (m == 0x0106) {                          /* WM_SYSCHAR            */
+        if (!(lp & 0x20000000UL) || !wp || wp == 9 || wp == 27)
+            return;
+        if (wp == ' ' && (w->style & WS_CHILD))
+            send_msg(w->parent, m, wp, lp);
+        else
+            send_msg(h, 0x0112, 0xF100, wp);
+    } else if (m == 0x0104 && (wp == 0x12 || wp == 0x79))
+        solo = wp;
+    else if ((m & 1) && wp == s && s) {         /* WM_KEYUP, WM_SYSKEYUP */
+        while ((w->style & WS_CHILD) && wptr(w->parent)) {
+            h = w->parent;
+            w = wptr(h);
+        }
+        send_msg(h, 0x0112, 0xF100, 0);
+    }
+}
+DWORD mm_ticks(void);                   /* 100 Hz, mmsystem.c             */
+void API GetCursorPos(POINT FAR *p);
+/* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
+BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
+{
+    struct wtask *k;
+    if (!(task = task_nr(task)))
+        return 0;
+    k = &wt[task - 1];
+    if ((WORD)(k->qt + 1) % NQ == k->qh)
+        return 0;
+    TQ(k)[k->qt].hwnd = 0;
+    TQ(k)[k->qt].message = m;
+    TQ(k)[k->qt].wParam = wp;
+    TQ(k)[k->qt].lParam = lp;
+    TQ(k)[k->qt].time = mm_ticks() * 10;
+    GetCursorPos(&TQ(k)[k->qt].pt);
+    k->qt = (k->qt + 1) % NQ;
     return 1;
 }
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)

@@ -1810,26 +1810,6 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
     return 1;
 }
 
-/* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
-BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
-{
-    struct wtask *k;
-    task = th_in(task);
-    if (!task || task > NWT || !wt[task - 1].used)
-        return 0;
-    k = &wt[task - 1];
-    if ((WORD)(k->qt + 1) % NQ == k->qh)
-        return 0;
-    TQ(k)[k->qt].hwnd = 0;
-    TQ(k)[k->qt].message = m;
-    TQ(k)[k->qt].wParam = wp;
-    TQ(k)[k->qt].lParam = lp;
-    TQ(k)[k->qt].time = ticks() * 10;
-    TQ(k)[k->qt].pt = mpos;
-    k->qt = (k->qt + 1) % NQ;
-    return 1;
-}
-
 /* Zeitgeber */
 #define NTIM 32                         /* wie Windows 3.1                */
 static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } __far tm[NTIM];
@@ -2141,6 +2121,7 @@ static int click_notify(MSG FAR *m)
     return r == 2 || r == 4;                    /* MA_(NO)ACTIVATEANDEAT */
 }
 
+extern BYTE __far dy_next;              /* krnl.c DirectedYield           */
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
@@ -2159,8 +2140,11 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
        abgeben */
     if (++k->burst >= 16) {
         k->burst = 0;
+        if (remove & 2)                 /* PM_NOYIELD: s. PeekMessage    */
+            dy_next = (BYTE)(t + 1);
         task_yield_to_main();
     }
+    remove &= 1;
     for (;;) {
         mm_task(t);
         /* PeekMessage mit Filter (Maus-/Tastenabfrage waehrend der Arbeit):
@@ -3176,7 +3160,7 @@ void key_event(WORD k)
                                            "Wechseln zu", hier TASKMGR)  */
         return;
     }
-    vk = key_vk(k, sh);
+    vk = k == KEY_ALT ? 0x12 : key_vk(k, sh);
     if (hotkey_hit(vk, sh))
         return;
     if (w16_trace && scn == 0x58) {             /* F12: Spur ins GUI.LOG */
@@ -3234,6 +3218,8 @@ void key_event(WORD k)
     if (sh & KBDSHIFT_ALT) lp |= 0x20000000UL;      /* wie Windows       */
     if (ext) lp |= 0x01000000UL;
     keystate[vk] = 0x80;
+    if (vk == 0x12)
+        sh |= KBDSHIFT_ALT;             /* Alt allein: Menue             */
     post_msg(h, (sh & KBDSHIFT_ALT) || vk == 0x79 ? WM_SYSKEYDOWN : WM_KEYDOWN, vk, lp);
     if ((sh & KBDSHIFT_ALT) && ch <= ' ' && scn >= 0x10 && scn <= 0x32)
         ch = scn == 0x1A ? 0xFC : scn == 0x27 ? 0xF6 : scn == 0x28 ? 0xE4  /* ue oe ae */
@@ -5030,6 +5016,7 @@ DWORD API SetTextColor(HDC h, DWORD c);
 WORD API WinExec(LPCSTR cmd, WORD show);
 static void vis_sync(struct wnd FAR *w);
 HGDIOBJ API GetStockObject(short i);
+void def_key(HWND h, WORD m, WORD wp, DWORD lp);        /* user2.c      */
 LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -5093,6 +5080,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;                           /* (win16test window.c)  */
         if (hook_cbt(8, wp, lp))                /* HCBT_SYSCOMMAND       */
             return 0;
+        if ((wp & 0xFFF0) == SC_KEYMENU && (w = top_of(w)) != 0)
+            h = HW(w - ww);             /* Kind: Menue des Hauptfensters */
         if ((wp & 0xFFF0) == SC_MOVE || (wp & 0xFFF0) == SC_SIZE)
             kbd_track(h, (wp & 0xFFF0) == SC_SIZE);
         else if ((wp & 0xFFF0) == SC_CLOSE)
@@ -5133,12 +5122,9 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
                 menu_track(h, k, 1);
         }
         return 0;
-    case WM_SYSCHAR:
-        if (w->style & WS_CHILD)
-            return send_msg(GetParent(h), m, wp, lp);
-        /* auch ohne eigenes Menue (R_MSG "USER.Vb.SysChar"): die Formulare von
-           Visual Basic 4.0 geben es an das Hauptfenster weiter */
-        send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
+    case WM_SYSCHAR: case WM_KEYDOWN: case WM_KEYUP: case 0x0105:
+    case WM_SYSKEYDOWN:                 /* Menue per Tastatur (user2.c)  */
+        def_key(h, m, wp, lp);
         return 0;
     case WM_ERASEBKGND: {
         struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
@@ -5168,13 +5154,6 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         return fstrlen((LPSTR)lp);
     case WM_GETTEXTLENGTH:
         return fstrlen(w_text(w));
-    case WM_SYSKEYDOWN:
-        if (wp == 0x79) {                       /* F10                  */
-            struct wnd FAR *t = top_of(w);
-            if (t && t->menu)
-                send_msg(HW(t - ww), WM_SYSCOMMAND, SC_KEYMENU, 0);
-        }
-        return 0;
     case 0x001F:                            /* WM_CANCELMODE */
         if (menu_owner() == h)
             menu_abort(0);
@@ -5233,7 +5212,7 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
                                    Programms bei jedem leeren Aufruf erneut
                                    (Access druckte dann nie weiter) */
     for (;;) {
-        r = user_get_msg(m, h, lo, hi, rem & 1, 0);
+        r = user_get_msg(m, h, lo, hi, rem & 3, 0);
         if (!r || !hook_kbd(m, rem & 1))
             break;                      /* WH_KEYBOARD: verworfen, weiter */
     }
@@ -5243,8 +5222,10 @@ BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem)
         tr_pos--;               /* Spur: Leerlauf ohne Nachricht weglassen */
     if (!r && cur_task >= 0 && m->message != WM_QUIT) {
         wt[cur_task].waiting = 0;               /* andere Tasks laufen */
-        task_yield_to_main();
-    }
+        if (rem & 2)                    /* PM_NOYIELD: nur die Hauptschleife */
+            dy_next = (BYTE)(cur_task + 1);     /* (Eingabe), gleich zurueck:*/
+        task_yield_to_main();           /* der Debugger in Delphi haelt so   */
+    }                                   /* das Programm am Haltepunkt an     */
     return r || m->message == WM_QUIT;
 }
 BOOL API TranslateMessage(const MSG FAR *m)

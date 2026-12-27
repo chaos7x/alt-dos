@@ -1202,6 +1202,29 @@ for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cl
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
+# R_LIB: Start fest eingebundener DLLs (R_LIB1 -> R_LIB2, R_LIB3 lehnt ab)
+for t in 1 2 3; do
+    wcc -q -bt=windows -zW -zu -ms -s -zl -zls -2 -os -wx -we -wcd=303 -dLIBNR=$t -i=$WATCOM/h/win \
+        -fo=$B/r_lib$t.o gui/demo/r_libd.c
+    python3 tools/w16imp.py $B/r_lib$t.o $B/w16dll.o > $B/r_lib$t.lnk
+    [ $t = 2 ] || echo "import LIB2NEXT R_LIB2.LIB2NEXT" >> $B/r_lib$t.lnk
+    wlink option quiet format windows dll name $B/r_lib$t.dll \
+          option heapsize=1024 option nodefaultlibs \
+          file $B/w16dll.o,$B/r_lib$t.o @$B/r_lib$t.lnk
+done
+for t in r_lib r_libx; do
+    wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
+        -fo=$B/$t.o gui/demo/$t.c
+    python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
+    if [ $t = r_lib ]; then
+        echo "import LIB1GET R_LIB1.LIB1GET, LIB2GET R_LIB2.LIB2GET" >> $B/$t.lnk
+    else
+        echo "import LIB3GET R_LIB3.LIB3GET" >> $B/$t.lnk
+    fi
+    wlink option quiet format windows name $B/$t.exe \
+          option stack=8192, heapsize=4096 option nodefaultlibs \
+          file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
+done
 # R_USER hat zwei Symbole als Ressource (USER.Icon)
 wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
 wrc -q -bt=windows $B/r_user.res $B/r_user.exe
@@ -1227,6 +1250,9 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_pal.exe ::R_PAL.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ipc.exe ::R_IPC.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_gap.exe ::R_GAP.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_cls2.exe ::R_CLS2.EXE
+for t in r_lib.exe r_libx.exe r_lib1.dll r_lib2.dll r_lib3.dll; do
+    MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/$t ::$(echo $t | tr a-z A-Z)
+done
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_stg.exe ::R_STG.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_olesv.exe ::R_OLESV.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ole.exe ::R_OLE.EXE

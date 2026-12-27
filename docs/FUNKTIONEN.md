@@ -208,7 +208,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   an Blue Zones und Stielen ausgerichtet, Kursiv/Fett nachgebildet);
   Programme aus Borland-Werkzeugen/Delphi 1 (iterierte Datensegmente,
   Code aus eigenen Blöcken über PrestoChangoSelector) – die freie Shell
-  Calmira II startet mit Taskleiste und Startmenü; GetWinFlags meldet
+  Calmira II startet mit Taskleiste und Startmenü; Delphi 1.0
+  selbst läuft samt Debugger und Datenbank (6.8); GetWinFlags meldet
   den erweiterten Modus mit der echten CPU (Paint Shop Pro 3.11 verlangt
   einen 386, WordPerfect 6.0 den erweiterten Modus); Fensterprozeduren
   der eingebauten Klassen lassen sich direkt aufrufen (WordPerfect 6.0); Ressourcen mit
