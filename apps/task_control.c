@@ -1455,7 +1455,7 @@ static void cpl_show(HWND h)
         GuiDeleteMenu(mset, NAPP + --nmenu, MF_BYPOSITION);
     for (; nmenu < ncx && nmenu < 24 - NAPP; nmenu++) { /* mehr passt nicht */
         scpy(line, cx[nmenu].name, sizeof(line));
-        scat(line, "...");
+        scat(line, line[slen(line) - 1] == '.' ? ".." : "...");
         GuiInsertMenu(mset, NAPP + nmenu, MF_BYPOSITION, ID_ITEM + NAPP + nmenu, line);
     }
     if (sel >= NALL)
@@ -1537,7 +1537,7 @@ void main(void)
     mset = GuiCreatePopupMenu();
     for (i = 0; i < NAPP; i++) {
         scpy(line, app_name[i], sizeof(line));
-        scat(line, "...");
+        scat(line, line[slen(line) - 1] == '.' ? ".." : "...");
         GuiAppendMenu(mset, 0, ID_ITEM + i, line);
     }
     GuiAppendMenu(mset, MF_SEPARATOR, 0, 0);
@@ -1546,7 +1546,7 @@ void main(void)
     m2 = GuiCreatePopupMenu();
     GuiHelpMenu(m2, HLP_CONTROL, 1);
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m2, 0, ID_INFO, "&Info...");
+    GuiAppendMenu(m2, 0, ID_INFO, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
     hmain = GuiCreateWindow(0, "Systemsteuerung", "Systemsteuerung",

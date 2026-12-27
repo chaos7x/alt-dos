@@ -3689,7 +3689,7 @@ void main(void)
     m = popup("&Hilfe");
     GuiHelpMenu(m, HLP_WRITE, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    MI(m, ID_INFO, "&Info...\0");
+    MI(m, ID_INFO, "I&nfo...\0");
     hmain = GuiCreateWindow(0, "Schreiben", "Schreibprogramm", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             10, 10, 620, 420, 0, mb, 0);
     dc = GuiGetDC(hmain);

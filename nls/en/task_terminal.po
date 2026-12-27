@@ -325,8 +325,8 @@ msgstr "S&top\tEsc"
 msgid "&Hilfe"
 msgstr "&Help"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "Terminal|*.TRM|Alle Dateien|*.*"
 msgstr "Terminal|*.TRM|All Files|*.*"

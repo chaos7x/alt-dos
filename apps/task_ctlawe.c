@@ -90,9 +90,9 @@ static void show_cur(void)
     set(ID_CUR);
     line[0] = 0;
     adn(s.presets);
-    ad(" Kl\xE4nge, ");
+    ad(s.presets == 1 ? " Klang, " : " Kl\xE4nge, ");
     adn(s.zones);
-    ad(" Zonen");
+    ad(s.zones == 1 ? " Zone" : " Zonen");
     if (s.flags & AWEF_MPU)
         ad(" - unbenutzt, SB16.SYS l\xE4uft mit /MPU");
     set(ID_CURN);
@@ -151,7 +151,7 @@ static void show_sel(void)
         setz(ID_BNAME, ab.name);
         scopy(line, ab.ver == 1 ? "SoundFont 1, " : "SoundFont 2, ", sizeof(line));
         adn(ab.presets);
-        ad(" Kl\xE4nge, ");
+        ad(ab.presets == 1 ? " Klang, " : " Kl\xE4nge, ");
         if (ab.smpl >> 10) {
             ad("braucht ");
             adn(kb(ab.smpl));

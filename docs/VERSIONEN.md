@@ -162,6 +162,22 @@ gibt er selbst):
   die Kartei (`osfree/README.md`; auch nach einem Klick
   auf die Pfeile landet Getipptes auf der Karte). Windows 3.11 in der DOS-Box, Netz und
   Ton laufen dort. QEMU: Win16-Testreihe bytegleich.
+- Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
+  spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
+  die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,
+  konnte beim Drucken in den falschen Tag schreiben und meldete einen
+  Fehler beim Schließen der Datei nicht; „Neu“ im Terminal behielt
+  Anschluß und Tempo der vorigen .TRM-Datei; „Info“ im Hilfe-Menü von 15
+  Programmen hatte denselben Buchstaben wie „Inhalt“ (jetzt `I&nfo...`);
+  das Mausrad schob kurze Texte ganz aus dem Eingabefeld
+  (`docs/GUI-NATIV.md` „Mausrad“); „Ländereinst....“ mit vier Punkten,
+  „1 Klänge“ im Klangbank-Fenster. Nur beim Lesen gefunden: der
+  Makrorecorder gab Speicher nicht frei, wenn schon ein anderes Programm
+  aufzeichnet, MCIWnd prüfte die Länge langer Befehle nicht.
+  QEMU (Win16-Testreihe 0 ungeklärt), 86Box P3B-F mit AWE32 und
+  ECC-Speicher (Klangbank mit der Maus, Speicherfehler in der Diagnose,
+  Rad, Kontextmenü); Druckfehler im Kalender, die beiden nur gelesenen
+  Funde und Win32-Programme nicht eigens nachgestellt.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

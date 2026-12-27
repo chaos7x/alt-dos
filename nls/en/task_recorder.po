@@ -268,7 +268,7 @@ msgstr "&Defaults..."
 msgid "&Hilfe"
 msgstr "&Help"
 
-msgid "&Info..."
+msgid "I&nfo..."
 msgstr "&About"
 
 msgid "Aufnahme\000"

@@ -615,6 +615,7 @@ static void rec_go(void)
     GuiSetWindowText(hmain, "Aufnahme\0");
     if (!GuiJournalRecord(hmain)) {
         rec = 0;
+        DosFreeSeg(rm.sel);
         title();
         err("Es zeichnet schon ein anderes Programm auf.");
         return;
@@ -1065,7 +1066,7 @@ void main(void)
     m = popup(mb, "&Hilfe");
     GuiHelpMenu(m, HLP_RECORDER, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    MI(m, ID_INFO, "&Info...");
+    MI(m, ID_INFO, "I&nfo...");
     hmain = GuiCreateWindow(0, "Recorder", "Makrorecorder", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             70, 60, 400, 240, 0, mb, 0);
     hlist = GuiCreateWindow(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_BORDER | 0x0100L |

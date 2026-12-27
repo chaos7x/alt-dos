@@ -186,6 +186,7 @@ short APIC _wsprintf(LPSTR o, LPCSTR f, ...);
 #define MCI_TO        0x0008UL
 #define MCIERR_INVALID_DEVICE_ID   257
 #define MCIERR_UNSUPPORTED_FUNCTION 274
+#define MCIERR_PARAM_OVERFLOW      268
 #define MODE_NOT_READY 524
 #define MODE_PLAY     526
 #define MODE_RECORD   527
@@ -264,6 +265,8 @@ static DWORD text(struct mwin FAR *M, LPCSTR verb, LPCSTR rest, LPSTR o, WORD n)
         *o = 0;
     if (!M->dev)
         return M->err = MCIERR_INVALID_DEVICE_ID;
+    if (fstrlen(rest) > sizeof(buf) - 30)       /* passt nicht in buf     */
+        return M->err = MCIERR_PARAM_OVERFLOW;
     wsprintf(buf, "%s %u %s", verb, (WORD)(M - mw) + 0x4D00, rest);
     return M->err = mciSendString(buf, o, o ? n : 0, M->h);
 }
@@ -926,6 +929,8 @@ static LONG user_msg(struct mwin FAR *M, WORD m, WORD wp, DWORD lp)
     case GETPALETTE:   return M->video ? status(M, 0x4004, 0) : 0;
     case SETPALETTE:   return M->err = MCIERR_UNSUPPORTED_FUNCTION;
     case SETTIMEFORMAT:
+        if (!s || fstrlen(s) > sizeof(buf) - 30)
+            return M->err = MCIERR_PARAM_OVERFLOW;
         wsprintf(buf, "set %u time format %s", (WORD)(M - mw) + 0x4D00, s);
         e = M->dev ? mciSendString(buf, 0, 0, 0) : MCIERR_INVALID_DEVICE_ID;
         range(M);

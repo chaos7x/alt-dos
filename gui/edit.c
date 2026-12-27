@@ -1100,7 +1100,11 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short r = rows(e);
         switch (wp) {
         case 0: nt--; break;
-        case 1: nt++; break;
+        case 1:
+            if (LOWORD(lp) == 1 && nt + r >= (long)e->nl)
+                return 0;               /* Mausrad (wheel.c): Ende sichtbar */
+            nt++;
+            break;
         case 2: nt -= r - 1; break;
         case 3: nt += r - 1; break;
         case 4: case 5: nt = (short)LOWORD(lp); break;

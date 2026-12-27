@@ -127,8 +127,8 @@ msgstr "&Softer (-25%)"
 msgid "&Umkehren"
 msgstr "&Reverse"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&Datei"
 msgstr "&File"

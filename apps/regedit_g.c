@@ -668,7 +668,7 @@ static HMENU build_menu(void)
     m = GuiCreatePopupMenu();
     GuiHelpMenu(m, HLP_REGEDIT, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m, MF_STRING, C_ABOUT, "&Info...");
+    GuiAppendMenu(m, MF_STRING, C_ABOUT, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, m, "&?");
     return mb;
 }

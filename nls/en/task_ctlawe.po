@@ -25,6 +25,12 @@ msgstr "(unknown)"
 msgid " KlΣnge, "
 msgstr " sounds, "
 
+msgid " Klang, "
+msgstr " sound, "
+
+msgid " Zone"
+msgstr " zone"
+
 msgid " Zonen"
 msgstr " zones"
 

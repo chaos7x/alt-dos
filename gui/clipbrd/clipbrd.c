@@ -932,7 +932,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     p = CreatePopupMenu();
     AppendMenu(p, MF_STRING, AT_IDHELP, T("&Inhalt\tF1", "&Index\tF1"));
     AppendMenu(p, MF_SEPARATOR, 0, 0);
-    AppendMenu(p, MF_STRING, ID_INFO, "&Info...");
+    AppendMenu(p, MF_STRING, ID_INFO, "I&nfo...");
     AppendMenu(mb, MF_POPUP, (UINT)p, T("&Hilfe", "&Help"));
     h = CreateWindow("ClipbrdWndClass", T("Zwischenablage", "Clipboard"),
                      WS_OVERLAPPEDWINDOW | WS_HSCROLL | WS_VSCROLL,

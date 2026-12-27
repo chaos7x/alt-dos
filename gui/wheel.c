@@ -104,9 +104,12 @@ static HWND bar_at(HWND h, POINT p, HWND FAR *ctl, WORD FAR *v)
 
 static void scroll(HWND h, HWND ctl, WORD v, short n)
 {
-    WORD m = v ? WM_VSCROLL : WM_HSCROLL, k = whl_ln;
+    WORD m = v ? WM_VSCROLL : WM_HSCROLL, k = whl_ln, f = 0;
+    struct wnd FAR *w = wptr(h);
+    if (!ctl && w && w->internal && cls_is(h, "EDIT"))
+        f = 1;                          /* edit.c: haelt am Textende      */
     while (k--)
-        post_msg(h, m, n > 0 ? 1 : 0, MAKELONG(0, ctl));    /* SB_LINE*   */
+        post_msg(h, m, n > 0 ? 1 : 0, MAKELONG(f, ctl));    /* SB_LINE*   */
     post_msg(h, m, SB_ENDSCROLL, MAKELONG(0, ctl));
 }
 

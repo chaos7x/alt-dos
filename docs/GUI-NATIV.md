@@ -628,7 +628,9 @@ selben Weg wie ein Win16-Programm: Das Fenster unter dem Zeiger oder das
 nächste darüber mit einer brauchbaren senkrechten Bildlaufleiste (auch
 eine daneben liegende eigene) bekommt je Raste drei `SB_LINEUP`/
 `SB_LINEDOWN` und ein `SB_ENDSCROLL`, als hätte man den Pfeil geklickt. So
-rollen auch Programme, die 1992 kein Rad kannten. Zahl der Zeilen: WIN.INI
+rollen auch Programme, die 1992 kein Rad kannten. Ein Eingabefeld hält mit
+dem Rad an, sobald die letzte Zeile zu sehen ist (Marke 1 im Low-Wort von
+`lParam`); die Pfeile gehen wie bei Windows 3.1 bis zur letzten Zeile. Zahl der Zeilen: WIN.INI
 `[windows] WheelScrollLines=` (0 = aus), auch über SystemParametersInfo
 68h/69h. Über einem offenen Menü tut das Rad nichts.
 

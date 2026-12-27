@@ -557,7 +557,7 @@ void main(void)
     m4 = GuiCreatePopupMenu();
     GuiHelpMenu(m4, HLP_NOTEPAD, 1);
     GuiAppendMenu(m4, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m4, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(m4, MF_STRING, ID_INFO, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Bearbeiten");
     GuiAppendMenu(mb, MF_POPUP, hopt, "&Optionen");

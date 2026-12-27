@@ -826,9 +826,15 @@ static const struct { const char *key; char *v; WORD n; } sset[] = {
 #define NN (sizeof(nset) / sizeof(nset[0]))
 #define NS (sizeof(sset) / sizeof(sset[0]))
 
+/* was in der Datei fehlt, bekommt die Vorgabe - nicht, was von der vorigen
+   Datei noch dasteht ("Neu" behielt sonst deren Einstellungen) */
 static void load(const char *f)
 {
+    static BYTE def[sizeof(cf)], have;
     WORD i, v;
+    for (i = 0; i < sizeof(cf); i++)
+        if (have) ((BYTE *)&cf)[i] = def[i]; else def[i] = ((BYTE *)&cf)[i];
+    have = 1;
     for (i = 0; i < NN; i++) {
         v = GuiGetProfileInt(f, "Terminal", nset[i].key, *nset[i].v);
         *nset[i].v = (BYTE)(v > nset[i].max ? 0 : v);
@@ -1525,7 +1531,7 @@ void main(void)
     m = popup(mb, "&Hilfe");
     GuiHelpMenu(m, HLP_TERMINAL, 0);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    MI(m, ID_INFO, "&Info...");
+    MI(m, ID_INFO, "I&nfo...");
     hmain = GuiCreateWindow(0, "Terminal", "Terminal", WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
                             0, 0, 640, 470, 0, mb, 0);
     if (a1[0]) {

@@ -1260,7 +1260,7 @@ void main(void)
     m3 = GuiCreatePopupMenu();
     GuiHelpMenu(m3, HLP_CALC, 1);
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m3, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(m3, MF_STRING, ID_INFO, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Bearbeiten");
     GuiAppendMenu(mb, MF_POPUP, hview, "&Ansicht");
     GuiAppendMenu(mb, MF_POPUP, m3, "&Hilfe");
