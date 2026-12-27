@@ -438,3 +438,9 @@ FreeDOS stimmig bleiben.
 Virtuelle NE2000 der Boxen (300h, IRQ 3) als Box-Modul über `DH_VDDREG`,
 Datenport über Wort-Ein-/Ausgabe (`VDDF_WORDIO`), Netz über `DH_NETTAP`
 an der echten Karte – `docs/DOSBOX.md` „Netzwerkkarte in der Box“.
+
+## ReelMagic als `VRMAGIC.SYS` (Zusatzpaket, 6.8, 27.12.2026)
+
+Box-Modul mit einem Port (9800h) für `FMPDRV.EXE`; startet den Spieler
+`RMAGIC.EXE`, der Film und VGA-Bild der Box als Mischbild zeigt –
+`docs/REELMAGIC.md`.

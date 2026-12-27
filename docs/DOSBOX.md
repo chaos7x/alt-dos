@@ -2053,3 +2053,10 @@ auf, die dort nicht liefen:
 Prüfprogramm `tests/box/insout.asm` (V86, 16- und 32-Bit-DPMI). Geprüft in
 QEMU und 86Box (386DX/40 mit 4 MB, P3B-F), dort auch Mirror Magic bis ins
 Menü und Links (386DX/40).
+
+## ReelMagic, Mischbild über einer Box (6.8, 27.12.2026)
+
+Spiele für die MPEG-Karte ReelMagic laufen mit dem Zusatzpaket `rmagic/`.
+Dafür zeigt eine andere Sitzung das Bild der Box samt Film (`VW_OVER`,
+`VW_GFX`): Die Box läuft hinten weiter und behält Tasten, Maus und Ton –
+`docs/REELMAGIC.md`.

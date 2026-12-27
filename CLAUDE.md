@@ -886,7 +886,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Korrekturen dort auf alle drei Zweige übernehmen.
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
-  Der Vorladebereich beginnt seitdem bei 7C000h (`PRE_HI`), `ATDOS.SYS`
+  Der Vorladebereich beginnt seitdem bei 7D000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 432 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
   (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
@@ -1170,6 +1170,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/NETBIOS-BOX.md` | NetBIOS (INT 5Ch) in der DOS-Box über NBT: Wege, Dienst + Box-Modul, Stufen N2a–N2e (Weg A freigegeben 21.12.2026, N2a `VNETBIOS.SYS` und N2b Kernelbrücke `FAPI_NBQ` + Dienst `NETBIOS.EXE` (Namensdienst) N2c Datagramme und N2d Sitzungen + POST umgesetzt, N2e Win16 `NetBIOSCall` über `gui/netbios.c` und das gemeinsame Segment `include/nbw.h`; `NetBios*` für FAPI/OS/2 über den Kern `include/nbwcli.h`/`nbapi.h`, `apps/nbapi.c`, NETAPI.DLL) |
 | `docs/BOX-BIOS.md` | BIOSCMP, CheckIt, BIOS-Liste |
 | `docs/VDD.md` | Box-Module |
+| `docs/REELMAGIC.md` | ReelMagic (MPEG-Karte) in der DOS-Box, Zusatzpaket `rmagic/` (6.8, 27.12.2026): FMPDRV, `VRMAGIC.SYS`, RMAGIC.EXE, 32-Bit-Dekoder ohne Gleitkomma, Mischbild `VW_OVER`/`VW_GFX`, Prüfung |
 | `docs/WIN31-GRAFIK.md` | Grafiktreiber für Windows 3.1 |
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
