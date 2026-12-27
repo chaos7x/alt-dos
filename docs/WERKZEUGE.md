@@ -189,7 +189,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
 - Packprogramme (Wunsch des Nutzers, 15.11.2026; abgestimmt: TAR,
   gzip/Deflate, ZIP zuerst, danach nur Entpacken von 7z/LZMA, ZOO, ARJ;
-  bzip2 zurückgestellt; packende ARJ/7z-Fassungen laufen in der Box):
+  bzip2 zurückgestellt, seit 27.12.2026 da, siehe „bzip2“ unten; packende ARJ/7z-Fassungen laufen in der Box):
   `apps/flate.c` – eigener Deflate-Kern nach RFC 1951 (kein zlib-/gzip-
   Code; gzip ist GPLv3): inflate mit 9-Bit-Schnelltabelle + Bit-für-Bit-
   Rückfall, 16-Bit-Bitpuffer, Fenster 32 KB in DGROUP (zugleich Ausgabe-
@@ -231,6 +231,41 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   In der DOS-Box (gebundener Stub unter FreeDOS) geprüft: `gzip -k`
   legt per 8.3-Rückfall MIX.BIZ an (GNU gzip entpackt es), `zip`, `unzip
   -t`, `tar tzf` laufen; fsck nach allem sauber.
+  bzip2 (6.8, Wunsch des Nutzers, 27.12.2026): `BZIP2`, `BUNZIP2`, `BZCAT`
+  (`task_bzip2.c`, die beiden anderen ohne Packer), `TAR -j`. Kern
+  `apps/bz2.c` (entpacken) und `apps/bz2enc.c` (packen) = **geänderte
+  Fassung von libbzip2 1.0.8** (Julian Seward, BSD-artig,
+  `LICENSES/bzip2-1.0.6.txt`, SPDX `GPL-2.0-or-later AND bzip2-1.0.6`; der
+  Vermerk „geändert“ in den Dateiköpfen ist Pflicht). Verfahren und Ausgabe
+  wie das Original, neu ist der Aufbau: Felder als Tabellen von Selektoren
+  (`bz_p8/p16/p32`), Ein-/Ausgabe über `bz_read`/`bz_write`, Arbeitsbereich
+  `bz_work` (32 KB) legt das Programm an; TAR nimmt das Fenster von flate.c
+  (`-dbz_work=fl_win`), DGROUP von TAR 62.201 Byte + 2 KB Stapel – voll.
+  Rechenkerne mit 32-Bit-Registern in `bz386.asm`/`bzenc386.asm` unter
+  `#ifdef CPU386`, daneben die C-Fassung für `5.x`.
+  Packen: 8 Byte je Zeichen + 256 KB; ohne Stufe die größte, die frei (samt
+  dem, was der Cache abgibt) hineinpasst, mit `-9` ausdrücklich auch mit
+  Auslagern. Passen nicht einmal 100 KB (DOS), kleinere Blöcke in Schritten
+  von 4 KB nur mit dem sparsamen Sortierer – jeder Entpacker liest sie.
+  Entpacken wächst mit dem Block, nicht mit der Angabe im Kopf: 4 Byte je
+  Zeichen, bei Mangel mitten im Block 2,5 (wie `-s`), unter DOS danach 5
+  Byte im XMS (ein Transport je Zeichen, langsam). Ohne XMS geht unter DOS
+  nur, was in ~450 KB passt; bei 2 MB RAM lagert ein 900-KB-Block unter
+  AT-DOS so viel aus, dass es nicht zu gebrauchen ist.
+  Muster (`BZIP2 *.*`): erst alle Namen sammeln, dann packen, weil
+  DosFindEntry neue und gelöschte Dateien mitzählt.
+  Geprüft: auf dem Entwicklungsrechner (gcc, Segmente nachgebildet, ASAN)
+  gegen bzip2 1.0.8 bitgleich (11 Dateien, Stufen 1/5/9), alle drei
+  Speicherstufen, mehrteilige, abgeschnittene und 700 beschädigte Dateien,
+  Blöcke mit Zufallsbit; QEMU: AT-DOS mit 16, 4 und 2 MB, DOS-Box, FreeDOS
+  pur mit und ohne HIMEMX, TAR in beide Richtungen mit GNU tar. Reine
+  Programmlogik, daher ohne 86Box. Tempo (QEMU `-icount`, 8 Mio. Befehle/s,
+  Text 345 KB): packen 44 s (GZIP 10 s), entpacken 8 s (GUNZIP 4 s), `-s`
+  24 s.
+  Dabei behoben (`stub/fapidos.c`): der eigene Box-Kern öffnet zu
+  `BRIEF.TXT.gz` die Datei `BRIEF.TXT` – GZIP meldete in der Box deshalb
+  „existiert bereits“. Der Stub lehnt Namen mit zwei Punkten beim Öffnen und
+  Anlegen jetzt selbst ab (`two_dots`), dann greift der 8.3-Name.
   Entpacker ARJ/ZOO/LHA (abgestimmt: nur entpacken): `apps/lzh.c` –
   eigener Kern, ein 64-KB-Ring (DosAllocSeg, 16-Bit-Stellen laufen von
   selbst um), Bits MSB zuerst wie ar002: statischer Huffman (lh4–lh7,

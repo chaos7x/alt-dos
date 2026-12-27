@@ -62,9 +62,6 @@ PAKETE = [
     ('gnubc', 'unix', 'BC', 'GNU bc 1.02, Rechner mit beliebig vielen Stellen',
      'GPLv2', 'BC',
      '93b5b319cc7261992ea74ee01af739cc1c47539d52910ea57314f5939eba9db9'),
-    ('bz2', 'archiver', 'BZIP2', 'bzip2 1.0.8, Packprogramm',
-     'BSD-artig', 'BZIP2, BUNZIP2',
-     'e191902f36bf529cef97eabd83004d050a874faa7c92a76a795dc92d592a1cbd'),
     ('lynx', 'net', 'LYNX', 'Lynx 2.9, Webbrowser im Textmodus',
      'GPLv2', 'NETZ http://...',
      '29b8763ae9fc27070eb516897d6a7db7c249b5dfe20510275548fb7c71c40b63'),
@@ -121,7 +118,6 @@ GRUPPEN = [
         'LUA': ('Lua 5.5, scripting language', '')}),
     ('Werkzeuge', 'Tools', {
         'BC': ('GNU bc 1.02, arbitrary precision calculator', ''),
-        'BZIP2': ('bzip2 1.0.8, file compressor', ''),
         'DOSZIP': ('Doszip 2.68, two-pane file manager', ''),
         'DOSVIEW': ('DosView 1.7, image viewer (JPG, PNG, GIF)', ''),
         'NANSI': ('NANSI.SYS 4.0, ANSI colours', '')}),

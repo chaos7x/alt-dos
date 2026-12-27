@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_bzip2.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid ": nicht genügend Arbeitsspeicher\r\n"
+msgstr ": not enough memory\r\n"
+
+msgid ": unerwartetes Ende der Daten\r\n"
+msgstr ": unexpected end of data\r\n"
+
+msgid ": kein bzip2-Format\r\n"
+msgstr ": no bzip2 format\r\n"
+
+msgid ": Daten fehlerhaft\r\n"
+msgstr ": data damaged\r\n"
+
+msgid ".out"
+msgstr ".out"
+
+msgid ".tar"
+msgstr ".tar"
+
+msgid ".tbz"
+msgstr ".tbz"
+
+msgid "  (Blöcke zu "
+msgstr "  (blocks of "
+
+msgid "bzip2: "
+msgstr "bzip2: "
+
+msgid ": Rest hinter den Daten übergangen\r\n"
+msgstr ": trailing garbage ignored\r\n"
+
+msgid " hat schon die Endung .bz2 -- unverändert\r\n"
+msgstr " already has the .bz2 ending -- unchanged\r\n"
+
+msgid ": nicht gefunden\r\n"
+msgstr ": not found\r\n"
+
+msgid ": unbekannte Endung, Ziel mit .out\r\n"
+msgstr ": unknown ending, target is .out\r\n"
+
+msgid " existiert bereits; nicht überschrieben (-f)\r\n"
+msgstr " already exists; not overwritten (-f)\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid "erzeugt "
+msgstr "created "
+
+msgid "ersetzt durch "
+msgstr "replaced by "
+
+msgid ""
+"Packt Dateien im bzip2-Format (Endung .bz2) bzw. entpackt sie.\r\n"
+"\r\n"
+"BZIP2 [Optionen] [Datei...]    BUNZIP2 [Optionen] [Datei...]    BZCAT [Datei...]\r\n"
+"\r\n"
+"  -d  entpacken              -z  packen\r\n"
+"  -c  auf die Standardausgabe\r\n"
+"  -k  Quelle behalten        -f  vorhandenes Ziel überschreiben\r\n"
+"  -t  prüfen                 -s  weniger Speicher, langsamer\r\n"
+"  -v  ausführlich            -q  still\r\n"
+"  -1 ... -9  Blockgröße 100 bis 900 KB (Speicher zum Packen: das 8-fache;\r\n"
+"             Vorgabe: so groß, wie der freie Speicher erlaubt)\r\n"
+"\r\n"
+"Ohne Datei: Standardeingabe -> Standardausgabe.\r\n"
+"Nach bzip2 1.0.8, Copyright (C) 1996-2019 Julian Seward; geänderte Fassung.\r\n"
+msgstr ""
+"Packs files in bzip2 format (ending .bz2) or unpacks them.\r\n"
+"\r\n"
+"BZIP2 [options] [file...]    BUNZIP2 [options] [file...]    BZCAT [file...]\r\n"
+"\r\n"
+"  -d  unpack                 -z  pack\r\n"
+"  -c  to standard output\r\n"
+"  -k  keep the source        -f  overwrite an existing target\r\n"
+"  -t  test                   -s  less memory, slower\r\n"
+"  -v  verbose                -q  quiet\r\n"
+"  -1 ... -9  block size 100 to 900 KB (memory for packing: 8 times that;\r\n"
+"             default: as large as the free memory allows)\r\n"
+"\r\n"
+"Without a file: standard input -> standard output.\r\n"
+"Based on bzip2 1.0.8, Copyright (C) 1996-2019 Julian Seward; modified.\r\n"
+
+msgid "decompress"
+msgstr "decompress"
+
+msgid "compress"
+msgstr "compress"
+
+msgid "stdout"
+msgstr "stdout"
+
+msgid "keep"
+msgstr "keep"
+
+msgid "force"
+msgstr "force"
+
+msgid "test"
+msgstr "test"
+
+msgid "small"
+msgstr "small"
+
+msgid "verbose"
+msgstr "verbose"
+
+msgid "quiet"
+msgstr "quiet"
+
+msgid "fast"
+msgstr "fast"
+
+msgid "best"
+msgstr "best"
+
+msgid "help"
+msgstr "help"
+
+msgid "bzip2: unbekannte Option "
+msgstr "bzip2: unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
+msgid "bzip2: packen kann nur BZIP2\r\n"
+msgstr "bzip2: only BZIP2 can pack\r\n"
+
+msgid "bzip2"
+msgstr "bzip2"
+
+msgid ": zu viele Dateien, den Rest noch einmal aufrufen\r\n"
+msgstr ": too many files, run again for the rest\r\n"
+
+msgid "bzip2: gepackte Daten nicht auf den Bildschirm (-f erzwingt; Hilfe: -h)\r\n"
+msgstr "bzip2: packed data not to the screen (-f forces it; help: -h)\r\n"
+
+msgid "Standardeingabe"
+msgstr "Standard input"
+
+msgid "bzip2: Standardeingabe"
+msgstr "bzip2: standard input"
