@@ -181,6 +181,8 @@ Bild anfordern (Abschnitt 3).
   wo es sein muss: den Interrupt bestätigen (je Karte anders, wenige
   Zeilen), Adressen prüfen bei Karten, die selbst in den Hauptspeicher
   schreiben (virtio-gpu), Ports freigeben bei alten Karten.
+- Erprobt wird die Teilung vorher in der Versuchsversion 6.99
+  (Entscheidung des Nutzers, 27.12.2026, `docs/FAHRPLAN.md`).
 - Nicht übernehmen: ein ständiges Bild des ganzen Schirms mit 32 Bit für
   jede Karte und zwei Threads je Fenster.
 
