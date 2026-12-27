@@ -254,6 +254,16 @@ int cons_gfx(struct console *c)
     return r;
 }
 
+/* Der Rechner haelt gleich an: der Anzeigedienst gibt die Karte ab und bekommt
+ * sie nicht wieder */
+void cons_gfx_end(void)
+{
+    uint32_t f = hal_irq_save();
+    gfx = 0;
+    turn();
+    hal_irq_restore(f);
+}
+
 /* 1 = Tasten und Maus gehoeren dem Anzeigedienst. [I] */
 int cons_gfx_front(void) { return own == OWN_FULL && !frozen; }
 

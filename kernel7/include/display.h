@@ -2,8 +2,10 @@
  * AT-DOS 7.x - Anzeigedienst: was Programme und DISPLAY.EXE einander sagen
  *
  * Neutral wie die native API: Fenster, Zeichnen, Eingaben, sonst nichts. Fenster
- * innerhalb von Fenstern, Menues und Knoepfe macht das Subsystem darueber.
- * Verbunden wird mit NK_CONNECT("DISPLAY"); Programme nehmen prog/dsp.h.
+ * innerhalb von Fenstern, Menues und Knoepfe macht das Subsystem darueber
+ * (prog/ui.h), der Dienst kennt dafuer nur Fenster ohne Rahmen (DW_POPUP) und
+ * solche, die ein anderes sperren (DW_MODAL). Verbunden wird mit
+ * NK_CONNECT("DISPLAY"); Programme nehmen prog/dsp.h.
  *
  * Auftraege sind Saetze aus struct dm und dem Rumpf, len = beides, Vielfaches
  * von 4, hoechstens DM_MAX. Ein falscher Satz beendet die Verbindung. Geantwortet
@@ -31,20 +33,39 @@ struct dm {
 #define DM_CLOSE    2
 #define DM_TITLE    3           /* CP437 mit 0 am Ende */
 #define DM_FILL     4           /* struct dm_fill */
-#define DM_TEXT     5           /* struct dm_text, CP437 mit 0 am Ende: feste
-                                 * Schrift, 8 x 16 */
+#define DM_TEXT     5           /* struct dm_text, CP437 mit 0 am Ende */
 #define DM_MONO     6           /* struct dm_mono, je Zeile (w + 7) / 8 Byte */
 #define DM_IMAGE    7           /* struct dm_image, Punkte 00RRGGBBh */
 #define DM_COPY     8           /* struct dm_copy; was verdeckt war, kommt als
                                  * DE_EXPOSE */
 #define DM_SIZED    9           /* DE_SIZE ist verarbeitet */
+#define DM_CLIP     10          /* struct dm_clip: ab jetzt nur dort zeichnen,
+                                 * w = 0: wieder ueberall */
+#define DM_ICON     11          /* struct dm_icon */
+#define DM_STATE    12          /* uint32_t DS_* */
+#define DM_END      13          /* Oberflaeche beenden: uint32_t 0 = alle anderen
+                                 * bitten (DE_CLOSE), 1 = trennen; dann DE_END.
+                                 * 2 = doch nicht */
+#define DM_STAY     14          /* Antwort auf DE_CLOSE: es bleibt offen */
 
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
     uint32_t ground;            /* Grundfarbe */
     uint32_t flags;             /* DW_* */
+    int16_t x, y;               /* DW_PLACE, DW_POPUP */
+    uint8_t owner;              /* DW_POPUP, DW_MODAL: Fenster desselben Programms */
+    uint8_t rsv[3];
 };
 #define DW_SIZEABLE 1           /* Groesse aenderbar */
+#define DW_PLACE    2           /* x, y: Ecke mit Rahmen am Bildschirm, sonst sucht
+                                 * der Dienst einen Platz */
+#define DW_POPUP    4           /* Klappmenue: ohne Rahmen, bekommt nie die Tasten;
+                                 * x, y gelten im Inhalt von owner. Passt es dort
+                                 * nicht hin, rueckt es, DE_PLACE nennt wohin. Ein
+                                 * Klick anderswo schickt ihm DE_CLOSE */
+#define DW_MODAL    8           /* Dialog: owner bekommt so lange keine Eingaben */
+#define DW_SYMBOL   16          /* erscheint als Symbol ... */
+#define DW_BIG      32          /* ... oder als Vollbild */
 struct dm_fill {
     int16_t x, y;
     uint16_t w, h;
@@ -54,7 +75,12 @@ struct dm_fill {
 struct dm_text {
     int16_t x, y;
     uint32_t fg, bg;
+    uint32_t font;              /* DF_* */
 };
+#define DF_FIXED    0           /* 8 x 16 */
+#define DF_UI       1           /* DF_UI_H hoch, Breiten in display/uifont.c */
+#define DF_BOLD     2
+#define DF_UI_H     15
 struct dm_mono {
     int16_t x, y;
     uint16_t w, h;
@@ -68,6 +94,27 @@ struct dm_copy {
     int16_t sx, sy, dx, dy;
     uint16_t w, h;
 };
+struct dm_clip {
+    int16_t x, y;
+    uint16_t w, h;
+};
+/* Symbol, 32 x 32 mit den 16 Farben der VGA in der Folge von Windows */
+struct symbol {
+    uint8_t mask[128];          /* 1 = durchsichtig */
+    uint8_t px[512];            /* zwei Punkte je Byte, links oben zuerst */
+};
+struct dm_icon {
+    int16_t x, y;               /* x = DI_OWN: das Symbol des Fensters */
+    struct symbol s;
+};
+#define DI_OWN      (-32768)
+/* DM_STATE, und so meldet es DE_PLACE */
+#define DS_NORMAL   0
+#define DS_SYMBOL   1
+#define DS_BIG      2
+#define DS_FRONT    3           /* nach vorn holen */
+#define DS_NEXT     4           /* das naechste Programm, das sich verbindet,
+                                 * erscheint als Symbol */
 
 struct de {
     uint8_t type;               /* DE_* */
@@ -86,5 +133,7 @@ struct de {
 #define DE_SIZE     5           /* neue Groesse w, h; danach DM_SIZED schicken */
 #define DE_CLOSE    6           /* der Benutzer moechte es schliessen */
 #define DE_FOCUS    7           /* w: 1 = bekommt jetzt die Tasten */
+#define DE_PLACE    8           /* x, y wie bei DM_OPEN, w: DS_*, h: 0 */
+#define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben */
 
 #endif

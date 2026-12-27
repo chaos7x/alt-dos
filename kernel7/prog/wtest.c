@@ -413,10 +413,11 @@ static void voll(void)
     memset(buf, 0x5A, sizeof buf);
     while ((r = wr(h, buf, sizeof buf)) == sizeof buf)
         kb += 64;
-    while (r > 0) {
-        kb += (uint32_t)r >> 10;
-        r = wr(h, buf, 512);
-    }
+    /* der Rest in kleinen Stuecken: passt nicht einmal die erste Seite eines
+     * grossen, wird es ganz abgelehnt */
+    for (i = r > 0 ? (uint32_t)r : 0; (r = wr(h, buf, 512)) > 0; )
+        i += (uint32_t)r;
+    kb += i >> 10;
     ok = r == NK_E_FULL && frei() == 0 && vor - kb < 40;
     ok &= neu("\\W\\T3", "geht nicht") == NK_E_FULL && !rm("\\W\\T3");
     ok &= md("\\W\\T4") == NK_E_FULL && op("\\W\\T4", 0) == NK_E_NOTFOUND;

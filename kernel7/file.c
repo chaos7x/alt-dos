@@ -861,6 +861,7 @@ static void writer(void *arg)
             if (!halt_only)
                 hal_reboot();
             hal_poweroff();             /* kehrt nur zurueck, wenn der */
+            cons_gfx_end();
             kprintf("\nAlles gesichert. Der Rechner kann jetzt ausgeschaltet "
                     "werden.\n");       /* Rechner es nicht kann */
             for (;;)                    /* Strg+Alt+Entf geht noch */

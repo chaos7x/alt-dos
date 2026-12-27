@@ -15,10 +15,35 @@ extern int32_t dsp_in;                  /* zum Warten auf Ereignisse */
 void dsp_start(void);
 void dsp_open(uint8_t win, unsigned w, unsigned h, uint32_t ground,
               uint32_t flags, const char *title);
+/* mit Ort oder zu einem anderen Fenster: DW_PLACE, DW_POPUP, DW_MODAL */
+void dsp_open_at(uint8_t win, unsigned w, unsigned h, uint32_t ground,
+                 uint32_t flags, const char *title, int x, int y, uint8_t owner);
 void dsp_close(uint8_t win);
 void dsp_title(uint8_t win, const char *s);
 void dsp_fill(uint8_t win, int x, int y, unsigned w, unsigned h, uint32_t c);
 void dsp_text(uint8_t win, int x, int y, const char *s, uint32_t fg, uint32_t bg);
+/* Schrift der Oberflaeche: DF_UI, DF_BOLD */
+void dsp_label(uint8_t win, int x, int y, const char *s, uint32_t fg, uint32_t bg,
+               unsigned font);
+int dsp_width(const char *s, unsigned font);
+extern const uint8_t ui_width[2][256];          /* DF_UI - 1, DF_BOLD - 1 */
+void dsp_clip(uint8_t win, int x, int y, unsigned w, unsigned h);       /* w = 0: aus */
+void dsp_icon(uint8_t win, int x, int y, const struct symbol *s);
+void dsp_state(uint8_t win, uint32_t ds);       /* DS_* */
+void dsp_end(uint8_t win, uint32_t force);      /* DM_END */
+void dsp_stay(uint8_t win);                     /* DM_STAY */
+
+/* Angaben eines Programms fuer den Programm-Manager und fuer sein Fenster: ein
+ * eigener Abschnitt der ELF-Datei, build.sh erzeugt ihn (mksym.py). */
+struct dsp_about {
+    char magic[4];              /* "ATS1" */
+    uint32_t flags;             /* DA_* */
+    struct symbol sym[];        /* das erste gehoert dem Fenster */
+};
+#define DA_WINDOW   1           /* hat ein Fenster, sonst laeuft es in TERM */
+#define DA_SECTION  ".atdos"
+extern const struct dsp_about dsp_about __attribute__((weak));
+
 /* je Zeile stride Byte, Bit 7 links */
 void dsp_mono(uint8_t win, int x, int y, unsigned w, unsigned h,
               const uint8_t *bits, unsigned stride, uint32_t fg, uint32_t bg);

@@ -110,7 +110,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -937,16 +937,16 @@ ungeprüft ist echte Hardware.
 
 ## Grafik, Fenster und Maus
 
-`GUI` startet die erste Oberfläche: ein Fenster mit CMD und eine Uhr. Sie läuft
-in der Sitzung, in der man sie aufruft, und endet mit dem letzten Fenster; danach
-steht dort wieder Text. `Alt+Esc` wechselt wie sonst zu den anderen Sitzungen.
-Das ist noch nicht die Oberfläche der 7.x (die beginnt mit dem
-Programm-Manager), sondern der Unterbau dafür (`docs/GRAFIK-7X.md`).
+`GUI` startet die Oberfläche mit dem Programm-Manager (nächster Abschnitt). Sie
+läuft in der Sitzung, in der man sie aufruft, und endet mit dem letzten Fenster;
+danach steht dort wieder Text. `Alt+Esc` wechselt wie sonst zu den anderen
+Sitzungen. Dieser Abschnitt beschreibt den Unterbau (`docs/GRAFIK-7X.md`).
 
 | Bedienung | |
 |---|---|
 | Titel ziehen, Rand ziehen | verschieben, Größe ändern (nur, wo das Programm es kann) |
 | Doppelklick auf den Titel oder Knopf | ganzer Bildschirm und zurück |
+| Knopf mit dem Strich | als Symbol unten auf den Grund, Doppelklick holt es zurück |
 | `Alt+Tab`, `Alt+F4` | nächstes Fenster, Fenster schließen |
 | `DISPLAY [1280x1024[x32]] [PROGRAMM ...]` | andere Auflösung, andere Programme; mit Parametern in Anführungszeichen: `DISPLAY "TERM EDIT A.TXT" CLOCK` |
 
@@ -966,6 +966,8 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 | Kern der Matrox, auch für die 6.x übersetzbar | `drivers/chip/mga.h` |
 | Aufträge und Ereignisse zwischen Programm und Dienst | `include/display.h` |
 | Bibliothek und Programme: Textfenster, Uhr, Prüfbild | `prog/dsp.c`, `term.c`, `clock.c`, `wintest.c` |
+| Menüs, Dialoge, Knöpfe, Listen, Felder | `prog/ui.c`, Dateiauswahl `prog/uifile.c` |
+| Schrift der Oberfläche (AT Sans, normal und fett) | `display/uifont.c` aus `tools/mkuifont.py` |
 
 - **Kein Bild im RAM.** Der Dienst schneidet jeden Auftrag an dem ab, was
   darüber liegt, und zeichnet sofort. Wird etwas frei, füllt er es mit der
@@ -1008,11 +1010,64 @@ zusammen, 86Box, 1024×768 mit 16 Bit:
 
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 
-**Grenzen:** Nur eine Schrift (8×16), keine Zwischenablage, noch keine
+**Grenzen:** Zwei Schriften in je einer Größe, keine Zwischenablage, noch keine
 FAPI32-Schnittstelle für Fenster; `include/display.h` ist nicht festgeschrieben.
 Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
 (ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
 Matrox macht das nichts aus, sie zeichnet selbst.
+
+## Programm-Manager
+
+Auftrag des Nutzers, 27.12.2026. `PROGMAN.EXE` ist die erste Oberfläche der 7.x:
+Gruppen mit Symbolen, Aussehen zwischen OS/2 und Windows 3.1, Bedienung wie der
+Programm-Manager der 6.x.
+
+| Bedienung | |
+|---|---|
+| Doppelklick oder Eingabe | starten |
+| Symbol ziehen (mit `Strg`: kopieren), `F7`, `F8` | in eine andere Gruppe |
+| Datei | Neu, Öffnen, Löschen, Eigenschaften (`Alt+Eingabe`), Ausführen, Standardgruppen, Beenden |
+| Fenster, `Umschalt+F5`, `Umschalt+F4` | Gruppen überlappend oder nebeneinander |
+| Beenden, `Alt+F4` | zurück zum Text, ausschalten oder neu starten |
+
+- **Gemerkt** wird alles in `C:\DOS\ATPROG.INI`, im Format der 6.x: Eine Datei
+  von dort gilt weiter, fremde Abschnitte bleiben stehen. Geschrieben wird erst
+  neu, dann umbenannt; ein Stromausfall kostet höchstens die letzte Änderung.
+- **Autostart:** Was in der Gruppe „Autostart“ liegt, startet mit der Oberfläche.
+- **Was für ein Programm es ist, erkennt er selbst.** Programme mit Fenster haben
+  einen Abschnitt `.atdos` (`struct dsp_about`: Symbol und Kennzeichen, erzeugt von
+  `mksym.py`). Alle anderen startet er in einem Textfenster, das nach dem Ende
+  stehen bleibt, bis man die Ausgabe gelesen hat.
+- **Nichts geht still verloren:** Ein Textfenster, in dem unter CMD noch ein Programm
+  läuft, fragt vor dem Schließen. Vor dem Beenden bittet der Dienst alle Programme,
+  sich zu schließen, und jedes darf widersprechen.
+- **Ausschalten ohne ACPI:** Der Kernel nimmt dem Dienst die Karte ab, damit
+  „Der Rechner kann jetzt ausgeschaltet werden“ zu sehen ist (in 86Box gefunden).
+
+**Aufteilung.** Der Dienst bleibt neutral: Er kennt nur Fenster ohne Rahmen
+(`DW_POPUP`), sperrende Fenster (`DW_MODAL`), Symbole und die zweite Schrift.
+Menüs und Dialoge zeichnet das Programm mit `prog/ui.c`, die Gruppen der
+Programm-Manager selbst. `ui.c` ist die Grundlage für weitere Programme mit
+Fenster und noch nicht festgeschrieben.
+
+**Kosten** (486, 32 MB, `MEM /C`): Dienst 68 KB, Programm-Manager 104, ein
+Textfenster 40 (dazu CMD und das Programm darin). Mit Kernel, CMD und Cache sind
+1,8 MB belegt; in QEMU startet die Oberfläche auch mit 2 MB, dann bleibt aber nur noch
+Platz für kleine Programme. Vom Tastendruck bis zum fertigen Bild, 86Box,
+1024×768 mit 16 Bit:
+
+| | 486DX/33, Millennium | Pentium II/233, Millennium II |
+|---|---|---|
+| Menü auf | 0,07 s | 0,07 s |
+| Dialog „Eigenschaften“ | 0,09 s | 0,08 s |
+| Gruppen neu anordnen | 0,08 s | 0,08 s |
+
+Der größte Teil davon ist die Übertragung der Taste in den Emulator.
+
+**Grenzen:** Tastenkombinationen für Programme werden aus der Datei übernommen,
+wirken aber noch nicht. Gruppendateien von Windows 3.1 (`.GRP`) und die
+Einschränkungen (`[Restrictions]`) der 6.x fehlen, ebenso eine Hilfe. Befehle, die
+CMD selbst ausführt, brauchen `CMD /C` davor.
 
 ## Kosten
 
@@ -1411,6 +1466,16 @@ Millennium auf dem 486SP3C: Das Prüfbild ist mit 16 und (Millennium) 32 Bit
 dasselbe wie in QEMU, dazu Maus, Verschieben, Wechsel zu Text, Ende, KILL und neuer
 Start, 1280×1024 mit 32 Bit, Mystique mit 2 MB. Nicht geprüft: echte Karten.
 
+Programm-Manager (27.12.2026): `kernel7/pmtest.py` bedient ihn in QEMU mit Maus und
+Tasten und liest das Bild: Menüs, Programme mit und ohne Fenster starten, anlegen und
+löschen, Gruppen anlegen und verschieben, Symbole ziehen, Symbol und Vollbild, Frage
+vor dem Schließen, Beenden, erneuter Start mit gemerkten Gruppen, Ausschalten; danach
+ist die Platte ohne Befund. Ohne Fehler mit PS/2-Maus, auf dem 486 mit 4 MB und
+USB-Maus und unter UEFI mit USB-Tablett. Dazu viermal 45 Sekunden zufällige Klicks und
+Tasten ohne Absturz. In 86Box auf dem 486SP3C (Millennium) und dem P3B-F
+(Millennium II, Mystique): starten, Menüs, Dialoge, Gruppe ziehen, Uhr, MEM, Beenden,
+Ausschalten.
+
 Nur in 86Box aufgefallen: Legt die CPU `CS` auf den Stapel, steht in der
 oberen Hälfte Zufall (QEMU legt 0 ab). Segmentwerte aus dem Rahmen immer
 auf 16 Bit kürzen.
@@ -1423,5 +1488,5 @@ Nicht geprüft: Proxmox/KVM, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Der Programm-Manager als erste Oberfläche auf dem Anzeigedienst; NVMe.
+1. Weitere Programme mit Fenster (Dateimanager, Editor) auf `prog/ui.c`; NVMe.
 2. GPT im Kernel und CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

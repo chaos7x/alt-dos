@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
  * AT-DOS 7.x - Fenster fuer native Programme */
 #include "dsp.h"
+#define UI_WIDTH_ONLY
+#include "../display/uifont.c"
 
 int32_t dsp_in;
 static int32_t out;
@@ -9,7 +11,7 @@ static uint32_t used;
 static struct de ev[64];
 static unsigned evn, evi;
 
-void *memcpy(void *a, const void *b, size_t n)
+__attribute__((weak)) void *memcpy(void *a, const void *b, size_t n)
 {
     void *r = a;
     uint32_t w = n >> 2;
@@ -17,7 +19,7 @@ void *memcpy(void *a, const void *b, size_t n)
                      : "+D"(a), "+S"(b), "+c"(w) : "r"(n & 3) : "memory");
     return r;
 }
-void *memset(void *a, int c, size_t n)
+__attribute__((weak)) void *memset(void *a, int c, size_t n)
 {
     void *r = a;
     __asm__ volatile("rep stosb" : "+D"(a), "+c"(n) : "a"(c) : "memory");
@@ -72,12 +74,20 @@ static void put(char *d, const char *s, uint32_t n)
 void dsp_open(uint8_t win, unsigned w, unsigned h, uint32_t ground,
               uint32_t flags, const char *title)
 {
+    dsp_open_at(win, w, h, ground, flags, title, 0, 0, 0);
+}
+void dsp_open_at(uint8_t win, unsigned w, unsigned h, uint32_t ground,
+                 uint32_t flags, const char *title, int x, int y, uint8_t owner)
+{
     uint32_t n = len(title, 64);
     struct dm_open *o;
     /* der letzte Byte des Satzes muss 0 sein: die Auffuellung ist es */
     o = rec(DM_OPEN, win, sizeof *o + n + 1);
-    *o = (struct dm_open){ (uint16_t)w, (uint16_t)h, ground, flags };
+    *o = (struct dm_open){ (uint16_t)w, (uint16_t)h, ground, flags, (int16_t)x,
+                           (int16_t)y, owner, { 0 } };
     put((char *)(o + 1), title, n);
+    if (&dsp_about && !(flags & (DW_POPUP | DW_MODAL)))
+        dsp_icon(win, DI_OWN, 0, dsp_about.sym);
 }
 void dsp_close(uint8_t win) { rec(DM_CLOSE, win, 0); }
 void dsp_sized(uint8_t win) { rec(DM_SIZED, win, 0); }
@@ -93,9 +103,37 @@ void dsp_fill(uint8_t win, int x, int y, unsigned w, unsigned h, uint32_t c)
 }
 void dsp_text(uint8_t win, int x, int y, const char *s, uint32_t fg, uint32_t bg)
 {
+    dsp_label(win, x, y, s, fg, bg, DF_FIXED);
+}
+int dsp_width(const char *s, unsigned font)
+{
+    int n = 0;
+    for (; *s; s++)
+        n += font == DF_FIXED ? 8 : ui_width[font - 1][(uint8_t)*s];
+    return n;
+}
+void dsp_clip(uint8_t win, int x, int y, unsigned w, unsigned h)
+{
+    struct dm_clip *o = rec(DM_CLIP, win, sizeof *o);
+    *o = (struct dm_clip){ (int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h };
+}
+void dsp_icon(uint8_t win, int x, int y, const struct symbol *s)
+{
+    struct dm_icon *o = rec(DM_ICON, win, sizeof *o);
+    o->x = (int16_t)x;
+    o->y = (int16_t)y;
+    memcpy(&o->s, s, sizeof *s);
+}
+void dsp_state(uint8_t win, uint32_t ds) { *(uint32_t *)rec(DM_STATE, win, 4) = ds; }
+void dsp_end(uint8_t win, uint32_t force) { *(uint32_t *)rec(DM_END, win, 4) = force; }
+void dsp_stay(uint8_t win) { rec(DM_STAY, win, 0); }
+
+void dsp_label(uint8_t win, int x, int y, const char *s, uint32_t fg, uint32_t bg,
+               unsigned font)
+{
     uint32_t n = len(s, 1024);
     struct dm_text *o = rec(DM_TEXT, win, sizeof *o + n + 1);
-    *o = (struct dm_text){ (int16_t)x, (int16_t)y, fg, bg };
+    *o = (struct dm_text){ (int16_t)x, (int16_t)y, fg, bg, font };
     put((char *)(o + 1), s, n);
 }
 void dsp_mono(uint8_t win, int x, int y, unsigned w, unsigned h,

@@ -150,11 +150,20 @@ static void wrong(void)
             }
             if (k & 1) {                /* Laenge richtig, Inhalt Unsinn */
                 m->len = (uint16_t)((8 + (r >> 20) % 290) & ~3U);
-                m->op = (uint8_t)(1 + (r >> 8) % 9);
-                m->win = 1;
+                m->op = (uint8_t)(1 + (r >> 8) % DM_STAY);
+                m->win = (uint8_t)(1 + (r >> 24) % 3);
                 b[m->len - 1] = 0;
-                if (m->op == DM_OPEN)
-                    b[5] = b[7] = 0;    /* sonst abgelehnt */
+                if (m->op == DM_OPEN) { /* sonst meist abgelehnt */
+                    struct dm_open *o = (struct dm_open *)(m + 1);
+                    b[5] = b[7] = 0;
+                    o->flags &= DW_SIZEABLE | DW_PLACE | DW_POPUP | DW_MODAL |
+                                DW_SYMBOL | DW_BIG;
+                    o->owner &= 3;
+                }
+                if (m->op == DM_STATE)
+                    m[1].win = 0, m[1].op = 0, m[1].len %= DS_NEXT + 1;
+                if (m->op == DM_END)    /* 0 und 1 raeumen alle anderen weg */
+                    m[1].len = 2, m[1].op = m[1].win = 0;
             } else
                 m->len = 300;
             if (nk5(NK_WRITE, NK_U(h[1]), NK_U(b), m->len, NK_TRY, NK_TRY) < 0)

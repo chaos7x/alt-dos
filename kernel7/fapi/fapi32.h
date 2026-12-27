@@ -199,6 +199,7 @@ void     puts(const char *s);
 /* Fehlt der 7.x noch: meldet FAPI_ERR_NOSUPPORT, damit gemeinsame Quellen
    ihren Weg fuer "gibt es nicht" gehen */
 static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
+#define DosReadLink(p, b)   ((void)(p), (void)(b), fapi32_no())
 #define DosQSubst(d, b)     ((void)(d), (void)(b), fapi32_no())
 #define DosQJoin(d, b)      ((void)(d), (void)(b), fapi32_no())
 #define DosLoop(w, a, b)    fapi32_no()

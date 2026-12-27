@@ -55,6 +55,7 @@ void     cons_view_get(struct kobj *k, struct nk_view *h);
 void     cons_view_row(struct kobj *k, unsigned r, uint16_t *d);
 void     cons_view_key(struct kobj *k, uint16_t key);
 int      cons_gfx(struct console *c);   /* 0 oder NK_E_BUSY */
+void     cons_gfx_end(void);
 int      cons_gfx_front(void);          /* [I] */
 void     cons_hidden(void);             /* [I] */
 void     cons_hold(void);               /* [T] */

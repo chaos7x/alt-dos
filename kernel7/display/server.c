@@ -36,23 +36,33 @@ struct client {
     uint32_t have;
     uint8_t *buf;                       /* BUFSIZE, bleibt fuer den naechsten */
     uint8_t slow;                       /* Pipe war voll: es fehlt noch etwas */
+    uint8_t small;                      /* erstes Fenster als Symbol (DS_NEXT) */
 };
 struct win {
     struct client *c;                   /* 0 = frei */
     struct rect f;                      /* mit Rahmen */
     struct rect old;                    /* vor dem Vergroessern */
+    struct rect was;                    /* f, solange es ein Symbol ist */
+    struct rect clip;                   /* DM_CLIP im Inhalt, leer = alles */
+    struct win *owner;                  /* DW_POPUP, DW_MODAL */
     struct rect need;                   /* noch zu meldendes DE_EXPOSE */
     uint32_t ground;
     uint8_t id, flags, big;
     uint8_t sizing;                     /* DE_SIZE ist unbeantwortet */
     uint8_t resize;                     /* DE_SIZE ist noch zu schicken */
+    uint8_t moved;                      /* DE_PLACE ist noch zu schicken */
+    uint8_t mini;                       /* liegt als Symbol auf dem Grund */
+    uint8_t has_icon;
     char title[NTITLE];
+    struct symbol icon;
     uint8_t known;                      /* vis stimmt */
     uint16_t nvis;
     struct rect vis[NVIS];
 };
 
 extern const uint8_t font[256 * 16];    /* efi/font.c */
+extern const uint8_t ui_width[2][256];  /* uifont.c */
+extern const uint16_t ui_glyph[2 * 256 * DF_UI_H];
 struct nk_display d;
 int W, H;
 int32_t dsp = -1;
@@ -61,6 +71,9 @@ static uint8_t shown;                   /* der Bildschirm gehoert uns */
 
 static struct client cli[NCLI];
 static struct win wins[NWIN], desk;     /* desk: alles, was uebrig bleibt */
+static struct win *focus;               /* bekommt die Tasten */
+static struct client *ending;           /* hat DM_END geschickt */
+static uint8_t small_next;              /* DS_NEXT */
 static struct win *order[NWIN];         /* 0 = oben */
 static unsigned nwin;
 static int32_t port, kid[NKID];
@@ -198,6 +211,10 @@ static void forget(void)
 }
 static struct rect content(const struct win *w)
 {
+    if (w->mini)
+        return (struct rect){ 0, 0, 0, 0 };
+    if (w->flags & DW_POPUP)
+        return w->f;
     return (struct rect){ (int16_t)(w->f.x0 + EDGE),
                           (int16_t)(w->f.y0 + EDGE + BAR),
                           (int16_t)(w->f.x1 - EDGE), (int16_t)(w->f.y1 - EDGE) };
@@ -330,6 +347,60 @@ static void text(int x, int y, const char *s, uint32_t fg, uint32_t bg)
         mono(x, y, (int)n * 8, 16, row, 80, fg, bg);
     }
 }
+/* Schrift der Oberflaeche; stride und Hoehe des Streifens sind fest */
+#define STRIP 80
+static int ui_len(const char *s, unsigned bold)
+{
+    int n = 0;
+    while (*s)
+        n += ui_width[bold][(uint8_t)*s++];
+    return n;
+}
+static void ui_text(int x, int y, const char *s, uint32_t fg, uint32_t bg,
+                    unsigned bold)
+{
+    static uint8_t row[STRIP * DF_UI_H + 8];
+    while (*s) {
+        unsigned at = 0, i;
+        memset(row, 0, sizeof row);
+        for (; *s && at < STRIP * 8 - 24; s++) {
+            const uint16_t *g = ui_glyph + (bold * 256 + (uint8_t)*s) * DF_UI_H;
+            uint8_t *p = row + (at >> 3);
+            for (i = 0; i < DF_UI_H; i++, p += STRIP) {
+                uint32_t v = (uint32_t)g[i] << 8 >> (at & 7);
+                p[0] |= (uint8_t)(v >> 16);
+                p[1] |= (uint8_t)(v >> 8);
+                p[2] |= (uint8_t)v;
+            }
+            at += ui_width[bold][(uint8_t)*s];
+        }
+        mono(x, y, (int)at, DF_UI_H, row, STRIP, fg, bg);
+        x += (int)at;
+    }
+}
+
+/* je Farbe eine Schablone: das kann jede Karte selbst */
+static void icon(int x, int y, const struct symbol *s)
+{
+    static const uint32_t color[16] = {
+        0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080,
+        0xC0C0C0, 0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF,
+        0x00FFFF, 0xFFFFFF
+    };
+    static uint8_t plane[16][32 * 4 + 8];
+    unsigned i, used = 0;
+    memset(plane, 0, sizeof plane);
+    for (i = 0; i < 1024; i++) {
+        unsigned c = s->px[i >> 1] >> (i & 1 ? 0 : 4) & 15;
+        if (s->mask[i >> 3] << (i & 7) & 0x80)
+            continue;
+        used |= 1U << c;
+        plane[c][i >> 3] |= (uint8_t)(0x80 >> (i & 7));
+    }
+    for (i = 0; i < 16; i++)
+        if (used >> i & 1)
+            mono(x, y, 32, 32, plane[i], 4, color[i], DC_NONE);
+}
 static void image(int x, int y, int w, int h, const uint32_t *p32)
 {
     struct rect r = { (int16_t)x, (int16_t)y, (int16_t)(x + w), (int16_t)(y + h) };
@@ -351,15 +422,69 @@ static void into(struct win *w, const struct rect *l)
     lim = *l;
 }
 
+#define ICW 96                           /* Platz eines Symbols auf dem Grund */
+#define ICH 68
+
+/* Titel unter dem Symbol, hoechstens zwei Zeilen, geteilt am Leerzeichen */
+static void label(const struct win *w)
+{
+    const char *s = w->title;
+    int line;
+    for (line = 0; line < 2 && *s; line++) {
+        char t[NTITLE];
+        unsigned n = 0, cut_at = 0;
+        int b = 0;
+        while (s[n] && b + ui_width[0][(uint8_t)s[n]] <= ICW) {
+            if (s[n] == ' ' || (n && s[n - 1] == '-'))
+                cut_at = n;
+            b += ui_width[0][(uint8_t)s[n]];
+            t[n] = s[n];
+            n++;
+        }
+        if (s[n] && !line && cut_at)
+            n = cut_at;
+        t[n] = 0;
+        ui_text(w->f.x0 + (ICW - ui_len(t, 0)) / 2, w->f.y0 + 36 + line * 14, t,
+                C_LIGHT, DC_NONE, 0);
+        s += n;
+        while (*s == ' ')
+            s++;
+    }
+}
+
+/* Knoepfe im Titel von rechts nach links, 0 = keiner mehr */
+enum { H_NONE, H_INSIDE, H_MOVE, H_SIZE, H_CLOSE, H_ZOOM, H_MINI };
+static int button(const struct win *w, unsigned i)
+{
+    static const uint8_t sizeable[] = { H_CLOSE, H_ZOOM, H_MINI, 0 },
+                         fixed[] = { H_CLOSE, H_MINI, 0 };
+    return w->flags & DW_MODAL ? i ? 0 : H_CLOSE
+           : (w->flags & DW_SIZEABLE ? sizeable : fixed)[i];
+}
+
 /* Rahmen und Titel */
 static void frame(struct win *w)
 {
-    int x = w->f.x0, y = w->f.y0, b = w->f.x1 - x, h = w->f.y1 - y, r;
-    int top = nwin && order[0] == w;
+    int x = w->f.x0, y = w->f.y0, b = w->f.x1 - x, h = w->f.y1 - y, r, room, k;
+    int top = focus == w;
     uint32_t c = top ? C_ON : C_OFF;
     char t[NTITLE];
-    unsigned i, room;
+    unsigned i;
 
+    if (w->flags & DW_POPUP)
+        return;
+    if (w->mini) {
+        fill(x, y, b, h, C_DESK);
+        if (w->has_icon)
+            icon(x + (ICW - 32) / 2, y + 2, &w->icon);
+        else {                          /* kleines Fenster */
+            fill(x + (ICW - 32) / 2, y + 5, 32, 26, C_BLACK);
+            fill(x + (ICW - 30) / 2, y + 6, 30, 5, C_ON);
+            fill(x + (ICW - 30) / 2, y + 12, 30, 18, C_LIGHT);
+        }
+        label(w);
+        return;
+    }
     fill(x, y, b, 1, C_BLACK);          /* aussen schwarz, dann erhaben */
     fill(x, y, 1, h, C_BLACK);
     fill(x, y + h - 1, b, 1, C_BLACK);
@@ -376,23 +501,28 @@ static void frame(struct win *w)
     r = x + b - EDGE;                   /* rechts die Knoepfe */
     fill(x + EDGE, y + EDGE, b - 2 * EDGE, BAR - 1, c);
     fill(x + EDGE, y + EDGE + BAR - 1, b - 2 * EDGE, 1, C_BLACK);
-    for (i = 0; i < (w->flags & DW_SIZEABLE ? 2U : 1U); i++) {
-        static const uint8_t cross[16] = { 0xC3, 0x66, 0x3C, 0x18, 0x18, 0x3C,
-                                          0x66, 0xC3 };
-        static const uint8_t box[16] = { 0xFF, 0xFF, 0x81, 0x81, 0x81, 0x81,
-                                        0x81, 0xFF };
+    for (i = 0; (k = button(w, i)) != 0; i++) {
+        static const uint8_t pic[3][16] = {
+            { 0xC3, 0x66, 0x3C, 0x18, 0x18, 0x3C, 0x66, 0xC3 },
+            { 0xFF, 0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF },
+            { 0, 0, 0, 0, 0, 0, 0x7E, 0x7E }
+        };
         r -= BAR - 1;
         fill(r, y + EDGE, BAR - 1, BAR - 1, C_BLACK);
         fill(r + 1, y + EDGE, BAR - 2, BAR - 1, C_DARK);
         fill(r + 1, y + EDGE, BAR - 3, BAR - 2, C_LIGHT);
         fill(r + 2, y + EDGE + 1, BAR - 4, BAR - 3, C_FACE);
-        mono(r + 6, y + EDGE + 5, 8, 8, i ? box : cross, 1, C_BLACK, DC_NONE);
+        mono(r + 6, y + EDGE + 5, 8, 8, pic[k - H_CLOSE], 1, C_BLACK, DC_NONE);
     }
-    room = r - x - EDGE - 12 > 0 ? (unsigned)(r - x - EDGE - 12) / 8 : 0;
-    for (i = 0; i < room && w->title[i]; i++)
+    room = r - x - EDGE - 12;
+    for (i = 0; w->title[i]; i++) {
+        room -= ui_width[1][(uint8_t)w->title[i]];
+        if (room < 0)
+            break;
         t[i] = w->title[i];
+    }
     t[i] = 0;
-    text(x + EDGE + 6, y + EDGE + 1, t, top ? C_LIGHT : C_FACE, DC_NONE);
+    ui_text(x + EDGE + 6, y + EDGE + 2, t, top ? C_LIGHT : C_FACE, DC_NONE, 1);
 }
 
 /* --- Ereignisse an die Programme ------------------------------------------ */
@@ -420,11 +550,20 @@ static void report(void)
     for (i = 0; i < nwin; i++) {
         struct win *w = order[i];
         struct rect c = content(w);
-        if (w->resize && !w->sizing &&
+        if (w->resize && !w->sizing && !w->mini &&
             tell(w, DE_SIZE, 0, 0, (unsigned)(c.x1 - c.x0),
                  (unsigned)(c.y1 - c.y0), 0, 0)) {
             w->resize = 0;
             w->sizing = 1;
+        }
+        if (w->moved) {
+            struct rect o = w->owner ? content(w->owner) : (struct rect){ 0, 0, 0, 0 };
+            const struct rect *f = w->mini ? &w->was : w->big ? &w->old : &w->f;
+            if (!(w->flags & DW_POPUP))
+                o.x0 = o.y0 = 0;
+            if (tell(w, DE_PLACE, f->x0 - o.x0, f->y0 - o.y0,
+                     w->mini ? DS_SYMBOL : w->big ? DS_BIG : DS_NORMAL, 0, 0, 0))
+                w->moved = 0;
         }
         if (w->need.x0 < w->need.x1 &&
             tell(w, DE_EXPOSE, w->need.x0, w->need.y0,
@@ -497,13 +636,51 @@ static void retitle(struct win *w)
     frame(w);
 }
 
-static void raise(struct win *w)
+/* das Fenster, das die Tasten bekommen soll */
+static struct win *front(void)
+{
+    unsigned i;
+    for (i = 0; i < nwin; i++)
+        if (!order[i]->mini && !(order[i]->flags & DW_POPUP))
+            return order[i];
+    return 0;
+}
+static void refocus(void)
+{
+    struct win *w = front(), *was = focus;
+    if (w == was)
+        return;
+    focus = w;
+    if (was) {
+        retitle(was);
+        tell(was, DE_FOCUS, 0, 0, 0, 0, 0, 0);
+    }
+    if (w) {
+        retitle(w);
+        tell(w, DE_FOCUS, 0, 0, 1, 0, 0, 0);
+    }
+}
+static struct win *root(struct win *w)
+{
+    while (w->owner)
+        w = w->owner;
+    return w;
+}
+static struct win *modal(const struct win *w)   /* wer w sperrt */
+{
+    unsigned i;
+    for (i = 0; i < nwin; i++)
+        if (order[i]->owner == w && order[i]->flags & DW_MODAL)
+            return order[i];
+    return 0;
+}
+
+static void lift(struct win *w)
 {
     static struct rect left[NVIS];
-    struct win *was = nwin ? order[0] : 0;
     struct rect s = screen();
     unsigned i, n = 1;
-    if (was == w)
+    if (order[0] == w)
         return;
     see(w);
     left[0] = w->f;                     /* was jetzt noch verdeckt ist */
@@ -517,12 +694,72 @@ static void raise(struct win *w)
         order[i] = order[i - 1];
     order[0] = w;
     forget();
-    retitle(was);
-    retitle(w);
     while (n--)
         damage(&left[n]);
-    tell(was, DE_FOCUS, 0, 0, 0, 0, 0, 0);
-    tell(w, DE_FOCUS, 0, 0, 1, 0, 0, 0);
+}
+
+/* nach vorn, mit allem, was dazugehoert */
+static void raise(struct win *w)
+{
+    struct win *m;
+    w = root(w);
+    if (w->mini) {
+        struct rect cell = w->f;
+        w->mini = 0;
+        w->moved = 1;
+        w->f = w->was;
+        forget();
+        damage(&cell);
+        lift(w);
+        damage(&w->f);
+    }
+    for (m = w; modal(m); m = modal(m))
+        ;
+    if (front() == m) {
+        refocus();                      /* war eben noch ein Symbol */
+        return;
+    }
+    for (lift(w); (w = modal(w)) != 0; )
+        lift(w);
+    refocus();
+}
+
+/* als Symbol unten auf den Grund */
+static void lower(struct win *w)
+{
+    struct rect was = w->f;
+    unsigned i, k;
+    if (w->mini || w->owner || modal(w))
+        return;
+    for (k = 0; ; k++) {                /* von links, dann die Reihe darueber */
+        int in_row = (W - 8) / (ICW + 4) > 0 ? (W - 8) / (ICW + 4) : 1;
+        int x = 8 + (int)k % in_row * (ICW + 4),
+            y = H - 4 - ICH - (int)k / in_row * (ICH + 4);
+        struct rect c = { (int16_t)x, (int16_t)y, (int16_t)(x + ICW),
+                          (int16_t)(y + ICH) };
+        for (i = 0; i < nwin; i++) {
+            struct rect t = c;
+            if (order[i]->mini && cut(&t, &order[i]->f))
+                break;
+        }
+        if (i == nwin || k == NWIN) {
+            w->was = w->f;
+            w->f = c;
+            break;
+        }
+    }
+    w->mini = 1;
+    w->moved = 1;
+    w->need.x1 = w->need.x0;
+    for (i = 0; order[i] != w; i++)
+        ;
+    for (; i + 1 < nwin; i++)
+        order[i] = order[i + 1];
+    order[i] = w;
+    forget();
+    damage(&was);
+    damage(&w->f);
+    refocus();
 }
 
 /* ganz oben liegt es; verschieben, so weit es geht, auf der Karte */
@@ -571,6 +808,7 @@ static void zoom(struct win *w)
     if (!(w->flags & DW_SIZEABLE))
         return;
     w->big ^= 1;
+    w->moved = 1;
     if (w->big)
         w->old = w->f;
     size(w, w->big ? &s : &w->old);
@@ -581,6 +819,12 @@ static void shut(struct win *w)
 {
     struct rect f = w->f;
     unsigned i;
+    for (i = 0; i < nwin; )             /* erst, was daran haengt */
+        if (order[i]->owner == w) {
+            shut(order[i]);
+            i = 0;
+        } else
+            i++;
     for (i = 0; order[i] != w; i++)
         ;
     for (nwin--; i < nwin; i++)
@@ -588,12 +832,11 @@ static void shut(struct win *w)
     w->c = 0;
     if (drag == w)
         drag = 0;
+    if (focus == w)
+        focus = 0;
     forget();
     damage(&f);
-    if (nwin) {                         /* das naechste bekommt die Tasten */
-        retitle(order[0]);
-        tell(order[0], DE_FOCUS, 0, 0, 1, 0, 0, 0);
-    }
+    refocus();                          /* das naechste bekommt die Tasten */
 }
 
 static void set_title(struct win *w, const char *s)
@@ -630,49 +873,6 @@ static int place(int b, int h, int *x, int *y)
     return 0;
 }
 
-static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
-                    const char *title)
-{
-    static unsigned step;
-    struct win *w, *was = nwin ? order[0] : 0;
-    int b = o->w + 2 * EDGE, h = o->h + 2 * EDGE + BAR, x, y;
-    unsigned i;
-
-    if (nwin == NWIN || !o->w || !o->h || o->w > 4096 || o->h > 4096)
-        return 0;
-    for (w = wins; w->c; w++)
-        ;
-    if (!place(b, h, &x, &y)) {         /* kein Platz: versetzt darueber */
-        x = 24 + (int)(step % 8) * 24;
-        y = 24 + (int)(step++ % 8) * 24;
-    }
-    if (x + b > W)
-        x = W > b ? W - b : 0;
-    if (y + h > H)
-        y = H > h ? H - h : 0;
-    memset(w, 0, offsetof(struct win, vis));
-    w->c = c;
-    w->id = id;
-    w->flags = (uint8_t)o->flags;
-    w->ground = o->ground & 0xFFFFFF;
-    w->f = (struct rect){ (int16_t)x, (int16_t)y, (int16_t)(x + b),
-                          (int16_t)(y + h) };
-    set_title(w, title);
-    for (i = nwin++; i; i--)
-        order[i] = order[i - 1];
-    order[0] = w;
-    forget();
-    if (was) {
-        retitle(was);
-        tell(was, DE_FOCUS, 0, 0, 0, 0, 0, 0);
-    }
-    tell(w, DE_FOCUS, 0, 0, 1, 0, 0, 0);
-    damage(&w->f);
-    return 1;
-}
-
-/* --- Auftraege ------------------------------------------------------------- */
-
 static struct win *of(struct client *c, uint8_t id)
 {
     unsigned i;
@@ -681,6 +881,78 @@ static struct win *of(struct client *c, uint8_t id)
             return order[i];
     return 0;
 }
+
+static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
+                    const char *title)
+{
+    static unsigned step;
+    struct win *w, *own = 0;
+    int pop = o->flags & DW_POPUP, b = o->w, h = o->h, x, y;
+    unsigned i;
+
+    if (nwin == NWIN || !o->w || !o->h || o->w > 4096 || o->h > 4096)
+        return 0;
+    if (o->flags & (DW_POPUP | DW_MODAL)) {
+        own = of(c, o->owner);
+        if (!own)
+            return 0;
+    }
+    if (!pop) {
+        b += 2 * EDGE;
+        h += 2 * EDGE + BAR;
+    }
+    for (w = wins; w->c; w++)
+        ;
+    x = o->x;
+    y = o->y;
+    if (pop) {
+        struct rect r = content(own);
+        x += r.x0;
+        y += r.y0;
+    } else if (own) {                   /* Dialog: mitten darueber */
+        x = (own->f.x0 + own->f.x1 - b) / 2;
+        y = (own->f.y0 + own->f.y1 - h) / 2;
+    } else if (!(o->flags & DW_PLACE) && !place(b, h, &x, &y)) {
+        x = 24 + (int)(step % 8) * 24;  /* kein Platz: versetzt darueber */
+        y = 24 + (int)(step++ % 8) * 24;
+    }
+    if (x + b > W)
+        x = W - b;
+    if (y + h > H)
+        y = H - h;
+    x = x < 0 ? 0 : x;
+    y = y < 0 ? 0 : y;
+    memset(w, 0, offsetof(struct win, vis));
+    w->c = c;
+    w->id = id;
+    w->flags = (uint8_t)o->flags;
+    w->owner = own;
+    w->ground = o->ground & 0xFFFFFF;
+    w->moved = 1;
+    w->f = (struct rect){ (int16_t)x, (int16_t)y, (int16_t)(x + b),
+                          (int16_t)(y + h) };
+    if (o->flags & DW_BIG && o->flags & DW_SIZEABLE) {
+        w->old = w->f;
+        w->f = screen();
+        w->big = 1;
+        w->resize = 1;
+    }
+    set_title(w, title);
+    for (i = nwin++; i; i--)
+        order[i] = order[i - 1];
+    order[0] = w;
+    forget();
+    if ((o->flags & DW_SYMBOL || c->small) && !own) {
+        c->small = 0;
+        lower(w);
+        return 1;
+    }
+    refocus();
+    damage(&w->f);
+    return 1;
+}
+
+/* --- Auftraege ------------------------------------------------------------- */
 
 static void copy_win(struct win *w, const struct dm_copy *o)
 {
@@ -720,13 +992,76 @@ static void copy_win(struct win *w, const struct dm_copy *o)
     }
 }
 
+static void leave(struct client *c)
+{
+    unsigned i;
+    if (c == ending)
+        ending = 0;
+    for (i = 0; i < nwin; )
+        if (order[i]->c == c) {
+            shut(order[i]);
+            i = 0;
+        } else
+            i++;
+    nk1(NK_CLOSE, c->rd);
+    nk1(NK_CLOSE, c->wr);
+    c->wr = -1;
+}
+
+static void state(struct win *w, uint32_t s)
+{
+    if (s == DS_NEXT)
+        small_next = 1;
+    else if (s == DS_SYMBOL)
+        lower(w);
+    else {
+        raise(w);
+        if ((s == DS_BIG && !w->big) || (s == DS_NORMAL && w->big))
+            zoom(w);
+    }
+}
+
+/* --- Ende der Oberflaeche: einer will es, die anderen duerfen widersprechen */
+
+static void end_done(unsigned stay)
+{
+    unsigned i;
+    for (i = 0; i < nwin; i++)
+        if (order[i]->c == ending && !order[i]->owner) {
+            tell(order[i], DE_END, 0, 0, stay, 0, 0, 0);
+            break;
+        }
+    ending = 0;
+}
+static void end_all(struct client *c, uint32_t force)
+{
+    unsigned i;
+    ending = force == 2 ? 0 : c;
+    if (force == 2)
+        return;
+    for (i = 0; i < nwin && !force; i++)
+        if (order[i]->c != c && !order[i]->owner)
+            tell(order[i], DE_CLOSE, 0, 0, 0, 0, 0, 0);
+    for (i = 0; i < NCLI && force; i++)
+        if (cli[i].wr >= 0 && &cli[i] != c)
+            leave(&cli[i]);
+}
+static void end_check(void)
+{
+    unsigned i;
+    for (i = 0; i < NCLI; i++)
+        if (cli[i].wr >= 0 && &cli[i] != ending)
+            return;
+    end_done(0);
+}
+
 /* 0 = Satz falsch */
 static int order_one(struct client *c, const struct dm *m)
 {
     const void *b = m + 1;
     unsigned n = m->len - sizeof *m;
     struct win *w = of(c, m->win);
-    struct rect r;
+    struct rect r, l;                   /* Inhalt, davon zu bemalen */
 
     if (m->op == DM_OPEN) {
         const struct dm_open *o = b;
@@ -737,6 +1072,14 @@ static int order_one(struct client *c, const struct dm *m)
     if (!w)
         return 1;                       /* gibt es nicht mehr */
     r = content(w);
+    if (w->clip.x0 < w->clip.x1) {
+        struct rect k = { (int16_t)(r.x0 + w->clip.x0), (int16_t)(r.y0 + w->clip.y0),
+                          (int16_t)(r.x0 + w->clip.x1), (int16_t)(r.y0 + w->clip.y1) };
+        l = r;
+        if (!cut(&l, &k))
+            l.x1 = l.x0;
+    } else
+        l = r;
     switch (m->op) {
     case DM_CLOSE:
         shut(w);
@@ -754,7 +1097,7 @@ static int order_one(struct client *c, const struct dm *m)
         const struct dm_fill *o = b;
         if (n < sizeof *o)
             return 0;
-        into(w, &r);
+        into(w, &l);
         fill(r.x0 + o->x, r.y0 + o->y, o->w > 8192 ? 8192 : o->w,
              o->h > 8192 ? 8192 : o->h, o->color);
         return 1;
@@ -763,15 +1106,19 @@ static int order_one(struct client *c, const struct dm *m)
         const struct dm_text *o = b;
         if (n <= sizeof *o || ((const char *)b)[n - 1])
             return 0;
-        into(w, &r);
-        text(r.x0 + o->x, r.y0 + o->y, (const char *)(o + 1), o->fg, o->bg);
+        into(w, &l);
+        if (o->font == DF_FIXED)
+            text(r.x0 + o->x, r.y0 + o->y, (const char *)(o + 1), o->fg, o->bg);
+        else
+            ui_text(r.x0 + o->x, r.y0 + o->y, (const char *)(o + 1), o->fg, o->bg,
+                    o->font == DF_BOLD);
         return 1;
     }
     case DM_MONO: {
         const struct dm_mono *o = b;
         if (n < sizeof *o || n - sizeof *o < (uint32_t)o->h * ((o->w + 7U) / 8))
             return 0;
-        into(w, &r);
+        into(w, &l);
         mono(r.x0 + o->x, r.y0 + o->y, o->w, o->h, (const uint8_t *)(o + 1),
              (o->w + 7U) / 8, o->fg, o->bg);
         return 1;
@@ -780,7 +1127,7 @@ static int order_one(struct client *c, const struct dm *m)
         const struct dm_image *o = b;
         if (n < sizeof *o || (n - sizeof *o) / 4 < (uint32_t)o->h * o->w)
             return 0;
-        into(w, &r);
+        into(w, &l);
         image(r.x0 + o->x, r.y0 + o->y, o->w, o->h, (const uint32_t *)(o + 1));
         return 1;
     }
@@ -789,21 +1136,48 @@ static int order_one(struct client *c, const struct dm *m)
             return 0;
         copy_win(w, b);
         return 1;
+    case DM_CLIP: {
+        const struct dm_clip *o = b;
+        if (n < sizeof *o)
+            return 0;
+        w->clip = (struct rect){ 0, 0, 0, 0 };
+        if (o->w)
+            w->clip = (struct rect){ o->x, o->y,
+                (int16_t)(o->x + (o->w > 8192 ? 8192 : o->w)),
+                (int16_t)(o->y + (o->h > 8192 ? 8192 : o->h)) };
+        return 1;
+    }
+    case DM_ICON: {
+        const struct dm_icon *o = b;
+        if (n < sizeof *o)
+            return 0;
+        if (o->x == DI_OWN) {
+            memcpy(&w->icon, &o->s, sizeof w->icon);
+            w->has_icon = 1;
+            if (w->mini)
+                damage(&w->f);
+        } else {
+            into(w, &l);
+            icon(r.x0 + o->x, r.y0 + o->y, &o->s);
+        }
+        return 1;
+    }
+    case DM_STATE:
+        if (n < 4)
+            return 0;
+        state(w, *(const uint32_t *)b);
+        return 1;
+    case DM_END:
+        if (n < 4)
+            return 0;
+        end_all(c, *(const uint32_t *)b);
+        return 1;
+    case DM_STAY:
+        if (ending && ending != c)
+            end_done(1);
+        return 1;
     }
     return 0;
-}
-
-static void leave(struct client *c)
-{
-    unsigned i;
-    for (i = 0; i < nwin; )
-        if (order[i]->c == c)
-            shut(order[i]);
-        else
-            i++;
-    nk1(NK_CLOSE, c->rd);
-    nk1(NK_CLOSE, c->wr);
-    c->wr = -1;
 }
 
 static void serve(struct client *c)
@@ -855,13 +1229,14 @@ static void welcome(void)
     c->rd = h[0];
     c->wr = h[1];
     c->have = 0;
+    c->small = small_next;
+    small_next = 0;
     had = 1;
     nk5(NK_WRITE, NK_U(c->wr), NK_U(&e), sizeof e, NK_TRY, NK_TRY);
 }
 
 /* --- Eingaben --------------------------------------------------------------- */
 
-enum { H_NONE, H_INSIDE, H_MOVE, H_SIZE, H_CLOSE, H_ZOOM };
 static uint8_t held, buttons, tabs;
 static uint8_t edges;                   /* H_SIZE: 1 links 2 oben 4 rechts 8 unten */
 static int gx, gy;                      /* wo die Maus es haelt */
@@ -871,14 +1246,14 @@ static int part(struct win *w, int x, int y)
 {
     struct rect c = content(w);
     int r = w->f.x1 - EDGE;
+    if (w->mini)
+        return H_MOVE;                  /* fuer den Doppelklick */
     if (inside(&c, x, y))
         return H_INSIDE;
     if (y >= w->f.y0 + EDGE && y < c.y0 && x >= c.x0 && x < r) {
-        if (x >= r - (BAR - 1))
-            return H_CLOSE;
-        if (w->flags & DW_SIZEABLE && x >= r - 2 * (BAR - 1))
-            return H_ZOOM;
-        return H_MOVE;
+        int k = button(w, (unsigned)(r - 1 - x) / (BAR - 1) > 3 ? 3
+                          : (unsigned)(r - 1 - x) / (BAR - 1));
+        return k ? k : H_MOVE;
     }
     if (!(w->flags & DW_SIZEABLE) || w->big)
         return H_NONE;
@@ -889,43 +1264,85 @@ static int part(struct win *w, int x, int y)
     return H_SIZE;
 }
 
-static void press(int down, uint8_t mods, uint8_t which)
+/* Klappmenues bitten zu gehen */
+static void pops(void)
 {
     unsigned i;
-    struct win *w = 0;
+    for (i = 0; i < nwin; i++)
+        if (order[i]->flags & DW_POPUP)
+            tell(order[i], DE_CLOSE, 0, 0, 0, 0, 0, 0);
+}
+
+static struct win *under_pointer(void)
+{
+    unsigned i;
+    for (i = 0; i < nwin; i++)
+        if (inside(&order[i]->f, px, py))
+            return order[i];
+    return 0;
+}
+
+static void press(int down, uint8_t which)
+{
+    static struct win *last;            /* letzter Druck auf den Titel */
+    struct win *w, *pop = 0;
+    uint64_t t;
+    unsigned i;
     if (!down) {
-        if (drag && held == H_CLOSE && part(drag, px, py) == H_CLOSE)
+        int p = drag ? part(drag, px, py) : H_NONE;
+        if (!drag || held != p)
+            return;
+        if (held == H_CLOSE)
             tell(drag, DE_CLOSE, 0, 0, 0, 0, 0, 0);
-        else if (drag && held == H_ZOOM && part(drag, px, py) == H_ZOOM)
+        else if (held == H_ZOOM)
             zoom(drag);
+        else if (held == H_MINI)
+            lower(drag);
         return;
     }
-    for (i = 0; i < nwin && !w; i++)
-        if (inside(&order[i]->f, px, py))
-            w = order[i];
+    w = under_pointer();
+    for (i = 0; i < nwin && !pop; i++)
+        if (order[i]->flags & DW_POPUP)
+            pop = order[i];
+    /* das Fenster des Menues entscheidet selbst, was ein Klick darin heisst */
+    if (pop && w != pop && (w != pop->owner || part(w, px, py) != H_INSIDE))
+        pops();
     if (!w)
         return;
-    raise(w);
     drag = w;
+    held = H_NONE;
+    if (w->flags & DW_POPUP) {
+        held = H_INSIDE;
+        return;
+    }
+    if (modal(w)) {                     /* gesperrt: der Dialog kommt vor */
+        raise(w);
+        return;
+    }
+    if (!w->mini)
+        raise(w);
     held = which & 1 ? (uint8_t)part(w, px, py)
                      : part(w, px, py) == H_INSIDE ? H_INSIDE : H_NONE;
     if (held == H_MOVE) {
-        uint64_t t = now_us();
+        t = now_us();
         gx = px - w->f.x0;
         gy = py - w->f.y0;
-        if (t - click < 400000) {
-            zoom(w);
+        if (w == last && t - click < 400000) {
+            if (w->mini)
+                raise(w);
+            else
+                zoom(w);
             held = H_NONE;
             t = 0;
         }
+        last = w;
         click = t;
-        if (w->big)
+        if (w->big || w->mini)
             held = H_NONE;
     } else if (held == H_SIZE) {
         gx = px - (edges & 1 ? w->f.x0 : w->f.x1);
         gy = py - (edges & 2 ? w->f.y0 : w->f.y1);
     }
-    (void)mods;
 }
 
 static void pull(void)                  /* Rand folgt der Maus */
@@ -950,14 +1367,13 @@ static void mouse(const struct nk_input *e)
 {
     uint8_t now = e->m.buttons, diff = now ^ buttons;
     struct win *w = 0;
-    unsigned i;
 
     if (e->type == NKIN_AT)
         pointer_to((e->m.x * W) >> 15, (e->m.y * H) >> 15);
     else
         pointer_to(px + e->m.x, py + e->m.y);
     if (!buttons && now)
-        press(1, e->mods, now);
+        press(1, now);
     if (drag && held == H_MOVE)
         move(drag, px - gx, py - gy < 0 ? 0 : py - gy);
     else if (drag && held == H_SIZE)
@@ -966,20 +1382,36 @@ static void mouse(const struct nk_input *e)
     if (drag && held == H_INSIDE)
         w = drag;
     else if (!drag)
-        for (i = 0; i < nwin && !w; i++)
-            if (inside(&order[i]->f, px, py))
-                w = order[i];
-    if (w && (held == H_INSIDE || part(w, px, py) == H_INSIDE)) {
+        w = under_pointer();
+    if (w && !w->mini && !modal(w) && (held == H_INSIDE || part(w, px, py) == H_INSIDE)) {
         struct rect c = content(w);
         tell(w, DE_MOUSE, px - c.x0, py - c.y0, (uint16_t)e->m.wheel, 0,
              e->mods, now);
     }
     buttons = now;
     if (diff && !now) {
-        press(0, e->mods, 0);
+        if (drag && (held == H_MOVE || held == H_SIZE))
+            drag->moved = 1;
+        press(0, 0);
         drag = 0;
         held = H_NONE;
     }
+}
+
+static void next(void)                  /* Alt+Tab: je weiter, desto laenger */
+{                                       /* nicht benutzt */
+    unsigned i, n = 0;
+    struct win *r[NWIN], *f = front();
+    if (f)
+        r[n++] = root(f);
+    for (i = 0; i < nwin; i++)
+        if (!order[i]->owner && (!f || order[i] != root(f)))
+            r[n++] = order[i];
+    if (n < 2U - !f)
+        return;
+    pops();
+    tabs = (uint8_t)(tabs + 1U < n ? tabs + 1 : 1);
+    raise(r[f ? tabs : 0]);
 }
 
 static void key(const struct nk_input *e)
@@ -987,21 +1419,19 @@ static void key(const struct nk_input *e)
     uint8_t code = e->k.code & 0x7F;
     if (!(e->mods & NKM_ALT))
         tabs = 0;
-    if (e->mods & NKM_ALT && code == 0x0F) {    /* Alt+Tab: je weiter, desto */
-        if (!e->k.up && nwin > 1) {             /* laenger nicht benutzt */
-            tabs = (uint8_t)(tabs + 1U < nwin ? tabs + 1 : 1);
-            raise(order[tabs]);
-        }
+    if (e->mods & NKM_ALT && code == 0x0F) {
+        if (!e->k.up)
+            next();
         return;
     }
-    if (!nwin)
+    if (!focus)
         return;
     if (e->mods & NKM_ALT && code == 0x3E) {
         if (!e->k.up)
-            tell(order[0], DE_CLOSE, 0, 0, 0, 0, 0, 0);
+            tell(focus, DE_CLOSE, 0, 0, 0, 0, 0, 0);
         return;
     }
-    tell(order[0], DE_KEY, 0, 0, e->k.key, e->k.code | (e->k.up ? 0x100U : 0),
+    tell(focus, DE_KEY, 0, 0, e->k.key, e->k.code | (e->k.up ? 0x100U : 0),
          e->mods, buttons);
 }
 
@@ -1131,6 +1561,8 @@ static void run(void)
     int32_t r;
 
     for (;;) {
+        if (ending)
+            end_check();
         report();
         pointer_on();
         n = late = 0;

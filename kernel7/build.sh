@@ -50,8 +50,20 @@ nat() {                                         # Name, Quellen
     python3 ../tools/cpucheck.py $B/$n.elf
     ${P}strip -s $B/$n.elf
 }
-nat display display/server.c display/cards.c efi/font.c
-for f in term clock wintest; do nat $f prog/$f.c prog/dsp.c; done
+nat display display/server.c display/cards.c display/uifont.c efi/font.c
+sym() { python3 mksym.py $B/sym_$1.c "${@:2}"; }     # Name, fenster|text, Symbole
+sym term fenster DOS
+sym clock fenster CLOCK
+sym wintest fenster FENSTER
+sym progman fenster PROGMAN GRUPPE STANDARD FENSTER DOS
+sym edit text NOTEPAD
+sym taskman text TASKMGR
+sym mem text SYSINFO
+sym ipconfig text CPNETZ
+sym fdisk text DISKMAN
+sym chkdsk text DISKMAN
+nat term prog/term.c prog/ui.c prog/dsp.c $B/sym_term.c
+for f in clock wintest; do nat $f prog/$f.c prog/dsp.c $B/sym_$f.c; done
 
 # FAPI32 (fapi/) und die Programme darauf. Quellen der 6.x bleiben, wo sie
 # sind, und bekommen statt apps/fapi.h die Fassung fuer 32 Bit.
@@ -66,6 +78,7 @@ rm -f $B/libfapi32.a
 ${P}ar rcs $B/libfapi32.a $L
 fapi() {                                        # Name, Schalter, Quellen
     local n=$1 opt=$2; shift 2
+    [ ! -f $B/sym_$n.c ] || set -- "$@" $B/sym_$n.c
     ${P}gcc $FF $opt -Ifapi -Iprog -nostdlib -static -Wl,--gc-sections \
         -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld "$@" \
         $B/libfapi32.a -lgcc -o $B/$n.elf
@@ -73,6 +86,7 @@ fapi() {                                        # Name, Schalter, Quellen
     ${P}strip -s $B/$n.elf
 }
 fapi hallo "-include fapi32.h" prog/hallo.c
+fapi progman "-include atver.h -I$B" prog/progman.c prog/uifile.c prog/ui.c prog/dsp.c
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
@@ -201,7 +215,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS display term clock wintest; do
+for t in $TOOLS display progman term clock wintest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS

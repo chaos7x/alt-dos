@@ -1,4 +1,4 @@
 @ECHO OFF
-REM Oberflaeche der 7.x (Versuch): Anzeigedienst mit den ersten Fenstern.
-REM Andere Aufloesung: DISPLAY 800x600 TERM CLOCK
-DISPLAY TERM CLOCK
+REM Oberflaeche der 7.x: Anzeigedienst mit dem Programm-Manager.
+REM Andere Aufloesung: DISPLAY 800x600 PROGMAN
+DISPLAY PROGMAN
