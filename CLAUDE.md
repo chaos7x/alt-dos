@@ -1794,9 +1794,8 @@ selbst, `DDI_LIST`) und `DDIC_COPY`.
 (278) offen – Datenträger ohne Partitionstabelle (main 0b1c75f7): FDISK
 liest den Startcode vieler USB-Sticks als Tabelle und könnte das
 Dateisystem beschädigen; `no_table`/`nopart` in `apps/partlib.c`,
-`apps/task_fdisk.c`, `nls/en/task_fdisk.po`. CFDISK, DISKMAN und
-partplan.c nur, falls sie auf 5.x kommen – sonst in FDISK nicht auf
-CFDISK verweisen. Dazu main b7729891: SMBCLI holt das Verzeichnis neu,
+`apps/task_fdisk.c`, `apps/task_cfdisk.c` (hier noch ohne partplan.c,
+Zustand `DS_FS` dort von Hand einsetzen). Dazu main b7729891: SMBCLI holt das Verzeichnis neu,
 COPY nach NUL fragt nicht. 286-Code, nichts Kernelseitiges.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
