@@ -1323,7 +1323,7 @@ BOOL hook_cbt_create(HWND h, void FAR *cs)
         return 0;
     cbt_cw.lpcs = (DWORD)cs;
     cbt_cw.after = 0;
-    return hk_call(i, HCBT_CREATEWND, h, (DWORD)(void FAR *)&cbt_cw) != 0;
+    return (WORD)hk_call(i, HCBT_CREATEWND, h, (DWORD)(void FAR *)&cbt_cw) != 0;
 }
 
 /* GetMessage/PeekMessage: WH_KEYBOARD fuer WM_KEYDOWN..WM_SYSKEYUP,
@@ -1349,7 +1349,9 @@ BOOL hook_kbd(MSG FAR *msg, BOOL rem)
     for (m = 0; m < 8; m++)
         if (ak_time[m] && ak_time[m] == msg->time)
             return 0;
-    return hk_call(i, rem ? 0 : 3, msg->wParam, msg->lParam) != 0 && rem;
+    /* nur AX zaehlt: der Haken von WordStar fuer Windows liefert BOOL und
+       laesst in DX Reste stehen - sonst galt jede Taste als verworfen */
+    return (WORD)hk_call(i, rem ? 0 : 3, msg->wParam, msg->lParam) != 0 && rem;
 }
 
 /* GetMessage/PeekMessage: WH_GETMESSAGE, lParam = MSG des Programms
@@ -1367,7 +1369,7 @@ void hook_getmsg(MSG FAR *m, BOOL rem)
 BOOL hook_cbt(short code, WORD wp, DWORD lp)
 {
     short i = hk_find(WH_CBT, 0);
-    return i >= 0 && hk_call(i, code, wp, lp) != 0;
+    return i >= 0 && (WORD)hk_call(i, code, wp, lp) != 0;  /* nur AX   */
 }
 
 /* WH_JOURNALPLAYBACK (Lernprogramme: Microsoft CBT in Excel 5): hat die

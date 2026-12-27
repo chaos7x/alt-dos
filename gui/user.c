@@ -780,7 +780,10 @@ static void nc_paint(struct wnd FAR *w)
         act = (w->sized & NCA_ON) != 0;
     if (!w->visible || !b && (w->style & WS_CAPTION) != WS_CAPTION &&
         !(w->style & (WS_VSCROLL | WS_HSCROLL))) {
-        if (w->visible && nc_own(w))
+        /* ohne Rand, aber mit Titel: Windows schickt WM_NCPAINT immer -
+           die Grafikleiste von WordStar fuer Windows zeichnet dann Rahmen
+           und Titel in den Arbeitsbereich (27.12.2026) */
+        if (w->visible && (w_text(w)[0] || nc_own(w)))
             nc_post(w);
         return;
     }

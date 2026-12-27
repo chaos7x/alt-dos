@@ -2071,6 +2071,17 @@ Prüfprogramm `tests/box/insout.asm` (V86, 16- und 32-Bit-DPMI). Geprüft in
 QEMU und 86Box (386DX/40 mit 4 MB, P3B-F), dort auch Mirror Magic bis ins
 Menü und Links (386DX/40).
 
+## WordStar 7.0D (27.12.2026)
+
+Läuft ohne Änderung: Einrichten mit WSSETUP, Schreiben mit Umlauten,
+Blockbefehle, Speichern, Seitenvorschau in Grafik und Druck (PostScript,
+Ausgabe mit Ghostscript geprüft). Die Box bietet 605 KB, WordStar belegt
+378 KB und nutzt EMS. QEMU; in 86Box (386DX/40, 4 MB) Start, Schreiben,
+Vorschau und Speichern, dazu eine Originaldiskette mit 360 KB im
+1,2-MB-Laufwerk fehlerfrei gelesen. QEMU liest solche Abbilder in AT-DOS
+nicht (es bildet den Doppelschritt nicht nach), dort Abbilder mit 1,44 MB
+nehmen.
+
 ## ReelMagic, Mischbild über einer Box (6.8, 27.12.2026)
 
 Spiele für die MPEG-Karte ReelMagic laufen mit dem Zusatzpaket `rmagic/`.

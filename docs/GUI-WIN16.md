@@ -6416,3 +6416,35 @@ weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
 und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
 AT-DOS: AppWizard zeigt im Projektnamen anfangs `*.*`; `CL /AL` braucht
 `LLIBC7.LIB`, die „Typical“ nicht einrichtet.
+
+## WordStar für Windows 2.0 (6.8, 27.12.2026)
+
+Prüfstein aus den Disketten des Nutzers: Setup, Schreiben mit Umlauten,
+fett und kursiv, Schrift und Größe, Grafikrahmen mit BMP, Speichern,
+Öffnen, Drucken (PCL), Hilfe, Beenden mit Rückfrage. Verglichen mit
+Windows 3.11. Behoben:
+
+- **Rückgabe von Haken** (`gui/u16x.c`): Bei WH_KEYBOARD und WH_CBT zählt
+  nur AX. Der Tastaturhaken von WordStar liefert BOOL und lässt in DX
+  Reste stehen; wir prüften DX:AX, damit galt jede Taste als verworfen und
+  man konnte nichts tippen.
+- **INT 21h 5Ah und 5Bh** (`dos_int1`, `gui/krnl.c`): 5Ah (Datei mit
+  eigenem Namen) fehlte. Der Setup-Baukasten von Microsoft sperrt in so
+  einer Datei einen Bereich und meldete deshalb, SHARE fehle. 5Bh legt nur
+  noch neu an (Fehler 80, wenn es die Datei gibt), vorher überschrieb es.
+- **Dateidialog mit Platzhalter** (`fd_ok`, `gui/commdlg.c`): Nach OK auf
+  `*.wsd` bleibt das Muster stehen und ist markiert. WordStar schickt das
+  beim Öffnen selbst, der getippte Name landete sonst davor.
+- **WM_NCPAINT ohne Rand** (`nc_paint`, `gui/user.c`): Auch ein Fenster
+  ohne Rand, aber mit Titel bekommt die Nachricht. Die Grafikleiste
+  zeichnet darin Rahmen und Titel selbst.
+- Atome: siehe „Visual C++ 1.5“ (WordStar: „Can't create directory for
+  temporary files“).
+
+Kein Fehler von AT-DOS: Ein eingefügtes Bild erscheint erst, wenn man den
+Rahmen verlässt, unter Windows 3.11 ebenso. Nur Optik: Die Statuszeile
+schneidet „Page 1 of 1“ ab, unsere Systemschrift ist etwas breiter.
+
+Geprüft in QEMU (alles oben; das Setup nach der letzten Änderung bis
+Diskette 2, Win16-Testreihe mit 16 Farben 0 ungeklärt) und in 86Box
+(386DX/40, 4 MB: Start, Schreiben, Speichern).

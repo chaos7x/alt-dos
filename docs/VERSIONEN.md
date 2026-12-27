@@ -202,6 +202,13 @@ gibt er selbst):
   `wsprintf`, Vorgabegröße von MDI-Kindern, Listen auf ganze Zeilen,
   Stilbits von Kind-Dialogen, eigener Rahmen, mehr als 8 Programmgruppen,
   DPMI 000Dh.
+- WordStar 7.0D für DOS und WordStar für Windows 2.0 (27.12.2026,
+  Disketten des Nutzers, nur `main`): Die DOS-Fassung lief ohne Änderung
+  (`docs/DOSBOX.md`), in der Windows-Fassung ließ sich nichts tippen
+  (`docs/GUI-WIN16.md` „WordStar für Windows 2.0“). Behoben und auch in
+  6.7.1 enthalten, also Kandidaten für 6.7.2: Rückgabe von Tastatur- und
+  CBT-Haken, INT 21h 5Ah/5Bh aus Win16-Programmen, markiertes Muster im
+  Dateidialog, WM_NCPAINT für Fenster ohne Rand.
 - Terminal meldete beim ersten SSH-Versuch „Es sind zu viele Verbindungen
   offen“ (vom Nutzer gemeldet, 27.12.2026): die 40 Plätze für
   Kernelsegmente waren belegt, die Named Pipe bekam keinen mehr. Mit

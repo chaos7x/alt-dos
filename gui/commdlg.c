@@ -752,6 +752,10 @@ static int fd_ok(HWND d)
     if (has_wild(fd.buf)) {
         fstrncpy(fd.pat, fd.buf, sizeof(fd.pat));
         fd_fill(d);
+        /* wie Windows: das Muster bleibt stehen und ist markiert. WordStar
+           fuer Windows setzt beim Oeffnen "*.wsd" und schickt IDOK, der
+           getippte Name landete sonst davor (27.12.2026) */
+        SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
         return 0;
     }
     AnsiToOem(fd.buf, fd.buf);

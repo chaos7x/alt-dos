@@ -2770,7 +2770,35 @@ static void dos_int1(void FAR *rv)
         ok(r);
         return;
     }
-    case 0x3C: case 0x5B:
+    case 0x5A: {                                /* Datei mit eigenem Namen */
+        /* DS:DX = Verzeichnis, der Name kommt dahinter. Microsofts Setup-
+           Baukasten legt so eine Probedatei an und sperrt darin einen
+           Bereich - ohne 5Ah meldete WordStar fuer Windows, SHARE fehle */
+        LPSTR p = MKFP(r->ds, r->dx);
+        WORD l = fstrlen(p), k, i, v;
+        if (l && p[l - 1] != '\\' && p[l - 1] != ':')
+            p[l++] = '\\';
+        if (l > sizeof(fbuf) - 9) { err(r, 3); return; }
+        x = NK_E_EXIST;
+        for (k = 0; k < 100; k++) {
+            v = (WORD)DosQTicks() + k * 7919u;
+            for (i = 0; i < 8; i++, v = (v >> 4) | (v << 12))
+                p[l + i] = (char)('A' + (v & 15));
+            p[l + 8] = 0;
+            fstrncpy(fbuf, p, sizeof(fbuf));
+            if (f_ent())
+                continue;
+            x = f_create(p);
+            break;
+        }
+        if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); fsc(0x3C00, fbuf); }
+        return;
+    }
+    case 0x5B:                                  /* nur neu anlegen       */
+        fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
+        if (f_ent()) { err(r, 80); return; }
+        /* weiter */
+    case 0x3C:
         x = f_create(MKFP(r->ds, r->dx));
         if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); fsc(0x3C00, fbuf); }
         return;
