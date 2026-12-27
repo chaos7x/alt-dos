@@ -1806,6 +1806,11 @@ PCI wirkt nur auf `main`, 5.x kennt kein PCI; „belegt“ nennt jetzt den
 IRQ, ISA-Karte in QEMU geprüft). Offen: `apps/task_calc.c` hängt auch hier bei
 „3 + ( =“ und teilt durch sehr große Zahlen falsch (`key`, `ndiv`);
 `gui/clipbrd` nur, falls das Zubehör übernommen wird (Text über 64 KB).
+(280) offen – SSH und Telnet im Fenster von TERMINAL (main 4a3d9b49), nur
+falls das Zubehör übernommen wird: `apps/wterm.c`, `-W` in `apps/ssh.c`,
+`task_ssh.c`, `task_telnet.c`, `vt.h`, `task_terminal.c`. Reiner
+FAPI-Code (Named Pipes), auf dem 286 nicht gebaut; der Schlüsseltausch
+dauert dort deutlich länger.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
