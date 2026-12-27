@@ -2401,7 +2401,7 @@ static void find(struct iregs FAR *r, int first)
             break;
     }
     *(WORD FAR *)(dta + 2) = n;
-    dta[21] = fd_e.attr;
+    dta[21] = fd_e.attr & 0x3F;
     *(WORD FAR *)(dta + 22) = fd_e.time;
     *(WORD FAR *)(dta + 24) = fd_e.date;
     *(DWORD FAR *)(dta + 26) = fd_e.size;
@@ -3038,7 +3038,7 @@ static void dos_int1(void FAR *rv)
                 err(r, f_nodir ? 3 : 2);
                 return;
             }
-            r->cx = fd_e.attr;
+            r->cx = fd_e.attr & 0x3F;
             ok(r);
         } else {
             static struct fapi_finfo fi;

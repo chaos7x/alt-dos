@@ -95,6 +95,10 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosNewSize(h, szp)  F2(FAPI_NEWSIZE, (h), (szp))    /* Zeiger auf unsigned long */
 #define DosQFSInfo(d, fi)   F2(FAPI_QFSINFO, (d), (fi))     /* struct fapi_fsinfo */
 #define DosSetFInfo(p, fi)  F2(FAPI_SETFINFO, (p), (fi))    /* struct fapi_finfo */
+#define DosHardLink(old, neu) fapi_call(FAPI_LINK, LNK_HARD, (unsigned short)(old), (unsigned short)(neu))
+#define DosSymLink(ziel, neu) fapi_call(FAPI_LINK, LNK_SYM, (unsigned short)(ziel), (unsigned short)(neu))
+#define DosReadLink(p, buf) fapi_call(FAPI_LINK, LNK_READ, (unsigned short)(p), (unsigned short)(buf))
+#define DosLinkCaps(p)      fapi_call(FAPI_LINK, LNK_CAPS, (unsigned short)(p), 0)
 #define DosSetDateTime(p)   F2(FAPI_SETDATETIME, (p), 0)    /* Datum, Uhrzeit (FAT) */
 #define DosLabel(d, out, nl) fapi_call(FAPI_LABEL, (d), (unsigned short)(out), (unsigned short)(nl))
 #define AudOpen(f)          F2(FAPI_AUDIO, AUD_OPEN, (unsigned short)(f))

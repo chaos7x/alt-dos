@@ -2964,6 +2964,12 @@ void __far ifs_shutdown(void)
 
 #define MARK(d) do { rd_drive = -1; if (VOL_OK(d)) mark_in_use(d); } while (0)
 
+void __far ifs_mark(int d)              /* fuer lnk_fapi (modfs.c)       */
+{
+    VLOCK(d);
+    MARK(d);
+}
+
 int __far ifs_create(int drive, const char *path, struct ifs_file __far *f)
 {
     VLOCK(drive);

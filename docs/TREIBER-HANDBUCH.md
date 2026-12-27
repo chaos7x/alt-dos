@@ -993,6 +993,7 @@ und `result` = `IFS_ERR`, `IFS_WP`, `IFS_FULL`, `IFS_EXIST`,
 | `IFSM_BMAP` (22h) | `f`, `sel:off`, `n` | `result` = Zahl der Stücke |
 | `IFSM_STATE` (23h) | `n` = 1 in Benutzung, 0 abmelden | |
 | `IFSM_PREALLOC` (24h) | `f`, `pos` = künftige Größe | nur ein Hinweis |
+| `IFSM_LINK` (25h) | `n` = `IFSL_HARD` (`path` neu, `path2` vorhanden, `de.name`), `IFSL_SYM` (`path` neu, `path2` Text), `IFSL_READ` (`path`), `IFSL_CAPS` | READ: `path2` = Text; CAPS: `result` = 1 harte, 2 symbolische Links (ab 6.8, DDI 1.6; Module ohne Links antworten mit Fehler) |
 
 - **Pfade** sind kanonisch und groß geschrieben: `\DIR\DATEI`, bis 260
   Zeichen. Beim Vergleich Groß und Klein gleich behandeln.

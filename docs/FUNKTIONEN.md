@@ -668,7 +668,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Verzeichnisse, Zeiten in UTC über `TZ`, `/RO`, `/UID:n /GID:n`;
   `docs/EXT-SCHREIBEN.md`), ext3 schreibend mit Journal (eine
   Transaktion je Auftrag, Datenmodus `ordered`, Linux spielt sie nach),
-  ext4 nur lesend – ein offenes Journal
+  ext4 nur lesend; symbolischen Links folgt es seit 6.8, auf ext2/ext3
+  lassen sich harte und symbolische anlegen (FM, `DosSymLink`), DIR
+  zeigt `<SYMLINK>` mit dem Ziel – ein offenes Journal
   nach einem Absturz unter Linux spielt das Modul beim Einhängen nach, `IFS=EXFAT.IFS` exFAT
   auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
   Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
@@ -1725,7 +1727,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Laufwerk, versteckte und System-Dateien wie bei mc ab Werk sichtbar
   (Alt+. schaltet sie ab und wieder an), Strg+O zeigt den Bildschirm der Sitzung, Befehlszeile unten
   (Tippen, Eingabe; Strg+Eingabe übernimmt den Namen), Maus (auch die
-  Knöpfe in den Dialogen), lange Namen
+  Knöpfe in den Dialogen), lange Namen; seit 6.8 Menüleiste (F9, Alt,
+  Maus), Sortieren mit Strg+F3–F7, Strg+U tauscht die Fenster, ░
+  kennzeichnet versteckte und System-Dateien, eingehängte Laufwerke
+  (MOUNT=, JOIN) sind vor Löschen und Verschieben geschützt, Links auf
+  ext2/ext3 anlegen und verfolgen
 - ANSI wie bei OS/2 fest in der Bildschirmausgabe (kein ANSI.SYS nötig):
   Cursor, Löschen, Farben; `ANSI [ON|OFF]` je Sitzung
 - Leere Disketten- und CD-Laufwerke melden „Laufwerk nicht bereit - keine
@@ -2502,6 +2508,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 115 | NetBIOS-Brücke (6.6) (intern) | `FAPI_NBQ` 73h, nur für den Dienst `NETBIOS.EXE`: BX = `NBQ_REG` 1 (anmelden, ein Prozess) / `NBQ_GET` 2 (nächsten Auftrag holen, wartet `timeout` ms ohne Kernelsperre; `NBQF_GONE` = Box beendet) / `NBQ_XFER` 3 (`len` Byte Box-Speicher bei `lin` <-> DX:`off`, `dir` 1 = in die Box) / `NBQ_DONE` 4 (NCB zurück in die Box, wartende Box läuft weiter) / `NBQ_DEL` 5, CX = `struct fapi_nbq` (Auftrag, Box, NCB-Kopie 64 Byte) → 0, FAPI_ERR_INUSE, FAPI_ERR_TIMEOUT, FAPI_ERR_INTR. Box-Seite: Modul ruft `VS_NBQ` (`NBQ_POST` mit BX für POST/`NBQ_WAIT`/`NBQ_GONE`/`NBQ_PROG`), `docs/NETBIOS-BOX.md` |
 | 116 | DosQFileInfo/DosSetFileInfo (6.7) | `FAPI_FHINFO` 74h, Datei-Info über das Handle (wie OS/2): BX = Handle, CX = `struct fapi_fhinfo` (`mask`, `attr`, `date`, `time` im FAT-Format, `size`), DX = 0 abfragen (Datum aus dem Verzeichnis bzw. das schon gesetzte, jetzige Größe) / 1 setzen (`mask` 1 Attribut, 2 Datum/Uhrzeit; das Dateisystem trägt es beim Schließen ein) → 0, FAPI_ERROR (kein Datei-Handle) |
 | 117 | DosCWait (6.7) | `FAPI_CWAIT` 75h, auf ein Kind warten (wie OS/2): BX = `struct fapi_cwait` (`pid` 0 = irgendeins, sonst PID; zurück `pid` und `rcab` = Rückgabewert, Bit 8 vom System abgebrochen), CX = 0 warten / `CW_NOWAIT` 1 → 0, FAPI_ERR_AGAIN (läuft noch), FAPI_ERR_INTR, FAPI_ERROR (kein solches Kind). Nur Kinder aus `DosExecPgm` mit `EXEC_BG`/`EXEC_DETACH` \| `EXEC_PID`; ohne Kernelsperre |
+| 118 | DosHardLink/DosSymLink/DosReadLink/DosLinkCaps (6.8) | `FAPI_LINK` 76h, Links auf ext2/ext3: BX = `LNK_HARD` 1 (CX = vorhandene Datei, DX = neuer Name) / `LNK_SYM` 2 (CX = Ziel, relativ zum Ort des Links oder absolut auf demselben Laufwerk, DX = neuer Name) / `LNK_READ` 3 (CX = Link, DX = Puffer `FAPI_PATHLEN` → Ziel) / `LNK_CAPS` 4 (CX = Pfad → Bits `LNKC_HARD` 1, `LNKC_SYM` 2: was sich dort anlegen lässt). DosFindEntry meldet Links mit `DIRA_LINK` (40h). Einzelheiten `docs/EXT-SCHREIBEN.md` „Links“ |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe/DosQNmPipeState | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`), 7 (6.8) Betriebsart setzen und alles über die Instanz abfragen (DX = `struct fapi_npstate`: nicht warten, Nachrichten als Bytestrom lesen, Vorgabefrist, Seite, Instanzen, Zustand). Seit 6.8 bei 0 außerdem DX \| 2 nur zum Diener, \| 4 nur zum Kunden, Bits 8–15 Höchstzahl der Instanzen. Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |

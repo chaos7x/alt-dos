@@ -188,6 +188,8 @@ struct st {
     FB            xb;
     char          comp[IFS_NAMELEN], alias[13];
     char          np[IFS_PATHLEN];
+    char          lt[IFS_PATHLEN];  /* Text eines Links                    */
+    char          lw[IFS_PATHLEN];  /* Weg hinter einem Link               */
 };
 static struct st st_tab[NSLOT];
 static struct st *S;
@@ -664,19 +666,66 @@ static int is_dir(void)
 
 /* Pfad "\A\B" -> ent (Inode in S->in); mode 1: S->np = Namen vom
    Datentraeger, 2: Kurznamen */
-static int walk(const char __far *path, int mode)
+#define W_FOLLOW 4                      /* auch dem letzten Teil folgen    */
+#define LINK_MAX 16                     /* Kette von Links (Schleifen)     */
+
+static int is_lnk(void)
 {
-    unsigned long dir;
-    unsigned i, k, p;
+    return (le16(S->in + I_MODE) & S_IFMT) == S_IFLNK;
+}
+
+/* Text des Links (Inode in S->in) nach S->lt: Codepage, '/' -> '\\'.
+   Ueberschreibt den Namen in S->ent. -> 0 oder -1 */
+static int link_text(void)
+{
+    const unsigned char __far *p;
+    unsigned long b;
+    unsigned l, i, j, k = 0, n;
+
+    if (le32(S->in + I_SIZE) > 511 || !le32(S->in + I_SIZE))
+        return -1;
+    l = (unsigned)le32(S->in + I_SIZE);
+    if (i_inline(S->in))
+        p = S->in + I_BLOCK;
+    else {
+        b = bmap(S->in, 0);
+        if (!b || b == 0xFFFFFFFFUL || rd(b << S->sh))
+            return -1;
+        p = dma();
+    }
+    for (i = 0; i < l; ) {
+        if (p[i] == '/') {
+            if (k >= IFS_PATHLEN - 1)
+                return -1;
+            S->lt[k++] = '\\';
+            i++;
+            continue;
+        }
+        for (j = i; j < l && p[j] != '/'; j++)
+            ;
+        take_name(p + i, j - i);
+        for (n = 0; n < S->ent.nlen; n++) {
+            if (k >= IFS_PATHLEN - 1)
+                return -1;
+            S->lt[k++] = S->ent.name[n];
+        }
+        i = j;
+    }
+    S->lt[k] = 0;
+    return 0;
+}
+
+/* wie walk, ab Verzeichnis dir. Symbolischen Links folgt der Weg wie
+   Linux: relativ zum Verzeichnis des Links, "/" = Stamm des Datentraegers.
+   Den Teilen aus einem Link gehoert kein Name in S->np (tl Zeichen) */
+static int walk_at(unsigned long dir, const char __far *path, int mode)
+{
+    unsigned i, k, p, tl = 0, at, hops = 0;
     int tilde;
 
-    S->ent.ino = ROOT_INO;
-    S->ent.nlen = 0;
-    S->ent.name[0] = 0;
-    S->parent = ROOT_INO;
-    S->np[0] = '\\';
-    S->np[1] = 0;
-    if (rd_inode(ROOT_INO, S->in, &S->in_no))
+    S->ent.ino = dir;
+    S->parent = dir;
+    if (rd_inode(dir, S->in, &S->in_no))
         return -1;
     for (i = 0; path[i] == '\\'; i++)
         ;
@@ -684,6 +733,7 @@ static int walk(const char __far *path, int mode)
         if (!is_dir())
             return -1;
         tilde = 0;
+        at = i;
         for (k = 0; path[i] && path[i] != '\\' && k < IFS_NAMELEN - 1; i++) {
             if (path[i] == '~')
                 tilde = 1;
@@ -693,12 +743,14 @@ static int walk(const char __far *path, int mode)
         while (path[i] == '\\')
             i++;
         dir = S->ent.ino;
+        if (S->comp[0] == '.' && (k == 1 || (k == 2 && S->comp[1] == '.' && dir == ROOT_INO)))
+            continue;                       /* nur aus Links: ".", "/.."  */
         if (find(dir, S->comp, k, 0) && (!tilde || find(dir, S->comp, k, 1)))
             return -1;
         S->parent = dir;
-        if (mode) {
+        if ((mode & 3) && at >= tl) {
             const char *nm = S->ent.name;
-            if (mode == 2) {
+            if ((mode & 3) == 2) {
                 make_alias((unsigned char *)S->ent.name, S->ent.nlen, S->ent.u, S->alias);
                 if (S->alias[0])
                     nm = S->alias;
@@ -711,8 +763,53 @@ static int walk(const char __far *path, int mode)
                 S->np[p++] = nm[k];
             S->np[p] = 0;
         }
+        if (is_lnk() && (path[i] || (mode & W_FOLLOW))) {
+            if (++hops > LINK_MAX || link_text())
+                return -1;
+            for (k = 0; S->lt[k]; k++)
+                ;
+            tl = i < tl ? k + 1 + tl - i : k;
+            if (path[i]) {                  /* Rest dahinter             */
+                if (k < IFS_PATHLEN - 1)
+                    S->lt[k++] = '\\';
+                for (p = i; path[p]; p++) {
+                    if (k >= IFS_PATHLEN - 1)
+                        return -1;
+                    S->lt[k++] = path[p];
+                }
+                S->lt[k] = 0;
+            }
+            for (k = 0; (S->lw[k] = S->lt[k]) != 0; k++)
+                ;
+            path = S->lw;
+            S->ent.ino = path[0] == '\\' ? ROOT_INO : dir;
+            if (rd_inode(S->ent.ino, S->in, &S->in_no))
+                return -1;
+            for (i = 0; path[i] == '\\'; i++)
+                ;
+        }
     }
     return 0;
+}
+
+static int walk(const char __far *path, int mode)
+{
+    S->ent.nlen = 0;
+    S->ent.name[0] = 0;
+    S->np[0] = '\\';
+    S->np[1] = 0;
+    return walk_at(ROOT_INO, path, mode);
+}
+
+/* dem Link in S->in (steht im Verzeichnis dir) bis zum Ende folgen */
+static int follow(unsigned long dir)
+{
+    unsigned k;
+    if (link_text())
+        return -1;
+    for (k = 0; (S->lw[k] = S->lt[k]) != 0; k++)
+        ;
+    return walk_at(S->lw[0] == '\\' ? ROOT_INO : dir, S->lw, W_FOLLOW);
 }
 
 /* ---- Dateien lesen ------------------------------------------------------ */
@@ -1901,7 +1998,7 @@ static int split_path(const char __far *p, const char __far *orig)
             return IFS_ERR;
     }
     S->nml = j;
-    if (walk(S->wp, 0) || !is_dir())
+    if (walk(S->wp, W_FOLLOW) || !is_dir())
         return IFS_ERR;
     for (i = 0; i < k; i++)                 /* walk braucht S->comp mit */
         S->comp[i] = p[l + 1 + i];
@@ -1941,6 +2038,11 @@ static int do_create(struct ifs_req __far *r)
         return IFS_ERR;
     dir = S->ent.ino;
     if (find_last(dir) == 0) {              /* vorhanden: auf 0 kuerzen */
+        if (is_lnk()) {                     /* Link: sein Ziel          */
+            if (follow(dir))
+                return IFS_ERR;
+            dir = S->parent;
+        }
         if (is_dir() || !(le16(S->in + I_MODE) & 0x80))
             return IFS_DENIED;
         ino = S->ent.ino;
@@ -2184,7 +2286,11 @@ static int do_rmdir(const char __far *path)
     unsigned off;
     unsigned prev;
 
-    if (walk(path, 0) || S->ent.ino == ROOT_INO || !is_dir())
+    if (walk(path, 0) || S->ent.ino == ROOT_INO)
+        return IFS_ERR;
+    if (is_lnk())                           /* Link auf ein Verzeichnis: */
+        return do_remove(path);             /* nur er selbst             */
+    if (!is_dir())
         return IFS_ERR;
     ino = S->ent.ino;
     dir = S->parent;
@@ -2265,6 +2371,13 @@ static int do_setinfo(struct ifs_req __far *r)
     unsigned long ino;
     if (walk(r->path, 0) || S->ent.ino == ROOT_INO)
         return IFS_ERR;
+    if (is_lnk()) {                         /* Links haben keine Attribute: */
+        if (!(r->n & 2))                    /* wer sie vor dem Loeschen     */
+            return 0;                       /* abstreift, meint nicht das   */
+        if (follow(S->parent))              /* Ziel. Die Zeit gilt dem Ziel */
+            return IFS_ERR;                 /* (COPY auf einen Link)        */
+        r->n = 2;
+    }
     ino = S->ent.ino;
     if (r->n & 1)
         set_ro(S->in, r->f.attr & ATTR_RO);
@@ -2273,6 +2386,91 @@ static int do_setinfo(struct ifs_req __far *r)
                  from_fat(((unsigned long)r->de.date << 16) | r->de.time));
     put_time(S->in, I_CTIME, I_CTIMEX, S->now);
     return wr_inode(ino, S->in) ? IFS_ERR : 0;
+}
+
+/* neuer Name fuer eine vorhandene Datei bzw. symbolischer Link (6.8) */
+static int do_link(struct ifs_req __far *r)
+{
+    unsigned long dir, ino = 0, b;
+    unsigned i, j, u, bs = 1u << S->bshift;
+    unsigned char ft = 7, *t;
+    int k;
+
+    if (r->n == IFSL_HARD) {
+        if (walk(r->path2, 0) || S->ent.ino == ROOT_INO)
+            return IFS_ERR;
+        if (is_dir())
+            return IFS_DENIED;
+        if (le16(S->in + I_LINKS) >= 32000)
+            return IFS_FULL;
+        ino = S->ent.ino;
+        if (!is_lnk())
+            ft = 1;
+    } else if (r->n != IFSL_SYM)
+        return IFS_ERR;
+    if (split_path(r->path, r->de.name))
+        return IFS_ERR;
+    dir = S->ent.ino;
+    if (find_last(dir) == 0)
+        return IFS_EXIST;
+    if (ino) {
+        k = dir_add(dir, ino, ft);
+        if (k)
+            return k;
+        return links_add(ino, 1) ? IFS_ERR : 0;
+    }
+    t = (unsigned char *)S->lt;             /* Text: UTF-8 mit '/'      */
+    for (i = j = 0; r->path2[i]; i++) {
+        u = cp2uni((unsigned char)r->path2[i]);
+        if (u == '\\')
+            u = '/';
+        if (u < ' ' || j > IFS_PATHLEN - 4)
+            return IFS_ERR;
+        if (u < 0x80)
+            t[j++] = (unsigned char)u;
+        else if (u < 0x800) {
+            t[j++] = (unsigned char)(0xC0 | (u >> 6));
+            t[j++] = (unsigned char)(0x80 | (u & 63));
+        } else {
+            t[j++] = (unsigned char)(0xE0 | (u >> 12));
+            t[j++] = (unsigned char)(0x80 | ((u >> 6) & 63));
+            t[j++] = (unsigned char)(0x80 | (u & 63));
+        }
+    }
+    if (!j)
+        return IFS_ERR;
+    ino = ino_alloc(dir, 0);
+    if (!ino)
+        return S->err ? IFS_ERR : IFS_FULL;
+    ino_init(S->in, 0xA1FF, 1);             /* lrwxrwxrwx               */
+    put32(S->in + I_SIZE, j);
+    if (j < 60)                             /* kurz: im Inode           */
+        for (i = 0; i < j; i++)
+            S->in[I_BLOCK + i] = t[i];
+    else {
+        b = blk_alloc(S->first_data + (udivmod(ino - 1, S->ipg) << S->bpgsh));
+        if (!b) {
+            ino_free(ino, 0);
+            return S->err ? IFS_ERR : IFS_FULL;
+        }
+        put32(S->in + I_BLOCK, b);
+        blocks_add(S->in, 1);
+        S->db_ino = 0;
+        mset0(S->db, bs);
+        for (i = 0; i < j; i++)
+            S->db[i] = t[i];
+        if (wr_blk(b, S->db))
+            return IFS_ERR;
+    }
+    if (wr_inode(ino, S->in))
+        return IFS_ERR;
+    S->in_no = ino;
+    k = dir_add(dir, ino, 7);
+    if (k) {
+        trunc_blocks(S->in, 0);
+        ino_free(ino, 0);
+    }
+    return k;
 }
 
 /* Superblock-Sektor (Byte 1024..1535 der Partition) aendern */
@@ -2425,6 +2623,8 @@ static int write_cmd(struct ifs_req __far *r)
         return do_setinfo(r);
     case IFSM_TRUNCATE:
         return do_truncate(r);
+    case IFSM_LINK:
+        return do_link(r);
     }
     return IFS_ERR;
 }
@@ -2992,6 +3192,7 @@ static unsigned char attr_of(void)
 static void request(void)
 {
     struct ifs_req __far *r = IREQ;
+    unsigned long dir;
     unsigned n;
     int k;
 
@@ -3019,7 +3220,8 @@ static void request(void)
         return;
     }
     if (r->cmd >= IFSM_CREATE && r->cmd != IFSM_SPACE && r->cmd != IFSM_BMAP &&
-        r->cmd != IFSM_STATE && r->cmd != IFSM_READ) {
+        r->cmd != IFSM_STATE && r->cmd != IFSM_READ &&
+        !(r->cmd == IFSM_LINK && r->n >= IFSL_READ)) {
         if (!S->rw) {
             r->result = (unsigned short)IFS_WP;
             S->busy = 0;
@@ -3043,7 +3245,7 @@ static void request(void)
         r->status = 0;
         break;
     case IFSM_OPEN:
-        if (walk(r->path, 0) || is_dir())
+        if (walk(r->path, W_FOLLOW) || is_dir())
             break;
         r->f.attr = attr_of();
         r->f.first = S->ent.ino;
@@ -3059,9 +3261,10 @@ static void request(void)
         do_read(r);
         break;
     case IFSM_READDIR:
-        if (walk(r->path, 0) || !is_dir())
+        if (walk(r->path, W_FOLLOW) || !is_dir())
             break;
-        if (nth(S->ent.ino, r->n))
+        dir = S->ent.ino;
+        if (nth(dir, r->n))
             break;
         copy_name(r->de.name, S->ent.name, IFS_NAMELEN);
         make_alias((unsigned char *)S->ent.name, S->ent.nlen, S->ent.u, S->alias);
@@ -3077,10 +3280,21 @@ static void request(void)
             n = S->ent.nlen;
             devhlp(DH_UNINOTE, n, (unsigned)S->ent.name, (unsigned)S->ent.u);
         }
+        if (is_lnk()) {                     /* Groesse und Zeit vom Ziel */
+            r->de.attr |= ATTR_LINK;
+            r->de.size = 0;
+            if (follow(dir) == 0) {
+                if (!is_dir())
+                    r->de.size = i_size(S->in);
+                mtime_fat(S->in);
+                r->de.date = g_date;
+                r->de.time = g_time;
+            }
+        }
         r->status = 0;
         break;
     case IFSM_ISDIR:
-        if (walk(r->path, 0) == 0 && is_dir())
+        if (walk(r->path, W_FOLLOW) == 0 && is_dir())
             r->status = 0;
         break;
     case IFSM_LABEL:
@@ -3116,6 +3330,16 @@ static void request(void)
         break;
     case IFSM_BMAP:
         do_bmap(r);
+        break;
+    case IFSM_LINK:                         /* IFSL_READ, IFSL_CAPS     */
+        if (r->n == IFSL_CAPS)
+            r->result = S->rw ? 3 : 0;
+        else {
+            if (walk(r->path, 0) || !is_lnk() || link_text())
+                break;
+            copy_name(r->path2, S->lt, IFS_PATHLEN);
+        }
+        r->status = 0;
         break;
     case IFSM_SPACE:
         r->f.size = S->nfree << (S->bshift - 10);   /* KB               */

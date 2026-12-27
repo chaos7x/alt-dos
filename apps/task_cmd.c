@@ -1029,6 +1029,19 @@ static unsigned join_at(const char *adir, const char *name)
     return 0;
 }
 
+static char cbuf[4096];
+
+/* Ziel eines symbolischen Links (ext2/ext3) -> cbuf */
+static int link_at(const char *adir, const char *name)
+{
+    char *p = cbuf + FAPI_PATHLEN;
+    scopy(p, adir, FAPI_PATHLEN);
+    if (slen(p) > 3)
+        scat(p, "\\", FAPI_PATHLEN);
+    scat(p, name, FAPI_PATHLEN);
+    return DosReadLink(p, cbuf) == 0;
+}
+
 /* "nicht bereit": Diskette, CD oder Wechselplatte? (Laufwerk d) */
 static void not_ready_d(unsigned d)
 {
@@ -1256,7 +1269,8 @@ static void dir_one(const char *d)
             dl_dirs++;
         else {
             dl_files++;
-            dl_total += e.size;
+            if (!(e.attr & DIRA_LINK))
+                dl_total += e.size;
         }
         if (bare) {                             /* DIR /B                */
             if (e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2])))
@@ -1312,6 +1326,8 @@ static void dir_one(const char *d)
             puts("    <JUNCTION>    ");
         else if (e.attr & 0x10)
             puts("    <DIR>         ");
+        else if (e.attr & DIRA_LINK)
+            puts("    <SYMLINK>     ");
         else
             put_num(e.size, 18);
         putc(' ');
@@ -1324,6 +1340,10 @@ static void dir_one(const char *d)
                 putc((char)('A' + jd - 1));
                 puts(":\\]");
             }
+        } else if ((e.attr & DIRA_LINK) && link_at(adir, e.name)) {
+            puts(" [");
+            puts(cbuf);
+            putc(']');
         }
         puts("\n");
         if (page && ++lines >= VioGetRows() - 1) {  /* eine Bildschirmseite */

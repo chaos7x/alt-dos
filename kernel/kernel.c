@@ -3868,7 +3868,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         if ((t = dev_name(canon)) != 0)
             return dev_open(t);
-        if ((a2 & 3) ? in_use(d, canon, 0) : open_for_write(d, canon))
+        if (((a2 & 3) ? in_use(d, canon, 0) : open_for_write(d, canon)) ||
+            mod_same(d, canon, a2 & 3))
             return FAPI_ERR_INUSE;
         k = of_alloc();
         if (k < 0)
@@ -3900,7 +3901,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return dev_open(t);
         if (res_name(canon))
             return FAPI_ERR_DENIED;             /* CON, COM5 ... als Datei */
-        if (in_use(d, canon, 0))
+        if (in_use(d, canon, 0) || mod_same(d, canon, 1))
             return FAPI_ERR_INUSE;
         k = of_alloc();
         if (k < 0)
@@ -3978,7 +3979,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (user_str(usel, a1, buf, sizeof(buf)) ||
             resolve(current, buf, &d, canon))
             return FAPI_ERROR;
-        if (fn != FAPI_MKDIR && in_use(d, canon, fn == FAPI_RMDIR))
+        if (fn != FAPI_MKDIR && (in_use(d, canon, fn == FAPI_RMDIR) ||
+                                 fn == FAPI_DELETE && mod_same(d, canon, 1)))
             return FAPI_ERR_INUSE;
         if (fn == FAPI_MKDIR && res_name(canon))
             return FAPI_ERR_DENIED;
@@ -4678,6 +4680,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         de.sname[0] = 0;                        /* IFS-Module kennen es nicht */
         if (resolve(current, buf, &d, canon) || ifs_readdir(d, canon, a2, &de))
             return FAPI_ERROR;
+        if (usel == KDATA)
+            de.attr &= ~DIRA_LINK;              /* DOS-Box: unbekannt    */
         if (!ln && de.sname[0])                 /* altes Programm: 8.3   */
             scopy(de.name, de.sname, sizeof(de.sname));
         far_copy(usel, a1, KDATA, (unsigned)&de, dl);
@@ -5054,6 +5058,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return ufs_fapi(usel, a1, a2, a3);
     case FAPI_NBQ:                              /* NetBIOS der Boxen (nbq.c) */
         return nbq_fapi(usel, a1, a2, a3);
+    case FAPI_LINK:                             /* Links (modfs.c)        */
+        return lnk_fapi(usel, a1, a2, a3);
     case FAPI_SEM:                              /* Semaphoren (sem.c)     */
         return sem_fapi(usel, a1, a2, a3);
     case FAPI_SHRSEG:                           /* gemeinsame Segmente    */
@@ -7390,6 +7396,17 @@ static void set_orig(const char *p)
     for (k = 0; b[k] && k < IFS_NAMELEN - 1; k++)
         ifs_orig[k] = b[k];
     ifs_orig[k] = 0;
+}
+/* Pfad eines Programms fuer modfs.c: Text nach out; mit d aufgeloest,
+   letzter Teil in Originalschreibung nach ifs_orig */
+int __far kf_upath(unsigned usel, unsigned off, int *d, char *out)
+{
+    if (user_str(usel, off, d ? fi_buf : out, IFS_PATHLEN))
+        return -1;
+    if (!d)
+        return 0;
+    set_orig(fi_buf);
+    return resolve(current, fi_buf, d, out);
 }
 char protshell[FAPI_ARGLEN] = "CMD.EXE /P";   /* PROTSHELL=   */
 

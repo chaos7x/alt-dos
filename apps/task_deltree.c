@@ -96,7 +96,9 @@ void main(void)
             continue;
         }
         if (!has_wild(path)) {
-            if (is_dir(path))
+            if (DosReadLink(path, dir) == 0)
+                remove_one(path, 0);        /* Link: nicht sein Ziel      */
+            else if (is_dir(path))
                 remove_one(path, 0x10);
             else if (!FAPI_FAILED(n = DosOpen(path))) {
                 DosClose(n);

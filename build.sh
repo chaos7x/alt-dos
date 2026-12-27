@@ -567,6 +567,10 @@ wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/reftest.o tests/sdk/refte
 wlink $ALINK name $B/reftest.bin option map=$B/reftest.map file $B/crt0.o file $B/reftest.o \
       library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true
 mkfx $B/stub.bin $B/reftest.bin $B/reftest.map $B/reftest.exe
+wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/linktest.o tests/sdk/linktest.c   # ext-Links
+wlink $ALINK name $B/linktest.bin option map=$B/linktest.map file $B/crt0.o file $B/linktest.o \
+      library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true
+mkfx --lfn $B/stub.bin $B/linktest.bin $B/linktest.map $B/linktest.exe
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/guitest.o tests/sdk/guitest.c
 wlink $ALINK name $B/guitest.bin option map=$B/guitest.map file $B/crt0.o file $B/guitest.o \
       library $B/sdk/atgui.lib library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true

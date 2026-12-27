@@ -52,7 +52,7 @@ die Klassen unten setzen darauf auf.
 
 **Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
 `DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
-mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.4).
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.6).
 Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
@@ -447,7 +447,11 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
   danach wie immer Nullen bis `pos`. HPFS.IFS belegt einen freien Lauf
   gleich, EXFAT.IFS (nur `EXFAT_RW`) stellt seinen Belegungszeiger
   darauf, FAT im Kernel ebenso (`fat_prealloc`); EXT.IFS und
-  ISO9660.IFS kennen es nicht (Fehler, wird übergangen). Abnehmer: SYS
+  ISO9660.IFS kennen es nicht (Fehler, wird übergangen). Zweiter
+  Nachtrag (6.8, 27.12.2026): `LINK` 25h – harte und symbolische Links
+  anlegen, lesen, Fähigkeit melden (`IFSL_*`) –, dazu in `READDIR` das
+  Attribut `ATTR_LINK` 40h. Module ohne Links antworten mit Fehler, der
+  Kernel meldet dann „kann keine“. Abnehmer von `PREALLOC`: SYS
   für `ATDOS.SYS`.
 - **Unbekannte Aufträge** (die Versionsregel dieser Klasse): Der Kernel
   setzt vor jedem Aufruf `status` = 1 und in `result` die Antwort für

@@ -53,6 +53,8 @@ Anschlüsse, Netzlaufwerke, Dateien aus dem Datei-Manager auf Programme
 ziehen (27.12.2026, `docs/WIN16-TEST.md` „Lücken bis zur 6.8“).
 Das Terminal der Oberfläche verbindet auch über SSH und Telnet und merkt
 sich Verbindungen (27.12.2026, `docs/GUI-NATIV.md` „Zubehör 6.8“).
+Der Dateimanager FM hat eine Menüleiste, und auf ext2/ext3 folgt AT-DOS Links
+und legt sie an (27.12.2026, `docs/WERKZEUGE.md`, `docs/EXT-SCHREIBEN.md`).
 
 AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen

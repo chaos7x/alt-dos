@@ -853,7 +853,8 @@ Microsofts exFAT-Spezifikation von 2019), kein fremder Code:
   Stand davor; seit 12.12.2026 spielt es nach (`docs/EXT-SCHREIBEN.md`
   Stufe 2). Nur der Besitzer zählt für „schreibgeschützt“
   (Schreibbit fehlt), Namen mit `.` vorn sind versteckt, ein
-  symbolischer Verweis erscheint als kleine Datei mit dem Ziel.
+  symbolischer Verweis erschien bis 6.7 als kleine Datei mit dem Ziel,
+  seit 6.8 folgt das Modul ihm (`docs/EXT-SCHREIBEN.md` „Links“).
   Zeiten über 2038 (12.12.2026): ext speichert Sekunden seit 1970 als
   vorzeichenbehaftete 32 Bit; Inodes ab 256 Byte tragen in
   `i_mtime_extra` zwei Bits Epoche (bis 2446). Das Modul wertet sie aus

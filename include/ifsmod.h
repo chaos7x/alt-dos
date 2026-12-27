@@ -28,6 +28,10 @@
 #define ATTR_HIDDEN 0x02
 #define ATTR_SYSTEM 0x04
 #define ATTR_DIR    0x10
+#define ATTR_LINK   0x40                /* nur READDIR (6.8): symbolischer Link.
+                                           Zeigt er auf ein Verzeichnis, ohne
+                                           ATTR_DIR und mit Groesse 0: wer
+                                           Baeume durchlaeuft, bleibt draussen */
 
 struct ifs_file {
     unsigned char  drive;
@@ -113,6 +117,14 @@ struct ifs_dirent {
                                        pos (DosNewSize); belegt das Modul
                                        schon, gehoert es zur Datei.
                                        Unbekannt -> Fehler, wird ignoriert */
+#define IFSM_LINK       0x25        /* n = IFSL_* (6.8, ext2/ext3)         */
+#define IFSL_HARD       1           /* path = neuer Name (de.name wie bei
+                                       CREATE), path2 = vorhandene Datei   */
+#define IFSL_SYM        2           /* path = neuer Name, path2 = Text des
+                                       Links ("..\\X", "\\X" = ab Stamm)   */
+#define IFSL_READ       3           /* path -> path2 = Text des Links      */
+#define IFSL_CAPS       4           /* -> result: 1 harte, 2 symbolische
+                                       Links lassen sich anlegen           */
 
 struct ifs_req {
     unsigned char  cmd;             /* IFSM_*                              */
@@ -129,7 +141,7 @@ struct ifs_req {
     /* ab 6.6 */
     unsigned long  start;           /* erster Sektor der Partition (0: CD) */
     unsigned long  psize;           /* PROBE: Sektoren der Partition       */
-    char           path2[IFS_PATHLEN];  /* MOVE: Ziel                      */
+    char           path2[IFS_PATHLEN];  /* MOVE: Ziel, LINK: siehe dort    */
     unsigned long  ftime;           /* schreibende Auftraege: jetzt, FAT-
                                        Datum << 16 | Uhrzeit             */
 };
