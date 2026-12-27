@@ -249,6 +249,12 @@ void main(void)
         puts("Startf\x84hig sind nur FAT16-/FAT32-/HPFS-/ext-/exFAT-Partitionen und Disketten.\r\n");
         DosExit(1);
     }
+#ifdef FAPI32
+    if (fi.flags & FSI_REMOVABLE) {
+        puts("Startdisketten legt die 7.x noch nicht an.\n");
+        DosExit(1);
+    }
+#endif
     if ((fi.flags & FSI_REMOVABLE) && !ex) {
         mk(ddir, dst, "");
         if (!FAPI_FAILED(DosFindEntry(&e, 0, ddir))) {

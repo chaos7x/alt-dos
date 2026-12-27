@@ -4,7 +4,7 @@
 leeren Partitionen einrichten, danach allein von ihr starten.
 
   fmtboot.py bauverzeichnis [qemu-Schalter]"""
-import atexit, os, shutil, struct, subprocess, sys
+import atexit, os, re, shutil, struct, subprocess, sys
 from qemutty import Maschine, anschluss
 
 bau, rest = sys.argv[1], sys.argv[2:]
@@ -97,7 +97,7 @@ def cmd(line, want, sek=30):
 shutil.copy(bau + '/atdos7-hd.img', C)
 lage = platte()
 an([C, D], bis=r'D: nicht formatiert, 39 MB(.|\n)*E: nicht formatiert(.|\n)*F: nicht formatiert')
-if 'G:' in v.text():
+if re.search(r'^G: (?!CD )', v.text(), re.M):      # G: ist das leere CD-Laufwerk von QEMU
     v.fehler('die fremde Partition hat einen Buchstaben')
 v.wait(P, 'Start', 40)
 cmd('dir d:', r'nicht formatiert[^>]*\n' + P)
@@ -106,7 +106,7 @@ cmd('label d:x', r'Ungültiges Laufwerk[^>]*\n' + P)
 cmd('chkdsk d:', r'RAW[^>]*\n' + P)
 cmd('format', r'Laufwerksangabe fehlt[^>]*\n' + P)
 cmd('format c: /q', r'Startlaufwerk kann nicht[^>]*\n' + P)
-cmd('format g:', r'Ungültiges Laufwerk[^>]*\n' + P)
+cmd('format h:', r'Ungültiges Laufwerk[^>]*\n' + P)
 cmd('format d: /fs:ntfs', r'noch nicht anlegen[^>]*\n' + P)
 cmd('format d: /fs:fat12', r'Formatierung durchführen ' + J)
 v.keys('n')

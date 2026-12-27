@@ -13,6 +13,7 @@
 static uint32_t *map;
 static uint32_t words, hint;            /* unter hint ist nichts frei */
 static uint32_t nfree, ntotal, low;
+uint32_t pmem_dma;
 
 static __init uint64_t mem_base(const struct boot_mem *m)
 {
@@ -73,6 +74,8 @@ __init void pmem_init(const struct bootinfo *bi, uint32_t limit)
             continue;
         if (e > limit)
             e = limit;
+        if (b <= DMA_AREA && e >= DMA_AREA + DMA_AREA_SIZE)
+            pmem_dma = DMA_AREA;
         if (b < 0x100000) {
             low += (uint32_t)(e < 0x100000 ? e - b : 0x100000 - b);
             b = 0x100000;

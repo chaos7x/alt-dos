@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - gemeinsamer Teil der Platten mit DMA (dma.h) */
+ * AT-DOS 7.x - gemeinsamer Teil der Platten mit DMA (dma.h) und die
+ * CD-Laufwerke darauf */
 #include "dma.h"
 
 void irqwait_init(struct irqwait *w, unsigned irq, void (*fn)(void *),
@@ -68,9 +69,12 @@ static int xfer(struct blkdev *b, int op, uint32_t lba, uint32_t n,
             }
             k += m;
         }
-        while ((r = d->go(d, op, lba, k, s, ns)) != 0 && ++tries < 3)
+        while ((r = b->changed ? -1 : d->go(d, op, lba, k, s, ns)) != 0 &&
+               !b->changed && ++tries < 3)
             ;
-        if (r) {
+        if (r && b->changed)            /* anderer oder kein Datentraeger */
+            r = NK_E_IO;
+        else if (r) {
             kprintf("%s: ab Sektor %u nicht %s (Fehler %02x)\n", b->name,
                     (unsigned)lba, op == D_READ ? "lesbar" : "beschreibbar",
                     d->err);
@@ -106,11 +110,110 @@ static int dma_flush(struct blkdev *b)
     return r ? NK_E_IO : 0;
 }
 
-void dma_add(struct dmadev *d, uint64_t sectors, const char *what)
+static void setup(struct dmadev *d)
 {
     d->b.read = dma_read;
     d->b.write = dma_write;
     d->b.flush = dma_flush;
+}
+
+/* --- CD-Laufwerke ------------------------------------------------------- */
+
+/* Paket schicken, notfalls nach dem Grund eines Fehlers fragen. Laufwerk
+ * gesperrt; n Byte Antwort in c->buf */
+static int packet(struct cdrom *c, const uint8_t *cdb, const struct dmaseg *s,
+                  unsigned ns)
+{
+    static const uint8_t ask[12] = { 3, 0, 0, 0, 18 };  /* REQUEST SENSE */
+    struct dmaseg a = { hal_v2p(c->buf), 18 };
+    int r;
+
+    c->sense = 0;
+    r = c->packet(c, cdb, s, ns, 15000);
+    if (r == 1 && c->sense) {
+        if (c->packet(c, ask, &a, 1, 5000))
+            return -1;
+        c->key = c->buf[2] & 15;
+        c->asc = c->buf[12];
+    }
+    if (r)
+        c->m.err = r < 0 ? 0xFF : (uint8_t)(c->key << 4);
+    /* 28h: neue CD, 3Ah: keine mehr */
+    if (r == 1 && ((c->key == 6 && c->asc == 0x28) || c->asc == 0x3A))
+        c->m.b.changed = 1;
+    return r;
+}
+
+static int cd_go(struct dmadev *d, int op, uint32_t lba, uint32_t n,
+                 const struct dmaseg *s, unsigned ns)
+{
+    uint32_t at = lba >> 2;
+    uint8_t cdb[12] = { 0x28, 0, (uint8_t)(at >> 24), (uint8_t)(at >> 16),
+                        (uint8_t)(at >> 8), (uint8_t)at, 0, 0, (uint8_t)(n >> 2) };
+    if (op != D_READ)
+        return op == D_FLUSH ? 0 : -1;
+    if ((lba | n) & 3)
+        return -1;
+    return packet((struct cdrom *)d, cdb, s, ns) ? -1 : 0;
+}
+
+static int cd_media(struct blkdev *b)
+{
+    static const uint8_t test[12] = { 0 }, size[12] = { 0x25 };
+    struct cdrom *c = (struct cdrom *)b;
+    struct dmaseg a = { hal_v2p(c->buf), 8 };
+    uint64_t end = hal_clock() + hal_ms(20000);
+    int r, leer = 0;
+
+    if (!b->changed && hal_clock() - c->seen < hal_ms(1000))
+        return 0;
+    for (;;) {
+        mutex_lock(c->m.lock);
+        r = packet(c, test, 0, 0);
+        mutex_unlock(c->m.lock);
+        if (!r || r < 0 || hal_clock() > end)
+            break;
+        if (c->asc == 0x3A) {           /* leer; nach einem Wechsel sagen */
+            if (leer++)                 /* das manche erst einmal auch    */
+                break;                  /* mit neuer CD (QEMU)            */
+        } else if (c->key == 2)         /* laeuft noch an                    */
+            thread_sleep(100);
+        else if (c->key != 6)
+            break;
+    }
+    c->seen = hal_clock();
+    if (r) {
+        b->changed = 1;
+        return r < 0 ? NK_E_IO : NK_E_NOMEDIA;
+    }
+    if (!b->changed)
+        return 0;
+    mutex_lock(c->m.lock);
+    r = packet(c, size, &a, 1);
+    mutex_unlock(c->m.lock);
+    b->changed = 1;
+    if (r || c->buf[6] != 8)            /* 2048 Byte je Block, sonst Ton */
+        return NK_E_FORMAT;
+    b->sectors = (((uint32_t)c->buf[0] << 24 | (uint32_t)c->buf[1] << 16 |
+                   (uint32_t)c->buf[2] << 8 | c->buf[3]) + 1) << 2;
+    return 0;
+}
+
+void cd_add(struct cdrom *c, const char *what)
+{
+    setup(&c->m);
+    c->m.go = cd_go;
+    c->m.b.media = cd_media;
+    c->m.b.kind = BK_CD;
+    c->m.b.ro = 1;
+    c->m.b.changed = 1;
+    kprintf("%s: %s\n", c->m.b.name, what);
+    blk_add(&c->m.b);
+}
+
+void dma_add(struct dmadev *d, uint64_t sectors, const char *what)
+{
+    setup(d);
     d->b.sectors = sectors >> 32 ? 0xFFFFFFFFUL : (uint32_t)sectors;
     kprintf("%s: %s, %u MB%s%s\n", d->b.name, what,
             (unsigned)(sectors >> 11), d->b.ro ? ", nur lesbar" : "",

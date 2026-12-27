@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - IDE-Platten an den beiden ueblichen Kanaelen
+ * AT-DOS 7.x - IDE-Platten und CD-Laufwerke an den beiden ueblichen Kanaelen
  *
  * PIO mit Interrupt: waehrend die Platte sucht, laufen andere Threads. Nach
  * jedem Wecken zaehlt trotzdem der Status; bleibt der Interrupt dreimal aus,
  * obwohl das Geraet fertig ist, fragt der Kanal nur noch ab. Verfahren und
  * Erkennung wie IDE.SYS der 6.x (drivers/ide.c), neu geschrieben. LBA28 oder
  * CHS mit der Geometrie, die das BIOS eingestellt hat. DMA kommt spaeter. */
-#include "fs.h"
-#include "nkapi.h"
+#include "dma.h"
 #include "hal_io.h"
 
 #define R_ERROR   1
@@ -46,6 +45,11 @@ struct unit {
     uint16_t cyls, heads, spt;
 };
 
+struct cdunit {
+    struct cdrom cd;                    /* muss vorn stehen */
+    struct unit u;                      /* nur c und sel */
+};
+
 static void ide_irq(void *arg)
 {
     struct chan *c = arg;
@@ -77,7 +81,8 @@ static int wait_status(struct chan *c, uint8_t want, uint32_t ms, int irq)
                 c->miss = 0;
             else {
                 s = inb(c->ctl);
-                if (!(s & ST_BSY) && s & (want | ST_ERR) && ++c->miss == 3) {
+                if (!(s & ST_BSY) && (!want || s & (want | ST_ERR)) &&
+                    ++c->miss == 3) {
                     c->poll = 1;
                     kprintf("IDE: IRQ %u bleibt aus, Abfrage statt "
                             "Interrupt\n", c->irq);
@@ -279,26 +284,144 @@ static int ide_flush(struct blkdev *b)
     return r;
 }
 
+/* --- CD-Laufwerke (ATAPI) ----------------------------------------------- */
+
+/* Ein Paket schicken. Das Laufwerk sagt je Stueck, wie viele Byte es gerade
+ * liefert. cdrom.c haelt die Sperre des Kanals. */
+static int ide_packet(struct cdrom *cd, const uint8_t *cdb,
+                      const struct dmaseg *s, unsigned ns, uint32_t ms)
+{
+    struct unit *u = &((struct cdunit *)cd)->u;
+    struct chan *c = u->c;
+    uint16_t p = c->base;
+    uint32_t at = 0, n, k;
+    int st;
+
+    if (pick(u, 0) < 0)
+        goto weg;
+    outb((uint16_t)(p + R_ERROR), 0);   /* ohne DMA */
+    outb((uint16_t)(p + R_CYL_LO), 0);
+    outb((uint16_t)(p + R_CYL_HI), 0x80);       /* hoechstens 32 KB je Stueck */
+    outb((uint16_t)(p + R_CMD), 0xA0);
+    settle(c);
+    st = wait_status(c, ST_DRQ, 5000, 0);       /* oft ohne Interrupt */
+    if (st < 0)
+        goto weg;
+    if (!(st & ST_DRQ)) {
+        cd->sense = 1;
+        return 1;
+    }
+    event_reset(&c->ev);
+    outsw(p, cdb, 6);
+    settle(c);
+    for (;;) {
+        st = wait_status(c, 0, ms, 1);
+        if (st < 0)
+            goto weg;
+        if (!(st & ST_DRQ))
+            break;
+        n = inb((uint16_t)(p + R_CYL_LO)) |
+            (uint32_t)inb((uint16_t)(p + R_CYL_HI)) << 8;
+        event_reset(&c->ev);
+        n = (n + 1) & ~1UL;
+        while (n && ns) {
+            k = s->len - at < n ? s->len - at : n;
+            insw(p, (char *)hal_p2v(s->phys) + at, k >> 1);
+            n -= k;
+            at += k;
+            if (at == s->len) {
+                at = 0;
+                s++;
+                ns--;
+            }
+        }
+        for (; n; n -= 2)               /* mehr als bestellt */
+            inw(p);
+        settle(c);
+    }
+    if (st & (ST_ERR | ST_DF)) {
+        cd->sense = 1;
+        return 1;
+    }
+    return 0;
+weg:
+    reset(u);
+    return -1;
+}
+
+/* Bezeichnung aus IDENTIFY nach m[41] */
+static void model_of(char *m, const uint16_t *id)
+{
+    uint32_t i;
+    for (i = 0; i < 40; i += 2) {
+        m[i] = (char)(id[27 + i / 2] >> 8);
+        m[i + 1] = (char)id[27 + i / 2];
+    }
+    for (i = 40; i && (m[i - 1] == ' ' || !m[i - 1]); i--)
+        ;
+    m[i] = 0;
+}
+
+/* Nicht jedes ATAPI-Laufwerk zeigt noch seine Signatur: das BIOS hat mit der
+ * Platte daneben gearbeitet. Also fragen; wo nichts ist, bleibt Status 0. */
+static void probe_cd(struct chan *c, unsigned dev, uint16_t *id)
+{
+    struct cdunit *d;
+    char model[41];
+    int s;
+
+    outb((uint16_t)(c->base + R_CMD), 0xA1);    /* IDENTIFY PACKET DEVICE */
+    settle(c);
+    if (!inb(c->ctl))
+        return;
+    s = wait_status(c, ST_DRQ, 3000, 0);
+    if (s < 0 || !(s & ST_DRQ))
+        return;
+    insw(c->base, id, 256);
+    /* Paketgeraet, CD, 12 Byte je Paket */
+    if ((id[0] & 0xDF03) != 0x8500 || !(d = kmalloc(sizeof *d)))
+        return;
+    memset(d, 0, sizeof *d);
+    d->u.c = c;
+    d->u.sel = (uint8_t)(0xA0 | dev << 4);
+    d->cd.m.lock = &c->lock;
+    d->cd.m.maxsec = 128;
+    d->cd.m.maxseg = DMA_SEGS;
+    d->cd.packet = ide_packet;
+    ksnprintf(d->cd.m.b.name, sizeof d->cd.m.b.name, "CD IDE %u",
+              (c == chan + 1) * 2 + dev);
+    model_of(model, id);
+    cd_add(&d->cd, model);
+}
+
 static void probe(struct chan *c, unsigned dev, uint16_t *id)
 {
     struct unit *u;
     uint16_t p = c->base;
     char model[41];
-    uint32_t n, i;
+    uint32_t n;
     int s;
 
     outb((uint16_t)(p + R_DRIVE), (uint8_t)(0xA0 | dev << 4));
     settle(c);
     s = inb(c->ctl);
-    if (s == 0xFF || s == 0x7F || !s || wait_status(c, 0, 5000, 0) < 0)
+    if (!s) {                           /* nach dem Reset so bei ATAPI */
+        probe_cd(c, dev, id);
+        return;
+    }
+    if (s == 0xFF || s == 0x7F || wait_status(c, 0, 5000, 0) < 0)
         return;
     outb((uint16_t)(p + R_CMD), 0xEC);  /* IDENTIFY DEVICE */
     settle(c);
     if (!inb(c->ctl))
         return;
     s = wait_status(c, ST_DRQ, 5000, 0);
-    if (s < 0 || !(s & ST_DRQ))
-        return;                         /* CD-ROM (ATAPI) oder WD1003 */
+    if (s < 0)
+        return;
+    if (!(s & ST_DRQ)) {                /* CD-Laufwerk oder WD1003 */
+        probe_cd(c, dev, id);
+        return;
+    }
     insw(p, id, 256);
     if (id[0] & 0x8000 || !(u = kmalloc(sizeof *u)))
         return;
@@ -337,13 +460,7 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
     u->b.flush = ide_flush;
     u->b.sectors = n;
     ksnprintf(u->b.name, sizeof u->b.name, "IDE %u", (c == chan + 1) * 2 + dev);
-    for (i = 0; i < 40; i += 2) {
-        model[i] = (char)(id[27 + i / 2] >> 8);
-        model[i + 1] = (char)id[27 + i / 2];
-    }
-    for (i = 40; i && (model[i - 1] == ' ' || !model[i - 1]); i--)
-        ;
-    model[i] = 0;
+    model_of(model, id);
     kprintf("%s: %s, %u MB, %s, %u Sektoren je Interrupt\n", u->b.name, model,
             (unsigned)(n >> 11), u->lba ? "LBA" : "CHS", u->multi);
     blk_add(&u->b);

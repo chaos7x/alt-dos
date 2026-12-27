@@ -19,13 +19,23 @@ static void wr32(uint8_t *p, uint32_t n)
     wr16(p + 2, n >> 16);
 }
 
+/* Disketten: danach gehen auch Systeme, die den BPB nicht lesen */
+static const struct {
+    uint16_t sectors;
+    uint8_t spc, root, media;           /* root: Sektoren */
+} disks[] = {
+    { 720, 2, 7, 0xFD }, { 1440, 2, 7, 0xF9 }, { 2400, 1, 14, 0xF9 },
+    { 2880, 1, 14, 0xF0 }, { 5760, 2, 15, 0xF0 },
+};
+
 /* Lage der Teile fuer f->bits und f->spc; 0 = passt nicht */
 static int layout(struct fmt *f)
 {
     uint32_t n, need, meta;
     unsigned sh = (unsigned)__builtin_ctzl(f->spc);
     f->res = f->bits == 32 ? 32 : 1;
-    f->root_n = f->bits == 32 ? 0 : 32;         /* 512 Eintraege */
+    if (!f->floppy)
+        f->root_n = f->bits == 32 ? 0 : 32;     /* 512 Eintraege */
     for (f->per = 1;; f->per = need) {
         meta = f->res + f->root_n + 2 * f->per;
         if (meta >= f->sectors)
@@ -83,6 +93,20 @@ const char *fmt_plan(struct fmt *f)
 {
     unsigned want = f->bits;
     f->nclus = 0;
+    f->media = 0xF8;
+    if (f->floppy) {
+        unsigned i;
+        for (i = 0; i < sizeof disks / sizeof *disks; i++)
+            if (disks[i].sectors == f->sectors && (!want || want == 12)) {
+                f->bits = 12;
+                f->spc = disks[i].spc;
+                f->root_n = disks[i].root;
+                f->media = disks[i].media;
+                layout(f);
+                return 0;
+            }
+        return "Auf Disketten geht nur FAT12.\n";
+    }
     if (!want) {
         f->bits = 16;                   /* bis 2 GB */
         if (plan(f))
@@ -188,7 +212,7 @@ static void boot_sector(const struct fmt *f)
         wr16(b + 19, f->sectors);
     else
         wr32(b + 32, f->sectors);
-    b[21] = 0xF8;
+    b[21] = f->media;
     wr16(b + 24, f->spt);
     wr16(b + 26, f->heads);
     wr32(b + 28, f->hidden);
@@ -199,7 +223,7 @@ static void boot_sector(const struct fmt *f)
         b[50] = 6;                      /* Kopie des Bootsektors */
     } else
         wr16(b + 22, f->per);
-    x[0] = 0x80;
+    x[0] = f->floppy ? 0 : 0x80;
     x[2] = 0x29;
     wr32(x + 3, f->serial);
     name(x + 7, *f->label ? f->label : "NO NAME");
@@ -227,11 +251,11 @@ const char *fmt_fat(struct fmt *f)
     }
     memset(sec, 0, 512);                /* sauber abgemeldet */
     if (f->bits == 32) {
-        wr32(sec, 0x0FFFFFF8);
+        wr32(sec, 0x0FFFFF00 | f->media);
         wr32(sec + 4, 0x0FFFFFFF);
         wr32(sec + 8, 0x0FFFFFFF);
     } else
-        wr32(sec, f->bits == 16 ? 0xFFFFFFF8 : 0x00FFFFF8);
+        wr32(sec, (f->bits == 16 ? 0xFFFFFF00 : 0x00FFFF00) | f->media);
     if (fmt_write(f->res, 1, sec) || fmt_write(f->res + f->per, 1, sec))
         return wr;
     if (!f->quick && surface(f))

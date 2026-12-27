@@ -80,7 +80,7 @@ unsigned lib_err(int32_t r)
         [-NK_E_NOTFOUND] = 2, [-NK_E_FORMAT] = 193, [-NK_E_DENIED] = 5,
         [-NK_E_INTR] = 95, [-NK_E_IO] = 30, [-NK_E_EXISTS] = 80,
         [-NK_E_FULL] = 112, [-NK_E_BUSY] = 32, [-NK_E_NOTEMPTY] = 5,
-        [-NK_E_VOLUME] = 17, [-NK_E_PIPE] = 109,
+        [-NK_E_VOLUME] = 17, [-NK_E_PIPE] = 109, [-NK_E_NOMEDIA] = 21,
     };
     if (r >= 0)
         return (unsigned)r;

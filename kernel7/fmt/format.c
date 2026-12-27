@@ -3,7 +3,8 @@
  *
  *   FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/FS:Dateisystem]
  *
- * Bisher nur FAT und nur Festplatten. ERRORLEVEL: 0 gut, 3 abgebrochen oder
+ * Bisher nur FAT. Disketten muessen Spuren haben (sind heute immer
+ * vorformatiert), die legt es nicht an. ERRORLEVEL: 0 gut, 3 abgebrochen oder
  * Fehler, 4 falscher Aufruf. */
 #include "mkfat.h"
 #include "fapi32.h"
@@ -175,6 +176,11 @@ void main(void)
         stop(3, "Das Startlaufwerk kann nicht formatiert werden.\n");
     if (DosQFSInfo(drive, &fi))
         stop(3, "Ung\x81ltiges Laufwerk.\n");
+    if (fi.flags & FSI_NOMEDIA)
+        stop(3, "Laufwerk nicht bereit - kein Datentr\x84ger eingelegt.\n");
+    f.floppy = (fi.flags & FSI_REMOVABLE) != 0;
+    if (f.floppy && sys)
+        stop(3, "Startdisketten legt die 7.x noch nicht an.\n");
     if (fi.flags & FSI_READONLY)
         stop(3, "Der Datentr\x84ger ist schreibgesch\x81tzt.\n");
     DosQGeometry(drive, &heads, &spt);
@@ -195,7 +201,8 @@ void main(void)
         stop(3, e);
 
     if (!bk) {
-        letter("ACHTUNG: ALLE DATEN AUF DEM LAUFWERK ", ": GEHEN VERLOREN!\n");
+        letter(f.floppy ? "ACHTUNG: ALLE DATEN AUF DER DISKETTE IN LAUFWERK " :
+               "ACHTUNG: ALLE DATEN AUF DEM LAUFWERK ", ": GEHEN VERLOREN!\n");
         puts("Formatierung durchf\x81hren (J/N)? ");
         if (!ask_yn())
             DosExit(3);
@@ -205,8 +212,8 @@ void main(void)
         stop(3, hd == FAPI_ERR_WP ? "Der Datentr\x84ger ist schreibgesch\x81tzt.\n" :
              "Das Laufwerk kann nicht gesperrt werden (Dateien ge\x94" "ffnet?).\n");
     puts(f.quick ? "Schnellformatierung " : "Formatierung ");
-    put_num(f.sectors >> 11, 0, 0);
-    puts(" MB ...\n");
+    put_num(f.sectors >> (f.floppy ? 1 : 11), 0, 0);
+    puts(f.floppy ? " KB ...\n" : " MB ...\n");
     DosGetDateTime(t);
     f.stamp = (uint32_t)t[0] << 16 | t[1];
     /* Uhrzeit in Sekunden und Takte seit dem Start: auch zwei Laufwerke in

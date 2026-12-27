@@ -99,6 +99,7 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     hal_acpi_init(BI_HAS(bi, acpi_rsdp) ? bi->acpi_rsdp : 0);
     hal_irq_init();
     boot_serial = BI_HAS(bi, boot_serial) ? bi->boot_serial : 0;
+    boot_cd = (bi->flags & BOOT_F_CD) != 0;
     if (BI_HAS(bi, bios))
         memcpy(boot_geo, bi->bios, sizeof boot_geo);
     if (bi->flags & BOOT_F_BIOS)        /* NumLock wie im BIOS eingestellt */

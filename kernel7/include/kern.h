@@ -40,6 +40,10 @@ void     page_free(uint32_t phys);
 uint32_t pmem_free_pages(void);
 uint32_t pmem_total_pages(void);
 uint32_t pmem_low_kb(void);             /* RAM im ersten MB, unbenutzt */
+/* daraus ein Stueck fuer ISA-DMA (Diskette), innerhalb von 64 KB; 0 = keins */
+#define DMA_AREA      0x80000UL
+#define DMA_AREA_SIZE 0x8000UL
+extern uint32_t pmem_dma;
 uint32_t pmem_map_bytes(void);
 
 /* kmem.c - kleine Objekte, auch aus Interrupts. 0 = kein Speicher. */

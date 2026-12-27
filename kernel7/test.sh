@@ -145,13 +145,19 @@ for i in 1 2 3; do
 done
 py "AUTOCHK und CHKDSK, 486, 2 MB"      chkboot.py $T/b -cpu 486 -m 2
 py "AUTOCHK und CHKDSK, AHCI"           chkboot.py $T/b -bus=ahci -m 64
-py "Formatierkern, 112 Laufwerke"       fmttest.py $T/fmthost $T/chkhost
+py "Formatierkern, 117 Laufwerke"       fmttest.py $T/fmthost $T/chkhost
 py "FORMAT, LABEL, SYS, 486, 2 MB"      fmtboot.py $T/b -cpu 486 -m 2
 py "FORMAT, LABEL, SYS, UEFI"           fmtboot.py $T/b -uefi -m 128
 py "FORMAT, LABEL, SYS, AHCI"           fmtboot.py $T/b -bus=ahci -m 64
 py "SETUP, FDISK, 486"                  setuptest.py $T/b -cpu 486 -m 4
 py "SETUP, FDISK, UEFI"                 setuptest.py $T/b -uefi -m 128
 py "SETUP, FDISK, AHCI"                 setuptest.py $T/b -bus=ahci -m 64
+py "Diskette und CD, 486, IDE"          cdtest.py $T/b -cpu 486 -m 4
+py "Diskette und CD, VirtIO-SCSI"       cdtest.py $T/b -bus=scsi -m 64
+py "Diskette und CD, AHCI"              cdtest.py $T/b -bus=ahci -m 64
+py "SETUP von CD, 486"                  cdboot.py $T/b -cpu 486 -m 4
+py "SETUP von CD, UEFI, AHCI"           cdboot.py $T/b -uefi -bus=ahci -m 128
+py "SETUP von CD, VirtIO-SCSI, FAT32"   cdboot.py $T/b -bus=scsi --mb=700 -m 64
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
 wait

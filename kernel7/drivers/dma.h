@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - gemeinsamer Teil der Platten, die ihre Daten selbst holen
- * (VirtIO, AHCI): Auftraege zerlegen, wiederholen, auf den Interrupt warten */
+ * (VirtIO, AHCI): Auftraege zerlegen, wiederholen, auf den Interrupt warten.
+ * Darauf die CD-Laufwerke, gleich an welchem Anschluss (cdrom.c). */
 #ifndef DMA_H
 #define DMA_H
 
@@ -37,5 +38,19 @@ struct dmadev {
 };
 /* Sektoren (mehr als 2 TB: nur die ersten), melden, eintragen */
 void dma_add(struct dmadev *d, uint64_t sectors, const char *what);
+
+/* CD-Laufwerk: Pakete nach SCSI (MMC), der Treiber bringt sie hin */
+struct cdrom {
+    struct dmadev m;                    /* muss vorn stehen */
+    /* cdb: 12 Byte; ns == 0: ohne Daten. 0, -1 = keine Antwort, 1 = Fehler,
+     * dann key und asc setzen oder sense auf 1: cdrom.c fragt selbst nach */
+    int (*packet)(struct cdrom *c, const uint8_t *cdb,
+                  const struct dmaseg *s, unsigned ns, uint32_t ms);
+    uint8_t key, asc, sense;
+    uint64_t seen;                      /* zuletzt nachgesehen */
+    uint8_t buf[32] __attribute__((aligned(4)));        /* Antworten */
+};
+/* m.lock, m.maxsec, m.maxseg und packet gibt der Treiber vor */
+void cd_add(struct cdrom *c, const char *what);
 
 #endif

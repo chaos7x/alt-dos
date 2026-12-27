@@ -5,7 +5,7 @@
  * Eine Schlange je Controller, ein Auftrag zur Zeit; "VirtIO SCSI single" hat
  * einen Controller je Platte, dort arbeiten Platten nebeneinander. Proxmox
  * haengt Platten als LUNs an Ziel 0, QEMU von Hand als Ziele mit LUN 0:
- * gesucht wird beides. CD-Laufwerke warten auf ein Dateisystem dafuer. */
+ * gesucht wird beides. */
 #include "virtio.h"
 
 #define MAXT    16                      /* Ziele */
@@ -24,6 +24,12 @@ struct sdisk {
     struct ctl *c;
     uint8_t t, l;
     uint8_t noflush;
+};
+
+struct scd {
+    struct cdrom cd;                    /* muss vorn stehen */
+    struct ctl *c;
+    uint8_t t, l;
 };
 
 struct req {
@@ -136,6 +142,38 @@ static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
     return r ? -1 : 0;
 }
 
+static int cd_packet(struct cdrom *cd, const uint8_t *p,
+                     const struct dmaseg *s, unsigned ns, uint32_t ms)
+{
+    struct scd *k = (struct scd *)cd;
+    int r;
+    (void)ms;
+    memset(k->c->cdb, 0, sizeof k->c->cdb);
+    memcpy(k->c->cdb, p, 12);
+    r = run(k->c, k->t, k->l, s, ns, 1);
+    cd->key = k->c->key;
+    cd->asc = k->c->asc;
+    return r;
+}
+
+static void add_cd(struct ctl *c, unsigned t, unsigned l, const char *what)
+{
+    static uint8_t count;
+    struct scd *k = kmalloc(sizeof *k);
+    if (!k)
+        return;
+    memset(k, 0, sizeof *k);
+    k->c = c;
+    k->t = (uint8_t)t;
+    k->l = (uint8_t)l;
+    k->cd.m.lock = &c->lock;
+    k->cd.m.maxsec = 128;
+    k->cd.m.maxseg = DMA_SEGS;
+    k->cd.packet = cd_packet;
+    ksnprintf(k->cd.m.b.name, sizeof k->cd.m.b.name, "CD SCSI %u", count++);
+    cd_add(&k->cd, what);
+}
+
 /* buf: eine Seite, phys ihre Adresse */
 static void disk(struct ctl *c, unsigned t, unsigned l, uint8_t *buf)
 {
@@ -149,12 +187,17 @@ static void disk(struct ctl *c, unsigned t, unsigned l, uint8_t *buf)
 
     cdb(c, 0x12);                       /* INQUIRY */
     c->cdb[4] = 36;
-    if (run(c, t, l, &s, 1, 1) || buf[0] || buf[1] & 0x80)
-        return;                         /* fehlt, keine Platte, wechselbar */
+    if (run(c, t, l, &s, 1, 1) || (buf[0] && buf[0] != 5) ||
+        (!buf[0] && buf[1] & 0x80))
+        return;                         /* fehlt, wechselbar oder anderes */
     memcpy(what, buf + 8, 24);
     for (i = 24; i && (what[i - 1] == ' ' || !what[i - 1]); i--)
         ;
     what[i] = 0;
+    if (buf[0]) {
+        add_cd(c, t, l, what);
+        return;
+    }
     for (i = 0; i < 4; i++) {           /* TEST UNIT READY: Meldungen holen */
         cdb(c, 0x00);
         if (run(c, t, l, 0, 0, 0) != 1)

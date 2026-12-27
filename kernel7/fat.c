@@ -585,7 +585,7 @@ static void fat_clean(struct volume *v)
 static const uint16_t tage[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273,
                                  304, 334 };
 
-static uint32_t unix_time(uint32_t d, uint32_t t)
+uint32_t unix_time(uint32_t d, uint32_t t)
 {
     uint32_t y = d >> 9, m = (d >> 5 & 15) - 1, n;  /* seit 1980 */
     if (m > 11)
@@ -1224,6 +1224,16 @@ static int fat_label(struct volume *v, const char *name)
     return 0;
 }
 
+static int fat_ident(struct volume *v, void *page, uint32_t *serial)
+{
+    const uint8_t *b = page;
+    int r = v->dev->read(v->dev, v->start, 1, &page, 0);
+    uint32_t i = rd16(b + 22) ? 43 : 71;
+    if (!r)
+        *serial = b[i - 5] == 0x29 ? rd32(b + i - 4) : 0;
+    return r;
+}
+
 /* --- Einhaengen --------------------------------------------------------- */
 
 static void fat_unmount(struct volume *v)
@@ -1333,5 +1343,5 @@ const struct fs_ops fat_ops = {
     .prepare = fat_prepare, .write = fat_write, .extend = fat_extend,
     .truncate = fat_truncate, .create = fat_create, .remove = fat_remove,
     .rename = fat_rename, .commit = fat_commit, .clean = fat_clean,
-    .space = fat_space, .label = fat_label,
+    .space = fat_space, .label = fat_label, .ident = fat_ident,
 };

@@ -27,9 +27,9 @@ SECTIONS
     .stack (NOLOAD) : AT(ADDR(.stack) - KBASE) { *(.stack) } :stack
     . = ALIGN(4096);
     __text = .;
-    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text.*) } :text
+    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text.*) } :text
     . = ALIGN(16);
-    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata EXCLUDE_FILE(*config.o *pci.o *dma.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata.*) *(.ptab) } :text
+    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata.*) *(.ptab) } :text
     . = ALIGN(4096);
     /* mitgelieferte Programme, eigene Seiten: Prozesse sehen sie direkt */
     .progs : AT(ADDR(.progs) - KBASE) { *(.progs) } :text
@@ -37,11 +37,11 @@ SECTIONS
     /* Treiber fuer VirtIO und AHCI: werden frei, wenn es nichts davon gibt */
     __pcidrv_start = .;
     .pcidrv : AT(ADDR(.pcidrv) - KBASE) {
-        *dma.o(.text .text.*) *virtio.o(.text .text.*) *vblk.o(.text .text.*)
+        *virtio.o(.text .text.*) *vblk.o(.text .text.*)
         *vscsi.o(.text .text.*) *ahci.o(.text .text.*)
     } :text
     .pcidrvd : AT(ADDR(.pcidrvd) - KBASE) {
-        *dma.o(.rodata .rodata.*) *virtio.o(.rodata .rodata.*) *vblk.o(.rodata .rodata.*)
+        *virtio.o(.rodata .rodata.*) *vblk.o(.rodata .rodata.*)
         *vscsi.o(.rodata .rodata.*) *ahci.o(.rodata .rodata.*)
     } :text
     . = ALIGN(4096);

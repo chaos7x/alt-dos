@@ -89,7 +89,14 @@ static int32_t sys_write(const uint32_t *a)
 
 static int32_t sys_close(const uint32_t *a)
 {
-    return handle_close(&ME->h, (int32_t)a[0]);
+    struct kobj *k = handle_get(&ME->h, (int32_t)a[0]);
+    int32_t r = handle_close(&ME->h, (int32_t)a[0]), w = 0;
+    if (k) {
+        if (k->kind == KO_FILE)
+            w = vol_settle(((struct file *)k)->vn->vol);
+        kobj_put(k);
+    }
+    return r ? r : w;
 }
 
 static int32_t sys_create(const uint32_t *a)
@@ -736,10 +743,14 @@ static int32_t sys_volinfo(const uint32_t *a)
         i.total_kb = v->sectors >> 1;
         i.flags = NKV_RAW;
         r = 0;
+    } else if (r == NK_E_NOMEDIA) {
+        i.flags = NKV_NOMEDIA;
+        r = 0;
     }
     if (r)
         return r;
-    i.flags |= (v->failed ? NKV_FAILED : 0) | (v->dev->ro ? NKV_READONLY : 0);
+    i.flags |= (v->failed ? NKV_FAILED : 0) | (v->dev->ro ? NKV_READONLY : 0) |
+               (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY : v->dev->kind ? NKV_CD : 0);
     i.start_lo = v->start;
     i.sectors_lo = v->sectors;
     i.type = v->ptype;

@@ -15,17 +15,17 @@ einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
 die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
-nicht vorhanden: DMA, GPT, Diskettenzugriff nach dem
-Start. Eine kleine Befehlszeile kommt mit dem Kernel
+nicht vorhanden: DMA für IDE und GPT im Kernel. Eine kleine Befehlszeile kommt mit dem Kernel
 (`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist; startet
 `C:\CMD.EXE`, wird ihr Speicher frei.
 
 ## Bauen und prüfen
 
     tools/setup-32.sh --cross && . ~/.atdos32-env
-    kernel7/build.sh          # build/k7/atdos7-fd.img und atdos7-hd.img
+    kernel7/build.sh          # build/k7/atdos7-hd.img, atdos7-cd.iso, atdos7-fd.img
     kernel7/test.sh           # Prüfreihe in QEMU
     qemu-system-i386 -cpu 486 -m 32 -hda build/k7/atdos7-hd.img
+    qemu-system-i386 -m 32 -hda leer.img -cdrom build/k7/atdos7-cd.iso   # SETUP
 
 `build.sh` nimmt eine Befehlszeile für den Kernel entgegen, z. B.
 `kernel7/build.sh TEST=MEM` (Prüfungen in `selftest.c`). Jeder Bau läuft
@@ -89,8 +89,10 @@ Befehlszeile. Neues nur hinten.
 | `file.c` | Pfade, Dateien ändern, verzögertes Sichern |
 | `blk.c`, `fat.c`, `utf.c` | Partitionen und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
 | `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
+| `drivers/floppy.c` | Diskettenlaufwerke A: und B: |
+| `iso9660.c` | Dateisystem der CDs mit langen Namen (Joliet, Rock Ridge) |
 | `drivers/pci.c` | PCI absuchen und dem passenden Treiber geben |
-| `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten |
+| `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten; dazu der gemeinsame Teil aller CD-Laufwerke |
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
 | `pipe.c` | Pipes |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
@@ -321,7 +323,7 @@ für den 486 und den P3B-F.
   Startcode frei.
 
 Grenzen: nur Sektoren zu 512 Byte (sonst Meldung), Platten bis 2 TB (Nummern
-mit 32 Bit; für NVMe kommen 64), keine CD-Laufwerke, kein Umstecken im
+mit 32 Bit; für NVMe kommen 64), kein Umstecken der Platten im
 Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
 
 ## Schreiben
@@ -606,16 +608,16 @@ Abschnitt).
   übrigen Dateien und `\EFI\BOOT`, am Ende der Bootsektor. Dieselbe Platte
   startet danach über BIOS und UEFI. Die Bootsektoren (FAT12/16, FAT32)
   stecken im Programm.
-- **Grenzen:** keine Disketten (die 7.x hat noch keinen Treiber dafür), kein
+- **Grenzen:** `SYS` und `/S` gehen nicht auf Disketten („Disketten und CDs“), kein
   exFAT, HPFS und ext, keine GPT. Den Startcode im ersten Sektor der Platte
   (MBR) und die aktive Partition schreiben FDISK und SETUP.
 
 ## FDISK und SETUP
 
 `SETUP` richtet eine leere Platte ohne weitere Hilfe ein: Danach startet der
-Rechner allein von ihr. Es kopiert vom laufenden Startlaufwerk, denn Disketten
-und CDs liest die 7.x noch nicht. Der Rechner muss also einmal mit einer
-7.x-Platte gestartet sein, das Ziel ist eine zweite.
+Rechner allein von ihr. Es kopiert vom laufenden Startlaufwerk: von der
+Setup-CD, dann darf es die einzige Platte sein, oder von einer 7.x-Platte auf
+eine zweite.
 
 - **`SETUP`** zeigt die Platten und was darauf ist (leer, belegt mit welchen
   Laufwerken, GPT). Die Startplatte bietet es nicht an, bei einer belegten warnt
@@ -649,12 +651,58 @@ und CDs liest die 7.x noch nicht. Der Rechner muss also einmal mit einer
   auf, dass die 7.x NumLock beim Start immer einschaltete. Jetzt gilt der
   Zustand des BIOS (0040:0017); über UEFI bleibt NumLock an.
 - **Grenzen:** Eine IDE-Platte über 128 GB nutzt die 7.x nur bis dorthin (LBA48
-  fehlt im Treiber). GPT hängt der Kernel nicht ein. Wechselplatten kennt er
-  noch nicht.
+  fehlt im Treiber). GPT hängt der Kernel nicht ein. Wechselplatten (ZIP,
+  USB) kennt er noch nicht.
 
 **Kosten:** `ATDOS.SYS` wächst um 4,1 KB auf 124,3 KB. Eine geöffnete ganze
 Platte braucht einmalig unter 1 KB, sonst kommt im Speicher nichts dazu.
 `FDISK.EXE` hat 24,3 KB, `SETUP.EXE` 16,3 KB.
+
+## Disketten und CDs
+
+Auftrag des Nutzers, 27.12.2026. `A:` und `B:` sind die Diskettenlaufwerke, die
+CD-Laufwerke bekommen die Buchstaben nach den Platten. Alle Programme benutzen
+sie wie eine Platte. `SETUP` richtet von der CD aus auch die einzige, leere
+Platte ein.
+
+- **Wechsel:** Der Kernel fragt das Laufwerk, bevor er es benutzt, frühestens
+  1 bis 1,5 s nach der letzten Benutzung wieder. Ein neues Medium hängt er
+  dann erst ein; ein leeres Laufwerk kostet beim Start nichts. Ist auf dem
+  alten noch eine Datei offen, meldet das neue „belegt“, bis das alte wieder
+  steckt oder die Datei zu ist. Erkannt wird das alte an Größe und
+  Seriennummer.
+- **Schreiben auf Disketten:** Auf Platten wartet der Kernel bis zu 1,5 s, um
+  Schreiben zusammenzufassen. Auf einer Diskette schreibt er beim Schließen,
+  Löschen und Umbenennen sofort: Wenn das Programm fertig ist, darf sie
+  heraus. Der Motor läuft 3 s nach.
+- **`drivers/floppy.c`:** 360 KB, 720 KB, 1,2, 1,44 und 2,88 MB. Es liest ganze
+  Spuren in einen Puffer unter 1 MB (`pmem_dma`, 32 KB, der Lader hält ihn
+  frei). Welche Laufwerke da sind, sagt das CMOS; den Controller fasst es erst
+  an, wenn jemand eine Diskette benutzt. Verfahren wie in der 6.x.
+- **CD-Laufwerke:** an IDE (per PIO), AHCI und virtio-scsi. Jeder Anschluss
+  liefert nur eine Funktion „Paket schicken“, alles andere steht einmal in
+  `drivers/dma.c`. QEMU meldet nach einem Wechsel einmal „leer“, deshalb fragt
+  es zweimal.
+- **`iso9660.c`:** nimmt Joliet, sonst die Namen von Rock Ridge, sonst die
+  kurzen des Standards. Gelesen wird über denselben Seiten-Cache wie bei FAT.
+- **Start von CD:** Die CD enthält dieselben Dateien wie die Platte. Über das
+  BIOS startet sie mit `boot/cdboot.asm` der 6.x, über UEFI mit einem kleinen
+  FAT-Abbild (720 KB), in dem Lader und `ATDOS.SYS` noch einmal liegen;
+  `tools/mkiso.py --efi` trägt es ein. Die Start-CD ist `C:`, Platten folgen ab
+  `D:`. Erkannt wird sie an Uhrzeit und Größe im Datenträgerkopf. In der
+  Umgebung steht `CDSTART=1`, daran startet `AUTOEXEC.CMD` das `SETUP`. TEMP
+  fehlt, und die Startprüfung lässt die Platten in Ruhe.
+- **`FORMAT A:`** legt den Aufbau von MS-DOS an. Die Spuren selbst schreibt es
+  nicht neu, ganz unformatierte Disketten gehen also nicht.
+- **Grenzen:** keine Startdisketten (`SYS A:`, `FORMAT A: /S`), keine Ton-CDs,
+  von CDs mit mehreren Sitzungen nur die erste, keine Dateien aus mehreren
+  Stücken (über 4 GB), kein DMA für CDs an IDE.
+
+**Kosten:** `ATDOS.SYS` wächst um 8 KB auf 132,3 KB. Der Diskettentreiber hat
+3,3 KB, ISO 9660 2,8 KB. Der Puffer liegt unter 1 MB und fehlt damit niemandem. Eine
+Seite je CD-Laufwerk, sonst wächst der Speicher nur, solange ein Medium
+eingehängt ist. Auf dem 486 in 86Box: 3 MB von CD auf Platte 2 s, 500 KB von
+Diskette 20 s, `CMD.EXE` (65 KB) auf Diskette 4 s.
 
 ## Kosten
 
@@ -782,6 +830,21 @@ Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
 
+**Disketten und CDs:** `cdtest.py` (486 mit IDE, virtio-scsi, AHCI) liest, schreibt
+und wechselt im laufenden System zwei Disketten und drei CDs (Joliet, Rock
+Ridge, nur kurze Namen), nimmt sie heraus, prüft Schreibschutz und volle
+Diskette, formatiert eine und prüft danach alle mit `fsck.fat`. Es fand einen
+Datenverlust: Eine Datei, die gerade erst geschrieben war, fehlte nach dem
+Wechsel, seitdem schreibt der Kernel beim Schließen. `cdboot.py` (486 mit
+4 MB, UEFI mit AHCI, virtio-scsi mit FAT32) startet von der CD, bricht SETUP
+einmal ab, richtet die einzige, leere Platte ein, startet allein von ihr und
+vergleicht jede Datei. `fmttest.py` legt auch die fünf Diskettenformate an. In
+86Box: P3B-F (ATAPI-CD am zweiten Kanal) von CD gestartet, SETUP auf die leere
+Platte, Start von ihr mit der CD im Laufwerk, `CHKDSK A:`; 486SP3C (ATAPI-CD
+als Slave neben der Platte) mit beiden Medien lesen, wechseln, herausnehmen,
+formatieren, dazu einmal mit echter Diskettengeschwindigkeit. `fsck.fat` ohne
+Befund. Nicht geprüft: 360 KB, 1,2 und 2,88 MB, Laufwerk B:, echte Laufwerke.
+
 **FDISK und SETUP:** `setuptest.py` bedient sie über die Tastatur (486 mit
 4 MB, UEFI, AHCI) mit einer leeren und einer belegten Platte: Abbrechen, die
 Sperre bei offenen Dateien, SETUP auf die leere (FAT32 und FAT16), dann FDISK
@@ -794,7 +857,7 @@ leere Platte, `fsck.fat` ohne Befund, Start allein von ihr. NumLock in QEMU
 mit beiden Zuständen des BIOS. FDISK ist auch als 16-Bit-Fassung
 gebaut und legt dort eine Partition an (QEMU).
 
-**FORMAT, LABEL und SYS:** `fmttest.py` formatiert auf dem Baurechner 112
+**FORMAT, LABEL und SYS:** `fmttest.py` formatiert auf dem Baurechner 117
 Laufwerke (FAT12, FAT16, FAT32, die Grenzen dazwischen, defekte Stellen) mit
 den Prüfungen von GCC auf falsche Zugriffe; `fsck.fat` und der eigene
 Prüfkern finden nichts. `fmtboot.py` richtet im laufenden System (486 mit

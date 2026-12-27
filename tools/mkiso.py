@@ -14,6 +14,11 @@ Aufbau nach ECMA-119 (ISO 9660) und der El-Torito-Spezifikation 1.0
 (Phoenix/IBM, 1995).
 
   mkiso.py ABBILD --tree VERZEICHNIS --boot CDBOOT.BIN [--label NAME]
+           [--efi FAT-ABBILD]
+
+--efi (7.x): zweiter Eintrag im Boot-Katalog fuer UEFI, ein FAT12-Abbild mit
+EFI\BOOT\BOOTX64.EFI. Es bekommt als Seriennummer die Kennung der CD
+(Uhrzeit XOR Groesse), daran erkennt der Kernel das Startlaufwerk.
 
 Der Startblock und der Boot-Katalog stehen in keinem Verzeichnis. Datum
 aller Eintraege: Aenderungszeit der Datei (fuer reproduzierbare Abbilder
@@ -152,6 +157,7 @@ def main():
     ap.add_argument('--tree', required=True)
     ap.add_argument('--boot', required=True)
     ap.add_argument('--label', default='ATDOS')
+    ap.add_argument('--efi')
     a = ap.parse_args()
 
     boot = open(a.boot, 'rb').read()
@@ -209,6 +215,9 @@ def main():
         lba += d.jsize // BS
     boot_lba = lba
     lba += len(boot) // BS
+    efi = bytearray(open(a.efi, 'rb').read() if a.efi else b'')
+    efi_lba = lba
+    lba += (len(efi) + BS - 1) // BS
     files = []
 
     def collect(d):
@@ -281,6 +290,12 @@ def main():
     s = sum(struct.unpack('<16H', bytes(val))) & 0xFFFF
     val[28:30] = struct.pack('<H', (-s) & 0xFFFF)
     ent = struct.pack('<BBHBBHI', 0x88, 0, 0, 0, 0, 4, boot_lba) + bytes(20)
+    if efi:                             # Abschnitt fuer Plattform EFh = UEFI
+        ent += struct.pack('<BBH', 0x91, 0xEF, 1) + bytes(28)
+        ent += struct.pack('<BBHBBHI', 0x88, 0, 0, 0, 0,
+                           len(efi) // 512, efi_lba) + bytes(20)
+        efi[39:43] = bytes(x ^ y for x, y in zip(pvd[821:825], pvd[80:84]))
+        put(efi_lba, efi)
     put(cat_lba, bytes(val) + ent)
     put(lpt_lba, ptable(False))
     put(mpt_lba, ptable(True))

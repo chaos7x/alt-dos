@@ -588,6 +588,8 @@ static unsigned vol(unsigned d, struct nk_volinfo *v)
 static unsigned fvol(unsigned d, struct nk_volinfo *v)
 {
     unsigned r = vol(d, v);
+    if (!r && v->flags & NKV_NOMEDIA)
+        return lib_err(NK_E_NOMEDIA);
     return !r && v->flags & NKV_RAW ? FAPI_ERR_NOFS : r;
 }
 
@@ -625,11 +627,15 @@ unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi)
     fi->sectors = v.sectors_lo;
     fi->hidden = v.start_lo;
     fi->ptype = v.type;
-    fi->bsize = 512;
+    fi->bsize = v.flags & NKV_CD ? 2048 : 512;
     fi->disk = (unsigned char)(v.disk + 1);
     fi->flags = v.flags & NKV_DIRTY ? FSI_DIRTY : 0;
     if (v.flags & (NKV_FAILED | NKV_READONLY))
         fi->flags |= FSI_READONLY;
+    if (v.flags & NKV_FLOPPY)
+        fi->flags |= FSI_REMOVABLE;
+    if (v.flags & NKV_NOMEDIA)
+        fi->flags |= FSI_NOMEDIA;
     return 0;
 }
 unsigned DosQGeometry(unsigned d, unsigned *heads, unsigned *spt)

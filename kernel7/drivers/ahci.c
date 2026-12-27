@@ -4,7 +4,7 @@
  * Nach der AHCI-Spezifikation 1.3, Erfahrungen aus AHCI.SYS der 6.x. Je Port
  * mit Platte eine Seite (Befehlsliste, empfangene FIS, eine Befehlstabelle)
  * und ein Auftrag zur Zeit, kein NCQ; Platten an verschiedenen Ports arbeiten
- * nebeneinander. CD-Laufwerke (ATAPI) warten auf ein Dateisystem dafuer. */
+ * nebeneinander. CD-Laufwerke bekommen ihre Pakete ueber dieselbe Tabelle. */
 #include "pci.h"
 #include "dma.h"
 
@@ -38,14 +38,19 @@
 /* Lage in der Seite des Ports */
 #define A_FIS   1024
 #define A_TAB   1280
+#define A_CDB   (A_TAB + 64)
 #define A_PRD   (A_TAB + 128)
 
 struct port {
-    struct dmadev m;                    /* muss vorn stehen */
+    union {                             /* muss vorn stehen */
+        struct dmadev m;
+        struct cdrom cd;
+    };
     struct mutex lock;
     volatile uint8_t *r;                /* Register des Ports */
     uint8_t *a;                         /* seine Seite */
     uint8_t l48;
+    uint8_t dir;                        /* CD: braucht die Richtung */
     volatile uint32_t got;              /* aus dem Interrupt */
     struct irqwait w;                   /* h ungenutzt */
 };
@@ -120,8 +125,10 @@ static int done(void *arg)
     return !(rd(t->r, PCI_) & 1) || (rd(t->r, PIS) | t->got) & IS_ERR;
 }
 
+/* cdb: Paket fuer ein CD-Laufwerk, sonst 0 */
 static int command(struct port *t, uint8_t cmd, uint32_t lba, uint32_t n,
-                   const struct dmaseg *s, unsigned ns, int write, uint32_t ms)
+                   const struct dmaseg *s, unsigned ns, int write, uint32_t ms,
+                   const uint8_t *cdb)
 {
     uint32_t *head = (uint32_t *)t->a, *prd = (uint32_t *)(t->a + A_PRD);
     uint8_t *f = t->a + A_TAB;
@@ -142,12 +149,18 @@ static int command(struct port *t, uint8_t cmd, uint32_t lba, uint32_t n,
         f[7] |= lba >> 24 & 15;
     f[12] = (uint8_t)n;
     f[13] = (uint8_t)(n >> 8);
+    if (cdb) {
+        f[3] = (uint8_t)(ns ? 1 | t->dir : 0);  /* Daten per DMA */
+        f[7] = 0;
+        memcpy(t->a + A_CDB, cdb, 12);
+        memset(t->a + A_CDB + 12, 0, 4);
+    }
     for (i = 0; i < ns; i++, prd += 4) {
         prd[0] = s[i].phys;
         prd[1] = prd[2] = 0;
         prd[3] = s[i].len - 1;
     }
-    head[0] = 5 | (write ? 0x40UL : 0) | (uint32_t)ns << 16;
+    head[0] = 5 | (cdb ? 0x20UL : 0) | (write ? 0x40UL : 0) | (uint32_t)ns << 16;
     head[1] = 0;
     head[2] = hal_v2p(f);
     head[3] = 0;
@@ -172,7 +185,17 @@ static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
     static const uint8_t cmd[2][3] = { { 0xC8, 0xCA, 0xE7 },
                                        { 0x25, 0x35, 0xEA } };
     return command(t, cmd[t->l48][op], lba, n, s, ns, op == D_WRITE,
-                   op == D_FLUSH ? 30000 : 10000);
+                   op == D_FLUSH ? 30000 : 10000, 0);
+}
+
+static int ahci_packet(struct cdrom *c, const uint8_t *cdb,
+                       const struct dmaseg *s, unsigned ns, uint32_t ms)
+{
+    struct port *t = (struct port *)c;
+    if (!command(t, 0xA0, 0, 0, s, ns, 0, ms, cdb))
+        return 0;
+    c->sense = 1;
+    return t->m.err == 0xFF ? -1 : 1;
 }
 
 /* Platte am Port? id: eine Seite */
@@ -183,9 +206,15 @@ static int identify(struct port *t, unsigned nr, uint16_t *id)
     uint64_t n;
     unsigned i;
 
-    if (rd(t->r, PSIG) != 0x101 ||
-        command(t, 0xEC, 0, 0, &s, 1, 0, 5000))
+    i = rd(t->r, PSIG) == 0xEB140101UL;
+    if ((!i && rd(t->r, PSIG) != 0x101) ||
+        command(t, i ? 0xA1 : 0xEC, 0, 0, &s, 1, 0, 5000, 0) ||
+        (i && (id[0] & 0xDF03) != 0x8500))
         return -1;
+    if (i) {
+        t->dir = id[62] & 0x8000 ? 4 : 0;
+        t->cd.packet = ahci_packet;
+    }
     n = id[60] | (uint32_t)id[61] << 16;
     if (id[83] & 0x400) {
         t->l48 = 1;
@@ -199,14 +228,20 @@ static int identify(struct port *t, unsigned nr, uint16_t *id)
     for (i = 40; i && (model[i - 1] == ' ' || !model[i - 1]); i--)
         ;
     model[i] = 0;
+    t->m.lock = &t->lock;
+    t->m.maxsec = 128;
+    t->m.maxseg = DMA_SEGS;
+    if (t->cd.packet) {
+        t->l48 = 0;
+        ksnprintf(t->m.b.name, sizeof t->m.b.name, "CD SATA %u", nr);
+        cd_add(&t->cd, model);
+        return 0;
+    }
     /* Wort 106: Sektoren groesser als 512 Byte */
     if (!n || (id[106] & 0xD000) == 0x5000) {
         kprintf("SATA %u: %s, Sektorgröße geht noch nicht\n", nr, model);
         return -1;
     }
-    t->m.lock = &t->lock;
-    t->m.maxsec = 128;
-    t->m.maxseg = DMA_SEGS;
     t->m.go = go;
     ksnprintf(t->m.b.name, sizeof t->m.b.name, "SATA %u", nr);
     dma_add(&t->m, n, model);
@@ -314,7 +349,7 @@ void ahci_probe(uint32_t loc)
             count++;
             continue;
         }
-        wr(q, PIE, 0);                  /* CD-Laufwerk oder nichts Brauchbares */
+        wr(q, PIE, 0);                  /* nichts Brauchbares */
         port_stop(q);
         h->port[p] = 0;
         page_free(page);

@@ -77,7 +77,12 @@ start:  cli
         mov     eax, [ss:0x7C27]        ; Bootsektor: Seriennummer, damit der
         cmp     word [ss:0x7C16], 0     ; Kernel das Startlaufwerk erkennt
         jne     .fat16
-        mov     eax, [ss:0x7C43]        ; FAT32
+        cmp     word [ss:0x7C36], 'CD'  ; cdboot.asm: Uhrzeit und Groesse
+        jne     .fat32
+        xor     eax, [ss:0x7C1C]        ; der CD (iso_serial in iso9660.c)
+        or      byte [bi.flags], 4      ; BOOT_F_CD
+        jmp     .fat16
+.fat32: mov     eax, [ss:0x7C43]
 .fat16: mov     [bi.serial], eax
 
 ; --- Bild: Textmodus 80 x 25 ---------------------------------------------
@@ -458,10 +463,10 @@ gdtr    dw $ - gdt - 1
         align 16
 bi:                                     ; struct bootinfo
 .magic  dd BI_MAGIC
-        dw 0x0103, BI_SIZE
+        dw 0x0104, BI_SIZE
         dd 0                            ; total_size
 .checksum dd 0
-        dd 1                            ; BOOT_F_BIOS
+.flags  dd 1                            ; BOOT_F_BIOS
 .drive  dd 0
 .kernel_lo dd 0
 .kernel_hi dd 0

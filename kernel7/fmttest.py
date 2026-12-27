@@ -80,6 +80,13 @@ def grenze(bits, gross, lo, hi):
 random.seed(7)
 for s in (200, 1000, 2880, 8000, 32000):
     pruefe(s, 12, 'KLEIN')
+for s, m in (720, 0xFD), (1440, 0xF9), (2400, 0xF9), (2880, 0xF0), (5760, 0xF0):
+    pruefe(s, 0, 'DISKETTE', FMTFLOPPY='1')
+    b = open(P, 'rb').read(515)
+    if b[21] != m or b[512] != m or b[36]:
+        fehler('Diskette', s, b[:40])
+if lege(2880, 16, FMTFLOPPY='1')[0] != 1:
+    fehler('FAT16 auf Diskette')
 for s in (8500, 20000, 65535, 65536, 131000, 262144, 262145, 1000000, 4194304):
     pruefe(s, 16, 'SECHZEHN')
 for s in (70000, 140000, 532479, 532480, 4194304, 17000000):

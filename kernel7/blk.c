@@ -8,13 +8,17 @@
 #include "nkapi.h"
 
 #define MAXDISK 8
+#define MAXREM  6
 
 struct volume *volumes[26];
 extern const char __pcidrv_start[], __pcidrv_end[];
 
 uint32_t boot_serial;
+uint8_t boot_cd;
 static struct blkdev *disk[MAXDISK];
 static unsigned ndisk;
+static struct blkdev *rem[MAXREM];      /* Disketten- und CD-Laufwerke */
+static unsigned nrem;
 static struct volume *whole[MAXDISK];   /* blk_open */
 static struct mutex disk_lock;          /* Partitionen; vor volume.lock */
 struct boot_geo boot_geo[4];
@@ -22,7 +26,10 @@ static uint8_t geo[MAXDISK];            /* Platz in boot_geo, 4 = keiner */
 
 void blk_add(struct blkdev *b)
 {
-    if (ndisk < MAXDISK)
+    if (b->kind) {
+        if (nrem < MAXREM)
+            rem[nrem++] = b;
+    } else if (ndisk < MAXDISK)
         disk[ndisk++] = b;
 }
 
@@ -70,33 +77,55 @@ static uint32_t take(const struct blkdev *b, struct work *w, uint32_t n,
                 p->sectors <= b->sectors - p->start);
 }
 
-static void mount(struct blkdev *b, const struct part *p)
+/* der erste freie Buchstabe ab i, noch nicht in volumes[] */
+static struct volume *volume(struct blkdev *b, unsigned i)
 {
     static const struct fsnode meta = { .id = ID_META };
     struct volume *v;
-    unsigned i;
-    int r = NK_E_NOMEM;
 
-    for (i = 2; i < 26 && volumes[i]; i++)
-        ;
+    while (i < 26 && volumes[i])
+        i++;
     if (i == 26 || !(v = kmalloc(sizeof *v)))
-        return;
+        return 0;
     memset(v, 0, sizeof *v);
     mutex_init(&v->lock);
     v->dev = b;
+    v->letter = (char)('A' + i);
+    list_init(&v->dirty);
+    list_init(&v->mdirty);
+    list_init(&v->changed);
+    v->fs = b->kind == BK_CD ? &iso_ops : &fat_ops;
+    v->meta = vnode_get(v, &meta);
+    if (v->meta)
+        return v;
+    kfree(v);
+    return 0;
+}
+
+/* Wechselmedien haengt erst ein, wer sie benutzt (vol_enter): ein leeres oder
+ * langsames Laufwerk haelt den Start nicht auf */
+static void removable(struct blkdev *b)
+{
+    struct volume *v = volume(b, b->kind == BK_FLOPPY ? 0 : 2);
+    if (v) {
+        v->locked = VL_FREE;
+        volumes[v->letter - 'A'] = v;
+    }
+}
+
+static void mount(struct blkdev *b, const struct part *p)
+{
+    struct volume *v = volume(b, 2);
+    int r;
+
+    if (!v)
+        return;
     v->start = p->start;
     v->sectors = p->sectors;
     v->ptype = p->type;
     v->heads = p->heads;
     v->spt = p->spt;
-    v->letter = (char)('A' + i);
-    list_init(&v->dirty);
-    list_init(&v->mdirty);
-    list_init(&v->changed);
-    v->fs = &fat_ops;                   /* bisher das einzige */
-    v->meta = vnode_get(v, &meta);
-    if (v->meta)
-        r = v->fs->mount(v);
+    r = v->fs->mount(v);
     /* eine leere FAT-Partition bekommt auch einen Buchstaben, fuer FORMAT;
      * eine mit fremdem Dateisystem nicht */
     if (r == NK_E_FORMAT && is_fat(p->type)) {
@@ -104,15 +133,13 @@ static void mount(struct blkdev *b, const struct part *p)
         r = 0;
     }
     if (!r) {
-        volumes[i] = v;
+        volumes[v->letter - 'A'] = v;
         return;
     }
     /* Reste der Pruefung aus dem Cache holen: sie zeigen auf v */
-    if (v->meta) {
-        while (v->meta->pages && cache_reclaim())
-            ;
-        vnode_put(v->meta);
-    }
+    while (v->meta->pages && cache_reclaim())
+        ;
+    vnode_put(v->meta);
     kfree(v);
 }
 
@@ -158,12 +185,21 @@ static int scan(struct blkdev *b, struct work *w, uint32_t n, int log)
  * es haengt; die davor ruecken nach (wie vol_move der 6.x). */
 static void boot_first(void)
 {
-    struct volume *v;
+    struct volume *v = 0;
     unsigned i;
 
-    for (i = 2; i < 26 && volumes[i] && volumes[i]->serial != boot_serial; i++)
-        ;
-    if (!boot_serial || i == 26 || !(v = volumes[i]))
+    for (i = 2; boot_serial && i < 26 && (v = volumes[i]) != 0; i++) {
+        if ((v->dev->kind == BK_CD) != boot_cd)
+            continue;
+        if (boot_cd) {                  /* erst jetzt hineinsehen */
+            if (vol_enter(v))
+                continue;
+            mutex_unlock(&v->lock);
+        }
+        if (v->serial == boot_serial)
+            break;
+    }
+    if (!boot_serial || i == 26 || !v)
         return;
     for (; i > 2; i--)
         volumes[i] = volumes[i - 1];
@@ -197,7 +233,7 @@ uint32_t blk_nr(const struct blkdev *b)
     uint32_t i = 0;
     while (i < ndisk && disk[i] != b)
         i++;
-    return i;
+    return i < ndisk ? i : ~0UL;
 }
 
 int blk_info(uint32_t nr, struct nk_diskinfo *d)
@@ -337,6 +373,7 @@ void blk_init(void)
     int log, k, n;
 
     mutex_init(&disk_lock);
+    floppy_init();
     ide_init();
     if (!pci_init())
         hal_free_image(__pcidrv_start, __pcidrv_end);
@@ -350,10 +387,18 @@ void blk_init(void)
             for (n = scan(disk[i], w, 0, log), k = 0; k < n; k++)
                 mount(disk[i], &w->p[k]);
     page_free(page);
+    for (i = 0; i < nrem; i++)
+        removable(rem[i]);
     boot_first();
-    for (i = 2; i < 26 && volumes[i]; i++) {
+    for (i = 0; i < 26; i++) {
         struct volume *v = volumes[i];
+        if (!v)
+            continue;
         v->letter = (char)('A' + i);
+        if (v->locked && v->dev->kind) {
+            kprintf("%c: %s\n", v->letter, v->dev->name);
+            continue;
+        }
         kprintf("%c: %s, %u MB auf %s%s%s\n", v->letter,
                 *v->type ? v->type : "nicht formatiert",
                 (unsigned)((*v->type ? v->total_kb : v->sectors >> 1) >> 10),

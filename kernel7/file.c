@@ -31,6 +31,46 @@ static struct volume *path_vol(const char *path, uint32_t len, int *r);
 
 /* --- ganze Laufwerke ---------------------------------------------------- */
 
+/* Wechselmedium: 0, wenn weiter gilt, was v weiss, oder v auf VL_FREE steht */
+static int media(struct volume *v)
+{
+    struct blkdev *b = v->dev;
+    uint32_t page, ser;
+    int r = b->media(b), offen;
+
+    if (r || !b->changed)
+        return r;
+    offen = !v->locked && vnode_open(v);
+    if (offen || (!v->locked && !(list_empty(&v->dirty) && list_empty(&v->mdirty)))) {
+        /* Offenes und Ungeschriebenes gehoert zum alten: ist es das wieder,
+         * geht es weiter, als waere nichts gewesen */
+        page = page_alloc();
+        if (page == NOPAGE)
+            return NK_E_NOMEM;
+        b->changed = 0;
+        r = b->sectors != v->sectors || v->fs->ident(v, hal_p2v(page), &ser) ||
+            ser != v->serial;
+        page_free(page);
+        if (!r)
+            return 0;
+        if (offen) {
+            b->changed = 1;
+            return NK_E_BUSY;
+        }
+        cache_discard(v);
+    }
+    b->changed = 0;
+    if (!v->locked) {
+        v->fs->unmount(v);
+        v->locked = VL_FREE;
+    }
+    v->failed = 0;
+    v->sectors = b->sectors;
+    v->spt = b->spt;
+    v->heads = b->heads;
+    return 0;
+}
+
 /* Sperrt v und haengt es wieder ein, wenn es zuletzt jemand fuer sich hatte.
  * file_close kann das nicht selbst: dort darf nichts warten. */
 int vol_enter(struct volume *v)
@@ -41,7 +81,9 @@ int vol_enter(struct volume *v)
         r = NK_E_BUSY;
     else if (v->locked == VL_GONE)
         r = NK_E_NOTFOUND;
-    else if (v->locked) {
+    else if (v->dev->media)
+        r = media(v);
+    if (!r && v->locked) {
         cache_forget(v);
         *v->type = *v->label = 0;
         v->serial = 0;
@@ -440,7 +482,10 @@ int path_open(const char *path, uint32_t len, uint32_t flags,
     r = vol_enter(v);
     if (r)
         return r;
-    r = walk(v, path, len, &p, 0);
+    if (flags & (NKF_WRITE | NKF_TRUNC) && v->dev->ro)
+        r = NK_E_DENIED;
+    else
+        r = walk(v, path, len, &p, 0);
     if (!r) {
         r = find(&p, &vn);
         if (!r)
@@ -507,7 +552,7 @@ int path_remove(const char *path, uint32_t len)
         vnode_put(p.dir);
     }
     mutex_unlock(&v->lock);
-    return r;
+    return r ? r : vol_settle(v);
 }
 
 int path_rename(const char *a, uint32_t alen, const char *b, uint32_t blen,
@@ -560,7 +605,7 @@ int path_rename(const char *a, uint32_t alen, const char *b, uint32_t blen,
     vnode_put(p.dir);
 raus:
     mutex_unlock(&v->lock);
-    return r;
+    return r ? r : vol_settle(v);
 }
 
 /* --- Inhalt aendern ----------------------------------------------------- */
@@ -742,6 +787,13 @@ int vol_sync(struct volume *v)
         }
     }
     return r;
+}
+
+/* Disketten nimmt jemand heraus, sobald die Lampe ausgeht: nach dem Schliessen,
+ * Loeschen und Umbenennen gleich schreiben, nicht erst nach DELAY */
+int vol_settle(struct volume *v)
+{
+    return v->fs && v->dev->kind == BK_FLOPPY && v->busy ? vol_sync(v) : 0;
 }
 
 void vol_wake(struct volume *v)

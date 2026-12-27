@@ -71,7 +71,7 @@ static int overlap(uint64_t a, uint64_t n, uint64_t b, uint64_t m)
 }
 
 /* Seriennummer aus dem Bootsektor (FAT), 0 = keine */
-static uint32_t serial(void *dev)
+static uint32_t serial(void *dev, uint32_t *flags)
 {
     static const efi_guid g = GUID_BLOCK;
     efi_blockio *b;
@@ -83,11 +83,15 @@ static uint32_t serial(void *dev)
         return 0;
     if (!b->read(b, b->media->id, 0, b->media->block, p))
         memcpy(&r, p + (p[22] | p[23] ? 39 : 67), 4);
+    /* von CD: mkiso.py gibt dem Abbild darin die Nummer der ganzen CD */
+    if (b->media->block == 2048)
+        *flags |= BOOT_F_CD;
     return r;
 }
 
 /* ATDOS.SYS von einer Partition lesen; 0 = dort keine */
-static const uint8_t *load(void *dev, uint32_t *len, uint32_t *ser)
+static const uint8_t *load(void *dev, uint32_t *len, uint32_t *ser,
+                           uint32_t *flags)
 {
     static const efi_guid g = GUID_FS;
     efi_fs *fs;
@@ -112,7 +116,7 @@ static const uint8_t *load(void *dev, uint32_t *len, uint32_t *ser)
                     !f->read(f, &n, (void *)at) && n == size) {
                     r = (const uint8_t *)at;
                     *len = (uint32_t)size;
-                    *ser = serial(dev);
+                    *ser = serial(dev, flags);
                 }
             }
         }
@@ -243,20 +247,20 @@ efi_status efi_main(void *image, efi_system *sys)
     char *map, *p;
     void **h;
     uint64_t low, n, i, key, entry, size, cap;
-    uint32_t len = 0, ser = 0, lo = ~0U, hi = 0, sum, ver, segs = 0, max;
+    uint32_t len = 0, ser = 0, flags = BOOT_F_UEFI, lo = ~0U, hi = 0, sum, ver, segs = 0, max;
 
     st = sys;
     bs = sys->boot;
 
     if (!bs->protocol(image, &gi, (void **)&me))
-        sysf = load(me->device, &len, &ser);
+        sysf = load(me->device, &len, &ser, &flags);
     /* Die Firmware hat oft nur das Geraet angebunden, von dem sie startet */
     if (!sysf && !bs->handles(EFI_ALL_HANDLES, 0, 0, &n, &h))
         for (i = 0; i < n; i++)
             bs->connect(h[i], 0, 0, 1);
     if (!sysf && !bs->handles(EFI_BY_PROTOCOL, &gf, 0, &n, &h))
         for (i = 0; i < n && !sysf; i++)
-            sysf = load(h[i], &len, &ser);
+            sysf = load(h[i], &len, &ser, &flags);
     if (!sysf)
         return fail(u"ATDOS.SYS (Version 7) fehlt oder ist nicht lesbar.");
 
@@ -308,7 +312,7 @@ efi_status efi_main(void *image, efi_system *sys)
     bi->magic = BOOT_MAGIC;
     bi->version = BOOT_VERSION;
     bi->hdr_size = sizeof *bi;
-    bi->flags = BOOT_F_UEFI;
+    bi->flags = flags;
     bi->kernel_lo = lo;
     bi->kernel_hi = hi;
     bi->acpi_rsdp = acpi();

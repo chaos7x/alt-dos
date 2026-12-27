@@ -602,7 +602,7 @@ void _start(const char *args)
     if (*args == 'k')
         absturz();
     laufend();
-    for (; lw <= 'Z' && !nk2(NK_VOLINFO, lw, &v); lw++) {
+    for (; lw <= 'Z' && !nk2(NK_VOLINFO, lw, &v) && !(v.flags & NKV_CD); lw++) {
         namen();
         einfach();
         umbenennen();

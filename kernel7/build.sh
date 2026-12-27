@@ -66,7 +66,7 @@ ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-e
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
 sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
-for f in boot hdboot fat32boot mbr gptmbr; do
+for f in boot hdboot fat32boot mbr gptmbr cdboot; do
     nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
 done
 python3 - $B > $B/bootcode.h <<'PYEOF'
@@ -101,7 +101,7 @@ for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main config selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat file utf drivers/kbd drivers/ide drivers/pci drivers/dma drivers/virtio drivers/vblk drivers/vscsi drivers/ahci x86/cpu x86/acpi x86/irq x86/paging x86/user; do
+for f in main config selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat iso9660 file utf drivers/kbd drivers/floppy drivers/ide drivers/pci drivers/dma drivers/virtio drivers/vblk drivers/vscsi drivers/ahci x86/cpu x86/acpi x86/irq x86/paging x86/user; do
     ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
@@ -164,5 +164,21 @@ if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS
     mcopy $EFI c:EFI/BOOT/BOOTX64.EFI
 fi
 
+# Setup-CD: dieselben Dateien ohne die Pruefprogramme, Start ueber cdboot.asm
+# der 6.x oder UEFI (dafuer ein kleines FAT-Abbild mit Lader und Kernel)
+CD=$B/atdos7-cd.iso
+rm -rf $CD $B/cd $B/efi.img
+mkdir $B/cd
+mcopy -s -n c:/ $B/cd/
+rm $B/cd/HALLO.EXE $B/cd/PTEST.EXE
+if [ -f $EFI ]; then
+    mformat -i $B/efi.img -C -f 720 ::
+    mmd -i $B/efi.img ::EFI ::EFI/BOOT
+    mcopy -i $B/efi.img $EFI ::EFI/BOOT/BOOTX64.EFI
+    mcopy -i $B/efi.img $B/ATDOS.SYS ::
+fi
+python3 ../tools/mkiso.py $CD --tree $B/cd --boot $B/cdboot.bin --label ATDOS7 \
+    $([ ! -f $EFI ] || echo --efi $B/efi.img)
+
 ${P}size $B/kernel.sym
-echo "ATDOS.SYS $N Byte -> $FD, $HD"
+echo "ATDOS.SYS $N Byte -> $FD, $HD, $CD"

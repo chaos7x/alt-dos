@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - SETUP.EXE: das laufende System auf eine andere Festplatte
- * einrichten, sodass der Rechner allein von ihr startet
+ * AT-DOS 7.x - SETUP.EXE: das laufende System, von CD oder Festplatte
+ * gestartet, auf einer (anderen) Festplatte einrichten, die dann allein startet
  *
  * Eine Partition ueber die ganze Platte (FAT32 ab 512 MB, sonst FAT), aktiv
  * und mit Startcode im MBR, dann FORMAT und SYS /A. Wer es anders aufteilen
  * will, nimmt FDISK und FORMAT x: /S.
  *
- * Disketten und CDs liest die 7.x noch nicht, deshalb kommt alles vom
- * Startlaufwerk. ERRORLEVEL: 0 gut, 1 Fehler, 3 abgebrochen. */
+ * Alles kommt vom Startlaufwerk. ERRORLEVEL: 0 gut, 1 Fehler, 3 abgebrochen. */
 #include "fapi32.h"
 #include "util.h"
 #include "partlib.h"
@@ -15,7 +14,7 @@
 #define MINSEC  (8UL << 11)             /* 8 MB */
 
 static struct fapi_fsinfo fs;
-static unsigned own;                    /* Nummer der Startplatte */
+static unsigned own;                    /* Nummer der Startplatte, ~0 = CD */
 static unsigned char old[512];          /* ihr MBR vor der Aenderung */
 
 static void __attribute__((noreturn)) stop(unsigned rc, const char *msg)
@@ -147,7 +146,8 @@ void main(void)
     DosGetArgs(args);
     if (*skip(args))
         stop(same(skip(args), "/?") ? 0 : 3,
-             "Richtet AT-DOS auf einer weiteren Festplatte ein, die danach allein startet.\n\n"
+             "Richtet AT-DOS von der CD oder der laufenden Festplatte aus auf einer\n"
+             "(anderen) Festplatte ein, die danach allein startet.\n\n"
              "SETUP\n\nEs fragt nach der Festplatte. ALLES darauf wird gel\x94scht.\n");
     if (DosQFSInfo(2, &fs))
         stop(1, "Kein Startlaufwerk.\n");
@@ -163,7 +163,8 @@ void main(void)
         }
     }
     if (!can)
-        stop(1, "\nSETUP braucht eine zweite Festplatte, auf die es AT-DOS einrichten kann.\n");
+        stop(1, own == ~0U ? "  keine gefunden\n\nSETUP braucht eine Festplatte an IDE, SATA (AHCI) oder VirtIO.\n"
+             : "\nSETUP braucht eine zweite Festplatte, auf die es AT-DOS einrichten kann.\n");
     if (can & (can - 1)) {              /* mehr als eine */
         puts("\nAuf welche Festplatte (Nummer, Esc = Ende)? ");
         do {
@@ -205,9 +206,10 @@ void main(void)
         stop(1, "Fehler beim Schreiben.\n");
     puts("\nFertig. ");
     name(pick);
-    puts(" startet jetzt allein. Welche Platte der Rechner nimmt,\n"
-         "bestimmt das BIOS: dort die Reihenfolge \x84ndern oder die alte Platte abklemmen.\n"
-         "\nJetzt neu starten (J/N)? ");
+    puts(own == ~0U ? " startet jetzt allein, die CD kann heraus.\n"
+         : " startet jetzt allein. Welche Platte der Rechner nimmt,\n"
+           "bestimmt das BIOS: dort die Reihenfolge \x84ndern oder die alte Platte abklemmen.\n");
+    puts("\nJetzt neu starten (J/N)? ");
     if (ask_yn())
         DosShutdown(1);
 }

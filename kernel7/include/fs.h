@@ -30,7 +30,18 @@ struct blkdev {
     uint32_t sectors;                   /* zu 512 Byte */
     char name[12];
     uint8_t ro;                         /* nimmt nichts an */
+    uint8_t kind;                       /* BK_* */
+    uint8_t spt, heads;                 /* Disketten */
+    /* Wechselmedien (sonst 0): liegt etwas darin? 0 oder NK_E_NOMEDIA. Ist es
+     * vielleicht ein anderes, steht danach (oder nach einem Fehler von read
+     * und write) changed auf 1; bis der Rufer es loescht, lesen und schreiben
+     * die Treiber nichts mehr. sectors, spt, heads und ro gelten danach. [T] */
+    int (*media)(struct blkdev *b);
+    volatile uint8_t changed;
 };
+#define BK_DISK   0
+#define BK_FLOPPY 1
+#define BK_CD     2                     /* Bloecke zu 2048 Byte, nur lesbar */
 
 struct volume;
 struct vnode;
@@ -75,6 +86,9 @@ struct fs_ops {
     void (*clean)(struct volume *v);    /* Laufwerk als sauber kennzeichnen */
     int (*space)(struct volume *v, uint32_t *free_kb);
     int (*label)(struct volume *v, const char *name);   /* CP437, "" = keine */
+    /* Seriennummer dessen, was jetzt im Laufwerk liegt, am Cache vorbei;
+     * page: eine Seite zum Benutzen */
+    int (*ident)(struct volume *v, void *page, uint32_t *serial);
 };
 #define FS_NAME 768                     /* 255 Zeichen UTF-8 */
 
@@ -108,8 +122,9 @@ struct volume {
 
 extern struct volume *volumes[26];
 extern uint32_t boot_serial;            /* Startlaufwerk, wird C: */
+extern uint8_t boot_cd;                 /* ... ist eine CD */
 void blk_init(void);                    /* [T] Platten suchen, einhaengen */
-void blk_add(struct blkdev *b);         /* Treiber: Platte gefunden */
+void blk_add(struct blkdev *b);         /* Treiber: Laufwerk gefunden */
 extern struct boot_geo boot_geo[4];
 struct nk_diskinfo;
 int  blk_info(uint32_t nr, struct nk_diskinfo *d);
@@ -118,7 +133,7 @@ int  blk_info(uint32_t nr, struct nk_diskinfo *d);
 int  blk_open(const char *name, uint32_t len, uint32_t flags, struct vnode **out);
 /* [T] Partitionen neu einlesen, d von blk_open; 0 oder NK_E_* */
 int  blk_rescan(struct volume *d);
-uint32_t blk_nr(const struct blkdev *b);
+uint32_t blk_nr(const struct blkdev *b);        /* ~0 = keine Festplatte */
 
 /* --- cache.c ------------------------------------------------------------ */
 
@@ -202,6 +217,7 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
                    uint32_t *pos, int append);
 int  file_resize(struct vnode *vn, uint32_t size);
 int  vol_sync(struct volume *v);        /* 0 = alle */
+int  vol_settle(struct volume *v);      /* Diskette: sofort schreiben */
 int  vol_remove(struct volume *v);      /* unter v->lock; danach VL_GONE */
 int  vol_enter(struct volume *v);       /* [T] sperren; Fehler: nicht gesperrt */
 int  vol_open(const char *path, uint32_t len, uint32_t flags,
@@ -215,9 +231,11 @@ void file_shutdown(int how);            /* [I] NKD_*, erst schreiben */
 uint32_t now(void);                     /* Sekunden seit 1970, Ortszeit */
 void set_time(uint32_t t);
 
-/* --- fat.c, utf.c ------------------------------------------------------- */
+/* --- fat.c, iso9660.c, utf.c --------------------------------------------- */
 
-extern const struct fs_ops fat_ops;
+extern const struct fs_ops fat_ops, iso_ops;
+/* Datum und Zeit wie in einem FAT-Eintrag -> Sekunden seit 1970 */
+uint32_t unix_time(uint32_t d, uint32_t t);
 
 uint16_t cp437_uni(uint8_t c);
 uint8_t  uni_cp437(uint16_t u);         /* 0: gibt es dort nicht */
@@ -229,6 +247,7 @@ uint16_t uni_up(uint16_t u);            /* Grossbuchstabe, soweit einfach */
 /* --- Treiber ------------------------------------------------------------ */
 
 void ide_init(void);                    /* [T] */
+void floppy_init(void);                 /* [T] */
 int  pci_init(void);                    /* [T] VirtIO, AHCI; 0 = nichts da */
 void kbd_init(void);
 void kbd_locks(uint8_t bda);            /* Num und Feststell vom BIOS */

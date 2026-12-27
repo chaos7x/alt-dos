@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * mkfat.c auf dem Baurechner, fuer fmttest.py:
  *   fmthost abbild bits [Bezeichnung]     legt FAT an; FMTBAD="s s ..." nennt
- *   Sektoren, die sich nicht lesen lassen, FMTSTOP bricht nach n Auftraegen ab */
+ *   Sektoren, die sich nicht lesen lassen, FMTSTOP bricht nach n Auftraegen ab,
+ *   FMTFLOPPY: Aufbau wie auf Disketten */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,7 +41,8 @@ int main(int n, char **a)
     fseek(f, 0, SEEK_END);
     size = ftell(f);
     m.sectors = (uint32_t)(size / 512);
-    m.hidden = 63;
+    m.floppy = getenv("FMTFLOPPY") != 0;
+    m.hidden = m.floppy ? 0 : 63;
     m.heads = 16;
     m.spt = 63;
     m.bits = (uint8_t)atoi(a[2]);

@@ -197,7 +197,7 @@ struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
  * und fs = ""; Dateien gibt es dort nicht (NK_E_FORMAT), NKF_VOLUME geht. */
 struct nk_volinfo {
     uint32_t total_kb, free_kb;
-    char fs[8];             /* "FAT12", "FAT16", "FAT32" */
+    char fs[8];             /* "FAT12", "FAT16", "FAT32", "ISO9660" */
     char label[36];         /* UTF-8, mit 0 am Ende */
     uint32_t serial;
     uint32_t flags;         /* NKV_* */
@@ -206,7 +206,7 @@ struct nk_volinfo {
     uint8_t  type;          /* aus der Partitionstabelle */
     uint8_t  spt;           /* Geometrie von dort, fuer den Bootsektor */
     uint16_t heads;
-    uint32_t disk;          /* Nummer wie bei NK_DISKINFO */
+    uint32_t disk;          /* Nummer wie bei NK_DISKINFO, ~0 = keine */
 };
 #define NKVI_LABEL       1  /* NK_VOLSET: "" = keine */
 
@@ -214,6 +214,9 @@ struct nk_volinfo {
 #define NKV_FAILED       2  /* Schreibfehler, nimmt nichts mehr an */
 #define NKV_RAW          4  /* nicht formatiert */
 #define NKV_READONLY     8  /* die Platte nimmt nichts an */
+#define NKV_NOMEDIA     16  /* Laufwerk leer: nur flags gilt */
+#define NKV_FLOPPY      32  /* Diskettenlaufwerk */
+#define NKV_CD          64
 
 /* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem
  * Stapel, args endet mit 0. env reicht der Kernel durch, ohne hineinzusehen.
@@ -362,5 +365,6 @@ struct nk_session {
 #define NK_E_NOTEMPTY   (-15)
 #define NK_E_VOLUME     (-16)   /* geht nur innerhalb eines Laufwerks */
 #define NK_E_PIPE       (-17)   /* niemand liest mehr */
+#define NK_E_NOMEDIA    (-18)   /* kein Datentraeger im Laufwerk */
 
 #endif

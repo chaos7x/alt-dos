@@ -10,12 +10,14 @@ struct fmt {
     uint32_t sectors, hidden;           /* des Laufwerks; davor auf der Platte */
     uint16_t heads, spt;
     uint8_t  bits;                      /* 12, 16, 32; 0 = passend zur Groesse */
+    uint8_t  floppy;                    /* Aufbau wie MS-DOS auf Disketten */
     uint8_t  quick;                     /* Oberflaeche nicht pruefen */
     uint32_t serial, stamp;             /* stamp: FAT-Datum << 16 | Zeit */
     char     label[12];                 /* gross; "" = keine */
     /* fmt_plan */
     uint32_t spc, nclus, per, data;     /* Sektoren je Cluster bzw. FAT */
     uint32_t res, root_n;
+    uint8_t  media;                     /* Kennbyte, F8h = Festplatte */
     /* fmt_fat */
     uint32_t bad;                       /* gesperrte Cluster */
 };

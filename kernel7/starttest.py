@@ -40,7 +40,7 @@ def lauf(cfg, tasten, *folge):
     bad.append(v.bad)
 
 
-SET = r'COMSPEC=C:\\CMD\.EXE\nPATH=C:\\DOS;C:\\\nTEMP=.*\nTMP=.*\nAUTOCHECK=-\n'
+SET = r'COMSPEC=C:\\CMD\.EXE\nPATH=C:\\DOS;C:\\\nAUTOCHECK=-\nTEMP=.*\nTMP=.*\n'
 FALSCH = (b'set gr\x99\xe1e =  \x81ber\nRUN=HALLO.EXE eins\r\nrun=NIX /a\r\n'
           b'FOO=1\r\nset A=1\nSET A=\n[menu]\nBASEDEV=IDE.SYS\r\nDEVICE=x\r\n'
           b'SET L=' + b'x' * 400 + b'\r\nPROTSHELL=C:\\DOS\\NIX.EXE\r\n'

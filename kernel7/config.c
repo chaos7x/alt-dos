@@ -241,9 +241,11 @@ static int ask_mode(void)
 int config_sys(struct bootcfg *c)
 {
     static const char *const vor[] = {
-        "COMSPEC=C:\\CMD.EXE", "PATH=C:\\DOS;C:\\", "TEMP=C:\\TEMP",
-        "TMP=C:\\TEMP", "AUTOCHECK=-",  /* CMD prueft nicht, das war AUTOCHK */
+        "COMSPEC=C:\\CMD.EXE", "PATH=C:\\DOS;C:\\",
+        "AUTOCHECK=-",                  /* CMD prueft nicht, das war AUTOCHK */
+        "TEMP=C:\\TEMP", "TMP=C:\\TEMP",
     };
+    int cd = volumes[2] && volumes[2]->dev->kind == BK_CD;
     uint32_t pg = page_alloc();
     unsigned i;
     const char *w;
@@ -251,9 +253,13 @@ int config_sys(struct bootcfg *c)
     if (pg == NOPAGE)
         return 0;
     boot_env = hal_p2v(pg);
-    for (i = 0; i < sizeof vor / sizeof *vor; i++)
+    for (i = 0; i < (cd ? 3 : sizeof vor / sizeof *vor); i++)
         env_set(vor[i]);
     memset(c, 0, sizeof *c);
+    if (cd) {                           /* AUTOEXEC.CMD startet dann SETUP; */
+        env_set("CDSTART=1");           /* die Platten bleiben unberuehrt   */
+        c->check_set = 1;
+    }
     ksnprintf(c->shell, sizeof c->shell, "CMD.EXE /P");
     i = (unsigned)ask_mode();
     c->step = i == 8;

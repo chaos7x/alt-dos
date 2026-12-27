@@ -18,10 +18,11 @@
 #include <stdint.h>
 
 #define BOOT_MAGIC   0x42375441UL       /* "AT7B", auch in EAX beim Einsprung */
-#define BOOT_VERSION 0x0103             /* Haupt << 8 | Neben */
+#define BOOT_VERSION 0x0104             /* Haupt << 8 | Neben */
 
 #define BOOT_F_BIOS  1                  /* ueber das BIOS gestartet */
 #define BOOT_F_UEFI  2
+#define BOOT_F_CD    4                  /* von einer CD; ab 1.4, boot_serial = iso_serial */
 
 /* Speicherkarte: Aufbau und Arten wie INT 15h E820h */
 #define MEM_RAM      1
