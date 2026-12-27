@@ -4999,6 +4999,23 @@ herausgespeichert), Befehlszeile, Datei ohne Programm, englisch. Nicht
 geprüft: Office als Container und ein Vergleich mit Paketen, die Windows
 selbst gespeichert hat. Ziehen von Dateien auf das Fenster geht nicht.
 
+## Funde aus den Beispielen von Visual C++ (27.12.2026, 6.8)
+
+- **Listen mit `LBS_OWNERDRAWVARIABLE`** (`gui/dlg.c`): jede Zeile hat
+  ihre eigene Höhe, `WM_MEASUREITEM` kommt beim Einfügen je Eintrag und
+  nicht mehr einmal beim Anlegen – ein Programm, das dort schon seinen
+  Eintrag erwartet, teilte sonst durch 0. `LB_SETITEMHEIGHT` und
+  `LB_GETITEMHEIGHT` gelten je Zeile, Rollen und Treffer rechnen damit.
+  Kombinationsfelder legen ihre Liste weiter mit fester Höhe an.
+- **Bild eingebetteter Objekte** (`gui/oledh.c` `advise`): der
+  Standard-Handler meldet sich beim Server jetzt auch mit
+  `IDataObject::DAdvise` an, wie der Cache von OLE 2. Vorher kam ein
+  neues Bild nur bei `OnSave`, und Server, die beim Bearbeiten im
+  Dokument nur `OnDataChange` melden (MFC), ließen das alte stehen.
+
+Gegenprobe: Excel-Tabelle in Word 6 (Office 4.3c) bearbeiten und
+verlassen, Win16-Testreihe 0 ungeklärt (QEMU).
+
 ## OLE 2 Stufe 6: Ziehen und Ablegen (15.12.2026, 6.6)
 
 RegisterDragDrop, RevokeDragDrop und DoDragDrop in `gui/oleclip.c`:

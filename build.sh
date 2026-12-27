@@ -755,7 +755,7 @@ for f in $W16FILES; do
     wcc $GXFLAGS $d $W16C -fo=$B/gui_$f.o gui/$f.c
 done
 python3 tools/w16split.py class W16_DATA $(for f in exports ole $W16FILES; do echo $B/gui_$f.o; done) || exit 1
-wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
+wcc $GCFLAGS -DRC_SEGDS -DRC_TRACE -DRC_ANSI -DRC_NO_OEM -DRC_NO_STR -DRC_NO_RENAME -DREGCLI_NO_WIN32 -fo=$B/gui_regcli.o apps/regcli.c  # Kunde von REGSRV
 # get_bp2() (DS des Aufrufers) nur in Exporten ohne gesicherte Register vor BP
 for f in $B/gui_*.o; do wdis $f; done | python3 tools/bp2check.py
 nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
