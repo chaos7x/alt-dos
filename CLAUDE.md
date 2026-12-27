@@ -1829,6 +1829,12 @@ Verzeichnis eines anderen Laufwerks blieb verstellt), DELTREE nennt den
 Grund, wenn etwas stehen bleibt. Ohne die Teile mit `DosReadLink`. Dazu FM
 „Attribute…“ (neu, `do_attr`). 286-tauglich, auf 5.x nicht gebaut; steckt
 auch in 5.7.1.
+(284) offen – LSOF, offene Dateien und aktuelle Verzeichnisse je Programm
+(main 30b20e3d): `apps/task_lsof.c`, `kernel/oflist.c` (`of_list`),
+`DosProc(PROC_FILES)` = 6 mit `struct fapi_ofile`, `np_nameof` in npipe.c,
+`PR_NOTWO` in apps/proc.h, `nls/en/task_lsof.po`. C ohne 386-Befehle, auf
+5.x nicht gebaut; Lage der Verzeichnisse je Laufwerk (`TD_DCWD`) und der
+geerbten Handles (`hnd_got`) dort nachsehen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
