@@ -814,10 +814,37 @@ rechts. Die Taste selbst muss das Programm bei `WM_KEYDOWN` behandeln.
 ### GuiTrackPopupMenu
 
 - `r = GuiTrackPopupMenu(m, fl, x, y, h)`: zeigt ein Aufklappmenü an der
-  Bildschirmstelle `x`, `y`, etwa bei `WM_RBUTTONDOWN`. Die Wahl kommt
+  Bildschirmstelle `x`, `y`, etwa bei `WM_CONTEXTMENU`. Die Wahl kommt
   danach als `WM_COMMAND` an `h`. `fl` ist 0 oder eine Summe aus 2
   (Loslassen der rechten Taste wählt auch), 4 (`x` ist die Mitte) und
-  8 (`x` ist der rechte Rand).
+  8 (`x` ist der rechte Rand). Ab 6.8 kommen davor wie bei der
+  Menüleiste `WM_INITMENU` und `WM_INITMENUPOPUP` (`wp` = `m`), dort
+  sperrt man Punkte.
+
+### GuiContextMenu
+
+- `r = GuiContextMenu(h, pos, lp)`: zeigt das Untermenü `pos` (ab 0) der
+  Menüleiste von `h` als Kontextmenü, `lp` von `WM_CONTEXTMENU`. Ergebnis
+  0: das Untermenü gibt es nicht.
+- `WM_CONTEXTMENU` (ab 6.8): kommt nach dem Loslassen der rechten Taste
+  aus `GuiDefWindowProc`, `wp` = Fenster unter dem Zeiger, `lp` =
+  Bildschirmpunkt. Wer sie nicht behandelt, reicht sie so ans
+  Elternfenster weiter; ein Klick in eine Liste kommt daher beim
+  Hauptfenster an, der Eintrag ist dann schon gewählt. Eingabefelder
+  zeigen von sich aus ihr eigenes Menü (Ausschneiden, Kopieren ...).
+
+Üblich ist in der Fensterprozedur `case WM_CONTEXTMENU: GuiContextMenu(h, 1,
+lp); return 0;` für das Menü „Bearbeiten“ an zweiter Stelle.
+
+### Mausrad
+
+Ein Fenster mit senkrechter Bildlaufleiste (Stil oder Steuerelement
+`SCROLLBAR` darin) rollt ab 6.8 ohne eigenen Code: Je Raste kommen drei
+`WM_VSCROLL` mit `SB_LINEUP` oder `SB_LINEDOWN` und eine mit 8
+(`SB_ENDSCROLL`), auf einer waagerechten Leiste ebenso `WM_HSCROLL`. Nur
+wenn unter dem Zeiger nichts zu rollen ist, kommt `WM_MOUSEWHEEL`: `wp` =
+120 je Raste, mit Vorzeichen, > 0 vom Benutzer weg (hoch), `lp` =
+Bildschirmpunkt.
 
 ## Dialoge
 

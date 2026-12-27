@@ -10,6 +10,8 @@ Ctrl+Tab :: next page
 Enter, double-click :: all details of the line
 F5 :: read again
 
+With ECC memory, the memory page shows how many memory errors were corrected and in which memory bank. If the same bank keeps producing new ones, replace the module. ECC must be enabled in the BIOS setup and ECC.SYS loaded (SETUP /HW adds it). This works with the Intel 440BX and 440GX chipsets.
+
 The report button writes all pages to a text file. That helps when you describe a problem to somebody.
 
 @thema DEVMGR Device Manager

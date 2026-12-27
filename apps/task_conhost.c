@@ -260,6 +260,7 @@ static void kill_all(void)
 /* Maus im Fenster an die Sitzung (Programme mit MouOpen, INT 33h der
    DOS-Box): Zelle unter dem Zeiger und Tasten; bei gedrueckter Taste
    bleibt die Maus beim Fenster (Ziehen ueber den Rand) */
+static BYTE rasten;                     /* Rad, > 0 = runter (WM_MOUSEWHEEL) */
 static void mouse(HWND h, WORD b, DWORD lp)
 {
     short x = (short)(WORD)lp, y = (short)(WORD)(lp >> 16);
@@ -276,7 +277,7 @@ static void mouse(HWND h, WORD b, DWORD lp)
         x = 79;
     if (y >= rows)
         y = rows - 1;
-    fapi_call(FAPI_VIOWIN, VW_MOUSE, ses | (b << 8), (WORD)(y << 8 | x));
+    fapi_call(FAPI_VIOWIN, VW_MOUSE, ses | ((b | (WORD)(BYTE)(rasten << 3)) << 8), (WORD)(y << 8 | x));
 }
 
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -345,6 +346,19 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_RBUTTONUP:
         mouse(h, mbtn & ~MOU_RIGHT, lp);
         return 0;
+    case WM_RBUTTONDBLCLK:
+        mouse(h, mbtn | MOU_RIGHT, lp);
+        return 0;
+    case WM_MOUSEWHEEL: {               /* Rad: an die Sitzung            */
+        POINT p;
+        p.x = LOWORD(lp);
+        p.y = HIWORD(lp);
+        GuiScreenToClient(h, &p);
+        rasten = (BYTE)((short)wp > 0 ? -1 : 1);
+        mouse(h, mbtn, MAKELONG(p.x, p.y));
+        rasten = 0;
+        return 0;
+    }
     case WM_MOUSEMOVE:
         mouse(h, wp & (MOU_LEFT | MOU_RIGHT), lp);
         return 0;

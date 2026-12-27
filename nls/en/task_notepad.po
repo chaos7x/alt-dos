@@ -105,8 +105,8 @@ msgstr "Character Set &DOS"
 msgid "Zeichensatz &Windows (ANSI)"
 msgstr "Character Set &Windows"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&Datei"
 msgstr "&File"

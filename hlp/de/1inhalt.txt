@@ -37,6 +37,7 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[CDPLAYER|CD-Spieler]] :: Audio-CDs
 [[SOUNDREC|Klangrecorder]] :: Klänge aufnehmen
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
+[[CTLAWE|Klangbank]] :: Klänge für die AWE32/64 laden
 
 == Rechner verwalten
 [[SYSINFO|Diagnose]] :: was im Rechner steckt
@@ -51,7 +52,7 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[REVERSI|Reversi]] :: Brettspiel gegen den Rechner
 
 @thema BEDIENUNG Fenster, Menüs und Tasten
-@stichwort Fenster; Tasten; Menüs; Alt+Tab; Bildschirmfoto; Druck-Taste; Zwischenablage; Beenden
+@stichwort Fenster; Tasten; Menüs; Rechte Maustaste; Mausrad; Alt+Tab; Bildschirmfoto; Druck-Taste; Zwischenablage; Beenden
 Die Oberfläche bedienen Sie mit der Maus oder nur mit der Tastatur.
 
 == Programme wechseln und beenden
@@ -64,6 +65,10 @@ Strg+Alt+Entf :: Auswahl zum Herunterfahren, auch wenn ein Programm hängt
 
 == Fenster
 Ziehen Sie die Titelleiste, um ein Fenster zu verschieben, und den Rand, um seine Größe zu ändern. Die Knöpfe rechts oben machen es zum Symbol oder so groß wie den Bildschirm. Alt+Leertaste öffnet das Menü des Fensters, damit geht dasselbe ohne Maus.
+
+== Rechte Maustaste und Mausrad
+Rechte Maustaste :: Menü mit dem, was an dieser Stelle geht; auf der Titelleiste das Menü des Fensters
+Mausrad :: rollt das Fenster unter dem Zeiger, auch in älteren Programmen
 
 == Menüs und Dialoge
 Alt oder F10 :: Menüleiste

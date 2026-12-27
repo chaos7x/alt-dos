@@ -49,3 +49,19 @@ MT-32 :: for a Roland MT-32 at the port
 A patch map swaps sounds and changes their volume. A key map swaps notes, mostly for percussion. Maps that are still in use cannot be deleted.
 
 Your choice takes effect the next time something is played.
+
+@thema CTLAWE Sound Bank
+@stichwort AWE32; AWE64; SoundFont; Wavetable; SBK files; SF2 files; Sound bank
+The Sound Blaster AWE32 and AWE64 play MIDI music with real instrument sounds. For that they need a sound bank in SoundFont format (.SBK or .SF2). Open the window in the [[CONTROL|Control Panel]] under “Sound” with the sound bank button.
+
+== Getting a bank
+AT-DOS does not come with a sound bank. SYNTHGM.SBK is on the driver disks of the card. Copy the file to \DOS\SYSTEM\SFBANK and it appears in the list.
+
+Load :: loads the chosen bank and replaces the previous one
+Browse :: loads a bank from another directory
+Remove :: frees the bank. MIDI then goes back to the MIDI port or the FM synthesis.
+
+Some banks bring their own sounds, which need RAM on the card. If there is too little, only the sounds from the ROM work.
+
+== At every start
+The bank stays in the card until you switch off. To have it loaded every time, add AWELOAD to AUTOEXEC.CMD, followed by the name of the bank if it is not SYNTHGM.SBK.

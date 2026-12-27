@@ -385,6 +385,8 @@ static unsigned getkey(void)
             return k & 0xFF;
         }
         if (MouReadEvent(&mev, 0) == 0) {
+            if (mev.wheel)              /* Rad: eine Zeile je Raste      */
+                return mev.wheel < 0 ? K_UP : K_DOWN;
             if (mev.buttons != mprev) {
                 mprev = mev.buttons;
                 if (mprev & MOU_LEFT)

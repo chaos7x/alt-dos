@@ -101,7 +101,7 @@ msgstr "E&xit"
 msgid "&Spielregeln..."
 msgstr "&Rules..."
 
-msgid "&Info...\000"
+msgid "I&nfo...\000"
 msgstr "&About..."
 
 msgid "&Spiel"

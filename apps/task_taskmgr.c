@@ -1071,7 +1071,7 @@ static HMENU make_menu(void)
     m = GuiCreatePopupMenu();
     GuiHelpMenu(m, HLP_TASKMGR, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(m, MF_STRING, ID_INFO, "I&nfo...");
     GuiAppendMenu(bar, MF_POPUP, m, "&Hilfe");
     return bar;
 }

@@ -5,9 +5,11 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.7** (fertig, zum Herunterladen,
-[was neu ist](docs/releases/6.7.md)), für den 286 **5.7**
-([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.7)).
+Aktuelle Version: **6.7.1** (fertig, zum Herunterladen,
+[was neu ist](docs/releases/6.7.md),
+[Korrekturen in 6.7.1](docs/releases/6.7.1.md)), für den 286 **5.7.1**
+([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.7),
+[Korrekturen in 5.7.1](https://github.com/chaos7x/alt-dos/releases/tag/v5.7.1)).
 Die Arbeit an 6.8 hat begonnen.
 
 ## Die Idee dahinter
@@ -123,8 +125,8 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.7** ist die
-fertige Version, **v5.7** die für den 286 und **latest** der neueste
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.7.1** ist die
+fertige Version, **v5.7.1** die für den 286 und **latest** der neueste
 Zwischenstand der nächsten Version (kann Fehler enthalten).
 
 Was im Release liegt:
@@ -186,7 +188,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | **6.7** | 386 | **fertig, aktuelle Version**: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
-| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell, WinImage und TechGraf laufen schon, auch als Objekt in Word; eine Hilfe zu jedem Programm der Oberfläche (F1) |
+| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell, WinImage und TechGraf laufen schon, auch als Objekt in Word; eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

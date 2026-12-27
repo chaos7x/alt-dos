@@ -23,6 +23,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 5 | MIDI-Eingang `midiIn*` (nur 6.8) | erledigt (26.12.2026); **mit einem echten MIDI-Gerät nicht getestet** |
 | 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
 | 7 | Dekompressoren für fremde Programme (IC*), DrawDib mit verdichteten Bildern, installierbare Treiber, MCIWnd (nur 6.8) | erledigt (26.12.2026) |
+| 8 | Klangbank der AWE32/AWE64 im Fenster laden: `CTLAWE.EXE` (nur 6.8) | erledigt (26.12.2026) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -694,3 +695,31 @@ Behoben:
 Danach RUNALL (16 Farben) ohne ungeklärte Abweichung, VFWTEST und MMTEST
 (`AVI`, `V`) 0 Fehler, zwei Filme mit eigener Medienwiedergabe
 nebeneinander. Nicht in 86Box wiederholt (kein Hardwarezugriff geändert).
+
+## Stufe 8: Klangbank (6.8, 26.12.2026)
+
+Wunsch des Nutzers (26.12.2026): die SoundFont-Bank einer AWE32/AWE64 in
+der Oberfläche laden statt nur mit `AWELOAD`.
+
+- **Bedienung**: Systemsteuerung, „Klang“, Knopf „Klangbank…“ (nur mit
+  AWE anwählbar) startet `CTLAWE.EXE` (Diskette 7). Das Fenster zeigt
+  Speicher der Karte und geladene Bank, listet `\DOS\SYSTEM\SFBANK`
+  (`.SBK`, `.SF2`), nennt Name, Format und Speicherbedarf der gewählten
+  Datei; Laden mit Fortschritt (Esc oder Leertaste bricht ab), Durchsuchen,
+  Entfernen. Bänke liegen AT-DOS nicht bei (z. B. von den Creative-Disketten).
+- **Dauer**: Die Bank bleibt bis zum Neustart. Für jeden Start gehört
+  `AWELOAD` in die `AUTOEXEC.CMD` (steht auch in der Hilfe).
+- **Umsetzung**: Lesen, Umrechnen und Laden stehen in `apps/awebank.c`,
+  gemeinsam mit `AWELOAD`. Eine unbrauchbare oder zu große Bank wird vor dem
+  ersten Schreibzugriff abgelehnt, die alte bleibt geladen. Bricht das Laden
+  später ab, ist danach keine Bank geladen.
+- **Treiber**: zwei neue Aufträge in `drivers/awe.h`, `AWE_STATUS` (Speicher,
+  Zahl der Klänge und Zonen, Name) und `AWE_NAME`; ältere Aufträge unverändert.
+- **Grenze**: Karten ohne RAM spielen nur die Klänge aus dem ROM der Karte; das Fenster
+  sagt es beim Laden.
+
+Geprüft in 86Box (386DX/40 mit 4 und 8 MB, AWE32 mit 0, 512 und 2.048 KB)
+mit freien Bänken (SoundFont 1 und 2, nicht im Repository): Laden, Abbrechen,
+Durchsuchen, Entfernen, zu große und beschädigte Dateien; `ODE.MID` klingt nach
+dem Laden im Fenster wie nach `AWELOAD`. In QEMU ohne AWE: Knopf grau, das
+Fenster meldet die fehlende Karte.

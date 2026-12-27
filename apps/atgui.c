@@ -838,6 +838,12 @@ BOOL GuiTrackPopupMenu(HMENU m, WORD fl, short x, short y, HWND h)
     CALL(TrackPopupMenu); gw(m); gw(fl); gw(x); gw(y); gw(0); gw(h); gw(0); gw(0);
     return RW();
 }
+/* bei WM_CONTEXTMENU: Untermenue pos der Menueleiste von h als Kontextmenue */
+BOOL GuiContextMenu(HWND h, short pos, DWORD lp)
+{
+    HMENU m = GuiGetSubMenu(GuiGetMenu(h), pos);
+    return m ? GuiTrackPopupMenu(m, 2, LOWORD(lp), HIWORD(lp), h) : 0;
+}
 
 /* ---- Symbole, Zeiger ---------------------------------------------------- */
 HCURSOR GuiLoadCursor(WORD id) { CALL(LoadCursor); gw(0); gw(0); gw(id); return RW(); }

@@ -470,6 +470,7 @@ static struct fapi_awezone __far *awz(unsigned i)
 }
 static unsigned nzone, npre;
 static unsigned char awe_on;            /* Bank fertig: MIDI hierher    */
+static struct fapi_awestat awst;        /* nur file gilt (AWE_NAME)      */
 static unsigned char use_mpu;           /* /MPU: MIDI an den MPU-401    */
 
 /* a * b / c mit 32-Bit-Zwischenergebnis (Ergebnis passt in 16 Bit) */
@@ -929,6 +930,7 @@ static int awe_cmd(struct aud_req __far *q)
     case AWE_RESET:
         awe_on = 0;
         nzone = npre = 0;
+        awst.file[0] = 0;
         awe_reset_all();
         return 0;
     case AWE_ZONES:
@@ -964,6 +966,20 @@ static int awe_cmd(struct aud_req __far *q)
     case AWE_DONE:
         awe_reset_all();
         awe_on = (unsigned char)(npre && nzone);
+        return 0;
+    case AWE_STATUS:
+        if (room < sizeof(awst))
+            return -1;
+        awst.presets = awe_on ? npre : 0;
+        awst.zones = awe_on ? nzone : 0;
+        awst.flags = use_mpu ? AWEF_MPU : 0;
+        far_cpy(d, (unsigned char __far *)&awst, sizeof(awst));
+        return 0;
+    case AWE_NAME:
+        if (n > room || n >= sizeof(awst.file))
+            return -1;
+        far_cpy((unsigned char __far *)awst.file, d, n);
+        awst.file[n] = 0;
         return 0;
     }
     return -1;

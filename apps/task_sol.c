@@ -1162,7 +1162,7 @@ void main(void)
     GuiHelpMenu(m2, HLP_SOL, 1);
     GuiAppendMenu(m2, MF_STRING, ID_RULE, "&Spielregeln...");
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...\0");
+    GuiAppendMenu(m2, MF_STRING, ID_INFO, "I&nfo...\0");
     GuiAppendMenu(mb, MF_POPUP, m1, "&Spiel");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     hmain = GuiCreateWindow(0, "Solitaire", "Solit\xE4r\0\0", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |

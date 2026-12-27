@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ctlawe.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Klangbank"
+msgstr "SoundFont"
+
+msgid "KlangbΣnke (*.SBK;*.SF2)|*.SBK;*.SF2|Alle Dateien (*.*)|*.*"
+msgstr "SoundFonts (*.SBK;*.SF2)|*.SBK;*.SF2|All files (*.*)|*.*"
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "(keine)"
+msgstr "(none)"
+
+msgid "MIDI geht an den MIDI-Anschlu▀ oder die FM-Synthese."
+msgstr "MIDI goes to the MIDI port or the FM synthesis."
+
+msgid "(unbekannt)"
+msgstr "(unknown)"
+
+msgid " KlΣnge, "
+msgstr " sounds, "
+
+msgid " Klang, "
+msgstr " sound, "
+
+msgid " Zone"
+msgstr " zone"
+
+msgid " Zonen"
+msgstr " zones"
+
+msgid " - unbenutzt, SB16.SYS lΣuft mit /MPU"
+msgstr " - unused, SB16.SYS runs with /MPU"
+
+msgid "(keine Klangbank gefunden)"
+msgstr "(no sound bank found)"
+
+msgid "SYNTHGM.SBK liegt den Treiberdisketten der Karte bei. Kopieren Sie"
+msgstr "SYNTHGM.SBK comes on the driver disks of the card. Copy"
+
+msgid "die Datei hierher oder wΣhlen Sie sie mit \"Durchsuchen\"."
+msgstr "the file here or choose it with \"Browse\"."
+
+msgid "Keine lesbare SoundFont-Datei."
+msgstr "Not a readable SoundFont."
+
+msgid "SoundFont 1, "
+msgstr "SoundFont 1, "
+
+msgid "SoundFont 2, "
+msgstr "SoundFont 2, "
+
+msgid "braucht "
+msgstr "needs "
+
+msgid " KB RAM"
+msgstr " KB RAM"
+
+msgid "nur aus dem ROM der Karte"
+msgstr "card ROM only"
+
+msgid "Zu gro▀ fⁿr das RAM der Karte: h÷chstens die ROM-KlΣnge gehen."
+msgstr "Too large for the card RAM: ROM sounds at most."
+
+msgid "LΣdt... "
+msgstr "Load... "
+
+msgid "Das RAM der Karte reicht nicht fⁿr die ganze Bank. Geladen sind nur die KlΣnge aus dem ROM."
+msgstr "The card has too little RAM for the whole bank. Only the sounds from the ROM are loaded."
+
+msgid "Keine AWE32 oder AWE64 gefunden."
+msgstr "No AWE32 or AWE64 found."
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Das ist keine SoundFont-Datei."
+msgstr "This is not a SoundFont."
+
+msgid "Die Datei ist unvollstΣndig oder zu gro▀."
+msgstr "The file is incomplete or too large."
+
+msgid "Die Karte nimmt die Bank nicht an."
+msgstr "The card rejects the bank."
+
+msgid "Die Bank hat zu viele Zonen, oder der Speicher reicht nicht."
+msgstr "The bank has too many zones or memory is low."
+
+msgid "Die Bank braucht mehr RAM, als die Karte hat. Es ist keine Klangbank geladen."
+msgstr "The bank needs more RAM than the card has. No sound bank is loaded."
+
+msgid "Keine AWE32 oder AWE64 gefunden"
+msgstr "No AWE32 or AWE64 found"
+
+msgid "Wavetable EMU8000, "
+msgstr "Wavetable EMU8000, "
+
+msgid "Klangbank laden"
+msgstr "Load bank"
+
+msgid "Karte:"
+msgstr "Card:"
+
+msgid "Geladen:"
+msgstr "Loaded:"
+
+msgid "&KlangbΣnke in "
+msgstr "&Banks in "
+
+msgid "&Laden"
+msgstr "&Load"
+
+msgid "&Durchsuchen..."
+msgstr "&Browse..."
+
+msgid "&Entfernen"
+msgstr "&Remove"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "CTLAWE läuft nur in der Oberfläche (GUI). Ohne Oberfläche: AWELOAD.\r\n"
+msgstr "CTLAWE runs only in the desktop (GUI). Without desktop: AWELOAD.\r\n"

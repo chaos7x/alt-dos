@@ -700,7 +700,7 @@ static BOOL write_cal(void)
         if (k) fpad(h, 64 - k);
     }
     if (fbn && DosWrite(h, fb, fbn) != fbn) ferr = 1;
-    DosClose(h);
+    if (FAPI_FAILED(DosClose(h))) ferr = 1;
     return !ferr;
 }
 
@@ -709,7 +709,8 @@ static BOOL rd(WORD h, unsigned long pos, void *p, WORD n)
     return !DosSeek(h, &pos) && DosRead(h, p, n) == n;
 }
 
-/* -> 0 gelesen, 1 nicht zu oeffnen, 2 kein Kalender, 3 zu gross */
+/* -> 0 gelesen, 1 nicht zu oeffnen, 2 kein Kalender (beide: der offene
+   bleibt), 3 beschaedigt, 4 zu gross (beide: jetzt leer) */
 static WORD read_cal(const char *f)
 {
     static BYTE hd[64];
@@ -731,12 +732,12 @@ static WORD read_cal(const char *f)
         if (cf.start >= 1440) cf.start = 480;
         if (cf.early > 10) cf.early = 10;
         for (i = 0; i < n && !r; i++) {
-            if (!rd(h, 64UL + (unsigned long)i * 12, d, 12)) { r = 2; break; }
+            if (!rd(h, 64UL + (unsigned long)i * 12, d, 12)) { r = 3; break; }
             pos = (unsigned long)(d[3] & 0x7FFF) << 6;
-            if (!rd(h, pos, q, 10) || q[1] != d[0]) { r = 2; break; }
+            if (!rd(h, pos, q, 10) || q[1] != d[0]) { r = 3; break; }
             pos += 10;
             m = q[3] + q[4];
-            if (m < q[3] || m > STMAX || stn > STMAX - m - sizeof(struct rec)) { r = 3; break; }
+            if (m < q[3] || m > STMAX || stn > STMAX - m - sizeof(struct rec)) { r = 4; break; }
             o = find(d[0]);
             if (has(o, d[0])) continue;
             room(o, 0, m + sizeof(struct rec));
@@ -748,7 +749,7 @@ static WORD read_cal(const char *f)
             o += sizeof(struct rec);
             while (m) {
                 k = m > sizeof(fb) ? sizeof(fb) : m;
-                if (!rd(h, pos, fb, k)) { r = 2; break; }
+                if (!rd(h, pos, fb, k)) { r = 3; break; }
                 pos += k;
                 m -= k;
                 for (j = 0; j < k; j++) st[o++] = fb[j];
@@ -799,7 +800,11 @@ static void open_file(const char *f)
         err("Die Datei l\xE4\xDFt sich nicht \xF6" "ffnen.");
         return;
     }
-    if (e) err(e == 2 ? "Die Datei ist kein Kalender." : "Der Kalender ist zu gro\xDF.");
+    if (e == 2) {
+        err("Die Datei ist kein Kalender.");
+        return;
+    }
+    if (e) err(e == 3 ? "Der Kalender ist besch\xE4" "digt." : "Der Kalender ist zu gro\xDF.");
     scopy(file, e ? "" : g, sizeof(file));
     dirty = 0;
     acc_now(&d, &m);
@@ -1119,10 +1124,11 @@ static void print(void)
         }
         y += lh;
     }
+    show_day(keep, 1);                  /* vor einer Meldung: der Zeitgeber
+                                           laeuft darin weiter (commit)   */
     acc_pclose(&p, hmain);
     GuiDeleteObject(f);
     GuiDeleteObject(fb2);
-    show_day(keep, 1);
 }
 
 static void remove_days(void)
@@ -1296,6 +1302,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_SETFOCUS:
         if (!month && hed) GuiSetFocus(hed);
         return 0;
+    case WM_CONTEXTMENU: GuiContextMenu(h, 2, lp); return 0;    /* Ansicht */
     case WM_LBUTTONDOWN: click((short)LOWORD(lp), (short)HIWORD(lp), 0); return 0;
     case WM_LBUTTONDBLCLK: click((short)LOWORD(lp), (short)HIWORD(lp), 1); return 0;
     case WM_VSCROLL:
@@ -1412,7 +1419,7 @@ void main(void)
     m = popup(mb, "&Hilfe");
     GuiHelpMenu(m, HLP_CALENDAR, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    MI(m, ID_INFO, "&Info...");
+    MI(m, ID_INFO, "I&nfo...");
     hmain = GuiCreateWindow(0, "Kalender", "Kalender", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             50, 20, 510, 400, 0, mb, 0);
     hed = GuiCreateWindow(0, "EDIT", "", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 100, rh - 2, hmain, ID_EDIT, 0);

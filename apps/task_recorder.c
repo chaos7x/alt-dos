@@ -615,6 +615,7 @@ static void rec_go(void)
     GuiSetWindowText(hmain, "Aufnahme\0");
     if (!GuiJournalRecord(hmain)) {
         rec = 0;
+        DosFreeSeg(rm.sel);
         title();
         err("Es zeichnet schon ein anderes Programm auf.");
         return;
@@ -968,6 +969,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiCheckMenuItem(mopt, ID_KEYS, keys_on ? MF_CHECKED : 0);
         GuiCheckMenuItem(mopt, ID_MIN, usemin ? MF_CHECKED : 0);
         return 0;
+    case WM_CONTEXTMENU:
+        if (!rec) GuiContextMenu(h, 1, lp);
+        return 0;
     case WM_COMMAND:
         if (rec) return 0;
         if (wp == ID_LIST) {
@@ -1062,7 +1066,7 @@ void main(void)
     m = popup(mb, "&Hilfe");
     GuiHelpMenu(m, HLP_RECORDER, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-    MI(m, ID_INFO, "&Info...");
+    MI(m, ID_INFO, "I&nfo...");
     hmain = GuiCreateWindow(0, "Recorder", "Makrorecorder", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             70, 60, 400, 240, 0, mb, 0);
     hlist = GuiCreateWindow(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_BORDER | 0x0100L |

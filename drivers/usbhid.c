@@ -21,6 +21,10 @@
  * (SET_REPORT, wenn Num/Feststell/Rollen sich aendern).
  * Maus: Tasten und Bewegung des 3-Byte-Berichts mit DH_MOUEVENT; beim
  * ersten Anstecken meldet sich der Treiber mit DH_MOUREG als Maus an.
+ * Mausrad (6.8): Im Boot-Bericht fehlt es. Der Treiber liest darum die
+ * Berichtsbeschreibung (GET_DESCRIPTOR 22h) und sucht darin Tasten, X, Y und
+ * Rad; stehen alle vier als relative Felder im selben Bericht, bleibt die
+ * Maus im Berichtsprotokoll, sonst wie bisher im Boot-Protokoll.
  *
  * Eigener Code nach "Device Class Definition for HID 1.11", Anhang B
  * (Boot-Berichte) und den HID Usage Tables (Tastatur-Seite 07h).
@@ -31,9 +35,11 @@
 #include "usblib.h"
 
 #define NHID        4
-#define RLEN        8                   /* Berichtspuffer je Geraet        */
+#define RLEN        8                   /* Bericht der Tastatur            */
+#define MLEN        16                  /* Bericht einer Maus hoechstens   */
 #define O_REP       0x000               /* NHID x 16 Byte                  */
-#define O_LED       0x100               /* LED-Bericht                     */
+#define O_LED       0x100               /* LED-Bericht, Beschreibung       */
+#define DLEN        0x100               /* ... davon so viel               */
 
 /* HID-Nutzung (Seite 07h, 04h..65h) -> Scancode Satz 1, Bit 7 = E0-Vorsatz */
 static const unsigned char u2s[0x66] = {
@@ -57,11 +63,21 @@ static const unsigned char u2s[0x66] = {
 /* Umschalttasten (Byte 0, Bit 0..7): Strg Umsch Alt Win links, rechts */
 static const unsigned char m2s[8] = { 0x1D, 0x2A, 0x38, 0xDB, 0x9D, 0x36, 0xB8, 0xDC };
 
+/* Felder im Bericht der Maus */
+#define F_BTN       0
+#define F_X         1
+#define F_Y         2
+#define F_W         3
+#define F_N         4
+
 struct hid {
     unsigned short dev;                 /* 0 = frei                       */
     unsigned char  kind;                /* 1 Tastatur, 2 Maus             */
     unsigned char  iface, ledok;
     unsigned char  last[RLEN];
+    unsigned char  rid;                 /* Maus: Nummer des Berichts, 0 = keine */
+    unsigned char  fsz[F_N];            /* Felder: Bits (fsz[F_W] 0 = Boot) */
+    unsigned short fpos[F_N];           /* ... ab Bit                      */
     struct usb_req ir;
 };
 static struct hid hd[NHID];
@@ -87,6 +103,7 @@ static unsigned ud(unsigned fn, unsigned arg, void __far *p)
     return IDC(&usbd, &uc);
 }
 
+/* rq: Bit 8 = Standardanfrage lesen (GET_DESCRIPTOR der Schnittstelle) */
 static unsigned ctl(unsigned dev, unsigned rq, unsigned val, unsigned idx, unsigned len)
 {
     unsigned char *z = (unsigned char *)&q;
@@ -101,12 +118,92 @@ static unsigned ctl(unsigned dev, unsigned rq, unsigned val, unsigned idx, unsig
     q.len = len;
     q.buf = mphys + O_LED;
     q.setup[0] = 0x21;                  /* Klasse, Schnittstelle          */
+    if (rq & 0x100) {
+        q.setup[0] = 0x81;
+        q.ep = 0x80;
+        q.flags |= UF_SHORTOK;
+    }
     q.setup[1] = (unsigned char)rq;
     q.setup[2] = (unsigned char)val;
     q.setup[3] = (unsigned char)(val >> 8);
     q.setup[4] = (unsigned char)idx;
     q.setup[6] = (unsigned char)len;
+    q.setup[7] = (unsigned char)(len >> 8);
     return ud(UD_XFER, 0, &q);
+}
+
+/* Feld f des Berichts d, mit Vorzeichen */
+static int fld(struct hid *h, unsigned char __far *d, unsigned f)
+{
+    unsigned p = h->fpos[f], n = h->fsz[f], i, v = 0;
+    for (i = 0; i < n; i++, p++)
+        if (d[p >> 3] & (1 << (p & 7)))
+            v |= 1u << i;
+    if (n < 16 && (v & (1u << (n - 1))))
+        v |= 0xFFFFu << n;
+    return (int)v;
+}
+
+/* Berichtsbeschreibung (HID 1.11, 6.2.2) der Laenge n bei O_LED: Felder der
+   Maus nach h -> 1 = Tasten, X, Y und Rad gefunden */
+static int parse(struct hid *h, unsigned n)
+{
+    static unsigned us[8];              /* Nutzungen des naechsten Felds   */
+    unsigned char __far *d = M(O_LED);
+    unsigned i = 0, k, t, l, v, page = 0, size = 0, cnt = 0, nu = 0, umin = 0;
+    unsigned pos = 0, f, u, seen = 0;
+    unsigned char id = 0;
+
+    while (i < n) {
+        t = d[i++];
+        l = t & 3;
+        if (l == 3)
+            l = 4;
+        if (t == 0xFE || i + l > n)     /* langes Element, abgeschnitten   */
+            break;
+        v = l ? d[i] : 0;
+        if (l > 1)
+            v |= (unsigned)d[i + 1] << 8;
+        i += l;
+        switch (t & 0xFC) {
+        case 0x04: page = v; break;
+        case 0x74: size = v; break;
+        case 0x94: cnt = v; break;
+        case 0x84:                      /* Nummer: neuer Bericht, sie steht */
+            id = (unsigned char)v;      /* im ersten Byte                  */
+            pos = 8;
+            break;
+        case 0xA4: case 0xB4:           /* Push/Pop: hat keine Maus        */
+            return 0;
+        case 0x08:
+            if (nu < 8)
+                us[nu++] = v;
+            break;
+        case 0x18: umin = v; break;
+        case 0x80:                      /* Input                           */
+            for (k = 0; k < cnt && !(v & 1); k++) {
+                u = nu ? us[k < nu ? k : nu - 1] : umin + k;
+                f = page == 9 && u == 1 ? F_BTN : page != 1 ? F_N :
+                    u == 0x30 ? F_X : u == 0x31 ? F_Y : u == 0x38 ? F_W : F_N;
+                if (f == F_N || (seen & (1 << f)) || (seen && id != h->rid))
+                    continue;
+                if (f != F_BTN && (!(v & 4) || size < 2 || size > 16))
+                    return 0;           /* nicht relativ                   */
+                h->rid = id;
+                h->fpos[f] = pos + k * size;
+                h->fsz[f] = (unsigned char)(f == F_BTN ? cnt < 3 ? cnt : 3 : size);
+                if (h->fpos[f] + h->fsz[f] > MLEN * 8)
+                    return 0;
+                seen |= 1 << f;
+            }
+            pos += cnt * size;
+            /* fallthrough */
+        case 0x90: case 0xB0: case 0xA0: case 0xC0:     /* Hauptelemente   */
+            nu = umin = 0;
+            break;
+        }
+    }
+    return seen == 15;
 }
 
 static unsigned key(unsigned sc)
@@ -191,7 +288,7 @@ static unsigned rep(void __far *p)
     struct usb_req __far *r = p;
     struct hid *h;
     unsigned char __far *d;
-    int dx, dy;
+    int dx, dy, w;
 
     if (r->user >= NHID)
         return 0;
@@ -202,6 +299,16 @@ static unsigned rep(void __far *p)
     if (h->kind == 1) {
         if (r->actual >= 8)
             kbd_rep(h, d);
+    } else if (h->fsz[F_W]) {           /* Berichtsprotokoll, mit Rad      */
+        for (dx = r->actual; dx < MLEN; dx++)
+            d[dx] = 0;
+        if (h->rid && d[0] != h->rid)
+            return 0;
+        w = -fld(h, d, F_W);            /* HID: > 0 vom Benutzer weg       */
+        w = w > 15 ? 15 : w < -15 ? -15 : w;
+        devhlp(DH_MOUEVENT2, (unsigned)fld(h, d, F_Y),
+               fld(h, d, F_BTN) & ((1 << h->fsz[F_BTN]) - 1) | (w << 8),
+               (unsigned)fld(h, d, F_X));
     } else if (r->actual >= 3) {
         dx = (signed char)d[1];
         dy = (signed char)d[2];
@@ -293,7 +400,10 @@ static unsigned cl(void __far *p)
     h->kind = d->proto;
     h->iface = d->iface;
     h->dev = d->dev;
-    ctl(h->dev, 0x0B, 0, h->iface, 0);          /* SET_PROTOCOL Boot       */
+    if (h->kind == 2 && (ctl(h->dev, 0x106, 0x2200, h->iface, DLEN) != US_OK ||
+                         !parse(h, q.actual)))
+        h->fsz[F_W] = 0;
+    ctl(h->dev, 0x0B, h->fsz[F_W] ? 1 : 0, h->iface, 0);    /* SET_PROTOCOL */
     if (h->kind == 1)
         h->ledok = ctl(h->dev, 0x0A, 0, h->iface, 0) != US_GONE;    /* SET_IDLE 0 */
     r = &h->ir;
@@ -303,7 +413,8 @@ static unsigned cl(void __far *p)
     r->type = UT_INTR;
     r->ep = (unsigned char)ep;
     r->flags = UF_SHORTOK;
-    r->len = mps < RLEN ? mps : RLEN;
+    k = h->fsz[F_W] ? MLEN : RLEN;
+    r->len = mps < k ? mps : k;
     r->buf = mphys + O_REP + i * 16;
     r->interval = iv ? iv : 10;
     r->done.ip = self_rep.ip;

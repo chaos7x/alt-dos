@@ -46,8 +46,8 @@ Gerät nicht getestet); Dekompressoren für fremde Programme und MCIWnd:
 ebenda „Stufe 7“. Alle Programme der Oberfläche haben eine Hilfe auf Deutsch
 und Englisch (F1, `docs/WINHELP.md` „Eigene Hilfe“).
 
-AT-DOS 6.7.1 zur Prüfung (Entscheidung des Nutzers, 26.12.2026: „Ja, auch
-5.7.1“): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
+AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
+5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
 Funktionen: 295164d0 lange Namen bei knappem Speicher, 2dbe8892 Textfelder
 (mit etwa zehn offenen Notizen stand die Oberfläche), 6cbfcbe9 COM1–COM4
 über den Interrupt, 7c9d3f26, 125d0ffa, 8d6152d5, 8d332a8f; nur in Teilen
@@ -56,15 +56,15 @@ Funktionen: 295164d0 lange Namen bei knappem Speicher, 2dbe8892 Textfelder
 (`PolyPolygon`), 46fcb877 (`nFilterIndex`); CLI/STI in Win16-Programmen
 eigens in `ne_cmos`. Die Druckmodule liegen auf Diskette 6, Diskette 3 war
 voll. Nicht enthalten: neues Zubehör, Win32, neue Treiber, der Umbau für
-Borland und StarOffice. Ein Push auf `6.7` baut per CI nur noch die
-Testfassung `test-6.7.1` (Vorabversion); `v6.7` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text:
+Borland und StarOffice. Quellen wie Testbuild 2723
+(2664f2e1), danach nur CI und Doku. Ein Push auf `6.7` baut per CI das
+Release `v6.7.1` (neueste, löscht `test-6.7.1`); `v6.7` bleibt stehen. Text:
 `docs/releases/6.7.1.md`. Geprüft: QEMU (Win16-Testreihe mit 16 und 256
 Farben ohne neue Abweichung; zwölf Notizen: 6.7 bleibt stehen, 6.7.1
 nicht; `START GUI` mit 4 MB) und 86Box – 386DX/40 4 MB (12.000 Zeichen mit
 9.600 Baud ohne Verlust, 6.7 verliert dabei 30) und P3B-F, Oberfläche auf
 beiden. Dieselben Behebungen für den 286: 5.7.1 (`docs/VERSIONEN.md` auf
-`5.x`), Testfassung `test-5.7.1`.
+`5.x`), Release `v5.7.1`.
 
 AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `5.7`, Release `v5.7` (`--latest=false`), Einzelheiten in
@@ -162,6 +162,22 @@ gibt er selbst):
   die Kartei (`osfree/README.md`; auch nach einem Klick
   auf die Pfeile landet Getipptes auf der Karte). Windows 3.11 in der DOS-Box, Netz und
   Ton laufen dort. QEMU: Win16-Testreihe bytegleich.
+- Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
+  spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
+  die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,
+  konnte beim Drucken in den falschen Tag schreiben und meldete einen
+  Fehler beim Schließen der Datei nicht; „Neu“ im Terminal behielt
+  Anschluß und Tempo der vorigen .TRM-Datei; „Info“ im Hilfe-Menü von 15
+  Programmen hatte denselben Buchstaben wie „Inhalt“ (jetzt `I&nfo...`);
+  das Mausrad schob kurze Texte ganz aus dem Eingabefeld
+  (`docs/GUI-NATIV.md` „Mausrad“); „Ländereinst....“ mit vier Punkten,
+  „1 Klänge“ im Klangbank-Fenster. Nur beim Lesen gefunden: der
+  Makrorecorder gab Speicher nicht frei, wenn schon ein anderes Programm
+  aufzeichnet, MCIWnd prüfte die Länge langer Befehle nicht.
+  QEMU (Win16-Testreihe 0 ungeklärt), 86Box P3B-F mit AWE32 und
+  ECC-Speicher (Klangbank mit der Maus, Speicherfehler in der Diagnose,
+  Rad, Kontextmenü); Druckfehler im Kalender, die beiden nur gelesenen
+  Funde und Win32-Programme nicht eigens nachgestellt.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

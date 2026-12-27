@@ -553,8 +553,8 @@ msgstr "E&xit"
 msgid "&Einstellungen"
 msgstr "&Settings"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&Hilfe"
 msgstr "&Help"
@@ -603,3 +603,6 @@ msgstr "MIDI Mapper"
 
 msgid "Verteilt MIDI-KanΣle auf GerΣte und KlΣnge."
 msgstr "Routes MIDI channels to devices."
+
+msgid "&Klangbank..."
+msgstr "S&oundFont..."

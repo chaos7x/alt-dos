@@ -461,6 +461,7 @@ static void ini_read(void)
     mou[2] = GetProfileInt("windows", "MouseSpeed", 0);
     dsk_cool = GetProfileInt("windows", "CoolSwitch", 1) != 0;
     dsk_full = GetProfileInt("Desktop", "DragFullWindows", 0) != 0;
+    wheel_init();
     dsk_wrap = GetProfileInt("Desktop", "IconTitleWrap", 1) != 0;
     dsk_grid = lim((short)GetProfileInt("Desktop", "GridGranularity", 0), 0, 49) * 8;
     dsk_ic = lim((short)GetProfileInt("Desktop", "IconSpacing", ICW + 4), ICW, 512);
@@ -659,6 +660,12 @@ BOOL API SystemParametersInfo(WORD act, WORD p, void FAR *pv, WORD ini)
             put_sec("Desktop", "DragFullWindows", dsk_full);
         goto changed;
     case 0x0026: r = dsk_full; break;           /* GETDRAGFULLWINDOWS     */
+    case 0x0068: r = whl_ln; break;             /* GETWHEELSCROLLLINES    */
+    case 0x0069:                                /* SETWHEELSCROLLLINES    */
+        whl_ln = p > 20 ? 20 : (BYTE)p;
+        if (ini & 1)
+            put_ini("WheelScrollLines", whl_ln);
+        goto changed;
     case 0x0057: cursor_ini(); return 1;        /* SETCURSORS             */
     default:
         return 0;
@@ -697,6 +704,7 @@ short API GetSystemMetrics(short i)
     case 36: case 37: return 4;         /* SM_CXDOUBLECLK */
     case 38: return dsk_ic; case 39: return ICH + 4;    /* SM_CXICONSPACING */
     case 43: return 3;                  /* SM_CMOUSEBUTTONS */
+    case 75: return 1;                  /* SM_MOUSEWHEELPRESENT (Win32)   */
     default: return 0;
     }
 }

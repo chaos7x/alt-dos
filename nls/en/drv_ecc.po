@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ecc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "ECC: Speicherfehler, nicht berichtigt"
+msgstr "ECC: memory error, not corrected"
+
+msgid "ECC: Speicherfehler berichtigt"
+msgstr "ECC: memory error corrected"
+
+msgid ", Adresse "
+msgstr ", address "
+
+msgid ", Bank "
+msgstr ", bank "
+
+msgid "  ECC.SYS: kein Chipsatz Intel 440BX/GX\n"
+msgstr "  ECC.SYS: no Intel 440BX/GX chipset\n"
+
+msgid "  ECC.SYS: Speicher ohne ECC oder ECC im BIOS-Setup aus\n"
+msgstr "  ECC.SYS: memory without ECC or ECC off in BIOS setup\n"
+
+msgid "  ECC.SYS: kein Platz für den Nachlauf\n"
+msgstr "  ECC.SYS: no room for polling\n"
+
+msgid "  ECC-Speicher (Intel 440BX/GX): "
+msgstr "  ECC memory (Intel 440BX/GX): "
+
+msgid "Fehler werden nur erkannt\n"
+msgstr "errors are detected only\n"
+
+msgid "Fehler werden berichtigt\n"
+msgstr "errors are corrected\n"
+
+msgid "ECC-Speicher"
+msgstr "ECC memory"

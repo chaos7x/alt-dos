@@ -600,3 +600,42 @@ msgstr "DOS box"
 
 msgid "ISA-PnP-GerΣte"
 msgstr "ISA PnP cards"
+
+msgid "Speicherfehler (ECC)"
+msgstr "Memory errors (ECC)"
+
+msgid "Fehlerkorrektur"
+msgstr "Correction"
+
+msgid "nicht ⁿberwacht (ECC.SYS nicht geladen)"
+msgstr "not monitored (ECC.SYS not loaded)"
+
+msgid "aus, Fehler werden nur erkannt"
+msgstr "off, errors are detected only"
+
+msgid "aktiv"
+msgstr "on"
+
+msgid "Korrigierte Fehler"
+msgstr "Corrected errors"
+
+msgid "Nicht korrigierbare Fehler"
+msgstr "Uncorrectable errors"
+
+msgid "Letzter Fehler vor"
+msgstr "Last error"
+
+msgid "weniger als 1 Minute"
+msgstr "under 1 min ago"
+
+msgid " Minuten"
+msgstr " min ago"
+
+msgid ", Adresse "
+msgstr ", address "
+
+msgid "Speicherbank "
+msgstr "Memory bank "
+
+msgid "Fehler: "
+msgstr "Errors: "

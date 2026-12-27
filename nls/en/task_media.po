@@ -183,8 +183,8 @@ msgstr "&Repeat"
 msgid "&Beenden"
 msgstr "E&xit"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&Datei"
 msgstr "&File"

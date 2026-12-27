@@ -157,6 +157,12 @@ msgstr "Processor:"
 msgid "80486 oder neuer"
 msgstr "80486 or newer"
 
+msgid " (Familie "
+msgstr " (family "
+
+msgid ", Modell "
+msgstr ", model "
+
 msgid "Koprozessor:"
 msgstr "Coprocessor:"
 

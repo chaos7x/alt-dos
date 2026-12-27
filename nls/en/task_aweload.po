@@ -1,33 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_aweload.c, Englisch (docs/MEHRSPRACHIG.md)
 
-msgid "phdr"
-msgstr "phdr"
-
-msgid "pbag"
-msgstr "pbag"
-
-msgid "pgen"
-msgstr "pgen"
-
-msgid "inst"
-msgstr "inst"
-
-msgid "ibag"
-msgstr "ibag"
-
-msgid "igen"
-msgstr "igen"
-
-msgid "shdr"
-msgstr "shdr"
-
-msgid "ifil"
-msgstr "ifil"
-
-msgid "smpl"
-msgstr "smpl"
-
 msgid ""
 "AWELOAD [Datei]  Klangbank (SBK/SF2) für den Wavetable der AWE32/64 laden\r\n"
 "                 ohne Datei: \\DOS\\SYSTEM\\SFBANK\\SYNTHGM.SBK des Startlaufwerks,\r\n"
@@ -53,9 +26,6 @@ msgstr ""
 " not found\r\n"
 "  The sound bank (SYNTHGM.SBK) comes on the driver disks of the card;\r\n"
 "  it is stored in \\DOS\\SYSTEM\\SFBANK of the boot drive.\r\n"
-
-msgid "sfbk"
-msgstr "sfbk"
 
 msgid "keine SoundFont-Datei"
 msgstr "not a SoundFont file"

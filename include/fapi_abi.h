@@ -809,7 +809,9 @@ struct fapi_timer {
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */
 #define VW_MOUSE            5       /* Maus im Fenster: CX = Sitzung |
-                                       Tasten (MOU_*) << 8, DX = Zeile << 8
+                                       (Tasten (MOU_*) | Rasten des Rads << 3)
+                                       << 8 (6.8; Rasten -15..15, > 0 nach
+                                       unten), DX = Zeile << 8
                                        | Spalte unter dem Zeiger         */
 #define VW_LINES            6       /* 6.8/5.8: mehr Zeilen, DX = 43 oder 50;
                                        der Inhalt bleibt. FAPI_ERROR ohne
@@ -900,6 +902,21 @@ struct fapi_devioctl {
 #define VBAL_POLL           0       /* VIOBAL.SYS: Vorgabe des Wirts nachziehen,
                                        Statistik -> len = abgegebene MB
                                        (QEMUGA jede Sekunde) */
+#define ECC_QUERY           0       /* ECC.SYS (6.8): buf = struct fapi_ecc,
+                                       zaehlt seit dem Laden              */
+struct fapi_ecc {                   /* Neues nur hinten                   */
+    unsigned short size;            /* gelieferte Byte                    */
+    unsigned char  mode;            /* 1 nur erkennen, 2 berichtigen,
+                                       3 auch im Speicher berichtigen     */
+    unsigned char  banks;           /* Bit n: Bank n hat ECC              */
+    unsigned char  last;            /* Bank des letzten Fehlers, FFh = ?  */
+    unsigned char  rsv;
+    unsigned long  corr, uncorr;    /* berichtigt, nicht berichtigbar     */
+    unsigned long  addr;            /* letzter Fehler, auf 4 KB genau,
+                                       FFFFFFFFh = unbekannt              */
+    unsigned long  age;             /* Sekunden seit dem letzten Fehler   */
+    unsigned short bank[8];         /* Fehler je Bank                     */
+};
 /* Grafik-DDI (6.6, docs/DDI.md): ein Satz Auftraege fuer jede 2D-Einheit
    (MGA.SYS Matrox, W32.SYS Tseng, CIRRUS.SYS Cirrus, kuenftige Karten).
    Programme rufen den Treiber ueber den festen Namen DDI_DISPLAY - der
@@ -1494,6 +1511,10 @@ struct fapi_awecmd {
 #define AWE_PRESETS         3       /* n struct fapi_awepre (alle auf einmal) */
 #define AWE_SAMPLE          4       /* n Worte ins RAM der Karte ab addr */
 #define AWE_DONE            5       /* Bank fertig: MIDI auf den EMU8000 */
+#define AWE_STATUS          6       /* (6.8) Daten: struct fapi_awestat, wird
+                                       gefuellt                          */
+#define AWE_NAME            7       /* (6.8) n Byte: Dateiname der Bank (OEM)
+                                       fuer AWE_STATUS, vor AWE_DONE     */
 /* Eine Zone: ein Sample mit allen Parametern, schon in EMU8000-Werten
    (AWELOAD rechnet sie aus dem SoundFont um) */
 struct fapi_awezone {
@@ -1517,6 +1538,14 @@ struct fapi_awepre {
     unsigned char  bank, prog;      /* Bank 128 = Schlagzeug             */
     unsigned short first, n;        /* Zonen first .. first + n - 1      */
 };
+struct fapi_awestat {               /* AWE_STATUS                        */
+    unsigned short presets, zones;  /* 0 = keine Bank geladen            */
+    unsigned short flags;           /* AWEF_*                            */
+    unsigned short rsv;
+    char           file[80];        /* "" = unbekannt                    */
+};
+#define AWEF_MPU            1       /* SB16.SYS /MPU: MIDI geht trotz Bank
+                                       an den MPU-401                    */
 #define AUDCAP_PCM          0x01    /* digitaler Ton (AUD_OPEN)          */
 #define AUDCAP_OPL2         0x02
 #define AUDCAP_OPL3         0x04    /* 18 Stimmen, Register 100h-1FFh    */
@@ -1690,7 +1719,9 @@ struct fapi_gdir {
 struct fapi_mouevent {
     unsigned char  buttons;         /* MOU_* gedrueckt                  */
     unsigned char  row, col;        /* Zelle, row FFh = ausserhalb      */
-    unsigned char  rsv;
+    signed char    wheel;           /* 6.8: Rasten des Mausrads seit dem
+                                       letzten Ereignis, > 0 nach unten;
+                                       davor immer 0                    */
     unsigned short x, y;            /* nur mit MOU_XY                   */
 };
 struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */

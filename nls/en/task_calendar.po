@@ -82,6 +82,9 @@ msgstr "The file cannot be opened."
 msgid "Die Datei ist kein Kalender."
 msgstr "The file is not a calendar."
 
+msgid "Der Kalender ist beschΣdigt."
+msgstr "The calendar is damaged."
+
 msgid "Der Kalender ist zu gro▀."
 msgstr "The calendar is too big."
 
@@ -262,8 +265,8 @@ msgstr "&Day Settings..."
 msgid "&Hilfe"
 msgstr "&Help"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "Kalender|*.CAL|Alle Dateien|*.*"
 msgstr "Calendar|*.CAL|All Files|*.*"

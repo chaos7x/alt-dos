@@ -37,6 +37,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[CDPLAYER|CD Player]] :: audio CDs
 [[SOUNDREC|Sound Recorder]] :: record sounds
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
+[[CTLAWE|Sound Bank]] :: load sounds into the AWE32/64
 
 == Managing the computer
 [[SYSINFO|Diagnostics]] :: what is in the computer
@@ -51,7 +52,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[REVERSI|Reversi]] :: board game against the computer
 
 @thema BEDIENUNG Windows, menus and keys
-@stichwort Windows; Keys; Menus; Alt+Tab; Screen shot; Print Screen; Clipboard; Closing programs
+@stichwort Windows; Keys; Menus; Right mouse button; Mouse wheel; Alt+Tab; Screen shot; Print Screen; Clipboard; Closing programs
 You can use the desktop with the mouse or with the keyboard alone.
 
 == Switching and closing programs
@@ -64,6 +65,10 @@ Ctrl+Alt+Del :: shutdown choices, even when a program hangs
 
 == Windows
 Drag the title bar to move a window and its border to change the size. The buttons at the top right turn it into an icon or fill the screen. Alt+Space opens the window's menu, which does the same without a mouse.
+
+== Right mouse button and wheel
+Right button :: menu of what you can do there; on the title bar the menu of the window
+Wheel :: scrolls the window under the pointer, in older programs too
 
 == Menus and dialogs
 Alt or F10 :: menu bar

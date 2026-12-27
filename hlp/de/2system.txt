@@ -122,6 +122,7 @@ Drucker :: Standarddrucker und Anschluss
 Anschlüsse :: serielle Anschlüsse COM1 bis COM4
 Klang :: Lautstärke und Systemklänge
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
+[[CTLAWE|Klangbank]] :: Klänge für die AWE32/64, Knopf im Bereich „Klang“
 [[DEVMGR|Geräte]] :: Liste der Geräte und Treiber
 
 == System

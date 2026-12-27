@@ -55,8 +55,8 @@ msgstr "E&xit"
 msgid "&Punkt vor Strich"
 msgstr "&Mult./Div. First"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&Bearbeiten"
 msgstr "&Edit"

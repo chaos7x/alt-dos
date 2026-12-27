@@ -186,8 +186,8 @@ msgstr "Find &Next\tF3"
 msgid "&Suchen"
 msgstr "&Search"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit"
 msgstr "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit"

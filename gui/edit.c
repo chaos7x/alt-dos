@@ -1100,7 +1100,11 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         short r = rows(e);
         switch (wp) {
         case 0: nt--; break;
-        case 1: nt++; break;
+        case 1:
+            if (LOWORD(lp) == 1 && nt + r >= (long)e->nl)
+                return 0;               /* Mausrad (wheel.c): Ende sichtbar */
+            nt++;
+            break;
         case 2: nt -= r - 1; break;
         case 3: nt += r - 1; break;
         case 4: case 5: nt = (short)LOWORD(lp); break;
@@ -1134,6 +1138,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     }
+    case 0x007B:                                /* WM_CONTEXTMENU         */
+        return edit_menu(h, lp, e->ro) ? 0 : DefWindowProc(h, m, wp, lp);
     case WM_CUT: copy_sel(e); if (!e->ro) repl(e, e->sa, e->sc, "", 0, 0); return 0;
     case WM_COPY: copy_sel(e); return 0;
     case WM_PASTE: if (!e->ro) paste(e); return 0;

@@ -70,6 +70,9 @@ void __far cp_hw(unsigned i);
    Bildspeicher - der Sitzungspuffer bleibt unberuehrt. */
 #define MQ_LEN  8
 struct mouev { unsigned char b, row, col; unsigned short x, y, t; };  /* t: Takt (MOU_TIME) */
+/* mouev.b: Bit 0-2 Tasten, 3-7 Rasten des Rads (6.8, -15..15, > 0 nach
+   unten) - so kommt die Schlange ohne ein weiteres Byte je Platz aus */
+#define EV_WHEEL(b) ((signed char)(b) >> 3)
 static struct mouev mq[NSES][MQ_LEN];
 extern volatile unsigned long ticks;    /* start.asm, 100 Hz             */
 unsigned char mou_nbtn;                 /* 0 = keine Maus                */
@@ -107,6 +110,7 @@ static unsigned sel_a, sel_b;           /* Zellen row*80+col (Sitzung)   */
 static volatile unsigned char sel_copy, paste_req;  /* fuer vio_flush   */
 static signed char paste_s = -1;        /* Einfuegen laeuft in Sitzung   */
 static unsigned paste_pos;
+static signed char wk_n, wk_s = -1;     /* Rad als Pfeiltasten: Rest, Sitzung */
 static void sel_paint(unsigned a, unsigned b);
 static void sel_finish(void);
 
@@ -1072,7 +1076,7 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         return 0;
     }
     on = s & 0x8000;
-    b = (s >> 8) & 7;                       /* VW_MOUSE: Tasten         */
+    b = s >> 8;                             /* VW_MOUSE: Tasten, Rad    */
     s &= sub == VW_MOUSE ? 0xFF : 0x7FFF;
     if (s >= NSES || !ses[s].used || ses[s].wtask != t)
         return FAPI_ERROR;
@@ -1241,6 +1245,17 @@ int __far vio_paste(int take)
     unsigned f = irq_off();
     int k = -1;
 
+    if (wk_n) {                         /* Rad: Pfeil auf/ab (wheel_keys) */
+        if (wk_s != kfg)
+            wk_n = 0;
+        else {
+            k = wk_n < 0 ? 0x4800 : 0x5000;
+            if (take)
+                wk_n += wk_n < 0 ? 1 : -1;
+            irq_restore(f);
+            return k;
+        }
+    }
     if (paste_s >= 0 && (paste_s != fg || paste_pos >= clip_len))
         paste_s = -1;                   /* Sitzung gewechselt / fertig   */
     if (paste_s >= 0) {
@@ -1302,15 +1317,50 @@ void __far vio_mou_unreg(void)
     mou_nbtn = 0;
 }
 
-/* aus der Interruptroutine (IF aus): bewegen, Ereignis einreihen */
+/* Rad in einer Textsitzung ohne Mausprogramm (6.8): drei Zeilen je Raste
+   als Pfeiltasten wie bei xterm im Vollbild - nur, wenn das Programm den
+   Bildschirm fuer sich hat (VioSetMode(1)) oder die Schreibmarke
+   versteckt (LESS); an der Eingabezeile blaetterte es sonst in den alten
+   Befehlen. IF ist aus. */
+static void wheel_keys(int s, int n)
+{
+    if (s != kfg || (ses[s].top && !ses[s].hidecur))
+        return;
+    if (wk_s != s || (wk_n ^ n) < 0)
+        wk_n = 0;                           /* andere Richtung: gleich  */
+    wk_s = (signed char)s;
+    n = wk_n + n * 3;
+    wk_n = (signed char)(n > 30 ? 30 : n < -30 ? -30 : n);
+}
+
+/* Rasten n auf die des letzten wartenden Ereignisses (gleiche Tasten)
+   legen: dreht man schneller, als das Programm liest, zaehlt trotzdem
+   jede -> 1 erledigt */
+static int wheel_add(int s, unsigned b, int n)
+{
+    struct session *p = &ses[s];
+    struct mouev *e = &mq[s][(p->mq_head + p->mq_n + MQ_LEN - 1) % MQ_LEN];
+    if (!p->mq_n || (e->b & 7) != b || !(e->b & 0xF8))
+        return 0;
+    n += EV_WHEEL(e->b);
+    n = n > 15 ? 15 : n < -15 ? -15 : n;
+    e->b = (unsigned char)(b | (n << 3));
+    return 1;
+}
+
+/* aus der Interruptroutine (IF aus): bewegen, Ereignis einreihen; das
+   obere Byte von buttons sind Rasten des Rads (DH_MOUEVENT2, sonst 0) */
 void __far vio_mou_event(unsigned buttons, int dx, int dy)
 {
+    int wh = (signed char)(buttons >> 8);
     unsigned or_ = (unsigned)my >> 4, oc = (unsigned)mx >> 3, r, c, n;
     unsigned char gm = fg >= 0 ? ses[fg].gfx : 0;
     int ox = mx, oy = my, gx, gy;
     struct session *p;
     struct mouev *e;
 
+    buttons &= 7;
+    wh = wh > 15 ? 15 : wh < -15 ? -15 : wh;
     if (fg >= 0 && ses[fg].mou_owner >= 0) {    /* fuer INT 33h der Box  */
         if (mou_as != fg) {
             mou_as = (signed char)fg;
@@ -1340,9 +1390,9 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     c = (unsigned)mx >> 3;
     if (gm) {                               /* Grafik: Bildpunkt zaehlt */
         if ((gm == 0x13 || gm == MODEX ? (ox >> 1 == gx && oy >> 1 == gy) : (ox == gx && oy == gy)) &&
-            buttons == mbtn)
+            buttons == mbtn && !wh)
             return;
-    } else if (r == or_ && c == oc && buttons == mbtn)
+    } else if (r == or_ && c == oc && buttons == mbtn && !wh)
         return;                             /* gleiche Zelle            */
     n = mbtn;                               /* Tasten vorher            */
     mbtn = (unsigned char)buttons;
@@ -1353,6 +1403,8 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     if (gm && p->mou_owner < 0)
         return;                             /* Grafik ohne Mausprogramm */
     if (p->mou_owner < 0) {                 /* Konsolenmaus (Kernel)    */
+        if (wh)
+            wheel_keys(fg, wh);
         con_ptr = 1;
         r -= p->top;
         if (r < p->rows) {
@@ -1383,10 +1435,12 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
         if (r >= p->rows)
             r = 0xFF;
     }
+    if (wh && wheel_add(fg, buttons, wh))
+        return;
     /* ab halb voll: letzte Bewegung ersetzen, damit Klicks Platz haben,
        waehrend die GUI ein rechnendes Programm nicht unterbricht */
     n = (p->mq_head + p->mq_n + MQ_LEN - 1) % MQ_LEN;
-    if (p->mq_n >= MQ_LEN / 2 && mq[fg][n].b == buttons &&
+    if (!wh && p->mq_n >= MQ_LEN / 2 && mq[fg][n].b == buttons &&
         mq[fg][(n + MQ_LEN - 1) % MQ_LEN].b == buttons)
         ;
     else if (p->mq_n == MQ_LEN)
@@ -1394,7 +1448,7 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     else
         n = (p->mq_head + p->mq_n++) % MQ_LEN;
     e = &mq[fg][n];
-    e->b = (unsigned char)buttons;
+    e->b = (unsigned char)(buttons | (wh << 3));
     e->row = (unsigned char)r;
     e->col = (unsigned char)c;
     e->x = (unsigned short)(gm ? gx : mx);  /* Text: virtuell 640x... */
@@ -1418,8 +1472,8 @@ unsigned __far vio_mou_open(int s, int t)
     return mou_nbtn;
 }
 
-/* naechstes Ereignis nach e (10 Byte: Tasten, Zeile, Spalte, 0, x, y,
-   Takt beim Eintreffen); 0 = keins */
+/* naechstes Ereignis nach e (10 Byte: Tasten, Zeile, Spalte, Rasten des
+   Rads, x, y, Takt beim Eintreffen); 0 = keins */
 int __far vio_mou_read(int s, unsigned char *e, int peek)
 {
     unsigned f;
@@ -1434,10 +1488,10 @@ int __far vio_mou_read(int s, unsigned char *e, int peek)
     if (ses[s].mou_owner == ne_pht)
         mou_new = 0;
     q = &mq[s][peek ? (ses[s].mq_head + ses[s].mq_n - 1) % MQ_LEN : ses[s].mq_head];
-    e[0] = q->b;
+    e[0] = q->b & 7;
     e[1] = q->row;
     e[2] = q->col;
-    e[3] = 0;
+    e[3] = (unsigned char)EV_WHEEL(q->b);
     e[4] = (unsigned char)q->x;
     e[5] = (unsigned char)(q->x >> 8);
     e[6] = (unsigned char)q->y;
@@ -1483,8 +1537,16 @@ static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
     unsigned f, n;
     struct session *p = &ses[s];
     struct mouev *e;
-    if (p->mou_owner < 0 || p->gfx)
-        return;                             /* kein Mausprogramm        */
+    int wh = EV_WHEEL(b);
+    if (p->gfx)
+        return;
+    if (p->mou_owner < 0) {                 /* kein Mausprogramm        */
+        f = irq_off();
+        if (wh)
+            wheel_keys(s, wh);
+        irq_restore(f);
+        return;
+    }
     if (row >= p->rows)
         row = p->rows - 1;
     if (col >= SCOLS)
@@ -1497,14 +1559,18 @@ static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
     }
     wm_dx = ((int)col - wm_bc) * 8;         /* VMOUSE: 8 Mickeys je Zelle */
     wm_dy = ((int)row - wm_br) * 16;        /* waagrecht, 16 senkrecht  */
-    if (p->mq_n) {                          /* gleiche Zelle und Tasten */
+    if (wh && wheel_add(s, b & 7, wh)) {
+        irq_restore(f);
+        return;
+    }
+    if (p->mq_n && !wh) {                   /* gleiche Zelle und Tasten */
         e = &mq[s][(p->mq_head + p->mq_n - 1) % MQ_LEN];
         if (e->b == b && e->row == row && e->col == col) {
             irq_restore(f);
             return;
         }
     }
-    if (p->mq_n == MQ_LEN && mq[s][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == b)
+    if (p->mq_n == MQ_LEN && !wh && mq[s][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == b)
         n = (p->mq_head + MQ_LEN - 1) % MQ_LEN;
     else if (p->mq_n == MQ_LEN) {
         irq_restore(f);

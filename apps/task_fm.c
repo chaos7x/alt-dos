@@ -151,11 +151,17 @@ static void fmt2(unsigned v, char *o)
 }
 
 /* ---- Tasten und Maus ------------------------------------------------- */
+static int wheel_n;                     /* Mausrad: Zeilen, die noch fehlen */
 static unsigned getkey(void)
 {
     unsigned k;
     show();
     for (;;) {
+        if (wheel_n) {                  /* je Zeile ein Pfeil           */
+            k = wheel_n < 0 ? K_UP << 8 : K_DOWN << 8;
+            wheel_n += wheel_n < 0 ? 1 : -1;
+            return k;
+        }
         if (shut_req)
             DosExit(0);                 /* nichts zu sichern            */
         if (!mouse || KbdPeek()) {
@@ -165,6 +171,7 @@ static unsigned getkey(void)
             continue;
         }
         if (MouReadEvent(&mev, 0) == 0) {
+            wheel_n += mev.wheel * 3;
             if (mev.buttons != mprev)
                 return K_MOUSE;
             continue;

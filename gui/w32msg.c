@@ -316,6 +316,9 @@ static void to32(WORD m, WORD wp, DWORD lp, DWORD FAR *w, DWORD FAR *l)
     case WM_TIMER_:
         *l = w32_unproc(lp);
         break;
+    case 0x20A:                         /* WM_MOUSEWHEEL: Weg oben        */
+        *w = MAKELONG(0, wp);
+        break;
     case 0x3BD: case 0x3C9:             /* MM_WOM_DONE, MM_MOM_DONE       */
         *l = w32_mmhdr(m, lp);
         break;
@@ -365,6 +368,9 @@ static void to16(HWND h, WORD m, DWORD w, DWORD l, WORD FAR *wp, DWORD FAR *lp)
         break;
     case WM_TIMER_:
         *lp = w32_mkproc(l, P_TIMER);
+        break;
+    case 0x20A:
+        *wp = HIWORD(w);
         break;
     case EM32 + 1:
         *wp = 0;

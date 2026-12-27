@@ -128,7 +128,7 @@ REM DEVICE=OHCI.SYS
 REM USB-Sticks und -Platten (FAT, mit EXFAT.IFS exFAT), nach dem Host-Treiber
 REM DEVICE=USBSTOR.SYS
 @treiber USBHID.SYS USB USB
-REM USB-Tastatur und USB-Maus (Boot-Protokoll), nach dem Host-Treiber
+REM USB-Tastatur und USB-Maus mit Rad, nach dem Host-Treiber
 REM DEVICE=USBHID.SYS
 @treiber USBSER.SYS USB HAND
 REM USB-seriell-Adapter (FTDI) als COM5 aufwaerts, nach dem Host-Treiber
@@ -153,8 +153,13 @@ REM DEVICE=MACH64.SYS
 REM x87-Emulator fuer Rechner ohne 387 (Gleitkomma in Programmen, Win16 und
 REM DOS-Boxen). /NB nicht in DOS-Boxen, /F auch mit 387 (zum Pruefen)
 REM DEVICE=EMU387.SYS
+@treiber ECC.SYS CPU ISA
+REM Zaehlt Speicherfehler mit ECC-Speicher (Intel 440BX/GX), Anzeige in
+REM der Diagnose. Laedt nur, wenn ECC im BIOS-Setup an ist
+REM DEVICE=ECC.SYS
 @treiber MOUSE.SYS MAUS AN
-REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
+REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest,
+REM /NOWHEEL = ohne Mausrad
 DEVICE=MOUSE.SYS
 @treiber WSS.SYS TON ISA
 REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 von Hand

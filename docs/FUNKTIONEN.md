@@ -99,6 +99,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Kernelstapel und Taskbereich (TSS, LDT, Befehlszeile, Umgebung …) je
   Task in eigenen Seiten. PS, TOP, KILL, PSTREE, TASKMAN und UPTIME zeigen
   alle Plätze
+- Mausrad und rechte Maustaste (6.8, 26.12.2026): PS/2-, serielle und
+  USB-Mäuse mit Rad; in der Oberfläche rollt das Rad das Fenster unter dem
+  Zeiger, auch in Win16-Programmen, die kein Rad kennen, dazu in LESS,
+  EDIT, FM, REGEDIT und CFDISK im Textmodus und in DOS-Programmen mit
+  CuteMouse-Erweiterung. Die rechte Taste öffnet in den eigenen Programmen,
+  in Eingabefeldern und auf Titelleisten ein Kontextmenü
+  (`docs/GUI-NATIV.md` „Mausrad und rechte Maustaste“)
 - Grafische Oberfläche mit Windows-3.x-Programmen (6.x, erster Stand):
   `GUI Programm.EXE` startet die Oberfläche in einer Grafiksitzung (VGA
   640×480×16) und darin ein Win16-Programm. Seit 6.8 genügt in CMD der
@@ -162,7 +169,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   MMSYSTEM mit sndPlaySound, MessageBeep-Klängen und waveOut über die
   Ton-FAPI, waveIn (Aufnahme, 6.6), midiOut über MPU-401 oder FM, midiIn (6.8,
   mit echtem MIDI-Gerät nicht getestet, `docs/MULTIMEDIA.md`),
-  einstellbarer MIDI-Mapper (6.8, Systemsteuerung), MCI
+  einstellbarer MIDI-Mapper und Klangbank der AWE32/64 (6.8, Systemsteuerung), MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
   RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
   Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienwiedergabe und
@@ -230,6 +237,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE`,
   `W32LTEST.EXE`, `W32OTEST.EXE`, `W32NTEST.EXE`, `W32RTEST.EXE`,
   `W32ATEST.EXE`, `W32GTEST.EXE` und `W32TTEST.EXE` (`docs/WIN32S.md`)
+- Dateidialoge zeigen wie Windows 3.1 den Weg zum aktuellen Verzeichnis als
+  Ordnerbaum mit Symbolen, auch Laufwerke haben Symbole (`docs/GUI-WIN16.md`
+  „Ordnerbaum und Symbole“)
 - Programme für Windows 95 (6.8, erste Stufen): 32-Bit-Programme sehen lange
   Dateinamen, der Dateidialog kann Mehrfachauswahl und eigene Felder der
   Programme. Threads laufen nebeneinander, auch wenn einer rechnet
@@ -290,7 +300,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Info-Fenster mit Speicher (6.7, 24.12.2026): Hilfe/Info im
   Programm-Manager und `ShellAbout` der Win16-Programme zeigen Version,
   Prozessor, Arbeitsspeicher gesamt und frei, freie Auslagerung und die
-  freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“)
+  freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“); seit
+  26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“)
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
   (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
@@ -357,7 +368,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   „Diagnose“: zehn Seiten zu Version, System, Anzeige, Laufwerken,
   Speicher, Treibern, Diensten, Ressourcen (IRQ, DMA, Ports, PCI),
   Umgebung und Netzwerk, dazu ein Bericht als Textdatei
-  (`docs/GUI-NATIV.md` „Diagnose“)
+  (`docs/GUI-NATIV.md` „Diagnose“); mit ECC-Speicher am Intel 440BX/GX
+  zeigt die Seite „Speicher“, wie viele Fehler berichtigt wurden und in
+  welcher Speicherbank (`DEVICE=ECC.SYS`, `docs/TREIBER.md`
+  „ECC-Speicher“)
 - Befehlszeile und DOS-Box im Fenster der Oberfläche (6.6, `CONHOST.EXE`,
   wie DOS-Fenster im erweiterten Modus von Windows 3.x): „Befehlszeile“ und
   „DOS-Box“ aus PROGMAN und jedes Text-/DOS-Programm über WinExec laufen in
@@ -1524,7 +1538,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (Computer, Speicher, Video, Betriebssystem, Maus, Laufwerke, LPT, COM,
   IRQ-Status mit Besitzer, Treiber mit Ports/DMA; PCI-Geräte auf der
   Computer-Seite), Einzelheiten im Fenster, Bedienung mit Buchstaben,
-  Pfeilen oder Maus; `/S` als Bericht auf die Standardausgabe
+  Pfeilen oder Maus; `/S` als Bericht auf die Standardausgabe; Prozessor
+  mit Namen, Familie und Modell aus CPUID (6.8)
 - `TASKMAN [/L | /K Nummer|Name]` Taskmanager: zeigt Programme und
   DOS-Boxen (Sitzung, Zustand, Größe, Befehlszeile), Entf bzw. `/K`
   beendet einen Task samt allem, was er gestartet hat – z. B. eine
@@ -2408,7 +2423,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 54 | VioGetRows      | → Zeilen, die das Programm beschreiben kann (normal Bildschirm − 2, Vollbild alle) |
 | 55 | DosShutdownHold | nach SIG_SHUTDOWN: Herunterfahren aufhalten, weil das Programm den Benutzer fragt; Sitzung kommt nach vorn, der Kernel wartet bis zum Programmende (sonst 5 s) |
 | 56 | MouOpen         | → Anzahl Maustasten (0 = keine Maus); Ereignisse für die eigene Sitzung an, Zeiger zunächst aus |
-| 57 | MouReadEvent    | BX = Puffer (Tasten, Zeile, Spalte; mit MOU_XY zusätzlich x, y), CX = MOU_WAIT (1) warten \| MOU_PEEK (8) nur nachsehen: neuestes Ereignis, bleibt in der Schlange \| MOU_XY (2) 8 statt 4 Byte \| MOU_TIME (4, 6.6) 10 Byte, dazu Takt beim Eintreffen (100 Hz, untere 16 Bit) → 0 Ereignis, 1 keins; Zeile/Spalte als Textzelle der Sitzung, Zeile FFh = Titel-/Statusleiste; x/y in Grafiksitzungen in Bildpunkten (12h 640×480, 13h 320×200), sonst Mickeys (8 je Spalte, 16 je Zeile) |
+| 57 | MouReadEvent    | BX = Puffer (Tasten, Zeile, Spalte; mit MOU_XY zusätzlich x, y; seit 6.8 `wheel` = Rasten des Mausrads, > 0 abwärts), CX = MOU_WAIT (1) warten \| MOU_PEEK (8) nur nachsehen: neuestes Ereignis, bleibt in der Schlange \| MOU_XY (2) 8 statt 4 Byte \| MOU_TIME (4, 6.6) 10 Byte, dazu Takt beim Eintreffen (100 Hz, untere 16 Bit) → 0 Ereignis, 1 keins; Zeile/Spalte als Textzelle der Sitzung, Zeile FFh = Titel-/Statusleiste; x/y in Grafiksitzungen in Bildpunkten (12h 640×480, 13h 320×200), sonst Mickeys (8 je Spalte, 16 je Zeile) |
 | 58 | MouShowPtr      | BX = 1 Mauszeiger zeigen (invertierte Zelle), 0 verbergen; seit 6.7 BX = 2 (`MOU_ACCEL`) Beschleunigung setzen (CX = Stufe 0–2 << 14 \| Schwelle 2 << 7 \| Schwelle 1, 0 = aus), BX = 3 (`MOU_ISFG`) nur fragen; beide liefern 1, wenn die Sitzung vorn ist |
 | 59 | DosClipPut      | BX = Selektor (0 = eigenes Datensegment), CX = Offset, DX = Länge → gespeichert (bis 16 KB); Zwischenablage für alle Sitzungen |
 | 60 | DosClipGet      | BX = Selektor (0 = eigenes), CX = Offset, DX = Platz → Länge des Inhalts |
@@ -2629,7 +2644,7 @@ weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864), `DH_VERSION` (6.7: Version des Kernels bzw. der Treiberschnittstelle, `DHV_KERNEL`/`DHV_DDI`; ältere Kernel antworten FFFFh).
 Dazu: `DH_BLKWRITE` (6.6: Block eines anderen Geräts schreiben, für
 IFS-Module), `DH_CPTAB`/`DH_UNINOTE` (Codepage-Tabelle und verlustbehaftete
-Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT` (Maus an-/abmelden, Ereignis
+Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT`/`DH_MOUEVENT2` (Maus an-/abmelden, Ereignis, mit Rad
 melden), `DH_KBDLOCK` (Tastatur-IRQ sperren, solange der Maustreiber mit
 dem Controller spricht), `DH_AUDREG` (Audiogerät anmelden), `DH_FPUEMU`
 (x87-Emulator) und seit 21.12.2026 für USB (`docs/USB.md`) `DH_IDCREG`/
@@ -2846,7 +2861,7 @@ ein Wechsel wird wie bei der Diskette erkannt (Partition 4 der ZIP-
 Disketten und Medien ohne Partitionstabelle gehen beide) – ebenso am
 Adaptec/BusLogic (`AHA154X.SYS`) und am Trantor T130B (`NCR5380.SYS`).
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
-Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest) und meldet ihre Bewegungen
+Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest), seit 6.8 mit Mausrad (`/NOWHEEL` ohne), und meldet ihre Bewegungen
 dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
 eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
@@ -2879,7 +2894,9 @@ Treiberdisketten – liegt nicht bei; Ablage `\DOS\SYSTEM\SFBANK`, Vorgabe
 die Karte, danach spielt MIDI (PLAY und der MPU-401 der DOS-Boxen) über
 den AWE als General-MIDI-Synthesizer (mit Hall/Chorus, CC 91/93, und
 Vibrato über das Modulationsrad); `AWELOAD /U` gibt die Bank frei
-(AWELOAD liegt seit 6.1 nur auf der Festplatte, wie die Bänke),
+(AWELOAD kommt von Diskette 2 auf die Festplatte, die Bänke nicht). Seit
+6.8 geht das auch in der Oberfläche: Systemsteuerung, „Klang“,
+„Klangbank…“ (`CTLAWE.EXE`, `docs/MULTIMEDIA.md` „Stufe 8“).
 `SB16.SYS /MPU` schickt MIDI stattdessen an einen externen Synthesizer.
 Mehrere Programme
 dürfen gleichzeitig Ton ausgeben: zu hören ist die Vordergrund-Sitzung
@@ -2942,9 +2959,9 @@ maßgeblich sind die Listen in build.sh):
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
-| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`

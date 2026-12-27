@@ -2476,6 +2476,7 @@ static struct view *vof(HWND h)
     return &vw[V_TXT];
 }
 
+static HMENU hctx;                      /* rechte Taste                   */
 static long viewproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct view *v = vof(h);
@@ -2547,6 +2548,12 @@ static long viewproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         }
         key_nav(v, wp);
+        return 0;
+    case WM_CONTEXTMENU:
+        if (v != &vw[V_POP]) {
+            GuiEnableMenuItem(hctx, ID_ZURUECK, GuiIsWindowEnabled(hbtn[2]) ? MF_ENABLED : MF_GRAYED);
+            GuiTrackPopupMenu(hctx, 2, LOWORD(lp), HIWORD(lp), hmain);
+        }
         return 0;
     case WM_KILLFOCUS:
         if (v == &vw[V_POP])
@@ -2909,6 +2916,11 @@ void main(void)
     GuiAppendMenu(m1, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();
     GuiAppendMenu(m2, MF_STRING, ID_KOPIEREN, "&Kopieren\tStrg+C");
+    hctx = GuiCreatePopupMenu();
+    GuiAppendMenu(hctx, MF_STRING, ID_ZURUECK, "&Zur\xFC" "ck");
+    GuiAppendMenu(hctx, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hctx, MF_STRING, ID_KOPIEREN, "&Kopieren\tStrg+C");
+    GuiAppendMenu(hctx, MF_STRING, ID_DRUCKEN, "Thema &drucken");
     m4 = GuiCreatePopupMenu();
     GuiAppendMenu(m4, MF_STRING, ID_HHILFE, "Hilfe &benutzen");
     GuiAppendMenu(m4, MF_SEPARATOR, 0, 0);

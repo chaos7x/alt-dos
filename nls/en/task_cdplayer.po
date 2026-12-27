@@ -65,8 +65,8 @@ msgstr "&Eject"
 msgid "&Beenden"
 msgstr "E&xit"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&CD"
 msgstr "&CD"

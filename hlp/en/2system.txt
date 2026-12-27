@@ -122,6 +122,7 @@ Printers :: default printer and port
 Ports :: serial ports COM1 to COM4
 Sound :: volume and system sounds
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
+[[CTLAWE|Sound Bank]] :: sounds for the AWE32/64, button in “Sound”
 [[DEVMGR|Devices]] :: list of devices and drivers
 
 == System

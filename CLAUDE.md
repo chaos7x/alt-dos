@@ -34,7 +34,8 @@ die Texte darin bleiben deutsch mit `LANG=EN`-Übersetzung.
 
 Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`, `KEY_BREAK`,
 `KEY_PRTSC`, `KEY_ALTPRTSC`, `include/fapi_abi.h`) verteilt `sys_key` in
-`gui/clipbd.c`; Druck-Taste: `docs/GUI-NATIV.md` „Druck-Taste“ (26.12.2026).
+`gui/clipbd.c`; Mausrad und Kontextmenüs: `gui/wheel.c`, `docs/GUI-NATIV.md`
+„Mausrad und rechte Maustaste“ (6.8); Druck-Taste: `docs/GUI-NATIV.md` „Druck-Taste“ (26.12.2026).
 
 Fremde Programme, Abbilder und Daten (MS-DOS, Windows, Office, Spiele,
 Schriften, Uploads des Nutzers) nur zum Testen unter /tmp/claude-0, nie
@@ -44,7 +45,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.7 fertig (Zweig `6.7`, Release `v6.7`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
+## Aktueller Stand: AT-DOS 6.7.1 fertig (Zweig `6.7`, Release `v6.7.1`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -64,10 +65,10 @@ seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
-Seit 26.12.2026 steht dort **6.7.1 zur Prüfung**: ein Push baut nur die
-Testfassung `test-6.7.1`, `v6.7` bleibt unverändert die neueste, Freigabe
-erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
-`cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
+**6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
+auf `6.7` baut das Release `v6.7.1` (neueste) neu, `v6.7` bleibt stehen.
+Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
+als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
 `--latest=false` eintragen (`docs/VERSIONEN.md`).
 
@@ -168,7 +169,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, DISKMAN, DEVMGR, CTLMIDI, dort ist viel Platz);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, DISKMAN, DEVMGR, CTLMIDI, CTLAWE, dort ist viel Platz);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
@@ -879,7 +880,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
   HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Tontreiber
   seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben,
-  `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS. Neue
+  `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS. `ECC.SYS` zählt
+  Speicherfehler (440BX/GX, 26.12.2026, `docs/TREIBER.md` „ECC-Speicher“). Neue
   Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,
   bevor sie die Karte anfassen (doppelte Zeile = Datenverlust).
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
@@ -1158,7 +1160,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
-| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd – Stufen und Stand |
+| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd – Stufen und Stand |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |

@@ -3,3 +3,9 @@
 
 msgid "Zeile "
 msgstr "line "
+
+msgid " Rad runter"
+msgstr " wheel down"
+
+msgid " Rad hoch"
+msgstr " wheel up"

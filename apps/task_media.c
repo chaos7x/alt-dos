@@ -432,7 +432,7 @@ void main(void)
     m2 = GuiCreatePopupMenu();
     GuiHelpMenu(m2, HLP_MEDIA, 1);
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m2, MF_STRING, ID_INFO, "&Info...");
+    GuiAppendMenu(m2, MF_STRING, ID_INFO, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, hdev, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     hmain = GuiCreateWindow(0, "Medien", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |

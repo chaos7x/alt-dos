@@ -99,6 +99,12 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define WM_LBUTTONDBLCLK 0x0203
 #define WM_RBUTTONDOWN 0x0204
 #define WM_RBUTTONUP 0x0205
+#define WM_RBUTTONDBLCLK 0x0206
+#define WM_MBUTTONDOWN 0x0207
+#define WM_MBUTTONUP 0x0208
+#define WM_MOUSEWHEEL 0x020A            /* wp = 120 je Raste, > 0 hoch    */
+#define WM_CONTEXTMENU 0x007B           /* rechte Taste: wp = Fenster, lp =
+                                           Bildschirmpunkt                */
 #define WM_MDICREATE 0x0220
 #define WM_MDIDESTROY 0x0221
 #define WM_MDIACTIVATE 0x0222
@@ -351,6 +357,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define SB_THUMBTRACK 5
 #define SB_TOP 6
 #define SB_BOTTOM 7
+#define SB_ENDSCROLL 8
 #define VK_ADD 0x6B
 #define VK_SUBTRACT 0x6D
 #define VK_BACK 0x08
@@ -566,6 +573,7 @@ void  GuiCheckMenuItem(HMENU m, WORD id, WORD fl);
 void  GuiEnableMenuItem(HMENU m, WORD id, WORD fl);
 void  GuiDrawMenuBar(HWND h);
 BOOL  GuiTrackPopupMenu(HMENU m, WORD fl, short x, short y, HWND h);
+BOOL  GuiContextMenu(HWND h, short pos, DWORD lp);  /* Untermenue pos der Leiste */
 
 /* ---- Symbole, Zeiger ------------------------------------------------- */
 HCURSOR GuiLoadCursor(WORD id);

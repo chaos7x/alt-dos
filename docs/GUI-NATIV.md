@@ -311,6 +311,14 @@ eigener Code, nichts übernommen.
   dort nachziehen (`CLS_MAX`, `*_freep`). `GetFreeSystemResources` gibt
   Programmen weiter fest 80. QEMU (16 und 4 MB, deutsch/englisch, PROGMAN
   und Minesweeper).
+  Seit 26.12.2026 (6.8, Wunsch des Nutzers, P3B-F) steht dort der echte
+  Prozessorname statt „486 oder neuer“: „Protected Mode, Pentium II“. Er
+  kommt aus CPUID über `include/cpuname.h`, gemeinsam mit SYSINFO und MSD
+  (dort mit Familie und Modell); neue Prozessoren nur dort eintragen.
+  Markennamen erscheinen ohne „(R)“, „(TM)“ und Takt, ab 30 Zeichen ohne
+  „Protected Mode“ davor. Ein 486 ohne CPUID heißt weiter „486 oder
+  neuer“. QEMU (Pentium II, Pentium III, 486, Core i7), 86Box
+  P3B-F (Pentium II) und 486SP3C (486DX ohne CPUID).
 - **`[Restrictions]`** wie Windows 3.1, aus ATPROG.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden
@@ -607,6 +615,46 @@ Dabei behoben: `GetDIBits` schrieb Zeilen hinter 64 KB wieder an den Anfang
 des Puffers; `_lwrite` hinter dem Dateiende schrieb ans alte Ende statt die
 Datei wie DOS zu verlängern (Win16-Programme, die erst die Daten und dann den
 Kopf schreiben).
+
+## Mausrad und rechte Maustaste (6.8, 26.12.2026)
+
+Wunsch des Nutzers. Beides sitzt in `gui/wheel.c`.
+
+**Rad**: Der Kernel reiht das Rad als eigenes Ereignis ein, die GUI
+sammelt die Rasten und stellt sie zu, sobald die Warteschlange leer ist.
+Win32- und eigene Programme bekommen `WM_MOUSEWHEEL` (020Ah) an das Fenster
+unter dem Zeiger; wer es nicht behandelt, landet über DefWindowProc beim
+selben Weg wie ein Win16-Programm: Das Fenster unter dem Zeiger oder das
+nächste darüber mit einer brauchbaren senkrechten Bildlaufleiste (auch
+eine daneben liegende eigene) bekommt je Raste drei `SB_LINEUP`/
+`SB_LINEDOWN` und ein `SB_ENDSCROLL`, als hätte man den Pfeil geklickt. So
+rollen auch Programme, die 1992 kein Rad kannten. Ein Eingabefeld hält mit
+dem Rad an, sobald die letzte Zeile zu sehen ist (Marke 1 im Low-Wort von
+`lParam`); die Pfeile gehen wie bei Windows 3.1 bis zur letzten Zeile. Zahl der Zeilen: WIN.INI
+`[windows] WheelScrollLines=` (0 = aus), auch über SystemParametersInfo
+68h/69h. Über einem offenen Menü tut das Rad nichts.
+
+**Rechte Taste**: `WM_RBUTTONUP` wird in DefWindowProc zu
+`WM_CONTEXTMENU`, aber nur in eigenen und Win32-Programmen; ein
+Win16-Programm sieht genau die Nachrichten von Windows 3.1 (Testreihe
+R_MSG 0 ungeklärt). Rechtsklick auf Titelleiste oder Symbol öffnet das
+Systemmenü. Eingabefelder haben ein Menü mit Rückgängig, Ausschneiden,
+Kopieren, Einfügen, Löschen, Alles markieren. Eigene Programme rufen
+`GuiContextMenu(h, pos, lp)` und zeigen damit ein Untermenü ihrer
+Menüleiste (`docs/GUI-REFERENZ.md`), die Texte gibt es also nur einmal:
+PROGMAN (Symbol, freie Fläche, zwischen den Gruppen), WRITE, NOTEPAD,
+CFGEDIT, TERMINAL, REGEDIT, CALC, RECORDER, CALENDAR, PRINTMAN, WINHELP;
+WINFILE, DISKMAN und TASKMGR hatten ihres schon. Dazu gibt es die mittlere
+Taste und den Doppelklick rechts als Nachrichten.
+
+**Textprogramme**: LESS, EDIT, FM, REGEDIT und CFDISK rollen mit dem Rad,
+im Vollbild wie im Fenster (CONHOST reicht es mit `VW_MOUSE` weiter,
+Rasten in den Bits 3–7 der Tasten); EDIT öffnet mit rechts sein
+Bearbeiten-Menü.
+
+Geprüft: QEMU (PS/2, USB, alle Menüs, eigene Win16- und Win32-Prüf-
+programme, RUNALL 0 ungeklärt), 86Box 386DX/40 mit serieller Maus und
+P3B-F mit PS/2- und USB-Maus (Rad in beide Richtungen, Menü).
 
 ## Zwischenablage für eigene Programme (6.7, 23.12.2026)
 
@@ -1484,6 +1532,12 @@ neuen Installationen „Diagnose“ (englisch „Diagnostics“).
   (`apps/svc_list.c`, aus `ctl_svc.c` herausgelöst; `CFG_RDONLY` und
   `CTL_NODLG` lassen in den gemeinsamen Quellen weg, was nur CTLSYS
   braucht).
+- Speicherfehler (26.12.2026): `p_ecc` fragt `ECC.SYS` per `DosDevIOCtl`
+  (`ECC_QUERY`, `struct fapi_ecc`) und zeigt berichtigte und nicht
+  berichtigbare Fehler, Zeit und Adresse des letzten und die Zahl je
+  Speicherbank. Kann der Chipsatz ECC, ist der Treiber aber nicht geladen,
+  steht dort „nicht überwacht“; auf allen anderen Rechnern fehlt der
+  Abschnitt (`docs/TREIBER.md` „ECC-Speicher“).
 - SeaBIOS (QEMU, Proxmox) hat keine BIOS-Kennung im ROM, der Kernel findet
   dort eine Fehlermeldung; die Seite nennt dann „SeaBIOS“.
 

@@ -205,8 +205,8 @@ msgstr "&Paused"
 msgid "&Ansicht"
 msgstr "&View"
 
-msgid "&Info..."
-msgstr "&Info..."
+msgid "I&nfo..."
+msgstr "I&nfo..."
 
 msgid "&Hilfe"
 msgstr "&Help"
