@@ -3574,18 +3574,24 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
     return WinExec(cmd, show);
 }
 
-/* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
-   globale tut). Namen bis 255 Zeichen wie Windows (21.12.2026, win16test;
-   vorher fest 40): vorn NATOM Worte mit dem Ort je Platz (0 = frei), dahinter
-   die Eintraege [Zaehler][Laenge][Name] am Stueck; wird es eng, schiebt
-   atom_pack die lebenden zusammen. Atom = C000h + Platz. Zahlen
-   (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */
-#define NATOM   128
+/* ---- Atome: globale und lokale in einer Tabelle, jedes mit Besitzer: 0 =
+   global, sonst DGROUP des Programms oder der DLL (AddAtom). Bis 27.12.2026
+   teilten sich alle 128 Plaetze - Visual C++ 1.5 legt je Projekt einige
+   hundert lokale Atome an und stuerzte ab, wenn AddAtom 0 lieferte. Namen
+   bis 255 Zeichen wie Windows. atom_sel: Ort je Platz (0 = frei), atom_ns:
+   die Eintraege [Platz][Besitzer][Zaehler][Laenge][Name] am Stueck; wird
+   es eng, schiebt atom_pack die lebenden zusammen, dann waechst das
+   Segment. Atom = C000h + Platz. Zahlen (MAKEINTATOM, "#123") sind ihr
+   eigenes Atom. ---- */
+#define NATOM   2048
 #define ATOMLEN 255
-#define ATOMSZ  8192u                   /* Segment: Ortstabelle + Namen  */
-static WORD atom_sel, atom_end;         /* atom_end: erstes freies Byte  */
+#define ATOMHD  6
+#define ATOMSTEP 4096u
+static WORD atom_sel, atom_ns, atom_sz, atom_top;       /* top: belegte Plaetze */
+static WORD atom_end;                   /* erstes freies Byte in atom_ns */
 #define ATOMOFF(i) (((WORD FAR *)MKFP(atom_sel, 0))[i])
-#define ATOMP(i) ((BYTE FAR *)MKFP(atom_sel, ATOMOFF(i)))
+#define ATOMP(i) ((BYTE FAR *)MKFP(atom_ns, ATOMOFF(i) + 4))    /* Zaehler */
+#define ATOMOWN(i) (*(WORD FAR *)MKFP(atom_ns, ATOMOFF(i) + 2))
 static int atom_num(LPCSTR s, WORD FAR *v)
 {
     WORD i, n = 0;
@@ -3602,20 +3608,21 @@ static int atom_num(LPCSTR s, WORD FAR *v)
     *v = n < 0xC000u ? n : 0;
     return 1;
 }
-static short atom_look(LPCSTR s)
+static short atom_look(LPCSTR s, WORD own)
 {
     WORD i, k, l = fstrlen(s);
+    WORD FAR *o = MKFP(atom_sel, 0);
     if (!atom_sel || l > ATOMLEN)
         return -1;
-    for (i = 0; i < NATOM; i++) {
+    for (i = 0; i < atom_top; i++) {
         BYTE FAR *p;
-        if (!ATOMOFF(i))
+        if (!o[i])
             continue;
-        p = ATOMP(i);
-        if (p[1] != l)
+        p = MKFP(atom_ns, o[i]);
+        if (p[5] != (BYTE)l || *(WORD FAR *)(p + 2) != own)
             continue;
         for (k = 0; k < l; k++) {
-            BYTE a = p[2 + k], b = s[k];
+            BYTE a = p[ATOMHD + k], b = s[k];
             if (a >= 'a' && a <= 'z') a -= 32;
             if (b >= 'a' && b <= 'z') b -= 32;
             if (a != b)
@@ -3626,29 +3633,60 @@ static short atom_look(LPCSTR s)
     }
     return -1;
 }
-/* lebende Eintraege nach vorn schieben (aufsteigend nach Ort) */
+/* lebende Eintraege nach vorn schieben; tote haben Platz FFFFh */
 static void atom_pack(void)
 {
-    WORD to = NATOM * 2, last = 0, i, k, n;
-    BYTE FAR *b = MKFP(atom_sel, 0);
-    for (;;) {
-        short m = -1;
-        for (i = 0; i < NATOM; i++)
-            if (ATOMOFF(i) > last && (m < 0 || ATOMOFF(i) < ATOMOFF(m)))
-                m = (short)i;
-        if (m < 0)
-            break;
-        last = ATOMOFF(m);
-        n = b[last + 1] + 2;
-        for (k = 0; k < n; k++)         /* nach unten: vorwaerts sicher  */
-            b[to + k] = b[last + k];
-        ATOMOFF(m) = to;
-        last = to;                      /* weiter hinter dem neuen Ort   */
-        to += n;
+    BYTE FAR *b = MKFP(atom_ns, 0);
+    WORD at = ATOMHD, to = ATOMHD, n, i, k;
+    while (at < atom_end) {
+        n = b[at + 5] + ATOMHD;
+        i = *(WORD FAR *)(b + at);
+        if (i != 0xFFFFu) {
+            if (to != at) {
+                for (k = 0; k < n; k++)         /* nach unten: vorwaerts */
+                    b[to + k] = b[at + k];
+                ATOMOFF(i) = to;
+            }
+            to += n;
+        }
+        at += n;
     }
     atom_end = to;
 }
-WORD atom_add(LPCSTR s)
+/* Platz fuer n Byte in atom_ns: 1 = da */
+static int atom_room(WORD n)
+{
+    if (atom_end + n <= atom_sz)
+        return 1;
+    atom_pack();
+    /* mindestens ein Viertel frei lassen, sonst packt jeder Aufruf neu */
+    if (atom_end + n <= atom_sz - atom_sz / 4)
+        return 1;
+    if (atom_sz < 0xF000u) {
+        (void)*(volatile BYTE FAR *)MKFP(atom_ns, 0);   /* 5.x: ausgelagert */
+        if (!NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, atom_ns, atom_sz + ATOMSTEP)))
+            atom_sz += ATOMSTEP;
+    }
+    return atom_end + n <= atom_sz;
+}
+static void atom_kill(WORD i)
+{
+    *(WORD FAR *)MKFP(atom_ns, ATOMOFF(i)) = 0xFFFFu;
+    ATOMOFF(i) = 0;
+    while (atom_top && !ATOMOFF(atom_top - 1))
+        atom_top--;
+}
+/* Modul mit dieser DGROUP wird entladen (w16_free): seine Atome auch */
+void atom_mod_free(WORD own)
+{
+    WORD i;
+    if (!atom_sel || !own)
+        return;
+    for (i = atom_top; i--; )
+        if (ATOMOFF(i) && ATOMOWN(i) == own)
+            atom_kill(i);
+}
+static WORD atom_new(LPCSTR s, WORD own)
 {
     WORD v, i, l;
     short f;
@@ -3660,52 +3698,55 @@ WORD atom_add(LPCSTR s)
     if (l > ATOMLEN)                            /* wie Windows: zu lang  */
         return 0;
     if (!atom_sel) {
-        atom_sel = seg_new(ATOMSZ);
-        if (!atom_sel)
+        if (!atom_ns && !(atom_ns = seg_new(ATOMSTEP)))
+            return 0;
+        atom_sz = ATOMSTEP;
+        atom_end = ATOMHD;                      /* Ort 0 heisst frei     */
+        if (!(atom_sel = seg_new(NATOM * 2)))
             return 0;
         fmemset(MKFP(atom_sel, 0), 0, NATOM * 2);
-        atom_end = NATOM * 2;
     }
-    f = atom_look(s);
+    f = atom_look(s, own);
     if (f >= 0) {
         if (ATOMP(f)[0] < 255)
             ATOMP(f)[0]++;
         return 0xC000u + f;
     }
-    for (i = 0; i < NATOM; i++)
-        if (!ATOMOFF(i)) {
-            BYTE FAR *p;
-            if (atom_end + l + 2 > ATOMSZ)
-                atom_pack();
-            if (atom_end + l + 2 > ATOMSZ)
-                break;
-            ATOMOFF(i) = atom_end;
-            p = ATOMP(i);
-            p[0] = 1;
-            p[1] = (BYTE)l;
-            fmemcpy(p + 2, s, l);
-            atom_end += l + 2;
-            return 0xC000u + i;
-        }
+    for (i = 0; i < atom_top && ATOMOFF(i); i++)
+        ;
+    if (i < NATOM && atom_room(l + ATOMHD)) {
+        BYTE FAR *p = MKFP(atom_ns, atom_end);
+        *(WORD FAR *)p = i;
+        *(WORD FAR *)(p + 2) = own;
+        p[4] = 1;
+        p[5] = (BYTE)l;
+        fmemcpy(p + ATOMHD, s, l);
+        ATOMOFF(i) = atom_end;
+        atom_end += l + ATOMHD;
+        if (i >= atom_top)
+            atom_top = i + 1;
+        return 0xC000u + i;
+    }
     glog("Atomtabelle voll");
     return 0;
 }
-static WORD atom_find(LPCSTR s)
+WORD atom_add(LPCSTR s) { return atom_new(s, 0); }
+static WORD atom_find(LPCSTR s, WORD own)
 {
     WORD v;
     short f;
     if (atom_num(s, &v))
         return v;
-    f = atom_look(s);
+    f = atom_look(s, own);
     return f < 0 ? 0 : 0xC000u + f;
 }
 static WORD atom_del(WORD a)
 {
-    if (a >= 0xC000u && a - 0xC000u < NATOM && atom_sel &&
-        ATOMOFF(a - 0xC000u)) {
-        BYTE FAR *p = ATOMP(a - 0xC000u);
+    WORD i = a - 0xC000u;
+    if (a >= 0xC000u && i < NATOM && atom_sel && ATOMOFF(i)) {
+        BYTE FAR *p = ATOMP(i);
         if (p[0] < 255 && !--p[0])      /* letzter Verweis: Platz frei   */
-            ATOMOFF(a - 0xC000u) = 0;
+            atom_kill(i);
         return 0;
     }
     return a < 0xC000u ? 0 : a;         /* Zahlenatome: immer Erfolg     */
@@ -3735,13 +3776,15 @@ static WORD atom_name(WORD a, LPSTR buf, short n)
     buf[l] = 0;
     return l;
 }
+/* lokale Atome gehoeren der DGROUP des Rufers; Name und Freigabe gehen nach
+   der Nummer (jede gibt es nur einmal) */
 BOOL API InitAtomTable(short n) { (void)n; return 1; }
-WORD API AddAtom(LPCSTR s) { return atom_add(s); }
-WORD API FindAtom(LPCSTR s) { return atom_find(s); }
+WORD API AddAtom(LPCSTR s) { return atom_new(s, get_bp2()); }
+WORD API FindAtom(LPCSTR s) { return atom_find(s, get_bp2()); }
 WORD API DeleteAtom(WORD a) { return atom_del(a); }
 WORD API GetAtomName(WORD a, LPSTR buf, short n) { return atom_name(a, buf, n); }
 WORD API GlobalAddAtom(LPCSTR s) { return atom_add(s); }
-WORD API GlobalFindAtom(LPCSTR s) { return atom_find(s); }
+WORD API GlobalFindAtom(LPCSTR s) { return atom_find(s, 0); }
 WORD API GlobalDeleteAtom(WORD a) { return atom_del(a); }
 WORD API GlobalGetAtomName(WORD a, LPSTR buf, short n) { return atom_name(a, buf, n); }
 

@@ -1944,8 +1944,10 @@ void w16_free(int m)
     icon_mod_free(m);                           /* Symbole aus LoadIcon  */
     ls_drop(MAKELONG(0, m + 1));
     rh_drop();
-    if (w->seg_sel && w->autodata)
+    if (w->seg_sel && w->autodata) {
         user_mod_free(w->seg[w->autodata - 1].sel);
+        atom_mod_free(w->seg[w->autodata - 1].sel);
+    }
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
             th_notify(2, w->seg[s].sel);        /* NFY_FREESEG           */
