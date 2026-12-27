@@ -247,6 +247,12 @@ msgstr "VT100, ANSI, XMODEM"
 msgid "TERMINAL läuft nur in der Oberfläche (GUI).\r\n"
 msgstr "TERMINAL runs only in the GUI.\r\n"
 
+msgid "Die Datei ist nicht lesbar."
+msgstr "Cannot read the file."
+
+msgid "Der Text ist zu lang (h÷chstens 60.000 Zeichen)."
+msgstr "The text is too long (at most 60,000 chars)."
+
 msgid "Zu wenig Speicher."
 msgstr "Out of memory."
 

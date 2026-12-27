@@ -32,6 +32,7 @@ void __far kf_tss_init(int t, unsigned long cr3);       /* kernel.c */
 void __far kf_task_end(int t);
 int __far dem_box_mem(void);            /* dem.c */
 void __far kf_kseg_free(unsigned sel);
+pg_t __far kf_mem_get(unsigned n);       /* kernel.c: mit Auslagern      */
 unsigned long __far kf_mem_avail_kb(void);              /* k2thunk.c */
 #define tss_init(t, c)  kf_tss_init((t), (c))
 #define task_end(t)     kf_task_end(t)
@@ -87,7 +88,7 @@ static int load_com(int t, int drive, const char *path)
     if (!cr3)
         return EXEC_ERR_NOMEM;
     tn = UNITS(f.size);
-    tu = mem_alloc(tn);
+    tu = kf_mem_get(tn);                /* lagert bei Bedarf aus          */
     if (!tu) {
         v86_destroy(t);
         return EXEC_ERR_NOMEM;

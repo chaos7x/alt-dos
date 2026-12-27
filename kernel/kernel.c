@@ -3751,8 +3751,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             a2 = EXEC_ASYNC;                    /* DOSSTART=SESSION      */
         if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
             int ns = vio_open("");
-            if (ns < 0)
-                return EXEC_ERR_NOMEM;
+            if (ns < 0) {                       /* Bildschirmpuffer: wie  */
+                pg_t u = mem_get(PAGES(SBYTES)); /* fuer Programme Platz  */
+                if (!u)                         /* schaffen (bis 6.7 kam  */
+                    return EXEC_ERR_NOMEM;      /* bei 4 MB neben einer   */
+                mem_free(u, PAGES(SBYTES));     /* DOS-Box kein zweites   */
+                if ((ns = vio_open("")) < 0)    /* Fenster mehr)          */
+                    return EXEC_ERR_NOMEM;
+            }
             k = vio_setlines(s, 0);             /* Zeilenzahl erben     */
             cp_ses[ns] = cp_ses[s];             /* ... und Codepage     */
             if (k > 25)

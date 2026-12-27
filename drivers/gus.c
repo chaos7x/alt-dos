@@ -193,6 +193,17 @@ static void up_add(unsigned k)
     setf(fl);
 }
 
+/* Uebertragung in die Karte abbrechen (mit CLI): Aufnahme und Wiedergabe
+   teilen sich den DMA-Kanal, ein halber Abschnitt liesse up_busy stehen */
+static void up_kill(void)
+{
+    w8(0x41, 0);
+    r8(0x41);
+    dma_ch = (unsigned char)adma;
+    dma_stop();
+    up_r = up_w = up_busy = 0;
+}
+
 static void rec_go(void)
 {
     w8(0x49, 0);
@@ -226,6 +237,7 @@ static void hw_start(void)
 
     if (recording) {
         cli();
+        up_kill();
         outp(base, (unsigned char)((mixr & ~1) | 4));   /* Eingaenge an  */
         w8(0x48, (unsigned char)(div32(617400UL + (cur.rate >> 1), cur.rate) - 2));
         rec_seg = 0;
@@ -269,9 +281,11 @@ static void hw_stop(void)
         outp(base, mixr);
         dma_ch = (unsigned char)adma;
         dma_stop();
-    } else
+    } else {
+        up_kill();
         for (v = 0; v < 3; v++)
             voice_off(v);
+    }
     setf(fl);
 }
 

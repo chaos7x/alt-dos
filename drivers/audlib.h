@@ -324,7 +324,7 @@ static void aud_write(struct aud_req __far *q)
         if (fill_full && playing) {     /* warten, bis ein Abschnitt frei ist */
             if (nowait)
                 break;                  /* DOS-Box: Rest verwerfen       */
-            if (proc_block(EV_AUD, 100))
+            if (proc_block(EV_AUD, 150))        /* 4000 Hz, 8 Bit: 1,02 s */
                 if (fill_full && gen == my)
                     break;              /* Karte steht: aufgeben         */
             continue;
@@ -408,8 +408,8 @@ static void aud_drain(void)
         cli();
         if ((int)(irq_count - wt) >= 0 || gen != my)
             break;
-        if ((unsigned)(devhlp(DH_TICKS, 0, 0, 0) - t) > 300)
-            break;                      /* hoechstens 3 s                */
+        if ((unsigned)(devhlp(DH_TICKS, 0, 0, 0) - t) > 500)
+            break;                      /* hoechstens 5 s (4000 Hz: 4,1) */
         proc_block(EV_AUD, 50);
     }
     sti();
@@ -448,7 +448,7 @@ static void rec_read(struct aud_req __far *q)
         if (!rd_ready) {
             if (done)
                 break;
-            if (proc_block(EV_AUD, 100) && !rd_ready)
+            if (proc_block(EV_AUD, 150) && !rd_ready)
                 break;                  /* Karte liefert nichts          */
             continue;
         }

@@ -83,6 +83,7 @@ static WORD tick;
 static BYTE tx[2048];
 static WORD txi, txn;
 static BYTE xoff;
+static WORD pq, pqn, pqo;               /* Eingefuegtes, das noch rausmuss: Segment, Byte, Stelle */
 
 /* Uebertragung */
 #define T_NONE  0
@@ -335,8 +336,19 @@ static void paint(HDC dc, const RECT *u)
 }
 
 /* ---- Anschluss ------------------------------------------------------------- */
+static void menus(void);
+static void paste_end(void)
+{
+    if (!pq)
+        return;
+    DosFreeSeg(pq);
+    pq = 0;
+    menus();
+}
+
 static void com_close(void)
 {
+    paste_end();
     if (com)
         DosClose(com);
     com = 0;
@@ -413,10 +425,10 @@ static BYTE pump_tx(void)
 /* ---- Uebertragung ------------------------------------------------------------ */
 static void menus(void)
 {
-    WORD f = tmode ? MF_GRAYED : MF_ENABLED, i;
+    WORD f = tmode || pq ? MF_GRAYED : MF_ENABLED, i;
     for (i = ID_TSEND; i <= ID_XRECV; i++)
         GuiEnableMenuItem(mtrans, i, com ? f : MF_GRAYED);
-    GuiEnableMenuItem(mtrans, ID_STOP, tmode ? MF_ENABLED : MF_GRAYED);
+    GuiEnableMenuItem(mtrans, ID_STOP, tmode || pq ? MF_ENABLED : MF_GRAYED);
 }
 
 static void t_end(const char *msg)
@@ -502,11 +514,14 @@ static void x_block(void)               /* Sender: Block xb schicken      */
     tmark = now();
 }
 
+static void x_abort(const char *msg);
 static void x_next(void)
 {
     WORD n = DosRead(fh, xb, 128);
-    if (FAPI_FAILED(n))
-        n = 0;
+    if (FAPI_FAILED(n)) {                       /* nicht als Ende melden  */
+        x_abort("Die Datei ist nicht lesbar.");
+        return;
+    }
     if (!n) {
         xeof = 1;
         sendc(EOT);
@@ -638,7 +653,7 @@ static void x_recv(BYTE c)
 
 static void t_start(BYTE mode)
 {
-    if (!com || tmode || !t_file(mode))
+    if (!com || tmode || pq || !t_file(mode))
         return;
     if (mode >= T_XSEND) {
         com_set();                              /* 8 Bit ohne Paritaet    */
@@ -661,7 +676,11 @@ static void t_tick(void)                /* Fristen, Text nachlegen        */
     if (tmode == T_TSEND) {
         if (txn < 256) {
             n = DosRead(fh, b, sizeof(b));
-            if (FAPI_FAILED(n) || !n) {
+            if (FAPI_FAILED(n)) {
+                t_end("Die Datei ist nicht lesbar.");
+                return;
+            }
+            if (!n) {
                 if (!txn) t_end(0);
                 return;
             }
@@ -709,6 +728,7 @@ static void show(const BYTE *b, WORD n)
     }
 }
 
+static void paste_tick(void);
 /* -> 1 = es war etwas los */
 static BYTE pump(void)
 {
@@ -738,6 +758,8 @@ static BYTE pump(void)
     }
     if (tmode)
         t_tick();
+    if (pq)
+        paste_tick();
     if (pump_tx())
         any = 1;
     if (any && (tmode < T_XSEND || o < T_XSEND))
@@ -1167,30 +1189,59 @@ static void key_out(void)               /* vt_kb senden, ggf. anzeigen    */
     }
 }
 
+/* Das Eingefuegte wartet in einem eigenen Segment und geht stueckweise
+   hinaus, damit auch bei angehaltener Leitung (XOFF, CTS) nichts verloren
+   geht und das Fenster lebt; Esc bzw. "Beenden" bricht ab */
+static void paste_tick(void)
+{
+    BYTE __far *p = (BYTE __far *)MK_FP(pq, 0);
+    WORD k;
+    for (k = 0; k < 128 && txn < 256; k++) {
+        if (pqo >= pqn || !p[pqo]) {
+            paste_end();
+            return;
+        }
+        if (p[pqo] != '\n') {
+            to_line(p[pqo]);
+            key_out();
+        }
+        pqo++;
+    }
+}
+
 static void paste(void)
 {
     static char b[512];
-    DWORD len, o;
+    DWORD len;
     WORD n, i;
-    if (!com || !GuiOpenClipboard(hmain))
+    BYTE __far *p;
+    const char *e = 0;
+    if (!com || pq || (tmode && tmode != T_TRECV) || !GuiOpenClipboard(hmain))
         return;
     len = GuiGetClipboardSize(CF_TEXT);
-    for (o = 0; o < len; o += n) {
-        n = GuiGetClipboardData(CF_TEXT, o, b, sizeof(b));
-        if (!n)
-            break;
-        for (i = 0; i < n && b[i]; i++) {
-            if (b[i] == '\n')
-                continue;
-            to_line((BYTE)b[i]);
-            while (txn > sizeof(tx) - 8 && pump_tx())
-                ;
-            key_out();
+    if (len > 60000UL)
+        e = "Der Text ist zu lang (h\xF6" "chstens 60.000 Zeichen).";
+    else if (len) {
+        pq = DosAllocSeg((WORD)len);
+        if (FAPI_FAILED(pq)) {
+            pq = 0;
+            e = "Zu wenig Speicher.";
         }
-        if (i < n)
-            break;
+        p = (BYTE __far *)MK_FP(pq, 0);
+        for (pqn = pqo = 0; pq && pqn < (WORD)len; pqn += n) {
+            n = GuiGetClipboardData(CF_TEXT, pqn, b, sizeof(b));
+            if (!n)
+                break;
+            if (n > (WORD)len - pqn)
+                n = (WORD)len - pqn;
+            for (i = 0; i < n; i++)
+                p[pqn + i] = b[i];
+        }
     }
     GuiCloseClipboard();
+    menus();
+    if (e)
+        err(e);
 }
 
 /* ---- Eingaben ------------------------------------------------------------------------- */
@@ -1340,7 +1391,8 @@ static void command(WORD id)
     case ID_XSEND: t_start(T_XSEND); break;
     case ID_XRECV: t_start(T_XRECV); break;
     case ID_STOP:
-        if (tmode >= T_XSEND) x_abort(0);
+        if (pq) { txn = 0; paste_end(); }
+        else if (tmode >= T_XSEND) x_abort(0);
         else if (tmode) { txn = 0; t_end(0); }
         break;
     case ID_INFO:
@@ -1372,7 +1424,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (++tick % 4 == 0) second();
         return 0;
     case WM_KEYDOWN:
-        if (tmode && wp == VK_ESCAPE) {
+        if ((tmode || pq) && wp == VK_ESCAPE) {
             command(ID_STOP);
             return 0;
         }
@@ -1441,7 +1493,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_INITMENUPOPUP:
         if (wp == medit) {
             GuiEnableMenuItem(medit, ID_COPY, sel ? MF_ENABLED : MF_GRAYED);
-            GuiEnableMenuItem(medit, ID_PASTE, com && GuiIsClipboardFormatAvailable(CF_TEXT) ? MF_ENABLED : MF_GRAYED);
+            GuiEnableMenuItem(medit, ID_PASTE, com && !pq && (!tmode || tmode == T_TRECV) && GuiIsClipboardFormatAvailable(CF_TEXT) ? MF_ENABLED : MF_GRAYED);
         }
         return 0;
     case WM_COMMAND:

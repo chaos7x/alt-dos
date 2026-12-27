@@ -476,6 +476,7 @@ void strategy(void)
         audio();
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: alles still        */
+        rec_stop();
         stop_play();
         if (caps & (AUDCAP_OPL2 | AUDCAP_OPL3))
             opl_reset();
