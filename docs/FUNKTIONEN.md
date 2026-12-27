@@ -1055,6 +1055,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   DOGGIE, HALFTONE, TIMEWING und PALANIM laufen
 - GUI mit True Color (32 Bit je Punkt über VESA, wählbar in der
   Systemsteuerung „Anzeige“) neben 16 Farben, 256 Farben und High Color
+- Gemusterte Flächen und Farbverläufe (Excel, PowerPoint) füllt seit 6.8
+  die Grafikkarte selbst, mit jedem Treiber, der Bereiche kopieren kann
+  (`docs/OPTIMIERUNG.md` B28)
 - Matrox Millennium, Mystique und Millennium II (6.6): `DEVICE=MGA.SYS`
   gibt der GUI die 2D-Einheit der Karte – Rechtecke füllen und Bereiche
   auf dem Bildschirm kopieren (Fenster verschieben, Rollen) in 256

@@ -4214,6 +4214,46 @@ static void pat_prep(short ox)
         }
     fmemcpy(pbm, pba, 8);
 }
+/* Deckendes Muster (pbc) ganz auf der Karte: eine Kachel hinschicken und
+   mit DDI_COPY verdoppeln, erst nach rechts, dann nach unten. Die CPU
+   brauchte rund 76 Takte je Punkt (Excel: Blatt mit Mustern, B28).
+   -> 0: zu klein, das lohnt den Treiberaufruf nicht */
+#pragma code_seg("acq_TEXT")
+static int pat_card(const RECT FAR *r, short ox, short oy)
+{
+    short l = r->left, t = r->top, w = r->right - l, h = r->bottom - t;
+    short kw = w < 32 ? w : 32, kh = h < 8 ? h : 8, x, y, k;
+    WORD st = ((WORD)kw * bpx + 3) & ~3u;
+    BYTE *b;
+    if (mulw(w, h) < 1024 || !(acc_caps & DDIC_COPY))
+        return 0;
+    card_on(l, t, r->right, r->bottom);
+    b = acq_bits(l, t, kw, kh, st);
+    for (y = 0; y < kh; y++, b += st) {
+        const PIX FAR *p = pbc + (((t + y - oy) & 7) << 3);
+        for (x = 0; x < kw; x++) {
+            PIX c = p[(l + x - ox) & 7];
+            if (bpx == 1)
+                b[x] = (BYTE)c;
+            else if (bpx == 2)
+                ((WORD *)b)[x] = (WORD)c;
+            else
+                ((DWORD *)b)[x] = c;
+        }
+    }
+    for (; kw < w; kw += k) {
+        k = w - kw < kw ? w - kw : kw;
+        acc_move(l, t, l + k, t + kh, kw, 0);
+    }
+    for (; kh < h; kh += k) {
+        k = h - kh < kh ? h - kh : kh;
+        acc_move(l, t, r->right, t + k, 0, kh);
+    }
+    ax0 = l; ay0 = t; ax1 = r->right; ay1 = r->bottom;
+    gdi_dirty(l, t, r->right, r->bottom);
+    return 1;
+}
+#pragma code_seg("gdi_TEXT")
 static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
                      BYTE r3, short ox, short oy)
 {
@@ -4242,6 +4282,8 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
                 for (y = 0; y < 8; y++)
                     if (pbm[y] != 0xFF)
                         rd = 1;
+                if (!rd && pat_card(&r, ox, oy))
+                    continue;
                 cpu_on(r.left, r.top, r.right, r.bottom, rd);
             }
             for (y = r.top; y < r.bottom; y++) {
