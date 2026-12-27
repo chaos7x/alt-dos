@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # DOS-Box-Code erst mit der ersten Box
 
+Seit 27.12.2026 liegt der Box-Code in einer eigenen Datei `BOXCODE.BIN`
+und nicht mehr in `ATDOS.SYS` und der Auslagerungsdatei: **es gilt
+Abschnitt 11**, die Abschnitte 1 bis 10 beschreiben den Weg dorthin.
+
 Stand: 21.12.2026, **umgesetzt** (Konzept vom selben Tag, Freigabe des
 Nutzers: „Freigeben macht bei knappem RAM Sinn“, „Den Eintrag in der
 config sys auch“; Abschnitt 8 „Umsetzung“). Anlass: Nach den Einsparungen A6/A7
@@ -295,3 +299,59 @@ Boxen, HMA, `VBETEST`, Abgeben nach 30 s und erneutes Holen; in 86Box:
 386DX/40 4 MB Windows 3.11, 386SX/40 2 MB FreeCOM und GW-BASIC; mit
 `BOXCODE=RESIDENT` Windows 3.11 (QEMU 4 MB). Nicht gelaufen: ein
 32-Bit-DOS-Extender, der `dp_patch` (POPF) braucht.
+
+## 11. Der Box-Code als eigene Datei (6.8, 27.12.2026)
+
+Anlass: `ATDOS.SYS` war 376 KB groß, davon 98 KB Code, den nur DOS-Boxen
+brauchen (KTEXT3 und KTEXT6). Entscheidung des Nutzers (27.12.2026): „Ja,
+noch in der 6.8“, ohne dass eine Funktion wegfällt.
+
+- build.sh (`klink`) linkt den Kernel wie bisher am Stück und nimmt
+  danach CGROUP3 und CGROUP6 aus dem Abbild. Sie bilden
+  `BOXCODE.BIN`: Kopf (`struct k3_head` in `kernel/boxcode.c`: „ATBX“,
+  Kennung, zwei Größen), ab Byte 512 KTEXT3, dahinter KTEXT6, je auf
+  Sektoren aufgefüllt. Alles hinter der Lücke rückt nach; `kern.h`,
+  `start.asm`, `tools/wrapcheck.py` und `tools/nls.py` rechnen damit.
+- **Kernel und Datei gehören zusammen**: Fernaufrufe gehen in beide
+  Richtungen auf feste Offsets. Die Kennung (CRC-32 über beide Teile)
+  steht im Kernel (`k3_id`) und im Kopf; passt sie nicht, wird nichts
+  geladen. Eine neue `ATDOS.SYS` braucht also die `BOXCODE.BIN` aus
+  demselben Bau.
+- `k3_load` liest `X:\DOS\SYSTEM\BOXCODE.BIN` vom Startlaufwerk (jedes
+  Dateisystem, auch HPFS und ext) vor jeder ersten Box in zwei eigene
+  Blöcke. Fehlt sie oder passt sie nicht, meldet der Programmstart
+  `EXEC_ERR_BOX` (7) mit Klartext; alles andere läuft weiter. Zum Starten,
+  für den Notstart (F5) und für FAPI-, Win16- und OS/2-Programme wird die
+  Datei nicht gebraucht.
+- Das gilt jetzt **bei jeder RAM-Größe und ohne Auslagerungsdatei**. 30 s
+  nach der letzten Box gibt `k3_poll` den Code ab; ab 16 MB RAM bleibt er,
+  wenn er einmal geladen ist. `BOXCODE=RESIDENT` lädt ihn gleich nach dem
+  Start und behält ihn. Der Platz in der Auslagerungsdatei und
+  `swap_lin_io` sind entfallen.
+- `BOXCODE.BIN` liegt auf Setup-Diskette 7 (`HDSYS7`); SETUP kopiert sie
+  mit. Wer nur mit `SYS` von Diskette 1 aktualisiert, bekommt von SYS den
+  Hinweis, die Datei von Diskette 7 zu kopieren. Von Diskette 1 allein
+  gestartet, gibt es keine DOS-Boxen (dort lag auch bisher kein DOS für
+  sie).
+- `tools/k3check.py` prüft beim Bauen weiter alle Fernaufrufe in den Box-Code.
+
+| | vorher | jetzt |
+|---|---|---|
+| `ATDOS.SYS` | 384.925 Byte | 284.598 Byte |
+| `BOXCODE.BIN` | – | 100.864 Byte |
+| Diskette 1 frei | 8 KB | rund 104 KB |
+| Kernelende beim Start mit 8 KB Reserve (Grenze 500 KB) | 498 KB | 400 KB |
+| MEM „Kernel“ ohne Box, 2 / 4 / 32 MB | 419 / 427 / 651 KB | 409 / 417 / 549 KB |
+| MEM „Kernel“ mit Box, 2 / 4 / 32 MB | 531 / 539 / 663 KB | 521 / 529 / 661 KB |
+| Auslagerungsdatei belegt ohne Box | 100 KB | 0 KB |
+
+Geprüft in QEMU (2, 4, 8, 32 MB): Box, Abgeben und erneutes Laden,
+mehrere Boxen nacheinander und zwei gleichzeitig, Box im Fenster der
+Oberfläche, DOS/4GW (32-Bit-Compiler und Disassembler von Open Watcom),
+Start von HPFS und von Diskette 1, Aktualisieren einer älteren 6.8 mit
+der Setup-CD, `SYS`, fehlende und fremde `BOXCODE.BIN`,
+`BOXCODE=RESIDENT`, `SWAPPATH=OFF`, `LANG=EN`, `fsck.fat` sauber. In 86Box
+(AHA-154xC): 386DX/40 4 MB (433 KB ohne, 545 KB mit Box) und 386SX/40 2 MB
+(401 KB ohne, 513 KB mit Box, 409 KB nach dem Abgeben, danach neue Box),
+`fsck.fat` sauber. Windows 3.1 in der Box ist mit diesem Stand nicht
+gelaufen; das gehört in den letzten Testlauf der 6.8.

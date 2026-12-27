@@ -285,7 +285,8 @@ ab 6.7 oder 6.8 die Trennung von Kernel und Subsystemen in die 6.x, so
 weit sie dort geht.
 
 **Umfang für 6.8** (Entscheidung des Nutzers, 25.12.2026, „Punkte 1 bis
-4“): 1. der ganze Code der DOS-Box nur bei Bedarf – erledigt 25.12.2026
+4“): 1. der ganze Code der DOS-Box nur bei Bedarf – erledigt 25.12.2026,
+seit 27.12.2026 als eigene Datei `BOXCODE.BIN`
 (`docs/BOXCODE-BEDARF.md`); 2. Win16- und OS/2-Sonderwege aus dem Kernel in
 `WIN16.DLL` und `DOSCALLS.DLL` – erledigt 25.12.2026 (`docs/KERNEL.md`
 „SEG_GPHND“, `docs/OS2-1X.md`); 3. Programmstart über eine Tabelle der

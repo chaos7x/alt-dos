@@ -28,7 +28,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   44.510 Byte – das erste Segment bleibt voll, KTEXT2 hat wieder ~50 KB
   frei (Ziel für Seltenes aus kernel.c), KTEXT3 ~20 KB für die Boxen.
   Stand vorher: Code 48 + 8 KB (vorher 56 KB in einem Segment).
-  Seit 21.12.2026 liegt KTEXT3 nur bei Bedarf im Speicher
+  Seit 27.12.2026 liegen KTEXT3 und KTEXT6 (der Code der DOS-Box) nicht
+  mehr in `ATDOS.SYS`, sondern in `\DOS\SYSTEM\BOXCODE.BIN`, geladen mit
+  der ersten Box (`docs/BOXCODE-BEDARF.md` Abschnitt 11). Vorher:
+  Seit 21.12.2026 lag KTEXT3 nur bei Bedarf im Speicher
   (`kernel/boxcode.c`, `docs/BOXCODE-BEDARF.md`): unter 16 MB mit
   Auslagerungsdatei nach dem Start in der Datei, geholt mit der ersten
   Box, 30 s nach der letzten wieder abgegeben. start.asm ruft seitdem
@@ -45,9 +48,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (KTEXT, 2, 3, 6, 4, 5); KTEXT4 hat damit wieder 24 KB frei.
   Stand 27.12.2026: `rom_skip` und `sel40` liegen in `dosx.c` (KTEXT6),
   KTEXT3 ist dadurch 63.405 Byte groß und KTEXT2 braucht keine
-  Auffüllung mehr. Knapp ist jetzt das Kernelende: DGROUP beginnt auf einer
-  Seitengrenze bei 5C000h und darf mit E000h Byte (heute DFF8h) die Marke
-  7D000h (`PRE_HI`) samt 8 KB Reserve nicht überschreiten, sonst bricht
+  Auffüllung mehr. Das Kernelende (DGROUP samt 8 KB Reserve) darf die Marke
+  7D000h (`PRE_HI`) nicht überschreiten; seit der Box-Code eine eigene
+  Datei ist, liegt es bei rund 400 statt 498 KB. Darüber bricht
   build.sh ab („Kernel endet bei …“). Neue Tabellen also per `kseg_alloc`
   oder in eine eigene Seite.
   Seit 27.12.2026 abends lässt build.sh das Auffüllen der Starttexte

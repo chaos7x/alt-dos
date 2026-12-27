@@ -82,10 +82,19 @@ def jumps(obj):
 def main():
     mapf = sys.argv[1]
     base, sym = read_map(mapf)
+    # Box-Code (CGROUP3, CGROUP6) steht nicht im Abbild (BOXCODE.BIN) und
+    # wird an eine Seitengrenze geladen; was dahinter liegt, rueckt auf
+    lin = {k: 0x10000 + s * 16 + o for k, (s, o) in base.items()}
+    cut = lin['CGROUP4'] - lin['CGROUP3']
+    for k in lin:
+        if k in ('CGROUP3', 'CGROUP6'):
+            lin[k] = 0
+        elif k not in ('CGROUP', 'CGROUP2'):
+            lin[k] -= cut
     for a in sys.argv[2:]:
         g, objs = a.split('=')
         gs, go = base[g]
-        b = 0x10000 + gs * 16 + go
+        b = lin[g]
         alljs = []
         for o in objs.split(','):
             js, labels = jumps(o)

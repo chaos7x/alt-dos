@@ -53,6 +53,9 @@ Anschlüsse, Netzlaufwerke, Dateien aus dem Datei-Manager auf Programme
 ziehen (27.12.2026, `docs/WIN16-TEST.md` „Lücken bis zur 6.8“).
 Das Terminal der Oberfläche verbindet auch über SSH und Telnet und merkt
 sich Verbindungen (27.12.2026, `docs/GUI-NATIV.md` „Zubehör 6.8“).
+`ATDOS.SYS` ist von 376 auf 278 KB geschrumpft: Der Code der DOS-Box liegt
+in `\DOS\SYSTEM\BOXCODE.BIN` und wird erst mit der ersten Box geladen,
+keine Funktion entfällt (27.12.2026, `docs/BOXCODE-BEDARF.md`).
 Der Dateimanager FM hat eine Menüleiste, und auf ext2/ext3 folgt AT-DOS Links
 und legt sie an (27.12.2026, `docs/WERKZEUGE.md`, `docs/EXT-SCHREIBEN.md`).
 

@@ -3,20 +3,20 @@
  * AT-DOS 6.6 - Box-Code (KTEXT3, KTEXT6) nur bei Bedarf im Speicher
  *
  * docs/BOXCODE-BEDARF.md (Wunsch des Nutzers, 21.12.2026: „Sparen beim
- * Kernel fuer 6.x noch entscheidend“). Mit wenig RAM (unter 16 MB) und
- * Auslagerungsdatei schreibt der Kernel das dritte Codesegment nach dem
- * Start in einen eigenen Lauf der Auslagerungsdatei, gibt seine ganzen
- * Seiten frei und setzt den Deskriptor KCODE3 auf „nicht vorhanden“.
- * Der erste Box-Start (start_dos, start_img) holt es in 16 Seiten am Stueck
- * zurueck (Code ist segmentrelativ: nur die Basis wandert); 30 s nach der
- * letzten Box gibt der Scheduler es wieder ab. BOXCODE=RESIDENT in der
- * CONFIG.SYS schaltet das ab.
+ * Kernel fuer 6.x noch entscheidend“). Seit 27.12.2026 steht der Code der
+ * DOS-Box (KTEXT3 v86.c, KTEXT6: DEM, Redirector, Box-Start, Vermittlung
+ * der Box-Module) nicht mehr in ATDOS.SYS, sondern in einer eigenen Datei
+ * \DOS\SYSTEM\BOXCODE.BIN aus demselben Linklauf (build.sh, struct k3_head).
+ * Die Deskriptoren KCODE3/KCODE6 stehen auf „nicht vorhanden“, bis der
+ * erste Box-Start (start_dos, start_img) die Datei laedt (Code ist
+ * segmentrelativ, jede Basis geht; jedes Segment bekommt seinen eigenen
+ * Block). Unter 16 MB gibt der Scheduler den Code 30 s nach der letzten
+ * Box wieder ab. BOXCODE=RESIDENT in der CONFIG.SYS laedt ihn beim Start
+ * und behaelt ihn.
  *
- * Seit 6.8 gehoert auch der uebrige Box-Code dazu (KTEXT6: DEM,
- * Redirector, Box-Start, Vermittlung der Box-Module). Beide Segmente
- * liegen im Abbild hintereinander und kommen und gehen zusammen; geladen
- * bekommt jedes seinen eigenen Block, damit nicht mehr als 16 Seiten am
- * Stueck frei sein muessen.
+ * Kernel und Datei gehoeren zusammen (feste Adressen in DGROUP und in den
+ * anderen Codesegmenten): die Kennung k3_id muss in beiden gleich sein,
+ * sonst startet keine Box (EXEC_ERR_BOX).
  *
  * Liegt im ersten Codesegment: die Weichen hier ersetzen die Aufrufe,
  * die auch ohne Box kommen (irq0, Tastatur, Scheduler, Ring-3-Fehler).
@@ -27,6 +27,7 @@
 #include "ifs.h"
 #include "task.h"
 #include "v86int.h"
+#include "../include/fapi_abi.h"
 
 extern int current, klock;
 pg_t __far kf_mem_get(unsigned n);              /* kernel.c */
@@ -34,20 +35,27 @@ void __far kf_sleep_ticks(unsigned n);          /* kernel.c */
 int __far v86_idle(void);                       /* v86.c    */
 unsigned __far dpmi_trap(struct v86_frame *f);  /* v86.c    */
 
-unsigned char k3_on = 1;                /* KTEXT3 im Speicher (Weichen)   */
+extern int sys_drive;
+extern unsigned long k3_id;             /* start.asm, build.sh traegt ein */
+unsigned char k3_on;                    /* Box-Code im Speicher (Weichen) */
 unsigned char k3_res;                   /* BOXCODE=RESIDENT               */
-int k3_kb;                              /* MEM: Kernel um so viel KB anders */
-static int k3_slot = -1;                /* Lauf in der Auslagerungsdatei  */
-static pg_t k3_pg, k6_pg;               /* geladene Kopien, 0 = im Abbild */
+int k3_kb;                              /* MEM: Kernel um so viel KB mehr */
+pg_t k3_pg, k6_pg;                      /* KTEXT3, KTEXT6 (auch PROCFS)   */
 static pg_t bd_pg;                      /* Datenseite der Boxen (BOXDAT)  */
-static unsigned k6_n;                   /* Seiten von KTEXT6 (k3_release)  */
 static unsigned char k3_busy;           /* laedt gerade                   */
 static unsigned long k3_last;           /* letzter Takt mit Box           */
 
-#define K3_PG     16                    /* Seiten der Kopie (64 KB)       */
-#define K6_PG     k6_n                  /* ... und von KTEXT6             */
+#define K3_PG     PAGES(kcode3_size)
+#define K6_PG     PAGES(kcode6_size)
 #define K3_IDLE   3000UL                /* 30 s ohne Box: abgeben         */
 #define K3_MAXKB  16384UL               /* nur mit wenig RAM              */
+#define K3_SEC(n) (((n) + 511UL) & ~511UL)
+
+struct k3_head {                        /* BOXCODE.BIN, Sektor 0          */
+    char           sig[4];              /* "ATBX"                         */
+    unsigned long  id;                  /* = k3_id im Kernel              */
+    unsigned short size3, size6;        /* KTEXT3 ab 512, dahinter KTEXT6 */
+};                                      /* (je auf Sektoren aufgefuellt)  */
 
 /* eine Box oder (hold) ein Programm, das gerade in einen Box-Platz
    geladen wird - der Lader selbst liegt im Box-Code */
@@ -64,98 +72,83 @@ static int box_any(void)
 static void k3_drop(void)
 {
     unsigned f = irq_off();
-    unsigned long a, e;
     k3_on = 0;
     gdt[KCODE3_IDX].access &= 0x7F;     /* P = 0: vergessener Aufruf -> #NP */
     gdt[KCODE6_IDX].access &= 0x7F;
     gdt[BOXDAT_IDX].access &= 0x7F;
     irq_restore(f);
-    if (bd_pg) {
-        mem_free(bd_pg, 1);
-        bd_pg = 0;
-        k3_kb -= 4;
-    }
-    if (k3_pg) {
-        mem_free(k3_pg, K3_PG);
-        mem_free(k6_pg, K6_PG);
-        k3_pg = 0;
-        k3_kb -= (K3_PG + K6_PG) * 4;
-    } else {                            /* erstes Mal: Seiten im Abbild  */
-        a = (KCODE3_LIN + 4095) >> 12;
-        e = (KCODE6_LIN + kcode6_size) >> 12;
-        if (e > a) {
-            mem_free((pg_t)a, (unsigned)(e - a));
-            k3_kb -= (int)(e - a) * 4;
-        }
-    }
+    mem_free(bd_pg, 1);
+    mem_free(k3_pg, K3_PG);
+    mem_free(k6_pg, K6_PG);
+    bd_pg = k3_pg = k6_pg = 0;
+    k3_kb = 0;
 }
 
-/* nach swap_boot (kernel.c swap_loop): Kopie schreiben und abgeben */
-void k3_release(void)
+/* n Byte der Datei ab pos an die physische Adresse lin, 0 = ok */
+static int k3_read(struct ifs_file *fp, unsigned long pos, unsigned long lin, unsigned n)
 {
-    if (k3_res || k3_slot >= 0 || !k3_on || !kcode3_size ||
-        mem_ram_kb() >= K3_MAXKB || box_any())
-        return;
-    k6_n = PAGES(kcode6_size);
-    if ((k3_slot = swap_run_alloc(K3_PG + K6_PG)) < 0)
-        return;                         /* keine Auslagerungsdatei       */
-    if (swap_lin_io(k3_slot, KCODE3_LIN, K3_PG, 1) ||
-        swap_lin_io(k3_slot + K3_PG, KCODE6_LIN, K6_PG, 1)) {
-        swap_run_free(k3_slot, K3_PG + K6_PG);
-        k3_slot = -1;
-        return;
+    unsigned k;
+    for (; n; n -= k, pos += k, lin += k) {
+        k = n > 16384 ? 16384 : n;
+        scratch_map(lin, k - 1);
+        if (ifs_read(fp, pos, SCRATCH, 0, k) != (int)k)
+            return -1;
     }
-    k3_drop();
+    return 0;
 }
 
-/* Box-Start (start_dos/start_img, vor boxld.c): Code holen. -> 0 = kein Speicher.
-   Bis die Box steht, haelt ihn task[t].hold (box_any) */
-int __far k3_load(int t)
+/* Box-Start (start_dos/start_img, vor boxld.c) und BOXCODE=RESIDENT: Code
+   laden. -> 0 = da, sonst EXEC_ERR_*. Bis die Box steht, haelt ihn
+   task[t].hold (box_any) */
+int __far k3_load(void)
 {
-    pg_t p, q;
+    struct ifs_file fi;
+    struct k3_head h;
     unsigned f;
-    (void)t;
+    int err = EXEC_ERR_BOX;
     while (k3_busy)                     /* zweiter Box-Start gleichzeitig */
         kf_sleep_ticks(1);
     k3_last = get_ticks();
-    if (k3_on && bd_pg)
-        return 1;
+    if (k3_on)
+        return 0;
     k3_busy = 1;
-    if (!bd_pg) {                       /* Datenseite, genullt: auch wenn */
-        if (!(bd_pg = kf_mem_get(1))) { /* der Code fest im Speicher ist  */
-            k3_busy = 0;
-            return 0;
-        }
-        set_desc(BOXDAT_IDX, PG_LIN(bd_pg), BOXDAT_SIZE - 1, ACC_KDATA);
-        zero_seg(BOXDAT, BOXDAT_SIZE / 2);
-        k3_kb += 4;
-    }
-    if (k3_on) {
-        k3_busy = 0;
-        return 1;
-    }
-    q = 0;
-    p = kf_mem_get(K3_PG);
-    if (p && (!(q = kf_mem_get(K6_PG)) ||
-              swap_lin_io(k3_slot, PG_LIN(p), K3_PG, 0) ||
-              swap_lin_io(k3_slot + K3_PG, PG_LIN(q), K6_PG, 0))) {
-        mem_free(p, K3_PG);
-        if (q)
-            mem_free(q, K6_PG);
-        p = 0;
-    }
-    if (p) {
-        k3_pg = p;
-        k6_pg = q;
-        k3_kb += (K3_PG + K6_PG) * 4;
-        f = irq_off();
-        set_desc(KCODE3_IDX, PG_LIN(p), kcode3_size - 1, 0x9A);
-        set_desc(KCODE6_IDX, PG_LIN(q), kcode6_size - 1, 0x9A);
-        k3_on = 1;                      /* erst wenn der Deskriptor stimmt */
-        irq_restore(f);
-    }
+    if (ifs_open(sys_drive, "\\DOS\\SYSTEM\\BOXCODE.BIN", &fi))
+        goto done;
+    if (ifs_read(&fi, 0, KDATA, (unsigned)&h, sizeof(h)) != sizeof(h) ||
+        h.sig[0] != 'A' || h.sig[1] != 'T' || h.sig[2] != 'B' || h.sig[3] != 'X' ||
+        h.id != k3_id || h.size3 != kcode3_size || h.size6 != kcode6_size)
+        goto shut;                      /* gehoert zu einem anderen Kernel */
+    err = EXEC_ERR_NOMEM;
+    if (!(k3_pg = kf_mem_get(K3_PG)) || !(k6_pg = kf_mem_get(K6_PG)) ||
+        !(bd_pg = kf_mem_get(1)))
+        goto undo;
+    err = EXEC_ERR_BOX;
+    if (k3_read(&fi, 512, PG_LIN(k3_pg), kcode3_size) ||
+        k3_read(&fi, 512 + K3_SEC(kcode3_size), PG_LIN(k6_pg), kcode6_size))
+        goto undo;
+    set_desc(BOXDAT_IDX, PG_LIN(bd_pg), BOXDAT_SIZE - 1, ACC_KDATA);
+    zero_seg(BOXDAT, BOXDAT_SIZE / 2);
+    k3_kb = (int)(K3_PG + K6_PG + 1) * 4;
+    f = irq_off();
+    set_desc(KCODE3_IDX, PG_LIN(k3_pg), kcode3_size - 1, 0x9A);
+    set_desc(KCODE6_IDX, PG_LIN(k6_pg), kcode6_size - 1, 0x9A);
+    k3_on = 1;                          /* erst wenn die Deskriptoren stimmen */
+    irq_restore(f);
+    err = 0;
+    goto shut;
+undo:
+    if (k3_pg)
+        mem_free(k3_pg, K3_PG);
+    if (k6_pg)
+        mem_free(k6_pg, K6_PG);
+    if (bd_pg)
+        mem_free(bd_pg, 1);
+    bd_pg = k3_pg = k6_pg = 0;
+shut:
+    ifs_close(&fi);
+done:
     k3_busy = 0;
-    return p != 0;
+    return err;
 }
 
 /* ---- Weichen: ohne Box-Code gleich zurueck ---- */
@@ -209,7 +202,7 @@ void k3_poll(void)
     if (!k3_on)
         return;
     v86_poll();
-    if (k3_slot < 0 || k3_busy)
+    if (k3_res || k3_busy || mem_ram_kb() >= K3_MAXKB)
         return;                         /* bleibt fest im Speicher       */
     if (box_any() || !v86_idle()) {
         k3_last = get_ticks();

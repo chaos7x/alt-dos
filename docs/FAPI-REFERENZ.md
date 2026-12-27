@@ -163,6 +163,7 @@ Ergebnis: 0 = gestartet, bei `EXEC_WINDOW` 8000h | Sitzung. Fehler sind hier
 | `EXEC_ERR_NOSLOT` | 4 | alle Programmplätze belegt (`TASKS=`) |
 | `EXEC_ERR_DLL` | 5 | eine Bibliothek fehlt oder passt nicht |
 | `EXEC_ERR_ENV` | 6 | `DosExecPgmEnv`: Umgebung zu groß oder ohne Ende (ab 6.8) |
+| `EXEC_ERR_BOX` | 7 | DOS-Programm: `BOXCODE.BIN` fehlt oder gehört nicht zur `ATDOS.SYS` (ab 6.8) |
 
 Fehlt die Endung, hängt der Kernel `.EXE` an. Den `PATH` durchsucht er
 nicht, das ist Sache des Aufrufers. Interne Befehle und Stapeldateien

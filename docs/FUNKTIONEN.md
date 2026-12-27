@@ -597,10 +597,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Auslagerungsdatei `SWAPPER.DAT` für die DOS-Boxen; ohne Angabe auf
   Rechnern bis 16 MB in `\SWAP` des Startlaufwerks (eigenes Verzeichnis:
   nicht im Stamm, nicht bei den Systemdateien), doppelte
-  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Mit wenig RAM
-  (unter 16 MB) legt der Kernel dort seit 21.12.2026 auch den Code der
-  DOS-Box (64 KB) ab und holt ihn erst mit der ersten Box;
-  `BOXCODE=RESIDENT` lässt ihn fest im Speicher
+  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Den Code der DOS-Box
+  (98 KB) lädt der Kernel seit 27.12.2026 erst mit der ersten Box aus
+  `\DOS\SYSTEM\BOXCODE.BIN` (Diskette 7, gehört zur `ATDOS.SYS` aus
+  demselben Bau); `BOXCODE=RESIDENT` lädt ihn gleich beim Start
   (`docs/BOXCODE-BEDARF.md`). Reicht der Speicher
   nicht – auch nicht, nachdem der Platten-Cache abgegeben hat –, gehen
   selten benutzte Seiten der Boxen in die Datei und kommen beim nächsten

@@ -1984,6 +1984,8 @@ struct fapi_fsinfo {
 #define EXEC_ERR_ENV        6       /* EXEC_ENV: Block unbrauchbar        */
 #define EXEC_ERR_DLL        5       /* NE: Bibliothek fehlt oder passt nicht
                                        (Name im DMESG)                      */
+#define EXEC_ERR_BOX        7       /* DOS-Programm: BOXCODE.BIN fehlt oder
+                                       gehoert nicht zur ATDOS.SYS (6.8)    */
 
 /*
  * Speicher aus Sicht der FAPI: ein einziger Arbeitsspeicher. Die Trennung

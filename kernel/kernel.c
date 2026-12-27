@@ -166,8 +166,7 @@ void gdt_build(void)
     set_desc(0, 0, 0, 0);
     set_desc(1, KCODE_LIN, ((kcode_size + 15) & ~15u) - 1, ACC_KCODE);
     set_desc(KCODE2_IDX, KCODE2_LIN, kcode2_size ? kcode2_size - 1 : 0, ACC_KCODE);
-    set_desc(KCODE3_IDX, KCODE3_LIN, kcode3_size ? kcode3_size - 1 : 0, ACC_KCODE);
-    set_desc(KCODE6_IDX, KCODE6_LIN, kcode6_size ? kcode6_size - 1 : 0, ACC_KCODE);
+    /* KCODE3, KCODE6 (DOS-Box): nicht vorhanden bis k3_load (boxcode.c) */
     set_desc(KCODE4_IDX, KCODE4_LIN, kcode4_size ? kcode4_size - 1 : 0, ACC_KCODE);
     set_desc(KCODE5_IDX, KCODE5_LIN, kcode5_size ? kcode5_size - 1 : 0, ACC_KCODE);
     set_desc(KCODEI_IDX, KCODEI_LIN, kcodei_size ? kcodei_size - 1 : 0, ACC_KCODE);
@@ -1382,14 +1381,16 @@ static int start_ne(int t, int drive, const char *path)
 /* DOS-Programm: Box mit dem eingestellten Kern (boxld.c) */
 static int start_dos(int t, int drive, const char *path)
 {
-    return k3_load(t) ? load_dos(t, drive, path) : EXEC_ERR_NOMEM;
+    int err = k3_load();
+    return err ? err : load_dos(t, drive, path);
 }
 
 /* Startabbild: Box mit diesem Abbild; FREEDOS.IMG steht fuer COMMAND */
 static int start_img(int t, int drive, const char *path)
 {
-    if (!k3_load(t))                            /* Box-Code holen         */
-        return EXEC_ERR_NOMEM;
+    int err = k3_load();                        /* Box-Code holen         */
+    if (err)
+        return err;
     if (drive == sys_drive && !scmp_k(path, "\\DOS\\MDOS\\FREEDOS.IMG")) {
         scopy(box_prog, "COMMAND.COM", sizeof(box_prog));  /* %DOSBOX% */
         return load_mdos(t);
@@ -7095,7 +7096,8 @@ static void swap_loop(char *msg)
     int i = env_find(-1, "SWAPPATH", 8);
     swap_boot(i < 0 ? 0 : (const char __far *)(ENVP(-1) + i + 9),
               sys_drive, msg, fi_canon);
-    k3_release();                       /* Box-Code in die Datei (boxcode.c) */
+    if (k3_res)
+        k3_load();                      /* BOXCODE=RESIDENT (boxcode.c)   */
     if (msg[0])
         vio_kputs(boot_session, msg);
     loop_boot();
