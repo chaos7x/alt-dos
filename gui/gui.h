@@ -553,6 +553,9 @@ struct wnd {
     WORD   uhinst;               /* hInstance aus CreateWindow (GetWindow-
                                     Word); hinst = Datensegment des Aufrufs */
     WORD   sbdis;                /* gesperrte Bildlaufpfeile (SBDIS)    */
+    BYTE   look3;                /* graue Flaeche eines FX-Programms:   */
+                                 /* Steuerelemente darauf vertieft      */
+    BYTE   b3;                   /* Kind darauf: Rand 2 breit, vertieft */
 };
 /* wnd.sbdis (EnableScrollBar): gesperrte Pfeile, 1 links/oben, 2 rechts/
    unten; waagerecht Bits 0-1, senkrecht 2-3 */
@@ -611,6 +614,7 @@ void user_input(void);           /* Maus/Tastatur abholen, zustellen   */
 void user_paint_pending(void);   /* NC zeichnen, WM_PAINT anstossen     */
 int  user_task_has_work(int t);
 short wnd_border(struct wnd FAR *w);
+void  look3_init(struct wnd FAR *w, struct wnd FAR *p, HBRUSH bg, WORD hinst);  /* dlg.c */
 void prop_drop(HWND h);                 /* user2.c */
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait);
 void dc_rawfill(HDC h, short x0, short y0, short x1, short y1, BYTE c);
@@ -679,6 +683,7 @@ void ddeml_initiate(HWND client, DWORD lp);
 void dde_task_end(int t);
 LONG WPROC combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
+void  ui_sunk(HDC dc, short l, short t, short r, short b);      /* user.c */
 HBITMAP sys_bitmap(WORD id);
 typedef BOOL (FAR *IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);
 HWND  dlg_new(HWND owner, LPCSTR title, short x, short y, short cx, short cy,
@@ -758,7 +763,7 @@ short API GetPrivateProfileString(LPCSTR sec, LPCSTR key, LPCSTR def,
 DWORD hook_next(short code, WORD wp, DWORD lp);     /* u16x.c */
 BOOL  hook_journal(void);                           /* nur wenn hk_jr */
 BOOL  hook_jr_due(int t);
-extern WORD __far hk_jr;                            /* user.c */
+extern WORD __far hk_jr;                            /* dlg.c */
 void  ddeml_initiate(HWND client, DWORD lp);        /* ddeml.c */
 short gx_escape(HDC h, short e, short n, LPCSTR in);    /* g16x.c */
 void  dca_get(HDC h, BYTE FAR *x);

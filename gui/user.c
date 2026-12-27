@@ -171,7 +171,7 @@ short wnd_border(struct wnd FAR *w)
 {
     if (w->style & WS_THICKFRAME) return dsk_bw;
     if (w->style & WS_DLGFRAME) return 3;
-    if (w->style & WS_BORDER) return 1;
+    if (w->style & WS_BORDER) return w->b3 ? 2 : 1;
     return 0;
 }
 
@@ -282,24 +282,27 @@ void clip_sub(struct clip FAR *c, const RECT FAR *s)
 }
 
 void clip_and(struct clip FAR *c, const RECT FAR *r);
+static HWND cc_over;            /* WS_CLIPCHILDREN, aber zu viele Kinder: der
+                                   Grund lief ueber ihre Raender (BeginPaint
+                                   zeichnet sie neu; PIFEDIT) */
 
 /* Suchen in der Fenstertabelle (286: Schleife in C kostete je Platz das
    Fuenffache): wkid = naechstes Kind von me ab Platz i, wup = naechstes
    sichtbares Fenster mit Rang ueber z; ww_top, wenn keins mehr da ist.
-   Versatz von used 0, visible 1, parent 6, z 82, Groesse 120 fest im Code */
+   Versatz von used 0, visible 1, parent 6, z 82, Groesse 122 fest im Code */
 #define OFS(m) ((WORD)&((struct wnd *)0)->m)
-typedef char wnd_ofs_ok[sizeof(struct wnd) == 120 && OFS(used) == 0 && OFS(visible) == 1 &&
+typedef char wnd_ofs_ok[sizeof(struct wnd) == 122 && OFS(used) == 0 && OFS(visible) == 1 &&
                         OFS(parent) == 6 && OFS(z) == 82 ? 1 : -1];
 WORD wscan_kid(struct wnd FAR *w, HWND me, WORD n);     /* -> uebrige Plaetze */
 #pragma aux wscan_kid = "jcxz e" \
     "l: cmp es:[bx+6],ax" "jne x" "cmp byte ptr es:[bx],0" "jne e" \
-    "x: add bx,120" "loop l" "e:" \
+    "x: add bx,122" "loop l" "e:" \
     parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 WORD wscan_up(struct wnd FAR *w, WORD z, WORD n);
 #pragma aux wscan_up = "jcxz e" \
     "l: cmp es:[bx+82],ax" "jbe x" "cmp byte ptr es:[bx],0" "je x" \
     "cmp byte ptr es:[bx+1],0" "jne e" \
-    "x: add bx,120" "loop l" "e:" \
+    "x: add bx,122" "loop l" "e:" \
     parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 static short wkid(HWND me, short i)
 {
@@ -425,10 +428,14 @@ void clip_window(HWND h, int client, struct clip FAR *c)
             if (j == k.n)
                 continue;
             clip_sub((struct clip FAR *)&k, &q);
-            if (k.n >= NCLIP)
+            if (k.n >= NCLIP) {
+                cc_over = me;           /* zeichnet ueber die Kinder     */
                 return;
+            }
         }
         fmemcpy(c, &k, 2 + k.n * sizeof(RECT));
+        if (cc_over == me)
+            cc_over = 0;
     }
 }
 
@@ -787,7 +794,9 @@ static void nc_paint(struct wnd FAR *w)
         dc_release(dc);
         return;
     }
-    if (b) {
+    if (b == 2 && w->b3)
+        ui_sunk(dc, l, t, r, bt);
+    else if (b) {
         dc_rawfill(dc, l, t, r, t + 1, sc(C_FRAME));
         dc_rawfill(dc, l, bt - 1, r, bt, sc(C_FRAME));
         dc_rawfill(dc, l, t, l + 1, bt, sc(C_FRAME));
@@ -3794,6 +3803,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     w->sb[1][1] = (style & WS_VSCROLL) ? 100 : 0;  /* mit Leiste, sonst 0..0  */
     w_settext(w, title && SELOF(title) ? title : "");
     p = parent ? wptr(parent) : 0;
+    look3_init(w, p, cl[c].bg, hinst);
     cs->x = x; cs->y = y;                         /* wie uebergeben (Kinder: */
     if (style & WS_CHILD) {                     /* relativ zum Elternteil) */
         w->parent = parent;
@@ -4560,7 +4570,7 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     }
     /* das Elternfenster zeichnet ueber seine Kinder (kein Ausschneiden
        wie ohne WS_CLIPCHILDREN): betroffene Kinder danach neu */
-    if (u.left < u.right && !(w->style & WS_CLIPCHILDREN)) {
+    if (u.left < u.right && (!(w->style & WS_CLIPCHILDREN) || h == cc_over)) {
         RECT s = u;                     /* (mit WS_CLIPCHILDREN nicht)    */
         s.left += w->cr.left; s.right += w->cr.left;
         s.top += w->cr.top; s.bottom += w->cr.top;
@@ -5010,9 +5020,9 @@ static void kbd_track(HWND h, int sz)
 
 DWORD API SetBkColor(HDC h, DWORD c);
 DWORD API SetTextColor(HDC h, DWORD c);
-HGDIOBJ API GetStockObject(short i);
 WORD API WinExec(LPCSTR cmd, WORD show);
 static void vis_sync(struct wnd FAR *w);
+HGDIOBJ API GetStockObject(short i);
 LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);

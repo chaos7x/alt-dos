@@ -2588,3 +2588,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorgemerkt (Nutzer, 01.12.2026; seit 22.12.2026 Versuch 6.99): Kern
   und Win16-Teilsystem trennen – GUI.EXE nur Server, Win16 eigener Prozess
   wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.99“).
+
+## Vertiefte Steuerelemente (6.8, 27.12.2026, Wunsch des Nutzers)
+
+Gemeldet am PIF-Editor: ihm fehlte das räumliche Aussehen des
+Task-Managers. In Fenstern der eigenen Programme mit grauem Grund
+(Klassenpinsel `LTGRAY_BRUSH`; Dialog mit `DS_3DLOOK`, der dann auch
+`WM_CTLCOLOR` grau beantwortet) zeichnet die GUI jetzt Eingabefelder,
+Listen und eigene Kinder mit `WS_BORDER` vertieft, ebenso Kästchen,
+Optionsfelder und Kombinationsfelder; Gruppenrahmen sind eine Rille.
+Das Programm muss dafür nichts tun (`look3_init`, `ui_sunk` in
+`gui/dlg.c`, Merker `look3`/`b3` in `struct wnd`). Der Rand solcher Kinder
+ist 2 statt 1 Punkt breit, der Arbeitsbereich also ringsum einen Punkt
+kleiner. Weiße Fenster und Dialoge bleiben wie bisher, ebenso alle
+Win16- und Win32-Programme.
+
+Nebenbei behoben: bei sehr vielen Kindern (mehr als 48 Teilrechtecke,
+`NCLIP`) zeichnet der Grund trotz `WS_CLIPCHILDREN` über die Kinder; ihre
+Ränder blieben danach weg (PIFEDIT hatte gar keine). `BeginPaint` lässt
+sie jetzt neu zeichnen (`cc_over` in `gui/user.c`).
+
+`struct wnd` ist 122 Byte groß (steht fest in `wscan_kid`/`wscan_up`),
+`user_TEXT` hat noch rund 50 Byte frei: Neues in andere Module.

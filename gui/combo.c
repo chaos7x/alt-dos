@@ -443,9 +443,13 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             rc.left = 0; rc.top = 0; rc.right = r - BTN_W - l; rc.bottom = FLD_H;
             if (!ctl_color(h, dc, 2, &rc, &fg))
                 dc_rawfill(dc, l, tp, r - BTN_W, b, 15);
-            dc_rawfill(dc, l, tp, r - BTN_W, tp + 1, 0);
-            dc_rawfill(dc, l, b - 1, r - BTN_W, b, 0);
-            dc_rawfill(dc, l, tp, l + 1, b, 0);
+            if (w->look3)
+                ui_sunk(dc, l, tp, r - BTN_W, b);
+            else {
+                dc_rawfill(dc, l, tp, r - BTN_W, tp + 1, 0);
+                dc_rawfill(dc, l, b - 1, r - BTN_W, b, 0);
+                dc_rawfill(dc, l, tp, l + 1, b, 0);
+            }
             t[0] = 0;
             if (w->style & CBS_OD) {            /* Feld zeichnet der Elternteil */
                 static WORD di[13];
