@@ -18,7 +18,7 @@
 #include <stdint.h>
 
 #define BOOT_MAGIC   0x42375441UL       /* "AT7B", auch in EAX beim Einsprung */
-#define BOOT_VERSION 0x0102             /* Haupt << 8 | Neben */
+#define BOOT_VERSION 0x0103             /* Haupt << 8 | Neben */
 
 #define BOOT_F_BIOS  1                  /* ueber das BIOS gestartet */
 #define BOOT_F_UEFI  2
@@ -38,6 +38,11 @@ struct boot_mem {
 #define VID_NONE     0
 #define VID_TEXT     1                  /* Zeichen + Attribut, CP437 */
 #define VID_LINEAR   2                  /* linearer Bildspeicher (GOP, VBE) */
+
+struct boot_geo {                       /* INT 13h/08h; spt 0 = keine Platte */
+    uint16_t cyls;
+    uint8_t last_head, spt;
+};
 
 struct bootinfo {
     uint32_t magic;                     /*  0 */
@@ -64,6 +69,8 @@ struct bootinfo {
     /* ab 1.2 */
     uint32_t boot_serial;               /* 76 Seriennummer des Startlaufwerks
                                          *    aus dem Bootsektor, 0 = keine */
+    /* ab 1.3 */
+    struct boot_geo bios[4];            /* 80 Platten 80h bis 83h */
 };
 
 _Static_assert(sizeof(struct boot_mem) == 20, "boot_mem");
@@ -71,7 +78,7 @@ _Static_assert(__builtin_offsetof(struct bootinfo, kernel_lo) == 24, "kernel_lo"
 _Static_assert(__builtin_offsetof(struct bootinfo, mem_off) == 32, "mem_off");
 _Static_assert(__builtin_offsetof(struct bootinfo, vid_addr_lo) == 44, "vid_addr");
 _Static_assert(__builtin_offsetof(struct bootinfo, acpi_rsdp) == 64, "acpi_rsdp");
-_Static_assert(sizeof(struct bootinfo) == 80, "bootinfo");
+_Static_assert(sizeof(struct bootinfo) == 96, "bootinfo");
 
 #define BOOT_HDR_MIN 64
 #define BI_HAS(bi, feld) ((bi)->hdr_size >= \

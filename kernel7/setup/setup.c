@@ -1,0 +1,213 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - SETUP.EXE: das laufende System auf eine andere Festplatte
+ * einrichten, sodass der Rechner allein von ihr startet
+ *
+ * Eine Partition ueber die ganze Platte (FAT32 ab 512 MB, sonst FAT), aktiv
+ * und mit Startcode im MBR, dann FORMAT und SYS /A. Wer es anders aufteilen
+ * will, nimmt FDISK und FORMAT x: /S.
+ *
+ * Disketten und CDs liest die 7.x noch nicht, deshalb kommt alles vom
+ * Startlaufwerk. ERRORLEVEL: 0 gut, 1 Fehler, 3 abgebrochen. */
+#include "fapi32.h"
+#include "util.h"
+#include "partlib.h"
+
+#define MINSEC  (8UL << 11)             /* 8 MB */
+
+static struct fapi_fsinfo fs;
+static unsigned own;                    /* Nummer der Startplatte */
+static unsigned char old[512];          /* ihr MBR vor der Aenderung */
+
+static void __attribute__((noreturn)) stop(unsigned rc, const char *msg)
+{
+    puts(msg);
+    DosExit(rc);
+}
+
+static void name(unsigned n)
+{
+    puts("Festplatte ");
+    put_num(n + 1, 0, 0);
+}
+
+/* Laufwerke auf Platte n: nennen oder pruefen, ob dort etwas offen ist */
+static unsigned drives(unsigned n, int test)
+{
+    unsigned d, h, k = 0;
+    for (d = 2; d < 26; d++) {
+        if (DosQFSInfo(d, &fs) || fs.disk != n + 1)
+            continue;
+        k++;
+        if (!test) {
+            putc(' ');
+            putc((char)('A' + d));
+            putc(':');
+            continue;
+        }
+        h = DosOpenDrive(d, DRV_OPEN_LOCK);
+        if (FAPI_FAILED(h)) {
+            putc((char)('A' + d));
+            stop(1, ": wird gerade benutzt. Es wurde nichts ge\x84ndert.\n");
+        }
+        DosClose(h);
+    }
+    return k;
+}
+
+/* Eine Zeile je Platte -> ist etwas darauf? */
+static int show(unsigned n)
+{
+    unsigned i, k = 0;
+    puts("  ");
+    put_num(n + 1, 0, 0);
+    if (open_disk(n, 0)) {
+        puts("   nicht lesbar\n");
+        return 1;
+    }
+    put_num(raw_secs >> 11, 10, 0);
+    puts(" MB   ");
+    puts(di.driver);
+    puts("   ");
+    for (i = 0; i < 4; i++)
+        k += pt[i].type != 0;
+    if (n == own)
+        puts("Startplatte");
+    else if (gpt)
+        puts("belegt (GPT, z. B. von Windows oder Linux)");
+    else if (k) {
+        puts("belegt, Laufwerke:");
+        if (!drives(n, 0))
+            puts(" keine bekannten");
+    } else
+        puts("leer");
+    puts("\n");
+    close_disk();
+    return k || gpt;
+}
+
+static void run(char *cmd)
+{
+    puts("\n> ");
+    puts(cmd);
+    puts("\n");
+    if (DosExecPgm(cmd, EXEC_SYNC))
+        stop(1, "Das Programm fehlt - die Festplatte ist noch nicht startf\x84hig.\n");
+    if (DosQChildRC())
+        stop(1, "\nEinrichten fehlgeschlagen - die Festplatte ist noch nicht startf\x84hig.\n");
+}
+
+/* Neue Tabelle mit einer aktiven Partition -> ihr Buchstabe */
+static char divide(unsigned n)
+{
+    unsigned long start, size;
+    struct gpt g;
+    unsigned i;
+    int bad;
+
+    if (open_disk(n, 2) || rw(0, 0))
+        stop(1, "Die Festplatte l\x84\xE1t sich nicht beschreiben.\n");
+    for (i = 0; i < 512; i++) {
+        old[i] = sec[i];
+        sec[i] = 0;
+    }
+    g = gp;
+    /* leer neu lesen: dann gilt wieder die Geometrie des BIOS, und write_mbr
+     * legt den Startcode mit an */
+    bad = rw(0, 1) || load_disk();
+    size = bad ? 0 : best_gap(0, &start);
+    if (size) {
+        pt[0].start = start;
+        pt[0].size = size;
+        pt[0].boot = 0x80;
+        pt[0].type = fat_type(size >= 512UL << 11 ? FS_FAT32 : FS_FAT, size, start + size);
+        bad = write_mbr() || (g.state != GPT_NONE && gpt_kill(&g)) || DosBufReset();
+    }
+    close_disk();
+    if (!bad && size && !DosRescanDisk(n)) {
+        disk = n;
+        return letter(start, size);
+    }
+    /* zurueck; die Laufwerke darauf hat noch niemand angefasst */
+    if (!open_disk(n, 2)) {
+        for (i = 0; i < 512; i++)
+            sec[i] = old[i];
+        rw(0, 1);
+    }
+    stop(1, "Die Festplatte l\x84\xE1t sich nicht neu aufteilen, die alte Aufteilung gilt weiter.\n");
+}
+
+void main(void)
+{
+    static char args[FAPI_ARGLEN];
+    char fmt[] = "C:\\DOS\\FORMAT.EXE X: /Q /BACKUP /V:ATDOS7";
+    char sys[] = "C:\\DOS\\SYS.EXE C: X: /A";
+    unsigned n, k, c, full = 0, can = 0, pick = 0;
+    char d;
+
+    DosGetArgs(args);
+    if (*skip(args))
+        stop(same(skip(args), "/?") ? 0 : 3,
+             "Richtet AT-DOS auf einer weiteren Festplatte ein, die danach allein startet.\n\n"
+             "SETUP\n\nEs fragt nach der Festplatte. ALLES darauf wird gel\x94scht.\n");
+    if (DosQFSInfo(2, &fs))
+        stop(1, "Kein Startlaufwerk.\n");
+    own = fs.disk - 1U;
+    n = count_disks();
+    puts("AT-DOS " ATDOS_VER " einrichten\n\nFestplatten:\n");
+    for (k = 0; k < n && k < 9; k++) {
+        if (show(k))
+            full |= 1U << k;
+        if (k != own) {
+            can |= 1U << k;
+            pick = k;
+        }
+    }
+    if (!can)
+        stop(1, "\nSETUP braucht eine zweite Festplatte, auf die es AT-DOS einrichten kann.\n");
+    if (can & (can - 1)) {              /* mehr als eine */
+        puts("\nAuf welche Festplatte (Nummer, Esc = Ende)? ");
+        do {
+            c = KbdCharIn() & 0xFF;
+            if (c == 27 || !c)
+                stop(3, "\n");
+        } while (c < '1' || c > '9' || !(can >> (c - '1') & 1));
+        pick = c - '1';
+        putc((char)c);
+        puts("\n");
+    }
+    DosDiskInfo(pick, &di);
+    if (di.sectors < MINSEC)
+        stop(1, "\nDie Festplatte ist zu klein (mindestens 8 MB).\n");
+    puts("\n");
+    if (full >> pick & 1) {
+        puts("ACHTUNG: ALLE DATEN AUF ");
+        name(pick);
+        puts(" GEHEN VERLOREN, auch die anderer Systeme!\n");
+    } else {
+        name(pick);
+        puts(" wird ganz f\x81r AT-DOS benutzt.\n");
+    }
+    puts("Fortfahren (J/N)? ");
+    if (!ask_yn())
+        stop(3, "Es wurde nichts ge\x84ndert.\n");
+    drives(pick, 1);
+    d = divide(pick);
+    if (!d)
+        stop(1, "Die neue Partition hat kein Laufwerk bekommen.\n");
+    name(pick);
+    puts(" ist aufgeteilt, die neue Partition ist Laufwerk ");
+    putc(d);
+    puts(":\n");
+    fmt[18] = sys[18] = d;
+    run(fmt);
+    run(sys);
+    if (DosBufReset())
+        stop(1, "Fehler beim Schreiben.\n");
+    puts("\nFertig. ");
+    name(pick);
+    puts(" startet jetzt allein. Welche Platte der Rechner nimmt,\n"
+         "bestimmt das BIOS: dort die Reihenfolge \x84ndern oder die alte Platte abklemmen.\n"
+         "\nJetzt neu starten (J/N)? ");
+    if (ask_yn())
+        DosShutdown(1);
+}

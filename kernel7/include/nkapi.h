@@ -57,7 +57,9 @@
 #define NK_SCREEN       36  /* Bildschirm, NKG_*, Argumente    0           */
 #define NK_PROC_OPEN    37  /* Nummer aus NK_PROC_NEXT          Handle      */
 #define NK_VOLSET       38  /* Buchstabe, struct nk_volinfo *, NKVI_*  0    */
-#define NK_NCALLS       39
+#define NK_DISKINFO     39  /* Platte ab 0, struct nk_diskinfo *  0         */
+#define NK_DISKSCAN     40  /* Handle einer Platte (NKF_WRITE)  0           */
+#define NK_NCALLS       41
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -112,7 +114,27 @@
      * andere bekommen bis zum Schliessen NK_E_BUSY, danach wird es neu
      * eingehaengt. Einen Dateizeiger gibt es nicht, NK_READ und NK_WRITE
      * brauchen die Stelle; geschrieben werden ganze Sektoren zu 512 Byte,
-     * sofort und in dieser Reihenfolge (sicher nach NK_SYNC). */
+     * sofort und in dieser Reihenfolge (sicher nach NK_SYNC).
+     * "#0" ist die ganze Platte 0 samt Partitionstabelle, auch gelesen wird
+     * dort sektorweise. Mit NKF_WRITE darf sie nur einer offen haben, ihre
+     * Laufwerke bleiben benutzbar; in deren Bereich schreibt sie nur, solange
+     * dort nichts eingehaengt ist, sonst NK_E_BUSY. */
+
+/* NK_DISKSCAN liest die Partitionen neu ein: unveraenderte und verlaengerte
+ * behalten Laufwerk und offene Dateien, geloeschte verlieren es, neue bekommen
+ * den naechsten freien Buchstaben. NK_E_BUSY: auf einem, das wegfiele, ist
+ * etwas offen; NK_E_DENIED: das Startlaufwerk fiele weg. Beide Male bleibt
+ * alles, wie es war. */
+struct nk_diskinfo {        /* NK_DISKINFO; NK_E_NOTFOUND = keine solche */
+    uint32_t sectors_lo, sectors_hi;    /* zu 512 Byte */
+    char name[12];          /* Anschluss, "IDE 0" */
+    uint32_t flags;         /* NKDF_* */
+    uint32_t volumes;       /* Laufwerke mit Buchstaben darauf */
+    uint16_t cyls, heads, spt, rsv;     /* wie das BIOS sie sieht, 0 = nicht;
+                                         * cyls hoechstens 1024 */
+};
+#define NKDF_READONLY    1
+#define NKDF_SYSTEM      2  /* das Startlaufwerk liegt darauf */
 
 /* NK_REMOVE: Datei oder leeres Verzeichnis. Was noch offen ist oder laeuft:
  * NK_E_BUSY. NK_RENAME: auch in ein anderes Verzeichnis desselben Laufwerks,
@@ -184,6 +206,7 @@ struct nk_volinfo {
     uint8_t  type;          /* aus der Partitionstabelle */
     uint8_t  spt;           /* Geometrie von dort, fuer den Bootsektor */
     uint16_t heads;
+    uint32_t disk;          /* Nummer wie bei NK_DISKINFO */
 };
 #define NKVI_LABEL       1  /* NK_VOLSET: "" = keine */
 

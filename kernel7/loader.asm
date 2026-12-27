@@ -15,7 +15,7 @@
 BASE    equ 0x10000                     ; linear, 1000:0000
 
 BI_MAGIC equ 0x42375441
-BI_SIZE  equ 80
+BI_SIZE  equ 96
 MAPMAX   equ 64                         ; Eintraege der Speicherkarte
 %ifndef CMDLINE
 %define CMDLINE ""
@@ -101,6 +101,35 @@ start:  cli
         mov     al, 0x0C
         out     dx, al
 .motor:
+; --- Platten: Geometrie des BIOS, fuer die CHS-Felder von FDISK ----------
+        mov     dl, 0x80
+        mov     di, bi.bios
+.geo:   push    dx
+        push    di
+        push    es
+        mov     ah, 8
+        xor     di, di
+        int     0x13
+        sti
+        pop     es
+        pop     di
+        jc      .geo1
+        mov     al, cl                  ; Sektoren je Spur
+        and     al, 0x3F
+        jz      .geo1
+        mov     [di+3], al
+        mov     [di+2], dh              ; letzter Kopf
+        xchg    ch, cl                  ; CH = Bits 8-9 oben, CL = unten
+        shr     ch, 6
+        inc     cx                      ; Zylinder
+        mov     [di], cx
+.geo1:  pop     dx
+        cld
+        add     di, 4
+        inc     dx
+        cmp     dl, 0x84
+        jb      .geo
+
 ; --- Protected Mode -------------------------------------------------------
         cli
         lgdt    [gdtr]
@@ -429,7 +458,7 @@ gdtr    dw $ - gdt - 1
         align 16
 bi:                                     ; struct bootinfo
 .magic  dd BI_MAGIC
-        dw 0x0102, BI_SIZE
+        dw 0x0103, BI_SIZE
         dd 0                            ; total_size
 .checksum dd 0
         dd 1                            ; BOOT_F_BIOS
@@ -445,6 +474,7 @@ bi:                                     ; struct bootinfo
         dd 160
         times 76 - ($ - bi) db 0
 .serial dd 0
+.bios   times 4 dd 0                    ; struct boot_geo
         times BI_SIZE - ($ - bi) db 0   ; bricht ab, wenn der Kopf nicht
         times ($ - bi) - BI_SIZE db 0   ; genau BI_SIZE lang ist
 map_buf times MAPMAX * 20 db 0

@@ -745,7 +745,27 @@ static int32_t sys_volinfo(const uint32_t *a)
     i.type = v->ptype;
     i.spt = v->spt;
     i.heads = v->heads;
+    i.disk = blk_nr(v->dev);
     return copy_out(a[1], &i, sizeof i);
+}
+
+static int32_t sys_diskinfo(const uint32_t *a)
+{
+    struct nk_diskinfo d;
+    int32_t r = blk_info(a[0], &d);
+    return r ? r : copy_out(a[1], &d, sizeof d);
+}
+
+static int32_t sys_diskscan(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct file *f = (struct file *)obj(a[0], KO_FILE, &r);
+    if (!f)
+        return r;
+    r = f->vn->vol->fs ? NK_E_HANDLE :
+        f->flags & NKF_WRITE ? blk_rescan(f->vn->vol) : NK_E_DENIED;
+    kobj_put(&f->k);
+    return r;
 }
 
 static int32_t sys_volset(const uint32_t *a)
@@ -947,6 +967,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_CON_SET] = sys_con_set,         [NK_CON_DRAW] = sys_con_draw,
     [NK_PROC_NEXT] = sys_proc_next,     [NK_SCREEN] = sys_screen,
     [NK_PROC_OPEN] = sys_proc_open,     [NK_VOLSET] = sys_volset,
+    [NK_DISKINFO] = sys_diskinfo,       [NK_DISKSCAN] = sys_diskscan,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

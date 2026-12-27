@@ -86,6 +86,15 @@ unsigned DosOpenRW(const char *name);
 unsigned DosCreate(const char *name);
 unsigned DosAppend(const char *name);
 unsigned DosClose(unsigned h);
+/* Ganze Platten, 0 = erste. LOCK und TABLE sind hier dasselbe: schreiben darf
+ * nur einer, und nie in ein eingehaengtes Laufwerk. */
+struct fapi_diskinfo;
+unsigned DosDiskInfo(unsigned n, struct fapi_diskinfo *di);
+unsigned DosOpenDisk(unsigned n, unsigned mode);
+/* Partitionen neu einlesen, danach haben sie Buchstaben. Die Platte darf
+ * niemand zum Schreiben offen haben. FAPI_ERR_INUSE: auf einem geloeschten
+ * Laufwerk ist etwas offen; FAPI_ERR_DENIED: das Startlaufwerk fiele weg */
+unsigned DosRescanDisk(unsigned n);
 unsigned DosOpenDrive(unsigned d, unsigned mode);       /* DRV_OPEN_*: READ, LOCK, LBA */
 unsigned DosRead(unsigned h, void *buf, unsigned n);
 unsigned DosWrite(unsigned h, const void *buf, unsigned n);
@@ -178,6 +187,7 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define DosBeep(hz, ms)     ((void)(hz), (void)(ms), fapi32_no())
 #define DosClipPut(s, o, n) ((void)(s), fapi32_no())
 #define DosClipGet(s, o, n) fapi32_no()
+#define DosRandom(b, n)     ((void)(b), (void)(n), fapi32_no())
 #define DosShutdownHold()   fapi32_no()
 #define MouOpen()           0u
 #define MouShowPtr(on)      fapi32_no()

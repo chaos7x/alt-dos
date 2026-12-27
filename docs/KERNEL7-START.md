@@ -125,7 +125,7 @@ Kernel und Befehlszeile liegen.
   der ersten mit einer solchen Datei. Der Lader kann also auf einer eigenen
   EFI-Partition liegen, der Kernel auf C:.
 - **Vor dem Kernel** holt der Lader Speicherkarte, Bildspeicher (GOP) und die
-  Adresse der ACPI-Tabellen in den Übergabeblock (jetzt 1.2; ein älterer
+  Adresse der ACPI-Tabellen in den Übergabeblock (damals 1.2; ein älterer
   Lader mit neuem Kernel geht weiter). Danach beendet er die Dienste der
   Firmware, verlässt den Long Mode und kopiert den Kernel erst dann an seine
   Adressen, weil dort bis dahin Tabellen der Firmware liegen können. Den
@@ -581,7 +581,8 @@ Sitzung nach vorn, ein zweiter Druck den schon laufenden.
 ## FORMAT, LABEL und SYS
 
 Die 7.x richtet eine zweite Platte selbst ein, bis sie allein davon startet:
-`FORMAT D: /S`. Partitionen anlegen (FDISK) kann sie noch nicht.
+`FORMAT D: /S`. Partitionen legt FDISK an, alles zusammen macht SETUP (nächster
+Abschnitt).
 
 - **Nicht formatiert:** Eine Partition mit FAT-Kennung (01, 04, 06, 0B, 0C,
   0E), in der kein FAT liegt, bekommt trotzdem einen Buchstaben. DIR, VOL und
@@ -607,7 +608,53 @@ Die 7.x richtet eine zweite Platte selbst ein, bis sie allein davon startet:
   stecken im Programm.
 - **Grenzen:** keine Disketten (die 7.x hat noch keinen Treiber dafür), kein
   exFAT, HPFS und ext, keine GPT. Den Startcode im ersten Sektor der Platte
-  (MBR) und die aktive Partition schreibt später FDISK.
+  (MBR) und die aktive Partition schreiben FDISK und SETUP.
+
+## FDISK und SETUP
+
+`SETUP` richtet eine leere Platte ohne weitere Hilfe ein: Danach startet der
+Rechner allein von ihr. Es kopiert vom laufenden Startlaufwerk, denn Disketten
+und CDs liest die 7.x noch nicht. Der Rechner muss also einmal mit einer
+7.x-Platte gestartet sein, das Ziel ist eine zweite.
+
+- **`SETUP`** zeigt die Platten und was darauf ist (leer, belegt mit welchen
+  Laufwerken, GPT). Die Startplatte bietet es nicht an, bei einer belegten warnt
+  es, und auf einem Laufwerk mit offenen Dateien ändert es nichts. Nach „J“:
+  eine aktive Partition über die ganze Platte (FAT32 ab 512 MB, sonst FAT),
+  Startcode von AT-DOS im MBR, `FORMAT /Q`, `SYS /A`. Lässt sich die neue
+  Aufteilung nicht einhängen, schreibt es den alten MBR zurück. Die Oberfläche
+  prüft es nicht; wer das will oder anders aufteilt, nimmt FDISK und
+  `FORMAT D: /S`.
+- **`FDISK`** ist die Quelle der 6.x samt `partlib.c` und `gptlib.c`. In der
+  7.x bietet es nur FAT und FAT32 an. Es bearbeitet auch die Platte, von der
+  das System läuft; nur das Startlaufwerk selbst lässt es nicht löschen. GPT
+  zeigt es an, bearbeitet sie aber nicht (CFDISK gibt es noch nicht).
+- **Ohne Neustart:** Nach jeder Änderung liest der Kernel die Partitionen neu
+  ein. Unveränderte und verlängerte behalten Buchstaben und offene Dateien,
+  neue bekommen den nächsten freien. Nur wer ein Laufwerk mit offenen Dateien
+  löscht, muss neu starten.
+- **Ganze Platten:** `NK_OPEN` mit `NKF_VOLUME` und `"#0"`, `"#1"` … Zum
+  Schreiben darf sie nur einer offen haben. In den Bereich eines eingehängten
+  Laufwerks schreibt auch der nicht (`NK_E_BUSY`), der Kernel prüft das je
+  Block. `NK_DISKINFO` nennt Größe und Anschluss, `NK_DISKSCAN` liest neu
+  ein: erst prüfen, dann ändern, bei einem Fehler bleibt alles wie vorher. In
+  FAPI32 heißen sie wie in der 6.x `DosOpenDisk`, `DosDiskInfo` und
+  `DosRescanDisk`.
+- **Geometrie:** Der Lader fragt INT 13h/08h für die Platten 80h–83h und legt
+  sie in den Übergabeblock (jetzt 1.3). Welche BIOS-Nummer zu welcher Platte
+  gehört, ergibt die Größe, wie in der 6.x. FDISK rechnet damit in ganzen
+  Zylindern des BIOS, damit auch MS-DOS die Partitionen versteht. Über UEFI
+  und bei weiteren Platten rät FDISK wie bisher.
+- **Aus der 6.x übernommen:** Beim Vergleich mit den Fehlerlisten der 6.x fiel
+  auf, dass die 7.x NumLock beim Start immer einschaltete. Jetzt gilt der
+  Zustand des BIOS (0040:0017); über UEFI bleibt NumLock an.
+- **Grenzen:** Eine IDE-Platte über 128 GB nutzt die 7.x nur bis dorthin (LBA48
+  fehlt im Treiber). GPT hängt der Kernel nicht ein. Wechselplatten kennt er
+  noch nicht.
+
+**Kosten:** `ATDOS.SYS` wächst um 4,1 KB auf 124,3 KB. Eine geöffnete ganze
+Platte braucht einmalig unter 1 KB, sonst kommt im Speicher nichts dazu.
+`FDISK.EXE` hat 24,3 KB, `SETUP.EXE` 16,3 KB.
 
 ## Kosten
 
@@ -734,6 +781,18 @@ belegten Seiten durchsucht, jetzt nur die Bereiche des Prozesses. Das
 Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
+
+**FDISK und SETUP:** `setuptest.py` bedient sie über die Tastatur (486 mit
+4 MB, UEFI, AHCI) mit einer leeren und einer belegten Platte: Abbrechen, die
+Sperre bei offenen Dateien, SETUP auf die leere (FAT32 und FAT16), dann FDISK
+auf der belegten mit fremdem Startcode, während ihre Laufwerke eingehängt
+sind: ein logisches Laufwerk löschen, ein kleineres anlegen, eine Partition
+aktivieren. Danach sind Startcode, übrige Partitionen und Dateien
+unverändert, `fsck.fat` findet auf allen drei Platten nichts, und der Rechner
+startet allein von der neuen. In 86Box auf 486SP3C und P3B-F: SETUP auf eine
+leere Platte, `fsck.fat` ohne Befund, Start allein von ihr. NumLock in QEMU
+mit beiden Zuständen des BIOS. FDISK ist auch als 16-Bit-Fassung
+gebaut und legt dort eine Partition an (QEMU).
 
 **FORMAT, LABEL und SYS:** `fmttest.py` formatiert auf dem Baurechner 112
 Laufwerke (FAT12, FAT16, FAT32, die Grenzen dazwischen, defekte Stellen) mit
@@ -923,5 +982,4 @@ Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
 
 1. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
    für echte UEFI-Rechner.
-2. FDISK (samt MBR und GPT) und danach ein Setup: Damit richtet die 7.x eine
-   leere Platte ganz allein ein.
+2. GPT im Kernel und CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

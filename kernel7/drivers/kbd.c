@@ -10,12 +10,12 @@
 #include "hal_io.h"
 #include "kbd_gr.h"
 
-static uint8_t mods, e0, skip, leds, alt_only;
-static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
-static uint8_t waiting;
-
 enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
        CAPS = 64, NUM = 128 };
+
+static uint8_t mods = NUM, e0, skip, leds, alt_only;
+static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
+static uint8_t waiting;
 
 static void send(void)                  /* naechstes Byte, ohne zu warten */
 {
@@ -154,6 +154,12 @@ static void irq(void *arg)
     }
 }
 
+/* Zustand, den das BIOS hinterlassen hat (0040:0017) */
+__init void kbd_locks(uint8_t bda)
+{
+    mods = (uint8_t)((bda & 0x20 ? NUM : 0) | (bda & 0x40 ? CAPS : 0));
+}
+
 void kbd_init(void)
 {
     static struct irqh h = { .fn = irq };
@@ -163,7 +169,6 @@ void kbd_init(void)
         return;                         /* kein Controller */
     for (i = 0; i < 16 && (inb(0x64) & 1); i++)
         inb(0x60);                      /* Reste vom BIOS */
-    mods = NUM;
     hal_irq_attach(1, &h);
     i = hal_irq_save();
     set_leds();

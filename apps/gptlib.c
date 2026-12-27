@@ -49,7 +49,7 @@ static int rw(struct gpt *g, unsigned long lba, int write)
 {
     static unsigned long pos;
     pos = lba;
-    if (DosSeek(g->h, &pos) == FAPI_ERROR)
+    if (FAPI_FAILED(DosSeek(g->h, &pos)))
         return -1;
     return (write ? DosWrite(g->h, g->b, 512) : DosRead(g->h, g->b, 512)) == 512 ? 0 : -1;
 }

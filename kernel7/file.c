@@ -39,6 +39,8 @@ int vol_enter(struct volume *v)
     mutex_lock(&v->lock);
     if (v->locked == VL_LOCKED)
         r = NK_E_BUSY;
+    else if (v->locked == VL_GONE)
+        r = NK_E_NOTFOUND;
     else if (v->locked) {
         cache_forget(v);
         *v->type = *v->label = 0;
@@ -71,18 +73,41 @@ static int lock_out(struct volume *v)
     return 0;
 }
 
+/* Die Partition gibt es nicht mehr. Der Rufer hat geprueft, dass nichts offen
+ * ist; ein Fehler heisst: nichts geschehen. */
+int vol_remove(struct volume *v)
+{
+    int r;
+    if (!v->locked) {
+        r = v->failed ? 0 : v->fs->commit(v);
+        if (r)
+            return r;
+        v->fs->clean(v);
+        v->fs->unmount(v);
+    }
+    v->locked = VL_GONE;
+    cache_forget(v);
+    vnode_put(v->meta);
+    v->meta = 0;
+    return 0;
+}
+
 int vol_open(const char *path, uint32_t len, uint32_t flags,
              struct vnode **out)
 {
     int r;
-    struct volume *v = len == 2 ? path_vol(path, len, &r) : 0;
+    struct volume *v;
 
+    if (len && *path == '#')
+        return blk_open(path, len, flags, out);
+    v = len == 2 ? path_vol(path, len, &r) : 0;
     if (!v)
         return len == 2 ? r : NK_E_ARG;
     r = vol_enter(v);
     if (r == NK_E_FORMAT) {             /* gerade dann braucht man es */
         mutex_lock(&v->lock);
         r = v->locked == VL_LOCKED ? NK_E_BUSY :
+            v->locked == VL_GONE ? NK_E_NOTFOUND :
             flags & NKF_WRITE && v->dev->ro ? NK_E_DENIED : 0;
         if (!r && flags & NKF_WRITE)
             v->locked = VL_LOCKED;
@@ -118,12 +143,86 @@ static int read_sectors(struct volume *v, uint32_t buf, uint32_t n,
     return r;
 }
 
+/* --- ganze Platten --- */
+
+/* Laufwerke unter [sec, sec + n) sperren; 0 oder NK_E_BUSY, dann ist keins
+ * gesperrt. held fasst eins je Sektor. */
+_Static_assert(PAGE_SIZE / 512 == 8, "held");
+static int claim(const struct blkdev *b, uint32_t sec, uint32_t n,
+                 struct volume **held, uint32_t *nheld)
+{
+    uint32_t i;
+    int r = 0;
+    *nheld = 0;
+    for (i = 0; !r && i < 26; i++) {
+        struct volume *v = volumes[i];
+        if (!v || v->dev != b || sec >= v->start + v->sectors ||
+            v->start >= sec + n)
+            continue;
+        if (*nheld == PAGE_SIZE / 512) {        /* Partitionen ueberlappen */
+            r = NK_E_BUSY;
+            break;
+        }
+        mutex_lock(&v->lock);
+        held[(*nheld)++] = v;
+        if (v->locked == VL_FREE)
+            cache_forget(v);
+        else if (v->locked != VL_GONE)
+            r = NK_E_BUSY;
+    }
+    while (r && *nheld)
+        mutex_unlock(&held[--*nheld]->lock);
+    return r;
+}
+
+static int32_t disk_io(struct volume *d, uint32_t buf, uint32_t len,
+                       uint64_t pos, int write)
+{
+    struct blkdev *b = d->dev;
+    uint64_t end = (uint64_t)b->sectors << 9;
+    uint32_t done = 0, page;
+    int r = 0;
+
+    if ((pos | len) & 511 || pos > end || (write && len > end - pos))
+        return NK_E_ARG;
+    if (len > end - pos)
+        len = (uint32_t)(end - pos);
+    page = page_alloc();
+    if (page == NOPAGE)
+        return NK_E_NOMEM;
+    while (!r && done < len && !current->proc->dying) {
+        struct volume *held[8];
+        uint32_t n = len - done < PAGE_SIZE ? len - done : PAGE_SIZE, k;
+        uint32_t sec = (uint32_t)((pos + done) >> 9);
+        void *pg = hal_p2v(page);
+        if (write) {
+            r = copy_in(pg, buf + done, n);
+            if (!r)
+                r = claim(b, sec, n >> 9, held, &k);
+            if (!r) {
+                r = b->write(b, sec, n >> 9, &pg, 0);
+                while (k)
+                    mutex_unlock(&held[--k]->lock);
+            }
+        } else {
+            r = b->read(b, sec, n >> 9, &pg, 0);
+            if (!r)
+                r = copy_out(buf + done, pg, n);
+        }
+        done += r ? 0 : n;
+    }
+    page_free(page);
+    return done ? (int32_t)done : r;
+}
+
 int32_t vol_read(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos)
 {
     uint64_t end = (uint64_t)v->sectors << 9;
     uint32_t done = 0;
     int r = 0;
 
+    if (!v->fs)
+        return disk_io(v, buf, len, pos, 0);
     if (pos >= end)
         return 0;
     if (len > end - pos)
@@ -163,6 +262,8 @@ int32_t vol_write(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos)
     uint32_t done = 0, page;
     int r = 0;
 
+    if (!v->fs)
+        return disk_io(v, buf, len, pos, 1);
     if ((pos | len) & 511 || pos > end || len > end - pos)
         return NK_E_ARG;
     page = page_alloc();
@@ -628,15 +729,18 @@ int vol_sync(struct volume *v)
 {
     uint32_t i;
     int r = 0, k;
-    for (i = 0; i < 26; i++)
-        if (volumes[i] && (!v || v == volumes[i])) {
-            mutex_lock(&volumes[i]->lock);
-            k = volumes[i]->locked ? volumes[i]->dev->flush(volumes[i]->dev)
-                                   : volumes[i]->fs->commit(volumes[i]);
-            mutex_unlock(&volumes[i]->lock);
+    if (v && !v->fs)
+        return v->dev->flush(v->dev);
+    for (i = 0; i < 26; i++) {
+        struct volume *w = volumes[i];
+        if (w && (!v || v == w)) {
+            mutex_lock(&w->lock);
+            k = w->locked ? w->dev->flush(w->dev) : w->fs->commit(w);
+            mutex_unlock(&w->lock);
             if (!r)
                 r = k;
         }
+    }
     return r;
 }
 

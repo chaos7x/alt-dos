@@ -14,6 +14,7 @@
 #ifndef FS_H
 #define FS_H
 
+#include "bootinfo.h"
 #include "sched.h"
 
 /* --- blk.c: Platten und Laufwerke --------------------------------------- */
@@ -101,6 +102,7 @@ struct volume {
     uint8_t locked;                     /* VL_*: gerade nicht eingehaengt */
 };
 #define VL_LOCKED 1                     /* mit NKF_VOLUME | NKF_WRITE offen */
+#define VL_GONE   3                     /* Partition geloescht, nicht mehr in volumes[] */
 #define VL_FREE   2                     /* geschlossen oder nicht formatiert: der
                                          * naechste, der es braucht, haengt es ein */
 
@@ -108,6 +110,15 @@ extern struct volume *volumes[26];
 extern uint32_t boot_serial;            /* Startlaufwerk, wird C: */
 void blk_init(void);                    /* [T] Platten suchen, einhaengen */
 void blk_add(struct blkdev *b);         /* Treiber: Platte gefunden */
+extern struct boot_geo boot_geo[4];
+struct nk_diskinfo;
+int  blk_info(uint32_t nr, struct nk_diskinfo *d);
+/* Die ganze Platte als struct volume mit fs == 0: nicht in volumes[], ohne
+ * Cache (vol_read, vol_write) */
+int  blk_open(const char *name, uint32_t len, uint32_t flags, struct vnode **out);
+/* [T] Partitionen neu einlesen, d von blk_open; 0 oder NK_E_* */
+int  blk_rescan(struct volume *d);
+uint32_t blk_nr(const struct blkdev *b);
 
 /* --- cache.c ------------------------------------------------------------ */
 
@@ -191,6 +202,7 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
                    uint32_t *pos, int append);
 int  file_resize(struct vnode *vn, uint32_t size);
 int  vol_sync(struct volume *v);        /* 0 = alle */
+int  vol_remove(struct volume *v);      /* unter v->lock; danach VL_GONE */
 int  vol_enter(struct volume *v);       /* [T] sperren; Fehler: nicht gesperrt */
 int  vol_open(const char *path, uint32_t len, uint32_t flags,
               struct vnode **out);      /* NKF_VOLUME */
@@ -219,6 +231,7 @@ uint16_t uni_up(uint16_t u);            /* Grossbuchstabe, soweit einfach */
 void ide_init(void);                    /* [T] */
 int  pci_init(void);                    /* [T] VirtIO, AHCI; 0 = nichts da */
 void kbd_init(void);
+void kbd_locks(uint8_t bda);            /* Num und Feststell vom BIOS */
 uint32_t kbd_mods(void);                /* NKM_* */
 
 #endif

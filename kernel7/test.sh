@@ -149,6 +149,9 @@ py "Formatierkern, 112 Laufwerke"       fmttest.py $T/fmthost $T/chkhost
 py "FORMAT, LABEL, SYS, 486, 2 MB"      fmtboot.py $T/b -cpu 486 -m 2
 py "FORMAT, LABEL, SYS, UEFI"           fmtboot.py $T/b -uefi -m 128
 py "FORMAT, LABEL, SYS, AHCI"           fmtboot.py $T/b -bus=ahci -m 64
+py "SETUP, FDISK, 486"                  setuptest.py $T/b -cpu 486 -m 4
+py "SETUP, FDISK, UEFI"                 setuptest.py $T/b -uefi -m 128
+py "SETUP, FDISK, AHCI"                 setuptest.py $T/b -bus=ahci -m 64
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
 wait

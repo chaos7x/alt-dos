@@ -209,21 +209,18 @@ static unsigned drive_io(unsigned nr, unsigned h, const void *buf, unsigned n)
     return lib_err(r);
 }
 
-unsigned DosOpenDrive(unsigned d, unsigned mode)
+/* "X:" oder "#0" */
+static unsigned open_raw(char a, char b, unsigned mode)
 {
-    char p[2] = { (char)('A' + d), ':' };
+    char p[2] = { a, b };
     unsigned i;
     int32_t h;
-    if (d > 25)
-        return FAPI_ERR_NODRIVE;
-    if (mode & ~(unsigned)(DRV_OPEN_LOCK | DRV_OPEN_LBA))
-        return FAPI_ERR_NOSUPPORT;
     for (i = 0; i < 4 && drv[i].h; i++)
         ;
     if (i == 4)
         return FAPI_ERR(4);             /* TOO_MANY_OPEN_FILES */
     lib_find_end();
-    h = nk3(NK_OPEN, p, 2, NKF_VOLUME | (mode & DRV_OPEN_LOCK ? NKF_WRITE : 0));
+    h = nk3(NK_OPEN, p, 2, NKF_VOLUME | (mode & (DRV_OPEN_LOCK | DRV_OPEN_TABLE) ? NKF_WRITE : 0));
     if (h < 0)
         return h == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE :
                h == NK_E_DENIED ? FAPI_ERR_WP : lib_err(h);
@@ -231,6 +228,56 @@ unsigned DosOpenDrive(unsigned d, unsigned mode)
     drv[i].lba = (mode & DRV_OPEN_LBA) != 0;
     drv[i].pos = 0;
     return made(h, NKH_VOLUME);
+}
+
+unsigned DosOpenDrive(unsigned d, unsigned mode)
+{
+    if (d > 25)
+        return FAPI_ERR_NODRIVE;
+    if (mode & ~(unsigned)(DRV_OPEN_LOCK | DRV_OPEN_LBA))
+        return FAPI_ERR_NOSUPPORT;
+    return open_raw((char)('A' + d), ':', mode);
+}
+
+unsigned DosOpenDisk(unsigned n, unsigned mode)
+{
+    if (n > 9)
+        return FAPI_ERR_NODRIVE;
+    if (mode & ~(unsigned)(DRV_OPEN_LOCK | DRV_OPEN_LBA | DRV_OPEN_TABLE))
+        return FAPI_ERR_NOSUPPORT;
+    return open_raw('#', (char)('0' + n), mode);
+}
+
+unsigned DosRescanDisk(unsigned n)
+{
+    unsigned h = DosOpenDisk(n, DRV_OPEN_TABLE), r;
+    if (FAPI_FAILED(h))
+        return h;
+    r = lib_err(nk1(NK_DISKSCAN, h));
+    DosClose(h);
+    return r;
+}
+
+unsigned DosDiskInfo(unsigned n, struct fapi_diskinfo *di)
+{
+    struct nk_diskinfo d;
+    int32_t r = nk2(NK_DISKINFO, n, &d);
+    unsigned cyl;
+    if (r)
+        return r == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE : lib_err(r);
+    memset(di, 0, sizeof *di);
+    di->sectors = d.sectors_lo;
+    di->bsize = 512;
+    memcpy(di->driver, d.name, sizeof d.name);
+    di->nvol = (unsigned char)d.volumes;
+    di->heads = d.heads;
+    di->spt = d.spt;
+    cyl = (unsigned)d.heads * d.spt;
+    if (cyl && d.cyls < 1024) {
+        cyl = d.sectors_lo / cyl - d.cyls;
+        di->rsv = (unsigned char)(cyl > 255 ? 255 : cyl);
+    }
+    return 0;
 }
 
 unsigned DosRead(unsigned h, void *buf, unsigned n)
@@ -579,6 +626,7 @@ unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi)
     fi->hidden = v.start_lo;
     fi->ptype = v.type;
     fi->bsize = 512;
+    fi->disk = (unsigned char)(v.disk + 1);
     fi->flags = v.flags & NKV_DIRTY ? FSI_DIRTY : 0;
     if (v.flags & (NKV_FAILED | NKV_READONLY))
         fi->flags |= FSI_READONLY;

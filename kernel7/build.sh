@@ -65,7 +65,8 @@ fapi hallo "-include fapi32.h" prog/hallo.c
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
-for f in boot hdboot fat32boot mbr; do
+sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
+for f in boot hdboot fat32boot mbr gptmbr; do
     nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
 done
 python3 - $B > $B/bootcode.h <<'PYEOF'
@@ -74,6 +75,10 @@ for name, f, at in ("boot_fd", "boot", 0), ("boot_hd", "hdboot", 0), \
         ("boot_32", "fat32boot", 0), ("boot_32b", "fat32boot", 512):
     d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[at:at + 512]
     print(f"static const unsigned char {name}[512] = {{ {', '.join(map(str, d))} }};")
+with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
+    for name, f, n in ("mbr_code", "mbr", 446), ("gpt_code", "gptmbr", 440):
+        d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[:n]
+        print(f"static const unsigned char {name}[{n}] = {{ {', '.join(map(str, d))} }};", file=g)
 PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib choice deltree edit fc find kill label less mem more move ps pstree sleep
@@ -86,7 +91,10 @@ done
 
 fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
 fapi format "-include fapi32.h -Ifmt -funsigned-char" fmt/format.c fmt/mkfat.c ../apps/util.c
-TOOLS="$TOOLS chkdsk format"
+PART="../apps/partlib.c ../apps/gptlib.c ../apps/util.c"
+fapi fdisk "$ALT -I../apps" ../apps/task_fdisk.c $PART
+fapi setup "$ALT -I../apps" setup/setup.c $PART
+TOOLS="$TOOLS chkdsk format fdisk setup"
 
 O=
 for f in x86/entry x86/trap progs; do

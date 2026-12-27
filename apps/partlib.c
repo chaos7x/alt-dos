@@ -18,7 +18,11 @@
 #include "fapi.h"
 #include "util.h"
 #include "partlib.h"
+#ifdef FAPI32                           /* 7.x: dieselbe Quelle (kernel7/) */
+#include "mbrcode.h"
+#else
 #include "../build/mbrcode.h"
+#endif
 
 struct part pt[4], lg[MAXLOG];
 unsigned nlg, ext = 4, disk, hd, heads, spt, cylsz;
@@ -33,6 +37,15 @@ struct gpt gp;
 unsigned long gfirst, glast, mbr_secs, raw_secs;
 unsigned gnum;
 
+#ifdef FAPI32
+unsigned long div32(unsigned long x, unsigned d, unsigned *rem)
+{
+    if (rem)
+        *rem = x % d;
+    return x / d;
+}
+unsigned long mul32(unsigned long a, unsigned b) { return a * b; }
+#else
 /* 32 Bit durch 16 Bit (x >> 16 < d) -> Rest << 16 | Quotient */
 unsigned long divstep(unsigned long x, unsigned d);
 #pragma aux divstep = "div bx" __parm [__dx __ax] [__bx] __value [__dx __ax];
@@ -53,13 +66,14 @@ unsigned long mul32(unsigned long a, unsigned b)
 {
     return (mul16((unsigned)(a >> 16), b) << 16) + mul16((unsigned)a, b);
 }
+#endif
 
 /* Partition, die AT-DOS selbst nutzt: FAT12/16/32 und HPFS (07h); 5.x
    kennt kein FAT32 */
 int is_fat(unsigned char t)
 {
     return t == 1 || t == 4 || t == 6 || t == 0x0E || t == 0x07
-#ifdef CPU386
+#if defined(CPU386) || defined(FAPI32)
            || t == 0x0B || t == 0x0C
 #endif
            ;
@@ -86,7 +100,7 @@ int rw(unsigned long lba, int write)
 {
     static unsigned long pos;
     pos = lba;                          /* DRV_OPEN_LBA: in Sektoren    */
-    if (DosSeek(hd, &pos) == FAPI_ERROR)
+    if (FAPI_FAILED(DosSeek(hd, &pos)))
         return -1;
     return (write ? DosWrite(hd, sec, 512) : DosRead(hd, sec, 512)) == 512 ? 0 : -1;
 }
@@ -580,7 +594,7 @@ unsigned char fat_type(int fs, unsigned long size, unsigned long end)
 
 unsigned char ext_type(unsigned long end)
 {
-#ifdef CPU386
+#if defined(CPU386) || defined(FAPI32)
     if (end > ((unsigned long)cylsz << 10))
         return 0x0F;
 #endif
