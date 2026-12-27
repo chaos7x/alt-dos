@@ -329,6 +329,9 @@ Prozess. Rahmen:
   Weg: zuerst nur `MGA.SYS`, der Ring-3-Teil als DLL, die die GUI lädt
   und deren Namen der Treiber nennt. Die Grafik-DDI wird dafür nur hinten
   erweitert, Treiber ohne Ring-3-Teil laufen unverändert weiter.
+  Zweck ist kein neues Feature, sondern dass 6.x und 7.x einheitlich
+  bleiben (Nutzer, 27.12.2026); der Ring-3-Teil sollte daher ein
+  gemeinsamer Kartenkern werden (`docs/TREIBERKERN.md`, Vorschlag).
   Abschaltbar wie die Trennung oben und getrennt von ihr messen:
   Zeichenzeit je Vorgang gegen den Treiber ganz in Ring 0.
 - **Mindest-RAM** (Entscheidung des Nutzers, 24.12.2026): Das Setup sperrt
