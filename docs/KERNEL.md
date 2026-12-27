@@ -319,6 +319,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   temporäre Dateien (Pipes laufen im Kernel) – gedacht für DOS-Box/
   Compiler.
 
+- `kernel/env.c` (KTEXT4, 27.12.2026): Umgebungsvariablen (`env_find`,
+  `env_set`, `ENVP` in kern.h) aus dem vollen ersten Segment herausgelöst,
+  danach dort 600 Byte frei.
 - Zeitscheibe: `fapi_dispatch` ruft nach jedem FAPI-Aufruf
   `schedule_next()`, wenn die Scheibe (`SLICE`, 50 ms seit `slice_start`)
   um ist oder Strg+C/Alt+Esc/Neustart anstehen. So bleiben Strg+C und der

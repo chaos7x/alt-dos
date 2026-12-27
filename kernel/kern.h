@@ -218,6 +218,13 @@ struct tss386 {
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
 #define TD_LDT      4320                /* LDT, LDTN Eintraege (waechst)  */
 #define TSS(t)      ((struct tss386 __far *)MK_FP(TD_SEL(t), TD_TSS))
+/* Umgebung (env.c): t < 0 = Systemumgebung im Segment env_sel, sonst im
+   Taskbereich */
+extern unsigned env_sel;
+#define ENVP(t) ((t) < 0 ? (char __far *)MK_FP(env_sel, 0) : \
+                           (char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV))
+int __far env_find(int t, const char *name, unsigned nl);
+int __far env_set(int t, const char *entry);
 
 void set_desc(int idx, unsigned long base, unsigned limit, unsigned char acc);
 void scratch_map(unsigned long base, unsigned limit);
