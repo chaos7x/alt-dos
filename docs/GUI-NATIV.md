@@ -546,7 +546,8 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   Puffern. Schließt eine Seite die Pipe, endet die andere. Zeilenzahl fest,
   solange verbunden ist; XMODEM und Modem nur mit COM-Anschluss. Grenzen:
   Rechner und Benutzer zusammen etwa 85 Zeichen (Befehlszeile), höchstens
-  acht Named Pipes im System. „Text empfangen“ lässt Steuerfolgen und
+  acht Named Pipes im System; jede braucht ein Kernelsegment (`NKSEG` in
+  `kernel/kern.h`, seit 27.12.2026 64 statt 40, Belegung: PROCFS `KSEG`). „Text empfangen“ lässt Steuerfolgen und
   eigene Meldungen weg, der Zeichensatz bleibt der der Gegenstelle.
   Geprüft: QEMU (OpenSSH, Telnet, COM1), 86Box 386DX/40 mit 4 MB und
   NE2000: Fingerabdruck nach höchstens 6 s, Anmeldung danach unter 4 s,

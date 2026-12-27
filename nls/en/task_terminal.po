@@ -352,6 +352,9 @@ msgstr "SSH or TELNET did not start - out of memory?"
 msgid "Es sind zu viele Verbindungen offen."
 msgstr "Too many open connections."
 
+msgid "Das System hat keinen Platz für eine weitere Verbindung."
+msgstr "The system has no room for another connection."
+
 msgid "Rechner und Benutzer sind zusammen zu lang."
 msgstr "Host and user are too long together."
 

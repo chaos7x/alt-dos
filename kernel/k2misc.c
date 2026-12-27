@@ -460,7 +460,7 @@ void __far kinit_done(void)
                                        Fehlercode KCODEI)                   */
     if (pfs_drive < 0)                  /* PROCFS an: KCODEI bleibt dafuer */
         gdt[KCODEI_IDX].access = 0;     /* zuletzt: das RETF von mem_free kam
-                                       noch hierher zurueck (Selektor 0368h
+                                       noch hierher zurueck (Selektor 0428h
                                        neu geladen), der CS-Cache haelt das
                                        eigene RETF nach KCODE aus          */
 }

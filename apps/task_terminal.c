@@ -463,7 +463,8 @@ static void net_open(void)
             break;
     }
     if (FAPI_FAILED(h)) {
-        err("Es sind zu viele Verbindungen offen.");
+        err(no == 9 ? "Es sind zu viele Verbindungen offen."
+                    : "Das System hat keinen Platz f\xFCr eine weitere Verbindung.");
         return;
     }
     s.mask = NPX_MODE;
