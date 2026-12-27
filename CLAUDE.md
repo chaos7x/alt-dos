@@ -1835,6 +1835,14 @@ auch in 5.7.1.
 `PR_NOTWO` in apps/proc.h, `nls/en/task_lsof.po`. C ohne 386-Befehle, auf
 5.x nicht gebaut; Lage der Verzeichnisse je Laufwerk (`TD_DCWD`) und der
 geerbten Handles (`hnd_got`) dort nachsehen.
+(285) offen – BZIP2/BUNZIP2/BZCAT und `TAR -j` (main fe45d64b):
+`apps/bz2.c`, `bz2enc.c`, `bz2.h`, `task_bzip2.c`/`task_bunzip2.c`/
+`task_bzcat.c`, `task_tar.c`, `flate.c` (`fl_win`), `LICENSES/bzip2-1.0.6.txt`,
+`nls/en/task_bzip2.po`. Übersetzt mit `-2` ohne `CPU386` (C-Fassung der
+Kerne, `bz386.asm`/`bzenc386.asm` nicht dazulinken), auf dem 286 nicht
+gelaufen. Unabhängig davon **Fehlerbehebung im DOS-Stub** (`two_dots` in
+`stub/fapidos.c`): Namen mit zwei Punkten ablehnen, sonst meldet GZIP in
+manchem DOS „existiert bereits“.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
