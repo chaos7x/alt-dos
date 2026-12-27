@@ -6322,8 +6322,12 @@ richtig, die früher gegangen waren. Alle Funde in `gui/`:
   beendeten Programms entlädt die Hauptschleife. LCOMSTF.DLL (Lotus)
   liest im `WEP` einen Block, den das Programm schon freigegeben hat; das
   beendete die ganze Oberfläche. Jetzt kehrt die Ausnahme über
-  `Catch`/`Throw` nach `lib_wep` zurück, die DLL wird entladen, der
+  `Catch`/`Throw` nach `lib_call` zurück, die DLL wird entladen, der
   Fehler steht im GUI.LOG.
+  Dasselbe gilt für `LibEntry` beim Laden (`lib_call`): DLLs einer
+  unvollständigen StarOffice-Installation rufen dort eine Funktion, die
+  es nicht gibt; vorher blieb die Oberfläche stehen, jetzt meldet sie die
+  DLL als fehlend.
 - **Aktuelles Verzeichnis je Programm** (`cd_sync`, `cd_note`, `cd_new`):
   Windows führt es in der Taskdatenbank. Bei uns galt ein Wechsel für alle
   Win16-Programme. Das Setup von StarOffice 4.0 löschte beim Aufräumen

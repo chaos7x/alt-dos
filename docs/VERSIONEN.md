@@ -230,6 +230,9 @@ gibt er selbst):
   Mit `LANG=EN` blieben kurze Menüpunkte und Felder deutsch („Neu“ in
   fünf Programmen, „Tag“, „Von“/„Bis“, „Höhe“, „Gerät“): übersetzt, und
   `tools/nls.py` meldet solche kurzen Texte jetzt beim Bauen.
+  Rief eine DLL beim Laden eine Funktion, die es nicht gibt
+  (unvollständig installiertes StarOffice), blieb die ganze Oberfläche
+  stehen; jetzt nennt eine Meldung die fehlende Datei.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

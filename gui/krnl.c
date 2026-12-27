@@ -3066,13 +3066,12 @@ static const char __far xc_fmtg[] =
 static const char __far xc_log[] = "Schutzverletzung, Task ";
 static const char __far xc_gui[] = "Oberfl\xE4" "che";
 void gdi_xreset(void);
-/* WEP aus der Hauptschleife: Rueckweg bei einer Ausnahme (lib_wep) */
+/* LibEntry/WEP aus der Hauptschleife: Rueckweg bei Fehlern (lib_call) */
 extern void __far __cdecl Catch(void);
 extern void __far __cdecl Throw(void);
 #define CATCH(b)    ((WORD (__far __pascal *)(WORD FAR *))Catch)(b)
 #define THROW(b, v) ((void (__far __pascal *)(WORD FAR *, WORD))Throw)(b, v)
-static WORD __far wep_buf[9];
-static BYTE __far wep_on;
+static WORD FAR * __far lc_buf;          /* 0 = niemand faengt ab        */
 short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
 void xc_arm(void)
 {
@@ -3113,11 +3112,11 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
     if (i->thread || t < 0 || !wt[t].used || wt[t].state == WT_DEAD) {
         _wsprintf(xc_msg, xc_fmtg, i->vec, i->cs, i->ip, i->err, t, i->thread);
         glogs("", xc_msg);
-        if (wep_on && t < 0 && !i->thread) {    /* WEP einer DLL (lib_wep)  */
+        if (lc_buf && t < 0 && !i->thread) {    /* LibEntry/WEP (lib_call)  */
             xc_stack(i);
             xc_msg[0] = 0;                      /* kein Meldungsfenster     */
             xc_arm();
-            THROW(wep_buf, 1);
+            THROW(lc_buf, 1);
         }
         gdi_done();
         fstrncpy(fbuf, xc_msg, sizeof(fbuf));
@@ -3202,6 +3201,34 @@ static WORD mod_inst(int m)
    die Systemsteuerungsmodule (.CPL) laedt der Lader, ruft LibEntry (DI =
    hInstance, CX = Halde, DS = Autodata, ES:SI = 0) und gibt hInstance
    zurueck - wie Windows: 2 = nicht gefunden, 11 = kein Win16-Modul */
+/* LibEntry (wa = 0) oder WEP einer DLL rufen. Aus der Hauptschleife
+   (Programm noch nicht gestartet oder schon beendet) riss ein Fehler darin
+   die ganze Oberflaeche mit: LCOMSTF.DLL aus dem Setup von Lotus 1-2-3 liest
+   im WEP einen Block, den LSIRUN schon freigegeben hat (Ausnahme, gui_xcpt);
+   DLLs einer unvollstaendigen StarOffice-Installation rufen im LibEntry
+   fehlende Funktionen (w16_missing -> lib_abort, vorher Endlosschleife in
+   _w16_stub). Jetzt gilt LibEntry als gescheitert bzw. das WEP als fertig.
+   LibEntry kann weitere DLLs laden: jede Stufe hat ihren eigenen Rueckweg */
+static WORD lib_call(void FAR *fn, WORD ds, WORD heap, WORD *wa)
+{
+    WORD buf[9];
+    WORD FAR * volatile old = lc_buf;
+    volatile WORD r = 0;
+    if (cur_task >= 0)
+        return wa ? (WORD)call16(fn, ds, 1, wa) : call_lib(fn, ds, heap);
+    if (!CATCH(buf)) {
+        lc_buf = buf;
+        r = wa ? (WORD)call16(fn, ds, 1, wa) : call_lib(fn, ds, heap);
+    }
+    lc_buf = old;
+    return r;
+}
+void lib_abort(void)
+{
+    if (lc_buf && cur_task < 0)
+        THROW(lc_buf, 1);
+}
+
 static char we_path[FAPI_PATHLEN];
 #define ll_path we_path                  /* nie gleichzeitig in Gebrauch  */
 WORD API LoadLibrary(LPCSTR name)
@@ -3239,8 +3266,8 @@ WORD API LoadLibrary(LPCSTR name)
     }
     if (wm[m].entcs && wm[m].entcs <= wm[m].nseg) {
         WORD ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
-        if (!call_lib(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
-                      wm[m].heap)) {
+        if (!lib_call(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
+                      wm[m].heap, 0)) {
             glogs("LibEntry gescheitert: ", name);
             tr_dump("LE");                  /* Spur (GUITRACE=1) */
             w16_free(m);
@@ -3307,18 +3334,7 @@ void lib_wep(int m)
         static WORD wa[1];
         ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
         wa[0] = 0;                              /* WEP_FREE_DLL         */
-        /* Aus der Hauptschleife (Programm schon beendet) riss ein Fehler
-           im WEP die ganze Oberflaeche mit: LCOMSTF.DLL aus dem Setup von
-           Lotus 1-2-3 liest dort einen Block, den LSIRUN schon frei-
-           gegeben hat. Jetzt faengt gui_xcpt ihn ab, weiter mit w16_free */
-        if (cur_task < 0 && !wep_on) {
-            if (!CATCH(wep_buf)) {
-                wep_on = 1;
-                call16(wep, ds, 1, wa);
-            }
-            wep_on = 0;
-        } else
-            call16(wep, ds, 1, wa);
+        lib_call(wep, ds, 0, wa);
     }
 }
 void lib_release(int m)
