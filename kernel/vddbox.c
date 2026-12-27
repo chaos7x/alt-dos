@@ -74,7 +74,8 @@ int __far vdd_word(int t, unsigned fn, unsigned port, unsigned *v, int fgb)
 /* REP INS/OUTS der Box im V86-Modus (op 6Ch-6Fh, pfx Segmentvorsatz,
    w 1/2/4 Byte). Bis 6.6 uebersprang der Monitor sie (nur CX = 0); jetzt
    gehen sie an die Module - in Bloecken an eins mit VDDF_WORDIO, sonst
-   einzeln. Ports, die kein Modul nimmt, lesen FFh. */
+   einzeln wie IN/OUT (seit 6.8 auch an die VGA-Ports: Palette mit
+   REP OUTSB, solange sie gesperrt sind). */
 void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
                    unsigned pfx, unsigned w, int fgb)
 {
@@ -104,20 +105,17 @@ void __far vdd_sio(struct v86_frame *f, int t, unsigned op, unsigned rep,
         c.si = (unsigned)b;
         if (!vd_word || !vdd_wcall(t, &c, fgb))
             for (j = 0; j < k * w; j += w > 1 ? 2 : 1) {
-                unsigned v = in ? 0xFFFF : b[j] | (w > 1 ? b[j + 1] << 8 : 0), r;
+                unsigned v = in ? 0xFFFF : b[j] | (w > 1 ? b[j + 1] << 8 : 0);
                 if (w > 1 && vd_word && vdd_word(t, in ? VDD_INW : VDD_OUTW, port, &v, fgb))
                     ;
                 else if (in) {
-                    r = vdd_io(t, VDD_IN, port, 0, fgb);
-                    v = r == VDD_NOTMINE ? 0xFF : r & 0xFF;
-                    if (w > 1) {
-                        r = vdd_io(t, VDD_IN, port + 1, 0, fgb);
-                        v |= (r == VDD_NOTMINE ? 0xFF : r & 0xFF) << 8;
-                    }
-                } else {
-                    vdd_io(t, VDD_OUT, port, v & 0xFF, fgb);
+                    v = v86_pio(t, port, 0, 2) & 0xFF;
                     if (w > 1)
-                        vdd_io(t, VDD_OUT, port + 1, v >> 8, fgb);
+                        v |= v86_pio(t, port + 1, 0, 2) << 8;
+                } else {
+                    v86_pio(t, port, v & 0xFF, 0);
+                    if (w > 1)
+                        v86_pio(t, port + 1, v >> 8, 0);
                 }
                 if (in) {
                     b[j] = (unsigned char)v;
@@ -188,4 +186,90 @@ void __far vdd_tick(int t, int fgb)
         c.flags = (unsigned)fgb;        /* Bit 0: Box vorn               */
         vd_call(CS(i), vt[i].tick_off, DS(i), KDATA, (unsigned)&c);
     }
+}
+
+/* INS/OUTS im Protected Mode an einem gefangenen Port (op 6Ch-6Fh; lin =
+   Befehl samt Praefixen, eip steht davor). Bis 6.7 gab es #GP: Allegro 3
+   schreibt die Palette mit OUTSB nach 3C9h, solange die VGA-Ports noch
+   gesperrt sind (Mirror Magic). REP: hoechstens 1 KB je Falle, dann laeuft
+   der Befehl noch einmal an, wie nach einem Interrupt.
+   -> 1 erledigt, 0 #GP (Selektor, Grenze, keine Seite) */
+int __far vdd_psio(struct v86_frame *f, int t, unsigned long lin)
+{
+    unsigned char b[64];                        /* SS = KDATA            */
+    unsigned long idx, n, v[2];                 /* v: Basis, Grenze      */
+    unsigned i, k, j, w, wd, op, rep = 0, is32, o32, a32, s, in, turn, got, val;
+    unsigned short *sg = (unsigned short *)f;   /* DS, ES, FS, GS im PM: */
+    unsigned p = (unsigned)f->edx, s_ds = sg[1];    /* +1, 0, -1, -2 (al_write) */
+
+    is32 = o32 = a32 = (v86_seld(t, (unsigned)f->r.cs, v) & 0x4000) != 0;
+    got = dosx_kmem(t, lin, (unsigned)b, 15, 0);
+    for (i = 0; ; i++) {
+        if (i >= got)
+            return 0;
+        op = b[i];
+        if (op == 0x66) o32 = !is32;
+        else if (op == 0x67) a32 = !is32;
+        else if (op == 0xF2 || op == 0xF3) rep = 1;
+        else if (op == 0x26) s_ds = sg[0];
+        else if (op == 0x2E) s_ds = (unsigned)f->r.cs;
+        else if (op == 0x36) s_ds = (unsigned)f->r.ss;
+        else if (op == 0x3E) s_ds = sg[1];
+        else if (op == 0x64) s_ds = sg[-1];
+        else if (op == 0x65) s_ds = sg[-2];
+        else break;
+    }
+    in = op < 0x6E;
+    s = in ? sg[0] : s_ds;
+    w = op & 1 ? (o32 ? 4 : 2) : 1;
+    wd = w == 1 ? 1 : 2;                        /* 32 Bit: zwei Worte    */
+    k = v86_seld(t, s, v);
+    if (!k || (in && (k & 0x0A) != 2))          /* ES beschreibbar       */
+        return 0;
+    for (turn = 0; turn < 16; turn++) {
+        n = !rep ? 1 : a32 ? f->ecx : (unsigned)f->ecx;
+        if (!n)
+            break;
+        idx = in ? f->edi : f->esi;
+        if (!a32)
+            idx = (unsigned)idx;
+        k = f->r.eflags & 0x400 ? 1 : sizeof(b) / w;
+        if (n < k)
+            k = (unsigned)n;
+        if (idx > v[1] || v[1] - idx < k * w - 1)
+            k = 1;                              /* bis genau zur Grenze  */
+        if (idx > v[1] || v[1] - idx < w - 1)
+            return 0;
+        if (!a32 && k > 1 && (unsigned)idx > 0U - k * w)
+            k = 1;
+        if (dosx_kmem(t, v[0] + idx, (unsigned)b, k * w, in ? 2 : 0) != k * w)
+            return 0;
+        for (j = 0; j < k * w; j += wd)
+            if (in) {
+                val = v86_pio(t, p, 0, 2 | (wd - 1));
+                b[j] = (unsigned char)val;
+                if (wd == 2)
+                    b[j + 1] = (unsigned char)(val >> 8);
+            } else
+                v86_pio(t, p, wd == 2 ? *(unsigned short *)(b + j) : b[j], wd - 1);
+        if (in)
+            dosx_kmem(t, v[0] + idx, (unsigned)b, k * w, 1);
+        idx += f->r.eflags & 0x400 ? 0 - (unsigned long)w : (unsigned long)(k * w);
+        if (a32)
+            *(in ? &f->edi : &f->esi) = idx;
+        else
+            *(unsigned short *)(in ? &f->edi : &f->esi) = (unsigned)idx;
+        if (!rep)
+            break;
+        n -= k;
+        if (a32)
+            f->ecx = n;
+        else
+            *(unsigned short *)&f->ecx = (unsigned)n;
+        if (!n)
+            break;
+    }
+    if (turn < 16)
+        f->r.eip += i + 1;
+    return 1;
 }

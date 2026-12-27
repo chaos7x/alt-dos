@@ -53,7 +53,9 @@ struct com_io {                     /* Kernel -> io_off                   */
     unsigned long  baud;            /* CM_SET ->, CM_STAT <-              */
     unsigned char  lcr;             /* ebenso, wie das UART-Register (Bits
                                        0-1 Datenbits-5, 2 zwei Stoppbits,
-                                       3-5 Paritaet)                      */
+                                       3-5 Paritaet, seit 6.8 6 Break:
+                                       Treiber, die es nicht kennen,
+                                       uebergehen das Bit)                */
     unsigned char  mcr;             /* CM_SET: Bit 0 DTR, Bit 1 RTS       */
     unsigned char  lsr;             /* CM_STAT <-, wie die UART-Register: */
     unsigned char  msr;             /* LSR Bit 0 Daten da, 1 Ueberlauf,

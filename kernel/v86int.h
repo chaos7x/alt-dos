@@ -57,6 +57,10 @@ int __far dosx_in(struct v86_frame *f, int t, pg_t st, unsigned dep,
                   unsigned rmseg, int is32);
 int __far dosx_out(struct v86_frame *f, int t, pg_t st, unsigned dep,
                    unsigned rmseg, int is32);
+unsigned __far dosx_kmem(int t, unsigned long lin, unsigned off, unsigned n, int wr);
+unsigned __far v86_pio(int t, unsigned p, unsigned v, unsigned w);
+unsigned __far v86_seld(int t, unsigned s, unsigned long *v);
+int __far vdd_psio(struct v86_frame *f, int t, unsigned long lin);
 unsigned long __far v86_selb(int t, unsigned s);
 unsigned __far v86_segsel(int t, unsigned seg);
 unsigned __far v86_dp31(struct v86_frame *f, int t);

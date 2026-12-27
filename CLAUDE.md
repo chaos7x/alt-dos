@@ -169,7 +169,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, DISKMAN, DEVMGR, CTLMIDI, CTLAWE, dort ist viel Platz);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, DISKMAN, DEVMGR, CTLMIDI, CTLAWE, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht, dort ist viel Platz);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
@@ -333,14 +333,17 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   wie `msdos4/`, neu bauen mit `tools/gwbasic.sh` (JWasm + wlink),
   Diskette 5 `\DOS\MDOS` (21.12.2026)
 - `os2/` – OS/2-1.x-Schicht (`docs/OS2-1X.md`): DOSCALLS/VIOCALLS/
-  KBDCALLS/MOUCALLS/NLS/MSG/QUECALLS/SESMGR als NE-DLLs über die FAPI (`format os2 dll`,
+  KBDCALLS/MOUCALLS/NLS/MSG/QUECALLS/SESMGR/NAMPIPES als NE-DLLs über die FAPI (`format os2 dll`,
   `manyautodata`, `-zu`: Puffer statisch, nie Adressen lokaler
   Variablen an `fx()`); Ordinalzahlen in `os2/ordinals.txt`, Stummel und
   Exportliste aus `tools/os2stubs.py`; neue Funktion = `USHORT API NAME(`
-  in der Quelle (DOSCALLS: `doscalls.c` + `dosproc.c`), der Stummel
+  in der Quelle (DOSCALLS: `doscalls.c` + `dosproc.c` + `dosmisc.c`), der Stummel
   fällt dann von selbst weg. Prüfprogramm
-  `tests/os2/os2test.c`, `clibtest.c` und `os2thr.c` (Watcom `-bt=os2 -l=os2`,
-  nur Platte), DLLs Diskette 5. Gebundene Programme (NEBOUND) laufen
+  `tests/os2/os2test.c`, `clibtest.c`, `os2thr.c`, `os2neu.c` (Watcom `-bt=os2 -l=os2`,
+  nur Platte), DLLs Diskette 5. Exporte ändern nur AX (`#pragma aux
+  __pascal` in `os2dll.h`, Freigeber mit `API_ES`); Systemmeldungen in
+  `os2/msg/*.txt` (`tools/mkmsg.py`), Konstanten `=n` in
+  `ordinals.txt` (`tools/neconst.py`). Gebundene Programme (NEBOUND) laufen
   nativ, bei fehlender DLL/Funktion als DOS-Programm in der Box
   (`PK_BOUND`, `BOUND=BOX`). Programmarten erkennt nur
   `kernel/progkind.c`, geladen wird über `prog_art` (kernel.c,
@@ -1147,6 +1150,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
+| `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Vorschlag 27.12.2026, noch kein Umbau): Kern und Hülle, `hw.h`, Schnitt für Netz und SCSI, Probe RTL8139, Stufen |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
@@ -1160,7 +1164,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WIN31-GRAFIK.md` | Grafiktreiber für Windows 3.1 |
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
-| `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine |
+| `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine, Lücken bis zur 6.8 (R_GAP, 27.12.2026: Schriftdaten in `gui/g16y.c`, sonst `gui/u16y.c`) |
 | `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd – Stufen und Stand |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |

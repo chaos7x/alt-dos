@@ -53,16 +53,7 @@ void API OemToAnsiBuff(LPCSTR o, LPSTR a, WORD n)
 }
 
 /* ---- SHELL ---- */
-void API DragAcceptFiles(HWND h, BOOL on) { (void)h; (void)on; }
-WORD API DragQueryFile(WORD hd, WORD i, LPSTR buf, WORD n)
-{
-    (void)hd; (void)i; (void)n;
-    if (buf)
-        buf[0] = 0;
-    return 0;
-}
-void API DragFinish(WORD hd) { (void)hd; }
-
+/* DragAcceptFiles & Co.: u16y.c */
 /* ShellAbout: about.c */
 
 /* ---- GDI: Drucker (CreateDC, Escape ...) in print.c ---- */

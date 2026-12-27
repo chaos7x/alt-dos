@@ -41,6 +41,7 @@ G(struct fapi_muxsem, 72);
 G(struct fapi_nppeek, 12);
 G(struct fapi_nptrans, 10);
 G(struct fapi_npcall, 14);
+G(struct fapi_npstate, 24);
 G(struct fapi_queue, 20);
 G(struct fapi_prty, 6);
 G(struct fapi_timer, 10);

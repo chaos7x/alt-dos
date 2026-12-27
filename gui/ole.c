@@ -20,6 +20,7 @@ typedef DWORD LPOBJ;                    /* LPOLEOBJECT, LPOLECLIENT ...   */
 #define OLE_ERROR_FORMAT    12
 #define OLE_ERROR_OBJECT    13
 #define OLE_ERROR_GENERIC   19
+#define OLE_ERROR_HANDLE    18
 #define OLE_ERROR_NAME      24          /* (nur der Vollstaendigkeit)     */
 
 /* ---- Dokumente ---- */
@@ -245,3 +246,25 @@ WORD API OleRevertServerDoc(DWORD lhd) { (void)lhd; return OLE_OK; }
 WORD API OleSavedServerDoc(DWORD lhd) { (void)lhd; return OLE_OK; }
 WORD API OleRevokeObject(LPOBJ o) { (void)o; return OLE_OK; }
 DWORD API OleQueryServerVersion(void) { return 0x0001; }
+
+/* 6.8: der Rest der Schnittstelle, ebenso ohne Objekte */
+WORD API OleQueryName(LPOBJ o, LPSTR name, WORD FAR *n)
+{
+    (void)o;
+    if (name && n && *n) name[0] = 0;
+    if (n) *n = 0;
+    return OLE_ERROR_OBJECT;
+}
+WORD API OleSetColorScheme(LPOBJ o, LPVOID pal) { (void)o; (void)pal; return OLE_ERROR_OBJECT; }
+WORD API OleRequestData(LPOBJ o, WORD fmt) { (void)o; (void)fmt; return OLE_ERROR_OBJECT; }
+WORD API OleLockServer(LPOBJ o, DWORD FAR *h) { (void)o; if (h) *h = 0; return OLE_ERROR_OBJECT; }
+WORD API OleUnlockServer(DWORD h) { (void)h; return OLE_ERROR_HANDLE; }
+WORD API OleExecute(LPOBJ o, WORD hcmd, WORD fl) { (void)o; (void)hcmd; (void)fl; return OLE_ERROR_OBJECT; }
+WORD API OleCreateInvisible(LPCSTR prot, LPOBJ cl, LPCSTR cls, DWORD lh, LPCSTR name,
+                            LPOBJ FAR *o, WORD render, WORD fmt, BOOL run)
+{
+    (void)prot; (void)cl; (void)cls; (void)lh; (void)name; (void)render; (void)fmt; (void)run;
+    if (o) *o = 0;
+    return OLE_ERROR_GENERIC;
+}
+DWORD API OleQueryClientVersion(void) { return 0x0001; }        /* 1.0 */

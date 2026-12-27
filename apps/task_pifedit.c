@@ -54,6 +54,8 @@ static WORD fn;                         /* ihre Laenge, 0 = neu           */
 static char file[FAPI_PATHLEN];         /* ANSI, "" = ohne Namen          */
 static BYTE dirty, filling;
 static char t[FAPI_PATHLEN], x[PIF_XLEN + 160];
+static char mdos[] = "C:\\DOS\\MDOS";  /* dort liegen die DOS-Kerne     */
+static char kstd[32];                   /* "ATDOSCM.SYS (Standard)"       */
 static const char filt[] = "PIF-Dateien (*.PIF)|*.PIF|Alle Dateien (*.*)|*.*";
 
 static void warn(const char *s)
@@ -192,7 +194,7 @@ static void show(void)
     take("DOS_VERSION", v, 6);
     pick(C_VER, v);
     take("DOS_KERNEL", v, 13);
-    pick(C_KERN, v);
+    GuiSetDlgItemText(hmain, C_KERN, v[0] ? v : kstd);
     take("SHARE", v, 4);
     GuiCheckDlgButton(hmain, K_SHARE, !same(v, "OFF"));
     set_text(E_X, x);
@@ -200,11 +202,52 @@ static void show(void)
     filling = dirty = 0;
     caption();
 }
+static short kern_there(const char *n)
+{
+    static struct fapi_dirent e;
+    WORD i;
+    for (i = 0; i < 400 && !FAPI_FAILED(DosFindEntry(&e, i, mdos)); i++)
+        if (same(e.name, n))
+            return 1;
+    return 0;
+}
+/* DOS-Kern aus der Liste oder von Hand -> v (13), "" = Standard; 0 = falsch */
+static short get_kern(char *v)
+{
+    static char k[32];
+    WORD i, n;
+    v[0] = 0;
+    get_text(C_KERN, k, sizeof(k));
+    for (n = slen(k); n && k[n - 1] == ' '; )
+        k[--n] = 0;
+    for (i = 0; k[i] && up(k[i]) == up(kstd[i]); i++)
+        ;                               /* same() endet am Leerzeichen    */
+    if (!n || (!k[i] && !kstd[i]))
+        return 1;
+    for (i = 0; k[i]; i++) {
+        k[i] = up(k[i]);
+        if (k[i] <= ' ' || k[i] == '\\' || k[i] == ':' || k[i] == ';' || k[i] == '/')
+            n = 99;
+    }
+    if (n > 12 || n < 5 || (!same(k + n - 4, ".SYS") && !same(k + n - 4, ".IMG"))) {
+        warn("DOS-Kern: Name einer Datei in \\DOS\\MDOS mit der Endung .SYS oder .IMG.");
+        GuiSetFocus(GuiGetDlgItem(hmain, C_KERN));
+        return 0;
+    }
+    if (!kern_there(k) &&
+        GuiMessageBox(hmain, "Diesen DOS-Kern gibt es in \\DOS\\MDOS nicht. Trotzdem eintragen?",
+                      TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES) {
+        GuiSetFocus(GuiGetDlgItem(hmain, C_KERN));
+        return 0;
+    }
+    scopy(v, k, 13);
+    return 1;
+}
 /* Fenster -> pf; 0 = etwas ist falsch */
 static short collect(void)
 {
     static struct pif n;
-    static char v[16];
+    static char v[16], kern[13];
     WORD d, i;
 
     get_text(E_PROG, n.prog, sizeof(n.prog));
@@ -229,6 +272,8 @@ static short collect(void)
                  "m\xF6glich.", &n.xms) ||
         !get_num(E_DPMI, 0, 1024, "DPMI-Speicher: 0 bis 1024 MB, oder -1 f\xFCr keine Grenze.", &d))
         return 0;
+    if (!get_kern(kern))
+        return 0;
     n.fl = PF_386;
     if (GuiIsDlgButtonChecked(hmain, R_FULL)) n.fl |= PF_FULL;
     if (GuiIsDlgButtonChecked(hmain, K_EXIT)) n.fl |= PF_EXIT;
@@ -252,10 +297,8 @@ static short collect(void)
         GuiGetDlgItemText(hmain, C_VER, v, 6);
         put_key("DOS_VERSION", v);
     }
-    if ((short)GuiSendDlgItemMessage(hmain, C_KERN, CB_GETCURSEL, 0, 0) > 0) {
-        GuiGetDlgItemText(hmain, C_KERN, v, 13);
-        put_key("DOS_KERNEL", v);
-    }
+    if (kern[0])
+        put_key("DOS_KERNEL", kern);
     if (!GuiIsDlgButtonChecked(hmain, K_SHARE))
         put_key("SHARE", "OFF");
     if (slen(x) >= PIF_XLEN) {
@@ -397,21 +440,36 @@ static void memfield(const char *s, const char *unit, short x0, short y, WORD id
                    EM_LIMITTEXT, 5, 0);
     ctl("STATIC", unit, SS_LEFT, x0 + 140, y + 3, 24, 16, 0xFFFF);
 }
-static HWND combo(short x0, short y, short w, WORD id)
+static HWND combo(DWORD st, short x0, short y, short w, WORD id)
 {
-    return ctl("COMBOBOX", "", WS_VSCROLL | WS_TABSTOP | CBS_DROPDOWNLIST, x0, y, w, 130, id);
+    return ctl("COMBOBOX", "", WS_VSCROLL | WS_TABSTOP | st, x0, y, w, 130, id);
 }
-static void kernels(HWND c)             /* *.IMG und *.SYS in \DOS\MDOS   */
+/* Liste der DOS-Kerne: zuerst der Standard (ATDOSCM.SYS, ausser DOSBOX.INI
+   nennt unter [*] einen anderen), dann *.IMG und ATDOSCM.SYS aus \DOS\MDOS;
+   das Feld nimmt auch einen Namen von Hand */
+static void kernels(HWND c)
 {
     static struct fapi_dirent e;
-    static char p[] = "C:\\DOS\\MDOS";
+    static char ini[] = "C:\\DOS\\MDOS\\DOSBOX.INI";
+    static char std[13];
     WORD i, n;
     if (!FAPI_FAILED(DosGetEnv("COMSPEC", t, sizeof(t))) && t[1] == ':')
-        p[0] = t[0];
-    GuiSendMessageStr(c, CB_ADDSTRING, 0, "Vorgabe");
-    for (i = 0; i < 200 && !FAPI_FAILED(DosFindEntry(&e, i, p)); i++) {
+        ini[0] = mdos[0] = t[0];
+    GuiGetProfile(ini, "*", "DOS_IMAGE", "ATDOSCM.SYS", t, 13);
+    GuiGetProfile(ini, "*", "DOS_KERNEL", t, std, sizeof(std));
+    for (i = 0; std[i] > ' ' && std[i] != ';'; i++)
+        std[i] = up(std[i]);
+    std[i] = 0;
+    if (!kern_there(std))               /* fehlt er, startet der Kernel   */
+        scopy(std, "FREEDOS.IMG", sizeof(std));     /* FreeDOS (box_load) */
+    scopy(kstd, std, sizeof(kstd));
+    scat(kstd, " (Standard)", sizeof(kstd));
+    GuiSendMessage(c, CB_LIMITTEXT, sizeof(kstd) - 1, 0);
+    GuiSendMessageStr(c, CB_ADDSTRING, 0, kstd);
+    for (i = 0; i < 400 && !FAPI_FAILED(DosFindEntry(&e, i, mdos)); i++) {
         n = slen(e.name);
-        if (n > 4 && (same(e.name + n - 4, ".IMG") || same(e.name, "ATDOSCM.SYS")))
+        if (n > 4 && n < 13 && !same(e.name, std) &&
+            (same(e.name + n - 4, ".IMG") || same(e.name, "ATDOSCM.SYS")))
             GuiSendMessageStr(c, CB_ADDSTRING, 0, e.name);
     }
 }
@@ -450,12 +508,12 @@ static void build(void)
     y += 88;
     group("DOS-Box von AT-DOS", LX - 2, y, 490, 74);
     ctl("STATIC", "DOS-Vers&ion:", SS_LEFT, LX + 8, y + 21, 82, 16, 0xFFFF);
-    c = combo(LX + 92, y + 17, 80, C_VER);
+    c = combo(CBS_DROPDOWNLIST, LX + 92, y + 17, 80, C_VER);
     for (i = 0; i < sizeof(ver) / sizeof(ver[0]); i++)
         GuiSendMessageStr(c, CB_ADDSTRING, 0, ver[i]);
     ctl("STATIC", "DOS-Ker&n:\0\0", SS_LEFT, LX + 186, y + 21, 62, 16, 0xFFFF);
-    kernels(combo(LX + 250, y + 17, 126, C_KERN));
-    ctl("BUTTON", "&SHARE", BS_AUTOCHECKBOX | WS_TABSTOP, LX + 392, y + 19, 86, 18, K_SHARE);
+    kernels(combo(CBS_DROPDOWN | CBS_AUTOHSCROLL, LX + 250, y + 17, 162, C_KERN));
+    ctl("BUTTON", "&SHARE", BS_AUTOCHECKBOX | WS_TABSTOP, LX + 420, y + 19, 62, 18, K_SHARE);
     ctl("STATIC", "&Weitere:", SS_LEFT, LX + 8, y + 48, 82, 16, 0xFFFF);
     GuiSendMessage(ctl("EDIT", "", WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, LX + 92, y + 45, 386, 21, E_X),
                    EM_LIMITTEXT, PIF_XLEN - 1, 0);
@@ -486,7 +544,7 @@ static void command(WORD id, WORD code)
         return;
     }
     if (id == C_VER || id == C_KERN) {
-        if (code == CBN_SELCHANGE && !filling)
+        if ((code == CBN_SELCHANGE || code == CBN_EDITCHANGE) && !filling)
             dirty = 1;
         return;
     }

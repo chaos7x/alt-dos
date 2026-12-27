@@ -6864,6 +6864,64 @@ static void al_more(struct v86_frame *f, int t)
         ;
 }
 
+/* Port aus dem Protected Mode lesen/schreiben, w = Wort */
+static unsigned dp_in(int t, unsigned p, unsigned w)
+{
+    if (vbe_io(t, p))                           /* Bochs-VBE: vorn, Wort */
+        return w ? k3_inw(p) : (unsigned char)inb(p);
+    if (!w)
+        return port_in(t, p);
+    if (p >= 0x400)                             /* ueber 3FFh als Wort an */
+        return vdd_io(t, VDD_INW, p, 0, box_fg(t)); /* die Module (EMU8000) */
+    return port_inw(t, p);
+}
+
+static void dp_out(int t, unsigned p, unsigned v, unsigned w)
+{
+    if (vbe_io(t, p)) {
+        if (w)
+            k3_outw(p, v);
+        else
+            outb(p, (unsigned char)v);
+    } else if (!w)
+        port_out(t, p, (unsigned char)v);
+    else if (p >= 0x400)
+        vdd_io(t, VDD_OUTW, p, v, box_fg(t));
+    else
+        port_outw(t, p, v);
+}
+
+/* INS/OUTS (vddbox.c): dieselben Wege wie IN/OUT. w Bit 0 Wort, Bit 1 lesen */
+unsigned __far v86_pio(int t, unsigned p, unsigned v, unsigned w)
+{
+    if (w & 2)
+        return dp_in(t, p, w & 1);
+    dp_out(t, p, v, w & 1);
+    return 0;
+}
+
+/* Selektor s des Programms: v[0] Basis, v[1] Grenze (abwaerts: ungeprueft)
+   -> Zugriffsbyte, Bit 14 = 32 Bit (D/B), 0 = keiner aus der LDT oder
+   nicht da */
+unsigned __far v86_seld(int t, unsigned s, unsigned long *v)
+{
+    unsigned char __far *d;
+    unsigned a;
+    if (!(s & 4) || IDX(s) >= LDTN(t) || !lm_get(t, IDX(s)))
+        return 0;
+    v[0] = sel_base(t, s);
+    d = ldt_e(t, IDX(s));
+    a = d[5];
+    if ((a & 0x90) != 0x90)
+        return 0;
+    v[1] = d[0] | ((unsigned long)d[1] << 8) | ((unsigned long)(d[6] & 15) << 16);
+    if (d[6] & 0x80)
+        v[1] = (v[1] << 12) | 0xFFF;
+    if ((a & 0x0C) == 4)
+        v[1] = 0xFFFFFFFFUL;
+    return a | ((d[6] & 0x40U) << 8);
+}
+
 static unsigned dp_trap(struct v86_frame *f, int t)
 {
     unsigned long lin;
@@ -6967,6 +7025,8 @@ static unsigned dp_trap(struct v86_frame *f, int t)
             pl++;
             op = (unsigned char)lrd(lin + pl, 1);
         }
+        if (op >= 0x6C && op <= 0x6F)           /* INS/OUTS              */
+            return vdd_psio(f, t, lin) ? 0 : dp_exc(f, t);
         f->r.eip += pl;
         lin += pl;
         (void)o16;
@@ -7004,32 +7064,16 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         return 0;
     case 0xE4: case 0xE5: case 0xEC: case 0xED: /* IN                    */
         n = op <= 0xE5 ? (unsigned)lrd(lin + 1, 1) : DX;
-        if (vbe_io(t, n)) {                     /* Bochs-VBE: vorn, Wort */
-            if (op & 1)
-                AX = k3_inw(n);
-            else
-                AL = (unsigned char)inb(n);
-        } else if (n >= 0x400 && (op & 1))     /* ueber 3FFh als Wort an */
-            AX = vdd_io(t, VDD_INW, n, 0, box_fg(t));   /* die Module (EMU8000) */
-        else if (op & 1)
-            AX = port_inw(t, n);
+        n = dp_in(t, n, op & 1);
+        if (op & 1)
+            AX = n;
         else
-            AL = port_in(t, n);
+            AL = (unsigned char)n;
         f->r.eip += op <= 0xE5 ? 2 : 1;
         return 0;
     case 0xE6: case 0xE7: case 0xEE: case 0xEF: /* OUT                   */
         n = op <= 0xE7 ? (unsigned)lrd(lin + 1, 1) : DX;
-        if (vbe_io(t, n)) {
-            if (op & 1)
-                k3_outw(n, AX);
-            else
-                outb(n, AL);
-        } else if (n >= 0x400 && (op & 1))
-            vdd_io(t, VDD_OUTW, n, AX, box_fg(t));
-        else if (op & 1)
-            port_outw(t, n, AX);
-        else
-            port_out(t, n, AL);
+        dp_out(t, n, AX, op & 1);
         f->r.eip += op <= 0xE7 ? 2 : 1;
         return 0;
     case 0x0F:

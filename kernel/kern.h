@@ -432,6 +432,7 @@ void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned long pg);
+int __far env_user(unsigned dsel, unsigned usel, unsigned off);                  /* k2misc.c */
 unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);     /* npipe.c */
 unsigned __far np_open(const char *buf);
 void __far np_close(unsigned first, unsigned side);
@@ -573,7 +574,7 @@ extern volatile unsigned char mou_new;  /* SEG_PTRHND: Mausereignis wartet */
 extern unsigned long ne_tk;             /* SEG_W32TICK, 0 = aus           */
 extern signed char ne_pht;              /* ... Task des Handlers, -1 keiner */
 void __far vio_mou_show(int s, int on);
-unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v);
+unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v, unsigned y);
 unsigned __far vio_mou_delta(int s, int *dx, int *dy);    /* DOS-Box: Mickeys */
 void __far vio_mou_pos(int s, int row, int col);
 void __far vio_mou_close(int s, int t);

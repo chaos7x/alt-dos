@@ -441,21 +441,7 @@ DWORD API VerInstallFile(WORD fl, LPCSTR sf, LPCSTR df, LPCSTR sd, LPCSTR dd,
     return r < 0 ? 0x0100 : 0;                  /* VIF_OUTOFSPACE        */
 }
 
-/* ---- Comm, WNet, installierbare Treiber ----------------------------- */
-LONG API EscapeCommFunction(short id, short fn) { (void)id; (void)fn; return -1; }
-
-WORD API WNetGetCaps(WORD idx) { (void)idx; return 0; }       /* kein Netz */
-WORD API WNetGetConnection(LPSTR l, LPSTR r, WORD FAR *n) { (void)l; (void)r; (void)n; return 1; }
-WORD API WNetDeviceMode(HWND h) { (void)h; return 1; }
-WORD API WNetBrowseDialog(HWND h, WORD t, LPSTR p) { (void)h; (void)t; (void)p; return 1; }
-WORD API WNetAddConnection(LPSTR r, LPSTR pw, LPSTR l) { (void)r; (void)pw; (void)l; return 1; }
-WORD API WNetCancelConnection(LPSTR n, BOOL f) { (void)n; (void)f; return 1; }
-WORD API WNetGetError(WORD FAR *e) { if (e) *e = 0; return 1; }
-WORD API WNetGetErrorText(WORD e, LPSTR p, WORD FAR *n) { (void)e; if (n && *n) p[0] = 0; return 1; }
-WORD API WNetConnectionDialog(HWND h, WORD t) { (void)h; (void)t; return 1; }
-
 /* ---- kleine USER-Reste ---------------------------------------------- */
-void API ClipCursor(const RECT FAR *r) { (void)r; }
 BOOL API EqualRect(const RECT FAR *a, const RECT FAR *b)
 {
     return a->left == b->left && a->top == b->top &&

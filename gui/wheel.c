@@ -28,6 +28,7 @@ short API GetClassName(HWND h, LPSTR s, short n);
 WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 DWORD API GetTickCount(void);
 WORD  API GetDoubleClickTime(void);
+BOOL  API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
 BOOL  API EnableMenuItem(HMENU h, WORD id, WORD fl);
 BOOL  API IsClipboardFormatAvailable(WORD f);
 
@@ -52,6 +53,86 @@ BYTE FAR whl_ln = 3;                    /* Zeilen je Raste                */
 static short wh_n;                      /* offene Rasten, > 0 = runter    */
 static HWND wh_h;                       /* Fenster unter dem Zeiger       */
 static POINT wh_p;
+
+/* ---- Dateien auf ein Fenster ziehen (WM_DROPFILES, docs/GUI-NATIV.md
+   "Dateien auf Programme ziehen"): Win16-Programme melden sich mit
+   DragAcceptFiles (u16y.c), eigene mit GnDropAccept */
+WORD  API GlobalAlloc(WORD flags, DWORD size);
+WORD  API GlobalFree(WORD h);
+DWORD API GlobalLock(WORD h);
+BOOL  API GlobalUnlock(WORD h);
+void  API GetCursorPos(POINT FAR *p);
+void  API ScreenToClient(HWND h, POINT FAR *p);
+void  API GetClientRect(HWND h, RECT FAR *r);
+#define WM_DROPFILES 0x0233
+#define WS_EX_ACCEPTFILES 0x10
+
+static struct wnd FAR *top_wnd(struct wnd FAR *w);
+void API GnDropAccept(HWND h, BOOL on)
+{
+    struct wnd FAR *w = wptr(h);
+    if (w)
+        w->exstyle = on ? w->exstyle | WS_EX_ACCEPTFILES : w->exstyle & ~(DWORD)WS_EX_ACCEPTFILES;
+}
+/* Dateien (Codepage, je mit 0, zusammen n Byte) auf das Fenster unter dem
+   Zeiger legen -> 1; n = 0 fragt nur, ob dort eines welche nimmt */
+WORD API GnDropFiles(const char FAR *s, WORD n)
+{
+    static POINT p;
+    static RECT r;
+    struct wnd FAR *w;
+    WORD FAR *q;
+    char FAR *d;
+    HWND h;
+    WORD g, i;
+    GetCursorPos(&p);
+    h = WindowFromPoint(p);
+    if (!(w = wptr(h)) || (top_wnd(w)->style & WS_DISABLED))
+        return 0;
+    while (!(w->exstyle & WS_EX_ACCEPTFILES)) { /* sonst nimmt es ein Elternfenster */
+        if (!(w->style & WS_CHILD) || !(h = GetParent(h)) || !(w = wptr(h)))
+            return 0;
+    }
+    if (!n)
+        return 1;
+    if (!(g = GlobalAlloc(0x2042, (DWORD)n + 9)))   /* DDESHARE|MOVEABLE|ZEROINIT */
+        return 0;
+    q = (WORD FAR *)GlobalLock(g);
+    ScreenToClient(h, &p);
+    GetClientRect(h, &r);
+    q[0] = 8;                                   /* DROPFILES von Win 3.1 */
+    q[1] = p.x;
+    q[2] = p.y;
+    q[3] = p.x < 0 || p.y < 0 || p.x >= r.right || p.y >= r.bottom;
+    d = (char FAR *)(q + 4);
+    for (i = 0; i < n; i++)
+        d[i] = oem2ansi(s[i]);
+    GlobalUnlock(g);
+    if (!PostMessage(h, WM_DROPFILES, g, 0)) {
+        GlobalFree(g);
+        return 0;
+    }
+    return 1;
+}
+/* eigenes Programm holt die Namen zu WM_DROPFILES (wParam = g): Codepage,
+   je mit 0, am Ende eine 0 -> Zahl der ganzen Namen in buf; g ist danach frei */
+WORD API GnDropGet(WORD g, BYTE FAR *buf, WORD n)
+{
+    WORD FAR *q = (WORD FAR *)GlobalLock(g);
+    char FAR *s;
+    WORD k = 0, o = 0, l, i;
+    if (!q || n < 2)
+        return 0;
+    for (s = (char FAR *)q + q[0]; (l = fstrlen(s)) != 0 && l + 2 <= n - o; s += l + 1, k++) {
+        for (i = 0; i <= l; i++)
+            buf[o + i] = ansi2oem(s[i]);
+        o += l + 1;
+    }
+    buf[o] = 0;
+    GlobalUnlock(g);
+    GlobalFree(g);
+    return k;
+}
 
 void wheel_init(void)
 {
@@ -288,4 +369,32 @@ int edit_menu(HWND h, DWORD lp, int ro)
         send_msg(h, c == 1 ? 0x0304 : c == 2 ? 0x0300 : c == 3 ? 0x0301 :
                     c == 4 ? 0x0302 : 0x0303, 0, 0);
     return 1;
+}
+
+/* ---- Einschraenkungen aus u16y.c (hier, weil das Segment von user.c voll
+   ist) ---- */
+/* Zeiger in den Grenzen von ClipCursor halten; der Kernel bekommt die
+   neue Stelle, sonst haette der Zeiger am Rand einen toten Weg */
+void mou_clip(short FAR *x, short FAR *y)
+{
+    short a = *x, b = *y;
+    if (!ulim.clip_on)
+        return;
+    if (a >= ulim.clip.right) a = ulim.clip.right - 1;
+    if (a < ulim.clip.left) a = ulim.clip.left;
+    if (b >= ulim.clip.bottom) b = ulim.clip.bottom - 1;
+    if (b < ulim.clip.top) b = ulim.clip.top;
+    if (a != *x || b != *y) {
+        *x = a; *y = b;
+        fapi_call(NKD_MOUSHOWPTR, MOU_SETXY, a, b);
+    }
+}
+/* Darf Fenster w Eingaben bekommen, solange ulim.sysm systemmodal ist?
+   Alle Fenster seines Programms (Meldungen, die es selbst zeigt) */
+int sysm_ok(struct wnd FAR *w)
+{
+    struct wnd FAR *s = wptr(ulim.sysm);
+    if (!s)
+        ulim.sysm = 0;
+    return !s || w->task == s->task;
 }

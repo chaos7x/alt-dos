@@ -64,7 +64,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   in der Box; `BOUND=BOX` in CONFIG.SYS nimmt immer die Box; seit Stufe 4
   Threads, Signale (Strg+C), Abmeldeliste, Semaphoren, Module zur
   Laufzeit, gemeinsame Segmente, Pipes und die Maus (Test
-  `\DEMO\OS2THR`)
+  `\DEMO\OS2THR`); seit 6.8 (Stufe 5) Named Pipes (`NAMPIPES.DLL`),
+  Zeitgeber, Meldungsdateien (`OSO001.MSG` auf Diskette 7), Umgebung und
+  PATH bei DosExecPgm, zurückgehaltene Signale, DosSetVec und gepackte
+  Programmdateien (EXEPACK) – mit ARJ, LH16, ZOO, ARC, Microsoft LIB und
+  fünf Editoren geprüft (Test `\DEMO\OS2NEU`)
 - Semaphoren wie OS/2 1.x (ab 6.5): RAM-Semaphoren (ein Doppelwort im
   Programm) und Systemsemaphoren `\SEM\name` zwischen Programmen, mit
   Frist, Besitzer und Zähler (DosSemRequest), Warten auf eine von mehreren
@@ -963,12 +967,19 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   DrawFrameControl, DrawState), Systemzeitgeber, Profile-Abschnitte;
   Testprogramm `\DEMO\W16TEST.EXE` (schreibt W16TEST.TXT)
 - Win16-Testreihe (`docs/WIN16-TEST.md`): `tools/w16cov.py` misst die
-  Abdeckung gegen das Windows-3.1-SDK (1.241 von 1.375 Exporten) und
+  Abdeckung gegen das Windows-3.1-SDK (1.262 von 1.375 Exporten) und
   prüft Importe echter Programme; die Vergleichstests R_KRNL/R_USER
   sowie R_MSG (Nachrichtenfolgen um Fokus, Capture, Kombinationsfeld)
   R_CTL (Standardsteuerelemente) und R_DLG (Dialog-Manager)
   (`build/w16ref.img`, `RUNALL /X`) laufen unter Windows 3.1 und AT-DOS,
   `tools/w16cmp.py` vergleicht mit den Sollwerten in `tests/win16/soll/`
+- Win16, Rest zu Windows 3.1 (6.8, 27.12.2026, Messreihe R_GAP):
+  Schriftdaten (GetGlyphOutline, GetOutlineTextMetrics, GetKerningPairs,
+  GetFontData, ABC-Breiten), Menüs mit MF_OWNERDRAW, Bitmaps, Spalten und
+  eigenen Häkchen, DTR/RTS/Break der seriellen Anschlüsse, WNet* über NET
+  USE, ClipCursor/SetCursorPos, LockInput, LockWindowUpdate; Dateien aus
+  dem Datei-Manager auf Programme ziehen (`docs/WIN16-TEST.md` „Lücken bis
+  zur 6.8“, `docs/GUI-NATIV.md` „Dateien auf Programme ziehen“)
 - Win16: Werkzeuge des Windows-3.1-SDK laufen (Spy, DDESpy, HeapWalk,
   Stress, ZoomIn, Dialog-/Bild-/Schrift-/Hotspot-Editor, DBWin) –
   Steuerelemente holen ihre Farben per WM_CTLCOLOR, Fenster mit
@@ -2383,7 +2394,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 9  | KbdPeek         | wie 8, wartet nicht, 0 = nichts |
 | 10 | VioWrtTTY       | BX = Text, CX = Länge           |
 | 11 | VioCls          | –                               |
-| 12 | DosExecPgm      | BX = Befehlszeile, CX = 0 warten / 1 eigene Sitzung / 2 nebenher in dieser Sitzung (Teil einer Pipe, behält die Konsole) / 3 `EXEC_DETACH` losgelöst: ohne Konsole – Eingabe von der Konsole wird NUL (Dateiende), KbdCharIn/MouOpen melden `FAPI_ERR_NOCON` (FFF3h), KbdPeek nichts; Kinder in derselben Sitzung erben es / 4 `EXEC_WINDOW` (s. FAPI 6Fh) / 5 `EXEC_REPLACE` wie `execve`: das neue Programm tritt an die Stelle des Aufrufers (Elternteil, Sitzung, Handles, Umgebung, Verzeichnis), der Aufrufer endet, kehrt nur mit Fehler zurück (gebunden unter MS-DOS: warten, dann mit dem Rückgabewert enden). Seit 6.6 mit \| `EXEC_PID` (100h) bei 1/2/3: Ergebnis `EXEC_PIDRET` (4000h) \| PID (Platz + 1, wie DosGetPID der OS/2-Schicht); bei 2/3 merkt sich der Kernel das Ende für `FAPI_CWAIT` |
+| 12 | DosExecPgm/DosExecPgmEnv | BX = Befehlszeile, CX = 0 warten / 1 eigene Sitzung / 2 nebenher in dieser Sitzung (Teil einer Pipe, behält die Konsole) / 3 `EXEC_DETACH` losgelöst: ohne Konsole – Eingabe von der Konsole wird NUL (Dateiende), KbdCharIn/MouOpen melden `FAPI_ERR_NOCON` (FFF3h), KbdPeek nichts; Kinder in derselben Sitzung erben es / 4 `EXEC_WINDOW` (s. FAPI 6Fh) / 5 `EXEC_REPLACE` wie `execve`: das neue Programm tritt an die Stelle des Aufrufers (Elternteil, Sitzung, Handles, Umgebung, Verzeichnis), der Aufrufer endet, kehrt nur mit Fehler zurück (gebunden unter MS-DOS: warten, dann mit dem Rückgabewert enden). Seit 6.6 mit \| `EXEC_PID` (100h) bei 1/2/3: Ergebnis `EXEC_PIDRET` (4000h) \| PID (Platz + 1, wie DosGetPID der OS/2-Schicht); bei 2/3 merkt sich der Kernel das Ende für `FAPI_CWAIT`. Seit 6.8 mit \| `EXEC_ENV` (200h): DX = eigene Umgebung für das Kind (`NAME=WERT\0…\0\0`, höchstens 1.024 Byte) |
 | 13 | DosGetArgs      | BX = Puffer (81 Bytes)          |
 | 14 | DosOpen         | BX = Pfad, CX = 0 lesen / 2 lesen+schreiben (`DosOpenRW`, Datei muss da sein), dazu `OPEN_DENY*` (Bits 4–6 wie INT 21h 3Dh, wirkt beim SMB-Server) → Handle |
 | 15 | DosRead         | BX = Handle, CX = Puffer, DX = Länge → Bytes |
@@ -2429,7 +2440,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 55 | DosShutdownHold | nach SIG_SHUTDOWN: Herunterfahren aufhalten, weil das Programm den Benutzer fragt; Sitzung kommt nach vorn, der Kernel wartet bis zum Programmende (sonst 5 s) |
 | 56 | MouOpen         | → Anzahl Maustasten (0 = keine Maus); Ereignisse für die eigene Sitzung an, Zeiger zunächst aus |
 | 57 | MouReadEvent    | BX = Puffer (Tasten, Zeile, Spalte; mit MOU_XY zusätzlich x, y; seit 6.8 `wheel` = Rasten des Mausrads, > 0 abwärts), CX = MOU_WAIT (1) warten \| MOU_PEEK (8) nur nachsehen: neuestes Ereignis, bleibt in der Schlange \| MOU_XY (2) 8 statt 4 Byte \| MOU_TIME (4, 6.6) 10 Byte, dazu Takt beim Eintreffen (100 Hz, untere 16 Bit) → 0 Ereignis, 1 keins; Zeile/Spalte als Textzelle der Sitzung, Zeile FFh = Titel-/Statusleiste; x/y in Grafiksitzungen in Bildpunkten (12h 640×480, 13h 320×200), sonst Mickeys (8 je Spalte, 16 je Zeile) |
-| 58 | MouShowPtr      | BX = 1 Mauszeiger zeigen (invertierte Zelle), 0 verbergen; seit 6.7 BX = 2 (`MOU_ACCEL`) Beschleunigung setzen (CX = Stufe 0–2 << 14 \| Schwelle 2 << 7 \| Schwelle 1, 0 = aus), BX = 3 (`MOU_ISFG`) nur fragen; beide liefern 1, wenn die Sitzung vorn ist |
+| 58 | MouShowPtr      | BX = 1 Mauszeiger zeigen (invertierte Zelle), 0 verbergen; seit 6.7 BX = 2 (`MOU_ACCEL`) Beschleunigung setzen (CX = Stufe 0–2 << 14 \| Schwelle 2 << 7 \| Schwelle 1, 0 = aus), BX = 3 (`MOU_ISFG`) nur fragen; seit 6.8 BX = 4 (`MOU_SETXY`) Zeiger nach CX/DX versetzen; alle liefern 1, wenn die Sitzung vorn ist |
 | 59 | DosClipPut      | BX = Selektor (0 = eigenes Datensegment), CX = Offset, DX = Länge → gespeichert (bis 16 KB); Zwischenablage für alle Sitzungen |
 | 60 | DosClipGet      | BX = Selektor (0 = eigenes), CX = Offset, DX = Platz → Länge des Inhalts |
 | 61 | VioGetBuf       | → Selektor auf den Bildschirmpuffer der eigenen Sitzung (logischer Puffer wie bei OS/2 1.x; Zelle = Zeichen \| Attribut << 8, Zeile r ab r·160) |
@@ -2439,7 +2450,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 65 | VioSetPal       | BX = erster Eintrag, CX = Anzahl, DX = Puffer (je R, G, B, 0–63) |
 | 67 | DosDiskInfo (intern) | BX = Platte (0 = erste Festplatte), CX = Puffer: Sektoren, Sektorgröße, Treiber, Einheit, Zahl der Laufwerke darauf |
 | 70 | DosFmtTrack (intern) | BX = Handle aus DosOpenDrive (Diskette, mit Sperre), CX = struct fapi_fmttrack (Zylinder, Kopf, Format als Sektorzahl 720/1440/2400/2880/5760) → 0, FAPI_ERR_WP, FAPI_ERROR |
-| 74 | DosComCtl       | BX = COM 0–8 (ab 4 Treiber, 6.7) oder 10h+LPT 0–2, CX = struct fapi_comcfg (Teiler, LCR, Wiederholen – Bit 1: Lesen ohne Warten –, Status), DX = 1 einstellen / 0 abfragen → 0, FAPI_ERROR, FAPI_ERR_INUSE (Port gehört einem Treiber), FAPI_ERR_DENIED (Einstellung kann der Anschluss nicht) |
+| 74 | DosComCtl       | BX = COM 0–8 (ab 4 Treiber, 6.7) oder 10h+LPT 0–2, CX = struct fapi_comcfg (Teiler, LCR, Wiederholen – Bit 1: Lesen ohne Warten –, Status), DX = 1 einstellen / 0 abfragen / 2 (`COM_LINES`, 6.8) nur DTR, RTS, Break → 0, FAPI_ERROR, FAPI_ERR_INUSE (Port gehört einem Treiber), FAPI_ERR_DENIED (Einstellung kann der Anschluss nicht) |
 | 73 | DosSysInfo      | BX = struct fapi_sysinfo, CX = 1 ohne BIOS-Namen (schneller): Prozessor (286/386+), Koprozessor, VGA, BIOS-Datum/-Modell/-Name, Video-BIOS-Name, COM/LPT-Ports, Speicher, Kernelgröße, freigegebene IRQs, Treiber, Diskettentypen |
 | 71 | DosSubst (intern) | BX = Laufwerk, CX = Pfad oder 0 (aufheben) → 0, FAPI_ERROR, FAPI_ERR_INUSE |
 | 72 | DosQSubst (intern) | BX = Laufwerk, CX = Puffer (130 Byte) → "C:\DOS" oder FAPI_ERROR |
@@ -2483,7 +2494,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 115 | NetBIOS-Brücke (6.6) (intern) | `FAPI_NBQ` 73h, nur für den Dienst `NETBIOS.EXE`: BX = `NBQ_REG` 1 (anmelden, ein Prozess) / `NBQ_GET` 2 (nächsten Auftrag holen, wartet `timeout` ms ohne Kernelsperre; `NBQF_GONE` = Box beendet) / `NBQ_XFER` 3 (`len` Byte Box-Speicher bei `lin` <-> DX:`off`, `dir` 1 = in die Box) / `NBQ_DONE` 4 (NCB zurück in die Box, wartende Box läuft weiter) / `NBQ_DEL` 5, CX = `struct fapi_nbq` (Auftrag, Box, NCB-Kopie 64 Byte) → 0, FAPI_ERR_INUSE, FAPI_ERR_TIMEOUT, FAPI_ERR_INTR. Box-Seite: Modul ruft `VS_NBQ` (`NBQ_POST` mit BX für POST/`NBQ_WAIT`/`NBQ_GONE`/`NBQ_PROG`), `docs/NETBIOS-BOX.md` |
 | 116 | DosQFileInfo/DosSetFileInfo (6.7) | `FAPI_FHINFO` 74h, Datei-Info über das Handle (wie OS/2): BX = Handle, CX = `struct fapi_fhinfo` (`mask`, `attr`, `date`, `time` im FAT-Format, `size`), DX = 0 abfragen (Datum aus dem Verzeichnis bzw. das schon gesetzte, jetzige Größe) / 1 setzen (`mask` 1 Attribut, 2 Datum/Uhrzeit; das Dateisystem trägt es beim Schließen ein) → 0, FAPI_ERROR (kein Datei-Handle) |
 | 117 | DosCWait (6.7) | `FAPI_CWAIT` 75h, auf ein Kind warten (wie OS/2): BX = `struct fapi_cwait` (`pid` 0 = irgendeins, sonst PID; zurück `pid` und `rcab` = Rückgabewert, Bit 8 vom System abgebrochen), CX = 0 warten / `CW_NOWAIT` 1 → 0, FAPI_ERR_AGAIN (läuft noch), FAPI_ERR_INTR, FAPI_ERROR (kein solches Kind). Nur Kinder aus `DosExecPgm` mit `EXEC_BG`/`EXEC_DETACH` \| `EXEC_PID`; ohne Kernelsperre |
-| 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
+| 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe/DosQNmPipeState | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`), 7 (6.8) Betriebsart setzen und alles über die Instanz abfragen (DX = `struct fapi_npstate`: nicht warten, Nachrichten als Bytestrom lesen, Vorgabefrist, Seite, Instanzen, Zustand). Seit 6.8 bei 0 außerdem DX \| 2 nur zum Diener, \| 4 nur zum Kunden, Bits 8–15 Höchstzahl der Instanzen. Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |
 | 68 | DosOpenDisk (intern) | BX = Platte, CX = DRV_OPEN_* → Handle auf die ganze Platte ab Sektor 0 (für FDISK); mit Sperre nur, wenn darauf nichts offen ist; `DRV_OPEN_LBA \| DRV_OPEN_TABLE` (8, 6.7): ohne Sperre, schreibt nur Sektoren außerhalb der eingehängten Laufwerke (Partitionstabellen, freier Platz) oder in selbst gesperrten |
@@ -3159,6 +3170,25 @@ also nicht einfach überschreiben, sondern das Image neu bauen.
 
 In 86Box als Diskette A: einlegen, beliebige Maschine ab 386 mit VGA
 (für den 286 gibt es die Linie `5.x`).
+
+## Zusatz-CD mit freien DOS-Programmen
+
+`tools/mkzusatz.py` (6.8, 27.12.2026, Wunsch des Nutzers) baut eine eigene
+Daten-CD mit 22 freien DOS-Programmen aus dem Archiv von FreeDOS 1.4, die in
+der DOS-Box laufen: DEBUG, Insight, NASM, FASM, Regina REXX (mit DOS/32A
+statt DOS4GW), Lua, bc, bzip2, Lynx, Links, der Packet-Treiber NE2000,
+NANSI.SYS, Doszip, DosView und die Spiele Zmiy, Sudoku86, Vitetris, Wing,
+Kraptor, Mirror Magic, Dungeon Crawl und NetHack. Auf der CD: `\PROG`
+(Programme mit Lizenztext), `\QUELLEN` (Quelltexte), `LIESMICH.TXT` und
+`INSTALL.CMD`, das alles nach `C:\ZUSATZ` kopiert.
+
+    python3 tools/mkzusatz.py build/zusatz.iso
+
+Im Repository liegt nur die Liste mit Prüfsummen, kein fremdes Programm; die
+CD gehört nicht zu den Setup-Disketten und nicht zum normalen Bau. Neue
+Programme nur, wenn sie in der Box laufen, der Quelltext beiliegt und die
+Lizenz die Weitergabe erlaubt (kein GPL-3-only, kein DOS4GW).
+`tools/mkiso.py` legt dafür ohne `--boot` eine reine Daten-CD an.
 
 ## Start von Festplatte
 

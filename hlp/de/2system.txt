@@ -69,7 +69,7 @@ Umschalt+Strg+N :: Verzeichnis anlegen
 
 @thema WF_KOPIE Kopieren, verschieben, löschen
 @stichwort Kopieren, Dateien; Verschieben, Dateien; Löschen, Dateien; Ziehen und Ablegen
-Am einfachsten geht es mit der Maus: Ziehen Sie die markierten Dateien auf ein Verzeichnis, in ein anderes Fenster oder auf ein Laufwerk.
+Am einfachsten geht es mit der Maus: Ziehen Sie die markierten Dateien auf ein Verzeichnis, in ein anderes Fenster, auf ein Laufwerk oder auf ein Programm, das Dateien öffnet, etwa Notizen.
 
 Ohne Taste :: auf demselben Laufwerk verschieben, auf ein anderes kopieren
 Mit Strg :: immer kopieren

@@ -2969,6 +2969,74 @@ static int gc_room(struct rfont *r, WORD sz)
    nicht, dort wird das Zeichen meist gleich gezeichnet */
 #define TT_NURADV 32
 static BYTE __far g_nuradv;
+/* Zeichen c (ab 0 = 32) einer TrueType-Schrift: Punkte in PX/PY (26.6, y
+   nach unten, Ursprung 0), Konturen, Vorschub -> 0 */
+static int punkte(struct rfont *r, WORD c, WORD FAR *nc, WORD FAR *advo)
+{
+    WORD i, gid, adv;
+    *nc = 0;
+    if (f_open(r->face))
+        return -1;
+    gid = RGID(r)[c];
+    /* Vorschub aus hmtx */
+    adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
+    adv = (WORD)scl(r, (short)adv) + r->bold;
+    npt = 0;
+    if (gid && add_simple(r, gid, nc, 0) < 0)
+        *nc = 0;
+    if (gid && ph_ok) {                         /* Ursprung auf pp1      */
+        for (i = 0; i < npt; i++)
+            PX(i) -= (short)ph[0];
+    }
+    if (r->xsel) {                              /* gehintet: hdmx/pp2    */
+        BYTE hw = RWD(r) ? 0 : ti_hdmx(r->xsel)[c];
+        if (hw)
+            adv = hw + r->bold;
+        else if (gid && ph_ok)
+            adv = (WORD)((ph[1] - ph[0] + 32) >> 6) + r->bold;
+    }
+    *advo = adv;
+    return 0;
+}
+static void schraeg(void)                       /* kursiv nachbilden     */
+{
+    WORD i;
+    for (i = 0; i < npt; i++)
+        PX(i) += (short)(((long)-PY(i) * 54) >> 8);
+}
+static void dicker(WORD h, WORD pitch)          /* fett nachbilden       */
+{
+    BYTE FAR *bm = MKFP(ws, W_ROW);
+    WORD rr, k;
+    for (rr = 0; rr < h; rr++) {
+        BYTE carry = 0;
+        for (k = 0; k < pitch; k++) {
+            BYTE v = bm[rr * pitch + k], nv = (BYTE)(v >> 1 | carry);
+            carry = (BYTE)(v << 7);
+            bm[rr * pitch + k] = v | nv;
+        }
+    }
+}
+/* Rahmen der Punkte in ganzen Bildpunkten (l, o, r, u) -> 0 = leer. Wie
+   Windows zaehlt ein Bildpunkt, wenn seine Mitte darin liegt */
+static int rahmen(short *q)
+{
+    short a = 32767, b = 32767, c = -32768, d = -32768;
+    WORD i;
+    for (i = 0; i < npt; i++) {
+        if (PX(i) < a) a = PX(i);
+        if (PX(i) > c) c = PX(i);
+        if (PY(i) < b) b = PY(i);
+        if (PY(i) > d) d = PY(i);
+    }
+    if (c <= a)
+        return 0;
+    q[0] = (a + 31) >> 6; q[1] = (b + 31) >> 6;
+    q[2] = (c + 32) >> 6; q[3] = (d + 32) >> 6;
+    if (q[2] <= q[0]) { q[0] = (a + c) >> 7; q[2] = q[0] + 1; }     /* duenn */
+    if (q[3] <= q[1]) { q[1] = (b + d) >> 7; q[3] = q[1] + 1; }
+    return 1;
+}
 const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
 {
     struct rfont *r = &rf[ri];
@@ -3020,34 +3088,15 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
             }
         }
     } else {
-    if (f_open(r->face))
+    if (punkte(r, c, &nc, &adv))
         return 0;
-    gid = RGID(r)[c];
-    /* Vorschub aus hmtx */
-    adv = f_rd16(r->o_hmtx + (DWORD)(gid < r->nhm ? gid : r->nhm - 1) * 4);
-    adv = (WORD)scl(r, (short)adv) + r->bold;
-    npt = 0;
-    if (gid && add_simple(r, gid, &nc, 0) < 0)
-        nc = 0;
-    if (gid && ph_ok) {                         /* Ursprung auf pp1      */
-        for (i = 0; i < npt; i++)
-            PX(i) -= (short)ph[0];
-    }
-    if (r->xsel) {                              /* gehintet: hdmx/pp2    */
-        BYTE hw = RWD(r) ? 0 : ti_hdmx(r->xsel)[c];
-        if (hw)
-            adv = hw + r->bold;
-        else if (gid && ph_ok)
-            adv = (WORD)((ph[1] - ph[0] + 32) >> 6) + r->bold;
-    }
     if (g_nuradv) {
         g->adv = (BYTE)(adv > 255 ? 255 : adv);
         g->yo = TT_ADVOK;
         return 0;
     }
-    if (nc && r->ital)                          /* kursiv: scheren       */
-        for (i = 0; i < npt; i++)
-            PX(i) += (short)(((long)-PY(i) * 54) >> 8);
+    if (nc && r->ital)
+        schraeg();
     if (nc)
         outline(nc);
     else
@@ -3075,18 +3124,8 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     if (h > 255) h = 255;
     pitch = (w + 7) >> 3;
     fill(xmin, ymin, w, h, pitch);
-    if (r->bold) {                              /* fett nachbilden        */
-        BYTE FAR *bm = MKFP(ws, W_ROW);
-        WORD rr, k;
-        for (rr = 0; rr < h; rr++) {
-            BYTE carry = 0;
-            for (k = 0; k < pitch; k++) {
-                BYTE v = bm[rr * pitch + k], nv = (BYTE)(v >> 1 | carry);
-                carry = (BYTE)(v << 7);
-                bm[rr * pitch + k] = v | nv;
-            }
-        }
-    }
+    if (r->bold)
+        dicker(h, pitch);
     sz = pitch * h;
     if (!gc_room(r, sz)) {                      /* voll: alles verwerfen  */
         fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
@@ -3173,4 +3212,226 @@ WORD tt_sum(int ri, LPCSTR s, WORD n)
             t = tt_tab(ri);
         }
     return w;
+}
+
+/* ---- Umrisse und Daten fuer Programme (g16y.c, 6.8) ------------------- */
+static int leer(const BYTE FAR *b, BYTE m, WORD h, WORD p)   /* Spalte leer? */
+{
+    for (; h; h--, b += p)
+        if (*b & m)
+            return 0;
+    return 1;
+}
+/* A, B, C eines Zeichens: Luft links, Bild, Luft rechts. Grosse Schriften
+   (Drucker) nur aus den Punkten, ohne das Bild zu bauen */
+void tt_abc(int ri, BYTE ch, short FAR *abc)
+{
+    struct rfont *r = &rf[ri];
+    const struct ttg FAR *g;
+    WORD c = TT_IX(ch), nc, adv;
+    static short q[4];
+    abc[0] = abc[1] = 0;
+    abc[2] = tt_adv(ri, ch);
+    if (!IS_RASTER(r) && !r->kind && r->ppem >= TT_NURADV &&
+        !((const struct ttg FAR *)MKFP(r->sel, c * sizeof(struct ttg)))->ok) {
+        if (punkte(r, c, &nc, &adv) || !nc)
+            return;
+        if (r->ital)
+            schraeg();
+        if (!rahmen(q))
+            return;
+        abc[0] = q[0];
+        abc[1] = q[2] - q[0] + r->bold;
+    } else {
+        const BYTE FAR *b = tt_glyph(ri, ch, &g);
+        if (g->w) {                             /* ohne leere Randspalten */
+            WORD l = 0, w = g->w, p = (g->w + 7) >> 3;
+            while (l + 1 < w && leer(b + (l >> 3), (BYTE)(0x80 >> (l & 7)), g->h, p))
+                l++;
+            while (w > l + 1 && leer(b + ((w - 1) >> 3), (BYTE)(0x80 >> ((w - 1) & 7)), g->h, p))
+                w--;
+            abc[0] = g->xo + l;
+            abc[1] = w - l;
+        }
+    }
+    abc[2] -= abc[0] + abc[1];
+}
+/* Datei einer TrueType-Schrift: offener Griff, FFFFh = keine. Er gehoert
+   dem Rasterer: nur lesen, nicht schliessen */
+WORD tt_file(int i)
+{
+    struct rfont *r = &rf[i];
+    return IS_RASTER(r) || FC(r->face)->t1 == 1 || f_open(r->face) ? 0xFFFF : fh;
+}
+/* Tabelle tag (erstes Zeichen im niedrigsten Byte) nach tt_file */
+DWORD tt_table(DWORD tag, DWORD FAR *len)
+{
+    static char t[4];
+    t[0] = (char)LOWORD(tag); t[1] = (char)(LOWORD(tag) >> 8);
+    t[2] = (char)HIWORD(tag); t[3] = (char)(HIWORD(tag) >> 8);
+    return tbl(t, len);
+}
+WORD tt_gid(int i, BYTE ch) { return rf[i].kind ? 0 : RGID(&rf[i])[TT_IX(ch)]; }
+WORD tt_ppem(int i) { return rf[i].ppem; }
+/* Punkt nach FIXED m (fract, ganz): a * v */
+static short fxm(const WORD FAR *m, short v)
+{
+    return (short)m[1] * v + (short)(((long)v * (long)(m[0] >> 1)) >> 15);
+}
+static BYTE FAR *nz_p;                          /* Ziel der Umrisse, 0 = nur zaehlen */
+static WORD nz_n;
+static void nz(WORD v)
+{
+    if (nz_p)
+        *(WORD FAR *)(nz_p + nz_n) = v;
+    nz_n += 2;
+}
+static void nz_pt(short x, short y)             /* POINTFX, y nach oben  */
+{
+    y = -y;
+    nz((WORD)(x & 63) << 10); nz(x >> 6);
+    nz((WORD)(y & 63) << 10); nz(y >> 6);
+}
+/* TTPOLYGONHEADER und TTPOLYCURVE je Kontur: 1 = Strecken, 2 = Kurven (so
+   viele Stuetzpunkte wie in der Schrift, dann der Endpunkt) */
+static WORD nz_umriss(WORD nc, BYTE FAR *out)
+{
+    WORD FAR *ep = MKFP(ws, W_EP);
+    WORD c, s = 0;
+    nz_p = out;
+    nz_n = 0;
+    for (c = 0; c < nc; c++) {
+        WORD e = ep[c], n = e - s + 1, k, h0 = nz_n, hc = 0, art = 0, cnt = 0, erst;
+        short sx, sy;
+        if (e < s || e >= npt) { s = e + 1; continue; }
+        erst = 1;
+        if (PFL(s) & 1) { sx = PX(s); sy = PY(s); }
+        else if (PFL(e) & 1) { sx = PX(e); sy = PY(e); erst = 0; n--; }
+        else { sx = (PX(s) + PX(e)) / 2; sy = (PY(s) + PY(e)) / 2; erst = 0; }
+        nz(0); nz(0); nz(24); nz(0);            /* Laenge, TT_POLYGON_TYPE */
+        nz_pt(sx, sy);
+        for (k = erst; k <= n; k++) {
+            int ende = k == n, on = ende || (PFL(s + k) & 1);
+            WORD w;
+            if (ende && art != 2)               /* gerade zurueck: ohne Punkt */
+                break;
+            /* Kurve endet mit einem Punkt auf ihr; Strecken laufen weiter */
+            w = art == 2 ? 2 : on ? 1 : 2;
+            if (w != art) {
+                if (art && nz_p)
+                    *(WORD FAR *)(nz_p + hc) = cnt;
+                nz(w);
+                hc = nz_n;
+                nz(0);
+                art = w;
+                cnt = 0;
+            }
+            if (ende)
+                nz_pt(sx, sy);
+            else
+                nz_pt(PX(s + k), PY(s + k));
+            cnt++;
+            if (art == 2 && on) {               /* Kurve fertig          */
+                if (nz_p)
+                    *(WORD FAR *)(nz_p + hc) = cnt;
+                art = 0;
+            }
+        }
+        if (art && nz_p)
+            *(WORD FAR *)(nz_p + hc) = cnt;
+        if (nz_p)
+            *(WORD FAR *)(nz_p + h0) = nz_n - h0;
+        s = e + 1;
+    }
+    return nz_n;
+}
+/* GetGlyphOutline: fmt 0 nur Masse, 1 Bitmap (Zeilen auf 4 Byte), 2 Umriss;
+   gm = GLYPHMETRICS, mat = MAT2 -> Laenge bzw. -1. Mit Matrix ohne
+   Hinting, Bitmaps bis 255 x 255 Punkte */
+DWORD tt_umriss(int ri, BYTE ch, WORD fmt, short FAR *gm, DWORD n, BYTE FAR *buf,
+                const WORD FAR *mat)
+{
+    struct rfont *r = &rf[ri];
+    static short q[4];
+    WORD nc = 0, adv, i, w, h, p, x;
+    int gleich = !mat || (mat[1] == 1 && !mat[0] && !mat[2] && !mat[3] && !mat[4] && !mat[5] &&
+                          mat[7] == 1 && !mat[6]);
+    short ax, ay = 0;
+    if (IS_RASTER(r) || fmt > 2)
+        return 0xFFFFFFFFUL;
+    if (r->kind) {                              /* Type 1: nur das Bild  */
+        const struct ttg FAR *g;
+        const BYTE FAR *b;
+        if (!gleich || fmt == 2)
+            return 0xFFFFFFFFUL;
+        b = tt_glyph(ri, ch, &g);
+        gm[0] = g->w; gm[1] = g->h; gm[2] = g->xo; gm[3] = -g->yo; gm[4] = g->adv; gm[5] = 0;
+        if (!g->w)
+            gm[1] = gm[2] = gm[3] = 0;
+        if (!fmt || !g->w)
+            return 0;
+        w = (g->w + 7) >> 3; p = (w + 3) & ~3;
+        if (buf && n) {
+            if (n < (DWORD)p * g->h)
+                return 0xFFFFFFFFUL;
+            fmemset(buf, 0, p * g->h);
+            for (i = 0; i < g->h; i++)
+                fmemcpy(buf + i * p, b + i * w, w);
+        }
+        return p * g->h;
+    }
+    if (rf_hp[ri]) {                            /* aus GLYPHS.DAT        */
+        rf_hp[ri] = 0;
+        tt_hint(r);
+    }
+    x = r->xsel;
+    if (!gleich)
+        r->xsel = 0;
+    i = punkte(r, TT_IX(ch), &nc, &adv);
+    r->xsel = x;
+    if (i)
+        return 0xFFFFFFFFUL;
+    if (r->ital)
+        schraeg();
+    ax = adv;
+    if (!gleich) {
+        long v = sc26(r, hm_adv(r, RGID(r)[TT_IX(ch)]));
+        for (i = 0; i < npt; i++) {
+            short px = PX(i), py = -PY(i);
+            PX(i) = fxm(mat, px) + fxm(mat + 4, py);
+            PY(i) = -(fxm(mat + 2, px) + fxm(mat + 6, py));
+        }
+        ax = (fxm(mat, (short)v) + 32) >> 6;
+        ay = (fxm(mat + 2, (short)v) + 32) >> 6;
+    }
+    gm[0] = gm[1] = gm[2] = gm[3] = 0;
+    gm[4] = ax; gm[5] = ay;
+    if (!nc || !rahmen(q))
+        return 0;
+    w = q[2] - q[0] + r->bold; h = q[3] - q[1];
+    gm[0] = w; gm[1] = h; gm[2] = q[0]; gm[3] = -q[1];
+    if (!fmt)
+        return 0;
+    if (fmt == 2) {
+        i = nz_umriss(nc, 0);
+        if (buf && n) {
+            if (n < i)
+                return 0xFFFFFFFFUL;
+            nz_umriss(nc, buf);
+        }
+        return i;
+    }
+    if (w > 255 || h > 255)
+        return 0xFFFFFFFFUL;
+    p = ((w + 31) >> 5) << 2;
+    if (buf && n) {
+        if (n < (DWORD)p * h)
+            return 0xFFFFFFFFUL;
+        outline(nc);
+        fill(q[0], q[1], w, h, p);
+        if (r->bold)
+            dicker(h, p);
+        fmemcpy(buf, MKFP(ws, W_ROW), p * h);
+    }
+    return p * h;
 }

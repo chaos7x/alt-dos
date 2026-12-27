@@ -1733,6 +1733,7 @@ static char tc_path[IFS_PATHLEN], tc_canon[IFS_PATHLEN];  /* Kontext */
 #define path tc_path
 #define canon tc_canon
 static unsigned char exec_nocon;        /* naechster task_create: DETACH  */
+static unsigned exec_env, exec_envsel;  /* ... EXEC_ENV: Umgebungsblock   */
 
 /* Losgeloester Task: Eingabe von der Konsole wird NUL (wie "< NUL") */
 static void nocon_std(int t)
@@ -1802,7 +1803,9 @@ static int task_create(const char *cmd, int session, int parent, int from)
     int t, err, d, b;
     unsigned n;
     unsigned char nc = exec_nocon;              /* vor dem Laden: dabei   */
+    unsigned eo = exec_env, ev = exec_envsel;   /* EXEC_ENV               */
 
+    exec_envsel = 0;
     exec_nocon = 0;                             /* starten auch andere    */
     /* 6.5 (Stufe 5): Boxen nur in den Plaetzen 0..NBOX-1 (Tabellen in
        v86.c usw.), andere Programme zuerst dahinter */
@@ -1814,6 +1817,10 @@ static int task_create(const char *cmd, int session, int parent, int from)
         goto fail;
     }
     task[t].proc = (unsigned char)t;            /* eigener Prozess        */
+    if (ev && env_user(TD_SEL(t), ev, eo)) {    /* gleich holen: das Laden */
+        err = EXEC_ERR_ENV;                     /* schlaeft                */
+        goto fail;
+    }
     if (split_cmd(cmd, path, task[t].name, TARGS(t)) ||
         resolve(from, path, &d, canon)) {
         err = EXEC_ERR_NOTFOUND;
@@ -1828,8 +1835,10 @@ again:
         }
         far_copy(KDATA, (unsigned)task[b].name, KDATA, (unsigned)task[t].name,
                  sizeof(task[t].name));
-        if (!(err = slot_mem(b) ? EXEC_ERR_NOMEM : 0))
+        if (!(err = slot_mem(b) ? EXEC_ERR_NOMEM : 0)) {
             fscopy(TARGS(b), TARGS(t), FAPI_ARGLEN);
+            far_copy(TD_SEL(b), TD_ENV, TD_SEL(t), TD_ENV, FAPI_ENVSIZE);
+        }
         task[t].hold = 0;
         t = b;
         if (err)
@@ -1847,7 +1856,8 @@ fail:
         return -err;
     }
     task[t].drive = from >= 0 ? task[PR(from)].drive : (unsigned char)sys_drive;
-    far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
+    if (!ev)
+        far_copy(TD_SEL(t), TD_ENV, FP_SEG(ENVP(from)), FP_OFF(ENVP(from)), FAPI_ENVSIZE);
     if (from >= 0) {
         fscopy(TCWD(t), TCWD(from), IFS_PATHLEN);
         dcwd_copy(t, from);
@@ -3387,6 +3397,11 @@ static unsigned sig_deliver(unsigned r)
     if (current < 0)
         return r;
     tk = &task[current];
+    fr = FRAME(current);
+    if (tk->in_sig && fr[13] == TSIGSAVE(current)[13] && fr[12] >= TSIGSAVE(current)[12])
+        tk->in_sig = 0;                         /* Handler per longjmp verlassen:
+                                                   der Stapel ist wieder so weit
+                                                   abgebaut wie vor dem Signal */
     if (tk->state == T_FREE || tk->in_sig || !tk->sig_tramp)
         return r;
     sig = tk->sig_pending & tk->sig_mask;
@@ -3394,7 +3409,6 @@ static unsigned sig_deliver(unsigned r)
         return r;
     sig = (sig & SIG_SHUTDOWN) ? SIG_SHUTDOWN : SIG_BREAK;
     tk->sig_pending &= (unsigned char)~sig;
-    fr = FRAME(current);
     sig_frame(current, 1);
     TSIGSAVE(current)[14] = (unsigned short)r;
     tk->in_sig = 1;
@@ -3747,19 +3761,26 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_EXECPGM:
         if (user_str(usel, a1, buf, sizeof(buf)))
             return EXEC_ERR_NOTFOUND;
+        exec_env = a3;                          /* eigene Umgebung (6.8) */
+        exec_envsel = a2 & EXEC_ENV ? usel : 0;
         a3 = a2 & EXEC_PID;                     /* PID zurueck (6.6)     */
-        a2 &= ~EXEC_PID;
+        a2 &= ~(EXEC_PID | EXEC_ENV);
         if (a2 == EXEC_SYNC && (dos_session & DS_SESSION) && dos_cmd(buf))
             a2 = EXEC_ASYNC;                    /* DOSSTART=SESSION      */
         if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
             int ns = vio_open("");
             if (ns < 0) {                       /* Bildschirmpuffer: wie  */
-                pg_t u = mem_get(PAGES(SBYTES)); /* fuer Programme Platz  */
+                unsigned eo = exec_env, ev = exec_envsel;   /* wartet evtl. */
+                pg_t u;
+                exec_envsel = 0;
+                u = mem_get(PAGES(SBYTES));     /* fuer Programme Platz   */
                 if (!u)                         /* schaffen (bis 6.7 kam  */
                     return EXEC_ERR_NOMEM;      /* bei 4 MB neben einer   */
                 mem_free(u, PAGES(SBYTES));     /* DOS-Box kein zweites   */
                 if ((ns = vio_open("")) < 0)    /* Fenster mehr)          */
                     return EXEC_ERR_NOMEM;
+                exec_env = eo;
+                exec_envsel = ev;
             }
             k = vio_setlines(s, 0);             /* Zeilenzahl erben     */
             cp_ses[ns] = cp_ses[s];             /* ... und Codepage     */
@@ -3790,7 +3811,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             proc_quit(me);
             return 0;                           /* nie erreicht          */
         }
-        if (a2 == EXEC_SYNC && box_reuse(buf, s) >= 0) {
+        if (a2 == EXEC_SYNC && !exec_envsel && box_reuse(buf, s) >= 0) {
             task[current].state = T_WAIT;       /* geparkte Box macht's  */
             schedule_next();
             return 0;
@@ -3970,7 +3991,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         cf = MK_FP(usel, a2);
         if (!lpt)
-            return n > 3 ? comx_ctl(n, usel, a2, a3 != 0) : comi_ctl(n, usel, a2, a3 != 0);
+            return n > 3 ? comx_ctl(n, usel, a2, a3) : comi_ctl(n, usel, a2, a3);
         base = bios_ports[4 + n];
         if (!base)
             return FAPI_ERROR;
@@ -4841,7 +4862,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_MOUSHOWPTR:
         if (a1 > 1)                             /* 6.7: MOU_ACCEL/_ISFG   */
-            return vio_mou_ctl(s, a1, a2);
+            return vio_mou_ctl(s, a1, a2, a3);
         vio_mou_show(s, a1);
         return 0;
 

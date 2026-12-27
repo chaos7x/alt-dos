@@ -422,6 +422,34 @@ int gewaehlt(HWND liste, char *buf, WORD n)
   des Fensters und wartet nicht. Das Ergebnis ist immer 1.
 - `GuiPostQuitMessage(code)`: beendet die Nachrichtenschleife.
 
+### GuiDropAccept, GuiDropGet, GuiDropFiles
+
+Dateien, die der Benutzer im Datei-Manager auf ein Fenster zieht.
+
+- `GuiDropAccept(h, on)`: das Fenster nimmt Dateien an (`on` = 1) oder
+  nicht mehr. Es bekommt dann `WM_DROPFILES`.
+- `r = GuiDropGet(wp, buf, n)`: holt die Namen zu `WM_DROPFILES` in der
+  Codepage der DOS-Programme, jeder mit einer Null, am Ende eine zweite.
+  Ergebnis: Zahl der Namen in `buf`; was nicht hineinpasst, fehlt. Nur
+  einmal je Nachricht rufen, danach ist die Liste weg.
+- `r = GuiDropFiles(names, n)`: legt `n` Byte solcher Namen auf das
+  Fenster unter dem Mauszeiger, `n` = 0 fragt nur, ob es Dateien nimmt.
+  Ergebnis: 1, wenn ja.
+
+```c
+void abgelegt(WORD wp)
+{
+    static char namen[1024];
+    char *s;
+    if (GuiDropGet(wp, namen, sizeof(namen)))
+        for (s = namen; *s; s++) {              /* Null: nächster Name */
+            puts(s);
+            while (*s)
+                s++;
+        }
+}
+```
+
 ### GuiSetTimer, GuiKillTimer
 
 - `r = GuiSetTimer(h, id, ms)`: schickt alle `ms` Millisekunden

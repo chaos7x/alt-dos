@@ -1117,7 +1117,7 @@ DWORD API GlobalLock(WORD h)
     return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0;
 }
 BOOL API GlobalUnlock(WORD h) { (void)h; return 0; }
-DWORD API GlobalSize(WORD h) { DWORD g = g_hsize(h); return g ? g : h && disc_at(h) < 0 ? (DWORD)lsl_(h | 7) + 1 : 0; }
+DWORD API GlobalSize(WORD h) { DWORD g = g_hsize(h); WORD l; return g ? g : h && disc_at(h) < 0 && (l = lsl_(h | 7)) != 0 ? (DWORD)l + 1 : 0; }
 DWORD API GlobalHandle(WORD sel) { return MAKELONG(sel, sel); }
 WORD API GlobalFlags(WORD h)                    /* GMEM_DISCARDED/-ABLE  */
 {

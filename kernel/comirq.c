@@ -196,12 +196,16 @@ unsigned __far comi_ctl(unsigned n, unsigned sel, unsigned off, int set)
     struct fapi_comcfg __far *cf = MK_FP(sel, off);
     unsigned base = bios_ports[n], lcr, f;
 
-    if (!base || (set && !cf->divisor))
+    if (!base || (set == 1 && !cf->divisor))
         return FAPI_ERROR;
     if (busy(n))
         return FAPI_ERR_INUSE;
     f = irq_off();                      /* DLAB: der Interrupt laese den Teiler */
-    if (set) {
+    if (set == COM_LINES) {
+        cm[n].mcr = cm[n].mcr & ~3 | cf->lcr & 3;
+        outb(base + 4, cm[n].mcr);
+        outb(base + 3, inb(base + 3) & 0x3F | (cf->lcr & COM_BREAK ? 0x40 : 0));
+    } else if (set) {
         outb(base + 3, (cf->lcr & 0x3F) | 0x80);
         outb(base, cf->divisor & 0xFF);
         outb(base + 1, cf->divisor >> 8);

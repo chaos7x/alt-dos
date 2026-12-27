@@ -180,7 +180,15 @@ struct fapi_diskinfo {
    Anschluss), FAPI_ERR_INUSE (Port gehoert einem Treiber, z. B. Maus),
    FAPI_ERR_DENIED (Einstellung kann der Anschluss nicht). COM5-9 (4-8)
    sind Anschluesse von Treibern (6.7, include/comddi.h): base = 0,
-   divisor = 0 beim Abfragen heisst schneller als 115200 Baud */
+   divisor = 0 beim Abfragen heisst schneller als 115200 Baud.
+   DX = COM_LINES (6.8): nur die Leitungen, lcr = COM_DTR | COM_RTS |
+   COM_BREAK; Baudrate und Format bleiben, danach steht in der Struktur der
+   Stand wie beim Abfragen. DX = 1 schaltet DTR und RTS wieder ein */
+#define COM_LINES           2
+#define COM_DTR             1
+#define COM_RTS             2
+#define COM_BREAK           4       /* TxD haelt die Nulllage, bis es wieder
+                                       ausgeschaltet wird                */
 #define FAPI_COMCTL         0x4A
 struct fapi_comcfg {
     unsigned short divisor;         /* COM: 115200 / Baud               */
@@ -668,6 +676,25 @@ struct fapi_muxsem {
 #define NP_MSG              1       /* Nachrichtenbetrieb: jedes Schreiben
                                        (bis 2046 Byte) ist eine Nachricht,
                                        ein Lesen liefert hoechstens eine  */
+#define NP_INBOUND          2       /* (6.8) nur Kunde -> Diener          */
+#define NP_OUTBOUND         4       /* (6.8) nur Diener -> Kunde; Lesen und
+                                       Schreiben in der Gegenrichtung:
+                                       FAPI_ERR_DENIED                    */
+                                    /* (6.8) Bits 8-15: hoechstens so viele
+                                       Instanzen des Namens (0 = beliebig),
+                                       darueber FAPI_ERR_INUSE            */
+#define NPIPE_STATE         7       /* (6.8) CX = Handle, DX = struct
+                                       fapi_npstate: Betriebsart setzen und
+                                       alles ueber die Instanz abfragen   */
+#define NPM_NOWAIT          1       /* diese Seite wartet nie: Lesen und
+                                       CONNECT -> FAPI_ERR_AGAIN, Schreiben
+                                       nimmt nur, was passt               */
+#define NPM_BYTES           2       /* diese Seite liest Nachrichten als
+                                       Bytestrom                          */
+#define NPX_MODE            1       /* mask: mode setzen                  */
+#define NPX_MS              2       /* mask: ms setzen                    */
+#define NPW_DEFAULT         0xFFFFFFFEUL    /* Frist bei WAIT/CALL: die der
+                                       Pipe (NPX_MS, sonst 50 ms)         */
 #define NPS_DISC            1       /* Zustand: angelegt/getrennt         */
 #define NPS_LISTEN          2       /* wartet auf einen Kunden            */
 #define NPS_CONN            3       /* verbunden                          */
@@ -683,6 +710,21 @@ struct fapi_nptrans {
     unsigned short wbuf, wn;        /* Nachricht                          */
     unsigned short rbuf, rn;        /* Puffer fuer die Antwort            */
     unsigned short got;             /* -> Laenge der Antwort              */
+};
+struct fapi_npstate {
+    unsigned short mask;            /* NPX_*                              */
+    unsigned short mode;            /* NPM_* dieser Seite                 */
+    unsigned long  ms;              /* Vorgabefrist (Diener setzt sie)    */
+    unsigned short side;            /* -> 0 Diener, 1 Kunde               */
+    unsigned short flags;           /* -> NP_* wie bei MAKE               */
+    unsigned short inst;            /* -> Instanzen dieses Namens         */
+    unsigned short state;           /* -> NPS_*                           */
+    unsigned short rest;            /* -> Rest der angelesenen Nachricht  */
+    unsigned short bufsize;         /* -> Puffer je Richtung in Byte      */
+    unsigned short name;            /* Puffer fuer den Namen (FAPI_PATHLEN,
+                                       eigenes DS), 0 = keiner            */
+    unsigned short data;            /* -> Nutzbyte zum Lesen, ohne die
+                                       Laengenworte (die zaehlt avail mit) */
 };
 struct fapi_npcall {
     unsigned long  ms;              /* Frist, bis eine Instanz lauscht    */
@@ -1658,6 +1700,9 @@ struct fapi_label {
                                        doppelt, 2 dazu ueber Schwelle 2
                                        vierfach (wie MouseSpeed) */
 #define MOU_ISFG            3       /* -> 1 = eigene Sitzung vorn, sonst 0 */
+#define MOU_SETXY           4       /* 6.8: Zeiger versetzen, CX = x, DX = y
+                                       (wie MOU_XY); -> wie MOU_ISFG, hinten
+                                       ohne Wirkung                       */
 /* Zwischenablage des Kernels, fuer alle Sitzungen gemeinsam (auch die
    Konsolenmaus legt markierten Text hier ab). Zeilenende CR LF oder LF. */
 #define FAPI_CLIPPUT        0x3B    /* BX = Selektor (0 = eigenes Datensegment),
@@ -1840,11 +1885,16 @@ struct fapi_fsinfo {
                                        DosGetPID); bei BG/DETACH merkt der
                                        Kernel den Rueckgabewert fuer
                                        FAPI_CWAIT (6.7)                  */
+#define EXEC_ENV            0x0200  /* (6.8) DX = eigene Umgebung fuer das Kind:
+                                       "NAME=WERT\0...\0\0" im eigenen DS,
+                                       hoechstens FAPI_ENVSIZE Byte; sonst
+                                       erbt es die des Aufrufers         */
 #define EXEC_PIDRET         0x4000
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2
 #define EXEC_ERR_FORMAT     3
 #define EXEC_ERR_NOSLOT     4
+#define EXEC_ERR_ENV        6       /* EXEC_ENV: Block unbrauchbar        */
 #define EXEC_ERR_DLL        5       /* NE: Bibliothek fehlt oder passt nicht
                                        (Name im DMESG)                      */
 

@@ -178,6 +178,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LBS_STANDARD 0x00A00003L
 #define CBS_DROPDOWN 0x0002L
 #define CBS_DROPDOWNLIST 0x0003L
+#define CBS_AUTOHSCROLL 0x0040L
 #define BN_CLICKED 0
 #define EN_CHANGE 0x0300
 #define LBN_SELCHANGE 1
@@ -193,6 +194,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define CBN_DBLCLK 2
 #define CBN_CLOSEUP 8
 #define CBN_SELCHANGE 1
+#define CBN_EDITCHANGE 5
 #define BM_GETCHECK (WM_USER + 0)
 #define BM_SETCHECK (WM_USER + 1)
 #define EM_GETSEL (WM_USER + 0)
@@ -221,6 +223,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LB_GETCOUNT (WM_USER + 12)
 #define LB_SETITEMDATA (WM_USER + 27)
 #define LB_GETITEMDATA (WM_USER + 26)
+#define CB_LIMITTEXT (WM_USER + 1)
 #define CB_ADDSTRING (WM_USER + 3)
 #define CB_GETCURSEL (WM_USER + 7)
 #define CB_RESETCONTENT (WM_USER + 11)
@@ -664,6 +667,14 @@ WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
 BOOL  GuiTaskInfo(WORD i, void *g);     /* struct gtask (guiproto.h) */
 BOOL  GuiEndTask(WORD i, BOOL hart);
 void  GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf);
+/* Dateien aus dem Datei-Manager annehmen: GuiDropAccept einmal nach dem
+   Anlegen, dann holt GuiDropGet zu WM_DROPFILES (wParam) die Namen
+   (Codepage, je mit 0, am Ende eine 0) -> Zahl. GuiDropFiles legt n Byte
+   solcher Namen auf das Fenster unter dem Zeiger, n = 0 fragt nur -> 1 */
+#define WM_DROPFILES 0x0233
+void  GuiDropAccept(HWND h, BOOL on);
+BOOL  GuiDropFiles(const char *names, WORD n);
+WORD  GuiDropGet(WORD hdrop, char *buf, WORD n);
 BOOL  GuiHelpReq(void *buf, WORD n);      /* @INTERN Auftrag von WinHelp() */
 short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
                            WORD start, WORD n, const void __far *bits, WORD nbits,

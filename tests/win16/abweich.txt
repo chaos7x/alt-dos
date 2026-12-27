@@ -81,3 +81,22 @@ SHARE.Stg.* gewollt Freigabe wie Microsoft, nur nie zwei Schreibende; ungueltige
 SHARE.Kind.* gewollt Rechte wie Microsoft, nur Unterelemente mit Transaktion/nur schreibend (Fehler 1) werden angenommen
 TXT.Bestand.ANSI_VAR.* gewollt Helv 13 Punkte aus der TrueType-Schrift, LOGFONT mit der Zellhoehe
 TXT.Bestand.* gewollt uebrige Bestandsschriften sind die feste Systemschrift 8x16 der Oberflaeche
+# Restliche Luecken zu Windows 3.1 (R_GAP, 27.12.2026)
+USER.Menue.Draw.1 frei Windows hebt beim Oeffnen ohne Taste den ersten Eintrag hervor, AT-DOS erst mit der ersten Bewegung
+USER.Menue.Draw.*.lage gewollt der Rahmen der Menues ist oben 2 statt 1 Punkt breit
+USER.Menue.Menue.groesse gewollt eigener Rahmen der Menues
+USER.Menue.measure frei WM_MEASUREITEM: itemWidth ist bei Windows vorher nicht gesetzt (Speicherreste), bei AT-DOS 0
+USER.Menue.draw.anzahl frei Windows zeichnet den hervorgehobenen ersten Eintrag zweimal mehr
+GDI.TT.40.gb.41.sum frei Hinting rundet die Zwischenpunkte (IUP) hier und da 1/64 Bildpunkt anders; im Bild je Zeichen hoechstens ein Punkt
+GDI.TT.40.gb.41.hex frei wie GDI.TT.40.gb.41.sum
+GDI.TT.40.gb.C4.sum frei wie GDI.TT.40.gb.41.sum
+GDI.TT.40.gb.57.sum frei wie GDI.TT.40.gb.41.sum
+GDI.TT.24b.gb.41.sum frei wie GDI.TT.40.gb.41.sum
+GDI.TT.24b.gb.41.hex frei wie GDI.TT.40.gb.41.sum
+GDI.TT.24b.gm.C4 frei wie GDI.TT.40.gb.41.sum
+GDI.TT.24b.gb.C4.sum frei wie GDI.TT.40.gb.41.sum
+GDI.TT.24b.gb.C4.hex frei wie GDI.TT.40.gb.41.sum
+GDI.TT.13i.gm.67 frei wie GDI.TT.40.gb.41.sum
+GDI.TT.13i.gb.57.sum frei wie GDI.TT.40.gb.41.sum
+GDI.TT.13i.gb.57.hex frei wie GDI.TT.40.gb.41.sum
+GDI.TT.matrix.breit frei Masse mit Matrix (2, 0, 0, 1): Windows legt links 2 Punkte Rand dazu

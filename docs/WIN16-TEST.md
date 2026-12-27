@@ -75,14 +75,14 @@ Was unter „fehlt“ steht (129):
   LZEXPAND, WINSOCK): Einsprünge, die nur die DLL selbst benutzt.
 - **STRESS.DLL** (11): Prüfhilfe des SDK, nimmt Programmen absichtlich
   Speicher weg; für Anwender ohne Nutzen.
-- **Wenige echte Lücken**, die selten jemand ruft: KERNEL
-  `OpenPathName`/`DeletePathName` (Druck-Manager von WfW, der einzige
-  Treffer unter 25 WfW-Programmen), `CallProcInstance`; USER
-  `QuerySendMessage`, `LockInput`; TOOLHELP `ClassFirst`/`ClassNext`;
-  SHELL `AboutDlgProc`; OLECLI `OleQueryName`, `OleLockServer`/
-  `OleUnlockServer`, `OleExecute`, `OleCreateInvisible`,
-  `OleRequestData`, `OleSetColorScheme`, `OleQueryClientVersion`
-  (OLE 1; Office und die Prüfsteine kommen ohne sie aus).
+- **Bewusst ausgelassen**: KERNEL `CallProcInstance` (nur mit
+  Registerübergabe aus Windows selbst), USER `GetNextQueueWindow`.
+
+Die „wenigen echten Lücken“ von hier (OpenPathName, LockInput, ClassFirst,
+AboutDlgProc, acht OLECLI-Funktionen …) sind seit 27.12.2026 geschlossen,
+ebenso alles, was bis dahin nur eine Konstante lieferte und von
+Programmen gerufen wird: Abschnitt „Lücken bis zur 6.8“. Stand seitdem:
+1.262 von 1.375 SDK-Exporten, 36 davon konstant.
 
 Gegenüber dem 11.12. kaum Bewegung in den Zahlen (1.241 → 1.242), weil
 die Arbeit seitdem im Verhalten lag, nicht in neuen Namen. Dazu kamen
@@ -114,7 +114,8 @@ Begründung in `tests/win16/abweich.txt`.
 | R_PAL | Paletten (16 Farben) | 144 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
-| **Summe** | | **7.459** | **92** | **0** |
+| R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
+| **Summe** | | **7.812** | **114** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -1995,6 +1996,52 @@ und `USER.NcAct.*` (lParam von WM_NCACTIVATE); R_CTL
 `Drop.breiter.Feld`; R_TXT `ExtTextOut.Weit` und `TXT.Bestand.*`
 (Bestandsschriften, Breiten gewollt anders, `abweich.txt`). Ursachen in
 `docs/GUI-WIN16.md` „StarOffice 4.0 und WordPerfect 6.0“.
+
+## Lücken bis zur 6.8 (27.12.2026, Wunsch des Nutzers)
+
+Vorgehen: Importe der vorhandenen Programme (`w16cov.py --ne`) gegen die
+Liste der fehlenden und konstanten Exporte gehalten, zu jeder Funktion eine
+Probe in `gui/demo/r_gap.c` geschrieben und die Sollwerte in Windows 3.11
+aufgenommen (`tests/win16/soll/R_GAP.LOG`, rund 400 Werte). Ergebnis im
+QEMU-Lauf mit Arial: 353 gleich, 22 gewollt/frei, 0 ungeklärt.
+
+| Bereich | neu bzw. nicht mehr nur Stummel |
+|---|---|
+| KERNEL | `OpenPathName`, `DeletePathName`; `GlobalSize` eines freigegebenen Blocks ist 0 |
+| USER | `LockInput`, `QuerySendMessage`, `LockWindowUpdate`, `EnableScrollBar`, `Get/SetSysModalWindow`, `ClipCursor`, `SetCursorPos` (versetzt auch den echten Zeiger), `FlashWindow`, `DragDetect`, `SysErrorBox`, `GetFreeSystemResources`; Menüs mit `MF_OWNERDRAW`, Bitmaps, Spalten und eigenen Häkchen; `WM_CANCELMODE` schließt ein offenes Menü |
+| Seriell | `EscapeCommFunction` (DTR, RTS, Break, IRQ, Zahl der Anschlüsse), `Set/ClearCommBreak`, `fRtsDisable`/`fDtrDisable` |
+| Netz | `WNetAddConnection`, `WNetCancelConnection`, `WNetGetConnection`, `WNetGetCaps`, `WNetGetUser`, `WNetGetError(Text)` über NET USE. Die Dialoge (`WNetConnectionDialog`, `WNetBrowseDialog`) melden „nicht unterstützt“ |
+| SHELL | `DragAcceptFiles`, `DragQueryFile`, `DragQueryPoint`, `DragFinish`, `AboutDlgProc`; der Datei-Manager legt Dateien auf fremde Fenster (`docs/GUI-NATIV.md` „Dateien auf Programme ziehen“) |
+| TOOLHELP | `ClassFirst`, `ClassNext` |
+| GDI | `GetOutlineTextMetrics`, `GetKerningPairs`, `GetGlyphOutline`, `GetFontData`, echte `GetCharABCWidths`, `SetMapperFlags`, `Get/SetBitmapDimension(Ex)`, `UpdateColors` (`gui/g16y.c`, `gui/ttf.c`) |
+| OLECLI | `OleQueryName`, `OleLockServer`, `OleUnlockServer`, `OleExecute`, `OleCreateInvisible`, `OleRequestData`, `OleSetColorScheme`, `OleQueryClientVersion` – wie die übrigen: OLE 1 kennt bei uns keine Objekte, die Aufrufe melden das sauber |
+
+Geprüft: QEMU (RUNALL mit 16 Farben 0 ungeklärt; mit 256 Farben, wofür
+die Sollwerte nicht gelten, alle Werte wie vor der Änderung) und 86Box, 386DX/40 mit 4 MB
+(`asus386`, Maus an COM2, COM1 frei: dieselben Werte; `SetCursorPos` und
+`ClipCursor` auch mit bewegter serieller Maus). Netzlaufwerke in QEMU gegen
+Samba 4.19 (falsches und richtiges Kennwort, Lesen, Trennen bei offener
+Datei). Ein Gerät an der seriellen Leitung, das DTR, RTS oder Break
+auswertet, hing nicht daran.
+
+Was dabei zu wissen ist:
+
+- `WNetAddConnection` startet NET.EXE mit `/K:Datei`: das Kennwort steht
+  in einer kurzlebigen Datei statt in der Befehlszeile, NET löscht sie am
+  Ende, auch beim Fehler – daran erkennt der Aufrufer das Scheitern.
+- Maße in `OUTLINETEXTMETRIC` rechnet Windows als `(v * ppem + upem / 2) /
+  upem`, abgeschnitten; die Unterschneidung dagegen richtig gerundet.
+  `GetKerningPairs` nennt die Paare in der Reihenfolge der Schrift und nur
+  solche, deren beide Zeichen in ANSI vorkommen (Leerzeichen als A0h).
+- Der schwarze Kasten eines Zeichens zählt Bildpunkte, deren Mitte im Umriss
+  liegt, nicht jeden berührten.
+- `GetGlyphOutline` mit einer Matrix nimmt Umrisse ohne Hinting; Bitmaps
+  gehen bis 255 × 255 Punkte, Type-1-Schriften liefern nur Bitmaps.
+- Die Schriftproben gelten für Arial. Ohne sie (AT Sans springt ein)
+  schreibt R_GAP `env.fehlt GDI.TT.*`, und `w16cmp.py` lässt die Gruppe
+  aus; mit Arial prüfen: `ARIAL*.TTF` nach `\DOS\FONTS` der Testplatte.
+- Rest: das Hinting rundet einzelne Zwischenpunkte um 1/64 Bildpunkt anders
+  als Windows, im Bild je Zeichen höchstens ein Punkt.
 
 ## Grenzen und Regeln
 

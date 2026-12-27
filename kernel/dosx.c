@@ -134,6 +134,30 @@ static unsigned lcopy(int t, unsigned long dst, unsigned long src, unsigned n)
     return got;
 }
 
+/* n Bytes zwischen lin der Box und dem Kernelpuffer off: wr 0 lesen,
+   1 schreiben, 2 nur pruefen, ob sich schreiben laesst -> Bytes */
+unsigned __far dosx_kmem(int t, unsigned long lin, unsigned off, unsigned n, int wr)
+{
+    unsigned long a;
+    unsigned k, got = 0;
+    while (got < n) {
+        k = 4096 - ((unsigned)lin & 0xFFF);
+        if (k > n - got)
+            k = n - got;
+        if (!(a = phys(t, lin, wr)))
+            break;
+        scratch_map(a & ~0xFFFUL, 4095);
+        if (wr == 1)
+            far_copy(SCRATCH, (unsigned)a & 0xFFF, KDATA, off, k);
+        else if (!wr)
+            far_copy(KDATA, off, SCRATCH, (unsigned)a & 0xFFF, k);
+        lin += k;
+        off += k;
+        got += k;
+    }
+    return got;
+}
+
 static unsigned rb(int t, unsigned long lin)
 {
     unsigned long a = phys(t, lin, 0);

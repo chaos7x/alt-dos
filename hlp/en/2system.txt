@@ -69,7 +69,7 @@ Shift+Ctrl+N :: create a directory
 
 @thema WF_KOPIE Copying, moving, deleting
 @stichwort Copying files; Moving files; Deleting files; Drag and drop
-The mouse is easiest: drag the selected files to a directory, another window or a drive.
+The mouse is easiest: drag the selected files to a directory, another window, a drive or a program that opens files, such as Notepad.
 
 No key :: moves on the same drive, copies to another one
 With Ctrl :: always copies

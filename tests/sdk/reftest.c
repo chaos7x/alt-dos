@@ -211,6 +211,7 @@ static void ipc(void)
     struct fapi_timer ti;
     struct fapi_nptrans tr;
     struct fapi_nppeek pk;
+    static struct fapi_npstate nst;
     unsigned long ms = 0;
     unsigned h, h2, hh[2], sel, r, i;
 
@@ -322,6 +323,17 @@ static void ipc(void)
     pk.n = 10;
     soll("PeekNmPipe", DosPeekNmPipe(h, &pk), 0);
     soll("PeekNmPipe Zustand", pk.state, NPS_DISC);
+    nst.mask = NPX_MODE;
+    nst.mode = NPM_NOWAIT;
+    nst.name = (unsigned)buf;
+    soll("QNmPipeState", DosQNmPipeState(h, &nst), 0);
+    soll("QNmPipeState Seite", nst.side, 0);
+    soll("QNmPipeState Art", nst.flags, NP_MSG);
+    soll("QNmPipeState Instanzen", nst.inst, 1);
+    soll("QNmPipeState Name", buf[6] == 'R' && buf[12] == 'T' && !buf[13], 1);
+    soll("ConnectNmPipe NOWAIT", DosConnectNmPipe(h), FAPI_ERR_AGAIN);
+    nst.mode = 0;
+    soll("QNmPipeState zurueck", DosQNmPipeState(h, &nst), 0);
     tr.wn = 1;
     tr.wbuf = tr.rbuf = (unsigned)buf;
     tr.rn = 1;
@@ -366,6 +378,13 @@ static void rest(void)
     soll("Exec fehlt", DosExecPgm("GIBTSNCH", EXEC_SYNC), EXEC_ERR_NOTFOUND);
     soll("Exec sync", DosExecPgm("C:\\CMD /C EXIT 7", EXEC_SYNC), 0);
     soll("QChildRC", DosQChildRC(), 7);
+    r = DosCreate("RTENV.CMD");
+    DosWrite(r, "@EXIT %reftest%\r\n", 17);
+    DosClose(r);
+    soll("Exec Umgebung", DosExecPgmEnv("C:\\CMD /C RTENV", EXEC_SYNC,
+                                        "refTest=4\0"), 0);
+    soll("Exec Umgebung RC", DosQChildRC() & 0xFF, 4);
+    DosDelete("RTENV.CMD");
     r = DosExecPgm("C:\\CMD /C EXIT 5", EXEC_BG | EXEC_PID);
     soll("Exec PID", r & EXEC_PIDRET, EXEC_PIDRET);
     soll("CWait", DosCWait(0, DCWW_WAIT, res, &pid, r & ~EXEC_PIDRET), 0);

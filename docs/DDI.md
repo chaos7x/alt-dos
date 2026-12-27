@@ -15,6 +15,10 @@ Watcom-C, 16 Bit und FX – der Weg nach 5.x ist kurz. Aus 7.x (ELF, GCC,
 flacher Speicher) wäre jeder Rückport ein halber Neubau; nach dem
 Wechsel auf 7 muss deshalb nichts mehr an einer Schnittstelle zurück.
 
+Wie sich 5.x, 6.x und 7.x den Quelltext eines Kartentreibers teilen
+können, ohne diese Schnittstellen zu ändern: `docs/TREIBERKERN.md`
+(Vorschlag).
+
 ## Regeln für alle Klassen
 
 1. **Nichts ändert seine Bedeutung.** Funktionsnummern (DevHlp, Befehle,
@@ -396,7 +400,7 @@ Der Kernel ruft den Einsprung fern mit DS = Daten des Treibers und ES:BX
 = `struct com_io`, immer aus einer Aufgabe, der Treiber darf also
 schlafen. Vier Befehle: `CM_READ` (abholen, was da ist), `CM_WRITE`
 (nehmen, was gerade geht), `CM_SET` (Baud als Zahl, Datenformat wie das
-UART-Register LCR, DTR/RTS) und `CM_STAT` (dasselbe zurück, dazu LSR und
+UART-Register LCR, seit 6.8 auch Bit 6 = Break, DTR/RTS) und `CM_STAT` (dasselbe zurück, dazu LSR und
 MSR wie am UART). Ergebnis `CS_OK`, `CS_BAD` (Einstellung oder Befehl
 nicht möglich), `CS_BUSY` (gleich nochmal) oder `CS_GONE` (abgezogen).
 Gewartet wird nur im Kernel (`kernel/comreg.c`), mit denselben Fristen

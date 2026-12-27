@@ -1871,6 +1871,17 @@ bekommt die Umgebung des Aufrufers. `SET BOXINI=XMS_MEMORY_LIMIT=1024` geht
 auch von Hand in CMD. Neu ist dabei `RMSIZE=` je Programm (256 bis zum
 Wert der CONFIG.SYS), auch in der `DOSBOX.INI`.
 
+**DOS-Kern** (Wunsch des Nutzers, 27.12.2026: „Unser Kern ist Standard oder
+manuell“): Kombinationsfeld mit Eingabe. Vorgewählt ist `ATDOSCM.SYS
+(Standard)`; dann steht nichts in der PIF, und die `DOSBOX.INI` gilt. Nennt
+die unter `[*]` einen anderen Kern, zeigt das Feld diesen als Standard, und
+`ATDOSCM.SYS` steht einzeln in der Liste. Angeboten wird, was in `\DOS\MDOS`
+wirklich liegt (`*.IMG` und `ATDOSCM.SYS`). Von Hand geht jeder Name auf
+.SYS oder .IMG; fehlt die Datei, fragt PIFEDIT nach (zur Laufzeit nimmt die
+Box dann FreeDOS). Alt+Pfeil klappt seitdem auch bei Feldern mit Eingabe die
+Liste auf (`gui/edit.c`). QEMU: Auswahl, Eingabe, Speichern und Start mit
+beiden Kernen, auch bei anderem Standard in der `DOSBOX.INI`.
+
 **Start**: eine PIF startet wie ein Programm, aus PROGMAN, WINFILE,
 „Ausführen“, Win16-Programmen (alle über CONHOST) und in CMD, dort auch
 ohne Endung (nach .COM, .EXE, .CMD und .BAT). CONHOST nimmt wie
@@ -1986,3 +1997,31 @@ Standard-Modus. Konsolenprogramme für DPMI32 (`-WX`) brauchen
 `DPMI32.LIB` aus Borlands Power Pack, die 4.52 nicht mitbringt; normale
 Win32-Konsolenprogramme laufen in der Box nicht („must be run under
 Win32“), wie unter MS-DOS.
+
+## INS/OUTS im Protected Mode, FreeDOS-Programme (6.8, 27.12.2026)
+
+Beim Durchprobieren der Programme von FreeDOS 1.4 in der Box fielen drei
+auf, die dort nicht liefen:
+
+- **Mirror Magic** (Allegro 3): #GP beim Start. Der Protected-Mode-Teil des
+  Monitors (`dp_trap`) kannte IN und OUT, aber INS/OUTS (6Ch–6Fh) nicht.
+  Allegro schreibt die Palette mit OUTSB nach 3C9h; vorn im Grafikmodus
+  sind die VGA-Ports offen, solange sie gesperrt sind, brach das Programm
+  ab. `vdd_psio` (vddbox.c, KTEXT6) bildet die Befehle jetzt nach: REP,
+  Segmentvorsatz, 16/32-Bit-Daten und -Adressen nach dem Codesegment, DF,
+  Grenze des Selektors, ausgelagerte Seiten. REP läuft in Stücken bis 1 KB
+  je Falle, danach startet der Befehl neu wie nach einem Interrupt.
+- INS/OUTS im V86-Modus (`vdd_sio`) gingen nur an Module; jetzt nehmen sie
+  dieselben Wege wie IN/OUT (`v86_pio`: VGA hinten, CMOS-Kopie, PIC, PIT).
+- **Links** (DJGPP): „can't create pipe“. DJGPP öffnet `/dev/null` über den
+  Aufruf für lange Namen als `nul` klein; `dev_of` (atdoscm/file.c)
+  erkannte Geräte dort nur großgeschrieben.
+- **Bolitaire** stürzt weiter ab, das liegt am Paket: seine `config.txt`
+  nennt `blue_angle_swirl.jpg`, die Datei heißt aber `BLUE_ANG.JPG`. Ohne
+  lange Namen kürzt DOS den Namen, mit langen Namen gibt es die Datei nicht
+  (so auch unter Windows 95). Abhilfe: `SET LFN=n` in der Box oder den Namen
+  in der `config.txt` kürzen.
+
+Prüfprogramm `tests/box/insout.asm` (V86, 16- und 32-Bit-DPMI). Geprüft in
+QEMU und 86Box (386DX/40 mit 4 MB, P3B-F), dort auch Mirror Magic bis ins
+Menü und Links (386DX/40).

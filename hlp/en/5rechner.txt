@@ -79,7 +79,7 @@ EMS, XMS, DPMI :: the program gets at most this much memory. 0 turns EMS or XMS 
 Close window without asking :: the window closes even if the program is still running
 Detect idle time :: turn off if a program stutters or runs too slowly
 DOS version :: which version the program is told
-DOS kernel :: starts the program under a DOS image from \DOS\MDOS
+DOS kernel :: The default is ATDOSCM.SYS, the DOS kernel of AT-DOS. The list also shows the DOS images (*.IMG) found in \DOS\MDOS; any other name can be typed in
 SHARE :: locks for files that several programs open
 More :: entries as in the file DOSBOX.INI, separated by spaces, for example HW_TIMER=ON
 

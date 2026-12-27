@@ -1,0 +1,388 @@
+# R_GAP, Windows 3.10, DOS 6.22, WinFlags 0C29
+KERNEL.Pfad.open ja
+KERNEL.Pfad.read 5
+KERNEL.Pfad.text "Hallo"
+KERNEL.Pfad.delete ja
+KERNEL.Pfad.open.fehlt -1
+KERNEL.Pfad.delete.fehlt -1
+TOOLHELP.Klassen.sizeof 264
+TOOLHELP.Klassen.falsche_groesse 0
+TOOLHELP.Klassen.listbox ja
+TOOLHELP.Klassen.button ja
+TOOLHELP.Klassen.eigene 1
+TOOLHELP.Klassen.eigene.modul ja
+env.TOOLHELP.Klassen.anzahl 18
+SHELL.Drop.anzahl 2
+SHELL.Drop.0.laenge 11
+SHELL.Drop.0.rc 11
+SHELL.Drop.0 "C:\5CEINS.TXT"
+SHELL.Drop.1.rc 18
+SHELL.Drop.1 "C:\5CORDNER\5CZWEI.DAT"
+SHELL.Drop.1.kurz.rc 18
+SHELL.Drop.1.kurz "C:\5CO"
+SHELL.Drop.2.rc 0
+SHELL.Drop.2 "?"
+SHELL.Drop.punkt.rc 0
+SHELL.Drop.punkt 12,34
+SHELL.Drop.punkt.innen 1
+SHELL.Drop.frei ja
+SHELL.Drop.exstyle.vorher 0
+SHELL.Drop.query.aus 0
+SHELL.Drop.drop.aus 454C4946
+SHELL.Drop.exstyle.an 10
+SHELL.Drop.query.client 1
+SHELL.Drop.query.nc 1
+SHELL.Drop.drop 454C4946
+SHELL.Drop.query.fmt2 1
+SHELL.Drop.exstyle.aus 0
+USER.Fenster.flash.aktiv 1
+USER.Fenster.flash.aktiv.folge 1:NCA0
+USER.Fenster.flash.aktiv2 0
+USER.Fenster.flash.aktiv2.folge 1:NCA1
+USER.Fenster.flash.aktiv.aus 1
+USER.Fenster.flash.aktiv.aus.folge 1:NCA1
+USER.Fenster.flash.inaktiv 0
+USER.Fenster.flash.inaktiv.folge 2:NCA1
+USER.Fenster.flash.inaktiv2 1
+USER.Fenster.flash.inaktiv2.folge 2:NCA0
+USER.Fenster.flash.inaktiv.aus 0
+USER.Fenster.flash.inaktiv.aus.folge 2:NCA0
+USER.Fenster.clip.vorgabe ja
+USER.Fenster.clip 100,110,200,220
+USER.Fenster.clip.linksoben 100,110
+USER.Fenster.clip.rechtsunten 199,219
+USER.Fenster.clip.rand -50,300,5000,5000
+USER.Fenster.clip.aus ja
+USER.Fenster.sysmodal.vorher ja
+USER.Fenster.sysmodal.alt ja
+USER.Fenster.sysmodal ja
+USER.Fenster.sysmodal.zurueck ja
+USER.Fenster.sysmodal.danach ja
+USER.Fenster.inputstate 0
+USER.Fenster.extrainfo 0
+USER.Fenster.lock 1
+USER.Fenster.lock.zweites 0
+USER.Fenster.lock.aus 1
+USER.Fenster.lock.aus2 0
+USER.Fenster.lockinput 1
+USER.Fenster.lockinput.aus 1
+USER.Fenster.sb.ohne 1
+USER.Fenster.sb.aus 1
+USER.Fenster.sb.aus2 0
+USER.Fenster.sb.oben 0
+USER.Fenster.sb.beide 1
+USER.Fenster.sb.beide2 0
+USER.Fenster.querysend 0
+USER.Menue.hilite 1
+USER.Menue.hilite.state 80
+USER.Menue.hilite.nochmal 1
+USER.Menue.unhilite 1
+USER.Menue.unhilite.state 0
+USER.Menue.hilite.fehlt 1
+USER.Menue.break 40
+USER.Menue.barbreak 20
+USER.Menue.ownerdraw 100
+USER.Menue.bitmap 4
+USER.Menue.od.string 0
+USER.Menue.bm.string 0
+env.USER.Menue.haken.b 14
+env.USER.Menue.haken.h 14
+USER.Menue.bitmaps 1
+USER.Menue.bitmaps.fehlt 0
+USER.Menue.bitmaps.aus 1
+USER.Menue.Draw.1 1,0,a2,s1,M,84,22,11110001
+USER.Menue.Draw.1.lage 1,1
+USER.Menue.Draw.1.farbe 0,FFFFFF
+USER.Menue.Draw.1 1,0,a1,s1,M,84,22,11110001
+USER.Menue.Draw.1.lage 1,1
+USER.Menue.Draw.1.farbe 0,FFFFFF
+USER.Menue.Draw.2 1,0,a1,s8,M,84,24,22220002
+USER.Menue.Draw.2.lage 1,23
+USER.Menue.Draw.2.farbe 0,FFFFFF
+USER.Menue.Draw.3 1,0,a1,s2,M,84,26,33330003
+USER.Menue.Draw.3.lage 1,47
+USER.Menue.Draw.3.farbe 0,FFFFFF
+USER.Menue.Draw.4 1,0,a1,s0,M,104,28,44440004
+USER.Menue.Draw.4.lage 86,1
+USER.Menue.Draw.4.farbe 0,FFFFFF
+USER.Menue.Draw.5 1,0,a1,s0,M,104,30,55550005
+USER.Menue.Draw.5.lage 86,29
+USER.Menue.Draw.5.farbe 0,FFFFFF
+USER.Menue.Menue.groesse 192,75
+USER.Menue.track 1
+USER.Menue.measure M1,0,1,21737,16,11110001 M1,0,2,50,16,22220002 M1,0,3,60,16,33330003 M1,0,4,70,16,44440004 M1,0,5,558,16,55550005
+USER.Menue.draw.anzahl 7
+USER.Menue.tick 1
+USER.Menue.Menue.groesse 192,75
+USER.Menue.measure.zweitesmal 0
+USER.Menue.Menue.groesse 82,51
+USER.Menue.Menue.groesse 162,27
+GDI.TT.40.face "Arial"
+GDI.TT.40.tt ja
+GDI.TT.40.otm.size 180
+GDI.TT.40.otm.rc 1
+GDI.TT.40.otmSize 180
+GDI.TT.40.panose 02 0B 06 04 02 02 02 02 02 04
+GDI.TT.40.fsSelection 40
+GDI.TT.40.fsType 0
+GDI.TT.40.caret 1,0,0,2048
+GDI.TT.40.hhea 29,-7,6,0
+GDI.TT.40.cap 20,10,36,-7
+GDI.TT.40.macgap 1
+GDI.TT.40.minppem 0
+GDI.TT.40.fontbox -1,36,40,-7
+GDI.TT.40.sub 28,26,0,6
+GDI.TT.40.super 28,26,0,19
+GDI.TT.40.strich 2,10,3,-3
+GDI.TT.40.offs 114,120,126,135
+GDI.TT.40.family "Arial"
+GDI.TT.40.facename "Arial"
+GDI.TT.40.style "Standard"
+GDI.TT.40.full "Monotype:Arial Regular:Version 1 (Microsoft)"
+GDI.TT.40.tm 45,36,9,5
+GDI.TT.40.otm.kurz 1
+GDI.TT.40.kern.n 105
+GDI.TT.40.kern.rc 8
+GDI.TT.40.kern A041:  -2, A054:  -1, A059:  -1, 3131:  -3, 41A0:  -2, 4154:  -3, 4156:  -3, 4157:  -1, 
+GDI.TT.40.abc.f 1,13,-2,0
+GDI.TT.40.abc.g 2,18,2,0
+GDI.TT.40.abc.h 2,17,2,0
+GDI.TT.40.abc.i 2,4,2,0
+GDI.TT.40.abc.leer 0,0,11,0
+GDI.TT.40.abc.A 0,27,0,0
+GDI.TT.40.abc.j -2,9,3,0
+GDI.TT.40.gm.41 0,27,29,0,29,27,0
+GDI.TT.40.gb.41.size 116
+GDI.TT.40.gb.41.sum B0B8804A
+GDI.TT.40.gb.41.hex 00 3F 00 00 00 3F 00 00 00 7F 80 00 00 7F 80 00 00 73 80 00 00 F3 C0 00 00 F1 C0 00 00 E1 E0 00 01 E0 E0 00 01 E0 E0 00 01 C0 F0 00 03 C0 70 00
+GDI.TT.40.gn.41.size 152
+GDI.TT.40.gn.41.k0 76,0,0: 1/7
+GDI.TT.40.gn.41.k76 76,9,13: 1/2 2/2 2/2
+GDI.TT.40.gm.67 0,18,29,2,21,22,0
+GDI.TT.40.gb.67.size 116
+GDI.TT.40.gb.67.sum 87A7DF62
+GDI.TT.40.gb.67.hex 03 E3 C0 00 0F FB C0 00 1F FF C0 00 3E 1F C0 00 7C 0F C0 00 78 07 C0 00 78 07 C0 00 F0 03 C0 00 F0 03 C0 00 F0 03 C0 00 F0 03 C0 00 F0 03 C0 00
+GDI.TT.40.gn.67.size 440
+GDI.TT.40.gn.67.k0 312,2,-1: 1/1 2/2 2/2 2/3 2/2 2/2 2/3 2/4 2/2 1/3 2/4 2/3
+GDI.TT.40.gn.67.k312 128,6,11: 2/3 2/3 2/3 2/3
+GDI.TT.40.gm.C4 0,27,35,0,35,27,0
+GDI.TT.40.gb.C4.size 140
+GDI.TT.40.gb.C4.sum D25C0448
+GDI.TT.40.gb.C4.hex 00 F1 E0 00 00 F1 E0 00 00 F1 E0 00 00 F1 E0 00 00 00 00 00 00 00 00 00 00 3F 00 00 00 3F 00 00 00 7F 80 00 00 7F 80 00 00 73 80 00 00 F3 C0 00
+GDI.TT.40.gn.C4.size 240
+GDI.TT.40.gn.C4.k0 76,0,0: 1/7
+GDI.TT.40.gn.C4.k76 76,9,13: 1/2 2/2 2/2
+GDI.TT.40.gn.C4.k152 44,8,31: 1/3
+GDI.TT.40.gn.C4.k196 44,15,31: 1/3
+GDI.TT.40.gm.20 0,0,0,0,0,11,0
+GDI.TT.40.gb.20.size 0
+GDI.TT.40.gn.20.size 0
+GDI.TT.40.gm.57 0,39,29,0,29,40,0
+GDI.TT.40.gb.57.size 232
+GDI.TT.40.gb.57.sum 21C4E7E5
+GDI.TT.40.gb.57.hex F0 00 FE 00 1E 00 00 00 F0 00 FE 00 1E 00 00 00 78 00 FE 00 3C 00 00 00 78 01 FF 00 3C 00 00 00 78 01 EF 00 3C 00 00 00 78 01 EF 00 3C 00 00 00
+GDI.TT.40.gn.57.size 248
+GDI.TT.40.gn.57.k0 248,6,0: 1/3 2/2 2/2 1/3 2/2 2/2 1/5 2/2 2/2 1/1
+GDI.TT.40.fd.datei 65692
+GDI.TT.40.fd.head 54
+GDI.TT.40.fd.head.rc 54
+GDI.TT.40.fd.head.b 00 01 00 00 00 01 00 00 97 9F BE EE 5F 0F 3C F5 00 19 08 00 00 00 00 00 A2 E3 27 2A 00 00 00 00 A5 A7 5A AC FF A2 FE 51 08 00 07 2C 00 00 00 0B 00 01 00 00 00 00
+GDI.TT.40.fd.teil 4
+GDI.TT.40.fd.fehlt -1
+GDI.TT.40.fd.dir.rc 12
+GDI.TT.40.fd.dir 00 01 00 00 00 11 01 00 00 04 00 60
+GDI.TT.24b.face "Arial"
+GDI.TT.24b.tt ja
+GDI.TT.24b.otm.size 178
+GDI.TT.24b.otm.rc 1
+GDI.TT.24b.otmSize 178
+GDI.TT.24b.panose 02 0B 07 04 02 02 02 02 02 04
+GDI.TT.24b.fsSelection 20
+GDI.TT.24b.fsType 0
+GDI.TT.24b.caret 1,0,0,2048
+GDI.TT.24b.hhea 15,-3,3,0
+GDI.TT.24b.cap 10,5,18,-3
+GDI.TT.24b.macgap 1
+GDI.TT.24b.minppem 0
+GDI.TT.24b.fontbox 0,18,20,-3
+GDI.TT.24b.sub 14,13,0,3
+GDI.TT.24b.super 14,13,0,10
+GDI.TT.24b.strich 1,5,2,-1
+GDI.TT.24b.offs 114,120,131,136
+GDI.TT.24b.family "Arial"
+GDI.TT.24b.facename "Arial Fett"
+GDI.TT.24b.style "Fett"
+GDI.TT.24b.full "Monotype:Arial Bold:Version 1 (Microsoft)"
+GDI.TT.24b.tm 24,19,5,4
+GDI.TT.24b.otm.kurz 1
+GDI.TT.24b.kern.n 101
+GDI.TT.24b.kern.rc 8
+GDI.TT.24b.kern A041:  -1, A059:   0, 3131:  -1, 41A0:  -1, 4154:  -1, 4156:  -1, 4157:  -1, 4159:  -2, 
+GDI.TT.24b.abc.f 0,7,0,0
+GDI.TT.24b.abc.g 1,10,1,0
+GDI.TT.24b.abc.h 1,10,1,0
+GDI.TT.24b.abc.i 1,3,1,0
+GDI.TT.24b.abc.leer 0,0,6,0
+GDI.TT.24b.abc.A 0,13,0,0
+GDI.TT.24b.abc.j -1,5,1,0
+GDI.TT.24b.gm.41 0,13,15,0,15,13,0
+GDI.TT.24b.gb.41.size 60
+GDI.TT.24b.gb.41.sum BB5FA963
+GDI.TT.24b.gb.41.hex 0F 80 00 00 0F 80 00 00 0F 80 00 00 1D C0 00 00 1D C0 00 00 1D C0 00 00 18 E0 00 00 38 E0 00 00 38 E0 00 00 3F E0 00 00 7F F0 00 00 7F F0 00 00
+GDI.TT.24b.gn.41.size 112
+GDI.TT.24b.gn.41.k0 76,13,0: 1/7
+GDI.TT.24b.gn.41.k76 36,8,6: 1/2
+GDI.TT.24b.gm.67 0,10,15,1,11,12,0
+GDI.TT.24b.gb.67.size 60
+GDI.TT.24b.gb.67.sum 73235FD5
+GDI.TT.24b.gb.67.hex 3D C0 00 00 7F C0 00 00 73 C0 00 00 E1 C0 00 00 E1 C0 00 00 E1 C0 00 00 E1 C0 00 00 E1 C0 00 00 73 C0 00 00 7F C0 00 00 3D C0 00 00 01 C0 00 00
+GDI.TT.24b.gn.67.size 496
+GDI.TT.24b.gn.67.k0 368,1,-1: 1/1 2/2 2/2 2/2 2/2 2/2 1/1 2/2 2/2 2/2 2/3 2/2 1/3 2/5 2/3 2/2
+GDI.TT.24b.gn.67.k368 128,4,6: 2/3 2/3 2/3 2/3
+GDI.TT.24b.gm.C4 0,13,18,0,18,14,0
+GDI.TT.24b.gb.C4.size 72
+GDI.TT.24b.gb.C4.sum E2AA176
+GDI.TT.24b.gb.C4.hex 0C C0 00 00 0C C0 00 00 00 00 00 00 0F 80 00 00 0F 80 00 00 0F 80 00 00 1D C0 00 00 1D C0 00 00 1D C0 00 00 18 E0 00 00 38 E0 00 00 38 E0 00 00
+GDI.TT.24b.gn.C4.size 200
+GDI.TT.24b.gn.C4.k0 76,13,0: 1/7
+GDI.TT.24b.gn.C4.k76 36,8,6: 1/2
+GDI.TT.24b.gn.C4.k112 44,4,16: 1/3
+GDI.TT.24b.gn.C4.k156 44,8,16: 1/3
+GDI.TT.24b.gm.20 0,0,0,0,0,6,0
+GDI.TT.24b.gb.20.size 0
+GDI.TT.24b.gn.20.size 0
+GDI.TT.24b.gm.57 0,19,15,0,15,19,0
+GDI.TT.24b.gb.57.size 60
+GDI.TT.24b.gb.57.sum 6A3F8FB9
+GDI.TT.24b.gb.57.hex E0 E0 E0 00 E0 E0 E0 00 71 F1 C0 00 71 F1 C0 00 71 B1 C0 00 71 B1 C0 00 3B BB 80 00 3B BB 80 00 3B 1B 80 00 3B 1B 80 00 1F 1F 80 00 1F 1F 00 00
+GDI.TT.24b.gn.57.size 116
+GDI.TT.24b.gn.57.k0 116,4,0: 1/12
+GDI.TT.24b.fd.datei 66080
+GDI.TT.24b.fd.head 54
+GDI.TT.24b.fd.head.rc 54
+GDI.TT.24b.fd.head.b 00 01 00 00 00 01 00 00 26 7F 62 9C 5F 0F 3C F5 00 19 08 00 00 00 00 00 A2 E3 3C 1D 00 00 00 00 A5 A7 5B 2B FF A2 FE 51 08 00 07 39 00 01 00 0B 00 01 00 00 00 00
+GDI.TT.24b.fd.teil 4
+GDI.TT.24b.fd.fehlt -1
+GDI.TT.24b.fd.dir.rc 12
+GDI.TT.24b.fd.dir 00 01 00 00 00 11 01 00 00 04 00 60
+GDI.TT.13i.face "Arial"
+GDI.TT.13i.tt ja
+GDI.TT.13i.otm.size 192
+GDI.TT.13i.otm.rc 1
+GDI.TT.13i.otmSize 192
+GDI.TT.13i.panose 02 0B 06 04 02 02 02 09 02 04
+GDI.TT.13i.fsSelection 1
+GDI.TT.13i.fsType 0
+GDI.TT.13i.caret 33,7,-120,2048
+GDI.TT.13i.hhea 9,-2,2,0
+GDI.TT.13i.cap 7,3,12,-2
+GDI.TT.13i.macgap 0
+GDI.TT.13i.minppem 0
+GDI.TT.13i.fontbox -1,12,14,-2
+GDI.TT.13i.sub 9,8,0,2
+GDI.TT.13i.super 9,8,1,6
+GDI.TT.13i.strich 1,3,1,0
+GDI.TT.13i.offs 114,120,133,140
+GDI.TT.13i.family "Arial"
+GDI.TT.13i.facename "Arial Kursiv"
+GDI.TT.13i.style "Kursiv"
+GDI.TT.13i.full "Monotype:Arial Regular Italic:Version 1 (Microsoft)"
+GDI.TT.13i.tm 16,13,3,3
+GDI.TT.13i.otm.kurz 1
+GDI.TT.13i.kern.n 98
+GDI.TT.13i.kern.rc 8
+GDI.TT.13i.kern A041:   0, A059:   0, 3131:  -1, 41A0:   0, 4154:  -1, 4156:  -1, 4157:   0, 4159:  -1, 
+GDI.TT.13i.abc.f 1,4,-1,0
+GDI.TT.13i.abc.g 0,7,0,0
+GDI.TT.13i.abc.h 1,6,0,0
+GDI.TT.13i.abc.i 1,3,-1,0
+GDI.TT.13i.abc.leer 0,0,4,0
+GDI.TT.13i.abc.A 0,8,1,0
+GDI.TT.13i.abc.j -1,5,-1,0
+GDI.TT.13i.gm.41 0,8,10,0,10,9,0
+GDI.TT.13i.gb.41.size 40
+GDI.TT.13i.gb.41.sum AC5BD6CF
+GDI.TT.13i.gb.41.hex 04 00 00 00 0A 00 00 00 0A 00 00 00 12 00 00 00 12 00 00 00 22 00 00 00 3F 00 00 00 41 00 00 00 41 00 00 00 81 00 00 00
+GDI.TT.13i.gn.41.size 152
+GDI.TT.13i.gn.41.k0 76,0,0: 1/7
+GDI.TT.13i.gn.41.k76 76,3,4: 1/2 2/2 2/2
+GDI.TT.13i.gm.67 0,7,10,0,7,7,0
+GDI.TT.13i.gb.67.size 40
+GDI.TT.13i.gb.67.sum 4681381
+GDI.TT.13i.gb.67.hex 1A 00 00 00 26 00 00 00 42 00 00 00 42 00 00 00 44 00 00 00 44 00 00 00 3C 00 00 00 04 00 00 00 88 00 00 00 70 00 00 00
+GDI.TT.13i.gn.67.size 524
+GDI.TT.13i.gn.67.k0 352,0,-1: 1/1 2/3 2/2 2/2 2/2 1/1 2/2 2/3 2/4 2/2 1/3 2/4 2/4 2/2
+GDI.TT.13i.gn.67.k352 172,2,3: 2/2 2/3 2/4 2/3 2/5
+GDI.TT.13i.gm.C4 0,8,12,0,12,9,0
+GDI.TT.13i.gb.C4.size 48
+GDI.TT.13i.gb.C4.sum CE773CE9
+GDI.TT.13i.gb.C4.hex 05 00 00 00 00 00 00 00 04 00 00 00 0A 00 00 00 0A 00 00 00 12 00 00 00 12 00 00 00 22 00 00 00 3F 00 00 00 41 00 00 00 41 00 00 00 81 00 00 00
+GDI.TT.13i.gn.C4.size 240
+GDI.TT.13i.gn.C4.k0 76,0,0: 1/7
+GDI.TT.13i.gn.C4.k76 76,3,4: 1/2 2/2 2/2
+GDI.TT.13i.gn.C4.k152 44,5,11: 1/3
+GDI.TT.13i.gn.C4.k196 44,7,11: 1/3
+GDI.TT.13i.gm.20 0,0,0,0,0,4,0
+GDI.TT.13i.gb.20.size 0
+GDI.TT.13i.gn.20.size 0
+GDI.TT.13i.gm.57 0,14,10,1,10,13,0
+GDI.TT.13i.gb.57.size 40
+GDI.TT.13i.gb.57.sum B67A5C9
+GDI.TT.13i.gb.57.hex 82 08 00 00 86 08 00 00 86 10 00 00 8A 10 00 00 49 20 00 00 51 40 00 00 51 40 00 00 61 80 00 00 61 80 00 00 41 00 00 00
+GDI.TT.13i.gn.57.size 308
+GDI.TT.13i.gn.57.k0 308,2,0: 1/3 2/2 2/2 2/2 2/2 1/3 2/2 2/2 2/2 1/5 2/2 2/2 1/1
+GDI.TT.13i.fd.datei 61656
+GDI.TT.13i.fd.head 54
+GDI.TT.13i.fd.head.rc 54
+GDI.TT.13i.fd.head.b 00 01 00 00 00 01 00 00 C2 2D 12 43 5F 0F 3C F5 00 19 08 00 00 00 00 00 A3 72 C2 BF 00 00 00 00 A5 A7 5A EE FF 08 FE 51 08 7E 07 28 00 02 00 0B 00 01 00 00 00 00
+GDI.TT.13i.fd.teil 4
+GDI.TT.13i.fd.fehlt -1
+GDI.TT.13i.fd.dir.rc 12
+GDI.TT.13i.fd.dir 00 01 00 00 00 11 01 00 00 04 00 60
+GDI.TT.matrix.breit 0,55,29,-2,29,53,0
+GDI.TT.matrix.gedreht 0,29,27,-29,27,0,27
+GDI.Rest.sys.otm 0
+GDI.Rest.sys.kern 0
+GDI.Rest.sys.fd -1
+GDI.Rest.sys.gm -1
+GDI.Rest.mapper 0
+GDI.Rest.mapper2 1
+GDI.Rest.mapper3 0
+GDI.Rest.dim 0
+GDI.Rest.dim.set 0
+GDI.Rest.dim.get 1540078
+GDI.Rest.dimex.set 1
+GDI.Rest.dimex.alt 120,340
+GDI.Rest.dimex.get 1
+GDI.Rest.dimex 5,6
+GDI.Rest.updatecolors 0
+USER.Netz.get.C 1
+USER.Netz.get.C.n 100
+USER.Netz.get.C.name "?"
+USER.Netz.get.X 1
+USER.Netz.cancel.X 1
+USER.Netz.caps.spec 0
+USER.Netz.caps.driver 0
+USER.Netz.caps.net 0
+USER.Netz.caps.user 0
+USER.Netz.caps.conn 0
+USER.Netz.caps.print 0
+USER.Netz.caps.dialog 0
+USER.Netz.caps.admin 0
+USER.Netz.caps.error 0
+USER.Seriell.open ja
+USER.Seriell.setdtr 0
+USER.Seriell.clrdtr 0
+USER.Seriell.setrts 0
+USER.Seriell.clrrts 0
+USER.Seriell.setxoff 0
+USER.Seriell.setxon 0
+USER.Seriell.maxlpt 130
+env.USER.Seriell.maxcom 3
+USER.Seriell.irq 263160
+USER.Seriell.falsch 0
+USER.Seriell.break 0
+USER.Seriell.break.aus 0
+USER.Seriell.zu 0
+# Ende
+# Ende

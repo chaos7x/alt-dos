@@ -17,6 +17,9 @@
  * DISCONNECT wieder frei - ein Handle, das der alte Kunde noch haelt, ist
  * dann tot (Generation im Handle).
  *
+ * 6.8 (docs/OS2-1X.md): Richtung, Hoechstzahl der Instanzen, je Seite
+ * NPM_NOWAIT/NPM_BYTES und die Vorgabefrist (NPIPE_STATE).
+ *
  * Ohne Kernelsperre (fapi_nolock; np_open laeuft unter der Sperre von
  * FAPI_OPEN, schlaeft aber nicht): der Kernel wird nie unterbrochen, nach
  * jedem proc_block wird neu geprueft. Warten in Stuecken wie sem.c.
@@ -49,7 +52,9 @@ struct knp {
     unsigned char used, state, msg, gen;    /* gen: Kunde                 */
     unsigned char srv, cl;                  /* Seite haelt ihr Ende       */
     signed char   cltask;                   /* CALL ohne Handle: Task     */
-    unsigned char rsv;
+    unsigned char flags, max;           /* NP_*, Instanzen (0 beliebig)   */
+    unsigned char mode[2];              /* NPM_* Diener, Kunde            */
+    unsigned long ms;                   /* Vorgabefrist, 0 = keine        */
     struct ring   r[2];                     /* 0: zum Diener, 1: zum Kunden */
     char          name[FAPI_PATHLEN];
 };
@@ -135,7 +140,26 @@ static void np_reset(int i)
     p->r[1].head = p->r[1].cnt = p->r[1].rem = 0;
     p->cl = 0;
     p->cltask = -1;
+    p->mode[1] = 0;
     p->gen++;
+}
+
+/* Nutzbyte im Ring, ohne die Laengenworte */
+static unsigned rg_data(int i, int d)
+{
+    struct ring __far *r = &P(i)->r[d];
+    unsigned n = 0, at = 0, k;
+
+    if (!P(i)->msg)
+        return r->cnt;
+    if (r->rem)
+        n = at = r->rem;
+    while (at < r->cnt) {
+        rg_peek(i, d, at, KDATA, (unsigned)&k, 2);
+        n += k;
+        at += k + 2;
+    }
+    return n;
 }
 
 /* Kennung aus dem Dateieintrag (Platz | Generation << 8) pruefen */
@@ -267,6 +291,8 @@ static unsigned np_write(unsigned first, unsigned side, unsigned usel, unsigned 
         if ((i = np_valid(first, side)) < 0)
             return FAPI_ERROR;
         p = P(i);
+        if (p->flags & (side ? NP_OUTBOUND : NP_INBOUND))
+            return FAPI_ERR_DENIED;
         if (p->state != NPS_CONN || !(side ? p->srv : p->cl))
             return FAPI_ERROR;          /* niemand liest mehr             */
         k = NPBUF - p->r[d].cnt;
@@ -288,6 +314,8 @@ static unsigned np_write(unsigned first, unsigned side, unsigned usel, unsigned 
                 return n;
             continue;
         }
+        if (p->mode[side] & NPM_NOWAIT)
+            return done;
         if ((r = nap(EV_NP(i), &left)) != 0)
             return done ? done : r;
     }
@@ -300,7 +328,7 @@ static unsigned np_read(unsigned first, unsigned side, unsigned usel, unsigned o
     unsigned long left = FOREVER;
     struct knp __far *p;
     struct ring __far *g;
-    unsigned k, r, skip;
+    unsigned k, r, skip, done = 0;
     int i, d = side ? 1 : 0;
 
     if (n && !kf_user_ok(usel, off, n, 1))
@@ -309,6 +337,8 @@ static unsigned np_read(unsigned first, unsigned side, unsigned usel, unsigned o
         if ((i = np_valid(first, side)) < 0)
             return FAPI_ERROR;
         p = P(i);
+        if (p->flags & (side ? NP_INBOUND : NP_OUTBOUND))
+            return FAPI_ERR_DENIED;
         if (p->state != NPS_CONN)
             return FAPI_ERROR;
         g = &p->r[d];
@@ -331,12 +361,17 @@ static unsigned np_read(unsigned first, unsigned side, unsigned usel, unsigned o
                 *ml = k;
             if (k > n)
                 k = n;
-            rg_peek(i, d, skip, usel, off, k);
+            rg_peek(i, d, skip, usel, off + done, k);
             if (!peek) {
                 rg_drop(i, d, k);
                 if (p->msg)
                     g->rem -= k;
                 wake(i);
+                done += k;
+                n -= k;
+                if ((p->mode[side] & NPM_BYTES) && p->msg && n && g->cnt)
+                    continue;           /* Bytestrom: naechste Nachricht  */
+                return done;
             }
             return k;
         }
@@ -344,6 +379,8 @@ static unsigned np_read(unsigned first, unsigned side, unsigned usel, unsigned o
             *ml = 0;
         if (peek || !n || !(side ? p->srv : p->cl))
             return 0;                   /* Gegenseite zu: Dateiende       */
+        if (p->mode[side] & NPM_NOWAIT)
+            return FAPI_ERR_AGAIN;
         if ((r = nap(EV_NP(i), &left)) != 0)
             return r;
     }
@@ -361,7 +398,7 @@ static unsigned np_trans(unsigned first, unsigned side, unsigned usel, struct fa
     unsigned r;
     int i = np_valid(first, side);
 
-    if (i < 0 || !P(i)->msg)
+    if (i < 0 || !P(i)->msg || (P(i)->mode[side] & NPM_BYTES))
         return FAPI_ERROR;
     r = np_write(first, side, usel, t->wbuf, t->wn);
     if (r >= FAPI_ERR_FIRST)
@@ -375,10 +412,30 @@ static unsigned np_trans(unsigned first, unsigned side, unsigned usel, struct fa
 
 /* warten, bis eine Instanz des Namens lauscht -> Platz, sonst Fehler in
    *err. np_name gilt nur zwischen Schlafpunkten: jedes Mal neu holen */
+static unsigned np_named(const char *nm, int *first)    /* Instanzen      */
+{
+    unsigned n = 0;
+    int i;
+    for (i = NNP; np_sel && i-- > 0; )
+        if (P(i)->used && same_name(i, nm)) {
+            *first = i;
+            n++;
+        }
+    return n;
+}
+
 static int np_await(unsigned usel, unsigned noff, unsigned long ms, unsigned *err)
 {
-    unsigned long left = ipc_ticks(ms);
+    unsigned long left;
     int i;
+
+    if (ms == NPW_DEFAULT) {
+        ms = 50;
+        if (!ipc_name(usel, noff, np_name, np_pre, 6) && np_named(np_name, &i) &&
+            P(i)->ms)
+            ms = P(i)->ms;
+    }
+    left = ipc_ticks(ms);
 
     for (;;) {
         if (ipc_name(usel, noff, np_name, np_pre, 6)) {
@@ -400,7 +457,7 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     unsigned long left = FOREVER;
     struct knp __far *p;
     unsigned first, side, r, j;
-    int i;
+    int i, k;
 
     switch (a1) {
     case NPIPE_MAKE:                    /* a2 = Name, a3 = NP_*           */
@@ -419,6 +476,9 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         }
         if (ipc_name(usel, a2, np_name, np_pre, 6))
             return FAPI_ERROR;
+        j = np_named(np_name, &k);
+        if (j && P(k)->max && j >= P(k)->max)
+            return FAPI_ERR_INUSE;
         p = P(i);
         r = kf_np_new((unsigned)i, 0);
         if (r == 0xFFFF)
@@ -426,6 +486,10 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         p->used = 1;
         p->state = NPS_DISC;
         p->msg = (unsigned char)(a3 & NP_MSG);
+        p->flags = (unsigned char)a3;
+        p->max = (unsigned char)(a3 >> 8);
+        p->mode[0] = 0;
+        p->ms = 0;
         p->srv = 1;
         np_reset(i);
         for (j = 0; (p->name[j] = np_name[j]) != 0; j++)
@@ -474,6 +538,8 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
                 p->state = NPS_LISTEN;
                 kf_proc_run(EV_NPW);
             }
+            if (p->mode[0] & NPM_NOWAIT)
+                return FAPI_ERR_AGAIN;
             if ((r = nap(EV_NP(i), &left)) != 0)
                 return r;
         }
@@ -501,6 +567,33 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         k->got = r;
         k->avail = P(i)->r[side ? 1 : 0].cnt;
         k->msg = P(i)->msg ? ml : 0;
+        return 0;
+    }
+
+    case NPIPE_STATE: {                 /* a3 = struct fapi_npstate       */
+        struct fapi_npstate __far *s = (struct fapi_npstate __far *)MK_FP(usel, a3);
+        if (!kf_user_ok(usel, a3, sizeof(*s), 1) ||
+            (s->name && !kf_user_ok(usel, s->name, FAPI_PATHLEN, 1)))
+            return FAPI_ERROR;
+        if (s->mask & NPX_MODE) {
+            p->mode[side] = (unsigned char)(s->mode & (NPM_NOWAIT | NPM_BYTES));
+            wake(i);
+        }
+        if (s->mask & NPX_MS)
+            p->ms = s->ms;
+        s->mode = p->mode[side];
+        s->ms = p->ms;
+        s->side = side;
+        s->flags = p->flags | ((unsigned)p->max << 8);
+        far_copy(KDATA, (unsigned)np_name, np_sel,
+                 FP_OFF(p->name), FAPI_PATHLEN);
+        s->inst = np_named(np_name, &k);
+        s->state = p->state == NPS_CONN && !(side ? p->srv : p->cl) ? NPS_CLOSING : p->state;
+        s->rest = p->msg ? p->r[side ? 1 : 0].rem : 0;
+        s->bufsize = NPBUF;
+        s->data = rg_data(i, side ? 1 : 0);
+        if (s->name)
+            far_copy(usel, s->name, KDATA, (unsigned)np_name, FAPI_PATHLEN);
         return 0;
     }
 

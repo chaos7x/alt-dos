@@ -1,0 +1,80 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Systemmeldungen der OS/2-1.x-Schicht (englisch): Fehlernummern von OS/2 1.x
+; mit eigenen Texten. tools/mkmsg.py macht daraus OSO001EN.MSG (docs/OS2-1X.md);
+; neue Meldungen in beiden Sprachen eintragen.
+SYS
+SYS0001E: The function does not exist.
+SYS0002E: The file was not found.
+SYS0003E: The path was not found.
+SYS0004E: Too many files are open.
+SYS0005E: Access was denied.
+SYS0006E: The handle is not valid.
+SYS0008E: There is not enough memory.
+SYS0010E: The environment is not valid.
+SYS0011E: The program format is not valid.
+SYS0015E: The drive does not exist.
+SYS0016E: The current directory cannot be removed.
+SYS0017E: The target is on a different drive.
+SYS0018E: There are no more files.
+SYS0019E: The disk is write-protected.
+SYS0020E: The device is unknown.
+SYS0021E: The drive is not ready.
+SYS0023E: Checksum error while reading.
+SYS0024E: The length is not valid.
+SYS0025E: Seek error.
+SYS0026E: The disk has no known format.
+SYS0027E: The sector was not found.
+SYS0028E: The printer is out of paper.
+SYS0029E: Write error.
+SYS0030E: Read error.
+SYS0031E: The device reports an error.
+SYS0032E: Another program is using the file.
+SYS0033E: Another program has locked this area.
+SYS0080E: The file already exists.
+SYS0082E: The directory cannot be created.
+SYS0087E: A parameter is not valid.
+SYS0089E: Too many programs are running.
+SYS0095E: The call was interrupted.
+SYS0100E: No semaphore is available.
+SYS0101E: Another program owns the semaphore.
+SYS0102E: The semaphore is set.
+SYS0105E: The owner of the semaphore has ended.
+SYS0108E: Another program has locked the drive.
+SYS0109E: The other end of the pipe is closed.
+SYS0110E: The file could not be opened.
+SYS0111E: The buffer is too small.
+SYS0112E: The disk is full.
+SYS0113E: Too many searches are active.
+SYS0121E: The time limit has expired.
+SYS0123E: The name is not valid.
+SYS0124E: The level is not valid.
+SYS0125E: The disk has no label.
+SYS0126E: The library was not found.
+SYS0127E: The library does not have this function.
+SYS0128E: There is no child program to wait for.
+SYS0129E: The child program is still running.
+SYS0131E: The position is before the start of the file.
+SYS0132E: A device has no file position.
+SYS0145E: The directory is not empty.
+SYS0154E: The label is too long.
+SYS0165E: The device does not allow monitors.
+SYS0183E: The name already exists.
+SYS0187E: The semaphore was not found.
+SYS0193E: %1 is not an executable program.
+SYS0203E: The environment variable was not found.
+SYS0206E: The name or extension is too long.
+SYS0230E: The pipe is in the wrong state.
+SYS0231E: All instances of the pipe are in use.
+SYS0232E: There is no data in the pipe.
+SYS0233E: Nobody is connected to the pipe.
+SYS0234E: More data is available.
+SYS0303E: The process number is not valid.
+SYS0309E: The thread number is not valid.
+SYS0316E: The message is longer than the buffer.
+SYS0317E: Message %1 is missing in %2.
+SYS0318E: The message file %1 is missing.
+SYS0319E: The message file %1 is damaged.
+SYS0323E: The semaphore of the timer is not valid.
+SYS0324E: All timers are in use.
+SYS0326E: The timer is not valid.
+SYS0472E: The code page is not prepared.

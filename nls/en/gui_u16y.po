@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# gui/u16y.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Das Laufwerk ist nicht verbunden."
+msgstr "The drive is not connected."
+
+msgid "Auf dem Laufwerk sind noch Dateien offen."
+msgstr "Files are still open on the drive."
+
+msgid "Der Netzwerkname ist ungültig."
+msgstr "The network name is invalid."
+
+msgid "Der Laufwerks- oder Druckername ist ungültig."
+msgstr "The drive or printer name is invalid."
+
+msgid "Das Laufwerk ist schon verbunden."
+msgstr "The drive is already connected."
+
+msgid "Der Rechner, die Freigabe oder das Kennwort stimmt nicht."
+msgstr "The computer, share or password is not correct."

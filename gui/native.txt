@@ -217,3 +217,7 @@ GnJrnWin
 GnJrnFind
 # Hilfe (26.12.2026)
 WinHelp
+# Dateien auf Fenster ziehen (27.12.2026)
+GnDropAccept
+GnDropFiles
+GnDropGet

@@ -46,7 +46,11 @@ Gerät nicht getestet); Dekompressoren für fremde Programme und MCIWnd:
 ebenda „Stufe 7“. Alle Programme der Oberfläche haben eine Hilfe auf Deutsch
 und Englisch (F1, `docs/WINHELP.md` „Eigene Hilfe“). Der PIF-Editor
 `PIFEDIT.EXE` stellt DOS-Programme einzeln ein (27.12.2026, `docs/DOSBOX.md`
-„PIF-Dateien und PIFEDIT“).
+„PIF-Dateien und PIFEDIT“). Die Win16-Schnittstelle schließt die letzten
+Lücken zu Windows 3.1, die Programme rufen: Schriftumrisse und
+Unterschneidung, selbst gezeichnete Menüs, Leitungen der seriellen
+Anschlüsse, Netzlaufwerke, Dateien aus dem Datei-Manager auf Programme
+ziehen (27.12.2026, `docs/WIN16-TEST.md` „Lücken bis zur 6.8“).
 
 AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
@@ -164,6 +168,12 @@ gibt er selbst):
   die Kartei (`osfree/README.md`; auch nach einem Klick
   auf die Pfeile landet Getipptes auf der Karte). Windows 3.11 in der DOS-Box, Netz und
   Ton laufen dort. QEMU: Win16-Testreihe bytegleich.
+- OS/2-1.x-Textprogramme fertig (27.12.2026, Entscheidung des Nutzers:
+  „Ja, Textprogramme fertig machen“, nur `main`): Named Pipes, Zeitgeber,
+  Meldungsdateien, Umgebung bei DosExecPgm, Signale und DosSetVec. Mit
+  echter Software kamen fünf Fehler heraus, die fast jedes mit Microsoft C
+  gebaute Programm trafen (`docs/OS2-1X.md` „Stufe 5“); ARJ, LH16, ZOO,
+  ARC, Microsoft LIB und fünf Editoren laufen jetzt.
 - Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
   spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
   die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,

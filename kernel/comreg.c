@@ -128,21 +128,28 @@ unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set)
     unsigned i = n - 4, st;
     unsigned long t0 = get_ticks();
 
-    if (!comx_ok(n) || (set && !cf->divisor))
+    if (!comx_ok(n) || (set == 1 && !cf->divisor))
         return FAPI_ERROR;
     do {
-        q.cmd = set ? CM_SET : CM_STAT;
+        q.cmd = set == 1 ? CM_SET : CM_STAT;
         q.baud = 0;
         q.lcr = q.lsr = q.msr = 0;
         q.mcr = 3;                      /* DTR, RTS                      */
-        if (set) {                      /* 115200 = 1C200h               */
+        if (set == 1) {                      /* 115200 = 1C200h               */
             q.baud = cf->divisor == 1 ? 115200UL
                                       : (unsigned long)div32_16(1, 0xC200U, cf->divisor);
             q.lcr = (unsigned char)(cf->lcr & 0x3F);
         }
         st = call(i, &q);
+        if (st == CS_OK && set == COM_LINES) {  /* Baud und Format wie eben gelesen */
+            q.cmd = CM_SET;
+            q.lcr = (unsigned char)(q.lcr & 0x3F | (cf->lcr & COM_BREAK ? 0x40 : 0));
+            q.mcr = (unsigned char)(cf->lcr & 3);
+            st = call(i, &q);
+        }
         if (st == CS_OK && set) {
-            cx[i].retry = cf->retry;
+            if (set == 1)
+                cx[i].retry = cf->retry;
             set = 0;                    /* dann zuruecklesen             */
             st = CS_BUSY;
         } else if (st == CS_BUSY)

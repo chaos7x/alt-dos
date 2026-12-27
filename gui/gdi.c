@@ -1330,6 +1330,7 @@ void FAR gdi_ptrpoll(void)
     if (!cur_on || MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK) ||
         (ev.e.x == cpx && ev.e.y == cpy))
         return;
+    mou_clip((short FAR *)&ev.e.x, (short FAR *)&ev.e.y);
     gdi_cursor(ev.e.x, ev.e.y);
     if (gdir) {
         if (gd.lost || gd.gen != ogen)
@@ -2837,6 +2838,7 @@ WORD gfx_textw(LPCSTR s, WORD n) { (void)s; return n * FONT_W; }
 static struct gobj { BYTE type, stock, style, width; DWORD color; } FAR * __far ob;
 #define HO(i)   ((HGDIOBJ)(0x6000u + ((i) << 2)))
 #define OI(h)   ((((WORD)(h)) - 0x6000u) >> 2)
+static DWORD __far bm_dim[NOBJ];        /* SetBitmapDimension            */
 static struct gobj FAR *optr(HGDIOBJ h)
 {
     WORD i = OI(h);
@@ -3440,6 +3442,8 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
 made:
     bm[i].np = np; bm[i].w = w; bm[i].h = h; bm[i].pitch = pitch;
     o = onew(OB_BITMAP, 0, 0, i);
+    if (o)
+        bm_dim[OI(o)] = 0;
     if (!o) {
         bm_segfree(&bm[i]);
         goto fail;
@@ -10534,11 +10538,6 @@ short API MulDiv(short a, short b, short c)
         return -32768;
     return (short)p;
 }
-DWORD API SetBitmapDimension(HBITMAP b, short x, short y)
-{
-    (void)b; (void)x; (void)y;
-    return 0;
-}
 BOOL API GetCharWidth(HDC h, WORD first, WORD last, short FAR *buf)
 {
     struct dcs FAR *d = dptr(h);
@@ -10662,8 +10661,7 @@ BOOL API GetBrushOrgEx(HDC h, POINT FAR *o)
     o->y = d ? d->by : 0;
     return d != 0;
 }
-/* ABC-Breiten (TrueType): A = C = 0, B = Vorschub - die Rasterung kennt
-   keine Ueberhaenge; Struktur je Zeichen 3 short */
+/* ABC-Breiten (TrueType); Struktur je Zeichen 3 short */
 BOOL API GetCharABCWidths(HDC h, WORD first, WORD last, short FAR *abc)
 {
     struct dcs FAR *d = dptr(h);
@@ -10672,10 +10670,23 @@ BOOL API GetCharABCWidths(HDC h, WORD first, WORD last, short FAR *abc)
     if (t < 0)
         return 0;                       /* wie Windows: nur TrueType    */
     for (c = first; c <= last && c < 256; c++, abc += 3) {
-        abc[0] = abc[2] = 0;
-        abc[1] = DSX(d, (short)tt_adv(t, (BYTE)c));
+        tt_abc(t, (BYTE)c, abc);
+        abc[0] = DSX(d, abc[0]);
+        abc[1] = DSX(d, abc[1]);
+        abc[2] = DSX(d, abc[2]);
     }
     return 1;
+}
+/* fuer g16y.c: Schrift des DC (-1 = eingebaute), Geraet -> logisch */
+int dc_tt(HDC h)
+{
+    struct dcs FAR *d = dptr(h);
+    return d ? font_tt(d->font, 0) : -1;
+}
+short dc_log(HDC h, short v, int senkrecht)
+{
+    struct dcs FAR *d = dptr(h);
+    return !d ? v : senkrecht ? DSY(d, v) : DSX(d, v);
 }
 /* Pfade fuer Win32 (g16x.c): Text s als Angaben fuer w32gdi.dll. o: Punkt auf
    der Grundlinie (x, y), Pixelgroesse, Schnitt, Dateiname (80 Byte), n
@@ -10713,25 +10724,30 @@ int dc_pathtext(HDC h, short x, short y, LPCSTR s, WORD n, const short FAR *dx, 
         d->cx += (d->talign & 6) == 2 ? -DSX(d, w) : (d->talign & 6) == 6 ? 0 : DSX(d, w);
     return 1;
 }
-/* Umrisse einzelner Zeichen: nicht unterstuetzt (GDI_ERROR) */
-DWORD API GetGlyphOutline(HDC h, WORD c, WORD fmt, void FAR *gm, DWORD n,
-                          void FAR *buf, const void FAR *mat)
+/* Umrisse, Unterschneidung, Schriftdaten: g16y.c */
+/* Masse, die ein Programm an einer Bitmap ablegt (0,1 mm) */
+BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s)
 {
-    (void)h; (void)c; (void)fmt; (void)gm; (void)n; (void)buf; (void)mat;
-    return 0xFFFFFFFFUL;
+    WORD i = OI(b);
+    if (b < 0x6000u || i >= NOBJ || ob[i].type != OB_BITMAP)
+        return 0;
+    s->cx = LOWORD(bm_dim[i]);
+    s->cy = HIWORD(bm_dim[i]);
+    return 1;
 }
-/* Unterschneidungspaare: keine */
-short API GetKerningPairs(HDC h, short n, void FAR *kp)
-{
-    (void)h; (void)n; (void)kp;
-    return 0;
-}
-BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s) { (void)b; s->cx = s->cy = 0; return 1; }
 BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
 {
-    (void)b; (void)x; (void)y;
-    if (s) s->cx = s->cy = 0;
+    SIZE o;
+    if (!GetBitmapDimensionEx(b, &o))
+        return 0;
+    bm_dim[OI(b)] = MAKELONG(x, y);
+    if (s) *s = o;
     return 1;
+}
+DWORD API SetBitmapDimension(HBITMAP b, short x, short y)
+{
+    SIZE o;
+    return SetBitmapDimensionEx(b, x, y, &o) ? MAKELONG(o.cx, o.cy) : 0;
 }
 
 /* Paletten: eine Palette merkt sich ihre Eintraege; mit 256 Farben bildet
@@ -11001,14 +11017,7 @@ WORD API GetNearestPaletteIndex(WORD hp, DWORD c)
     }
     return best;
 }
-short API UpdateColors(HDC h) { (void)h; return 1; }
-/* keine TrueType-Tabellen an Programme (Einbetten): GDI_ERROR wie
-   Windows bei Rasterschriften */
-DWORD API GetFontData(HDC h, DWORD tab, DWORD off, void FAR *b, DWORD n)
-{
-    (void)h; (void)tab; (void)off; (void)b; (void)n;
-    return 0xFFFFFFFFUL;
-}
+short API UpdateColors(HDC h) { (void)h; return 0; }
 
 static int vid_dib(HDC hd, short x, short y, short w, short h, short xs, short ys,
                    const BYTE FAR *bits, const BYTE FAR *bi, WORD use);
@@ -11898,8 +11907,6 @@ short API EnumObjects(HDC h, short type, DWORD proc, DWORD lp)
     }
     return r;
 }
-WORD API GetOutlineTextMetrics(HDC h, WORD n, void FAR *p) { (void)h; (void)n; (void)p; return 0; }
-DWORD API SetMapperFlags(HDC h, DWORD f) { (void)h; (void)f; return 0; }
 WORD API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out)
 {
     BYTE FAR *o = out;
