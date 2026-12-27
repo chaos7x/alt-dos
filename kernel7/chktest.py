@@ -179,6 +179,7 @@ def ohne(*weg):
 
 
 def faelle(bits):
+    global bad
     basis = make(bits)
     neu = lambda: Fs(basis.b)
     N = f'FAT{bits} '
@@ -241,6 +242,13 @@ def faelle(bits):
     f.b[z:z + 32] = b'NEU     BIN' + f.b[o + 11:o + 28] + b'\x11\0\0\0'
     f.b[z + 22] ^= 1
     check(N + 'fremder Eintrag auf derselben Kette', f, ohne('B.BIN'), 'querverbunden')
+    f = neu()                           # reserviertes Bit im langen Namen
+    o = f.b.index('Ein l'.encode('utf-16le')) - 1
+    f.b[o + 11] |= 0x40
+    g, _ = check(N + 'Attribut im langen Namen', f, data, 'berichtigt')
+    if g.b[o + 11] != 0x0F or g.b[o] != 1:
+        bad += 1
+        print('  FEHLER langer Name nicht erhalten')
     f = neu()                           # langer Name ohne kurzen
     o = [o for o in f.slots(f.start(f.find('D3'))) if f.b[o + 11] == 15][-1] + 32
     k = f.chain(f.start(o))

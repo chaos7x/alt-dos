@@ -491,6 +491,14 @@ static int next_entry(struct iter *t, uint8_t *e, uint32_t d, int sauber)
         }
         if ((e[11] & 0x3F) == 0x0F) {
             unsigned n = e[0] & 0x1F;
+            /* reservierte Bits gesetzt: Linux haelt das Teil fuer eine Datei */
+            if (sauber && e[11] != 0x0F) {
+                e[11] = 0x0F;
+                if (S.c.fix)
+                    put_entry(t->at, e);
+                report(d, 0, S.c.fix ? "Attribut in einem langen Namen berichtigt."
+                                     : "Falsches Attribut in einem langen Namen.");
+            }
             if (e[0] & 0x40 || !n || !S.nlfn || n != S.lfn_next || e[13] != S.lfn_sum) {
                 if (sauber)
                     lfn_drop(0);
