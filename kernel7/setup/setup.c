@@ -73,7 +73,7 @@ static int show(unsigned n)
         puts("Startplatte");
     else if (gpt)
         puts("belegt (GPT, z. B. von Windows oder Linux)");
-    else if (k) {
+    else if (k || nopart) {
         puts("belegt, Laufwerke:");
         if (!drives(n, 0))
             puts(" keine bekannten");
@@ -81,7 +81,7 @@ static int show(unsigned n)
         puts("leer");
     puts("\n");
     close_disk();
-    return k || gpt;
+    return k || gpt || nopart;
 }
 
 static void run(char *cmd)

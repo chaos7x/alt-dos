@@ -458,8 +458,9 @@ void cache_discard(struct volume *v)
 {
     uint32_t f;
     if (!v->failed)
-        kprintf("%c: Schreiben gescheitert. Das Laufwerk nimmt nichts mehr an, "
-                "die letzten Änderungen sind verloren.\n", v->letter);
+        kprintf("%c: %s, die letzten Änderungen sind verloren.\n", v->letter,
+                v->dev->release && v->dev->changed ? "Abgezogen" :
+                "Schreiben gescheitert. Das Laufwerk nimmt nichts mehr an");
     v->failed = 1;
     f = hal_irq_save();
     while (!list_empty(&v->dirty))

@@ -64,7 +64,27 @@ SECTIONS
     .net : AT(ADDR(.net) - KBASE) { *grp_net.o(.text .text.*) } :text
     .netd : AT(ADDR(.netd) - KBASE) { *grp_net.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
-    __net_end = .;
+    __usb_start = .;
+    .usb : AT(ADDR(.usb) - KBASE) { *grp_usb.o(.text .text.*) } :text
+    .usbd : AT(ADDR(.usbd) - KBASE) { *grp_usb.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __uhci_start = .;
+    .uhci : AT(ADDR(.uhci) - KBASE) { *grp_uhci.o(.text .text.*) } :text
+    .uhcid : AT(ADDR(.uhcid) - KBASE) { *grp_uhci.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ohci_start = .;
+    .ohci : AT(ADDR(.ohci) - KBASE) { *grp_ohci.o(.text .text.*) } :text
+    .ohcid : AT(ADDR(.ohcid) - KBASE) { *grp_ohci.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ehci_start = .;
+    .ehci : AT(ADDR(.ehci) - KBASE) { *grp_ehci.o(.text .text.*) } :text
+    .ehcid : AT(ADDR(.ehcid) - KBASE) { *grp_ehci.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __xhci_start = .;
+    .xhci : AT(ADDR(.xhci) - KBASE) { *grp_xhci.o(.text .text.*) } :text
+    .xhcid : AT(ADDR(.xhcid) - KBASE) { *grp_xhci.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __xhci_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
     .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text

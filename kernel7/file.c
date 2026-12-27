@@ -449,7 +449,8 @@ void file_close(struct vnode *vn, uint32_t flags)
     vn->opens--;
     if (u)
         --*u;
-    if (vn->n.id == ID_META && flags & NKF_WRITE)
+    if (vn->n.id == ID_META && flags & NKF_WRITE &&
+        vn->vol->locked == VL_LOCKED)
         vn->vol->locked = VL_FREE;
     if (vn->vol->dev->kind == BK_SERVED)
         vol_wake(vn->vol);              /* dort auch schliessen */
@@ -797,14 +798,14 @@ int vol_sync(struct volume *v)
     return r;
 }
 
-/* Disketten nimmt jemand heraus, sobald die Lampe ausgeht: nach dem Schliessen,
+/* Disketten und Sticks nimmt jemand heraus, sobald die Lampe ausgeht: nach dem Schliessen,
  * Loeschen und Umbenennen gleich schreiben, nicht erst nach DELAY. Im Netz
  * wollen andere Rechner die Datei haben, und nur so erfaehrt das Programm, dass
  * das Schreiben gescheitert ist. */
 int vol_settle(struct volume *v)
 {
-    return v->fs && (v->dev->kind == BK_FLOPPY || v->dev->kind == BK_SERVED) &&
-           v->busy ? vol_sync(v) : 0;
+    return v->fs && (v->dev->kind == BK_FLOPPY || v->dev->kind == BK_SERVED ||
+                     v->dev->release) && v->busy ? vol_sync(v) : 0;
 }
 
 void vol_wake(struct volume *v)

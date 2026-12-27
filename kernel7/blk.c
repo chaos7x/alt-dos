@@ -21,6 +21,9 @@ static struct blkdev *rem[MAXREM];      /* Disketten- und CD-Laufwerke */
 static unsigned nrem;
 static struct volume *whole[MAXDISK];   /* blk_open */
 static struct mutex disk_lock;          /* Partitionen; vor volume.lock */
+static struct volume *lost;             /* aus volumes[] entfernt */
+static volatile int pending;
+uint8_t quiet;
 struct boot_geo boot_geo[4];
 static uint8_t geo[MAXDISK];            /* Platz in boot_geo, 4 = keiner */
 
@@ -90,6 +93,7 @@ static struct volume *volume(struct blkdev *b, unsigned i)
     memset(v, 0, sizeof *v);
     mutex_init(&v->lock);
     v->dev = b;
+    b->vols++;
     v->letter = (char)('A' + i);
     list_init(&v->dirty);
     list_init(&v->mdirty);
@@ -98,6 +102,7 @@ static struct volume *volume(struct blkdev *b, unsigned i)
     v->meta = vnode_get(v, &meta);
     if (v->meta)
         return v;
+    b->vols--;
     kfree(v);
     return 0;
 }
@@ -116,22 +121,24 @@ int blk_attach(struct volume *v)
 
 /* Wechselmedien haengt erst ein, wer sie benutzt (vol_enter): ein leeres oder
  * langsames Laufwerk haelt den Start nicht auf */
-static void removable(struct blkdev *b)
+static struct volume *removable(struct blkdev *b)
 {
     struct volume *v = volume(b, b->kind == BK_FLOPPY ? 0 : 2);
     if (v) {
         v->locked = VL_FREE;
         volumes[v->letter - 'A'] = v;
     }
+    return v;
 }
 
-static void mount(struct blkdev *b, const struct part *p)
+/* 0 = kein Laufwerk daraus geworden */
+static struct volume *mount(struct blkdev *b, const struct part *p)
 {
     struct volume *v = volume(b, 2);
     int r;
 
     if (!v)
-        return;
+        return 0;
     v->start = p->start;
     v->sectors = p->sectors;
     v->ptype = p->type;
@@ -146,13 +153,14 @@ static void mount(struct blkdev *b, const struct part *p)
     }
     if (!r) {
         volumes[v->letter - 'A'] = v;
-        return;
+        return v;
     }
     /* Reste der Pruefung aus dem Cache holen: sie zeigen auf v */
-    while (v->meta->pages && cache_reclaim())
-        ;
+    cache_forget(v);
     vnode_put(v->meta);
+    b->vols--;
     kfree(v);
+    return 0;
 }
 
 static int is_ext(uint8_t t) { return t == 5 || t == 0x0F || t == 0x85; }
@@ -193,9 +201,194 @@ static int scan(struct blkdev *b, struct work *w, uint32_t n, int log)
     return (int)n;
 }
 
+/* Alle Partitionen nach w->p. Sticks sind oft ohne Tabelle formatiert: dann
+ * steht in Sektor 0 der Bootsektor des Dateisystems, oder noch gar nichts */
+static int parts(struct blkdev *b, struct work *w)
+{
+    const uint8_t *s = w->sec;
+    int n = b->release ? table(b, 0, w) : 1;
+    if (n < 0)
+        return n;
+    if (!n || (b->release && (s[0] == 0xEB || s[0] == 0xE9) && !s[11] &&
+               s[12] == 2 && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0)) {
+        w->p[0].start = 0;
+        w->p[0].sectors = b->sectors;
+        w->p[0].type = 0x0C;
+        w->p[0].spt = 63;
+        w->p[0].heads = 255;
+        return 1;
+    }
+    n = scan(b, w, 0, 0);
+    return n < 0 ? n : scan(b, w, (uint32_t)n, 1);
+}
+
+static void show(const struct volume *v)
+{
+    if (v->locked && v->dev->kind) {
+        kprintf("%c: %s\n", v->letter, v->dev->name);
+        return;
+    }
+    kprintf("%c: %s, %u MB auf %s%s%s\n", v->letter,
+            *v->type ? v->type : "nicht formatiert",
+            (unsigned)((*v->type ? v->total_kb : v->sectors >> 1) >> 10),
+            v->dev->name, *v->label ? ", " : "", v->label);
+}
+
+/* --- Kommen und Gehen (USB) --------------------------------------------- */
+
+static int gone_io(struct blkdev *b, uint32_t lba, uint32_t n, void *const *pg,
+                   uint32_t sec)
+{
+    (void)b, (void)lba, (void)n, (void)pg, (void)sec;
+    return NK_E_IO;
+}
+static int gone_flush(struct blkdev *b) { (void)b; return 0; }
+
+static struct blkdev nodev = {          /* wo v->dev danach hinzeigt */
+    .read = gone_io, .write = gone_io, .flush = gone_flush,
+    .name = "abgezogen", .ro = 1,
+};
+
+/* v steht nirgends mehr, aber ein anderer Thread kann es gerade geholt haben
+ * und auf seine Sperre warten, und Programme haben Dateien offen */
+static void lose(struct volume *v)      /* unter disk_lock */
+{
+    v->since = hal_clock();
+    v->old = lost;
+    lost = v;
+}
+
+/* Hat noch jemand etwas von v? Sonst das Geraet loslassen */
+static void let_go(struct volume *v)
+{
+    struct blkdev *b = v->dev;
+    if (vnode_open(v))
+        return;
+    if (v->fs && v->priv)
+        v->fs->unmount(v);
+    if (cache_forget(v))                /* liest noch */
+        return;
+    if (v->meta)
+        vnode_put(v->meta);
+    v->meta = 0;
+    if (vnode_left(v))
+        return;
+    v->dev = &nodev;
+    v->since = hal_clock();
+    if (!--b->vols && b->release && blk_nr(b) == ~0UL)
+        b->release(b);
+}
+
+static void tidy(void)                  /* unter disk_lock */
+{
+    struct volume **p = &lost, *v;
+    while ((v = *p) != 0) {
+        mutex_lock(&v->lock);
+        if (v->dev != &nodev)
+            let_go(v);
+        mutex_unlock(&v->lock);
+        if (v->dev == &nodev && hal_clock() - v->since > hal_ms(60000)) {
+            *p = v->old;
+            kfree(v);
+        } else
+            p = &v->old;
+    }
+}
+
+void blk_tidy(void)
+{
+    if (!lost)
+        return;
+    mutex_lock(&disk_lock);
+    tidy();
+    mutex_unlock(&disk_lock);
+}
+
+void blk_pending(int d)
+{
+    uint32_t f = hal_irq_save();
+    pending += d;
+    hal_irq_restore(f);
+}
+
+void blk_plug(struct blkdev *b, const char *what)
+{
+    uint32_t page = page_alloc(), i;
+    struct work *w = hal_p2v(page);
+    struct volume *v;
+    int n = 0, k;
+
+    mutex_lock(&disk_lock);
+    if (!quiet && b->kind)
+        kprintf("%s: %s\n", b->name, what);
+    else if (!quiet)
+        kprintf("%s: %s, %u MB%s\n", b->name, what,
+                (unsigned)(b->sectors >> 11), b->ro ? ", nur lesbar" : "");
+    if (b->kind) {
+        v = removable(b);
+        if (v && !quiet)
+            show(v);
+        goto raus;
+    }
+    for (i = 0; i < ndisk && disk[i]; i++)
+        ;
+    if (i == MAXDISK || page == NOPAGE)
+        goto raus;
+    disk[i] = b;
+    geo[i] = 4;
+    ndisk += i == ndisk;
+    n = parts(b, w);
+    for (k = 0; k < n; k++) {
+        v = mount(b, &w->p[k]);
+        if (v && !quiet)
+            show(v);
+    }
+raus:
+    mutex_unlock(&disk_lock);
+    if (page != NOPAGE)
+        page_free(page);
+}
+
+void blk_unplug(struct blkdev *b)
+{
+    struct volume *v;
+    uint32_t i;
+
+    mutex_lock(&disk_lock);
+    b->vols++;                          /* bleibt, bis wir fertig sind */
+    for (i = 0; i < 26; i++) {
+        if (!(v = volumes[i]) || v->dev != b)
+            continue;
+        volumes[i] = 0;
+        mutex_lock(&v->lock);
+        if (!list_empty(&v->dirty) || !list_empty(&v->mdirty) ||
+            !list_empty(&v->changed))
+            cache_discard(v);           /* sagt es auch */
+        v->failed = 1;
+        v->locked = VL_GONE;
+        mutex_unlock(&v->lock);
+        lose(v);
+    }
+    i = blk_nr(b);
+    if (i < ndisk) {
+        disk[i] = 0;
+        if (whole[i])
+            lose(whole[i]);
+        whole[i] = 0;
+        while (ndisk && !disk[ndisk - 1])
+            ndisk--;
+    }
+    tidy();
+    if (!--b->vols)
+        b->release(b);
+    mutex_unlock(&disk_lock);
+}
+
+/* --- Start --------------------------------------------------------------- */
+
 /* Das Laufwerk, von dem gestartet wurde, ist C:, gleich an welchem Controller
- * es haengt; die davor ruecken nach (wie vol_move der 6.x). */
-static void boot_first(void)
+ * es haengt; die davor ruecken nach (wie vol_move der 6.x). 0 = nicht da */
+static int boot_first(void)
 {
     struct volume *v = 0;
     unsigned i;
@@ -212,10 +405,14 @@ static void boot_first(void)
             break;
     }
     if (!boot_serial || i == 26 || !v)
-        return;
+        return 0;
     for (; i > 2; i--)
         volumes[i] = volumes[i - 1];
     volumes[2] = v;
+    for (i = 2; i < 26; i++)
+        if (volumes[i])
+            volumes[i]->letter = (char)('A' + i);
+    return 1;
 }
 
 /* Geometrie, mit der das BIOS die Platte sieht. Welche seiner Nummern zu
@@ -254,6 +451,10 @@ int blk_info(uint32_t nr, struct nk_diskinfo *d)
     if (nr >= ndisk)
         return NK_E_NOTFOUND;
     memset(d, 0, sizeof *d);
+    if (!disk[nr]) {                    /* dahinter kommen noch welche */
+        memcpy(d->name, nodev.name, sizeof d->name);
+        return 0;
+    }
     d->sectors_lo = disk[nr]->sectors;
     memcpy(d->name, disk[nr]->name, sizeof d->name);
     d->flags = disk[nr]->ro ? NKDF_READONLY : 0;
@@ -279,23 +480,26 @@ int blk_open(const char *name, uint32_t len, uint32_t flags, struct vnode **out)
     static const struct fsnode meta = { .id = ID_META };
     uint32_t n = len == 2 ? (uint32_t)(name[1] - '0') : ~0UL;
     struct volume *d;
-    int r = 0;
+    int r;
 
-    if (n >= ndisk)
-        return NK_E_NOTFOUND;
-    if (flags & NKF_WRITE && disk[n]->ro)
-        return NK_E_DENIED;
     vol_sync(0);                        /* gelesen wird am Cache vorbei */
     mutex_lock(&disk_lock);
+    r = n >= ndisk || !disk[n] ? NK_E_NOTFOUND :
+        flags & NKF_WRITE && disk[n]->ro ? NK_E_DENIED : 0;
+    if (r) {
+        mutex_unlock(&disk_lock);
+        return r;
+    }
     d = whole[n];
     if (!d && (d = kmalloc(sizeof *d)) != 0) {
         memset(d, 0, sizeof *d);
         d->dev = disk[n];
         d->sectors = disk[n]->sectors;
         d->meta = vnode_get(d, &meta);
-        if (d->meta)
-            whole[n] = d;               /* bleibt bis zum naechsten Start */
-        else {
+        if (d->meta) {
+            whole[n] = d;               /* bleibt, solange es b gibt */
+            d->dev->vols++;
+        } else {
             kfree(d);
             d = 0;
         }
@@ -338,9 +542,7 @@ int blk_rescan(struct volume *d)
     if (page == NOPAGE)
         return NK_E_NOMEM;
     mutex_lock(&disk_lock);
-    n = scan(b, w, 0, 0);
-    if (n >= 0)
-        n = scan(b, w, (uint32_t)n, 1);
+    n = parts(b, w);
     if (n < 0)
         r = n;
     for (i = 0; !r && i < 26; i++)      /* erst nur pruefen */
@@ -363,16 +565,17 @@ int blk_rescan(struct volume *d)
         } else {
             r = v->locked == VL_LOCKED || vnode_open(v) ? NK_E_BUSY
                                                          : vol_remove(v);
-            /* v selbst bleibt stehen: ein anderer Thread kann es gerade aus
-             * volumes[] geholt haben und auf die Sperre warten */
-            if (!r)
+            if (!r) {
                 volumes[i] = 0;
+                lose(v);
+            }
         }
         mutex_unlock(&v->lock);
     }
     for (k = 0; !r && k < n; k++)
         if (w->p[k].type)
             mount(b, &w->p[k]);
+    tidy();
     mutex_unlock(&disk_lock);
     page_free(page);
     return r;
@@ -382,7 +585,9 @@ int blk_rescan(struct volume *d)
 static void pci_drivers(int used)
 {
     extern char __ahci_start[], __virtio_start[], __scsi_start[], __x54x_start[],
-        __ncr_start[], __aic_start[], __net_start[], __net_end[];
+        __ncr_start[], __aic_start[], __net_start[], __usb_start[],
+        __uhci_start[], __ohci_start[], __ehci_start[], __xhci_start[],
+        __xhci_end[];
     static const struct { int bit; const char *lo, *hi; } grp[] = {
         { PU_AHCI, __ahci_start, __virtio_start },
         { PU_VIRTIO, __virtio_start, __scsi_start },
@@ -390,7 +595,12 @@ static void pci_drivers(int used)
         { PU_X54X, __x54x_start, __ncr_start },
         { PU_NCR, __ncr_start, __aic_start },
         { PU_AIC, __aic_start, __net_start },
-        { PU_NET, __net_start, __net_end },
+        { PU_NET, __net_start, __usb_start },
+        { PU_USB, __usb_start, __uhci_start },
+        { PU_UHCI, __uhci_start, __ohci_start },
+        { PU_OHCI, __ohci_start, __ehci_start },
+        { PU_EHCI, __ehci_start, __xhci_start },
+        { PU_XHCI, __xhci_start, __xhci_end },
     };
     unsigned i;
     for (i = 0; i < sizeof grp / sizeof *grp; i++)
@@ -403,8 +613,10 @@ void blk_init(void)
     uint32_t page, i;
     struct work *w;
     int log, k, n, used;
+    uint64_t end;
 
     mutex_init(&disk_lock);
+    mutex_lock(&disk_lock);             /* USB meldet erst danach an */
     floppy_init();
     ide_init();
     used = pci_init();
@@ -413,10 +625,12 @@ void blk_init(void)
     if (aic_eisa())
         used |= PU_SCSI | PU_AIC;
     pci_drivers(used);
+    if (used & PU_USB)
+        usb_start();
     geometry();
     page = page_alloc();
     if (page == NOPAGE)
-        return;
+        panic("Kein Speicher für die Laufwerke");
     w = hal_p2v(page);
     for (log = 0; log < 2; log++)
         for (i = 0; i < ndisk; i++)
@@ -425,20 +639,23 @@ void blk_init(void)
     page_free(page);
     for (i = 0; i < nrem; i++)
         removable(rem[i]);
-    boot_first();
-    for (i = 0; i < 26; i++) {
-        struct volume *v = volumes[i];
-        if (!v)
-            continue;
-        v->letter = (char)('A' + i);
-        if (v->locked && v->dev->kind) {
-            kprintf("%c: %s\n", v->letter, v->dev->name);
-            continue;
+    n = boot_first();
+    for (i = 0; i < 26; i++)
+        if (volumes[i])
+            show(volumes[i]);
+    /* Tastatur und Sticks kurz abwarten, damit F5 und AUTOEXEC.CMD sie haben.
+     * Ist das Startlaufwerk nicht dabei, ist es vielleicht einer: dann laenger */
+    log = !n && boot_serial;
+    end = hal_clock() + hal_ms(log ? 15000 : 2000);
+    while (pending && hal_clock() < end) {
+        mutex_unlock(&disk_lock);
+        thread_sleep(10);
+        mutex_lock(&disk_lock);
+        if (log && boot_first()) {      /* die uebrigen Sticks noch kurz */
+            kprintf("Gestartet von %s, das ist C:\n", volumes[2]->dev->name);
+            log = 0;
+            end = hal_clock() + hal_ms(2000);
         }
-        kprintf("%c: %s, %u MB auf %s%s%s\n", v->letter,
-                *v->type ? v->type : "nicht formatiert",
-                (unsigned)((*v->type ? v->total_kb : v->sectors >> 1) >> 10),
-                v->dev->name,
-                *v->label ? ", " : "", v->label);
     }
+    mutex_unlock(&disk_lock);
 }

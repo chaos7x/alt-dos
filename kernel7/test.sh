@@ -170,6 +170,14 @@ py "Netz, RTL8139, 486, 2 MB"           nettest.py $T/b -nic=rtl8139 -cpu 486 -m
 py "Netz, PRO/100, UEFI"                nettest.py $T/b -nic=e100 -uefi -m 128
 py "Netz, VirtIO"                       nettest.py $T/b -nic=virtio
 py "Netz, VirtIO alt, Paketverlust"     nettest.py $T/b -nic=virtio-alt -verlust
+py "USB, UHCI, 486, 2 MB"               usbtest.py $T/b uhci -cpu 486 -m 2
+py "USB, OHCI, hinter einem Hub"        usbtest.py $T/b ohci -hub -cpu 486 -m 4
+py "USB, EHCI mit Begleitern"           usbtest.py $T/b ehci
+py "USB, xHCI, UEFI"                    usbtest.py $T/b xhci -uefi -m 128
+py "USB, xHCI (NEC), hinter einem Hub"  usbtest.py $T/b nec -hub -m 16
+py "USB, UHCI, Start vom Stick, 486"    usbtest.py $T/b uhci -start -cpu 486 -m 4
+py "USB, OHCI, Start vom Stick, Hub"    usbtest.py $T/b ohci -start -hub
+py "USB, xHCI, Start vom Stick, UEFI"   usbtest.py $T/b xhci -start -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

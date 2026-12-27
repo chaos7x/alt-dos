@@ -131,6 +131,8 @@ grp x54x drivers/x54x
 grp ncr drivers/ncr8xx
 grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
+grp usb drivers/usb drivers/usbkbd drivers/usbstor
+for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp late config drivers/pci
 ${P}gcc -nostdlib -static -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 \
     -Wl,-Map,$B/kernel.map -T kernel.ld $O -lgcc -o $B/kernel.elf

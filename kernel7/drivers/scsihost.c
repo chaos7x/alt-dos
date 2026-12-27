@@ -24,8 +24,8 @@ void scsi_cdb(struct sdev *d, uint8_t op)
     d->cdb[0] = op;
 }
 
-int scsi_cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
-             uint32_t ms)
+static int cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
+               uint32_t ms)
 {
     struct dmaseg a = { hal_v2p(d->buf), 18 };
     uint8_t old[sizeof d->cdb];
@@ -46,6 +46,36 @@ int scsi_cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
     d->key = d->buf[2] & 15;
     d->asc = d->buf[12];
     return 1;
+}
+
+int scsi_cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
+             uint32_t ms)
+{
+    int r;
+    if (!d->h->put)                     /* wer hier ist, hat die Sperre schon */
+        return cmd(d, s, ns, dir, ms);
+    mutex_lock(&d->h->lock);
+    r = cmd(d, s, ns, dir, ms);
+    mutex_unlock(&d->h->lock);
+    return r;
+}
+
+/* Der Stick ist abgezogen und niemand kennt ihn mehr */
+static void release(struct blkdev *b)
+{
+    struct shost *h = b->kind == BK_CD ? ((struct scd *)b)->d.h
+                                       : ((struct sdisk *)b)->d.h;
+    kfree(b);
+    h->put(h);
+}
+
+/* USB: vor dem Anmelden */
+static void hot(struct shost *h, struct blkdev *b)
+{
+    if (!h->put)
+        return;
+    h->refs++;
+    b->release = release;
 }
 
 static void be32(uint8_t *p, uint32_t v)
@@ -74,7 +104,11 @@ static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
     be32(d->cdb + 2, lba);
     d->cdb[8] = (uint8_t)n;             /* maxsec 128 */
     r = scsi_cmd(d, s, ns, dir, 15000);
-    if (r == 1 && d->key == 6)          /* Rueckmeldung nach einem Reset */
+    if (d->h->dead || (r == 1 && d->h->put &&
+                       (d->asc == 0x28 || d->asc == 0x3A))) {
+        m->b.changed = 1;               /* andere oder keine Karte im Leser */
+        d->h->lost(d->h);
+    } else if (r == 1 && d->key == 6)   /* Rueckmeldung nach einem Reset */
         r = scsi_cmd(d, s, ns, dir, 15000);
     if (op == D_FLUSH && r == 1 && d->key == 5) {
         d->noflush = 1;                 /* kennt den Befehl nicht */
@@ -107,25 +141,28 @@ static void own(struct sdev *d, const struct sdev *from)
     d->lock = d->h->parallel ? &d->own : &d->h->lock;
 }
 
-static void add_cd(const struct sdev *d, const char *what)
+static struct blkdev *add_cd(const struct sdev *d, const char *what)
 {
     static uint8_t count;
     struct scd *k = kmalloc(sizeof *k);
     if (!k)
-        return;
+        return 0;
     memset(k, 0, sizeof *k);
     own(&k->d, d);
     k->cd.m.lock = k->d.lock;
     k->cd.m.maxsec = d->h->maxsec;
     k->cd.m.maxseg = d->h->maxseg;
     k->cd.packet = cd_packet;
-    ksnprintf(k->cd.m.b.name, sizeof k->cd.m.b.name, "CD SCSI %u", count++);
+    ksnprintf(k->cd.m.b.name, sizeof k->cd.m.b.name, "CD %s %u",
+              d->h->put ? "USB" : "SCSI", count++);
+    hot(d->h, &k->cd.m.b);
     cd_add(&k->cd, what);
+    return &k->cd.m.b;
 }
 
-static void add_disk(struct sdev *d, uint8_t *buf, const char *what)
+static struct blkdev *add_disk(struct sdev *d, uint8_t *buf, const char *what)
 {
-    static uint8_t count;
+    static uint8_t count, usb;
     struct dmaseg s = { hal_v2p(buf), 8 };
     uint64_t n, end = hal_clock() + hal_ms(20000);
     struct sdisk *k;
@@ -139,23 +176,26 @@ static void add_disk(struct sdev *d, uint8_t *buf, const char *what)
             break;
         if (d->key == 2 && d->asc == 4 && hal_clock() < end)
             thread_sleep(100);          /* laeuft noch an */
-        else
+        else if (d->h->put && d->asc == 0x3A) {
+            d->h->empty = 1;
+            return 0;
+        } else
             i++;
     }
     scsi_cdb(d, 0x25);                  /* READ CAPACITY(10) */
     if (scsi_cmd(d, &s, 1, S_IN, 5000)) {
         kprintf("SCSI %u:%u: %s, nicht bereit\n", d->t, d->l, what);
-        return;
+        return 0;
     }
     n = (uint64_t)get32(buf) + 1;       /* ab 2 TB genau dies */
     bs = get32(buf + 4);
     if (bs != 512) {
         kprintf("SCSI %u:%u: %s, %u Byte je Sektor gehen noch nicht\n", d->t,
                 d->l, what, (unsigned)bs);
-        return;
+        return 0;
     }
     if (!(k = kmalloc(sizeof *k)))
-        return;
+        return 0;
     memset(k, 0, sizeof *k);
     scsi_cdb(d, 0x1A);                  /* MODE SENSE(6): schreibgeschuetzt? */
     d->cdb[2] = 0x3F;                   /* Der Kopf genuegt. Genau so viel */
@@ -167,12 +207,34 @@ static void add_disk(struct sdev *d, uint8_t *buf, const char *what)
     k->m.maxsec = d->h->maxsec;
     k->m.maxseg = d->h->maxseg;
     k->m.go = go;
-    ksnprintf(k->m.b.name, sizeof k->m.b.name, "SCSI %u", count++);
+    ksnprintf(k->m.b.name, sizeof k->m.b.name, "%s %u",
+              d->h->put ? "USB" : "SCSI", d->h->put ? usb++ : count++);
+    hot(d->h, &k->m.b);
     dma_add(&k->m, n, what);
+    return &k->m.b;
 }
 
-void scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page)
+int scsi_ready(struct shost *h, unsigned l)
 {
+    struct sdev *d = kmalloc(sizeof *d);
+    int i, r = -1;
+    if (!d)
+        return -1;
+    memset(d, 0, sizeof *d);
+    d->h = h;
+    d->l = (uint8_t)l;
+    for (i = 0; i < 3 && r; i++) {
+        r = scsi_cmd(d, 0, 0, S_NONE, 5000);
+        if (r < 0 || d->asc == 0x3A || d->asc == 0x28)
+            break;
+    }
+    kfree(d);
+    return r;
+}
+
+struct blkdev *scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page)
+{
+    struct blkdev *b = 0;
     uint8_t *buf = hal_p2v(page);
     struct dmaseg s = { page, 36 };
     struct sdev *d = kmalloc(sizeof *d);
@@ -180,7 +242,8 @@ void scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page)
     unsigned i;
 
     if (!d)
-        return;
+        return 0;
+    h->empty = 0;
     memset(d, 0, sizeof *d);
     d->h = h;
     d->t = (uint8_t)t;
@@ -197,14 +260,15 @@ void scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page)
             ;
         what[i] = 0;
         if (buf[0])
-            add_cd(d, what);
-        else if (buf[1] & 0x80)
+            b = add_cd(d, what);
+        else if (buf[1] & 0x80 && !h->put)
             kprintf("SCSI %u:%u: %s, Wechselplatten gehen noch nicht\n", t, l,
                     what);
         else
-            add_disk(d, buf, what);
+            b = add_disk(d, buf, what);
     }
     kfree(d);
+    return b;
 }
 
 void scsi_scan(struct shost *h, unsigned n, unsigned self)

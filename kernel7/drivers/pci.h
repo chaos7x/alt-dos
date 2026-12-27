@@ -35,6 +35,11 @@ int  aic_eisa(void);                    /* 1 = etwas gefunden */
 void vnet_probe(uint32_t loc);
 void rtl_probe(uint32_t loc);
 void e100_probe(uint32_t loc);
+void uhci_probe(uint32_t loc);
+void ohci_probe(uint32_t loc);
+void ehci_probe(uint32_t loc);
+void xhci_probe(uint32_t loc);
+void usb_start(void);                   /* [T] nach pci_init */
 
 /* pci_init: welche Treiber gebraucht werden, der Rest wird frei */
 #define PU_AHCI     1
@@ -44,5 +49,10 @@ void e100_probe(uint32_t loc);
 #define PU_X54X     16
 #define PU_NCR      32
 #define PU_AIC      64
+#define PU_USB      128                 /* dazu je Controller: */
+#define PU_UHCI     256
+#define PU_OHCI     512
+#define PU_EHCI     1024
+#define PU_XHCI     2048
 
 #endif

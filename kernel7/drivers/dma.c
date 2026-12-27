@@ -207,14 +207,22 @@ void cd_add(struct cdrom *c, const char *what)
     c->m.b.kind = BK_CD;
     c->m.b.ro = 1;
     c->m.b.changed = 1;
-    kprintf("%s: %s\n", c->m.b.name, what);
-    blk_add(&c->m.b);
+    if (c->m.b.release)
+        blk_plug(&c->m.b, what);
+    else {
+        kprintf("%s: %s\n", c->m.b.name, what);
+        blk_add(&c->m.b);
+    }
 }
 
 void dma_add(struct dmadev *d, uint64_t sectors, const char *what)
 {
     setup(d);
     d->b.sectors = sectors >> 32 ? 0xFFFFFFFFUL : (uint32_t)sectors;
+    if (d->b.release) {
+        blk_plug(&d->b, what);
+        return;
+    }
     kprintf("%s: %s, %u MB%s%s\n", d->b.name, what,
             (unsigned)(sectors >> 11), d->b.ro ? ", nur lesbar" : "",
             sectors >> 32 ? ", davon 2 TB nutzbar" : "");

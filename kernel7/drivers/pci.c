@@ -133,10 +133,24 @@ static int offer(uint32_t loc, uint32_t id)
     used = scsi(loc, id);
     if (used)
         return used;
-    if (pci_read(loc, PCI_CLASS) >> 8 != 0x010601)
-        return 0;
-    ahci_probe(loc);
-    return PU_AHCI;
+    switch (pci_read(loc, PCI_CLASS) >> 8) {
+    case 0x010601:
+        ahci_probe(loc);
+        return PU_AHCI;
+    case 0x0C0300:
+        uhci_probe(loc);
+        return PU_USB | PU_SCSI | PU_UHCI;
+    case 0x0C0310:
+        ohci_probe(loc);
+        return PU_USB | PU_SCSI | PU_OHCI;
+    case 0x0C0320:
+        ehci_probe(loc);
+        return PU_USB | PU_SCSI | PU_EHCI;
+    case 0x0C0330:
+        xhci_probe(loc);
+        return PU_USB | PU_SCSI | PU_XHCI;
+    }
+    return 0;
 }
 
 int pci_init(void)

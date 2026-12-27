@@ -253,6 +253,7 @@ static void command(void)
         if (!r)
             kobj_put(&p->k);
     }
+    quiet = 1;
     for (sh = c->shell;;) {
         r = launch(sh, 0, CONSOLE, &p);
         if (!r) {

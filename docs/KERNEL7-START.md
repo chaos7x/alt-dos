@@ -96,6 +96,9 @@ Befehlszeile. Neues nur hinten.
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
 | `drivers/scsihost.c` | gemeinsamer Teil aller SCSI-Controller: Geräte suchen, Platten und CDs anmelden, Befehle, Sense |
 | `drivers/x54x.c`, `ncr8xx.c`, `aic7xxx.c` | Hüllen um die Kartenkerne für BusLogic und AHA-154x, NCR 53C8xx, AIC-7xxx |
+| `drivers/usb.c`, `usb.h` | USB-Kern: Aufträge, Geräte anmelden, Hubs, Ein- und Abstecken |
+| `drivers/uhci.c`, `ohci.c`, `ehci.c`, `xhci.c` | USB-Controller, je einer frei, wenn es ihn nicht gibt |
+| `drivers/usbkbd.c`, `usbstor.c` | USB-Tastaturen; Sticks, Platten, CD-Laufwerke und Kartenleser |
 | `pipe.c` | Pipes |
 | `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
 | `random.c` | Zufall für Sequenznummern, Ports und TLS |
@@ -157,7 +160,8 @@ unsignierten Lader ab.
 **Grenzen:** Nur 64-Bit-UEFI. Der Bildspeicher muss unter 4 GB liegen und
 32 Bit je Punkt haben (virtio-gpu ohne VGA: Meldung). Der Kernel braucht
 weiter 8259A, 8254, CMOS-Uhr und eine Tastatur am 8042; in QEMU gibt es sie,
-auf neuen echten Rechnern oft nicht mehr alle (USB-Tastatur: xHCI fehlt).
+auf neuen echten Rechnern oft nicht mehr alle (USB-Tastaturen gehen, siehe
+„USB“).
 
 **Ausschalten:** `SHUTDOWN` schaltet den Rechner jetzt aus, auf beiden
 Startwegen (`x86/acpi.c`, Verfahren wie in der 6.x). Ohne ACPI bleibt es bei
@@ -700,8 +704,8 @@ eine zweite.
   auf, dass die 7.x NumLock beim Start immer einschaltete. Jetzt gilt der
   Zustand des BIOS (0040:0017); über UEFI bleibt NumLock an.
 - **Grenzen:** Eine IDE-Platte über 128 GB nutzt die 7.x nur bis dorthin (LBA48
-  fehlt im Treiber). GPT hängt der Kernel nicht ein. Wechselplatten (ZIP,
-  USB) kennt er noch nicht.
+  fehlt im Treiber). GPT hängt der Kernel nicht ein. Wechselplatten am SCSI
+  (ZIP) kennt er noch nicht.
 
 **Kosten:** `ATDOS.SYS` wächst um 4,1 KB auf 124,3 KB. Eine geöffnete ganze
 Platte braucht einmalig unter 1 KB, sonst kommt im Speicher nichts dazu.
@@ -862,6 +866,73 @@ der ersten Fassung des AES-Kerns waren es 280 KB/s, die Runden stehen seitdem in
 Assembler (`fapi/crypt32.c`). Wo es auf Tempo ankommt und das Netz
 vertrauenswürdig ist, hilft `NET USE … /NOSIGN`, sofern der Server keine
 Signatur verlangt.
+
+## USB
+
+Auftrag des Nutzers (27.12.2026): Tastatur und Sticks. Die 7.x bedient alle vier
+Arten von Controllern: UHCI und OHCI (USB 1.1), EHCI (2.0) und xHCI (3.x). In
+CONFIG.SYS ist nichts einzutragen, der Kernel findet sie bei jedem Start.
+
+- **Tastatur:** jede, die das Boot-Protokoll kann, auch hinter Hubs und mehrere
+  zugleich, neben oder statt der am 8042. Die Berichte werden zu denselben
+  Tastencodes, wie sie der 8042 liefert (`kbd_event` in `kbd.c`), damit gelten
+  Belegung, Strg+Alt+Entf und die Systemtasten unverändert. Wiederholung (nach
+  500 ms, 30 je Sekunde) macht der Kernel, die Leuchten stellt der USB-Thread.
+  Der Start wartet höchstens 2 s auf USB, damit F5 und F8 schon gehen.
+- **Sticks** bekommen beim Stecken den ersten freien Buchstaben ab C:, beim
+  Abziehen wird er frei (wie in der 6.x gewünscht). Mit und ohne
+  Partitionstabelle, FAT12/16/32. Der Rest ist das SCSI der anderen
+  Controller (`scsihost.c`), deshalb gehen USB-CD-Laufwerke und Kartenleser mit
+  mehreren Fächern mit. FORMAT, SYS, CHKDSK und SETUP arbeiten auf
+  Sticks wie auf Platten; SETUP nennt sie „USB n“. FDISK und SETUP lasen auf
+  Sticks ohne Partitionstabelle den Startcode als Tabelle; jetzt erkennen sie
+  solche Sticks (`no_table` in `apps/partlib.c`), SETUP warnt vor dem Löschen, und
+  FDISK schreibt dort nichts. Die Änderung ist auch für die 6.x brauchbar.
+- **Start vom Stick:** Liegt das Startlaufwerk an keinem anderen Controller,
+  wartet der Kernel bis 15 s auf USB und macht den Stick zu C:. Das Abbild
+  `atdos7-hd.img` roh auf einen Stick geschrieben startet über BIOS und
+  UEFI, die Setup-CD ebenso von einem USB-CD-Laufwerk.
+- **Abziehen:** Geschrieben wird sofort nach dem Schließen einer Datei, wie bei
+  Disketten. Etwa 5 s später ist der Stick auch als sauber gekennzeichnet. Wer
+  früher abzieht, verliert keine geschlossene Datei, aber der nächste Rechner
+  bietet eine Prüfung an. Mitten im Schreiben: „E: Abgezogen, die letzten
+  Änderungen sind verloren.“ Programme mit offenen Dateien bekommen Fehler,
+  der Buchstabe ist sofort wieder zu haben. AUTOCHK prüft Sticks nur, wenn
+  von ihnen gestartet wurde.
+
+**Aufbau:** Eigene Treiber statt der Kerne aus der 6.x: dort dürfen die Treiber
+nicht warten und bauen alles auf Rückrufe und feste Tabellen im 64-KB-Segment.
+Hier wartet ein Auftrag im Thread (`xfer` in `struct hc_ops`), das macht jeden
+Controller auf 330 bis 580 Zeilen kurz. Nur Daueraufträge (Tastatur, Hubs)
+laufen im Interrupt. Ein Thread „USB“ meldet an und ab; je Stick gibt es einen
+eigenen, damit eine anlaufende Platte nicht die Tastatur aufhält. Den xHCI
+unterscheidet, dass er Adressen und Endpunkte selbst verwaltet (`open`, `setup`,
+`close`, `fresh`).
+
+`blk.c` kann jetzt Platten im Betrieb aufnehmen und wieder loslassen
+(`blk_plug`, `blk_unplug`). Ein verschwundenes Laufwerk bleibt als
+`struct volume` stehen, bis die letzte Datei zu ist, und danach noch 60 s, weil
+ein anderer Thread es gerade in der Hand haben kann. Davon hat auch FDISK
+etwas: gelöschte Partitionen geben ihren Speicher jetzt zurück.
+
+**Kosten:** `ATDOS.SYS` wächst um 28,5 KB auf 213,7 KB. Ohne USB-Controller bleibt
+davon nichts im Speicher (gemessen: ebenso viel frei wie vorher). Mit UHCI und
+Tastatur sind es 36 KB, mit EHCI oder xHCI 44 KB: Code, die Listen für den
+Controller (UHCI 8 KB, OHCI 4, EHCI 12, xHCI 4 und 4 je Gerät) und der Stapel
+des Threads. Ein Stick braucht einen Thread mehr. Im Leerlauf sieht der Thread
+zweimal in der Sekunde nach den Anschlüssen; Tastaturen, an denen niemand
+tippt, machen keine Interrupts, und EHCI hält seine Liste an, wenn eine halbe
+Sekunde nichts war. Tempo in 86Box, 12 MB vom Stick auf die Platte und
+zurück: P3B-F an der PIIX4-UHCI je 14 s (860 KB/s), 486DX/33 an einer OPTi-Karte
+(OHCI) 20 und 14 s (600 und 860 KB/s). Mehr als etwa 1 MB/s gibt USB 1.1 nicht
+her.
+
+**Grenzen:** Keine Mäuse (die 7.x hat noch keine), keine USB-Diskettenlaufwerke,
+kein UAS (solche Platten können fast alle auch das alte Protokoll), nur 512 Byte
+je Sektor, keine Sticks mit GPT, exFAT oder NTFS. Low- und Full-Speed-Geräte
+hinter einem USB-2.0-Hub am EHCI und SuperSpeed-Hubs sind nach Spezifikation
+gebaut, aber ungeprüft: weder QEMU noch 86Box hat solche Hubs. Ebenso
+ungeprüft ist echte Hardware.
 
 ## Kosten
 
@@ -1238,6 +1309,17 @@ Läufe von `TEST=WRITE`.
 Die Prüfungen von Threads, Platten und Schreiben liefen in 86Box mit dem Stand
 vor CONFIG.SYS und EDIT, in QEMU mit dem neuen.
 
+USB (27.12.2026): `kernel7/usbtest.py` steckt in QEMU Tastatur und Stick an UHCI,
+OHCI, EHCI mit Begleitern und xHCI (QEMU und NEC), auch hinter einem Hub, tippt
+auf der USB-Tastatur, kopiert hin und zurück, zieht den Stick im Leerlauf und
+mitten im Kopieren ab, steckt einen anderen, wechselt die Tastatur und
+vergleicht danach mit `fsck.fat` und `mtools`; dazu Start vom Stick über BIOS und
+UEFI, 486 mit 2 MB. Einzeln geprüft: SETUP auf einen leeren Stick und Start
+davon, FORMAT und CHKDSK. In 86Box: P3B-F (PIIX4-UHCI) mit Tastatur und Stick, mit dem Stick an
+einer OPTi 82C861 (OHCI), 486DX/33 mit Stick und Tastatur an der OPTi-Karte;
+je 12 MB hin und zurück gleich, `CHKDSK` und `fsck.fat` ohne Befund. EHCI und
+xHCI gibt es in 86Box nicht.
+
 Nur in 86Box aufgefallen: Legt die CPU `CS` auf den Stapel, steht in der
 oberen Hälfte Zufall (QEMU legt 0 ab). Segmentwerte aus dem Rahmen immer
 auf 16 Bit kürzen.
@@ -1250,6 +1332,6 @@ Nicht geprüft: Proxmox/KVM, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Weiter in der Reihenfolge der Treiber: NVMe, dann USB-Tastatur (xHCI)
-   für echte UEFI-Rechner.
+1. Weiter in der Reihenfolge der Treiber: NVMe, danach die Maus (8042 und
+   USB) und die Grafik (`docs/GRAFIK-7X.md`: Matrox, Anzeigedienst).
 2. GPT im Kernel und CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

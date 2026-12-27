@@ -16,6 +16,7 @@ enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
 static uint8_t mods = NUM, e0, skip, leds, alt_only;
 static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
 static uint8_t waiting;
+void (*kbd_ledhook)(void);              /* USB: dort auch */
 
 static void send(void)                  /* naechstes Byte, ohne zu warten */
 {
@@ -28,6 +29,8 @@ static void send(void)                  /* naechstes Byte, ohne zu warten */
 static void set_leds(void)
 {
     leds = (uint8_t)((mods & NUM ? 2 : 0) | (mods & CAPS ? 4 : 0));
+    if (kbd_ledhook)
+        kbd_ledhook();
     if (nout > 2)
         return;
     out[nout++] = 0xED;
@@ -122,6 +125,19 @@ static void key(uint8_t sc, int up)
     else if (shift)
         c = t[90 + sc];
     cons_key(c ? c : (uint16_t)(0x100 | sc));
+}
+
+uint8_t kbd_leds(void) { return leds; }
+
+/* Taste einer anderen Tastatur: Satz 1, Bit 7 = mit E0h davor. [I] */
+void kbd_event(uint8_t code, int up)
+{
+    uint32_t f = hal_irq_save();
+    uint8_t old = e0;                   /* der 8042 kann mittendrin sein */
+    e0 = code >> 7;
+    key(code & 0x7F, up);
+    e0 = old;
+    hal_irq_restore(f);
 }
 
 static void irq(void *arg)

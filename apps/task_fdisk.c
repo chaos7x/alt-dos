@@ -321,7 +321,8 @@ static int draw_parts(int r)
         at(r++, 0, ln);
     }
     if (!any)
-        at(r++, 4, gpt == GPT_NONE ? "Keine Partitionen definiert" :
+        at(r++, 4, nopart ? "Ohne Partitionen, ein Dateisystem belegt den ganzen Datentr\x84ger." :
+                   gpt == GPT_NONE ? "Keine Partitionen definiert" :
                                      "Festplatte mit GPT - die Partitionen zeigt CFDISK.");
     return r;
 }
@@ -1044,7 +1045,7 @@ void main(void)
             puts("Die erste Festplatte ist nicht verf\x81gbar.\r\n");
             DosExit(1);
         }
-        puts(put_code() ? "Fehler beim Schreiben.\r\n"
+        puts(nopart || put_code() ? "Fehler beim Schreiben.\r\n"
                       : "Startcode der ersten Festplatte erneuert.\r\n");
         DosClose(hd);
         return;
@@ -1072,6 +1073,11 @@ void main(void)
         }
         if (k >= 1 && k <= 3 && (gpt == GPT_OK || gpt == GPT_BIG)) {
             error("Festplatte mit GPT: bitte mit CFDISK bearbeiten.");
+            wait_esc(0);
+            continue;
+        }
+        if (k >= 1 && k <= 3 && nopart) {
+            error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn SETUP.");
             wait_esc(0);
             continue;
         }

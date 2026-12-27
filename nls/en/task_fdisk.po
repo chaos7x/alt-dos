@@ -386,3 +386,9 @@ msgstr "(GPT disk - please use CFDISK to edit it)"
 
 msgid "Festplatte mit GPT: bitte mit CFDISK bearbeiten."
 msgstr "GPT disk: please use CFDISK to edit it."
+
+msgid "Ohne Partitionen, ein Dateisystem belegt den ganzen Datenträger."
+msgstr "No partitions, one file system occupies the whole disk."
+
+msgid "Datenträger ohne Partitionen: Neu aufteilen kann ihn SETUP."
+msgstr "Disk without partitions: SETUP can partition it."

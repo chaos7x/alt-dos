@@ -26,6 +26,13 @@ struct shost {
     uint8_t maxseg;                     /* hoechstens DMA_SEGS */
     uint8_t parallel;                   /* je Geraet ein Befehl, nicht je Karte */
     uint16_t maxsec;
+    /* USB: Geraete kommen und gehen. put gibt h frei, sobald refs 0 ist, lost
+     * meldet einen Fehler, nach dem das Medium fehlt (b->changed) */
+    void (*put)(struct shost *h);
+    void (*lost)(struct shost *h);
+    uint16_t refs;
+    uint8_t dead;                       /* abgezogen */
+    uint8_t empty;                      /* scsi_look: da fehlt nur das Medium */
     /* [T] d->cdb ausfuehren, d->lock gehalten. 0; 1 = CHECK CONDITION, key
      * und asc gesetzt; 2 = ebenso, der Sense ist noch zu holen; -1 = kein
      * Geraet, Frist um oder anderer Fehler */
@@ -40,8 +47,9 @@ int  scsi_cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
               uint32_t ms);
 void scsi_cdb(struct sdev *d, uint8_t op);
 /* Geraet t:l ansehen und anmelden; page: eine Seite zum Benutzen, ihre
- * physische Adresse */
-void scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page);
+ * physische Adresse. Bei USB das neue Laufwerk (blk_unplug) oder 0 */
+struct blkdev *scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page);
+int  scsi_ready(struct shost *h, unsigned l);   /* TEST UNIT READY; 0 = ja */
 /* die Ziele 0 bis n - 1 ausser der Karte selbst, je LUN 0 */
 void scsi_scan(struct shost *h, unsigned n, unsigned self);
 

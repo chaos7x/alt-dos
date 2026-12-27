@@ -38,6 +38,10 @@ struct blkdev {
      * die Treiber nichts mehr. sectors, spt, heads und ro gelten danach. [T] */
     int (*media)(struct blkdev *b);
     volatile uint8_t changed;
+    /* USB (sonst 0): nach blk_unplug, sobald niemand mehr auf b zeigt. Bei
+     * solchen Platten heisst changed: fuer immer weg. */
+    void (*release)(struct blkdev *b);
+    uint16_t vols;                      /* struct volume, die darauf zeigen */
 };
 #define BK_DISK   0
 #define BK_FLOPPY 1
@@ -119,6 +123,8 @@ struct volume {
     uint8_t dirty_mount;                /* war nicht sauber abgemeldet */
     char letter;
     uint8_t locked;                     /* VL_*: gerade nicht eingehaengt */
+    struct volume *old;                 /* blk.c: nicht mehr in volumes[] ... */
+    uint64_t since;                     /* ... seit (hal_clock) */
 };
 #define VL_LOCKED 1                     /* mit NKF_VOLUME | NKF_WRITE offen */
 #define VL_GONE   3                     /* Partition geloescht, nicht mehr in volumes[] */
@@ -130,6 +136,15 @@ extern uint32_t boot_serial;            /* Startlaufwerk, wird C: */
 extern uint8_t boot_cd;                 /* ... ist eine CD */
 void blk_init(void);                    /* [T] Platten suchen, einhaengen */
 void blk_add(struct blkdev *b);         /* Treiber: Laufwerk gefunden */
+/* USB: im Betrieb anmelden und wieder abmelden. b->release ist gesetzt */
+void blk_plug(struct blkdev *b, const char *what);      /* [T] */
+void blk_unplug(struct blkdev *b);      /* [T] b->changed ist gesetzt */
+void blk_tidy(void);                    /* [T] ab und zu: Reste aufraeumen */
+/* [I] +1/-1: da kommt vielleicht noch eine Platte, etwa die, von der gestartet
+ * wurde */
+void blk_pending(int d);
+extern uint8_t quiet;                   /* der Start ist vorbei: keine Meldungen
+                                         * mehr zwischen die der Programme */
 extern struct boot_geo boot_geo[4];
 struct nk_diskinfo;
 int  blk_attach(struct volume *v);       /* [T] Buchstabe v->letter; NK_E_EXISTS */
@@ -271,5 +286,8 @@ int  pci_init(void);                    /* [T] VirtIO, AHCI; 0 = nichts da */
 void kbd_init(void);
 void kbd_locks(uint8_t bda);            /* Num und Feststell vom BIOS */
 uint32_t kbd_mods(void);                /* NKM_* */
+void kbd_event(uint8_t code, int up);   /* [I] Taste von USB */
+uint8_t kbd_leds(void);                 /* wie beim 8042 */
+extern void (*kbd_ledhook)(void);       /* [I] sie haben sich geaendert */
 
 #endif
