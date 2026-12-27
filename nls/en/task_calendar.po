@@ -270,3 +270,15 @@ msgstr "I&nfo..."
 
 msgid "Kalender|*.CAL|Alle Dateien|*.*"
 msgstr "Calendar|*.CAL|All Files|*.*"
+
+msgid "&Neu"
+msgstr "&New"
+
+msgid "&Von:"
+msgstr "From:"
+
+msgid "&Bis:"
+msgstr "&To:"
+
+msgid "&Tag\tF8"
+msgstr "&Day\tF8"

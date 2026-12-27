@@ -336,3 +336,6 @@ msgstr "I&nfo..."
 
 msgid "Terminal|*.TRM|Alle Dateien|*.*"
 msgstr "Terminal|*.TRM|All Files|*.*"
+
+msgid "&Neu"
+msgstr "&New"

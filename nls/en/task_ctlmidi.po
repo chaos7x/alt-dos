@@ -699,3 +699,6 @@ msgstr "&New..."
 
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "&GerΣt:"
+msgstr "&Port:"

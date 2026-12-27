@@ -227,6 +227,9 @@ gibt er selbst):
   (`gui/dlg.c`). PIF-Datei angelegt und gestartet, Datei auf Notizen
   gezogen, OS/2-Prüfprogramme ohne Fehler (QEMU, PIF-Editor auch mit
   4 MB).
+  Mit `LANG=EN` blieben kurze Menüpunkte und Felder deutsch („Neu“ in
+  fünf Programmen, „Tag“, „Von“/„Bis“, „Höhe“, „Gerät“): übersetzt, und
+  `tools/nls.py` meldet solche kurzen Texte jetzt beim Bauen.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

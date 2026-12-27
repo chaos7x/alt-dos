@@ -79,7 +79,9 @@ def is_text(s):
     """Sieht nach Text fuer Menschen aus (nicht Dateiname, Schluesselwort)"""
     w = rb'[a-z\x84\x94\x81\xe1]'
     return bool(re.search(w + rb'{3}', s) or re.search(rb'[A-Z\x80-\x9a]{3}[^\0]* [^\0]*[A-Za-z]{2}', s)
-                or re.search(rb'\bJ\b|\bJN', s) or s in (b'Ja', b'An', b'Aus', b'Zu'))
+                or re.search(rb'\bJ\b|\bJN', s) or s in (b'Ja', b'An', b'Aus', b'Zu')
+                # kurze Menuetexte und Felder ("&Neu", "&Von:")
+                or b'&' in s and re.search(rb'(^|[^A-Za-z])[A-Z]' + w + b'{2}', s.replace(b'&', b'')))
 
 
 # ---- .po -------------------------------------------------------------------

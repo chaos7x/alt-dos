@@ -282,3 +282,6 @@ msgstr "RECORDER\000Recorder\000"
 
 msgid "RECORDER läuft nur in der Oberfläche (GUI).\r\n"
 msgstr "RECORDER runs only in the desktop (GUI).\r\n"
+
+msgid "&Neu"
+msgstr "&New"
