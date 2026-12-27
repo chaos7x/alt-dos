@@ -94,6 +94,8 @@ Befehlszeile. Neues nur hinten.
 | `drivers/pci.c` | PCI absuchen und dem passenden Treiber geben |
 | `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten; dazu der gemeinsame Teil aller CD-Laufwerke |
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
+| `drivers/scsihost.c` | gemeinsamer Teil aller SCSI-Controller: Geräte suchen, Platten und CDs anmelden, Befehle, Sense |
+| `drivers/x54x.c`, `ncr8xx.c`, `aic7xxx.c` | Hüllen um die Kartenkerne für BusLogic und AHA-154x, NCR 53C8xx, AIC-7xxx |
 | `pipe.c` | Pipes |
 | `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
 | `random.c` | Zufall für Sequenznummern, Ports und TLS |
@@ -298,8 +300,9 @@ Wem Tasten und Strg+C gehören, steht unter „Sitzungen und Konsolendienst“.
 
 Beim Start sucht der Kernel einmal alle PCI-Busse ab und gibt jedes bekannte
 Gerät seinem Treiber; einzustellen ist nichts. Gefunden werden Platten an
-**virtio-blk**, an **virtio-scsi** und an **AHCI** (SATA). IDE bleibt daneben,
-für den 486 und den P3B-F.
+**virtio-blk**, an **virtio-scsi**, an **AHCI** (SATA) und an den
+SCSI-Controllern der Zeit („SCSI-Controller“). IDE bleibt daneben, für den
+486 und den P3B-F.
 
 - **DMA in den Cache:** Die Geräte lesen und schreiben die Seiten des Caches
   selbst, die CPU kopiert nichts. Je Auftrag bis zu 64 KB in bis zu 20
@@ -323,12 +326,54 @@ für den 486 und den P3B-F.
   noch höher (`-cpu host` mit 46 Bit), hilft bei VirtIO die alte Fassung; fehlt
   sie, etwa hinter einem PCIe-Port, steht „Register nicht erreichbar“ da.
 - **Kein Ballast:** Die Treiber liegen in eigenen Seiten. Findet die Suche
-  nichts, sind diese 8 KB gleich wieder frei; die Suche selbst wird mit dem
+  nichts, sind sie gleich wieder frei; die Suche selbst wird mit dem
   Startcode frei.
 
 Grenzen: nur Sektoren zu 512 Byte (sonst Meldung), Platten bis 2 TB (Nummern
 mit 32 Bit; für NVMe kommen 64), kein Umstecken der Platten im
 Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
+
+## SCSI-Controller
+
+Auftrag des Nutzers, 27.12.2026: „SCSI-Controller der 6.x“. Platten und
+CD-Laufwerke daran gehen wie an IDE, auch als Startplatte. Einzustellen ist
+nichts, die Karten findet der Kernel selbst.
+
+| Controller | Bus |
+|---|---|
+| BusLogic MultiMaster (BT-948, BT-958 ...) | PCI |
+| Adaptec AHA-1540/1542, BusLogic BT-54x | ISA |
+| NCR/Symbios/LSI 53C810 bis 53C896 | PCI |
+| Adaptec AIC-78xx und AIC-789x (AHA-2940, 2944, 3940, 2940U2W ...) | PCI |
+| Adaptec AIC-7770 (AHA-2740, 2742) | EISA |
+
+- **Kartenkerne:** Was die Karte kennt, steht in `drivers/chip/` und ist
+  dieselbe Datei wie in der 6.x (`docs/TREIBERKERN.md`). Neu sind nur die
+  Hüllen und eine Schicht darüber, `drivers/scsihost.c`. Die benutzt jetzt
+  auch virtio-scsi.
+- **DMA in den Cache** wie bei VirtIO, bis 64 KB je Auftrag. Der AHA-154x
+  erreicht nur 16 MB. Hat der Rechner mehr, geht nur das, was darüber liegt,
+  über einen Zwischenpuffer von 32 KB; sonst gibt es den Puffer nicht.
+- **Gleichzeitig:** Am AIC-7xxx darf jedes Gerät einen Befehl haben, während
+  ein anderes noch sucht. Die übrigen führen je Karte einen Befehl aus.
+- **Suche am ISA-Bus:** an den sechs üblichen Ports, nach den PCI-Karten und
+  zuerst nur lesend. Der Kernel schreibt erst, wenn die Antwort zu einer
+  solchen Karte passt.
+- **Kein Ballast:** Schicht und Karten liegen je in eigenen Seiten (4 KB, beim
+  AIC 8). Beim Start bleibt nur, was gebraucht wird.
+
+Grenzen: keine Wechselplatten (ZIP, MO; mit Meldung), nur LUN 0, vom zweiten
+Kanal der AHA-2742T weiß der Kernel nichts, BusLogic an VL-Bus und EISA läuft
+im 154x-Modus. Übertragen wird mit 8 oder 16 Bit so, wie es der Kern kann:
+der NCR asynchron. Noch ohne Treiber sind die SCSI-Karten der 6.x, die keinen
+gemeinsamen Kern haben: AIC-6360, AM53C974, NCR 5380, QLogic, AHA-1740 und
+WD33C93.
+
+**Fehler im NCR-Kern:** QEMU stellt SYNCHRONIZE CACHE in die Datenphase, obwohl
+keine Daten kommen, und der Kern brach ab. Damit galt jedes Sichern als
+gescheitert. Ebenso brach er ab, wenn ein Laufwerk weniger schickte als
+angefordert. Beides ist behoben. Die 6.x hat denselben Kern, dort fiel es
+nicht auf, weil sie das Ergebnis des Befehls nicht ansieht.
 
 ## Schreiben
 
@@ -783,6 +828,14 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **SCSI-Controller:** `ATDOS.SYS` hat 177,2 KB (vorher 160,9), weil jede Karte
+  in eigenen Seiten liegt. Ohne SCSI-Karte bleibt davon nichts im Speicher.
+  Mit Karte sind es 8 KB Code (AIC 12) und bis 8 KB für ihre Befehlsblöcke, am
+  AHA-154x mit mehr als 16 MB dazu der Zwischenpuffer. In 86Box (Platten mit
+  voller Busgeschwindigkeit) liest `TEST=DISK` auf dem 486 am 53C810 und am
+  AHA-154xCF 6,7 MB/s, auf dem P3B-F am BT-958D 17,3 und an der AHA-2944UW
+  26,8 MB/s. Neu schreiben auf dem 486 3,9 bis 5,1 MB/s, überschreiben 6,0 bis
+  6,8 MB/s.
 - **FORMAT, LABEL und SYS:** `ATDOS.SYS` bleibt bei 120,3 KB, der Kernel hat
   1,2 KB Code mehr. `FORMAT.EXE` hat 16,3 KB, `SYS.EXE` 20,3 KB, `LABEL.EXE`
   8,3 KB. In 86Box dauert `FORMAT D: /S` (FAT16, 29 MB, ganze
@@ -890,6 +943,22 @@ belegten Seiten durchsucht, jetzt nur die Bereiche des Prozesses. Das
 Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
+
+**SCSI-Controller:** In QEMU (53C895A) Lesen, Schreiben, defekte Sektoren, CD
+und Wechsel, FORMAT und SYS mit Start von der neuen Platte. In 86Box Start von
+der SCSI-Platte, 12 MB von Platte zu Platte und von CD kopieren, FC und CHKDSK;
+danach auf dem Baurechner alles bytegleich und `fsck.fat` ohne Befund:
+
+| Maschine | Karten |
+|---|---|
+| P3B-F, 256 MB | BT-958D, AHA-2944UW, AHA-2940U2W, NCR 53C875 |
+| 486SP3C, 32 MB | NCR 53C810, AHA-154xCF, BT-542B |
+| AIR 54TDP (EISA, i430HX), 64 MB, Start von Diskette | AHA-274x |
+
+`TEST=DISK` und `TEST=WRITE` ohne Fehler an BT-958D, AHA-2944UW, 53C810 und
+AHA-154xCF. Die 6.8 startet mit dem berichtigten NCR-Kern von der Platte und
+kopiert richtig (QEMU). Nicht geprüft: echte Karten, abgelaufene Fristen,
+defekte Sektoren an anderen Karten als dem NCR, zwei Controller zugleich.
 
 **Netz:** `nettest.py` bedient das System über die Tastatur gegen einen
 Webserver und einen Namensdienst auf dem Baurechner: DHCP, erneuern und
@@ -1114,7 +1183,7 @@ Beim Bau der Threads gefunden: Die 486-Prüfung im Lader lässt das
 NT-Flag gesetzt. Mit Threadwechseln im Interrupt führte das zu
 Ausnahme 10 beim `IRET`; `x86/entry.asm` setzt die Flags jetzt zurück.
 
-Nicht geprüft: Proxmox/KVM, AHA-/NCR-SCSI als Startplatte, ein BIOS ohne E820h.
+Nicht geprüft: Proxmox/KVM, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 

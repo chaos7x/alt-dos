@@ -79,16 +79,46 @@ static int pro100(uint32_t dev)
     return 0;
 }
 
+/* SCSI: die Controller, deren Kartenkern in drivers/chip liegt */
+static int scsi(uint32_t loc, uint32_t id)
+{
+    static const uint8_t ncr[] = {      /* 810, 820, 825, 815, 860, 896, 895, */
+        0x01, 0x02, 0x03, 0x04, 0x06, 0x0B, 0x0C, 0x0F, 0x12, 0x8F
+    };                                  /* 875, 895A, 875J */
+    static const uint32_t aic[] = {
+        0x71789004, 0x70789004, 0x72789004, 0x74789004, 0x81789004, 0x80789004,
+        0x82789004, 0x84789004, 0x00109005, 0x00119005, 0x001F9005, 0x00509005,
+        0x00519005, 0x005F9005
+    };
+    unsigned i;
+    if (id == 0x1040104B || id == 0x0140104B) {
+        bl_probe(loc);
+        return PU_SCSI | PU_X54X;
+    }
+    for (i = 0; i < sizeof ncr; i++)
+        if (id == ((uint32_t)ncr[i] << 16 | 0x1000)) {
+            ncr_probe(loc);
+            return PU_SCSI | PU_NCR;
+        }
+    for (i = 0; i < sizeof aic / sizeof *aic; i++)
+        if (id == aic[i]) {
+            aic_probe(loc);
+            return PU_SCSI | PU_AIC;
+        }
+    return 0;
+}
+
 /* ein Geraet: gibt es einen Treiber dafuer? */
 static int offer(uint32_t loc, uint32_t id)
 {
+    int used;
     switch (id) {
     case 0x10011AF4: case 0x10421AF4:   /* alte und neue Schnittstelle */
         vblk_probe(loc);
-        return PU_DISK | PU_VIRTIO;
+        return PU_VIRTIO;
     case 0x10041AF4: case 0x10481AF4:
         vscsi_probe(loc);
-        return PU_DISK | PU_VIRTIO;
+        return PU_SCSI | PU_VIRTIO;
     case 0x10001AF4: case 0x10411AF4:
         vnet_probe(loc);
         return PU_NET | PU_VIRTIO;
@@ -100,10 +130,13 @@ static int offer(uint32_t loc, uint32_t id)
         e100_probe(loc);
         return PU_NET;
     }
+    used = scsi(loc, id);
+    if (used)
+        return used;
     if (pci_read(loc, PCI_CLASS) >> 8 != 0x010601)
         return 0;
     ahci_probe(loc);
-    return PU_DISK;
+    return PU_AHCI;
 }
 
 int pci_init(void)

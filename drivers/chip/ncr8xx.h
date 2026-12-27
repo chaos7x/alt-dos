@@ -10,7 +10,11 @@
  * MSG OUT), dann je nach Phase Befehl, Daten, Status und Meldungen, am
  * Ende ein SCRIPTS-Interrupt. QEMU trennt trotz 80h vor den Daten, dafuer
  * wartet das Programm auf die Wiederauswahl; mitten in den Daten trennt
- * niemand. Asynchron, 8 Bit. Hervorgegangen aus NCR8XX.SYS.
+ * niemand. Liefert das Ziel weniger Daten als erwartet, meldet der Chip
+ * einen Phasenfehler, und das Programm geht bei Status weiter. QEMU laesst
+ * auch Befehle ohne Daten (SYNCHRONIZE CACHE) so lange in DATA IN stehen,
+ * bis sie fertig sind: dort nimmt es Bytes ins Leere ab. Asynchron, 8 Bit.
+ * Hervorgegangen aus NCR8XX.SYS.
  *
  * Ablauf der Huelle:
  *   io, mem, phys, host setzen; nc_reset
@@ -47,6 +51,7 @@ struct ncr {
 #define NC_SXFER    0x05
 #define NC_DSTAT    0x0C
 #define NC_ISTAT    0x14
+#define NC_CTEST3   0x1B
 #define NC_DSP      0x2C
 #define NC_DSPS     0x30
 #define NC_DIEN     0x39
@@ -56,11 +61,13 @@ struct ncr {
 #define NC_SIST1    0x43
 #define NC_STIME0   0x48
 #define NC_RESPID   0x4A
+#define NC_STEST3   0x4F
 
 #define NCI_SRST    0x40                /* ISTAT: Chip zuruecksetzen      */
 #define NCI_SIP     0x02
 #define NCI_DIP     0x01
 #define NCD_SIR     0x04                /* DSTAT: SCRIPTS-Interrupt       */
+#define NCS_MA      0x80                /* SIST0: andere Phase als erwartet */
 #define NCS_STO     0x04                /* SIST1: Auswahl ohne Antwort    */
 
 static void nc_reset(struct ncr *c)     /* nur den Chip, nicht den Bus    */
@@ -152,7 +159,7 @@ static void nc_go(struct ncr *c, struct scsi_req *q)
     nc_op(c, 0, 0x41000000UL | (uint32_t)q->id << 16, nc_at(c, NCL_ERR)); /* SELECT ATN */
     nc_op(c, 1, 0x820B0000UL, nc_at(c, NCL_CMD));   /* JUMP, WHEN COMMAND  */
     nc_op(c, 2, 0x800B0000UL, nc_at(c, q->dir == SCSI_OUT ? NCL_DATA : NCL_BAD)); /* DATA_OUT */
-    nc_op(c, 3, 0x810B0000UL, nc_at(c, q->dir == SCSI_IN ? NCL_DATA : NCL_BAD));  /* DATA_IN */
+    nc_op(c, 3, 0x810B0000UL, nc_at(c, q->dir != SCSI_OUT ? NCL_DATA : NCL_BAD)); /* DATA_IN */
     nc_op(c, 4, 0x830B0000UL, nc_at(c, NCL_ST));    /* STATUS              */
     nc_op(c, 5, 0x870B0000UL, nc_at(c, NCL_MI));    /* MSG_IN              */
     nc_op(c, 6, 0x860B0000UL, nc_at(c, NCL_MO));    /* MSG_OUT             */
@@ -181,6 +188,8 @@ static void nc_go(struct ncr *c, struct scsi_req *q)
     for (i = 0; i < q->ns; i++)                     /* MOVE, DATA_OUT/IN   */
         nc_op(c, NCL_DATA + i, (q->dir == SCSI_OUT ? 0x08000000UL : 0x09000000UL) |
               (q->seg[i].len & 0xFFFFFFUL), q->seg[i].phys);
+    if (!i)                                         /* ins Leere           */
+        nc_op(c, NCL_DATA + i++, 0x09000001UL, NC_PH(c, 15));
     nc_op(c, NCL_DATA + i, NC_JUMP, loop);
 
     c->done = c->ds = c->s0 = c->s1 = 0;
@@ -188,11 +197,27 @@ static void nc_go(struct ncr *c, struct scsi_req *q)
     hw_wr32(c->io, NC_DSP, c->phys);                /* los                 */
 }
 
+/* Das Ziel hat die Daten vorzeitig beendet: weiter mit der Phase, die jetzt
+   gilt. Eine zweite Datenphase waere ein Fehler - sie finge vorn an */
+static void nc_short(struct ncr *c)
+{
+    c->done = c->ds = c->s0 = 0;
+    nc_op(c, 2, 0x800B0000UL, nc_at(c, NCL_BAD));
+    nc_op(c, 3, 0x810B0000UL, nc_at(c, NCL_BAD));
+    hw_wr8(c->io, NC_CTEST3, hw_rd8(c->io, NC_CTEST3) | 0x04);  /* FIFOs   */
+    hw_wr8(c->io, NC_STEST3, hw_rd8(c->io, NC_STEST3) | 0x02);  /* leeren  */
+    hw_wr32(c->io, NC_DSP, nc_at(c, NCL_LOOP));
+}
+
 /* mit gesperrtem Interrupt rufen */
 static uint8_t nc_done(struct ncr *c, struct scsi_req *q)
 {
     if (!c->done && !nc_irq(c))
         return 0;
+    if (c->s0 == NCS_MA && !c->s1 && !c->code && !(c->ds & 0x7F)) {
+        nc_short(c);
+        return 0;
+    }
     if (c->s1 & NCS_STO)
         q->rc = SCSI_NODEV;
     else if (c->code != 1 || (c->s0 & 0x0F)) {

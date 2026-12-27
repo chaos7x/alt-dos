@@ -1,0 +1,220 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - Platten und CD-Laufwerke an SCSI, gleich an welchem Controller
+ * (scsihost.h) */
+#include "scsihost.h"
+
+struct sdisk {
+    struct dmadev m;                    /* muss vorn stehen */
+    struct sdev d;
+};
+
+struct scd {
+    struct cdrom cd;                    /* muss vorn stehen */
+    struct sdev d;
+};
+
+void shost_init(struct shost *h)
+{
+    mutex_init(&h->lock);
+}
+
+void scsi_cdb(struct sdev *d, uint8_t op)
+{
+    memset(d->cdb, 0, sizeof d->cdb);
+    d->cdb[0] = op;
+}
+
+int scsi_cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
+             uint32_t ms)
+{
+    struct dmaseg a = { hal_v2p(d->buf), 18 };
+    uint8_t old[sizeof d->cdb];
+    int r;
+
+    d->key = d->asc = 0;
+    r = d->h->run(d, s, ns, dir, ms);
+    if (r != 2)
+        return r;
+    memcpy(old, d->cdb, sizeof old);    /* der Rufer wiederholt vielleicht */
+    scsi_cdb(d, 0x03);                  /* REQUEST SENSE */
+    d->cdb[4] = 18;
+    memset(d->buf, 0, sizeof d->buf);
+    r = d->h->run(d, &a, 1, S_IN, 3000);
+    memcpy(d->cdb, old, sizeof old);
+    if (r)
+        return -1;
+    d->key = d->buf[2] & 15;
+    d->asc = d->buf[12];
+    return 1;
+}
+
+static void be32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+static uint32_t get32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 |
+           p[3];
+}
+
+static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
+              const struct dmaseg *s, unsigned ns)
+{
+    struct sdev *d = &((struct sdisk *)m)->d;
+    int r, dir = op == D_READ ? S_IN : op == D_WRITE ? S_OUT : S_NONE;
+
+    if (op == D_FLUSH && d->noflush)
+        return 0;
+    scsi_cdb(d, op == D_READ ? 0x28 : op == D_WRITE ? 0x2A : 0x35);
+    be32(d->cdb + 2, lba);
+    d->cdb[8] = (uint8_t)n;             /* maxsec 128 */
+    r = scsi_cmd(d, s, ns, dir, 15000);
+    if (r == 1 && d->key == 6)          /* Rueckmeldung nach einem Reset */
+        r = scsi_cmd(d, s, ns, dir, 15000);
+    if (op == D_FLUSH && r == 1 && d->key == 5) {
+        d->noflush = 1;                 /* kennt den Befehl nicht */
+        r = 0;
+    }
+    m->err = r < 0 ? 0xFF : (uint8_t)(d->key << 4);
+    return r ? -1 : 0;
+}
+
+static int cd_packet(struct cdrom *cd, const uint8_t *p,
+                     const struct dmaseg *s, unsigned ns, uint32_t ms)
+{
+    struct sdev *d = &((struct scd *)cd)->d;
+    int r;
+    memset(d->cdb, 0, sizeof d->cdb);
+    memcpy(d->cdb, p, 12);
+    r = scsi_cmd(d, s, ns, ns ? S_IN : S_NONE, ms);
+    cd->key = d->key;
+    cd->asc = d->asc;
+    return r;
+}
+
+/* Geraet mit eigenem Speicher: seine Sperre */
+static void own(struct sdev *d, const struct sdev *from)
+{
+    d->h = from->h;
+    d->t = from->t;
+    d->l = from->l;
+    mutex_init(&d->own);
+    d->lock = d->h->parallel ? &d->own : &d->h->lock;
+}
+
+static void add_cd(const struct sdev *d, const char *what)
+{
+    static uint8_t count;
+    struct scd *k = kmalloc(sizeof *k);
+    if (!k)
+        return;
+    memset(k, 0, sizeof *k);
+    own(&k->d, d);
+    k->cd.m.lock = k->d.lock;
+    k->cd.m.maxsec = d->h->maxsec;
+    k->cd.m.maxseg = d->h->maxseg;
+    k->cd.packet = cd_packet;
+    ksnprintf(k->cd.m.b.name, sizeof k->cd.m.b.name, "CD SCSI %u", count++);
+    cd_add(&k->cd, what);
+}
+
+static void add_disk(struct sdev *d, uint8_t *buf, const char *what)
+{
+    static uint8_t count;
+    struct dmaseg s = { hal_v2p(buf), 8 };
+    uint64_t n, end = hal_clock() + hal_ms(20000);
+    struct sdisk *k;
+    uint32_t bs;
+    unsigned i;
+    int r;
+
+    for (i = 0; i < 4;) {               /* TEST UNIT READY: Meldungen holen */
+        scsi_cdb(d, 0x00);
+        if (scsi_cmd(d, 0, 0, S_NONE, 5000) != 1)
+            break;
+        if (d->key == 2 && d->asc == 4 && hal_clock() < end)
+            thread_sleep(100);          /* laeuft noch an */
+        else
+            i++;
+    }
+    scsi_cdb(d, 0x25);                  /* READ CAPACITY(10) */
+    if (scsi_cmd(d, &s, 1, S_IN, 5000)) {
+        kprintf("SCSI %u:%u: %s, nicht bereit\n", d->t, d->l, what);
+        return;
+    }
+    n = (uint64_t)get32(buf) + 1;       /* ab 2 TB genau dies */
+    bs = get32(buf + 4);
+    if (bs != 512) {
+        kprintf("SCSI %u:%u: %s, %u Byte je Sektor gehen noch nicht\n", d->t,
+                d->l, what, (unsigned)bs);
+        return;
+    }
+    if (!(k = kmalloc(sizeof *k)))
+        return;
+    memset(k, 0, sizeof *k);
+    scsi_cdb(d, 0x1A);                  /* MODE SENSE(6): schreibgeschuetzt? */
+    d->cdb[2] = 0x3F;                   /* Der Kopf genuegt. Genau so viel */
+    d->cdb[4] = s.len = 4;              /* wie angefordert: der AHA-1542 */
+    r = scsi_cmd(d, &s, 1, S_IN, 5000); /* haelt weniger fuer einen Fehler */
+    k->m.b.ro = !r && buf[2] & 0x80;
+    own(&k->d, d);
+    k->m.lock = k->d.lock;
+    k->m.maxsec = d->h->maxsec;
+    k->m.maxseg = d->h->maxseg;
+    k->m.go = go;
+    ksnprintf(k->m.b.name, sizeof k->m.b.name, "SCSI %u", count++);
+    dma_add(&k->m, n, what);
+}
+
+void scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page)
+{
+    uint8_t *buf = hal_p2v(page);
+    struct dmaseg s = { page, 36 };
+    struct sdev *d = kmalloc(sizeof *d);
+    char what[40];
+    unsigned i;
+
+    if (!d)
+        return;
+    memset(d, 0, sizeof *d);
+    d->h = h;
+    d->t = (uint8_t)t;
+    d->l = (uint8_t)l;
+    memset(buf, 0, 36);
+    scsi_cdb(d, 0x12);                  /* INQUIRY */
+    d->cdb[4] = 36;
+    if (!scsi_cmd(d, &s, 1, S_IN, 5000) && (!buf[0] || buf[0] == 5)) {
+        memcpy(what, buf + 8, 24);
+        for (i = 0; i < 24; i++)
+            if (what[i] < ' ' || what[i] > '~')
+                what[i] = ' ';
+        for (; i && what[i - 1] == ' '; i--)
+            ;
+        what[i] = 0;
+        if (buf[0])
+            add_cd(d, what);
+        else if (buf[1] & 0x80)
+            kprintf("SCSI %u:%u: %s, Wechselplatten gehen noch nicht\n", t, l,
+                    what);
+        else
+            add_disk(d, buf, what);
+    }
+    kfree(d);
+}
+
+void scsi_scan(struct shost *h, unsigned n, unsigned self)
+{
+    uint32_t page = page_alloc();
+    unsigned t;
+    if (page == NOPAGE)
+        return;
+    for (t = 0; t < n; t++)
+        if (t != self)
+            scsi_look(h, t, 0, page);
+    page_free(page);
+}

@@ -369,25 +369,38 @@ int blk_rescan(struct volume *d)
 /* Was kein Geraet gefunden hat, gibt seinen Speicher her */
 static void pci_drivers(int used)
 {
-    extern char __disk_start[], __virtio_start[], __net_start[], __net_end[];
-    if (!(used & PU_DISK))
-        hal_free_image(__disk_start, __virtio_start);
-    if (!(used & PU_VIRTIO))
-        hal_free_image(__virtio_start, __net_start);
-    if (!(used & PU_NET))
-        hal_free_image(__net_start, __net_end);
+    extern char __ahci_start[], __virtio_start[], __scsi_start[], __x54x_start[],
+        __ncr_start[], __aic_start[], __net_start[], __net_end[];
+    static const struct { int bit; const char *lo, *hi; } grp[] = {
+        { PU_AHCI, __ahci_start, __virtio_start },
+        { PU_VIRTIO, __virtio_start, __scsi_start },
+        { PU_SCSI, __scsi_start, __x54x_start },
+        { PU_X54X, __x54x_start, __ncr_start },
+        { PU_NCR, __ncr_start, __aic_start },
+        { PU_AIC, __aic_start, __net_start },
+        { PU_NET, __net_start, __net_end },
+    };
+    unsigned i;
+    for (i = 0; i < sizeof grp / sizeof *grp; i++)
+        if (!(used & grp[i].bit))
+            hal_free_image(grp[i].lo, grp[i].hi);
 }
 
 void blk_init(void)
 {
     uint32_t page, i;
     struct work *w;
-    int log, k, n;
+    int log, k, n, used;
 
     mutex_init(&disk_lock);
     floppy_init();
     ide_init();
-    pci_drivers(pci_init());
+    used = pci_init();
+    if (aha_init())
+        used |= PU_SCSI | PU_X54X;
+    if (aic_eisa())
+        used |= PU_SCSI | PU_AIC;
+    pci_drivers(used);
     geometry();
     page = page_alloc();
     if (page == NOPAGE)

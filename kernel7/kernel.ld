@@ -36,13 +36,29 @@ SECTIONS
     . = ALIGN(4096);
     /* Treiber, die frei werden, wenn es ihre Geraete nicht gibt (blk.c). Die
      * Gruppen bindet build.sh vor */
-    __disk_start = .;
-    .disk : AT(ADDR(.disk) - KBASE) { *grp_disk.o(.text .text.*) } :text
-    .diskd : AT(ADDR(.diskd) - KBASE) { *grp_disk.o(.rodata .rodata.*) } :text
+    __ahci_start = .;
+    .ahci : AT(ADDR(.ahci) - KBASE) { *grp_ahci.o(.text .text.*) } :text
+    .ahcid : AT(ADDR(.ahcid) - KBASE) { *grp_ahci.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __virtio_start = .;
     .virtio : AT(ADDR(.virtio) - KBASE) { *grp_virtio.o(.text .text.*) } :text
     .virtiod : AT(ADDR(.virtiod) - KBASE) { *grp_virtio.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __scsi_start = .;
+    .scsi : AT(ADDR(.scsi) - KBASE) { *grp_scsi.o(.text .text.*) } :text
+    .scsid : AT(ADDR(.scsid) - KBASE) { *grp_scsi.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __x54x_start = .;
+    .x54x : AT(ADDR(.x54x) - KBASE) { *grp_x54x.o(.text .text.*) } :text
+    .x54xd : AT(ADDR(.x54xd) - KBASE) { *grp_x54x.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ncr_start = .;
+    .ncr : AT(ADDR(.ncr) - KBASE) { *grp_ncr.o(.text .text.*) } :text
+    .ncrd : AT(ADDR(.ncrd) - KBASE) { *grp_ncr.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __aic_start = .;
+    .aic : AT(ADDR(.aic) - KBASE) { *grp_aic.o(.text .text.*) } :text
+    .aicd : AT(ADDR(.aicd) - KBASE) { *grp_aic.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __net_start = .;
     .net : AT(ADDR(.net) - KBASE) { *grp_net.o(.text .text.*) } :text

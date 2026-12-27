@@ -27,13 +27,22 @@ unsigned pci_enable(uint32_t loc);
 void ahci_probe(uint32_t loc);          /* [T] */
 void vblk_probe(uint32_t loc);
 void vscsi_probe(uint32_t loc);
+void bl_probe(uint32_t loc);
+void ncr_probe(uint32_t loc);
+void aic_probe(uint32_t loc);
+int  aha_init(void);                    /* [T] ISA und EISA: ohne PCI-Suche, */
+int  aic_eisa(void);                    /* 1 = etwas gefunden */
 void vnet_probe(uint32_t loc);
 void rtl_probe(uint32_t loc);
 void e100_probe(uint32_t loc);
 
 /* pci_init: welche Treiber gebraucht werden, der Rest wird frei */
-#define PU_DISK     1
+#define PU_AHCI     1
 #define PU_NET      2
 #define PU_VIRTIO   4
+#define PU_SCSI     8                   /* scsihost.c */
+#define PU_X54X     16
+#define PU_NCR      32
+#define PU_AIC      64
 
 #endif

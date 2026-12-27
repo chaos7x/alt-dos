@@ -138,7 +138,7 @@ py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8
 py "Schreiben, 486, 2 MB, fsck.fat"     writetest.py voll $W $T/p -cpu 486 -m 2
 py "Schreiben, Pentium II, 256 MB"      writetest.py voll $W $T/p -cpu pentium2 -m 256
 py "Schreiben, defekter Sektor"         writetest.py defekt $W $T/p -cpu 486 -m 8
-for b in blk scsi ahci; do
+for b in blk scsi ahci ncr; do
     py "Schreiben, $b, fsck.fat"            writetest.py voll $W $T/p -bus=$b -m 64
     py "Schreiben, $b, defekter Sektor"     writetest.py defekt $W $T/p -bus=$b -m 16
     py "Lesen, $b, defekte Sektoren"        shelltest.py $T/b $T/p -bus=$b -m 16
@@ -155,12 +155,14 @@ py "Formatierkern, 117 Laufwerke"       fmttest.py $T/fmthost $T/chkhost
 py "FORMAT, LABEL, SYS, 486, 2 MB"      fmtboot.py $T/b -cpu 486 -m 2
 py "FORMAT, LABEL, SYS, UEFI"           fmtboot.py $T/b -uefi -m 128
 py "FORMAT, LABEL, SYS, AHCI"           fmtboot.py $T/b -bus=ahci -m 64
+py "FORMAT, LABEL, SYS, NCR 53C8xx"      fmtboot.py $T/b -bus=ncr -m 16
 py "SETUP, FDISK, 486"                  setuptest.py $T/b -cpu 486 -m 4
 py "SETUP, FDISK, UEFI"                 setuptest.py $T/b -uefi -m 128
 py "SETUP, FDISK, AHCI"                 setuptest.py $T/b -bus=ahci -m 64
 py "Diskette und CD, 486, IDE"          cdtest.py $T/b -cpu 486 -m 4
 py "Diskette und CD, VirtIO-SCSI"       cdtest.py $T/b -bus=scsi -m 64
 py "Diskette und CD, AHCI"              cdtest.py $T/b -bus=ahci -m 64
+py "Diskette und CD, NCR 53C8xx"        cdtest.py $T/b -bus=ncr -m 16
 py "SETUP von CD, 486"                  cdboot.py $T/b -cpu 486 -m 4
 py "SETUP von CD, UEFI, AHCI"           cdboot.py $T/b -uefi -bus=ahci -m 128
 py "SETUP von CD, VirtIO-SCSI, FAT32"   cdboot.py $T/b -bus=scsi --mb=700 -m 64

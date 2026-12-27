@@ -120,8 +120,12 @@ cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe v
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
-grp disk drivers/vblk drivers/vscsi drivers/ahci
-grp virtio drivers/virtio
+grp ahci drivers/ahci
+grp virtio drivers/virtio drivers/vblk drivers/vscsi
+grp scsi drivers/scsihost
+grp x54x drivers/x54x
+grp ncr drivers/ncr8xx
+grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
 grp late config drivers/pci
 ${P}gcc -nostdlib -static -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 \

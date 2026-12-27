@@ -3,7 +3,7 @@
 """Disketten und CDs im laufenden System (QEMU): lesen, schreiben, wechseln,
 herausnehmen, formatieren, Joliet, Rock Ridge und reine ISO-Namen.
 
-  cdtest.py bauverzeichnis [-bus=ide|scsi|ahci] [qemu-Schalter]"""
+  cdtest.py bauverzeichnis [-bus=ide|scsi|ahci|ncr] [qemu-Schalter]"""
 import atexit, os, random, shutil, subprocess, sys, time
 from qemutty import Maschine, anschluss
 
@@ -44,7 +44,8 @@ hd = T + '/hd.img'
 shutil.copy(bau + '/atdos7-hd.img', hd)
 cd = {'ide': ['if=ide,index=2,media=cdrom,id=cd'],
       'ahci': ['if=none,id=cd', 'ide-cd,drive=cd,bus=sata.1'],
-      'scsi': ['if=none,id=cd', 'scsi-cd,drive=cd,bus=s.0,scsi-id=1']}[bus]
+      'scsi': ['if=none,id=cd', 'scsi-cd,drive=cd,bus=s.0,scsi-id=1'],
+      'ncr': ['if=none,id=cd', 'scsi-cd,drive=cd,bus=s.0,scsi-id=6']}[bus]
 v.start('-drive', f'file={hd},{a},format=raw', *dev,
         '-drive', f'file={T}/j.iso,readonly=on,{cd[0]}', *[y for x in cd[1:] for y in ('-device', x)],
         '-drive', f'file={T}/fd1.img,if=floppy,format=raw', *rest)
