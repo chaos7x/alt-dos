@@ -58,6 +58,14 @@ static const u32 IV384[16] = {
     0x67332667UL, 0xffc00b31UL, 0x8eb44a87UL, 0x68581511UL, 0xdb0c2e0dUL, 0x64f98fa7UL, 0x47b5481dUL, 0xbefa4fa4UL
 };
 
+#ifdef CPU386
+/* 6.6: Block mit 32-Bit-Registern (crypt386.asm) */
+void sha512_blk32(u32 *h, const u8 *blk, const u32 *k);
+static void sha512_blk(struct sha512 *c)
+{
+    sha512_blk32(c->h, c->b, K512);
+}
+#else
 #define H(i) w[2 * (i)]
 #define L(i) w[2 * (i) + 1]
 
@@ -149,6 +157,7 @@ static void sha512_blk(struct sha512 *c)
     for (j = 0; j < 16; j += 2)
         add64(&c->h[j], &c->h[j + 1], v[j], v[j + 1]);
 }
+#endif
 
 void sha512_init(struct sha512 *c, int is384)
 {

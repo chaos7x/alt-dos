@@ -1585,6 +1585,38 @@ auf 5.8 (`FAPI_VERSION` 0550h), der Zweig `5.7` ist eingefroren.
 
 Neu in 5.8:
 
+- **SSH, SFTP und SCP** (27.12.2026, Entscheidung des Nutzers; ein
+  SSH-Server kommt auf dem 286 nicht):
+  - `SSH.EXE` und `SFTP.EXE` von main (`apps/ssh.c`, `ed25519.c`, `pki.c`,
+    `task_ssh.c`, `vt.h`); ohne das Fenster von TERMINAL
+    (`apps/wtstub.c` statt `wterm.c`), Empfangspaket 6 KB statt 8 KB
+    (`SSH_MAXDATA`, DGROUP von SFTP).
+  - Neu `SCP.EXE` (`apps/task_scp.c`): `SCP [-r] [-O] [-q] [-v] [-4|-6]
+    [-P Port] Quelle... Ziel`, eine Seite `[Benutzer@]Rechner:Pfad`; `*`
+    und `?` auf beiden Seiten, `-r` für Verzeichnisse. Es läuft über SFTP
+    wie OpenSSH seit 9.0; kann der Server das nicht oder mit `-O`, über
+    das alte Verfahren (`scp -t`/`scp -f`). Namen vom Server, die aus dem
+    Ziel hinausführen, lehnt es ab. Dateizeiten übernimmt es nicht
+    (`-p`). ERRORLEVEL 0, 1 (eine Datei scheiterte), 255 (Verbindung).
+    SFTP und SCP teilen sich den Kern `apps/sftpc.c`.
+  - Rechenkerne in 286-Assembler (`apps/crypt286.asm`, Weiche
+    `CR_ASM286` in `crypto.c` und `pki.c`, nur für diese drei Programme):
+    Feldrechnung, AES, GHASH, lange Zahlen. Mit der C-Fassung dauerte
+    allein die Rechnung der Anmeldung 21 s und GCM schaffte 1,7 KB/s.
+  - Gemessen in 86Box (mr286, 4 MB, NE2000, OpenSSH 9.6), Verbinden bis
+    Anmeldung mit Ed25519-Hostschlüssel: 5,4 s bei 25 MHz, 10,9 s bei
+    12,5 MHz; die Prüfung eines ECDSA- oder RSA-3072-Schlüssels kostet
+    12,5 bzw. 9,9 s (25 MHz) und 25 bzw. 20 s (12,5 MHz) statt 2,5 bzw.
+    4,9 s. OpenSSH trennt nach 120 s ohne Anmeldung (`LoginGraceTime`).
+    Übertragung 15 KB/s bzw. 7 KB/s in beiden Richtungen.
+  - Geprüft: Rechenkerne gegen Referenzwerte (X25519-Kette mit 200
+    Schritten, AES-256-GCM mit 0 bis 595 Byte, 14 Unterschriften mit RSA
+    2048 bis 4096 und P-256, jede auch verfälscht); QEMU gegen OpenSSH
+    mit allen drei Schlüsselarten: Shell, alle SFTP-Befehle außer chmod,
+    SCP hin und her samt Verzeichnissen, Server ohne SFTP, Fehlerfälle,
+    Inhalte gleich, `fsck.fat` sauber; 86Box: SCP mit allen drei
+    Schlüsselarten, 200 KB hin und her gleich.
+  - Alle drei liegen auf Diskette 5.
 - **Fertige 600-MB-Platte als dynamische VHD** (25.12.2026, Wunsch des
   Nutzers, wie main seit 6.6, auch in 5.7): `build/atdos-hd600.vhd`, im Release
   `atdos-vhd.zip` (1219/16/63, FAT16 mit 16-KB-Clustern, Datei rund

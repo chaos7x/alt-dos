@@ -1810,10 +1810,9 @@ IRQ, ISA-Karte in QEMU geprüft). Offen: `apps/task_calc.c` hängt auch hier bei
 „3 + ( =“ und teilt durch sehr große Zahlen falsch (`key`, `ndiv`);
 `gui/clipbrd` nur, falls das Zubehör übernommen wird (Text über 64 KB).
 (280) offen – SSH und Telnet im Fenster von TERMINAL (main 4a3d9b49), nur
-falls das Zubehör übernommen wird: `apps/wterm.c`, `-W` in `apps/ssh.c`,
-`task_ssh.c`, `task_telnet.c`, `vt.h`, `task_terminal.c`. Reiner
-FAPI-Code (Named Pipes), auf dem 286 nicht gebaut; der Schlüsseltausch
-dauert dort deutlich länger.
+falls das Zubehör übernommen wird: `apps/wterm.c` (hier steht dafür
+`apps/wtstub.c`), `task_telnet.c`, `task_terminal.c`; `wterm.c` braucht
+DosQNmPipeState, das 5.x nicht hat. SSH selbst siehe (291).
 (281) offen, zu prüfen – Kernelsegmente gehen aus (main 5b8b2655, `NKSEG`
 64): bei vielen Treibern mit PROCFS `KSEG` nachsehen, ob hier noch Plätze
 frei sind; feste Selektoren in kern.h, start.asm, build.sh.
@@ -1873,6 +1872,11 @@ nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
 `apps/pcinames.h`, `nls/en/task_msd.po`. Prüfen: PROC_INFO/NET_IFINFO auf
 5.x, `WIN16.DLL`-Zeile (dort steckt Win16 in GUI.EXE), Platz auf den
 Disketten.
+(291) erledigt 27.12.2026 (nur 5.8) – SSH, SFTP und neu SCP (`docs/VERSIONEN.md`
+„SSH, SFTP und SCP“). Eigen auf 5.x: `apps/crypt286.asm` mit der Weiche
+`CR_ASM286` in `crypto.c`/`pki.c`, `SSH_MAXDATA` 6144, `apps/wtstub.c`.
+`apps/sftpc.c`, `task_scp.c` und das umgebaute `task_sftp.c` sind für beide
+Linien gedacht. Kein SSH-Server auf dem 286 (Entscheidung des Nutzers).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

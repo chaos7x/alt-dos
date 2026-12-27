@@ -193,7 +193,7 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys ctldesk cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet ssh sftp scp sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -206,7 +206,14 @@ wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
 wcc $CFLAGS -fo=$B/tlsstub.o apps/tlsstub.c    # CURL ohne TLS
 wcc $CFLAGS -fo=$B/tz.o apps/tz.c              # Zeitzone (SNTP, NET TIME)
 wcc $CFLAGS -fo=$B/crypto.o apps/crypto.c      # SHA-256, HMAC, AES-GCM (SMB)
+wcc $CFLAGS -DCR_ASM286 -fo=$B/crypto_a.o apps/crypto.c  # dasselbe mit den 286-Kernen (SSH)
+nasm -f obj apps/crypt286.asm -o $B/crypt286.o  # X25519, Ed25519, AES, GHASH in 286-Assembler
 wcc $CFLAGS -fo=$B/sha512.o apps/sha512.c      # SHA-512 (SMB 3.1.1)
+wcc $CFLAGS -DCR_ASM286 -fo=$B/pki.o apps/pki.c            # RSA, ECDSA (Hostschluessel von SSH)
+wcc $CFLAGS -fo=$B/ed25519.o apps/ed25519.c    # Ed25519-Pruefung (SSH)
+wcc $CFLAGS -DSSH_MAXDATA=6144 -fo=$B/ssh.o apps/ssh.c            # SSH-2-Client (SSH, SFTP, SCP)
+wcc $CFLAGS -fo=$B/sftpc.o apps/sftpc.c        # SFTP-Kunde (SFTP, SCP)
+wcc $CFLAGS -fo=$B/wtstub.o apps/wtstub.c      # SSH ohne Fenster von TERMINAL (nur main)
 wcc $CFLAGS -fo=$B/smb3c.o apps/smb3c.c        # AES-CMAC/CCM, KDF (SMB 3)
 wcc $CFLAGS -fo=$B/rnd.o apps/rnd.c            # Zufall (FAPI_RANDOM gehasht)
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
@@ -254,6 +261,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Pruefolge (EMU387, aus main)
     case " $GUIAPPS " in *" $t "*) U="$U file $B/atgui.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/lzx.o"
+    case " ssh sftp scp " in *" $t "*) U="$U file $B/ssh.o file $B/ed25519.o file $B/pki.o file $B/sha512.o file $B/rnd.o file $B/crypto_a.o file $B/crypt286.o" ;; esac
+    [ $t = ssh ] && U="$U file $B/wtstub.o"
+    case " sftp scp " in *" $t "*) U="$U file $B/sftpc.o" ;; esac
     [ $t = curl ] && U="$U file $B/tlsstub.o"          # kein TLS auf dem 286
     [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o"
     case " domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
@@ -286,7 +296,7 @@ nasm -f bin tools/stub.asm -o $B/stub.bin
 BINDAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat more find grep less sort fc comp cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics mousetst fputest xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup"
+LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli sftp scp diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
 # include/fx.h, mkfx --res; Wunsch des Nutzers, wie main 0dbbc38):
@@ -729,6 +739,8 @@ add_extra "$B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE" "DOS/"
 add_extra "gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC" "DOS/MDOS/"
 # OS/2-1.x-Schicht (Rueckport main 6.7, Merkliste (124)-(128))
 add_extra "$O2DLLS" "DOS/SYSTEM/"
+# SSH, SFTP und SCP (Rueckport von main, 27.12.2026): letzte Diskette, dort ist Platz
+add_extra "$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe SCP.EXE" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
