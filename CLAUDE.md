@@ -40,7 +40,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.7 fertig (Zweig `6.7`, Release `v6.7`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
+## Aktueller Stand: AT-DOS 6.7.1 fertig (Zweig `6.7`, Release `v6.7.1`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -59,10 +59,10 @@ bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
-Seit 26.12.2026 steht dort **6.7.1 zur Prüfung**: ein Push baut nur die
-Testfassung `test-6.7.1`, `v6.7` bleibt unverändert die neueste, Freigabe
-erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
-`cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
+**6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
+auf `6.7` baut das Release `v6.7.1` (neueste) neu, `v6.7` bleibt stehen.
+Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
+als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
 `--latest=false` eintragen (`docs/VERSIONEN.md`).
 

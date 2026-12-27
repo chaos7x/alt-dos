@@ -35,8 +35,8 @@ Windows NT 3.51 und die Diagnose (`SYSINFO.EXE`, `docs/GUI-NATIV.md`
 (FreeCell, WinImage, SPlot, TechGraf samt OLE und NCSA Mosaic laufen, dazu das RTF-Textfeld `RICHED32.DLL` sowie Listen und Bäume wie Windows 95 in `COMCTL32.DLL`, `docs/WIN32S.md`), und Borland Pascal 7.0 und
 Borland C++ 3.1 laufen in der DOS-Box (`docs/DOSBOX.md`).
 
-AT-DOS 6.7.1 zur Prüfung (Entscheidung des Nutzers, 26.12.2026: „Ja, auch
-5.7.1“): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
+AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
+5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
 Funktionen: 295164d0 lange Namen bei knappem Speicher, 2dbe8892 Textfelder
 (mit etwa zehn offenen Notizen stand die Oberfläche), 6cbfcbe9 COM1–COM4
 über den Interrupt, 7c9d3f26, 125d0ffa, 8d6152d5, 8d332a8f; nur in Teilen
@@ -45,15 +45,15 @@ Funktionen: 295164d0 lange Namen bei knappem Speicher, 2dbe8892 Textfelder
 (`PolyPolygon`), 46fcb877 (`nFilterIndex`); CLI/STI in Win16-Programmen
 eigens in `ne_cmos`. Die Druckmodule liegen auf Diskette 6, Diskette 3 war
 voll. Nicht enthalten: neues Zubehör, Win32, neue Treiber, der Umbau für
-Borland und StarOffice. Ein Push auf `6.7` baut per CI nur noch die
-Testfassung `test-6.7.1` (Vorabversion); `v6.7` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text:
+Borland und StarOffice. Quellen wie Testbuild 2723
+(2664f2e1), danach nur CI und Doku. Ein Push auf `6.7` baut per CI das
+Release `v6.7.1` (neueste, löscht `test-6.7.1`); `v6.7` bleibt stehen. Text:
 `docs/releases/6.7.1.md`. Geprüft: QEMU (Win16-Testreihe mit 16 und 256
 Farben ohne neue Abweichung; zwölf Notizen: 6.7 bleibt stehen, 6.7.1
 nicht; `START GUI` mit 4 MB) und 86Box – 386DX/40 4 MB (12.000 Zeichen mit
 9.600 Baud ohne Verlust, 6.7 verliert dabei 30) und P3B-F, Oberfläche auf
 beiden. Dieselben Behebungen für den 286: 5.7.1 (`docs/VERSIONEN.md` auf
-`5.x`), Testfassung `test-5.7.1`.
+`5.x`), Release `v5.7.1`.
 
 AT-DOS 5.7 freigegeben (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `5.7`, Release `v5.7` (`--latest=false`), Einzelheiten in
