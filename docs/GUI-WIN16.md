@@ -6448,3 +6448,58 @@ schneidet „Page 1 of 1“ ab, unsere Systemschrift ist etwas breiter.
 Geprüft in QEMU (alles oben; das Setup nach der letzten Änderung bis
 Diskette 2, Win16-Testreihe mit 16 Farben 0 ungeklärt) und in 86Box
 (386DX/40, 4 MB: Start, Schreiben, Speichern).
+
+## Visual Basic 4.0 (6.8, 27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (Professional, CD), 16-Bit-Fassung
+`SETUP\SETUP16.EXE`: Setup „Complete“, Entwicklungsumgebung, Formular mit
+Code, Start in der Umgebung, übersetzte EXE, alle 36 Beispiele, eigene
+Steuerelemente (VBX und 16-Bit-OCX), OLE-Automatisierung zwischen zwei
+VB-Programmen, Jet/DAO (VISDATA mit SQL auf BIBLIO.MDB). Behoben:
+
+- **Task-Handles sind Selektoren** (`th_out` in `gui/thelp.c`, `th_in` in
+  `gui/user2.c`): Unter Windows ist ein HTASK der Selektor der Task-Tabelle
+  (TDB). Microsofts COMPOBJ liest darin, bei uns war er eine kleine Zahl
+  und das gab #GP. Jetzt liegt je Task ein Abbild der TDB bereit, mit den
+  Feldern, die Windows 3.11 zeigt (Kennung „TD“ bei FAh, Name bei F2h,
+  Module 1Ch/1Eh, PSP 60h). **Regel**: innen Task + 1, nach außen `th_out`,
+  von außen `th_in` (nimmt beides). `mmio.c` und `mci.c` liegen in GUI.EXE
+  und geben weiter die Zahl aus. `GetCurrentTask` liefert nie 0, auch nicht
+  in LibEntry einer importierten DLL (OC25.DLL stürzte daran ab).
+- **OLE erst geladen, wenn es jemand benutzt** (`ole_loaded`,
+  `gui/krnl.c`): `GetModuleHandle("OLE2")` ist 0, solange kein laufendes
+  Modul es importiert oder geladen hat. Das Setup verweigerte sonst die
+  Arbeit („OLE 2.0 DLL's running“).
+- **WinExec mit Teilpfad** (`we_rel`): „SETUP\SETUP16.EXE“ wird auch neben
+  dem Aufrufer gesucht. Programm-Manager und Datei-Manager starten ein
+  Programm ohne eigenes Arbeitsverzeichnis in seinem Verzeichnis.
+- **Kombinationsfeld** (`gui/combo.c`): Es meldet sich eine neue Auswahl
+  selbst als WM_COMMAND mit LBN_SELCHANGE, wie Windows; die Umgebung
+  wartete beim Start endlos darauf. Links, Rechts, Pos1 und Ende gehören
+  dem Eingabefeld.
+- **Stapelzugabe** (`gui/w16ldr.c`) nur für Programme mit kleinem Stapel.
+  Übersetzte VB-Programme bringen 40.000 Byte mit, kamen mit der Zugabe
+  über 64 KB und stürzten ab.
+- **WM_SYSCHAR** geht immer als SC_KEYMENU weiter, auch ohne eigenes Menü:
+  Alt+F aus einem Formular öffnet das Menü des Hauptfensters.
+- **SetMenu** schickt die Lagemeldungen wie Windows, und die Kinder rücken
+  mit der Arbeitsfläche (`win_move`). Formulare mit Menü standen eine
+  Menüzeile zu hoch.
+- **Lesen über 64 KB** (`f_rwx`): `_lread`, `_lwrite` und INT 21h 3Fh/40h
+  laufen über die Grenze eines Selektors, wenn der Block weitergeht. ATM
+  meldete sonst „Too many files“.
+- **CreateBitmap mit 4 Ebenen** liest die Bits ebenenweise wie
+  `GetBitmapBits`; die Flaggen in ATM hatten falsche Farben.
+
+Kein Fehler von AT-DOS, unter Windows 3.11 ebenso: schwarzes Codefenster,
+„Can't find project or library“ (THINGTST, DLGTEST) und Fehler 429
+(GRAVTEST ohne laufendes GRAVITY). BIBLIO erwartet `C:\VB` als
+aktuelles Verzeichnis. Offen, nur Optik: In WINSEEK bricht „Search
+Criteria:“ um, unsere Systemschrift ist etwas breiter.
+
+Die 32-Bit-Fassung läuft in der 6.8 nicht: `docs/WIN32S.md` „Visual Basic
+4.0 (32 Bit)“.
+
+Geprüft in QEMU; Win16-Testreihe (16 Farben) 0 ungeklärt, auch in Bochs,
+das anders als QEMU Nullselektoren und Zugriffsrechte streng prüft;
+Win32-Reihe wie zuvor. Kein Lauf in 86Box, reine Programmlogik.

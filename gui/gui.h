@@ -222,6 +222,10 @@ void th_drop_task(int t);
 void th_drop_sel(WORD sel);
 void th_set_parent(int t, int p);
 WORD th_parent(int t);
+extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
+WORD th_in(WORD h);                     /* HTASK -> Task + 1 (user2.c)     */
+WORD th_out(WORD n);                    /* Task + 1 -> HTASK (thelp.c)    */
+WORD win_task(HWND h);                  /* Fenster -> Task + 1            */
 /* print.c: Drucker (docs/GUI-WIN16.md "Drucken") */
 short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Drucker */
 void  prn_del(HDC h);                        /* DeleteDC */
@@ -270,6 +274,8 @@ struct w16mod {
                                    Windows (NE-Kopf im Speicher), hModule */
     WORD  pmdb;                 /* sonst: Moduldatenbank erst bei Bedarf
                                    (GlobalLock(hModule), w16_pmdb)     */
+    BYTE  ole;                  /* importiert OLE 2 (GetModuleHandle)   */
+    WORD  expver;               /* verlangte Windows-Version (NE 3Eh)   */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);

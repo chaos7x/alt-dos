@@ -1178,7 +1178,7 @@ DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
         ;
     if (i < NHK && proc) {
         hk[i].id = id;
-        hk[i].task = task;
+        hk[i].task = th_in(task);
         hk[i].own = (WORD)(cur_task + 1);
         hk[i].proc = proc;
         hk[i].h = ++hk_seq;
@@ -1385,7 +1385,7 @@ BOOL hook_cbt(short code, WORD wp, DWORD lp)
 #define HCBT_QS 2
 #define WM_QUEUESYNC 0x0023
 DWORD API GetTickCount(void);
-WORD API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 void API GetCursorPos(POINT FAR *p);
 extern WORD rg_ss, rg_sp;
 void rg_keybd(void);
@@ -1423,7 +1423,7 @@ BOOL hook_jr_due(int t)
     HWND a = GetActiveWindow();
     if (jc_n && rec_task() == t && jnl_hook_more())
         return 1;
-    return jp_n && (!a || GetWindowTask(a) == (WORD)(t + 1)) &&
+    return jp_n && (!a || win_task(a) == (WORD)(t + 1)) &&
            (long)(GetTickCount() - jr_due) >= 0;
 }
 

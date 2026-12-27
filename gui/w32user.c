@@ -24,7 +24,7 @@ LONG  API SetClassLong(HWND h, short i, LONG v);
 WORD  API GetClassWord(HWND h, short i);
 WORD  API SetClassWord(HWND h, short i, WORD v);
 short API GetClassName(HWND h, LPSTR s, short n);
-WORD  API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 struct wpl { WORD len, flags, show; POINT mn, mx; RECT nr; };
 BOOL  API GetWindowPlacement(HWND h, struct wpl FAR *p);
 BOOL  API SetWindowPlacement(HWND h, const struct wpl FAR *p);
@@ -296,7 +296,7 @@ static DWORD __far __cdecl u_RemoveProp(DWORD h, DWORD s)
 }
 static DWORD __far __cdecl u_GetWindowThreadProcessId(DWORD h, DWORD p)
 {
-    DWORD t = GetWindowTask(LOWORD(h));
+    DWORD t = win_task(LOWORD(h));
     DWORD g = t ? PROG((WORD)t - 1) + 1 : 0;
     if (p)
         PUT(p, &g, 4);

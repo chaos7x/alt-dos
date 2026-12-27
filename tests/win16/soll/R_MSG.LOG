@@ -362,4 +362,20 @@ USER.Seq.Kakt.8.danach Fokus=0 Capture=0 Aktiv=P
 USER.NcAct.SetActive.X "Y(0) X,0 X(1) Y,0"
 USER.NcAct.SetFocus.Y "X(0) Y,0 Y(1) X,0"
 USER.NcAct.Destroy.Y "Y(0) X,0 X(1) Y,0"
+USER.Vb.Combo0.ab "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo0.ende "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo0.e "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo0.e.gleich "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo1.ab "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo1.ende "-"
+USER.Vb.SysChar.f "E:SYSCOMMAND(F100/66)"
+USER.Vb.SysChar.leer "E:SYSCOMMAND(F100/20)"
+USER.Vb.SetMenuWeg.an "46 83 47 03 05"
+USER.Vb.SetMenuWeg.an.Kind 1E000A
+USER.Vb.SetMenuWeg.ab "46 83 47 03 05"
+USER.Vb.SetMenuWeg.ab.Kind 1E000A
+USER.Vb.SetMenuDa.an "46 83 47 03 05"
+USER.Vb.SetMenuDa.an.Kind 1E000A
+USER.Vb.SetMenuDa.ab "46 83 47 03 05"
+USER.Vb.SetMenuDa.ab.Kind 1E000A
 # Ende

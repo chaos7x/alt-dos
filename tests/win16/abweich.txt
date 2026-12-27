@@ -99,3 +99,5 @@ GDI.TT.13i.gm.67 frei wie GDI.TT.40.gb.41.sum
 GDI.TT.13i.gb.57.sum frei wie GDI.TT.40.gb.41.sum
 GDI.TT.13i.gb.57.hex frei wie GDI.TT.40.gb.41.sum
 GDI.TT.matrix.breit frei Masse mit Matrix (2, 0, 0, 1): Windows legt links 2 Punkte Rand dazu
+USER.Vb.SetMenuWeg.an frei WM_SIZE an ein nie gezeigtes Fenster kommt bei AT-DOS erst mit ShowWindow
+USER.Vb.SetMenuWeg.ab frei wie USER.Vb.SetMenuWeg.an

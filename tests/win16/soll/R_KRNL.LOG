@@ -105,6 +105,11 @@ KERNEL.File._lread.4 4
 KERNEL.File._lread.text "0123"
 KERNEL.File._lread.eof 0
 KERNEL.File._lwrite.ro 65535
+KERNEL.File.64K.lesen 10
+KERNEL.File.64K.vor 33323130
+KERNEL.File.64K.nach 39383736
+KERNEL.File.64K.schreiben 10
+KERNEL.File.64K.datei "45Z789"
 KERNEL.File._lopen.fehlt -1
 KERNEL.File.OpenFile.exist ja
 KERNEL.File.OpenFile.exist.err 0
@@ -214,4 +219,13 @@ TOOLHELP.NotifyRegister.doppelt nein
 TOOLHELP.WinExec ja
 TOOLHELP.NotifyUnRegister ja
 TOOLHELP.Folge "L1d L2c S11 X0 "
+KERNEL.Module.GetModuleHandle.OLE2 0
+KERNEL.Module.GetModuleHandle.COMPOBJ 0
+KERNEL.Tdb.Kennung 4454
+KERNEL.Tdb.PDB ja
+KERNEL.Tdb.Instanz ja
+KERNEL.Tdb.Modul ja
+KERNEL.Tdb.Version 300
+KERNEL.Tdb.Name "R_KRNL"
+KERNEL.Tdb.PSP 20CD
 # Ende

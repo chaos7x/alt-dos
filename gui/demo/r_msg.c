@@ -1221,6 +1221,124 @@ static void t_ncact(HINSTANCE hi)
     DestroyWindow(na_w[0]); pump();
 }
 
+/* Zwei Wege, auf denen Visual Basic 4.0 an seine Fenster kommt:
+   Vb.Combo*: eine Taste an das (verborgene) Kombinationsfeld meldet sich
+   erst bei ihm selbst mit dem Fenster der Liste, dann beim Elternteil;
+   Vb.SysChar*: WM_SYSCHAR wird auch ohne Menue zu SC_KEYMENU */
+static char vb_buf[200];
+static HWND vb_c;
+static WNDPROC vb_old;
+static void vb_add(char w, UINT m, WPARAM p, LPARAM l)
+{
+    char b[48];
+    if (m == WM_COMMAND)
+        wsprintf(b, "%s%c:COMMAND(%u/%u%s)", (LPSTR)(vb_buf[0] ? " " : ""), w, p, HIWORD(l),
+                 (LPSTR)((HWND)LOWORD(l) == vb_c ? "/Feld" : IsWindow((HWND)LOWORD(l)) ? "/Liste" : ""));
+    else
+        wsprintf(b, "%s%c:SYSCOMMAND(%X/%lX)", (LPSTR)(vb_buf[0] ? " " : ""), w, p, l);
+    if (lstrlen(vb_buf) + lstrlen(b) < sizeof(vb_buf))
+        lstrcat(vb_buf, b);
+}
+LRESULT CALLBACK __export VbSub(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_COMMAND)
+        vb_add('K', m, w, l);
+    return CallWindowProc((FARPROC)vb_old, h, m, w, l);
+}
+static int vb_all;
+LRESULT CALLBACK __export VbProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (vb_all && (m == WM_SIZE || m == WM_MOVE || m == WM_WINDOWPOSCHANGED ||
+                   m == WM_WINDOWPOSCHANGING || m == WM_NCCALCSIZE)) {
+        char t[12];
+        wsprintf(t, vb_buf[0] ? " %02X" : "%02X", m);
+        if (lstrlen(vb_buf) + 4 < sizeof(vb_buf))
+            lstrcat(vb_buf, t);
+    }
+    if (m == WM_COMMAND)
+        vb_add('E', m, w, l);
+    if (m == WM_SYSCOMMAND) {
+        vb_add('E', m, w, l);
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void vb_end(LPCSTR k) { lg_str(k, vb_buf[0] ? vb_buf : "-"); vb_buf[0] = 0; }
+/* Lage des Kindes in der Arbeitsflaeche */
+static void vb_pos(LPSTR k, HWND p, HWND q)
+{
+    RECT r;
+    GetWindowRect(q, &r);
+    ScreenToClient(p, (POINT FAR *)&r);
+    lstrcat(k, ".Kind");
+    lg_hex(k, MAKELONG(r.left, r.top));
+}
+static void t_vb(HINSTANCE hi)
+{
+    static WNDCLASS c;
+    static const DWORD st[2] = { CBS_DROPDOWNLIST, CBS_DROPDOWN };
+    HWND p;
+    FARPROC f;
+    int i;
+    char k[24];
+    c.lpfnWndProc = VbProc;
+    c.hInstance = hi;
+    c.lpszClassName = "RVb";
+    RegisterClass(&c);
+    lg_group("USER.Vb");
+    p = CreateWindow("RVb", "v", WS_OVERLAPPEDWINDOW, 20, 20, 200, 160, NULL, NULL, hi, NULL);
+    f = MakeProcInstance((FARPROC)VbSub, hi);
+    for (i = 0; i < 2; i++) {
+        vb_c = CreateWindow("COMBOBOX", "", WS_CHILD | WS_VSCROLL | st[i], 5, 5, 120, 80,
+                            p, (HMENU)300, hi, NULL);
+        SendMessage(vb_c, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"eins");
+        SendMessage(vb_c, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"zwei");
+        vb_old = (WNDPROC)SetWindowLong(vb_c, GWL_WNDPROC, (LONG)f);
+        vb_buf[0] = 0;
+        SendMessage(vb_c, WM_KEYDOWN, VK_DOWN, 1);
+        wsprintf(k, "Combo%d.ab", i); vb_end(k);
+        SendMessage(vb_c, WM_KEYDOWN, VK_END, 1);
+        wsprintf(k, "Combo%d.ende", i); vb_end(k);
+        if (!i) {
+            SendMessage(vb_c, WM_CHAR, 'e', 1);
+            vb_end("Combo0.e");
+            SendMessage(vb_c, WM_CHAR, 'e', 1);
+            vb_end("Combo0.e.gleich");
+        }
+        DestroyWindow(vb_c);
+        vb_c = 0;
+        vb_buf[0] = 0;
+    }
+    DefWindowProc(p, WM_SYSCHAR, 'f', 0x20000001L); vb_end("SysChar.f");
+    DefWindowProc(p, WM_SYSCHAR, ' ', 0x20000001L); vb_end("SysChar.leer");
+    DestroyWindow(p);
+    FreeProcInstance(f);
+    /* SetMenu nach dem Anlegen der Kindfenster (Formulare von VB) */
+    for (i = 0; i < 2; i++) {
+        HWND q;
+        HMENU m = CreateMenu();
+        static const LPSTR nm[2] = { "Weg", "Da" };
+        AppendMenu(m, MF_STRING, 100, "Punkt");
+        p = CreateWindow("RVb", "v", WS_OVERLAPPEDWINDOW | (i ? WS_VISIBLE : 0), 20, 20, 200, 160,
+                         NULL, NULL, hi, NULL);
+        q = CreateWindow("BUTTON", "q", WS_CHILD | WS_VISIBLE, 10, 30, 40, 20, p, (HMENU)7, hi, NULL);
+        UpdateWindow(p);
+        vb_buf[0] = 0;
+        vb_all = 1;
+        SetMenu(p, m);
+        vb_all = 0;
+        wsprintf(k, "SetMenu%s.an", nm[i]); vb_end(k);
+        vb_pos(k, p, q);
+        vb_all = 1;
+        SetMenu(p, NULL);
+        vb_all = 0;
+        wsprintf(k, "SetMenu%s.ab", nm[i]); vb_end(k);
+        vb_pos(k, p, q);
+        DestroyWindow(p);
+        DestroyMenu(m);
+    }
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1415,6 +1533,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_verst(hi);
     t_kweg(hi);
     t_ncact(hi);
+    t_vb(hi);
     lg_close();
     return 0;
 }

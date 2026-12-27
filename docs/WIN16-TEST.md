@@ -1997,6 +1997,20 @@ und `USER.NcAct.*` (lParam von WM_NCACTIVATE); R_CTL
 (Bestandsschriften, Breiten gewollt anders, `abweich.txt`). Ursachen in
 `docs/GUI-WIN16.md` „StarOffice 4.0 und WordPerfect 6.0“.
 
+### Funde aus Visual Basic 4.0 (27.12.2026, 6.8)
+
+Neue Fälle, Sollwerte aus Windows 3.11: R_KRNL `KERNEL.Tdb.*` (Task-Handle
+als Selektor der TDB), `GetModuleHandle` für OLE2/COMPOBJ und `File.64K.*`
+(Lesen über die Selektorgrenze); R_MSG `USER.Vb.*` (Kombinationsfeld,
+WM_SYSCHAR ohne Menü, SetMenu); R_GDI `BmBits.neu.Punkte`. Gewollt anders:
+WM_SIZE nach `SetMenu` an ein nie gezeigtes Fenster (`abweich.txt`).
+Ursachen in `docs/GUI-WIN16.md` „Visual Basic 4.0“.
+
+Die Reihe läuft auch in Bochs (Paket der Distribution, Abbild als Platte,
+`w16ref.img` als Diskette). Das lohnt sich bei allem, was mit Selektoren
+arbeitet: QEMU liest über einen Nullselektor ab Adresse 0, Bochs meldet
+wie die echte CPU #GP.
+
 ## Lücken bis zur 6.8 (27.12.2026, Wunsch des Nutzers)
 
 Vorgehen: Importe der vorhandenen Programme (`w16cov.py --ne`) gegen die

@@ -510,7 +510,7 @@ WORD API GetTaskDS(void) { return cur_task >= 0 ? wt[cur_task].hinst : 0; }
 WORD API GetTaskQueue(WORD task)
 {
     if (!task)
-        task = cur_task + 1;
+        task = th_out(cur_task + 1);
     return task;                                /* Schlange = Task        */
 }
 WORD API SetTaskQueue(WORD task, WORD q) { (void)task; (void)q; return 0; }
@@ -518,6 +518,7 @@ WORD API GetTaskQueueDS(void) { return gui_ds; }
 WORD API GetTaskQueueES(void) { return gui_ds; }
 void API PostEvent(WORD task)
 {
+    task = th_in(task);
     if (task && task <= NWT && wt[task - 1].used)
         wt[task - 1].waiting = 0;
 }

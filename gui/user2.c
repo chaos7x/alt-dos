@@ -9,6 +9,28 @@
 #include "gui.h"
 #include "../include/guiproto.h"
 
+/* HTASK ist wie unter Windows der Selektor der Task-Tabelle (TDB, th_out in
+   thelp.c); innen rechnen wir mit Task + 1. Nimmt beides, 0 bleibt 0,
+   Unbekanntes wird FFFFh */
+WORD __far tdb_sel[NWT + 1];
+WORD th_in(WORD h)
+{
+    WORD i;
+    if (h <= NWT + 1)
+        return h;
+    for (i = 0; i <= NWT; i++)
+        if (tdb_sel[i] && (tdb_sel[i] | 7) == (h | 7))
+            return i + 1;
+    return 0xFFFF;
+}
+
+/* Task + 1 zum Fenster; GetWindowTask selbst: thelp.c */
+WORD win_task(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    return w && w->task >= 0 ? w->task + 1 : 0;
+}
+
 /* Fenstertabelle vergroessern: Fenster, Texte und Fensterbytes stehen in
    drei Segmenten, die in Schritten wachsen (bis 6.6 fest 96 Fenster fuer
    alle Programme, danach fehlten Knoepfe). SEG_REALLOC laesst den
@@ -114,10 +136,10 @@ LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n)
    Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:
    Excel und PowerPoint); ohne Fenster oder ohne aktives Programm ja */
 HWND API GetActiveWindow(void);
-WORD API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 short user_palfg(HWND h)
 {
-    WORD a = GetWindowTask(GetActiveWindow()), t = GetWindowTask(h);
+    WORD a = win_task(GetActiveWindow()), t = win_task(h);
     return !a || !t || a == t;
 }
 
@@ -1457,6 +1479,7 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 {
     short i, n = en_top(en_list);
+    task = th_in(task);
     for (i = 0; i < n; i++) {
         struct wnd FAR *w = wptr(en_list[i]);
         if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))

@@ -251,6 +251,25 @@ static void t_file(void)
     lg_num("_lread.eof", _lread(f, b, 4));
     lg_num("_lwrite.ro", _lwrite(f, "x", 1));
     _lclose(f);
+    {                                           /* ueber die 64-KB-Grenze */
+        HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 0x20000L);
+        BYTE FAR *q = (BYTE FAR *)GlobalLock(g);
+        BYTE FAR *q2 = (BYTE FAR *)MAKELP(HIWORD((DWORD)q) + 8, 0);
+        HFILE f2 = _lopen(fn, OF_READWRITE);
+        lg_num("64K.lesen", _lread(f2, (LPSTR)MAKELP(HIWORD((DWORD)q), 0xFFFA), 10));
+        lg_hex("64K.vor", *(DWORD FAR *)MAKELP(HIWORD((DWORD)q), 0xFFFA));
+        lg_hex("64K.nach", *(DWORD FAR *)q2);
+        q2[0] = 'Z';
+        _llseek(f2, 0, 0);
+        lg_num("64K.schreiben", _lwrite(f2, (LPSTR)MAKELP(HIWORD((DWORD)q), 0xFFFA), 10));
+        _llseek(f2, 4, 0);
+        n = _lread(f2, b, 6);
+        b[n > 0 ? n : 0] = 0;
+        lg_str("64K.datei", b);
+        _lclose(f2);
+        GlobalUnlock(g);
+        GlobalFree(g);
+    }
     lg_num("_lopen.fehlt", _lopen("Z:\\NIX\\NIX.DAT", OF_READ));
     f = OpenFile(fn, &of, OF_EXIST);
     lg_yes("OpenFile.exist", f != HFILE_ERROR);
@@ -543,6 +562,9 @@ static void t_mod(HINSTANCE hi)
     lg_yes("GetModuleHandle.KERNEL", k != 0);
     lg_yes("GetModuleHandle.kernel", GetModuleHandle("kernel") == k);
     lg_num("GetModuleHandle.fehlt", GetModuleHandle("R_NIXDA"));
+    /* OLE 2 ist noch nicht geladen (Setup von Visual Basic 4.0) */
+    lg_num("GetModuleHandle.OLE2", GetModuleHandle("OLE2"));
+    lg_num("GetModuleHandle.COMPOBJ", GetModuleHandle("COMPOBJ"));
     lg_yes("GetProcAddress.name", GetProcAddress(k, "GETVERSION") != 0);
     lg_yes("GetProcAddress.klein", GetProcAddress(k, "GetVersion") != 0);
     lg_yes("GetProcAddress.ord", GetProcAddress(k, MAKEINTRESOURCE(3)) ==
@@ -841,6 +863,48 @@ static void t_tool(HINSTANCE hi)
     FreeProcInstance(f);
 }
 
+/* HTASK ist unter Windows der Selektor der Task-Tabelle (TDB); COMPOBJ.DLL
+   liest darin. Erst laden und lesen, dann aus dem Speicher (LES) */
+static void t_tdb(HINSTANCE hi)
+{
+    static struct { WORD off, sel; } pt;
+    WORD t = (WORD)GetCurrentTask(), a = 0, d = 0, i;
+    BYTE FAR *p;
+    char n[9];
+    lg_group("KERNEL.Tdb");
+    _asm {
+        push es
+        mov ax, t
+        mov es, ax
+        mov ax, es:[0FAh]
+        mov a, ax
+        pop es
+    }
+    lg_hex("Kennung", a);
+    pt.sel = t;
+    _asm {
+        push es
+        push bx
+        les bx, dword ptr pt
+        mov ax, es:[bx + 60h]
+        mov d, ax
+        pop bx
+        pop es
+    }
+    lg_yes("PDB", d == GetCurrentPDB());
+    p = (BYTE FAR *)MAKELP(t, 0);
+    a = *(WORD FAR *)(p + 0x1C);
+    lg_yes("Instanz", (a | 1) == ((WORD)hi | 1));
+    a = *(WORD FAR *)(p + 0x1E);
+    lg_yes("Modul", a == (WORD)GetModuleHandle("R_KRNL"));
+    lg_hex("Version", *(WORD FAR *)(p + 0x1A));
+    for (i = 0; i < 8; i++)
+        n[i] = p[0xF2 + i];
+    n[8] = 0;
+    lg_str("Name", n);
+    lg_hex("PSP", *(WORD FAR *)(p + 0x100));
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     lg_open(hi, "R_KRNL");
@@ -854,6 +918,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_misc();
     t_fpemu();
     t_bios();
+    t_tdb(hi);
     t_tool(hi);
     lg_close();
     return 0;

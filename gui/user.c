@@ -1147,7 +1147,7 @@ static HWND wm_still;                   /* Kind, dessen Bits win_scroll  */
 static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
 {
     RECT old = w->wr;
-    short dx, dy, sz;
+    short dx, dy, sz, cl0, ct0;
     HWND h = HW(w - ww);
     struct wnd FAR *p;
     win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
@@ -1166,6 +1166,7 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         !size_kind && !wm_force)
         return;
     sz = cx != w->wr.right - w->wr.left || cy != w->wr.bottom - w->wr.top || size_kind;
+    cl0 = w->cr.left, ct0 = w->cr.top;
     rset(&w->wr, x, y, x + cx, y + cy);
     if (sz || wm_force)                 /* wm_force: nur neu fragen, das */
         calc_client(w);                 /* Bild darf geschoben werden     */
@@ -1173,7 +1174,10 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         w->cr.left += dx; w->cr.right += dx; w->cr.top += dy; w->cr.bottom += dy;
         win_gen++;
     }
-    children_move(w, dx, dy);
+    /* Kinder haengen an der Arbeitsflaeche: rueckt ein Menue oder Rahmen
+       sie, gehen sie mit (SetMenu nach dem Anlegen der Kinder: Formulare
+       von Visual Basic 4.0, R_MSG "USER.Vb.SetMenu") */
+    children_move(w, w->cr.left - cl0, w->cr.top - ct0);
     if (h == wm_still)
         wm_still = 0;
     else if (w->visible && (sz || !move_bits(w, &old))) {
@@ -1810,6 +1814,7 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
 BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
 {
     struct wtask *k;
+    task = th_in(task);
     if (!task || task > NWT || !wt[task - 1].used)
         return 0;
     k = &wt[task - 1];
@@ -5131,8 +5136,9 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_SYSCHAR:
         if (w->style & WS_CHILD)
             return send_msg(GetParent(h), m, wp, lp);
-        if (w->menu || wp == ' ')
-            send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
+        /* auch ohne eigenes Menue (R_MSG "USER.Vb.SysChar"): die Formulare von
+           Visual Basic 4.0 geben es an das Hauptfenster weiter */
+        send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
         return 0;
     case WM_ERASEBKGND: {
         struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
@@ -5407,11 +5413,6 @@ BOOL API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp)
     *(LPCSTR FAR *)(p + 22) = SELOF(nm) ? nm : (LPCSTR)cl[i].name;
     return 1;
 }
-WORD API GetWindowTask(HWND h)
-{
-    struct wnd FAR *w = wptr(h);
-    return w && w->task >= 0 ? w->task + 1 : 0;
-}
 /* PostQuitMessage, WaitMessage, GetQueueStatus: user2.c (Platz) */
 void MessageBeep_c(void) { fapi_call(NKD_BEEP, 880, 80, 0); }
 void API MessageBeep(WORD t) { mm_beep(t); }
@@ -5584,10 +5585,8 @@ BOOL API SetMenu(HWND h, HMENU m)
     if (!w || (w->style & WS_CHILD))
         return 0;
     w->menu = m;
-    calc_client(w);
-    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
-    invalidate(w, 0, 1);
-    return 1;
+    wpos_geo(h, 0, 0, 0, 0, 0x37, 0);           /* SWP_FRAMECHANGED, wie  */
+    return 1;                                   /* Windows samt WM_SIZE   */
 }
 void API DrawMenuBar(HWND h) { struct wnd FAR *w = wptr(h); if (w) w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1; }
 

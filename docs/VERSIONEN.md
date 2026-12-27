@@ -209,6 +209,15 @@ gibt er selbst):
   6.7.1 enthalten, also Kandidaten für 6.7.2: Rückgabe von Tastatur- und
   CBT-Haken, INT 21h 5Ah/5Bh aus Win16-Programmen, markiertes Muster im
   Dateidialog, WM_NCPAINT für Fenster ohne Rand.
+- Visual Basic 4.0, 16 Bit (27.12.2026, CD des Nutzers, nur `main`):
+  Setup, Entwicklungsumgebung, übersetzte Programme, alle 36 Beispiele,
+  OLE-Automatisierung und Datenbank laufen (`docs/GUI-WIN16.md` „Visual
+  Basic 4.0“). Behoben und am Quelltext auch in 6.7.1 enthalten, also
+  Kandidaten für 6.7.2: Task-Handles als Selektoren, `GetCurrentTask`
+  liefert 0, `GetModuleHandle` für OLE, Suche neben dem Aufrufer in
+  WinExec, Startverzeichnis aus Programm- und Datei-Manager, Meldung des
+  Kombinationsfelds, Stapelzugabe, WM_SYSCHAR ohne Menü, `SetMenu`, Lesen
+  über 64 KB, `CreateBitmap` mit vier Ebenen.
 - Terminal meldete beim ersten SSH-Versuch „Es sind zu viele Verbindungen
   offen“ (vom Nutzer gemeldet, 27.12.2026): die 40 Plätze für
   Kernelsegmente waren belegt, die Named Pipe bekam keinen mehr. Mit
