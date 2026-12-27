@@ -1598,9 +1598,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   auf Setup-Diskette 2, gebunden – laufen auch unter MS-DOS und in den
   Boxen): `GZIP`/`GUNZIP [-d -c -k -f -l -t -v -1..-9] [Datei…]` wie GNU
   gzip (`BRIEF.TXT` -> `BRIEF.TXT.gz`, ohne Datei als Filter, mehrteilige
-  `.gz`), `TAR -c|-t|-x [-v -z|-j -k] [-f Archiv] [-C Verz] [Name…]` wie GNU
-  tar (`tar xzvf a.tgz`, ustar mit langen Namen über 100 Zeichen, gzip
-  und bzip2 werden beim Lesen erkannt), `ZIP [-r -j -0..-9 -q] Archiv Datei…` (ergänzt
+  `.gz`), `TAR -c|-t|-x [-v -z|-j|-J -k] [-f Archiv] [-C Verz] [Name…]` wie GNU
+  tar (`tar xzvf a.tgz`, ustar mit langen Namen über 100 Zeichen, gzip,
+  bzip2 und xz werden beim Lesen erkannt), `ZIP [-r -j -0..-9 -q] Archiv Datei…` (ergänzt
   vorhandene Archive) und `UNZIP [-l -v -t -o -n -j -q -d Ziel] Archiv
   [Name…]` wie Info-ZIP (PKZIP 2.x: gespeichert und Deflate)
 - `BZIP2`/`BUNZIP2`/`BZCAT [-d -z -t -c -k -f -s -v -q -1..-9] [Datei…]`
@@ -1613,6 +1613,15 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   über XMS. Auf 8.3-Laufwerken `BRIEF.TXT` -> `BRIEF.BZ2`, `.TAR` ->
   `.TBZ`. `TAR -j` (Endungen `.tbz`, `.tbz2`, `.bz2`). Setup-Diskette 7,
   `docs/WERKZEUGE.md` „bzip2“
+- `XZ`/`UNXZ`/`XZCAT [-d -t -l -c -k -f -v -q -0..-9] [--check=…] [Datei…]`
+  (6.8, 27.12.2026, Auswahl des Nutzers): xz-Format, eigener Code auf dem
+  LZMA-Kern von 7ZA/7ZDEC. Liest auch `.lzma`, mehrere Blöcke und Ströme,
+  die Filter x86 und Delta, alle Prüfsummen (CRC32, CRC64, SHA-256); schreibt
+  LZMA2 mit CRC64 (`--check=crc32|none`), Linux entpackt es. Auf
+  8.3-Laufwerken `BRIEF.TXT` -> `BRIEF.XZ`, `.TAR` -> `.TXZ`. `TAR -J`
+  (Endungen `.txz`, `.xz`; beim Lesen erkannt, startet `XZ.EXE` nebenher).
+  Unter MS-DOS und in der Box nur Entpacken: Packen braucht mehr als die
+  640 KB. Setup-Diskette 7, `docs/WERKZEUGE.md` „xz“
 - Entpacker für ältere DOS-Archive (eigener Kern `lzh.c`): `UNARJ`,
   `UNZOO` und `UNLHA [e|x|l|v|t] [-l -v -t -o -n -j -q -d Ziel] Archiv
   [Ziel\] [Name…]` – jedes erkennt ARJ, ZOO und LHA am Inhalt, auch in
@@ -1645,6 +1654,27 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   eigenen Ordner mit BCJ-x86-Filter davor (auch mit DOS/4GW gebundene
   wie DOOM.EXE). 7-Zip liest die Archive. Nur
   neue Archive (`-y` überschreibt), noch kein gepackter Kopf
+- Kleine Werkzeuge nach Linux (6.8, 27.12.2026, Auswahl des Nutzers, eigener
+  Code, Setup-Diskette 7; bis auf STAT, WATCH und LSPCI gebunden, laufen also
+  auch unter MS-DOS; `Befehl /?` zeigt die Schalter):
+  `FILE` nennt die Art von Dateien nach ihrem Inhalt (Programme samt
+  Zielsystem, Archive, Bilder mit Maßen, Klänge, Texte samt Zeichensatz und
+  Zeilenenden, Platten- und CD-Abbilder);
+  `ICONV [-f von] [-t nach] [-c] [-u|-d]` setzt Zeichensätze um (UTF-8,
+  UTF-16, ISO-8859-1/-15, Windows-1252, DOS-Codepages; die Eingabe wird ohne
+  `-f` erkannt, z. B. `ICONV LIESMICH.TXT` für Texte aus dem Netz);
+  `SPLIT` teilt Dateien (`-b 1440K` für Disketten, zurück mit `CAT`),
+  `CMP` vergleicht Byte für Byte, `COMM` sortierte Listen, `PASTE` setzt
+  Dateien nebeneinander, `COLUMN -t` richtet Tabellen aus, `NL` nummeriert,
+  `FOLD` bricht um, `TAC` dreht die Reihenfolge der Zeilen;
+  `STAT` zeigt Angaben zu Dateien (`-c` Format) und Laufwerken (`-f`),
+  `WATCH [-n s] [-d] Befehl` wiederholt einen Befehl und hebt Änderungen
+  hervor;
+  `LSPCI [-n|-nn] [-v] [-k] [-s Stelle] [-d Kennung]` listet die PCI-Geräte
+  mit Namen, `-k` nennt den Treiber (geladen oder nur vorhanden). Die Namen
+  teilt es mit dem Geräte-Manager; liegt eine `PCI.IDS` (pci-ids.ucw.cz) in
+  `\DOS` oder `\DOS\SYSTEM`, zeigt es alle. `docs/WERKZEUGE.md`
+  „Kleine Werkzeuge nach Linux“
 - Textwerkzeuge nach dem Vorbild von GNU, alle auch in Pipes:
   `HEAD [-n N] [-c N] [-q|-v] [Datei…]` (Anfang, Vorgabe 10 Zeilen),
   `TAIL [-n N|+N] [-c N] [-f] [Datei…]` (Ende; `-f` bleibt dran und zeigt,
@@ -1666,9 +1696,16 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `XXD [-a -b -c n -e -g n -i -l n -o n -p -r -s n -u] [Ein [Aus]]` wie
   xxd – `XXD -r` wandelt zurück und überschreibt in einer vorhandenen
   Datei nur die Stellen der Zeilen (Patchen: `XXD -r PATCH.TXT PROG.EXE`);
-  `DMESG [-c] [-C] [-n Zeilen]` zeigt die letzten 8 KB der Kernelmeldungen
-  mit der Zeit seit dem Start (`[0:00:32]`): Startzeilen, Treiber,
-  abgebrochene Programme und DOS-Boxen – `DMESG > LOG.TXT` nach einem
+  `DMESG [-c -C -d -t -T -r -x -w -W] [-l Stufen] [-n Zeilen]` zeigt die
+  Kernelmeldungen (Ring von 8 KB, seit 6.8 ab 8 MB RAM 16 KB, ab 32 MB
+  32 KB) mit der Zeit seit dem Start in Sekunden (`[   32.10]`): Startzeilen,
+  Treiber, abgebrochene Programme und DOS-Boxen, seit 27.12.2026 nach dem
+  Vorbild von Linux auch Speicherkarte, CPU, PCI-Geräte, Platten und
+  Laufwerke, Port/IRQ/DMA je Treiber, Lese- und Schreibfehler, APM-Schlaf.
+  Jede Zeile hat eine Stufe (emerg bis debug): `-l warn+` zeigt Warnungen
+  und Schwereres, `-x` nennt sie, `-T` Datum und Uhrzeit, `-d` Abstände,
+  `-w` wartet auf neue Meldungen, `-W` zeigt nur neue. Anders als bei
+  Linux ist `-n` die Zahl der letzten Zeilen. `DMESG > LOG.TXT` nach einem
   Fehler. Nach einer Kernel-Panik genügt eine Taste: Meldung, Task und
   das Ende des DMESG-Rings landen beim nächsten Start in
   `\DOS\SYSTEM\PANIC.LOG` (über den Speicher oder, wenn das BIOS ihn
@@ -1677,32 +1714,43 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   von NT)
 - PROCFS-Laufwerk (23.11.2026, Vorbild `/proc` von Linux): der
   Zustand des Kernels als Textdateien, nur lesend, jede Datei beim
-  Öffnen frisch erzeugt – `VERSION`, `UPTIME`, `MEMINFO` (seit 16.12.2026
-  mit Zählern der Auslagerung: Seiten und Plattenaufträge hinaus/zurück,
-  Läufe, vorausgelesen, verworfene Codesegmente), `CACHE`,
-  `TASKS` (Zustand, gehaltene Sperren, Warten, ungenutzter Kernelstapel,
-  Rechenzeit), `LOCKS` (Kernel-, Laufwerks- und Treibersperren mit
-  Inhaber, Wartende), `KSEG` (Kernelsegmente mit Besitzer), `DRIVERS`,
-  `BLKDEV`, `DRIVES`, `FILES` (Dateitabelle), `BOXES` (virtueller PIC,
-  Takt, DPMI, XMS je DOS-Box), `DMESG`. Gedacht für Fehlersuche und
-  Stapeldateien (`TYPE P:LOCKS` aus einer zweiten Sitzung, wenn etwas
-  hängt; `COPY P:*.* A:\` für eine Fehlermeldung). Seit 23.12.2026 (6.7)
-  nach dem Aufbau von Linux ausgebaut (Namen und Gliederung, eigener Code):
-  - Rechner: `CPUINFO`, `INTERRUPTS` (Zähler je IRQ und Treiber), `IOPORTS`
-    (Ports aus den I/O-Rechten der Treiber), `DMA`, `IOMEM` (BIOS-Speicher-
-    karte, Kernelteile, Treiber mit Adresse), `FILESYSTEMS`, `MOUNTS`,
-    `MODULES` (DLLs mit Verweisen und Segmenten)
-  - Last: `LOADAVG` (1/5/15 Minuten, laufende/alle Tasks, letzte Nummer),
-    `STAT` (Takte zu 1/100 s in der Reihenfolge von Linux: Programme, 0,
-    Kernel, Leerlauf, …, DOS-Boxen als letzte Zahl; Interrupts, Task-
-    wechsel), `VMSTAT` (Seiten, Auslagerung, Cache-Treffer), `SWAPS`,
-    `DISKSTATS` (Aufträge, Sektoren und Zeit je Laufwerk)
+  Öffnen frisch erzeugt. Gedacht für Fehlersuche und Stapeldateien
+  (`TYPE P:LOCKS` aus einer zweiten Sitzung, wenn etwas hängt; `COPY P:*.*
+  A:\` für eine Fehlermeldung). Seit 6.7 nach dem Aufbau von Linux, seit
+  27.12.2026 (6.8, Wunsch des Nutzers) mit allem, wofür AT-DOS die Daten
+  hat, in den Namen und Formaten von Linux (eigener Code):
+  - Rechner: `CPUINFO`, `MTRR`, `INTERRUPTS`, `IOPORTS`, `DMA`, `IOMEM`
+    (BIOS-Speicherkarte, darin Kernelteile und Treiber; Bildspeicher,
+    Karten-ROMs, Speicherbereiche der PCI-Karten), `PCI`, `BUS\PCI\DEVICES`,
+    `BUS\USB\DEVICES`, `BUS\INPUT\DEVICES`, `TTY\DRIVER\SERIAL`,
+    `ASOUND\CARDS`, `FB`, `DRIVER\RTC`, `APM`
+  - System: `VERSION`, `CMDLINE`, `UPTIME`, `DEVICES`, `FILESYSTEMS`,
+    `MOUNTS`, `PARTITIONS`, `SWAPS`, `MODULES` (Treiber, bis 6.7 die DLLs),
+    `SYS\KERNEL\*` (`HOSTNAME`, `OSTYPE`, `PID_MAX` …), `SYS\FS\FILE-NR`,
+    `FILE-MAX`, `SYSVIPC\SHM|SEM|MSG`, `DMESG`, `KMSG` (mit `<Stufe>`)
+  - Last: `LOADAVG`, `STAT` (letzte Zahl der Prozessorzeile: DOS-Boxen;
+    dazu `btime`, `processes`), `VMSTAT`, `MEMINFO`, `BUDDYINFO`, `DISKSTATS`
   - je Prozess ein Verzeichnis mit seiner Nummer, dazu `SELF` für den
-    Aufrufer: `STATUS`, `CMDLINE`, `ENVIRON`, `CWD`, `FD` (offene Handles),
-    `MAPS` (Segmente mit Selektor, Größe, Rechten, Seiten im RAM und
-    ausgelagert, bei DLLs Name und Segmentnummer – damit findet man zu
-    CS:IP einer Schutzverletzung die Stelle)
-  - Netz: `NET\DEV`, `NET\TCP`, `NET\UDP`, `NET\ARP` (leer ohne TCPIP.SYS)
+    Aufrufer: `STATUS`, `STAT`, `STATM`, `COMM`, `CMDLINE`, `ENVIRON`, `CWD`,
+    `ROOT`, `FD` (offene Handles, dieselbe Abfrage wie `LSOF`), `LIMITS`,
+    `WCHAN`, `MOUNTS`, `TASK\<Thread>`, `MAPS` (Segmente mit Selektor,
+    Größe, Rechten, Seiten im RAM und ausgelagert, bei DLLs Name und
+    Segmentnummer – damit findet man zu CS:IP einer Schutzverletzung die
+    Stelle)
+  - Netz: `NET\DEV` (seit 6.8 mit Bytes), `NET\TCP`, `TCP6`, `UDP`, `UDP6`,
+    `ARP`, `ROUTE`, `IF_INET6`, `SOCKSTAT`, `PNP`, dazu lesbar `ADDR`,
+    `NDISC` und `SOCKETS` (leer ohne TCPIP.SYS)
+  - nur AT-DOS: `TASKS` (gehaltene Sperren, Warten, ungenutzter
+    Kernelstapel), `CACHE`, `KSEG` (Kernelsegmente mit Besitzer), `DRIVERS`,
+    `BLKDEV`, `DRIVES`, `FILES` (Dateitabelle), `BOXES` (virtueller PIC,
+    Takt, DPMI, XMS je DOS-Box), `DLLS`, `PIPES`, `PROFILE`
+
+  Anders als bei Linux: `LOCKS` sind die Sperren des Kernels (keine
+  Dateisperren), `FD`, `CWD` und `ROOT` sind Textdateien statt Links und
+  Verzeichnissen, `major` ist die Nummer des Blockgeräts, und wofür AT-DOS
+  keine Zahl führt, steht 0. Der Code liegt in `\DOS\SYSTEM\PROCFS.BIN`
+  (Diskette 7) und wird nur mit `SET PROCFS=` geladen (rund 44 KB samt
+  Puffer); die Datei gehört zu genau einer `ATDOS.SYS`.
 
   Die Dateigröße steht wie bei Linux mit 0 im Verzeichnis. Programme der
   DOS-Box erreichen lange Namen gekürzt (`INTERRUP`, `DISKSTAT`). Ab Werk aus,
@@ -2314,7 +2362,7 @@ Umgebung, Programmstart, Tastatur, Bildschirm samt VioGetBuf und
 Vollbild, VGA-Grafik 13h/12h/Mode X, Maus über INT 33h, Strg+C als
 SIG_BREAK). Dieselbe Datei läuft also unter AT-DOS und unter MS-DOS.
 Gebunden sind MORE, FIND, GREP, LESS, SORT, FC, COMP, CUT, HEAD, TAIL,
-WC, UNIQ, TR, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, EXPAND, COMPRESS, GZIP, GUNZIP, BZIP2, BUNZIP2, BZCAT, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
+WC, UNIQ, TR, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, EXPAND, COMPRESS, GZIP, GUNZIP, BZIP2, BUNZIP2, BZCAT, XZ, UNXZ, XZCAT, FILE, ICONV, SPLIT, CMP, COMM, PASTE, COLUMN, NL, FOLD, TAC, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
 DELTREE, CHOICE, REPLACE, LABEL, MSD, SETVER und die Demo GRAFIK
 (`BINDAPPS` in build.sh, `mkfx.py --bind`) – sie laufen damit auch in
 den DOS-Boxen.
@@ -2501,7 +2549,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 87 | DosEject        | BX = Laufwerk (0 = A:): Medium auswerfen (CD, ZIP, MO; Treiberbefehl `DRV_EJECT` = START STOP UNIT mit LoEj; USB-Stick: abgemeldet, Buchstabe frei) → FAPI_ERR_INUSE (Dateien offen), FAPI_ERR_DENIED (kein Wechseldatenträger oder Treiber kann es nicht) |
 | 88 | DosLoadDriver / DosUnloadDriver / DosDrvInfo (intern) | BX = 0 (`DRVL_LOAD`): CX = „voller Pfad [Argumente]“, DX = 1 (`DRVL_IFS`) für ein IFS-Modul → Treiberplatz; neue Blockgeräte bekommen die nächsten freien Buchstaben, CDs nach einem IFS-Modul; FAPI_ERR_EXIST (schon geladen), FAPI_ERR_FULL (kein Platz), FAPI_ERR_NOTREADY (kein Gerät gefunden), FAPI_ERROR (Datei fehlt/kein Treiber). BX = 1 (`DRVL_INFO`): CX = Platz → `struct fapi_drvinfo` bei DX (Name, Art, Geräte, Laufwerke als Bitmaske), Fehler hinter dem letzten Platz. BX = 2 (`DRVL_UNLOAD`): CX = Name (mit oder ohne Endung) → 0, FAPI_ERR_INUSE (Dateien offen, aktuelles Laufwerk eines Programms, SUBST/JOIN, Ton offen), FAPI_ERR_DENIED (Startlaufwerk oder Treiber kennt `DRV_DEINIT` nicht), FAPI_ERROR (nicht geladen). BX = 3 (`DRVL_DDI`, 6.6): CX = Platz → `struct drv_info` (`include/drv.h`, 44 Byte: Klasse, Bus, Fähigkeiten, Beschreibung, Port, IRQ, DMA, PCI-Ort) bei DX, wie der Treiber sie auf `DRV_INFO` gemeldet hat; FAPI_ERR_NOTREADY (Treiber ohne `DRV_INFO`) – `docs/DDI.md`. BX = 4 (`DRVL_RESCAN`, 6.7, `DosRescanDisk`): CX = Platte (0 = erste) → Partitionstabelle neu einlesen; unveränderte Partitionen behalten ihren Buchstaben, neue bekommen freie, weggefallene werden abgemeldet; FAPI_ERR_INUSE (ein wegfallendes Laufwerk wird benutzt, dann bleibt alles beim Alten). BX = 5 (`DRVL_ASSIGN`, 6.7, `DosAssignDrive`): CX = Laufwerk einer Partition (0 = A:, auch verdeckt ab 26), DX = neuer Buchstabe (2 = C:) oder `ASSIGN_NONE` (FFh, kein Buchstabe) → 0, FAPI_ERR_EXIST (Buchstabe belegt), FAPI_ERR_FULL (schon drei ohne Buchstaben), FAPI_ERR_INUSE (Laufwerk wird benutzt), FAPI_ERROR (Wechselplatte, als Ordner eingehängt); gilt bis zum Neustart, dauerhaft mit `MOUNT=` |
 | 89 | DosLoop (intern) | BX = 0 (`LOOP_ATTACH`): CX = Pfad der Datei, DX = Laufwerk (2 = C: … 25, 0 = nächster freier), dazu `LOOP_RO` (100h) = nur lesend → erstes Laufwerk; FAPI_ERR_INUSE (zum Schreiben offen), FAPI_ERR_EXIST (Buchstabe belegt), FAPI_ERR_FULL (kein Platz), FAPI_ERR_FRAG (FFF8h, über 8.188 Stücke), FAPI_ERR_DENIED (nicht auf FAT/CD, dynamische VHD), FAPI_ERR_NOTREADY (kein Dateisystem im Abbild). BX = 1 (`LOOP_DETACH`): CX = Laufwerk → 0, FAPI_ERR_INUSE. BX = 2 (`LOOP_INFO`): CX = Platz 0–7 → `struct fapi_loopinfo` bei DX (Laufwerke, Blöcke, Blockgröße, Stücke, Art – 1 ISO, 2 Abbild, 3 Platte, 4 VHD, 5 `LOOPK_DBL` DoubleSpace/DriveSpace, Bit 7 `LOOPK_RO` = nur lesend –, Laufwerk und Pfad der Datei). BX = 3 (`LOOP_BOOTLATE`): Auslagerungsdatei und LOOP= nachholen, die wegen einer Prüfung beim Start ausgelassen wurden (CMD /P nach AUTOCHECK) → 0, FAPI_ERROR (nichts ausgelassen) |
-| 90 | DosKlog (intern) | Kernelmeldungen (`DMESG`): BX = Puffer, CX = Länge, DX = Stelle ab der ältesten → kopierte Bytes; CX = 0 → Länge des Protokolls (bis 8 KB, `KLOG_SIZE`); CX = 0, DX = FFFFh → löschen |
+| 90 | DosKlog (intern) | Kernelmeldungen (`DMESG`): BX = Puffer, CX = Länge, DX = Stelle ab der ältesten → kopierte Bytes; CX = 0 → Länge des Protokolls (8 bis 32 KB, mindestens `KLOG_SIZE`); CX = 0, DX = `KLOG_SEQ` (6.8) → Zahl aller je geschriebenen Bytes, untere 16 Bit; CX = 0, DX = FFFFh → löschen. Steht am Zeilenanfang statt `[` das Byte 10h + n, ist n die Stufe |
 | 91 | DosNet          | Netzwerk (6.2, `TCPIP.SYS`): BX = `NET_*`, CX = Parameterblock, DX = dessen Größe; ohne Stapel FAPI_ERR_NONET (FFF7h). `NET_IFINFO` (1): `struct fapi_netif` mit vorgegebener Karte → Name, MAC, Verbindung, Adressen (immer 16 Byte, IPv4 als ::ffff:a.b.c.d, mit Präfixlänge und Herkunft), Gateways, DNS, DHCP-Server und Lease, Zähler, Rechnername; FAPI_ERROR hinter der letzten Karte. `NET_PING` (2): `struct fapi_ping` (Ziel, Größe, Frist in ms, Folgenummer, TTL) → Laufzeit, TTL, Absender, ICMP-Typ/-Code; FAPI_ERR_TIMEOUT (FFF6h). `NET_DHCP` (3): `struct fapi_netcmd` (Karte, 0 erneuern, 1 freigeben) `NET_RESOLVE` (4): `struct fapi_resolve` (Name → bis 4 Adressen, TTL; Zahlenadressen direkt; Familie 0 = A, mit globaler IPv6-Adresse erst AAAA, `AF_INET`/`AF_INET6` nur A bzw. AAAA) → 0, FAPI_ERROR (unbekannt), FAPI_ERR_TIMEOUT. `NET_FWCTL` (5): `struct fapi_fwctl` – `FW_GET` (Zustand, Zähler, Regel idx), `FW_SET`, `FW_ADD` (`struct fapi_fwrule`: Programm, Protokoll, Ports, Netz/Präfix oder FWR_LOCAL → Nummer), `FW_DEL`, `FW_CLEAR`, `FW_LOG`. `NET_SOCKLIST` (6): `struct fapi_sockinfo` für Platz idx (Art, TCP-Zustand, Adressen, Ports, Programm, Pufferfüllung) → 0, FAPI_ERROR dahinter. `NET_HOSTNAME` (7, 6.3): `struct fapi_hostname` – Rechnername setzen (A-Z, 0-9, `-`, bis 31 Zeichen), eine gebundene DHCP-Adresse wird gleich erneuert (Option 12). `NET_SELECT` (1Eh): `struct fapi_select` (Anzahl bis 8, Frist in ms – 0 nur nachsehen, FFFFh ohne Frist –, je Eintrag Handle und gewünscht SEL_READ/SEL_WRITE) → Zahl der bereiten Einträge (0 = Frist um), in `ready` SEL_READ/SEL_WRITE/SEL_ERR; lauschende Sockets sind lesebereit, wenn eine Verbindung zum Annehmen wartet. Sockets wie BSD, Handles wie Dateien: `NET_SOCKET` (10h, `struct fapi_socket`: Familie AF_INET/AF_INET6, Art SOCK_DGRAM oder SOCK_STREAM) → Handle; `NET_BIND`/`CONNECT`/`LISTEN`/`ACCEPT` (ACCEPT → neues Handle)/`SEND`/`RECV`/`SENDTO`/`RECVFROM`/`SHUTDOWN`/`GETNAME`/`GETPEER`/`SETOPT`/`GETOPT` (11h–1Dh) mit `struct fapi_sockio` (Handle, Puffer, Länge, Merker, Frist in ms, `struct fapi_sockaddr` mit Länge/Familie wie sockaddr_in6, Port in Netzbytefolge); FAPI_ERR_AGAIN (FFF5h) nicht blockierend, FAPI_ERR_RESET (FFF4h). |
 | 92 | DosRandom       | Entropie (6.3): BX = Puffer, CX = Länge (bis 34) → Pool des Kernels (8 Doppelworte, gemischt aus dem PIT-Zähler und Takt bei jedem Hardware-Interrupt außer dem Takt – Tastatur, Platten, Netz, Maus –, dahinter die Zahl der Ereignisse; seit 6.6 auch Zufall des Wirts über VIORNG.SYS) → Bytes; roh, vor Gebrauch hashen (`tls_random` in apps/tls.c) |
 | 93 | DosUfs (intern) | Dateisystem in Ring 3 (6.3, NET USE): BX = UFS_REG (CX = Laufwerk + `\\Rechner\Freigabe`), UFS_GET (CX = Auftrag, DX = Datenpuffer 16 KB, wartet), UFS_PUT (Antwort), UFS_DEL (CX = Laufwerk, Dienst beenden), UFS_INFO (CX = Laufwerk, DX = Ziel), UFS_GETT (wie GET, höchstens rq.n Sekunden → UFSOP_IDLE); Laufwerk `UFS_LPT` (80h) + n = Drucker LPTn+1 (Aufträge UFSOP_WRITE/CLOSE je Handle) |

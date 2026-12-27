@@ -108,10 +108,13 @@ void __far pn_save(const char *msg)
     if (subst_sel && klog_len) {
         n = pn_put(n, "Letzte Kernelmeldungen:\r\n");
         k = klog_len < PN_MAX - n ? klog_len : PN_MAX - n;
-        st = (klog_head - k) & (KLOG_SIZE - 1);
-        r = MK_FP(subst_sel, KLOG_OFF);
+        st = (klog_head - k) & (klog_sz - 1);
+        r = MK_FP(subst_sel, 0);
         for (i = 0; i < k; i++)
-            p[PN_TXT + n++] = r[(st + i) & (KLOG_SIZE - 1)];
+{
+            char c = r[(st + i) & (klog_sz - 1)];
+            p[PN_TXT + n++] = KL_ISLVL(c) ? '[' : c;    /* Stufe (klog.h) */
+        }
         if (klog_mid && n + 2 <= PN_MAX) {
             p[PN_TXT + n++] = '\r';
             p[PN_TXT + n++] = '\n';

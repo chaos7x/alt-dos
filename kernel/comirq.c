@@ -14,6 +14,7 @@
  */
 #include "kern.h"
 #include "../include/fapi_abi.h"
+#include "ipctab.h"
 #include "ifs.h"
 #include "k2.h"
 #include "task.h"
@@ -24,14 +25,7 @@ extern unsigned pic_mask;               /* gesetztes Bit = IRQ gesperrt  */
 extern unsigned short irq_hoff[48], irq_hcs[48], irq_hds[48];
 
 #define RING 4096u
-static struct {
-    unsigned sel;                       /* Ring, 0 = noch keiner         */
-    volatile unsigned in, out;          /* in == out: leer               */
-    unsigned char opens, retry;         /* retry wie fapi_comcfg         */
-    unsigned char fifo;                 /* 16550A: 16 Zeichen            */
-    unsigned char mcr;
-    volatile unsigned char lost;        /* LSR-Fehlerbits seit der letzten Abfrage */
-} cm[4];
+struct comi cm[4];
 
 #define IRQ_OF(n) ((n) & 1 ? 3 : 4)
 /* Leitung von einem Treiber belegt (Maus, Netzkarte)? */

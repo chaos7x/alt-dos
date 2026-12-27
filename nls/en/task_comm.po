@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_comm.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Vergleicht zwei sortierte Dateien Zeile für Zeile (wie comm von Linux).\r\n"
+"\r\n"
+"COMM [-1] [-2] [-3] [-i] Datei1 Datei2\r\n"
+"\r\n"
+"Spalte 1: nur in Datei1, Spalte 2: nur in Datei2, Spalte 3: in beiden.\r\n"
+"  -1 -2 -3  diese Spalte weglassen     -i  Groß/klein egal (wie SORT ordnet)\r\n"
+"\r\n"
+"Beispiel, was in beiden steht: COMM -i -1 -2 A.TXT B.TXT\r\n"
+msgstr ""
+"Compares two sorted files line by line (like comm on Linux).\r\n"
+"\r\n"
+"COMM [-1] [-2] [-3] [-i] file1 file2\r\n"
+"\r\n"
+"Column 1: only in file1, column 2: only in file2, column 3: in both.\r\n"
+"  -1 -2 -3  leave out this column      -i  ignore case (SORT orders so)\r\n"
+"\r\n"
+"Example, what is in both: COMM -i -1 -2 A.TXT B.TXT\r\n"
+
+msgid "nicht sortiert: "
+msgstr "not sorted: "

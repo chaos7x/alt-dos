@@ -259,3 +259,146 @@ int __far cfg_hpfs_line(int size, char *out, unsigned max)
     }
     return 0;
 }
+
+/* ---- PROCFS (procfs.c) anlegen ------------------------------------------ */
+#define IDTX    static const char __based(__segname("IDATA"))
+extern unsigned env_sel, prof_sel, prof_buf, kptext_size;
+extern unsigned long k3_id;             /* start.asm, build.sh traegt ein */
+extern signed char pfs_drive;
+extern int sys_drive;
+extern struct ifs_driver pfs_driver;
+pg_t __far kf_mem_get(unsigned pages);
+IDTX key[] = "PROCFS=";
+IDTX pkey[] = "PROFILE=";
+IDTX kc_13[] = "\xFE PROCFS.BIN fehlt oder passt nicht zur ATDOS.SYS\n";
+IDTX kc_14[] = "\\DOS\\SYSTEM\\PROCFS.BIN";
+
+/* Der Code von PROCFS steht nicht in ATDOS.SYS, sondern in PROCFS.BIN aus
+   demselben Linklauf (build.sh: "ATPF", Kennung k3_id wie BOXCODE.BIN,
+   Groesse, 6 Byte frei, Code): ohne PROCFS= kostet er weder Platz auf
+   Diskette 1 noch Speicher. -> 0 = geladen, KPROCFS gilt */
+static int pfs_load(void)
+{
+    struct { char sig[4]; unsigned long id; unsigned size; unsigned rsv[3]; } h;
+    struct ifs_file fi;
+    char nm[24];
+    unsigned i, k, n;
+    pg_t pg;
+    for (i = 0; (nm[i] = kc_14[i]) != 0; i++)
+        ;
+    if (ifs_open(sys_drive, nm, &fi))
+        return -1;
+    n = kptext_size;
+    if (ifs_read(&fi, 0, KDATA, (unsigned)&h, sizeof(h)) != sizeof(h) ||
+        h.sig[0] != 'A' || h.sig[1] != 'T' || h.sig[2] != 'P' || h.sig[3] != 'F' ||
+        h.id != k3_id || h.size != n || !(pg = kf_mem_get((n + 4095U) >> 12))) {
+        ifs_close(&fi);
+        return -1;
+    }
+    for (i = 0; i < n; i += k) {
+        k = n - i > 16384 ? 16384 : n - i;
+        scratch_map(PG_LIN(pg) + i, k - 1);
+        if (ifs_read(&fi, 16UL + i, SCRATCH, 0, k) != (int)k) {
+            mem_free(pg, (n + 4095U) >> 12);
+            ifs_close(&fi);
+            return -1;
+        }
+    }
+    ifs_close(&fi);
+    set_desc(KPROCFS_IDX, PG_LIN(pg), n - 1, 0x9A);
+    return 0;
+}
+
+/* Beim Start (kmain): Laufwerk anlegen. SET PROCFS=X: oder OFF in der
+   Systemumgebung (CONFIG.SYS). SET PROCFS=Y:\PFAD: ohne Buchstaben auf
+   dem verdeckten Platz VOL_HID; dann -> Laufwerk Y und in path der
+   kanonische Pfad ("\\PROC", gross, hoechstens max - 1 Zeichen) - das
+   Einhaengen (JOIN) macht kmain. Sonst -1. */
+int __far procfs_boot(char *path, unsigned max)
+{
+    const char __far *e = MK_FP(env_sel, 0);    /* Systemumgebung */
+    unsigned i = 0, n;
+    int d = -1, b, h = -1;              /* ab Werk aus                     */
+    if (env_sel)                        /* SET PROFILE=ON: Stichproben     */
+        for (i = 0; e[i]; ) {
+            unsigned k;
+            for (k = 0; pkey[k] && e[i + k] == pkey[k]; k++)
+                ;
+            if (!pkey[k] && e[i + k] && (prof_buf = kseg_alloc(PROF_SZ)) != 0) {
+                unsigned char __far *q = MK_FP(prof_buf, 0);
+                for (k = 0; k < PROF_SZ; k++)
+                    q[k] = 0;
+                prof_sel = prof_buf;
+                break;
+            }
+            while (e[i++])
+                ;
+        }
+    i = 0;
+    if (env_sel)
+        while (e[i]) {
+            unsigned k;
+            for (k = 0; key[k] && e[i + k] == key[k]; k++)
+                ;
+            if (!key[k]) {
+                char c = e[i + k];
+                if (c >= 'a' && c <= 'z')
+                    c -= 32;
+                if (c >= 'C' && c <= 'Z')
+                    d = c - 'A';
+                break;
+            }
+            while (e[i++])
+                ;
+        }
+    if (d < 0 || (e[i + 7 + 1] && e[i + 7 + 1] != ':'))
+        return -1;
+    e += i + 7 + 2;                     /* hinter "X:"                     */
+    if (e[-1] && *e == '\\') {           /* Pfad: Verzeichnis auf X:        */
+        for (n = 0; e[n] && e[n] != ' ' && n + 1 < max; n++) {
+            char c = e[n];
+            if (c >= 'a' && c <= 'z')
+                c -= 32;
+            path[n] = c == '/' ? '\\' : c;
+        }
+        if (e[n] && e[n] != ' ')
+            return -1;                  /* zu lang                         */
+        while (n > 1 && path[n - 1] == '\\')
+            n--;
+        path[n] = 0;
+        if (n < 2 || !vol[d].used)
+            return -1;                  /* Stamm, kein Laufwerk            */
+        h = d;
+        d = VOL_HID;
+    } else if (e[-1] && *e && *e != ' ')
+        return -1;
+    if (vol[d].used || vol[d].present)
+        return -1;
+    for (b = 2; b < nblk && blk[b].bsize; b++)
+        ;
+    if (b >= NBLK)
+        return -1;
+    if (pfs_load()) {
+        klog_lvl = KL_ERR;
+        kc_i(boot_session, kc_13);
+        return -1;
+    }
+    if (!(kst_sel = kseg_alloc(sizeof(struct kst))))
+        return -1;
+    ((struct kst __far *)MK_FP(kst_sel, 0))->lcnt = 500;
+    if (b == nblk)
+        nblk++;
+    blk[b].drv = DRV_UFS;
+    blk[b].bsize = 512;
+    blk[b].blocks = 0;
+    blk[b].rem = blk[b].grp = 0;
+    vol[d].blk = b;
+    vol[d].start = 0;
+    vol[d].drv = &pfs_driver;
+    vol[d].mod = -1;
+    vol[d].locked = 0;
+    vol[d].present = 1;
+    vol[d].used = 1;
+    pfs_drive = (signed char)d;
+    return h;
+}

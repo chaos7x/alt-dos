@@ -28,10 +28,10 @@
 #include "ifs.h"
 #include "mem.h"
 #include "../include/fapi_abi.h"
+#include "ipctab.h"
 #include "task.h"
 #include "k2.h"                         /* KTEXT5: Hilfen ueber Thunks    */
 
-#define NNP         8
 #define NPBUF       2048
 #define SLICE       20
 #define EV_NP(i)    (0x4E500000UL + (i))
@@ -47,25 +47,14 @@ int __far kf_np_get(unsigned h, unsigned *first, unsigned *side);
 int __far ipc_name(unsigned usel, unsigned off, char *nm, const char __far *pre, unsigned pl);
 unsigned long __far ipc_ticks(unsigned long ms);                    /* sem.c    */
 
-struct ring { unsigned head, cnt, rem; };   /* rem: Rest der Nachricht   */
-struct knp {
-    unsigned char used, state, msg, gen;    /* gen: Kunde                 */
-    unsigned char srv, cl;                  /* Seite haelt ihr Ende       */
-    signed char   cltask;                   /* CALL ohne Handle: Task     */
-    unsigned char flags, max;           /* NP_*, Instanzen (0 beliebig)   */
-    unsigned char mode[2];              /* NPM_* Diener, Kunde            */
-    unsigned long ms;                   /* Vorgabefrist, 0 = keine        */
-    struct ring   r[2];                     /* 0: zum Diener, 1: zum Kunden */
-    char          name[FAPI_PATHLEN];
-};
 
-static unsigned np_sel;                 /* Tabelle, 0 = keine             */
+unsigned np_sel;                        /* Tabelle, 0 = keine             */
 static unsigned np_bs[NNP];             /* Puffer je Platz (2 Ringe), erst
                                            beim ersten Gebrauch, bleiben  */
 static char np_name[FAPI_PATHLEN];      /* nur zwischen Schlafpunkten     */
 static const char np_pre[] = "\\PIPE\\";
 
-#define P(i)        ((struct knp __far *)MK_FP(np_sel, (i) * sizeof(struct knp)))
+#define P(i)        KNP(i)
 #define BOFF(i, d)  ((d) * NPBUF)
 
 /* Name der Pipe an Platz i fuer die Handle-Liste (oflist.c), 0 = keine */

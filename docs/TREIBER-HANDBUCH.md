@@ -360,7 +360,10 @@ Nummern 0 und 31 · `DH_PUTS` Auftrag, `DH_KLOG` überall
   Codepage 437, Zeilenende `\n`) auf den Bildschirm und ins Protokoll
   (`DMESG`). Kurz: `dputs(text)`. Beim INIT zwei Leerzeichen voranstellen.
 - `devhlp(DH_KLOG, 0, text, laenge)`: nur ins Protokoll, bis 200 Zeichen,
-  auch aus dem Interrupt.
+  auch aus dem Interrupt. Ab 6.8 darf der Text mit `<n>` beginnen: n ist
+  die Stufe der Zeile (3 Fehler, 4 Warnung, 5 Beachtenswertes, 6 Hinweis,
+  ohne Angabe 6), `DMESG -l warn+` zeigt dann nur die wichtigen. Kernel vor
+  6.8 geben die drei Zeichen mit aus.
 
 ### DH_TICKS, DH_DELAY
 

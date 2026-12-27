@@ -18,10 +18,10 @@
 #include "ifs.h"
 #include "mem.h"
 #include "../include/fapi_abi.h"
+#include "ipctab.h"
 #include "task.h"
 #include "k2.h"                         /* KTEXT5: Hilfen ueber Thunks    */
 
-#define NSHR    32
 
 extern int current;
 pg_t __far kf_mem_get(unsigned n);
@@ -31,18 +31,11 @@ unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit);
 void __far kf_shr_memfree(pg_t pg, unsigned units);
 int __far ipc_name(unsigned usel, unsigned off, char *nm, const char __far *pre, unsigned pl);
 
-struct kshr {
-    unsigned char used, rsv;
-    unsigned      refs;                 /* LDT-Eintraege darauf           */
-    pg_t          pg;                   /* erste Seite                    */
-    unsigned      units, limit;
-    char          name[FAPI_PATHLEN];   /* "" = ohne Namen (nur GIVE)     */
-};
 
-static unsigned shr_sel;                /* Tabelle, 0 = noch keine        */
+unsigned shr_sel;                       /* Tabelle, 0 = noch keine        */
 static char sh_name[FAPI_PATHLEN];
 
-#define S(i)    ((struct kshr __far *)MK_FP(shr_sel, (i) * sizeof(struct kshr)))
+#define S(i)    KSHR(i)
 
 static pg_t sel_pg(int t, unsigned sel)
 {

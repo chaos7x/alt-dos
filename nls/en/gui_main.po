@@ -22,6 +22,13 @@ msgstr "GUI: cannot read .REG file or out of memory\r\n"
 msgid "Registrierungsdatenbank aktualisiert\r\n"
 msgstr "Registry updated\r\n"
 
+msgid ""
+"GUI: Die Oberfl\204che l\204uft bereits, mit Alt+Esc dorthin wechseln.\r\n"
+"Programme dort starten oder in CMD einfach ihren Namen eingeben.\r\n"
+msgstr ""
+"GUI: the GUI is already running, press Alt+Esc to switch to it.\r\n"
+"Start programs there, or just type their name in CMD.\r\n"
+
 msgid "GUI: zu wenig Speicher f\201r die Grafik\r\n"
 msgstr "GUI: not enough memory for graphics\r\n"
 

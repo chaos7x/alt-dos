@@ -327,8 +327,16 @@ struct fapi_drvinfo {
                                        aeltesten Meldung -> AX = kopierte
                                        Bytes; CX = 0 -> AX = Laenge des
                                        Protokolls; CX = 0, DX = FFFFh ->
-                                       loeschen */
-#define KLOG_SIZE           8192u   /* Ringpuffer im Kernel               */
+                                       loeschen; CX = 0, DX = KLOG_SEQ
+                                       (6.8) -> AX = Zahl aller je
+                                       geschriebenen Bytes, untere 16 Bit.
+                                       Zeile = '[' Sekunden.Hundertstel ']'
+                                       Text, seit 6.8 steht statt '[' das
+                                       Byte 10h + Stufe (0-7 wie Linux),
+                                       wenn die Stufe nicht 6 (info) ist  */
+#define KLOG_SIZE           8192u   /* Ring im Kernel, mindestens (6.8: ab
+                                       8 MB 16 KB, ab 32 MB 32 KB)        */
+#define KLOG_SEQ            0xFFFEu
 #define FAPI_NET            0x5B    /* Netzwerk (6.2, TCPIP.SYS): BX = NET_*,
                                        CX = Parameterblock, DX = Groesse;
                                        ohne Netz FAPI_ERR_NONET */

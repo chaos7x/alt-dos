@@ -21,10 +21,10 @@
 #include "ifs.h"
 #include "mem.h"
 #include "../include/fapi_abi.h"
+#include "ipctab.h"
 #include "task.h"
 #include "k2.h"                         /* KTEXT5: Hilfen ueber Thunks    */
 
-#define NSEM        32
 #define SLICE       20                  /* Takte je Wartestueck           */
 #define EV_SYS(i)   (0x53454D00UL + (i))
 #define EV_MUX      0x53454DFFUL
@@ -35,18 +35,10 @@ unsigned __far kf_proc_run(unsigned long id);
 unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 unsigned __far kf_sig_waiting(void);
 
-struct ksem {
-    unsigned char used, set, excl, died;
-    signed char   owner;                /* Task, -1 = keiner              */
-    unsigned char gen;
-    unsigned      cnt;                  /* REQUEST des Besitzers          */
-    unsigned char opens[NTASK];
-    char          name[FAPI_PATHLEN];
-};
 
-static unsigned sem_sel;                /* Tabelle, 0 = noch keine        */
+unsigned sem_sel;                       /* Tabelle, 0 = noch keine        */
 
-#define K(i)    ((struct ksem __far *)MK_FP(sem_sel, (i) * sizeof(struct ksem)))
+#define K(i)    KSEM(i)
 
 unsigned sdiv(unsigned lo, unsigned hi, unsigned d);    /* hi < d         */
 #pragma aux sdiv = "div bx" __parm [__ax] [__dx] [__bx] __value [__ax] __modify [__dx];

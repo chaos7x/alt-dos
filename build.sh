@@ -186,30 +186,30 @@ K2MODS="floppy vgagfx bus pnp mem paging k2misc fat swap blkmnt apm"
 # KTEXT3: DOS-Boxen im dritten Codesegment (KCODE3)
 K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
-K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env oflist"
+K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env oflist klog"
 # KTEXT6: uebriger Code der DOS-Box (KCODE6), mit KTEXT3 nur bei Bedarf im
 # Speicher (docs/BOXCODE-BEDARF.md); Erreichbarkeit wie KTEXT4
 K6MODS="redir dem dosx boxld vddbox"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
 K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg comirq gpt"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk env oflist neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt boxcode k2thunk; do
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs procsys cdra cfgboot biosdisk env oflist klog neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
     case " $K4MODS " in *" $m "*) S="-nt=KTEXT4" ;; esac
     case " $K5MODS " in *" $m "*) S="-nt=KTEXT5" ;; esac
     case " $K6MODS " in *" $m "*) S="-nt=KTEXT6" ;; esac
-    # PROCFS vorn im Start-Segment (frei, wenn PROCFS= fehlt; k2misc.c)
-    [ $m = procfs ] && S="-nt=PTEXT"
+    # PROCFS: eigene Datei PROCFS.BIN, nur mit SET PROCFS= geladen (cfgboot.c)
+    case $m in procfs|procsys) S="-nt=PTEXT" ;; esac
     # kernel.c ohne Einsetzen eigener Funktionen: sonst setzt -ox die Thunks
     # kt_* des Startcodes ein (naher Aufruf ueber die Grenze von ITEXT)
     case " kernel mem paging floppy bus k2misc biosdisk " in *" $m "*) S="$S -oe=0" ;; esac
     wcc $KCFLAGS $S -fo=$B/$m.o kernel/$m.c
     KOBJ="$KOBJ file $B/$m.o"
     # Sprungtabellen (switch) im Startcode: Watcom setzt ihre Offsets relativ
-    # zu ITEXT, die Gruppe CGROUPI beginnt aber mit PTEXT - der Sprung ginge
+    # zu ITEXT; bis 6.7 begann die Gruppe CGROUPI mit PTEXT, der Sprung ging
     # um dessen Groesse daneben (pnp.c, 09.12.2026). switch dort als Kette.
-    if [ $m != procfs ] && wdis $B/$m.o 2>/dev/null | awk '/^Segment:/{s=$2} s=="ITEXT" && /cs:L\$|DW[ \t]+offset/{f=1} END{exit !f}'; then
+    if wdis $B/$m.o 2>/dev/null | awk '/^Segment:/{s=$2} s=="ITEXT" && /cs:L\$|DW[ \t]+offset/{f=1} END{exit !f}'; then
         echo "FEHLER: Sprungtabelle im Startcode (ITEXT) von kernel/$m.c - switch dort als if-Kette schreiben"
         exit 1
     fi
@@ -228,7 +228,7 @@ nrel, hdr, relo = struct.unpack('<H', d[6:8])[0], struct.unpack('<H', d[8:10])[0
 g = {}
 for l in open(sys.argv[3]):
     f = l.split()
-    if len(f) == 3 and f[0] in ('CGROUP', 'CGROUP2', 'CGROUP3', 'CGROUP4', 'CGROUP5', 'CGROUP6', 'CGROUPI', 'CGROUPD', 'DGROUP') and ':' in f[1]:
+    if len(f) == 3 and f[0] in ('CGROUP', 'CGROUP2', 'CGROUP3', 'CGROUP4', 'CGROUP5', 'CGROUP6', 'CGROUPP', 'CGROUPI', 'CGROUPD', 'DGROUP') and ':' in f[1]:
         s, o = f[1].split(':')
         g[f[0]] = (int(s, 16) * 16 + int(o, 16), int(f[2], 16))
 code, data = g['CGROUP'][1], g['DGROUP'][1]
@@ -241,9 +241,12 @@ if c3[0] != (c2[0] + c2[1] + 15) & ~15:
 c6 = g.get('CGROUP6', ((c3[0] + c3[1] + 15) & ~15, 0))
 if c6[0] != (c3[0] + c3[1] + 15) & ~15:
     sys.exit('FEHLER: CGROUP6 liegt nicht direkt hinter CGROUP3')
-c4 = g.get('CGROUP4', ((c6[0] + c6[1] + 15) & ~15, 0))
-if c4[0] != (c6[0] + c6[1] + 15) & ~15:
-    sys.exit('FEHLER: CGROUP4 liegt nicht direkt hinter CGROUP6')
+cp = g['CGROUPP']
+if cp[0] != (c6[0] + c6[1] + 15) & ~15:
+    sys.exit('FEHLER: CGROUPP (PROCFS) liegt nicht direkt hinter CGROUP6')
+c4 = g.get('CGROUP4', ((cp[0] + cp[1] + 15) & ~15, 0))
+if c4[0] != (cp[0] + cp[1] + 15) & ~15:
+    sys.exit('FEHLER: CGROUP4 liegt nicht direkt hinter CGROUPP')
 c5 = g.get('CGROUP5', ((c4[0] + c4[1] + 15) & ~15, 0))
 if c5[0] != (c4[0] + c4[1] + 15) & ~15:
     sys.exit('FEHLER: CGROUP5 liegt nicht direkt hinter CGROUP4')
@@ -257,7 +260,7 @@ if g['DGROUP'][0] != (cd[0] + cd[1] + 15) & ~15:
     sys.exit('FEHLER: DGROUP liegt nicht direkt hinter dem Code')
 # Fernaufrufe zwischen CGROUP und CGROUP2: der Kernel liegt immer bei
 # 10000h, also die Segmentwerte gleich als Selektoren eintragen
-# (KCODE 08h, KCODE2 3C8h, KCODE3 3D8h, KCODE4 400h, KCODE5 428h, KCODE6 430h, KCODEI 408h, KIDATA 410h, siehe kern.h); alles andere ist ein Fehler
+# (KCODE 08h, KCODE2 3C8h, KCODE3 3D8h, KCODE4 400h, KCODE5 428h, KCODE6 430h, KPROCFS 440h, KCODEI 408h, KIDATA 410h, siehe kern.h); alles andere ist ein Fehler
 img = hdr * 16
 for i in range(nrel):
     o, s = struct.unpack('<HH', d[relo + 4 * i:relo + 4 * i + 4])
@@ -275,6 +278,8 @@ for i in range(nrel):
         sel = 0x428
     elif v == c6[0] >> 4 and c6[1]:
         sel = 0x430
+    elif v == cp[0] >> 4:
+        sel = 0x440
     elif v == ci[0] >> 4 and ci[1]:
         sel = 0x408
     elif v == cd[0] >> 4 and cd[1]:
@@ -297,6 +302,10 @@ sec = lambda b: bytes(b) + bytes(-len(b) % 512)
 open(os.path.dirname(sys.argv[2]) + '/boxcode.bin', 'wb').write(
     sec(b'ATBX' + kid + struct.pack('<HH', c3[1], c6[1])) +
     sec(body[c3[0]:c3[0] + c3[1]]) + sec(body[c6[0]:c6[0] + c6[1]]))
+# PROCFS (CGROUPP) ebenso: PROCFS.BIN, Kopf "ATPF", Kennung, Groesse, 6 Byte
+# frei, dahinter der Code (kernel/cfgboot.c procfs_boot)
+open(os.path.dirname(sys.argv[2]) + '/procfs.bin', 'wb').write(
+    b'ATPF' + kid + struct.pack('<H', cp[1]) + bytes(6) + body[cp[0]:cp[0] + cp[1]])
 body = body[:c3[0]] + body[c4[0]:]
 open(sys.argv[2], 'wb').write(body)
 if code > 65520:
@@ -312,8 +321,8 @@ if koff + 4096 > 65536:
         print('  Stapelfenster passt noch nicht hinter DGROUP - IDATA wird aufgefuellt')
     else:
         sys.exit('FEHLER: Stapelfenster passt nicht hinter DGROUP (%d Bytes Daten, Fenster bei %d) - NTASK kleiner oder Daten aus DGROUP' % (data, koff))
-print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d Bytes, Box-Code %d + %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
-      % (len(body), code, c2[1], c4[1], c5[1], c3[1], c6[1], ci[1], cd[1], data, nrel))
+print('  kernel: %d Bytes Datei, Code %d + %d + %d + %d Bytes, Box-Code %d + %d, PROCFS %d Bytes, Start %d + %d Bytes, Daten %d Bytes mit BSS (je max. 65536), %d Fernaufrufe'
+      % (len(body), code, c2[1], c4[1], c5[1], c3[1], c6[1], cp[1], ci[1], cd[1], data, nrel))
 PYEOF
 }
 export KSTK_SOFT=1                      # Pruefung des Stapelfensters erst am Ende
@@ -393,7 +402,7 @@ klink || exit 1
 # 7D000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
 # Startcode (ITEXT): nur aus Startcode gerufen, fern ueber Segmentgrenzen
 python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/start.o \
-    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk neload apm modfs audio boxld progkind vddbox joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
+    $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs procsys cdra cfgboot biosdisk klog neload apm modfs audio boxld progkind vddbox joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
 # Uebersetzte Kerneltexte (nls/*/kernel_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py kernel $B $(ls nls | paste -sd,) || exit 1
 [ $(stat -c %s $B/kernel.bin) -le 442368 ] || { echo "FEHLER: ATDOS.SYS groesser als 432 KB"; exit 1; }
@@ -420,7 +429,9 @@ LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="pifedit charmap sol terminal calendar recorder write"              # Zubehoer mit acc.o
 HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe diskman devmgr cfgedit"      # mit Hilfe (guihelp.o)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $BZAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
+TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
+UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS lspci $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -465,6 +476,7 @@ wcc $CFLAGS -fo=$B/lzhenc.o apps/lzhenc.c    # Packer LH5-Familie (LHA, ARJ)
 wcc $CFLAGS -fo=$B/lzma.o apps/lzma.c        # LZMA/LZMA2, Delta (7ZDEC)
 wcc $CFLAGS -fo=$B/bcj.o apps/bcj.c          # BCJ x86 (7ZDEC, 7ZA)
 wcc $CFLAGS -fo=$B/lzmaenc.o apps/lzmaenc.c  # LZMA-Packer (7ZA)
+wcc $CFLAGS -DLME_SHARE -fo=$B/lzmaencx.o apps/lzmaenc.c  # dasselbe, Tabellen in denen von lzma.o (XZ)
 wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, Puffer in eigenem Segment
@@ -488,11 +500,14 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $LZHAPPS " in *" $t "*) U="$U file $B/lzh.o file $B/arcutil.o file $B/arc386.o" ;; esac
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"   # 7z (lzma.c)
+    case " $XZAPPS " in *" $t "*) U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o file $B/crypto.o file $B/crypt386.o" ;; esac
+    [ $t = xz ] && U="$U file $B/lzmaencx.o"
     case " fdisk cfdisk diskman " in *" $t "*) U="$U file $B/partlib.o file $B/gptlib.o" ;; esac   # Partitionstabellen
     case " fm deltree winfile packdisk " in *" $t "*) U="$U file $B/mnt.o" ;; esac
     case " cfdisk diskman " in *" $t "*) U="$U file $B/partplan.o" ;; esac
     case " ufat32 uhpfs uext uextcv setup " in *" $t "*) U="$U file $B/gptlib.o" ;; esac   # Typ in der GPT
     [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Prueffolge (EMU387)
+    [ $t = stat ] && U="$U file $B/arcutil.o"
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
@@ -636,10 +651,10 @@ nasm -f bin apps/fpuprob.asm -o $B/fpuprob.com
 nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 # Programme, die auch unter MS-DOS laufen (gebunden wie mit BIND bei OS/2:
 # der Stub uebersetzt die FAPI in DOS-/BIOS-Aufrufe, die .EXE wird groesser)
-BINDAPPS="semtest share $ARCAPPS $BZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
+BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $BZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof"
+LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -1356,8 +1371,12 @@ HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/tas
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
-HDSYS7="$B/boxcode.bin BOXCODE.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-HDDOS7="$B/task_bzip2.exe BZIP2.EXE  $B/task_bunzip2.exe BUNZIP2.EXE  $B/task_bzcat.exe BZCAT.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
+HDSYS7="$B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
+HDDOS7="$B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
+       $B/task_cmp.exe CMP.EXE  $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
+       $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE
+       $B/task_watch.exe WATCH.EXE  $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE
+       $B/task_bzip2.exe BZIP2.EXE  $B/task_bunzip2.exe BUNZIP2.EXE  $B/task_bzcat.exe BZCAT.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
        $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE

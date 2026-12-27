@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_paste.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Setzt Zeilen mehrerer Dateien nebeneinander (wie paste von Linux).\r\n"
+"\r\n"
+"PASTE [-s] [-d Zeichen] Datei...\r\n"
+"\r\n"
+"  -s  jede Datei für sich, alle ihre Zeilen in eine\r\n"
+"  -d  Trennzeichen statt Tabulator, reihum (\\t \\n \\\\ \\0 = keins)\r\n"
+"\r\n"
+"Bis 12 Dateien, - ist die Standardeingabe.  Beispiel: PASTE -d; A.TXT B.TXT\r\n"
+msgstr ""
+"Puts lines of several files side by side (like paste on Linux).\r\n"
+"\r\n"
+"PASTE [-s] [-d chars] file...\r\n"
+"\r\n"
+"  -s  each file by itself, all its lines in one\r\n"
+"  -d  separators instead of tab, in turn (\\t \\n \\\\ \\0 = none)\r\n"
+"\r\n"
+"Up to 12 files, - is standard input.  Example: PASTE -d; A.TXT B.TXT\r\n"
+
+msgid "höchstens 12 Dateien"
+msgstr "at most 12 files"

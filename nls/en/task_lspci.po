@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_lspci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt die Geräte am PCI-Bus (wie lspci von Linux).\r\n"
+"\r\n"
+"LSPCI [-n | -nn] [-v] [-k] [-s Stelle] [-d Kennung] [-i Datei]\r\n"
+"\r\n"
+"  -n   Kennungen als Zahlen statt der Namen\r\n"
+"  -nn  Namen und Kennungen\r\n"
+"  -v   ausführlich: Klasse, Interrupt, Treiber\r\n"
+"  -k   Treiber zeigen, die AT-DOS für das Gerät hat\r\n"
+"  -s   nur diese Stelle, [Bus:][Gerät][.Funktion], z. B. -s 00:01.1\r\n"
+"  -d   nur diese Kennung, [Hersteller]:[Gerät], z. B. -d 8086:\r\n"
+"  -i   Namen aus dieser Datei (Format pci.ids)\r\n"
+"\r\n"
+"AT-DOS kennt die Karten, die es bedient, und viele Chipsätze. Liegt eine\r\n"
+"PCI.IDS (pci-ids.ucw.cz) in \\DOS oder \\DOS\\SYSTEM, gelten deren Namen.\r\n"
+msgstr ""
+"Lists the devices on the PCI bus (like lspci).\r\n"
+"\r\n"
+"LSPCI [-n | -nn] [-v] [-k] [-s slot] [-d id] [-i file]\r\n"
+"\r\n"
+"  -n   IDs as numbers instead of names\r\n"
+"  -nn  names and IDs\r\n"
+"  -v   verbose: class, interrupt, driver\r\n"
+"  -k   show drivers that AT-DOS has for the device\r\n"
+"  -s   only this slot, [bus:][device][.function], e.g. -s 00:01.1\r\n"
+"  -d   only this ID, [vendor]:[device], e.g. -d 8086:\r\n"
+"  -i   names from this file (format pci.ids)\r\n"
+"\r\n"
+"AT-DOS knows the cards it supports and many chipsets. If there is a\r\n"
+"PCI.IDS (pci-ids.ucw.cz) in \\DOS or \\DOS\\SYSTEM, its names are used.\r\n"
+
+msgid "0123456789abcdef"
+msgstr "0123456789abcdef"
+
+msgid "VGA-Grafik"
+msgstr "VGA card"
+
+msgid "Gerät (alt)"
+msgstr "old device"
+
+msgid "SCSI-Controller"
+msgstr "SCSI controller"
+
+msgid "IDE-Controller"
+msgstr "IDE controller"
+
+msgid "Diskettencontroller"
+msgstr "Floppy controller"
+
+msgid "RAID-Controller"
+msgstr "RAID controller"
+
+msgid "SATA-Controller"
+msgstr "SATA controller"
+
+msgid "NVMe-Controller"
+msgstr "NVMe controller"
+
+msgid "Massenspeicher"
+msgstr "Mass storage"
+
+msgid "Ethernet"
+msgstr "Ethernet"
+
+msgid "Netzwerk"
+msgstr "Network"
+
+msgid "3D-Grafik"
+msgstr "3D card"
+
+msgid "Grafik"
+msgstr "Video"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Multimedia"
+msgstr "Multimedia"
+
+msgid "Speicher"
+msgstr "Memory"
+
+msgid "Host-Brücke"
+msgstr "Host bridge"
+
+msgid "ISA-Brücke"
+msgstr "ISA bridge"
+
+msgid "EISA-Brücke"
+msgstr "EISA bridge"
+
+msgid "PCI-Brücke"
+msgstr "PCI bridge"
+
+msgid "PCMCIA-Brücke"
+msgstr "PCMCIA bridge"
+
+msgid "CardBus-Brücke"
+msgstr "CardBus bridge"
+
+msgid "Brücke"
+msgstr "Bridge"
+
+msgid "Serieller Anschluss"
+msgstr "Serial port"
+
+msgid "Paralleler Anschluss"
+msgstr "Parallel port"
+
+msgid "Kommunikation"
+msgstr "Communication"
+
+msgid "Systemgerät"
+msgstr "System dev."
+
+msgid "Eingabegerät"
+msgstr "Input device"
+
+msgid "Prozessor"
+msgstr "Processor"
+
+msgid "FireWire"
+msgstr "FireWire"
+
+msgid "Serieller Bus"
+msgstr "Serial bus"
+
+msgid "USB (UHCI)"
+msgstr "USB (UHCI)"
+
+msgid "USB (OHCI)"
+msgstr "USB (OHCI)"
+
+msgid "USB 2.0 (EHCI)"
+msgstr "USB 2.0 (EHCI)"
+
+msgid "USB 3.0 (xHCI)"
+msgstr "USB 3.0 (xHCI)"
+
+msgid "Funk"
+msgstr "WLAN"
+
+msgid "Verschlüsselung"
+msgstr "Encryption"
+
+msgid "Gerät"
+msgstr "Other"
+
+msgid "\tTreiber geladen: "
+msgstr "\tDriver loaded: "
+
+msgid "\tTreiber vorhanden: "
+msgstr "\tDriver available: "
+
+msgid "falsche Angabe: "
+msgstr "bad argument: "
+
+msgid "nvks:d:i:"
+msgstr "nvks:d:i:"
+
+msgid "unbekannte Angabe: "
+msgstr "unknown argument: "
+
+msgid "Kein PCI-Bus gefunden.\r\n"
+msgstr "No PCI bus found.\r\n"
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "
+
+msgid "Hersteller"
+msgstr "Vendor"
+
+msgid "Gerät "
+msgstr "dev. "
+
+msgid "\tKlasse "
+msgstr "\tClass "

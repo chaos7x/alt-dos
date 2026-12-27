@@ -75,8 +75,8 @@ static void note(unsigned k)
 
     if (n & (n - 1))
         return;
-    p = scat(line, k & 2 ? "ECC: Speicherfehler, nicht berichtigt" :
-                           "ECC: Speicherfehler berichtigt");
+    p = scat(line, k & 2 ? "<2>ECC: Speicherfehler, nicht berichtigt" :
+                           "<4>ECC: Speicherfehler berichtigt");
     if (e.addr != 0xFFFFFFFFUL) {
         p = scat(p, ", Adresse ");
         p = hex(p, e.addr, 8);

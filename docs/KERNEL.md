@@ -192,7 +192,41 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   erst entsteht, wenn eine Box Port 71h beschreibt. Danach 60.144 Byte,
   1.296 frei. Geprüft QEMU und 86Box 386DX/40 (Schreiben und Rücklesen
   aus der Box, CHKDSK).
-  Ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
+  Dritter Ausbau (Wunsch des Nutzers, 27.12.2026, 6.8: so viel wie möglich
+  aus Linux): Der Code steht nicht mehr in `ATDOS.SYS`. build.sh schneidet
+  CGROUPP (PTEXT: `procfs.c` Verteiler, Speicher, Prozesse; `procsys.c`
+  Hardware, System, Netz; gemeinsam `procfs.h`) aus dem Abbild und schreibt
+  `PROCFS.BIN` (Kopf `ATPF`, Kennung `k3_id` wie BOXCODE.BIN, Größe).
+  `pfs_load` in cfgboot.c lädt sie nur mit `SET PROCFS=` unter dem Selektor
+  `KPROCFS` (440h); fehlt sie oder passt die Kennung nicht, sagt der Start
+  das, und es geht ohne PROCFS weiter. KCODEI wird damit immer ganz frei.
+  Die Dateien stehen in einer Tabelle (`ents[]`: Name, Verzeichnis,
+  Unterverzeichnis, Funktion) – Neues ist eine Zeile und eine Funktion.
+  Texte im Code mit `KS`, Ausgabe `PF`/`P0`. Die Zähler (`struct kst`) sind
+  zwei Seiten groß. Die Tabellen von Semaphoren, gemeinsamen Segmenten,
+  Queues und Pipes beschreibt `kernel/ipctab.h`. Die Größe der PCI-Bereiche
+  misst `bar_size` (bus.c) einmal beim Start, bei abgeschalteter
+  Dekodierung, Host-Brücken ausgenommen. Netz-Bytes zählt net.c.
+  Lehre: Strukturen auf dem Kernelstapel dürfen als KDATA:Offset an
+  `net_fapi`, `dev_ioctl` und `of_list` gehen (SS = DS).
+  Geprüft QEMU (2, 4, 8, 16, 32 MB, IDE, RTL8139, USB, DOS-Box, GUI,
+  `C:\PROC`, PROCFS.BIN fehlt oder ist falsch, Start von Diskette) und
+  86Box (386DX/40 4 MB mit AHA-154xC, P3B-F mit Mystique und RTL8139).
+- Protokoll (DMESG) seit 27.12.2026 in `kernel/klog.c` (KTEXT4), vorher
+  kernel.c: Ring in einem eigenen Segment (`subst_sel`), Größe nach RAM
+  (`klog_sz`: 8 KB, ab 8 MB 16, ab 32 MB 32). Zeit in Sekunden mit zwei
+  Stellen (Takt 10 ms). Stufe je Zeile wie printk: vor der Ausgabe
+  `klog_lvl = KL_WARN;` oder `<n>` am Zeilenanfang (auch bei `DH_KLOG`);
+  im Ring kostet sie nichts, weil statt `[` das Byte 10h + Stufe steht –
+  wer den Ring liest, setzt es zurück (DMESG.EXE, procfs.c, panic.c).
+  `KL(stufe, text, …)` schreibt nur ins Protokoll (Text im Code), im
+  Startcode `KI` (Text in IDATA, wird frei). Gemeldet werden BIOS-Karte,
+  CPU, Speicher, PCI (die Bereiche nur ab 8 MB, sonst füllten sie den
+  Ring), Platten und Laufwerke, was `DRV_INFO` je Treiber sagt, Lese- und
+  Schreibfehler zentral aus `drv_request` (höchstens 10 in 5 s, danach
+  nur ihre Zahl) und APM-Schlaf. Diese Zeilen sind englisch wie bei Linux
+  und werden nicht übersetzt.
+- PROCFS ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
   knapp): `SET PROCFS=C:\PROC` legt PROCFS auf den verdeckten Platz
   `VOL_HID` hinter Z: (ifs.h: `NVOL` = `NDRIVE` + 1; `vol[]`,
   `join_drv[]`, `vk_owner` und `vol_present` kennen NVOL, alle

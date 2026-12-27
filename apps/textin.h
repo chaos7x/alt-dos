@@ -6,8 +6,12 @@
 #ifndef TEXTIN_H
 #define TEXTIN_H
 
-static unsigned char ti_buf[2048], to_buf[2048];
-static unsigned ti_pos, ti_len, to_pos, ti_h, to_h = STDOUT;   /* to_h: Ausgabe */
+static unsigned char to_buf[2048];
+static unsigned to_pos, to_h = STDOUT;  /* to_h: Ausgabe                 */
+
+#ifndef TI_NOIN                 /* TI_NOIN: nur die Ausgabe */
+static unsigned char ti_buf[2048];
+static unsigned ti_pos, ti_len, ti_h;
 
 static void ti_open(unsigned h)
 {
@@ -27,6 +31,7 @@ static int ti_get(void)
     }
     return ti_buf[ti_pos++];
 }
+#endif
 
 static void to_flush(void)
 {

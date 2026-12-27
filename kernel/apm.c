@@ -145,7 +145,7 @@ static void drv_all(unsigned char cmd)
    einem Kernelsegment merken (NDRV Plaetze); spaeter nie mehr in den
    Treiber, der dann vielleicht gerade schlaeft. version 0 = Treiber vor
    der DDI. IFS-Module fragt kernel.c nicht. */
-static unsigned di_sel;
+unsigned di_sel;                        /* auch procsys.c                */
 void __far drv_info_load(int d)
 {
     unsigned char __far *t;
@@ -167,7 +167,20 @@ void __far drv_info_load(int d)
         for (k = 0; k < sizeof(struct drv_info); k++)
             t[k] = 0;
     else
-        ((struct drv_info __far *)t)->desc[sizeof(((struct drv_info *)0)->desc) - 1] = 0;
+    {
+        struct drv_info __far *q = (struct drv_info __far *)t;
+        q->desc[sizeof(q->desc) - 1] = 0;
+        KL(KL_INFO, "%s: %S", drv[d].name, (const char __far *)q->desc);     /* DMESG */
+        if (q->io)
+            KL(KL_INFO, " at 0x%x", q->io);
+        if (q->irq)
+            KL(KL_INFO, ", irq %u", q->irq);
+        if (q->dma < 8)
+            KL(KL_INFO, ", dma %u", q->dma);
+        if (q->bus == DRVB_PCI && q->pci != 0xFFFF)
+            KL(KL_INFO, ", pci 0000:%02x:%02x.%u", q->pci >> 8, (q->pci >> 3) & 31, q->pci & 7);
+        KL(KL_INFO, "%c", '\n');
+    }
 }
 
 /* FAPI_DRIVER DRVL_DDI: Angaben von Platz d nach usel:p (struct drv_info)
@@ -229,6 +242,7 @@ static unsigned do_sleep(unsigned state)
     unsigned f, ok;
 
     kf_klock_enter();                   /* niemand sonst im Kernel        */
+    KL(KL_INFO, "PM: suspend entry (%u)\n", state);
     kf_blk_flush();                     /* alles auf die Platten          */
     drv_all(DRV_SUSPEND);
     vio_pm(0);
@@ -258,6 +272,7 @@ static unsigned do_sleep(unsigned state)
             irq_restore(f);
         }
     }
+    KL(ok ? KL_INFO : KL_ERR, "PM: suspend exit, %u s\n", ok ? last_s : 0);
     kf_klock_leave();
     return ok ? 0 : FAPI_ERR_NOTREADY;
 }

@@ -81,7 +81,9 @@
 #define BOXDAT_IDX  (KCODE3_IDX + 12) /* Felder der DOS-Boxen (v86.c struct boxdat) */
 #define BOXDAT      (BOXDAT_IDX * 8)  /* nur da, solange boxcode.c sie haelt    */
 #define BOXDAT_SIZE 4096
-#define TASKG_IDX   (KCODE3_IDX + 13) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
+#define KPROCFS_IDX (KCODE3_IDX + 13) /* PROCFS.BIN, nur mit PROCFS= (procfs.c) */
+#define KPROCFS     0x440           /* = KPROCFS_IDX * 8; build.sh traegt ihn ein */
+#define TASKG_IDX   (KCODE3_IDX + 14) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
 #define TD_IDX(i)   (TASKG_IDX + 2 * NTASK + (i))   /* Taskbereich (6.5 Stufe 5b) */
@@ -285,8 +287,7 @@ int __far pn_disk(void);
 void __far pn_save(const char *msg);
 extern unsigned subst_sel;              /* DMESG-Ring (SUBST/JOIN: pt_sel) */
 extern unsigned klog_head, klog_len;
-extern unsigned char klog_mid;
-#define KLOG_OFF 0u   /* Ring allein im Segment (21.12.2026; vorher hinter den SUBST/JOIN-Pfaden) */
+extern unsigned char klog_mid;          /* klog.c, sonst klog.h           */
 void reboot(void);
 /* Kernelsegment ausserhalb von DGROUP (Tabellen, Puffer), genullt;
    -> Selektor oder 0. Fuer alles, was mit der Konfiguration waechst. */
@@ -294,11 +295,18 @@ unsigned kseg_alloc(unsigned long bytes);
 void reboot_request(void);          /* Strg+Alt+Entf: erst Daten sichern   */
 extern volatile unsigned reboot_count;
 /* k2misc.c (KTEXT2) */
-/* Zaehler und Textfenster von PROCFS (procfs.c): eine Seite, nur mit
+/* Zaehler und Textfenster von PROCFS (procfs.c): zwei Seiten, nur mit
    PROCFS= angelegt; kst_sel = 0 -> niemand zaehlt. start.asm (stat_tick,
    icnt) kennt die Abstaende von irq, cpu und lcnt */
-struct kdisk { unsigned long rd, rdsec, wr, wrsec, ticks; };
+struct kdisk { unsigned long rd, rdsec, rdtk, wr, wrsec, wrtk; };
+struct krsc {                           /* IOMEM, IOPORTS: ein Bereich    */
+    unsigned long a, e;                 /* erste und letzte Adresse       */
+    unsigned char kind, no;             /* procsys.c RK_*                 */
+    unsigned      off;
+};
+#define NKRSC       256
 #define KST_BUF     3584
+#define PROF_SZ     65520u              /* PROFILE: 16380 x CS:IP, ~163 s   */
 struct kst {
     unsigned long irq[16];              /* 0: Interrupts je IRQ (0 fehlt)  */
     unsigned long cpu[4];               /* 64: Takte: Programme, Kernel,
@@ -308,15 +316,20 @@ struct kst {
     unsigned long load[3];              /* Last * 2048 (1, 5, 15 Minuten)  */
     unsigned long ctxt;                 /* Taskwechsel                     */
     struct kdisk  disk[16];             /* je Blockgeraet (NBLK)           */
+    struct { unsigned long rx, tx; } net[4];    /* Byte je Netzkarte      */
+    unsigned long forks;                /* gestartete Tasks                */
+    unsigned long btime;                /* Start, Sekunden seit 1970 (0 = noch offen) */
     unsigned long win, pos;             /* Fenster ab, Schreibstelle       */
     unsigned long ser, own;             /* Oeffnungen; wem das Fenster gehoert */
     unsigned      count;                /* 1 = Laenge gefragt (OPEN)       */
     char          buf[KST_BUF];
+    struct krsc   rsc[NKRSC];           /* nur waehrend des Erzeugens     */
 };
 extern unsigned kst_sel;
+#define KST     ((struct kst __far *)MK_FP(kst_sel, 0))
 struct drv_req;
 void __far pf_disk(int d, struct drv_req *r, unsigned long t0);
-int __far procfs_boot(char *path, unsigned max);  /* procfs.c: P: oder C:\\PROC */
+int __far procfs_boot(char *path, unsigned max);  /* cfgboot.c: P: oder C:\\PROC */
 unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format */
 void __far rtc_user(unsigned long __far *p);    /* FAPI_GETDATETIME        */
 int __far rtc_set(unsigned date, unsigned time);    /* 0 = ok              */
@@ -556,7 +569,7 @@ void __far vio_tty(int s, unsigned sel, unsigned off, unsigned len);
 void __far vio_str(int s, int row, int col, unsigned sel, unsigned off,
              unsigned limit, unsigned char attr);
 void __far vio_kputs(int s, const char *str);     /* Kerneltext als TTY        */
-void klog(unsigned sel, unsigned off, unsigned n);  /* ins Protokoll (DMESG)  */
+#include "klog.h"                       /* Protokoll (DMESG)              */
 int __far vio_ansi(int s, unsigned on);          /* ANSI an/aus, 2 = abfragen */
 void __far vio_status(void);
 void __far vio_flush(void);               /* Schattenpuffer -> Bildspeicher      */

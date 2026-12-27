@@ -14,6 +14,8 @@ extern unsigned long lme_nout;          /* geschriebene Bytes           */
 
 extern unsigned long lme_dict;          /* Woerterbuchgroesse (Kopf)     */
 
+extern int lme_lzma2;                   /* vor lme_open: LZMA2-Strom (XZ) */
+
 int  lme_open(int level);               /* 3 * wn + 4 Segmente zu 64 KB  */
 void lme_close(void);
 void lme_begin(int level);              /* 1 (schnell) - 9 (gut)         */

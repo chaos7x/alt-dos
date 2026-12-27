@@ -160,6 +160,8 @@ static void copy(unsigned long d, unsigned len)
 static unsigned char  ib[4096];
 static unsigned       ip, il, over;
 static unsigned long  icnt;             /* gelesene Bytes (LZMA2-Stueck) */
+static unsigned long  itot;             /* bisher nach ib gelesen (lm_pos) */
+int lm_keep;                            /* lm_decode liest hinter lm_getc weiter */
 static unsigned long  rcv[2];          /* Bereich, Code                 */
 #define range rcv[0]
 #define code  rcv[1]
@@ -173,9 +175,33 @@ static unsigned in_byte(void)
             over++;
             return 0;
         }
+        itot += il;
     }
     icnt++;
     return ib[ip++];
+}
+
+/* Fuer Formate mit eigener Huelle um den LZMA-Strom (XZ): einzelne Bytes
+   aus demselben Puffer, -1 = Ende */
+void lm_start(void)
+{
+    ip = il = over = 0;
+    itot = 0;
+}
+
+int lm_getc(void)
+{
+    unsigned c = in_byte();
+    if (over) {
+        over = 0;
+        return -1;
+    }
+    return (int)c;
+}
+
+unsigned long lm_pos(void)              /* verbrauchte Bytes seit lm_start */
+{
+    return itot - (il - ip);
 }
 
 static void rc_init(void)
@@ -269,7 +295,8 @@ static unsigned rtree(unsigned short *p, unsigned n)
 
 /* ---- LZMA ---------------------------------------------------------------- */
 #define NPROB (1846 + (0x300u << 4))
-static unsigned short pr[NPROB];
+unsigned short lm_pr[NPROB];            /* auch Platz fuer den Packer (XZ) */
+#define pr lm_pr
 #define P_ISMATCH  0                    /* 192                           */
 #define P_ISREP    192
 #define P_ISREPG0  204
@@ -424,6 +451,7 @@ static int lzma2_run(unsigned long size, unsigned char dprop)
     unsigned c, mode, n;
     unsigned long us, ps;
     int rc, need = 1;                   /* Eigenschaften fehlen noch     */
+    int open = size == LM_UNKNOWN;      /* Laenge steht nicht im Kopf    */
 
     if (dprop > 40)
         return LM_EDATA;
@@ -485,7 +513,7 @@ static int lzma2_run(unsigned long size, unsigned char dprop)
         if (over)
             return LM_EEOF;
     }
-    return size ? LM_EEOF : 0;
+    return size && !open ? LM_EEOF : 0;
 }
 
 int lm_decode(int kind, const unsigned char *pp, unsigned np, unsigned long size)
@@ -498,7 +526,9 @@ int lm_decode(int kind, const unsigned char *pp, unsigned np, unsigned long size
     total = 0;
     uf = 0;
     bad = werr = 0;
-    ip = il = over = 0;
+    if (!lm_keep)
+        ip = il = 0;
+    over = 0;
     if (kind == LM_LZMA) {
         if (np < 5)
             return LM_EDATA;

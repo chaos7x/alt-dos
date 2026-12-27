@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.3 - PROCFS (PTEXT vorn im Start-Segment KCODEI: ist PROCFS=
- * nicht gesetzt - ab Werk -, gibt kinit_done den Code mit dem Startcode
- * frei, sonst bleibt KCODEI dafuer gueltig): Zustand des Kernels als Textdateien auf
+ * AT-DOS 6.3 - PROCFS (PTEXT, Selektor KPROCFS; seit 6.8 nicht mehr in
+ * ATDOS.SYS, sondern in \\DOS\\SYSTEM\\PROCFS.BIN - cfgboot.c procfs_boot
+ * laedt sie nur mit SET PROCFS=): Zustand des Kernels als Textdateien auf
  * einem eigenen Laufwerk, Vorbild /proc von Linux. Vorgabe P:, anderer
  * Buchstabe mit SET PROCFS=X: in der CONFIG.SYS, SET PROCFS=OFF schaltet
  * es ab. SET PROCFS=C:\PROC (6.6) haengt es ohne Buchstaben auf dem
@@ -27,43 +27,23 @@
  * Die Texte stehen im Codesegment (__based PTEXT) - DGROUP ist fast voll.
  * Die Tabellen liest procfs.c direkt (Daten sind gemeinsam, DS); nur was
  * in v86.c steckt, liefert v86_pfs als Zahlen. Texte mit __segname("_CODE")
- * liest der Code ueber CS (KCODEI ist lesbar) - ein __segname mit dem
+ * liest der Code ueber CS (KPROCFS ist lesbar) - ein __segname mit dem
  * Namen des Segments ergaebe ein eigenes FAR_DATA-Segment hinter DGROUP.
  */
-#include "kern.h"
-#include "mem.h"
-#include "ifs.h"
-#include "gpt.h"
-#include "../include/fapi_abi.h"
-#include "../include/drv.h"
-#include "task.h"
+#include "procfs.h"
 #include "../build/version.h"
-#include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
 #include <stdarg.h>
 
-#define KS      __based(__segname("_CODE"))
-#define PF(s, ...) do { static const char KS f_[] = s; pf(f_, __VA_ARGS__); } while (0)
-#define P0(s)   do { static const char KS f_[] = s; pf(f_); } while (0)
-#define K       ((struct kst __far *)MK_FP(kst_sel, 0))
-
-extern int current, klock;
 extern unsigned klock_depth;
 extern unsigned char bkl_hold, vk_owner[NVOL + 1];
 extern unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];
 extern signed char xg_drv[NXG];
 extern unsigned char xg_grp[NXG], kseg_own[NKSEG];
-extern unsigned env_sel, alloc_units;
-unsigned __far kstk_unused(int t);     /* kernel.c: Fuellstand des Stapels */
+unsigned __far kstk_unused(int t);      /* kernel.c: Fuellstand des Stapels */
 extern unsigned long v86_pages, bc_hits, bc_miss;
 extern unsigned bc_n, bc_ndirty, bc_nch, bc_present, bc_minch;
-extern unsigned short irq_hcs[48];
-extern unsigned char cpu_386;
-extern unsigned kptext_size;            /* start.asm                      */
-extern struct ifs_driver pfs_driver;
-extern unsigned short fpu_ok;
 extern struct ifsmodent ifsmod[];
 extern int nifsmod;
-extern signed char join_drv[NVOL], subst_drv[NDRIVE];
 extern unsigned pt_sel;
 extern unsigned long sa_clean, sa_pre, sa_runs;     /* segpg.c           */
 extern unsigned sa_kept;
@@ -72,38 +52,15 @@ void __far sa_pfs(unsigned long lp, unsigned n, unsigned *in, unsigned *out);
 int __far ne_pfs(unsigned m, const char __far **path, unsigned *refs, unsigned *nseg);
 int __far ne_pfseg(unsigned idx, const char __far **name, unsigned *seg);
 void __far v86_pfs(int t, unsigned *v); /* v86.c: Zustand einer Box     */
+unsigned long __far kf_mem_avail_kb(void);
 
 unsigned kst_sel;                       /* struct kst, 0 = PROCFS aus     */
 unsigned prof_sel, prof_i;              /* start.asm irq0: Stichproben    */
-static unsigned prof_buf;               /* (SET PROFILE=, 6.6)            */
-#define PROF_SZ 65520u                  /* 16380 x CS:IP, ~163 s          */
-signed char pfs_drive = -1;             /* k2misc.c kinit_done            */
-
-/* Knoten: Art << 8 | Nummer, im oberen Wort der Prozess (N_PID) */
-#define N_ROOT  0x000                   /* Dateien im Stamm               */
-#define N_PID   0x100                   /* Dateien eines Prozesses        */
-#define N_NET   0x200
-#define N_DIR   0x300                   /* Verzeichnisse: + 0 Stamm, 1
-                                           Prozess, 2 NET                 */
-#define NPF     27
-#define PF_DMESG 12                     /* direkt aus dem Protokollring   */
-#define PF_PROF 13                      /* PROFILE: Ring binaer, je 4 Byte
-                                           CS, IP; Oeffnen friert ihn ein */
-static const char KS pnames[NPF][12] = {
-    "VERSION", "UPTIME", "MEMINFO", "CACHE", "TASKS", "LOCKS", "KSEG",
-    "DRIVERS", "BLKDEV", "DRIVES", "FILES", "BOXES", "DMESG", "PROFILE",
-    "CPUINFO", "LOADAVG", "STAT", "VMSTAT", "SWAPS", "FILESYSTEMS",
-    "MOUNTS", "INTERRUPTS", "IOPORTS", "DMA", "IOMEM", "DISKSTATS", "MODULES"
-};
-#define NPID    6
-static const char KS inames[NPID][12] = {
-    "STATUS", "CMDLINE", "ENVIRON", "CWD", "FD", "MAPS"
-};
-#define NNET    4
-static const char KS nnames[NNET][12] = { "DEV", "TCP", "UDP", "ARP" };
+unsigned prof_buf;                      /* (SET PROFILE=, 6.6)            */
+signed char pfs_drive = -1;             /* cfgboot.c procfs_boot          */
 
 /* ---- Ausgabe ------------------------------------------------------------ */
-static void ch(char c)
+void ch(char c)
 {
     struct kst __far *k = K;
     unsigned long o = k->pos++ - k->win;        /* vor dem Fenster: riesig */
@@ -112,13 +69,13 @@ static void ch(char c)
 }
 
 /* Fenster voll und die Gesamtlaenge egal: lange Schleifen hoeren auf */
-static int full(void)
+int full(void)
 {
     return !K->count && K->pos - K->win >= KST_BUF && K->pos >= K->win;
 }
 
 /* v / dv, Rest nach *r - ohne __U4D (zweimal DIV 32/16) */
-static unsigned long ddiv(unsigned long v, unsigned dv, unsigned *r)
+unsigned long ddiv(unsigned long v, unsigned dv, unsigned *r)
 {
     unsigned hi = (unsigned)(v >> 16), lo = (unsigned)v, qh, ql = 0, rm;
     qh = hi / dv;
@@ -136,7 +93,7 @@ static unsigned long ddiv(unsigned long v, unsigned dv, unsigned *r)
 }
 #define d10(v, r)   ddiv(v, 10, r)
 
-/* Mini-printf: %[-][0][Breite][l](u|d|x|c|s|S), %% */
+/* Mini-printf: %[-][0][Breite][l](u|d|x|X|c|s|S), %% (x klein wie Linux) */
 void __far pf(const char __far *f, ...)
 {
     va_list ap;
@@ -177,7 +134,7 @@ void __far pf(const char __far *f, ...)
         case 'S':
             fs = va_arg(ap, const char __far *);
             break;
-        case 'd': case 'u': case 'x':
+        case 'd': case 'u': case 'x': case 'X':
             if (lng)
                 v = va_arg(ap, unsigned long);
             else if (*f == 'd') {
@@ -186,8 +143,8 @@ void __far pf(const char __far *f, ...)
                 v = (unsigned)i;
             } else
                 v = va_arg(ap, unsigned);
-            if (*f == 'x') {
-                do { k = (unsigned)v & 15; b[n++] = (char)(k < 10 ? '0' + k : 'A' + k - 10); v >>= 4; } while (v);
+            if (*f == 'x' || *f == 'X') {
+                do { k = (unsigned)v & 15; b[n++] = (char)(k < 10 ? '0' + k : *f - 23 + k - 10); v >>= 4; } while (v);
             } else {
                 do { v = d10(v, &r); b[n++] = (char)('0' + r); } while (v);
             }
@@ -224,12 +181,12 @@ static const char KS words[][12] = {
     "", "-", "K", "will", " (gehalten)", " (MMIO)", "Gruppe", "Wechsel ",
     "RAW", "ATDOSCM", "Abbild", "yes", "no", " (CD)", "FAT12", "FAT16",
     "FAT32", ",dirty", ",locked", "rw", "ro", "Kernel", " (Platz ", ", ",
-    "DOS-Box", "NE", "FX", ":", "up", "down", "\\"
+    "DOS-Box", "NE", "FX", ":", "up", "down", "\\", "0", " "
 };
-#define W(i) ((const char __far *)MK_FP(KCODEI, (unsigned)words[i]))
+#define W(i) ((const char __far *)MK_FP(KPROCFS, (unsigned)words[i]))
 
 /* ---- Hilfen ------------------------------------------------------------- */
-static const char __far *tname(int t)
+const char __far *tname(int t)
 {
     return (t >= 0 && t < NTASK && task[t].state != T_FREE) ? (const char __far *)task[t].name : W(1);
 }
@@ -244,7 +201,7 @@ static void owner(unsigned char o)      /* Task + 1, 0 = frei              */
         PF("%u %S", o - 1, tname(o - 1));
 }
 
-static void sec(unsigned long tk)       /* Takte -> h:mm:ss                */
+void sec(unsigned long tk)       /* Takte -> h:mm:ss                */
 {
     unsigned long s;
     unsigned r, ss, mm;
@@ -254,7 +211,7 @@ static void sec(unsigned long tk)       /* Takte -> h:mm:ss                */
     PF("%lu:%02u:%02u", s, mm, ss);
 }
 
-static unsigned long dbase(int i)
+unsigned long dbase(int i)
 {
     struct desc *d = &gdt[i];
     return (d->base_lo | ((unsigned long)d->base_hi << 16) |
@@ -262,39 +219,53 @@ static unsigned long dbase(int i)
 }
 
 /* ---- Dateien ------------------------------------------------------------ */
-static void g_version(void)
+static void g_version(void)             /* erste Zeile wie Linux          */
 {
-    P0("AT-DOS " ATDOS_VER "\nBuild " ATDOS_BUILD " (" ATDOS_REV ", " ATDOS_DATE ")\n");
-    PF("FAPI %x\nTasks %u, Treiber %u, Kernelsegmente %u, Laufwerke %u\n",
+    P0("AT-DOS version " ATDOS_VER " (" ATDOS_REV ") (Open Watcom C) #" ATDOS_BUILD " " ATDOS_DATE "\n");
+    PF("FAPI %x, Tasks %u, Treiber %u, Kernelsegmente %u, Laufwerke %u\n",
        FAPI_VERSION, (unsigned)ntask, NDRV, NKSEG, NDRIVE);
 }
 
-static void g_uptime(void)
+static void g_uptime(void)              /* Laufzeit und Leerlauf in s     */
 {
-    unsigned long tk = get_ticks();
-    P0("Laufzeit ");
-    sec(tk);
-    PF("\nTakte %lu\nMinuten %u\n", tk, uptime_m);
+    unsigned r, q;
+    unsigned long a = ddiv(get_ticks(), 100, &r), b = ddiv(K->cpu[2], 100, &q);
+    PF("%lu.%02u %lu.%02u\n", a, r, b, q);
 }
 
-static void g_meminfo(void)
+static void mi(const char __far *n, unsigned long kb)
 {
-    unsigned long so, si, vo, vr;
-    PF("RAM:         %8lu KB\n", mem_ram_kb());
-    PF("Gesamt:      %8lu KB\n", mem_total_kb());
-    PF("Frei:        %8lu KB\n", mem_free_kb());
-    PF("Programme:   %8lu KB\n", (unsigned long)image_units << 2);
-    PF("AllocSeg:    %8lu KB\n", (unsigned long)alloc_units << 2);
-    PF("Cache:       %8lu KB\n", (unsigned long)bc_present << 2);
-    PF("DOS-Boxen:   %8lu KB\n", v86_pages << 2);
-    swap_ops(&so, &si);                 /* Auslagerung: Seiten/Auftraege */
-    PF("Ausgelagert: %8lu Seiten, %lu ohne Schreiben, %lu Auftraege, %lu Laeufe\n",
-       sa_outs, sa_clean, so, sa_runs);
-    sa_vinfo(&vo, &vr);
-    PF("Auf Vorrat:  %8lu Seiten, %lu Auftraege\n", vo, vr);
-    PF("Zurueck:     %8lu Seiten, %lu vorausgelesen, %lu Auftraege\n",
-       sa_ins, sa_pre, si);
-    PF("Verworfen:   %8lu Codesegmente\n", sa_drops);
+    PF("%-15S %8lu kB\n", n, kb);
+}
+#define MI(n, v) do { static const char KS f_[] = n; mi(CSP(f_), v); } while (0)
+
+static unsigned ntasks(void)
+{
+    unsigned i, n = 0;
+    for (i = 0; i < NTASK; i++)
+        if (task[i].state != T_FREE)
+            n++;
+    return n;
+}
+
+static void g_meminfo(void)             /* Namen wie Linux, Eigenes hinten */
+{
+    unsigned long tk, uk;
+    swap_info(&tk, &uk);
+    MI("MemTotal:", mem_total_kb());
+    MI("MemFree:", mem_free_kb());
+    MI("MemAvailable:", kf_mem_avail_kb());
+    MI("Cached:", (unsigned long)bc_present << 2);
+    MI("SwapCached:", (unsigned long)sa_kept << 2);
+    MI("SwapTotal:", tk);
+    MI("SwapFree:", tk - uk);
+    MI("Dirty:", (unsigned long)bc_ndirty << 1);
+    MI("AnonPages:", (unsigned long)alloc_units << 2);
+    MI("KernelStack:", (unsigned long)ntasks() << 2);
+    MI("Installed:", mem_ram_kb());
+    MI("Programs:", (unsigned long)image_units << 2);
+    MI("DosBoxes:", v86_pages << 2);
+    MI("LazyPages:", sa_lazy << 2);
 }
 
 static void g_cache(void)
@@ -465,7 +436,7 @@ static void g_files(void)
             continue;
         n++;
         PF("%2u %8d %3u %-4S %10lu %10lu ", i, f->owner, f->refs,
-           (const char __far *)MK_FP(KCODEI, (unsigned)kinds[f->kind < 11 ? f->kind : 4]), f->pos, f->f.size);
+           (const char __far *)MK_FP(KPROCFS, (unsigned)kinds[f->kind < 11 ? f->kind : 4]), f->pos, f->kind == OF_FILE ? f->f.size : 0UL);
         if (f->kind == OF_FILE)
             PF("%c:%S", 'A' + f->f.drive, (const char __far *)f->path);
         P0("\n");
@@ -499,7 +470,7 @@ static void g_boxes(void)
 #ifdef CPU386
 /* CPUID, Blatt q[0] -> q[0..3] = EAX, EBX, ECX, EDX; 0 = gibt es nicht
    (ID-Bit 21 in EFLAGS laesst sich nicht umschalten) */
-static int cpuid(unsigned long *q)
+int cpuid(unsigned long *q)
 {
     unsigned ok = 0;
     _asm {
@@ -534,10 +505,10 @@ static int cpuid(unsigned long *q)
 
 static void g_cpuinfo(void)
 {
-    static const char KS fl[32][6] = {
+    static const char KS fl[32][8] = {
         "fpu", "vme", "de", "pse", "tsc", "msr", "pae", "mce",
         "cx8", "apic", "", "sep", "mtrr", "pge", "mca", "cmov",
-        "pat", "pse36", "pn", "clfl", "", "dts", "acpi", "mmx",
+        "pat", "pse36", "pn", "clflush", "", "dts", "acpi", "mmx",
         "fxsr", "sse", "sse2", "ss", "ht", "tm", "ia64", "pbe" };
     unsigned long q[4];
     unsigned fam = cpu_486 ? 4 : cpu_386 ? 3 : 2, i, a;
@@ -561,7 +532,7 @@ static void g_cpuinfo(void)
            fam, i, a & 15);
         for (i = 0; i < 32; i++)
             if (fl[i][0] && (((unsigned *)&q[3])[i >> 4] & (1 << (i & 15))))
-                PF(" %S", (const char __far *)MK_FP(KCODEI, (unsigned)fl[i]));
+                PF(" %S", (const char __far *)MK_FP(KPROCFS, (unsigned)fl[i]));
         P0("\n");
     } else
 #endif
@@ -624,21 +595,53 @@ static void g_loadavg(void)
     PF("%u/%u %d\n", r, n, PR(current));
 }
 
+/* v * m ohne __U4M */
+static unsigned long lmul(unsigned long v, unsigned m)
+{
+    unsigned long r = 0;
+    for (; m; m >>= 1, v <<= 1)
+        if (m & 1)
+            r += v;
+    return r;
+}
+
+/* Datum << 16 | Zeit im FAT-Format -> Sekunden seit 1.1.1970 (Ortszeit) */
+unsigned long epoch(unsigned long st)
+{
+    static const unsigned KS cum[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
+    unsigned d = (unsigned)(st >> 16), t = (unsigned)st;
+    unsigned y = d >> 9, m = (d >> 5) & 15, n;  /* y ab 1980 (Schaltjahr) */
+    n = 3652 + y * 365 + ((y + 3) >> 2) + cum[m - 1] + (d & 31) - 1;
+    if (!(y & 3) && m > 2)
+        n++;
+    return lmul(86400UL, n) + lmul(3600UL, t >> 11) + ((t >> 5) & 63) * 60 + ((t & 31) << 1);
+}
+
+static unsigned long btime(void)        /* einmal bestimmt, bleibt gleich */
+{
+    unsigned r;
+    if (!K->btime)
+        K->btime = epoch(rtc_stamp()) - ddiv(get_ticks(), 100, &r);
+    return K->btime;
+}
+
 static void g_stat(void)
 {
     unsigned i, r, b;
     unsigned long s = get_ticks();
     /* user nice system idle iowait irq softirq steal guest (user enthaelt
        guest = DOS-Boxen, wie bei Linux) */
-    PF("cpu  %lu 0 %lu %lu 0 0 0 0 %lu\n", K->cpu[0] + K->cpu[3], K->cpu[1],
-       K->cpu[2], K->cpu[3]);
+    for (i = 0; i < 2; i++)             /* cpu = Summe, cpu0 = die eine    */
+        PF("cpu%S %lu 0 %lu %lu 0 0 0 0 %lu 0\n", i ? W(31) : W(32), K->cpu[0] + K->cpu[3],
+           K->cpu[1], K->cpu[2], K->cpu[3]);
     for (i = 1; i < 16; i++)
         s += K->irq[i];
     PF("intr %lu %lu", s, get_ticks());
     for (i = 1; i < 16; i++)
         PF(" %lu", K->irq[i]);
     nproc(&r, &b);
-    PF("\nctxt %lu\nprocs_running %u\nprocs_blocked %u\n", K->ctxt, r, b);
+    PF("\nctxt %lu\nbtime %lu\nprocesses %lu\n", K->ctxt, btime(), K->forks);
+    PF("procs_running %u\nprocs_blocked %u\n", r, b);
 }
 
 static void g_vmstat(void)
@@ -682,7 +685,7 @@ static void g_swaps(void)
         }
     }
     if (i == nfiles)
-        PF("%-32S ", (const char __far *)MK_FP(KCODEI, (unsigned)nm));
+        PF("%-32S ", (const char __far *)MK_FP(KPROCFS, (unsigned)nm));
     PF("file  %10lu %9lu  -1\n", tk, uk);
 }
 
@@ -708,6 +711,7 @@ static const char __far *fsname(struct volume *v)
 
 static void g_mounts(void)
 {
+    char unc[80];
     int d;
     for (d = 0; d < NVOL; d++) {
         struct volume *v = &vol[d];
@@ -716,106 +720,43 @@ static void g_mounts(void)
         if (v->drv == &pfs_driver) P0("proc     ");
         else if (v->part) PF("blk%up%-3u ", v->blk,
                              IS_GPTPART(v->part) ? v->part - GPT_PART + 1 : v->part);
+        else if (!ufs_unc(d, unc, sizeof(unc))) PF("%s ", unc);
         else PF("blk%-5u ", v->blk);
         if (join_drv[d] >= 0 && pt_sel) /* JOIN, MOUNT=, PROCFS=C:\PROC   */
             PF("%c:%S", 'A' + join_drv[d],
                (const char __far *)MK_FP(pt_sel, (NDRIVE + d) * IFS_PATHLEN));
         else if (d < NDRIVE) PF("%c:\\", 'A' + d);
         else P0("-");
-        PF(" %S %S%S%S\n", fsname(v), v->used && v->drv && v->drv->write &&
+        PF(" %S %S%S%S 0 0\n", fsname(v), v->used && v->drv && v->drv->write &&
            blk[v->blk].bsize != 2048 ? W(19) : W(20), v->locked ? W(18) : W(0),
            v->was_dirty ? W(17) : W(0));
     }
     for (d = 0; d < NDRIVE; d++)
         if (subst_drv[d] >= 0 && pt_sel)
-            PF("%c:%S %c:\\ SUBST bind\n", 'A' + subst_drv[d],
+            PF("%c:%S %c:\\ SUBST bind 0 0\n", 'A' + subst_drv[d],
                (const char __far *)MK_FP(pt_sel, d * IFS_PATHLEN), 'A' + d);
 }
 
-static void g_interrupts(void)
+static void g_interrupts(void)          /* wie Linux mit einem XT-PIC     */
 {
-    unsigned i, k;
+    unsigned i, k, n;
+    P0("           CPU0\n");
     for (i = 0; i < 16; i++) {
-        PF("%2u: %10lu ", i, i ? K->irq[i] : get_ticks());
-        if (i == 0) P0(" Takt");
-        else if (i == 1) P0(" Tastatur");
-        else if (i == 2) P0(" Kaskade");
-        else if (i == 6) P0(" Diskette");
-        else for (k = i; k < 48; k += 16)
+        for (k = i, n = 0; k < 48; k += 16)     /* drei Plaetze (geteilt)  */
             if (irq_hcs[k])
-                PF(" %s", drv[(irq_hcs[k] - DRVC_SEL(0)) >> 4].name);
+                n++;
+        if (!n && i > 2 && i != 6 && !K->irq[i])
+            continue;
+        PF("%3u: %10lu    XT-PIC  ", i, i ? K->irq[i] : get_ticks());
+        if (i == 0) P0("timer");
+        else if (i == 1) P0("keyboard");
+        else if (i == 2) P0("cascade");
+        else if (i == 6) P0("floppy");
+        else for (k = i, n = 0; k < 48; k += 16)
+            if (irq_hcs[k])
+                PF("%S%s", n++ ? W(23) : W(0), drv[(irq_hcs[k] - DRVC_SEL(0)) >> 4].name);
         P0("\n");
     }
-}
-
-static void g_res(unsigned want)        /* RES_IO, RES_DMA                */
-{
-    unsigned i, ty, st, ln;
-    int d;
-    for (i = 0; (d = res_get(i, &ty, &st, &ln)) >= 0; i++)
-        if (ty == want) {
-            if (ty == RES_IO)
-                PF("%04x-%04x : ", st, st + ln - 1);
-            else
-                PF("%2u: ", st);
-            PF("%S\n", d < NDRV ? (const char __far *)drv[d].name : W(21));
-        }
-}
-
-static void iorng(const char __far *n, unsigned long a, unsigned long sz)
-{
-    if (sz)
-        PF("  %08lx-%08lx : %S\n", a, a + sz - 1, n);
-}
-#define IOR(n, a, s) do { static const char KS f_[] = n; \
-    iorng((const char __far *)MK_FP(KCODEI, (unsigned)f_), a, s); } while (0)
-static void g_iomem(void)
-{
-    unsigned i, ty, st, ln;
-    int d;
-    for (i = 0; i < e820_n && i < E820_MAX; i++) {
-        struct e820 *e = &e820_map[i];
-        unsigned long lo = e->base_lo + e->len_lo - 1;
-        unsigned long hi = e->base_hi + e->len_hi + (lo < e->base_lo);
-        if (!e->len_lo && !e->len_hi)
-            continue;
-        if (!e->len_lo)
-            hi--;
-        if (e->base_hi || hi)
-            PF("%lx:%08lx-%lx:%08lx : ", e->base_hi, e->base_lo, hi, lo);
-        else
-            PF("%08lx-%08lx : ", e->base_lo, lo);
-        if (e->type == 1) P0("System RAM\n");
-        else if (e->type == 3) P0("ACPI Tables\n");
-        else if (e->type == 4) P0("ACPI Non-volatile Storage\n");
-        else P0("Reserved\n");
-    }
-    if (!e820_n)                        /* Rechner ohne E820h             */
-        PF("00000000-%08lx : System RAM\n00100000-... : System RAM, %lu KB insgesamt\n",
-           ((unsigned long)mem_conv_kb << 10) - 1, mem_ram_kb());
-    P0("Kernel:\n");
-    IOR("DMA-Puffer, FAT-Cache", DMABUF_LIN, 4096);
-    IOR("Code 1", KCODE_LIN, kcode_size);
-    IOR("Code 2", KCODE2_LIN, kcode2_size);
-    if (k3_on) {                        /* nur mit Box (boxcode.c)        */
-        IOR("Code 3 (DOS-Box)", k3_pg << 12, kcode3_size);
-        IOR("Code 6 (DOS-Box)", k6_pg << 12, kcode6_size);
-    }
-    IOR("Code 4", KCODE4_LIN, kcode4_size);
-    IOR("Code 5", KCODE5_LIN, kcode5_size);
-    IOR("PROCFS", KCODEI_LIN, kptext_size);
-    IOR("Daten", KDATA_LIN, kdata_size);
-    P0("Treiber (Code, Daten):\n");
-    for (d = 0; d < NDRV; d++)
-        if (drv[d].used) {
-            struct desc *c = &gdt[DRVC_IDX(d)];
-            iorng(drv[d].name, dbase(DRVC_IDX(d)), (unsigned long)c->limit + 1);
-            if (dbase(DRVC_IDX(d) + 1) != dbase(DRVC_IDX(d)))
-                iorng(drv[d].name, dbase(DRVC_IDX(d) + 1), (unsigned long)c[1].limit + 1);
-        }
-    for (i = 0; (d = res_get(i, &ty, &st, &ln)) >= 0; i++)
-        if (ty == RES_MEM && d < NDRV)  /* Speicherfenster von Karten    */
-            iorng(drv[d].name, (unsigned long)st << 4, (unsigned long)ln << 4);
 }
 
 /* kernel.c: ein Auftrag an Treiber d ist fertig (nur mit PROCFS=) */
@@ -834,27 +775,46 @@ void __far pf_disk(int d, struct drv_req *r, unsigned long t0)
     if (r->cmd == DRV_READ) {
         k->rd++;
         k->rdsec += blk[b].bsize == 2048 ? n << 2 : n;
+        k->rdtk += get_ticks() - t0;
     } else {
         k->wr++;
         k->wrsec += n;
+        k->wrtk += get_ticks() - t0;
     }
-    k->ticks += get_ticks() - t0;
 }
 
+/* major minor Name, dann gelesen (Auftraege, zusammengefasst, Sektoren,
+   ms), geschrieben (ebenso), laufend, ms beschaeftigt, ms gewichtet.
+   major = Nummer des Blockgeraets, minor 0 = das ganze Geraet */
 static void g_diskstats(void)
 {
     int b;
-    P0("Nr Treiber      Einh.    Lesen  Sektoren Schreiben Sektoren  Zeit (1/100 s)\n");
     for (b = 0; b < nblk; b++) {
         struct kdisk __far *k = &K->disk[b];
+        unsigned long r = lmul(k->rdtk, 10), w = lmul(k->wrtk, 10);
         if (blk[b].drv < 0)             /* Diskette, Loop, Netz: kein Treiber */
             continue;
-        PF("%2u %-12s %5u %8lu %9lu", b, drv[blk[b].drv].name, blk[b].unit, k->rd, k->rdsec);
-        PF(" %9lu %8lu %9lu\n", k->wr, k->wrsec, k->ticks);
+        PF("%4u %7u blk%u %lu 0 %lu %lu ", b, 0, b, k->rd, k->rdsec, r);
+        PF("%lu 0 %lu %lu 0 %lu %lu\n", k->wr, k->wrsec, w, r + w, r + w);
     }
 }
 
-static void g_modules(void)             /* DLLs (NE)                      */
+/* Treiber und IFS-Module wie die Module von Linux: Name, Groesse (Code
+   und Daten), Benutzer (Blockgeraete), Adresse */
+static void g_modules(void)
+{
+    int d;
+    for (d = 0; d < NDRV; d++)
+        if (drv[d].used) {
+            struct desc *c = &gdt[DRVC_IDX(d)];
+            unsigned long sz = (unsigned long)c->limit + 1;
+            if (dbase(DRVC_IDX(d) + 1) != dbase(DRVC_IDX(d)))
+                sz += (unsigned long)c[1].limit + 1;
+            PF("%s %lu %u - Live 0x%08lx\n", drv[d].name, sz, drv[d].cnt, dbase(DRVC_IDX(d)));
+        }
+}
+
+static void g_dlls(void)                /* DLLs (NE)                      */
 {
     unsigned m, r, n;
     int x;
@@ -865,6 +825,18 @@ static void g_modules(void)             /* DLLs (NE)                      */
             PF("%2u %3u %8u  %S\n", m, r, n, p);
 }
 
+/* Zustand als Buchstabe wie bei Linux: R rechnet, D wartet auf eine Platte,
+   S schlaeft (auch: wartet auf Kind, Taste, Karte), T angehalten */
+char statech(int t)
+{
+    struct task *p = &task[t];
+    if (p->state == T_SUSP)
+        return 'T';
+    if (p->state == T_READY && (t == current || p->wake <= get_ticks()))
+        return 'R';
+    return p->state == T_BLOCK && (p->vkey || p->eakey) ? 'D' : 'S';
+}
+
 /* ---- wie Linux: je Prozess ---------------------------------------------- */
 /* Seiten eines Segments: Adresse und Groesse aus dem Deskriptor */
 static unsigned long dlimit(struct desc __far *d)
@@ -873,63 +845,62 @@ static unsigned long dlimit(struct desc __far *d)
     return d->rsv & 0x80 ? (l << 12) | 0xFFF : l;
 }
 
-static void p_status(int t)
+/* Speicher eines Prozesses in Seiten: ueber die LDT */
+void pmem(int t, struct pmem *m)
 {
-    static const char KS st[5][28] = {
-        "", "", "W (wartet auf Kind)", "B (im Treiber)", "T (angehalten)" };
-    struct task *p = &task[t];
-    unsigned i, n = 0, a, b;
-    unsigned long sz = 0, in = 0, out = 0, shr = 0;
-    PF("Name:     %s\nState:    ", p->name);
-    if (p->state == T_READY) {
-        if (t == current || p->wake <= get_ticks()) P0("R (bereit)");
-        else P0("S (schlaeft)");
-    } else
-        PF("%S", (const char __far *)MK_FP(KCODEI, (unsigned)st[p->state < 5 ? p->state : 0]));
-    if (p->state == T_BLOCK) {
-        i = (unsigned)(p->block_id >> 16);
-        PF(" %S, Ereignis %04x", i < NDRV && drv[i].used ? (const char __far *)drv[i].name : W(21),
-           (unsigned)p->block_id);
-    }
-    for (i = 0; i < NTASK; i++)
-        if (task[i].state != T_FREE && PR(i) == t)
-            n++;
-    PF("\nPid:      %d\nPPid:     %d\nSession:  %d\nThreads:  %u", t, p->parent, p->session, n);
-    if (n > 1)
-        for (i = 0; i < NTASK; i++)
-            if (task[i].state != T_FREE && PR(i) == t)
-                PF("%S%u", i == (unsigned)t ? W(22) : W(23), i);
-    if (n > 1) P0(")");
-    PF("\nType:     %S\nPriority: %u/%u\n", p->v86 ? W(24) : p->nemods & 0x8000u ? W(25) : W(26),
-       p->prty >> 5, p->prty & 31);
-    P0("Age:      ");
-    sec(get_ticks() - TBORN(t));
-    P0("\nCpuTime:  ");
-    sec(p->cpu);
-    if (!p->v86) {                      /* Speicher: ueber die LDT        */
-        for (i = n = 0; i < LDTN(t); i++) {
-            struct desc __far *d = LDT(t, i);
-            if (!d->access || (d->rsv & D_ALIAS))
-                continue;
-            n++;
-            a = (unsigned)(dlimit(d) >> 12) + 1;
-            if (NE_SH(i)) {
-                shr += a;
-                continue;
-            }
-            sz += a;
-            if (sa_is(d)) {
-                sa_pfs(sa_lp(d), a, &a, &b);
-                in += a;
-                out += b;
-            } else
-                in += a;
+    unsigned i, a, b;
+    m->sz = m->in = m->out = m->shr = 0;
+    m->n = 0;
+    if (task[t].v86)
+        return;
+    for (i = 0; i < LDTN(t); i++) {
+        struct desc __far *d = LDT(t, i);
+        if (!d->access || (d->rsv & D_ALIAS))
+            continue;
+        m->n++;
+        a = (unsigned)(dlimit(d) >> 12) + 1;
+        if (NE_SH(i)) {
+            m->shr += a;
+            continue;
         }
-        PF("\nVmSize:   %8lu kB\nVmRSS:    %8lu kB\nVmSwap:   %8lu kB\nVmShared: %8lu kB\nSegments: %u von %u",
-           sz << 2, in << 2, out << 2, shr << 2, n, LDTN(t));
+        m->sz += a;
+        if (sa_is(d)) {
+            sa_pfs(sa_lp(d), a, &a, &b);
+            m->in += a;
+            m->out += b;
+        } else
+            m->in += a;
     }
-    PF("\nStack:    %u Byte Kernelstapel nie benutzt\nSigPnd:   %02x\nSigCgt:   %04x\nLocks:   ",
-       kstk_unused(t) * 2, p->sig_pending, p->sig_mask);
+}
+
+static const char KS stn[4][13] = { "running", "sleeping", "disk sleep", "stopped" };
+static void p_status(int t)             /* Zeilen wie Linux, Eigenes hinten */
+{
+    struct task *p = &task[t];
+    struct pmem m;
+    unsigned i, n = 0;
+    char c = statech(t);
+    PF("Name:\t%s\nState:\t%c (%S)\n", p->name, c,
+       CSP(stn[c == 'R' ? 0 : c == 'S' ? 1 : c == 'D' ? 2 : 3]));
+    for (i = 0; i < NTASK; i++)
+        if (task[i].state != T_FREE && PR(i) == PR(t))
+            n++;
+    PF("Tgid:\t%u\nPid:\t%d\nPPid:\t%d\nFDSize:\t%u\n", PR(t), t, p->parent, nfiles);
+    if (!p->v86) {
+        pmem(PR(t), &m);
+        PF("VmSize:\t%8lu kB\nVmRSS:\t%8lu kB\nRssShmem:\t%8lu kB\nVmSwap:\t%8lu kB\n",
+           m.sz << 2, m.in << 2, m.shr << 2, m.out << 2);
+    }
+    PF("Threads:\t%u\nSigPnd:\t%016x\nSigCgt:\t%016x\n", n, p->sig_pending, p->sig_mask);
+    PF("Session:\t%d\nType:\t%S\nPriority:\t%u/%u\n", p->session,
+       p->v86 ? W(24) : p->nemods & 0x8000u ? W(25) : W(26), p->prty >> 5, p->prty & 31);
+    P0("Age:\t");
+    sec(get_ticks() - TBORN(t));
+    P0("\nCpuTime:\t");
+    sec(p->cpu);
+    if (!p->v86)
+        PF("\nSegments:\t%u/%u", m.n, LDTN(t));
+    PF("\nKernelStack:\t%u Byte nie benutzt\nLocks:\t", kstk_unused(t) * 2);
     if (klock == t) P0(" Kernel");
     if (p->vkey) PF(" Laufwerk %c:", 'A' + p->vkey - 1);
     if (p->eakey) P0(" EA-Cache");
@@ -951,31 +922,36 @@ static void p_environ(int t)            /* je Zeile eine Variable         */
     }
 }
 
-static void fdline(unsigned h, unsigned i)
-{
-    struct ofile __far *f = &files[i];
-    PF("%3u  %-4S %3u %10lu %10lu ", h,
-       (const char __far *)MK_FP(KCODEI, (unsigned)kinds[f->kind < 11 ? f->kind : 4]),
-       f->refs, f->pos, f->kind == OF_FILE ? f->f.size : 0UL);
-    if (f->kind == OF_FILE)
-        PF("%c:%S", f->f.drive < NDRIVE ? 'A' + f->f.drive : '-', (const char __far *)f->path);
-    P0("\n");
-}
-
+/* dieselbe Abfrage wie LSOF (oflist.c); Art und Nummer wie die Links in
+   /proc/<pid>/fd: pipe:[n], socket:[n] */
 static void p_fd(int t)
 {
-    unsigned i;
+    struct fapi_ofile r;
+    r.next = 0;
     P0("Nr.  Art  Ref     Stelle    Groesse Pfad\n");
-    for (i = 0; i < HBASE; i++)
-        fdline(i, task[t].std[i]);
-    for (i = 1; i < nfiles; i++)
-        if (files[i].refs && files[i].owner == t)
-            fdline(i + HBASE, i);
+    while (!full() && !of_list(t, (struct fapi_ofile __far *)&r)) {
+        if (r.kind == OFK_DIR)
+            continue;
+        PF("%3u  %-4S %3u %10lu %10lu ", r.fd,
+           (const char __far *)MK_FP(KPROCFS, (unsigned)kinds[r.kind < 11 ? r.kind : 4]),
+           r.refs, r.pos, r.size);
+        if (r.kind == OFK_FILE && !r.path[0]) P0("-");       /* wird geoeffnet */
+        else if (r.kind == OFK_FILE) PF("%c:%s", r.drive < NDRIVE ? 'A' + r.drive : '-', r.path);
+        else if (r.kind == OFK_PIPER || r.kind == OFK_PIPEW) PF("pipe:[%u]", r.id);
+        else if (r.kind == OFK_SOCK) PF("socket:[%u]", r.id);
+        else if (r.kind == OFK_NPIPE) PF("%s", r.path);
+        else if (r.kind == OFK_LPT) PF("LPT%u", r.drive + 1);
+        else if (r.kind == OFK_COM) PF("COM%u", r.drive + 1);
+        else if (r.kind == OFK_DRIVE && !(r.flags & OFF_DISK) && r.drive < NDRIVE)
+            PF("%c:", 'A' + r.drive);
+        if (r.flags & OFF_INHERIT) P0(" (geerbt)");
+        P0("\n");
+    }
 }
 
 /* LDT: welcher Selektor zeigt wohin? "Mod" ist bei DLLs Name:Segment wie
    in der MAP-Datei - so findet man die Stelle einer Schutzverletzung */
-static void p_maps(int t)
+void p_maps(int t)
 {
     unsigned i, n, in, out, seg;
     const char __far *nm;
@@ -1010,7 +986,7 @@ static void p_maps(int t)
 /* ---- wie Linux: Netz ---------------------------------------------------- */
 /* net_fapi will Selektor und Offset: die Strukturen liegen auf dem Kernel-
    stapel (SS = DS = KDATA wie bei NET_SELECT in net.c) */
-static void ipaddr(const unsigned char *a)
+void ipaddr(const unsigned char *a)
 {
     unsigned i;
     for (i = 0; i < 10 && !a[i]; i++)
@@ -1023,193 +999,262 @@ static void ipaddr(const unsigned char *a)
         PF("%S%x", i ? W(27) : W(0), ((unsigned)a[i] << 8) | a[i + 1]);
 }
 
-static void macaddr(const unsigned char *m)
+void macaddr(const unsigned char *m)
 {
     unsigned i;
     for (i = 0; i < 6; i++)
         PF("%S%02x", i ? W(27) : W(0), m[i]);
 }
 
-static void n_dev(void)
-{
-    struct fapi_netif n;
-    unsigned i, k;
-    for (i = 0; ; i++) {
-        n.ifc = i;
-        if (net_fapi(KDATA, NET_IFINFO, (unsigned)&n, sizeof(n)))
-            break;
-        PF("%u: %s  ", i, n.name);
-        macaddr(n.mac);
-        PF("  mtu %u  irq %u  io %x  %S\n", n.mtu, n.irq, n.io, n.link & 1 ? W(28) : W(29));
-        PF("   RX ok %lu err %lu drop %lu\n   TX ok %lu err %lu\n",
-           n.rx_ok, n.rx_err, n.rx_drop, n.tx_ok, n.tx_err);
-        for (k = 0; k < n.naddr && k < NET_MAXADDR; k++) {
-            P0("   inet ");
-            ipaddr(n.addr[k].a);
-            P0("\n");
-        }
-    }
-}
-
-static void n_sock(unsigned type)
-{
-    struct fapi_sockinfo s;
-    unsigned i;
-    P0("Nr St RxQ   TxQ   Task Programm      Lokal -> Fern\n");
-    for (i = 0; ; i++) {
-        s.idx = i;
-        if (net_fapi(KDATA, NET_SOCKLIST, (unsigned)&s, sizeof(s)))
-            break;
-        if (s.type != type)
-            continue;
-        PF("%2u %2u %-5u %-5u %4u %-13s ", i, s.state, s.rq, s.sq, s.task, s.prog);
-        ipaddr(s.laddr);
-        PF(":%u -> ", s.lport);
-        ipaddr(s.raddr);
-        PF(":%u\n", s.rport);
-    }
-}
-
-static void n_arp(void)
-{
-    struct fapi_neigh a;
-    unsigned i;
-    P0("Karte Stand Alter  MAC                IP\n");
-    for (i = 0; ; i++) {
-        a.idx = i;
-        if (net_fapi(KDATA, NET_NEIGH, (unsigned)&a, sizeof(a)))
-            break;
-        if (!a.state)
-            continue;
-        PF("%5u %5u %5u  ", a.ifc, a.state, a.age);
-        macaddr(a.mac);
-        P0("  ");
-        ipaddr(a.ip);
-        P0("\n");
-    }
-}
-
 /* ---- Erzeugen ----------------------------------------------------------- */
 #define NPID_OF(n)  ((int)((n) >> 16))
-static int alive(int t)
+int alive(int t)
 {
     return t >= 0 && t < NTASK && task[t].state != T_FREE && PR(t) == t;
+}
+
+/* ---- Verzeichnisbaum ---------------------------------------------------- */
+static void p_cmdline(int t)
+{
+    PF("%s %S\n", task[t].name, (const char __far *)TARGS(t));
+}
+static void p_cwd(int t)
+{
+    struct fapi_ofile r;                /* erste Zeile: aktuelles Laufwerk */
+    r.next = 0;
+    while (!of_list(PR(t), (struct fapi_ofile __far *)&r) && r.kind == OFK_DIR)
+        PF("%c:%s\n", r.drive < NDRIVE ? 'A' + r.drive : '-', r.path);
+}
+static void f_ring(void) { }            /* DMESG, PROFILE: p_read direkt  */
+
+static void f_kmsg(void)                /* wie DMESG -r: <Stufe>[Zeit] Text */
+{
+    const char __far *r = MK_FP(subst_sel, 0);
+    unsigned n = subst_sel ? klog_len : 0, i = klog_head - n;
+    char c, bol = 2;                    /* 2: angeschnittene erste Zeile  */
+    for (; n && !full(); n--, i++) {
+        c = r[i & (klog_sz - 1)];
+        if (bol && (c == '[' || KL_ISLVL(c))) {
+            ch('<');
+            ch((char)(c == '[' ? '6' : '0' + (c & 7)));
+            ch('>');
+            c = '[';
+            bol = 0;
+        }
+        if (bol < 2)
+            ch(c);
+        if (c == '\n')
+            bol = 1;
+    }
+}
+
+/* Namen wie Linux (Gross: wie DIR sie zeigt); was Linux nicht hat, steht
+   darunter. Reihenfolge = Reihenfolge in DIR, Verzeichnisse hinten */
+static const struct pent KS ents[] = {
+    { "APM",         D_ROOT, 0, g_apm },
+    { "BUDDYINFO",   D_ROOT, 0, g_buddy },
+    { "CMDLINE",     D_ROOT, 0, g_cmdline },
+    { "CPUINFO",     D_ROOT, 0, g_cpuinfo },
+    { "DEVICES",     D_ROOT, 0, g_devices },
+    { "DISKSTATS",   D_ROOT, 0, g_diskstats },
+    { "DMA",         D_ROOT, 0, g_dma },
+    { "FB",          D_ROOT, 0, g_fb },
+    { "FILESYSTEMS", D_ROOT, 0, g_filesystems },
+    { "INTERRUPTS",  D_ROOT, 0, g_interrupts },
+    { "IOMEM",       D_ROOT, 0, g_iomem },
+    { "IOPORTS",     D_ROOT, 0, g_ioports },
+    { "LOADAVG",     D_ROOT, 0, g_loadavg },
+    { "LOCKS",       D_ROOT, 0, g_locks },
+    { "MEMINFO",     D_ROOT, 0, g_meminfo },
+    { "MODULES",     D_ROOT, 0, g_modules },
+    { "MOUNTS",      D_ROOT, 0, g_mounts },
+    { "MTRR",        D_ROOT, 0, g_mtrr },
+    { "PARTITIONS",  D_ROOT, 0, g_partitions },
+    { "PCI",         D_ROOT, 0, g_pci },
+    { "STAT",        D_ROOT, 0, g_stat },
+    { "SWAPS",       D_ROOT, 0, g_swaps },
+    { "UPTIME",      D_ROOT, 0, g_uptime },
+    { "VERSION",     D_ROOT, 0, g_version },
+    { "VMSTAT",      D_ROOT, 0, g_vmstat },
+    /* nur AT-DOS */
+    { "BLKDEV",      D_ROOT, 0, g_blkdev },
+    { "BOXES",       D_ROOT, 0, g_boxes },
+    { "CACHE",       D_ROOT, 0, g_cache },
+    { "DLLS",        D_ROOT, 0, g_dlls },
+    { "DMESG",       D_ROOT, 0, f_ring },
+    { "KMSG",        D_ROOT, 0, f_kmsg },
+    { "DRIVERS",     D_ROOT, 0, g_drivers },
+    { "DRIVES",      D_ROOT, 0, g_drives },
+    { "FILES",       D_ROOT, 0, g_files },
+    { "KSEG",        D_ROOT, 0, g_kseg },
+    { "PIPES",       D_ROOT, 0, g_pipes },
+    { "PROFILE",     D_ROOT, 0, f_ring },
+    { "TASKS",       D_ROOT, 0, g_tasks },
+    { "ASOUND",      D_ROOT, D_ASOUND, 0 },
+    { "BUS",         D_ROOT, D_BUS, 0 },
+    { "DRIVER",      D_ROOT, D_DRIVER, 0 },
+    { "NET",         D_ROOT, D_NET, 0 },
+    { "SYS",         D_ROOT, D_SYS, 0 },
+    { "SYSVIPC",     D_ROOT, D_IPC, 0 },
+    { "TTY",         D_ROOT, D_TTY, 0 },
+    { "CARDS",       D_ASOUND, 0, g_cards },
+    { "INPUT",       D_BUS, D_BINP, 0 },
+    { "PCI",         D_BUS, D_BPCI, 0 },
+    { "USB",         D_BUS, D_BUSB, 0 },
+    { "DEVICES",     D_BINP, 0, g_binp },
+    { "DEVICES",     D_BPCI, 0, g_bpci },
+    { "DEVICES",     D_BUSB, 0, g_busb },
+    { "RTC",         D_DRIVER, 0, g_rtc },
+    { "ARP",         D_NET, 0, n_arp },
+    { "DEV",         D_NET, 0, n_dev },
+    { "IF_INET6",    D_NET, 0, n_inet6 },
+    { "PNP",         D_NET, 0, n_pnp },
+    { "ROUTE",       D_NET, 0, n_route },
+    { "SOCKSTAT",    D_NET, 0, n_sockstat },
+    { "TCP",         D_NET, 0, n_tcp },
+    { "TCP6",        D_NET, 0, n_tcp6 },
+    { "UDP",         D_NET, 0, n_udp },
+    { "UDP6",        D_NET, 0, n_udp6 },
+    { "ADDR",        D_NET, 0, n_inet },        /* nur AT-DOS: lesbar     */
+    { "NDISC",       D_NET, 0, n_ndisc },
+    { "SOCKETS",     D_NET, 0, n_sockets },
+    { "FS",          D_SYS, D_SFS, 0 },
+    { "KERNEL",      D_SYS, D_SKERN, 0 },
+    { "FILE-MAX",    D_SFS, 0, g_filemax },
+    { "FILE-NR",     D_SFS, 0, g_filenr },
+    { "DOMAINNAME",  D_SKERN, 0, g_domain },
+    { "HOSTNAME",    D_SKERN, 0, g_host },
+    { "MSGMNI",      D_SKERN, 0, g_msgmni },
+    { "OSRELEASE",   D_SKERN, 0, g_osrel },
+    { "OSTYPE",      D_SKERN, 0, g_ostype },
+    { "PID_MAX",     D_SKERN, 0, g_pidmax },
+    { "SHMMAX",      D_SKERN, 0, g_shmmax },
+    { "SHMMNI",      D_SKERN, 0, g_shmmni },
+    { "THREADS-MAX", D_SKERN, 0, g_pidmax },
+    { "VERSION",     D_SKERN, 0, g_osver },
+    { "MSG",         D_IPC, 0, g_msg },
+    { "SEM",         D_IPC, 0, g_sem },
+    { "SHM",         D_IPC, 0, g_shm },
+    { "DRIVER",      D_TTY, D_TTYDRV, 0 },
+    { "SERIAL",      D_TTYDRV, 0, g_serial },
+    { "CMDLINE",     D_PID, 0, p_cmdline },
+    { "COMM",        D_PID, 0, p_comm },
+    { "CWD",         D_PID, 0, p_cwd },
+    { "ENVIRON",     D_PID, 0, p_environ },
+    { "FD",          D_PID, 0, p_fd },
+    { "LIMITS",      D_PID, 0, p_limits },
+    { "MAPS",        D_PID, 0, p_maps },
+    { "MOUNTS",      D_PID, 0, g_mounts },
+    { "ROOT",        D_PID, 0, p_root },
+    { "STAT",        D_PID, 0, p_stat },
+    { "STATM",       D_PID, 0, p_statm },
+    { "STATUS",      D_PID, 0, p_status },
+    { "WCHAN",       D_PID, 0, p_wchan },
+    { "TASK",        D_PID, D_TASK, 0 },
+    { "COMM",        D_TID, 0, p_comm },
+    { "STAT",        D_TID, 0, p_stat },
+    { "STATUS",      D_TID, 0, p_status },
+    { "WCHAN",       D_TID, 0, p_wchan },
+};
+#define NENT    (sizeof(ents) / sizeof(ents[0]))
+#define ENT(i)  ((const struct pent __far *)MK_FP(KPROCFS, (unsigned)ents + (i) * sizeof(struct pent)))
+
+/* Knoten: unten Eintrag in ents[] oder 8000h | Verzeichnis, oben Prozess
+   bzw. Thread (FFFFh = keiner) */
+#define NODE(t, n)  (((unsigned long)(unsigned)(t) << 16) | (unsigned)(n))
+#define ISDIR(n)    ((unsigned)(n) & 0x8000u)
+#define NONODE      0xFFFFFFFFUL
+static int isring(unsigned long node, char c)   /* 'D'MESG, 'P'ROFILE      */
+{
+    const struct pent __far *e = ENT((unsigned)node);
+    return !ISDIR(node) && e->f == (void (*)())f_ring && e->n[0] == c;
+}
+
+static int talive(int t)                /* Prozess oder Thread            */
+{
+    return t >= 0 && t < NTASK && task[t].state != T_FREE;
 }
 
 /* Datei node ab Byte win ins Fenster; count: bis zum Ende (Laenge) */
 static int gen(unsigned long node, unsigned long win, unsigned count)
 {
-    unsigned i = (unsigned)node & 0xFF;
     int t = NPID_OF(node);
+    void (*f)(int) = (void (*)(int))ENT((unsigned)node)->f;
     K->win = win;
     K->pos = 0;
     K->count = count;
-    switch ((unsigned)node & 0xF00) {
-    case N_PID:
-        if (!alive(t))
-            return -1;
-        switch (i) {
-        case 0: p_status(t); break;
-        case 1:
-            PF("%s %S\n", task[t].name, (const char __far *)TARGS(t));
-            break;
-        case 2: p_environ(t); break;
-        case 3:
-            PF("%c:%S%S\n", 'A' + task[t].drive, TCWD(t)[0] == '\\' ? W(0) : W(30),
-               (const char __far *)TCWD(t));
-            break;
-        case 4: p_fd(t); break;
-        case 5: p_maps(t); break;
-        }
-        return 0;
-    case N_NET:
-        switch (i) {
-        case 0: n_dev(); break;
-        case 1: n_sock(SOCK_STREAM); break;
-        case 2: n_sock(SOCK_DGRAM); break;
-        case 3: n_arp(); break;
-        }
-        return 0;
-    }
-    switch (i) {
-    case 0: g_version(); break;
-    case 1: g_uptime(); break;
-    case 2: g_meminfo(); break;
-    case 3: g_cache(); break;
-    case 4: g_tasks(); break;
-    case 5: g_locks(); break;
-    case 6: g_kseg(); break;
-    case 7: g_drivers(); break;
-    case 8: g_blkdev(); break;
-    case 9: g_drives(); break;
-    case 10: g_files(); break;
-    case 11: g_boxes(); break;
-    case 14: g_cpuinfo(); break;
-    case 15: g_loadavg(); break;
-    case 16: g_stat(); break;
-    case 17: g_vmstat(); break;
-    case 18: g_swaps(); break;
-    case 19: g_filesystems(); break;
-    case 20: g_mounts(); break;
-    case 21: g_interrupts(); break;
-    case 22: g_res(RES_IO); break;
-    case 23: g_res(RES_DMA); break;
-    case 24: g_iomem(); break;
-    case 25: g_diskstats(); break;
-    case 26: g_modules(); break;
-    }
+    if (t != -1 && !talive(t))
+        return -1;
+    f(t);
     return 0;
 }
 
 /* ---- IFS ---------------------------------------------------------------- */
-/* Fernzeiger auf einen Text im Codesegment: ueber einen __based-Zeiger
-   (Parameter, ?:) laese Watcom aus DS */
-#define CSP(a)  ((const char __far *)MK_FP(KCODEI, (unsigned)(a)))
-
-/* Name p (bis zum Ende, "NAME." wie "NAME") in der Tabelle -> Nummer */
-static int look(const char *p, const char __far *tab, unsigned n)
+/* Beginnt p mit dem Teil s (danach '\\' oder Ende, "NAME." wie "NAME")?
+   -> Laenge bis hinter den Trenner, 0 = nein */
+static unsigned part(const char *p, const char __far *s)
 {
-    unsigned i, k;
-    for (i = 0; i < n; i++, tab += 12) {
-        for (k = 0; tab[k] && p[k] == tab[k]; k++)
-            ;
-        if (!tab[k] && (!p[k] || (p[k] == '.' && !p[k + 1])))
-            return (int)i;
-    }
-    return -1;
+    unsigned k;
+    for (k = 0; s[k] && p[k] == s[k]; k++)
+        ;
+    if (s[k])
+        return 0;
+    if (p[k] == '.' && !p[k + 1])
+        k++;
+    return !p[k] ? k : p[k] == '\\' ? k + 1 : 0;
+}
+
+static unsigned pnum(const char *p, int *t)     /* Teil ist eine Nummer   */
+{
+    unsigned k;
+    for (k = 0, *t = 0; k < 3 && p[k] >= '0' && p[k] <= '9'; k++)
+        *t = *t * 10 + p[k] - '0';
+    return !k || (p[k] && p[k] != '\\') ? 0 : p[k] ? k + 1 : k;
 }
 
 /* Pfad (kanonisch) -> Knoten, NONODE = gibt es nicht */
-#define NONODE  0xFFFFFFFFUL
+static const char KS self[] = "SELF";
+static const char KS thself[] = "THREAD-SELF";
 static unsigned long find(const char *p)
 {
-    int t = -1, i;
-    unsigned k;
+    unsigned dir = D_ROOT, i, k;
+    int t = -1, x;
     if (*p == '\\')
         p++;
-    if (!*p)
-        return N_DIR;
-    if ((i = look(p, CSP(pnames), NPF)) >= 0)
-        return i == PF_PROF && !prof_buf ? NONODE : N_ROOT + i;
-    if (*p >= '0' && *p <= '9') {
-        for (t = 0, k = 0; k < 2 && *p >= '0' && *p <= '9'; k++)
-            t = t * 10 + *p++ - '0';
-    } else if (p[0] == 'S' && p[1] == 'E' && p[2] == 'L' && p[3] == 'F') {
-        t = current < 0 ? -1 : PR(current);
-        p += 4;
-    } else if (p[0] == 'N' && p[1] == 'E' && p[2] == 'T') {
-        p += 3;
-        if (!*p)
-            return N_DIR + 2;
-        return *p != '\\' || (i = look(p + 1, CSP(nnames), NNET)) < 0 ? NONODE : N_NET + i;
+    while (*p) {
+        if (dir == D_ROOT) {
+            if ((k = pnum(p, &x)) != 0 && alive(x))
+                dir = D_PID;
+            else if (current >= 0 && (k = part(p, CSP(self))) != 0)
+                x = PR(current), dir = D_PID;
+            else if (current >= 0 && (k = part(p, CSP(thself))) != 0)
+                x = current, dir = D_TID;
+            else
+                k = 0;
+            if (k) {
+                t = x;
+                p += k;
+                continue;
+            }
+        } else if (dir == D_TASK) {
+            if (!(k = pnum(p, &x)) || !talive(x) || PR(x) != t)
+                return NONODE;
+            t = x;
+            p += k;
+            dir = D_TID;
+            continue;
+        }
+        for (i = 0, k = 0; i < NENT; i++)
+            if (ENT(i)->dir == dir && (k = part(p, ENT(i)->n)) != 0)
+                break;
+        if (i == NENT)
+            return NONODE;
+        p += k;
+        if (!ENT(i)->sub)
+            return *p || (isring(i, 'P') && !prof_buf) ? NONODE : NODE(t, i);
+        dir = ENT(i)->sub;
     }
-    if (!alive(t))
-        return NONODE;
-    if (!*p)
-        return ((unsigned long)t << 16) | (N_DIR + 1);
-    if (*p != '\\' || (i = look(p + 1, CSP(inames), NPID)) < 0)
-        return NONODE;
-    return ((unsigned long)t << 16) | (N_PID + i);
+    return NODE(t, 0x8000u | dir);
 }
 
 static int __far p_mount(int d)
@@ -1222,21 +1267,21 @@ static int __far p_open(int d, const char *path, struct ifs_file __far *f)
 {
     unsigned long n = find(path), size;
     f->cache_clus = f->cache_pos = f->dir_clus = 0;
-    if (n == NONODE || (n & 0xF00) == N_DIR)
+    if (n == NONODE || ISDIR(n))
         return IFS_ERR;
-    if (n == PF_PROF) {
+    if (isring(n, 'P')) {
         prof_sel = 0;                   /* einfrieren                      */
         size = PROF_SZ;
-    } else if (n == PF_DMESG) {         /* Stand beim Oeffnen: ab hier     */
+    } else if (isring(n, 'D')) {         /* Stand beim Oeffnen: ab hier     */
         size = subst_sel ? klog_len : 0;
-        f->cache_pos = (klog_head - (unsigned)size) & (KLOG_SIZE - 1);
+        f->cache_pos = (klog_head - (unsigned)size) & (klog_sz - 1);
     } else {
         if (gen(n, 0, 1))
             return IFS_ERR;
         size = K->pos;
         K->own = ++K->ser;
     }
-    if ((n & 0xF00) == N_PID)           /* Nummer spaeter neu vergeben?    */
+    if (NPID_OF(n) != -1)               /* Nummer spaeter neu vergeben?    */
         f->dir_clus = TBORN(NPID_OF(n));
     f->drive = (unsigned char)d;
     f->first = n;
@@ -1266,22 +1311,26 @@ static int __far p_read(struct ifs_file __far *f, unsigned long pos,
         return 0;
     if (len > f->size - pos)
         len = (unsigned)(f->size - pos);
-    if (node == PF_PROF) {              /* aelteste Stichprobe zuerst      */
+    if (isring(node, 'P')) {              /* aelteste Stichprobe zuerst      */
         s = (unsigned)pos + prof_i;
         if (s >= PROF_SZ || s < prof_i)
             s -= PROF_SZ;
         ring(sel, off, prof_buf, s, PROF_SZ, len);
         return (int)len;
     }
-    if (node == PF_DMESG) {
-        ring(sel, off, subst_sel, ((unsigned)f->cache_pos + (unsigned)pos) & (KLOG_SIZE - 1),
-             KLOG_SIZE, len);
+    if (isring(node, 'D')) {
+        char __far *q = MK_FP(sel, off);
+        ring(sel, off, subst_sel, ((unsigned)f->cache_pos + (unsigned)pos) & (klog_sz - 1),
+             klog_sz, len);
+        for (n = 0; n < len; n++)       /* Stufe nur in KMSG              */
+            if (KL_ISLVL(q[n]))
+                q[n] = '[';
         return (int)len;
     }
     while (done < len) {
         if (K->own != own || pos < K->win || pos - K->win >= KST_BUF) {
-            if ((node & 0xF00) == N_PID &&
-                (!alive(NPID_OF(node)) || TBORN(NPID_OF(node)) != born))
+            if (NPID_OF(node) != -1 &&
+                (!talive(NPID_OF(node)) || TBORN(NPID_OF(node)) != born))
                 break;                  /* Prozess beendet                 */
             K->own = 0;
             if (gen(node, pos, 0))
@@ -1314,42 +1363,54 @@ static void fname(struct ifs_dirent *e, const char __far *s)
         ;
 }
 
+static void dnum(struct ifs_dirent *e, unsigned i)      /* Verzeichnis Nr. i */
+{
+    unsigned n = 0;
+    e->attr = ATTR_DIR;
+    if (i >= 10)
+        e->name[n++] = (char)('0' + i / 10);
+    e->name[n++] = (char)('0' + i % 10);
+    e->name[n] = 0;
+}
+
 static int __far p_readdir(int d, const char *dir, unsigned n, struct ifs_dirent *e)
 {
-    static const char KS self[] = "SELF";
-    static const char KS net[] = "NET";
     unsigned long st, node = find(dir);
-    unsigned i;
+    unsigned i, dn = (unsigned)node & 0x7FFF;
+    int t = NPID_OF(node);
     (void)d;
+    if (node == NONODE || !ISDIR(node))
+        return -1;
     e->attr = ATTR_RO;
-    if (node == N_DIR) {
-        if (n >= PF_PROF && !prof_buf)
-            n++;                        /* PROFILE nur mit SET PROFILE=    */
-        if (n < NPF)
-            fname(e, CSP(pnames[n]));
-        else {
+    for (i = 0; i < NENT; i++) {
+        if (ENT(i)->dir != dn || (isring(i, 'P') && !prof_buf))
+            continue;                   /* PROFILE nur mit SET PROFILE=   */
+        if (!n--)
+            break;
+    }
+    if (i < NENT) {
+        fname(e, ENT(i)->n);
+        if (ENT(i)->sub)
             e->attr = ATTR_DIR;
-            n -= NPF;
-            if (n < 2)
-                fname(e, n ? CSP(net) : CSP(self));
-            else {
-                n -= 2;                 /* n-ter Prozess                   */
-                for (i = 0; i < NTASK && (!alive(i) || n--); i++)
-                    ;
-                if (i == NTASK)
-                    return -1;
-                n = 0;
-                if (i >= 10)
-                    e->name[n++] = (char)('0' + i / 10);
-                e->name[n++] = (char)('0' + i % 10);
-                e->name[n] = 0;
-            }
+    } else if (dn == D_ROOT) {
+        e->attr = ATTR_DIR;
+        if (n < 2)
+            fname(e, n ? CSP(thself) : CSP(self));
+        else {
+            n -= 2;                     /* n-ter Prozess                   */
+            for (i = 0; i < NTASK && (!alive(i) || n--); i++)
+                ;
+            if (i == NTASK)
+                return -1;
+            dnum(e, i);
         }
-    } else if (node == N_DIR + 2 && n < NNET)
-        fname(e, CSP(nnames[n]));
-    else if ((node & 0xFFFF) == N_DIR + 1 && n < NPID)
-        fname(e, CSP(inames[n]));
-    else
+    } else if (dn == D_TASK) {          /* n-ter Thread                    */
+        for (i = 0; i < NTASK && (!talive(i) || PR(i) != t || n--); i++)
+            ;
+        if (i == NTASK)
+            return -1;
+        dnum(e, i);
+    } else
         return -1;
     e->sname[0] = 0;
     e->size = 0;                        /* unbekannt, wie bei Linux        */
@@ -1363,7 +1424,7 @@ static int __far p_isdir(int d, const char *path)
 {
     unsigned long n = find(path);
     (void)d;
-    return n != NONODE && (n & 0xF00) == N_DIR;
+    return n != NONODE && ISDIR(n);
 }
 
 static int __far p_label(int d, char *lbl, unsigned long *serial, const char *nl)
@@ -1398,98 +1459,3 @@ struct ifs_driver pfs_driver = {
     "PROCFS", p_mount, p_open, p_read, p_readdir, p_isdir, 0, 0, 0, 0, 0, 0,
     0, p_space, 0, p_label, p_namepath, 0
 };
-
-/* Beim Start (kmain): Laufwerk anlegen. SET PROCFS=X: oder OFF in der
-   Systemumgebung (CONFIG.SYS). SET PROCFS=Y:\PFAD: ohne Buchstaben auf
-   dem verdeckten Platz VOL_HID; dann -> Laufwerk Y und in path der
-   kanonische Pfad ("\\PROC", gross, hoechstens max - 1 Zeichen) - das
-   Einhaengen (JOIN) macht kmain. Sonst -1. */
-#pragma code_seg("ITEXT", "CODE")   /* nur beim Start (INIT-SEGMENT.md) */
-int __far procfs_boot(char *path, unsigned max)
-{
-    const char __far *e = MK_FP(env_sel, 0);    /* Systemumgebung */
-    unsigned i = 0, n;
-    int d = -1, b, h = -1;              /* ab Werk aus                     */
-    static const char KS key[] = "PROCFS=";
-
-    static const char KS pkey[] = "PROFILE=";
-
-    if (env_sel)                        /* SET PROFILE=ON: Stichproben     */
-        for (i = 0; e[i]; ) {
-            unsigned k;
-            for (k = 0; pkey[k] && e[i + k] == pkey[k]; k++)
-                ;
-            if (!pkey[k] && e[i + k] && (prof_buf = kseg_alloc(PROF_SZ)) != 0) {
-                unsigned char __far *q = MK_FP(prof_buf, 0);
-                for (k = 0; k < PROF_SZ; k++)
-                    q[k] = 0;
-                prof_sel = prof_buf;
-                break;
-            }
-            while (e[i++])
-                ;
-        }
-    i = 0;
-    if (env_sel)
-        while (e[i]) {
-            unsigned k;
-            for (k = 0; key[k] && e[i + k] == key[k]; k++)
-                ;
-            if (!key[k]) {
-                char c = e[i + k];
-                if (c >= 'a' && c <= 'z')
-                    c -= 32;
-                if (c >= 'C' && c <= 'Z')
-                    d = c - 'A';
-                break;
-            }
-            while (e[i++])
-                ;
-        }
-    if (d < 0 || (e[i + 7 + 1] && e[i + 7 + 1] != ':'))
-        return -1;
-    e += i + 7 + 2;                     /* hinter "X:"                     */
-    if (e[-1] && *e == '\\') {           /* Pfad: Verzeichnis auf X:        */
-        for (n = 0; e[n] && e[n] != ' ' && n + 1 < max; n++) {
-            char c = e[n];
-            if (c >= 'a' && c <= 'z')
-                c -= 32;
-            path[n] = c == '/' ? '\\' : c;
-        }
-        if (e[n] && e[n] != ' ')
-            return -1;                  /* zu lang                         */
-        while (n > 1 && path[n - 1] == '\\')
-            n--;
-        path[n] = 0;
-        if (n < 2 || !vol[d].used)
-            return -1;                  /* Stamm, kein Laufwerk            */
-        h = d;
-        d = VOL_HID;
-    } else if (e[-1] && *e && *e != ' ')
-        return -1;
-    if (vol[d].used || vol[d].present)
-        return -1;
-    for (b = 2; b < nblk && blk[b].bsize; b++)
-        ;
-    if (b >= NBLK)
-        return -1;
-    if (!(kst_sel = kseg_alloc(sizeof(struct kst))))
-        return -1;
-    K->lcnt = 500;
-    if (b == nblk)
-        nblk++;
-    blk[b].drv = DRV_UFS;
-    blk[b].bsize = 512;
-    blk[b].blocks = 0;
-    blk[b].rem = blk[b].grp = 0;
-    vol[d].blk = b;
-    vol[d].start = 0;
-    vol[d].drv = &pfs_driver;
-    vol[d].mod = -1;
-    vol[d].locked = 0;
-    vol[d].present = 1;
-    vol[d].used = 1;
-    pfs_drive = (signed char)d;
-    return h;
-}
-#pragma code_seg("PTEXT", "CODE")

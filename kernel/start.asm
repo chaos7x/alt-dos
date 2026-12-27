@@ -21,6 +21,7 @@ KCODE3  equ 0x3D8                       ; drittes Codesegment (v86.c, redir.c)
 KCODE4  equ 0x400                       ; viertes Codesegment (loop.c u. a.)
 KCODE5  equ 0x428                       ; fuenftes Codesegment (IPC, NE-Lader)
 KCODEI  equ 0x408                       ; Startcode (ITEXT, nach dem Start frei)
+KPROCFS equ 0x440                       ; PROCFS.BIN (procfs.c, nur mit PROCFS=)
 KSTKPT  equ 0x418                       ; Eintrag des Stapelfensters (kern.h)
 
 segment _TEXT  public class=CODE align=1 use16
@@ -38,6 +39,11 @@ segment KTEXT3END public class=CODE align=1 use16
 ; weil boxcode.c beide zusammen abgibt und holt
 segment KTEXT6 public class=CODE align=16 use16
 segment KTEXT6END public class=CODE align=1 use16
+; PROCFS (KPROCFS; procfs.c, wcc -nt=PTEXT): eigene Datei PROCFS.BIN, die nur
+; mit SET PROCFS= geladen wird (cfgboot.c procfs_boot); liegt zwischen dem
+; Box-Code und KTEXT4, damit build.sh beides in einem Stueck herausschneidet
+segment PTEXT public class=CODE align=16 use16
+segment PTEXTEND public class=CODE align=1 use16
 ; viertes Codesegment (KCODE4): wcc -nt=KTEXT4 (build.sh K4MODS)
 segment KTEXT4 public class=CODE align=16 use16
 segment KTEXT4END public class=CODE align=1 use16
@@ -47,10 +53,6 @@ segment KTEXT5END public class=CODE align=1 use16
 ; Startcode (KCODEI, docs/INIT-SEGMENT.md): Funktionen, die nur beim Start
 ; laufen (#pragma code_seg("ITEXT", "CODE")); kinit_done gibt die ganzen
 ; Seiten danach frei und macht den Deskriptor ungueltig
-; PROCFS (procfs.c, wcc -nt=PTEXT) vorn im Start-Segment: kinit_done gibt
-; es mit frei, wenn PROCFS= fehlt (ab Werk), sonst bleibt KCODEI dafuer
-segment PTEXT public class=CODE align=16 use16
-segment PTEXTEND public class=CODE align=1 use16
 segment ITEXT public class=CODE align=16 use16
 segment ITEXTEND public class=CODE align=1 use16
 ; Texte des Startcodes (KIDATA): __based(__segname("IDATA")) gibt Klasse
@@ -69,7 +71,8 @@ group CGROUP3 KTEXT3 KTEXT3END
 group CGROUP6 KTEXT6 KTEXT6END
 group CGROUP4 KTEXT4 KTEXT4END
 group CGROUP5 KTEXT5 KTEXT5END
-group CGROUPI PTEXT PTEXTEND ITEXT ITEXTEND
+group CGROUPP PTEXT PTEXTEND
+group CGROUPI ITEXT ITEXTEND
 group CGROUPD IDATA IDATAEND
 group DGROUP _DSTART CONST CONST2 _DATA _BSS _BSSEND
 
@@ -135,8 +138,8 @@ _start:
         add     bx, 15
         shr     bx, 4
         add     ax, bx
-        ; CGROUP3 und CGROUP6 (DOS-Box) schneidet build.sh aus dem Abbild
-        ; heraus (BOXCODE.BIN, boxcode.c)
+        ; CGROUP3, CGROUP6 (DOS-Box) und CGROUPP (PROCFS) schneidet build.sh
+        ; aus dem Abbild heraus (BOXCODE.BIN, PROCFS.BIN)
         mov     bx, code4_end
         add     bx, 15
         shr     bx, 4
@@ -1963,7 +1966,7 @@ _kcode4_size: dw code4_end              ; viertes Codesegment (CGROUP4)
 global _kcode5_size
 _kcode5_size: dw code5_end              ; fuenftes Codesegment (CGROUP5)
 global _kptext_size
-_kptext_size: dw ptext_end              ; PROCFS vorn in CGROUPI
+_kptext_size: dw ptext_end              ; PROCFS.BIN (CGROUPP)
 global _kcodei_size
 _kcodei_size: dw codei_end              ; Startcode (CGROUPI)
 global _kidata_size
@@ -2096,7 +2099,7 @@ stat_tick:
         mov     ax, ds
         mov     es, ax
         cld
-        call    KCODEI:pf_load_
+        call    KPROCFS:pf_load_
         pop     gs
         pop     fs
         popad

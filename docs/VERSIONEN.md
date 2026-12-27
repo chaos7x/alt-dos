@@ -197,6 +197,12 @@ gibt er selbst):
   256 MB und vielen Treibern in QEMU nachgestellt; `NKSEG` 64, eigene
   Meldung dafür. Betrifft in 6.7.1 alles, was zur Laufzeit ein
   Kernelsegment braucht (Kandidat für 6.7.2).
+- `GUI` in einer zweiten Sitzung, während die Oberfläche schon läuft
+  (vom Nutzer gemeldet, 27.12.2026): fiel auf 640x480 mit 16 Farben
+  zurück, eigene Programme wie der Programm-Manager bekamen keine
+  Verbindung. Jetzt eine Meldung mit Hinweis auf Alt+Esc
+  (`docs/GUI-NATIV.md` „Verbindung“; steckt auch in 6.7.1, Kandidat für
+  6.7.2).
 - Eingehängte Laufwerke (27.12.2026): DELTREE, `DEL /S`, Datei-Manager und
   PACKDISK löschten durch MOUNT=/JOIN hindurch das andere Laufwerk mit;
   jetzt bleibt es stehen, DELTREE nennt außerdem den Grund, wenn etwas

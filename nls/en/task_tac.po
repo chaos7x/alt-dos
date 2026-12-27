@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tac.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Gibt die Zeilen von der letzten zur ersten aus (wie tac von Linux).\r\n"
+"\r\n"
+"TAC [Datei...]\r\n"
+"\r\n"
+"Beispiel, Neuestes zuerst: TAC PROTOKOL.TXT | MORE\r\n"
+msgstr ""
+"Prints lines from last to first (like tac on Linux).\r\n"
+"\r\n"
+"TAC [file...]\r\n"
+"\r\n"
+"Example, newest first: TAC PROTOCOL.TXT | MORE\r\n"
+
+msgid "Lesefehler"
+msgstr "read error"
+
+msgid "kann nicht angelegt werden: "
+msgstr "cannot be created: "
+
+msgid "Schreibfehler (Datenträger voll?): "
+msgstr "write error (disk full?): "

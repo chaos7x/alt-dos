@@ -12,3 +12,6 @@ msgstr "Y\n"
 
 msgid " [J,N]? "
 msgstr " [Y,N]? "
+
+msgid "■ PROCFS.BIN fehlt oder passt nicht zur ATDOS.SYS\n"
+msgstr "■ PROCFS.BIN missing or not from this ATDOS.SYS\n"

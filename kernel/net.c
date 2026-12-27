@@ -203,6 +203,8 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
     case DH_NETRXDONE:
         if (!p->sel)
             return 1;
+        if (kst_sel)                    /* PROCFS: NET\\DEV              */
+            KST->net[p->ifc & (NNETIF - 1)].rx += p->len;
         if (tap_drv && p->sel == TDS() && p->ifc == tap.ifc) {
             n = tap_class(p->ifc, MK_FP(p->sel, p->off));
             if (n & TO_HOST)            /* Kopie an AT-DOS               */
@@ -235,7 +237,10 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
             }
         } else
             return NS_ERR;
-        return nf_call(CCS(i), nif[i].send_off, CDS(i), dsel, bx);
+        n = nf_call(CCS(i), nif[i].send_off, CDS(i), dsel, bx);
+        if (kst_sel && n == NS_OK)
+            KST->net[i].tx += p->len;
+        return n;
     case DH_NETTAP: {                   /* Netz der Boxen an-/abmelden   */
         const struct net_tap __far *r = MK_FP(dsel, bx);
         unsigned char *z = (unsigned char *)&tap;

@@ -4,12 +4,14 @@
  * anlegen, auflisten und entpacken; Bedienung wie GNU tar (nur Verhalten
  * nachgebaut, kein GNU-Code):
  *
- *   TAR -c|-t|-x [-v] [-z|-j] [-k] [-f Archiv] [-C Verzeichnis] [Name...]
+ *   TAR -c|-t|-x [-v] [-z|-j|-J] [-k] [-f Archiv] [-C Verzeichnis] [Name...]
  *
  * Die Buchstaben duerfen wie bei tar ohne Strich zusammenstehen
  * ("tar xzvf a.tgz"). -z packt mit gzip (Deflate aus flate.c); beim
  * Lesen wird gzip am Kopf erkannt, beim Anlegen an der Endung .tgz/.gz.
  * Ebenso -j mit bzip2 (bz2.c/bz2enc.c; Endungen .tbz, .tbz2, .bz2).
+ * -J (xz, .txz/.xz) laeuft ueber XZ.EXE als Kind an einer Pipe: der
+ * LZMA-Kern passt nicht mehr in das Datensegment.
  * Ohne -f bzw. mit "-f -": Standardein-/ausgabe. Namen im Archiv mit '/',
  * ohne Laufwerk und ohne fuehrenden Strich; beim Entpacken werden Namen
  * mit ".." uebergangen. Verweise (Links) werden nicht angelegt.
@@ -25,7 +27,7 @@ static char args[FAPI_ARGLEN], arcname[FAPI_PATHLEN], arcfull[FAPI_PATHLEN];
 static char cdir[FAPI_PATHLEN], word_buf[FAPI_PATHLEN], full[FAPI_PATHLEN];
 static char aname[FAPI_PATHLEN], abase[FAPI_PATHLEN], dir[FAPI_PATHLEN], pat[FAPI_PATHLEN];
 static char longname[FAPI_PATHLEN], ename[FAPI_PATHLEN], opath[FAPI_PATHLEN];
-static int mode, o_v, o_z, o_j, o_k, have_f;
+static int mode, o_v, o_z, o_j, o_x, o_k, have_f;
 static unsigned harc = 0xFFFF, hfile, errors;
 static unsigned fbase;
 static unsigned long crc, total;
@@ -50,6 +52,62 @@ static int wr_h(unsigned h, const unsigned char *p, unsigned n)
         n -= k;
     }
     return 0;
+}
+
+/* ---- xz: Kind an einer Pipe ---------------------------------------------- */
+static struct fapi_cwait xkid;          /* pid 0 = keins                 */
+
+/* XZ.EXE aus dem PATH mit Schaltern sw, Eingabe in, Ausgabe out starten */
+static void xz_start(const char *sw, unsigned in, unsigned out)
+{
+    unsigned si, so, h = FAPI_ERROR, k;
+    char *p;
+    if (!FAPI_FAILED(DosGetEnv("PATH", (char *)buf, sizeof(buf))))
+        for (p = (char *)buf; *p && FAPI_FAILED(h); ) {
+            for (k = 0; *p && *p != ';'; p++)
+                if (k < sizeof(opath) - 12)
+                    opath[k++] = *p;
+            while (*p == ';')
+                p++;
+            opath[k] = 0;
+            if (k && opath[k - 1] != '\\')
+                scat(opath, "\\", sizeof(opath));
+            scat(opath, "XZ.EXE", sizeof(opath));
+            h = DosOpen(opath);
+        }
+    if (FAPI_FAILED(h)) {
+        puts("tar: XZ.EXE nicht im PATH gefunden\r\n");
+        DosExit(2);
+    }
+    DosClose(h);
+    scat(opath, sw, sizeof(opath));
+    si = DosDup(STDIN);
+    so = DosDup(STDOUT);
+    if (in != STDIN)
+        DosDup2(in, STDIN);
+    if (out != STDOUT)
+        DosDup2(out, STDOUT);
+    k = DosExecPgm(opath, EXEC_BG | EXEC_PID);
+    DosDup2(si, STDIN);
+    DosDup2(so, STDOUT);
+    DosClose(si);
+    DosClose(so);
+    if (!(k & EXEC_PIDRET)) {
+        puts("tar: XZ.EXE l\x84sst sich hier nicht nebenher starten\r\n");
+        DosExit(2);
+    }
+    xkid.pid = k & (EXEC_PIDRET - 1);
+}
+
+/* auf das Kind warten; != 0: es ist gescheitert */
+static int xz_wait(void)
+{
+    if (!xkid.pid)
+        return 0;
+    while (fapi_call(FAPI_CWAIT, (unsigned short)&xkid, 0, 0) == FAPI_ERR_INTR)
+        ;
+    xkid.pid = 0;
+    return xkid.rcab != 0;
 }
 
 static int arc_out(const unsigned char *p, unsigned n)   /* fl_write  */
@@ -309,15 +367,29 @@ static void create(char *a)
         }
         arcfull[0] = 0;
     } else {
-        if (!o_j && (ends(arcname, ".GZ") || ends(arcname, ".TGZ")))
+        if (!o_j && !o_x && (ends(arcname, ".GZ") || ends(arcname, ".TGZ")))
             o_z = 1;
-        if (!o_z && (ends(arcname, ".BZ2") || ends(arcname, ".TBZ") || ends(arcname, ".TBZ2")))
+        if (!o_z && !o_x && (ends(arcname, ".BZ2") || ends(arcname, ".TBZ") || ends(arcname, ".TBZ2")))
             o_j = 1;
+        if (!o_z && !o_j && (ends(arcname, ".XZ") || ends(arcname, ".TXZ")))
+            o_x = 1;
         harc = DosCreate(arcfull);
         if (FAPI_FAILED(harc)) {
             say("tar: ", arcname, ": kann nicht angelegt werden\r\n");
             DosExit(2);
         }
+    }
+    if (o_x) {                          /* harc wird das Schreibende      */
+        static unsigned hh[2];
+        if (DosPipe(hh)) {
+            puts("tar: keine Pipe mehr frei\r\n");
+            DosExit(2);
+        }
+        xz_start(" -c", hh[0], harc);
+        DosClose(hh[0]);
+        if (harc != STDOUT)
+            DosClose(harc);
+        harc = hh[1];
     }
     if (o_z) {
         if (deflate_open()) {
@@ -377,6 +449,8 @@ static void create(char *a)
     }
     if (harc != STDOUT)
         DosClose(harc);
+    if (xz_wait())
+        werr = 1;
     if (werr) {
         puts("tar: Schreibfehler (Datentr\x84ger voll?)\r\n");
         errors++;
@@ -723,6 +797,28 @@ static void extract(char *a)
         say("tar: ", cdir, ": Verzeichnis nicht gefunden\r\n");
         DosExit(2);
     }
+    if (harc != STDIN && !o_x) {        /* xz am Kopf erkennen           */
+        static unsigned long sp;
+        static const unsigned char xm[6] = { 0xFD, '7', 'z', 'X', 'Z', 0 };
+        sp = 0;
+        if (DosRead(harc, buf, 6) == 6)
+            for (o_x = 1, i = 0; i < 6; i++)
+                if (buf[i] != xm[i])
+                    o_x = 0;
+        DosSeek(harc, &sp);
+    }
+    if (o_x) {                          /* harc wird das Leseende         */
+        static unsigned hh[2];
+        if (DosPipe(hh)) {
+            puts("tar: keine Pipe mehr frei\r\n");
+            DosExit(2);
+        }
+        xz_start(" -dc", harc, hh[1]);
+        DosClose(hh[1]);
+        if (harc != STDIN)
+            DosClose(harc);
+        harc = hh[0];
+    }
     fl_reset();
     fl_read = rd_arc;
     if (is_bz()) {
@@ -805,8 +901,16 @@ done:
         say("tar: ", ename, ": Archiv endet mitten in der Datei\r\n");
         errors++;
     }
-    if (harc != STDIN)
+    if (harc != STDIN) {
+        if (xkid.pid)                   /* Rest abholen (Pruefsumme)     */
+            while ((n = DosRead(harc, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n))
+                ;
         DosClose(harc);
+    }
+    if (xz_wait()) {
+        puts("tar: xz-Daten fehlerhaft\r\n");
+        errors++;
+    }
 }
 
 /* ======================================================================== */
@@ -817,19 +921,20 @@ static int is_cluster(const char *w)    /* "cvf" als erstes Wort        */
         return 0;
     for (q = w; *q; q++)
         if (!(*q == 'c' || *q == 't' || *q == 'x' || *q == 'v' || *q == 'z' ||
-              *q == 'j' || *q == 'k' || *q == 'f' || *q == 'C' || *q == 'p' || *q == 'o' || *q == 'm'))
+              *q == 'j' || *q == 'J' || *q == 'k' || *q == 'f' || *q == 'C' || *q == 'p' || *q == 'o' || *q == 'm'))
             return 0;
     return 1;
 }
 
 static void usage(void)
 {
-    puts("Legt Bandarchive (.TAR, gzip .TGZ, bzip2 .TBZ) an, listet und entpackt sie.\r\n\r\n"
-         "TAR -c|-t|-x [-v] [-z|-j] [-k] [-f Archiv] [-C Verzeichnis] [Name...]\r\n\r\n"
+    puts("Legt Bandarchive (.TAR, gzip .TGZ, bzip2 .TBZ, xz .TXZ) an, listet und entpackt sie.\r\n\r\n"
+         "TAR -c|-t|-x [-v] [-z|-j|-J] [-k] [-f Archiv] [-C Verzeichnis] [Name...]\r\n\r\n"
          "  -c  anlegen        -t  Inhalt zeigen     -x  entpacken\r\n"
          "  -f  Archivdatei (- = Standardein-/ausgabe)\r\n"
          "  -z  mit gzip packen (beim Lesen erkannt, beim Anlegen auch an .tgz/.gz)\r\n"
          "  -j  mit bzip2 packen (ebenso, .tbz/.tbz2/.bz2)\r\n"
+         "  -J  mit xz packen (ebenso, .txz/.xz; braucht XZ.EXE)\r\n"
          "  -v  ausf\x81hrlich      -k  vorhandene Dateien nicht \x81" "berschreiben\r\n"
          "  -C  vorher in dieses Verzeichnis wechseln\r\n\r\n"
          "Beispiele: TAR cvf DOS.TAR \\DOS     TAR xzvf QUELLEN.TGZ\r\n");
@@ -877,6 +982,7 @@ void main(void)
                 case 'v': o_v = 1; break;
                 case 'z': o_z = 1; break;
                 case 'j': o_j = 1; break;
+                case 'J': o_x = 1; break;
                 case 'k': o_k = 1; break;
                 case 'f': need_f = 1; break;
                 case 'C': need_c = 1; break;
@@ -898,6 +1004,7 @@ void main(void)
             else if (same(w, "--verbose")) o_v = 1;
             else if (same(w, "--gzip") || same(w, "--gunzip")) o_z = 1;
             else if (same(w, "--bzip2")) o_j = 1;
+            else if (same(w, "--xz")) o_x = 1;
             else if (same(w, "--keep-old-files")) o_k = 1;
             else if (same(w, "--file")) need_f = 1;
             else if (same(w, "--directory")) need_c = 1;
@@ -927,8 +1034,8 @@ void main(void)
                      "tar: Name hinter -f bzw. -C fehlt\r\n");
         DosExit(2);
     }
-    if (o_z && o_j) {
-        puts("tar: -z oder -j, nicht beides\r\n");
+    if (o_z + o_j + o_x > 1) {
+        puts("tar: nur eins von -z, -j und -J\r\n");
         DosExit(2);
     }
     if (have_f && !(arcname[0] == '-' && !arcname[1]))

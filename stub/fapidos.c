@@ -1319,12 +1319,16 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
         break;
     case FAPI_SEEK:
         rclr();
-        r.ax = 0x4200;
+        r.ax = 0x4200 | (a3 & 3);           /* ab Anfang, hier, Ende  */
         r.bx = a1;
         r.dx = *(unsigned __far *)AP(a2);
         r.cx = *(unsigned __far *)AP(a2 + 2);
         dos();
         rc = (r.flags & CF) ? FAPI_ERROR : 0;
+        if (!rc) {
+            *(unsigned __far *)AP(a2) = r.ax;
+            *(unsigned __far *)AP(a2 + 2) = r.dx;
+        }
         break;
     case FAPI_NEWSIZE:                      /* DOS: hinsetzen, 0 Byte */
         rclr();                             /* schreiben              */
