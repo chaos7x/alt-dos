@@ -248,9 +248,12 @@ Segment per GIVE, Geber gibt zuerst frei), MEM davor/danach gleich.
   Byte, ein Lesen liefert höchstens eine; kleinerer Puffer -> Rest beim
   nächsten Lesen. TRANSACT/CALL nur dort. CALL hängt den Kunden ohne
   Handle an (`cltask`, `np_task_end` räumt auf, wenn er dabei endet).
-- Abweichungen von OS/2: kein QSTATE (PEEK mit Größe 0 liefert Zustand
-  und Füllstand), kein nicht blockierender Betrieb, keine getrennten
-  Lese-/Schreibrichtungen (immer beide), ein Betrieb für beide Seiten.
+- Seit 6.8 (27.12.2026, für `NAMPIPES.DLL`, `docs/OS2-1X.md`):
+  `NPIPE_STATE`/`DosQNmPipeState` (`struct fapi_npstate`) mit je Seite
+  nicht wartendem Betrieb (`NPM_NOWAIT`) und Bytelesen auf einer
+  Nachrichten-Pipe (`NPM_BYTES`), Vorgabefrist, Richtung (`NP_INBOUND`,
+  `NP_OUTBOUND`) und Höchstzahl der Instanzen. `data` nennt die
+  Nutzbyte ohne die Längenwörter, die `avail` von PEEK mitzählt.
 - Nicht: Stub (MS-DOS), DOS-Boxen (INT 21h 3Dh auf `\PIPE\`), Netz.
 
 Geprüft mit `\DEMO\NPTEST.EXE` (nur Platte), Diener und Kunde in zwei

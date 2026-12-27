@@ -11,6 +11,7 @@
 
 void __far kf_vio_kputs(int s, const char *str);
 const char * __far kf_drv_name(int d);
+unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 
 
 
@@ -21,6 +22,33 @@ extern unsigned short mem_conv_kb, mem_ext_kb;   /* start.asm, Real Mode  */
 extern unsigned char cpu_386, cpu_486, bios_date[9], bios_model, vga_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
 extern unsigned char apm_none;          /* kernel.c: APM=OFF              */
+
+/* EXEC_ENV (6.8): Umgebungsblock "NAME=WERT\0...\0\0" des Aufrufers in den
+   Taskbereich dsel des neuen Programms. Namen gross wie bei env_set (nur so
+   findet env_find sie). -> 0, 1 = unlesbar, zu gross oder ohne Ende */
+int __far env_user(unsigned dsel, unsigned usel, unsigned off)
+{
+    char __far *d = (char __far *)MK_FP(dsel, TD_ENV);
+    unsigned n = 0, nam = 1;
+    char c, last = 0;
+
+    for (;;) {
+        if (n == FAPI_ENVSIZE || off + n < off || !kf_user_ok(usel, off + n, 1, 0))
+            return 1;
+        c = *(char __far *)MK_FP(usel, off + n);
+        if (c == '=')
+            nam = 0;
+        if (nam && c >= 'a' && c <= 'z')
+            c -= 32;
+        d[n++] = c;
+        if (!c) {
+            if (!last)
+                return 0;               /* leer oder Ende                 */
+            nam = 1;
+        }
+        last = c;
+    }
+}
 
 /* DosSysInfo ohne die Treiberliste (die steht in kernel.c) */
 void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used, unsigned kurz)

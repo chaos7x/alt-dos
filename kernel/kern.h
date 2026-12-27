@@ -432,6 +432,7 @@ void __far tmr_poll(void);              /* Zeitgeber faellig?             */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned long pg);
+int __far env_user(unsigned dsel, unsigned usel, unsigned off);                  /* k2misc.c */
 unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);     /* npipe.c */
 unsigned __far np_open(const char *buf);
 void __far np_close(unsigned first, unsigned side);

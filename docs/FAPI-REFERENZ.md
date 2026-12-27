@@ -147,6 +147,11 @@ Mit `| EXEC_PID` (ab 5.7 / 6.7) liefern `EXEC_ASYNC`, `EXEC_BG` und
 `EXEC_DETACH` die PID des Kindes als `EXEC_PIDRET | PID`; auf `EXEC_BG` und
 `EXEC_DETACH` kann man dann mit `DosCWait` warten.
 
+- `r = DosExecPgmEnv(cmd, m, env)` (ab 6.8): dasselbe, aber das Kind bekommt
+  die Umgebung `env` statt einer Kopie der eigenen. `env` ist ein Block
+  `"NAME=WERT\0NAME2=WERT\0\0"` im eigenen Datensegment, höchstens 1.024 Byte
+  (`FAPI_ENVSIZE`). Namen macht der Kernel groß.
+
 Ergebnis: 0 = gestartet, bei `EXEC_WINDOW` 8000h | Sitzung. Fehler sind hier
 **kleine Zahlen**, `FAPI_FAILED` erkennt sie nicht:
 
@@ -157,6 +162,7 @@ Ergebnis: 0 = gestartet, bei `EXEC_WINDOW` 8000h | Sitzung. Fehler sind hier
 | `EXEC_ERR_FORMAT` | 3 | kein ausführbares Programm |
 | `EXEC_ERR_NOSLOT` | 4 | alle Programmplätze belegt (`TASKS=`) |
 | `EXEC_ERR_DLL` | 5 | eine Bibliothek fehlt oder passt nicht |
+| `EXEC_ERR_ENV` | 6 | `DosExecPgmEnv`: Umgebung zu groß oder ohne Ende (ab 6.8) |
 
 Fehlt die Endung, hängt der Kernel `.EXE` an. Den `PATH` durchsucht er
 nicht, das ist Sache des Aufrufers. Interne Befehle und Stapeldateien
@@ -1426,7 +1432,9 @@ liegen in einem gemeinsamen Segment. Ist sie leer, kommt mit `ms` 0
 `6Ah` · ab 5.6 / 6.5
 
 - `h = DosMakeNmPipe(nm, fl)`: Named Pipe `\PIPE\name` anlegen, `fl` 0 =
-  Bytestrom, `NP_MSG` = Nachrichten (bis 2046 Byte).
+  Bytestrom, `NP_MSG` = Nachrichten (bis 2046 Byte). Ab 6.8 dazu
+  `NP_INBOUND` (nur Kunde -> Diener), `NP_OUTBOUND` (nur Diener -> Kunde) und
+  `n << 8` = höchstens `n` Instanzen dieses Namens (`FAPI_ERR_INUSE`).
 - `r = DosConnectNmPipe(h)`: warten, bis ein Kunde öffnet.
 - `r = DosDisConnectNmPipe(h)`: Kunden abhängen, ungelesene Daten sind weg.
 
@@ -1458,6 +1466,41 @@ void diener(void)
         DosDisConnectNmPipe(h);
     }
     DosClose(h);
+}
+```
+
+### DosQNmPipeState
+
+`6Ah` · ab 6.8
+
+- `r = DosQNmPipeState(h, s)`: Betriebsart dieser Seite setzen und alles über
+  die Instanz abfragen, `s` zeigt auf `struct fapi_npstate`.
+
+| Feld | Bedeutung |
+|---|---|
+| `mask` | was gesetzt wird: `NPX_MODE` (`mode`), `NPX_MS` (`ms`), 0 = nur fragen |
+| `mode` | `NPM_NOWAIT` = nie warten, `NPM_BYTES` = Nachrichten als Bytestrom lesen |
+| `ms` | Vorgabefrist, gilt für `DosWaitNmPipe` mit `NPW_DEFAULT` |
+| `side`, `flags`, `inst` | 0 Diener / 1 Kunde, `NP_*` von `DosMakeNmPipe`, Instanzen des Namens |
+| `state`, `rest` | `NPS_*`, Rest der angelesenen Nachricht |
+| `bufsize`, `name` | Puffer je Richtung; Puffer für den Namen (`FAPI_PATHLEN` Byte) oder 0 |
+| `data` | Nutzbyte zum Lesen, ohne die Längenwörter der Nachrichten |
+
+Mit `NPM_NOWAIT` melden `DosRead` und `DosConnectNmPipe` `FAPI_ERR_AGAIN`,
+wenn noch nichts da ist, und `DosWrite` nimmt nur, was in den Puffer passt.
+Fehler: `FAPI_ERROR` (keine Named Pipe oder vom Diener getrennt).
+
+```c
+/* nachsehen, ob schon jemand verbunden ist, ohne zu warten */
+unsigned schon_da(unsigned h)
+{
+    struct fapi_npstate s;
+    s.mask = NPX_MODE;
+    s.mode = NPM_NOWAIT;
+    s.name = 0;
+    if (DosQNmPipeState(h, &s))
+        return 0;
+    return DosConnectNmPipe(h) == 0;
 }
 ```
 
