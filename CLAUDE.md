@@ -1770,6 +1770,14 @@ Alt+Buchstabe in `IsDialogMessage`, Fehler im `LibEntry` (`lib_call`,
 holt den Bildschirmpuffer mit `mem_alloc` (ohne Auslagern; auf `main`
 `mem_get`). `avi.c`: Blocklänge, `nBlockAlign` 0; sb16: Aufnahme beim
 Entladen anhalten. `audlib.h` gibt es hier nicht.
+(275) offen – Funde aus den Beispielen von Visual C++ 4.1 (main c67d01a0,
+27.12.2026, dort `docs/GUI-WIN16.md` „Funde aus den Beispielen von Visual
+C++“ und `docs/REGISTRY.md` „Texte über die ...Ex-Aufrufe“), alles
+286-Code: Listen mit `LBS_OWNERDRAWVARIABLE` (Höhe je Zeile, `gui/dlg.c`,
+`gui/combo.c`), OLE-Handler meldet sich mit `DAdvise` beim Server an
+(`gui/oledh.c`), `RegSetValueEx`/`RegQueryValueEx`/`RegEnumValue` setzen
+Texte zwischen ANSI und UTF-16 um (`apps/regcli.c`, `-DRC_ANSI` für
+gui_regcli.o in build.sh).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
