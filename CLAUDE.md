@@ -1900,6 +1900,12 @@ Linien gedacht. Kein SSH-Server auf dem 286 (Entscheidung des Nutzers).
 CREATESTRUCT, MINMAXINFO, DRAWITEMSTRUCT usw. auf dem Stapel, Menüname
 kopiert, ganze Zeilen in Listen. Ohne die selbst gezeichneten Menüs.
 main 2b50fb92 (DPMI) betrifft 5.x nicht.
+(293) offen – Funde mit WordStar für Windows 2.0 (main 5a9a669e):
+`hook_kbd`/`hook_cbt*` in gui/u16x.c werten nur AX aus (sonst lässt sich in
+WordStar nichts tippen), INT 21h 5Ah neu und 5Bh ohne Überschreiben
+(`dos_int1`, gui/krnl.c), Muster im Dateidialog markiert (`fd_ok`,
+gui/commdlg.c), WM_NCPAINT ohne Rand (`nc_paint`, gui/user.c). Die Stellen
+stehen auf 5.x genauso, 286-Code.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
