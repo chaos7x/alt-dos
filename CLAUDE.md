@@ -1906,6 +1906,15 @@ WordStar nichts tippen), INT 21h 5Ah neu und 5Bh ohne Überschreiben
 (`dos_int1`, gui/krnl.c), Muster im Dateidialog markiert (`fd_ok`,
 gui/commdlg.c), WM_NCPAINT ohne Rand (`nc_paint`, gui/user.c). Die Stellen
 stehen auf 5.x genauso, 286-Code.
+(294) offen – Funde mit Visual Basic 4.0, 16 Bit (main 0afdba19;
+`docs/GUI-WIN16.md` dort „Visual Basic 4.0“): Task-Handles sind Selektoren
+der TDB (`th_out`/`th_in`/`win_task`, gui/thelp.c, user2.c und alle Rufer),
+`GetCurrentTask` nie 0, `GetModuleHandle("OLE2")` erst nach Gebrauch,
+`we_rel` und `f_rwx` (gui/krnl.c), Meldung des Kombinationsfelds
+(gui/combo.c), Stapelzugabe nur bei kleinem Stapel (gui/w16ldr.c),
+WM_SYSCHAR und `SetMenu`/`win_move` (gui/user.c), `CreateBitmap` mit vier
+Ebenen (gui/gdi.c), Startverzeichnis in PROGMAN und WINFILE. Reiner C-Code
+ohne 386-Befehle; Platz in den Codesegmenten prüfen, auf 5.x nicht gebaut.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
