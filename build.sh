@@ -640,6 +640,16 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
 done
 
 echo "Treiber"
+# Kartenkerne (docs/TREIBERKERN.md) sind fuer 5.x, 6.x und 7.x dieselbe
+# Datei: jeder muss auch mit -2 und mit GCC (32 Bit) ohne Warnung durch
+for t in drivers/chip/*.h; do
+    echo "#include \"$t\"" > $B/chip.c
+    wcc -q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -zu -i=. -fo=$B/chip.o $B/chip.c || exit 1
+    if command -v gcc >/dev/null; then
+        gcc -m32 -march=i486 -Os -ffreestanding -fsyntax-only -Wall -Wextra -Werror -I. $B/chip.c || exit 1
+    fi
+done
+rm -f $B/chip.c $B/chip.o
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
 for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser mga w32 cirrus s3virge mach64 emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
