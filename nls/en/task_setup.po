@@ -550,3 +550,21 @@ msgstr "P   Polish"
 
 msgid "Please press a letter (Enter: United States)."
 msgstr "Please press a letter (Enter: United States)."
+
+msgid "AT-DOS einrichten oder aktualisieren"
+msgstr "Install or update AT-DOS"
+
+msgid "Nur Zusatz-Programme einrichten"
+msgstr "Install add-on programs only"
+
+msgid "Computer neu starten"
+msgstr "Restart computer"
+
+msgid "AT-DOS ist auf diesem Computer schon eingerichtet. Was möchten Sie tun?"
+msgstr "AT-DOS is already installed on this computer. What do you want to do?"
+
+msgid "Dazu kommen die ausgewählten Zusatz-Programme."
+msgstr "The selected add-on programs are added too."
+
+msgid "Nicht alle Zusatz-Programme ließen sich einrichten."
+msgstr "Some add-on programs could not be installed."

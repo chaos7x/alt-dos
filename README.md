@@ -142,6 +142,9 @@ Was im Release liegt:
   eingerichtet, fragt die CD kurz nach einer Taste und startet sonst von
   der Festplatte. Kann der Rechner nicht von CD starten (viele alte PCs,
   Adaptec AHA-154x), ab 6.7 Diskette 1 starten und dort die CD wählen.
+  Ab 6.8 bietet das Setup von der CD auch freie Zusatz-Programme zum
+  Ankreuzen an: Spiele wie NetHack, Webbrowser, Assembler, die Nachbildung
+  der MPEG-Karte ReelMagic und mehr.
 
 ### Mit QEMU (am schnellsten)
 

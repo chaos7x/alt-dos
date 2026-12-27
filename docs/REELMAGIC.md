@@ -6,6 +6,9 @@ ReelMagic von Sigma Designs („rmdev.sys not installed“), „evtl. als
 Zusatz-Paket“; auf 386 und 486 muss es nicht flüssig laufen. Die normale
 CD-Fassung läuft ohne das Paket.
 
+Auf der Setup-CD bietet SETUP das Paket unter den Zusatz-Programmen an
+(`docs/FUNKTIONEN.md` „Zusatz-Programme auf der Setup-CD“).
+
 **Stand:** umgesetzt als Zusatzpaket `rmagic/`, geprüft mit selbst erzeugten
 Filmen. **Mit der CD eines echten ReelMagic-Spiels noch ungeprüft** (liegt
 nicht vor; die DOS-Demo von „Return to Zork“ enthält nur das eigene

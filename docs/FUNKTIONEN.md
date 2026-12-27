@@ -3203,10 +3203,50 @@ den AT-DOS-Releases und nie das neueste. Es entsteht über den Workflow
 anlegen und ihn mit `zusatz-2` starten, Vorhandenes überschreibt er nicht.
 
 Im Repository liegt nur die Liste mit Prüfsummen, kein fremdes Programm; die
-CD gehört nicht zu den Setup-Disketten und nicht zum normalen Bau. Neue
+CD gehört nicht zu den Setup-Disketten. Neue
 Programme nur, wenn sie in der Box laufen, der Quelltext beiliegt und die
 Lizenz die Weitergabe erlaubt (kein GPL-3-only, kein DOS4GW).
 `tools/mkiso.py` legt dafür ohne `--boot` eine reine Daten-CD an.
+
+## Zusatz-Programme auf der Setup-CD
+
+Seit 27.12.2026 (6.8, Wunsch des Nutzers: „Auswahl-Menü um Setup“) liegen
+dieselben 22 Programme und das ReelMagic-Paket (`docs/REELMAGIC.md`) auch auf
+`atdos-cd.iso`, im Verzeichnis `\ZUSATZ`. Die Setup-Disketten bleiben ohne.
+Das Auswahlmenü ist `\ZUSATZ\ADDONS.EXE` (`apps/task_addons.c`), nur auf der
+CD; SETUP ruft es auf:
+
+- **Neu einrichten oder aktualisieren:** vor „Setup ist bereit“ kommt eine
+  Liste zum Ankreuzen (nach Gruppen, Größe je Programm, benötigter und freier
+  Platz; nichts vorgewählt). `ADDONS X: /PICK` legt die Auswahl als
+  `X:\ADDONS.SEL` ab, nach den Dateien von AT-DOS kopiert `ADDONS X: /COPY`
+  und löscht sie. Bis dahin ist keine weitere Eingabe nötig.
+- **AT-DOS ist schon auf der Platte:** nach der Begrüßung fragt SETUP erst,
+  was geschehen soll: AT-DOS einrichten oder aktualisieren, nur
+  Zusatz-Programme, Computer neu starten (`cd_menu`).
+- **Im laufenden System:** `D:\ZUSATZ\ADDONS` (Laufwerk der CD). Das Ziel
+  sucht es selbst und fragt nur bei mehreren Laufwerken mit AT-DOS.
+
+Ziel ist `\ZUSATZ\NAME`, bei ReelMagic wie mit dessen `INSTALL` `\RMAGIC`,
+`\DOS\SYSTEM\VRMAGIC.SYS` und eine Zeile in der `CONFIG.SYS`. LYNX und LINKS
+nehmen den Packet-Treiber NE2000 mit. Was schon da ist, hat einen Haken, wird
+aber nicht vorgewählt (Spielstände und Einstellungen würden überschrieben);
+nur ReelMagic ist dann vorgewählt, weil der Treiber zum Kernel passen muss.
+
+Gebaut wird `\ZUSATZ` von `tools/mkzusatz.py --setup`: Programme, Quelltexte
+(`\ZUSATZ\QUELLEN`), `LIESMICH.TXT`/`README.TXT` und die Liste `ADDONS.LST`
+(Gruppen und englische Titel in `GRUPPEN`). build.sh nimmt nur Pakete, die in
+`build/zusatz` liegen; `ZUSATZ=1 ./build.sh` lädt fehlende, `ZUSATZ=0` lässt
+alles weg. Die CI lädt mit Zwischenspeicher. Fehlt ein Paket oder stimmt seine
+Prüfsumme nicht, baut die CD ohne die FreeDOS-Programme weiter (nur
+ReelMagic) und der Lauf zeigt eine Warnung. Die CD ist damit rund 112 MB groß
+(vorher 9), knapp die Hälfte davon Quelltexte.
+
+Geprüft in QEMU: leere Platte mit FAT und HPFS, deutsch und englisch (alle 23
+Pakete), Inhalte gegen die CD verglichen, `fsck.fat` und `hpfsck.py` sauber,
+NetHack von der Platte; nachträglich über das Menü; Aktualisieren mit
+Umwandlung in HPFS; Diskette 1 mit CD; zu wenig Platz; CD ohne die
+FreeDOS-Programme. Reine Programmlogik, daher ohne 86Box.
 
 ## Start von Festplatte
 

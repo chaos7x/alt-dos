@@ -213,7 +213,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
   „Taste drücken“ bei startfähiger Platte (vorher `kbc_ff`, sonst schweigt
   die USB-Tastatur des BIOS, 27.12.2026, `docs/USB.md`); ISO aus `tools/mkiso.py`
-  (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“
+  (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“;
+  seit 27.12.2026 auch `\ZUSATZ`: FreeDOS-Programme (nur beim Bau geladen, nie
+  im Repository) und ReelMagic, Auswahlmenü `ADDONS.EXE`
+  (`apps/task_addons.c`, `tools/mkzusatz.py --setup`, Bauschalter `ZUSATZ=1|0`),
+  ebenda „Zusatz-Programme auf der Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das
   Pseudo-Dateisystem `BOOT` stellt sie während `CONFIG.SYS` als `Z:` bereit.
