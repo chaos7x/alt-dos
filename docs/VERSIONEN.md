@@ -58,6 +58,9 @@ in `\DOS\SYSTEM\BOXCODE.BIN` und wird erst mit der ersten Box geladen,
 keine Funktion entfällt (27.12.2026, `docs/BOXCODE-BEDARF.md`).
 Der Dateimanager FM hat eine Menüleiste, und auf ext2/ext3 folgt AT-DOS Links
 und legt sie an (27.12.2026, `docs/WERKZEUGE.md`, `docs/EXT-SCHREIBEN.md`).
+Die Umgebungsvariable `DOSBOX` heißt jetzt `MDOS` und nennt nur noch den Ordner
+der DOS-Box (`X:\DOS\MDOS`; eigene Stapeldateien mit `%DOSBOX%` anpassen,
+27.12.2026, `docs/DOSBOX.md`).
 
 AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen

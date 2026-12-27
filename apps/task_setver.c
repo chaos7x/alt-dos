@@ -13,7 +13,7 @@
  * SETVER-Treiber von MS-DOS) - das DOS meldet einem so gestarteten
  * Programm auf INT 21h 30h die eingetragene Version. Aenderungen gelten
  * fuer danach gestartete Boxen. Laeuft unter AT-DOS und (gebunden) in
- * der Box; das Startlaufwerk kommt aus %DOSBOX% (setzt der Kernel bzw.
+ * der Box; das Startlaufwerk kommt aus %MDOS% (setzt der Kernel bzw.
  * BOXSHELL), sonst aus %COMSPEC%.
  * Ein Laufwerk/Pfad vorn nimmt SETVER wie MS-DOS an und uebergeht ihn.
  */
@@ -32,7 +32,7 @@ static unsigned n;
 static void list_path(void)
 {
     char d = 'C';
-    if (!FAPI_FAILED(DosGetEnv("DOSBOX", ev, sizeof(ev))) && ev[1] == ':')
+    if (!FAPI_FAILED(DosGetEnv("MDOS", ev, sizeof(ev))) && ev[1] == ':')
         d = up(ev[0]);
     else if (!FAPI_FAILED(DosGetEnv("COMSPEC", ev, sizeof(ev))) && ev[1] == ':')
         d = up(ev[0]);

@@ -51,7 +51,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 - Verzeichnis der DOS-Boxen heißt `\DOS\MDOS` (vorher `\DOS\BOX`;
   Wunsch des Nutzers, wie OS/2 `\OS2\MDOS`, auch auf 5.x): FREEDOS.IMG,
   COMMAND.COM, MEM.EXE + MEM.DE (FreeDOS-MEM, BOXSHELL setzt
-  NLSPATH/LANG=DE), DOSBOX.INI, SETVER.LST; `%DOSBOX%` zeigt dorthin, BOXSHELL
+  NLSPATH/LANG=DE), DOSBOX.INI, SETVER.LST; `%MDOS%` (bis 6.7 `%DOSBOX%`) zeigt dorthin, BOXSHELL
   `drvpos` (zweiter Buchstabe im PATH jetzt bei t_path+17). Alte Platten:
   Inhalt von `\DOS\BOX` nach `\DOS\MDOS` verschieben.
   `CON` als Gerät beim Öffnen (vom Nutzer beim Sperrtest gemeldet,
@@ -267,8 +267,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   neu). build.sh legt `build/freedos.img` an (360 KB, `mformat -B
   fat12com.bin`, KERNEL.SYS zuerst, COMMAND.COM, BOXSHELL.COM, CONFIG.SYS
   mit `SWITCHES=/F /N` und `SHELL=A:\BOXSHELL.COM`, AUTOEXEC.BAT) ->
-  `\DOS\MDOS\FREEDOS.IMG`; `DOSBOX.CMD` = `START %DOSBOX%`, die Variable
-  setzt der Kernel wie COMSPEC. Kernel: Endung `.IMG` -> `load_img`
+  `\DOS\MDOS\FREEDOS.IMG`; `DOSBOX.CMD` = `START %MDOS%\FREEDOS.IMG`, die
+  Variable (seit 6.8 nur der Ordner `X:\DOS\MDOS`; bis 6.7 `DOSBOX=` mit dem
+  Abbild, 27.12.2026, Wunsch des Nutzers: der Name klang nach dem Emulator,
+  und den DOS-Kern bestimmt `DOS_KERNEL=` in der DOSBOX.INI – der Kernel
+  startet auch auf diesen Pfad hin den eingestellten) setzt der Kernel wie
+  COMSPEC. Kernel: Endung `.IMG` -> `load_img`
   (Bootsektor nach 0:7C00, DL = 0, Abbild bleibt offen in `box_img[t]`),
   `box_ctl(BOX_READ)` liest einen Sektor nach `box_sec` (mit Kernel-
   sperre; erst danach legt v86.c VWIN um – ifs_read kann schlafen, eine
@@ -324,12 +328,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Schreiber schließen sich aus, Größe je Handle).
   SETVER (Wunsch des Nutzers): `SETVER.EXE` (FAPI, gebunden – läuft auch
   in der Box), Tabelle als Text in `X:\DOS\MDOS\SETVER.LST`
-  (Startlaufwerk aus %DOSBOX%, sonst %COMSPEC%), höchstens 48 Einträge
+  (Startlaufwerk aus %MDOS%, sonst %COMSPEC%), höchstens 48 Einträge
   (BOXSHELL liest 1023 Byte). BOXSHELL holt das Startlaufwerk (INT E0h
   13h), liest die Liste und legt die Tabelle im MS-DOS-Format (Länge,
   Name, Haupt-, Nebenversion, 0 = Ende) resident ab, Zeiger in LoL+37h –
   FreeDOS wertet sie beim EXEC aus (task.c `SetverGetVersion`). BOXSHELL
-  gibt FreeCOM eine Umgebung mit `DOSBOX=X:\DOS\MDOS\FREEDOS.IMG` mit.
+  gibt FreeCOM eine Umgebung mit `MDOS=X:\DOS\MDOS` mit.
   Start aus CMD.EXE erledigt (in QEMU geprüft: HALLO, eine DOS-.EXE
   (MZ ohne FX), .BAT, ERRORLEVEL 5/7 kommt an, `COMMAND` interaktiv im
   aktuellen Verzeichnis, DOSSTART=SESSION; FX-Programme, gebundene und
@@ -345,7 +349,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Verzeichnis vom Aufrufer erbt; 8.3, weil die Box kein LFN-Merker hat)
   -> 0Eh + 3Bh, A:/B: nicht (gibt es in der Box nicht). CMD: `.BAT` ist
   Typ 4 (geht an ExecPgm, nicht mehr an run_batch), `COMMAND[.COM]
-  [/C x]` -> %DOSBOX% mit den Argumenten. Erstes Codesegment danach
+  [/C x]` -> `%MDOS%\FREEDOS.IMG` mit den Argumenten. Erstes Codesegment danach
   62,7 KB. Tempo (vom Nutzer gemeldet: auf dem 386SX dauert es, bis die
   Ausgabe kommt, auf der 486 deutlich kürzer): gezählt je HALLO-Aufruf
   ≈ 8.400 Monitor-Traps (CLI/STI je ~1.600, INT n 3.300, IRET 1.600)
@@ -366,7 +370,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   wecken, `park_owner[t] = Aufrufer + 1`, T_WAIT; sonst wie BOX_EXIT.
   `box_reuse` in EXECPGM (nur EXEC_SYNC): geparkte Box des Aufrufers
   bekommt Befehlszeile (`dos_line`), Name, Laufwerk/Verzeichnis/dcwd,
-  `v86_start`, T_READY; `%DOSBOX%`-Abbild = interaktiv (COMMAND).
+  `v86_start`, T_READY; `FREEDOS.IMG` = interaktiv (COMMAND).
   `task_end` des Besitzers beendet seine geparkte Box. Erstes Code-
   segment jetzt 63,2 KB.
   Kleinere Punkte erledigt (in QEMU geprüft): COMMAND.COM auch in

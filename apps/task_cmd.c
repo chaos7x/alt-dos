@@ -4749,8 +4749,10 @@ static int run_program(char *cmd, int sync, int call)
         ;
     type = find_program(cmd, wl, path);
     if (type == 0 && (same(cmd, "COMMAND") || same(cmd, "COMMAND.COM")) &&
-        DosGetEnv("DOSBOX", path, sizeof(path)) != FAPI_ERROR) {
-        type = 1;                       /* DOS-Befehlsinterpreter: Box  */
+        DosGetEnv("MDOS", path, sizeof(path)) != FAPI_ERROR) {
+        scat(path, "\\FREEDOS.IMG", sizeof(path));    /* steht im Kernel   */
+        type = 1;                       /* fuer COMMAND in der Box mit  */
+                                        /* dem eingestellten DOS-Kern   */
         if (args[0] == '/' && up(args[1]) == 'C' && args[2] == ' ')
             args = skip(args + 3);      /* COMMAND /C x = Box mit x     */
     }

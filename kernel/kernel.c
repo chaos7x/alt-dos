@@ -1311,7 +1311,7 @@ static int start_img(int t, int drive, const char *path)
     if (err)
         return err;
     if (drive == sys_drive && !scmp_k(path, "\\DOS\\MDOS\\FREEDOS.IMG")) {
-        scopy(box_prog, "COMMAND.COM", sizeof(box_prog));  /* %DOSBOX% */
+        scopy(box_prog, "COMMAND.COM", sizeof(box_prog));  /* CMD, DOSBOX.CMD */
         return load_mdos(t);
     }
     box_iname[t][0] = 0;
@@ -7471,7 +7471,7 @@ static const char __based(__segname("IDATA")) ks_bxc[] = "BOXCODE";
 static const char __based(__segname("IDATA")) ks_56[] = "\\AUTOCHK.LST";
 static const char __based(__segname("IDATA")) ks_57[] = "AUTOCHECK=";
 static const char __based(__segname("IDATA")) ks_58[] = "COMSPEC=A:\\CMD.EXE";
-static const char __based(__segname("IDATA")) ks_59[] = "DOSBOX=A:\\DOS\\MDOS\\FREEDOS.IMG";
+static const char __based(__segname("IDATA")) ks_59[] = "MDOS=A:\\DOS\\MDOS";
 static const char __based(__segname("IDATA")) ks_60[] = "TEMP=A:\\TEMP";
 static const char __based(__segname("IDATA")) ks_61[] = "TMP=A:\\TEMP";
 static const char __based(__segname("IDATA")) ks_62[] = "PATH=A:\\DOS;A:\\";
@@ -8513,7 +8513,7 @@ void __far kmain(void)
     line[8] = (char)('A' + sys_drive);
     env_set(-1, line);
     fscopy(line, ks_59, sizeof(line));
-    line[7] = (char)('A' + sys_drive);  /* Startabbild der DOS-Box       */
+    line[5] = (char)('A' + sys_drive);  /* Ordner der DOS-Box            */
     env_set(-1, line);
     {                                           /* TEMP/TMP wie Windows:  */
         char td = (char)('A' + sys_drive);      /* Startlaufwerk, von     */
