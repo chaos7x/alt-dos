@@ -174,6 +174,16 @@ gibt er selbst):
   echter Software kamen fünf Fehler heraus, die fast jedes mit Microsoft C
   gebaute Programm trafen (`docs/OS2-1X.md` „Stufe 5“); ARJ, LH16, ZOO,
   ARC, Microsoft LIB und fünf Editoren laufen jetzt.
+- Entwicklerpakete von Microsoft (27.12.2026, Disketten des Nutzers, nur
+  `main`): Microsoft C 6.0 mit Programmer's WorkBench und QuickHelp,
+  Fortran 5.1, BASIC PDS 7.1 und das Programmer's Toolkit 1.0 laufen als
+  OS/2-Programme (`docs/OS2-1X.md` „Mit den Entwicklerpaketen“; neu
+  Tastaturmonitor, vererbte Handles, `LIBPATH=`, serielle Anschlüsse über
+  DosDevIOCtl), Microsoft C/C++ 7.0 samt CodeView in der DOS-Box
+  (`docs/DOSBOX.md`, Speicher oberhalb 1 MB über INT 21h im Protected
+  Mode). Dabei behoben: `LocalAlloc` ließ feste Blöcke bis zu zwei Byte
+  kürzer als Windows 3.1, das Setup von C/C++ 7.0 blieb deshalb stehen
+  (steckt auch in 6.7.1, Kandidat für 6.7.2).
 - Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
   spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
   die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,
@@ -599,7 +609,8 @@ und UEXT2.EXE auf Diskette 1, HOSTNAME.EXE ebenfalls (AUTOEXEC.CMD ruft
 es; von Diskette 1 kam sonst „Befehl oder Dateiname nicht gefunden“),
 CACERT.PEM dafür auf Diskette 5. Diskette 1 danach 52 KB frei.
 Seit 26.12.2026 (6.8) liegt COMP.EXE auf Diskette 2, Diskette 1 trägt
-dafür BUSLOGIC.SYS, QLOGIC.SYS und AHA1740.SYS.
+dafür BUSLOGIC.SYS, QLOGIC.SYS und AHA1740.SYS. Seit 27.12.2026 liegt
+EXPAND.EXE auf Diskette 7 (der Kernel ist gewachsen, Diskette 1 war voll).
 
 AT-DOS 5.1 ist fertig (Release `v5.1`). Zweige (Entscheidung des
 Nutzers, 13.11.2026, wie bei 5.0): `5.0` und `5.1` halten den

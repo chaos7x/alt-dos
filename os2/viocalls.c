@@ -310,7 +310,34 @@ USHORT API VIOGETMODE(PBYTE m, USHORT h)
     return NO_ERROR;
 }
 
-/* Nur Textmodus mit 80 Spalten; die Zeilenzahl stellt MODE CON ein */
+/* Nur Textmodus mit 80 Spalten. Verlangt ein Programm 25, 43 oder 50 Zeilen
+   (Programmer's WorkBench), bekommt es das Vollbild ohne Titel- und
+   Statusleiste, mit zwei Zeilen weniger wieder das normale; am Ende des
+   Programms stellt der Kernel beides selbst zurueck.                      */
+static USHORT set_rows(unsigned r)
+{
+    static unsigned n0;                 /* Zeilenzahl beim ersten Wechsel  */
+    unsigned n = F(NKD_VIOSETLINES, 0, 0, 0), want = r;
+    if (r == rows)
+        return NO_ERROR;
+    if (!n0)
+        n0 = n;
+    if (r == n0 - 2)
+        want = n0;
+    else if (r != 25 && r != 43 && r != 50)
+        return ERROR_VIO_MODE;
+    if (want != n) {                    /* geht nur ausserhalb des Vollbilds */
+        F(NKD_VIOSETMODE, VIOSM_KEEP, 0, 0);
+        if (F(NKD_VIOSETLINES, want, 0, 0) != want) {
+            if (rows == n)
+                F(NKD_VIOSETMODE, VIOSM_KEEP | 1, 0, 0);
+            return ERROR_VIO_MODE;      /* keine VGA                       */
+        }
+    }
+    F(NKD_VIOSETMODE, VIOSM_KEEP | (r == want), 0, 0);
+    return NO_ERROR;
+}
+
 USHORT API VIOSETMODE(PBYTE m, USHORT h)
 {
     unsigned cb = *(PUSHORT)m;
@@ -320,9 +347,15 @@ USHORT API VIOSETMODE(PBYTE m, USHORT h)
         return ERROR_VIO_MODE;
     if (cb >= 6 && *(PUSHORT)(m + 4) != 80)
         return ERROR_VIO_MODE;
-    if (cb >= 8 && *(PUSHORT)(m + 6) != rows)
-        return ERROR_VIO_MODE;
-    return NO_ERROR;
+    return cb >= 8 ? set_rows(*(PUSHORT)(m + 6)) : NO_ERROR;
+}
+
+/* Direkt in den Bildspeicher schreibt hier niemand; die Programme nehmen
+   dann VioWrt* bzw. den logischen Puffer */
+USHORT API VIOGETPHYSBUF(PVOID p, USHORT rsv)
+{
+    (void)p; (void)rsv;
+    return ERROR_VIO_MODE;
 }
 
 USHORT API VIOGETBUF(PULONG p, PUSHORT cb, USHORT h)

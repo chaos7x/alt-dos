@@ -1095,15 +1095,19 @@ for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr nampipes 
     if [ $o2m = doscalls ]; then        # Stufe 4: Threads, Signale, Semaphoren ...
         wcc $O2FLAGS -fo=$B/os2_dosproc.o os2/dosproc.c
         wcc $O2FLAGS -fo=$B/os2_dosmisc.o os2/dosmisc.c     # Stufe 5
-        o2src=$o2src,os2/dosproc.c,os2/dosmisc.c; o2obj=$o2obj,$B/os2_dosproc.o,$B/os2_dosmisc.o
+        o2src=$o2src,os2/dosproc.c,os2/dosmisc.c,os2/dosinit.asm; o2obj=$o2obj,$B/os2_dosproc.o,$B/os2_dosmisc.o
         nasm -f obj -o $B/os2_dosinit.o os2/dosinit.asm     # Umgebung je Prozess
         o2obj=$o2obj,$B/os2_dosinit.o; o2ini=" initinstance"
+    fi
+    o2imp=
+    if [ $o2m = moncalls ]; then        # Tastaturmonitor sitzt in KBDCALLS.DLL
+        o2imp="import ATMONREG KBDCALLS.201 import ATMONREAD KBDCALLS.202 import ATMONWRITE KBDCALLS.203"
     fi
     python3 tools/os2stubs.py $o2M os2/ordinals.txt $o2src $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
     nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
     wlink option quiet format os2 dll$o2ini name $B/$o2m.dll option stub=$B/nestub.exe \
           option manyautodata, nodefaultlibs, modname=$o2M \
-          file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
+          file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o $o2imp @$B/os2_$o2m.exp
     python3 tools/neconst.py $o2M os2/ordinals.txt $B/$o2m.dll || exit 1
     O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"
 done

@@ -301,22 +301,62 @@ unten), alle behoben:
 | Extract2 1.8 (OS/2 und gebunden), UNSHAR, PAR, DETAB, ANA, ACVT | laufen |
 | E2 (Rand) | startet, seine Tastaturdatei wurde nicht eingerichtet |
 
-Microsoft C 6.0, MASM 5.1 und der M-Editor sind nicht frei verfügbar und
-daher nicht geprüft; ihr Startcode ist aber derselbe wie der der
-Programme oben.
+**Mit den Entwicklerpaketen von Microsoft** (27.12.2026, Disketten des
+Nutzers, nur unter /tmp):
+
+| Paket | Ergebnis |
+|---|---|
+| Microsoft C 6.00ax | CL (auch `/qc`, `/Ox`, `/MT`, `/Fb`), LINK, LIB, NMAKE, EXEHDR, RC, BIND; die übersetzten Programme rechnen richtig, mit Threads, gebunden auch in der Box |
+| Programmer's WorkBench, QuickHelp | Menüs, Bearbeiten, Übersetzen mit Fehlerliste, Maus; QuickHelp blättert |
+| Fortran 5.1 | Setup, Übersetzen, Programm läuft |
+| BASIC PDS 7.1 | Setup, BC und LINK, Programm läuft. QBX in der DOS-Box meldet beim Start, es sei nur für MS-DOS zugelassen, und läuft |
+| OS/2 Programmer's Toolkit 1.0 | die Textbeispiele laufen; Presentation Manager bleibt außen vor |
+
+Dabei gefunden und behoben:
+
+- **Threads** beginnen bei OS/2 mit den Registern dessen, der sie anlegt
+  (`DOSCREATETHREAD` in `os2/dosinit.asm`); `_beginthread` von C 6.0
+  verlässt sich darauf. DosSuspendThread hält auch einen Thread an, der im
+  Kernel wartet, sobald sein Aufruf fertig ist (`THREAD_SUSPREQ`).
+  DosExit(0) des ersten Threads lässt die übrigen weiterlaufen.
+- **DosFreeSeg** auf das Segment in DS oder ES des Rufers gibt das Register
+  mit 0 zurück (Laufzeit von BASIC PDS 7.1).
+- **Tastaturmonitor** (`MONCALLS.DLL`, Kern in `os2/kbdcalls.c`): DosMonOpen,
+  Reg, Read, Write, Close für `KBD$`, nur für den eigenen Prozess. WorkBench
+  und QuickHelp lesen so alle Tasten samt Alt allein.
+- **Scancodes** wie das BIOS: Umschalt/Strg/Alt mit Funktionstasten, Alt mit
+  Ziffern, Tabulator.
+- **Bildschirm**: VioSetMode mit 25, 43 oder 50 Zeilen schaltet auf
+  Vollbild um; am Programmende bleibt der letzte Inhalt stehen
+  (`VIOSM_KEEP`).
+- **Handles erben** Kinder, wenn OPEN_FLAGS_NOINHERIT fehlt
+  (`DosInheritHandle`, `kernel/shrseg.c`), samt gemeinsamer Stelle.
+- **DLL-Suche** auch über `LIBPATH=` (CONFIG.SYS) und PATH.
+- **Laufwerke**: DosQFSInfo nennt bei FAT die echten Cluster (die Setups
+  erkennen daran die Diskette), DosOpen mit OPEN_FLAGS_DASD und DosDevIOCtl
+  Gruppe 8 (20h, 21h).
+- **Serielle Anschlüsse**: DosDevIOCtl Gruppe 1 und 11 auf COM1–COM9 (Baud,
+  Format, Geräteblock mit Wartezeiten, Zustand, Puffer leeren).
+- `MOUSE$`, `POINTER$`, `KBD$` und `SCREEN$` lassen sich öffnen; DosRead
+  meldet bei Strg+C ERROR_INTERRUPT (95) statt Dateiende.
 
 Prüfung: `tests/os2/os2neu.c` (`\DEMO\OS2NEU.EXE`, nur Platte), 115
 Prüfungen, `OS2NEU S` für Strg+C von Hand; OS2TEST, CLIBTEST und OS2THR
 unverändert, NPTEST und REFTEST ohne Fehler (QEMU). 86Box
 386DX/40 mit 4 MB und 486DX/33 mit 16 MB: OS2NEU, OS2TEST, CLIBTEST, die Packer und LIB von
-oben mit gleichem Ergebnis, Blackbeard/2 von Hand.
+oben mit gleichem Ergebnis, Blackbeard/2 von Hand. Nach den Funden mit
+den Microsoft-Paketen alles noch einmal, dazu C 6.0, Threads und THRTEST:
+QEMU mit 4 und 16 MB, 86Box 386DX/40 mit 4 MB, gleiche Ausgaben.
 
 Grenzen: Semaphoren an Named Pipes (DosSetNmPipeSem, QNmPipeSemState) und
 DosRawReadNmPipe/RawWriteNmPipe fehlen; Befehlszeile höchstens 127
 Zeichen; DosReallocHuge wächst nicht über das erste Segment hinaus;
-MONCALLS.DLL gibt es nur, damit Programme laden (DosMonOpen meldet „nicht
-unterstützt“); DosDevIOCtl, DosPTrace und DosFlagProcess fehlen. Kein
-Presentation Manager.
+Gerätemonitore nur für die Tastatur und den eigenen Prozess; DosDevIOCtl
+nur, was oben steht (kein Break, DTR/RTS einzeln, Ereignisse). Es fehlen
+DosPTrace (CodeView für OS/2 läuft daher nicht, der in der DOS-Box schon),
+DosFlagProcess, DosPortAccess samt Segmenten mit Portzugriff, VioRegister,
+VioGetFont/SetFont, Grafikmodi und DosSMSetTitle. Kein Presentation
+Manager.
 
 ## FamilyAPI als Vorlage
 

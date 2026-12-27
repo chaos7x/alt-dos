@@ -534,11 +534,7 @@ USHORT API DOSREALLOCSEG(USHORT size, SEL sel)
     return F(NK_SEGCTL, SEG_REALLOC, sel, size) ? ERROR_NOT_ENOUGH_MEMORY : NO_ERROR;
 }
 
-#pragma aux (__pascal) DOSFREESEG API_ES;
-USHORT API DOSFREESEG(SEL sel)
-{
-    return F(NK_FREESEG, sel, 0, 0) ? 5 : NO_ERROR;  /* ERROR_ACCESS_DENIED */
-}
+/* DosFreeSeg steht in dosinit.asm (DS des Rufers kann das Segment sein) */
 
 USHORT API DOSALLOCHUGE(USHORT nseg, USHORT part, PSEL sel, USHORT maxseg,
                         USHORT flags)
@@ -626,6 +622,7 @@ static unsigned long nsz;
 #define NHK 64
 static unsigned char hk[NHK];
 static unsigned short hmode[NHK];
+static UCHAR hdrv[NHK];                /* Laufwerk + 1 (OPEN_FLAGS_DASD)   */
 static unsigned long over[NHK];         /* Zeiger hinter dem Dateiende     */
 
 static int is_np(USHORT h)
@@ -639,11 +636,15 @@ static int is_np(USHORT h)
     return k == 2;
 }
 
-static void hnew(USHORT h, unsigned mode)
+/* Neues Handle; Kinder erben es, wenn OPEN_FLAGS_NOINHERIT fehlt */
+void hnew(USHORT h, unsigned mode)
 {
+    if (h > 2)
+        F(NK_DUP, h, mode & 0x80 ? DUP_NOINHERIT : DUP_INHERIT, 0);
     if (h < NHK) {
         hk[h] = 0;
         hmode[h] = mode;
+        hdrv[h] = 0;
         over[h] = 0;
     }
 }
@@ -681,14 +682,57 @@ static USHORT open_np(PSZ name, PUSHORT ph, PUSHORT pact, USHORT omode)
     return NO_ERROR;
 }
 
+/* Zeichengeraete von OS/2, die es als Datei nicht gibt: MOUSE$ (Programmer's
+   WorkBench sieht so nach, ob eine Maus da ist, und nimmt dann Mou*) und
+   POINTER$ auf NUL, KBD$ und SCREEN$ auf CON -> Name oder 0 */
+static const char *dev_name(PSZ n)
+{
+    static const char *const t[] = { "MOUSE$", "NUL", "POINTER$", "NUL",
+                                     "KBD$", "CON", "SCREEN$", "CON" };
+    static const char pre[] = "\\DEV\\";
+    unsigned i, k;
+    for (k = 0; pre[k] && (n[k] == pre[k] || (n[k] & 0xDF) == pre[k]); k++)
+        ;
+    if (pre[k])
+        k = 0;
+    for (i = 0; i < 8; i += 2) {
+        const char *q = t[i];
+        PSZ m = n + k;
+        while (*q && (*m == *q || (*m & 0xDF) == *q))
+            m++, q++;
+        if (!*q && !*m)
+            return t[i + 1];
+    }
+    return 0;
+}
+
 USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
                    USHORT attr, USHORT oflag, USHORT omode, ULONG rsv)
 {
     unsigned share = omode & OPEN_SHARE_MASK, h, act;
     unsigned s = FP_SEG(name), o = FP_OFF(name);
+    const char *dev = dev_name(name);
     (void)attr; (void)rsv;
-    if (omode & 0x8000)                 /* DASD: Laufwerk als Ganzes       */
-        return ERROR_ACCESS_DENIED;
+    if (dev) {
+        s = my_ds();
+        o = OWN(dev);
+        oflag = 1;
+    }
+    if (omode & 0x8000) {               /* DASD: Laufwerk als Ganzes       */
+        act = (name[0] | 0x20) - 'a';
+        if (name[1] != ':' || name[2] || act > 25)
+            return ERROR_OPEN_FAILED;
+        h = F(NK_OPENDRIVE, act, share == OPEN_DENYALL && (omode & 7) ?
+              DRV_OPEN_LOCK : DRV_OPEN_READ, 0);
+        if (h >= NK_E_FIRST)
+            return os2_err(h, ERROR_INVALID_DRIVE);
+        hnew(h, omode);
+        if (h < NHK)
+            hdrv[h] = (UCHAR)(act + 1);
+        *ph = h;
+        *pact = 1;
+        return NO_ERROR;
+    }
     if (pipe_name(name))
         return open_np(name, ph, pact, omode);
     h = fx(NK_OPEN, s, o, ((omode & 7) ? OPEN_RW : OPEN_READ) | share, 0);
@@ -696,6 +740,7 @@ USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
         switch (oflag & 15) {
         case 1:
             hnew(h, omode);
+            com_note(h, name);
             *ph = h;
             *pact = 1;
             return NO_ERROR;
@@ -732,6 +777,7 @@ static struct fapi_finfo fi;
 USHORT API DOSCLOSE(USHORT h)
 {
     hnew(h, 0);
+    com_note(h, 0);
     return F(NK_CLOSE, h, 0, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
 }
 
@@ -750,11 +796,13 @@ static int over_fill(USHORT h)
 /* Lesen/Schreiben in Stuecken bis 7FFFh (FAPI-Grenze) */
 USHORT API DOSREAD(USHORT h, PVOID buf, USHORT cb, PUSHORT got)
 {
-    unsigned s = FP_SEG(buf), o = FP_OFF(buf), n = 0, r, k;
+    unsigned s = FP_SEG(buf), o = FP_OFF(buf), n = 0, r, k, sig = os2_nsig;
     if (h < NHK && over[h]) {
         *got = 0;
         return NO_ERROR;
     }
+    if ((r = com_read(h, buf, cb, got, &os2_nsig)) != 0xFFFF)
+        return r;
     while (n < cb) {
         k = cb - n > 0x7FFF ? 0x7FFF : cb - n;
         r = fx(NK_READ, s, h, o + n, k);
@@ -769,6 +817,9 @@ USHORT API DOSREAD(USHORT h, PVOID buf, USHORT cb, PUSHORT got)
             break;
     }
     *got = n;
+    if (!n && cb && *(volatile unsigned *)&os2_nsig != sig)
+        return 95;                      /* ERROR_INTERRUPT: Strg+C mitten im
+                                           Lesen, kein Dateiende            */
     if (n && n == cb && is_np(h) && !os2_npstat(h) && os2_nps.rest &&
         !(os2_nps.mode & NPM_BYTES))
         return ERROR_MORE_DATA;         /* Nachricht laenger als cb        */
@@ -884,6 +935,8 @@ USHORT API DOSSETFHANDSTATE(USHORT h, USHORT mode)
         return ERROR_INVALID_HANDLE;
     if (h < NHK)
         hmode[h] = (hmode[h] & 0x7F) | (mode & 0xE080);
+    if (h > 2)
+        F(NK_DUP, h, mode & 0x80 ? DUP_NOINHERIT : DUP_INHERIT, 0);
     return NO_ERROR;
 }
 
@@ -1266,7 +1319,7 @@ USHORT API DOSSETPATHINFO(PSZ name, USHORT lvl, PBYTE buf, USHORT cb,
     return perr(F(NK_SETFINFO, OWN(path1), OWN(&fi), 0));
 }
 
-static unsigned long fre[2];
+static unsigned long fre[4];
 static struct fapi_fsinfo fsi;
 static struct fapi_label lab;
 
@@ -1281,9 +1334,22 @@ USHORT API DOSQFSINFO(USHORT d, USHORT lvl, PBYTE buf, USHORT cb)
             return ERROR_BUFFER_OVERFLOW;
         if (F(NK_QFSINFO, d - 1, OWN(&fsi), 0))
             return ERROR_INVALID_DRIVE;
-        if (F(NK_FREESPACE, (d - 1) | FREESPACE_KB, OWN(fre), 0) >= NK_E_FIRST)
-            fre[1] = 0;
+        if (F(NK_FREESPACE, (d - 1) | FREESPACE_GEO, OWN(fre), 0) >= NK_E_FIRST)
+            fre[1] = fre[2] = fre[3] = 0;
         *(PULONG)buf = 0;
+        if (*(unsigned *)&fre[3]) {
+            /* FAT: die echten Cluster. Setup von BASIC PDS 7.1 erkennt daran
+               das Diskettenformat, das von Fortran 5.1 rechnet mit 16 Bit */
+            unsigned c = *(unsigned *)&fre[3];
+            unsigned long k = fre[1] << 1;
+            *(PULONG)(buf + 4) = c;
+            *(PULONG)(buf + 8) = fre[2];
+            for (; c > 1; c >>= 1)
+                k >>= 1;
+            *(PULONG)(buf + 12) = k;
+            *(PUSHORT)(buf + 16) = 512;
+            return NO_ERROR;
+        }
         *(PULONG)(buf + 4) = 2;         /* 2 Sektoren je Einheit = 1 KB    */
         *(PULONG)(buf + 8) = fsi.bsize == 512 ? fsi.sectors >> 1 : fsi.sectors;
         *(PULONG)(buf + 12) = fre[1];
@@ -1304,6 +1370,37 @@ USHORT API DOSQFSINFO(USHORT d, USHORT lvl, PBYTE buf, USHORT cb)
         return NO_ERROR;
     }
     return ERROR_INVALID_LEVEL;
+}
+
+/* Gruppe 8 (Laufwerke): 20h wechselbar, 21h logische Laufwerke. Das Setup
+   von Fortran 5.1 sucht damit die Festplatten; Laufwerk aus dem Handle von
+   DosOpen mit OPEN_FLAGS_DASD oder bei Handle -1 aus parm[1]. Alles andere:
+   Gruppe bzw. Funktion unbekannt. Serielle Anschluesse: dosmisc.c */
+USHORT API DOSDEVIOCTL(PVOID data, PVOID parm, USHORT func, USHORT cat, USHORT h)
+{
+    unsigned d;
+    if ((d = com_ioctl(data, parm, func, cat, h)) != 0xFFFF)
+        return d;
+    if (h == 0xFFFF && cat == 8 && parm)
+        d = ((PBYTE)parm)[1] + 1;
+    else if (F(NK_QHANDTYPE, h, 0, 0) >= NK_E_FIRST)
+        return ERROR_INVALID_HANDLE;
+    else
+        d = h < NHK ? hdrv[h] : 0;
+    if (cat != 8 || !d)
+        return 117;                     /* ERROR_INVALID_CATEGORY          */
+    if (F(NK_QFSINFO, d - 1, OWN(&fsi), 0) >= NK_E_FIRST)
+        return ERROR_INVALID_DRIVE;
+    switch (func) {
+    case 0x20:                          /* 0 = wechselbar, 1 = fest        */
+        *(PBYTE)data = !(fsi.flags & (FSI_REMOVABLE | FSI_REMDISK |
+                                         FSI_READONLY | FSI_NOMEDIA));
+        return NO_ERROR;
+    case 0x21:                          /* 0 = nur ein Buchstabe           */
+        *(PBYTE)data = 0;
+        return NO_ERROR;
+    }
+    return 1;                           /* ERROR_INVALID_FUNCTION          */
 }
 
 /* ---- Landessprache, Module -------------------------------------------- */
