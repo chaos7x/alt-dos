@@ -180,6 +180,16 @@ Guide 1.1, 5.2.1) – die Tastaturnachbildung des BIOS steht still, INT 16h
 sieht nichts. `boot/cdboot.asm` schickt deshalb vor der Abfrage FFh an 64h
 (`kbc_ff`; für den 8042 ein Leerbefehl).
 
+Das reichte nicht, wenn vor der Abfrage schon ein USB-Ereignis kam
+(vom Nutzer gemeldet, 27.12.2026 abends: Platten und CD am AHA-2940U,
+USB-Tastatur und USB-Maus): die Meldung steht dann während der offenen
+Folge an (USBSTS Bit 0, LEGSUP C1h Bit 4), der Chip löst am Ende der Folge
+keinen neuen SMI aus, das BIOS holt sie nie ab, und es kommt keine
+weitere. `kbc_ff` schaltet deshalb danach über das PCI-BIOS bei jedem
+UHCI-Controller, dessen USBSMIEN (C0h Bit 4) das BIOS gesetzt hat, dieses
+Bit einmal aus und wieder an; das meldet das Ereignis neu. Tasten, die
+schon vorher gedrückt wurden, kommen dadurch auch an.
+
 Danach lud die Setup-CD keine USB-Treiber: im Setup ging eine
 USB-Tastatur nur, wo das BIOS sie weiter nachbildet (P3B-F ja, SeaBIOS
 nein). Jetzt lädt die CONFIG.SYS der CD `USBD`, `EHCI`, `UHCI`, `OHCI` und
@@ -189,6 +199,10 @@ Platz), dort bleibt es bei der Nachbildung des BIOS.
 
 Geprüft: 86Box P3B-F mit USB-Tastatur (Abfrage, Setup bis zur
 Tastaturwahl, ohne Taste Start von der Platte) und mit PS/2-Tastatur;
+dort auch mit Platte und CD am AHA-2940U, USB-Maus, Matrox Millennium II
+und PRO/100 (IRQ mit der UHCI geteilt): eine Taste genügt, auch bei
+bewegter Maus, Setup (Aktualisieren) bis zum Ende und Start des Systems
+danach mit USB-Tastatur;
 QEMU: Aktualisieren von der CD mit USB-Tastatur (UHCI) und ohne
 USB-Controller, CONFIG.SYS des Ziels in beiden Fällen richtig, `fsck.fat`
 sauber, Start danach mit USB-Tastatur.
