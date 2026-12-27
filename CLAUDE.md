@@ -1765,7 +1765,8 @@ Fehlerbehebungen in 286-Code: ES bleibt in `_lopen` … `_llseek` erhalten,
 kein Fenster mit ungültigem Elternfenster, Dialogschrift 10 Punkt, Ausnahme
 im `WEP` einer DLL, Verzeichnis je Programm (`cd_sync`/`cd_note`),
 `AddFontResource` mit bloßem Namen, Zeichen 0–31 in Rasterschriften,
-Alt+Buchstabe in `IsDialogMessage`. Kernel: `vio_open` bei `DosExecPgm`
+Alt+Buchstabe in `IsDialogMessage`, Fehler im `LibEntry` (`lib_call`,
+1ebf06a1). Kernel: `vio_open` bei `DosExecPgm`
 holt den Bildschirmpuffer mit `mem_alloc` (ohne Auslagern; auf `main`
 `mem_get`). `avi.c`: Blocklänge, `nBlockAlign` 0; sb16: Aufnahme beim
 Entladen anhalten. `audlib.h` gibt es hier nicht.
