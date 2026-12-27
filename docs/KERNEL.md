@@ -331,7 +331,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   prüft nach dem EOI, ob der unterbrochene Code in Ring 3 lief (CS-Bits
   0–1 im Rahmen); nur dann pusha/es, CLD, `preempt()` (kernel.c): bei
   abgelaufener Scheibe oder Strg+C/Alt+Esc/Neustart/resched_req
-  `schedule_next()` – wie beim FAPI-Rücksprung. Begründung: ein Task in
+  `schedule_next()` – wie beim FAPI-Rücksprung. DOS-Boxen, die fast nur im
+  Monitor stecken (enge Schleife über einen Port), trifft der Takt kaum in
+  Ring 3: `box_due` (v86.c, 27.12.2026) prüft dasselbe bei jedem #GP,
+  höchstens einmal je Takt (`BOX_DUE`). Begründung: ein Task in
   Ring 3 hält nie die Kernelsperre, alle anderen stehen an normalen
   Wartepunkten, also braucht der 16-Bit-Kernel keine Wiedereintritts-
   festigkeit (Kernel wird nie unterbrochen, wie OS/2 1.x). Der

@@ -2187,7 +2187,7 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
 int klock = -1;                         /* Inhaber, -1 = frei            */
 unsigned klock_depth;
 static volatile unsigned char run_flag; /* ProcRun hat jemanden geweckt  */
-static volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
+volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
 /* zuletzt von einem Treiber geweckter Task (ProcRun): kommt beim naechsten
    Wechsel zuerst dran - sonst wartete ein Plattenauftrag je Sektor, bis
    alle Rechner ihre ganze Scheibe hatten (XCOPY neben zwei rechnenden
@@ -2537,13 +2537,16 @@ static void sched_in(int keep)
 {
     int n, t, any, b;
     unsigned bp, p;
-    unsigned long now;
+    unsigned long now, bs;
     unsigned f;
     struct task *tk;
 
     resched_req = 0;
-    if (current >= 0 && task[current].state != T_FREE && slice_start)
-        task[current].cpu += get_ticks() - slice_start;     /* PS/TOP */
+    if (current >= 0) {
+        if (task[current].state != T_FREE && slice_start)
+            task[current].cpu += get_ticks() - slice_start; /* PS/TOP */
+        task[current].seen = get_ticks();       /* lief bis eben          */
+    }
     if (keep != 1 && current >= 0 && klock == current) {
         task[current].want_lock = 1;    /* abgeben, spaeter zurueck      */
         task[current].lock_depth = (unsigned char)klock_depth;
@@ -2584,10 +2587,14 @@ static void sched_in(int keep)
         any = 0;
         /* 6.5 Stufe 7: bereit ist, wer laufen kann; davon der mit der
            hoechsten Prioritaet (Klasse << 5 | Stufe), bei gleicher der
-           von einem Treiber eben Geweckte, sonst reihum. Wer 3 s bereit
-           war, ohne dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
+           von einem Treiber eben Geweckte, sonst wer am laengsten wartet,
+           sonst reihum (reihum allein reicht nicht: jeder kurz geweckte
+           Thread verschob den Anfang, eine rechnende DOS-Box kam so immer
+           wieder vor ihrem Nachbarn dran). Wer 3 s bereit war, ohne
+           dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
         b = -1;
         bp = 0;
+        bs = 0;
         t = current < 0 || current >= task_top ? task_top - 1 : current;
         for (n = 1; n <= task_top; n++) {
             if (++t >= task_top)
@@ -2613,9 +2620,10 @@ static void sched_in(int keep)
             if (lock_wait(t))
                 continue;               /* ... auf Laufwerk/Treiber      */
             p = now - tk->seen >= 300 ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
-            if (p > bp || b < 0) {
+            if (p > bp || b < 0 || (p == bp && tk->seen < bs)) {
                 b = t;
                 bp = p;
+                bs = tk->seen;
             }
         }
         if (b >= 0) {
@@ -5183,6 +5191,11 @@ int box_ctl(unsigned op, unsigned a)
             run_flag = 1;               /* gleich umschalten, nicht erst  */
             resched_req = 1;            /* zum naechsten Takt             */
         }
+        return 0;
+    case BOX_DUE:
+        tmr_poll();                     /* wie preempt()                 */
+        if (resched_req || get_ticks() - slice_start >= SLICE)
+            schedule_next();
         return 0;
     case BOX_READ: {                    /* Sektor a des Startabbilds     */
         int r;

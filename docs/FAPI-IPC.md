@@ -482,7 +482,10 @@ fehlen).
   Thread, den Prozess oder den Prozessbaum; neue Tasks normal/0, Threads
   erben. DOS-Boxen bleiben normal. Scheduler (`sched_in`): unter den
   bereiten der mit dem höchsten Wert, bei gleichem der eben Geweckte
-  (`run_pref`), sonst reihum; wer 3 s bereit war, ohne dranzukommen
+  (`run_pref`), sonst wer am längsten wartet (seit 27.12.2026; vorher
+  reihum ab dem zuletzt Gelaufenen, dabei verschob jeder kurz geweckte
+  Thread den Anfang, und eine rechnende DOS-Box kam immer wieder vor ihrem
+  Nachbarn dran); wer 3 s bereit war, ohne dranzukommen
   (`task.seen`), geht einmal vor allen anderen (wie MAXWAIT bei OS/2).
 - Test `\DEMO\IPCTEST`: Zeitgeber einmal/regelmäßig/anhalten, Schlangen
   FIFO/LIFO/PRIORITY mit PEEK und gezieltem READ, Warten mit Frist, ein
