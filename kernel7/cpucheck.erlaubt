@@ -1,7 +1,7 @@
 # Ausnahmen fuer tools/cpucheck.py: Funktion  Befehle  # Grund
 do_cpuid  cpuid  # nur, wenn sich das ID-Bit in EFLAGS umschalten laesst (have_cpuid)
 cr4_set  mov  # CR4 nur, wenn CPUID PSE oder PGE meldet
-hal_map_screen  rdmsr,wrmsr  # PAT, nur wenn CPUID sie meldet
+hal_wc  rdmsr,wrmsr  # PAT, nur wenn CPUID sie meldet
 hal_cycles  rdtsc  # nur, wenn CPUID TSC meldet
 hal_cycles_us  rdtsc  # ebenso
 hal_irq_init  rdtsc  # ebenso

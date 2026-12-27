@@ -178,6 +178,9 @@ py "USB, xHCI (NEC), hinter einem Hub"  usbtest.py $T/b nec -hub -m 16
 py "USB, UHCI, Start vom Stick, 486"    usbtest.py $T/b uhci -start -cpu 486 -m 4
 py "USB, OHCI, Start vom Stick, Hub"    usbtest.py $T/b ohci -start -hub
 py "USB, xHCI, Start vom Stick, UEFI"   usbtest.py $T/b xhci -start -uefi -m 128
+py "Fenster, PS/2-Maus"                 guitest.py $T/b -m 32
+py "Fenster, USB-Maus, 486"             guitest.py $T/b -maus=usb -cpu 486 -m 4
+py "Fenster, USB-Tablett, UEFI"         guitest.py $T/b -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

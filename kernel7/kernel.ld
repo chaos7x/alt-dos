@@ -85,6 +85,11 @@ SECTIONS
     .xhcid : AT(ADDR(.xhcid) - KBASE) { *grp_xhci.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __xhci_end = .;
+    __disp_start = .;
+    .disp : AT(ADDR(.disp) - KBASE) { *grp_disp.o(.text .text.*) } :text
+    .dispd : AT(ADDR(.dispd) - KBASE) { *grp_disp.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __disp_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
     .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text

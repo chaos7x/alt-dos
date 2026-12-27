@@ -39,6 +39,8 @@ void uhci_probe(uint32_t loc);
 void ohci_probe(uint32_t loc);
 void ehci_probe(uint32_t loc);
 void xhci_probe(uint32_t loc);
+void disp_probe(uint32_t loc);
+int  disp_init(void);                   /* nach pci_init; 1 = Karte da */
 void usb_start(void);                   /* [T] nach pci_init */
 
 /* pci_init: welche Treiber gebraucht werden, der Rest wird frei */
@@ -54,5 +56,6 @@ void usb_start(void);                   /* [T] nach pci_init */
 #define PU_OHCI     512
 #define PU_EHCI     1024
 #define PU_XHCI     2048
+#define PU_DISP     4096
 
 #endif

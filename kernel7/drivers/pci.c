@@ -134,6 +134,9 @@ static int offer(uint32_t loc, uint32_t id)
     if (used)
         return used;
     switch (pci_read(loc, PCI_CLASS) >> 8) {
+    case 0x030000:
+        disp_probe(loc);
+        return 0;                       /* disp_init fragt nach */
     case 0x010601:
         ahci_probe(loc);
         return PU_AHCI;

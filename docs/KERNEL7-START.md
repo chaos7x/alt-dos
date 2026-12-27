@@ -99,6 +99,7 @@ Befehlszeile. Neues nur hinten.
 | `drivers/usb.c`, `usb.h` | USB-Kern: Aufträge, Geräte anmelden, Hubs, Ein- und Abstecken |
 | `drivers/uhci.c`, `ohci.c`, `ehci.c`, `xhci.c` | USB-Controller, je einer frei, wenn es ihn nicht gibt |
 | `drivers/usbkbd.c`, `usbstor.c` | USB-Tastaturen; Sticks, Platten, CD-Laufwerke und Kartenleser |
+| `display.c`, `port.c`, `display/` | Grafikkarte, Dienste, Anzeigedienst (siehe „Grafik, Fenster und Maus“) |
 | `pipe.c` | Pipes |
 | `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
 | `random.c` | Zufall für Sequenznummern, Ports und TLS |
@@ -109,7 +110,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -927,12 +928,91 @@ zurück: P3B-F an der PIIX4-UHCI je 14 s (860 KB/s), 486DX/33 an einer OPTi-Kart
 (OHCI) 20 und 14 s (600 und 860 KB/s). Mehr als etwa 1 MB/s gibt USB 1.1 nicht
 her.
 
-**Grenzen:** Keine Mäuse (die 7.x hat noch keine), keine USB-Diskettenlaufwerke,
+**Grenzen:** Keine USB-Diskettenlaufwerke,
 kein UAS (solche Platten können fast alle auch das alte Protokoll), nur 512 Byte
 je Sektor, keine Sticks mit GPT, exFAT oder NTFS. Low- und Full-Speed-Geräte
 hinter einem USB-2.0-Hub am EHCI und SuperSpeed-Hubs sind nach Spezifikation
 gebaut, aber ungeprüft: weder QEMU noch 86Box hat solche Hubs. Ebenso
 ungeprüft ist echte Hardware.
+
+## Grafik, Fenster und Maus
+
+`GUI` startet die erste Oberfläche: ein Fenster mit CMD und eine Uhr. Sie läuft
+in der Sitzung, in der man sie aufruft, und endet mit dem letzten Fenster; danach
+steht dort wieder Text. `Alt+Esc` wechselt wie sonst zu den anderen Sitzungen.
+Das ist noch nicht die Oberfläche der 7.x (die beginnt mit dem
+Programm-Manager), sondern der Unterbau dafür (`docs/GRAFIK-7X.md`).
+
+| Bedienung | |
+|---|---|
+| Titel ziehen, Rand ziehen | verschieben, Größe ändern (nur, wo das Programm es kann) |
+| Doppelklick auf den Titel oder Knopf | ganzer Bildschirm und zurück |
+| `Alt+Tab`, `Alt+F4` | nächstes Fenster, Fenster schließen |
+| `DISPLAY [1280x1024[x32]] [PROGRAMM ...]` | andere Auflösung, andere Programme; mit Parametern in Anführungszeichen: `DISPLAY "TERM EDIT A.TXT" CLOCK` |
+
+**Aufteilung.** Der Kernel kennt keine Fenster und keine Karte. Er gibt einem
+Programm die Grafikkarte (`NK_CREATE(NKO_DISPLAY)`), blendet ihm Register und
+Bildspeicher ein und liefert Tasten und Maus seiner Sitzung. Alles andere macht
+der Anzeigedienst `DISPLAY.EXE` in Ring 3:
+
+| Teil | Datei |
+|---|---|
+| Karte vergeben, Eingaben, Wechsel zwischen Text und Grafik | `display.c`, `cons.c` |
+| Textmodus der VGA sichern und wiederherstellen | `x86/vga.c` |
+| Maus am PS/2-Anschluss und am USB, auch Tabletts | `drivers/mouse.c`, `drivers/usbmouse.c` |
+| Dienste unter einem Namen (`NK_PORT`, `NK_CONNECT`, `NK_ACCEPT`) | `port.c` |
+| Fenster, Rahmen, Zeiger | `display/server.c` |
+| Karten: Matrox, Standard-VGA von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
+| Kern der Matrox, auch für die 6.x übersetzbar | `drivers/chip/mga.h` |
+| Aufträge und Ereignisse zwischen Programm und Dienst | `include/display.h` |
+| Bibliothek und Programme: Textfenster, Uhr, Prüfbild | `prog/dsp.c`, `term.c`, `clock.c`, `wintest.c` |
+
+- **Kein Bild im RAM.** Der Dienst schneidet jeden Auftrag an dem ab, was
+  darüber liegt, und zeichnet sofort. Wird etwas frei, füllt er es mit der
+  Grundfarbe des Fensters und bittet das Programm, es neu zu zeichnen.
+- **Verschieben macht die Karte**, neu gezeichnet wird nur, was vorher
+  verdeckt war.
+- **Niemand hält den Dienst auf.** Liest ein Programm seine Ereignisse nicht,
+  bekommt es sie später; schickt es Unsinn, wird nur seine Verbindung beendet.
+- **Textprogramme im Fenster** (`TERM`): Der Kernel führt ihren Bildschirm wie bei
+  jeder Sitzung, `TERM` malt nur, was sich geändert hat. CMD, EDIT und alle
+  anderen laufen darin unverändert.
+- **Absturz:** Endet der Dienst unerwartet oder hält der Kernel mit einer
+  Meldung an, erscheint der Text im stehenden Grafikbild. Ein neuer Start von
+  `GUI` und dessen Ende stellen auch den Textmodus wieder her. Der Zeiger der
+  Matrox bleibt bis dahin stehen, der Kernel kennt die Karte nicht.
+- **Wechsel:** Der Dienst hat eine Sekunde, um die Karte fertig werden zu
+  lassen, dann geht es ohne ihn weiter.
+
+**Karten.** Matrox Millennium, Millennium II und Mystique mit 16 Bit je Punkt
+(Vorgabe) oder 32: 800×600, 1024×768 (Vorgabe) und 1280×1024. Wieviel Speicher
+die Karte hat, misst der Dienst. Die Standard-VGA von QEMU und Proxmox kann jede
+Größe. Bei UEFI gilt auf jeder Karte die Auflösung der Firmware. Auf anderen
+Karten sagt `GUI`, dass es noch keinen Treiber gibt.
+
+Die Register der Matrox sind in den Datenblättern und im X.Org-Treiber
+`xf86-video-mga` (MIT) nachgelesen, kein Code übernommen.
+
+**Kosten.** Ohne Grafikkarte am PCI-Bus wird der Teil im Kernel (8 KB) nach dem
+Start wieder frei. Der Dienst braucht 72 KB, ein Textfenster 28 KB (dazu das
+Programm darin), die Uhr 32. Im Leerlauf schläft alles; die Uhr sieht viermal in
+der Sekunde nach der Zeit. Rechenzeit der CPU für Programm, Dienst und Karte
+zusammen, 86Box, 1024×768 mit 16 Bit:
+
+| | 486DX/33, Millennium | Pentium II/233, Mystique |
+|---|---|---|
+| Fläche 480×360 füllen | 26 µs | etwa 1 µs |
+| 480×344 verschieben | 45 µs | etwa 3 µs |
+| Zeile mit 60 Zeichen | 1,0 ms | 0,05 ms |
+| Bild 128×64 | 19 ms | 1,6 ms |
+
+Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
+
+**Grenzen:** Nur eine Schrift (8×16), keine Zwischenablage, noch keine
+FAPI32-Schnittstelle für Fenster; `include/display.h` ist nicht festgeschrieben.
+Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
+(ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
+Matrox macht das nichts aus, sie zeichnet selbst.
 
 ## Kosten
 
@@ -1320,6 +1400,17 @@ einer OPTi 82C861 (OHCI), 486DX/33 mit Stick und Tastatur an der OPTi-Karte;
 je 12 MB hin und zurück gleich, `CHKDSK` und `fsck.fat` ohne Befund. EHCI und
 xHCI gibt es in 86Box nicht.
 
+Grafik (27.12.2026): `kernel7/guitest.py` bedient die Oberfläche in QEMU mit
+Tasten und Maus: Prüfbild mit allen Aufträgen Punkt für Punkt, verschieben (auch
+über den Rand), Größe ändern, Vollbild, CMD im Fenster, zufällige Bytes von
+200 Verbindungen, KILL des Dienstes und neuer Start; nach jedem Durcheinander
+muss ein völlig neu gezeichnetes Bild gleich aussehen. Ohne Fehler auf der
+Standard-VGA mit PS/2-Maus, auf dem 486 mit USB-Maus und unter UEFI mit
+USB-Tablett. In 86Box Millennium, Millennium II und Mystique auf dem P3B-F,
+Millennium auf dem 486SP3C: Das Prüfbild ist mit 16 und (Millennium) 32 Bit
+dasselbe wie in QEMU, dazu Maus, Verschieben, Wechsel zu Text, Ende, KILL und neuer
+Start, 1280×1024 mit 32 Bit, Mystique mit 2 MB. Nicht geprüft: echte Karten.
+
 Nur in 86Box aufgefallen: Legt die CPU `CS` auf den Stapel, steht in der
 oberen Hälfte Zufall (QEMU legt 0 ab). Segmentwerte aus dem Rahmen immer
 auf 16 Bit kürzen.
@@ -1332,6 +1423,5 @@ Nicht geprüft: Proxmox/KVM, ein BIOS ohne E820h.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Weiter in der Reihenfolge der Treiber: NVMe, danach die Maus (8042 und
-   USB) und die Grafik (`docs/GRAFIK-7X.md`: Matrox, Anzeigedienst).
+1. Der Programm-Manager als erste Oberfläche auf dem Anzeigedienst; NVMe.
 2. GPT im Kernel und CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

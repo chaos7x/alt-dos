@@ -587,7 +587,7 @@ static void pci_drivers(int used)
     extern char __ahci_start[], __virtio_start[], __scsi_start[], __x54x_start[],
         __ncr_start[], __aic_start[], __net_start[], __usb_start[],
         __uhci_start[], __ohci_start[], __ehci_start[], __xhci_start[],
-        __xhci_end[];
+        __xhci_end[], __disp_start[], __disp_end[];
     static const struct { int bit; const char *lo, *hi; } grp[] = {
         { PU_AHCI, __ahci_start, __virtio_start },
         { PU_VIRTIO, __virtio_start, __scsi_start },
@@ -601,6 +601,7 @@ static void pci_drivers(int used)
         { PU_OHCI, __ohci_start, __ehci_start },
         { PU_EHCI, __ehci_start, __xhci_start },
         { PU_XHCI, __xhci_start, __xhci_end },
+        { PU_DISP, __disp_start, __disp_end },
     };
     unsigned i;
     for (i = 0; i < sizeof grp / sizeof *grp; i++)
@@ -624,6 +625,8 @@ void blk_init(void)
         used |= PU_SCSI | PU_X54X;
     if (aic_eisa())
         used |= PU_SCSI | PU_AIC;
+    if (disp_init())
+        used |= PU_DISP;
     pci_drivers(used);
     if (used & PU_USB)
         usb_start();

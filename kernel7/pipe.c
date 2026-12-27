@@ -115,6 +115,33 @@ int32_t pipe_read(struct kobj *k, uint32_t buf, uint32_t len)
     return done ? (int32_t)done : r;
 }
 
+/* alles oder nichts, ohne auf Platz zu warten */
+int32_t pipe_try(struct kobj *k, uint32_t buf, uint32_t len)
+{
+    struct pipe *p = of(k);
+    uint32_t at, n;
+    int32_t r = 0;
+
+    mutex_lock(&p->lock);
+    if (!p->r_open)
+        r = NK_E_PIPE;
+    else if (len > PAGE_SIZE - p->n)
+        r = NK_E_FULL;
+    else {
+        at = (p->at + p->n) % PAGE_SIZE;
+        n = len < PAGE_SIZE - at ? len : PAGE_SIZE - at;
+        r = copy_in(p->ring + at, buf, n);
+        if (!r)
+            r = copy_in(p->ring, buf + n, len - n);
+        if (!r) {
+            p->n += len;
+            update(p);
+        }
+    }
+    mutex_unlock(&p->lock);
+    return r ? r : (int32_t)len;
+}
+
 int32_t pipe_write(struct kobj *k, uint32_t buf, uint32_t len)
 {
     struct pipe *p = of(k);

@@ -48,6 +48,18 @@ void kobj_put(struct kobj *k)
         ufs_close(k);
         return;
     }
+    if (last && k->kind == KO_DISPLAY) {
+        disp_close(k);
+        return;
+    }
+    if (last && k->kind == KO_VIEW) {
+        cons_view_close(k);
+        return;
+    }
+    if (last && k->kind == KO_PORT) {
+        port_close(k);
+        return;
+    }
     if (last && k->kind == KO_FILE)
         file_close(((struct file *)k)->vn, ((struct file *)k)->flags);
     if (last)

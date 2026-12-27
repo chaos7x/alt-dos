@@ -183,6 +183,10 @@ Bild anfordern (Abschnitt 3).
   schreiben (virtio-gpu), Ports freigeben bei alten Karten.
 - Erprobt wird die Teilung vorher in der Versuchsversion 6.99
   (Entscheidung des Nutzers, 27.12.2026, `docs/FAHRPLAN.md`).
+- **Stand 7.x (27.12.2026):** Der gemeinsame Kernelteil und der Anzeigedienst
+  laufen (`docs/KERNEL7-START.md` „Grafik, Fenster und Maus“). Der Kernel hat
+  keine Zeile, die nur für eine Karte da ist; der Teil je Karte ist fest im
+  Dienst (`kernel7/display/cards.c`), nicht als Bibliothek nachgeladen.
 - Nicht übernehmen: ein ständiges Bild des ganzen Schirms mit 32 Bit für
   jede Karte und zwei Threads je Fenster.
 

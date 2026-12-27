@@ -53,6 +53,18 @@ static int32_t write_file(struct file *f, const uint32_t *a)
     return r;
 }
 
+static int32_t write_view(struct kobj *k, uint32_t buf, uint32_t len)
+{
+    uint32_t done;
+    uint16_t key;
+    for (done = 0; done + 2 <= len && !ME->dying; done += 2) {
+        if (copy_in(&key, buf + done, 2))
+            return NK_E_PTR;
+        cons_view_key(k, key);
+    }
+    return (int32_t)done;
+}
+
 static int32_t sys_write(const uint32_t *a)
 {
     char b[128];
@@ -69,11 +81,17 @@ static int32_t sys_write(const uint32_t *a)
         kobj_put(k);
         return r;
     } else if (k->kind == KO_PIPEW || k->kind == KO_NULL) {
-        r = k->kind == KO_NULL ? (int32_t)a[2] : pipe_write(k, a[1], a[2]);
+        r = k->kind == KO_NULL ? (int32_t)a[2]
+            : (a[3] == NK_TRY && a[4] == NK_TRY ? pipe_try : pipe_write)
+              (k, a[1], a[2]);
         kobj_put(k);
         return r;
     } else if (k->kind == KO_SOCK) {
         r = sock_send((struct sock *)k, a[1], a[2], 0);
+        kobj_put(k);
+        return r;
+    } else if (k->kind == KO_VIEW) {
+        r = write_view(k, a[1], a[2]);
         kobj_put(k);
         return r;
     } else if (k->kind != KO_CONSOLE)
@@ -110,10 +128,9 @@ static int32_t sys_create(const uint32_t *a)
     static const uint8_t art[] = { WO_MANUAL, WO_AUTO, WO_SEM, WO_MUTEX };
     struct ksync *s;
     if (a[0] == NKO_CONSOLE && a[1]) {
-        struct console *c = a[1] > NKC_NEWFRONT ? 0
-                                                : cons_new(a[1] == NKC_NEWFRONT);
+        struct console *c = a[1] > NKC_VIEW ? 0 : cons_new(a[1]);
         return c ? give((struct kobj *)c)
-                 : a[1] > NKC_NEWFRONT ? NK_E_ARG : NK_E_NOMEM;
+                 : a[1] > NKC_VIEW ? NK_E_ARG : NK_E_NOMEM;
     }
     if (a[0] == NKO_CONSOLE || a[0] == NKO_NULL) {
         struct kobj *k = a[0] == NKO_NULL ? &nulldev : (struct kobj *)ME->con;
@@ -121,6 +138,20 @@ static int32_t sys_create(const uint32_t *a)
             return NK_E_NOTFOUND;
         kobj_get(k);
         return give(k);
+    }
+    if (a[0] == NKO_VIEW) {
+        int32_t r = 0;
+        struct kobj *k = obj(a[1], KO_CONSOLE, &r), *v;
+        if (!k)
+            return r;
+        v = cons_view((struct console *)k, &r);
+        kobj_put(k);
+        return v ? give(v) : r;
+    }
+    if (a[0] == NKO_DISPLAY) {
+        int32_t r;
+        struct kobj *k = disp_there ? disp_open(&r) : 0;
+        return k ? give(k) : disp_there ? r : NK_E_NOTFOUND;
     }
     if (a[0] == NKO_BREAK) {
         if (!ME->con)
@@ -500,6 +531,26 @@ static int32_t read_screen(uint32_t buf, uint32_t len)
     return copy_out(buf, &e, sizeof e) ? NK_E_PTR : (int32_t)sizeof e;
 }
 
+static int32_t read_view(struct kobj *k, uint32_t buf, uint32_t len)
+{
+    struct nk_view h;
+    uint16_t line[80];
+    uint32_t at = sizeof h, r;
+    if (len < NK_VIEWMAX)
+        return NK_E_ARG;
+    cons_view_get(k, &h);
+    if (copy_out(buf, &h, sizeof h))
+        return NK_E_PTR;
+    for (r = 0; h.rows >> r; r++)
+        if (h.rows >> r & 1) {
+            cons_view_row(k, r, line);
+            if (copy_out(buf + at, line, sizeof line))
+                return NK_E_PTR;
+            at += sizeof line;
+        }
+    return (int32_t)at;
+}
+
 /* Der Weg jeder gelesenen Seite: Cache -> Programm, eine Kopie */
 static int32_t read_file(struct vnode *vn, uint32_t buf, uint32_t len,
                          uint32_t pos)
@@ -543,6 +594,10 @@ static int32_t sys_read(const uint32_t *a)
         r = read_screen(a[1], a[2]);
     else if (k->kind == KO_PIPER)
         r = pipe_read(k, a[1], a[2]);
+    else if (k->kind == KO_DISPLAY)
+        r = disp_read(k, a[1], a[2]);
+    else if (k->kind == KO_VIEW)
+        r = read_view(k, a[1], a[2]);
     else if (k->kind == KO_SOCK)
         r = sock_recv((struct sock *)k, a[1], a[2], 0, WAIT_FOREVER);
     else if (k->kind == KO_NULL)
@@ -630,8 +685,8 @@ static int32_t sys_fileinfo(const uint32_t *a)
         i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
                                                                    : NKH_PIPE;
     kobj_put(k);
-    if (kind == KO_SYNC || kind == KO_THREAD || kind == KO_PROC ||
-        kind == KO_SCREEN || kind == KO_SOCK || kind == KO_FS)
+    if (kind != KO_FILE && kind != KO_CONSOLE && kind != KO_NULL &&
+        kind != KO_PIPER && kind != KO_PIPEW)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
@@ -823,18 +878,60 @@ static int32_t sys_volset(const uint32_t *a)
     return r;
 }
 
-static int32_t sys_pipe(const uint32_t *a)
+/* zwei Enden als Handles nach user */
+static int32_t give_two(struct kobj **e, uint32_t user)
 {
-    struct kobj *e[2];
-    int32_t h[2], r = pipe_new(&e[0], &e[1]);
-    if (r)
-        return r;
+    int32_t h[2], r;
     h[0] = give(e[0]);
     h[1] = give(e[1]);
-    r = h[0] < 0 ? h[0] : h[1] < 0 ? h[1] : copy_out(a[0], h, sizeof h);
+    r = h[0] < 0 ? h[0] : h[1] < 0 ? h[1] : copy_out(user, h, sizeof h);
     if (r) {
         handle_close(&ME->h, h[0]);     /* negativ: nichts */
         handle_close(&ME->h, h[1]);
+    }
+    return r;
+}
+
+static int32_t sys_pipe(const uint32_t *a)
+{
+    struct kobj *e[2];
+    int32_t r = pipe_new(&e[0], &e[1]);
+    return r ? r : give_two(e, a[0]);
+}
+
+static int32_t sys_port(const uint32_t *a)
+{
+    int32_t r;
+    struct kobj *k = port_new(a[0], a[1], &r);
+    return k ? give(k) : r;
+}
+
+static int32_t sys_connect(const uint32_t *a)
+{
+    struct kobj *e[2];
+    int32_t r = port_connect(a[0], a[1], e);
+    return r ? r : give_two(e, a[2]);
+}
+
+static int32_t sys_accept(const uint32_t *a)
+{
+    struct kobj *e[2], *k;
+    int32_t r = 0;
+    k = obj(a[0], KO_PORT, &r);
+    if (k) {
+        r = port_accept(k, e);
+        kobj_put(k);
+    }
+    return r ? r : give_two(e, a[1]);
+}
+
+static int32_t sys_display(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_DISPLAY, &r);
+    if (k) {
+        r = disp_ctl(k, a);
+        kobj_put(k);
     }
     return r;
 }
@@ -1122,7 +1219,9 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_NETINFO] = sys_netinfo,         [NK_NETSET] = sys_netset,
     [NK_RANDOM] = sys_random,           [NK_FS_ATTACH] = sys_fs_attach,
     [NK_FS_GET] = sys_fs_get,           [NK_FS_PUT] = sys_fs_put,
-    [NK_FS_CTL] = sys_fs_ctl,
+    [NK_FS_CTL] = sys_fs_ctl,           [NK_DISPLAY] = sys_display,
+    [NK_PORT] = sys_port,               [NK_CONNECT] = sys_connect,
+    [NK_ACCEPT] = sys_accept,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

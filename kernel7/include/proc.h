@@ -23,7 +23,7 @@ extern struct kobj nulldev;
 struct console;                         /* beginnt mit struct kobj */
 extern struct console cons_first;
 extern struct kobj screen;              /* fuer den Konsolendienst */
-struct console *cons_new(int to_front); /* [T] 0: kein Speicher */
+struct console *cons_new(uint32_t kind);        /* [T] NKC_*; 0: kein Speicher */
 void     cons_free(struct console *c);  /* von kobj_put */
 int      cons_attach(struct console *c, const char *name);
 void     cons_detach(struct console *c, const void *owner);
@@ -49,11 +49,38 @@ void     cons_cells(struct console *c, uint32_t pos, const uint16_t *z,
 void     cons_flush(void);
 void     cons_print(struct console *c, const char *s, size_t n);
 
+struct kobj *cons_view(struct console *c, int32_t *err);        /* [T] */
+void     cons_view_close(struct kobj *k);
+void     cons_view_get(struct kobj *k, struct nk_view *h);
+void     cons_view_row(struct kobj *k, unsigned r, uint16_t *d);
+void     cons_view_key(struct kobj *k, uint16_t key);
+int      cons_gfx(struct console *c);   /* 0 oder NK_E_BUSY */
+int      cons_gfx_front(void);          /* [I] */
+void     cons_hidden(void);             /* [I] */
+void     cons_hold(void);               /* [T] */
+void     cons_release(int points);
+
+/* display.c: nur aufrufen, solange es eine Anzeige gibt */
+struct kobj *disp_open(int32_t *err);   /* [T] err NK_E_NOTFOUND: keine Karte */
+void     disp_close(struct kobj *k);
+int32_t  disp_read(struct kobj *k, uint32_t buf, uint32_t len);
+int32_t  disp_ctl(struct kobj *k, const uint32_t *a);
+void     disp_show(int on);             /* [I] von cons.c */
+void     disp_input(const struct nk_input *e);  /* [I] */
+extern uint8_t disp_there;              /* display.c ist noch im Speicher */
+
+/* port.c */
+struct kobj *port_new(uint32_t name, uint32_t len, int32_t *err);
+int32_t  port_connect(uint32_t name, uint32_t len, struct kobj **e);
+int32_t  port_accept(struct kobj *k, struct kobj **e);
+void     port_close(struct kobj *k);
+
 /* pipe.c */
 int     pipe_new(struct kobj **r, struct kobj **w);
 void    pipe_close(struct kobj *k);     /* letzter Verweis auf ein Ende */
 int32_t pipe_read(struct kobj *k, uint32_t buf, uint32_t len);
 int32_t pipe_write(struct kobj *k, uint32_t buf, uint32_t len);
+int32_t pipe_try(struct kobj *k, uint32_t buf, uint32_t len);
 
 struct vnode;
 struct file {                           /* geoeffnete Datei */
@@ -93,6 +120,8 @@ struct region {
     const char *src;                    /* Abbild ab lo: im Kernel */
     struct vnode *vn;                   /* oder in einer Datei ... */
     uint32_t pg;                        /* ... ab dieser Seite */
+    uint32_t dev;                       /* HP_DEV, HP_WC: pg = Adresse der
+                                         * Karte >> 12 */
     uint32_t srclen;                    /* dahinter Nullen */
 };
 
@@ -108,6 +137,8 @@ int      vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
                 const char *src, struct vnode *vn, uint32_t pg,
                 uint32_t srclen);
 int32_t  vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
+/* Speicher einer Karte zeigen, phys und len auf Seiten; dev: HP_DEV, HP_WC */
+int32_t  vm_device(struct vm *vm, uint32_t phys, uint32_t len, uint32_t dev);
 int      vm_free(struct vm *vm, uint32_t addr, uint32_t len);
 int      vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
 void     vm_count(struct vm *vm, struct nk_procstat *s);

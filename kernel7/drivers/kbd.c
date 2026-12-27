@@ -9,6 +9,7 @@
 #include "fs.h"
 #include "hal_io.h"
 #include "kbd_gr.h"
+#include "mouse.h"
 
 enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
        CAPS = 64, NUM = 128 };
@@ -51,7 +52,20 @@ uint32_t kbd_mods(void)
            (mods & NUM ? NKM_NUM : 0) | (mods & CAPS ? NKM_CAPS : 0);
 }
 
-static void key(uint8_t sc, int up)
+/* Was die Taste ergibt: an die Sitzung vorn; steht dort das Bild des
+ * Anzeigedienstes, kommt es mit in dessen Meldung */
+static uint16_t *result;
+static void emit(uint16_t k)
+{
+    if (result)
+        *result = k;
+    else if (k == NKK_BREAK)
+        cons_break();
+    else
+        cons_key(k);
+}
+
+static void taste(uint8_t sc, int up)
 {
     static const char block[] = "789-456+1230,";       /* 47h-53h */
     const uint8_t *t;
@@ -60,7 +74,7 @@ static void key(uint8_t sc, int up)
 
     if (sc == 0x38 && !e0) {            /* Alt allein: Menue */
         if (up && alt_only)
-            cons_key(NKK_ALT);
+            emit(NKK_ALT);
         alt_only = !up && (alt_only || !(mods & ALT));
     } else if (!up)
         alt_only = 0;
@@ -92,17 +106,17 @@ static void key(uint8_t sc, int up)
     if (sc >= 0x47 && sc <= 0x53) {
         if (!e0 && !(mods & (CTRL | RCTRL | ALT | ALTGR)) &&
             (shift != ((mods & NUM) != 0) || sc == 0x4A || sc == 0x4E))
-            cons_key((uint8_t)block[sc - 0x47]);
+            emit((uint8_t)block[sc - 0x47]);
         else
-            cons_key((uint16_t)(0x100 | sc));
+            emit((uint16_t)(0x100 | sc));
         return;
     }
     if ((sc >= 0x3B && sc <= 0x44) || sc == 0x57 || sc == 0x58) {
-        cons_key((uint16_t)(0x100 | sc));    /* F1-F12 */
+        emit((uint16_t)(0x100 | sc));    /* F1-F12 */
         return;
     }
     if (e0 && sc == 0x35) {
-        cons_key('/');
+        emit('/');
         return;
     }
     if (sc >= 90 || sc == 0x46 || (e0 && sc != 0x1C))
@@ -116,7 +130,7 @@ static void key(uint8_t sc, int up)
         c = t[180 + sc];
     else if (mods & (CTRL | RCTRL)) {
         if (c == 'c') {
-            cons_break();
+            emit(NKK_BREAK);
             return;
         }
         c = c >= 'a' && c <= 'z' ? (uint8_t)(c - 'a' + 1) : 0;
@@ -124,7 +138,26 @@ static void key(uint8_t sc, int up)
         c = 0;                          /* Alt+Taste: nur ihre Nummer */
     else if (shift)
         c = t[90 + sc];
-    cons_key(c ? c : (uint16_t)(0x100 | sc));
+    emit(c ? c : (uint16_t)(0x100 | sc));
+}
+
+static void key(uint8_t sc, int up)
+{
+    struct nk_input e;
+    if (!cons_gfx_front()) {
+        taste(sc, up);
+        return;
+    }
+    memset(&e, 0, sizeof e);
+    result = &e.k.key;
+    taste(sc, up);
+    result = 0;
+    e.type = NKIN_KEY;
+    e.mods = (uint8_t)kbd_mods();
+    e.k.code = (uint8_t)(sc | (e0 ? 0x80 : 0));
+    e.k.up = up != 0;
+    if (cons_gfx_front())               /* Alt+Esc hat umgeschaltet */
+        disp_input(&e);
 }
 
 uint8_t kbd_leds(void) { return leds; }
@@ -140,15 +173,19 @@ void kbd_event(uint8_t code, int up)
     hal_irq_restore(f);
 }
 
-static void irq(void *arg)
+void (*kbd_aux)(uint8_t b);
+void kbd_irq(void *arg)                 /* auch IRQ 12 */
 {
     uint8_t st = inb(0x64), sc;
     (void)arg;
     if (!(st & 1))
         return;
     sc = inb(0x60);
-    if (st & 0x20)                      /* Maus: noch kein Treiber */
+    if (st & 0x20) {
+        if (kbd_aux)
+            kbd_aux(sc);
         return;
+    }
     if (waiting && (sc == 0xFA || sc == 0xFE)) {
         waiting = 0;                    /* FEh "nochmal": dann eben nicht */
         nout--;
@@ -178,7 +215,7 @@ __init void kbd_locks(uint8_t bda)
 
 void kbd_init(void)
 {
-    static struct irqh h = { .fn = irq };
+    static struct irqh h = { .fn = kbd_irq };
     unsigned i;
 
     if (inb(0x64) == 0xFF)

@@ -194,5 +194,5 @@ static void stor_detach(struct usbdev *d, struct usbif *f)
 }
 
 const struct usbclass usb_stor = {
-    8, 0xFF, 0x50, UT_BULK, 2, stor_attach, stor_detach
+    8, 0xFF, 0x50, UT_BULK, 2, 0, stor_attach, stor_detach
 };

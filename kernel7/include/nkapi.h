@@ -70,7 +70,11 @@
 #define NK_FS_GET       49  /* Handle, struct nk_fsreq *, Puffer, ms  0     */
 #define NK_FS_PUT       50  /* Handle, struct nk_fsreq *, Puffer  0         */
 #define NK_FS_CTL       51  /* Buchstabe, NKFC_*, struct nk_fsreg *  0      */
-#define NK_NCALLS       52
+#define NK_DISPLAY      52  /* Anzeige, NKDI_*, Argumente       siehe unten */
+#define NK_PORT         53  /* Name, Laenge                     Handle      */
+#define NK_CONNECT      54  /* Name, Laenge, int32_t[2]         0           */
+#define NK_ACCEPT       55  /* Port, int32_t[2]                 0           */
+#define NK_NCALLS       56
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -86,10 +90,17 @@
 #define NKC_NEW          1  /* wird mit NKB_CONSOLE zur Sitzung ... */
 #define NKC_NEWFRONT     2  /* ... und kommt nach vorn, wenn die eigene es ist */
 #define NKO_NULL         6  /* liest nichts, verschluckt alles */
+#define NKO_DISPLAY      7  /* Grafikkarte, Tasten und Maus der eigenen
+                             * Sitzung, siehe NK_DISPLAY */
+#define NKO_VIEW         8  /* Handle einer Konsole mit NKC_VIEW: ihr
+                             * Bildschirm, siehe struct nk_view */
+#define NKC_VIEW         3  /* NKO_CONSOLE: eine fuer NKO_VIEW */
 
 /* NK_PIPE: Lesen wartet auf das erste Byte und liefert, was da ist; 0 =
  * niemand schreibt mehr. Schreiben wartet, bis alles untergebracht ist;
  * NK_E_PIPE = niemand liest mehr. Auf beide Enden kann man warten.
+ * NK_WRITE an der Stelle NK_TRY, NK_TRY wartet nicht: passt nicht alles, wird
+ * nichts geschrieben, NK_E_FULL.
  * NK_DUP: zweites Handle auf dasselbe Objekt, die Stelle in der Datei ist
  * gemeinsam. Ein Platz unter NK_NSTD wird vorher frei gemacht. */
 
@@ -359,6 +370,101 @@ struct nk_session {
     uint32_t flags;         /* NKC_FRONT */
     char title[NK_TITLE];
 };
+
+/* --- Dienste --------------------------------------------------------------
+ * NK_PORT meldet einen Dienst unter einem Namen an (bis 31 Byte, beliebig, aber
+ * genau so geschrieben; vergeben: NK_E_EXISTS), bis das Handle geschlossen
+ * wird. NK_CONNECT verbindet: zwei Pipes, [0] zum Lesen, [1] zum Schreiben;
+ * NK_E_NOTFOUND = den Dienst gibt es nicht. Der Dienst wartet auf sein Handle
+ * und holt seine Enden mit NK_ACCEPT (NK_E_TIMEOUT: niemand da). Was der
+ * Rufer schon hineinschreibt, bevor er dran ist, geht nicht verloren. */
+#define NK_PORTNAME      32
+#define NK_TRY           0xFFFFFFFEUL
+
+/* --- Anzeige ---------------------------------------------------------------
+ * NK_CREATE(NKO_DISPLAY) gibt die Grafikkarte einem Programm, dem
+ * Anzeigedienst: NK_E_NOTFOUND = keine da, NK_E_BUSY = schon vergeben. Seine
+ * Sitzung zeigt ab dann sein Bild statt ihres Texts. Den Grafikmodus stellt es
+ * selbst ein, ueber die Register, die es sich einblendet; Ports gibt es nicht.
+ *
+ * NK_READ liefert ganze struct nk_input, so viele da sind (0 = keine), NK_WAIT
+ * wartet darauf. Erst nach NKIN_SHOW darf es die Karte anfassen. NKIN_HIDE:
+ * eine andere Sitzung will nach vorn; es wartet, bis die Karte fertig ist, und
+ * antwortet mit NKDI_HIDDEN (nach 1 s geht es ohne). Der Kernel schreibt deren
+ * Text in das Bild, das NKDI_MODE genannt hat; nach dem naechsten NKIN_SHOW ist
+ * alles neu zu zeichnen. */
+#define NKDI_INFO        0  /* struct nk_display * fuellen */
+#define NKDI_MAP         1  /* BAR | NKDI_WC, ab, Laenge (ganze Seiten)  Adresse;
+                             * bleibt bis zum Ende des Programms */
+#define NKDI_MODE        2  /* struct nk_display *: Grafik steht, es gelten
+                             * image und keep */
+#define NKDI_TEXT        3  /* Karte ist zurueckgestellt: der Kernel macht den
+                             * Textmodus fertig. Danach nur noch schliessen */
+#define NKDI_HIDDEN      4
+#define NKDI_WC          0x100  /* Bildspeicher: Schreiben darf warten */
+#define NKDI_IMAGE       7      /* statt einer BAR: das Bild aus image */
+struct nk_image {               /* lineares Bild */
+    uint32_t bar, off;          /* wo; bar 7: hat die Firmware eingerichtet */
+    uint32_t width, height, pitch;      /* pitch in Byte */
+    uint8_t  bits;              /* 16 (5:6:5) oder 32 */
+    uint8_t  red, green, blue;  /* bei 32: Lage der je 8 Bit */
+};
+struct nk_display {
+    uint16_t vendor, device;    /* PCI, 0 = keine PCI-Karte */
+    uint8_t  rev, flags;        /* NKDF_G* */
+    uint16_t rsv;
+    uint32_t option;            /* PCI-Register 40h */
+    struct {
+        uint32_t base, size;    /* size 0: keine oder Ports */
+    } bar[6];
+    struct nk_image image;
+    uint8_t  keep[64];          /* was der Treiber fuer NKDI_TEXT braucht: ueber-
+                                 * lebt ihn, wenn er vorher abstuerzt */
+};
+#define NKDF_GRAPHICS    1      /* image gilt, die Karte steht schon so */
+#define NKDF_FIRMWARE    2      /* ... und bleibt so: kein Textmodus (UEFI) */
+
+struct nk_input {
+    uint8_t  type;              /* NKIN_* */
+    uint8_t  mods;              /* NKM_* */
+    union {
+        struct {
+            uint16_t key;       /* wie NK_READ der Konsole, 0 = nichts davon;
+                                 * NKK_BREAK bei Strg+C */
+            uint8_t  code;      /* Satz 1, Bit 7: mit E0h davor */
+            uint8_t  up;        /* losgelassen */
+        } k;
+        struct {
+            uint8_t  buttons;   /* 1 links, 2 rechts, 4 Mitte */
+            int8_t   wheel;     /* + = vom Benutzer weg */
+            int16_t  x, y;      /* MOVE: Schritte, y nach unten; AT: 0-7FFFh */
+        } m;
+    };
+};
+#define NKIN_SHOW        1
+#define NKIN_HIDE        2
+#define NKIN_KEY         3
+#define NKIN_MOVE        4
+#define NKIN_AT          5
+#define NKK_BREAK        0x1FF
+
+/* Konsole im Fenster: 80 x 25 Zellen, die nie auf den Bildschirm kommen.
+ * c = NK_CREATE(NKO_CONSOLE, NKC_VIEW) bekommen die Programme wie jede andere
+ * (std, con mit NKB_CONSOLE); v = NK_CREATE(NKO_VIEW, c) ist ihr Bildschirm und
+ * ihre Tastatur. NK_READ(v) wartet nicht und liefert, was sich seit dem letzten
+ * Mal geaendert hat: struct nk_view und dahinter je gesetztem Bit in rows eine
+ * Zeile; der Puffer muss NK_VIEWMAX fassen. NK_WAIT(v): bis sich etwas aendert.
+ * NK_WRITE(v): Tasten, uint16_t wie NK_READ einer Konsole, dazu NKK_BREAK fuer
+ * Strg+C. Mit dem letzten Handle auf v enden alle Programme darin. */
+struct nk_view {
+    uint32_t rows;              /* Bit 0 = oben */
+    uint8_t  row, col;
+    uint8_t  flags;             /* NKC_HIDDEN, NKC_ENDED */
+    uint8_t  rsv;
+    char title[NK_TITLE];
+};
+#define NKC_ENDED        8      /* der letzte Prozess darin ist beendet */
+#define NK_VIEWMAX       (sizeof(struct nk_view) + 80 * 25 * 2)
 
 /* --- Netz ---------------------------------------------------------------
  * Adressen haben immer 16 Byte, IPv4 als ::ffff:a.b.c.d (RFC 4291), Ports

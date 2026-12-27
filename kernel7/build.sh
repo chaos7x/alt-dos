@@ -42,6 +42,17 @@ for f in shell conhost autochk dhcp ptest dtest wtest; do
     python3 ../tools/cpucheck.py $B/$f.elf
     ${P}strip -s $B/$f.elf
 done
+# Anzeigedienst und Programme mit Fenstern (WINTEST nur zum Pruefen)
+nat() {                                         # Name, Quellen
+    local n=$1; shift
+    ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
+        -Wl,-z,noexecstack -T prog/prog.ld "$@" -lgcc -o $B/$n.elf
+    python3 ../tools/cpucheck.py $B/$n.elf
+    ${P}strip -s $B/$n.elf
+}
+nat display display/server.c display/cards.c efi/font.c
+for f in term clock wintest; do nat $f prog/$f.c prog/dsp.c; done
+
 # FAPI32 (fapi/) und die Programme darauf. Quellen der 6.x bleiben, wo sie
 # sind, und bekommen statt apps/fapi.h die Fassung fuer 32 Bit.
 mkdir -p $B/fapi
@@ -119,7 +130,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
         R="$R $B/$(basename $f).o"
     done
 }
-cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall \
+cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
     cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
@@ -131,8 +142,9 @@ grp x54x drivers/x54x
 grp ncr drivers/ncr8xx
 grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
-grp usb drivers/usb drivers/usbkbd drivers/usbstor
+grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
+grp disp display drivers/mouse x86/vga
 grp late config drivers/pci
 ${P}gcc -nostdlib -static -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 \
     -Wl,-Map,$B/kernel.map -T kernel.ld $O -lgcc -o $B/kernel.elf
@@ -188,7 +200,8 @@ mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
 mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
-for t in $TOOLS; do
+sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
+for t in $TOOLS display term clock wintest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS
@@ -202,7 +215,7 @@ CD=$B/atdos7-cd.iso
 rm -rf $CD $B/cd $B/efi.img
 mkdir $B/cd
 mcopy -s -n c:/ $B/cd/
-rm $B/cd/HALLO.EXE $B/cd/PTEST.EXE
+rm $B/cd/HALLO.EXE $B/cd/PTEST.EXE $B/cd/DOS/WINTEST.EXE
 if [ -f $EFI ]; then
     mformat -i $B/efi.img -C -f 720 ::
     mmd -i $B/efi.img ::EFI ::EFI/BOOT

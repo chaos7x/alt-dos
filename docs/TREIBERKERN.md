@@ -31,6 +31,12 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
+| Matrox Millennium, Mystique, Millennium II | `chip/mga.h` | nur 7.x (`kernel7/display/cards.c`, Ring 3); 6.x behält `MGA.SYS` | 86Box P3B-F (alle drei), 486SP3C (Millennium) |
+
+Der Matrox-Kern läuft in der 7.x in Ring 3 und übersetzt auch mit Watcom für
+286 und 386. Eine Hülle für die 6.x gibt es nicht; sie wäre der Weg, falls die
+Grafikschnittstelle der 7.x einmal in eine 6.9 kommt (Idee des Nutzers,
+27.12.2026, nicht entschieden).
 
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000

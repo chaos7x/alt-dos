@@ -86,7 +86,8 @@ int hal_as_map(struct hal_as *as, uint32_t lin, uint32_t phys, unsigned fl)
         pte = pte_of(as, lin);
     }
     *pte = phys | PTE_U | (fl & HP_HIDDEN ? PTE_HIDDEN : PTE_P) |
-           (fl & HP_W ? PTE_W : 0) | (fl & HP_SHARED ? PTE_SHARED : 0);
+           (fl & HP_W ? PTE_W : 0) | (fl & HP_SHARED ? PTE_SHARED : 0) |
+           (fl & HP_DEV ? PTE_PCD | PTE_PWT : fl & HP_WC ? hal_wc() : 0);
     invlpg(lin);                        /* schadet auch nicht, wenn gerade */
     return 1;                           /* ein anderer geladen ist */
 }

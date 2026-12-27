@@ -20,6 +20,7 @@
 #include "proc.h"
 #include "fs.h"
 #include "fb.h"
+#include "drivers/mouse.h"
 
 #define COLS     80
 #define ROWS     25
@@ -37,6 +38,7 @@ struct screen {
 /* Eine Sitzung: Bild, Tasten, Strg+C. Sie lebt, solange ein Prozess zu ihr
  * gehoert; wer danach noch ein Handle hat, schreibt ins Leere und liest das
  * Ende. Alles hier gilt mit gesperrten Interrupts. */
+struct view;
 struct console {
     struct kobj k;                      /* muss vorn stehen */
     struct waitobj ready;               /* gesetzt, solange Tasten da sind */
@@ -47,9 +49,18 @@ struct console {
     uint32_t id, shown;                 /* shown: wann zuletzt vorn */
     uint32_t procs;
     uint8_t nr, to_front, closed;
+    uint8_t hidden;                     /* NKC_VIEW: nie auf der Karte */
+    struct view *view;
     uint8_t head, tail;
     uint16_t ring[RING];
     char title[NK_TITLE];
+};
+/* Bildschirm und Tastatur einer Konsole im Fenster */
+struct view {
+    struct kobj k;                      /* muss vorn stehen */
+    struct waitobj ev;
+    struct console *c;
+    uint32_t dirty;
 };
 static struct list sessions;
 static uint16_t shadow[COLS * (ROWS - 2)];
@@ -80,6 +91,11 @@ static uint32_t dirty;                  /* zu kopierende Zeilen der Karte */
 static uint8_t painting;                /* jemand kopiert gerade */
 static uint8_t frozen;                  /* nach cons_panic */
 
+/* Anzeigedienst (display.c): vor seiner Sitzung steht sein Bild. ASK: soll es
+ * bekommen, sobald hier niemand mehr malt; BACK: soll es abgeben */
+static struct console *gfx;
+static enum { OWN_NONE, OWN_ASK, OWN_FULL, OWN_BACK } own;
+
 #define ALL ((1UL << ROWS) - 1)
 
 static void clear_row(struct screen *s, unsigned r)
@@ -89,15 +105,26 @@ static void clear_row(struct screen *s, unsigned r)
         s->cell[r * COLS + x] = A_TEXT << 8 | ' ';
 }
 
+/* Zeilen, gezaehlt im Bild der Sitzung, sind neu. Interrupts aus */
+static void mark(struct console *c, uint32_t rows)
+{
+    if (c == front)
+        dirty |= rows << c->act->top;
+    if (c->view) {
+        c->view->dirty |= rows;
+        event_set(&c->view->ev);
+    }
+}
+
 static void flush(void)
 {
     uint32_t f = hal_irq_save();
     const struct screen *s;
 
-    if ((!vid && !fb) || (painting && !frozen))
+    if ((!vid && !fb) || ((painting || own >= OWN_FULL) && !frozen))
         goto out;
     painting = 1;
-    while (dirty) {
+    while (dirty && (own == OWN_NONE || frozen)) {
         unsigned l = (unsigned)__builtin_ctzl(dirty), x;
         volatile uint16_t *p = vid + l * COLS;
         const uint16_t *c = bar[l != 0];
@@ -114,6 +141,11 @@ static void flush(void)
         hal_irq_save();
     }
     painting = 0;
+    if (own == OWN_ASK && !frozen) {
+        own = OWN_FULL;
+        disp_show(1);
+        goto out;
+    }
     s = front->act;
     (fb ? fb_cursor : hal_cursor)(
         s->hidden ? ROWS * COLS :       /* hinter dem Bild */
@@ -164,7 +196,106 @@ void cons_panic(void)
     front = &cons_first;
     front->act = &front->normal;
     dirty = ALL;
+    if (own != OWN_NONE)
+        fb_forget();
     frozen = 1;
+}
+
+/* --- Anzeigedienst ------------------------------------------------------ */
+
+static void turn(void)                  /* Interrupts aus, flush folgt */
+{
+    if (gfx && front == gfx) {
+        if (own == OWN_BACK) {
+            own = OWN_FULL;
+            disp_show(1);
+        } else if (own == OWN_NONE)
+            own = OWN_ASK;
+    } else if (own == OWN_ASK)
+        own = OWN_NONE;
+    else if (own == OWN_FULL) {
+        own = OWN_BACK;
+        disp_show(0);
+    }
+}
+
+/* Der Dienst hat die Karte aus der Hand gegeben oder antwortet nicht. [I] */
+void cons_hidden(void)
+{
+    uint32_t f = hal_irq_save();
+    if (own == OWN_BACK)
+        own = OWN_NONE;
+    if (own == OWN_NONE) {
+        fb_forget();
+        dirty = ALL;
+    }
+    hal_irq_restore(f);
+    flush();
+}
+
+/* Sitzung c zeigt ab jetzt das Bild des Anzeigedienstes, 0 = keine mehr */
+int cons_gfx(struct console *c)
+{
+    uint32_t f = hal_irq_save();
+    int r = 0;
+    if (c && (gfx || c->hidden))
+        r = NK_E_BUSY;
+    else {
+        gfx = c;
+        if (!c && own != OWN_NONE) {
+            own = OWN_NONE;
+            fb_forget();
+            dirty = ALL;
+        }
+        turn();
+    }
+    hal_irq_restore(f);
+    flush();
+    return r;
+}
+
+/* 1 = Tasten und Maus gehoeren dem Anzeigedienst. [I] */
+int cons_gfx_front(void) { return own == OWN_FULL && !frozen; }
+
+/* Maus: nur der Anzeigedienst hat einen Zeiger. at: x, y sind 0-7FFFh. [I] */
+void mouse_event(uint8_t buttons, int x, int y, int wheel, int at)
+{
+    uint32_t f = hal_irq_save();
+    if (cons_gfx_front()) {
+        struct nk_input e;
+        e.type = at ? NKIN_AT : NKIN_MOVE;
+        e.mods = (uint8_t)kbd_mods();
+        e.m.buttons = buttons;
+        e.m.wheel = (int8_t)wheel;
+        e.m.x = (int16_t)x;
+        e.m.y = (int16_t)y;
+        disp_input(&e);
+    }
+    hal_irq_restore(f);
+}
+
+/* Solange malt niemand Text: Umbau der Karte. [T] */
+void cons_hold(void)
+{
+    for (;;) {
+        uint32_t f = hal_irq_save();
+        int ok = !painting;
+        if (ok)
+            painting = 1;
+        hal_irq_restore(f);
+        if (ok)
+            return;
+        thread_sleep(1);
+    }
+}
+void cons_release(int points)           /* 1: Text jetzt ueber fb.c */
+{
+    uint32_t f = hal_irq_save();
+    fb = (uint8_t)points;
+    dirty = ALL;
+    painting = 0;
+    hal_irq_restore(f);
+    flush();
 }
 
 /* --- Sitzungen ---------------------------------------------------------- */
@@ -177,6 +308,7 @@ static void show(struct console *c)     /* Interrupts aus */
     if (c->all.next)
         c->shown = ++last_shown;
     dirty = ALL;
+    turn();
     event(NKE_CHANGED);
 }
 
@@ -192,7 +324,7 @@ static struct console *latest(void)     /* die zuletzt gezeigte */
     return best;
 }
 
-struct console *cons_new(int to_front)
+struct console *cons_new(uint32_t kind)
 {
     struct console *c = kmalloc(sizeof *c);
     uint32_t pg = c ? page_alloc() : NOPAGE;
@@ -209,11 +341,12 @@ struct console *cons_new(int to_front)
     event_init(&c->ready, WO_MANUAL, 0);
     list_init(&c->breaks);
     c->normal.cell = hal_p2v(pg);
-    c->normal.rows = ROWS - 2;
-    c->normal.top = 1;
+    c->hidden = kind == NKC_VIEW;
+    c->normal.rows = c->hidden ? ROWS : ROWS - 2;
+    c->normal.top = !c->hidden;
     c->act = &c->normal;
-    c->to_front = to_front && current->proc->con == front;
-    for (r = 0; r < ROWS - 2; r++)
+    c->to_front = kind == NKC_NEWFRONT && current->proc->con == front;
+    for (r = 0; r < c->normal.rows; r++)
         clear_row(&c->normal, r);
     return c;
 }
@@ -253,7 +386,10 @@ int cons_attach(struct console *c, const char *name)
 
     if (c->closed)
         r = NK_E_NOTFOUND;
-    else if (!c->procs) {
+    else if (!c->procs && c->hidden) {
+        if (!*c->title)
+            name_title(c, name);
+    } else if (!c->procs) {
         for (l = sessions.next, c->nr = 1; l != &sessions &&
              list_entry(l, struct console, all)->nr == c->nr; l = l->next)
             c->nr++;
@@ -285,7 +421,9 @@ void cons_detach(struct console *c, const void *owner)
     f = hal_irq_save();
     if (!--c->procs) {
         c->closed = 1;
-        list_del(&c->all);
+        mark(c, 0);
+        if (!c->hidden)
+            list_del(&c->all);
         c->all.next = 0;
         event_set(&c->ready);           /* Leser bekommen das Ende */
         if (front == c)
@@ -384,9 +522,8 @@ uint32_t cons_nr(const struct console *c) { return c ? c->nr : 0; }
 
 /* --- Tasten ------------------------------------------------------------- */
 
-void cons_key(uint16_t k)               /* [I] an die Sitzung vorn */
+static void key_to(struct console *c, uint16_t k)
 {
-    struct console *c = front;
     uint8_t n = (uint8_t)((c->head + 1) % RING);
     if (n == c->tail)
         return;                         /* voll: Taste verfaellt */
@@ -394,16 +531,18 @@ void cons_key(uint16_t k)               /* [I] an die Sitzung vorn */
     c->head = n;
     event_set(&c->ready);
 }
+void cons_key(uint16_t k) { key_to(front, k); }     /* [I] an die vorn */
 
 /* [I] Strg+C: an das zuletzt angelegte Ereignis der Sitzung vorn. Hat keins
  * ihrer Programme eins, endet sie (START EDIT und Aehnliches). */
-void cons_break(void)
+static void break_to(struct console *c)
 {
-    if (!list_empty(&front->breaks))
-        event_set(&list_entry(front->breaks.prev, struct ksync, brk)->m.o);
-    else if (front != &cons_first)      /* keiner da, der es behandelt */
-        proc_end_session(front);
+    if (!list_empty(&c->breaks))
+        event_set(&list_entry(c->breaks.prev, struct ksync, brk)->m.o);
+    else if (c != &cons_first)          /* keiner da, der es behandelt */
+        proc_end_session(c);
 }
+void cons_break(void) { break_to(front); }
 
 void cons_add_break(struct console *c, struct ksync *s)
 {
@@ -458,8 +597,10 @@ int cons_full(struct console *c, const void *owner, int on)
         c->full_owner = 0;
         c->act = &c->normal;
     }
+    if (c->act != vorher)               /* nicht bei jedem Programmende */
+        mark(c, c->hidden || c->act == &c->full ? ALL : ALL >> 2);
     if (c == front && c->act != vorher)
-        dirty = ALL;                    /* nicht bei jedem Programmende */
+        dirty = ALL;
     hal_irq_restore(f);
     if (pg)
         page_free(pg);
@@ -479,7 +620,7 @@ void cons_info(struct console *c, struct nk_coninfo *i)
     i->flags = (c->act == &c->full ? NKC_FULL : 0) |
                (c->act->hidden ? NKC_HIDDEN : 0) |
                (c == front ? NKC_FRONT : 0);
-    i->mods = c == front ? kbd_mods() : 0;
+    i->mods = c == front || (c->view && cons_gfx_front()) ? kbd_mods() : 0;
     memcpy(i->title, c->title, sizeof i->title);
     hal_irq_restore(f);
 }
@@ -492,6 +633,7 @@ void cons_title(struct console *c, const char *t)
     else
         name_title(c, current->proc->name);
     event(NKE_CHANGED);
+    mark(c, 0);
     hal_irq_restore(f);
 }
 
@@ -503,6 +645,7 @@ void cons_cursor(struct console *c, uint32_t row, uint32_t col, int hidden)
         c->act->col = (uint8_t)col;
     }
     c->act->hidden = (uint8_t)hidden;
+    mark(c, 0);
     hal_irq_restore(f);
     if (c == front)
         flush();
@@ -515,8 +658,8 @@ void cons_cells(struct console *c, uint32_t pos, const uint16_t *z, uint32_t n)
     uint32_t f = hal_irq_save(), i;
     for (i = 0; i < n && pos + i < (uint32_t)c->act->rows * COLS; i++) {
         c->act->cell[pos + i] = z[i];
-        if (c == front)
-            dirty |= 1UL << (c->act->top + (pos + i) / COLS);
+        if (!i || (pos + i) % COLS == 0)
+            mark(c, 1UL << (pos + i) / COLS);
     }
     hal_irq_restore(f);
 }
@@ -572,8 +715,8 @@ static void put(struct console *k, const char *s, size_t n, int prog)
             d |= 1UL << c->row;
             s++, n--;
         }
-        if (k == front && c == k->act)
-            dirty |= d << c->top;
+        if (c == k->act)
+            mark(k, d);
         hal_debug_write(from, (uint32_t)(s - from));
         hal_irq_restore(f);
     }
@@ -590,3 +733,80 @@ void cons_write(const char *s, size_t n)
     put(&cons_first, s, n, 0);
 }
 void cons_print(struct console *c, const char *s, size_t n) { put(c, s, n, 1); }
+
+/* --- Konsole im Fenster (NKO_VIEW) --------------------------------------- */
+
+struct kobj *cons_view(struct console *c, int32_t *err)
+{
+    struct view *v = kmalloc(sizeof *v);
+    uint32_t f;
+    if (!v) {
+        *err = NK_E_NOMEM;
+        return 0;
+    }
+    v->k.refs = 1;
+    v->k.kind = KO_VIEW;
+    v->k.wo = &v->ev;
+    event_init(&v->ev, WO_MANUAL, 1);
+    v->c = c;
+    v->dirty = ALL;
+    f = hal_irq_save();
+    *err = !c->hidden ? NK_E_ARG : c->view ? NK_E_BUSY : 0;
+    if (!*err) {
+        c->view = v;
+        c->k.refs++;
+    }
+    hal_irq_restore(f);
+    if (*err) {
+        kfree(v);
+        return 0;
+    }
+    return &v->k;
+}
+
+void cons_view_close(struct kobj *k)    /* letzter Verweis */
+{
+    struct view *v = (struct view *)k;
+    uint32_t f = hal_irq_save();
+    v->c->view = 0;
+    proc_end_session(v->c);
+    hal_irq_restore(f);
+    kobj_put(&v->c->k);
+    kfree(v);
+}
+
+/* Aenderungen seit dem letzten Mal: Kopf nach h, Zeilen einzeln ueber
+ * cons_view_row, denn dazwischen darf das Kopieren zum Programm warten */
+void cons_view_get(struct kobj *k, struct nk_view *h)
+{
+    struct view *v = (struct view *)k;
+    struct console *c = v->c;
+    uint32_t f = hal_irq_save();
+    h->rows = v->dirty & ((1UL << c->act->rows) - 1);
+    v->dirty = 0;
+    event_reset(&v->ev);
+    h->row = c->act->row;
+    h->col = c->act->col < COLS ? c->act->col : COLS - 1;
+    h->flags = (c->act->hidden ? NKC_HIDDEN : 0) | (c->closed ? NKC_ENDED : 0);
+    h->rsv = 0;
+    memcpy(h->title, c->title, sizeof h->title);
+    hal_irq_restore(f);
+}
+void cons_view_row(struct kobj *k, unsigned r, uint16_t *d)
+{
+    struct console *c = ((struct view *)k)->c;
+    uint32_t f = hal_irq_save();
+    if (r < c->act->rows)
+        memcpy(d, c->act->cell + r * COLS, COLS * 2);
+    hal_irq_restore(f);
+}
+void cons_view_key(struct kobj *k, uint16_t key)
+{
+    struct console *c = ((struct view *)k)->c;
+    uint32_t f = hal_irq_save();
+    if (key == NKK_BREAK)
+        break_to(c);
+    else
+        key_to(c, key);
+    hal_irq_restore(f);
+}

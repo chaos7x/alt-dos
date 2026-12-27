@@ -61,6 +61,7 @@ static int add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
     r->src = src;
     r->vn = vn;
     r->pg = pg;
+    r->dev = 0;
     if (vn)
         file_use(vn, F_EXEC);
     r->srclen = srclen;
@@ -80,7 +81,8 @@ int vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
     return r;
 }
 
-int32_t vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
+static int32_t place(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
+                     uint32_t dev, uint32_t pg)
 {
     struct list *p;
     uint32_t at = addr ? addr : GRAIN;
@@ -96,9 +98,20 @@ int32_t vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
             at = (reg(p)->hi + GRAIN - 1) & ~(GRAIN - 1);
         }
     if (at < USER_HI && len <= USER_HI - at)
-        r = add(vm, at, len, prot, 0, 0, 0, 0);
+        r = add(vm, at, len, prot, 0, 0, pg, 0);
+    if (!r)
+        reg(find(vm, at))->dev = dev;
     mutex_unlock(&vm->lock);
     return r < 0 ? r : (int32_t)at;
+}
+
+int32_t vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
+{
+    return place(vm, addr, len, prot, 0, 0);
+}
+int32_t vm_device(struct vm *vm, uint32_t phys, uint32_t len, uint32_t dev)
+{
+    return place(vm, 0, len, NKP_R | NKP_W, dev, phys >> PAGE_SHIFT);
 }
 
 /* Bereich bei addr teilen, falls er darueber hinweggeht */
@@ -115,6 +128,8 @@ static int split(struct vm *vm, uint32_t addr)
         return NK_E_NOMEM;
     memcpy(n, r, sizeof *n);
     n->lo = r->hi = addr;
+    if (n->dev)
+        n->pg += (addr - r->lo) >> PAGE_SHIFT;
     if (n->src || n->vn) {
         uint32_t d = addr - r->lo;
         if (n->src)
@@ -203,12 +218,15 @@ int vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
         !(r = split(vm, addr + len))) {
         for (p = find(vm, addr); p != &vm->regions && reg(p)->lo < addr + len;
              p = p->next)
-            reg(p)->prot = prot;
+            if (!reg(p)->dev)           /* Register bleiben, wie sie sind */
+                reg(p)->prot = prot;
         /* nur wegnehmen; was dazukommt, traegt vm_fault nach */
         for (a = addr; (a = hal_as_next(&vm->as, a, addr + len)) < addr + len;
              a += PAGE_SIZE) {
             unsigned fl;
             uint32_t phys = hal_as_get(&vm->as, a, &fl);
+            if (reg(find(vm, a))->dev)
+                continue;
             if (!(prot & NKP_W))
                 fl &= ~HP_W;
             if (!prot)
@@ -237,7 +255,8 @@ void vm_count(struct vm *vm, struct nk_procstat *s)
              a += PAGE_SIZE) {
             unsigned fl;
             hal_as_get(&vm->as, a, &fl);
-            ++*(fl & HP_SHARED ? &s->code_pages : own);
+            if (!r->dev)
+                ++*(fl & HP_SHARED ? &s->code_pages : own);
         }
     }
     mutex_unlock(&vm->lock);
@@ -277,6 +296,11 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
     if (!r->prot || (write && !(r->prot & NKP_W)))
         goto out;
     off = page - r->lo;
+    if (r->dev) {
+        rc = hal_as_map(&vm->as, page, (r->pg << PAGE_SHIFT) + off,
+                        HP_W | HP_SHARED | r->dev) ? 0 : NK_E_NOMEM;
+        goto out;
+    }
     phys = hal_as_get(&vm->as, page, &fl);
     if (phys == NOPAGE) {
         fl = 0;

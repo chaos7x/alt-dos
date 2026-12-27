@@ -14,7 +14,9 @@ static struct waitobj ev = { .type = WO_AUTO, .waiters = { &ev.waiters, &ev.wait
 static uint8_t early;                   /* erste Durchgaenge */
 
 static const struct usbclass usb_hub;
-static const struct usbclass *const classes[] = { &usb_hub, &usb_kbd, &usb_stor };
+static const struct usbclass *const classes[] = {
+    &usb_hub, &usb_kbd, &usb_stor, &usb_mouse, &usb_tablet
+};
 
 /* --- Auftraege ---------------------------------------------------------- */
 
@@ -151,6 +153,7 @@ static void parse(struct usbdev *d, const uint8_t *p, unsigned len)
                 const struct usbclass *c = classes[k];
                 if (c->cls != b[5] || (c->sub != 0xFF && c->sub != b[6]) ||
                     (c->proto != 0xFF && c->proto != b[7]) ||
+                    (c->id && c->id != d->id) ||
                     d->nif == USB_IFS || d->nep + c->nep > USB_EPS)
                     continue;
                 i = &d->iface[d->nif++];
@@ -218,7 +221,11 @@ static int enumerate(struct usbdev *d, uint8_t *b)
         h->addrs[a >> 5] |= 1UL << (a & 31);
         thread_sleep(3);
     }
-    if (describe(d, 1, b, 18) < 18 || describe(d, 2, b, 9) < 9)
+    if (describe(d, 1, b, 18) < 18)
+        return -1;
+    d->id = b[8] | (uint32_t)b[9] << 8 | (uint32_t)b[10] << 16 |
+            (uint32_t)b[11] << 24;
+    if (describe(d, 2, b, 9) < 9)
         return -1;
     len = b[2] | (unsigned)b[3] << 8;
     if (len > 1016)
@@ -492,7 +499,7 @@ static void hub_detach(struct usbdev *d, struct usbif *f)
 }
 
 static const struct usbclass usb_hub = {
-    9, 0xFF, 0xFF, UT_INTR, 1, hub_attach, hub_detach
+    9, 0xFF, 0xFF, UT_INTR, 1, 0, hub_attach, hub_detach
 };
 
 /* --- Betrieb ------------------------------------------------------------ */

@@ -48,6 +48,7 @@ struct usbif {                          /* eine bediente Schnittstelle */
 struct usbclass {
     uint8_t cls, sub, proto;            /* FFh = jede */
     uint8_t want, nep;                  /* braucht nep Endpunkte der Art want */
+    uint32_t id;                        /* nur dieses Geraet, 0 = jedes */
     /* [T] 0 = uebernommen. detach: d->gone steht schon; danach ist d weg */
     int (*attach)(struct usbdev *d, struct usbif *i);
     void (*detach)(struct usbdev *d, struct usbif *i);
@@ -66,6 +67,7 @@ struct usbdev {
     uint16_t mps0;
     uint8_t hubports, ttt;              /* ist selbst ein Hub */
     uint8_t nep, nif;
+    uint32_t id;                        /* Hersteller | Produkt << 16 */
     struct usbep ep[USB_EPS];
     struct usbif iface[USB_IFS];
 };
@@ -143,7 +145,7 @@ int  usb_bulk(struct usbdev *d, struct usbep *ep, const struct dmaseg *s,
 int  usb_clear_halt(struct usbdev *d, struct usbep *ep);
 int  usb_intr(struct usbdev *d, struct usbep *ep, int on);
 
-extern const struct usbclass usb_kbd, usb_stor;
+extern const struct usbclass usb_mouse, usb_tablet, usb_kbd, usb_stor;
 void usb_leds(void);                    /* [T] Leuchten nachstellen */
 
 /* Eintraege einer Seite, wie sie der Controller liest */

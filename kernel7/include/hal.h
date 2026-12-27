@@ -46,6 +46,8 @@ struct hal_as {
 #define HP_W        1                   /* beschreibbar */
 #define HP_SHARED   2                   /* gehoert nicht dem Prozess */
 #define HP_HIDDEN   4                   /* behalten, aber jeder Zugriff faellt */
+#define HP_DEV      8                   /* Register: nichts puffern */
+#define HP_WC       16                  /* Bildspeicher: Schreiben sammeln */
 uint32_t    hal_as_pages(void);         /* ihre Verzeichnisse und Tabellen */
 int         hal_as_init(struct hal_as *as);         /* 0 = kein Speicher */
 void        hal_as_free(struct hal_as *as);
@@ -102,9 +104,18 @@ static inline uint64_t hal_ms(uint32_t ms)      /* Dauer in Schritten */
 }
 void        hal_idle(void);             /* bis zum naechsten Interrupt */
 
-/* Bild. Ohne VGA-Textbild: Bildspeicher einblenden, einmal im Startweg vor
- * hal_map_ram; 0 = geht nicht */
+/* Bild: Bildspeicher fuer den Kernel einblenden, 0 = geht nicht. Immer nur
+ * einer; auch im Startweg vor hal_map_ram */
 void       *hal_map_screen(uint32_t phys, uint32_t len);
+void        hal_unmap_screen(void);
+/* Textmodus der VGA merken und wiederherstellen (x86/vga.c). [T] */
+struct hal_vga {
+    uint8_t misc, seq[5], crtc[25], gc[9], attr[21], font_h;
+    uint8_t pal[768];
+};
+void        hal_vga_save(struct hal_vga *v, uint8_t *font);     /* 8 KB, je */
+void        hal_vga_restore(const struct hal_vga *v, const uint8_t *font);
+                                        /* Zeichen 32 Zeilen */
 /* Register eines Geraets einblenden, ungepuffert und fuer immer. [T]
  * 0 = kein Platz oder von diesem Prozessor aus nicht erreichbar */
 volatile void *hal_map_io(uint64_t phys, uint32_t len);

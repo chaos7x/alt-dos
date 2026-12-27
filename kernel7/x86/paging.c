@@ -37,7 +37,7 @@ static __init int page_is_ram(const struct bootinfo *bi, uint32_t phys,
 }
 
 /* CR4 gibt es erst mit PSE bzw. PGE, vorher cpu_features fragen */
-static __init void cr4_set(uint32_t bits)
+static __attribute__((noinline)) void cr4_set(uint32_t bits)
 {
     uint32_t v;
     __asm__ volatile("movl %%cr4, %0" : "=r"(v));
@@ -100,26 +100,72 @@ __init void hal_map_ram(const struct bootinfo *bi)
     write_cr0(read_cr0() | (1UL << 16));    /* WP: gilt auch im Kernel */
 }
 
-/* Der Bildspeicher der Firmware (UEFI). Das gibt es nur auf Rechnern, deren
- * Prozessor PSE und PAT kennt: 4-MB-Seiten kosten keine Tabellen, und
- * "Write Combining" sammelt die Punkte zu ganzen Buszugriffen - fuer PWT = 1
- * in der PAT eingetragen, das nutzt sonst niemand. */
-__init void *hal_map_screen(uint32_t phys, uint32_t len)
+/* "Write Combining" sammelt Punkte zu ganzen Buszugriffen: in der PAT fuer
+ * PWT = 1 eingetragen, das nutzt sonst niemand. Ohne PAT (vor dem Pentium III)
+ * bleibt es beim einzelnen Zugriff. Ergebnis: Merker fuer den Seiteneintrag */
+uint32_t hal_wc(void)
 {
-    uint32_t off = phys & 0x3FFFFF, i, wc = 0;
-
-    if (!(cpu_features & CPU_PSE) || !len || len > SCR_MAX - off)
-        return 0;
-    cr4_set(1UL << 4);
-    if (cpu_features & CPU_PAT) {
+    static uint8_t on;
+    uint32_t f;
+    if (!(cpu_features & CPU_PAT))
+        return PTE_PWT | PTE_PCD;
+    f = hal_irq_save();
+    if (!on)
         __asm__ volatile("rdmsr; movb $1, %%ah; wbinvd; wrmsr"
                          : : "c"(0x277) : "eax", "edx");
-        wc = PTE_PWT;
+    on = 1;
+    hal_irq_restore(f);
+    return PTE_PWT;
+}
+
+/* 4-MB-Seiten kosten keine Tabellen; der 486 braucht je 4 MB eine */
+static uint8_t scr_used;
+static uint32_t *scr_tab[SCR_MAX >> 22];
+
+void *hal_map_screen(uint32_t phys, uint32_t len)
+{
+    uint32_t off = phys & 0x3FFFFF, i, k, f, pde, fl = PTE_P | PTE_W | hal_wc();
+
+    if (scr_used || !len || len > SCR_MAX - off)
+        return 0;
+    scr_used = 1;
+    if (cpu_features & CPU_PSE)
+        cr4_set(1UL << 4);
+    for (i = 0; i < off + len; i += 0x400000) {
+        pde = (phys - off + i) | fl | PTE_PS;
+        if (!(cpu_features & CPU_PSE)) {
+            uint32_t tab = page_alloc();
+            if (tab == NOPAGE) {
+                hal_unmap_screen();
+                return 0;
+            }
+            table_pages++;
+            scr_tab[i >> 22] = P2V(tab);
+            for (k = 0; k < 1024; k++)
+                scr_tab[i >> 22][k] = (phys - off + i + (k << PAGE_SHIFT)) | fl;
+            pde = tab | PTE_P | PTE_W;
+        }
+        f = hal_irq_save();
+        as_kernel_pde((SCR_BASE + i) >> 22, pde);
+        hal_irq_restore(f);
     }
-    for (i = 0; i < off + len; i += 0x400000)
-        boot_pgdir[(SCR_BASE + i) >> 22] =
-            (phys - off + i) | PTE_P | PTE_W | PTE_PS | wc;
     return (void *)(SCR_BASE + off);
+}
+
+void hal_unmap_screen(void)
+{
+    uint32_t i, f = hal_irq_save();
+    for (i = 0; i < SCR_MAX >> 22; i++)
+        as_kernel_pde((SCR_BASE >> 22) + i, 0);
+    write_cr3(read_cr3());              /* keine globalen Seiten dabei */
+    hal_irq_restore(f);
+    for (i = 0; i < SCR_MAX >> 22; i++)
+        if (scr_tab[i]) {
+            page_free(V2P(scr_tab[i]));
+            scr_tab[i] = 0;
+            table_pages--;
+        }
+    scr_used = 0;
 }
 
 /* Unter 4 GB in kleinen Seiten, die erste kostet eine Tabelle. Darueber (die
