@@ -1871,6 +1871,17 @@ bekommt die Umgebung des Aufrufers. `SET BOXINI=XMS_MEMORY_LIMIT=1024` geht
 auch von Hand in CMD. Neu ist dabei `RMSIZE=` je Programm (256 bis zum
 Wert der CONFIG.SYS), auch in der `DOSBOX.INI`.
 
+**DOS-Kern** (Wunsch des Nutzers, 27.12.2026: „Unser Kern ist Standard oder
+manuell“): Kombinationsfeld mit Eingabe. Vorgewählt ist `ATDOSCM.SYS
+(Standard)`; dann steht nichts in der PIF, und die `DOSBOX.INI` gilt. Nennt
+die unter `[*]` einen anderen Kern, zeigt das Feld diesen als Standard, und
+`ATDOSCM.SYS` steht einzeln in der Liste. Angeboten wird, was in `\DOS\MDOS`
+wirklich liegt (`*.IMG` und `ATDOSCM.SYS`). Von Hand geht jeder Name auf
+.SYS oder .IMG; fehlt die Datei, fragt PIFEDIT nach (zur Laufzeit nimmt die
+Box dann FreeDOS). Alt+Pfeil klappt seitdem auch bei Feldern mit Eingabe die
+Liste auf (`gui/edit.c`). QEMU: Auswahl, Eingabe, Speichern und Start mit
+beiden Kernen, auch bei anderem Standard in der `DOSBOX.INI`.
+
 **Start**: eine PIF startet wie ein Programm, aus PROGMAN, WINFILE,
 „Ausführen“, Win16-Programmen (alle über CONHOST) und in CMD, dort auch
 ohne Endung (nach .COM, .EXE, .CMD und .BAT). CONHOST nimmt wie
