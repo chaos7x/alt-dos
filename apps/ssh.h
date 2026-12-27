@@ -25,6 +25,11 @@ extern int      ssh_verbose;            /* -v: Verfahren anzeigen          */
 /* empfangene Kanaldaten (ext = 1: Fehlerausgabe); Zeiger gilt nur im Aufruf */
 extern void   (*ssh_data)(int ext, const unsigned char *d, unsigned n);
 
+/* Ein- und Ausgabe umlenken (Fenster von TERMINAL, wterm.h); 0 = Konsole.
+   own: eigener Text in CP437, sonst Text des Servers, wie er kam */
+extern void     (*ssh_tout)(const char *s, unsigned n, int own);
+extern unsigned (*ssh_getc)(void);
+
 /* Verbinden, Schluesseltausch, Hostschluessel pruefen -> 0 ok (Fehler
    werden gemeldet) */
 int  ssh_connect(const char *host, unsigned port);

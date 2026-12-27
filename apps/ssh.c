@@ -62,6 +62,8 @@ unsigned ssh_fam;
 int ssh_exit = -1;
 int ssh_verbose;
 void (*ssh_data)(int ext, const unsigned char *d, unsigned n);
+void (*ssh_tout)(const char *s, unsigned n, int own);
+unsigned (*ssh_getc)(void);
 
 static unsigned sk = 0xFFFF;            /* Socket                         */
 static u8 rb[RBN], tb[TBN];
@@ -105,9 +107,34 @@ static unsigned long rchan;
 static u8 ch_open, ch_eof, ch_closed, ch_sentclose;
 
 /* ---- Hilfen ------------------------------------------------------------- */
+static void tout(const char *s, unsigned n, int own)
+{
+    if (ssh_tout)
+        ssh_tout(s, n, own);
+    else
+        VioWrtTTY(s, n);
+}
+
 void ssh_out(const char *s)
 {
-    VioWrtTTY(s, slen(s));
+    tout(s, slen(s), 1);
+}
+
+static unsigned getkey(void)
+{
+    return ssh_getc ? ssh_getc() : KbdCharIn() & 0xFF;
+}
+
+static int yes_no(void)                 /* wie ask_yn, auch im Fenster    */
+{
+    unsigned c;
+    if (!ssh_getc)
+        return ask_yn();
+    for (;;) {
+        c = (unsigned char)up((char)ssh_getc());
+        if (c == 'J' || c == 'Y') { ssh_out("J\r\n"); return 1; }
+        if (c == 'N' || c == 3 || c == 27) { ssh_out("N\r\n"); return 0; }
+    }
 }
 
 u8 *ssh_put32(u8 *p, unsigned long v)
@@ -402,7 +429,7 @@ static int get(unsigned ms)
             p += 4;
             if (getstr(&p, e, &s) >= 0) {
                 ssh_out("ssh: Server trennt: ");
-                VioWrtTTY((const char *)s, (unsigned)(p - s));
+                tout((const char *)s, (unsigned)(p - s), 0);
                 ssh_out("\r\n");
             }
             return -1;
@@ -417,7 +444,7 @@ static int get(unsigned ms)
             continue;
         case M_UA_BANNER:
             if (getstr(&p, e, &s) >= 0)
-                VioWrtTTY((const char *)s, (unsigned)(p - s));
+                tout((const char *)s, (unsigned)(p - s), 0);
             continue;
         case M_GLOBAL_REQ:
             if (getstr(&p, e, &s) >= 0 && p < e && *p) {
@@ -598,7 +625,7 @@ static int check_host(const char *fp)
     ssh_out("-Fingerabdruck: ");
     ssh_out(fp);
     ssh_out("\r\nVerbindung fortsetzen und Rechner merken (J/N)? ");
-    if (!ask_yn())
+    if (!yes_no())
         return -1;
     /* anhaengen: alte Datei + neue Zeile neu schreiben */
     k = slen(key);
@@ -1019,15 +1046,18 @@ static int read_line(char *b, unsigned max, int echo)
 {
     unsigned n = 0, c;
     for (;;) {
-        c = KbdCharIn() & 0xFF;
+        c = getkey();
         if (c == '\r')
             break;
         if (c == 27 || c == 3) {
             ssh_out("\r\n");
             return -1;
         }
-        if (c == '\b') {
+        if (c == '\b' || (ssh_getc && c == 0x7F)) {
             if (n) {
+                if (ssh_getc)           /* UTF-8: ganzes Zeichen          */
+                    while (n > 1 && (b[n - 1] & 0xC0) == 0x80)
+                        n--;
                 n--;
                 if (echo)
                     ssh_out("\b \b");
@@ -1037,7 +1067,7 @@ static int read_line(char *b, unsigned max, int echo)
         if (c >= ' ' && n < max - 1) {
             b[n++] = (char)c;
             if (echo)
-                VioWrtTTY(b + n - 1, 1);
+                tout(b + n - 1, 1, 0);
         }
     }
     b[n] = 0;
@@ -1109,7 +1139,7 @@ int ssh_login(const char *user)
                 for (k = 0; k < 3; k++) {       /* Name, Anleitung, Sprache */
                     ln = getstr(&p, e, &s);
                     if (ln > 0 && k < 2) {
-                        VioWrtTTY((const char *)s, ln);
+                        tout((const char *)s, ln, 0);
                         ssh_out("\r\n");
                     }
                 }
@@ -1128,7 +1158,7 @@ int ssh_login(const char *user)
                         ln = sizeof(pr) - 1;
                     cr_cpy(pr, s, ln);
                     pr[ln] = 0;
-                    ssh_out(pr);
+                    tout(pr, ln, 0);
                     if (read_line(pw, sizeof(pw), *p++))
                         return -1;
                     if (q + slen(pw) + 8 > tb + TBN - 64)

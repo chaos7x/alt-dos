@@ -206,17 +206,26 @@ Press the shortcut key, or select the macro and press Enter. Ctrl+Break stops it
 Recorder does not record keys in text windows and DOS programs. It does not read files from the Windows Recorder (.REC). Never put passwords into macros.
 
 @thema TERMINAL Terminal
-@stichwort Modem; Serial port; COM port; XMODEM; File transfer; TRM files
-Terminal connects through a serial port (COM1 to COM9) to a modem, another computer or a device.
+@stichwort SSH; Telnet; Modem; Serial port; COM port; XMODEM; File transfer; TRM files
+Terminal connects to another computer: over the network with SSH (encrypted) or Telnet, or through a serial port (COM1 to COM9), for example to a modem or a device.
 
-== Setting up
+== Connecting
+At the start and with “File/Connect” you choose the kind of connection.
+* SSH or Telnet: enter the host (name or address) and, for SSH, the user, then “Connect”. Terminal asks for the password in the window; it stays invisible while you type.
+* If the host is new, SSH shows its fingerprint. Press Y to remember it. If SSH later warns about a changed key, ask whoever runs the host before you go on.
+* Enter a name and click “Save” to keep the connection in the list. Double-click it to connect. Terminal does not save passwords.
+* When the connection is closed, Enter reconnects.
+
+Telnet sends everything readable, even the password. Use SSH on the Internet.
+
+== Serial port
 * “Settings/Communications”: port, speed, data bits, parity and flow control. Both sides must match.
 * “Settings/Terminal”: character set, line length and echo. If you do not see what you type, switch the echo on. If you see everything twice, switch it off.
 * For a modem also “Phone Number” and, if needed, “Modem Strings”, then “Phone/Dial”.
 
-“File/Save” keeps all this as .TRM.
+“File/Save” keeps all this in the saved connection or as .TRM.
 
 == Transferring files
-“Transfers/Send File” and “Receive Binary” use XMODEM. Start the other side first. “Send Text” and “Receive Text” transfer without checking.
+“Transfers/Send File” and “Receive Binary” use XMODEM and need a serial port. Start the other side first. “Send Text” and “Receive Text” transfer without checking and without conversion: accented letters are stored the way the other side sends them, with SSH usually as UTF-8.
 
 The scroll bar shows the last 250 lines.

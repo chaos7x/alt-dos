@@ -206,17 +206,26 @@ Drücken Sie das Tastenkürzel oder wählen Sie das Makro und die Eingabetaste. 
 Tasten in Textfenstern und DOS-Programmen zeichnet er nicht auf. Dateien des Recorders von Windows (.REC) liest er nicht. Schreiben Sie keine Kennwörter in Makros.
 
 @thema TERMINAL Terminal
-@stichwort Modem; Serielle Schnittstelle; COM-Anschluss; XMODEM; Datei übertragen; TRM-Dateien
-Terminal verbindet über einen seriellen Anschluss (COM1 bis COM9) mit einem Modem, einem anderen Rechner oder einem Gerät.
+@stichwort SSH; Telnet; Modem; Serielle Schnittstelle; COM-Anschluss; XMODEM; Datei übertragen; TRM-Dateien
+Terminal verbindet mit einem anderen Rechner: im Netz über SSH (verschlüsselt) oder Telnet, oder über einen seriellen Anschluss (COM1 bis COM9), etwa mit einem Modem oder Gerät.
 
-== Einrichten
+== Verbinden
+Beim Start und mit „Datei/Verbindung“ wählen Sie die Art der Verbindung.
+* SSH oder Telnet: Rechner (Name oder Adresse) und bei SSH den Benutzer eingeben, dann „Verbinden“. Das Kennwort fragt Terminal im Fenster ab; beim Tippen bleibt es unsichtbar.
+* Ist der Rechner neu, zeigt SSH seinen Fingerabdruck. Mit J merken Sie ihn sich. Warnt SSH später vor einem geänderten Schlüssel, fragen Sie den Betreiber, bevor Sie weitermachen.
+* Tragen Sie einen Namen ein und klicken auf „Speichern“, steht die Verbindung künftig in der Liste. Ein Doppelklick verbindet. Kennwörter speichert Terminal nicht.
+* Ist die Verbindung getrennt, verbindet die Eingabetaste neu.
+
+Telnet überträgt alles lesbar, auch das Kennwort. Nehmen Sie im Internet SSH.
+
+== Serieller Anschluss
 * „Einstellungen/Datenübertragung“: Anschluss, Geschwindigkeit, Datenbits, Parität und Protokoll. Beide Seiten müssen gleich eingestellt sein.
 * „Einstellungen/Terminal“: Zeichensatz, Zeilenlänge und Echo. Sehen Sie nicht, was Sie tippen, schalten Sie das Echo ein. Sehen Sie alles doppelt, schalten Sie es aus.
 * Für ein Modem zusätzlich „Telefonnummer“ und bei Bedarf „Modem-Befehle“, dann „Telefon/Wählen“.
 
-„Datei/Speichern“ sichert alles als .TRM.
+„Datei/Speichern“ sichert alles in der gespeicherten Verbindung oder als .TRM.
 
 == Dateien übertragen
-„Übertragung/Datei senden“ und „Datei empfangen“ arbeiten mit XMODEM. Starten Sie zuerst die Gegenseite. „Text senden“ und „Text empfangen“ übertragen ohne Prüfung.
+„Übertragung/Datei senden“ und „Datei empfangen“ arbeiten mit XMODEM und brauchen einen seriellen Anschluss. Starten Sie zuerst die Gegenseite. „Text senden“ und „Text empfangen“ übertragen ohne Prüfung und ohne Umwandlung: Umlaute stehen in der Datei so, wie die Gegenstelle sie schickt, bei SSH meist als UTF-8.
 
 Mit der Bildlaufleiste sehen Sie die letzten 250 Zeilen.

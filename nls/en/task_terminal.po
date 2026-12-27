@@ -241,9 +241,6 @@ msgstr "Stop the transfer?"
 msgid "╓ffnen"
 msgstr "Open"
 
-msgid "VT100, ANSI, XMODEM"
-msgstr "VT100, ANSI, XMODEM"
-
 msgid "TERMINAL läuft nur in der Oberfläche (GUI).\r\n"
 msgstr "TERMINAL runs only in the GUI.\r\n"
 
@@ -264,9 +261,6 @@ msgstr "&Open..."
 
 msgid "&Speichern"
 msgstr "&Save"
-
-msgid "Speichern &unter..."
-msgstr "Save &As..."
 
 msgid "&Beenden"
 msgstr "E&xit"
@@ -339,3 +333,117 @@ msgstr "Terminal|*.TRM|All Files|*.*"
 
 msgid "&Neu"
 msgstr "&New"
+
+msgid "Telnet"
+msgstr "Telnet"
+
+msgid "  getrennt"
+msgstr "  offline"
+
+msgid "  startet ..."
+msgstr "  starting"
+
+msgid "Getrennt - Eingabetaste verbindet neu"
+msgstr "Disconnected - Enter reconnects"
+
+msgid "SSH bzw. TELNET ist nicht gestartet - zu wenig Speicher?"
+msgstr "SSH or TELNET did not start - out of memory?"
+
+msgid "Es sind zu viele Verbindungen offen."
+msgstr "Too many open connections."
+
+msgid "Rechner und Benutzer sind zusammen zu lang."
+msgstr "Host and user are too long together."
+
+msgid "Es laufen zu viele Programme."
+msgstr "Too many programs running."
+
+msgid "SSH.EXE fehlt."
+msgstr "No SSH.EXE."
+
+msgid "TELNET.EXE fehlt."
+msgstr "No TELNET.EXE."
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Host"
+msgstr "Host"
+
+msgid "NetPort"
+msgstr "NetPort"
+
+msgid "User"
+msgstr "User"
+
+msgid "Connections"
+msgstr "Connections"
+
+msgid "Bitte den Namen oder die Adresse des Rechners angeben."
+msgstr "Please enter the name or address of the host."
+
+msgid "Der Port ist eine Zahl von 1 bis 65535."
+msgstr "The port is a number, 1 to 65535."
+
+msgid "Die Verbindung lΣ▀t sich nicht speichern."
+msgstr "Cannot save the connection."
+
+msgid "\r\n\r\nDiese Verbindung l÷schen?"
+msgstr "\r\n\r\nDelete this connection?"
+
+msgid "Verbindung"
+msgstr "Connection"
+
+msgid "&Gespeichert:"
+msgstr "&Saved:"
+
+msgid "Na&me:"
+msgstr "Na&me:"
+
+msgid "&L÷schen"
+msgstr "De&lete"
+
+msgid "Verbinden ⁿber"
+msgstr "Connect via"
+
+msgid "&COM-Anschlu▀"
+msgstr "&COM port"
+
+msgid "&Telnet"
+msgstr "&Telnet"
+
+msgid "&Rechner:"
+msgstr "&Host:"
+
+msgid "&Port:"
+msgstr "&Port:"
+
+msgid "&Benutzer:"
+msgstr "&User:"
+
+msgid "Ba&ud:"
+msgstr "&Baud:"
+
+msgid "&Verbinden"
+msgstr "&Connect"
+
+msgid "Die Verbindung trennen?"
+msgstr "Disconnect now?"
+
+msgid "COM, SSH, Telnet, VT100, XMODEM"
+msgstr "COM, SSH, Telnet, VT100, XMODEM"
+
+msgid "&Verbindung..."
+msgstr "&Connect..."
+
+msgid "Ne&u verbinden"
+msgstr "&Reconnect"
+
+msgid "&Trennen"
+msgstr "Hang &up"
+
+msgid "Speichern unte&r..."
+msgstr "Save &As..."
+
+msgid "S&eriell:"
+msgstr "S&erial:"

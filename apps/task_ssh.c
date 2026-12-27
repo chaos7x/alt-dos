@@ -8,12 +8,15 @@
  * -t erzwingt das Terminal auch mit Befehl.
  * Am Zeilenanfang: ~. beendet die Verbindung, ~~ sendet ~ (wie OpenSSH).
  * Benutzer ohne Angabe: %USER%, sonst wird gefragt.
+ * -W Pipe Zeilen (nur fuer TERMINAL.EXE): statt Tastatur und Bildschirm das
+ * Fenster am anderen Ende der Named Pipe (wterm.h), auch fuer die Rueckfragen.
  * ERRORLEVEL: Rueckgabewert des Befehls, 255 Verbindung/Anmeldung.
  */
 #include "fapi.h"
 #include "util.h"
 #include "ssh.h"
 #include "vt.h"
+#include "wterm.h"
 
 static char args[FAPI_ARGLEN], host[128], user[64], cmd[FAPI_ARGLEN];
 static unsigned char kq[64];            /* Antworten des Terminals         */
@@ -46,6 +49,29 @@ static void on_out(int ext, const unsigned char *d, unsigned n)
     DosWrite(ext ? STDERR : STDOUT, d, n);
 }
 
+/* ---- Fenster von TERMINAL ------------------------------------------------ */
+static void on_win(int ext, const unsigned char *d, unsigned n)
+{
+    (void)ext;
+    wt_data(d, n);
+}
+
+static void win_text(const char *s, unsigned n, int own)
+{
+    unsigned i, k;
+    if (own) {
+        wt_text(s, n);
+        return;
+    }
+    for (i = k = 0; i < n; i++)         /* Text des Servers: LF -> CR LF  */
+        if (s[i] == '\n' && (!i || s[i - 1] != '\r')) {
+            wt_data(s + k, i - k);
+            wt_data("\r", 1);
+            k = i;
+        }
+    wt_data(s + k, n - k);
+}
+
 static void usage(void)
 {
     die("SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner [Befehl]\r\n"
@@ -60,39 +86,79 @@ static unsigned num(const char *a)
     return v;
 }
 
-static void interactive(void)
+/* Terminal und Shell (oder Befehl) auf dem Server */
+static void start_shell(unsigned rows)
 {
     static unsigned char x[64];
     unsigned char *q;
-    unsigned k, c, bol = 1, tilde = 0;
-    int ev;
-    if (vt_open())
-        die("Kein Vollbild m\x94glich.", 255);
     q = ssh_putstr(x, "xterm", 5);      /* pty-req                        */
     q = ssh_put32(q, 80);
-    q = ssh_put32(q, vt_rows);
+    q = ssh_put32(q, rows);
     q = ssh_put32(q, 0);
     q = ssh_put32(q, 0);
     q = ssh_put32(q, 6);                /* Modi: VERASE = 127, Ende       */
     *q++ = 3;
     q = ssh_put32(q, 127);
     *q++ = 0;
-    ssh_data = on_vt;
     if (ssh_request("pty-req", x, (unsigned)(q - x), 1)) {
-        vt_close();
+        if (!wt_h)
+            vt_close();
         die("ssh: Kein Terminal auf dem Server.", 255);
     }
     if (cmd[0]) {
         static unsigned char cb[FAPI_ARGLEN + 4];
         unsigned l = slen(cmd);
         ssh_putstr(cb, cmd, l);
-        ev = ssh_request("exec", cb, l + 4, 1);
-    } else
-        ev = ssh_request("shell", 0, 0, 1);
-    if (ev) {
+        l = ssh_request("exec", cb, l + 4, 1);
+        if (!l)
+            return;
+    } else if (!ssh_request("shell", 0, 0, 1))
+        return;
+    if (!wt_h)
         vt_close();
-        die("ssh: Server verweigert die Shell.", 255);
+    die("ssh: Server verweigert die Shell.", 255);
+}
+
+static void ended(void)
+{
+    ssh_out("Verbindung zu ");
+    ssh_out(host);
+    ssh_out(" beendet.\r\n");
+}
+
+static void window(void)
+{
+    static unsigned char b[256];
+    int n, ev, quiet = 0;
+    ssh_data = on_win;
+    start_shell(wt_rows);
+    for (;;) {
+        ev = ssh_poll(quiet < 20 ? 10 : 30);    /* kurz nach einer Taste oefter */
+        if (ev < 0 || ev == SSH_EV_CLOSE)
+            break;
+        if (quiet < 20)
+            quiet++;
+        n = wt_read(b, sizeof(b));
+        if (n < 0)
+            return;                     /* Fenster zu                     */
+        if (n) {
+            quiet = 0;
+            if (ssh_write(b, (unsigned)n))
+                break;
+        }
     }
+    wt_data("\033[?1047l\033[m\r\n", 13);
+    ended();
+}
+
+static void interactive(void)
+{
+    unsigned k, c, bol = 1, tilde = 0;
+    int ev;
+    if (vt_open())
+        die("Kein Vollbild m\x94glich.", 255);
+    ssh_data = on_vt;
+    start_shell(vt_rows);
     for (;;) {
         ev = ssh_poll(30);
         vt_flush();
@@ -131,9 +197,7 @@ static void interactive(void)
 out:
     vt_flush();
     vt_close();
-    ssh_out("Verbindung zu ");
-    ssh_out(host);
-    ssh_out(" beendet.\r\n");
+    ended();
 }
 
 static void batch(void)
@@ -181,7 +245,16 @@ void main(void)
         else if (*a == '-' && a[1] == 'v' && a[2] <= ' ') ssh_verbose = 1;
         else if (*a == '-' && a[1] == 't' && a[2] <= ' ') force_t = 1;
         else if (*a == '-' && a[1] == 'T' && a[2] <= ' ') force_t = -1;
-        else if (*a == '-' && a[1] == 'p' && a[2] <= ' ') {
+        else if (*a == '-' && a[1] == 'W' && a[2] <= ' ') {
+            a = next_word(a);
+            word(a, cmd, sizeof(cmd));
+            a = next_word(a);
+            if (wt_open(cmd, num(a)))
+                DosExit(255);
+            cmd[0] = 0;
+            ssh_tout = win_text;
+            ssh_getc = wt_getc;
+        } else if (*a == '-' && a[1] == 'p' && a[2] <= ' ') {
             a = next_word(a);
             port = num(a);
             if (!port)
@@ -210,17 +283,20 @@ void main(void)
         ssh_out("Benutzer: ");
         k = 0;
         for (;;) {
-            unsigned c = KbdCharIn() & 0xFF;
+            unsigned c = wt_h ? wt_getc() : KbdCharIn() & 0xFF;
             if (c == '\r')
                 break;
             if (c == 27 || c == 3)
                 die("", 255);
-            if (c == '\b' && k) {
+            if ((c == '\b' || (wt_h && c == 0x7F)) && k) {
                 k--;
                 ssh_out("\b \b");
-            } else if (c > ' ' && k < sizeof(user) - 1) {
+            } else if (c > ' ' && c != 0x7F && k < sizeof(user) - 1) {
                 user[k++] = (char)c;
-                VioWrtTTY(user + k - 1, 1);
+                if (wt_h)
+                    wt_data(user + k - 1, 1);
+                else
+                    VioWrtTTY(user + k - 1, 1);
             }
         }
         user[k] = 0;
@@ -231,7 +307,9 @@ void main(void)
     if (ssh_connect(host, port) || ssh_login(user) || ssh_session())
         die(0, 255);
     term = force_t > 0 || (!cmd[0] && force_t == 0);
-    if (term)
+    if (wt_h)
+        window();
+    else if (term)
         interactive();
     else
         batch();

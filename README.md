@@ -59,7 +59,7 @@ Darüber hinaus:
   Malprogramm, Reversi und Minesweeper und ein Programm-Manager, der
   Gruppendateien von Windows 3.1 übernimmt.
 - **Netzwerk und Internet**: Dateien aus dem Internet laden, sichere
-  Verbindungen (TLS, SSH), Zugriff auf Windows- und Samba-Freigaben, sogar
+  Verbindungen (TLS, SSH, ab 6.8 auch als Terminal im Fenster), Zugriff auf Windows- und Samba-Freigaben, sogar
   Anmeldung an einer Windows-Domäne.
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
   USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten,

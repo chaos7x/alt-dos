@@ -30,7 +30,7 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[CLIPBRD|Ablage-Betrachter]] :: Inhalt der Zwischenablage
 [[PACKAGER|Objekt-Manager]] :: Dateien in Dokumente einpacken
 [[RECORDER|Makrorecorder]] :: Tasten und Maus aufzeichnen
-[[TERMINAL|Terminal]] :: serielle Verbindung und Modem
+[[TERMINAL|Terminal]] :: SSH, Telnet, serielle Verbindung und Modem
 
 == Klang und Bild
 [[MEDIA|Medienwiedergabe]] :: Videos, Klänge und MIDI

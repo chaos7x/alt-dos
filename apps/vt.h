@@ -18,7 +18,8 @@
  *
  * VT_GUI (TERMINAL.EXE): ohne vt_open/vt_flush/vt_close - das Programm setzt
  * vt_scr und vt_rows, ruft vt_reset() und zeichnet vt_dlo..vt_dhi selbst.
- * vt_cs waehlt den Zeichensatz der Gegenseite, VT_BELL() und VT_OFF() (die
+ * vt_cs waehlt den Zeichensatz der Gegenseite (CSI ?437h/l: dazwischen
+ * CP437, fuer die eigenen Texte von SSH und TELNET, wterm.h), VT_BELL() und VT_OFF() (die
  * oberste Zeile rollt gleich hinaus) liefert es als Makros.
  */
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
@@ -40,6 +41,7 @@ static unsigned char vt_kb[64];
 static unsigned vt_kn;
 #ifdef VT_GUI
 static unsigned char vt_cs;             /* 0 UTF-8, 1 CP437, 2 ISO 8859-1 */
+static unsigned char vt_own;            /* CSI ?437h                      */
 static unsigned vt_alt[25 * 80];
 #else
 #define VT_BELL()
@@ -309,6 +311,9 @@ static void vt_mode(int on)
         else if (p == 7) vt_awm = (unsigned char)on;
         else if (p == 25) vt_curon = (unsigned char)on;
         else if (p == 47 || p == 1047) vt_altscr(on);
+#ifdef VT_GUI
+        else if (p == 437) vt_own = (unsigned char)on;
+#endif
         else if (p == 1049) {
             if (on) {
                 vt_save();
@@ -534,8 +539,8 @@ static void vt_byte(unsigned char c)
     }
     /* Text */
 #ifdef VT_GUI
-    if (vt_cs && c >= 0x80) {
-        vt_char(vt_cs == 1 ? c : vt_from_uni(c));
+    if ((vt_cs || vt_own) && c >= 0x80) {
+        vt_char(vt_cs == 1 || vt_own ? c : vt_from_uni(c));
         return;
     }
 #endif

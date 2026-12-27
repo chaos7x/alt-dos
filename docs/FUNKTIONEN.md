@@ -326,7 +326,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Neues Zubehör (6.8, 26.12.2026, eigene Programme, Setup-Diskette 3,
   `docs/GUI-NATIV.md` „Zubehör 6.8“): Zeichentabelle (`CHARMAP.EXE`),
   Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`), Solitär
-  (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM),
+  (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM,
+  seit 27.12.2026 auch SSH und Telnet mit gespeicherten Verbindungen),
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
   Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
   Tastenkürzel abspielen), Objekt-Manager (`PACKAGER.EXE`, eine Datei oder

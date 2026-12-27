@@ -1838,8 +1838,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (~107 KB/s je Richtung). Dabei gefunden (Mitschnitt per QEMU
   filter-dump + dpkt): `get()` wartete nach Kanaldaten bis zur Frist
   (500 ms je SFTP-Anfrage, 7 KB/s) – kehrt jetzt nach Daten/Fenster
-  zurück. Offen: Ed25519-Zeit auf 286/386, echtes OpenSSH, Umlaute über
-  die Tastatur, mehrere SFTP-Anfragen gleichzeitig.
+  zurück. Seit 27.12.2026 auch gegen OpenSSH (Ubuntu 24.04) samt
+  Umlauten über die Tastatur geprüft, im Fenster über TERMINAL
+  (`docs/GUI-NATIV.md` „Terminal“; `SSH -W` und `TELNET -W` sind nur für
+  dieses Programm gedacht). Offen: Ed25519-Zeit auf dem 286, mehrere
+  SFTP-Anfragen gleichzeitig.
 
 - Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
   nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.
