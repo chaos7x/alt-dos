@@ -55,8 +55,8 @@ msgstr "Paintbrush|PBRUSH.EXE||0"
 msgid "Makrorecorder|RECORDER.EXE||0"
 msgstr "Recorder|RECORDER.EXE||0"
 
-msgid "Verwaltung|40|205|530|130|1\000\000\000\000\000\000\000\000\000\000"
-msgstr "Administrative Tools|40|205|530|130|1"
+msgid "Verwaltung|40|140|530|205|1\000\000\000\000\000\000\000\000\000\000"
+msgstr "Administrative Tools|40|140|530|205|1"
 
 msgid "Festplatten-Manager|DISKMAN.EXE||0"
 msgstr "Disk Manager|DISKMAN.EXE||0"
@@ -105,3 +105,6 @@ msgstr "Object Packager|PACKAGER.EXE||0"
 
 msgid "Schreibprogramm|WRITE.EXE||0"
 msgstr "Write|WRITE.EXE||0"
+
+msgid "PIF-Editor|PIFEDIT.EXE||0"
+msgstr "PIF Editor|PIFEDIT.EXE||0"

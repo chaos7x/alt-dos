@@ -41,7 +41,8 @@ Darüber hinaus:
 - **Alte DOS-Programme und Spiele** laufen in „DOS-Boxen“, abgeschottet vom
   übrigen System – mit Ton (Sound Blaster), Grafik und erweitertem Speicher.
   Selbst anspruchsvolle Spiele wie DOOM laufen darin, auch mehrere Boxen
-  nebeneinander.
+  nebeneinander. Was ein einzelnes Programm braucht, stellt ab 6.8 der
+  PIF-Editor ein, wie bei Windows 3.1.
 - **Grafische Oberfläche** (Befehl `GUI`) im Stil zwischen Windows 3.1 und
   OS/2, mit eigenen Programmen: Programmstarter, Dateiverwaltung, Editor,
   Uhr, Rechner, Systemsteuerung (auch für Netzwerk und Speicher), Task-Manager. Dazu Multimedia wie bei

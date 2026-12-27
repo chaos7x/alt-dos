@@ -45,3 +45,12 @@ msgstr "Lines"
 
 msgid "FullScreen"
 msgstr "FullScreen"
+
+msgid "Das ist keine gⁿltige PIF-Datei."
+msgstr "This is not a valid PIF file."
+
+msgid "Die PIF-Datei wurde nicht gefunden."
+msgstr "The PIF file was not found."
+
+msgid "Programmparameter:"
+msgstr "Parameters:"

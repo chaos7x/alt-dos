@@ -166,6 +166,6 @@ DOS-Programme mit Grafik, zum Beispiel Spiele, laufen nur im ganzen Bild. Sie sc
 
 EXIT schließt die Befehlszeile und ihr Fenster. Schließen Sie das Fenster mit der Maus, wird das Programm darin beendet.
 
-HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl. Einstellungen für DOS-Programme stehen in der Datei DOSBOX.INI.
+HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl. Einstellungen für alle DOS-Programme stehen in der Datei DOSBOX.INI, die für ein einzelnes macht der [[PIFEDIT|PIF-Editor]].
 
 Markieren und Kopieren aus dem Fenster geht noch nicht.

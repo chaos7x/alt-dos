@@ -594,3 +594,9 @@ msgstr "\nHELP lists the available commands.\n\n"
 
 msgid "AUTOEXEC.CMD ausführen"
 msgstr "Run AUTOEXEC.CMD"
+
+msgid "Das ist keine gültige PIF-Datei.\n"
+msgstr "This is not a valid PIF file.\n"
+
+msgid " (PIF-Datei, DOS-Box)\n"
+msgstr " (PIF file, DOS box)\n"

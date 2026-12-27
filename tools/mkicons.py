@@ -519,6 +519,23 @@ def i_cfgedit():
     return p
 
 
+def i_pifedit():
+    """PIF-Editor: DOS-Fenster, davor ein Karteireiter mit Einstellungen"""
+    p = Pic()
+    window(p, 1, 2, 26, 21)
+    p.rect(2, 8, 25, 20, BLK)
+    p.line(5, 11, 7, 13, WHT)                   # Eingabezeichen
+    p.line(7, 13, 5, 15, WHT)
+    p.hline(9, 13, 16, WHT)
+    p.rect(13, 13, 30, 30, WHT, BLK)            # Blatt mit Kaestchen
+    for y in (16, 21, 26):
+        p.rect(15, y - 1, 18, y + 2, WHT, BLK)
+        p.hline(20, 27 if y != 21 else 25, y + 1, DBLU)
+    p.line(16, 17, 19, 14, RED)
+    p.line(16, 27, 19, 24, RED)
+    return p
+
+
 def i_taskmgr():
     """Task-Manager: Fenster mit Auslastungskurve"""
     p = Pic()
@@ -807,7 +824,7 @@ ICONS = {
     'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
-    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'TASKMGR': i_taskmgr,
+    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'TASKMGR': i_taskmgr,
     'WINHELP': i_winhelp,
     'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,
 }

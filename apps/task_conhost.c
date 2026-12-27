@@ -10,10 +10,15 @@
  * Alt+Eingabe schaltet ins Vollbild und zurueck, Grafik geht nur im
  * Vollbild. Gezeichnet wird mit dem 8x16-Zeichensatz der Codepage (GDI:
  * OEM_FIXED_FONT). Endet das Programm, schliesst sich das Fenster.
+ * PIF-Dateien (Programminformation, PIFEDIT) wertet dieses Programm aus:
+ * CONHOST X.PIF, und fuer ein DOS-Programm X.EXE wie Windows 3.x X.PIF im
+ * selben oder im Windows-Verzeichnis, sonst dort _DEFAULT.PIF.
  * Eigener Entwurf, FX-Prozess.
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "util.h"
+#include "pif.h"
 
 #define CW          8                   /* Zelle                          */
 #define CH          16
@@ -379,6 +384,172 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     return GuiDefWindowProc(h, m, wp, lp);
 }
 
+/* ---- PIF-Dateien (pif.h, docs/DOSBOX.md "PIF-Dateien") ----------------- */
+static struct pif pf;
+static BYTE pbuf[PIF_MAX];
+static char prog[FAPI_PATHLEN], tmp[FAPI_PATHLEN], run[FAPI_PATHLEN + FAPI_ARGLEN + 24];
+static BYTE has_pif, hold;
+
+static short there(const char *f)
+{
+    WORD h = DosOpen(f);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+/* DOS-Programm? (.COM, .BAT, EXE ohne FX- oder NE-Kopf) */
+static short is_dos(const char *f)
+{
+    WORD h = DosOpen(f), n = slen(f);
+    unsigned long pos;
+    short r = 0;
+    if (FAPI_FAILED(h))
+        return 0;
+    if (n > 4 && same(f + n - 4, ".CMD"))
+        ;
+    else if (DosRead(h, pbuf, 64) != 64 || pbuf[0] != 'M' || pbuf[1] != 'Z')
+        r = 1;
+    else {
+        pos = *(unsigned long *)(pbuf + 0x3C);
+        r = FAPI_FAILED(DosSeek(h, &pos)) || DosRead(h, pbuf, 2) != 2 ||
+            !((pbuf[0] == 'C' && pbuf[1] == 'H') || (pbuf[0] == 'N' && pbuf[1] == 'E'));
+    }
+    DosClose(h);
+    return r;
+}
+/* Programmname ohne Verzeichnis: hier, dann im PATH suchen (DosExecPgm
+   sucht nicht selbst) */
+static void locate(char *f)
+{
+    WORD i, k, n;
+    for (i = 0; f[i]; i++)
+        if (f[i] == '\\' || f[i] == ':')
+            return;
+    if (there(f) || FAPI_FAILED(DosGetEnv("PATH", pbuf, sizeof(pbuf))))
+        return;
+    pbuf[sizeof(pbuf) - 1] = 0;
+    for (i = 0; pbuf[i]; ) {
+        for (k = 0; pbuf[i] && pbuf[i] != ';'; i++)
+            if (k < FAPI_PATHLEN - 16)
+                tmp[k++] = pbuf[i];
+        while (pbuf[i] == ';')
+            i++;
+        if (k && tmp[k - 1] != '\\')
+            tmp[k++] = '\\';
+        for (n = 0; f[n] && k < FAPI_PATHLEN - 1; n++)
+            tmp[k++] = f[n];
+        tmp[k] = 0;
+        if (there(tmp)) {
+            scopy(f, tmp, FAPI_PATHLEN);
+            return;
+        }
+    }
+}
+static void go_dir(const char *d)
+{
+    scopy(tmp, d, sizeof(tmp));
+    if (!tmp[0] || FAPI_FAILED(DosChDir(tmp)))
+        return;
+    if (tmp[1] == ':')
+        DosSelectDisk(up(tmp[0]) - 'A');
+}
+/* X.PIF zum Programm prog: 1 = geladen, 2 = nur _DEFAULT.PIF */
+static short find_pif(void)
+{
+    char *b;
+    WORD i, k = 0;
+    if (!is_dos(prog))
+        return 0;
+    scopy(tmp, prog, sizeof(tmp));
+    b = base_name(tmp);
+    for (i = 0; b[i]; i++)
+        if (b[i] == '.')
+            k = i;
+    if (!k)
+        k = i;
+    if (b + k + 5 >= tmp + sizeof(tmp))
+        return 0;
+    scopy(b + k, ".PIF", 5);
+    if (pif_load(tmp, pbuf, &pf) > 1)
+        return 1;
+    scopy(run, b, 64);                          /* im Windows-Verzeichnis */
+    if (!GuiGetWindowsDirectory(tmp, 128))
+        return 0;
+    GuiAnsiToOem(tmp, tmp);
+    k = slen(tmp);
+    if (k && tmp[k - 1] != '\\')
+        tmp[k++] = '\\';
+    scopy(tmp + k, run, 64);
+    if (pif_load(tmp, pbuf, &pf) > 1)
+        return 1;
+    scopy(tmp + k, "_DEFAULT.PIF", 13);
+    return pif_load(tmp, pbuf, &pf) > 1 ? 2 : 0;
+}
+
+/* Befehlszeile p auswerten -> Befehl fuer DosExecPgm, 0 = abgebrochen */
+static char *pif_cmd(char *p)
+{
+    static char par[FAPI_ARGLEN];
+    static char set[PIF_BOXLEN + 8] = "BOXINI=";
+    char *q;
+    WORD i, n;
+    short k;
+    for (i = 0; p[i] && p[i] != ' ' && i < sizeof(prog) - 1; i++)
+        prog[i] = p[i];
+    prog[i] = 0;
+    q = skip(p + i);
+    if (pif_name(prog)) {
+        n = pif_load(prog, pbuf, &pf);
+        if (n <= 1) {
+            GuiOemToAnsi(prog, prog);
+            GuiMessageBox(0, n ? "Das ist keine g\xFCltige PIF-Datei." :
+                          "Die PIF-Datei wurde nicht gefunden.", prog, MB_OK | MB_ICONEXCLAMATION);
+            return 0;
+        }
+        if (pif_name(pf.prog))                  /* kein Kreis             */
+            pf.prog[0] = 0;
+        pif_home(prog, &pf);
+        go_dir(pf.dir);
+        scopy(prog, pf.prog, sizeof(prog));
+        locate(prog);
+        k = 1;
+    } else if ((k = find_pif()) == 0)
+        return p;
+    else if (k == 1)
+        go_dir(pf.dir);
+    else
+        pf.title[0] = pf.par[0] = 0;
+    has_pif = 1;
+    scopy(par, *q ? q : pf.par, sizeof(par));
+    if (par[0] == '?' && !par[1]) {             /* beim Start fragen      */
+        par[0] = 0;
+        scopy(title, pf.title[0] ? pf.title : base_name(prog), sizeof(title));
+        GuiOemToAnsi(title, title);
+        if (!GuiInputBox(0, title, "Programmparameter:", par, sizeof(par)))
+            return 0;
+        GuiAnsiToOem(par, par);
+    }
+    pif_box(&pf, set + 7);
+    DosSetEnv(set);
+    n = slen(prog) + slen(par) + 24;
+    hold = !(pf.fl & PF_EXIT) && n < FAPI_ARGLEN &&
+           !FAPI_FAILED(DosGetEnv("COMSPEC", tmp, sizeof(tmp))) && tmp[0];
+    run[0] = 0;
+    if (hold) {                                 /* Fenster bleibt stehen: */
+        scopy(run, tmp, sizeof(run));           /* CMD wartet danach auf  */
+        scat(run, " /C ", sizeof(run));         /* eine Taste             */
+    }
+    scat(run, prog, sizeof(run));
+    if (par[0]) {
+        scat(run, " ", sizeof(run));
+        scat(run, par, sizeof(run));
+    }
+    if (hold)
+        scat(run, " & PAUSE", sizeof(run));
+    return run;
+}
+
 void main(void)
 {
     WORD r, i, k;
@@ -395,6 +566,10 @@ void main(void)
     }
     if (!GuiInit("CONHOST")) {
         puts("CONHOST l\x84uft nur in der Oberfl\x84" "che (GUI).\r\n");
+        DosExit(1);
+    }
+    if (!(p = pif_cmd(p))) {
+        GuiTerm();
         DosExit(1);
     }
     r = DosExecPgm(p, EXEC_WINDOW);
@@ -417,7 +592,13 @@ void main(void)
         VioWin(VW_LINES, ses, i);
     if (!FAPI_FAILED(VioWin(VW_INFO, ses, &vi)) && vi.rows && vi.rows <= MAXR)
         rows = vi.rows;
+    if (has_pif)
+        c_frag = !(pf.fl & PF_ACTIVE);
     k = 0;                              /* Titel: Programmname (ANSI)   */
+    if (has_pif) {
+        scopy(title, pf.title[0] ? pf.title : base_name(prog), sizeof(title));
+        k = slen(title);
+    } else
     for (i = 0; i < 12 && vi.title[i]; i++)
         title[k++] = vi.title[i];
     if (!k)
@@ -439,7 +620,7 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiSetFocus(hmain);
-    if (cfg("FullScreen", 0))
+    if (has_pif ? pf.fl & PF_FULL : cfg("FullScreen", 0))
         VioWin(VW_FULL, ses, 0);
     GuiRun();
     GuiTerm();
