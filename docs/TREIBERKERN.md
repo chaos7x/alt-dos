@@ -43,9 +43,18 @@ gegen 28,6 s). Nicht nachzustellen war der Überlauf des Empfangsrings der
 NE2000: der Ablauf ist aus der alten Fassung übernommen, kein Emulator
 löst ihn aus. Ebenso nicht geprüft: APM-Schlaf mit den neuen Hüllen,
 Wechselplatten und Ton-CDs an den Controllern nach dem Umbau, AIC-789x und
-AIC-7770, BusLogic am VL-Bus, Karten im Fristablauf und die Listen aus
-mehreren Speicherstücken (nutzt erst die 7.x). Die Befehle dafür stehen
-unverändert in den Hüllen.
+AIC-7770, BusLogic am VL-Bus und Karten im Fristablauf. Die Befehle dafür
+stehen unverändert in den Hüllen.
+
+**7.x** (Zweig, 27.12.2026): RTL8139, PRO/100 und alle vier Controllerkerne
+sind angebunden. Damit sind auch die Listen aus mehreren Speicherstücken
+geprüft, in 86Box mit BT-958D, BT-542B, AHA-154xCF, 53C810, 53C875, AHA-2944UW,
+AHA-2940U2W (AIC-789x) und AHA-274x (AIC-7770), `docs/KERNEL7-START.md`
+„SCSI-Controller“.
+
+Berichtigt dabei in `chip/ncr8xx.h`: Schickt das Laufwerk weniger Daten als
+angefordert, oder steht es ohne Daten in der Datenphase (QEMU bei SYNCHRONIZE
+CACHE), geht der Befehl jetzt zu Ende. Vorher galt er als gescheitert.
 
 Geändert hat sich dabei am Verhalten: `AHA154X.SYS` setzt die Karte nach
 einer abgelaufenen Frist zurück (vorher konnte sie später noch in den
@@ -57,7 +66,7 @@ Befehlsblock des nächsten Auftrags schreiben) und lässt Laufwerken dafür
 | Teil | 5.x und 6.x | 7.x (Zweig, 27.12.2026) |
 |---|---|---|
 | Auftrag an Platten | `struct drv_req`, ein Puffer am Stück | `struct blkdev`/`dmadev`, Liste von Speicherstücken |
-| Netz | `include/net.h`, Kernel ruft in den Treiber und zurück | im Bau, gleiche Bedeutung der `NC_*`- und `NS_*`-Werte |
+| Netz | `include/net.h`, Kernel ruft in den Treiber und zurück | `kernel7/net/`, gleiche Bedeutung der `NC_*`- und `NS_*`-Werte |
 | Auskunft | `DRV_INFO` | noch keine |
 | PCI-Kennungen | `tools/treiber.def` | Tabelle in `kernel7/drivers/pci.c` |
 | Treiberdatei | FX, 16 Bit | im Kernel enthalten |
@@ -157,7 +166,7 @@ Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
 | E100.SYS | 3.117 Byte | 4.013 Byte |
 | BUSLOGIC.SYS | 4.647 Byte | 4.989 Byte |
 | AHA154X.SYS | 4.364 Byte | 5.192 Byte |
-| NCR8XX.SYS | 5.107 Byte | 5.448 Byte |
+| NCR8XX.SYS | 5.107 Byte | 5.672 Byte |
 | AIC7XXX.SYS | 8.096 Byte | 8.158 Byte |
 
 Kein Treiber braucht dadurch eine Speicherseite (4 KB) mehr. Bei `E100.SYS`
@@ -186,8 +195,7 @@ der Rahmen geht direkt vom Stapel in die Karte.
    ist die Karte, die alle drei Linien brauchen: 286, 386 und der 486 mit
    ISA. Danach PCnet, 3C509 und WD8003, der Rest bei Bedarf.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
-   5.x), NCR 53C8xx und AIC-7xxx, erledigt (6.x und 5.x; die Anbindung in
-   der 7.x steht aus).
+   5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
 4. **Ton und Grafik** erst, wenn die 7.x dort anfängt.
 
 Regeln dabei:
