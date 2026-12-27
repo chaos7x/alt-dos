@@ -173,7 +173,7 @@ static short xw(struct ed FAR *e, WORD a, WORD b)    /* Breite T[a..b)       */
 }
 /* Innenrand: ohne WS_BORDER keiner (wie Windows - die Datumsfelder der
    Systemsteuerung sind genau zwei Ziffern breit) */
-static short pm(struct wnd FAR *w) { return (w->style & 0x00800000UL) ? 2 : 0; }
+static short pm(struct wnd FAR *w) { return (w->style & 0x00800000UL) ? w->b3 ? 1 : 2 : 0; }
 static short tw(struct ed FAR *e)                    /* Breite des Textbereichs */
 {
     struct wnd FAR *w = wptr(e->h);

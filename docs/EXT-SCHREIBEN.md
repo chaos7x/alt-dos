@@ -510,6 +510,43 @@ kopiert), fast volle Platte, zu volle Platte (Abbruch, Abbild
 bitgleich), Startlaufwerk FAT16 -> ext3 -> FAT16 und davon gestartet;
 jeweils `fsck.fat -n` sauber und Inhalte mit mtools gleich.
 
+## Links (6.8, 27.12.2026)
+
+Entscheidung des Nutzers: harte und symbolische Links anlegen, und das
+Modul folgt Links auf Dateien und Verzeichnisse. FAPI `FAPI_LINK` 76h
+(`DosHardLink`, `DosSymLink`, `DosReadLink`, `DosLinkCaps`,
+`docs/FAPI-REFERENZ.md`), Kernelseite `lnk_fapi` in `kernel/modfs.c`,
+Auftrag `IFSM_LINK` ans Modul. Bedient wird es aus dem Dateimanager FM.
+
+- **Folgen** (`walk_at`): in der Mitte eines Pfads immer, am Ende bei
+  Öffnen, Anlegen über einen vorhandenen Link, Verzeichnis lesen und
+  wechseln. Löschen, RD, Umbenennen und Lesen des Links meinen ihn selbst.
+  Relative Ziele gelten ab dem Verzeichnis des Links, `/` ist die Wurzel
+  des Datenträgers, höchstens 16 Links hintereinander (Schleifen enden
+  mit Fehler). Auch ext4 folgt, legt aber keine an.
+- **Aufzählen**: `DosFindEntry` meldet Attribut 40h, Größe und Zeit vom
+  Ziel. Ein Link auf ein Verzeichnis hat absichtlich **kein** 10h und
+  Größe 0: alle Programme, die Bäume ablaufen (DELTREE, XCOPY, DU,
+  WINFILE …), bleiben draußen und löschen nur den Link. DOS-Box und
+  Win16-Programme sehen das Bit 40h nicht, dort steht ein solcher Link als
+  leere Datei; `CD` hinein geht trotzdem.
+- **Anlegen**: Text als UTF-8 mit `/`, unter 60 Byte im Inode, sonst in
+  einem Block. Absolute Ziele speichert der Kernel ab der Wurzel in der
+  Schreibung des Datenträgers (Linux trennt groß und klein). Harte Links nur
+  auf Dateien desselben Laufwerks.
+- **Offene Dateien**: Der Kernel vergleicht sonst nur Pfade. `mod_same`
+  fragt das Modul nach dem Inode, damit niemand eine offene Datei über
+  einen anderen Namen kürzt, beschreibt oder löscht (COPY einer Datei auf
+  ihren eigenen Link leerte sie sonst).
+- **Attribute** an einem Link übergeht das Modul, damit Löschprogramme,
+  die Schreibschutz abnehmen, nicht das Ziel ändern.
+
+Geprüft in QEMU mit `tests/sdk/linktest.c` (41 Prüfungen: kurz, lang,
+absolut, über die Wurzel hinaus, hängend, Schleife, Umlaut, offen) auf ext2
+mit 1-KB- und ext3 mit 4-KB-Blöcken, danach `e2fsck -fn` und CHKDSK ohne
+Befund; Links von `debugfs` gelesen und umgekehrt. Reine Dateisystemlogik,
+kein 86Box.
+
 ## Was der Kernel dazu braucht (Stufe 0)
 
 - **Zeitzone `DH_UTCOFS`** (Stufe 1, siehe dort; umgesetzt als `DH_TZ`).
@@ -560,8 +597,8 @@ kommen in Stufe 4). Alle Befehle wie bei HPFS:
   (SETINFO kann es nicht setzen, wird still übergangen). Zeiten: mtime
   und ctime beim Schreiben, atime nie (wie `noatime`). Löschen setzt
   `i_dtime` und `i_links_count` 0, harte Verweise (`links_count` > 1)
-  verlieren nur den Namen. Symbolische Verweise legt AT-DOS nicht an,
-  löschen geht.
+  verlieren nur den Namen. Symbolische Verweise legt AT-DOS seit 6.8 an
+  (unten „Links“).
 - **Verzeichnisse**: Einfügen in den ersten Block mit Platz (Einträge auf
   4 Byte gerundet, `rec_len` des Vorgängers kürzen), sonst neuer Block
   hinten. Löschen hängt den Eintrag an den Vorgänger an (am Blockanfang:

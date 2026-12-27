@@ -1023,6 +1023,38 @@ short API GetDlgCtrlID(HWND h) { struct wnd FAR *w = wptr(h); return w ? w->id :
 
 /* ---- BUTTON ---- */
 #define BS_TYPE(w)  ((w)->style & 0x0F)
+static void edge(HDC dc, short l, short t, short r, short b, BYTE c1, BYTE c2)
+{
+    dc_rawfill(dc, l, t, r - 1, t + 1, c1);
+    dc_rawfill(dc, l, t, l + 1, b - 1, c1);
+    dc_rawfill(dc, l, b - 1, r, b, c2);
+    dc_rawfill(dc, r - 1, t, r, b, c2);
+}
+/* vertiefter Rand, 2 breit (Steuerelemente auf grauem Grund, look3) */
+void ui_sunk(HDC dc, short l, short t, short r, short b)
+{
+    edge(dc, l, t, r, b, 8, 15);
+    edge(dc, l + 1, t + 1, r - 1, b - 1, 0, 7);
+}
+/* graue Fenster der FX-Programme (Klassenpinsel LTGRAY_BRUSH, Dialog mit
+   DS_3DLOOK): Felder, Kaestchen und Rahmen darauf vertieft wie im Task-
+   Manager (das Kombinationsfeld gibt es weiter). Win16-Programme sehen aus
+   wie unter Windows 3.1 */
+HGDIOBJ API GetStockObject(short i);
+void look3_init(struct wnd FAR *w, struct wnd FAR *p, HBRUSH bg, WORD hinst)
+{
+    if (!px_is_inst(hinst))
+        return;
+    if (!w->internal)
+        w->look3 = bg == (HBRUSH)GetStockObject(1);
+    else if (w->cls == 6)
+        w->look3 = (w->style & 4) != 0;
+    if ((w->style & WS_CHILD) && p && p->look3) {
+        w->b3 = 1;
+        if (w->cls == 9)
+            w->look3 = 1;
+    }
+}
 static void frame(HDC dc, short l, short t, short r, short b, BYTE c)
 {
     dc_rawfill(dc, l, t, r, t + 1, c);
@@ -1186,6 +1218,25 @@ static void img_draw(HDC dc, const RECT FAR *r, WORD img, int bmp, int mid, shor
 }
 #define IMGW(w) (*(WORD FAR *)((w)->extra + 4))     /* Bild von STM_/BM_SETIMAGE */
 
+/* vertiefter Kreis: 8 Schatten, 0 schwarz, w weiss, 7 hellgrau, . Grund */
+static void radio3(HDC dc, short x, short y)
+{
+    static const char __far k3[] =
+        "....8888...." "..88000088.." ".800wwww007." ".80wwwwww7w."
+        "80wwwwwwww7w" "80wwwwwwww7w" "80wwwwwwww7w" "80wwwwwwww7w"
+        ".80wwwwww7w." ".877wwww77w." "..ww7777ww.." "....wwww....";
+    short i, j, n;
+    const char __far *p = k3;
+    for (j = 0; j < 12; j++, p += 12)
+        for (i = 0; i < 12; i = n) {
+            for (n = i + 1; n < 12 && p[n] == p[i]; n++)
+                ;
+            if (p[i] != '.')
+                dc_rawfill(dc, x + i, y + j, x + n, y + j + 1,
+                           (BYTE)(p[i] == 'w' ? 15 : p[i] - '0'));
+        }
+}
+
 LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -1220,7 +1271,11 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
-            frame(dc, bl, ky + 2, bl + 12, ky + 14, 0);
+            if (w->b3) {
+                dc_rawfill(dc, bl, ky + 2, bl + 12, ky + 14, 15);
+                ui_sunk(dc, bl, ky + 2, bl + 12, ky + 14);
+            } else
+                frame(dc, bl, ky + 2, bl + 12, ky + 14, 0);
             if (ck == 1) {
                 short k;
                 for (k = 0; k < 8; k++) {
@@ -1238,12 +1293,16 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             short k;
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
+            if (w->b3)
+                radio3(dc, bl, ky + 2);
+            else {
             for (k = 0; k < 12; k++) {
                 dc_rawfill(dc, bl + rr[k][0], ky + 2 + k, bl + rr[k][0] + 1, ky + 3 + k, 0);
                 dc_rawfill(dc, bl + rr[k][1] - 1, ky + 2 + k, bl + rr[k][1], ky + 3 + k, 0);
             }
             dc_rawfill(dc, bl + 4, ky + 2, bl + 8, ky + 3, 0);
             dc_rawfill(dc, bl + 4, ky + 13, bl + 8, ky + 14, 0);
+            }
             if (ck)
                 dc_rawfill(dc, bl + 4, ky + 6, bl + 8, ky + 10, 0);
             mtxt(dc, f, tl, ty, w_text(w), fg);
@@ -1251,7 +1310,11 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             break;
         }
         case 7:                                             /* Gruppenrahmen */
-            frame(dc, l, t + fh / 2, r, b, 0);
+            if (w->b3) {                        /* Rille                  */
+                frame(dc, l + 1, t + fh / 2 + 1, r, b, 15);
+                frame(dc, l, t + fh / 2, r - 1, b - 1, 8);
+            } else
+                frame(dc, l, t + fh / 2, r, b, 0);
             if (*w_text(w)) {                   /* Titel auf dem Pinsel   */
                 rc.left = 6; rc.right = 10 + tw; rc.bottom = fh;
                 if (cb) FillRect(dc, &rc, cb); else

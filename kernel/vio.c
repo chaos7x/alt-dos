@@ -1143,14 +1143,18 @@ static unsigned vio_gfxget(struct fapi_viogfx __far *v)
     win_restore(w);
     if (!n)
         return 0;
-    if (v->off >= VWG_SIZE || n > VWG_SIZE - v->off || !kf_user_ok(v->bufs, v->bufo, n, 1))
+    lin = v->off;                       /* einmal lesen: kf_user_ok schlaeft
+                                           evtl., gfx_save kann danach weg sein */
+    if (lin >= VWG_SIZE || n > VWG_SIZE - lin || !kf_user_ok(v->bufs, v->bufo, n, 1) ||
+        !ses[s].gfx_save)
         return FAPI_ERROR;
-    lin += v->off;
     for (o = 0; o < n; o += k) {        /* stueckweise: fehlt eine Seite
                                            des Ziels, holt sie der Kernel */
         k = n - o > 0x4000 ? 0x4000 : n - o;
+        if (!ses[s].gfx_save)
+            return FAPI_ERROR;
         win_save(w);
-        scratch_map(lin + o, 0x3FFF);
+        scratch_map(PG_LIN(ses[s].gfx_save) + lin + o, 0x3FFF);
         far_copy(v->bufs, v->bufo + o, SCRATCH, 0, k);
         win_restore(w);
     }

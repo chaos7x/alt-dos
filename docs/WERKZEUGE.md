@@ -6,7 +6,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
 - Dateimanager `FM.EXE` (`apps/task_fm.c`, Wunsch des Nutzers „so etwas wie
   der Norton Commander“ – eigener Entwurf, kein Nachbau; in QEMU geprüft):
-  Ansicht (Wunsch des Nutzers „so wie beim echten NC“): Fenster ab Zeile 0,
+  Ansicht (Wunsch des Nutzers „so wie beim echten NC“): Fenster ab Zeile 1
+  (Zeile 0: Menüleiste seit 6.8),
   Pfad mittig im oberen Rahmen (aktiv: cyan hinterlegt), Spalten Name
   (8.3 als „NAME     EXT“, lange Namen gekürzt mit »), Größe (ohne
   Punkte, Verzeichnisse ►VERZ◄/►HOCH◄), Datum, Zeit mit gelben Köpfen und
@@ -14,7 +15,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (Ziffer weiß auf schwarz, Text schwarz auf cyan, 6 Zeichen).
   Vollbild über VioGetBuf/VioShowBuf wie EDIT, zwei Fenster (`struct
   panel`, je 350 Einträge + 8-KB-Namenspool, Shellsort, Verzeichnisse
-  zuerst, versteckte/System nicht gezeigt), Befehlszeile und Programme
+  zuerst), Befehlszeile und Programme
   über `COMSPEC /C` im Verzeichnis des aktiven Fensters (VioSetMode(0)
   davor, danach VioSetMode(1), MouOpen neu, alles neu einlesen), CD in der
   Befehlszeile wechselt das Fenster. Kopieren/Löschen von Bäumen über
@@ -48,6 +49,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Verschieben löscht die Quelle nur, wenn alles ankam. Vom Nutzer in 86Box
   bestätigt: Abbruch mitten in NWIND.MDB (Access) – die halbe Datei ist
   weg, vorher Kopiertes bleibt.
+  Menüleiste (Wunsch des Nutzers, 27.12.2026, Vorbild mc und Norton
+  Commander, bedient wie in EDIT): Links, Dateien, Befehle, Optionen,
+  Rechts. F9 klappt das Menü des aktiven Fensters auf, Alt allein
+  aktiviert die Leiste, Alt+Buchstabe öffnet ein Menü, dazu Maus. Die
+  Tabellen `m_side`/`m_file`/`m_cmd`/`m_opt` nennen nur, was FM kann;
+  `menu_items` lässt die Link-Zeilen weg, wo `DosLinkCaps` 0 meldet.
+  Alle Befehle laufen über `do_cmd`. Neu dabei: Sortierung je Fenster
+  (Strg+F3–F7: Name, Erweiterung, Zeit, Größe, unsortiert; Pfeil im
+  Spaltenkopf, `sort_panel` behält die Markierungen) und Fenster tauschen
+  (Strg+U).
+  Versteckte und System-Dateien tragen wie im Norton Commander ein
+  Raster ░ zwischen Name und Endung, lange Namen am Ende der Spalte.
+  Eingehängte Laufwerke (MOUNT=, JOIN) heißen ►LAUFW◄ (`mark_mounts`
+  über DosQJoin). Löschen und Verschieben lassen Einträge stehen, an oder
+  unter denen eines hängt (`mnt_keep`; vorher löschte FM den Inhalt des
+  eingehängten Laufwerks mit), Kopieren fragt. `mounted()` ist die eine
+  Stelle dafür, auch für 7.x.
+  Links auf ext2/ext3 (`docs/EXT-SCHREIBEN.md` „Links“) heißen ►LINK◄,
+  die Kurzanzeige nennt das Ziel, Eingabe geht in ein verlinktes
+  Verzeichnis. Kopieren legt den Link mit demselben Text neu an
+  (`copy_link`), auf einem Laufwerk ohne Links kopiert es die Datei;
+  Löschen und Verschieben treffen nur den Link. In QEMU geprüft (25 und 50
+  Zeilen, deutsch und englisch, Maus).
 
 - DISKCOMP, COMP, REPLACE, EXPAND (in QEMU geprüft): DISKCOMP wie
   DISKCOPY (Quelle in 64-KB-Segmente, mehrere Durchgänge, ein Laufwerk

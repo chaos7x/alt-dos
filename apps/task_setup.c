@@ -29,6 +29,11 @@
  * Start von Diskette 1 (Wunsch des Nutzers, 25.12.2026: am Adaptec AHA-154x
  * und an den meisten 386/486 startet keine CD): Setup fragt, ob es von den
  * Disketten oder von der Setup-CD kopieren soll (ask_medium).
+ * Zusatz-Programme (6.8, 27.12.2026, Wunsch des Nutzers: Auswahlmenue rund
+ * um SETUP): liegt auf der CD \ZUSATZ\ADDONS.EXE, fragt es vor dem
+ * Einrichten nach der Auswahl (/PICK) und kopiert am Ende (/COPY). Ist auf
+ * der Platte schon ein AT-DOS, kommt vorher ein Menue: einrichten, nur
+ * Zusatz-Programme, neu starten (cd_menu).
  * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
  * gleiche Erkennung, ersetzt nur, was in der CONFIG.SYS zwischen den
  * Marken steht (alte Fassung CONFIG.BAK).
@@ -150,8 +155,16 @@ static unsigned key(void)
     return (unsigned char)up((char)k);
 }
 
+/* Auswahl der Zusatz-Programme (task_addons.c) nach Abbruch weg */
+static int addons;                      /* 1 = etwas ausgewaehlt        */
 static void leave(void)
 {
+    if (addons) {
+        to[0] = (char)('A' + dst);
+        to[1] = 0;
+        scat(to, ":\\ADDONS.SEL", sizeof(to));
+        DosDelete(to);
+    }
     VioSetMode(0);
     DosExit(quit_rc);
 }
@@ -283,6 +296,84 @@ static unsigned run(const char *name, const char *a)
     }
     VioSetMode(1);
     return 0;
+}
+
+/* \ZUSATZ\ADDONS.EXE der CD mit Argumenten; -> ERRORLEVEL, 0xFFFF = fehlt */
+static unsigned run_addons(const char *a)
+{
+    static char cmd[FAPI_ARGLEN];
+    static char d[8] = " /CD=";
+    unsigned rc = 0xFFFF;
+    mk(cmd, src, "ZUSATZ\\ADDONS.EXE");
+    if (!on_cd || !exists(cmd))
+        return rc;
+    d[5] = (char)('A' + src);
+    scat(cmd, d, sizeof(cmd));
+    scat(cmd, a, sizeof(cmd));
+    VioSetMode(0);
+    if (!DosExecPgm(cmd, EXEC_SYNC))
+        rc = DosQChildRC();
+    VioSetMode(1);
+    return rc;
+}
+
+/* fuer das Ziellaufwerk: " X: /PICK /NEED=kb" oder " X: /COPY" */
+static unsigned addons_for(const char *what, unsigned long kb)
+{
+    static char a[40];
+    a[0] = ' ';
+    a[1] = (char)('A' + dst);
+    a[2] = ':';
+    a[3] = 0;
+    scat(a, what, sizeof(a));
+    if (kb)
+        scat(a, ns(kb), sizeof(a));
+    return run_addons(a);
+}
+
+/* Setup-CD und schon ein AT-DOS auf der Platte: was soll geschehen? Ohne
+   vorhandenes AT-DOS gibt es nichts zu waehlen, Setup laeuft weiter */
+static void cd_menu(void)
+{
+    static const char *const m_txt[3] = {
+        "AT-DOS einrichten oder aktualisieren",
+        "Nur Zusatz-Programme einrichten",
+        "Computer neu starten"
+    };
+    unsigned d, i, k, sel = 0;
+    mk(path, src, "ZUSATZ\\ADDONS.EXE");
+    if (!on_cd || !exists(path))
+        return;
+    for (d = 2; d < 26; d++) {
+        mk(path, d, "ATDOS.SYS");
+        if (is_target(d) && exists(path))
+            break;
+    }
+    if (d == 26)
+        return;
+    for (;;) {
+        screen("EINGABE=Weiter  F3=Setup beenden");
+        at(5, 4, "AT-DOS ist auf diesem Computer schon eingerichtet. Was m\x94" "chten Sie tun?");
+        at(7, 4, "Mit den Pfeiltasten markieren, mit der EINGABETASTE best\x84tigen.");
+        do {
+            for (i = 0; i < 3; i++)
+                VioWrtStrAtt(9 + i, 6, m_txt[i], i == sel ? A_BAR : A_BG);
+            k = key();
+            if (k == K_F3)
+                leave();
+            if (k == K_UP && sel)
+                sel--;
+            if (k == K_DOWN && sel < 2)
+                sel++;
+        } while (k != 13);
+        if (!sel)
+            return;
+        if (sel == 2) {
+            VioSetMode(0);
+            DosShutdown(1);
+        }
+        sel = run_addons("") ? 1 : 2;   /* danach meist Neustart        */
+    }
 }
 
 /* MBR ohne Startcode (21.12.2026, Entscheidung des Nutzers: mit
@@ -1856,7 +1947,8 @@ static int visit(char *p, struct fapi_dirent *e, int what, int depth)
     unsigned k;
     if (what == WT_LEAVE)
         return 0;
-    if (on_cd && what == WT_DIR && depth == 0 && !sub[0] && pre(e->name, "DISK"))
+    if (on_cd && what == WT_DIR && depth == 0 && !sub[0] &&
+        (pre(e->name, "DISK") || same(e->name, "ZUSATZ")))
         return 0;                       /* CD: weitere Disketten spaeter */
     to[0] = (char)('A' + dst);
     to[1] = ':';
@@ -2348,6 +2440,7 @@ void main(void)
     }
     if (has_linux())                    /* ext-Partition: EXT.IFS laden */
         ext_load();
+    cd_menu();
     find_target();
     if (nhw) {
         log_read();
@@ -2370,6 +2463,10 @@ void main(void)
             ;
         leave();
     }
+    k = addons_for(" /PICK /NEED=", update ? 1024 : kb_all + 64);
+    if (k == 3)                         /* F3 dort                      */
+        leave();
+    addons = k == 0;
     screen("EINGABE=Einrichten  F3=Setup beenden");
     at(5, 4, "Setup ist bereit:");
     mk(path, dst, "");
@@ -2395,6 +2492,8 @@ void main(void)
     }
     if (want_hpfs)                      /* Auswahl: danach umwandeln    */
         at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
+    if (addons)
+        at(18, 4, "Dazu kommen die ausgew\x84hlten Zusatz-Programme.");
     wait_enter();
     mbr_check();
 
@@ -2436,6 +2535,11 @@ void main(void)
             msg("CONFIG.SYS konnte nicht geschrieben werden.");
             leave();
         }
+    }
+    if (addons) {                       /* nach der letzten CONFIG.SYS  */
+        addons = 0;
+        if (addons_for(" /COPY", 0))
+            msg("Nicht alle Zusatz-Programme lie\xE1" "en sich einrichten.");
     }
     if (want_hpfs) {                    /* CONVERT vom Ziel aus: Werkzeuge */
         static char cv[FAPI_ARGLEN];    /* und CONFIG.SYS des Ziels     */

@@ -1595,7 +1595,7 @@ static void props(void)
     find_file(drv_name(&dv[pd_]));
     scopy(line, "Eigenschaften von ", sizeof(line));
     add(line, dv[pd_].name);
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 200, 206, line);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_3DLOOK, -1, -1, 200, 206, line);
     DlgItem(&d, 144, 188, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
     DlgItem(&d, 5, 5, 190, 178, 10, WS_TABSTOP, "DvSeite", "");
     GuiDialogBox(tpl, d.n, hmain, propproc, 0);

@@ -595,6 +595,12 @@ Puffer ein `struct fapi_dirent_s` mit dem 8.3-Namen dahinter. Mit
 `n | FIND_LNAME` (ab 5.8 / 6.8) kommen lange Namen auch dann, wenn das
 Programm den Merker für lange Namen nicht trägt.
 
+Symbolische Links auf ext2/ext3/ext4 (ab 6.8) tragen im Attribut
+`DIRA_LINK` (40h). Größe und Zeit sind die der Datei, auf die der Link
+zeigt. Ein Link auf ein Verzeichnis hat **nicht** das Bit 10h und die Größe
+0: Wer einen Baum abläuft, bleibt so im Baum. Ob er auf ein Verzeichnis
+zeigt, sagt `is_dir()` aus `util.h`, wohin, sagt `DosReadLink`.
+
 ```c
 #include "util.h"
 
@@ -608,6 +614,37 @@ unsigned long summe(const char *dir)
         if (!(e.attr & 0x10) && match(e.name, "*.TXT"))
             s += e.size;
     return s;
+}
+```
+
+### DosHardLink, DosSymLink, DosReadLink, DosLinkCaps
+
+`76h` · ab 6.8
+
+- `r = DosHardLink(alt, neu)`: zweiter Name für die vorhandene Datei `alt`
+  auf demselben Laufwerk. Beide Namen sind danach gleichwertig.
+- `r = DosSymLink(ziel, neu)`: legt den symbolischen Link `neu` an. `ziel`
+  ist relativ zum Verzeichnis des Links (`..\DATEN`) oder absolut auf
+  demselben Laufwerk und muss nicht vorhanden sein.
+- `r = DosReadLink(p, buf)`: Ziel des Links `p` nach `buf` (mindestens
+  `FAPI_PATHLEN` Byte), mit `\` statt `/`. `\X` meint den Stamm des
+  Datenträgers.
+- `k = DosLinkCaps(p)`: was sich im Laufwerk des Pfads `p` anlegen lässt,
+  Bits `LNKC_HARD` und `LNKC_SYM`; 0 = keine Links (FAT, HPFS, ext4).
+
+`DosOpen`, `DosChDir`, `DosFindEntry` und `DosSetFInfo` folgen symbolischen
+Links, `DosDelete`, `DosRmDir` und `DosMove` meinen den Link selbst. Fehler:
+`FAPI_ERR_EXIST` (neuen Namen gibt es schon), `FAPI_ERR_DENIED` (harter Link
+auf ein Verzeichnis), `FAPI_ERR_FULL`, `FAPI_ERR_WP`, `FAPI_ERROR` (nicht
+gefunden, anderes Laufwerk, Dateisystem ohne Links, kein Link).
+
+```c
+/* Link anlegen, wo es geht */
+int verweis(const char *ziel, const char *neu)
+{
+    if (!(DosLinkCaps(neu) & LNKC_SYM))
+        return 1;                       /* dann eben kopieren */
+    return DosSymLink(ziel, neu) ? 2 : 0;
 }
 ```
 

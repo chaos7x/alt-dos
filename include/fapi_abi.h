@@ -2012,10 +2012,15 @@ struct fapi_vesamode {
 
 struct fapi_dirent {                /* DosFindEntry                     */
     char           name[256];       /* Dateiname, auch fuer lange Namen */
-    unsigned char  attr;            /* FAT-Attribute (10h = Verzeichnis) */
+    unsigned char  attr;            /* FAT-Attribute (10h = Verzeichnis),
+                                       DIRA_LINK                         */
     unsigned long  size;
     unsigned short date, time;      /* FAT-Format                       */
 };
+#define DIRA_LINK           0x40    /* symbolischer Link (6.8, ext): Groesse
+                                       und Zeit vom Ziel; auch auf ein
+                                       Verzeichnis ohne 10h, damit niemand
+                                       ungewollt hineinlaeuft             */
 
 struct fapi_dirent_s {              /* DosFindEntry mit FIND_SNAME      */
     char           name[256];
@@ -2074,6 +2079,24 @@ struct fapi_fhinfo {
                                        Verzeichnis bzw. das gesetzte)    */
     unsigned long  size;            /* nur Abfrage: jetzige Groesse      */
 };
+#define FAPI_LINK           0x76    /* Links (6.8, ext2/ext3): BX = LNK_*, CX,
+                                       DX = Pfade -> 0 oder Fehler; FAPI_ERROR
+                                       auch, wenn das Dateisystem keine Links
+                                       kennt. DosOpen, DosChDir & Co. folgen
+                                       symbolischen Links, DosDelete und
+                                       DosMove meinen den Link selbst    */
+#define LNK_HARD            1       /* CX = vorhandene Datei, DX = neuer Name
+                                       (gleiches Laufwerk)               */
+#define LNK_SYM             2       /* CX = Ziel (relativ zum Ort des Links
+                                       oder absolut auf demselben Laufwerk;
+                                       muss es nicht geben), DX = neuer Name */
+#define LNK_READ            3       /* CX = Link, DX = Puffer (FAPI_PATHLEN):
+                                       Ziel wie gespeichert, mit '\\'; kein
+                                       Link -> FAPI_ERROR                */
+#define LNK_CAPS            4       /* CX = Pfad -> Bits LNKC_*, was sich dort
+                                       anlegen laesst                    */
+#define LNKC_HARD           1
+#define LNKC_SYM            2
 #define FAPI_CWAIT          0x75    /* auf ein Kind warten (wie DosCWait):
                                        BX = struct fapi_cwait, CX = CW_* ->
                                        0, FAPI_ERR_AGAIN (CW_NOWAIT, Kind

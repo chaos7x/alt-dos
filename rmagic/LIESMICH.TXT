@@ -27,6 +27,16 @@ aufrufen, am einfachsten in einer Stapeldatei mit dem Spiel. FMPDRV ersetzt
 RMDEV.SYS und den FMPDRV.EXE von Sigma Designs; die Treiber von der CD des
 Spiels werden nicht gebraucht. FMPDRV /U meldet den Treiber ab.
 
+"Return to Zork": erst FMPDRV aufrufen, dann das INSTALL der CD starten.
+Fragt es am Ende nach dem ReelMagic-Treiber 1.11, mit N antworten. Danach
+eine Stapeldatei anlegen, zum Beispiel ZORK.BAT:
+
+    C:\RMAGIC\FMPDRV
+    C:\RTZ-RM\RTZ
+
+F1 öffnet im Spiel das Menü (Laden, Speichern, Ton, "C:>" zum Beenden), F3
+überspringt den Vorspann.
+
 Prüfen ohne Spiel
 -----------------
     C:\RMAGIC\FMPDRV
@@ -38,7 +48,7 @@ Pakets bei; jeder andere MPEG-1-Film geht auch.)
 
 Voraussetzungen
 ---------------
-- AT-DOS 6.8, Stand vom 27.12.2026 oder neuer. Ein Gleitkommaprozessor ist
+- AT-DOS 6.8, Stand vom 27.12.2026 abends oder neuer. Ein Gleitkommaprozessor ist
   nicht nötig.
 - Etwa 4 MB freier Speicher je Film.
 - Flüssig läuft es ab einem Pentium II mit 233 MHz. Auf langsameren Rechnern
@@ -48,8 +58,7 @@ Voraussetzungen
   Übersetzer bei Gleitkommabefehlen. Bei Abstürzen anderer Programme dort
   eine neuere Fassung nehmen; dieses Paket ist davon nicht betroffen.
 
-Noch nicht geprüft: die ReelMagic-CD eines echten Spiels. Bisher liefen
-selbst erzeugte Filme (auch mit der Verschleierung der Spielfilme).
+Geprüft mit "Return to Zork" (ReelMagic-CD) in 86Box mit einem Pentium II/233.
 
 Lizenz
 ------

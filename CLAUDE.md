@@ -213,7 +213,11 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
   „Taste drücken“ bei startfähiger Platte (vorher `kbc_ff`, sonst schweigt
   die USB-Tastatur des BIOS, 27.12.2026, `docs/USB.md`); ISO aus `tools/mkiso.py`
-  (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“
+  (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“;
+  seit 27.12.2026 auch `\ZUSATZ`: FreeDOS-Programme (nur beim Bau geladen, nie
+  im Repository) und ReelMagic, Auswahlmenü `ADDONS.EXE`
+  (`apps/task_addons.c`, `tools/mkzusatz.py --setup`, Bauschalter `ZUSATZ=1|0`),
+  ebenda „Zusatz-Programme auf der Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das
   Pseudo-Dateisystem `BOOT` stellt sie während `CONFIG.SYS` als `Z:` bereit.
@@ -1156,7 +1160,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DATEISYSTEME.md` | FAT32, CONVERT, Cache, CHKDSK/FORMAT, lange Namen, Joliet, Unicode, Codepages |
 | `docs/HPFS-NTFS.md` | HPFS/JFS/NTFS als Startlaufwerk: Bootblock, Module, Lizenzen, Stufen |
 | `docs/EXFAT-BOOT.md` | exFAT als Startlaufwerk (Konzept), Bauschalter `EXFAT_RW`, Patentlaufzeiten, Rechte auf exFAT (Idee 7.x) |
-| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
+| `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Links (6.8, 27.12.2026: folgen, anlegen, `FAPI_LINK`; ein Link auf ein Verzeichnis meldet nie 10h), Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |

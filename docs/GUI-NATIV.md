@@ -531,6 +531,26 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   (`docs/TREIBER.md` „Serielle Anschlüsse“). Gesendet wird aus einem eigenen
   Puffer, damit XON/XOFF und CTS die Oberfläche nicht anhalten.
   Setup-Diskette 2.
+  **SSH und Telnet** (27.12.2026, Wunsch des Nutzers): „Datei/Verbindung“
+  (kommt auch beim Start) fragt nach COM-Anschluss, SSH oder Telnet, Rechner,
+  Port und Benutzer; benannte Verbindungen stehen mit allen Einstellungen in
+  `TERMINAL.INI` (Abschnitt je Name, Liste unter `[Connections]`), nie das
+  Kennwort. Die Technik ist nicht doppelt da: TERMINAL startet `SSH.EXE` bzw.
+  `TELNET.EXE` losgelöst mit `-W \PIPE\TERMn Zeilen` und hängt an einer
+  Named Pipe (`apps/wterm.h`). Hinein gehen fertige Tastenbytes, hinaus der
+  Strom des Servers; Rückfragen (Hostschlüssel, Kennwort) erscheinen im
+  Fenster, und während der Schlüsseltausch rechnet, bleibt es bedienbar.
+  Eigene Texte der beiden (CP437) stehen zwischen `CSI ?437h` und
+  `CSI ?437l` (`vt.h`). TERMINAL liest und schreibt mit `NPM_NOWAIT`, wartet
+  also nie auf die Gegenseite – sonst blockierten sich beide bei vollen
+  Puffern. Schließt eine Seite die Pipe, endet die andere. Zeilenzahl fest,
+  solange verbunden ist; XMODEM und Modem nur mit COM-Anschluss. Grenzen:
+  Rechner und Benutzer zusammen etwa 85 Zeichen (Befehlszeile), höchstens
+  acht Named Pipes im System. „Text empfangen“ lässt Steuerfolgen und
+  eigene Meldungen weg, der Zeichensatz bleibt der der Gegenstelle.
+  Geprüft: QEMU (OpenSSH, Telnet, COM1), 86Box 386DX/40 mit 4 MB und
+  NE2000: Fingerabdruck nach höchstens 6 s, Anmeldung danach unter 4 s,
+  rund 240 Zeilen je Sekunde.
 - **Kalender** `CALENDAR.EXE` (`apps/task_calendar.c`): Tages- und
   Monatsansicht, Termine alle 15, 30 oder 60 Minuten, Spezialzeiten, Notiz
   und Markierungen je Tag, Wecker mit Vorwarnzeit (nur solange das Programm
@@ -2588,3 +2608,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorgemerkt (Nutzer, 01.12.2026; seit 22.12.2026 Versuch 6.99): Kern
   und Win16-Teilsystem trennen – GUI.EXE nur Server, Win16 eigener Prozess
   wie die FX-Programme (`docs/GUI-NATIV.md` „Vorgemerkt für 6.99“).
+
+## Vertiefte Steuerelemente (6.8, 27.12.2026, Wunsch des Nutzers)
+
+Gemeldet am PIF-Editor: ihm fehlte das räumliche Aussehen des
+Task-Managers. In Fenstern der eigenen Programme mit grauem Grund
+(Klassenpinsel `LTGRAY_BRUSH`; Dialog mit `DS_3DLOOK`, der dann auch
+`WM_CTLCOLOR` grau beantwortet) zeichnet die GUI jetzt Eingabefelder,
+Listen und eigene Kinder mit `WS_BORDER` vertieft, ebenso Kästchen,
+Optionsfelder und Kombinationsfelder; Gruppenrahmen sind eine Rille.
+Das Programm muss dafür nichts tun (`look3_init`, `ui_sunk` in
+`gui/dlg.c`, Merker `look3`/`b3` in `struct wnd`). Der Rand solcher Kinder
+ist 2 statt 1 Punkt breit, der Arbeitsbereich also ringsum einen Punkt
+kleiner. Weiße Fenster und Dialoge bleiben wie bisher, ebenso alle
+Win16- und Win32-Programme.
+
+Nebenbei behoben: bei sehr vielen Kindern (mehr als 48 Teilrechtecke,
+`NCLIP`) zeichnet der Grund trotz `WS_CLIPCHILDREN` über die Kinder; ihre
+Ränder blieben danach weg (PIFEDIT hatte gar keine). `BeginPaint` lässt
+sie jetzt neu zeichnen (`cc_over` in `gui/user.c`).
+
+`struct wnd` ist 122 Byte groß (steht fest in `wscan_kid`/`wscan_up`),
+`user_TEXT` hat noch rund 50 Byte frei: Neues in andere Module.

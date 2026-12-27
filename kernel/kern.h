@@ -218,6 +218,13 @@ struct tss386 {
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
 #define TD_LDT      4320                /* LDT, LDTN Eintraege (waechst)  */
 #define TSS(t)      ((struct tss386 __far *)MK_FP(TD_SEL(t), TD_TSS))
+/* Umgebung (env.c): t < 0 = Systemumgebung im Segment env_sel, sonst im
+   Taskbereich */
+extern unsigned env_sel;
+#define ENVP(t) ((t) < 0 ? (char __far *)MK_FP(env_sel, 0) : \
+                           (char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV))
+int __far env_find(int t, const char *name, unsigned nl);
+int __far env_set(int t, const char *entry);
 
 void set_desc(int idx, unsigned long base, unsigned limit, unsigned char acc);
 void scratch_map(unsigned long base, unsigned limit);
@@ -637,6 +644,9 @@ int box_ctl(unsigned op, unsigned a);                  /* kernel.c, fuer v86.c *
 #define BOX_PARK    9                   /* a = Rueckgabewert: parken/beenden */
 #define BOX_STDRED  10                  /* -> Bit i: Handle i umgeleitet (nicht Konsole) */
 #define BOX_WAKE    11                  /* Box a aus dem Leerlauf-Schlaf wecken (IRQ) */
+#define BOX_DUE     12                  /* abgeben, wenn die Zeitscheibe um ist oder
+                                           jemand geweckt wurde (v86.c box_due) */
+extern volatile unsigned char resched_req;  /* kernel.c                      */
 unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 extern unsigned char box_sec[512];
 void __far v86_disk(int t, unsigned spt, unsigned heads, unsigned secs);

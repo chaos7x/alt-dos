@@ -47,6 +47,7 @@
 #define NK_EXECPGM          FAPI_EXECPGM
 #define NK_EXIT             FAPI_EXIT
 #define NK_CWAIT            FAPI_CWAIT
+#define NK_LINK             FAPI_LINK
 #define NK_QCHILDRC         FAPI_QCHILDRC
 #define NK_THREAD           FAPI_THREAD
 #define NK_PRTY             FAPI_PRTY

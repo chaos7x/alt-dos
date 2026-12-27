@@ -39,3 +39,6 @@ msgstr "Connected. Ctrl+] ends.\r\n"
 
 msgid "\r\n[Verbindung vom Server geschlossen]"
 msgstr "\r\n[Connection closed by server]"
+
+msgid "Verbunden.\r\n"
+msgstr "Connected.\r\n"

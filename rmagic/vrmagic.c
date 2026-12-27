@@ -360,6 +360,27 @@ static void command(void)
     }
 }
 
+/* Spiele warten in einer engen Schleife auf das Ende eines Films (0Ah,
+   0204h). Ab der vierten Frage in einem Takt gibt die Box ihn ab - die
+   Rechenzeit braucht der Spieler. */
+static void idle(void)
+{
+    static unsigned last;
+    static unsigned char n;
+    unsigned t = (unsigned)ticks();
+    if (t != last) {
+        last = t;
+        n = 0;
+    }
+    if (++n < 4)
+        return;
+    n = 0;
+    sv.ffn = FAPI_SLEEP;
+    sv.a1 = 10;                         /* ms                              */
+    sv.a2 = sv.a3 = sv.pa = 0;
+    svc(VS_FAPI, 0, 0, 0);
+}
+
 static unsigned io_fn(void __far *a)
 {
     struct vdd_call __far *c = a;
@@ -400,14 +421,23 @@ static unsigned io_fn(void __far *a)
     svc(VS_WR, lin, &blk, sizeof(blk) - sizeof(blk.path) - sizeof(blk.exe));
     if (!t)
         st.box = NONE;
+    else if (blk.cmd == 0x0A && blk.sub == 0x0204 && blk.rlo & 4)
+        idle();
     return 0;
 }
 
 static unsigned event(void __far *a)
 {
     struct vdd_call __far *c = a;
+    unsigned i;
     if (c->task == st.box && (c->fn == VDD_EV_DESTROY || c->fn == VDD_EV_PARK))
         release();
+    if (c->task == st.box && c->fn == VDD_EV_PROG && !busy) {
+        for (i = 0; i < RM_NPLAY && !st.p[i].used; i++)
+            ;
+        if (i == RM_NPLAY)              /* neues Programm, kein Film offen: */
+            st.box = NONE;              /* auch andere Boxen duerfen heran */
+    }
     return 0;
 }
 

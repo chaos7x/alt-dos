@@ -18,9 +18,11 @@
  * Platten nach, wenn ein Modul erst nach dem Plattentreiber geladen wurde.
  */
 #include "kern.h"
+#include "../include/fapi_abi.h"
 #include "ifs.h"
 #include "mem.h"
 #include "k2.h"
+#include "task.h"
 #define vol_lock(d) kf_vol_lock(d)     /* kernel.c, fern (k2thunk.c)   */
 
 extern struct ifs_req ireq;             /* kernel.c, Kontext je Task     */
@@ -332,6 +334,114 @@ int __far mod_bmap(struct ifs_file __far *f, unsigned sel, unsigned off, unsigne
     if (mod_call(f->drive, IFSM_BMAP))
         return -1;
     return (int)ireq.result;
+}
+
+/* ---- Links (6.8, FAPI_LINK, docs/DATEISYSTEME.md) ---------------------- */
+int __far kf_upath(unsigned usel, unsigned off, int *d, char *out);  /* kernel.c */
+unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
+
+#define ISMOD(d) ((d) >= 0 && (d) < NVOL && vol[d].used && vol[d].drv == &mod_driver && \
+                  vol[d].start && vol[d].locked != 1)
+
+/* Zeigt canon ueber einen Link auf eine Datei, die unter anderem Namen
+   offen ist (wr: ueberhaupt, sonst zum Schreiben)? in_use vergleicht nur
+   Pfade - COPY einer Datei auf ihren eigenen Link kuerzte sie sonst */
+int __far mod_same(int d, const char *canon, int wr)
+{
+    unsigned k;
+    if (!ISMOD(d))
+        return 0;
+    for (k = 0; ; k++) {                /* meist ist nichts offen        */
+        if (k >= nfiles)
+            return 0;
+        if (files[k].refs && files[k].kind == OF_FILE && files[k].f.drive == d &&
+            files[k].f.first && (wr || (files[k].f.flags & IFS_F_WRITE)))
+            break;
+    }
+    vol_lock(d);
+    cpy(ireq.path, canon, IFS_PATHLEN);
+    if (mod_mount_(d) || mod_call(d, IFSM_OPEN))
+        return 0;
+    for (k = 0; k < nfiles; k++)
+        if (files[k].refs && files[k].kind == OF_FILE && files[k].f.drive == d &&
+            files[k].f.first == ireq.f.first && ireq.f.first &&
+            (wr || (files[k].f.flags & IFS_F_WRITE)))
+            return 1;
+    return 0;
+}
+
+static unsigned lnk_rc(void)
+{
+    switch (rc()) {
+    case 0:          return 0;
+    case IFS_WP:     return FAPI_ERR_WP;
+    case IFS_FULL:   return FAPI_ERR_FULL;
+    case IFS_EXIST:  return FAPI_ERR_EXIST;
+    case IFS_DENIED: return FAPI_ERR_DENIED;
+    }
+    return FAPI_ERROR;
+}
+
+unsigned __far lnk_fapi(unsigned usel, unsigned op, unsigned p1, unsigned p2)
+{
+    int d, d1;
+    unsigned k;
+
+    if (op == LNK_READ || op == LNK_CAPS) {
+        if (kf_upath(usel, p1, &d, ireq.path))
+            return FAPI_ERROR;
+        ifs_orig[0] = 0;
+        if (!ISMOD(d))
+            return op == LNK_CAPS ? 0 : FAPI_ERROR;
+        vol_lock(d);
+        if (mod_mount_(d))
+            return FAPI_ERROR;
+        ireq.n = (unsigned short)op;
+        ireq.result = 0;
+        if (mod_call(d, IFSM_LINK))
+            return op == LNK_CAPS ? 0 : FAPI_ERROR;
+        if (op == LNK_CAPS)
+            return ireq.result;
+        for (k = 0; ireq.path2[k]; k++)
+            ;
+        if (!kf_user_ok(usel, p2, k + 1, 1))
+            return FAPI_ERROR;
+        far_copy(usel, p2, KDATA, (unsigned)ireq.path2, k + 1);
+        return 0;
+    }
+    if (op != LNK_HARD && op != LNK_SYM)
+        return FAPI_ERROR;
+    d1 = -1;
+    if (op == LNK_SYM && kf_upath(usel, p1, 0, ireq.path2))
+        return FAPI_ERROR;
+    if (op == LNK_HARD || ireq.path2[0] == '\\' || ireq.path2[0] == '/' ||
+        (ireq.path2[0] && ireq.path2[1] == ':')) {
+        if (kf_upath(usel, p1, &d1, ireq.path2) || !ISMOD(d1))
+            return FAPI_ERROR;
+        if (op == LNK_SYM) {            /* Schreibung vom Datentraeger:  */
+            cpy(ireq.path, ireq.path2, IFS_PATHLEN);    /* Linux trennt  */
+            ireq.n = 0;                                 /* gross/klein   */
+            if (!mod_mount_(d1) && !mod_call(d1, IFSM_NAMEPATH))
+                cpy(ireq.path2, ireq.path, IFS_PATHLEN);
+        }
+    }
+    if (kf_upath(usel, p2, &d, ireq.path) || !ISMOD(d) || (d1 >= 0 && d1 != d)) {
+        ifs_orig[0] = 0;
+        return FAPI_ERROR;
+    }
+    vol_lock(d);
+    if (!mod_mount_(d)) {
+        ifs_mark(d);
+        ireq.n = (unsigned short)op;
+        ireq.result = (unsigned short)IFS_ERR;
+        cpy(ireq.de.name, ifs_orig, IFS_NAMELEN);
+        mod_call(d, IFSM_LINK);
+    } else {
+        ireq.status = 1;
+        ireq.result = (unsigned short)IFS_ERR;
+    }
+    ifs_orig[0] = 0;
+    return lnk_rc();
 }
 
 /* Platz fuer eine leere Datei moeglichst am Stueck vorbereiten (DosNewSize,

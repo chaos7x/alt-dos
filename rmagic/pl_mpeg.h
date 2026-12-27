@@ -1406,15 +1406,20 @@ size_t plm_buffer_tell(plm_buffer_t *self) {
 
 void plm_buffer_discard_read_bytes(plm_buffer_t *self) {
 	size_t byte_pos = self->bit_index >> 3;
+	// Nach plm_buffer_signal_end wandert die gemerkte Gesamtlaenge mit; sonst
+	// gilt der Rest nie als zu Ende, und das letzte Bild kommt nicht mehr
+	int end = self->mode == PLM_BUFFER_MODE_RING && self->total_size != 0 && self->total_size == self->length;
 	if (byte_pos >= self->length) {
 		self->bit_index = 0;
 		self->length = 0;
+		if (end) self->has_ended = TRUE;
 	}
 	else if (byte_pos > 0) {
 		memmove(self->bytes, self->bytes + byte_pos, self->length - byte_pos);
 		self->bit_index -= byte_pos << 3;
 		self->length -= byte_pos;
 	}
+	if (end) self->total_size = self->length;
 }
 
 #ifndef PLM_NO_STDIO
@@ -2524,6 +2529,12 @@ int plm_video_decode_sequence_header(plm_video_t *self) {
 	self->mb_width = (self->width + 15) >> 4;
 	self->mb_height = (self->height + 15) >> 4;
 	self->mb_size = self->mb_width * self->mb_height;
+
+	// AT-DOS: RMAGIC.EXE hat je Film 1,5 MB, Platz fuer die Puffer muss bleiben
+	if (self->mb_size > 900) {
+		self->width = self->height = 0;
+		return FALSE;
+	}
 
 	self->luma_width = self->mb_width << 4;
 	self->luma_height = self->mb_height << 4;

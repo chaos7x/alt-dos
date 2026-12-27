@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_addons.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AT-DOS 6 Setup - Zusatz-Programme"
+msgstr "AT-DOS 6 Setup - Add-on programs"
+
+msgid "EINGABE=Weiter"
+msgstr "ENTER=Continue"
+
+msgid "LEERTASTE=Auswählen  A=Alle  EINGABE=Weiter  ESC=Ohne  F3=Beenden"
+msgstr "SPACE=Select  A=All  ENTER=Continue  ESC=None  F3=Quit"
+
+msgid "Welche Zusatz-Programme sollen auf die Festplatte?"
+msgstr "Which add-on programs do you want to install?"
+
+msgid "Sie sind frei und laufen in der DOS-Box. √ = schon eingerichtet."
+msgstr "They are free and run in the DOS box. √ = already installed."
+
+msgid "Später nachholen: \\ZUSATZ\\ADDONS auf der Setup-CD aufrufen."
+msgstr "To do this later: run \\ZUSATZ\\ADDONS on the Setup CD."
+
+msgid "Ausgewählt:"
+msgstr "Selected:"
+
+msgid "Benötigt (KB):"
+msgstr "Needed (KB):"
+
+msgid "Frei (KB):"
+msgstr "Free (KB):"
+
+msgid "So viel Platz ist nicht frei - bitte weniger auswählen."
+msgstr "Not enough free space - please select less."
+
+msgid "Kopiere "
+msgstr "Copying "
+
+msgid "F3=Beenden"
+msgstr "F3=Quit"
+
+msgid "Die Zusatz-Programme werden kopiert."
+msgstr "Copying the add-on programs."
+
+msgid "EINGABE=Wiederholen  ESC=Überspringen  F3=Beenden"
+msgstr "ENTER=Retry  ESC=Skip  F3=Quit"
+
+msgid "Fehler beim Kopieren von"
+msgstr "Error copying"
+
+msgid "Ist die CD noch im Laufwerk und das Ziel nicht voll?"
+msgstr "Is the CD in the drive and the target not full?"
+
+msgid "\r\n\r\nREM ReelMagic (MPEG-Karte) in den DOS-Boxen, Zusatzpaket \\RMAGIC\r\n"
+msgstr "\r\n\r\nREM ReelMagic (MPEG card) in the DOS boxes, add-on \\RMAGIC\r\n"
+
+msgid "VRMAGIC.SYS konnte nicht in die CONFIG.SYS eingetragen werden."
+msgstr "VRMAGIC.SYS could not be added to CONFIG.SYS."
+
+msgid "EINGABE=Weiter  F3=Beenden"
+msgstr "ENTER=Continue  F3=Quit"
+
+msgid "Auf welches Laufwerk sollen die Zusatz-Programme?"
+msgstr "Which drive should the add-on programs go to?"
+
+msgid "Richtet Zusatz-Programme von der Setup-CD ein (Auswahlmenü).\r\n\r\nADDONS [Ziel:]\r\n\r\n  Ziel  Laufwerk mit AT-DOS (Vorgabe: wird gesucht)\r\n"
+msgstr "Installs add-on programs from the Setup CD (menu).\r\n\r\nADDONS [drive:]\r\n\r\n  drive  drive with AT-DOS (default: found by itself)\r\n"
+
+msgid "Auf der CD sind keine Zusatz-Programme (\\ZUSATZ\\ADDONS.LST fehlt)."
+msgstr "No add-on programs on the CD (\\ZUSATZ\\ADDONS.LST is missing)."
+
+msgid "Kein eingerichtetes AT-DOS gefunden - bitte erst AT-DOS einrichten."
+msgstr "No installed AT-DOS found - please install AT-DOS first."
+
+msgid "Die Auswahl konnte nicht gespeichert werden."
+msgstr "The selection could not be saved."
+
+msgid "Fertig, aber nicht alles ließ sich einrichten."
+msgstr "Done, but not everything was installed."
+
+msgid "Die Zusatz-Programme sind eingerichtet."
+msgstr "The add-on programs are installed."
+
+msgid "Sie liegen in \\ZUSATZ; was wozu da ist, steht dort in LIESMICH.TXT."
+msgstr "They are in \\ZUSATZ; README.TXT there says what each one is for."
+
+msgid "Die ReelMagic-Karte (\\RMAGIC) ist nach dem nächsten Neustart da."
+msgstr "The ReelMagic card (\\RMAGIC) is there after the next restart."

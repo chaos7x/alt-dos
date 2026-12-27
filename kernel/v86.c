@@ -7090,6 +7090,21 @@ static int dp_more(struct v86_frame *f, int t)
     return io_trap(t, p) || (op & 1 && io_trap(t, p + 1));
 }
 
+/* Eine Box, die pausenlos Ports abfragt oder Dienste ruft, steckt fast nur
+   im Monitor: der Takt trifft dann den Kernel, preempt() (kernel.c) kommt
+   kaum dran, und alle anderen warten bis zu Sekunden (Return to Zork fragt
+   die ReelMagic-Karte ab). Daher vor dem Bearbeiten einer Falle dasselbe
+   pruefen, hoechstens einmal je Takt bzw. wenn jemand geweckt wurde.
+   Nur bei #GP: CR2 eines #PF ueberlebte den Wechsel nicht. */
+static void box_due(struct v86_frame *f)
+{
+    static unsigned char last;
+    if (f->vec != 13 || (!resched_req && last == (unsigned char)ticks))
+        return;
+    last = (unsigned char)ticks;
+    kf_box_ctl(BOX_DUE, 0);
+}
+
 unsigned __far dpmi_trap(struct v86_frame *f)
 {
     int t = current;
@@ -7109,6 +7124,7 @@ unsigned __far dpmi_trap(struct v86_frame *f)
     }
     pvi_in(&f->r, t);
     enable_ints();
+    box_due(f);
     rc = dp_trap(f, t);
     if (f->vec == 13 && !f->err)                /* gleich die naechste   */
         for (k = 0; rc == 0 && k < 4 && dp_on[t] && dp_more(f, t); k++)
@@ -7601,6 +7617,8 @@ unsigned __far v86_exc(struct v86_frame *f)
     }
     trace((unsigned)f->vec, (unsigned)f->r.cs, (unsigned)f->r.eip, (unsigned)f->eax);
     enable_ints();                      /* Kernel laeuft mit Interrupts  */
+    if (t >= 0)
+        box_due(f);
     rc = monitor(f, t);
     if (rc == 1) {                      /* Abbruch: Vektoren fuer die Spur */
         trc_ivt[0] = ((unsigned long)rd16(0, 0x22) << 16) | rd16(0, 0x20);

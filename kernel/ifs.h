@@ -116,6 +116,9 @@ void __far mod_refit(int drive, int m);  /* modfs.c: nach vol_reset Module frage
 void __far mount_mods(void);           /* blkmnt.c */
 extern int floppy_lazy;
 
+void __far ifs_mark(int d);             /* fat.c: vor dem Schreiben */
+unsigned __far lnk_fapi(unsigned usel, unsigned op, unsigned p1, unsigned p2);  /* modfs.c */
+int __far mod_same(int d, const char *canon, int wr);
 int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *drv);
 void __far vol_move(int from, int to);
 /* Namensgedaechtnis (fat.c, Unicode Stufe 1): CP437-Name <- UCS-2 */

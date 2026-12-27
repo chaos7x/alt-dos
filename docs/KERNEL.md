@@ -319,6 +319,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   temporäre Dateien (Pipes laufen im Kernel) – gedacht für DOS-Box/
   Compiler.
 
+- `kernel/env.c` (KTEXT4, 27.12.2026): Umgebungsvariablen (`env_find`,
+  `env_set`, `ENVP` in kern.h) aus dem vollen ersten Segment herausgelöst,
+  danach dort 600 Byte frei.
 - Zeitscheibe: `fapi_dispatch` ruft nach jedem FAPI-Aufruf
   `schedule_next()`, wenn die Scheibe (`SLICE`, 50 ms seit `slice_start`)
   um ist oder Strg+C/Alt+Esc/Neustart anstehen. So bleiben Strg+C und der
@@ -328,7 +331,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   prüft nach dem EOI, ob der unterbrochene Code in Ring 3 lief (CS-Bits
   0–1 im Rahmen); nur dann pusha/es, CLD, `preempt()` (kernel.c): bei
   abgelaufener Scheibe oder Strg+C/Alt+Esc/Neustart/resched_req
-  `schedule_next()` – wie beim FAPI-Rücksprung. Begründung: ein Task in
+  `schedule_next()` – wie beim FAPI-Rücksprung. DOS-Boxen, die fast nur im
+  Monitor stecken (enge Schleife über einen Port), trifft der Takt kaum in
+  Ring 3: `box_due` (v86.c, 27.12.2026) prüft dasselbe bei jedem #GP,
+  höchstens einmal je Takt (`BOX_DUE`). Begründung: ein Task in
   Ring 3 hält nie die Kernelsperre, alle anderen stehen an normalen
   Wartepunkten, also braucht der 16-Bit-Kernel keine Wiedereintritts-
   festigkeit (Kernel wird nie unterbrochen, wie OS/2 1.x). Der

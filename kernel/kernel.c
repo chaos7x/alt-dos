@@ -1629,85 +1629,7 @@ static int box_reuse(const char *cmd, int s)
    Kernelsegment, dahinter die Systemumgebung (t < 0): COMSPEC und SET= aus
    CONFIG.SYS. Ein neues Programm erbt die Umgebung seines Aufrufers. */
 unsigned env_sel;
-
-/* Umgebung von t: Systemumgebung (t < 0) im Segment env_sel, sonst im
-   Taskbereich (6.5 Stufe 5b) */
-#define ENVP(t) ((t) < 0 ? (char __far *)MK_FP(env_sel, 0) : \
-                           (char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV))
-
-/* Laenge des belegten Teils (ohne die abschliessende Null) */
-static unsigned env_used(int t)
-{
-    char __far *e = ENVP(t);
-    unsigned n = 0;
-    while (e[n] && n < FAPI_ENVSIZE - 1)
-        while (e[n++] && n < FAPI_ENVSIZE - 1)
-            ;
-    return n;
-}
-
-/* Eintrag zu name (Laenge nl, Grossbuchstaben) suchen -> Offset im Block */
-static int env_find(int t, const char *name, unsigned nl)
-{
-    char __far *e = ENVP(t);
-    unsigned i = 0, k;
-    while (e[i]) {
-        for (k = 0; k < nl && e[i + k] == name[k]; k++)
-            ;
-        if (k == nl && e[i + k] == '=')
-            return (int)i;
-        while (e[i++])
-            ;
-    }
-    return -1;
-}
-
-/* "NAME=WERT" setzen; leerer Wert loescht. 0 = ok, -1 Format, -2 voll */
-static int env_set(int t, const char *entry)
-{
-    static char name[64];
-    char __far *e = ENVP(t);
-    unsigned nl, used, len, i;
-    int at;
-
-    for (nl = 0; entry[nl] && entry[nl] != '=' && nl < sizeof(name) - 1; nl++)
-        name[nl] = up(entry[nl]);
-    while (nl > 0 && name[nl - 1] == ' ')
-        nl--;
-    if (nl == 0 || entry[nl] != '=' && entry[nl] != ' ')
-        return -1;
-    while (*entry && *entry != '=')
-        entry++;
-    if (!*entry)
-        return -1;
-    entry++;
-    at = env_find(t, name, nl);
-    used = env_used(t);
-    if (at >= 0) {                      /* alten Eintrag entfernen       */
-        for (len = 0; e[at + len]; len++)
-            ;
-        len++;
-        for (i = (unsigned)at; i + len <= used; i++)
-            e[i] = e[i + len];
-        used -= len;
-        e[used] = 0;
-    }
-    for (len = 0; entry[len]; len++)
-        ;
-    if (len == 0)
-        return 0;                       /* nur loeschen                  */
-    if (used + nl + 1 + len + 2 > FAPI_ENVSIZE)
-        return -2;
-    for (i = 0; i < nl; i++)
-        e[used++] = name[i];
-    e[used++] = '=';
-    for (i = 0; i < len; i++)
-        e[used++] = entry[i];
-    e[used++] = 0;
-    e[used] = 0;
-    return 0;
-}
-int __far kf_env_set(const char *e) { return env_set(-1, e); }   /* cfgboot.c */
+/* ENVP: kern.h; env_find, env_set: env.c (KTEXT4) */
 
 /* DMABUF + Kontext je Platz (Phase 6), auch fuer Threads */
 static void dmab_new(int t)
@@ -2265,7 +2187,7 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
 int klock = -1;                         /* Inhaber, -1 = frei            */
 unsigned klock_depth;
 static volatile unsigned char run_flag; /* ProcRun hat jemanden geweckt  */
-static volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
+volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
 /* zuletzt von einem Treiber geweckter Task (ProcRun): kommt beim naechsten
    Wechsel zuerst dran - sonst wartete ein Plattenauftrag je Sektor, bis
    alle Rechner ihre ganze Scheibe hatten (XCOPY neben zwei rechnenden
@@ -2615,13 +2537,16 @@ static void sched_in(int keep)
 {
     int n, t, any, b;
     unsigned bp, p;
-    unsigned long now;
+    unsigned long now, bs;
     unsigned f;
     struct task *tk;
 
     resched_req = 0;
-    if (current >= 0 && task[current].state != T_FREE && slice_start)
-        task[current].cpu += get_ticks() - slice_start;     /* PS/TOP */
+    if (current >= 0) {
+        if (task[current].state != T_FREE && slice_start)
+            task[current].cpu += get_ticks() - slice_start; /* PS/TOP */
+        task[current].seen = get_ticks();       /* lief bis eben          */
+    }
     if (keep != 1 && current >= 0 && klock == current) {
         task[current].want_lock = 1;    /* abgeben, spaeter zurueck      */
         task[current].lock_depth = (unsigned char)klock_depth;
@@ -2662,10 +2587,14 @@ static void sched_in(int keep)
         any = 0;
         /* 6.5 Stufe 7: bereit ist, wer laufen kann; davon der mit der
            hoechsten Prioritaet (Klasse << 5 | Stufe), bei gleicher der
-           von einem Treiber eben Geweckte, sonst reihum. Wer 3 s bereit
-           war, ohne dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
+           von einem Treiber eben Geweckte, sonst wer am laengsten wartet,
+           sonst reihum (reihum allein reicht nicht: jeder kurz geweckte
+           Thread verschob den Anfang, eine rechnende DOS-Box kam so immer
+           wieder vor ihrem Nachbarn dran). Wer 3 s bereit war, ohne
+           dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
         b = -1;
         bp = 0;
+        bs = 0;
         t = current < 0 || current >= task_top ? task_top - 1 : current;
         for (n = 1; n <= task_top; n++) {
             if (++t >= task_top)
@@ -2691,9 +2620,10 @@ static void sched_in(int keep)
             if (lock_wait(t))
                 continue;               /* ... auf Laufwerk/Treiber      */
             p = now - tk->seen >= 300 ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
-            if (p > bp || b < 0) {
+            if (p > bp || b < 0 || (p == bp && tk->seen < bs)) {
                 b = t;
                 bp = p;
+                bs = tk->seen;
             }
         }
         if (b >= 0) {
@@ -3868,7 +3798,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         if ((t = dev_name(canon)) != 0)
             return dev_open(t);
-        if ((a2 & 3) ? in_use(d, canon, 0) : open_for_write(d, canon))
+        if (((a2 & 3) ? in_use(d, canon, 0) : open_for_write(d, canon)) ||
+            mod_same(d, canon, a2 & 3))
             return FAPI_ERR_INUSE;
         k = of_alloc();
         if (k < 0)
@@ -3900,7 +3831,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return dev_open(t);
         if (res_name(canon))
             return FAPI_ERR_DENIED;             /* CON, COM5 ... als Datei */
-        if (in_use(d, canon, 0))
+        if (in_use(d, canon, 0) || mod_same(d, canon, 1))
             return FAPI_ERR_INUSE;
         k = of_alloc();
         if (k < 0)
@@ -3978,7 +3909,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (user_str(usel, a1, buf, sizeof(buf)) ||
             resolve(current, buf, &d, canon))
             return FAPI_ERROR;
-        if (fn != FAPI_MKDIR && in_use(d, canon, fn == FAPI_RMDIR))
+        if (fn != FAPI_MKDIR && (in_use(d, canon, fn == FAPI_RMDIR) ||
+                                 fn == FAPI_DELETE && mod_same(d, canon, 1)))
             return FAPI_ERR_INUSE;
         if (fn == FAPI_MKDIR && res_name(canon))
             return FAPI_ERR_DENIED;
@@ -4678,6 +4610,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         de.sname[0] = 0;                        /* IFS-Module kennen es nicht */
         if (resolve(current, buf, &d, canon) || ifs_readdir(d, canon, a2, &de))
             return FAPI_ERROR;
+        if (usel == KDATA)
+            de.attr &= ~DIRA_LINK;              /* DOS-Box: unbekannt    */
         if (!ln && de.sname[0])                 /* altes Programm: 8.3   */
             scopy(de.name, de.sname, sizeof(de.sname));
         far_copy(usel, a1, KDATA, (unsigned)&de, dl);
@@ -5054,6 +4988,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return ufs_fapi(usel, a1, a2, a3);
     case FAPI_NBQ:                              /* NetBIOS der Boxen (nbq.c) */
         return nbq_fapi(usel, a1, a2, a3);
+    case FAPI_LINK:                             /* Links (modfs.c)        */
+        return lnk_fapi(usel, a1, a2, a3);
     case FAPI_SEM:                              /* Semaphoren (sem.c)     */
         return sem_fapi(usel, a1, a2, a3);
     case FAPI_SHRSEG:                           /* gemeinsame Segmente    */
@@ -5255,6 +5191,11 @@ int box_ctl(unsigned op, unsigned a)
             run_flag = 1;               /* gleich umschalten, nicht erst  */
             resched_req = 1;            /* zum naechsten Takt             */
         }
+        return 0;
+    case BOX_DUE:
+        tmr_poll();                     /* wie preempt()                 */
+        if (resched_req || get_ticks() - slice_start >= SLICE)
+            schedule_next();
         return 0;
     case BOX_READ: {                    /* Sektor a des Startabbilds     */
         int r;
@@ -7391,6 +7332,17 @@ static void set_orig(const char *p)
         ifs_orig[k] = b[k];
     ifs_orig[k] = 0;
 }
+/* Pfad eines Programms fuer modfs.c: Text nach out; mit d aufgeloest,
+   letzter Teil in Originalschreibung nach ifs_orig */
+int __far kf_upath(unsigned usel, unsigned off, int *d, char *out)
+{
+    if (user_str(usel, off, d ? fi_buf : out, IFS_PATHLEN))
+        return -1;
+    if (!d)
+        return 0;
+    set_orig(fi_buf);
+    return resolve(current, fi_buf, d, out);
+}
 char protshell[FAPI_ARGLEN] = "CMD.EXE /P";   /* PROTSHELL=   */
 
 
@@ -7441,8 +7393,6 @@ static unsigned __far kt_cp_idx(unsigned cp) { return cp_idx(cp); }
 static void __far kt_dcwd_clear(int t) { dcwd_clear(t); }
 static unsigned long __far kt_desc_base(const struct desc __far *d) { return desc_base(d); }
 static void __far kt_enable_ints(void) { enable_ints(); }
-static int __far kt_env_find(int t, const char *n, unsigned l) { return env_find(t, n, l); }
-static int __far kt_env_set(int t, const char *e) { return env_set(t, e); }
 static void __far kt_fscopy(char __far *d, const char __far *x, unsigned m) { fscopy(d, x, m); }
 static unsigned __far kt_inb(unsigned p) { return inb(p); }
 static unsigned __far kt_kseg_alloc(unsigned long b) { return kseg_alloc(b); }
@@ -7480,8 +7430,6 @@ static void __far kt_kstk_init(void)
 #define dcwd_clear kt_dcwd_clear
 #define desc_base kt_desc_base
 #define enable_ints kt_enable_ints
-#define env_find kt_env_find
-#define env_set kt_env_set
 #define fscopy kt_fscopy
 #define inb kt_inb
 #define kseg_alloc kt_kseg_alloc

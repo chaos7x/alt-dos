@@ -326,7 +326,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Neues Zubehör (6.8, 26.12.2026, eigene Programme, Setup-Diskette 3,
   `docs/GUI-NATIV.md` „Zubehör 6.8“): Zeichentabelle (`CHARMAP.EXE`),
   Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`), Solitär
-  (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM),
+  (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM,
+  seit 27.12.2026 auch SSH und Telnet mit gespeicherten Verbindungen),
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
   Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
   Tastenkürzel abspielen), Objekt-Manager (`PACKAGER.EXE`, eine Datei oder
@@ -667,7 +668,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Verzeichnisse, Zeiten in UTC über `TZ`, `/RO`, `/UID:n /GID:n`;
   `docs/EXT-SCHREIBEN.md`), ext3 schreibend mit Journal (eine
   Transaktion je Auftrag, Datenmodus `ordered`, Linux spielt sie nach),
-  ext4 nur lesend – ein offenes Journal
+  ext4 nur lesend; symbolischen Links folgt es seit 6.8, auf ext2/ext3
+  lassen sich harte und symbolische anlegen (FM, `DosSymLink`), DIR
+  zeigt `<SYMLINK>` mit dem Ziel – ein offenes Journal
   nach einem Absturz unter Linux spielt das Modul beim Einhängen nach, `IFS=EXFAT.IFS` exFAT
   auf Platten und USB-Sticks (FAT-Ketten und zusammenhängende Dateien,
   Bitmap, Eintragssätze mit Prüfsumme und NameHash) – Namen in der
@@ -1724,7 +1727,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Laufwerk, versteckte und System-Dateien wie bei mc ab Werk sichtbar
   (Alt+. schaltet sie ab und wieder an), Strg+O zeigt den Bildschirm der Sitzung, Befehlszeile unten
   (Tippen, Eingabe; Strg+Eingabe übernimmt den Namen), Maus (auch die
-  Knöpfe in den Dialogen), lange Namen
+  Knöpfe in den Dialogen), lange Namen; seit 6.8 Menüleiste (F9, Alt,
+  Maus), Sortieren mit Strg+F3–F7, Strg+U tauscht die Fenster, ░
+  kennzeichnet versteckte und System-Dateien, eingehängte Laufwerke
+  (MOUNT=, JOIN) sind vor Löschen und Verschieben geschützt, Links auf
+  ext2/ext3 anlegen und verfolgen
 - ANSI wie bei OS/2 fest in der Bildschirmausgabe (kein ANSI.SYS nötig):
   Cursor, Löschen, Farben; `ANSI [ON|OFF]` je Sitzung
 - Leere Disketten- und CD-Laufwerke melden „Laufwerk nicht bereit - keine
@@ -2501,6 +2508,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 115 | NetBIOS-Brücke (6.6) (intern) | `FAPI_NBQ` 73h, nur für den Dienst `NETBIOS.EXE`: BX = `NBQ_REG` 1 (anmelden, ein Prozess) / `NBQ_GET` 2 (nächsten Auftrag holen, wartet `timeout` ms ohne Kernelsperre; `NBQF_GONE` = Box beendet) / `NBQ_XFER` 3 (`len` Byte Box-Speicher bei `lin` <-> DX:`off`, `dir` 1 = in die Box) / `NBQ_DONE` 4 (NCB zurück in die Box, wartende Box läuft weiter) / `NBQ_DEL` 5, CX = `struct fapi_nbq` (Auftrag, Box, NCB-Kopie 64 Byte) → 0, FAPI_ERR_INUSE, FAPI_ERR_TIMEOUT, FAPI_ERR_INTR. Box-Seite: Modul ruft `VS_NBQ` (`NBQ_POST` mit BX für POST/`NBQ_WAIT`/`NBQ_GONE`/`NBQ_PROG`), `docs/NETBIOS-BOX.md` |
 | 116 | DosQFileInfo/DosSetFileInfo (6.7) | `FAPI_FHINFO` 74h, Datei-Info über das Handle (wie OS/2): BX = Handle, CX = `struct fapi_fhinfo` (`mask`, `attr`, `date`, `time` im FAT-Format, `size`), DX = 0 abfragen (Datum aus dem Verzeichnis bzw. das schon gesetzte, jetzige Größe) / 1 setzen (`mask` 1 Attribut, 2 Datum/Uhrzeit; das Dateisystem trägt es beim Schließen ein) → 0, FAPI_ERROR (kein Datei-Handle) |
 | 117 | DosCWait (6.7) | `FAPI_CWAIT` 75h, auf ein Kind warten (wie OS/2): BX = `struct fapi_cwait` (`pid` 0 = irgendeins, sonst PID; zurück `pid` und `rcab` = Rückgabewert, Bit 8 vom System abgebrochen), CX = 0 warten / `CW_NOWAIT` 1 → 0, FAPI_ERR_AGAIN (läuft noch), FAPI_ERR_INTR, FAPI_ERROR (kein solches Kind). Nur Kinder aus `DosExecPgm` mit `EXEC_BG`/`EXEC_DETACH` \| `EXEC_PID`; ohne Kernelsperre |
+| 118 | DosHardLink/DosSymLink/DosReadLink/DosLinkCaps (6.8) | `FAPI_LINK` 76h, Links auf ext2/ext3: BX = `LNK_HARD` 1 (CX = vorhandene Datei, DX = neuer Name) / `LNK_SYM` 2 (CX = Ziel, relativ zum Ort des Links oder absolut auf demselben Laufwerk, DX = neuer Name) / `LNK_READ` 3 (CX = Link, DX = Puffer `FAPI_PATHLEN` → Ziel) / `LNK_CAPS` 4 (CX = Pfad → Bits `LNKC_HARD` 1, `LNKC_SYM` 2: was sich dort anlegen lässt). DosFindEntry meldet Links mit `DIRA_LINK` (40h). Einzelheiten `docs/EXT-SCHREIBEN.md` „Links“ |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe/DosQNmPipeState | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`), 7 (6.8) Betriebsart setzen und alles über die Instanz abfragen (DX = `struct fapi_npstate`: nicht warten, Nachrichten als Bytestrom lesen, Vorgabefrist, Seite, Instanzen, Zustand). Seit 6.8 bei 0 außerdem DX \| 2 nur zum Diener, \| 4 nur zum Kunden, Bits 8–15 Höchstzahl der Instanzen. Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms. |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |
@@ -3202,10 +3210,50 @@ den AT-DOS-Releases und nie das neueste. Es entsteht über den Workflow
 anlegen und ihn mit `zusatz-2` starten, Vorhandenes überschreibt er nicht.
 
 Im Repository liegt nur die Liste mit Prüfsummen, kein fremdes Programm; die
-CD gehört nicht zu den Setup-Disketten und nicht zum normalen Bau. Neue
+CD gehört nicht zu den Setup-Disketten. Neue
 Programme nur, wenn sie in der Box laufen, der Quelltext beiliegt und die
 Lizenz die Weitergabe erlaubt (kein GPL-3-only, kein DOS4GW).
 `tools/mkiso.py` legt dafür ohne `--boot` eine reine Daten-CD an.
+
+## Zusatz-Programme auf der Setup-CD
+
+Seit 27.12.2026 (6.8, Wunsch des Nutzers: „Auswahl-Menü um Setup“) liegen
+dieselben 22 Programme und das ReelMagic-Paket (`docs/REELMAGIC.md`) auch auf
+`atdos-cd.iso`, im Verzeichnis `\ZUSATZ`. Die Setup-Disketten bleiben ohne.
+Das Auswahlmenü ist `\ZUSATZ\ADDONS.EXE` (`apps/task_addons.c`), nur auf der
+CD; SETUP ruft es auf:
+
+- **Neu einrichten oder aktualisieren:** vor „Setup ist bereit“ kommt eine
+  Liste zum Ankreuzen (nach Gruppen, Größe je Programm, benötigter und freier
+  Platz; nichts vorgewählt). `ADDONS X: /PICK` legt die Auswahl als
+  `X:\ADDONS.SEL` ab, nach den Dateien von AT-DOS kopiert `ADDONS X: /COPY`
+  und löscht sie. Bis dahin ist keine weitere Eingabe nötig.
+- **AT-DOS ist schon auf der Platte:** nach der Begrüßung fragt SETUP erst,
+  was geschehen soll: AT-DOS einrichten oder aktualisieren, nur
+  Zusatz-Programme, Computer neu starten (`cd_menu`).
+- **Im laufenden System:** `D:\ZUSATZ\ADDONS` (Laufwerk der CD). Das Ziel
+  sucht es selbst und fragt nur bei mehreren Laufwerken mit AT-DOS.
+
+Ziel ist `\ZUSATZ\NAME`, bei ReelMagic wie mit dessen `INSTALL` `\RMAGIC`,
+`\DOS\SYSTEM\VRMAGIC.SYS` und eine Zeile in der `CONFIG.SYS`. LYNX und LINKS
+nehmen den Packet-Treiber NE2000 mit. Was schon da ist, hat einen Haken, wird
+aber nicht vorgewählt (Spielstände und Einstellungen würden überschrieben);
+nur ReelMagic ist dann vorgewählt, weil der Treiber zum Kernel passen muss.
+
+Gebaut wird `\ZUSATZ` von `tools/mkzusatz.py --setup`: Programme, Quelltexte
+(`\ZUSATZ\QUELLEN`), `LIESMICH.TXT`/`README.TXT` und die Liste `ADDONS.LST`
+(Gruppen und englische Titel in `GRUPPEN`). build.sh nimmt nur Pakete, die in
+`build/zusatz` liegen; `ZUSATZ=1 ./build.sh` lädt fehlende, `ZUSATZ=0` lässt
+alles weg. Die CI lädt mit Zwischenspeicher. Fehlt ein Paket oder stimmt seine
+Prüfsumme nicht, baut die CD ohne die FreeDOS-Programme weiter (nur
+ReelMagic) und der Lauf zeigt eine Warnung. Die CD ist damit rund 112 MB groß
+(vorher 9), knapp die Hälfte davon Quelltexte.
+
+Geprüft in QEMU: leere Platte mit FAT und HPFS, deutsch und englisch (alle 23
+Pakete), Inhalte gegen die CD verglichen, `fsck.fat` und `hpfsck.py` sauber,
+NetHack von der Platte; nachträglich über das Menü; Aktualisieren mit
+Umwandlung in HPFS; Diskette 1 mit CD; zu wenig Platz; CD ohne die
+FreeDOS-Programme. Reine Programmlogik, daher ohne 86Box.
 
 ## Start von Festplatte
 

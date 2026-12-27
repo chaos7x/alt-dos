@@ -30,7 +30,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[CLIPBRD|Clipboard Viewer]] :: contents of the clipboard
 [[PACKAGER|Object Packager]] :: put files into documents
 [[RECORDER|Recorder]] :: record keys and mouse
-[[TERMINAL|Terminal]] :: serial connection and modem
+[[TERMINAL|Terminal]] :: SSH, Telnet, serial connection and modem
 
 == Sound and video
 [[MEDIA|Media Player]] :: video, sound and MIDI
