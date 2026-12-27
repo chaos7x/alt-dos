@@ -296,6 +296,7 @@ struct boxdat {
 typedef char boxdat_chk[sizeof(struct boxdat) <= BOXDAT_SIZE ? 1 : -1];
 /* Variable statt Konstante: die Adresse eines Feldes hinter einem
    konstanten Fernzeiger faltet Watcom zu einer nahen Zahl (W101) */
+unsigned __far box_envini(int t, char __far *d, unsigned max);   /* boxld.c */
 static struct boxdat __far *bd_p = (struct boxdat __far *)MK_FP(BOXDAT, 0);
 #define pf_buf   (bd_p->pf_buf)
 #define dp_patch (bd_p->dp_patch)
@@ -2961,6 +2962,11 @@ static void svc(int n, struct v86_frame *f, int t)
         else if (AH == 0x17) {                  /* EMS-Grenze (BX KB, DOSBOX.INI) */
             unsigned pg = BX >> 4;
             ems_lim[t] = (pg > 2048 ? 2048 : pg) + 1;   /* bis 32 MB */
+        } else if (AH == 0x32) {                /* BOXINI= des Aufrufers: */
+            unsigned n2 = box_envini(t, pf_buf, 400);   /* Zeilen nach   */
+            for (i = 0; i <= n2; i++)           /* ES:DI, AX = Laenge    */
+                wr8((unsigned)f->r.es, DI + i, pf_buf[i]);
+            AX = n2;
         } else if (AH == 0x18)                  /* Hilfen an (BL Bits 0-2) */
             box_hk[t] = (unsigned char)((~BX & 15) | (BX & (HK_ADLIB | HK_HWT)) |
                                         (BX & 64 ? 0 : HK_NOSHR));

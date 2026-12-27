@@ -17,7 +17,7 @@
 #include "task.h"
 #include "k2.h"
 
-extern int sys_drive;
+extern int sys_drive, current;
 extern unsigned box_kb;                 /* RMSIZE= (kernel.c)            */
 extern unsigned char lcm_psp[256];      /* Kontext je Task (kern_ctx)    */
 extern struct ifs_file box_img[NBOX];
@@ -27,6 +27,7 @@ extern char dl_sp[IFS_PATHLEN + 2], lm_p[32];           /* Kontext       */
 extern char ld_a[FAPI_ARGLEN], ld_keep[FAPI_ARGLEN];
 extern unsigned char park_owner[NBOX];
 extern unsigned char ems_nf[];
+extern unsigned box_rm[NBOX], ini_kb;   /* RMSIZE= je Box (kernel.c)    */
 
 void __far kf_tss_init(int t, unsigned long cr3);       /* kernel.c */
 void __far kf_task_end(int t);
@@ -153,6 +154,37 @@ static const char __far *ini_val(const char __far *l)
     return l;
 }
 
+/* Einstellungen eines einzelnen Starts (6.8): Variable BOXINI= des Aufrufers,
+   dieselben Schluessel wie in der DOSBOX.INI, durch Leerzeichen getrennt
+   ("XMS_MEMORY_LIMIT=1024 SHARE=OFF"). So reichen CONHOST und CMD eine PIF-
+   Datei weiter; gilt vor [*] und [NAME.EXT]. Nach d (bis max - 1 Zeichen,
+   Zeilen mit LF), t < 0: Systemumgebung gibt es dafuer nicht -> Laenge */
+#define ENVINI_MAX 400
+unsigned __far box_envini(int t, char __far *d, unsigned max)
+{
+    const char __far *e;
+    unsigned n = 0;
+    if (t >= 0 && !boot_f5) {
+        e = (const char __far *)MK_FP(TD_SEL(PR(t)), TD_ENV);
+        while (*e && !ini_key(e, "BOXINI"))
+            while (*e++)
+                ;
+        if (*e)
+            for (e = ini_val(e); *e && n < max - 1; e++)
+                d[n++] = *e == ' ' ? '\n' : *e;
+    }
+    d[n] = 0;
+    return n;
+}
+
+static unsigned ini_num(const char __far *w)
+{
+    unsigned n = 0;
+    for (; *w >= '0' && *w <= '9' && n < 6000; w++)
+        n = n * 10 + (*w - '0');
+    return n;
+}
+
 static int ini_noframe(void)
 {
     struct ifs_file f;
@@ -162,17 +194,26 @@ static int ini_noframe(void)
     const char __far *l;
     const char __far *w;
 
-    int iown = 0;
+    int iown = 0, kown = 0;
+    unsigned fe;                        /* Ende der Datei, dann BOXINI=  */
     ini_img[0] = 0;
-    if (boot_f5 || ifs_open(sys_drive, "\\DOS\\MDOS\\DOSBOX.INI", &f) || !(sel = kseg_alloc(4096)))
+    ini_kb = box_kb;
+    if (boot_f5 || !(sel = kseg_alloc(4096 + ENVINI_MAX)))
         return 0;
-    n = f.size > 4095 ? 4095 : (unsigned)f.size;
     b = MK_FP(sel, 0);
-    if (ifs_read(&f, 0, sel, 0, n) != (int)n)
-        n = 0;
-    b[n] = 0;
+    n = 0;
+    if (!ifs_open(sys_drive, "\\DOS\\MDOS\\DOSBOX.INI", &f)) {
+        n = f.size > 4095 ? 4095 : (unsigned)f.size;
+        if (ifs_read(&f, 0, sel, 0, n) != (int)n)
+            n = 0;
+    }
+    b[n++] = '\n';
+    fe = n;
+    n += box_envini(current, b + n, ENVINI_MAX);
     for (i = 0; i < n; ) {
         l = b + i;
+        if (i >= fe)
+            sec = 2;                    /* wie der eigene Abschnitt      */
         while (i < n && b[i] != '\r' && b[i] != '\n')
             i++;
         b[i] = 0;                       /* Zeile abschliessen          */
@@ -201,6 +242,14 @@ static int ini_noframe(void)
                     ini_img[k] = (char)up(w[k]);
                 ini_img[k] = 0;
                 iown = sec == 2;
+            }
+            continue;
+        }
+        if (ini_key(l, "RMSIZE")) {         /* konventioneller Speicher  */
+            k = ini_num(ini_val(l));        /* (nie mehr als CONFIG.SYS) */
+            if (k >= 256 && k <= box_kb && (sec == 2 || !kown)) {
+                ini_kb = k;
+                kown = sec == 2;
             }
             continue;
         }
@@ -242,7 +291,7 @@ int __far load_img(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = dem_box_mem() ? v86_create(t, box_kb) : 0;
+    cr3 = dem_box_mem() ? v86_create(t, box_rm[t] = ini_kb) : 0;
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
@@ -282,7 +331,7 @@ static int load_cm(int t, int drive, const char *path)
             task_end(i);
         }
     ems_nf[t] = (unsigned char)ini_noframe();   /* vor v86_create (EFR) */
-    cr3 = dem_box_mem() ? v86_create(t, box_kb) : 0;
+    cr3 = dem_box_mem() ? v86_create(t, box_rm[t] = ini_kb) : 0;
     if (!cr3)
         return EXEC_ERR_NOMEM;
     box_prog[0] = 0;
@@ -401,7 +450,7 @@ int __far box_same(int y, const char *name)
     scopy(box_prog, name + i, sizeof(box_prog));
     i = (unsigned)ini_noframe();        /* EMS-Rahmen steht beim Anlegen */
     box_prog[0] = 0;                    /* fest: anderer Wunsch -> neue  */
-    return i == ems_nf[y] &&            /* Box (sonst erbte ein Programm */
+    return i == ems_nf[y] && box_rm[y] == ini_kb && /* Box (sonst erbte ein Programm */
            !scmp_k(ini_img[0] ? ini_img : BOX_DOS, box_iname[y]);  /* die Box ohne Rahmen) */
 }
 
