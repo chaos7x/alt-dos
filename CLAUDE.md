@@ -1787,6 +1787,10 @@ Entwicklerpaketen“): feste `LocalAlloc`-Blöcke auf 4 Byte gerundet
 Scancodes, DosDevIOCtl, DosRead 95. Alles 286-Code; der Teil zu Threads
 (`THREAD_SUSPREQ`, Register beim Start) und die DPMI-Änderungen
 (f4274c18) betreffen 5.x nicht. Danach mit Microsoft C 6.0 prüfen.
+(277) offen – gemusterte Flächen auf der Karte (main ac40ef9d,
+27.12.2026, dort `docs/OPTIMIERUNG.md` B28): `pat_card` in `gui/gdi.c`,
+286-Code, kein Treiber geändert; braucht `gui/acq.c` (die Karte zeichnet
+selbst, `DDI_LIST`) und `DDIC_COPY`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
