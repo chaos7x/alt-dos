@@ -1717,6 +1717,12 @@ dort `docs/VERSIONEN.md` „Betatest der 6.8“): Kalender, Terminal,
 Makrorecorder, MCIWnd, Klangbank und das Mausrad kommen mit ihren eigenen
 Rückports (gleich den Stand von `main` nehmen); schon jetzt betroffen ist
 nur „&Info...“ im Hilfe-Menü, falls dort auch „&Inhalt“ steht.
+(269) offen – PIF-Editor und PIF-Dateien (main 3d308f72 Kernel/BOXSHELL,
+1039603e GUI, a7c82374 Programme, 27.12.2026, dort `docs/DOSBOX.md`
+„PIF-Dateien und PIFEDIT“): 1039603e (Titel von Gruppenrahmen) lässt sich
+einzeln übernehmen. PIFEDIT/`pif.c` sind 286-tauglich gedacht, mit `-2`
+nicht gebaut; `BOXINI=` und INT E0h AH = 32h brauchen den Box-Start von
+5.x, EMS/XMS/DPMI wirken dort nur, soweit die Box sie kennt.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
