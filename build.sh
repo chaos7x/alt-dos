@@ -1346,7 +1346,7 @@ HDDOS3="$B/gui.exe GUI.EXE  $B/task_play.exe PLAY.EXE"
 # Seit 17.12.2026 spaet (Diskette 1 hatte 1 KB frei, Entscheidung des
 # Nutzers: Kern-OS bleibt auf 1, Zusatzwerkzeuge wandern) auch die
 # Netzprogramme samt TCPIP.SYS (Kartentreiber bleiben fuer die Erkennung
-# auf 1), FM, LESS, MSD, PLAY und MIXER hier
+# auf 1), FM, LESS, PLAY und MIXER hier
 # Diskette 5 (\DOS): PSTREE/TOP seit 14.12.2026 (Diskette 3 mit den
 # Metadatei-Saetzen im GUI.EXE wieder voll, Diskette 4 ebenso), PS dazu
 # (14.12.2026, Lader selbstladender Module, REGSRV passte nicht mehr),
@@ -1356,7 +1356,7 @@ HDDOS3="$B/gui.exe GUI.EXE  $B/task_play.exe PLAY.EXE"
 # mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
 # OLE2DISP/OLE2NLS (15.12.2026), NOTEPAD mit der schnelleren Videoausgabe
 # (22.12.2026)
-HDDOS5="$B/task_clock.exe CLOCK.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_fc.exe FC.EXE $B/task_mixer.exe MIXER.EXE $B/task_msd.exe MSD.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE  $B/pbrush.exe PBRUSH.EXE"
+HDDOS5="$B/task_clock.exe CLOCK.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_fc.exe FC.EXE $B/task_mixer.exe MIXER.EXE $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE $B/task_sntp.exe SNTP.EXE $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_pstree.exe PSTREE.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE  $B/pbrush.exe PBRUSH.EXE"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)
 HDDOS4="$B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_nc.exe NC.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_reg.exe REG.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_timeout.exe TIMEOUT.EXE  $B/task_uptime.exe UPTIME.EXE $B/task_share.exe SHARE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_where.exe WHERE.EXE $B/task_tracert.exe TRACERT.EXE $B/task_arp.exe ARP.EXE $B/task_route.exe ROUTE.EXE"
@@ -1372,7 +1372,7 @@ HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/tas
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
 HDSYS7="$B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-HDDOS7="$B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
+HDDOS7="$B/task_msd.exe MSD.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
        $B/task_cmp.exe CMP.EXE  $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
        $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE
        $B/task_watch.exe WATCH.EXE  $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE
