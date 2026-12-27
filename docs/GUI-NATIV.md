@@ -32,6 +32,11 @@ daneben.
 
 - GUI.EXE legt die Warteschlange `\QUEUES\ATGUI` an und liest sie in der
   Hauptschleife ohne Warten (die Schleife läuft ohnehin alle 10 ms).
+  Es gibt nur eine Oberfläche: Läuft sie schon in einer anderen Sitzung,
+  meldet `GUI` das im Textmodus und endet mit 3 (`gui_twice` in
+  gui/main.c, 27.12.2026), das GUI.LOG der laufenden bleibt unberührt.
+  Vorher galt die belegte Warteschlange als Speichermangel, und die
+  zweite lief ohne eigene Programme mit 640x480 weiter.
 - Ein Kunde (`GuiInit`): Warteschlange öffnen (liefert den Server-Task),
   eigene Schlange `\QUEUES\ATGUI\nnnn` anlegen, gemeinsames Segment (32 KB)
   anlegen und mit DosGiveSeg an den Server geben, `GQ_CONNECT` schicken.

@@ -74,6 +74,7 @@ long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD NP *w);
 long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */
 /* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
 int srv_init(void);
+int srv_up(void);              /* laeuft schon eine Oberflaeche?         */
 extern BYTE ex_any;            /* CMD will ein Programm starten (gsrv.c)  */
 void ex_run(void);
 void srv_poll(void);

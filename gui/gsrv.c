@@ -536,6 +536,14 @@ static void px_connect(WORD sel)
     px_send(t, GQ_REPLY, 0);
 }
 
+/* Laeuft in einer anderen Sitzung schon eine Oberflaeche? Ihre Warte-
+   schlange verschwindet mit dem Programm, auch nach einem Absturz */
+int srv_up(void)
+{
+    fmemset((void FAR *)&sq, 0, sizeof(sq));
+    return !DosQueue(QUEUE_OPEN, &sq, GN_QUEUE);
+}
+
 /* 0 = ok; darf nach einem Fehler noch einmal gerufen werden */
 int srv_init(void)
 {

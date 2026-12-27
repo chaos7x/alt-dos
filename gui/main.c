@@ -340,10 +340,23 @@ static int shell_start(char *prog, char *p)
 static const char __far k_tmquit[] = "TASKMGR.EXE /Q";
 WORD API WinExec(LPCSTR cmd, WORD show);
 
+/* Zweite Oberflaeche: nur eine kann \QUEUES\ATGUI anlegen, ohne sie faenden
+   die eigenen Programme keine Verbindung. Vorher hielt der Start das fuer
+   Speichermangel und lief mit 640x480 weiter (27.12.2026) */
+static void gui_twice(void)
+{
+    static const char __far k_up[] =
+        "GUI: Die Oberfl\x84" "che l\x84uft bereits, mit Alt+Esc dorthin wechseln.\r\n"
+        "Programme dort starten oder in CMD einfach ihren Namen eingeben.\r\n";
+    fstrncpy(lbuf, k_up, sizeof(lbuf));
+    puts(lbuf);
+    DosExit(3);
+}
+
 void gui_main(void)
 {
     char *p, *q;
-    int any, t, isprg, busy = 0, ran = 0, kurz;
+    int up, any, t, isprg, busy = 0, ran = 0, kurz;
     DWORD bg_t = 0;                             /* zuletzt gerechnet      */
     int bg_n = 0, bg;
     DWORD now, voll = 0, xc_t = 0, xc_q = 0; /* Fehlermeldung wartet seit xc_t, still seit xc_q */
@@ -372,11 +385,14 @@ void gui_main(void)
             logpath[n++] = '\\';
         fstrncpy(logpath + n, "GUI.LOG", 8);
     }
-    logh = DosCreate(logpath);
-    if (NK_FAILED(logh))
-        logh = 0xFFFF;
-    else
-        DosClose(logh);
+    up = srv_up();                              /* deren GUI.LOG bleibt   */
+    if (!up) {
+        logh = DosCreate(logpath);
+        if (NK_FAILED(logh))
+            logh = 0xFFFF;
+        else
+            DosClose(logh);
+    }
     glog("AT-DOS GUI");
     if (w16_trace && tr_dlls[0])
         glogs("Spur-DLLs (Modul 14..15): ", tr_dlls);
@@ -412,6 +428,8 @@ void gui_main(void)
         puts("Registrierungsdatenbank aktualisiert\r\n");
         DosExit(0);
     }
+    if (up)
+        gui_twice();
     ini_sysdef();                               /* fehlt sie: anlegen  */
     if (!*p) {                                  /* Shell wie Windows   */
         GetPrivateProfileString("boot", "shell", "", args,
@@ -445,8 +463,14 @@ void gui_main(void)
        abgeben wie unten beim Start der Shell, sonst endete die GUI gleich
        wieder (4 MB mit 1024x768 True Color, 22.12.2026) */
     sq0 = 0;
-    if (srv_init() && gdi_bpp() != 4 && !gdi_mode(4, 640, 480) && !srv_init())
-        sq0 = 1;                                /* Hinweis nach dem Start */
+    if (srv_init()) {
+        if (srv_up()) {                         /* zwei Starts zugleich   */
+            gdi_done();
+            gui_twice();
+        }
+        if (gdi_bpp() != 4 && !gdi_mode(4, 640, 480) && !srv_init())
+            sq0 = 1;                            /* Hinweis nach dem Start */
+    }
     gx_discard();                               /* A3: Code verwerfbar */
     /* eigene Shell: ohne Angabe bzw. alter Name PROGRAMM.EXE (bis
        03.12.2026) -> X:\DOS\PROGMAN.EXE; shell=PROGMAN.EXE einer
