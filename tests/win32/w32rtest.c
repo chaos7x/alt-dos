@@ -652,6 +652,64 @@ static void ole(void)
     }
 }
 
+/* Was die MFC (CRichEditView) braucht: gemeldete Hoehe, Flaeche in der
+   Metadatei, Meldungen ans neue Elternfenster nach SetParent */
+static int kinder;
+static LRESULT CALLBACK proc2(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_COMMAND && HIWORD(w) == EN_CHANGE)
+        kinder++;
+    return DefWindowProcA(h, m, w, l);
+}
+static void mfc(void)
+{
+    static BYTE bits[4000];
+    FORMATRANGE f;
+    HDC dc = GetDC(0), md;
+    HMETAFILE mf;
+    HWND neu;
+    WNDCLASSA c;
+    DWORD i, n, ext = 0;
+    int k;
+    make(ES_MULTILINE | WS_VSCROLL | ES_AUTOVSCROLL | ES_WANTRETURN);
+    SetWindowTextA(ed, "eins\r\nzwei");
+    ZeroMemory(&f, sizeof(f));
+    f.hdc = f.hdcTarget = dc;
+    f.rc.right = f.rcPage.right = 6000;
+    f.rc.bottom = f.rcPage.bottom = 32767;
+    f.chrg.cpMax = -1;
+    k = S(EM_FORMATRANGE, 0, &f);
+    S(EM_FORMATRANGE, 0, 0);
+    val("mfc.alles %d", k == GetWindowTextLengthA(ed) || k == GetWindowTextLengthA(ed) - 1);
+    val("mfc.hoehe %d", f.rc.bottom > 300 && f.rc.bottom < 1500);
+    md = CreateMetaFileA(0);
+    f.hdc = md;
+    S(EM_FORMATRANGE, 1, &f);
+    S(EM_FORMATRANGE, 0, 0);
+    mf = CloseMetaFile(md);
+    n = GetMetaFileBitsEx(mf, sizeof(bits), bits);
+    for (i = 18; i + 6 <= n && *(DWORD *)(bits + i); i += *(DWORD *)(bits + i) * 2)
+        if (*(WORD *)(bits + i + 4) == 0x020C)
+            ext++;
+    val("mfc.flaeche %d", ext > 0);
+    DeleteMetaFile(mf);
+    ReleaseDC(0, dc);
+    ZeroMemory(&c, sizeof(c));
+    c.lpfnWndProc = proc2;
+    c.hInstance = GetModuleHandleA(0);
+    c.lpszClassName = "RTEST2";
+    RegisterClassA(&c);
+    neu = CreateWindowA("RTEST2", "", WS_CHILD | WS_VISIBLE, 0, 0, 200, 100, win, 0, c.hInstance, 0);
+    S(EM_SETEVENTMASK, 0, ENM_CHANGE);
+    SetParent(ed, neu);
+    kinder = 0;
+    S(WM_CHAR, 'x', 1);
+    val("mfc.umzug %d", kinder);
+    SetParent(ed, win);
+    DestroyWindow(neu);
+    last[0] = 0;
+}
+
 int main(void)
 {
     WNDCLASSA c;
@@ -702,6 +760,7 @@ int main(void)
     SetWindowTextA(ed, "eine Zeile\r\nzweite");
     text("e");
     val("e.zeilen %d", S(EM_GETLINECOUNT, 0, 0));
+    mfc();
     if (stay) {
         DWORD e;
         RECT r;

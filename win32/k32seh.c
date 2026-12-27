@@ -174,6 +174,50 @@ K32 LPTOP_LEVEL_EXCEPTION_FILTER WINAPI SetUnhandledExceptionFilter(LPTOP_LEVEL_
     top_filter = f;
     return o;
 }
+/* Wo es war, fuer GUI.LOG: Modul+Abstand, Register, Ruecksprungadressen */
+static char *put_x(char *d, u32 v)
+{
+    int j;
+    for (j = 28; j > 0 && !(v >> j); j -= 4)
+        ;
+    for (; j >= 0; j -= 4)
+        *d++ = "0123456789ABCDEF"[(v >> j) & 15];
+    *d++ = ' ';
+    return d;
+}
+static char *put_at(char *d, u32 a)
+{
+    const struct mod *m = mod_at(a);
+    if (m) {
+        const char *s = m->name;
+        while (*s)
+            *d++ = *s++;
+        *d++ = '+';
+        a -= m->base;
+    }
+    return put_x(d, a);
+}
+static void where(const CONTEXT *c)
+{
+    char b[300], *d = b;
+    const u32 *s = (const u32 *)c->Esp;
+    u32 i, n;
+    d = put_at(d, c->Eip);
+    d = put_x(d, c->Eax);
+    d = put_x(d, c->Ebx);
+    d = put_x(d, c->Ecx);
+    d = put_x(d, c->Edx);
+    d = put_x(d, c->Esi);
+    d = put_x(d, c->Edi);
+    d = put_x(d, c->Ebp);
+    for (i = n = 0; i < 100 && n < 6 && (u32)(s + i) < fs_get(4); i++)
+        if (mod_at(s[i])) {
+            d = put_at(d, s[i]);
+            n++;
+        }
+    d[-1] = 0;
+    SysLog(b);
+}
 K32 LONG WINAPI UnhandledExceptionFilter(PEXCEPTION_POINTERS p)
 {
     const EXCEPTION_RECORD *r = p->ExceptionRecord;
@@ -182,6 +226,7 @@ K32 LONG WINAPI UnhandledExceptionFilter(PEXCEPTION_POINTERS p)
         if (a != EXCEPTION_CONTINUE_SEARCH)
             return a;
     }
+    where(p->ContextRecord);
     SysFault(r->ExceptionCode, p->ContextRecord->Eip,
              r->NumberParameters > 1 ? r->ExceptionInformation[1] : 0);
     return EXCEPTION_EXECUTE_HANDLER;

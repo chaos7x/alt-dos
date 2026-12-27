@@ -332,7 +332,38 @@ static BOOL win95(void)
     }
     return v;
 }
-K32 DWORD WINAPI GetVersion(void) { return win95() ? 0xC3B60004UL : 0x80AC0A03UL; }     /* 4.0.950, Win32s 1.30.172 */
+/* MSVCRT20/40.DLL gibt es zweimal, fuer Win32s und fuer Windows 95/NT; jede
+   verweigert den Start, wenn sie die andere Version gemeldet bekommt. Welche
+   im Verzeichnis liegt, hat das Setup nach der Version fuer 16-Bit-Programme
+   (Windows 3.10) entschieden, nicht nach dem Kopf der EXE. Also bekommt sie
+   die, fuer die sie gebaut ist: ihre Meldung endet auf "for Win32s." bzw.
+   "with Win32s." */
+static int crt_for(u32 ret)
+{
+    static struct mod *crt;
+    static int v = -1;
+    struct mod *m = mod_at(ret);
+    const char *p, *e, *q;
+    if (!m || (m->flags & (MF_BRIDGE | MF_EXE)) || *(u32 *)m->name != 0x4356534DUL)       /* "MSVC" */
+        return -1;
+    if (m == crt)
+        return v;
+    crt = m;
+    v = -1;
+    for (p = (const char *)m->base, e = p + m->size - 16; p < e; p++)
+        if (*p == 'W' && *(u32 *)p == 0x336E6957UL && *(u32 *)(p + 4) == 0x002E7332UL) {  /* "Win32s." */
+            q = p - 5;
+            v = q[1] == 'f' && q[2] == 'o' ? 0 : q[0] == 'w' && q[1] == 'i' ? 1 : v;
+            if (v >= 0)
+                break;
+        }
+    return v;
+}
+DWORD __cdecl ver_for(u32 ret)          /* GetVersion, k32asm.asm         */
+{
+    int v = crt_for(ret);
+    return (v < 0 ? win95() : v) ? 0xC3B60004UL : 0x80AC0A03UL;     /* 4.0.950, Win32s 1.30.172 */
+}
 K32 BOOL WINAPI GetVersionExA(LPOSVERSIONINFOA v)
 {
     if (v->dwOSVersionInfoSize < sizeof(OSVERSIONINFOA))

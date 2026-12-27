@@ -16,7 +16,8 @@ args* haengt von der Befehlszeile ab), soll-v.txt (W32VTEST.EXE, COMCTL32
 und VERSION), soll-l.txt (W32LTEST.EXE, Listen und Baeume in COMCTL32),
 soll-o.txt (W32OTEST.EXE, OLE32; `statisch.*` von Hand nach der
 OLE-2-Dokumentation, nicht unter Wine gelaufen), soll-n.txt (W32NTEST.EXE, WSOCK32;
-dafuer muss gegen.py laufen), soll-r.txt (W32RTEST.EXE, RICHED32) und
+dafuer muss gegen.py laufen), soll-r.txt (W32RTEST.EXE, RICHED32;
+`mfc.*` von Hand: was CRichEditView der MFC 4 vom Textfeld erwartet) und
 soll-a.txt (W32ATEST.EXE, OLEAUT32;
 von Hand: Jahre 1930-2029 zweistellig wie das kurze Datum von Windows 95),
 soll-g.txt (W32GTEST.EXE, Menues, Regionen, Kurven, Pfade, EMF, Ordnerwahl;

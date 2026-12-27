@@ -55,7 +55,7 @@ for f in sys.argv[2:i]:
         n = d[m.start():m.start() + d[m.start() - 1]]
         if re.fullmatch(rb'_\w+@\d+', n):
             sym[n[1:n.index(b'@')].decode()] = n.decode()
-    for m in re.finditer(rb'\x0a_(wsprintf[AW])', d):   # WINAPIV: cdecl
+    for m in re.finditer(rb'(?:\x0a_(?=w)|\x11_)(wsprintf[AW]|OleUIPromptUserA)', d):   # WINAPIV: cdecl
         sym[m[1].decode()] = '_' + m[1].decode()
 if sys.argv[1] == '--cc':
     for f in sys.argv[i + 1:]:
@@ -68,7 +68,7 @@ if sys.argv[1] == '--ol':
     start = None
     for f in sys.argv[i + 1:]:
         t = open(f, encoding='latin-1').read()
-        for o, n in re.findall(r'^(?:OL_\((\d+)\) )?OL\b[^;{(]*?\bWINAPI\s+(\w+)\s*\(', t, re.M) + \
+        for o, n in re.findall(r'^(?:OL_\((\d+)\) )?OL\b[^;{(]*?\bWINAPIV?\s+(\w+)\s*\(', t, re.M) + \
                 re.findall(r'^P[0-8](\()(\w+)\)', t, re.M) + re.findall(r'^V[1-5]\((\d+), (\w+)', t, re.M):
             print("export %s%s='%s'" % (n, '.' + o if o.isdigit() else '', sym[n]))
         start = (re.findall(r'WINAPI (\w+Main)\(', t) or [start])[0]

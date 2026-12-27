@@ -945,6 +945,65 @@ C in 86Box ohne Argumente. Win16-Testreihe in QEMU: 0 ungeklärt.
 - Programme, die `VB40032.DLL` brauchen, liegen ohne diese Datei vor und sind
   nicht geprüft.
 
+## Beispiele aus Visual C++ 4.1 (27.12.2026)
+
+Auftrag des Nutzers: die Beispiele, die Visual C++ 4.1 für Win32s
+mitbringt, bauen und in der 6.8 laufen lassen, auch die mit MFC. Der
+Compiler lief dazu unter Wine auf dem Baurechner; Beispiele, Laufzeit-DLLs
+und Programme lagen nur unter /tmp, nichts davon ist im Repository.
+Gebaut sind 188 Programme (63 mit MFC, die übrigen aus dem SDK), jedes
+einmal gestartet, ein Teil davon bedient (Multipad, WordPad, OClient,
+HierSvr, Outline, SIMPDND, SPY, CmnCtrls).
+
+Behoben:
+
+- **Alle MFC-Programme** brachen beim Start ab: eine DLL, die in ihrem
+  Startcode selbst eine DLL lädt, bekam die Meldungen in falscher
+  Reihenfolge (`win32/k32ldr.c`).
+- **`GetVersion` je Modul**: Laufzeit-DLL und Programm können verschieden
+  gebunden sein; jedes Modul bekommt die Version, zu der sein Kopf paßt
+  (`ver_for`). Die `MSVCRT40.DLL` für Win32s kennt keine Threads:
+  Programme mit Threads brauchen die für Windows 95.
+- **Funktionen auf W**, die es bei uns nur als ...A gibt, melden 0 und
+  `ERROR_CALL_NOT_IMPLEMENTED` wie unter Windows 95, statt das Programm
+  am Start zu hindern (`stub`).
+- **`GlobalAlloc`**: der Griff eines beweglichen Blocks zeigt auf dessen
+  Adresse (SPY liest sie dort).
+- Neu: `EnumFontFamiliesEx`, `SendMessageTimeout`,
+  `CreateIconFromResource`, `LookupIconIdFromDirectory`, Atome,
+  `EnumDateFormats`/`EnumTimeFormats`, `EnumPrinterDrivers`,
+  `GetPrinterDriver` und einige, die nur antworten
+  (`win32/gdi/gdisdk.c`); `OleUIPromptUser`.
+- **`CoLockObjectExternal`** hält das Objekt im Programm fest, nicht nur
+  den Stellvertreter (SIMPDND stürzte beim Ziehen ab).
+- **RICHEDIT** (`win32/rich/`): `EM_FORMATRANGE` rechnet in den Punkten
+  des Zielgeräts und malt umgerechnet (Seitenansicht von WordPad), meldet
+  die Höhe des Texts zurück, wenn alles paßt, und schreibt in eine
+  Metadatei deren Fläche; Meldungen gehen an das heutige Elternfenster,
+  nicht an das vom Anlegen (MFC hängt das Fenster beim Bearbeiten im
+  Dokument um). Ein WordPad-Objekt in einem MFC-Dokument läßt sich damit
+  bearbeiten und bleibt danach sichtbar.
+- Mit Win16 gemeinsam: Listen mit verschieden hohen Zeilen und das Bild
+  eingebetteter Objekte (`docs/GUI-WIN16.md` „Funde aus den Beispielen
+  von Visual C++“), Texte in der Registrierung (`docs/REGISTRY.md`).
+
+Bricht ein Win32-Programm ab, stehen Modul, Stelle, Register und
+Rücksprungadressen jetzt im GUI.LOG (`win32/k32seh.c`).
+
+Gehen weiterhin nicht, mit Absicht (in 6.8 nur Fehlerbehebungen): OCX,
+ODBC (Enroll), OpenGL (Cube), AVIFIL32, PENWIN32, IMM32, die
+NT-Werkzeuge (PERFMON, PVIEWER, DEB) und Automatisierung zwischen zwei
+Programmen (AutoDriv, CalcDriv, IPDrive, DispCalc).
+
+Bekannt und offen: TTFONTS findet `CreateMDIWindowW` nicht, DLGEDIT (für
+NT) zeigt ein leeres Meldungsfenster.
+
+Geprüft: Win32- und Win16-Testreihe 0 ungeklärt (QEMU), W32KTEST,
+W32UTEST, W32RTEST, W32OTEST und W32TTEST auf 386DX/40 mit 4 MB und P3B-F,
+WordPad startet auf beiden (86Box). Die übrigen Beispiele liefen nur in
+QEMU. W32KTEST (Griff, Atome, Formate, Registrierung) und W32RTEST (`mfc.*`)
+haben neue Zeilen.
+
 ## Windows-95-Programme (Win32c)
 
 Konzept vom 26.12.2026, Auftrag des Nutzers („Lücken und Konzept“). Nur

@@ -682,6 +682,70 @@ static DWORD __far __cdecl p_EnumPrinters(DWORD fl, DWORD name, DWORD lev, DWORD
     PUT(pret, &n, 4);
     return 1;
 }
+/* DRIVER_INFO_1 bis 3 bei p, Texte ab top: je Druckertreiber der Name des
+   Druckers und die Datei; mehr fuehrt AT-DOS nicht */
+static DWORD drv_info(DWORD lev, DWORD p, DWORD top, struct prt FAR *q)
+{
+    DWORD a[10], nm = top, fi;
+    WORD j;
+    char f[40];
+    fstrncpy(f, q->drv, 32);
+    f[31] = 0;
+    fstrncpy(f + fstrlen(f), ".DRV", 5);
+    PUT(top, q->name, j = fstrlen(q->name) + 1);
+    fi = top += j;
+    PUT(top, f, j = fstrlen(f) + 1);
+    top += j;
+    fmemset(a, 0, sizeof(a));
+    if (lev == 1)
+        a[0] = nm;
+    else {
+        a[1] = nm;                      /* a[0] Version: 0                */
+        a[2] = top - 1;                 /* Umgebung: leer                 */
+        a[3] = a[4] = a[5] = fi;
+        a[6] = a[7] = a[8] = a[9] = top - 1;
+    }
+    PUT(p, a, lev == 1 ? 4 : lev == 2 ? 24 : 40);
+    return top;
+}
+#define DRV_LEN(q) (fstrlen((q).name) + fstrlen((q).drv) + 6)
+static DWORD __far __cdecl p_EnumPrinterDrivers(DWORD srv, DWORD env, DWORD lev, DWORD p, DWORD cb,
+                                                DWORD pneed, DWORD pret)
+{
+    static const BYTE __far sz[] = { 0, 4, 24, 40 };
+    struct prt q;
+    DWORD need = 0, n = 0, top, z = 0;
+    WORD i, k = lev < sizeof(sz) ? sz[(WORD)lev] : 0;
+    (void)srv; (void)env;
+    if (!k)
+        return 0;
+    for (; prt_get((WORD)n, &q); n++)
+        need += k + DRV_LEN(q);
+    PUT(pneed, &need, 4);
+    PUT(pret, &z, 4);
+    if (cb < need)
+        return 0;
+    top = p + n * k;
+    for (i = 0; i < (WORD)n && prt_get(i, &q); i++)
+        top = drv_info(lev, p + (DWORD)i * k, top, &q);
+    PUT(pret, &n, 4);
+    return 1;
+}
+static DWORD __far __cdecl p_GetPrinterDriver(DWORD h, DWORD env, DWORD lev, DWORD p, DWORD cb, DWORD pneed)
+{
+    struct prt q;
+    DWORD need;
+    WORD k = lev == 1 ? 4 : lev == 2 ? 24 : lev == 3 ? 40 : 0;
+    (void)env;
+    if (!k || !prt_get(LOWORD(h) - 0x5001, &q))
+        return 0;
+    need = k + DRV_LEN(q);
+    PUT(pneed, &need, 4);
+    if (cb < need)
+        return 0;
+    drv_info(lev, p, p + k, &q);
+    return 1;
+}
 
 #define F(name, fn, n) { name, (W32FN)fn, n }
 const struct w32imp __far w32_mmtab[] = {       /* WINMM                  */
@@ -733,5 +797,7 @@ const struct w32imp __far w32_spltab[] = {      /* WINSPOOL.DRV           */
     F("DocumentPropertiesA", p_DocumentProperties, 6),
     F("DeviceCapabilitiesA", p_DeviceCapabilities, 5),
     F("EnumPrintersA", p_EnumPrinters, 7),
+    F("EnumPrinterDriversA", p_EnumPrinterDrivers, 7),
+    F("GetPrinterDriverA", p_GetPrinterDriver, 6),
     { 0, 0, 0 }
 };

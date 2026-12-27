@@ -114,7 +114,7 @@ int  x_of(struct ed *e, int i, int cp);
 int  cp_at(struct ed *e, int x, int y, int *eol);
 int  cp_in(struct ed *e, int i, int x);
 void draw(struct ed *e, HDC dc, const RECT *r);
-LONG format_range(struct ed *e, int render, const FORMATRANGE *f);
+LONG format_range(struct ed *e, int render, FORMATRANGE *f);
 int  height(struct ed *e);
 /* richrtf.c */
 LONG stream_in(struct ed *e, UINT how, EDITSTREAM *s);

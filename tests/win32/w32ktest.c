@@ -782,6 +782,55 @@ static void t_sync(void)
     out("sleep", t >= 180 && t < 700);
 }
 
+/* Funde aus den Beispielen von Visual C++ (docs/WIN32S.md) */
+static int nform;
+static BOOL CALLBACK form(LPSTR s) { nform++; return s && *s; }
+static void t_vc(void)
+{
+    HGLOBAL h;
+    HKEY k;
+    ATOM a;
+    char b[80];
+    DWORD t, n;
+    long l;
+    void *p;
+    h = GlobalAlloc(GMEM_MOVEABLE, 40);
+    p = GlobalLock(h);
+    out("griff.zeigt", *(void **)h == p);
+    GlobalUnlock(h);
+    GlobalFree(h);
+    a = AddAtomA("AT-DOS Atom");
+    out("atom", a != 0 && FindAtomA("at-dos atom") == a);
+    out("atom.name", GetAtomNameA(a, b, sizeof(b)));
+    outs("atom.text", b);
+    DeleteAtom(a);
+    out("atom.weg", FindAtomA("AT-DOS Atom"));
+    out("datum.formate", EnumDateFormatsA(form, 0x409, DATE_SHORTDATE) && nform > 0);
+    nform = 0;
+    out("zeit.formate", EnumTimeFormatsA(form, 0x409, 0) && nform > 0);
+    /* Texte: geschrieben mit ...Ex, gelesen auf dem alten Weg und zurueck */
+    out("reg.neu", RegCreateKeyA(HKEY_CLASSES_ROOT, "ATDOSVC", &k));
+    out("reg.set", RegSetValueExA(k, 0, 0, REG_SZ, (BYTE *)"Gr\xFC\xDF" "e aus Ex", 13));
+    l = sizeof(b);
+    out("reg.alt", RegQueryValueA(HKEY_CLASSES_ROOT, "ATDOSVC", b, &l));
+    outs("reg.alt.text", b);
+    out("reg.alt.len", l);
+    RegSetValueA(HKEY_CLASSES_ROOT, "ATDOSVC", REG_SZ, "alter Weg", 9);
+    n = sizeof(b);
+    out("reg.ex", RegQueryValueExA(k, 0, 0, &t, (BYTE *)b, &n));
+    outs("reg.ex.text", b);
+    out("reg.ex.len", n);
+    out("reg.ex.art", t);
+    out("reg.multi", RegSetValueExA(k, "M", 0, REG_MULTI_SZ, (BYTE *)"a\0bc\0", 6));
+    n = 0;
+    out("reg.multi.len", RegQueryValueExA(k, "M", 0, &t, 0, &n) ? -1 : (long)n);
+    n = 3;
+    out("reg.klein", RegQueryValueExA(k, "M", 0, &t, (BYTE *)b, &n));
+    out("reg.klein.len", n);
+    RegCloseKey(k);
+    out("reg.weg", RegDeleteKeyA(HKEY_CLASSES_ROOT, "ATDOSVC"));
+}
+
 static LONG WINAPI letzter(EXCEPTION_POINTERS *p)
 {
     outx("filter.letzter", p->ExceptionRecord->ExceptionCode);
@@ -808,6 +857,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     t_nls();
     t_file();
     t_sync();
+    t_vc();
     t_seh(inst);
     SetUnhandledExceptionFilter(letzter);
     *(volatile int *)null_ = 1;

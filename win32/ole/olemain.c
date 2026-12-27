@@ -26,7 +26,6 @@
 
 P5(CoRegisterClassObject)
 P1(CoRevokeClassObject)
-P3(CoLockObjectExternal)
 P2(CoDisconnectObject)
 P2(CLSIDFromProgID)
 P2(ProgIDFromCLSID)
@@ -48,7 +47,6 @@ P3(OleSave)
 P1(OleRun)
 P1(OleIsRunning)
 P3(OleLockRunning)
-P2(OleNoteObjectVisible)
 P2(OleSetContainedObject)
 P4(OleDraw)
 P7(OleCreateLink)
@@ -133,6 +131,44 @@ OL HRESULT WINAPI CoRegisterMessageFilter(void *f, void **old)
         RELEASE(o);
     return S_OK;
 }
+
+/* ---- Halten von aussen ------------------------------------------------------------ */
+/* Der erste Halt nimmt einen Verweis, der letzte Verzicht gibt ihn zurueck.
+   Das OLE 2 der Win16-Schicht tut hier nichts; ein Objekt, das mit dem
+   Zaehler 0 anfaengt (SIMPDND aus dem SDK), haette der Stellvertreter beim
+   Durchreichen wieder freigegeben. */
+struct halt { struct halt *next; void *o; u32 n; };
+static struct halt *halte;
+OL HRESULT WINAPI CoLockObjectExternal(void *o, BOOL lock, BOOL last)
+{
+    struct halt **p = &halte, *h;
+    (void)last;
+    if (!o)
+        return E_INVALIDARG;
+    while ((h = *p) != 0 && h->o != o)
+        p = &h->next;
+    if (lock) {
+        if (h) {
+            h->n++;
+            return S_OK;
+        }
+        if ((h = HeapAlloc(GetProcessHeap(), 0, sizeof(*h))) == 0)
+            return E_OUTOFMEMORY;
+        h->o = o;
+        h->n = 1;
+        h->next = halte;
+        halte = h;
+        ADDREF(o);
+        return S_OK;
+    }
+    if (h && !--h->n) {
+        *p = h->next;                   /* vor Release: es kann zurueckrufen */
+        HeapFree(GetProcessHeap(), 0, h);
+        RELEASE(o);
+    }
+    return S_OK;
+}
+OL HRESULT WINAPI OleNoteObjectVisible(void *o, BOOL vis) { return CoLockObjectExternal(o, vis, 1); }
 
 /* ---- Klassen ---------------------------------------------------------------------- */
 typedef HRESULT (WINAPI *GCO)(const GID *, const GID *, void **);
