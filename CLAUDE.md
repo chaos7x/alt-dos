@@ -211,7 +211,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `cdboot.asm` (21.12.2026): Setup-CD wie NT/2000, El Torito ohne
   Emulation, Micro-FSD für ISO 9660 (B200h wie HPFS), Ersatz-BPB „CD“ bei
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
-  „Taste drücken“ bei startfähiger Platte; ISO aus `tools/mkiso.py`
+  „Taste drücken“ bei startfähiger Platte (vorher `kbc_ff`, sonst schweigt
+  die USB-Tastatur des BIOS, 27.12.2026, `docs/USB.md`); ISO aus `tools/mkiso.py`
   (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das

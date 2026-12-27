@@ -1444,6 +1444,12 @@ for im in $IMG2 $IMG3 $IMG4 $IMG5 $IMG6 $IMG7; do
     mcopy -s -n -m -Q -i $im ::* $B/cdtree/DISK$n/
     n=$((n + 1))
 done
+# USB-Tastatur in SETUP (27.12.2026): die Treiber liegen auf Diskette 5, nur
+# die CONFIG.SYS der CD laedt sie; ohne USB-Controller bleibt nichts davon
+# in der CONFIG.SYS des Ziels (drv_on in task_setup.c)
+rm -f $B/cdtree/CONFIG.SYS
+sed -E 's/^REM DEVICE=((USBD|EHCI|UHCI|OHCI|USBHID)\.SYS)/DEVICE=\\DISK5\\DOS\\SYSTEM\\\1/' $B/config.fd > $B/cdtree/CONFIG.SYS
+[ "$(grep -c '^DEVICE=.DISK5' $B/cdtree/CONFIG.SYS)" = 5 ] || { echo "build.sh: USB-Zeilen fehlen in der CONFIG.SYS der Setup-CD"; exit 1; }
 python3 tools/precheck.py $B/cdtree || exit 1
 python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
     --label "ATDOS_$(cat VERSION | tr . _)" || exit 1

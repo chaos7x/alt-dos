@@ -3026,6 +3026,9 @@ Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
 Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
 Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
 FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
+Eine USB-Tastatur geht seit 27.12.2026 an dieser Abfrage (über das BIOS)
+und im Setup von der CD (`docs/USB.md` „USB-Tastatur beim Start der
+Setup-CD“).
 Startet der Rechner zuerst von der Platte (Award-BIOS des P3B-F in
 Vorgabe), meldet der MBR dann „Kein Betriebssystem“; SETUP weist vor FDISK
 darauf hin, das CD-Laufwerk im BIOS nach vorn zu stellen (INT 18h aus dem

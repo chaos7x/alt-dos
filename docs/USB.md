@@ -164,8 +164,34 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   (CP210x, CH340, PL2303, CDC-ACM).
 - Abfrageabstände der Interrupt-Endpunkte: nur 1 ms (zwei Plätze, UHCI
   und OHCI) oder fest (UHCI 8 ms, OHCI 4 ms, EHCI 8 ms).
-- Vor `USBHID.SYS` gibt es keine USB-Tastatur: die Tastaturnachbildung
-  des BIOS endet, sobald ein Host-Treiber den Controller übernimmt.
+- Vor `USBHID.SYS` gibt es nur die USB-Tastatur des BIOS („USB Legacy
+  Support“): diese Nachbildung endet, sobald ein Host-Treiber den
+  Controller übernimmt.
+
+## USB-Tastatur beim Start der Setup-CD
+
+Vom Nutzer gemeldet (27.12.2026, P3B-F mit „USB Legacy Support“): an
+„Zum Starten von CD eine Taste drücken“ kam keine Taste an, nach 5 s
+startete die Platte. Ursache: das Award-BIOS schaltet A20 über den
+Tastaturcontroller (64h <- D1h, 60h <- Wert) und schließt die Folge nicht
+mit 64h <- FFh ab. Der UHCI-Controller lässt sie durch und meldet bis zu
+ihrem Ende kein USB-Ereignis per SMI (LEGSUP, C0h Bit 6 PSS; UHCI Design
+Guide 1.1, 5.2.1) – die Tastaturnachbildung des BIOS steht still, INT 16h
+sieht nichts. `boot/cdboot.asm` schickt deshalb vor der Abfrage FFh an 64h
+(`kbc_ff`; für den 8042 ein Leerbefehl).
+
+Danach lud die Setup-CD keine USB-Treiber: im Setup ging eine
+USB-Tastatur nur, wo das BIOS sie weiter nachbildet (P3B-F ja, SeaBIOS
+nein). Jetzt lädt die CONFIG.SYS der CD `USBD`, `EHCI`, `UHCI`, `OHCI` und
+`USBHID` aus `\DISK5\DOS\SYSTEM` (build.sh). Ohne USB-Controller trägt
+SETUP sie nicht ins Ziel ein. Setup-Diskette 1 lädt sie nicht (kein
+Platz), dort bleibt es bei der Nachbildung des BIOS.
+
+Geprüft: 86Box P3B-F mit USB-Tastatur (Abfrage, Setup bis zur
+Tastaturwahl, ohne Taste Start von der Platte) und mit PS/2-Tastatur;
+QEMU: Aktualisieren von der CD mit USB-Tastatur (UHCI) und ohne
+USB-Controller, CONFIG.SYS des Ziels in beiden Fällen richtig, `fsck.fat`
+sauber, Start danach mit USB-Tastatur.
 
 ## Prüfung
 

@@ -181,6 +181,7 @@ hd_check:
         jne     .no
 .ask:   mov     si, msg_key
         call    puts
+        call    kbc_ff                  ; sonst schweigt die USB-Tastatur
         mov     bx, [0x46C]             ; BIOS-Takt, 18,2 je Sekunde
         mov     di, bx
 .w:     mov     ah, 1
@@ -217,6 +218,22 @@ hd_check:
 .no:    xor     ax, ax
         mov     es, ax
         ret
+
+; ---- A20-Folge am Tastaturcontroller abschliessen --------------------------
+; USB-Tastatur ueber das BIOS (LEGSUP des UHCI-Controllers): schaltet das
+; BIOS A20 ueber 64h <- D1h, 60h <- Wert, laesst der Chip die Folge durch
+; und meldet bis zu ihrem Ende (64h <- FFh) kein USB-Ereignis mehr (UHCI
+; Design Guide 1.1, 5.2.1, PSS). Das Award-BIOS des P3B-F laesst sie offen:
+; INT 16h sah dann keine Taste. FFh ist fuer den 8042 ein Leerbefehl.
+kbc_ff:
+        xor     cx, cx
+.w:     in      al, 0x64                ; Eingangspuffer leer? (begrenzt)
+        test    al, 2
+        loopnz  .w
+        jnz     .r
+        mov     al, 0xFF
+        out     0x64, al
+.r:     ret
 
 ; ---- einen Block (2048 Byte) lesen: DX:AX = Block, ES:BX = Ziel ----------
 readblk:
