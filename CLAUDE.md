@@ -1753,8 +1753,11 @@ mit Sollwerten übernehmen; user_TEXT ist auf 5.x knapp.
 und dem 7.x-Zweig **dieselbe Datei**, Korrekturen auf alle drei
 übernehmen. Erledigt: NE2000 (`drivers/ne2000.c` ebenfalls dieselbe Datei
 wie auf `main`, in 86Box auf dem mr286 geprüft: DHCP, PING, 3 MB laden und
-senden, MD5 gleich); build.sh prüft die Kerne mit `-2` und GCC. Es folgt
-AHA-154x.
+senden, MD5 gleich) und AHA-154x (`drivers/aha154x.c` ebenso dieselbe
+Datei, Kern `chip/aha154x.h` + `x54x.h`; mr286 mit AHA-1542B neben IDE:
+Kopien aus zwei Sitzungen, CHKDSK, MD5 gleich); build.sh prüft die Kerne
+mit `-2` und GCC. Die übrigen (RTL8139, PRO/100, BusLogic, NCR 53C8xx,
+AIC-7xxx) sind PCI und bleiben auf `main`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
