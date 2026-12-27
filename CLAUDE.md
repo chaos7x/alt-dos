@@ -1726,6 +1726,15 @@ nicht gebaut; `BOXINI=` und INT E0h AH = 32h brauchen den Box-Start von
 (270) offen – USB-Tastatur an der Abfrage der Setup-CD (main 499517c,
 27.12.2026, dort `docs/USB.md`): nur `kbc_ff` in `boot/cdboot.asm`
 (286-Code) übernehmen; die USB-Treiber auf der CD gibt es auf 5.x nicht.
+(271) offen – OS/2-Schicht Stufe 5 (main 01a8cb6 Kernel, 05ee8cd Schicht,
+27.12.2026, dort `docs/OS2-1X.md` „Stufe 5“): Fehlerbehebungen, die auch
+5.x betreffen: Aufrufe ändern nur AX (`#pragma aux __pascal`, `API_ES` in
+`os2dll.h`), CX/BP beim Programmstart (`ne_stubc`, `NE_RSTUB`), gepackte
+Segmente (`nread_iter`), `ENT_CONST`, Dateizeiger hinter dem Ende,
+Stufe 2/3 bei DosQFileInfo/DosFindFirst, E0h bei KbdCharIn. Neu:
+NAMPIPES.DLL, MONCALLS, Zeitgeber, `OSO001.MSG`, `EXEC_ENV`,
+`NPIPE_STATE`; alles als 286-Code geschrieben (`-2`), `_TEXT` ist auf 5.x
+aber fast voll.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
