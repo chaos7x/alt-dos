@@ -68,7 +68,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Zeitgeber, Meldungsdateien (`OSO001.MSG` auf Diskette 7), Umgebung und
   PATH bei DosExecPgm, zurückgehaltene Signale, DosSetVec und gepackte
   Programmdateien (EXEPACK) – mit ARJ, LH16, ZOO, ARC, Microsoft LIB und
-  fünf Editoren geprüft (Test `\DEMO\OS2NEU`)
+  fünf Editoren geprüft (Test `\DEMO\OS2NEU`); dazu Tastaturmonitor,
+  vererbte Handles, `LIBPATH=` und serielle Anschlüsse über DosDevIOCtl:
+  Microsoft C 6.0 samt Programmer's WorkBench und QuickHelp, Fortran 5.1
+  und BASIC PDS 7.1 laufen als OS/2-Programme, Microsoft C/C++ 7.0 mit
+  CodeView in der DOS-Box (`docs/DOSBOX.md`)
 - Semaphoren wie OS/2 1.x (ab 6.5): RAM-Semaphoren (ein Doppelwort im
   Programm) und Systemsemaphoren `\SEM\name` zwischen Programmen, mit
   Frist, Besitzer und Zähler (DosSemRequest), Warten auf eine von mehreren
@@ -2412,7 +2416,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 27 | DosMkDir        | BX = Pfad                       |
 | 28 | DosRmDir        | BX = Pfad (muss leer sein)      |
 | 29 | DosMove         | BX = alter, CX = neuer Pfad (gleiches Laufwerk) |
-| 30 | DosFreeSpace/DosFreeSpaceKB | BX = Laufwerk, CX = Puffer (4 Bytes) → freie Bytes (bei 4 GB gekappt); BX \| `FREESPACE_KB` (8000h, 6.3): 8 Bytes = Bytes, dann KB (bis 4 TB) |
+| 30 | DosFreeSpace/DosFreeSpaceKB/DosFreeSpaceGeo | BX = Laufwerk, CX = Puffer (4 Bytes) → freie Bytes (bei 4 GB gekappt); BX \| `FREESPACE_KB` (8000h, 6.3): 8 Bytes = Bytes, dann KB (bis 4 TB); BX \| `FREESPACE_GEO` (4000h, 6.8): 14 Bytes, dazu Cluster (4) und Sektoren je Cluster (2, 0 = kein FAT) |
 | 31 | DosShutdown     | BX = 0 anhalten, 1 Neustart (kehrt nicht zurück) |
 | 32 | DosSetSigHandler | BX = Weiche (0 = abmelden), CX = `SIG_BREAK` \| `SIG_SHUTDOWN` – in C: `DosSetSigHandler(fn, maske)`; BX = 0 mit CX = `SIG_IGNORE` \| `SIG_BREAK` (6.5): Strg+C ignorieren, die Taste kommt als gewöhnliche Taste an (GUI) |
 | 33 | DosSigReturn (intern) | Handler fertig (macht die Weiche in `fapi.h`) |
@@ -2421,7 +2425,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 36 | DosEnvEntry     | BX = Nummer, CX = Puffer, DX = Länge → n-ter Eintrag |
 | 37 | DosGetDateTime  | BX = Puffer (4 Bytes): Datum, Uhrzeit im FAT-Format |
 | 38 | DosDup2         | BX = Handle (FFFFh = Konsole), CX = Standard-Handle 0–2 |
-| 39 | DosDup/DosDupHandle | BX = Handle → neues Handle auf dasselbe |
+| 39 | DosDup/DosDupHandle/DosInheritHandle | BX = Handle → neues Handle auf dasselbe; CX = `DUP_INHERIT`/`DUP_NOINHERIT` (`DosInheritHandle`, 6.8): stattdessen festlegen, ob Kinder BX unter derselben Nummer erben |
 | 40 | DosPipe/DosMakePipe | BX = Puffer (2 Worte) → Lese-, Schreib-Handle |
 | 41 | VioWrtStrAtt    | wie VioWrtStr, DX = Farbattribut |
 | 42 | DosQHandType    | BX = Handle → 0 Datei, 1 Pipe, 2 Konsole, 3 Laufwerk |
@@ -2432,7 +2436,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 49 | DosLabel        | BX = Laufwerk, CX = Ausgabe (Bezeichnung, Seriennummer), DX = neue Bezeichnung oder 0 |
 | 46 | DosQChildRC     | → Rückgabewert des zuletzt beendeten Kindes (255 = Ausnahme oder Strg+C); BX = 1: dazu Bit 8 = vom System abgebrochen |
 | 45 | DosQFSInfo      | BX = Laufwerk, CX = Puffer: Dateisystem-Name, Sektoren, Sektorgröße, Flags; BX \| `QFS_HIDDEN` (100h, 6.7) auch für Laufwerke, die JOIN oder `MOUNT=` als Verzeichnis eingehängt hat, `QFS_NOPROBE` (200h, 6.7) ohne nach der Diskette zu sehen |
-| 50 | VioSetMode      | BX = 1 Vollbild (alle Zeilen ohne Titel- und Statusleiste), 0 normal → Zeilenzahl; der normale Inhalt wird gesichert und am Ende wiederhergestellt |
+| 50 | VioSetMode      | BX = 1 Vollbild (alle Zeilen ohne Titel- und Statusleiste), 0 normal → Zeilenzahl; der normale Inhalt wird gesichert und am Ende wiederhergestellt; mit `VIOSM_KEEP` (2, 6.8) bleibt statt dessen der Inhalt des Vollbilds stehen |
 | 51 | VioSetCurPos    | BX = Zeile << 8 \| Spalte (Zeile FFh = Cursor aus); BX = FFFEh fragt ab → Zeile << 8 \| Spalte, Bit 15 = aus (seit 21.12.2026) |
 | 52 | KbdShift        | → Umschalttasten jetzt: 1 Umschalt, 2 Strg, 4 Alt, 8 AltGr |
 | 53 | VioSetLines     | BX = Bildschirmzeilen der eigenen Sitzung: 25, 43, 50 (nur VGA), 0 = fragen → Zeilen; löscht den Bildschirm, nicht im Vollbild |
@@ -2483,7 +2487,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 103 | DosLoadModule/DosFreeModule/DosGetProcAddr/DosGetModName | DLLs zur Laufzeit (6.5, wie OS/2 1.x, auch für FX-Programme): BX = 0 laden (CX = Name, ohne Pfad gesucht im aktuellen Verzeichnis, Verzeichnis des NE-Programms, `\DOS\SYSTEM`, `\DOS`; DX = Wort für die Kennung; Start-Routinen laufen vor der Rückkehr, Fehler dort -> FFFBh), 1 freigeben (CX = Kennung, gezählt), 2 Einsprung (CX = `struct fapi_procaddr`: Ordinalzahl oder Name -> Selektor:Offset), 3 Pfad (CX = Kennung, DX = Puffer; Kennung 0 = das eigene NE-Programm, 6.6 – GUI.EXE lädt damit verworfene eigene Codesegmente nach) |
 | 104 | DosCreateSem/DosOpenSem/DosCloseSem/DosSemSet/DosSemClear/DosSemWait/DosSemSetWait/DosSemRequest/DosMuxSemWait | Semaphoren (6.5, wie OS/2 1.x): BX = 0 anlegen, 1 öffnen (DX = `\SEM\name`), 2 schließen, 3 setzen, 4 freigeben, 5 warten, 6 setzen + warten, 7 nehmen (Besitzer mit Zähler; 1 = Vorbesitzer endete ohne Freigabe), 8 auf eine von bis zu 16 warten; CX = `struct fapi_sem` (Kennung, Frist in ms) bzw. `struct fapi_muxsem`. RAM-Semaphore = Fernzeiger auf ein Doppelwort im eigenen Speicher, Systemsemaphore = Kennung aus Anlegen/Öffnen (32 im System). Frist abgelaufen FFF6h, Signal steht an FFF1h |
 | 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; 32 im System |
-| 107 | DosCreateThread/DosExitThread/DosSuspendThread/DosResumeThread/DosThreadSelf/DosThreadState | Threads (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = `struct fapi_thread`: Einsprung, Stapel, DS) -> Nummer, 1 eigenen Thread beenden (der erste beendet den Prozess), 2 eigene Nummer, 3 Zustand (CX = Nummer), 4 anhalten, 5 fortsetzen. Ein Thread belegt einen Taskplatz |
+| 107 | DosCreateThread/DosExitThread/DosSuspendThread/DosSuspendThreadReq/DosResumeThread/DosThreadSelf/DosThreadState | Threads (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = `struct fapi_thread`: Einsprung, Stapel, DS) -> Nummer, 1 eigenen Thread beenden (der erste beendet den Prozess), 2 eigene Nummer, 3 Zustand (CX = Nummer), 4 anhalten, 5 fortsetzen, 6 (6.8) anhalten, sobald der laufende Aufruf fertig ist. Ein Thread belegt einen Taskplatz |
 | 108 | DosCreateQueue/DosOpenQueue/DosCloseQueue/DosWriteQueue/DosReadQueue/DosPeekQueue/DosPurgeQueue/DosQueryQueue/DosQueue | Warteschlangen (6.5, wie OS/2 1.x): BX = 0 anlegen (DX = `\QUEUES\name`, `order` FIFO/LIFO/PRIORITY), 1 öffnen, 2 schließen (der Besitzer löscht sie), 3 schreiben (`request`, `len`, `data` als Fernzeiger, `prty` 0–15), 4 lesen (`elem` 0 = erster, sonst der von PEEK gezeigte; `ms` warten, 0 = nicht, FFFFFFFFh = ewig), 5 ansehen, 6 leeren, 7 Zahl der Einträge; CX = `struct fapi_queue`. Lesen und Leeren nur der Besitzer, höchstens 24 Schlangen (bis 6.6 16) zu 64 Einträgen |
 | 109 | DosSetPrty/DosGetPrty | Prioritäten (6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
 | 110 | DosTimerAsync/DosTimerStart/DosTimerStop/DosTimer | Zeitgeber (6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |

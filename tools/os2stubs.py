@@ -5,7 +5,7 @@
     os2stubs.py MODUL os2/ordinals.txt quelle.c[,quelle2.c] stummel.asm exporte.lnk
 
 Liest aus os2/ordinals.txt alle Funktionen von MODUL. Was quelle.c als
-`USHORT API NAME(` selbst bietet, wird nur exportiert; fuer den Rest
+`USHORT API NAME(` (in .asm `global NAME ; API`) selbst bietet, wird nur exportiert; fuer den Rest
 entsteht ein Stummel (NASM), der os2_missing(Ordinalzahl) ruft (Zeile auf
 der Fehlerausgabe), ERROR_INVALID_FUNCTION liefert und die Argumente vom
 Stapel nimmt (PASCAL). Funktionen ohne bekannte Argumentgroesse ("-")
@@ -20,8 +20,9 @@ def main():
     mod, ordf, src, asm, lnk = sys.argv[1:6]
     have = set()
     for f in src.split(','):
-        have |= set(re.findall(r'USHORT\s+API\s+(\w+)\s*\(',
-                               open(f, encoding='latin-1').read()))
+        have |= set(re.findall(r'^global\s+(\w+)\s*; API' if f.endswith('.asm') else
+                               r'USHORT\s+API\s+(\w+)\s*\(',
+                               open(f, encoding='latin-1').read(), re.M))
     rows = []
     for line in open(ordf, encoding='latin-1'):
         line = line.split('#', 1)[0].split()

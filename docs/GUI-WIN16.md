@@ -6366,3 +6366,13 @@ Geprüft in QEMU: Lotus-Setup von CD bis „Install Complete“ samt Gruppen,
 StarOffice-Setup und Start des Programms, PageMaker mit leerer Seite,
 Win16-Testreihe 0 ungeklärt. Das Lotus-Setup fragt am Ende nach
 `C:\AUTOEXEC.BAT`; fehlt die Datei, „No“ wählen.
+
+## Feste LocalAlloc-Blöcke wie Windows 3.1 (6.8, 27.12.2026)
+
+Windows 3.1 rundet die Länge eines festen Blocks (`LMEM_FIXED`) auf 4 auf,
+`LocalSize` nennt den gerundeten Wert. Bei uns lag der nächste Kopf bis zu
+zwei Byte früher. Das Setup von Microsoft C/C++ 7.0 schreibt über seine 5
+angeforderten Byte hinaus bis 8, zerstörte so den nächsten Kopf und blieb
+beim Bauen der Bibliotheken stehen. Jetzt `lh_fixed` in `gui/krnl.c`;
+`LocalSize(100)` ist wie unter Windows 100. Geprüft mit dem Setup und der
+Win16-Testreihe (0 ungeklärt, QEMU). Steckt auch in 6.7.1.

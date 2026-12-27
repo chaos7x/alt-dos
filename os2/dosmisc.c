@@ -442,3 +442,182 @@ USHORT API DOSFREERESOURCE(PBYTE p)
 {
     return F(NK_FREESEG, FP_SEG(p), 0, 0) ? ERROR_ACCESS_DENIED : NO_ERROR;
 }
+
+/* ---- Serielle Anschluesse (DosDevIOCtl Gruppe 1 und 11) -----------------
+   DosOpen auf COM1-9 merkt den Anschluss (com_note), DosRead geht dann ueber
+   com_read. Solange das Programm keinen Geraeteblock setzt (SETDCB), gilt
+   das Warten der FAPI wie bisher; danach die drei Arten von OS/2: warten,
+   bis alles da ist oder die Zeit um ist, bis irgendetwas da ist, gar nicht.
+   Nicht dabei: Break senden, DTR/RTS einzeln, Ereignisse (Funktion 1). */
+#define NCH 64
+static UCHAR com_n[NCH];                /* Anschluss + 1                    */
+static struct dcb {                     /* DCBINFO, 11 Byte                 */
+    USHORT wto, rto;                    /* Wartezeit in 0,01 s              */
+    UCHAR  f1, f2, f3, err, brk, xon, xoff;
+} dcb[9];
+static UCHAR dcb_set[9];
+
+/* Handle h = Datei name (0: geschlossen) */
+void com_note(USHORT h, PSZ name)
+{
+    PSZ p = name, q;
+    if (h >= NCH)
+        return;
+    com_n[h] = 0;
+    if (!name)
+        return;
+    for (q = name; *q; q++)             /* auch \DEV\COM1                   */
+        if (*q == '\\' || *q == '/' || *q == ':' && q[1])
+            p = q + 1;
+    if ((p[0] & 0xDF) == 'C' && (p[1] & 0xDF) == 'O' && (p[2] & 0xDF) == 'M' &&
+        p[3] >= '1' && p[3] <= '9' && (!p[4] || p[4] == ':' && !p[5]))
+        com_n[h] = p[3] - '0';
+}
+
+static unsigned com_ctl(unsigned n, struct fapi_comcfg __far *cf, unsigned set)
+{
+    return fx(NKD_COMCTL, FP_SEG(cf), n, FP_OFF(cf), set) ? 1 : 0;
+}
+
+/* -> 0xFFFF: kein Anschluss oder ohne SETDCB */
+unsigned com_read(USHORT h, PVOID buf, USHORT cb, PUSHORT got, unsigned volatile *sig)
+{
+    unsigned n, r, k = 0, s = *sig, mode;
+    unsigned long left;
+    if (h >= NCH || !com_n[h] || !dcb_set[com_n[h] - 1])
+        return 0xFFFF;
+    n = com_n[h] - 1;
+    mode = dcb[n].f3 >> 1 & 3;
+    left = mode == 3 ? 0 : (unsigned long)dcb[n].rto + 1;
+    for (;;) {
+        if (k < cb) {
+            r = fx(NK_READ, FP_SEG(buf), h, FP_OFF(buf) + k,
+                   cb - k > 0x7FFF ? 0x7FFF : cb - k);
+            if (r >= NK_E_FIRST)
+                return ERROR_INVALID_HANDLE;
+            k += r;
+        }
+        if (k == cb || k && mode != 1 || !left)
+            break;
+        if (*sig != s) {
+            *got = k;
+            return 95;                  /* ERROR_INTERRUPT                  */
+        }
+        F(NK_SLEEP, 10, 0, 0);
+        left--;
+    }
+    *got = k;
+    return NO_ERROR;
+}
+
+/* -> 0xFFFF: Handle ist kein serieller Anschluss */
+unsigned com_ioctl(PVOID data, PVOID parm, USHORT func, USHORT cat, USHORT h)
+{
+    struct fapi_comcfg cf;
+    unsigned n, i, d;
+    unsigned long b;
+    PBYTE p = parm, q = data;
+    UCHAR junk[16];
+
+    if (h >= NCH || !com_n[h] || cat != 1 && cat != 11)
+        return 0xFFFF;
+    n = com_n[h] - 1;
+    if (cat == 11) {
+        if (func == 1) {                /* Empfangenes verwerfen            */
+            if (com_ctl(n, &cf, 0))
+                return ERROR_GEN_FAILURE;
+            d = cf.retry;
+            cf.retry |= 2;
+            com_ctl(n, &cf, 1);
+            for (i = 0; i < 1024; i++) {
+                b = fx(NK_READ, my_ss(), h, LOC(junk), sizeof(junk));
+                if (!b || b >= NK_E_FIRST)
+                    break;
+            }
+            cf.retry = (UCHAR)d;
+            com_ctl(n, &cf, 1);
+            return NO_ERROR;
+        }
+        return func == 2 ? NO_ERROR : 1;    /* gesendet wird sofort        */
+    }
+    if (com_ctl(n, &cf, 0))
+        return ERROR_GEN_FAILURE;
+    switch (func) {
+    case 0x41:                          /* Baud setzen                      */
+        d = *(PUSHORT)p;
+        if (!d)
+            return ERROR_INVALID_PARAMETER;
+        for (i = 0, b = 115200UL; b >= d; b -= d)
+            i++;
+        cf.divisor = b * 2 >= d ? i + 1 : i;
+        break;
+    case 0x42:                          /* Datenbits, Paritaet, Stoppbits   */
+        if (p[0] < 5 || p[0] > 8 || p[1] > 4 || p[2] > 2)
+            return ERROR_INVALID_PARAMETER;
+        cf.lcr = (UCHAR)(p[0] - 5 | (p[2] ? 4 : 0) |
+                         (p[1] ? (p[1] << 1 | 1) - 2 << 3 : 0));
+        break;
+    case 0x53:                          /* Geraeteblock setzen              */
+        for (i = 0; i < sizeof(struct dcb); i++)
+            ((UCHAR *)&dcb[n])[i] = p[i];
+        if (!(dcb[n].f3 & 6))
+            dcb[n].f3 |= 2;
+        dcb_set[n] = 1;
+        cf.retry = (UCHAR)(cf.retry & ~4 | 2 | (dcb[n].f1 & 8 ? 4 : 0));
+        break;                          /* CTS bremst das Senden            */
+    case 0x61:
+        if (!cf.divisor)
+            *(PUSHORT)q = 0;
+        else {
+            for (i = 0, b = 115200UL; b >= cf.divisor; b -= cf.divisor)
+                if (!++i)
+                    return ERROR_GEN_FAILURE;
+            *(PUSHORT)q = i;
+        }
+        return NO_ERROR;
+    case 0x62:
+        q[0] = (UCHAR)((cf.lcr & 3) + 5);
+        q[1] = (UCHAR)(cf.lcr & 8 ? (cf.lcr >> 4 & 3) + 1 : 0);
+        q[2] = (UCHAR)(cf.lcr & 4 ? (cf.lcr & 3 ? 2 : 1) : 0);
+        q[3] = 0;
+        return NO_ERROR;
+    case 0x64:                          /* Senden wird nicht angehalten     */
+        *q = 0;
+        return NO_ERROR;
+    case 0x65:                          /* nichts mehr zu senden            */
+        *q = 0;
+        return NO_ERROR;
+    case 0x66:
+        *q = 3;                         /* DTR und RTS an                   */
+        return NO_ERROR;
+    case 0x67:
+        *q = (UCHAR)(cf.msr & 0xF0);
+        return NO_ERROR;
+    case 0x68:                          /* Empfangsring (mindestens so viel) */
+        ((PUSHORT)q)[0] = cf.lsr & 1;
+        ((PUSHORT)q)[1] = 4096;
+        return NO_ERROR;
+    case 0x69:
+        ((PUSHORT)q)[0] = 0;
+        ((PUSHORT)q)[1] = 16;
+        return NO_ERROR;
+    case 0x6D:                          /* Fehler: Ueberlauf, Paritaet, Rahmen */
+        *(PUSHORT)q = cf.lsr & 0x0E;
+        return NO_ERROR;
+    case 0x73:
+        if (!dcb_set[n]) {              /* Vorgabe von OS/2                 */
+            dcb[n].wto = dcb[n].rto = 6000;
+            dcb[n].f1 = 1;              /* DTR an                           */
+            dcb[n].f2 = 0x40;           /* RTS an                           */
+            dcb[n].f3 = 2;
+            dcb[n].xon = 0x11;
+            dcb[n].xoff = 0x13;
+        }
+        for (i = 0; i < sizeof(struct dcb); i++)
+            q[i] = ((UCHAR *)&dcb[n])[i];
+        return NO_ERROR;
+    default:
+        return 1;                       /* ERROR_INVALID_FUNCTION           */
+    }
+    return com_ctl(n, &cf, 1) ? ERROR_INVALID_PARAMETER : NO_ERROR;
+}

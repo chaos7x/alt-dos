@@ -61,6 +61,13 @@ unsigned my_ds(void);
 #define F(fn, a1, a2, a3) fx((fn), my_ds(), (a1), (a2), (a3))
 #define OWN(p) ((unsigned)(p))                  /* naher Zeiger -> Offset */
 
+/* dasselbe mit Daten auf dem Stapel: was mehrere Threads zugleich rufen und
+   was im Kernel wartet, darf nicht in den gemeinsamen Daten liegen */
+unsigned my_ss(void);
+#pragma aux my_ss = 0x8C 0xD0 __value [__ax];   /* mov ax, ss */
+#define FS(fn, a1, a2, a3) fx((fn), my_ss(), (a1), (a2), (a3))
+#define LOC(p) FP_OFF(p)                        /* lokale Variable -> Offset */
+
 /* OS/2-Fehlercodes */
 #define NO_ERROR                 0
 #define ERROR_INVALID_FUNCTION   1
@@ -76,6 +83,7 @@ unsigned my_ds(void);
 #define ERROR_WRITE_PROTECT      19
 #define ERROR_NOT_READY          21
 #define ERROR_SHARING_VIOLATION  32
+#define ERROR_GEN_FAILURE        31
 #define ERROR_LOCK_VIOLATION     33
 #define ERROR_FILE_EXISTS        80
 #define ERROR_INVALID_PARAMETER  87
@@ -102,6 +110,11 @@ USHORT os2_err(unsigned r, USHORT allg);
 
 /* Fehler r eines Lese-, Schreib- oder CONNECT-Aufrufs auf einer Named Pipe
    (os2/nampipes.c, DosRead/DosWrite); os2_nps = Zustand von h */
+void hnew(USHORT h, unsigned mode);     /* doscalls.c: neues Handle     */
+void com_note(USHORT h, PSZ name);      /* dosmisc.c: serielle Anschluesse  */
+unsigned com_read(USHORT h, PVOID buf, USHORT cb, PUSHORT got, unsigned volatile *sig);
+unsigned com_ioctl(PVOID data, PVOID parm, USHORT func, USHORT cat, USHORT h);
+extern unsigned os2_nsig;               /* dosproc.c: zugestellte Signale  */
 extern struct fapi_npstate os2_nps;
 unsigned os2_npstat(USHORT h);          /* 0 = os2_nps gilt               */
 USHORT os2_nperr(USHORT h, unsigned r);

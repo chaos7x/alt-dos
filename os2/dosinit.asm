@@ -107,3 +107,88 @@ xv_entry:
         mov     sp, bp
         pop     bp
         iret
+
+; DosFreeSeg(sel): zeigen DS oder ES des Rufers auf das Segment, kommen sie
+; wie bei OS/2 mit 0 zurueck (die Laufzeit von BASIC PDS 7.1 gibt das
+; Segment frei, auf das DS zeigt; POP DS waere danach ein #GP)
+FAPI_FREESEG equ 7                      ; include/fapi_abi.h
+global DOSFREESEG ; API
+DOSFREESEG:
+        push    bp
+        mov     bp, sp
+        push    bx
+        push    cx
+        push    dx
+        push    ds
+        push    es
+        mov     bx, [bp+6]              ; Selektor
+        xor     cx, cx
+        xor     dx, dx
+        mov     ax, FAPI_FREESEG
+        call    0x23:0
+        test    ax, ax
+        jz      .ok
+        mov     ax, 5                   ; ERROR_ACCESS_DENIED
+.ok:    pop     bx
+        call    .set
+        mov     es, bx
+        pop     bx
+        call    .set
+        mov     ds, bx
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     bp
+        retf    2
+.set:   verr    bx                      ; noch gueltig?
+        jz      .set1
+        xor     bx, bx
+.set1:  ret
+
+; DosCreateThread(fn, ptid, stack): Register des Aufrufers in der
+; Reihenfolge von NREG (dosproc.c) auf den Stapel, als viertes Argument
+; weiter an thr_create.
+extern THR_CREATE
+global DOSCREATETHREAD ; API
+DOSCREATETHREAD:
+        push    ds
+        push    es
+        push    bx
+        push    cx
+        push    dx
+        push    bp
+        push    si
+        push    di
+        mov     bp, sp                  ; [bp] Register, [bp+16] Ruecksprung
+        push    word [bp+30]            ; fn
+        push    word [bp+28]
+        push    word [bp+26]            ; ptid
+        push    word [bp+24]
+        push    word [bp+22]            ; stack
+        push    word [bp+20]
+        push    ss                      ; regs
+        push    bp
+        call    far THR_CREATE
+        pop     di
+        pop     si
+        pop     bp
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     es
+        pop     ds
+        retf    12
+
+; Beginn des neuen Threads: Register abholen, RETF zur Funktion; danach
+; liegt der Ruecksprung nach thr_end auf dem Stapel
+global _thr_go
+_thr_go:
+        pop     di
+        pop     si
+        pop     bp
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     es
+        pop     ds
+        retf

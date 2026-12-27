@@ -1585,6 +1585,11 @@ static int of_alloc(void);
 unsigned __far of_dup(int k);              /* shrseg.c */
 void __far of_sync(int k);
 int __far kf_of_alloc(void);
+int __far hnd_got(int t, unsigned k);      /* Vererbung der Handles */
+void __far hnd_mark(unsigned k, int on);
+void __far hnd_drop(unsigned k);
+void __far hnd_inherit(int t, int from);
+void __far hnd_end(int t);
 static int box_reuse(const char *cmd, int s)
 {
     int y, d;
@@ -1884,6 +1889,7 @@ fail:
                -1 : from);                      /* Standard-Handles erben; neue
                                                    Sitzung eines losgeloesten
                                                    Aufrufers (CONHOST): Konsole */
+    hnd_inherit(t, from >= 0 && task[from].session == session ? from : -1);
     if (task[t].nocon)
         nocon_std(t);
     dmab_new(t);
@@ -1969,6 +1975,7 @@ static void task_end(int t)
             files[i].owner = -1;
             of_release(i);                  /* Datei: Groesse ins Verzeichnis */
         }
+    hnd_end(t);                             /* geerbte Handles            */
     std_set(t, -1);                         /* Standard-Handles freigeben */
     dmab_free(t);                           /* eigener DMABUF             */
     locks_task_end(t);
@@ -2999,6 +3006,8 @@ static void of_release(int k)
     o->refs = 0;
 }
 
+void __far kf_of_release(int k) { of_release(k); }     /* shrseg.c    */
+
 static void of_ref(int k)
 {
     if (k != CONS)
@@ -3083,7 +3092,8 @@ static int h2e(unsigned h)
     if (h < HBASE)
         return task[PR(current)].std[h];
     h -= HBASE;
-    if (h >= NFILE || !files[h].refs || files[h].owner != PR(current))
+    if (h >= NFILE || !files[h].refs ||
+        (files[h].owner != PR(current) && !hnd_got(PR(current), h)))
         return -1;
     return (int)h;
 }
@@ -3502,13 +3512,21 @@ static unsigned thread_fapi(unsigned usel, unsigned op, unsigned a)
     case THREAD_STATE:
         return task[t].state;
     case THREAD_SUSPEND:
+    case THREAD_SUSPREQ:
         if (t == current)
             return FAPI_ERROR;
-        if (task[t].state != T_READY || in_op(t))
-            return task[t].state == T_SUSP ? 0 : FAPI_ERR_INUSE;
+        if (task[t].state != T_READY || in_op(t)) {
+            if (task[t].state == T_SUSP)
+                return 0;
+            if (op == THREAD_SUSPEND)
+                return FAPI_ERR_INUSE;
+            task[t].susp = 1;                   /* wartet im Kernel      */
+            return 0;
+        }
         task[t].state = T_SUSP;
         return 0;
     case THREAD_RESUME:
+        task[t].susp = 0;
         if (task[t].state == T_SUSP)
             task[t].state = T_READY;
         return 0;
@@ -3606,9 +3624,15 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         task[current].wake = 0;
         schedule_next();                /* Zeitscheibe um: andere zuerst */
     }
+    if (task[current].susp) {           /* THREAD_SUSPREQ kam im Aufruf  */
+        task[current].susp = 0;
+        task[current].state = T_SUSP;
+        schedule_next();
+    }
     return sig_deliver(r);
 }
 
+int __far fat_geom(int d, unsigned *spc, unsigned long *clusters);
 static unsigned char fapi_kcall;        /* box_fapi: Puffer des Kernels */
 /* Puffer von fapi_inner: gehoeren zum Kontext je Task (Phase 6); die der
    einzelnen Faelle teilen sich eine Union (nie gleichzeitig) */
@@ -3617,7 +3641,7 @@ static struct ifs_dirent fi_de;
 static union {
     char canon2[IFS_PATHLEN];
     struct { char real[IFS_PATHLEN]; struct ifs_dirent jde; } r;
-    unsigned long kb[2];
+    unsigned long kb[4];                /* Bytes, KB, Cluster, Sektoren je */
     struct { char lb[12], nl[12]; unsigned long ser; } l;
     unsigned long ns;
     unsigned short hh[2];
@@ -3670,7 +3694,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return (unsigned)vio_ansi(s, a1);
 
     case FAPI_VIOSETMODE:
-        vio_setmode(s, a1 != 0, current);
+        vio_setmode(s, (int)a1, current);
         return vio_rows(s);
 
     case FAPI_VIOSETLINES:
@@ -4191,10 +4215,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     }
 
     case FAPI_FREESPACE: {
-        k = (a1 & FREESPACE_KB) ? 8 : 4;   /* mit KB: Bytes + KB          */
+        k = (a1 & FREESPACE_GEO) ? 14 : (a1 & FREESPACE_KB) ? 8 : 4;
         a1 &= 0xFF;
         if (a1 >= NDRIVE || join_hidden(a1) || !user_ok(usel, a2, k, 1) || ifs_space(subst_real(a1), fi_u.kb))
             return FAPI_ERROR;
+        if (k == 14 && fat_geom(subst_real(a1), (unsigned *)&fi_u.kb[3], &fi_u.kb[2]))
+            fi_u.kb[2] = 0, *(unsigned *)&fi_u.kb[3] = 0;
         far_copy(usel, a2, KDATA, (unsigned)fi_u.kb, k);
         return 0;
     }
@@ -4241,7 +4267,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         if ((k = h2e(a1)) < 0)
             return FAPI_ERROR;
-        files[k].owner = -1;
+        hnd_drop(k);
         t = 0;
         if (files[k].refs == 1 && files[k].kind == OF_FILE) {
             t = ifs_close(&files[k].f);         /* Fehler melden koennen */
@@ -4603,7 +4629,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return 0;
 
     case FAPI_DUP:
-        return (k = h2e(a1)) < 0 ? FAPI_ERROR : of_dup(k);
+        if ((k = h2e(a1)) < 0)
+            return FAPI_ERROR;
+        if (a2 == DUP_INHERIT || a2 == DUP_NOINHERIT) {
+            if (a1 >= HBASE)                    /* 0-2 erben Kinder immer */
+                hnd_mark(k, a2 == DUP_INHERIT);
+            return 0;
+        }
+        return of_dup(k);
 
     case FAPI_PIPE: {
         int r, w, p;
@@ -7523,6 +7556,7 @@ static const char __based(__segname("IDATA")) ks_33[] = "\xFE Umwandlung vorgeme
 static const char __based(__segname("IDATA")) ks_34[] = "\xFE Pr\x81" "fung beim Start - "
                   "Auslagerungsdatei und LOOP= erst danach\n";
 static const char __based(__segname("IDATA")) ks_35[] = "SET";
+static const char __based(__segname("IDATA")) ks_lib[] = "LIBPATH";
 static const char __based(__segname("IDATA")) ks_36[] = "DEVICE";
 static const char __based(__segname("IDATA")) ks_37[] = "DEVICEHIGH";
 static const char __based(__segname("IDATA")) ks_38[] = "IFS";
@@ -8093,6 +8127,12 @@ static void config_sys(void)
             }
         }
         line[i] = 0;                    /* "DEVICEHIGH /L:1 " -> Wort   */
+        if (kw(line, ks_lib)) {         /* LIBPATH= wie bei OS/2: DLLs   */
+            line[i] = '=';
+            if (v == line + i + 1 && env_set(-1, line))
+                ks_i(boot_session, ks_8);
+            continue;
+        }
         if (kw(line, ks_36) || kw(line, ks_37) || !pass) {
             while (*v == '/' || (up(v[0]) == 'S' && up(v[1]) == 'I' && up(v[2]) == 'Z' &&
                                  up(v[3]) == 'E' && v[4] == '=')) {

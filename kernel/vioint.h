@@ -11,6 +11,7 @@ struct session {
     unsigned char rows, top;        /* 23/1 normal, 25/0 Vollbild       */
     unsigned char lines;            /* Bildschirmzeilen 25/43/50        */
     unsigned char hidecur;          /* Cursor aus (Vollbild)            */
+    unsigned char keep;             /* VIOSM_KEEP: Inhalt bleibt stehen */
     signed char   owner;            /* Task, der Vollbild verlangt hat  */
     unsigned char srow, scol;       /* Cursor vor dem Vollbild          */
     pg_t          save;             /* gesicherter Inhalt (Seite), 0 = keiner */

@@ -50,8 +50,16 @@ extern struct dpm __far *dpm_tab;
 #define VM_UNMAP  5                     /* b Seiten ab a freigeben       */
 #define VM_TLB    6
 #define VM_IS32   7                     /* 32-Bit-Programm?              */
+#define VM_ISSEL  8                     /* a = gueltiger Selektor?       */
+#define VM_BLK    9                     /* Selektor(en) fuer DOS-Block: Basis a, b Byte */
+#define VM_FREE   10                    /* Selektor(en) eines Blocks frei */
+#define VM_LIM    11                    /* Selektor a: Block hat b Byte  */
+#define VM_FL     12                    /* Deskriptorbyte 6 (D/B, G)      */
 unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b);
 unsigned __far dpm31(struct v86_frame *f, int t);
+int __far sel40(struct v86_frame *f, int t, unsigned long lin, unsigned char op,
+                unsigned *s4);
+int __far rom_skip(struct v86_frame *f, int t, unsigned long a);
 void __far dosx_init(pg_t st, unsigned psel);
 int __far dosx_in(struct v86_frame *f, int t, pg_t st, unsigned dep,
                   unsigned rmseg, int is32);

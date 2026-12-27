@@ -166,7 +166,7 @@ Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
 | E100.SYS | 3.117 Byte | 4.013 Byte |
 | BUSLOGIC.SYS | 4.647 Byte | 4.989 Byte |
 | AHA154X.SYS | 4.364 Byte | 5.192 Byte |
-| NCR8XX.SYS | 5.107 Byte | 5.448 Byte |
+| NCR8XX.SYS | 5.107 Byte | 5.672 Byte |
 | AIC7XXX.SYS | 8.096 Byte | 8.158 Byte |
 
 Kein Treiber braucht dadurch eine Speicherseite (4 KB) mehr. Bei `E100.SYS`

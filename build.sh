@@ -1095,15 +1095,19 @@ for o2m in doscalls viocalls kbdcalls moucalls nls msg quecalls sesmgr nampipes 
     if [ $o2m = doscalls ]; then        # Stufe 4: Threads, Signale, Semaphoren ...
         wcc $O2FLAGS -fo=$B/os2_dosproc.o os2/dosproc.c
         wcc $O2FLAGS -fo=$B/os2_dosmisc.o os2/dosmisc.c     # Stufe 5
-        o2src=$o2src,os2/dosproc.c,os2/dosmisc.c; o2obj=$o2obj,$B/os2_dosproc.o,$B/os2_dosmisc.o
+        o2src=$o2src,os2/dosproc.c,os2/dosmisc.c,os2/dosinit.asm; o2obj=$o2obj,$B/os2_dosproc.o,$B/os2_dosmisc.o
         nasm -f obj -o $B/os2_dosinit.o os2/dosinit.asm     # Umgebung je Prozess
         o2obj=$o2obj,$B/os2_dosinit.o; o2ini=" initinstance"
+    fi
+    o2imp=
+    if [ $o2m = moncalls ]; then        # Tastaturmonitor sitzt in KBDCALLS.DLL
+        o2imp="import ATMONREG KBDCALLS.201 import ATMONREAD KBDCALLS.202 import ATMONWRITE KBDCALLS.203"
     fi
     python3 tools/os2stubs.py $o2M os2/ordinals.txt $o2src $B/os2_${o2m}_s.asm $B/os2_$o2m.exp
     nasm -f obj -o $B/os2_${o2m}_s.o $B/os2_${o2m}_s.asm
     wlink option quiet format os2 dll$o2ini name $B/$o2m.dll option stub=$B/nestub.exe \
           option manyautodata, nodefaultlibs, modname=$o2M \
-          file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o @$B/os2_$o2m.exp
+          file $o2obj,$B/os2_${o2m}_s.o,$B/os2lib.o $o2imp @$B/os2_$o2m.exp
     python3 tools/neconst.py $o2M os2/ordinals.txt $B/$o2m.dll || exit 1
     O2DLLS="$O2DLLS  $B/$o2m.dll $o2M.DLL"
 done
@@ -1204,7 +1208,7 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  $B/CONFIGEN.TXT CONFIGEN.TXT  LINUX.MAC LINU
        $B/task_sort.exe SORT.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE  $B/task_cfdisk.exe CFDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
        $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
   $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_defrag.exe DEFRAG.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
        apps/dosbox.cmd DOSBOX.CMD"
@@ -1307,7 +1311,7 @@ HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/tas
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
 HDSYS7="$B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-HDDOS7="$B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
+HDDOS7="$B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
        $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE

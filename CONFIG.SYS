@@ -98,6 +98,9 @@ REM Gebundene Programme (OS/2 1.x und DOS in einer EXE) nativ ueber die
 REM OS/2-1.x-Schicht (Vorgabe; fehlt eine Funktion, laeuft der DOS-Teil
 REM in der Box) oder immer in der Box:
 REM BOUND=BOX
+REM Weitere Verzeichnisse fuer DLLs (OS/2, Windows), nach dem des Programms
+REM und \DOS\SYSTEM; danach sucht AT-DOS im PATH:
+REM LIBPATH=C:\OS2\DLL
 REM Einstellungen je Programm: \DOS\MDOS\DOSBOX.INI
 
 REM --- Hardware ---

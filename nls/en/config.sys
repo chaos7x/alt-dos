@@ -98,6 +98,9 @@ REM Run bound programs (OS/2 1.x and DOS in one EXE) natively through the
 REM OS/2 1.x layer (default; if a function is missing, the DOS part runs
 REM in the box) or always in the box:
 REM BOUND=BOX
+REM More directories for DLLs (OS/2, Windows), after the program's own and
+REM \DOS\SYSTEM; then AT-DOS searches the PATH:
+REM LIBPATH=C:\OS2\DLL
 REM Settings per program: \DOS\MDOS\DOSBOX.INI
 
 REM --- Hardware ---

@@ -333,15 +333,17 @@ unsigned los(void)
 Auf das Ende eines Threads wartet man besser mit einer Semaphore als mit
 einer Schleife über `DosThreadState`.
 
-### DosSuspendThread, DosResumeThread
+### DosSuspendThread, DosSuspendThreadReq, DosResumeThread
 
 `6Bh` · ab 6.5
 
 - `r = DosSuspendThread(n)`: anderen Thread des Programms anhalten.
+- `r = DosSuspendThreadReq(n)` (ab 6.8): ebenso, wartet der Thread aber
+  gerade im Kernel, hält er an, sobald sein Aufruf fertig ist; liefert 0.
 - `r = DosResumeThread(n)`: wieder laufen lassen.
 
-`FAPI_ERR_INUSE`: der Thread wartet gerade oder steckt im Kernel, später
-noch einmal versuchen. `FAPI_ERROR`: keine Nummer aus diesem Programm.
+`FAPI_ERR_INUSE` (nur `DosSuspendThread`): der Thread wartet gerade oder
+steckt im Kernel, später noch einmal versuchen. `FAPI_ERROR`: keine Nummer aus diesem Programm.
 
 ### DosYield
 
@@ -646,7 +648,7 @@ Die Sperre gilt beim Server eines Netzlaufwerks. Lokal ist das Ergebnis
 immer 0, denn dort kann ohnehin nur einer schreiben. `FAPI_ERR_LOCKED`: von
 einem anderen gesperrt oder beim Freigeben nicht so gesperrt.
 
-### DosDup, DosDup2, DosDupHandle
+### DosDup, DosDup2, DosDupHandle, DosInheritHandle
 
 `27h` · ab 5.0 / 6.0 (`DosDup2`: `26h`)
 
@@ -655,6 +657,11 @@ einem anderen gesperrt oder beim Freigeben nicht so gesperrt.
   `h` FFFFh = zurück auf die Konsole.
 - `e = DosDupHandle(h, pnew)`: wie OS/2 (`fapios2.h`), `*pnew` FFFFh = neues
   Handle, sonst das Ziel. Ergebnis ist eine OS/2-Fehlernummer.
+- `r = DosInheritHandle(h, on)` (ab 6.8, `CX` = `DUP_INHERIT` oder
+  `DUP_NOINHERIT`): Programme, die dieses Programm danach in derselben
+  Sitzung mit `DosExecPgm` startet, erben `h` unter derselben Nummer samt
+  gemeinsamer Stelle in der Datei. Vorgabe ist aus; `STDIN`, `STDOUT` und
+  `STDERR` erben Kinder immer. Ergebnis 0.
 
 Anders als bei MS-DOS hat das Handle aus `DosDup` eine **eigene Stelle** in
 der Datei; Dateigröße und Belegung sehen alle Kopien sofort (seit 6.7).
@@ -744,13 +751,17 @@ nicht.
 `FAPI_ERR_NOTREADY`: Diskette, CD oder Wechselplatte fehlt. `FAPI_ERROR`:
 kein solches Laufwerk.
 
-### DosFreeSpace, DosFreeSpaceKB
+### DosFreeSpace, DosFreeSpaceKB, DosFreeSpaceGeo
 
-`1Eh` · ab 5.0 / 6.0 (`DosFreeSpaceKB`: ab 5.6 / 6.3)
+`1Eh` · ab 5.0 / 6.0 (`DosFreeSpaceKB`: ab 5.6 / 6.3,
+`DosFreeSpaceGeo`: ab 6.8)
 
 - `r = DosFreeSpace(d, p)`: freie Byte nach `p` (`unsigned long`), bei 4 GB
   gekappt.
 - `r = DosFreeSpaceKB(d, p)`: `p[0]` Byte wie oben, `p[1]` freie KB.
+- `r = DosFreeSpaceGeo(d, p)`: 14 Byte, dazu `p[2]` Cluster insgesamt und
+  dahinter als `unsigned` die Sektoren je Cluster; beides 0, wenn das
+  Laufwerk kein FAT-Laufwerk ist (HPFS, CD, Netz).
 
 ### DosQFSInfo
 
@@ -1099,7 +1110,8 @@ Mit `fapi_call(FAPI_VIOSETCURPOS, 0xFFFE, 0, 0)` fragt man die Stelle ab
 - `n = VioGetRows()`: Zeilen, die das Programm beschreiben kann.
 
 Das Vollbild beginnt mit leerem Schirm. Den Inhalt davor stellt der Kernel
-bei `VioSetMode(0)` oder am Programmende wieder her.
+bei `VioSetMode(0)` oder am Programmende wieder her. Mit `VIOSM_KEEP | 1`
+(ab 6.8) bleibt danach der Inhalt des Vollbilds bis zur Cursorzeile stehen.
 
 ### VioSetLines
 

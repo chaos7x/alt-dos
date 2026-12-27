@@ -28,9 +28,6 @@
 #define ERROR_NO_PROC_SLOTS          89
 #define ERROR_NOT_OWNER              288
 
-unsigned my_ss(void);
-#pragma aux my_ss = 0x8C 0xD0 __value [__ax];   /* mov ax, ss */
-
 /* Ruft fn (far pascal, zwei Worte) mit DS = ds; rettet DS und BP */
 static void call2(void __far *fn, unsigned a1, unsigned a2, unsigned ds);
 #pragma aux call2 = \
@@ -58,16 +55,10 @@ static void call1(void __far *fn, unsigned a1, unsigned ds);
     __parm [__cx __bx] [__ax] [__si] \
     __modify [__ax __bx __cx __dx __si __di __es];
 
-static unsigned fpsleep(unsigned ms)
-{
-    return F(NK_SLEEP, ms, 0, 0);
-}
-
 /* ---- Threads ---------------------------------------------------------- */
 
 #define NTID 32
 static unsigned char tid_tab[NTID];     /* TID - 1 -> FAPI-Nummer + 1      */
-static struct fapi_thread th;
 
 static void tid_init(void)
 {
@@ -91,11 +82,20 @@ static void __far __loadds thr_end(void)
     F(NK_THREAD, THREAD_EXIT, 0, 0);
 }
 
-USHORT API DOSCREATETHREAD(PVOID fn, PUSHORT ptid, PBYTE stack)
+/* Bei OS/2 1.x beginnt ein Thread mit den Registern dessen, der ihn anlegt
+   (nur AX, CS:IP und SS:SP sind neu); _beginthread von Microsoft C 6.0
+   uebergibt so die Adresse der Funktion. DOSCREATETHREAD (dosinit.asm) legt
+   sie als `regs` auf den Stapel, thr_go holt sie im neuen Thread ab.      */
+extern void __far __cdecl thr_go(void);
+#define NREG 8                          /* DI SI BP DX CX BX ES DS         */
+
+USHORT __far __pascal __loadds thr_create(PVOID fn, PUSHORT ptid, PBYTE stack, PUSHORT regs)
 {
     USHORT __far *sp = (USHORT __far *)stack;
-    unsigned r, i;
+    struct fapi_thread th;
+    unsigned r, i, k;
     void (__far *e)(void) = thr_end;
+    void (__far *go)(void) = (void (__far *)(void))thr_go;
     tid_init();
     for (i = 1; i < NTID && tid_tab[i] &&
          F(NK_THREAD, THREAD_STATE, tid_tab[i] - 1, 0); i++)
@@ -104,12 +104,16 @@ USHORT API DOSCREATETHREAD(PVOID fn, PUSHORT ptid, PBYTE stack)
         return ERROR_NO_PROC_SLOTS;
     sp[-1] = FP_SEG(e);                 /* Ruecksprung -> thr_end          */
     sp[-2] = FP_OFF(e);
-    th.ip = FP_OFF(fn);
-    th.cs = FP_SEG(fn);
-    th.sp = FP_OFF(stack) - 4;
+    sp[-3] = FP_SEG(fn);
+    sp[-4] = FP_OFF(fn);
+    for (k = 0; k < NREG; k++)
+        sp[(int)k - 4 - NREG] = regs[k];
+    th.ip = FP_OFF(go);
+    th.cs = FP_SEG(go);
+    th.sp = FP_OFF(stack) - 8 - 2 * NREG;
     th.ss = FP_SEG(stack);
-    th.ds = my_ss();
-    r = F(NK_THREAD, THREAD_CREATE, OWN(&th), 0);
+    th.ds = regs[NREG - 1];
+    r = FS(NK_THREAD, THREAD_CREATE, LOC(&th), 0);
     if (r >= NK_E_FIRST)
         return r == NK_E_FULL ? ERROR_NO_PROC_SLOTS : ERROR_INVALID_PARAMETER;
     tid_tab[i] = (UCHAR)(r + 1);
@@ -124,18 +128,12 @@ static unsigned tid2n(USHORT tid)
     return tid_tab[tid - 1] - 1;
 }
 
-/* Anhalten wartet, bis der Thread nicht mehr im Kernel steckt */
+/* Ein Thread, der gerade im Kernel wartet, haelt an, sobald sein Aufruf
+   fertig ist - so auch bei OS/2; DosSuspendThread selbst wartet nicht */
 static USHORT suspend(unsigned n)
 {
-    unsigned k, r;
-    for (k = 0; k < 250; k++) {
-        r = F(NK_THREAD, THREAD_SUSPEND, n, 0);
-        if (r != NK_E_INUSE)
-            return r ? 309 : NO_ERROR;  /* ERROR_INVALID_THREADID          */
-        fpsleep(20);
-    }
-    return 309;
-}
+    return F(NK_THREAD, THREAD_SUSPREQ, n, 0) ? 309 : NO_ERROR;
+}                                       /* ERROR_INVALID_THREADID          */
 
 USHORT API DOSSUSPENDTHREAD(USHORT tid)
 {
@@ -215,6 +213,15 @@ USHORT API DOSEXIT(USHORT action, USHORT code)
     if (action == 0 && os2_tid() != 1) {        /* EXIT_THREAD             */
         F(NK_THREAD, THREAD_EXIT, code, 0);
         return 0;
+    }
+    if (action == 0) {
+        /* Bei OS/2 1.x laeuft der Prozess ohne seinen ersten Thread weiter,
+           bis der letzte endet. Fuer den Kernel ist der erste der Prozess:
+           er wartet hier (Beispiele ARGUMENT und DOSEXIT im Toolkit 1.0) */
+        unsigned i;
+        for (i = 1; i < NTID; i++)
+            while (tid_tab[i] && F(NK_THREAD, THREAD_STATE, tid_tab[i] - 1, 0))
+                F(NK_SLEEP, 50, 0, 0);
     }
     do_exit(code, 0);                           /* TC_EXIT                 */
     return 0;
@@ -318,8 +325,11 @@ static void sig_run(unsigned sig)
     }
 }
 
+unsigned os2_nsig;                      /* zugestellte Signale (DosRead)   */
+
 static void sig_tramp(unsigned sig)
 {
+    os2_nsig++;
     if (hold)
         held |= sig;
     else
@@ -394,7 +404,6 @@ USHORT API DOSKILLPROCESS(USHORT action, USHORT pid)
    Systemsemaphore = Wert aus FAPI SEM_CREATE/OPEN (Selektor 0) */
 
 static struct fapi_sem sm;
-static struct fapi_muxsem mx;
 static char sname[FAPI_PATHLEN];
 
 static USHORT semerr(unsigned r)
@@ -455,9 +464,10 @@ USHORT API DOSTIMERSTOP(USHORT ht)
 
 static USHORT semop(unsigned op, PVOID h, LONG ms)
 {
-    sm.sem = (ULONG)h;
-    sm.ms = (ULONG)ms;
-    return semerr(F(NK_SEM, op, OWN(&sm), 0));
+    struct fapi_sem s;
+    s.sem = (ULONG)h;
+    s.ms = (ULONG)ms;
+    return semerr(FS(NK_SEM, op, LOC(&s), 0));
 }
 
 USHORT API DOSCREATESEM(USHORT noexcl, PULONG ph, PSZ name)
@@ -498,6 +508,7 @@ USHORT API DOSSEMREQUEST(PVOID h, LONG ms) { return semop(SEM_REQUEST, h, ms); }
 USHORT API DOSMUXSEMWAIT(PUSHORT idx, PVOID list, LONG ms)
 {
     USHORT __far *l = (USHORT __far *)list;
+    struct fapi_muxsem mx;
     unsigned i, r;
     if (!l[0] || l[0] > FAPI_MUXSEM_MAX)
         return ERROR_INVALID_PARAMETER;
@@ -505,7 +516,7 @@ USHORT API DOSMUXSEMWAIT(PUSHORT idx, PVOID list, LONG ms)
     mx.ms = (ULONG)ms;
     for (i = 0; i < mx.n; i++)
         mx.sem[i] = *(ULONG __far *)(l + 2 + i * 3);
-    r = F(NK_SEM, SEM_MUXWAIT, OWN(&mx), 0);
+    r = FS(NK_SEM, SEM_MUXWAIT, LOC(&mx), 0);
     if (!r)
         *idx = mx.index;
     return semerr(r);
@@ -676,7 +687,7 @@ USHORT API DOSMAKEPIPE(PUSHORT rd, PUSHORT wr, USHORT size)
     r = F(NK_PIPE, OWN(pp), 0, 0);
     if (r)
         return os2_err(r, ERROR_TOO_MANY_OPEN_FILES);
-    *rd = pp[0];
-    *wr = pp[1];
+    hnew(*rd = pp[0], 0);
+    hnew(*wr = pp[1], 0);
     return NO_ERROR;
 }

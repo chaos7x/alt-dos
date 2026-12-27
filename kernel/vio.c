@@ -917,14 +917,19 @@ int __far vio_rows(int s)
 
 
 /* Vollbild ein/aus. Der normale Inhalt wird gesichert und danach wieder
-   hergestellt (wie bei MS-DOS EDIT); das Vollbild beginnt leer. */
+   hergestellt (wie bei MS-DOS EDIT); das Vollbild beginnt leer. full |
+   VIOSM_KEEP: sein Inhalt bleibt danach stehen (OS/2-Schicht: dort gibt
+   es nur einen Bildschirm, die letzte Ausgabe bleibt sichtbar). */
 void __far vio_setmode(int s, int full, int owner)
 {
     struct session *p;
     unsigned short w[8];
+    unsigned n, keep = full & VIOSM_KEEP;
+    full &= 1;
     if (s < 0 || !ses[s].used || full == !ses[s].top)
         return;
     p = &ses[s];
+    p->keep = (unsigned char)(full ? keep : 0);
     win_save(w);                            /* laeuft ohne Kernelsperre */
     if (full) {
         p->save = mem_alloc(SAVEU);
@@ -940,12 +945,19 @@ void __far vio_setmode(int s, int full, int owner)
     p->hidecur = 0;
     p->owner = (signed char)(full ? owner : -1);
     if (!full && p->save) {
-        scratch_map(PG_LIN(p->save), NBYTES - 1);
-        far_copy(SCR_SEL(s), 0, SCRATCH, 0, NBYTES);
+        if (keep) {                         /* bis zur Cursorzeile         */
+            n = p->row >= p->rows ? p->row - p->rows + 1 : 0;
+            if (n)
+                far_copy(SCR_SEL(s), 0, SCR_SEL(s), n * 160, p->rows * 160);
+            p->row -= (unsigned char)n;
+        } else {
+            scratch_map(PG_LIN(p->save), NBYTES - 1);
+            far_copy(SCR_SEL(s), 0, SCRATCH, 0, NBYTES);
+            p->row = p->srow;
+            p->col = p->scol;
+        }
         mem_free(p->save, SAVEU);
         p->save = 0;
-        p->row = p->srow;
-        p->col = p->scol;
         win_restore(w);
         if (s == fg)
             redraw();
@@ -995,7 +1007,7 @@ void __far vio_task_end(int s, int t)
         ses[s].mq_n = 0;
     }
     if (s >= 0 && ses[s].used && !ses[s].top && ses[s].owner == t)
-        vio_setmode(s, 0, -1);
+        vio_setmode(s, ses[s].keep, -1);
     for (s = 0; s < NSES; s++)              /* Fensterwirt endet: Sitzung */
         if (ses[s].used && ses[s].wtask == t) { /* laeuft normal weiter */
             ses[s].wtask = -1;

@@ -178,6 +178,8 @@ static struct nectx nc[NEDEPTH];
 static struct neseg xseg[NESEG];        /* Segmente der EXE (Stufe 0)     */
 static unsigned ne_floor;               /* gemeinsame Eintraege erst ab hier */
 static int nd = -1;                     /* aktuelle Stufe                 */
+extern unsigned env_sel;
+extern int current;
 static unsigned char rb[256];           /* Relokationen (32 je Stueck)    */
 static char np[IFS_PATHLEN];
 
@@ -625,6 +627,46 @@ void __far ne_task_end(int t)
     task[t].nemods = 0;
 }
 
+/* n-tes Verzeichnis aus LIBPATH= (OS/2) und dahinter PATH= (Windows sucht
+   DLLs auch dort) des ladenden Programms nach np, mit \\ am Ende.
+   -> Laenge, 0 = keines mehr; *d Laufwerk */
+static unsigned lib_dir(unsigned n, int *d)
+{
+    static const char v[2][9] = { "LIBPATH=", "PATH=" };
+    const char __far *e = current < 0 ? (const char __far *)MK_FP(env_sel, 0) :
+                          (const char __far *)MK_FP(TD_SEL(PR(current)), TD_ENV);
+    unsigned i, j, k, w;
+    char a;
+    for (w = 0; w < 2; w++) {
+        for (i = 0; e[i]; i++) {
+            for (k = 0; v[w][k] && e[i + k] == v[w][k]; k++)
+                ;
+            if (!v[w][k])
+                break;
+            while (e[i])
+                i++;
+        }
+        if (!e[i])
+            continue;
+        for (i += k; e[i]; i += e[i] != 0) {
+            for (k = i; e[i] && e[i] != ';'; i++)
+                ;
+            if (i - k < 3 || i - k > IFS_PATHLEN - 14 || e[k + 1] != ':' ||
+                (e[k + 2] != '\\' && e[k + 2] != '/') || n--)
+                continue;
+            *d = (e[k] & 0xDF) - 'A';
+            for (j = 0, k += 2; k < i; k++) {
+                a = e[k];
+                np[j++] = a == '/' ? '\\' : a >= 'a' && a <= 'z' ? a - 32 : a;
+            }
+            if (np[j - 1] != '\\')
+                np[j++] = '\\';
+            return j;
+        }
+    }
+    return 0;
+}
+
 static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st);
 static int ne_init(void);
 static int ne_tab(void);
@@ -661,8 +703,8 @@ static int mod_get(struct nectx *c, int t, int drive, const char *path, unsigned
         ne_log("NE: kein Platz fuer DLL ", (char __far *)nm);
         return -1;
     }
-    /* suchen: Verzeichnis des Ladenden, \DOS\SYSTEM, \DOS */
-    for (k = 0; k < 3; k++) {
+    /* suchen: Verzeichnis des Ladenden, \DOS\SYSTEM, \DOS, LIBPATH, PATH */
+    for (k = 0; ; k++) {
         const char *pre = k == 1 ? "\\DOS\\SYSTEM\\" : "\\DOS\\";
         unsigned j = 0;
         d = drive;
@@ -673,6 +715,9 @@ static int mod_get(struct nectx *c, int t, int drive, const char *path, unsigned
                 i--;
             for (j = 0; j < i && j < IFS_PATHLEN - 14; j++)
                 np[j] = path[j];
+        } else if (k > 2) {
+            if ((j = lib_dir(k - 3, &d)) == 0)
+                break;
         } else {
             d = sys_drive;
             while (*pre)
@@ -1332,12 +1377,16 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
         r = -1;
         /* Reihenfolge: ohne Pfad aktuelles Verzeichnis (drive/path, wie
            LIBPATH=. bei OS/2), Verzeichnis der EXE, \DOS\SYSTEM, \DOS;
-           mit Pfad nur dieser */
-        for (k = 3; k < 7 && r; k = k == 3 ? (hp ? 7 : 0) : k == 2 ? 7 : k + 1) {
+           danach LIBPATH und PATH (k ab 4); mit Pfad nur dieser */
+        for (k = 3; r; k = k == 2 ? 4 : k == 3 ? 0 : k + 1) {
             int d = sys_drive;
             if (k == 3 && drive < 0)
                 continue;
+            if (k != 3 && hp)
+                break;
             j = 0;
+            if (k > 3 && (j = lib_dir(k - 4, &d)) == 0)
+                break;
             if (k == 0) {                       /* Verzeichnis der EXE    */
                 if (NEX(t)->drive == 0xFF)
                     continue;
@@ -1352,13 +1401,13 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
                 const char *pre = k == 1 ? "\\DOS\\SYSTEM\\" : "\\DOS\\";
                 while (*pre)
                     np[j++] = *pre++;
-            } else {
+            } else if (k == 3) {
                 d = drive;
                 for (j = 0; path[j] && j < IFS_PATHLEN - 1; j++)
                     np[j] = path[j];
                 np[j] = 0;
             }
-            if (k < 3) {
+            if (k != 3) {
                 for (i = 0; nm[i]; i++)
                     np[j++] = nm[i];
                 np[j++] = '.'; np[j++] = 'D'; np[j++] = 'L'; np[j++] = 'L';
