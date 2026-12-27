@@ -1723,6 +1723,9 @@ nur „&Info...“ im Hilfe-Menü, falls dort auch „&Inhalt“ steht.
 einzeln übernehmen. PIFEDIT/`pif.c` sind 286-tauglich gedacht, mit `-2`
 nicht gebaut; `BOXINI=` und INT E0h AH = 32h brauchen den Box-Start von
 5.x, EMS/XMS/DPMI wirken dort nur, soweit die Box sie kennt.
+Dazu 5beee188 (Alt+Pfeil bei Kombinationsfeldern mit Eingabe, einzeln
+übernehmbar) und 8b83c4e7 (Feld DOS-Kern; `ATDOSCM.SYS` als Standard gibt es
+auf 5.x nicht, dort ist FREEDOS.IMG der Standard).
 (270) offen – USB-Tastatur an der Abfrage der Setup-CD (main 499517c,
 27.12.2026, dort `docs/USB.md`): nur `kbc_ff` in `boot/cdboot.asm`
 (286-Code) übernehmen; die USB-Treiber auf der CD gibt es auf 5.x nicht.
