@@ -95,6 +95,16 @@ _call4:
         pop     ebp
         ret
 
+; K32 GetVersion
+; DWORD WINAPI GetVersion(void): ver_for(Ruecksprungadresse) in k32misc.c
+extern _ver_for
+global _GetVersion@0
+_GetVersion@0:
+        push    dword [esp]
+        call    _ver_for
+        pop     ecx
+        ret
+
 ; void WINAPI RtlCaptureContext(CONTEXT *c): Register des Aufrufers
 global _RtlCaptureContext@4
 _RtlCaptureContext@4:

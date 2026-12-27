@@ -233,6 +233,14 @@ gibt er selbst):
   Rief eine DLL beim Laden eine Funktion, die es nicht gibt
   (unvollständig installiertes StarOffice), blieb die ganze Oberfläche
   stehen; jetzt nennt eine Meldung die fehlende Datei.
+- Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
+  `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
+  Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei
+  davon betreffen auch Win16 und stecken in 6.7.1 (dort nur am Quelltext
+  geprüft): mit `RegSetValueEx` geschriebene Texte kamen verstümmelt an
+  (`docs/REGISTRY.md`), Listen mit verschieden hohen Zeilen und das Bild
+  eingebetteter Objekte (`docs/GUI-WIN16.md` „Funde aus den Beispielen
+  von Visual C++“).
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

@@ -11,16 +11,23 @@
 static HINSTANCE inst;
 
 /* ---- Meldungen an das Elternfenster ----------------------------------------------------------- */
+/* Das Fenster kann umziehen (SetParent): MFC haengt die Ansicht beim
+   Bearbeiten im Dokument in einen anderen Rahmen */
+static HWND par(struct ed *e)
+{
+    HWND p = GetParent(e->h);
+    return p ? p : e->par;
+}
 static void cmd(struct ed *e, int code)
 {
-    SendMessageA(e->par, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(e->h), code), (LPARAM)e->h);
+    SendMessageA(par(e), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(e->h), code), (LPARAM)e->h);
 }
 static LRESULT note(struct ed *e, NMHDR *n, int code)
 {
     n->hwndFrom = e->h;
     n->idFrom = GetDlgCtrlID(e->h);
     n->code = code;
-    return SendMessageA(e->par, WM_NOTIFY, n->idFrom, (LPARAM)n);
+    return SendMessageA(par(e), WM_NOTIFY, n->idFrom, (LPARAM)n);
 }
 static int seltype(struct ed *e)
 {

@@ -512,6 +512,20 @@ Vorgabe des Nutzers zu den offenen Fragen: „näher an NT orientieren“.
 - Name des Dienstes (`REGSRV.EXE`) und der Ablage (`\DOS\SYSTEM\CONFIG`)
   – Vorschlag, beides wählt der Nutzer.
 
+## Texte über die ...Ex-Aufrufe (27.12.2026)
+
+Der Dienst hält Texte in UTF-16. `RegSetValueEx`, `RegQueryValueEx` und
+`RegEnumValue` der Oberfläche (Win16 und Win32) reichten die Bytes des
+Programms unverändert weiter: ein so geschriebener Text war für
+`RegQueryValue`, REGEDIT und OLE unlesbar („????“), etwa die Klassen, die
+MFC-Programme beim Start eintragen. `apps/regcli.c` setzt `REG_SZ`,
+`REG_EXPAND_SZ` und `REG_MULTI_SZ` jetzt um, wenn es mit `-DRC_ANSI`
+übersetzt ist (nur für die GUI, `build.sh`), auch die Längen und
+`ERROR_MORE_DATA`. Die eigenen Programme arbeiten weiter in UTF-16.
+Werte, die eine ältere Fassung so abgelegt hat, bleiben falsch, bis das
+Programm sie neu schreibt. Steckt auch in 6.7.1. Prüffälle `reg.*` in
+W32KTEST.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

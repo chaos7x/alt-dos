@@ -211,4 +211,8 @@ n.text 9 9 a\r\n\r\r\n\r\nb
 n.zeilen 4
 e.text 10 10 eine Zeile
 e.zeilen 1
+mfc.alles 1
+mfc.hoehe 1
+mfc.flaeche 1
+mfc.umzug 1
 ende

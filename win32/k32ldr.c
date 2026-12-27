@@ -116,7 +116,7 @@ static u32 stub(const struct w32find *f)
     u32 i;
     for (p = stubs; p; p = p->next)
         for (i = 0, c = (u8 *)p + W32_STUBSZ; i < p->n; i++, c += W32_STUBSZ)
-            if (*(u32 *)(c + 6) == f->fn && *(u32 *)(c + 1) == f->nargs)
+            if (*(u32 *)(c + 1) == f->nargs && (f->fn ? c[5] == 0xB9 && *(u32 *)(c + 6) == f->fn : c[5] == 0x6A))
                 return (u32)c;
     p = stubs;
     if (!p || (p->n + 2) * W32_STUBSZ > STUB_PG) {
@@ -128,6 +128,17 @@ static u32 stub(const struct w32find *f)
     c = (u8 *)p + W32_STUBSZ * ++p->n;
     c[0] = 0xB8;
     *(u32 *)(c + 1) = f->nargs;
+    if (!f->fn) {                       /* push 120; call SetLastError;
+                                           xor eax,eax; ret n             */
+        c[5] = 0x6A;
+        c[6] = ERROR_CALL_NOT_IMPLEMENTED;
+        c[7] = 0xE8;
+        *(u32 *)(c + 8) = (u32)SetLastError - (u32)(c + 12);
+        *(u16 *)(c + 12) = 0xC031;
+        c[14] = 0xC2;
+        *(u16 *)(c + 15) = (u16)((f->nargs & 0xFF) * 4);
+        return (u32)c;
+    }
     c[5] = 0xB9;
     *(u32 *)(c + 6) = f->fn;
     c[10] = 0x9A;
@@ -207,7 +218,20 @@ static u32 export(struct mod *m, const char *name)      /* oder Nummer    */
         if ((i = exp_name(b, e, name)) != 0xFFFFFFFFUL)
             return b + ((u32 *)(b + e->AddressOfFunctions))[i];
     }
-    return SysFind(m->name, name, &f) == 1 ? stub(&f) : 0;
+    if (SysFind(m->name, name, &f) == 1)
+        return stub(&f);
+    /* FunktionW: es gibt sie wie bei Win32s und Windows 95, sie meldet aber
+       nur ERROR_CALL_NOT_IMPLEMENTED. Zahl der Argumente wie bei ...A     */
+    i = slen(name);
+    if (i < 2 || i >= sizeof(t) || name[i - 1] != 'W')
+        return 0;
+    if (name != t)
+        scpy(t, name, sizeof(t));
+    t[i - 1] = 'A';
+    if (SysFind(m->name, t, &f) != 1)
+        return 0;
+    f.fn = 0;
+    return stub(&f);
 }
 
 /* ---- Laden ------------------------------------------------------------------ */
@@ -532,11 +556,10 @@ static struct mod *load(const char *name, u32 fl)
     return m;
 }
 
-/* DllMain aller neuen Module, die gebrauchten zuerst */
-static struct mod *attach(void *res)
+/* DllMain aller neuen Module ab `m`, die gebrauchten zuerst */
+static struct mod *attach(struct mod *m, void *res)
 {
-    struct mod *m;
-    for (m = mods; m; m = m->next)
+    for (; m; m = m->next)
         if (!(m->flags & (MF_INIT | MF_EXE))) {
             m->flags |= MF_INIT;
             tls_call(m, DLL_PROCESS_ATTACH);
@@ -670,7 +693,7 @@ void WINAPI KrnlStart(void)
         SysFail("Zu wenig Speicher.");
     append(x);
     ldr_lock(TRUE);
-    if ((m = attach((void *)1)) != 0) {
+    if ((m = attach(mods, (void *)1)) != 0) {
         say(m->name, ".DLL meldet einen Fehler.", "");
         SysFail(msg);
     }
@@ -685,7 +708,7 @@ void WINAPI KrnlStart(void)
 /* ---- Aufrufe ---------------------------------------------------------------- */
 K32 HMODULE WINAPI LoadLibraryExA(LPCSTR name, HANDLE hf, DWORD fl)
 {
-    struct mod *m, *bad;
+    struct mod *m, *bad, *last;
     (void)hf; (void)fl;
     if (!name) {
         err(ERROR_INVALID_PARAMETER);
@@ -693,7 +716,11 @@ K32 HMODULE WINAPI LoadLibraryExA(LPCSTR name, HANDLE hf, DWORD fl)
     }
     ldr_lock(TRUE);
     msg[0] = 0;
-    if ((m = load(name, 0)) != 0 && (bad = attach(0)) != 0) {
+    /* nur, was dieser Aufruf mitbringt: aus einem DllMain gerufen, warten
+       andere Module noch auf ihren (sie brauchen den laufenden) */
+    for (last = mods; last->next; last = last->next)
+        ;
+    if ((m = load(name, 0)) != 0 && (bad = attach(last->next, 0)) != 0) {
         bad->flags &= ~MF_INIT;
         unref(m);
         m = 0;

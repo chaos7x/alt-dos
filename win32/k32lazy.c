@@ -35,6 +35,7 @@ static FARPROC lazy(FARPROC *p, const char *n)
 #define LAZY4(n) LZ(n, (u32 a, u32 b, u32 c, u32 d), (a, b, c, d))
 #define LAZY5(n) LZ(n, (u32 a, u32 b, u32 c, u32 d, u32 e), (a, b, c, d, e))
 #define LAZY6(n) LZ(n, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f), (a, b, c, d, e, f))
+#define LAZY7(n) LZ(n, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 g), (a, b, c, d, e, f, g))
 #define LAZY8(n) LZ(n, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 g, u32 h), (a, b, c, d, e, f, g, h))
 #define LAZY9(n) LZ(n, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 g, u32 h, u32 i), (a, b, c, d, e, f, g, h, i))
 #define LAZY10(n) LZ(n, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 g, u32 h, u32 i, u32 j), \
@@ -110,6 +111,21 @@ LAZY10(CreateMDIWindowA)
 LAZY10(DrawStateA)
 LAZY4(keybd_event)
 LAZY5(mouse_event)
+/* aus den Beispielen des SDK (gdisdk.c) */
+LAZY5(EnumFontFamiliesExA)
+LAZY7(SendMessageTimeoutA)
+LAZY4(CreateIconFromResource)
+LAZY2(LookupIconIdFromDirectory)
+LAZY1(AddAtomA)
+LAZY1(FindAtomA)
+LAZY1(DeleteAtom)
+LAZY3(GetAtomNameA)
+LAZY3(EnumDateFormatsA)
+LAZY3(EnumTimeFormatsA)
+K32 u32 WINAPI GetMessageExtraInfo(void) { return 0; }
+K32 u32 WINAPI GetKeyboardLayout(u32 t) { (void)t; return 0; }
+K32 u32 WINAPI RevertToSelf(void) { return 1; }
+K32 u32 WINAPI DdeImpersonateClient(u32 c) { (void)c; return 1; }
 
 /* ---- SHELL32: Bilderliste des Systems und Namensraum (win32/gdi/gdishell.c) ---- */
 LAZY5(SHGetFileInfoA)
@@ -145,3 +161,19 @@ NOWIDE(u32, 0, UnlockServiceDatabase, (u32 a))
 NOWIDE(u32, 0xFFFFFFFF, GetGlyphOutlineA, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 g))
 NOWIDE(u32, 0xFFFFFFFF, GetFontData, (u32 a, u32 b, u32 c, u32 d, u32 e))
 NOWIDE(u32, 0, EnumObjects, (u32 a, u32 b, u32 c, u32 d))
+/* Koordinaten drehen kann erst NT, Windows 95 kennt nur GM_COMPATIBLE */
+NOWIDE(u32, 0, GetWorldTransform, (u32 a, u32 b))
+NOWIDE(u32, 0, SetWorldTransform, (u32 a, u32 b))
+NOWIDE(u32, 0, ModifyWorldTransform, (u32 a, u32 b, u32 c))
+NOWIDE(u32, 0, SetGraphicsMode, (u32 a, u32 b))
+K32 u32 WINAPI GetGraphicsMode(u32 a) { (void)a; return 1; }
+/* W-Funktionen, deren A-Fassung hier steht (die uebrigen: k32ldr.c export) */
+NOWIDE(u32, 0, GetModuleHandleW, (u32 a))
+NOWIDE(u32, 0, GetComputerNameW, (u32 a, u32 b))
+NOWIDE(u32, 0, GetEnvironmentVariableW, (u32 a, u32 b, u32 c))
+NOWIDE(u32, 0, SearchPathW, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f))
+NOWIDE(u32, 0, CopyFileW, (u32 a, u32 b, u32 c))
+NOWIDE(u32, 0, GetTempFileNameW, (u32 a, u32 b, u32 c, u32 d))
+NOWIDE(u32, 0, GetDateFormatW, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f))
+NOWIDE(u32, 0, GetTimeFormatW, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f))
+NOWIDE(u32, 0, CreateFileMappingW, (u32 a, u32 b, u32 c, u32 d, u32 e, u32 f))

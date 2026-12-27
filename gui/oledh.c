@@ -118,7 +118,7 @@ struct dh {
     PUNK  site, sink, vsink, stg;               /* Objekte des Containers */
     DWORD vaspect;
     PUNK  srv, srvdo, srvps;                    /* laufender Server       */
-    DWORD conn;
+    DWORD conn, dconn;                          /* Advise, DAdvise dort   */
     WORD  mf;                                   /* Bild: Metadatei (pcf 3) */
     WORD  pcf;                                  /* oder DIB am Stueck (8)  */
     BYTE  stat;                                 /* statisches Objekt: nur Bild */
@@ -472,11 +472,41 @@ static void stop(DH d)
         w[2] = LOWORD(d->conn); w[3] = HIWORD(d->conn);
         ole_meth(d->srv, 20, 4, w);             /* Unadvise               */
     }
-    d->conn = 0;
+    if (d->dconn && d->srvdo && !d->srvgone) {
+        w[2] = LOWORD(d->dconn); w[3] = HIWORD(d->dconn);
+        ole_meth(d->srvdo, 10, 4, w);           /* DUnadvise              */
+    }
+    d->conn = d->dconn = 0;
     s_rel(&d->srvdo);
     s_rel(&d->srvps);
     s_rel(&d->srv);
     d->srvgone = 0;
+}
+/* Beim Server anmelden: IOleObject::Advise (gesichert, geschlossen,
+   umbenannt) und wie der Cache von OLE 2 IDataObject::DAdvise fuer das
+   Bild - Server, die beim Bearbeiten im Dokument nur OnDataChange melden
+   (MFC), liessen sonst das alte Bild stehen */
+static void advise(DH d)
+{
+    WORD fe[9], w[10];
+    w[2] = OFFOF(IF(d, O_AS)); w[3] = SELOF(IF(d, O_AS));
+    w[4] = OFFOF(&d->conn); w[5] = SELOF(&d->conn);
+    if (ole_meth(d->srv, 19, 6, w))             /* Advise                 */
+        d->conn = 0;
+    d->dconn = 0;
+    if (!d->srvdo)
+        return;
+    fe[0] = CF_METAFILEPICT;
+    fe[1] = fe[2] = 0;
+    fe[3] = 1; fe[4] = 0;                       /* DVASPECT_CONTENT       */
+    fe[5] = fe[6] = 0xFFFF;
+    fe[7] = TYMED_MFPICT; fe[8] = 0;
+    w[2] = OFFOF(fe); w[3] = SELOF(fe);
+    w[4] = w[5] = 0;                            /* advf: mit den Daten    */
+    w[6] = OFFOF(IF(d, O_AS)); w[7] = SELOF(IF(d, O_AS));
+    w[8] = OFFOF(&d->dconn); w[9] = SELOF(&d->dconn);
+    if (ole_meth(d->srvdo, 9, 10, w))           /* DAdvise                */
+        d->dconn = 0;
 }
 /* Verknuepfung: Quelle ueber den Moniker binden (laeuft sie schon, aus
    der ROT); ihr Speicher und ihre Client-Site bleiben unberuehrt */
@@ -498,10 +528,7 @@ static HRES run_link(DH d, GUID16 FAR *g)
         w[2] = OFFOF(&d->clsid); w[3] = SELOF(&d->clsid);
         ole_meth(d->srv, 15, 4, w);             /* GetUserClassID         */
     }
-    w[2] = OFFOF(IF(d, O_AS)); w[3] = SELOF(IF(d, O_AS));
-    w[4] = OFFOF(&d->conn); w[5] = SELOF(&d->conn);
-    if (ole_meth(d->srv, 19, 6, w))             /* Advise                 */
-        d->conn = 0;
+    advise(d);
     cache_pull(d);
     return S_OK;
 }
@@ -548,10 +575,7 @@ static HRES run(DH d)
         w[4] = OFFOF(d->hobj); w[5] = SELOF(d->hobj);
         ole_meth(d->srv, 5, 6, w);              /* SetHostNames           */
     }
-    w[2] = OFFOF(IF(d, O_AS)); w[3] = SELOF(IF(d, O_AS));
-    w[4] = OFFOF(&d->conn); w[5] = SELOF(&d->conn);
-    if (ole_meth(d->srv, 19, 6, w))             /* Advise                 */
-        d->conn = 0;
+    advise(d);
     cache_pull(d);
     return S_OK;
 }
@@ -1364,7 +1388,7 @@ static DWORD APIC as_rel(PUNK t) { return un_rel(IF(DOF(t, O_AS), O_UN)); }
 static void APIC as_data(PUNK t, WORD FAR *fe, struct stgm FAR *md)
 {
     DH d = DOF(t, O_AS);
-    if (fe && md && fe[0] == CF_METAFILEPICT && md->tymed == TYMED_MFPICT && mf_take(d, LOWORD(md->h)))
+    if (d->render && fe && md && fe[0] == CF_METAFILEPICT && md->tymed == TYMED_MFPICT && mf_take(d, LOWORD(md->h)))
         view_changed(d);
 }
 static void APIC as_view(PUNK t, DWORD asp, long li)

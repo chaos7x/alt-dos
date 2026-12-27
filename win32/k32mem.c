@@ -623,8 +623,10 @@ void *zalloc(u32 n) { return HeapAlloc(heap0, HEAP_ZERO_MEMORY, n); }
 
 /* ---- Global..., Local... -------------------------------------------------- */
 /* GMEM_FIXED: Zeiger auf der Halde. Sonst ein Eintrag von 8 Byte; der Griff
-   zeigt 4 Byte hinter seinen Anfang, daran ist er zu erkennen */
-struct gh { void *p; u16 magic; u8 lock, fl; };
+   zeigt 4 Byte hinter seinen Anfang, daran ist er zu erkennen. Dort steht wie
+   bei Microsoft die Adresse des Blocks: Programme lesen *h statt LocalLock
+   (SPY aus dem Win32-SDK) */
+struct gh { u16 magic; u8 lock, fl; void *p; };
 #define GMAG 0x4847
 static struct gh *gh(HGLOBAL h)
 {

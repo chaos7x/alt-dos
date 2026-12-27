@@ -330,7 +330,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     if (m == WM_CREATE) {
         short i, cx = w->wr.right - w->wr.left, cy = w->wr.bottom - w->wr.top;
         DWORD ls = LBS_NOTIFY | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0) |
-                   (w->style & CBS_OD) | ((w->style & CBS_HASSTRINGS) ? LBS_HASSTRINGS : 0);
+                   ((w->style & CBS_OD) ? 0x0010 : 0) | ((w->style & CBS_HASSTRINGS) ? LBS_HASSTRINGS : 0);
         for (i = 0; i < NCB && cbt[i].h; i++)
             ;
         if (i == NCB)

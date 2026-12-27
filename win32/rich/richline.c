@@ -367,9 +367,9 @@ void draw(struct ed *e, HDC dc, const RECT *u)
 }
 
 /* ---- Seiten ----------------------------------------------------------------------------------- */
-LONG format_range(struct ed *e, int render, const FORMATRANGE *f)
+LONG format_range(struct ed *e, int render, FORMATRANGE *f)
 {
-    int dx, dy, w, bot, y, cp, end, wrapold = e->nowrap;
+    int dx, dy, w, bot, y, cp, end, wrapold = e->nowrap, hx, hy, meta;
     struct ln l;
     if (!f) {
         dev_free(&e->pr);
@@ -382,7 +382,32 @@ LONG format_range(struct ed *e, int render, const FORMATRANGE *f)
         dev_free(&e->pr);
     e->pr.dx = dx;
     e->pr.dy = dy;
-    e->pr.dc = f->hdc;
+    e->pr.dc = f->hdcTarget ? f->hdcTarget : f->hdc;
+    hx = GetDeviceCaps(f->hdc, LOGPIXELSX);
+    hy = GetDeviceCaps(f->hdc, LOGPIXELSY);
+    meta = GetDeviceCaps(f->hdc, TECHNOLOGY) == DT_METAFILE;
+    if (meta || hx <= 0 || hy <= 0)     /* Metadatei: keine eigene Dichte */
+        hx = dx, hy = dy;
+    if (render) {
+        /* gerechnet wird in Punkten des Ziels, der DC zum Malen kann
+           groeber sein (Seitenansicht von MFC): umrechnen lassen          */
+        SaveDC(f->hdc);
+        if (meta) {
+            /* wer die Metadatei abspielt, setzt nur Abbildungsart und
+               Viewport: die Flaeche in Punkten steht im Bild (Objekt von
+               WordPad in einem Dokument)                                 */
+            SetWindowOrgEx(f->hdc, TW(f->rc.left, dx), TW(f->rc.top, dy), 0);
+            SetWindowExtEx(f->hdc, TW(f->rc.right - f->rc.left, dx), TW(f->rc.bottom - f->rc.top, dy), 0);
+        }
+        if (hx != dx || hy != dy) {
+            if (GetMapMode(f->hdc) == MM_TEXT) {
+                SetMapMode(f->hdc, MM_ANISOTROPIC);
+                SetWindowExtEx(f->hdc, dx, dy, 0);
+                SetViewportExtEx(f->hdc, hx, hy, 0);
+            } else
+                ScaleWindowExtEx(f->hdc, dx, hx, dy, hy, 0);
+        }
+    }
     w = TW(f->rc.right - f->rc.left, dx);
     y = TW(f->rc.top, dy);
     bot = TW(f->rc.bottom, dy);
@@ -400,6 +425,11 @@ LONG format_range(struct ed *e, int render, const FORMATRANGE *f)
         y += l.h;
         cp = l.next;
     }
+    if (render)
+        RestoreDC(f->hdc, -1);
     e->nowrap = wrapold;
+    /* passt der ganze Text, liest der Aufrufer ab, wie hoch er ist (MFC) */
+    if (cp >= end)
+        f->rc.bottom = y * 1440 / dy;
     return cp > e->len ? e->len : cp;
 }

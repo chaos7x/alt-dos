@@ -798,6 +798,58 @@ OL_(9) OL BOOL WINAPI OleUIUpdateLinksA(LPOLEUILINKCONTAINERA c, HWND own, LPSTR
     return ok;
 }
 
+/* ---- Rueckfragen ------------------------------------------------------------------------- */
+#define PU_LINKS    900                 /* ID_PU_...: Knopf des Dialogs   */
+#define PU_CONVERT  902
+OL_(10) OL int WINAPIV OleUIPromptUserA(int id, HWND own, ...)
+{
+    char b[600], ti[100];
+    const char *s, *f = 0;
+    const DWORD *a = (const DWORD *)(&own + 1);
+    int r = 0;
+    ti[0] = 0;
+    switch (id) {
+    case IDD_LINKSOURCEUNAVAILABLE:
+        s = t("Die Quelle der Verkn\xFCpfung ist nicht verf\xFCgbar.\n\nVerkn\xFCpfungen bearbeiten?",
+              "The source of the link is not available.\n\nEdit the links?");
+        r = PU_LINKS;
+        break;
+    case IDD_CANNOTUPDATELINK:
+        s = t("Einige Verkn\xFCpfungen lie\xDF" "en sich nicht aktualisieren.\n\nVerkn\xFCpfungen bearbeiten?",
+              "Some links could not be updated.\n\nEdit the links?");
+        r = PU_LINKS;
+        break;
+    case IDD_SERVERNOTREGA:
+    case IDD_SERVERNOTREGW:
+        f = t("F\xFCr \"%.100s\" ist kein Programm angemeldet.\n\nDas Objekt umwandeln?",
+              "No application is registered for \"%.100s\".\n\nConvert the object?");
+        r = PU_CONVERT;
+        break;
+    case IDD_LINKTYPECHANGEDA:
+    case IDD_LINKTYPECHANGEDW:
+        f = t("Die Verkn\xFCpfung zeigt nicht mehr auf \"%.100s\". Bitte neu ausw\xE4hlen.",
+              "The link no longer refers to \"%.100s\". Please choose again.");
+        break;
+    case IDD_SERVERNOTFOUND:
+        s = t("Das Programm zum Objekt fehlt oder l\xE4sst sich nicht starten.",
+              "The application for this object is missing or cannot be started.");
+        break;
+    case IDD_OUTOFMEMORY:
+        s = t("Zu wenig Speicher.", "Out of memory.");
+        break;
+    default:
+        return -1;
+    }
+    if (a[0])                           /* erstes Argument: der Titel     */
+        lstrcpynA(ti, (LPCSTR)a[0], sizeof(ti));
+    if (f) {
+        wsprintfA(b, f, a[1] ? (LPCSTR)a[1] : "?");
+        s = b;
+    }
+    id = MessageBoxA(own, s, ti, MB_ICONEXCLAMATION | (r ? MB_YESNO : MB_OK));
+    return id == IDYES ? r : id == IDNO ? IDCANCEL : id;
+}
+
 /* ---- Umwandeln --------------------------------------------------------------------------- */
 struct cvq { char fmt[64]; const char *sub; };
 /* steht das Format in der durch Kommas getrennten Liste? */
