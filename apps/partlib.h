@@ -23,6 +23,9 @@ struct part {
    Merkmal "Legacy BIOS Bootable" */
 extern struct part pt[4];               /* MBR                          */
 extern struct part lg[MAXLOG];          /* logische Laufwerke           */
+extern int nopart;                      /* Dateisystem ueber das ganze Medium, keine
+                                           Tabelle (Stick): pt[] leer, nichts schreiben,
+                                           bis der Benutzer eine neue Tabelle will */
 extern int gpt;                         /* GPT_* der Platte in Arbeit    */
 extern struct gpt gp;                   /* ihre Tabelle auf der Platte   */
 extern unsigned long gfirst, glast;     /* GPT: nutzbare Sektoren        */

@@ -243,6 +243,15 @@ gibt er selbst):
   Rief eine DLL beim Laden eine Funktion, die es nicht gibt
   (unvollständig installiertes StarOffice), blieb die ganze Oberfläche
   stehen; jetzt nennt eine Meldung die fehlende Datei.
+  Nachtrag, zuerst auf dem 7.x-Zweig gefunden: FDISK, CFDISK und der
+  Festplatten-Manager lasen bei Datenträgern ohne Partitionstabelle
+  (viele USB-Sticks) den Startcode als Tabelle; Schreiben hätte das
+  Dateisystem beschädigt (`docs/WERKZEUGE.md` „Datenträger ohne
+  Partitionstabelle“). Auf Netzlaufwerken zeigte ein zweites `DIR`
+  Änderungen anderer Rechner nicht (SMBCLI holt die Liste jetzt neu,
+  wenn sie über eine Sekunde alt ist). `COPY datei NUL` fragte nach dem
+  Überschreiben. QEMU mit USB-Stick (FAT), NTFS-, exFAT-, MBR- und
+  GPT-Datenträger, Netz gegen Samba; steckt auch in 6.7.1.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

@@ -103,7 +103,7 @@ static int can(unsigned b)              /* Knopf fuer diese Zeile moeglich? */
     struct row *r = &rw_[cur];
     if (b >= B_WRITE)
         return 1;
-    if (r->kind == R_DISK || ds[r->d].state == DS_BAD)
+    if (r->kind == R_DISK || ds[r->d].state == DS_BAD || ds[r->d].state == DS_FS)
         return b == B_TYPE && plan_can_table(r->d);     /* MBR oder GPT  */
     if (ds[r->d].state != DS_OK)
         return 0;
@@ -139,6 +139,7 @@ static void draw_row(unsigned i)
                 c = lput(c + 2, p->state == DS_READ ? "nicht lesbar" :
                                 p->state == DS_GPT ? "GPT, nur ansehen" :
                                 p->state == DS_BAD ? "GPT besch\x84" "digt" :
+                                p->state == DS_FS ? "ohne Partitionen" :
                                                      "zu viele Laufwerke, nur ansehen");
             if (p->dirty)
                 lput(c + 2, "(ge\x84ndert)");
@@ -237,6 +238,7 @@ static void detail(void)
         box_line(y + 4, "", p->state == DS_GPT ?
                  "Die Platte ist gr\x94\xE1" "er als 2 TB oder kleiner als ihre Tabelle." :
                  p->state == DS_BAD ? "Beide Kopien der Tabelle sind ung\x81ltig." :
+                 p->state == DS_FS ? "Ein Dateisystem belegt alles. \"Typ\" l\x94scht alles." :
                  p->code ? "Der Startcode wird beim Schreiben erneuert." :
                  p->gfix ? "Beim n\x84" "chsten Schreiben wird die Kopie am Plattenende erneuert." :
                  plan_can_table(r->d) ? "Noch keine Partition: \"Typ\" w\x84hlt MBR oder GPT." : "");
@@ -688,9 +690,9 @@ static void cmd_type(void)
 
     if (!editable(d))
         return;
-    if (!is_part(r) || ds[d].state == DS_BAD) {     /* Zeile der Platte   */
+    if (!is_part(r) || ds[d].state == DS_BAD || ds[d].state == DS_FS) {     /* Zeile der Platte   */
         k = choose(" Partitionstabelle ", tabn, 2, ds[d].gpt);
-        if (k >= 0 && (k != ds[d].gpt || ds[d].state == DS_BAD))
+        if (k >= 0 && (k != ds[d].gpt || ds[d].state == DS_BAD || ds[d].state == DS_FS))
             plan_table(d, k);
         draw_all();
         return;

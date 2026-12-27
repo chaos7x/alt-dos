@@ -486,3 +486,9 @@ msgstr "A drive in use only grows at the restart. Until then everything goes on 
 
 msgid "&VerlΣngern..."
 msgstr "E&xtend..."
+
+msgid "ohne Partitionen, ein Dateisystem belegt alles"
+msgstr "no partitions, one file system uses it all"
+
+msgid "Eine Partitionstabelle anlegen? Alle Dateien auf diesem DatentrΣger gehen beim Anwenden verloren."
+msgstr "Create a partition table? All files on this disk are lost when you apply it."

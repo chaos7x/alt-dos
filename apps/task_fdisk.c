@@ -290,7 +290,8 @@ static int draw_parts(int r)
         at(r++, 0, ln);
     }
     if (!any)
-        at(r++, 4, gpt == GPT_NONE ? "Keine Partitionen definiert" :
+        at(r++, 4, nopart ? "Ohne Partitionen, ein Dateisystem belegt den ganzen Datentr\x84ger." :
+                   gpt == GPT_NONE ? "Keine Partitionen definiert" :
                                      "Festplatte mit GPT - die Partitionen zeigt CFDISK.");
     return r;
 }
@@ -854,6 +855,8 @@ static void overview(void (*out)(void))
         if (gpt == GPT_OK)              /* GPT: alle stehen in lg[]      */
             for (i = 0; i < nlg; i++)
                 used += lg[i].size;
+        if (nopart)                     /* ein Dateisystem belegt alles  */
+            used = di.sectors;
         lclr();
         lput(4, ns(n + 1, 1));
         lput(18, ns(mb(di.sectors), 6));
@@ -1025,6 +1028,11 @@ void main(void)
         }
         if (k >= 1 && k <= 3 && (gpt == GPT_OK || gpt == GPT_BIG)) {
             error("Festplatte mit GPT: bitte mit CFDISK bearbeiten.");
+            wait_esc(0);
+            continue;
+        }
+        if (k >= 1 && k <= 3 && nopart) {
+            error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn CFDISK.");
             wait_esc(0);
             continue;
         }
