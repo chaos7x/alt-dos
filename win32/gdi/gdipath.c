@@ -366,11 +366,7 @@ static void zeichen(struct path *a, const struct lage *l, u32 g, double dx, doub
         np = be(q + nc * 2 - 2, 2) + 1;
         q += nc * 2;
         q += 2 + be(q, 2);
-        if (!(f = ALLOC(np * 5)))
-            goto raus;
-        x = (short *)(f + np + (np & 1));
-        y = 0;
-        if ((f = HeapReAlloc(GetProcessHeap(), 0, f, np * 5 + 2)) == 0)
+        if (!(f = ALLOC(np * 5 + 2)))
             goto raus;
         x = (short *)(f + np + (np & 1));
         y = x + np;

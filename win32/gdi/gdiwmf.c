@@ -326,7 +326,7 @@ static void ein(struct um *u, u32 fn, const u16 *w, u32 n)
         break;
     case 0x012C: case 0x012D:
         i = w[0];
-        if (i > 255 || !u->da[i]) {
+        if (i > 255 || !u->da[i] || (fn == 0x012C && !u->rgn[i])) {
             if (fn == 0x012C)
                 S2(EMR_EXTSELECTCLIPRGN, 0, RGN_COPY);
         } else if (u->rgn[i]) {

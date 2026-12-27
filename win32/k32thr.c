@@ -556,6 +556,9 @@ static void ended(struct thr *t, u32 rc)
 {
     t->ended = 1;
     t->rc = rc;
+    t->wn = 0;                          /* TerminateThread mitten im Warten: */
+    t->wcs = 0;                         /* wh lag auf seinem Stapel          */
+    t->pulse = -1;
     nthr--;
     held_drop(t);
     nthr++;                             /* signal: auch der letzte weckt  */

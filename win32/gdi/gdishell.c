@@ -636,7 +636,7 @@ static HRESULT WINAPI fo_attr(FO *f, UINT n, const ID **t, u32 *fl)
     if (!n)                             /* der Ordner selbst              */
         all = 0xF0000000UL;
     for (i = 0; i < n; i++) {
-        char b[MAX_PATH];
+        char b[MAX_PATH + 4];           /* dahinter "\\*"                */
         const ID *p = t[i];
         if (!p->cb || p->art == 'C')    /* Desktop, Arbeitsplatz          */
             a = 0xB0000004UL;           /* Ordner, darunter Laufwerke     */

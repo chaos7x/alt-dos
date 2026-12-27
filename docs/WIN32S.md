@@ -741,7 +741,7 @@ schlechter als die ersten Zahlen“ ist für `GetClientRect` und `SendMessage`
 
 ### Geprüft
 
-`W32TTEST` (neu, 112 Werte, `soll-t.txt` aus Wine 9.0): gleich mit Wine bis
+`W32TTEST` (neu, 112 Werte, seit 27.12.2026 121, `soll-t.txt` aus Wine 9.0): gleich mit Wine bis
 auf einen Wert, der von Hand gesetzt ist (`PostThreadMessage` an einen
 beendeten Thread meldet 1444 wie Windows, Wine meldet 87). QEMU und 86Box
 (386DX/40 mit 4 MB, P3B-F), dort mehrfach hintereinander. T, K, U, G, A, V, L,

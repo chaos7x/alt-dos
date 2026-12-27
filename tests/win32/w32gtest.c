@@ -343,6 +343,8 @@ static void pfade(void)
     BeginPath(md); Polygon(md, pl, 3); EndPath(md); punkte("pfad.vieleck", md);
     BeginPath(md); PolyPolygon(md, zw, an, 2); EndPath(md); punkte("pfad.vielecke", md);
     BeginPath(md); PolyBezier(md, zw, 4); EndPath(md); punkte("pfad.bezier", md);
+    BeginPath(md); MoveToEx(md, 10, 60, 0); LineTo(md, 10, 20); PolyBezierTo(md, zw + 1, 3);
+    LineTo(md, 40, 60); CloseFigure(md); EndPath(md); punkte("pfad.nachbezier", md);
     BeginPath(md); Ellipse(md, 4, 4, 45, 25); EndPath(md); punkte("pfad.ellipse", md);
     BeginPath(md); Arc(md, 0, 0, 41, 41, 40, 20, 20, 0); EndPath(md); rahmen("pfad.bogen", md);
     BeginPath(md); Pie(md, 0, 0, 41, 41, 40, 20, 0, 20); EndPath(md); rahmen("pfad.torte", md);

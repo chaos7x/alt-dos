@@ -58,6 +58,11 @@ ReleaseSemaphore 1 0
 fertig 0, zugleich 2
 danach 0 298
 fertig 0, Summe 160
+== beendet im Warten
+beendet 1
+lebender geweckt 0
+durch 1
+Abschnitt frei 0
 == je Thread
 TLS 11 11
 hier 5

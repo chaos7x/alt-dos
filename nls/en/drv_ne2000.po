@@ -4,8 +4,8 @@
 msgid ", Karte "
 msgstr ", card "
 
-msgid "belegt"
-msgstr "in use"
+msgid " belegt"
+msgstr " in use"
 
 msgid "nicht benutzt"
 msgstr "not used"

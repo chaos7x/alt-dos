@@ -174,6 +174,14 @@ static void MfSize(HDC dc, METAFILEPICT FAR *mp, int cx, int cy, int *w, int *h)
     }
 }
 
+/* Ende des Textes in d: Block oder 64 KB (der Zeiger bleibt im Segment),
+   auch wenn die Null fehlt */
+static LPSTR TextEnd(HANDLE d, LPSTR s)
+{
+    DWORD n = GlobalSize(d);
+    return s + (n > 0xFFFFUL - LOWORD(s) ? 0xFFFFU - LOWORD(s) : (WORD)n);
+}
+
 /* Masse des Inhalts -> g_maxx/g_maxy (0 = passt immer) */
 static void Measure(HWND h, int *pw, int *ph)
 {
@@ -186,14 +194,15 @@ static void Measure(HWND h, int *pw, int *ph)
         d = GetClipboardData(g_shown);
         switch (g_shown) {
         case CF_TEXT: case CF_OEMTEXT: case CF_DSPTEXT: {
-            LPSTR s = d ? GlobalLock(d) : 0, a;
+            LPSTR s = d ? GlobalLock(d) : 0, a, e;
             TEXTMETRIC tm;
             HFONT of = SelectObject(dc, TextFont());
             GetTextMetrics(dc, &tm);
             g_lh = tm.tmHeight + tm.tmExternalLeading;
-            while (s && *s) {
+            e = s ? TextEnd(d, s) : 0;
+            while (s < e && *s) {
                 WORD k;
-                for (a = s; *s && *s != '\r' && *s != '\n'; s++)
+                for (a = s; s < e && *s && *s != '\r' && *s != '\n'; s++)
                     ;
                 k = (WORD)(s - a);
                 if (k > 1000) k = 1000;
@@ -202,8 +211,8 @@ static void Measure(HWND h, int *pw, int *ph)
                     if (k + 8L > w) w = k + 8;
                 }
                 y += g_lh;
-                if (*s == '\r') s++;
-                if (*s == '\n') s++;
+                if (s < e && *s == '\r') s++;
+                if (s < e && *s == '\n') s++;
             }
             if (d) GlobalUnlock(d);
             SelectObject(dc, of);
@@ -321,22 +330,22 @@ static void Center(HDC dc, HWND h, LPCSTR s)
     DrawText(dc, s, -1, &r, DT_CENTER | DT_WORDBREAK);
 }
 
-static void PaintText(HDC dc, LPSTR s, RECT FAR *clip)
+static void PaintText(HDC dc, LPSTR s, LPSTR e, RECT FAR *clip)
 {
     LPSTR a;
     long y = -g_py;
     HFONT of = SelectObject(dc, TextFont());
-    while (*s && y < clip->bottom) {
+    while (s < e && *s && y < clip->bottom) {
         WORD k;
-        for (a = s; *s && *s != '\r' && *s != '\n'; s++)
+        for (a = s; s < e && *s && *s != '\r' && *s != '\n'; s++)
             ;
         k = (WORD)(s - a);
         if (k > 1000) k = 1000;
         if (k && y + g_lh > clip->top)
             TabbedTextOut(dc, 4 - g_px, (int)y, a, k, 0, NULL, 4 - g_px);
         y += g_lh;
-        if (*s == '\r') s++;
-        if (*s == '\n') s++;
+        if (s < e && *s == '\r') s++;
+        if (s < e && *s == '\n') s++;
     }
     SelectObject(dc, of);
 }
@@ -398,7 +407,7 @@ static void Paint(HWND h)
         switch (g_shown) {
         case CF_TEXT: case CF_OEMTEXT: case CF_DSPTEXT: {
             LPSTR s = GlobalLock(d);
-            if (s) PaintText(dc, s, &ps.rcPaint);
+            if (s) PaintText(dc, s, TextEnd(d, s), &ps.rcPaint);
             GlobalUnlock(d);
             break;
         }
