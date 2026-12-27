@@ -644,9 +644,9 @@ echo "Treiber"
 # Datei: jeder muss auch mit -2 und mit GCC (32 Bit) ohne Warnung durch
 for t in drivers/chip/*.h; do
     echo "#include \"$t\"" > $B/chip.c
-    wcc -q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -zu -i=. -fo=$B/chip.o $B/chip.c || exit 1
+    wcc -q -ms -2 -s -zl -zls -zp1 -d0 -ox -wx -we -zu -dCHIP_CHECK -i=. -fo=$B/chip.o $B/chip.c || exit 1
     if command -v gcc >/dev/null; then
-        gcc -m32 -march=i486 -Os -ffreestanding -fsyntax-only -Wall -Wextra -Werror -I. $B/chip.c || exit 1
+        gcc -m32 -march=i486 -Os -ffreestanding -fsyntax-only -Wall -Wextra -Werror -DCHIP_CHECK -I. $B/chip.c || exit 1
     fi
 done
 rm -f $B/chip.c $B/chip.o

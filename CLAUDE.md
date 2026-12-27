@@ -881,6 +881,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   **dieselbe Datei** (Entscheidung des Nutzers, 27.12.2026): Regeln in
   `hw.h` und `docs/TREIBERKERN.md`, build.sh prüft mit `-2` und GCC;
   Korrekturen dort auf alle drei Zweige übernehmen.
+  Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
+  neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
   Der Vorladebereich beginnt seitdem bei 7C000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 432 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`

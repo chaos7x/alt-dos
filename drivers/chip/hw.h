@@ -12,6 +12,9 @@
  *   hw_get16(p)         Wort aus dem DMA-Puffer, das die Karte schreibt
  *   hw_ins8/16, hw_outs8/16 (port, zeiger, anzahl)
  *                       Block ueber einen Datenport (nur Ports)
+ *   HW_ITEXT            16 Bit: setzt die Huelle, wenn der Speicher dessen,
+ *                       was nur beim Start laeuft, danach frei wird
+ *                       (Segment ITEXT)
  *
  * Regeln fuer Kerne: nie warten, keine Aufrufe an den Kernel, keine Texte,
  * keine Adressen lokaler Variablen weitergeben (16 Bit: SS != DS), keine

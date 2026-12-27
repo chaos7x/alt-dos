@@ -7,9 +7,6 @@ msgstr "AHA154X.SYS: no interrupts, polling mode\n"
 msgid "BusLogic BT-"
 msgstr "BusLogic BT-"
 
-msgid "BusLogic BT-54x"
-msgstr "BusLogic BT-54x"
-
 msgid ", Firmware "
 msgstr ", Firmware "
 

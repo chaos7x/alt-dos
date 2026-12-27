@@ -6,12 +6,11 @@
  * CONFIG.SYS:  DEVICE=NCR8XX.SYS [/ID:7] [/NOIRQ]
  *
  * Die Karte findet der PCI-Dienst des Kernels (DevHlp DH_PCIFIND),
- * I/O-Basis aus BAR 0, I/O und Busmaster werden eingeschaltet. Der SCRIPTS-Prozessor der Karte arbeitet ein
- * kleines Programm aus dem Treiber ab (scr[]): Ziel auswaehlen (ohne ATN,
- * keine Nachrichten), dann je nach Phase Befehl, Daten, Status und die
- * Abschlussmeldung uebertragen, am Ende ein SCRIPTS-Interrupt. Die Daten
- * gehen per Busmaster direkt in den Puffer des Kernels (physische Adresse
- * aus der Anforderung - Paging bildet 1:1 ab). Mit dem PCI-Interrupt
+ * I/O-Basis aus BAR 0, I/O und Busmaster werden eingeschaltet. Den Chip
+ * selbst kennt chip/ncr8xx.h (docs/TREIBERKERN.md), hier stehen Suche,
+ * Warten, SCSI-Befehle und Meldungen. Die Daten gehen per Busmaster direkt
+ * in den Puffer des Kernels (physische Adresse aus der Anforderung -
+ * Paging bildet 1:1 ab). Mit dem PCI-Interrupt
  * schlaeft der Task, bis der Chip fertig ist; /NOIRQ oder ein belegter
  * IRQ: Abfragebetrieb (ISTAT).
  *
@@ -21,232 +20,63 @@
 #include "drvinfo.h"
 #include "cdaudio.h"
 
-/* ---- 32-Bit-Ports (386) ---------------------------------------------- */
-unsigned long inl(unsigned port);
-#pragma aux inl = "in eax,dx" "mov edx,eax" "shr edx,16" \
-    __parm [__dx] __value [__dx __ax] __modify __exact [__ax __dx];
-void outl(unsigned port, unsigned lo, unsigned hi);
-#pragma aux outl = "push ebx" "shl ebx,16" "mov bx,ax" "xchg eax,ebx" \
-    "out dx,eax" "xchg eax,ebx" "pop ebx" \
-    __parm [__dx] [__ax] [__bx] __modify __exact [];
+#include "chip/ncr8xx.h"
 
-/* ---- 53C8xx-Register (I/O) --------------------------------------------- */
-#define SCNTL0  0x00
-#define SCNTL1  0x01
-#define SCID    0x04
-#define SXFER   0x05
-#define DSTAT   0x0C
-#define SSTAT0  0x0D
-#define ISTAT   0x14
-#define CTEST3  0x1B
-#define DFIFO   0x20
-#define CTEST4  0x21
-#define DSP     0x2C
-#define DSPS    0x30
-#define DMODE   0x38
-#define DIEN    0x39
-#define DCNTL   0x3B
-#define SIEN0   0x40
-#define SIEN1   0x41
-#define SIST0   0x42
-#define SIST1   0x43
-#define RESPID  0x4A
-#define STIME0  0x48
-#define STEST3  0x4F
-
-#define I_SRST  0x40                    /* ISTAT: Chip zuruecksetzen      */
-#define I_SIP   0x02
-#define I_DIP   0x01
-#define D_SIR   0x04                    /* DSTAT: SCRIPTS-Interrupt       */
-
-static unsigned io, irq, host = 7;
+static struct ncr card;
+static struct nc_mem mem;               /* Programm, im DS                 */
+static struct scsi_req req;
+static unsigned irq;
 static char line[128];
 static unsigned long lin;               /* lineare = physische Basis      */
 static const char *chip;
-
-static unsigned char rd8(unsigned r) { return inp(io + r); }
-static void wr8(unsigned r, unsigned char v) { outp(io + r, v); }
-
-/* ---- SCRIPTS ------------------------------------------------------------ */
-static unsigned long scr[66];           /* Programm (je Befehl 2 Worte)    */
-static unsigned char cdb[12], stat, msg, ident = 0x80;
-
-#define SCSI_OK     0
-#define SCSI_NODEV  1                   /* Auswahl-Zeitueberschreitung     */
-#define SCSI_CHECK  2                   /* Check Condition                 */
-#define SCSI_FAIL   3
+static unsigned char cdb[12];
+static volatile unsigned char irq_on;
+#define EV_DONE 1
 
 static unsigned long phys(const void *p)
 {
     return lin + (unsigned)p;
 }
 
-/* Befehl i: zwei Doppelworte */
-static void op(unsigned i, unsigned long a, unsigned long b)
-{
-    scr[2 * i] = a;
-    scr[2 * i + 1] = b;
-}
-
-#define L_LOOP  1
-#define L_CMD   8
-#define L_DOUT  10
-#define L_DIN   12
-#define L_ST    14
-#define L_MI    16
-#define L_MO    21
-#define L_DONE  23
-#define L_DISC  26
-#define L_ERR   32
-
-/* Programm fuer einen Befehl aufbauen: Ziel id, CDB (cdblen), Daten
-   (len Bytes ab der physischen Adresse buf). Auswahl mit ATN, dann
-   IDENTIFY (80h: LUN 0, ohne Trennen) - SCSI-2 verlangt es, und QEMU geht
-   nach der Auswahl immer in MSG OUT. DISCONNECT: auf die Wiederauswahl
-   warten (QEMU trennt trotz 80h vor den Daten; ein Trennen mitten in den
-   Daten kaeme nur mit Trennerlaubnis vor). Andere Nachrichten werden
-   quittiert und uebergangen. */
-static void build(unsigned id, unsigned cdblen, unsigned long buf, unsigned long len)
-{
-    unsigned long base = phys(scr);
-#define AT(l) (base + ((unsigned long)(l) << 3))
-    op(0, 0x41000000UL | ((unsigned long)id << 16), AT(L_ERR));  /* SELECT ATN id */
-    op(1, 0x820B0000UL, AT(L_CMD));     /* JUMP cmd,  WHEN COMMAND             */
-    op(2, 0x800B0000UL, AT(L_DOUT));    /* JUMP dout, WHEN DATA_OUT            */
-    op(3, 0x810B0000UL, AT(L_DIN));     /* JUMP din,  WHEN DATA_IN             */
-    op(4, 0x830B0000UL, AT(L_ST));      /* JUMP st,   WHEN STATUS              */
-    op(5, 0x870B0000UL, AT(L_MI));      /* JUMP mi,   WHEN MSG_IN              */
-    op(6, 0x860B0000UL, AT(L_MO));      /* JUMP mo,   WHEN MSG_OUT             */
-    op(7, 0x98080000UL, 2);             /* INT 2: unerwartete Phase            */
-    op(8, 0x0A000000UL | cdblen, phys(cdb));    /* MOVE cdblen, COMMAND        */
-    op(9, 0x80080000UL, AT(L_LOOP));    /* JUMP loop                           */
-    op(10, 0x08000000UL | (len & 0xFFFFFFUL), buf);  /* MOVE len, DATA_OUT     */
-    op(11, 0x80080000UL, AT(L_LOOP));
-    op(12, 0x09000000UL | (len & 0xFFFFFFUL), buf);  /* MOVE len, DATA_IN      */
-    op(13, 0x80080000UL, AT(L_LOOP));
-    op(14, 0x0B000001UL, phys(&stat));  /* MOVE 1, STATUS                      */
-    op(15, 0x80080000UL, AT(L_LOOP));
-    op(16, 0x0F000001UL, phys(&msg));   /* MOVE 1, MSG_IN                      */
-    op(17, 0x800C0000UL, AT(L_DONE));   /* JUMP done, IF 00h (COMMAND COMPLETE) */
-    op(18, 0x800C0004UL, AT(L_DISC));   /* JUMP disc, IF 04h (DISCONNECT)      */
-    op(19, 0x60000040UL, 0);            /* CLEAR ACK (SAVE DATA POINTER usw.)  */
-    op(20, 0x80080000UL, AT(L_LOOP));
-    op(21, 0x0E000001UL, phys(&ident)); /* MOVE 1, MSG_OUT (IDENTIFY)          */
-    op(22, 0x80080000UL, AT(L_LOOP));
-    op(23, 0x60000040UL, 0);            /* CLEAR ACK                           */
-    op(24, 0x48000000UL, 0);            /* WAIT DISCONNECT                     */
-    op(25, 0x98080000UL, 1);            /* INT 1: fertig                       */
-    op(26, 0x60000040UL, 0);            /* disc: CLEAR ACK                     */
-    op(27, 0x48000000UL, 0);            /* WAIT DISCONNECT                     */
-    op(28, 0x50000000UL, AT(L_ERR));    /* WAIT RESELECT                       */
-    op(29, 0x0F000001UL, phys(&msg));   /* MOVE 1, MSG_IN (IDENTIFY des Ziels) */
-    op(30, 0x60000040UL, 0);            /* CLEAR ACK                           */
-    op(31, 0x80080000UL, AT(L_LOOP));   /* weiter, wo es aufgehoert hat        */
-    op(32, 0x98080000UL, 3);            /* INT 3: als Ziel ausgewaehlt (nie)   */
-#undef AT
-}
-
-static void chip_reset(void)
-{
-    unsigned k;
-    wr8(ISTAT, I_SRST);
-    for (k = 0; k < 100; k++)
-        inp(0x80);
-    wr8(ISTAT, 0);
-    wr8(SCID, (unsigned char)host);
-    wr8(RESPID, (unsigned char)(1 << host));
-    wr8(STIME0, 0x0C);                  /* Auswahl-Zeitueberschreitung ~100 ms */
-    wr8(SXFER, 0);                      /* asynchron                       */
-    wr8(SIEN0, 0x8F);                   /* Phasenfehler, Fehler, Abbruch,
-                                           Reset, Paritaet                */
-    wr8(SIEN1, 0x04);                   /* Auswahl-Zeitueberschreitung     */
-    wr8(DIEN, 0x7D);                    /* SCRIPTS-Interrupt, Fehler       */
-    rd8(DSTAT);                         /* alte Meldungen abholen          */
-    rd8(SIST0);
-    rd8(SIST1);
-}
-
-/* Meldungen des Chips abholen (mit gesperrten Interrupts): ISTAT, dann
-   DSTAT/DSPS bzw. SIST0/SIST1 - das Lesen loescht sie und nimmt auch den
-   (pegelgesteuerten) PCI-Interrupt weg. Sammelt per ODER, -> 1 = etwas da */
-static volatile unsigned char done, irq_on;
-static unsigned char g_ds, g_s0, g_s1;
-static unsigned g_code;
-#define EV_DONE 1
-
-static int collect(void)
-{
-    unsigned char is = rd8(ISTAT);
-    if (!(is & (I_SIP | I_DIP)))
-        return 0;
-    if (is & I_DIP) {
-        unsigned char d = rd8(DSTAT);
-        g_ds |= d;
-        if (d & D_SIR)
-            g_code = (unsigned)inl(io + DSPS);
-    }
-    if (is & I_SIP) {
-        g_s0 |= rd8(SIST0);
-        inp(0x80);                      /* kurze Pause zwischen den Lesungen */
-        g_s1 |= rd8(SIST1);
-    }
-    done = 1;
-    return 1;
-}
-
 static void ncr_irq(unsigned n)
 {
     (void)n;
-    if (collect())
+    if (nc_irq(&card))
         proc_run(EV_DONE);
 }
 
 /* Befehl ausfuehren: mit IRQ schlafen (je 2 Takte, danach selbst
    nachsehen - ein verlorener oder geteilter Interrupt haelt nichts auf),
-   sonst ISTAT abfragen */
+   sonst abfragen. Zum Geraet gehen Daten nur bei WRITE(10) */
 static int run(unsigned id, unsigned cdblen, unsigned long buf, unsigned long len,
                unsigned tmo)
 {
-    unsigned t = devhlp(DH_TICKS, 0, 0, 0);
-    unsigned long base;
+    unsigned t = ticks(), i;
 
-    stat = 0xFF;
-    msg = 0xFF;
-    build(id, cdblen, buf, len);
-    base = phys(scr);
-    cli();
-    done = 0;
-    g_ds = g_s0 = g_s1 = 0;
-    g_code = 0;
-    sti();
-    outl(io + DSP, (unsigned)base, (unsigned)(base >> 16));   /* los         */
+    req.id = (unsigned char)id;
+    req.cdblen = (unsigned char)cdblen;
+    req.dir = !len ? SCSI_NONE : cdb[0] == 0x2A ? SCSI_OUT : SCSI_IN;
+    req.ns = len ? 1 : 0;
+    req.seg[0].phys = buf;
+    req.seg[0].len = len;
+    for (i = 0; i < 12; i++)
+        req.cdb[i] = cdb[i];
+    nc_go(&card, &req);
     for (;;) {
         cli();
-        if (!done)
-            collect();
-        if (done) {
+        if (nc_done(&card, &req)) {
             sti();
-            break;
+            return req.rc;
         }
         if (irq_on)
             proc_block(EV_DONE, 2);     /* kehrt mit STI zurueck         */
         else
             sti();
-        if ((unsigned)(devhlp(DH_TICKS, 0, 0, 0) - t) > tmo) {
-            chip_reset();               /* haengt: zuruecksetzen           */
+        if ((unsigned)(ticks() - t) > tmo) {
+            nc_reset(&card);            /* haengt: zuruecksetzen           */
             return SCSI_FAIL;
         }
     }
-    if (g_s1 & 0x04)                    /* STO: kein Geraet                */
-        return SCSI_NODEV;
-    if (g_code != 1 || (g_s0 & 0x0F)) {
-        if (g_s0 || (g_ds & ~D_SIR))
-            chip_reset();               /* Busfehler/Abbruch: sauber neu   */
-        return SCSI_FAIL;
-    }
-    if (stat == 0)
-        return SCSI_OK;
-    return stat == 2 ? SCSI_CHECK : SCSI_FAIL;
 }
 
 static void cdb6(unsigned char o, unsigned char alloc)
@@ -326,11 +156,14 @@ static void init(void)
     r->units = 0;
     r->status = DRV_ERR_NODEV;
     lin = r->base;
+    card.mem = &mem;
+    card.phys = phys(&mem);
+    card.host = 7;
     if ((a = has_opt(r->args, "/ID:") ? r->args : 0) != 0) {
         for (; *a && !(a[0] == ':' && a[-1] == 'D'); a++)
             ;
         if (*a == ':' && a[1] >= '0' && a[1] <= '7')
-            host = a[1] - '0';
+            card.host = a[1] - '0';
     }
     if (find_card()) {
         dputs("  NCR8XX.SYS: kein NCR 53C8xx gefunden\n");
@@ -343,15 +176,15 @@ static void init(void)
         dputs("  NCR8XX.SYS: BAR 0 ist kein I/O-Bereich\n");
         return;
     }
-    io = (unsigned)v & 0xFFFC;
+    card.io = (unsigned)v & 0xFFFC;
     irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
-    if (claim(RES_IO, io, 0x80)) {
+    if (claim(RES_IO, card.io, 0x80)) {
         dputs("  NCR8XX.SYS: Ports geh\x94ren schon einem anderen Treiber\n");
         return;
     }
     v = pci_rd(ploc, 0x04);
     pci_wr(ploc, 0x04, (unsigned)v | 0x0005, 2);        /* I/O + Busmaster */
-    chip_reset();
+    nc_reset(&card);
 
     p = scat(line, "  NCR ");
     p = scat(p, chip);
@@ -360,7 +193,7 @@ static void init(void)
     p = scat(p, ":");
     p = hex(p, dev, 2);
     p = scat(p, ") an ");
-    p = hex(p, io, 4);
+    p = hex(p, card.io, 4);
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, ncr_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     p = scat(p, "h, IRQ ");
@@ -368,12 +201,12 @@ static void init(void)
     p = scat(p, k == 1 ? " belegt, Abfragebetrieb" : k == 2 ? " nicht benutzt (/NOIRQ)" :
                 k == 3 ? " ung\x81ltig, Abfragebetrieb" : "");
     p = scat(p, ", SCSI-ID ");
-    p = udec(p, host);
+    p = udec(p, card.host);
     scat(p, "\n");
     dputs(line);
 
     for (id = 0; id < 8; id++) {
-        if (id == host)
+        if (id == card.host)
             continue;
         cdb6(0x12, 36);                 /* INQUIRY                         */
         if (run(id, 6, r->buf_phys, 36, 100) != SCSI_OK)
@@ -594,7 +427,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISK, DRVB_PCI, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
-                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "NCR/Symbios 53C8xx (SCSI)", io,
+                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "NCR/Symbios 53C8xx (SCSI)", card.io,
                      irq_on ? irq : 0, 0xFF, ploc);
         break;
     case DRV_INIT:
@@ -620,9 +453,7 @@ void strategy(void)
         eject();
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Interrupts aus     */
-        wr8(SIEN0, 0);
-        wr8(SIEN1, 0);
-        wr8(DIEN, 0);
+        nc_stop(&card);
         r->status = DRV_OK;
         break;
     default:

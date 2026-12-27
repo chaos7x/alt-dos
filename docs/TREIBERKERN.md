@@ -1,8 +1,9 @@
 # Ein Kartenkern für 5.x, 6.x und 7.x
 
 Stand 27.12.2026: **Umbau freigegeben** (Entscheidung des Nutzers:
-„Netzkarten und Controller“, IDE bleibt je Linie eigen). Fertig: RTL8139
-und NE2000, siehe „Stand“. Anlass: der Nutzer möchte eine
+„Netzkarten und Controller“, IDE bleibt je Linie eigen). Fertig: die
+Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
+AHA-154x, NCR 53C8xx und AIC-7xxx, siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -25,13 +26,31 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 |---|---|---|---|
 | Realtek RTL8139 | `chip/rtl8139.h` | 6.x | QEMU, 86Box P3B-F (RTL8139C+) |
 | NE1000/NE2000, RTL8029 | `chip/ne2000.h` | 6.x, 5.x (dieselbe Datei) | QEMU (ISA, PCI, `/NOIRQ`), 86Box 386DX/40 (NE2000, NE1000), P3B-F (RTL8029), 286 mit 5.x (mr286) |
+| Intel PRO/100 | `chip/e100.h` | 6.x | QEMU (82557B), 86Box P3B-F (82558) |
+| BusLogic MultiMaster | `chip/buslogic.h` | 6.x | 86Box P3B-F (BT-958D) |
+| Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
+| NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
+| Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
 
-Prüfung je Karte: DHCP, PING, 3 MB laden, dann 3 MB senden und zugleich 2
-MB laden, MD5 aller Dateien gleich; DEVLOAD /U und wieder laden. Auf dem
+Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
+zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000
+auch DEVLOAD /U und wieder laden. Prüfung der Controller: Start von der
+Platte, zwei Kopien zugleich aus zwei Sitzungen, dann 5 MB
+zusammenkopieren, eine Datei von CD, CHKDSK, danach auf dem Baurechner MD5
+aller Kopien und `fsck.fat` ohne Befund. Auf dem
 386DX/40 ist die NE2000 so schnell wie vorher (Senden neben Laden 28,9 s
 gegen 28,6 s). Nicht nachzustellen war der Überlauf des Empfangsrings der
 NE2000: der Ablauf ist aus der alten Fassung übernommen, kein Emulator
-löst ihn aus. Nicht geprüft: APM-Schlaf mit den neuen Hüllen.
+löst ihn aus. Ebenso nicht geprüft: APM-Schlaf mit den neuen Hüllen,
+Wechselplatten und Ton-CDs an den Controllern nach dem Umbau, AIC-789x und
+AIC-7770, BusLogic am VL-Bus, Karten im Fristablauf und die Listen aus
+mehreren Speicherstücken (nutzt erst die 7.x). Die Befehle dafür stehen
+unverändert in den Hüllen.
+
+Geändert hat sich dabei am Verhalten: `AHA154X.SYS` setzt die Karte nach
+einer abgelaufenen Frist zurück (vorher konnte sie später noch in den
+Befehlsblock des nächsten Auftrags schreiben) und lässt Laufwerken dafür
+10 statt 3 Sekunden; `E100.SYS` kennt APM-Schlaf.
 
 ## Was heute schon gemeinsam ist
 
@@ -105,17 +124,26 @@ diesem Ziel aus“. In 6.x ist das `run()` unter `drivers/scsilib.h`, in 7.x
 sind es `go` und `packet` in `dma.h`. Darüber darf jede Linie bleiben, wie
 sie ist (Cache, Wiederholungen, Wechselplatten).
 
-- Der Auftrag trägt Ziel, Befehl, Richtung, Frist und eine Liste von
-  Speicherstücken. 5.x und 6.x geben ein Stück, 7.x mehrere; der Kern
-  nennt, wie viele er kann.
-- Plattentreiber laufen in allen Linien in einer Aufgabe, nie im
-  Interrupt. Ihr Kern darf deshalb warten, aber nur über einen Namen, den
-  die Hülle liefert (6.x `proc_block`, 7.x `irqwait`).
+- Der Auftrag (`struct scsi_req` in `chip/scsi.h`) trägt Ziel, Befehl,
+  Richtung und eine Liste von Speicherstücken. 5.x und 6.x geben ein
+  Stück, die 7.x setzt `SCSI_SEGS` höher. Heraus kommen `rc` und, wenn der
+  Controller ihn selbst holt (AHA-154x), der Sense.
+- Karten, die einen Befehl selbst zu Ende führen (BusLogic, AHA-154x, NCR):
+  `xx_go` startet, `xx_done` sagt, ob er fertig ist, `xx_irq` bzw. `x5_irq`
+  quittiert. **Gewartet wird nur in der Hülle** (6.x `proc_block`, 7.x
+  `irqwait`), ebenso die Frist und das Zurücksetzen danach.
+- Karten, deren Bus der Prozessor Phase für Phase führt (AIC-7xxx),
+  brauchen eine Funktion, die erst mit dem fertigen Befehl zurückkommt:
+  `aic_run`. Uhr, Sperre, Schlafen und Wecken stellt die Hülle als Makros
+  (`AIC_TICKS`, `AIC_LOCK`, `AIC_SLEEP`, `AIC_WAKE`).
+- `chip/x54x.h` enthält, was AHA-154x und BusLogic gemeinsam haben:
+  Register, Befehle an die Karte, Auskunft über Modell und Firmware.
+- Was nur beim Start läuft, legt die Hülle mit `HW_ITEXT` ins Segment
+  ITEXT, dessen Speicher danach frei wird. Das geht nur, wenn die Karte
+  nach dem Schlaf oder einem Fristablauf ohne diese Teile auskommt.
 - Karten ohne Busmaster (NCR 5380, AIC-6360, WD33C93) schieben die Daten
-  selbst; dafür kommt zu den Zugriffsnamen das blockweise Lesen und
-  Schreiben eines Ports.
-
-Dieser Teil ist durchgesehen, aber noch **nicht erprobt**.
+  selbst; das blockweise Lesen und Schreiben eines Ports (`hw_ins16` ...)
+  gibt es schon, umgebaut sind sie nicht.
 
 **IDE bleibt getrennt.** 6.x und 7.x haben je einen eigenen Treiber.
 Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
@@ -126,8 +154,15 @@ Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
 |---|---|---|
 | RTL8139.SYS | 3.011 Byte | 3.230 Byte |
 | NE2000.SYS (mit Startcode) | 6.588 Byte | 5.294 Byte |
+| E100.SYS | 3.117 Byte | 4.013 Byte |
+| BUSLOGIC.SYS | 4.647 Byte | 4.989 Byte |
+| AHA154X.SYS | 4.364 Byte | 5.192 Byte |
+| NCR8XX.SYS | 5.107 Byte | 5.448 Byte |
+| AIC7XXX.SYS | 8.096 Byte | 8.158 Byte |
 
-Bei der RTL8139 kostet der Zugriff über die Struktur 219 Byte; beide
+Kein Treiber braucht dadurch eine Speicherseite (4 KB) mehr. Bei `E100.SYS`
+und `AHA154X.SYS` ist der Zuwachs vor allem das Neueinrichten nach dem
+Schlaf bzw. nach einer abgelaufenen Frist. Bei der RTL8139 kostet der Zugriff über die Struktur 219 Byte; beide
 Fassungen passen in eine Speicherseite. Dafür meldet sich die Karte nicht
 mehr nach jedem Senden. Die NE2000 spart den zweiten Sendepuffer im RAM,
 der Rahmen geht direkt vom Stapel in die Karte.
@@ -147,11 +182,12 @@ der Rahmen geht direkt vom Stapel in die Karte.
    Kern, QEMU und 86Box. build.sh übersetzt jeden Kern zusätzlich mit `-2`
    (ISA) und prüft ihn mit GCC, damit ihn keine Linie unbemerkt
    verdirbt. Die 7.x bindet dieselbe Datei ein.
-2. **Netz:** NE2000 (erledigt) und PRO/100 (Kern aus der 7.x). Die NE2000
+2. **Netz:** NE2000 und PRO/100 (Kern aus der 7.x), erledigt. Die NE2000
    ist die Karte, die alle drei Linien brauchen: 286, 386 und der 486 mit
    ISA. Danach PCnet, 3C509 und WD8003, der Rest bei Bedarf.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
-   5.x), NCR 53C8xx und AIC-7xxx.
+   5.x), NCR 53C8xx und AIC-7xxx, erledigt (6.x und 5.x; die Anbindung in
+   der 7.x steht aus).
 4. **Ton und Grafik** erst, wenn die 7.x dort anfängt.
 
 Regeln dabei:
