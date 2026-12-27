@@ -1811,6 +1811,13 @@ falls das Zubehör übernommen wird: `apps/wterm.c`, `-W` in `apps/ssh.c`,
 `task_ssh.c`, `task_telnet.c`, `vt.h`, `task_terminal.c`. Reiner
 FAPI-Code (Named Pipes), auf dem 286 nicht gebaut; der Schlüsseltausch
 dauert dort deutlich länger.
+(281) offen – Dateimanager FM mit Menüleiste, Raster für versteckte
+Dateien, Sortierung, Schutz eingehängter Laufwerke (main 042b7c1d,
+`apps/task_fm.c`, 286-tauglich) und Links auf ext2/ext3 (main 83137e9b:
+`ifs/ext.c` `walk_at`/`do_link`, `IFSM_LINK`, `FAPI_LINK`, `lnk_fapi` und
+`mod_same` in `kernel/modfs.c`, `kf_upath` in kernel.c, DELTREE, DIR,
+`tests/sdk/linktest.c`). FM geht ohne die Links: die drei Aufrufe
+`DosLinkCaps`/`DosReadLink`/`DosSymLink` liefern dann Fehler.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
