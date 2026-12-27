@@ -3171,6 +3171,25 @@ also nicht einfach überschreiben, sondern das Image neu bauen.
 In 86Box als Diskette A: einlegen, beliebige Maschine ab 386 mit VGA
 (für den 286 gibt es die Linie `5.x`).
 
+## Zusatz-CD mit freien DOS-Programmen
+
+`tools/mkzusatz.py` (6.8, 27.12.2026, Wunsch des Nutzers) baut eine eigene
+Daten-CD mit 22 freien DOS-Programmen aus dem Archiv von FreeDOS 1.4, die in
+der DOS-Box laufen: DEBUG, Insight, NASM, FASM, Regina REXX (mit DOS/32A
+statt DOS4GW), Lua, bc, bzip2, Lynx, Links, der Packet-Treiber NE2000,
+NANSI.SYS, Doszip, DosView und die Spiele Zmiy, Sudoku86, Vitetris, Wing,
+Kraptor, Mirror Magic, Dungeon Crawl und NetHack. Auf der CD: `\PROG`
+(Programme mit Lizenztext), `\QUELLEN` (Quelltexte), `LIESMICH.TXT` und
+`INSTALL.CMD`, das alles nach `C:\ZUSATZ` kopiert.
+
+    python3 tools/mkzusatz.py build/zusatz.iso
+
+Im Repository liegt nur die Liste mit Prüfsummen, kein fremdes Programm; die
+CD gehört nicht zu den Setup-Disketten und nicht zum normalen Bau. Neue
+Programme nur, wenn sie in der Box laufen, der Quelltext beiliegt und die
+Lizenz die Weitergabe erlaubt (kein GPL-3-only, kein DOS4GW).
+`tools/mkiso.py` legt dafür ohne `--boot` eine reine Daten-CD an.
+
 ## Start von Festplatte
 
 Der Bootsektor der Partition (`boot/hdboot.asm`) sucht `ATDOS.SYS` im

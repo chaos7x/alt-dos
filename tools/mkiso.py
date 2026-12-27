@@ -13,7 +13,9 @@ damit die CI kein weiteres Paket braucht (wie mkhpfs.py, mkvhd.py).
 Aufbau nach ECMA-119 (ISO 9660) und der El-Torito-Spezifikation 1.0
 (Phoenix/IBM, 1995).
 
-  mkiso.py ABBILD --tree VERZEICHNIS --boot CDBOOT.BIN [--label NAME]
+  mkiso.py ABBILD --tree VERZEICHNIS [--boot CDBOOT.BIN] [--label NAME]
+
+Ohne --boot entsteht eine reine Daten-CD (tools/mkzusatz.py).
 
 Der Startblock und der Boot-Katalog stehen in keinem Verzeichnis. Datum
 aller Eintraege: Aenderungszeit der Datei (fuer reproduzierbare Abbilder
@@ -150,11 +152,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image')
     ap.add_argument('--tree', required=True)
-    ap.add_argument('--boot', required=True)
+    ap.add_argument('--boot')
     ap.add_argument('--label', default='ATDOS')
     a = ap.parse_args()
 
-    boot = open(a.boot, 'rb').read()
+    boot = open(a.boot, 'rb').read() if a.boot else b''
     if len(boot) > 4 * 512:
         sys.exit('mkiso.py: Startblock groesser als 2 KB')
     boot += b'\0' * (-len(boot) % BS)
@@ -257,7 +259,8 @@ def main():
     br[0:7] = b'\0CD001\1'
     br[7:39] = b'EL TORITO SPECIFICATION'.ljust(32, b'\0')
     br[71:75] = struct.pack('<I', cat_lba)
-    put(17, br)
+    if a.boot:
+        put(17, br)
     # Supplementary Volume Descriptor (Joliet, UCS-2 Stufe 3)
     svd = bytearray(pvd)
     svd[0] = 2
@@ -271,8 +274,8 @@ def main():
     for o, n in ((190, 128), (318, 128), (446, 128), (574, 128), (702, 37),
                  (739, 37), (776, 37)):
         svd[o:o + n] = (' ' * (n // 2)).encode('utf-16-be') + b'\0' * (n & 1)
-    put(18, svd)
-    put(19, b'\xffCD001\1')
+    put(18 if a.boot else 17, svd)
+    put(19 if a.boot else 18, b'\xffCD001\1')
     # Boot-Katalog: Pruefeintrag + Starteintrag (ohne Emulation, 4 Sektoren)
     val = bytearray(32)
     val[0] = 1                          # Kopf, Plattform 0 = x86
@@ -281,7 +284,8 @@ def main():
     s = sum(struct.unpack('<16H', bytes(val))) & 0xFFFF
     val[28:30] = struct.pack('<H', (-s) & 0xFFFF)
     ent = struct.pack('<BBHBBHI', 0x88, 0, 0, 0, 0, 4, boot_lba) + bytes(20)
-    put(cat_lba, bytes(val) + ent)
+    if a.boot:
+        put(cat_lba, bytes(val) + ent)
     put(lpt_lba, ptable(False))
     put(mpt_lba, ptable(True))
     put(jlpt_lba, ptable(False, True))
