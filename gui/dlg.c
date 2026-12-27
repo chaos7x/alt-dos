@@ -1244,7 +1244,9 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         case 7:                                             /* Gruppenrahmen */
             frame(dc, l, t + fh / 2, r, b, 0);
-            if (*w_text(w)) {
+            if (*w_text(w)) {                   /* Titel auf dem Pinsel   */
+                rc.left = 6; rc.right = 10 + tw; rc.bottom = fh;
+                if (cb) FillRect(dc, &rc, cb); else
                 dc_rawfill(dc, l + 6, t, l + 10 + tw, t + fh, 15);
                 mtxt(dc, f, l + 8, t, w_text(w), fg);
             }
