@@ -1823,10 +1823,9 @@ IRQ, ISA-Karte in QEMU geprüft). Offen: `apps/task_calc.c` hängt auch hier bei
 „3 + ( =“ und teilt durch sehr große Zahlen falsch (`key`, `ndiv`);
 `gui/clipbrd` nur, falls das Zubehör übernommen wird (Text über 64 KB).
 (280) offen – SSH und Telnet im Fenster von TERMINAL (main 4a3d9b49), nur
-falls das Zubehör übernommen wird: `apps/wterm.c`, `-W` in `apps/ssh.c`,
-`task_ssh.c`, `task_telnet.c`, `vt.h`, `task_terminal.c`. Reiner
-FAPI-Code (Named Pipes), auf dem 286 nicht gebaut; der Schlüsseltausch
-dauert dort deutlich länger.
+falls das Zubehör übernommen wird: `apps/wterm.c` (hier steht dafür
+`apps/wtstub.c`), `task_telnet.c`, `task_terminal.c`; `wterm.c` braucht
+DosQNmPipeState, das 5.x nicht hat. SSH selbst siehe (291).
 (281) nichts zu tun, geprüft 27.12.2026 (5.8) – Kernelsegmente gehen aus (main 5b8b2655, `NKSEG`
 64): bei vielen Treibern mit PROCFS `KSEG` nachsehen, ob hier noch Plätze
 frei sind; feste Selektoren in kern.h, start.asm, build.sh.
@@ -1886,13 +1885,23 @@ Ohne den zweiten Satz.
 (289) nichts zu tun – Umgebungsvariable `DOSBOX` heißt auf main `MDOS`
 (main ac6aa0ae, nur der Ordner `X:\DOS\MDOS`). 5.x setzt und liest `DOSBOX`
 nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
-(290) erledigt 27.12.2026 (5.8) – Funde mit Visual C++ 1.5 (main 4ccccd71,
+(290) offen – MSD wie das Vorbild (main 16d7b392): `apps/task_msd.c` übersetzt mit
+`-2` ohne Warnung (USB und Treibertexte hinter `#ifdef DRVL_DDI`); dazu
+`apps/pcinames.h`, `nls/en/task_msd.po`. Prüfen: PROC_INFO/NET_IFINFO auf
+5.x, `WIN16.DLL`-Zeile (dort steckt Win16 in GUI.EXE), Platz auf den
+Disketten.
+(291) erledigt 27.12.2026 (nur 5.8) – SSH, SFTP und neu SCP (`docs/VERSIONEN.md`
+„SSH, SFTP und SCP“). Eigen auf 5.x: `apps/crypt286.asm` mit der Weiche
+`CR_ASM286` in `crypto.c`/`pki.c`, `SSH_MAXDATA` 6144, `apps/wtstub.c`.
+`apps/sftpc.c`, `task_scp.c` und das umgebaute `task_sftp.c` sind für beide
+Linien gedacht. Kein SSH-Server auf dem 286 (Entscheidung des Nutzers).
+(292) erledigt 27.12.2026 (5.8) – Funde mit Visual C++ 1.5 (main 4ccccd71,
 818c493b): Atomtabelle wächst, lokale Atome gehören ihrem Modul;
 CREATESTRUCT, MINMAXINFO, DRAWITEMSTRUCT usw. auf dem Stapel, Menüname
 kopiert, ganze Zeilen in Listen. Ohne die selbst gezeichneten Menüs.
 main 2b50fb92 (DPMI) betrifft 5.x nicht.
 
-**Fehlerbehebungen aus 6.8 sind bis (290) = main ed91b7df übernommen**
+**Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab main
 ed91b7df weiterlesen.
