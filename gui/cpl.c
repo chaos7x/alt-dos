@@ -543,11 +543,13 @@ short dir_list(HWND d, LPSTR spec, short id, short ids, WORD attr, int combo)
 {
     HWND lb = id ? GetDlgItem(d, id) : 0;
     WORD x, k = dd_split(spec);
+    cd_sync();
     if (k) {
         fstrncpy(vi_a, spec, FAPI_PATHLEN);
         vi_a[k > 1 && vi_a[k - 1] == '\\' && vi_a[k - 2] != ':' ? k - 1 : k] = 0;
         if (NK_FAILED(DosChDir(vi_a)))
             return 0;
+        cd_note();
         fstrncpy(dd_pat, spec[k] ? spec + k : "*.*", sizeof(dd_pat));
         fstrncpy(spec, dd_pat, 80);
     }

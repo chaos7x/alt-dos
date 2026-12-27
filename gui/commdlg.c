@@ -625,6 +625,7 @@ static void fd_godir(HWND d)
         AnsiToOem(fd.buf, fd.buf);
     }
     DosChDir(fd.buf);
+    cd_note();
     SetDlgItemText(d, ID_NAME, fd.pat);         /* wie Windows: Muster   */
     fd_fill(d);
     fd_notify(d, ID_DIRS, s);
@@ -757,6 +758,7 @@ static int fd_ok(HWND d)
     if (!NK_FAILED(DosChDir(fd.buf))) {       /* Verzeichnis           */
         if (fd.buf[1] == ':')
             DosSelectDisk((fd.buf[0] | 32) - 'a');
+        cd_note();
         SetDlgItemText(d, ID_NAME, "");
         fd_fill(d);
         return 0;
@@ -928,6 +930,8 @@ static void fd_init(HWND d, LPCSTR file)
 
 static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
+    cd_sync();                                  /* andere Programme liefen
+                                                   inzwischen            */
     if (cd_hook(fd.hook, fd.hinst, d, m, wp, m == WM_INITDIALOG ? (DWORD)fd.ofn : lp, (IDLGPROC)fd_proc))
         return cd_ret;
     if (m == 0x002B)                            /* WM_DRAWITEM           */
@@ -1001,6 +1005,8 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 SendDlgItemMessage(d, ID_DRIVES, CB_GETLBTEXT, s, (DWORD)(void FAR *)fd.buf);
                 if (NK_FAILED(DosSelectDisk(fd.buf[0] - 'a')))
                     MessageBox(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
+                else
+                    cd_note();
             }
             SetDlgItemText(d, ID_NAME, fd.pat);
             fd_fill(d);
@@ -1046,9 +1052,11 @@ static BOOL file_dlg(BYTE FAR *o, int save)
     DWORD fl = *(DWORD FAR *)(o + 48);
     static char home[FAPI_PATHLEN];
     const BYTE FAR *tpl;
-    WORD hd = DosQCurDisk();
+    WORD hd;
     static WORD sel;               /* static: SS != DS */
     short r;
+    cd_sync();
+    hd = DosQCurDisk();
     cderr = 0;
     fd.ofn = o;
     fd.save = (BYTE)save;
@@ -1063,6 +1071,7 @@ static BOOL file_dlg(BYTE FAR *o, int save)
         fstrncpy(fd.buf, idir, sizeof(fd.buf));
         AnsiToOem(fd.buf, fd.buf);
         DosChDir(fd.buf);
+        cd_note();
     }
     tpl = cd_tpl(fl, OFN_ENABLETEMPLATE, OFN_ENABLETEMPLATEHANDLE, fd.hinst,
                  *(LPCSTR FAR *)(o + 68), save ? dlg_SAVE_FILE : dlg_OPEN_FILE, &sel);
@@ -1083,6 +1092,7 @@ static BOOL file_dlg(BYTE FAR *o, int save)
     if (fl & OFN_NOCHANGEDIR) {
         DosSelectDisk(hd);
         DosChDir(home);
+        cd_note();
     }
     return r == 1;
 }

@@ -158,6 +158,10 @@ struct wtask {
 #define WT_RUN  1               /* bereit                             */
 #define WT_DEAD 2
 extern struct wtask wt[NWT];
+/* aktuelles Laufwerk und Verzeichnis je Programm (krnl.c) */
+void cd_sync(void);             /* vor jedem relativen Pfad              */
+void cd_note(void);             /* nach DosChDir/DosSelectDisk           */
+void cd_new(int t);             /* neues Programm: wie der Aufrufer      */
 /* Nachrichtenschlangen aller Tasks in einem eigenen Segment (in DGROUP
    waren es 10 KB): TQ(k) = Schlange der Task k (struct wtask *) */
 extern WORD q_sel;

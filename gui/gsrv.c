@@ -511,6 +511,7 @@ static void px_connect(WORD sel)
     p->ssp = GN_SAREA;
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    cd_new(t);
     wt[t].poll = GetTickCount();
     fstrncpy(wt[t].name, h->name, 9);
     wt[t].hinst = inst;
