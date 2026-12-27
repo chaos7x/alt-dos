@@ -12,6 +12,7 @@
 #include "ifs.h"
 #include "mem.h"
 #include "../include/fapi_abi.h"
+#include "ipctab.h"
 #include "task.h"
 #include "k2.h"                         /* KTEXT2: Hilfen ueber Thunks    */
 
@@ -117,22 +118,9 @@ static unsigned tmr_fapi(struct fapi_timer __far *p, unsigned op)
    PRIORITY vor dem ersten niedrigeren) - READ nimmt den ersten, PEEK
    geht der Reihe nach. Die Nummer eines Eintrags (seq) bleibt fest,
    damit READ einen gezeigten Eintrag gezielt holen kann. */
-#define NQUE        24                  /* GUI.EXE und ihre Programme (NWT)  */
-#define NQE         64
-struct qe {
-    unsigned short req, len, seq;
-    unsigned long  data;
-    unsigned char  prty, pid;
-};
-struct que {
-    unsigned char used, gen, order, owner, n, rsv;
-    unsigned short seq;
-    struct qe e[NQE];
-    char name[FAPI_PATHLEN];
-};
-static unsigned que_sel;
+unsigned que_sel;
 static char qn_name[FAPI_PATHLEN];      /* nur zwischen Schlafpunkten     */
-#define Q(i)        ((struct que __far *)MK_FP(que_sel, (i) * sizeof(struct que)))
+#define Q(i)        KQUE(i)
 #define EV_Q(i)     (0x51554500UL + (i))
 
 /* Eintraege fuer FAPI_CWAIT (unten) hinter den Warteschlangen im selben

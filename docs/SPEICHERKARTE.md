@@ -35,7 +35,7 @@ Speicher“).
 | 08800h – 08BFFh | gemeinsamer FAT-Cache (`FCACHE_LIN`, 1 KB), ebenfalls Rückfall |
 | 09000h – 0AFFFh | Belegungs-Bitmap (8 KB, reicht für 256 MB); bei mehr RAM liegt sie im ersten passenden RAM über 1 MB (bis 128 KB, zwei Selektoren) |
 | 0B000h – 0FFFFh | nach dem Start frei |
-| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 432 KB): Codesegmente KCODE, KCODE2, KCODE4, KCODE5 hintereinander, dazu PROCFS (PTEXT) und der Startcode ITEXT/IDATA, dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 und KCODE6 (DOS-Box) lädt der Kernel seit 27.12.2026 aus `BOXCODE.BIN` in eigene Blöcke, sobald eine Box startet (`docs/BOXCODE-BEDARF.md`); große Felder der Boxen in einer eigenen Seite (Selektor `BOXDAT`), nur mit Box |
+| ab 10000h | Kernel (`ATDOS.SYS`, höchstens 432 KB): Codesegmente KCODE, KCODE2, KCODE4, KCODE5 hintereinander, dazu der Startcode ITEXT/IDATA (PROCFS seit 27.12.2026 nur mit `SET PROCFS=` aus `PROCFS.BIN` in eigenen Seiten), dahinter DGROUP (Daten, BSS), je bis 64 KB. Startcode wird nach dem Start freigegeben (`docs/INIT-SEGMENT.md`), KCODE3 und KCODE6 (DOS-Box) lädt der Kernel seit 27.12.2026 aus `BOXCODE.BIN` in eigene Blöcke, sobald eine Box startet (`docs/BOXCODE-BEDARF.md`); große Felder der Boxen in einer eigenen Seite (Selektor `BOXDAT`), nur mit Box |
 | hinter DGROUP | Fenster für den Kernelstapel des laufenden Tasks (`kstk_off`, seit 6.5: je Task eine eigene Seite, eingeblendet beim Taskwechsel) |
 | Kernelende – INT-12h-Grenze | frei, Speicherverwaltung |
 | 7D000h – EBDA | nur beim Start von Platte mit ≥ 600 KB konventionell: Vorladebereich (`PRE_HI`, ~139 KB; bis 27.12.2026 ab 7C000h, bis 24.12.2026 ab 80000h), wird nach `CONFIG.SYS` freigegeben |

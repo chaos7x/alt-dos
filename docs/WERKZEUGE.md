@@ -181,7 +181,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   …“, sonst nur im Vollbild). FAPI 5Ah `FAPI_KLOG` (mit Sperre). In QEMU
   geprüft: Startzeilen ab der Titelzeile, Box mit `mov eax,cr0`,
   `DMESG > D:\DM.TXT`, `-n 4`, Pipe. Kosten: 8 KB im Kernelsegment, 514
-  Byte Code im ersten Segment, 26 Byte DGROUP.
+  Byte Code im ersten Segment, 26 Byte DGROUP. Seit 27.12.2026 nach Linux
+  ausgebaut (Stufen, größerer Ring, mehr Startmeldungen, `-T -t -d -r -x
+  -w -W -l`): Kernelseite in `docs/KERNEL.md` „Protokoll“, das Programm
+  liest den Ring stückweise und folgt ihm mit `-w` über `KLOG_SEQ` (alle
+  250 ms ein Aufruf). In QEMU geprüft (alle Schalter, `-W` in zweiter
+  Sitzung mit DEVLOAD, Lesefehler über blkdebug), 86Box 386DX/40 und P3B-F.
   `\DOS\LINUX.MAC` (Wunsch des Nutzers, Linux-Admin): DOSKEY-Makros ll,
   la, ls, l, .., pwd, cp, mv, rm, clear, diff, man, free, ps, kill, uname,
   history, nano, vi, mc – nicht aktiv, AUTOEXEC.CMD nennt den Aufruf. In
@@ -507,8 +512,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `DosProc(PROC_FILES)` mit `struct fapi_ofile`. Ein Aufruf liefert einen
   Eintrag; `next` merkt die Stelle (Prozess × 256 + Platz). Gelesen werden
   nur vorhandene Tabellen (`files[]`, `task.std`, geerbte Handles, `TCWD`,
-  `TD_DCWD`), es wird nichts mitgezählt. PROCFS soll dieselbe Funktion
-  nehmen – keine zweite bauen.
+  `TD_DCWD`), es wird nichts mitgezählt. PROCFS (`FD`, `CWD`) nimmt
+  dieselbe Funktion – keine zweite bauen.
   - Verglichen wird der echte Ort hinter SUBST, JOIN und `MOUNT=`; 8.3-Namen
     schlägt LSOF mit `FIND_SNAME` nach. `dir` in der Spalte FD ist das
     gemerkte Verzeichnis auf einem anderen Laufwerk – auch das hält einen

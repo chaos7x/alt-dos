@@ -74,6 +74,7 @@ typedef char gdt_chk2[KCODE3 == KCODE3_IDX * 8 ? 1 : -1];
 typedef char gdt_chk4[KCODE4 == KCODE4_IDX * 8 ? 1 : -1];
 typedef char gdt_chk8[KCODE6 == KCODE6_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
+typedef char gdt_chk9[KPROCFS == KPROCFS_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
 typedef char gdt_chk3[VWIN == 0x3D0 ? 1 : -1];   /* VWIN in start.asm */
@@ -828,88 +829,6 @@ signed char join_drv[NVOL];             /* auch procfs.c */
 #define JOIN_OFF (NDRIVE * IFS_PATHLEN)        /* in pt_sel hinter SUBST */
 /* Protokoll der Kernelmeldungen (DMESG): Ring im selben Segment hinter
    den Pfaden (kein eigener GDT-Platz), jede Zeile mit [h:mm:ss] */
-unsigned klog_head, klog_len;           /* naechste Stelle, belegt       */
-unsigned char klog_mid;                 /* mitten in einer Zeile          */
-
-static void kl_put(char c)
-{
-    char __far *r = MK_FP(subst_sel, KLOG_OFF);
-    r[klog_head] = c;
-    klog_head = (klog_head + 1) & (KLOG_SIZE - 1);
-    if (klog_len < KLOG_SIZE)
-        klog_len++;
-}
-
-static void kl_dec(unsigned v, int two)
-{
-    char b[6];
-    int n = 0;
-    do {
-        b[n++] = (char)('0' + v % 10);
-        v /= 10;
-    } while (v);
-    if (two && n < 2)
-        b[n++] = '0';
-    while (n)
-        kl_put(b[--n]);
-}
-
-void klog(unsigned sel, unsigned off, unsigned n)
-{
-    const char __far *s = MK_FP(sel, off);
-    unsigned m;
-    char c;
-
-    if (!subst_sel)
-        return;
-    while (n--) {
-        c = *s++;
-        if (!klog_mid && c != '\r' && c != '\n') {   /* Zeilenanfang: Zeit */
-            m = uptime_m;
-            kl_put('[');
-            kl_dec(m / 60, 0);
-            kl_put(':');
-            kl_dec(m % 60, 1);
-            kl_put(':');
-            kl_dec(up60, 1);
-            kl_put(']');
-            kl_put(' ');
-            klog_mid = 1;
-        }
-        if (c == '\n') {
-            kl_put('\r');
-            klog_mid = 0;
-        } else if (c == '\r')
-            continue;
-        kl_put(c);
-    }
-}
-
-/* FAPI_KLOG: ab Stelle pos (von der aeltesten) bis len Bytes kopieren */
-static unsigned klog_read(unsigned usel, unsigned buf, unsigned len, unsigned pos)
-{
-    unsigned st, k, n = 0;
-    if (!len) {
-        if (pos == 0xFFFF)
-            klog_len = klog_mid = 0;
-        return klog_len;
-    }
-    if (pos >= klog_len)
-        return 0;
-    if (len > klog_len - pos)
-        len = klog_len - pos;
-    st = (klog_head - klog_len + pos) & (KLOG_SIZE - 1);
-    while (n < len) {                   /* hoechstens zwei Stuecke       */
-        k = KLOG_SIZE - st;
-        if (k > len - n)
-            k = len - n;
-        far_copy(usel, buf + n, subst_sel, KLOG_OFF + st, k);
-        n += k;
-        st = (st + k) & (KLOG_SIZE - 1);
-    }
-    return n;
-}
-
 /* Aktuelles Verzeichnis anderer Laufwerke (wie MS-DOS: CD A:\\X von C:
    aus) je Task, bis NDCWD Laufwerke; im Taskbereich (TD_DCWD, seit 6.5 -
    vorher im Segment von SUBST/JOIN, mit 96 Plaetzen ueber 64 KB). Satz: Laufwerk (0xFF frei) + Pfad wie task.cwd. */
@@ -1800,6 +1719,8 @@ fail:
     task[t].wake    = 0;
     task[t].cpu     = 0;
     TBORN(t)    = get_ticks();
+    if (kst_sel)                        /* PROCFS: STAT                  */
+        KST->forks++;
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
     task[t].bg = task[t].susp = 0;              /* (susp: beendeter Thread) */
@@ -3410,6 +3331,8 @@ static unsigned thread_create(unsigned usel, unsigned off)
     task[t].nocon = task[p].nocon;
     task[t].bg = task[p].bg;
     TBORN(t) = get_ticks();
+    if (kst_sel)                        /* PROCFS: STAT                  */
+        KST->forks++;
     dmab_new(t);
     ts = TSS(t);
     tss_init(t, paging_cr3());
@@ -5344,6 +5267,7 @@ void fault(unsigned vec, unsigned err, unsigned cs, unsigned ip)
 
     if (vm) {                           /* Vollbild der Box ist gleich weg: */
         scat(box_fmsg, scat(box_fmsg, 0, exc_name(vec), 40), m, 86);  /* fuer CMD merken */
+        klog_lvl = KL_WARN;
         klog(KDATA, (unsigned)"DOS-Box abgebrochen: ", 21);
         for (n = 0; box_fmsg[n]; n++)
             ;
@@ -5352,6 +5276,7 @@ void fault(unsigned vec, unsigned err, unsigned cs, unsigned ip)
     }
     if (((cs & 3) == 3 || vm) && current >= 0) {
         /* Fehler in einer Anwendung oder DOS-Box: nur sie beenden */
+        klog_lvl = KL_ERR;
         tmsg(current, "\n", task[current].name, ": ");
         tmsg(current, exc_name(vec), m, "\nProgramm abgebrochen.\n");
         RCAB(PR(current)) = 0x1FF;
@@ -5436,6 +5361,8 @@ static void drv_request(int d, struct drv_req *r)  /* Sperre wird gehalten */
     drv_call(DRVC_SEL(d), DRVD_SEL(d), drv[d].entry, (unsigned)r);
     if (kst_sel)                        /* PROCFS: DISKSTATS             */
         pf_disk(d, r, t0);
+    if (r->status != DRV_OK)
+        klog_disk(d, r);                /* DMESG: Lese-/Schreibfehler     */
 }
 
 /* ufs.c (Netzlaufwerk): auf die Antwort des Dienstes warten - wie im
@@ -5799,6 +5726,7 @@ static void bc_wb(unsigned i)
                 break;
         }
         if (r->status != DRV_OK) {
+            klog_lvl = KL_CRIT;
             vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
             if (!(e->dirty & bit))
                 e->valid &= ~bit;
@@ -6735,6 +6663,7 @@ static int load_driver(const char *line, int is_ifs)
         }
     }
     if (err) {
+        klog_lvl = KL_WARN;
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, err == EXEC_ERR_NOTFOUND ? ": nicht gefunden\n" :
@@ -6756,6 +6685,7 @@ static int load_driver(const char *line, int is_ifs)
         rd16(SCRATCH2, 2) != 0x3156 || (entry = rd16(SCRATCH2, 4)) >= h.image_size) {
         if (u)
             drv_free(d);
+        klog_lvl = KL_WARN;
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, ": kein Treiber\n");
@@ -6787,6 +6717,7 @@ static int load_driver(const char *line, int is_ifs)
         /* nichts gefunden: Treiber wieder entfernen (DRV_OK mit 0
            Einheiten: Treiber ohne Blockgeraete, z. B. MOUSE.SYS) */
         drv_drop(d);
+        klog_lvl = is_ifs ? KL_ERR : KL_NOTICE;
         vio_kputs(boot_session, "  ");
         vio_kputs(boot_session, path);
         vio_kputs(boot_session, is_ifs ? ": Initialisierung fehlgeschlagen\n"
@@ -8449,7 +8380,7 @@ void __far kmain(void)
     kt_kstk_init();
     for (i = 0; i < NDRIVE; i++)        /* vor dem ersten resolve()   */
         subst_drv[i] = -1;
-    subst_sel = kseg_alloc(KLOG_SIZE);  /* Protokoll; SUBST/JOIN pt_get */
+    klog_init();                        /* Protokoll (klog.c); SUBST/JOIN pt_get */
     for (i = 0; i < NVOL; i++)
         join_drv[i] = -1;
     for (i = 0; i < NTASK; i++)
@@ -8482,6 +8413,7 @@ void __far kmain(void)
 
     enable_ints();                  /* Diskette und Tastatur per IRQ     */
     kbd_init();
+    klog_boot();
     env_sel = kseg_alloc(FAPI_ENVSIZE);         /* Systemumgebung; die der */
     if (!env_sel)                               /* Tasks im Taskbereich    */
         pn_i(ks_66);
@@ -8497,6 +8429,7 @@ void __far kmain(void)
     nblk = 1;
     fd_ok = fd_init((unsigned)k) == 0;
     pci_nr = pci_init();                /* PCI-Geraete fuer die Treiber  */
+    klog_pci();
     if (fd_ok && fd_type(1)) {
         blk[1].drv = -1;
         blk[1].unit = 1;
@@ -8565,6 +8498,7 @@ void __far kmain(void)
     mem_free(0x1, 5);
     mem_free(0xB, 5);
     hot_start();                        /* USB-Sticks hinter die festen   */
+    klog_vols();
     list_drives(fd_ok, boot_session);
     if (cache_kb == 0xFFFF) {           /* ohne CACHE=: nach Speicher    */
         cache_kb = mem_ext_kb >= 4096 ? 1024 : mem_ext_kb >= 1536 ? 256 :

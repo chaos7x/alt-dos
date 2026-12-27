@@ -48,7 +48,7 @@ REM this line, only some with AUTOCHECK=CD, none with AUTOCHECK= (empty)
 REM AUTOCHECK=CD
 REM State of the kernel as text files (like /proc), off by default;
 REM SET PROCFS=X: puts it on drive X:, SET PROCFS=C:\PROC in a directory
-REM without a letter (like JOIN, creates it empty); takes 22 KB
+REM without a letter (like JOIN, creates it empty); takes 44 KB
 REM SET PROCFS=P:
 REM Mount a partition by label (or serial number XXXX-XXXX) as a directory
 REM without its own letter (like /home, up to three lines; the directory

@@ -41,6 +41,8 @@ static struct {
     unsigned char  cls, sub, progif, irq;
 } pci_tab[NPCI];
 static unsigned npci;
+unsigned char pci_bsz[NPCI][6];          /* PROCFS (IOMEM, PCI): Groesse je
+                                           BAR als Zweierpotenz, 0 = keine */
 static unsigned char pci_ok;            /* 1 Mechanismus 1, 2 Mechanismus 2 */
 static unsigned long k2_inl_p(unsigned port) { return k2_inl(port); }
 
@@ -274,6 +276,36 @@ void __far pci_pm(int wake)
    kt_* (Segment KTEXT2; Datei mit -oe=0, sonst eingesetzt) ---- */
 #pragma code_seg("ITEXT", "CODE")
 
+/* Groesse der BARs wie Linux beim Start: Ports und Speicher des Geraets
+   aus, FFFFFFFFh schreiben, zuruecklesen, alten Wert wieder hinein. Nur
+   hier, vor allen Treibern. Host-Bruecken bleiben, wie sie sind. */
+static void bar_size(unsigned i, unsigned hdtype)
+{
+    unsigned loc = pci_tab[i].loc, n = hdtype == 0 ? 6 : hdtype == 1 ? 2 : 0, b, k, f;
+    unsigned long old, v;
+    unsigned cmd = (unsigned)pci_read(loc, 4);
+    if (pci_tab[i].cls == 6 && pci_tab[i].sub == 0)
+        return;
+    f = irq_off();
+    pci_write(loc, 4, cmd & ~3u, 2);
+    for (b = 0; b < n; b++) {
+        old = pci_read(loc, 0x10 + (b << 2));
+        pci_write(loc, 0x10 + (b << 2), 0xFFFFFFFFUL, 4);
+        v = pci_read(loc, 0x10 + (b << 2));
+        pci_write(loc, 0x10 + (b << 2), old, 4);
+        k = old & 1 ? 2 : 4;
+        if (v && v != 0xFFFFFFFFUL) {
+            while (k < 32 && !(v & (1UL << k)))
+                k++;
+            pci_bsz[i][b] = (unsigned char)k;
+        }
+        if ((old & 7) == 4)             /* 64 Bit: oberer Teil            */
+            b++;
+    }
+    pci_write(loc, 4, cmd, 2);
+    irq_restore(f);
+}
+
 static void scan_bus(unsigned bus, unsigned depth)
 {
     unsigned dev, fn, nfn, loc;
@@ -298,6 +330,7 @@ static void scan_bus(unsigned bus, unsigned depth)
                 pci_tab[npci].sub = (unsigned char)(cl >> 16);
                 pci_tab[npci].progif = (unsigned char)(cl >> 8);
                 pci_tab[npci].irq = (unsigned char)pci_read(loc, 0x3C);
+                bar_size(npci, (unsigned)(hd >> 16) & 0x7F);
                 npci++;
             }
             /* PCI-PCI-Bruecke: Bus dahinter (Register 19h) durchsuchen */

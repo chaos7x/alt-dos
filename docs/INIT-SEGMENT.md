@@ -481,7 +481,9 @@ PTEXT steht vorn in CGROUPI (vor ITEXT, Rahmen = Gruppe, `kptext_size`
 aus start.asm). Ist PROCFS aus (`pfs_drive < 0`), gibt kinit_done PTEXT
 mit dem Startcode frei; ist es an, beginnt das Freigeben hinter PTEXT und
 KCODEI bleibt gültig (Texte per `MK_FP(KCODEI, …)`). Ein KTEXTP mit
-Nachladen wird nicht gebaut.
+Nachladen wird nicht gebaut. **Überholt seit 27.12.2026 (6.8):** PROCFS ist
+auf 32 KB gewachsen und liegt als `PROCFS.BIN` neben `ATDOS.SYS`, geladen
+nur mit `SET PROCFS=`; KCODEI wird immer ganz frei (`docs/KERNEL.md`).
 
 Falle (09.12.2026, `docs/NETZWERK.md` „3C509.SYS“): Watcom legt für einen
 `switch` eine Sprungtabelle mit Offsets relativ zum Segment ITEXT an,

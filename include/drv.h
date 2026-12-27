@@ -412,7 +412,10 @@ struct gfx_xmode {
                                        Danach nicht mehr benutzen.       */
 #define DH_KLOG         31          /* BX = Text (DS des Treibers), CX = Laenge:
                                        nur ins Protokoll (DMESG), nicht auf
-                                       den Bildschirm - auch aus dem IRQ */
+                                       den Bildschirm - auch aus dem IRQ.
+                                       Seit 6.8: beginnt der Text mit "<n>",
+                                       ist n die Stufe (0-7 wie Linux: 3
+                                       Fehler, 4 Warnung, 6 Hinweis)      */
 #define DH_KSEG         19          /* BX = Bytes (0 = 64 KB): Kernelsegment
                                        ohne DMA-Bedingung (genullt), z. B.
                                        Tabellen -> AX = Selektor, 0 = keiner

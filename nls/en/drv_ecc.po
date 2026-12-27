@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # drivers/ecc.c, Englisch (docs/MEHRSPRACHIG.md)
 
-msgid "ECC: Speicherfehler, nicht berichtigt"
-msgstr "ECC: memory error, not corrected"
+msgid "<2>ECC: Speicherfehler, nicht berichtigt"
+msgstr "<2>ECC: memory error, not corrected"
 
-msgid "ECC: Speicherfehler berichtigt"
-msgstr "ECC: memory error corrected"
+msgid "<4>ECC: Speicherfehler berichtigt"
+msgstr "<4>ECC: memory error corrected"
 
 msgid ", Adresse "
 msgstr ", address "
