@@ -152,11 +152,19 @@ static int bar_x(const struct ui_win *u, unsigned m)
         x += amp_width(u->menu[i].text) + 16;
     return x;
 }
+static const struct ui_win *bar_u;      /* offenes Menue: dieses Fenster, ... */
+static unsigned bar_m;                  /* ... dieser Titel */
 static void bar_one(const struct ui_win *u, unsigned m, int on)
 {
     int x = bar_x(u, m), w = amp_width(u->menu[m].text) + 16;
     dsp_fill(u->id, x, 0, (unsigned)w, UI_BAR - 1, on ? UC_BLUE : UC_WHITE);
     ui_amp(u->id, x + 8, 2, u->menu[m].text, on ? UC_WHITE : UC_BLACK);
+}
+static void bar_open(const struct ui_win *u, unsigned m, int on)
+{
+    bar_u = on ? u : 0;
+    bar_m = m;
+    bar_one(u, m, on);
 }
 static int bar_hit(const struct ui_win *u, int x, int y)
 {
@@ -267,7 +275,7 @@ static unsigned menu_run(struct ui_win *u, int m, int key)
     int sel, k, on, done = 0, press = !key, to;
     unsigned id = 0;
 
-    bar_one(u, (unsigned)m, 1);
+    bar_open(u, (unsigned)m, 1);
     popup_open(&p, u, m);
     sel = key ? step(&p, -1, 1) : -1;
     while (!done) {
@@ -351,15 +359,15 @@ static unsigned menu_run(struct ui_win *u, int m, int key)
                 item_paint(&p, sel, 1);
         }
         if (to >= 0 && to != m && !done) {
-            bar_one(u, (unsigned)m, 0);
+            bar_open(u, (unsigned)m, 0);
             dsp_close(p.id);
             m = to;
-            bar_one(u, (unsigned)m, 1);
+            bar_open(u, (unsigned)m, 1);
             popup_open(&p, u, m);
             sel = e.type == DE_KEY ? step(&p, -1, 1) : -1;
         }
     }
-    bar_one(u, (unsigned)m, 0);
+    bar_open(u, (unsigned)m, 0);
     dsp_close(p.id);
     return id;
 }
@@ -394,7 +402,7 @@ void ui_dispatch(struct de *e)
             dsp_fill(u->id, 0, 0, (unsigned)u->w, UI_BAR - 1, UC_WHITE);
             dsp_fill(u->id, 0, UI_BAR - 1, (unsigned)u->w, 1, UC_BLACK);
             for (i = 0; i < u->nmenu; i++)
-                bar_one(u, i, 0);
+                bar_one(u, i, u == bar_u && i == bar_m);
         }
         if (u->paint)
             u->paint(u, e->x, e->y, e->w, e->h);
@@ -661,8 +669,8 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
                  w + 6, 17);
         break;
     case UT_CHECK:
-    case UT_RADIO:
-        dsp_fill(id, x, y, (unsigned)c->w, (unsigned)c->h, UC_FACE);
+    case UT_RADIO:                      /* der Fokus ragt eine Zeile hinaus */
+        dsp_fill(id, x, y - 1, (unsigned)c->w, (unsigned)c->h + 1, UC_FACE);
         if (c->type == UT_CHECK) {
             dsp_fill(id, x, y + 1, 13, 13, UC_WHITE);
             ui_edge(id, x, y + 1, 13, 13, UC_BLACK);
