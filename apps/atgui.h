@@ -176,6 +176,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LBS_EXTENDEDSEL 0x0800L
 #define LBS_USETABSTOPS 0x0080L
 #define LBS_STANDARD 0x00A00003L
+#define DS_3DLOOK 0x0004L          /* grauer Dialog: Felder vertieft */
 #define CBS_DROPDOWN 0x0002L
 #define CBS_DROPDOWNLIST 0x0003L
 #define CBS_AUTOHSCROLL 0x0040L

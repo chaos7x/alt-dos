@@ -865,6 +865,8 @@ static long optproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiCheckDlgButton(h, 41, optstat);
         return 1;
     }
+    if (m == WM_CTLCOLOR)               /* grau wie die Kartenrueckseiten */
+        return HIWORD(lp) == 4 ? GuiGetStockObject(LTGRAY_BRUSH) : acc_gray(wp, lp);
     if (m == WM_COMMAND && (wp == IDOK || wp == IDCANCEL)) {
         BYTE o3 = opt3, os = optscore, ot = opttime;
         if (wp == IDOK) {
@@ -903,7 +905,7 @@ static void options(void)
 {
     struct dlgb d;
     short r;
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 30, 190, 112, "Optionen");
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_3DLOOK, 40, 30, 190, 112, "Optionen");
     DlgItem(&d, 6, 4, 86, 36, 0xFFFF, BS_GROUPBOX, "BUTTON", "Geben\0\0");
     DlgItem(&d, 12, 14, 76, 11, 20, RB | WS_GROUP, "BUTTON", "&Eine Karte");
     DlgItem(&d, 12, 26, 76, 11, 21, BS_AUTORADIOBUTTON, "BUTTON", "&Drei Karten");
@@ -1010,7 +1012,7 @@ static void choose_back(void)
 {
     struct dlgb d;
     /* Dialogeinheiten: 2 Punkte breit, 2 hoch (Schrift 8 x 16) */
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 20, 4, 138, 140,
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_3DLOOK, 20, 4, 138, 140,
              "Kartenr\xFC" "ckseite");
     DlgItem(&d, 15, 120, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
     DlgItem(&d, 73, 120, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
