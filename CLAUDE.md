@@ -312,7 +312,9 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `PROTSHELL=` nativ; `AUTOEXEC.BAT`, `.BAT` und `SHELL=` gehören ab 6.0 der
   DOS-Box (V86) – AT-DOS 5.0 rührt `AUTOEXEC.BAT` nicht an.
 - `apps/` – Ring-3-Anwendungen, `crt0.asm`, `fapi.h`; `util.c`/`util.h`
-  gemeinsame Hilfen der neueren Werkzeuge (Zeichenketten, Zahlen,
+  gemeinsame Hilfen der neueren Werkzeuge (wer Bäume löscht oder verschiebt,
+  fragt `mounted()` aus `apps/mnt.c`, sonst trifft es eingehängte Laufwerke;
+  Zeichenketten, Zahlen,
   Platzhalter, `abs_path`, `copy_file`, `walk_tree` – Baum ohne Rekursion
   im 2-KB-Stack, Rückruf mit WT_DESCEND/WT_REMOVED). In `build.sh` in
   `UTILAPPS` eintragen; util.c setzt `FAPI_NO_IMPL` (fapi.h definiert

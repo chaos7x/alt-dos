@@ -37,3 +37,18 @@ msgstr "Not found - "
 
 msgid "Syntax: DELTREE [/Y] [Laufwerk:]Pfad\r\n"
 msgstr "Syntax: DELTREE [/Y] [drive:]path\r\n"
+
+msgid ": Laufwerk eingehängt, bleibt erhalten.\r\n"
+msgstr ": drive mounted here, left alone.\r\n"
+
+msgid ": wird gerade benutzt (offen oder aktuelles Verzeichnis).\r\n"
+msgstr ": in use (open or current directory).\r\n"
+
+msgid ": Zugriff verweigert oder nicht leer.\r\n"
+msgstr ": access denied or not empty.\r\n"
+
+msgid ": Datenträger ist schreibgeschützt.\r\n"
+msgstr ": disk is write-protected.\r\n"
+
+msgid ": läßt sich nicht löschen.\r\n"
+msgstr ": cannot be deleted.\r\n"

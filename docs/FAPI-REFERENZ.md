@@ -754,7 +754,9 @@ Pfaden auf, ein Programm merkt davon nichts.
 `1Bh` · ab 5.0 / 6.0 (`DosRmDir`: `1Ch`)
 
 - `r = DosMkDir(p)`: Verzeichnis anlegen, das übergeordnete muss da sein.
-- `r = DosRmDir(p)`: leeres Verzeichnis entfernen.
+- `r = DosRmDir(p)`: leeres Verzeichnis entfernen. `FAPI_ERR_INUSE`, wenn
+  darin eine Datei offen ist, ein Programm darin steht oder darunter ein
+  Laufwerk eingehängt ist (ebenso `DosMove`).
 
 Fehler: `FAPI_ERR_EXIST` (gibt es schon), `FAPI_ERR_DENIED` (nicht leer oder
 reservierter Gerätename), `FAPI_ERR_INUSE` (aktuelles Verzeichnis eines

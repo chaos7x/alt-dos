@@ -448,3 +448,27 @@ msgstr "&Options"
 
 msgid "&Rechts"
 msgstr "&Right"
+
+msgid "&Schreibgeschützt"
+msgstr "&Read-only"
+
+msgid "&Archiv\000"
+msgstr "&Archive"
+
+msgid "&Versteckt"
+msgstr "&Hidden"
+
+msgid "S&ystem"
+msgstr "&System"
+
+msgid "Attribu&te...\000"
+msgstr "At&tributes..."
+
+msgid "Dateiattribute"
+msgstr "Attributes"
+
+msgid "Links haben keine eigenen Attribute."
+msgstr "Links have no attributes."
+
+msgid "Nicht alle Attribute ließen sich ändern."
+msgstr "Not all attributes were changed."

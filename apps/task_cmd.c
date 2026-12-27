@@ -18,6 +18,7 @@
 #include "country.h"
 #include "polcli.h"
 #include "pif.h"
+#include "mnt.h"
 #include "../include/fx.h"
 #include "../include/guiproto.h"
 
@@ -2073,6 +2074,21 @@ static unsigned slen(const char *s)
 
 /* ---- Hilfen fuer FOR /R, DEL /S, FOR /F, SET /A, SET /E --------------- */
 static int execute_line(char *l);
+static unsigned char dir_s_show;        /* DEL /S: Geloeschtes melden    */
+
+static char cbuf[4096];
+#define MNT_BUF cbuf
+#include "mnt.c"
+
+/* Haengt an p ein Laufwerk (MOUNT=, JOIN)? Melden; DEL /S laesst es aus */
+static int at_mount(const char *p)
+{
+    if (mounted(p) != 1)
+        return 0;
+    puts(p);
+    puts(": Laufwerk eingeh\x84ngt, bleibt erhalten.\n");
+    return 1;
+}
 
 /* alle Verzeichnisse ab root (root zuerst, dann Tiefe zuerst in der
    Reihenfolge des Verzeichnisses); cb(dir) == 0 bricht ab. Eigener
@@ -2083,7 +2099,7 @@ static int tree_walk(const char *root, int (*cb)(const char *dir))
 {
     static struct fapi_dirent e;
     static char cur[FAPI_PATHLEN];
-    unsigned sel, n = 1, i, k, a, b, rc = 1;
+    unsigned sel, n = 1, i, k, a, b, rc = 1, n0 = 0;
     char __far *s, __far *c;
 
     sel = DosAllocSeg(0);
@@ -2102,6 +2118,9 @@ static int tree_walk(const char *root, int (*cb)(const char *dir))
             ;
         for (k = 0; (cur[k] = c[k]) != 0; k++)
             ;
+        if (dir_s_show && n0 && at_mount(cur))
+            continue;                           /* DEL /S: Laufwerk bleibt */
+        n0 = 1;
         if (!cb(cur)) {
             rc = 0;
             break;
@@ -2377,7 +2396,7 @@ static int confirm(const char *q)
     return c == 'J' || c == 'Y';
 }
 
-static unsigned char del_p, dir_s_show; /* DEL /P: je Datei fragen; /S: melden */
+static unsigned char del_p;             /* DEL /P: je Datei fragen       */
 static char del_pat[FAPI_PATHLEN];
 static unsigned del_count;
 
@@ -2450,7 +2469,9 @@ static void cmd_del(char *arg)
         puts("Syntax: DEL [/P] [/Q] [/S] Datei (auch * und ?)\n");
         return;
     }
-    if (!has_wild(p) && is_dir(p)) {            /* DEL VERZ = VERZ\*.*  */
+    if (!has_wild(p) && DosReadLink(p, dir) == 0)
+        s = 0;                                  /* Link: nur er selbst   */
+    else if (!has_wild(p) && is_dir(p)) {       /* DEL VERZ = VERZ\*.*  */
         join(f, p, slen(p), "*.*");
         join(p, "", 0, f);
     }

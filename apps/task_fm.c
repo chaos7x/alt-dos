@@ -26,6 +26,7 @@
 #include <i86.h>
 #include "fapi.h"
 #include "util.h"
+#include "mnt.h"
 #define CTRY_MIN
 #include "country.h"
 
@@ -39,6 +40,7 @@
 #define A_KEYTXT    0x30
 #define A_CMD       0x07
 #define A_DLG       0x70
+#define A_DLGHOT    0x74            /* Kennbuchstabe im Dialog, rot    */
 #define A_FIELD     0x07
 #define A_BAR       0x30            /* Menueleiste und Menues          */
 #define A_BARSEL    0x0F
@@ -284,47 +286,8 @@ static void sort_panel(struct panel *p)
                 ent_swap(p, j, j - gap);
 }
 
-/* ---- eingehaengte Laufwerke (MOUNT=, JOIN) ---- */
-#define NMNT    40
+/* ---- eingehaengte Laufwerke (MOUNT=, JOIN), mnt.c ---- */
 static char mpath[FAPI_PATHLEN];
-
-/* Pfad ohne SUBST, wie ihn DosQJoin nennt */
-static void real_path(const char *p, char *o)
-{
-    unsigned n;
-    if (DosQSubst(up(p[0]) - 'A', o)) {
-        scopy(o, p, FAPI_PATHLEN);
-        return;
-    }
-    n = slen(o);
-    if (n && o[n - 1] == '\\')
-        o[n - 1] = 0;
-    if (p[2] && p[3])
-        scat(o, p + 2, FAPI_PATHLEN);
-}
-
-/* Laufwerk an path eingehaengt (1) bzw. tiefer darunter (2)? 0 = nein */
-static int mounted(const char *path)
-{
-    static char rp[FAPI_PATHLEN];
-    unsigned i, k, n;
-    int below = 0;
-    real_path(path, rp);
-    n = slen(rp);
-    for (i = 0; i < NMNT; i++) {
-        if (DosQJoin(i, mpath))
-            continue;
-        for (k = 0; k < n && up(mpath[k]) == up(rp[k]); k++)
-            ;
-        if (k < n)
-            continue;
-        if (!mpath[k])
-            return 1;
-        if (mpath[k] == '\\')
-            below = 2;
-    }
-    return below;
-}
 
 /* Eintraege kennzeichnen, an denen ein Laufwerk haengt */
 static void mark_mounts(struct panel *p)
@@ -1293,6 +1256,123 @@ static void do_mkdir(void)
     draw_all();
 }
 
+/* DOS-Attribute der Auswahl setzen und loeschen. Auf ext2/ext3 gibt es
+   nur Schreibschutz (Rechte); woran man sie erkennt: DosLinkCaps */
+#define NATTR   4
+static char hot_char(const char *s);
+static void out_hot(int r, int c, const char *s, unsigned char a, unsigned char ah);
+static void do_attr(void)
+{
+    static const char *const nm[NATTR] = {
+        "&Schreibgesch\x81tzt", "&Archiv\0", "&Versteckt", "S&ystem" };
+    static const unsigned char bit[NATTR] = { 0x01, 0x20, 0x02, 0x04 };
+    static const char *const oc[2] = { "OK", "Abbrechen" };
+    static const char mark[] = " x?";           /* aus, an, unveraendert */
+    static unsigned char st[NATTR], mix[NATTR];
+    static char src[FAPI_PATHLEN], keep[FAPI_PATHLEN], nb[12];
+    static struct fapi_finfo fi;
+    struct panel *p = &pn[act];
+    unsigned n = 0, i, k, set = 0, clr = 0, all = 0xFF, any = 0;
+    int j, cnt, sel = 0, b, r;
+    unsigned char c, sc;
+
+    if (!nsel())
+        return;
+    for (i = 0; i < p->n; i++)
+        if (sel_item(i) && !(p->e[i].attr & DIRA_LINK)) {
+            all &= p->e[i].attr;
+            any |= p->e[i].attr;
+            scopy(line, NAME(p, i), sizeof(line));
+            n++;
+        }
+    if (!n) {
+        ask("Hinweis", "Links haben keine eigenen Attribute.", "", 1);
+        return;
+    }
+    k = DosLinkCaps(p->dir);
+    cnt = !FAPI_FAILED(k) && k ? 1 : NATTR;
+    for (j = 0; j < cnt; j++) {
+        mix[j] = (any & bit[j]) && !(all & bit[j]);
+        st[j] = (unsigned char)(mix[j] ? 2 : (all & bit[j]) != 0);
+    }
+    if (n > 1) {
+        fmt_num(n, nb);
+        scopy(line, nb, sizeof(line));
+        scat(line, " Eintr\x84ge", sizeof(line));
+    }
+    r = (int)R / 2 - 5;
+    box(r, cnt + 7, "Dateiattribute");
+    put(r + 2, 12, line, A_DLG, 56);
+    buttons(r + cnt + 5, oc, 2);
+    for (;;) {
+        for (j = 0; j < cnt; j++) {
+            putch(r + 4 + j, 14, '[', A_DLG);
+            putch(r + 4 + j, 15, mark[st[j]], A_DLG);
+            putch(r + 4 + j, 16, ']', A_DLG);
+            put(r + 4 + j, 18, "", j == sel ? A_BSEL : A_DLG, 20);
+            out_hot(r + 4 + j, 18, nm[j], j == sel ? A_BSEL : A_DLG,
+                    j == sel ? A_BSEL : A_DLGHOT);
+        }
+        VioSetCurPos(r + 4 + sel, 15);
+        k = getkey();
+        c = (unsigned char)k;
+        sc = (unsigned char)(k >> 8);
+        j = -1;
+        if (k == K_MOUSE) {
+            if ((mev.buttons & MOU_LEFT) && !(mprev & MOU_LEFT) &&
+                mev.row >= (unsigned char)(r + 4) &&
+                mev.row < (unsigned char)(r + 4 + cnt) && mev.col >= 14 && mev.col < 38)
+                j = mev.row - (r + 4);
+            if ((b = button_hit()) == 1)
+                return;
+            if (b == 0)
+                break;
+        } else if (c == 27)
+            return;
+        else if (KEY_EXT(c, sc) && sc == K_UP)
+            sel = (sel + cnt - 1) % cnt;
+        else if (KEY_EXT(c, sc) && sc == K_DOWN)
+            sel = (sel + 1) % cnt;
+        else if (c == ' ')
+            j = sel;
+        else if ((b = btn_key(k)) == 1)
+            return;
+        else if (b == 0)
+            break;
+        else if (b == -1 && c > ' ')
+            for (i = 0; i < (unsigned)cnt; i++)
+                if (up((char)c) == hot_char(nm[i]))
+                    j = (int)i;
+        if (j >= 0) {
+            sel = j;
+            st[j] = (unsigned char)((st[j] + 1) % (mix[j] ? 3 : 2));
+        }
+    }
+    for (j = 0; j < cnt; j++)
+        if (st[j] == 1)
+            set |= bit[j];
+        else if (st[j] == 0)
+            clr |= bit[j];
+    op_err = 0;
+    for (i = 0; i < p->n; i++)
+        if (sel_item(i) && !(p->e[i].attr & DIRA_LINK)) {
+            k = p->e[i].attr & 0x27;
+            fi.mask = 1;
+            fi.attr = (unsigned short)((k & ~clr) | set);
+            if (fi.attr == k)
+                continue;
+            join(src, p->dir, NAME(p, i), sizeof(src));
+            if (FAPI_FAILED(DosSetFInfo(src, &fi)))
+                op_err++;
+        }
+    scopy(keep, NAME(p, p->cur), sizeof(keep));
+    read_panel(p, keep);
+    read_panel(&pn[!act], 0);
+    draw_all();
+    if (op_err)
+        ask("Hinweis", "Nicht alle Attribute lie\xE1" "en sich \x84ndern.", "", 1);
+}
+
 /* Weg von der Datei neu zu src, wie ihn ein Link braucht */
 static void rel_path(const char *neu, const char *src, char *o)
 {
@@ -1892,7 +1972,7 @@ static void exec_cmdline(void)
 enum { C_NONE, C_DRIVE, C_READ, C_SORT, C_SORTEND = C_SORT + S_NONE,
        C_HELP, C_VIEW, C_EDIT, C_COPY, C_MOVE, C_MKDIR, C_DEL, C_LINK,
        C_SYMLINK, C_ALL, C_NOMARK, C_INV, C_QUIT, C_OTHER, C_SWAP, C_SCREEN,
-       C_NAME, C_HID };
+       C_NAME, C_HID, C_ATTR };
 
 struct item { const char *text, *key; int cmd; };   /* text 0 = Strich   */
 
@@ -1914,6 +1994,7 @@ static const struct item m_file[] = {
     { "&Umbenennen/Verschieben...", "F6", C_MOVE },
     { "&Verzeichnis anlegen...", "F7", C_MKDIR },
     { "&L\x94schen...", "F8", C_DEL },
+    { "Attribu&te...\0", "", C_ATTR },
     { "L&ink anlegen...", "", C_LINK },
     { "&Symbolischer Link...", "", C_SYMLINK },
     { 0, 0, 0 },
@@ -2112,6 +2193,7 @@ static void do_cmd(int cmd, int side)
     case C_MOVE:    do_copy_move(1); return;
     case C_MKDIR:   do_mkdir(); return;
     case C_DEL:     do_delete(); return;
+    case C_ATTR:    do_attr(); break;
     case C_LINK:    do_link(0); break;
     case C_SYMLINK: do_link(1); break;
     case C_QUIT:    quit = 1; return;

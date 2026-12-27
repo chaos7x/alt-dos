@@ -578,3 +578,6 @@ msgstr "&Properties...\tAlt+Enter"
 
 msgid "DATEIEN läuft nur in der Oberfläche (GUI).\r\n"
 msgstr "DATEIEN runs only in the desktop (GUI).\r\n"
+
+msgid "Hier ist ein Laufwerk eingehΣngt.\nEs bleibt unverΣndert."
+msgstr "A drive is mounted here.\nIt is left unchanged."

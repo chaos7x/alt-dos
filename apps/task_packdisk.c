@@ -28,6 +28,7 @@
 #include <i86.h>
 #include "fapi.h"
 #include "util.h"
+#include "mnt.h"
 
 static char args[FAPI_ARGLEN], name[FAPI_PATHLEN], tmp[FAPI_PATHLEN], label[12];
 static unsigned char sec[512], sb[512], fl[512], md[512], fb[1024];
@@ -1056,7 +1057,7 @@ static int c_visit(char *path, struct fapi_dirent *e, int what, int depth)
     if (what == WT_LEAVE) {
         if (depth == 0 || slen(path) <= 3)
             return 0;
-        return DosRmDir(path) ? 0 : WT_REMOVED;
+        return mounted(path) || DosRmDir(path) ? 0 : WT_REMOVED;
     }
     if ((e->attr & 0x08) || (depth == 0 && (same(e->name, "EA DATA. SF") || same(e->name, base_name(name)))))
         return 0;
@@ -1067,8 +1068,8 @@ static int c_visit(char *path, struct fapi_dirent *e, int what, int depth)
     scopy(c_dest, path, FAPI_PATHLEN);
     c_dest[0] = (char)('A' + c_ldrv);
     if (what == WT_DIR) {
-        DosMkDir(c_dest);
-        return WT_DESCEND;
+        DosMkDir(c_dest);               /* fremdes Laufwerk nicht mit    */
+        return mounted(path) == 1 ? 0 : WT_DESCEND;
     }
     need = ((e->size + 511) >> 9) + C_MARGIN(cv_spc);
     if (need > c_free) {

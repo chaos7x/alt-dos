@@ -194,6 +194,12 @@ gibt er selbst):
   256 MB und vielen Treibern in QEMU nachgestellt; `NKSEG` 64, eigene
   Meldung dafür. Betrifft in 6.7.1 alles, was zur Laufzeit ein
   Kernelsegment braucht (Kandidat für 6.7.2).
+- Eingehängte Laufwerke (27.12.2026): DELTREE, `DEL /S`, Datei-Manager und
+  PACKDISK löschten durch MOUNT=/JOIN hindurch das andere Laufwerk mit;
+  jetzt bleibt es stehen, DELTREE nennt außerdem den Grund, wenn etwas
+  stehen bleibt (`docs/WERKZEUGE.md`; steckt auch in 6.7.1, Kandidat für
+  6.7.2: `apps/mnt.c`, DELTREE, CMD, WINFILE, PACKDISK, FM, `is_dir` in
+  util.c, `in_use` in kernel.c – ohne die Teile mit `DosReadLink`).
 - Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
   spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
   die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,

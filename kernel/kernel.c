@@ -2825,6 +2825,11 @@ static int in_use(int d, const char *canon, int dirs)
                     path_in(oc, canon))
                     return 1;
             }
+    if (dirs && join_sel)                   /* Laufwerk darunter (JOIN)? */
+        for (k = 0; k < NVOL; k++)
+            if (join_drv[k] == d &&
+                path_in(MK_FP(join_sel, JOIN_OFF + k * IFS_PATHLEN), canon))
+                return 1;
     return 0;
 }
 

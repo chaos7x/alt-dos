@@ -73,6 +73,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Löschen und Verschieben treffen nur den Link. In QEMU geprüft (25 und 50
   Zeilen, deutsch und englisch, Maus).
 
+- FM „Dateien / Attribute…“ (Wunsch des Nutzers, 27.12.2026):
+  Schreibgeschützt, Archiv, Versteckt, System für den Eintrag unter dem
+  Balken oder alle markierten; `[?]` = verschieden, bleibt je Datei, wie
+  es ist. Auf ext2/ext3 nur Schreibschutz (`DosLinkCaps` > 0), Links
+  bleiben außen vor.
+- Eingehängte Laufwerke (MOUNT=, JOIN) beim Löschen und Verschieben
+  (27.12.2026): `mounted()` in `apps/mnt.c` (1 = hier, 2 = tiefer; kennt
+  SUBST, `..`, relative Pfade). DELTREE, `DEL /S`, der Datei-Manager
+  (WINFILE), PACKDISK und FM lassen sie samt Inhalt stehen und sagen es;
+  vorher löschten sie das andere Laufwerk mit. Der Kernel lehnt RD und
+  Umbenennen eines Verzeichnisses ab, unter dem ein Laufwerk hängt
+  (`in_use`, „wird gerade benutzt“), sonst hinge es an einem Pfad, den
+  es nicht mehr gibt. **Neue Programme, die Bäume löschen oder
+  verschieben, fragen `mounted()`.** Der Datei-Manager löscht von einem
+  Link auf ein Verzeichnis nur den Link, `DEL LINK` ebenso.
+- DELTREE nennt jeden Eintrag, der stehen bleibt, mit dem Grund (vom
+  Nutzer gemeldet: Dateien weg, Verzeichnisse noch da – eine andere
+  Sitzung stand noch darin; vorher ohne Meldung). `is_dir` (util.c)
+  ließ das aktuelle Verzeichnis eines anderen Laufwerks verstellt
+  zurück, das hielt es belegt. Geprüft in QEMU: FAT16, HPFS (auch als
+  Startlaufwerk, bis 3.000 Einträge je Verzeichnis, lange Namen,
+  umgewandelt, neu formatiert), ext2, DOS-Box; MOUNT=, JOIN, SUBST;
+  PACKDISK nur gelesen.
 - DISKCOMP, COMP, REPLACE, EXPAND (in QEMU geprüft): DISKCOMP wie
   DISKCOPY (Quelle in 64-KB-Segmente, mehrere Durchgänge, ein Laufwerk
   mit Wechsel; Seriennummer 27h–2Ah im Bootsektor wird übergangen), COMP
