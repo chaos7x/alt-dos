@@ -137,8 +137,8 @@ Wer viel überträgt, nimmt auf einem 386 `-c aes128-ctr`.
 
 ## Offen
 
-- `scp -O` (altes Protokoll) braucht ein SCP auf der DOS-Seite; heutige
-  Fassungen von `scp` nehmen SFTP.
+- `scp -O` und `scp` vor OpenSSH 9.0 (altes Protokoll) gehen nicht, dafür
+  müsste `SCP.EXE` die Gegenseite (`-t`/`-f`) spielen; `sftp` geht immer.
 - `ssh -t rechner befehl` meldet immer den Rückgabewert 0; `df` in `sftp`
   gibt es nicht; keine Weiterleitung von Ports oder Agenten.
 - Rollt ein Programm in der DOS-Box schnell, fehlen Zeilen dazwischen.

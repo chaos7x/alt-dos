@@ -30,7 +30,7 @@ int  ssh_accept(unsigned h, const unsigned char *seed, const unsigned char *pub,
 int  ssh_auth(void);                    /* 0 ok, SSH_AUTH_BAD, < 0        */
 int  ssh_used(unsigned n);              /* Kanaldaten verarbeitet         */
 int  ssh_chan(void);                    /* 1 = offen, 2 = Kunde sendet nichts mehr, 0 zu */
-int  ssh_close(int rc);                 /* Kanal beenden, exit-status rc  */
+int  ssh_done(int rc);                  /* Kanal beenden, exit-status rc  */
 int  ssh_alive(void);
 
 #endif

@@ -409,7 +409,7 @@ static void one_channel(void)
             rc = 127;
         }
     }
-    ssh_close(rc);
+    ssh_done(rc);
 }
 
 static int serve(unsigned h)

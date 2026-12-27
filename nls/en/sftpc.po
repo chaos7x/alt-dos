@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/sftpc.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "sftp: Antwort zu gross.\r\n"
+msgstr "sftp: answer too big.\r\n"
+
+msgid "sftp: Verbindung getrennt.\r\n"
+msgstr "sftp: connection closed.\r\n"
+
+msgid "Ende der Datei"
+msgstr "End of file"
+
+msgid "Datei oder Verzeichnis nicht gefunden"
+msgstr "File or directory not found"
+
+msgid "Zugriff verweigert"
+msgstr "access denied"
+
+msgid "Fehler"
+msgstr "Error"
+
+msgid "Fehlerhafte Nachricht"
+msgstr "Bad message"
+
+msgid "Vom Server nicht unterstützt"
+msgstr "Not supported by server"
+
+msgid "sftp: Unerwartete Antwort.\r\n"
+msgstr "sftp: unexpected answer.\r\n"
+
+msgid "Benutzer: "
+msgstr "User: "
+
+msgid "sftp"
+msgstr "sftp"
+
+msgid "subsystem"
+msgstr "subsystem"
+
+msgid " Byte in "
+msgstr " b. in "
+
+msgid ": Datei kann nicht angelegt werden.\r\n"
+msgstr ": file cannot be created.\r\n"
+
+msgid "Schreibfehler (Platte voll?).\r\n"
+msgstr "Write error (disk full?).\r\n"
+
+msgid ": Datei nicht gefunden.\r\n"
+msgstr ": file not found.\r\n"
+
+msgid "Lesefehler.\r\n"
+msgstr "Read error.\r\n"
+
+msgid "Hole "
+msgstr "Get "
+
+msgid "Sende "
+msgstr "Send "
+
+msgid "Zu wenig Speicher.\r\n"
+msgstr "Not enough RAM.\r\n"

@@ -1321,6 +1321,8 @@ int ssh_session(void)
     return -1;
 }
 
+static int chan_msg(int r);
+
 int ssh_request(const char *type, const u8 *x, unsigned n, int want)
 {
     u8 *q = tb + 5;
@@ -1344,8 +1346,10 @@ int ssh_request(const char *type, const u8 *x, unsigned n, int want)
             return -1;
         if (r == M_CH_REQ)              /* z. B. exit-status dazwischen  */
             continue;
-        if (r == M_CH_CLOSE || r == M_CH_EOF)
+        if (r == M_CH_CLOSE || r == M_CH_EOF) {
+            chan_msg(r);
             return -1;
+        }
     }
 }
 
@@ -1448,6 +1452,28 @@ int ssh_send_eof(void)
     ssh_put32(tb + 6, rchan);
     return send_pk(5);
 }
+
+#ifndef SSH_SERVER
+int ssh_close(void)
+{
+    int r;
+    if (!ch_sentclose) {
+        tb[5] = M_CH_CLOSE;
+        ssh_put32(tb + 6, rchan);
+        ch_sentclose = 1;
+        if (send_pk(5))
+            return -1;
+    }
+    while (!ch_closed) {
+        r = get(0xFFFF);
+        if (r < 0)
+            return -1;
+        chan_msg(r);
+    }
+    ch_open = 0;
+    return 0;
+}
+#endif
 
 void ssh_disconnect(void)
 {
@@ -1710,7 +1736,7 @@ int ssh_chan(void)
 }
 
 /* Kanal beenden (rc < 0: ohne Rueckgabewert) */
-int ssh_close(int rc)
+int ssh_done(int rc)
 {
     u8 *q;
     if (!ch_open || ch_sentclose)

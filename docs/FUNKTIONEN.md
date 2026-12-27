@@ -1416,6 +1416,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - `SFTP [-P Port] [-l Benutzer] [-b Datei] [Benutzer@]Rechner` (6.3):
   Dateien über SSH (SFTP 3): ls/dir, cd, pwd, lcd, lpwd, get, put, mget,
   mput, rm, mkdir, rmdir, rename, chmod, `!Befehl`, bye
+- `SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] Quelle... Ziel` (6.9, seit
+  5.8 auch auf dem 286): Dateien über SSH kopieren, eine Seite ist
+  `[Benutzer@]Rechner:Pfad` (IPv6 `[fe80::1]:Pfad`; ein einzelner Buchstabe
+  vor dem Doppelpunkt ist ein Laufwerk). `*` und `?` auf beiden Seiten,
+  `-r` Verzeichnisse mit Inhalt. Läuft über SFTP; bietet der Server das
+  nicht oder mit `-O`, über das alte scp-Verfahren. ERRORLEVEL 0, 1 (eine
+  Datei scheiterte), 255 (Verbindung). Dateizeiten übernimmt es nicht
 - `SSHD` (6.9): SSH-Server mit Kommandozeile, SFTP und SCP. Startet nie von
   selbst: `SSHD /USER Name` (mit `/DOMAIN` ein Konto der Domäne), `SSHD /KEY
   Name Datei`, dann `SSHD /ON`; `/LIST`, `/DEL`, `/NEWKEY`, `/OFF`,

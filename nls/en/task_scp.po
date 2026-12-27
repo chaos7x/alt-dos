@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_scp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] Quelle... Ziel\r\n"
+"  Ferne Seite: [Benutzer@]Rechner:Pfad   -r Verzeichnisse mit Inhalt\r\n"
+"  -O altes Verfahren ohne SFTP           -q ohne Zeile je Datei\r\n"
+msgstr ""
+"SCP [-r] [-O] [-q] [-v] [-4|-6] [-P port] source... target\r\n"
+"  Remote side: [user@]host:path          -r directories with content\r\n"
+"  -O old protocol without SFTP           -q no line per file\r\n"
+
+msgid "Verzeichnis kann nicht angelegt werden."
+msgstr "Cannot create the directory."
+
+msgid "Zu tief verschachtelt."
+msgstr "Nested too deeply."
+
+msgid "ist ein Verzeichnis (-r fehlt)."
+msgstr "is a directory (use -r)."
+
+msgid "Keine passenden Dateien."
+msgstr "No matching files."
+
+msgid "ist kein Verzeichnis."
+msgstr "is no directory."
+
+msgid "Zu viele Dateien auf einmal."
+msgstr "Too many files at once."
+
+msgid "Name abgelehnt."
+msgstr "Name refused."
+
+msgid "Nicht gefunden."
+msgstr "Not found."
+
+msgid "scp: Verbindung getrennt.\r\n"
+msgstr "scp: connection closed.\r\n"
+
+msgid "scp: Der Server hat abgebrochen (gibt es dort scp?).\r\n"
+msgstr "scp: The server gave up (is there an scp?).\r\n"
+
+msgid "scp "
+msgstr "scp "
+
+msgid "exec"
+msgstr "exec"
+
+msgid "scp: Der Server führt keine Befehle aus.\r\n"
+msgstr "scp: The server runs no commands.\r\n"
+
+msgid "Datei nicht gefunden."
+msgstr "File not found."
+
+msgid "Sende "
+msgstr "Send "
+
+msgid "Lesefehler."
+msgstr "Read error."
+
+msgid "Datei kann nicht angelegt werden."
+msgstr "Cannot create the file."
+
+msgid "Hole "
+msgstr "Get  "
+
+msgid "Schreibfehler (Platte voll?)."
+msgstr "Write error (disk full?)."
+
+msgid "scp: Unerwartete Antwort des Servers.\r\n"
+msgstr "scp: unexpected server answer.\r\n"
+
+msgid "scp: -p geht nicht, die Dateien bekommen die Zeit von jetzt.\r\n"
+msgstr "scp: -p is not possible, files get the current time.\r\n"
+
+msgid "scp: Von Rechner zu Rechner geht nicht.\r\n"
+msgstr "scp: Host to host does not work.\r\n"
+
+msgid "scp: Quelle und Ziel liegen beide hier (COPY, XCOPY).\r\n"
+msgstr "scp: Source and target are both local (COPY, XCOPY).\r\n"
+
+msgid "scp: Alle Quellen müssen auf demselben Rechner liegen.\r\n"
+msgstr "scp: All sources must be on the same host.\r\n"
+
+msgid "Zu wenig Speicher.\r\n"
+msgstr "Out of memory.\r\n"
+
+msgid "Kein SFTP auf dem Server, altes Verfahren.\r\n"
+msgstr "No SFTP on the server, old protocol.\r\n"

@@ -1843,8 +1843,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   zurück. Seit 27.12.2026 auch gegen OpenSSH (Ubuntu 24.04) samt
   Umlauten über die Tastatur geprüft, im Fenster über TERMINAL
   (`docs/GUI-NATIV.md` „Terminal“; `SSH -W` und `TELNET -W` sind nur für
-  dieses Programm gedacht). Offen: Ed25519-Zeit auf dem 286, mehrere
-  SFTP-Anfragen gleichzeitig.
+  dieses Programm gedacht). `SCP.EXE` (27.12.2026, `apps/task_scp.c`)
+  teilt sich mit SFTP den Kern `apps/sftpc.c`; das alte Verfahren braucht
+  nach dem abgelehnten Subsystem einen zweiten Kanal (`ssh_close`). Auf
+  dem 286 (nur `5.x`, eigene Kerne `crypt286.asm`) dauert die Anmeldung
+  mit Ed25519 5,4 s bei 25 MHz. Offen: mehrere SFTP-Anfragen
+  gleichzeitig.
 
 - Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
   nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.
