@@ -105,10 +105,10 @@ static void reader(void)
             if (n >= FAPI_ERR_FIRST)
                 n = 0;
             r->len[k] = n;
+            if (n)                      /* erst das Stueck, dann das Ende:  */
+                r->head++;              /* feed() schliesst sonst zu frueh */
             if (n < RW_CHUNK)
                 r->eof = 1;
-            if (n)
-                r->head++;
             did = 1;
         }
         if (!did)
@@ -622,6 +622,48 @@ static void screen(void)
     }
 }
 
+/* ---- Warten -------------------------------------------------------------- */
+/* Neben einem Spiel, das die CPU nie abgibt, kaeme DosSleep erst dran, wenn
+   dessen Zeitscheibe (50 ms) um ist: 12 Bilder/s. Ein Zeitgeber weckt ueber
+   seine Semaphore dagegen sofort. Er laeuft nur, solange ein Film laeuft.
+   Der Spieler geht dem Spiel vor (setup) und haelt daher hoechstens 80 ms
+   am Stueck durch, dann bekommt es 20 ms: auch ein zu langsamer Rechner
+   nimmt so noch Tasten an. */
+static WORD tbusy;
+
+static void breathe(void)
+{
+    if ((WORD)(DosQTicks() - tbusy) < 8)
+        return;
+    DosSleep(20);
+    tbusy = DosQTicks();
+}
+
+static struct fapi_sem ws;
+static struct fapi_timer wt;
+
+static void rest(BYTE film)
+{
+    if (film && !wt.ht) {
+        if (!ws.sem && FAPI_FAILED(DosCreateSem(&ws, "\\SEM\\RMAGIC")))
+            ws.sem = 0;
+        wt.sem = ws.sem;
+        wt.ms = 10;
+        if (ws.sem && FAPI_FAILED(DosTimerStart(&wt)))
+            wt.ht = 0;
+    } else if (!film && wt.ht) {
+        DosTimerStop(&wt);
+        wt.ht = 0;
+    }
+    if (!wt.ht)
+        DosSleep(5);
+    else {
+        ws.ms = 50;
+        DosSemSetWait(&ws);
+    }
+    tbusy = DosQTicks();
+}
+
 /* ---- Start ---------------------------------------------------------------- */
 static int seg_at(DWORD off, unsigned *sel)
 {
@@ -674,6 +716,12 @@ static int setup(void)
             break;
     }
     DosClose(f);
+    pr.scope = PRTYS_THREAD;            /* der Leser erbt es              */
+    pr.cls = PRTYC_REGULAR;
+    pr.delta = 5;
+    pr.id = 0xFFFF;
+    DosSetPrty(&pr);
+    pr.delta = 0;
     th.ip = (WORD)reader;
     th.sp = (WORD)&rstk[sizeof(rstk)];
     if (FAPI_FAILED(DosCreateThread(&th)))
@@ -688,6 +736,7 @@ void main(void)
     struct rm_play *p;
     struct film *f;
     unsigned i, busy;
+    BYTE on;
 
     if (modul(RMI_GET, &st, sizeof(st))) {
         puts("RMAGIC.EXE zeigt Filme f\x81r ReelMagic-Spiele in der DOS-Box.\n"
@@ -710,7 +759,7 @@ void main(void)
     for (;;) {
         if (modul(RMI_GET, &st, sizeof(st)) || st.box == NONE)
             break;
-        busy = 0;
+        busy = on = 0;
         for (i = 0; i < NS; i++) {
             p = &st.p[i];
             f = &fm[i];
@@ -740,6 +789,7 @@ void main(void)
                     sound_reset();
             }
             if (f->on) {
+                on = 1;
                 film_run(i, p);
                 if ((WORD)((f->bytes - (RW_FEED - rx(RX_ROOM, i, 0, 0)) + 4095) >> 12) != f->told)
                     answer(i, RMA_POS);
@@ -747,9 +797,9 @@ void main(void)
         }
         screen();
         if (busy || dirty)
-            DosYield();
+            breathe();
         else
-            DosSleep(5);
+            rest(on);
     }
     quit = 1;
     if (over)

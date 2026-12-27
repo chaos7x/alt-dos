@@ -10,9 +10,8 @@ Auf der Setup-CD bietet SETUP das Paket unter den Zusatz-Programmen an
 (`docs/FUNKTIONEN.md` „Zusatz-Programme auf der Setup-CD“).
 
 **Stand:** umgesetzt als Zusatzpaket `rmagic/`, geprüft mit selbst erzeugten
-Filmen. **Mit der CD eines echten ReelMagic-Spiels noch ungeprüft** (liegt
-nicht vor; die DOS-Demo von „Return to Zork“ enthält nur das eigene
-Filmformat, kein MPEG).
+Filmen und seit dem 27.12.2026 mit der ReelMagic-CD von „Return to Zork“
+(Abschnitt „Return to Zork“).
 
 ## Aufbau
 
@@ -78,6 +77,41 @@ und `\DOS\SYSTEM`, trägt `DEVICE=VRMAGIC.SYS` ein (einmal, Sicherung
 aufrufen. Das Paket ist nicht auf den Setup-Disketten und steht deshalb auch
 nicht in `tools/treiber.def`; einen Rückport nach 5.x gibt es nicht (386,
 V86-Box, Win32s-Fenster).
+
+## Return to Zork
+
+Geprüft mit der CD des Nutzers (nur zum Testen, nichts davon im Repository)
+in 86Box P3B-F (Pentium II/233, Trio3D/2X, AWE32) und QEMU: Installation von
+der CD, Vorspann (104 s) in Echtzeit mit 25–30 Bildern/s, Namen und Menüs als
+VGA über dem Film, Maus, Filme mit Zwischenspielen, Beenden, zweiter Start.
+Der mitgeschnittene Ton deckt sich mit dem dekodierten Original (gleicher
+Versatz über die ganze Länge, keine Lücken, Pegel wie bei `PLAY`). Durchgespielt
+ist das Spiel nicht, nur der Anfang bis hinter den Leuchtturm.
+
+- Einrichten: Paket installieren, neu starten, in der Box `\RMAGIC\FMPDRV`
+  aufrufen, **dann erst** das `INSTALL` der CD (es sucht die Karte und
+  bietet sonst seinen eigenen Treiber 1.11 an – mit N ablehnen). Zum Spielen
+  eine Stapeldatei mit `FMPDRV` und dem Programm. F1 öffnet im Spiel das
+  Menü, darin „C:>“ zum Beenden.
+- Auch die Standbilder des Spiels sind kurze MPEG-Filme, der kürzeste mit
+  zwei Bildern.
+
+Mit der CD gefunden und behoben:
+
+- **Filme standen oder ruckelten:** Das Spiel fragt die Karte ohne Pause ab.
+  Der Scheduler ging bei gleicher Priorität reihum ab dem zuletzt
+  Gelaufenen, jeder kurz geweckte Thread verschob den Anfang, und die Box kam
+  immer wieder vor dem Spieler dran. Jetzt gewinnt, wer am längsten wartet;
+  dazu gibt eine Box, die fast nur im Monitor steckt, ihre Scheibe pünktlich
+  ab (`box_due`, `docs/FAPI-IPC.md`). Im Paket: der Spieler läuft eine Stufe
+  über normal, wird während eines Films alle 10 ms über einen Zeitgeber
+  geweckt und hält höchstens 80 ms am Stück durch (`breathe`); die vierte
+  Zustandsfrage in einem Takt lässt die Box 10 ms schlafen (`idle`).
+- **Schwarzer Hintergrund am Leuchtturm:** Nach `plm_buffer_signal_end`
+  passte die gemerkte Gesamtlänge nicht mehr, sobald gelesene Bytes
+  verworfen waren. Der Strom galt nie als zu Ende: Reine Videoströme
+  verloren ihr letztes Bild, solche mit zwei Bildern zeigten gar nichts
+  (Fehler auch im Original von PL_MPEG).
 
 ## Prüfung
 
