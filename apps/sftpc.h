@@ -64,6 +64,7 @@ int  sf_match(const char *n, const char *p);    /* * und ?, genau         */
 const char *sf_base(const char *p);     /* hinter dem letzten /           */
 /* 0: Uhr stellen; sonst "n Byte in s (KB/s)" ausgeben */
 void sf_time(unsigned long n);
+void sf_tick(void);                     /* je Stueck, sonst fehlen 655 s  */
 void sf_get(const char *rem, const char *loc);  /* rem absolut            */
 void sf_put(const char *loc, const char *rem);
 

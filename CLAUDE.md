@@ -1895,6 +1895,8 @@ Disketten.
 `CR_ASM286` in `crypto.c`/`pki.c`, `SSH_MAXDATA` 6144, `apps/wtstub.c`.
 `apps/sftpc.c`, `task_scp.c` und das umgebaute `task_sftp.c` sind für beide
 Linien gedacht. Kein SSH-Server auf dem 286 (Entscheidung des Nutzers).
+`DosQTicks` hat 16 Bit und läuft nach 655 s um: Fristen als
+`(unsigned)(DosQTicks() - t0)` rechnen, längere Zeiten mit `sf_tick`.
 (292) erledigt 27.12.2026 (5.8) – Funde mit Visual C++ 1.5 (main 4ccccd71,
 818c493b): Atomtabelle wächst, lokale Atome gehören ihrem Modul;
 CREATESTRUCT, MINMAXINFO, DRAWITEMSTRUCT usw. auf dem Stapel, Menüname

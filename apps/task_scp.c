@@ -561,6 +561,7 @@ static void o_put(const char *l, const char *name)
         if (ssh_write(sf_ob, n))
             lost();
         left -= n;
+        sf_tick();
     }
     DosClose(h);
     w1(0);
@@ -672,6 +673,7 @@ next:   c = rd();
                 sf_ob[k] = (unsigned char)c;
             }
             left -= r;
+            sf_tick();
             if (!bad && DosWrite(h, sf_ob, r) != r) {
                 err(loc, "Schreibfehler (Platte voll?).");
                 bad = 1;
