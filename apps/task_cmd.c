@@ -1872,7 +1872,7 @@ static int copy_one(const char *src, const char *dst)
         puts("Datei kann nicht auf sich selbst kopiert werden.\n");
         return -1;
     }
-    if (cp_ask && !cp_all && exists(dst)) {    /* wie MS-DOS 6.2         */
+    if (cp_ask && !cp_all && exists(dst) == 1) {    /* wie MS-DOS 6.2         */
         char c;
         puts("\x9A" "berschreiben von ");
         puts(dst);
@@ -2800,13 +2800,15 @@ static int execute_line(char *l);
 /* Standardausgabe vor der Umleitung der laufenden Zeile (DETACH-Meldung) */
 static unsigned con_out = STDOUT;
 
+/* 1 = Datei, 2 = Geraet (NUL, PRN, CON), 0 = fehlt */
 static int exists(const char *p)
 {
-    unsigned h = DosOpen(p);
+    unsigned h = DosOpen(p), t;
     if (FAPI_FAILED(h))
         return 0;
+    t = DosQHandType(h);
     DosClose(h);
-    return 1;
+    return t == HT_FILE ? 1 : 2;
 }
 
 /* ---- SET /A: Rechnen wie NT (32 Bit mit Vorzeichen) -------------------
