@@ -24,7 +24,9 @@
 #endif
 #include "country.h"
 #include "polcli.h"
+#ifndef FAPI32
 #include "pif.h"
+#endif
 #include "../include/fx.h"
 #include "../include/guiproto.h"
 
@@ -4675,6 +4677,14 @@ static int run_win(char *path, char *args, int sync, char *cl)
    DOS-Box daraus, das Programm laeuft in dieser Sitzung. Alles in cbuf
    hinter dem, was run_program und run_win benutzen (DGROUP ist fast voll) */
 static char pif_busy;
+#ifdef FAPI32
+static int run_pif(const char *path, const char *args, int sync, int call)
+{
+    puts("PIF-Dateien brauchen die DOS-Box, die 7.x hat noch keine.\n");
+    errorlevel = 1;
+    return 1;
+}
+#else
 static int run_pif(const char *path, const char *args, int sync, int call)
 {
     struct pif *p = (struct pif *)(cbuf + 1024);
@@ -4709,6 +4719,7 @@ static int run_pif(const char *path, const char *args, int sync, int call)
     }
     return 1;
 }
+#endif
 
 static int run_program(char *cmd, int sync, int call)
 {
