@@ -1778,6 +1778,15 @@ C++“ und `docs/REGISTRY.md` „Texte über die ...Ex-Aufrufe“), alles
 (`gui/oledh.c`), `RegSetValueEx`/`RegQueryValueEx`/`RegEnumValue` setzen
 Texte zwischen ANSI und UTF-16 um (`apps/regcli.c`, `-DRC_ANSI` für
 gui_regcli.o in build.sh).
+(276) offen – Entwicklerpakete von Microsoft (main 00beb915 GUI, fc16875a
+Kernel, 9aac9370 Schicht, 27.12.2026, dort `docs/OS2-1X.md` „Mit den
+Entwicklerpaketen“): feste `LocalAlloc`-Blöcke auf 4 Byte gerundet
+(`lh_fixed` in `gui/krnl.c`, Fehlerbehebung, steckt auch in 5.7.1);
+`LIBPATH=`/PATH bei der DLL-Suche, vererbte Handles (`DUP_INHERIT`),
+`FREESPACE_GEO`, `VIOSM_KEEP`, DosFreeSeg auf DS/ES, Tastaturmonitor,
+Scancodes, DosDevIOCtl, DosRead 95. Alles 286-Code; der Teil zu Threads
+(`THREAD_SUSPREQ`, Register beim Start) und die DPMI-Änderungen
+(f4274c18) betreffen 5.x nicht. Danach mit Microsoft C 6.0 prüfen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
