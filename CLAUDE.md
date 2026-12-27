@@ -1811,6 +1811,9 @@ falls das Zubehör übernommen wird: `apps/wterm.c`, `-W` in `apps/ssh.c`,
 `task_ssh.c`, `task_telnet.c`, `vt.h`, `task_terminal.c`. Reiner
 FAPI-Code (Named Pipes), auf dem 286 nicht gebaut; der Schlüsseltausch
 dauert dort deutlich länger.
+(281) offen, zu prüfen – Kernelsegmente gehen aus (main 5b8b2655, `NKSEG`
+64): bei vielen Treibern mit PROCFS `KSEG` nachsehen, ob hier noch Plätze
+frei sind; feste Selektoren in kern.h, start.asm, build.sh.
 (281) offen – Dateimanager FM mit Menüleiste, Raster für versteckte
 Dateien, Sortierung, Schutz eingehängter Laufwerke (main 042b7c1d,
 `apps/task_fm.c`, 286-tauglich) und Links auf ext2/ext3 (main 83137e9b:
