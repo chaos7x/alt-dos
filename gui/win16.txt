@@ -18,6 +18,8 @@ tr_dump_
 tr_tasks_
 w16_res_find_
 gx_escape_
+proc_out_
+proc_in_
 dca_get_
 dca_set_
 GETPOLYFILLMODE

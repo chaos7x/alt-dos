@@ -349,9 +349,28 @@ long rc_create(HKEY_T k, const char FAR *sub, const char FAR *cls, DWORD opt,
 
 long rc_close(HKEY_T k) { (void)k; return ERROR_SUCCESS; }
 
+/* RC_ANSI (GUI): Texte sind beim Rufer ANSI, der Dienst speichert UTF-16.
+   sh = 1: zwei Byte hier sind eines dort */
+#ifdef RC_ANSI
+#define SHIFT(t) ((t) == REG_SZ || (t) == REG_EXPAND_SZ || (t) == REG_MULTI_SZ ? 1 : 0)
+#else
+#define SHIFT(t) 0
+#endif
+static void put_data(BYTE FAR *d, DWORD pos, const BYTE FAR *q, WORD n, BYTE sh)
+{
+    WORD i, o = (WORD)(pos >> sh);
+    if (!sh)
+        for (i = 0; i < n; i++)
+            d[o + i] = q[i];
+    else
+        for (i = 0; i + 1 < n; i += 2)
+            d[o++] = from_u(*(const WORD FAR *)(q + i));
+}
+
 long rc_query(HKEY_T k, const char FAR *name, DWORD FAR *type, BYTE FAR *data, DWORD FAR *len)
 {
-    WORD n, at0 = rq_name(rq_begin(RQ_QUERYVAL, k), name, &n), i;
+    WORD n, at0 = rq_name(rq_begin(RQ_QUERYVAL, k), name, &n);
+    BYTE sh;
     DWORD pos = 0, total, cap = len ? *len : 0;
     long e;
     if (!at0)
@@ -366,28 +385,30 @@ long rc_query(HKEY_T k, const char FAR *name, DWORD FAR *type, BYTE FAR *data, D
         if (type)
             *type = RP->a;
         total = RP->b;
+        sh = SHIFT(RP->a);
         if (!data || !len)
             break;
-        if (total > cap) {
-            *len = total;
+        if (total >> sh > cap) {
+            *len = total >> sh;
             return ERROR_MORE_DATA;
         }
-        for (i = 0; i < RP->n2; i++)
-            data[(WORD)pos + i] = RPD[i];
+        put_data(data, pos, RPD, RP->n2, sh);
         pos += RP->n2;
         if (pos >= total || !RP->n2)
             break;
     }
     if (len)
-        *len = total;
+        *len = total >> sh;
     return ERROR_SUCCESS;
 }
 
 long rc_set(HKEY_T k, const char FAR *name, DWORD type, const BYTE FAR *data, DWORD len)
 {
     WORD n, at, i, l;
+    BYTE sh = SHIFT(type);
     DWORD pos = 0;
     long e;
+    len <<= sh;
     if (len > 65000UL)
         return ERROR_OUTOFMEMORY;
     do {
@@ -401,8 +422,12 @@ long rc_set(HKEY_T k, const char FAR *name, DWORD type, const BYTE FAR *data, DW
             l = RC_BUFSZ - at;
         if (l > REG_CHUNK)
             l = REG_CHUNK;
-        for (i = 0; i < l; i++)
-            rc_bp[at + i] = data[(WORD)pos + i];
+        if (sh)
+            for (i = 0, l &= ~1u; i < l; i += 2)
+                *(WORD FAR *)(rc_bp + at + i) = to_u(data[(WORD)(pos >> 1) + i / 2]);
+        else
+            for (i = 0; i < l; i++)
+                rc_bp[at + i] = data[(WORD)pos + i];
         RQ->n1 = n;
         RQ->n2 = l;
         RQ->a = pos;
@@ -491,7 +516,8 @@ long rc_enumval(HKEY_T k, DWORD i, char FAR *name, DWORD FAR *nlen, DWORD FAR *t
 {
     long e;
     DWORD pos = 0, total, cap = dlen ? *dlen : 0;
-    WORD j, nb;
+    WORD nb;
+    BYTE sh;
     for (;;) {
         rq_begin(RQ_ENUMVAL, k);
         RQ->a = i;
@@ -510,20 +536,20 @@ long rc_enumval(HKEY_T k, DWORD i, char FAR *name, DWORD FAR *nlen, DWORD FAR *t
                 *type = RP->a;
         }
         total = RP->b;
+        sh = SHIFT(RP->a);
         if (!data || !dlen)
             break;
-        if (total > cap) {
-            *dlen = total;
+        if (total >> sh > cap) {
+            *dlen = total >> sh;
             return ERROR_MORE_DATA;
         }
-        for (j = 0; j < RP->n2; j++)
-            data[(WORD)pos + j] = RPD[nb + j];
+        put_data(data, pos, RPD + nb, RP->n2, sh);
         pos += RP->n2;
         if (pos >= total || !RP->n2)
             break;
     }
     if (dlen)
-        *dlen = total;
+        *dlen = total >> sh;
     return ERROR_SUCCESS;
 }
 

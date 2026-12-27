@@ -1055,6 +1055,13 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         key(e, wp);
         return 0;
+    case 0x0104:                                /* WM_SYSKEYDOWN: Alt+Pfeil */
+        if (wp == 0x26 || wp == 0x28) {         /* klappt die Liste auf    */
+            struct wnd FAR *pw = wptr(w->parent);
+            if (pw && (w->style & 0x40000000UL) && pw->cls == 9)
+                return send_msg(w->parent, m, wp, lp);
+        }
+        return DefWindowProc(h, m, wp, lp);
     case WM_CHAR:
         chr(e, (BYTE)wp);
         return 0;

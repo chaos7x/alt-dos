@@ -31,7 +31,8 @@ int w_grow(void)
         if ((s = wg_seg(wx_sel, n, WXN - 16)) != 0) {
             wx_sel = s;
             if ((s = wg_seg(ltx_sel, n, LTXN)) != 0) {
-                ltx_sel = s;
+                ltx_sel = s;            /* Merker langer Texte (w_text)  */
+                fmemset(MKFP(s, ww_n * LTXN), 0, (n - ww_n) * LTXN);
                 ww_n = n;
                 return 1;
             }
@@ -41,6 +42,44 @@ int w_grow(void)
         glogfn(k_wfull, ww_n);          /* Fenster ohne jeden Hinweis    */
     return 0;
 }
+/* Fenstertexte bis 254 Zeichen stehen in einem gemeinsamen Segment,
+   laengere je Fenster in einem eigenen (Selektor in den ersten zwei Bytes,
+   Merker im letzten Byte des Platzes): Windows kennt keine Grenze, das
+   Setup von Video Launch Pad zeigt 260 Zeichen in einem STATIC. Frueher hielt struct wnd zusaetzlich die ersten 63 Zeichen in
+   DGROUP (PowerPoint 4 mit Symbolleisten braucht mehr als 64 Fenster) */
+#define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
+void w_settext(struct wnd FAR *w, LPCSTR s)
+{
+    char FAR *t;
+    WORD n, old = 0, h;
+    if (!s)
+        s = "";
+    if (!ltx_sel)
+        return;
+    t = LTX(w);
+    if (t[LTXN - 1])
+        old = *(WORD FAR *)t;           /* erst am Ende frei: s zeigt    */
+    n = fstrlen(s);                     /* vielleicht hinein             */
+    if (n >= LTXN - 1 && n < 0x8000U && (h = seg_new(n + 1)) != 0) {
+        fmemcpy(MKFP(h, 0), s, n + 1);
+        *(WORD FAR *)t = h;
+        t[LTXN - 1] = 1;
+    } else {
+        fstrncpy(t, s, LTXN - 1);
+        t[LTXN - 1] = 0;
+    }
+    if (old)
+        seg_del(old);
+}
+LPCSTR w_text(struct wnd FAR *w)
+{
+    char FAR *t;
+    if (!ltx_sel)
+        return "";
+    t = LTX(w);
+    return t[LTXN - 1] ? (LPCSTR)MKFP(*(WORD FAR *)t, 0) : (LPCSTR)t;
+}
+
 /* Klassentabelle (user.c) von n auf n + CSTEP Klassen zu sz Byte; der
    Selektor bleibt. Neue Zahl oder 0 */
 #define CSTEP  32
@@ -51,6 +90,22 @@ short cl_grow(WORD s, short n, WORD sz)
         return 0;
     fmemset(MKFP(s, n * sz), 0, CSTEP * sz);
     return n + CSTEP;
+}
+
+#pragma aux sel_lim = "xor ax, ax" "lsl ax, bx" __parm [__bx] __value [__ax];
+unsigned sel_lim(unsigned sel);         /* 0 = nicht lesbar              */
+/* lpszMenuName einer neuen Klasse: Windows kopiert den Namen schon bei
+   RegisterClass. Visual C++ 1.5 baut ihn auf dem Stapel - bis zum
+   CreateWindow stand dort etwas anderes, das Fenster hatte kein Menue */
+LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n)
+{
+    WORD i, lim;
+    if (!SELOF(src) || !(lim = sel_lim(SELOF(src))) || OFFOF(src) > lim)
+        return src;
+    for (i = 0; i < n && i <= lim - OFFOF(src); i++)
+        if (!(dst[i] = src[i]))
+            return dst;
+    return src;                                 /* laenger: wie bisher   */
 }
 
 /* Darf ein Fenster die Systempalette im Vordergrund realisieren? Wie
@@ -564,23 +619,39 @@ DWORD API GetInternalIconHeader(void) { return 0; }
 #define WM_ENDSESSION      0x0016
 /* ew_down: nach dem Ende der GUI 1 ausschalten, 2 neu starten (main.c) */
 BYTE ew_down;
+/* Fenster h beim Beenden fragen? Nicht die eines Programms, das bei der
+   Frage selbst schon geendet hat (StarOffice 4.0 schliesst sich sofort) -
+   seine uebrigen Fenster stehen noch bis zur Hauptschleife da, antworten
+   aber nicht mehr und galten sonst als Ablehnung */
+static BOOL ew_ask(HWND h, int me)
+{
+    struct wnd FAR *w = wptr(h);
+    return w && h != desktop && !w->internal && w->task != me &&
+           (w->task < 0 || wt[w->task].state != WT_DEAD);
+}
+/* gefragt wird von vorn nach hinten: WordPerfect 6.0 raeumt beim
+   WM_ENDSESSION an sein Hauptfenster alles weg, seine Leisten (Besitz des
+   Hauptfensters, also davor) duerfen danach nichts mehr bekommen */
+static HWND __far ew_list[NWMAX];
+static short en_top(HWND FAR *l);
 BOOL API ExitWindows(DWORD rc, WORD res)
 {
-    WORD i, c = LOWORD(rc);
+    WORD i, n, c = LOWORD(rc);
     int t, me = cur_task;
     (void)res;
     /* wie Windows: den Aufrufer selbst nicht fragen (SETUP lehnt sonst
        mit "nicht ueber den Programm-Manager beenden" ab) */
-    for (i = 0; i < ww_top && c != EW_ATDOS_FORCE; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
-            !ww[i].internal && ww[i].task != me && !send_msg(HW(i), WM_QUERYENDSESSION, 0, 0))
+    n = en_top(ew_list);
+    for (i = 0; i < n && c != EW_ATDOS_FORCE; i++)
+        if (ew_ask(ew_list[i], me) && !send_msg(ew_list[i], WM_QUERYENDSESSION, 0, 0) &&
+            ew_ask(ew_list[i], me))
             return 0;
     if (c == EW_REBOOTSYSTEM || c == EW_ATDOS_POWEROFF)
         ew_down = c == EW_REBOOTSYSTEM ? 2 : 1;
-    for (i = 0; i < ww_top; i++)
-        if (ww[i].used && !(ww[i].style & WS_CHILD) && HW(i) != desktop &&
-            !ww[i].internal && ww[i].task != me)
-            send_msg(HW(i), WM_ENDSESSION, 1, 0);
+    n = en_top(ew_list);                /* die Frage kann Fenster schliessen */
+    for (i = 0; i < n; i++)
+        if (ew_ask(ew_list[i], me))
+            send_msg(ew_list[i], WM_ENDSESSION, 1, 0);
     /* die anderen nur als beendet markieren - aufgeraeumt wird in der
        Hauptschleife; hier (im Task des Aufrufers) wuerde der Abbau ihrer
        Fenster cur_task umsetzen, und der Aufrufer liefe danach weiter */
@@ -1107,7 +1178,7 @@ WORD API ShellExecute(HWND h, LPCSTR op, LPCSTR file, LPCSTR par, LPCSTR dir, sh
             fstrncpy(sx_cmd + n, par, sizeof(sx_cmd) - n);
         }
     } else if (dde_doc(file))
-        return 33;
+        return HI_NONE;
     else if (!assoc(file))
         return 31;                              /* SE_ERR_NOASSOC        */
     return WinExec(sx_cmd, show);
@@ -1117,13 +1188,13 @@ WORD API FindExecutable(LPCSTR file, LPCSTR dir, LPSTR res)
     (void)dir;
     if (exe_like(file)) {
         fstrncpy(res, file, FAPI_PATHLEN);
-        return 33;
+        return HI_NONE;
     }
     if (!shell_assoc(file, res, FAPI_PATHLEN)) {
         res[0] = 0;
         return 31;
     }
-    return 33;
+    return HI_NONE;
 }
 
 /* SHELL.FindEnvironmentString: Wert einer Variablen (oder NULL) */
@@ -1348,17 +1419,29 @@ static BOOL en_call(void FAR *f, HWND h, DWORD lp)
 /* oberste Fenster, vorne zuerst; aufgezaehlt wird ein Abzug der Liste,
    damit Rueckrufe Fenster anlegen oder schliessen duerfen */
 static HWND __far en_list[NWMAX];
-static short en_top(void)
+/* h nach Rang einreihen (vorne zuerst, wie GetWindow) */
+static short en_add(HWND FAR *l, short n, HWND h)
+{
+    short k = n;
+    WORD r = rk(wptr(h));
+    while (k > 0 && rk(wptr(l[k - 1])) < r) {
+        l[k] = l[k - 1];
+        k--;
+    }
+    l[k] = h;
+    return n + 1;
+}
+static short en_top(HWND FAR *l)
 {
     short i, n = 0;
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].cls != 4)
-            en_list[n++] = HW(i);
+            n = en_add(l, n, HW(i));
     return n;
 }
 BOOL API EnumWindows(void FAR *f, DWORD lp)
 {
-    short i, n = en_top();
+    short i, n = en_top(en_list);
     for (i = 0; i < n; i++)
         if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
             break;
@@ -1366,7 +1449,7 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
 }
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 {
-    short i, n = en_top();
+    short i, n = en_top(en_list);
     for (i = 0; i < n; i++) {
         struct wnd FAR *w = wptr(en_list[i]);
         if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))
@@ -1377,9 +1460,18 @@ BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
 {
     short i, n = 0;
-    for (i = 0; i < ww_top; i++)
-        if (ww[i].used && (ww[i].style & WS_CHILD) && ww[i].parent == par)
-            en_list[n++] = HW(i);
+    HWND h, k;
+    /* wie Windows samt Enkeln, jedes vor seinen Geschwistern darunter
+       (R_USER "USER.Enum.Child") */
+    for (h = wptr(par) ? sib(par, 0, 1) : 0; h && n < NWMAX; h = k) {
+        en_list[n++] = h;
+        if ((k = sib(h, 0, 1)) != 0)
+            continue;
+        while (h != par && !(k = sib(wptr(h)->parent, rk(wptr(h)), 0)))
+            h = wptr(h)->parent;
+        if (h == par)
+            k = 0;
+    }
     for (i = 0; i < n; i++)
         if (wptr(en_list[i]) && !en_call(f, en_list[i], lp))
             break;
@@ -1833,11 +1925,52 @@ void taskmgr_key(void)
 }
 
 /* Rechtecke (aus user.c, dessen Segment ist voll) */
+/* ---- Schlange (aus user.c, dessen Segment ist voll) ----------------- */
+void API PostQuitMessage(short code)
+{
+    if (cur_task >= 0) {
+        wt[cur_task].quit = 1;
+        wt[cur_task].quitcode = code;
+    }
+}
+/* warten, bis eine Nachricht da ist (ohne sie zu nehmen) */
+void API WaitMessage(void)
+{
+    static MSG wm_tmp;
+    user_get_msg(&wm_tmp, 0, 0, 0, 0, 1);
+}
+/* Bits wie GetQueueStatus: Hochwort = was in der Schlange liegt; ohne
+   eigene Buchfuehrung je Art: liegt etwas an, alle erfragten Bits */
+DWORD API GetQueueStatus(WORD fl)
+{
+    int t = cur_task;
+    if (t < 0)
+        return 0;
+    if (wt[t].qh != wt[t].qt || user_task_has_work(t))
+        return ((DWORD)fl << 16) | fl;
+    return 0;
+}
+
+/* ---- Rechtecke, Zeichen (aus user.c, dessen Segment ist voll) ------- */
 void API SetRect(LPRECT r, short l, short t, short rr, short b) { r->left = l; r->top = t; r->right = rr; r->bottom = b; }
 void API SetRectEmpty(LPRECT r) { r->left = r->top = r->right = r->bottom = 0; }
 void API CopyRect(LPRECT d, const RECT FAR *s) { *d = *s; }
 BOOL API IsRectEmpty(const RECT FAR *r) { return r->left >= r->right || r->top >= r->bottom; }
 BOOL API PtInRect(const RECT FAR *r, POINT p) { return p.x >= r->left && p.x < r->right && p.y >= r->top && p.y < r->bottom; }
+void API OffsetRect(LPRECT r, short x, short y) { r->left += x; r->right += x; r->top += y; r->bottom += y; }
+void API InflateRect(LPRECT r, short x, short y) { r->left -= x; r->right += x; r->top -= y; r->bottom += y; }
+BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
+{
+    d->left = a->left > b->left ? a->left : b->left;
+    d->top = a->top > b->top ? a->top : b->top;
+    d->right = a->right < b->right ? a->right : b->right;
+    d->bottom = a->bottom < b->bottom ? a->bottom : b->bottom;
+    if (d->left >= d->right || d->top >= d->bottom) {
+        d->left = d->top = d->right = d->bottom = 0;
+        return 0;
+    }
+    return 1;
+}
 /* Fenster geht: seine wartenden Nachrichten verfallen (Windows raeumt die
    Schlange beim Zerstoeren). Die Platznummer - und damit der Griff - wird
    gleich wieder vergeben: Firm Plan 32 schloss den naechsten Dialog mit dem
@@ -1860,4 +1993,124 @@ void q_purge(HWND h)
             TQ(k)[i].hwnd = 1;
             TQ(k)[i].message = 0;
         }
+}
+
+/* DrawText wie Windows 3.1: mit der Schrift des DC gemessen, mehrere
+   Zeilen (CR/LF), DT_WORDBREAK bricht an Leerzeichen um, DT_CALCRECT
+   liefert Breite und Hoehe aller Zeilen (Word baut seine Meldungen damit
+   - vorher immer eine Zeile, die Meldung ragte ueber den Bildschirm),
+   '&' unterstreicht den naechsten Buchstaben (ausser DT_NOPREFIX),
+   Tabulatoren (DT_EXPANDTABS) auf 8 Zeichen */
+DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
+BOOL  API GetTextMetrics(HDC h, void FAR *tm);
+DWORD API MoveTo(HDC h, short x, short y);
+BOOL  API LineTo(HDC h, short x, short y);
+#define DTL_MAX 160
+DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs);
+static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
+{
+    short i, k = 0;
+    *ul = -1;
+    for (i = 0; i < n && k < DTL_MAX - 8; i++) {
+        char c = s[i];
+        if (c == '&' && !(fmt & 0x800)) {
+            if (i + 1 < n && s[i + 1] == '&') { o[k++] = '&'; i++; }
+            else *ul = k;
+            continue;
+        }
+        o[k++] = c;
+    }
+    return k;
+}
+/* Breite einer Zeile; tw > 0: Tabulatoren alle tw Punkte */
+static short dt_ext(HDC dc, LPCSTR s, short n, short tw)
+{
+    return LOWORD(tw ? GetTabbedTextExtent(dc, s, n, 1, (short FAR *)&tw) : GetTextExtent(dc, s, n));
+}
+/* Zeile ausgeben, Stuecke zwischen Tabulatoren je einzeln (beschnitten) */
+static void dt_out(HDC dc, short x, short y, LPCSTR s, short n, short tw, WORD opt, LPRECT r)
+{
+    short a = 0, i;
+    for (i = 0; i <= n; i++)
+        if (i == n || (tw && s[i] == '\t')) {
+            if (i > a)
+                ExtTextOut(dc, x + dt_ext(dc, s, a, tw), y, opt, r, s + a, i - a, 0);
+            a = i + 1;
+        }
+}
+/* DrawText wie Windows 3.1 (R_TXT): DT_EXPANDTABS alle 8 (DT_TABSTOP:
+   Hochbyte) mittlere Zeichenbreiten. DT_WORDBREAK: passt das Leerzeichen
+   am Umbruch noch in die Zeile, gehoert es zu ihr, sonst beginnt die
+   naechste Zeile damit (DT_CALCRECT zaehlt es dann trotzdem zur Breite);
+   ein zu langes Wort wird nicht geteilt. Zentriert wird abgerundet. */
+short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
+{
+    char lb[DTL_MAX];
+    short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0, tw = 0;
+    BYTE single, wrap;
+    if (fmt & 0x80) {                           /* DT_TABSTOP: Hochbyte  */
+        tw = fmt >> 8;                          /* = Zeichen je Stopp     */
+        fmt &= 0xFF;
+    }
+    single = (fmt & 0x20) != 0;
+    wrap = (fmt & 0x10) && !single;
+    if (n < 0)
+        n = fstrlen(s);
+    GetTextMetrics(dc, (void FAR *)tm);
+    if (fmt & 0x40)                             /* DT_EXPANDTABS         */
+        tw = (tw ? tw : 8) * tm[5];
+    else
+        tw = 0;
+    lh = tm[0] + ((fmt & 0x200) ? tm[4] : 0);  /* DT_EXTERNALLEADING */
+    y = r->top;
+    if (single) {                               /* senkrecht nur so      */
+        if (fmt & 4) y = (r->top + r->bottom - lh) / 2;
+        else if (fmt & 8) y = r->bottom - lh;
+    }
+    do {
+        short len = 0, br = -1, k, ul, w, x, spc = 0;
+        if (single)
+            len = n;
+        else {
+            while (len < n && s[len] != '\r' && s[len] != '\n') {
+                if (wrap && len && dt_ext(dc, s, len + 1, tw) > maxw) {
+                    if (s[len] == ' ') {        /* passt nicht: naechste */
+                        spc = LOWORD(GetTextExtent(dc, " ", 1));
+                        break;                  /* Zeile beginnt damit   */
+                    }
+                    if (br > 0) {
+                        len = br + 1;           /* mit dem Leerzeichen   */
+                        break;
+                    }
+                }
+                if (s[len] == ' ')
+                    br = len;
+                len++;
+            }
+        }
+        k = dt_line(s, len, fmt, (char FAR *)lb, (short FAR *)&ul);
+        w = dt_ext(dc, (LPCSTR)lb, k, tw);
+        if (w + spc > wmax)
+            wmax = w + spc;
+        if (!(fmt & 0x400)) {
+            x = (fmt & 1) ? (r->left + r->right - w) >> 1 : (fmt & 2) ? r->right - w : r->left;
+            dt_out(dc, x, y, (LPCSTR)lb, k, tw, (fmt & 0x100) ? 0 : 4, r);
+            if (ul >= 0 && ul < k) {
+                short u0 = x + dt_ext(dc, (LPCSTR)lb, ul, tw);
+                short u1 = x + dt_ext(dc, (LPCSTR)lb, ul + 1, tw);
+                MoveTo(dc, u0, y + tm[1] + 1);
+                LineTo(dc, u1, y + tm[1] + 1);
+            }
+        }
+        y += lh;
+        total += lh;
+        s += len; n -= len;
+        if (n && *s == '\r') { s++; n--; }
+        if (n && *s == '\n') { s++; n--; }
+    } while (n > 0 && !single);
+    if (fmt & 0x400) {                          /* DT_CALCRECT           */
+        r->right = r->left + wmax;              /* breiteste Zeile       */
+        r->bottom = r->top + total;
+    }
+    return total;
 }

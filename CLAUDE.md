@@ -1527,16 +1527,16 @@ Access-Setup nahm nach „Setup fortsetzen“ keine Tasten an), dazu der
 Rückgabewert von Hooks der Standarddialoge (Pinsel bei WM_CTLCOLOR).
 (232) erledigt 25.12.2026 (nur 5.x, auch 5.7) – `ExitWindowsExec` mit einem
 DOS-Programm über `RBOX /C Befehl` (INT E0h 1Ch, `docs/KOMPATBOX.md`).
-(233) offen – Win16: `_lread`/`_lwrite` lassen den Offset des Puffers in DX
+(233) erledigt 27.12.2026 (5.8) – Win16: `_lread`/`_lwrite` lassen den Offset des Puffers in DX
 stehen (Linker in Borland C++ 3.1), `CS_CLASSDC` ist ein DC je Klasse
 (`dc_own`, `cc_of`, `dc_cls_drop`); main b2541355, reiner GUI-Code, passt
 unverändert für den 286. Nicht übernehmen: INT 21h aus dem Protected Mode
 (main e46f69cd, kernel/dosx.c) – 5.x hat keine DPMI-Box.
-(234) offen – Win16 (main 738716a2): Modul-Handles ab 33 (`HM1`, `IS_HMOD`;
+(234) erledigt 27.12.2026 (5.8) – Win16 (main 738716a2): Modul-Handles ab 33 (`HM1`, `IS_HMOD`;
 Borland Resource Workshop), `GWL_WNDPROC` eigener Programme als aufrufbare
 Adresse (`proc_out`/`proc_in`; WinSight), `LocalCompact` ohne die nächste
 Grifftabelle, Register im GUI.LOG. 286-Code.
-(235) offen – Win16 (main 02e7ef07, StarOffice 4.0/WordPerfect 6.0,
+(235) erledigt 27.12.2026 (5.8) – Win16 (main 02e7ef07, StarOffice 4.0/WordPerfect 6.0,
 `docs/GUI-WIN16.md` dort): Dialoge und DDEML-Fenster nur in ihrer Task
 (`own_only`), ExitWindows/Enum* von vorn nach hinten samt Enkeln,
 WM_NCACTIVATE mit lParam, `own_sel`, sättigender Beschnitt (`dev_rect`),
@@ -1546,12 +1546,12 @@ OpenJob/SpoolFile; alles 286-Code, neue Testfälle mitnehmen.
 gemerktes Verzeichnis, DIR auf CDs nicht mehr quadratisch; nur
 `ifs/iso9660.c`, reines C, passt für den 286 (braucht ~3,5 KB mehr Daten
 im Modul). DEM und `vscroll` (dort auch 241b2f9c) gibt es auf 5.x nicht.
-(237) offen – Win16 (main 79102801, Setup und Oberfläche von Borland C++
+(237) erledigt 27.12.2026 (5.8) – Win16 (main 79102801, Setup und Oberfläche von Borland C++
 4.52): Namenstabelle mit Typnamen, `h_mine`/`f_shut`/`f_own` (Programme
 schließen nur eigene Handles), leere Segmente mit Dateistelle (w16ldr.c und
 neload.c), Modul-Handle als hInstance (`ds_fb`), `TranslateMessage` mehrfach
 je Taste, MDICLIENT füllt bei `WM_ERASEBKGND`, INT 21h 33h; alles 286-Code.
-(238) offen – IDE.SYS (main 0e21279c): ohne Laufwerk „IDE-Controller
+(238) erledigt 27.12.2026 (5.8) – IDE.SYS (main 0e21279c): ohne Laufwerk „IDE-Controller
 vorhanden, aber kein Laufwerk angeschlossen“ statt der Busmaster-Zeile
 (286-Code); DEVMGR und USBD.SYS (`UQ_LIST`) desselben Commits nur, falls
 beide nach 5.x kommen.
@@ -1563,11 +1563,13 @@ Fensterfilter; `BeginPaint` mit logischem `rcPaint` bei `CS_OWNDC`/
 dem Ende eines Win16-Programms: Modulkreise (`w16_gc`), Besitzer je Block
 (`own_set`/`own_free`), Bitmaps; `docs/GUI-WIN16.md` dort. 86Box auf dem 286:
 nach drei Word-Läufen 19 statt 61 % von 16 MB belegt, Startzeit gleich.
-(240) offen – Win16 (main 33f6a395 Kernel, 07d097ad GUI): eingebauter
+(240) teils erledigt 27.12.2026 (5.8) – Win16 (main 33f6a395 Kernel, 07d097ad GUI): eingebauter
 Debugger von Borland C++ 4.52 (`InterruptRegister`, `TaskSwitch`,
 `NFY_LOADSEG`, `DirectedYield`, Ausnahme 1 aus Ring 3) und `PALETTEINDEX`
 ohne eigene Palette (`rpd`, `def_pal`); 286-tauglich, bis auf start.asm
 `.k0` (32-Bit-Rahmen, hier 16 Bit).
+Auf 5.x ist `PALETTEINDEX` ohne eigene Palette; der Debugger bleibt
+offen (neue Funktion).
 (241) erledigt 25.12.2026 (auch 5.7) – Betatest der 6.7 (main 1700ffe0 GUI, 54cfbde6 CMD und Reversi):
 Alt+Tab, Task-Manager und Strg+Umschalt+Esc zu Programmen mit Meldung
 (`pop_up`), zu Symbolen (`icon_open`) und zu minimiertem Vollbild (`RMAX`),
@@ -1603,7 +1605,7 @@ dritte Commit (b2cfa411) ist Win32s, nicht für 5.x.
 26.12.2026): `WD33C93.SYS` (Maynard, ISA, nur 286-Befehle) und
 `/CMD640` in `IDE.SYS` gehen auf dem 286; NCR5380 mit Speicherfenster
 nur mit `DH_PHYSMAP`. EISA- und PCI-Treiber nicht übernehmen.
-(248) offen – Dateidialog (main 46fcb877, 26.12.2026): `gui/commdlg.c`
+(248) erledigt 27.12.2026 (5.8) – Dateidialog (main 46fcb877, 26.12.2026): `gui/commdlg.c`
 kann Mehrfachauswahl (`OFN_ALLOWMULTISELECT` fehlte ganz) und setzt
 `nFilterIndex` 0 nach OK auf 1; `gui/krnl.c` INT 21h 56h mit Zielpfad
 über 127 Zeichen. Win32s-Teile (`fd_set32`, `OFN_EXPLORER`) weglassen.
@@ -1674,26 +1676,30 @@ Bitmaps und CF_DIB für eigene Programme), Umlaute als Zugriffstasten,
 Puffer für COM1–COM4 `kernel/comirq.c` (Kernel, eigener Commit). Die
 Programme sind 286-tauglich, brauchen aber eine weitere Setup-Diskette
 (auf `main` Diskette 7).
-(261) offen – MIDI und Video (main ab48a442 Kernel/Treiber, 7115d74c,
+(261) offen, die Uhr erledigt 27.12.2026 (5.8) – MIDI und Video (main ab48a442 Kernel/Treiber, 7115d74c,
 52ac9d3e, 0133e330, 26.12.2026): Ton-DDI 1.1 mit MIDI-Eingang, `midiIn*`,
 Uhr hinter `timeGetTime` mit 32 Bit (Fehlerbehebung, auch einzeln),
 MIDI-Mapper (`gui/midimap.c`, `CTLMIDI.EXE`; ohne CPU386 andere
 Symbolnummer in CONTROL), Dekoder `gui/vdec.c`, IC*, `gui/idrv.c`,
 MCIWnd. Alles 286-Code; auf `5.x` ohne WIN16.DLL in GUI.EXE einhängen und
 DGROUP vergleichen (`docs/MULTIMEDIA.md` Stufe 5–7 auf `main`).
-(262) offen – Hilfe zu den eigenen Programmen (main 0fbc642f, 26.12.2026):
+Auf 5.x ist nur `timeGetTime` mit 32 Bit.
+(262) offen, WINHELP erledigt 27.12.2026 (5.8) – Hilfe zu den eigenen Programmen (main 0fbc642f, 26.12.2026):
 `hlp/`, `tools/mkhlp.py`, `include/athelp.h`, `apps/guihelp.c` (Haken in
 atgui.c), `AtHelp()` in `osfree/w16libc.c`, `WinHelp` hinten in
 `gui/native.txt`; alles 286-tauglich, Themen und `HELPAPPS` auf die
 Programme von 5.x kürzen. Einzeln lohnt aus `apps/task_winhelp.c`:
 `lay_bar()` nach dem Öffnen (`<<`/`>>` lagen übereinander), Fokus nach
 einem Knopf zurück auf den Text, Buchstabe drückt den Knopf.
-(263) offen – fremde Videoprogramme (26.12.2026, `docs/MULTIMEDIA.md` auf
+Auf 5.x sind nur die Korrekturen an WINHELP selbst (Knopfleiste, Fokus,
+Tasten); eigene Hilfetexte fehlen.
+(263) Fehler erledigt 27.12.2026 (5.8) – fremde Videoprogramme (26.12.2026, `docs/MULTIMEDIA.md` auf
 `main`): a71fd83e (`HI_NONE`, Texte ab 255 Zeichen), 3c9468b8
 (`FreeResource` verzögert, `GetModuleHandle("TIMER")`; der Port-Teil steht
 in `gui/w16gp.c`, das es hier nicht gibt), 279d266d (mehrere Filme; hier
 ohne Threads, `aud_sel` anpassen), a7f66923, ebc9c27b, d0734286 (nach 261).
 Alles 286-tauglich.
+Offen bleibt als neue Funktion: mehrere Filme zugleich.
 (264) offen – Klangbank der AWE32/64 im Fenster (main c7c4b634, 26.12.2026,
 `docs/MULTIMEDIA.md` „Stufe 8“ auf `main`): `CTLAWE.EXE`, Kern von AWELOAD
 in `apps/awebank.c`, `AWE_STATUS`/`AWE_NAME` in `drivers/awe.h`, Knopf in
@@ -1717,7 +1723,7 @@ dort `docs/VERSIONEN.md` „Betatest der 6.8“): Kalender, Terminal,
 Makrorecorder, MCIWnd, Klangbank und das Mausrad kommen mit ihren eigenen
 Rückports (gleich den Stand von `main` nehmen); schon jetzt betroffen ist
 nur „&Info...“ im Hilfe-Menü, falls dort auch „&Inhalt“ steht.
-(269) offen – PIF-Editor und PIF-Dateien (main 3d308f72 Kernel/BOXSHELL,
+(269) offen, Gruppenrahmen und Farben der Steuerelemente erledigt 27.12.2026 (5.8) – PIF-Editor und PIF-Dateien (main 3d308f72 Kernel/BOXSHELL,
 1039603e GUI, a7c82374 Programme, 27.12.2026, dort `docs/DOSBOX.md`
 „PIF-Dateien und PIFEDIT“): 1039603e (Titel von Gruppenrahmen) lässt sich
 einzeln übernehmen. PIFEDIT/`pif.c` sind 286-tauglich gedacht, mit `-2`
@@ -1729,13 +1735,13 @@ auf 5.x nicht, dort ist FREEDOS.IMG der Standard).
 Ferner 258aa843 (vertiefte Steuerelemente in grauen Fenstern, `cc_over`; GUI-Code,
 286-tauglich; dort `docs/GUI-NATIV.md` „Vertiefte Steuerelemente“) und 8d1419c1
 (Dialoge von Solitär und Geräte-Manager).
-(270) offen – USB-Tastatur an der Abfrage der Setup-CD (main 499517c,
+(270) erledigt 27.12.2026 (5.8) – USB-Tastatur an der Abfrage der Setup-CD (main 499517c,
 27.12.2026, dort `docs/USB.md`): nur `kbc_ff` in `boot/cdboot.asm`
 (286-Code) übernehmen; die USB-Treiber auf der CD gibt es auf 5.x nicht.
 Dazu ed91b7df (zweite Ursache, SCSI-CD mit USB-Maus): `kbc_ff` schaltet
-USBSMIEN über das PCI-BIOS aus und an; dieser Teil ist 386-Code, läuft aber
-erst nach der Prüfung auf ein PCI-BIOS (INT 1Ah B101h), auf dem 286 also nie.
-(271) offen – OS/2-Schicht Stufe 5 (main 01a8cb6 Kernel, 05ee8cd Schicht,
+USBSMIEN über das PCI-BIOS aus und an; 386-Code, läuft erst nach der
+Prüfung auf ein PCI-BIOS (INT 1Ah B101h), auf dem 286 also nie.
+(271) Fehler erledigt 27.12.2026 (5.8) – OS/2-Schicht Stufe 5 (main 01a8cb6 Kernel, 05ee8cd Schicht,
 27.12.2026, dort `docs/OS2-1X.md` „Stufe 5“): Fehlerbehebungen, die auch
 5.x betreffen: Aufrufe ändern nur AX (`#pragma aux __pascal`, `API_ES` in
 `os2dll.h`), CX/BP beim Programmstart (`ne_stubc`, `NE_RSTUB`), gepackte
@@ -1744,6 +1750,9 @@ Stufe 2/3 bei DosQFileInfo/DosFindFirst, E0h bei KbdCharIn. Neu:
 NAMPIPES.DLL, MONCALLS, Zeitgeber, `OSO001.MSG`, `EXEC_ENV`,
 `NPIPE_STATE`; alles als 286-Code geschrieben (`-2`), `_TEXT` ist auf 5.x
 aber fast voll.
+Auf 5.x: Register, CX/BP, gepackte Segmente, Dateizeiger hinter dem
+Ende, DosFindFirst2/DosQPathInfo Stufe 2, Platzhalter. `longjmp` aus
+dem Signal-Handler. Offen sind nur die neuen Aufrufe der Stufe 5.
 (272) offen – letzte Lücken der Win16-Schnittstelle (main f33b01bb Kernel,
 d9312351 GUI, 27.12.2026, dort `docs/WIN16-TEST.md` „Lücken bis zur 6.8“):
 Schriftdaten in `gui/g16y.c` (GetGlyphOutline, GetOutlineTextMetrics,
@@ -1764,7 +1773,7 @@ Datei, Kern `chip/aha154x.h` + `x54x.h`; mr286 mit AHA-1542B neben IDE:
 Kopien aus zwei Sitzungen, CHKDSK, MD5 gleich); build.sh prüft die Kerne
 mit `-2` und GCC. Die übrigen (RTL8139, PRO/100, BusLogic, NCR 53C8xx,
 AIC-7xxx) sind PCI und bleiben auf `main`.
-(274) offen – Betatest der 6.8, zweiter Durchgang (main bd3e25b8, 6af98e30,
+(274) erledigt 27.12.2026 (5.8) – Betatest der 6.8, zweiter Durchgang (main bd3e25b8, 6af98e30,
 ac5f15f4, 27.12.2026, dort `docs/VERSIONEN.md` „Betatest der 6.8“ und
 `docs/GUI-WIN16.md` „Lotus 1-2-3, StarOffice und PageMaker“), alles
 Fehlerbehebungen in 286-Code: ES bleibt in `_lopen` … `_llseek` erhalten,
@@ -1776,7 +1785,7 @@ Alt+Buchstabe in `IsDialogMessage`, Fehler im `LibEntry` (`lib_call`,
 holt den Bildschirmpuffer mit `mem_alloc` (ohne Auslagern; auf `main`
 `mem_get`). `avi.c`: Blocklänge, `nBlockAlign` 0; sb16: Aufnahme beim
 Entladen anhalten. `audlib.h` gibt es hier nicht.
-(275) offen – Funde aus den Beispielen von Visual C++ 4.1 (main c67d01a0,
+(275) erledigt 27.12.2026 (5.8) – Funde aus den Beispielen von Visual C++ 4.1 (main c67d01a0,
 27.12.2026, dort `docs/GUI-WIN16.md` „Funde aus den Beispielen von Visual
 C++“ und `docs/REGISTRY.md` „Texte über die ...Ex-Aufrufe“), alles
 286-Code: Listen mit `LBS_OWNERDRAWVARIABLE` (Höhe je Zeile, `gui/dlg.c`,
@@ -1784,7 +1793,7 @@ C++“ und `docs/REGISTRY.md` „Texte über die ...Ex-Aufrufe“), alles
 (`gui/oledh.c`), `RegSetValueEx`/`RegQueryValueEx`/`RegEnumValue` setzen
 Texte zwischen ANSI und UTF-16 um (`apps/regcli.c`, `-DRC_ANSI` für
 gui_regcli.o in build.sh).
-(276) offen – Entwicklerpakete von Microsoft (main 00beb915 GUI, fc16875a
+(276) teils erledigt 27.12.2026 (5.8) – Entwicklerpakete von Microsoft (main 00beb915 GUI, fc16875a
 Kernel, 9aac9370 Schicht, 27.12.2026, dort `docs/OS2-1X.md` „Mit den
 Entwicklerpaketen“): feste `LocalAlloc`-Blöcke auf 4 Byte gerundet
 (`lh_fixed` in `gui/krnl.c`, Fehlerbehebung, steckt auch in 5.7.1);
@@ -1793,29 +1802,37 @@ Entwicklerpaketen“): feste `LocalAlloc`-Blöcke auf 4 Byte gerundet
 Scancodes, DosDevIOCtl, DosRead 95. Alles 286-Code; der Teil zu Threads
 (`THREAD_SUSPREQ`, Register beim Start) und die DPMI-Änderungen
 (f4274c18) betreffen 5.x nicht. Danach mit Microsoft C 6.0 prüfen.
+Auf 5.x ist `lh_fixed`; aus Kernel und OS/2-Schicht noch nichts. Darunter
+sind Fehlerbehebungen, die sich nicht sauber von den neuen Funktionen
+trennen ließen: Scancodes wie das BIOS, DosFreeSeg auf das eigene DS,
+DosRead nach Strg+C.
 (277) offen – gemusterte Flächen auf der Karte (main ac40ef9d,
 27.12.2026, dort `docs/OPTIMIERUNG.md` B28): `pat_card` in `gui/gdi.c`,
 286-Code, kein Treiber geändert; braucht `gui/acq.c` (die Karte zeichnet
 selbst, `DDI_LIST`) und `DDIC_COPY`.
-(278) offen – Datenträger ohne Partitionstabelle (main 0b1c75f7): FDISK
+(278) erledigt 27.12.2026 (5.8) – Datenträger ohne Partitionstabelle (main 0b1c75f7): FDISK
 liest den Startcode vieler USB-Sticks als Tabelle und könnte das
 Dateisystem beschädigen; `no_table`/`nopart` in `apps/partlib.c`,
 `apps/task_fdisk.c`, `apps/task_cfdisk.c` (hier noch ohne partplan.c,
 Zustand `DS_FS` dort von Hand einsetzen). Dazu main b7729891: SMBCLI holt das Verzeichnis neu,
 COPY nach NUL fragt nicht. 286-Code, nichts Kernelseitiges.
-(279) teils offen – Abschlussdurchgang der 6.8 (main 48d3e5af):
+(279) erledigt 27.12.2026 (5.8) – Abschlussdurchgang der 6.8 (main 48d3e5af):
 `drivers/ne2000.c` ist schon hier (dieselbe Datei; der geteilte IRQ für
 PCI wirkt nur auf `main`, 5.x kennt kein PCI; „belegt“ nennt jetzt den
 IRQ, ISA-Karte in QEMU geprüft). Offen: `apps/task_calc.c` hängt auch hier bei
 „3 + ( =“ und teilt durch sehr große Zahlen falsch (`key`, `ndiv`);
 `gui/clipbrd` nur, falls das Zubehör übernommen wird (Text über 64 KB).
 (280) offen – SSH und Telnet im Fenster von TERMINAL (main 4a3d9b49), nur
-falls das Zubehör übernommen wird: `apps/wterm.c` (hier steht dafür
-`apps/wtstub.c`), `task_telnet.c`, `task_terminal.c`; `wterm.c` braucht
-DosQNmPipeState, das 5.x nicht hat. SSH selbst siehe (291).
-(281) offen, zu prüfen – Kernelsegmente gehen aus (main 5b8b2655, `NKSEG`
+falls das Zubehör übernommen wird: `apps/wterm.c`, `-W` in `apps/ssh.c`,
+`task_ssh.c`, `task_telnet.c`, `vt.h`, `task_terminal.c`. Reiner
+FAPI-Code (Named Pipes), auf dem 286 nicht gebaut; der Schlüsseltausch
+dauert dort deutlich länger.
+(281) nichts zu tun, geprüft 27.12.2026 (5.8) – Kernelsegmente gehen aus (main 5b8b2655, `NKSEG`
 64): bei vielen Treibern mit PROCFS `KSEG` nachsehen, ob hier noch Plätze
 frei sind; feste Selektoren in kern.h, start.asm, build.sh.
+Mit CIRRUS, SB16, NE2000, TCPIP, HPFS, zwei Loop-Laufwerken, REGSRV,
+PRINT, GUI und DOS-Box sind 25 von 40 belegt (QEMU, GDT ausgelesen);
+`NKSEG` bleibt.
 (282) offen – Dateimanager FM mit Menüleiste, Raster für versteckte
 Dateien, Sortierung, Schutz eingehängter Laufwerke (main 042b7c1d,
 `apps/task_fm.c`, 286-tauglich) und Links auf ext2/ext3 (main 83137e9b:
@@ -1823,7 +1840,7 @@ Dateien, Sortierung, Schutz eingehängter Laufwerke (main 042b7c1d,
 `mod_same` in `kernel/modfs.c`, `kf_upath` in kernel.c, DELTREE, DIR,
 `tests/sdk/linktest.c`). FM geht ohne die Links: die drei Aufrufe
 `DosLinkCaps`/`DosReadLink`/`DosSymLink` liefern dann Fehler.
-(283) offen, Fehlerbehebung (Datenverlust) – Löschen durch eingehängte
+(283) Löschen erledigt 27.12.2026 (5.8) – Löschen durch eingehängte
 Laufwerke hindurch (JOIN, MOUNT=): DELTREE, `DEL /S`, WINFILE, PACKDISK und
 FM löschten das andere Laufwerk mit; main a934b003: `apps/mnt.c`
 (`mounted()`), `in_use` in kernel.c, `is_dir` in util.c (aktuelles
@@ -1831,13 +1848,14 @@ Verzeichnis eines anderen Laufwerks blieb verstellt), DELTREE nennt den
 Grund, wenn etwas stehen bleibt. Ohne die Teile mit `DosReadLink`. Dazu FM
 „Attribute…“ (neu, `do_attr`). 286-tauglich, auf 5.x nicht gebaut; steckt
 auch in 5.7.1.
+„Attribute…“ in FM bleibt offen (neue Funktion).
 (284) offen – LSOF, offene Dateien und aktuelle Verzeichnisse je Programm
 (main 30b20e3d): `apps/task_lsof.c`, `kernel/oflist.c` (`of_list`),
 `DosProc(PROC_FILES)` = 6 mit `struct fapi_ofile`, `np_nameof` in npipe.c,
 `PR_NOTWO` in apps/proc.h, `nls/en/task_lsof.po`. C ohne 386-Befehle, auf
 5.x nicht gebaut; Lage der Verzeichnisse je Laufwerk (`TD_DCWD`) und der
 geerbten Handles (`hnd_got`) dort nachsehen.
-(285) offen – BZIP2/BUNZIP2/BZCAT und `TAR -j` (main fe45d64b):
+(285) offen, der DOS-Stub erledigt 27.12.2026 (5.8) – BZIP2/BUNZIP2/BZCAT und `TAR -j` (main fe45d64b):
 `apps/bz2.c`, `bz2enc.c`, `bz2.h`, `task_bzip2.c`/`task_bunzip2.c`/
 `task_bzcat.c`, `task_tar.c`, `flate.c` (`fl_win`), `LICENSES/bzip2-1.0.6.txt`,
 `nls/en/task_bzip2.po`. Übersetzt mit `-2` ohne `CPU386` (C-Fassung der
@@ -1851,7 +1869,7 @@ manchem DOS „existiert bereits“.
 unter `CPU386`, sonst C und 286-tauglich; BIOS-Karte (E820) und `cpu_486`
 gibt es auf 5.x nicht. Auf 5.x nicht gebaut. PROCFS hat 5.x nicht, der Ausbau
 im selben Commit entfällt dort.
-(287) offen – kleine Linux-Werkzeuge (main 4ecb991e): XZ/UNXZ/XZCAT
+(287) offen, der DOS-Stub erledigt 27.12.2026 (5.8) – kleine Linux-Werkzeuge (main 4ecb991e): XZ/UNXZ/XZCAT
 (`task_xz.c`, `lzma.c/.h`, `lzmaenc.c/.h`, Objekt `lzmaencx.o` mit
 `-DLME_SHARE`), `TAR -J` (nach (285)), SPLIT, CMP, PASTE, COMM, NL, FOLD,
 TAC, COLUMN, STAT, WATCH, FILE, ICONV, LSPCI (`targ.h`, `txtkind.h`,
@@ -1859,24 +1877,25 @@ TAC, COLUMN, STAT, WATCH, FILE, ICONV, LSPCI (`targ.h`, `txtkind.h`,
 mit `-2` ohne `CPU386`, auf 5.x nicht gebaut und auf dem 286 nicht gelaufen.
 Unabhängig davon **Fehlerbehebung im DOS-Stub** (`stub/fapidos.c`):
 `FAPI_SEEK` beachtet DX (ab hier, ab Ende) und gibt die Stelle zurück.
-(288) offen – `GUI`, während die Oberfläche schon läuft (main 3067eb2f):
+(288) erledigt 27.12.2026 (5.8) – `GUI`, während die Oberfläche schon läuft (main 3067eb2f):
 Meldung statt Rückfall auf 640x480 (`srv_up` in gui/gsrv.c, `gui_twice` in
 gui/main.c, `nls/en/gui_main.po`). Derselbe Fehler steckt auf 5.x. Den
 zweiten Satz der Meldung („in CMD einfach ihren Namen eingeben“) nur
 übernehmen, wenn CMD dort `GQ_EXEC` kennt.
+Ohne den zweiten Satz.
 (289) nichts zu tun – Umgebungsvariable `DOSBOX` heißt auf main `MDOS`
 (main ac6aa0ae, nur der Ordner `X:\DOS\MDOS`). 5.x setzt und liest `DOSBOX`
 nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
-(290) offen – MSD wie das Vorbild (main 16d7b392): `apps/task_msd.c` übersetzt mit
-`-2` ohne Warnung (USB und Treibertexte hinter `#ifdef DRVL_DDI`); dazu
-`apps/pcinames.h`, `nls/en/task_msd.po`. Prüfen: PROC_INFO/NET_IFINFO auf
-5.x, `WIN16.DLL`-Zeile (dort steckt Win16 in GUI.EXE), Platz auf den
-Disketten.
-(291) erledigt 27.12.2026 (nur 5.8) – SSH, SFTP und neu SCP (`docs/VERSIONEN.md`
-„SSH, SFTP und SCP“). Eigen auf 5.x: `apps/crypt286.asm` mit der Weiche
-`CR_ASM286` in `crypto.c`/`pki.c`, `SSH_MAXDATA` 6144, `apps/wtstub.c`.
-`apps/sftpc.c`, `task_scp.c` und das umgebaute `task_sftp.c` sind für beide
-Linien gedacht. Kein SSH-Server auf dem 286 (Entscheidung des Nutzers).
+(290) erledigt 27.12.2026 (5.8) – Funde mit Visual C++ 1.5 (main 4ccccd71,
+818c493b): Atomtabelle wächst, lokale Atome gehören ihrem Modul;
+CREATESTRUCT, MINMAXINFO, DRAWITEMSTRUCT usw. auf dem Stapel, Menüname
+kopiert, ganze Zeilen in Listen. Ohne die selbst gezeichneten Menüs.
+main 2b50fb92 (DPMI) betrifft 5.x nicht.
+
+**Fehlerbehebungen aus 6.8 sind bis (290) = main ed91b7df übernommen**
+(27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
+und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab main
+ed91b7df weiterlesen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

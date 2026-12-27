@@ -30,7 +30,8 @@
 
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
+WORD  API f_own(WORD h);                /* krnl.c: haelt die GUI offen */
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 DWORD API _hread(WORD h, void FAR *p, DWORD n);
@@ -804,7 +805,7 @@ static void df_shut(WORD d)
         df_save(d);
     nd_all_free(d);
     if (f->fh != 0xFFFF)
-        _lclose(f->fh);
+        f_shut(f->fh);
     f->fh = 0xFFFF;
     f->gen++;
     f->dirty = 0xFF;                            /* zu                    */
@@ -1589,7 +1590,7 @@ HRES API StgCreateDocfile(LPCSTR fn, DWORD mode, DWORD r, void FAR * FAR *pp)
     } else if (!(mode & (STGM_CREATE | 0x00020000UL))) {
         fh = _lopen(fn, 0);
         if (fh != 0xFFFF) {
-            _lclose(fh);
+            f_shut(fh);
             return STG_E_FILEALREADYEXISTS;
         }
     }
@@ -1598,10 +1599,10 @@ HRES API StgCreateDocfile(LPCSTR fn, DWORD mode, DWORD r, void FAR * FAR *pp)
     if ((r = sh_open(fn, mode, 1, &fh)) != 0)
         return r;
     if ((d = df_new()) == NONE) {
-        _lclose(fh);
+        f_shut(fh);
         return STG_E_INSUFFICIENTMEMORY;
     }
-    dft[d].fh = fh;
+    dft[d].fh = f_own(fh);
     df_path(d, fn);
     return df_open(d, mode, 1, pp);
 }
@@ -1617,10 +1618,10 @@ HRES API StgOpenStorage(LPCSTR fn, PUNK pri, DWORD mode, void FAR *snb, DWORD r,
     if ((r = sh_open(fn, mode, 0, &fh)) != 0)
         return r;
     if ((d = df_new()) == NONE) {
-        _lclose(fh);
+        f_shut(fh);
         return STG_E_INSUFFICIENTMEMORY;
     }
-    dft[d].fh = fh;
+    dft[d].fh = f_own(fh);
     df_path(d, fn);
     return df_open(d, mode & ~STGM_DELREL, 0, pp);
 }
@@ -1650,7 +1651,7 @@ HRES API StgIsStorageFile(LPCSTR fn)
     if (!fn || (fh = _lopen(fn, 0)) == 0xFFFF)
         return STG_E_FILENOTFOUND;
     i = _hread(fh, b, 8) == 8;
-    _lclose(fh);
+    f_shut(fh);
     if (i)
         for (i = 0; i < 8 && b[i] == sig[i]; i++)
             ;

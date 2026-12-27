@@ -728,8 +728,21 @@ static void sys_vshare(void)
 }
 /* [mci] CDAudio=, AVIVideo= (6.6, MCI cdaudio/avivideo): aeltere
    SYSTEM.INI kennen nur Wave und Sequenzer; Medienwiedergabe zaehlt die
-   Geraete aus dem Abschnitt. [mci extensions] avi= in WIN.INI ebenso. */
+   Geraete aus dem Abschnitt. [mci extensions] avi= in WIN.INI ebenso.
+   Umgekehrt legt das Setup von Video fuer Windows 1.1 beide Abschnitte
+   nur mit seinem AVIVideo an: dann fehlten Wave und Sequenzer, weil die
+   Vorgaben v_mci/v_ext nur fuer fehlende Abschnitte gelten. */
 static const char __far k_mci[] = "mci";
+static const char __far k_wva[] = "WaveAudio";
+static const char __far k_wvl[] = "WaveAudio=mciwave.drv\r\n";
+static const char __far k_seq[] = "Sequencer";
+static const char __far k_sql[] = "Sequencer=mciseq.drv\r\n";
+static const char __far k_wav[] = "wav";
+static const char __far k_wal[] = "wav=waveaudio\r\n";
+static const char __far k_mid[] = "mid";
+static const char __far k_mil[] = "mid=sequencer\r\n";
+static const char __far k_rmi[] = "rmi";
+static const char __far k_rml[] = "rmi=sequencer\r\n";
 static const char __far k_cda[] = "CDAudio";
 static const char __far k_cdl[] = "CDAudio=mcicda.drv\r\n";
 static const char __far k_avv[] = "AVIVideo";
@@ -750,8 +763,13 @@ static void sec_add(const char __far *file, const char __far *sec, const char __
 }
 static void sys_mcicda(void)
 {
+    sec_add(k_sysini, k_mci, k_wva, k_wvl, sizeof(k_wvl) - 1);
+    sec_add(k_sysini, k_mci, k_seq, k_sql, sizeof(k_sql) - 1);
     sec_add(k_sysini, k_mci, k_cda, k_cdl, sizeof(k_cdl) - 1);
     sec_add(k_sysini, k_mci, k_avv, k_avl, sizeof(k_avl) - 1);
+    sec_add(k_wini, k_mex, k_wav, k_wal, sizeof(k_wal) - 1);
+    sec_add(k_wini, k_mex, k_mid, k_mil, sizeof(k_mil) - 1);
+    sec_add(k_wini, k_mex, k_rmi, k_rml, sizeof(k_rml) - 1);
     sec_add(k_wini, k_mex, k_avx, k_axl, sizeof(k_axl) - 1);
 }
 /* WIN.INI anlegen, wenn sie fehlt: unter Windows gibt es sie immer.

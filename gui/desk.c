@@ -24,7 +24,7 @@
 #include "gui.h"
 
 WORD  API OpenFile(LPCSTR name, BYTE FAR *of, WORD st);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
@@ -291,7 +291,7 @@ done:
         seg_del(ds);
     if (hs)
         seg_del(hs);
-    _lclose(h);
+    f_shut(h);
     if (!wp_bm)
         glogfn("Hintergrundbild nicht geladen, Hoehe ", rows);
 }

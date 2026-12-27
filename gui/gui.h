@@ -73,6 +73,7 @@ long __cdecl call16(void FAR *fn, WORD ds, WORD nw, WORD NP *w);
 long  call16f(void FAR *fn, WORD ds, WORD nw, const WORD FAR *w);   /* gsrv.c */
 /* gsrv.c: eigene FX-Programme (docs/GUI-NATIV.md) */
 int srv_init(void);
+int srv_up(void);              /* laeuft schon eine Oberflaeche?         */
 void srv_poll(void);
 void srv_idle(int ran);
 extern BYTE srv_act, mm_fake;           /* gsrv.c, user.c: kurze Runde    */
@@ -154,6 +155,10 @@ struct wtask {
 #define WT_RUN  1               /* bereit                             */
 #define WT_DEAD 2
 extern struct wtask wt[NWT];
+/* aktuelles Laufwerk und Verzeichnis je Programm (krnl.c) */
+void cd_sync(void);             /* vor jedem relativen Pfad              */
+void cd_note(void);             /* nach DosChDir/DosSelectDisk           */
+void cd_new(int t);             /* neues Programm: wie der Aufrufer      */
 /* Nachrichtenschlangen aller Tasks in einem eigenen Segment (in DGROUP
    waren es 10 KB): TQ(k) = Schlange der Task k (struct wtask *) */
 extern WORD q_sel;
@@ -171,6 +176,7 @@ void ole_task_end(int t);       /* ole2.c: Klassen und Querrufe der Task */
 extern BYTE fx_wait;           /* WinExec wartet auf das erste Fenster (FX) */
 extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Programm */
 int  task_start(LPCSTR path, LPCSTR args, WORD show);
+void atom_mod_free(WORD own);                   /* lokale Atome eines Moduls weg */
 void user_mod_free(WORD hinst);                 /* Klassen eines Moduls weg */   /* -> 0 ok */
 void task_exit(int t, WORD code);
 void task_reap(int t);
@@ -306,6 +312,22 @@ int   bmod_sys(LPCSTR name, int bare);    /* krnl.c: eingebautes Modul als Datei
 int   exp_olemod(LPCSTR mod);                     /* COMPOBJ/OLE2/STORAGE */
 void  exp_rescan(void);                         /* OLE 2: echte DLLs neu suchen */
 /* Handle eines eingebauten Moduls: 100h + Nummer - 1 (bis 32 Module) */
+/* Modul-Handle geladener Module: Platz + HM1. Ueber 32 wie unter Windows -
+   Programme halten Werte bis 32 fuer Fehler (Borland Resource Workshop:
+   "WORKLIB2.DLL nicht gefunden") */
+#define HM1     33
+#define IS_HMOD(h) ((h) >= HM1 && (h) < HM1 + NMOD)
+/* "Gestartet" ohne eigene Instanz (FX-Programm, REGEDIT /S eingebaut, DDE):
+   groesser als 32, aber weder Modul noch Selektor. Frueher 33 = HM1, also
+   das erste geladene Modul: das Setup von Video fuer Windows 1.1 wartete mit
+   GetModuleUsage(33) ewig auf das Ende von REGEDIT (26.12.2026) */
+#define HI_NONE 0x7FF1
+/* GWL_/GCL_WNDPROC fuer Win16-Programme: Fernprozeduren (gsrv.c) als
+   aufrufbare Adresse (k16x.c proc_out) und zurueck */
+DWORD proc_out(DWORD p);
+DWORD proc_in(DWORD p);
+DWORD px_pout(DWORD p);
+DWORD px_pin(DWORD p);
 #define IS_BMOD(h) ((h) >= 0x100 && (h) < 0x120)
 void FAR *exp_ord(WORD i, WORD ord, WORD FAR *isconst);
 WORD  exp_byname(WORD i, LPCSTR name);           /* 0 = unbekannt */
@@ -443,7 +465,8 @@ HDC  dc_get(HWND h, int client, int paint);
 int  win_scroll(HWND h, short dx, short dy, const RECT FAR *r, int erase, int kids);  /* Bits verschieben */
 void dc_release(HDC dc);
 int  dlg_dwlproc(HWND h, int set, DWORD FAR *v);   /* DWL_DLGPROC (dlg.c) */
-HDC  dc_own(HWND h, int paint);      /* CS_OWNDC/CS_CLASSDC */
+HDC  dc_own(HWND h, int paint, WORD cc);    /* CS_OWNDC/CS_CLASSDC */
+void dc_cls_drop(WORD cc);
 void dc_own_drop(HWND h);
 
 /* ---- MDI (mdi.c) ---- */
@@ -487,6 +510,8 @@ struct wnd {
     BYTE   bux, buy;             /* Dialog: Basiseinheiten (0 = 8x16)   */
     WORD   dicon;                /* Symbol aus WM_QUERYDRAGICON (Klasse ohne
                                     Symbol): 0 nie gefragt, 1 keins/offen */
+    WORD   uhinst;               /* hInstance aus CreateWindow (GetWindow-
+                                    Word); hinst = Datensegment des Aufrufs */
 };
 /* wnd.sized: Titel laut DefWindowProc(WM_NCACTIVATE); keins = nie gesagt */
 #define RMAX     0x08            /* Symbol war Vollbild (wnd_state)      */
@@ -522,11 +547,12 @@ WORD  menu_freep(void);          /* menu.c                                */
 WORD  icon_freep(void);          /* icon.c                                */
 WORD  gdi_freep(void);           /* gdi.c                                 */
 WORD  icon_dib(const BYTE FAR *bi);     /* Symbol aus einem Icon-DIB      */
+LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n); /* Menuename der Klasse kopiert */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)
 struct wnd FAR *wptr(HWND h);
-void  w_settext(struct wnd FAR *w, LPCSTR s);      /* Fenstertext (bis 255) */
+void  w_settext(struct wnd FAR *w, LPCSTR s);      /* Fenstertext           */
 LPCSTR w_text(struct wnd FAR *w);
 void user_init(void);
 void user_input(void);           /* Maus/Tastatur abholen, zustellen   */

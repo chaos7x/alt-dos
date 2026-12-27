@@ -83,6 +83,19 @@ int px_is(int t)
 {
     return px_sel && PX(t)->used;
 }
+/* Fensterprozedur nach aussen: ein Win16-Programm darf die alte Prozedur
+   auch ohne CallWindowProc rufen (WinSight von Borland, sonst #GP mit
+   Selektor GN_PROCSEL) - auch aus einem Haken, der in der Task des
+   Vertreters laeuft. Eigene Programme bekommen in px_exec wieder ihre
+   Nummer. */
+DWORD px_pout(DWORD p)
+{
+    return w16_on && SELOF((void FAR *)p) == GN_PROCSEL ? proc_out(p) : p;
+}
+DWORD px_pin(DWORD p)
+{
+    return w16_on ? proc_in(p) : p;
+}
 /* Symbol eines eigenen Programms: das erste aus seiner Datei (Ressourcen-
    teil), einmal geladen, je Programm eins; 0 = keins. Den Dateinamen
    kennt der Kernel (der Name aus GuiInit ist deutsch: NOTIZEN) */
@@ -137,6 +150,8 @@ void px_reap(int t)
     p->used = 0;
 }
 
+LONG API GetWindowLong(HWND h, short i);
+LONG API SetWindowLong(HWND h, short i, LONG v);
 /* ---- Aufruf einer Kernfunktion ---------------------------------------- */
 static long px_exec(struct px FAR *p, WORD off, WORD end)
 {
@@ -157,7 +172,12 @@ static long px_exec(struct px FAR *p, WORD off, WORD end)
         }
         cw[i] = v;
     }
-    return call16a((void FAR *)gnat[fn].f, gui_ds, nw, cw);
+    {
+        void FAR *q = (void FAR *)gnat[fn].f;
+        long r = call16a(q, gui_ds, nw, cw);
+        return q == (void FAR *)GetWindowLong || q == (void FAR *)SetWindowLong ?
+               (long)px_pin(r) : r;
+    }
 }
 
 static void px_call(int t, WORD off)
@@ -491,6 +511,7 @@ static void px_connect(WORD sel)
     p->ssp = GN_SAREA;
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    cd_new(t);
     wt[t].poll = GetTickCount();
     fstrncpy(wt[t].name, h->name, 9);
     wt[t].hinst = inst;
@@ -513,6 +534,14 @@ static void px_connect(WORD sel)
         glogn("  Vertreter ", t);
     }
     px_send(t, GQ_REPLY, 0);
+}
+
+/* Laeuft in einer anderen Sitzung schon eine Oberflaeche? Ihre Warte-
+   schlange verschwindet mit dem Programm, auch nach einem Absturz */
+int srv_up(void)
+{
+    fmemset((void FAR *)&sq, 0, sizeof(sq));
+    return !DosQueue(QUEUE_OPEN, &sq, GN_QUEUE);
 }
 
 /* 0 = ok; darf nach einem Fehler noch einmal gerufen werden */

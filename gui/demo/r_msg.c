@@ -381,6 +381,53 @@ static void t_mdimax(HINSTANCE hi)
     GetClientRect(c3, &rc);
     lg_yes("MDI3.max.Kind.Arbeitsbereich.gleich",
            r.right == rc.right && r.bottom == rc.bottom);
+    MoveWindow(c3, 0, 10, 380, 200, TRUE);      /* Client neu bemessen:  */
+    pump();                                     /* Titel bleibt draussen */
+    {                                           /* (WordPerfect 6.0)     */
+        POINT q;
+        q.x = q.y = pt.x = pt.y = 0;
+        ClientToScreen(k, &q);
+        ClientToScreen(c3, &pt);
+        lg_yes("MDI3.max.neueGroesse.Ursprung.gleich", q.x == pt.x && q.y == pt.y);
+    }
+    GetClientRect(k, &r);
+    GetClientRect(c3, &rc);
+    lg_yes("MDI3.max.neueGroesse.Arbeitsbereich.gleich",
+           r.right == rc.right && r.bottom == rc.bottom);
+    {                                   /* zweites Kind, dann das erste  */
+        HWND k2;                        /* nach vorn (StarOffice 4.0)    */
+        mc.szTitle = "K7";
+        mc.style = 0;
+        k2 = (HWND)SendMessage(c3, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        pump();
+        lg_yes("MDI3.zwei.K7aktiv",
+               (HWND)LOWORD(SendMessage(c3, WM_MDIGETACTIVE, 0, 0)) == k2);
+        lg_yes("MDI3.zwei.K7max", IsZoomed(k2));
+        lg_yes("MDI3.zwei.K6max", IsZoomed(k));
+        BringWindowToTop(k);
+        pump();
+        lg_yes("MDI3.vorn.K6aktiv",
+               (HWND)LOWORD(SendMessage(c3, WM_MDIGETACTIVE, 0, 0)) == k);
+        lg_yes("MDI3.vorn.K6max", IsZoomed(k));
+        lg_yes("MDI3.vorn.K7max", IsZoomed(k2));
+        SendMessage(c3, WM_MDIDESTROY, (WPARAM)k2, 0);
+        SendMessage(c3, WM_MDIMAXIMIZE, (WPARAM)k, 0);
+        mc.szTitle = "K9";              /* beide maximiert: Wechsel      */
+        mc.style = WS_MAXIMIZE;
+        k2 = (HWND)SendMessage(c3, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+        pump();
+        lg_yes("MDI3.zweimax.K9max", IsZoomed(k2));
+        lg_yes("MDI3.zweimax.K6max", IsZoomed(k));
+        BringWindowToTop(k);
+        pump();
+        lg_yes("MDI3.vornmax.K6aktiv",
+               (HWND)LOWORD(SendMessage(c3, WM_MDIGETACTIVE, 0, 0)) == k);
+        lg_yes("MDI3.vornmax.K6max", IsZoomed(k));
+        lg_yes("MDI3.vornmax.K9max", IsZoomed(k2));
+        SendMessage(c3, WM_MDIDESTROY, (WPARAM)k2, 0);
+        SendMessage(c3, WM_MDIMAXIMIZE, (WPARAM)k, 0);
+        pump();
+    }
     SendMessage(c3, WM_MDIRESTORE, (WPARAM)k, 0);
     pump();
     mmenu("zurueck", mb);
@@ -394,6 +441,18 @@ static void t_mdimax(HINSTANCE hi)
     mmenu("zerstoert", mb);
     GetWindowText(f, tb, sizeof(tb));
     lg_str("MDI3.zerstoert.Rahmentitel", tb);
+    DestroyWindow(c3);
+    /* MDIS_ALLCHILDSTYLES: Stil unveraendert, ohne WS_VISIBLE unsichtbar */
+    c3 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE |
+                      MDIS_ALLCHILDSTYLES, 0, 0, 400, 230, f, (HMENU)4, hi, (LPSTR)&cc);
+    mdi_cl = c3;
+    mc.szTitle = "K8";
+    mc.style = WS_BORDER;
+    k = (HWND)SendMessage(c3, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    pump();
+    lg_yes("MDI4.alle.da", k != 0);
+    lg_hex("MDI4.alle.Stil", GetWindowLong(k, GWL_STYLE));
+    lg_yes("MDI4.alle.aktiv", (HWND)LOWORD(SendMessage(c3, WM_MDIGETACTIVE, 0, 0)) == k);
     DestroyWindow(f);
     mdi_cl = sv;
     pump();
@@ -1129,6 +1188,39 @@ static void t_kweg(HINSTANCE hi)
     kw_t = 0;
 }
 
+/* lParam von WM_NCACTIVATE: das andere Fenster und dessen Task */
+static HWND na_w[2];
+static char na_buf[120];
+LRESULT CALLBACK __export NcaProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_NCACTIVATE && lstrlen(na_buf) < 90) {
+        HWND o = (HWND)LOWORD(l);
+        wsprintf(na_buf + lstrlen(na_buf), "%s%c(%d) %s,%s", (LPSTR)(na_buf[0] ? " " : ""),
+                 h == na_w[0] ? 'X' : h == na_w[1] ? 'Y' : '?', w,
+                 (LPSTR)(!o ? "0" : o == na_w[0] ? "X" : o == na_w[1] ? "Y" : "?"),
+                 (LPSTR)(!HIWORD(l) ? "0" : HIWORD(l) == GetCurrentTask() ? "Task" : "?"));
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_ncact(HINSTANCE hi)
+{
+    static WNDCLASS c;
+    int i;
+    c.lpfnWndProc = NcaProc;
+    c.hInstance = hi;
+    c.lpszClassName = "RNca";
+    RegisterClass(&c);
+    lg_group("USER.NcAct");
+    for (i = 0; i < 2; i++)
+        na_w[i] = CreateWindow("RNca", "n", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                               20 * i, 20 * i, 100, 80, NULL, NULL, hi, NULL);
+    pump(); na_buf[0] = 0;
+    SetActiveWindow(na_w[0]); pump(); lg_str("SetActive.X", na_buf); na_buf[0] = 0;
+    SetFocus(na_w[1]); pump(); lg_str("SetFocus.Y", na_buf); na_buf[0] = 0;
+    DestroyWindow(na_w[1]); pump(); lg_str("Destroy.Y", na_buf); na_buf[0] = 0;
+    DestroyWindow(na_w[0]); pump();
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1322,6 +1414,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_oben(hi);
     t_verst(hi);
     t_kweg(hi);
+    t_ncact(hi);
     lg_close();
     return 0;
 }

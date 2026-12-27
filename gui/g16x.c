@@ -108,7 +108,7 @@ DWORD API GlobalSize(WORD h);
 DWORD API GlobalLock(WORD h);
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 DWORD API _hread(WORD h, void FAR *p, DWORD n);
 DWORD API _hwrite(WORD h, const void FAR *p, DWORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
@@ -744,7 +744,7 @@ WORD API CloseMetaFile(HDC h)
         WORD f = _lcreat(m->file, 0);
         if (f != 0xFFFF) {
             _hwrite(f, w, (DWORD)m->len * 2);
-            _lclose(f);
+            f_shut(f);
         }
     }
     if (m->file[0])
@@ -772,7 +772,7 @@ WORD API GetMetaFile(LPCSTR name)
         _hread(f, (void FAR *)GlobalLock(g), sz - off);
         ((WORD FAR *)GlobalLock(g))[0] = 2;     /* Datei-Metadatei         */
     }
-    _lclose(f);
+    f_shut(f);
     return g;
 }
 /* Kopie im Speicher (Art 1) oder als Datei (Handle Art 2) */
@@ -795,7 +795,7 @@ WORD API CopyMetaFile(WORD mf, LPCSTR name)
             return 0;
         }
         _hwrite(f, w, n < (DWORD)*(DWORD FAR *)(w + 3) * 2 ? n : (DWORD)*(DWORD FAR *)(w + 3) * 2);
-        _lclose(f);
+        f_shut(f);
         w[0] = 2;
     }
     return c;
@@ -1793,14 +1793,8 @@ WORD API EngineDeleteFont(LPVOID a) { (void)a; return 0; }
 WORD API EngineRealizeFont(LPVOID a, LPVOID b, LPVOID c) { (void)a; (void)b; (void)c; return 0; }
 WORD API EngineGetCharWidth(LPVOID a, WORD b, WORD c, LPVOID d) { (void)a; (void)b; (void)c; (void)d; return 0; }
 WORD API EngineRealizeFontExt(DWORD a, DWORD b, DWORD c, DWORD d) { (void)a; (void)b; (void)c; (void)d; return 0; }
-/* Druckwarteschlange des Spoolers: ohne Drucker */
-short API OpenJob(LPCSTR port, LPCSTR doc, HDC h) { (void)port; (void)doc; (void)h; return -1; }
-short API WriteSpool(short j, LPCSTR d, WORD n) { (void)j; (void)d; (void)n; return -1; }
+/* Druckwarteschlange des Spoolers: OpenJob ... SpoolFile in print.c */
 short API WriteDialog(short j, LPCSTR m, WORD n) { (void)j; (void)m; (void)n; return -1; }
-short API CloseJob(short j) { (void)j; return -1; }
-short API DeleteJob(short j, WORD f) { (void)j; (void)f; return -1; }
-short API StartSpoolPage(short j) { (void)j; return -1; }
-short API EndSpoolPage(short j) { (void)j; return -1; }
 void API Copy(LPVOID s, LPVOID d, WORD n) { fmemmove(d, s, n); }
 
 /* Prioritaetsschlange (GDI-intern, PQ): Paare Marke/Schluessel in einem

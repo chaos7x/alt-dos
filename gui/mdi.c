@@ -16,11 +16,13 @@ BOOL API InsertMenu(HMENU h, WORD pos, WORD fl, WORD id, LPCSTR s);
 WORD API GetMenuState(HMENU h, WORD id, WORD fl);
 HMENU API GetSystemMenu(HWND h, BOOL r);
 BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s);
-BOOL API BringWindowToTop(HWND h);
 WORD API ArrangeIconicWindows(HWND h);
 BOOL API IsIconic(HWND h);
 BOOL API IsZoomed(HWND h);
+BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD f);
 BOOL API MoveWindow(HWND h, short x, short y, short cx, short cy, BOOL rep);
+void minmax(struct wnd FAR *w);         /* user.c: Ergebnis in mmc       */
+extern POINT __far mmc[5];
 void API OffsetRect(LPRECT r, short x, short y);
 HMENU API GetMenu(HWND h);
 BOOL API SetMenu(HWND h, HMENU m);
@@ -86,6 +88,17 @@ int mdi_kid_active(HWND h)
 int mdi_is_kid(HWND h)
 {
     return mdp_kid(h) != 0;
+}
+/* maximiertes Kind nach neuer Clientgroesse: Rahmen und Titel bleiben
+   aus dem Bild (WM_GETMINMAXINFO wie beim Maximieren) - WordPerfect 6.0
+   zeigte sonst einen zweiten Titel */
+static void mdi_fit(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    if (!w)
+        return;
+    minmax(w);
+    MoveWindow(h, mmc[2].x, mmc[2].y, mmc[1].x, mmc[1].y, 1);
 }
 
 /* Maximiertes Kind wie Windows 3.1 (R_MSG MDI3): Systemmenue des Kindes
@@ -205,9 +218,9 @@ static void mdi_act(struct mdi *m, HWND h)
             ow->need_ncpaint = 1, ow->ncsub = 0, pend_any = 1;
             send_msg(o, WM_MDIACTIVATE, 0, MAKELONG(h, o));
         }
-        /* war das alte Kind maximiert, wird es das neue und das alte
-           normal, vor WM_MDIACTIVATE(1) - so gemessen in Windows 3.11
-           (von main; im Programm-Manager gefunden, 26.12.2026) */
+        /* war das alte Kind maximiert, wird es das neue (auch ein noch
+           unsichtbares) und das alte normal, vor WM_MDIACTIVATE(1) - so
+           gemessen in Windows 3.11 mit StarOffice 4.0 */
         if (m->maxed && ow && IsZoomed(o)) {
             ShowWindow(h, 3);
             ShowWindow(o, 4);
@@ -218,7 +231,7 @@ static void mdi_act(struct mdi *m, HWND h)
         send_msg(h, WM_MDIACTIVATE, 1, MAKELONG(h, o));
         mdi_menu(m);
     }
-    BringWindowToTop(h);                        /* USER: Geschwister-Rang */
+    SetWindowPos(h, 0, 0, 0, 0, 0, 0x13);       /* USER: Geschwister-Rang */
     /* Fokus nur, solange nicht ein anderes Programm vorn ist (Windows: nur
        bei aktivem Rahmen): sonst holte ein neues MDI-Kind das Hauptfenster
        nach vorn. Programme legte die Gruppe des Office-Setups an und
@@ -428,20 +441,23 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         if (m)
             m->client = 0;
         return 0;
+    /* Grund wie Windows beim Loeschen, nicht erst in WM_PAINT: OWL
+       (Borland C++ 4.52) behandelt WM_PAINT selbst und reicht nur
+       WM_ERASEBKGND weiter - Dialoge blieben dort stehen              */
     case WM_ERASEBKGND:
+        if (w)
+            dc_rawfill((HDC)wp, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom,
+                       rgb2c(GetSysColor_c(12)));      /* APPWORKSPACE */
         return 1;
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
-        HDC dc = BeginPaint(h, (void FAR *)&ps);
-        if (w)
-            dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom,
-                       rgb2c(GetSysColor_c(12)));      /* APPWORKSPACE */
+        BeginPaint(h, (void FAR *)&ps);
         EndPaint(h, (void FAR *)&ps);
         return 0;
     }
     case WM_SIZE:
         if (m && m->maxed && m->act)
-            MoveWindow(m->act, 0, 0, LOWORD(lp), HIWORD(lp), 1);
+            mdi_fit(m->act);
         mdi_calcscroll(h);
         return 0;
     case WM_MDICREATE: {
@@ -459,27 +475,45 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         for (i = 0; i < NMDIC; i++)
             if (m->kid[i] && wptr(m->kid[i]))
                 n++;
-        if (x == (short)0x8000 || cx == (short)0x8000) {
+        /* Breite und Hoehe je fuer sich, auch 0 = Vorgabe (wie Windows; die
+           Visual Workbench von Visual C++ 1.5 gibt nur cy = 8000h) */
+        if (x == (short)0x8000 || cx == (short)0x8000 || cy == (short)0x8000 ||
+            !cx || !cy) {
             struct wnd FAR *cw = w;
             short W = cw ? cw->cr.right - cw->cr.left : 400;
             short H = cw ? cw->cr.bottom - cw->cr.top : 300;
             if (x == (short)0x8000) { x = (n % 6) * (CAPH + 4); y = x; }
-            if (cx == (short)0x8000) { cx = W * 2 / 3; cy = H * 2 / 3; }
+            if (cx == (short)0x8000 || !cx) cx = W * 2 / 3;
+            if (cy == (short)0x8000 || !cy) cy = H * 2 / 3;
         }
         for (i = 0; i < NMDIC && m->kid[i] && wptr(m->kid[i]); i++)
             ;
         if (i == NMDIC)
             return 0;
+        /* MDIS_ALLCHILDSTYLES (Bit 0 des Clients): der Stil gilt, wie er ist,
+           und ohne WS_VISIBLE wird das Kind weder gezeigt noch aktiviert -
+           das macht das Programm selbst (StarOffice 4.0; vorher bekam sein
+           halb angelegtes Fensterobjekt WM_MDIACTIVATE und stuerzte ab) */
         k = CreateWindowEx(0, cls, tit,
+                           w && (w->style & 1) ? st | 0x44000000UL :
                            st | 0x40000000UL | 0x00C00000UL | 0x00080000UL |
                            0x00040000UL | 0x00020000UL | 0x00010000UL,
                            x, y, cx, cy, h, m->first + i, own, (LPVOID)lp);
         if (!k)
             return 0;
         m->kid[i] = k;
+        if (w && (w->style & 1) && !(st & 0x10000000UL)) {
+            mdi_menu(m);
+            return k;
+        }
         if (st & 0x01000000UL)                  /* WS_MAXIMIZE: gilt als */
             m->maxed = 1;                       /* maximiert (Windows)   */
-        ShowWindow(k, m->maxed ? 3 : 1);        /* MULTIPAD: bleibt maximiert */
+        else if (m->maxed) {                    /* ohne: das alte Kind    */
+            m->maxed = 0;                       /* geht zurueck wie in    */
+            if (m->act && IsZoomed(m->act))     /* Windows (R_MSG MDI3)   */
+                ShowWindow(m->act, 4);
+        }
+        ShowWindow(k, m->maxed ? 3 : 1);
         mdi_act(m, k);
         mdi_menu(m);
         mdi_calcscroll(h);

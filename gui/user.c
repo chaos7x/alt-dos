@@ -60,6 +60,7 @@ struct wcls {
     WORD cursor;                /* hCursor aus WNDCLASS (cursor.c)  */
     WORD cbcls;                 /* cbClsExtra                       */
     BYTE cx[CXN];               /* Klassenbytes (Get/SetClassWord >= 0) */
+    char mname[32];             /* Menuename als Text (cls_menu)         */
 };
 static struct wcls FAR *cl;     /* cl_n Plaetze in eigenem Segment (DGROUP voll) */
 static short cl_n = NCLS;
@@ -202,12 +203,12 @@ static void nc_calc(struct wnd FAR *w, RECT FAR *r)
    fensters), DefWindowProc rechnet nach dem Stil. PowerPoint 4 nimmt den
    Rahmen seiner angedockten Symbolleisten so weg - ohne die Frage
    schrumpften Leiste und Halter gegenseitig, bis der Stapel ueberlief */
-static RECT __far ncq;
 static void calc_client(struct wnd FAR *w)
 {
     HWND h = HW(w - ww);
     struct wnd FAR *p;
     short ox, oy;
+    RECT ncq;                           /* auf dem Stapel wie Windows    */
     win_gen++;
     /* eigene Prozedur der GUI, oder aus der Hauptschleife (Ziehen mit der
        Maus, cur_task < 0): dort stellte send_msg die Frage nur in die
@@ -281,24 +282,27 @@ void clip_sub(struct clip FAR *c, const RECT FAR *s)
 }
 
 void clip_and(struct clip FAR *c, const RECT FAR *r);
+static HWND cc_over;            /* WS_CLIPCHILDREN, aber zu viele Kinder: der
+                                   Grund lief ueber ihre Raender (BeginPaint
+                                   zeichnet sie neu) */
 
 /* Suchen in der Fenstertabelle (286: Schleife in C kostete je Platz das
    Fuenffache): wkid = naechstes Kind von me ab Platz i, wup = naechstes
    sichtbares Fenster mit Rang ueber z; ww_top, wenn keins mehr da ist.
-   Versatz von used 0, visible 1, parent 6, z 82, Groesse 116 fest im Code */
+   Versatz von used 0, visible 1, parent 6, z 82, Groesse 118 fest im Code */
 #define OFS(m) ((WORD)&((struct wnd *)0)->m)
-typedef char wnd_ofs_ok[sizeof(struct wnd) == 116 && OFS(used) == 0 && OFS(visible) == 1 &&
+typedef char wnd_ofs_ok[sizeof(struct wnd) == 118 && OFS(used) == 0 && OFS(visible) == 1 &&
                         OFS(parent) == 6 && OFS(z) == 82 ? 1 : -1];
 WORD wscan_kid(struct wnd FAR *w, HWND me, WORD n);     /* -> uebrige Plaetze */
 #pragma aux wscan_kid = "jcxz e" \
     "l: cmp es:[bx+6],ax" "jne x" "cmp byte ptr es:[bx],0" "jne e" \
-    "x: add bx,116" "loop l" "e:" \
+    "x: add bx,118" "loop l" "e:" \
     parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 WORD wscan_up(struct wnd FAR *w, WORD z, WORD n);
 #pragma aux wscan_up = "jcxz e" \
     "l: cmp es:[bx+82],ax" "jbe x" "cmp byte ptr es:[bx],0" "je x" \
     "cmp byte ptr es:[bx+1],0" "jne e" \
-    "x: add bx,116" "loop l" "e:" \
+    "x: add bx,118" "loop l" "e:" \
     parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 static short wkid(HWND me, short i)
 {
@@ -418,10 +422,14 @@ void clip_window(HWND h, int client, struct clip FAR *c)
             if (j == k.n)
                 continue;
             clip_sub((struct clip FAR *)&k, &q);
-            if (k.n >= NCLIP)
+            if (k.n >= NCLIP) {
+                cc_over = me;           /* zeichnet ueber die Kinder     */
                 return;
+            }
         }
         fmemcpy(c, &k, 2 + k.n * sizeof(RECT));
+        if (cc_over == me)
+            cc_over = 0;
     }
 }
 
@@ -727,6 +735,29 @@ static void sb_touch(struct wnd FAR *w, const RECT FAR *r)   /* r: Bildschirm */
         sb_drop();
 }
 
+/* WM_NCPAINT ans Programm (sized Bit 1: liegt schon in der Schlange) */
+static void nc_post(struct wnd FAR *w)
+{
+    if (!(w->sized & 2) && w->task >= 0 && !gui_code(SELOF((void FAR *)w->proc))) {
+        w->sized |= 2;
+        post_msg(HW(w - ww), 0x0085, 1, 0);
+    }
+}
+/* Rand, den nur das Programm kennt (WM_NCCALCSIZE liess mehr oder weniger
+   uebrig als der Stil): StarOffice 4.0 zeichnet so Rahmen und kleinen Titel
+   seiner schwebenden Fenster */
+static int nc_own(struct wnd FAR *w)
+{
+    RECT r;
+    if (w->style & WS_MINIMIZE)
+        return 0;
+    r = w->wr;
+    nc_calc(w, &r);
+    return r.top != w->cr.top || r.left != w->cr.left ||
+           r.right != w->cr.right || r.bottom != w->cr.bottom;
+}
+
+short API ExcludeClipRect(HDC h, short l, short t, short r, short b);
 static void nc_paint(struct wnd FAR *w)
 {
     HDC dc;
@@ -740,13 +771,20 @@ static void nc_paint(struct wnd FAR *w)
     else if ((w->style & WS_CHILD) || (w->sized & NCA))
         act = (w->sized & NCA_ON) != 0;
     if (!w->visible || !b && (w->style & WS_CAPTION) != WS_CAPTION &&
-        !(w->style & (WS_VSCROLL | WS_HSCROLL)))
+        !(w->style & (WS_VSCROLL | WS_HSCROLL))) {
+        if (w->visible && nc_own(w))
+            nc_post(w);
         return;
+    }
     dc = dc_get(HW(w - ww), 0, 0);
     if (!dc)
         return;
     if (nc_clip)                                /* nur der aufgedeckte Teil */
         dc_clip_update(dc, nc_clip);
+    /* eigener Rand: unserer darf nicht in den Arbeitsbereich ragen (niedrige
+       Titelleiste der Werkzeugleiste von App Studio, Visual C++ 1.5) */
+    if (nc_own(w))
+        ExcludeClipRect(dc, w->cr.left - l, w->cr.top - t, w->cr.right - l, w->cr.bottom - t);
     if (sb_cls(w))
         sb_take(w);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
@@ -835,17 +873,22 @@ static void nc_paint(struct wnd FAR *w)
     dc_release(dc);
     /* Kindfenster mit Titelleiste und eigener Prozedur: danach wie Windows
        WM_NCPAINT ans Programm - Access zeichnet so die kleinen Titel
-       seiner Feldlisten (sized Bit 1: liegt schon in der Schlange) */
-    if ((w->style & (WS_CHILD | WS_CAPTION)) == (WS_CHILD | WS_CAPTION) &&
-        !(w->sized & 2) && w->task >= 0 && !gui_code(SELOF((void FAR *)w->proc))) {
-        w->sized |= 2;
-        post_msg(HW(w - ww), 0x0085, 1, 0);
-    }
+       seiner Feldlisten */
+    if ((w->style & (WS_CHILD | WS_CAPTION)) == (WS_CHILD | WS_CAPTION) || nc_own(w))
+        nc_post(w);
 }
 
 /* ---- Fensterverwaltung --------------------------------------------- */
 static int task_win(struct wnd FAR *w) { return w->task; }
 short API GetClipBox(HDC h, LPRECT r);
+/* Eingebaute Fenster, die Code des Programms rufen (Dialog -> Dialog-
+   prozedur, DDEML -> Rueckruf): aus einer anderen Task nur mit Task-
+   wechsel, der Code des Programms nimmt DS = SS (StarOffice 4.0 stuerzte
+   ab, WPWPRINT von WordPerfect 6.0 druckte nie) */
+static int own_only(struct wnd FAR *w)
+{
+    return (w->cls == 6 || w->cls == 13) && w->task >= 0 && w->task != cur_task;
+}
 
 static void inval_kids(struct wnd FAR *w, const RECT FAR *s);
 /* Rahmen nur im Bildschirmbereich s neu (wartet schon ein ganzer: der) */
@@ -1139,8 +1182,8 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
 /* Minimieren (st 1), Maximieren (2), Wiederherstellen (0). Oberste
    Fenster auf dem Bildschirm, Kinder (MDI) im Client des Elternfensters;
    Symbole unten in Reihen zu ICW x ICH. */
-static void minmax(struct wnd FAR *w);
-static POINT __far mmc[5];              /* Ergebnis von minmax (mm_h)    */
+void minmax(struct wnd FAR *w);
+POINT __far mmc[5];              /* Ergebnis von minmax (mm_h)    */
 static void focus_to(HWND h);
 static void activate(HWND h);
 static void activate_next(void);
@@ -1239,7 +1282,7 @@ static void wnd_state(struct wnd FAR *w, int st)
         w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
         invalidate(w, 0, 1);
         /* SW_SHOWMAXIMIZED aktiviert auch (R_IPC "Cbt.Maximize") */
-        if (((cur == 1) || (st == 2 && cmd == 3)) && top && !no_act(w))
+        if (((cur == 1 && cmd != 4) || (st == 2 && cmd == 3)) && top && !no_act(w))
             activate(h);
         wpos_msg(h, 0x0047, st == 1 ? 0x0130 : cur == 1 ? 0x0120 : 0x0024);
         if ((w = wptr(h)) == 0)
@@ -1300,7 +1343,7 @@ static void act_msg(HWND h, WORD m, WORD wp, DWORD lp)
     struct wnd FAR *w = wptr(h);
     if (!w)
         return;
-    if (w->internal || (cur_task >= 0 && task_win(w) == cur_task))
+    if ((w->internal && !own_only(w)) || (cur_task >= 0 && task_win(w) == cur_task))
         send_msg(h, m, wp, lp);
     else
         post_msg(h, m, wp, lp);
@@ -1448,7 +1491,9 @@ static void activate(HWND h)
         dlg_keep(oh, focus);
         o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
         o->sized &= ~NCA;
-        act_msg(oh, 0x0086, 0, 0);                  /* WM_NCACTIVATE */
+        /* WM_NCACTIVATE: lParam = das andere Fenster, oben dessen Task,
+           wenn es eine fremde ist (R_MSG "USER.NcAct") */
+        act_msg(oh, 0x0086, 0, MAKELONG(h, ot != nt ? nt + 1 : 0));
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
     }
     if (!o || ot != nt) {
@@ -1483,7 +1528,7 @@ static void activate(HWND h)
     }
     if ((w = wptr(h)) != 0)
         w->sized &= ~NCA;
-    act_msg(h, 0x0086, 1, 0);
+    act_msg(h, 0x0086, 1, MAKELONG(oh, oh && ot != nt ? ot + 1 : 0));
     act_msg(h, WM_ACTIVATE, 1, MAKELONG(oh, 0));
     if (scr_palette())                  /* nur auf Palettengeraeten, wie */
         act_msg(h, 0x030F, 0, 0);       /* Windows (WM_QUERYNEWPALETTE)  */
@@ -1548,7 +1593,7 @@ void user_task_end(int t)
         }
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
-            cl[i].used = 0;
+            cl[i].used = 0, dc_cls_drop(i + 1);
     menu_task_end(t);
     if (sb_h && !wptr(sb_h))            /* sein Menue war noch offen      */
         sb_drop();
@@ -1607,9 +1652,10 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     /* eingebaute Fenster direkt - ausser ein Programm hat die Prozedur
        ersetzt (PowerPoint unterklasst den MDI-Client): die laeuft nur im
        Task des Programms */
-    if ((w->internal && gui_code(SELOF((void FAR *)w->proc))) || task_win(w) == t)
-        return call_proc(w, w->proc, h, m, wp, lp);
     o = task_win(w);
+    if ((w->internal && gui_code(SELOF((void FAR *)w->proc)) &&
+         (t < 0 || !own_only(w))) || o == t)
+        return call_proc(w, w->proc, h, m, wp, lp);
     if (t < 0 || o < 0 || !wt[o].used) {
         post_msg(h, m, wp, lp);
         return 0;
@@ -1699,15 +1745,9 @@ static void proc_sent(int t)
     k->in_s = os; k->in_d = od; k->wait_reply = wr;
 }
 
-static DWORD tick32;
-static WORD tick_last;
-static DWORD ticks(void)
-{
-    WORD n = DosQTicks();
-    tick32 += (WORD)(n - tick_last);
-    tick_last = n;
-    return tick32;                      /* 100 Hz                        */
-}
+#define ticks()     mm_ticks()          /* 100 Hz, mmsystem.c             */
+DWORD mm_ticks(void);
+DWORD mm_tick0(void);                   /* Stand des letzten Aufrufs     */
 
 static POINT mpos;
 static DWORD key_tlast;                 /* Zeit der letzten Tastennachricht */
@@ -1855,7 +1895,7 @@ int timer_due_peek(int t)
     for (i = 0; i < tm_hi; i++)
         if (tm[i].ms && tm[i].task == t) {
             if (!got) {                 /* Stand vom Anfang der Runde     */
-                now = tick32;
+                now = mm_tick0();
                 got = 1;
             }
             if ((long)(now - tm[i].due) >= 0)
@@ -1902,7 +1942,6 @@ static BYTE mc_act;                     /* danach erst aktivieren         */
 static BYTE mc_ht = 1;                  /* Trefferzone: 1 HTCLIENT, 6/7   */
                                         /* Bildlaufleiste (WM_xSCROLL)    */
 static HWND mm_req, mm_h;               /* MINMAXINFO angefragt / gilt   */
-static POINT __far mmi[5];              /* MINMAXINFO (Puffer fuer Prog.) */
 
 /* interne Trefferstelle (HTSIZE | Kanten) -> HT* von Windows */
 static WORD ht_win(short ht)
@@ -1915,12 +1954,13 @@ static WORD ht_win(short ht)
 }
 /* Vorgaben wie Windows, dann WM_GETMINMAXINFO an das Fenster (nur im
    eigenen Task); Ergebnis in mmc */
-static void minmax(struct wnd FAR *w)
+void minmax(struct wnd FAR *w)
 {
     struct wnd FAR *p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
     short b = p ? wnd_border(w) : 0;
     short pw = p ? p->cr.right - p->cr.left : SCR_W;
     short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
+    POINT mmi[5];                       /* MINMAXINFO (Stapel, Windows)  */
     mmi[0].x = mmi[0].y = 0;
     mmi[1].x = pw + 2 * b; mmi[1].y = ph + 2 * b;       /* MaxSize       */
     mmi[2].x = mmi[2].y = -b;                           /* MaxPosition   */
@@ -2471,7 +2511,6 @@ static void sb_down(struct wnd FAR *w, int v, short x, short y, int ctl)
     sb_post();
     sbm.next = 0;
 }
-static DWORD ticks(void);
 static int sb_mouse(short x, short y, BYTE btn, int moved)
 {
     struct wnd FAR *w = wptr(sbm.h);
@@ -2930,7 +2969,7 @@ static void mod_sync(HWND h, WORD sh)
    uebersetzt hat (Kuerzel); key_room laesst hoechstens 14 in die
    Schlange. */
 #define NPCH 32
-static struct { HWND h; BYTE scn, ch; WORD m; DWORD time; } __far pch[NPCH];
+static struct { HWND h; BYTE scn, ch; WORD m; DWORD time; BYTE neu; } __far pch[NPCH];
 static BYTE pch_n;
 static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
 {
@@ -2944,6 +2983,7 @@ static void key_char(HWND h, WORD m, BYTE ch, DWORD lp)
     pch[pch_n].scn = (BYTE)(lp >> 16);
     pch[pch_n].ch = ch;
     pch[pch_n].m = m;
+    pch[pch_n].neu = 1;
     pch[pch_n].time = key_tlast;        /* Zeit der WM_KEYDOWN davor     */
     pch_n = (BYTE)((pch_n + 1) % NPCH);
 }
@@ -3515,7 +3555,7 @@ WORD API RegisterClass(void FAR *wcp)
        lokalen Klassen von Windows */
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && !fstricmp(cl[i].name, nm) &&
-            cl[i].hinst > NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
+            cl[i].hinst > HM1 + NMOD && mod_of_inst(cl[i].hinst) < 0 && !px_is_inst(cl[i].hinst))
             cl[i].used = 0;                     /* Besitzer ist weg       */
     for (i = 0; i < cl_n; i++)          /* wie Windows 3.1: lokale Klassen
                                            je Modul, gleicher Name nur mit
@@ -3536,6 +3576,7 @@ WORD API RegisterClass(void FAR *wcp)
             return 0;
         }
     }
+    dc_cls_drop(i + 1);
     cl[i].used = 1;
     cl[i].internal = 0;
     cl[i].style = *(WORD FAR *)p;
@@ -3549,7 +3590,7 @@ WORD API RegisterClass(void FAR *wcp)
        blieb im Arbeitsbereich der Groessenpfeil vom Rand stehen */
     if (!cl[i].cursor && px_is_inst(cl[i].hinst))
         cl[i].cursor = cursor_sys(0);
-    cl[i].menu = *(LPCSTR FAR *)(p + 18);
+    cl[i].menu = cls_menu(*(LPCSTR FAR *)(p + 18), cl[i].mname, sizeof(cl[i].mname));
     cl[i].cbcls = *(WORD FAR *)(p + 6);
     fmemset(cl[i].cx, 0, CXN);
     fstrncpy(cl[i].name, nm, sizeof(cl[i].name));
@@ -3669,17 +3710,15 @@ static void wx_set(struct wnd FAR *w, short i, short n, DWORD v)
         *wxb(w, i + k) = (BYTE)v;
 }
 
-/* CREATESTRUCT je Verschachtelungstiefe: ein Programm kann waehrend
-   WM_NCCREATE/WM_CREATE weitere Fenster anlegen, und andere Tasks laufen
-   dabei an (WordPerfect 6.0: MFWIN20 legt seine Fenster an, waehrend
-   WPWIN60 in WM_NCCREATE steckt). In Windows liegt die Struktur auf dem
-   Stapel des Aufrufers - mit einer einzigen gemeinsamen sah WPWIN60
-   danach lpCreateParams von MFWIN20 */
-#define NCRS 8
+/* CREATESTRUCT liegt wie in Windows auf dem Stapel des Aufrufers: ein
+   Programm kann waehrend WM_NCCREATE/WM_CREATE weitere Fenster anlegen, und
+   andere Tasks laufen dabei an (WordPerfect 6.0: WPWIN60 sah lpCreateParams
+   von MFWIN20). Die Visual Workbench von Visual C++ 1.5 nimmt sogar nur den
+   Offset aus lParam und liest ueber DS (= SS). Dasselbe gilt fuer die
+   Strukturen der anderen Nachrichten (WM_NCCALCSIZE, WM_GETMINMAXINFO,
+   WM_WINDOWPOS*, WM_DRAWITEM ...) */
 struct crs { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
              LPCSTR name, cls; DWORD exstyle; };
-static struct crs __far csv[NCRS];
-static BYTE cs_dep;
 static short cascade;
 short API GetSystemMetrics(short i);
 
@@ -3690,14 +3729,9 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                         short x, short y, short cx, short cy, HWND parent,
                         HMENU menu, WORD hinst, LPVOID param)
 {
-    HWND h;
-    BYTE d = cs_dep < NCRS - 1 ? cs_dep + 1 : NCRS - 1;
-    BYTE o = cs_dep;
-    cs_dep = d;
-    h = cw_body(&csv[d], ex, cname, title, style, x, y, cx, cy, parent,
-                menu, hinst, param);
-    cs_dep = o;
-    return h;
+    struct crs cs;
+    return cw_body((struct crs FAR *)&cs, ex, cname, title, style, x, y, cx, cy,
+                   parent, menu, hinst, param);
 }
 static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
                     DWORD style, short x, short y, short cx, short cy,
@@ -3714,6 +3748,11 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
             glogn("  Atom ", OFFOF(cname));
         return 0;
     }
+    /* wie Windows: ohne gueltiges Elternfenster keins. Das neue Fenster
+       bekam sonst womoeglich den Platz des zerstoerten und war sein eigenes
+       Elternfenster - children_move lief endlos (Setup von Lotus 1-2-3) */
+    if (parent && !wptr(parent))
+        return 0;
     for (i = 0; i < ww_top && ww[i].used; i++)
         ;
     if (i >= ww_n && !w_grow())
@@ -3735,6 +3774,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     w->internal = cl[c].internal;
     w->proc = cl[c].proc;
     w->hinst = cl[c].internal ? gui_ds : hinst;
+    w->uhinst = hinst;
     w->task = cur_task;
     w->enabled = !(style & WS_DISABLED);
     w->id = menu;
@@ -3858,6 +3898,7 @@ BOOL API ShowWindow(HWND h, short cmd)
 {
     struct wnd FAR *w = wptr(h);
     BYTE was, nr = sw_nored;                    /* nur dieser Aufruf     */
+    BYTE rst;                                   /* Wiederherstellen      */
     sw_nored = 0;
     if (w16_trace == 2) {                       /* Vollspur: Fenster, Art */
         static const char __far t1[] = "SW ", t2[] = " c ";
@@ -3880,8 +3921,11 @@ BOOL API ShowWindow(HWND h, short cmd)
                          || s0 == 7 || s0 == 8))
             cmd = s0 == 10 ? 1 : s0;
     }
-    if ((cmd == 2 || cmd == 6 || cmd == 7 || cmd == 3 || cmd == 9 ||
-         (cmd == 1 && (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was)) &&
+    /* SW_SHOWNORMAL und SW_SHOWNOACTIVATE stellen wie in Windows auch ein
+       Symbol oder maximiertes Fenster wieder her (R_MSG MDI3.vornmax) */
+    rst = cmd == 9 || ((cmd == 1 || cmd == 4) &&
+                       (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was);
+    if ((cmd == 2 || cmd == 6 || cmd == 7 || cmd == 3 || rst) &&
         hook_cbt(1, h, (DWORD)cmd))             /* HCBT_MINMAX           */
         return was;
     if ((w = wptr(h)) == 0)
@@ -3893,7 +3937,7 @@ BOOL API ShowWindow(HWND h, short cmd)
         wnd_state(w, 1);
     else if (cmd == 3)                          /* SW_MAXIMIZE          */
         wnd_state(w, 2);
-    else if (cmd == 9 || (cmd == 1 && (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) && was))
+    else if (rst)
         wnd_state(w, 0);                        /* SW_RESTORE           */
     ws_cmd = 0;
     if ((w = wptr(h)) == 0)
@@ -4086,6 +4130,7 @@ static void dw_free(HWND h)
     if (sb_h == h)                      /* Lauf ueber alle Fenster)       */
         sb_drop();
     q_purge(h);
+    w_settext(w, 0);                    /* langer Text: eigenes Segment  */
     w->used = 0, cw_gen++;
     dc_own_drop(h);
     prop_drop(h);
@@ -4429,7 +4474,11 @@ int user_busy(void)
     return 0;
 }
 
-/* Klasse mit CS_OWNDC (20h) oder CS_CLASSDC (40h, hier je Fenster) */
+/* Klasse mit CS_OWNDC (20h) oder CS_CLASSDC (40h: Klasse + 1 dazu) */
+static WORD cc_of(struct wnd FAR *w)
+{
+    return cl[w->cls - 1].style & 0x20 ? 0 : w->cls;
+}
 static int own_dc(struct wnd FAR *w)
 {
     return w->cls && (cl[w->cls - 1].style & 0x60);
@@ -4452,7 +4501,7 @@ static void erase_now(void)
         if (!w->used || !w->visible || !w->erase || !w->need_paint || !vis_all(w) ||
             !(w->internal || (cur_task >= 0 && task_win(w) == cur_task)))
             continue;
-        dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
+        dc = own_dc(w) ? dc_own(h, 1, cc_of(w)) : dc_get(h, 1, 1);
         if (!dc)
             continue;
         s = w->upd;
@@ -4480,7 +4529,7 @@ HDC API BeginPaint(HWND h, void FAR *pv)
         sb_take(w);
     if (h == ct_h)                      /* Schreibmarke weg wie Windows   */
         caret_paint(0);
-    dc = own_dc(w) ? dc_own(h, 1) : dc_get(h, 1, 1);
+    dc = own_dc(w) ? dc_own(h, 1, cc_of(w)) : dc_get(h, 1, 1);
     if (dc)
         paint_open++;
     u = w->upd;
@@ -4503,7 +4552,7 @@ HDC API BeginPaint(HWND h, void FAR *pv)
     }
     /* das Elternfenster zeichnet ueber seine Kinder (kein Ausschneiden
        wie ohne WS_CLIPCHILDREN): betroffene Kinder danach neu */
-    if (u.left < u.right && !(w->style & WS_CLIPCHILDREN)) {
+    if (u.left < u.right && (!(w->style & WS_CLIPCHILDREN) || h == cc_over)) {
         RECT s = u;                     /* (mit WS_CLIPCHILDREN nicht)    */
         s.left += w->cr.left; s.right += w->cr.left;
         s.top += w->cr.top; s.bottom += w->cr.top;
@@ -4526,7 +4575,7 @@ BOOL API EndPaint(HWND h, void FAR *pv)
 HDC API GetDC(HWND h)
 {
     struct wnd FAR *w = wptr(h);
-    return w && own_dc(w) ? dc_own(h, 0) : dc_get(h, 1, 0);
+    return w && own_dc(w) ? dc_own(h, 0, cc_of(w)) : dc_get(h, 1, 0);
 }
 HDC API GetWindowDC(HWND h)
 {
@@ -4549,126 +4598,7 @@ short API FrameRect(HDC dc, const RECT FAR *r, HBRUSH b)
     q = *r; q.left = q.right - 1; dc_fillrect(dc, &q, b);
     return 1;
 }
-/* DrawText wie Windows 3.1: mit der Schrift des DC gemessen, mehrere
-   Zeilen (CR/LF), DT_WORDBREAK bricht an Leerzeichen um, DT_CALCRECT
-   liefert Breite und Hoehe aller Zeilen (Word baut seine Meldungen damit
-   - vorher immer eine Zeile, die Meldung ragte ueber den Bildschirm),
-   '&' unterstreicht den naechsten Buchstaben (ausser DT_NOPREFIX),
-   Tabulatoren (DT_EXPANDTABS) auf 8 Zeichen */
-DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
-BOOL  API GetTextMetrics(HDC h, void FAR *tm);
-DWORD API MoveTo(HDC h, short x, short y);
-BOOL  API LineTo(HDC h, short x, short y);
-#define DTL_MAX 160
-DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs);
-static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
-{
-    short i, k = 0;
-    *ul = -1;
-    for (i = 0; i < n && k < DTL_MAX - 8; i++) {
-        char c = s[i];
-        if (c == '&' && !(fmt & 0x800)) {
-            if (i + 1 < n && s[i + 1] == '&') { o[k++] = '&'; i++; }
-            else *ul = k;
-            continue;
-        }
-        o[k++] = c;
-    }
-    return k;
-}
-/* Breite einer Zeile; tw > 0: Tabulatoren alle tw Punkte */
-static short dt_ext(HDC dc, LPCSTR s, short n, short tw)
-{
-    return LOWORD(tw ? GetTabbedTextExtent(dc, s, n, 1, (short FAR *)&tw) : GetTextExtent(dc, s, n));
-}
-/* Zeile ausgeben, Stuecke zwischen Tabulatoren je einzeln (beschnitten) */
-static void dt_out(HDC dc, short x, short y, LPCSTR s, short n, short tw, WORD opt, LPRECT r)
-{
-    short a = 0, i;
-    for (i = 0; i <= n; i++)
-        if (i == n || (tw && s[i] == '\t')) {
-            if (i > a)
-                ExtTextOut(dc, x + dt_ext(dc, s, a, tw), y, opt, r, s + a, i - a, 0);
-            a = i + 1;
-        }
-}
-/* DrawText wie Windows 3.1 (R_TXT): DT_EXPANDTABS alle 8 (DT_TABSTOP:
-   Hochbyte) mittlere Zeichenbreiten. DT_WORDBREAK: passt das Leerzeichen
-   am Umbruch noch in die Zeile, gehoert es zu ihr, sonst beginnt die
-   naechste Zeile damit (DT_CALCRECT zaehlt es dann trotzdem zur Breite);
-   ein zu langes Wort wird nicht geteilt. Zentriert wird abgerundet. */
-short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
-{
-    char lb[DTL_MAX];
-    short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0, tw = 0;
-    BYTE single, wrap;
-    if (fmt & 0x80) {                           /* DT_TABSTOP: Hochbyte  */
-        tw = fmt >> 8;                          /* = Zeichen je Stopp     */
-        fmt &= 0xFF;
-    }
-    single = (fmt & 0x20) != 0;
-    wrap = (fmt & 0x10) && !single;
-    if (n < 0)
-        n = fstrlen(s);
-    GetTextMetrics(dc, (void FAR *)tm);
-    if (fmt & 0x40)                             /* DT_EXPANDTABS         */
-        tw = (tw ? tw : 8) * tm[5];
-    else
-        tw = 0;
-    lh = tm[0] + ((fmt & 0x200) ? tm[4] : 0);  /* DT_EXTERNALLEADING */
-    y = r->top;
-    if (single) {                               /* senkrecht nur so      */
-        if (fmt & 4) y = (r->top + r->bottom - lh) / 2;
-        else if (fmt & 8) y = r->bottom - lh;
-    }
-    do {
-        short len = 0, br = -1, k, ul, w, x, spc = 0;
-        if (single)
-            len = n;
-        else {
-            while (len < n && s[len] != '\r' && s[len] != '\n') {
-                if (wrap && len && dt_ext(dc, s, len + 1, tw) > maxw) {
-                    if (s[len] == ' ') {        /* passt nicht: naechste */
-                        spc = LOWORD(GetTextExtent(dc, " ", 1));
-                        break;                  /* Zeile beginnt damit   */
-                    }
-                    if (br > 0) {
-                        len = br + 1;           /* mit dem Leerzeichen   */
-                        break;
-                    }
-                }
-                if (s[len] == ' ')
-                    br = len;
-                len++;
-            }
-        }
-        k = dt_line(s, len, fmt, (char FAR *)lb, (short FAR *)&ul);
-        w = dt_ext(dc, (LPCSTR)lb, k, tw);
-        if (w + spc > wmax)
-            wmax = w + spc;
-        if (!(fmt & 0x400)) {
-            x = (fmt & 1) ? (r->left + r->right - w) >> 1 : (fmt & 2) ? r->right - w : r->left;
-            dt_out(dc, x, y, (LPCSTR)lb, k, tw, (fmt & 0x100) ? 0 : 4, r);
-            if (ul >= 0 && ul < k) {
-                short u0 = x + dt_ext(dc, (LPCSTR)lb, ul, tw);
-                short u1 = x + dt_ext(dc, (LPCSTR)lb, ul + 1, tw);
-                MoveTo(dc, u0, y + tm[1] + 1);
-                LineTo(dc, u1, y + tm[1] + 1);
-            }
-        }
-        y += lh;
-        total += lh;
-        s += len; n -= len;
-        if (n && *s == '\r') { s++; n--; }
-        if (n && *s == '\n') { s++; n--; }
-    } while (n > 0 && !single);
-    if (fmt & 0x400) {                          /* DT_CALCRECT           */
-        r->right = r->left + wmax;              /* breiteste Zeile       */
-        r->bottom = r->top + total;
-    }
-    return total;
-}
-
+/* DrawText: user2.c (dieses Segment ist fast voll) */
 DWORD API GetSysColor(short i) { return GetSysColor_c(i); }
 
 /* Systempalette geaendert (pal.c): WM_PALETTECHANGED (0311h) an die
@@ -5160,7 +5090,10 @@ BOOL API TranslateMessage(const MSG FAR *m)
     struct wtask *q;
     if (!m || (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN) || cur_task < 0)
         return 0;
-    for (i = 0; i < NPCH; i++) {                /* genau diese Taste      */
+    /* genau diese Taste - auch ein zweites Mal: Windows legt bei jedem
+       Aufruf ein Zeichen an (die Oberflaeche von Borland C++ 4.52 ruft
+       zweimal, vorher blieb Alt+Buchstabe ohne Menue)                   */
+    for (i = 0; i < NPCH; i++) {
         k = (pch_n + i) % NPCH;
         if (pch[k].h && pch[k].h == m->hwnd && pch[k].time == m->time &&
             pch[k].scn == (BYTE)(m->lParam >> 16))
@@ -5169,12 +5102,12 @@ BOOL API TranslateMessage(const MSG FAR *m)
     if (i == NPCH)                      /* selbst gebaute MSG: die aelteste */
         for (i = 0; i < NPCH; i++) {    /* gleiche Taste                    */
             k = (pch_n + i) % NPCH;
-            if (pch[k].h && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
+            if (pch[k].neu && pch[k].h == m->hwnd && pch[k].scn == (BYTE)(m->lParam >> 16))
                 break;
         }
     if (i == NPCH)
         return 0;
-    pch[k].h = 0;
+    pch[k].neu = 0;
     q = &wt[cur_task];
     if ((WORD)(q->qt + 1) % NQ == q->qh)
         return 0;
@@ -5294,13 +5227,6 @@ LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return send_msg(h, m, wp, lp);
 }
-void API PostQuitMessage(short code)
-{
-    if (cur_task >= 0) {
-        wt[cur_task].quit = 1;
-        wt[cur_task].quitcode = code;
-    }
-}
 
 
 /* Klasse nach Name (GetClassInfo, Excel/Word fragen ihre eigenen und die
@@ -5329,25 +5255,7 @@ WORD API GetWindowTask(HWND h)
     struct wnd FAR *w = wptr(h);
     return w && w->task >= 0 ? w->task + 1 : 0;
 }
-/* warten, bis eine Nachricht da ist (ohne sie zu nehmen) */
-void API WaitMessage(void)
-{
-    static MSG wm_tmp;
-    user_get_msg(&wm_tmp, 0, 0, 0, 0, 1);
-}
-/* Bits wie GetQueueStatus: Hochwort = was in der Schlange liegt; ohne
-   eigene Buchfuehrung je Art: liegt etwas an, alle erfragten Bits */
-DWORD API GetQueueStatus(WORD fl)
-{
-    static MSG qs_tmp;
-    int t = cur_task;
-    if (t < 0)
-        return 0;
-    if (wt[t].qh != wt[t].qt || user_task_has_work(t))
-        return ((DWORD)fl << 16) | fl;
-    (void)qs_tmp;
-    return 0;
-}
+/* PostQuitMessage, WaitMessage, GetQueueStatus: user2.c (Platz) */
 void MessageBeep_c(void) { fapi_call(NKD_BEEP, 880, 80, 0); }
 void API MessageBeep(WORD t) { mm_beep(t); }
 
@@ -5503,15 +5411,10 @@ void wnd_raise(HWND h)
 BOOL API BringWindowToTop(HWND h)
 {
     struct wnd FAR *w = wptr(h);
-    if (w && (w->style & WS_CHILD)) {           /* nur unter Geschwistern */
-        zl_front(w);
-        if (w->z != zmax) {
-            w->z = ++zmax; win_gen++;
-            if (w->visible)
-                self_new(w);
-        }
-        return 1;
-    }
+    if (w && (w->style & WS_CHILD))             /* nur unter Geschwistern, */
+        /* mit WM_WINDOWPOSCHANGING und WM_CHILDACTIVATE: so aktiviert
+           StarOffice 4.0 ein neues Dokumentfenster (MDI-Kind) */
+        return SetWindowPos(h, 0, 0, 0, 0, 0, 3);
     activate(w && ff_call(w) ? pop_up(h) : h);
     return 1;
 }
@@ -5757,7 +5660,8 @@ WORD API GetWindowWord(HWND h, short i)
 {
     struct wnd FAR *w = wptr(h);
     if (!w) return 0;
-    if (i == -6) return w->hinst;               /* GWW_HINSTANCE        */
+    if (i == -6)                                /* GWW_HINSTANCE: wie   */
+        return w->hinst == gui_ds ? w->uhinst : w->hinst; /* uebergeben */
     if (i == -8)                                /* GWW_HWNDPARENT: auch */
         return (w->style & WS_CHILD) ? w->parent : w->owner;  /* Besitzer */
     if (i == -12) return w->id;                 /* GWW_ID               */
@@ -5789,7 +5693,7 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
     struct wnd FAR *w = wptr(h);
     WORD o;
     if (w && i == -6) {                         /* GWW_HINSTANCE: Word 6  */
-        o = w->hinst;                           /* legt so die Halde des  */
+        o = GetWindowWord(h, -6);               /* legt so die Halde des  */
         w->hinst = v;                           /* Eingabefelds in ein    */
         return o;                               /* eigenes Segment        */
     }
@@ -5820,7 +5724,7 @@ LONG API GetWindowLong(HWND h, short i)
         return i == -4 ? (desk_proc ? (LONG)desk_proc : (LONG)(void __far *)DefWindowProc)
              : i == -16 ? (LONG)desk_style : 0;
     if (!w) return 0;
-    if (i == -4) return (LONG)w->proc;          /* GWL_WNDPROC          */
+    if (i == -4) return px_pout((DWORD)w->proc);          /* GWL_WNDPROC          */
     if (i == -16) return w->style;
     if (i == -20) return w->exstyle;
     if (i == 4) {                               /* DWL_DLGPROC          */
@@ -5842,7 +5746,7 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
         return o;
     }
     if (!w) return 0;
-    if (i == -4) { o = (LONG)w->proc; w->proc = (WNDPROC)v; return o; }
+    if (i == -4) { o = px_pout((DWORD)w->proc); w->proc = (WNDPROC)px_pin(v); return o; }
     if (i == -16) { o = w->style; w->style = v; cw_gen++; vis_sync(w); return o; }
     if (i == -20) { o = w->exstyle; w->exstyle = v; return o; }
     if (i == 4) {                               /* DWL_DLGPROC          */
@@ -5893,8 +5797,8 @@ LONG API SetClassLong(HWND h, short i, LONG v)
     LONG o;
     if (!w || !w->cls) return 0;
     if (i == -24) {                     /* GCL_WNDPROC                    */
-        o = (LONG)cl[w->cls - 1].proc;
-        cl[w->cls - 1].proc = (WNDPROC)v;
+        o = px_pout((DWORD)cl[w->cls - 1].proc);
+        cl[w->cls - 1].proc = (WNDPROC)px_pin(v);
         return o;
     }
     if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls) {
@@ -5908,7 +5812,7 @@ LONG API GetClassLong(HWND h, short i)
 {
     struct wnd FAR *w = wptr(h);
     if (!w || !w->cls) return 0;
-    if (i == -24) return (LONG)cl[w->cls - 1].proc;
+    if (i == -24) return px_pout((DWORD)cl[w->cls - 1].proc);
     if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls)
         return *(LONG FAR *)(cl[w->cls - 1].cx + i);
     return 0;
@@ -5926,26 +5830,7 @@ short API GetClassName(HWND h, LPSTR s, short n)
     return fstrlen(s);
 }
 
-/* Rechtecke */
-void API SetRect(LPRECT r, short l, short t, short rr, short b);
-void API SetRectEmpty(LPRECT r);
-void API CopyRect(LPRECT d, const RECT FAR *s);
-BOOL API IsRectEmpty(const RECT FAR *r);
-BOOL API PtInRect(const RECT FAR *r, POINT p);
-void API OffsetRect(LPRECT r, short x, short y) { r->left += x; r->right += x; r->top += y; r->bottom += y; }
-void API InflateRect(LPRECT r, short x, short y) { r->left -= x; r->right += x; r->top -= y; r->bottom += y; }
-BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
-{
-    d->left = a->left > b->left ? a->left : b->left;
-    d->top = a->top > b->top ? a->top : b->top;
-    d->right = a->right < b->right ? a->right : b->right;
-    d->bottom = a->bottom < b->bottom ? a->bottom : b->bottom;
-    if (d->left >= d->right || d->top >= d->bottom) {
-        d->left = d->top = d->right = d->bottom = 0;
-        return 0;
-    }
-    return 1;
-}
+/* SetRect ... IntersectRect, AnsiNext, AnsiPrev: user2.c (Platz) */
 /* UnionRect: user2.c (Platz in user_TEXT) */
 
 /* Zeichenketten */
@@ -6148,22 +6033,6 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     if (ow)
         activate(owner);
     return mb_result;
-}
-
-/* Fenstertexte (bis 255 Zeichen) stehen je Fenster in einem eigenen
-   Segment. Frueher hielt struct wnd zusaetzlich die ersten 63 Zeichen in
-   DGROUP (PowerPoint 4 mit Symbolleisten braucht mehr als 64 Fenster) */
-#define LTX(w)  ((char FAR *)MKFP(ltx_sel, (WORD)((w) - ww) * LTXN))
-void w_settext(struct wnd FAR *w, LPCSTR s)
-{
-    if (!s)
-        s = "";
-    if (ltx_sel)
-        fstrncpy(LTX(w), s, LTXN);
-}
-LPCSTR w_text(struct wnd FAR *w)
-{
-    return ltx_sel ? (LPCSTR)LTX(w) : (LPCSTR)"";
 }
 
 /* Einstellungen der Systemsteuerung aus WIN.INI wie Windows 3.1: [colors]

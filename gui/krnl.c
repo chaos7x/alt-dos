@@ -41,6 +41,60 @@ void task_yield_to_main(void)
     cur_task = t;
 }
 
+/* Aktuelles Laufwerk und Verzeichnis je Programm wie in der Taskdatenbank
+   von Windows 3.1. Fuer den Kernel ist die ganze Oberflaeche ein Programm
+   mit einem Verzeichnis; wechselte es ein Win16-Programm, galt das fuer
+   alle. Das Setup von StarOffice 4.0 loeschte beim Aufraeumen deshalb seine
+   Dateien im Programmverzeichnis statt in \TEMP (27.12.2026).
+   Umgestellt wird wie bei Windows erst, wenn ein Programm wirklich einen
+   Pfad braucht (cd_sync), nicht bei jedem Taskwechsel. cd_id: Stand
+   des Programms, cd_now: Stand im Kernel - gleich heisst nichts zu tun */
+#define CDLEN 128
+static char __far cd_p[NWT][CDLEN];     /* "C:\DIR", leer = unbekannt    */
+static WORD __far cd_id[NWT];
+static WORD __far cd_now, __far cd_last;
+static char of_cur[FAPI_PATHLEN];        /* auch full_path (DGROUP knapp)  */
+void cd_note(void)
+{
+    int t = cur_task;
+    cd_now = ++cd_last ? cd_last : ++cd_last;
+    if (t < 0)
+        return;
+    cd_id[t] = cd_now;
+    cd_p[t][0] = 0;
+    if (!NK_FAILED(DosQCurDir(of_cur)) && of_cur[1] == ':' && fstrlen(of_cur) < CDLEN)
+        fstrncpy(cd_p[t], of_cur, CDLEN);
+}
+static void cd_set(int t)
+{
+    if (t < 0 || cd_id[t] == cd_now || !cd_id[t])
+        return;
+    cd_now = cd_id[t];
+    if (!cd_p[t][0])
+        return;
+    DosSelectDisk(up(cd_p[t][0]) - 'A');
+    if (NK_FAILED(DosQCurDir(of_cur)) || fstricmp(of_cur, cd_p[t])) {
+        fstrncpy(of_cur, cd_p[t], CDLEN);
+        DosChDir(of_cur);
+    }
+}
+void cd_sync(void) { cd_set(cur_task); }
+void cd_new(int t)
+{
+    int me = cur_task;
+    if (me < 0) {                       /* von der Oberflaeche selbst     */
+        me = cur_task;
+        cur_task = t;
+        cd_note();
+        cur_task = me;
+        return;
+    }
+    if (!cd_id[me])
+        cd_note();
+    cd_id[t] = cd_id[me];
+    fstrncpy(cd_p[t], cd_p[me], CDLEN);
+}
+
 void task_run(int t)
 {
     cur_task = t;
@@ -62,10 +116,10 @@ int task_of_inst(WORD hinst)
 int mod_of_inst(WORD hinst)
 {
     int t = task_of_inst(hinst), m;
-    if (hinst > 0 && hinst <= NMOD)
-        return hinst - 1;
+    if (IS_HMOD(hinst))
+        return hinst - HM1;
     if (t >= 0)
-        return wt[t].hmod - 1;
+        return wt[t].hmod - HM1;
     for (m = 0; m < NMOD; m++)
         if (wm[m].used && wm[m].mdb && (wm[m].mdb | 7) == (hinst | 7))
             return m;                   /* selbstladend: Moduldatenbank  */
@@ -99,10 +153,12 @@ static WORD ds_find(WORD sel, WORD fb);
    hInstance, das nur ein Speicherblock ist - Delphi gibt TMemo einen
    eigenen Block als hInstance und gibt ihn im WM_NCDESTROY frei; das
    POP DS am Ende der Fensterprozedur lief dann auf den freien Selektor
-   (Setup von PM16) */
+   (Setup von PM16). Ebenso bei einem Modul-Handle als hInstance: unter
+   Windows ein Selektor, hier nur eine Zahl (Borland C++ 4.52, OWL) */
 static WORD ds_fb(WORD fb)
 {
-    if (fb && cur_task >= 0 && wt[cur_task].used && mod_of_inst(fb) < 0)
+    if (fb && cur_task >= 0 && wt[cur_task].used &&
+        (IS_HMOD(fb) || mod_of_inst(fb) < 0))
         return wt[cur_task].hinst;
     return fb;
 }
@@ -131,10 +187,10 @@ static WORD ds_find(WORD sel, WORD fb)
     }
     return fb;
 found:
-    if (cur_task >= 0 && wt[cur_task].hmod == m + 1)
+    if (cur_task >= 0 && wt[cur_task].hmod == m + HM1)
         return wt[cur_task].hinst;
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && wt[t].hmod == m + 1)
+        if (wt[t].used && wt[t].hmod == m + HM1)
             return wt[t].hinst;
     if (wm[m].autodata)
         return wm[m].seg[wm[m].autodata - 1].sel;
@@ -164,7 +220,7 @@ void task_reap(int t)
     if (wt[t].env)
         seg_del(wt[t].env);
     if (wt[t].hmod)
-        w16_free(wt[t].hmod - 1);
+        w16_free(wt[t].hmod - HM1);
     own_free((BYTE)(t + 1));                    /* wie GlobalFreeAll(PDB) */
     bm_keepfree();                              /* gdi.c, bm_new        */
     wt[t].used = 0;
@@ -214,8 +270,9 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     }
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    cd_new(t);
     wt[t].poll = GetTickCount();
-    wt[t].hmod = m + 1;
+    wt[t].hmod = m + HM1;
     fstrncpy(wt[t].name, w->name, 9);
     ds = w->seg[w->autodata - 1].sel;
     wt[t].hinst = ds;
@@ -287,7 +344,7 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     ts_ax = 0; ts_bx = w->stack; ts_cx = w->heap;
     ts_di = ds; ts_si = 0; ts_es = wt[t].psp; ts_ds = ds;
     ts_cs = w->seg[w->entcs - 1].sel; ts_ip = w->entip;
-    glogs("Start ", path);
+    glogs("Start ", w->path);                   /* path kann ll_path sein */
     {   /* NFY_STARTTASK im Zusammenhang der neuen Task (GetCurrentTask):
            das Setup von Access 2.0 merkt sich so die Task, die es mit
            WinExec startet - hier endet sie oft, bevor WinExec zurueckkehrt */
@@ -437,6 +494,15 @@ again:
     return 0;
 }
 
+/* fester Block (LMEM_FIXED): Windows 3.1 rundet die Laenge auf 4 auf, erst
+   dahinter kommt der naechste Kopf. Mit unserem Kopf von 2 Byte blieben von
+   5 angeforderten Byte nur 6 - LIBW aus C/C++ 7.0 schreibt 8 und loeschte den
+   naechsten Kopf (Setup blieb beim Bauen der Bibliotheken stehen) */
+static WORD lh_fixed(WORD ds, WORD n, WORD zero)
+{
+    return n > 0xFF00u ? 0 : lh_alloc(ds, ((n + 3) & ~3u) + 2, zero);
+}
+
 static WORD raw_size(WORD ds, WORD a)
 {
     return a ? (*(WORD FAR *)MKFP(ds, a - 2) & ~1u) - 2 : 0;
@@ -551,7 +617,8 @@ void lh_check(WORD ds)
 
 WORD lh_size(WORD ds, WORD a)
 {
-    return raw_size(ds, lh_ptr(ds, a));
+    WORD p = lh_ptr(ds, a), n = raw_size(ds, p);
+    return p == a && n > 2 ? n - 2 : n;         /* fest: s. lh_fixed       */
 }
 
 void lh_free(WORD ds, WORD a)
@@ -574,7 +641,7 @@ void lh_free(WORD ds, WORD a)
 void init_task_c(void)
 {
     int t = cur_task;
-    struct w16mod FAR *w = &wm[wt[t].hmod - 1];
+    struct w16mod FAR *w = &wm[wt[t].hmod - HM1];
     WORD ds = wt[t].hinst, top = w->sp, hs, he;
     WORD FAR *hd = MKFP(ds, 0);
     hd[5] = w->sp - w->stack;           /* pStackTop (oberste Grenze) */
@@ -613,7 +680,7 @@ short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
     else if (hinst >= 0x100 && (m = mod_builtin_path(hinst, buf, n)) > 0)
         return m;
     else if (cur_task >= 0)
-        m = wt[cur_task].hmod - 1;
+        m = wt[cur_task].hmod - HM1;
     else
         return 0;
     fstrncpy(buf, wm[m].path, n);
@@ -627,8 +694,15 @@ WORD API GetModuleHandle(LPCSTR name)
         return OFFOF(name);
     for (m = 0; m < NMOD; m++)
         if (wm[m].used && !fstricmp(wm[m].name, name))
-            return m + 1;
+            return m + HM1;
     m = exp_builtin(name);
+    if (!m) {
+        /* TIMER.DRV laedt Windows mit MMSYSTEM. QuickTime 2.1.2 fragt
+           danach und spielt ohne ihn keinen Film (Zeitgeber aus) */
+        static const char __far k_tim[] = "TIMER", k_mm[] = "MMSYSTEM";
+        if (!fstricmp(name, k_tim))
+            m = exp_builtin(k_mm);
+    }
     if (m)
         return 0x100 + m - 1;
     {   /* wie Windows (Regeln nachgelesen in Wine GetModuleHandle16): auch
@@ -644,7 +718,7 @@ WORD API GetModuleHandle(LPCSTR name)
                 p = q + 1;
         for (m = 0; m < NMOD; m++)
             if (wm[m].used && p != name && !fstricmp(wm[m].path, name))
-                return m + 1;
+                return m + HM1;
         /* Dateiname mit Endung gegen den Dateinamen des Moduls (Wine:
            "base filename of name matches base filename of the module
            filename"): Lotus 1-2-3 5.0 laedt PRFTEST.DLL (Modulname TEST)
@@ -659,7 +733,7 @@ WORD API GetModuleHandle(LPCSTR name)
                     if (*r == '\\' || *r == '/' || *r == ':')
                         f = r + 1;
                 if (!fstricmp(f, p))
-                    return m + 1;
+                    return m + HM1;
             }
         while (p[k] && p[k] != '.' && k < 8) {
             bn[k] = p[k];
@@ -669,7 +743,7 @@ WORD API GetModuleHandle(LPCSTR name)
         if (k && (p != name || p[k] == '.')) {
             for (m = 0; m < NMOD; m++)
                 if (wm[m].used && !fstricmp(wm[m].name, bn))
-                    return m + 1;
+                    return m + HM1;
             m = exp_builtin(bn);        /* "GDI.EXE" (OLE-Registrierung
                                            im Office-Setup)              */
             /* mit Pfad nur KERNEL/USER/GDI/KEYBOARD: die uebrigen
@@ -742,10 +816,18 @@ WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
     int m = mod_of_inst(hinst);
     DWORD r;
     if (m < 0 && cur_task >= 0)
-        m = wt[cur_task].hmod - 1;
+        m = wt[cur_task].hmod - HM1;
     r = w16_res_find(m, type, name);
-    if (!r)
+    if (!r) {
+        if (w16_trace) {
+            static const char __far k1[] = "FindResource 0: Modul ",
+                                    k2[] = "  Name ", k3[] = "  Art ";
+            glogfn(k1, hinst);
+            if (SELOF(name)) glogfs(k2, name); else glogfn(k2, OFFOF(name));
+            if (SELOF(type)) glogfs(k3, type); else glogfn(k3, OFFOF(type));
+        }
         return 0;
+    }
     rs_next = (BYTE)((rs_next + 1) % NRSRC);
     rs_tab[rs_next] = r;
     return rs_next + 1;
@@ -775,7 +857,40 @@ DWORD API SizeofResource(WORD hinst, WORD hr)
    eigene gibt DestroyIcon samt ihrer Bitmaps frei */
 int icon_is(WORD h);
 BOOL API DestroyIcon(WORD h);
-BOOL API FreeResource(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (h && !g_hfree(h)) seg_del(h); return 0; }
+int own_sel(WORD h);
+/* Eine freigegebene Ressource bleibt unter Windows verwerfbar liegen, bis
+   der Speicher gebraucht wird. Das Setup von QuickTime 2.1.2 gibt seine
+   Dialogvorlage frei und ruft erst dann DialogBoxIndirect damit. Kleine
+   Ressourcen gehen deshalb erst nach den naechsten vier; der Besitzer
+   OWN_LATE zeigt, dass der Selektor inzwischen nicht neu vergeben ist */
+#define OWN_LATE 0xFE
+#define NLATE    4
+static WORD __far lt_h[NLATE];
+static WORD __far lt_i;
+DWORD API GlobalSize(WORD h);
+BOOL API FreeResource(WORD h)
+{
+    WORD o;
+    if (icon_is(h)) {
+        DestroyIcon(h);
+        return 0;
+    }
+    if (own_sel(h))
+        return h;
+    if (!h || own_get(h) == OWN_LATE || g_hfree(h))
+        return 0;
+    if (GlobalSize(h) > 4096) {
+        seg_del(h);
+        return 0;
+    }
+    lt_i = (lt_i + 1) % NLATE;
+    o = lt_h[lt_i];
+    if (o && own_get(o) == OWN_LATE)
+        seg_del(o);
+    lt_h[lt_i] = h;
+    own_set(h, OWN_LATE);
+    return 0;
+}
 WORD API LocalShrink(WORD seg, WORD n) { (void)seg; return n ? n : 0x1000; }
 
 /* wie Windows (GetExePtr): Modul-Handle oder hInstance einer Task/DLL -
@@ -909,6 +1024,19 @@ static WORD own_new(WORD cs, WORD flags, WORD h)
 }
 #pragma aux get_cs2 = 0x8B 0x46 0x06 __value [__ax];    /* mov ax,[bp+6] */
 unsigned get_cs2(void);         /* in __loadds-Exporten: CS des Aufrufers */
+/* Griff im Bereich der eigenen Segmente (Code, DGROUP): gehoert nie einem
+   Programm. Die Freigabe eines ungueltigen Griffs nahm der Oberflaeche
+   sonst ihr Datensegment weg (Setup von StarOffice 4.0); Windows gibt so
+   einen Griff unveraendert zurueck */
+extern WORD gui_ncs;
+static const char __far k_badh[] = "Freigabe eines fremden Griffs abgelehnt: ";
+int own_sel(WORD h)
+{
+    if (!h || h >> 3 > gui_ncs)
+        return 0;
+    glogfn(k_badh, h);
+    return 1;
+}
 static WORD g_alloc(WORD cs, WORD flags, DWORD size);
 WORD API GlobalAlloc(WORD flags, DWORD size) { return g_alloc(get_cs2(), flags, size); }
 static WORD g_alloc(WORD cs, WORD flags, DWORD size)
@@ -941,7 +1069,7 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     if (flags & 0x80) {                         /* GMEM_MODIFY: nur Merker */
         dable_set(h, (flags & 0x0100) != 0);
         if ((flags & 0x2000) && own_get(h) && cur_task >= 0 && wt[cur_task].hmod)
-            own_set(h, (BYTE)(OWN_MOD + wt[cur_task].hmod - 1));
+            own_set(h, (BYTE)(OWN_MOD + wt[cur_task].hmod - HM1));
         return h;
     }
     if (h && (size > 0x10000UL || g_hsize(h))) { /* grosser Block: neu    */
@@ -975,13 +1103,13 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
     }
     return h;
 }
-WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (w16_on) ole_unloan(h); disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
+WORD API GlobalFree(WORD h) { if (icon_is(h)) { DestroyIcon(h); return 0; } if (w16_on) ole_unloan(h); if (own_sel(h)) return h; disc_set(h, 0); dable_set(h, 0); if (!g_hfree(h)) seg_del(h & ~3u | 7); return 0; }
 DWORD API GlobalLock(WORD h)
 {
-    /* Modul-Handle (1..NMOD): die Moduldatenbank wie unter Windows, wo
+    /* Modul-Handle (IS_HMOD): die Moduldatenbank wie unter Windows, wo
        hModule ein globaler Block ist (MOVIE.DLL von Lotus 1-2-3 5.0) */
-    if (h && h <= NMOD && wm[h - 1].used) {
-        WORD s = w16_pmdb(h - 1);
+    if (IS_HMOD(h) && wm[h - HM1].used) {
+        WORD s = w16_pmdb(h - HM1);
         return s ? MAKELONG(0, s) : 0;
     }
     return h && disc_at(h) < 0 ? MAKELONG(0, h | 7) : 0;
@@ -1123,7 +1251,7 @@ BOOL API GlobalUnWire(WORD h) { (void)h; return 1; }
 static WORD la_impl(WORD ds, WORD flags, WORD n)
 {
     WORD r = (flags & 0x02) ? lh_hnew(ds, n, flags & LMEM_ZEROINIT)   /* Griff */
-                            : lh_alloc(ds, n, flags & LMEM_ZEROINIT);
+                            : lh_fixed(ds, n, flags & LMEM_ZEROINIT);
     if (!r)
         glogn("LocalAlloc gescheitert: ", n);
     return r;
@@ -1137,15 +1265,15 @@ WORD API LocalFree(WORD h)
     return 0;
 }
 #pragma code_seg("krnl_TEXT", "CODE")
-static WORD raw_realloc(WORD ds, WORD h, WORD n)
+static WORD raw_realloc(WORD ds, WORD h, WORD n, BOOL fest)
 {
     WORD nh, old;
     if (!h)
-        return lh_alloc(ds, n, 1);
+        return fest ? lh_fixed(ds, n, 1) : lh_alloc(ds, n, 1);
     old = raw_size(ds, h);
-    if (n <= old)
+    if (n <= (fest && old > 2 ? old - 2 : old))
         return h;
-    nh = lh_alloc(ds, n, 1);
+    nh = fest ? lh_fixed(ds, n, 1) : lh_alloc(ds, n, 1);
     if (!nh)
         return 0;
     fmemcpy(MKFP(ds, nh), MKFP(ds, h), old);
@@ -1158,8 +1286,8 @@ WORD lh_realloc(WORD ds, WORD h, WORD n)
     WORD FAR *e = lh_hent(ds, h);
     WORD p;
     if (!e)
-        return raw_realloc(ds, h, n);
-    p = raw_realloc(ds, e[0], n);
+        return raw_realloc(ds, h, n, 1);
+    p = raw_realloc(ds, e[0], n, 0);
     if (!p)
         return 0;
     e = lh_hent(ds, h);                         /* Segment kann gewachsen sein */
@@ -1221,10 +1349,13 @@ WORD API LocalSize(WORD h)    { WORD ds = get_bp2(); return lh_size(ds, h); }
 WORD API LocalHandle(WORD p)  { WORD ds = get_bp2(); return lh_api(ds, p, 2); }
 WORD API LocalFlags(WORD h)   { WORD ds = get_bp2(); return lh_api(ds, h, 3); }
 /* groesster freie Block (nach Zusammenlegen) samt dem, was die Halde
-   bis 64 KB noch wachsen kann - Write prueft damit beim Start */
+   bis 64 KB noch wachsen kann - Write prueft damit beim Start. Ohne
+   freien Griff geht die naechste Grifftabelle ab: LocalAlloc mit genau
+   diesem Wert muss gelingen (Turbo Debugger fuer Windows, "Out of memory
+   in _setargv0") */
 static WORD lh_largest(WORD ds)
 {
-    WORD hs = lh_of(ds), p, sz, best = 0, last = 0;
+    WORD hs = lh_of(ds), p, sz, best = 0, last = 0, i, off = 2 + 4 + 4 * LH_NHE;
     struct lheap FAR *h;
     if (!hs)
         return 0;
@@ -1243,7 +1374,11 @@ static WORD lh_largest(WORD ds)
     }
     if (h->end < 0xFFF0u && 0xFFF0u - h->end + last > best)
         best = 0xFFF0u - h->end + last;
-    return best > 2 ? best - 2 : 0;
+    for (p = h->ht; p; p = *(WORD FAR *)MKFP(ds, p))
+        for (i = 0; i < LH_NHE; i++)
+            if (*(WORD FAR *)MKFP(ds, p + 4 + 4 * i) == LH_FREE)
+                off = 2;
+    return best > off ? (best & ~3u) - off : 0;
 }
 WORD API LocalCompact(WORD n) { WORD ds = get_bp2(); (void)n; return lh_largest(ds); }
 /* freie Bytes der lokalen Halde (k16x.c: LocalCountFree, GetHeapSpaces);
@@ -1427,7 +1562,8 @@ static DWORD f_size(void) { return f_ent() ? fd_e.size : 0; }
    (INT 21h 3Dh AL: Bits 0-1 Zugriff, 4-6 Freigabe), Nummer des Oeffnens
    (Wort): Kopien per 45h/46h haben dieselbe und teilen sich die Stelle
    wie unter DOS (gleicher SFT-Eintrag), ein Zweitoeffnen hat eine eigene */
-#define HP_SZ 92
+#define HP_SZ 94
+#define HP_GUI 92                       /* haelt die GUI selbst (f_own) */
 #define HP_ID 90
 #define HP_DUP 89                       /* es gibt Kopien (45h/46h)      */
 #define HP_MODE 88
@@ -1445,7 +1581,7 @@ static void hp_note(WORD h, WORD mode)
     fstrncpy((LPSTR)HP(h), fbuf, 80);
     HP(h)[85] = 0;
     HP(h)[HP_TASK] = (BYTE)(cur_task + 1);
-    HP(h)[HP_OWNPOS] = HP(h)[HP_DUP] = 0;
+    HP(h)[HP_OWNPOS] = HP(h)[HP_DUP] = HP(h)[HP_GUI] = 0;
     *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
     HP(h)[HP_MODE] = (BYTE)(mode & 0x73);
 }
@@ -1497,7 +1633,7 @@ static void fh_dup(WORD h)
 static WORD f_reopen(WORD mode)
 {
     WORD k, h;
-    if (!hp_sel)
+    if (!hp_sel || fstrlen(fbuf) >= 79)         /* HP: 80 Byte Pfad      */
         return NK_E_INUSE;
     for (k = 0; k < NFH; k++)
         if (((mode & 0x70) ? HP(k)[HP_TASK] && (sh_read(HP(k)[HP_MODE], mode) || sh_both(HP(k)[HP_MODE], mode))
@@ -1513,7 +1649,7 @@ static WORD f_reopen(WORD mode)
             fh[h].size = fh[k].size;
             fmemcpy(HP(h), HP(k), HP_SZ);
             HP(h)[85] = 0;
-            HP(h)[HP_DUP] = 0;
+            HP(h)[HP_DUP] = HP(h)[HP_GUI] = 0;
             *(WORD FAR *)(HP(h) + HP_ID) = ++hp_id;
             for (k = 0; k < NFH; k++)   /* auch die Kopien des Originals */
                 if (HP(k)[HP_TASK] && !fstricmp((LPCSTR)HP(k), (LPCSTR)HP(h)))
@@ -1532,6 +1668,7 @@ static WORD __far del_gen;              /* zaehlt Loeschen (find)       */
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
+    cd_sync();
     if (mode & 3)
         rh_drop();
     fstrncpy(fbuf, name, sizeof(fbuf));
@@ -1618,6 +1755,7 @@ static WORD f_create(LPCSTR name)
 {
     WORD h, l;
     static char __far kurz[FAPI_PATHLEN];
+    cd_sync();
     fstrncpy(fbuf, name, sizeof(fbuf));
     rh_drop();
     if (ln_next)
@@ -1716,19 +1854,32 @@ static int a2o_name(LPCSTR n)
     fbuf[i] = 0;
     return u;
 }
+/* ES bleibt bei diesen Funktionen erhalten wie unter Windows (dort liegt nur
+   ein INT 21h darunter). Der Entpacker im Setup von Lotus 1-2-3 5.0 fuellt
+   nach _lwrite sein Fenster ueber ES weiter; seit f_rw die Handletabelle
+   (hp_sel) anfasst, landeten die ersten Bytes dort statt im Fenster, die
+   Dateien waren beschaedigt und das Setup stuerzte ab (27.12.2026). Ein
+   #pragma aux mit modify wirkt bei __pascal __loadds nicht. */
+extern WORD es_get(void);
+#pragma aux es_get = "mov ax,es" value [ax] modify exact [ax];
+extern void es_set(WORD);
+/* Selektor inzwischen freigegeben (GlobalFree davor): 0 statt #GP */
+#pragma aux es_set = "verr ax" "jz L1" "xor ax,ax" "L1: mov es,ax" parm [ax] modify exact [ax];
 WORD API _lopen(LPCSTR name, WORD mode)
 {
-    WORD h;
+    WORD h, es = es_get();
     if (!a2o_name(name) || NK_FAILED(h = f_open(fbuf, mode)))
         h = f_open(name, mode);
+    es_set(es);
     return NK_FAILED(h) ? 0xFFFF : h;
 }
 WORD API _lcreat(LPCSTR name, WORD attr)
 {
-    WORD h;
+    WORD h, es = es_get();
     (void)attr;
     if (!a2o_name(name) || NK_FAILED(h = f_create(fbuf)))
         h = f_create(name);
+    es_set(es);
     return NK_FAILED(h) ? 0xFFFF : h;
 }
 /* Schliessen; ein mit 5701h gesetztes Datum wird danach eingetragen
@@ -1790,10 +1941,63 @@ static void h_close(WORD h)
         HP(h)[85] = 0;
     }
 }
-WORD API _lclose(WORD h) { h_close(h); return 0; }
-WORD API _lread(WORD h, LPVOID p, WORD n) { return f_rw(NK_READ, h, p, n); }
-WORD API _lwrite(WORD h, LPCSTR p, WORD n) { return f_rw(NK_WRITE, h, (void FAR *)p, n); }
-DWORD API _llseek(WORD h, DWORD pos, short how) { return f_seek(h, pos, how); }
+/* Darf die laufende Task h schliessen? Unter Windows hat jede ihre eigene
+   Handletabelle, hier teilen sich alle die der GUI. Startprogramme schliessen
+   beim Ende blind 2 bis 19 (Setup von Borland C++ 4.5) - das traf die
+   Ressourcendatei eines anderen Programms, die der Lader offen hielt. */
+static int h_mine(WORD h)
+{
+    BYTE t;
+    if (h >= NFH)
+        return 1;
+    if (!hp_sel || !(t = HP(h)[HP_TASK]) || HP(h)[HP_GUI])  /* der GUI   */
+        return 0;
+    return cur_task < 0 || t == (BYTE)(cur_task + 1) || !wt[t - 1].used;
+}
+/* Die GUI selbst schliesst ueber f_shut, ohne diese Pruefung. Was sie
+   offen haelt (Schriftdatei, Spooldatei, Klang, Verbunddatei), kennzeichnet
+   sie mit f_own: geoeffnet hat sie es oft waehrend eines Programms, dessen
+   blindes Schliessen es sonst traefe (Borland C++ 4.52: der Schriftdatei
+   fehlten danach Zeichen, Dialoge wurden halb so breit) */
+WORD API f_own(WORD h)
+{
+    if (hp_sel && h < NFH)
+        HP(h)[HP_GUI] = 1;
+    return h;
+}
+WORD API f_shut(WORD h)
+{
+    h_close(h);
+    return 0;
+}
+WORD API _lclose(WORD h)
+{
+    WORD r = 0xFFFF, es = es_get();
+    if (h_mine(h)) {
+        h_close(h);
+        r = 0;
+    }
+    es_set(es);
+    return r;
+}
+/* DX = Offset des Puffers wie unter Windows (dort bleibt es vom INT 21h
+   stehen): der Linker in Borland C++ 3.1 rechnet damit sein Pufferende aus */
+static WORD l_rw(WORD fn, WORD h, void FAR *p, WORD n)
+{
+    WORD r, es = es_get();
+    r = f_rw(fn, h, p, n);
+    es_set(es);
+    return r;
+}
+DWORD API _lread(WORD h, LPVOID p, WORD n) { return MAKELONG(l_rw(NK_READ, h, p, n), OFFOF(p)); }
+DWORD API _lwrite(WORD h, LPCSTR p, WORD n) { return MAKELONG(l_rw(NK_WRITE, h, (void FAR *)p, n), OFFOF(p)); }
+DWORD API _llseek(WORD h, DWORD pos, short how)
+{
+    WORD es = es_get();
+    pos = f_seek(h, pos, how);
+    es_set(es);
+    return pos;
+}
 
 /* voller Pfad wie Windows (OFSTRUCT.szPathName) */
 static WORD derr(WORD f);
@@ -1813,13 +2017,13 @@ void f_mkdir(LPCSTR p)
     if (!NK_FAILED(DosMkDir(fbuf)) && w16_on)
         fsc(0x3900, fbuf);
 }
-static char of_cur[FAPI_PATHLEN];
 void full_path(LPCSTR n, LPSTR out, WORD max)
 {
     WORD k = 0;
     if (n[0] && n[1] == ':' && n[2] == '\\') {
         fstrncpy(out, n, max);
     } else {
+        cd_sync();
         if (n[0] && n[1] == ':') {
             if (NK_FAILED(DosQCurDirD(up(n[0]) - 'A', of_cur))) {
                 of_cur[0] = up(n[0]); of_cur[1] = ':'; of_cur[2] = '\\'; of_cur[3] = 0;
@@ -2031,9 +2235,12 @@ static void find(struct iregs FAR *r, int first)
         sl = fs_next++ % NFS;
         dir = fs_t[sl].dir; pat = fs_t[sl].pat;
         fstrncpy(dir, MKFP(r->ds, r->dx), sizeof(fs_t[0].dir));
-        for (b = dir; *b; b++)
+        for (b = dir; *b; b++) {
+            if (*b == '/')                      /* gilt DOS wie \ (Setup von */
+                *b = '\\';                      /* StarOffice: ZIP-Pfade)     */
             if (*b == '\\' || *b == ':')
                 ls = b;
+        }
         if (ls) {
             for (i = 0; ls[1 + i] && i < 13; i++)
                 pat[i] = ls[1 + i];
@@ -2303,6 +2510,7 @@ static void dos_int1(void FAR *rv)
     BYTE ah = r->ax >> 8;
     WORD x;
     static WORD dt[2];
+    cd_sync();
     if (r->n != 0x21) {
         if (r->n == 0x2F && r->ax == 0x1600) {  /* Enhanced Mode? nein */
             r->ax &= 0xFF00;
@@ -2412,6 +2620,21 @@ static void dos_int1(void FAR *rv)
         r->bx = 0;
         r->cx = 0;
         return;
+    case 0x33:                                  /* Strg+C-Pruefung, Start- */
+        switch (r->ax & 0xFF) {                 /* laufwerk (Setup von BC++ */
+        case 0: r->dx &= 0xFF00; break;         /* 4.5), wahre Version     */
+        case 1: break;
+        case 5: {                               /* 1 = A: ... (\DOS)       */
+            WORD API GetWindowsDirectory(LPSTR buf, WORD n);
+            GetWindowsDirectory(fbuf, 128);
+            r->dx = (r->dx & 0xFF00) | (fbuf[0] & 0x1F);
+            break;
+        }
+        case 6: r->bx = 0x0006; r->dx = 0; break;
+        default: r->ax |= 0xFF; break;
+        }
+        r->fl &= ~1;
+        return;
     case 0x2A: case 0x2C:
         DosGetDateTime(dt);
         if (ah == 0x2A) {
@@ -2435,6 +2658,7 @@ static void dos_int1(void FAR *rv)
         return;
     case 0x0E:
         DosSelectDisk(r->dx & 0xFF);
+        cd_note();
         r->ax = (r->ax & 0xFF00) | 26;
         return;
     case 0x1A:
@@ -2454,7 +2678,7 @@ static void dos_int1(void FAR *rv)
     case 0x3B:
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         x = DosChDir(fbuf);
-        if (NK_FAILED(x)) err(r, 3); else ok(r);
+        if (NK_FAILED(x)) err(r, 3); else { cd_note(); ok(r); }
         return;
     case 0x47: {
         char FAR *d = MKFP(r->ds, r->si);
@@ -2508,6 +2732,7 @@ static void dos_int1(void FAR *rv)
         if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); }
         return;
     case 0x3E:
+        if (!h_mine(r->bx)) { err(r, 6); return; }
         h_close(r->bx);
         ok(r);
         return;
@@ -2518,18 +2743,20 @@ static void dos_int1(void FAR *rv)
         else { ok(r); del_gen++; fsc(ah << 8, fbuf); }
         return;
     case 0x56: {                                /* umbenennen/verschieben */
-        static char to[128];
+        static char to[FAPI_PATHLEN];           /* nah: DosMove          */
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         fstrncpy(to, MKFP(r->es, r->di), sizeof(to));
         rh_drop();
         if (ln_next) {                          /* langer Name aus dem   */
             static char __far von[FAPI_PATHLEN];    /* Dateidialog       */
-            static char lt[FAPI_PATHLEN];
+            static char __far kz[FAPI_PATHLEN];
             fstrncpy(von, fbuf, sizeof(von));
-            x = ln_new(to);
-            fstrncpy(lt, x ? fbuf : to, sizeof(lt));
+            fstrncpy(kz, to, sizeof(kz));
+            if (ln_new(to))
+                fstrncpy(to, fbuf, sizeof(to));
             fstrncpy(fbuf, von, sizeof(fbuf));
-            x = DosMove(fbuf, lt);
+            x = DosMove(fbuf, to);
+            fstrncpy(to, kz, sizeof(to));       /* fsc: Kurzname         */
         } else
             x = DosMove(fbuf, to);
         if (NK_FAILED(x)) err(r, derr(x));
@@ -2551,6 +2778,8 @@ static void dos_int1(void FAR *rv)
                 HP(r->bx)[HP_DUP] = HP(r->bx)[HP_OWNPOS] = 1;  /* der Kernel
                                            fuehrt je Kopie eine Stelle   */
                 fmemcpy(HP(x), HP(r->bx), HP_SZ);
+                HP(x)[HP_TASK] = (BYTE)(cur_task + 1);
+                HP(x)[HP_GUI] = 0;
             }
         }
         if (ah == 0x45)
@@ -2786,12 +3015,18 @@ static const char __far xc_fmtg[] =
 static const char __far xc_log[] = "Schutzverletzung, Task ";
 static const char __far xc_gui[] = "Oberfl\xE4" "che";
 void gdi_xreset(void);
+/* LibEntry/WEP aus der Hauptschleife: Rueckweg bei Fehlern (lib_call) */
+extern void __far __cdecl Catch(void);
+extern void __far __cdecl Throw(void);
+#define CATCH(b)    ((WORD (__far __pascal *)(WORD FAR *))Catch)(b)
+#define THROW(b, v) ((void (__far __pascal *)(WORD FAR *, WORD))Throw)(b, v)
+static WORD FAR * __far lc_buf;          /* 0 = niemand faengt ab        */
 short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
 static void xc_arm(void)
 {
     fapi_call(NK_SEGCTL, SEG_XCPTHND, 1, (WORD)(void *)&xc_reg);
 }
-/* Stapelauszug ins GUI.LOG (wie Dr. Watson): DS/ES und 48 Worte ab
+/* Register und Stapelauszug ins GUI.LOG (wie Dr. Watson): 48 Worte ab
    SS:SP, damit sich der Aufrufer auch ohne GUITRACE finden laesst */
 static const char __far xc_sfmt[] =
     "  DS %04X ES %04X SS:SP %04X:%04X:";
@@ -2830,6 +3065,12 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
     if (i->thread || t < 0 || !wt[t].used || wt[t].state == WT_DEAD) {
         _wsprintf(xc_msg, xc_fmtg, i->vec, i->cs, i->ip, i->err, t, i->thread);
         glogs("", xc_msg);
+        if (lc_buf && t < 0 && !i->thread) {    /* LibEntry/WEP (lib_call)  */
+            xc_stack(i);
+            xc_msg[0] = 0;                      /* kein Meldungsfenster     */
+            xc_arm();
+            THROW(lc_buf, 1);
+        }
         gdi_done();
         fstrncpy(fbuf, xc_msg, sizeof(fbuf));
         puts(fbuf);
@@ -2918,12 +3159,41 @@ static WORD mod_inst(int m)
    die Systemsteuerungsmodule (.CPL) laedt der Lader, ruft LibEntry (DI =
    hInstance, CX = Halde, DS = Autodata, ES:SI = 0) und gibt hInstance
    zurueck - wie Windows: 2 = nicht gefunden, 11 = kein Win16-Modul */
+/* LibEntry (wa = 0) oder WEP einer DLL rufen. Aus der Hauptschleife
+   (Programm noch nicht gestartet oder schon beendet) riss ein Fehler darin
+   die ganze Oberflaeche mit: LCOMSTF.DLL aus dem Setup von Lotus 1-2-3 liest
+   im WEP einen Block, den LSIRUN schon freigegeben hat (Ausnahme, gui_xcpt);
+   DLLs einer unvollstaendigen StarOffice-Installation rufen im LibEntry
+   fehlende Funktionen (w16_missing -> lib_abort, vorher Endlosschleife in
+   _w16_stub). Jetzt gilt LibEntry als gescheitert bzw. das WEP als fertig.
+   LibEntry kann weitere DLLs laden: jede Stufe hat ihren eigenen Rueckweg */
+static WORD lib_call(void FAR *fn, WORD ds, WORD heap, WORD *wa)
+{
+    WORD buf[9];
+    WORD FAR * volatile old = lc_buf;
+    volatile WORD r = 0;
+    if (cur_task >= 0)
+        return wa ? (WORD)call16(fn, ds, 1, wa) : call_lib(fn, ds, heap);
+    if (!CATCH(buf)) {
+        lc_buf = buf;
+        r = wa ? (WORD)call16(fn, ds, 1, wa) : call_lib(fn, ds, heap);
+    }
+    lc_buf = old;
+    return r;
+}
+void lib_abort(void)
+{
+    if (lc_buf && cur_task < 0)
+        THROW(lc_buf, 1);
+}
+
 static char we_path[FAPI_PATHLEN];
 #define ll_path we_path                  /* nie gleichzeitig in Gebrauch  */
 WORD API LoadLibrary(LPCSTR name)
 {
     static char b[16];
     int m;
+    cd_sync();
     mod_base(name, b, sizeof(b));
     if (exp_olemod(b))          /* neu nachsehen: Das Setup von Access 2.0  */
         exp_rescan();           /* hat Microsofts OLE 2 gerade erst kopiert */
@@ -2954,8 +3224,8 @@ WORD API LoadLibrary(LPCSTR name)
     }
     if (wm[m].entcs && wm[m].entcs <= wm[m].nseg) {
         WORD ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
-        if (!call_lib(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
-                      wm[m].heap)) {
+        if (!lib_call(MKFP(wm[m].seg[wm[m].entcs - 1].sel, wm[m].entip), ds,
+                      wm[m].heap, 0)) {
             glogs("LibEntry gescheitert: ", name);
             tr_dump("LE");                  /* Spur (GUITRACE=1) */
             w16_free(m);
@@ -3022,7 +3292,7 @@ void lib_wep(int m)
         static WORD wa[1];
         ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
         wa[0] = 0;                              /* WEP_FREE_DLL         */
-        call16(wep, ds, 1, wa);
+        lib_call(wep, ds, 0, wa);
     }
 }
 void lib_release(int m)
@@ -3092,6 +3362,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
     short i = 0, dot = 0;
+    cd_sync();
     while (*cmd == ' ')
         cmd++;
     for (a = cmd; *a && *a != ' ' && i < FAPI_PATHLEN - 5; a++) {
@@ -3119,11 +3390,11 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         fstrncpy(we_path, fbuf, sizeof(we_path));
     }
     if (we_regedit(a))
-        return 33;
+        return HI_NONE;
     /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
        von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
-       FX-Programme haben keine hInstance, dort weiter 33 */
+       FX-Programme haben keine hInstance, dort HI_NONE */
     if ((i = fx_kind(we_path)) <= 0) {
         i = task_start(we_path, a, show);
         if (!i) {
@@ -3135,7 +3406,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                Gezielt Gesendetes bleibt liegen, bis der Aufrufer selbst
                Nachrichten holt: Access 2.0 oeffnet seinen Ratgeber nur
                dann */
-            WORD hi = ts_hinst > 32 ? ts_hinst : 33;
+            WORD hi = ts_hinst > 32 ? ts_hinst : HI_NONE;
             struct wtask *k = &wt[cur_task];
             int n;
             int user_sent_done(int t);          /* user.c */
@@ -3188,7 +3459,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                 task_yield_to_main();
             fx_wait = 0;
         }
-        return 33;
+        return HI_NONE;
     }
     i = 2;
 fail:
@@ -3207,6 +3478,7 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
 {
     LPCSTR c;
     WORD i;
+    cd_sync();
     if (dir && *dir) {
         for (i = 0; dir[i] && i < sizeof(fbuf) - 1; i++)
             fbuf[i] = dir[i];
@@ -3214,31 +3486,38 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
         AnsiToOem(fbuf, fbuf);
         if (!NK_FAILED(DosChDir(fbuf)) && fbuf[1] == ':')
             DosSelectDisk(up(fbuf[0]) - 'A');
+        cd_note();
     }
     i = shell_doc(cmd, &c);                     /* Dokument (user2.c)    */
     if (i == 31)
         return 31;
     if (i) {
         if (shell_dde())                        /* Programm laeuft schon */
-            return 33;
+            return HI_NONE;
         shell_doc(cmd, &c);                     /* Puffer ist ueberholt  */
         cmd = c;
     }
     return WinExec(cmd, show);
 }
 
-/* ---- Atome: eine Tabelle fuer lokale und globale (wie USER.EXE es fuer
-   globale tut). Namen bis 255 Zeichen wie Windows (21.12.2026, win16test;
-   vorher fest 40): vorn NATOM Worte mit dem Ort je Platz (0 = frei), dahinter
-   die Eintraege [Zaehler][Laenge][Name] am Stueck; wird es eng, schiebt
-   atom_pack die lebenden zusammen. Atom = C000h + Platz. Zahlen
-   (MAKEINTATOM, "#123") sind ihr eigenes Atom. ---- */
-#define NATOM   128
+/* ---- Atome: globale und lokale in einer Tabelle, jedes mit Besitzer: 0 =
+   global, sonst DGROUP des Programms oder der DLL (AddAtom). Bis 27.12.2026
+   teilten sich alle 128 Plaetze - Visual C++ 1.5 legt je Projekt einige
+   hundert lokale Atome an und stuerzte ab, wenn AddAtom 0 lieferte. Namen
+   bis 255 Zeichen wie Windows. atom_sel: Ort je Platz (0 = frei), atom_ns:
+   die Eintraege [Platz][Besitzer][Zaehler][Laenge][Name] am Stueck; wird
+   es eng, schiebt atom_pack die lebenden zusammen, dann waechst das
+   Segment. Atom = C000h + Platz. Zahlen (MAKEINTATOM, "#123") sind ihr
+   eigenes Atom. ---- */
+#define NATOM   2048
 #define ATOMLEN 255
-#define ATOMSZ  8192u                   /* Segment: Ortstabelle + Namen  */
-static WORD atom_sel, atom_end;         /* atom_end: erstes freies Byte  */
+#define ATOMHD  6
+#define ATOMSTEP 4096u
+static WORD atom_sel, atom_ns, atom_sz, atom_top;       /* top: belegte Plaetze */
+static WORD atom_end;                   /* erstes freies Byte in atom_ns */
 #define ATOMOFF(i) (((WORD FAR *)MKFP(atom_sel, 0))[i])
-#define ATOMP(i) ((BYTE FAR *)MKFP(atom_sel, ATOMOFF(i)))
+#define ATOMP(i) ((BYTE FAR *)MKFP(atom_ns, ATOMOFF(i) + 4))    /* Zaehler */
+#define ATOMOWN(i) (*(WORD FAR *)MKFP(atom_ns, ATOMOFF(i) + 2))
 static int atom_num(LPCSTR s, WORD FAR *v)
 {
     WORD i, n = 0;
@@ -3255,20 +3534,21 @@ static int atom_num(LPCSTR s, WORD FAR *v)
     *v = n < 0xC000u ? n : 0;
     return 1;
 }
-static short atom_look(LPCSTR s)
+static short atom_look(LPCSTR s, WORD own)
 {
     WORD i, k, l = fstrlen(s);
+    WORD FAR *o = MKFP(atom_sel, 0);
     if (!atom_sel || l > ATOMLEN)
         return -1;
-    for (i = 0; i < NATOM; i++) {
+    for (i = 0; i < atom_top; i++) {
         BYTE FAR *p;
-        if (!ATOMOFF(i))
+        if (!o[i])
             continue;
-        p = ATOMP(i);
-        if (p[1] != l)
+        p = MKFP(atom_ns, o[i]);
+        if (p[5] != (BYTE)l || *(WORD FAR *)(p + 2) != own)
             continue;
         for (k = 0; k < l; k++) {
-            BYTE a = p[2 + k], b = s[k];
+            BYTE a = p[ATOMHD + k], b = s[k];
             if (a >= 'a' && a <= 'z') a -= 32;
             if (b >= 'a' && b <= 'z') b -= 32;
             if (a != b)
@@ -3279,29 +3559,60 @@ static short atom_look(LPCSTR s)
     }
     return -1;
 }
-/* lebende Eintraege nach vorn schieben (aufsteigend nach Ort) */
+/* lebende Eintraege nach vorn schieben; tote haben Platz FFFFh */
 static void atom_pack(void)
 {
-    WORD to = NATOM * 2, last = 0, i, k, n;
-    BYTE FAR *b = MKFP(atom_sel, 0);
-    for (;;) {
-        short m = -1;
-        for (i = 0; i < NATOM; i++)
-            if (ATOMOFF(i) > last && (m < 0 || ATOMOFF(i) < ATOMOFF(m)))
-                m = (short)i;
-        if (m < 0)
-            break;
-        last = ATOMOFF(m);
-        n = b[last + 1] + 2;
-        for (k = 0; k < n; k++)         /* nach unten: vorwaerts sicher  */
-            b[to + k] = b[last + k];
-        ATOMOFF(m) = to;
-        last = to;                      /* weiter hinter dem neuen Ort   */
-        to += n;
+    BYTE FAR *b = MKFP(atom_ns, 0);
+    WORD at = ATOMHD, to = ATOMHD, n, i, k;
+    while (at < atom_end) {
+        n = b[at + 5] + ATOMHD;
+        i = *(WORD FAR *)(b + at);
+        if (i != 0xFFFFu) {
+            if (to != at) {
+                for (k = 0; k < n; k++)         /* nach unten: vorwaerts */
+                    b[to + k] = b[at + k];
+                ATOMOFF(i) = to;
+            }
+            to += n;
+        }
+        at += n;
     }
     atom_end = to;
 }
-WORD atom_add(LPCSTR s)
+/* Platz fuer n Byte in atom_ns: 1 = da */
+static int atom_room(WORD n)
+{
+    if (atom_end + n <= atom_sz)
+        return 1;
+    atom_pack();
+    /* mindestens ein Viertel frei lassen, sonst packt jeder Aufruf neu */
+    if (atom_end + n <= atom_sz - atom_sz / 4)
+        return 1;
+    if (atom_sz < 0xF000u) {
+        (void)*(volatile BYTE FAR *)MKFP(atom_ns, 0);   /* 5.x: ausgelagert */
+        if (!NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, atom_ns, atom_sz + ATOMSTEP)))
+            atom_sz += ATOMSTEP;
+    }
+    return atom_end + n <= atom_sz;
+}
+static void atom_kill(WORD i)
+{
+    *(WORD FAR *)MKFP(atom_ns, ATOMOFF(i)) = 0xFFFFu;
+    ATOMOFF(i) = 0;
+    while (atom_top && !ATOMOFF(atom_top - 1))
+        atom_top--;
+}
+/* Modul mit dieser DGROUP wird entladen (w16_free): seine Atome auch */
+void atom_mod_free(WORD own)
+{
+    WORD i;
+    if (!atom_sel || !own)
+        return;
+    for (i = atom_top; i--; )
+        if (ATOMOFF(i) && ATOMOWN(i) == own)
+            atom_kill(i);
+}
+static WORD atom_new(LPCSTR s, WORD own)
 {
     WORD v, i, l;
     short f;
@@ -3313,52 +3624,55 @@ WORD atom_add(LPCSTR s)
     if (l > ATOMLEN)                            /* wie Windows: zu lang  */
         return 0;
     if (!atom_sel) {
-        atom_sel = seg_new(ATOMSZ);
-        if (!atom_sel)
+        if (!atom_ns && !(atom_ns = seg_new(ATOMSTEP)))
+            return 0;
+        atom_sz = ATOMSTEP;
+        atom_end = ATOMHD;                      /* Ort 0 heisst frei     */
+        if (!(atom_sel = seg_new(NATOM * 2)))
             return 0;
         fmemset(MKFP(atom_sel, 0), 0, NATOM * 2);
-        atom_end = NATOM * 2;
     }
-    f = atom_look(s);
+    f = atom_look(s, own);
     if (f >= 0) {
         if (ATOMP(f)[0] < 255)
             ATOMP(f)[0]++;
         return 0xC000u + f;
     }
-    for (i = 0; i < NATOM; i++)
-        if (!ATOMOFF(i)) {
-            BYTE FAR *p;
-            if (atom_end + l + 2 > ATOMSZ)
-                atom_pack();
-            if (atom_end + l + 2 > ATOMSZ)
-                break;
-            ATOMOFF(i) = atom_end;
-            p = ATOMP(i);
-            p[0] = 1;
-            p[1] = (BYTE)l;
-            fmemcpy(p + 2, s, l);
-            atom_end += l + 2;
-            return 0xC000u + i;
-        }
+    for (i = 0; i < atom_top && ATOMOFF(i); i++)
+        ;
+    if (i < NATOM && atom_room(l + ATOMHD)) {
+        BYTE FAR *p = MKFP(atom_ns, atom_end);
+        *(WORD FAR *)p = i;
+        *(WORD FAR *)(p + 2) = own;
+        p[4] = 1;
+        p[5] = (BYTE)l;
+        fmemcpy(p + ATOMHD, s, l);
+        ATOMOFF(i) = atom_end;
+        atom_end += l + ATOMHD;
+        if (i >= atom_top)
+            atom_top = i + 1;
+        return 0xC000u + i;
+    }
     glog("Atomtabelle voll");
     return 0;
 }
-static WORD atom_find(LPCSTR s)
+WORD atom_add(LPCSTR s) { return atom_new(s, 0); }
+static WORD atom_find(LPCSTR s, WORD own)
 {
     WORD v;
     short f;
     if (atom_num(s, &v))
         return v;
-    f = atom_look(s);
+    f = atom_look(s, own);
     return f < 0 ? 0 : 0xC000u + f;
 }
 static WORD atom_del(WORD a)
 {
-    if (a >= 0xC000u && a - 0xC000u < NATOM && atom_sel &&
-        ATOMOFF(a - 0xC000u)) {
-        BYTE FAR *p = ATOMP(a - 0xC000u);
+    WORD i = a - 0xC000u;
+    if (a >= 0xC000u && i < NATOM && atom_sel && ATOMOFF(i)) {
+        BYTE FAR *p = ATOMP(i);
         if (p[0] < 255 && !--p[0])      /* letzter Verweis: Platz frei   */
-            ATOMOFF(a - 0xC000u) = 0;
+            atom_kill(i);
         return 0;
     }
     return a < 0xC000u ? 0 : a;         /* Zahlenatome: immer Erfolg     */
@@ -3388,13 +3702,15 @@ static WORD atom_name(WORD a, LPSTR buf, short n)
     buf[l] = 0;
     return l;
 }
+/* lokale Atome gehoeren der DGROUP des Rufers; Name und Freigabe gehen nach
+   der Nummer (jede gibt es nur einmal) */
 BOOL API InitAtomTable(short n) { (void)n; return 1; }
-WORD API AddAtom(LPCSTR s) { return atom_add(s); }
-WORD API FindAtom(LPCSTR s) { return atom_find(s); }
+WORD API AddAtom(LPCSTR s) { return atom_new(s, get_bp2()); }
+WORD API FindAtom(LPCSTR s) { return atom_find(s, get_bp2()); }
 WORD API DeleteAtom(WORD a) { return atom_del(a); }
 WORD API GetAtomName(WORD a, LPSTR buf, short n) { return atom_name(a, buf, n); }
 WORD API GlobalAddAtom(LPCSTR s) { return atom_add(s); }
-WORD API GlobalFindAtom(LPCSTR s) { return atom_find(s); }
+WORD API GlobalFindAtom(LPCSTR s) { return atom_find(s, 0); }
 WORD API GlobalDeleteAtom(WORD a) { return atom_del(a); }
 WORD API GlobalGetAtomName(WORD a, LPSTR buf, short n) { return atom_name(a, buf, n); }
 
@@ -3451,13 +3767,13 @@ WORD API GetTempFileName(BYTE drv, LPCSTR pre, WORD uniq, LPSTR buf)
             return u;                           /* nicht anlegen         */
         h = _lopen(buf, 0);
         if (h != 0xFFFF) {
-            _lclose(h);
+            f_shut(h);
             continue;                           /* gibt es schon         */
         }
         h = _lcreat(buf, 0);                    /* scheitert auch, wenn  */
         if (h == 0xFFFF)                        /* die Datei offen ist   */
             continue;                           /* (Jet: zwei in einem   */
-        _lclose(h);                             /* Takt) - weiterzaehlen */
+        f_shut(h);                             /* Takt) - weiterzaehlen */
         return u;
     }
     return 0;

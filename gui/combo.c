@@ -296,6 +296,12 @@ static void drop(struct cb *c, struct wnd FAR *w, int mouse)
         ShowWindow(c->lb, 0);
     if (!wptr(c->h))
         return;
+    /* Das Loslassen hat die Schleife oben verbraucht; unter Windows bekommt
+       es das Kombinationsfeld. Delphi faengt beim Druecken die Maus ein und
+       gibt sie erst dabei frei: in Video Launch Pad traf der naechste Klick
+       auf die Verzeichnisliste wieder das Laufwerksfeld (26.12.2026) */
+    if (mouse && !(lbtn & 1))
+        post_msg(c->h, WM_LBUTTONUP, 0, MAKELONG(w->wr.right - w->cr.left - 4, 4));
     if (!ok)
         send_msg(c->lb, 0x0407, old, 0);
     close_pos(c);
@@ -323,8 +329,8 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (m == WM_CREATE) {
         short i, cx = w->wr.right - w->wr.left, cy = w->wr.bottom - w->wr.top;
-        DWORD ls = LBS_NOTIFY | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0) |
-                   (w->style & CBS_OD) | ((w->style & CBS_HASSTRINGS) ? LBS_HASSTRINGS : 0);
+        DWORD ls = LBS_NOTIFY | 0x0100 | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0) |
+                   ((w->style & CBS_OD) ? 0x0010 : 0) | ((w->style & CBS_HASSTRINGS) ? LBS_HASSTRINGS : 0);
         for (i = 0; i < NCB && cbt[i].h; i++)
             ;
         if (i == NCB)
@@ -373,6 +379,16 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             c->droph = cy - FLD_H > 2 * FONT_H ? cy - FLD_H : 6 * FONT_H + 4;
             w->wr.bottom = w->wr.top + FLD_H;       /* bleibt das Feld           */
             w->cr.bottom = w->cr.top + FLD_H;
+        }
+        {                                       /* Kinder ziehen mit: Star- */
+            short cx = w->wr.right - w->wr.left;    /* Office legt die      */
+            short cy = w->wr.bottom - w->wr.top;    /* Felder klein an und  */
+            struct wnd FAR *e = c->ed ? wptr(c->ed) : 0;    /* streckt sie  */
+            short ex = cx - (c->kind == 1 ? 0 : BTN_W);
+            if (e && e->wr.right - e->wr.left != ex)
+                MoveWindow(c->ed, 0, 0, ex, FLD_H, 0);
+            if (c->kind == 1)
+                MoveWindow(c->lb, 0, FLD_H + 2, cx, cy - FLD_H - 2, 0);
         }
         return 0;
     case WM_SETFONT: {                          /* wie Windows: Feld so  */
@@ -432,7 +448,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             dc_rawfill(dc, l, tp, l + 1, b, 0);
             t[0] = 0;
             if (w->style & CBS_OD) {            /* Feld zeichnet der Elternteil */
-                static WORD di[13];
+                WORD di[13];
                 if (foc)
                     dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
                 di[0] = 3; di[1] = w->id; di[2] = s; di[3] = 1;
@@ -441,9 +457,14 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 if (w->font)                    /* wie die Liste (dlg.c) */
                     SelectObject(dc, w->font);
                 di[7] = 2; di[8] = 2; di[9] = r - BTN_W - l - 1; di[10] = FLD_H - 2;
-                *(DWORD *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
+                *(DWORD FAR *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
+                /* Knopf zuerst: der Elternteil darf den DC mit eigenem
+                   Ausschnitt zurueckgeben (StarOffice 4.0) */
+                ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
+                tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));
                 send_msg(w->parent, 0x002B, w->id, (DWORD)(void FAR *)di);
-                goto btn;
+                EndPaint(h, (void FAR *)&ps);
+                return 0;
             }
             if (s >= 0)
                 send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
@@ -456,7 +477,6 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             else
                 dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : fg);
         }
-    btn:
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
         tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));  /* gesperrt: grau */
         ctl_ep(h, wp, (void FAR *)&ps);

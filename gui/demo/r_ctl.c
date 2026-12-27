@@ -513,6 +513,14 @@ static void t_combo(void)
     cbtext("List.Reset.Text", c);
 
     d = mk("COMBOBOX", "", CBS_DROPDOWN | WS_VSCROLL, 110, 5, 100, 100, 402);
+    {                                   /* breiter: Eingabefeld geht mit */
+        RECT r0, r1;
+        GetWindowRect(GetWindow(d, GW_CHILD), &r0);
+        MoveWindow(d, 110, 5, 140, 100, TRUE);
+        GetWindowRect(GetWindow(d, GW_CHILD), &r1);
+        lg_num("Drop.breiter.Feld", (r1.right - r1.left) - (r0.right - r0.left));
+        MoveWindow(d, 110, 5, 100, 100, TRUE);
+    }
     sm(d, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"eins");
     sm(d, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"zwei");
     nclr();

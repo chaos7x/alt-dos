@@ -142,7 +142,7 @@ DWORD API GetTickCount(void);
 WORD API GetWindowsDirectory(LPSTR buf, WORD n);
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
 WORD  API _lread(WORD h, void FAR *p, WORD n);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
@@ -613,7 +613,7 @@ static int text_in(void)
         line_in(WP(W_LINE));
         lines++;
     }
-    _lclose(h);
+    f_shut(h);
     return lines;
 }
 
@@ -678,7 +678,7 @@ static int dat_in(void)
     if (h == 0xFFFF)
         return -1;
     if (_lread(h, hd, 32) != 32 || !same_n((LPCSTR)hd, "SHCC3.10", 8)) {
-        _lclose(h);
+        f_shut(h);
         return -1;
     }
     pos = *(DWORD FAR *)(hd + 12);
@@ -686,7 +686,7 @@ static int dat_in(void)
     toff = *(DWORD FAR *)(hd + 20);
     tsz = *(DWORD FAR *)(hd + 24);
     if (!tabn || tabn > 8000 || tsz > 64000u) {
-        _lclose(h);
+        f_shut(h);
         return -1;
     }
     dat_n = (WORD)tabn;
@@ -701,7 +701,7 @@ static int dat_in(void)
         dat_tree(DT(0).child, hk_cr, 0);
         ok = 1;
     }
-    _lclose(h);
+    f_shut(h);
     if (dat_tab)
         seg_del(dat_tab);
     if (dat_txt)
@@ -841,7 +841,7 @@ static void reg_save(void)
     save_node(0);
     if (io_n)
         _lwrite(io_h, WP(W_IO), io_n);
-    _lclose(io_h);
+    f_shut(io_h);
     dirty = armed = 0;
 }
 

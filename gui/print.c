@@ -68,7 +68,8 @@ DWORD API GlobalLock(WORD h);
 DWORD API GlobalSize(WORD h);
 WORD  API _lcreat(LPCSTR name, WORD attr);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
+WORD  API f_own(WORD h);                /* krnl.c: haelt die GUI offen */
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
 BOOL  API WriteProfileString(LPCSTR sec, LPCSTR key, LPCSTR val);
@@ -566,7 +567,7 @@ static void flush(struct prn *p)
 {
     if (p->lz && p->on) {               /* Ausgabedatei jetzt anlegen    */
         p->lz = 0;
-        p->fh = _lcreat(p->spf, 0);
+        p->fh = f_own(_lcreat(p->spf, 0));
         if (p->fh == 0xFFFF)
             p->err = 1;
     }
@@ -623,7 +624,7 @@ static int spool_open(struct prn *p, LPCSTR port)
     h = _lopen(p->spf, 0);
     if (h == 0xFFFF)
         return 0;
-    _lclose(h);
+    f_shut(h);
     dospath(p->spf, "SYSTEM\\SPOOL");
     CreateDirectory(p->spf, 0);                 /* gibt es schon: egal   */
     fstrcat_(p->spf, "\\~SPL0000.TMP");
@@ -636,9 +637,9 @@ static int spool_open(struct prn *p, LPCSTR port)
         h = _lopen(p->spf, 0);
         if (h == 0xFFFF)
             break;
-        _lclose(h);
+        f_shut(h);
     }
-    p->fh = _lcreat(p->spf, 0);
+    p->fh = f_own(_lcreat(p->spf, 0));
     if (p->fh == 0xFFFF)
         return 0;
     fstrncpy(p->port, port, sizeof(p->port));
@@ -680,9 +681,9 @@ static void spool_done(struct prn *p)
             if (_lwrite(d, (LPCSTR)ob, n) != n)
                 break;
     if (h != 0xFFFF)
-        _lclose(h);
+        f_shut(h);
     if (d != 0xFFFF)
-        _lclose(d);
+        f_shut(d);
     DeleteFile(p->spf);
 }
 
@@ -727,7 +728,7 @@ static int out_open(struct prn *p, LPCSTR o)
         p->err = 0;
         return 1;
     }
-    p->fh = _lcreat(n, 0);
+    p->fh = f_own(_lcreat(n, 0));
     p->err = p->fh == 0xFFFF;
     return !p->err;
 }
@@ -738,7 +739,7 @@ static void out_close(struct prn *p)
     if (p->fh == 0xFFFF && !p->lz)
         return;
     flush(p);
-    _lclose(p->fh);
+    f_shut(p->fh);
     p->fh = 0xFFFF;
 }
 
@@ -1212,6 +1213,101 @@ short API EndPage(HDC h)
     return page_end(p);
 }
 short API EndDoc(HDC h) { return doc_end(pdc(h)); }
+
+/* ---- Auftraege ohne Drucker-DC: OpenJob ... CloseJob und SpoolFile wie
+   im Spooler von Windows 3.x. Das Programm liefert fertige Druckerdaten
+   (WordPerfect 6.0 druckt mit eigenem Prozess in eine Datei und reicht
+   sie mit SpoolFile weiter). Ein Auftrag belegt einen Platz in pr[], dc
+   ist dort JOB_DC (kein gueltiger DC); der Griff ist Platz + 1. */
+#define JOB_DC  1
+#define SP_ERR  (-1)
+static struct prn *job_ptr(short j)
+{
+    return j > 0 && j <= NPR && pr[j - 1].dc == JOB_DC ? &pr[j - 1] : 0;
+}
+short API OpenJob(LPCSTR port, LPCSTR doc, HDC h)
+{
+    short i, k;
+    struct prn *p;
+    (void)h;
+    for (i = 0; i < NPR && pr[i].dc; i++)
+        ;
+    if (i == NPR || !port || !port[0])
+        return SP_ERR;
+    p = &pr[i];
+    fmemset(p, 0, sizeof(*p));
+    p->fh = 0xFFFF;
+    fstrncpy(p->out, port, sizeof(p->out));
+    k = fstrlen(p->out);
+    if (p->out[k - 1] == ':')                   /* LPT1: -> LPT1         */
+        p->out[--k] = 0;
+    if (doc)
+        fstrncpy(p->title, doc, sizeof(p->title));
+    if (!((up(p->out[0]) == 'L' || up(p->out[0]) == 'C') && k <= 5 && spool_open(p, p->out)))
+        p->fh = _lcreat(p->out, 0);
+    if (p->fh == 0xFFFF)
+        return SP_ERR;
+    p->dc = JOB_DC;
+    return i + 1;
+}
+short API WriteSpool(short j, LPCSTR d, WORD n)
+{
+    struct prn *p = job_ptr(j);
+    if (!p || p->err)
+        return SP_ERR;
+    if (n && _lwrite(p->fh, d, n) != n) {
+        p->err = 1;
+        return SP_ERR;
+    }
+    return n;
+}
+short API StartSpoolPage(short j) { return job_ptr(j) ? 1 : SP_ERR; }
+short API EndSpoolPage(short j) { return job_ptr(j) ? 1 : SP_ERR; }
+short API CloseJob(short j)
+{
+    struct prn *p = job_ptr(j);
+    if (!p)
+        return SP_ERR;
+    out_close(p);
+    if (p->spool)
+        spool_done(p);
+    p->dc = 0;
+    return p->err ? SP_ERR : 1;
+}
+short API DeleteJob(short j, WORD f)
+{
+    struct prn *p = job_ptr(j);
+    (void)f;
+    if (!p)
+        return SP_ERR;
+    out_close(p);
+    if (p->spool)
+        DeleteFile(p->spf);
+    p->dc = 0;
+    return 1;
+}
+/* Datei mit Druckerdaten in die Warteschlange (kopiert) */
+short API SpoolFile(LPCSTR prn, LPCSTR port, LPCSTR doc, LPCSTR file)
+{
+    WORD f, n;
+    short j;
+    (void)prn;
+    f = file ? _lopen(file, 0) : 0xFFFF;
+    if (f == 0xFFFF)
+        return SP_ERR;
+    if ((j = OpenJob(port, doc, 0)) > 0) {
+        while ((n = _lread(f, ob, OBUF)) != 0 && n != 0xFFFF)
+            if (WriteSpool(j, (LPCSTR)ob, n) != (short)n)
+                break;
+        if (n) {
+            DeleteJob(j, 0);
+            j = SP_ERR;
+        } else
+            j = CloseJob(j) > 0 ? j : SP_ERR;
+    }
+    f_shut(f);
+    return j;
+}
 short API AbortDoc(HDC h) { return doc_abort(pdc(h)); }
 short API SetAbortProc(HDC h, DWORD proc)
 {
@@ -1556,7 +1652,8 @@ static short run_setup(HWND owner)
     tpl = cd_tpl(fl, PD_ENABLESETUPTEMPLATE, PD_ENABLESETUPTEMPLATEHANDLE,
                  (fl & PD_ENABLESETUPTEMPLATEHANDLE) ? *(WORD FAR *)(pd + 50) : hinst,
                  *(LPCSTR FAR *)(pd + 44), dlg_PRINT_SETUP, &sel);
-    d = dlg_tpl(tpl, tpl == dlg_PRINT_SETUP ? 0 : hinst, owner, (IDLGPROC)setup_proc, 0);
+    d = dlg_tpl(tpl, tpl == dlg_PRINT_SETUP ? 0 : hinst, owner, (IDLGPROC)setup_proc,
+                (DWORD)pd);
     if (sel)
         seg_del(sel);
     r = d ? dlg_run(d, owner) == 1 : 0;
@@ -1728,7 +1825,8 @@ BOOL API PrintDlg(BYTE FAR *p)
         tpl = cd_tpl(fl, PD_ENABLEPRINTTEMPLATE, PD_ENABLEPRINTTEMPLATEHANDLE,
                      (fl & PD_ENABLEPRINTTEMPLATEHANDLE) ? *(WORD FAR *)(p + 48) : hinst,
                      *(LPCSTR FAR *)(p + 40), dlg_PRINT, &sel);
-        d = dlg_tpl(tpl, tpl == dlg_PRINT ? 0 : hinst, owner, (IDLGPROC)print_proc, 0);
+        d = dlg_tpl(tpl, tpl == dlg_PRINT ? 0 : hinst, owner, (IDLGPROC)print_proc,
+                    (DWORD)p);           /* lParam von WM_INITDIALOG: Struktur */
         if (sel)
             seg_del(sel);
         if (!d) {

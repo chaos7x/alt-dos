@@ -2508,7 +2508,7 @@ static int font_tt_(HGDIOBJ f, BYTE FAR * FAR *lfo, struct dcs FAR *d)
     if (d)                              /* Drucker: Grundschrift (print.c) */
         f = dc_pfont(d, f);
     i = OI(f);
-    if (!lf_sel || f < 0x6000u || i >= NOBJ || ob[i].type != OB_FONT || ob[i].stock)
+    if (!lf_sel || f < 0x6000u || i >= NOBJ || ob[i].type != OB_FONT || (ob[i].stock && i != 12))
         return -1;
     l = LF(i);
     if (lfo)
@@ -3070,6 +3070,7 @@ struct dcs {
     RECT  prc;                          /* Neuzeichnen, zum Ursprung     */
     HGDIOBJ bmo;                        /* Speicher-DC: gewaehlte Bitmap */
     HWND  hwnd;
+    WORD  ccls;                         /* CS_CLASSDC: Klasse + 1        */
     short ox, oy;                       /* Ursprung (Bildschirm)        */
     short wox, woy;                     /* SetWindowOrg                  */
     short vox, voy;                     /* SetViewportOrg                */
@@ -3194,6 +3195,14 @@ void clip_and(struct clip FAR *c, const RECT FAR *r)
     c->n = k;
 }
 
+/* rp() vor tgt(d): PALETTEINDEX und PALETTERGB meinen die Palette
+   dieses DC, nicht die des zuletzt bezeichneten (Borland C++ 4.52) */
+static PIX rpd(struct dcs FAR *d, DWORD rgb)
+{
+    if ((BYTE)(rgb >> 24))              /* sonst zaehlt sie nicht (Division) */
+        pal_cur = HDCV(d - dcv);
+    return rp(rgb);
+}
 /* Zielflaeche des DC setzen */
 /* DIB-Abschnitte (CreateDIBSection, unten) */
 static BYTE dsn;                        /* Zahl der DIB-Abschnitte      */
@@ -3385,7 +3394,10 @@ void dc_release(HDC h)
     }
 }
 
-/* Eigener DC eines Fensters (Klassenstil CS_OWNDC/CS_CLASSDC): angelegt
+/* CS_CLASSDC (cc = Klasse + 1): ein DC fuer alle Fenster der Klasse, wie
+   unter Windows. Borland C++ 3.1 waehlt Schrift und Hintergrundfarbe nur
+   einmal ueber das erste Textfeld seines Statusfensters.
+   Eigener DC eines Fensters (Klassenstil CS_OWNDC/CS_CLASSDC): angelegt
    beim ersten GetDC/BeginPaint, danach immer derselbe mit allen
    Einstellungen; BeginPaint beschneidet ihn auf das Neuzuzeichnende,
    EndPaint/ReleaseDC heben das wieder auf (dc_release). Merker: Bit 1
@@ -3393,20 +3405,26 @@ void dc_release(HDC h)
    solches Fenster bei BeginPaint einen fremden DC - Excel zeichnet aber
    mit seinem gehaltenen DC, ohne Beschneidung: jedes Neuzeichnen einer
    Zelle loeschte die ganze Tabelle */
-HDC dc_own(HWND h, int paint)
+HDC dc_own(HWND h, int paint, WORD cc)
 {
     struct dcs FAR *d;
     WORD i;
     HDC r;
     for (i = 0; i < NDC; i++)
-        if (dcv[i].used && (dcv[i].client & 2) && dcv[i].hwnd == h)
+        if (dcv[i].used && (dcv[i].client & 2) &&
+            (cc ? dcv[i].ccls == cc : dcv[i].hwnd == h && !dcv[i].ccls))
             break;
-    if (i < NDC)
+    if (i < NDC) {
         r = HDCV(i);
-    else {
+        if (dcv[i].hwnd != h) {         /* CS_CLASSDC: anderes Fenster   */
+            dcv[i].hwnd = h;
+            dcrh[i] = 0;
+        }
+    } else {
         if (!(r = dc_get(h, 1, 0)))
             return 0;
         dptr(r)->client |= 2;
+        dptr(r)->ccls = cc;
     }
     d = dptr(r);
     d->paint = (BYTE)paint;
@@ -3420,6 +3438,20 @@ void dc_own_drop(HWND h)
     WORD i;
     for (i = 0; i < NDC; i++)
         if (dcv[i].used && (dcv[i].client & 2) && dcv[i].hwnd == h) {
+            if (dcv[i].ccls) {          /* bleibt der Klasse erhalten    */
+                dcv[i].hwnd = 0;
+                continue;
+            }
+            dcv[i].used = 0;
+            dsv_drop(i, 0);
+        }
+}
+/* Klasse cc (Nummer + 1) ist weg oder wird neu belegt */
+void dc_cls_drop(WORD cc)
+{
+    WORD i;
+    for (i = 0; i < NDC; i++)
+        if (dcv[i].used && dcv[i].ccls == cc) {
             dcv[i].used = 0;
             dsv_drop(i, 0);
         }
@@ -4193,7 +4225,7 @@ static void cline(struct dcs FAR *d, short x0, short y0, short x1, short y1)
     PIX c;
     if (!p || p->style == 5)            /* PS_NULL                      */
         return;
-    c = rp(p->color);
+    c = rpd(d, p->color);
     if ((w = pwid(d, p)) > 1) {
         wline(d, x0, y0, x1, y1, w, c);
         return;
@@ -4673,7 +4705,7 @@ DWORD API GetNearestColor(HDC h, DWORD c)
     }
     if (d && d->mem && (b = bptr(d->bmo)) != 0 && b->np == 1)
         return MONO16(rgb2c(c)) ? 0xFFFFFFUL : 0;   /* einfarbige Bitmap */
-    if ((BYTE)(c >> 24) == 1) {         /* PALETTEINDEX: Palette des DC  */
+    if ((BYTE)(c >> 24) == 1 || (BYTE)(c >> 24) == 2) {     /* Palette des DC */
         HDC sv = pal_cur;               /* (R_PAL NearestColor.Index*)   */
         DWORD r;
         pal_cur = h;
@@ -4767,7 +4799,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
     short w, base, top, k, px, acc, ex = 0, err = d->je, ov = tt_overhang(t), dk;
     BYTE syn = tt_synth(t);
     WORD i;
-    PIX fg = rp(d->tcol), bg = rp(d->bcol);
+    PIX fg = rpd(d, d->tcol), bg = rp(d->bcol);
     const struct ttg FAR *tab;
     if (dx) {                           /* Abstaende logisch; Breite wie */
         w = n ? LSX(d, tt_width(t, s, n - 1, dx)) + (short)tt_adv(t, (BYTE)s[n - 1]) : 0;
@@ -4800,8 +4832,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         q.left = X; q.top = top; q.right = X + w + ov; q.bottom = top + m->height;
         if (r && (opt & 4)) {
             RECT e;
-            e.left = LX(d, r->left); e.top = LY(d, r->top);
-            e.right = LX(d, r->right); e.bottom = LY(d, r->bottom);
+            dev_rect(d, r, &e);
             rect_and(&q, &e);
         }
         if (q.left < q.right && q.top < q.bottom)
@@ -4812,8 +4843,7 @@ static BOOL tt_text(struct dcs FAR *d, HDC h, int t, BYTE FAR *l, short X, short
         RECT c = d->c.r[k];
         if (r && (opt & 4)) {           /* ETO_CLIPPED                  */
             RECT q;
-            q.left = LX(d, r->left); q.top = LY(d, r->top);
-            q.right = LX(d, r->right); q.bottom = LY(d, r->bottom);
+            dev_rect(d, r, &q);
             rect_and(&c, &q);
         }
         if (c.left >= c.right || c.top >= c.bottom)
@@ -4932,7 +4962,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         Y -= FONT_H;
     else if ((d->talign & 24) == 24)    /* TA_BASELINE                  */
         Y -= 12;
-    fg = rp(d->tcol);
+    fg = rpd(d, d->tcol);
     bg = rp(d->bcol);
     op = d->bkmode == 2;
     oem = d->font == HO(10);
@@ -4946,8 +4976,7 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         RECT c = d->c.r[k];
         if (r && (opt & 4)) {           /* ETO_CLIPPED                  */
             RECT q;
-            q.left = LX(d, r->left); q.top = LY(d, r->top);
-            q.right = LX(d, r->right); q.bottom = LY(d, r->bottom);
+            dev_rect(d, r, &q);
             rect_and(&c, &q);
         }
         if (c.left >= c.right || c.top >= c.bottom ||
@@ -5147,7 +5176,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
             pfy[i] = LY(d, p[i].y);
         }
         pf_wind = GetPolyFillMode(h) == 2;
-        pfill(d, n, rp(br->color), br);
+        pfill(d, n, rpd(d, br->color), br);
         pf_wind = 0;
     }
     sl_c = 0;
@@ -5189,7 +5218,7 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
             pf_rc[i] = c[i];
         pf_nr = n;
         pf_wind = GetPolyFillMode(h) == 2;
-        pfill(d, t, rp(br->color), br);
+        pfill(d, t, rpd(d, br->color), br);
         pf_wind = 0;
         pf_nr = 0;
     }
@@ -5234,7 +5263,7 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
         /* breiter Stift: Rahmen mittig auf dem Rand (R_GDI Stift.5),
            PS_INSIDEFRAME ganz innen */
         short w = pwid(d, pn), xl = l, xr = r - 1, yt = t, yb = b - 1;
-        PIX c = rp(pn->color);
+        PIX c = rpd(d, pn->color);
         if (pn->style == 6) {
             xl += w / 2; yt += w / 2;
             xr = r - (w - w / 2); yb = b - (w - w / 2);
@@ -5249,7 +5278,7 @@ BOOL API Rectangle(HDC h, short l, short t, short r, short b)
             cfill(d, xr - w > xl + w ? xr - w : xl + w, yt + w, xr, yb - w, c, ropof(d));
         }
     } else if (pn && pn->style != 5) {
-        PIX c = rp(pn->color);
+        PIX c = rpd(d, pn->color);
         BYTE ro = ropof(d);
         if (pn->style >= 1 && pn->style <= 4 && r - l > 1 && b - t > 1) {
             sl_c = 0;                   /* ab links oben im Uhrzeigersinn */
@@ -5549,7 +5578,7 @@ static void shp_draw(struct dcs FAR *d, short l, short t, short r, short b, shor
         return;                         /* Windows zeichnet nichts       */
     if (ew < 0) ew = -ew;
     if (eh < 0) eh = -eh;
-    if (!np) c = rp(pn->color);
+    if (!np) c = rpd(d, pn->color);
     ro = ropof(d);
     if (!np && (e = pwid(d, pn)) > 1) {
         shp_ring(d, l, t, r, b, ew, eh, e, pn->style == 6, br, c);
@@ -6236,7 +6265,7 @@ static void arc_draw(struct dcs FAR *d, short k, short l, short t, short r, shor
         if (r <= l) { y = l + 1; l = r - 1; r = y; }    /* umgestuelpt   */
         if (b <= t) { y = t + 1; t = b - 1; b = y; }
     }
-    if (!np) c = rp(pn->color);
+    if (!np) c = rpd(d, pn->color);
     m = l + r - 1;
     arc_ends(l, t, r, b, ox, oy, u, v);
     sx = an_x[0]; sy = an_y[0];
@@ -6422,7 +6451,7 @@ DWORD API SetPixel(HDC h, short x, short y, DWORD c)
     if (!d) return 0;
     {
         short X = LX(d, x), Y = LY(d, y), i;
-        cpixel(d, X, Y, rp(c), 0);
+        cpixel(d, X, Y, rpd(d, c), 0);
         tgt(d);
         /* Windows 3.1 (R_GDI SetPixel): ausserhalb -1, sonst die Farbe,
            die der Punkt jetzt hat (einfarbig: schwarz oder weiss) */
@@ -6609,7 +6638,8 @@ short API IntersectClipRect(HDC h, short l, short t, short r, short b)
             return 1;
     }
     if (!d) return 0;
-    q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
+    q.left = l; q.top = t; q.right = r; q.bottom = b;
+    dev_rect(d, &q, &q);
     clip_and(&d->c, &q);
     return d->c.n ? 2 : 1;
 }
@@ -6679,14 +6709,15 @@ void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj FAR *g;
+    RECT q;
     if (!d) return;
+    dev_rect(d, r, &q);
     if (b > 0 && b <= 31) {             /* COLOR_xxx + 1                */
-        bfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom),
-              GetSysColor_c(b - 1));
+        bfill(d, q.left, q.top, q.right, q.bottom, GetSysColor_c(b - 1));
         return;
     }
     if ((g = optr(b)) != 0)
-        gfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), g);
+        gfill(d, q.left, q.top, q.right, q.bottom, g);
 }
 void dc_invert(HDC h, const RECT FAR *r)
 {
@@ -6804,8 +6835,8 @@ DWORD gfx_fbase(HGDIOBJ f)
     int t = ctl_tt(f);
     const struct ttm FAR *m;
     WORD w, a, h;
-    if (t < 0)
-        return MAKELONG(8, 16);
+    if (t < 0)                                  /* nicht verwirklicht    */
+        return 0;
     m = tt_metrics(t);
     a = m->avgw;
     h = m->height;
@@ -7261,8 +7292,13 @@ int gdi_init(void)
     for (p = 0; p <= 16; p++)
         ob[p].stock = 1;
     lf_sel = seg_new(NOBJ * 50);
-    if (lf_sel)
-        fmemset(MKFP(lf_sel, 0), 0, NOBJ * 50);
+    if (lf_sel) {
+        BYTE FAR *l = LF(12);           /* ANSI_VAR_FONT: Helv, 13 Punkte */
+        fmemset(MKFP(lf_sel, 0), 0, NOBJ * 50);     /* hoch wie Windows   */
+        l[0] = 13;                      /* (Leisten von WordPerfect 6.0); */
+        l[17] = 0x22;                   /* ohne TrueType die Systemschrift */
+        fstrncpy((LPSTR)l + 18, "Helv", 32);
+    }
     bm_stock = bm_new(1, 1, 1);
     if (bm_stock)
         ob[OI(bm_stock)].stock = 1;
@@ -8462,8 +8498,8 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         SX = SY = 0; SW = W; SH = H; smono = 0; sbk = 0;
     }
     br = optr(d->brush);
-    P = br && br->style != 1 ? rp(br->color) : PWHITE;
-    dtx = rp(d->tcol); dbk = rp(d->bcol);
+    P = br && br->style != 1 ? rpd(d, br->color) : PWHITE;
+    dtx = rpd(d, d->tcol); dbk = rp(d->bcol);
     tgt(d);
     dmono = tnp == 1;
     if (tnp == 8) {                     /* Weiss = alle Bits (UND-Masken) */
@@ -9532,8 +9568,8 @@ HBITMAP API LoadBitmap(WORD hinst, LPCSTR name)
     static BYTE map[256];
     const BYTE FAR *bits;
     HBITMAP o;
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     if (m < 0) {
         if (!SELOF(name) && (o = sys_bitmap(OFFOF(name))) != 0)
             return o;
@@ -9996,7 +10032,9 @@ static long dc_palrgb(HDC h, WORD k)
 {
     int j = dc_palj(h);
     DWORD e;
-    if (j < 0 || k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
+    if (j < 0)                          /* keine eigene: DEFAULT_PALETTE */
+        return k < 20 ? (long)def_pal[k] : -1;
+    if (k >= *(WORD FAR *)MKFP(pal_sel[j], 2))
         return -1;
     e = *(DWORD FAR *)MKFP(pal_sel[j], 4 + k * 4);
     if ((e & 0x02000000UL) && !b8 && !hc)  /* PC_EXPLICIT: Platz der     */

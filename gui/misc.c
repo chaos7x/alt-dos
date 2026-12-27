@@ -110,6 +110,8 @@ static WORD fmtv(LPSTR out, LPCSTR f, const BYTE FAR *ap)
                 num[--i] = (char)(d < 10 ? '0' + d : (c == 'x' ? 'a' : 'A') + d - 10);
                 v /= base;
             } while (v && i > 1);
+            while ((short)sizeof(num) - 1 - i < prec && i > 3)
+                num[--i] = '0';                 /* Genauigkeit = Mindestzahl */
             if (neg) num[--i] = '-';
             if (alt && base == 16 && *(num + i) != '0') {
                 num[--i] = c;                   /* 'x' bzw. 'X'          */

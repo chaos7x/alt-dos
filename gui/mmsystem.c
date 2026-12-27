@@ -1622,7 +1622,33 @@ void mm_sysnd(LPCSTR key, int sync)
 
 /* ---- Zeit, Version, Kleinkram ----------------------------------------- */
 WORD  API mmsystemGetVersion(void) { return 0x030A; }
-DWORD API timeGetTime(void) { return (DWORD)mm_qticks() * 10; }
+/* Takte (100 Hz) mit 32 Bit; DosQTicks laeuft nach 655 s ueber. Weiter
+   zaehlt nur der Hauptthread (mm_ticks), der Tonthread liest mit
+   (timeGetTime): zwei Faecher, umgeschaltet mit einem Byte, damit er nie
+   einen halb geschriebenen Stand sieht. Bis 26.12.2026 gab timeGetTime nur
+   16 Bit * 10 zurueck - ein MIDI-Stueck brach beim Ueberlauf ab. */
+static struct { DWORD t; WORD last; } tk[2];
+static BYTE tk_cur;
+DWORD mm_ticks(void)
+{
+    BYTE c = tk_cur, o = (BYTE)(c ^ 1);
+    WORD n = DosQTicks();
+    tk[o].t = tk[c].t + (WORD)(n - tk[c].last);
+    tk[o].last = n;
+    tk_cur = o;
+    return tk[o].t;
+}
+DWORD mm_tick0(void) { return tk[tk_cur].t; }
+DWORD API timeGetTime(void)
+{
+    BYTE c;
+    DWORD t;
+    do {
+        c = tk_cur;
+        t = tk[c].t + (WORD)(DosQTicks() - tk[c].last);
+    } while (c != tk_cur);
+    return t * 10;
+}
 WORD API timeGetSystemTime(WORD FAR *mt, WORD sz)
 {
     (void)sz;

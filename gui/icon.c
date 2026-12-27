@@ -233,8 +233,8 @@ WORD API LoadIcon(WORD hinst, LPCSTR name)
     int m = mod_of_inst(hinst);
     DWORD r, g;
     WORD sel, id, h;
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     if (!hinst && !SELOF(name))
         return icon_sys_id(OFFOF(name));
     if (m < 0 || !hinst)

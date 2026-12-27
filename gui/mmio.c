@@ -113,7 +113,8 @@ static int mio_init(void)
 
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
-WORD  API _lclose(WORD h);
+WORD  API f_shut(WORD h);
+WORD  API f_own(WORD h);                /* krnl.c: haelt die GUI offen */
 WORD  API _lread(WORD h, LPVOID p, WORD n);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
@@ -327,7 +328,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
         h = _lopen(name, 0);
         if (h == 0xFFFF)
             return 0;
-        _lclose(h);
+        f_shut(h);
         return 1;
     }
     proc = 0;
@@ -407,7 +408,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
             if (in) in->wErrorRet = (fl & MMIO_CREATE) ? MMIOERR_CANNOTOPEN : MMIOERR_FILENOTFOUND;
             return 0;
         }
-        m->fh = h;
+        m->fh = f_own(h);
         m->i.fccIOProc = FOURCC_DOS;
         if (in && in->pchBuffer && in->cchBuffer > 0)
             set_buf(m, in->pchBuffer, in->cchBuffer);
@@ -436,7 +437,7 @@ WORD API mmioClose(WORD h, WORD fl)
         if (!r)
             r = (WORD)q;
     } else if (!m->mem)
-        _lclose(m->fh);
+        f_shut(m->fh);
     if (m->own && m->bsel)
         seg_del(m->bsel);
     m->used = 0;

@@ -452,6 +452,7 @@ static void t_findax(void)
     int n = 0;
     DWORD v;
     lg_hex("Find.AX.Treffer", dos_findax(0x4E, "A:\\R_KRNL.EXE"));
+    lg_hex("Find.AX.Schraegstrich", dos_findax(0x4E, "A:/R_KRNL.EXE"));
     lg_hex("Find.AX.Next.Ende", dos_findax(0x4F, "A:\\R_KRNL.EXE"));
     lg_hex("Find.AX.keinTreffer", dos_findax(0x4E, "A:\\*.XYZ"));
     lg_hex("Find.AX.Pfadfehlt", dos_findax(0x4E, "A:\\NIXDA\\*.*"));

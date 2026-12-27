@@ -1085,6 +1085,8 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
     }
     if (!id || id > NMCI || !DEV(id)->used)
         return MCIERR_INVALID_DEVICE_ID;
+    if (msg < 0x0800)                   /* DRV_QUERYCONFIGURE & Co.: der */
+        return 0;                       /* Treiber hat keinen Dialog     */
     d = DEV(id);
     if (d->type == T_CD)
         return cd_cmd(id, msg, fl, p);

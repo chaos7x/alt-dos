@@ -401,6 +401,11 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             if (top != d)
                 DefWindowProc(top, 0x0112, 0xF100, (BYTE)m->wParam);
         }
+        /* Hauptfenster mit eigenem Menue, das IsDialogMessage nutzt
+           (PIFEDIT): Menueleiste, Alt+Leertaste Systemmenue */
+        else if (m->message == WM_SYSCHAR && dw &&
+                 (dw->menu || ((BYTE)m->wParam == ' ' && (dw->style & 0x00080000UL))))
+            DefWindowProc(d, 0x0112, 0xF100, (BYTE)m->wParam);
         if (m->message == WM_SYSCHAR)
             return 1;
     }
@@ -629,6 +634,7 @@ static const char *pcls[] = { "BUTTON", "EDIT", "STATIC", "LISTBOX", "SCROLLBAR"
 #define DUX(v)  ((short)(v) * bux / 4)
 #define DUY(v)  ((short)(v) * buy / 8)
 
+BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, WORD fl);
 static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD param, BYTE intl)
 {
     DWORD st = *(DWORD FAR *)p;
@@ -665,8 +671,11 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
             hf = CreateFont(-((pt * 4 + 1) / 3), 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, face);
         if (hf) {
             DWORD bu = gfx_fbase(hf);
-            if (gfx_fh(hf) == FONT_H && LOWORD(bu) == 8) {
-                DeleteObject(hf);               /* nicht verwirklicht    */
+            if (!bu) {                          /* nicht verwirklicht    */
+                /* vorher am Mass 8x16 erkannt - das hat auch MS Sans
+                   Serif 10 fett: der Dialog verlor sie, das Setup von
+                   Lotus 1-2-3 bekam auf WM_GETFONT 0 und brach ab */
+                DeleteObject(hf);
                 hf = 0;
             } else {
                 bux = LOWORD(bu);
@@ -688,7 +697,9 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         b = (st & 0x00040000UL) ? 4 : (st & WS_DLGFRAME) ? 3 : (st & WS_BORDER) ? 1 : 0;
         wx = cx + 2 * b;
         wy = cy + 2 * b + ((st & WS_CAPTION) == WS_CAPTION ? CAPH : 0);
-        st &= ~(WS_VISIBLE | 0xFFFFUL);
+        st &= ~WS_VISIBLE;                      /* die unteren 16 Bit bleiben: MFC */
+                                                /* merkt dort CBRS_TOP (Leiste der */
+                                                /* Seitenansicht, Visual C++ 1.5)  */
     } else {
         int cap = (st & WS_CAPTION) == WS_CAPTION;
         wx = cx + 6;
@@ -772,8 +783,8 @@ WORD load_tpl(WORD hinst, LPCSTR name)
 {
     int m = mod_of_inst(hinst);
     DWORD r;
-    if (hinst > 0 && hinst <= NMOD)
-        m = hinst - 1;
+    if (IS_HMOD(hinst))
+        m = hinst - HM1;
     r = w16_res_find(m, MKFP(0, 5), name);
     return r ? w16_res_load(m, r) : 0;
 }
@@ -1175,7 +1186,9 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         case 7:                                             /* Gruppenrahmen */
             frame(dc, l, t + fh / 2, r, b, 0);
-            if (*w_text(w)) {
+            if (*w_text(w)) {                   /* Titel auf dem Pinsel   */
+                rc.left = 6; rc.right = 10 + tw; rc.bottom = fh;
+                if (cb) FillRect(dc, &rc, cb); else
                 dc_rawfill(dc, l + 6, t, l + 10 + tw, t + fh, 15);
                 mtxt(dc, f, l + 8, t, w_text(w), fg);
             }
@@ -1281,14 +1294,14 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 /* ---- STATIC ---- */
 /* WM_WINDOWPOSCHANGING (m 46h) bzw. -CHANGED (47h) mit den Flags f, Lage
    wie jetzt (Kinder relativ zum Elternteil); wie Windows 3.1 (R_MSG) nur
-   synchron an Fenster des laufenden Tasks - die Struktur ist statisch,
-   gepostet waere sie schon ueberschrieben. SetWindowPos/MoveWindow
+   synchron an Fenster des laufenden Tasks - die Struktur liegt auf dem
+   Stapel, gepostet waere sie schon ueberschrieben. SetWindowPos/MoveWindow
    (wpos_geo) melden mit 46h die neue Lage und nehmen an, was das Programm
    daran aendert */
-static WORD wpos[7];                    /* hwnd, after, x, y, cx, cy, flags */
 void wpos_msg(HWND h, WORD m, WORD f)
 {
     struct wnd FAR *w = wptr(h), FAR *p;
+    WORD wpos[7];                       /* hwnd, after, x, y, cx, cy, flags */
     if (!w || cur_task < 0 || (!w->internal && w->task != cur_task))
         return;
     p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
@@ -1531,9 +1544,12 @@ static struct lb {
                                                 /* 16 Stellen in Pixeln   */
 #define LBVS(l) ((BYTE FAR *)MKFP((l)->seg, 3178))  /* WS_VSCROLL bestellt */
 #define LBHS(l) ((BYTE FAR *)MKFP((l)->seg, 3179))  /* WS_HSCROLL bestellt */
-#define LB_TXT  3180                            /* Texte dahinter        */
+#define LBIH(l) ((WORD FAR *)MKFP((l)->seg, 3180))  /* Hoehe je Eintrag     */
+                                                /* (OWNERDRAWVARIABLE)    */
+#define LB_TXT  4180                            /* Texte dahinter        */
 #define LBS_USETABS     0x0080
 #define LB_OD(w)   ((w)->style & (LBS_ODFIXED | LBS_ODVAR))
+#define LB_VAR(w)  (((w)->style & (LBS_ODVAR | LBS_ODFIXED | LBS_MULTICOL)) == LBS_ODVAR)
 #define LB_NOSTR(w) (LB_OD(w) && !((w)->style & LBS_HASSTR))
 #define LB_MSEL(w) ((w)->style & (LBS_MULTISEL_ | LBS_EXTSEL))
 
@@ -1558,7 +1574,64 @@ static short lb_cols(struct lb *l, struct wnd FAR *w)
     c = (w->cr.right - w->cr.left) / l->colw;
     return c < 1 ? 1 : c;
 }
-static WORD lb_page(struct lb *l, struct wnd FAR *w) { return lb_rows(l, w) * lb_cols(l, w); }
+/* LBS_OWNERDRAWVARIABLE: ganz sichtbare Eintraege ab `oben` (mindestens
+   einer), teil = 1: auch der angeschnittene */
+static WORD lb_vpage(struct lb *l, struct wnd FAR *w, WORD oben, BYTE teil)
+{
+    short y = 0, h = w->cr.bottom - w->cr.top;
+    WORD i;
+    for (i = oben; i < l->n && y < h; i++) {
+        if (LBIH(l)[i] > (WORD)(h - y)) {
+            i += teil;
+            break;
+        }
+        y += LBIH(l)[i];
+    }
+    return i > oben ? i - oben : 1;
+}
+static WORD lb_page(struct lb *l, struct wnd FAR *w)
+{
+    return LB_VAR(w) ? lb_vpage(l, w, l->top, 0) : lb_rows(l, w) * lb_cols(l, w);
+}
+/* so viele zeichnet und trifft die Liste */
+static WORD lb_seen(struct lb *l, struct wnd FAR *w)
+{
+    return LB_VAR(w) ? lb_vpage(l, w, l->top, 1) : lb_page(l, w);
+}
+/* groesster erster Eintrag, bei dem die letzte Seite voll ist (einspaltig) */
+static WORD lb_maxtop(struct lb *l, struct wnd FAR *w)
+{
+    short h = w->cr.bottom - w->cr.top;
+    WORD i = l->n;
+    if (!LB_VAR(w))
+        return i > (WORD)lb_rows(l, w) ? i - lb_rows(l, w) : 0;
+    while (i && (short)LBIH(l)[i - 1] <= h)
+        h -= LBIH(l)[--i];
+    return i < l->n ? i : i ? i - 1 : 0;
+}
+/* Abstand der Oberkante von Eintrag i zur oberen Kante der Liste */
+static short lb_vtop(struct lb *l, WORD i)
+{
+    short y = 0;
+    WORD k;
+    for (k = l->top; k < i; k++) y += LBIH(l)[k];
+    for (k = i; k < l->top; k++) y -= LBIH(l)[k];
+    return y;
+}
+/* WM_MEASUREITEM: eine Hoehe fuer alle (i = FFFFh) oder je Eintrag */
+static HWND lb_own(struct lb *l, struct wnd FAR *w);
+static void lb_meas(struct lb *l, struct wnd FAR *w, WORD i)
+{
+    WORD mi[7];
+    HWND h = l->h;
+    mi[0] = 2; mi[1] = w->id; mi[2] = i == 0xFFFF ? 0 : i; mi[3] = 0; mi[4] = l->ih;
+    *(DWORD FAR *)&mi[5] = i == 0xFFFF ? 0 : LBD(l)[i];
+    send_msg(lb_own(l, w), 0x002C, w->id, (DWORD)(void FAR *)mi);
+    if (l->h != h || !mi[4] || mi[4] > 255)
+        return;
+    if (i == 0xFFFF) l->ih = mi[4];
+    else if (i < l->n) LBIH(l)[i] = mi[4];
+}
 static BYTE lb_issel(struct lb *l, WORD i) { return (LBSEL(l)[i >> 3] >> (i & 7)) & 1; }
 static void lb_setsel(struct lb *l, WORD i, BYTE on)
 {
@@ -1586,7 +1659,7 @@ static void lb_sb(struct lb *l, struct wnd FAR *w)
             sb_show(l->h, 0, mh > 0 || (w->style & 0x1000));    /* noetig  */
         SetScrollPos(l->h, 0, l->xoff / 8, 1);
     }
-    mx = l->n > (WORD)r ? l->n - r : 0;
+    mx = lb_maxtop(l, w);
     if (*LBVS(l)) {                             /* 3.1: Leiste nur, wenn  */
         sb_setrange(l->h, 1, 0, mx, 0);         /* noetig, ausser mit     */
         sb_show(l->h, 1, mx > 0 || (w->style & 0x1000));  /* LBS_DISABLE- */
@@ -1645,7 +1718,7 @@ static void lb_upd(struct lb *l, struct wnd FAR *w)
     static RECT rc;                     /* -zu: nicht auf dem Stapel     */
     WORD FAR *ps = LBPS(l);
     short r = lb_rows(l, w), dt = (short)(l->top - ps[0]);
-    if (!ps[2] || w->need_paint || LB_MSEL(w) || (w->style & LBS_MULTICOL) ||
+    if (!ps[2] || w->need_paint || LB_MSEL(w) || (w->style & LBS_MULTICOL) || (dt && LB_VAR(w)) ||
         dt >= r || -dt >= r) {
         InvalidateRect(l->h, 0, 0);
         return;
@@ -1668,8 +1741,14 @@ static void lb_show(struct lb *l, struct wnd FAR *w)
     WORD r = lb_rows(l, w), p = lb_page(l, w), st = (w->style & LBS_MULTICOL) ? r : 1;
     if (l->cur != 0xFFFF) {
         if (l->cur < l->top) l->top = l->cur - l->cur % st;
-        if (l->cur >= l->top + p) l->top = (l->cur - p + st) - (l->cur - p + st) % st;
+        if (LB_VAR(w))
+            while (l->top < l->cur && l->cur >= l->top + lb_page(l, w)) l->top++;
+        else if (l->cur >= l->top + p) l->top = (l->cur - p + st) - (l->cur - p + st) % st;
     }
+    if (LB_VAR(w)) {
+        WORD t = lb_maxtop(l, w);
+        if (l->top > t) l->top = t;
+    } else
     if (l->top + p > l->n) {
         WORD t = l->n > p ? l->n - p : 0;
         t = (t + st - 1) - (t + st - 1) % st;
@@ -1682,7 +1761,7 @@ static void lb_show(struct lb *l, struct wnd FAR *w)
 static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
 {
     WORD r = lb_rows(l, w), k;
-    if (i < l->top || i >= l->top + lb_page(l, w))
+    if (i < l->top || i >= l->top + lb_seen(l, w))
         return 0;
     k = i - l->top;
     if (w->style & LBS_MULTICOL) {
@@ -1693,14 +1772,19 @@ static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
         rc->left = -(short)l->xoff;
         rc->right = ((short)l->hext > wd ? (short)l->hext : wd) - (short)l->xoff;
     }
-    rc->top = (k % r) * l->ih;
-    rc->bottom = rc->top + l->ih;
+    rc->top = LB_VAR(w) ? lb_vtop(l, i) : (k % r) * l->ih;
+    rc->bottom = rc->top + (LB_VAR(w) ? LBIH(l)[i] : l->ih);
     return 1;
 }
 static WORD lb_hit(struct lb *l, struct wnd FAR *w, short x, short y)
 {
     WORD r = lb_rows(l, w), c = 0;
     if (y < 0) y = 0;
+    if (LB_VAR(w)) {
+        for (c = l->top; c < l->n && y >= (short)LBIH(l)[c]; c++)
+            y -= LBIH(l)[c];
+        return c;
+    }
     if ((w->style & LBS_MULTICOL) && x > 0)
         c = x / l->colw;
     return l->top + c * r + y / l->ih;
@@ -1736,13 +1820,13 @@ static short lb_gone(struct lb *l, HWND h, WORD von, WORD bis)
 {
     struct wnd FAR *w;
     while (bis-- > von) {
-        static WORD di[6];
+        WORD di[6];
         if (l->h != h || !(w = wptr(h)))
             return 0;
         if (!LB_OD(w) || bis >= l->n)
             continue;
         di[0] = 2; di[1] = w->id; di[2] = bis; di[3] = h;
-        *(DWORD *)&di[4] = LBD(l)[bis];
+        *(DWORD FAR *)&di[4] = LBD(l)[bis];
         send_msg(lb_own(l, w), 0x002D, w->id, (DWORD)(void FAR *)di);
     }
     return l->h == h;
@@ -1764,6 +1848,7 @@ static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
     for (i = l->n; i > (WORD)at; i--) {
         LBO(l)[i] = LBO(l)[i - 1];
         LBD(l)[i] = LBD(l)[i - 1];
+        LBIH(l)[i] = LBIH(l)[i - 1];
         lb_setsel(l, i, lb_issel(l, i - 1));
     }
     lb_setsel(l, at, 0);
@@ -1773,6 +1858,12 @@ static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
     else fmemcpy(MKFP(l->seg, l->used), s, n);
     l->used += n;
     l->n++;
+    LBIH(l)[at] = l->ih;
+    if (LB_VAR(w)) {
+        lb_meas(l, w, at);
+        if (!l->h)
+            return -1;
+    }
     LBPS(l)[2] = 0;                             /* alles neu: nach dem ersten */
     lb_show(l, w);                              /* Bild fehlte der Eintrag */
     return at;
@@ -1785,6 +1876,7 @@ static void lb_delete(struct lb *l, WORD at)
     for (i = at; i + 1 < l->n; i++) {
         LBO(l)[i] = LBO(l)[i + 1];
         LBD(l)[i] = LBD(l)[i + 1];
+        LBIH(l)[i] = LBIH(l)[i + 1];
         lb_setsel(l, i, lb_issel(l, i + 1));
     }
     l->n--;
@@ -1802,14 +1894,14 @@ static void lb_notify(struct wnd FAR *w, struct lb *l, WORD code)
    Fokus gewechselt; st = ODS_SELECTED (1) | ODS_FOCUS (10h) */
 static void lb_draw(struct lb *l, struct wnd FAR *w, HDC dc, WORD i, WORD act, WORD st)
 {
-    static WORD di[13];
+    WORD di[13];
     static RECT rc;                             /* -zu: nicht am Stapel   */
     if (!lb_rect(l, w, i, (RECT FAR *)&rc))
         return;
     di[0] = 2; di[1] = w->id; di[2] = i; di[3] = act; di[4] = st;
     di[5] = l->h; di[6] = dc;
     di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
-    *(DWORD *)&di[11] = LBD(l)[i];
+    *(DWORD FAR *)&di[11] = LBD(l)[i];
     send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
 }
 static WORD lb_st(struct lb *l, struct wnd FAR *w, WORD i)
@@ -1963,13 +2055,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->last = 0;
         l->anchor = 0xFFFF; l->ih = FONT_H; l->colw = 15 * FONT_W; l->hext = 0; l->xoff = 0;
         lb_selnone(l);
-        if (LB_OD(w)) {                         /* WM_MEASUREITEM        */
-            static WORD mi[7];
-            mi[0] = 2; mi[1] = w->id; mi[2] = 0; mi[3] = 0; mi[4] = FONT_H;
-            mi[5] = mi[6] = 0;
-            send_msg(lb_own(l, w), 0x002C, w->id, (DWORD)(void FAR *)mi);
-            if (mi[4] > 0 && mi[4] < 256) l->ih = mi[4];
-        }
+        if (LB_OD(w) && !LB_VAR(w))             /* sonst je Eintrag      */
+            lb_meas(l, w, 0xFFFF);
         if (!(w->style & WS_BORDER))
             w->style |= WS_BORDER;
         *LBVS(l) = (w->style & WS_VSCROLL) != 0;
@@ -1986,6 +2073,14 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         seg_del(l->seg);
         l->h = 0;
         return 0;
+    case 0x0005: {                              /* WM_SIZE: nur ganze Zeilen */
+        short k = w->cr.bottom - w->cr.top;     /* (ohne LBS_NOINTEGRAL-     */
+        if (!(w->style & 0x0100) && !LB_VAR(w) && k > (short)l->ih &&  /* HEIGHT) wie Windows */
+            (k %= (short)l->ih) != 0)           /* - der Klassenassistent von */
+            SetWindowPos(h, 0, 0, 0, w->wr.right - w->wr.left,  /* Visual C++ 1.5 */
+                         w->wr.bottom - w->wr.top - k, 0x16);   /* legt Text darunter */
+        return 0;
+    }
     case WM_ERASEBKGND: {                       /* 3.1: Grund mit dem Pinsel */
         RECT rc;                                /* des Elternteils (R_CTL)  */
         GetClientRect(h, &rc);
@@ -1995,7 +2090,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_PAINT: {
         struct paintst ps;                  /* nicht static: BeginPaint kann an andere Tasks abgeben */
         HDC dc = ctl_bp(h, wp, (void FAR *)&ps);
-        WORD i, p = lb_page(l, w);
+        WORD i, p = lb_seen(l, w);
         int foc = GetFocus() == h;
         RECT rc;
         BYTE fg;
@@ -2165,7 +2260,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_VSCROLL: {
         long t = l->top;
         short r = lb_rows(l, w), st = (w->style & LBS_MULTICOL) ? r : 1;
-        short pg = (w->style & LBS_MULTICOL) ? lb_page(l, w) : r - 1;
+        short pg = (w->style & LBS_MULTICOL) ? lb_page(l, w) : LB_VAR(w) ? lb_page(l, w) - 1 : r - 1;
         switch (wp) {
         case 0: t -= st; break;
         case 1: t += st; break;
@@ -2174,7 +2269,9 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         case 4: case 5: t = (long)(short)LOWORD(lp) * st; break;
         default: return 0;
         }
-        if (t > (long)l->n - lb_page(l, w)) t = (long)l->n - lb_page(l, w) + st - 1;
+        if (LB_VAR(w)) {
+            if (t > (long)lb_maxtop(l, w)) t = lb_maxtop(l, w);
+        } else if (t > (long)l->n - lb_page(l, w)) t = (long)l->n - lb_page(l, w) + st - 1;
         if (t < 0) t = 0;
         t -= t % st;
         l->top = (WORD)t;
@@ -2330,7 +2427,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp && wp >= l->n) return -1;        /* 0 auch leer (WordPerfect 6.0 teilt durch die Hoehe) */
         if (!lb_rect(l, w, wp, &t)) {
             t.left = 0; t.right = w->cr.right - w->cr.left;
-            t.top = ((short)wp - (short)l->top) * (short)l->ih; t.bottom = t.top + l->ih;
+            t.top = LB_VAR(w) ? lb_vtop(l, wp) : ((short)wp - (short)l->top) * (short)l->ih;
+            t.bottom = t.top + (LB_VAR(w) && wp < l->n ? LBIH(l)[wp] : l->ih);
         }
         *rc = t;
         return 1;
@@ -2365,11 +2463,15 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0420:                                /* LB_GETCARETINDEX      */
         return l->cur == 0xFFFF ? 0 : l->cur;
     case 0x0421:                                /* LB_SETITEMHEIGHT      */
-        if (LOWORD(lp) > 0 && LOWORD(lp) < 256) l->ih = LOWORD(lp);
+        if (LB_VAR(w)) {                        /* 3.1: nur dieser Eintrag */
+            if (wp >= l->n) return -1;
+            if (LOWORD(lp) < 256) LBIH(l)[wp] = LOWORD(lp);
+            LBPS(l)[2] = 0;
+        } else if (LOWORD(lp) > 0 && LOWORD(lp) < 256) l->ih = LOWORD(lp);
         lb_show(l, w);
         return 0;
     case 0x0422:                                /* LB_GETITEMHEIGHT      */
-        return l->ih;
+        return LB_VAR(w) && wp < l->n ? LBIH(l)[wp] : l->ih;
     case 0x0423: {                              /* LB_FINDSTRINGEXACT    */
         WORD i, k;
         if (!l->n) return -1;
@@ -2385,7 +2487,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp >= l->n) return -1;
         {                                       /* 3.1: nicht weiter, als */
             WORD pg = lb_page(l, w);            /* die letzte Seite zeigt */
-            WORD mx = (w->style & LBS_MULTICOL) ? l->n : l->n > pg ? l->n - pg : 0;
+            WORD mx = (w->style & LBS_MULTICOL) ? l->n : LB_VAR(w) ? lb_maxtop(l, w) : l->n > pg ? l->n - pg : 0;
             l->top = wp < mx ? wp : mx;
         }
         lb_show(l, w);
