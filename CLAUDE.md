@@ -1849,6 +1849,14 @@ manchem DOS „existiert bereits“.
 unter `CPU386`, sonst C und 286-tauglich; BIOS-Karte (E820) und `cpu_486`
 gibt es auf 5.x nicht. Auf 5.x nicht gebaut. PROCFS hat 5.x nicht, der Ausbau
 im selben Commit entfällt dort.
+(287) offen – kleine Linux-Werkzeuge (main 4ecb991e): XZ/UNXZ/XZCAT
+(`task_xz.c`, `lzma.c/.h`, `lzmaenc.c/.h`, Objekt `lzmaencx.o` mit
+`-DLME_SHARE`), `TAR -J` (nach (285)), SPLIT, CMP, PASTE, COMM, NL, FOLD,
+TAC, COLUMN, STAT, WATCH, FILE, ICONV, LSPCI (`targ.h`, `txtkind.h`,
+`textin.h`, `pcinames.h`; DEVMGR gibt es auf 5.x nicht), `nls/en/*.po` dazu. Übersetzt
+mit `-2` ohne `CPU386`, auf 5.x nicht gebaut und auf dem 286 nicht gelaufen.
+Unabhängig davon **Fehlerbehebung im DOS-Stub** (`stub/fapidos.c`):
+`FAPI_SEEK` beachtet DX (ab hier, ab Ende) und gibt die Stelle zurück.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
