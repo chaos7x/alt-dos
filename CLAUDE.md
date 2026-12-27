@@ -1738,6 +1738,16 @@ Stufe 2/3 bei DosQFileInfo/DosFindFirst, E0h bei KbdCharIn. Neu:
 NAMPIPES.DLL, MONCALLS, Zeitgeber, `OSO001.MSG`, `EXEC_ENV`,
 `NPIPE_STATE`; alles als 286-Code geschrieben (`-2`), `_TEXT` ist auf 5.x
 aber fast voll.
+(272) offen – letzte Lücken der Win16-Schnittstelle (main f33b01bb Kernel,
+d9312351 GUI, 27.12.2026, dort `docs/WIN16-TEST.md` „Lücken bis zur 6.8“):
+Schriftdaten in `gui/g16y.c` (GetGlyphOutline, GetOutlineTextMetrics,
+GetKerningPairs, GetFontData, dazu die Umrisse in `gui/ttf.c`), Menüs mit
+MF_OWNERDRAW/Bitmaps/Spalten, OpenPathName, ClassFirst/ClassNext, Info-
+Dialog, OLECLI und WNet* in `gui/u16y.c` (WNet* braucht `NET USE /K:Datei`
+in `apps/task_net.c`), Dateien ziehen (`GuiDropAccept` & Co., `wheel.c`,
+setzt (266) voraus). Alles 286-Code. Vom Kernel: `COM_LINES` (DTR, RTS,
+Break; setzt die Seriell-DDI voraus) und `MOU_SETXY`. Prüfreihe `R_GAP`
+mit Sollwerten übernehmen; user_TEXT ist auf 5.x knapp.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
