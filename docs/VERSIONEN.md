@@ -252,6 +252,23 @@ gibt er selbst):
   wenn sie über eine Sekunde alt ist). `COPY datei NUL` fragte nach dem
   Überschreiben. QEMU mit USB-Stick (FAT), NTFS-, exFAT-, MBR- und
   GPT-Datenträger, Netz gegen Samba; steckt auch in 6.7.1.
+  Abschlussdurchgang (27.12.2026, bis dahin nicht gelesener Code): Der
+  Rechner blieb bei „3 + ( =“ stehen und teilte durch Zahlen ab 10^23
+  falsch; die Zwischenablage-Anzeige blieb bei Text über 64 KB stehen
+  (sie zeigt jetzt die ersten 64 KB). Tastaturmonitor der OS/2-Schicht:
+  leerer Puffer meldet 383 statt 381, ein lesender Thread endet nach
+  DosMonClose. Win32: Linien nach `PolyBezierTo` in einem Pfad begannen
+  eine neue Figur; beim Abspielen von Metafiles malte `FrameRgn` die
+  ganze Fläche statt nur den Rand. NE2000 als PCI-Karte teilt ihren IRQ
+  mit anderen PCI-Karten (vorher „belegt“ und Abfragebetrieb), die
+  Meldung nennt jetzt die Nummer. Alles bis hier in QEMU vorher/nachher
+  nachgestellt außer dem Metafile-Rand, NE2000 dazu in 86Box (P3B-F mit
+  RTL8029AS). Nur beim Lesen gefunden: ein wartender Win32-Thread, den
+  `TerminateThread` beendet, hinterließ Zeiger auf seinen Stapel, und ein
+  angehaltener OS/2-Thread konnte beim Programmende eine Marke
+  hinterlassen, die das nächste Programm auf seinem Platz anhält; dazu
+  kleine Speicherlecks in `win32/gdi/`. Win32-Reihe und
+  Win16-Testreihe 0 ungeklärt.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

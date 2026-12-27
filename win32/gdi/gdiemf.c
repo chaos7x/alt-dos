@@ -295,6 +295,10 @@ OL HDC WINAPI CreateEnhMetaFileA(HDC ref, LPCSTR file, const RECT *f, LPCSTR des
         r->next = recs;
         recs = r;
     } else {
+        if (r->dc)
+            DeleteMetaFile(CloseMetaFile(r->dc));
+        if (r->desc)
+            HeapFree(GetProcessHeap(), 0, r->desc);
         HeapFree(GetProcessHeap(), 0, r);
         r = 0;
     }
@@ -860,7 +864,19 @@ static void one(struct play *p, const ENHMETARECORD *r)
             alt = SelectObject(dc, GetStockObject(d[5] & 0x7FFFFFFFUL));
         else if (k > 5 && d[5] < p->nh && p->ht->objectHandle[d[5]])
             alt = SelectObject(dc, p->ht->objectHandle[d[5]]);
-        for (i = 0, q = (const RECT *)g->Buffer; i < g->rdh.nCount; i++, q++) {
+        q = (const RECT *)g->Buffer;
+        if (r->iType == EMR_FRAMERGN) { /* nur der Rand                   */
+            HRGN ganz = CreateRectRgn(0, 0, 0, 0), t = CreateRectRgn(0, 0, 0, 0);
+            for (i = 0; i < g->rdh.nCount; i++, q++) {
+                box(p, (const RECTL *)q, &c);
+                SetRectRgn(t, c.left, c.top, c.right, c.bottom);
+                CombineRgn(ganz, ganz, t, RGN_OR);
+            }
+            FrameRgn(dc, ganz, GetCurrentObject(dc, OBJ_BRUSH), lenx(p, l[6]), leny(p, l[7]));
+            DeleteObject(t);
+            DeleteObject(ganz);
+        } else
+        for (i = 0; i < g->rdh.nCount; i++, q++) {
             box(p, (const RECTL *)q, &c);
             PatBlt(dc, c.left, c.top, c.right - c.left, c.bottom - c.top, r->iType == EMR_INVERTRGN ? DSTINVERT : PATCOPY);
         }

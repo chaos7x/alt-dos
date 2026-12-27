@@ -94,8 +94,8 @@ OL BOOL WINAPI PolyBezierTo(HDC dc, const POINT *p, DWORD n)
     if (emf_dc(dc))                     /* Stelle setzt nur emf_stelle    */
         return emf_punkte(dc, EMR_POLYBEZIERTO, p, n) && emf_stelle(dc, p[n - 1].x, p[n - 1].y);
     if (pfad_offen(dc)) {
-        pfad_bez(dc, p, n, TRUE);
-        return MoveToEx(dc, p[n - 1].x, p[n - 1].y, 0);
+        pfad_bez(dc, p, n, TRUE);       /* die Figur geht weiter          */
+        return pfad_stelle(dc, p[n - 1].x, p[n - 1].y);
     }
     for (i = 0; i < n; i += 3) {
         q[1] = p[i];

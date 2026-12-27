@@ -1971,7 +1971,7 @@ Treiberplatz mehr frei“.
 - `struct fapi_power`: `noresume` ist eine Maske mit 16 Bit; die Plätze
   16–23 stehen im bisher freien Byte `noresume2`, Größe und Lage der
   Felder bleiben.
-- `IRQ_SHARE` jetzt auch in RTL8139, PCNET (nicht PCNETISA), E100, TULIP,
+- `IRQ_SHARE` jetzt auch in RTL8139, NE2000 (nur PCI, 27.12.2026), PCNET (nicht PCNETISA), E100, TULIP,
   RHINE, EPIC, DP83815, NCR8XX und AHCI (vorher nur VirtIO, E1000,
   AIC7XXX, AM53C974, IDE an PCI-Karten und USB). Ihre Interruptroutinen
   fragen zuerst den Status der eigenen Karte und kehren sonst zurück.

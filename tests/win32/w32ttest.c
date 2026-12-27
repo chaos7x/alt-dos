@@ -302,6 +302,49 @@ static void locks(void)
         CloseHandle(t[i]);
 }
 
+/* Threads, die mitten im Warten beendet werden: niemand darf danach noch
+   ihren Stapel lesen oder sie statt eines lebenden wecken */
+static DWORD WINAPI t_wt(LPVOID p)
+{
+    HANDLE h[2];
+    h[0] = mtx;
+    h[1] = p;
+    return WaitForMultipleObjects(2, h, FALSE, 20000);
+}
+static DWORD WINAPI t_wcs(LPVOID p) { EnterCriticalSection(&cs); LeaveCriticalSection(&cs); return (DWORD)p; }
+static void killed(void)
+{
+    HANDLE a, b, e = CreateEvent(0, FALSE, FALSE, 0);
+    DWORD rc = 0;
+    int i;
+    mtx = CreateEvent(0, TRUE, FALSE, 0);
+    a = go(t_wt, e, 0);
+    Sleep(50);
+    val("beendet %d", TerminateThread(a, 7));
+    b = go(t_wt, e, 0);
+    for (i = 0; i < 10; i++)
+        join(go(t_count, 0, 0));
+    Sleep(50);
+    SetEvent(e);
+    val("lebender geweckt %u", WaitForSingleObject(b, 3000));
+    GetExitCodeThread(b, &rc);
+    val("durch %u", rc);
+    CloseHandle(b);
+    CloseHandle(a);
+    EnterCriticalSection(&cs);
+    a = go(t_wcs, 0, 0);
+    Sleep(50);
+    b = go(t_wcs, (void *)5, 0);
+    Sleep(50);
+    TerminateThread(a, 7);
+    LeaveCriticalSection(&cs);
+    val("Abschnitt frei %u", WaitForSingleObject(b, 3000));
+    CloseHandle(b);
+    CloseHandle(a);
+    CloseHandle(e);
+    CloseHandle(mtx);
+}
+
 /* ---- Speicher je Thread, Stapel, Ausnahmen ---- */
 static DWORD tls;
 static DWORD WINAPI t_tls(LPVOID p)
@@ -624,6 +667,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     mutexes();
     val("== Semaphoren, kritische Abschnitte");
     locks();
+    val("== beendet im Warten");
+    killed();
     val("== je Thread");
     local();
     val("== Namen");

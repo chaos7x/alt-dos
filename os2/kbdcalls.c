@@ -100,7 +100,8 @@ static void fill(PBYTE ki, unsigned k, unsigned st)
    High-Byte Scancode), KBDKEYINFO, Merker des Treibers (40h losgelassen). */
 #define NMQ 32
 #define PKT 14
-#define ERROR_MON_BUFFER_EMPTY 381
+#define ERROR_MON_INVALID_HANDLE 381
+#define ERROR_MON_BUFFER_EMPTY 383
 static unsigned char mon;               /* angemeldet                      */
 static unsigned char mon_open;          /* Anmeldepaket steht aus          */
 static unsigned mon_sh;                 /* zuletzt gemeldeter Zustand      */
@@ -164,8 +165,10 @@ static unsigned getkey(void)
     if (!chained())
         return fgetkey();
     while (mq_r == mq_w) {
+        if (!mon)                       /* inzwischen abgemeldet           */
+            return fgetkey();
         qsem(SEM_SET);
-        if (mq_r == mq_w)
+        if (mq_r == mq_w && mon)
             qsem(SEM_WAIT);
     }
     kst = mqs[mq_r % NMQ];
@@ -177,6 +180,8 @@ USHORT API ATMONREG(USHORT on)
     mon = mon_open = (unsigned char)on;
     mon_tid = 0xFFFF;
     mon_sh = F(NKD_KBDSHIFT, 0, 0, 0) & 0x0F;
+    qsem(SEM_CLEAR);                    /* wer auf eine Taste wartet, liest
+                                           nach dem Abmelden selbst        */
     return NO_ERROR;
 }
 
@@ -216,6 +221,8 @@ USHORT API ATMONREAD(USHORT wait, PBYTE p, USHORT cb)
         return NO_ERROR;
     }
     for (;;) {
+        if (!mon)
+            return ERROR_MON_INVALID_HANDLE;
         if ((e = shift_ev()) != 0) {
             p[1] = p[3] = (UCHAR)e;     /* Scancode; KBDKEYINFO ohne Taste */
             p[2] = 0;

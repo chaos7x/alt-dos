@@ -323,7 +323,9 @@ Dabei gefunden und behoben:
   mit 0 zurück (Laufzeit von BASIC PDS 7.1).
 - **Tastaturmonitor** (`MONCALLS.DLL`, Kern in `os2/kbdcalls.c`): DosMonOpen,
   Reg, Read, Write, Close für `KBD$`, nur für den eigenen Prozess. WorkBench
-  und QuickHelp lesen so alle Tasten samt Alt allein.
+  und QuickHelp lesen so alle Tasten samt Alt allein. Nach DosMonClose
+  endet ein wartendes DosMonRead mit 381 (ERROR_MON_INVALID_HANDLE);
+  ohne Daten meldet IO_NOWAIT 383 (ERROR_MON_BUFFER_EMPTY).
 - **Scancodes** wie das BIOS: Umschalt/Strg/Alt mit Funktionstasten, Alt mit
   Ziffern, Tabulator.
 - **Bildschirm**: VioSetMode mit 25, 43 oder 50 Zeilen schaltet auf

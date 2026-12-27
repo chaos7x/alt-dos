@@ -40,6 +40,12 @@ static const char *kind = "NE2000";
 #define CAPS    0
 #endif
 
+#ifdef IRQ_SHARE                        /* PCI teilt; 5.x kann es nicht    */
+#define IRQ_PCI IRQ_SHARE
+#else
+#define IRQ_PCI 0
+#endif
+
 unsigned irq_save(void);
 #pragma aux irq_save = "pushf" "pop ax" "cli" __value [__ax];
 void irq_rest(unsigned f);
@@ -274,7 +280,7 @@ static void init(void)
         irq = want_irq ? want_irq : find_irq();
         if (!irq || irq > 15)
             k = 3;
-        else if (set_irq(irq, card_irq))
+        else if (set_irq(pci ? irq | IRQ_PCI : irq, card_irq))
             k = 1;
     }
     irq_on = k == 0;
@@ -307,10 +313,10 @@ static void init(void)
     p = scat(p, " an ");
     p = hex(p, card.io, card.io > 0xFFF ? 4 : 3);
     p = scat(p, "h, IRQ ");
-    if (k == 0)
+    if (k < 2)
         p = udec(p, irq);
-    else
-        p = scat(p, k == 1 ? "belegt" : k == 2 ? "nicht benutzt" : "nicht gefunden (/I:n)");
+    if (k)
+        p = scat(p, k == 1 ? " belegt" : k == 2 ? "nicht benutzt" : "nicht gefunden (/I:n)");
     p = scat(p, ", ");
     p = scat(p, card.w16 ? "16" : "8");
     p = scat(p, " Bit, MAC ");

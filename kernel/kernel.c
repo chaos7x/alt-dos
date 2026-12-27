@@ -1879,7 +1879,7 @@ fail:
     TBORN(t)    = get_ticks();
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
-    task[t].bg = 0;
+    task[t].bg = task[t].susp = 0;              /* (susp: beendeter Thread) */
     task[t].nocon = nc ||                       /* DETACH, auch die Kinder */
         (from >= 0 && task[from].nocon && task[from].session == session);
     RCAB(t) = 0;
