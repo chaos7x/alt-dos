@@ -329,7 +329,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     if (m == WM_CREATE) {
         short i, cx = w->wr.right - w->wr.left, cy = w->wr.bottom - w->wr.top;
-        DWORD ls = LBS_NOTIFY | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0) |
+        DWORD ls = LBS_NOTIFY | 0x0100 | WS_VSCROLL | WS_BORDER | ((w->style & CBS_SORT) ? LBS_SORT : 0) |
                    ((w->style & CBS_OD) ? 0x0010 : 0) | ((w->style & CBS_HASSTRINGS) ? LBS_HASSTRINGS : 0);
         for (i = 0; i < NCB && cbt[i].h; i++)
             ;
@@ -452,7 +452,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             }
             t[0] = 0;
             if (w->style & CBS_OD) {            /* Feld zeichnet der Elternteil */
-                static WORD di[13];
+                WORD di[13];
                 if (foc)
                     dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
                 di[0] = 3; di[1] = w->id; di[2] = s; di[3] = 1;
@@ -461,7 +461,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 if (w->font)                    /* wie die Liste (dlg.c) */
                     SelectObject(dc, w->font);
                 di[7] = 2; di[8] = 2; di[9] = r - BTN_W - l - 1; di[10] = FLD_H - 2;
-                *(DWORD *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
+                *(DWORD FAR *)&di[11] = s >= 0 ? send_msg(c->lb, 0x041A, s, 0) : 0;
                 /* Knopf zuerst: der Elternteil darf den DC mit eigenem
                    Ausschnitt zurueckgeben (StarOffice 4.0) */
                 ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);

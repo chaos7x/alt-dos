@@ -195,6 +195,7 @@ void ole_task_end(int t);       /* ole2.c: Klassen und Querrufe der Task */
 extern BYTE fx_wait;           /* WinExec wartet auf das erste Fenster (FX) */
 extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Programm */
 int  task_start(LPCSTR path, LPCSTR args, WORD show);
+void atom_mod_free(WORD own);                   /* lokale Atome eines Moduls weg */
 void user_mod_free(WORD hinst);                 /* Klassen eines Moduls weg */   /* -> 0 ok */
 void task_exit(int t, WORD code);
 void task_mark(int t);          /* Programm von t samt Threads: WT_DEAD */
@@ -604,6 +605,7 @@ WORD  menu_freep(void);          /* menu.c                                */
 WORD  icon_freep(void);          /* icon.c                                */
 WORD  gdi_freep(void);           /* gdi.c                                 */
 WORD  icon_dib(const BYTE FAR *bi);     /* Symbol aus einem Icon-DIB      */
+LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n); /* Menuename der Klasse kopiert */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)

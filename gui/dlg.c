@@ -711,7 +711,9 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         b = (st & 0x00040000UL) ? 4 : (st & WS_DLGFRAME) ? 3 : (st & WS_BORDER) ? 1 : 0;
         wx = cx + 2 * b;
         wy = cy + 2 * b + ((st & WS_CAPTION) == WS_CAPTION ? CAPH : 0);
-        st &= ~(WS_VISIBLE | 0xFFFFUL);
+        st &= ~WS_VISIBLE;                      /* die unteren 16 Bit bleiben: MFC */
+                                                /* merkt dort CBRS_TOP (Leiste der */
+                                                /* Seitenansicht, Visual C++ 1.5)  */
     } else {
         int cap = (st & WS_CAPTION) == WS_CAPTION;
         wx = cx + 6;
@@ -1465,14 +1467,14 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
 /* ---- STATIC ---- */
 /* WM_WINDOWPOSCHANGING (m 46h) bzw. -CHANGED (47h) mit den Flags f, Lage
    wie jetzt (Kinder relativ zum Elternteil); wie Windows 3.1 (R_MSG) nur
-   synchron an Fenster des laufenden Tasks - die Struktur ist statisch,
-   gepostet waere sie schon ueberschrieben. SetWindowPos/MoveWindow
+   synchron an Fenster des laufenden Tasks - die Struktur liegt auf dem
+   Stapel, gepostet waere sie schon ueberschrieben. SetWindowPos/MoveWindow
    (wpos_geo) melden mit 46h die neue Lage und nehmen an, was das Programm
    daran aendert */
-static WORD wpos[7];                    /* hwnd, after, x, y, cx, cy, flags */
 void wpos_msg(HWND h, WORD m, WORD f)
 {
     struct wnd FAR *w = wptr(h), FAR *p;
+    WORD wpos[7];                       /* hwnd, after, x, y, cx, cy, flags */
     if (!w || cur_task < 0 || (!w->internal && w->task != cur_task))
         return;
     p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
@@ -1841,10 +1843,10 @@ static short lb_vtop(struct lb *l, WORD i)
 static HWND lb_own(struct lb *l, struct wnd FAR *w);
 static void lb_meas(struct lb *l, struct wnd FAR *w, WORD i)
 {
-    static WORD mi[7];
+    WORD mi[7];
     HWND h = l->h;
     mi[0] = 2; mi[1] = w->id; mi[2] = i == 0xFFFF ? 0 : i; mi[3] = 0; mi[4] = l->ih;
-    *(DWORD *)&mi[5] = i == 0xFFFF ? 0 : LBD(l)[i];
+    *(DWORD FAR *)&mi[5] = i == 0xFFFF ? 0 : LBD(l)[i];
     send_msg(lb_own(l, w), 0x002C, w->id, (DWORD)(void FAR *)mi);
     if (l->h != h || !mi[4] || mi[4] > 255)
         return;
@@ -2039,13 +2041,13 @@ static short lb_gone(struct lb *l, HWND h, WORD von, WORD bis)
 {
     struct wnd FAR *w;
     while (bis-- > von) {
-        static WORD di[6];
+        WORD di[6];
         if (l->h != h || !(w = wptr(h)))
             return 0;
         if (!LB_OD(w) || bis >= l->n)
             continue;
         di[0] = 2; di[1] = w->id; di[2] = bis; di[3] = h;
-        *(DWORD *)&di[4] = LBD(l)[bis];
+        *(DWORD FAR *)&di[4] = LBD(l)[bis];
         send_msg(lb_own(l, w), 0x002D, w->id, (DWORD)(void FAR *)di);
     }
     return l->h == h;
@@ -2113,14 +2115,14 @@ static void lb_notify(struct wnd FAR *w, struct lb *l, WORD code)
    Fokus gewechselt; st = ODS_SELECTED (1) | ODS_FOCUS (10h) */
 static void lb_draw(struct lb *l, struct wnd FAR *w, HDC dc, WORD i, WORD act, WORD st)
 {
-    static WORD di[13];
+    WORD di[13];
     static RECT rc;                             /* -zu: nicht am Stapel   */
     if (!lb_rect(l, w, i, (RECT FAR *)&rc))
         return;
     di[0] = 2; di[1] = w->id; di[2] = i; di[3] = act; di[4] = st;
     di[5] = l->h; di[6] = dc;
     di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
-    *(DWORD *)&di[11] = LBD(l)[i];
+    *(DWORD FAR *)&di[11] = LBD(l)[i];
     send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
 }
 static WORD lb_st(struct lb *l, struct wnd FAR *w, WORD i)
@@ -2292,6 +2294,14 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         seg_del(l->seg);
         l->h = 0;
         return 0;
+    case 0x0005: {                              /* WM_SIZE: nur ganze Zeilen */
+        short k = w->cr.bottom - w->cr.top;     /* (ohne LBS_NOINTEGRAL-     */
+        if (!(w->style & 0x0100) && !LB_VAR(w) && k > (short)l->ih &&  /* HEIGHT) wie Windows */
+            (k %= (short)l->ih) != 0)           /* - der Klassenassistent von */
+            SetWindowPos(h, 0, 0, 0, w->wr.right - w->wr.left,  /* Visual C++ 1.5 */
+                         w->wr.bottom - w->wr.top - k, 0x16);   /* legt Text darunter */
+        return 0;
+    }
     case WM_ERASEBKGND: {                       /* 3.1: Grund mit dem Pinsel */
         RECT rc;                                /* des Elternteils (R_CTL)  */
         GetClientRect(h, &rc);

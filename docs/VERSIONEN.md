@@ -194,6 +194,14 @@ gibt er selbst):
   Mode). Dabei behoben: `LocalAlloc` ließ feste Blöcke bis zu zwei Byte
   kürzer als Windows 3.1, das Setup von C/C++ 7.0 blieb deshalb stehen
   (steckt auch in 6.7.1, Kandidat für 6.7.2).
+- Visual C++ 1.5 (27.12.2026, CD des Nutzers, nur `main`): Setup,
+  Visual Workbench, App Studio, AppWizard und CL/NMAKE in der DOS-Box
+  laufen (`docs/GUI-WIN16.md` „Visual C++ 1.5“). Dabei behoben und auch in
+  6.7.1 enthalten, also Kandidaten für 6.7.2: Strukturen der Nachrichten
+  auf dem Stapel, Menüname einer Klasse, Atomtabelle, Genauigkeit in
+  `wsprintf`, Vorgabegröße von MDI-Kindern, Listen auf ganze Zeilen,
+  Stilbits von Kind-Dialogen, eigener Rahmen, mehr als 8 Programmgruppen,
+  DPMI 000Dh.
 - Terminal meldete beim ersten SSH-Versuch „Es sind zu viele Verbindungen
   offen“ (vom Nutzer gemeldet, 27.12.2026): die 40 Plätze für
   Kernelsegmente waren belegt, die Named Pipe bekam keinen mehr. Mit

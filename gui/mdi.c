@@ -475,12 +475,16 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         for (i = 0; i < NMDIC; i++)
             if (m->kid[i] && wptr(m->kid[i]))
                 n++;
-        if (x == (short)0x8000 || cx == (short)0x8000) {
+        /* Breite und Hoehe je fuer sich, auch 0 = Vorgabe (wie Windows; die
+           Visual Workbench von Visual C++ 1.5 gibt nur cy = 8000h) */
+        if (x == (short)0x8000 || cx == (short)0x8000 || cy == (short)0x8000 ||
+            !cx || !cy) {
             struct wnd FAR *cw = w;
             short W = cw ? cw->cr.right - cw->cr.left : 400;
             short H = cw ? cw->cr.bottom - cw->cr.top : 300;
             if (x == (short)0x8000) { x = (n % 6) * (CAPH + 4); y = x; }
-            if (cx == (short)0x8000) { cx = W * 2 / 3; cy = H * 2 / 3; }
+            if (cx == (short)0x8000 || !cx) cx = W * 2 / 3;
+            if (cy == (short)0x8000 || !cy) cy = H * 2 / 3;
         }
         for (i = 0; i < NMDIC && m->kid[i] && wptr(m->kid[i]); i++)
             ;

@@ -492,7 +492,8 @@ Dafür neu bzw. behoben:
   geht, Objekte anlegen/laden meldet OLE_ERROR_GENERIC, die
   Zwischenablage hat nie ein Objekt. Registrierungsdatenbank in SHELL
   (RegOpenKey & Co.) leer (ERROR_BADKEY).
-- KERNEL: Atome (eine Tabelle für lokale und globale, C000h + Platz),
+- KERNEL: Atome (eine Tabelle für lokale und globale, C000h + Platz; seit
+  27.12.2026 mit Besitzer und bis 2048, „Visual C++ 1.5“),
   GetTempFileName/GetTempDrive (%TEMP%), GetInstanceData,
   **LocalHandleDelta** (KERNEL.310 – Write holt sie per GetProcAddress
   und ruft sie ungeprüft: vorher #GP bei Aufruf nach 0000:0000),
@@ -6376,3 +6377,42 @@ angeforderten Byte hinaus bis 8, zerstörte so den nächsten Kopf und blieb
 beim Bauen der Bibliotheken stehen. Jetzt `lh_fixed` in `gui/krnl.c`;
 `LocalSize(100)` ist wie unter Windows 100. Geprüft mit dem Setup und der
 Win16-Testreihe (0 ungeklärt, QEMU). Steckt auch in 6.7.1.
+
+## Visual C++ 1.5 (6.8, 27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (Professional, CD): Setup „Typical“,
+Visual Workbench, App Studio, AppWizard und ClassWizard; Übersetzen mit CL
+und NMAKE in der DOS-Box (`docs/DOSBOX.md` „DOSXNT“). Ein mit AppWizard
+erzeugtes MFC-Programm wird gebaut und läuft samt Seitenansicht. Behoben:
+
+- **Strukturen der Nachrichten liegen auf dem Stapel** des Aufrufers, wie
+  in Windows: CREATESTRUCT, das Rechteck von WM_NCCALCSIZE, MINMAXINFO,
+  WINDOWPOS, MEASUREITEM, DRAWITEM, DELETEITEM. Die Visual Workbench nimmt
+  aus `lParam` nur den Offset und liest über DS (= SS); mit unseren festen
+  Puffern gab es #GP beim ersten Editorfenster. **Regel**: Was ein Programm
+  über `lParam` bekommt, ist eine lokale Variable (Zugriff wegen `-zu`
+  immer `FAR`), nie `static`. Damit entfallen auch die Puffer je
+  Verschachtelungstiefe (`csv[]`).
+- **Menüname einer Klasse** (`cls_menu`, `gui/user2.c`): `RegisterClass`
+  kopiert ihn. Die Workbench baut ihn auf dem Stapel, bis `CreateWindow`
+  stand dort etwas anderes und das Fenster hatte kein Menü.
+- **Atome** (`gui/krnl.c`): 128 Plätze für alle waren zu wenig, ein Projekt
+  legt einige hundert an, und bei `AddAtom` = 0 stürzte die Workbench ab.
+  Jetzt 2048, das Namenssegment wächst; lokale Atome gehören der DGROUP
+  des Rufers und verschwinden mit dem Modul (`atom_mod_free`).
+- **`wsprintf`**: Genauigkeit bei Zahlen (`%.4d`, `%.8lX`) heißt
+  Mindestzahl der Ziffern.
+- **MDI-Kinder**: Breite und Höhe je für sich Vorgabe, auch bei 0.
+- **Listen** ohne `LBS_NOINTEGRALHEIGHT` schrumpfen auf ganze Zeilen
+  (WM_SIZE); im ClassWizard lief sonst Text in die Listen.
+- **Kind-Dialoge** behalten die unteren 16 Stilbits (MFC merkt dort
+  `CBRS_TOP`); die Knopfleiste der Seitenansicht fehlte.
+- **Fenster mit eigenem Rahmen** (WM_NCCALCSIZE, `nc_own`): unser Rahmen
+  zeichnet nicht mehr in den Arbeitsbereich (Werkzeugleiste von App
+  Studio).
+
+Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
+weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
+und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
+AT-DOS: AppWizard zeigt im Projektnamen anfangs `*.*`; `CL /AL` braucht
+`LLIBC7.LIB`, die „Typical“ nicht einrichtet.

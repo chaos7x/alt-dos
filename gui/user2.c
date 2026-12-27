@@ -93,6 +93,22 @@ short cl_grow(WORD s, short n, WORD sz)
     return n + CSTEP;
 }
 
+#pragma aux sel_lim = "xor ax, ax" "lsl ax, bx" __parm [__bx] __value [__ax];
+unsigned sel_lim(unsigned sel);         /* 0 = nicht lesbar              */
+/* lpszMenuName einer neuen Klasse: Windows kopiert den Namen schon bei
+   RegisterClass. Visual C++ 1.5 baut ihn auf dem Stapel - bis zum
+   CreateWindow stand dort etwas anderes, das Fenster hatte kein Menue */
+LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n)
+{
+    WORD i, lim;
+    if (!SELOF(src) || !(lim = sel_lim(SELOF(src))) || OFFOF(src) > lim)
+        return src;
+    for (i = 0; i < n && i <= lim - OFFOF(src); i++)
+        if (!(dst[i] = src[i]))
+            return dst;
+    return src;                                 /* laenger: wie bisher   */
+}
+
 /* Darf ein Fenster die Systempalette im Vordergrund realisieren? Wie
    Windows nur im aktiven Programm (sonst nehmen sich zwei Programme die
    Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:

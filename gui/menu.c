@@ -392,7 +392,7 @@ static void bm_draw(HDC dc, HBITMAP b, short x, short y, short w, short h, int i
 static void md_size(HWND own, struct mitem FAR *it)
 {
     struct mdat FAR *d = MDAT(it);
-    static struct { WORD type, ctl, id, w, h; DWORD data; } __far ms;
+    struct { WORD type, ctl, id, w, h; DWORD data; } ms;
     WORD id = it->id;
     if (d->ok)
         return;
@@ -737,12 +737,12 @@ static short pop_at(short l, short x, short y)  /* Eintrag an der Stelle */
    die Markierung steht in itemState */
 static void od_draw(HDC dc, short l, short k)
 {
-    static struct {
+    struct {
         WORD type, ctl, id, act, st, item;
         HDC hdc;
         RECT rc;
         DWORD data;
-    } __far ds;
+    } ds;
     struct menu FAR *m = mptr(pm_[l]);
     struct mitem FAR *it = &m->it[k];
     if (!wptr(mt_h) || px_is(wptr(mt_h)->task))

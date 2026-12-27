@@ -61,6 +61,7 @@ struct wcls {
     WORD cursor;                /* hCursor aus WNDCLASS (cursor.c)  */
     WORD cbcls;                 /* cbClsExtra                       */
     BYTE cx[CXN];               /* Klassenbytes (Get/SetClassWord >= 0) */
+    char mname[32];             /* Menuename als Text (cls_menu)         */
 };
 static struct wcls FAR *cl;     /* cl_n Plaetze in eigenem Segment (DGROUP voll) */
 static short cl_n = NCLS;
@@ -203,12 +204,12 @@ static void nc_calc(struct wnd FAR *w, RECT FAR *r)
    fensters), DefWindowProc rechnet nach dem Stil. PowerPoint 4 nimmt den
    Rahmen seiner angedockten Symbolleisten so weg - ohne die Frage
    schrumpften Leiste und Halter gegenseitig, bis der Stapel ueberlief */
-static RECT __far ncq;
 static void calc_client(struct wnd FAR *w)
 {
     HWND h = HW(w - ww);
     struct wnd FAR *p;
     short ox, oy;
+    RECT ncq;                           /* auf dem Stapel wie Windows    */
     win_gen++;
     /* eigene Prozedur der GUI, oder aus der Hauptschleife (Ziehen mit der
        Maus, cur_task < 0): dort stellte send_msg die Frage nur in die
@@ -764,6 +765,7 @@ static int nc_own(struct wnd FAR *w)
            r.right != w->cr.right || r.bottom != w->cr.bottom;
 }
 
+short API ExcludeClipRect(HDC h, short l, short t, short r, short b);
 static void nc_paint(struct wnd FAR *w)
 {
     HDC dc;
@@ -787,6 +789,10 @@ static void nc_paint(struct wnd FAR *w)
         return;
     if (nc_clip)                                /* nur der aufgedeckte Teil */
         dc_clip_update(dc, nc_clip);
+    /* eigener Rand: unserer darf nicht in den Arbeitsbereich ragen (niedrige
+       Titelleiste der Werkzeugleiste von App Studio, Visual C++ 1.5) */
+    if (nc_own(w))
+        ExcludeClipRect(dc, w->cr.left - l, w->cr.top - t, w->cr.right - l, w->cr.bottom - t);
     if (sb_cls(w))
         sb_take(w);
     if (w->style & WS_MINIMIZE) {               /* als Symbol            */
@@ -1957,7 +1963,6 @@ static BYTE mc_act;                     /* danach erst aktivieren         */
 static BYTE mc_ht = 1;                  /* Trefferzone: 1 HTCLIENT, 6/7   */
                                         /* Bildlaufleiste (WM_xSCROLL)    */
 static HWND mm_req, mm_h;               /* MINMAXINFO angefragt / gilt   */
-static POINT __far mmi[5];              /* MINMAXINFO (Puffer fuer Prog.) */
 
 /* interne Trefferstelle (HTSIZE | Kanten) -> HT* von Windows */
 static WORD ht_win(short ht)
@@ -1976,6 +1981,7 @@ void minmax(struct wnd FAR *w)
     short b = p ? wnd_border(w) : 0;
     short pw = p ? p->cr.right - p->cr.left : SCR_W;
     short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
+    POINT mmi[5];                       /* MINMAXINFO (Stapel, Windows)  */
     mmi[0].x = mmi[0].y = 0;
     mmi[1].x = pw + 2 * b; mmi[1].y = ph + 2 * b;       /* MaxSize       */
     mmi[2].x = mmi[2].y = -b;                           /* MaxPosition   */
@@ -3587,7 +3593,7 @@ WORD API RegisterClass(void FAR *wcp)
        blieb im Arbeitsbereich der Groessenpfeil vom Rand stehen */
     if (!cl[i].cursor && px_is_inst(cl[i].hinst))
         cl[i].cursor = cursor_sys(0);
-    cl[i].menu = *(LPCSTR FAR *)(p + 18);
+    cl[i].menu = cls_menu(*(LPCSTR FAR *)(p + 18), cl[i].mname, sizeof(cl[i].mname));
     cl[i].cbcls = *(WORD FAR *)(p + 6);
     fmemset(cl[i].cx, 0, CXN);
     fstrncpy(cl[i].name, nm, sizeof(cl[i].name));
@@ -3718,17 +3724,15 @@ static void wx_set(struct wnd FAR *w, short i, short n, DWORD v)
         *wxb(w, i + k) = (BYTE)v;
 }
 
-/* CREATESTRUCT je Verschachtelungstiefe: ein Programm kann waehrend
-   WM_NCCREATE/WM_CREATE weitere Fenster anlegen, und andere Tasks laufen
-   dabei an (WordPerfect 6.0: MFWIN20 legt seine Fenster an, waehrend
-   WPWIN60 in WM_NCCREATE steckt). In Windows liegt die Struktur auf dem
-   Stapel des Aufrufers - mit einer einzigen gemeinsamen sah WPWIN60
-   danach lpCreateParams von MFWIN20 */
-#define NCRS 8
+/* CREATESTRUCT liegt wie in Windows auf dem Stapel des Aufrufers: ein
+   Programm kann waehrend WM_NCCREATE/WM_CREATE weitere Fenster anlegen, und
+   andere Tasks laufen dabei an (WordPerfect 6.0: WPWIN60 sah lpCreateParams
+   von MFWIN20). Die Visual Workbench von Visual C++ 1.5 nimmt sogar nur den
+   Offset aus lParam und liest ueber DS (= SS). Dasselbe gilt fuer die
+   Strukturen der anderen Nachrichten (WM_NCCALCSIZE, WM_GETMINMAXINFO,
+   WM_WINDOWPOS*, WM_DRAWITEM ...) */
 struct crs { DWORD param; WORD hinst, hmenu, parent; short cy, cx, y, x; DWORD style;
              LPCSTR name, cls; DWORD exstyle; };
-static struct crs __far csv[NCRS];
-static BYTE cs_dep;
 static short cascade;
 short API GetSystemMetrics(short i);
 
@@ -3739,14 +3743,9 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
                         short x, short y, short cx, short cy, HWND parent,
                         HMENU menu, WORD hinst, LPVOID param)
 {
-    HWND h;
-    BYTE d = cs_dep < NCRS - 1 ? cs_dep + 1 : NCRS - 1;
-    BYTE o = cs_dep;
-    cs_dep = d;
-    h = cw_body(&csv[d], ex, cname, title, style, x, y, cx, cy, parent,
-                menu, hinst, param);
-    cs_dep = o;
-    return h;
+    struct crs cs;
+    return cw_body((struct crs FAR *)&cs, ex, cname, title, style, x, y, cx, cy,
+                   parent, menu, hinst, param);
 }
 static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
                     DWORD style, short x, short y, short cx, short cy,
