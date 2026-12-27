@@ -592,6 +592,7 @@ static void layout(void)
 
 /* ---- Wecker ----------------------------------------------------------------- */
 static BYTE rung[180];                  /* je Minute des Tages: gemeldet */
+static WORD rungn;                      /* ... 0:00-0:10 des naechsten Tags */
 #define RUNG(t) (rung[(t) >> 3] & (1 << ((t) & 7)))
 
 static void al_reset(void)
@@ -599,11 +600,13 @@ static void al_reset(void)
     WORD i;
     acc_now(&al_day, &al_min);
     for (i = 0; i < sizeof(rung); i++) rung[i] = 0;
+    rungn = 0;
 }
 
 static void check(void)
 {
-    WORD d, m, o, e, t, k, from;
+    WORD d, m, o, e, t, k, from, n;
+    BYTE next;
     RECT r;
     static char msg[TXT + 60];
     if (inalarm) return;
@@ -612,19 +615,31 @@ static void check(void)
     inalarm = 1;
     rect(&r, 0, 0, TIMEW, TOPH);
     GuiInvalidateRect(hmain, &r, 1);            /* Uhr im Kopf            */
-    if (d != al_day || m < al_min) al_reset();  /* Mitternacht, Uhr gestellt */
+    if (d != al_day || m < al_min) {    /* Mitternacht, Uhr gestellt      */
+        n = d == (WORD)(al_day + 1) ? rungn : 0;
+        al_reset();
+        rung[0] = (BYTE)n;              /* gestern schon vorgewarnt       */
+        rung[1] = (BYTE)(n >> 8);
+    }
     from = al_min;                      /* auch was seit der letzten Runde war */
     al_min = m;
-    if (day == d) commit();
+    if (day == d || day == (WORD)(d + 1)) commit();
 again:
-    o = find(d);
-    if (has(o, d)) {
+    /* reicht die Vorwarnzeit ueber Mitternacht, auch der naechste Tag */
+    for (next = 0; next <= (m + cf.early >= 1440); next++) {
+        o = find(d + next);
+        if (!has(o, d + next)) continue;
         e = o + REC(o)->len;
         for (o += sizeof(struct rec) + REC(o)->cbn; o < e && st[o] > 4; o += st[o]) {
             t = *(WORD __far *)(st + o + 2);
-            if (!(st[o + 1] & F_ALARM) || t < from || t > m + cf.early || t >= 1440 || RUNG(t))
-                continue;
-            rung[t >> 3] |= 1 << (t & 7);
+            if (!(st[o + 1] & F_ALARM) || t >= 1440) continue;
+            if (next) {
+                if (t > m + cf.early - 1440 || t > 15 || (rungn & (1 << t))) continue;
+                rungn |= 1 << t;
+            } else {
+                if (t < from || t > m + cf.early || RUNG(t)) continue;
+                rung[t >> 3] |= 1 << (t & 7);
+            }
             ftime(msg, t);
             scat(msg, "  ", sizeof(msg));
             for (k = slen(msg), t = 4; k < sizeof(msg) - 1 && st[o + t]; t++)
@@ -1196,6 +1211,7 @@ static void command(WORD id)
         commit();
         ap[cur].fl ^= F_ALARM;
         rung[ap[cur].t >> 3] &= ~(1 << (ap[cur].t & 7));
+        if (ap[cur].t < 16) rungn &= ~(1 << ap[cur].t);
         dirty = 1;
         put_day();
         redraw(0);

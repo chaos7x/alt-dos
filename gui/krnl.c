@@ -3268,6 +3268,23 @@ static int we_regedit(LPCSTR a)
     return i;
 }
 
+#ifdef CPU386
+/* COMMAND.COM liegt in \DOS\MDOS des Startlaufwerks (nicht im PATH) -
+   wie in CMD und im Programm-Manager auch unter "Ausfuehren", "Neuer Task"
+   und aus Win16-Programmen starten. 5.x: dort ist die DOS-Box RBOX */
+static const char __far k_cmdexe[] = "COMMAND.EXE";
+static const char __far k_cmdcom[] = "COMMAND.COM";
+static const char __far k_mdos[] = ":\\DOS\\MDOS\\COMMAND.COM";
+static void we_command(void)
+{
+    if (fstricmp(we_path, k_cmdexe) && fstricmp(we_path, k_cmdcom))
+        return;
+    GetWindowsDirectory(fbuf, sizeof(fbuf));    /* Startlaufwerk         */
+    we_path[0] = fbuf[0];
+    fstrncpy(we_path + 1, k_mdos, sizeof(we_path) - 1);
+}
+#endif
+
 WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
@@ -3290,9 +3307,14 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        FX-Programm gleich starten - vorher versuchte der Win16-Lader jede
        Stelle, scheiterte und schrieb jedes Mal ins GUI.LOG (Rechner: 60 ms
        auf dem 386) */
-    if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':'))
+    if (!fstrchr_s(we_path, '\\') && !fstrchr_s(we_path, ':')) {
+#ifdef CPU386
+        if (!path_find(we_path, we_path, sizeof(we_path)))
+            we_command();
+#else
         path_find(we_path, we_path, sizeof(we_path));
-    else if (we_path[1] == ':' && we_path[2] != '\\') {
+#endif
+    } else if (we_path[1] == ':' && we_path[2] != '\\') {
         /* "F:SETUP.EXE": relativ zum aktuellen Verzeichnis von F: wie
            Windows voll machen - sonst startete nichts, ohne Meldung */
         full_path(we_path, fbuf, sizeof(fbuf));

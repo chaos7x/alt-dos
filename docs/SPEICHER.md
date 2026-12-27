@@ -793,3 +793,12 @@ gefragt werden, und der spätere Zugriff kann nicht scheitern. Abnehmer:
 das Schattenbild der GUI, wenn die Karte selbst zeichnet
 (`docs/GUI-NATIV.md` „Die Karte zeichnet selbst“). Auf `5.x` gibt es den
 Aufruf nicht (keine Seiten).
+
+## Neue Sitzung bei vollem Speicher (6.8, 27.12.2026)
+
+`vio_open` holt den Bildschirmpuffer mit `mem_alloc` (läuft auch ohne
+Kernelsperre) und scheitert, wenn nichts frei ist. `FAPI_EXECPGM` räumt
+dann mit `mem_get` auf (umziehen, auslagern) und öffnet die Sitzung noch
+einmal. Vorher ging bei 4 MB neben einer DOS-Box kein zweites Textfenster
+auf, obwohl die Auslagerungsdatei fast leer war. Regel: Speicher beim
+Programmstart immer über `mem_get`/`kf_mem_get` holen, nicht `mem_alloc`.

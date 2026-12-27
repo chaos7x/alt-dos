@@ -296,6 +296,8 @@ static WORD movi_scan(DWORD p, DWORD end, int vs, int as, WORD tmp)
                 break;
             A->alen += sz;
         }
+        if (sz > end - p - 8)           /* Laenge unsinnig: Schluss       */
+            break;
         p += 8 + sz + (sz & 1);
     }
     return 1;
@@ -639,9 +641,11 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
         if (id == FCC('L','I','S','T') && rd32(hd + 8) == FCC('h','d','r','l'))
             hp = p + 8, hsz = sz;
         else if (id == FCC('L','I','S','T') && rd32(hd + 8) == FCC('m','o','v','i'))
-            movi = p + 8, mend = p + 8 + sz;
+            movi = p + 8, mend = sz > end - p - 8 ? end : p + 8 + sz;
         else if (id == FCC('i','d','x','1'))
             ip = p + 8, isz = sz;
+        if (sz > end - p - 8)           /* abgeschnitten oder beschaedigt: */
+            break;                      /* p liefe sonst ueber oder ewig  */
         p += 8 + sz + (sz & 1);
     }
     if (!hp || !movi || hsz > RBMAX || hsz < 4)
@@ -681,7 +685,7 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
             }
         *(DWORD FAR *)(A->bi + 32) = 256;
     }
-    if (as >= 0 && !mm_fmtchk(&A->af))
+    if (as >= 0 && !mm_fmtchk(&A->af) && A->af.nBlockAlign && A->af.nAvgBytesPerSec)  /* Teiler */
         A->has_a = 1;
     if (ip && isz >= 16)
         idx_read(ip, isz, movi, vs, as, tmp);

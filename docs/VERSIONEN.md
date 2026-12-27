@@ -178,6 +178,27 @@ gibt er selbst):
   ECC-Speicher (Klangbank mit der Maus, Speicherfehler in der Diagnose,
   Rad, Kontextmenü); Druckfehler im Kalender, die beiden nur gelesenen
   Funde und Win32-Programme nicht eigens nachgestellt.
+  Zweiter Durchgang am selben Tag: Mit 4 MB ging neben einer DOS-Box
+  kein zweites Fenster mit DOS-Box oder Befehlszeile mehr auf („Das
+  Programm läßt sich nicht starten“): der Bildschirmpuffer der neuen
+  Sitzung kam aus `mem_alloc`, das nichts auslagert – `DosExecPgm`
+  schafft jetzt mit `mem_get` Platz, ebenso das Laden von .COM-Dateien
+  in die Box (`docs/SPEICHER.md`; steckt auch in 6.7.1). `command` unter
+  „Neuer Task“ und „Ausführen“ und aus Win16-Programmen (`WinExec`
+  kennt `\DOS\MDOS`). Terminal: eingefügter Text geht vollständig durch,
+  auch wenn die Gegenstelle anhält (vorher Verlust ab etwa 2 KB), ein
+  Lesefehler bricht XMODEM ab, statt als Dateiende zu gelten. Kalender:
+  Vorwarnung auch über Mitternacht. AVI: beschädigte Dateien (Blocklänge
+  über das Dateiende, Tonformat mit Nullen) hielten die Oberfläche an.
+  Ton: bei 4 bis 5,4 kHz fehlte das Ende (`drivers/audlib.h`, Frist zu
+  kurz), Gravis Ultrasound bricht eine laufende Übertragung beim
+  Anhalten ab, SB16 hält beim Entladen auch die Aufnahme an. Geprüft:
+  Win32-Reihe (alle Programme mit 16 MB, sechs mit 4 MB) und
+  Win16-Testreihe 0 ungeklärt, acht Programme samt Befehlszeile und
+  DOS-Box mit 4 MB in QEMU; 86Box 386DX/40 mit 4 MB: zwei DOS-Boxen
+  neben der Befehlszeile, Wiedergabe und Aufnahme mit Gravis Ultrasound
+  und Sound Blaster 16 (Mitschnitt nach Tonhöhe ausgewertet). Der
+  Lesefehler bei XMODEM ist nur gelesen, nicht nachgestellt.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im
