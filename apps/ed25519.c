@@ -4,8 +4,12 @@
  * der Norm, nur gelesen) fuer SSH-Hostschluessel (apps/ssh.c).
  * Punkte in erweiterten Koordinaten (X:Y:Z:T), Addition nach
  * "add-2008-hwcd-3" (a = -1, auch zum Verdoppeln), Feldrechnung aus
- * crypto.c (16 Worte zu 16 Bit), Reduktion mod L bitweise. Nur pruefen,
- * kein Signieren - also keine Geheimnisse, keine konstante Laufzeit noetig.
+ * crypto.c (16 Worte zu 16 Bit), Reduktion mod L bitweise. Pruefen kennt
+ * keine Geheimnisse, braucht also keine konstante Laufzeit.
+ * Mit ED_SIGN (SSH-Server, build.sh ed25519s.o) dazu Unterschreiben und
+ * X25519 mit dem Basispunkt: Kamm mit 4 Zaehnen (apps/edcomb.h), je Schritt
+ * eine Verdopplung und immer eine Addition; die Tabelle wird ganz gelesen,
+ * damit weder Laufzeit noch Cache etwas ueber den Schluessel verraten.
  */
 #include "crypto.h"
 #include "pki.h"
@@ -170,9 +174,9 @@ static void modl(u16 *r, const u8 *h)
             t[i] = (u16)v;
             br = (unsigned)(v >> 16) & 1;
         }
-        if (!br)
-            for (i = 0; i < 16; i++)
-                r[i] = t[i];
+        c = br - 1;                     /* FFFFh = uebernehmen; ohne     */
+        for (i = 0; i < 16; i++)        /* Verzweigung (Signieren)       */
+            r[i] ^= (u16)c & (r[i] ^ t[i]);
     }
 }
 
@@ -218,3 +222,173 @@ int ed25519_verify(const u8 pk[32], const u8 *m, unsigned n, const u8 sig[64])
     encode(rr, &Q);
     return !cr_eq(rr, sig, 32);
 }
+
+#ifdef ED_SIGN
+#include "edcomb.h"
+
+#ifdef CRYPTO_HOST
+static u32 mul16(u16 a, u16 b) { return (u32)a * b; }
+#else
+u32 mul16(u16 a, u16 b);
+#pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] __modify [__ax __dx];
+#endif
+
+/* Q = n * B (n: 32 Byte, Little Endian, < 2^256) */
+static void ed_base(struct ep *Q, const u8 *n)
+{
+    static fe a, b, c, d, e;
+    static u16 t[48];
+    int j;
+    unsigned i, k, m, ix;
+    const u16 *w;
+    for (i = 0; i < 16; i++)
+        Q->x[i] = Q->y[i] = Q->z[i] = Q->t[i] = 0;
+    Q->y[0] = Q->z[0] = 1;
+    for (j = 63; j >= 0; j--) {
+        fe_mul(a, Q->x, Q->x);          /* Q = 2 Q                        */
+        fe_mul(b, Q->y, Q->y);
+        fe_mul(c, Q->z, Q->z);
+        fe_add(c, c, c);
+        fe_add(d, Q->x, Q->y);
+        fe_mul(d, d, d);
+        fe_add(e, b, a);
+        fe_sub(b, b, a);
+        fe_sub(d, d, e);
+        fe_sub(c, c, b);
+        fe_mul(Q->x, d, c);
+        fe_mul(Q->y, e, b);
+        fe_mul(Q->z, b, c);
+        fe_mul(Q->t, d, e);
+        k = j >> 3;
+        m = j & 7;
+        ix = ((n[k] >> m) & 1) | ((n[k + 8] >> m) & 1) << 1 |
+             ((n[k + 16] >> m) & 1) << 2 | ((n[k + 24] >> m) & 1) << 3;
+        for (i = 0; i < 48; i++)
+            t[i] = 0;
+        w = ed_comb[0][0];
+        for (k = 0; k < 16; k++) {
+            m = (u16)(((k ^ ix) - 1) >> 8) & 0xFF;      /* FFh nur bei k == ix */
+            m |= m << 8;
+            for (i = 0; i < 48; i++)
+                t[i] |= *w++ & (u16)m;
+        }
+        fe_add(a, Q->y, Q->x);          /* Q = Q + Tabelle[ix]            */
+        fe_mul(a, a, t);
+        fe_sub(b, Q->y, Q->x);
+        fe_mul(b, b, t + 16);
+        fe_mul(c, Q->t, t + 32);
+        fe_add(d, Q->z, Q->z);
+        fe_sub(e, a, b);
+        fe_add(a, a, b);
+        fe_add(b, d, c);
+        fe_sub(d, d, c);
+        fe_mul(Q->x, e, d);
+        fe_mul(Q->y, a, b);
+        fe_mul(Q->z, b, d);
+        fe_mul(Q->t, e, a);
+    }
+    cr_zero(t, sizeof(t));
+}
+
+static struct sha512 sc;
+static u8 sh[64];                       /* SHA-512 des Startwerts         */
+static struct ep SQ;
+
+static void expand(const u8 *seed)
+{
+    sha512_init(&sc, 0);
+    sha512_add(&sc, seed, 32);
+    sha512_end(&sc, sh);
+    sh[0] &= 248;
+    sh[31] = (u8)((sh[31] & 63) | 64);
+}
+
+void ed25519_pub(u8 pk[32], const u8 seed[32])
+{
+    expand(seed);
+    ed_base(&SQ, sh);
+    encode(pk, &SQ);
+    cr_zero(sh, sizeof(sh));
+}
+
+void ed25519_sign(u8 sig[64], const u8 *m, unsigned n, const u8 seed[32], const u8 pk[32])
+{
+    static u8 h[64], x[64];
+    static u16 r[16], k[16], a[16], s[16];
+    static u16 pr[33];
+    unsigned i, j;
+    u32 v;
+    u16 c;
+    expand(seed);
+    sha512_init(&sc, 0);
+    sha512_add(&sc, sh + 32, 32);
+    sha512_add(&sc, m, n);
+    sha512_end(&sc, h);
+    modl(r, h);
+    for (i = 0; i < 16; i++) {
+        x[2 * i] = (u8)r[i];
+        x[2 * i + 1] = (u8)(r[i] >> 8);
+        a[i] = (u16)(sh[2 * i] | (u16)sh[2 * i + 1] << 8);
+    }
+    ed_base(&SQ, x);
+    encode(sig, &SQ);
+    sha512_init(&sc, 0);
+    sha512_add(&sc, sig, 32);
+    sha512_add(&sc, pk, 32);
+    sha512_add(&sc, m, n);
+    sha512_end(&sc, h);
+    modl(k, h);
+    for (i = 0; i < 33; i++)            /* S = (r + k a) mod L            */
+        pr[i] = i < 16 ? r[i] : 0;
+    for (i = 0; i < 16; i++) {
+        c = 0;
+        for (j = 0; j < 16; j++) {
+            v = mul16(k[i], a[j]);
+            v += pr[i + j];
+            v += c;
+            pr[i + j] = (u16)v;
+            c = (u16)(v >> 16);
+        }
+        pr[i + 16] = c;
+    }
+    for (i = 0; i < 32; i++) {
+        h[2 * i] = (u8)pr[i];
+        h[2 * i + 1] = (u8)(pr[i] >> 8);
+    }
+    modl(s, h);
+    for (i = 0; i < 16; i++) {
+        sig[32 + 2 * i] = (u8)s[i];
+        sig[33 + 2 * i] = (u8)(s[i] >> 8);
+    }
+    cr_zero(sh, sizeof(sh));
+    cr_zero(h, sizeof(h));
+    cr_zero(x, sizeof(x));
+    cr_zero(r, sizeof(r));
+    cr_zero(a, sizeof(a));
+    cr_zero(pr, sizeof(pr));
+    cr_zero(&sc, sizeof(sc));
+}
+
+/* wie x25519_base, ueber den Kamm (halb so viele Multiplikationen):
+   u = (Z + Y) / (Z - Y) */
+void x25519_pub(u8 out[32], const u8 k[32])
+{
+    static u8 e[32];
+    static fe a, b;
+    unsigned i;
+    cr_cpy(e, k, 32);
+    e[0] &= 248;
+    e[31] = (u8)((e[31] & 127) | 64);
+    ed_base(&SQ, e);
+    fe_add(a, SQ.z, SQ.y);
+    fe_sub(b, SQ.z, SQ.y);
+    fe_inv(b, b);
+    fe_mul(a, a, b);
+    fe_freeze(a);
+    for (i = 0; i < 16; i++) {
+        out[2 * i] = (u8)a[i];
+        out[2 * i + 1] = (u8)(a[i] >> 8);
+    }
+    cr_zero(e, sizeof(e));
+}
+#endif

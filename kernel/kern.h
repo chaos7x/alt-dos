@@ -500,6 +500,7 @@ int __far k3_load(void);                    /* Box-Start: 0 = da, sonst EXEC_ERR
 void k3_poll(void);                         /* Scheduler (statt v86_poll) */
 void k3_key(unsigned sc);                   /* kbd_irq (statt v86_key)    */
 int  k3_fgbox(void);                        /* kbd.c (statt v86_fgbox)    */
+int  k3_boxses(int s);                      /* Box mit DOS in Sitzung s?  */
 int __far swap_pf(void);                /* Seitenfehler: 1 = eingelagert */
 int __far swap_need(int t, unsigned long lp);
 void __far swap_slot_free(unsigned long e);
@@ -599,6 +600,10 @@ unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v, unsigned y);
 unsigned __far vio_mou_delta(int s, int *dx, int *dy);    /* DOS-Box: Mickeys */
 void __far vio_mou_pos(int s, int row, int col);
 void __far vio_mou_close(int s, int t);
+int __far vio_rkey(int s, int take);                /* VW_KEY (6.9)     */
+int __far vio_rwait(int s, int add);                         /* VW_SNAP: Ausgabe warten */
+int __far vio_hosts(int s, int t);                  /* t ist der Wirt    */
+int __far vio_remote(int s);
 int __far vio_paste(int take);                       /* Konsolenmaus: einfuegen */
 unsigned long __far vio_buf_lin(int s);               /* VioGetBuf: Pufferbasis */
 void __far vio_showbuf(int s, unsigned a, unsigned b);
@@ -663,8 +668,8 @@ extern volatile unsigned char resched_req;  /* kernel.c                      */
 unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 extern unsigned char box_sec[512];
 void __far v86_disk(int t, unsigned spt, unsigned heads, unsigned secs);
-int __far v86_fgbox(void);              /* Vordergrund ist eine Box mit DOS */
-int __far ctrlc_key(void);              /* Vordergrund ignoriert Strg+C (GUI) */
+int __far v86_fgbox(int s);             /* Sitzung ist eine Box mit DOS */
+int __far ctrlc_key(int s);             /* Sitzung ignoriert Strg+C (GUI) */
 
 /* bus.c (KTEXT2): PCI und Belegungsliste */
 struct fapi_pcidev;

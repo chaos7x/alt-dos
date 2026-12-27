@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sshdom.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Domäne, "
+msgstr "Domain, "
+
+msgid "Teil des SSH-Servers, siehe SSHD /?\r\n"
+msgstr "Part of the SSH server, see SSHD /?\r\n"
+
+msgid "kein Kennwort"
+msgstr "no password"
+
+msgid "Rechner ist nicht beigetreten (DOMJOIN)"
+msgstr "Computer has not joined (DOMJOIN)"
+
+msgid "Controller nicht gefunden (Netz, DNS)"
+msgstr "Controller not found (network, DNS)"
+
+msgid "DOMAIN.KEY ist nicht lesbar"
+msgstr "Cannot read DOMAIN.KEY"
+
+msgid "Der Controller konnte sich nicht ausweisen"
+msgstr "The controller could not prove itself"
+

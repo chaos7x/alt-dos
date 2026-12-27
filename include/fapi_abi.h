@@ -889,6 +889,14 @@ struct fapi_timer {
                                        kommt sie von selbst nach vorn      */
 #define VW_GFX              9       /* 6.8: Grafik einer Box lesen: DX =
                                        struct fapi_viogfx                 */
+#define VW_KEY              10      /* 6.9: Taste in die Sitzung legen (Fern-
+                                       bedienung, SSHSRV): DX = Zeichen |
+                                       Scancode << 8 wie KBDCHARIN, auch ohne
+                                       Fokus. VW_BREAK = Strg+C wie an der
+                                       Tastatur. FAPI_ERR_AGAIN: voll       */
+#define VW_BREAK            0x2E03
+#define VW_SNAP             11      /* 6.9: Stand und Text der Sitzung am
+                                       Stueck lesen: DX = struct fapi_viosnap */
 struct fapi_viogfx {
     unsigned short task;            /* Task der Box                       */
     unsigned short len;             /* so viel kopieren (0 = nur Stand)   */
@@ -1165,6 +1173,17 @@ struct fapi_viowin {
     unsigned char  full;            /* Sitzung steht im Vollbild vorn     */
     unsigned short task;            /* erster Task der Sitzung (Beenden)  */
     char           title[13];
+};
+struct fapi_viosnap {               /* VW_SNAP (6.9)                      */
+    unsigned char  rows, cols;      /* wie fapi_viowin                    */
+    unsigned char  row, col;
+    unsigned char  hidecur, gfx;
+    unsigned short scrolled;        /* so viele Zeilen rollten oben hinaus,
+                                       seit zuletzt gefragt wurde. Ist der
+                                       Wirt losgeloest (EXEC_DETACH), wartet
+                                       die Ausgabe von FAPI-Programmen, bis
+                                       er sie gesehen hat                 */
+    unsigned short bufo, bufs;      /* Ziel, Fernzeiger: rows * cols Worte */
 };
 struct fapi_thread {
     unsigned short ip, cs;          /* Einsprung; cs 0 = CS des Aufrufers */

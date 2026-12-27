@@ -102,80 +102,6 @@ static void ask(const char *prompt, char *b, unsigned max, int hide)
     out("\r\n");
 }
 
-/* Ticket hs mit dem Rechnerschluessel oeffnen; Sitzungsschluessel darin
-   muss der sein, den der KDC uns gab -> 0 = KDC echt */
-static int verify_kdc(void)
-{
-    struct tlv t, s, x, c, k;
-    const u8 *p, *e;
-    u8 *pt;
-    unsigned pl, kl;
-    u32 et = 0;
-    if (hs.tlen > LBUF)
-        return 1;
-    cr_cpy(tb, hs.tkt, hs.tlen);
-    p = tb;
-    if (der_get(&p, tb + hs.tlen, &t) || t.tag != 0x61)
-        return 1;
-    p = t.p;
-    if (der_get(&p, t.p + t.n, &s) || s.tag != 0x30)
-        return 1;
-    for (p = s.p, c.n = 0; !der_get(&p, s.p + s.n, &x);)
-        if (x.tag == 0xA3) {            /* enc-part: EncryptedData        */
-            e = x.p;
-            if (der_get(&e, x.p + x.n, &x) || x.tag != 0x30)
-                return 1;
-            for (e = x.p; !der_get(&e, x.p + x.n, &t);) {
-                const u8 *q = t.p;
-                if (der_get(&q, t.p + t.n, &k))
-                    return 1;
-                if (t.tag == 0xA0)
-                    et = der_uint(&k);
-                else if (t.tag == 0xA2 && k.tag == 0x04)
-                    c = k;
-            }
-            break;
-        }
-    if (!c.n)
-        return 1;
-    if (et == 18) {
-        if (krb_dec(df.key, 2, (u8 *)c.p, c.n, &pt, &pl))
-            return 1;
-    } else if (et == 23) {
-        u8 k23[16];
-        int r;
-        krb_key23(df.pw, slen(df.pw), k23);
-        r = krb_dec23(k23, 2, (u8 *)c.p, c.n, &pt, &pl);
-        cr_zero(k23, sizeof(k23));
-        if (r)
-            return 1;
-    } else
-        return 1;
-    /* EncTicketPart ::= [APPLICATION 3] SEQUENCE { [0] flags, [1] key } */
-    p = pt;
-    if (der_get(&p, pt + pl, &t) || t.tag != 0x63)
-        return 1;
-    p = t.p;
-    if (der_get(&p, t.p + t.n, &s) || s.tag != 0x30)
-        return 1;
-    for (p = s.p; !der_get(&p, s.p + s.n, &x);)
-        if (x.tag == 0xA1) {
-            e = x.p;
-            if (der_get(&e, x.p + x.n, &x) || x.tag != 0x30)
-                return 1;
-            for (e = x.p; !der_get(&e, x.p + x.n, &t);)
-                if (t.tag == 0xA1) {
-                    const u8 *q = t.p;
-                    if (der_get(&q, t.p + t.n, &k) || k.tag != 0x04)
-                        return 1;
-                    kl = hs.etype == 18 ? 32 : 16;
-                    return k.n != kl || !cr_eq(k.p, hs.key, kl);
-                }
-            return 1;
-        }
-    return 1;
-}
-
 /* DOMJOIN /RENEW /Q als Kind (eigene Puffer, eigenes TGT des Rechners) */
 static void renew_pw(void)
 {
@@ -392,7 +318,7 @@ void main(void)
         out("$ beim DC nicht nutzbar: ");
         fail(e, 1);
     }
-    if (verify_kdc()) {
+    if (!krb_host_ok(&hs, &df)) {
         cr_zero(&tgt, sizeof(tgt));
         fail("Der DC konnte sich nicht ausweisen (Rechnerschl\x81ssel passt nicht) -\r\n"
              "Anmeldung abgelehnt. Falscher DC oder Rechnerkonto neu angelegt (DOMJOIN).", 1);

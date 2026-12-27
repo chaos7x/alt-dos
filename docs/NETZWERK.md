@@ -1822,6 +1822,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   F000:08C0. Gemessen mit einer Spur über `wtr_want`/`wtrace` (v86.c,
   vorübergehend auf Port E9h), MSD /P schreibt den Bericht in eine Datei.
 
+- **SSH-Server** `SSHD` mit SFTP und Kommandozeile (6.9, 27.12.2026):
+  `docs/SSH-SERVER.md`.
 - **SSH und SFTP** (Wunsch des Nutzers, 20.11.2026, 6.3 auf `main`):
   `apps/ssh.c` (Transport/Anmeldung/Kanal, eine Verbindung), `apps/vt.h`
   (xterm-Teilmenge in den LVB), `apps/ed25519.c` (Prüfung nach RFC 8032,

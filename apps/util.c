@@ -219,6 +219,7 @@ int ask_yn(void)
     }
 }
 
+#ifndef UTIL_KLEIN                       /* SSHSRV: DGROUP ist knapp       */
 static char xbuf[XFER];
 
 int (*copy_abort)(void);                /* Rueckfrage zwischen Bloecken */
@@ -345,3 +346,4 @@ int abs_path(const char *in, char *out)
     out[0] = up(out[0]);                /* Laufwerk gross, der Rest bleibt, */
     return 0;                           /* wie geschrieben (lange Namen)  */
 }
+#endif

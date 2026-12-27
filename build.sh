@@ -431,7 +431,7 @@ HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr pri
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
-UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS lspci $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS lspci $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -464,9 +464,15 @@ wcc $CFLAGS -fo=$B/smb3c.o apps/smb3c.c        # AES-CMAC/CCM, KDF (SMB 3)
 wcc $CFLAGS -fo=$B/rnd.o apps/rnd.c            # Zufall (FAPI_RANDOM gehasht)
 wcc $CFLAGS -fo=$B/ed25519.o apps/ed25519.c    # Ed25519-Pruefung (SSH)
 wcc $CFLAGS -fo=$B/ssh.o apps/ssh.c            # SSH-2-Client (SSH, SFTP)
+# SSH-Server (6.9, docs/SSH-SERVER.md): dieselben Quellen mit der Gegenseite
+wcc $CFLAGS -DED_SIGN -fo=$B/ed25519s.o apps/ed25519.c    # dazu Unterschreiben
+wcc $CFLAGS -DSSH_SERVER -fo=$B/sshs.o apps/ssh.c
+wcc $CFLAGS -DUTIL_KLEIN -fo=$B/utilk.o apps/util.c      # ohne copy_file, walk_tree
+for t in sshcfg sshpw sshcs sftpsrv sshpty; do wcc $CFLAGS -fo=$B/$t.o apps/$t.c; done
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
 wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
+wcc $CFLAGS -fo=$B/krbhost.o apps/krbhost.c    # KDC pruefen (LOGON, SSHDOM)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
 wcc $CFLAGS -fo=$B/gptlib.o apps/gptlib.c  # GPT (partlib, SETUP, Formatierer)
 wcc $CFLAGS -fo=$B/mnt.o apps/mnt.c            # eingehaengte Laufwerke erkennen (Loeschen, Verschieben)
@@ -514,10 +520,15 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = uextcv ] && U="$U file $B/tz.o"   # TZ fuer FAT -> ext
     [ $t = wget -o $t = curl ] && U="$U file $B/tls.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o"
     case " ssh sftp " in *" $t "*) U="$U file $B/ssh.o file $B/ed25519.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o" ;; esac
+    [ $t = sshuser ] && U="$U file $B/sshcs.o file $B/sshcfg.o file $B/sshpw.o file $B/ed25519s.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o"
+    [ $t = sshd ] && U="$U file $B/sshcfg.o"
+    [ $t = sshsrv ] && U="file $B/utilk.o file $B/sshs.o file $B/sshcfg.o file $B/sshpw.o file $B/sftpsrv.o file $B/sshpty.o file $B/sshcs.o file $B/ed25519s.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
     [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o"
-    case " domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
-    case " kinit klist kdestroy domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
+    case " domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
+    case " logon sshdom " in *" $t "*) U="$U file $B/krbhost.o" ;; esac
+    [ $t = sshdom ] && U="$U file $B/sshcfg.o"
+    case " kinit klist kdestroy domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
     case " sha256sum atsaver ctldesk " in *" $t "*) U="$U file $B/crypto.o file $B/crypt386.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/crypt386.o file $B/lzx.o"
     case " reg hostname firewall regedit " in *" $t "*) U="$U file $B/regcli.o" ;; esac
@@ -654,7 +665,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys"
+LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -1425,6 +1436,7 @@ HDDOS7="$B/task_msd.exe MSD.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EX
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
        $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE
+       $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE  $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,

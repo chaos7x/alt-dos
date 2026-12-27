@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sshsrv.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "ssh: Server trennt: disconnected by user"
+msgstr "ssh: server ends: disconnected by user"
+
+msgid "ssh: Verbindung getrennt."
+msgstr "ssh: Connection closed."
+
+msgid " SSHDOM.EXE startet nicht (zu wenig Speicher?)"
+msgstr " SSHDOM.EXE does not start (low memory?)"
+
+msgid " Kennwort abgelehnt: "
+msgstr " password refused: "
+
+msgid "SSHD: Der Befehl l├ñsst sich nicht starten (zu wenig Speicher?).\r\n"
+msgstr "SSHD: The command cannot be started (not enough memory?).\r\n"
+
+msgid " kein Hostschlüssel"
+msgstr " no host key"
+
+msgid " Anmeldung gescheitert: "
+msgstr " login failed: "
+
+msgid " angemeldet: "
+msgstr " logged in: "
+
+msgid " getrennt: "
+msgstr " closed: "
+
+msgid "Teil des SSH-Servers, siehe SSHD /?\r\n"
+msgstr "Part of the SSH server, see SSHD /?\r\n"
+

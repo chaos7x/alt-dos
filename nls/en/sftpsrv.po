@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/sftpsrv.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Ende"
+msgstr "End"
+
+msgid "Nicht gefunden"
+msgstr "Not found"
+
+msgid "Zugriff verweigert"
+msgstr "Access denied"
+
+msgid "Fehler"
+msgstr "Error"
+
+msgid "Auftrag kaputt"
+msgstr "Bad request"
+
+msgid "Nicht vorhanden"
+msgstr "Not supported"
+

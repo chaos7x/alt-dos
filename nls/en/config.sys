@@ -30,6 +30,9 @@ RUN=AT.EXE /SERVICE
 REM NetBIOS of the DOS boxes over TCP/IP (service for VNETBIOS.SYS, ends
 REM at once without TCPIP.SYS; /WINS:a.b.c.d) - put REM in front to disable
 RUN=NETBIOS.EXE
+REM SSH server: login and files (SFTP, SCP) over the network. First create
+REM a user: SSHD /USER name, then SSHD /ON (opens the firewall)
+REM RUN=SSHD.EXE
 REM The registry REGSRV starts when needed (user interface, REG)
 REM RUN=REGSRV.EXE
 REM Guest agent for Proxmox/QEMU (shows IP, shutdown), with VIOSER.SYS

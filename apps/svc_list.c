@@ -24,6 +24,10 @@ static const struct { const char *cmd, *name, *info; BYTE fl; } sv_def[] = {
       "Druckt im Hintergrund. Startet bei Bedarf und endet, wenn die Schlange leer ist.", 0 },
     { "NETBIOS.EXE", "NetBIOS",
       "NetBIOS \xFC" "ber TCP/IP f\xFCr DOS-Boxen und Programme. Braucht das Netzwerk.", 0 },
+#ifdef CPU386
+    { "SSHD.EXE", "SSH-Server",
+      "Anmeldung und Dateien (SFTP) \xFC" "ber das Netz. Vorher Benutzer anlegen: SSHD /USER Name.", 0 },
+#endif
     { "REGSRV.EXE", "Registrierung",
       "Einstellungen von Programmen. Die Oberfl\xE4" "che braucht ihn, er startet bei Bedarf.",
       SVF_BLEIBT },

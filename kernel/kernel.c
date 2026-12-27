@@ -2041,9 +2041,13 @@ static void switch_to(int t)
 int klock;
 unsigned klock_depth;
 
-static void do_break(void)
+static void do_break(int s)              /* Sitzung                    */
 {
-    int s = vio_fg(), t;
+    int t;
+    unsigned char rq = kbd_break_req;
+    kbd_break_req = 0;
+    if (rq != 1)                            /* VW_KEY: 2 + Sitzung        */
+        s = rq - 2;
     for (t = 0; t < NTASK; t++)
         if ((task[t].state == T_READY || task[t].state == T_BLOCK) &&
             task[t].session == s)
@@ -2052,7 +2056,7 @@ static void do_break(void)
         return;
     t = PR(t);                                  /* Thread: sein Prozess    */
     if (klock >= 0 || any_in_op()) {            /* Plattenoperation laeuft: */
-        kbd_break_req = 1;                      /* spaeter nochmal          */
+        kbd_break_req = rq;                     /* spaeter nochmal          */
         return;
     }
     if (task[t].sig_mask & SIG_BREAK) {         /* Programm faengt Strg+C */
@@ -2488,8 +2492,7 @@ static void sched_in(int keep)
                 vio_next();
         }
         if (kbd_break_req) {
-            kbd_break_req = 0;
-            do_break();
+            do_break(vio_fg());
         }
         if (kbd_tm_req && klock < 0 && current >= 0 && !any_in_op()) {
             kbd_tm_req = 0;             /* Strg+Umschalt+Esc: Taskmanager */
@@ -3169,6 +3172,40 @@ static int sig_waiting(void)
     return (task[current].sig_pending & task[current].sig_mask) != 0;
 }
 
+/* Taste fuer die Sitzung s: aus der Ferne (VW_KEY) oder, wenn sie die
+   Tastatur hat, von dort; -1 = keine. take = 0: nur ansehen */
+static int ses_key(int s, int take)
+{
+    int k = vio_rkey(s, take);
+    if (k < 0 && vio_fg() == s)
+        k = take ? kbd_get() : kbd_peek();
+    return k;
+}
+
+/* Ausgabe eines Programms. Schaut ein losgeloester Wirt zu (SSHSRV), geht
+   sie zeilenweise und wartet auf ihn, damit keine Zeile ungesehen
+   hinausrollt; hoechstens 2 s, falls er haengt */
+static void con_tty(int s, unsigned sel, unsigned off, unsigned n)
+{
+    const char __far *p = MK_FP(sel, 0);
+    unsigned k, w = 200;
+    while (n && vio_remote(s)) {
+        while (w && vio_rwait(s, 0) && !sig_waiting()) {
+            sleep_ticks(1);
+            w--;
+        }
+        for (k = 0; k < n && k < 80; )
+            if (p[off + k++] == '\n')
+                break;
+        vio_tty(s, sel, off, k);
+        vio_rwait(s, k == 80 || p[off + k - 1] == '\n');
+        off += k;
+        n -= k;
+    }
+    if (n)
+        vio_tty(s, sel, off, n);
+}
+
 /* Zeile von der Tastatur (mit Echo), wie DOS beim Lesen von der Konsole */
 static int con_read(unsigned sel, unsigned off, unsigned len)
 {
@@ -3179,7 +3216,7 @@ static int con_read(unsigned sel, unsigned off, unsigned len)
     if (task[current].nocon)
         return 0;                       /* DETACH: Dateiende wie NUL     */
     for (;;) {
-        if (vio_fg() != s || (k = kbd_get()) < 0) {
+        if ((k = ses_key(s, 1)) < 0) {
             if (sig_waiting())
                 return 0;
             sleep_ticks(1);
@@ -3555,7 +3592,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_VIOWRTTTY:
         if (!user_ok(usel, a1, a2, 0))
             return FAPI_ERROR;
-        vio_tty(s, usel, a1, a2);
+        con_tty(s, usel, a1, a2);
         return 0;
 
     case FAPI_VIOCLS:
@@ -3599,7 +3636,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (task[current].nocon)
             return FAPI_ERR_NOCON;              /* DETACH: keine Tastatur */
         for (;;) {
-            if (vio_fg() == s && (k = kbd_get()) >= 0)
+            if ((k = ses_key(s, 1)) >= 0)
                 return k;
             if (task[current].sig_pending & task[current].sig_mask)
                 return 0;                       /* Signal: Zustellung    */
@@ -3607,7 +3644,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
 
     case FAPI_KBDPEEK:
-        if (!task[current].nocon && vio_fg() == s && (k = kbd_peek()) >= 0)
+        if (!task[current].nocon && (k = ses_key(s, 0)) >= 0)
             return k;
         return 0;
 
@@ -3689,7 +3726,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             }
             vio_title(ns, task[t].name);
             if (a2 == EXEC_WINDOW) {            /* 6.6: im Fenster der GUI */
-                vio_winexec(ns, current, s);
+                vio_winexec(ns, current, task[current].nocon ? -1 : s);
                 return 0x8000 | ns;
             }
             vio_focus(ns);
@@ -3813,7 +3850,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         switch (files[k].kind) {
         case OF_CON:
-            vio_tty(s, usel, a2, a3);
+            con_tty(s, usel, a2, a3);
             return a3;
         case OF_PWR:
             t = pipe_write(k, usel, a2, a3);
@@ -4791,14 +4828,29 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return 0;
         }
         k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 :
-            a1 == VW_GFX ? sizeof(struct fapi_viogfx) : 0;
+            a1 == VW_GFX ? sizeof(struct fapi_viogfx) :
+            a1 == VW_SNAP ? sizeof(struct fapi_viosnap) : 0;
         if (k && !user_ok(usel, a3, k, 1))
             return FAPI_ERROR;
+        if (a1 == VW_SNAP) {
+            struct fapi_viosnap __far *v = MK_FP(usel, a3);
+            if (!user_ok(v->bufs, v->bufo, 50 * 80 * 2, 1))
+                return FAPI_ERROR;
+        }
+        if (a1 == VW_KEY && a3 == VW_BREAK && (a2 & 0x7FFF) < NSES &&
+            !k3_boxses(a2 & 0x7FFF) && !ctrlc_key(a2 & 0x7FFF)) {
+            if (kbd_break_req)
+                return FAPI_ERR_AGAIN;
+            if (!vio_hosts(a2 & 0x7FFF, current))
+                return FAPI_ERROR;              /* nicht unsere Sitzung   */
+            kbd_break_req = (unsigned char)(2 + (a2 & 0x7FFF));
+            return 0;
+        }
         for (t = 0; t < NTASK && !(task[t].state != T_FREE &&
                                    task[t].session == (int)(a2 & 0x7FFF)); t++)
             ;
-        if (vio_win(a1, a2, MK_FP(usel, a3), current, t))
-            return FAPI_ERROR;
+        if ((k = (int)vio_win(a1, a2, MK_FP(usel, a3), current, t)) != 0)
+            return (unsigned)k;
         if (a1 != VW_GETBUF)
             return 0;
         s = a2 & 0x7FFF;                        /* Alias wie VIOGETBUF   */

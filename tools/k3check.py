@@ -23,7 +23,7 @@ import sys
 
 GUARDED = {'v86_tick_', 'dpmi_trap_', 'v86_poll_', 'v86_key_',
            'v86_fgbox_', 'v86_idle_'}
-GUARDS = {'k3_tick_', 'k3_trap_', 'k3_poll_', 'k3_key_', 'k3_fgbox_'}
+GUARDS = {'k3_tick_', 'k3_trap_', 'k3_poll_', 'k3_key_', 'k3_fgbox_', 'k3_boxses_'}
 # nur mit Box: Box-Start (boxld.c), Ende (task_end), Box-Module (vdd.c,
 # dort hinter k3_on), DEM, PROCFS (nur Tasks mit v86), Fehler aus V86
 BOX = {'v86_exc_', 'v86_create_', 'v86_disk_', 'v86_copy_', 'v86_destroy_',

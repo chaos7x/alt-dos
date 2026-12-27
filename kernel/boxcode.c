@@ -193,7 +193,12 @@ void k3_key(unsigned sc)
 
 int k3_fgbox(void)
 {
-    return k3_on ? v86_fgbox() : 0;
+    return k3_on ? v86_fgbox(vio_fg()) : 0;
+}
+
+int k3_boxses(int s)                    /* VW_KEY: Strg+C gehoert dem DOS */
+{
+    return k3_on ? v86_fgbox(s) : 0;
 }
 
 /* Scheduler: Bild der Boxen; 30 s nach der letzten Box abgeben */
