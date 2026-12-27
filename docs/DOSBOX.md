@@ -2030,6 +2030,19 @@ Standard-Modus. Konsolenprogramme für DPMI32 (`-WX`) brauchen
 Win32-Konsolenprogramme laufen in der Box nicht („must be run under
 Win32“), wie unter MS-DOS.
 
+### DOSXNT: bestimmte Deskriptoren (CL, NMAKE von Visual C++ 1.5)
+
+CL.EXE, NMAKE.EXE und LINK von Visual C++ 1.5 laufen mit DOSXNT (Phar Lap
+TNT) und brachen mit „Phar Lap err 10093“ ab. DOSXNT will feste Selektoren
+über 000Dh (bestimmten LDT-Deskriptor anlegen). `dp31` (v86.c) kennt den
+Aufruf jetzt; wie DPMI 0.9 verlangt, vergibt `ldt_alloc` die ersten 16
+Plätze nie von selbst (`LDT_RES`). Fehler: 8011h belegt, 8022h außerhalb.
+
+Geprüft in QEMU (CL, NMAKE mit MFC-Projekten) und 86Box (386DX/40, 8 MB:
+CL samt übersetztem Programm; DOS/4GW beschreibt und vergleicht 4 MB ohne
+Fehler). Startet man CL aus dem CMD von AT-DOS, gehört
+`CALL C:\MSVC\BIN\MSVCVARS.BAT` in die Stapeldatei. Steckt auch in 6.7.1.
+
 ## INS/OUTS im Protected Mode, FreeDOS-Programme (6.8, 27.12.2026)
 
 Beim Durchprobieren der Programme von FreeDOS 1.4 in der Box fielen drei
