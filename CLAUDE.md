@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.7 fertig (Zweig `5.7`, Release `v5.7`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
+## Aktueller Stand: AT-DOS 5.7.1 fertig (Zweig `5.7`, Release `v5.7.1`), Weiterarbeit auf `5.x` (5.7, Titel/VER seit 22.12.2026 „5.7“, `FAPI_VERSION` 0546h)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
@@ -44,10 +44,10 @@ Neue nur auf `5.x`, es zählt zur 5.7.
 
 **5.7 ist freigegeben** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `5.7`, Release `v5.7`, Text in `docs/releases/5.7.md`.
-Seit 26.12.2026 steht dort **5.7.1 zur Prüfung**: ein Push baut nur die
-Testfassung `test-5.7.1`, Freigabe erst auf Wort des Nutzers.
+**5.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
+auf `5.7` baut das Release `v5.7.1` (`--latest=false`), `v5.7` bleibt stehen.
 Auf `5.7` nur noch Fehlerbehebungen, erst auf `5.x`, dann per
-`cherry-pick -x`; erst sammeln, dann als 5.7.1 mit Testfassung. Neues nur
+`cherry-pick -x`; erst sammeln, dann als 5.7.2 mit Testfassung. Neues nur
 auf `5.x` (5.8).
 
 Erledigt (15.12.2026, vom Nutzer gemeldet 03.12.2026, Build 240.184):
