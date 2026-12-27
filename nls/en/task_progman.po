@@ -280,8 +280,8 @@ msgstr " new group(s), "
 msgid " Programm(e)."
 msgstr " program(s)."
 
-msgid "\nWeitere Gruppen passen nicht (h÷chstens 8)."
-msgstr "\nMore groups do not fit (at most 8)."
+msgid "\nWeitere Gruppen passen nicht (h÷chstens 20)."
+msgstr "\nMore groups do not fit (at most 20)."
 
 msgid "Restrictions"
 msgstr "Restrictions"
@@ -404,8 +404,8 @@ msgstr "The default groups are complete."
 msgid "ErgΣnzt: "
 msgstr "Added: "
 
-msgid "\nFⁿr den Rest ist kein Platz (8 Gruppen zu 24 Programmen)."
-msgstr "\nNo room for the rest (8 groups of 24 programs)."
+msgid "\nFⁿr den Rest ist kein Platz (20 Gruppen, 192 Programme)."
+msgstr "\nNo room for the rest (20 groups, 192 programs)."
 
 msgid "Ablage\000\000\000"
 msgstr "Clipboard"

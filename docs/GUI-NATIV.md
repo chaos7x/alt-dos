@@ -281,8 +281,10 @@ eigener Code, nichts übernommen.
   Datei und Nummer). Gibt es die Gruppe schon (gleicher Name), kommen nur
   Einträge mit neuer Befehlszeile dazu (Vergleich ohne Pfad). Programme
   ohne Pfad, die im Verzeichnis der Quelle liegen (`C:\WINDOWS\WRITE.EXE`),
-  bekommen den Pfad davor. Höchstens 8 Gruppen zu je 24 Einträgen
-  (`NGRP`/`NITEM`; DGROUP von PROGMAN 52 KB). Beim **ersten Start** (keine
+  bekommen den Pfad davor. Höchstens 20 Gruppen zu je 50 Einträgen
+  (`NGRP`/`NITEM`), zusammen 192 Programme, Namen bis 40 Zeichen (seit
+  27.12.2026; vorher 8 zu je 24 – das Setup von Visual C++ 1.5 legt eine
+  Gruppe mit 30 Einträgen an). Beim **ersten Start** (keine
   ATPROG.INI) übernimmt PROGMAN von selbst die Gruppen aus einer
   `PROGMAN.INI` im Windows-Verzeichnis (`\DOS`).
 - **Standardgruppen wiederherstellen** (Datei-Menü, 24.12.2026, Wunsch
