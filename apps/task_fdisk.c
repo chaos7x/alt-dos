@@ -289,7 +289,8 @@ static int draw_parts(int r)
         at(r++, 0, ln);
     }
     if (!any)
-        at(r++, 4, "Keine Partitionen definiert");
+        at(r++, 4, nopart ? "Ohne Partitionen, ein Dateisystem belegt den ganzen Datentr\x84ger." :
+                            "Keine Partitionen definiert");
     return r;
 }
 
@@ -842,6 +843,8 @@ static void overview(void (*out)(void))
         for (used = 0, i = 0; i < 4; i++)
             if (pt[i].type)
                 used += pt[i].size;
+        if (nopart)                     /* ein Dateisystem belegt alles  */
+            used = di.sectors;
         lclr();
         lput(4, ns(n + 1, 1));
         lput(18, ns(mb(di.sectors), 6));
@@ -1004,6 +1007,11 @@ void main(void)
         k = numval(0);
         if (!hd_locked && k >= 1 && k <= 3) {
             error("Die Festplatte wird gerade benutzt (offene Dateien).");
+            wait_esc(0);
+            continue;
+        }
+        if (k >= 1 && k <= 3 && nopart) {
+            error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn CFDISK.");
             wait_esc(0);
             continue;
         }

@@ -132,6 +132,24 @@ static unsigned dos_path(unsigned ax, unsigned off, unsigned cx)
     return (r.flags & CF) ? err() : 0;
 }
 
+/* Zwei Punkte im Dateinamen (BRIEF.TXT.gz) kennt DOS nicht. Der Box-Kern
+   (und mancher andere) schneidet beim Oeffnen ab und meldet dann BRIEF.TXT -
+   GZIP und BZIP2 hielten ihr Ziel fuer vorhanden (27.12.2026) */
+static int two_dots(unsigned off)
+{
+    const char __far *p = (const char __far *)AP(off);
+    unsigned i, dots = 0, other = 0;
+
+    for (i = 0; p[i]; i++)
+        if (p[i] == '\\' || p[i] == '/' || p[i] == ':')
+            dots = other = 0;
+        else if (p[i] == '.')
+            dots++;
+        else
+            other = 1;
+    return other && dots > 1;
+}
+
 static void yield(void)
 {
     rclr();
@@ -651,6 +669,8 @@ static unsigned do_write(unsigned h, unsigned off, unsigned n)
 
 static unsigned do_create(unsigned off, unsigned append)
 {
+    if (two_dots(off))
+        return FAPI_ERROR;
     if (append) {
         rclr();
         r.ax = 0x3D01;
@@ -1178,7 +1198,7 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
         break;
     }
     case FAPI_OPEN:                         /* OPEN_RW -> DOS-Modus 2 */
-        rc = dos_path(a2 ? 0x3D02 : 0x3D00, a1, 0);
+        rc = two_dots(a1) ? FAPI_ERROR : dos_path(a2 ? 0x3D02 : 0x3D00, a1, 0);
         if (!rc)
             rc = r.ax;
         break;
@@ -1203,12 +1223,16 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
         break;
     case FAPI_SEEK:
         rclr();
-        r.ax = 0x4200;
+        r.ax = 0x4200 | (a3 & 3);           /* ab Anfang, hier, Ende  */
         r.bx = a1;
         r.dx = *(unsigned __far *)AP(a2);
         r.cx = *(unsigned __far *)AP(a2 + 2);
         dos();
         rc = (r.flags & CF) ? FAPI_ERROR : 0;
+        if (!rc) {
+            *(unsigned __far *)AP(a2) = r.ax;
+            *(unsigned __far *)AP(a2 + 2) = r.dx;
+        }
         break;
     case FAPI_NEWSIZE:                      /* DOS: hinsetzen, 0 Byte */
         rclr();                             /* schreiben              */

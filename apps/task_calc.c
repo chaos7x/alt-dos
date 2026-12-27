@@ -125,7 +125,7 @@ static void nmul(struct num *r, const struct num *a, const struct num *b)
 static void ndiv(struct num *r, const struct num *a, const struct num *b)
 {
     static struct num rem, q, bb;
-    short i, k;
+    short i, k, top;
     if (iszero(b)) {
         err = 1;
         return;
@@ -136,11 +136,14 @@ static void ndiv(struct num *r, const struct num *a, const struct num *b)
     ncopy(&bb, b);
     bb.neg = 0;
     for (i = 0; i < ND + SC; i++) {
+        top = rem.d[0];                         /* faellt links heraus   */
         for (k = 0; k < ND - 1; k++)            /* rem = rem * 10 + Ziffer */
             rem.d[k] = rem.d[k + 1];
         rem.d[ND - 1] = (BYTE)(i < ND ? a->d[i] : 0);
         k = 0;
-        while (ucmp(&rem, &bb) >= 0) {
+        while (top || ucmp(&rem, &bb) >= 0) {
+            if (ucmp(&rem, &bb) < 0)
+                top--;                          /* geborgt               */
             usub(&rem, &rem, &bb);
             k++;
         }
@@ -396,8 +399,8 @@ static void key(char c)
             no--;
         while (no && !err) {
             reduce(0, 0);
-            if (no && ost[no - 1] == '(')
-                no--;
+            if (no)                             /* '(' oder Operator ohne    */
+                no--;                           /* zweite Zahl: 3 + ( =      */
         }
         if (nv)
             ncopy(&cur, &vst[0]);

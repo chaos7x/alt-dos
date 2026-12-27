@@ -21,6 +21,7 @@
 #include <i86.h>
 #include "fapi.h"
 #include "util.h"
+#include "mnt.h"
 #include "atgui.h"
 
 /* ---- Groessen ------------------------------------------------------------- */
@@ -137,6 +138,7 @@ static char line[320], an[320];
 static struct fapi_dirent e;
 static struct fapi_finfo fi;
 static WORD op_err, op_n;
+static WORD op_mnt;                             /* eingehaengt, blieb    */
 static short drv[26], ndrv;
 static BYTE dkind[26];                  /* 0 Diskette 1 Platte 2 CD 3 Netz 4 Wechsel */
 static BYTE tpl[1400];                  /* Dialogvorlagen                */
@@ -1254,8 +1256,12 @@ static int copy_visit(char *p, struct fapi_dirent *x, int what, int depth)
 static int del_visit(char *p, struct fapi_dirent *x, int what, int depth)
 {
     (void)depth;
-    if (what == WT_DIR)
-        return WT_DESCEND;
+    if (what == WT_DIR) {
+        if (mounted(p) != 1)
+            return WT_DESCEND;
+        op_mnt++;                               /* Laufwerk bleibt       */
+        return 0;
+    }
     if (what == WT_FILE) {
         if (x->attr & 0x07) {
             fi.mask = 1;
@@ -1269,6 +1275,8 @@ static int del_visit(char *p, struct fapi_dirent *x, int what, int depth)
         op_n++;
         return WT_REMOVED;
     }
+    if (mounted(p))
+        return 0;
     if (FAPI_FAILED(DosRmDir(p))) {
         op_err++;
         return 0;
@@ -1291,6 +1299,10 @@ static void copy_tree(const char *src, int isdir, const char *dst)
 static void remove_tree(const char *src, int isdir)
 {
     static char sp[FAPI_PATHLEN];
+    if (isdir && mounted(src) == 1) {           /* nie ins andere Laufwerk */
+        op_mnt++;
+        return;
+    }
     if (!isdir) {
         if (FAPI_FAILED(DosDelete(src)))
             op_err++;
@@ -1300,7 +1312,7 @@ static void remove_tree(const char *src, int isdir)
     }
     scopy(sp, src, sizeof(sp));
     walk_tree(sp, del_visit);
-    if (FAPI_FAILED(DosRmDir(sp)) && is_dir(sp))
+    if (!mounted(sp) && FAPI_FAILED(DosRmDir(sp)) && is_dir(sp))
         op_err++;
 }
 static void report(const char *what)
@@ -1313,6 +1325,8 @@ static void report(const char *what)
         scat(line, " Fehler.", sizeof(line));
         err(line);
     }
+    if (op_mnt)
+        err("Hier ist ein Laufwerk eingeh\xE4ngt.\nEs bleibt unver\xE4ndert.");
 }
 
 /* Ordner p hat sich geaendert: alle Fenster nachziehen */
@@ -1357,7 +1371,7 @@ static void do_xfer(int move, const char *dst)
     const char *p = sl;
     WORD k;
     scopy(d, dst, sizeof(d));
-    op_err = op_n = 0;
+    op_err = op_n = op_mnt = 0;
     replace_all = 0;
     busy(1);
     for (k = 0; k < slc; k++, p = sl_next(p)) {
@@ -1377,6 +1391,10 @@ static void do_xfer(int move, const char *dst)
             }
         }
         scopy(from, p, sizeof(from));
+        if (move && isdir && mounted(from)) {   /* Laufwerk haengt daran */
+            op_mnt++;
+            continue;
+        }
         if (move && up(from[0]) == up(path2[0]) && !FAPI_FAILED(DosMove(from, path2))) {
             op_n++;
             continue;
@@ -1489,11 +1507,13 @@ static void cmd_xfer(int move)
             err("Das Ziel ist kein Verzeichnis.");
             return;
         }
-        op_err = op_n = 0;
+        op_err = op_n = op_mnt = 0;
         replace_all = 0;
         busy(1);
         isdir = is_dir(sl);
-        if (!(move && up(sl[0]) == up(path[0]) && !FAPI_FAILED(DosMove(sl, path)))) {
+        if (move && isdir && mounted(sl))
+            op_mnt++;                           /* Laufwerk haengt daran */
+        else if (!(move && up(sl[0]) == up(path[0]) && !FAPI_FAILED(DosMove(sl, path)))) {
             copy_tree(sl, isdir, path);
             if (move && !op_err)
                 remove_tree(sl, isdir);
@@ -1528,7 +1548,7 @@ static void cmd_delete(void)
         if (msg(line, MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
             return;
     }
-    op_err = op_n = 0;
+    op_err = op_n = op_mnt = 0;
     p = sl;
     parent_of(sl, par);
     for (k = 0; k < slc; k++, p = sl_next(p)) {

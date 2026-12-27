@@ -354,6 +354,10 @@ sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
   können dann also anders lauten. `DosOpenDisk` mit Sperre meldet die
   Laufwerke jetzt vorher sauber ab (Sauber-Kennung), damit nach dem
   Ändern niemand mehr in eine alte Partition schreibt.
+- **Datenträger ohne Partitionstabelle** (27.12.2026, von `main`): Viele
+  USB-Sticks und Kartenabbilder tragen das Dateisystem gleich ab Sektor 0.
+  `no_table` erkennt das am BPB, `nopart` zeigt sie als „ohne Partitionen“;
+  FDISK und CFDISK deuten den Startcode nicht mehr als Tabelle.
 - **Auf `5.x`** ohne FAT32 und ext2 (`#ifdef CPU386`), Quellen sonst wie
   auf `main`; `CFDISK.EXE` liegt auf Diskette 2, FDISK auf Diskette 1.
 - **Prüfung:** QEMU (FAT16 und HPFS anlegen, sofort formatieren und

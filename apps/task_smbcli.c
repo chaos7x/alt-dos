@@ -1302,6 +1302,8 @@ static int cmpi(const char __far *a, const char *b)  /* ohne Gross/klein */
 }
 
 /* Verzeichnis (SMB-Pfad ohne fuehrenden \) in die Liste lesen -> 0 */
+static unsigned lst_t;                  /* wann gelesen (Takte)          */
+#define LST_OLD 100                     /* 1 s: aelter wird neu geholt    */
 static u32 lst_load(const char *dir)
 {
     static char nm[260], al[13];
@@ -1312,6 +1314,7 @@ static u32 lst_load(const char *dir)
     static char sv[FAPI_PATHLEN];
     if (lcnt != 0xFFFF && same(ldir, dir))
         return 0;
+    lst_t = (unsigned)DosQTicks();
     lcnt = 0xFFFF;
     scopy(sv, rdir, sizeof(sv));
     scopy(rdir, dir, sizeof(rdir));
@@ -1930,6 +1933,10 @@ static void op(void)
         break;
     case UFSOP_READDIR:
         kpath(rq.path, sp, 0);
+        /* neue Aufzaehlung: was andere Rechner geaendert haben, soll zu
+           sehen sein; mitten in einer bleibt die Liste, wie sie ist */
+        if (!rq.n && (unsigned)DosQTicks() - lst_t > LST_OLD)
+            lcnt = 0xFFFF;
         if (lst_load(sp) || rq.n >= lcnt || (at = lst_at(rq.n)) == 0xFFFF) {
             rq.status = -1;
             break;

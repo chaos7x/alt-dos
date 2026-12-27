@@ -80,6 +80,7 @@ struct dsk {
 #define DS_READ  1                      /* unlesbar                     */
 #define DS_GPT   2                      /* GPT: nur ansehen             */
 #define DS_MANY  3                      /* zu viele logische Laufwerke  */
+#define DS_FS    4                      /* Dateisystem ohne Tabelle     */
 
 #define R_DISK   0                      /* Zeilenarten                  */
 #define R_PRI    1
@@ -333,6 +334,8 @@ static void load_one(unsigned d)
             p->state = DS_GPT;
     if (lg_more)
         p->state = DS_MANY;
+    if (nopart)
+        p->state = DS_FS;
     p->sectors = di.sectors;
     p->heads = heads;
     p->spt = spt;
@@ -461,6 +464,8 @@ static int can(unsigned b)              /* Knopf fuer diese Zeile moeglich? */
     struct row *r = &rw_[cur];
     if (b >= B_WRITE)
         return 1;
+    if (ds[r->d].state == DS_FS)
+        return b == B_TYPE;                 /* neue Partitionstabelle      */
     if (ds[r->d].state != DS_OK)
         return 0;
     if (b == B_NEW)
@@ -490,6 +495,7 @@ static void draw_row(unsigned i)
             if (p->state)
                 c = lput(c + 2, p->state == DS_READ ? "nicht lesbar" :
                                 p->state == DS_GPT ? "GPT, nur ansehen" :
+                                p->state == DS_FS ? "ohne Partitionen" :
                                                      "zu viele Laufwerke, nur ansehen");
             if (p->dirty)
                 lput(c + 2, "(ge\x84ndert)");
@@ -582,8 +588,9 @@ static void detail(void)
         box_line(y + 2, "Aufteilung", tb);
         box_line(y + 3, "Treiber", p->driver);
         box_line(y + 4, "", p->state == DS_GPT ?
-                 "Platten mit GPT kann AT-DOS nicht bearbeiten." : p->code ?
-                 "Der Startcode wird beim Schreiben erneuert." : "");
+                 "Platten mit GPT kann AT-DOS nicht bearbeiten." :
+                 p->state == DS_FS ? "Ein Dateisystem belegt alles. \"Typ\" l\x94scht alles." :
+                 p->code ? "Der Startcode wird beim Schreiben erneuert." : "");
     } else if (r->kind >= R_FREE) {
         scopy(tb, ns(r->size, 0), sizeof(tb));
         scat(tb, " Sektoren", sizeof(tb));
@@ -1124,6 +1131,16 @@ static void cmd_type(void)
 
     if (!editable(d))
         return;
+    if (ds[d].state == DS_FS) {             /* Dateisystem ohne Tabelle    */
+        if (ask("Neue Partitionstabelle anlegen? Alle Dateien auf diesem",
+                "Datentr\x84ger gehen beim Schreiben verloren.")) {
+            ds[d].state = DS_OK;
+            ds[d].code = 1;
+            sel(d);
+            touched(d, 0);
+        }
+        return;
+    }
     for (i = 0; i < NPICK; i++) {
         t[i] = types[i].n;
         if (types[i].t == row_part(r)->type)
@@ -1184,6 +1201,8 @@ static const char *write_disk(unsigned d)
         return "Ein anderes Programm hat die Tabelle ge\x84ndert.";
     }
     sel(d);
+    if (ds[d].code)
+        nopart = 0;                     /* neue Tabelle ist gewollt     */
     bad = ds[d].code && put_code();
     if (!bad)
         bad = write_ebrs() || write_mbr();

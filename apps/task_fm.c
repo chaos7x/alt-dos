@@ -20,6 +20,7 @@
 #include <i86.h>
 #include "fapi.h"
 #include "util.h"
+#include "mnt.h"
 #define CTRY_MIN
 #include "country.h"
 
@@ -880,8 +881,12 @@ static int del_visit(char *path, struct fapi_dirent *e, int what, int depth)
     (void)depth;
     if (op_abort || abort_check())
         return WT_STOP;
-    if (what == WT_DIR)
-        return WT_DESCEND;
+    if (what == WT_DIR) {
+        if (mounted(path) != 1)
+            return WT_DESCEND;
+        op_err++;                       /* Laufwerk (MOUNT=, JOIN) bleibt */
+        return 0;
+    }
     if (what == WT_FILE) {
         progress("L\x94schen", path);
         if (e->attr & 0x07) {
@@ -895,6 +900,8 @@ static int del_visit(char *path, struct fapi_dirent *e, int what, int depth)
         }
         return WT_REMOVED;
     }
+    if (mounted(path))
+        return 0;
     if (FAPI_FAILED(DosRmDir(path))) {
         op_err++;
         return 0;
@@ -930,6 +937,16 @@ static void remove_tree(const char *src, int isdir)
     }
     scopy(sp, src, sizeof(sp));
     walk_tree(sp, del_visit);
+}
+
+/* haengt an oder unter src ein Laufwerk? Dann bleibt der Eintrag stehen */
+static int mnt_keep(const char *src)
+{
+    if (!mounted(src))
+        return 0;
+    ask("Hinweis", src, "Hier ist ein Laufwerk eingeh\x84ngt - bleibt unver\x84ndert.", 1);
+    draw_all();
+    return 1;
 }
 
 /* Auswahl: markierte Eintraege oder der unter dem Balken */
@@ -1000,6 +1017,8 @@ static void do_copy_move(int move)
             scopy(dst, target, sizeof(dst));
         if (same(src, dst))
             continue;
+        if (move && (p->e[i].attr & 0x10) && mnt_keep(src))
+            continue;
         if (move && up(src[0]) == up(dst[0]) && DosMove(src, dst) == 0)
             continue;                   /* gleiches Laufwerk: umhaengen */
         copy_tree(src, (p->e[i].attr & 0x10) != 0, dst);
@@ -1048,6 +1067,8 @@ static void do_delete(void)
     for (i = 0; i < p->n && !op_abort; i++)
         if (sel_item(i)) {
             join(src, p->dir, NAME(p, i), sizeof(src));
+            if ((p->e[i].attr & 0x10) && mnt_keep(src))
+                continue;
             remove_tree(src, (p->e[i].attr & 0x10) != 0);
             abort_check();
         }

@@ -25,6 +25,7 @@ unsigned long vol_serial;
 struct fapi_diskinfo di;
 struct fapi_fsinfo fsi;
 char nb[12];
+int nopart;
 
 /* 32 Bit durch 16 Bit (x >> 16 < d) -> Rest << 16 | Quotient */
 unsigned long divstep(unsigned long x, unsigned d);
@@ -133,6 +134,33 @@ static void set_entry(unsigned char *e, unsigned char boot, unsigned char type,
     put32(e + 12, size);
 }
 
+/* Beginnt das Medium gleich mit einem Dateisystem (viele Sticks), stehen
+   an der Stelle der Partitionstabelle Code, Text oder Nullen */
+static int no_table(void)
+{
+    static const char ex[] = "EXFAT   ", nt[] = "NTFS    ";
+    unsigned i, x = 0, n = 0;
+    unsigned char *e, any = 0;
+    if (sec[0] != 0xEB && sec[0] != 0xE9)
+        return 0;
+    for (i = 0; i < 8; i++) {
+        x += sec[3 + i] == ex[i];
+        n += sec[3 + i] == nt[i];
+    }
+    if (x == 8 || n == 8)
+        return 1;
+    if (sec[11] || sec[12] != 2 || !sec[13] || !sec[16] || sec[16] > 2 || sec[21] < 0xF0)
+        return 0;
+    for (i = 0, e = sec + 0x1BE; i < 4; i++, e += 16) {
+        if (e[0] & 0x7F)
+            return 1;
+        if (e[4] && (!get32(e + 8) || !get32(e + 12) || get32(e + 8) >= di.sectors))
+            return 1;
+        any |= e[4];
+    }
+    return !any;
+}
+
 int load_disk(void)
 {
     unsigned i, mh = 0, ms = 0;
@@ -144,9 +172,10 @@ int load_disk(void)
     lg_more = 0;
     if (rw(0, 0))
         return -1;
+    nopart = no_table();
     for (i = 0; i < 4; i++) {
         e = sec + 0x1BE + 16 * i;
-        if (sec[510] != 0x55 || sec[511] != 0xAA) {
+        if (nopart || sec[510] != 0x55 || sec[511] != 0xAA) {
             pt[i].type = 0;
             continue;
         }
@@ -222,7 +251,7 @@ int load_disk(void)
 int write_mbr(void)
 {
     unsigned i;
-    if (lg_more || rw(0, 0))
+    if (lg_more || nopart || rw(0, 0))
         return -1;
     if (sec[510] != 0x55 || sec[511] != 0xAA)   /* leere Platte: Startcode */
         for (i = 0; i < 510; i++)
@@ -483,7 +512,7 @@ int own_mbr(void)
 int put_code(void)
 {
     unsigned i;
-    if (rw(0, 0))
+    if (nopart || rw(0, 0))
         return -1;
     if (sec[510] != 0x55 || sec[511] != 0xAA)
         for (i = 446; i < 510; i++)     /* leere Platte: leere Tabelle  */

@@ -52,14 +52,6 @@ static const u32 K256[64] = {
 
 #define ROR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
 
-#ifdef CPU386
-/* 6.6: Block mit 32-Bit-Registern (crypt386.asm) */
-void sha256_blk32(u32 *h, const u8 *blk, const u32 *k);
-static void sha256_blk(struct sha256 *c)
-{
-    sha256_blk32(c->h, c->b, K256);
-}
-#else
 static void sha256_blk(struct sha256 *c)
 {
     static u32 w[64];                   /* (Stapel der Programme: 2 KB)  */
@@ -85,7 +77,6 @@ static void sha256_blk(struct sha256 *c)
     c->h[0] += a; c->h[1] += b; c->h[2] += cc; c->h[3] += d;
     c->h[4] += e; c->h[5] += f; c->h[6] += g; c->h[7] += h;
 }
-#endif
 
 void sha256_init(struct sha256 *c)
 {
@@ -388,20 +379,6 @@ void aes_key(struct aes *a, const u8 key[16])
     aes_keyl(a, key, 16);
 }
 
-#ifdef CPU386
-/* 6.6: Runden mit 32-Bit-Tabelle (crypt386.asm) */
-void aes_enc32(const struct aes *a, const u8 *in, u8 *out, const u8 *sb);
-void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
-{
-    aes_enc32(a, in, out, SB);
-}
-#elif defined(CR_ASM286)                /* 5.x: crypt286.asm              */
-void aes_enc286(const struct aes *a, const u8 *in, u8 *out);
-void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
-{
-    aes_enc286(a, in, out);
-}
-#else
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
     u8 s[16], t[16];
@@ -427,7 +404,6 @@ void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
     }
     cr_cpy(out, s, 16);
 }
-#endif
 
 /* Entschluesseln (Kerberos AES-CTS): umgekehrte S-Box einmal aus SB */
 static u8 ISB[256], isb_ok;
@@ -467,48 +443,6 @@ void aes_dec(const struct aes *a, const u8 in[16], u8 out[16])
 }
 
 /* ---- GCM ---------------------------------------------------------------- */
-#ifdef CPU386
-void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
-#define gmul gmul32
-#elif defined(CR_ASM286)
-/* 5.x: crypt286.asm rechnet je Byte mit Vielfachen von h (oberes und unteres
-   Halbbyte, 2 x 16); die der letzten zwei Schluessel (senden, empfangen)
-   bleiben stehen */
-void gmul286(u8 *x, const u8 *t);
-static struct { u8 h[16], t[512], ok; } gt[2];
-static const u8 *gtab(const u8 *h)
-{
-    static u8 last;
-    u8 v[16], *t;
-    unsigned i, j, c, bit;
-    for (i = 0; i < 2; i++)
-        if (gt[i].ok && cr_eq(gt[i].h, h, 16)) {
-            last = (u8)i;
-            return gt[i].t;
-        }
-    last ^= 1;
-    t = gt[last].t;
-    cr_zero(t, 512);
-    cr_cpy(gt[last].h, h, 16);
-    gt[last].ok = 1;
-    cr_cpy(v, h, 16);
-    for (bit = 0; bit < 8; bit++) {     /* v = h * x^bit                  */
-        if (bit == 4)
-            t += 256;
-        for (i = 8 >> (bit & 3), c = 0; c < 16; c++)
-            if (c & i)
-                for (j = 0; j < 16; j++)
-                    t[16 * c + j] ^= v[j];
-        c = v[15] & 1;
-        for (j = 15; j > 0; j--)
-            v[j] = (u8)(v[j] >> 1 | v[j - 1] << 7);
-        v[0] >>= 1;
-        if (c)
-            v[0] ^= 0xE1;
-    }
-    return gt[last].t;
-}
-#else
 static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 {
     u8 z[16], v[16];
@@ -528,23 +462,15 @@ static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
     }
     cr_cpy(x, z, 16);
 }
-#endif
 
 static void ghash(const u8 h[16], u8 y[16], const u8 *d, unsigned n)
 {
     unsigned i, k;
-#ifdef CR_ASM286
-    const u8 *t = gtab(h);
-#endif
     while (n) {
         k = n < 16 ? n : 16;
         for (i = 0; i < k; i++)
             y[i] ^= d[i];
-#ifdef CR_ASM286
-        gmul286(y, t);
-#else
         gmul(y, h);
-#endif
         d += k;
         n -= k;
     }
@@ -651,18 +577,8 @@ static void fe_fold(u16 *o, u16 c)      /* o += c * 38                    */
     }
 }
 
-#ifdef CR_ASM286                        /* 5.x: crypt286.asm              */
-unsigned fe_mul286(u16 *o, const u16 *a, const u16 *b);
-unsigned fe_sqr286(u16 *o, const u16 *a);
-unsigned fe_add286(u16 *o, const u16 *a, const u16 *b);
-unsigned fe_sub286(u16 *o, const u16 *a, const u16 *b);
-#endif
-
 void fe_add(u16 *o, const u16 *a, const u16 *b)
 {
-#ifdef CR_ASM286
-    fe_fold(o, fe_add286(o, a, b));
-#else
     unsigned i;
     u32 t = 0;
     for (i = 0; i < 16; i++) {
@@ -671,22 +587,17 @@ void fe_add(u16 *o, const u16 *a, const u16 *b)
         t >>= 16;
     }
     fe_fold(o, (u16)t);
-#endif
 }
 
 void fe_sub(u16 *o, const u16 *a, const u16 *b)
 {
     unsigned i, br = 0;
     u32 t;
-#ifdef CR_ASM286
-    br = fe_sub286(o, a, b);
-#else
     for (i = 0; i < 16; i++) {
         t = (u32)a[i] - b[i] - br;
         o[i] = (u16)t;
         br = (unsigned)(t >> 16) & 1;
     }
-#endif
     while (br) {                        /* -2^256 = -38                   */
         t = (u32)o[0] - 38;
         o[0] = (u16)t;
@@ -699,19 +610,6 @@ void fe_sub(u16 *o, const u16 *a, const u16 *b)
     }
 }
 
-#ifdef CPU386
-/* 6.6: 8 x 8 Teilprodukte mit 32-Bit-Registern (crypt386.asm) */
-unsigned fe_mul32(u16 *o, const u16 *a, const u16 *b);
-void fe_mul(u16 *o, const u16 *a, const u16 *b)
-{
-    fe_fold(o, (u16)fe_mul32(o, a, b));
-}
-#elif defined(CR_ASM286)
-void fe_mul(u16 *o, const u16 *a, const u16 *b)
-{
-    fe_fold(o, a == b ? fe_sqr286(o, a) : fe_mul286(o, a, b));
-}
-#else
 void fe_mul(u16 *o, const u16 *a, const u16 *b)
 {
     static u16 r[32];
@@ -737,7 +635,6 @@ void fe_mul(u16 *o, const u16 *a, const u16 *b)
     }
     fe_fold(o, (u16)t);
 }
-#endif
 
 static void fe_cswap(u16 *a, u16 *b, unsigned s)
 {

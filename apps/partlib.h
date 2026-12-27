@@ -19,6 +19,9 @@ struct part {
 
 extern struct part pt[4];               /* MBR                          */
 extern struct part lg[MAXLOG];          /* logische Laufwerke           */
+extern int nopart;                      /* Dateisystem ueber das ganze Medium, keine
+                                           Tabelle (Stick): pt[] leer, nichts schreiben,
+                                           bis der Benutzer eine neue Tabelle will */
 extern unsigned nlg, ext;               /* ext: Eintrag der erweiterten, 4 = keine */
 extern int lg_more;                     /* mehr als MAXLOG: nie schreiben */
 extern unsigned char sec[512];
