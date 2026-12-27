@@ -1150,6 +1150,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/EXT-SCHREIBEN.md` | ext2/3/4 schreibend in `EXT.IFS`: Stufe 0–3 und `UEXT.EXE` (CHKDSK) umgesetzt, Journal, Zeitzone, Stufen |
 | `docs/LOOP-DBLSPACE.md` | Loop-Laufwerke, DoubleSpace/DriveSpace, PACKDISK |
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
+| `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Vorschlag 27.12.2026, noch kein Umbau): Kern und Hülle, `hw.h`, Schnitt für Netz und SCSI, Probe RTL8139, Stufen |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |

@@ -15,6 +15,10 @@ Watcom-C, 16 Bit und FX – der Weg nach 5.x ist kurz. Aus 7.x (ELF, GCC,
 flacher Speicher) wäre jeder Rückport ein halber Neubau; nach dem
 Wechsel auf 7 muss deshalb nichts mehr an einer Schnittstelle zurück.
 
+Wie sich 5.x, 6.x und 7.x den Quelltext eines Kartentreibers teilen
+können, ohne diese Schnittstellen zu ändern: `docs/TREIBERKERN.md`
+(Vorschlag).
+
 ## Regeln für alle Klassen
 
 1. **Nichts ändert seine Bedeutung.** Funktionsnummern (DevHlp, Befehle,
