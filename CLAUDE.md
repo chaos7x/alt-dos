@@ -1712,6 +1712,11 @@ daher liegen dort Teile in acq_TEXT.
 (267) erledigt 27.12.2026 (nur 5.8) – Dateidialoge mit Ordnerbaum und
 Symbolen wie Windows 3.1 (main, dort `docs/GUI-WIN16.md` „Ordnerbaum und
 Symbole“).
+(268) offen – Funde aus dem Betatest der 6.8 (main b1776ab3, 27.12.2026,
+dort `docs/VERSIONEN.md` „Betatest der 6.8“): Kalender, Terminal,
+Makrorecorder, MCIWnd, Klangbank und das Mausrad kommen mit ihren eigenen
+Rückports (gleich den Stand von `main` nehmen); schon jetzt betroffen ist
+nur „&Info...“ im Hilfe-Menü, falls dort auch „&Inhalt“ steht.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
