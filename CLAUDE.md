@@ -1732,6 +1732,9 @@ Ferner 258aa843 (vertiefte Steuerelemente in grauen Fenstern, `cc_over`; GUI-Cod
 (270) offen – USB-Tastatur an der Abfrage der Setup-CD (main 499517c,
 27.12.2026, dort `docs/USB.md`): nur `kbc_ff` in `boot/cdboot.asm`
 (286-Code) übernehmen; die USB-Treiber auf der CD gibt es auf 5.x nicht.
+Dazu ed91b7df (zweite Ursache, SCSI-CD mit USB-Maus): `kbc_ff` schaltet
+USBSMIEN über das PCI-BIOS aus und an; dieser Teil ist 386-Code, läuft aber
+erst nach der Prüfung auf ein PCI-BIOS (INT 1Ah B101h), auf dem 286 also nie.
 (271) offen – OS/2-Schicht Stufe 5 (main 01a8cb6 Kernel, 05ee8cd Schicht,
 27.12.2026, dort `docs/OS2-1X.md` „Stufe 5“): Fehlerbehebungen, die auch
 5.x betreffen: Aufrufe ändern nur AX (`#pragma aux __pascal`, `API_ES` in
