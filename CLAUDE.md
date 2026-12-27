@@ -1814,13 +1814,21 @@ dauert dort deutlich länger.
 (281) offen, zu prüfen – Kernelsegmente gehen aus (main 5b8b2655, `NKSEG`
 64): bei vielen Treibern mit PROCFS `KSEG` nachsehen, ob hier noch Plätze
 frei sind; feste Selektoren in kern.h, start.asm, build.sh.
-(281) offen – Dateimanager FM mit Menüleiste, Raster für versteckte
+(282) offen – Dateimanager FM mit Menüleiste, Raster für versteckte
 Dateien, Sortierung, Schutz eingehängter Laufwerke (main 042b7c1d,
 `apps/task_fm.c`, 286-tauglich) und Links auf ext2/ext3 (main 83137e9b:
 `ifs/ext.c` `walk_at`/`do_link`, `IFSM_LINK`, `FAPI_LINK`, `lnk_fapi` und
 `mod_same` in `kernel/modfs.c`, `kf_upath` in kernel.c, DELTREE, DIR,
 `tests/sdk/linktest.c`). FM geht ohne die Links: die drei Aufrufe
 `DosLinkCaps`/`DosReadLink`/`DosSymLink` liefern dann Fehler.
+(283) offen, Fehlerbehebung (Datenverlust) – Löschen durch eingehängte
+Laufwerke hindurch (JOIN, MOUNT=): DELTREE, `DEL /S`, WINFILE, PACKDISK und
+FM löschten das andere Laufwerk mit; main a934b003: `apps/mnt.c`
+(`mounted()`), `in_use` in kernel.c, `is_dir` in util.c (aktuelles
+Verzeichnis eines anderen Laufwerks blieb verstellt), DELTREE nennt den
+Grund, wenn etwas stehen bleibt. Ohne die Teile mit `DosReadLink`. Dazu FM
+„Attribute…“ (neu, `do_attr`). 286-tauglich, auf 5.x nicht gebaut; steckt
+auch in 5.7.1.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
