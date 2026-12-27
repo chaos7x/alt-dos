@@ -902,6 +902,8 @@ static void overview(void (*out)(void))
         if (gpt == GPT_OK)              /* GPT: alle stehen in lg[]      */
             for (i = 0; i < nlg; i++)
                 used += lg[i].size;
+        if (nopart)                     /* ein Dateisystem belegt alles  */
+            used = di.sectors;
         lclr();
         lput(4, ns(n + 1, 1));
         lput(18, ns(mb(di.sectors), 6));
@@ -1077,7 +1079,11 @@ void main(void)
             continue;
         }
         if (k >= 1 && k <= 3 && nopart) {
+#ifdef FAPI32                           /* CFDISK gibt es dort noch nicht */
             error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn SETUP.");
+#else
+            error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn CFDISK.");
+#endif
             wait_esc(0);
             continue;
         }

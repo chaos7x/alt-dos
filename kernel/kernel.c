@@ -4904,7 +4904,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             vio_focus(s);
             return 0;
         }
-        k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 : 0;
+        k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 :
+            a1 == VW_GFX ? sizeof(struct fapi_viogfx) : 0;
         if (k && !user_ok(usel, a3, k, 1))
             return FAPI_ERROR;
         for (t = 0; t < NTASK && !(task[t].state != T_FREE &&

@@ -46,6 +46,7 @@ struct dsk {
                                            hinaus: nur ansehen           */
 #define DS_MANY  3                      /* zu viele logische Laufwerke  */
 #define DS_BAD   4                      /* GPT in beiden Kopien beschaedigt */
+#define DS_FS    5                      /* keine Tabelle, ein Dateisystem ueber alles */
 
 #define R_DISK   0                      /* Zeilenarten                  */
 #define R_PRI    1

@@ -1,0 +1,80 @@
+ReelMagic für die DOS-Box von AT-DOS @VERSION@
+=========================================
+
+Einige DOS-Spiele von 1993/94 gab es in einer Fassung für die MPEG-Karte
+"ReelMagic" von Sigma Designs, zum Beispiel "Return to Zork". Dieses Paket
+bildet die Karte in der DOS-Box nach: Der Hauptprozessor dekodiert die
+Filme, eine echte ReelMagic braucht es nicht.
+
+Einrichten
+----------
+In AT-DOS (nicht in der DOS-Box) von der Diskette oder aus dem Verzeichnis
+des Pakets:
+
+    INSTALL
+
+Das kopiert die Programme nach C:\RMAGIC, VRMAGIC.SYS nach \DOS\SYSTEM und
+trägt DEVICE=VRMAGIC.SYS in die CONFIG.SYS ein (die alte bleibt als
+CONFIG.RM). Danach neu starten.
+
+Spielen
+-------
+In der DOS-Box vor dem Spiel einmal
+
+    C:\RMAGIC\FMPDRV
+
+aufrufen, am einfachsten in einer Stapeldatei mit dem Spiel. FMPDRV ersetzt
+RMDEV.SYS und den FMPDRV.EXE von Sigma Designs; die Treiber von der CD des
+Spiels werden nicht gebraucht. FMPDRV /U meldet den Treiber ab.
+
+Prüfen ohne Spiel
+-----------------
+    C:\RMAGIC\FMPDRV
+    C:\RMAGIC\RMTEST C:\RMAGIC\TEST.MPG
+
+spielt einen MPEG-1-Film und legt einen Rahmen aus VGA-Grafik darüber.
+Leertaste hält an, Esc beendet. (TEST.MPG liegt nicht jeder Fassung des
+Pakets bei; jeder andere MPEG-1-Film geht auch.)
+
+Voraussetzungen
+---------------
+- AT-DOS 6.8, Stand vom 27.12.2026 oder neuer. Ein Gleitkommaprozessor ist
+  nicht nötig.
+- Etwa 4 MB freier Speicher je Film.
+- Flüssig läuft es ab einem Pentium II mit 233 MHz. Auf langsameren Rechnern
+  bleibt der Ton im Takt, es fallen Bilder aus; auf 386 und 486 ist es nur
+  zum Ausprobieren.
+- 86Box von vor dem 27.12.2026 hatte einen Fehler im dynamischen
+  Übersetzer bei Gleitkommabefehlen. Bei Abstürzen anderer Programme dort
+  eine neuere Fassung nehmen; dieses Paket ist davon nicht betroffen.
+
+Noch nicht geprüft: die ReelMagic-CD eines echten Spiels. Bisher liefen
+selbst erzeugte Filme (auch mit der Verschleierung der Spielfilme).
+
+Lizenz
+------
+GPL-2.0-or-later wie AT-DOS, Quelltext im Verzeichnis rmagic/ von
+github.com/chaos7x/alt-dos. Der Dekoder baut auf PL_MPEG von Dominic
+Szablewski auf (MIT-Lizenz, Text unten). Die Schnittstelle der Karte ist
+nachgelesen in dosboxrm von Jon Dennis (GPL-2.0-or-later).
+
+PL_MPEG
+Copyright (c) 2019 Dominic Szablewski - https://phoboslab.org
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -248,6 +248,8 @@ void load_one(unsigned d)
     p->gfix = p->gpt && gp.fix;
     if (gpt == GPT_BAD)
         p->state = DS_BAD;
+    if (nopart)
+        p->state = DS_FS;
     if (lg_more)
         p->state = DS_MANY;
     if (gpt == GPT_BIG)
@@ -649,7 +651,8 @@ int plan_can_table(unsigned d)
 {
     unsigned i;
     if (ds[d].state != DS_OK)
-        return ds[d].state == DS_BAD;
+        return ds[d].state == DS_BAD ||
+               ds[d].state == DS_FS && ds[d].raw_secs >= 4096;
     for (i = 0; i < 4 && !ds[d].pt[i].type; i++)
         ;
     return i == 4 && !ds[d].nlg && ds[d].raw_secs >= 4096;
@@ -814,6 +817,8 @@ int plan_write(unsigned d, int *reboot)
         close_disk();
         return PW_INUSE;
     }
+    if (ds[d].code)
+        nopart = 0;                     /* neue Tabelle ist gewollt (DS_FS) */
     bad = ds[d].code && put_code();
     if (!bad)
         bad = gpt ? write_gpt() : write_ebrs() || write_mbr() || leave_gpt();

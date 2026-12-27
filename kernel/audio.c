@@ -73,10 +73,12 @@ static int aud_find(int t)
 /* wer ist zu hoeren? Vordergrund, sonst der zuletzt geoeffnete */
 static int aud_pick(void)
 {
-    int i, best = -1, fg = -1, fgs = vio_fg();
+    int i, best = -1, fg = -1, fgs = vio_fg(), ov = vio_ovhost();
     for (i = 0; i < NAUD; i++) {
         if (aud[i].task < 0)
             continue;
+        if (ov >= 0 && task[aud[i].task].session == ov)
+            return i;                   /* Film ueber einer Box (VW_OVER) */
         if (task[aud[i].task].session == fgs && (fg < 0 || aud[i].seq > aud[fg].seq))
             fg = i;
         if (best < 0 || aud[i].seq > aud[best].seq)

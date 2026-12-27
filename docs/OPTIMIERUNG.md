@@ -111,6 +111,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B25 | Office auf dem 286, Übernahme aus 5.7 (`gui/gdi.c`, `gcrt.asm`, `ttf.c`, `ttint.c`, `ini.c`, `user.c`, `ifs/hpfs.c`) | Jeder Programmstart rechnete die TrueType-Zeichen neu; INI-Abfragen lasen byteweise; Symbole, Masken und angeschnittene Buchstaben liefen zeilen- oder punktweise; der sichtbare Bereich eines Fensters entstand je Zeichenaufruf neu; HPFS suchte jeden Namen von vorn. | **Erledigt** (24.12.2026, 6.7; Messung unten „Office auf dem 386“). Word 1. Start 35,5 -> 27,1 s, 2. Start 30,3 -> 21,3 s auf dem 386DX/40. | mittel | kommt von dort |
 | B26 | Office auf dem 486 mit Matrox Millennium II (`gui/gdi.c`, `ttf.c`, `acq.c`) | Word misst jedes Textstück am Drucker und zeichnet in Speicher-DCs; dort griff die Merkliste der Schriften (`tt_memo`) nicht: rund 100 Suchen je Taste, 10 ms auf dem DX-33. In High und True Color liefen Symbole und Masken Punkt für Punkt über `ropb` (200 Takte je Punkt), Flächen in Streifen-Bitmaps als Schleife je Doppelwort. | **Erledigt** (25.12.2026, 6.8; Messung unten „Office auf dem 486“): `tt_memo` auch für Speicher-DCs, Maßstab und Drucker, `hi_row` je Zeile, `dset` mit `REP STOSD`, `rect_and` in Assembler, Griff im DC statt Division. Word in True Color rund 30 %, in 256 Farben 10–20 % schneller. | niedrig | ja, Merkliste (Schriftsuche, `rect_and`, `dptr`; High Color über `hi_row`) |
 | B27 | Word-Start mit vielen Schriften (`gui/ttf.c`, `gui/misc.c`) | `EnumFonts` verwirklichte jede Familie ganz (Datei öffnen, Zeichentabelle, eigener Platz). Word fragt beim Start zweimal alle ab; mit Office- und Core-Schriften (66 Dateien) dauerte das auf dem 486 DX-33 über 4 s und verdrängte die benutzten Schriften samt ihren Zeichen. | **Erledigt** (25.12.2026, 6.8; Messung unten „Word-Start mit vielen Schriften“): rohe Maße stehen in `FONTS.LST`, `EnumFonts` rechnet daraus; Breiten der Druckerschrift ohne Bild; vier Dateipuffer; `GLYPHS.DAT` überlebt einen neuen Bau. | niedrig | ja, Merkliste |
+| B28 | Gemusterte Flächen in Excel und PowerPoint (`gui/gdi.c` `pat_core`, `pat_card`) | Deckende 8×8-Muster (PATCOPY) rechnete die CPU Punkt für Punkt (rund 76 Takte je Punkt), auch wenn sonst alles die Karte zeichnet: eine Tabelle mit Mustern brauchte 80 statt 22 ms. | **Erledigt** (27.12.2026, 6.8; Messung unten „Gemusterte Flächen“): eine Kachel geht an die Karte, die sie mit `DDI_COPY` verdoppelt; kein Treiber geändert. | niedrig | ja, Merkliste |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -419,6 +420,40 @@ Nutzers in 6.7 und 5.7; nur die Platzsuche auch in 6.6.1 und 5.6.1.
 Geprüft: QEMU (IDE) und 86Box 386DX/40 mit vier gleichzeitigen XCOPY
 (CD -> FAT und HPFS, FAT -> HPFS), Inhalte gleich, `hpfsck.py` und
 `fsck.fat` ohne Fund.
+
+## Gemusterte Flächen (27.12.2026, B28)
+
+Anlass: Vergleich von `MGA.SYS` mit dem X11-Treiber der Matrox. Gezählt
+wurde zuerst, was die CPU noch zeichnet, obwohl die Karte maßgeblich ist
+(`docs/GUI-NATIV.md` „Die Karte zeichnet selbst“): in Word 6 je Bild 0–7 %
+der Zeit, in gewöhnlichen Excel-Tabellen 0–1 %. Nur deckende 8×8-Muster
+fielen auf. Blockmodus, weitere Rasteroperationen und Linien auf der Karte
+lohnen nach diesen Zahlen nicht.
+
+`pat_card` schickt eine Kachel (bis 32×8 Punkte) wie ein Bitmap und lässt
+die Karte sie verdoppeln, erst nach rechts, dann nach unten. Das geht mit
+jedem Treiber, der `DDIC_COPY` meldet. Unter 1.024 Punkten, ohne
+`DDIC_COPY` und bei Mustern mit Rasteroperation bleibt es bei der CPU.
+
+86Box P3B-F, Millennium II, 1024×768 High Color, Millisekunden (Median,
+wo nicht anders genannt):
+
+| | vorher | jetzt |
+|---|---|---|
+| Excel 5, Tabelle mit Mustern, neu zeichnen | 80 | 21 |
+| dieselbe Tabelle, Pfeiltaste (Mittel) | 75 | 9 |
+| PowerPoint 4, Vorlage KAROB (Farbverlauf), neu zeichnen | 87 | 53 |
+| PowerPoint 4, KACHELNB | 105 | 72 |
+| PowerPoint 4, FACKELB (fast einfarbig) | 86 | 78 |
+
+PowerPoint setzt Farbverläufe aus gemusterten Streifen zusammen. Folien
+ohne Verlauf und die Gliederung ändern sich nicht.
+
+Geprüft: Musterbilder (Farbe, Schwarzweiß, Schraffur, Ursprung, Clipping,
+Rollen, verschobene Fenster) auf der Karte und mit `GUIKARTE=0` punktgleich
+in 86Box auf Millennium II (8/16/32 Bit), S3 Trio3D/2X (8/16), Cirrus
+GD5446 (16), Mach64 GX (16) und ET4000/W32p (8); RUNALL in QEMU mit 16
+Farben 0 ungeklärt, in 86Box mit 256 Farben gleich wie vorher.
 
 ## Word-Start mit vielen Schriften (25.12.2026, B27)
 

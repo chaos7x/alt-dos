@@ -392,3 +392,6 @@ msgstr "No partitions, one file system occupies the whole disk."
 
 msgid "Datenträger ohne Partitionen: Neu aufteilen kann ihn SETUP."
 msgstr "Disk without partitions: SETUP can partition it."
+
+msgid "Datenträger ohne Partitionen: Neu aufteilen kann ihn CFDISK."
+msgstr "Disk without partitions: CFDISK can partition it."

@@ -526,7 +526,8 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
         fill(dc, x0, y + 3, x0 + bw, y + BARH - 3, RGB(255, 255, 255));
         frame(dc, x0, y + 3, x0 + bw, y + BARH - 3);
         text(dc, x0 + 6, y + 3, x0 + bw, y + BARH - 3,
-             ds[d].state == DS_READ ? "nicht lesbar" : "voll belegt", DT_LEFT);
+             ds[d].state == DS_READ ? "nicht lesbar" :
+             ds[d].state == DS_FS ? "ohne Partitionen, ein Dateisystem belegt alles" : "voll belegt", DT_LEFT);
         return;
     }
     for (a = 0; a < nsg && !ds[d].gpt; a++)     /* erweiterte: Rahmen darum */
@@ -1498,10 +1499,11 @@ static void do_type(void)
 static void do_table(void)
 {
     unsigned d = cr()->d;
-    int to = ds[d].state == DS_BAD || !ds[d].gpt;
+    int fs = ds[d].state == DS_FS;
+    int to = ds[d].state == DS_BAD || !fs && !ds[d].gpt;
     if (!lock_ok(d))
         return;
-    if (ask(hmain, to ? "Eine neue GPT-Tabelle anlegen? Sie nimmt bis zu 24 gleichrangige Partitionen auf. MS-DOS und Windows bis ME lesen sie nicht."
+    if (ask(hmain, fs ? "Eine Partitionstabelle anlegen? Alle Dateien auf diesem Datentr\xE4ger gehen beim Anwenden verloren." : to ? "Eine neue GPT-Tabelle anlegen? Sie nimmt bis zu 24 gleichrangige Partitionen auf. MS-DOS und Windows bis ME lesen sie nicht."
                       : "Wieder eine MBR-Tabelle anlegen? Sie nimmt vier prim\xE4re Partitionen auf, eine davon als erweiterte.",
             MB_YESNO | MB_ICONQUESTION) != IDYES || !step_open(d))
         return;

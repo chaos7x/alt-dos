@@ -868,6 +868,34 @@ struct fapi_timer {
 #define VW_FRONT            7       /* 6.8: Sitzung des Aufrufers nach vorn
                                        (GUI vor einem Start aus CMD); CX,
                                        DX egal                             */
+#define VW_OVER             8       /* 6.8: Sitzung des Aufrufers als
+                                       Mischbild vor eine DOS-Box (RMAGIC,
+                                       docs/REELMAGIC.md): CX = Task der Box
+                                       | 8000h an - die Box oder der Rufer
+                                       muss vorn sein; sie rechnet hinten
+                                       auf ihrem Schatten weiter und behaelt
+                                       Tasten, Maus und Ton. Ohne 8000h aus,
+                                       die Box kommt wieder nach vorn. Will
+                                       die Box an die Karte (Moduswechsel),
+                                       kommt sie von selbst nach vorn      */
+#define VW_GFX              9       /* 6.8: Grafik einer Box lesen: DX =
+                                       struct fapi_viogfx                 */
+struct fapi_viogfx {
+    unsigned short task;            /* Task der Box                       */
+    unsigned short len;             /* so viel kopieren (0 = nur Stand)   */
+    unsigned long  off;             /* ab hier im Puffer (VWG_*)          */
+    unsigned short bufo, bufs;      /* Ziel, Fernzeiger                   */
+    unsigned char  gfx;             /* <- 1 = Box hat Rohgrafik           */
+    unsigned char  front;           /* <- 1 Box vorn, 2 Mischbild vorn, 0 */
+    unsigned char  kind;            /* <- Art des Schattens (0 keiner, 1
+                                       13h, 2 Ebenen, 3 CGA, 4 SVGA)      */
+    unsigned char  rsv;
+    unsigned short mode;            /* <- zuletzt gesetzter BIOS-Modus    */
+};
+#define VWG_PLANES          0UL       /* vier Ebenen zu 64 KB             */
+#define VWG_REGS            0x40000UL /* 61 Register, bei 64 Palette 3*256 */
+#define VWG_LIN             0x41000UL /* Art 1 und 3: Sicht der CPU, 64 KB */
+#define VWG_SIZE            0x51000UL
 #define FAPI_POWER          0x70    /* Energieverwaltung ueber APM (6.6,
                                        POWER.EXE): BX = PWR_*, CX = Puffer,
                                        DX = Groesse */

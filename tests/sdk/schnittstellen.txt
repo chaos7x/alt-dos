@@ -262,3 +262,5 @@ aufruf 185 WinHelp
 aufruf 186 GnDropAccept
 aufruf 187 GnDropFiles
 aufruf 188 GnDropGet
+zahl VW_OVER 8
+zahl VW_GFX 9

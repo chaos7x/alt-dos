@@ -2232,6 +2232,8 @@ Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 - **Karte**: Flächen, XOR, Text (GDI, TrueType, eigene
   Steuerelemente) und Bitmaps gehen als `DDI_LIST` an den Treiber
   (`gui/acq.c` sammelt, `acq_send`), Verschieben als `DDI_COPY`.
+  Deckende 8×8-Muster seit 6.8 ebenso: eine Kachel als Bitmap, den Rest
+  verdoppelt die Karte (`pat_card`, `docs/OPTIMIERUNG.md` B28).
 - **CPU**: Was die Karte nicht kann (Linien, Ellipsen, seltene
   Rasteroperationen), zeichnet weiter die CPU, im Schattenspeicher als
   Arbeitsblatt. Gültig ist dort nur das Rechteck `vx0..vy1`; `cpu_on`

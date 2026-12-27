@@ -920,6 +920,18 @@ Startplatte („In 6.7 mit Start von GPT“). Nur auf `main`.
   P3B-F (Start von einer Partition hinter 8,4 GB; das Award-BIOS startet
   mit Schutz-MBR ohne aktiven Eintrag).
 
+### Datenträger ohne Partitionstabelle (27.12.2026)
+
+Viele USB-Sticks beginnen gleich mit einem Dateisystem; wo sonst die
+Partitionstabelle steht, liegt dann Startcode oder Text. `no_table()` in
+`apps/partlib.c` erkennt das (Sprung am Anfang, dazu die Kennung von NTFS
+oder exFAT oder ein FAT-BPB und keine gültigen Einträge) und setzt
+`nopart`: Die Tabelle gilt als leer, `write_mbr` und `put_code` schreiben
+nichts. FDISK zeigt solche Datenträger nur an. CFDISK („Typ“) und der
+Festplatten-Manager („MBR/GPT wechseln“) legen auf Wunsch eine neue
+Tabelle an (Zustand `DS_FS` in `apps/partplan.h`); alle Dateien darauf
+gehen dabei verloren.
+
 ## DISKMAN (6.7, 24.12.2026)
 
 Wunsch des Nutzers: ein Festplatten-Manager in der Oberfläche. Bedienung

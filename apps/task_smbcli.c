@@ -1268,7 +1268,6 @@ static struct fapi_ufsreg rg;
 static struct ifs_dirent ide;
 static unsigned lseg;                   /* Verzeichnisliste (64 KB, fern) */
 static unsigned lcnt, lend, ln, lo;     /* ln, lo: zuletzt gefragter Satz */
-static unsigned ltick;                  /* wann gelesen (10 ms)           */
 static char ldir[FAPI_PATHLEN];         /* Liste gilt fuer dieses Verz.   */
 static unsigned char hu[32];            /* Handles: belegt                */
 static u8 hf[32][16];                   /* FileId je Handle               */
@@ -1347,6 +1346,8 @@ static int cmpi(const char __far *a, const char *b)  /* ohne Gross/klein */
 }
 
 /* Verzeichnis (SMB-Pfad ohne fuehrenden \) in die Liste lesen -> 0 */
+static unsigned lst_t;                  /* wann gelesen (Takte)          */
+#define LST_OLD 100                     /* 1 s: aelter wird neu geholt    */
 static u32 lst_load(const char *dir)
 {
     static char nm[260], al[13];
@@ -1360,6 +1361,7 @@ static u32 lst_load(const char *dir)
     static char sv[FAPI_PATHLEN];
     if (lcnt != LNONE && same(ldir, dir))
         return 0;
+    lst_t = (unsigned)DosQTicks();
     lcnt = LNONE;
     scopy(sv, rdir, sizeof(sv));
     scopy(rdir, dir, sizeof(rdir));
@@ -1368,7 +1370,6 @@ static u32 lst_load(const char *dir)
     if (st)
         return st;
     lcnt = lend = ln = 0;
-    ltick = DosQTicks();
     for (;;) {
         n = to16("*", ub, 2);
         cr_zero(BODY, 32);
@@ -2020,8 +2021,10 @@ static void op(void)
         break;
     case UFSOP_READDIR:
         kpath(rq.path, sp, 0);
-        if (!rq.n && DosQTicks() - ltick > 200)
-            lcnt = LNONE;               /* aelter als 2 s: neu lesen     */
+        /* neue Aufzaehlung: was andere Rechner geaendert haben, soll zu
+           sehen sein; mitten in einer bleibt die Liste, wie sie ist */
+        if (!rq.n && (unsigned)DosQTicks() - lst_t > LST_OLD)
+            lcnt = LNONE;
         if (lst_load(sp) || rq.n >= lcnt || (at = lst_at(rq.n)) == LNONE) {
             rq.status = -1;
             break;

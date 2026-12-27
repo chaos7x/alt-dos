@@ -520,10 +520,12 @@ Punkt für Punkt strecken, kopieren.
    `W32.SYS`, `CIRRUS.SYS`. Auf dem 386DX/40 spart das bei 640×400 noch
    einmal 40 % (145 -> 86 ms).
    Mehr geben die Karten nach heutigem Stand nicht her: Für ET4000/W32
-   und GD5434 ist kein nutzbarer Skalierer mit Farbumrechnung belegt; für die Millennium
-   bildet 86Box einen nach (ILOAD_SCALE), ob ihn die echte 2064W so
-   kann, ist ungeklärt. Er würde zudem das Schattenbild umgehen und
-   bei 17 ms je Vollbild kaum noch etwas bringen. S3 Trio3D/2X
+   und GD5434 ist kein nutzbarer Skalierer mit Farbumrechnung belegt. Die
+   Millennium hat einen: Laut Datenblatt (MGA-2064W, 5.5.8) rechnet sie
+   YUV in RGB um und vergrößert waagrecht (ILOAD_SCALE, ILOAD_FILTER),
+   die 2164W glättet dabei zusätzlich. Auf einer echten Karte ist das
+   nicht geprüft, und 86Box lässt die Glättung auch bei der 2064W zu,
+   wo sie reserviert ist. Bei 17 ms je Vollbild brächte er kaum noch etwas. S3 Trio3D/2X
    und ViRGE: `DDI_ROWS` über `S3VIRGE.SYS` (23.12.2026).
 
 Auf dem 286 bremst jetzt das Rechnen, nicht mehr die Karte: 160×120

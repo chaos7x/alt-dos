@@ -2856,13 +2856,15 @@ static int execute_line(char *l);
 /* Standardausgabe vor der Umleitung der laufenden Zeile (DETACH-Meldung) */
 static unsigned con_out = STDOUT;
 
+/* 1 = Datei, 2 = Geraet (NUL, PRN, CON), 0 = fehlt */
 static int exists(const char *p)
 {
-    unsigned h = DosOpen(p);
+    unsigned h = DosOpen(p), t;
     if (FAPI_FAILED(h))
         return 0;
+    t = DosQHandType(h);
     DosClose(h);
-    return 1;
+    return t == HT_FILE ? 1 : 2;
 }
 
 /* ---- SET /A: Rechnen wie NT (32 Bit mit Vorzeichen) -------------------

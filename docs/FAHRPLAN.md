@@ -322,6 +322,18 @@ Prozess. Rahmen:
   getrennte Fassung ist eine wählbare Variante.
 - **Aufbau** (Vorschlag, 24.12.2026): 6.99 legt die `WIN16.DLL` der 6.8 in
   einen eigenen Prozess. Der Schnitt in 6.8 ist damit die Vorarbeit.
+- **Geteilter Grafiktreiber** (Entscheidung des Nutzers, 27.12.2026:
+  „Ich würde es in die .99 mit aufnehmen“): in Ring 0 nur Karte finden,
+  Speicher und Register einblenden, Interrupts; Mauszeiger und 2D-Einheit
+  in Ring 3 (Modell in `docs/GRAFIK-7X.md` Abschnitt 8). Vorschlag für den
+  Weg: zuerst nur `MGA.SYS`, der Ring-3-Teil als DLL, die die GUI lädt
+  und deren Namen der Treiber nennt. Die Grafik-DDI wird dafür nur hinten
+  erweitert, Treiber ohne Ring-3-Teil laufen unverändert weiter.
+  Zweck ist kein neues Feature, sondern dass 6.x und 7.x einheitlich
+  bleiben (Nutzer, 27.12.2026); der Ring-3-Teil sollte daher ein
+  gemeinsamer Kartenkern werden (`docs/TREIBERKERN.md`, Vorschlag).
+  Abschaltbar wie die Trennung oben und getrennt von ihr messen:
+  Zeichenzeit je Vorgang gegen den Treiber ganz in Ring 0.
 - **Mindest-RAM** (Entscheidung des Nutzers, 24.12.2026): Das Setup sperrt
   unter dem Mindestwert, ein installiertes System startet mit Warnung
   weiter. Wert erst nach der Messung (`docs/KERNEL-7X.md`

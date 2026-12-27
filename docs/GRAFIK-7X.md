@@ -175,6 +175,14 @@ Bild anfordern (Abschnitt 3).
   der Anzeigedienst lädt (dort „Accelerant“). Das bestätigt Abschnitt 2.
 - Neu: **Der Kernelteil nennt seinen Ring-3-Teil selbst.** Der
   Anzeigedienst braucht so keine Liste von Karten.
+- Vorschlag dazu (27.12.2026): **ein gemeinsamer Kernelteil für alle
+  PCI-/AGP-Karten** statt eines je Karte: Karte finden, Speicher und
+  Register einblenden, Interrupts weiterreichen. Eigenes in Ring 0 nur,
+  wo es sein muss: den Interrupt bestätigen (je Karte anders, wenige
+  Zeilen), Adressen prüfen bei Karten, die selbst in den Hauptspeicher
+  schreiben (virtio-gpu), Ports freigeben bei alten Karten.
+- Erprobt wird die Teilung vorher in der Versuchsversion 6.99
+  (Entscheidung des Nutzers, 27.12.2026, `docs/FAHRPLAN.md`).
 - Nicht übernehmen: ein ständiges Bild des ganzen Schirms mit 32 Bit für
   jede Karte und zwei Threads je Fenster.
 

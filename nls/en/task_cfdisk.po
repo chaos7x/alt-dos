@@ -77,7 +77,7 @@ msgid " Zylinder, "
 msgstr " cyl., "
 
 msgid " Köpfe, "
-msgstr "heads, "
+msgstr " heads, "
 
 msgid " Sektoren je Spur"
 msgstr " sect. per track"
@@ -418,3 +418,9 @@ msgstr "On an empty hard disk, \"Type\" in its line picks the"
 
 msgid "Tabelle: MBR (4 primäre Partitionen) oder GPT (24)."
 msgstr "table: MBR (4 primary partitions) or GPT (24)."
+
+msgid "ohne Partitionen"
+msgstr "no partitions"
+
+msgid "Ein Dateisystem belegt alles. \"Typ\" löscht alles."
+msgstr "One file system uses it all. \"Type\" erases."
