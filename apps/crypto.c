@@ -395,6 +395,13 @@ void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
     aes_enc32(a, in, out, SB);
 }
+#ifdef CRYPT_C32                        /* 7.x: ganze Bloecke am Stueck   */
+void aes_mac32(const struct aes *a, u8 *x, const u8 *d, unsigned n, const u8 *sb);
+void aes_mac(const struct aes *a, u8 x[16], const u8 *d, unsigned n)
+{
+    aes_mac32(a, x, d, n, SB);
+}
+#endif
 #else
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
@@ -464,6 +471,9 @@ void aes_dec(const struct aes *a, const u8 in[16], u8 out[16])
 #if defined(CPU386) || defined(CRYPT_C32)
 void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
 #define gmul gmul32
+#ifdef CRYPT_C32
+void ghash32(u8 *y, const u8 *h, const u8 *d, unsigned n);
+#endif
 #else
 static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 {
@@ -489,6 +499,12 @@ static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 static void ghash(const u8 h[16], u8 y[16], const u8 *d, unsigned n)
 {
     unsigned i, k;
+#ifdef CRYPT_C32                        /* 7.x: ganze Bloecke am Stueck   */
+    k = n & ~15u;
+    ghash32(y, h, d, k);
+    d += k;
+    n -= k;
+#endif
     while (n) {
         k = n < 16 ? n : 16;
         for (i = 0; i < k; i++)

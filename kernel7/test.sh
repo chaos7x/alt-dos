@@ -21,7 +21,7 @@ gcc -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Ifmt -Iinclude \
     -o $T/fmthost fmt/host.c fmt/mkfat.c || exit 1
 # die Rechenkerne in 32 Bit gegen die Fassung der 6.x
 for v in "" "-DCRYPT_C32 fapi/crypt32.c"; do
-    gcc -m32 -O2 -w -DCRYPTO_HOST -I../apps -o $T/kryptest ../tools/cryptotest.c \
+    gcc -m32 -no-pie -O2 -w -DCRYPTO_HOST -I../apps -o $T/kryptest ../tools/cryptotest.c \
         ../apps/crypto.c $v && $T/kryptest >$T/krypt${v:+32} || exit 1
 done
 cmp $T/krypt $T/krypt32 || exit 1
@@ -170,6 +170,11 @@ py "Netz, RTL8139, 486, 2 MB"           nettest.py $T/b -nic=rtl8139 -cpu 486 -m
 py "Netz, PRO/100, UEFI"                nettest.py $T/b -nic=e100 -uefi -m 128
 py "Netz, VirtIO"                       nettest.py $T/b -nic=virtio
 py "Netz, VirtIO alt, Paketverlust"     nettest.py $T/b -nic=virtio-alt -verlust
+if command -v smbd >/dev/null; then     # Paket samba
+py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
+py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt
+py "Netzlaufwerke, Server weg"          smbtest.py $T/b -abbruch
+else echo "Netzlaufwerke nicht geprueft: Paket samba fehlt"; fi
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
 wait

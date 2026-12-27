@@ -44,6 +44,10 @@ void kobj_put(struct kobj *k)
         sock_close(k);
         return;
     }
+    if (last && k->kind == KO_FS) {
+        ufs_close(k);
+        return;
+    }
     if (last && k->kind == KO_FILE)
         file_close(((struct file *)k)->vn, ((struct file *)k)->flags);
     if (last)

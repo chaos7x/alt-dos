@@ -1151,6 +1151,12 @@ struct fapi_lock {
                                        Bit 7 alte Art (Zugriff/Freigabe
                                        wie bisher: RW versuchen, alles
                                        teilen) - auch UFSOP_CREATE       */
+/* Seit 7.x duerfen OPEN, STAT, CLOSE und SETINFO dazu size, attr, date, time
+   und pos (eine Zahl, die sich mit dem Inhalt aendert) nennen, SPACE in h die
+   Groesse in KB; die 6.x liest das nicht. Nur 7.x fragt so: CREATE nur, wenn
+   es die Datei nicht gibt (sonst IFS_EXIST), MOVE mit mask 1 = Ziel ersetzen,
+   SETINFO mit h = zum Schreiben offenes Handle oder 0; status -8 =
+   Verbindung weg. */
 #define UFSOP_READ          2       /* h, pos, len -> Daten              */
 #define UFSOP_READDIR       3       /* path (Verzeichnis), n -> Daten =
                                        struct ifs_dirent                 */

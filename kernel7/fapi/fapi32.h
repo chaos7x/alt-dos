@@ -40,6 +40,7 @@
 #undef EXEC_ERR_DLL
 #undef FAPI_ARGLEN
 #undef FAPI_ENVSIZE
+#undef UFS_DATA
 
 #define FAPI_ERR(n)         ((unsigned)-(n))
 #define FAPI_ERR_FIRST      FAPI_ERR(4095)
@@ -169,6 +170,10 @@ unsigned DosRandom(void *buf, unsigned n);
    ACCEPT, MSG_PEEK, IPv6, NET_FWCTL, NET_SOCKLIST, NET_NEIGH. */
 unsigned DosNet(unsigned fn, void *p, unsigned n);
 
+/* --- Laufwerke, die ein Programm bedient (fapi/ufs.c) --- wie FAPI_UFS */
+#define UFS_DATA            32768u      /* so weit liest der Cache voraus */
+unsigned DosUfs(unsigned fn, unsigned a, unsigned b);
+
 typedef void (*sig_fn)(unsigned sig);
 unsigned DosSetSigHandler(sig_fn fn, unsigned mask);    /* nur SIG_BREAK */
 
@@ -212,6 +217,7 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define DosFreeSeg(s)       DosFreeMem(s)
 #define fapi_call(fn, a, b, c)  FC_##fn(a, b, c)
 #define FC_FAPI_NET(fn, p, n)   DosNet(fn, (void *)(p), n)
+#define FC_FAPI_UFS(fn, a, b)   DosUfs(fn, (unsigned)(a), (unsigned)(b))
 #define FC_FAPI_RANDOM(b, n, x) DosRandom((void *)(b), n)
 #define F2(fn, a, b)        F2_##fn(a, b)
 #define F2_FAPI_SETSIGHANDLER(a, b) DosSetSigHandler(0, 0)

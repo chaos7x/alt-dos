@@ -632,6 +632,8 @@ unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi)
     fi->flags = v.flags & NKV_DIRTY ? FSI_DIRTY : 0;
     if (v.flags & (NKV_FAILED | NKV_READONLY))
         fi->flags |= FSI_READONLY;
+    if (v.flags & NKV_SERVED)
+        fi->flags |= FSI_REMOTE;
     if (v.flags & NKV_FLOPPY)
         fi->flags |= FSI_REMOVABLE;
     if (v.flags & NKV_NOMEDIA)

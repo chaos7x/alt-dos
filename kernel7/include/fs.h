@@ -42,6 +42,7 @@ struct blkdev {
 #define BK_DISK   0
 #define BK_FLOPPY 1
 #define BK_CD     2                     /* Bloecke zu 2048 Byte, nur lesbar */
+#define BK_SERVED 3                     /* kein Geraet: ein Programm (ufs.c) */
 
 struct volume;
 struct vnode;
@@ -89,6 +90,10 @@ struct fs_ops {
     /* Seriennummer dessen, was jetzt im Laufwerk liegt, am Cache vorbei;
      * page: eine Seite zum Benutzen */
     int (*ident)(struct volume *v, void *page, uint32_t *serial);
+    /* 0 = braucht es nicht. open: vor jedem Oeffnen, darf vn->n erneuern;
+     * setinfo: sofort statt mit dem naechsten commit, NKI_ATTR | NKI_TIME */
+    int (*open)(struct vnode *vn, uint32_t flags);
+    int (*setinfo)(struct vnode *vn, uint32_t what, uint32_t attr, uint32_t mtime);
 };
 #define FS_NAME 768                     /* 255 Zeichen UTF-8 */
 
@@ -127,6 +132,7 @@ void blk_init(void);                    /* [T] Platten suchen, einhaengen */
 void blk_add(struct blkdev *b);         /* Treiber: Laufwerk gefunden */
 extern struct boot_geo boot_geo[4];
 struct nk_diskinfo;
+int  blk_attach(struct volume *v);       /* [T] Buchstabe v->letter; NK_E_EXISTS */
 int  blk_info(uint32_t nr, struct nk_diskinfo *d);
 /* Die ganze Platte als struct volume mit fs == 0: nicht in volumes[], ohne
  * Cache (vol_read, vol_write) */
@@ -192,11 +198,13 @@ uint32_t cache_pages(void);
 void cache_patch(struct volume *v, uint32_t sec, const void *data);
 int  cache_forget(struct volume *v);    /* 0 = alle Seiten sind weg */
 int  vnode_open(const struct volume *v);        /* hat jemand etwas offen? */
+int  vnode_left(const struct volume *v);        /* ist noch etwas im Speicher? */
 extern uint32_t cache_hits, cache_misses;
 
 void vnode_changed(struct vnode *vn);   /* unter volume.lock */
 void vnode_same(struct vnode *vn);      /* steht im Verzeichnis */
 int  vnode_peek(const struct volume *v, uint32_t id, struct fsnode *n);
+struct vnode *vnode_find(const struct volume *v, uint32_t id);  /* mit Verweis */
 void vnode_rekey(struct vnode *vn, uint32_t id);
 void vnode_kill(struct vnode *vn);      /* geloescht; nimmt den Verweis */
 
@@ -217,7 +225,7 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
                    uint32_t *pos, int append);
 int  file_resize(struct vnode *vn, uint32_t size);
 int  vol_sync(struct volume *v);        /* 0 = alle */
-int  vol_settle(struct volume *v);      /* Diskette: sofort schreiben */
+int  vol_settle(struct volume *v);      /* Diskette, Netz: sofort schreiben */
 int  vol_remove(struct volume *v);      /* unter v->lock; danach VL_GONE */
 int  vol_enter(struct volume *v);       /* [T] sperren; Fehler: nicht gesperrt */
 int  vol_open(const char *path, uint32_t len, uint32_t flags,
@@ -230,6 +238,17 @@ void file_init(void);                   /* [T] Schreib-Thread */
 void file_shutdown(int how);            /* [I] NKD_*, erst schreiben */
 uint32_t now(void);                     /* Sekunden seit 1970, Ortszeit */
 void set_time(uint32_t t);
+
+/* --- ufs.c: Laufwerke, die ein Programm bedient (nkapi.h) ---------------- */
+
+struct nk_fsreg;
+struct kobj *ufs_attach(uint32_t letter, const struct nk_fsreg *r, int32_t *err);
+void ufs_close(struct kobj *k);         /* [I] letzter Verweis des Dienstes */
+int  ufs_get(struct kobj *k, uint32_t rq, uint32_t buf, uint32_t ms);
+int  ufs_put(struct kobj *k, uint32_t rq, uint32_t buf);
+int  ufs_info(struct volume *v, struct nk_fsreg *r);
+int  ufs_stop(struct volume *v);
+void ufs_reap(void);                    /* [T] verlassene aufraeumen */
 
 /* --- fat.c, iso9660.c, utf.c --------------------------------------------- */
 

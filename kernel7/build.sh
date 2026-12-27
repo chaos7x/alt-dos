@@ -47,7 +47,7 @@ done
 mkdir -p $B/fapi
 FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
 L=
-for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net utf; do
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net fapi/ufs utf; do
     ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
     L="$L $B/fapi/$(basename $f).o"
 done
@@ -94,7 +94,11 @@ for t in ping ipconfig tracert nslookup; do
 done
 C="crypto pki sha512 tls rnd"
 fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ../apps/util.c $(printf '../apps/%s.c ' $C)
-TOOLS="$TOOLS ping ipconfig tracert nslookup wget"
+# Netzlaufwerke: SMBCLI bedient sie (kernel7/ufs.c), NET verbindet
+fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
+    $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
+fapi net "$ALT" $(printf '../apps/%s.c ' task_net util arcutil tz)
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget smbcli net"
 
 fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
 fapi format "-include fapi32.h -Ifmt -funsigned-char" fmt/format.c fmt/mkfat.c ../apps/util.c
@@ -116,7 +120,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
     done
 }
 cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall \
-    cache blk fat iso9660 file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma \
+    cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }

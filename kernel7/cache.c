@@ -92,6 +92,17 @@ int vnode_open(const struct volume *v)
     return n != 0;
 }
 
+int vnode_left(const struct volume *v)
+{
+    uint32_t f = hal_irq_save(), i, n = 0;
+    struct vnode *vn;
+    for (i = 0; i < NVHASH; i++)
+        for (vn = vhash[i]; vn; vn = vn->hnext)
+            n |= vn->vol == v;
+    hal_irq_restore(f);
+    return (int)n;
+}
+
 /* Angaben geaendert: stehen erst nach dem naechsten commit auf der Platte */
 void vnode_changed(struct vnode *vn)
 {
@@ -122,6 +133,19 @@ int vnode_peek(const struct volume *v, uint32_t id, struct fsnode *n)
         }
     hal_irq_restore(f);
     return vn != 0;
+}
+
+struct vnode *vnode_find(const struct volume *v, uint32_t id)
+{
+    uint32_t f = hal_irq_save();
+    struct vnode *vn;
+    for (vn = *vslot(v, id); vn; vn = vn->hnext)
+        if (vn->vol == v && vn->n.id == id) {
+            vn->refs++;
+            break;
+        }
+    hal_irq_restore(f);
+    return vn;
 }
 
 void vnode_rekey(struct vnode *vn, uint32_t id)
@@ -452,7 +476,9 @@ int cache_relief(void)
     uint32_t i, r = 0;
     for (i = 0; i < 26; i++) {
         struct volume *v = volumes[i];
-        if (!v || list_empty(&v->dirty))
+        /* bedient ein Programm das Laufwerk, braucht das vielleicht selbst
+         * gerade Speicher: darauf hier nicht warten */
+        if (!v || v->dev->kind == BK_SERVED || list_empty(&v->dirty))
             continue;
         mutex_lock(&v->lock);
         if (!v->flushing && !cache_flush(v))

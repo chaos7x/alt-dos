@@ -102,6 +102,18 @@ static struct volume *volume(struct blkdev *b, unsigned i)
     return 0;
 }
 
+int blk_attach(struct volume *v)
+{
+    unsigned i = (unsigned)(v->letter - 'A');
+    int r;
+    mutex_lock(&disk_lock);
+    r = volumes[i] ? NK_E_EXISTS : 0;
+    if (!r)
+        volumes[i] = v;
+    mutex_unlock(&disk_lock);
+    return r;
+}
+
 /* Wechselmedien haengt erst ein, wer sie benutzt (vol_enter): ein leeres oder
  * langsames Laufwerk haelt den Start nicht auf */
 static void removable(struct blkdev *b)

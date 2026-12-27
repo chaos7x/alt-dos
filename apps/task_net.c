@@ -376,6 +376,10 @@ static const char *connect(unsigned drive)
 {
     unsigned kerb, h, n, t;
 
+#ifdef FAPI32
+    if (drive >= UFS_LPT)
+        return "Netzdrucker gibt es in dieser Version noch nicht.";
+#endif
     if (!fapi_call(FAPI_UFS, UFS_INFO, drive, (unsigned)&rg)) {
         if (same(rg.name, unc))
             return 0;                           /* schon so verbunden      */
@@ -624,15 +628,19 @@ static struct fapi_sockio io;
 static unsigned char ad[16], sb[512];
 
 /* 64-Bit-Zahl (4 Worte, w[3] oben) / d -> Rest; ohne Watcom-Hilfen */
+#ifdef FAPI32
+#define nt_dv(n, d) ((n) / (d) | (n) % (d) << 16)
+#else
 unsigned long nt_dv(unsigned long n, unsigned d);
 #pragma aux nt_dv = "div bx" __parm [__dx __ax] [__bx] __value [__dx __ax];
-static unsigned dv64(unsigned *w, unsigned d)
+#endif
+static unsigned dv64(unsigned short *w, unsigned d)
 {
     unsigned i = 4, r = 0;
     unsigned long q;
     while (i--) {
         q = nt_dv((unsigned long)r << 16 | w[i], d);
-        w[i] = (unsigned)q;
+        w[i] = (unsigned short)q;
         r = (unsigned)(q >> 16);
     }
     return r;
@@ -962,7 +970,8 @@ static int rd(unsigned char *d, unsigned n)
 /* -> Fehlermeldung oder 0; utc, ms (Restmillisekunden) */
 static const char *smb_time(const char *h, unsigned long *utc, unsigned *ms)
 {
-    unsigned s, k, n, wd[4];
+    unsigned s, k, n;
+    unsigned short wd[4];
     unsigned long l;
     if (net_lookup(h, ad))
         return "Der Rechner wurde nicht gefunden.";
@@ -1133,7 +1142,7 @@ static void ntime(char *a)
         dt[1] = (unsigned char)(date >> 8);
         dt[2] = (unsigned char)time;
         dt[3] = (unsigned char)(time >> 8);
-        if (DosSetDateTime(dt))
+        if (DosSetDateTime((void *)dt))
             fail("Die Uhr l\x84\xE1t sich nicht stellen.");
     }
     out(OK_MSG);

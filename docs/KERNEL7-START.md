@@ -788,8 +788,8 @@ auch mit https. Die Programme sind die Quellen der 6.x.
   Watcom und GCC. Der Kern wartet nicht, gibt nichts aus und belegt keinen
   Speicher; das macht die Hülle, hier 110 Zeilen je Karte. So kommen weitere
   Karten der 6.x nach.
-- **Verschlüsselung in 32 Bit** (`fapi/crypt32.c`): AES mit einer Tabelle zu
-  1 KB, GHASH mit vier Bit auf einmal, Multiplikation in 32 Bit für X25519 und RSA. Die
+- **Verschlüsselung in 32 Bit** (`fapi/crypt32.c`): AES mit vier Tabellen zu
+  1 KB, GHASH mit acht Bit auf einmal, Multiplikation in 32 Bit für X25519 und RSA. Die
   C-Fassung der 6.x war dafür zu langsam (Tempo unten).
 
 **Grenzen:** nur ausgehende Verbindungen (kein LISTEN, daher auch noch keine
@@ -808,7 +808,60 @@ Adresse erneuert. Tempo in 86Box:
 | WGET 6 MB nach NUL, RTL8139 | 5,1 MB/s | 9,2 MB/s |
 | dasselbe, PRO/100 | 4,3 MB/s | 11,5 MB/s |
 | WGET 6 MB auf die Platte | 1,4 MB/s | 5,2 MB/s |
-| WGET 1 MB mit https nach NUL (vorher) | 116 KB/s (9) | 1,9 MB/s (0,15) |
+| WGET 1 MB mit https nach NUL (mit der C-Fassung der 6.x) | 116 KB/s (9) | 1,9 MB/s (0,15) |
+
+## Netzlaufwerke
+
+`NET USE` verbindet Freigaben im Netz als Laufwerk, `NET VIEW` zeigt sie, `NET
+TIME` holt die Uhrzeit (Auftrag des Nutzers, 27.12.2026: „Netzlaufwerke
+(SMB)“). Das Protokoll (SMB 2.0 bis 3.1.1, NTLMv2, Signatur, Verschlüsselung)
+ist die Quelle der 6.x, `apps/task_smbcli.c` und `apps/task_net.c`; sie baut
+auf beiden Linien.
+
+- **Der Dienst läuft in Ring 3**, wie in der 6.x: `NET USE` startet `SMBCLI`,
+  der die Verbindung hält und die Aufträge des Laufwerks ausführt. Stürzt er ab
+  oder wird er beendet, verschwindet das Laufwerk, mehr nicht.
+- **Laufwerk eines Programms** (`ufs.c`): `NK_FS_ATTACH` meldet eines an,
+  `NK_FS_GET` holt einen Auftrag, `NK_FS_PUT` beantwortet ihn, `NK_FS_CTL` fragt
+  ab oder trennt. Der Kernel weiß dabei nichts von SMB; ebenso lassen sich später
+  andere Dateisysteme in Ring 3 schreiben. `fapi/ufs.c` setzt `FAPI_UFS` der 6.x
+  darauf um.
+- **Seiten-Cache:** Netzdateien gehen durch denselben Cache wie lokale, daher
+  laufen auch Programme direkt vom Netz. Er gilt von Öffnen bis Schließen (wie
+  bei NFS): Beim Öffnen fragt der Kernel nach Größe und Zeit, hat sich etwas
+  geändert, liest er neu. Beim Schließen schreibt er alles zum Server; gelingt
+  das nicht, meldet es `CLOSE`. Angaben zu Namen gelten 2 s.
+- **Server weg:** Der Dienst verbindet sich neu und öffnet die Dateien wieder.
+  Geht das nicht, kommt ein Fehler, und er versucht es erst nach 5 s erneut.
+  Antwortet der Dienst selbst nicht, gibt der Kernel nach 30 s auf.
+- **Kennwort:** `NET USE` reicht es über eine Datei weiter, die der Dienst gleich
+  löscht, damit der Task-Manager es nicht in der Befehlszeile zeigt. Gemerkte
+  Verbindungen stellt `NET USE /RESTORE` her und fragt dabei nach dem Kennwort.
+- **`DIR` meldet jetzt „Lesefehler“**, wenn ein Verzeichnis nicht lesbar ist,
+  statt es leer zu zeigen, und `COPY x NUL` fragt nicht mehr nach dem
+  Überschreiben.
+
+**Grenzen:** kein Kerberos (also Anmeldung mit Kennwort, nicht über
+`LOGON`), keine Netzdrucker, keine Sperren über das Netz hinweg, keine Dateien
+über 4 GB. Namen, die es in Codepage 437 nicht gibt, sind nicht erreichbar.
+
+**Kosten:** `ATDOS.SYS` hat 185,2 KB (vorher 177,2), SMBCLI 52, NET 36 KB
+auf der Platte. Ein verbundenes Laufwerk belegt je nach Nutzung 145
+bis 215 KB; nach dem Trennen bleibt rund 1 KB liegen, das nächste
+Laufwerk verwendet es nach einer Minute wieder. 2 MB RAM genügen. Tempo in 86Box, 12 MB:
+
+| | i486DX/33, 8 MB, RTL8139 | Pentium II/233, PRO/100 |
+|---|---|---|
+| lesen nach NUL, SMB 3.1.1 (signiert) | 440 KB/s | 3,8 MB/s |
+| auf das Netz schreiben, ebenso | 400 KB/s | 3,3 MB/s |
+| lesen mit `/NOSIGN` (SMB 2.1) | 2,7 MB/s | |
+| `XCOPY` mit 100 kleinen Dateien auf der Freigabe | 21 s | 4,7 s |
+
+SMB 3 signiert jede Nachricht; auf dem 486 kostet das fast die ganze Zeit. Mit
+der ersten Fassung des AES-Kerns waren es 280 KB/s, die Runden stehen seitdem in
+Assembler (`fapi/crypt32.c`). Wo es auf Tempo ankommt und das Netz
+vertrauenswürdig ist, hilft `NET USE … /NOSIGN`, sofern der Server keine
+Signatur verlangt.
 
 ## Kosten
 
@@ -943,6 +996,16 @@ belegten Seiten durchsucht, jetzt nur die Bereiche des Prozesses. Das
 Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
+
+**Netzlaufwerke:** `smbtest.py` startet ein eigenes Samba und arbeitet auf der
+Freigabe: falsches Kennwort, `COPY` mit 3 MB hin und zurück, lange Namen,
+Umleitung, `REN`, `MOVE`, `ATTRIB`, `DEL`, 300 kleine Dateien, Änderungen
+durch andere, Programm vom Netz, zwei Programme zugleich, Neustart und Ausfall
+des Servers, schreibgeschützte Freigabe. In QEMU ohne Fehler mit SMB 2.0, 2.1,
+3.0 und 3.1.1, auch verschlüsselt, mit allen drei Netzkarten, UEFI, 486 mit
+2 MB. In 86Box 12 MB hin und zurück, danach bytegleich: 486SP3C mit 8 MB und
+RTL8139, P3B-F mit PRO/100. SMBCLI und NET der 6.8 aus derselben Quelle
+kopieren in QEMU ebenso. Nicht geprüft: Windows als Server, echte Karten.
 
 **SCSI-Controller:** In QEMU (53C895A) Lesen, Schreiben, defekte Sektoren, CD
 und Wechsel, FORMAT und SYS mit Start von der neuen Platte. In 86Box Start von

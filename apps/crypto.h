@@ -69,6 +69,9 @@ struct aes { u8 rk[240]; u8 nr; };
 void aes_key(struct aes *a, const u8 key[16]);
 void aes_keyl(struct aes *a, const u8 *key, unsigned klen);
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16]);
+#ifdef CRYPT_C32
+void aes_mac(const struct aes *a, u8 x[16], const u8 *d, unsigned n);  /* CBC-MAC */
+#endif
 void aes_dec(const struct aes *a, const u8 in[16], u8 out[16]);
 
 /* GCM mit 12-Byte-IV: Daten an Ort und Stelle (n Byte), tag 16 Byte.

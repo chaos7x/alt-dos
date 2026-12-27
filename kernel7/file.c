@@ -146,6 +146,10 @@ int vol_open(const char *path, uint32_t len, uint32_t flags,
     if (!v)
         return len == 2 ? r : NK_E_ARG;
     r = vol_enter(v);
+    if (!r && !v->meta) {               /* Sektoren gibt es dort nicht */
+        mutex_unlock(&v->lock);
+        return NK_E_DENIED;
+    }
     if (r == NK_E_FORMAT) {             /* gerade dann braucht man es */
         mutex_lock(&v->lock);
         r = v->locked == VL_LOCKED ? NK_E_BUSY :
@@ -447,6 +451,8 @@ void file_close(struct vnode *vn, uint32_t flags)
         --*u;
     if (vn->n.id == ID_META && flags & NKF_WRITE)
         vn->vol->locked = VL_FREE;
+    if (vn->vol->dev->kind == BK_SERVED)
+        vol_wake(vn->vol);              /* dort auch schliessen */
     vnode_put(vn);
     hal_irq_restore(f);
 }
@@ -498,6 +504,8 @@ int path_open(const char *path, uint32_t len, uint32_t flags,
             if (!r && !(vn = vnode_get(v, &n)))
                 r = NK_E_NOMEM;
         }
+        if (!r && v->fs->open)
+            r = v->fs->open(vn, flags);
         if (!r && flags & NKF_TRUNC && vn->n.size) {
             r = v->fs->prepare(v);
             if (!r)
@@ -790,10 +798,13 @@ int vol_sync(struct volume *v)
 }
 
 /* Disketten nimmt jemand heraus, sobald die Lampe ausgeht: nach dem Schliessen,
- * Loeschen und Umbenennen gleich schreiben, nicht erst nach DELAY */
+ * Loeschen und Umbenennen gleich schreiben, nicht erst nach DELAY. Im Netz
+ * wollen andere Rechner die Datei haben, und nur so erfaehrt das Programm, dass
+ * das Schreiben gescheitert ist. */
 int vol_settle(struct volume *v)
 {
-    return v->fs && v->dev->kind == BK_FLOPPY && v->busy ? vol_sync(v) : 0;
+    return v->fs && (v->dev->kind == BK_FLOPPY || v->dev->kind == BK_SERVED) &&
+           v->busy ? vol_sync(v) : 0;
 }
 
 void vol_wake(struct volume *v)
@@ -843,6 +854,7 @@ static void writer(void *arg)
                 mutex_unlock(&v->lock);
             }
         }
+        ufs_reap();
         open = r != WAIT_TIMEOUT;
         if (rebooting && r == WAIT_TIMEOUT) {
             if (!halt_only)

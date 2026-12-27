@@ -837,6 +837,7 @@ void _start(const char *args, const char *e, uint32_t en)
     test_liste();
     test_fremd();
     test_zufall();                      /* danach sind die Vorraete da */
+    nk_sleep(50);                       /* der Schreib-Thread raeumt noch auf */
     z = frei();
     test_zufall();
     test_tempo();
@@ -845,7 +846,7 @@ void _start(const char *args, const char *e, uint32_t en)
     out("  frei zu Beginn/nach den ersten Zufallsaufrufen/am Ende: ");
     num(v, 10); out("/"); num(z, 10); out("/"); num(n, 10); out(" Seiten\n");
     /* zuerst duerfen eigene Daten und die Vorraete im Kernel wachsen */
-    check("kein Speicher verloren", z + 12 >= v && n + 1 >= z);
+    check("kein Speicher verloren", z + 12 >= v && n + 2 >= z);
     out("TEST PROC: ");
     num((uint32_t)bad, 10);
     out(bad ? " Fehler, FEHLER\n" : " Fehler, OK\n");

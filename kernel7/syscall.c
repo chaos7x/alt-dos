@@ -97,9 +97,10 @@ static int32_t sys_close(const uint32_t *a)
     struct kobj *k = handle_get(&ME->h, (int32_t)a[0]);
     int32_t r = handle_close(&ME->h, (int32_t)a[0]), w = 0;
     if (k) {
-        if (k->kind == KO_FILE)
-            w = vol_settle(((struct file *)k)->vn->vol);
+        struct volume *v = k->kind == KO_FILE ? ((struct file *)k)->vn->vol : 0;
         kobj_put(k);
+        if (v)                          /* v selbst bleibt immer */
+            w = vol_settle(v);
     }
     return r ? r : w;
 }
@@ -630,7 +631,7 @@ static int32_t sys_fileinfo(const uint32_t *a)
                                                                    : NKH_PIPE;
     kobj_put(k);
     if (kind == KO_SYNC || kind == KO_THREAD || kind == KO_PROC ||
-        kind == KO_SCREEN || kind == KO_SOCK)
+        kind == KO_SCREEN || kind == KO_SOCK || kind == KO_FS)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
@@ -698,7 +699,9 @@ static int32_t sys_setinfo(const uint32_t *a)
     mutex_lock(&v->lock);
     if (!r && a[2] & (NKI_ATTR | NKI_TIME))
         r = v->fs->prepare(v);
-    if (!r && a[2] & (NKI_ATTR | NKI_TIME)) {
+    if (!r && a[2] & (NKI_ATTR | NKI_TIME) && v->fs->setinfo)
+        r = v->fs->setinfo(f->vn, a[2] & (NKI_ATTR | NKI_TIME), i.attr, i.mtime);
+    else if (!r && a[2] & (NKI_ATTR | NKI_TIME)) {
         if (a[2] & NKI_ATTR)
             f->vn->n.attr = i.attr | (f->vn->n.attr & NKA_DIR);
         if (a[2] & NKI_TIME)
@@ -739,6 +742,8 @@ static int32_t sys_volinfo(const uint32_t *a)
     r = vol_enter(v);
     if (!r) {
         r = v->fs->space(v, &i.free_kb);
+        if (r && v->dev->kind == BK_SERVED)     /* der Server ist weg, das */
+            r = 0;                              /* Laufwerk nicht */
         i.total_kb = v->total_kb;
         memcpy(i.fs, v->type, sizeof i.fs);
         for (n = k = 0; v->label[n]; n++)
@@ -757,7 +762,8 @@ static int32_t sys_volinfo(const uint32_t *a)
     if (r)
         return r;
     i.flags |= (v->failed ? NKV_FAILED : 0) | (v->dev->ro ? NKV_READONLY : 0) |
-               (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY : v->dev->kind ? NKV_CD : 0);
+               (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY :
+                v->dev->kind == BK_SERVED ? NKV_SERVED : v->dev->kind ? NKV_CD : 0);
     i.start_lo = v->start;
     i.sectors_lo = v->sectors;
     i.type = v->ptype;
@@ -835,15 +841,22 @@ static int32_t sys_pipe(const uint32_t *a)
 
 static int32_t sys_dup(const uint32_t *a)
 {
-    struct kobj *k = handle_get(&ME->h, (int32_t)a[0]);
+    struct kobj *k = handle_get(&ME->h, (int32_t)a[0]), *alt;
     int32_t r;
     if (!k)
         return NK_E_HANDLE;
     if (a[1] == 0xFFFFFFFFUL)
         return give(k);
+    alt = a[1] < NK_NSTD ? handle_get(&ME->h, (int32_t)a[1]) : 0;
     r = a[1] < NK_NSTD ? handle_put(&ME->h, a[1], k) : NK_E_ARG;
     if (r < 0)
         kobj_put(k);
+    if (alt) {                          /* Ende einer Umleitung */
+        struct volume *v = alt->kind == KO_FILE ? ((struct file *)alt)->vn->vol : 0;
+        kobj_put(alt);
+        if (v && vol_settle(v))
+            kprintf("%c: Schreiben gescheitert.\n", v->letter);
+    }
     return r;
 }
 
@@ -1034,6 +1047,54 @@ static int32_t sys_random(const uint32_t *a)
     return r;
 }
 
+static int32_t sys_fs_attach(const uint32_t *a)
+{
+    struct nk_fsreg r;
+    struct kobj *k;
+    int32_t e = copy_in(&r, a[1], sizeof r);
+    if (e)
+        return e;
+    k = ufs_attach((a[0] | 0x20) - 'a', &r, &e);
+    return k ? give(k) : e;
+}
+
+static int32_t sys_fs_get(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_FS, &r);
+    if (k) {
+        r = ufs_get(k, a[1], a[2], a[3]);
+        kobj_put(k);
+    }
+    return r;
+}
+
+static int32_t sys_fs_put(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_FS, &r);
+    if (k) {
+        r = ufs_put(k, a[1], a[2]);
+        kobj_put(k);
+    }
+    return r;
+}
+
+static int32_t sys_fs_ctl(const uint32_t *a)
+{
+    uint32_t n = (a[0] | 0x20) - 'a';
+    struct nk_fsreg r;
+    int32_t e;
+    if (n >= 26 || !volumes[n])
+        return NK_E_NOTFOUND;
+    if (a[1] == NKFC_STOP)
+        return ufs_stop(volumes[n]);
+    if (a[1] != NKFC_INFO)
+        return NK_E_ARG;
+    e = ufs_info(volumes[n], &r);
+    return e ? e : copy_out(a[2], &r, sizeof r);
+}
+
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_EXIT] = sys_exit,               [NK_WRITE] = sys_write,
     [NK_CLOSE] = sys_close,             [NK_CREATE] = sys_create,
@@ -1059,7 +1120,9 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_SOCKET] = sys_socket,           [NK_SOCKCTL] = sys_sockctl,
     [NK_SENDTO] = sys_sendto,           [NK_RECVFROM] = sys_recvfrom,
     [NK_NETINFO] = sys_netinfo,         [NK_NETSET] = sys_netset,
-    [NK_RANDOM] = sys_random,
+    [NK_RANDOM] = sys_random,           [NK_FS_ATTACH] = sys_fs_attach,
+    [NK_FS_GET] = sys_fs_get,           [NK_FS_PUT] = sys_fs_put,
+    [NK_FS_CTL] = sys_fs_ctl,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

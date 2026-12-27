@@ -25,10 +25,17 @@
 #include "pki.h"                        /* SHA-512 (SMB 3.1.1)           */
 #include "tls.h"                        /* tls_random (rnd.c)            */
 #include "arcutil.h"
+#ifndef FAPI32
 #include "krb5.h"
+#endif
 
+#ifdef FAPI32                           /* 7.x: der Kernel wartet 30 s     */
+#define TMO     (srv ? 15000u : 30000u)
+#define CHUNK   UFS_DATA
+#else
 #define TMO     30000u
 #define CHUNK   16384u
+#endif
 
 static char args[FAPI_ARGLEN], line[300], host[128], share[128], user[64], pass[64];
 static char dom[64], rdir[FAPI_PATHLEN], a1[FAPI_PATHLEN], a2[FAPI_PATHLEN], ts[64];
@@ -68,7 +75,11 @@ static char pwf[FAPI_PATHLEN];          /* -P: Kennwortdatei (NET USE)    */
 static unsigned srv;                    /* --serve: Laufwerk + 1          */
 static unsigned lost;                   /* Dienst: Verbindung verloren    */
 #define FAR8 /* nah */
+#ifdef FAPI32
+#include <i86.h>
+#else
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
+#endif
 
 static const unsigned short cp437u[128] = {
     0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7,
@@ -495,6 +506,13 @@ static unsigned spnego(u8 *d, const u8 *t, unsigned tl, int first)
 /* Anmeldung mit Kerberos (-k): TGT aus der Ablage (KINIT), Dienstticket
    cifs/Rechner aus der Ablage oder vom KDC; Puffer: Anfrage/TGT in tx,
    Antwort/Dienstticket in rx (DGROUP ist knapp) -> 0 ok */
+#ifdef FAPI32
+static int klogin(void)                 /* KINIT fehlt der 7.x noch       */
+{
+    kmsg = "Kerberos gibt es in dieser Version noch nicht.";
+    return 1;
+}
+#else
 static int klogin(void)
 {
     struct kcred *tgt = (struct kcred *)(tx + KBUF), *sc = (struct kcred *)(rx + KBUF);
@@ -541,6 +559,7 @@ static int klogin(void)
     cr_cpy(sess, rx + 40, 8);
     return 0;
 }
+#endif
 
 static void field(u8 *m, unsigned at, unsigned len, unsigned off)
 {
@@ -746,12 +765,13 @@ static u32 c_open(const char *name, u32 access, u32 disp, u32 opt, u32 *size, un
     return st;
 }
 
-static void c_close(void)
+static u32 c_close(void)                /* Antwort: Angaben wie bei CREATE */
 {
     cr_zero(BODY, 24);
     BODY[0] = 24;
+    BODY[2] = 1;                        /* POSTQUERY_ATTRIB              */
     cr_cpy(BODY + 8, fid, 16);
-    smb(C_CLOSE, 24);
+    return smb(C_CLOSE, 24);
 }
 
 static void status(const char *what, u32 st)
@@ -810,21 +830,30 @@ static int gmatch(const char *n, const char *p)
 }
 
 /* FILETIME -> FAT-Datum/-Zeit, -> 0 ok (vor 1980: 1) */
+#ifdef FAPI32
+static unsigned long dv16(unsigned hi, unsigned lo, unsigned d)
+{
+    unsigned long v = (unsigned long)hi << 16 | lo;
+    return v / d | v % d << 16;
+}
+#else
 unsigned long dv16(unsigned hi, unsigned lo, unsigned d);
 #pragma aux dv16 = "div bx" __parm [__dx] [__ax] [__bx] __value [__dx __ax];
+#endif
 static int ft2fat(const u8 FAR8 *f, unsigned *fd, unsigned *ft)
 {
     static const unsigned div[2] = { 10000, 1000 };
-    unsigned w[4], i, r, k;
+    unsigned short w[4];
+    unsigned i, r, k;
     unsigned long q, lo, hi;
     lo = get32(f);
     hi = get32(f + 4);
-    w[0] = (unsigned)(hi >> 16); w[1] = (unsigned)hi;
-    w[2] = (unsigned)(lo >> 16); w[3] = (unsigned)lo;
+    w[0] = (unsigned short)(hi >> 16); w[1] = (unsigned short)hi;
+    w[2] = (unsigned short)(lo >> 16); w[3] = (unsigned short)lo;
     for (k = 0; k < 2; k++)
         for (i = 0, r = 0; i < 4; i++) {
             q = dv16(r, w[i], div[k]);
-            w[i] = (unsigned)q;
+            w[i] = (unsigned short)q;
             r = (unsigned)(q >> 16);
         }
     lo = ((unsigned long)w[2] << 16) | w[3];
@@ -1220,13 +1249,26 @@ static int run(char *l)
 
 /* ---- Dienst fuer NET USE (--serve X:, kernel/ufs.c) ----------------- */
 #include "../include/ifsmod.h"
+#ifdef FAPI32
+#define mul16x(a, b) ((unsigned long)(a) * (b))
+#define LMAX    0xFF000UL               /* Verzeichnisliste               */
+#define LNONE   0xFFFFFFFFU
+#define NODOTS  1                       /* 7.x: kein Dateisystem nennt sie */
+#define IFS_LINK (-8)                   /* Verbindung weg, nicht "fehlt"  */
+#else
 unsigned long mul16x(unsigned a, unsigned b);
 #pragma aux mul16x = "mul dx" __parm [__ax] [__dx] __value [__dx __ax];
+#define LMAX    0xFF00U
+#define LNONE   0xFFFFU
+#define NODOTS  0
+#define IFS_LINK IFS_ERR
+#endif
 static struct fapi_ufsreq rq;
 static struct fapi_ufsreg rg;
 static struct ifs_dirent ide;
 static unsigned lseg;                   /* Verzeichnisliste (64 KB, fern) */
-static unsigned lcnt, lend;
+static unsigned lcnt, lend, ln, lo;     /* ln, lo: zuletzt gefragter Satz */
+static unsigned ltick;                  /* wann gelesen (10 ms)           */
 static char ldir[FAPI_PATHLEN];         /* Liste gilt fuer dieses Verz.   */
 static unsigned char hu[32];            /* Handles: belegt                */
 static u8 hf[32][16];                   /* FileId je Handle               */
@@ -1240,6 +1282,7 @@ static void die(const char *m, unsigned rc);
 /* Satz: attr(1) size(4) date(2) time(2) nlen(1) alias(13) name(nlen) */
 #define LREC(o) ((u8 __far *)MK_FP(lseg, o))
 
+#ifndef FAPI32
 static int is83(const char *n)
 {
     unsigned b = 0, e = 0, dot = 0;
@@ -1284,6 +1327,8 @@ static void alias(const char *n, char *a, unsigned k)
     a[i] = 0;
 }
 
+#endif
+
 /* Name (n Byte, fern) gegen b ohne Gross/klein -> 0 gleich */
 static int cmpn(const u8 __far *a, unsigned n, const char *b)
 {
@@ -1305,21 +1350,25 @@ static int cmpi(const char __far *a, const char *b)  /* ohne Gross/klein */
 static u32 lst_load(const char *dir)
 {
     static char nm[260], al[13];
-    unsigned first = 1, i, n, fd, ft, k, j;
+    unsigned first = 1, i, n, fd, ft, k;
+#ifndef FAPI32
+    unsigned j;
+#endif
     u32 st, next;
     u8 *e;
     u8 __far *r;
     static char sv[FAPI_PATHLEN];
-    if (lcnt != 0xFFFF && same(ldir, dir))
+    if (lcnt != LNONE && same(ldir, dir))
         return 0;
-    lcnt = 0xFFFF;
+    lcnt = LNONE;
     scopy(sv, rdir, sizeof(sv));
     scopy(rdir, dir, sizeof(rdir));
     st = c_open(0, 0x00100081UL, 1, 1, 0, 0);
     scopy(rdir, sv, sizeof(rdir));
     if (st)
         return st;
-    lcnt = lend = 0;
+    lcnt = lend = ln = 0;
+    ltick = DosQTicks();
     for (;;) {
         n = to16("*", ub, 2);
         cr_zero(BODY, 32);
@@ -1342,8 +1391,8 @@ static u32 lst_load(const char *dir)
             for (i = 0; i < n && i < sizeof(nm) - 1; i++)
                 nm[i] = from16(get16(e + 64 + 2 * i));
             nm[i] = 0;
-            if (!(dir[0] == 0 && (same(nm, ".") || same(nm, ".."))) &&
-                lend + 23 + i < 0xFF00U) {
+            if (!((NODOTS || dir[0] == 0) && (same(nm, ".") || same(nm, ".."))) &&
+                lend + 23 + i < LMAX) {
                 r = LREC(lend);
                 r[0] = (u8)get32(e + 56);
                 r[1] = e[40]; r[2] = e[41]; r[3] = e[42]; r[4] = e[43];
@@ -1354,6 +1403,7 @@ static u32 lst_load(const char *dir)
                 r[7] = (u8)ft; r[8] = (u8)(ft >> 8);
                 r[9] = (u8)i;
                 al[0] = 0;
+#ifndef FAPI32                          /* 7.x: lange Namen ueberall     */
                 if (!is83(nm)) {        /* Nummer: gleiche Grundform davor */
                     alias(nm, al, 1);
                     for (k = 1, j = 0; j < lend && k < 9; ) {
@@ -1364,6 +1414,7 @@ static u32 lst_load(const char *dir)
                             j += 23 + q[9];
                     }
                 }
+#endif
                 for (k = 0; k < 13; k++)
                     r[10 + k] = al[k];
                 for (k = 0; k < i; k++)
@@ -1381,13 +1432,19 @@ static u32 lst_load(const char *dir)
     return 0;
 }
 
-/* Satz Nummer n der Liste -> Offset, 0xFFFF */
+/* Satz Nummer n der Liste -> Offset, LNONE */
 static unsigned lst_at(unsigned n)
 {
-    unsigned o = 0;
-    while (n-- && o < lend)
+    unsigned o = 0, k = n;              /* meist der Reihe nach           */
+    if (n >= ln && lo < lend && ln) {
+        o = lo;
+        k = n - ln;
+    }
+    while (k-- && o < lend)
         o += 23 + LREC(o)[9];
-    return o < lend ? o : 0xFFFF;
+    ln = n;
+    lo = o;
+    return o < lend ? o : LNONE;
 }
 
 /* Pfad des Kernels (\GROSS\NAME~1) -> SMB-Pfad (ohne \, echte Namen);
@@ -1492,6 +1549,20 @@ static u32 share_of(unsigned m)
     return (m & 3) ? 1 : 7;             /* Vorgabe / Kompatibilitaet     */
 }
 
+/* FILETIME f, Groesse sz (8 Byte), Attribut -> Antwort: size, attr, date,
+   time, pos = Kennung des Inhalts (aendert sich mit der Schreibzeit). Die
+   6.x liest davon nur, was in fapi_abi.h bei der Anfrage steht. */
+static void info(const u8 *f, const u8 *sz, unsigned at)
+{
+    unsigned fd, ft;
+    rq.size = get32(sz + 4) ? 0xFFFFFFFFUL : get32(sz);
+    rq.attr = at & 0x37;
+    ft2fat(f, &fd, &ft);
+    rq.date = fd;
+    rq.time = ft;
+    rq.pos = get32(f) ^ get32(f + 4);
+}
+
 static short ierr(u32 st)
 {
     if (st == 0xC0000022UL || st == 0xC00000A2UL)
@@ -1506,6 +1577,8 @@ static short ierr(u32 st)
         return IFS_LOCKED;
     if (st == 0xC0000043UL)             /* SHARING_VIOLATION             */
         return IFS_INUSE;
+    if (st >= 0xFFFFFFFDUL)
+        return IFS_LINK;
     return IFS_ERR;
 }
 
@@ -1527,24 +1600,24 @@ static u32 setinfo(unsigned cls, unsigned len)
 static void fat2ft(unsigned d, unsigned t, u8 *o)
 {
     unsigned long u = fat2unix(d, t);
-    unsigned w[4], c, i;
+    unsigned short w[4], uw[2];
+    unsigned c, i;
     unsigned long p;
     static const unsigned m[2] = { 0x9680, 0x0098 };        /* 10^7      */
-    unsigned uw[2];
-    uw[0] = (unsigned)u;
-    uw[1] = (unsigned)(u >> 16);
+    uw[0] = (unsigned short)u;
+    uw[1] = (unsigned short)(u >> 16);
     w[0] = w[1] = w[2] = w[3] = 0;
     for (i = 0; i < 2; i++) {           /* u * 10^7                       */
         unsigned j;
         c = 0;
         for (j = 0; j < 2; j++) {
             p = mul16x(uw[i], m[j]) + w[i + j] + c;
-            w[i + j] = (unsigned)p;
+            w[i + j] = (unsigned short)p;
             c = (unsigned)(p >> 16);
         }
         for (j = i + 2; j < 4 && c; j++) {
             p = (unsigned long)w[j] + c;
-            w[j] = (unsigned)p;
+            w[j] = (unsigned short)p;
             c = (unsigned)(p >> 16);
         }
     }
@@ -1553,7 +1626,7 @@ static void fat2ft(unsigned d, unsigned t, u8 *o)
         c = 0;
         for (i = 0; i < 4; i++) {
             p = (unsigned long)w[i] + a[i] + c;
-            w[i] = (unsigned)p;
+            w[i] = (unsigned short)p;
             c = (unsigned)(p >> 16);
         }
     }
@@ -1805,10 +1878,19 @@ static int prn_begin(void)
     return 0;
 }
 
+#ifdef FAPI32
+static u32 fs_kb(const u8 *n, u32 unit)  /* n Einheiten in KB             */
+{
+    uint64_t v = (uint64_t)get32(n + 4) << 32 | get32(n);
+    v = unit >= 1024 ? v * (unit >> 10) : v >> 1;
+    return v >> 32 ? 0xFFFFFFFFUL : (u32)v;
+}
+#endif
+
 /* einen Auftrag (rq) erledigen */
 static void op(void)
 {
-    u32 st, sz;
+    u32 st;
     unsigned at, n;
     rq.status = 0;
     h = 0;
@@ -1818,10 +1900,10 @@ static void op(void)
         rdir[0] = 0;
         c_share = share_of(rq.mask);
         n = rq.mask & 0x80 || (rq.mask & 3);    /* alte Art: RW versuchen */
-        st = n ? c_open(sp, 0x0012019FUL, 1, 0x40, &sz, &at) : 0xC0000022UL;
+        st = n ? c_open(sp, 0x0012019FUL, 1, 0x40, 0, &at) : 0xC0000022UL;
         if (st == 0xC0000022UL && (rq.mask & 0x80 || !(rq.mask & 3))) {
             n = 0;
-            st = c_open(sp, 0x00120089UL, 1, 0x40, &sz, &at);
+            st = c_open(sp, 0x00120089UL, 1, 0x40, 0, &at);
         }
         if (st) {
             c_share = 7;
@@ -1834,21 +1916,24 @@ static void op(void)
             break;
         }
         c_share = 7;
-        rq.size = sz;
-        rq.attr = at & 0x37;
+        info(RB + 24, RB + 48, at);
         break;
     case UFSOP_CREATE:
         kpath(rq.path, sp, 0);
         with_orig(sp, rq.path2);
         rdir[0] = 0;
         c_share = share_of(rq.mask | 2);
+#ifdef FAPI32
+        st = c_open(sp, 0x0012019FUL, 2, 0x40, 0, 0);   /* nur neu       */
+#else
         st = c_open(sp, 0x0012019FUL, 5, 0x40, 0, 0);
+#endif
         if (st) {
             c_share = 7;
             rq.status = ierr(st);
             break;
         }
-        lcnt = 0xFFFF;
+        lcnt = LNONE;
         if (!(rq.h = hnew(sp, 1))) {
             c_close();
             rq.status = IFS_FULL;
@@ -1924,13 +2009,20 @@ static void op(void)
                 put32(BODY + 32 + 32, rq.attr ? (u32)(rq.attr & 0x27) : 0x80);
             setinfo(4, 40);
         }
-        c_close();
-        hu[(unsigned)rq.h - 1] = 0;
-        lcnt = 0xFFFF;
+        st = c_close();
+        if (st == S_OK)
+            info(RB + 24, RB + 48, get16(RB + 56));
+        else if (!lost)                 /* sonst wiederholt serve()      */
+            rq.status = ierr(st);
+        if (!lost)
+            hu[(unsigned)rq.h - 1] = 0;
+        lcnt = LNONE;
         break;
     case UFSOP_READDIR:
         kpath(rq.path, sp, 0);
-        if (lst_load(sp) || rq.n >= lcnt || (at = lst_at(rq.n)) == 0xFFFF) {
+        if (!rq.n && DosQTicks() - ltick > 200)
+            lcnt = LNONE;               /* aelter als 2 s: neu lesen     */
+        if (lst_load(sp) || rq.n >= lcnt || (at = lst_at(rq.n)) == LNONE) {
             rq.status = -1;
             break;
         }
@@ -1954,11 +2046,15 @@ static void op(void)
         rdir[0] = 0;
         st = c_open(sp, 0x00100080UL, 1, 0, 0, &at);
         if (st) {
+#ifdef FAPI32
+            rq.status = ierr(st);
+#else
             rq.status = -1;
+#endif
             break;
         }
+        info(RB + 24, RB + 48, at);
         c_close();
-        rq.attr = at & 0x37;
         break;
     case UFSOP_REMOVE:
     case UFSOP_RMDIR:
@@ -1969,7 +2065,7 @@ static void op(void)
             rq.status = ierr(st);
         else
             c_close();
-        lcnt = 0xFFFF;
+        lcnt = LNONE;
         break;
     case UFSOP_MKDIR:
         kpath(rq.path, sp, 0);
@@ -1980,7 +2076,7 @@ static void op(void)
             rq.status = ierr(st);
         else
             c_close();
-        lcnt = 0xFFFF;
+        lcnt = LNONE;
         break;
     case UFSOP_MOVE:
         kpath(rq.path, sp, 0);
@@ -1997,12 +2093,15 @@ static void op(void)
         for (h = 0; h < n; h++)
             put16(BODY + 32 + 20 + 2 * h, ub[h]);
         put32(BODY + 32 + 16, 2 * n);
+#ifdef FAPI32
+        BODY[32] = rq.mask & 1;         /* Ziel ersetzen                 */
+#endif
         st = setinfo(10, 20 + 2 * n);
         c_close();
         if (st)
             rq.status = ierr(st);
         h = 0;
-        lcnt = 0xFFFF;
+        lcnt = LNONE;
         break;
     case UFSOP_SPACE:
         rdir[0] = 0;
@@ -2015,6 +2114,12 @@ static void op(void)
             put32(BODY + 4, 24);
             cr_cpy(BODY + 24, fid, 16);
             if (smb(0x10, 41) == S_OK) {
+#ifdef FAPI32
+                u8 *b = rx + get16(RB + 2);
+                rq.h = fs_kb(b, get32(b + 16) * get32(b + 20));
+                rq.size = fs_kb(b + 8, get32(b + 16) * get32(b + 20));
+                rq.pos = rq.size >> 21 ? 0x7FFFFFFFUL : rq.size << 10;
+#else
                 u8 *b = rx + get16(RB + 2);
                 unsigned long au = get32(b + 8), sc = get32(b + 16),
                               bs = get32(b + 20);
@@ -2038,14 +2143,20 @@ static void op(void)
                     lo <<= 1;
                 }
                 rq.size = (hi || e) ? 0xFFFFFFFFUL : lo;
+#endif
             }
             c_close();
         }
         break;
     case UFSOP_SETINFO:
+#ifdef FAPI32
+        n = hget(rq.h);                 /* offen: Schreibzeit gehoert dazu */
+#else
+        n = 0;
+#endif
         kpath(rq.path, sp, 0);
         rdir[0] = 0;
-        st = c_open(sp, 0x00100180UL, 1, 0, 0, 0);
+        st = n ? S_OK : c_open(sp, 0x00100180UL, 1, 0, 0, 0);
         if (st) {
             rq.status = ierr(st);
             break;
@@ -2056,10 +2167,22 @@ static void op(void)
         if (rq.mask & 1)
             put32(BODY + 32 + 32, rq.attr ? (u32)(rq.attr & 0x27) : 0x80);
         st = setinfo(4, 40);
-        c_close();
+        if (n) {                        /* FileNetworkOpenInformation    */
+            cr_zero(BODY, 40);
+            BODY[0] = 41;
+            BODY[2] = 1;
+            BODY[3] = 34;
+            put32(BODY + 4, 56);
+            cr_cpy(BODY + 24, fid, 16);
+            if (!st && (st = smb(0x10, 41)) == S_OK) {
+                u8 *b = rx + get16(RB + 2);
+                info(b + 16, b + 40, get16(b + 48));
+            }
+        } else if (c_close() == S_OK)
+            info(RB + 24, RB + 48, get16(RB + 56));
         if (st)
             rq.status = ierr(st);
-        lcnt = 0xFFFF;
+        lcnt = LNONE;
         break;
     case UFSOP_LABEL:
         for (n = 0; n < 11 && share[n]; n++)
@@ -2115,7 +2238,7 @@ static int reconnect(void)
     unsigned i, k;
     u32 st;
     char __far *q;
-    lcnt = 0xFFFF;
+    lcnt = LNONE;
     if (sconnect())
         return 1;
     rdir[0] = 0;
@@ -2142,7 +2265,8 @@ static int reconnect(void)
 static void serve(void)
 {
     static struct fapi_ufsreq rq0;
-    unsigned k;
+    static unsigned weg, wann;          /* Server weg: nicht je Auftrag   */
+    unsigned k;                         /* neu auf ihn warten             */
     for (;;) {
         rq.n = PTMO;                    /* Drucker: Frist fuer den Auftrag */
         if (fapi_call(FAPI_UFS, pj ? UFS_GETT : UFS_GET, (unsigned)&rq,
@@ -2164,7 +2288,13 @@ static void serve(void)
             if (rq0.op == UFSOP_WRITE)  /* Daten retten (sconnect braucht tx) */
                 for (k = 0; k < rq0.len; k++)
                     w[k] = BODY[48 + k];
-            if (reconnect() == 0) {
+            if (weg && DosQTicks() - wann < 500)
+                k = 1;
+            else {
+                k = weg = reconnect() != 0;
+                wann = DosQTicks();
+            }
+            if (!k) {
                 cr_cpy(&rq, &rq0, sizeof(rq));
                 if (rq0.op == UFSOP_WRITE)
                     for (k = 0; k < rq0.len; k++)
@@ -2172,7 +2302,7 @@ static void serve(void)
                 op();
             } else {
                 cr_cpy(&rq, &rq0, sizeof(rq));
-                rq.status = IFS_ERR;
+                rq.status = IFS_LINK;
                 rq.len = 0;
                 if (rq.op == UFSOP_CLOSE && rq.h && rq.h <= 32) {
                     hu[(unsigned)rq.h - 1] = 0; /* Server weg: Handle ist ohnehin zu */
@@ -2547,11 +2677,15 @@ void main(void)
     if (view)
         c_view();
     else if (srv) {                     /* NET USE: Laufwerk anmelden     */
+#ifdef FAPI32
+        lseg = DosAllocMem(LMAX + 4096);        /* belegt wird erst Benutztes */
+#else
         lseg = DosAllocSeg(0);
+#endif
         hseg = DosAllocSeg(WOFF + UFS_DATA);
         if (FAPI_FAILED(lseg) || FAPI_FAILED(hseg))
             die("Zu wenig Speicher.", 4);
-        lcnt = 0xFFFF;
+        lcnt = LNONE;
         rg.drive = srv - 1;
         scopy(rg.name, line, sizeof(rg.name));
         k = fapi_call(FAPI_UFS, UFS_REG, (unsigned)&rg, 0);

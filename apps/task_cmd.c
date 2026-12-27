@@ -1204,6 +1204,19 @@ static unsigned want, nowant, wcol, dl_files, dl_dirs;
 static unsigned long dl_total;
 static int all, page, lines, bare, wide, dl_sub, lower;
 
+#ifdef FAPI32
+static unsigned dl_err;                 /* DIR: Verzeichnis nicht lesbar  */
+static unsigned dir_get(unsigned n, const char *d)
+{
+    unsigned r = DosFindEntry(&e, n, d[0] ? d : 0);
+    if (FAPI_FAILED(r) && r != FAPI_ERR_NOMORE && r != FAPI_ERR_NOPATH)
+        dl_err = 1;                     /* z. B. Server weg: nicht "leer" */
+    return r;
+}
+#else
+#define dir_get(n, d)   DosFindEntry(&e, n, (d)[0] ? (d) : 0)
+#endif
+
 static void dir_one(const char *d)
 {
     unsigned n, pass, jd;
@@ -1219,7 +1232,7 @@ static void dir_one(const char *d)
                 ds_sel = 0;
         }
         ds_n = 0;
-        for (n = 0; ds_sel && !FAPI_FAILED(DosFindEntry(&e, n, d[0] ? d : 0)); n++) {
+        for (n = 0; ds_sel && !FAPI_FAILED(dir_get(n, d)); n++) {
             if (!all && (e.attr & 0x06) && !(e.name[0] == '.' &&
                 (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
                 continue;
@@ -1245,7 +1258,7 @@ static void dir_one(const char *d)
                 break;
             ds_get(n, &e, d);
         } else {
-            if (FAPI_FAILED(DosFindEntry(&e, n, d[0] ? d : 0)))
+            if (FAPI_FAILED(dir_get(n, d)))
                 break;
             if (((e.attr & 0x10) != 0) != (pass == 0))
                 continue;
@@ -1352,6 +1365,11 @@ static void dir_one(const char *d)
         puts("\n");
         wcol = 0;
     }
+#ifdef FAPI32
+    if (dl_err)
+        puts("Lesefehler.\n");
+    dl_err = 0;
+#endif
     if (dl_sub && shown) {                      /* Summe je Verzeichnis  */
         if (wide)
             puts("\n");
@@ -1880,6 +1898,25 @@ static int copy_data(unsigned hs, unsigned hd);
 static int exists(const char *p);
 static unsigned char cp_ask, cp_all, cp_verify, cp_asrc, cp_adst;
 
+/* COPY x NUL: ein Geraet laesst sich nicht ueberschreiben */
+static int is_device(const char *p)
+{
+    char b[5];
+    unsigned n;
+    p = base_name((char *)p);
+    for (n = 0; p[n] && p[n] != '.' && p[n] != ':'; n++) {
+        if (n == 4)
+            return 0;
+        b[n] = p[n];
+    }
+    b[n] = 0;
+    if (n == 4 && b[3] >= '1' && b[3] <= '9') {
+        b[3] = 0;
+        return same(b, "COM") || same(b, "LPT");
+    }
+    return same(b, "NUL") || same(b, "CON") || same(b, "PRN") || same(b, "AUX");
+}
+
 /* eine Datei kopieren, Datum/Uhrzeit wie die Quelle (MS-DOS);
    0 = ok, 1 = uebersprungen (Rueckfrage), -1 = Fehler */
 static int copy_one(const char *src, const char *dst)
@@ -1891,7 +1928,7 @@ static int copy_one(const char *src, const char *dst)
         puts("Datei kann nicht auf sich selbst kopiert werden.\n");
         return -1;
     }
-    if (cp_ask && !cp_all && exists(dst)) {    /* wie MS-DOS 6.2         */
+    if (cp_ask && !cp_all && !is_device(dst) && exists(dst)) {  /* wie MS-DOS 6.2         */
         char c;
         puts("\x9A" "berschreiben von ");
         puts(dst);

@@ -12,8 +12,12 @@
 /* Schaltjahr nach dem gregorianischen Kalender (2100 ist keins) */
 #define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
 
+#ifdef FAPI32
+unsigned long au_mul16(unsigned a, unsigned b) { return (unsigned long)a * b; }
+#else
 unsigned long au_mul16(unsigned a, unsigned b);
 #pragma aux au_mul16 = "mul bx" __parm [__ax] [__bx] __value [__dx __ax] __modify [__dx];
+#endif
 
 unsigned long au_div(unsigned long v, unsigned long d, unsigned long *rem)
 {

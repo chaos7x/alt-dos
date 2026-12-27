@@ -23,6 +23,14 @@ void aes_cmac(const struct aes *a, const u8 *d, unsigned n, u8 mac[16])
     aes_enc(a, k, k);                   /* L                              */
     dbl(k);                             /* K1                             */
     cr_zero(x, 16);
+#ifdef CRYPT_C32                        /* 7.x: ganze Bloecke am Stueck   */
+    if (n > 16) {
+        i = (n - 1) & ~15u;
+        aes_mac(a, x, d, i);
+        d += i;
+        n -= i;
+    }
+#endif
     while (n > 16) {
         for (i = 0; i < 16; i++)
             x[i] ^= d[i];

@@ -66,7 +66,11 @@
 #define NK_NETINFO      45  /* Karte ab 0, struct nk_netif *    0           */
 #define NK_NETSET       46  /* Karte ab 0, struct nk_netcfg *   0           */
 #define NK_RANDOM       47  /* Puffer, Laenge                   0           */
-#define NK_NCALLS       48
+#define NK_FS_ATTACH    48  /* Buchstabe, struct nk_fsreg *     Handle      */
+#define NK_FS_GET       49  /* Handle, struct nk_fsreq *, Puffer, ms  0     */
+#define NK_FS_PUT       50  /* Handle, struct nk_fsreq *, Puffer  0         */
+#define NK_FS_CTL       51  /* Buchstabe, NKFC_*, struct nk_fsreg *  0      */
+#define NK_NCALLS       52
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -224,6 +228,7 @@ struct nk_volinfo {
 #define NKV_NOMEDIA     16  /* Laufwerk leer: nur flags gilt */
 #define NKV_FLOPPY      32  /* Diskettenlaufwerk */
 #define NKV_CD          64
+#define NKV_SERVED     128  /* ein Programm bedient es (NK_FS_ATTACH) */
 
 /* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem
  * Stapel, args endet mit 0. env reicht der Kernel durch, ohne hineinzusehen.
@@ -414,6 +419,72 @@ struct nk_netif {
 };
 #define NKNF_LINK        1  /* Kabel steckt */
 #define NKNF_FULL        2  /* Vollduplex */
+
+/* --- Laufwerke, die ein Programm bedient --------------------------------
+ * NK_FS_ATTACH meldet ein Laufwerk an, dessen Inhalt das Programm kennt, etwa
+ * eine Freigabe im Netz. Es lebt, solange es das Handle gibt. Danach holt das
+ * Programm mit NK_FS_GET Auftraege, einen nach dem anderen, und beantwortet
+ * jeden mit NK_FS_PUT: status, dazu die Felder rechts. Auf das Handle kann man
+ * warten: gesetzt, solange ein Auftrag daliegt. Der Kernel merkt sich Gelesenes
+ * und Geschriebenes im Cache; geoeffnet wird immer mit einer Frage an das
+ * Programm, geschlossen erst, wenn alles geschrieben ist.
+ *
+ * Pfade beginnen mit \, UTF-8, stehen im Puffer, der zweite direkt hinter dem
+ * ersten. Dauert eine Antwort ueber 30 s, gibt der Kernel auf: NK_FS_PUT
+ * liefert dann NK_E_NOTFOUND, was der Auftrag geoeffnet hat, schliesst das
+ * Programm selbst. Auf sein eigenes Laufwerk darf es nicht zugreifen. */
+struct nk_fsreg {
+    char     fs[8];         /* wie nk_volinfo.fs */
+    char     label[12];     /* CP437 */
+    char     source[128];   /* woher, UTF-8, "\\\\RECHNER\\FREIGABE" */
+    uint32_t max;           /* Daten je Auftrag, Vielfaches von 4096, bis 64 KB;
+                             * so gross ist der Puffer, mindestens 4096 */
+};
+struct nk_fsreq {
+    uint32_t seq;           /* unveraendert zurueck */
+    uint32_t op;            /* NKFS_* */
+    int32_t  status;        /* Antwort: 0 oder NK_E_* */
+    uint32_t file;          /* vergibt das Programm, nie 0 */
+    uint32_t flags;
+    uint32_t len;           /* Daten im Puffer; READ, READDIR: hoechstens */
+    uint32_t pos_lo, pos_hi;
+    uint32_t size_lo, size_hi;
+    uint32_t attr;          /* NKA_* */
+    uint32_t mtime;         /* wie nk_fileinfo */
+    uint32_t tag;           /* andere Zahl = Inhalt kann anders sein */
+    uint32_t path_len, path2_len;
+};
+/* "Angaben" sind size, attr, mtime und tag */
+#define NKFS_QUIT        0  /* Ende erbeten; keine Antwort */
+#define NKFS_LOOKUP      1  /* Pfad                           Angaben */
+#define NKFS_OPEN        2  /* Pfad, NKFO_*                   file, Angaben */
+#define NKFS_CREATE      3  /* Pfad, attr; mit NKA_DIR ein Verzeichnis: file 0;
+                             * gibt es sie doch: NK_E_EXISTS  file */
+#define NKFS_READ        4  /* file, pos, len                 len, Daten */
+#define NKFS_WRITE       5  /* file, pos, len, Daten          len */
+#define NKFS_CLOSE       6  /* file              Angaben, wenn flags NKFO_INFO */
+#define NKFS_READDIR     7  /* Pfad, ab Eintrag pos_lo        len, struct
+                             * nk_fsent hintereinander; 0 = keine mehr */
+#define NKFS_REMOVE      8  /* Pfad, attr: NKA_DIR oder nicht */
+#define NKFS_RENAME      9  /* zwei Pfade, NKFO_REPLACE */
+#define NKFS_RESIZE     10  /* file, size */
+#define NKFS_SETINFO    11  /* Pfad, NKI_ATTR | NKI_TIME, Werte    wie CLOSE */
+#define NKFS_SPACE      12  /*                      pos frei, size gesamt, Byte */
+#define NKFO_WRITE       1
+#define NKFO_NOWRITERS   2  /* andere duerfen nur lesen */
+#define NKFO_REPLACE     4
+#define NKFO_INFO      0x100
+struct nk_fsent {
+    uint32_t next;          /* Byte bis zum naechsten, Vielfaches von 4 */
+    uint32_t size_lo, size_hi;
+    uint32_t attr, mtime;
+    uint32_t name_len;      /* bis 767 */
+    char     name[];
+};
+/* NK_FS_CTL; NK_E_NOTFOUND: kein solches Laufwerk */
+#define NKFC_INFO        0  /* struct nk_fsreg fuellen */
+#define NKFC_STOP        1  /* alles schreiben, dann NKFS_QUIT; NK_E_BUSY: es
+                             * ist noch etwas offen */
 
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
 #define NK_E_ARG        (-2)
