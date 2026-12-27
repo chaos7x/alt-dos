@@ -985,7 +985,7 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
   lassen, dann geht es ohne ihn weiter.
 
 **Karten.** Matrox Millennium, Millennium II und Mystique mit 16 Bit je Punkt
-(Vorgabe) oder 32: 800×600, 1024×768 (Vorgabe) und 1280×1024. Wieviel Speicher
+(Vorgabe) oder 32: 640×480, 800×600, 1024×768 (Vorgabe) und 1280×1024. Wieviel Speicher
 die Karte hat, misst der Dienst. Die Standard-VGA von QEMU und Proxmox kann jede
 Größe. Bei UEFI gilt auf jeder Karte die Auflösung der Firmware. Auf anderen
 Karten sagt `GUI`, dass es noch keinen Treiber gibt.
