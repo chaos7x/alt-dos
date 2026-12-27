@@ -3991,7 +3991,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return FAPI_ERROR;
         cf = MK_FP(usel, a2);
         if (!lpt)
-            return n > 3 ? comx_ctl(n, usel, a2, a3 != 0) : comi_ctl(n, usel, a2, a3 != 0);
+            return n > 3 ? comx_ctl(n, usel, a2, a3) : comi_ctl(n, usel, a2, a3);
         base = bios_ports[4 + n];
         if (!base)
             return FAPI_ERROR;
@@ -4862,7 +4862,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_MOUSHOWPTR:
         if (a1 > 1)                             /* 6.7: MOU_ACCEL/_ISFG   */
-            return vio_mou_ctl(s, a1, a2);
+            return vio_mou_ctl(s, a1, a2, a3);
         vio_mou_show(s, a1);
         return 0;
 

@@ -148,6 +148,8 @@ static unsigned set(struct unit *u, unsigned long baud, unsigned lcr, unsigned m
             v |= ((lcr >> 4) & 3) + 1 << 8;
         if (lcr & 4)
             v |= 2 << 11;
+        if (lcr & 0x40)                 /* Break                         */
+            v |= 0x4000;
         st = ctl(u, 4, v, 0, at);
     }
     if (st == US_OK)

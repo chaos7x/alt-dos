@@ -1316,7 +1316,8 @@ int warte(unsigned *k, struct fapi_mouevent *e)
 In 12h, 13h und Mode X zeichnet ihn der Kernel ins Bild: vor dem Zeichnen
 verbergen, danach zeigen. Ab 5.7 / 6.7 stellt `fapi_call(FAPI_MOUSHOWPTR,
 MOU_ACCEL, wert, 0)` die Beschleunigung ein, `MOU_ISFG` fragt, ob die eigene
-Sitzung vorn ist.
+Sitzung vorn ist. Ab 6.8 versetzt `fapi_call(FAPI_MOUSHOWPTR, MOU_SETXY, x, y)`
+den Zeiger.
 
 ## Zwischenablage
 
@@ -1844,6 +1845,11 @@ erste Byte, mit Bit 2 läuft die Leitung über RTS/CTS (ab 6.8, COM1 bis COM4).
 Empfangenes sammelt der Kernel ab 6.8, solange `COM1` bis `COM4` geöffnet
 sind (4 KB je Anschluss). `lsr` und `msr` liefern den Zustand der Leitung, bei Druckern
 steht der Status in `lsr`. Zum Übertragen öffnet man `COM1` mit `DosCreate`.
+
+Ab 6.8 stellt `set` 2 (`COM_LINES`) nur die Leitungen, ohne Baudrate und
+Format anzufassen: `lcr` ist dann `COM_DTR` | `COM_RTS` | `COM_BREAK`, was
+fehlt, geht aus. Danach steht in der Struktur der Stand wie beim Abfragen;
+`set` 1 schaltet DTR und RTS wieder ein.
 
 Fehler: `FAPI_ERR_INUSE` (der Anschluss gehört einem Treiber, etwa der Maus),
 `FAPI_ERR_DENIED` (die Einstellung kann er nicht), `FAPI_ERR_NOTREADY` (USB:

@@ -1621,12 +1621,22 @@ void __far vio_mou_close(int s, int t)
 }
 
 /* FAPI_MOUSHOWPTR ab BX = 2 (6.7): Beschleunigung der Zeigerbewegung in
-   der Grafik (MOU_ACCEL), Sitzung vorn? (MOU_ISFG) */
-unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v)
+   der Grafik (MOU_ACCEL), Sitzung vorn? (MOU_ISFG), Zeiger versetzen
+   (MOU_SETXY, 6.8; die Grenzen prueft die naechste Bewegung) */
+unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v, unsigned y)
 {
     if (fn == MOU_ACCEL)
         mou_acc = v;
-    return s >= 0 && s == fg;
+    if (s < 0 || s != fg)
+        return 0;
+    if (fn == MOU_SETXY && ses[s].mou_owner >= 0) {
+        unsigned f = irq_off();
+        mx = v;
+        my = y;
+        cur_dirty = 1;
+        irq_restore(f);
+    }
+    return 1;
 }
 static int mou_scale(int d)
 {

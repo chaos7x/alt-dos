@@ -899,7 +899,7 @@ Startmeldung. Der Einsprung `io_off` bekommt eine `struct com_io`:
 |---|---|
 | `CM_READ` (1) | abholen, was da ist, bis `len` Byte nach `sel:off`, `count` setzen |
 | `CM_WRITE` (2) | nehmen, was gerade geht, `count` setzen |
-| `CM_SET` (3) | Baudrate `baud`, Format `lcr`, Leitungen `mcr` |
+| `CM_SET` (3) | Baudrate `baud`, Format `lcr` (seit 6.8 auch Bit 6 = Break; wer es nicht kennt, übergeht es), Leitungen `mcr` |
 | `CM_STAT` (4) | dieselben Werte zurück, dazu `lsr` und `msr` |
 
 Ergebnis `CS_OK`, `CS_BAD` (kann der Anschluss nicht), `CS_BUSY` (gleich

@@ -180,7 +180,15 @@ struct fapi_diskinfo {
    Anschluss), FAPI_ERR_INUSE (Port gehoert einem Treiber, z. B. Maus),
    FAPI_ERR_DENIED (Einstellung kann der Anschluss nicht). COM5-9 (4-8)
    sind Anschluesse von Treibern (6.7, include/comddi.h): base = 0,
-   divisor = 0 beim Abfragen heisst schneller als 115200 Baud */
+   divisor = 0 beim Abfragen heisst schneller als 115200 Baud.
+   DX = COM_LINES (6.8): nur die Leitungen, lcr = COM_DTR | COM_RTS |
+   COM_BREAK; Baudrate und Format bleiben, danach steht in der Struktur der
+   Stand wie beim Abfragen. DX = 1 schaltet DTR und RTS wieder ein */
+#define COM_LINES           2
+#define COM_DTR             1
+#define COM_RTS             2
+#define COM_BREAK           4       /* TxD haelt die Nulllage, bis es wieder
+                                       ausgeschaltet wird                */
 #define FAPI_COMCTL         0x4A
 struct fapi_comcfg {
     unsigned short divisor;         /* COM: 115200 / Baud               */
@@ -1692,6 +1700,9 @@ struct fapi_label {
                                        doppelt, 2 dazu ueber Schwelle 2
                                        vierfach (wie MouseSpeed) */
 #define MOU_ISFG            3       /* -> 1 = eigene Sitzung vorn, sonst 0 */
+#define MOU_SETXY           4       /* 6.8: Zeiger versetzen, CX = x, DX = y
+                                       (wie MOU_XY); -> wie MOU_ISFG, hinten
+                                       ohne Wirkung                       */
 /* Zwischenablage des Kernels, fuer alle Sitzungen gemeinsam (auch die
    Konsolenmaus legt markierten Text hier ab). Zeilenende CR LF oder LF. */
 #define FAPI_CLIPPUT        0x3B    /* BX = Selektor (0 = eigenes Datensegment),
