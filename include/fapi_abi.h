@@ -249,7 +249,8 @@ struct fapi_sysinfo {
                                        Groesse (4 Bytes): kuerzen oder mit Nullen
                                        verlaengern (wie DosNewSize bei OS/2) */
 #define FAPI_PROC           0x54    /* BX = PROC_*, CX = Tasknummer (0..), DX =
-                                       struct fapi_proc (6.0, Taskmanager) */
+                                       struct fapi_proc (6.0, Taskmanager);
+                                       PROC_FILES: offene Dateien (6.8) */
 /* 0x55 = FAPI_RBOX in AT-DOS 5.1/5.2 (Kompatibilitaetsbox) - hier frei */
 #define FAPI_EJECT          0x57    /* BX = Laufwerk (0 = A:): Medium auswerfen
                                        (CD, ZIP, MO) -> 0, FAPI_ERR_INUSE
@@ -1505,6 +1506,51 @@ struct fapi_proc3 {
 #define PROC_INFO3          3
 /* 4 und 5 belegt: PROC_MEMMAP/PROC_MEMNAME auf 5.x (MEM /D) - hier
    FAPI_ERROR, nicht anders vergeben */
+/* PROC_FILES (6, 6.8 LSOF): offene Handles und aktuelle Verzeichnisse
+   aufzaehlen. CX = Prozess oder OFL_ALL, DX = struct fapi_ofile; next vor
+   dem ersten Aufruf 0, danach stehen lassen -> 0, FAPI_ERROR = keiner mehr */
+#define PROC_FILES          6
+#define OFL_ALL             0xFFFF  /* alle Prozesse, zuletzt der Kernel */
+#define OFL_KERNEL          0xFF    /* pid: gehoert dem Kernel (Auslagerungs-
+                                       datei, Loop-Abbild)              */
+struct fapi_ofile {
+    unsigned short next;            /* Stelle der Aufzaehlung           */
+    unsigned char  pid;             /* Prozess (Platz ab 0), OFL_KERNEL */
+    unsigned char  kind;            /* OFK_*                            */
+    unsigned short fd;              /* Handle oder OFD_*                */
+    unsigned char  flags;           /* OFF_*                            */
+    unsigned char  drive;           /* DIR, FILE, DRIVE: Laufwerk (0 = A:, ab
+                                       26 per MOUNT= eingehaengt, DosQJoin)
+                                       bzw. Platte (OFF_DISK); LPT, COM:
+                                       Anschluss ab 0                   */
+    unsigned char  refs;            /* Verweise auf denselben Eintrag   */
+    unsigned char  rsv;
+    unsigned short id;              /* PIPE*: Nummer, SOCK: Platz fuer
+                                       NET_SOCKLIST, NPIPE: Platz       */
+    unsigned long  pos, size;       /* FILE: Stelle und Groesse         */
+    char           path[261];       /* DIR, FILE: "\\DOS\\X", ohne Laufwerk;
+                                       FILE hinter SUBST und JOIN;
+                                       NPIPE: "\\PIPE\\NAME"          */
+};
+#define OFK_FILE            0
+#define OFK_PIPER           1       /* Leseende einer Pipe              */
+#define OFK_PIPEW           2       /* Schreibende                      */
+#define OFK_CON             3
+#define OFK_DRIVE           5       /* Laufwerk oder Platte als Ganzes  */
+#define OFK_LPT             6
+#define OFK_NUL             7
+#define OFK_COM             8
+#define OFK_SOCK            9
+#define OFK_NPIPE           10      /* benannte Pipe                    */
+#define OFK_DIR             0x40    /* aktuelles Verzeichnis            */
+#define OFD_CWD             0xFFFF  /* fd: aktuelles Verzeichnis        */
+#define OFD_DCWD            0xFFFE  /* ... gemerkt auf anderem Laufwerk */
+#define OFD_NONE            0xFFFD  /* kein Handle (Kernel)             */
+#define OFF_WRITE           1       /* zum Schreiben offen              */
+#define OFF_INHERIT         2       /* vom Elternprogramm geerbt        */
+#define OFF_LOCK            4       /* DRIVE: gesperrt                  */
+#define OFF_DISK            8       /* DRIVE: ganze Platte              */
+#define OFF_SERVER          16      /* NPIPE: Seite des Dieners         */
 #define PROC_SELF           1       /* der aufrufende Task              */
 #define PROC_PROT           2       /* nicht beendbar                   */
 #define BUS_PCI             0       /* struct fapi_pcidev               */

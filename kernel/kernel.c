@@ -4002,6 +4002,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_PROC: {                           /* Taskmanager           */
         struct fapi_proc __far *pi = MK_FP(usel, a3);
+        if (a1 == PROC_FILES)                   /* LSOF (oflist.c)       */
+            return user_ok(usel, a3, sizeof(struct fapi_ofile), 1) ?
+                   of_list(a2, (struct fapi_ofile __far *)pi) : FAPI_ERROR;
         if (a2 >= NTASK)
             return FAPI_ERROR;
         t = (int)a2;

@@ -466,6 +466,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   LINUX.MAC ohne ps/kill-Makros (sie verdeckten die Programme). Setup-
   Diskette 3 (HDDOS3). Geprüft in QEMU.
 
+- LSOF (Wunsch des Nutzers, 27.12.2026; Anlass: DELTREE ließ Ordner
+  stehen, weil eine andere Sitzung darin stand): `apps/task_lsof.c`,
+  Abfrage im Kernel `of_list` (`kernel/oflist.c`, KTEXT4), nach außen
+  `DosProc(PROC_FILES)` mit `struct fapi_ofile`. Ein Aufruf liefert einen
+  Eintrag; `next` merkt die Stelle (Prozess × 256 + Platz). Gelesen werden
+  nur vorhandene Tabellen (`files[]`, `task.std`, geerbte Handles, `TCWD`,
+  `TD_DCWD`), es wird nichts mitgezählt. PROCFS soll dieselbe Funktion
+  nehmen – keine zweite bauen.
+  - Verglichen wird der echte Ort hinter SUBST, JOIN und `MOUNT=`; 8.3-Namen
+    schlägt LSOF mit `FIND_SNAME` nach. `dir` in der Spalte FD ist das
+    gemerkte Verzeichnis auf einem anderen Laufwerk – auch das hält einen
+    Ordner fest (`in_use` in kernel.c).
+  - LSOF zeigt sich selbst nur mit `-p`. Mehrere Angaben schränken gemeinsam
+    ein (Unix: `-a`).
+  - Grenzen: Wohin ein DOS-Programm in der Box mit CHDIR gewechselt ist, weiß
+    der Kernel nicht (es hält auch nichts fest); gezeigt wird der Ordner,
+    aus dem die Box gestartet wurde. Win16-Programme laufen in GUI.EXE, ihre
+    Dateien stehen dort. Bei Loop-Abbildern und der Auslagerungsdatei steht
+    „Kernel“ statt eines Programms.
+  - Geprüft in QEMU: umgeleitete Ausgabe, Ordner, lange und kurze Namen,
+    SUBST, `MOUNT=` als Ordner und als Buchstabe, DOS-Box, Win16-Programm,
+    Sockets, Pipes, Englisch. Reine Programmlogik, daher ohne 86Box.
+
 - DIFF/PATCH (Wunsch des Nutzers, 23.11.2026): `apps/lines.h` (Datei in
   bis zu 4 DosAllocSeg-Segmenten, Zeilenanfänge u32 in einem Segment,
   16.000 Zeilen), DIFF mit Zeilenklassen (Hash + Vergleich) und Myers mit

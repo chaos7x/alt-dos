@@ -79,6 +79,7 @@ G(struct fapi_loopinfo, 275);
 G(struct fapi_proc, 62);
 G(struct fapi_proc2, 74);
 G(struct fapi_proc3, 90);
+G(struct fapi_ofile, 281);
 G(struct fapi_pnpdev, 24);
 G(struct fapi_pcidev, 10);
 G(struct fapi_res, 19);
