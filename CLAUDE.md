@@ -1857,6 +1857,11 @@ TAC, COLUMN, STAT, WATCH, FILE, ICONV, LSPCI (`targ.h`, `txtkind.h`,
 mit `-2` ohne `CPU386`, auf 5.x nicht gebaut und auf dem 286 nicht gelaufen.
 Unabhängig davon **Fehlerbehebung im DOS-Stub** (`stub/fapidos.c`):
 `FAPI_SEEK` beachtet DX (ab hier, ab Ende) und gibt die Stelle zurück.
+(288) offen – `GUI`, während die Oberfläche schon läuft (main 3067eb2f):
+Meldung statt Rückfall auf 640x480 (`srv_up` in gui/gsrv.c, `gui_twice` in
+gui/main.c, `nls/en/gui_main.po`). Derselbe Fehler steckt auf 5.x. Den
+zweiten Satz der Meldung („in CMD einfach ihren Namen eingeben“) nur
+übernehmen, wenn CMD dort `GQ_EXEC` kennt.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
