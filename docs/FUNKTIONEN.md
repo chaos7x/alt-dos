@@ -1768,6 +1768,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   ändern, neu, löschen, Reihenfolge; Kommentare bleiben, die alte Fassung
   wird `CONFIG.BAK`. Gruppe „Verwaltung“ und Systemsteuerung, „System“,
   Diskette 6 (`docs/WERKZEUGE.md` „CFGEDIT“).
+- `PIFEDIT [Datei.PIF]` (6.8, 27.12.2026), der PIF-Editor: Programm, Titel,
+  Parameter, Verzeichnis, Speicher (konventionell, XMS, EMS, DPMI),
+  Fenster oder Vollbild, DOS-Version und DOS-Kern eines DOS-Programms.
+  PIF-Dateien, auch die von Windows 3.x, starten aus der Oberfläche und
+  aus CMD (`docs/DOSBOX.md` „PIF-Dateien und PIFEDIT“). Diskette 7.
 - `SYS [Quelle:] Ziel: [/A]` überträgt `ATDOS.SYS`, `CMD.EXE`, `\DOS\SYSTEM`,
   `CHKDSK.EXE` und (falls fehlend) `CONFIG.SYS`/`AUTOEXEC.CMD`, dazu den
   Startcode in den Bootsektor. `ATDOS.SYS` schreibt SYS auf Platten am
@@ -2145,8 +2150,8 @@ Vordergrund hat Vorrang vor MIDI-Programmen. SVGA-Modi (VESA, auch über das Ban
 - Konventioneller Speicher der Box: FreeDOS in der HMA, Dateien und
   Laufwerkstabelle in UMBs, BOXSHELL verlegt sich selbst in eine UMB –
   bis 627 KB frei (unter MS-DOS 6.22 mit QEMM ~635 KB)
-- `\DOS\MDOS\DOSBOX.INI`: Einstellungen je DOS-Programm, da es keine
-  Oberfläche wie das Einstellungs-Notizbuch von OS/2 gibt – `[*]` für alle,
+- `\DOS\MDOS\DOSBOX.INI`: Einstellungen je DOS-Programm (je Start gehen
+  PIF-Dateien und `SET BOXINI=` vor, seit 6.8; dort auch `RMSIZE=KB`) – `[*]` für alle,
   `[NAME.EXT]` für eines (geht vor); `XMS_MEMORY_LIMIT=KB` (0–63424,
   Vorgabe 2048), `EMS_MEMORY_LIMIT=KB` (0–32768, Vorgabe 2048; 0 oder
   `EMS_FRAME_LOCATION=NONE` beim Anlegen der Box: kein Seitenrahmen,
@@ -3021,6 +3026,9 @@ Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
 Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
 Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
 FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
+Eine USB-Tastatur geht seit 27.12.2026 an dieser Abfrage (über das BIOS)
+und im Setup von der CD (`docs/USB.md` „USB-Tastatur beim Start der
+Setup-CD“).
 Startet der Rechner zuerst von der Platte (Award-BIOS des P3B-F in
 Vorgabe), meldet der MBR dann „Kein Betriebssystem“; SETUP weist vor FDISK
 darauf hin, das CD-Laufwerk im BIOS nach vorn zu stellen (INT 18h aus dem

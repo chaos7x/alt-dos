@@ -1332,6 +1332,7 @@ unsigned char box_sec[512];             /* Sektorpuffer fuer v86.c       */
 extern unsigned char ems_nf[];
 char box_prog[13];                      /* load_dos: "NAME.EXT", sonst "" */
 char ini_img[13];                       /* DOS_IMAGE= (in \DOS\MDOS), sonst "" */
+unsigned box_rm[NBOX], ini_kb;          /* RMSIZE= je Box, zuletzt gelesen (boxld.c) */
 char box_iname[NBOX][13];              /* Abbild je Box (box_reuse, v86.c) */
 int __far load_dos(int t, int drive, const char *path);
 int __far load_mdos(int t);
@@ -1606,6 +1607,7 @@ static int box_reuse(const char *cmd, int s)
     fscopy(TCWD(y), TCWD(current), IFS_PATHLEN);
     dcwd_copy(y, current);
     std_set(y, current);                /* Umleitung des Aufrufers       */
+    far_copy(TD_SEL(y), TD_ENV, TD_SEL(PR(current)), TD_ENV, FAPI_ENVSIZE);  /* BOXINI= */
     task[y].nocon = task[current].nocon;
     if (task[y].nocon)
         nocon_std(y);

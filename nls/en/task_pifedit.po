@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_pifedit.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "PIF-Editor"
+msgstr "PIF Editor"
+
+msgid "PIF-Dateien (*.PIF)|*.PIF|Alle Dateien (*.*)|*.*"
+msgstr "PIF files (*.PIF)|*.PIF|All files (*.*)|*.*"
+
+msgid "(Unbenannt)"
+msgstr "(Untitled)"
+
+msgid "Der Dateiname des Programms fehlt."
+msgstr "The program file name is missing."
+
+msgid "Hier geh÷rt das DOS-Programm hin, nicht eine PIF-Datei."
+msgstr "The DOS program belongs here, not a PIF file."
+
+msgid "Konventioneller Speicher: 256 bis 640 KB, oder -1 fⁿr so viel wie m÷glich."
+msgstr "Conventional memory: 256 to 640 KB, or -1 for as much as possible."
+
+msgid "EMS-Speicher: 0 bis 32768 KB, oder -1 fⁿr so viel wie m÷glich."
+msgstr "EMS memory: 0 to 32768 KB, or -1 for as much as possible."
+
+msgid "XMS-Speicher: 0 bis 63424 KB, oder -1 fⁿr so viel wie m÷glich."
+msgstr "XMS memory: 0 to 63424 KB, or -1 for as much as possible."
+
+msgid "DPMI-Speicher: 0 bis 1024 MB, oder -1 fⁿr keine Grenze."
+msgstr "DPMI memory: 0 to 1024 MB, or -1 for no limit."
+
+msgid "Die weiteren Einstellungen sind zu lang."
+msgstr "The additional settings are too long."
+
+msgid "Das ist keine gⁿltige PIF-Datei."
+msgstr "This is not a valid PIF file."
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Speichern unter"
+msgstr "Save As"
+
+msgid "Die PIF-Datei wⁿrde zu gro▀."
+msgstr "The PIF file is too large."
+
+msgid "Die Datei lΣ▀t sich nicht schreiben."
+msgstr "The file cannot be written."
+
+msgid "Die ─nderungen sind nicht gespeichert. Jetzt speichern?"
+msgstr "The changes have not been saved. Save now?"
+
+msgid "Durchsuchen"
+msgstr "Browse"
+
+msgid "DOS-Programme|*.EXE;*.COM;*.BAT|Alle Dateien (*.*)|*.*"
+msgstr "DOS programs|*.EXE;*.COM;*.BAT|All files (*.*)|*.*"
+
+msgid "Der Pfad ist zu lang, eine PIF-Datei fa▀t 63 Zeichen."
+msgstr "The path is too long, a PIF file holds 63 chars."
+
+msgid "Vorgabe"
+msgstr "Default"
+
+msgid "&Programmdatei:"
+msgstr "&Program file:"
+
+msgid "Du&rchsuchen..."
+msgstr "B&rowse..."
+
+msgid "&Titel des Fensters:"
+msgstr "Window &title:"
+
+msgid "P&arameter:"
+msgstr "P&arameters"
+
+msgid "? = beim Start fragen"
+msgstr "? = ask at startup"
+
+msgid "Anfangs&verzeichnis:"
+msgstr "Startup director&y:"
+
+msgid "Speicher (-1 = so viel wie m÷glich)"
+msgstr "Memory (-1 = as much as possible)"
+
+msgid "&Konventionell:"
+msgstr "&Conventional:"
+
+msgid "Anzeige"
+msgstr "Display"
+
+msgid "&Fenster\000"
+msgstr "&Window"
+
+msgid "V&ollbild\000\000\000"
+msgstr "F&ull screen"
+
+msgid "Ausfⁿhrung"
+msgstr "Execution"
+
+msgid "Fenster beim &Beenden des Programms schlie▀en"
+msgstr "Close window when the program e&nds"
+
+msgid "Fenster ohne Rⁿckfrage sch&lie▀en"
+msgstr "C&lose window without asking"
+
+msgid "Leerlauf erkennen (spart Rechen&zeit)"
+msgstr "Detect &idle time (saves CPU time)"
+
+msgid "DOS-Box von AT-DOS"
+msgstr "AT-DOS DOS box"
+
+msgid "DOS-Vers&ion:"
+msgstr "D&OS version:"
+
+msgid "&Weitere:"
+msgstr "&More:"
+
+msgid "╓&ffnen..."
+msgstr "&Open..."
+
+msgid "&Speichern\tStrg+S"
+msgstr "&Save\tCtrl+S"
+
+msgid "Speichern &unter..."
+msgstr "Save &As..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid "Einstellungen fⁿr DOS-Programme"
+msgstr "Settings for DOS programs"
+
+msgid "PIFEDIT läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "PIFEDIT runs only in the GUI.\r\n"
+
+msgid "Helv"
+msgstr "Helv"
+
+msgid "PifEdit"
+msgstr "PifEdit"
+
+msgid "DOS-Ker&n:\000\000"
+msgstr "DOS &kernel:"

@@ -39,6 +39,7 @@
 #define HLP_DISKMAN   420
 #define HLP_CFGEDIT   430
 #define HLP_REGEDIT   440
+#define HLP_PIFEDIT   450
 #define HLP_SOL       500
 #define HLP_WINMINE   510
 #define HLP_REVERSI   520

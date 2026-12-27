@@ -1209,6 +1209,8 @@ static int hpfs_vol(void)
 static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
 {                                       /* 2 aktiv, 1 als REM, 0 weg   */
     int ld = drv_loaded(e->name);
+    if (e->cls == C_USB && !found_usb && e->erk == E_USB)
+        ld = 0;                         /* Setup-CD laedt USBD/USBHID   */
     if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
         return 2;                       /* bleibt (Schalter wie /P:320) */
     if (e->erk == E_NOFPU) {            /* EMU387.SYS: an ohne 387       */

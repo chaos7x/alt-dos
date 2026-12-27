@@ -430,3 +430,6 @@ msgstr "Object Packager"
 
 msgid "Schreibprogramm"
 msgstr "Write"
+
+msgid "PIF-Editor"
+msgstr "PIF Editor"

@@ -24,6 +24,7 @@
 #endif
 #include "country.h"
 #include "polcli.h"
+#include "pif.h"
 #include "../include/fx.h"
 #include "../include/guiproto.h"
 
@@ -3239,8 +3240,8 @@ static void show_prompt(void)
    DOS-Box: der Kernel startet sie wie .COM und DOS-.EXE dort) */
 static int find_program(const char *w, unsigned wl, char *out)
 {
-    static const char *const ext[4] = { ".COM", ".EXE", ".CMD", ".BAT" };
-    static const char type[4] = { 3, 1, 2, 4 };
+    static const char *const ext[5] = { ".COM", ".EXE", ".CMD", ".BAT", ".PIF" };
+    static const char type[5] = { 3, 1, 2, 4, 5 };
     static char dir[FAPI_PATHLEN];
     const char *pp = 0;
     unsigned i, k, n, dl = 0;
@@ -3265,7 +3266,7 @@ static int find_program(const char *w, unsigned wl, char *out)
         out[k] = 0;
         if (has_ext) {
             if (exists(out)) {
-                for (e = 0; e < 4; e++) {
+                for (e = 0; e < 5; e++) {
                     for (i = 0; i < 4 && up(out[k - 4 + i]) == ext[e][i]; i++)
                         ;
                     if (i == 4)
@@ -3274,7 +3275,7 @@ static int find_program(const char *w, unsigned wl, char *out)
                 return 1;               /* andere Endung: als EXE versuchen */
             }
         } else
-            for (e = 0; e < 4; e++) {
+            for (e = 0; e < 5; e++) {
                 for (i = 0; i < 4; i++)
                     out[k + i] = ext[e][i];
                 out[k + 4] = 0;
@@ -4670,6 +4671,45 @@ static int run_win(char *path, char *args, int sync, char *cl)
     return 1;
 }
 
+/* PIF-Datei (PIFEDIT, pif.h): Verzeichnis, Parameter und Einstellungen der
+   DOS-Box daraus, das Programm laeuft in dieser Sitzung. Alles in cbuf
+   hinter dem, was run_program und run_win benutzen (DGROUP ist fast voll) */
+static char pif_busy;
+static int run_pif(const char *path, const char *args, int sync, int call)
+{
+    struct pif *p = (struct pif *)(cbuf + 1024);
+    char *cl = cbuf + 1536, *old = cbuf + 2048, *box = cbuf + 2560;
+    unsigned n;
+    if (pif_busy || pif_load(path, (unsigned char *)cbuf, p) <= 1) {
+        puts("Das ist keine g\x81ltige PIF-Datei.\n");
+        errorlevel = 1;
+        return 1;
+    }
+    pif_home(path, p);
+    scopy(cl, p->prog, 400);
+    if (*args || (p->par[0] && !same(p->par, "?"))) {
+        scat(cl, " ", 400);
+        scat(cl, *args ? args : p->par, 400);
+    }
+    if (DosQCurDir(old))
+        old[0] = 0;
+    n = p->dir[0] && !FAPI_FAILED(DosChDir(p->dir));
+    if (n && p->dir[1] == ':')
+        DosSelectDisk(up(p->dir[0]) - 'A');
+    scopy(box, "BOXINI=", 8);
+    pif_box(p, box + 7);
+    DosSetEnv(box);
+    pif_busy = 1;
+    run_program(cl, sync, call);
+    pif_busy = 0;
+    DosSetEnv("BOXINI=");
+    if (n && old[0]) {
+        DosSelectDisk(up(old[0]) - 'A');
+        DosChDir(old);
+    }
+    return 1;
+}
+
 static int run_program(char *cmd, int sync, int call)
 {
     static char path[FAPI_PATHLEN], cl[CLSZ];
@@ -4686,6 +4726,8 @@ static int run_program(char *cmd, int sync, int call)
         if (args[0] == '/' && up(args[1]) == 'C' && args[2] == ' ')
             args = skip(args + 3);      /* COMMAND /C x = Box mit x     */
     }
+    if (type == 2 && pif_busy)          /* .CMD braucht cbuf selbst        */
+        type = 0;
     if (type == 0) {
         puts("Befehl oder Dateiname nicht gefunden.\n");
         errorlevel = 1;                 /* fuer ||                      */
@@ -4699,6 +4741,8 @@ static int run_program(char *cmd, int sync, int call)
             batch_stop = 1;             /* ohne CALL: Kette, nicht zurueck */
         return r;
     }
+    if (type == 5)
+        return run_pif(path, args, sync, call);
     kind = type == 1 ? gui_kind(path) : 0;
     if (kind == GK_WIN)
         return run_win(path, args, sync, cl);
@@ -4920,7 +4964,8 @@ static int cmd_which(char *arg)
                 puts(": ");
                 puts(out);
                 puts(ty == 2 ? " (Stapeldatei)\n" : ty == 4 ? " (DOS-Stapeldatei, DOS-Box)\n" :
-                     ty == 3 ? " (DOS-Programm, DOS-Box)\n" : "\n");
+                     ty == 3 ? " (DOS-Programm, DOS-Box)\n" :
+                     ty == 5 ? " (PIF-Datei, DOS-Box)\n" : "\n");
             } else {
                 puts(": nicht gefunden\n");
                 r = 1;

@@ -1843,6 +1843,56 @@ Quelldatum, X:→C:, X:→X:, 76-KB-Datei hin und zurück gleich.
 
 **Offen:** IPX (NWLINK) noch nicht versucht.
 
+## PIF-Dateien und PIFEDIT (6.8, 27.12.2026, Wunsch des Nutzers)
+
+Bis dahin gab es für DOS-Programme nur `DOSBOX.INI`. Seitdem gelten auch
+PIF-Dateien (Windows 3.x), je Start statt je Programmname, und der
+PIF-Editor `PIFEDIT.EXE` (`apps/task_pifedit.c`, Diskette 7, Gruppe
+„Verwaltung“) legt sie an. Eigener Code; Aufbau der Datei aus einer echten
+PIF (Lotus 1-2-3 für Windows) und nachgelesen in `winevdm.c` von Wine.
+
+**Datei** (`apps/pif.c`, `pif.h`, gemeinsam für PIFEDIT, CONHOST und CMD):
+Kopf 171h Byte mit Prüfsumme (Byte 1 = Summe ab Byte 2), dahinter eine
+Kette benannter Abschnitte: `MICROSOFT PIFEX`, `WINDOWS 386 3.0`,
+`WINDOWS 286 3.0`. Texte in der OEM-Codepage. PIFEDIT ändert nur, was es
+zeigt; Vorrang, Tasten, 286-Teil und fremde Abschnitte bleiben stehen. Was
+nur AT-DOS kennt, steht in einem eigenen Abschnitt `AT-DOS BOX` als
+Schlüssel der `DOSBOX.INI`, durch Leerzeichen getrennt. Windows
+überspringt Abschnitte, die es nicht kennt (nach dem Format, nicht unter
+Windows nachgeprüft).
+
+**Weg zur Box**: die Umgebungsvariable `BOXINI=` des Aufrufers trägt
+Schlüssel der `DOSBOX.INI`, durch Leerzeichen getrennt, und gilt vor `[*]`
+und `[NAME.EXT]`. Der Kernel liest daraus, was beim Anlegen der Box gilt
+(`box_envini` in `kernel/boxld.c`: `DOS_KERNEL`, `EMS_…`, `RMSIZE`),
+BOXSHELL den Rest über INT E0h AH = 32h. Eine geparkte Box wird nur
+weiterbenutzt, wenn Kern und Speicher passen (`box_same`, `box_rm[]`), und
+bekommt die Umgebung des Aufrufers. `SET BOXINI=XMS_MEMORY_LIMIT=1024` geht
+auch von Hand in CMD. Neu ist dabei `RMSIZE=` je Programm (256 bis zum
+Wert der CONFIG.SYS), auch in der `DOSBOX.INI`.
+
+**Start**: eine PIF startet wie ein Programm, aus PROGMAN, WINFILE,
+„Ausführen“, Win16-Programmen (alle über CONHOST) und in CMD, dort auch
+ohne Endung (nach .COM, .EXE, .CMD und .BAT). CONHOST nimmt wie
+Windows für `X.EXE` von selbst `X.PIF` daneben oder in `\DOS`, sonst
+`\DOS\_DEFAULT.PIF` (daraus ohne Titel und Parameter); CMD tut das
+nicht. Parameter „?“ fragt im Fenster nach, CMD startet dann ohne.
+Angegebene Parameter gehen vor. „Fenster beim Beenden schließen“ aus:
+das Programm läuft unter `CMD /C … & PAUSE`. Ein Programm ohne Pfad, das
+neben der PIF liegt, wird dort gefunden (`pif_home`).
+
+**Nicht ausgewertet** (bleibt in der Datei): KB benötigt, Vorrang,
+Hintergrund/Exklusiv, reservierte Tasten, Tastenkombination (dafür die in
+PROGMAN), Bildschirmports.
+
+**Geprüft** (Programm, das Parameter, Verzeichnis, KB, XMS, EMS und
+DOS-Version anzeigt): QEMU mit 4, 8 und 16 MB, 86Box 386DX/40 mit 4 MB am
+AHA-154xC (CMD und Fenster). Werte je Start richtig, auch mit
+`DOS_KERNEL=FREEDOS.IMG` dazwischen, danach wieder die Vorgaben; die
+Lotus-PIF nach dem Speichern bis auf Füllzeichen und Geändertes gleich.
+Win16-Reihe RUNALL 0 ungeklärt. Nicht geprüft: eine mit PIFEDIT
+gespeicherte Datei unter echtem Windows 3.1.
+
 ## INT 21h aus dem Protected Mode: Borland Pascal 7, Borland C++ (6.8, 25.12.2026)
 
 DPMI 0.9 regelt nur INT 31h. DOS/4GW, CWSDPMI und DOS/16M übersetzen

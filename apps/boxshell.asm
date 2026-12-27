@@ -386,10 +386,14 @@ copystr:                                ; DS:SI -> ES:DI ohne die Null
 ;   PVI=ON|OFF            CLI/STI ohne Falle (ab Pentium, CR4.PVI)
 ;   IDLE_SENSITIVITY=n    0-100 wie OS/2 (Vorgabe 75, 100 = aus)
 ;                         -> INT E0h 19h, BX = n + 1 (0 = Vorgabe)
+;   RMSIZE=KB             konventioneller Speicher (256 bis RMSIZE= der
+;                         CONFIG.SYS), liest nur der Kernel (boxld.c)
 ;   DPMI_MEMORY_LIMIT=MB  wie OS/2, -1 = keine Grenze (Vorgabe keine,
 ;                         Windows 64 MB) -> INT E0h 25h, BX = MB + 1
 ;                         (0 = nicht gesetzt, FFFFh = keine Grenze)
-; Wird vor jedem Programm neu gelesen: Aenderungen gelten sofort.
+; Wird vor jedem Programm neu gelesen: Aenderungen gelten sofort. Danach
+; kommt BOXINI= aus der Umgebung des Aufrufers (INT E0h 32h, dieselben
+; Schluessel): die Einstellungen eines einzelnen Starts, z. B. PIF-Dateien.
 
 get_pname:                              ; Name aus cmd (CX Zeichen) -> pname
         push    cx
@@ -466,7 +470,7 @@ ini_apply:
         mov     dx, t_ini
         mov     ax, 3D00h
         int     21h
-        jc      .free
+        jc      .env
         mov     bx, ax
         push    ds
         mov     ds, [cs:ibuf]
@@ -484,6 +488,13 @@ ini_apply:
         call    ini_pass
         mov     bx, pname
         call    ini_pass
+.env:   mov     es, [ibuf]              ; zuletzt BOXINI= des Aufrufers (PIF-
+        xor     di, di                  ; Datei, SET BOXINI=...), gilt vor
+        mov     byte [es:di], 0         ; der Datei
+        mov     ah, 32h
+        int     0E0h
+        mov     bp, 1
+        call    ini_pass.go
 .free:  mov     es, [ibuf]
         mov     ah, 49h
         int     21h
@@ -513,9 +524,9 @@ ini_apply:
         ret
 
 ini_pass:                               ; BX = Abschnittsname, ES = Puffer
-        mov     es, [ibuf]
-        xor     si, si
         xor     bp, bp                  ; 1: Abschnitt gilt
+.go:    mov     es, [ibuf]
+        xor     si, si
 .line:  mov     al, [es:si]
         test    al, al
         jz      .done

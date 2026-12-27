@@ -211,7 +211,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `cdboot.asm` (21.12.2026): Setup-CD wie NT/2000, El Torito ohne
   Emulation, Micro-FSD für ISO 9660 (B200h wie HPFS), Ersatz-BPB „CD“ bei
   Byte 54 -> `boot_mufs` 4, Start-CD hinter den Platten (kein `vol_move`),
-  „Taste drücken“ bei startfähiger Platte; ISO aus `tools/mkiso.py`
+  „Taste drücken“ bei startfähiger Platte (vorher `kbc_ff`, sonst schweigt
+  die USB-Tastatur des BIOS, 27.12.2026, `docs/USB.md`); ISO aus `tools/mkiso.py`
   (Stamm = Diskette 1, `\DISK2`–`\DISK7`), `docs/FUNKTIONEN.md` „Setup-CD“
 - `kernel/preload.c` – Start von Platte: liest im **Real Mode** per BIOS
   `CONFIG.SYS` und die `DEVICE=`-Dateien nach 0600h–7BFFh; das
@@ -1151,7 +1152,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |
-| `docs/DOSBOX.md` | V86, DPMI, XMS/EMS, virtuelle VGA/SB/MPU/AWE, Maus, Spiele, MS-DOS-Abbilder |
+| `docs/DOSBOX.md` | V86, DPMI, XMS/EMS, virtuelle VGA/SB/MPU/AWE, Maus, Spiele, MS-DOS-Abbilder, PIF-Dateien/PIFEDIT und `BOXINI=` (Schlüssel der DOSBOX.INI je Start, 6.8) |
 | `docs/DOSKERN.md` | eigener Box-Kern ATDOSCM.SYS, Windows 3.1 Weg B |
 | `docs/NETBIOS-BOX.md` | NetBIOS (INT 5Ch) in der DOS-Box über NBT: Wege, Dienst + Box-Modul, Stufen N2a–N2e (Weg A freigegeben 21.12.2026, N2a `VNETBIOS.SYS` und N2b Kernelbrücke `FAPI_NBQ` + Dienst `NETBIOS.EXE` (Namensdienst) N2c Datagramme und N2d Sitzungen + POST umgesetzt, N2e Win16 `NetBIOSCall` über `gui/netbios.c` und das gemeinsame Segment `include/nbw.h`; `NetBios*` für FAPI/OS/2 über den Kern `include/nbwcli.h`/`nbapi.h`, `apps/nbapi.c`, NETAPI.DLL) |
 | `docs/BOX-BIOS.md` | BIOSCMP, CheckIt, BIOS-Liste |
