@@ -1843,6 +1843,12 @@ Kerne, `bz386.asm`/`bzenc386.asm` nicht dazulinken), auf dem 286 nicht
 gelaufen. Unabhängig davon **Fehlerbehebung im DOS-Stub** (`two_dots` in
 `stub/fapidos.c`): Namen mit zwei Punkten ablehnen, sonst meldet GZIP in
 manchem DOS „existiert bereits“.
+(286) offen – DMESG nach Linux (main 278d21b4): `kernel/klog.c`/`klog.h`
+(Stufen, Ring nach RAM, `KL`/`KI`), `apps/task_dmesg.c`, `KLOG_SEQ`,
+`klog_disk` in `drv_request`, `nls/en/task_dmesg.po`. `cpuid()` steht
+unter `CPU386`, sonst C und 286-tauglich; BIOS-Karte (E820) und `cpu_486`
+gibt es auf 5.x nicht. Auf 5.x nicht gebaut. PROCFS hat 5.x nicht, der Ausbau
+im selben Commit entfällt dort.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
