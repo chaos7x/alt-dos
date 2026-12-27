@@ -433,7 +433,7 @@ int pty_run(const char *cmd)
         return -1;
     scr = (unsigned short __far *)((unsigned long)sel << 16);
     old = scr + VS / 2;
-    r = DosExecPgm(cmd, EXEC_WINDOW);
+    r = DosExecPgm(cmd, EXEC_WINDOW | EXEC_REMOTE);
     if (!(r & 0x8000) || FAPI_FAILED(r)) {
         DosFreeSeg(sel);
         return -1;

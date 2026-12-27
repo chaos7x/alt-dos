@@ -161,7 +161,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   erhalten – `5.x` baut ohne. 32-Bit-Code in den Rechenkernen unter
   `#ifdef CPU386` (C-Fassung im `#else` für `5.x`): `apps/crypt386.asm`
   (SHA-256, fe_mul, Montgomery, AES, GHASH), `apps/sha5386.asm`
-  (SHA-512, eigenes BSS), `apps/arc386.asm` (CRC-32, LZMA-Bit), 09./
+  (SHA-512, eigenes BSS), `apps/arc386.asm` (CRC-32, LZMA-Bit), `apps/sha1386.asm` (SHA-1, 27.12.), 09./
   10.12.2026, `docs/KERNEL.md`. DGROUP von SFTP (65.207 Byte) und
   Diskette 1 sind knapp – Kerne klein halten, keine großen Tabellen.
 - `start.asm` prüft ganz am Anfang mit 8086-Befehlen auf einen 386

@@ -3182,7 +3182,7 @@ static int ses_key(int s, int take)
     return k;
 }
 
-/* Ausgabe eines Programms. Schaut ein losgeloester Wirt zu (SSHSRV), geht
+/* Ausgabe eines Programms. Schaut ein Wirt aus der Ferne zu (SSHSRV), geht
    sie zeilenweise und wartet auf ihn, damit keine Zeile ungesehen
    hinausrollt; hoechstens 2 s, falls er haengt */
 static void con_tty(int s, unsigned sel, unsigned off, unsigned n)
@@ -3698,6 +3698,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         exec_envsel = a2 & EXEC_ENV ? usel : 0;
         a3 = a2 & EXEC_PID;                     /* PID zurueck (6.6)     */
         a2 &= ~(EXEC_PID | EXEC_ENV);
+        if ((a2 & ~EXEC_REMOTE) == EXEC_WINDOW) {
+            a3 = a2 & EXEC_REMOTE;              /* Wirt in der Ferne (6.9) */
+            a2 = EXEC_WINDOW;
+        }
         if (a2 == EXEC_SYNC && (dos_session & DS_SESSION) && dos_cmd(buf))
             a2 = EXEC_ASYNC;                    /* DOSSTART=SESSION      */
         if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
@@ -3726,7 +3730,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             }
             vio_title(ns, task[t].name);
             if (a2 == EXEC_WINDOW) {            /* 6.6: im Fenster der GUI */
-                vio_winexec(ns, current, task[current].nocon ? -1 : s);
+                vio_winexec(ns, current, a3 ? -1 : s);
                 return 0x8000 | ns;
             }
             vio_focus(ns);

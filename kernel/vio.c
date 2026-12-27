@@ -402,7 +402,7 @@ static void clear_row(int s, int r)
 
 /* Fernbedienung (VW_KEY, VW_SNAP, 6.9): Tastenring und Rollzaehler liegen
    hinter dem Text in den beiden Seiten des Sitzungspuffers, so kostet es
-   keinen Platz in DGROUP. wses = WS_FREI: der Wirt ist losgeloest (SSHSRV) */
+   keinen Platz in DGROUP. wses = WS_FREI: EXEC_REMOTE (SSHSRV) */
 #define RKN         90
 struct rkeys {
     unsigned char  head, n;
@@ -435,7 +435,7 @@ int __far vio_rkey(int s, int take)
     return k;
 }
 
-/* Muss die naechste Zeile warten, bis der losgeloeste Wirt nachgesehen hat?
+/* Muss die naechste Zeile warten, bis der Wirt in der Ferne nachgesehen hat?
    Hoechstens eine Schirmhoehe steht aus, sonst rollte Ungesehenes hinaus.
    add: so viele Zeilen sind dazugekommen */
 int __far vio_rwait(int s, int add)
@@ -452,7 +452,7 @@ int __far vio_hosts(int s, int t)
     return s >= 0 && s < NSES && ses[s].used && ses[s].wtask == t;
 }
 
-/* Sitzung eines losgeloesten Wirts? (Ausgabe zeilenweise) */
+/* Sitzung eines Wirts in der Ferne? (Ausgabe zeilenweise) */
 int __far vio_remote(int s)
 {
     return s >= 0 && ses[s].used && ses[s].wtask >= 0 && ses[s].wses == WS_FREI;
@@ -1113,7 +1113,7 @@ void __far vio_task_end(int s, int t)
 void __far vio_winexec(int s, int t, int host)
 {
     ses[s].wtask = (signed char)t;
-    ses[s].wses = (unsigned char)host;  /* -1: losgeloester Wirt (WS_FREI) */
+    ses[s].wses = (unsigned char)host;  /* -1: EXEC_REMOTE (WS_FREI) */
     if (host >= 0)
         kwin = (signed char)s;
     kfg_upd();

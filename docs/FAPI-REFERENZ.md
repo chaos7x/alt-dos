@@ -142,6 +142,7 @@ Fenster räumt der Kernel ab. Einen einzelnen Thread beendet
 | `EXEC_BG` | diese Sitzung, läuft nebenher (für Pipes) |
 | `EXEC_DETACH` | losgelöst: keine Konsole, Eingabe ist `NUL` |
 | `EXEC_WINDOW` | eigene Sitzung im Fenster der Oberfläche (ab 5.6 / 6.6) |
+| `EXEC_WINDOW \| EXEC_REMOTE` | ebenso, der Aufrufer zeigt sie anderswo, wie der SSH-Server (ab 6.9) |
 | `EXEC_REPLACE` | ersetzt das laufende Programm wie `execve` (ab 5.6 / 6.6) |
 
 Mit `| EXEC_PID` (ab 5.7 / 6.7) liefern `EXEC_ASYNC`, `EXEC_BG` und

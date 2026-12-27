@@ -1179,10 +1179,10 @@ struct fapi_viosnap {               /* VW_SNAP (6.9)                      */
     unsigned char  row, col;
     unsigned char  hidecur, gfx;
     unsigned short scrolled;        /* so viele Zeilen rollten oben hinaus,
-                                       seit zuletzt gefragt wurde. Ist der
-                                       Wirt losgeloest (EXEC_DETACH), wartet
-                                       die Ausgabe von FAPI-Programmen, bis
-                                       er sie gesehen hat                 */
+                                       seit zuletzt gefragt wurde. Mit
+                                       EXEC_REMOTE wartet die Ausgabe von
+                                       FAPI-Programmen, bis der Wirt sie
+                                       gesehen hat                        */
     unsigned short bufo, bufs;      /* Ziel, Fernzeiger: rows * cols Worte */
 };
 struct fapi_thread {
@@ -2007,6 +2007,9 @@ struct fapi_fsinfo {
                                        "NAME=WERT\0...\0\0" im eigenen DS,
                                        hoechstens FAPI_ENVSIZE Byte; sonst
                                        erbt es die des Aufrufers         */
+#define EXEC_REMOTE         0x0400  /* (6.9) | EXEC_WINDOW: der Wirt zeigt die
+                                       Sitzung nicht hier, sondern anderswo
+                                       (SSHSRV); siehe VW_KEY, VW_SNAP   */
 #define EXEC_PIDRET         0x4000
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2

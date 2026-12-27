@@ -104,8 +104,8 @@ anmeldet, darf alles**, was man an der Tastatur darf, auch `SSHD.KEY` und
   die DOS-Box, ohne von SSH zu wissen. Grafik geht nicht. Größe des Fensters:
   80 Spalten, 25/43/50 Zeilen, ein kleineres Fenster zeigt den Ausschnitt.
 - **Kernel**: `VW_KEY` (Taste in die Sitzung), `VW_BREAK` (Strg+C) und
-  `VW_SNAP` (Bild am Stück) in FAPI 111. Der Wirt darf dafür losgelöst sein;
-  die Tasten warten hinter dem Sitzungspuffer. Rollt ein FAPI-Programm den
+  `VW_SNAP` (Bild am Stück) in FAPI 111. Gestartet wird sie mit
+  `EXEC_WINDOW | EXEC_REMOTE`; die Tasten warten hinter dem Sitzungspuffer. Rollt ein FAPI-Programm den
   Schirm, wartet es, bis der Wirt die Zeilen gesehen hat (`vio_rwait`), sonst
   fehlten bei `DIR` Zeilen. Alt+Esc am Rechner überspringt Fernsitzungen.
 
@@ -128,9 +128,17 @@ richtig, falsch, nicht freigeschaltet, DC aus, DC mit falschem Rechnerschlüssel
 | Anmeldung ed25519 samt Befehl | 3,3 s |
 | Anmeldung ecdsa bzw. rsa | 5,7 s |
 | Anmeldung mit Kennwort | 4,8 s |
+| Anmeldung mit Domänenkonto | 13 s |
 | 300 KB holen oder bringen, aes128-ctr | 12–13 s |
 | dasselbe mit aes128-gcm | 16 s |
 | `DIR \DOS` im Terminal (210 Zeilen) | 2 s |
+
+Die Domänenanmeldung brauchte erst 28 s, fast alles davon für die 4.096
+Runden PBKDF2 mit SHA-1. `apps/sha1386.asm` rechnet sie mit 32-Bit-Registern;
+LOGON, KINIT (24 -> 14 s) und DOMJOIN (48 -> 25 s) haben auch etwas davon.
+
+Mit 2 MB (QEMU, Rauchtest) gehen Befehl und `scp` ebenfalls. Neben der
+Oberfläche geprüft, auch dass Konsolenfenster und Vollbild unverändert laufen.
 
 Zwei Terminals zugleich, eins davon in einer DOS-Box, laufen dort mit 4 MB.
 Wer viel überträgt, nimmt auf einem 386 `-c aes128-ctr`.
