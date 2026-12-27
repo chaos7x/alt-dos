@@ -388,7 +388,7 @@ void aes_key(struct aes *a, const u8 key[16])
     aes_keyl(a, key, 16);
 }
 
-#ifdef CPU386
+#if defined(CPU386) || defined(CRYPT_C32)
 /* 6.6: Runden mit 32-Bit-Tabelle (crypt386.asm) */
 void aes_enc32(const struct aes *a, const u8 *in, u8 *out, const u8 *sb);
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
@@ -461,7 +461,7 @@ void aes_dec(const struct aes *a, const u8 in[16], u8 out[16])
 }
 
 /* ---- GCM ---------------------------------------------------------------- */
-#ifdef CPU386
+#if defined(CPU386) || defined(CRYPT_C32)
 void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
 #define gmul gmul32
 #else
@@ -633,7 +633,7 @@ void fe_sub(u16 *o, const u16 *a, const u16 *b)
     }
 }
 
-#ifdef CPU386
+#if defined(CPU386) || defined(CRYPT_C32)
 /* 6.6: 8 x 8 Teilprodukte mit 32-Bit-Registern (crypt386.asm) */
 unsigned fe_mul32(u16 *o, const u16 *a, const u16 *b);
 void fe_mul(u16 *o, const u16 *a, const u16 *b)

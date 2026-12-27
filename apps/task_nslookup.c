@@ -127,7 +127,11 @@ static unsigned ask(const char *n, unsigned t)
 {
     unsigned r = dq_ask(srv, port, n, t, rd, 0);
     if (r == FAPI_ERR_NONET) {
+#ifdef FAPI32
+        out("Kein Netz (keine Netzkarte).\r\n");
+#else
         out("Kein Netz (TCPIP.SYS fehlt).\r\n");
+#endif
         DosExit(2);
     }
     if (r) {

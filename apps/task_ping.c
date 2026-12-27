@@ -99,7 +99,11 @@ void main(void)
     if (net_pton(target, pg.addr)) {
         rc = net_lookup(target, pg.addr);
         if (rc == FAPI_ERR_NONET) {
+#ifdef FAPI32
+            puts("Kein Netz: Netzwerkkarte oder DNS-Server fehlt.\r\n");
+#else
             puts("Kein Netz: TCPIP.SYS oder Netzwerkkarte fehlt, oder kein DNS-Server.\r\n");
+#endif
             DosExit(2);
         }
         if (rc) {
@@ -130,7 +134,11 @@ void main(void)
         rc = DosNet(NET_PING, &pg, sizeof(pg));
         sent++;
         if (rc == FAPI_ERR_NONET) {
+#ifdef FAPI32
+            puts("Kein Netz: Netzwerkkarte oder Adresse fehlt.\r\n");
+#else
             puts("Kein Netz: TCPIP.SYS oder Netzwerkkarte fehlt, oder keine Adresse.\r\n");
+#endif
             DosExit(2);
         }
         if (rc == FAPI_ERR_TIMEOUT)

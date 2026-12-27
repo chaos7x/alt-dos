@@ -227,7 +227,11 @@ void main(void)
             ni.ifc = i;
             rc = DosNet(NET_IFINFO, &ni, sizeof(ni));
             if (rc == FAPI_ERR_NONET) {
+#ifdef FAPI32
+                puts("Kein Netz: keine Netzwerkkarte gefunden.\r\n");
+#else
                 puts("Kein Netz: TCPIP.SYS ist nicht geladen.\r\n");
+#endif
                 DosExit(2);
             }
             if (rc == 0) {                      /* fe80:: entsteht sofort, */
@@ -257,7 +261,11 @@ void main(void)
         ni.ifc = i;
         rc = DosNet(NET_IFINFO, &ni, sizeof(ni));
         if (rc == FAPI_ERR_NONET) {
+#ifdef FAPI32
+            puts("\r\nKein Netz: keine Netzwerkkarte gefunden.\r\n");
+#else
             puts("\r\nKein Netz: TCPIP.SYS ist nicht geladen.\r\n");
+#endif
             DosExit(2);
         }
         if (rc)
@@ -268,7 +276,11 @@ void main(void)
             nc.arg = cmd;
             rc = DosNet(NET_DHCP, &nc, sizeof(nc));
             if (rc == FAPI_ERR_DENIED)
+#ifdef FAPI32
+                puts("\r\nKarte hat eine feste Adresse (/IP: bei DHCP.EXE).\r\n");
+#else
                 puts("\r\nKarte hat eine feste Adresse (/IP: bei TCPIP.SYS).\r\n");
+#endif
             else if (cmd == 0) {        /* auf die neue Adresse warten    */
                 unsigned w;
                 for (w = 0; w < 100; w++) {

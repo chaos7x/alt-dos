@@ -6,12 +6,12 @@
  * (docs/KERNEL-7X.md, "Laufwerksbuchstaben") kommt spaeter. */
 #include "fs.h"
 #include "nkapi.h"
+#include "drivers/pci.h"
 
 #define MAXDISK 8
 #define MAXREM  6
 
 struct volume *volumes[26];
-extern const char __pcidrv_start[], __pcidrv_end[];
 
 uint32_t boot_serial;
 uint8_t boot_cd;
@@ -366,6 +366,18 @@ int blk_rescan(struct volume *d)
     return r;
 }
 
+/* Was kein Geraet gefunden hat, gibt seinen Speicher her */
+static void pci_drivers(int used)
+{
+    extern char __disk_start[], __virtio_start[], __net_start[], __net_end[];
+    if (!(used & PU_DISK))
+        hal_free_image(__disk_start, __virtio_start);
+    if (!(used & PU_VIRTIO))
+        hal_free_image(__virtio_start, __net_start);
+    if (!(used & PU_NET))
+        hal_free_image(__net_start, __net_end);
+}
+
 void blk_init(void)
 {
     uint32_t page, i;
@@ -375,8 +387,7 @@ void blk_init(void)
     mutex_init(&disk_lock);
     floppy_init();
     ide_init();
-    if (!pci_init())
-        hal_free_image(__pcidrv_start, __pcidrv_end);
+    pci_drivers(pci_init());
     geometry();
     page = page_alloc();
     if (page == NOPAGE)

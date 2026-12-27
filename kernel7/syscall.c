@@ -5,6 +5,7 @@
  * Handles nur ueber handle_get, Strukturen erst kopieren, dann pruefen. */
 #include "proc.h"
 #include "fs.h"
+#include "net/net.h"
 
 #define ME (current->proc)
 
@@ -69,6 +70,10 @@ static int32_t sys_write(const uint32_t *a)
         return r;
     } else if (k->kind == KO_PIPEW || k->kind == KO_NULL) {
         r = k->kind == KO_NULL ? (int32_t)a[2] : pipe_write(k, a[1], a[2]);
+        kobj_put(k);
+        return r;
+    } else if (k->kind == KO_SOCK) {
+        r = sock_send((struct sock *)k, a[1], a[2], 0);
         kobj_put(k);
         return r;
     } else if (k->kind != KO_CONSOLE)
@@ -537,6 +542,8 @@ static int32_t sys_read(const uint32_t *a)
         r = read_screen(a[1], a[2]);
     else if (k->kind == KO_PIPER)
         r = pipe_read(k, a[1], a[2]);
+    else if (k->kind == KO_SOCK)
+        r = sock_recv((struct sock *)k, a[1], a[2], 0, WAIT_FOREVER);
     else if (k->kind == KO_NULL)
         r = 0;
     else if (k->kind == KO_FILE && !(((struct file *)k)->vn->n.attr & NKA_DIR)) {
@@ -623,7 +630,7 @@ static int32_t sys_fileinfo(const uint32_t *a)
                                                                    : NKH_PIPE;
     kobj_put(k);
     if (kind == KO_SYNC || kind == KO_THREAD || kind == KO_PROC ||
-        kind == KO_SCREEN)
+        kind == KO_SCREEN || kind == KO_SOCK)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
@@ -957,6 +964,76 @@ static int32_t sys_proc_next(const uint32_t *a)
     return r ? r : copy_out(a[1], &s, sizeof s);
 }
 
+/* --- Netz --------------------------------------------------------------- */
+
+static int32_t sys_socket(const uint32_t *a)
+{
+    struct kobj *k;
+    if (!net_on)
+        return NK_E_NONET;
+    if (a[0] < NKN_TCP || a[0] > NKN_PING)
+        return NK_E_ARG;
+    k = sock_new(a[0]);
+    return k ? give(k) : NK_E_NOMEM;
+}
+
+static int32_t sys_sockctl(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_SOCK, &r);
+    if (k) {
+        r = sock_ctl((struct sock *)k, a[1], a[2], a[3]);
+        kobj_put(k);
+    }
+    return r;
+}
+
+static int32_t sys_sendto(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_SOCK, &r);
+    if (k) {
+        r = a[2] > 0x7FFFFFFFUL ? NK_E_ARG
+                                : sock_send((struct sock *)k, a[1], a[2], a[3]);
+        kobj_put(k);
+    }
+    return r;
+}
+
+static int32_t sys_recvfrom(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_SOCK, &r);
+    if (k) {
+        r = a[2] > 0x7FFFFFFFUL
+            ? NK_E_ARG : sock_recv((struct sock *)k, a[1], a[2], a[3], a[4]);
+        kobj_put(k);
+    }
+    return r;
+}
+
+static int32_t sys_netinfo(const uint32_t *a)
+{
+    return net_on ? net_info(a[0], a[1]) : NK_E_NONET;
+}
+static int32_t sys_netset(const uint32_t *a)
+{
+    return net_on ? net_set(a[0], a[1]) : NK_E_NONET;
+}
+
+static int32_t sys_random(const uint32_t *a)
+{
+    uint8_t b[64];
+    uint32_t n, done;
+    int32_t r = 0;
+    for (done = 0; !r && done < a[1] && !ME->dying; done += n) {
+        n = a[1] - done < sizeof b ? a[1] - done : sizeof b;
+        rnd_get(b, n);
+        r = copy_out(a[0] + done, b, n);
+    }
+    return r;
+}
+
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_EXIT] = sys_exit,               [NK_WRITE] = sys_write,
     [NK_CLOSE] = sys_close,             [NK_CREATE] = sys_create,
@@ -979,6 +1056,10 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_PROC_NEXT] = sys_proc_next,     [NK_SCREEN] = sys_screen,
     [NK_PROC_OPEN] = sys_proc_open,     [NK_VOLSET] = sys_volset,
     [NK_DISKINFO] = sys_diskinfo,       [NK_DISKSCAN] = sys_diskscan,
+    [NK_SOCKET] = sys_socket,           [NK_SOCKCTL] = sys_sockctl,
+    [NK_SENDTO] = sys_sendto,           [NK_RECVFROM] = sys_recvfrom,
+    [NK_NETINFO] = sys_netinfo,         [NK_NETSET] = sys_netset,
+    [NK_RANDOM] = sys_random,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

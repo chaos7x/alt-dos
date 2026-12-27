@@ -6,6 +6,7 @@
  * schliesst ein anderer Thread es inzwischen, bleibt das Objekt gueltig. */
 #include "proc.h"
 #include "fs.h"
+#include "net/net.h"
 
 struct kobj nulldev = { .refs = 1, .kind = KO_NULL };
 
@@ -37,6 +38,10 @@ void kobj_put(struct kobj *k)
     }
     if (last && k->kind == KO_CONSOLE) {
         cons_free((struct console *)k);
+        return;
+    }
+    if (last && k->kind == KO_SOCK) {
+        sock_close(k);
         return;
     }
     if (last && k->kind == KO_FILE)

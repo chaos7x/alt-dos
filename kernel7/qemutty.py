@@ -85,7 +85,7 @@ class Maschine:
                 qemu += ['-drive', f'if=pflash,format=raw,readonly={n},file={f}']
             shutil.copy(OVMF % 'VARS', self.T + '/vars')
         self.q = subprocess.Popen(
-            [*qemu, '-display', 'none', '-net', 'none',
+            [*qemu, '-display', 'none', *([] if '-nic' in opt else ['-net', 'none']),
              '-no-reboot', '-debugcon', f'file:{self.T}/log',
              '-monitor', f'unix:{mon},server,nowait', *opt],
             stderr=subprocess.DEVNULL)
@@ -182,10 +182,10 @@ class Maschine:
             time.sleep(.1)
         self.fehler(f'{what}: "{want}" fehlt im Bild\n{b}')
 
-    def cmd(self, line, want, what=None):
+    def cmd(self, line, want, what=None, sek=20):
         self.type(line)
         self.keys('ret')
-        return self.wait(want, what or line)
+        return self.wait(want, what or line, sek)
 
     def aus(self, platten, neu='Strg+Alt+Entf startet nicht neu'):
         """QEMU endet von selbst; danach sind die Platten ohne Befund und

@@ -91,6 +91,7 @@ uint64_t    hal_clock(void);
  * billigsten Zaehlers, den der Prozessor hat */
 uint64_t    hal_cycles(void);           /* Interrupts aus */
 uint64_t    hal_cycles_us(uint64_t c);
+uint32_t    hal_random(void);           /* RDRAND, 0 = gibt es nicht */
 void        hal_timer_set(uint64_t when);
 uint32_t    hal_rtc_time(void);         /* Sekunden seit 1970, wie eingestellt */
 void        hal_rtc_set(uint32_t t);

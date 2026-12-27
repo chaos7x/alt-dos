@@ -63,21 +63,47 @@ unsigned pci_enable(uint32_t loc)
     return irq > 2 && irq < 16 ? irq : 0;
 }
 
+static int pro100(uint32_t dev)
+{
+    static const uint16_t ids[] = {
+        0x1229, 0x1209, 0x1029, 0x1030, 0x1031, 0x1032, 0x1033, 0x1034,
+        0x1038, 0x1039, 0x103A, 0x103B, 0x103C, 0x103D, 0x103E, 0x1050,
+        0x1051, 0x1059, 0x1064, 0x1065, 0x1066, 0x1067, 0x1068, 0x1069,
+        0x106A, 0x106B, 0x1091, 0x1092, 0x1093, 0x1094, 0x1095, 0x2449,
+        0x2459, 0x245D, 0x27DC
+    };
+    unsigned i;
+    for (i = 0; i < sizeof ids / sizeof *ids; i++)
+        if (ids[i] == dev)
+            return 1;
+    return 0;
+}
+
 /* ein Geraet: gibt es einen Treiber dafuer? */
 static int offer(uint32_t loc, uint32_t id)
 {
     switch (id) {
     case 0x10011AF4: case 0x10421AF4:   /* alte und neue Schnittstelle */
         vblk_probe(loc);
-        return 1;
+        return PU_DISK | PU_VIRTIO;
     case 0x10041AF4: case 0x10481AF4:
         vscsi_probe(loc);
-        return 1;
+        return PU_DISK | PU_VIRTIO;
+    case 0x10001AF4: case 0x10411AF4:
+        vnet_probe(loc);
+        return PU_NET | PU_VIRTIO;
+    case 0x813910EC:
+        rtl_probe(loc);
+        return PU_NET;
+    }
+    if ((id & 0xFFFF) == 0x8086 && pro100(id >> 16)) {
+        e100_probe(loc);
+        return PU_NET;
     }
     if (pci_read(loc, PCI_CLASS) >> 8 != 0x010601)
         return 0;
     ahci_probe(loc);
-    return 1;
+    return PU_DISK;
 }
 
 int pci_init(void)

@@ -1370,9 +1370,14 @@ struct fapi_sockaddr {
 struct fapi_socket {
     unsigned short family, type, proto;
 };
+#ifdef FAPI32
+typedef unsigned       fapi_ptr;        /* 7.x: flache Adresse          */
+#else
+typedef unsigned short fapi_ptr;        /* Offset im DS des Programms   */
+#endif
 struct fapi_sockio {
     unsigned short h;
-    unsigned short buf;             /* Puffer im DS des Programms       */
+    fapi_ptr       buf;             /* Puffer im DS des Programms       */
     unsigned short len;
     unsigned short flags;
     unsigned short timeout;         /* ms, 0 = Vorgabe des Sockets      */

@@ -27,5 +27,13 @@ unsigned pci_enable(uint32_t loc);
 void ahci_probe(uint32_t loc);          /* [T] */
 void vblk_probe(uint32_t loc);
 void vscsi_probe(uint32_t loc);
+void vnet_probe(uint32_t loc);
+void rtl_probe(uint32_t loc);
+void e100_probe(uint32_t loc);
+
+/* pci_init: welche Treiber gebraucht werden, der Rest wird frei */
+#define PU_DISK     1
+#define PU_NET      2
+#define PU_VIRTIO   4
 
 #endif

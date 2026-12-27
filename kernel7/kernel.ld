@@ -27,29 +27,32 @@ SECTIONS
     .stack (NOLOAD) : AT(ADDR(.stack) - KBASE) { *(.stack) } :stack
     . = ALIGN(4096);
     __text = .;
-    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .text.*) } :text
+    .text : AT(ADDR(.text) - KBASE) { *(EXCLUDE_FILE(*grp_*.o) .text EXCLUDE_FILE(*grp_*.o) .text.*) } :text
     . = ALIGN(16);
-    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata EXCLUDE_FILE(*config.o *pci.o *virtio.o *vblk.o *vscsi.o *ahci.o) .rodata.*) *(.ptab) } :text
+    .rodata : AT(ADDR(.rodata) - KBASE) { *(EXCLUDE_FILE(*grp_*.o) .rodata EXCLUDE_FILE(*grp_*.o) .rodata.*) *(.ptab) } :text
     . = ALIGN(4096);
     /* mitgelieferte Programme, eigene Seiten: Prozesse sehen sie direkt */
     .progs : AT(ADDR(.progs) - KBASE) { *(.progs) } :text
     . = ALIGN(4096);
-    /* Treiber fuer VirtIO und AHCI: werden frei, wenn es nichts davon gibt */
-    __pcidrv_start = .;
-    .pcidrv : AT(ADDR(.pcidrv) - KBASE) {
-        *virtio.o(.text .text.*) *vblk.o(.text .text.*)
-        *vscsi.o(.text .text.*) *ahci.o(.text .text.*)
-    } :text
-    .pcidrvd : AT(ADDR(.pcidrvd) - KBASE) {
-        *virtio.o(.rodata .rodata.*) *vblk.o(.rodata .rodata.*)
-        *vscsi.o(.rodata .rodata.*) *ahci.o(.rodata .rodata.*)
-    } :text
+    /* Treiber, die frei werden, wenn es ihre Geraete nicht gibt (blk.c). Die
+     * Gruppen bindet build.sh vor */
+    __disk_start = .;
+    .disk : AT(ADDR(.disk) - KBASE) { *grp_disk.o(.text .text.*) } :text
+    .diskd : AT(ADDR(.diskd) - KBASE) { *grp_disk.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
-    __pcidrv_end = .;
+    __virtio_start = .;
+    .virtio : AT(ADDR(.virtio) - KBASE) { *grp_virtio.o(.text .text.*) } :text
+    .virtiod : AT(ADDR(.virtiod) - KBASE) { *grp_virtio.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __net_start = .;
+    .net : AT(ADDR(.net) - KBASE) { *grp_net.o(.text .text.*) } :text
+    .netd : AT(ADDR(.netd) - KBASE) { *grp_net.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __net_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
-    .late : AT(ADDR(.late) - KBASE) { *config.o(.text .text.*) *pci.o(.text .text.*) } :text
-    .laterd : AT(ADDR(.laterd) - KBASE) { *config.o(.rodata .rodata.*) *pci.o(.rodata .rodata.*) } :text
+    .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text
+    .lated : AT(ADDR(.lated) - KBASE) { *grp_late.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __late_end = .;
     __init_start = .;

@@ -30,6 +30,9 @@
 #undef FAPI_ERR_LOCKED
 #undef FAPI_ERR_INTR
 #undef FAPI_ERR_TIMEOUT
+#undef FAPI_ERR_NONET
+#undef FAPI_ERR_RESET
+#undef FAPI_ERR_AGAIN
 #undef EXEC_ERR_NOTFOUND
 #undef EXEC_ERR_NOMEM
 #undef EXEC_ERR_FORMAT
@@ -69,6 +72,10 @@
 #define FAPI_ERR_NOENV      FAPI_ERR(203)   /* ENVVAR_NOT_FOUND         */
 #define FAPI_ERR_NOCON      FAPI_ERR(464)   /* KBD_DETACHED             */
 #define FAPI_ERR_TIMEOUT    FAPI_ERR(640)   /* TIMEOUT                  */
+/* OS/2 kennt dafuer keine Nummern, diese sind die von Windows */
+#define FAPI_ERR_NONET      FAPI_ERR(1231)  /* NETWORK_UNREACHABLE      */
+#define FAPI_ERR_RESET      FAPI_ERR(1236)  /* CONNECTION_ABORTED       */
+#define FAPI_ERR_AGAIN      FAPI_ERR(1237)  /* RETRY                    */
 
 /* DosExecPgm: anders als in der 6.x richtige Fehlernummern */
 #define EXEC_ERR_NOTFOUND   FAPI_ERR_NOFILE
@@ -136,7 +143,7 @@ unsigned DosAllocMem(unsigned long bytes);  /* Adresse oder Fehler      */
 unsigned DosFreeMem(unsigned addr);
 unsigned DosSleep(unsigned ms);
 unsigned DosYield(void);
-unsigned DosGetDateTime(unsigned short *p);
+unsigned DosGetDateTime(void *p);            /* Datum, Zeit (FAT) */
 unsigned DosSetDateTime(const unsigned short *p);
 unsigned DosQTicks(void);
 unsigned DosShutdown(unsigned restart);
@@ -153,6 +160,14 @@ unsigned DosGetCp(void);
 unsigned DosCpList(unsigned i);
 unsigned DosSetCp(unsigned cp);
 #define  DosGetVersion()    FAPI_VERSION
+
+unsigned DosRandom(void *buf, unsigned n);
+
+/* --- Netz (fapi/net.c) ---
+   Wie in der 6.x, NET_* mit denselben Strukturen; fapi_sockio.buf ist eine
+   flache Adresse, len und timeout bleiben 16 Bit. Es fehlen noch LISTEN,
+   ACCEPT, MSG_PEEK, IPv6, NET_FWCTL, NET_SOCKLIST, NET_NEIGH. */
+unsigned DosNet(unsigned fn, void *p, unsigned n);
 
 typedef void (*sig_fn)(unsigned sig);
 unsigned DosSetSigHandler(sig_fn fn, unsigned mask);    /* nur SIG_BREAK */
@@ -187,7 +202,6 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define DosBeep(hz, ms)     ((void)(hz), (void)(ms), fapi32_no())
 #define DosClipPut(s, o, n) ((void)(s), fapi32_no())
 #define DosClipGet(s, o, n) fapi32_no()
-#define DosRandom(b, n)     ((void)(b), (void)(n), fapi32_no())
 #define DosShutdownHold()   fapi32_no()
 #define MouOpen()           0u
 #define MouShowPtr(on)      fapi32_no()
@@ -196,6 +210,9 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 /* Namen der 6.x fuer Segmente und einzelne Aufrufe ueber ihre Nummer */
 #define DosAllocSeg(n)      DosAllocMem((n) ? (n) : 0x10000UL)
 #define DosFreeSeg(s)       DosFreeMem(s)
+#define fapi_call(fn, a, b, c)  FC_##fn(a, b, c)
+#define FC_FAPI_NET(fn, p, n)   DosNet(fn, (void *)(p), n)
+#define FC_FAPI_RANDOM(b, n, x) DosRandom((void *)(b), n)
 #define F2(fn, a, b)        F2_##fn(a, b)
 #define F2_FAPI_SETSIGHANDLER(a, b) DosSetSigHandler(0, 0)
 #define F2_FAPI_QCHILDRC(a, b)      ((a) ? DosQChildEnd() : DosQChildRC())

@@ -27,6 +27,14 @@ void *memset(void *d, int c, size_t n)
     __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory");
     return r;
 }
+int memcmp(const void *a, const void *b, size_t n)
+{
+    const uint8_t *p = a, *q = b;
+    for (; n; n--, p++, q++)
+        if (*p != *q)
+            return *p - *q;
+    return 0;
+}
 void *memcpy(void *d, const void *s, size_t n)
 {
     void *r = d;
@@ -81,6 +89,7 @@ unsigned lib_err(int32_t r)
         [-NK_E_INTR] = 95, [-NK_E_IO] = 30, [-NK_E_EXISTS] = 80,
         [-NK_E_FULL] = 112, [-NK_E_BUSY] = 32, [-NK_E_NOTEMPTY] = 5,
         [-NK_E_VOLUME] = 17, [-NK_E_PIPE] = 109, [-NK_E_NOMEDIA] = 21,
+        [-NK_E_NONET] = 1231, [-NK_E_RESET] = 1236,
     };
     if (r >= 0)
         return (unsigned)r;
@@ -131,8 +140,9 @@ uint32_t lib_unix(unsigned date, unsigned time)
     return d * 86400 + h * 3600 + mi * 60 + s;
 }
 
-unsigned DosGetDateTime(unsigned short *p)
+unsigned DosGetDateTime(void *v)
 {
+    uint16_t *p = v;
     struct nk_sysinfo i;
     unsigned t;
     nk1(NK_SYSINFO, &i);
@@ -168,6 +178,8 @@ unsigned DosSleep(unsigned ms)
         lib_brk_call();
     return 0;
 }
+
+unsigned DosRandom(void *b, unsigned n) { return lib_err(nk2(NK_RANDOM, b, n)); }
 
 unsigned DosShutdown(unsigned restart)
 {

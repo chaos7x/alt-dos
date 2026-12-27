@@ -120,7 +120,7 @@ struct mod {
     u16 mi;
 };
 
-#ifdef CPU386
+#if defined(CPU386) || defined(CRYPT_C32)
 /* 6.6: mit 32-Bit-Teilen (crypt386.asm) - bei geradem nl ist R gleich */
 struct m32 { u16 *t; const u16 *a, *b, *m; u16 n, mi; };
 void mont32(struct m32 *p);
@@ -132,7 +132,7 @@ static void mont(const struct mod *M, u16 *r, const u16 *a, const u16 *b)
     const u16 *m = M->m;
     u32 s;
     u16 c, u;
-#ifdef CPU386
+#if defined(CPU386) || defined(CRYPT_C32)
     if (!(nl & 1)) {
         static struct m32 p;
         p.t = t; p.a = a; p.b = b; p.m = m;
@@ -166,7 +166,7 @@ static void mont(const struct mod *M, u16 *r, const u16 *a, const u16 *b)
         t[nl] = (u16)(t[nl + 1] + (u16)(s >> 16));
         t[nl + 1] = 0;
     }
-#ifdef CPU386
+#if defined(CPU386) || defined(CRYPT_C32)
 done:
 #endif
     if (t[nl] || bn_cmp(t, m, nl) >= 0)

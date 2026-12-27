@@ -199,7 +199,7 @@ static unsigned long file_size(const char *f)
         else
             dir[b - f] = 0;
     }
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++)
         if (!(de.attr & 0x18) && same(de.name, b))
             return de.size;
     return 0xFFFFFFFFUL;
@@ -256,7 +256,7 @@ static int rd(void)                    /* -> Byte oder -1               */
             r = (unsigned)k;
         } else
             r = sio(NET_RECV, sock, buf, sizeof(buf));
-        if (r == 0 || r >= 0xFFF0)
+        if (r == 0 || FAPI_FAILED(r))
             return -1;
         blen = r;
         bpos = 0;
@@ -487,8 +487,12 @@ again:
     so.family = AF_INET6;
     so.type = SOCK_STREAM;
     h = DosNet(NET_SOCKET, &so, sizeof(so));
-    if (h >= 0xFFF0)
+    if (FAPI_FAILED(h))
+#ifdef FAPI32
+        die(h == FAPI_ERR_NONET ? "Kein Netz (keine Netzkarte)." : "Kein Socket frei.", 4);
+#else
         die(h == FAPI_ERR_NONET ? "Kein Netz (TCPIP.SYS fehlt)." : "Kein Socket frei.", 4);
+#endif
     io.addr.len = 28;
     io.addr.family = AF_INET6;
     io.addr.port = htons(port);

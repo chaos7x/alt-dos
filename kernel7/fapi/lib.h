@@ -14,6 +14,7 @@ uint16_t uni_up(uint16_t u);
 
 void    *memcpy(void *d, const void *s, size_t n);
 void    *memset(void *d, int c, size_t n);
+int      memcmp(const void *a, const void *b, size_t n);
 unsigned lib_len(const char *s);
 char     lib_up(char c);                /* CP437 */
 unsigned lib_err(int32_t r);            /* NK_E_* -> FAPI_ERR_* */

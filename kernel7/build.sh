@@ -34,7 +34,7 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
-for f in shell conhost autochk ptest dtest wtest; do
+for f in shell conhost autochk dhcp ptest dtest wtest; do
     x=; q=prog/$f.c
     case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/fat.c"; x="-Ichk -funsigned-char";; esac
     ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
@@ -47,7 +47,7 @@ done
 mkdir -p $B/fapi
 FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
 L=
-for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info utf; do
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net utf; do
     ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
     L="$L $B/fapi/$(basename $f).o"
 done
@@ -89,6 +89,13 @@ for t in $TOOLS; do
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
 
+for t in ping ipconfig tracert nslookup; do
+    fapi $t "$ALT" ../apps/task_$t.c ../apps/util.c
+done
+C="crypto pki sha512 tls rnd"
+fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ../apps/util.c $(printf '../apps/%s.c ' $C)
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget"
+
 fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
 fapi format "-include fapi32.h -Ifmt -funsigned-char" fmt/format.c fmt/mkfat.c ../apps/util.c
 PART="../apps/partlib.c ../apps/gptlib.c ../apps/util.c"
@@ -101,10 +108,22 @@ for f in x86/entry x86/trap progs; do
     nasm -f elf32 -I$B/ $([ "$1" != TEST=PROC ] || echo -DPTEST) $f.asm -o $B/$(basename $f).o
     O="$O $B/$(basename $f).o"
 done
-for f in main config selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall cache blk fat iso9660 file utf drivers/kbd drivers/floppy drivers/ide drivers/pci drivers/dma drivers/virtio drivers/vblk drivers/vscsi drivers/ahci x86/cpu x86/acpi x86/irq x86/paging x86/user; do
-    ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
-    O="$O $B/$(basename $f).o"
-done
+cc7() {                                         # Quellen -> Objekte, Namen in R
+    R=
+    for f in "$@"; do
+        ${P}gcc $CF -c $f.c -o $B/$(basename $f).o
+        R="$R $B/$(basename $f).o"
+    done
+}
+cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe vm proc syscall \
+    cache blk fat iso9660 file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma \
+    x86/cpu x86/acpi x86/irq x86/paging x86/user
+O="$O$R"
+grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
+grp disk drivers/vblk drivers/vscsi drivers/ahci
+grp virtio drivers/virtio
+grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
+grp late config drivers/pci
 ${P}gcc -nostdlib -static -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 \
     -Wl,-Map,$B/kernel.map -T kernel.ld $O -lgcc -o $B/kernel.elf
 # nur Befehle, die der 486 kennt
@@ -156,6 +175,9 @@ done
 mmd c:DOS c:DOS/SYSTEM
 mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
+mcopy $B/dhcp.elf c:DOS/DHCP.EXE
+awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
+    mcopy - c:DOS/SYSTEM/CACERT.PEM
 for t in $TOOLS; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done

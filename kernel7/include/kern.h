@@ -57,6 +57,11 @@ void    *kmalloc(size_t n);             /* bis 2.032 Byte */
 void     kfree(void *p);                /* fuer beide */
 uint32_t kmem_pages(void);
 
+/* random.c - Zufall */
+void rnd_mix(uint32_t v);               /* auch aus Interrupts */
+void rnd_get(void *d, uint32_t n);
+uint32_t rnd32(void);
+
 /* main.c */
 void kmain(uint32_t magic, uint32_t bi_phys) __noreturn;
 void panic(const char *fmt, ...) __printf(1, 2) __noreturn;

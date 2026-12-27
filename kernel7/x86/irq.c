@@ -121,6 +121,7 @@ void irq_dispatch(unsigned irq)
     irqs++;
     if (irq) {                          /* erst das Geraet, dann EOI: sonst */
         struct irqh *h;                 /* kaeme ein pegelgesteuerter IRQ */
+        rnd_mix((uint32_t)hal_cycles() ^ irq << 28);
         for (h = handler[irq]; h; h = h->next)          /* gleich wieder */
             h->fn(h->arg);
     }

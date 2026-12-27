@@ -38,7 +38,16 @@ static uint32_t df_stack[384];
 
 uint32_t cpu_features;
 uint8_t cpu_physbits = 32;
+uint8_t cpu_rdrand;
 static char cpu_name[64];
+
+uint32_t hal_random(void)
+{
+    uint32_t v = 0;
+    if (cpu_rdrand)                     /* liefert 0, wenn er leer ist */
+        __asm__ volatile("rdrand %0" : "=r"(v) : : "cc");
+    return v;
+}
 
 static __init uint64_t tss_desc(const struct tss *t)
 {
@@ -96,6 +105,7 @@ static __init void identify(void)
     v[0] = r[1]; v[1] = r[3]; v[2] = r[2];      /* EBX EDX ECX */
     do_cpuid(1, r);
     cpu_features = r[3];
+    cpu_rdrand = r[2] >> 30 & 1;
     family = (r[0] >> 8) & 15;
     model = (r[0] >> 4) & 15;
     if (family == 15)

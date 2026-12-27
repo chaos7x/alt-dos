@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Erster Startversuch des 7.x-Kernels
 
-Stand 26.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
+Stand 27.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
 danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
 „Tastatur und Festplatte“, „Schreiben auf FAT“, „FAPI32 und CMD“ und
 „CONFIG.SYS, AUTOEXEC, EDIT und MEM“). Der erste 7.0-Code: ein kleiner
@@ -95,6 +95,10 @@ Befehlszeile. Neues nur hinten.
 | `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten; dazu der gemeinsame Teil aller CD-Laufwerke |
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
 | `pipe.c` | Pipes |
+| `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
+| `random.c` | Zufall für Sequenznummern, Ports und TLS |
+| `drivers/vnet.c`, `rtl8139.c`, `e100.c` | Netzkarten: VirtIO, Realtek RTL8139, Intel PRO/100 |
+| `../drivers/chip/` | Kartenkerne, gemeinsam mit 5.x und 6.x |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
 | `fmt/` | `FORMAT.EXE` mit dem Formatierkern für FAT (`mkfat.c`); `host.c` macht daraus ein Programm für den Baurechner |
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
@@ -214,9 +218,9 @@ FAPI.
   alle Prozesse direkt, beim ersten Schreiben in eine Datenseite bekommt
   der Prozess eine eigene Kopie.
 - **Kernelaufruf:** `INT C0h`, Nummer in EAX, Argumente in EBX, ECX, EDX,
-  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 37 Aufrufe: Prozesse,
+  ESI, EDI, Ergebnis in EAX (negativ = `NK_E_*`). 48 Aufrufe: Prozesse,
   Threads, Warten, Ereignis/Zähler/Mutex, Speicher, Uhr, Bildschirm,
-  Tastatur, Dateien, Laufwerke, Pipes. Die
+  Tastatur, Dateien, Laufwerke, Pipes, Netz, Zufall. Die
   Nummern sind **noch nicht festgeschrieben**. Die Reihenfolge in der GDT
   passt schon für SYSENTER (ab Pentium II), benutzt wird es noch nicht.
 - **Handles** je Prozess, Tabelle ab 8 bis 504 Plätze. Wer eins benutzt,
@@ -704,6 +708,63 @@ Seite je CD-Laufwerk, sonst wächst der Speicher nur, solange ein Medium
 eingehängt ist. Auf dem 486 in 86Box: 3 MB von CD auf Platte 2 s, 500 KB von
 Diskette 20 s, `CMD.EXE` (65 KB) auf Diskette 4 s.
 
+## Netz
+
+TCP/IP nach IPv4 mit Treibern für VirtIO, RTL8139 und Intel PRO/100 (Auftrag
+des Nutzers, 27.12.2026: „Netzwerk mit TCP/IP“, „Und die e100. Ich mag
+Intel“). Der Kernel findet die Karten am PCI-Bus selbst, `DHCP.EXE` holt die
+Adresse, danach gehen `PING`, `IPCONFIG`, `TRACERT`, `NSLOOKUP` und `WGET`,
+auch mit https. Die Programme sind die Quellen der 6.x.
+
+- **Aufteilung:** Im Kernel stehen Karten, ARP, IPv4, ICMP, UDP und TCP, weil
+  jedes Paket dort sonst zweimal den Ring wechseln müsste. DHCP ist ein
+  natives Programm in Ring 3 (`prog/dhcp.c`), Namen löst die FAPI32-Bibliothek
+  auf (`fapi/net.c`, dieselbe Schnittstelle `DosNet` wie in der 6.x).
+- **CONFIG.SYS:** `RUN=DHCP.EXE` steht darin. Ohne Netzkarte endet es gleich.
+  Feste Adresse: `RUN=DHCP.EXE /IP:192.168.1.7/24 /GW:… /DNS:…`, bei
+  mehreren Karten mit `/IF:n`.
+- **Ein Thread macht alles.** Der Interrupt der Karte hält sie nur an und weckt
+  ihn. Er holt die Pakete direkt aus dem DMA-Speicher, gesendet wird direkt in
+  den Puffer der Karte. Kommt trotz Paketen kein Interrupt, fragt er alle 10 ms
+  nach.
+- **TCP:** Neuversand nach gemessener Laufzeit, schneller Neuversand
+  (NewReno), Lücken im Empfang werden aufgehoben, verzögerte Bestätigung,
+  Nagle, zufällige Sequenznummern und Ports, Schutz gegen untergeschobene
+  Pakete nach RFC 5961. Der Empfangspuffer fasst 60 KB, unter 8 MB RAM 16 KB;
+  Seiten bekommt er erst, wenn Daten da sind.
+- **Native API:** `NK_SOCKET`, `NK_SOCKCTL`, `NK_SENDTO`, `NK_RECVFROM`,
+  `NK_NETINFO`, `NK_NETSET`, `NK_RANDOM`; ein Socket ist ein Handle, auf das
+  `NK_READ`, `NK_WRITE`, `NK_WAIT` und `NK_CLOSE` gehen. Adressen haben immer
+  16 Byte (IPv4 als `::ffff:a.b.c.d`), IPv6 passt später ohne neue Aufrufe.
+- **Ohne Karte kostet das Netz fast nichts:** Der Kernel ist in Gruppen gebunden
+  (Platten, VirtIO, Netz), eine unbenutzte wird nach dem Start frei.
+- **Kartenkerne für 5.x bis 7.x** (`docs/TREIBERKERN.md`): Was nur den Chip
+  betrifft, steht in `drivers/chip/*.h`, kommt von `main` und übersetzt mit
+  Watcom und GCC. Der Kern wartet nicht, gibt nichts aus und belegt keinen
+  Speicher; das macht die Hülle, hier 110 Zeilen je Karte. So kommen weitere
+  Karten der 6.x nach.
+- **Verschlüsselung in 32 Bit** (`fapi/crypt32.c`): AES mit einer Tabelle zu
+  1 KB, GHASH mit vier Bit auf einmal, Multiplikation in 32 Bit für X25519 und RSA. Die
+  C-Fassung der 6.x war dafür zu langsam (Tempo unten).
+
+**Grenzen:** nur ausgehende Verbindungen (kein LISTEN, daher auch noch keine
+Firewall), kein IPv6, keine zerlegten IP-Pakete, keine Fensterskalierung und
+kein SACK, kein `NETSTAT`, keine Prüfung auf doppelte Adressen nach DHCP. Keine
+ISA-Karten, kein e1000.
+
+**Kosten:** `ATDOS.SYS` wächst um 28 KB auf 161 KB. Ohne Netzkarte
+bleiben davon 8 KB belegt (Aufrufe, Zufall). Mit 4 MB RAM kostet das Netz mit
+RTL8139 80 KB, mit PRO/100 92 KB und mit VirtIO 120 KB, jeweils samt
+`DHCP.EXE`, das im Speicher bleibt und die
+Adresse erneuert. Tempo in 86Box:
+
+| | i486DX/33 | Pentium II/233 |
+|---|---|---|
+| WGET 6 MB nach NUL, RTL8139 | 5,1 MB/s | 9,2 MB/s |
+| dasselbe, PRO/100 | 4,3 MB/s | 11,5 MB/s |
+| WGET 6 MB auf die Platte | 1,4 MB/s | 5,2 MB/s |
+| WGET 1 MB mit https nach NUL (vorher) | 116 KB/s (9) | 1,9 MB/s (0,15) |
+
 ## Kosten
 
 Gemessen am 26.12.2026, Angaben des Kernels selbst. Die Tabelle zeigt den
@@ -829,6 +890,20 @@ belegten Seiten durchsucht, jetzt nur die Bereiche des Prozesses. Das
 Nullen neuer Seiten ließe sich später in den Leerlauf verlegen.
 
 ## Prüfung
+
+**Netz:** `nettest.py` bedient das System über die Tastatur gegen einen
+Webserver und einen Namensdienst auf dem Baurechner: DHCP, erneuern und
+freigeben, feste Adresse, PING (auch auf sich selbst, ins Leere und mit
+Strg+C), Namen, WGET mit 6 MB, Weiterleitung, Stückelung, https mit geprüftem
+Zeugnis; danach Vergleich aller Dateien und `fsck.fat`. Läuft mit RTL8139 (486
+mit 2 MB), PRO/100 (UEFI) und VirtIO, dazu VirtIO 0.9 mit 2 % verlorenen und
+ebenso vielen überholten Paketen. In 86Box RTL8139 und PRO/100 (82557, 82558) je
+auf dem 486SP3C und dem P3B-F, zuletzt beide zugleich an einem Interrupt; die 6 MB je Karte
+waren gleich. Die Rechenkerne
+liefern in 480 Fällen dasselbe wie die Fassung der 6.x, `tools/pkitest.py` (RSA,
+ECDSA, Zeugnisse) ist ohne Fehler. Drei verschiedene Karten
+zugleich einmal von Hand in QEMU. Nicht geprüft: ein echtes Netz, echte Karten,
+Server im Internet.
 
 **Disketten und CDs:** `cdtest.py` (486 mit IDE, virtio-scsi, AHCI) liest, schreibt
 und wechselt im laufenden System zwei Disketten und drei CDs (Joliet, Rock

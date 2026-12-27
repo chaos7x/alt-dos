@@ -59,7 +59,14 @@
 #define NK_VOLSET       38  /* Buchstabe, struct nk_volinfo *, NKVI_*  0    */
 #define NK_DISKINFO     39  /* Platte ab 0, struct nk_diskinfo *  0         */
 #define NK_DISKSCAN     40  /* Handle einer Platte (NKF_WRITE)  0           */
-#define NK_NCALLS       41
+#define NK_SOCKET       41  /* NKN_TCP, _UDP, _PING              Handle      */
+#define NK_SOCKCTL      42  /* Handle, NKN_*, struct nk_addr *, Wert  siehe unten */
+#define NK_SENDTO       43  /* Handle, Puffer, Laenge, struct nk_addr *  Laenge */
+#define NK_RECVFROM     44  /* Handle, Puffer, Laenge, struct nk_addr *, ms  Laenge */
+#define NK_NETINFO      45  /* Karte ab 0, struct nk_netif *    0           */
+#define NK_NETSET       46  /* Karte ab 0, struct nk_netcfg *   0           */
+#define NK_RANDOM       47  /* Puffer, Laenge                   0           */
+#define NK_NCALLS       48
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -348,6 +355,66 @@ struct nk_session {
     char title[NK_TITLE];
 };
 
+/* --- Netz ---------------------------------------------------------------
+ * Adressen haben immer 16 Byte, IPv4 als ::ffff:a.b.c.d (RFC 4291), Ports
+ * stehen in der Bytefolge des Rechners. Bisher nur IPv4. Ohne Netzkarte
+ * liefert alles NK_E_NONET.
+ *
+ * Ein Socket ist ein Handle wie jedes andere: NK_READ, NK_WRITE und NK_CLOSE
+ * gehen (UDP und PING nach NKN_CONNECT), NK_WAIT wartet, bis Lesen nicht mehr
+ * warten wuerde. Daten von TCP sind ein Strom; 0 = die Gegenseite sendet nichts
+ * mehr. UDP und PING liefern je Aufruf ein Datagramm, was nicht in den Puffer
+ * passt, geht verloren. Schreiben auf TCP wartet, bis alles untergebracht ist. */
+#define NKN_TCP          1
+#define NKN_UDP          2
+#define NKN_PING         3  /* ICMP-Echo: port ist die laufende Nummer */
+struct nk_addr {
+    uint8_t  ip[16];
+    uint16_t port;
+    uint8_t  ttl;           /* Senden: 0 = Vorgabe; Empfang: wie angekommen */
+    uint8_t  ifc;           /* Karte + 1, 0 = nach der Adresse */
+    uint8_t  type, code;    /* PING, Empfang: 0 = Antwort, sonst die ICMP-
+                             * Meldung (3 unerreichbar, 11 TTL abgelaufen) */
+    uint16_t rsv;
+};
+#define NK_NOWAIT        0  /* Frist: nichts da = NK_E_TIMEOUT */
+/* NK_SOCKCTL */
+#define NKN_BIND         0  /* eigener Port, 0 = irgendeiner; ifc: nur diese
+                             * Karte, auch solange sie keine Adresse hat */
+#define NKN_CONNECT      1  /* Gegenseite; TCP wartet hoechstens Wert ms */
+#define NKN_SHUTDOWN     2  /* nichts mehr senden */
+#define NKN_LOCAL        3  /* -> eigene Adresse */
+#define NKN_PEER         4  /* -> Gegenseite */
+#define NKN_STATE        5  /* Ergebnis: NKN_CAN_* */
+#define NKN_CAN_READ     1
+#define NKN_CAN_WRITE    2
+#define NKN_CAN_ERR      4  /* abgebrochen */
+
+/* Einstellungen einer Karte. Der Kernel benutzt ip, plen und gw, den Rest
+ * bewahrt er fuer die Programme auf. ip 0 = keine Adresse. */
+struct nk_netcfg {
+    uint8_t  ip[16], gw[16], dns[2][16], dhcp[16];
+    uint8_t  plen;          /* Praefixlaenge, IPv4: 96 + n */
+    uint8_t  kind;          /* NKN_FIXED, NKN_DHCP */
+    uint16_t rsv;
+    uint32_t lease;         /* Sekunden; NK_NETINFO: was noch uebrig ist */
+    char     domain[64];
+};
+#define NKN_FIXED        1
+#define NKN_DHCP         2
+struct nk_netif {
+    char     name[16];
+    uint8_t  mac[6];
+    uint16_t mtu;
+    uint32_t irq, io;       /* 0 = keiner */
+    uint32_t mbit;
+    uint32_t flags;         /* NKNF_* */
+    uint32_t rx_ok, tx_ok, rx_err, tx_err, rx_drop;
+    struct nk_netcfg cfg;
+};
+#define NKNF_LINK        1  /* Kabel steckt */
+#define NKNF_FULL        2  /* Vollduplex */
+
 #define NK_E_NOCALL     (-1)    /* Nummer nicht belegt */
 #define NK_E_ARG        (-2)
 #define NK_E_PTR        (-3)    /* Zeiger zeigt nicht auf eigenen Speicher */
@@ -366,5 +433,7 @@ struct nk_session {
 #define NK_E_VOLUME     (-16)   /* geht nur innerhalb eines Laufwerks */
 #define NK_E_PIPE       (-17)   /* niemand liest mehr */
 #define NK_E_NOMEDIA    (-18)   /* kein Datentraeger im Laufwerk */
+#define NK_E_NONET      (-19)   /* keine Karte, keine Adresse oder kein Weg */
+#define NK_E_RESET      (-20)   /* Verbindung abgelehnt oder abgebrochen */
 
 #endif

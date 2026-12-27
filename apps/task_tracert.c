@@ -115,7 +115,11 @@ void main(void)
     if (net_pton(target, pg.addr)) {
         rc = net_lookup(target, pg.addr);
         if (rc == FAPI_ERR_NONET) {
+#ifdef FAPI32
+            puts("Kein Netz: Netzwerkkarte oder Adresse fehlt.\r\n");
+#else
             puts("Kein Netz: TCPIP.SYS oder Netzwerkkarte fehlt.\r\n");
+#endif
             DosExit(2);
         }
         if (rc) {

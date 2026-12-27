@@ -13,6 +13,9 @@
  */
 #define FAPI_NO_IMPL
 #include "fapi.h"
+#ifdef FAPI32                           /* 7.x: Segment = flache Adresse */
+#define MK_FP(s, o) ((u8 *)(s) + (o))
+#endif
 #ifndef MK_FP
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
 #endif
@@ -75,7 +78,7 @@ static int sget(u8 *d, unsigned n)      /* genau n Byte -> 0              */
             sio.flags = 0;
             sio.timeout = tmo;
             r = fapi_call(FAPI_NET, NET_RECV, (unsigned)&sio, sizeof(sio));
-            if (r == 0 || r >= 0xFFF0)
+            if (r == 0 || FAPI_FAILED(r))
                 return 1;
             ipos = 0;
             ilen = r;
@@ -101,7 +104,7 @@ static int sput(const u8 *d, unsigned n)
         sio.flags = 0;
         sio.timeout = tmo;
         r = fapi_call(FAPI_NET, NET_SEND, (unsigned)&sio, sizeof(sio));
-        if (r == 0 || r >= 0xFFF0)
+        if (r == 0 || FAPI_FAILED(r))
             return 1;
         d += r;
         n -= r;
@@ -380,7 +383,7 @@ static int ca_find(const struct cert *c)
     int h = DosOpen(capath);
     if (FAPI_FAILED(h))
         return TLSE_NOCA;
-    while ((n = DosRead(h, lb, sizeof(lb))) != 0 && n < 0xFFF0) {
+    while ((n = DosRead(h, lb, sizeof(lb))) != 0 && !FAPI_FAILED(n)) {
         for (i = 0; i < n; i++) {
             u8 ch = lb[i];
             if (ch != '\n') {

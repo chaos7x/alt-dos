@@ -19,6 +19,12 @@ gcc -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -funsigned-char \
     -o $T/chkhost chk/host.c chk/fat.c || exit 1
 gcc -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Ifmt -Iinclude \
     -o $T/fmthost fmt/host.c fmt/mkfat.c || exit 1
+# die Rechenkerne in 32 Bit gegen die Fassung der 6.x
+for v in "" "-DCRYPT_C32 fapi/crypt32.c"; do
+    gcc -m32 -O2 -w -DCRYPTO_HOST -I../apps -o $T/kryptest ../tools/cryptotest.c \
+        ../apps/crypto.c $v && $T/kryptest >$T/krypt${v:+32} || exit 1
+done
+cmp $T/krypt $T/krypt32 || exit 1
 export CHKHOST=$T/chkhost
 python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
 cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1; }
@@ -158,6 +164,10 @@ py "Diskette und CD, AHCI"              cdtest.py $T/b -bus=ahci -m 64
 py "SETUP von CD, 486"                  cdboot.py $T/b -cpu 486 -m 4
 py "SETUP von CD, UEFI, AHCI"           cdboot.py $T/b -uefi -bus=ahci -m 128
 py "SETUP von CD, VirtIO-SCSI, FAT32"   cdboot.py $T/b -bus=scsi --mb=700 -m 64
+py "Netz, RTL8139, 486, 2 MB"           nettest.py $T/b -nic=rtl8139 -cpu 486 -m 2
+py "Netz, PRO/100, UEFI"                nettest.py $T/b -nic=e100 -uefi -m 128
+py "Netz, VirtIO"                       nettest.py $T/b -nic=virtio
+py "Netz, VirtIO alt, Paketverlust"     nettest.py $T/b -nic=virtio-alt -verlust
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
 wait

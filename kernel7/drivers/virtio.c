@@ -9,13 +9,6 @@
 #include "virtio.h"
 #include "hal_io.h"
 
-struct vdesc {
-    uint32_t addr, addr_hi, len;
-    uint16_t flags, next;
-};
-#define VD_NEXT     1
-#define VD_WRITE    2
-
 #define VS_ACK      1
 #define VS_DRIVER   2
 #define VS_OK       4
@@ -67,8 +60,12 @@ static uint8_t get_status(struct vdev *d)
 static void virtio_irq(void *arg)
 {
     struct vdev *d = arg;               /* Lesen quittiert */
-    if ((d->isr ? M8(d->isr) : inb((uint16_t)(d->io + L_ISR))) & 1)
-        event_set(&d->w.ev);
+    if ((d->isr ? M8(d->isr) : inb((uint16_t)(d->io + L_ISR))) & 1) {
+        if (d->note)
+            d->note(d->arg);
+        else
+            event_set(&d->w.ev);
+    }
 }
 
 uint32_t virtio_cfg(struct vdev *d, unsigned off, unsigned size)
@@ -217,6 +214,35 @@ void virtio_start(struct vdev *d)
     set_status(d, VS_ACK | VS_DRIVER | VS_OK | (d->com ? VS_FEATURES : 0));
 }
 
+void virtio_give(struct vq *q, unsigned head)
+{
+    /* x86 schreibt in dieser Reihenfolge */
+    q->avail[2 + (q->avail[1] & (q->n - 1))] = (uint16_t)head;
+    q->avail[1] = (uint16_t)(q->avail[1] + 1);
+}
+
+void virtio_kick(struct vq *q)
+{
+    __asm__ volatile("lock; addl $0, (%%esp)" : : : "memory", "cc");
+    if (q->used[0] & 1)
+        return;                         /* er sieht von selbst nach */
+    if (q->kick)
+        *q->kick = q->qn;
+    else
+        outw((uint16_t)(q->d->io + L_KICK), q->qn);
+}
+
+int virtio_done(struct vq *q, uint32_t *len)
+{
+    volatile uint32_t *e;
+    if (q->used[1] == q->seen)
+        return -1;
+    e = (volatile uint32_t *)(q->used + 2) + (q->seen & (q->n - 1)) * 2;
+    q->seen++;
+    *len = e[1];
+    return (int)(e[0] & (q->n - 1));
+}
+
 static int done(void *arg)
 {
     struct vq *q = arg;
@@ -237,14 +263,9 @@ int virtio_run(struct vq *q, const struct vbuf *b, unsigned n)
                                       (i + 1 < n ? VD_NEXT : 0));
         q->desc[i].next = (uint16_t)(i + 1);
     }
-    /* x86 schreibt in dieser Reihenfolge; Kopf der Kette ist immer 0 */
-    q->avail[2 + (q->avail[1] & (q->n - 1))] = 0;
     event_reset(&d->w.ev);
-    q->avail[1] = (uint16_t)(q->avail[1] + 1);
-    if (q->kick)
-        *q->kick = q->qn;
-    else
-        outw((uint16_t)(d->io + L_KICK), q->qn);
+    virtio_give(q, 0);                  /* Kopf der Kette ist immer 0 */
+    virtio_kick(q);
     /* Der Wirt meldet Fehler selbst; schweigt er, haengt sein Speicher */
     if (irqwait(&d->w, done, q, 120000)) {
         kprintf("VirtIO: Gerät antwortet nicht mehr, abgemeldet\n");

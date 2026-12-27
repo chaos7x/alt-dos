@@ -14,6 +14,10 @@ REM Landesvorwahl fuer Datum und Zahlen:
 COUNTRY=049
 REM Dienste neben dem Befehlsinterpreter, bis zu neun Zeilen, z. B.:
 REM RUN=PROGRAMM.EXE /SCHALTER
+REM Netzkarten findet der Kernel selbst. DHCP.EXE holt ihre Adressen und
+REM endet gleich, wenn es keine gibt. Feste Adresse statt dessen:
+REM RUN=DHCP.EXE /IP:192.168.1.7/24 /GW:192.168.1.1 /DNS:192.168.1.1
+RUN=DHCP.EXE
 REM Laufwerke, die nicht sauber abgemeldet wurden, prueft und repariert
 REM C:\DOS\SYSTEM\AUTOCHK.EXE beim Start. Nur bestimmte: AUTOCHECK=CD,
 REM gar keine: AUTOCHECK=
