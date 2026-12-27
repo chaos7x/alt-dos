@@ -1862,6 +1862,9 @@ Meldung statt Rückfall auf 640x480 (`srv_up` in gui/gsrv.c, `gui_twice` in
 gui/main.c, `nls/en/gui_main.po`). Derselbe Fehler steckt auf 5.x. Den
 zweiten Satz der Meldung („in CMD einfach ihren Namen eingeben“) nur
 übernehmen, wenn CMD dort `GQ_EXEC` kennt.
+(289) nichts zu tun – Umgebungsvariable `DOSBOX` heißt auf main `MDOS`
+(main ac6aa0ae, nur der Ordner `X:\DOS\MDOS`). 5.x setzt und liest `DOSBOX`
+nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
