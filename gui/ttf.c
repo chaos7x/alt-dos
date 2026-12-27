@@ -124,6 +124,10 @@ static BYTE __far rf_wd[NRF];
 /* Rasterschrift (.FON): upem = 0; statt der Zeichennummern (gid) stehen
    in gid[] die Angaben zur geladenen FNT-Ressource (im Glyphensegment ab
    GC_HEAD, dahinter die umgesetzten Zeichen) */
+/* Zeichentabelle fuer alle 256 Codes: Symbolschriften belegen auch 0..31
+   (Werkzeuge von PageMaker 5 auf 20..31 - lagen alle auf dem Platz des
+   Leerzeichens, der Werkzeugkasten zeigte achtmal denselben Pfeil) */
+#define RS_HEAD (256 * sizeof(struct ttg))
 #define RS_GBASE(r)  RGID(r)[0]        /* erstes Byte fuer Zeichen     */
 #define RS_VER(r)    RGID(r)[1]        /* 200h oder 300h               */
 #define RS_FIRST(r)  RGID(r)[2]
@@ -1075,6 +1079,34 @@ void tt_full(LPCSTR f, char FAR *out)
     fstrncpy(out + n, "\\SYSTEM\\", 10);
     fstrncpy(out + n + 8, f, 80 - n - 8);
 }
+/* Fuer AddFontResource/RemoveFontResource, Name ohne Pfad: wie Windows
+   zuerst ein schon geladenes Modul dieses Dateinamens - PM5.EXE laedt die
+   Symbolschriften von PageMaker 5 (ALDFONTA-F.FON) mit vollem Pfad vor,
+   PM5APP nennt nur noch den Namen und startet ohne sie nicht ("Unable to
+   load icon DLL for this screen"). Sonst SYSTEM-Verzeichnis, dann der
+   Suchweg fuer Module (aktuelles Verzeichnis, das des Programms, PATH) */
+static void tt_wo(LPCSTR f, char FAR *out)
+{
+    static char __far s[84];
+    WORD i, m, k;
+    for (i = 0; f[i]; i++)
+        if (f[i] == '\\' || f[i] == ':') {
+            tt_full(f, out);
+            return;
+        }
+    for (m = 0; m < NMOD; m++)
+        if (wm[m].used && SELOF(wm[m].path)) {
+            k = fstrlen(wm[m].path);
+            if (k > i && k < 80 && wm[m].path[k - i - 1] == '\\' &&
+                !fstricmp(wm[m].path + k - i, f)) {
+                fstrncpy(out, wm[m].path, 80);
+                return;
+            }
+        }
+    tt_full(f, out);
+    if (!path_find(out, 0, 0) && path_find(f, s, sizeof(s)))
+        full_path(s, out, 84);
+}
 int tt_addres(LPCSTR f)
 {
     static char p[84];
@@ -1082,7 +1114,7 @@ int tt_addres(LPCSTR f)
     tt_scan();
     if (!fc_sel)
         return -1;
-    tt_full(f, p);
+    tt_wo(f, p);
     l = fstrlen(p);
     fon_cnt = 1;
     if (add_res(p) < 0)
@@ -1096,7 +1128,7 @@ int tt_remres(LPCSTR f)
     int r = -1;
     tt_scan();
     tm_gen++;
-    tt_full(f, p);
+    tt_wo(f, p);
     l = fstrlen(p);
     if (l > 4 && !fstricmp(p + l - 4, ".FOT")) {
         if (fot_ttf(p, t, sizeof(t)))
@@ -1855,13 +1887,13 @@ static int rs_realize(int face, short lfh, BYTE bold)
     r->sel = seg_new(0xC000u);
     r->selsz = 0xC000u;
     if (!r->sel || _llseek(fon_h, bpos, 0) != bpos ||
-        _lread(fon_h, MKFP(r->sel, GC_HEAD), blen) < 118) {
+        _lread(fon_h, MKFP(r->sel, RS_HEAD), blen) < 118) {
         fon_close();
         return -1;
     }
     fon_close();
-    b = (BYTE FAR *)MKFP(r->sel, GC_HEAD);
-    fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
+    b = (BYTE FAR *)MKFP(r->sel, RS_HEAD);
+    fmemset(MKFP(r->sel, 0), 0, RS_HEAD);
     fw = *(WORD FAR *)(b + 83);                 /* fett nachbilden?      */
     bold = tt_rqwt >= fw + 200;
     RS_MB(r) = bold && fw >= 700;
@@ -1875,7 +1907,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
     RS_LFH(r) = (WORD)lfh;
     RS_HK(r) = bk;
     RS_WK(r) = bk > 5 ? 5 : bk;
-    RS_GBASE(r) = GC_HEAD + ((blen + 1) & ~1u);
+    RS_GBASE(r) = RS_HEAD + ((blen + 1) & ~1u);
     r->top = RS_GBASE(r);
     RS_BH(r) = *(WORD FAR *)(b + 88);
     r->m.height = RS_BH(r) * bk;
@@ -1893,7 +1925,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
 /* Zeichen einer Rasterschrift: Spalten zu 8 Punkten -> Zeilen */
 static const BYTE FAR *rs_glyph(struct rfont *r, struct ttg FAR *g, BYTE ch)
 {
-    BYTE FAR *f = (BYTE FAR *)MKFP(r->sel, GC_HEAD);
+    BYTE FAR *f = (BYTE FAR *)MKFP(r->sel, RS_HEAD);
     WORD c = ch, w, h = r->m.height, bh = RS_BH(r), hk = RS_HK(r), wk = RS_WK(r);
     WORD pitch, cols, k, y, sz, x, w0;
     DWORD off;
@@ -1928,7 +1960,7 @@ static const BYTE FAR *rs_glyph(struct rfont *r, struct ttg FAR *g, BYTE ch)
         pitch = (w + 7) >> 3;
         sz = pitch * h;
         if ((DWORD)r->top + sz > 0xC000u) {     /* voll: Zeichen verwerfen */
-            fmemset(MKFP(r->sel, 0), 0, GC_HEAD);
+            fmemset(MKFP(r->sel, 0), 0, RS_HEAD);
             r->top = RS_GBASE(r);
             g->adv = ad; g->ok = 1; g->xo = 0; g->yo = -r->m.asc;
         }
@@ -2518,7 +2550,7 @@ int tt_rsinfo(int i, BYTE FAR *tm, LPCSTR FAR *face)
     const BYTE FAR *b;
     if (!IS_RASTER(r))
         return 0;
-    b = (const BYTE FAR *)MKFP(r->sel, GC_HEAD);
+    b = (const BYTE FAR *)MKFP(r->sel, RS_HEAD);
     *(short FAR *)(tm + 14) = *(const short FAR *)(b + 83) + (r->bold || RS_MB(r) ? 300 : 0);
     tm[19] = b[95]; tm[20] = b[96];
     tm[21] = (BYTE)(b[95] + b[97]); tm[22] = (BYTE)(b[95] + b[98]);
@@ -3047,7 +3079,7 @@ const BYTE FAR *tt_glyph(int ri, BYTE ch, const struct ttg FAR * FAR *gout)
     if (IS_RASTER(r) && (ch < RS_FIRST(r) || ch > RS_LAST(r)) &&
         RS_FIRST(r) + RS_DEF(r) >= 32)          /* Ersatzzeichen der Datei */
         ch = (BYTE)(RS_FIRST(r) + RS_DEF(r));
-    c = ch < 32 ? 0 : ch - 32;
+    c = IS_RASTER(r) ? ch : ch < 32 ? 0 : ch - 32;
     g = (struct ttg FAR *)MKFP(r->sel, c * sizeof(struct ttg));
     *gout = g;
     if (g->ok)

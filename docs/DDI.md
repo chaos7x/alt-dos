@@ -17,7 +17,7 @@ Wechsel auf 7 muss deshalb nichts mehr an einer Schnittstelle zurück.
 
 Wie sich 5.x, 6.x und 7.x den Quelltext eines Kartentreibers teilen
 können, ohne diese Schnittstellen zu ändern: `docs/TREIBERKERN.md`
-(Vorschlag).
+(seit 27.12.2026: RTL8139 und NE2000).
 
 ## Regeln für alle Klassen
 

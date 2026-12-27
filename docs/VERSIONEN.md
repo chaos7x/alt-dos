@@ -211,6 +211,16 @@ gibt er selbst):
   neben der Befehlszeile, Wiedergabe und Aufnahme mit Gravis Ultrasound
   und Sound Blaster 16 (Mitschnitt nach Tonhöhe ausgewertet). Der
   Lesefehler bei XMODEM ist nur gelesen, nicht nachgestellt.
+  Dritter Teil am selben Tag, größere Programme und ältere Rechner:
+  6.7.1 mit der Setup-CD aktualisiert, von sieben Disketten neu
+  eingerichtet, Office 4.3c eingerichtet (Word, Excel, PowerPoint,
+  Excel-Tabelle in Word, Drucken), WordPerfect 6, CorelDRAW 5,
+  PageMaker 5, StarOffice 4 und Lotus 1-2-3 5 (QEMU); 86Box 486 mit
+  Matrox und 4 MB sowie 386SX mit 2 MB. Dabei behoben
+  (`docs/GUI-WIN16.md` „Lotus 1-2-3, StarOffice und PageMaker“): Das
+  Setup von Lotus stürzte ab (seit 6.6, auch in 6.7.1), das von
+  StarOffice löschte Programmdateien, PageMaker startete nicht, eine
+  fehlerhafte DLL konnte beim Entladen die ganze Oberfläche beenden.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im

@@ -278,6 +278,7 @@ int path_find(LPCSTR name, LPSTR out, WORD n)
     char *s, *e;
     int ok = 0;
     WORD i;
+    cd_sync();                                  /* Verzeichnis des Programms */
     for (i = 0; name[i]; i++)
         if (name[i] == '\\' || name[i] == ':')
             break;

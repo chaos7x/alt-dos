@@ -680,8 +680,11 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
             hf = CreateFont(-((pt * 4 + 1) / 3), 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, face);
         if (hf) {
             DWORD bu = gfx_fbase(hf);
-            if (gfx_fh(hf) == FONT_H && LOWORD(bu) == 8) {
-                DeleteObject(hf);               /* nicht verwirklicht    */
+            if (!bu) {                          /* nicht verwirklicht    */
+                /* vorher am Mass 8x16 erkannt - das hat auch MS Sans
+                   Serif 10 fett: der Dialog verlor sie, das Setup von
+                   Lotus 1-2-3 bekam auf WM_GETFONT 0 und brach ab */
+                DeleteObject(hf);
                 hf = 0;
             } else {
                 bux = LOWORD(bu);

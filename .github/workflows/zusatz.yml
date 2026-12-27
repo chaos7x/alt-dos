@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Zusatz-CD bauen und als eigenes Release veroeffentlichen, nur von Hand
+# gestartet (Entscheidung des Nutzers, 27.12.2026). Getrennt von den
+# AT-DOS-Releases, nie "latest". Gibt es das Release schon, bricht der Lauf
+# ab und ueberschreibt nichts. Text in docs/releases/<Tag>.md
+name: Zusatz-CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release, z. B. zusatz-1'
+        required: true
+        default: 'zusatz-1'
+
+permissions:
+  contents: write
+
+jobs:
+  cd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: CD bauen und veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          n=${TAG#zusatz-}
+          case "$TAG" in zusatz-*) ;; *) echo "ungueltiger Name"; exit 1;; esac
+          case "$n" in ''|*[!0-9]*) echo "ungueltiger Name"; exit 1;; esac
+          test -f "docs/releases/$TAG.md"
+          mkdir -p build
+          python3 tools/mkzusatz.py build/atdos-zusatz.iso
+          { cat "docs/releases/$TAG.md"; echo
+            echo "SHA-256 der ISO: \`$(sha256sum build/atdos-zusatz.iso | cut -d' ' -f1)\`"
+          } > build/zusatz.md
+          gh release create "$TAG" build/atdos-zusatz.iso --latest=false \
+            --target "$GITHUB_SHA" \
+            --title "Zusatz-CD $n: freie DOS-Programme" \
+            --notes-file build/zusatz.md

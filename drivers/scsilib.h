@@ -18,7 +18,7 @@
 #include "drvinfo.h"
 #include "cdaudio.h"
 
-#define SCSI_OK     0
+#define SCSI_OK     0                   /* wie chip/scsi.h                */
 #define SCSI_NODEV  1                   /* Auswahl-Zeitueberschreitung    */
 #define SCSI_CHECK  2                   /* Check Condition                */
 #define SCSI_FAIL   3

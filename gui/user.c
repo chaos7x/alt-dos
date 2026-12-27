@@ -3754,6 +3754,11 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
             glogn("  Atom ", OFFOF(cname));
         return 0;
     }
+    /* wie Windows: ohne gueltiges Elternfenster keins. Das neue Fenster
+       bekam sonst womoeglich den Platz des zerstoerten und war sein eigenes
+       Elternfenster - children_move lief endlos (Setup von Lotus 1-2-3) */
+    if (parent && !wptr(parent))
+        return 0;
     for (i = 0; i < ww_top && ww[i].used; i++)
         ;
     if (i >= ww_n && !w_grow())

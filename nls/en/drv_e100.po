@@ -40,9 +40,6 @@ msgstr "  E100.SYS: no valid MAC in the EEPROM\n"
 msgid "  E100.SYS: Karte nimmt die Einstellungen nicht an\n"
 msgstr "  E100.SYS: card rejects the settings\n"
 
-msgid "  E100.SYS: Karte nimmt die MAC nicht an\n"
-msgstr "  E100.SYS: card rejects the MAC\n"
-
 msgid "  E100.SYS: kein Platz für eine weitere Netzwerkkarte\n"
 msgstr "  E100.SYS: no room for another network card\n"
 

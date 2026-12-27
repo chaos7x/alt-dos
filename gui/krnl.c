@@ -45,8 +45,65 @@ void task_yield_to_main(void)
     cur_task = t;
 }
 
+/* Aktuelles Laufwerk und Verzeichnis je Programm wie in der Taskdatenbank
+   von Windows 3.1. Fuer den Kernel ist die ganze Oberflaeche ein Programm
+   mit einem Verzeichnis; wechselte es ein Win16-Programm, galt das fuer
+   alle. Das Setup von StarOffice 4.0 loeschte beim Aufraeumen deshalb seine
+   Dateien im Programmverzeichnis statt in \TEMP (27.12.2026).
+   Umgestellt wird wie bei Windows erst, wenn ein Programm wirklich einen
+   Pfad braucht (cd_sync), nicht bei jedem Taskwechsel; nur Win32-Programme
+   rufen den Kernel aus Ring 3 selbst, dort vorher (task_run). cd_id: Stand
+   des Programms, cd_now: Stand im Kernel - gleich heisst nichts zu tun */
+#define CDLEN 128
+static char __far cd_p[NWT][CDLEN];     /* "C:\DIR", leer = unbekannt    */
+static WORD __far cd_id[NWT];
+static WORD __far cd_now, __far cd_last;
+static char of_cur[FAPI_PATHLEN];        /* auch full_path (DGROUP knapp)  */
+void cd_note(void)
+{
+    int t = own_task();
+    cd_now = ++cd_last ? cd_last : ++cd_last;
+    if (t < 0)
+        return;
+    cd_id[t] = cd_now;
+    cd_p[t][0] = 0;
+    if (!NK_FAILED(DosQCurDir(of_cur)) && of_cur[1] == ':' && fstrlen(of_cur) < CDLEN)
+        fstrncpy(cd_p[t], of_cur, CDLEN);
+}
+static void cd_set(int t)
+{
+    if (t < 0 || cd_id[t] == cd_now || !cd_id[t])
+        return;
+    cd_now = cd_id[t];
+    if (!cd_p[t][0])
+        return;
+    DosSelectDisk(up(cd_p[t][0]) - 'A');
+    if (NK_FAILED(DosQCurDir(of_cur)) || fstricmp(of_cur, cd_p[t])) {
+        fstrncpy(of_cur, cd_p[t], CDLEN);
+        DosChDir(of_cur);
+    }
+}
+void cd_sync(void) { cd_set(own_task()); }
+void cd_new(int t)
+{
+    int me = own_task();
+    if (me < 0) {                       /* von der Oberflaeche selbst     */
+        me = cur_task;
+        cur_task = t;
+        cd_note();
+        cur_task = me;
+        return;
+    }
+    if (!cd_id[me])
+        cd_note();
+    cd_id[t] = cd_id[me];
+    fstrncpy(cd_p[t], cd_p[me], CDLEN);
+}
+
 void task_run(int t)
 {
+    if (w32_task(t))
+        cd_set(PROG(t));
     cur_task = t;
     tsw((WORD FAR *)mainsave, wt[t].ss, wt[t].sp);
     cur_task = -1;
@@ -278,6 +335,7 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     }
     fmemset((void FAR *)&wt[t], 0, sizeof(wt[t]));
     wt[t].used = 1;
+    cd_new(t);
     wt[t].poll = GetTickCount();
     wt[t].hmod = m + HM1;
     fstrncpy(wt[t].name, w->name, 9);
@@ -1667,6 +1725,7 @@ static WORD __far del_gen;              /* zaehlt Loeschen (find)       */
 static WORD f_open(LPCSTR name, WORD mode)
 {
     WORD h;
+    cd_sync();
     if (mode & 3)
         rh_drop();
     fstrncpy(fbuf, name, sizeof(fbuf));
@@ -1753,6 +1812,7 @@ static WORD f_create(LPCSTR name)
 {
     WORD h, l;
     static char __far kurz[FAPI_PATHLEN];
+    cd_sync();
     fstrncpy(fbuf, name, sizeof(fbuf));
     rh_drop();
     if (ln_next)
@@ -1851,19 +1911,32 @@ static int a2o_name(LPCSTR n)
     fbuf[i] = 0;
     return u;
 }
+/* ES bleibt bei diesen Funktionen erhalten wie unter Windows (dort liegt nur
+   ein INT 21h darunter). Der Entpacker im Setup von Lotus 1-2-3 5.0 fuellt
+   nach _lwrite sein Fenster ueber ES weiter; seit f_rw die Handletabelle
+   (hp_sel) anfasst, landeten die ersten Bytes dort statt im Fenster, die
+   Dateien waren beschaedigt und das Setup stuerzte ab (27.12.2026). Ein
+   #pragma aux mit modify wirkt bei __pascal __loadds nicht. */
+extern WORD es_get(void);
+#pragma aux es_get = "mov ax,es" value [ax] modify exact [ax];
+extern void es_set(WORD);
+/* Selektor inzwischen freigegeben (GlobalFree davor): 0 statt #GP */
+#pragma aux es_set = "verr ax" "jz L1" "xor ax,ax" "L1: mov es,ax" parm [ax] modify exact [ax];
 WORD API _lopen(LPCSTR name, WORD mode)
 {
-    WORD h;
+    WORD h, es = es_get();
     if (!a2o_name(name) || NK_FAILED(h = f_open(fbuf, mode)))
         h = f_open(name, mode);
+    es_set(es);
     return NK_FAILED(h) ? 0xFFFF : h;
 }
 WORD API _lcreat(LPCSTR name, WORD attr)
 {
-    WORD h;
+    WORD h, es = es_get();
     (void)attr;
     if (!a2o_name(name) || NK_FAILED(h = f_create(fbuf)))
         h = f_create(name);
+    es_set(es);
     return NK_FAILED(h) ? 0xFFFF : h;
 }
 /* Schliessen; ein mit 5701h gesetztes Datum wird danach eingetragen
@@ -1956,16 +2029,32 @@ WORD API f_shut(WORD h)
 }
 WORD API _lclose(WORD h)
 {
-    if (!h_mine(h))
-        return 0xFFFF;
-    h_close(h);
-    return 0;
+    WORD r = 0xFFFF, es = es_get();
+    if (h_mine(h)) {
+        h_close(h);
+        r = 0;
+    }
+    es_set(es);
+    return r;
 }
 /* DX = Offset des Puffers wie unter Windows (dort bleibt es vom INT 21h
    stehen): der Linker in Borland C++ 3.1 rechnet damit sein Pufferende aus */
-DWORD API _lread(WORD h, LPVOID p, WORD n) { return MAKELONG(f_rw(NK_READ, h, p, n), OFFOF(p)); }
-DWORD API _lwrite(WORD h, LPCSTR p, WORD n) { return MAKELONG(f_rw(NK_WRITE, h, (void FAR *)p, n), OFFOF(p)); }
-DWORD API _llseek(WORD h, DWORD pos, short how) { return f_seek(h, pos, how); }
+static WORD l_rw(WORD fn, WORD h, void FAR *p, WORD n)
+{
+    WORD r, es = es_get();
+    r = f_rw(fn, h, p, n);
+    es_set(es);
+    return r;
+}
+DWORD API _lread(WORD h, LPVOID p, WORD n) { return MAKELONG(l_rw(NK_READ, h, p, n), OFFOF(p)); }
+DWORD API _lwrite(WORD h, LPCSTR p, WORD n) { return MAKELONG(l_rw(NK_WRITE, h, (void FAR *)p, n), OFFOF(p)); }
+DWORD API _llseek(WORD h, DWORD pos, short how)
+{
+    WORD es = es_get();
+    pos = f_seek(h, pos, how);
+    es_set(es);
+    return pos;
+}
 
 /* voller Pfad wie Windows (OFSTRUCT.szPathName) */
 static WORD derr(WORD f);
@@ -1985,13 +2074,13 @@ void f_mkdir(LPCSTR p)
     if (!NK_FAILED(DosMkDir(fbuf)) && w16_on)
         fsc(0x3900, fbuf);
 }
-static char of_cur[FAPI_PATHLEN];
 void full_path(LPCSTR n, LPSTR out, WORD max)
 {
     WORD k = 0;
     if (n[0] && n[1] == ':' && n[2] == '\\') {
         fstrncpy(out, n, max);
     } else {
+        cd_sync();
         if (n[0] && n[1] == ':') {
             if (NK_FAILED(DosQCurDirD(up(n[0]) - 'A', of_cur))) {
                 of_cur[0] = up(n[0]); of_cur[1] = ':'; of_cur[2] = '\\'; of_cur[3] = 0;
@@ -2478,6 +2567,7 @@ static void dos_int1(void FAR *rv)
     BYTE ah = r->ax >> 8;
     WORD x;
     static WORD dt[2];
+    cd_sync();
     if (r->n != 0x21) {
         if (r->n == 0x2F && r->ax == 0x1600) {  /* Enhanced Mode? nein */
             r->ax &= 0xFF00;
@@ -2627,6 +2717,7 @@ static void dos_int1(void FAR *rv)
         return;
     case 0x0E:
         DosSelectDisk(r->dx & 0xFF);
+        cd_note();
         r->ax = (r->ax & 0xFF00) | 26;
         return;
     case 0x1A:
@@ -2646,7 +2737,7 @@ static void dos_int1(void FAR *rv)
     case 0x3B:
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
         x = DosChDir(fbuf);
-        if (NK_FAILED(x)) err(r, 3); else ok(r);
+        if (NK_FAILED(x)) err(r, 3); else { cd_note(); ok(r); }
         return;
     case 0x47: {
         char FAR *d = MKFP(r->ds, r->si);
@@ -2975,6 +3066,13 @@ static const char __far xc_fmtg[] =
 static const char __far xc_log[] = "Schutzverletzung, Task ";
 static const char __far xc_gui[] = "Oberfl\xE4" "che";
 void gdi_xreset(void);
+/* WEP aus der Hauptschleife: Rueckweg bei einer Ausnahme (lib_wep) */
+extern void __far __cdecl Catch(void);
+extern void __far __cdecl Throw(void);
+#define CATCH(b)    ((WORD (__far __pascal *)(WORD FAR *))Catch)(b)
+#define THROW(b, v) ((void (__far __pascal *)(WORD FAR *, WORD))Throw)(b, v)
+static WORD __far wep_buf[9];
+static BYTE __far wep_on;
 short APIC _wsprintf(LPSTR out, LPCSTR fmt, ...);
 void xc_arm(void)
 {
@@ -3015,6 +3113,12 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
     if (i->thread || t < 0 || !wt[t].used || wt[t].state == WT_DEAD) {
         _wsprintf(xc_msg, xc_fmtg, i->vec, i->cs, i->ip, i->err, t, i->thread);
         glogs("", xc_msg);
+        if (wep_on && t < 0 && !i->thread) {    /* WEP einer DLL (lib_wep)  */
+            xc_stack(i);
+            xc_msg[0] = 0;                      /* kein Meldungsfenster     */
+            xc_arm();
+            THROW(wep_buf, 1);
+        }
         gdi_done();
         fstrncpy(fbuf, xc_msg, sizeof(fbuf));
         puts(fbuf);
@@ -3104,6 +3208,7 @@ WORD API LoadLibrary(LPCSTR name)
 {
     static char b[16];
     int m;
+    cd_sync();
     mod_base(name, b, sizeof(b));
     if (exp_olemod(b))          /* neu nachsehen: Das Setup von Access 2.0  */
         exp_rescan();           /* hat Microsofts OLE 2 gerade erst kopiert */
@@ -3202,7 +3307,18 @@ void lib_wep(int m)
         static WORD wa[1];
         ds = wm[m].autodata ? wm[m].seg[wm[m].autodata - 1].sel : 0;
         wa[0] = 0;                              /* WEP_FREE_DLL         */
-        call16(wep, ds, 1, wa);
+        /* Aus der Hauptschleife (Programm schon beendet) riss ein Fehler
+           im WEP die ganze Oberflaeche mit: LCOMSTF.DLL aus dem Setup von
+           Lotus 1-2-3 liest dort einen Block, den LSIRUN schon frei-
+           gegeben hat. Jetzt faengt gui_xcpt ihn ab, weiter mit w16_free */
+        if (cur_task < 0 && !wep_on) {
+            if (!CATCH(wep_buf)) {
+                wep_on = 1;
+                call16(wep, ds, 1, wa);
+            }
+            wep_on = 0;
+        } else
+            call16(wep, ds, 1, wa);
     }
 }
 void lib_release(int m)
@@ -3289,6 +3405,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
     short i = 0, dot = 0;
+    cd_sync();
     while (*cmd == ' ')
         cmd++;
     for (a = cmd; *a && *a != ' ' && i < FAPI_PATHLEN - 5; a++) {
@@ -3409,6 +3526,7 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
 {
     LPCSTR c;
     WORD i;
+    cd_sync();
     if (dir && *dir) {
         for (i = 0; dir[i] && i < sizeof(fbuf) - 1; i++)
             fbuf[i] = dir[i];
@@ -3416,6 +3534,7 @@ WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir)
         AnsiToOem(fbuf, fbuf);
         if (!NK_FAILED(DosChDir(fbuf)) && fbuf[1] == ':')
             DosSelectDisk(up(fbuf[0]) - 'A');
+        cd_note();
     }
     i = shell_doc(cmd, &c);                     /* Dokument (user2.c)    */
     if (i == 31)

@@ -375,6 +375,7 @@ int w32_load(int t, LPCSTR path, LPCSTR args, WORD show)
     st[4] = OFFOF((void FAR *)w32_main);
     st[5] = SELOF((void FAR *)w32_main);
     wt[t].used = 1;
+    cd_new(t);
     wt[t].poll = GetTickCount();
     wt[t].hinst = wt[t].ss = env;
     wt[t].sp = 0xFFE0;

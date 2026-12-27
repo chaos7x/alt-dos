@@ -7382,8 +7382,8 @@ DWORD gfx_fbase(HGDIOBJ f)
     int t = ctl_tt(f);
     const struct ttm FAR *m;
     WORD w, a, h;
-    if (t < 0)
-        return MAKELONG(8, 16);
+    if (t < 0)                                  /* nicht verwirklicht    */
+        return 0;
     m = tt_metrics(t);
     a = m->avgw;
     h = m->height;

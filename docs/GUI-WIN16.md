@@ -6297,3 +6297,51 @@ mit Hook, Listeninhalt, Auswahl, Elementdaten) und so nachgebaut:
   Einträge haben die Farben der Systemsteuerung.
 - Gewollt anders: Windows führt die Namen groß und zeichnet sie klein, hier
   stehen sie schon klein in der Liste; der Datenträgername fehlt.
+
+## Lotus 1-2-3, StarOffice und PageMaker beim Betatest (27.12.2026, 6.8)
+
+Beim Betatest der 6.8 liefen drei Prüfsteine nicht mehr oder nicht
+richtig, die früher gegangen waren. Alle Funde in `gui/`:
+
+- **ES nach `_lwrite` & Co.** (`gui/krnl.c` `es_get`/`es_set`): Unter
+  Windows liegt unter `_lopen`, `_lcreat`, `_lclose`, `_lread`, `_lwrite`
+  und `_llseek` nur ein INT 21h, ES bleibt stehen. Der Entpacker im Setup
+  von Lotus 1-2-3 5.0 füllt danach sein Fenster über ES weiter. Seit die
+  Handletabelle fern liegt (9e33b74d, 15.12.2026, also auch in 6.6 und
+  6.7), waren die ausgepackten Dateien ab 26.624 Byte beschädigt, das
+  Setup endete mit einer Schutzverletzung.
+- **Ungültiges Elternfenster** (`cw_body`): `CreateWindow` legt dann wie
+  Windows kein Fenster an. Vorher konnte das neue Fenster den Platz des
+  zerstörten bekommen und war sein eigenes Elternfenster, `children_move`
+  lief endlos.
+- **Schrift eines Dialogs** (`gfx_fbase`): „nicht verwirklicht“ wurde am
+  Maß 8×16 erkannt. Das hat auch MS Sans Serif 10 Punkt fett. Der Dialog
+  verlor sie, `WM_GETFONT` lieferte 0, und das Lotus-Setup zerstörte
+  darauf sein eigenes Hauptfenster.
+- **Fehler im `WEP` einer DLL** (`lib_wep`, `gui_xcpt`): Die DLLs eines
+  beendeten Programms entlädt die Hauptschleife. LCOMSTF.DLL (Lotus)
+  liest im `WEP` einen Block, den das Programm schon freigegeben hat; das
+  beendete die ganze Oberfläche. Jetzt kehrt die Ausnahme über
+  `Catch`/`Throw` nach `lib_wep` zurück, die DLL wird entladen, der
+  Fehler steht im GUI.LOG.
+- **Aktuelles Verzeichnis je Programm** (`cd_sync`, `cd_note`, `cd_new`):
+  Windows führt es in der Taskdatenbank. Bei uns galt ein Wechsel für alle
+  Win16-Programme. Das Setup von StarOffice 4.0 löschte beim Aufräumen
+  deshalb sechs Dateien im Programmverzeichnis statt in `\TEMP`; das
+  Programm startete danach nicht. Umgestellt wird erst, wenn ein Programm
+  einen Pfad braucht. Win32-Programme rufen den Kernel selbst auf, dort
+  stellt `task_run` um. Regel: Wer in `gui/` für ein Programm Laufwerk
+  oder Verzeichnis liest, ruft vorher `cd_sync()`, wer es wechselt,
+  danach `cd_note()`.
+- **`AddFontResource` mit bloßem Namen** (`gui/ttf.c` `tt_wo`): PM5.EXE lädt
+  die Symbolschriften von PageMaker 5 als Module vor, PM5APP nennt nur
+  noch `ALDFONTE.FON`. Wie Windows zählt jetzt zuerst ein geladenes Modul
+  dieses Dateinamens, dann das SYSTEM-Verzeichnis, dann der Suchweg für
+  Module. Vorher: „Unable to load icon DLL for this screen“.
+- **Zeichen 0 bis 31 in Rasterschriften** (`RS_HEAD`): Sie teilten sich
+  einen Platz, der Werkzeugkasten von PageMaker zeigte achtmal den Pfeil.
+
+Geprüft in QEMU: Lotus-Setup von CD bis „Install Complete“ samt Gruppen,
+StarOffice-Setup und Start des Programms, PageMaker mit leerer Seite,
+Win16-Testreihe 0 ungeklärt. Das Lotus-Setup fragt am Ende nach
+`C:\AUTOEXEC.BAT`; fehlt die Datei, „No“ wählen.

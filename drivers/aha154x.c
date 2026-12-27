@@ -3,159 +3,54 @@
  * AHA154X.SYS - Adaptec AHA-1540/1542 (ISA, Busmaster), auch BusLogic im
  *               154x-Modus und AHA-174x im Standard-Modus
  *
- * Mailbox-Schnittstelle mit 24-Bit-Adressen: Der Treiber legt Mailboxen
- * und Befehlsbloecke (CCB) im eigenen Datensegment ab und gibt der Karte
- * deren physische Adressen. Die Karte holt sich alles per Busmaster-DMA
- * selbst, auch die Daten. Fertig ist ein Befehl, wenn die Karte die
- * Eingangs-Mailbox beschrieben hat. Darauf wartet der Task schlafend
- * (DevHlp ProcBlock), andere laufen weiter; der Interrupt der Karte (IRQ
- * aus der Konfiguration, Befehl 0Bh) weckt ihn. Bleibt der Interrupt aus,
- * obwohl die Mailbox voll ist (Frist 2 Takte), zaehlt das als Fehltreffer;
- * nach dreien wird wieder abgefragt. /NOIRQ schaltet den Interrupt ab.
+ * Die Karte selbst kennt chip/aha154x.h (docs/TREIBERKERN.md), hier stehen
+ * Suche, Warten, SCSI-Befehle und Meldungen. Auf die Karte wartet der Task
+ * schlafend (DevHlp ProcBlock), andere laufen weiter; der Interrupt der
+ * Karte weckt ihn. Bleibt der Interrupt aus, obwohl die Mailbox voll ist
+ * (Frist 2 Takte), zaehlt das als Fehltreffer; nach dreien wird wieder
+ * abgefragt. /NOIRQ schaltet den Interrupt ab. Laeuft ein Befehl in die
+ * Frist, setzt der Treiber die Karte zurueck (seit 6.8) - sonst schriebe
+ * sie spaeter in den Befehlsblock des naechsten.
  *
- * Erkennung: Die ueblichen Adressen werden der Reihe nach nur gelesen.
- * Bei einem Adaptec sind im Interrupt-Register (Basis+2) die Bits 4-6
- * immer 0; ein unbelegter Port oder ein MPU-401 (330h!) liefert dort FFh.
- * Erst wenn das passt, bekommt die Karte einen Reset.
+ * Erkennung: Die ueblichen Adressen werden der Reihe nach nur gelesen
+ * (x5_look), erst wenn das passt, bekommt die Karte einen Reset.
  */
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#ifndef CDA_MAX
+#define CDA_MAX     2048                /* 5.x                          */
+#endif
 
-/* Register */
-#define CTRL(b)     (b)             /* schreiben: Steuerung             */
-#define STAT(b)     (b)             /* lesen: Status                    */
-#define DATA(b)     ((b) + 1)       /* Befehl/Daten                     */
-#define INTR(b)     ((b) + 2)       /* lesen: Interrupt-Flags           */
-
-#define C_SRST      0x40            /* Soft-Reset                       */
-#define C_IRST      0x20            /* Interrupt quittieren             */
-#define S_STST      0x80            /* Selbsttest laeuft                */
-#define S_DIAGF     0x40            /* Diagnose fehlgeschlagen          */
-#define S_INIT      0x20            /* Mailbox-Initialisierung noetig   */
-#define S_IDLE      0x10
-#define S_CDF       0x08            /* Befehls-/Datenregister voll      */
-#define S_DF        0x04            /* Daten fuer uns bereit            */
-#define S_INVDCMD   0x01            /* ungueltiger Befehl               */
-#define I_HACC      0x04            /* Befehl abgeschlossen             */
-#define I_INTV      0x80            /* irgendein Interrupt steht an     */
-
-#define CMD_MBINIT      0x01
-#define CMD_START       0x02
-#define CMD_INQUIRY     0x04            /* Board-ID, Optionen, Firmware */
-#define CMD_CONFIG      0x0B
-#define CMD_BLMODEL     0x8B            /* nur BusLogic: Modellnummer    */
-#define CMD_EXTBIOS     0x28
-#define CMD_MBENABLE    0x29
-
-struct mbox { unsigned char status, addr[3]; };
-
-struct ccb {
-    unsigned char op, idlun, cdblen, rsalen;
-    unsigned char datalen[3], dataptr[3], linkptr[3];
-    unsigned char linkid, hastat, tarstat, rsv[2];
-    unsigned char cdb[12];
-    unsigned char sense[14];
-};
+#define HW_ITEXT                        /* Auskunft nur beim Start       */
+#include "chip/aha154x.h"
 
 static const unsigned ports[] = { 0x330, 0x334, 0x230, 0x234, 0x130, 0x134 };
 
-static unsigned base;
-static unsigned long lin;               /* lineare Basis dieses Treibers */
-static volatile struct mbox mb[2];      /* [0] ausgehend, [1] eingehend  */
-static struct ccb ccb;
+static struct aha card;
+static struct ah_mem mem;               /* CCB und Mailboxen, im DS      */
+static struct scsi_req req;
 static unsigned char target[DRV_MAXUNITS];
 static unsigned bsz[DRV_MAXUNITS];      /* 512 Platte, 2048 CD-ROM      */
 static unsigned char rem[DRV_MAXUNITS]; /* Wechselplatte (INQUIRY RMB)  */
 static unsigned char chg[DRV_MAXUNITS]; /* Unit Attention gesehen       */
 static unsigned nunits;
 static char line[128];                  /* 80 war bei IDE.SYS zu knapp  */
-static unsigned irq;                    /* 0 = keiner                    */
 static unsigned char irq_on, miss;
 static unsigned char dmach = 0xFF;      /* ISA-DMA (DRV_INFO)           */
 #define IRQ_WAIT    2                   /* Takte bis zum Blick auf die Mailbox */
 #define EV_MBOX     1
 static unsigned char cdb[12];
 
-static void put3(unsigned char *d, unsigned long v)    /* big endian */
+static int reset(void)                  /* 0 = ok, setzt auch den Bus zurueck */
 {
-    d[0] = (unsigned char)(v >> 16);
-    d[1] = (unsigned char)(v >> 8);
-    d[2] = (unsigned char)v;
-}
-
-static unsigned long phys(const void *p)
-{
-    return lin + (unsigned)p;
-}
-
-/* ---- Befehle an die Karte ---------------------------------------------- */
-static int cmd_out(unsigned char b)
-{
-    unsigned start = ticks();
-    while (inp(STAT(base)) & S_CDF)
-        if ((unsigned)(ticks() - start) > 100)
-            return -1;
-    outp(DATA(base), b);
-    return 0;
-}
-
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int data_in(void)
-{
-    unsigned start = ticks();
-    while (!(inp(STAT(base)) & S_DF))
-        if ((unsigned)(ticks() - start) > 100)
-            return -1;
-    return inp(DATA(base));
-}
-#pragma code_seg("_TEXT", "CODE")
-
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int cmd_done(void)
-{
-    unsigned start = ticks();
-    while (!(inp(INTR(base)) & I_HACC))
-        if ((unsigned)(ticks() - start) > 100)
-            return -1;
-    outp(CTRL(base), C_IRST);
-    return (inp(STAT(base)) & S_INVDCMD) ? -1 : 0;
-}
-#pragma code_seg("_TEXT", "CODE")
-
-/* Lesen: passt das Register-Muster zu einem Adaptec? */
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int looks_like_aha(unsigned b)
-{
-    unsigned char s = inp(STAT(b)), i = inp(INTR(b));
-    if (s == 0xFF || i == 0xFF)
-        return 0;
-    if (i & 0x70)                       /* reservierte Bits immer 0     */
-        return 0;
-    if (s & 0x02)                       /* reserviertes Statusbit       */
-        return 0;
-    return 1;
-}
-#pragma code_seg("_TEXT", "CODE")
-
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int reset(void)
-{
-    unsigned start;
-    outp(CTRL(base), C_SRST);
-    start = ticks();
-    for (;;) {
-        unsigned char s = inp(STAT(base));
-        if (!(s & S_STST) && (s & (S_IDLE | S_INIT)) == (S_IDLE | S_INIT)) {
-            if (s & S_DIAGF)
-                return -1;
-            return 0;
-        }
+    unsigned start = ticks(), k;
+    x5_reset(&card.p);
+    while ((k = x5_ready(&card.p)) == 0)
         if ((unsigned)(ticks() - start) > 300)
             return -1;
-    }
+    return k == 1 ? 0 : -1;
 }
-#pragma code_seg("_TEXT", "CODE")
 
 /* ---- Interrupt -------------------------------------------------------- */
 /* Quittieren (IRST), sonst bleibt die ISA-Leitung oben und kein weiterer
@@ -163,10 +58,8 @@ static int reset(void)
 static void aha_irq(unsigned n)
 {
     (void)n;
-    if (inp(INTR(base)) & I_INTV) {
-        outp(CTRL(base), C_IRST);
+    if (x5_irq(&card.p))
         proc_run(EV_MBOX);
-    }
 }
 
 /* bis die Karte die Eingangs-Mailbox beschrieben hat; 0 = ok */
@@ -174,166 +67,81 @@ static int wait_mbox(unsigned t)
 {
     unsigned start = ticks(), r;
 
-    while (mb[1].status == 0) {
+    while (mem.in.code == 0) {
         if ((unsigned)(ticks() - start) > t)
             return -1;
         if (!irq_on)
             continue;
         cli();
-        if (mb[1].status) {
+        if (mem.in.code) {
             sti();
             break;
         }
         r = proc_block(EV_MBOX, IRQ_WAIT);
         if (r == 0)
             miss = 0;
-        else if (mb[1].status && ++miss >= 3) {     /* fertig ohne Interrupt */
+        else if (mem.in.code && ++miss >= 3) {     /* fertig ohne Interrupt */
             irq_on = 0;
-            unset_irq(irq);
+            unset_irq(card.p.irq);
             dputs("AHA154X.SYS: Interrupt bleibt aus, Abfragebetrieb\n");
         }
     }
     return 0;
 }
 
-/* ---- Welche Karte? ------------------------------------------------------
-   Die Board-ID (Befehl 04h) unterscheidet Adaptec und BusLogic nicht: der
-   AHA-1542B meldet 'A', die BusLogic-Karten im Adaptec-Modus ebenfalls.
-   Befehl 8Bh (Modellnummer, ein Laengenbyte) kennt nur BusLogic - ein
-   Adaptec lehnt ihn sofort ab (HACC + ungueltig). Dann darf das Laengen-
-   byte nicht mehr folgen, sonst gilt es als naechster Befehl. */
-static char model[40];
-
-/* ein Byte als Antwort auf Befehl c (ohne Parameter); -1 = keins */
+/* ---- Welche Karte? ---------------------------------------------------- */
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int ask1(unsigned char c)
+static char *identify(char *p)
 {
-    int v;
-    if (cmd_out(c))
-        return -1;
-    v = data_in();
-    cmd_done();
-    return v;
-}
-#pragma code_seg("_TEXT", "CODE")
-
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static void identify(void)
-{
-    unsigned start, i;
-    int c, id = 0, fw1 = 0, fw2 = 0, bl = 0;
-    char *p = model;
-
-    /* BusLogic? */
-    if (cmd_out(CMD_BLMODEL) == 0) {
-        start = ticks();
-        while ((unsigned)(ticks() - start) < 5 && !(inp(INTR(base)) & I_HACC))
-            ;
-        if (inp(INTR(base)) & I_HACC) {
-            outp(CTRL(base), C_IRST);   /* abgelehnt: kein BusLogic      */
-        } else if (cmd_out(4) == 0) {
-            bl = 1;
-            p = scat(model, "BusLogic BT-");
-            for (i = 0; i < 4; i++) {
-                c = data_in();
-                if (c < 0)
-                    break;
-                if (c > ' ' && c < 127)
-                    *p++ = (char)c;
-            }
-            *p = 0;
-            cmd_done();
-            /* leer (86Box nimmt das Modell aus dem NVRAM der Karte) */
-            if (p == model + 12)
-                p = scat(model, "BusLogic BT-54x");
-        }
-    }
-    /* Board-ID und Firmware (Adaptec: Modell aus der Board-ID) */
-    if (cmd_out(CMD_INQUIRY) == 0) {
-        id = data_in();
-        data_in();
-        fw1 = data_in();
-        fw2 = data_in();
-        cmd_done();
-    }
-    if (bl) {
-        if (fw1 >= '0' && fw1 <= '9' && fw2 >= '0' && fw2 <= '9') {
-            p = scat(p, ", Firmware ");
-            *p++ = (char)fw1;
-            *p++ = '.';
-            *p++ = (char)fw2;
-            c = ask1(0x84);             /* zweite Nebenziffer            */
-            if (c >= '0' && c <= '9')
-                *p++ = (char)c;
-            c = ask1(0x85);             /* Buchstabe, falls vorhanden    */
-            if (c > ' ' && c < 127)
-                *p++ = (char)c;
-            *p = 0;
-        }
-        return;
-    }
-    scat(model, id == 'A' ? "Adaptec AHA-1540/1542A/B" :
-                id == 'D' ? "Adaptec AHA-1542C" :
-                id == 'E' ? "Adaptec AHA-1542CF" :
-                id == 'F' ? "Adaptec AHA-1542CP" : "Adaptec 154x");
+    unsigned i = card.p.board;
+    if (!card.p.bl)
+        return scat(p, i == 'A' ? "Adaptec AHA-1540/1542A/B" :
+                       i == 'D' ? "Adaptec AHA-1542C" :
+                       i == 'E' ? "Adaptec AHA-1542CF" :
+                       i == 'F' ? "Adaptec AHA-1542CP" : "Adaptec 154x");
+    p = scat(p, "BusLogic BT-");
+    p = scat(p, card.p.model[0] ? card.p.model : "54x");   /* NVRAM leer */
+    p = scat(p, ", Firmware ");
+    *p++ = card.p.fw[0];
+    *p++ = '.';
+    return scat(p, card.p.fw + 1);
 }
 #pragma code_seg("_TEXT", "CODE")
 
 /* ---- SCSI-Befehl ausfuehren -------------------------------------------- */
-#define SCSI_OK     0
-#define SCSI_NODEV  1               /* Auswahl-Zeitueberschreitung      */
-#define SCSI_CHECK  2               /* Check Condition (z. B. Unit Attention) */
-#define SCSI_FAIL   3
-
 static unsigned last_sense;             /* Sense Key << 8 | ASC (Check Condition) */
 
-/* dir: 08h Daten zum Rechner (Lesen), 10h zum Geraet (Schreiben) */
 static int scsi_dir(unsigned id, unsigned len, unsigned long buf, unsigned cdblen,
                     unsigned char dir)
 {
     unsigned i;
-    unsigned char st;
 
-    ccb.op = 0;                             /* SCSI-Initiator           */
-    ccb.idlun = (unsigned char)((id << 5) | dir);   /* Richtung         */
-    ccb.cdblen = (unsigned char)cdblen;
-    ccb.rsalen = sizeof(ccb.sense);
-    put3(ccb.datalen, len);
-    put3(ccb.dataptr, buf);
-    put3(ccb.linkptr, 0);
-    ccb.linkid = ccb.hastat = ccb.tarstat = 0;
+    req.id = (unsigned char)id;
+    req.cdblen = (unsigned char)cdblen;
+    req.dir = len ? dir : SCSI_NONE;
+    req.ns = len ? 1 : 0;
+    req.seg[0].phys = buf;
+    req.seg[0].len = len;
     for (i = 0; i < 12; i++)
-        ccb.cdb[i] = i < cdblen ? cdb[i] : 0;
-
-    mb[1].status = 0;
-    put3((unsigned char *)mb[0].addr, phys(&ccb));
-    mb[0].status = 1;                       /* Befehl starten           */
-    if (cmd_out(CMD_START))
+        req.cdb[i] = cdb[i];
+    ah_go(&card, &req);
+    if (wait_mbox(nunits ? 1000 : 300)) {   /* Laufwerk laeuft vielleicht an */
+        reset();
+        ah_setup(&card);
+        delay(50);
         return SCSI_FAIL;
-
-    if (wait_mbox(300))
-        return SCSI_FAIL;
-    st = mb[1].status;
-    mb[1].status = 0;
-    outp(CTRL(base), C_IRST);
-
-    if (ccb.hastat == 0x11)
-        return SCSI_NODEV;
-    if (st == 1 && ccb.hastat == 0 && ccb.tarstat == 0)
-        return SCSI_OK;
-    if (ccb.tarstat == 2) {
-        /* Auto-Sense: der Adapter legt die Daten direkt hinter die CDB
-           (Offset 18 + cdblen), nicht an den Anfang von ccb.sense */
-        unsigned char *sd = ccb.cdb + cdblen;
-        last_sense = ((sd[2] & 0x0F) << 8) | sd[12];
-        return SCSI_CHECK;
     }
-    return SCSI_FAIL;
+    ah_done(&card, &req);
+    if (!irq_on)
+        x5_irq(&card.p);
+    if (req.rc == SCSI_CHECK)
+        last_sense = (unsigned)req.key << 8 | req.asc;
+    return req.rc;
 }
 
 static int scsi(unsigned id, unsigned len, unsigned long buf, unsigned cdblen)
 {
-    return scsi_dir(id, len, buf, cdblen, 0x08);
+    return scsi_dir(id, len, buf, cdblen, SCSI_IN);
 }
 
 static void cdb6(unsigned char op, unsigned char alloc)
@@ -367,85 +175,45 @@ static void init(void)
     unsigned char __far *buf = MK_FP(r->buf_sel, r->buf_off);
     unsigned i, id, host, n = 0;
     int k;
-    unsigned char dma, lock, irqs;
+    unsigned char dma;
     char *p;
 
-    lin = r->base;
+    card.mem = &mem;
+    card.phys = r->base + (unsigned)&mem;
     r->units = 0;
-    base = 0;
-    for (i = 0; i < sizeof(ports) / sizeof(ports[0]); i++)
-        if (looks_like_aha(ports[i])) {
-            if (claim(RES_IO, ports[i], 4) == 1)
-                continue;               /* gehoert schon BUSLOGIC.SYS   */
-            base = ports[i];
-            if (reset() == 0)
-                break;
-            base = 0;
-        }
-    if (!base) {
+    for (i = 0; i < sizeof(ports) / sizeof(ports[0]); i++) {
+        card.p.io = ports[i];
+        if (!x5_look(&card.p) || claim(RES_IO, card.p.io, 4) == 1)
+            continue;                   /* gehoert schon BUSLOGIC.SYS   */
+        if (reset() == 0)
+            break;
+    }
+    if (i == sizeof(ports) / sizeof(ports[0])) {
         r->status = DRV_ERR_NODEV;
         return;
     }
 
-    identify();
-
-    /* Konfiguration: DMA-Kanal, IRQ, eigene SCSI-ID */
-    cmd_out(CMD_CONFIG);
-    dma = (unsigned char)data_in();
+    x5_info(&card.p);
+    dma = card.p.dma;
+    host = card.p.host & 7;
     for (k = 0; k < 8; k++)
         if (dma & (1 << k))
             dmach = (unsigned char)k;
-    irqs = (unsigned char)data_in();        /* Bit 0-3: IRQ 9-12, 5/6: 14/15 */
-    host = data_in() & 7;
-    cmd_done();
-    irq = 0;
-    for (k = 0; k < 7 && !irq; k++)
-        if (irqs & (1 << k))
-            irq = k < 4 ? 9 + k : k == 5 ? 14 : k == 6 ? 15 : 0;
-
-    /* 154xC/CF: Mailbox ggf. entsperren (bei erweiterter BIOS-Uebersetzung) */
-    cmd_out(CMD_EXTBIOS);
-    data_in();
-    lock = (unsigned char)data_in();
-    if (cmd_done() == 0 && lock) {
-        cmd_out(CMD_MBENABLE);
-        cmd_out(0);
-        cmd_out(lock);
-        cmd_done();
-    }
-
-    /* Busmaster: DMA-Kanal am zweiten Controller auf Kaskade schalten */
-    for (k = 5; k <= 7; k++)
-        if (dma & (1 << k)) {
-            outp(0xD6, (unsigned char)(0xC0 | (k - 4)));
-            outp(0xD4, (unsigned char)(k - 4));
-        }
-
-    /* eine Mailbox je Richtung */
-    mb[0].status = mb[1].status = 0;
-    cmd_out(CMD_MBINIT);
-    cmd_out(1);
-    {
-        static unsigned char a[3];
-        put3(a, phys((void *)mb));
-        cmd_out(a[0]); cmd_out(a[1]); cmd_out(a[2]);
-    }
-    if (cmd_done()) {
+    if (!ah_setup(&card)) {
         dputs("  AHA154X: Mailbox-Initialisierung fehlgeschlagen\n");
         r->status = DRV_ERR_NODEV;
         return;
     }
 
-    p = scat(line, "  ");
-    p = scat(p, model);
+    p = identify(scat(line, "  "));
     p = scat(p, " an Port ");
-    *p++ = (char)('0' + (base >> 8));
-    *p++ = (char)("0123456789ABCDEF"[(base >> 4) & 15]);
-    *p++ = (char)("0123456789ABCDEF"[base & 15]);
+    *p++ = (char)('0' + (card.p.io >> 8));
+    *p++ = (char)("0123456789ABCDEF"[(card.p.io >> 4) & 15]);
+    *p++ = (char)("0123456789ABCDEF"[card.p.io & 15]);
     p = scat(p, "h, ");
-    if (irq) {
+    if (card.p.irq) {
         p = scat(p, "IRQ ");
-        p = udec(p, irq);
+        p = udec(p, card.p.irq);
         p = scat(p, ", ");
     }
     p = scat(p, "DMA ");
@@ -456,7 +224,7 @@ static void init(void)
         }
     scat(p, "\n");
     dputs(line);
-    claim(RES_IO, base, 4);
+    claim(RES_IO, card.p.io, 4);
 
     for (id = 0; id < 8; id++) {
         if (id == host)
@@ -520,12 +288,12 @@ static void init(void)
     /* Interrupt erst nach der Erkennung (die fragt ab) */
     irq_on = 0;
     miss = 0;
-    if (n && irq && !has_opt(r->args, "/NOIRQ")) {
-        if (set_irq(irq, aha_irq) == 0)
+    if (n && card.p.irq && !has_opt(r->args, "/NOIRQ")) {
+        if (set_irq(card.p.irq, aha_irq) == 0)
             irq_on = 1;
         else {
             p = scat(line, "  AHA154X: IRQ ");
-            p = udec(p, irq);
+            p = udec(p, card.p.irq);
             scat(p, " belegt, Abfragebetrieb\n");
             dputs(line);
         }
@@ -548,11 +316,11 @@ static void report(int write, unsigned u, unsigned long l, int rc, int t)
     p = scat(p, "h, ");
     p = scat(p, rc == SCSI_NODEV ? "Ger\x84t antwortet nicht" :
                 rc == SCSI_CHECK ? "Check Condition" :
-                ccb.hastat == 0 && ccb.tarstat == 0 ? "Zeit\x81" "berschreitung" : "Fehler");
+                mem.ccb.hstat == 0 && mem.ccb.tstat == 0 ? "Zeit\x81" "berschreitung" : "Fehler");
     p = scat(p, ", Host ");
-    p = hex(p, ccb.hastat, 2);
+    p = hex(p, mem.ccb.hstat, 2);
     p = scat(p, "h, Ziel ");
-    p = hex(p, ccb.tarstat, 2);
+    p = hex(p, mem.ccb.tstat, 2);
     p = scat(p, "h, Versuch ");
     p = udec(p, (unsigned)t + 1);
     scat(p, irq_on ? ", IRQ\n" : ", Abfrage\n");
@@ -586,7 +354,7 @@ static void xfer(int write)
             return;
         }
         cdb[8] = (unsigned char)n;
-        rc = scsi_dir(target[r->unit], n * bsz[r->unit], r->buf_phys, 10, write ? 0x10 : 0x08);
+        rc = scsi_dir(target[r->unit], n * bsz[r->unit], r->buf_phys, 10, write ? SCSI_OUT : SCSI_IN);
         if (rc == SCSI_OK) {
             r->status = DRV_OK;
             return;
@@ -722,7 +490,7 @@ static void flush(void)
         for (i = 0; i < 12; i++)
             cdb[i] = 0;
         cdb[0] = 0x35;
-        scsi_dir(target[u], 0, 0, 10, 0x18);    /* 18h: keine Daten     */
+        scsi_dir(target[u], 0, 0, 10, SCSI_NONE);
     }
     r->status = DRV_OK;
 }
@@ -734,8 +502,8 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISK, DRVB_ISA, (irq_on ? DRVF_IRQ : 0) | DRVF_DMA |
-                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "Adaptec AHA-154x (SCSI)", base,
-                     irq_on ? irq : 0, dmach, 0xFFFF);
+                     DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | DRVF_DEINIT, "Adaptec AHA-154x (SCSI)", card.p.io,
+                     irq_on ? card.p.irq : 0, dmach, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
@@ -760,7 +528,7 @@ void strategy(void)
         eject();
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: nichts laeuft mehr */
-        outp(CTRL(base), C_IRST);       /* (ein Auftrag zur Zeit), Leitung
+        x5_irq(&card.p);                /* (ein Auftrag zur Zeit), Leitung
                                            frei machen                    */
         r->status = DRV_OK;
         break;
