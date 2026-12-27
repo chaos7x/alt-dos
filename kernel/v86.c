@@ -276,7 +276,7 @@ static void umb_scan(void);
 static unsigned char vga_raw[NBOX];
 static unsigned char vga_bgk[NBOX];            /* hinten auf Schatten (Art) */
 static void dpmi_end(int t);
-static unsigned char dp_inirq[NBOX];
+static unsigned char dp_inirq[NBOX], dp_on[NBOX];
 static unsigned long dp_cli_t[NBOX];   /* Kerneltakt des letzten CLI im PM */
 #define NPATCH 24
 #define LDT_N     512
@@ -292,6 +292,7 @@ struct boxdat {
     unsigned long ivt_save[NBOX][sizeof(hwvec)];
     pg_t hma_pg[NBOX][16];
     unsigned char dp_lmap[NBOX][LDT_N / 8];
+    pg_t dp_nest[NBOX];                 /* wartendes DPMI-Elternprogramm */
 };
 typedef char boxdat_chk[sizeof(struct boxdat) <= BOXDAT_SIZE ? 1 : -1];
 /* Variable statt Konstante: die Adresse eines Feldes hinter einem
@@ -304,6 +305,7 @@ static struct boxdat __far *bd_p = (struct boxdat __far *)MK_FP(BOXDAT, 0);
 #define ivt_save (bd_p->ivt_save)
 #define hma_pg   (bd_p->hma_pg)
 #define dp_lmap  (bd_p->dp_lmap)
+#define dp_nest  (bd_p->dp_nest)
 #define NCLID 16                        /* untersuchte CLI-Stellen       */
 static unsigned long cli_done[NCLID];
 static unsigned char cli_nd;
@@ -485,7 +487,9 @@ void __far v86_destroy(int t)
     if (!pd_box[t])
         return;
     vdd_event(t, VDD_EV_DESTROY, 0);       /* Module (VCOM.SYS)             */
-    dpmi_end(t);
+    do                                      /* samt wartenden Eltern         */
+        dpmi_end(t);
+    while (dp_on[t]);
     if (box_ses[t] >= 0 && box_fg(t))
         kf_kbd_flush();                 /* wie v86_park                  */
     if (spk[t] && box_fg(t))
@@ -4648,7 +4652,7 @@ static void k2_lldt(unsigned sel);
 #define CT_MOU    5                     /* Maus-Rueckruf aus dem PM      */
 #define CT_DOS    6                     /* INT 21h (dosx.c)              */
 
-static unsigned char dp_on[NBOX], dp_32[NBOX], dp_dep[NBOX];
+static unsigned char dp_32[NBOX], dp_dep[NBOX];
 static unsigned s40[NBOX];              /* Selektor fuer 40h (sel40)    */
 static unsigned dp_exss[NBOX];         /* Selektor des Ausnahme-Stapels  */
 static unsigned dp_cbss[NBOX];         /* Selektor fuer den RM-Stapel (Callback) */
@@ -5321,6 +5325,64 @@ static void dphys_unmap(int t, unsigned i)
     dp_phys[t][i].npg = 0;
 }
 
+/* Ein DPMI-Programm startet per 4Bh ein zweites (CL.EXE von C/C++ 7.0,
+   32 Bit, den Linker, 16 Bit): das erste wartet im Real-Mode-Teil von DOS,
+   sein Zustand kommt in eine eigene Seite, das zweite bekommt eine frische
+   LDT und Zustandsseite. Die Bloecke beider stehen in derselben Tabelle;
+   die Bits hier sagen, welche dem wartenden gehoeren. Beliebig tief, die
+   Seite nennt die naechste. Nicht mit grosser LDT (Windows) - dort bleibt
+   es bei der Absage. */
+#define NSTW 9
+#define NSTB 6
+struct dpnst {
+    pg_t next, ldt, st;
+    unsigned w[NSTW];
+    unsigned char b[NSTB], phys[NDPP], lmap[LDT_N / 8], blk[NDPM / 8];
+};
+#define NST(t) (scratch2_map(PG_LIN(dp_nest[t]), 4095), \
+                (struct dpnst __far *)MK_FP(SCRATCH2, 0))
+
+/* am Ende der Datei (Lage der Spruenge, tools/wrapcheck.py) */
+static void nst_copy(int t, struct dpnst __far *n, int in);
+static void nst_pop(int t);
+static int nst_has(int t, unsigned i);
+static void dp_wstub(int t);
+/* GDT-Eintrag der LDT auf die Seite dp_ldt[t] */
+static void dp_setldt(int t)
+{
+    struct desc *g = &gdt[LDT_IDX(t)];
+    unsigned long b = KALIAS + PG_LIN(dp_ldt[t]);
+    g->limit = LDT_N * 8 - 1;
+    g->base_lo = (unsigned short)b;
+    g->base_hi = (unsigned char)(b >> 16);
+    g->access = 0x82;
+    g->rsv = (unsigned short)((b >> 24) << 8);
+}
+
+static int nst_push(int t)
+{
+    struct dpnst __far *n;
+    pg_t p, old = dp_nest[t];
+    unsigned i;
+    if (!dp_dep[t] || ldt_n[t] || dp_alias[t] || redir_psp(t) == dp_psp[t] ||
+        !(p = own_page()))
+        return 0;
+    dp_nest[t] = p;
+    n = NST(t);
+    n->next = old;
+    n->ldt = dp_ldt[t];
+    n->st = dp_st[t];
+    nst_copy(t, n, 0);
+    for (i = 0; i < NDPM; i++)
+        if (DPM(t, i).npg)
+            n->blk[i >> 3] |= (unsigned char)(1 << (i & 7));
+    for (i = 0; i < NDPP; i++)
+        n->phys[i] = dp_phys[t][i].npg != 0;
+    dp_ldt[t] = dp_st[t] = 0;                   /* dp_npatch: haengt an   */
+    dp_on[t] = dp_inirq[t] = pvi_t[t] = 0;
+    return 1;
+}
+
 static void dpmi_end(int t)             /* Programm fertig / Box zu      */
 {
     unsigned i;
@@ -5333,12 +5395,12 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
     if (!dp_on[t])
         return;
     for (i = 0; dpm_tab && i < NDPM; i++)
-        if (DPM(t, i).npg) {
+        if (DPM(t, i).npg && !nst_has(t, i)) {
             dmem_unmap(t, DPM(t, i).lpg, DPM(t, i).npg);
             DPM(t, i).npg = 0;
         }
     for (i = 0; i < NDPP; i++)
-        if (dp_phys[t][i].npg) {
+        if (dp_phys[t][i].npg && !nst_has(t, NDPM + i)) {
             dphys_unmap(t, i);
         }
     al_drop(t);
@@ -5358,6 +5420,8 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
     dp_ldt[t] = dp_st[t] = 0;
     sbc_t = -1;
     dp_on[t] = dp_dep[t] = 0;
+    if (dp_nest[t])
+        nst_pop(t);
     tlb(t);
 }
 
@@ -5384,11 +5448,14 @@ static unsigned dp_switch(struct v86_frame *f, int t)
             dpm_tab = MK_FP(sel, 0);
         }
     }
-    if (dp_on[t] || !dpm_tab || !(dp_ldt[t] = own_page()) || !(dp_st[t] = own_page())) {
+    if ((dp_on[t] && !nst_push(t)) || !dpm_tab || !(dp_ldt[t] = own_page()) ||
+        !(dp_st[t] = own_page())) {
         if (!dp_on[t] && dp_ldt[t]) {
             vp_free(dp_ldt[t]);
             dp_ldt[t] = 0;
         }
+        if (!dp_on[t] && dp_nest[t])
+            nst_pop(t);
         f->r.eflags |= 1;                       /* CF: geht nicht        */
         return 0;
     }
@@ -5400,16 +5467,9 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     dp_dep[t] = 0;
     dp_psp[t] = redir_psp(t);
     /* LDT der Task umbiegen (Basis = Kernel-Alias der Seite) */
-    dp_oldldt[t] = gdt[LDT_IDX(t)];
-    {
-        struct desc *g = &gdt[LDT_IDX(t)];
-        unsigned long b = KALIAS + PG_LIN(dp_ldt[t]);
-        g->limit = LDT_N * 8 - 1;
-        g->base_lo = (unsigned short)b;
-        g->base_hi = (unsigned char)(b >> 16);
-        g->access = 0x82;
-        g->rsv = (unsigned short)((b >> 24) << 8);
-    }
+    if (!dp_nest[t])
+        dp_oldldt[t] = gdt[LDT_IDX(t)];
+    dp_setldt(t);
     if (pvi_ok < 0)                             /* PVI: CPUID 1, EDX Bit 1 */
         pvi_ok = (signed char)(cpu_flid() && (cpu_feat() & 2));
     pvi_back[t] = get_ticks();                  /* erst 1 s lernen (POPF) */
@@ -5441,10 +5501,7 @@ static unsigned dp_switch(struct v86_frame *f, int t)
         if ((int)(k = (unsigned)ldt_alloc(t, 1)) >= 0)
             ldesc(t, k, (unsigned long)dp_fixseg[i] << 4, 0xFFFF, 0xF2, 0);
     /* Standard-PM-Vektoren: Stummel "HLT; n; IRET(D)" in der BIOS-Seite */
-    scratch_map(pte_get(t, 0xF0) & ~0xFFFUL, 4095);
-    for (i = 0; i < 256; i++)
-        put32(SCRATCH, (DP_STUB >> 2) + i,
-              dp_32[t] ? 0xCF6600F4UL | ((unsigned long)i << 8) : 0x90CF00F4UL | ((unsigned long)i << 8));
+    dp_wstub(t);
     for (i = 0; i < 256; i++) {
         unsigned long __far *v = pmvec(t, i);
         v[0] = DP_STUB + i * 4;
@@ -5456,7 +5513,6 @@ static unsigned dp_switch(struct v86_frame *f, int t)
         put32(SCRATCH, (DP_EXC >> 2) + i, 0x909090F4UL);
     put32(SCRATCH, DP_EXRET >> 2, 0x909090F4UL);
     put32(SCRATCH, DP_MSDOS >> 2, 0x909090F4UL);    /* "MS-DOS" (168Ah) */
-    put32(SCRATCH, MOU_PM >> 2, dp_32[t] ? 0x90CF66F4UL : 0x9090CFF4UL);
     scratch_map(PG_LIN(dp_st[t]), 4095);
     for (i = 0; i < 32; i++) {
         EXV(t, i)[0] = DP_EXC + i * 4;
@@ -5483,6 +5539,12 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     f->r.ds = SEL(di_);
     f->r.es = SEL(pi);
     f->r.fs = f->r.gs = 0;
+    /* obere Haelften leer: 16-Bit-Code, der sich als 32 Bit anmeldet
+       (DOSX16 von Microsoft), setzt nur 16 Bit und uebergibt mit INT 21h
+       sonst, was das Elternprogramm oben stehen liess */
+    for (i = 0; i < 8; i++)
+        if (i != 3)                             /* (3 = ESP des Kernels)  */
+            (&f->edi)[i] &= 0xFFFFUL;
     vfl[t] |= FL_IF;
     return 2;
 }
@@ -5580,6 +5642,35 @@ unsigned __far v86_segsel(int t, unsigned seg)
     return seg == dp_psp[t] ? DP_PSPSEL : seg_sel(t, seg);
 }
 
+/* Laenge laut Deskriptor (Grenze + 1, ohne Seitengranularitaet) */
+static unsigned long sel_len(int t, unsigned s)
+{
+    unsigned char __far *d = ldt_e(t, IDX(s));
+    return (((unsigned long)(d[6] & 15) << 16) | *(unsigned short __far *)d) + 1;
+}
+
+/* DOS-Block an Selektoren: genaue Grenze (Microsofts DOSX16 zaehlt die
+   Eintraege seiner Tabelle per LSL - mit 64 KB lief die Suche endlos);
+   16-Bit-Programme bekommen ab 64 KB einen Selektor je 64 KB, der erste
+   gilt fuer den ganzen Block (DPMI 0100h, Windows bei INT 21h 48h) */
+static unsigned blk_sel(int t, unsigned long b, unsigned long n)
+{
+    unsigned i, m = dp_32[t] || !n ? 1 : (unsigned)((n - 1) >> 16) + 1;
+    int k = ldt_alloc(t, m);
+    if (k < 0)
+        return 0;
+    for (i = 0; i < m; i++, b += 0x10000UL, n -= 0x10000UL)
+        ldesc(t, (unsigned)k + i, b, !i || n < 0x10000UL ? n - 1 : 0xFFFF, 0xF2, 0);
+    return SEL(k);
+}
+
+static void blk_free(int t, unsigned s)
+{
+    unsigned m = dp_32[t] ? 1 : (unsigned)((sel_len(t, s) - 1) >> 16) + 1, i;
+    for (i = IDX(s); m && i < LDTN(t); m--, i++)
+        ldt_free(t, i);
+}
+
 /* fuer dpm31 (dosx.c): Seitentabelle und Speicher der Box */
 unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b)
 {
@@ -5595,6 +5686,22 @@ unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b)
         return b && b < XMS_TOP ? 0 : dmem_gap_at(t, a, b ? b : XMS_TOP);
     if (op == VM_IS32)
         return dp_32[t];
+    if (op == VM_ISSEL)
+        return (unsigned)a && sel_ok(t, (unsigned)a);
+    if (op == VM_BLK)
+        return blk_sel(t, a, b);
+    if (op == VM_FREE) {
+        blk_free(t, (unsigned)a);
+        return 0;
+    }
+    if (op == VM_LIM) {
+        unsigned long l = sel_base(t, (unsigned)a);
+        unsigned char __far *d = ldt_e(t, IDX((unsigned)a));
+        ldesc(t, IDX((unsigned)a), l, b - 1, d[5], d[6] & 0x50);
+        return 0;
+    }
+    if (op == VM_FL)
+        return ldt_e(t, IDX((unsigned)a))[6];
     if (op == VM_UNMAP)
         dmem_unmap(t, a, b);
     tlb(t);
@@ -5632,11 +5739,11 @@ static unsigned dp_reflect(struct v86_frame *f, int t, unsigned n)
            Moduswechsels, ist es ein Kind im selben DPMI-Wirt (Borlands RTM
            schaltet mit 50h um): der Wirt bleibt, DOS kehrt in den Real-
            Mode-Teil von RTM zurueck, und der wechselt ueber 0306h ins PM */
-        if (redir_psp(t) == dp_psp[t])
-            dpmi_end(t);
         f->r.ds = f->r.es = f->r.fs = f->r.gs = dp_psp[t];
         f->r.ss = dp_rmseg[t];
         f->r.esp = DP_RMSTK - dp_dep[t] * 128;
+        if (redir_psp(t) == dp_psp[t])
+            dpmi_end(t);                        /* (Elternprogramm gilt) */
         push16(&f->r, 0x0202);
         push16(&f->r, VBIOS);
         push16(&f->r, DP_BACK);
@@ -5660,12 +5767,22 @@ static unsigned dp_reflect(struct v86_frame *f, int t, unsigned n)
     return rm_go(f, t, seg, off, 0, 0, 1);
 }
 
+/* Register mit freigegebenem LDT-Selektor auf 0 wie CWSDPMI (Boom gab den
+   in DS frei; sonst #GP im Kernel) */
+static unsigned dp_seg(int t, unsigned s)
+{
+    return (s & 4) && !sel_ok(t, s) ? 0 : s;
+}
+
 /* Ruecksprung aus dem Real Mode (Stummel F000:0520) -> weiter im PM */
 static unsigned dp_back(struct v86_frame *f, int t)
 {
     struct dpctx __far *c;
     unsigned long rfl = f->r.eflags, lin;
     unsigned i, type, rds = (unsigned)f->r.ds, res = (unsigned)f->r.es;
+    /* Kind im Real Mode beendet: sein Zustand steht noch */
+    while (dp_nest[t] && !dp_dep[t] && NST(t)->w[0] == redir_psp(t))
+        dpmi_end(t);
     if (!dp_on[t] || !dp_dep[t])
         return 1;
     c = ctx(t, --dp_dep[t]);
@@ -5696,16 +5813,14 @@ static unsigned dp_back(struct v86_frame *f, int t)
     } else if (type == CT_DOSAL || type == CT_DOSFR) {
         unsigned seg = (unsigned)f->eax, cf = (unsigned)(rfl & 1), bx = (unsigned)f->ebx;
         unsigned paras = (unsigned)c->r[4];     /* BX vorher             */
-        int k;
         c = ctx(t, dp_dep[t]);
         for (i = 0; i < 8; i++)
             (&f->edi)[i] = c->r[i];
         if (type == CT_DOSAL) {
-            if (!cf && (k = ldt_alloc(t, 1)) >= 0) {
-                ldesc(t, (unsigned)k, (unsigned long)seg << 4,
-                      (unsigned long)paras * 16 - 1, 0xF2, 0);
+            if (!cf && (i = blk_sel(t, (unsigned long)seg << 4,
+                                    (unsigned long)paras << 4)) != 0) {
                 *(unsigned short *)&f->eax = seg;
-                *(unsigned short *)&f->edx = SEL(k);
+                *(unsigned short *)&f->edx = i;
             } else {
                 *(unsigned short *)&f->eax = cf ? seg : 8;
                 *(unsigned short *)&f->ebx = bx;
@@ -5729,10 +5844,10 @@ static unsigned dp_back(struct v86_frame *f, int t)
     f->r.eflags = (f->r.eflags & ~0x20000UL) | FL_IF;
     f->r.esp = c->esp;
     f->r.ss = c->ss;
-    f->r.es = c->es;
-    f->r.ds = c->ds;
-    f->r.fs = c->fs;
-    f->r.gs = c->gs;
+    f->r.es = dp_seg(t, c->es);                 /* (49h gab evtl. frei)  */
+    f->r.ds = dp_seg(t, c->ds);
+    f->r.fs = dp_seg(t, c->fs);
+    f->r.gs = dp_seg(t, c->gs);
     if (type != CT_MOU)
         stub_fl(f, t);
     vfl[t] |= FL_IF;
@@ -5863,7 +5978,7 @@ static unsigned dp31(struct v86_frame *f, int t)
             DERR(0x8010);
         if (k == 0x101) {
             f->r.es = (unsigned)(sel_base(t, DX) >> 4);
-            ldt_free(t, IDX(DX));
+            blk_free(t, DX);
             AX = 0x4900;
         } else
             AX = 0x4800;
@@ -6125,12 +6240,10 @@ static int dp_2f(struct v86_frame *f, int t)
 static unsigned dp_i31(struct v86_frame *f, int t)
 {
     unsigned short *sg = (unsigned short *)f;   /* [0] ES [1] DS, darunter */
-    unsigned i, r = dp31(f, t);                 /* FS, GS                 */
-    for (i = 0; i < 4; i++) {               /* Register mit freigegebenem */
-        unsigned short *q = i < 2 ? &sg[i] : &sg[1 - (int)i];  /* LDT-  */
-        if ((*q & 4) && !sel_ok(t, *q))     /* Selektor auf 0 wie CWSDPMI */
-            *q = 0;                         /* (Boom gab den in DS frei; */
-    }                                       /* sonst #GP im Kernel)      */
+    int i;                                      /* FS, GS                 */
+    unsigned r = dp31(f, t);
+    for (i = -2; i < 2; i++)
+        sg[i] = (unsigned short)dp_seg(t, sg[i]);
     return r;
 }
 
@@ -6601,170 +6714,6 @@ static int dp_patched(int t, unsigned long lin)
     return 0;
 }
 
-/* Selektor 40h aus dem Speicher: LES/LDS/LSS/LFS/LGS r,m und MOV
-   Sreg,m16 (KRNL286 von Windows 3.1 holt Zeiger 0040:xxxx). lin zeigt
-   auf den Befehl, pl Praefixbytes davor schon ueberlesen -> 1 erledigt */
-static int sel40m(struct v86_frame *f, int t, unsigned long lin, unsigned pl)
-{
-    unsigned short *sg = (unsigned short *)f;
-    unsigned o32 = (ldt_e(t, IDX((unsigned)f->r.cs))[6] & 0x40) ? 1 : 0;
-    unsigned a32 = o32, i = 0, sego = 9, md, rm, reg, sr, k;
-    unsigned char op, m;
-    unsigned long ea = 0, off, sel;
-    for (;; i++) {                              /* Praefixe              */
-        op = (unsigned char)lrd(lin + i, 1);
-        if (op == 0x66) o32 ^= 1;
-        else if (op == 0x67) a32 ^= 1;
-        else if (op == 0x26) sego = 0;
-        else if (op == 0x2E) sego = 1;
-        else if (op == 0x36) sego = 2;
-        else if (op == 0x3E) sego = 3;
-        else if (op == 0x64) sego = 4;
-        else if (op == 0x65) sego = 5;
-        else break;
-        if (i > 6)
-            return 0;
-    }
-    (void)pl;
-    i++;
-    if (op == 0x0F) {
-        op = (unsigned char)lrd(lin + i++, 1);
-        sr = op == 0xB2 ? 2 : op == 0xB4 ? 4 : op == 0xB5 ? 5 : 9;
-    } else
-        sr = op == 0xC4 ? 0 : op == 0xC5 ? 3 : op == 0x8E ? 8 : 9;
-    if (sr == 9)
-        return 0;
-    m = (unsigned char)lrd(lin + i++, 1);
-    md = m >> 6;
-    rm = m & 7;
-    reg = (m >> 3) & 7;
-    if (md == 3)
-        return 0;
-    if (sr == 8) {                              /* MOV Sreg,m16          */
-        sr = reg;
-        if (sr == 1 || sr > 5)
-            return 0;
-    }
-    if (a32) {                                  /* 32 Bit: ohne SIB      */
-        if (rm == 4)
-            return 0;
-        if (md == 0 && rm == 5) {
-            ea = lrd(lin + i, 4);
-            i += 4;
-        } else {
-            ea = *(&f->edi + (7 - rm));
-            if (rm == 5 && sego == 9) sego = 2;
-            if (md == 1) { k = (unsigned)lrd(lin + i++, 1); ea += (unsigned long)(long)(signed char)k; }
-            else if (md == 2) { ea += lrd(lin + i, 4); i += 4; }
-        }
-    } else {
-        static const unsigned char r1[8] = { 3, 3, 5, 5, 6, 7, 5, 3 };  /* BX BX BP BP SI DI BP BX */
-        unsigned v;
-        if (md == 0 && rm == 6) {
-            v = (unsigned)lrd(lin + i, 2);
-            i += 2;
-        } else {
-            v = (unsigned)*(&f->edi + (7 - r1[rm]));
-            if (rm < 4)
-                v += (unsigned)*(&f->edi + (7 - (rm & 1 ? 7 : 6)));
-            if ((rm == 2 || rm == 3 || rm == 6) && sego == 9)
-                sego = 2;
-            if (md == 1) v += (unsigned)(int)(signed char)lrd(lin + i++, 1);
-            else if (md == 2) { v += (unsigned)lrd(lin + i, 2); i += 2; }
-        }
-        ea = v;
-    }
-    if (sego == 9) sego = 3;
-    k = sego == 0 ? sg[0] : sego == 1 ? (unsigned)f->r.cs : sego == 2 ? (unsigned)f->r.ss :
-        sego == 3 ? sg[1] : sego == 4 ? sg[-1] : sg[-2];
-    ea += sel_base(t, k);
-    if (op == 0x8E) {
-        sel = lrd(ea, 2);
-        off = 0;
-    } else {
-        off = lrd(ea, o32 ? 4 : 2);
-        sel = lrd(ea + (o32 ? 4 : 2), 2);
-    }
-    if ((sel & 0xFFFC) != 0x40)
-        return 0;
-    if (!s40[t]) {
-        if ((int)(k = (unsigned)ldt_alloc(t, 1)) < 0)
-            return 0;
-        ldesc(t, k, 0x400, 0xFFFF, 0xF2, 0);
-        s40[t] = SEL(k);
-    }
-    if (op != 0x8E) {                           /* Offset ins Register   */
-        unsigned long *r = &f->edi + (7 - reg);
-        *r = o32 ? off : (*r & 0xFFFF0000UL) | (unsigned)off;
-    }
-    if (sr == 0) sg[0] = s40[t];
-    else if (sr == 3) sg[1] = s40[t];
-    else if (sr == 2) f->r.ss = s40[t];
-    else if (sr == 4) sg[-1] = s40[t];
-    else sg[-2] = s40[t];
-    f->r.eip += i;
-    return 1;
-}
-
-/* Selektor 40h (BIOS-Datenbereich) wie Windows/DOSEMU: DOS/4GW laedt ihn
-   in seinem 16-Bit-Teil (push 40h; pop es; mov al,[es:6Ch] - Sam & Max
-   CD beim Start). Bei uns ist GDT 40h ein Kernelfenster -> #GP mit
-   Fehlercode 40h. POP ES/DS/FS/GS und MOV Sreg,r16 laden statt dessen
-   einen LDT-Eintrag mit Basis 400h, Grenze FFFFh. -> 1 erledigt */
-static int sel40(struct v86_frame *f, int t, unsigned long lin, unsigned char op)
-{
-    unsigned short *sg = (unsigned short *)f;  /* [0] ES [1] DS, darunter FS, GS */
-    unsigned o32 = (ldt_e(t, IDX((unsigned)f->r.cs))[6] & 0x40) ? 1 : 0, len = 1, r;
-    unsigned s32 = (ldt_e(t, IDX((unsigned)f->r.ss))[6] & 0x40) ? 1 : 0;
-    int k;
-    if (op == 0x66) {
-        o32 ^= 1;
-        op = (unsigned char)lrd(lin + 1, 1);
-        len = 2;
-    }
-    if (op == 0x07) r = 0;
-    else if (op == 0x1F) r = 3;
-    else if (op == 0x0F) {
-        op = (unsigned char)lrd(lin + len, 1);
-        len++;
-        if (op == 0xA1) r = 4;
-        else if (op == 0xA9) r = 5;
-        else if (op == 0xB2 || op == 0xB4 || op == 0xB5)
-            return sel40m(f, t, lin, 0);
-        else return 0;
-    } else if (op == 0x8E) {
-        op = (unsigned char)lrd(lin + len, 1);
-        len++;
-        if ((op & 0xC0) != 0xC0)                /* aus dem Speicher       */
-            return sel40m(f, t, lin, 0);
-        r = (op >> 3) & 7;
-        if (r != 0 && r != 3 && r != 4 && r != 5)
-            return 0;
-        o32 = 2;                                /* kein POP              */
-    } else if (op == 0xC4 || op == 0xC5) {      /* LES/LDS r,m (Windows: */
-        return sel40m(f, t, lin, 0);            /* Zeiger 0040:xxxx)     */
-    } else
-        return 0;
-    if (!s40[t]) {
-        if ((k = ldt_alloc(t, 1)) < 0)
-            return 0;
-        ldesc(t, (unsigned)k, 0x400, 0xFFFF, 0xF2, 0);
-        s40[t] = SEL(k);
-    }
-    if (o32 != 2) {                             /* POP: Stapel weiter    */
-        if (s32)
-            f->r.esp += o32 ? 4 : 2;
-        else
-            f->r.esp = (f->r.esp & 0xFFFF0000UL) | (unsigned)((unsigned)f->r.esp + (o32 ? 4 : 2));
-    }
-    if (r == 0) sg[0] = s40[t];
-    else if (r == 3) sg[1] = s40[t];
-    else if (r == 4) sg[-1] = s40[t];
-    else sg[-2] = s40[t];
-    f->r.eip += len;
-    return 1;
-}
-
 /* Nach einer Alias-Falle die naechsten einfachen Befehle gleich mit:
    KRNL kopiert Deskriptoren mit vier Paaren "mov ax,es:[di+n]" /
    "mov [bx+n],ax" in den Alias - jedes Schreiben war eine eigene Falle
@@ -6950,7 +6899,7 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         f->r.eip += op == 0xCD ? 2 : 1;
         return dp_int(f, t, n);
     }
-    if ((f->err & 0xFFFC) == 0x40 && sel40(f, t, lin, op))
+    if ((f->err & 0xFFFC) == 0x40 && sel40(f, t, lin, op, &s40[t]))
         return 0;
     if (f->err)
         return dp_exc(f, t);
@@ -7201,93 +7150,6 @@ static int rom_cow(struct v86_frame *f, int t)
     return 1;
 }
 
-/* Schreiben auf die Stummelseite F0000h (bei echter Hardware ROM):
-   verpufft wie beim ROM.  Den Befehl bei CS:IP decodieren und ueber-
-   springen (RAM-Proben im oberen Speicher, z. B. CheckIt: 55AAh nach
-   F000:0000 schreiben und zuruecklesen).  -> 1 uebersprungen */
-static int rom_skip(struct v86_frame *f, int t)
-{
-    unsigned long a = k2_cr2();
-    unsigned cs = (unsigned)f->r.cs, ip = (unsigned)f->r.eip, i, m, md, rm;
-    unsigned char op, o32 = 0, a32 = 0, rep = 0, imm = 0, mod = 1;
-    (void)t;
-    if ((f->err & 7) != 7 || (unsigned)(a >> 12) != 0xF0)
-        return 0;
-    for (i = 0; i < 15; i++) {
-        op = rd8(cs, ip + i);
-        if (op == 0x66) o32 = 1;
-        else if (op == 0x67) a32 = 1;
-        else if (op == 0xF2 || op == 0xF3) rep = 1;
-        else if (op != 0xF0 && op != 0x26 && op != 0x2E && op != 0x36 &&
-                 op != 0x3E && op != 0x64 && op != 0x65)
-            break;
-    }
-    ip += i + 1;
-    if (op == 0xA4 || op == 0xA5 || op == 0xAA || op == 0xAB) {  /* MOVS/STOS */
-        unsigned long n = rep ? (a32 ? f->ecx : (f->ecx & 0xFFFF)) : 1, d;
-        d = n << (op & 1 ? (o32 ? 2 : 1) : 0);   /* ohne __U4M */
-        if (f->r.eflags & 0x400)
-            d = 0 - d;
-        if (a32) {
-            f->edi += d;
-            if (op < 0xAA) f->esi += d;
-        } else {
-            f->edi = (f->edi & 0xFFFF0000UL) | ((unsigned)f->edi + (unsigned)d);
-            if (op < 0xAA)
-                f->esi = (f->esi & 0xFFFF0000UL) | ((unsigned)f->esi + (unsigned)d);
-        }
-        if (rep)
-            f->ecx = a32 ? 0 : f->ecx & 0xFFFF0000UL;
-        f->r.eip = ip;
-        return 1;
-    }
-    if (op == 0x0F) {                   /* SETcc, BTS/BTR/BTC, SHLD/SHRD */
-        op = rd8(cs, ip++);
-        if (op == 0xA4 || op == 0xAC || op == 0xBA)
-            imm = 1;
-        else if (!((op >= 0x90 && op <= 0x9F) || op == 0xA5 || op == 0xAD ||
-                   op == 0xAB || op == 0xB3 || op == 0xBB))
-            return 0;
-    } else if (op < 0x40 && (op & 7) < 4)
-        ;                               /* ALU r/m, reg               */
-    else if (op == 0x80 || op == 0x83 || op == 0xC0 || op == 0xC1 || op == 0xC6)
-        imm = 1;
-    else if (op == 0x81 || op == 0xC7)
-        imm = o32 ? 4 : 2;
-    else if (op == 0x86 || op == 0x87 || op == 0x88 || op == 0x89 ||
-             op == 0x8C || op == 0x8F || (op >= 0xD0 && op <= 0xD3) ||
-             op == 0xFE || op == 0xFF || (op >= 0xD8 && op <= 0xDF))
-        ;
-    else if (op == 0xF6 || op == 0xF7) {
-        if (!(rd8(cs, ip) & 0x30))      /* TEST mit Wert (schreibt nicht) */
-            return 0;
-    } else if (op == 0xA2 || op == 0xA3) {  /* MOV moffs, AL/AX          */
-        mod = 0;
-        imm = a32 ? 4 : 2;
-    } else
-        return 0;
-    if (mod) {
-        m = rd8(cs, ip++);
-        md = m >> 6;
-        rm = m & 7;
-        if (md == 3)
-            return 0;
-        if (a32) {
-            if (rm == 4 && (rd8(cs, ip++) & 7) == 5 && md == 0)
-                ip += 4;
-            if (md == 0 && rm == 5) ip += 4;
-            else if (md == 1) ip++;
-            else if (md == 2) ip += 4;
-        } else {
-            if (md == 0 && rm == 6) ip += 2;
-            else if (md == 1) ip++;
-            else if (md == 2) ip += 2;
-        }
-    }
-    f->r.eip = ip + imm;
-    return 1;
-}
-
 /* Kopien der ROM-Seiten verwerfen (Ende einer Grafiksitzung): das
    naechste Mal beginnt das Video-BIOS wieder mit seinem Startzustand;
    eigene Seiten fuer UMBs und den EMS-Rahmen bleiben */
@@ -7396,7 +7258,7 @@ static unsigned monitor(struct v86_frame *f, int t)
     case 13:
         break;
     case 14:                                    /* Seitenfehler          */
-        return swap_pf() || vga_pf(t) || rom_cow(f, t) || rom_skip(f, t) ? 0 : 1;
+        return swap_pf() || vga_pf(t) || rom_cow(f, t) || rom_skip(f, t, k2_cr2()) ? 0 : 1;
     default:
         return 1;
     }
@@ -7814,4 +7676,71 @@ int __far v86_idle(void)
             vfgr[t] || joy_open[t] || dp_on[t])
             return 0;
     return 1;
+}
+
+/* in = 1: Zustand holen, sonst ablegen (einzeln statt ueber Zeiger-
+   tabellen: DGROUP ist knapp) */
+#define NSX(a, b)  do { if (in) (b) = (a); else (a) = (b); } while (0)
+static void nst_copy(int t, struct dpnst __far *n, int in)
+{
+    unsigned i;
+    NSX(n->w[0], dp_psp[t]);
+    NSX(n->w[1], s40[t]);
+    NSX(n->w[2], dp_exss[t]);
+    NSX(n->w[3], dp_cbss[t]);
+    NSX(n->w[4], dp_rmseg[t]);
+    NSX(n->w[5], dp_stub[t]);
+    NSX(n->w[6], lm_hint[t]);
+    NSX(n->w[7], pm_hk[t]);
+    NSX(n->w[8], dp_alias[t]);                  /* (beim Elternprogramm 0) */
+    NSX(n->b[0], dp_32[t]);
+    NSX(n->b[1], dp_dep[t]);
+    NSX(n->b[2], dp_inirq[t]);
+    NSX(n->b[3], dp_npatch[t]);
+    NSX(n->b[4], pvi_t[t]);
+    NSX(n->b[5], vidle[t]);
+    for (i = 0; i < LDT_N / 8; i++)
+        if (in)
+            dp_lmap[t][i] = n->lmap[i];
+        else
+            n->lmap[i] = dp_lmap[t][i];
+}
+
+/* Stummel "HLT; n; IRET(D)" samt Maus-Rueckruf nach der Breite des
+   Programms: die BIOS-Seite teilen sich verschachtelte Programme */
+static void dp_wstub(int t)
+{
+    unsigned i;
+    unsigned long v = dp_32[t] ? 0xCF6600F4UL : 0x90CF00F4UL;
+    scratch_map(pte_get(t, 0xF0) & ~0xFFFUL, 4095);
+    for (i = 0; i < 256; i++, v += 0x100)
+        put32(SCRATCH, (DP_STUB >> 2) + i, v);
+    put32(SCRATCH, MOU_PM >> 2, dp_32[t] ? 0x90CF66F4UL : 0x9090CFF4UL);
+}
+
+static void nst_pop(int t)
+{
+    struct dpnst __far *n = NST(t);
+    pg_t p = dp_nest[t];
+    nst_copy(t, n, 1);
+    dp_nest[t] = n->next;
+    dp_ldt[t] = n->ldt;
+    dp_st[t] = n->st;
+    vp_free(p);
+    dp_setldt(t);
+    TSS(t)->ldt = LDT_SEL(t);
+    if (current == t)
+        k2_lldt(LDT_SEL(t));
+    dp_wstub(t);
+    dp_on[t] = 1;
+}
+
+/* Block (Bit i) bzw. Einblendung (i ab NDPM) des wartenden Programms? */
+static int nst_has(int t, unsigned i)
+{
+    struct dpnst __far *n;
+    if (!dp_nest[t])
+        return 0;
+    n = NST(t);
+    return i < NDPM ? n->blk[i >> 3] & (1 << (i & 7)) : n->phys[i - NDPM];
 }

@@ -41,6 +41,7 @@ int __far swap_need(int t, unsigned long lp);
 #define K_DSSI  7                       /* DS:SI -> Selektor              */
 #define K_BXSEL 8                       /* BX Segment -> Selektor         */
 #define K_AXSEL 9                       /* AX Segment -> Selektor (48h)   */
+#define K_BLK   10                      /* 49h, 4Ah: Selektor nachziehen  */
 
 #define F_BX    1                       /* BX des Programms zurueck       */
 #define F_SI    2                       /* SI aus dem Real Mode behalten  */
@@ -234,6 +235,114 @@ static void chunk(struct v86_frame *f, int t, unsigned long buf, struct dx *x)
         lcopy(t, buf, x->ua + x->done, x->n);
 }
 
+/* 48h, 49h, 4Ah: Microsofts "MS-DOS API Extensions for DPMI Hosts" (0.04,
+   8.2.7) nimmt den Speicher oberhalb von 1 MB, nicht aus DOS - der Real
+   Mode sieht ihn nicht, wer das braucht, nimmt DPMI 0100h. LINK von C/C++
+   7.0 startet CVPACK und liess ihm sonst zu wenig unter 1 MB. Der Block
+   ist einer wie aus 0501h; reicht der Speicher nicht, geht es wie vor 6.8
+   an DOS. */
+static unsigned mb_new(int t, unsigned long at, unsigned long n, int com, unsigned *h);
+static unsigned mb_size(int t, unsigned k, unsigned long n, int com);
+static void mb_drop(int t, unsigned long lp, unsigned long n);
+
+#define XM_PG(p)  (((p) + 255) >> 8)            /* Absaetze -> Seiten     */
+
+/* CF und 8 (kein Speicher), (E)BX = groesster Block */
+static int xm_err(struct v86_frame *f, unsigned long max, int is32)
+{
+    AX_ = 8;
+    if (is32 && (f->ebx >> 16))
+        f->ebx = max;
+    else
+        BX_ = max > 0xF000UL ? 0xF000U : (unsigned)max;
+    f->r.eflags |= 1;
+    return 1;
+}
+
+/* 48h -> 0 an DOS weiter */
+static int xm_new(struct v86_frame *f, int t, int is32)
+{
+    unsigned long p = OFF(f->ebx), room;
+    unsigned k, s;
+    if (p == 0xFFFFUL || p > 0xFFFFFFUL) {      /* Frage nach dem groessten */
+        room = v86_mem(VM_ROOM, t, 0, 0);
+        return room ? xm_err(f, room << 8, is32) : 0;
+    }
+    if (!p)
+        p = 1;
+    if (mb_new(t, 0, XM_PG(p), 1, &k))
+        return 0;
+    s = (unsigned)v86_mem(VM_BLK, t, DPM(t, k).lpg << 12, p << 4);
+    if (!s) {                                   /* kein Selektor mehr     */
+        mb_drop(t, DPM(t, k).lpg, DPM(t, k).npg);
+        DPM(t, k).npg = 0;
+        return xm_err(f, 0, is32);
+    }
+    AX_ = s;
+    f->r.eflags &= ~1UL;
+    return 1;
+}
+
+/* 49h, 4Ah: ES ein Block von oben? -> 0 nein, an DOS weiter */
+static int xm_set(struct v86_frame *f, int t, int is32)
+{
+    unsigned short *sg = (unsigned short *)f;
+    unsigned long p = OFF(f->ebx), b = v86_selb(t, sg[0]), l, r[4];
+    unsigned k, s = sg[0], m, o, i;
+    if (!s || ((unsigned)b & 0xFFF))
+        return 0;
+    for (k = 0; k < NDPM; k++)
+        if (DPM(t, k).npg && DPM(t, k).lpg == b >> 12)
+            break;
+    if (k == NDPM)
+        return 0;
+    if (AH_ == 0x49) {
+        v86_mem(VM_FREE, t, s, 0);
+        mb_drop(t, DPM(t, k).lpg, DPM(t, k).npg);
+        DPM(t, k).npg = 0;
+        for (i = 0; i < 4; i++)                 /* GS, FS, ES, DS: weg   */
+            if (!v86_mem(VM_ISSEL, t, sg[(int)i - 2], 0))
+                sg[(int)i - 2] = 0;
+        f->r.eflags &= ~1UL;
+        return 1;
+    }
+    if (!p)
+        p = 1;
+    o = m = 1;                                  /* Selektoren je 64 KB   */
+    if (!is32) {
+        o = (unsigned)((DPM(t, k).npg - 1) >> 4) + 1;
+        m = (unsigned)((p - 1) >> 12) + 1;
+        if (m > o)                              /* dahinter liegen andere */
+            return xm_err(f, (unsigned long)o << 12, is32);
+    }
+    if (p > 0xFFFFFFUL || mb_size(t, k, XM_PG(p), 1))
+        return xm_err(f, (DPM(t, k).npg + v86_mem(VM_ROOM, t, 0, 0)) << 8, is32);
+    r[0] = f->eax;
+    r[1] = f->ebx;
+    r[2] = f->ecx;
+    r[3] = f->edx;
+    b = DPM(t, k).lpg << 12;
+    l = p << 4;
+    for (i = 0; i < o; i++, s += 8, b += 0x10000UL, l -= 0x10000UL) {
+        if (i >= m) {
+            v86_mem(VM_FREE, t, s, 0);
+            continue;
+        }
+        AX_ = 0x0007;                           /* Basis: evtl. umgezogen */
+        BX_ = s;
+        CX_ = (unsigned)(b >> 16);
+        DX_ = (unsigned)b;
+        v86_dp31(f, t);
+        v86_mem(VM_LIM, t, s, !i || l < 0x10000UL ? l : 0x10000UL);
+    }
+    f->eax = r[0];
+    f->ebx = r[1];
+    f->ecx = r[2];
+    f->edx = r[3];
+    f->r.eflags &= ~1UL;
+    return 1;
+}
+
 /* INT 21h aus dem PM vor dem Wechsel in den Real Mode. dep = Ebene (der
    Rahmen ist schon gesichert), is32 = 32-Bit-Programm.
    -> 0 weiter an den Real Mode, 1 fertig (Register stimmen) */
@@ -379,10 +488,15 @@ int __far dosx_in(struct v86_frame *f, int t, pg_t st, unsigned dep,
         x.kind = K_BUF;
         break;
     case 0x48:
-        x.kind = K_AXSEL;
+        if (xm_new(f, t, is32))
+            return 1;
+        x.kind = K_AXSEL;                       /* sonst unter 1 MB      */
         break;
     case 0x49: case 0x4A:
+        if (xm_set(f, t, is32))
+            return 1;
         f->r.es = (unsigned)(es >> 4);
+        x.kind = K_BLK;
         break;
     case 0x4B:                                  /* Programm starten      */
         l = es + OFF(f->ebx);
@@ -395,12 +509,23 @@ int __far dosx_in(struct v86_frame *f, int t, pg_t st, unsigned dep,
             ww(t, bufb + 2, (unsigned)(v86_selb(t, i) >> 4));
         } else {
             unsigned long p;
+            if (is32) {
+                /* 32 Bit: Umgebung, zwei Fuellbytes, 48-Bit-Zeiger - oder
+                   (Microsofts DOSX32, C/C++ 7.0) gleich der 48-Bit-Zeiger
+                   auf die Befehlszeile und immer die Umgebung im PSP */
+                p = l + 4;
+                if (!v86_mem(VM_ISSEL, t, rw(t, l + 8), 0) &&
+                    v86_mem(VM_ISSEL, t, rw(t, l + 4), 0)) {
+                    p = l;
+                    i = 0;
+                }
+                p = v86_selb(t, rw(t, p + 4)) + rw(t, p) +
+                    ((unsigned long)rw(t, p + 2) << 16);
+            } else
+                p = v86_selb(t, rw(t, l + 4)) + rw(t, l + 2);
             if (!i)                             /* geerbt: im PSP steht  */
                 i = rw(t, v86_selb(t, DP_PSPSEL) + 0x2C);   /* ein Selektor */
             ww(t, bufb, (unsigned)(v86_selb(t, i) >> 4));
-            p = is32 ? v86_selb(t, rw(t, l + 8)) + rw(t, l + 4) +
-                       ((unsigned long)rw(t, l + 6) << 16)
-                     : v86_selb(t, rw(t, l + 4)) + rw(t, l + 2);
             lcopy(t, bufb + 0x20, p, 128);      /* Befehlszeile          */
             ww(t, bufb + 2, BUFB + 0x20);
             ww(t, bufb + 4, rmseg);
@@ -576,9 +701,20 @@ int __far dosx_out(struct v86_frame *f, int t, pg_t st, unsigned dep,
     case K_BXSEL:
         BX_ = v86_segsel(t, BX_);
         break;
-    case K_AXSEL:
-        if (!cf)
-            AX_ = v86_segsel(t, AX_);
+    case K_AXSEL:                           /* c.r[4]: Absaetze (BX)    */
+        if (!cf && (AX_ = (unsigned)v86_mem(VM_BLK, t, (unsigned long)AX_ << 4,
+                                            (c.r[4] & 0xFFFF) << 4)) == 0) {
+            AX_ = 8;                            /* keine Selektoren mehr */
+            f->r.eflags |= 1;
+        }
+        break;
+    case K_BLK:                                 /* 49h, 4Ah              */
+        if (cf || c.es == DP_PSPSEL)
+            break;
+        if ((unsigned char)(x.ax >> 8) == 0x49)
+            v86_mem(VM_FREE, t, c.es, 0);
+        else
+            v86_mem(VM_LIM, t, c.es, (c.r[4] & 0xFFFF) << 4);
         break;
     case K_BUF:
         if (cf)
@@ -950,4 +1086,259 @@ unsigned __far dpm31(struct v86_frame *f, int t)
         return 0;
     }
     MERR(0x8001);                               /* nicht unterstuetzt    */
+}
+
+/* ---- aus v86.c hierher (6.8, KTEXT3 ist voll) ---- */
+/* Schreiben auf die Stummelseite F0000h (bei echter Hardware ROM):
+   verpufft wie beim ROM.  Den Befehl bei CS:IP decodieren und ueber-
+   springen (RAM-Proben im oberen Speicher, z. B. CheckIt: 55AAh nach
+   F000:0000 schreiben und zuruecklesen).  -> 1 uebersprungen */
+int __far rom_skip(struct v86_frame *f, int t, unsigned long a)
+{
+    unsigned long c = (f->r.cs & 0xFFFF) << 4;
+    unsigned ip = (unsigned)f->r.eip, i, m, md, rm;
+    unsigned char op, o32 = 0, a32 = 0, rep = 0, imm = 0, mod = 1;
+    if ((f->err & 7) != 7 || (unsigned)(a >> 12) != 0xF0)
+        return 0;
+    for (i = 0; i < 15; i++) {
+        op = (unsigned char)rb(t, c + (unsigned)(ip + i));
+        if (op == 0x66) o32 = 1;
+        else if (op == 0x67) a32 = 1;
+        else if (op == 0xF2 || op == 0xF3) rep = 1;
+        else if (op != 0xF0 && op != 0x26 && op != 0x2E && op != 0x36 &&
+                 op != 0x3E && op != 0x64 && op != 0x65)
+            break;
+    }
+    ip += i + 1;
+    if (op == 0xA4 || op == 0xA5 || op == 0xAA || op == 0xAB) {  /* MOVS/STOS */
+        unsigned long n = rep ? (a32 ? f->ecx : (f->ecx & 0xFFFF)) : 1, d;
+        d = n << (op & 1 ? (o32 ? 2 : 1) : 0);   /* ohne __U4M */
+        if (f->r.eflags & 0x400)
+            d = 0 - d;
+        if (a32) {
+            f->edi += d;
+            if (op < 0xAA) f->esi += d;
+        } else {
+            f->edi = (f->edi & 0xFFFF0000UL) | ((unsigned)f->edi + (unsigned)d);
+            if (op < 0xAA)
+                f->esi = (f->esi & 0xFFFF0000UL) | ((unsigned)f->esi + (unsigned)d);
+        }
+        if (rep)
+            f->ecx = a32 ? 0 : f->ecx & 0xFFFF0000UL;
+        f->r.eip = ip;
+        return 1;
+    }
+    if (op == 0x0F) {                   /* SETcc, BTS/BTR/BTC, SHLD/SHRD */
+        op = (unsigned char)rb(t, c + (unsigned)(ip++));
+        if (op == 0xA4 || op == 0xAC || op == 0xBA)
+            imm = 1;
+        else if (!((op >= 0x90 && op <= 0x9F) || op == 0xA5 || op == 0xAD ||
+                   op == 0xAB || op == 0xB3 || op == 0xBB))
+            return 0;
+    } else if (op < 0x40 && (op & 7) < 4)
+        ;                               /* ALU r/m, reg               */
+    else if (op == 0x80 || op == 0x83 || op == 0xC0 || op == 0xC1 || op == 0xC6)
+        imm = 1;
+    else if (op == 0x81 || op == 0xC7)
+        imm = o32 ? 4 : 2;
+    else if (op == 0x86 || op == 0x87 || op == 0x88 || op == 0x89 ||
+             op == 0x8C || op == 0x8F || (op >= 0xD0 && op <= 0xD3) ||
+             op == 0xFE || op == 0xFF || (op >= 0xD8 && op <= 0xDF))
+        ;
+    else if (op == 0xF6 || op == 0xF7) {
+        if (!((unsigned char)rb(t, c + (unsigned)(ip)) & 0x30))      /* TEST mit Wert (schreibt nicht) */
+            return 0;
+    } else if (op == 0xA2 || op == 0xA3) {  /* MOV moffs, AL/AX          */
+        mod = 0;
+        imm = a32 ? 4 : 2;
+    } else
+        return 0;
+    if (mod) {
+        m = (unsigned char)rb(t, c + (unsigned)(ip++));
+        md = m >> 6;
+        rm = m & 7;
+        if (md == 3)
+            return 0;
+        if (a32) {
+            if (rm == 4 && ((unsigned char)rb(t, c + (unsigned)(ip++)) & 7) == 5 && md == 0)
+                ip += 4;
+            if (md == 0 && rm == 5) ip += 4;
+            else if (md == 1) ip++;
+            else if (md == 2) ip += 4;
+        } else {
+            if (md == 0 && rm == 6) ip += 2;
+            else if (md == 1) ip++;
+            else if (md == 2) ip += 2;
+        }
+    }
+    f->r.eip = ip + imm;
+    return 1;
+}
+
+/* 1, 2 oder 4 Byte ab lin */
+static unsigned long lrd(int t, unsigned long lin, unsigned n)
+{
+    unsigned long v = 0;
+    while (n--)
+        v = (v << 8) | rb(t, lin + n);
+    return v;
+}
+
+/* Selektor 40h aus dem Speicher: LES/LDS/LSS/LFS/LGS r,m und MOV
+   Sreg,m16 (KRNL286 von Windows 3.1 holt Zeiger 0040:xxxx). lin zeigt
+   auf den Befehl; s4 = sein Selektor in v86.c -> 1 erledigt */
+static int sel40m(struct v86_frame *f, int t, unsigned long lin, unsigned *s4)
+{
+    unsigned short *sg = (unsigned short *)f;
+    unsigned o32 = (v86_mem(VM_FL, t, (unsigned)f->r.cs, 0) & 0x40) ? 1 : 0;
+    unsigned a32 = o32, i = 0, sego = 9, md, rm, reg, sr, k;
+    unsigned char op, m;
+    unsigned long ea = 0, off, sel;
+    for (;; i++) {                              /* Praefixe              */
+        op = (unsigned char)lrd(t, lin + i, 1);
+        if (op == 0x66) o32 ^= 1;
+        else if (op == 0x67) a32 ^= 1;
+        else if (op == 0x26) sego = 0;
+        else if (op == 0x2E) sego = 1;
+        else if (op == 0x36) sego = 2;
+        else if (op == 0x3E) sego = 3;
+        else if (op == 0x64) sego = 4;
+        else if (op == 0x65) sego = 5;
+        else break;
+        if (i > 6)
+            return 0;
+    }
+    i++;
+    if (op == 0x0F) {
+        op = (unsigned char)lrd(t, lin + i++, 1);
+        sr = op == 0xB2 ? 2 : op == 0xB4 ? 4 : op == 0xB5 ? 5 : 9;
+    } else
+        sr = op == 0xC4 ? 0 : op == 0xC5 ? 3 : op == 0x8E ? 8 : 9;
+    if (sr == 9)
+        return 0;
+    m = (unsigned char)lrd(t, lin + i++, 1);
+    md = m >> 6;
+    rm = m & 7;
+    reg = (m >> 3) & 7;
+    if (md == 3)
+        return 0;
+    if (sr == 8) {                              /* MOV Sreg,m16          */
+        sr = reg;
+        if (sr == 1 || sr > 5)
+            return 0;
+    }
+    if (a32) {                                  /* 32 Bit: ohne SIB      */
+        if (rm == 4)
+            return 0;
+        if (md == 0 && rm == 5) {
+            ea = lrd(t, lin + i, 4);
+            i += 4;
+        } else {
+            ea = *(&f->edi + (7 - rm));
+            if (rm == 5 && sego == 9) sego = 2;
+            if (md == 1) { k = (unsigned)lrd(t, lin + i++, 1); ea += (unsigned long)(long)(signed char)k; }
+            else if (md == 2) { ea += lrd(t, lin + i, 4); i += 4; }
+        }
+    } else {
+        static const unsigned char r1[8] = { 3, 3, 5, 5, 6, 7, 5, 3 };  /* BX BX BP BP SI DI BP BX */
+        unsigned v;
+        if (md == 0 && rm == 6) {
+            v = (unsigned)lrd(t, lin + i, 2);
+            i += 2;
+        } else {
+            v = (unsigned)*(&f->edi + (7 - r1[rm]));
+            if (rm < 4)
+                v += (unsigned)*(&f->edi + (7 - (rm & 1 ? 7 : 6)));
+            if ((rm == 2 || rm == 3 || rm == 6) && sego == 9)
+                sego = 2;
+            if (md == 1) v += (unsigned)(int)(signed char)lrd(t, lin + i++, 1);
+            else if (md == 2) { v += (unsigned)lrd(t, lin + i, 2); i += 2; }
+        }
+        ea = v;
+    }
+    if (sego == 9) sego = 3;
+    k = sego == 0 ? sg[0] : sego == 1 ? (unsigned)f->r.cs : sego == 2 ? (unsigned)f->r.ss :
+        sego == 3 ? sg[1] : sego == 4 ? sg[-1] : sg[-2];
+    ea += v86_selb(t, k);
+    if (op == 0x8E) {
+        sel = lrd(t, ea, 2);
+        off = 0;
+    } else {
+        off = lrd(t, ea, o32 ? 4 : 2);
+        sel = lrd(t, ea + (o32 ? 4 : 2), 2);
+    }
+    if ((sel & 0xFFFC) != 0x40)
+        return 0;
+    if (!*s4) {
+        if ((*s4 = (unsigned)v86_mem(VM_BLK, t, 0x400, 0x10000UL)) == 0)
+            return 0;
+    }
+    if (op != 0x8E) {                           /* Offset ins Register   */
+        unsigned long *r = &f->edi + (7 - reg);
+        *r = o32 ? off : (*r & 0xFFFF0000UL) | (unsigned)off;
+    }
+    if (sr == 0) sg[0] = *s4;
+    else if (sr == 3) sg[1] = *s4;
+    else if (sr == 2) f->r.ss = *s4;
+    else if (sr == 4) sg[-1] = *s4;
+    else sg[-2] = *s4;
+    f->r.eip += i;
+    return 1;
+}
+
+/* Selektor 40h (BIOS-Datenbereich) wie Windows/DOSEMU: DOS/4GW laedt ihn
+   in seinem 16-Bit-Teil (push 40h; pop es; mov al,[es:6Ch] - Sam & Max
+   CD beim Start). Bei uns ist GDT 40h ein Kernelfenster -> #GP mit
+   Fehlercode 40h. POP ES/DS/FS/GS und MOV Sreg,r16 laden statt dessen
+   einen LDT-Eintrag mit Basis 400h, Grenze FFFFh. -> 1 erledigt */
+int __far sel40(struct v86_frame *f, int t, unsigned long lin, unsigned char op,
+                unsigned *s4)
+{
+    unsigned short *sg = (unsigned short *)f;  /* [0] ES [1] DS, darunter FS, GS */
+    unsigned o32 = (v86_mem(VM_FL, t, (unsigned)f->r.cs, 0) & 0x40) ? 1 : 0, len = 1, r;
+    unsigned s32 = (v86_mem(VM_FL, t, (unsigned)f->r.ss, 0) & 0x40) ? 1 : 0;
+    if (op == 0x66) {
+        o32 ^= 1;
+        op = (unsigned char)lrd(t, lin + 1, 1);
+        len = 2;
+    }
+    if (op == 0x07) r = 0;
+    else if (op == 0x1F) r = 3;
+    else if (op == 0x0F) {
+        op = (unsigned char)lrd(t, lin + len, 1);
+        len++;
+        if (op == 0xA1) r = 4;
+        else if (op == 0xA9) r = 5;
+        else if (op == 0xB2 || op == 0xB4 || op == 0xB5)
+            return sel40m(f, t, lin, s4);
+        else return 0;
+    } else if (op == 0x8E) {
+        op = (unsigned char)lrd(t, lin + len, 1);
+        len++;
+        if ((op & 0xC0) != 0xC0)                /* aus dem Speicher       */
+            return sel40m(f, t, lin, s4);
+        r = (op >> 3) & 7;
+        if (r != 0 && r != 3 && r != 4 && r != 5)
+            return 0;
+        o32 = 2;                                /* kein POP              */
+    } else if (op == 0xC4 || op == 0xC5) {      /* LES/LDS r,m (Windows: */
+        return sel40m(f, t, lin, s4);            /* Zeiger 0040:xxxx)     */
+    } else
+        return 0;
+    if (!*s4) {
+        if ((*s4 = (unsigned)v86_mem(VM_BLK, t, 0x400, 0x10000UL)) == 0)
+            return 0;
+    }
+    if (o32 != 2) {                             /* POP: Stapel weiter    */
+        if (s32)
+            f->r.esp += o32 ? 4 : 2;
+        else
+            f->r.esp = (f->r.esp & 0xFFFF0000UL) | (unsigned)((unsigned)f->r.esp + (o32 ? 4 : 2));
+    }
+    if (r == 0) sg[0] = *s4;
+    else if (r == 3) sg[1] = *s4;
+    else if (r == 4) sg[-1] = *s4;
+    else sg[-2] = *s4;
+    f->r.eip += len;
+    return 1;
 }

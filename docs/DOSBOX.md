@@ -1951,6 +1951,34 @@ starten diese Programme wie andere Textprogramme über CONHOST im Fenster
 (`fx_kind` in gui/gsrv.c: NE mit Zielsystem 1 oder 5), Alt+Eingabe
 schaltet auf Vollbild (BP.EXE, QEMU).
 
+**Microsoft C/C++ 7.0 (27.12.2026):** CL, LINK, NMAKE und CodeView 4 sind
+DPMI-Programme über DOSX32/DOSX16. Vorlage ist Microsofts „MS-DOS API
+Extensions for DPMI Hosts 0.04“ (11.3.1991), sie beschreibt INT 21h aus dem
+Protected Mode. Dazu kam:
+
+- **Speicher (48h/49h/4Ah)** kommt wie dort beschrieben aus dem
+  DPMI-Speicher oberhalb von 1 MB (`xm_new`, `xm_set`), erst bei Mangel vom
+  DOS. 32-Bit-Programme nennen die Absätze in EBX; −1 fragt nach dem größten
+  Block. 16-Bit-Programme bekommen über 64 KB einen Selektor je 64 KB und
+  können nicht über die vorhandenen hinauswachsen. Vorher endete CVPACK mit
+  „out of memory“.
+- **Grenzen der Selektoren** für DOS-Blöcke sind genau statt aufgerundet, und
+  das Ändern der Grenze behält Zugriffsrechte und Bitbreite.
+- **4Bh** nimmt die Formen für 16 und 32 Bit; bei 32 Bit steht die
+  Befehlszeile hinter einem Zeiger mit 32-Bit-Offset, der Umgebungszeiger
+  zählt nicht.
+- **DPMI-Programm startet DPMI-Programm** mit eigenem Wirtsspeicher
+  (CL → LINK → CVPACK): Deskriptoren und Stand des Elternprogramms werden
+  gesichert und danach zurückgelegt (`nst_push`/`nst_pop` in v86.c).
+
+Geprüft in 86Box (486, 16 MB): Setup, C- und C++-Programme, `/Zi` mit
+CodeView (Einzelschritt, durchlaufen, beenden). QEMU und 86Box
+386DX/40 mit 4 MB: BPC, BPC `/CP`, BCC und DOS/4GW (beschreiben und
+vergleichen, 0 Fehler). Falle: LINK 5.31 bricht unter **QEMU 8.2 ohne KVM**
+manchmal ab („L1103“ oder #GP mit EIP FFFFFFF1h). Das ist der Sprungfehler
+aus `docs/KERNEL.md` (16-Bit-Sprung über das Segmentende), kein Fehler der
+Box; in 86Box nie.
+
 Gut zu wissen:
 
 - Die Box nimmt PATH aus der `AUTOEXEC.BAT`, nicht vom CMD davor. Für
