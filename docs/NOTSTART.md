@@ -133,7 +133,7 @@ Lösung in zwei Teilen:
 - **Plattentreiber** lädt `config_sys` aus `DEVICE=`-Zeilen über
   `load_driver(v, 0)`, danach `mount_disk` für jedes neue Blockgerät.
   Vorher hat `preload` (Real Mode) CONFIG.SYS und alle `DEVICE=`/`IFS=`-
-  Dateien per BIOS nach 7C000h (bzw. 0600h) gelesen, das Pseudo-
+  Dateien per BIOS nach 7D000h (bzw. 0600h) gelesen, das Pseudo-
   Dateisystem `BOOT` stellt sie als Z: bereit (`PRE_DRIVE`). Danach sucht
   `find_boot_vol` die Startpartition (Startsektor + Seriennummer),
   sonst Panik. Blockgeräte haben `blk[].drv` = Treibernummer bzw. -1

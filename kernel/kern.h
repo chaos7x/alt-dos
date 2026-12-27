@@ -249,8 +249,8 @@ extern unsigned char pre_err;
 extern unsigned long boot_hidden, boot_serial;
 extern unsigned char boot_mufs;     /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT, 4 CD */
 extern int npre;
-#define PRE_HI          0x7C00      /* Vorladebereich ab 7C000h (bis 24.12.2026
-                                       80000h); build.sh prueft, dass der
+#define PRE_HI          0x7D00      /* Vorladebereich ab 7D000h (bis 24.12.2026
+                                       80000h, bis 27.12. 7C000h); build.sh prueft, dass der
                                        Kernel samt BSS darunter endet     */
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */
@@ -540,6 +540,7 @@ void __far vio_title(int s, const char *title);
 void __far vio_focus(int s);
 void __far vio_next(void);
 int __far vio_fg(void);
+int __far vio_ovhost(void);             /* Sitzung des Mischbilds vorn (VW_OVER) */
 int __far vio_front(void);              /* Sitzung auf dem Bildschirm    */
 unsigned short __far * __far cp_tab(void);  /* fat.c: Codepage des Tasks */
 int __far vio_used(int s);

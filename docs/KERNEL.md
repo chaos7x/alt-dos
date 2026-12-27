@@ -47,7 +47,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   KTEXT3 ist dadurch 63.405 Byte groß und KTEXT2 braucht keine
   Auffüllung mehr. Knapp ist jetzt das Kernelende: DGROUP beginnt auf einer
   Seitengrenze bei 5C000h und darf mit E000h Byte (heute DFF8h) die Marke
-  7C000h (`PRE_HI`) samt 8 KB Reserve nicht überschreiten, sonst bricht
+  7D000h (`PRE_HI`) samt 8 KB Reserve nicht überschreiten, sonst bricht
   build.sh ab („Kernel endet bei …“). Neue Tabellen also per `kseg_alloc`
   oder in eine eigene Seite.
   Viertes Codesegment KCODE4 (16.11.2026, Selektor 280h, `KCODE4_IDX` =

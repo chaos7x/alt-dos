@@ -481,7 +481,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorladen beim Plattenstart dafür vergrößert: preload.c nimmt bei
   >= 600 KB konventionell 8000:0000 (60 KB, 16 Dateien) statt 0060:0000
   (30 KB, 8); kmain gibt der Speicherverwaltung erst nach CONFIG.SYS den
-  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
+  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, seit 27.12.2026 ab 7D000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
   Seit AHCI.SYS (17.11.2026) reichten 60 KB nicht mehr (ISO9660.IFS
   „nicht gefunden“, 66,8 KB vorgeladen): Stellen in `pre[]` sind jetzt
   Paragraphen (`off`, `pre_used`, `pre_max`), Bereich bei >= 600 KB

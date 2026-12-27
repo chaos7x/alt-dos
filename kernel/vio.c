@@ -43,8 +43,17 @@ int fg = -1;
 int kfg = -1;                           /* Tasten, Ton, Strg+C: fg, oder die
                                            Fenster-Sitzung (kwin) in der GUI */
 static signed char kwin = -1;           /* Sitzung im Fenster mit dem Fokus */
+/* Mischbild (VW_OVER, 6.8): die Sitzung ov_host zeigt das Bild der Box
+   ov_ses samt Film; solange sie vorn ist, bleibt die Box Herrin ueber
+   Tasten, Maus und Ton (docs/REELMAGIC.md) */
+static signed char ov_ses = -1, ov_host = -1, ov_task = -1;
+#define OV_ON() (ov_ses >= 0 && ov_host == fg && ses[ov_ses].used)
 static void kfg_upd(void)
 {
+    if (OV_ON()) {
+        kfg = ov_ses;
+        return;
+    }
     kfg = kwin >= 0 && ses[kwin].used && ses[kwin].wtask >= 0 &&
           ses[kwin].wses == fg ? kwin : fg;
 }
@@ -495,6 +504,8 @@ void __far vio_close(int s)
         ses[s].gfx_save = 0;
     }
     ses[s].used = 0;
+    if (s == ov_ses || s == ov_host)
+        ov_ses = -1;
     ses[s].wtask = -1;
     if (kwin == s)
         kwin = -1;
@@ -516,6 +527,12 @@ int __far vio_used(int s)
 int __far vio_fg(void)
 {
     return kfg;
+}
+
+/* audio.c: Sitzung des Mischbilds, wenn es vorn ist - ihr Ton geht vor */
+int __far vio_ovhost(void)
+{
+    return OV_ON() ? ov_host : -1;
 }
 
 void __far vio_focus(int s)
@@ -541,11 +558,11 @@ int __far vio_front(void)
 
 void __far vio_next(void)
 {
-    int n, s;
+    int n, s, von = OV_ON() ? ov_ses : fg;  /* Mischbild zaehlt als Box  */
     for (n = 1; n <= NSES; n++) {
-        s = (fg + n + NSES) % NSES;
-        if (ses[s].used) {
-            if (s != fg)
+        s = (von + n + NSES) % NSES;
+        if (ses[s].used && (s != ov_host || ov_ses < 0)) {
+            if (s != von)
                 vio_focus(s);
             return;
         }
@@ -1008,6 +1025,12 @@ void __far vio_task_end(int s, int t)
     }
     if (s >= 0 && ses[s].used && !ses[s].top && ses[s].owner == t)
         vio_setmode(s, ses[s].keep, -1);
+    if (ov_task == t) {                     /* Mischbild endet: Box vorn */
+        ov_task = -1;
+        if (OV_ON())
+            vio_focus(ov_ses);
+        ov_ses = -1;
+    }
     for (s = 0; s < NSES; s++)              /* Fensterwirt endet: Sitzung */
         if (ses[s].used && ses[s].wtask == t) { /* laeuft normal weiter */
             ses[s].wtask = -1;
@@ -1064,6 +1087,76 @@ void __far vio_winfull(void)
 
 static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col);
 
+unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
+
+/* VW_OVER: Mischbild des Tasks t vor die Box (Task b) bzw. weg */
+static unsigned vio_over(unsigned b, int t)
+{
+    int h = task[t].session, s;
+    if (!(b & 0x8000)) {
+        if (ov_task == t) {
+            s = OV_ON() ? ov_ses : -1;
+            ov_ses = ov_task = -1;
+        } else                          /* gestartet, noch ohne Bild      */
+            s = h == fg && b < NTASK && task[b].state != T_FREE ? task[b].session : -1;
+        if (s >= 0)
+            vio_focus(s);
+        kfg_upd();
+        return 0;
+    }
+    b &= 0x7FFF;
+    if (b >= NTASK || task[b].state == T_FREE || (ov_task >= 0 && ov_task != t))
+        return FAPI_ERROR;
+    s = task[b].session;
+    if (h < 0 || s < 0 || s == h || !ses[s].used || (s != fg && h != fg))
+        return FAPI_ERROR;
+    ov_ses = (signed char)s;
+    ov_host = (signed char)h;
+    ov_task = (signed char)t;
+    if (h == fg)
+        kfg_upd();
+    else
+        vio_focus(h);
+    return 0;
+}
+
+/* VW_GFX: Stand und Schatten der Grafik einer Box. Vorn steht das Bild
+   auf der Karte, der Puffer ist dann alt (front = 1). */
+static unsigned vio_gfxget(struct fapi_viogfx __far *v)
+{
+    unsigned short w[8];
+    unsigned b = v->task, n = v->len, o, k;
+    unsigned long lin;
+    int s;
+    if (b >= NTASK || task[b].state == T_FREE || (s = task[b].session) < 0 || !ses[s].used)
+        return FAPI_ERROR;
+    v->gfx = ses[s].gfx == RAWGFX;
+    v->front = s == fg ? 1 : OV_ON() && s == ov_ses ? 2 : 0;
+    v->mode = ses[s].vmode;
+    v->kind = 0;
+    if (!v->gfx || !ses[s].gfx_save)
+        return n ? FAPI_ERROR : 0;
+    lin = PG_LIN(ses[s].gfx_save);
+    win_save(w);
+    scratch_map(lin + RAW_REGS, 1023);
+    v->kind = *(unsigned char __far *)MK_FP(SCRATCH, RAW_KIND);
+    win_restore(w);
+    if (!n)
+        return 0;
+    if (v->off >= VWG_SIZE || n > VWG_SIZE - v->off || !kf_user_ok(v->bufs, v->bufo, n, 1))
+        return FAPI_ERROR;
+    lin += v->off;
+    for (o = 0; o < n; o += k) {        /* stueckweise: fehlt eine Seite
+                                           des Ziels, holt sie der Kernel */
+        k = n - o > 0x4000 ? 0x4000 : n - o;
+        win_save(w);
+        scratch_map(lin + o, 0x3FFF);
+        far_copy(v->bufs, v->bufo + o, SCRATCH, 0, k);
+        win_restore(w);
+    }
+    return 0;
+}
+
 /* FAPI_VIOWIN fuer den Task t; p zeigt auf den Puffer des Aufrufers
    (VW_INFO, VW_FONT, Groesse geprueft). -> 0 / FAPI_ERROR */
 unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask)
@@ -1083,6 +1176,10 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         win_restore(w);
         return 0;
     }
+    if (sub == VW_OVER)
+        return vio_over(s, t);
+    if (sub == VW_GFX)
+        return vio_gfxget(p);
     if (sub == VW_FOCUS && s == 0x7FFF) {   /* GUI: von jedem Fenster   */
         vio_unwin();                        /* zurueck                  */
         return 0;
@@ -1366,16 +1463,17 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
 {
     int wh = (signed char)(buttons >> 8);
     unsigned or_ = (unsigned)my >> 4, oc = (unsigned)mx >> 3, r, c, n;
-    unsigned char gm = fg >= 0 ? ses[fg].gfx : 0;
+    int fs = OV_ON() ? ov_ses : fg;            /* Mischbild: Maus der Box */
+    unsigned char gm = fs >= 0 ? ses[fs].gfx : 0;
     int ox = mx, oy = my, gx, gy;
     struct session *p;
     struct mouev *e;
 
     buttons &= 7;
     wh = wh > 15 ? 15 : wh < -15 ? -15 : wh;
-    if (fg >= 0 && ses[fg].mou_owner >= 0) {    /* fuer INT 33h der Box  */
-        if (mou_as != fg) {
-            mou_as = (signed char)fg;
+    if (fs >= 0 && ses[fs].mou_owner >= 0) {    /* fuer INT 33h der Box  */
+        if (mou_as != fs) {
+            mou_as = (signed char)fs;
             mou_adx = mou_ady = 0;
         }
         mou_adx += dx;
@@ -1409,26 +1507,26 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     n = mbtn;                               /* Tasten vorher            */
     mbtn = (unsigned char)buttons;
     cur_dirty = 1;                          /* vio_flush zeichnet neu   */
-    if (fg < 0)
+    if (fs < 0)
         return;
-    p = &ses[fg];
+    p = &ses[fs];
     if (gm && p->mou_owner < 0)
         return;                             /* Grafik ohne Mausprogramm */
     if (p->mou_owner < 0) {                 /* Konsolenmaus (Kernel)    */
         if (wh)
-            wheel_keys(fg, wh);
+            wheel_keys(fs, wh);
         con_ptr = 1;
         r -= p->top;
         if (r < p->rows) {
             c += r * SCOLS;                 /* Zelle in der Sitzung     */
             if ((buttons & MOU_LEFT) && !(n & MOU_LEFT)) {
-                if (sel_on && sel_s == fg)
+                if (sel_on && sel_s == fs)
                     sel_mark(sel_a, sel_b, c);
                 sel_on = 1;
-                sel_s = (signed char)fg;
+                sel_s = (signed char)fs;
                 sel_a = sel_b = c;
                 sel_mark(c, c, c);
-            } else if ((buttons & MOU_LEFT) && sel_on && sel_s == fg && c != sel_b) {
+            } else if ((buttons & MOU_LEFT) && sel_on && sel_s == fs && c != sel_b) {
                 sel_mark(sel_a, sel_b, c);
                 sel_b = c;
             }
@@ -1447,19 +1545,19 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
         if (r >= p->rows)
             r = 0xFF;
     }
-    if (wh && wheel_add(fg, buttons, wh))
+    if (wh && wheel_add(fs, buttons, wh))
         return;
     /* ab halb voll: letzte Bewegung ersetzen, damit Klicks Platz haben,
        waehrend die GUI ein rechnendes Programm nicht unterbricht */
     n = (p->mq_head + p->mq_n + MQ_LEN - 1) % MQ_LEN;
-    if (!wh && p->mq_n >= MQ_LEN / 2 && mq[fg][n].b == buttons &&
-        mq[fg][(n + MQ_LEN - 1) % MQ_LEN].b == buttons)
+    if (!wh && p->mq_n >= MQ_LEN / 2 && mq[fs][n].b == buttons &&
+        mq[fs][(n + MQ_LEN - 1) % MQ_LEN].b == buttons)
         ;
     else if (p->mq_n == MQ_LEN)
         return;                             /* voll, Taste geht vor: verwerfen */
     else
         n = (p->mq_head + p->mq_n++) % MQ_LEN;
-    e = &mq[fg][n];
+    e = &mq[fs][n];
     e->b = (unsigned char)(buttons | (wh << 3));
     e->row = (unsigned char)r;
     e->col = (unsigned char)c;
