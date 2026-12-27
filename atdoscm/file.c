@@ -322,6 +322,13 @@ int canon(const char __far *in, char *out, unsigned *drv)
 static u32 ext_dev;                     /* Treffer von dev_of (DV_EXT)   */
 
 /* letzter Teil des Pfads ein Geraetename? -> DV_xx oder -1 */
+/* Zeichen eines Geraetenamens: gross (die Aufrufe fuer lange Namen lassen
+   die Schreibweise stehen: DJGPP oeffnet "nul", nicht "NUL"), Endung weg */
+static char dev_uc(char c)
+{
+    return c == '.' ? 0 : c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
+}
+
 int dev_of(const char *path)
 {
     const char *b = path;
@@ -331,7 +338,7 @@ int dev_of(const char *path)
             b = path + i + 1;
     for (k = 0; k < NDEV; k++) {
         for (i = 0; i < 8; i++) {
-            char c = b[i] == '.' ? 0 : b[i];
+            char c = dev_uc(b[i]);
             if (devdef[k].name[i] == ' ') {
                 if (c)
                     break;
@@ -353,7 +360,7 @@ int dev_of(const char *path)
             u16 sg = (u16)(p >> 16), o = (u16)p;
             if (sg != kseg && (W(sg, o + 4) & 0x8000)) {
                 for (i = 0; i < 8; i++) {
-                    char c = b[i] == '.' ? 0 : b[i];
+                    char c = dev_uc(b[i]);
                     char n = (char)B(sg, o + 10 + i);
                     if (n == ' ') {
                         if (c)
@@ -387,7 +394,7 @@ int dev_dir(const char *path)
             l = i;
     }
     if (l <= 2 || path[1] != ':' || RDR_PATH(path) ||
-        (l == 6 && path[3] == 'D' && path[4] == 'E' && path[5] == 'V'))
+        (l == 6 && dev_uc(path[3]) == 'D' && dev_uc(path[4]) == 'E' && dev_uc(path[5]) == 'V'))
         return 1;
     q.path[l] = 0;
     return !dem(DEM_CHDIR);
