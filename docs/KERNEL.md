@@ -50,6 +50,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   7D000h (`PRE_HI`) samt 8 KB Reserve nicht überschreiten, sonst bricht
   build.sh ab („Kernel endet bei …“). Neue Tabellen also per `kseg_alloc`
   oder in eine eigene Seite.
+  Seit 27.12.2026 abends lässt build.sh das Auffüllen der Starttexte
+  bis zur Seitengrenze weg, wenn es allein die Marke reißen würde (bis
+  2 KB weniger werden nach dem Start frei).
   Viertes Codesegment KCODE4 (16.11.2026, Selektor 280h, `KCODE4_IDX` =
   KCODE3_IDX + 5 hinter LDTD, NGDT + 1; build.sh `K4MODS`, `-nt=KTEXT4`,
   Gruppe CGROUP4 hinter CGROUP3, DS = CS + alle vier Größen; Anlass:

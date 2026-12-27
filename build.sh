@@ -350,6 +350,10 @@ pad = 4096 - r if r > 2048 else 0
 def fits(p):
     dl = ((e + p + 15) & ~15)
     return ((dl + data + 4095) & ~4095) - dl + 4096 <= 65536
+# Das Auffuellen darf das Kernelende nicht ueber PRE_HI schieben (Pruefung
+# unten): dann lieber die halbe Seite nicht freigeben
+if pad and fits(0) and ((e + pad + 15) & ~15) + data + 8192 > 0x7D000:
+    pad = 0
 if not fits(pad) and r and fits(4096 - r):
     pad = 4096 - r
 print(pad)
