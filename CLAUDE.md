@@ -1797,6 +1797,12 @@ Dateisystem beschädigen; `no_table`/`nopart` in `apps/partlib.c`,
 `apps/task_fdisk.c`, `apps/task_cfdisk.c` (hier noch ohne partplan.c,
 Zustand `DS_FS` dort von Hand einsetzen). Dazu main b7729891: SMBCLI holt das Verzeichnis neu,
 COPY nach NUL fragt nicht. 286-Code, nichts Kernelseitiges.
+(279) teils offen – Abschlussdurchgang der 6.8 (main 48d3e5af):
+`drivers/ne2000.c` ist schon hier (dieselbe Datei; der geteilte IRQ für
+PCI wirkt nur auf `main`, 5.x kennt kein PCI; „belegt“ nennt jetzt den
+IRQ, ISA-Karte in QEMU geprüft). Offen: `apps/task_calc.c` hängt auch hier bei
+„3 + ( =“ und teilt durch sehr große Zahlen falsch (`key`, `ndiv`);
+`gui/clipbrd` nur, falls das Zubehör übernommen wird (Text über 64 KB).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
