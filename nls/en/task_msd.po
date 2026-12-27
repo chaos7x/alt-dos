@@ -415,3 +415,6 @@ msgstr ""
 
 msgid "DosSysInfo fehlt im Kernel.\r\n"
 msgstr "DosSysInfo not in kernel.\r\n"
+
+msgid "80386 oder neuer"
+msgstr "80386 or newer"

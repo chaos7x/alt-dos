@@ -360,3 +360,9 @@ msgstr "&About..."
 
 msgid "Schreibprogramm|*.WRI|Text|*.TXT|Alle Dateien|*.*"
 msgstr "Write|*.WRI|Text|*.TXT|All Files|*.*"
+
+msgid "&Neu"
+msgstr "&New"
+
+msgid "&H÷he"
+msgstr "&High"

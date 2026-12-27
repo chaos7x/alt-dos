@@ -413,6 +413,11 @@ BOOL API IsDialogMessage(HWND d, MSG FAR *m)
             if (top != d)
                 DefWindowProc(top, 0x0112, 0xF100, (BYTE)m->wParam);
         }
+        /* Hauptfenster mit eigenem Menue, das IsDialogMessage nutzt
+           (PIFEDIT): Menueleiste, Alt+Leertaste Systemmenue */
+        else if (m->message == WM_SYSCHAR && dw &&
+                 (dw->menu || ((BYTE)m->wParam == ' ' && (dw->style & 0x00080000UL))))
+            DefWindowProc(d, 0x0112, 0xF100, (BYTE)m->wParam);
         if (m->message == WM_SYSCHAR)
             return 1;
     }

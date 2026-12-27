@@ -159,3 +159,6 @@ msgstr "DOS kernel: name of a file in \\DOS\\MDOS that ends in .SYS or .IMG."
 
 msgid "Diesen DOS-Kern gibt es in \\DOS\\MDOS nicht. Trotzdem eintragen?"
 msgstr "This DOS kernel is not in \\DOS\\MDOS. Enter it anyway?"
+
+msgid "&Neu"
+msgstr "&New"

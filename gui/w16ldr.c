@@ -2434,6 +2434,7 @@ static const char __far ms_f1[] =
     "%s wurde beendet: Die Datei %s fehlt.";
 static const char __far ms_f2[] =
     "%s wurde beendet: Das Programm braucht eine Funktion, die es hier nicht gibt.";
+void lib_abort(void);                   /* krnl.c                       */
 void w16_missing(void)
 {
     glog("Aufruf einer fehlenden Win16-Funktion - Programm beendet");
@@ -2443,4 +2444,5 @@ void w16_missing(void)
                       (LPCSTR)ms_dll);
         task_exit(cur_task, 0xFF);
     }
+    lib_abort();
 }

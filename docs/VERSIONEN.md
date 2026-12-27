@@ -221,6 +221,18 @@ gibt er selbst):
   Setup von Lotus stürzte ab (seit 6.6, auch in 6.7.1), das von
   StarOffice löschte Programmdateien, PageMaker startete nicht, eine
   fehlerhafte DLL konnte beim Entladen die ganze Oberfläche beenden.
+  Zuletzt mit dem PIF-Editor, der OS/2-Schicht Stufe 5 und den neuen
+  Win16-Funktionen zusammen: Alt+Buchstabe öffnete in Hauptfenstern, die
+  `IsDialogMessage` nutzen (PIF-Editor), weder Menü noch Systemmenü
+  (`gui/dlg.c`). PIF-Datei angelegt und gestartet, Datei auf Notizen
+  gezogen, OS/2-Prüfprogramme ohne Fehler (QEMU, PIF-Editor auch mit
+  4 MB).
+  Mit `LANG=EN` blieben kurze Menüpunkte und Felder deutsch („Neu“ in
+  fünf Programmen, „Tag“, „Von“/„Bis“, „Höhe“, „Gerät“): übersetzt, und
+  `tools/nls.py` meldet solche kurzen Texte jetzt beim Bauen.
+  Rief eine DLL beim Laden eine Funktion, die es nicht gibt
+  (unvollständig installiertes StarOffice), blieb die ganze Oberfläche
+  stehen; jetzt nennt eine Meldung die fehlende Datei.
 
 AT-DOS 6.5.1 (Entscheidung des Nutzers, 09.12.2026): Zweig `6.5.1` = 6.5
 plus Korrektur von `kernel/pnp.c` (auf `main` 7277235): ein `switch` im
