@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_lsof.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt, welches Programm welche Dateien und Ordner offen hält.\r\n"
+"\r\n"
+"LSOF [-p PID[,PID...]] [-c Name] [-i] [-o] [-t] [--all] [Datei|Ordner|LW: ...]\r\n"
+"\r\n"
+"  Datei, Ordner, LW:  nur, was sie festhält (Ordner samt Inhalt)\r\n"
+"  -p      nur die genannten PIDs (siehe PS -e)\r\n"
+"  -c      nur Programme, deren Name so beginnt\r\n"
+"  -i      nur Netzverbindungen\r\n"
+"  -o      Stelle in der Datei statt der Größe\r\n"
+"  -t      nur die PIDs\r\n"
+"  --all   auch Bildschirm und Tastatur (CON)\r\n"
+"\r\n"
+"FD: cwd = aktuelles Verzeichnis, dir = gemerktes Verzeichnis eines anderen\r\n"
+"Laufwerks, sonst das Handle mit r (lesen), w (schreiben) oder u (beides).\r\n"
+msgstr ""
+"Shows which program holds which files and directories open.\r\n"
+"\r\n"
+"LSOF [-p PID[,PID...]] [-c name] [-i] [-o] [-t] [--all] [file|dir|drive: ...]\r\n"
+"\r\n"
+"  file, dir, drive:  only what holds them (dirs with contents)\r\n"
+"  -p      only the given PIDs (see PS -e)\r\n"
+"  -c      only programs whose name starts so\r\n"
+"  -i      only network connections\r\n"
+"  -o      position in the file, not its size\r\n"
+"  -t      only the PIDs\r\n"
+"  --all   also screen and keyboard (CON)\r\n"
+"\r\n"
+"FD: cwd = current directory, dir = remembered directory of another\r\n"
+"drive, else the handle with r (read), w (write) or u (both).\r\n"
+
+msgid "lsof: höchstens 8 Dateien oder Ordner\r\n"
+msgstr "lsof: at most 8 files or dirs\r\n"
+
+msgid "lsof: unbekannter Schalter "
+msgstr "lsof: unknown switch "
+
+msgid "Platte "
+msgstr "Disk "
+
+msgid " (gesperrt)"
+msgstr " (locked)"
+
+msgid " - von keinem Programm offen\r\n"
+msgstr " - not open in any program\r\n"
+
+msgid "Nichts offen.\r\n"
+msgstr "Nothing open.\r\n"
+
+msgid "COMMAND       PID  FD   TYPE  "
+msgstr "COMMAND       PID  FD   TYPE  "
+
+msgid "   OFFSET"
+msgstr "   OFFSET"
+
+msgid "     SIZE"
+msgstr "     SIZE"
+
+msgid "  NAME\r\n"
+msgstr "  NAME\r\n"
+
+msgid " (Server)"
+msgstr " (Server)"
+
+msgid " (Client)"
+msgstr " (Client)"
+
+msgid "Kernel"
+msgstr "Kernel"
+
+msgid "Pipe "
+msgstr "Pipe "
+
+msgid "sock"
+msgstr "sock"
+
+msgid "cwd"
+msgstr "cwd"
+
+msgid "dir"
+msgstr "dir"

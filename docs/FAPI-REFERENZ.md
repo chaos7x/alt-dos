@@ -232,6 +232,12 @@ void beide(const char *a, const char *b)
 - `r = DosProc(PROC_INFO3, i, p)`: dazu der Speicher (`struct fapi_proc3`,
   ab 5.6 / 6.5).
 - `r = DosProc(PROC_KILL, i, 0)`: das Programm sofort beenden.
+- `r = DosProc(PROC_FILES, i, p)`: das nächste offene Handle oder aktuelle
+  Verzeichnis des Programms `i` nach `struct fapi_ofile` (ab 6.8). `i` =
+  `OFL_ALL` zählt alle Programme auf, zuletzt mit `pid` `OFL_KERNEL`, was
+  dem System gehört. `p->next` vor dem ersten Aufruf auf 0 setzen, danach
+  nicht ändern; hinter dem letzten Eintrag kommt `FAPI_ERROR`. `path` ist bei
+  Dateien der Ort hinter SUBST und JOIN.
 
 Beim Aufzählen liefert ein freier Platz `state` 0, erst hinter dem letzten
 kommt `FAPI_ERROR`. `PROC_KILL` fragt das Programm nicht. Es meldet
@@ -754,7 +760,9 @@ Pfaden auf, ein Programm merkt davon nichts.
 `1Bh` · ab 5.0 / 6.0 (`DosRmDir`: `1Ch`)
 
 - `r = DosMkDir(p)`: Verzeichnis anlegen, das übergeordnete muss da sein.
-- `r = DosRmDir(p)`: leeres Verzeichnis entfernen.
+- `r = DosRmDir(p)`: leeres Verzeichnis entfernen. `FAPI_ERR_INUSE`, wenn
+  darin eine Datei offen ist, ein Programm darin steht oder darunter ein
+  Laufwerk eingehängt ist (ebenso `DosMove`).
 
 Fehler: `FAPI_ERR_EXIST` (gibt es schon), `FAPI_ERR_DENIED` (nicht leer oder
 reservierter Gerätename), `FAPI_ERR_INUSE` (aktuelles Verzeichnis eines

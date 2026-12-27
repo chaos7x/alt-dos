@@ -68,6 +68,12 @@ static const char np_pre[] = "\\PIPE\\";
 #define P(i)        ((struct knp __far *)MK_FP(np_sel, (i) * sizeof(struct knp)))
 #define BOFF(i, d)  ((d) * NPBUF)
 
+/* Name der Pipe an Platz i fuer die Handle-Liste (oflist.c), 0 = keine */
+const char __far * __far np_nameof(unsigned i)
+{
+    return np_sel && i < NNP && P(i)->used ? P(i)->name : 0;
+}
+
 static void wake(int i)
 {
     kf_proc_run(EV_NP(i));

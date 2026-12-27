@@ -186,13 +186,13 @@ K2MODS="floppy vgagfx bus pnp mem paging k2misc fat swap blkmnt apm"
 # KTEXT3: DOS-Boxen im dritten Codesegment (KCODE3)
 K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
-K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env"
+K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env oflist"
 # KTEXT6: uebriger Code der DOS-Box (KCODE6), mit KTEXT3 nur bei Bedarf im
 # Speicher (docs/BOXCODE-BEDARF.md); Erreichbarkeit wie KTEXT4
 K6MODS="redir dem dosx boxld vddbox"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
 K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg comirq gpt"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk env neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt boxcode k2thunk; do
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs cdra cfgboot biosdisk env oflist neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
@@ -257,7 +257,7 @@ if g['DGROUP'][0] != (cd[0] + cd[1] + 15) & ~15:
     sys.exit('FEHLER: DGROUP liegt nicht direkt hinter dem Code')
 # Fernaufrufe zwischen CGROUP und CGROUP2: der Kernel liegt immer bei
 # 10000h, also die Segmentwerte gleich als Selektoren eintragen
-# (KCODE 08h, KCODE2 308h, KCODE3 318h, KCODE4 340h, KCODE5 368h, KCODE6 370h, KCODEI 348h, KIDATA 350h, siehe kern.h); alles andere ist ein Fehler
+# (KCODE 08h, KCODE2 3C8h, KCODE3 3D8h, KCODE4 400h, KCODE5 428h, KCODE6 430h, KCODEI 408h, KIDATA 410h, siehe kern.h); alles andere ist ein Fehler
 img = hdr * 16
 for i in range(nrel):
     o, s = struct.unpack('<HH', d[relo + 4 * i:relo + 4 * i + 4])
@@ -266,19 +266,19 @@ for i in range(nrel):
     if v == 0:
         sel = 0x08
     elif v == c2[0] >> 4:
-        sel = 0x308
+        sel = 0x3C8
     elif v == c3[0] >> 4:
-        sel = 0x318
+        sel = 0x3D8
     elif v == c4[0] >> 4 and c4[1]:
-        sel = 0x340
+        sel = 0x400
     elif v == c5[0] >> 4 and c5[1]:
-        sel = 0x368
+        sel = 0x428
     elif v == c6[0] >> 4 and c6[1]:
-        sel = 0x370
+        sel = 0x430
     elif v == ci[0] >> 4 and ci[1]:
-        sel = 0x348
+        sel = 0x408
     elif v == cd[0] >> 4 and cd[1]:
-        sel = 0x350
+        sel = 0x410
     else:
         sys.exit('FEHLER: Segment-Relokation auf %04Xh (nur KCODE bis KCODE6 erlaubt)' % v)
     d[at:at + 2] = struct.pack('<H', sel)
@@ -350,6 +350,10 @@ pad = 4096 - r if r > 2048 else 0
 def fits(p):
     dl = ((e + p + 15) & ~15)
     return ((dl + data + 4095) & ~4095) - dl + 4096 <= 65536
+# Das Auffuellen darf das Kernelende nicht ueber PRE_HI schieben (Pruefung
+# unten): dann lieber die halbe Seite nicht freigeben
+if pad and fits(0) and ((e + pad + 15) & ~15) + data + 8192 > 0x7D000:
+    pad = 0
 if not fits(pad) and r and fits(4096 - r):
     pad = 4096 - r
 print(pad)
@@ -391,7 +395,7 @@ LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="pifedit charmap sol terminal calendar recorder write"              # Zubehoer mit acc.o
 HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe diskman devmgr cfgedit"      # mit Hilfe (guihelp.o)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="$ARCAPPS $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp domjoin logon gpupdate hostname net1 ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -423,6 +427,7 @@ wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
 wcc $CFLAGS -fo=$B/gptlib.o apps/gptlib.c  # GPT (partlib, SETUP, Formatierer)
+wcc $CFLAGS -fo=$B/mnt.o apps/mnt.c            # eingehaengte Laufwerke erkennen (Loeschen, Verschieben)
 wcc $CFLAGS -fo=$B/partplan.o apps/partplan.c  # Aufteilung im Speicher (CFDISK, DISKMAN)
 wcc $CFLAGS -fo=$B/lzh.o apps/lzh.c          # LH5-Familie, lh1, ARJ, ZOO-LZW
 wcc $CFLAGS -fo=$B/lzhenc.o apps/lzhenc.c    # Packer LH5-Familie (LHA, ARJ)
@@ -450,6 +455,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"   # 7z (lzma.c)
     case " fdisk cfdisk diskman " in *" $t "*) U="$U file $B/partlib.o file $B/gptlib.o" ;; esac   # Partitionstabellen
+    case " fm deltree winfile packdisk " in *" $t "*) U="$U file $B/mnt.o" ;; esac
     case " cfdisk diskman " in *" $t "*) U="$U file $B/partplan.o" ;; esac
     case " ufat32 uhpfs uext uextcv setup " in *" $t "*) U="$U file $B/gptlib.o" ;; esac   # Typ in der GPT
     [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Prueffolge (EMU387)
@@ -599,7 +605,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="semtest share $ARCAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons"
+LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp where du touch tee sed hexedit base64 sha256sum setup addons lsof"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -1320,7 +1326,7 @@ HDSYS7="$B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
 HDDOS7="$B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
        $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
-       $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE
+       $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,

@@ -600,3 +600,6 @@ msgstr "This is not a valid PIF file.\n"
 
 msgid " (PIF-Datei, DOS-Box)\n"
 msgstr " (PIF file, DOS box)\n"
+
+msgid ": Laufwerk eingehängt, bleibt erhalten.\n"
+msgstr ": drive mounted here, left alone.\n"

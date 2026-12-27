@@ -1968,6 +1968,12 @@ Treiberplatz mehr frei“.
   80h: MEMMAP_SEL 1C8h, KCODE2 308h, VWIN 310h, KCODE3 318h, KCODE4 340h,
   KCODEI 348h, KIDATA 350h, KSTKPT 358h, KCODE5 368h (kern.h, mem.h,
   start.asm, build.sh; kernel.c prüft beim Übersetzen).
+- `NKSEG` 40 -> 64 (27.12.2026): viele Treiber, 256 MB (vier Segmente
+  für den Cache) und die GUI zusammen füllten die Tabelle, danach gab es
+  keine Named Pipe mehr. Kosten: 216 Byte DGROUP (danach 57.554). Die
+  festen Selektoren rücken um C0h: KCODE2 3C8h, VWIN 3D0h, KCODE3 3D8h,
+  KCODE4 400h, KCODEI 408h, KIDATA 410h, KSTKPT 418h, KCODE5 428h,
+  KCODE6 430h. Belegung ansehen: PROCFS `KSEG`.
 - `struct fapi_power`: `noresume` ist eine Maske mit 16 Bit; die Plätze
   16–23 stehen im bisher freien Byte `noresume2`, Größe und Lage der
   Felder bleiben.

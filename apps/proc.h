@@ -90,6 +90,7 @@ static char *pr_num(char *o, unsigned long v, int w)
     return o;
 }
 
+#ifndef PR_NOTWO
 static char *pr_two(char *o, unsigned v)
 {
     *o++ = (char)('0' + v / 10);
@@ -97,6 +98,7 @@ static char *pr_two(char *o, unsigned v)
     *o = 0;
     return o;
 }
+#endif
 
 #endif
 

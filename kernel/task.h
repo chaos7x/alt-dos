@@ -97,6 +97,10 @@ struct ofile {
 #define CONS    0           /* Eintrag 0 ist die Konsole                */
 extern struct ofile __far *files;
 extern unsigned nfiles;
+/* offene Dateien und Verzeichnisse aufzaehlen (oflist.c, fapi_abi.h
+   PROC_FILES): only = Prozess oder OFL_ALL */
+struct fapi_ofile;
+unsigned __far of_list(unsigned only, struct fapi_ofile __far *r);
 
 /* geladene Treiber (kernel.c) */
 struct drvslot {

@@ -76,8 +76,8 @@ typedef char gdt_chk8[KCODE6 == KCODE6_IDX * 8 ? 1 : -1];
 typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
-typedef char gdt_chk3[VWIN == 0x310 ? 1 : -1];   /* VWIN in start.asm */
-typedef char gdt_chk7[KSTKPT == 0x358 ? 1 : -1]; /* KSTKPT in start.asm */
+typedef char gdt_chk3[VWIN == 0x3D0 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk7[KSTKPT == 0x418 ? 1 : -1]; /* KSTKPT in start.asm */
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
@@ -2825,6 +2825,11 @@ static int in_use(int d, const char *canon, int dirs)
                     path_in(oc, canon))
                     return 1;
             }
+    if (dirs && join_sel)                   /* Laufwerk darunter (JOIN)? */
+        for (k = 0; k < NVOL; k++)
+            if (join_drv[k] == d &&
+                path_in(MK_FP(join_sel, JOIN_OFF + k * IFS_PATHLEN), canon))
+                return 1;
     return 0;
 }
 
@@ -3997,6 +4002,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_PROC: {                           /* Taskmanager           */
         struct fapi_proc __far *pi = MK_FP(usel, a3);
+        if (a1 == PROC_FILES)                   /* LSOF (oflist.c)       */
+            return user_ok(usel, a3, sizeof(struct fapi_ofile), 1) ?
+                   of_list(a2, (struct fapi_ofile __far *)pi) : FAPI_ERROR;
         if (a2 >= NTASK)
             return FAPI_ERROR;
         t = (int)a2;

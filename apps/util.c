@@ -196,9 +196,12 @@ int is_dir(const char *p)
         return 1;
     if (!FAPI_FAILED(DosFindEntry(&e, 0, p)))
         return 1;
-    DosQCurDir(cur);                    /* leeres Verzeichnis: per CD   */
+    /* leeres Verzeichnis: per CD; zurueck auf das Verzeichnis des
+       Laufwerks von p, sonst bliebe es belegt (RD) */
+    if (p[1] == ':' ? DosQCurDirD((unsigned)(up(p[0]) - 'A'), cur) : DosQCurDir(cur))
+        return 0;
     if (!FAPI_FAILED(DosChDir(p))) {
-        DosChDir(cur + 2);
+        DosChDir(cur);
         return 1;
     }
     return 0;

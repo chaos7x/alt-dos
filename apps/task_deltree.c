@@ -9,6 +9,7 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "mnt.h"
 
 static char args[FAPI_ARGLEN], spec[FAPI_PATHLEN], path[FAPI_PATHLEN];
 static char dir[FAPI_PATHLEN], pat[FAPI_PATHLEN];
@@ -22,22 +23,49 @@ static void unprotect(const char *p)
     DosSetFInfo(p, &fi);
 }
 
+/* p blieb stehen: sagen, welcher Eintrag und warum */
+static void failed(const char *p, unsigned rc)
+{
+    errors++;
+    puts(p);
+    puts(rc == FAPI_ERR_INUSE  ? ": wird gerade benutzt (offen oder aktuelles Verzeichnis).\r\n" :
+         rc == FAPI_ERR_DENIED ? ": Zugriff verweigert oder nicht leer.\r\n" :
+         rc == FAPI_ERR_WP     ? ": Datentr\x84ger ist schreibgesch\x81tzt.\r\n" :
+                                 ": l\x84\xE1t sich nicht l\x94schen.\r\n");
+}
+
+/* Haengt an p ein Laufwerk? Dann bleibt es samt Inhalt stehen */
+static int keep_mount(const char *p)
+{
+    if (mounted(p) != 1)
+        return 0;
+    puts(p);
+    puts(": Laufwerk eingeh\x84ngt, bleibt erhalten.\r\n");
+    errors++;
+    return 1;
+}
+
 static int del(char *p, struct fapi_dirent *e, int what, int depth)
 {
+    unsigned rc;
     (void)depth;
     if (what == WT_DIR)
-        return WT_DESCEND;
+        return keep_mount(p) ? 0 : WT_DESCEND;
     if (what == WT_FILE) {
         if (e->attr & 0x07)
             unprotect(p);
-        if (FAPI_FAILED(DosDelete(p))) {
-            errors++;
+        rc = DosDelete(p);
+        if (FAPI_FAILED(rc)) {
+            failed(p, rc);
             return 0;
         }
         return WT_REMOVED;
     }
-    if (FAPI_FAILED(DosRmDir(p))) {         /* WT_LEAVE: Verzeichnis leer */
-        errors++;
+    if (mounted(p))                         /* bleibt mit dem Laufwerk    */
+        return 0;
+    rc = DosRmDir(p);                       /* WT_LEAVE: Verzeichnis leer */
+    if (FAPI_FAILED(rc)) {
+        failed(p, rc);
         return 0;
     }
     return WT_REMOVED;
@@ -46,6 +74,9 @@ static int del(char *p, struct fapi_dirent *e, int what, int depth)
 /* ein Eintrag (Datei oder Verzeichnis) mit Rueckfrage; 1 = geloescht */
 static int remove_one(char *p, unsigned attr)
 {
+    unsigned rc;
+    if ((attr & 0x10) && keep_mount(p))
+        return 0;
     if (!yes) {
         puts(attr & 0x10 ? "Verzeichnis \"" : "Datei \"");
         puts(p);
@@ -58,12 +89,13 @@ static int remove_one(char *p, unsigned attr)
     puts(" wird gel\x94scht...\r\n");
     if (attr & 0x10) {
         walk_tree(p, del);
-        return 1;
+        return !is_dir(p);
     }
     if (attr & 0x07)
         unprotect(p);
-    if (FAPI_FAILED(DosDelete(p))) {
-        errors++;
+    rc = DosDelete(p);
+    if (FAPI_FAILED(rc)) {
+        failed(p, rc);
         return 0;
     }
     return 1;
