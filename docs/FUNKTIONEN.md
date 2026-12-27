@@ -1598,9 +1598,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   auf Setup-Diskette 2, gebunden – laufen auch unter MS-DOS und in den
   Boxen): `GZIP`/`GUNZIP [-d -c -k -f -l -t -v -1..-9] [Datei…]` wie GNU
   gzip (`BRIEF.TXT` -> `BRIEF.TXT.gz`, ohne Datei als Filter, mehrteilige
-  `.gz`), `TAR -c|-t|-x [-v -z|-j -k] [-f Archiv] [-C Verz] [Name…]` wie GNU
-  tar (`tar xzvf a.tgz`, ustar mit langen Namen über 100 Zeichen, gzip
-  und bzip2 werden beim Lesen erkannt), `ZIP [-r -j -0..-9 -q] Archiv Datei…` (ergänzt
+  `.gz`), `TAR -c|-t|-x [-v -z|-j|-J -k] [-f Archiv] [-C Verz] [Name…]` wie GNU
+  tar (`tar xzvf a.tgz`, ustar mit langen Namen über 100 Zeichen, gzip,
+  bzip2 und xz werden beim Lesen erkannt), `ZIP [-r -j -0..-9 -q] Archiv Datei…` (ergänzt
   vorhandene Archive) und `UNZIP [-l -v -t -o -n -j -q -d Ziel] Archiv
   [Name…]` wie Info-ZIP (PKZIP 2.x: gespeichert und Deflate)
 - `BZIP2`/`BUNZIP2`/`BZCAT [-d -z -t -c -k -f -s -v -q -1..-9] [Datei…]`
@@ -1613,6 +1613,15 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   über XMS. Auf 8.3-Laufwerken `BRIEF.TXT` -> `BRIEF.BZ2`, `.TAR` ->
   `.TBZ`. `TAR -j` (Endungen `.tbz`, `.tbz2`, `.bz2`). Setup-Diskette 7,
   `docs/WERKZEUGE.md` „bzip2“
+- `XZ`/`UNXZ`/`XZCAT [-d -t -l -c -k -f -v -q -0..-9] [--check=…] [Datei…]`
+  (6.8, 27.12.2026, Auswahl des Nutzers): xz-Format, eigener Code auf dem
+  LZMA-Kern von 7ZA/7ZDEC. Liest auch `.lzma`, mehrere Blöcke und Ströme,
+  die Filter x86 und Delta, alle Prüfsummen (CRC32, CRC64, SHA-256); schreibt
+  LZMA2 mit CRC64 (`--check=crc32|none`), Linux entpackt es. Auf
+  8.3-Laufwerken `BRIEF.TXT` -> `BRIEF.XZ`, `.TAR` -> `.TXZ`. `TAR -J`
+  (Endungen `.txz`, `.xz`; beim Lesen erkannt, startet `XZ.EXE` nebenher).
+  Unter MS-DOS und in der Box nur Entpacken: Packen braucht mehr als die
+  640 KB. Setup-Diskette 7, `docs/WERKZEUGE.md` „xz“
 - Entpacker für ältere DOS-Archive (eigener Kern `lzh.c`): `UNARJ`,
   `UNZOO` und `UNLHA [e|x|l|v|t] [-l -v -t -o -n -j -q -d Ziel] Archiv
   [Ziel\] [Name…]` – jedes erkennt ARJ, ZOO und LHA am Inhalt, auch in
@@ -1645,6 +1654,27 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   eigenen Ordner mit BCJ-x86-Filter davor (auch mit DOS/4GW gebundene
   wie DOOM.EXE). 7-Zip liest die Archive. Nur
   neue Archive (`-y` überschreibt), noch kein gepackter Kopf
+- Kleine Werkzeuge nach Linux (6.8, 27.12.2026, Auswahl des Nutzers, eigener
+  Code, Setup-Diskette 7; bis auf STAT, WATCH und LSPCI gebunden, laufen also
+  auch unter MS-DOS; `Befehl /?` zeigt die Schalter):
+  `FILE` nennt die Art von Dateien nach ihrem Inhalt (Programme samt
+  Zielsystem, Archive, Bilder mit Maßen, Klänge, Texte samt Zeichensatz und
+  Zeilenenden, Platten- und CD-Abbilder);
+  `ICONV [-f von] [-t nach] [-c] [-u|-d]` setzt Zeichensätze um (UTF-8,
+  UTF-16, ISO-8859-1/-15, Windows-1252, DOS-Codepages; die Eingabe wird ohne
+  `-f` erkannt, z. B. `ICONV LIESMICH.TXT` für Texte aus dem Netz);
+  `SPLIT` teilt Dateien (`-b 1440K` für Disketten, zurück mit `CAT`),
+  `CMP` vergleicht Byte für Byte, `COMM` sortierte Listen, `PASTE` setzt
+  Dateien nebeneinander, `COLUMN -t` richtet Tabellen aus, `NL` nummeriert,
+  `FOLD` bricht um, `TAC` dreht die Reihenfolge der Zeilen;
+  `STAT` zeigt Angaben zu Dateien (`-c` Format) und Laufwerken (`-f`),
+  `WATCH [-n s] [-d] Befehl` wiederholt einen Befehl und hebt Änderungen
+  hervor;
+  `LSPCI [-n|-nn] [-v] [-k] [-s Stelle] [-d Kennung]` listet die PCI-Geräte
+  mit Namen, `-k` nennt den Treiber (geladen oder nur vorhanden). Die Namen
+  teilt es mit dem Geräte-Manager; liegt eine `PCI.IDS` (pci-ids.ucw.cz) in
+  `\DOS` oder `\DOS\SYSTEM`, zeigt es alle. `docs/WERKZEUGE.md`
+  „Kleine Werkzeuge nach Linux“
 - Textwerkzeuge nach dem Vorbild von GNU, alle auch in Pipes:
   `HEAD [-n N] [-c N] [-q|-v] [Datei…]` (Anfang, Vorgabe 10 Zeilen),
   `TAIL [-n N|+N] [-c N] [-f] [Datei…]` (Ende; `-f` bleibt dran und zeigt,
@@ -2332,7 +2362,7 @@ Umgebung, Programmstart, Tastatur, Bildschirm samt VioGetBuf und
 Vollbild, VGA-Grafik 13h/12h/Mode X, Maus über INT 33h, Strg+C als
 SIG_BREAK). Dieselbe Datei läuft also unter AT-DOS und unter MS-DOS.
 Gebunden sind MORE, FIND, GREP, LESS, SORT, FC, COMP, CUT, HEAD, TAIL,
-WC, UNIQ, TR, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, EXPAND, COMPRESS, GZIP, GUNZIP, BZIP2, BUNZIP2, BZCAT, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
+WC, UNIQ, TR, CAT, STRINGS, MD5SUM, SHA1SUM, HEXDUMP, XXD, EXPAND, COMPRESS, GZIP, GUNZIP, BZIP2, BUNZIP2, BZCAT, XZ, UNXZ, XZCAT, FILE, ICONV, SPLIT, CMP, COMM, PASTE, COLUMN, NL, FOLD, TAC, TAR, ZIP, UNZIP, UNARJ, UNZOO, UNLHA, LHA, ARJ, ZOO, 7ZDEC, 7ZA, EDIT, FM, TREE, ATTRIB, XCOPY, MOVE,
 DELTREE, CHOICE, REPLACE, LABEL, MSD, SETVER und die Demo GRAFIK
 (`BINDAPPS` in build.sh, `mkfx.py --bind`) – sie laufen damit auch in
 den DOS-Boxen.

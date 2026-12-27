@@ -1,0 +1,401 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/pcinames.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "NCR/Symbios"
+msgstr "NCR/Symbios"
+
+msgid "National Semiconductor"
+msgstr "National Semiconductor"
+
+msgid "Tseng Labs"
+msgstr "Tseng Labs"
+
+msgid "Cirrus Logic"
+msgstr "Cirrus Logic"
+
+msgid "Trident"
+msgstr "Trident"
+
+msgid "Acer"
+msgstr "Acer"
+
+msgid "Matrox"
+msgstr "Matrox"
+
+msgid "Chips & Technologies"
+msgstr "Chips & Technologies"
+
+msgid "PC Technology"
+msgstr "PC Technology"
+
+msgid "BusLogic"
+msgstr "BusLogic"
+
+msgid "Texas Instruments"
+msgstr "Texas Instruments"
+
+msgid "Winbond"
+msgstr "Winbond"
+
+msgid "Promise"
+msgstr "Promise"
+
+msgid "Apple"
+msgstr "Apple"
+
+msgid "Yamaha"
+msgstr "Yamaha"
+
+msgid "QLogic"
+msgstr "QLogic"
+
+msgid "Cyrix"
+msgstr "Cyrix"
+
+msgid "Future Domain"
+msgstr "Future Domain"
+
+msgid "Sierra"
+msgstr "Sierra"
+
+msgid "Surecom"
+msgstr "Surecom"
+
+msgid "NeoMagic"
+msgstr "NeoMagic"
+
+msgid "Realtek"
+msgstr "Realtek"
+
+msgid "Initio"
+msgstr "Initio"
+
+msgid "Creative"
+msgstr "Creative"
+
+msgid "HighPoint"
+msgstr "HighPoint"
+
+msgid "Alliance"
+msgstr "Alliance"
+
+msgid "Rendition"
+msgstr "Rendition"
+
+msgid "ARTOP/Acard"
+msgstr "ARTOP/Acard"
+
+msgid "Marvell"
+msgstr "Marvell"
+
+msgid "Lite-On"
+msgstr "Lite-On"
+
+msgid "Lucent"
+msgstr "Lucent"
+
+msgid "O2 Micro"
+msgstr "O2 Micro"
+
+msgid "3dfx"
+msgstr "3dfx"
+
+msgid "Ensoniq"
+msgstr "Ensoniq"
+
+msgid "Davicom"
+msgstr "Davicom"
+
+msgid "ADMtek"
+msgstr "ADMtek"
+
+msgid "C-Media"
+msgstr "C-Media"
+
+msgid "Broadcom"
+msgstr "Broadcom"
+
+msgid "VMware"
+msgstr "VMware"
+
+msgid "Intel"
+msgstr "Intel"
+
+msgid "VirtualBox"
+msgstr "VirtualBox"
+
+msgid "Adaptec"
+msgstr "Adaptec"
+
+msgid "MegaRAID SAS 1078"
+msgstr "MegaRAID SAS 1078"
+
+msgid "Mach32"
+msgstr "Mach32"
+
+msgid "Mach64 CT"
+msgstr "Mach64 CT"
+
+msgid "Rage Pro AGP"
+msgstr "Rage Pro AGP"
+
+msgid "Rage Pro PCI"
+msgstr "Rage Pro PCI"
+
+msgid "Rage XL AGP"
+msgstr "Rage XL AGP"
+
+msgid "Rage XL PCI"
+msgstr "Rage XL PCI"
+
+msgid "Rage II"
+msgstr "Rage II"
+
+msgid "Rage II+"
+msgstr "Rage II+"
+
+msgid "Rage IIC"
+msgstr "Rage IIC"
+
+msgid "Mach64 GX"
+msgstr "Mach64 GX"
+
+msgid "Rage 128 Pro"
+msgstr "Rage 128 Pro"
+
+msgid "Rage 128 PCI"
+msgstr "Rage 128 PCI"
+
+msgid "Rage 128 AGP"
+msgstr "Rage 128 AGP"
+
+msgid "Mach64 VT"
+msgstr "Mach64 VT"
+
+msgid "21040 (Tulip)"
+msgstr "21040 (Tulip)"
+
+msgid "21140 (Tulip)"
+msgstr "21140 (Tulip)"
+
+msgid "21041 (Tulip)"
+msgstr "21041 (Tulip)"
+
+msgid "21142/21143 (Tulip)"
+msgstr "21142/21143 (Tulip)"
+
+msgid "PCnet"
+msgstr "PCnet"
+
+msgid "3DImage 9750"
+msgstr "3DImage 9750"
+
+msgid "Millennium"
+msgstr "Millennium"
+
+msgid "Mystique"
+msgstr "Mystique"
+
+msgid "Millennium II"
+msgstr "Millennium II"
+
+msgid "Mystique AGP"
+msgstr "Mystique AGP"
+
+msgid "Millennium II AGP"
+msgstr "Millennium II AGP"
+
+msgid "BT-958 (MultiMaster)"
+msgstr "BT-958 (MultiMaster)"
+
+msgid "Ultra100"
+msgstr "Ultra100"
+
+msgid "Ultra33"
+msgstr "Ultra33"
+
+msgid "Ultra66"
+msgstr "Ultra66"
+
+msgid "3C900 Etherlink XL"
+msgstr "3C900 Etherlink XL"
+
+msgid "3C905 Etherlink XL"
+msgstr "3C905 Etherlink XL"
+
+msgid "3C905B Etherlink XL"
+msgstr "3C905B Etherlink XL"
+
+msgid "3C905C Etherlink XL"
+msgstr "3C905C Etherlink XL"
+
+msgid "Riva TNT"
+msgstr "Riva TNT"
+
+msgid "Riva TNT2"
+msgstr "Riva TNT2"
+
+msgid "Riva TNT2 M64"
+msgstr "Riva TNT2 M64"
+
+msgid "GeForce 256"
+msgstr "GeForce 256"
+
+msgid "GeForce2 MX"
+msgstr "GeForce2 MX"
+
+msgid "RTL8029 (NE2000)"
+msgstr "RTL8029 (NE2000)"
+
+msgid "Sound Blaster Live!"
+msgstr "Sound Blaster Live!"
+
+msgid "Sound Blaster Audigy"
+msgstr "Sound Blaster Audigy"
+
+msgid "Live! Gameport"
+msgstr "Live! Gameport"
+
+msgid "Sound Blaster AudioPCI 128"
+msgstr "Sound Blaster AudioPCI 128"
+
+msgid "Rhine (VT86C100A)"
+msgstr "Rhine (VT86C100A)"
+
+msgid "Rhine II (VT6102)"
+msgstr "Rhine II (VT6102)"
+
+msgid "Rhine III (VT6105)"
+msgstr "Rhine III (VT6105)"
+
+msgid "Voodoo"
+msgstr "Voodoo"
+
+msgid "Voodoo 2"
+msgstr "Voodoo 2"
+
+msgid "Voodoo Banshee"
+msgstr "Voodoo Banshee"
+
+msgid "Voodoo 3"
+msgstr "Voodoo 3"
+
+msgid "Voodoo 4/5"
+msgstr "Voodoo 4/5"
+
+msgid "Standard VGA"
+msgstr "Standard VGA"
+
+msgid "Solo-1"
+msgstr "Solo-1"
+
+msgid "Maestro 2E"
+msgstr "Maestro 2E"
+
+msgid "AudioPCI (ES1371)"
+msgstr "AudioPCI (ES1371)"
+
+msgid "AudioPCI (ES1370)"
+msgstr "AudioPCI (ES1370)"
+
+msgid "AudioPCI (CT5880)"
+msgstr "AudioPCI (CT5880)"
+
+msgid "SVGA II"
+msgstr "SVGA II"
+
+msgid "PCI Express"
+msgstr "PCI Express"
+
+msgid "VirtIO Net"
+msgstr "VirtIO Net"
+
+msgid "VirtIO Block"
+msgstr "VirtIO Block"
+
+msgid "VirtIO Balloon"
+msgstr "VirtIO Balloon"
+
+msgid "VirtIO Console"
+msgstr "VirtIO Console"
+
+msgid "VirtIO SCSI"
+msgstr "VirtIO SCSI"
+
+msgid "VirtIO RNG"
+msgstr "VirtIO RNG"
+
+msgid "VirtIO 9P"
+msgstr "VirtIO 9P"
+
+msgid "VirtIO GPU"
+msgstr "VirtIO GPU"
+
+msgid "VirtIO Input"
+msgstr "VirtIO Input"
+
+msgid "QEMU PCI"
+msgstr "QEMU PCI"
+
+msgid "QEMU PCI Express"
+msgstr "QEMU PCI Express"
+
+msgid "QEMU PCI Express Port"
+msgstr "QEMU PCI Express Port"
+
+msgid "QEMU xHCI"
+msgstr "QEMU xHCI"
+
+msgid "Trio64"
+msgstr "Trio64"
+
+msgid "Trio64UV+"
+msgstr "Trio64UV+"
+
+msgid "Vision868"
+msgstr "Vision868"
+
+msgid "Vision928"
+msgstr "Vision928"
+
+msgid "Vision864"
+msgstr "Vision864"
+
+msgid "Vision964"
+msgstr "Vision964"
+
+msgid "Vision968"
+msgstr "Vision968"
+
+msgid "Trio64V2"
+msgstr "Trio64V2"
+
+msgid "Trio3D"
+msgstr "Trio3D"
+
+msgid "Trio3D/2X"
+msgstr "Trio3D/2X"
+
+msgid "Savage4"
+msgstr "Savage4"
+
+msgid "PRO/1000 (82543GC)"
+msgstr "PRO/1000 (82543GC)"
+
+msgid "PRO/1000 (82544EI)"
+msgstr "PRO/1000 (82544EI)"
+
+msgid "PRO/1000 (82540EM)"
+msgstr "PRO/1000 (82540EM)"
+
+msgid "PRO/1000 (82545EM)"
+msgstr "PRO/1000 (82545EM)"
+
+msgid "82801FB HD Audio"
+msgstr "82801FB HD Audio"
+
+msgid "82801I HD Audio"
+msgstr "82801I HD Audio"
+
+msgid "Guest Additions"
+msgstr "Guest Additions"

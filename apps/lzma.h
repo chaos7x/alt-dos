@@ -32,6 +32,15 @@ extern unsigned long lm_rsize;          /* Ringgroesse in Bytes          */
 
 int  lm_ring(unsigned long want);       /* Segmente fuer min(want, Platz) */
 void lm_ring_free(void);
+#define LM_UNKNOWN 0xFFFFFFFFUL         /* Groesse unbekannt (Endmarke)  */
+extern unsigned short lm_pr[];          /* Tabelle des Entpackers, 28 KB: XZ
+                                           nutzt sie beim Packen mit       */
+#define LM_PR_OB  0x1800                /* Ausgabepuffer (2 KB) von lzmaenc.c */
+#define LM_PR_XB  0x1C00                /* Lesepuffer (4 KB) von task_xz.c */
+extern int lm_keep;                     /* 1: Eingabepuffer nicht verwerfen */
+void lm_start(void);                    /* Eingabepuffer leeren          */
+int  lm_getc(void);                     /* ein Byte daraus, -1 = Ende    */
+unsigned long lm_pos(void);             /* verbrauchte Bytes seit lm_start */
 int  lm_decode(int kind, const unsigned char *props, unsigned np, unsigned long size);
 
 unsigned bcj_x86(unsigned char *buf, unsigned n, unsigned long ip, unsigned *state, int enc);  /* bcj.c */

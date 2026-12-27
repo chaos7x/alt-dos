@@ -245,7 +245,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   wie das Original, neu ist der Aufbau: Felder als Tabellen von Selektoren
   (`bz_p8/p16/p32`), Ein-/Ausgabe über `bz_read`/`bz_write`, Arbeitsbereich
   `bz_work` (32 KB) legt das Programm an; TAR nimmt das Fenster von flate.c
-  (`-dbz_work=fl_win`), DGROUP von TAR 62.201 Byte + 2 KB Stapel – voll.
+  (`-dbz_work=fl_win`), DGROUP von TAR ist damit voll.
   Rechenkerne mit 32-Bit-Registern in `bz386.asm`/`bzenc386.asm` unter
   `#ifdef CPU386`, daneben die C-Fassung für `5.x`.
   Packen: 8 Byte je Zeichen + 256 KB; ohne Stufe die größte, die frei (samt
@@ -271,6 +271,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `BRIEF.TXT.gz` die Datei `BRIEF.TXT` – GZIP meldete in der Box deshalb
   „existiert bereits“. Der Stub lehnt Namen mit zwei Punkten beim Öffnen und
   Anlegen jetzt selbst ab (`two_dots`), dann greift der 8.3-Name.
+  xz (6.8, Auswahl des Nutzers, 27.12.2026): `XZ`, `UNXZ`, `XZCAT`
+  (`task_xz.c`, die beiden anderen ohne Packer), `TAR -J`. Eigener Code nach
+  der Formatbeschreibung (xz-file-format 1.2.1); liblzma wäre 0BSD, passt
+  aber nicht zu 64-KB-Segmenten. LZMA2 und die Pufferverwaltung stecken in
+  `lzma.c` (`lm_start`/`lm_getc`) und `lzmaenc.c` (`lme_lzma2`); 7ZDEC und
+  7ZA nehmen denselben Kern. XZ packt und entpackt nie zugleich, deshalb
+  liegen die Tabellen des Packers in denen des Entpackers (`-DLME_SHARE`,
+  `lzmaencx.o`) – sonst wäre DGROUP 10 KB zu groß. Reicht der Speicher nicht
+  fürs Wörterbuch, entpackt es wie 7ZDEC über eine Zwischendatei.
+  TAR hatte dafür keinen Platz mehr und startet `XZ.EXE` als Kind an einer
+  Pipe; unter reinem DOS geht `-J` daher nicht (Meldung).
+  Geprüft in QEMU gegen xz unter Linux, in beide Richtungen bytegleich:
+  Text, Programme, Zufall, leer, ein Byte, 5 MB Nullen, Pipes, alle
+  Prüfsummen, x86/Delta, mehrere Blöcke und Ströme, beschädigte Dateien,
+  4 MB RAM; TAR mit GNU tar; Entpacken in der DOS-Box. Text 2,9 MB wird
+  1.098 KB groß (Linux `-6` 921 KB).
   Entpacker ARJ/ZOO/LHA (abgestimmt: nur entpacken): `apps/lzh.c` –
   eigener Kern, ein 64-KB-Ring (DosAllocSeg, 16-Bit-Stellen laufen von
   selbst um), Bits MSB zuerst wie ar002: statischer Huffman (lh4–lh7,
@@ -505,6 +521,33 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (k2misc.c – das erste Codesegment war 155 Byte zu voll, danach 65.447).
   LINUX.MAC ohne ps/kill-Makros (sie verdeckten die Programme). Setup-
   Diskette 3 (HDDOS3). Geprüft in QEMU.
+
+- Kleine Werkzeuge nach Linux (6.8, Auswahl des Nutzers, 27.12.2026: „Kleine
+  jetzt, große danach“): SPLIT, CMP, PASTE, COMM, NL, FOLD, TAC, COLUMN,
+  STAT, WATCH, FILE, ICONV, LSPCI (`apps/task_*.c`, `TXTAPPS` in build.sh).
+  Bedienung wie dort, Code ganz eigen (coreutils und diffutils sind GPL-3+).
+  Schalter und Namen liest `apps/targ.h` (getopt-Art, Platzhalter,
+  `-` = Standardeingabe) – neue Werkzeuge darauf aufsetzen.
+  - `apps/txtkind.h` erkennt die Textart (ASCII, UTF-8, UTF-16, ANSI, OEM)
+    für FILE und ICONV. ANSI und OEM lassen sich nur schätzen; im Zweifel
+    `-f` angeben. ICONV holt Codepages außer 437/850 aus den
+    `CPnnn.FNT`; fehlende Zeichen bekommen einen ähnlichen Ersatz (`€` ->
+    `EUR`), mit `-c` fallen sie weg.
+  - FILE hat eine eigene kleine Tabelle, neue Kennungen in `sigs[]`.
+  - `apps/pcinames.h`: PCI-Namen für LSPCI und DEVMGR (Karten, die AT-DOS
+    bedient, 86Box, QEMU, verbreitete Chipsätze). `cls` = 1: der Name nennt
+    nur den Baustein, die Art hängt das Programm an (ANSI bzw. CP437).
+    LSPCI liest über `DosBusInfo`, fasst also keine Ports an.
+  - WATCH fängt die Ausgabe über eine Pipe auf; Programme, die direkt in den
+    Bildschirm schreiben, zeigt es nicht.
+  - Geprüft in QEMU gegen GNU (Unterschiede gewollt: deutsche Meldungen,
+    COLUMN füllt mit Leerzeichen, neue Zeilenenden CR LF), ICONV gegen
+    Python-Umsetzungen, FILE mit 45 Dateien, die gebundenen dazu in der
+    DOS-Box. Dabei behoben (`stub/fapidos.c`): DosSeek kannte im gebundenen
+    Stub nur „ab Anfang“, nicht „ab hier“/„ab Ende“, und gab die Stelle
+    nicht zurück. Reine Programmlogik, daher ohne 86Box.
+  - Für nach der 6.8 vorgemerkt: SSH mit Schlüssel, SSH-KEYGEN, SCP, DD,
+    TCPDUMP; später AWK, ZSTD.
 
 - LSOF (Wunsch des Nutzers, 27.12.2026; Anlass: DELTREE ließ Ordner
   stehen, weil eine andere Sitzung darin stand): `apps/task_lsof.c`,

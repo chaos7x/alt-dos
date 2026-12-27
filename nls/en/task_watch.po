@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_watch.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Führt einen Befehl immer wieder aus und zeigt seine Ausgabe (wie watch).\r\n"
+"\r\n"
+"WATCH [-n Sekunden] [-d] [-t] [-g] Befehl [Argumente]\r\n"
+"\r\n"
+"  -n  Abstand in Sekunden (Vorgabe 2)   -d  Änderungen hervorheben\r\n"
+"  -t  ohne Kopfzeile                    -g  beenden, sobald sich etwas ändert\r\n"
+"\r\n"
+"Esc oder q beendet, Leertaste führt sofort aus.  Beispiel: WATCH -d NETSTAT\r\n"
+msgstr ""
+"Runs a command again and again and shows its output (like watch).\r\n"
+"\r\n"
+"WATCH [-n seconds] [-d] [-t] [-g] command [arguments]\r\n"
+"\r\n"
+"  -n  interval in seconds (default 2)   -d  highlight changes\r\n"
+"  -t  no header line                    -g  quit as soon as something changes\r\n"
+"\r\n"
+"Esc or q quits, space runs it at once.  Example: WATCH -d NETSTAT\r\n"
+
+msgid "WATCH: keine Pipe mehr frei\r\n"
+msgstr "WATCH: no pipe available\r\n"
+
+msgid "WATCH: Befehl lässt sich nicht starten\r\n"
+msgstr "WATCH: cannot start command\r\n"
+
+msgid "Alle "
+msgstr "Each "
+
+msgid "--help"
+msgstr "--help"
+
+msgid "WATCH: -n braucht ganze Sekunden bis 3600\r\n"
+msgstr "WATCH: -n needs whole seconds up to 3600\r\n"
+
+msgid "WATCH: unbekannter Schalter (WATCH /? zeigt sie)\r\n"
+msgstr "WATCH: unknown switch (WATCH /? shows them)\r\n"
+
+msgid "WATCH: Befehlszeile zu lang\r\n"
+msgstr "WATCH: command too long\r\n"
+
+msgid "WATCH: nur am Bildschirm\r\n"
+msgstr "WATCH: screen only\r\n"

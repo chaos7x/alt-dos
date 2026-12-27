@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_fold.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Bricht lange Zeilen um (wie fold von Linux).\r\n"
+"\r\n"
+"FOLD [-w Breite] [-s] [-b] [Datei...]\r\n"
+"\r\n"
+"  -w  höchstens so viele Spalten (Vorgabe 80, bis 2000)\r\n"
+"  -s  an Leerzeichen umbrechen, wo es geht\r\n"
+"  -b  Bytes zählen: Tabulator gilt als ein Zeichen\r\n"
+msgstr ""
+"Wraps long lines (like fold on Linux).\r\n"
+"\r\n"
+"FOLD [-w width] [-s] [-b] [file...]\r\n"
+"\r\n"
+"  -w  at most this many columns (default 80, up to 2000)\r\n"
+"  -s  break at spaces where possible\r\n"
+"  -b  count bytes: a tab is one character\r\n"

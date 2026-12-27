@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_xz.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Zwischendatei geht nicht\r\n"
+msgstr ": temporary file failed\r\n"
+
+msgid ": kein xz-Format\r\n"
+msgstr ": no xz format\r\n"
+
+msgid ": Prüfsumme falsch\r\n"
+msgstr ": bad checksum\r\n"
+
+msgid ": Filter nicht unterstützt\r\n"
+msgstr ": filter not supported\r\n"
+
+msgid ": Prüfsummenart nicht unterstützt\r\n"
+msgstr ": checksum type not supported\r\n"
+
+msgid ": mehr als 4 GB\r\n"
+msgstr ": over 4 GB\r\n"
+
+msgid ": nicht genügend Arbeitsspeicher\r\n"
+msgstr ": not enough memory\r\n"
+
+msgid ": Schreibfehler (Datenträger voll?)\r\n"
+msgstr ": write error (disk full?)\r\n"
+
+msgid ": unerwartetes Ende der Daten\r\n"
+msgstr ": unexpected end of data\r\n"
+
+msgid ": LZMA mit lc+lp > 4 nicht unterstützt\r\n"
+msgstr ": LZMA with lc+lp > 4 not supported\r\n"
+
+msgid ": Daten fehlerhaft\r\n"
+msgstr ": data damaged\r\n"
+
+msgid ": Rest hinter den Daten\r\n"
+msgstr ": trailing garbage\r\n"
+
+msgid " existiert bereits; nicht überschrieben (-f)\r\n"
+msgstr " already exists; not overwritten (-f)\r\n"
+
+msgid "erzeugt "
+msgstr "created "
+
+msgid "ersetzt durch "
+msgstr "replaced by "
+
+msgid " hat schon die Endung .xz -- unverändert\r\n"
+msgstr " already ends in .xz -- unchanged\r\n"
+
+msgid ": nicht gefunden\r\n"
+msgstr ": not found\r\n"
+
+msgid ": kann nicht angelegt werden\r\n"
+msgstr ": cannot be created\r\n"
+
+msgid ".tar"
+msgstr ".tar"
+
+msgid ": unbekannte Endung -- übergangen\r\n"
+msgstr ": unknown suffix -- skipped\r\n"
+
+msgid "Ströme  Blöcke     gepackt     entpackt  Ersparnis  Name\r\n"
+msgstr "Strms   Blocks  compressed uncompressed      Saved  Name\r\n"
+
+msgid ""
+"Packt Dateien im xz-Format (Endung .xz) bzw. entpackt sie.\r\n"
+"\r\n"
+"XZ [Optionen] [Datei...]    UNXZ = XZ -d    XZCAT = XZ -dc\r\n"
+"\r\n"
+"  -d  entpacken (auch .lzma) -c  auf die Standardausgabe\r\n"
+"  -k  Quelle behalten        -f  vorhandenes Ziel überschreiben\r\n"
+"  -l  Inhalt auflisten       -t  prüfen\r\n"
+"  -v  ausführlich            -q  still\r\n"
+"  -0  schnell ... -9  am kleinsten (Vorgabe -6)\r\n"
+"  --check=crc64|crc32|none   Prüfsumme (Vorgabe crc64)\r\n"
+"\r\n"
+"Ohne Datei: Standardeingabe -> Standardausgabe.\r\n"
+msgstr ""
+"Compresses files to the xz format (suffix .xz) or unpacks.\r\n"
+"\r\n"
+"XZ [options] [file...]    UNXZ = XZ -d    XZCAT = XZ -dc\r\n"
+"\r\n"
+"  -d  unpack (also .lzma)    -c  to standard output\r\n"
+"  -k  keep source            -f  overwrite existing target\r\n"
+"  -l  list contents          -t  test\r\n"
+"  -v  verbose                -q  quiet\r\n"
+"  -0  fast ... -9  smallest (default -6)\r\n"
+"  --check=crc64|crc32|none   checksum (default crc64)\r\n"
+"\r\n"
+"No file: standard input -> standard output.\r\n"
+
+msgid ""
+"Entpackt Dateien im xz-Format (.xz, .txz, auch .lzma).\r\n"
+"\r\n"
+"UNXZ [Optionen] [Datei...]    XZCAT [Datei...] (Standardausgabe)\r\n"
+"\r\n"
+"  -c  auf die Standardausgabe\r\n"
+"  -k  Quelle behalten        -f  vorhandenes Ziel überschreiben\r\n"
+"  -l  Inhalt auflisten       -t  prüfen\r\n"
+"  -v  ausführlich            -q  still\r\n"
+"\r\n"
+"Ohne Datei: Standardeingabe -> Standardausgabe.\r\n"
+msgstr ""
+"Unpacks files in xz format (.xz, .txz, also .lzma).\r\n"
+"\r\n"
+"UNXZ [options] [file...]    XZCAT [file...] (standard output)\r\n"
+"\r\n"
+"  -c  to standard output\r\n"
+"  -k  keep source            -f  overwrite existing target\r\n"
+"  -l  list contents          -t  test\r\n"
+"  -v  verbose                -q  quiet\r\n"
+"\r\n"
+"No file: standard input -> standard output.\r\n"
+
+msgid "decompress"
+msgstr "decompress"
+
+msgid "uncompress"
+msgstr "uncompress"
+
+msgid "stdout"
+msgstr "stdout"
+
+msgid "to-stdout"
+msgstr "to-stdout"
+
+msgid "keep"
+msgstr "keep"
+
+msgid "force"
+msgstr "force"
+
+msgid "list"
+msgstr "list"
+
+msgid "test"
+msgstr "test"
+
+msgid "verbose"
+msgstr "verbose"
+
+msgid "quiet"
+msgstr "quiet"
+
+msgid "help"
+msgstr "help"
+
+msgid "compress"
+msgstr "compress"
+
+msgid "fast"
+msgstr "fast"
+
+msgid "best"
+msgstr "best"
+
+msgid "check=crc64"
+msgstr "check=crc64"
+
+msgid "check=crc32"
+msgstr "check=crc32"
+
+msgid "check=none"
+msgstr "check=none"
+
+msgid "xz: unbekannte Option "
+msgstr "xz: unknown option "
+
+msgid " (-h zeigt die Optionen)\r\n"
+msgstr " (-h shows the options)\r\n"
+
+msgid "xz: nicht genügend Arbeitsspeicher\r\n"
+msgstr "xz: not enough memory\r\n"
+
+msgid "xz: -l braucht einen Dateinamen\r\n"
+msgstr "xz: -l needs a file name\r\n"
+
+msgid "Standardeingabe"
+msgstr "standard input"
+
+msgid "xz: gepackte Daten nicht auf den Bildschirm (-f erzwingt; Hilfe: -h)\r\n"
+msgstr "xz: compressed data not written to screen (-f forces; help: -h)\r\n"
+
+msgid "  (zusammen)\r\n"
+msgstr "  (total)\r\n"

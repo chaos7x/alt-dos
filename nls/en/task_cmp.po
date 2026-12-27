@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_cmp.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Vergleicht zwei Dateien Byte für Byte (wie cmp von Linux).\r\n"
+"\r\n"
+"CMP [-s] [-l] [-n Bytes] Datei1 Datei2\r\n"
+"\r\n"
+"  -s  nichts ausgeben, nur ERRORLEVEL (0 gleich, 1 verschieden, 2 Fehler)\r\n"
+"  -l  alle Abweichungen: Stelle und beide Bytes (oktal wie cmp)\r\n"
+"  -n  höchstens so viele Bytes vergleichen\r\n"
+msgstr ""
+"Compares two files byte by byte (like cmp on Linux).\r\n"
+"\r\n"
+"CMP [-s] [-l] [-n bytes] file1 file2\r\n"
+"\r\n"
+"  -s  no output, only ERRORLEVEL (0 same, 1 different, 2 error)\r\n"
+"  -l  all differences: position and both bytes (octal)\r\n"
+"  -n  compare at most this many bytes\r\n"
+
+msgid "sln:"
+msgstr "sln:"
+
+msgid " sind verschieden: Byte "
+msgstr " differ: byte "
+
+msgid ", Zeile "
+msgstr ", line "
+
+msgid " endet schon nach Byte "
+msgstr " ends after byte "

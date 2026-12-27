@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/targ.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "unbekannter Schalter "
+msgstr "unknown switch "
+
+msgid "Wert fehlt hinter "
+msgstr "no value after "
+
+msgid "--help"
+msgstr "--help"
+
+msgid "keine Zahl: "
+msgstr "no number: "
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "

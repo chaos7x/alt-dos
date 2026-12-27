@@ -42,13 +42,30 @@ static unsigned depth, nice, lazy;
 static int werr;
 
 /* ---- Ausgabe ------------------------------------------------------------- */
-static unsigned char ob[2048];
+#define OBSZ     2048
+#ifdef LME_SHARE                        /* XZ: packt oder entpackt, nie beides */
+#include "lzma.h"
+#define ob       ((unsigned char *)(lm_pr + LM_PR_OB))
+#else
+static unsigned char ob[OBSZ];
+#endif
 static unsigned opos;
+
+/* LZMA2 (lme_lzma2, fuer XZ): die Ausgabe eines Stuecks sammelt sich in
+   einem eigenen Segment, bis Laenge und Art feststehen (chunk_end) */
+int lme_lzma2;
+static unsigned zsel, zn, zraw, zprops; /* zraw: davor lag ein ungepacktes */
+static unsigned long zstart;
 
 static void put_byte(unsigned c)
 {
+    if (lme_lzma2) {
+        *((unsigned char __far *)MK_FP(zsel, zn)) = (unsigned char)c;
+        zn++;
+        return;
+    }
     ob[opos++] = (unsigned char)c;
-    if (opos == sizeof(ob)) {
+    if (opos == OBSZ) {
         if (lme_write(ob, opos))
             werr = 1;
         lme_nout += opos;
@@ -156,7 +173,12 @@ struct lenc {
 static unsigned short is_match[12 * 4], is_rep[12], is_g0[12], is_g1[12], is_g2[12];
 static unsigned short is_r0l[12 * 4], slotp[4][64], spec[115], alignp[16];
 static struct lenc lenc, replenc;
-static unsigned short lit[0x300 * 8];
+#define NLIT     (0x300 * 8)
+#ifdef LME_SHARE
+#define lit      lm_pr
+#else
+static unsigned short lit[NLIT];
+#endif
 static unsigned state;
 static unsigned long rep[4];            /* Abstand - 1                   */
 
@@ -179,7 +201,7 @@ static void model_init(void)
     pinit(alignp, 16);
     pinit(&lenc.ch, sizeof(lenc) / 2);
     pinit(&replenc.ch, sizeof(replenc) / 2);
-    pinit(lit, sizeof(lit) / 2);
+    pinit(lit, NLIT);
     state = 0;
     rep[0] = rep[1] = rep[2] = rep[3] = 0;
 }
@@ -432,6 +454,87 @@ single:
     pos++;
 }
 
+/* ---- LZMA2-Stuecke ------------------------------------------------------- */
+#define ZMAX   0xFE00U                  /* gepackt je Stueck (Grenze 64 KB) */
+#define ZUMAX  0x1FF000UL               /* ungepackt je Stueck (Grenze 2 MB) */
+
+static void rc_begin(void)
+{
+    low = 0;
+    range = 0xFFFFFFFFUL;
+    cache = 0;
+    csize = 1;
+    carry = 0;
+}
+
+static void raw_out(const unsigned char *p, unsigned n)
+{
+    if (!werr && lme_write(p, n))
+        werr = 1;
+    lme_nout += n;
+}
+
+static void chunk_end(void)
+{
+    unsigned i, k, n;
+    unsigned long u = pos - zstart, a;
+    unsigned char h[6];
+
+    if (!u)
+        return;
+    for (i = 0; i < 5; i++)
+        shift_low();
+    if (zn < u) {                       /* gepackt                       */
+        n = zn;
+        h[0] = (unsigned char)((!zprops ? zstart ? 0xC0 : 0xE0 : zraw ? 0xA0 : 0x80) |
+                               (unsigned)((u - 1) >> 16));
+        h[3] = (unsigned char)((n - 1) >> 8);
+        h[4] = (unsigned char)(n - 1);
+        h[5] = 0x5D;                    /* lc 3, lp 0, pb 2              */
+        k = zprops ? 5 : 6;
+        zprops = 1;
+        zraw = 0;
+    } else {                            /* wird nicht kleiner            */
+        n = (unsigned)u;                /* < zn, also unter 64 KB        */
+        h[0] = zstart ? 2 : 1;
+        k = 3;
+        zraw = 1;
+    }
+    h[1] = (unsigned char)((unsigned)(u - 1) >> 8);
+    h[2] = (unsigned char)(u - 1);
+    for (i = 0; i < k; i++)             /* h liegt auf dem Stapel (SS = DS) */
+        ob[i] = h[i];
+    raw_out(ob, k);
+    for (i = 0, a = zstart; n; n -= k) {
+        k = n > OBSZ ? OBSZ : n;
+        if (zraw) {
+            unsigned j;
+            for (j = 0; j < k; j++)
+                ob[j] = wb(a + j);
+            a += k;
+        } else {
+            unsigned j;
+            unsigned char __far *z = MK_FP(zsel, i);
+            for (j = 0; j < k; j++)
+                ob[j] = z[j];
+            i += k;
+        }
+        raw_out(ob, k);
+    }
+    if (zraw)                           /* das naechste faengt neu an     */
+        model_init();
+    zstart = pos;
+    zn = 0;
+    rc_begin();
+}
+
+static void step2(void)
+{
+    if (lme_lzma2 && (zn + csize > ZMAX || pos - zstart > ZUMAX))
+        chunk_end();
+    step();
+}
+
 /* ---- Schnittstelle ------------------------------------------------------- */
 int lme_open(int level)
 {
@@ -442,6 +545,12 @@ int lme_open(int level)
         if (FAPI_FAILED(s) || !s)
             return 1;
         hsel[i] = s;
+    }
+    if (lme_lzma2) {
+        s = DosAllocSeg(0);
+        if (FAPI_FAILED(s) || !s)
+            return 1;
+        zsel = s;
     }
     for (wn = want; wn >= 2; wn >>= 1) {    /* zu wenig Speicher: kleiner  */
         for (i = 0; i < 3 * wn; i++) {
@@ -476,6 +585,7 @@ void lme_close(void)
         if (csel[i]) DosFreeSeg(csel[i]);
     for (i = 0; i < 4; i++)
         if (hsel[i]) DosFreeSeg(hsel[i]);
+    if (zsel) DosFreeSeg(zsel);
 }
 
 void lme_props(unsigned char *p5)
@@ -507,11 +617,9 @@ void lme_begin(int level)
     werr = 0;
     opos = 0;
     lme_nout = 0;
-    low = 0;
-    range = 0xFFFFFFFFUL;
-    cache = 0;
-    csize = 1;
-    carry = 0;
+    zn = zraw = zprops = 0;
+    zstart = 0;
+    rc_begin();
     model_init();
 }
 
@@ -521,7 +629,7 @@ int lme_feed(const unsigned char *p, unsigned n)
     unsigned char __far *w;
     while (n && !werr) {
         while (wend - pos > MAXM + 1)
-            step();
+            step2();
         k = n > CHUNK ? CHUNK : n;
         n -= k;
         while (k) {
@@ -544,7 +652,13 @@ int lme_end(void)
 {
     unsigned i;
     while (pos < wend && !werr)
-        step();
+        step2();
+    if (lme_lzma2) {
+        chunk_end();
+        ob[0] = 0;                      /* Ende der Stuecke              */
+        raw_out(ob, 1);
+        return werr;
+    }
     for (i = 0; i < 5; i++)
         shift_low();
     if (opos && !werr) {

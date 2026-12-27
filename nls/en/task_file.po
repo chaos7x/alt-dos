@@ -1,0 +1,531 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_file.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Erkennt die Art von Dateien an ihrem Inhalt (wie file von Linux).\r\n"
+"\r\n"
+"FILE [-b] [-f Liste] Datei...\r\n"
+"\r\n"
+"  -b  ohne den Dateinamen davor\r\n"
+"  -f  Namen aus dieser Datei nehmen (je Zeile einer, - = Standardeingabe)\r\n"
+"\r\n"
+"Beispiel: FILE *.*\r\n"
+msgstr ""
+"Tells the type of files from their contents (like file on Linux).\r\n"
+"\r\n"
+"FILE [-b] [-f list] file...\r\n"
+"\r\n"
+"  -b  without the file name\r\n"
+"  -f  take names from this file (one per line, - = standard input)\r\n"
+"\r\n"
+"Example: FILE *.*\r\n"
+
+msgid "XZ-gepackt"
+msgstr "XZ data"
+
+msgid "gzip-gepackt"
+msgstr "gzip data"
+
+msgid "bzip2-gepackt"
+msgstr "bzip2 data"
+
+msgid "compress-gepackt (.Z)"
+msgstr "compress data (.Z)"
+
+msgid "Zstandard-gepackt"
+msgstr "Zstandard data"
+
+msgid "7-Zip-Archiv"
+msgstr "7-Zip file"
+
+msgid "ZIP-Archiv, leer"
+msgstr "ZIP file, empty"
+
+msgid "RAR-Archiv"
+msgstr "RAR file"
+
+msgid "ARJ-Archiv"
+msgstr "ARJ file"
+
+msgid "ZOO-Archiv"
+msgstr "ZOO file"
+
+msgid "Microsoft-Cabinet-Archiv"
+msgstr "Microsoft cabinet file"
+
+msgid "mit COMPRESS gepackt (EXPAND entpackt)"
+msgstr "packed with COMPRESS (use EXPAND)"
+
+msgid "mit COMPRESS gepackt (KWAJ)"
+msgstr "packed with COMPRESS (KWAJ)"
+
+msgid "!<arch>\n"
+msgstr "!<arch>\n"
+
+msgid "Bibliothek (ar)"
+msgstr "library (ar)"
+
+msgid "PDF-Dokument"
+msgstr "PDF document"
+
+msgid "PostScript-Dokument"
+msgstr "PostScript document"
+
+msgid "EPS-Bild mit Vorschau"
+msgstr "EPS with preview"
+
+msgid "{\\rtf"
+msgstr "{\\rtf"
+
+msgid "RTF-Dokument"
+msgstr "RTF document"
+
+msgid "OLE-2-Dokument (Office)"
+msgstr "OLE 2 document (Office)"
+
+msgid "Word-2-Dokument"
+msgstr "Word 2 document"
+
+msgid "Write-Dokument"
+msgstr "Write document"
+
+msgid "Write-Dokument mit OLE"
+msgstr "Write document, OLE"
+
+msgid "WordPerfect-Datei"
+msgstr "WordPerfect file"
+
+msgid "Windows-Hilfedatei"
+msgstr "Windows help file"
+
+msgid "Programmgruppe von Windows 3.x"
+msgstr "Windows 3.x program group"
+
+msgid "Registrierungsdatei"
+msgstr "registry file"
+
+msgid "Windows-Metadatei (platzierbar)"
+msgstr "Windows metafile (placeable)"
+
+msgid "Windows-Metadatei"
+msgstr "Windows metafile"
+
+msgid "erweiterte Metadatei (EMF)"
+msgstr "enhanced metafile (EMF)"
+
+msgid "TIFF-Bild, Intel-Reihenfolge"
+msgstr "TIFF image, Intel order"
+
+msgid "TIFF-Bild, Motorola-Reihenfolge"
+msgstr "TIFF image, Motorola order"
+
+msgid "Mauszeiger"
+msgstr "cursor"
+
+msgid "TrueType-Schrift"
+msgstr "TrueType font"
+
+msgid "ttcf"
+msgstr "ttcf"
+
+msgid "TrueType-Schriftensammlung"
+msgstr "TrueType collection"
+
+msgid "OpenType-Schrift"
+msgstr "OpenType font"
+
+msgid ".snd"
+msgstr ".snd"
+
+msgid "Klang (Sun/NeXT)"
+msgstr "sound (Sun)"
+
+msgid "Creative Voice File"
+msgstr "Creative Voice File"
+
+msgid "Klang (Creative VOC)"
+msgstr "VOC sound"
+
+msgid "MP3-Klang mit ID3-Angaben"
+msgstr "MP3 sound with ID3 tags"
+
+msgid "Ogg-Datei"
+msgstr "Ogg file"
+
+msgid "FLAC-Klang"
+msgstr "FLAC sound"
+
+msgid "Musikmodul (MOD)"
+msgstr "music (MOD)"
+
+msgid "Musikmodul (S3M)"
+msgstr "music (S3M)"
+
+msgid "Extended Module: "
+msgstr "Extended Module: "
+
+msgid "Musikmodul (XM)"
+msgstr "music (XM)"
+
+msgid "MPEG-Film"
+msgstr "MPEG file"
+
+msgid "MPEG-Video"
+msgstr "MPEG video"
+
+msgid "moov"
+msgstr "moov"
+
+msgid "QuickTime-Film"
+msgstr "QuickTime file"
+
+msgid "ftyp"
+msgstr "ftyp"
+
+msgid "MP4/QuickTime-Datei"
+msgstr "MP4/QuickTime file"
+
+msgid "FLI-Animation"
+msgstr "FLI animation"
+
+msgid "FLC-Animation"
+msgstr "FLC animation"
+
+msgid "AT-DOS-Tastaturbelegung"
+msgstr "AT-DOS keyboard layout"
+
+msgid "Java-Klasse"
+msgstr "Java class"
+
+msgid "SQLite format 3\000"
+msgstr "SQLite format 3\000"
+
+msgid "SQLite-Datenbank"
+msgstr "SQLite database"
+
+msgid "<?xml"
+msgstr "<?xml"
+
+msgid "XML-Text"
+msgstr "XML text"
+
+msgid "Netzmitschnitt (pcap)"
+msgstr "capture file (pcap)"
+
+msgid "ustar"
+msgstr "ustar"
+
+msgid "TAR-Archiv"
+msgstr "TAR file"
+
+msgid "WAV-Klang"
+msgstr "WAV sound"
+
+msgid "fmt "
+msgstr "fmt "
+
+msgid ", mono, "
+msgstr ", mono, "
+
+msgid ", stereo, "
+msgstr ", stereo, "
+
+msgid "AVI-Film"
+msgstr "AVI file"
+
+msgid "avih"
+msgstr "avih"
+
+msgid "MIDI-Musik (RIFF)"
+msgstr "MIDI music (RIFF)"
+
+msgid "sfbk"
+msgstr "sfbk"
+
+msgid "SoundFont-Klangbank"
+msgstr "SoundFont bank"
+
+msgid "animierter Mauszeiger"
+msgstr "animated cursor"
+
+msgid "Multimedia-Film (MMM)"
+msgstr "multimedia movie"
+
+msgid "RIFF-Datei, Art "
+msgstr "RIFF file, type "
+
+msgid "JPEG-Bild"
+msgstr "JPEG file"
+
+msgid "AT-DOS-Treiber oder Dateisystem"
+msgstr "AT-DOS driver or file system"
+
+msgid "AT-DOS-Programm"
+msgstr "AT-DOS program"
+
+msgid " der Oberfläche"
+msgstr " (graphical)"
+
+msgid ", läuft auch unter DOS"
+msgstr ", also runs on DOS"
+
+msgid "Windows-"
+msgstr "Windows-"
+
+msgid "Bibliothek (DLL), 16 Bit"
+msgstr "library (DLL), 16-bit"
+
+msgid "Programm, 16 Bit"
+msgstr "program, 16-bit"
+
+msgid ", ab Windows "
+msgstr ", Windows "
+
+msgid "Windows-Bibliothek (DLL)"
+msgstr "Windows library (DLL)"
+
+msgid "Windows-Programm"
+msgstr "Windows program"
+
+msgid ", fremder Prozessor"
+msgstr ", other processor"
+
+msgid ", Textkonsole"
+msgstr ", console"
+
+msgid ", mit Fenster"
+msgstr ", windowed"
+
+msgid ", ohne Subsystem"
+msgstr ", no subsystem"
+
+msgid ", für UEFI"
+msgstr ", for UEFI"
+
+msgid "Windows-Treiber (VxD)"
+msgstr "Windows driver (VxD)"
+
+msgid "DOS-Programm mit DOS-Extender (LE)"
+msgstr "DOS program with DOS extender (LE)"
+
+msgid "OS/2-Programm, 32 Bit (LX)"
+msgstr "OS/2 program, 32-bit (LX)"
+
+msgid "DOS-Programm (EXE)"
+msgstr "DOS program (EXE)"
+
+msgid ", mit PKLITE gepackt"
+msgstr ", PKLITE compressed"
+
+msgid ", mit LZEXE gepackt"
+msgstr ", LZEXE compressed"
+
+msgid ", ARJ-Selbstentpacker"
+msgstr ", ARJ self-extractor"
+
+msgid ", ZIP-Selbstentpacker"
+msgstr ", ZIP self-extractor"
+
+msgid "word/"
+msgstr "word/"
+
+msgid "Word-Dokument (DOCX)"
+msgstr "Word document (DOCX)"
+
+msgid "Excel-Tabelle (XLSX)"
+msgstr "Excel sheet (XLSX)"
+
+msgid "ppt/"
+msgstr "ppt/"
+
+msgid "PowerPoint-Präsentation (PPTX)"
+msgstr "PowerPoint slides (PPTX)"
+
+msgid "Java-Archiv (JAR)"
+msgstr "Java file (JAR)"
+
+msgid "mimetype"
+msgstr "mimetype"
+
+msgid "application/epub"
+msgstr "application/epub"
+
+msgid "EPUB-Buch"
+msgstr "EPUB book"
+
+msgid "OpenDocument-Datei"
+msgstr "OpenDocument file"
+
+msgid "[Content_Types]"
+msgstr "[Content_Types]"
+
+msgid "ZIP-Archiv"
+msgstr "ZIP file"
+
+msgid "CD-Abbild (ISO 9660), Name "
+msgstr "CD image (ISO 9660), name "
+
+msgid "EFI PART"
+msgstr "EFI PART"
+
+msgid "Plattenabbild mit GPT"
+msgstr "disk image with GPT"
+
+msgid "Abbild eines NTFS-Laufwerks"
+msgstr "image of an NTFS drive"
+
+msgid "Abbild eines exFAT-Laufwerks"
+msgstr "image of an exFAT drive"
+
+msgid "Abbild eines FAT32-Laufwerks"
+msgstr "image of a FAT32 drive"
+
+msgid "Abbild eines FAT-Laufwerks, "
+msgstr "image of a FAT drive, "
+
+msgid "Diskettenabbild, "
+msgstr "floppy image, "
+
+msgid "Plattenabbild mit Partitionstabelle"
+msgstr "disk image with partition table"
+
+msgid "Bootsektor"
+msgstr "bootsector"
+
+msgid "Abbild eines Linux-Laufwerks (ext2/3/4)"
+msgstr "image of a Linux drive (ext2/3/4)"
+
+msgid "Skript für "
+msgstr "script for "
+
+msgid "<!DOCTYPE HTML"
+msgstr "<!DOCTYPE HTML"
+
+msgid "HTML-Seite, "
+msgstr "HTML page, "
+
+msgid "@ECHO OFF"
+msgstr "@ECHO OFF"
+
+msgid "Stapeldatei, "
+msgstr "batch file, "
+
+msgid "ASCII-Text"
+msgstr "ASCII text"
+
+msgid "UTF-8-Text"
+msgstr "UTF-8 text"
+
+msgid "UTF-16-Text, Intel-Reihenfolge"
+msgstr "UTF-16 text, Intel order"
+
+msgid "UTF-16-Text, Motorola-Reihenfolge"
+msgstr "UTF-16 text, Motorola order"
+
+msgid "Text, Windows-Zeichensatz (ANSI)"
+msgstr "text, Windows charset (ANSI)"
+
+msgid "Text, DOS-Zeichensatz (OEM)"
+msgstr "text, DOS charset (OEM)"
+
+msgid " mit Kennung"
+msgstr " with BOM"
+
+msgid ", ohne Zeilenende"
+msgstr ", no line ends"
+
+msgid ", gemischte Zeilenenden"
+msgstr ", mixed line ends"
+
+msgid ", Zeilenenden CR LF (DOS)"
+msgstr ", line ends CR LF (DOS)"
+
+msgid ", Zeilenenden LF (Unix)"
+msgstr ", line ends LF (Unix)"
+
+msgid ", Zeilenenden CR (Mac)"
+msgstr ", line ends CR (Mac)"
+
+msgid ", mit Escape-Folgen"
+msgstr ", with escapes"
+
+msgid "leer"
+msgstr "void"
+
+msgid "ELF-Datei, 64 Bit"
+msgstr "ELF file, 64-bit"
+
+msgid "ELF-Datei, 32 Bit"
+msgstr "ELF file, 32-bit"
+
+msgid ", Objektdatei"
+msgstr ", object file"
+
+msgid ", Programm"
+msgstr ", program"
+
+msgid ", Programm oder Bibliothek"
+msgstr ", program or library"
+
+msgid ", Intel 386"
+msgstr ", Intel 386"
+
+msgid "PNG-Bild"
+msgstr "PNG file"
+
+msgid "GIF-Bild (89a)"
+msgstr "GIF file (89a)"
+
+msgid "GIF-Bild (87a)"
+msgstr "GIF file (87a)"
+
+msgid "BMP-Bild"
+msgstr "BMP file"
+
+msgid "PCX-Bild"
+msgstr "PCX file"
+
+msgid "Symbol (ICO), "
+msgstr "icon (ICO), "
+
+msgid " Bild"
+msgstr " item"
+
+msgid " Bilder"
+msgstr " items"
+
+msgid "MIDI-Musik, Format "
+msgstr "MIDI file, format "
+
+msgid ", Spuren: "
+msgstr ", tracks: "
+
+msgid "LHA-Archiv"
+msgstr "LHA file"
+
+msgid "MP3-Klang"
+msgstr "MP3 sound"
+
+msgid "DOS-Gerätetreiber"
+msgstr "DOS device driver"
+
+msgid "DOS-Programm (COM)"
+msgstr "DOS program (COM)"
+
+msgid "Objektdatei (OMF)"
+msgstr "object file (OMF)"
+
+msgid "Objektbibliothek (OMF)"
+msgstr "object library (OMF)"
+
+msgid "Daten"
+msgstr "data"
+
+msgid "Standardeingabe"
+msgstr "standard input"
+
+msgid "Verzeichnis\r\n"
+msgstr "directory\r\n"
+
+msgid "nicht zu öffnen\r\n"
+msgstr "cannot open\r\n"

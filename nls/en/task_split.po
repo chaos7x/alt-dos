@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_split.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Teilt eine Datei in Stücke (wie split von Linux).\r\n"
+"\r\n"
+"SPLIT [-l Zeilen | -b Bytes | -n Anzahl] [-d] [-a Stellen] [Datei [Vorsatz]]\r\n"
+"\r\n"
+"  -l  Zeilen je Stück (Vorgabe 1000)   -b  Bytes je Stück, auch 100K, 1M\r\n"
+"  -n  in so viele gleich große Stücke  -d  Ziffern statt Buchstaben\r\n"
+"  -a  Stellen der Endung (Vorgabe 2)  Vorsatz: Anfang der Namen (Vorgabe x)\r\n"
+"\r\n"
+"Beispiel: SPLIT -b 1440K GROSS.ZIP TEIL.    zurück: CAT TEIL.?? > GROSS.ZIP\r\n"
+msgstr ""
+"Splits a file into pieces (like split on Linux).\r\n"
+"\r\n"
+"SPLIT [-l lines | -b bytes | -n count] [-d] [-a digits] [file [prefix]]\r\n"
+"\r\n"
+"  -l  lines per piece (default 1000)   -b  bytes per piece, also 100K, 1M\r\n"
+"  -n  into that many equal pieces      -d  digits instead of letters\r\n"
+"  -a  suffix length (default 2)       prefix: start of names (default x)\r\n"
+"\r\n"
+"Example: SPLIT -b 1440K BIG.ZIP PART.    rejoin: CAT PART.?? > BIG.ZIP\r\n"
+
+msgid "mehr Stücke als Namen (-a größer wählen)"
+msgstr "more pieces than names (use larger -a)"
+
+msgid "kann nicht angelegt werden: "
+msgstr "cannot be created: "
+
+msgid "Schreibfehler (Datenträger voll?): "
+msgstr "write error (disk full?): "
+
+msgid "-n braucht eine Datei"
+msgstr "-n needs a file"

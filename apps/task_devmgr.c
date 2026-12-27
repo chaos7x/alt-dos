@@ -146,64 +146,7 @@ static void add_oem(char *d, const char *s)
 static void setname(struct dev *d, const char *s) { scopy(d->name, s, sizeof(d->name)); }
 
 /* ---- bekannte Geraete ---------------------------------------------------- */
-static const struct { unsigned id; const char *n; } vendors[] = {
-    { 0x8086, "Intel" }, { 0x1000, "NCR/Symbios" }, { 0x1022, "AMD" }, { 0x1106, "VIA" },
-    { 0x1039, "SiS" }, { 0x10B9, "ALi" }, { 0x1013, "Cirrus Logic" }, { 0x5333, "S3" },
-    { 0x1002, "ATI" }, { 0x10DE, "NVIDIA" }, { 0x102B, "Matrox" }, { 0x121A, "3dfx" },
-    { 0x100C, "Tseng Labs" }, { 0x1023, "Trident" }, { 0x10EC, "Realtek" }, { 0x1011, "DEC" },
-    { 0x10B7, "3Com" }, { 0x9004, "Adaptec" }, { 0x9005, "Adaptec" }, { 0x104B, "BusLogic" }, { 0x1077, "QLogic" },
-    { 0x1274, "Ensoniq" }, { 0x1102, "Creative" }, { 0x125D, "ESS" }, { 0x1234, "QEMU" },
-    { 0x1B36, "Red Hat" }, { 0x1AF4, "Red Hat (VirtIO)" }, { 0x80EE, "VirtualBox" },
-    { 0x15AD, "VMware" }, { 0x100B, "National Semiconductor" }, { 0x10B8, "SMC" },
-    { 0x1045, "OPTi" }, { 0x1033, "NEC" }, { 0x106B, "Apple" }, { 0x104C, "Texas Instruments" },
-    { 0x1050, "Winbond" } };
-static const struct { unsigned v, d; const char *n; } chips[] = {
-    { 0x8086, 0x0483, "Intel 82424 Host-Br\xFC" "cke" },
-    { 0x8086, 0x0484, "Intel 82378 ISA-Br\xFC" "cke" },
-    { 0x8086, 0x122D, "Intel 82437FX Host-Br\xFC" "cke" },
-    { 0x8086, 0x122E, "Intel 82371FB ISA-Br\xFC" "cke" },
-    { 0x8086, 0x1230, "Intel 82371FB IDE-Controller" },
-    { 0x8086, 0x1237, "Intel 82441FX Host-Br\xFC" "cke" },
-    { 0x8086, 0x7000, "Intel 82371SB ISA-Br\xFC" "cke" },
-    { 0x8086, 0x7010, "Intel 82371SB IDE-Controller" },
-    { 0x8086, 0x7020, "Intel 82371SB USB-Controller" },
-    { 0x8086, 0x7030, "Intel 82437VX Host-Br\xFC" "cke" },
-    { 0x8086, 0x7100, "Intel 82439TX Host-Br\xFC" "cke" },
-    { 0x8086, 0x7110, "Intel 82371AB/EB ISA-Br\xFC" "cke" },
-    { 0x8086, 0x7111, "Intel 82371AB/EB IDE-Controller" },
-    { 0x8086, 0x7112, "Intel 82371AB/EB USB-Controller" },
-    { 0x8086, 0x7113, "Intel 82371AB/EB Energieverwaltung" },
-    { 0x8086, 0x7190, "Intel 82443BX Host-Br\xFC" "cke" },
-    { 0x8086, 0x7191, "Intel 82443BX AGP-Br\xFC" "cke" },
-    { 0x8086, 0x7192, "Intel 82443BX Host-Br\xFC" "cke" },
-    { 0x8086, 0x29C0, "Intel Q35 Host-Br\xFC" "cke" },
-    { 0x8086, 0x2918, "Intel ICH9 LPC-Br\xFC" "cke" },
-    { 0x8086, 0x2922, "Intel ICH9 SATA-Controller (AHCI)" },
-    { 0x8086, 0x2930, "Intel ICH9 SMBus-Controller" },
-    { 0x8086, 0x2415, "Intel AC'97-Audiocontroller" },
-    { 0x1234, 0x1111, "QEMU-Standardgrafik" },
-    { 0x1013, 0x00A0, "Cirrus Logic GD5430" },
-    { 0x1013, 0x00A8, "Cirrus Logic GD5434" },
-    { 0x1013, 0x00B8, "Cirrus Logic GD5446" },
-    { 0x5333, 0x8A13, "S3 Trio3D/2X" },
-    { 0x102B, 0x0519, "Matrox Millennium" },
-    { 0x1274, 0x5000, "Ensoniq AudioPCI" },
-    { 0x1274, 0x1371, "Ensoniq AudioPCI 97" },
-    { 0x1AF4, 0x1000, "VirtIO-Netzwerkkarte" },
-    { 0x1AF4, 0x1001, "VirtIO-Platte" },
-    { 0x1AF4, 0x1002, "VirtIO-Speicherballon" },
-    { 0x1AF4, 0x1003, "VirtIO-Seriell" },
-    { 0x1AF4, 0x1004, "VirtIO-SCSI-Controller" },
-    { 0x1AF4, 0x1005, "VirtIO-Zufallsgenerator" } };
-
-static const char *vendor(unsigned id)
-{
-    unsigned i;
-    for (i = 0; i < sizeof(vendors) / sizeof(vendors[0]); i++)
-        if (vendors[i].id == id)
-            return vendors[i].n;
-    return 0;
-}
+#include "pcinames.h"                   /* gemeinsam mit LSPCI           */
 
 /* PCI-Klasse -> Gruppe, Bezeichnung, und ob es ohne Treiber fehlt */
 static unsigned char pci_cat(struct fapi_pcidev *p, const char **n, char *need)
@@ -357,7 +300,7 @@ static void read_hwlst(void)
 static void pci_devs(void)
 {
     short i, j, br;
-    unsigned u;
+    int withcls;
     const char *n, *v;
     char need;
     struct dev *d;
@@ -366,16 +309,18 @@ static void pci_devs(void)
         d->pci = (signed char)i;
         d->cat = pci_cat(&pt[i], &n, &need);
         line[0] = 0;
-        for (u = 0; u < sizeof(chips) / sizeof(chips[0]); u++)
-            if (chips[u].v == pt[i].vendor && chips[u].d == pt[i].device)
-                add(line, chips[u].n);
-        if (!line[0]) {
-            if ((v = vendor(pt[i].vendor)) != 0) {
-                add(line, v);
-                add(line, " ");
-            }
-            add(line, n);
+        if ((v = pci_vendor(pt[i].vendor)) != 0) {
+            add(line, v);
+            add(line, " ");
         }
+        withcls = 1;
+        if ((v = pci_chip(pt[i].vendor, pt[i].device, &withcls)) != 0) {
+            add(line, v);
+            if (withcls)
+                add(line, " ");
+        }
+        if (withcls)
+            add(line, n);
         setname(d, line);
         if (!need)
             d->st = d->cat == C_DISP ? S_VGA : S_NONEED;
@@ -1285,7 +1230,7 @@ static void page_general(HDC dc, struct dev *d, short w, short h)
     const char *v;
     short y = TABH + 58;
     lab(dc, y, "Ger\xE4tetyp:", catn[d->cat], w);
-    v = d->pci >= 0 ? vendor(pt[d->pci].vendor) : 0;
+    v = d->pci >= 0 ? pci_vendor(pt[d->pci].vendor) : 0;
     y += 20;
     if (d->disk >= 0) {
         line[0] = 0;

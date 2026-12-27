@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_iconv.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Setzt den Zeichensatz von Texten um (wie iconv von Linux).\r\n"
+"\r\n"
+"ICONV [-f von] [-t nach] [-c] [-u|-d] [-o Ausgabe] [Datei...]\r\n"
+"\r\n"
+"  -f  Zeichensatz der Eingabe (sonst wird er erkannt)\r\n"
+"  -t  Zeichensatz der Ausgabe (Vorgabe: Codepage des Systems)\r\n"
+"  -c  Zeichen ohne Entsprechung weglassen statt ersetzen\r\n"
+"  -u  Zeilenenden LF (Unix)      -d  Zeilenenden CR LF (DOS)\r\n"
+"  -l  Zeichensätze zeigen\r\n"
+"\r\n"
+"Beispiele: ICONV LIESMICH.TXT > LIES.TXT     ICONV -t UTF-8 -u BRIEF.TXT -o B.TXT\r\n"
+msgstr ""
+"Converts the character set of texts (like iconv on Linux).\r\n"
+"\r\n"
+"ICONV [-f from] [-t to] [-c] [-u|-d] [-o output] [file...]\r\n"
+"\r\n"
+"  -f  character set of the input (else detected)\r\n"
+"  -t  character set of the output (default: system codepage)\r\n"
+"  -c  drop characters without match instead of replacing\r\n"
+"  -u  line ends LF (Unix)        -d  line ends CR LF (DOS)\r\n"
+"  -l  list character sets\r\n"
+"\r\n"
+"Examples: ICONV README.TXT > READ.TXT       ICONV -t UTF-8 -u NOTE.TXT -o B.TXT\r\n"
+
+msgid ""
+"UTF-8  UTF-16 (LE, BE)  ASCII\r\n"
+"ISO-8859-1 (LATIN1)  ISO-8859-15  WINDOWS-1252 (ANSI)\r\n"
+"CP437  CP737  CP850  CP852  CP857  CP858  CP860  CP863  CP865  CP866\r\n"
+msgstr ""
+"UTF-8  UTF-16 (LE, BE)  ASCII\r\n"
+"ISO-8859-1 (LATIN1)  ISO-8859-15  WINDOWS-1252 (ANSI)\r\n"
+"CP437  CP737  CP850  CP852  CP857  CP858  CP860  CP863  CP865  CP866\r\n"
+
+msgid "unbekannter Zeichensatz (-l zeigt die Liste): "
+msgstr "unknown character set (-l lists them): "
+
+msgid "f:t:cudo:l"
+msgstr "f:t:cudo:l"
+
+msgid "kann nicht angelegt werden: "
+msgstr "cannot be created: "
+
+msgid "Schreibfehler (Datenträger voll?)"
+msgstr "write error (disk full?)"
+
+msgid "Zeichen ohne Entsprechung in der Ausgabe"
+msgstr "characters missing in the output"

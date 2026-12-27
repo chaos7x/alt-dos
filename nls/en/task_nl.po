@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_nl.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Nummeriert Zeilen (wie nl von Linux).\r\n"
+"\r\n"
+"NL [-b a|t|n] [-n ln|rn|rz] [-w Breite] [-s Text] [-v Start] [-i Schritt]\r\n"
+"   [Datei...]\r\n"
+"\r\n"
+"  -b  a alle Zeilen, t nur nicht leere (Vorgabe), n keine\r\n"
+"  -n  ln linksbündig, rn rechtsbündig (Vorgabe), rz mit führenden Nullen\r\n"
+"  -w  Breite der Nummer (Vorgabe 6)     -s  Text dahinter (Vorgabe Tabulator)\r\n"
+"  -v  erste Nummer      -i  Abstand der Nummern\r\n"
+msgstr ""
+"Numbers lines (like nl on Linux).\r\n"
+"\r\n"
+"NL [-b a|t|n] [-n ln|rn|rz] [-w width] [-s text] [-v start] [-i step]\r\n"
+"   [file...]\r\n"
+"\r\n"
+"  -b  a all lines, t only non-empty (default), n none\r\n"
+"  -n  ln left, rn right (default), rz with leading zeros\r\n"
+"  -w  width of the number (default 6)   -s  text after it (default tab)\r\n"
+"  -v  first number      -i  increment\r\n"

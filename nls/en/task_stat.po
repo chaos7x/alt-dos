@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_stat.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"Zeigt Angaben zu Dateien oder Laufwerken (wie stat von Linux).\r\n"
+"\r\n"
+"STAT [-c Format] Datei...        STAT -f Laufwerk: ...\r\n"
+"\r\n"
+"  -c  nur das Gewünschte: %n Name, %s Größe in Bytes, %A Attribute,\r\n"
+"      %F Art, %y geändert, %Y dasselbe in Sekunden seit 1970, %% Prozent\r\n"
+"  -f  Dateisystem, Größe und freier Platz des Laufwerks\r\n"
+"\r\n"
+"Beispiel: STAT -c \"%s %n\" *.TXT      (in Stapeldateien %% statt %)\r\n"
+msgstr ""
+"Shows details of files or drives (like stat on Linux).\r\n"
+"\r\n"
+"STAT [-c format] file...         STAT -f drive: ...\r\n"
+"\r\n"
+"  -c  only the wanted: %n name, %s size in bytes, %A attributes,\r\n"
+"      %F type, %y modified, %Y the same in seconds since 1970, %% percent\r\n"
+"  -f  file system, size and free space of the drive\r\n"
+"\r\n"
+"Example: STAT -c \"%s %n\" *.TXT      (in batch files %% for %)\r\n"
+
+msgid "symbolischer Link"
+msgstr "symbolic link"
+
+msgid "Verzeichnis"
+msgstr "directory"
+
+msgid "Datei"
+msgstr "file"
+
+msgid "leere Datei"
+msgstr "empty file"
+
+msgid "     Datei: "
+msgstr "      File: "
+
+msgid ""
+"\r\n"
+"     Größe: "
+msgstr ""
+"\r\n"
+"      Size: "
+
+msgid " Bytes, "
+msgstr " bytes, "
+
+msgid ""
+"\r\n"
+" Attribute: "
+msgstr ""
+"\r\n"
+"Attributes: "
+
+msgid ""
+"\r\n"
+"  Geändert: "
+msgstr ""
+"\r\n"
+"  Modified: "
+
+msgid "das Stammverzeichnis hat keinen Eintrag: "
+msgstr "the root directory has no entry: "
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "
+
+msgid "Laufwerk nicht bereit: "
+msgstr "drive not ready: "
+
+msgid "  Laufwerk: "
+msgstr "     Drive: "
+
+msgid ""
+"\r\n"
+"Dateisystem: "
+msgstr ""
+"\r\n"
+"File system: "
+
+msgid ", Netzlaufwerk"
+msgstr ", network"
+
+msgid ", nur lesen"
+msgstr ", readonly"
+
+msgid ", Wechselmedium"
+msgstr ", removable"
+
+msgid " KB in Sektoren zu "
+msgstr " KB in sectors of "
+
+msgid " Bytes\r\n"
+msgstr " bytes\r\n"
+
+msgid "      Frei: "
+msgstr "      Free: "
