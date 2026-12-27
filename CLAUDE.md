@@ -1791,6 +1791,13 @@ Scancodes, DosDevIOCtl, DosRead 95. Alles 286-Code; der Teil zu Threads
 27.12.2026, dort `docs/OPTIMIERUNG.md` B28): `pat_card` in `gui/gdi.c`,
 286-Code, kein Treiber geändert; braucht `gui/acq.c` (die Karte zeichnet
 selbst, `DDI_LIST`) und `DDIC_COPY`.
+(278) offen – Datenträger ohne Partitionstabelle (main 0b1c75f7): FDISK
+liest den Startcode vieler USB-Sticks als Tabelle und könnte das
+Dateisystem beschädigen; `no_table`/`nopart` in `apps/partlib.c`,
+`apps/task_fdisk.c`, `nls/en/task_fdisk.po`. CFDISK, DISKMAN und
+partplan.c nur, falls sie auf 5.x kommen – sonst in FDISK nicht auf
+CFDISK verweisen. Dazu main b7729891: SMBCLI holt das Verzeichnis neu,
+COPY nach NUL fragt nicht. 286-Code, nichts Kernelseitiges.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
