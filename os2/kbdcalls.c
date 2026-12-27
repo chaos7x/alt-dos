@@ -34,9 +34,11 @@ static unsigned state(void)
 static void fill(PBYTE ki, unsigned k)
 {
     unsigned c = k & 0xFF;
+    if (c == 0xE0 && k != c)            /* grauer Block als 0: das kennen  */
+        c = 0;                          /* alle (Blackbeard schrieb E0h)   */
     ki[0] = (UCHAR)c;
     ki[1] = (UCHAR)(k >> 8);
-    ki[2] = k ? (UCHAR)(0x40 | ((c == 0 || c == 0xE0) ? 0x02 : 0)) : 0;
+    ki[2] = k ? (UCHAR)(0x40 | (c ? 0 : 0x02)) : 0;
     ki[3] = 0;
     *(PUSHORT)(ki + 4) = state();
     *(PULONG)(ki + 6) = 0;

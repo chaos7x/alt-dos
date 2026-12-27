@@ -141,7 +141,9 @@ struct neexe {
            push ds / pop es / mov bp,sp / call far [bp] / add sp,4
            test ax,ax / jnz next / mov ax,FAPI_EXIT / mov bx,255
            call 0023:0000 / jmp $
-     done: pop ds / push ds / pop es / retf
+     done: pop ds / push ds / pop es / mov cx,ds / lsl cx,cx / inc cx /
+           xor bp,bp / retf - CX = Groesse von DGROUP wie bei OS/2
+           (0 = 64 KB): danach richtet Microsoft C den Heap ein
    Ab NE_RSTUB derselbe Lauf fuer DosLoadModule (FAPI_MODULE): hinter der
    Liste liegen Kennung, BP, SI, DI, BX, CX, DX, ES, DS, IP, CS des
    Aufrufers. Scheitert eine Start-Routine (AX = 0): Rest der Liste weg,
@@ -152,12 +154,12 @@ struct neexe {
            call 0023:0000 / mov ax,FAPI_ERR_DENIED / jmp rest
      done: pop bp / xor ax,ax
      rest: pop bp/si/di/bx/cx/dx/es/ds / retf                         */
-#define NE_RSTUB 40
+#define NE_RSTUB 48
 static const unsigned char ne_stubc[] = {
     0x58, 0x85, 0xC0, 0x74, 0x1F, 0x1F, 0x59, 0x8C, 0xDF, 0x1E, 0x07, 0x89,
     0xE5, 0xFF, 0x5E, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0xE9, 0xB8,
     FAPI_EXIT, 0x00, 0xBB, 0xFF, 0x00, 0x9A, 0x00, 0x00, 0x23, 0x00, 0xEB, 0xFE,
-    0x1F, 0x1E, 0x07, 0xCB,
+    0x1F, 0x1E, 0x07, 0x8C, 0xD9, 0x0F, 0x03, 0xC9, 0x41, 0x31, 0xED, 0xCB,
     /* NE_RSTUB */
     0x58, 0x85, 0xC0, 0x74, 0x2D, 0x1F, 0x59, 0x8C, 0xDF, 0x1E, 0x07, 0x89,
     0xE5, 0xFF, 0x5E, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0xE9,
@@ -214,6 +216,7 @@ static char np[IFS_PATHLEN];
 #define NEF_LIB    0x8000
 #define NEF_MULTI  0x0002               /* Daten je Instanz               */
 #define NEF_INITI  0x0004               /* Start-Routine je Task          */
+#define NESF_ITER  0x0008               /* Segment: gepackt (EXEPACK)     */
 #define NESF_SHARE 0x0020               /* Segment: geteilt (Daten)       */
 
 #define ACC_UCODE  0xFA
@@ -271,8 +274,42 @@ static int nread(struct ifs_file __far *f, unsigned long pos, unsigned sel,
     return ifs_read(f, pos, sel, off, len) == (int)len ? 0 : -1;
 }
 
+/* Gepacktes Segment (LINK /EXEPACK, NESF_ITER) ab Dateistelle fo nach
+   SCRATCH2:0, hoechstens sz Byte. Saetze: Anzahl, Laenge, Daten */
+static int nread_iter(struct ifs_file __far *f, unsigned long fo,
+                      unsigned long len, unsigned long sz)
+{
+    static unsigned short r[2];
+    unsigned long o = 0;
+    unsigned a, b;
+    while (len >= 4) {
+        if (nread(f, fo, KDATA, (unsigned)r, 4))
+            return -1;
+        fo += 4;
+        len -= 4;
+        a = r[0];
+        b = r[1];
+        if (!a || !b)
+            continue;
+        if (b > len || o + b > sz || nread(f, fo, SCRATCH2, (unsigned)o, b))
+            return -1;
+        fo += b;
+        len -= b;
+        o += b;
+        while (--a) {
+            if (o + b > sz)
+                return -1;
+            far_copy(SCRATCH2, (unsigned)o, SCRATCH2, (unsigned)o - b, b);
+            o += b;
+        }
+    }
+    return 0;
+}
+
 /* Ordinalzahl -> Segment (1..) und Offset aus einer Eintragstabelle
-   (Selektor/Offset). 0 = nicht gefunden */
+   (Selektor/Offset). 0 = nicht gefunden, ENT_CONST = Konstante (FEh, z. B.
+   DOSHUGEINCR von OS/2 1.x): *eoff ist ihr Wert, ein Segment hat sie nicht */
+#define ENT_CONST   0xFE
 static unsigned ent_find(unsigned sel, unsigned off, unsigned len, unsigned ord,
                          unsigned *eoff)
 {
@@ -296,7 +333,7 @@ static unsigned ent_find(unsigned sel, unsigned off, unsigned len, unsigned ord,
                 return p[i + 3];
             }
             *eoff = p[i + 1] | (p[i + 2] << 8);
-            return type == 0xFE ? 0 : type;    /* FEh: Konstante - nicht */
+            return type;
         }
         o += n;
         i += n * sz;
@@ -706,6 +743,13 @@ static int reloc(struct nectx *c, int m, unsigned k, unsigned long rpos)
                 }
                 es = ent_find(ne_sel, dm * NEMSZ + NE_TABOFF,
                               M(dm)->entlen, ord, &eo);
+                if (es == ENT_CONST) {          /* nur als Zahl brauchbar */
+                    if (src != 0 && src != 5)
+                        return -1;
+                    sel = 1;
+                    val = eo;
+                    break;
+                }
                 if (!es || es > M(dm)->nseg) {
                     ne_log("NE: Ordinalzahl fehlt in ", M(dm)->name);
                     return -1;
@@ -838,12 +882,15 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
     auto_s = H16(c, NE_AUTO);
     for (k = 0; k < ns; k++) {
         struct neseg g;
-        unsigned o = H16(c, NE_SEGTAB) + k * 8;
+        unsigned o = H16(c, NE_SEGTAB) + k * 8, iter;
         tmap(c);
         fo = (unsigned long)t16(o) << al;
         len = t16(o + 2);
         mn = t16(o + 6);
+        if (!len && mn)                 /* leeres Segment mit Dateistelle */
+            fo = 0;                     /* (TLINK); 64 KB nur mit mn = 0  */
         g.acc = (t16(o + 4) & 1) ? ACC_UDATA : ACC_UCODE;
+        iter = t16(o + 4) & NESF_ITER;
         g.inst = (unsigned char)(m >= 0 && (fl & NEF_MULTI) && (t16(o + 4) & 1) &&
                                  (k + 1 == auto_s || !(t16(o + 4) & NESF_SHARE)));
         sz = mn ? mn : 0x10000UL;
@@ -878,7 +925,10 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         zero_seg(SCRATCH2, g.pages * (MEM_PAGE / 2));
         if (fo) {
             unsigned long dl = len ? len : 0x10000UL;
-            if (dl > 0x8000UL) {
+            if (iter) {
+                if (nread_iter(&c->f, fo, dl, sz))
+                    goto out;
+            } else if (dl > 0x8000UL) {
                 if (nread(&c->f, fo, SCRATCH2, 0, 0x8000U) ||
                     nread(&c->f, fo + 0x8000UL, SCRATCH2, 0x8000U, (unsigned)(dl - 0x8000UL)))
                     goto out;

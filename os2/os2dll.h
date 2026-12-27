@@ -38,6 +38,13 @@ typedef ULONG __far   *PULONG;
 typedef UCHAR __far   *PBYTE;
 typedef SEL __far     *PSEL;
 
+/* Wie bei OS/2: ein Aufruf veraendert nur AX, alle anderen Register
+   bekommt das Programm zurueck. Das Startstueck von Microsoft C zaehlt
+   in BX ueber DosQHandType (vorher Endlosschleife in ARJ). Wer ein
+   Segment freigibt, darf ES nicht zuruecklegen, es kann gerade
+   ungueltig geworden sein (der Kernel setzt es dann auf 0): API_ES. */
+#pragma aux __pascal "^" parm routine [] modify exact [ax];
+#define API_ES   "^" parm routine [] modify exact [ax es]
 #define API      __far __pascal __loadds
 #define FP_SEG(p) ((unsigned)((unsigned long)(void __far *)(p) >> 16))
 #define FP_OFF(p) ((unsigned)(unsigned long)(void __far *)(p))

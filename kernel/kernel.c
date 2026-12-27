@@ -2885,6 +2885,11 @@ static int in_use(int d, const char *canon, int dirs)
                     path_in(oc, canon))
                     return 1;
             }
+    if (dirs && join_sel)                   /* Laufwerk darunter (JOIN)? */
+        for (k = 0; k < NDRIVE; k++)
+            if (join_drv[k] == d &&
+                path_in(MK_FP(join_sel, JOIN_OFF + k * IFS_PATHLEN), canon))
+                return 1;
     return 0;
 }
 
@@ -3364,6 +3369,11 @@ static unsigned sig_deliver(unsigned r)
     if (current < 0)
         return r;
     tk = &task[current];
+    fr = FRAME(current);
+    if (tk->in_sig && fr[13] == tk->sig_save[13] && fr[12] >= tk->sig_save[12])
+        tk->in_sig = 0;                         /* Handler per longjmp verlassen:
+                                                   der Stapel ist wieder so weit
+                                                   abgebaut wie vor dem Signal */
     if (tk->state == T_FREE || tk->in_sig || !tk->sig_tramp)
         return r;
     sig = tk->sig_pending & tk->sig_mask;
@@ -3371,7 +3381,6 @@ static unsigned sig_deliver(unsigned r)
         return r;
     sig = (sig & SIG_SHUTDOWN) ? SIG_SHUTDOWN : SIG_BREAK;
     tk->sig_pending &= (unsigned char)~sig;
-    fr = FRAME(current);
     for (i = 0; i < 14; i++)
         tk->sig_save[i] = fr[i];
     tk->sig_save[14] = (unsigned short)r;
@@ -3593,8 +3602,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         a2 &= ~EXEC_PID;
         if (a2 == EXEC_ASYNC || a2 == EXEC_WINDOW) {
             int ns = vio_open("");
-            if (ns < 0)
-                return EXEC_ERR_NOMEM;
+            if (ns < 0) {                       /* Bildschirmpuffer: wie  */
+                unsigned u = mem_get(UNITS(SBYTES));    /* fuer Programme */
+                if (!u)                         /* Platz schaffen (Aus-   */
+                    return EXEC_ERR_NOMEM;      /* lagern)                */
+                mem_free(u, UNITS(SBYTES));
+                if ((ns = vio_open("")) < 0)
+                    return EXEC_ERR_NOMEM;
+            }
             k = vio_setlines(s, 0);             /* Zeilenzahl erben     */
             cp_ses[ns] = cp_ses[s];             /* ... und Codepage     */
             if (k > 25)
