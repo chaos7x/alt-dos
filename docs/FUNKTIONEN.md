@@ -967,12 +967,19 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   DrawFrameControl, DrawState), Systemzeitgeber, Profile-Abschnitte;
   Testprogramm `\DEMO\W16TEST.EXE` (schreibt W16TEST.TXT)
 - Win16-Testreihe (`docs/WIN16-TEST.md`): `tools/w16cov.py` misst die
-  Abdeckung gegen das Windows-3.1-SDK (1.241 von 1.375 Exporten) und
+  Abdeckung gegen das Windows-3.1-SDK (1.262 von 1.375 Exporten) und
   prüft Importe echter Programme; die Vergleichstests R_KRNL/R_USER
   sowie R_MSG (Nachrichtenfolgen um Fokus, Capture, Kombinationsfeld)
   R_CTL (Standardsteuerelemente) und R_DLG (Dialog-Manager)
   (`build/w16ref.img`, `RUNALL /X`) laufen unter Windows 3.1 und AT-DOS,
   `tools/w16cmp.py` vergleicht mit den Sollwerten in `tests/win16/soll/`
+- Win16, Rest zu Windows 3.1 (6.8, 27.12.2026, Messreihe R_GAP):
+  Schriftdaten (GetGlyphOutline, GetOutlineTextMetrics, GetKerningPairs,
+  GetFontData, ABC-Breiten), Menüs mit MF_OWNERDRAW, Bitmaps, Spalten und
+  eigenen Häkchen, DTR/RTS/Break der seriellen Anschlüsse, WNet* über NET
+  USE, ClipCursor/SetCursorPos, LockInput, LockWindowUpdate; Dateien aus
+  dem Datei-Manager auf Programme ziehen (`docs/WIN16-TEST.md` „Lücken bis
+  zur 6.8“, `docs/GUI-NATIV.md` „Dateien auf Programme ziehen“)
 - Win16: Werkzeuge des Windows-3.1-SDK laufen (Spy, DDESpy, HeapWalk,
   Stress, ZoomIn, Dialog-/Bild-/Schrift-/Hotspot-Editor, DBWin) –
   Steuerelemente holen ihre Farben per WM_CTLCOLOR, Fenster mit

@@ -512,6 +512,7 @@ static unsigned restore(void)
     return bad;
 }
 
+static char kwf[80];                            /* /K:Datei              */
 static void net_use(char *a)
 {
     const char *e;
@@ -539,7 +540,18 @@ static void net_use(char *a)
             rest = 1;
         else if (w[0] == '/' && same(w, "/NOSAVE"))   /* LOGON: Heimlaufwerk */
             nosave = 1;
-        else if (w[0] == '/' && same(w, "/NOSIGN"))   /* SMB 2.x, 286    */
+        else if (w[0] == '/' && up(w[1]) == 'K' && w[2] == ':') {
+            /* Kennwort in dieser Datei (WNetAddConnection, gui/u16y.c): sie
+               verschwindet, sobald der Versuch zu Ende ist */
+            unsigned h = DosOpen(w + 3);
+            scopy(kwf, w + 3, sizeof(kwf));
+            if (!FAPI_FAILED(h)) {
+                t = DosRead(h, pass, sizeof(pass) - 1);
+                pass[FAPI_FAILED(t) ? 0 : t] = 0;
+                DosClose(h);
+                havepw = pass[0] != 0;
+            }
+        } else if (w[0] == '/' && same(w, "/NOSIGN"))   /* SMB 2.x, 286    */
             nosign = 1;
         else if (w[0] == '/' && up(w[1]) == 'U') {
             if (take_user(w + 2))
@@ -587,6 +599,8 @@ static void net_use(char *a)
     if (!unc[0])
         usage();
     e = connect(drive);
+    for (t = 0; kwf[0] && t < 20 && FAPI_FAILED(DosDelete(kwf)); t++)
+        DosSleep(50);                           /* der Frager sieht gerade nach */
     if (e)
         fail(e);
     if (pset || !nosave) {

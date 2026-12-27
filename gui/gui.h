@@ -548,7 +548,20 @@ struct wnd {
                                     Symbol): 0 nie gefragt, 1 keins/offen */
     WORD   uhinst;               /* hInstance aus CreateWindow (GetWindow-
                                     Word); hinst = Datensegment des Aufrufs */
+    WORD   sbdis;                /* gesperrte Bildlaufpfeile (SBDIS)    */
 };
+/* wnd.sbdis (EnableScrollBar): gesperrte Pfeile, 1 links/oben, 2 rechts/
+   unten; waagerecht Bits 0-1, senkrecht 2-3 */
+#define SBDIS(w, v) ((w)->sbdis >> ((v) ? 2 : 0) & 3)
+/* Einschraenkungen, die ein Programm setzt (u16y.c), die Oberflaeche
+   beachtet sie nur: Mausgrenzen (ClipCursor), systemmodales Fenster, Zeichen-
+   sperre (LockWindowUpdate; lk_used: seitdem wollte jemand zeichnen) */
+struct ulim { RECT clip; BYTE clip_on, lk_used; int clip_t; HWND sysm, lk; };
+extern struct ulim __far ulim;          /* user.c                         */
+void mou_clip(short FAR *x, short FAR *y);      /* wheel.c                */
+int  sysm_ok(struct wnd FAR *w);        /* wheel.c: Eingaben trotz systemmodal */
+int  cls_info(short i, LPSTR nm, WORD FAR *hinst);      /* user.c, Klasse i */
+WORD sys_res(void);                     /* about.c, freie Ressourcen in %  */
 /* wnd.sized: Titel laut DefWindowProc(WM_NCACTIVATE); keins = nie gesagt */
 #define RMAX     0x08            /* Symbol war Vollbild (wnd_state)      */
 #define NCA_ON   0x20
@@ -639,6 +652,8 @@ void  zl_after(struct wnd FAR *w, struct wnd FAR *a);   /* hinter a       */
 int   track_on(HWND h);                       /* Maus/Tasten als MT_* an h */
 int   track_busy(void);
 void  track_off(void);
+HWND  menu_owner(void);                 /* Fenster mit offenem Menue      */
+void  menu_abort(HWND h);
 extern BYTE mbtn;                       /* user.c: gedrueckte Maustasten */
 WORD  menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mouse);
 int   menu_input_mouse(short x, short y, BYTE btn);

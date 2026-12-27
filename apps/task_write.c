@@ -3584,6 +3584,15 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_INITMENU: menus(); return 0;
     case WM_COMMAND: cmd(wp); return 0;
     case WM_QUERYENDSESSION: return ask_save();
+    case WM_DROPFILES: {                        /* aus dem Datei-Manager */
+        static char nm[300], an[300];
+        if (GuiDropGet(wp, nm, sizeof(nm)) && ask_save()) {
+            GuiSetFocus(hmain);                 /* nach vorn             */
+            GuiOemToAnsi(nm, an);
+            open_file(an);
+        }
+        return 0;
+    }
     case WM_CLOSE:
         if (ask_save()) GuiDestroyWindow(h);
         return 0;
@@ -3692,6 +3701,7 @@ void main(void)
     MI(m, ID_INFO, "I&nfo...\0");
     hmain = GuiCreateWindow(0, "Schreiben", "Schreibprogramm", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                             10, 10, 620, 420, 0, mb, 0);
+    GuiDropAccept(hmain, 1);
     dc = GuiGetDC(hmain);
     ldc = GuiCreateCompatibleDC(dc);
     GuiReleaseDC(hmain, dc);

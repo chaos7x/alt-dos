@@ -303,6 +303,31 @@ static BOOL tfill(struct tentry FAR *e, WORD t)
         }
     return 0;
 }
+/* Fensterklassen; hInst ist das Modul, das sie angemeldet hat (bei
+   Klassen des Systems 0) */
+struct centry { DWORD size; WORD hinst; char name[256]; WORD next; };
+WORD API GetExePtr(WORD h);
+static BOOL cfill(struct centry FAR *e, WORD i)
+{
+    WORD h;
+    int r;
+    for (; (r = cls_info(i, e->name, &h)) >= 0; i++)
+        if (r) {
+            e->hinst = h ? GetExePtr(h) : 0;
+            e->next = i + 1;
+            return 1;
+        }
+    return 0;
+}
+BOOL API ClassFirst(struct centry FAR *e)
+{
+    return e && e->size == sizeof(*e) && cfill(e, 0);
+}
+BOOL API ClassNext(struct centry FAR *e)
+{
+    return e && e->size == sizeof(*e) && cfill(e, e->next);
+}
+
 BOOL API TaskFirst(struct tentry FAR *e) { return e && tfill(e, 0); }
 BOOL API TaskNext(struct tentry FAR *e) { return e && tfill(e, e->next); }
 

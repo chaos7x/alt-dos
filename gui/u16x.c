@@ -94,7 +94,6 @@ WORD API SetSystemTimer(HWND h, WORD id, WORD ms, DWORD proc) { return SetTimer(
 BOOL API KillSystemTimer(HWND h, WORD id) { return KillTimer(h, id); }
 DWORD API GetTimerResolution(void) { return 1000; }
 DWORD API IconSize(void) { return MAKELONG(32, 32); }
-HWND API GetSysModalWindow(void) { return 0; }
 void API EndMenu(void) { if (track_busy()) track_off(); }
 DWORD API UserSeeUserDo(WORD a, WORD b, WORD c, WORD d) { (void)a; (void)b; (void)c; (void)d; return 0; }
 HMENU API LookupMenuHandle(HMENU h, short id) { (void)id; return h; }
@@ -106,13 +105,6 @@ void API SetSystemMenu(HWND h, HMENU m)
     struct wnd FAR *w = wptr(h);
     if (w)
         w->sysm = m;
-}
-BOOL API LockWindowUpdate(HWND h) { (void)h; return 1; }
-void API GetClipCursor(LPRECT r)
-{
-    r->left = r->top = 0;
-    r->right = SCR_W;
-    r->bottom = SCR_H;
 }
 WORD API SignalProc(WORD a, WORD b, WORD c, WORD d, WORD e) { (void)a; (void)b; (void)c; (void)d; (void)e; return 0; }
 WORD API SignalProc32(DWORD a, DWORD b, DWORD c, WORD d) { (void)a; (void)b; (void)c; (void)d; return 0; }
@@ -130,11 +122,9 @@ void API FinalUserInit(void) { }
 BOOL API InitThreadInput(WORD a, WORD b) { (void)a; (void)b; return 1; }
 BOOL API DrawAnimatedRects(HWND h, short id, const RECT FAR *a, const RECT FAR *b) { (void)h; (void)id; (void)a; (void)b; return 1; }
 BOOL API SetWindowRgn(HWND h, WORD rgn, BOOL redraw) { (void)h; (void)rgn; (void)redraw; return 1; }
-BOOL API EnableScrollBar(HWND h, WORD bar, WORD flags) { (void)h; (void)bar; (void)flags; return 1; }
 BOOL API SetMenuContextHelpId(HMENU m, DWORD id) { (void)m; (void)id; return 1; }
 DWORD API GetMenuContextHelpId(HMENU m) { (void)m; return 0; }
 BOOL API GetMenuItemRect(HWND h, HMENU m, WORD i, LPRECT r) { (void)h; (void)m; (void)i; (void)r; return 0; }
-WORD API DragDetect(HWND h, POINT p) { (void)h; (void)p; return 0; }
 
 BOOL API AnyPopup(void)
 {
@@ -791,7 +781,7 @@ WORD API WNetGetUser(LPSTR user, WORD FAR *n)
         return 2;                                       /* nicht angemeldet */
     if (fstrlen(e.u) + 1 > *n) {
         *n = fstrlen(e.u) + 1;
-        return 8;                                       /* WN_MORE_DATA    */
+        return 3;                                       /* WN_MORE_DATA    */
     }
     fstrncpy(user, e.u, *n);
     return 0;
@@ -832,6 +822,7 @@ static struct dcb16 cm_dcb[NCOMM];
 static WORD cm_err[NCOMM], cm_ev[NCOMM];
 static short cm_unget[NCOMM];
 static struct fapi_comcfg cm_cf;
+static BYTE cm_ln[NCOMM];                   /* COM_DTR | COM_RTS | COM_BREAK */
 
 static int cm_cfg(int n, int set)
 {
@@ -839,6 +830,15 @@ static int cm_cfg(int n, int set)
                                  OFFOF((void FAR *)&cm_cf), set));
 }
 static int cm_ok(short id) { return id >= 0 && id < NCOMM && cm_h[id]; }
+/* DTR, RTS, Break (COM_LINES, 6.8); cm_ln = was gerade gilt */
+static int cm_line(short id, BYTE on, BYTE off)
+{
+    if (!cm_cfg(id, 0))
+        return -1;
+    cm_ln[id] = cm_ln[id] & ~off | on;
+    cm_cf.lcr = cm_ln[id];
+    return cm_cfg(id, COM_LINES) ? 0 : -1;
+}
 
 short API OpenComm(LPCSTR name, WORD inq, WORD outq)
 {
@@ -863,6 +863,7 @@ short API OpenComm(LPCSTR name, WORD inq, WORD outq)
     }
     cm_h[k] = h;
     cm_err[k] = cm_ev[k] = 0;
+    cm_ln[k] = COM_DTR | COM_RTS;
     cm_unget[k] = -1;
     if (cm_cfg(k, 0)) {
         com_ini(k, &cm_cf.divisor, &cm_cf.lcr);         /* WIN.INI [ports] */
@@ -904,6 +905,9 @@ short API SetCommState(const struct dcb16 FAR *d)
     cm_cf.retry = 2;
     if (!cm_cfg(d->id, 1))
         return -10;
+    cm_ln[d->id] = COM_DTR | COM_RTS;                   /* setzt der Kernel */
+    if (d->flags1 & 0x82)                               /* fRtsDisable, fDtrDisable */
+        cm_line(d->id, 0, (BYTE)((d->flags1 & 2 ? COM_RTS : 0) | (d->flags1 & 0x80 ? COM_DTR : 0)));
     cm_dcb[d->id] = *d;
     return 0;
 }
@@ -1004,8 +1008,29 @@ WORD API GetCommEventMask(short id, WORD m)
     cm_ev[id] &= ~m;
     return e;
 }
-short API SetCommBreak(short id) { return cm_ok(id) ? 0 : -1; }
-short API ClearCommBreak(short id) { return cm_ok(id) ? 0 : -1; }
+short API SetCommBreak(short id) { return cm_ok(id) ? cm_line(id, COM_BREAK, 0) : -1; }
+short API ClearCommBreak(short id) { return cm_ok(id) ? cm_line(id, 0, COM_BREAK) : -1; }
+/* 1/2 = so tun, als waere XOFF/XON gekommen: hier haelt nie etwas an */
+LONG API EscapeCommFunction(short id, short fn)
+{
+    if (fn == 8)
+        return 0x82;                                    /* GETMAXLPT: LPT3 */
+    if (fn == 9)
+        return NCOMM - 1;                               /* GETMAXCOM       */
+    if (!cm_ok(id))
+        return 0;                                       /* wie Windows; LPT: RESETDEV */
+    switch (fn) {
+    case 3: return cm_line(id, COM_RTS, 0);
+    case 4: return cm_line(id, 0, COM_RTS);
+    case 5: return cm_line(id, COM_DTR, 0);
+    case 6: return cm_line(id, 0, COM_DTR);
+    case 10:                                            /* GETBASEIRQ      */
+        if (id > 3 || !cm_cfg(id, 0))
+            return -1;
+        return MAKELONG(cm_cf.base, id & 1 ? 3 : 4);
+    }
+    return 0;
+}
 BOOL API EnableCommNotification(short id, HWND h, short in, short out)
 {
     (void)h; (void)in; (void)out;

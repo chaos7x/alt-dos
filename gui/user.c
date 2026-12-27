@@ -286,20 +286,20 @@ void clip_and(struct clip FAR *c, const RECT FAR *r);
 /* Suchen in der Fenstertabelle (286: Schleife in C kostete je Platz das
    Fuenffache): wkid = naechstes Kind von me ab Platz i, wup = naechstes
    sichtbares Fenster mit Rang ueber z; ww_top, wenn keins mehr da ist.
-   Versatz von used 0, visible 1, parent 6, z 82, Groesse 118 fest im Code */
+   Versatz von used 0, visible 1, parent 6, z 82, Groesse 120 fest im Code */
 #define OFS(m) ((WORD)&((struct wnd *)0)->m)
-typedef char wnd_ofs_ok[sizeof(struct wnd) == 118 && OFS(used) == 0 && OFS(visible) == 1 &&
+typedef char wnd_ofs_ok[sizeof(struct wnd) == 120 && OFS(used) == 0 && OFS(visible) == 1 &&
                         OFS(parent) == 6 && OFS(z) == 82 ? 1 : -1];
 WORD wscan_kid(struct wnd FAR *w, HWND me, WORD n);     /* -> uebrige Plaetze */
 #pragma aux wscan_kid = "jcxz e" \
     "l: cmp es:[bx+6],ax" "jne x" "cmp byte ptr es:[bx],0" "jne e" \
-    "x: add bx,118" "loop l" "e:" \
+    "x: add bx,120" "loop l" "e:" \
     parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 WORD wscan_up(struct wnd FAR *w, WORD z, WORD n);
 #pragma aux wscan_up = "jcxz e" \
     "l: cmp es:[bx+82],ax" "jbe x" "cmp byte ptr es:[bx],0" "je x" \
     "cmp byte ptr es:[bx+1],0" "jne e" \
-    "x: add bx,118" "loop l" "e:" \
+    "x: add bx,120" "loop l" "e:" \
     parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 static short wkid(HWND me, short i)
 {
@@ -318,6 +318,7 @@ static int sib_over(struct wnd FAR *o, struct wnd FAR *p, WORD pz)
     return (p->style & WS_CLIPSIBLINGS) && o->zl < p->zl;
 }
 
+struct ulim __far ulim;                 /* gui.h                          */
 void clip_window(HWND h, int client, struct clip FAR *c)
 {
     struct wnd FAR *w = wptr(h), FAR *t, FAR *p;
@@ -327,6 +328,11 @@ void clip_window(HWND h, int client, struct clip FAR *c)
     if (!w)                                     /* Bildschirm (Desktop) */
         return;
     if (!w->visible) {
+        c->n = 0;
+        return;
+    }
+    if (ulim.lk && (h == ulim.lk || IsChild(ulim.lk, h))) {     /* LockWindowUpdate */
+        ulim.lk_used = 1;
         c->n = 0;
         return;
     }
@@ -456,15 +462,15 @@ static short sb_thumb(struct wnd FAR *w, int v, short len)
         return 0;
     return (short)((long)(s[2] - s[0]) * len / r);
 }
-static void arrow(HDC dc, short x, short y, int dir)   /* 0 hoch 1 runter 2 links 3 rechts */
+static void arrow(HDC dc, short x, short y, int dir, BYTE c)   /* 0 hoch 1 runter 2 links 3 rechts */
 {
     short k;
     for (k = 0; k < 4; k++)
         switch (dir) {
-        case 0: dc_rawfill(dc, x + 7 - k, y + 6 + k, x + 8 + k + 1, y + 7 + k, 0); break;
-        case 1: dc_rawfill(dc, x + 4 + k, y + 6 + k, x + 12 - k, y + 7 + k, 0); break;
-        case 2: dc_rawfill(dc, x + 6 + k, y + 7 - k, x + 7 + k, y + 9 + k, 0); break;
-        default: dc_rawfill(dc, x + 6 + k, y + 4 + k, x + 7 + k, y + 12 - k, 0); break;
+        case 0: dc_rawfill(dc, x + 7 - k, y + 6 + k, x + 8 + k + 1, y + 7 + k, c); break;
+        case 1: dc_rawfill(dc, x + 4 + k, y + 6 + k, x + 12 - k, y + 7 + k, c); break;
+        case 2: dc_rawfill(dc, x + 6 + k, y + 7 - k, x + 7 + k, y + 9 + k, c); break;
+        default: dc_rawfill(dc, x + 6 + k, y + 4 + k, x + 7 + k, y + 12 - k, c); break;
         }
 }
 /* Systembitmaps der Pfeile (OBM_UPARROW usw., auch gedrueckt D und
@@ -604,28 +610,29 @@ HBITMAP sys_bitmap(WORD id)
     }
     o = SelectObject(dc, b);
     ui_bevel(dc, 0, 0, SBW, SBW, down);
-    arrow(dc, down, down, dir);
+    arrow(dc, down, down, dir, 0);
     SelectObject(dc, o);
     DeleteDC(dc);
     return b;
 }
+#define SBC(w, v, k) ((BYTE)(SBDIS(w, v) & (k) ? 8 : 0))        /* Pfeilfarbe */
 static void sb_paint(HDC dc, struct wnd FAR *w)
 {
     short l = w->cr.left, t = w->cr.top, r = w->cr.right, b = w->cr.bottom, p;
     if (w->style & WS_VSCROLL) {
-        ui_bevel(dc, r, t, r + SBW, t + SBW, 0); arrow(dc, r, t, 0);
-        ui_bevel(dc, r, b - SBW, r + SBW, b, 0); arrow(dc, r, b - SBW, 1);
+        ui_bevel(dc, r, t, r + SBW, t + SBW, 0); arrow(dc, r, t, 0, SBC(w, 1, 1));
+        ui_bevel(dc, r, b - SBW, r + SBW, b, 0); arrow(dc, r, b - SBW, 1, SBC(w, 1, 2));
         dc_rawfill(dc, r, t + SBW, r + SBW, b - SBW, 7);
-        if (b - t > 3 * SBW && w->sb[1][1] > w->sb[1][0]) {
+        if (b - t > 3 * SBW && w->sb[1][1] > w->sb[1][0] && SBDIS(w, 1) != 3) {
             p = t + SBW + sb_thumb(w, 1, b - t - 3 * SBW);
             ui_bevel(dc, r, p, r + SBW, p + SBW, 0);
         }
     }
     if (w->style & WS_HSCROLL) {
-        ui_bevel(dc, l, b, l + SBW, b + SBW, 0); arrow(dc, l, b, 2);
-        ui_bevel(dc, r - SBW, b, r, b + SBW, 0); arrow(dc, r - SBW, b, 3);
+        ui_bevel(dc, l, b, l + SBW, b + SBW, 0); arrow(dc, l, b, 2, SBC(w, 0, 1));
+        ui_bevel(dc, r - SBW, b, r, b + SBW, 0); arrow(dc, r - SBW, b, 3, SBC(w, 0, 2));
         dc_rawfill(dc, l + SBW, b, r - SBW, b + SBW, 7);
-        if (r - l > 3 * SBW && w->sb[0][1] > w->sb[0][0]) {
+        if (r - l > 3 * SBW && w->sb[0][1] > w->sb[0][0] && SBDIS(w, 0) != 3) {
             p = l + SBW + sb_thumb(w, 0, r - l - 3 * SBW);
             ui_bevel(dc, p, b, p + SBW, b + SBW, 0);
         }
@@ -1583,6 +1590,10 @@ void user_task_end(int t)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
             cl[i].used = 0, dc_cls_drop(i + 1);
     menu_task_end(t);
+    if (ulim.clip_on && ulim.clip_t == t)
+        ulim.clip_on = 0;
+    if (!wptr(ulim.sysm)) ulim.sysm = 0;
+    if (!wptr(ulim.lk)) ulim.lk = 0;
     if (sb_h && !wptr(sb_h))            /* sein Menue war noch offen      */
         sb_drop();
     hook_task_end(t);                   /* u16x.c: Haken der Task        */
@@ -2498,6 +2509,11 @@ static void sb_down(struct wnd FAR *w, int v, short x, short y, int ctl)
     sbm.v = (BYTE)v;
     sbm.drag = 0;
     sbm.ctl = (BYTE)ctl;
+    if ((SBDIS(w, v) & 1) && a < SBW || (SBDIS(w, v) & 2) && a >= len - SBW ||
+        SBDIS(w, v) == 3) {                             /* gesperrt      */
+        sbm.h = 0;
+        return;
+    }
     if (a < SBW) sbm.code = 0;                          /* SB_LINEUP     */
     else if (a >= len - SBW) sbm.code = 1;              /* SB_LINEDOWN   */
     else if (w->sb[v][1] <= w->sb[v][0]) { sbm.h = 0; return; }
@@ -2586,23 +2602,23 @@ static void sbctl_paint(struct wnd FAR *w)
         dc_rawfill(dc, l, t, r, b, sc(C_BTN));
     else if (w->style & SBS_VERT) {
         k = r - l;
-        ui_bevel(dc, l, t, r, t + k, 0); arrow(dc, l + (k - SBW) / 2, t, 0);
-        ui_bevel(dc, l, b - k, r, b, 0); arrow(dc, l + (k - SBW) / 2, b - k, 1);
+        ui_bevel(dc, l, t, r, t + k, 0); arrow(dc, l + (k - SBW) / 2, t, 0, SBC(w, 1, 1));
+        ui_bevel(dc, l, b - k, r, b, 0); arrow(dc, l + (k - SBW) / 2, b - k, 1, SBC(w, 1, 2));
         rc.left = 0; rc.top = k; rc.right = r - l; rc.bottom = b - t - k;
         if (br) FillRect(dc, &rc, br); else
         dc_rawfill(dc, l, t + k, r, b - k, 7);
-        if (b - t > 3 * k && w->sb[1][1] > w->sb[1][0] && w->enabled) {
+        if (b - t > 3 * k && w->sb[1][1] > w->sb[1][0] && w->enabled && SBDIS(w, 1) != 3) {
             p = t + k + sb_thumb(w, 1, b - t - 3 * k);
             ui_bevel(dc, l, p, r, p + k, 0);
         }
     } else {
         k = b - t;
-        ui_bevel(dc, l, t, l + k, b, 0); arrow(dc, l, t + (k - SBW) / 2, 2);
-        ui_bevel(dc, r - k, t, r, b, 0); arrow(dc, r - k, t + (k - SBW) / 2, 3);
+        ui_bevel(dc, l, t, l + k, b, 0); arrow(dc, l, t + (k - SBW) / 2, 2, SBC(w, 0, 1));
+        ui_bevel(dc, r - k, t, r, b, 0); arrow(dc, r - k, t + (k - SBW) / 2, 3, SBC(w, 0, 2));
         rc.left = k; rc.top = 0; rc.right = r - l - k; rc.bottom = b - t;
         if (br) FillRect(dc, &rc, br); else
         dc_rawfill(dc, l + k, t, r - k, b, 7);
-        if (r - l > 3 * k && w->sb[0][1] > w->sb[0][0] && w->enabled) {
+        if (r - l > 3 * k && w->sb[0][1] > w->sb[0][0] && w->enabled && SBDIS(w, 0) != 3) {
             p = l + k + sb_thumb(w, 0, r - l - 3 * k);
             ui_bevel(dc, p, t, p + k, b, 0);
         }
@@ -2699,7 +2715,9 @@ void mouse_event(short x, short y, BYTE btn)
     struct wnd FAR *w;
     BYTE down, up;
     short ht;
-    int moved = x != mpos.x || y != mpos.y || mm_fake;
+    int moved;
+    mou_clip(&x, &y);
+    moved = x != mpos.x || y != mpos.y || mm_fake;
     mm_fake = 0;
     if (mswap)
         btn = (btn & ~3) | ((btn & 1) << 1) | ((btn & 2) >> 1);
@@ -2756,6 +2774,11 @@ void mouse_event(short x, short y, BYTE btn)
     if (!w) {
         if (moved && !capture)                  /* Hintergrund: Pfeil    */
             SetCursor(cursor_sys(0));
+        return;
+    }
+    if (ulim.sysm && !capture && !sysm_ok(w)) {     /* systemmodal      */
+        if (down)
+            MessageBeep_c();
         return;
     }
     ht = hittest(w, x, y);
@@ -3116,9 +3139,13 @@ void key_event(WORD k)
     if (ch == 0xFF && sys_key(k))       /* Strg+Umschalt+Esc, Strg+Alt+  */
         return;                         /* Entf, Druck (clipbd.c)        */
     if (scn == 0x0F && (sh & KBDSHIFT_ALT) && !(sh & KBDSHIFT_CTRL)) {
+        if (ulim.sysm && wptr(ulim.sysm))
+            return;
         cs_step((sh & KBDSHIFT_SHIFT) != 0);    /* Alt+Tab, Alt+Umschalt+Tab */
         return;
     }
+    if (scn == 0x01 && (sh & KBDSHIFT_CTRL) && ulim.sysm && wptr(ulim.sysm))
+        return;                         /* systemmodal: kein Wechsel     */
     if (cs_on)                          /* andere Taste bei gehaltenem Alt */
         return;
     if (scn == 0x01 && (sh & KBDSHIFT_CTRL) && !(sh & (KBDSHIFT_ALT | KBDSHIFT_SHIFT))) {
@@ -3568,6 +3595,17 @@ void user_mod_free(WORD hinst)
             cl[i].used = 0;
 }
 
+/* Klasse i fuer ClassFirst/ClassNext (thelp.c): 0 frei, -1 Ende */
+int cls_info(short i, LPSTR nm, WORD FAR *hinst)
+{
+    if (i >= cl_n)
+        return -1;
+    if (!cl[i].used)
+        return 0;
+    fstrncpy(nm, cl[i].name, 32);
+    *hinst = cl[i].internal ? 0 : cl[i].hinst;
+    return 1;
+}
 /* belegte Klassen (Systemressourcen, about.c) */
 WORD cls_used(void)
 {
@@ -3604,7 +3642,7 @@ static short find_class(LPCSTR nm, WORD hinst)
     short i, f = -1, o = -1;
     if (SELOF(nm) == 0) {
         /* Atome der Systemklassen wie Windows 3.1 (R_USER): 8000h
-           Aufklappmenue (#32768, hier "#MENU"), 8002h Dialog (#32770) -
+           Aufklappmenue (#32768), 8002h Dialog (#32770) -
            Graph AutoConvert aus Office 4.2c holt die Dialogklasse mit
            GetClassInfo(0, MAKEINTATOM(32770)); ohne Treffer bekam seine
            Klasse eine zufaellige Fensterprozedur. Desktop (8001h),
@@ -4099,6 +4137,8 @@ static void dw_free(HWND h)
     prop_drop(h);
     if (capture == h) capture = 0;
     if (focus == h) focus = 0;
+    if (ulim.sysm == h) ulim.sysm = 0;
+    if (ulim.lk == h) ulim.lk = 0;
     if (active == h)
         activate_next();
 }
@@ -5112,6 +5152,16 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
                 send_msg(HW(t - ww), WM_SYSCOMMAND, SC_KEYMENU, 0);
         }
         return 0;
+    case 0x001F:                            /* WM_CANCELMODE */
+        if (menu_owner() == h)
+            menu_abort(0);
+        if (capture == h)
+            capture = 0;
+        return 0;
+    case 0x022A:                            /* WM_DROPOBJECT: DRAG_FILE  */
+        return 0x454C4946UL;                /* (R_GAP SHELL.Drop.*)      */
+    case 0x022B:                            /* WM_QUERYDROPOBJECT        */
+        return (w->exstyle & 0x0010) != 0;  /* WS_EX_ACCEPTFILES         */
     case WM_RBUTTONUP: case 0x007B: case 0x020A:    /* Menue, Rad: wheel.c  */
         return mouse_def(h, m, wp, lp);
     }
@@ -6194,7 +6244,7 @@ void user_init(void)
     cl[1].proc = static_proc;
     cl[2].used = 1; cl[2].internal = 1; fstrncpy(cl[2].name, "#MSGBOX", 24);
     cl[2].proc = mb_proc;
-    cl[3].used = 1; cl[3].internal = 1; fstrncpy(cl[3].name, "#MENU", 24);
+    cl[3].used = 1; cl[3].internal = 1; fstrncpy(cl[3].name, "#32768", 24);
     cl[3].proc = menu_pop_proc;
     cl[4].used = 1; cl[4].internal = 1; fstrncpy(cl[4].name, "Edit", 24);
     cl[4].proc = edit_proc; cl[4].style = 0x88;
@@ -6296,15 +6346,17 @@ void API GetCursorPos(POINT FAR *p)
 {
     if (p) mou_now(p);
 }
-/* stellt nur den Zeiger der GUI um - die naechste Mausbewegung kommt
-   vom Kernel wieder als Abstand dazu */
+/* auch der Kernel (MOU_SETXY, 6.8): vorher sprang der Zeiger bei der
+   naechsten Bewegung an die alte Stelle zurueck */
 void API SetCursorPos(short x, short y)
 {
     if (x < 0) x = 0;
     if (x >= SCR_W) x = SCR_W - 1;
     if (y < 0) y = 0;
     if (y >= SCR_H) y = SCR_H - 1;
+    mou_clip(&x, &y);
     mpos.x = x; mpos.y = y;
+    fapi_call(NKD_MOUSHOWPTR, MOU_SETXY, x, y);
     gdi_cursor(x, y);
 }
 
@@ -6323,7 +6375,6 @@ void API AdjustWindowRect(RECT FAR *r, DWORD style, BOOL menu)
 }
 
 /* ---- fuer Write & Co. ---- */
-BOOL API FlashWindow(HWND h, BOOL inv) { (void)h; (void)inv; return 0; }
 /* SystemParametersInfo, GetCaretBlinkTime: desk.c */
 /* Ein Fenster, das selbst oder ueber einen Elternteil unsichtbar ist, hat
    wie unter Windows keinen ungueltigen Bereich (er gilt nur im sichtbaren

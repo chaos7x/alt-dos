@@ -69,7 +69,7 @@ static void put_kb(HWND d, short n, DWORD kb)
 /* Systemressourcen: freier Anteil der knappsten Tabelle in Prozent -
    Fenster, Klassen, Menues, Symbole (USER), Objekte, Bitmaps, Regionen,
    Geraetekontexte (GDI). Alle gelten fuer alle Programme zusammen */
-static WORD sys_res(void)
+WORD sys_res(void)
 {
     WORD i, n = 0, p, q;
     for (i = 0; i < ww_top; i++)
@@ -161,4 +161,10 @@ short API ShellAbout(HWND h, LPCSTR app, LPCSTR other, WORD icon)
     if (own)
         DestroyIcon(own);
     return d != 0;
+}
+/* SHELL.33: der Dialog selbst; Programme haben ihn mit der eigenen Vorlage
+   gerufen */
+BOOL API AboutDlgProc(HWND d, WORD m, WORD wp, DWORD lp)
+{
+    return about_proc(d, m, wp, lp);
 }

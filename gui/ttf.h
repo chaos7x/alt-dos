@@ -40,6 +40,12 @@ short tt_overhang(int rf);
 BYTE  tt_synth(int rf);         /* Raster: Bit 0 fett, 1 kursiv nachgebildet */      /* Rasterschrift: nachgebildeter Ueberhang */
 int   tt_rsinfo(int rf, BYTE FAR *tm, LPCSTR FAR *face);  /* Rasterschrift: TEXTMETRIC */
 int   tt_rsenum(int face, WORD k, BYTE FAR *lf, BYTE FAR *tm);   /* EnumFonts: k-te Groesse */
+void  tt_abc(int rf, BYTE ch, short FAR *abc);       /* GetCharABCWidths      */
+WORD  tt_file(int i);           /* offener Griff der Datei, FFFFh = keine     */
+DWORD tt_table(DWORD tag, DWORD FAR *len);           /* danach: Lage, 0 = fehlt */
+WORD  tt_gid(int i, BYTE ch);
+WORD  tt_ppem(int i);
+DWORD tt_umriss(int ri, BYTE ch, WORD fmt, short FAR *gm, DWORD n, BYTE FAR *buf, const WORD FAR *mat);
 void  tt_full(LPCSTR f, char FAR *out);   /* ohne Pfad: SYSTEM */
 int   tt_addres(LPCSTR f);      /* AddFontResource -> Zahl der Schriften, -1 */
 int   tt_remres(LPCSTR f);

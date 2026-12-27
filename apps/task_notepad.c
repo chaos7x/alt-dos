@@ -504,6 +504,16 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         }
         break;
+    case WM_DROPFILES: {                        /* aus dem Datei-Manager */
+        static char nm[300];
+        if (GuiDropGet(wp, nm, sizeof(nm)) && ask_save()) {
+            GuiSetFocus(hed);                   /* nach vorn             */
+            GuiOemToAnsi(nm, line);
+            GuiSendMessage(hed, EM_SETREADONLY, 0, 0);
+            load(line);
+        }
+        return 0;
+    }
     case WM_CLOSE:
         if (ask_save())
             GuiDestroyWindow(h);
@@ -565,6 +575,7 @@ void main(void)
     hmain = GuiCreateWindow(0, "Notizen", "Notizen", WS_OVERLAPPEDWINDOW, 40, 30, 560, 380,
                             0, mb, 0);
     set_oem(1);
+    GuiDropAccept(hmain, 1);
     DosGetArgs(args);
     a = skip(args);
     if (*a) {

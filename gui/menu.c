@@ -25,7 +25,11 @@
    Word 6 schreibt "Neu...\bStrg+N"); der Text bleibt fuer
    GetMenuString unveraendert */
 #define ISSEP(c) ((c) == '\t' || (c) == 0x08)
-struct mitem { WORD flags, id; char text[MTXT]; };
+/* bu/bc: eigene Haken (SetMenuItemBitmaps, aus/an). Bei MF_OWNERDRAW und
+   MF_BITMAP ist text[0] 0 und dahinter liegt struct mdat */
+struct mitem { WORD flags, id; char text[MTXT]; WORD bu, bc; };
+struct mdat { DWORD data; short w, h; BYTE ok; };   /* ok: ausgemessen    */
+#define MDAT(it) ((struct mdat FAR *)((it)->text + 2))
 struct menu { BYTE used, n; short task; struct mitem it[NMI]; };
 static struct menu FAR *mts[MSEGS];
 #define MT(i)   (&mts[(i) / MPERSEG][(i) % MPERSEG])
@@ -109,6 +113,10 @@ static void iset(struct mitem FAR *it, WORD fl, WORD id, LPCSTR s)
     it->flags = fl;
     it->id = id;
     it->text[0] = 0;
+    if (fl & (MF_BITMAP | MF_OWNERDRAW)) {
+        MDAT(it)->data = (DWORD)s;
+        MDAT(it)->ok = 0;
+    }
     if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s))
         fstrncpy(it->text, s, MTXT);
     if (!(fl & MF_POPUP) && !it->text[0] && !(fl & (MF_BITMAP | MF_OWNERDRAW)))
@@ -127,6 +135,7 @@ static int madd(HMENU h, WORD fl, WORD id, LPCSTR s, short pos)
         m->it[i] = m->it[i - 1];
     m->n++;
     iset(&m->it[pos], fl & ~(MF_BYPOSITION | MF_END), id, s);
+    m->it[pos].bu = m->it[pos].bc = 0;
     return 1;
 }
 
@@ -319,10 +328,90 @@ short API GetMenuString(HMENU h, WORD id, LPSTR s, short n, WORD fl)
     fstrncpy(s, it->text, n);
     return fstrlen(s);
 }
+/* Eintrag der Leiste hervorheben (Tastenkuerzel): bleibt, bis das
+   Programm es zuruecknimmt; liefert wie Windows 3.1 immer 1 (R_GAP) */
 BOOL API HiliteMenuItem(HWND w, HMENU h, WORD id, WORD fl)
 {
-    (void)w; (void)h; (void)id; (void)fl;
+    struct mitem FAR *it = mfind(h, id, fl, 0);
+    struct wnd FAR *p = wptr(w);
+    if (it) {
+        it->flags = it->flags & ~0x0080 | fl & 0x0080;  /* MF_HILITE     */
+        if (p && p->menu == h)
+            p->need_ncpaint = 1, p->ncsub = 0, pend_any = 1;
+    }
     return 1;
+}
+#define CHKW    14                      /* Platz fuer den Haken           */
+DWORD API GetMenuCheckMarkDimensions(void) { return MAKELONG(CHKW, CHKW); }
+BOOL API SetMenuItemBitmaps(HMENU m, WORD pos, WORD fl, WORD bu, WORD bc)
+{
+    struct mitem FAR *it = mfind(m, pos, fl, 0);
+    if (!it)
+        return 0;
+    it->bu = bu;
+    it->bc = bc;
+    return 1;
+}
+
+/* ---- Bitmaps und selbst gezeichnete Eintraege ------------------------ */
+short API GetObject(HGDIOBJ o, short n, void FAR *buf);
+HDC   API CreateCompatibleDC(HDC h);
+BOOL  API DeleteDC(HDC h);
+HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
+BOOL  API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop);
+DWORD API SetTextColor(HDC h, DWORD c);
+DWORD API SetBkColor(HDC h, DWORD c);
+static int bm_size(HBITMAP b, short FAR *w, short FAR *h)
+{
+    static short __far bm[7];           /* BITMAP: Art, Breite, Hoehe ... */
+    if (!b || GetObject(b, sizeof(bm), (void FAR *)bm) < 6)
+        return 0;
+    *w = bm[1];
+    *h = bm[2];
+    return 1;
+}
+/* x, y im Arbeitsbereich; sel: auf dem blauen Balken */
+static void bm_draw(HDC dc, HBITMAP b, short x, short y, short w, short h, int inv, int sel)
+{
+    HDC md = CreateCompatibleDC(dc);
+    HGDIOBJ o;
+    if (!md)
+        return;
+    SetTextColor(dc, sel ? 0xFFFFFFUL : 0);
+    SetBkColor(dc, sel ? 0x800000UL : 0xFFFFFFUL);
+    o = SelectObject(md, b);
+    BitBlt(dc, x, y, w, h, md, 0, 0, inv ? 0x00330008UL : 0x00CC0020UL);
+    SelectObject(md, o);
+    DeleteDC(md);
+    SetTextColor(dc, 0);
+    SetBkColor(dc, 0xFFFFFFUL);
+}
+/* Breite und Hoehe eines solchen Eintrags; WM_MEASUREITEM nur einmal je
+   Eintrag wie Windows 3.1 (R_GAP measure.zweitesmal) */
+#define ODT_MENU 1
+static void md_size(HWND own, struct mitem FAR *it)
+{
+    struct mdat FAR *d = MDAT(it);
+    static struct { WORD type, ctl, id, w, h; DWORD data; } __far ms;
+    WORD id = it->id;
+    if (d->ok)
+        return;
+    d->ok = 1;
+    d->w = d->h = 16;
+    if (it->flags & MF_OWNERDRAW) {
+        if (!wptr(own) || px_is(wptr(own)->task))
+            return;
+        ms.type = ODT_MENU;
+        ms.ctl = 0;
+        ms.id = id;
+        ms.w = 0;
+        ms.h = 16;
+        ms.data = d->data;
+        send_msg(own, 0x002C, 0, (DWORD)(void FAR *)&ms);
+        d->w = ms.w + CHKW;
+        d->h = ms.h;
+    } else if (bm_size(LOWORD(d->data), &d->w, &d->h))
+        d->w += 2 * CHKW + 1;
 }
 
 /* ---- Zeichnen ------------------------------------------------------ */
@@ -390,8 +479,13 @@ void menu_bar_rect(struct wnd FAR *w, RECT FAR *r)
    Wiederherstellen eines maximierten MDI-Kindes, mdi.c) eine Knopfbreite */
 static short bar_wd(struct mitem FAR *it)
 {
-    if (it->flags & MF_BITMAP)
-        return CAPH;
+    if (it->flags & (MF_BITMAP | MF_OWNERDRAW)) {
+        if (LOWORD(MDAT(it)->data) < 16)        /* mdi.c: eigene Knoepfe */
+            return CAPH;
+        if (it->flags & MF_BITMAP)
+            md_size(0, it);
+        return MDAT(it)->ok ? MDAT(it)->w - CHKW : CAPH;
+    }
     return tlen(it->text, 0) * FONT_W + 16;
 }
 static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
@@ -453,11 +547,20 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
     if (!m)
         return;
     for (k = 0; k < m->n; k++) {
-        int hi = mt_on && HW(w - ww) == mt_h && k == mt_cur;
+        int hi = mt_on && HW(w - ww) == mt_h ? k == mt_cur :
+                 (m->it[k].flags & 0x0080) != 0;        /* HiliteMenuItem */
         BYTE fg = (m->it[k].flags & MF_GRAYED) ? 8 : 0;
         x1 = bar_item(w, k, &x0);
         if (x0 >= r.right)
             break;
+        if ((m->it[k].flags & (MF_BITMAP | MF_OWNERDRAW)) &&
+            LOWORD(MDAT(&m->it[k])->data) >= 16) {
+            struct mdat FAR *d = MDAT(&m->it[k]);       /* Bild vom Programm */
+            if ((m->it[k].flags & MF_BITMAP) && d->ok)
+                bm_draw(dc, LOWORD(d->data), x0 - w->wr.left + CHKW / 2, r.top - w->wr.top,
+                        d->w - 2 * CHKW - 1, d->h < MENUH - 1 ? d->h : MENUH - 1, hi, 0);
+            continue;
+        }
         if (m->it[k].flags & MF_BITMAP) {       /* maximiertes MDI-Kind  */
             short cy = r.top + MENUH / 2 - 2;
             if (m->it[k].flags & MF_POPUP) {    /* Systemfeld wie im Titel */
@@ -484,7 +587,7 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
     }
 }
 
-/* ---- Aufklappmenue (Fensterklasse #MENU, intern) -------------------- */
+/* ---- Aufklappmenue (Fensterklasse #32768, intern) -------------------- */
 /* Ebenen: 0 = Aufklappmenue der Leiste bzw. TrackPopupMenu, darueber
    Untermenues (MF_POPUP in einem Aufklappmenue, Excel 5 Einfuegen >
    Makro, Format > Zeile). Bedienung wie Windows 3.1: rechts/Enter/
@@ -500,29 +603,83 @@ static short nlv;                               /* offene Ebenen          */
 #define pop     pw_[0]
 #define TOP     (nlv - 1)
 
-static short item_h(struct mitem FAR *it) { return (it->flags & MF_SEPARATOR) ? SEPH : ITEMH; }
+/* Lage der Eintraege je Ebene (Arbeitsbereich des Menuefensters): Spalten
+   mit MF_MENUBREAK/MF_MENUBARBREAK und, wenn das Menue sonst hoeher als
+   der Bildschirm waere, von selbst */
+static RECT __far lr[NLV][NMI];
+static short __far lrn[NLV];
 
-static void pop_size(HMENU h, short FAR *cx, short FAR *cy)
+static short item_h(struct mitem FAR *it)
+{
+    if (it->flags & MF_SEPARATOR)
+        return SEPH;
+    return it->flags & (MF_BITMAP | MF_OWNERDRAW) ? MDAT(it)->h : ITEMH;
+}
+#define COLTOP 2
+/* Menue h (Besitzer own) auslegen: cx/cy Fenstergroesse, q Rechtecke (0 =
+   nur messen) */
+static void pop_lay(HWND own, HMENU h, short FAR *cx, short FAR *cy, RECT FAR *q)
 {
     struct menu FAR *m = mptr(h);
-    short k, lw = 0, rw = 0, y = 4, sub = 0;
-    for (k = 0; m && k < m->n; k++) {
-        LPCSTR s = m->it[k].text, t = s;
-        short a = tlen(s, 1), b = 0;
-        while (*t && !ISSEP(*t))
-            t++;
-        while (ISSEP(*t) && ISSEP(t[1]))
-            t++;
-        if (ISSEP(*t))
-            b = fstrlen(t + 1);
-        if (a > lw) lw = a;
-        if (b > rw) rw = b;
-        if (m->it[k].flags & MF_POPUP)
+    short k, i, c0 = 0, lw = 0, rw = 0, y = COLTOP, sub = 0, dw = 0, x = 1, w, my = COLTOP;
+    for (k = 0; (m = mptr(h)) != 0 && k <= m->n; k++) {
+        struct mitem FAR *it = &m->it[k];
+        LPCSTR s, t;
+        short a, b = 0, ih = 0;
+        if (k < m->n) {
+            if (it->flags & (MF_BITMAP | MF_OWNERDRAW)) {
+                md_size(own, it);
+                if (mptr(h) != m || k >= m->n)
+                    break;
+            }
+            ih = item_h(it);
+        }
+        /* Spalte zu Ende: Breite steht fest */
+        if (k == m->n || k > c0 && ((it->flags & (MF_MENUBREAK | MF_MENUBARBREAK)) ||
+                                    y + ih + 6 > SCR_H)) {
+            w = (lw + rw) * FONT_W + (rw ? 32 : 8) + 20 + (sub && !rw ? 16 : 0);
+            if (!lw && !rw && dw)
+                w = dw;
+            else if (dw > w)
+                w = dw;
+            for (i = c0; q && i < k; i++) {
+                q[i].left = x;
+                q[i].right = x + w;
+            }
+            x += w + 1;
+            if (y > my)
+                my = y;
+            if (k == m->n)
+                break;
+            c0 = k;
+            lw = rw = sub = dw = 0;
+            y = COLTOP;
+        }
+        if (it->flags & (MF_BITMAP | MF_OWNERDRAW)) {
+            if (MDAT(it)->w > dw)
+                dw = MDAT(it)->w;
+        } else {
+            s = t = it->text;
+            a = tlen(s, 1);
+            while (*t && !ISSEP(*t))
+                t++;
+            while (ISSEP(*t) && ISSEP(t[1]))
+                t++;
+            if (ISSEP(*t))
+                b = fstrlen(t + 1);
+            if (a > lw) lw = a;
+            if (b > rw) rw = b;
+        }
+        if (it->flags & MF_POPUP)
             sub = 1;
-        y += item_h(&m->it[k]);
+        if (q) {
+            q[k].top = y;
+            q[k].bottom = y + ih;
+        }
+        y += ih;
     }
-    *cx = (lw + rw) * FONT_W + (rw ? 32 : 8) + 24 + (sub && !rw ? 16 : 0);
-    *cy = y + 4;
+    *cx = x + 2;
+    *cy = my + 6;
 }
 
 static short lv_of(HWND h)
@@ -534,34 +691,73 @@ static short lv_of(HWND h)
     return -1;
 }
 
-static short pop_top(short l, short k)          /* Oberkante Eintrag k   */
+/* Rechteck von Eintrag k (0 = keins); neu ausgelegt, wenn das Programm
+   Punkte des offenen Menues hinzufuegt oder loescht */
+static RECT FAR *pop_rc(short l, short k)
 {
     struct menu FAR *m = mptr(pm_[l]);
-    struct wnd FAR *w = wptr(pw_[l]);
-    short i, t;
-    if (!m || !w)
+    short cx, cy;
+    if (!m || k < 0 || k >= m->n)
         return 0;
-    t = w->cr.top + 2;
-    for (i = 0; i < k && i < m->n; i++)
-        t += item_h(&m->it[i]);
-    return t;
+    if (lrn[l] != m->n) {
+        lrn[l] = m->n;
+        pop_lay(mt_h, pm_[l], &cx, &cy, lr[l]);
+    }
+    return &lr[l][k];
 }
 
-static short pop_at(short l, short y)           /* Eintrag an Hoehe      */
+static short pop_top(short l, short k)          /* Oberkante Eintrag k   */
+{
+    RECT FAR *r = pop_rc(l, k);
+    struct wnd FAR *w = wptr(pw_[l]);
+    return r && w ? w->cr.top + r->top : 0;
+}
+
+static short pop_at(short l, short x, short y)  /* Eintrag an der Stelle */
 {
     struct menu FAR *m = mptr(pm_[l]);
     struct wnd FAR *w = wptr(pw_[l]);
-    short k, t;
+    short k;
     if (!m || !w)
         return -1;
-    t = w->cr.top + 2;
+    x -= w->cr.left;
+    y -= w->cr.top;
     for (k = 0; k < m->n; k++) {
-        short ih = item_h(&m->it[k]);
-        if (y >= t && y < t + ih)
+        RECT FAR *r = pop_rc(l, k);
+        /* seitlich bis an den Rand wie bisher */
+        if (r && y >= r->top && y < r->bottom && (x >= r->left || r->left == 1) &&
+            (x < r->right || r->right + 1 >= w->cr.right - w->cr.left))
             return (m->it[k].flags & MF_SEPARATOR) ? -1 : k;
-        t += ih;
     }
     return -1;
+}
+
+/* selbst gezeichneter Eintrag: WM_DRAWITEM an das Fenster (DC mit
+   Ursprung im Menuefenster wie Windows). Es kommt immer ODA_DRAWENTIRE,
+   die Markierung steht in itemState */
+static void od_draw(HDC dc, short l, short k)
+{
+    static struct {
+        WORD type, ctl, id, act, st, item;
+        HDC hdc;
+        RECT rc;
+        DWORD data;
+    } __far ds;
+    struct menu FAR *m = mptr(pm_[l]);
+    struct mitem FAR *it = &m->it[k];
+    if (!wptr(mt_h) || px_is(wptr(mt_h)->task))
+        return;
+    ds.type = ODT_MENU;
+    ds.ctl = 0;
+    ds.id = it->id;
+    ds.act = 1;
+    ds.st = (k == ps_[l] ? 1 : 0) | (it->flags & MF_GRAYED ? 2 : 0) |
+            (it->flags & MF_DISABLED ? 4 : 0) | (it->flags & MF_CHECKED ? 8 : 0);
+    ds.item = pm_[l];
+    ds.hdc = dc;
+    ds.rc = lr[l][k];
+    ds.data = MDAT(it)->data;
+    send_msg(mt_h, 0x002B, 0, (DWORD)(void FAR *)&ds);
 }
 
 LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
@@ -576,52 +772,85 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
     if (msg == WM_PAINT) {
         struct { HDC hdc; BOOL e; RECT rc; BOOL r, i; BYTE x[16]; } ps;
         HDC dc = BeginPaint(h, (void FAR *)&ps);
-        short k, y = w->cr.top + 2, x = w->cr.left, rw = 0;
-        for (k = 0; m && k < m->n; k++) {       /* Breite der Tab-Spalte */
-            LPCSTR t = m->it[k].text;
-            while (*t && *t != '\t')
-                t++;
-            if (*t && (short)fstrlen(t + 1) > rw)
-                rw = fstrlen(t + 1);
-        }
+        short k, y, x, xr, rw = 0, ih, c0 = -1;
         dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
-        for (k = 0; m && k < m->n; k++) {
+        for (k = 0; (m = mptr(pm_[l])) != 0 && k < m->n; k++) {
             struct mitem FAR *it = &m->it[k];
-            short ih = item_h(it);
-            if (it->flags & MF_SEPARATOR) {
-                dc_rawfill(dc, x + 2, y + SEPH / 2 - 1, w->cr.right - 2, y + SEPH / 2, 0);
-            } else {
-                BYTE fg = (it->flags & MF_GRAYED) ? 8 : 0;
-                LPCSTR t = it->text;
-                if (k == ps_[l]) {
-                    dc_rawfill(dc, x + 1, y, w->cr.right - 1, y + ih, 4);
-                    fg = (it->flags & MF_GRAYED) ? 7 : 15;
+            RECT FAR *r = pop_rc(l, k);
+            LPCSTR t = it->text;
+            BYTE fg;
+            int sel = k == ps_[l];
+            if (!r)
+                break;
+            x = w->cr.left + r->left - 1;
+            xr = w->cr.left + r->right + 1;
+            y = w->cr.top + r->top;
+            ih = r->bottom - r->top;
+            if (c0 != r->left) {                /* neue Spalte: Breite der */
+                short j;                        /* Tab-Spalte, Trennlinie */
+                c0 = r->left;
+                rw = 0;
+                for (j = k; j < m->n && lr[l][j].left == c0; j++) {
+                    LPCSTR u = m->it[j].text;
+                    while (*u && *u != '\t')
+                        u++;
+                    if (*u && (short)fstrlen(u + 1) > rw)
+                        rw = fstrlen(u + 1);
                 }
-                if (it->flags & MF_CHECKED) {           /* Haken         */
-                    short cx = x + 5, cy = y + 9, i;
+                if (k && (it->flags & MF_MENUBARBREAK))
+                    dc_rawfill(dc, x, w->cr.top, x + 1, w->cr.bottom, 0);
+            }
+            if (it->flags & MF_SEPARATOR) {
+                dc_rawfill(dc, x + 2, y + SEPH / 2 - 1, xr - 2, y + SEPH / 2, 0);
+                continue;
+            }
+            fg = (it->flags & MF_GRAYED) ? (sel ? 7 : 8) : sel ? 15 : 0;
+            if (it->flags & MF_OWNERDRAW) {
+                od_draw(dc, l, k);
+                if (!(m = mptr(pm_[l])) || !(it->flags & MF_POPUP))
+                    continue;
+                fg = sel ? 15 : 0;              /* Pfeil dazu            */
+            } else {
+                WORD b;
+                short bw, bh;
+                if (sel)
+                    dc_rawfill(dc, x + 1, y, xr - 1, y + ih, 4);
+                if (it->flags & MF_BITMAP) {
+                    if (sel)
+                        dc_rawfill(dc, x + 1, y, xr - 1, y + ih, 0);
+                    bm_draw(dc, LOWORD(MDAT(it)->data), r->left + CHKW + 1, r->top,
+                            MDAT(it)->w - 2 * CHKW - 1, MDAT(it)->h, sel, 0);
+                }
+                b = (it->flags & MF_CHECKED) ? it->bc : it->bu;
+                if (b && bm_size(b, &bw, &bh))
+                    bm_draw(dc, b, r->left + 2, r->top + (ih > bh ? (ih - bh) / 2 : 0),
+                            bw, bh, 0, sel);
+                else if (it->flags & MF_CHECKED) {      /* Haken         */
+                    short cx = x + 5, cy = y + ih / 2, i;
                     for (i = 0; i < 3; i++)
                         dc_rawfill(dc, cx + i, cy + i, cx + i + 2, cy + i + 2, fg);
                     for (i = 0; i < 6; i++)
                         dc_rawfill(dc, cx + 3 + i, cy + 1 - i, cx + 5 + i, cy + 3 - i, fg);
                 }
-                if (it->flags & MF_POPUP) {             /* Pfeil rechts  */
-                    short ax = w->cr.right - 12, ay = y + ih / 2, i;
-                    for (i = 0; i < 4; i++)
-                        dc_rawfill(dc, ax + i, ay - 3 + i, ax + i + 1, ay + 4 - i, fg);
-                }
-                mtext(dc, x + 20, y + 1, t, fg, 1);
-                while (*t && !ISSEP(*t))
-                    t++;
-                while (ISSEP(*t) && ISSEP(t[1]))
-                    t++;
-                if (ISSEP(*t)) {        /* \t linksbuendig in der Spalte wie
-                                           Windows 3.1 (DDK DTA), \a rechts */
-                    short n = fstrlen(t + 1);
-                    dc_rawtext(dc, w->cr.right - 10 - (*t == '\t' ? rw : n) * FONT_W,
-                               y + 1, t + 1, n, fg);
-                }
             }
-            y += ih;
+            if (it->flags & MF_POPUP) {                 /* Pfeil rechts  */
+                short ax = xr - 12, ay = y + ih / 2, i;
+                for (i = 0; i < 4; i++)
+                    dc_rawfill(dc, ax + i, ay - 3 + i, ax + i + 1, ay + 4 - i, fg);
+            }
+            if (it->flags & (MF_BITMAP | MF_OWNERDRAW))
+                continue;
+            mtext(dc, x + 20, y + 1, t, fg, 1);
+            while (*t && !ISSEP(*t))
+                t++;
+            while (ISSEP(*t) && ISSEP(t[1]))
+                t++;
+            if (ISSEP(*t)) {            /* \t linksbuendig in der Spalte wie
+                                           Windows 3.1 (DDK DTA), \a rechts */
+                short n = fstrlen(t + 1);
+                dc_rawtext(dc, xr - 10 - (*t == '\t' ? rw : n) * FONT_W,
+                           y + 1, t + 1, n, fg);
+            }
         }
         EndPaint(h, (void FAR *)&ps);
         return 0;
@@ -638,12 +867,10 @@ static void inv_item(short l, short k)
     struct menu FAR *m = mptr(pm_[l]);
     struct wnd FAR *w = wptr(pw_[l]);
     RECT r;
-    if (!m || !w || k < 0 || k >= m->n)
+    RECT FAR *q = pop_rc(l, k);
+    if (!m || !w || !q)
         return;
-    r.top = pop_top(l, k) - w->cr.top;
-    r.bottom = r.top + item_h(&m->it[k]);
-    r.left = 0;
-    r.right = w->cr.right - w->cr.left;
+    r = *q;
     InvalidateRect(pw_[l], &r, 0);
 }
 
@@ -702,7 +929,8 @@ static int lv_open(HWND h, HMENU hm, short x, short y)
     HWND p;
     if (nlv >= NLV)
         return 0;
-    pop_size(hm, &cx, &cy);
+    pop_lay(h, hm, &cx, &cy, lr[nlv]);
+    lrn[nlv] = mptr(hm) ? mptr(hm)->n : 0;
     if (x + cx > SCR_W) x = SCR_W - cx;
     if (y + cy > SCR_H) y = SCR_H - cy;
     if (x < 0) x = 0;
@@ -736,10 +964,10 @@ static int sub_open(HWND own)
         return 0;
     sm = m->it[k].id;
     send_msg(own, WM_INITMENUPOPUP, sm, MAKELONG(k, 0));
-    pop_size(sm, &cx, &cy);
-    x = w->wr.right - 4;
-    if (x + cx > SCR_W && w->wr.left - cx + 4 >= 0)
-        x = w->wr.left - cx + 4;                /* links daneben         */
+    pop_lay(own, sm, &cx, &cy, 0);
+    x = w->cr.left + lr[l][k].right - 2;        /* rechts neben der Spalte */
+    if (x + cx > SCR_W && w->cr.left + lr[l][k].left - cx + 2 >= 0)
+        x = w->cr.left + lr[l][k].left - cx + 2;        /* links daneben */
     y = pop_top(l, k) - 3;
     return lv_open(own, sm, x, y);
 }
@@ -784,6 +1012,33 @@ static void pop_move(short d)                   /* oberste Ebene         */
     msel(mt_h, pm_[l], k);
 }
 
+/* links/rechts in einem Menue mit mehreren Spalten: Eintrag daneben */
+static int pop_side(short l, short d)
+{
+    struct menu FAR *m = mptr(pm_[l]);
+    RECT FAR *r = pop_rc(l, ps_[l]), FAR *q;
+    short k, b = -1, x = 0, y;
+    if (!m || !r)
+        return 0;
+    y = r->top;
+    for (k = 0; k < m->n; k++) {
+        q = &lr[l][k];
+        if ((m->it[k].flags & MF_SEPARATOR) || (d > 0 ? q->left <= r->left : q->left >= r->left))
+            continue;
+        if (b < 0 || (d > 0 ? q->left < x : q->left > x) || q->left == x && q->top <= y) {
+            b = k;
+            x = q->left;
+        }
+    }
+    if (b < 0)
+        return 0;
+    inv_item(l, ps_[l]);
+    ps_[l] = b;
+    inv_item(l, b);
+    msel(mt_h, pm_[l], b);
+    return 1;
+}
+
 /* Maus ueber den Ebenen: 1 = in einer Ebene (cmd ggf. gesetzt), 0 daneben */
 static int lv_mouse(HWND own, short x, short y, BYTE up, WORD FAR *cmd)
 {
@@ -793,7 +1048,7 @@ static int lv_mouse(HWND own, short x, short y, BYTE up, WORD FAR *cmd)
         short s;
         if (!pw || x < pw->wr.left || x >= pw->wr.right || y < pw->wr.top || y >= pw->wr.bottom)
             continue;
-        s = pop_at(l, y);
+        s = pop_at(l, x, y);
         if (s != ps_[l]) {
             pop_cut(l + 1);
             inv_item(l, ps_[l]);
@@ -828,6 +1083,8 @@ static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
     struct menu FAR *pm = l >= 0 ? mptr(pm_[l]) : 0;
     if (!pm)
         return 0;
+    if (sc == 0x4B && pop_side(l, -1))
+        return 1;
     if (sc == 0x01 || sc == 0x4B) {             /* Esc, links            */
         if (l == 0)
             return 0;
@@ -846,7 +1103,7 @@ static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
             return 1;
         }
         if (sc == 0x4D)
-            return 0;
+            return pop_side(l, 1);
         if (k >= 0 && !(pm->it[k].flags & (MF_GRAYED | MF_DISABLED)))
             *cmd = pm->it[k].id;
         else if (k >= 0)
@@ -1052,6 +1309,7 @@ int track_on(HWND h)
     return 1;
 }
 int track_busy(void) { return mt_on; }
+HWND menu_owner(void) { return mt_on ? mt_h : 0; }
 void track_off(void) { mt_on = 0; mt_cur = -1; }
 /* offenes Menue schliessen, ohne dass jemand klickt: ein anderes Haupt-
    fenster (h) wird aktiv, 0 = immer (Makrorecorder) */
@@ -1186,7 +1444,7 @@ BOOL API TrackPopupMenu(HMENU hm, WORD fl, short x, short y, short r, HWND h, co
         send_msg(h, WM_INITMENUPOPUP, hm, 0);
     }
     if (fl & (TPM_CENTERALIGN | TPM_RIGHTALIGN)) {
-        pop_size(hm, &cx, &cy);
+        pop_lay(h, hm, &cx, &cy, 0);
         x -= (fl & TPM_RIGHTALIGN) ? cx : cx / 2;
     }
     c = menu_popup(h, hm, x, y, rc, MP_TRACK | (fl & TPM_RIGHTBUTTON));

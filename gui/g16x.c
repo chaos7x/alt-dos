@@ -120,6 +120,7 @@ static struct dca {
     HDC   h;                                /* 0 = Vorgaben              */
     BYTE  poly, relabs, stretch, arcdir;
     short cextra;
+    DWORD mapper;                           /* SetMapperFlags: nur gemerkt */
     RECT  bounds;
     WORD  bflags;
     DWORD hook, hdata;
@@ -151,6 +152,13 @@ void dca_set(HDC h, const BYTE FAR *x)
     struct dca *a = da(h);
     a->poly = x[0]; a->relabs = x[1]; a->stretch = x[2]; a->arcdir = x[3];
     a->cextra = *(const short FAR *)(x + 4);
+}
+DWORD API SetMapperFlags(HDC h, DWORD f)
+{
+    struct dca *a = da(h);
+    DWORD o = a->mapper;
+    a->mapper = f;
+    return o;
 }
 static int gx_in;                               /* in eigenem Aufruf        */
 

@@ -415,12 +415,6 @@ void API ShowOwnedPopups(HWND h, BOOL show)
             && (show ? !ww[i].visible : ww[i].visible))
             ShowWindow(HW(i), show ? 8 : 0);    /* SW_SHOWNA / SW_HIDE   */
 }
-DWORD API GetMenuCheckMarkDimensions(void) { return MAKELONG(13, 13); }
-BOOL API SetMenuItemBitmaps(HMENU m, WORD pos, WORD fl, WORD bu, WORD bc)
-{
-    (void)m; (void)pos; (void)fl; (void)bu; (void)bc;
-    return 1;                                   /* eigenes Haekchen bleibt */
-}
 BOOL API IsCharLower(BYTE c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 0xDF && c != 0xF7);
@@ -495,8 +489,6 @@ void API ReplyMessage(DWORD r)
     sent_reply(k->in_s - 1, k->in_d, r);
     k->in_s = 0;
 }
-/* freie Systemressourcen (GDI/USER-Halden) in Prozent */
-WORD API GetFreeSystemResources(WORD what) { (void)what; return 80; }
 DWORD API GetMessageExtraInfo(void) { return 0; }
 short API GetClipboardFormatName(WORD fmt, LPSTR buf, short n)
 {
@@ -593,7 +585,6 @@ void prop_drop(HWND h)
     PFREE = i;
     PHEAD(WI(h)) = 0;
 }
-HWND API SetSysModalWindow(HWND h) { (void)h; return 0; }
 /* Schlangen haben feste Groesse - Wunsch angenommen */
 BOOL API SetMessageQueue(short n) { (void)n; return 1; }
 /* ohne Wirkung - im Windows 3.1-SDK nicht beschrieben */
@@ -972,7 +963,6 @@ short API GetKeyNameText(DWORD lp, LPSTR buf, short n)
 /* ---- SHELL ---------------------------------------------------------- */
 WORD API WinExec(LPCSTR cmd, WORD show);
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
-void API DragQueryPoint(WORD hd, POINT FAR *p) { (void)hd; p->x = p->y = 0; }
 BOOL API RegisterShellHook(HWND h, WORD fn) { (void)h; (void)fn; return 0; }
 /* Umgebungsvariablen in s ersetzen: hier unveraendert */
 DWORD API DoEnvironmentSubst(LPSTR s, WORD n)
@@ -1234,7 +1224,6 @@ void API SetKeyboardState(BYTE FAR *k)
     fmemcpy(ks_tab, k, 256);
     ks_own = (BYTE)(cur_task + 1);
 }
-BOOL API GetInputState(void) { return 0; }
 BOOL API IsCharUpper(BYTE c)
 {
     return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7);

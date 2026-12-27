@@ -1131,6 +1131,29 @@ short GuiStartDoc(HDC dc, const char *title)
 short GuiStartPage(HDC dc) { CALL(StartPage); gw(dc); return RW(); }
 short GuiEndPage(HDC dc) { CALL(EndPage); gw(dc); return RW(); }
 short GuiEndDoc(HDC dc) { CALL(EndDoc); gw(dc); return RW(); }
+/* Dateien ziehen (WM_DROPFILES) */
+void GuiDropAccept(HWND h, BOOL on) { CALL(GnDropAccept); gw(h); gw(on); RW(); }
+BOOL GuiDropFiles(const char *names, WORD n)
+{
+    CALL(GnDropFiles);
+    if (n)
+        gdat(names, n);
+    else
+        gl(0);
+    gw(n);
+    return RW();
+}
+WORD GuiDropGet(WORD hdrop, char *buf, WORD n)
+{
+    WORD o, r;
+    CALL(GnDropGet); gw(hdrop); o = gbuf(n); gw(n);
+    r = RW();
+    if (r)
+        out(buf, o, n);
+    else if (n)
+        buf[0] = 0;
+    return r;
+}
 /* naechster Auftrag von WinHelp() (Hilfe, docs/WINHELP.md) -> 1 */
 BOOL GuiHelpReq(void *buf, WORD n)
 {

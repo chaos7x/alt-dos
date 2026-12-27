@@ -656,6 +656,21 @@ Geprüft: QEMU (PS/2, USB, alle Menüs, eigene Win16- und Win32-Prüf-
 programme, RUNALL 0 ungeklärt), 86Box 386DX/40 mit serieller Maus und
 P3B-F mit PS/2- und USB-Maus (Rad in beide Richtungen, Menü).
 
+## Dateien auf Programme ziehen (6.8, 27.12.2026)
+
+Der Datei-Manager legt markierte Dateien nicht mehr nur in Ordner, auf
+Laufwerke und Programmdateien, sondern auch auf fremde Fenster, wie bei
+Windows 3.1. Ein Win16-Programm meldet sich mit `DragAcceptFiles` an und
+bekommt `WM_DROPFILES`; der originale Editor von Windows 3.1 öffnet so die
+abgelegte Datei (in QEMU geprüft). Eigene Programme rufen `GuiDropAccept`
+und holen die Namen mit `GuiDropGet` (`docs/GUI-REFERENZ.md`): Notizen und
+Schreibprogramm öffnen die erste Datei und fragen vorher nach dem Sichern.
+
+Ein Fenster, das Dateien nimmt, geht vor, wenn es über dem Datei-Manager
+liegt. Gelegt wird mit `GnDropFiles` (`gui/wheel.c`): Fenster unter dem
+Zeiger oder das nächste Elternfenster mit `WS_EX_ACCEPTFILES`, die Namen in
+ANSI hinter dem Kopf von Windows 3.1 (Größe, Punkt, „Rahmen“).
+
 ## Zwischenablage für eigene Programme (6.7, 23.12.2026)
 
 `atgui.h` hat die Zwischenablage von Windows, bis auf einen Unterschied:

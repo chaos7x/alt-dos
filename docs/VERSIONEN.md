@@ -46,7 +46,11 @@ Gerät nicht getestet); Dekompressoren für fremde Programme und MCIWnd:
 ebenda „Stufe 7“. Alle Programme der Oberfläche haben eine Hilfe auf Deutsch
 und Englisch (F1, `docs/WINHELP.md` „Eigene Hilfe“). Der PIF-Editor
 `PIFEDIT.EXE` stellt DOS-Programme einzeln ein (27.12.2026, `docs/DOSBOX.md`
-„PIF-Dateien und PIFEDIT“).
+„PIF-Dateien und PIFEDIT“). Die Win16-Schnittstelle schließt die letzten
+Lücken zu Windows 3.1, die Programme rufen: Schriftumrisse und
+Unterschneidung, selbst gezeichnete Menüs, Leitungen der seriellen
+Anschlüsse, Netzlaufwerke, Dateien aus dem Datei-Manager auf Programme
+ziehen (27.12.2026, `docs/WIN16-TEST.md` „Lücken bis zur 6.8“).
 
 AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen

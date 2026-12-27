@@ -2202,6 +2202,8 @@ static void drag_move(void)
     drop_at(p, &tw, &ti);
     if (tw == dsrc && !dfrom_tree && ti == -1)   /* eigene Liste: nichts */
         tw = 0, ti = -1000;
+    if ((tw || ti == -1000) && GuiDropFiles(0, 0))   /* fremdes Fenster davor */
+        tw = 0, ti = -1000;
     drop_mark(tw, ti);
 }
 static void drag_end(void)
@@ -2226,6 +2228,8 @@ static void drag_end(void)
         sln = slen(sl) + 1;
         slc = 1;
     } else if (!get_sel())
+        goto out;
+    if (GuiDropFiles(sl, sln))                  /* anderes Programm      */
         goto out;
     if (!tw && ti <= -100 && ti > -1000) {      /* Laufwerk: dessen Ordner */
         short d = -100 - ti, c = DosQCurDisk();

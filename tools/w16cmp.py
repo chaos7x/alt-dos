@@ -77,11 +77,13 @@ def compare(soll, ist, abw):
     print('   Ist:  %s' % (ih[0][2:] if ih else '?'))
     if '# Ende' not in ih:
         print('   ACHTUNG: Ist-Protokoll ohne "# Ende" (Abbruch?)')
-    same = bad = known = 0
+    same = bad = known = aus = 0
     for k in s:
         if k.startswith('env.'):
             continue
-        if k not in i:
+        if k not in i and any(fnmatch.fnmatchcase(k, p) for p in i.get('env.fehlt', '').split()):
+            aus += 1                            # Probe hier nicht moeglich
+        elif k not in i:
             print('   FEHLT    %s (Soll %s)' % (k, s[k]))
             bad += 1
         elif s[k] == i[k]:
@@ -104,7 +106,8 @@ def compare(soll, ist, abw):
         print('   Umgebung (nur zur Ansicht):')
         for k in env:
             print('     %-28s Soll %-10s Ist %s' % (k[4:], s.get(k, '-'), i.get(k, '-')))
-    print('   %d gleich, %d gewollt/frei, %d ungeklaert' % (same, known, bad))
+    print('   %d gleich, %d gewollt/frei, %d ungeklaert%s' % (same, known, bad,
+          ', %d ausgelassen (Schrift fehlt)' % aus if aus else ''))
     return bad
 
 
