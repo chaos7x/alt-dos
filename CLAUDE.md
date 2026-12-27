@@ -1758,6 +1758,17 @@ Datei, Kern `chip/aha154x.h` + `x54x.h`; mr286 mit AHA-1542B neben IDE:
 Kopien aus zwei Sitzungen, CHKDSK, MD5 gleich); build.sh prüft die Kerne
 mit `-2` und GCC. Die übrigen (RTL8139, PRO/100, BusLogic, NCR 53C8xx,
 AIC-7xxx) sind PCI und bleiben auf `main`.
+(274) offen – Betatest der 6.8, zweiter Durchgang (main bd3e25b8, 6af98e30,
+ac5f15f4, 27.12.2026, dort `docs/VERSIONEN.md` „Betatest der 6.8“ und
+`docs/GUI-WIN16.md` „Lotus 1-2-3, StarOffice und PageMaker“), alles
+Fehlerbehebungen in 286-Code: ES bleibt in `_lopen` … `_llseek` erhalten,
+kein Fenster mit ungültigem Elternfenster, Dialogschrift 10 Punkt, Ausnahme
+im `WEP` einer DLL, Verzeichnis je Programm (`cd_sync`/`cd_note`),
+`AddFontResource` mit bloßem Namen, Zeichen 0–31 in Rasterschriften,
+Alt+Buchstabe in `IsDialogMessage`. Kernel: `vio_open` bei `DosExecPgm`
+holt den Bildschirmpuffer mit `mem_alloc` (ohne Auslagern; auf `main`
+`mem_get`). `avi.c`: Blocklänge, `nBlockAlign` 0; sb16: Aufnahme beim
+Entladen anhalten. `audlib.h` gibt es hier nicht.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
