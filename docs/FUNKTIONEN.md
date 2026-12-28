@@ -1545,7 +1545,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   mit `COPYCMD` (an der Eingabe Rückfrage vor dem Überschreiben),
   `DEL /P /Q /S`, `DATE /T`, `TIME /T`, `DIR /L`
 - Werkzeuge wie MS-DOS 5/6 (Schalter und Meldungen wie dort): `ATTRIB`
-  (`+R -A … /S`), `XCOPY` (`/S /E /A /M /P /I /K /Y` – `/I` wie NT: fehlendes Ziel ist ein Verzeichnis, ebenso ein Ziel mit `\` am Ende –, Datum bleibt erhalten, Schreibschutz wird wie bei NT nur mit `/K` übernommen – Kopien von CD sind sonst schreibgeschützt),
+  (`+R -A … /S`, `/D` listet auch Verzeichnisse auf, 28.12.2026), `XCOPY` (`/S /E /A /M /P /I /K /Y` – `/I` wie NT: fehlendes Ziel ist ein Verzeichnis, ebenso ein Ziel mit `\` am Ende –, Datum bleibt erhalten, Schreibschutz wird wie bei NT nur mit `/K` übernommen – Kopien von CD sind sonst schreibgeschützt),
   `MOVE`, `DELTREE`, `TREE` (`/F /A`), `LABEL`, `CHOICE` (`/C /N /S /T`,
   ERRORLEVEL), `SORT` (`/R /+n`), `FC` (Text mit Resynchronisation wie
   MS-DOS, `/B /C /N /nnnn`, Platzhalter wie `FC A:\*.* C:\ZIEL` oder
