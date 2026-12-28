@@ -164,7 +164,9 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
         }
     }
     rc = rd(R_LUN);
-    return rc == 0 ? SCSI_OK : rc == 2 ? SCSI_CHECK : SCSI_FAIL;
+    if (rc == 0 && i < len && SCSI_FULL(cdb[0]))
+        return SCSI_FAIL;               /* es fehlen Daten                */
+    return SCSI_RC(rc);
 hang:
     chip_reset();
     delay(50);

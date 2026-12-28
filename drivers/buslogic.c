@@ -162,6 +162,11 @@ static void init(void)
         dputs("  BUSLOGIC.SYS: keine BusLogic-Karte\n");
         return;
     }
+    if (bl_bad445(&card)) {
+        dputs("  BUSLOGIC.SYS: BT-445S mit Firmware vor 3.37 verf\x84lscht Daten \x81" "ber 16 MB:\n"
+              "  Karten-BIOS abschalten oder AHA154X.SYS nehmen\n");
+        return;
+    }
     if (card.p.model[0])                  /* sonst Modell im NVRAM leer     */
         p = scat(scat(line, "  BusLogic BT-"), card.p.model);
     else

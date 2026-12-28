@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS 6.3 - SSH-2-Client (Transport, Anmeldung, Kanal), siehe ssh.h
+ * Mit SSH_SERVER uebersetzt (sshs.o, 6.9) die Gegenseite fuer SSHSRV.EXE,
+ * siehe sshsrv.h und docs/SSH-SERVER.md.
  *
  * Verfahren (Reihenfolge = Vorzug):
  *   Schluesseltausch  curve25519-sha256(@libssh.org), kex-strict
@@ -15,15 +17,27 @@
 #define FAPI_NO_IMPL
 #include "fapi.h"
 #include "util.h"
+#ifndef SSH_SERVER
 #define NET_RESOLVE_FN
 #include "net.h"
+#endif
 #include "crypto.h"
 #include "pki.h"
 #include "tls.h"
 #include "ssh.h"
+#ifdef SSH_SERVER
+#include "sshsrv.h"
+#else
+#include "keyfile.h"
+#endif
 
 #define RBN     (SSH_MAXDATA + 256)     /* Empfang: Paket mit Kopf/Tag   */
-#define TBN     (SSH_MAXDATA + 256)
+#ifdef SSH_SERVER
+#define TDATA   SSH_MAXDATA             /* groesstes Datenpaket hinaus    */
+#else
+#define TDATA   4096                    /* SFTP und SCP schicken weniger  */
+#endif
+#define TBN     (TDATA + 256)
 #define LWIN    0x8000UL                /* eigenes Kanalfenster          */
 
 /* Nachrichten */
@@ -82,11 +96,17 @@ struct cdir {
 static struct cdir cs, cr;              /* senden, empfangen              */
 static u8 strict, keyed, skip_next;
 
+#ifdef SSH_SERVER
+static const char V_C[] = "SSH-2.0-ATDOS_6";     /* eigene Kennung      */
+#else
 static const char V_C[] = "SSH-2.0-ATDOS_6.3";
+#endif
 static char v_s[256];
 static u8 sess_id[32];
+#ifndef SSH_SERVER
 static char hname[136];                 /* fuer bekannte Rechner          */
 static unsigned hport;
+#endif
 
 /* ausgehandelt */
 static u8 hk_alg, c_alg[2], m_alg[2];   /* [0] c->s, [1] s->c             */
@@ -96,8 +116,15 @@ static u8 hk_alg, c_alg[2], m_alg[2];   /* [0] c->s, [1] s->c             */
 #define HK_R512 4
 #define HK_R256 5
 
+#ifdef SSH_SERVER
+static const char L_KEX[] = "curve25519-sha256,curve25519-sha256@libssh.org,kex-strict-s-v00@openssh.com";
+static const char L_HK[] = "ssh-ed25519";
+/* fuer Schluesseldateien der Benutzer, Reihenfolge = HK_* */
+static const char L_PK[] = "ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256";
+#else
 static const char L_KEX[] = "curve25519-sha256,curve25519-sha256@libssh.org,kex-strict-c-v00@openssh.com";
 static const char L_HK[] = "ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256";
+#endif
 static const char L_CI[] = "aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-ctr,aes256-ctr";
 static const char L_MAC[] = "hmac-sha2-256-etm@openssh.com,hmac-sha2-256";
 
@@ -105,6 +132,9 @@ static const char L_MAC[] = "hmac-sha2-256-etm@openssh.com,hmac-sha2-256";
 static unsigned long rwin, rmax, lused;
 static unsigned long rchan;
 static u8 ch_open, ch_eof, ch_closed, ch_sentclose;
+#ifdef SSH_SERVER
+static u8 lchan;                        /* unsere Kanalnummer, 0 oder 1   */
+#endif
 
 /* ---- Hilfen ------------------------------------------------------------- */
 static void tout(const char *s, unsigned n, int own)
@@ -120,11 +150,14 @@ void ssh_out(const char *s)
     tout(s, slen(s), 1);
 }
 
+#ifndef SSH_SERVER
 static unsigned getkey(void)
 {
     return ssh_getc ? ssh_getc() : KbdCharIn() & 0xFF;
 }
+#endif
 
+#ifndef SSH_SERVER
 static int yes_no(void)                 /* wie ask_yn, auch im Fenster    */
 {
     unsigned c;
@@ -136,6 +169,7 @@ static int yes_no(void)                 /* wie ask_yn, auch im Fenster    */
         if (c == 'N' || c == 3 || c == 27) { ssh_out("N\r\n"); return 0; }
     }
 }
+#endif
 
 u8 *ssh_put32(u8 *p, unsigned long v)
 {
@@ -214,6 +248,7 @@ static int nl_has(const u8 *l, unsigned ln, const char *name, unsigned n)
     return 0;
 }
 
+#ifndef SSH_SERVER
 /* erstes Verfahren aus unserer Liste (ours), das der Server kennt ->
    Nummer ab 1, 0 keins */
 static int pick(const char *ours, const u8 *srv, unsigned sn)
@@ -230,6 +265,28 @@ static int pick(const char *ours, const u8 *srv, unsigned sn)
         k++;
     }
 }
+#else
+/* Verfahren wie RFC 4253 7.1: das erste aus der Liste des Kunden (cl), das
+   in unserer steht -> dessen Nummer in unserer ab 1, 0 keins */
+static int pick_srv(const char *ours, const u8 *cl, unsigned cn)
+{
+    unsigned i, j, k, a, b;
+    for (i = 0; i < cn; i = j + 1) {
+        for (j = i; j < cn && cl[j] != ','; j++)
+            ;
+        for (a = 0, k = 1; ; a = b + 1, k++) {
+            for (b = a; ours[b] && ours[b] != ','; b++)
+                ;
+            if (b - a == j - i && cr_eq(ours + a, cl + i, b - a))
+                return k;
+            if (!ours[b])
+                break;
+        }
+    }
+    return 0;
+}
+#define pick pick_srv
+#endif
 
 /* ---- Socket ------------------------------------------------------------- */
 static unsigned sio(unsigned fn, void *b, unsigned len, unsigned ms)
@@ -395,6 +452,9 @@ static int rx_pk(unsigned ms)
 }
 
 static int kex(void);
+#ifdef SSH_SERVER
+static int late(void);
+#endif
 
 /* naechstes Paket, das nicht schon hier erledigt wird; wartet hoechstens
    ms (0xFFFF: 60 s) -> Nachrichtentyp, 0 nichts, -1 Fehler */
@@ -408,6 +468,12 @@ static int get(unsigned ms)
         r = rx_pk(ms == 0xFFFF ? 200 : ms);
         if (r < 0)
             return -1;
+#ifdef SSH_SERVER
+        if (late()) {
+            fail("Anmeldung dauerte zu lange.");
+            return -1;
+        }
+#endif
         if (!r) {
             if (ms != 0xFFFF)
                 return 0;
@@ -423,6 +489,11 @@ static int get(unsigned ms)
         }
         if (!rn)
             continue;
+#ifdef SSH_SERVER                       /* Nachzuegler des alten Kanals   */
+        if (rp[0] >= M_CH_WINADJ && rp[0] <= M_CH_FAIL &&
+            (rn < 5 || ssh_get32(rp + 1) != lchan))
+            continue;
+#endif
         p = rp + 1;
         e = rp + rn;
         switch (rp[0]) {
@@ -477,6 +548,7 @@ static int get(unsigned ms)
             if (getstr(&p, e, &s) >= 0) {
                 n = (unsigned long)(p - s);
                 ssh_data(rp[0] == M_CH_EXTDATA, s, (unsigned)n);
+#ifndef SSH_SERVER                      /* dort nach Verbrauch: ssh_used  */
                 lused += n;
                 if (lused >= LWIN / 2) {        /* Fenster nachschieben  */
                     tb[5] = M_CH_WINADJ;
@@ -485,6 +557,7 @@ static int get(unsigned ms)
                     if (send_pk(9))
                         return -1;
                 }
+#endif
             }
             if (ms != 0xFFFF)           /* Aufrufer sieht nach den Daten  */
                 return 0;
@@ -507,6 +580,7 @@ static int expect(int typ)
 }
 
 /* ---- Bekannte Rechner --------------------------------------------------- */
+#ifndef SSH_SERVER
 static void b64(char *o, const u8 *d, unsigned n)   /* ohne '=' wie OpenSSH */
 {
     static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -539,6 +613,8 @@ static void hosts_path(char *p)
     scat(p, "\\DOS\\SYSTEM\\SSHHOSTS.TXT", 128);
 }
 
+#endif
+
 static const char *hk_name(void)
 {
     static const char *const n[] = { "", "ssh-ed25519", "ecdsa-sha2-nistp256",
@@ -551,6 +627,7 @@ static const char *hk_type(void)        /* Art des Schluessels            */
     return hk_alg >= HK_R512 ? "ssh-rsa" : hk_name();
 }
 
+#ifndef SSH_SERVER
 /* Fingerabdruck fp gegen die Liste -> 0 ok (bekannt oder angenommen) */
 static int check_host(const char *fp)
 {
@@ -652,6 +729,8 @@ static int check_host(const char *fp)
     return 0;
 }
 
+#endif
+
 /* ---- Hostschluessel pruefen --------------------------------------------- */
 /* r/s als mpint -> DER SEQ { INTEGER r, INTEGER s } in d */
 static unsigned der_rs(u8 *d, const u8 *sig, unsigned sn)
@@ -684,8 +763,8 @@ static unsigned der_rs(u8 *d, const u8 *sig, unsigned sn)
     return o;
 }
 
-/* Signatur sig (Blob) ueber H mit dem Hostschluessel ks pruefen -> 0 ok */
-static int hk_verify(const u8 *ks, unsigned kn, const u8 *sig, unsigned sn, const u8 *H)
+/* Signatur sig (Blob) ueber H (hn Byte) mit dem Hostschluessel ks pruefen -> 0 ok */
+static int hk_verify(const u8 *ks, unsigned kn, const u8 *sig, unsigned sn, const u8 *H, unsigned hn)
 {
     static struct pkey pk;
     static u8 der[160], hh[64];
@@ -703,7 +782,7 @@ static int hk_verify(const u8 *ks, unsigned kn, const u8 *sig, unsigned sn, cons
         al = getstr(&p, e, &a);
         if (al != 32 || sl != 64)
             return -1;
-        return ed25519_verify(a, H, 32, sd);
+        return ed25519_verify(a, H, hn, sd);
     }
     if (hk_alg == HK_E256 || hk_alg == HK_E384) {
         getstr(&p, e, &a);              /* Kurvenname                     */
@@ -719,13 +798,13 @@ static int hk_verify(const u8 *ks, unsigned kn, const u8 *sig, unsigned sn, cons
         if (hk_alg == HK_E256) {
             static struct sha256 c;
             sha256_init(&c);
-            sha256_add(&c, H, 32);
+            sha256_add(&c, H, hn);
             sha256_end(&c, hh);
             return pk_verify(&pk, SC_ECDSA, H_SHA256, hh, (const u8 FAR *)der, bl);
         } else {
             static struct sha512 c;
             sha512_init(&c, 1);
-            sha512_add(&c, H, 32);
+            sha512_add(&c, H, hn);
             sha512_end(&c, hh);
             return pk_verify(&pk, SC_ECDSA, H_SHA384, hh, (const u8 FAR *)der, bl);
         }
@@ -747,13 +826,13 @@ static int hk_verify(const u8 *ks, unsigned kn, const u8 *sig, unsigned sn, cons
     if (hk_alg == HK_R256) {
         static struct sha256 c;
         sha256_init(&c);
-        sha256_add(&c, H, 32);
+        sha256_add(&c, H, hn);
         sha256_end(&c, hh);
         return pk_verify(&pk, SC_PKCS1, H_SHA256, hh, (const u8 FAR *)sd, sl);
     } else {
         static struct sha512 c;
         sha512_init(&c, 0);
-        sha512_add(&c, H, 32);
+        sha512_add(&c, H, hn);
         sha512_end(&c, hh);
         return pk_verify(&pk, SC_PKCS1, H_SHA512, hh, (const u8 FAR *)sd, sl);
     }
@@ -833,16 +912,28 @@ static void derive(struct cdir *c, int ci, int ma, const u8 *kb, unsigned kn,
 }
 
 /* Schluesseltausch; das KEXINIT des Servers liegt in rp/rn */
+#ifdef SSH_SERVER
+#define KEX_STRICT "kex-strict-c-v00@openssh.com"
+static int kex_reply(struct sha256 *xh, u8 *H, u8 *kmp, int *kn);
+#else
+#define KEX_STRICT "kex-strict-s-v00@openssh.com"
+#endif
+
 static int kex(void)
 {
     static struct sha256 xh;
-    static u8 priv[32], qc[32], kk[32], H[32], kmp[40], fpd[32];
+    static u8 H[32], kmp[40];
+#ifndef SSH_SERVER
+    static u8 priv[32], qc[32], kk[32], fpd[32];
     static char fp[64];
-    static struct cdir ncs, ncr;        /* neue Schluessel                */
-    const u8 *p, *e, *l[10], *ks, *qs, *sg;
-    int ln[10], k, kx, kn, ksn, qsn, sgn;
-    unsigned i;
+    const u8 *ks, *qs, *sg;
+    int ksn, qsn, sgn;
     u8 *q;
+#endif
+    static struct cdir ncs, ncr;        /* neue Schluessel                */
+    const u8 *p, *e, *l[10];
+    int ln[10], k, kx, kn;
+    unsigned i;
     /* Server-KEXINIT auswerten */
     p = rp + 17;
     e = rp + rn;
@@ -852,7 +943,7 @@ static int kex(void)
             return -1;
         }
     if (!keyed)
-        strict = (u8)nl_has(l[0], ln[0], "kex-strict-s-v00@openssh.com", 28);
+        strict = (u8)nl_has(l[0], ln[0], KEX_STRICT, 28);
     kx = pick("curve25519-sha256,curve25519-sha256@libssh.org", l[0], ln[0]);
     hk_alg = (u8)pick(L_HK, l[1], ln[1]);
     c_alg[0] = (u8)pick(L_CI, l[2], ln[2]);
@@ -873,12 +964,22 @@ static int kex(void)
             skip_next = 1;
     }
     sha256_init(&xh);
+#ifdef SSH_SERVER
+    hstr(&xh, v_s, slen(v_s));          /* der Kunde zuerst               */
+    hstr(&xh, V_C, sizeof(V_C) - 1);
+#else
     hstr(&xh, V_C, sizeof(V_C) - 1);
     hstr(&xh, v_s, slen(v_s));
+#endif
     if (!kex_sent && send_kexinit())    /* Rekey vom Server: unseres nach */
         return -1;
+#ifdef SSH_SERVER
+    hstr(&xh, rp, rn);
+    hstr(&xh, ic, icn);
+#else
     hstr(&xh, ic, icn);
     hstr(&xh, rp, rn);
+#endif
     kex_sent = 0;
     if (ssh_verbose) {
         ssh_out("Verfahren: curve25519-sha256, ");
@@ -889,6 +990,14 @@ static int kex(void)
             ssh_out(m_alg[0] == 1 ? " + hmac-sha2-256-etm" : " + hmac-sha2-256");
         ssh_out(strict ? ", kex-strict\r\n" : "\r\n");
     }
+#ifdef SSH_SERVER
+    if (kex_reply(&xh, H, kmp, &kn))
+        return -1;
+    if (!keyed)
+        cr_cpy(sess_id, H, 32);
+    derive(&ncr, c_alg[0], m_alg[0], kmp, kn, H, 'A', 'C', 'E');
+    derive(&ncs, c_alg[1], m_alg[1], kmp, kn, H, 'B', 'D', 'F');
+#else
     /* ECDH */
     tls_random(priv, 32);
     x25519_base(qc, priv);
@@ -922,7 +1031,7 @@ static int kex(void)
     sha256_end(&xh, H);
     if (!keyed)
         cr_cpy(sess_id, H, 32);
-    if (hk_verify(ks, ksn, sg, sgn, H)) {
+    if (hk_verify(ks, ksn, sg, sgn, H, 32)) {
         fail("Signatur des Hostschl\x81" "ssels ung\x81ltig!");
         return -1;
     }
@@ -939,6 +1048,7 @@ static int kex(void)
     derive(&ncs, c_alg[0], m_alg[0], kmp, kn, H, 'A', 'C', 'E');
     derive(&ncr, c_alg[1], m_alg[1], kmp, kn, H, 'B', 'D', 'F');
     cr_zero(kk, 32);
+#endif
     cr_zero(kmp, sizeof(kmp));
     tb[5] = M_NEWKEYS;
     if (send_pk(1))
@@ -955,6 +1065,7 @@ static int kex(void)
     return 0;
 }
 
+#ifndef SSH_SERVER
 /* ---- Verbinden ---------------------------------------------------------- */
 int ssh_connect(const char *host, unsigned port)
 {
@@ -1085,11 +1196,119 @@ static u8 *ua_head(const char *user, const char *meth)
     return putcs(p, meth);
 }
 
+/* ---- Schluesseldatei (6.9, RFC 4252 Abschnitt 7) */
+const char *ssh_keyfile;
+static struct keyf kf;
+static char pw[128];                    /* Kennwort, Passphrase           */
+
+static u8 meth[256];                    /* was der Server noch erlaubt    */
+static unsigned mn;
+
+static void ua_meth(void)               /* aus USERAUTH_FAILURE in rp     */
+{
+    const u8 *p = rp + 1, *s;
+    int ln = getstr(&p, rp + rn, &s);
+    if (ln > 0 && ln < (int)sizeof(meth)) {
+        cr_cpy(meth, s, ln);
+        mn = ln;
+    }
+}
+
+/* Anfrage "publickey" in tb; sig: mit Unterschrift -> Laenge fuer send_pk */
+static unsigned pk_req(const char *user, int sig)
+{
+    static u8 sg[64];
+    u8 *q = ua_head(user, "publickey"), *b, *m = rb;     /* rb ist frei */
+    unsigned n;
+    *q++ = (u8)sig;
+    q = putcs(q, "ssh-ed25519");
+    b = ssh_put32(q, KF_BLOB);
+    kf_blob(b, kf.pub);
+    q = b + KF_BLOB;
+    n = (unsigned)(q - tb - 5);
+    if (sig) {                          /* ueber Sitzung und Anfrage      */
+        b = ssh_putstr(m, sess_id, 32);
+        cr_cpy(b, tb + 5, n);
+        ed25519_sign(sg, m, 36 + n, kf.seed, kf.pub);
+        q = ssh_put32(q, 15 + 4 + 64);
+        q = putcs(q, "ssh-ed25519");
+        q = ssh_putstr(q, sg, 64);
+    }
+    return (unsigned)(q - tb - 5);
+}
+
+/* -> letzte Antwort (M_UA_OK, M_UA_FAIL), 0 = kein Schluessel, -1 Fehler */
+static int key_login(const char *user)
+{
+    static char path[130];
+    unsigned try;
+    int r;
+    if (ssh_keyfile)
+        scopy(path, ssh_keyfile, sizeof(path));
+    else
+        kf_path(path);
+    r = kf_load(path, &kf, rb);         /* rp ist ausgewertet, rb frei    */
+    if (r && (r != KF_NONE || ssh_keyfile || ssh_verbose)) {
+        ssh_out("ssh: ");
+        ssh_out(path);
+        ssh_out(": ");
+        ssh_out(kf_err(r));
+        ssh_out(".\r\n");
+    }
+    if (r || slen(user) > 128)
+        return 0;
+    if (kf.enc) {                       /* nimmt der Server ihn? Erst dann
+                                           nach der Passphrase fragen; bis
+                                           dahin liegt sie in rb, also neu
+                                           laden                          */
+        if (send_pk(pk_req(user, 0)))
+            return -1;
+        r = get(0xFFFF);
+        if (r == M_UA_INFO_REQ) {       /* 60 = USERAUTH_PK_OK            */
+            for (try = 0; kf.enc && try < 3; try++) {
+                ssh_out("Passphrase f\x81r ");
+                ssh_out(path);
+                ssh_out(": ");
+                if (read_line(pw, sizeof(pw), 0))
+                    return 0;           /* Esc: weiter mit dem Kennwort   */
+                if (!pw[0])
+                    return 0;
+                if (!try && kf_load(path, &kf, rb))
+                    return 0;
+                r = kf_open(&kf, pw, rb);
+                cr_zero(pw, sizeof(pw));
+                if (r) {
+                    ssh_out(kf_err(r));
+                    ssh_out(".\r\n");
+                }
+            }
+            if (kf.enc)
+                return 0;
+        } else
+            goto antwort;
+    }
+    if (ssh_verbose) {
+        ssh_out("Anmeldung mit ");
+        ssh_out(path);
+        ssh_out("\r\n");
+    }
+    r = send_pk(pk_req(user, 1)) ? -1 : get(0xFFFF);
+antwort:
+    cr_zero(kf.seed, 32);
+    if (r == M_UA_FAIL)
+        ua_meth();
+    if (r == M_UA_FAIL && (ssh_keyfile || ssh_verbose)) {
+        ssh_out("ssh: Der Server nimmt diesen Schl\x81ssel nicht: ");
+        ssh_out(path);
+        ssh_out("\r\n");
+    }
+    return r == M_UA_OK || r == M_UA_FAIL ? r : -1;
+}
+
 int ssh_login(const char *user)
 {
-    static char pw[128], pr[200];
-    static u8 meth[256];
-    unsigned mn = 0, try, k, np;
+    static char pr[200];
+    unsigned try, k, np;
     int r, ln;
     u8 *q;
     const u8 *p, *e, *s;
@@ -1105,11 +1324,14 @@ int ssh_login(const char *user)
         return 0;
     if (r != M_UA_FAIL)
         return -1;
-    p = rp + 1;
-    ln = getstr(&p, rp + rn, &s);
-    if (ln > 0 && ln < (int)sizeof(meth)) {
-        cr_cpy(meth, s, ln);
-        mn = ln;
+    mn = 0;
+    ua_meth();
+    if (nl_has(meth, mn, "publickey", 9)) {
+        r = key_login(user);
+        if (r == M_UA_OK)
+            return 0;
+        if (r < 0)
+            return -1;
     }
     for (try = 0; try < 3; try++) {
         if (nl_has(meth, mn, "password", 8)) {
@@ -1172,7 +1394,9 @@ int ssh_login(const char *user)
                 cr_zero(tb, TBN);
             }
         } else {
-            fail("Der Server erlaubt weder Kennwort noch keyboard-interactive.");
+            fail(nl_has(meth, mn, "publickey", 9) ?
+                 "Der Server verlangt einen Schl\x81ssel, den er kennt (SSHKEY legt einen an)." :
+                 "Der Server erlaubt weder Kennwort noch Schl\x81ssel.");
             return -1;
         }
         if (r == M_UA_OK)
@@ -1180,12 +1404,7 @@ int ssh_login(const char *user)
         if (r != M_UA_FAIL)
             return -1;
         ssh_out("Zugriff verweigert.\r\n");
-        p = rp + 1;
-        ln = getstr(&p, rp + rn, &s);
-        if (ln > 0 && ln < (int)sizeof(meth)) {
-            cr_cpy(meth, s, ln);
-            mn = ln;
-        }
+        ua_meth();
     }
     fail("Anmeldung fehlgeschlagen.");
     return -1;
@@ -1217,6 +1436,8 @@ int ssh_session(void)
     return -1;
 }
 
+static int chan_msg(int r);
+
 int ssh_request(const char *type, const u8 *x, unsigned n, int want)
 {
     u8 *q = tb + 5;
@@ -1240,11 +1461,19 @@ int ssh_request(const char *type, const u8 *x, unsigned n, int want)
             return -1;
         if (r == M_CH_REQ)              /* z. B. exit-status dazwischen  */
             continue;
-        if (r == M_CH_CLOSE || r == M_CH_EOF)
+        if (r == M_CH_CLOSE || r == M_CH_EOF) {
+            chan_msg(r);
             return -1;
+        }
     }
 }
 
+#endif  /* !SSH_SERVER */
+
+#ifdef SSH_SERVER
+static int srv_msg(int r);
+#define chan_msg srv_msg
+#else
 /* Kanal-Nachrichten, die get() zurueckgibt, auswerten */
 static int chan_msg(int r)
 {
@@ -1281,6 +1510,8 @@ static int chan_msg(int r)
     return SSH_EV_NONE;
 }
 
+#endif
+
 int ssh_poll(unsigned ms)
 {
     int r = get(ms);
@@ -1297,6 +1528,10 @@ int ssh_write(const u8 *d, unsigned n)
     u8 *q;
     int r;
     while (n) {
+#ifdef SSH_SERVER
+        if (!ch_open || ch_closed || ch_sentclose)
+            return -1;
+#endif
         while (!rwin) {                 /* auf Fenster warten             */
             if (ch_closed)
                 return -1;
@@ -1307,8 +1542,8 @@ int ssh_write(const u8 *d, unsigned n)
                 chan_msg(r);
         }
         k = n;
-        if (k > SSH_MAXDATA)
-            k = SSH_MAXDATA;
+        if (k > TDATA)
+            k = TDATA;
         if (k > rmax)
             k = (unsigned)rmax;
         if (k > rwin)
@@ -1332,6 +1567,28 @@ int ssh_send_eof(void)
     ssh_put32(tb + 6, rchan);
     return send_pk(5);
 }
+
+#ifndef SSH_SERVER
+int ssh_close(void)
+{
+    int r;
+    if (!ch_sentclose) {
+        tb[5] = M_CH_CLOSE;
+        ssh_put32(tb + 6, rchan);
+        ch_sentclose = 1;
+        if (send_pk(5))
+            return -1;
+    }
+    while (!ch_closed) {
+        r = get(0xFFFF);
+        if (r < 0)
+            return -1;
+        chan_msg(r);
+    }
+    ch_open = 0;
+    return 0;
+}
+#endif
 
 void ssh_disconnect(void)
 {
@@ -1357,3 +1614,358 @@ void ssh_disconnect(void)
     cr_zero(&cs, sizeof(cs));
     cr_zero(&cr, sizeof(cr));
 }
+
+#ifdef SSH_SERVER
+/* ---- Serverseite (6.9) --------------------------------------------------- */
+#define M_UA_PK_OK      60
+
+int (*ssh_pw_ok)(const char *user, const char *pw);
+int (*ssh_key_ok)(const char *user, const u8 *blob, unsigned n);
+int (*ssh_req)(const char *type, const u8 *p, unsigned n);
+char ssh_user[SSH_USERLEN];
+static const u8 *hk_seed, *hk_pub;
+static unsigned dl_t0, dl_n;            /* Frist der Anmeldung, 0 = aus   */
+static u8 authed;
+
+static int late(void)
+{
+    return dl_n && (unsigned)(DosQTicks() - dl_t0) > dl_n;
+}
+
+/* Zeichenkette -> C-Text (hoechstens max - 1, ohne Nullbyte darin); -1 */
+static int gettxt(const u8 **p, const u8 *e, char *d, unsigned max)
+{
+    const u8 *s;
+    int n = getstr(p, e, &s), i;
+    if (n < 0 || n >= (int)max)
+        return -1;
+    for (i = 0; i < n; i++)
+        if (!(d[i] = (char)s[i]))
+            return -1;
+    d[n] = 0;
+    return n;
+}
+
+/* ECDH_INIT des Kunden beantworten; xh enthaelt schon Kennungen und KEXINIT */
+static int kex_reply(struct sha256 *xh, u8 *H, u8 *kmp, int *kn)
+{
+    static u8 priv[32], qc[32], qs[32], kk[32], blob[52], sig[64];
+    const u8 *p, *s;
+    u8 *q;
+    unsigned i, z = 0;
+    if (expect(M_ECDH_INIT))
+        return -1;
+    p = rp + 1;
+    if (getstr(&p, rp + rn, &s) != 32) {
+        fail("Schl\x81" "sseltausch kaputt.");
+        return -1;
+    }
+    cr_cpy(qc, s, 32);
+    tls_random(priv, 32);
+    x25519_pub(qs, priv);
+    x25519(kk, priv, qc);
+    cr_zero(priv, 32);
+    for (i = 0; i < 32; i++)
+        z |= kk[i];
+    if (!z) {
+        fail("Ung\x81ltiger Schl\x81" "ssel des Kunden.");
+        return -1;
+    }
+    *kn = (int)(putmp(kmp, kk, 32) - kmp);
+    cr_zero(kk, 32);
+    q = putcs(blob, "ssh-ed25519");
+    q = ssh_putstr(q, hk_pub, 32);
+    i = (unsigned)(q - blob);
+    hstr(xh, blob, i);
+    hstr(xh, qc, 32);
+    hstr(xh, qs, 32);
+    sha256_add(xh, kmp, *kn);
+    sha256_end(xh, H);
+    ed25519_sign(sig, H, 32, hk_seed, hk_pub);
+    tb[5] = M_ECDH_REPLY;
+    q = ssh_putstr(tb + 6, blob, i);
+    q = ssh_putstr(q, qs, 32);
+    q = ssh_put32(q, 15 + 4 + 64);
+    q = putcs(q, "ssh-ed25519");
+    q = ssh_putstr(q, sig, 64);
+    return send_pk((unsigned)(q - tb - 5));
+}
+
+int ssh_accept(unsigned h, const u8 *seed, const u8 *pub, unsigned secs)
+{
+    unsigned n = 0, r;
+    char c;
+    u8 *q;
+    const u8 *p, *s;
+    int ln;
+    sk = h;
+    hk_seed = seed;
+    hk_pub = pub;
+    dl_t0 = DosQTicks();
+    dl_n = secs * 100;
+    cr_cpy(tb, V_C, sizeof(V_C) - 1);
+    tb[sizeof(V_C) - 1] = '\r';
+    tb[sizeof(V_C)] = '\n';
+    if (tx_raw(tb, sizeof(V_C) + 1))
+        return -1;
+    for (;;) {
+        r = sio(NET_RECV, &c, 1, 10000);
+        if (r != 1 || late() || n >= sizeof(v_s) - 1) {
+            fail("Keine SSH-Kennung vom Kunden.");
+            return -1;
+        }
+        if (c == '\n')
+            break;
+        if (c != '\r')
+            v_s[n++] = c;
+    }
+    v_s[n] = 0;
+    if (n < 8 || !cr_eq(v_s, "SSH-2.0-", 8)) {
+        fail("Der Kunde spricht kein SSH-2.");
+        return -1;
+    }
+    if (send_kexinit() || get(0xFFFF) != M_KEXINIT)
+        return -1;
+    p = rp + 17;                        /* will der Kunde EXT_INFO?       */
+    ln = getstr(&p, rp + rn, &s);
+    n = ln > 0 && nl_has(s, ln, "ext-info-c", 10);
+    if (kex())
+        return -1;
+    if (!n)
+        return 0;
+    q = tb + 5;
+    *q++ = M_EXT_INFO;                  /* sonst nimmt OpenSSH fuer RSA   */
+    q = ssh_put32(q, 1);                /* das alte SHA-1-Verfahren       */
+    q = putcs(q, "server-sig-algs");
+    q = putcs(q, L_PK);
+    return send_pk((unsigned)(q - tb - 5));
+}
+
+static int ua_fail(int pw)
+{
+    u8 *q = tb + 5;
+    *q++ = M_UA_FAIL;
+    q = putcs(q, pw ? "publickey,password" : "publickey");
+    *q++ = 0;
+    return send_pk((unsigned)(q - tb - 5));
+}
+
+int ssh_auth(void)
+{
+    static char meth[24], alg[32], pw[128];
+    static u8 sd[1400];                 /* was der Kunde unterschreibt    */
+    unsigned bad = 0, ask = 0, i, a;
+    const u8 *p, *e, *blob, *sig;
+    int bn, sn, ok, r, has;
+    u8 *q;
+    if (expect(M_SERVICE_REQ))
+        return -1;
+    p = rp + 1;
+    if (gettxt(&p, rp + rn, meth, sizeof(meth)) < 0 || !same(meth, "ssh-userauth"))
+        return -1;
+    tb[5] = M_SERVICE_ACC;
+    q = putcs(tb + 6, "ssh-userauth");
+    if (send_pk((unsigned)(q - tb - 5)))
+        return -1;
+    while (bad < 5 && ask < 30) {
+        r = get(0xFFFF);
+        if (r != M_UA_REQ)
+            return bad ? SSH_AUTH_BAD : -1;
+        ask++;
+        p = rp + 1;
+        e = rp + rn;
+        if (gettxt(&p, e, ssh_user, sizeof(ssh_user)) < 0 ||
+            gettxt(&p, e, meth, sizeof(meth)) < 0 || !same(meth, "ssh-connection") ||
+            gettxt(&p, e, meth, sizeof(meth)) < 0) {
+            ssh_user[0] = 0;
+            if (ua_fail(ssh_pw_ok != 0))
+                return -1;
+            continue;
+        }
+        ok = 0;
+        if (same(meth, "password") && ssh_pw_ok) {
+            if (p < e && !*p++ && gettxt(&p, e, pw, sizeof(pw)) >= 0)
+                ok = ssh_pw_ok(ssh_user, pw);
+            cr_zero(pw, sizeof(pw));
+            cr_zero(rb, RBN);
+            if (!ok)
+                bad++;
+        } else if (same(meth, "publickey") && p < e) {
+            has = *p++;
+            if (gettxt(&p, e, alg, sizeof(alg)) >= 0 && (bn = getstr(&p, e, &blob)) > 0) {
+                a = pick_srv(L_PK, (const u8 *)alg, slen(alg));
+                hk_alg = (u8)a;
+                if (a && bn > 4 + (int)slen(hk_type()) && ssh_get32(blob) == slen(hk_type()) &&
+                    cr_eq(blob + 4, hk_type(), slen(hk_type())) &&
+                    ssh_key_ok(ssh_user, blob, bn)) {
+                    if (!has) {
+                        q = tb + 5;
+                        *q++ = M_UA_PK_OK;
+                        q = putcs(q, alg);
+                        q = ssh_putstr(q, blob, bn);
+                        if (send_pk((unsigned)(q - tb - 5)))
+                            return -1;
+                        continue;
+                    }
+                    /* unterschrieben: Sitzung + Auftrag bis zum Schluessel */
+                    i = (unsigned)(p - rp);
+                    sn = getstr(&p, e, &sig);
+                    if (sn > 0 && i + 36 <= sizeof(sd)) {
+                        q = ssh_putstr(sd, sess_id, 32);
+                        cr_cpy(q, rp, i);
+                        ok = !hk_verify(blob, bn, sig, sn, sd, 36 + i);
+                    }
+                    if (!ok)
+                        bad++;
+                }
+            }
+        }
+        if (ok) {
+            tb[5] = M_UA_OK;
+            authed = 1;
+            dl_n = 0;
+            return send_pk(1);
+        }
+        if (ua_fail(ssh_pw_ok != 0))
+            return -1;
+    }
+    fail("Zu viele Fehlversuche.");
+    return SSH_AUTH_BAD;
+}
+
+/* n Byte der Kanaldaten sind verarbeitet: Fenster des Kunden oeffnen */
+int ssh_used(unsigned n)
+{
+    lused += n;
+    if (lused < LWIN / 4 || !ch_open || ch_sentclose)
+        return 0;
+    tb[5] = M_CH_WINADJ;
+    ssh_put32(ssh_put32(tb + 6, rchan), lused);
+    lused = 0;
+    return send_pk(9);
+}
+
+int ssh_chan(void)
+{
+    return !ch_open || ch_closed ? 0 : ch_eof ? 2 : 1;
+}
+
+/* Kanal beenden (rc < 0: ohne Rueckgabewert) */
+int ssh_done(int rc)
+{
+    u8 *q;
+    if (!ch_open || ch_sentclose)
+        return 0;
+    if (rc >= 0) {
+        q = tb + 5;
+        *q++ = M_CH_REQ;
+        q = ssh_put32(q, rchan);
+        q = putcs(q, "exit-status");
+        *q++ = 0;
+        q = ssh_put32(q, (unsigned long)rc);
+        if (send_pk((unsigned)(q - tb - 5)))
+            return -1;
+    }
+    if (ssh_send_eof())
+        return -1;
+    tb[5] = M_CH_CLOSE;
+    ssh_put32(tb + 6, rchan);
+    ch_sentclose = 1;
+    if (ch_closed)
+        ch_open = 0;
+    return send_pk(5);
+}
+
+static int srv_msg(int r)
+{
+    static char type[32];
+    const u8 *p = rp + 1, *e = rp + rn;
+    u8 *q = tb + 5;
+    unsigned long n;
+    int ok, want;
+    switch (r) {
+    case M_CH_OPEN:
+        if (!authed)
+            return -1;
+        ok = gettxt(&p, e, type, sizeof(type)) >= 0 && same(type, "session") &&
+             (!ch_open || ch_sentclose);    /* sein CLOSE darf spaeter kommen */
+        if (e - p < 12) {
+            if (ok || e - p < 4)
+                return -1;
+        }
+        n = ssh_get32(p);
+        if (!ok) {
+            *q++ = M_CH_OPEN_FAIL;
+            q = ssh_put32(q, n);
+            q = ssh_put32(q, same(type, "session") ? 4 : 1);
+            q = putcs(q, "nur eine Sitzung je Verbindung");
+            q = ssh_put32(q, 0);
+            return send_pk((unsigned)(q - tb - 5)) ? -1 : SSH_EV_NONE;
+        }
+        rchan = n;
+        rwin = ssh_get32(p + 4);
+        rmax = ssh_get32(p + 8);
+        if (!rmax)
+            return -1;
+        ch_open = 1;
+        lchan ^= 1;
+        ch_eof = ch_closed = ch_sentclose = 0;
+        lused = 0;
+        *q++ = M_CH_OPEN_OK;
+        q = ssh_put32(q, rchan);
+        q = ssh_put32(q, lchan);
+        q = ssh_put32(q, LWIN);
+        q = ssh_put32(q, SSH_MAXDATA);
+        return send_pk((unsigned)(q - tb - 5)) ? -1 : SSH_EV_OPEN;
+    case M_CH_EOF:
+        ch_eof = 1;
+        return SSH_EV_EOF;
+    case M_CH_CLOSE:
+        if (!ch_open)
+            return SSH_EV_NONE;
+        ch_closed = 1;
+        if (!ch_sentclose) {
+            tb[5] = M_CH_CLOSE;
+            ssh_put32(tb + 6, rchan);
+            ch_sentclose = 1;
+            if (send_pk(5))
+                return -1;
+        }
+        ch_open = 0;
+        return SSH_EV_CLOSE;
+    case M_CH_REQ:
+        if (!ch_open)
+            return SSH_EV_NONE;
+        p += 4;
+        ok = -1;
+        want = 0;
+        if (gettxt(&p, e, type, sizeof(type)) >= 0 && p < e) {
+            want = *p++;
+            ok = ssh_req(type, p, (unsigned)(e - p));
+        }
+        if (want && !ch_sentclose) {
+            tb[5] = ok ? M_CH_FAIL : M_CH_OK;
+            ssh_put32(tb + 6, rchan);
+            if (send_pk(5))
+                return -1;
+        }
+        return SSH_EV_NONE;
+    case M_CH_OK: case M_CH_FAIL: case M_REQ_FAIL: case M_REQ_FAIL - 1:
+        return SSH_EV_NONE;
+    }
+    if (!authed)
+        return -1;
+    tb[5] = M_UNIMPL;                   /* RFC 4253 11.4                  */
+    ssh_put32(tb + 6, cr.seq - 1);
+    return send_pk(5) ? -1 : SSH_EV_NONE;
+}
+
+/* Lebt die Gegenseite noch? Ein Paket, das sie wegwirft; antwortet ihr
+   TCP nicht, bricht der Stapel die Verbindung ab */
+int ssh_alive(void)
+{
+    tb[5] = M_IGNORE;
+    ssh_put32(tb + 6, 0);
+    return send_pk(5);
+}
+#endif

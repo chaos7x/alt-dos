@@ -400,9 +400,69 @@ static void clear_row(int s, int r)
         BUF(s)[r * SCOLS + c] = CELL(ses[s].attr, ' ');
 }
 
+/* Fernbedienung (VW_KEY, VW_SNAP, 6.9): Tastenring und Rollzaehler liegen
+   hinter dem Text in den beiden Seiten des Sitzungspuffers, so kostet es
+   keinen Platz in DGROUP. wses = WS_FREI: EXEC_REMOTE (SSHSRV) */
+#define RKN         90
+struct rkeys {
+    unsigned char  head, n;
+    unsigned short scr;                 /* gerollte Zeilen seit VW_SNAP   */
+    unsigned short adv;                 /* ausgegebene Zeilen seitdem     */
+    unsigned short k[RKN];
+};
+#define RK(s)       ((struct rkeys __far *)MK_FP(SCR_SEL(s), SBYTES))
+typedef char rk_chk[SBYTES + sizeof(struct rkeys) <= 8192 ? 1 : -1];
+#define WS_FREI     0xFF
+
+/* Taste aus dem Ring der Sitzung s, -1 = keine (take = 0: nur ansehen) */
+int __far vio_rkey(int s, int take)
+{
+    struct rkeys __far *q;
+    unsigned f;
+    int k = -1;
+    if (s < 0 || !ses[s].used || ses[s].wtask < 0)
+        return -1;
+    q = RK(s);
+    f = irq_off();
+    if (q->n) {
+        k = q->k[q->head];
+        if (take) {
+            q->head = (unsigned char)((q->head + 1) % RKN);
+            q->n--;
+        }
+    }
+    irq_restore(f);
+    return k;
+}
+
+/* Muss die naechste Zeile warten, bis der Wirt in der Ferne nachgesehen hat?
+   Hoechstens eine Schirmhoehe steht aus, sonst rollte Ungesehenes hinaus.
+   add: so viele Zeilen sind dazugekommen */
+int __far vio_rwait(int s, int add)
+{
+    if (s < 0 || !ses[s].used || ses[s].wtask < 0 || ses[s].wses != WS_FREI)
+        return 0;
+    RK(s)->adv += add;
+    return RK(s)->adv + 2 >= ses[s].rows;
+}
+
+/* Ist Task t der Wirt der Sitzung s? */
+int __far vio_hosts(int s, int t)
+{
+    return s >= 0 && s < NSES && ses[s].used && ses[s].wtask == t;
+}
+
+/* Sitzung eines Wirts in der Ferne? (Ausgabe zeilenweise) */
+int __far vio_remote(int s)
+{
+    return s >= 0 && ses[s].used && ses[s].wtask >= 0 && ses[s].wses == WS_FREI;
+}
+
 static void scroll(int s)
 {
     unsigned n = ses[s].rows;
+    if (RK(s)->scr != 0xFFFF)
+        RK(s)->scr++;
     far_copy(SCR_SEL(s), 0, SCR_SEL(s), SCOLS * 2, (n - 1) * SCOLS * 2);
     clear_row(s, n - 1);
     if (s == fg)
@@ -457,7 +517,9 @@ int __far vio_open(const char *title)
     ses[s].arow = ses[s].acol = 0;
     ses[s].wtask = -1;
     cp_ses[s] = cp_defi;            /* Codepage: Vorgabe (EXEC erbt)    */
-    set_desc(SCR_IDX(s), PG_LIN(u), SBYTES - 1, ACC_KDATA);
+    set_desc(SCR_IDX(s), PG_LIN(u), SBYTES + sizeof(struct rkeys) - 1, ACC_KDATA);
+    RK(s)->head = RK(s)->n = 0;
+    RK(s)->scr = RK(s)->adv = 0;
     vio_title(s, title);
     vio_cls(s);
     return s;
@@ -561,7 +623,8 @@ void __far vio_next(void)
     int n, s, von = OV_ON() ? ov_ses : fg;  /* Mischbild zaehlt als Box  */
     for (n = 1; n <= NSES; n++) {
         s = (von + n + NSES) % NSES;
-        if (ses[s].used && (s != ov_host || ov_ses < 0)) {
+        if (ses[s].used && (s != ov_host || ov_ses < 0) &&
+            !vio_remote(s)) {           /* Fernsitzung (SSH): nicht hier */
             if (s != von)
                 vio_focus(s);
             return;
@@ -1050,8 +1113,9 @@ void __far vio_task_end(int s, int t)
 void __far vio_winexec(int s, int t, int host)
 {
     ses[s].wtask = (signed char)t;
-    ses[s].wses = (unsigned char)host;
-    kwin = (signed char)s;
+    ses[s].wses = (unsigned char)host;  /* -1: EXEC_REMOTE (WS_FREI) */
+    if (host >= 0)
+        kwin = (signed char)s;
     kfg_upd();
 }
 
@@ -1079,7 +1143,8 @@ void __far vio_winfull(void)
 {
     if (kfg != fg && kfg >= 0)
         vio_focus(kfg);
-    else if (fg >= 0 && ses[fg].wtask >= 0 && ses[ses[fg].wses].used) {
+    else if (fg >= 0 && ses[fg].wtask >= 0 && ses[fg].wses < NSES &&
+             ses[ses[fg].wses].used) {
         kwin = (signed char)fg;
         vio_focus(ses[fg].wses);
     }
@@ -1207,6 +1272,30 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         v->task = (unsigned)ftask;
         for (i = 0; i < 13; i++)
             v->title[i] = ses[s].title[i];
+        return 0;
+    }
+    if (sub == VW_KEY) {                    /* Taste: DX                */
+        struct rkeys __far *q = RK(s);
+        unsigned f = irq_off();
+        on = q->n < RKN;
+        if (on) {
+            q->k[(q->head + q->n) % RKN] = (unsigned short)(unsigned long)p;
+            q->n++;
+        }
+        irq_restore(f);
+        return on ? 0 : FAPI_ERR_AGAIN;
+    }
+    if (sub == VW_SNAP) {
+        struct fapi_viosnap __far *v = p;
+        v->rows = ses[s].rows;
+        v->cols = SCOLS;
+        v->row = ses[s].row;
+        v->col = ses[s].col;
+        v->hidecur = ses[s].hidecur;
+        v->gfx = ses[s].gfx;
+        v->scrolled = RK(s)->scr;
+        RK(s)->scr = RK(s)->adv = 0;
+        far_copy(v->bufs, v->bufo, SCR_SEL(s), 0, ses[s].rows * SCOLS * 2);
         return 0;
     }
     if (sub == VW_FOCUS) {

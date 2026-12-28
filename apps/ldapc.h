@@ -19,6 +19,9 @@ struct djfile {
 #define DJ_OLDSIZE  524
 int  dj_path(char *p, unsigned max);    /* X:\DOS\SYSTEM\DOMAIN.KEY     */
 int  dj_read(struct djfile *d, const char *p);  /* 0 = ok              */
+/* Ticket host/... mit dem Rechnerschluessel oeffnen -> 1 = KDC echt; braucht
+   tb (krbhost.c) */
+int  krb_host_ok(const struct kcred *hs, const struct djfile *df);
 
 extern char base[160], dchost[96], diag[160];   /* aus rootdse/result  */
 extern struct kcred tgt, svc;           /* TGT (vom Programm), ldap/<dc>  */

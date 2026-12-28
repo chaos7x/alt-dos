@@ -6,10 +6,10 @@ FAPI-Tabelle, Gerätetreiber, Speicher, Bauen und Start von Festplatte.
 Die allgemeinverständliche Einführung steht im [README](../README.md),
 der Verlauf der Versionen in [VERSIONEN.md](VERSIONEN.md).
 
-Zweige (Stand 26.12.2026): `main` = Weiterarbeit der 386-Linie an 6.8 (was
-davon nicht im Release `v6.7` steckt, nennt
-[VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.7` = freigegebene Fassungen
-(neueste: `v6.7`; ein Push baut das jeweilige Release). `5.x` =
+Zweige (Stand 28.12.2026): `main` = Weiterarbeit der 386-Linie an 6.9 (was
+davon nicht im Release `v6.8` steckt, nennt
+[VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.8` = freigegebene Fassungen
+(neueste: `v6.8`; ein Push baut das jeweilige Release). `5.x` =
 Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 
 ## Was läuft
@@ -722,9 +722,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter), Klassentreiber
-  `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus) und
+  `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus),
   `USBSER.SYS` (USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts,
-  23.12.2026);
+  23.12.2026) und `USBPRINT.SYS` (USB-Drucker mit PCL oder PostScript als
+  LPT1–3, 6.9, 28.12.2026);
   Einzelheiten in `docs/USB.md` und `docs/TREIBER.md`
 - PC-Cards (17.12.2026, **ungetestet, nur nach Datenblatt** – kein
   Emulator hat einen PCMCIA-Controller): `BASEDEV=PCMCIA.SYS` vor
@@ -1222,6 +1223,14 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   SMBCLI als Druckauftrag an den Server. Ein Auftrag endet beim Schließen
   des Handles, bei DOS-Programmen (die LPTn offen halten) nach 15 s ohne
   Daten. `NET USE` zeigt die Umleitung, `NET USE LPT1 /D` hebt sie auf.
+- Netzwerkdrucker über TCP/IP (6.9, 28.12.2026, `LPR.EXE`, Diskette 7):
+  `NET USE LPT2: tcp://Rechner` (Port 9100, roh), `lpr://Rechner/Schlange`
+  (LPD, Port 515) oder `ipp://Rechner/ipp/print` (IPP, Port 631,
+  unverschlüsselt) leitet den Anschluss für alle Programme und DOS-Boxen
+  um, gemerkt wie jede andere Verbindung. Einzelne Dateien druckt `LPR
+  Ziel Datei …` (auch `LPR -S Rechner -P Schlange Datei`), `LPR -Q Ziel`
+  zeigt die Warteschlange. Der Drucker muss die Daten verstehen (PCL,
+  PostScript, Text). `docs/NETZWERK.md` „Netzwerkdrucker über TCP/IP“
 - `NET USE … /PERSISTENT:YES|NO` (6.3) merkt Verbindungen wie Windows für
   Workgroups/NT (Vorgabe ja, allein gesetzt nur die Vorgabe) in
   `\DOS\SYSTEM\NETUSE.LST` – ohne Kennwort, seit 6.6 von REGSRV in
@@ -1402,20 +1411,47 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (NAWS); ohne ECHO des Servers Zeilenbetrieb mit eigenem Echo (SMTP,
   POP3 …). Pfeil-, Bild-, Pos1/Ende- und F1–F4-Tasten als VT100-Folgen,
   `-b` sendet ^H statt DEL. Strg+] beendet
-- `SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner
-  [Befehl]` (6.3): Anmeldung über SSH-2 – curve25519-sha256 (strenger
+- `SSH [-p Port] [-l Benutzer] [-i Schlüsseldatei] [-4|-6] [-v] [-t]
+  [Benutzer@]Rechner [Befehl]` (6.3): Anmeldung über SSH-2 – curve25519-sha256 (strenger
   Schlüsseltausch gegen „Terrapin“), Hostschlüssel ssh-ed25519,
   ecdsa-sha2-nistp256/384, rsa-sha2-512/256, Verschlüsselung aes128/256-gcm
-  oder aes128/256-ctr mit hmac-sha2-256(-etm), Anmeldung mit Kennwort oder
-  keyboard-interactive. Ohne Befehl ein Terminal wie xterm im Vollbild
+  oder aes128/256-ctr mit hmac-sha2-256(-etm), Anmeldung mit Schlüsseldatei
+  (6.9, siehe `SSHKEY`), Kennwort oder keyboard-interactive. Ohne Befehl ein Terminal wie xterm im Vollbild
   (Farben, Rollbereiche, Liniengrafik, UTF-8 -> CP437), mit Befehl geht
   die Ausgabe auf STDOUT (umleitbar) und der Rückgabewert wird ERRORLEVEL.
   `~.` am Zeilenanfang trennt. Bekannte Rechner in
   `\DOS\SYSTEM\SSHHOSTS.TXT` (oder `%SSH_HOSTS%`, Fingerabdruck SHA256
   wie OpenSSH), beim ersten Mal wird nachgefragt
-- `SFTP [-P Port] [-l Benutzer] [-b Datei] [Benutzer@]Rechner` (6.3):
+- `SSHKEY` (6.9, wie `ssh-keygen`): legt einen Schlüssel ssh-ed25519 an,
+  auf Wunsch mit Passphrase, im Format von OpenSSH. Vorgabe
+  `\DOS\SYSTEM\SSHID.KEY` (oder `%SSH_KEY%`) und daneben `SSHID.PUB`; diese
+  Datei nehmen SSH, SFTP und SCP von selbst, eine andere mit `-i Datei`. Auf
+  den Server kommt sie mit
+  `SSH karl@rechner "cat >> .ssh/authorized_keys" < C:\DOS\SYSTEM\SSHID.PUB`.
+  `-l` Fingerabdruck, `-y` öffentlicher Schlüssel, `-p` Passphrase ändern,
+  `-R Rechner` vergisst einen bekannten Rechner. Schlüssel von `ssh-keygen`
+  gehen ebenso, aber nur ed25519. Setup-Diskette 2
+- `SFTP [-P Port] [-l Benutzer] [-i Datei] [-b Datei] [Benutzer@]Rechner` (6.3):
   Dateien über SSH (SFTP 3): ls/dir, cd, pwd, lcd, lpwd, get, put, mget,
   mput, rm, mkdir, rmdir, rename, chmod, `!Befehl`, bye
+- `SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] [-i Datei] Quelle... Ziel` (6.9, seit
+  5.8 auch auf dem 286): Dateien über SSH kopieren, eine Seite ist
+  `[Benutzer@]Rechner:Pfad` (IPv6 `[fe80::1]:Pfad`; ein einzelner Buchstabe
+  vor dem Doppelpunkt ist ein Laufwerk). `*` und `?` auf beiden Seiten,
+  `-r` Verzeichnisse mit Inhalt. Läuft über SFTP; bietet der Server das
+  nicht oder mit `-O`, über das alte scp-Verfahren. ERRORLEVEL 0, 1 (eine
+  Datei scheiterte), 255 (Verbindung). Dateizeiten übernimmt es nicht
+- `SSHD` (6.9): SSH-Server mit Kommandozeile, SFTP und SCP. Startet nie von
+  selbst: `SSHD /USER Name` (mit `/DOMAIN` ein Konto der Domäne), `SSHD /KEY
+  Name Datei`, dann `SSHD /ON`; `/LIST`, `/DEL`, `/NEWKEY`, `/OFF`,
+  Einstellungen `SSHD.INI`. EDIT, FM und die DOS-Box laufen auch über das Netz
+  (`docs/SSH-SERVER.md`). Setup-Diskette 7
+- `TCPDUMP [-i Karte] [-c n] [-w Datei | -r Datei] [Schalter] [Filter]`
+  (6.9): zeigt den Netzverkehr wie `tcpdump`, mit Filtern (`host`, `net`,
+  `port`, `src`, `dst`, `tcp`, `udp`, `icmp`, `arp`, `and`, `or`, `not` …).
+  Erklärt ARP, IPv4/IPv6, ICMP, TCP, UDP, DNS und DHCP; `-w` speichert
+  pcap-Dateien für Wireshark, `-r` liest sie. Eine Anzeige zur Zeit.
+  Setup-Diskette 5
 - `SNTP [Server] [/N] [/Q] [/W:s] [-4|-6]` stellt die Uhr aus dem Netz
   (SNTP, Server aus `%NTPSERVER%`, sonst pool.ntp.org; `/N` nur
   anzeigen). Zeitzone über `TZ` im POSIX-Format wie Unix/DJGPP, z. B.
@@ -1587,7 +1623,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Datei; Prozessor mit Namen, Familie und Modell aus CPUID (6.8); in der
   DOS-Box zeigt „Speicher“ die Karte A000–FFFF (ROM, RAM, EMS-Rahmen,
   UMBs) mit konventionellem Speicher, XMS, UMB, EMS und DPMI, dazu
-  Grafikkarte, PCI-Geräte und VESA über das PCI-/Video-BIOS (28.12.2026)
+  Grafikkarte, PCI-Geräte und VESA über das PCI-/Video-BIOS (28.12.2026),
+  ab 6.9 auch USB-Geräte
 - `TASKMAN [/L | /K Nummer|Name]` Taskmanager: zeigt Programme und
   DOS-Boxen (Sitzung, Zustand, Größe, Befehlszeile), Entf bzw. `/K`
   beendet einen Task samt allem, was er gestartet hat – z. B. eine
@@ -1692,6 +1729,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   teilt es mit dem Geräte-Manager; liegt eine `PCI.IDS` (pci-ids.ucw.cz) in
   `\DOS` oder `\DOS\SYSTEM`, zeigt es alle. `docs/WERKZEUGE.md`
   „Kleine Werkzeuge nach Linux“
+- `DD [if=Quelle] [of=Ziel] [bs=n] [count=n] [skip=n] [seek=n] [conv=…]
+  [status=…] [-y]` (6.9): blockweise kopieren wie `dd`, auch ganze Laufwerke
+  (`A:`, `D:`) und Platten (`HD0`, `HD1` …, gezählt wie in FDISK, aber ab 0),
+  dazu `ZERO`, `RANDOM`, `NUL`. `DD if=A: of=DISK1.IMG` liest eine Diskette
+  ein, `DD if=DISK1.IMG of=A:` schreibt sie. Vor dem Überschreiben eines
+  Laufwerks fragt es nach (`-y` nicht); das Laufwerk, von dem AT-DOS läuft,
+  lehnt es ab. Setup-Diskette 4
 - Textwerkzeuge nach dem Vorbild von GNU, alle auch in Pipes:
   `HEAD [-n N] [-c N] [-q|-v] [Datei…]` (Anfang, Vorgabe 10 Zeilen),
   `TAIL [-n N|+N] [-c N] [-f] [Datei…]` (Ende; `-f` bleibt dran und zeigt,
@@ -2591,7 +2635,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 108 | DosCreateQueue/DosOpenQueue/DosCloseQueue/DosWriteQueue/DosReadQueue/DosPeekQueue/DosPurgeQueue/DosQueryQueue/DosQueue | Warteschlangen (6.5, wie OS/2 1.x): BX = 0 anlegen (DX = `\QUEUES\name`, `order` FIFO/LIFO/PRIORITY), 1 öffnen, 2 schließen (der Besitzer löscht sie), 3 schreiben (`request`, `len`, `data` als Fernzeiger, `prty` 0–15), 4 lesen (`elem` 0 = erster, sonst der von PEEK gezeigte; `ms` warten, 0 = nicht, FFFFFFFFh = ewig), 5 ansehen, 6 leeren, 7 Zahl der Einträge; CX = `struct fapi_queue`. Lesen und Leeren nur der Besitzer, höchstens 24 Schlangen (bis 6.6 16) zu 64 Einträgen |
 | 109 | DosSetPrty/DosGetPrty | Prioritäten (6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
 | 110 | DosTimerAsync/DosTimerStart/DosTimerStop/DosTimer | Zeitgeber (6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |
-| 111 | VioWin (6.6) (intern) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück, 7FFFh: von jeder Sitzung zurück an die GUI), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte), 6 `VW_LINES` (6.8: DX = 43 oder 50 Zeilen, der Inhalt bleibt), 7 `VW_FRONT` (6.8: Sitzung des Aufrufers nach vorn), 8 `VW_OVER` (6.8: Sitzung des Aufrufers als Mischbild vor eine DOS-Box, CX = Task der Box \| 8000h an, ohne: aus), 9 `VW_GFX` (6.8: Grafik einer Box lesen, DX = `struct fapi_viogfx`), beide `docs/REELMAGIC.md`. Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
+| 111 | VioWin (6.6) (intern) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück, 7FFFh: von jeder Sitzung zurück an die GUI), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte), 6 `VW_LINES` (6.8: DX = 43 oder 50 Zeilen, der Inhalt bleibt), 7 `VW_FRONT` (6.8: Sitzung des Aufrufers nach vorn), 8 `VW_OVER` (6.8: Sitzung des Aufrufers als Mischbild vor eine DOS-Box, CX = Task der Box \| 8000h an, ohne: aus), 9 `VW_GFX` (6.8: Grafik einer Box lesen, DX = `struct fapi_viogfx`), beide `docs/REELMAGIC.md`, 10 `VW_KEY` (6.9: Taste in die Sitzung, DX = Zeichen \| Scancode << 8, `VW_BREAK` = Strg+C, `FAPI_ERR_AGAIN` = voll), 11 `VW_SNAP` (6.9: Bildschirm am Stück, DX = `struct fapi_viosnap`), beide `docs/SSH-SERVER.md`. Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
 | 112 | DosPower (6.6) | Energieverwaltung über APM (POWER.EXE): BX = 0 `PWR_QUERY` (CX = `struct fapi_power`, DX = Größe: Version, verbunden/aus/befolgt/Anforderung offen, Netz, Akku, Ladestand, Restminuten, Schlafphasen, Dauer der letzten, letztes BIOS-Ereignis, Treiber ohne Wiederaufnahme); 1 `PWR_STANDBY`, 2 `PWR_SUSPEND` → kehrt nach dem Aufwachen mit 0 zurück, FAPI_ERR_DENIED (kein APM, `APM=OFF`), FAPI_ERR_NOTREADY (BIOS lehnt ab), FAPI_ERR_INUSE; 3 `PWR_EVENTS` (CX = 1/0) Anforderungen des BIOS befolgen/abweisen |
 | 113 | DosDevIOCtl (6.6) | Anforderung an einen geladenen Treiber (wie DosDevIOCtl in OS/2): BX = `struct fapi_devioctl` (Treibername wie `VIOSER.SYS`, Endung darf fehlen; `fn`, `len`, `buf` = Puffer im eigenen DS) → der Treiber bekommt `DRV_IOCTL` (10) mit `struct drv_ioc`, `len` kommt zurück; FAPI_ERR_NOTREADY (Treiber: nicht bereit), FAPI_ERROR (kein solcher Treiber, IFS-Modul, Befehl unbekannt). Erster Nutzer: VIOSER.SYS (`VSER_*` in `fapi_abi.h`), dazu VIOBAL.SYS und die Grafik-DDI: Name `DISPLAY$` = der mit `DH_GFXREG` angemeldete Grafiktreiber (MGA.SYS, W32.SYS, CIRRUS.SYS; `DDI_*`, früher `MGA_*`, `docs/DDI.md`) |
 | 114 | DosCdAudio (6.6) | CD-Audio (`FAPI_CDAUDIO`): BX = Laufwerk, CX = `CDA_TOC` 0 / `CDA_PLAY` 1 (a = erster Block, b = Ende ausschließlich) / `CDA_PAUSE` 2 / `CDA_RESUME` 3 / `CDA_STOP` 4 / `CDA_STATUS` 5 / `CDA_CLOSE` 6 (Lade einziehen), DX = `struct fapi_cdaudio` (a, b, Länge, Puffer im DS); TOC = Antwort von READ TOC (Format 0, LBA, Länge aus den Spuren), STATUS = 16 Byte Unterkanal Q (Byte 1 Audiozustand 11h spielt, 12h Pause, 13h fertig, Byte 6 Spur, 8–11 absolute, 12–15 relative Stelle) → 0, FAPI_ERR_NOTREADY (keine CD), FAPI_ERR_DENIED (kein CD-Laufwerk oder Treiber ohne `DRV_CDAUDIO`) |

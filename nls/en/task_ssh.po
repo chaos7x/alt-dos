@@ -2,10 +2,12 @@
 # apps/task_ssh.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid ""
-"SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner [Befehl]\r\n"
+"SSH [-p Port] [-l Benutzer] [-i Schlüsseldatei] [-4|-6] [-v] [-t]\r\n"
+"    [Benutzer@]Rechner [Befehl]\r\n"
 "  Am Zeilenanfang beendet ~. die Verbindung."
 msgstr ""
-"SSH [-p port] [-l user] [-4|-6] [-v] [-t] [user@]host [command]\r\n"
+"SSH [-p port] [-l user] [-i key file] [-4|-6] [-v] [-t]\r\n"
+"    [user@]host [command]\r\n"
 "  At the start of a line ~. ends the connection."
 
 msgid "Kein Vollbild möglich."

@@ -90,3 +90,6 @@ msgstr ", poll\n"
 
 msgid "Adaptec AHA-154x (SCSI)"
 msgstr "Adaptec AHA-154x (SCSI)"
+
+msgid "  AHA154X.SYS: AHA-1740 im Standardmodus arbeitet unzuverlässig:\n  im EISA-Setup den erweiterten Modus wählen, dann AHA1740.SYS\n"
+msgstr "  AHA154X.SYS: AHA-1740 is unreliable in standard mode: select\n  enhanced mode in the EISA setup, then use AHA1740.SYS\n"

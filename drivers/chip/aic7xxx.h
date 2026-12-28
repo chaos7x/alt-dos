@@ -71,6 +71,7 @@ void AIC_WAKE(void *a);
 #define AX_DFON         0x80            /* Ultra2: digitales Eingangsfilter */
 #define AX_SXFRCTL1     0x02
 #define AX_BITBUCKET    0x80
+#define AX_ENSPCHK      0x20            /* Paritaet pruefen                */
 #define AX_ENSTIMER     0x04
 #define AX_ACTNEGEN     0x02
 #define AX_STPWEN       0x01
@@ -100,6 +101,7 @@ void AIC_WAKE(void *a);
 #define AX_BUSFREE      0x08
 #define AX_PHASEMIS     0x10
 #define AX_SCSIRSTI     0x20
+#define AX_SCSIPERR     0x04            /* Paritaetsfehler                 */
 #define AX_SIMODE0      0x10
 #define AX_SIMODE1      0x11
 #define AX_SELID        0x19            /* Bits 4-7: wer uns auswaehlt     */
@@ -153,7 +155,7 @@ void AIC_WAKE(void *a);
 
 struct aic_cmd {
     uint8_t cdb[12], cdblen, st, rc;
-    uint8_t stat, msg, ok, dmsg;
+    uint8_t stat, msg, ok, dmsg, perr;
     uint8_t mo[5], mon, moi, mi[8], mii;
     uint16_t ci, t0, tmo, spins;
     uint32_t len, done, sdp;
@@ -191,7 +193,9 @@ static void ax_wr(struct aic *a, uint8_t r, uint8_t v) { hw_wr8(a->io, r, v); }
 static void aic_preset(struct aic *a)
 {
     a->hcb = AX_PAUSE;
-    a->sx1 = AX_ENSTIMER | AX_ACTNEGEN | AX_STPWEN;
+    a->sx1 = AX_ENSPCHK | AX_ENSTIMER | AX_ACTNEGEN | AX_STPWEN;
+                                        /* Huelle nimmt AX_ENSPCHK weg, wenn
+                                           ein Geraet keine Paritaet kann  */
 }
 
 static void aic_sx0(struct aic *a, uint8_t v)       /* SXFRCTL0            */
@@ -495,11 +499,16 @@ static void aic_serve(struct aic *a, struct aic_cmd *c, uint16_t id)
         }
         c->spins = 0;
     }
+    if ((a->sx1 & AX_ENSPCHK) && (ax_rd(a, AX_SSTAT1) & AX_SCSIPERR))
+        c->perr = 1;                    /* der Chip merkt ihn sich: Befehl
+                                           zu Ende fuehren, dann wiederholen */
     aic_sx0(a, 0);
     if (c->ok && c->mon > 1 && !a->wd[id])
         a->wd[id] = 2;                  /* WDTR ohne Antwort: schmal       */
     if (c->ok) {
-        c->rc = c->stat == 0 ? SCSI_OK : c->stat == 2 ? SCSI_CHECK : SCSI_FAIL;
+        c->rc = SCSI_RC(c->stat);
+        if (c->perr || (!c->stat && !a->u2 && c->done < c->len && SCSI_FULL(c->cdb[0])))
+            c->rc = SCSI_FAIL;          /* Paritaet bzw. Daten fehlen      */
         c->st = AXC_DONE;
     } else if (c->dmsg && !(ax_rd(a, AX_SCSISIG) & AX_BSYI)) {
         c->st = AXC_DISC;               /* kommt per Wiederauswahl zurueck */
@@ -605,7 +614,7 @@ static uint8_t aic_run(struct aic *a, struct scsi_req *q, uint16_t t)
     c->sgo = 0;
 #endif
     c->stat = c->msg = 0xFF;
-    c->ok = 0;
+    c->ok = c->perr = 0;
     c->ci = 0;
     c->moi = c->mii = 0;
     c->mo[0] = a->discon ? 0xC0 : 0x80; /* IDENTIFY, LUN 0, Trennen erlaubt? */

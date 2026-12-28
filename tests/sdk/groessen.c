@@ -19,6 +19,7 @@
 #include "../../include/fx.h"
 #include "../../include/usbddi.h"
 #include "../../include/comddi.h"
+#include "../../include/lptddi.h"
 #include "../../include/guiproto.h"
 #include "../../include/regproto.h"
 #include "../../include/nbw.h"
@@ -155,6 +156,10 @@ G(struct usb_clreg, 18);
 /* include/comddi.h */
 G(struct com_reg, 8);
 G(struct com_io, 24);
+
+/* include/lptddi.h */
+G(struct lpt_reg, 10);
+G(struct lpt_io, 18);
 
 G(struct usb_ep, 5);
 G(struct usb_dev, 54);

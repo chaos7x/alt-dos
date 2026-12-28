@@ -165,7 +165,7 @@ for w in sorted(set(re.findall(r'\b([A-Z][A-Z0-9]*_[A-Z]*)\*', gtext))):
 
 # ---- Treiber ----
 dh = ''.join(read(p) for p in
-             ['include/%s.h' % n for n in 'drv net vdd comddi usbddi ifsmod pdi fx'.split()] +
+             ['include/%s.h' % n for n in 'drv net vdd comddi lptddi usbddi ifsmod pdi fx'.split()] +
              ['drivers/%s.h' % n for n in
               'drvlib drvinfo netlib gfxddi usblib cdaudio'.split()] +
              ['pdr/pdrlib.h', 'ifs/modutil.h']) + abi

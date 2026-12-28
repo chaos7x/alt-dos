@@ -28,16 +28,19 @@ REM second channel and guard against data errors of the chip
 @treiber NCR5380.SYS
 REM NCR 5380/53C400 (ISA): Trantor T128/T130/T130B, Longshine LCS-6821N,
 REM Rancho RT1000B, Corel LS2000. /P:350|340|250|240 only this port,
-REM /M:C800-DC00 only this memory window, /PIO no block mode
+REM /M:C800-DC00 only this memory window, /PIO no block mode,
+REM /NOPAR = do not check for data errors on the SCSI bus (old drives)
 @treiber AIC6360.SYS
 REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).
-REM /P:340|140 port, /I:9-12 IRQ, /ID:n own ID, /NOIRQ = polling mode
+REM /P:340|140 port, /I:9-12 IRQ, /ID:n own ID, /NOIRQ = polling mode,
+REM /NOPAR = no parity
 @treiber NCR8XX.SYS
-REM PCI SCSI NCR/LSI 53C8xx. /NOIRQ = polling mode, /ID:n own ID
+REM PCI SCSI NCR/LSI 53C8xx. /NOIRQ = polling mode, /ID:n own ID,
+REM /NOPAR = no parity
 @treiber AIC7XXX.SYS
 REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n own ID, /NOWIDE,
 REM AHA-274x (EISA, /I:11 = IRQ if none is configured). /NOIRQ,
-REM /NODISC (no disconnect). Second channel/card: repeat the line
+REM /NODISC (no disconnect), /NOPAR (no parity). Second channel/card: repeat the line
 @treiber AHA1740.SYS
 REM Adaptec AHA-1740/1742/1744 (EISA, enhanced mode), enabled by
 REM SETUP. /I:9-15 = IRQ if none is configured,
@@ -84,6 +87,9 @@ REM USB sticks and disks (FAT, exFAT with EXFAT.IFS), after the host driver
 REM USB keyboard and USB wheel mouse, after the host driver
 @treiber USBSER.SYS
 REM USB serial adapters (FTDI) as COM5 and up, after the host driver
+@treiber USBPRINT.SYS
+REM USB printers (PCL, PostScript) as LPT1-3, after the host driver: first
+REM name without a parallel port, /LPT1 (/LPT2, /LPT3) = exactly this one
 @treiber MGA.SYS
 REM Matrox Millennium/Mystique/II: 2D engine and pointer of the GUI,
 REM mode 1152x864. /R:75 = refresh rate in Hz (50-160)
@@ -100,7 +106,8 @@ REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)
 @treiber ECC.SYS
 REM Counts memory errors with ECC memory (Intel 440BX/GX), shown in
-REM Diagnostics. Loads only if ECC is enabled in the BIOS setup
+REM Diagnostics. Loads only if ECC is enabled in the BIOS setup. Halts
+REM on an error that cannot be corrected (/NOHALT = count only)
 @treiber MOUSE.SYS
 REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one,
 REM /NOWHEEL = no mouse wheel

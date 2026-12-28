@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sshd.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"SSH-Server: Kommandozeile und Dateien (SFTP, SCP) über das Netz.\r\n"
+"\r\n"
+"SSHD /USER Name         Benutzer anlegen oder Kennwort ändern\r\n"
+"SSHD /USER Name /DOMAIN dieses Konto der Domäne zulassen\r\n"
+"SSHD /KEY Name Datei    öffentlichen Schlüssel (.pub) eintragen\r\n"
+"SSHD /DEL Name          Benutzer löschen\r\n"
+"SSHD /LIST              Benutzer und Fingerabdruck zeigen\r\n"
+"SSHD /NEWKEY            neuen Hostschlüssel anlegen\r\n"
+"SSHD /ON                Firewall öffnen (nur eigenes Netz) und starten\r\n"
+"SSHD /OFF               beenden\r\n"
+"\r\n"
+"Beim Start des Rechners: RUN=SSHD.EXE in der CONFIG.SYS oder\r\n"
+"Systemsteuerung, Dienste. Einstellungen: \\DOS\\SYSTEM\\SSHD.INI\r\n"
+msgstr ""
+"SSH server: command line and files (SFTP, SCP) over the network.\r\n"
+"\r\n"
+"SSHD /USER name         create a user or change the password\r\n"
+"SSHD /USER name /DOMAIN allow this domain account\r\n"
+"SSHD /KEY name file     add a public key (.pub)\r\n"
+"SSHD /DEL name          delete a user\r\n"
+"SSHD /LIST              show users and fingerprint\r\n"
+"SSHD /NEWKEY            create a new host key\r\n"
+"SSHD /ON                open the firewall (own network only), start\r\n"
+"SSHD /OFF               stop\r\n"
+"\r\n"
+"At system startup: RUN=SSHD.EXE in CONFIG.SYS or\r\n"
+"Control Panel, Services. Settings: \\DOS\\SYSTEM\\SSHD.INI\r\n"
+
+msgid " gesperrt (zu viele Fehlversuche)"
+msgstr " blocked (too many failures)"
+
+msgid " abgewiesen: schon genug Verbindungen (MaxConn)"
+msgstr " refused: enough connections (MaxConn)"
+
+msgid "SSHSRV.EXE startet nicht (zu wenig Speicher?)"
+msgstr "SSHSRV.EXE does not start (low memory?)"
+
+msgid "Es gibt noch keinen Benutzer. Anlegen: "
+msgstr "There is no user yet. Create one: "
+
+msgid "SSHD /USER Name"
+msgstr "SSHD /USER name"
+
+msgid "Kein Netz (TCPIP.SYS fehlt)."
+msgstr "No network (no TCPIP.SYS)."
+
+msgid "Der Port ist belegt - läuft SSHD schon?"
+msgstr "Port in use - is SSHD running already?"
+
+msgid "SSHD wartet auf Port "
+msgstr "SSHD listens on port "
+
+msgid " (Strg+C beendet) ...\r\n"
+msgstr " (Ctrl+C stops) ...\r\n"
+
+msgid "SSHD gestartet"
+msgstr "SSHD started"
+
+msgid "Läuft schon."
+msgstr "Is running."
+
+msgid "Der Dienst startet nicht."
+msgstr "Cannot start the service."
+
+msgid "Der Dienst hat sich beendet (Netz? Port belegt?)."
+msgstr "The service has ended (network? port in use?)."
+
+msgid ""
+"Der SSH-Server läuft. Bei jedem Start: RUN=SSHD.EXE in der CONFIG.SYS\r\n"
+"oder Systemsteuerung, Dienste.\r\n"
+msgstr ""
+"The SSH server runs. At every startup: RUN=SSHD.EXE in CONFIG.SYS\r\n"
+"or Control Panel, Services.\r\n"
+
+msgid "Läuft nicht."
+msgstr "Not running."
+
+msgid "Der SSH-Server ist beendet.\r\n"
+msgstr "The SSH server is stopped.\r\n"
+
+msgid "SSHUSER.EXE fehlt."
+msgstr "No SSHUSER.EXE."
+

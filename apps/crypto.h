@@ -99,5 +99,10 @@ void fe_inv(u16 *o, const u16 *z);
 /* Ed25519 (RFC 8032): Signatur sig (64 Byte) ueber m mit dem oeffentlichen
    Schluessel pk pruefen -> 0 = gueltig. Braucht SHA-512 (apps/pki.c). */
 int ed25519_verify(const u8 pk[32], const u8 *m, unsigned n, const u8 sig[64]);
+/* nur mit ED_SIGN (ed25519s.o): oeffentlicher Schluessel, Unterschrift aus
+   dem Startwert (32 Byte Zufall), X25519 mit u = 9 ueber die Kammtabelle */
+void ed25519_pub(u8 pk[32], const u8 seed[32]);
+void ed25519_sign(u8 sig[64], const u8 *m, unsigned n, const u8 seed[32], const u8 pk[32]);
+void x25519_pub(u8 out[32], const u8 k[32]);
 
 #endif

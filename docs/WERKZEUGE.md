@@ -522,6 +522,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   LINUX.MAC ohne ps/kill-Makros (sie verdeckten die Programme). Setup-
   Diskette 3 (HDDOS3). Geprüft in QEMU.
 
+- Große Werkzeuge nach Linux (6.9, 28.12.2026): DD (`apps/task_dd.c`),
+  TCPDUMP (`docs/NETZWERK.md` „Mitschnitt“) und SSHKEY (ebenda „Anmeldung mit
+  Schlüsseldatei“), alles eigener Code.
+  - DD rechnet Stellen in 64 Bit und spricht Laufwerke über
+    `DosOpenDrive`/`DosOpenDisk` mit `DRV_OPEN_LBA` an, geht also auch über
+    4 GB; eine Datei endet bei 4 GB. Blöcke werden immer ganz gefüllt (wie
+    `iflag=fullblock`), gelesen wird in Stücken zu 16 KB, egal wie groß `bs`
+    ist. `skip` und `seek` müssen auf Laufwerken einen Sektoranfang treffen,
+    ein angebrochener letzter Sektor wird vorher gelesen und behält seinen
+    Rest. `conv=noerror` ersetzt nur die Sektoren durch Nullen, die sich
+    nicht lesen lassen. Zum Schreiben sperrt es Laufwerk oder Platte (offene
+    Dateien darauf: Abbruch) und liest danach die Partitionen neu ein.
+  - Geprüft in QEMU gegen das dd von Linux: Diskette lesen und schreiben,
+    zweite Platte, `skip`, `seek`, `count`, `notrunc`, `sync`, Pipe, volles
+    Ziel, Startlaufwerk und Startplatte abgelehnt. Nicht geprüft: echte
+    Lesefehler (`noerror`) und Platten über 4 GB.
 - Kleine Werkzeuge nach Linux (6.8, Auswahl des Nutzers, 27.12.2026: „Kleine
   jetzt, große danach“): SPLIT, CMP, PASTE, COMM, NL, FOLD, TAC, COLUMN,
   STAT, WATCH, FILE, ICONV, LSPCI (`apps/task_*.c`, `TXTAPPS` in build.sh).
@@ -856,6 +872,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   hinter Brücken aus Register 19h, weil B101h nur Bus 0 nennt – dort sitzt
   AGP), dazu BIOS-Texte aus dem ROM und VESA (4F00h) statt „Modi (FAPI)“.
   Nur MSD, an der Box nichts geändert. QEMU: Cirrus auf Bus 0 und 1.
+  USB-Geräte in der Box (28.12.2026, 6.9, vom Nutzer gemeldet): MSD fragt
+  den Monitor über INT E0h 33h (`docs/DOSBOX.md`), Maus und Tastatur
+  erscheinen dort ebenso als USB. QEMU: Hub, Tastatur, Maus, Stick; ohne
+  USB-Treiber unverändert. 86Box P3B-F: USB-Maus, Stick und die Matrox
+  Millennium II AGP (Bus 1).
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste

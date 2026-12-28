@@ -55,6 +55,11 @@
 #define ST_ERR      0x01
 #define ST_DF       0x20                /* Geraetefehler                  */
 
+#define TMO_RW      3000                /* Lesen/Schreiben: 30 s wie Linux -
+                                           Platten korrigieren lange selbst */
+#define TMO_NEW     500                 /* DMA, die noch nie klappte      */
+#define TMO_SICK    300                 /* Kanal antwortete zuletzt nicht */
+
 #define NUNIT       8                   /* = DRV_MAXUNITS                  */
 #define NCHAN       8                   /* Sperrgruppen 0-7                */
 
@@ -73,6 +78,7 @@ struct unit {
     unsigned char  dma;                 /* 1 DMA-Modus eingestellt, 2 nur
                                            moeglich (mit /DMA einstellen),
                                            3 Busmaster benutzen         */
+    unsigned char  dmaok;               /* DMA hat schon geklappt        */
     unsigned       cyls, heads, spt;
 };
 
@@ -105,6 +111,7 @@ static struct chan {
     unsigned char  on;                  /* Interrupt benutzen              */
     unsigned char  miss;                /* Fehltreffer in Folge            */
     unsigned char  units;               /* Einheiten an diesem Kanal       */
+    unsigned char  sick;                /* Reset half nicht: kurze Fristen */
     volatile unsigned char done;        /* Interrupt kam                   */
 } chan[NCHAN];
 static int nchan;
@@ -123,30 +130,53 @@ static unsigned long div32(unsigned long x, unsigned d, unsigned *rem)
     return ((unsigned long)(hi / d) << 16) | (unsigned)t;
 }
 
+/* n Takte schlafen */
+static void nap(unsigned n)
+{
+    cli();
+    proc_block(0x7E, n);
+}
+
 /* ca. 400 ns nach einem Laufwerkswechsel: Steuerregister viermal lesen */
 static void settle(unsigned ctl)
 {
     inp(ctl); inp(ctl); inp(ctl); inp(ctl);
 }
 
-/* warten, bis BSY weg ist und (mask & status) == want; 0 = ok */
-static int wait_status(unsigned base, unsigned char mask, unsigned char want,
-                       unsigned t)
+/* warten, bis BSY weg ist und (mask & status) == want; 0 = ok, -1 = das
+   Geraet meldet einen Fehler (err: welche Statusbits das sind), -2 = Frist
+   um. Nach einer Zehntelsekunde wird dazwischen je einen Takt geschlafen,
+   damit andere Tasks auch im Abfragebetrieb weiterlaufen */
+static int wait_st(unsigned base, unsigned char mask, unsigned char want,
+                   unsigned t, unsigned char err)
 {
-    unsigned start = ticks();
+    unsigned start = ticks(), w;
     unsigned char s;
     for (;;) {
         s = inp(base + R_STATUS);
         if (!(s & ST_BSY)) {
-            if (s & ST_ERR)
+            if (s & err)
                 return -1;
             if ((s & mask) == want)
                 return 0;
         }
-        if ((unsigned)(ticks() - start) > t)
-            return -1;
+        w = ticks() - start;
+        if (w > t)
+            return -2;
+        if (w > 10)
+            nap(1);
     }
 }
+
+static int wait_status(unsigned base, unsigned char mask, unsigned char want,
+                       unsigned t)
+{
+    return wait_st(base, mask, want, t, ST_ERR);
+}
+
+/* Statusbits, die einen Fehler melden: bei Platten auch DF (Geraetefehler,
+   beim WD1003 Schreibfehler); bei ATAPI hat Bit 5 noch andere Aufgaben */
+#define ERRBITS(u)  ((unsigned char)((u)->atapi ? ST_ERR : ST_ERR | ST_DF))
 
 /* warten, bis BSY weg ist - vor einem neuen Befehl. Ein gesetztes ERR
    stammt vom vorigen Befehl (z. B. FLUSH CACHE, den alte Platten
@@ -203,14 +233,14 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
 {
     struct chan *c = &chan[u->ch];
     unsigned start = ticks(), r;
-    unsigned char s;
+    unsigned char s, err = ERRBITS(u);
 
     while (c->on) {
         s = inp(u->base + R_STATUS);
-        if (!(s & ST_BSY) && ((s & ST_ERR) || (s & mask) == want))
+        if (!(s & ST_BSY) && ((s & err) || (s & mask) == want))
             break;
         if ((unsigned)(ticks() - start) > t)
-            return -1;
+            return -2;
         cli();
         if (c->done) {                  /* kam schon: nicht schlafen    */
             sti();
@@ -221,7 +251,7 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
             c->miss = 0;
         else {                          /* Frist um: fertig ohne Interrupt? */
             s = inp(u->base + R_STATUS);
-            if (!c->done && !(s & ST_BSY) && ((s & ST_ERR) || (s & mask) == want) &&
+            if (!c->done && !(s & ST_BSY) && ((s & err) || (s & mask) == want) &&
                 ++c->miss >= 3) {
                 c->on = 0;              /* kommt nicht: wieder abfragen */
                 irq_off(c);
@@ -232,7 +262,7 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
         }
         c->done = 0;
     }
-    return wait_status(u->base, mask, want, t);
+    return wait_st(u->base, mask, want, t, err);
 }
 
 /* ---- Busmaster-DMA (SFF-8038i: PIIX & Co.) ------------------------------
@@ -307,7 +337,8 @@ static void bm_find(void)
 }
 #pragma code_seg("_TEXT", "CODE")
 
-/* n Sektoren ab l per DMA; 0 = ok */
+/* n Sektoren ab l per DMA; 0 = ok, -1 = Fehler vom Geraet, -2 = Frist um,
+   -3 = Fehler des Busmasters */
 static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
                     unsigned n, int write)
 {
@@ -315,6 +346,7 @@ static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
     unsigned long *pr = (unsigned long *)(prd_off + (u->ch << 4));
     unsigned long a = r->buf_phys, len = (unsigned long)n << 9, piece;
     unsigned char st, dir = (unsigned char)(write ? 0 : 8);
+    int rc;
 
     while (len) {                               /* an 64 KB teilen       */
         piece = 0x10000UL - (a & 0xFFFFUL);
@@ -331,19 +363,27 @@ static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
     a = prd_phys + (u->ch << 4);
     outl(bm + 4, (unsigned)a, (unsigned)(a >> 16));
     outp(bm, dir);
-    if (issue(u, l, n, write ? 0xCA : 0xC8))
-        return -1;
+    if ((rc = issue(u, l, n, write ? 0xCA : 0xC8)) != 0)
+        return rc;
     outp(bm, (unsigned char)(dir | 1));         /* los                   */
-    if (wait_irq(u, ST_DRQ, 0, 300)) {          /* Platte fertig         */
+    rc = wait_irq(u, ST_DRQ, 0, chan[u->ch].sick ? TMO_SICK : u->dmaok ? TMO_RW : TMO_NEW);
+    if (rc) {                                   /* Platte nicht fertig   */
         outp(bm, dir);
-        return -1;
+        return rc;
     }
     for (k = 0; k < 1000 && (inp(bm + 2) & 1); k++)
         ;                                       /* letzte Bytes          */
+    st = inp(bm + 2);                           /* vor dem Anhalten: das
+                                                   loescht Bit 0. Laeuft er
+                                                   noch, kam zu wenig     */
     outp(bm, dir);
-    st = inp(bm + 2);
     outp(bm + 2, (unsigned char)(st | 6));
-    return (st & 3) || (inp(u->base + R_STATUS) & ST_ERR) ? -1 : 0;
+    if (inp(u->base + R_STATUS) & (ST_ERR | ST_DF))
+        return -1;
+    if (st & 3)
+        return -3;
+    u->dmaok = 1;
+    return 0;
 }
 
 /* Modellname (Bytes vertauscht) an p anhaengen */
@@ -405,7 +445,7 @@ static unsigned long chs_size(unsigned cyls, unsigned heads, unsigned spt)
 #pragma code_seg("_TEXT", "CODE")
 
 /* Befehl fuer n Sektoren ab l ausgeben (Register setzen, Befehl schreiben);
-   0 = ok, -1 = Laufwerk belegt oder Adresse ausserhalb */
+   0 = ok, -2 = Laufwerk belegt, -1 = Adresse ausserhalb */
 static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char cmd)
 {
     static unsigned secs[NCHAN], heads[NCHAN];      /* static: SS ist nicht DS (-zu);
@@ -424,7 +464,7 @@ static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char cmd)
     outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel));
     settle(u->ctl);
     if (wait_idle(b, 300))
-        return -1;
+        return -2;
     if (u->chs) {
         outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel | head));
         outp(b + R_COUNT, (unsigned char)n);
@@ -750,6 +790,100 @@ static int set_xfer(struct unit *u, unsigned char m)
     return wait_status(b, 0, 0, 300);
 }
 
+/* PIIX4: UDMA m (0-2) fuer u beim Laufwerk und im Chipsatz einstellen
+   (48h UDMACTL, 4Ah UDMATIM); 0 = ok */
+static int piix4_udma(struct unit *u, unsigned m)
+{
+    unsigned dv = u->sel ? 1 : 0, b = u->ch * 2 + dv, k = 16 + u->ch * 8 + dv * 4;
+    unsigned long v;
+    if (set_xfer(u, (unsigned char)(0x40 | m)))
+        return -1;
+    v = pci_rd(bm_loc, 0x48);
+    v |= 1UL << b;
+    v &= ~(3UL << k);
+    v |= (unsigned long)m << k;
+    pci_wr(bm_loc, 0x48, v, 4);
+    u->mode = (unsigned char)(0x10 + m);
+    return 0;
+}
+
+/* Nach Pruefsummenfehlern (ICRC: Kabel, Stecker) eine UDMA-Stufe tiefer.
+   Nur, wo sich auch die Schreibseite des Controllers umstellen laesst: am
+   PIIX4 und an den Promise TX2, die SET FEATURES selbst mitlesen; sonst
+   schickte der Controller weiter im alten Takt. 0 = ok */
+static int udma_down(struct unit *u)
+{
+    unsigned m = u->mode & 0x0F;
+    if (!(u->mode & 0x10) || m == 0)
+        return -1;
+    m--;
+    if (chan[u->ch].tx2) {
+        if (set_xfer(u, (unsigned char)(0x40 | m)))
+            return -1;
+        u->mode = (unsigned char)(0x10 + m);
+    } else if (!bm_piix4 || u->ch > 1 || m > 2 || piix4_udma(u, m))
+        return -1;
+    scat(udec(scat(udec(scat(line, "IDE.SYS: Pr\x81" "fsummenfehler, Einheit "),
+         (unsigned)(u - unit)), " weiter mit UDMA "), m), "\n");
+    dputs(line);
+    return 0;
+}
+
+/* Einstellungen, die ein Reset (oder der Schlaf) loescht: Geometrie (CHS)
+   und Transfermodus */
+static void reinit_unit(struct unit *u)
+{
+    if (u->atapi)
+        return;
+    if (u->chs || u->old)
+        set_geometry(u);
+    if (u->mode)
+        set_xfer(u, (unsigned char)(u->mode & 0x10 ? 0x40 + (u->mode & 0x0F)
+                                                   : 0x20 + u->mode - 1));
+}
+
+/* Software-Reset des Kanals (SRST im Steuerregister), wenn ein Geraet
+   haengt: ohne ihn bliebe es bis zum Neustart belegt. Danach alles neu
+   einstellen, auch das zweite Geraet am Kabel; 0 = beide wieder bereit.
+   Bis zu 31 s darf ein Laufwerk dafuer brauchen (ATA) */
+static int reset_chan(struct chan *c)
+{
+    int i, rc = 0;
+    unsigned ch = (unsigned)(c - chan);
+
+    scat(udec(scat(line, "IDE.SYS: Kanal "), ch), " antwortet nicht, wird zur\x81" "ckgesetzt\n");
+    dputs(line);
+    if (c->bm) {
+        outp(c->bm, 0);
+        outp(c->bm + 2, (unsigned char)(inp(c->bm + 2) | 6));
+    }
+    outp(c->ctl, 0x0E);                 /* SRST, nIEN                     */
+    for (i = 0; i < 16; i++)
+        settle(c->ctl);                 /* mindestens 5 us                */
+    outp(c->ctl, 0x0A);
+    nap(16);                            /* 150 ms wie ATA/Linux           */
+    for (i = 0; i < nunit; i++)
+        if (unit[i].ch == ch) {
+            outp(c->base + R_DRIVE, (unsigned char)(0xA0 | unit[i].sel));
+            settle(c->ctl);
+            if (wait_st(c->base, 0, 0, c->sick ? TMO_SICK : 3100, 0))
+                rc = -1;
+            else
+                reinit_unit(&unit[i]);
+        }
+    if (c->bm)
+        outp(c->bm + 2, (unsigned char)(inp(c->bm + 2) | 6));
+    inp(c->base + R_STATUS);
+    c->done = 0;
+    c->miss = 0;
+    if (c->on)
+        outp(c->ctl, 0x08);
+    c->sick = (unsigned char)(rc ? 1 : 0);
+    if (rc)
+        dputs("IDE.SYS: Reset ohne Erfolg\n");
+    return rc;
+}
+
 /* Kanal eintragen, der erste mit denselben Ports gewinnt */
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static struct chan *add_chan(unsigned char kind, unsigned base, unsigned ctl,
@@ -791,7 +925,41 @@ static void cmd640_safe(void)
     pci_wr(cmd640, 0x51, ((pci_rd(cmd640, 0x50) >> 8) & 0xFF) | 0xC0, 1);
     pci_wr(cmd640, 0x57, ((pci_rd(cmd640, 0x54) >> 24) & 0xFF) | 0x0C, 1);
 }
+
+/* Bekannte Fehler in Chips, beim Start und nach dem Aufwachen:
+   PC-Tech RZ1000/RZ1001 liest voraus und verfaelscht dabei Daten, wenn
+   zwischendurch die Diskette arbeitet - Vorauslesen aus (40h Bit 13);
+   VIA 82C686A/B und 8231 verlieren Daten bei viel PCI-Verkehr, wenn die
+   Nordbruecke KT133/PLE133/KT133A die CPU zu lange warten laesst - Bus
+   nach jedem Busmaster vergeben (76h Bit 5 aus, Bit 4 an) */
+static unsigned rz1000 = 0xFFFF, via_nb = 0xFFFF;
+static void chip_fix(void)
+{
+    if (rz1000 != 0xFFFF)
+        pci_wr(rz1000, 0x40, (unsigned)pci_rd(rz1000, 0x40) & 0xDFFF, 2);
+    if (via_nb != 0xFFFF)
+        pci_wr(via_nb, 0x76, ((unsigned)(pci_rd(via_nb, 0x74) >> 16) & 0xDF) | 0x10, 1);
+}
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+static void chip_find(void)
+{
+    unsigned loc, rev;
+    if ((rz1000 = pci_find(0x1042, 0x1000, 0)) == 0xFFFF)
+        rz1000 = pci_find(0x1042, 0x1001, 0);
+    if (rz1000 != 0xFFFF)
+        dputs("  RZ1000: Vorauslesen abgeschaltet\n");
+    if ((loc = pci_find(0x1106, 0x0686, 0)) != 0xFFFF)
+        rev = ((unsigned)pci_rd(loc, 0x08) & 0xFF) - 0x40;
+    else if ((loc = pci_find(0x1106, 0x8231, 0)) != 0xFFFF)
+        rev = ((unsigned)pci_rd(loc, 0x08) & 0xFF) - 0x10;
+    if (loc != 0xFFFF && rev < 3 &&
+        (via_nb = pci_find(0x1106, 0x0305, 0)) == 0xFFFF &&
+        (via_nb = pci_find(0x1106, 0x8391, 0)) == 0xFFFF)
+        via_nb = pci_find(0x1106, 0x3112, 0);
+    if (via_nb != 0xFFFF)
+        dputs("  VIA 686/8231: Busvergabe der Nordbr\x81" "cke berichtigt\n");
+    chip_fix();
+}
 
 /* CMD 640 am VL-Bus, nur mit /CMD640 (die Suche schreibt auf Port 78h bzw.
    178h): Register 50h, Bit 5 = welcher der beiden Ports, Bit 0-1 Ausgabe */
@@ -963,6 +1131,7 @@ static void init(void)
     prd_off = (unsigned)(prd_phys - drv_lin);
     add_chan(CK_PRI, 0x1F0, 0x3F6, 14);
     add_chan(CK_SEC, 0x170, 0x376, 15);
+    chip_find();
     if (!has_opt(r->args, "/NOEXT"))
         pci_chans();
     if (has_opt(r->args, "/CMD640") && cmd640 == 0xFFFF)
@@ -1032,19 +1201,8 @@ static void init(void)
                 if (set_xfer(u, (unsigned char)(0x40 | m)) == 0)
                     u->mode = (unsigned char)(0x10 + m);
             }
-            if (bm_piix4 && u->ch < 2 && u->udma) {      /* PIIX4: UDMA bis 2 (33 MB/s) */
-                unsigned m = u->udma & 4 ? 2 : u->udma & 2 ? 1 : 0;
-                unsigned dv = u->sel ? 1 : 0, b = u->ch * 2 + dv;
-                unsigned long v;
-                if (set_xfer(u, (unsigned char)(0x40 | m)) == 0) {
-                    v = pci_rd(bm_loc, 0x48);   /* 48h UDMACTL, 4Ah UDMATIM */
-                    v |= 1UL << b;              /* UDMA fuer diese Platte    */
-                    v &= ~(3UL << (16 + u->ch * 8 + dv * 4));
-                    v |= (unsigned long)m << (16 + u->ch * 8 + dv * 4);
-                    pci_wr(bm_loc, 0x48, v, 4);
-                    u->mode = (unsigned char)(0x10 + m);
-                }
-            }
+            if (bm_piix4 && u->ch < 2 && u->udma)   /* bis UDMA 2 (33 MB/s)  */
+                piix4_udma(u, u->udma & 4 ? 2 : u->udma & 2 ? 1 : 0);
             if (!u->mode) {
                 if (set_xfer(u, 0x22)) {    /* sonst Multiword-DMA 2     */
                     u->dma = 0;
@@ -1177,8 +1335,9 @@ static void xfer(struct drv_req __far *r, int write)
 {
     struct unit *u = &unit[r->unit];
     unsigned long l = r->lba;
-    unsigned b = u->base, n, i;
-    int tries;
+    struct chan *c = &chan[u->ch];
+    unsigned b = u->base, n, i, tmo, late = 0;
+    int tries, rc, bad = 0;
 
     n = r->count == 0 ? 1 : r->count;
     if (n > 16)
@@ -1202,6 +1361,8 @@ static void xfer(struct drv_req __far *r, int write)
                 return;
             }
             sk = atapi_sense(u);
+            if (sk < 0 && (inp(u->ctl) & (ST_BSY | ST_DRQ)) && reset_chan(&chan[u->ch]))
+                break;
             if (sk == 0x23A && tries > 0) {
                 r->status = DRV_ERR_NOTREADY;
                 return;
@@ -1218,54 +1379,89 @@ static void xfer(struct drv_req __far *r, int write)
         return;
     }
 
-    if (u->dma == 3) {                      /* Busmaster                 */
-        for (tries = 0; tries < 2; tries++) {
-            if (dma_xfer(r, u, l, n, write) == 0) {
+    /* DMA: zwei Versuche, dann der Rest mit PIO. Meldet die Platte selbst
+       den Fehler (Sektor nicht lesbar), liegt es nicht an der DMA. Bleibt
+       das Ende aus oder meldet der Busmaster einen Fehler, wird die DMA
+       abgeschaltet, sobald derselbe Auftrag mit PIO gelingt */
+    if (u->dma == 3) {
+        for (tries = 0; tries < 2; ) {
+            rc = dma_xfer(r, u, l, n, write);
+            if (rc == 0) {
+                c->sick = 0;
                 r->status = DRV_OK;
                 return;
             }
+            i = inp(b + R_ERROR);
             report(u, write, l, 4, tries);
-        }
-        u->dma = 0;                         /* zurueck auf PIO           */
-        dputs("IDE.SYS: Busmaster-DMA aus, weiter mit PIO\n");
-    }
-    for (tries = 0; tries < 3; tries++) {
-        if (issue(u, l, n, write ? 0x30 : 0x20)) {  /* WRITE / READ SECTORS */
-            report(u, write, l, 1, tries);
-            continue;
-        }
-        if (!write) {
-            for (i = 0; i < n; i++) {           /* je Sektor auf DRQ warten */
-                if (wait_irq(u, ST_DRQ, ST_DRQ, 300))
-                    break;
-                chan[u->ch].done = 0;           /* naechster kommt nach dem Lesen */
-                insw_far(b + R_DATA, MK_FP(r->buf_sel, r->buf_off + (i << 9)), 256);
-            }
-            if (i < n) {
-                report(u, write, l + i, 2, tries);
+            if (rc == -1 && (i & 0x80) && (u->mode & 0x10)) {   /* ICRC   */
+                if (++tries == 2) {
+                    if (udma_down(u) == 0)
+                        tries = 0;          /* endet bei UDMA 0           */
+                    else
+                        bad = 2;
+                }
                 continue;
             }
+            if (rc != -1)
+                bad++;
+            else if ((i & 0x7F) == 0x04)    /* Befehl abgelehnt           */
+                bad = 2;
+            tries++;
+            if ((inp(u->ctl) & (ST_BSY | ST_DRQ)) || rc == -2)
+                if (reset_chan(c)) {
+                    r->status = DRV_ERR_IO;
+                    return;
+                }
+        }
+    }
+    tmo = c->sick ? TMO_SICK : TMO_RW;
+    for (tries = 0; tries < 3; tries++) {
+        i = 0;
+        if ((rc = issue(u, l, n, write ? 0x30 : 0x20)) != 0)    /* SECTORS */
+            report(u, write, l, 1, tries);
+        else if (!write) {
+            for (i = 0; i < n; i++) {           /* je Sektor auf DRQ warten */
+                if ((rc = wait_irq(u, ST_DRQ, ST_DRQ, tmo)) != 0)
+                    break;
+                c->done = 0;                    /* naechster kommt nach dem Lesen */
+                insw_far(b + R_DATA, MK_FP(r->buf_sel, r->buf_off + (i << 9)), 256);
+            }
+            if (rc)
+                report(u, write, l + i, 2, tries);
         } else {
             for (i = 0; i < n; i++) {           /* erster DRQ ohne Interrupt, */
-                if (i ? wait_irq(u, ST_DRQ, ST_DRQ, 300)    /* weitere je */
-                      : wait_status(b, ST_DRQ, ST_DRQ, 300))  /* Sektor  */
+                rc = i ? wait_irq(u, ST_DRQ, ST_DRQ, tmo)       /* weitere je */
+                       : wait_st(b, ST_DRQ, ST_DRQ, tmo, ERRBITS(u));  /* Sektor */
+                if (rc)
                     break;
-                chan[u->ch].done = 0;
+                c->done = 0;
                 outsw_far(b + R_DATA, r->buf_sel, r->buf_off + (i << 9), 256);
                 settle(u->ctl);
             }
-            if (i < n) {
+            if (rc)
                 report(u, write, l + i, 2, tries);
-                continue;
-            }
-            if (wait_irq(u, 0, 0, 300)) {       /* Platte hat geschrieben */
+            else if ((rc = wait_irq(u, 0, 0, tmo)) != 0)    /* geschrieben? */
                 report(u, write, l, 3, tries);
-                continue;
-            }
         }
-        r->status = DRV_OK;
-        return;
+        if (rc == 0) {
+            c->sick = 0;
+            r->status = DRV_OK;
+            if (bad >= 2 && u->dma == 3) {
+                u->dma = 0;                     /* mit PIO geht es        */
+                dputs("IDE.SYS: Busmaster-DMA aus, weiter mit PIO\n");
+            }
+            return;
+        }
+        /* haengt das Geraet (Frist um) oder steht es noch mitten in der
+           Uebertragung: Kanal zuruecksetzen; nach zwei Fristen aufgeben */
+        if (rc == -2 || (inp(u->ctl) & (ST_BSY | ST_DRQ)))
+            if (reset_chan(c))
+                break;
+        if (rc == -2 && ++late == 2)
+            break;
     }
+    if (late)
+        c->sick = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -1312,7 +1508,7 @@ static void cd_audio(struct drv_req __far *r)
 static void flush(void)
 {
     struct drv_req __far *r = REQ;
-    int i;
+    int i, rc;
     unsigned bad = 0;
     for (i = 0; i < nunit; i++) {
         if (unit[i].atapi || unit[i].old)
@@ -1321,13 +1517,18 @@ static void flush(void)
             bad |= 1U << i;
         outp(unit[i].base + R_DRIVE, (unsigned char)(0xA0 | unit[i].sel));
         settle(unit[i].ctl);
-        if (wait_idle(unit[i].base, 300))
+        if (wait_idle(unit[i].base, 300)) {
+            reset_chan(&chan[unit[i].ch]);
             continue;
+        }
+        chan[unit[i].ch].done = 0;
         outp(unit[i].base + R_CMD, 0xE7);
         settle(unit[i].ctl);
-        if (wait_idle(unit[i].base, 3000) == 0 &&
-            !(inp(unit[i].base + R_STATUS) & (ST_ERR | ST_DF)))
+        rc = wait_irq(&unit[i], 0, 0, chan[unit[i].ch].sick ? TMO_SICK : 6000);
+        if (rc == 0)                    /* bis 60 s: grosse Caches        */
             bad &= ~(1U << i);
+        else if (rc == -2)
+            reset_chan(&chan[unit[i].ch]);
     }
     r->lba = bad;                       /* welche Einheiten (drv.h)      */
     r->status = bad ? DRV_ERR_IO : DRV_OK;
@@ -1367,6 +1568,7 @@ static void power(int wake)
                 pci_wr(bm_loc, 0x40 + 4 * i, pm_tim[i], 4);
     if (cmd640 != 0xFFFF || cmd640_vl)
         cmd640_safe();
+    chip_fix();
     for (ch = 0; ch < nchan; ch++)
         if (chan[ch].cmd)
             for (i = 0; i < 3; i++)
@@ -1377,13 +1579,7 @@ static void power(int wake)
         settle(u->ctl);
         if (wait_idle(u->base, 1500))
             continue;
-        if (u->atapi)
-            continue;
-        if (u->chs || u->old)
-            set_geometry(u);
-        if (u->mode)
-            set_xfer(u, (unsigned char)(u->mode & 0x10 ? 0x40 + (u->mode & 0x0F)
-                                                       : 0x20 + u->mode - 1));
+        reinit_unit(u);
     }
     for (ch = 0; ch < nchan; ch++)
         if (chan[ch].units) {

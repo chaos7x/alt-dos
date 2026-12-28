@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/netlib.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ": Karte sendet nicht mehr, Neustart "
+msgstr ": card stopped sending, restart "

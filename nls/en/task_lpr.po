@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_lpr.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Rechner nicht gefunden"
+msgstr "Host not found"
+
+msgid "Kein Netz (TCPIP.SYS fehlt) oder kein Socket frei"
+msgstr "No network (TCPIP.SYS missing) or no free socket"
+
+msgid "Drucker lehnt die Verbindung ab"
+msgstr "Printer refuses the connection"
+
+msgid "Drucker antwortet nicht"
+msgstr "Printer not responding"
+
+msgid "Drucker nimmt keine Daten (Papier?)"
+msgstr "Printer accepts no data (paper?)"
+
+msgid "Verbindung abgebrochen"
+msgstr "Connection lost"
+
+msgid "LPD lehnt den Auftrag ab (Name der Schlange?)"
+msgstr "LPD rejects the job (queue name?)"
+
+msgid "LPD antwortet nicht"
+msgstr "LPD no response"
+
+msgid "Keine Antwort auf den IPP-Auftrag"
+msgstr "No reply to the IPP job"
+
+msgid "Drucker lehnt den Pfad ab (HTTP-Fehler)"
+msgstr "Printer rejects the path (HTTP error)"
+
+msgid "Drucker lehnt den IPP-Auftrag ab"
+msgstr "Printer rejects the IPP job"
+
+msgid "Der vorige Auftrag wartet noch"
+msgstr "Previous job still waiting"
+
+msgid "Spooldatei läßt sich nicht anlegen"
+msgstr "Cannot create the spool file"
+
+msgid "Platte voll"
+msgstr "Disk full"
+
+msgid "Datei nicht gefunden"
+msgstr "File not found"
+
+msgid "Die Warteschlange zeigt nur lpr:"
+msgstr "Only lpr: shows the queue"
+
+msgid "!Rechner nicht gefunden."
+msgstr "!Host not found."
+
+msgid "!Drucker ist schon umgeleitet."
+msgstr "!Printer already redirected."
+
+msgid "!Kein Platz für eine weitere Netzverbindung."
+msgstr "!No room for another connection."
+
+msgid ""
+"Druckt auf einem Netzwerkdrucker (TCP/IP).\r\n"
+"\r\n"
+"LPR Ziel [-J Titel] Datei ...\r\n"
+"LPR -S Rechner [-P Schlange] [-J Titel] Datei ...\r\n"
+"LPR -Q Ziel   zeigt die Warteschlange (nur lpr:)\r\n"
+"\r\n"
+"Ziel:  tcp://Rechner[:9100]           Daten roh an den Port\r\n"
+"       lpr://Rechner[:515]/Schlange   LPR/LPD\r\n"
+"       ipp://Rechner[:631]/ipp/print  IPP, unverschlüsselt\r\n"
+"\r\n"
+"Als Drucker für alle Programme: NET USE LPT2: tcp://Rechner\r\n"
+"Der Drucker muß die Daten verstehen (PCL, PostScript, Text).\r\n"
+msgstr ""
+"Prints on a network printer (TCP/IP).\r\n"
+"\r\n"
+"LPR target [-J title] file ...\r\n"
+"LPR -S host [-P queue] [-J title] file ...\r\n"
+"LPR -Q target   shows the queue (lpr: only)\r\n"
+"\r\n"
+"Target: tcp://host[:9100]           raw data to the port\r\n"
+"        lpr://host[:515]/queue      LPR/LPD\r\n"
+"        ipp://host[:631]/ipp/print  IPP, unencrypted\r\n"
+"\r\n"
+"As printer for all programs: NET USE LPT2: tcp://host\r\n"
+"The printer must know the data (PCL, PostScript, text).\r\n"

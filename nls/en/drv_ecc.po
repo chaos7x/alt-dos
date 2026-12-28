@@ -33,3 +33,15 @@ msgstr "errors are corrected\n"
 
 msgid "ECC-Speicher"
 msgstr "ECC memory"
+
+msgid "<3>ECC: Bank "
+msgstr "<3>ECC: bank "
+
+msgid " hat schon "
+msgstr " has seen "
+
+msgid " Fehler, Speicherriegel tauschen\n"
+msgstr " errors, replace memory module\n"
+
+msgid "Speicherfehler (ECC)"
+msgstr "Memory error (ECC)"

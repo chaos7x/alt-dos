@@ -136,7 +136,8 @@ static uint8_t ah_done(struct aha *c, struct scsi_req *q)
         q->asc = m->ccb.cdb[q->cdblen + 12];
         q->sensed = 1;
     } else
-        q->rc = code == 1 && !m->ccb.hstat && !m->ccb.tstat ? SCSI_OK : SCSI_FAIL;
+        q->rc = m->ccb.hstat ? SCSI_FAIL : m->ccb.tstat ? SCSI_RC(m->ccb.tstat) :
+                code == 1 ? SCSI_OK : SCSI_FAIL;
     return 1;
 }
 

@@ -36,6 +36,8 @@
 struct unit {
     unsigned short dev;                 /* Kennung von USBD, 0 = leer     */
     unsigned char  ein, eout, iface, lun, wp, chg, fresh;
+    unsigned char  badres;              /* meldet auch ohne Grund einen Rest */
+    unsigned char  slow;                /* antwortete nicht: kurze Frist  */
     unsigned long  blocks;
 };
 static struct unit un[NUNIT];
@@ -48,6 +50,7 @@ static unsigned msel;
 static unsigned long mphys;
 static unsigned long tag = 1;
 static unsigned char cdb[12];
+static unsigned tmo = 500;              /* Frist der Datenstufe in Takten */
 static unsigned char booting;
 static char line[100];
 
@@ -99,12 +102,13 @@ static int ctl(struct unit *u, unsigned rt, unsigned rq, unsigned val, unsigned 
     return ud(UD_XFER, 0, &q) == US_OK ? 0 : -1;
 }
 
-/* Bulk: in = 1 vom Geraet. 0 = ok (auch kurz), 1 = STALL, 2 = Fehler */
+/* Bulk: in = 1 vom Geraet. 0 = ok (auch kurz, q.actual), 1 = STALL,
+   2 = Fehler */
 static int bulk(struct unit *u, int in, unsigned long ph, unsigned len)
 {
     unsigned st;
     q_init(u, UT_BULK, in ? (u->ein | 0x80) : u->eout, ph, len);
-    q.timeout = 500;
+    q.timeout = tmo;
     st = ud(UD_XFER, 0, &q);
     return st == US_OK ? 0 : st == US_STALL ? 1 : 2;
 }
@@ -122,12 +126,16 @@ static void reset_rec(struct unit *u)
 }
 
 /* SCSI-Befehl cdb[0..n-1] ueber Bulk-Only. 0 = ok, 1 = CHECK CONDITION,
-   2 = Transportfehler */
+   2 = Transportfehler. Beim Lesen und Schreiben von Bloecken muessen alle
+   Bytes geflossen sein: beim Lesen zaehlt, was wirklich ankam, beim
+   Schreiben dazu der Rest, den das Geraet nennt. Den fuellen manche
+   Sticks mit Unsinn (Linux fuehrt 48 davon); wer es schon bei INQUIRY oder
+   READ CAPACITY tut, obwohl alles da ist, dem wird er nicht geglaubt */
 static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned len)
 {
     unsigned char __far *w = M(O_CBW);
     unsigned char __far *s = M(O_CSW);
-    unsigned i;
+    unsigned i, got = 0;
     int rc;
 
     if (!u->dev)
@@ -147,6 +155,7 @@ static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned l
     }
     if (len) {
         rc = bulk(u, in, ph, len);
+        got = q.actual;
         if (rc == 1)
             clear_halt(u, in);
         else if (rc) {
@@ -163,6 +172,14 @@ static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned l
     if (rc || rd32(s) != 0x53425355UL || rd32(s + 4) != tag || s[12] > 1) {
         reset_rec(u);
         return 2;
+    }
+    if (s[12] == 0 && len) {
+        i = s[8] | s[9] | s[10] | s[11];
+        if (cdb[0] == 0x28 || cdb[0] == 0x2A) {
+            if (got != len || (!in && i && !u->badres))
+                return 2;
+        } else if (i && got == len && (cdb[0] == 0x12 || cdb[0] == 0x25))
+            u->badres = 1;
     }
     return s[12];
 }
@@ -314,7 +331,7 @@ static unsigned cl(void __far *p)
     un[i].eout = (unsigned char)eo;
     un[i].iface = d->iface;
     un[i].lun = 0;
-    un[i].wp = 0;
+    un[i].wp = un[i].badres = un[i].slow = 0;
     un[i].blocks = 0;
     un[i].chg = 1;
     un[i].fresh = 1;
@@ -409,7 +426,7 @@ static void xfer(struct drv_req __far *r, int write)
     unsigned n = r->unit, cnt = r->count ? r->count : 1, k, sk;
     unsigned long l = r->lba, ph = r->buf_phys;
     struct unit *u;
-    int rc;
+    int rc = 0, rst = 0, bad = 0;
 
     if (n >= NUNIT) {
         r->status = DRV_ERR_IO;
@@ -428,15 +445,19 @@ static void xfer(struct drv_req __far *r, int write)
     }
     if (cnt > MAXN)
         cnt = MAXN;
-    for (k = 0; k < 3; k++) {
+    for (k = 0; k < 4; k++) {
         cdb_clr(write ? 0x2A : 0x28);
         cdb[2] = (unsigned char)(l >> 24);
         cdb[3] = (unsigned char)(l >> 16);
         cdb[4] = (unsigned char)(l >> 8);
         cdb[5] = (unsigned char)l;
         cdb[8] = (unsigned char)cnt;
+        tmo = u->slow ? 500 : 3000;     /* 30 s: billige Sticks raeumen
+                                           zwischendurch lange auf        */
         rc = scsi(u, 10, !write, ph, cnt << 9);
+        tmo = 500;
         if (rc == 0) {
+            u->slow = 0;
             r->status = DRV_OK;
             return;
         }
@@ -449,6 +470,12 @@ static void xfer(struct drv_req __far *r, int write)
         }
         if (rc == 1) {
             sk = sense(u);
+            if ((sk >> 8) == 1) {       /* selbst berichtigt: Daten gut   */
+                r->status = DRV_OK;
+                return;
+            }
+            if (rst && sk == 0x629)     /* unser eigener Reset            */
+                continue;
             if ((sk >> 8) == 6) {
                 u->chg = 1;
                 r->status = DRV_ERR_CHANGED;
@@ -462,8 +489,20 @@ static void xfer(struct drv_req __far *r, int write)
                 r->status = DRV_ERR_NOTREADY;
                 return;
             }
+        } else if (++bad == 2 && !rst) {    /* der Reset des Protokolls half
+                                           nicht: Anschluss zuruecksetzen */
+            rst = 1;
+            if (ud(UD_RESET, u->dev, 0) == 0)
+                delay(10);
+            if (!u->dev || u->fresh) {
+                u->chg = 1;
+                r->status = DRV_ERR_CHANGED;
+                return;
+            }
         }
     }
+    if (rc == 2)
+        u->slow = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -473,7 +512,10 @@ static unsigned flush_all(void)          /* -> Einheiten mit Fehler       */
     for (n = 0; n < NUNIT; n++)
         if (un[n].dev && !un[n].fresh) {
             cdb_clr(0x35);              /* SYNCHRONIZE CACHE (darf fehlen) */
-            if (scsi(&un[n], 10, 0, 0, 0) == 1) {
+            tmo = un[n].slow ? 500 : 3000;
+            k = scsi(&un[n], 10, 0, 0, 0);
+            tmo = 500;
+            if (k == 1) {
                 k = sense(&un[n]) >> 8; /* Medium, Geraet, Abbruch; ohne  */
                 if (k == 3 || k == 4 || k == 0x0B)  /* Antwort: manche     */
                     bad |= 1U << n;     /* Sticks vertragen ihn nicht     */

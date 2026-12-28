@@ -14,7 +14,7 @@
  * Anschluesse, IRQs), DosMemInfo, DosQFSInfo, DosDiskInfo, DosBusInfo,
  * DosDrvInfo, DosNet, DosProc, USBD.SYS (UQ_LIST), MouOpen. Ausnahme:
  * gebunden unter DOS (DOS-Box) fragt "Speicher" DOS, XMS und EMS selbst,
- * PCI-Geraete nennt das PCI-BIOS (INT 1Ah), Texte stehen im ROM, VESA INT 10h.
+ * PCI-Geraete nennt das PCI-BIOS (INT 1Ah), USB der Monitor (INT E0h 33h), Texte stehen im ROM, VESA INT 10h.
  */
 #include "../build/version.h"
 #include "fapi.h"
@@ -284,6 +284,19 @@ unsigned b_vesa(void __far *p);         /* 4Fh = ja                       */
 #pragma aux b_vesa = "mov ax,4F00h" "int 10h" \
     __parm [__es __di] __value [__ax] __modify [__bx __cx __dx __si];
 
+unsigned b_usb(unsigned i, void __far *p);      /* 0 = ok                 */
+#pragma aux b_usb = "mov ax,3300h" "int 0E0h" \
+    __parm [__bx] [__es __di] __value [__ax] __modify [__cx __dx __si];
+
+/* DOS-Box von AT-DOS? Vektor E0h zeigt dort auf "ARPL" im F000-Segment
+   (wie in_atbox im Stub); unter MS-DOS ist INT E0h niemandes Dienst */
+static int in_box(void)
+{
+    unsigned __far *v = (unsigned __far *)MK_FP(0, 0xE0 * 4);
+    return !si.kernel_kb && v[1] == 0xF000 &&
+           *(unsigned char __far *)MK_FP(v[1], v[0]) == 0x63;
+}
+
 /* Alle Busse absuchen: das PCI-BIOS der Box nennt nur Bus 0 als letzten,
    die AGP-Karte sitzt hinter einer Bruecke - deren Bus dazunehmen */
 static void pci_scan(void)
@@ -479,6 +492,8 @@ static struct usb_item *usb(unsigned i)
 {
     static struct fapi_devioctl io;
     static struct usb_item u;
+    if (!si.kernel_kb)                  /* DOS-Box: INT E0h 33h (v86.c)   */
+        return i < 60 && in_box() && b_usb(i, (void __far *)&u) == 0 ? &u : 0;
     scopy(io.name, "USBD.SYS", sizeof(io.name));
     io.fn = UQ_LIST;
     io.len = sizeof(u);
@@ -515,6 +530,7 @@ static void usb_lines(void)
         ap(v, u->cls == 9 ? "Hub" : u->cls == 8 ? "Massenspeicher (USBSTOR.SYS)" :
               u->cls == 3 && u->sub == 1 && u->proto == 1 ? "Tastatur (USBHID.SYS)" :
               u->cls == 3 && u->sub == 1 && u->proto == 2 ? "Maus (USBHID.SYS)\0" :
+              u->cls == 7 ? "Drucker (USBPRINT.SYS)" :
               u->owned ? "Seriell-Adapter (USBSER.SYS)" : "Ger\x84t");
         if (!u->owned)
             ap(v, ", ohne Treiber");

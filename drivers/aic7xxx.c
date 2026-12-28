@@ -27,6 +27,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#include "scsierr.h"
 #include "eisa.h"
 
 #define EV_AIC 1
@@ -201,6 +202,8 @@ static void eisa_setup(const char __far *a, int idopt)
                ax_rd(&card, AX_SCSICONF + 1) & 15 : k & 7;      /* 0 = nicht gesetzt  */
     if (!(k & 0x80))
         card.sx1 &= ~AX_STPWEN;                 /* Abschluss aus                   */
+    if (!(k & 0x20))
+        card.sx1 &= ~AX_ENSPCHK;                /* Paritaet im EISA-Setup aus      */
     if (irq && eisa_level(irq))
         card.hcb |= AX_IRQMS;
 }
@@ -220,6 +223,8 @@ static void init(void)
     r->status = DRV_ERR_NODEV;
     lin = r->base;
     aic_preset(&card);
+    if (has_opt(r->args, "/NOPAR"))
+        card.sx1 &= ~AX_ENSPCHK;
     card.host = 7;
     if ((a = has_opt(r->args, "/ID:") ? r->args : 0) != 0) {
         for (; *a && !(a[0] == ':' && a[-1] == 'D'); a++)
@@ -350,7 +355,7 @@ static void xfer(int write)
     struct drv_req __far *r = REQ;
     unsigned long l = r->lba;
     unsigned n = write || r->count == 0 ? 1 : r->count;
-    int tries, rc, spin = 0;
+    int tries, rc = 0, spin = 0, busy = 0;
     unsigned sk;
 
     if (r->unit >= nunits) {
@@ -374,13 +379,23 @@ static void xfer(int write)
         cdb[5] = (unsigned char)l;
         cdb[8] = (unsigned char)n;
         rc = run(target[r->unit], 10, r->buf_phys,
-                 (unsigned long)n << (bsz[r->unit] == 512 ? 9 : 11), 1000);
+                 (unsigned long)n << (bsz[r->unit] == 512 ? 9 : 11), SE_TMO(r->unit));
+        if (rc == SCSI_BUSY && se_busy(busy++)) {
+            tries--;
+            continue;
+        }
         if (rc == SCSI_OK) {
+            se_slow[r->unit] = 0;
             r->status = DRV_OK;
             return;
         }
         if (rc == SCSI_CHECK) {
             sk = req_sense(target[r->unit]);
+            if ((sk >> 8) == 1) {
+                se_recov(r->unit, sk, l);
+                r->status = DRV_OK;
+                return;
+            }
             if (rem[r->unit] && (sk >> 8) == 6) {   /* gewechselt: der Kernel  */
                 chg[r->unit] = 1;                   /* soll neu einhaengen     */
                 r->status = DRV_ERR_CHANGED;
@@ -399,6 +414,8 @@ static void xfer(int write)
             }
         }
     }
+    if (rc == SCSI_FAIL)
+        se_slow[r->unit] = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -483,7 +500,7 @@ static void eject(void)
     chg[u] = 1;
 }
 
-#define SYNC_RUN(u)   run(target[u], 10, 0, 0, 3000)
+#define SYNC_RUN(u)   run(target[u], 10, 0, 0, SE_FLUSH)
 #define SYNC_CHECK    SCSI_CHECK
 #define SYNC_SENSE(u) req_sense(target[u])
 #include "scsisync.h"

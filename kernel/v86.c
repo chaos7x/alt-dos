@@ -79,6 +79,7 @@ extern unsigned char bios_fdpt[32];
 #include "v86int.h"
 #include "../include/fapi_abi.h"
 #include "../include/vdd.h"
+#include "../include/usbddi.h"
 
 /* Je Falle gebraucht - direkt statt ueber Fern-Thunks (gleiches DS):
    auf dem 486 trappt jedes CLI/STI einer Box, tausende Male je Sekunde */
@@ -783,6 +784,14 @@ unsigned long __far v86_create(int t, unsigned kb)
     tk = rtc_ticks();
     scratch2_map(0x400, 0xFF);
     far_copy(SCRATCH, 0x400, SCRATCH2, 0, 0x100);
+    for (i = 0; i < 3; i++)                 /* USB- und Netzdrucker ohne  */
+        if (!*(unsigned __far *)MK_FP(SCRATCH, 0x408 + 2 * i) &&    /* Parallelanschluss: */
+            (ufs_lpt(i) || lptx_ok(i))) {   /* uebliche Adresse, VCOM.SYS */
+            *(unsigned __far *)MK_FP(SCRATCH, 0x408 + 2 * i) =      /* bildet sie nach  */
+                i == 0 ? 0x378 : i == 1 ? 0x278 : 0x3BC;
+            if (*(unsigned __far *)MK_FP(SCRATCH, 0x410) < 0xC000U)
+                *(unsigned __far *)MK_FP(SCRATCH, 0x410) += 0x4000;
+        }
     *(unsigned __far *)MK_FP(SCRATCH, 0x413) = kb;
     *(unsigned char __far *)MK_FP(SCRATCH, 0x449) = 3;
     *(unsigned __far *)MK_FP(SCRATCH, 0x44A) = COLS;
@@ -945,14 +954,13 @@ void __far v86_disk(int t, unsigned spt, unsigned heads, unsigned secs)
 
 /* Tastatur-Interrupt: ist die Vordergrund-Sitzung eine Box mit eigenem
    DOS (Startabbild)? Dann gehoert Strg+C dem DOS darin. */
-int __far v86_fgbox(void)
+int __far v86_fgbox(int s)              /* Tasten: auch Box im Fenster   */
 {
-    int t, s;
+    int t;
     for (t = 0; t < NBOX && (box_ses[t] < 0 || !(img_secs[t] || box_cm[t])); t++)
         ;
     if (t == NBOX)
         return 0;
-    s = kfg;                            /* Tasten: auch Box im Fenster   */
     for (t = 0; t < NBOX; t++)
         if (box_ses[t] == s && (img_secs[t] || box_cm[t]))
             return 1;
@@ -1805,7 +1813,7 @@ static void inject(struct v86_iret *r, int t)
         if (!pm_hooked(t, 9))
             kq_t[t] = kq_h[t];
     }
-    if (vec_def(9) && !pm_hooked(t, 9) && box_fg(t))
+    if (vec_def(9) && !pm_hooked(t, 9) && (box_fg(t) || vio_rkey(box_ses[t], 0) >= 0))
         kb_pump(t);                             /* wie das BIOS: Puffer 41Eh */
     if (!vec_def(9) && key_ready(t)) {
         key_t0[t] = get_ticks();
@@ -2307,6 +2315,16 @@ static unsigned kb_next(unsigned p)
     return p >= kb_hi() ? kb_lo() : p;
 }
 
+/* Taste fuer die Box: aus der Ferne (VW_KEY) oder von der Tastatur, wenn
+   sie die Tasten hat; -1 = keine */
+static int bkey(int t, int take)
+{
+    int k = vio_rkey(box_ses[t], take);
+    if (k < 0 && kfg == box_ses[t])
+        k = take ? kf_kbd_get() : kf_kbd_peek();
+    return k;
+}
+
 /* Getippte Tasten in den Puffer der Box legen, wie der INT 9 des BIOS -
    Programme lesen ihn auch direkt (Lotus Works INSTALL fragt nur INT 16h
    AH=02 und schaut in 41Ah/41Ch). INT 16h nimmt sie von dort (key). */
@@ -2314,7 +2332,6 @@ static void kb_pump(int t)
 {
     unsigned i;
     int k;
-    (void)t;
     for (;;) {
         i = rd16(BDA, 0x1C);
         if (i < kb_lo() || i >= kb_hi() || rd16(BDA, 0x1A) < kb_lo() ||
@@ -2322,9 +2339,9 @@ static void kb_pump(int t)
             wr16(BDA, 0x1A, kb_lo());           /* zerstoert: leeren      */
             wr16(BDA, 0x1C, i = kb_lo());
         }
-        if (kb_next(i) == rd16(BDA, 0x1A) || (k = kf_kbd_peek()) < 0)
+        if (kb_next(i) == rd16(BDA, 0x1A) || (k = bkey(t, 0)) < 0)
             return;
-        k = kf_kbd_get();
+        k = bkey(t, 1);
         if ((k & 0xFF) == 0xE0 && ((unsigned)k >> 8 < 0x47 || (unsigned)k >> 8 > 0x53))
             k = 0xE0;                           /* wie key()              */
         wr16(BDA, i, (unsigned)k);
@@ -2334,7 +2351,7 @@ static void kb_pump(int t)
 
 static long key(int t, int wait)       /* -1L: keine Taste (FFFFh ist eine) */
 {
-    int s = box_ses[t], k;
+    int k;
     unsigned h;
     for (;;) {
         h = rd16(BDA, 0x1A);
@@ -2344,14 +2361,12 @@ static long key(int t, int wait)       /* -1L: keine Taste (FFFFh ist eine) */
                 wr16(BDA, 0x1A, kb_next(h));
             return (long)(unsigned)k;
         }
-        if (kfg == s) {
-            k = wait ? kf_kbd_get() : kf_kbd_peek();
-            if (k >= 0 && (k & 0xFF) == 0xE0 && ((unsigned)k >> 8 < 0x47 ||
-                                                (unsigned)k >> 8 > 0x53))
+        k = bkey(t, wait != 0);
+        if (k >= 0) {
+            if ((k & 0xFF) == 0xE0 && ((unsigned)k >> 8 < 0x47 || (unsigned)k >> 8 > 0x53))
                 k = 0xE0;               /* Buchstabe E0h (852: Ó) wie Alt+224:
                                            AH = 0, sonst gilt er als graue Taste */
-            if (k >= 0)
-                return k;
+            return k;
         }
         if (!wait)
             return -1L;
@@ -2593,8 +2608,8 @@ static void svc(int n, struct v86_frame *f, int t)
         wr8(BDA, 0x96, (unsigned char)((rd8(BDA, 0x96) & ~2) | 0x10 |
                                        (vcur[t] == 0xE0 ? 2 : 0)));
         visr[t] &= ~2;                          /* wie das BIOS: Taste in */
-        if (box_fg(t))                          /* den Puffer 41Eh (Lotus */
-            kb_pump(t);                         /* Works INSTALL kettet)  */
+        kb_pump(t);                             /* den Puffer 41Eh (Lotus
+                                                   Works INSTALL kettet)  */
         break;
     case 0x0D:                                  /* IRQ 5/7 ohne Handler: */
         visr[t] &= ~0x20;                       /* quittieren            */
@@ -2971,6 +2986,20 @@ static void svc(int n, struct v86_frame *f, int t)
             for (i = 0; i <= n2; i++)           /* ES:DI, AX = Laenge    */
                 wr8((unsigned)f->r.es, DI + i, pf_buf[i]);
             AX = n2;
+        } else if (AH == 0x33) {                /* USB-Geraet BX (MSD):   */
+            static struct fapi_devioctl uq;     /* struct usb_item nach   */
+            static struct usb_item ui;          /* ES:DI, AX = 0; sonst   */
+            static const char un[] = "USBD.SYS";    /* AX = FAPI_ERR_*    */
+            for (i = 0; i < sizeof(un); i++)
+                uq.name[i] = un[i];
+            uq.fn = UQ_LIST;                    /* fest: eine Box erreicht */
+            uq.len = sizeof(ui);                /* so keinen anderen Treiber */
+            uq.buf = (unsigned)&ui;
+            ui.index = BX;
+            AX = kf_box_fapi(FAPI_DEVIOCTL, KDATA, (unsigned)&uq, 0, 0);
+            if (!AX)
+                for (i = 0; i < sizeof(ui); i++)
+                    wr8((unsigned)f->r.es, DI + i, ((unsigned char *)&ui)[i]);
         } else if (AH == 0x18)                  /* Hilfen an (BL Bits 0-2) */
             box_hk[t] = (unsigned char)((~BX & 15) | (BX & (HK_ADLIB | HK_HWT)) |
                                         (BX & 64 ? 0 : HK_NOSHR));

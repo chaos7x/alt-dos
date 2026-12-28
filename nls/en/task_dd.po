@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_dd.c, Englisch (docs/MEHRSPRACHIG.md)
+msgid ""
+"Kopiert blockweise, auch Disketten und Platten (wie dd von Linux).\r\n"
+"\r\n"
+"DD [if=Quelle] [of=Ziel] [bs=n] [count=n] [skip=n] [seek=n]\r\n"
+"   [conv=notrunc,noerror,sync] [status=none|progress] [-y]\r\n"
+"\r\n"
+"  Quelle, Ziel: Datei, Laufwerk (A:), ganze Platte (HD0, HD1 ...), NUL;\r\n"
+"         nur Quelle: ZERO (Nullen), RANDOM (Zufall)\r\n"
+"  bs     Blockgröße in Byte, auch 4K, 1M, 18b (b = 512), 63x512\r\n"
+"  count  so viele Blöcke     skip, seek  Blöcke in Quelle, Ziel überspringen\r\n"
+"  notrunc  Zieldatei nicht kürzen     noerror  Lesefehler: Nullen, weiter\r\n"
+"  sync   letzten Block mit Nullen füllen\r\n"
+"  -y     nicht nachfragen, bevor ein Laufwerk überschrieben wird\r\n"
+"\r\n"
+"Beispiele: DD if=A: of=DISK1.IMG     DD if=DISK1.IMG of=A:\r\n"
+"           DD if=HD0 of=MBR.BIN count=1\r\n"
+msgstr ""
+"Copies block by block, also floppies and disks (like dd on Linux).\r\n"
+"\r\n"
+"DD [if=source] [of=target] [bs=n] [count=n] [skip=n] [seek=n]\r\n"
+"   [conv=notrunc,noerror,sync] [status=none|progress] [-y]\r\n"
+"\r\n"
+"  source, target: file, drive (A:), whole disk (HD0, HD1 ...), NUL;\r\n"
+"         source only: ZERO (zeros), RANDOM\r\n"
+"  bs     block size in bytes, also 4K, 1M, 18b (b = 512), 63x512\r\n"
+"  count  this many blocks    skip, seek  skip blocks in source, target\r\n"
+"  notrunc  keep target file length    noerror  read error: zeros, go on\r\n"
+"  sync   fill last block with zeros\r\n"
+"  -y     do not ask before overwriting a drive\r\n"
+"\r\n"
+"Examples:  DD if=A: of=DISK1.IMG     DD if=DISK1.IMG of=A:\r\n"
+"           DD if=HD0 of=MBR.BIN count=1\r\n"
+
+msgid "keine Zahl: "
+msgstr "no number: "
+
+msgid "Zahl zu groß: "
+msgstr "too large: "
+
+msgid "kein solches Laufwerk: "
+msgstr "no such drive: "
+
+msgid "Netzlaufwerke haben keine Sektoren: "
+msgstr "network drives have no sectors: "
+
+msgid "kein Datenträger im Laufwerk "
+msgstr "no medium in drive "
+
+msgid "keine solche Platte: "
+msgstr "no such disk: "
+
+msgid "davon läuft AT-DOS, das wird nicht überschrieben: "
+msgstr "AT-DOS runs from it, not overwriting: "
+
+msgid "nur lesbar: "
+msgstr "read-only: "
+
+msgid "Alle Daten auf "
+msgstr "All data on "
+
+msgid " KB) werden überschrieben. Fortfahren (J/N)? "
+msgstr " KB) will be overwritten. Continue (Y/N)? "
+
+msgid "darauf sind noch Dateien offen: "
+msgstr "files are still open on it: "
+
+msgid "schreibgeschützt: "
+msgstr "write-protected: "
+
+msgid "läßt sich nicht öffnen: "
+msgstr "cannot open: "
+
+msgid "Lesefehler: "
+msgstr "Read error: "
+
+msgid "DD: Lesefehler, Sektor "
+msgstr "DD: read error, sector "
+
+msgid " mit Nullen gefüllt\r\n"
+msgstr " filled with zeros\r\n"
+
+msgid "Datenträger voll: "
+msgstr "disk full: "
+
+msgid "Schreibfehler: "
+msgstr "Write error: "
+
+msgid "Blöcke gelesen\r\n"
+msgstr "records in\r\n"
+
+msgid "Blöcke geschrieben\r\n"
+msgstr "records out\r\n"
+
+msgid " Byte kopiert, "
+msgstr " bytes copied, "
+
+msgid "unbekannt: "
+msgstr "unknown: "
+
+msgid "DD: unbekannt: "
+msgstr "DD: unknown: "
+
+msgid "Blockgröße ungültig"
+msgstr "bad block size"
+
+msgid "nur als Quelle: "
+msgstr "source only: "
+
+msgid "skip trifft keinen Sektoranfang: "
+msgstr "skip is not on a sector: "
+
+msgid "seek trifft keinen Sektoranfang: "
+msgstr "seek is not on a sector: "
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "
+
+msgid "skip hinter dem Ende: "
+msgstr "skip beyond the end: "
+
+msgid "kann nicht angelegt werden: "
+msgstr "cannot create: "
+
+msgid "seek zu groß für eine Datei"
+msgstr "seek too large for a file"
+
+msgid "--help"
+msgstr "--help"

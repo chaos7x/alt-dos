@@ -176,7 +176,7 @@ static int run(unsigned n, unsigned lim)
 {
     unsigned char __far *qh = MEM + O_ASYNC;
     unsigned long e, st, base = PH(O_TD);
-    unsigned t0 = ticks(), i, k;
+    unsigned t0 = ticks(), i, k, k0 = 0;
     int rc;
 
     wl(qh + 4, base);
@@ -211,9 +211,30 @@ static int run(unsigned n, unsigned lim)
             if (!irq_on)
                 intr_done(cc);          /* Dauerauftraege nebenher         */
         }
+        if (k != k0) {                  /* die Frist gilt ab dem letzten  */
+            k0 = k;                     /* Paket: langsame Drucker        */
+            t0 = ticks();
+        }
         if ((unsigned)(ticks() - t0) > lim) {
             rc = 4;
             break;
+        }
+    }
+    if (rc == 4) {
+        /* Zeit um (Drucker nimmt nichts mehr): anhalten, das laufende Paket
+           ausklingen lassen und erst dann zaehlen - es kann noch angekommen
+           sein, und der Rufer schickt den Rest spaeter noch einmal. Setzt der
+           Controller den QH dabei selbst weiter, noch einmal anhalten */
+        for (i = 0; i < 3; i++) {
+            wl(qh + 4, 1UL);
+            spin(2);
+            if (rd32(qh + 4) & 1)
+                break;
+        }
+        for (k = 0; k < n; k++) {
+            st = rd32(TDP(k) + 4);
+            if (st & (T_ACTIVE | T_ERRS))
+                break;
         }
     }
     if (rc) {
@@ -222,8 +243,6 @@ static int run(unsigned n, unsigned lim)
             st = rd32(TDP(i) + 4);
             wl(TDP(i) + 4, st & ~T_ACTIVE);
         }
-        if (rc == 4)
-            spin(1);                    /* laufendes Paket ausklingen     */
     }
     if (rc == 1)
         k++;                            /* das kurze Paket ist fertig     */

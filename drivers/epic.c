@@ -15,6 +15,7 @@
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
 #include "drvlib.h"
+#define NET_WATCH "EPIC"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -47,6 +48,7 @@ void outl(unsigned port, unsigned lo, unsigned hi);
 #define C_STARTRX  0x02
 #define C_TXQUEUED 0x04
 #define C_RXQUEUED 0x08
+#define C_TXUGO    0x80                 /* weiter nach Unterlauf           */
 
 #define I_RXDONE  0x0001
 #define I_RXFULL  0x0004
@@ -85,6 +87,8 @@ static unsigned long bphys;
 static unsigned rxcur, txhead, txtail, txn;
 static int ifc = -1;
 static unsigned irq_on, rxcon;
+static unsigned txcon = 0x79;           /* Halbduplex, Wiederholungen, Bit 0
+                                           senden, bevor alles da ist      */
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
@@ -153,7 +157,65 @@ static void e_irq(unsigned n)
             rx();
         if ((unsigned)s & (I_TXDONE | I_TXUNDER))
             reap();
+        if ((unsigned)s & I_TXUNDER) {  /* PCI-Bus zu langsam: ab jetzt   */
+            txcon = 0x78;               /* erst den ganzen Rahmen holen   */
+            outl(io + TXCON, txcon, 0);
+            outl(io + COMMAND, C_TXUGO, 0);
+        }
     }
+}
+
+/* Ringe leeren, Register setzen (nach dem Reset) */
+static void setup(void)
+{
+    struct desc __far *d;
+    unsigned i;
+
+    for (i = 0; i < NRX; i++) {
+        d = RD(i);
+        d->buf = bphys + O_RB + (unsigned)(i * BSZ);
+        d->next = bphys + O_RD + (unsigned)(((i + 1) % NRX) * 16);
+        d->blen = BSZ;
+        d->len = 0;
+        d->st = OWN;
+    }
+    for (i = 0; i < NTX; i++) {
+        d = TD(i);
+        d->buf = bphys + O_TB + (unsigned)(i * BSZ);
+        d->next = bphys + O_TD + (unsigned)(((i + 1) % NTX) * 16);
+        d->blen = 0;
+        d->len = d->st = 0;
+    }
+    rxcur = txhead = txtail = txn = 0;
+    wr32(PRCDAR, bphys + O_RD);
+    wr32(PTCDAR, bphys + O_TD);
+    for (i = 0; i < 4; i++)
+        outl(io + MC0 + i * 4, 0xFFFF, 0);
+    outl(io + RXCON, rxcon, 0);
+    outl(io + TXCON, txcon, 0);
+}
+
+static void go(void)                    /* Interrupts und Empfang an       */
+{
+    outl(io + INTSTAT, 0xFFFF, 7);
+    outl(io + INTMASK, irq_on ? I_ALL : 0, 0);
+    outl(io + GENCTL, irq_on ? 0x0412 : 0x0410, 0);
+    outl(io + COMMAND, C_STARTRX | C_RXQUEUED, 0);
+}
+
+static void restart(void)
+{
+    unsigned i, k;
+    outl(io + INTMASK, 0, 0);
+    outl(io + GENCTL, 0x4001, 0);       /* Software-Reset                  */
+    for (k = ticks(); (unsigned)(ticks() - k) < 2; )
+        ;
+    outl(io + INTMASK, 0, 0);
+    outl(io + TEST1, 0x0008, 0);
+    for (i = 0; i < 3; i++)             /* die MAC ist damit weg           */
+        outl(io + LAN0 + i * 4, reg.mac[2 * i] | (unsigned)reg.mac[2 * i + 1] << 8, 0);
+    setup();
+    go();
 }
 
 static unsigned e_send(void __far *v)
@@ -170,8 +232,11 @@ static unsigned e_send(void __far *v)
         reap();
     if (txn >= NTX) {
         irq_rest(f);
+        if (tx_stuck(1))
+            restart();
         return NS_FULL;
     }
+    (void)tx_stuck(0);
     i = txtail;
     b = MK_FP(bsel, O_TB + i * BSZ);
     fmove(b, MK_FP(p->sel, p->off), len);
@@ -236,7 +301,6 @@ static unsigned e_ctl(void __far *v)
 static void init(void)
 {
     struct drv_req __far *r = REQ;
-    struct desc __far *d;
     unsigned long v;
     unsigned i, k;
     char *p;
@@ -293,36 +357,12 @@ static void init(void)
     if (phy == 32)
         phy = 0;
 
-    for (i = 0; i < NRX; i++) {
-        d = RD(i);
-        d->buf = bphys + O_RB + (unsigned)(i * BSZ);
-        d->next = bphys + O_RD + (unsigned)(((i + 1) % NRX) * 16);
-        d->blen = BSZ;
-        d->len = 0;
-        d->st = OWN;
-    }
-    for (i = 0; i < NTX; i++) {
-        d = TD(i);
-        d->buf = bphys + O_TB + (unsigned)(i * BSZ);
-        d->next = bphys + O_TD + (unsigned)(((i + 1) % NTX) * 16);
-        d->blen = 0;
-        d->len = d->st = 0;
-    }
-    rxcur = txhead = txtail = txn = 0;
-    wr32(PRCDAR, bphys + O_RD);
-    wr32(PTCDAR, bphys + O_TD);
-    for (i = 0; i < 4; i++)
-        outl(io + MC0 + i * 4, 0xFFFF, 0);
     rxcon = has_opt(r->args, "/PROMISC") ? RX_VAL | RX_PROM : RX_VAL;
-    outl(io + RXCON, rxcon, 0);
-    outl(io + TXCON, 0x79, 0);          /* Halbduplex, Wiederholungen      */
+    setup();
 
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, e_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
-    outl(io + INTSTAT, 0xFFFF, 7);
-    outl(io + INTMASK, irq_on ? I_ALL : 0, 0);
-    outl(io + GENCTL, irq_on ? 0x0412 : 0x0410, 0);     /* Interrupts an   */
-    outl(io + COMMAND, C_STARTRX | C_RXQUEUED, 0);
+    go();
 
     reg.version = 1;
     reg.size = sizeof(reg);

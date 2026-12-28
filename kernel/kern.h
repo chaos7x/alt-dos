@@ -259,8 +259,8 @@ extern unsigned char pre_err;
 extern unsigned long boot_hidden, boot_serial;
 extern unsigned char boot_mufs;     /* Micro-FSD: 1 HPFS, 2 ext2/3, 3 exFAT, 4 CD */
 extern int npre;
-#define PRE_HI          0x7D00      /* Vorladebereich ab 7D000h (bis 24.12.2026
-                                       80000h, bis 27.12. 7C000h); build.sh prueft, dass der
+#define PRE_HI          0x7900      /* Vorladebereich ab 79000h (bis 24.12.2026
+                                       80000h, 27.12. 7C000h, 28.12. 7D000h); build.sh prueft, dass der
                                        Kernel samt BSS darunter endet     */
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */
@@ -430,6 +430,13 @@ void __far comx_drop(int d);
 int __far comx_ok(unsigned n);
 int __far comx_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
 unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set);
+/* lptreg.c (KTEXT5): LPT1-3 von Treibern (include/lptddi.h), n = 0..2 */
+unsigned __far lptx_reg(int d, unsigned dsel, unsigned bx, unsigned port);
+void __far lptx_drop(int d);
+int __far lptx_ok(unsigned n);
+int __far lptx_write(unsigned n, unsigned sel, unsigned off, unsigned len, int forever);
+void __far lptx_close(unsigned n);
+unsigned __far lptx_stat(unsigned n);
 unsigned __far comi_open(unsigned n);  /* COM1-4: comirq.c              */
 void __far comi_close(unsigned n);
 int __far comi_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
@@ -500,6 +507,7 @@ int __far k3_load(void);                    /* Box-Start: 0 = da, sonst EXEC_ERR
 void k3_poll(void);                         /* Scheduler (statt v86_poll) */
 void k3_key(unsigned sc);                   /* kbd_irq (statt v86_key)    */
 int  k3_fgbox(void);                        /* kbd.c (statt v86_fgbox)    */
+int  k3_boxses(int s);                      /* Box mit DOS in Sitzung s?  */
 int __far swap_pf(void);                /* Seitenfehler: 1 = eingelagert */
 int __far swap_need(int t, unsigned long lp);
 void __far swap_slot_free(unsigned long e);
@@ -599,6 +607,10 @@ unsigned __far vio_mou_ctl(int s, unsigned fn, unsigned v, unsigned y);
 unsigned __far vio_mou_delta(int s, int *dx, int *dy);    /* DOS-Box: Mickeys */
 void __far vio_mou_pos(int s, int row, int col);
 void __far vio_mou_close(int s, int t);
+int __far vio_rkey(int s, int take);                /* VW_KEY (6.9)     */
+int __far vio_rwait(int s, int add);                         /* VW_SNAP: Ausgabe warten */
+int __far vio_hosts(int s, int t);                  /* t ist der Wirt    */
+int __far vio_remote(int s);
 int __far vio_paste(int take);                       /* Konsolenmaus: einfuegen */
 unsigned long __far vio_buf_lin(int s);               /* VioGetBuf: Pufferbasis */
 void __far vio_showbuf(int s, unsigned a, unsigned b);
@@ -663,8 +675,8 @@ extern volatile unsigned char resched_req;  /* kernel.c                      */
 unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 extern unsigned char box_sec[512];
 void __far v86_disk(int t, unsigned spt, unsigned heads, unsigned secs);
-int __far v86_fgbox(void);              /* Vordergrund ist eine Box mit DOS */
-int __far ctrlc_key(void);              /* Vordergrund ignoriert Strg+C (GUI) */
+int __far v86_fgbox(int s);             /* Sitzung ist eine Box mit DOS */
+int __far ctrlc_key(int s);             /* Sitzung ignoriert Strg+C (GUI) */
 
 /* bus.c (KTEXT2): PCI und Belegungsliste */
 struct fapi_pcidev;

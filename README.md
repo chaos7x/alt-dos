@@ -5,12 +5,12 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.7.1** (fertig, zum Herunterladen,
-[was neu ist](docs/releases/6.7.md),
-[Korrekturen in 6.7.1](docs/releases/6.7.1.md)), für den 286 **5.7.1**
+Aktuelle Version: **6.8** (fertig, zum Herunterladen,
+[was neu ist](docs/releases/6.8.md)), für den 286 **5.7.1**
 ([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.7),
 [Korrekturen in 5.7.1](https://github.com/chaos7x/alt-dos/releases/tag/v5.7.1)).
-Die Arbeit an 6.8 hat begonnen.
+Geprüft ist AT-DOS in den Emulatoren 86Box und QEMU. Auf echten Rechnern
+bitte nur mit einer Datensicherung.
 
 ## Die Idee dahinter
 
@@ -60,7 +60,9 @@ Darüber hinaus:
   Gruppendateien von Windows 3.1 übernimmt.
 - **Netzwerk und Internet**: Dateien aus dem Internet laden, sichere
   Verbindungen (TLS, SSH, ab 6.8 auch als Terminal im Fenster), Zugriff auf Windows- und Samba-Freigaben, sogar
-  Anmeldung an einer Windows-Domäne.
+  Anmeldung an einer Windows-Domäne. Ab 6.9 lässt sich der DOS-Rechner auch
+  selbst über SSH erreichen: Dateien holen und bringen mit `scp` und `sftp`
+  von Mac oder Linux, dazu eine Eingabeaufforderung aus der Ferne.
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
   USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten,
   Soundkarten (Sound Blaster, ab 6.8 auch Gravis Ultrasound, Pro Audio
@@ -126,7 +128,7 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.7.1** ist die
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.8** ist die
 fertige Version, **v5.7.1** die für den 286 und **latest** der neueste
 Zwischenstand der nächsten Version (kann Fehler enthalten).
 
@@ -191,8 +193,9 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
-| **6.7** | 386 | **fertig, aktuelle Version**: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
-| 6.8 | 386 | in Arbeit: erste 32-Bit-Windows-Programme, FreeCell, WinImage und TechGraf laufen schon, auch als Objekt in Word; eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
+| 6.7 / 6.7.1 | 386 | fertig: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
+| **6.8** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
+| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP) |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

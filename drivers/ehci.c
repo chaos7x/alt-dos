@@ -274,8 +274,11 @@ static int run(unsigned n, unsigned lim, unsigned long w1, unsigned tog)
     async_off();
     for (i = 0; i < n; i++) {
         tk = rd32(TDP(i) + 8);
-        if (tk & Q_ACTIVE)
+        if (tk & Q_ACTIVE) {            /* nicht fertig: Stand im QH      */
+            if (rd32(q + 12) == PH(O_TD + (i << 6)))
+                xgot += td_len[i] - ((unsigned)(rd32(q + 24) >> 16) & 0x7FFF);
             break;
+        }
         k = (unsigned)(tk >> 16) & 0x7FFF;
         xgot += td_len[i] - k;
         if (tk & Q_HALTED) {

@@ -18,6 +18,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#include "scsierr.h"
 #ifndef CDA_MAX
 #define CDA_MAX     2048                /* 5.x                          */
 #endif
@@ -109,6 +110,7 @@ static char *identify(char *p)
 #pragma code_seg("_TEXT", "CODE")
 
 /* ---- SCSI-Befehl ausfuehren -------------------------------------------- */
+static unsigned scsi_tmo = 1000;        /* Frist des naechsten Befehls    */
 static unsigned last_sense;             /* Sense Key << 8 | ASC (Check Condition) */
 
 static int scsi_dir(unsigned id, unsigned len, unsigned long buf, unsigned cdblen,
@@ -125,7 +127,7 @@ static int scsi_dir(unsigned id, unsigned len, unsigned long buf, unsigned cdble
     for (i = 0; i < 12; i++)
         req.cdb[i] = cdb[i];
     ah_go(&card, &req);
-    if (wait_mbox(nunits ? 1000 : 300)) {   /* Laufwerk laeuft vielleicht an */
+    if (wait_mbox(nunits ? scsi_tmo : 300)) {   /* Laufwerk laeuft vielleicht an */
         reset();
         ah_setup(&card);
         delay(50);
@@ -194,6 +196,12 @@ static void init(void)
     }
 
     x5_info(&card.p);
+    if (!card.p.bl && card.p.board == 0x43) {
+        dputs("  AHA154X.SYS: AHA-1740 im Standardmodus arbeitet unzuverl\x84ssig:\n"
+              "  im EISA-Setup den erweiterten Modus w\x84hlen, dann AHA1740.SYS\n");
+        r->status = DRV_ERR_NODEV;
+        return;
+    }
     dma = card.p.dma;
     host = card.p.host & 7;
     for (k = 0; k < 8; k++)
@@ -333,7 +341,7 @@ static void xfer(int write)
     struct drv_req __far *r = REQ;
     unsigned long l = r->lba;
     unsigned n = r->count == 0 ? 1 : r->count;     /* WRITE auch, WMULTI */
-    int tries, rc, spin = 0;
+    int tries, rc = 0, spin = 0, busy = 0;
 
     if (r->unit >= DRV_MAXUNITS) {
         r->status = DRV_ERR_IO;
@@ -354,8 +362,19 @@ static void xfer(int write)
             return;
         }
         cdb[8] = (unsigned char)n;
+        scsi_tmo = SE_TMO(r->unit);
         rc = scsi_dir(target[r->unit], n * bsz[r->unit], r->buf_phys, 10, write ? SCSI_OUT : SCSI_IN);
+        scsi_tmo = 1000;
+        if (rc == SCSI_BUSY && se_busy(busy++)) {
+            tries--;
+            continue;
+        }
+        if (rc == SCSI_CHECK && (last_sense >> 8) == 1) {
+            se_recov(r->unit, last_sense, l);
+            rc = SCSI_OK;
+        }
         if (rc == SCSI_OK) {
+            se_slow[r->unit] = 0;
             r->status = DRV_OK;
             return;
         }
@@ -392,6 +411,8 @@ static void xfer(int write)
         if (!(rc == SCSI_CHECK && bsz[r->unit] != 512 && (tries == 0 || last_sense == 0x23A)))
             report(write, r->unit, l, rc, tries);
     }
+    if (rc == SCSI_FAIL)
+        se_slow[r->unit] = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -479,7 +500,7 @@ static void media(void)
 
 /* SYNCHRONIZE CACHE(10) an alle Platten; Platten ohne Cache lehnen den
    Befehl ab (Check Condition) - das ist kein Fehler */
-#define SYNC_RUN(u)   scsi_dir(target[u], 0, 0, 10, SCSI_NONE)
+#define SYNC_RUN(u)   (scsi_tmo = SE_FLUSH, scsi_dir(target[u], 0, 0, 10, SCSI_NONE))
 #define SYNC_CHECK    SCSI_CHECK
 #define SYNC_SENSE(u) last_sense
 #include "scsisync.h"
@@ -506,6 +527,7 @@ void strategy(void)
         break;
     case DRV_FLUSH:
         sync_units(r);
+        scsi_tmo = 1000;
         break;
     case DRV_MEDIA:
         media();

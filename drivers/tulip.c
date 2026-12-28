@@ -22,6 +22,7 @@
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
 #include "drvlib.h"
+#define NET_WATCH "TULIP"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -62,6 +63,8 @@ void outl(unsigned port, unsigned lo, unsigned hi);
 #define O_RB    512                     /* Empfangspuffer                  */
 #define O_TB    (O_RB + NRX * BSZ)
 #define BUFSZ   (O_TB + NTX * BSZ)      /* 37.376 Byte                     */
+
+#define I_ON    0x000180C1UL            /* CSR7: NIS, AIS, RU, RI, TI      */
 
 struct desc {
     unsigned st_lo, st_hi;              /* Status, Bit 31 OWN              */
@@ -171,6 +174,63 @@ static int tx_put(unsigned long ctl, unsigned long addr)
     return (int)i;
 }
 
+/* Ringe aufsetzen, Adressfilter laden, los -> 0 ok; Interrupts bleiben aus */
+static int start(void)
+{
+    struct desc __far *d;
+    unsigned char __far *s;
+    unsigned i, k;
+    int b;
+
+    wcsr(7, 0);
+    wcsr(6, 0);
+    wcsr(0, 1);                         /* Software-Reset                  */
+    for (k = ticks(); (unsigned)(ticks() - k) < 2; )
+        ;
+    wcsr(0, 0x00004800UL);              /* Cache-Ausrichtung 8, Burst 8    */
+    wcsr(7, 0);
+    for (i = 0; i < NRX; i++) {
+        d = RD(i);
+        d->b1 = bphys + O_RB + (unsigned)(i * BSZ);
+        d->b2 = 0;
+        d->ctl = BSZ | (i == NRX - 1 ? 0x02000000UL : 0);       /* RER     */
+        d->st_lo = 0;
+        d->st_hi = OWN_HI;
+    }
+    for (i = 0; i < NTX; i++) {
+        d = TD(i);
+        d->st_lo = d->st_hi = 0;
+        d->ctl = i == NTX - 1 ? 0x02000000UL : 0;
+    }
+    rxcur = txhead = txtail = txn = 0;
+    wcsr(3, bphys + O_RD);
+    wcsr(4, bphys + O_TD);
+
+    /* Setup-Rahmen: je Eintrag drei Langworte, Adresse in der unteren
+       Haelfte; Eintrag 0 eigene Adresse, 1 Rundruf, Rest wie 0 */
+    s = MK_FP(bsel, O_SET);
+    for (i = 0; i < 16; i++)
+        for (k = 0; k < 6; k++) {
+            s[i * 12 + (k >> 1) * 4 + (k & 1)] = i == 1 ? 0xFF : reg.mac[k];
+            s[i * 12 + (k >> 1) * 4 + 2 + (k & 1)] = 0;
+        }
+
+    /* SF (Bit 21), bei 21140/2114x dazu PS (18) und HBD (19) */
+    wcsr(6, ((unsigned long)(dev == 0x0009 || dev == 0x0019 ? 0x002C : 0x0020) << 16) | csr6);
+
+    k = irq_save();
+    b = tx_put(0x08000000UL | 192, bphys + O_SET);      /* SET, 192 Byte   */
+    irq_rest(k);
+    for (k = ticks(); b >= 0 && (TD(b)->st_hi & OWN_HI); )
+        if ((unsigned)(ticks() - k) > 50)
+            b = -1;
+    if (b < 0)
+        return -1;
+    reap();
+    wcsr(5, 0x1FFFFUL);
+    return 0;
+}
+
 static unsigned t_send(void __far *v)
 {
     struct net_pkt __far *p = v;
@@ -184,8 +244,13 @@ static unsigned t_send(void __far *v)
         reap();
     if (txn >= NTX) {
         irq_rest(f);
+        if (tx_stuck(1)) {
+            start();
+            wcsr(7, irq_on ? I_ON : 0);
+        }
         return NS_FULL;
     }
+    (void)tx_stuck(0);
     i = txtail;
     b = MK_FP(bsel, O_TB + i * BSZ);
     fmove(b, MK_FP(p->sel, p->off), len);
@@ -281,11 +346,8 @@ static unsigned sr_word(unsigned a)
 static void init(void)
 {
     struct drv_req __far *r = REQ;
-    struct desc __far *d;
-    unsigned char __far *s;
     unsigned long v;
     unsigned i, k;
-    int b;
     char *p;
 
     r->units = 0;
@@ -349,54 +411,17 @@ static void init(void)
         return;
     }
 
-    for (i = 0; i < NRX; i++) {
-        d = RD(i);
-        d->b1 = bphys + O_RB + (unsigned)(i * BSZ);
-        d->b2 = 0;
-        d->ctl = BSZ | (i == NRX - 1 ? 0x02000000UL : 0);       /* RER     */
-        d->st_lo = 0;
-        d->st_hi = OWN_HI;
-    }
-    for (i = 0; i < NTX; i++) {
-        d = TD(i);
-        d->st_lo = d->st_hi = 0;
-        d->ctl = i == NTX - 1 ? 0x02000000UL : 0;
-    }
-    rxcur = txhead = txtail = txn = 0;
-    wcsr(3, bphys + O_RD);
-    wcsr(4, bphys + O_TD);
-
-    /* Setup-Rahmen: je Eintrag drei Langworte, Adresse in der unteren
-       Haelfte; Eintrag 0 eigene Adresse, 1 Rundruf, Rest wie 0 */
-    s = MK_FP(bsel, O_SET);
-    for (i = 0; i < 16; i++)
-        for (k = 0; k < 6; k++) {
-            s[i * 12 + (k >> 1) * 4 + (k & 1)] = i == 1 ? 0xFF : reg.mac[k];
-            s[i * 12 + (k >> 1) * 4 + 2 + (k & 1)] = 0;
-        }
-
     csr6 = M_SR | M_ST | M_PM | (has_opt(r->args, "/PROMISC") ? M_PR : 0);
-    /* SF (Bit 21), bei 21140/2114x dazu PS (18) und HBD (19) */
-    wcsr(6, ((unsigned long)(dev == 0x0009 || dev == 0x0019 ? 0x002C : 0x0020) << 16) | csr6);
-
-    k = irq_save();
-    b = tx_put(0x08000000UL | 192, bphys + O_SET);      /* SET, 192 Byte   */
-    irq_rest(k);
-    for (k = ticks(); b >= 0 && (TD(b)->st_hi & OWN_HI); )
-        if ((unsigned)(ticks() - k) > 50)
-            b = -1;
-    if (b < 0) {
+    if (start()) {
         wcsr(6, 0);
         dputs("  TULIP.SYS: Karte nimmt den Adressfilter nicht an\n");
         return;
     }
-    reap();
 
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, t_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     wcsr(5, 0x1FFFFUL);
-    /* NIS, AIS, RU, RI, TI */
-    wcsr(7, irq_on ? 0x000180C1UL : 0);
+    wcsr(7, irq_on ? I_ON : 0);
 
     reg.version = 1;
     reg.size = sizeof(reg);

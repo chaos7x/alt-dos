@@ -33,3 +33,9 @@ msgstr "QEMU agent"
 
 msgid "Meldet dem Wirt (QEMU, Proxmox) die Adresse und fΣhrt auf Wunsch herunter."
 msgstr "Reports the address to the host (QEMU, Proxmox), shuts down on request."
+
+msgid "SSH-Server"
+msgstr "SSH server"
+
+msgid "Anmeldung und Dateien (SFTP) ⁿber das Netz. Vorher Benutzer anlegen: SSHD /USER Name."
+msgstr "Login and files (SFTP) over the network. Create a user first: SSHD /USER name."

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/net.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Speicher- oder PCI-Fehler (SERR)"
+msgstr "Memory or PCI error (SERR)"
+
+msgid "Fehler auf einer ISA-Karte (IOCHK)"
+msgstr "Error on an ISA card (IOCHK)"

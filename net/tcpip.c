@@ -94,6 +94,9 @@ static unsigned ipid = 1;
 static unsigned char txb[1536];
 static struct net_pkt tp;
 
+static void cap_put(int i, const void __far *f, unsigned len, unsigned dir);  /* sock.h */
+static int cap_s = -1;                  /* Socket des Mitschnitts        */
+
 static int eth_send(int i, unsigned len)
 {
     unsigned k, r;
@@ -103,8 +106,11 @@ static int eth_send(int i, unsigned len)
     tp.sel = getds();
     for (k = 0; k < 2000; k++) {        /* alle Puffer belegt: kurz warten */
         r = devhlp(DH_NETSEND, 0, (unsigned)&tp, 0);
-        if (r != NS_FULL)
+        if (r != NS_FULL) {
+            if (cap_s >= 0 && r == NS_OK)
+                cap_put(i, txb, len, CAP_OUT);
             return r == NS_OK ? 0 : -1;
+        }
     }
     return -1;
 }
@@ -987,6 +993,8 @@ static void frame_in(int i, fp f, unsigned len)
         return;                         /* eigener Rahmen zurueckgespiegelt
                                            (sonst haelt DAD die eigene NS
                                            fuer einen Widerspruch, RFC 7527) */
+    if (!(f[0] & 1) && !eq(f, nif[i].mac, 6))
+        return;                         /* Karte nimmt gerade alles an   */
     t = G16(f + 12);
     if (t == 0x0806)
         arp_in(i, f, len);
@@ -1044,6 +1052,8 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
     while (rtail != rhead) {
         unsigned char t = rtail;
         fp f = MK_FP(rsel, t * SLOT);
+        if (cap_s >= 0)
+            cap_put(rifc[t] & 0x7F, f, rlen[t], rifc[t] & RX_LO ? CAP_LO : CAP_IN);
         if (rifc[t] & RX_LO)            /* selbst gebaut: Kopf stimmt     */
             ip4_dispatch(rifc[t] & 0x7F, f, rlen[t], G16(f + 16));
         else

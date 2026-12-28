@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sshuser.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\rFür den Schlüssel bitte beliebige Tasten drücken ... "
+msgstr "\rPlease press random keys to create the key ... "
+
+msgid "Abgebrochen."
+msgstr "Cancelled."
+
+msgid "\rHostschlüssel wird angelegt ...                              \r\n"
+msgstr "\rCreating the host key ...                                 \r\n"
+
+msgid "Kann nicht schreiben: "
+msgstr "Cannot write: "
+
+msgid "Fingerabdruck dieses Rechners: "
+msgstr "Fingerprint of this computer: "
+
+msgid "Ungültiger Name (Buchstaben, Ziffern, - _ .): "
+msgstr "Invalid name (letters, digits, - _ .): "
+
+msgid "Dieser Rechner ist keiner Domäne beigetreten (DOMJOIN)."
+msgstr "This computer has not joined a domain (DOMJOIN)."
+
+msgid "Domänenkonto "
+msgstr "Dom. account "
+
+msgid " freigeschaltet.\r\n"
+msgstr " allowed.\r\n"
+
+msgid "Kennwort für "
+msgstr "Password of "
+
+msgid " (mindestens 8 Zeichen, leer = nur mit Schlüsseldatei)\r\n"
+msgstr " (at least 8 characters, empty = key file only)\r\n"
+
+msgid "Kennwort: "
+msgstr "Password: "
+
+msgid "Das Kennwort ist zu kurz."
+msgstr "Password too short."
+
+msgid "Noch einmal: "
+msgstr "Once more: "
+
+msgid "Die Kennwörter sind verschieden."
+msgstr "The passwords are different."
+
+msgid "Das Kennwort ist zu lang."
+msgstr "Password too long."
+
+msgid "Benutzer "
+msgstr "User "
+
+msgid " geändert.\r\n"
+msgstr " changed.\r\n"
+
+msgid " angelegt.\r\n"
+msgstr " created.\r\n"
+
+msgid "Ungültiger Name: "
+msgstr "Invalid name: "
+
+msgid "Diesen Benutzer gibt es nicht (SSHD /USER Name): "
+msgstr "There is no such user (SSHD /USER name): "
+
+msgid "Datei nicht gefunden: "
+msgstr "File not found: "
+
+msgid "Das ist kein öffentlicher Schlüssel (.pub) im Format von OpenSSH: "
+msgstr "This is not a public key (.pub) in OpenSSH format: "
+
+msgid "Schlüssel "
+msgstr "Key "
+
+msgid "  ist schon eingetragen.\r\n"
+msgstr "  is there already.\r\n"
+
+msgid "  eingetragen für "
+msgstr "  added for "
+
+msgid "Die Datei ist leer: "
+msgstr "The file is empty: "
+
+msgid "Noch kein Hostschlüssel (SSHD /USER legt ihn mit an).\r\n"
+msgstr "No host key yet (SSHD /USER creates it).\r\n"
+
+msgid "Dieser Rechner: "
+msgstr "This computer: "
+
+msgid "  (Domäne)\r\n"
+msgstr "  (domain)\r\n"
+
+msgid "  (nur mit Schlüsseldatei)\r\n"
+msgstr "  (key file only)\r\n"
+
+msgid "  (Kennwort)\r\n"
+msgstr "  (password)\r\n"
+
+msgid "Noch kein Benutzer. Anlegen: SSHD /USER Name\r\n"
+msgstr "No user yet. Create one: SSHD /USER name\r\n"
+
+msgid "Schlüssel von "
+msgstr "Key of "
+
+msgid "Diesen Benutzer gibt es nicht: "
+msgstr "There is no such user: "
+
+msgid " gelöscht.\r\n"
+msgstr " deleted.\r\n"
+
+msgid "Teil des SSH-Servers, siehe SSHD /?\r\n"
+msgstr "Part of the SSH server, see SSHD /?\r\n"
+

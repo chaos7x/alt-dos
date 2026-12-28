@@ -36,6 +36,7 @@ Plattentreiber deshalb zuerst mit einer zweiten Platte ausprobieren.
 | Grafikkarte mit 2D-Einheit | grafik | fapi_abi.h (Grafik-DDI) | sys |
 | Soundkarte, Maus, Tastatur | treiber | drv.h | sys |
 | serielle Anschlüsse | treiber | comddi.h | sys |
+| Druckeranschlüsse | treiber | lptddi.h | sys |
 | USB-Gerät | treiber | usbddi.h, usblib.h | sys, CPU = -3 |
 | Dateisystem | dateisys | ifsmod.h | ifs |
 | Drucker | drucker | pdi.h | pdr |
@@ -458,6 +459,21 @@ Nummer 51 · ab 6.8 · nicht auf 5.x · Auftrag
 Für die Suche nach einer Karte an mehreren Adressen: einblenden, prüfen,
 wieder ausblenden. Beim Entladen räumt der Kernel selbst auf.
 
+### DH_MEMERR
+
+Nummer 54 · ab 6.9 (`DRV_VERSION` 0109h) · nicht auf 5.x · Auftrag
+
+- `devhlp(DH_MEMERR, 0, einsprung, 0)`: der Treiber überwacht den Speicher
+  (`ECC.SYS`), Einsprung aus `fent()`, 0 meldet ab. Ergebnis 0, 1 = ein
+  anderer Treiber macht das schon.
+
+Bei einem NMI ruft der Kernel den Einsprung mit ES:BX auf Platz für 64
+Zeichen. Rückgabe 0: am Speicher liegt es nicht. Rückgabe 1: es wurden
+falsche Daten gelesen, der Grund steht als Text mit 0 am Ende dort. Der
+Kernel hält dann an und schreibt den Platten-Cache nicht mehr. Findet der
+Treiber den Fehler selbst, etwa im Nachlauf, löst er `INT 2` aus und
+antwortet auf die Rückfrage mit 1.
+
 ### DH_PCIFIND, DH_PCICLASS
 
 Nummern 14 und 15 · Auftrag
@@ -626,6 +642,18 @@ Nummer 49 · ab 6.7 · Auftrag und Nachlauf
 - `devhlp(DH_COMREG, 0, 0, anschluss)`: meldet ihn ab.
 
 Siehe „Serielle Anschlüsse“.
+
+### DH_LPTREG
+
+Nummer 53 · ab 6.9 · Auftrag und Nachlauf
+
+- `devhlp(DH_LPTREG, 0, reg, 0)`: meldet einen Drucker an (`struct
+  lpt_reg`). `want` = 0 nimmt den ersten Namen ohne Parallelanschluss,
+  1 bis 3 genau diesen. Ergebnis 0 = LPT1 bis 2 = LPT3, FFFFh = kein
+  Platz.
+- `devhlp(DH_LPTREG, 0, 0, anschluss)`: meldet ihn ab.
+
+Siehe „Druckeranschlüsse“.
 
 ### DH_VDDREG, DH_VDDSVC
 
@@ -812,7 +840,7 @@ unbekannten Befehlen 1.
 |---|---|
 | `NC_LINK` (1) | `result`: Bit 0 Verbindung, Bit 1 vollduplex, oberes Byte Mbit/10 |
 | `NC_MCAST` (2) | Empfangsliste: `len` / 6 Adressen bei `sel:off` |
-| `NC_PROMISC` (3) | `arg` = 1: alles empfangen, 0: aus |
+| `NC_PROMISC` (3) | `arg` = 1: alles empfangen, 0: aus. Boxen und Mitschnitt wollen es unabhängig voneinander; der Kernel führt Buch und ruft den Treiber nur beim Wechsel |
 | `NC_STATS` (4) | `struct net_stats` nach `sel:off` |
 | `NC_POLL` (5) | Karte ohne Interrupt: jetzt abholen |
 
@@ -922,6 +950,28 @@ einem anderen schläft, `CS_BUSY` melden.
 
 DOS-Boxen sehen diese Anschlüsse nicht, weil es keine Ports gibt.
 
+## Druckeranschlüsse
+
+Parallelanschlüsse bedient der Kernel. Ein Treiber mit eigenen Druckern
+(USB) meldet jeden mit `DH_LPTREG` an, Header `lptddi.h`. Der Einsprung
+`io_off` bekommt eine `struct lpt_io`:
+
+| Befehl | Aufgabe |
+|---|---|
+| `LM_WRITE` (1) | nehmen, was gerade geht, höchstens `len` Byte ab `sel:off`, `count` setzen |
+| `LM_STAT` (2) | `stat` setzen: Bit 3 kein Fehler, 4 angewählt, 5 kein Papier, 7 nimmt Daten |
+| `LM_CLOSE` (3) | ein Programm ist fertig: Gesammeltes hinausgeben |
+
+Ergebnis `LS_OK`, `LS_BAD` (unbekannter Befehl), `LS_BUSY` (gleich
+nochmal), `LS_GONE` (abgezogen) oder `LS_OFFLINE` (Papier fehlt, Fehler
+am Gerät: der Kernel gibt gleich auf). Gewartet wird im Kernel: 0 Bytes
+sind keine Störung, erst nach 30 s ohne Fortschritt meldet er dem Programm
+einen Fehler. Was der Treiber mit `count` annimmt, muss er auch drucken;
+er darf es puffern.
+
+DOS-Boxen drucken über diese Anschlüsse wie über einen Parallelanschluss,
+wenn der Drucker beim Start der Box schon da ist.
+
 ## USB
 
 Drei Schichten: Host-Treiber (UHCI, OHCI, EHCI), der USB-Kern USBD.SYS
@@ -958,6 +1008,7 @@ usb_call`.
 | `HC_CANCEL` (2) | an den Host-Treiber: Dauerauftrag beenden |
 | `HC_PORT` (3) | an den Host-Treiber: Anschluss abfragen, zurücksetzen (`PO_*`, `UP_*`) |
 | `HC_POLL` (4) | an den Host-Treiber: ohne Interrupt nachsehen |
+| `UD_RESET` (10) | Anschluss zurücksetzen, Adresse und Konfiguration neu setzen; die Kennung bleibt (6.9) |
 
 `UT_CTRL` und `UT_BULK` sind synchron: der Aufruf kehrt zurück, wenn die
 Daten da sind. Er schläft; aus dem Nachlauf deshalb `UF_NOSLEEP` setzen

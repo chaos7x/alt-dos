@@ -13,6 +13,7 @@
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
 #include "drvlib.h"
+#define NET_WATCH "E100"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -27,7 +28,7 @@ void irq_rest(unsigned f);
 #define NRX      16                     /* Empfangsbloecke                 */
 
 static struct e100 card;
-static unsigned irq, ploc, dev, bsel;
+static unsigned irq, ploc, dev, bsel, rev;
 static int ifc = -1;
 static unsigned irq_on;
 static struct net_reg reg;
@@ -57,6 +58,39 @@ static void card_irq(unsigned n)
         e100_poll(&card);
 }
 
+static unsigned char awake = 1;
+
+static int card_reset(void)             /* Start, DRV_RESUME -> 0 ok      */
+{
+    unsigned k = ticks(), n;
+    e100_reset(&card);
+    while ((unsigned)(ticks() - k) < 2)
+        ;
+    while ((n = e100_step(&card)) == E100_WAIT)
+        if ((unsigned)(ticks() - k) > 100)
+            return E100_FAIL;
+    return n;
+}
+
+static int restart(void)
+{
+    int e = card_reset();
+    awake = 1;
+    if (irq_on)
+        e100_unmask(&card);
+    return e;
+}
+
+static unsigned poll(void __far *v)     /* 82557: alle zwei Sekunden      */
+{
+    unsigned f = irq_save();
+    (void)v;
+    if (awake)
+        e100_mcast(&card);
+    irq_rest(f);
+    return 0;
+}
+
 static unsigned card_send(void __far *v)
 {
     struct net_pkt __far *p = v;
@@ -71,6 +105,10 @@ static unsigned card_send(void __far *v)
         e100_send(&card, p->len);
     }
     irq_rest(f);
+    if (tx_stuck(!t)) {
+        e100_stop(&card);
+        restart();
+    }
     return t ? NS_OK : NS_FULL;
 }
 
@@ -105,18 +143,6 @@ static unsigned card_ctl(void __far *v)
     return 1;
 }
 
-static int card_reset(void)             /* Start, DRV_RESUME -> 0 ok      */
-{
-    unsigned k = ticks(), n;
-    e100_reset(&card);
-    while ((unsigned)(ticks() - k) < 2)
-        ;
-    while ((n = e100_step(&card)) == E100_WAIT)
-        if ((unsigned)(ticks() - k) > 100)
-            return E100_FAIL;
-    return n;
-}
-
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static const unsigned ids[] = {
     0x1229, 0x1209, 0x1029, 0x1030, 0x1031, 0x1032, 0x1033, 0x1034,
@@ -130,7 +156,7 @@ static void init(void)
 {
     struct drv_req __far *r = REQ;
     unsigned long v;
-    unsigned i, k, rev;
+    unsigned i, k;
     char *p;
 
     r->units = 0;
@@ -203,6 +229,8 @@ static void init(void)
         return;
     }
 
+    if (rev < 4 && dev == 0x1229)
+        devhlp(DH_POLL, 0, fent(2, poll), 200);
     p = scat(line, "  i");
     p = scat(p, dev == 0x1209 ? "82559ER" : dev != 0x1229 ? "82562 (ICH)" :
                 rev < 4 ? "82557" : rev < 6 ? "82558" : rev < 12 ? "82559" :
@@ -246,14 +274,15 @@ void strategy(void)
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Karte anhalten      */
     case DRV_SUSPEND:                   /* APM: Schlaf (6.6)               */
+        awake = 0;
+        if (r->cmd == DRV_DEINIT && rev < 4)
+            devhlp(DH_POLL, 0, 0, 0);
         e100_stop(&card);
         r->status = DRV_OK;
         break;
     case DRV_RESUME:                    /* wie beim Start                  */
         pci_wr(ploc, 0x04, (unsigned)pci_rd(ploc, 0x04) | 0x0005, 2);
-        r->status = card_reset() ? DRV_ERR_IO : DRV_OK;
-        if (irq_on)
-            e100_unmask(&card);
+        r->status = restart() ? DRV_ERR_IO : DRV_OK;
         break;
     default:
         r->status = DRV_ERR_CMD;

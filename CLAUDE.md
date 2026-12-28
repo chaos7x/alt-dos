@@ -45,7 +45,14 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.7.1 fertig (Zweig `6.7`, Release `v6.7.1`), Weiterarbeit auf `main` (6.8, Titel/VER seit 25.12.2026 „6.8“, `FAPI_VERSION` 0650h)
+## Aktueller Stand: AT-DOS 6.8 fertig (Zweig `6.8`, Release `v6.8`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
+
+**6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
+freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**, ein Push
+dorthin baut das Release `v6.8` (neueste) neu. Korrekturen daher auf `main`
+sammeln und erst auf Wort des Nutzers als 6.8.1 mit Testfassung per
+`cherry-pick -x` auf `6.8`. Geprüft nur in 86Box und QEMU, das steht so im
+Release-Text (`docs/releases/6.8.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -66,9 +73,10 @@ seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
-auf `6.7` baut das Release `v6.7.1` (neueste) neu, `v6.7` bleibt stehen.
+auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
+in build.yml `--latest=false` eintragen, neueste ist `v6.8`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
-als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues (6.8) kommt nur auf `main`. `v6.6.2` ist
+als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
 `--latest=false` eintragen (`docs/VERSIONEN.md`).
 
@@ -153,7 +161,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
   erhalten – `5.x` baut ohne. 32-Bit-Code in den Rechenkernen unter
   `#ifdef CPU386` (C-Fassung im `#else` für `5.x`): `apps/crypt386.asm`
   (SHA-256, fe_mul, Montgomery, AES, GHASH), `apps/sha5386.asm`
-  (SHA-512, eigenes BSS), `apps/arc386.asm` (CRC-32, LZMA-Bit), 09./
+  (SHA-512, eigenes BSS), `apps/arc386.asm` (CRC-32, LZMA-Bit), `apps/sha1386.asm` (SHA-1, 27.12.), 09./
   10.12.2026, `docs/KERNEL.md`. DGROUP von SFTP (65.207 Byte) und
   Diskette 1 sind knapp – Kerne klein halten, keine großen Tabellen.
 - `start.asm` prüft ganz am Anfang mit 8086-Befehlen auf einen 386
@@ -161,7 +169,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 - Version: nur aus der Datei `VERSION` (siehe oben), nie fest schreiben.
 - Diskettenbootsektor liest so viele Sektoren, wie `ATDOS.SYS` groß ist
   (Dateigröße aus dem Verzeichniseintrag; vorher fest 160 = 80 KB) –
-  `ATDOS.SYS` wird nicht mehr aufgefüllt, Grenze in build.sh 432 KB
+  `ATDOS.SYS` wird nicht mehr aufgefüllt, Grenze in build.sh 416 KB
   (Laden ab 10000h, darüber Real-Mode-Reste/EBDA).
 - **Präemptiv seit Phase 2 Schritt 1** (nur aus Ring 3, siehe unten), **FAPI einziger Weg zur
   Hardware**, **IFS** wie bisher.
@@ -900,8 +908,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Korrekturen dort auf alle drei Zweige übernehmen.
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
-  Der Vorladebereich beginnt seitdem bei 7D000h (`PRE_HI`), `ATDOS.SYS`
-  höchstens 432 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
+  Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
+  höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
   (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
@@ -1023,7 +1031,10 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `DH_IDCREG`/`DH_ATTACHDD`, Nachlauf `DH_POLL`, `DH_KBDEVENT`; neue
   USB-Treiber nur über `include/usbddi.h`, `docs/USB.md`), USB-seriell
   `USBSER.SYS` (FTDI) als COM5–9 über die Seriell-DDI 1.0 (`DH_COMREG`,
-  `include/comddi.h`, `kernel/comreg.c`, 23.12.2026); offen Split
+  `include/comddi.h`, `kernel/comreg.c`, 23.12.2026), Drucker `USBPRINT.SYS`
+  als LPT1–3 über die Drucker-DDI 1.0 (`DH_LPTREG`, `include/lptddi.h`,
+  `kernel/lptreg.c`, 6.9, 28.12.2026; Netzwerkdrucker `LPR.EXE`,
+  `docs/NETZWERK.md`); offen Split
   hinter USB-2.0-Hubs, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
@@ -1175,12 +1186,13 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
-| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), IDC zwischen Treibern, Grenzen, Prüfung |
+| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |
 | `docs/DOSBOX.md` | V86, DPMI, XMS/EMS, virtuelle VGA/SB/MPU/AWE, Maus, Spiele, MS-DOS-Abbilder, PIF-Dateien/PIFEDIT und `BOXINI=` (Schlüssel der DOSBOX.INI je Start, 6.8) |
 | `docs/DOSKERN.md` | eigener Box-Kern ATDOSCM.SYS, Windows 3.1 Weg B |
+| `docs/SSH-SERVER.md` | SSH-Server `SSHD` (6.9, nur 6.x): SFTP, Kommandozeile, Anmeldung über eigene Liste, Schlüsseldatei oder Domäne, Bremse, Aufbau, Prüfung |
 | `docs/NETBIOS-BOX.md` | NetBIOS (INT 5Ch) in der DOS-Box über NBT: Wege, Dienst + Box-Modul, Stufen N2a–N2e (Weg A freigegeben 21.12.2026, N2a `VNETBIOS.SYS` und N2b Kernelbrücke `FAPI_NBQ` + Dienst `NETBIOS.EXE` (Namensdienst) N2c Datagramme und N2d Sitzungen + POST umgesetzt, N2e Win16 `NetBIOSCall` über `gui/netbios.c` und das gemeinsame Segment `include/nbw.h`; `NetBios*` für FAPI/OS/2 über den Kern `include/nbwcli.h`/`nbapi.h`, `apps/nbapi.c`, NETAPI.DLL) |
 | `docs/BOX-BIOS.md` | BIOSCMP, CheckIt, BIOS-Liste |
 | `docs/VDD.md` | Box-Module |

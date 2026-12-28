@@ -23,6 +23,30 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+AT-DOS 6.9 (seit 28.12.2026 auf `main`, nach der Freigabe der 6.8):
+`VERSION` auf `main` steht auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
+Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
+`cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
+Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
+Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
+bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
+meldet“, `docs/NETZWERK.md` „Wenn eine Karte nicht mehr sendet“).
+Dazu Paket H: meldet der Chipsatz einen Speicherfehler, den ECC nicht
+berichtigen kann, hält das System an, bevor falsche Daten auf die Platte
+kommen (`docs/TREIBER.md` „ECC-Speicher“).
+
+AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
+freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI
+das Release `v6.8` (neueste); `v6.7.1` seitdem mit `--latest=false`. Eine
+eigene Testfassung gab es nicht, geprüft wurde `latest`. Quellen wie Build
+2911 (9246b4d9), danach nur CI, Doku und die dritte `@FEST`-Zeile in
+`gui/native.txt`. Prüfungen: „Betatest der 6.8“ weiter unten; der Nutzer hat
+Setup-CD, USB-Tastatur, MSD und SSH mit Build 2900 selbst ausprobiert (86Box,
+P3B-F). Im Release-Text steht auf seinen Wunsch, dass nur in 86Box und QEMU
+geprüft wurde und echte Rechner eine Datensicherung brauchen. Auf dem Zweig
+`6.7` steht in build.yml noch `--latest`: dort vor dem nächsten Push ändern,
+sonst wird `v6.7.1` wieder die neueste. Text: `docs/releases/6.8.md`.
+
 AT-DOS 6.8 (seit 25.12.2026 auf `main`, Entscheidung des Nutzers: 6.7 und
 5.7 sind eingefroren): `VERSION` auf `main` steht auf 6.8 (`FAPI_VERSION`
 0650h, OEM „ATDOS6.8“). Fehlerbehebungen für 6.7 weiter auf `main` und per

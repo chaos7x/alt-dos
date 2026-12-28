@@ -45,4 +45,43 @@ void fmove(void __far *d, const void __far *s, unsigned n);
     "rep movsw" "adc cx,cx" "rep movsb" "pop ds" \
     __parm [__es __di] [__dx __si] [__cx] __modify [__ax __cx __si __di];
 
+/* Sendeueberwachung (6.9): NET_WATCH vor diesem Kopf definieren und beim
+   Senden rufen, full = kein Puffer frei. Bleibt es 3 s dabei, obwohl der
+   Aufrufer es weiter versucht, steht der Sender: 1 = Karte neu starten.
+   Zwischen zwei Versuchen kann viel Zeit liegen - auch dann ist die Karte
+   haengen geblieben, sonst haette sie die Puffer laengst geleert. Nie mit
+   gesperrten Interrupts, der Neustart wartet auf den Takt */
+#ifdef NET_WATCH
+unsigned tx_if(void);
+#pragma aux tx_if = "pushf" "pop ax" "and ax,200h" __value [__ax];
+static unsigned tx_at, tx_n;
+static unsigned char tx_wait;
+static char tx_msg[64];
+
+static unsigned tx_stuck(unsigned full)
+{
+    char *p;
+    if (!full) {
+        tx_wait = 0;
+        return 0;
+    }
+    if (!tx_wait) {
+        tx_wait = 1;
+        tx_at = ticks();
+        return 0;
+    }
+    if ((unsigned)(ticks() - tx_at) < 300 || !tx_if())
+        return 0;
+    tx_wait = 0;
+    tx_n++;
+    if (!(tx_n & (tx_n - 1))) {         /* der 1., 2., 4. ... ins DMESG   */
+        p = scat(tx_msg, "<4>" NET_WATCH ": Karte sendet nicht mehr, Neustart ");
+        p = udec(p, tx_n);
+        p = scat(p, "\n");
+        devhlp(DH_KLOG, 0, (unsigned)tx_msg, (unsigned)(p - tx_msg));
+    }
+    return 1;
+}
+#endif
+
 #endif

@@ -61,7 +61,9 @@
 #define SCSIRSTI  0x20
 #define PHASEMIS  0x10
 #define BUSFREE   0x08
+#define SCSIPERR  0x04
 #define REQINIT   0x01
+#define ENSPCHK   0x20                  /* SXFRCTL1: Paritaet pruefen     */
 #define SEMPTY    0x10                  /* SSTAT2: SCSI-FIFO leer         */
 #define D_ENDMA   0x80                  /* DMACNTRL0                      */
 #define D_8BIT    0x40
@@ -76,6 +78,7 @@
 #define PH_ST     0xC0
 #define PH_MI     0xE0
 
+static unsigned char par = ENSPCHK, perr;
 static unsigned io, irq;
 static volatile unsigned char done, armed;
 static unsigned char irq_on;
@@ -138,7 +141,7 @@ static void chip_init(void)
 {
     OUT(SCSISEQ, 0);
     OUT(SXFRCTL0, X_CH1 | X_CLRCNT | X_CLRCH1);
-    OUT(SXFRCTL1, 0);
+    OUT(SXFRCTL1, par);
     OUT(SCSISIG, 0);
     OUT(SCSIRATE, 0);                   /* asynchron                      */
     OUT(SIMODE0, 0);
@@ -248,17 +251,17 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
     OUT(SSTAT0, 0x7D);
     OUT(SSTAT1, 0xEF);
     OUT(SCSIID, (host << 4) | id);
-    OUT(SXFRCTL1, ENSTIMER);
+    OUT(SXFRCTL1, par | ENSTIMER);
     OUT(SCSISEQ, ENSELO | ENAUTOATNO);
     if (wait_for(SELDO, SELTO | SCSIRSTI))
         goto hang;
     if (!(IN(SSTAT0) & SELDO)) {
         OUT(SCSISEQ, 0);
-        OUT(SXFRCTL1, 0);
+        OUT(SXFRCTL1, par);
         OUT(SSTAT1, SELTO);
         return IN(SSTAT1) & SCSIRSTI ? SCSI_FAIL : SCSI_NODEV;
     }
-    OUT(SXFRCTL1, 0);
+    OUT(SXFRCTL1, par);
     OUT(SCSISEQ, 0);
     OUT(SSTAT1, SELTO | BUSFREE);       /* BUSFREE steht noch von vorher  */
     OUT(SSTAT0, SELDO);
@@ -304,11 +307,12 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
         case PH_MI:
             m = IN(SCSIDAT);
             if (m == 0) {               /* COMMAND COMPLETE               */
+                perr = IN(SSTAT1) & SCSIPERR;   /* Paritaet, /NOPAR: nie  */
                 if (wait_for(0, BUSFREE | SCSIRSTI))
                     goto hang;
                 OUT(SXFRCTL0, X_CH1);
                 OUT(SCSISIG, 0);
-                return st == 0 ? SCSI_OK : st == 2 ? SCSI_CHECK : SCSI_FAIL;
+                return perr || (st == 0 && left && SCSI_FULL(cdb[0])) ? SCSI_FAIL : SCSI_RC(st);
             }
             break;                      /* andere uebergehen              */
         default:
@@ -383,6 +387,8 @@ static void init(void)
 
     p = scat(line, "  Adaptec AIC-6360 an Port ");
     p = hex(p, io, 3);
+    if (has_opt(a, "/NOPAR"))
+        par = 0;
     k = has_opt(a, "/NOIRQ") ? 2 : set_irq(irq, aic_irq) ? 1 : 0;
     irq_on = k == 0;
     sl_banner(p, irq, k);

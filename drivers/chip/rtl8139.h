@@ -40,6 +40,7 @@ struct rtl {
     /* intern */
     uint16_t pos, step;                 /* Lesestelle im Ring, Schritt    */
     uint8_t  busy, cur;                 /* Sendepuffer: Bits, naechster   */
+    uint8_t  all;                       /* promisc, wie es die Karte hat  */
 };
 
 /* Register */
@@ -58,6 +59,9 @@ struct rtl {
 #define RT_CONFIG1  0x52
 #define RT_MSR      0x58
 #define RT_BMCR     0x62
+
+#define RTT_VAL     0x03000600UL
+#define RTT_CLRABT  0x00000001UL
 
 #define RTC_RST     0x10
 #define RTC_RE      0x08
@@ -95,15 +99,11 @@ static uint8_t rtl_mac(struct rtl *c, uint16_t i)
     return hw_rd8(c->io, RT_IDR0 + i);
 }
 
-static void rtl_mode(struct rtl *c)     /* promisc und mar[] uebernehmen  */
+static void rtl_filter(struct rtl *c)   /* mar[] an die Karte             */
 {
     uint16_t i;
     for (i = 0; i < 8; i++)
         hw_wr8(c->io, RT_MAR0 + i, c->mar[i]);
-    /* Rundruf, Mehrfach, eigene; WRAP; DMA unbegrenzt, keine Schwelle;
-       Ringgroesse in Bit 11/12 */
-    hw_wr32(c->io, RT_RCR, (uint32_t)(0xE78E | (c->promisc ? 1 : 0) |
-            (c->rxk == 32 ? 0x1000 : c->rxk == 16 ? 0x0800 : 0)));
 }
 
 static void rtl_rxstart(struct rtl *c)  /* Empfang (neu) aufsetzen        */
@@ -111,10 +111,26 @@ static void rtl_rxstart(struct rtl *c)  /* Empfang (neu) aufsetzen        */
     hw_wr8(c->io, RT_CR, RTC_TE);
     hw_wr32(c->io, RT_RBSTART, c->phys);
     hw_wr8(c->io, RT_CR, RTC_RE | RTC_TE);
-    rtl_mode(c);
+    rtl_filter(c);
+    /* Rundruf, Mehrfach, eigene; WRAP; DMA unbegrenzt, keine Schwelle;
+       Ringgroesse in Bit 11/12 */
+    hw_wr32(c->io, RT_RCR, (uint32_t)(0xE78E | (c->promisc ? 1 : 0) |
+            (c->rxk == 32 ? 0x1000 : c->rxk == 16 ? 0x0800 : 0)));
+    c->all = c->promisc;
     c->pos = 0;
     hw_wr16(c->io, RT_CAPR, 0xFFF0);    /* Lesestelle mit zurueck, sonst
                                            gilt der Ring als voll         */
+}
+
+/* promisc und mar[] uebernehmen, Interrupts gesperrt. RCR nie bei laufendem
+   Empfang schreiben: QEMU faengt den Ring dann von vorn an, der Treiber
+   laese an der alten Stelle Unsinn - also nur bei Bedarf und mit Neustart */
+static void rtl_mode(struct rtl *c)
+{
+    if (c->promisc != c->all)
+        rtl_rxstart(c);
+    else
+        rtl_filter(c);
 }
 
 static uint16_t rtl_txoff(struct rtl *c, uint8_t i)
@@ -132,7 +148,7 @@ static void rtl_start(struct rtl *c)    /* Interrupts bleiben aus         */
         hw_wr32(c->io, RT_TSAD0 + 4 * i, c->phys + rtl_txoff(c, i));
     c->busy = c->cur = 0;
     rtl_rxstart(c);
-    hw_wr32(c->io, RT_TCR, 0x03000600UL);   /* Lueckenzeit Norm, DMA 1 KB */
+    hw_wr32(c->io, RT_TCR, RTT_VAL);    /* Lueckenzeit Norm, DMA 1 KB */
     hw_wr32(c->io, RT_MPC, 0);
     hw_wr16(c->io, RT_ISR, 0xFFFF);
 }
@@ -216,6 +232,9 @@ static void rtl_reap(struct rtl *c, uint8_t i)  /* Puffer i fertig?       */
         c->tx_ok++;
     else
         c->tx_err++;
+    if (s & 0x40000000UL)               /* abgebrochen: der Sender steht,
+                                           bis CLRABT ihn weiterlaesst    */
+        hw_wr32(c->io, RT_TCR, RTT_VAL | RTT_CLRABT);
     c->tx_coll += (uint8_t)(s >> 24) & 15;
 }
 

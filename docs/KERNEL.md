@@ -49,7 +49,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Stand 27.12.2026: `rom_skip` und `sel40` liegen in `dosx.c` (KTEXT6),
   KTEXT3 ist dadurch 63.405 Byte groß und KTEXT2 braucht keine
   Auffüllung mehr. Das Kernelende (DGROUP samt 8 KB Reserve) darf die Marke
-  7D000h (`PRE_HI`) nicht überschreiten; seit der Box-Code eine eigene
+  79000h (`PRE_HI`) nicht überschreiten; seit der Box-Code eine eigene
   Datei ist, liegt es bei rund 400 statt 498 KB. Darüber bricht
   build.sh ab („Kernel endet bei …“). Neue Tabellen also per `kseg_alloc`
   oder in eine eigene Seite.

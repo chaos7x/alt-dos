@@ -21,7 +21,8 @@
  *   Interrupt:  if (nc_irq(c)) Wartenden wecken
  *   Auftrag:    nc_go; warten bis nc_done (mit gesperrtem Interrupt
  *               rufen; es sieht auch ohne Interrupt selbst nach); Frist
- *               um: nc_reset. Den Sense holt die Huelle.
+ *               um: nc_busreset. Den Sense holt die Huelle. Steht danach
+ *               brst: eine Sekunde warten und loeschen
  */
 #ifndef NCR8XX_H
 #define NCR8XX_H
@@ -41,12 +42,20 @@ struct ncr {
     volatile struct nc_mem HWPTR mem;
     uint32_t phys;                      /* seine physische Adresse        */
     uint8_t  host;                      /* eigene ID, meist 7             */
+    uint8_t  nopar;                     /* 1 = Paritaet nicht pruefen     */
+    /* Ergebnis */
+    uint8_t  brst;                      /* der Bus wurde zurueckgesetzt:
+                                           den Geraeten eine Sekunde lassen,
+                                           dann loeschen                  */
     /* intern: Meldungen des Chips, gesammelt */
     volatile uint8_t done, ds, s0, s1;
     volatile uint16_t code;
+    uint8_t  cut;                       /* Ziel lieferte weniger          */
 };
 
 /* Register */
+#define NC_SCNTL0   0x00
+#define NC_SCNTL1   0x01
 #define NC_SCID     0x04
 #define NC_SXFER    0x05
 #define NC_DSTAT    0x0C
@@ -77,6 +86,9 @@ static void nc_reset(struct ncr *c)     /* nur den Chip, nicht den Bus    */
     for (k = 0; k < 100; k++)           /* rund 100 us (Port 80h)         */
         (void)hw_rd8(0, 0x80);
     hw_wr8(c->io, NC_ISTAT, 0);
+    /* volle Arbitrierung; Paritaet pruefen und dem Ziel per ATN melden:
+       ohne das gelangen umgekippte Bits vom Kabel unbemerkt in den Speicher */
+    hw_wr8(c->io, NC_SCNTL0, c->nopar ? 0xC0 : 0xCA);
     hw_wr8(c->io, NC_SCID, c->host);
     hw_wr8(c->io, NC_RESPID, 1 << c->host);
     hw_wr8(c->io, NC_STIME0, 0x0C);     /* Auswahlfrist rund 100 ms       */
@@ -88,6 +100,25 @@ static void nc_reset(struct ncr *c)     /* nur den Chip, nicht den Bus    */
     (void)hw_rd8(c->io, NC_DSTAT);      /* alte Meldungen abholen         */
     (void)hw_rd8(c->io, NC_SIST0);
     (void)hw_rd8(c->io, NC_SIST1);
+}
+
+/* dazu den Bus: ein Ziel, das nach Fristablauf oder mitten im Auftrag noch
+   verbunden ist, gibt ihn sonst nicht frei. RST mindestens 25 us */
+static void nc_busreset(struct ncr *c)
+{
+    uint8_t k;
+    hw_wr8(c->io, NC_SIEN0, 0);
+    hw_wr8(c->io, NC_ISTAT, NCI_SRST);
+    for (k = 0; k < 20; k++)
+        (void)hw_rd8(0, 0x80);
+    hw_wr8(c->io, NC_ISTAT, 0);
+    hw_wr8(c->io, NC_SIEN0, 0);
+    hw_wr8(c->io, NC_SCNTL1, 0x08);
+    for (k = 0; k < 100; k++)
+        (void)hw_rd8(0, 0x80);
+    hw_wr8(c->io, NC_SCNTL1, 0);
+    nc_reset(c);
+    c->brst = 1;
 }
 
 static void nc_stop(struct ncr *c)      /* keine Interrupts mehr          */
@@ -194,6 +225,7 @@ static void nc_go(struct ncr *c, struct scsi_req *q)
 
     c->done = c->ds = c->s0 = c->s1 = 0;
     c->code = 0;
+    c->cut = 0;
     hw_wr32(c->io, NC_DSP, c->phys);                /* los                 */
 }
 
@@ -202,6 +234,7 @@ static void nc_go(struct ncr *c, struct scsi_req *q)
 static void nc_short(struct ncr *c)
 {
     c->done = c->ds = c->s0 = 0;
+    c->cut = 1;
     nc_op(c, 2, 0x800B0000UL, nc_at(c, NCL_BAD));
     nc_op(c, 3, 0x810B0000UL, nc_at(c, NCL_BAD));
     hw_wr8(c->io, NC_CTEST3, hw_rd8(c->io, NC_CTEST3) | 0x04);  /* FIFOs   */
@@ -222,11 +255,11 @@ static uint8_t nc_done(struct ncr *c, struct scsi_req *q)
         q->rc = SCSI_NODEV;
     else if (c->code != 1 || (c->s0 & 0x0F)) {
         if (c->s0 || (c->ds & ~NCD_SIR))
-            nc_reset(c);                /* Busfehler, Abbruch: sauber neu */
+            nc_busreset(c);             /* Busfehler, Paritaet, Abbruch   */
         q->rc = SCSI_FAIL;
     } else
-        q->rc = c->mem->stat == 0 ? SCSI_OK :
-                c->mem->stat == 2 ? SCSI_CHECK : SCSI_FAIL;
+        q->rc = c->cut && !c->mem->stat && SCSI_FULL(q->cdb[0]) ? SCSI_FAIL :
+                SCSI_RC(c->mem->stat);
     return 1;
 }
 

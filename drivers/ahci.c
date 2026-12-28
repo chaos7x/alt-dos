@@ -25,6 +25,8 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#define SE_NOBUSY
+#include "scsierr.h"
 
 /* ---- 32-Bit-Zugriffe auf die Register (Speicher) ---------------------- */
 unsigned long mrd(void __far *p);
@@ -106,6 +108,7 @@ static unsigned abase;
 #define R_OK    0
 #define R_CHECK 2                       /* ATAPI: Fehler -> Sense holen   */
 #define R_FAIL  3
+#define R_HANG  4                       /* Frist um                       */
 
 /* ---- Interrupt ---------------------------------------------------------- */
 static void ahci_irq(unsigned n)
@@ -169,6 +172,29 @@ static void port_start(unsigned u)
 }
 #pragma code_seg("_TEXT", "CODE")
 
+/* Zweite Stufe, wenn der Neustart des Ports nicht reicht: COMRESET auf der
+   Leitung (PxSCTL DET = 1 fuer mindestens 1 ms), wie das Aus- und Einstecken
+   des Datenkabels. Danach meldet sich das Laufwerk neu; bis 31 s darf es
+   dafuer brauchen. Beim Port sind ST und FRE aus */
+static void comreset(unsigned u)
+{
+    unsigned p = uport[u], t0;
+    unsigned long s = rd(P(p, PSCTL)) & ~0xFUL;
+    static const char m[] = "AHCI.SYS: Laufwerk antwortet nicht, Verbindung neu aufgebaut\n";
+    dputs(m);
+    wr(P(p, PCMD), rd(P(p, PCMD)) & ~C_ST);
+    wr(P(p, PSCTL), s | 1);
+    delay(1);
+    wr(P(p, PSCTL), s);
+    for (t0 = ticks(); (rd(P(p, PSSTS)) & 0xF) != 3 && (unsigned)(ticks() - t0) < 100; )
+        delay(1);
+    wr(P(p, PSERR), 0xFFFFFFFFUL);
+    wr(P(p, PCMD), rd(P(p, PCMD)) | C_FRE);     /* Signatur abholen       */
+    for (t0 = ticks(); (rd(P(p, PTFD)) & 0x88) &&
+                       (unsigned)(ticks() - t0) < (se_slow[u] ? 300 : 3100); )
+        delay(1);
+}
+
 /* ---- Befehl ausfuehren -------------------------------------------------- */
 /* c = ATA-Befehl (A0h = Paket aus cdbu[u]), Daten len Bytes ab buf.
    Mit IRQ schlafen (je 2 Takte, danach selbst nachsehen), sonst abfragen */
@@ -229,15 +255,20 @@ static int cmd(unsigned u, unsigned char c, unsigned long lba, unsigned cnt,
             sti();
         if ((unsigned)(ticks() - t0) > tmo) {
             port_stop(p);               /* haengt: neu aufsetzen          */
+            comreset(u);
             port_run(u);
-            return R_FAIL;
+            return R_HANG;
         }
     }
-    if ((is & IS_TFES) || (rd(P(p, PTFD)) & 1)) {
+    if ((is & IS_ERR) || (rd(P(p, PTFD)) & (c == 0xA0 ? 1 : 0x21))) {
         port_stop(p);                   /* Fehler: Port neu starten       */
+        if (rd(P(p, PTFD)) & 0x88)      /* BSY/DRQ steht noch: Leitung neu */
+            comreset(u);
         port_run(u);
         return c == 0xA0 ? R_CHECK : R_FAIL;
     }
+    if (len && !write && (c != 0xA0 || cdbu[u][0] == 0x28) && hd[1] != len)
+        return R_FAIL;                  /* Controller zaehlt mit: zu wenig */
     return R_OK;
 }
 
@@ -480,7 +511,7 @@ static void xfer(struct drv_req __far *r, int write)
 {
     unsigned u = r->unit, n = write || r->count == 0 ? 1 : r->count;
     unsigned long l = r->lba, buf = r->buf_phys;
-    int tries, rc, spin = 0;
+    int tries, rc = 0, spin = 0;
     unsigned sk;
 
     if (u >= nunits) {
@@ -500,7 +531,7 @@ static void xfer(struct drv_req __far *r, int write)
                 return;
             }
             rc = cmd(u, write ? (l48[u] ? 0x35 : 0xCA) : (l48[u] ? 0x25 : 0xC8),
-                     l, n, buf, (unsigned long)n << 9, write, 1000);
+                     l, n, buf, (unsigned long)n << 9, write, SE_TMO(u));
         } else {
             unsigned i;
             for (i = 0; i < 12; i++)
@@ -511,14 +542,20 @@ static void xfer(struct drv_req __far *r, int write)
             cdbu[u][4] = (unsigned char)(l >> 8);
             cdbu[u][5] = (unsigned char)l;
             cdbu[u][8] = (unsigned char)n;
-            rc = run(u, buf, (unsigned long)n << (bsz[u] == 512 ? 9 : 11), write, 1000);
+            rc = run(u, buf, (unsigned long)n << (bsz[u] == 512 ? 9 : 11), write, SE_TMO(u));
         }
         if (rc == R_OK) {
+            se_slow[u] = 0;
             r->status = DRV_OK;
             return;
         }
         if (rc == R_CHECK) {
             sk = req_sense(u);
+            if ((sk >> 8) == 1) {
+                se_recov(u, sk, l);
+                r->status = DRV_OK;
+                return;
+            }
             if (rem[u] && (sk >> 8) == 6) {     /* gewechselt               */
                 chg[u] = 1;
                 r->status = DRV_ERR_CHANGED;
@@ -539,6 +576,8 @@ static void xfer(struct drv_req __far *r, int write)
             }
         }
     }
+    if (rc == R_HANG)
+        se_slow[u] = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -622,7 +661,7 @@ static void flush(struct drv_req __far *r)
     unsigned u, bad = 0;
     for (u = 0; u < nunits; u++)        /* ein Fehler zaehlt nur, wenn die */
         if (!pkt[u] &&                  /* Platte den Befehl kennt         */
-            cmd(u, l48[u] ? 0xEA : 0xE7, 0, 0, 0, 0, 0, 3000) != R_OK && fls[u])
+            cmd(u, l48[u] ? 0xEA : 0xE7, 0, 0, 0, 0, 0, SE_FLUSH) != R_OK && fls[u])
             bad |= 1U << u;
     r->lba = bad;                       /* welche Einheiten (drv.h)        */
     r->status = bad ? DRV_ERR_IO : DRV_OK;

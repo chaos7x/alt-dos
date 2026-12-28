@@ -253,7 +253,18 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0107      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DH_MEMERR       54          /* 6.9 (DDI 1.9): Treiber ueberwacht den
+                                       Speicher (ECC.SYS). BX = Einsprung
+                                       (fent0..4), 0 meldet ab. Der Kernel
+                                       ruft ihn beim NMI, ES:BX = Platz fuer
+                                       64 Zeichen: Rueckgabe 0 = Speicher in
+                                       Ordnung, 1 = falsche Daten gelesen,
+                                       Grund steht als Text dort - der Kernel
+                                       haelt dann an, ohne den Platten-Cache
+                                       zu schreiben. Findet der Treiber den
+                                       Fehler selbst (Nachlauf), loest er
+                                       INT 2 aus. -> AX = 0, 1 = belegt   */
+#define DRV_VERSION     0x0109      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -464,6 +475,7 @@ struct drv_info {
 #define DRVC_AUDIO      4
 #define DRVC_INPUT      5
 #define DRVC_SERIAL     6           /* serielle Anschluesse (6.7)         */
+#define DRVC_PRINTER    7           /* Drucker (6.9)                      */
 #define DRVB_OTHER      0
 #define DRVB_ISA        1
 #define DRVB_PCI        2           /* auch VirtIO                      */

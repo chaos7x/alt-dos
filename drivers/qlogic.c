@@ -349,7 +349,7 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
     if (sc == 2)
         return SCSI_CHECK;
     if (co == CS_OK || co == CS_UNDER)
-        return sc ? SCSI_FAIL : SCSI_OK;
+        return sc ? SCSI_RC(sc) : co == CS_UNDER && SCSI_FULL(cdb[0]) ? SCSI_FAIL : SCSI_OK;
     if (co == CS_INCOMPL && !(st & SF_TARGET))
         return SCSI_NODEV;
     if (co == 0x0004)                   /* fremder Bus-Reset              */

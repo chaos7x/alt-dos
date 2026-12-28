@@ -489,6 +489,42 @@ Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP):
 DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256. Nicht geprüft:
 echte Karten, 83C175.
 
+### Wenn eine Karte nicht mehr sendet (6.9, 28.12.2026)
+
+Abgleich mit der Fehlerbehandlung der Linux-Treiber (6.12, nur gelesen).
+Vorher blieb eine Karte, deren Sender einmal stand, bis zum Neustart des
+Rechners tot.
+
+- `tx_stuck()` in `drivers/netlib.h` (vor dem Einbinden `NET_WATCH`
+  definieren): Sind die Sendepuffer 3 Sekunden lang voll, obwohl gesendet
+  werden soll, richtet der Treiber die Karte neu ein. Der 1., 2., 4. …
+  Neustart steht im DMESG. Was in den Puffern lag, geht verloren; TCP holt
+  es nach. Gilt für RTL8139, E100, NE2000, PCNET/PCNETISA, E1000, TULIP,
+  EPIC, RHINE, DP83815, WD8003/3C503 und 3C509, nicht für VIONET. Der Neustart wartet auf den Takt, daher
+  nur bei einem Senden mit offenen Interrupts, sonst beim nächsten.
+- RTL8139: Nach einem abgebrochenen Rahmen (16 Kollisionen) steht der
+  Sender, bis CLRABT in TCR gesetzt wird. Das fehlte.
+- Kommt der PCI-Bus beim Senden nicht nach (Unterlauf), beginnen DP83815
+  und RHINE künftig später; EPIC holt dann erst den ganzen Rahmen. TULIP
+  arbeitet ohnehin so.
+- DP83815 (bis DP83816 A4): Bei 100 Mbit an kurzem Kabel kann sich der
+  Entzerrer falsch einstellen, erkennbar an vielen Prüfsummenfehlern. Der
+  Treiber sieht jede Sekunde nach und setzt dann den Wert, den National
+  dafür nennt. Hat sich das PHY von selbst zurückgesetzt, richtet er die
+  Karte neu ein. Antwortet das PHY auf die Einstellung nicht, bleibt alles
+  wie vorher.
+- 82557 (Revision bis 3): alle zwei Sekunden ein leerer Multicast-Befehl,
+  der Empfänger kann sich sonst festfahren.
+- RHINE: Reset wird ab VT6102 erzwungen, wenn er hängt; der VT86C100A
+  bekommt danach zwei Takte Ruhe vor dem Lesen des EEPROM.
+
+Geprüft in QEMU mit einem Testbau, der die Karte bei jedem 40. Senden neu
+einrichtet (RTL8139, i82557B, Tulip, NE2000-PCI, PCnet, E1000): WGET von
+3 MB, Datei jedes Mal gleich. In
+86Box (P3B-F) ebenso DP83815, EPIC und VT6102 mit je zwei Neustarts.
+Nur nach Datenblatt bzw. Linux und nicht geprüft: Unterlauf, Entzerrer und
+Neustart nach einem echten Hänger, WD8003, 3C503 und 3C509.
+
 ### DP83815.SYS (09.12.2026)
 
 National Semiconductor DP83815/DP83816 „MacPhyter“ (PCI 100Bh:0020h) –
@@ -504,7 +540,8 @@ Netgear FA311/FA312 und viele Boards. `drivers/dp83815.c`, Diskette 4
   4; der Chip lädt sie aus dem EEPROM), RFCR mit RFEN/AAB/AAM/APM (alle
   Mehrfachen, `NF_ALLMULTI`), AAU für Promiscuous. Verbindung, Tempo und
   Duplex aus CFG. PCI-Energiezustand D0 und CLKRUN (PME) beim Start.
-- Die PHY-Nacharbeiten aus den Errata echter DP83815 (Revision C) fehlen.
+- PHY nach Datenblatt eingestellt und, seit 6.9, bei 100 Mbit an kurzem
+  Kabel nachgebessert (siehe „Wenn eine Karte nicht mehr sendet“).
 - Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` schaltet Senden/Empfang ab.
 - Nachschlagewerk: National-Datenblatt DP83815; Nachbildung in 86Box nur
   gelesen. QEMU kennt die Karte nicht.
@@ -1790,6 +1827,33 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Box in einem Auftrag (Ende nach 15 s), DIR > PRN, NET USE /D. Erstes
   Codesegment danach 65.471 Byte (49 frei!).
 
+- **Netzwerkdrucker über TCP/IP** (6.9, Wunsch des Nutzers, 27.12.2026):
+  `NET USE LPTn: tcp://…|lpr://…|ipp://…` startet `LPR --serve LPTn: Ziel`
+  losgelöst; der Dienst meldet sich über denselben Platz `UFS_LPT` + n wie
+  SMBCLI, der Kernel blieb unverändert. Der Drucker darf beim Verbinden aus
+  sein, nur sein Name muss sich auflösen lassen. Ein Auftrag endet beim
+  Schließen bzw. nach 15 s ohne Daten (DOS-Programme); einzelne Zeichen
+  aus der Box werden gesammelt. **tcp** und **ipp** senden gleich weiter:
+  ist der Drucker aus, bekommt das Programm „nicht bereit“, PRINT versucht
+  es alle 5 s neu. **lpr** (RFC 1179) muss die Länge vorher nennen: der
+  Auftrag liegt bis zum Ende in `\DOS\SYSTEM\SPOOL\LPRn.TMP`, das Programm
+  ist sofort fertig, und der Dienst versucht es alle 15 s, bis er
+  angenommen ist – auch nach einem Neustart. Bei roh über 9100 gibt es keine
+  Bestätigung, erst LPD und IPP sagen, ob der Auftrag angenommen ist. IPP
+  ohne TLS und Anmeldung, mit `application/octet-stream` (der Drucker
+  erkennt die Sprache selbst). IPv6-Adressen in `[ ]`, nicht für ipp. Der
+  Dienst antwortet dem Kernel immer in unter 30 s (`TMO` in ufs.c), sonst
+  käme Gedrucktes doppelt. Kein mDNS, die Drucker im Netz sucht er nicht.
+  Dabei behoben: `NETUSE.LST` merkte sich Netzdrucker (auch
+  `\\Rechner\Drucker`) als „LPT:“ ohne Nummer, `NET USE /RESTORE` stellte
+  sie deshalb nie wieder her (auch in 6.8 und auf `5.x`).
+  Geprüft in QEMU (RTL8139) gegen nachgebildete Druckserver für alle drei
+  Wege: 60.000 Byte gleich mit LPR und COPY, PRINT, DOS-Box, falsche
+  Schlange, Server aus und wieder an (PRINT und lpr drucken nach, lpr auch
+  nach einem Neustart mit `NET USE /RESTORE`),
+  `/DELETE`. An einem echten Drucker noch nicht gelaufen. Reine
+  Programmlogik, deshalb nicht in 86Box.
+
 - TRACERT/ARP/ROUTE/WHOIS/CURL (Wunsch des Nutzers, 23.11.2026; Setup-
   Diskette 3): TRACERT über NET_PING mit ttl_out (Typ 11 = Router),
   PTR über dnsq.h (`DQ_MIN` lässt die Teile für DIG weg), ARP über neues
@@ -1822,6 +1886,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   F000:08C0. Gemessen mit einer Spur über `wtr_want`/`wtrace` (v86.c,
   vorübergehend auf Port E9h), MSD /P schreibt den Bericht in eine Datei.
 
+- **SSH-Server** `SSHD` mit SFTP und Kommandozeile (6.9, 27.12.2026):
+  `docs/SSH-SERVER.md`.
 - **SSH und SFTP** (Wunsch des Nutzers, 20.11.2026, 6.3 auf `main`):
   `apps/ssh.c` (Transport/Anmeldung/Kanal, eine Verbindung), `apps/vt.h`
   (xterm-Teilmenge in den LVB), `apps/ed25519.c` (Prüfung nach RFC 8032,
@@ -1841,8 +1907,50 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   zurück. Seit 27.12.2026 auch gegen OpenSSH (Ubuntu 24.04) samt
   Umlauten über die Tastatur geprüft, im Fenster über TERMINAL
   (`docs/GUI-NATIV.md` „Terminal“; `SSH -W` und `TELNET -W` sind nur für
-  dieses Programm gedacht). Offen: Ed25519-Zeit auf dem 286, mehrere
-  SFTP-Anfragen gleichzeitig.
+  dieses Programm gedacht). `SCP.EXE` (27.12.2026, `apps/task_scp.c`)
+  teilt sich mit SFTP den Kern `apps/sftpc.c`; das alte Verfahren braucht
+  nach dem abgelehnten Subsystem einen zweiten Kanal (`ssh_close`). Auf
+  dem 286 (nur `5.x`, eigene Kerne `crypt286.asm`) dauert die Anmeldung
+  mit Ed25519 5,4 s bei 25 MHz. Offen: mehrere SFTP-Anfragen
+  gleichzeitig.
+
+- **Anmeldung mit Schlüsseldatei** (6.9, 28.12.2026): `apps/keyfile.c`
+  liest und schreibt das Format von OpenSSH (nur ssh-ed25519), `SSHKEY.EXE`
+  legt Schlüssel an, `ssh_login` in `apps/ssh.c` probiert erst die Datei,
+  dann Kennwort und keyboard-interactive. Bei einer Datei mit Passphrase
+  fragt es erst den Server, ob er den Schlüssel kennt, und dann den
+  Benutzer. Die Passphrase läuft durch bcrypt (`apps/blow386.asm`,
+  Anfangswerte aus `tools/mkblow.py`); die Rundenzahl misst SSHKEY aus
+  (4 bis 16). Umlaute in der Passphrase gelten als CP437, passen also
+  nicht zu Linux. Für den Platz in DGROUP sendet der Kunde in kleineren
+  Stücken, die Tabelle von ed25519 liegt im Codesegment. Geprüft in QEMU
+  gegen OpenSSH 9.6 und den eigenen SSHD: ohne und mit Passphrase
+  (aes256-ctr und -cbc), Dateien von `ssh-keygen` und umgekehrt, SFTP und
+  SCP (auch `-O`) mit 700 KB in beide Richtungen, Inhalt gleich. Dabei
+  behoben: `SSH Rechner Befehl < Datei` hing nach kurzen Eingaben, und
+  Anführungszeichen um den ganzen Befehl gingen an den Server. Nicht
+  gemessen: Dauer auf einem echten 386.
+- **Mitschnitt** (6.9, 28.12.2026): ein Socket `AF_PACKET`/`SOCK_RAW` wie bei
+  Linux (`net/sock.h` `cap_put`, `include/fapi_abi.h`), einer zur Zeit. Der
+  Stapel legt jeden empfangenen, gesendeten und an sich selbst gerichteten
+  Rahmen (Schleife) mit Takt in einen Ring von 32 KB; `NET_RECV` holt so
+  viele ganze Sätze, wie passen, `SO_PKTDROP` zählt Verlorene. Der Ring wird
+  beim ersten Mal geholt und bleibt; ohne Mitschnitt kostet er nur eine
+  Abfrage je Rahmen. `SO_PROMISC` schaltet die Karten über `NC_PROMISC` um;
+  der Kernel führt getrennt Buch über Stapel und Boxen (`prom[]`,
+  `kernel/net.c`), damit keiner dem anderen den Empfang abdreht, und gibt
+  dem Stapel dann auch die Rahmen der Boxen. `frame_in` verwirft seitdem
+  Rahmen an fremde Adressen. `TCPDUMP.EXE` (`apps/task_tcpdump.c`): Filter als
+  Baum, Anzeige immer mit Zahlen und absoluten Folgenummern (wie
+  `tcpdump -n -S`), Zeit auf 10 ms genau, Uhr beim Start auf 2 s. Geprüft in
+  QEMU: 90 Pakete Zeile für Zeile gleich dem tcpdump von Linux, 20 Filter
+  mit denselben Treffern. Nicht geprüft: fremde Rahmen an einem Hub.
+  Dabei gefunden und behoben: `rtl_mode` (`drivers/chip/rtl8139.h`)
+  schrieb RCR bei laufendem Empfang. QEMU fängt den Ring dann von vorn an,
+  und der Treiber las Unsinn: nach jedem Umschalten und jeder neuen
+  Mehrfachliste ging ein Rahmen verloren. Jetzt schreibt er RCR nur bei
+  einer Änderung und setzt den Empfang dabei neu auf (QEMU und 86Box
+  P3B-F mit RTL8139C+: kein Verlust mehr).
 
 - Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
   nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.

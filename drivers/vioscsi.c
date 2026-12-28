@@ -26,6 +26,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#include "scsierr.h"
 #include "virtio.h"
 
 #define NCTL        DRV_MAXUNITS
@@ -46,6 +47,7 @@
 #define R_OK        0
 #define R_CHECK     1                   /* CHECK CONDITION, Sense da     */
 #define R_FAIL      2                   /* kein Ziel / Fehler            */
+#define R_BUSY      5                   /* gleich noch einmal            */
 #define R_TIME      3
 
 static struct vq q[NCTL];
@@ -117,8 +119,11 @@ static int run(unsigned c, unsigned t, unsigned l, unsigned cl,
     vq_get(v, &dl);
     if (rs[11] != 0)                    /* VIRTIO_SCSI_S_OK              */
         return R_FAIL;
-    if (rs[10] == 0)
-        return R_OK;
+    if (rs[10] == 0)                    /* 4-7: so viel fehlt            */
+        return (cdb[0] == 0x28 || cdb[0] == 0x2A) &&
+               (rs[4] | rs[5] | rs[6] | rs[7]) ? R_FAIL : R_OK;
+    if (rs[10] == 8 || rs[10] == 0x28)  /* BUSY, TASK SET FULL           */
+        return R_BUSY;
     if (rs[10] == 2) {                  /* CHECK CONDITION               */
         sk = ((rs[12 + 2] & 0x0F) << 8) | rs[12 + 12];
         return R_CHECK;
@@ -366,7 +371,7 @@ static void xfer(int write)
     unsigned u = r->unit;
     unsigned long l = r->lba, buf = r->buf_phys;
     unsigned n = write || r->count == 0 ? 1 : r->count;
-    int tries, rc, spin = 0;
+    int tries, rc = 0, spin = 0, busy = 0;
 
     if (u >= nunits) {
         r->status = DRV_ERR_IO;
@@ -389,8 +394,17 @@ static void xfer(int write)
         cdb[5] = (unsigned char)l;
         cdb[8] = (unsigned char)n;
         rc = run(cu[u], tg[u], ln[u], 10, buf,
-                 (unsigned long)n << (bsz[u] == 512 ? 9 : 11), write, 1000);
+                 (unsigned long)n << (bsz[u] == 512 ? 9 : 11), write, SE_TMO(u));
+        if (rc == R_BUSY && se_busy(busy++)) {
+            tries--;
+            continue;
+        }
+        if (rc == R_CHECK && (sk >> 8) == 1) {
+            se_recov(u, sk, l);
+            rc = R_OK;
+        }
         if (rc == R_OK) {
+            se_slow[u] = 0;
             r->status = DRV_OK;
             return;
         }
@@ -417,6 +431,8 @@ static void xfer(int write)
             }
         }
     }
+    if (rc != R_CHECK)
+        se_slow[u] = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -496,7 +512,7 @@ static void eject(void)
     chg[u] = 1;
 }
 
-#define SYNC_RUN(u)   run(cu[u], tg[u], ln[u], 10, 0, 0, 0, 3000)
+#define SYNC_RUN(u)   run(cu[u], tg[u], ln[u], 10, 0, 0, 0, SE_FLUSH)
 #define SYNC_CHECK    R_CHECK
 #define SYNC_SENSE(u) sk
 #include "scsisync.h"

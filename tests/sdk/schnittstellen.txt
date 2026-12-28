@@ -264,3 +264,15 @@ aufruf 187 GnDropFiles
 aufruf 188 GnDropGet
 zahl VW_OVER 8
 zahl VW_GFX 9
+zahl VW_KEY 10
+zahl VW_BREAK 0x2E03
+zahl VW_SNAP 11
+feld fapi_viosnap 1 unsigned char rows
+feld fapi_viosnap 2 unsigned char cols
+feld fapi_viosnap 3 unsigned char row
+feld fapi_viosnap 4 unsigned char col
+feld fapi_viosnap 5 unsigned char hidecur
+feld fapi_viosnap 6 unsigned char gfx
+feld fapi_viosnap 7 unsigned short scrolled
+feld fapi_viosnap 8 unsigned short bufo
+feld fapi_viosnap 9 unsigned short bufs

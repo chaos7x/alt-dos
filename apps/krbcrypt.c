@@ -7,6 +7,10 @@
 /* ---- SHA-1 -------------------------------------------------------------- */
 #define ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
 
+#ifdef CPU386
+void sha1_blk32(u32 *h, const u8 *blk);         /* sha1386.asm            */
+#define sha1_blk(c) sha1_blk32((c)->h, (c)->b)
+#else
 static void sha1_blk(struct sha1 *c)
 {
     static u32 w[80];                   /* (Stapel der Programme: 2 KB)  */
@@ -43,6 +47,7 @@ static void sha1_blk(struct sha1 *c)
     }
     c->h[0] += a; c->h[1] += b; c->h[2] += cc; c->h[3] += d; c->h[4] += e;
 }
+#endif
 
 void sha1_init(struct sha1 *c)
 {

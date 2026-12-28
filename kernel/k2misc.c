@@ -380,13 +380,13 @@ out:
    Speicherverwaltung. Liegt selbst in ITEXT: bis der Scheduler die
    Seiten vergibt, ist der Ruecksprung nach KCODE laengst geschehen. */
 unsigned kinit_pg;                      /* Seiten von ITEXT, frei      */
-/* Strg+C als gewoehnliche Taste? Ja, wenn ein Task der Vordergrund-
-   Sitzung es ignoriert (FAPI_SETSIGHANDLER ohne Weiche mit SIG_IGNORE,
+/* Strg+C als gewoehnliche Taste? Ja, wenn ein Task der Sitzung s
+   es ignoriert (FAPI_SETSIGHANDLER ohne Weiche mit SIG_IGNORE,
    so die GUI und ihre Programme: dort heisst Strg+C Kopieren). Aus dem
    Tastatur-Interrupt (kbd.c), nur lesen. */
-int __far ctrlc_key(void)
+int __far ctrlc_key(int s)
 {
-    int s = vio_fg(), t;
+    int t;
     const char *p;
     for (t = 0; t < NTASK; t++) {
         if (task[t].state == T_FREE || task[t].session != s)

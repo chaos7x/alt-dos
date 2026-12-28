@@ -889,6 +889,14 @@ struct fapi_timer {
                                        kommt sie von selbst nach vorn      */
 #define VW_GFX              9       /* 6.8: Grafik einer Box lesen: DX =
                                        struct fapi_viogfx                 */
+#define VW_KEY              10      /* 6.9: Taste in die Sitzung legen (Fern-
+                                       bedienung, SSHSRV): DX = Zeichen |
+                                       Scancode << 8 wie KBDCHARIN, auch ohne
+                                       Fokus. VW_BREAK = Strg+C wie an der
+                                       Tastatur. FAPI_ERR_AGAIN: voll       */
+#define VW_BREAK            0x2E03
+#define VW_SNAP             11      /* 6.9: Stand und Text der Sitzung am
+                                       Stueck lesen: DX = struct fapi_viosnap */
 struct fapi_viogfx {
     unsigned short task;            /* Task der Box                       */
     unsigned short len;             /* so viel kopieren (0 = nur Stand)   */
@@ -1171,6 +1179,17 @@ struct fapi_viowin {
     unsigned short task;            /* erster Task der Sitzung (Beenden)  */
     char           title[13];
 };
+struct fapi_viosnap {               /* VW_SNAP (6.9)                      */
+    unsigned char  rows, cols;      /* wie fapi_viowin                    */
+    unsigned char  row, col;
+    unsigned char  hidecur, gfx;
+    unsigned short scrolled;        /* so viele Zeilen rollten oben hinaus,
+                                       seit zuletzt gefragt wurde. Mit
+                                       EXEC_REMOTE wartet die Ausgabe von
+                                       FAPI-Programmen, bis der Wirt sie
+                                       gesehen hat                        */
+    unsigned short bufo, bufs;      /* Ziel, Fernzeiger: rows * cols Worte */
+};
 struct fapi_thread {
     unsigned short ip, cs;          /* Einsprung; cs 0 = CS des Aufrufers */
     unsigned short sp, ss;          /* Stapel (Ruecksprung auf ihm endet
@@ -1412,6 +1431,28 @@ struct fapi_select {
 #define SO_RCVTIMEO         2       /* Vorgabefrist in ms (0 = ewig)        */
 #define SO_BROADCAST        3       /* UDP an 255.255.255.255 erlaubt       */
 #define SO_V6ONLY           4       /* AF_INET6 nimmt kein IPv4             */
+/* Mitschnitt (6.9, TCPDUMP) wie der Paketsocket von Linux: NET_SOCKET mit
+   AF_PACKET und SOCK_RAW, einer zur Zeit (sonst FAPI_ERR_INUSE). NET_RECV
+   liefert so viele ganze Saetze (struct fapi_pkt + caplen Byte, auf gerade
+   Laenge aufgefuellt), wie in den Puffer passen; er muss den laengsten
+   fassen (SO_SNAPLEN + 16). Gesendet wird darueber nicht. */
+#define AF_PACKET           17
+#define SOCK_RAW            3
+#define SO_PROMISC          0x20    /* 1 = alle Karten nehmen auch Rahmen an,
+                                       die an andere Rechner gehen          */
+#define SO_SNAPLEN          0x21    /* so viele Byte je Rahmen (14..1514)   */
+#define SO_PKTDROP          0x22    /* nur NET_GETOPT: verlorene Rahmen     */
+struct fapi_pkt {
+    unsigned short len, caplen;     /* Laenge im Netz, davon hier           */
+    unsigned long  ticks;           /* Takt (100 Hz) seit dem Start         */
+    unsigned char  ifc;             /* Karte wie bei NET_IFINFO, ohne
+                                       Bedeutung bei CAP_LO                 */
+    unsigned char  dir;             /* CAP_*                                */
+    unsigned short rsv;
+};
+#define CAP_IN              0
+#define CAP_OUT             1
+#define CAP_LO              2       /* Schleife: ohne Ethernet-Adressen     */
 #define MSG_PEEK            0x02
 /* Adresse wie BSD/RFC 3493: sockaddr_in (16 Byte) ist der Anfang von
    sockaddr_in6 (28 Byte); Port in Netzbytefolge (htons) */
@@ -1999,6 +2040,9 @@ struct fapi_fsinfo {
                                        "NAME=WERT\0...\0\0" im eigenen DS,
                                        hoechstens FAPI_ENVSIZE Byte; sonst
                                        erbt es die des Aufrufers         */
+#define EXEC_REMOTE         0x0400  /* (6.9) | EXEC_WINDOW: der Wirt zeigt die
+                                       Sitzung nicht hier, sondern anderswo
+                                       (SSHSRV); siehe VW_KEY, VW_SNAP   */
 #define EXEC_PIDRET         0x4000
 #define EXEC_ERR_NOTFOUND   1
 #define EXEC_ERR_NOMEM      2

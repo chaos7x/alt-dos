@@ -102,3 +102,24 @@ msgstr "  /CMD640: no CMD 640 on the VL-Bus found\n"
 
 msgid "  CMD 640 am VL-Bus, zweiter Kanal eingeschaltet\n"
 msgstr "  CMD 640 on VL-Bus, second channel enabled\n"
+
+msgid "IDE.SYS: Prüfsummenfehler, Einheit "
+msgstr "IDE.SYS: checksum error, unit "
+
+msgid " weiter mit UDMA "
+msgstr " now using UDMA "
+
+msgid "IDE.SYS: Kanal "
+msgstr "IDE.SYS: port "
+
+msgid " antwortet nicht, wird zurückgesetzt\n"
+msgstr " not responding, resetting\n"
+
+msgid "IDE.SYS: Reset ohne Erfolg\n"
+msgstr "IDE.SYS: reset failed\n"
+
+msgid "  RZ1000: Vorauslesen abgeschaltet\n"
+msgstr "  RZ1000: read-ahead disabled\n"
+
+msgid "  VIA 686/8231: Busvergabe der Nordbrücke berichtigt\n"
+msgstr "  VIA 686/8231: northbridge arbitration corrected\n"

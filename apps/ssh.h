@@ -12,7 +12,9 @@
 #ifndef SSH_H
 #define SSH_H
 
+#ifndef SSH_MAXDATA                      /* 5.x: 6144 (DGROUP von SFTP)    */
 #define SSH_MAXDATA     8192            /* Kanal: groesstes Datenpaket   */
+#endif
 
 /* Ereignisse von ssh_poll */
 #define SSH_EV_NONE     0
@@ -33,7 +35,10 @@ extern unsigned (*ssh_getc)(void);
 /* Verbinden, Schluesseltausch, Hostschluessel pruefen -> 0 ok (Fehler
    werden gemeldet) */
 int  ssh_connect(const char *host, unsigned port);
-/* Anmelden (Kennwort bzw. keyboard-interactive) -> 0 ok */
+/* Schluesseldatei (-i); 0 = Vorgabe (keyfile.h kf_path), falls vorhanden */
+extern const char *ssh_keyfile;
+/* Anmelden (Schluesseldatei, sonst Kennwort bzw. keyboard-interactive)
+   -> 0 ok */
 int  ssh_login(const char *user);
 /* Sitzungskanal oeffnen -> 0 ok */
 int  ssh_session(void);
@@ -43,6 +48,9 @@ int  ssh_request(const char *type, const unsigned char *x, unsigned n, int want)
 /* Daten senden (wartet auf Fenster) -> 0 ok */
 int  ssh_write(const unsigned char *d, unsigned n);
 int  ssh_send_eof(void);
+/* Kanal schliessen und auf die Gegenseite warten, danach geht ssh_session
+   noch einmal -> 0 ok */
+int  ssh_close(void);
 /* Pakete verarbeiten, hoechstens ms warten -> SSH_EV_*, < 0 Fehler */
 int  ssh_poll(unsigned ms);
 void ssh_disconnect(void);

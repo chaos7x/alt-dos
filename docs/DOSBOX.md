@@ -281,7 +281,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   aus dem BPB (`v86_disk`), Diskettenparameter bei F000:0800; BDA: ein
   Diskettenlaufwerk, keine Platten (FreeDOS meldet „no hard disks“).
   INT E0h = Box-Schnittstelle (00h Befehlszeile der Box nach ES:DI, 01h
-  Box beenden). `apps/boxshell.asm` ist SHELL=: holt die Befehlszeile,
+  Box beenden; 33h, 6.9: USB-Gerät BX als `struct usb_item` nach ES:DI,
+  AX = 0, sonst `FAPI_ERR_*` – fest an `USBD.SYS`, damit eine Box so
+  keinen anderen Treiber erreicht). `apps/boxshell.asm` ist SHELL=: holt die Befehlszeile,
   startet `A:\COMMAND.COM A:\ /E:1024 /K A:\AUTOEXEC.BAT` bzw. `/C
   Befehl`, beendet die Box mit dessen Rückgabewert -> EXIT schließt die
   Box (FreeDOS selbst meldete sonst „Bad or missing Command Interpreter“).

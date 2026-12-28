@@ -643,6 +643,8 @@ fertig:
 }
 
 /* ---- Socket-Aufrufe --------------------------------------------------- */
+static void cap_mode(int on);
+
 static void sk_free(int i)
 {
     struct sock *s = &sk[i];
@@ -652,6 +654,10 @@ static void sk_free(int i)
     if (s->type == SOCK_STREAM)
         blk_put(s->tb);
     s->used = 0;
+    if (i == cap_s) {
+        cap_s = -1;
+        cap_mode(0);
+    }
     wake(i);                   /* Wartende wecken                 */
 }
 
@@ -666,6 +672,107 @@ static unsigned sk_wait(int i, unsigned ms, unsigned t0)
 }
 
 #include "tcp.h"                        /* TCP (Stufe 2b)                  */
+
+/* ---- Mitschnitt (AF_PACKET, TCPDUMP) ---------------------------------- */
+/* Ring aus Saetzen struct fapi_pkt + Daten in einem eigenen Segment, das
+   der erste Mitschnitt holt und das bleibt (Kernelsegmente gibt niemand
+   zurueck). Kein Satz laeuft ueber das Ende: len FFFFh = vorn weiter. */
+#define CAPSZ   32768U
+static unsigned cap_sel, cap_h, cap_t, cap_u, cap_snap, cap_drop;
+static unsigned char cap_prom;
+static struct net_ctl nc;
+
+static void cap_put(int i, const void __far *f, unsigned len, unsigned dir)
+{
+    struct fapi_pkt __far *r;
+    unsigned c = len < cap_snap ? len : cap_snap, n = (sizeof(*r) + c + 1) & ~1U;
+    unsigned end = CAPSZ - cap_h;
+    if (n > end) {                      /* passt nicht mehr ans Ende       */
+        if (cap_u + end + n > CAPSZ) {
+            cap_drop++;
+            return;
+        }
+        if (end)
+            *(unsigned __far *)MK_FP(cap_sel, cap_h) = 0xFFFF;
+        cap_u += end;
+        cap_h = 0;
+    }
+    if (cap_u + n > CAPSZ) {
+        cap_drop++;
+        return;
+    }
+    r = MK_FP(cap_sel, cap_h);
+    r->len = len;
+    r->caplen = c;
+    r->ticks = now;
+    r->ifc = (unsigned char)i;
+    r->dir = (unsigned char)dir;
+    r->rsv = 0;
+    cpy(r + 1, f, c);
+    cap_h += n;
+    if (cap_h == CAPSZ)
+        cap_h = 0;
+    cap_u += n;
+    wake(cap_s);
+}
+
+static void cap_mode(int on)            /* Karten: alle Rahmen an/aus      */
+{
+    int i;
+    if (on == cap_prom)
+        return;
+    cap_prom = (unsigned char)on;
+    for (i = 0; i < NNETIF; i++)
+        if (nif[i].up) {
+            nc.ifc = i;
+            nc.cmd = NC_PROMISC;
+            nc.arg = on;
+            devhlp(DH_NETCTL, 0, (unsigned)&nc, 0);
+        }
+}
+
+/* so viele ganze Saetze, wie in den Puffer passen */
+static unsigned cap_recv(int i, unsigned usel, unsigned buf, unsigned len, unsigned ms)
+{
+    struct fapi_pkt __far *r;
+    unsigned char __far *d;
+    unsigned n, got = 0, t0 = ticks(), w;
+    if (!(d = uptr(usel, buf, len ? len : 1)))
+        return FAPI_ERROR;
+    if (!ms)
+        ms = sk[i].rto;
+    while (!cap_u) {
+        if (sk[i].flags & SF_NB)
+            return FAPI_ERR_AGAIN;
+        cli();
+        if (cap_u)
+            sti();
+        else if ((w = sk_wait(i, ms, t0)) != 0) {
+            sti();
+            return w;
+        }
+        if (cap_s != i)
+            return FAPI_ERR_RESET;
+    }
+    while (cap_u) {
+        r = MK_FP(cap_sel, cap_t);
+        if (r->len == 0xFFFF) {         /* vorn weiter                     */
+            cap_u -= CAPSZ - cap_t;
+            cap_t = 0;
+            continue;
+        }
+        n = (sizeof(*r) + r->caplen + 1) & ~1U;
+        if (n > len - got)
+            break;
+        cpy(d + got, r, n);
+        got += n;
+        cap_u -= n;
+        cap_t += n;
+        if (cap_t == CAPSZ)
+            cap_t = 0;
+    }
+    return got ? got : FAPI_ERROR;      /* Puffer kleiner als ein Satz     */
+}
 
 static unsigned sk_recv(int i, unsigned usel, unsigned buf, unsigned len, unsigned flags,
                         unsigned ms, struct fapi_sockaddr __far *from)
@@ -744,6 +851,27 @@ static unsigned sk_call(struct net_call __far *c)
     if (c->fn == NET_SOCKET) {
         struct fapi_socket __far *q = uptr(c->usel, c->p, sizeof(struct fapi_socket));
         int b;
+        if (q && q->family == AF_PACKET && q->type == SOCK_RAW) {
+            if (cap_s >= 0)
+                return FAPI_ERR_INUSE;
+            for (i = 0; i < NSOCK && sk[i].used; i++)
+                ;
+            if (i == NSOCK || (!cap_sel && !(cap_sel = devhlp(DH_KSEG, 0, CAPSZ, 0))))
+                return FAPI_ERR_FULL;
+            s = &sk[i];
+            zero(s, sizeof(*s));
+            s->used = 1;
+            s->type = SOCK_RAW;
+            s->fam = AF_PACKET;
+            s->task = (signed char)c->task;
+            cpy(s->prog, c->prog, 13);
+            s->prog[12] = 0;
+            s->rb = s->tb = s->parent = -1;
+            cap_h = cap_t = cap_u = cap_drop = 0;
+            cap_snap = 1514;
+            cap_s = i;
+            return i;
+        }
         if (!q || (q->family != AF_INET && q->family != AF_INET6))
             return FAPI_ERROR;
         if (q->type == SOCK_STREAM) {
@@ -784,6 +912,8 @@ static unsigned sk_call(struct net_call __far *c)
             sk_free(i);
         return 0;
     case NETK_READ:
+        if (s->type == SOCK_RAW)
+            return cap_recv(i, c->usel, c->p, c->n, 0);
         if (s->type == SOCK_STREAM)
             return tcp_recv(i, c->usel, c->p, c->n, 0, 0);
         return sk_recv(i, c->usel, c->p, c->n, 0, 0, 0);
@@ -796,6 +926,33 @@ static unsigned sk_call(struct net_call __far *c)
     }
     if (!(u = uptr(c->usel, c->p, sizeof(struct fapi_sockio))) || c->n < sizeof(struct fapi_sockio))
         return FAPI_ERROR;
+    if (s->type == SOCK_RAW)
+        switch (c->fn) {
+        case NET_RECV:
+            return cap_recv(i, c->usel, u->buf, u->len, u->timeout);
+        case NET_SETOPT:
+            if (u->len == SO_PROMISC) {
+                cap_mode(u->flags != 0);
+                return 0;
+            }
+            if (u->len == SO_SNAPLEN) {
+                if (u->flags < 14 || u->flags > 1514)
+                    return FAPI_ERROR;
+                cap_snap = u->flags;
+                return 0;
+            }
+            break;
+        case NET_GETOPT:
+            if (u->len == SO_PKTDROP)
+                return cap_drop;
+            if (u->len == SO_PROMISC)
+                return cap_prom;
+            if (u->len == SO_SNAPLEN)
+                return cap_snap;
+            break;
+        default:
+            return FAPI_ERROR;
+        }
     switch (c->fn) {
     case NET_BIND:
         if (sa_get(&u->addr, a, &port))
@@ -965,6 +1122,8 @@ static unsigned char sk_ready(int i)
     int c;
     if (i < 0 || i >= NSOCK || !s->used)
         return SEL_ERR;
+    if (s->type == SOCK_RAW)
+        return cap_u ? SEL_READ : 0;
     if (s->type == SOCK_DGRAM)
         return (s->ru ? SEL_READ : 0) | SEL_WRITE;
     if (s->st == TS_LISTEN) {

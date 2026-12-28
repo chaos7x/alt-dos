@@ -27,6 +27,7 @@
  * 3c509.c und 86Box net_3c509b.c nur gelesen.
  */
 #include "drvlib.h"
+#define NET_WATCH "3C509"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -177,7 +178,7 @@ static void card_irq(unsigned n)
 static unsigned card_send(void __far *v)
 {
     struct net_pkt __far *p = v;
-    unsigned len = p->len, n;
+    unsigned len = p->len, n, k;
 
     if (len > 1514)
         return NS_ERR;
@@ -186,7 +187,12 @@ static unsigned card_send(void __far *v)
     else
         tx_status();
     n = len < 60 ? 60 : len;
-    if (inw(io + R_TXFREE) < ((n + 3) & ~3u) + 4)
+    k = inw(io + R_TXFREE) < ((n + 3) & ~3u) + 4;
+    if (tx_stuck(k)) {                  /* Sender steht: FIFO leeren      */
+        cmd_wait(C_TXRESET);
+        cmd(C_TXEN);
+    }
+    if (k)
         return NS_FULL;                 /* FIFO voll, spaeter nochmal      */
     fmove(txb, MK_FP(p->sel, p->off), len);
     while (len < n)

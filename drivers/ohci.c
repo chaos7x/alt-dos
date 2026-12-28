@@ -216,7 +216,7 @@ static int run(unsigned o, unsigned n, unsigned cmdbit, unsigned lim, unsigned l
                unsigned tog)
 {
     unsigned char __far *ed = MEM + o;
-    unsigned long hp, tail = PH(O_TD + (n << 4)), cbp;
+    unsigned long hp, tail = PH(O_TD + (n << 4)), cbp, p0 = 0;
     unsigned t0 = ticks(), i, cd;
     int rc;
 
@@ -242,6 +242,12 @@ static int run(unsigned o, unsigned n, unsigned cmdbit, unsigned lim, unsigned l
             if (!irq_on)
                 intr_done(cc);          /* Dauerauftraege nebenher         */
         }
+        /* die Frist gilt ab dem letzten Paket: langsame Drucker */
+        cbp = (hp & ~15UL) + rd32(TDP((unsigned)((hp & ~15UL) - PH(O_TD)) >> 4) + 4);
+        if (cbp != p0) {
+            p0 = cbp;
+            t0 = ticks();
+        }
         if ((unsigned)(ticks() - t0) > lim) {
             rc = 4;
             break;
@@ -252,9 +258,13 @@ static int run(unsigned o, unsigned n, unsigned cmdbit, unsigned lim, unsigned l
         spin(1);                        /* laufender Rahmen ist durch      */
     for (i = 0; i < n; i++) {
         cd = CC(rd32(TDP(i)));
-        if (cd >= 14)
-            break;                      /* nicht bearbeitet               */
         cbp = rd32(TDP(i) + 4);
+        if (cd >= 14) {                 /* nicht fertig: was von ihm schon */
+            if (cbp > td_buf[i] && cbp < td_buf[i] + td_len[i])
+                xgot += cbp - td_buf[i];    /* uebertragen ist, zaehlt (das
+                                           Umschaltbit steht auch danach) */
+            break;
+        }
         if (cd == 0 || cd == CC_UNDERRUN) {
             xgot += cbp ? cbp - td_buf[i] : td_len[i];
             if (cd == CC_UNDERRUN) {

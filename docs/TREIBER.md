@@ -481,7 +481,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorladen beim Plattenstart dafür vergrößert: preload.c nimmt bei
   >= 600 KB konventionell 8000:0000 (60 KB, 16 Dateien) statt 0060:0000
   (30 KB, 8); kmain gibt der Speicherverwaltung erst nach CONFIG.SYS den
-  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, seit 27.12.2026 ab 7D000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
+  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, seit 27.12.2026 ab 7D000h, seit 28.12.2026 ab 79000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
   Seit AHCI.SYS (17.11.2026) reichten 60 KB nicht mehr (ISO9660.IFS
   „nicht gefunden“, 66,8 KB vorgeladen): Stellen in `pre[]` sind jetzt
   Paragraphen (`off`, `pre_used`, `pre_max`), Bereich bei >= 600 KB
@@ -2015,6 +2015,66 @@ Baud: 2 verloren, 19.200: 9. Ohne Warteschlange hält irgendein Abschnitt mit
 gesperrten Interrupts also länger als 1 ms an; Übertragungen mit Prüfsumme
 (XMODEM) gleichen das aus. Ein 16550 war in 86Box nicht dabei.
 
+## Wenn ein Laufwerk hängt oder Fehler meldet (6.9, 28.12.2026)
+
+Abgleich mit der Fehlerbehandlung von Linux 6.12 (nur gelesen, nichts
+übernommen; Auftrag des Nutzers: „Besonders wichtig, wo es auf Daten
+ankommt“). Grundsatz: lange genug warten, dann zurücksetzen und
+wiederholen, und jeden Rest als Fehler melden. Was verzögert Geschriebenes
+verliert, meldet der Kernel (`docs/KERNEL.md` „Schreibfehler“).
+
+**IDE.SYS**: Lesen und Schreiben warten 30 s (vorher 3 s: eine Platte, die
+Sektoren umlagert oder anläuft, galt als kaputt), das Leeren des Caches
+60 s. Danach setzt der Treiber den Kanal zurück (SRST), wartet bis 31 s,
+stellt alle Geräte daran neu ein und wiederholt. Hilft das nicht, gelten
+für den Kanal kurze Fristen. DF (Gerätefehler) zählt als Fehler.
+Prüfsummenfehler auf dem Kabel senken das UDMA-Tempo stufenweise (PIIX4 und
+Promise ab Ultra100 TX2). Die DMA wird nur noch abgeschaltet, wenn derselbe Auftrag mit
+PIO gelingt. **Behoben:** Der Treiber hielt den Busmaster an, bevor er
+dessen Status las; das löscht das Bit „läuft noch“, und eine zu kurz
+geratene Übertragung galt als gelungen.
+
+**SCSI** (`drivers/scsierr.h`): Fristen wie oben, 30 s je Befehl. BUSY und
+voller Befehlspuffer werden bis zu 30 s lang wiederholt. Sense Key 1
+(Laufwerk hat selbst berichtigt) ist kein Fehler mehr und steht im DMESG:
+häuft es sich, stirbt die Platte. Übertragungen mit weniger Daten als
+verlangt gelten bei READ/WRITE als Fehler. NCR8XX.SYS setzt nach einer
+Frist den Bus zurück.
+
+- Parität am SCSI-Bus prüfen jetzt auch `NCR8XX`, `AIC7XXX`, `NCR5380` und
+  `AIC6360`. `/NOPAR` schaltet das ab (sehr alte Laufwerke ohne Parität).
+- `AHA154X.SYS` lehnt eine AHA-1740 im Standardmodus ab, `BUSLOGIC.SYS` die
+  BT-445S mit Firmware vor 3.37 und eingeschaltetem BIOS (verfälscht Daten
+  über 16 MB).
+
+**AHCI.SYS**: alle Fehlerbits des Anschlusses zählen (vorher nur einer von
+acht), DF auch; nach einer Frist COMRESET. Beim Lesen wird die übertragene
+Menge geprüft.
+
+**Chipsätze** (IDE.SYS): RZ1000/RZ1001 ohne Vorauslesen (verfälscht sonst
+Daten), VIA 686A/B und 8231 mit berichtigter Busvergabe der Nordbrücke.
+
+**USB-Sticks** (`USBSTOR.SYS`): übertragene Menge und Rest werden geprüft,
+Frist 30 s, vier Versuche; nach dem zweiten Übertragungsfehler setzt
+`UD_RESET` den Anschluss zurück. Geräte, die den Rest falsch melden,
+erkennt der Treiber und wertet ihn dann nicht.
+
+**Disketten** (`kernel/floppy.c`): Bleibt der Controller beim Suchen,
+Rückstellen oder Formatieren stehen, wird er zurückgesetzt (vorher ging bis
+zum Neustart nichts mehr). 5,25-Zoll-Laufwerke bekommen 500 ms Anlauf, vor
+dem Schreiben ruht der Kopf nach einem Spurwechsel.
+
+Geprüft in QEMU: ohne Fehler, mit dauernden und einmaligen Schreibfehlern
+(IDE, AHCI, NCR, AM53C974, VIOSCSI, USB), mit 10 s Stillstand (IDE) und mit
+einem Testbau von IDE.SYS, der jeden 60. Befehl verschluckt. In 86Box ohne
+Fehlerfälle: P3B-F mit IDE, AHA-2944UW, NCR 53C875, BT-958D und AM53C974,
+386DX/40 mit AHA-154xC, je 384 Dateien verglichen. Auf dem P3B-F lief dort
+auch der Testbau mit verschluckten Befehlen und das Schreiben auf Diskette.
+Nicht prüfbar mit
+Emulatoren und nur nach Datenblatt bzw. Linux: Parität, RZ1000, VIA,
+BT-445S, AHA-1740 im Standardmodus, Reset nach Hänger außer bei IDE, zu
+kurze USB-Übertragungen und das Senken des UDMA-Tempos.
+
 ## ECC-Speicher (6.8, 26.12.2026)
 
 `DEVICE=ECC.SYS` (`drivers/ecc.c`, Diskette 5) zählt die Speicherfehler,
@@ -2030,7 +2090,7 @@ häufen sich berichtigte Fehler in einer Bank, stirbt der Riegel.
   Der Treiber sieht daher jede Sekunde nach (`DH_POLL`); mehrere Fehler
   in derselben Sekunde zählen als einer. Kosten: zwei PCI-Lesezugriffe je
   Sekunde und rund 2,3 KB.
-- Er stellt nichts um. Ist ECC aus oder fehlen ECC-Riegel, lädt er nicht.
+- Ist ECC aus oder fehlen ECC-Riegel, lädt er nicht.
   **Das BIOS des P3B-F hat ECC in der Vorgabe aus**: Advanced, Chip
   Configuration, ganz unten „Data Integrity Mode“ auf ECC.
 - Fehler aus dem Speichertest des BIOS werden beim Laden verworfen. Der
@@ -2043,7 +2103,32 @@ häufen sich berichtigte Fehler in einer Bank, stirbt der Riegel.
 - SETUP probiert den Treiber wie eine ISA-Karte und trägt ihn nur ein,
   wenn ECC an ist.
 
-Geprüft in 86Box (master vom 26.12.2026, P3B-F, 128 MB, `mem_ecc = 1`,
+**Nicht berichtigbare Fehler halten das System an** (6.9, 28.12.2026).
+Das Programm hat dann falsche Daten gelesen, und die sollen nicht auf die
+Platte gelangen. Der Chipsatz meldet den Fehler über SERR# sofort als NMI
+(ERRCMD 90h Bit 1, PCI-Befehlsregister Bit 8, Port 61h Bit 2). Der Kernel
+fragt den Treiber (`DH_MEMERR`, `nmi_hit` in `kernel/net.c`) und zeigt
+„KERNEL PANIC: Speicherfehler (ECC), Adresse …, Bank …“, ohne den
+Platten-Cache zu schreiben. Was noch im Cache stand, geht verloren, das
+Dateisystem prüft der nächste Start. Kommt der NMI nicht an, hält der
+Nachlauf spätestens nach einer Sekunde an. Arbeitet gerade
+der Plattentreiber, fehlt danach der Eintrag in `PANIC.LOG`. Bei der Betriebsart „nur
+erkennen“ gilt jeder Fehler als nicht berichtigt.
+
+- `/NOHALT` zählt nur, wie bisher (so auch die Vorgabe von Linux).
+- Eine Bank mit 10, 100, 1.000 … Fehlern steht als Warnung im Protokoll:
+  Riegel tauschen.
+- Ein NMI ohne Treiber: SERR# und IOCHK# (Port 61h Bit 7/6) halten mit
+  dieser Ursache an. Ein NMI ohne erkennbare Ursache (Taster, VM) beendet
+  seitdem kein Programm mehr, es läuft alles weiter.
+
+Geprüft in 86Box auf dem P3B-F mit einem dafür geänderten 86Box, das jeden
+40. Fehler als Mehrbitfehler meldet, einmal mit NMI und einmal ohne
+(Nachlauf), während XCOPY schrieb; dazu `/NOHALT`. NMI ohne Ursache mit
+QEMU (`nmi` im Monitor). Auf Maschinen ohne ECC-Chipsatz bleibt es bei
+der Meldung über Port 61h, die kein Emulator auslöst.
+
+Zählen und Anzeige (6.8) geprüft in 86Box (master vom 26.12.2026, P3B-F, 128 MB, `mem_ecc = 1`,
 `mem_ecc_rate = 1200` im Abschnitt `[Machine]`): Anzahl, Adresse und
 Verteilung auf die Bänke stimmen mit der nachgerechneten Zufallsfolge von
 86Box überein; Entladen, Laden, `SETUP /HW`, englische Fassung. QEMU (kein
