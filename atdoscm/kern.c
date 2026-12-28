@@ -620,12 +620,16 @@ struct frame __far *int21_c(struct frame __far *f)
     case 0x07: case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C:
         con_fn(f);
         break;
-    case 0x0D:                          /* Platten zuruecksetzen         */
+    case 0x0D:                          /* Platten zuruecksetzen: alles  */
+        dos_commit(-1);                 /* schreiben, kein Ergebnis      */
         break;
-    case 0x68: case 0x6A:               /* Datei festschreiben: ist sie  */
-        if (hnd_sft(f->bx) < 0)         /* schon, nur das Handle pruefen */
-            set_err(f, E_HANDLE);
+    case 0x68: case 0x6A: {             /* Datei festschreiben           */
+        int s = hnd_sft(f->bx);
+        unsigned e = s < 0 ? E_HANDLE : dos_commit(s);
+        if (e)
+            set_err(f, e);
         break;
+    }
     case 0x0E:
         if (drive_ok(DL(f)))
             cur_drv = DL(f);
@@ -771,6 +775,9 @@ struct frame __far *int21_c(struct frame __far *f)
         } else if (AL(f) == 0) {        /* Aufruf fuer einen Server      */
             server_call(f);
         } else if (AL(f) == 1) {        /* alles festschreiben           */
+            unsigned e = dos_commit(-1);
+            if (e)
+                set_err(f, e);
         } else if (AL(f) == 0x0A) {     /* erweiterten Fehler setzen     */
             u16 o = f->dx;              /* AX, BH/BL, CH, ES:DI          */
             *(u16 *)(sda + SDA_EXTERR) = W(f->ds, o);

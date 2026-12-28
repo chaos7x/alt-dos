@@ -225,10 +225,14 @@ void strategy(void)
         xfer(r, 1);
         break;
     case DRV_FLUSH:
-        for (u = 0; u < nunits; u++)
-            if (fl[u])
-                req(u, T_FLUSH, 0, 0, 0);
         r->status = DRV_OK;
+        r->lba = 0;
+        for (u = 0; u < nunits; u++)    /* 2 = kennt der Wirt nicht      */
+            if (fl[u] && req(u, T_FLUSH, 0, 0, 0) &&
+                *((unsigned char __far *)MK_FP(q[u].sel, q[u].bytes) + 16) != 2) {
+                r->status = DRV_ERR_IO;
+                r->lba |= 1UL << u;     /* welche Einheiten (drv.h)      */
+            }
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Geraete zuruecksetzen */
         for (u = 0; u < nunits; u++)    /* (danach gehoert der Speicher   */

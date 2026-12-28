@@ -223,6 +223,8 @@ static char xbuf[XFER];
 
 int (*copy_abort)(void);                /* Rueckfrage zwischen Bloecken */
 
+int copy_sync;
+
 int copy_file(const char *from, const char *to)
 {
     unsigned hi, ho, n, k;
@@ -253,8 +255,11 @@ int copy_file(const char *from, const char *to)
         }
     }
     DosClose(hi);
-    if (FAPI_FAILED(DosClose(ho)) && !rc)
-        rc = -5;
+    if (copy_sync && !rc && FAPI_FAILED(DosBufReset(ho)))
+        rc = -4;
+    k = DosClose(ho);
+    if (FAPI_FAILED(k) && !rc)
+        rc = k == FAPI_ERR_WRITE ? -4 : -5;
     if (rc)
         DosDelete(to);
     return rc;

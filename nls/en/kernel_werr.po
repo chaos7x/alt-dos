@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/werr.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "\n■ Schreibfehler auf Laufwerk ?:, Daten verloren!\n"
+msgstr "\n■ Write error on drive ?:, data lost!\n"

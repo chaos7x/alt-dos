@@ -611,6 +611,12 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   (`HBASE`). Freigabe nur über `of_release`. Programme schreiben über
   `puts`/`DosWrite(STDOUT)`, nicht über VioWrtTTY – sonst wirkt keine
   Umleitung (VioWrtTTY nur für Bildschirm-Dialoge wie „-- Mehr --“).
+- Schreibfehler (6.8, 28.12.2026, `kernel/werr.c`, `docs/KERNEL.md`
+  „Schreibfehler“): was verzögert Geschriebenes verliert, meldet es über
+  `werr_lost`; Programme, die Dateien ersetzen oder nach dem Kopieren die
+  Quelle löschen, prüfen `DosClose`/`DosBufReset` (`copy_sync` in util.c).
+  Neue Plattentreiber liefern bei `DRV_FLUSH` ein echtes Ergebnis (SCSI
+  über `drivers/scsisync.h`).
 - IDE: Vor einem neuen Befehl nur auf BSY warten (`wait_idle`), nicht auf
   ERR – ein abgebrochener Befehl (FLUSH CACHE kennen die Platten in 86Box
   nicht) lässt ERR stehen bis zum nächsten Befehl. Sonst ist das Laufwerk

@@ -696,3 +696,63 @@ INT n weiter an `SEG_INTHND`. Die Nummern 13 (`SEG_SEL40`) und 14
 (`SEG_OS2ENV`) bleiben frei. Nutzer: `WIN16.DLL` (`gui/w16gp.c`,
 `docs/GUI-WIN16.md`).
 
+
+## Schreibfehler bis zum Programm (6.8, 28.12.2026)
+
+Fund aus dem Abgleich mit Linux: Festplatten schreibt der Kernel
+verzögert, `DosWrite` meldet Erfolg, sobald die Daten im Cache liegen.
+Scheiterte das Schreiben danach, verwarf `bc_wb` den Block und schrieb eine
+Zeile auf den Startbildschirm. Das Programm erfuhr nichts: COPY und XCOPY
+meldeten „1 Datei(en) kopiert“, die Datei war beschädigt (in QEMU mit
+künstlichen Schreibfehlern nachgestellt), und beim Herunterfahren bekam das
+Laufwerk trotzdem sein Sauber-Bit. Das Ergebnis von `DRV_FLUSH` wertete
+niemand aus. Linux löst das mit `errseq_t` (nur das Verfahren gelesen); hier
+macht es `kernel/werr.c` (KTEXT4):
+
+- `vol[].werr` zählt je Laufwerk, was verloren ging. `files[].werr` ist der
+  Stand, den das Programm mit dieser offenen Datei kennt. Weichen sie ab,
+  meldet das nächste `DosWrite`, `DosClose` oder `DosBufReset` einmal
+  `FAPI_ERR_WRITE` (FFF0h, OS/2 und DOS: 29). Der Kernel weiß nicht, zu
+  welcher Datei ein Sektor gehört, also erfährt es jede zum Schreiben
+  offene Datei des Laufwerks.
+- `DosBufReset` (77h) schreibt alles und lässt die Platten ihren
+  Schreib-Cache leeren. `BUFR_COUNT` liefert einen Zähler für Programme, die
+  ihre Dateien schon geschlossen haben: COPY, XCOPY, FM und WINFILE fragen
+  vorher und nachher. MOVE, FM und WINFILE löschen beim Verschieben auf ein
+  anderes Laufwerk die Quelle erst, wenn die Kopie auf der Platte ist.
+- `vol[].wbad`: Das Laufwerk bekommt beim Herunterfahren kein Sauber-Bit
+  mehr, der nächste Start prüft es (AUTOCHECK). Ein Werkzeug, das mit
+  Laufwerkssperre geschrieben hat (CHKDSK /F, FORMAT), löscht den Merker,
+  wenn dabei alles ankam.
+- `DRV_FLUSH` mit `DRV_ERR_IO` zählt für alle Laufwerke der Einheiten in
+  `lba` (0 = alle beschriebenen). Alle Plattentreiber werten den Befehl aus,
+  SCSI über `drivers/scsisync.h` (Sense; „Befehl unbekannt“ und „kein
+  Medium“ sind keine Fehler).
+- `vol[].wsync` für `DH_BLKSYNC` mit BX = 2: `EXT.IFS` fragt nach jeder
+  Schranke und schreibt bei einem Fehler keinen Commit
+  (`docs/EXT-SCHREIBEN.md`).
+- Ein Loop-Laufwerk gilt als mitbetroffen, wenn sein Träger etwas verliert.
+- Die Oberfläche fragt jede Sekunde mit `BUFR_LAST` und zeigt eine Meldung
+  (danach höchstens eine je Minute). Die Kernelzeile nennt das Laufwerk und
+  kommt höchstens einmal je Sekunde.
+- DOS-Box: INT 21h 3Eh, 68h, 6Ah und 5D01h melden Fehler 1Dh, 0Dh schreibt
+  alles. OS/2: `DosBufReset` ist echt. Win16: 3Eh und `_lclose` melden ihn;
+  68h bleibt dort ohne Schreiben (Access ruft es nach jedem Satz).
+
+Grenzen: Bei Wechselplatten schreibt der Kernel sofort, der Fehler kommt
+direkt aus `DosWrite`, als zu kurze Länge – COPY nennt das weiter
+„Datenträger voll“. Lässt sich der Sektor mit dem Sauber-Bit selbst nicht
+schreiben, startet beim nächsten Mal kein AUTOCHECK. Wiederholt wird ein
+gescheiterter Schreibvorgang nicht (Paket B/D, nach der 6.8).
+
+Geprüft: QEMU mit `blkdebug` (Fehler auf allen Sektoren, auf Daten, FAT,
+Inodes, Journal, beim Leeren des Schreib-Cache dauernd und einmalig) auf
+FAT12/16/32, ext2, ext3, HPFS und exFAT (`EXFAT_RW`), jeweils danach
+Neustart ohne Fehler und fsck/e2fsck/hpfsck; an FAT16 mit IDE, AHCI,
+NCR8XX, AM53C974, VIOBLK, VIOSCSI und USBSTOR; Loop-Laufwerk, DOS-Box-
+und OS/2-Prüfprogramm, REFTEST, RUNALL ohne neue Abweichung. 86Box ohne
+Fehler, damit nichts fälschlich gemeldet wird: P3B-F mit IDE und
+AHA-2944UW, NCR 53C875, BT-958D, AM53C974; 386DX/40 4 MB mit AHA-154xC (192
+Programme auf zwei Platten kopiert, alle gleich, fsck sauber). 86Box kann
+keine Schreibfehler erzeugen, die Fehlerwege der dort geprüften Karten ohne
+Gegenstück in QEMU sind nur gelesen.

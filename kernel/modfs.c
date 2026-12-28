@@ -470,7 +470,8 @@ void __far mod_state(int drive, int on)
    mit geloeschtem VALID-Bit nur lesend (SETUP auf ext2, 17.12.2026) */
 void __far mod_unbusy(int d)
 {
-    if (vol[d].used && vol[d].in_use && vol[d].drv == &mod_driver && !vol[d].locked) {
+    if (vol[d].used && vol[d].in_use && vol[d].drv == &mod_driver && !vol[d].locked &&
+        !vol[d].wbad) {                 /* (Schreibfehler: wie ifs_clean) */
         mod_state(d, 0);
         vol[d].in_use = 0;
     }

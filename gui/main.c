@@ -369,7 +369,7 @@ void gui_main(void)
     int up, any, t, isprg, busy = 0, ran = 0, kurz;
     DWORD bg_t = 0;                             /* zuletzt gerechnet      */
     int bg_n = 0, bg;
-    DWORD now, voll = 0, xc_t = 0, xc_q = 0; /* Fehlermeldung wartet seit xc_t, still seit xc_q */
+    DWORD now, voll = 0, xc_t = 0, xc_q = 0, we_t = 0, we_w = 1000; /* Fehlermeldung wartet seit xc_t, still seit xc_q */
     WORD st_snd = 0;
     gui_ds = SELOF((void FAR *)&gui_ds);
     if (w16_init())
@@ -600,6 +600,26 @@ void gui_main(void)
             t = nm_note;
             nm_note = 0;
             MessageBox(0, t == 4 ? k_nmx : t == 3 ? k_nm32 : t == 2 ? k_nm16 : k_nmt, k_nmc, 0x30);    /* MB_ICONEXCLAMATION */
+        }
+        if (now - we_t > we_w) {                /* verlorene Schreibdaten: */
+            static const char __far k_wec[] = "Schreibfehler";
+            static char __far k_we[] =          /* die Kernelzeile steht   */
+                "Laufwerk ?: Daten konnten nicht geschrieben werden und "
+                "gingen verloren.\n\nBitte pr\xFC" "fen Sie das Laufwerk mit "
+                "CHKDSK /F und speichern Sie zuletzt gesicherte Dateien neu.";
+            static BYTE __far we_i;             /* auf dem Startbildschirm */
+            we_t = now;
+            we_w = 1000;
+            t = fapi_call(NK_BUFRESET, BUFR_LAST, 0, 0);
+            if (t > 0 && t <= 26) {
+                if (!we_i)
+                    while (k_we[we_i] != '?')
+                        we_i++;
+                k_we[we_i] = (char)('A' - 1 + t);
+                MessageBox(0, k_we, k_wec, 0x10);       /* MB_ICONSTOP     */
+                we_t = GetTickCount();
+                we_w = 60000U;                  /* tote Platte: nicht dauernd */
+            }
         }
         any = bg = 0;
         for (t = 0; t < NWT; t++) {

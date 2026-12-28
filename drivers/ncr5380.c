@@ -824,20 +824,10 @@ static void media(void)
     r->status = DRV_OK;
 }
 
-static void flush(void)
-{
-    struct drv_req __far *r = REQ;
-    unsigned u, i;
-    for (u = 0; u < nunits; u++) {
-        if (bsz[u] != 512)
-            continue;
-        for (i = 0; i < 12; i++)
-            cdb[i] = 0;
-        cdb[0] = 0x35;                  /* SYNCHRONIZE CACHE            */
-        scsi(target[u], 10, r->buf_sel, r->buf_off, 0);
-    }
-    r->status = DRV_OK;
-}
+#define SYNC_RUN(u)   scsi(target[u], 10, r->buf_sel, r->buf_off, 0)
+#define SYNC_CHECK    SCSI_CHECK
+#define SYNC_SENSE(u) req_sense(target[u])
+#include "scsisync.h"
 
 void strategy(void)
 {
@@ -860,7 +850,7 @@ void strategy(void)
         xfer(1);
         break;
     case DRV_FLUSH:
-        flush();
+        sync_units(r);
         break;
     case DRV_MEDIA:
         media();

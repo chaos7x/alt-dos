@@ -643,7 +643,7 @@ ok:
 static unsigned d_close(int t, struct dem_req *q)
 {
     struct shf __far *e;
-    unsigned h = dh(t, q->handle, &e), r;
+    unsigned h = dh(t, q->handle, &e), r, err = 0;
     if (h == 0xFFFF)
         return 0;
     if (q->flags & DEM_F_TIME)              /* Datum per 5701h gesetzt */
@@ -651,15 +651,26 @@ static unsigned d_close(int t, struct dem_req *q)
     if (e) {
         sh_add(e, q->mode, -1);
         if (--e->refs == 0) {               /* letzte Oeffnung: zu,   */
-            FAPI(NK_CLOSE, KDATA, h, 0, 0);
+            err = FAPI(NK_CLOSE, KDATA, h, 0, 0);
             e->h1 = 0;                      /* Sperren weg            */
             for (r = 0; r < NLK; r++)
                 if (RBX(t)->lk[r].slot == ((unsigned)q->handle & 0xFF))
                     RBX(t)->lk[r].used = 0;
         }
     } else
-        FAPI(NK_CLOSE, KDATA, h, 0, 0);
-    return 0;
+        err = FAPI(NK_CLOSE, KDATA, h, 0, 0);
+    return err == NK_E_WRITE ? errmap(err, E_DENIED) : 0;
+}
+
+/* 68h, 0Dh: alles Geschriebene auf die Platte (6.8) */
+static unsigned d_flush(int t, struct dem_req *q)
+{
+    struct shf __far *e;
+    unsigned h = BUFR_COUNT;
+    if (q->handle != DEM_NOHANDLE && (h = dh(t, q->handle, &e)) == 0xFFFF)
+        return E_HANDLE;
+    h = FAPI(NK_BUFRESET, KDATA, h, 0, 0);
+    return FAILED(h) ? errmap(h, E_DENIED) : 0;
 }
 
 static unsigned d_rw(int t, struct dem_req *q)
@@ -1328,6 +1339,7 @@ unsigned __far dem_call(int t, struct dem_req *q)
         r = FAILED(r) ? E_DENIED : 0;
         break;
     }
+    case DEM_FLUSH:     r = d_flush(t, q); break;
     case DEM_MEDIA:                             /* 47h: Medium da?       */
         r = FAILED(FAPI(NK_QFSINFO, KDATA, q->drive, (unsigned)&fsi, 0)) ||
             (fsi.flags & FSI_NOMEDIA) ? E_NOTREADY : 0;

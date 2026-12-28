@@ -610,3 +610,6 @@ msgstr " (PIF file, DOS box)\n"
 
 msgid ": Laufwerk eingehängt, bleibt erhalten.\n"
 msgstr ": drive mounted here, left alone.\n"
+
+msgid "Schreibfehler: Daten sind nicht auf dem Datenträger.\n"
+msgstr "Write error: the data is not on the disk.\n"

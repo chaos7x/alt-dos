@@ -77,6 +77,7 @@ struct ofile {
     struct ifs_file f;
     unsigned long   pos;
     char            path[IFS_PATHLEN];  /* kanonisch, fuer "in Benutzung" */
+    unsigned char   werr;   /* Stand von vol[].werr, den das Programm kennt */
 };
 #define OF_FILE 0
 #define OF_PRD  1           /* Leseende einer Pipe                      */

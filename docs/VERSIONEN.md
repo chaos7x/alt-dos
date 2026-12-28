@@ -403,6 +403,13 @@ gibt er selbst):
   (leeres Laufwerk und falsche Diskette gemeldet, A: danach wieder
   lesbar), P3B-F von der Setup-CD. Beide starten von der Platte samt
   Oberfläche, die kopierten Dateien sind bytegleich mit den Disketten.
+- Schreibfehler (28.12.2026, Entscheidung des Nutzers: noch in die 6.8):
+  Ging beim verzögerten Schreiben etwas verloren, meldeten COPY, XCOPY und
+  alle anderen Programme trotzdem Erfolg. Jetzt erfährt es das Programm
+  (`FAPI_ERR_WRITE`, neuer Aufruf `DosBufReset`), das Laufwerk wird beim
+  nächsten Start geprüft, ext3 schreibt keinen halben Stand fest, und alle
+  Plattentreiber werten das Leeren des Schreib-Cache aus. Steckt in allen
+  Vorversionen; `docs/KERNEL.md` „Schreibfehler“.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

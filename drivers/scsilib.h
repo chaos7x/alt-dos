@@ -346,18 +346,10 @@ static void sl_eject(struct drv_req __far *r)
     chg[u] = 1;
 }
 
-static void sl_flush(struct drv_req __far *r)
-{
-    unsigned u;
-    for (u = 0; u < nunits; u++) {
-        if (bsz[u] != 512)
-            continue;
-        cdb_op(0x35);                       /* SYNCHRONIZE CACHE          */
-        if (run(target[u], 10, 0, 1000) == SCSI_CHECK)
-            req_sense(target[u]);           /* kennt es nicht / kein Medium */
-    }
-    r->status = DRV_OK;
-}
+#define SYNC_RUN(u)   run(target[u], 10, 0, 3000)
+#define SYNC_CHECK    SCSI_CHECK
+#define SYNC_SENSE(u) req_sense(target[u])
+#include "scsisync.h"
 
 #define SL_CAPS (DRVF_FLUSH | DRVF_MEDIA | DRVF_EJECT | DRVF_CDAUDIO | \
                  DRVF_SUSPEND | DRVF_DEINIT)
@@ -374,7 +366,7 @@ static void sl_strategy(struct drv_req __far *r)
         sl_xfer(r, 1);
         break;
     case DRV_FLUSH:
-        sl_flush(r);
+        sync_units(r);
         break;
     case DRV_MEDIA:
         sl_media(r);

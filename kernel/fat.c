@@ -2938,6 +2938,8 @@ void __far ifs_clean(int d)
 {
     clus_t val;
 
+    if (vol[d].wbad)                    /* Daten verloren: CHKDSK soll   */
+        return;                         /* beim naechsten Start pruefen  */
     if (vol[d].used && vol[d].in_use && !vol[d].locked && vol[d].drv == &mod_driver) {
         mod_state(d, 0);                /* 6.6: Modul meldet sauber ab   */
         vol[d].in_use = 0;

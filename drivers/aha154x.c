@@ -479,21 +479,10 @@ static void media(void)
 
 /* SYNCHRONIZE CACHE(10) an alle Platten; Platten ohne Cache lehnen den
    Befehl ab (Check Condition) - das ist kein Fehler */
-static void flush(void)
-{
-    struct drv_req __far *r = REQ;
-    unsigned u, i;
-
-    for (u = 0; u < nunits; u++) {
-        if (bsz[u] != 512)
-            continue;
-        for (i = 0; i < 12; i++)
-            cdb[i] = 0;
-        cdb[0] = 0x35;
-        scsi_dir(target[u], 0, 0, 10, SCSI_NONE);
-    }
-    r->status = DRV_OK;
-}
+#define SYNC_RUN(u)   scsi_dir(target[u], 0, 0, 10, SCSI_NONE)
+#define SYNC_CHECK    SCSI_CHECK
+#define SYNC_SENSE(u) last_sense
+#include "scsisync.h"
 
 void strategy(void)
 {
@@ -516,7 +505,7 @@ void strategy(void)
         xfer(1);
         break;
     case DRV_FLUSH:
-        flush();
+        sync_units(r);
         break;
     case DRV_MEDIA:
         media();

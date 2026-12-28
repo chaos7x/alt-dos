@@ -2777,6 +2777,7 @@ static unsigned ifs_err(int rc)
     case IFS_DENIED: return FAPI_ERR_DENIED;
     case IFS_LOCKED: return FAPI_ERR_LOCKED;
     case IFS_INUSE:  return FAPI_ERR_INUSE;
+    case IFS_WERR:   return FAPI_ERR_WRITE;
     }
     return FAPI_ERROR;
 }
@@ -2848,7 +2849,7 @@ static void of_release(int k)
         if (o->pipe) {                  /* Sperre aufheben, neu einlesen */
             unsigned char was = vol[o->f.drive].in_use;
             vol[o->f.drive].locked = 0;
-            blk_flush();
+            werr_rel(o->f.drive, o->f.fsdata != 0);     /* blk_flush      */
             vol_reset(o->f.drive);
             if (was)                    /* Sauber-Bit ist geloescht: beim */
                 vol[o->f.drive].in_use = 1; /* Herunterfahren wieder setzen */
@@ -2933,6 +2934,7 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
     while (done < len && lba < total) {
         if (write) {
             far_copy(DMABUF, 0, sel, off + done, bs);
+            o->f.fsdata = 1;            /* fuer werr_rel               */
             if (blk_write(dev, start + lba))
                 return done ? (int)done : -1;
         } else {
@@ -2963,6 +2965,8 @@ static int h2e(unsigned h)
         return -1;
     return (int)h;
 }
+
+int __far kf_h2e(unsigned h) { return h2e(h); }        /* werr.c      */
 
 /* DOS-Box (redir.c): Datum/Uhrzeit (what Bit 0) bzw. Attribut (Bit 1)
    einer offenen Datei, die das Dateisystem beim Schliessen eintraegt -
@@ -3759,6 +3763,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             files[k].f.flags |= IFS_F_WRITE;
         }
         far_copy(FP_SEG(files), FP_OFF(files[k].path), KDATA, (unsigned)canon, IFS_PATHLEN);
+        of_wsee(k);
         return k + HBASE;
 
     case FAPI_CREATE:
@@ -3796,6 +3801,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return ifs_err(t);
         }
         far_copy(FP_SEG(files), FP_OFF(files[k].path), KDATA, (unsigned)canon, IFS_PATHLEN);
+        of_wsee(k);
         return k + HBASE;
 
     case FAPI_WRITE:
@@ -3815,8 +3821,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         case OF_PRD:
             return FAPI_ERROR;
         case OF_DASD:
-            t = dasd_rw(k, usel, a2, a3, 1);
-            return t < 0 ? FAPI_ERROR : (unsigned)t;
+            t = of_werr(k, dasd_rw(k, usel, a2, a3, 1));
+            return t < 0 ? ifs_err(t) : (unsigned)t;
         case OF_NUL:
             return a3;
         case OF_LPT:
@@ -3836,6 +3842,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         vol_lock(files[k].f.drive);
         t = ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
         of_sync(k);
+        if (t >= 0)
+            t = of_werr(k, t);          /* verzoegert: jetzt melden      */
         if (t < 0)
             return ifs_err(t);
         files[k].pos += t;
@@ -4143,7 +4151,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         hnd_drop(k);
         t = 0;
         if (files[k].refs == 1 && files[k].kind == OF_FILE) {
-            t = ifs_close(&files[k].f);         /* Fehler melden koennen */
+            t = of_werr(k, ifs_close(&files[k].f)); /* Fehler melden koennen */
             files[k].kind = OF_CON + 1;         /* nicht noch einmal     */
         }
         of_release(k);
@@ -4263,8 +4271,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].pipe = (unsigned char)(a2 & DRV_OPEN_LOCK);
         if (a2 & DRV_OPEN_LOCK)                 /* 1 = niemand, sonst der */
             vol[a1].locked = (unsigned char)(a2 & DRV_OPEN_OWNER ? current + 2 : 1);
+        files[k].f.fsdata = 0;                  /* noch nichts geschrieben */
         if (IS_FLOPPY(vol[a1].blk) || IS_REM(vol[a1].blk))
             blk_media(vol[a1].blk);             /* gewechselt? neu lesen */
+        of_wsee(k);
         return k + HBASE;
 
     case FAPI_DISKINFO: {                       /* fuer FDISK            */
@@ -4376,6 +4386,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].kind = OF_DASD;
         files[k].f.drive = (unsigned char)dev;
         files[k].f.attr = DASD_DISK;
+        of_wsee(k);
         files[k].f.flags = (unsigned char)(a2 & DRV_OPEN_LBA ? DASD_LBA : 0);
         files[k].pipe = (unsigned char)(a2 & (DRV_OPEN_LOCK | DRV_OPEN_TABLE));
         if (a2 & DRV_OPEN_LOCK)
@@ -4929,6 +4940,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return ufs_fapi(usel, a1, a2, a3);
     case FAPI_NBQ:                              /* NetBIOS der Boxen (nbq.c) */
         return nbq_fapi(usel, a1, a2, a3);
+    case FAPI_BUFRESET:                         /* werr.c                 */
+        return buf_reset(a1);
     case FAPI_LINK:                             /* Links (modfs.c)        */
         return lnk_fapi(usel, a1, a2, a3);
     case FAPI_SEM:                              /* Semaphoren (sem.c)     */
@@ -5735,8 +5748,7 @@ static void bc_wb(unsigned i)
                 break;
         }
         if (r->status != DRV_OK) {
-            klog_lvl = KL_CRIT;
-            vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
+            werr_lost(dev, e->lba + s);
             if (!(e->dirty & bit))
                 e->valid &= ~bit;
         }
@@ -6226,6 +6238,8 @@ int blk_write(int dev, unsigned long lba)
         if (rc == DRV_ERR_CHANGED || rc == DRV_ERR_NOTREADY)
             blk_chg[dev] = 1;
         rc = rc == DRV_OK ? 0 : rc == DRV_ERR_WP ? -2 : -1;
+        if (rc == -1)
+            werr_bad(dev, lba);         /* der Rufer erfaehrt es selbst  */
         drv_unlock(DLB(dev));
         if (!rc)
             blk_dirty[dev] = 1;
@@ -6247,28 +6261,39 @@ int blk_write(int dev, unsigned long lba)
     return 0;
 }
 
-/* Schreib-Caches der Platten leeren (FLUSH CACHE / SYNCHRONIZE CACHE) */
+/* Schreib-Caches der Platten leeren (FLUSH CACHE / SYNCHRONIZE CACHE).
+   Was dabei verloren geht, merkt werr.c je Laufwerk */
 void blk_flush(void)
 {
     int dev, d;
-    unsigned x;
+    unsigned x, m;
     loop_sync_all();                    /* gepackte Cluster der Loops    */
     bc_flush();                         /* verzoegerte Daten zuerst      */
     fd_sync();                          /* Spurpuffer der Diskette       */
+    for (dev = 1; dev < nblk; dev++)    /* was ein anderer Task gerade   */
+        if (blk[dev].drv >= 0) {        /* schreibt, gehoert dazu        */
+            drv_lock(DLB(dev));
+            drv_unlock(DLB(dev));
+        }
     for (dev = 1; dev < nblk; dev++) {
         if (!blk_dirty[dev] || blk[dev].drv < 0)
             continue;                   /* Diskette, INT 13h: kein FLUSH */
         d = blk[dev].drv;
-        for (; dev < nblk; dev++)       /* je Treiber einmal          */
-            if (blk[dev].drv == d)
+        for (m = 0; dev < nblk; dev++)  /* je Treiber einmal          */
+            if (blk[dev].drv == d && blk_dirty[dev]) {
                 blk_dirty[dev] = 0;
+                m |= 1U << dev;
+            }
         drv_lock(d);                    /* alle Gruppen: FLUSH geht an  */
         for (x = 0; x < NXG; x++)       /* alle Einheiten (aufsteigend) */
             if (xg_grp[x] && xg_drv[x] == d)
                 drv_lock(NDRV + 1 + x);
         DRQ(d)->cmd = DRV_FLUSH;
         DRQ(d)->status = DRV_ERR_IO;
+        DRQ(d)->lba = 0;
         drv_request_rel(d, DRQ(d));
+        if (DRQ(d)->status == DRV_ERR_IO)
+            werr_flush(m, DRQ(d)->lba);
         for (x = NXG; x-- > 0; )
             if (xg_grp[x] && xg_drv[x] == d)
                 drv_unlock(NDRV + 1 + x);
@@ -6467,7 +6492,7 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         lc_dev = -1;                    /* BX = 1: nur DMABUF vergessen  */
         if (!bx)
             blk_flush();
-        return 0;
+        return (bx & 0xFF) == 2 ? werr_sync(bx >> 8, ((unsigned long)devhlp_dx << 16) | cx) : 0;
     case DH_BLKWRITE:                   /* 6.6: IFS-Module schreiben     */
         return blk_write((int)bx, ((unsigned long)devhlp_dx << 16) | cx) ? 1 : 0;
     case DH_PUTS:

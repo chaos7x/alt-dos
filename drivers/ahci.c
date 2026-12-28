@@ -84,6 +84,7 @@ static void wr(unsigned o, unsigned long v) { mwr(MK_FP(mm, o), (unsigned)v, (un
 static unsigned char uport[DRV_MAXUNITS];
 static unsigned char pkt[DRV_MAXUNITS];     /* ATAPI                      */
 static unsigned char l48[DRV_MAXUNITS];     /* 48-Bit-LBA                 */
+static unsigned char fls[DRV_MAXUNITS];     /* kennt FLUSH CACHE (EXT)    */
 static unsigned char rem[DRV_MAXUNITS];     /* Wechselplatte (ATAPI)      */
 static unsigned char chg[DRV_MAXUNITS];     /* Wechsel gesehen            */
 static unsigned bsz[DRV_MAXUNITS];
@@ -432,6 +433,7 @@ static void init(void)
             q = scat(q, ": Festplatte ");
             q = model(q, id);
             l48[n] = (w[83] & 0x0400) != 0;
+            fls[n] = (w[83] & 0xC000) == 0x4000 && (w[83] & (l48[n] ? 0x2000 : 0x1000));
             cap = ((unsigned long)w[61] << 16) | w[60];
             if (l48[n] && (w[100] || w[101] || w[102] || w[103]))
                 cap = w[102] || w[103] ? 0xFFFFFFFFUL :
@@ -617,11 +619,13 @@ static void eject(struct drv_req __far *r)
 
 static void flush(struct drv_req __far *r)
 {
-    unsigned u;
-    for (u = 0; u < nunits; u++)
-        if (!pkt[u])
-            cmd(u, l48[u] ? 0xEA : 0xE7, 0, 0, 0, 0, 0, 1000);
-    r->status = DRV_OK;
+    unsigned u, bad = 0;
+    for (u = 0; u < nunits; u++)        /* ein Fehler zaehlt nur, wenn die */
+        if (!pkt[u] &&                  /* Platte den Befehl kennt         */
+            cmd(u, l48[u] ? 0xEA : 0xE7, 0, 0, 0, 0, 0, 3000) != R_OK && fls[u])
+            bad |= 1U << u;
+    r->lba = bad;                       /* welche Einheiten (drv.h)        */
+    r->status = bad ? DRV_ERR_IO : DRV_OK;
 }
 
 void strategy(void)

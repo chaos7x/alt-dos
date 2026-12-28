@@ -32,6 +32,7 @@
     : (r) == FAPI_ERR_INUSE   ? 32   /* SHARING_VIOLATION           */ \
     : (r) == FAPI_ERR_NOTREADY ? 21   /* NOT_READY                   */ \
     : (r) == FAPI_ERR_LOCKED  ? 33   /* LOCK_VIOLATION              */ \
+    : (r) == FAPI_ERR_WRITE  ? 29   /* WRITE_FAULT                 */ \
     : (r) == FAPI_ERR_INTR && (welt) == FERR_OS2 ? 95 /* INTERRUPT   */ \
     : (def))
 

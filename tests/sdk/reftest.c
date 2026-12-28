@@ -59,6 +59,10 @@ static void dateien(void)
     fi.attr = 1;
     soll("SetFInfo: offen", DosSetFInfo("REFTEST.TMP", &fi), FAPI_ERR_INUSE);
     pos = 2;
+    soll("BufReset", DosBufReset(h), 0);
+    soll("BufReset alle", DosBufReset(BUFR_ALL), 0);
+    soll("BufReset Zaehler", DosBufReset(BUFR_COUNT), DosBufReset(BUFR_COUNT));
+    soll("BufReset ohne Handle", DosBufReset(200), FAPI_ERROR);
     soll("Seek", DosSeek(h, &pos), 0);
     soll("Handle aus Create liest", DosRead(h, buf, 3), 3);
     soll("Read Inhalt", buf[0], '2');

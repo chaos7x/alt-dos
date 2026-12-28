@@ -2092,9 +2092,9 @@ static void lk_del(WORD h, DWORD o, DWORD n)
                 break;
         }
 }
-static void h_close(WORD h)
+static WORD h_close(WORD h)              /* -> 0, 1Dh: Daten verloren     */
 {
-    DosClose(h);
+    WORD r = DosClose(h);
     lk_del(h, 0, 0);
     if (hp_sel && h < NFH)
         HP(h)[HP_TASK] = 0;
@@ -2107,6 +2107,7 @@ static void h_close(WORD h)
         DosSetFInfo(fbuf, &fi);
         HP(h)[85] = 0;
     }
+    return r == NK_E_WRITE ? 0x1D : 0;
 }
 /* Darf die laufende Task h schliessen? Unter Windows hat jede ihre eigene
    Handletabelle, hier teilen sich alle die der GUI. Startprogramme schliessen
@@ -2140,10 +2141,8 @@ WORD API f_shut(WORD h)
 WORD API _lclose(WORD h)
 {
     WORD r = 0xFFFF, es = es_get();
-    if (h_mine(h)) {
-        h_close(h);
+    if (h_mine(h) && !h_close(h))
         r = 0;
-    }
     es_set(es);
     return r;
 }
@@ -2808,8 +2807,9 @@ static void dos_int1(void FAR *rv)
         task_exit(t, r->ax & 0xFF);
         return;
     case 0x0D:                                  /* Platten zuruecksetzen: */
-        ok(r);                                  /* Puffer schreibt der    */
-        return;                                 /* Kernel ohnehin sofort  */
+        DosBufReset(BUFR_COUNT);                /* alles schreiben        */
+        ok(r);
+        return;
     case 0x30:
         r->ax = 0x0006;                         /* DOS 6.00             */
         r->bx = 0;
@@ -2956,8 +2956,7 @@ static void dos_int1(void FAR *rv)
         return;
     case 0x3E:
         if (!h_mine(r->bx)) { err(r, 6); return; }
-        h_close(r->bx);
-        ok(r);
+        if (h_close(r->bx)) err(r, 0x1D); else ok(r);
         return;
     case 0x39: case 0x3A:                       /* Verzeichnis an/weg    */
         fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
@@ -3029,8 +3028,10 @@ static void dos_int1(void FAR *rv)
     }
     case 0x68: case 0x6A:                       /* Datei festschreiben:    */
         if (r->bx >= NFH) { err(r, 6); return; }/* Jet (Access 2.0) nach   */
-        ok(r);                                  /* jedem Schreiben; der    */
-        return;                                 /* Kernel schreibt durch   */
+        ok(r);                                  /* jedem Schreiben - so    */
+        return;                                 /* oft waere DosBufReset zu
+                                                   teuer; Fehler meldet das
+                                                   naechste Schreiben      */
     case 0x5E:                                  /* 5E00h Rechnername: wie  */
         if ((r->ax & 0xFF) == 0) {              /* MS-DOS ohne Netz - CH 0 */
             r->cx &= 0x00FF;                    /* = kein Name (Jet fragt  */

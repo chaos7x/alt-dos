@@ -406,7 +406,7 @@ static unsigned long bmap(const unsigned char *in, unsigned long fb)
 
 /* ---- Einhaengen -------------------------------------------------------- */
 static int j_replay(void);
-static void j_sync(void);
+static int j_sync(void);
 static int j_commit(void);
 static int j_mount(unsigned long jino);
 static const char j_ok[] = "EXT.IFS: Journal nachgespielt\n";
@@ -2527,10 +2527,8 @@ static int do_state(unsigned on)
         S->jbusy = 1;                       /* s_state, direkt geschrieben */
         r = -1;
         if (!on) {                          /* Abmelden: Journal leer     */
-            j_sync();
-            if (jsb_set(0))
+            if (j_sync() || jsb_set(0) || j_sync())
                 goto jout;
-            j_sync();
             S->jpos = S->jfirst;
             S->jsbw = 1;
         }
@@ -2547,8 +2545,8 @@ static int do_state(unsigned on)
             p[96] &= (unsigned char)~INC_RECOVER;
         put32f(p + 48, S->now);
         r = wr(2);
-        if (!on)
-            j_sync();
+        if (!on && j_sync())
+            r = -1;
     jout:
         S->jbusy = 0;
         return r ? IFS_ERR : 0;
@@ -2673,12 +2671,18 @@ static unsigned char rv_busy;
 static unsigned long j_max, j_first, j_seq, j_end, j_inc, j_start;
 static unsigned j_tsz;              /* Groesse eines Tags                   */
 
-/* Schranke: alles Geschriebene auf die Platte (DH_BLKSYNC) - Schlafpunkt */
-static void j_sync(void)
+/* Schranke: alles Geschriebene auf die Platte (DH_BLKSYNC) - Schlafpunkt.
+   != 0: seit der letzten Schranke ging etwas verloren, das der Kernel
+   verzoegert geschrieben hatte (6.8). Dann darf kein Commit folgen, und
+   der alte Stand im Journal muss stehen bleiben */
+static int j_sync(void)
 {
     struct st *me = S;
+    int r;
     devhlp(DH_BLKSYNC, 0, 0, 0);
+    r = devhlp(DH_BLKSYNC, (unsigned)(me->start >> 16), 2 | me->dev << 8, (unsigned)me->start);
     S = me;
+    return r;
 }
 
 static unsigned long be32f(const unsigned char __far *p)
@@ -2875,12 +2879,14 @@ static int j_replay(void)
     rv_busy = 1;
     rv_n = 0;
     r = -1;
+    j_sync();                               /* aeltere Fehler zaehlen nicht */
     if (j_start) {                          /* s_start 0: nichts offen   */
         if (j_walk(0) || j_walk(1) || j_walk(2))
             goto out;
     } else
         j_end = j_seq;
-    j_sync();
+    if (j_sync())
+        goto out;
     /* Journal-Superblock: leer, Folgenummer hinter dem Ende */
     S->db_ino = 0;
     v = j_phys(0);
@@ -2893,9 +2899,8 @@ static int j_replay(void)
         putbe32(p + 0xFC, 0);
         putbe32(p + 0xFC, crc32c(0xFFFFFFFFUL, p, 1024));
     }
-    if (wr_blk(v, S->db))
+    if (wr_blk(v, S->db) || j_sync())
         goto out;
-    j_sync();
     /* Superblock (Sektor 2 und 3): needs_recovery weg, bei
        metadata_csum die Pruefsumme neu */
     if (rd(2))
@@ -2907,9 +2912,8 @@ static int j_replay(void)
     p[96] &= (unsigned char)~INC_RECOVER;
     if (le32f(p + 100) & 0x0400UL)
         put32f(p + 0x3FC, crc32c(0xFFFFFFFFUL, p, 0x3FC));
-    if (wr_from(2, p) || wr_from(3, p + 512))
+    if (wr_from(2, p) || wr_from(3, p + 512) || j_sync())
         goto out;
-    j_sync();
     r = 0;
 out:
     S->db_ino = 0;
@@ -3003,7 +3007,8 @@ static int j_commit(void)
     if (S->jrv_n)
         nb++;                               /* Widerrufsblock            */
     if (S->jpos + nb + 1 > S->jmax) {       /* Umlauf: Altes ist an Ort  */
-        j_sync();                           /* und Stelle angekommen     */
+        if (j_sync())                       /* und Stelle angekommen     */
+            goto err;
         S->jpos = S->jfirst;
         S->jsbw = 1;
     }
@@ -3079,7 +3084,8 @@ static int j_commit(void)
                 goto err;
         }
     }
-    j_sync();                               /* Daten + Journalbloecke    */
+    if (j_sync())                           /* Daten + Journalbloecke    */
+        goto err;
     b = jw_phys(jp);                        /* Commit                    */
     if (!b)
         goto err;
@@ -3093,7 +3099,8 @@ static int j_commit(void)
         if (wr((b << S->sh) + s))
             goto err;
     }
-    j_sync();
+    if (j_sync())
+        goto err;
     for (i = 0; i < S->js_n; i++) {         /* an Ort und Stelle         */
         far_cpy(dma(), JSD(S, i), 512);
         if (wr(t[i]))

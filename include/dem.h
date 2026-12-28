@@ -86,6 +86,9 @@ typedef unsigned long  dem_u32;         /* 32 Bit (Watcom 16 Bit)        */
                                traegerbezeichnung setzen (3Ch/5Bh mit
                                Attribut 08h, FCB-Loeschen 13h mit 08h -
                                so setzt MS-DOS-BACKUP "BACKUP  nnn")      */
+#define DEM_FLUSH       27  /* handle (DEM_NOHANDLE = alles): auf die
+                               Platte schreiben (INT 21h 68h/6Ah, 0Dh,
+                               5D01h) -> 0 oder 1Dh Schreibfehler        */
 #define DEM_DINFO       17  /* drive, buf: 32 Byte Laufwerksinfo (Art,
                                Cluster, Seriennummer, Bezeichnung, FAT)  */
 

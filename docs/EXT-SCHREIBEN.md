@@ -241,6 +241,12 @@ geplant:
 - `IFSM_STATE` 1 setzt `needs_recovery` (+ Einhängezähler, Zeit),
   `IFSM_STATE` 0 (Herunterfahren) Schranke, `s_start` = 0, Schranke,
   `needs_recovery` aus.
+- Schreibfehler (6.8, 28.12.2026): `DH_BLKSYNC` meldete früher immer
+  Erfolg. Jetzt fragt `j_sync` mit BX = 2, ob seit der letzten Schranke
+  etwas verloren ging. Dann gibt es keinen Commit-Block, das Laufwerk ist
+  bis zum nächsten Start nur noch lesbar (wie `errors=remount-ro`), und das
+  Journal bleibt gültig. In QEMU mit Fehlern auf Journal, Daten, Inodes und
+  Bitmap geprüft, nach dem Neustart jedes Mal sauber.
 - Gefundene Falle: Der Kernel merkt sich, welcher Sektor im DMA-Puffer
   steht (`lc_dev`/`lc_lba`), und liest ihn dann nicht neu. Füllt das
   Modul den Puffer selbst (gesammelter Sektor), stimmt das nicht mehr –

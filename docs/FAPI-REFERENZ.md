@@ -52,6 +52,7 @@ darauf. Bei Aufrufen, die nur 0 oder einen Fehler liefern, genügt `if (r)`.
 | `FAPI_ERR_NOCON` | FFF3h | Programm hat keine Konsole (`DETACH`) |
 | `FAPI_ERR_LOCKED` | FFF2h | Bereich der Datei ist gesperrt |
 | `FAPI_ERR_INTR` | FFF1h | Warten abgebrochen, ein Signal steht an |
+| `FAPI_ERR_WRITE` | FFF0h | Schreibfehler, Daten sind nicht auf dem Datenträger (ab 6.8) |
 
 Drei Regeln gelten überall und stehen nicht bei jedem Aufruf:
 
@@ -510,6 +511,12 @@ Bildschirmausgaben gehen mit `DosWrite(STDOUT, ...)` oder `puts`, damit die
 Umleitung des Benutzers wirkt; Zeilenende ist CR LF. `DosWrite` mit 0 Byte
 kürzt nicht, dafür gibt es `DosNewSize`.
 
+Festplatten beschreibt der Kernel verzögert, das Ergebnis heißt also nur
+„angenommen“. Scheitert das Schreiben später, meldet ab 6.8 der nächste
+`DosWrite`, `DosClose` oder `DosBufReset` auf diese Datei einmal
+`FAPI_ERR_WRITE`. Dann ist nicht mehr sicher, welche der bisherigen Daten
+angekommen sind: die Datei neu schreiben.
+
 ### DosReadFar, DosWriteFar
 
 `0Fh` · ab 5.0 / 6.0 · `fapios2.h` (`DosWriteFar`: `19h`)
@@ -529,9 +536,35 @@ ist das Ergebnis 0 und erst der nächste Aufruf meldet ihn.
 - `r = DosClose(h)`: Handle schließen.
 
 Beim Schreiben das Ergebnis prüfen: erst jetzt steht der
-Verzeichniseintrag, und das Dateisystem kann noch `FAPI_ERR_FULL` oder
-`FAPI_ERR_WP` melden. `DosClose` auf 0, 1 oder 2 hebt eine Umleitung auf,
-das Handle zeigt wieder auf die Konsole.
+Verzeichniseintrag, und das Dateisystem kann noch `FAPI_ERR_FULL`,
+`FAPI_ERR_WP` oder `FAPI_ERR_WRITE` (siehe `DosWrite`) melden; das Handle ist
+auch dann zu. `DosClose` auf 0, 1 oder 2 hebt eine Umleitung auf, das Handle
+zeigt wieder auf die Konsole.
+
+### DosBufReset
+
+`77h` · ab 6.8
+
+- `r = DosBufReset(h)`: alles zu `h` Geschriebene samt
+  Verzeichniseintrag auf den Datenträger bringen, die Datei bleibt offen.
+  `h` = `BUFR_ALL` meint alle Dateien des Programms.
+- `n = DosBufReset(BUFR_COUNT)`: alles schreiben und den Zähler aller
+  Schreibfehler im System liefern (0 bis 7FFFh, mit Umlauf).
+
+0 heißt, die Platte hat alles, auch aus ihrem eigenen Schreib-Cache.
+`FAPI_ERR_WRITE`: seit dem Öffnen oder der letzten Meldung ging etwas
+verloren. Der Zähler ist für Programme, die ihre Dateien schon geschlossen
+haben. Das kostet Plattenzeit, also am Ende einer Arbeit rufen und nicht
+nach jedem Satz:
+
+```c
+int kopie_da(void (*kopieren)(void))    /* 1 = alles auf der Platte */
+{
+    unsigned n = DosBufReset(BUFR_COUNT);
+    kopieren();
+    return DosBufReset(BUFR_COUNT) == n;
+}
+```
 
 ### DosSeek, DosChgFilePtr
 
