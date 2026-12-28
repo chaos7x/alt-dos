@@ -166,6 +166,9 @@ void glogs(const char *s, LPCSTR t)
     glog(lbuf);
 }
 
+BYTE __far th_halt[NWT];                /* thelp.c TaskSwitch; hier, weil
+                                           PostAppMessage es braucht     */
+
 /* Besitzer der Bloecke, die ein Programm anlegt (GlobalAlloc, LoadResource):
    Windows gibt beim Ende einer Task frei, was sie nicht selbst freigegeben
    hat (GlobalFreeAll), beim Entladen eines Moduls dessen Ressourcen und
@@ -195,6 +198,16 @@ void own_set(WORD sel, BYTE o)
 BYTE own_get(WORD sel)
 {
     return (sel >> 3) < ownt_n ? *(BYTE FAR *)MKFP(ownt_s, sel >> 3) : 0;
+}
+/* Modul, dem ein Speicherblock gehoert (0 = unbekannt): mit GMEM_SHARE das
+   des Rufers von GlobalAlloc, sonst das Programm der Task (R_LIB
+   "USER.Klasse") */
+WORD own_mod(WORD h)
+{
+    BYTE o = h ? own_get(h) : 0;
+    if (o >= OWN_MOD)
+        return o - OWN_MOD < NMOD && wm[o - OWN_MOD].used ? o - OWN_MOD + HM1 : 0;
+    return o && o <= NWT && wt[o - 1].used ? wt[o - 1].hmod : 0;
 }
 WORD seg_new(WORD bytes)
 {

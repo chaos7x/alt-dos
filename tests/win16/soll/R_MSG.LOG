@@ -442,3 +442,21 @@ USER.Taste.K.Alt.ab -
 USER.Taste.K.Alt.auf P:SYSCOMMAND(F100,0)
 USER.Taste.K.Alt.ab2 -
 USER.Taste.K.Alt.auf2 P:SYSCOMMAND(F100,0)
+USER.MenuBuchstabe.Leiste.d W1 B1
+USER.MenuBuchstabe.Leiste.e W2 B2
+USER.MenuBuchstabe.Leiste.i W4 B4
+USER.MenuBuchstabe.Leiste.b Z62/0
+USER.MenuBuchstabe.Leiste.g W5 B5
+USER.MenuBuchstabe.Leiste.s W6 B6
+USER.MenuBuchstabe.Leiste.k Z6B/0
+USER.MenuBuchstabe.Leiste.x Z78/0
+USER.MenuBuchstabe.Leiste.U W7 B7
+USER.MenuBuchstabe.Klapp.d W21 B21
+USER.MenuBuchstabe.Klapp.e W21 W22 B22
+USER.MenuBuchstabe.Klapp.i W21 W24 B24
+USER.MenuBuchstabe.Klapp.b W21 Z62/10
+USER.MenuBuchstabe.Klapp.g W21 W25 B25
+USER.MenuBuchstabe.Klapp.s W21 W26 B26
+USER.MenuBuchstabe.Klapp.k W21 Z6B/10
+USER.MenuBuchstabe.Klapp.x W21 Z78/10
+USER.MenuLeiste.Tasten P1 R:P2 D:IW4 E:P2 R:P3 L:P2 L:P1 N:IW2 R:P1P2IW4 E:P2 U:IW4 E:P2 E:x Ende12

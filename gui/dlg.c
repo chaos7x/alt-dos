@@ -749,7 +749,8 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         short icx = DUX(*(short FAR *)(p + 4)), icy = DUY(*(short FAR *)(p + 6));
         WORD id = *(WORD FAR *)(p + 8);
         DWORD ist = *(DWORD FAR *)(p + 10);
-        LPCSTR cls, txt;
+        LPCSTR cls, txt, tx;
+        void FAR *dat;
         HWND c;
         p += 14;
         if (*p >= 0x80) {
@@ -757,11 +758,19 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
             p++;
         } else
             cls = tstr(&p);
+        /* Nummer statt Text: Win16 bekommt wie unter Windows die Bytes der
+           Vorlage (FFh, Nummer) als Text (R_DLG "Nummer") - daran erkennt
+           das Bildfeld im Setup von Delphi 1.0 seine Bitmap */
+        tx = (LPCSTR)p;
         txt = tstr(&p);
-        p += 1 + *p;                            /* Zusatzdaten           */
+        if (!SELOF(txt) && is_w32(w))
+            tx = "";
+        dat = is_w32(w) ? 0 : p + 1;            /* lpCreateParams: hinter das */
+        p += 1 + *p;                            /* Laengenbyte, auch bei 0    */
+                                                /* (BorBtnII, R_DLG "Daten")  */
         c = CreateWindowEx(0x0004L,             /* WS_EX_NOPARENTNOTIFY: 3.1 */
-                           cls, SELOF(txt) ? txt : "", ist | WS_CHILD,
-                           ix, iy, icx, icy, h, id, hinst, 0);
+                           cls, tx, ist | WS_CHILD,
+                           ix, iy, icx, icy, h, id, hinst, dat);
         if (!c) {
             if (SELOF(cls))
                 glogs("Dialog: Steuerelement nicht angelegt, Klasse ", cls);
@@ -1596,6 +1605,8 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             /* Instanz aus CREATESTRUCT: w->hinst eingebauter Klassen
                ist die GUI (PRNTTEST: Symbol "MAINICON" fehlte) */
             WORD hi = *(WORD FAR *)((BYTE FAR *)lp + 4);
+            if (SELOF(nm) && (BYTE)*nm == 0xFF) /* Nummer aus der Vorlage */
+                nm = MKFP(0, *(WORD FAR *)(nm + 1));
             *ic = (nm && (SELOF(nm) ? *nm : OFFOF(nm))) ? LoadIcon(hi ? hi : w->hinst, nm) : 0;
             return 0;
         }

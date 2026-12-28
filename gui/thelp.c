@@ -526,7 +526,7 @@ void th_loadseg(int m, int s)
    stand. th_halt: hat zu dieser Task umgeschaltet und steht, bis jemand
    zurueckschaltet - sonst liefe das angehaltene Programm gleich weiter. */
 extern void __far __cdecl tsw_zur(void);
-static BYTE __far th_halt[NWT];
+extern BYTE __far th_halt[NWT];         /* main.c                        */
 void th_wake(WORD t)
 {
     if (t && t <= NWT && th_halt[t - 1]) {

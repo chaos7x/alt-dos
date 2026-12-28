@@ -135,6 +135,117 @@ IPC.DDEML.NameService.ab ja
 IPC.DDEML.NameService.ab.Folge T80D2 T80D2
 IPC.DDEML.Uninit.C ja
 IPC.DDEML.Uninit.S ja
+IPC.DDEML.Info.Bestaetigt0.Laenge 58
+IPC.DDEML.Info.Bestaetigt0.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.Bestaetigt0.Werte "0/0/1/2/0"
+IPC.DDEML.Info.Bestaetigt0.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Connect ja
+IPC.DDEML.Info.Kunde1.Laenge 58
+IPC.DDEML.Info.Kunde1.Namen "Dienst/Dienst/Thema/0"
+IPC.DDEML.Info.Kunde1.Werte "1/1062/15/2/0"
+IPC.DDEML.Info.Kunde1.Rest "ja nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.AdvStart2.Laenge 58
+IPC.DDEML.Info.AdvStart2.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart2.Werte "0/0/1/2/0"
+IPC.DDEML.Info.AdvStart2.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Nein nein
+IPC.DDEML.Info.Nein.Fehler 4009
+IPC.DDEML.Info.Nein.Folge T1062/0 T8072/0 T1030/1
+IPC.DDEML.Info.Warm0 nein
+IPC.DDEML.Info.Warm0.Fehler 4006
+IPC.DDEML.Info.Warm0.Folge -
+IPC.DDEML.Info.AdvStart3.Laenge 58
+IPC.DDEML.Info.AdvStart3.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart3.Werte "0/0/1/2/0"
+IPC.DDEML.Info.AdvStart3.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Warm ja
+IPC.DDEML.Info.Warm.Fehler 0
+IPC.DDEML.Info.Warm.Folge T1030/1
+IPC.DDEML.Info.Kunde.Warm "17/2/0"
+IPC.DDEML.Info.PostAdvise ja
+IPC.DDEML.Info.PostAdvise.Folge T4010/1/leer
+IPC.DDEML.Info.Stopp ja
+IPC.DDEML.Info.Stopp.Fehler 0
+IPC.DDEML.Info.Stopp.Folge T8040/1
+IPC.DDEML.Info.AdvStart4.Laenge 58
+IPC.DDEML.Info.AdvStart4.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart4.Werte "0/0/1/2/0"
+IPC.DDEML.Info.AdvStart4.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Heiss ja
+IPC.DDEML.Info.Heiss.Fehler 0
+IPC.DDEML.Info.Heiss.Folge T1030/1
+IPC.DDEML.Info.PostAdvise2 ja
+IPC.DDEML.Info.PostAdvise2.Folge T2022/1/0 T4010/1/Daten
+IPC.DDEML.Info.Stopp2 ja
+IPC.DDEML.Info.Stopp2.Fehler 0
+IPC.DDEML.Info.Stopp2.Folge T8040/1
+IPC.DDEML.Info.Abfrage ja
+IPC.DDEML.Info.Abfrage.Fehler 0
+IPC.DDEML.Info.Abfrage.Folge T20B0/1
+IPC.DDEML.Info.Kunde.Abfrage "15/2/0"
+IPC.DDEML.Info.Abfrage0 nein
+IPC.DDEML.Info.Abfrage0.Fehler 4006
+IPC.DDEML.Info.Abfrage0.Folge -
+IPC.DDEML.Info.Senden0 nein
+IPC.DDEML.Info.Senden0.Fehler 4006
+IPC.DDEML.Info.Senden0.Folge -
+IPC.DDEML.Info.Stopp0 nein
+IPC.DDEML.Info.Stopp0.Fehler 4009
+IPC.DDEML.Info.Stopp0.Folge -
+IPC.DDEML.Info.Bestaetigt5.Laenge 58
+IPC.DDEML.Info.Bestaetigt5.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.Bestaetigt5.Werte "0/0/1/2/0"
+IPC.DDEML.Info.Bestaetigt5.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.AdvStart6.Laenge 58
+IPC.DDEML.Info.AdvStart6.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart6.Werte "0/0/1/2/0"
+IPC.DDEML.Info.AdvStart6.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Zwei.Heiss ja
+IPC.DDEML.Info.Zwei.Heiss.Fehler 0
+IPC.DDEML.Info.Zwei.Heiss.Folge T1062/0 T8072/0 T1030/1
+IPC.DDEML.Info.AdvStart7.Laenge 58
+IPC.DDEML.Info.AdvStart7.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart7.Werte "0/0/1/2/0"
+IPC.DDEML.Info.AdvStart7.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Zwei.Warm ja
+IPC.DDEML.Info.Zwei.Warm.Fehler 0
+IPC.DDEML.Info.Zwei.Warm.Folge T1030/1
+IPC.DDEML.Info.AdvStart8.Laenge 58
+IPC.DDEML.Info.AdvStart8.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart8.Werte "0/0/3/2/0"
+IPC.DDEML.Info.AdvStart8.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Zwei.Heiss2 ja
+IPC.DDEML.Info.Zwei.Heiss2.Fehler 0
+IPC.DDEML.Info.Zwei.Heiss2.Folge T1030/7
+IPC.DDEML.Info.Zwei.Kunde "17/2/0"
+IPC.DDEML.Info.PostAdvise3 ja
+IPC.DDEML.Info.PostAdvise3.Folge T2022/7/0 T2022/1/0 T4010/7/Daten T4010/7/leer T4010/1/Daten
+IPC.DDEML.Info.Zwei.Ende T80C2/0
+IPC.DDEML.Info.Server.Ende nein
+IPC.DDEML.Info.Server.Ende.Fehler 400A
+IPC.DDEML.Info.Server.Ende.FehlerK 400A
+IPC.DDEML.Info.Server.Ende.Folge -
+IPC.DDEML.Info.Bestaetigt9.Laenge 58
+IPC.DDEML.Info.Bestaetigt9.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.Bestaetigt9.Werte "0/0/1/2/0"
+IPC.DDEML.Info.Bestaetigt9.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Server.Ende2.Verbunden ja
+IPC.DDEML.Info.AdvStart10.Laenge 58
+IPC.DDEML.Info.AdvStart10.Namen "0/Dienst/Thema/0"
+IPC.DDEML.Info.AdvStart10.Werte "0/0/1/2/0"
+IPC.DDEML.Info.AdvStart10.Rest "nein nein 16/0/0/1004/0/0"
+IPC.DDEML.Info.Server.Ende2.Heiss ja
+IPC.DDEML.Info.Server.Ende2.Heiss.Fehler 0
+IPC.DDEML.Info.Server.Ende2.Heiss.Folge T1062/0 T8072/0 T1030/1
+IPC.DDEML.Info.Server.Ende2 ja
+IPC.DDEML.Info.Server.Ende2.Folge T80C2/0
+IPC.DDEML.Info.Server.Ende2.Kunde "ungueltig"
+IPC.DDEML.Info.Server.Ende2.Abfrage nein
+IPC.DDEML.Info.Server.Ende2.Abfrage.Fehler 4006
+IPC.DDEML.Info.Server.Ende2.Abfrage.Folge -
+IPC.DDEML.Info.Kunde.Ende2 nein
+IPC.DDEML.Info.Kunde.Ende2.Fehler 400A
+IPC.DDEML.Info.Kunde.Ende2.Folge -
 IPC.Ole1.geladen ja
 IPC.Ole1.Server.unbekannt 20
 IPC.Ole1.Server.unbekannt.lh0 ja

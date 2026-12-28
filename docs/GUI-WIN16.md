@@ -6153,7 +6153,8 @@ bringt sein eigenes Win32s mit.
 - **`TaskGetCSIP`, `TaskSetCSIP`, `TaskSwitch`** (thelp.c): Der Debugger
   schaltet aus dem angehaltenen Programm zu sich um. Die Zieltask bekommt
   einen zweiten Rahmen von `tsw`; wer umschaltet, steht bis zum
-  Zurückschalten (`th_halt`) ohne Rechenzeit.
+  Zurückschalten oder bis zu einem `PostAppMessage` an ihn (`th_halt`)
+  ohne Rechenzeit.
 - **Meldungen `NFY_LOADSEG` und `NFY_FREESEG`**, Segmentnummer ab 1, auch
   beim Nachladen bei Bedarf. Erst danach setzt der Debugger seine
   Haltepunkte, das Laden überschriebe sie sonst. Die Sperre gegen Meldungen
@@ -6617,6 +6618,52 @@ Dritter Durchgang, die mitgelieferten Werkzeuge (28.12.2026):
 - **INT 21h mit `/` im Pfad** (`f_ent`): 43h, 5Bh und 6Ch fanden solche
   Dateien nicht, InterBase-SQL (WISQL) startete nicht. R_KRNL
   `File.Attr.A.Schraeg`.
+
+Vierter Durchgang, DDE-Beispiel, OLE und Debugger mit Formular
+(28.12.2026):
+
+- **Haltepunkt im laufenden Fensterprogramm** (`PostAppMessage`, `th_halt`):
+  Eine Task, die in `TaskSwitch` steht, wacht jetzt auch durch eine
+  Nachricht auf. Delphi holt das angehaltene Programm so in seinen Rückruf
+  zurück, der dann erst den Halt meldet. Vorher stand das Programm, und die
+  Oberfläche zeigte weiter „Läuft“.
+- **Formulare mit TMemo** (`find_class`, `own_mod`, `GetExePtr`): Als
+  hInstance steht dort ein Speicherblock, Windows sucht die Klasse beim
+  Besitzer des Blocks. Bei uns: „Fehler beim Erzeugen eines Fensters“.
+  `FarSetOwner` setzt den Besitzer jetzt wirklich. R_LIB
+  `USER.Klasse.Speicherblock`. Nur ohne Spur prüfbar: Mit `GUITRACE` kommt
+  der Aufruf aus unserem Zwischenstück, der Block hat dann keinen Besitzer.
+- **DDEML** (`gui/ddeml.c`): CONVINFO wie Windows, Verbindungen auch beim
+  Kunden geführt (64 Plätze), Reihenfolge und Zähler bei `DdePostAdvise`,
+  warme Verbindungen ohne XTYP_ADVREQ, Fehler bei Format 0. Wer selbst
+  auflegt, bekommt kein XTYP_DISCONNECT; der Server aus dem Beispiel stürzte
+  sonst beim Schließen ab. Nach XTYP_DISCONNECT ist der Griff des Kunden
+  ungültig. R_IPC `IPC.DDEML.Info.*`.
+- **Menü per Tastatur** (`gui/menu.c`): Anfangsbuchstabe auch ohne `&`,
+  WM_MENUCHAR aus Klappmenüs, links/rechts ohne offenes Klappmenü markiert
+  nur, Esc kehrt zur Leiste zurück. `keybd_event` erreicht offene Menüs.
+  R_MSG `USER.MenuBuchstabe.*`, `USER.MenuLeiste.Tasten`.
+- **DrawText** zählt `&` beim Umbruch nicht mit. R_TXT `TXT.Ausmass.calc.*`.
+- **Dialogvorlagen**: Text als Nummer (FFh), Zusatzdaten als
+  `lpCreateParams`, SS_ICON mit Nummer (Bild im Setup). R_DLG
+  `USER.Dlg.Nummer`, `USER.Dlg.Daten`.
+
+Bekannte Unterschiede:
+
+- „Objekt einfügen“, Paket: läuft mit dem eingebauten OLE 2. Mit den DLLs
+  von Microsoft, die das Setup von Delphi installiert, kommt „Fehler beim
+  Erzeugen von OLE-Objekt“: Sie sprechen die Klasse Package über OLE 1 an
+  (DDE, `protocol\StdFileEditing`), unser PACKAGER.EXE kann nur OLE 2.
+- Hält das Programm in einer Menüfunktion an, bleibt das Bild des
+  Klappmenüs stehen, bis es weiterläuft. Unter Windows verschwindet es.
+- Ein leeres mehrzeiliges Eingabefeld mit WS_VSCROLL zeigt unter Windows den
+  Schieber, bei uns nicht. `DrawText` mit DT_CALCRECT nennt für ein
+  Rechteck, das schmaler ist als ein Wort, eine andere Breite.
+
+Geprüft in QEMU (Win16-Testreihe; Win32-Reihe A, G, K, L, O, R, T, U), reine
+Programmlogik. Der Debugger von Borland C++ 4.52 benutzt denselben Weg über
+`TaskSwitch`; nach der Änderung an `PostAppMessage` wurde er nicht erneut
+geprüft.
 
 ## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
 

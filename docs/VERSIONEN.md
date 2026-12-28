@@ -226,7 +226,10 @@ gibt er selbst):
   16 Listen und 12 Kombinationsfelder, Lage und Rand der Listenfelder,
   weiße Dialoge bei CTL3D, `GetProcAddress` mit unbelegter Nummer (Absturz
   von ReportSmith/ODBC), Griffe aus `FindResource`, `EnumChildWindows` für
-  den Desktop, INT 21h mit `/` im Pfad.
+  den Desktop, INT 21h mit `/` im Pfad, Haltepunkte im laufenden
+  Fensterprogramm, Klasse über den Besitzer eines Speicherblocks (Formulare
+  mit TMemo), DDEML (CONVINFO, Absturz des Servers beim Schließen), Menüs per
+  Tastatur, `&` beim Umbruch, Dialogtexte als Nummer.
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
   `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
   Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für

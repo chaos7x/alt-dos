@@ -147,7 +147,7 @@ static struct conv {
     /* laufender Auftrag (Kunde) */
     WORD  wait;                         /* erwartete Antwort: WM_DDE_*   */
     WORD  wtype, witem, wfmt;
-    BYTE  done, ok;
+    BYTE  done, ok, nodata;
     WORD  rdata;                        /* Ergebnis (Datenblock)         */
     WORD  rstat;
     DWORD xid;                          /* asynchron: Kennung            */
@@ -158,13 +158,16 @@ static WORD  list_next = 1;
 static WORD  cur_conn;                  /* DdeConnect: Unterhaltung im Aufbau */
 static BYTE  cur_many;                  /* DdeConnectList: alle annehmen */
 
-/* ---- Verbindungen (Server-Seite, WM_DDE_ADVISE) ---- */
-#define NLK 32
+/* ---- Verbindungen (WM_DDE_ADVISE): used 1 = Server, LK_CLI = beim Kunden
+   (DDE_DATA ohne Daten nennt das Format nicht, der Kunde muss es wissen) ---- */
+#define NLK 64
+#define LK_CLI 2
 static struct link {
     BYTE  used, nodata, ackreq;
     BYTE  cvi;
     WORD  item, fmt;
-} lk[NLK];
+    WORD  seq;                          /* Reihenfolge des Anlegens      */
+} __far lk[NLK];
 
 static struct inst FAR *inst_of(DWORD id)
 {
@@ -186,6 +189,60 @@ static short conv_of(DWORD h)
 }
 
 static void seterr(BYTE ii, WORD e) { in[ii].err = e; }
+
+/* Verbindung des Kunden zu einem Posten suchen (-1 = keine) */
+short API DdeCmpStringHandles(DWORD a, DWORD b);
+static short lk_client(short i, WORD item, WORD fmt)
+{
+    short k, b = -1;
+    for (k = 0; k < NLK; k++)                   /* die juengste           */
+        if (lk[k].used == LK_CLI && lk[k].cvi == i && (!fmt || lk[k].fmt == fmt) &&
+            (!item || !DdeCmpStringHandles(lk[k].item, item)) &&
+            (b < 0 || lk[k].seq > lk[b].seq))
+            b = k;
+    return b;
+}
+static WORD lk_seq(void)
+{
+    short k;
+    WORD m = 0;
+    for (k = 0; k < NLK; k++)
+        if (lk[k].used && lk[k].seq > m)
+            m = lk[k].seq;
+    return m + 1;
+}
+static short lk_new(void)
+{
+    short k;
+    for (k = 0; k < NLK; k++)
+        if (!lk[k].used)
+            return k;
+    return -1;
+}
+static BOOL lk_any(short i)
+{
+    short k;
+    for (k = 0; k < NLK; k++)
+        if (lk[k].used && lk[k].cvi == i)
+            return 1;
+    return 0;
+}
+static void lk_set(short k, BYTE used, short i, WORD item, WORD fmt)
+{
+    static char s[256];
+    lk[k].seq = lk_seq();
+    lk[k].used = used;
+    lk[k].cvi = (BYTE)i;
+    lk[k].fmt = fmt;
+    lk[k].item = GlobalGetAtomName(item, s, sizeof(s)) ? GlobalAddAtom(s) : 0;
+}
+static void lk_free(short k)
+{
+    if (lk[k].item)
+        GlobalDeleteAtom(lk[k].item);
+    lk[k].item = 0;
+    lk[k].used = 0;
+}
 
 /* Rueckruf der Instanz ii: in der Task des Aufrufers (die Nachrichten der
    Fenster einer Instanz kommen in ihrer Task an) */
@@ -424,7 +481,7 @@ static void conv_free(short i)
     short k;
     for (k = 0; k < NLK; k++)
         if (lk[k].used && lk[k].cvi == i)
-            lk[k].used = 0;
+            lk_free(k);
     if (IsWindow(cv[i].hw))
         DestroyWindow(cv[i].hw);
     cv[i].used = 0;
@@ -609,6 +666,10 @@ static short connect_one(BYTE ii, WORD svc, WORD topic, WORD list)
         seterr(ii, DMLERR_NO_CONV_ESTABLISHED);
         return -1;
     }
+    /* CONVINFO nach dem Verbinden wie Windows 3.1 (R_IPC "Info.Kunde"):
+       Delphi 1.0 nimmt sein Abfrageformat aus wFmt */
+    cv[ci].wfmt = 1;                            /* CF_TEXT               */
+    cv[ci].wtype = XTYP_CONNECT;
     return ci;
 }
 
@@ -708,27 +769,34 @@ BOOL API DdeSetUserHandle(DWORD hc, DWORD xid, DWORD user)
     return 1;
 }
 
+static short conv_by_wnd(HWND h);
 WORD API DdeQueryConvInfo(DWORD hc, DWORD xid, BYTE FAR *ci)
 {
     short i = conv_of(hc);
-    BYTE t[42];
+    BYTE t[58];
     DWORD n;
     (void)xid;
     if (i < 0 || !ci)
         return 0;
     fmemset((void FAR *)t, 0, sizeof(t));
     *(DWORD FAR *)(t + 4) = cv[i].user;
-    *(DWORD FAR *)(t + 8) = cv[i].peer;
-    *(DWORD FAR *)(t + 12) = cv[i].svc;
+    if (cv[i].client) {                         /* der Server erfaehrt   */
+        *(DWORD FAR *)(t + 8) = cv[i].peer;     /* beides nicht          */
+        *(DWORD FAR *)(t + 12) = cv[i].svc;
+    }
     *(DWORD FAR *)(t + 16) = cv[i].svc;
     *(DWORD FAR *)(t + 20) = cv[i].topic;
     *(WORD FAR *)(t + 28) = cv[i].wfmt;
     *(WORD FAR *)(t + 30) = cv[i].wtype;
     *(WORD FAR *)(t + 32) = (cv[i].dead ? ST_TERMINATED : ST_CONNECTED) |
-                            (cv[i].client ? ST_CLIENT : 0);
+                            (cv[i].client ? ST_CLIENT : 0) |
+                            (cv[i].client && conv_by_wnd(cv[i].peer) >= 0 ? ST_ISLOCAL : 0) |
+                            (lk_any(i) ? ST_ADVISE : 0);
     *(WORD FAR *)(t + 34) = cv[i].dead ? 0 : XST_CONNECTED;
     *(WORD FAR *)(t + 36) = cv[i].lasterr;
     *(DWORD FAR *)(t + 38) = cv[i].list;
+    *(WORD FAR *)(t + 42) = 16;                 /* CONVCONTEXT           */
+    *(WORD FAR *)(t + 48) = 1004;               /* CP_WINANSI            */
     n = *(DWORD FAR *)ci;
     if (n < 4)
         return 0;
@@ -767,8 +835,10 @@ DWORD API DdeClientTransaction(const BYTE FAR *data, DWORD n, DWORD hc, DWORD it
     static char s[256];
     if (res)
         *res = 0;
-    if (i < 0 || !cv[i].client)
+    if (i < 0 || !cv[i].client) {
+        seterr_task(DMLERR_INVALIDPARAMETER);
         return 0;
+    }
     ii = cv[i].ii;
     if (cv[i].wait) {
         seterr(ii, DMLERR_REENTRANCY);
@@ -778,6 +848,15 @@ DWORD API DdeClientTransaction(const BYTE FAR *data, DWORD n, DWORD hc, DWORD it
         seterr(ii, DMLERR_NO_CONV_ESTABLISHED);
         return 0;
     }
+    if (!fmt && (x == XTYP_REQUEST || x == XTYP_POKE || x == XTYP_ADVSTART)) {
+        seterr(ii, DMLERR_INVALIDPARAMETER);
+        return 0;
+    }
+    if (x == XTYP_ADVSTOP && lk_client(i, (WORD)item, fmt) < 0 && lk_new() >= 0) {
+        seterr(ii, DMLERR_NOTPROCESSED);        /* gibt es nicht         */
+        return 0;
+    }
+    cv[i].lasterr = 0;
     if (item && GlobalGetAtomName((WORD)item, s, sizeof(s)))
         a = GlobalAddAtom(s);
     /* Daten: Zeiger mit Laenge oder (n = -1) ein Datenblock */
@@ -844,6 +923,7 @@ DWORD API DdeClientTransaction(const BYTE FAR *data, DWORD n, DWORD hc, DWORD it
     }
     cv[i].wait = msg;
     cv[i].wtype = x;
+    cv[i].nodata = (type & XTYPF_NODATA) != 0;
     cv[i].witem = (WORD)item;
     cv[i].wfmt = fmt;
     cv[i].done = 0;
@@ -862,10 +942,13 @@ DWORD API DdeClientTransaction(const BYTE FAR *data, DWORD n, DWORD hc, DWORD it
               x == XTYP_EXECUTE ? DMLERR_EXECACKTIMEOUT :
               x == XTYP_POKE ? DMLERR_POKEACKTIMEOUT :
               x == XTYP_ADVSTART ? DMLERR_ADVACKTIMEOUT : DMLERR_UNADVACKTIMEOUT;
-        if (cv[i].dead)
-            err = DMLERR_SERVER_DIED;
-        seterr(ii, err);
         cv[i].lasterr = err;
+        if (cv[i].dead) {
+            err = DMLERR_SERVER_DIED;
+            if (cv[i].used && cv[i].hw == (WORD)hc)
+                conv_free(i);
+        }
+        seterr(ii, err);
         return 0;
     }
     cv[i].wait = 0;
@@ -975,54 +1058,58 @@ void ddeml_initiate(HWND client, DWORD lp)
 }
 
 /* ---- Server: Advise ---- */
+static BOOL lk_hit(short k, DWORD id, DWORD topic, DWORD item)
+{
+    struct conv *c = &cv[lk[k].cvi];
+    return lk[k].used == 1 && c->used && !c->dead && c->ii == (BYTE)(id - 1) &&
+           !(topic && DdeCmpStringHandles(c->topic, topic)) &&
+           !(item && DdeCmpStringHandles(lk[k].item, item));
+}
+
+/* Wie Windows 3.1 (R_IPC "PostAdvise*"): die juengste Verbindung zuerst;
+   warme Verbindungen (XTYPF_NODATA) melden sich ohne XTYP_ADVREQ; dessen
+   Zaehler nennt, wie oft dasselbe Format noch gefragt wird */
 BOOL API DdePostAdvise(DWORD id, DWORD topic, DWORD item)
 {
     struct inst FAR *p = inst_of(id);
-    short k;
-    WORD n = 0;
+    WORD last = 0xFFFF;
     if (!p)
         return 0;
-    for (k = 0; k < NLK; k++) {
+    for (;;) {
         struct conv *c;
-        if (!lk[k].used)
-            continue;
-        c = &cv[lk[k].cvi];
-        if (!c->used || c->dead || c->ii != (BYTE)(id - 1))
-            continue;
-        if (topic && DdeCmpStringHandles(c->topic, topic))
-            continue;
-        if (item && DdeCmpStringHandles(lk[k].item, item))
-            continue;
-        n++;
-    }
-    for (k = 0; k < NLK; k++) {
-        struct conv *c;
-        DWORD r;
-        WORD hd, g = 0, a;
+        short k = -1, j;
+        WORD n = 0, g = 0, a;
         static char s[256];
-        if (!lk[k].used)
-            continue;
+        for (j = 0; j < NLK; j++)
+            if (lk[j].seq < last && lk_hit(j, id, topic, item) &&
+                (k < 0 || lk[j].seq > lk[k].seq))
+                k = j;
+        if (k < 0)
+            break;
+        last = lk[k].seq;
         c = &cv[lk[k].cvi];
-        if (!c->used || c->dead || c->ii != (BYTE)(id - 1))
-            continue;
-        if (topic && DdeCmpStringHandles(c->topic, topic))
-            continue;
-        if (item && DdeCmpStringHandles(lk[k].item, item))
-            continue;
-        r = call_cb(c->ii, XTYP_ADVREQ, lk[k].fmt, c->hw, c->topic, lk[k].item, 0,
-                    n--, 0);
-        hd = (WORD)r;
         if (!lk[k].nodata) {
+            WORD hd;
+            for (j = 0; j < NLK; j++)
+                if (lk[j].seq < last && lk[j].fmt == lk[k].fmt && !lk[j].nodata &&
+                    lk_hit(j, id, topic, item))
+                    n++;
+            hd = (WORD)call_cb(c->ii, XTYP_ADVREQ, lk[k].fmt, c->hw, c->topic,
+                               lk[k].item, 0, n, 0);
             if (!hd || !dh_ok(hd))
                 continue;
+            if (lk[k].used != 1 || !c->used) {  /* im Rueckruf beendet   */
+                if (!(DH(hd)->flags & HDATA_APPOWNED))
+                    GlobalFree(hd);
+                continue;
+            }
             DH(hd)->fmt = lk[k].fmt;
             g = dh_to_dde(hd, (lk[k].ackreq ? DDE_FACKREQ : 0) | DDE_FRELEASE);
             if (!(DH(hd)->flags & HDATA_APPOWNED))
                 GlobalFree(hd);
             if (!g)
                 continue;
-        } else if (hd && dh_ok(hd) && !(DH(hd)->flags & HDATA_APPOWNED))
-            GlobalFree(hd);
+        }
         a = GlobalGetAtomName(lk[k].item, s, sizeof(s)) ? GlobalAddAtom(s) : 0;
         PostMessage(c->peer, WM_DDE_DATA, c->hw, MAKELONG(g, a));
     }
@@ -1096,8 +1183,18 @@ static void client_msg(short i, WORD m, HWND from, DWORD lp)
             if (HIWORD(lp))
                 GlobalDeleteAtom(HIWORD(lp));
         }
-        if (c->wait == WM_DDE_ADVISE && !c->ok) {
-            /* abgelehnt: Optionsblock gehoert wieder uns - nicht verfolgt */
+        /* abgelehntes ADVISE: Optionsblock gehoert wieder uns - nicht verfolgt */
+        if (c->wait == WM_DDE_ADVISE && c->ok) {
+            short k = lk_client(i, c->witem, c->wfmt);
+            if (k < 0 && (k = lk_new()) >= 0)
+                lk_set(k, LK_CLI, i, c->witem, c->wfmt);
+            if (k >= 0)
+                lk[k].nodata = c->nodata;
+        }
+        if (c->wait == WM_DDE_UNADVISE && c->ok) {
+            short k;
+            while ((k = lk_client(i, c->witem, c->wfmt)) >= 0)
+                lk_free(k);
         }
         reply_done(i);
         return;
@@ -1118,8 +1215,10 @@ static void client_msg(short i, WORD m, HWND from, DWORD lp)
             return;
         }
         {                                       /* Advise-Daten          */
-            DWORD r = call_cb(c->ii, XTYP_ADVDATA, hd ? DH(hd)->fmt : 0, c->hw,
-                              c->topic, a, hd, 0, 0);
+            short k = hd ? -1 : lk_client(i, a, 0);
+            DWORD r = call_cb(c->ii, XTYP_ADVDATA,
+                              hd ? DH(hd)->fmt : k >= 0 ? lk[k].fmt : 0,
+                              c->hw, c->topic, a, hd, 0, 0);
             if (hd)
                 GlobalFree(hd);
             if (fl & DDE_FACKREQ)
@@ -1139,9 +1238,16 @@ static void client_msg(short i, WORD m, HWND from, DWORD lp)
         }
         c->dead = 1;
         PostMessage(from, WM_DDE_TERMINATE, c->hw, 0);
-        call_cb(c->ii, XTYP_DISCONNECT, 0, c->hw, 0, 0, 0, 0, 0);
+        from = c->hw;
+        call_cb(c->ii, XTYP_DISCONNECT, 0, from, 0, 0, 0, 0, 0);
+        if (!c->used || c->hw != from)          /* im Rueckruf getrennt  */
+            return;
+        if (c->wait && !c->xid)                 /* wer wartet, sieht     */
+            return;                             /* dead und gibt frei    */
         if (c->wait)
             reply_done(i);
+        if (c->used && c->hw == from)           /* danach ist der Griff  */
+            conv_free(i);                       /* ungueltig (R_IPC)     */
         return;
     }
 }
@@ -1205,16 +1311,10 @@ static void server_msg(short i, WORD m, HWND from, DWORD lp)
             fmt = *(WORD FAR *)(p + 2);
         }
         if (call_cb(c->ii, XTYP_ADVSTART, fmt, c->hw, c->topic, hi, 0, 0, 0)) {
-            for (k = 0; k < NLK && lk[k].used; k++)
-                ;
-            if (k < NLK) {
-                static char s[256];
-                lk[k].used = 1;
-                lk[k].cvi = (BYTE)i;
-                lk[k].fmt = fmt;
+            if ((k = lk_new()) >= 0) {
+                lk_set(k, 1, i, hi, fmt);
                 lk[k].nodata = (fl & DDE_FDEFERUPD) != 0;
                 lk[k].ackreq = (fl & DDE_FACKREQ) != 0;
-                lk[k].item = GlobalGetAtomName(hi, s, sizeof(s)) ? GlobalAddAtom(s) : 0;
                 ok = 1;
             }
         }
@@ -1226,14 +1326,12 @@ static void server_msg(short i, WORD m, HWND from, DWORD lp)
     case WM_DDE_UNADVISE: {
         short k;
         for (k = 0; k < NLK; k++)
-            if (lk[k].used && lk[k].cvi == i &&
+            if (lk[k].used == 1 && lk[k].cvi == i &&
                 (!hi || !DdeCmpStringHandles(lk[k].item, hi)) &&
                 (!lo || lk[k].fmt == lo)) {
                 call_cb(c->ii, XTYP_ADVSTOP, lk[k].fmt, c->hw, c->topic, lk[k].item,
                         0, 0, 0);
-                if (lk[k].item)
-                    GlobalDeleteAtom(lk[k].item);
-                lk[k].used = 0;
+                lk_free(k);
             }
         PostMessage(from, WM_DDE_ACK, c->hw, MAKELONG(DDE_FACK, hi));
         return;
@@ -1243,6 +1341,11 @@ static void server_msg(short i, WORD m, HWND from, DWORD lp)
             GlobalDeleteAtom(hi);
         return;
     case WM_DDE_TERMINATE:
+        if (c->wait == WM_DDE_TERMINATE) {      /* Antwort auf unser Ende: */
+            c->done = 1;                        /* kein XTYP_DISCONNECT -  */
+            c->dead = 1;                        /* der Server von Delphi   */
+            return;                             /* hat sein Objekt schon   */
+        }                                       /* freigegeben             */
         c->dead = 1;
         PostMessage(from, WM_DDE_TERMINATE, c->hw, 0);
         call_cb(c->ii, XTYP_DISCONNECT, 0, c->hw, 0, 0, 0, 0, 0);

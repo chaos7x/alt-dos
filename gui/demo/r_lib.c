@@ -82,6 +82,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     lg_num("Inhalt", *(WORD FAR *)LockResource(g));
     UnlockResource(g);
     FreeResource(g);
+    lg_group("USER.Klasse");
+    lg_hex("Speicherblock", Lib1Get(8));
     lg_close();
     return 0;
 }
