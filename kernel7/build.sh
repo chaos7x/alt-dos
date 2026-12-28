@@ -182,7 +182,7 @@ grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
 grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp disp display drivers/mouse x86/vga
-grp late config drivers/pci
+grp late config drivers/pci drivers/idepci
 ${P}gcc -nostdlib -static -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 \
     -Wl,-Map,$B/kernel.map -T kernel.ld $O -lgcc -o $B/kernel.elf
 # nur Befehle, die der 486 kennt

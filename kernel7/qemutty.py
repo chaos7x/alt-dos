@@ -34,7 +34,7 @@ def anschluss(opt):
              'ncr': ['lsi53c895a,id=s'] * (not i) +
              [f'scsi-hd,drive=p{i},bus=s.0,scsi-id={i}'],
              # SeaBIOS sucht sie nebeneinander: ohne bootindex mal diese vorn, mal jene
-             'nvme': [f'nvme,serial=k{i},drive=p{i},bootindex={i}'],
+             'nvme': [f'nvme,serial=k{i},drive=p{i},bootindex={i + 1}'],
              'ahci': ['ahci,id=sata'] * (not i) + [f'ide-hd,drive=p{i},bus=sata.{i}'],
              }[bus]
         return (f'if=none,id=p{i}' if d else f'if=ide,index={i}',

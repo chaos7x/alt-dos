@@ -140,6 +140,8 @@ py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8
 py "Schreiben, 486, 2 MB, fsck.fat"     writetest.py voll $W $T/p -cpu 486 -m 2
 py "Schreiben, Pentium II, 256 MB"      writetest.py voll $W $T/p -cpu pentium2 -m 256
 py "Schreiben, defekter Sektor"         writetest.py defekt $W $T/p -cpu 486 -m 8
+py "Schreiben, IDE ohne DMA"            writetest.py voll $W $T/p -M isapc -cpu 486 -m 8
+py "Schreiben, IDE ohne DMA, defekter Sektor" writetest.py defekt $W $T/p -M isapc -cpu 486 -m 8
 for b in blk scsi ahci ncr nvme; do
     py "Schreiben, $b, fsck.fat"            writetest.py voll $W $T/p -bus=$b -m 64
     py "Schreiben, $b, defekter Sektor"     writetest.py defekt $W $T/p -bus=$b -m 16

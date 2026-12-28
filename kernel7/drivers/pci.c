@@ -133,6 +133,10 @@ static int offer(uint32_t loc, uint32_t id)
     used = scsi(loc, id);
     if (used)
         return used;
+    if (pci_read(loc, PCI_CLASS) >> 16 == 0x0101) {
+        ide_probe_pci(loc);
+        return 0;                       /* ide.c bleibt immer */
+    }
     switch (pci_read(loc, PCI_CLASS) >> 8) {
     case 0x030000:
         disp_probe(loc);

@@ -28,7 +28,7 @@ drive = (ort(0)[0] + ',driver=raw,file.driver=blkdebug,file.image.driver=file,'
 for i, s in enumerate(defekt):
     drive += (f',file.inject-error.{i}.event=read_aio'
               f',file.inject-error.{i}.sector={s}')
-v.start('-boot', 'a',
+v.start('-boot', 'a', '-global', 'isa-fdc.bootindexA=0',
         '-drive', f'file={bau}/atdos7-fd.img,if=floppy,format=raw,snapshot=on',
         '-drive', drive, *ort(0)[1],
         '-drive', f'file={T}/d1.img,format=raw,{ort(1)[0]}', *ort(1)[1], *rest)
