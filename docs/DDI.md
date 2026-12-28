@@ -157,7 +157,7 @@ NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`). Neue Karten (zu
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 
-### Grafik (2D) – Version 1.3, umgesetzt
+### Grafik (2D) – Version 1.3, umgesetzt (1.4 vorläufig, siehe unten)
 
 Kopfdatei `include/fapi_abi.h` (Abschnitt „Grafik-DDI“), Hilfe für
 Treiber `drivers/gfxddi.h`.
@@ -183,6 +183,7 @@ Treiber `drivers/gfxddi.h`.
   | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
   | 11 | `DDI_SYNC` (ab 1.2) | – | warten, bis die Einheit fertig ist; schaltet das Arbeiten ohne Warten ein |
   | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor` | Flächen (setzen/XOR), einfarbige Bitmaps (Text) und farbige Bitmaps am Stück |
+  | 13 | `DDI_MAP` (ab 1.4, vorläufig) | `struct ddi_map` | Modul für Ring 3 nennen, Register einblenden |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
@@ -201,8 +202,8 @@ Treiber `drivers/gfxddi.h`.
   Reihenfolge von oben nach unten. Ein Treiber mit eigener
   Kopierroutine bekommt den Auftrag über `ddi_rows_do()`
   (`drivers/gfxddi.h`) geschenkt; wer je Kopie auf die Karte warten
-  müsste, schreibt eine eigene Fassung (`DDI_ROWS_OWN`, `rows()` in
-  `drivers/mga.c`). Ohne `DDIC_ROWS` schreibt die GUI alle Zeilen selbst.
+  müsste, schreibt eine eigene Fassung (`DDI_ROWS_OWN`, `m2_rows()` in
+  `drivers/mga2d.h`). Ohne `DDIC_ROWS` schreibt die GUI alle Zeilen selbst.
 - **`DDI_SYNC`** (1.2, 23.12.2026): bis 1.1 wartet jeder Auftrag, bis
   die Karte fertig ist – die CPU steht so lange. Meldet der Treiber
   `DDIC_SYNC` und ruft der Aufrufer nach `DDI_SETUP` einmal `DDI_SYNC`,
@@ -250,6 +251,71 @@ Treiber `drivers/gfxddi.h`.
   In 7.x bleibt nur dieser hardwarenahe Teil (Miniport) im Kernel;
   USER/GDI laufen in Ring 3 über einem neutralen Anzeigedienst
   (`docs/GRAFIK-7X.md`).
+
+### Zweiteilige Grafiktreiber – Grafik-DDI 1.4, **vorläufig** (6.9, 28.12.2026)
+
+Entscheidung des Nutzers (28.12.2026): der geteilte Grafiktreiber kommt in
+die 6.9 (vorher 6.99), zuerst für Matrox; Ziel ist eine gemeinsame
+Treiberschnittstelle mit der 7.x. Die Nummern sind noch **nicht
+festgeschrieben**: was 6.x und 7.x am Ende gemeinsam bekommen, wird mit den
+übrigen Grafikfragen entschieden.
+
+- **Ring 0** (`MGA.SYS`): Karte finden, Register und Speicher einblenden,
+  Modi, Bildwiederholrate. Er kann weiter alles allein, wie bis 6.8.
+- **Ring 3** (`MGA.GDR`, `\DOS\SYSTEM`, Quelle `gdr/mga.c`, Schnittstelle
+  `include/gdr.h`): 2D-Einheit und Mauszeiger, im Programm der Oberfläche.
+  Dieselben Aufträge `DDI_*`, aber als gewöhnlicher Fernaufruf statt als
+  Kernelaufruf. Eine NE-DLL mit genau einem Codesegment ohne
+  Verschiebungen; `gui/gdr.c` liest sie selbst, denn `DosLoadModule` legt für
+  die erste DLL die Modultabelle des Kernels an (60 KB).
+- **Eine Quelle**: beide zeichnen über `drivers/mga2d.h` und den Kartenkern
+  `drivers/chip/mga.h`, den auch die 7.x benutzt (`docs/TREIBERKERN.md`).
+- **Einschalten**: `SET GUIRING3=1` vor dem Start der Oberfläche. Ohne den
+  Schalter zeichnet der Treiber in Ring 0. Meldet ein Treiber `DDIC_MAP`
+  nicht oder fehlt das Modul, bleibt ebenfalls alles beim Alten. GUI.LOG:
+  „DDI: Ring 3 MGA.GDR“ bzw. „DDI: ohne Modul“.
+- **`DDI_MAP`** (13, `struct ddi_map`): der Treiber nennt den Namen des
+  Moduls und blendet dem Programm die Register ein (`DH_GFXMAP`).
+- **Sitzungswechsel**: geht die Oberfläche nach hinten, legt der Kernel den
+  Selektor der Register auf unbenutzten Speicher (`gmap_park` in
+  `kernel/vgagfx.c`), auch mitten in einer Registerfolge. Das Modul merkt es
+  an der Segmentgrenze und meldet `GDR_NOTREADY`; vorn holt die Oberfläche
+  die Register mit `DDI_MAP` zurück und zeichnet neu.
+- **Schutz**: das Programm sieht nur die Register der Karte. Damit es über
+  sie keinen fremden Speicher erreicht, schaltet `MGA.SYS` die eigenen
+  Buszugriffe der Karte ab.
+
+Gemessen in 86Box (P3B-F, Pentium II 233, Millennium II, 1024×768,
+16 Bit), Rechenzeit je Vorgang in µs, Median aus drei Läufen:
+
+| Vorgang | bis 6.8 | 6.9 Ring 0 | 6.9 Ring 3 |
+|---|---|---|---|
+| Fläche 8×8 | 11,0 | 11,3 | 11,5 |
+| Kopie 40×16 auf dem Bildschirm | 30,2 | 31,3 | 22,9 |
+| Fenster rollen, eine neue Zeile | 349 | 345 | 316 |
+| Textzeile, 60 Zeichen | 305 | 299 | 289 |
+| Bild 300×200 | 4.524 | 4.524 | 4.519 |
+| Fenster neu zeichnen, 30 Zeilen | 9.086 | 8.898 | 8.624 |
+| schräge Linie | 1.262 | 1.336 | 1.389 |
+
+Der Gewinn ist der gesparte Kernelaufruf, rund 7 µs. Weil `DDI_LIST` die
+Aufträge schon sammelt, fällt er nur bei einzelnen Aufträgen auf. Die
+Rechenzeit der Karte lässt sich in 86Box nicht vergleichen: sie läuft dort in
+einem eigenen Thread des Gastgebers und schwankt um die Hälfte, davon sind
+auch Linien und Flächen betroffen, wenn die Warteschlange voll ist.
+Speicher: Treiber und GUI.EXE 8 KB mehr, das Modul in Ring 3 weitere 12 KB.
+
+Geprüft in 86Box (P3B-F): Millennium, Millennium II, Mystique, Mystique 220
+in 8, 16 und 32 Bit; elf Zufallsbilder und ein gestrecktes Video auf der Karte
+punktgleich mit 6.8, in Ring 0 und Ring 3 (nicht jede Karte in jeder
+Farbtiefe); Sitzungswechsel mitten im Zeichnen, Start im Hintergrund,
+Abbruch mit KILL, `DEVLOAD /U`, DOS-Box, 1152×864 mit `/R:75`. In QEMU (Cirrus,
+ohne Modul) startet die Oberfläche wie bisher. Nicht geprüft: echte Karten.
+
+Dabei berichtigt: nach `DEVLOAD /U MGA` blieb das Bild der Oberfläche schwarz
+(auch schon in 6.8), jetzt zeichnet die CPU weiter. Und viele Flächen über das
+ganze Bild hintereinander überschritten die Frist von 200 ms, danach zeichnete
+die Karte gar nicht mehr; die Frist ist jetzt 1 s.
 
 ### Drucker – Druck-DDI 1.0, umgesetzt (17.12.2026)
 

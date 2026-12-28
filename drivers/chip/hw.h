@@ -15,6 +15,7 @@
  *   HWREGS, hm_rd8/32, hm_wr8/16/32
  *                       Register, die es nur im Speicher gibt (Grafik):
  *                       Zeiger auf das eingeblendete Fenster
+ *   hm_outs32(p, s, n)  n Doppelworte dorthin, p laeuft mit (Datenfenster)
  *   hw_mul16(a, b)      16 x 16 = 32 Bit
  *   HW_ITEXT            16 Bit: setzt die Huelle, wenn der Speicher dessen,
  *                       was nur beim Start laeuft, danach frei wird
@@ -34,6 +35,8 @@
 typedef unsigned char  uint8_t;
 typedef unsigned short uint16_t;
 typedef signed short   int16_t;
+typedef signed char    int8_t;
+typedef long           int32_t;
 typedef unsigned long  uint32_t;
 typedef unsigned       hwreg_t;
 #define HWPTR   __far *
@@ -100,9 +103,15 @@ void hm_out32(volatile void __far *p, uint32_t v);
 #pragma aux hm_out32 = "push ecx" "mov cx,dx" "shl ecx,16" "mov cx,ax" \
     "mov es:[bx],ecx" "pop ecx" \
     __parm [__es __bx] [__dx __ax] __modify __exact [];
+void hm_outs32(volatile void __far *p, const void __far *s, uint16_t n);
+#pragma aux hm_outs32 = "push ds" "mov ds,dx" 0xF3 0x66 0xA5 "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify __exact [__si __di __cx];
 #define hm_rd32(b, r)       hm_in32((b) + (r))
 #define hm_wr32(b, r, v)    hm_out32((b) + (r), (v))
 #else
+void hm_outs32(volatile void __far *p, const void __far *s, uint16_t n);
+#pragma aux hm_outs32 = "push ds" "mov ds,dx" "shl cx,1" "rep movsw" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify __exact [__si __di __cx];
 #define hm_rd32(b, r)       (*(volatile uint32_t __far *)((b) + (r)))
 #define hm_wr32(b, r, v)    (*(volatile uint32_t __far *)((b) + (r)) = (v))
 #endif
@@ -168,6 +177,10 @@ HW_BLK(16, "w")
 #define hm_wr16(b, r, v)    (*(volatile uint16_t *)((b) + (r)) = (uint16_t)(v))
 #define hm_wr32(b, r, v)    (*(volatile uint32_t *)((b) + (r)) = (v))
 #define hw_mul16(a, b)      ((uint32_t)(uint16_t)(a) * (uint16_t)(b))
+static inline void hm_outs32(volatile void *p, const void *s, uint32_t n)
+{
+    __asm__ volatile("rep movsl" : "+D"(p), "+S"(s), "+c"(n) : : "memory");
+}
 
 typedef uint16_t __attribute__((may_alias, aligned(1))) hw_u16;
 #define hw_get16(p)         (*(volatile hw_u16 *)(p))

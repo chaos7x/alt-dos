@@ -421,6 +421,7 @@ static PIX px_conv(PIX v, BYTE from, BYTE to)
 }
 
 #include "acq.h"
+#include "gdr.h"
 /* Die Karte zeichnet selbst (acq.c): massgeblich ist ihr Bild, das
    Schattenbild nur ein Arbeitsblatt. Was die CPU zeichnet, holt sie sich
    mit cpu_on in den Schatten (gueltig ist dort nur das Rechteck vx0..vy1),
@@ -955,8 +956,11 @@ static int b8_bank(WORD b)
         return -1;
     }
     cbank = b;
-    if (r == 1)
+    if (r == 1) {
         b8_all = 1;
+        if (gdr_on && gdr_arm())        /* Register wieder einblenden     */
+            cur_new = 1;
+    }
     return 0;
 }
 /* g8b[1] Zeilen zu n Byte kopieren; dadd/g8b[0]: vom Zeilenende zur
@@ -1372,12 +1376,28 @@ static WORD acc_caps;                   /* DDIC_* des Treibers            */
 static WORD acc_b[8];
 static WORD vmemkb;                     /* Bildspeicher der Karte (VESA)  */
 static BYTE hwc_on;                     /* ... zuletzt gemeldet: sichtbar */
-static int acc_cb(BYTE fn, WORD len, void *buf)
+/* an den Treiber in Ring 0; -> 0, sonst Fehler */
+int acc_ring0(BYTE fn, WORD len, void *buf)
 {
     acc_io.fn = fn;
     acc_io.len = len;
     acc_io.buf = (WORD)buf;
     return NK_FAILED(DosDevIOCtl(&acc_io)) ? -1 : 0;
+}
+/* zeichnet ein Modul in Ring 3 (gdr.c), dann dorthin */
+static int acc_cb(BYTE fn, WORD len, void *buf)
+{
+    int r;
+    if (!gdr_on)
+        return acc_ring0(fn, len, buf);
+    r = gdr_call(fn, len, buf);
+    if (r > 0) {                        /* war oder ist hinten: verloren  */
+        cur_new = 1;
+        if (fn == DDI_CURSOR || fn == DDI_CURPOS)
+            return 0;                   /* gdi_flush schickt beides neu   */
+        b8_all = 1;
+    }
+    return r ? -1 : 0;
 }
 #define acc_call(fn, len) acc_cb((fn), (len), acc_b)
 #pragma code_seg("acq_TEXT")
@@ -1387,8 +1407,18 @@ void acq_send(void)
 {
     WORD n = acq_n;
     acq_n = 0;
-    if (n && acc_cb(DDI_LIST, n, acq_buf))
-        b8_all = 1;
+    if (!n || !acc_cb(DDI_LIST, n, acq_buf))
+        return;
+    b8_all = 1;
+    if (acc_ring0(DDI_INFO, 4, acc_b)) {    /* Treiber entladen: ab jetzt */
+        acc = 0;                        /* zeichnet wieder die CPU - vor  */
+        hwc = 0;                        /* 6.9 blieb das Bild schwarz     */
+        acq_on = 0;
+        acc_caps = 0;
+        iqn = 0;
+        vx1 = vx0;
+        user_repaint_all();
+    }
 }
 /* Umkehren in 256 Farben: die Gegenfarbe steht in einer Tabelle, die
    Karte kann es nicht. Programme kehren oft viele schmale Raender um
@@ -1586,6 +1616,7 @@ static void acc_setup(void)
     vx1 = vx0;
     iqn = 0;
     acc_run = 0;
+    gdr_on = 0;
     if (!b8)
         return;
     acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
@@ -1611,6 +1642,8 @@ static void acc_setup(void)
         glogs("DDI: ", inf->name);
     }
     glogfn(s_acc, acc_caps);
+    if (acc_caps & DDIC_MAP)            /* zeichnen in Ring 3             */
+        gdr_open(acc_b);
     if ((acc_caps & DDIC_SYNC) && acc_call(DDI_SYNC, 2))
         acc_caps &= ~DDIC_SYNC;
     if ((acc_caps & DDIC_CURSOR) && !hwc_shape()) {  /* Zeiger in Hardware */

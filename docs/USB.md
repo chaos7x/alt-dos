@@ -116,6 +116,18 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   wird je Auftrag bei angehaltener Async-Liste beschrieben; qTDs bis
   16 KB, „Alternate Next“ auf einen leeren qTD beendet kurze Pakete.
   Interrupt-QHs in Mikrorahmen 0 jedes 8. Rahmens.
+- **Gemeinsame Kerne** (6.9, 28.12.2026, `docs/TREIBERKERN.md`): Was den
+  Controller angeht, steht in `drivers/chip/uhci.h`, `ohci.h` und `ehci.h`,
+  gemeinsam mit der 7.x, der Rest der drei Treiber in `drivers/usbhost.h`.
+  EHCI hat seitdem je Endpunkt eine bleibende Warteschlange, und die
+  Async-Liste läuft durch, solange etwas zu tun ist (nach einer halben
+  Sekunde Ruhe hält sie an). Full- und Low-Speed-Geräte hinter einem
+  USB-2.0-Hub gehen über dessen Umsetzer (Split): USBD nennt in `tt_hub` und
+  `tt_port` den nächsten High-Speed-Hub und seinen Anschluss (ab 0).
+  **Dieser Weg ist ungeprüft**, weder QEMU noch 86Box haben einen
+  USB-2.0-Hub. `USBHID.SYS` liest Berichte mit `chip/hid.h` und nimmt auch
+  Mäuse ohne Boot-Protokoll (Funkempfänger), `USBSTOR.SYS` packt Befehle mit
+  `chip/bot.h`.
 - **USBSTOR**: wie der alte Massenspeicherteil von UHCI.SYS (Buchstaben
   bei Bedarf, EJECT, `DRV_BS_HOTPLUG`), Geräte kommen über `CL_ATTACH`.
 - **USBHID**: SET_PROTOCOL Boot, SET_IDLE 0; Tastatur-Berichte werden
@@ -185,9 +197,6 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
 
 ## Nicht unterstützt
 
-- Full/Low-Speed-Geräte hinter einem USB-2.0-Hub (Split-Transaktionen,
-  `tt_hub`/`tt_port` sind in `usb_req` vorgesehen): USBD meldet
-  „Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt“.
 - Isochrone Übertragungen (USB-Audio, Kameras), Sondertasten
   der Tastatur, USB-seriell mit anderen Chips
   (CP210x, CH340, PL2303, CDC-ACM).
@@ -248,9 +257,16 @@ sauber, Start danach mit USB-Tastatur.
   dort als High-Speed). EHCI mit Begleitern: Hub (nur Full-Speed) geht
   an die Begleit-UHCI, Maus dahinter; Stecken im Betrieb (High-Speed
   bleibt bei EHCI, Hub geht an den Begleiter), Abziehen.
-  Tempo 4-MB-Datei vom Stick auf C:: EHCI 4,2 s, UHCI 5,9 s (QEMU
-  bedient die Async-Liste nach dem Anhalten träge; die Liste dauernd
-  laufen zu lassen, braucht das Aushängen über den Doorbell – später).
+  Tempo 4-MB-Datei vom Stick auf C:: EHCI 4,2 s, UHCI 5,9 s.
+- Gemeinsame Kerne (28.12.2026), alte gegen neue Fassung: QEMU mit UHCI,
+  OHCI und EHCI, je auch mit `/NOIRQ`, UHCI und OHCI hinter einem Hub: 10
+  Dateien vom Stick, 63 auf den Stick und zurück, alle gleich, `fsck.fat`
+  sauber; Umstecken, Tastatur mit Wiederholung, Maus in der Oberfläche. 16 MB
+  vom Stick lesen: UHCI 24 s und OHCI 11,5 s wie vorher, EHCI 4,0 statt
+  16,6 s. USB-Drucker (nachgebildet, gebremst, drei Störungen mitten im
+  Auftrag): 165.538 Byte gleich an allen dreien. 86Box P3B-F: Stick an PIIX4,
+  VIA VT83C572 und OPTi 82C861, dieselben Dateien gleich, daneben
+  USB-Tastatur und -Maus am Board.
 - 86Box (P3B-F, PIIX4-UHCI IRQ 11 bzw. 10): Stick 64 MB an UHCI
   (148 Dateien, fsck sauber, alle gleich, EJECT); USB-Tastatur und
   USB-Maus (beide Low-Speed, ohne PS/2-Tastatur) an UHCI – Tippen mit

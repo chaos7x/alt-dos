@@ -728,7 +728,11 @@ for t in drivers/chip/*.h; do
         gcc -m32 -march=i486 -Os -ffreestanding -fsyntax-only -Wall -Wextra -Werror -DCHIP_CHECK -I. $B/chip.c || exit 1
     fi
 done
-rm -f $B/chip.c $B/chip.o
+# Berichte von USB-Tastaturen und -Maeusen, Umschlaege der Sticks
+if command -v gcc >/dev/null; then
+    gcc -Wall -Wextra -Werror -o $B/hidtest tests/chip/hidtest.c && $B/hidtest || exit 1
+fi
+rm -f $B/chip.c $B/chip.o $B/hidtest
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
 for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge mach64 emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
@@ -806,7 +810,7 @@ python3 tools/rc2dlg.py gui/res/commdlg.rc $B/cdlgtpl.h
 # -DCPU386 (6.6): nur Rechenkerne mit 386-Weiche (gcrt.asm, ttint.c) -
 # der Code bleibt -2, 5.x baut ohne
 GCFLAGS="-q -mm -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -DCPU386 -i=$B"
-for f in main krnl w16ldr gdi acq user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv pdi; do
+for f in main krnl w16ldr gdi acq user cursor menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv pdi gdr; do
     wcc $GCFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
 # WIN16.DLL (6.8, docs/GUI-WIN16.md "WIN16.DLL"): Quellen, die nur Win16-
@@ -856,7 +860,7 @@ wlink option quiet format os2 name $B/gui.exe option stub=$B/nestub.exe option s
             clname FAR_DATA clname W16CODE clname W16_DATA \
             clname W32CODE clname W32_DATA \
       file $(o gcrt main krnl w16ldr) \
-      file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi regcli) \
+      file $(o gdi acq cursor user menu edit dlg combo commdlg misc reg ini icon mdi user2 mmsystem mmio mmmidi midimap mci cpl ttf t1 ttint ddeprog gsrv gnatab pdi gdr regcli) \
       file $(o $GXFILES) \
       file $(o exports ole $W16FILES w16gpa) \
       file $(o $W32FILES w32thk)
@@ -872,6 +876,26 @@ for f in pcl ps dotmatrx; do
         echo "FEHLER: $f.pdr hat Daten (Druckmodule ohne Datensegment)"
         exit 1
     fi
+done
+# Grafikmodule (Ring-3-Teil der Grafiktreiber, include/gdr.h, 6.9): gebaut
+# wie die Druckmodule, aber 386-Code - die Karten dazu brauchen einen 386
+for f in mga; do
+    wcc -q -mc -zc -zu -zdp -3 -DCPU386 -s -zl -zls -zp1 -d0 -ox -wx -we -wcd=202 -fo=$B/gdr_$f.o gdr/$f.c
+    wlink option quiet format os2 dll name $B/$f.gdr option stub=$B/nestub.exe option nodefaultlibs \
+          option map=$B/gdr_$f.map file $B/gdr_$f.o
+    if awk '$1=="DGROUP" && $3!="00000000" {e=1} END {exit !e}' $B/gdr_$f.map; then
+        echo "FEHLER: $f.gdr hat Daten (Grafikmodule ohne Datensegment)"
+        exit 1
+    fi
+    # die Oberflaeche liest das Modul selbst (gui/gdr.c)
+    python3 - $B/$f.gdr <<'EOF' || exit 1
+import struct, sys
+d = open(sys.argv[1], 'rb').read()
+n = struct.unpack_from('<H', d, 0x3C)[0]
+w = lambda o: struct.unpack_from('<H', d, n + o)[0]
+if len(d) >= 0x8000 - 256 or w(0x1C) != 1 or w(w(0x22) + 4) & 0x101 or w(w(4)) != 0x0101:
+    sys.exit("FEHLER: %s: nur ein Codesegment ohne Verschiebungen und ein Einsprung" % sys.argv[1])
+EOF
 done
 # Uebersetzte Texte der Oberflaeche selbst (nls/*/gui_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py ne $B $(ls nls | paste -sd,) gui || exit 1
@@ -1400,7 +1424,7 @@ HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EH
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
-HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS   $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS  $B/drv_wss.sys WSS.SYS  $B/drv_pas16.sys PAS16.SYS  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS"
+HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.sys 3C509.SYS  $B/net_pcnetisa.sys PCNETISA.SYS  $B/drv_e100.sys E100.SYS  $B/drv_tulip.sys TULIP.SYS  $B/drv_rhine.sys RHINE.SYS  $B/drv_epic.sys EPIC.SYS  $B/drv_dp83815.sys DP83815.SYS   $B/drv_vioser.sys VIOSER.SYS  $B/task_qemuga.exe QEMUGA.EXE  $B/drv_viorng.sys VIORNG.SYS  $B/drv_vioball.sys VIOBAL.SYS  $B/drv_mga.sys MGA.SYS  $B/mga.gdr MGA.GDR  $B/drv_wss.sys WSS.SYS  $B/drv_pas16.sys PAS16.SYS  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS"
 # Symbole: bis 17.12.2026 als .ICO-Dateien in \DOS, jetzt im Programm
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""

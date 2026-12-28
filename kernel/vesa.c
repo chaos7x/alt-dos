@@ -224,6 +224,8 @@ unsigned __far vesa_xmodes(unsigned sel, unsigned off, unsigned n)
     for (i = 0; i < n * sizeof(struct gfx_xmode); i++)
         ((unsigned char *)xm)[i] = t[i];
     nxm = (unsigned char)n;
+    if (!n)                             /* Treiber weg: auch seine        */
+        gfx_map(0, 0);                  /* Register in Ring 3 (DH_GFXMAP) */
     return 0;
 }
 
