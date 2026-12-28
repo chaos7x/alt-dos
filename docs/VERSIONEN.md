@@ -23,6 +23,11 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+AT-DOS 6.9 (seit 28.12.2026 auf `main`, nach der Freigabe der 6.8):
+`VERSION` auf `main` steht auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
+Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
+`cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
+
 AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI
 das Release `v6.8` (neueste); `v6.7.1` seitdem mit `--latest=false`. Eine

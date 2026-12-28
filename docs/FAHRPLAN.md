@@ -17,7 +17,7 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.8** (Datei `VERSION`), freigegeben sind 6.8
+`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8
 (28.12.2026) und, für den 286, 5.7.1 (27.12.2026).
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
@@ -211,7 +211,7 @@ Programm-Managers, Zubehör aus osFree und GW-BASIC
 (`docs/FUNKTIONEN.md`), DOS-Box-Code nur bei Bedarf
 (`docs/BOXCODE-BEDARF.md`).
 
-Danach gibt es auf 5.x (nach 5.7) und 6.x (nach 6.8, abgesehen vom
+Danach gibt es auf 5.x (nach 5.7) und 6.x (nach 6.9, abgesehen vom
 Versuch 6.99) nur noch Pflege und Fehlerbehebungen; Neues kommt nur noch
 in 7.x.
 
@@ -277,6 +277,21 @@ Vorschläge, noch nicht entschieden:
 - **Gemeldete Windows-Version je Programm einstellbar**, weil manche
   Programme unter Win32s anderes erwarten als unter Windows 95 (umgesetzt,
   ohne Eintrag entscheidet der Kopf der EXE).
+
+#### 6.9: Umgang mit Hardwarefehlern
+
+Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
+6.8:
+
+- Funde aus dem Abgleich der Treiber mit Linux (nur gelesen, eigener Code):
+  Zurücksetzen und Wiederholen bei IDE, USB-Sticks und SCSI, Netzkarten,
+  Diskette, Reaktion auf ECC-Speicherfehler, bekannte Macken einzelner
+  Chips. Der erste Teil, Schreibfehler bis zum Programm, ist schon in der
+  6.8 (`docs/KERNEL.md` „Schreibfehler“).
+- SSH-Server mit SFTP und große Linux-Werkzeuge (SCP, SSH-KEYGEN, DD,
+  TCPDUMP), nur 6.x.
+- Drucker an USB und im Netz (TCP/IP).
+- MSD zeigt auch in der DOS-Box USB-Geräte.
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 
