@@ -74,16 +74,17 @@ DWORD API GetTickCount(void);
 void API PostQuitMessage(short code);
 struct paintst { HDC hdc; BOOL erase; RECT rc; BOOL res, inc; BYTE rgb[16]; };
 
-#define NCB 12
-static struct cb {
+#define NCB 48                          /* fern, wie die Listen in dlg.c  */
+struct cb {
     HWND h, ed, lb;
     BYTE kind, drop;                            /* 1 SIMPLE 2 DROPDOWN 3 LIST */
     BYTE extui;                                 /* CB_SETEXTENDEDUI       */
     short droph;                                /* Hoehe der Klappliste   */
     BYTE fldh;                                  /* Feld: Schrift + 6      */
-} cbt[NCB];
+};
+static struct cb __far cbt[NCB];
 
-static struct cb *cbp(HWND h)
+static struct cb FAR *cbp(HWND h)
 {
     short i;
     for (i = 0; i < NCB; i++)
@@ -101,10 +102,10 @@ static void notify(struct wnd FAR *w, WORD code)
 
 static char cbuf[260];                          /* Text, nur kurz benutzt  */
 
-static short cursel(struct cb *c) { return (short)send_msg(c->lb, 0x0409, 0, 0); }
+static short cursel(struct cb FAR *c) { return (short)send_msg(c->lb, 0x0409, 0, 0); }
 
 /* Text der Auswahl ins Feld (DROPDOWN/SIMPLE) bzw. neu zeichnen */
-static void sel_to_field(struct cb *c, int all)
+static void sel_to_field(struct cb FAR *c, int all)
 {
     short s = cursel(c);
     char *t = cbuf;
@@ -122,11 +123,11 @@ static void sel_to_field(struct cb *c, int all)
 /* wie Windows (R_MSG "USER.Vb.Combo"): die Liste meldet LBN_SELCHANGE an
    das Kombinationsfeld, dieses gibt es weiter. Visual Basic 4.0 merkt sich
    daraus das Fenster der Liste und drehte sich sonst endlos */
-static void sel_note(struct cb *c)
+static void sel_note(struct cb FAR *c)
 {
     send_msg(c->h, WM_COMMAND, ID_LB, MAKELONG(c->lb, 1));
 }
-static void set_sel(struct cb *c, short s)
+static void set_sel(struct cb FAR *c, short s)
 {
     if (s == cursel(c))
         return;
@@ -136,7 +137,7 @@ static void set_sel(struct cb *c, short s)
 
 /* Text des Feldes in der Liste suchen (wie Windows 3.1 beim Aufklappen:
    erst genau, dann als Anfang; R_MSG "ShowDropDown.1") */
-static void field_to_sel(struct cb *c)
+static void field_to_sel(struct cb FAR *c)
 {
     char *t = cbuf;
     short k;
@@ -155,7 +156,7 @@ static void field_to_sel(struct cb *c)
 }
 
 /* Klappliste zeigen (c->drop = 1); 0, wenn es sie nicht mehr gibt */
-static int show_drop(struct cb *c, struct wnd FAR *w)
+static int show_drop(struct cb FAR *c, struct wnd FAR *w)
 {
     struct wnd FAR *lw = wptr(c->lb);
     short x, y, cx, cy, n, ih;
@@ -185,7 +186,7 @@ static int show_drop(struct cb *c, struct wnd FAR *w)
    Kombinationsfeld seine Lage neu (WM_WINDOWPOSCHANGING(36h),
    WM_NCCALCSIZE, -CHANGED(1837h)) und liest das Feld (WM_GETTEXTLENGTH,
    WM_GETTEXT), bevor es CBN_CLOSEUP meldet */
-static void close_pos(struct cb *c)
+static void close_pos(struct cb FAR *c)
 {
     static char t[2];
     wpos_msg(c->h, 0x0046, 0x0036);
@@ -199,7 +200,7 @@ static void close_pos(struct cb *c)
 
 /* Klappliste schliessen: offen ohne Verfolgung (CB_SHOWDROPDOWN) gleich,
    sonst endet die Schleife in drop() und meldet selbst */
-static void close_drop(struct cb *c, struct wnd FAR *w)
+static void close_drop(struct cb FAR *c, struct wnd FAR *w)
 {
     if (c->drop == 2) {
         track_off();
@@ -214,7 +215,7 @@ static void close_drop(struct cb *c, struct wnd FAR *w)
 }
 
 /* Klappliste verfolgen; mouse: Taste ist beim Aufklappen gedrueckt */
-static void drop(struct cb *c, struct wnd FAR *w, int mouse)
+static void drop(struct cb FAR *c, struct wnd FAR *w, int mouse)
 {
     static MSG msg;
     struct wnd FAR *lw;
@@ -329,7 +330,7 @@ static void tri(HDC dc, short x, short y, BYTE c)   /* Pfeil nach unten   */
 LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
-    struct cb *c = cbp(h);
+    struct cb FAR *c = cbp(h);
     if (!w)
         return 0;
     if (m == WM_CREATE) {

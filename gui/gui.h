@@ -87,6 +87,7 @@ int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);
 int  px_is(int t);
+int  cls_is(HWND h, LPCSTR s);
 WORD px_icon(int t);
 int  px_is_inst(WORD hinst);
 int  fx_kind(LPCSTR path);

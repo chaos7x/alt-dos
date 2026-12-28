@@ -192,11 +192,16 @@ static void nc_calc(struct wnd FAR *w, RECT FAR *r)
         r->top += CAPH;
     if (w->menu && !(w->style & WS_CHILD))
         r->top += MENUH;
-    if (w->style & WS_VSCROLL)
+    /* zu klein fuer den Rahmen (R_MSG USER.Klein): Windows laesst die
+       Breite negativ werden, nur die Hoehe nicht. Delphi 1.0 legt die Liste
+       im Objektinspektor mit 0 x 0 an und teilt danach die Spalten */
+    if ((w->style & WS_VSCROLL) && r->right > r->left)
         r->right -= SBW;
-    if (w->style & WS_HSCROLL)
+    if ((w->style & WS_HSCROLL) && r->bottom - r->top > SBW)
         r->bottom -= SBW;
-    if (r->right < r->left) r->right = r->left;
+    if (r->right < r->left && ((w->style & WS_THICKFRAME) ||
+        gui_code(SELOF((void FAR *)w->proc))))
+        r->right = r->left;                     /* eigene Fenster: wie bisher */
     if (r->bottom < r->top) r->bottom = r->top;
 }
 /* Arbeitsbereich neu: Fenster mit eigener Prozedur des Programms fragen
@@ -204,13 +209,16 @@ static void nc_calc(struct wnd FAR *w, RECT FAR *r)
    fensters), DefWindowProc rechnet nach dem Stil. PowerPoint 4 nimmt den
    Rahmen seiner angedockten Symbolleisten so weg - ohne die Frage
    schrumpften Leiste und Halter gegenseitig, bis der Stapel ueberlief */
+static BYTE cc_scr;                     /* beim Anlegen: Bildkoordinaten */
 static void calc_client(struct wnd FAR *w)
 {
     HWND h = HW(w - ww);
     struct wnd FAR *p;
+    BYTE scr = cc_scr;
     short ox, oy;
     RECT ncq;                           /* auf dem Stapel wie Windows    */
     win_gen++;
+    cc_scr = 0;
     /* eigene Prozedur der GUI, oder aus der Hauptschleife (Ziehen mit der
        Maus, cur_task < 0): dort stellte send_msg die Frage nur in die
        Warteschlange und lieferte 0 - der Arbeitsbereich blieb das ganze
@@ -222,7 +230,7 @@ static void calc_client(struct wnd FAR *w)
         nc_calc(w, &w->cr);
         return;
     }
-    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    p = (w->style & WS_CHILD) && !scr ? wptr(w->parent) : 0;
     ox = p ? p->cr.left : 0;
     oy = p ? p->cr.top : 0;
     ncq = w->wr;
@@ -3863,6 +3871,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     }
     if ((w = wptr(h)) == 0)
         return 0;
+    cc_scr = 1;                                 /* gemessen: USER.Klein   */
     calc_client(w);
     if ((w = wptr(h)) == 0)
         return 0;

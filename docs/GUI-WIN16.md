@@ -6555,6 +6555,22 @@ Bekannt: `ModuleFirst`/`ModuleNext` nennen die eingebauten Module (KERNEL,
 USER, GDI …) nicht. Mit eingeschalteter Spur (`GUITRACE`) schreibt F10 die
 Fensterliste, statt das Menü zu öffnen.
 
+Zweiter Durchgang (28.12.2026):
+
+- **Listenfelder** (`gui/dlg.c`): Windows vergrößert sie beim Anlegen ringsum
+  um einen Punkt, zwingt ihnen keinen Rand auf und gibt ihnen mit WS_HSCROLL
+  auch die senkrechte Leiste. Bei uns blieb die mit 0 x 0 angelegte Liste des
+  Objektinspektors leer, danach war die Namensspalte nur 33 Punkte breit. Gilt
+  für Win16-Programme; FX-Programme behalten den Rand. R_CTL
+  `USER.Ctl.ListRand.*`.
+- **Fenster kleiner als ihr Rahmen** (`nc_calc`): Breite wird wie unter
+  Windows negativ. R_MSG `USER.Klein.*`.
+- **Mehr Listen und Kombinationsfelder**: 64 und 48 statt 16 und 12 für alle
+  Programme zusammen, Tabellen fern. „Optionen, Umgebung“ meldete sonst
+  „Fehler beim Erzeugen eines Fensters“.
+- Das Beispiel MASTAPP hält mit „Ungültiger Wert der Eigenschaft“ an. Windows
+  3.11 meldet an derselben Stelle dasselbe, der Fehler steckt im Beispiel.
+
 ## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
 
 Das Spiel ist ein Win32s-Programm mit WinG (`docs/WIN32S.md` „Westwood
