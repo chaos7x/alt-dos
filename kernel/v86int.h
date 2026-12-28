@@ -25,7 +25,8 @@ struct v86_frame {
 #define DPX_BUFSZ 0x1000
 #define DPX_HOST  (DPX_BUF + DPX_BUFSZ)
 #define SEL(i)    (((i) << 3) | 7)      /* LDT, RPL 3                    */
-#define DP_PSPSEL SEL(4)                /* dp_switch: vierter Eintrag    */
+#define LDT_RES   16                    /* DPMI 0.9: die ersten bleiben frei (000Dh) */
+#define DP_PSPSEL SEL(LDT_RES + 3)      /* dp_switch: vierter Eintrag    */
 #define DPCTX_AT(k) (2048 + (k) * 64)
 struct dpctx {
     unsigned short type, cs, ss, ds, es, fs, gs, rsv;

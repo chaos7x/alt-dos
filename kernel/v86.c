@@ -4883,8 +4883,8 @@ static const unsigned dp_fixseg[] = {
 
 /* DPMI 0.9: die ersten 16 Deskriptoren gehoeren den Programmen, die einen
    bestimmten Platz brauchen (000Dh) - DOSXNT von Visual C++ 1.5 (Phar Lap
-   TNT) will feste Selektoren, sonst "err 10093". Wir vergeben sie nie */
-#define LDT_RES  16
+   TNT) will feste Selektoren, sonst "err 10093". Wir vergeben sie nie
+   (LDT_RES, v86int.h) */
 
 static int ldt_alloc(int t, unsigned n)
 {
