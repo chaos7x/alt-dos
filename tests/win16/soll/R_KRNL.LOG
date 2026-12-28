@@ -161,6 +161,7 @@ KERNEL.File.Attr.C.Punkt 10
 KERNEL.File.Attr.C.DOS 10
 KERNEL.File.Attr.C.DOS.Strich 10003
 KERNEL.File.Attr.A.Datei 20
+KERNEL.File.Attr.A.Schraeg 20
 KERNEL.File.Attr.A.fehlt 10002
 KERNEL.File.Attr.A.Pfadfehlt 10003
 KERNEL.Module.GetModuleHandle.KERNEL ja

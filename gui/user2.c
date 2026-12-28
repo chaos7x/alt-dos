@@ -1587,8 +1587,11 @@ BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
     short i, n = 0;
     HWND h, k;
     /* wie Windows samt Enkeln, jedes vor seinen Geschwistern darunter
-       (R_USER "USER.Enum.Child") */
-    for (h = wptr(par) ? sib(par, 0, 1) : 0; h && n < NWMAX; h = k) {
+       (R_USER "USER.Enum.Child"); Desktop: alle Fenster (WinSight) */
+    BOOL ok = wptr(par) || (par && par == desktop);
+    if (par == desktop)
+        par = 0;
+    for (h = ok ? sib(par, 0, 1) : 0; h && n < NWMAX; h = k) {
         en_list[n++] = h;
         if ((k = sib(h, 0, 1)) != 0)
             continue;

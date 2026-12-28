@@ -620,6 +620,44 @@ static void t_kind(void)
     DestroyMenu(hm);
 }
 
+/* Was ein Haken (WH_CBT) beim Anlegen sieht: CTL3D erkennt Dialoge an der
+   Klasse als Atom 8002h und faerbt sie grau. Die Elemente danach kommen
+   unter Windows mit einem Atom und USER als hInstance, hier mit Namen und
+   dem Programm (nicht verglichen: die Atome wechseln je Lauf) */
+static HHOOK hk;
+static int hk_n;
+LRESULT CALLBACK __export CbtHook(int c, WPARAM w, LPARAM l)
+{
+    if (c == HCBT_CREATEWND && hk_n < 1) {
+        CREATESTRUCT FAR *cs = ((CBT_CREATEWND FAR *)l)->lpcs;
+        char k[24];
+        wsprintf(k, "Haken.%d.Klasse", hk_n);
+        if (SELECTOROF(cs->lpszClass))
+            lg_str(k, cs->lpszClass);
+        else
+            lg_hex(k, OFFSETOF(cs->lpszClass));
+        wsprintf(k, "Haken.%d.Daten", hk_n);
+        lg_yes(k, cs->hInstance == inst && cs->lpCreateParams == 0);
+        hk_n++;
+    }
+    return CallNextHookEx(hk, c, w, l);
+}
+static void t_haken(void)
+{
+    FARPROC f = MakeProcInstance((FARPROC)CbtHook, inst);
+    t_begin(WS_POPUP | WS_CAPTION, 0, 0, 200, 60, "Haken");
+    t_item(50, 5, 80, 12, 102, WS_VISIBLE | WS_BORDER | WS_TABSTOP, 0x81, "Text");
+    t_item(5, 22, 60, 10, 107, WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 0x80, "&Kasten");
+    t_item(5, 34, 60, 10, 108, WS_VISIBLE, 0x82, "Schrift");
+    hk = SetWindowsHookEx(WH_CBT, (HOOKPROC)f, inst, GetCurrentTask());
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    UnhookWindowsHookEx(hk);
+    if (D)
+        DestroyWindow(D);
+    D = 0;
+    FreeProcInstance(f);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -644,6 +682,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_modal();
     t_lage();
     t_kind();
+    t_haken();
     FreeProcInstance(dproc);
     FreeProcInstance(eproc);
     DestroyWindow(P);

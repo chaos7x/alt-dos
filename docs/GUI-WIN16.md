@@ -6433,6 +6433,20 @@ läuft in der Box (`docs/DOSBOX.md` „DOSXNT“). **CodeView für Windows
 (CVW.EXE) geht nicht**: Es verlangt den VxD CVW1.386, fremde VxDs lädt
 AT-DOS nicht.
 
+Beispiele (28.12.2026, QEMU): Alle 47 fertigen Programme der CD aus den
+Ordnern der MFC und von OLE 2 starten ohne Absturz. Bedient: OCLIENT mit
+HIERSVR (Objekt einfügen, im Dokument bearbeiten), DISPDEMO mit SPOLY und
+CALCDRIV mit DSPCALC2 (Automatisierung), CATALOG, ENROLL und DYNABIND
+(ODBC, Datensätze blättern), Steuerelemente im VBX-Format. MS Query öffnet
+die Datenquelle, zeigt Tabellen und Datensätze. Setup „Typical“ auf einem
+frischen Abbild: durch, die Programmgruppen stehen im Programm-Manager.
+Keine Fehler von AT-DOS: Die `.REG` der Beispiele nennt die Server ohne
+Pfad (Ordner in den `PATH`), MSQUERY sucht seine Hilfekarten im aktuellen
+Verzeichnis, SPEAKN verlangt Windows für Stifte. Offen, nicht mit Windows
+verglichen: Die Hilfekarte von MS Query ragt bei 640×480 rechts über den
+Rand; einzelne Texte im Setup sind am Ende abgeschnitten (Ersatzschrift
+für MS Sans Serif ist breiter).
+
 Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
 weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
 und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
@@ -6582,6 +6596,27 @@ Zweiter Durchgang (28.12.2026):
   „Fehler beim Erzeugen eines Fensters“.
 - Das Beispiel MASTAPP hält mit „Ungültiger Wert der Eigenschaft“ an. Windows
   3.11 meldet an derselben Stelle dasselbe, der Fehler steckt im Beispiel.
+
+Dritter Durchgang, die mitgelieferten Werkzeuge (28.12.2026):
+
+- **Dialoge mit CTL3D blieben weiß** (`dlg_from` in `gui/dlg.c`): CTL3D
+  erkennt einen Dialog im CBT-Haken an der Klasse als Atom 8002h, wir
+  nannten dort eine interne Nummer. Trifft jedes Programm mit CTL3D, auch
+  das Setup. R_DLG `USER.Dlg.Haken.*`. Die Elemente des Dialogs meldet
+  Windows ebenfalls mit Atomen, wir mit Namen.
+- **Lücken in der Eintragstabelle** (`ent_lookup` in `gui/w16ldr.c`):
+  `GetProcAddress` und Importe bekamen für eine unbelegte Nummer in einer
+  Lücke eine zufällige Adresse statt 0. ODBC fragt den dBASE-Treiber nach
+  Nummer 44, die es nicht gibt, und rief sie auf: ReportSmith stürzte beim
+  Öffnen jedes Berichts ab. R_LIB `KERNEL.GetProcAddress.*`.
+- **Griff aus FindResource** (`rs_tab` in `gui/krnl.c`): 64 statt 8 Plätze,
+  dieselbe Ressource behält ihren Griff. Die Datenbankoberfläche lud sonst
+  statt der Dialogvorlage einen Sprachtreiber. R_LIB `KERNEL.Resource.*`.
+- **EnumChildWindows für den Desktop** zählt alle Fenster auf (WinSight
+  zeigte keines). R_USER `USER.Enum.Desktop`.
+- **INT 21h mit `/` im Pfad** (`f_ent`): 43h, 5Bh und 6Ch fanden solche
+  Dateien nicht, InterBase-SQL (WISQL) startete nicht. R_KRNL
+  `File.Attr.A.Schraeg`.
 
 ## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
 

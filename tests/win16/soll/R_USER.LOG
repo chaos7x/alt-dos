@@ -355,6 +355,8 @@ USER.Scroll.Aus.clip.weit "-30 -90 upd 0,50,300,200 kind 0,0,0,0 bild 90"
 USER.Enum.Windows "CBA"
 USER.Enum.Task "CBA"
 USER.Enum.Child "abxc"
+USER.Enum.Desktop "CBAabxc"
+USER.Enum.Null ""
 USER.Enum.Windows.vorn "BCA"
 USER.Enum.Child.vorn "cabx"
 # Ende

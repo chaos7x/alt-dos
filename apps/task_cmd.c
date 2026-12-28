@@ -3445,7 +3445,8 @@ static int batch_line(struct batch *b, char *out)
     return 1;
 }
 
-/* %0..%9, %NAME%, %% ersetzen: in -> ebuf */
+/* %0..%9, %NAME%, %% ersetzen: in -> ebuf. b = 0: Eingabezeile, dort wie
+   bei OS/2 und NT nur %NAME%, Unbekanntes und %% bleiben stehen (URLs) */
 static void expand(struct batch *b, const char *in)
 {
     static char val[FAPI_PATHLEN], nm[64];
@@ -3458,10 +3459,10 @@ static void expand(struct batch *b, const char *in)
             continue;
         }
         in++;
-        if (*in == '%') {
+        if (b && *in == '%') {
             ebuf[o++] = '%';
             in++;
-        } else if (*in >= '0' && *in <= '9') {
+        } else if (b && *in >= '0' && *in <= '9') {
             k = (unsigned)(*in++ - '0') + (unsigned)b->shift;
             if ((int)k < b->argc)
                 for (s = b->argv[k]; *s && o < CMDLEN - 1; )
@@ -3479,6 +3480,10 @@ static void expand(struct batch *b, const char *in)
             if (!FAPI_FAILED(DosGetEnv(nm, val, sizeof(val))))
                 for (s = val; *s && o < CMDLEN - 1; )
                     ebuf[o++] = *s++;
+            else if (!b) {
+                ebuf[o++] = '%';
+                continue;
+            }
             in = q + 1;
         }
     }
@@ -5546,10 +5551,14 @@ void main(void)
     mac_inherit();                      /* Makros der Elternsitzung     */
     for (;;) {
         static char mx[CMDLEN];
+        unsigned i;
         if (echo_on)
             show_prompt();
         read_line();
-        if (!run_chain(mac_expand(line, mx, sizeof(mx)) ? mx : line))
+        expand(0, mac_expand(line, mx, sizeof(mx)) ? mx : line);
+        for (i = 0; (mx[i] = ebuf[i]) != 0; i++)
+            ;                           /* ebuf braucht run_chain selbst */
+        if (!run_chain(mx))
             break;
     }
     if (exit_n)

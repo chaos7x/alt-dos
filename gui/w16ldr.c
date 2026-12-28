@@ -119,6 +119,8 @@ static int ent_lookup(struct w16mod FAR *w, WORD ord, WORD FAR *seg, WORD FAR *o
             k += n;
             continue;
         }
+        if (ord < k)                            /* in der Luecke davor: gibt */
+            return 1;                           /* es nicht (SIMBA.DLL 44)   */
         if (ord < k + n) {
             i += (ord - k) * (ty == 0xFF ? 6 : 3);
             if (ty == 0xFF) {
