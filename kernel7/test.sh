@@ -202,6 +202,8 @@ py "Systemsteuerung, 486, 4 MB"         ctltest.py $T/b -maus=usb -cpu 486 -m 4
 py "Systemsteuerung, UEFI"              ctltest.py $T/b -maus=tablett -uefi -m 128
 py "Drucken, 486, 4 MB"                 printtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Drucken, UEFI"                      printtest.py $T/b -maus=tablett -uefi -m 128
+py "Hilfe, 486, 4 MB"                   helptest.py $T/b -maus=usb -cpu 486 -m 4
+py "Hilfe, UEFI"                        helptest.py $T/b -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

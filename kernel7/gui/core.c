@@ -177,9 +177,12 @@ BOOL GuiPostMessage(HWND h, WORD m, WORD wp, DWORD lp)
     post(w, m, wp, lp, 0);
     return 1;
 }
+BOOL (*gui_hook)(HWND h, WORD m, WORD wp);      /* Hilfe (help.c) */
 long send(HWND h, unsigned m, unsigned wp, DWORD lp)
 {
     struct wnd *w = W(h);
+    if (m == WM_COMMAND && gui_hook && gui_hook(h, m, wp))
+        return 0;
     return w && w->proc ? w->proc(h, m, wp, lp) : 0;
 }
 long GuiSendMessage(HWND h, WORD m, WORD wp, DWORD lp) { return send(h, m, wp, lp); }
@@ -322,8 +325,10 @@ BOOL GuiGetMessage(MSG *m, HWND h, WORD lo, WORD hi)
 {
     if (timers && !me->qn)              /* sonst kaeme bei einem Zeitgeber, der */
         pump(0);                        /* immer schon faellig ist, keine Taste an */
-    while (!next_msg(m, h, lo, hi, 1))
-        pump(timer_left());
+    do
+        while (!next_msg(m, h, lo, hi, 1))
+            pump(timer_left());
+    while (m->message == WM_KEYDOWN && gui_hook && gui_hook(m->hwnd, m->message, m->wParam));
     return m->message != WM_QUIT;
 }
 int GuiWait(int32_t *h, unsigned n, unsigned ms, BOOL msg)

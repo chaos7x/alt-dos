@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+@nur 6
 @thema SYSINFO Diagnostics
 @stichwort System information; Memory, viewing; IRQ; Report
 Diagnostics shows what is in the computer and how AT-DOS uses it. It changes nothing.
@@ -95,3 +96,4 @@ Del :: delete
 Ctrl+F, F3 :: find, find next
 
 Wrong values can make programs unusable. Export the branch first. Importing the .REG file puts it back. Changes take effect at once and cannot be undone.
+@alle

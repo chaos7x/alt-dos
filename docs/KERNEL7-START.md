@@ -113,7 +113,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -1125,8 +1125,8 @@ Der größte Teil davon ist die Übertragung der Taste in den Emulator.
 
 **Grenzen:** Tastenkombinationen für Programme werden aus der Datei übernommen,
 wirken aber noch nicht. Gruppendateien von Windows 3.1 (`.GRP`) und die
-Einschränkungen (`[Restrictions]`) der 6.x fehlen, ebenso eine Hilfe. Befehle, die
-CMD selbst ausführt, brauchen `CMD /C` davor.
+Einschränkungen (`[Restrictions]`) der 6.x fehlen. Befehle, die CMD selbst
+ausführt, brauchen `CMD /C` davor.
 
 ## Datei-Manager und Editor
 
@@ -1208,8 +1208,7 @@ Davon ist die Fensterbibliothek in jedem Programm einzeln enthalten; gemeinsam b
 können sie sie erst mit ladbaren Bibliotheken. Auf dem 486DX/33 (86Box) braucht der
 Task-Manager 5 % der Rechenzeit, wenn er jede Sekunde neu liest.
 
-**Grenzen:** keine Hilfe (sie fehlt der 7.x noch; die Menüpunkte melden es oder tun
-nichts). Die Uhr und der Editor bleiben die eigenen der 7.x, sie
+**Grenzen:** Die Uhr und der Editor bleiben die eigenen der 7.x, sie
 brauchen weniger Speicher. `SYSINFO` wartet auf Kernelabfragen für Treiber und Geräte.
 
 ## Schreibprogramm, Terminal, Schriften
@@ -1253,7 +1252,7 @@ Der Programm-Manager führt beide in „Zubehör“; Datei/Ausführen und der Da
 Leitung. Dabei fiel ein Hänger auf, den QEMU nicht zeigt: Wer nachlegte, während der
 Baustein noch sendete, wartete auf einen Interrupt, der nicht eingeschaltet war.
 
-**Grenzen:** keine Hilfe; ein Dokument kann höchstens 240 Zeichen-
+**Grenzen:** Ein Dokument kann höchstens 240 Zeichen-
 und 100 Absatzformate haben (wie in der 6.x). Keine USB-Adapter für COM5 aufwärts und
 keine PCI-Karten mit seriellen Anschlüssen. Ob ein Anschluss mit einem Modem an echter
 Hardware geht, ist nicht geprüft.
@@ -1345,6 +1344,39 @@ sind dann die Liste der Anschlüsse in der Systemsteuerung und die Stelle, die d
 Auswahldialog je Auftrag, es gilt der Standarddrucker. Ohne Interrupt: PRINT fragt den Drucker
 ab und schläft dazwischen. Keine EPP-/ECP-Betriebsarten, keine Rückmeldung vom Drucker.
 
+## Hilfe
+
+28.12.2026: `F1` und das Menü „Hilfe“ zeigen in den Programmen der Oberfläche die Seite zum
+Programm. Das Anzeigeprogramm `WINHELP.EXE` und die Texte (`hlp/de`, `hlp/en`) sind die der
+6.x (`docs/WINHELP.md`); es liest damit auch Hilfedateien von Windows 3.0 und 3.1.
+
+- **Ein Text für beide Linien:** Was nur in einer gilt, steht zwischen `@nur 6` oder `@nur 7`
+  und `@alle`. `tools/mkhlp.py --linie 7` lässt weg, was es hier noch nicht gibt (Paintbrush,
+  Kartei, Klang, DOS-Programme und so weiter), und bricht ab, wenn ein Verweis dorthin
+  übrig bleibt. Kommt ein Programm dazu, fällt nur die Klammer weg.
+- **Der Weg zur Hilfe** (`gui/helpreq.c`): Läuft WINHELP schon, bekommt es den Auftrag über
+  die Named Pipe `\PIPE\ATHELP`, sonst startet es damit. Es gibt also immer nur ein Fenster.
+  Das braucht keine Fenster der Bibliothek, darum benutzen es auch Editor und
+  Programm-Manager (`help_topic(HLP_...)`, `gui/help.h`).
+- **Programme aus der 6.x** bekommen es ohne Änderung: `GuiHelpMenu` und `GuiHelpKey` hängen
+  sich in die Nachrichten ein (`gui/help.c`).
+- **Sprache:** `LANG=EN` nimmt `ATDOSEN.HLP`, sonst `ATDOSDE.HLP`. Die Menüs der 7.x sind
+  bisher nur deutsch.
+- **Für beide Linien geändert:** Nach „Themen anz.“ im Suchen steht der Fokus auf den
+  Themen, die Eingabetaste öffnet das gewählte (wie Windows 3.1). Vorher musste man mit
+  `Tab` weiter.
+- **Große Bilder:** Die 16-Bit-Fassung zeigt Bilder über 64 KB nur als „[Bild]“, hier
+  erscheinen sie (bis 8 MB, `BIGFILE`/`PICMAX`).
+
+**Kosten:** nichts, solange keine Hilfe offen ist. Offen sind es 380 KB (156 KB Code, 88 KB
+Daten, 136 KB für die Seite), sie läuft mit 4 MB. Die Dateien haben zusammen 60 KB auf der
+Platte. Von `F1` bis zum fertigen Bild in 86Box 0,8 s auf dem 486DX/33 und 0,45 s auf dem
+Pentium II/233, WINHELP eingeschlossen.
+
+**Grenzen:** Uhr und Textfenster haben kein Menü und kein `F1` (im Textfenster gehört es dem
+Programm darin, im Terminal der Gegenstelle); ihre Seiten stehen im Inhalt. Dialoge haben
+keine eigenen Seiten.
+
 ## Fenster für Programme der FAPI32
 
 `kernel7/gui/` (27.12.2026) gibt Programmen der 7.x dieselben Aufrufe `Gui...` wie die
@@ -1373,7 +1405,7 @@ zu werden. Benutzt wird es über `gui/atgui.h` und `libgui32.a`.
   gezeichnet wurde: Der Dienst hat kein Bild, das er zurückholen könnte.
 - **Schriften:** ohne weiteres Zutun die des Dienstes; TrueType in jeder Größe über
   `GuiFontList` und `GuiChooseFont` (oben, „Schreibprogramm, Terminal, Schriften“).
-- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil, Hilfe.
+- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil.
 - `CTLTEST` zeigt alle Bedienelemente und dient der Prüfung.
 
 ## Kosten
@@ -1884,9 +1916,24 @@ Schreibprogramm (vier Seiten mit Bildern), Terminal, Kalender, `FILE:` und ein R
 Druckeranschluss. 86Box: 486SP3C mit Epson-Nadeldrucker und P3B-F mit PostScript-Drucker,
 beide Seiten wie in QEMU. Nicht geprüft: echte Hardware und echte Drucker.
 
+**Hilfe** (28.12.2026): `helptest.py` drückt `F1` in zehn Programmen und im
+Programm-Manager und sieht nach, ob die richtige Seite kommt; dann Verweis, kurze
+Erklärung, Inhalt, Blättern, Zurück, Suchen, Kopieren in den Editor, Drucken, ein zweiter
+Auftrag an die laufende Hilfe und `LANG=EN`. Ohne Fehler auf einem 486 mit 4 MB und mit
+UEFI. 86Box (486DX/33 mit Millennium, Pentium II mit Millennium II): `F1` und Suchen wie in
+QEMU. Die 16-Bit-Fassung von WINHELP aus denselben Quellen läuft in QEMU unverändert, ihre
+Hilfedateien sind Byte für Byte die alten.
+Fremde Hilfedateien (die von Open Watcom, nur zum Prüfen, in QEMU): `ide`, `resdlg` und
+`clib` (2,7 MB) bis zum letzten Thema durchgeblättert, Bilder richtig. Dabei gefunden:
+`GuiSetDIBitsToDevice` zeichnete bei Bildern in Streifen immer das ganze und las über das
+Ende hinaus.
+Ganze Reihe `test.sh`: 124 Prüfungen, davon fünf erst nach zwei Korrekturen gut:
+`DosAppend` schrieb nach `DosSeek` weiter am Ende (die Druckwarteschlange der 6.x liest und
+schreibt mit demselben Handle), und `SYS /A` ließ die eigenen Hilfedateien als fremd liegen.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (Klang, SYSINFO), Hilfe. Drucker an
+1. Weitere Programme der Oberfläche der 6.x (Klang, SYSINFO). Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

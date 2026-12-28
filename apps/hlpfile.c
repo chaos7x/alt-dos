@@ -15,7 +15,7 @@
 #include "fapi.h"
 #include "hlpfile.h"
 
-#define FP(s, o) ((HB __far *)(((HD)(s) << 16) | (HW)(o)))
+#define FP(s, o) ((HB __far *)MK_FP((s), (HW)(o)))
 #define GW(p, o) (*(HW __far *)((HB __far *)(p) + (o)))
 #define GD(p, o) (*(HD __far *)((HB __far *)(p) + (o)))
 #define NW(p, o) (*(HW *)((HB *)(p) + (o)))
@@ -24,10 +24,15 @@
 #define NCACHE   3
 #define BLKMAX   0x4000         /* entpackter Block                        */
 #define BIGSEG   0xFFF0u        /* Satz-, Text- und Lesepuffer             */
+#ifdef FAPI32
+#define BIGFILE  0x800000UL     /* ganze interne Datei (Bild)              */
+#else
+#define BIGFILE  BIGSEG
+#endif
 
 struct hlpinfo hlp;
 
-static HW fh = 0xFFFF;
+static HS fh = 0xFFFF;
 static HB pg[2048];             /* Seite eines B+-Baums / Lesepuffer       */
 static HB io[2048];
 
@@ -39,18 +44,21 @@ static HW tbsize;               /* Blockgroesse in |TOPIC                    */
 static HB lzc;                  /* LZ77                                   */
 static HW nblk;
 
-static HW phr_sel, nphr;        /* Phrasen: HW off[nphr+1], dann Text      */
-static HW font_sel;             /* |FONT ganz                             */
+static HS phr_sel;
+static HW nphr;                 /* Phrasen: HW off[nphr+1], dann Text      */
+static HS font_sel;             /* |FONT ganz                             */
 static HW face_off, dscr_off;
-static HW map_sel, nmap;        /* |CTXOMAP: HD id, HD off                 */
-static HW tomap_sel, ntomap;    /* 3.0 |TOMAP: Themennummer -> pos         */
+static HS map_sel, tomap_sel;
+static HW nmap;                 /* |CTXOMAP: HD id, HD off                 */
+static HW ntomap;               /* 3.0 |TOMAP: Themennummer -> pos         */
 
-static HW link_sel, text_sel;   /* Satz zusammengesetzt, Text entpackt     */
-static HW csel[NCACHE], cblk[NCACHE], clen[NCACHE], cage[NCACHE];
+static HS link_sel, text_sel;   /* Satz zusammengesetzt, Text entpackt     */
+static HS csel[NCACHE];
+static HW cblk[NCACHE], clen[NCACHE], cage[NCACHE];
 static HD chdr[NCACHE][3];      /* Blockkopf: LastLink, FirstLink, LastHdr */
 static HW age;
 
-static void fcpy(HB __far *d, const HB __far *s, HW n)
+static void fcpy(HB __far *d, const HB __far *s, HN n)
 {
     while (n--)
         *d++ = *s++;
@@ -59,16 +67,17 @@ static void fcpy(HB __far *d, const HB __far *s, HW n)
 static int rd(HD pos, void *buf, HW n)
 {
     HD p = pos;
-    HW r;
+    HS r;
     if (FAPI_FAILED(DosSeek(fh, &p)))
         return 0;
     r = DosRead(fh, buf, n);
     return !FAPI_FAILED(r) && r == n;
 }
 /* bis n Byte ins Fernsegment, -> gelesen */
-static HW rdfar(HD pos, HB __far *d, HW n)
+static HN rdfar(HD pos, HB __far *d, HN n)
 {
-    HW got = 0, k, r;
+    HN got = 0, k;
+    HS r;
     HD p = pos;
     if (FAPI_FAILED(DosSeek(fh, &p)))
         return 0;
@@ -86,9 +95,9 @@ static HW rdfar(HD pos, HB __far *d, HW n)
 }
 
 /* LZ77 (Kennbyte, je Bit 1 = Wort: 12 Bit Abstand - 1, 4 Bit Laenge - 3) */
-static HW lz77(const HB __far *s, HW n, HB __far *d, HW max)
+static HN lz77(const HB __far *s, HN n, HB __far *d, HN max)
 {
-    HW i = 0, o = 0, k, c, len, dist;
+    HN i = 0, o = 0, k, c, len, dist;
     HB m;
     while (i < n && o < max) {
         m = s[i++];
@@ -111,7 +120,7 @@ static HW lz77(const HB __far *s, HW n, HB __far *d, HW max)
     return o;
 }
 
-HW hlp_lz77(const HB __far *s, HW n, HB __far *d, HW max)
+HN hlp_lz77(const HB __far *s, HN n, HB __far *d, HN max)
 {
     return lz77(s, n, d, max);
 }
@@ -335,9 +344,9 @@ static HW unphrase(const HB __far *s, HW n, char __far *d, HW max)
 }
 
 /* ---- Oeffnen ---------------------------------------------------------------- */
-static HW seg(HW n)
+static HS seg(HN n)
 {
-    HW s = DosAllocSeg(n);
+    HS s = DosAllocSeg(n);
     return FAPI_FAILED(s) ? 0 : s;
 }
 
@@ -415,7 +424,7 @@ mem:
     return "Zu wenig Speicher f\xFCr die Hilfe.";
 }
 
-static void sfree(HW *s)
+static void sfree(HS *s)
 {
     if (*s) {
         DosFreeSeg(*s);
@@ -950,12 +959,12 @@ HW hlp_kw_find(const char *key, int partial, HD *data)
 }
 
 /* ---- interne Datei lesen (Bilder) ------------------------------------------------ */
-HW hlp_readfile(const char *name, HD *len)
+HS hlp_readfile(const char *name, HD *len)
 {
     struct ifile f;
-    HW s;
-    if (!find_file(name, &f) || f.len > BIGSEG || !(s = seg((HW)f.len + 16)))
+    HS s;
+    if (!find_file(name, &f) || f.len > BIGFILE || !(s = seg((HN)f.len + 16)))
         return 0;
-    *len = rdfar(f.pos, FP(s, 0), (HW)f.len);
+    *len = rdfar(f.pos, FP(s, 0), (HN)f.len);
     return s;
 }

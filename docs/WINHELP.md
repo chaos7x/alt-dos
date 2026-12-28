@@ -214,6 +214,8 @@ gehört in die 6.8. Eine Datei je Sprache, `\DOS\ATDOSDE.HLP` und
   in beiden. `@thema NAME Titel`, `@stichwort a; b`, `== Zwischentitel`,
   `* Punkt`, `Begriff :: Erklärung`, `[[NAME|Text]]` Sprung,
   `{{NAME|Text}}` Popup, `**fett**`, Leerzeile trennt Absätze.
+  `@nur 6` bzw. `@nur 7` bis `@alle`: nur für 5.x/6.x bzw. nur für 7.x
+  (`mkhlp.py --linie 7`), auch um ganze Themen.
 - **Übersetzer** `tools/mkhlp.py` (eigener Code nach „Dateiformat“ oben):
   schreibt das Format von Windows 3.1 mit LZ77, Schriften, Stichwörtern,
   Kontextnummern und `<<`/`>>`. Er bricht den Bau ab, wenn ein Verweis ins

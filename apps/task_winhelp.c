@@ -19,6 +19,13 @@
 #include "../include/athelp.h"
 #include "hlpfile.h"
 
+typedef unsigned short W16;         /* in der Datei; WORD hat in der 7.x 32 Bit */
+#ifdef FAPI32
+typedef int CW;                     /* Breiten: atgui.h hat dort int */
+#else
+typedef short CW;
+#endif
+
 #define WM_HLPREQ   (WM_USER + 0x0700)
 
 #define ID_OEFFNEN  100
@@ -39,17 +46,21 @@
 
 #define BARH        26
 
+#pragma pack(push, 1)
 struct hlpreq {                     /* wie WinHelp() in gui/misc.c       */
-    WORD cmd;
+    W16 cmd;
     DWORD data;
-    WORD owner;
+    W16 owner;
     char file[128];
     char key[160];
 };
+#pragma pack(pop)
 
 /* ---- Darstellung ---------------------------------------------------------- */
-struct item { short x, y, w; WORD font, link, txt; BYTE len, fl; };
-struct link { BYTE kind, clr; DWORD hash; WORD file, mac; };
+#pragma pack(push, 1)
+struct item { short x, y, w; W16 font, link, txt; BYTE len, fl; };
+struct link { BYTE kind, clr; DWORD hash; W16 file, mac; };
+#pragma pack(pop)
 #define LK_JUMP  1
 #define LK_POPUP 2
 #define LK_MACRO 3
@@ -57,12 +68,17 @@ struct link { BYTE kind, clr; DWORD hash; WORD file, mac; };
 #define LK_SIZE  10
 #define MAXI     4600
 #define MAXT     60000u
+#ifdef FAPI32
+#define PICMAX   0x800000u              /* groesstes Bild, entpackt         */
+#else
+#define PICMAX   60000u
+#endif
 #define MAXL     2000
 #define NOLINK   0xFFFF
 
 struct view {
     HWND h;
-    WORD isel, tsel, lsel;
+    HS isel, tsel, lsel;
     WORD ni, nl;
     WORD nt;
     short height, width, scroll;
@@ -74,7 +90,7 @@ struct view {
 #define V_POP 2
 static struct view vw[3];
 
-#define FPB(s, o) ((BYTE __far *)(((DWORD)(s) << 16) | (WORD)(o)))
+#define FPB(s, o) ((BYTE __far *)MK_FP((s), (WORD)(o)))
 #define ITEM(v, i) ((struct item __far *)FPB((v)->isel, (WORD)(i) * IT_SIZE))
 #define LINK(v, i) ((struct link __far *)FPB((v)->lsel, (WORD)(i) * LK_SIZE))
 #define TXT(v, o)  ((char __far *)FPB((v)->tsel, (o)))
@@ -108,7 +124,11 @@ static void fcopy(char *d, const char __far *s, WORD max)
 
 /* 16x16 -> 32 Bit, / 16 Bit (ohne Laufzeitsystem) */
 unsigned muldiv(unsigned a, unsigned b, unsigned c);
+#ifdef FAPI32
+unsigned muldiv(unsigned a, unsigned b, unsigned c) { return a * b / c; }
+#else
 #pragma aux muldiv = "mul dx" "div cx" __parm [__ax] [__dx] [__cx] __value [__ax] __modify [__dx];
+#endif
 
 static short hp2px(short hp)            /* halbe Punkte -> Bildpunkte  */
 {
@@ -123,8 +143,8 @@ static WORD fc_num[NFC];
 static HFONT fc_h[NFC];
 static short fc_asc[NFC], fc_hgt[NFC];
 static WORD fc_age[NFC], fcage;
-static WORD wsel;                   /* Breiten [NFC][256] Byte            */
-static short cw[256];
+static HS wsel;                     /* Breiten [NFC][256] Byte            */
+static CW cw[256];
 
 static void fonts_reset(void)
 {
@@ -214,7 +234,7 @@ static short twidth(short slot, const char __far *s, WORD n)
 
 /* ---- Bilder (|bmN: DIB/DDB, RLE/LZ77) --------------------------------------- */
 #define NPIC 16
-struct pic { WORD num, sel, w, h, stride, hdr, age, hsel, nhs; };
+struct pic { WORD num, w, h, stride, hdr, age, nhs; HS sel, hsel; };
 /* Hotspot (SHG) im Segment hsel: Art, x, y, b, h, Hash bzw. Makro-Offset */
 #define HS_SIZE 14
 static struct pic pics[NPIC];
@@ -296,10 +316,10 @@ static WORD ew_num(const char __far *spec, WORD n)
 }
 
 static int exists_ansi(const char *ansi);
-static WORD ew_open(const char *dll)
+static HS ew_open(const char *dll)
 {
     static char p[160];
-    WORD h;
+    HS h;
     short i;
     for (i = 0; i < 3; i++) {
         if (i == 0) {                           /* neben der Hilfedatei */
@@ -318,7 +338,7 @@ static WORD ew_open(const char *dll)
     return 0xFFFF;
 }
 
-static int ew_read(WORD h, DWORD pos, void *buf, WORD n)
+static int ew_read(HS h, DWORD pos, void *buf, WORD n)
 {
     DWORD p = pos;
     if (FAPI_FAILED(DosSeek(h, &p)))
@@ -343,8 +363,10 @@ static short ew_load(WORD num, struct pic *pc)
     static BYTE rt[2048];
     static char dll[64], res[40];
     const char *s = ewn[num & 0x7FFF], *q;
-    WORD h, ne, rto, rtlen, shift, i, n, k, cx = 0, cy = 0, cw = 0, ch = 0;
-    WORD dsel = 0, out, bpp, ncol, hdr, sw, dw, stride, size, y;
+    HS h, dsel = 0, out;
+    HW ne;
+    WORD rto, rtlen, shift, i, n, k, cx = 0, cy = 0, cw = 0, ch = 0;
+    WORD bpp, ncol, hdr, sw, dw, stride, size, y;
     DWORD roff = 0, rlen = 0, bw, bh;
     BYTE __far *b;
     BYTE __far *o;
@@ -410,7 +432,8 @@ static short ew_load(WORD num, struct pic *pc)
         if (FAPI_FAILED(DosSeek(h, &p)))
             goto fail;
         while (got < (WORD)rlen) {
-            WORD m = (WORD)rlen - got > 2048 ? 2048 : (WORD)rlen - got, r;
+            WORD m = (WORD)rlen - got > 2048 ? 2048 : (WORD)rlen - got;
+            HS r;
             r = DosRead(h, rt, m);
             if (FAPI_FAILED(r) || !r)
                 break;
@@ -427,7 +450,7 @@ static short ew_load(WORD num, struct pic *pc)
     bpp = b[14];
     if (b[16] || !bw || !bh || bw > 2000 || bh > 2000 || !(bpp == 1 || bpp == 4 || bpp == 8))
         goto fail;
-    ncol = *(WORD __far *)(b + 32);
+    ncol = *(W16 __far *)(b + 32);
     if (!ncol || ncol > 256)
         ncol = 1 << bpp;
     hdr = 40 + ncol * 4;
@@ -477,7 +500,8 @@ fail:
    Name und Kontext bzw. Makro als Zeichenketten */
 static void shg_load(struct pic *pc, const BYTE __far *h, WORD n)
 {
-    WORD cnt = h[1] | (h[2] << 8), i, k, sel, so;
+    WORD cnt = h[1] | (h[2] << 8), i, k, so;
+    HS sel;
     DWORD md = *(const DWORD __far *)(h + 3);
     const BYTE __far *e = h + 7;
     const BYTE __far *str;
@@ -519,7 +543,8 @@ static short pic_load(WORD num, struct pic *pc)
 {
     static char nm[12];
     DWORD len, w, h, cu, csz, coff, hsz, hoff, pstart;
-    WORD ww, hh, fs, out, tsel = 0, bpp, planes, stride, ncol, hdr, size, i, k;
+    HS fs, out, tsel = 0;
+    WORD ww, hh, bpp, planes, stride, ncol, hdr, size, i, k;
     BYTE __far *f;
     BYTE __far *q;
     BYTE __far *o;
@@ -576,7 +601,7 @@ static short pic_load(WORD num, struct pic *pc)
     hh = (WORD)h;
     ncol = bpp <= 8 ? (cu && cu <= 256 ? (WORD)cu : 1 << bpp) : 0;
     stride = ((ww * bpp + 31) >> 5) << 2;
-    if (stride > 60000u / hh)
+    if (stride > PICMAX / hh)
         goto bad;
     size = stride * hh;
     hdr = 40 + ncol * 4;
@@ -603,7 +628,8 @@ static short pic_load(WORD num, struct pic *pc)
         BYTE __far *src = f + (WORD)coff;
         BYTE __far *t;
         WORD got;
-        tsel = DosAllocSeg(0xFFF0u);
+        WORD tmax = size + 16 > 0xFFF0u ? size + 16 : 0xFFF0u;
+        tsel = DosAllocSeg(tmax);
         if (FAPI_FAILED(tsel)) {
             tsel = 0;
             DosFreeSeg(out);
@@ -619,7 +645,7 @@ static short pic_load(WORD num, struct pic *pc)
             got = hlp_lz77(src, (WORD)csz, t, rawmax);
         else {                                  /* LZ77, dann RLE      */
             BYTE __far *u = FPB(out, hdr);      /* Ausgabe als Zwischenpuffer */
-            WORD m = hlp_lz77(src, (WORD)csz, t, 0xFFF0u);
+            WORD m = hlp_lz77(src, (WORD)csz, t, tmax);
             fcpy(u, t, m < size ? m : size);
             got = unrle(u, m < size ? m : size, t, rawmax);
         }
@@ -966,9 +992,9 @@ static void put_pict(WORD num, int ok)
                 continue;
             it = ITEM(V, V->ni++);
             it->x = lx + *(short __far *)(d + 2);
-            it->txt = *(WORD __far *)(d + 4);   /* y im Bild           */
+            it->txt = *(W16 __far *)(d + 4);   /* y im Bild           */
             it->w = *(short __far *)(d + 6);
-            it->font = *(WORD __far *)(d + 8);  /* Hoehe               */
+            it->font = *(W16 __far *)(d + 8);  /* Hoehe               */
             it->len = pc->h;
             it->y = ltop;
             it->link = lk;
@@ -1495,7 +1521,8 @@ static void caption(void)
 #define NMAC   4
 #define MACSZ  512
 static void run_macros(const char __far *m);
-static WORD mac_sel, mac_n;
+static HS mac_sel;
+static WORD mac_n;
 static WORD nshow;                  /* gezeigte Themen                    */
 static BYTE entry;                  /* Makros des Themas selbst laufen    */
 
@@ -1589,7 +1616,7 @@ static void show_contents(int hist)
 
 static int exists_ansi(const char *ansi)
 {
-    WORD h;
+    HS h;
     GuiAnsiToOem(ansi, tmp);
     h = DosOpen(tmp);
     if (FAPI_FAILED(h))
@@ -2081,6 +2108,9 @@ static void run_macros(const char __far *m)
 
 /* ---- Suchen, Bisher --------------------------------------------------------------- */
 #define DS_KW   11
+#ifndef DM_SETDEFID
+#define DM_SETDEFID (WM_USER + 1)
+#endif
 #define DS_EDIT 10
 #define DS_SHOW 12
 #define DS_TOP  13
@@ -2100,7 +2130,7 @@ static WORD kw_n;
 static BYTE kw_more, kw_start;
 static char kw_first[80];
 
-static int kw_add(const char __far *key, WORD cnt, DWORD data, void *arg)
+static int kw_add(const char __far *key, HW cnt, DWORD data, void *arg)
 {
     HWND lb = *(HWND *)arg;
     short i;
@@ -2195,6 +2225,7 @@ static long d_search(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp == DS_EDIT && HIWORD(lp) == EN_CHANGE) {
             short i;
             GuiGetDlgItemText(h, DS_EDIT, tmp, 100);
+            GuiSendMessage(h, DM_SETDEFID, DS_SHOW, 0);
             if (!tmp[0])
                 return 1;
             i = kw_seek(GuiGetDlgItem(h, DS_KW), tmp, 0);
@@ -2207,6 +2238,7 @@ static long d_search(HWND h, WORD m, WORD wp, DWORD lp)
         if (wp == DS_KW && HIWORD(lp) == LBN_SELCHANGE) {   /* am Rand nachladen */
             HWND lb = GuiGetDlgItem(h, DS_KW);
             short i = (short)GuiSendMessage(lb, LB_GETCURSEL, 0, 0);
+            GuiSendMessage(h, DM_SETDEFID, DS_SHOW, 0);
             if (i >= 0 && ((i < 3 && !kw_start) || (kw_more && i > (short)kw_n - 4))) {
                 GuiSendMessageBuf(lb, LB_GETTEXT, i, tmp, 100, 1);
                 i = kw_seek(lb, tmp, 1);
@@ -2219,6 +2251,10 @@ static long d_search(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if ((wp == DS_KW && HIWORD(lp) == LBN_DBLCLK) || wp == DS_SHOW) {
             ds_topics(h);
+            if (GuiIsWindowEnabled(GuiGetDlgItem(h, DS_GO))) {  /* Eingabe: Gehe zu */
+                GuiSendMessage(h, DM_SETDEFID, DS_GO, 0);
+                GuiSetFocus(GuiGetDlgItem(h, DS_TOP));
+            }
             return 1;
         }
         if (wp == IDOK) {                       /* Eingabe: je nach Fokus */
@@ -2587,7 +2623,8 @@ static void copy_view(struct view *v, BYTE __far *o, WORD *n, WORD max)
 
 static void copy_topic(void)
 {
-    WORD s, n = 0;
+    HS s;
+    WORD n = 0;
     BYTE __far *o;
     if (cur_topic == HLP_NONE)
         return;
@@ -2599,7 +2636,11 @@ static void copy_topic(void)
     if (n && n + 4 < 16000) { o[n++] = '\r'; o[n++] = '\n'; o[n++] = '\r'; o[n++] = '\n'; }
     copy_view(&vw[V_TXT], o, &n, 16000);
     if (n + 2 < 16000) { o[n++] = '\r'; o[n++] = '\n'; }
+#ifdef FAPI32                           /* dort ein Zeiger            */
+    DosClipPut(0, (char *)o, n);
+#else
     DosClipPut(s, 0, n);
+#endif
     DosFreeSeg(s);
 }
 

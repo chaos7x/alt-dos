@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+@nur 6
 @thema NOTEPAD Notepad
 @stichwort Text editor; Inserting the time
 Notepad edits plain text without fonts, such as .TXT, .CMD and .INI files. A file may have up to 60 KB. Of larger files the program shows only that much and protects them from being saved.
@@ -14,6 +15,24 @@ F5 :: insert time and date
 Files from the command line and from DOS programs use the DOS character set, files from Windows programs the Windows character set. Switch in the “Options” menu.
 
 “File/Print” prints with the file name at the top and the page number at the bottom.
+@nur 7
+@thema NOTEPAD Editor
+@stichwort Text editor; Notepad; Inserting the time; Character set; Accented letters
+The editor edits plain text without fonts, such as .TXT, .CMD and .INI files. A file may have up to 1 MB.
+
+== Keys
+Ctrl+O, Ctrl+S, Ctrl+P :: open, save, print
+Ctrl+Z :: undo the last change
+Ctrl+X, Ctrl+C, Ctrl+V :: cut, copy, paste
+Ctrl+A :: select everything
+Ctrl+F, F3 :: find, find next
+F5 :: insert time and date
+
+== Character set
+When it opens a file, the editor recognizes whether it was written by DOS, by Windows or in UTF-8, and saves it the same way. The “Zeichensatz” menu chooses another one for saving.
+
+If the file contains something the editor cannot show, you can only read it. This way nothing gets lost.
+@alle
 
 @thema WRITE Write
 @stichwort Word processing; Writing letters; WRI files
@@ -57,12 +76,17 @@ The “Document” menu opens the header and the footer. Type &p where the page 
 
 @thema WR_BILD Pictures in the text
 @stichwort Inserting pictures; Picture size
+@nur 6
 Copy the picture in another program, such as [[PBRUSH|Paintbrush]], and paste it with Ctrl+V.
+@nur 7
+Copy the picture in another program and paste it with Ctrl+V.
+@alle
 
 Click the picture to select it. “Edit/Picture” changes its size and its distance from the left.
 
 Embedded objects from Windows programs are shown and kept, but you cannot edit them here.
 
+@nur 6
 @thema PBRUSH Paintbrush
 @stichwort Painting; Editing pictures; BMP files; Drawing
 Paintbrush paints pictures and changes existing ones (.BMP). The tools are on the left, the colors at the bottom.
@@ -112,6 +136,7 @@ Ctrl+N, Ctrl+O, Ctrl+S :: new file, open, save
 Click an index line to bring that card to the front. “Suchen” (search) finds text on the cards. “Datei/Zusammenführen” (merge) adds another card file. The menus of this program are in German only.
 
 Cardfile reads files from Windows 3.1 (.CRD), but no cards with pictures.
+@alle
 
 @thema CALENDAR Calendar
 @stichwort Appointments; Alarm; Reminder; Month view; CAL files
@@ -167,6 +192,7 @@ Character Map helps with characters that are not on the keyboard.
 
 The bottom line shows how to type the character directly. “Alt+0228” means: hold Alt and type 0228 on the number pad.
 
+@nur 6
 @thema CLIPBRD Clipboard Viewer
 @stichwort Clipboard, viewing; CLP files
 Clipboard Viewer shows what is on the clipboard: text, pictures or color palettes.
@@ -204,10 +230,15 @@ Press the shortcut key, or select the macro and press Enter. Ctrl+Break stops it
 
 == Good to know
 Recorder does not record keys in text windows and DOS programs. It does not read files from the Windows Recorder (.REC). Never put passwords into macros.
+@alle
 
 @thema TERMINAL Terminal
 @stichwort SSH; Telnet; Modem; Serial port; COM port; XMODEM; File transfer; TRM files
+@nur 6
 Terminal connects to another computer: over the network with SSH (encrypted) or Telnet, or through a serial port (COM1 to COM9), for example to a modem or a device.
+@nur 7
+Terminal connects to another computer: over the network with SSH (encrypted) or Telnet, or through a serial port (COM1 to COM4), for example to a modem or a device.
+@alle
 
 == Connecting
 At the start and with “File/Connect” you choose the kind of connection.

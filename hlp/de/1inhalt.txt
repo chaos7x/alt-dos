@@ -11,27 +11,46 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[WINHELP|Diese Hilfe benutzen]]
 
 == Programme starten und Dateien verwalten
+@nur 6
 [[PROGMAN|Programme]] :: Programme in Gruppen ordnen und starten
 [[WINFILE|Dateien]] :: Dateien und Verzeichnisse
 [[CONTROL|Systemsteuerung]] :: Aussehen, Geräte und Netzwerk einstellen
+@nur 7
+[[PROGMAN|Programm-Manager]] :: Programme in Gruppen ordnen und starten
+[[WINFILE|Datei-Manager]] :: Dateien und Verzeichnisse
+[[CONTROL|Systemsteuerung]] :: Aussehen und Geräte einstellen
+@alle
 [[PRINTMAN|Druck-Manager]] :: wartende Druckaufträge
 [[TASKMGR|Task-Manager]] :: laufende Programme, Auslastung
+@nur 6
 [[CONHOST|Befehlszeile und DOS-Programme]] :: Textprogramme im Fenster
+@nur 7
+[[CONHOST|Befehlszeile]] :: Textprogramme im Fenster
+@alle
 
 == Zubehör
+@nur 6
 [[NOTEPAD|Notizen]] :: einfache Texte
+@nur 7
+[[NOTEPAD|Editor]] :: einfache Texte
+@alle
 [[WRITE|Schreibprogramm]] :: Texte mit Schriften und Bildern
+@nur 6
 [[PBRUSH|Paintbrush]] :: malen und Bilder ändern
 [[CARDFILE|Kartei]] :: Adressen und Stichwörter
+@alle
 [[CALENDAR|Kalender]] :: Termine und Wecker
 [[CALC|Rechner]] :: einfach und wissenschaftlich
 [[CLOCK|Uhr]] :: Uhrzeit und Datum
 [[CHARMAP|Zeichentabelle]] :: Sonderzeichen finden
+@nur 6
 [[CLIPBRD|Ablage-Betrachter]] :: Inhalt der Zwischenablage
 [[PACKAGER|Objekt-Manager]] :: Dateien in Dokumente einpacken
 [[RECORDER|Makrorecorder]] :: Tasten und Maus aufzeichnen
+@alle
 [[TERMINAL|Terminal]] :: SSH, Telnet, serielle Verbindung und Modem
 
+@nur 6
 == Klang und Bild
 [[MEDIA|Medienwiedergabe]] :: Videos, Klänge und MIDI
 [[CDPLAYER|CD-Spieler]] :: Audio-CDs
@@ -46,30 +65,50 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[CFGEDIT|CONFIG.SYS bearbeiten]] :: Startdatei des Systems
 [[PIFEDIT|PIF-Editor]] :: Einstellungen für DOS-Programme
 [[REGEDIT|Registrierungs-Editor]] :: Registrierung ansehen und ändern
+@alle
 
 == Spiele
 [[SOL|Solitär]] :: Patience
+@nur 6
 [[WINMINE|Minesweeper]] :: Minen suchen
 [[REVERSI|Reversi]] :: Brettspiel gegen den Rechner
+@alle
 
 @thema BEDIENUNG Fenster, Menüs und Tasten
+@nur 6
 @stichwort Fenster; Tasten; Menüs; Rechte Maustaste; Mausrad; Alt+Tab; Bildschirmfoto; Druck-Taste; Zwischenablage; Beenden
+@nur 7
+@stichwort Fenster; Tasten; Menüs; Rechte Maustaste; Mausrad; Alt+Tab; Zwischenablage; Beenden
+@alle
 Die Oberfläche bedienen Sie mit der Maus oder nur mit der Tastatur.
 
 == Programme wechseln und beenden
 Alt+Tab :: zum nächsten Programm. Alt halten und Tab mehrmals drücken blättert weiter.
+@nur 6
 Strg+Esc :: Liste der laufenden Programme
 Strg+Umschalt+Esc :: [[TASKMGR|Task-Manager]]
+@nur 7
+Strg+Umschalt+Esc :: Liste aller Programme im Textmodus. Sie geht auch auf, wenn die Oberfläche hängt.
+@alle
 Alt+F4 :: Programm beenden
 Alt+Esc :: nächste Sitzung, auch die im Textmodus
+@nur 6
 Strg+Alt+Entf :: Auswahl zum Herunterfahren, auch wenn ein Programm hängt
+@nur 7
+Strg+Alt+Entf :: startet den Rechner sofort neu. Nicht gespeicherte Arbeit geht verloren.
+@alle
 
 == Fenster
 Ziehen Sie die Titelleiste, um ein Fenster zu verschieben, und den Rand, um seine Größe zu ändern. Die Knöpfe rechts oben machen es zum Symbol oder so groß wie den Bildschirm. Alt+Leertaste öffnet das Menü des Fensters, damit geht dasselbe ohne Maus.
 
 == Rechte Maustaste und Mausrad
+@nur 6
 Rechte Maustaste :: Menü mit dem, was an dieser Stelle geht; auf der Titelleiste das Menü des Fensters
 Mausrad :: rollt das Fenster unter dem Zeiger, auch in älteren Programmen
+@nur 7
+Rechte Maustaste :: Menü mit dem, was an dieser Stelle geht, in den Programmen, die eins haben
+Mausrad :: rollt den Inhalt des Fensters
+@alle
 
 == Menüs und Dialoge
 Alt oder F10 :: Menüleiste
@@ -81,9 +120,11 @@ Eingabe, Esc :: bestätigen, abbrechen
 == Zwischenablage
 Strg+C, Strg+X :: kopieren, ausschneiden
 Strg+V :: einfügen
+@nur 6
 Druck :: Bild des ganzen Bildschirms in die Zwischenablage
 Alt+Druck :: Bild des aktiven Fensters
 Das Bild können Sie zum Beispiel in [[PBRUSH|Paintbrush]] einfügen.
+@alle
 
 @thema WINHELP Diese Hilfe benutzen
 @stichwort Hilfe benutzen; Suchen in der Hilfe; Hilfe drucken

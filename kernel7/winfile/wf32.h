@@ -9,6 +9,7 @@
 #ifndef WF32_H
 #define WF32_H
 #include "atgui.h"
+#include "help.h"
 
 #define VOID        void
 #define CONST       const

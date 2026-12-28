@@ -17,6 +17,7 @@ F2 :: new game
 == Options
 You can draw one card or three and score the standard way, the Vegas way or not at all. In Vegas a game costs 52 dollars, each card on a pile earns 5, and you cannot go through the deck as often as you like.
 
+@nur 6
 @thema WINMINE Minesweeper
 @stichwort Mines
 Uncover all squares that hide no mine. A number tells how many mines are in the eight squares around it.
@@ -40,3 +41,4 @@ Ctrl+H :: hint
 Ctrl+N :: new game
 
 The “Options” menu sets the level and who starts. Corners are valuable, because they never turn over.
+@alle

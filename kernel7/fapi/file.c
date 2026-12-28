@@ -145,7 +145,11 @@ unsigned DosCreate(const char *n)
 }
 unsigned DosAppend(const char *n)
 {
-    return open(n, NKF_WRITE | NKF_CREATE | NKF_APPEND);
+    unsigned long end = 0xFFFFFFFF;     /* DosSeek nimmt hoechstens das Ende */
+    unsigned h = open(n, NKF_WRITE | NKF_CREATE);
+    if (!FAPI_FAILED(h))                /* ohne NKF_APPEND: DosSeek gilt danach wie in der 6.x */
+        DosSeek(h, &end);
+    return h;
 }
 
 unsigned DosClose(unsigned h)

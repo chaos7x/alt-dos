@@ -14,6 +14,16 @@
 typedef unsigned char  HB;
 typedef unsigned short HW;
 typedef unsigned long  HD;
+typedef unsigned       HN;        /* Laenge im Speicher (7.x: ueber 64 KB)  */
+typedef unsigned       HS;        /* Selektor, Handle, Ergebnis (32 Bit: Adresse) */
+
+#ifndef MK_FP
+#ifdef FAPI32
+#define MK_FP(s, o) ((void *)((s) + (HW)(o)))
+#else
+#define MK_FP(s, o) ((void __far *)(((HD)(s) << 16) | (HW)(o)))
+#endif
+#endif
 
 #define HLP_NONE 0xFFFFFFFFUL
 
@@ -23,6 +33,7 @@ typedef unsigned long  HD;
 #define TL_DISPLAY   0x20
 #define TL_TABLE     0x23
 
+#pragma pack(push, 1)
 /* Kopf eines Verweissatzes (TOPICLINK), 21 Byte */
 struct hlplink {
     HD size;            /* Satz + LinkData1 + LinkData2 (gepackt)           */
@@ -41,6 +52,7 @@ struct hlpfont {
     HW face;
     HB fg[3], bg[3];
 };
+#pragma pack(pop)
 
 struct hlpinfo {
     char title[80];
@@ -50,7 +62,7 @@ struct hlpinfo {
     HW nfont;
     HW nface, facelen;
     HB has_ctx, has_kw, has_ttl;
-    HW macro_sel;       /* Makros aus |SYSTEM: Zeichenketten, 0 am Ende       */
+    HS macro_sel;       /* Makros aus |SYSTEM: Zeichenketten, 0 am Ende       */
     HW nwin;            /* Fensterdefinitionen (|SYSTEM 6)                    */
 };
 extern struct hlpinfo hlp;
@@ -95,8 +107,8 @@ HD   hlp_ulong(HB __far **p);
 
 /* Bild |bmN bzw. eingebettet: Datei name (z. B. "|bm3") in einen Puffer
    lesen -> Segment mit Daten, Laenge; 0 = nicht da */
-HW   hlp_readfile(const char *name, HD *len);
+HS   hlp_readfile(const char *name, HD *len);
 
-HW   hlp_lz77(const HB __far *s, HW n, HB __far *d, HW max);
+HN   hlp_lz77(const HB __far *s, HN n, HB __far *d, HN max);
 
 #endif

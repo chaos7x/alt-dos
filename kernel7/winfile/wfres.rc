@@ -80,11 +80,15 @@ POPUP "&Fenster"
   ITEM IDM_ARRANGE "Symbole &anordnen"
   ITEM IDM_REFRESH "A&ktualisieren\tF5"
 POPUP "&Hilfe"
-  ITEM IDM_ABOUT "&Info..."
+  ITEM IDM_HELPINDEX "&Inhalt\tF1"
+  ITEM IDM_HELPHELP "&Hilfe benutzen"
+  -
+  ITEM IDM_ABOUT "I&nfo..."
 
 ACCEL VK_ESCAPE IDM_ESCAPE V
 ACCEL VK_RETURN IDM_OPEN V
 ACCEL VK_RETURN IDM_OPEN V SHIFT
+ACCEL VK_F1 IDM_HELPINDEX V
 ACCEL VK_F7 IDM_MOVE V
 ACCEL VK_F8 IDM_COPY V
 ACCEL VK_F9 IDM_COPYTOCLIPBOARD V
@@ -516,4 +520,6 @@ STR MH_MYITEMS+IDM_TILE "Ordnet die Fenster nebeneinander an"
 STR MH_MYITEMS+IDM_ARRANGE "Ordnet die Symbole an"
 STR MH_MYITEMS+IDM_REFRESH "Liest das Verzeichnis neu ein"
 STR MH_MYITEMS+IDM_CHILDSTART "Wechselt zu diesem Fenster"
+STR MH_MYITEMS+IDM_HELPINDEX "Zeigt die Hilfe zum Datei-Manager"
+STR MH_MYITEMS+IDM_HELPHELP "Erklärt, wie die Hilfe funktioniert"
 STR MH_MYITEMS+IDM_ABOUT "Angaben zum Datei-Manager"

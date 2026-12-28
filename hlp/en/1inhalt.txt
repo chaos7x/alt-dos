@@ -11,27 +11,46 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[WINHELP|Using Help]]
 
 == Starting programs and managing files
+@nur 6
 [[PROGMAN|Programs]] :: arrange programs in groups and start them
 [[WINFILE|Files]] :: files and directories
 [[CONTROL|Control Panel]] :: appearance, devices and network
+@nur 7
+[[PROGMAN|Program Manager]] :: arrange programs in groups and start them
+[[WINFILE|File Manager]] :: files and directories
+[[CONTROL|Control Panel]] :: appearance and devices
+@alle
 [[PRINTMAN|Print Manager]] :: waiting print jobs
 [[TASKMGR|Task Manager]] :: running programs, system load
+@nur 6
 [[CONHOST|Command line and DOS programs]] :: text programs in a window
+@nur 7
+[[CONHOST|Command line]] :: text programs in a window
+@alle
 
 == Accessories
+@nur 6
 [[NOTEPAD|Notepad]] :: plain text
+@nur 7
+[[NOTEPAD|Editor]] :: plain text
+@alle
 [[WRITE|Write]] :: text with fonts and pictures
+@nur 6
 [[PBRUSH|Paintbrush]] :: paint and change pictures
 [[CARDFILE|Cardfile]] :: addresses and notes
+@alle
 [[CALENDAR|Calendar]] :: appointments and alarms
 [[CALC|Calculator]] :: standard and scientific
 [[CLOCK|Clock]] :: time and date
 [[CHARMAP|Character Map]] :: find special characters
+@nur 6
 [[CLIPBRD|Clipboard Viewer]] :: contents of the clipboard
 [[PACKAGER|Object Packager]] :: put files into documents
 [[RECORDER|Recorder]] :: record keys and mouse
+@alle
 [[TERMINAL|Terminal]] :: SSH, Telnet, serial connection and modem
 
+@nur 6
 == Sound and video
 [[MEDIA|Media Player]] :: video, sound and MIDI
 [[CDPLAYER|CD Player]] :: audio CDs
@@ -46,30 +65,50 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[CFGEDIT|Edit CONFIG.SYS]] :: the system's startup file
 [[PIFEDIT|PIF Editor]] :: settings for DOS programs
 [[REGEDIT|Registry Editor]] :: view and change the registry
+@alle
 
 == Games
 [[SOL|Solitaire]] :: card game for one
+@nur 6
 [[WINMINE|Minesweeper]] :: find the mines
 [[REVERSI|Reversi]] :: board game against the computer
+@alle
 
 @thema BEDIENUNG Windows, menus and keys
+@nur 6
 @stichwort Windows; Keys; Menus; Right mouse button; Mouse wheel; Alt+Tab; Screen shot; Print Screen; Clipboard; Closing programs
+@nur 7
+@stichwort Windows; Keys; Menus; Right mouse button; Mouse wheel; Alt+Tab; Clipboard; Closing programs
+@alle
 You can use the desktop with the mouse or with the keyboard alone.
 
 == Switching and closing programs
 Alt+Tab :: next program. Hold Alt and press Tab again to go on.
+@nur 6
 Ctrl+Esc :: list of running programs
 Ctrl+Shift+Esc :: [[TASKMGR|Task Manager]]
+@nur 7
+Ctrl+Shift+Esc :: list of all programs in text mode. It opens even when the desktop hangs.
+@alle
 Alt+F4 :: close the program
 Alt+Esc :: next session, including those in text mode
+@nur 6
 Ctrl+Alt+Del :: shutdown choices, even when a program hangs
+@nur 7
+Ctrl+Alt+Del :: restarts the computer at once. Unsaved work is lost.
+@alle
 
 == Windows
 Drag the title bar to move a window and its border to change the size. The buttons at the top right turn it into an icon or fill the screen. Alt+Space opens the window's menu, which does the same without a mouse.
 
 == Right mouse button and wheel
+@nur 6
 Right button :: menu of what you can do there; on the title bar the menu of the window
 Wheel :: scrolls the window under the pointer, in older programs too
+@nur 7
+Right button :: menu of what you can do there, in programs that have one
+Wheel :: scrolls the contents of the window
+@alle
 
 == Menus and dialogs
 Alt or F10 :: menu bar
@@ -81,9 +120,11 @@ Enter, Esc :: confirm, cancel
 == Clipboard
 Ctrl+C, Ctrl+X :: copy, cut
 Ctrl+V :: paste
+@nur 6
 Print Screen :: picture of the whole screen to the clipboard
 Alt+Print Screen :: picture of the active window
 You can paste the picture into [[PBRUSH|Paintbrush]], for example.
+@alle
 
 @thema WINHELP Using Help
 @stichwort Using Help; Searching Help; Printing Help

@@ -20,6 +20,8 @@ for name in 'ATSANS', 'ATSANSB':
     f = ImageFont.truetype(f'{HERE}/fonts/{name}.TTF', SIZE)
     for c in range(256):
         ch = bytes([c]).decode('cp437') if c >= 32 and c != 127 else ' '
+        if c == 0xF9:                           # fehlt der Schrift: dicker Punkt
+            ch = '\u2022'
         w = max(1, round(f.getlength(ch)))
         im = Image.new('1', (24, H))
         d = ImageDraw.Draw(im)

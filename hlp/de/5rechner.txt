@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+@nur 6
 @thema SYSINFO Diagnose
 @stichwort Systeminformationen; Speicher, ansehen; IRQ; Bericht
 Die Diagnose zeigt, was im Rechner steckt und wie AT-DOS es benutzt. Sie ändert nichts.
@@ -95,3 +96,4 @@ Entf :: löschen
 Strg+F, F3 :: suchen, weitersuchen
 
 Falsche Werte können Programme unbrauchbar machen. Sichern Sie vorher den Zweig mit „Zweig exportieren“. „Importieren“ trägt eine .REG-Datei wieder ein. Änderungen gelten sofort, ein Zurück gibt es nicht.
+@alle

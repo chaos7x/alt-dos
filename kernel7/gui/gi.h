@@ -5,6 +5,7 @@
 #include "../fapi/lib.h"
 #include "../prog/dsp.h"
 #include "atgui.h"
+#include "help.h"
 
 #define BARH    19              /* Menueleiste */
 #define SBW     17              /* Bildlaufleiste */
@@ -244,6 +245,9 @@ char *dup(const char *s);
 int  s_len(const char *s);
 int  s_icmp(const char *a, const char *b);
 void s_cpy(char *d, const char *s, int max);
+
+/* Hilfe: help.c mit Fenstern, helpreq.c ohne */
+extern BOOL (*gui_hook)(HWND h, WORD m, WORD wp);
 
 /* MDI */
 int  mdi_child(const struct wnd *w);

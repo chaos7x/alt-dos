@@ -70,6 +70,7 @@ sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
 sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK
 sym printman fenster CPDRUCK
+sym winhelp fenster WINHELP
 sym ctldesk fenster CPDESK CPSCHR
 sym atsaver fenster CPDESK
 sym mem text SYSINFO
@@ -102,7 +103,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core print draw bitmap menu ctl list mdi dlg misc setting filedlg font fontdlg; do
+for f in base core print draw bitmap menu ctl list mdi dlg misc setting filedlg font fontdlg help helpreq helpsrv; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -132,7 +133,7 @@ ${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
 fapi ctltest "-include fapi32.h -Igui" prog/ctltest.c -L$B -lgui32
 fapi prntest "-include fapi32.h -Igui" prog/prntest.c -L$B -lgui32
-fapi progman "-include atver.h -I$B" prog/progman.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c
+fapi progman "-include atver.h -I$B" prog/progman.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC trotzdem
 # Datei-Manager von Microsoft (MIT), siehe winfile/README.md
@@ -145,9 +146,10 @@ fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c 
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman ctldesk atsaver"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
+    case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
     case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
@@ -285,6 +287,11 @@ awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
 for t in $TOOLS display progman winfile notepad term clock print $WINAPPS wintest ctltest prntest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
+done
+for l in de en; do                      # Hilfe: Texte der 6.x ohne das, was hier fehlt
+    case $l in de) t="Hilfe zu AT-DOS";; en) t="AT-DOS Help";; esac
+    python3 ../tools/mkhlp.py --linie 7 $B/atdos$l.hlp "$t" ../include/athelp.h ../hlp/$l/*.txt
+    mcopy $B/atdos$l.hlp c:DOS/ATDOS$(echo $l | tr a-z A-Z).HLP
 done
 mren c:DOS/ATSAVER.EXE c:DOS/ATSAVER.SCR
 mmd c:DOS/FONTS                         # eigene Schriften (OFL)

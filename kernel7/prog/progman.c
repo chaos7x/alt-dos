@@ -15,6 +15,7 @@
 #include "ui.h"
 #include "uifile.h"
 #include "run.h"
+#include "../gui/help.h"
 
 int memcmp(const void *a, const void *b, size_t n);
 uint16_t cp437_uni(uint8_t c);          /* utf.c */
@@ -1397,7 +1398,7 @@ static void ended(void)
 /* --- Menue ------------------------------------------------------------------------------ */
 
 enum { M_NEW = 1, M_OPEN, M_MOVE, M_COPY, M_DEL, M_PROP, M_RUN, M_DEF, M_END, M_SMALL, M_SAVE,
-       M_NOW, M_CASC, M_TILE, M_INFO, M_LOOK = 80, M_GROUP = 100 };
+       M_NOW, M_CASC, M_TILE, M_INFO, M_HELP, M_HFIND, M_HUSE, M_LOOK = 80, M_GROUP = 100 };
 static struct ui_item file_m[] = {
     { "&Neu...", M_NEW, 0 }, { "&\x99" "ffnen\tEingabe", M_OPEN, 0 },
     { "&Verschieben...\tF7", M_MOVE, 0 }, { "&Kopieren...\tF8", M_COPY, 0 },
@@ -1414,13 +1415,14 @@ static struct ui_item file_m[] = {
     { "&\x9A" "berlappend\tUmschalt+F5", M_CASC, 0 },
     { "&Nebeneinander\tUmschalt+F4", M_TILE, 0 }, { 0, 0, 0 },
 }, help_m[] = {
-    { "&Info...", M_INFO, 0 },
+    { "&Inhalt\tF1", M_HELP, 0 }, { "&Suchen...", M_HFIND, 0 },
+    { "&Hilfe benutzen", M_HUSE, 0 }, { 0, 0, 0 }, { "I&nfo...", M_INFO, 0 },
 };
 static struct ui_menu menu[] = {
     { "&Datei", file_m, sizeof file_m / sizeof *file_m },
     { "&Optionen", opt_m, sizeof opt_m / sizeof *opt_m },
     { "&Fenster", win_m, 3 },
-    { "&Hilfe", help_m, 1 },
+    { "&Hilfe", help_m, sizeof help_m / sizeof *help_m },
 };
 static void menus(void)                 /* an den Zustand anpassen */
 {
@@ -1489,6 +1491,11 @@ static void arrange(int tile)
     all();
 }
 
+static void help(unsigned topic)
+{
+    if (!help_topic(topic))
+        ui_message(&me, ME_TITLE, "Die Hilfe (WINHELP.EXE) startet nicht.", UM_OK);
+}
 static void info(void)
 {
     struct fapi_meminfo m;
@@ -1602,6 +1609,15 @@ static void command(struct ui_win *u, unsigned id)
     case M_INFO:
         info();
         break;
+    case M_HELP:
+        help(HLP_PROGMAN);
+        break;
+    case M_HFIND:
+        help(0);
+        break;
+    case M_HUSE:
+        help(HLP_WINHELP);
+        break;
     case M_LOOK:
     case M_LOOK + 1:
         want_look = (int)id - M_LOOK;
@@ -1633,6 +1649,9 @@ static void key(const struct de *e)
         return;
     }
     switch (k) {
+    case UK_F(1):
+        command(&me, M_HELP);
+        return;
     case UK_ENTER:
         command(&me, e->mods & NKM_ALT ? M_PROP : M_OPEN);
         return;

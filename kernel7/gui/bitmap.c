@@ -294,8 +294,16 @@ out:
 int GuiSetDIBitsToDevice(HDC dc, int xd, int yd, int w, int h, int xs, int ys, WORD start, WORD n,
                          const void *bits, WORD nbits, const void *bi, WORD nbi)
 {
-    (void)start, (void)n;               /* immer das ganze Bild */
-    return GuiStretchDIBits(dc, xd, yd, w, h, xs, ys, w, h, bits, nbits, bi, nbi, SRCCOPY);
+    struct dib d;                       /* bits: n Zeilen ab start, von unten gezaehlt */
+    int lo = (int)start, hi = (int)(start + n);
+    if (!dib_head(bi, &d))
+        return 0;
+    if (lo < ys)
+        lo = ys;
+    if (hi > ys + h)
+        hi = ys + h;
+    return hi <= lo ? 0 : GuiStretchDIBits(dc, xd, yd + ys + h - hi, w, hi - lo, xs, lo, w, hi - lo,
+                                           (const uint8_t *)bits - (int)start * d.stride, nbits, bi, nbi, SRCCOPY);
 }
 
 /* --- runde und schraege Formen ------------------------------------------------------- */

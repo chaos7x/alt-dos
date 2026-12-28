@@ -1185,6 +1185,14 @@ CHECK_OPTION:
           break;
        }
 
+    case IDM_HELPINDEX:
+       GuiHelp(hwndFrame, HLP_WINFILE);
+       break;
+
+    case IDM_HELPHELP:
+       GuiHelp(hwndFrame, HLP_WINHELP);
+       break;
+
     case IDM_ABOUT:
        GuiAbout(hwndFrame, "Datei-Manager",
           "Der Datei-Manager von Windows NT.\n(c) Microsoft Corporation, MIT-Lizenz.\n"

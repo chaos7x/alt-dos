@@ -191,14 +191,3 @@ BOOL GuiExitWindows(void)
     dsp_end(0, 0);
     return 1;
 }
-
-/* --- Hilfe: WINHELP gibt es in der 7.x noch nicht ----------------------------------------- */
-
-BOOL GuiWinHelp(HWND h, const char *file, WORD cmd, DWORD data)
-{
-    (void)h, (void)file, (void)cmd, (void)data;
-    return 0;
-}
-BOOL GuiHelp(HWND h, WORD t) { return GuiWinHelp(h, "", HELP_CONTEXT, t); }
-void GuiHelpMenu(HMENU m, WORD t, BOOL f1) { (void)m, (void)t, (void)f1; }
-void GuiHelpKey(WORD t) { (void)t; }

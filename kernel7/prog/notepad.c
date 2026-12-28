@@ -14,6 +14,7 @@
 #include "ui.h"
 #include "uifile.h"
 #include "../print/prn.h"
+#include "../gui/help.h"
 
 uint16_t cp437_uni(uint8_t c);          /* utf.c */
 uint8_t uni_cp437(uint16_t u);
@@ -779,7 +780,7 @@ static void now(void)
 /* --- Menue ------------------------------------------------------------------------------- */
 
 enum { M_NEW = 1, M_OPEN, M_SAVE, M_SAVEAS, M_END, M_UNDO, M_CUT, M_COPY, M_PASTE, M_DEL,
-       M_ALL, M_TIME, M_FIND, M_NEXT, M_INFO, M_PRINT, M_PRSET, M_SET };
+       M_ALL, M_TIME, M_FIND, M_NEXT, M_INFO, M_PRINT, M_PRSET, M_HELP, M_SET };
 static struct ui_item file_m[] = {
     { "&Neu", M_NEW, 0 }, { "&\x99" "ffnen...\tStrg+O", M_OPEN, 0 },
     { "&Speichern\tStrg+S", M_SAVE, 0 }, { "Speichern &unter...", M_SAVEAS, 0 }, { 0, 0, 0 },
@@ -795,11 +796,11 @@ static struct ui_item file_m[] = {
 }, set_m[] = {
     { "&DOS", M_SET + DOS, 0 }, { "&Windows", M_SET + WINDOWS, 0 }, { "&UTF-8", M_SET + UTF8, 0 },
 }, help_m[] = {
-    { "&Info...", M_INFO, 0 },
+    { "&Inhalt\tF1", M_HELP, 0 }, { 0, 0, 0 }, { "I&nfo...", M_INFO, 0 },
 };
 static struct ui_menu menu[] = {
     { "&Datei", file_m, 9 }, { "&Bearbeiten", edit_m, 9 }, { "&Suchen", find_m, 2 },
-    { "&Zeichensatz", set_m, 3 }, { "&Hilfe", help_m, 1 },
+    { "&Zeichensatz", set_m, 3 }, { "&Hilfe", help_m, 3 },
 };
 static void menus(void)
 {
@@ -852,6 +853,10 @@ static void command(struct ui_win *u, unsigned id)
     case M_TIME: now(); break;
     case M_FIND: find(1); break;
     case M_NEXT: find(0); break;
+    case M_HELP:
+        if (!help_topic(HLP_NOTEPAD))
+            complain("Die Hilfe (WINHELP.EXE) startet nicht.", "");
+        break;
     case M_INFO:
         ui_message(&me, "Info", "Editor von AT-DOS " ATDOS_VER "\n\nTexte bis 1 MB. Den "
                    "Zeichensatz erkennt er beim \x99" "ffnen selbst.", UM_OK);
@@ -914,6 +919,9 @@ static void key(const struct de *e)
             }
     }
     switch (k) {
+    case UK_F(1):
+        command(&me, M_HELP);
+        return;
     case UK_LEFT:
         if (sel_len() && !shift)
             p = sel_at();

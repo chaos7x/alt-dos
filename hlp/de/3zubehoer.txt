@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+@nur 6
 @thema NOTEPAD Notizen
 @stichwort Texteditor; Uhrzeit einfügen
 Notizen bearbeitet einfache Texte ohne Schriften, zum Beispiel .TXT, .CMD und .INI. Eine Datei darf bis 60 KB groß sein. Größere zeigt das Programm nur bis dorthin und schützt sie vor dem Speichern.
@@ -14,6 +15,24 @@ F5 :: Uhrzeit und Datum einfügen
 Dateien aus der Befehlszeile und von DOS-Programmen benutzen den Zeichensatz DOS, Dateien von Windows-Programmen den Zeichensatz Windows. Im Menü „Optionen“ schalten Sie um.
 
 „Datei/Drucken“ druckt mit dem Dateinamen oben und der Seitenzahl unten.
+@nur 7
+@thema NOTEPAD Editor
+@stichwort Texteditor; Notizen; Uhrzeit einfügen; Zeichensatz; Umlaute
+Der Editor bearbeitet einfache Texte ohne Schriften, zum Beispiel .TXT, .CMD und .INI. Eine Datei darf bis 1 MB groß sein.
+
+== Tasten
+Strg+O, Strg+S, Strg+P :: öffnen, speichern, drucken
+Strg+Z :: letzte Änderung zurücknehmen
+Strg+X, Strg+C, Strg+V :: ausschneiden, kopieren, einfügen
+Strg+A :: alles markieren
+Strg+F, F3 :: suchen, weitersuchen
+F5 :: Uhrzeit und Datum einfügen
+
+== Zeichensatz
+Ob eine Datei von DOS, von Windows oder in UTF-8 geschrieben ist, erkennt der Editor beim Öffnen und speichert sie wieder so. Im Menü „Zeichensatz“ wählen Sie einen anderen zum Speichern.
+
+Steht etwas darin, das der Editor nicht darstellen kann, lässt sich die Datei nur ansehen. So geht nichts verloren.
+@alle
 
 @thema WRITE Schreibprogramm
 @stichwort Textverarbeitung; Briefe schreiben; WRI-Dateien
@@ -57,12 +76,17 @@ Das Menü „Dokument“ öffnet die Kopf- und die Fußzeile. Schreiben Sie dort
 
 @thema WR_BILD Bilder im Text
 @stichwort Bilder einfügen; Bildgröße
+@nur 6
 Kopieren Sie das Bild in einem anderen Programm, zum Beispiel in [[PBRUSH|Paintbrush]], und fügen Sie es mit Strg+V ein.
+@nur 7
+Kopieren Sie das Bild in einem anderen Programm und fügen Sie es mit Strg+V ein.
+@alle
 
 Klicken Sie das Bild an, um es zu markieren. „Bearbeiten/Bildgröße“ ändert die Größe und den Abstand vom Rand.
 
 Eingebettete Objekte aus Windows-Programmen werden angezeigt und bleiben erhalten, lassen sich hier aber nicht bearbeiten.
 
+@nur 6
 @thema PBRUSH Paintbrush
 @stichwort Malen; Bilder bearbeiten; BMP-Dateien; Farben, malen; Zeichnen
 Paintbrush malt Bilder und ändert vorhandene (.BMP). Links stehen die Werkzeuge, unten die Farben.
@@ -112,6 +136,7 @@ Strg+N, Strg+O, Strg+S :: neue Kartei, öffnen, speichern
 Ein Klick auf ein Stichwort holt die Karte nach vorn. „Suchen“ findet Text auf den Karten. „Datei/Zusammenführen“ fügt eine andere Kartei hinzu.
 
 Die Kartei liest Dateien von Windows 3.1 (.CRD), aber keine Karten mit Bildern.
+@alle
 
 @thema CALENDAR Kalender
 @stichwort Termine; Wecker; Erinnerung; Monatsansicht; CAL-Dateien
@@ -167,6 +192,7 @@ Die Zeichentabelle hilft bei Zeichen, die nicht auf der Tastatur stehen.
 
 Unten steht, wie Sie das Zeichen direkt tippen. „Alt+0228“ heißt: Alt halten und auf dem Ziffernblock 0228 eingeben.
 
+@nur 6
 @thema CLIPBRD Ablage-Betrachter
 @stichwort Zwischenablage, ansehen; CLP-Dateien
 Der Ablage-Betrachter zeigt, was gerade in der Zwischenablage liegt: Text, Bilder oder Farbpaletten.
@@ -204,10 +230,15 @@ Drücken Sie das Tastenkürzel oder wählen Sie das Makro und die Eingabetaste. 
 
 == Gut zu wissen
 Tasten in Textfenstern und DOS-Programmen zeichnet er nicht auf. Dateien des Recorders von Windows (.REC) liest er nicht. Schreiben Sie keine Kennwörter in Makros.
+@alle
 
 @thema TERMINAL Terminal
 @stichwort SSH; Telnet; Modem; Serielle Schnittstelle; COM-Anschluss; XMODEM; Datei übertragen; TRM-Dateien
+@nur 6
 Terminal verbindet mit einem anderen Rechner: im Netz über SSH (verschlüsselt) oder Telnet, oder über einen seriellen Anschluss (COM1 bis COM9), etwa mit einem Modem oder Gerät.
+@nur 7
+Terminal verbindet mit einem anderen Rechner: im Netz über SSH (verschlüsselt) oder Telnet, oder über einen seriellen Anschluss (COM1 bis COM4), etwa mit einem Modem oder Gerät.
+@alle
 
 == Verbinden
 Beim Start und mit „Datei/Verbindung“ wählen Sie die Art der Verbindung.

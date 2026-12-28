@@ -4,7 +4,7 @@
 mkhlp.py - Hilfedatei von Windows 3.1 (.HLP) aus Texten bauen
 (docs/WINHELP.md "Eigene Hilfe")
 
-Aufruf: mkhlp.py AUS.HLP TITEL include/athelp.h DATEI.txt ...
+Aufruf: mkhlp.py [--linie 7] AUS.HLP TITEL include/athelp.h DATEI.txt ...
 
 Eigener Compiler, Format wie apps/hlpfile.c es liest (Version 3.1, |TOPIC
 mit LZ77, keine Phrasen). Das erste Thema der ersten Datei ist der Inhalt.
@@ -20,6 +20,10 @@ Texte in UTF-8, in der Datei Windows-1252:
     * Aufzaehlung
     Begriff :: Erklaerung           zwei Spalten
     [[NAME|Text]] Sprung, {{NAME|Text}} Popup, **fett**
+    @nur 6                          bis @alle nur fuer AT-DOS 5.x/6.x, mit
+    @nur 7                          7 nur fuer 7.x (--linie 7); auch ganze
+    @alle                           Themen. Verweise darauf gehoeren mit
+                                    hinein, sonst bricht der Bau ab.
 
 Die Themen einer Datei blaettern mit << und >>.
 """
@@ -50,10 +54,10 @@ class Thema:
         self.kw, self.abs = [titel], []         # abs: (Art, Text[, Text])
 
 
-def lies(namen):
+def lies(namen, linie, weg):    # weg: Themen, die es in dieser Linie nicht gibt
     th = []
     for g, dn in enumerate(namen):
-        t, par, art = None, [], 'p'
+        t, par, art, nur = None, [], 'p', linie
 
         def ende():
             nonlocal par, art
@@ -64,6 +68,13 @@ def lies(namen):
             z = z.rstrip()
             wo = '%s:%d' % (dn, nr)
             if z.startswith('#'):
+                continue
+            if z in ('@nur 6', '@nur 7', '@alle'):
+                nur = z[5:] or linie
+                continue
+            if nur != linie:
+                if z.startswith('@thema '):
+                    weg.add(z.split()[1])
                 continue
             if z.startswith('@thema '):
                 if t:
@@ -93,6 +104,8 @@ def lies(namen):
                 par, art = [z], 'd'
             else:
                 par.append(z.strip())
+        if nur != linie:
+            fehler(dn + ': @alle fehlt')
         if t:
             ende()
     return th
@@ -375,14 +388,18 @@ GRUND = str.maketrans('äöüéèàáßÄÖÜ', 'aoueeaasAOU')
 
 
 def main():
-    aus, titel, hdr, texte = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
-    th = lies(texte)
+    arg, linie, weg = sys.argv[1:], '6', set()
+    if arg[0] == '--linie':
+        linie, arg = arg[1], arg[2:]
+    aus, titel, hdr, texte = arg[0], arg[1], arg[2], arg[3:]
+    th = lies(texte, linie, weg)
     nr = {}
     for z in open(hdr, encoding='latin-1'):
         m = re.match(r'#define\s+HLP_(\w+)\s+(\d+)', z)
         if m:
             nr[m.group(1)] = int(m.group(2))
     namen = [t.name for t in th]
+    nr = {n: k for n, k in nr.items() if n in namen or n not in weg}
     if len(set(namen)) != len(namen) or len({hash_(n) for n in namen}) != len(namen):
         fehler('Themenname doppelt')
     for n in nr:

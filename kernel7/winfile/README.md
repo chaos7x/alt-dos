@@ -23,5 +23,5 @@ kann es nicht), der Teiler zieht mit statt eines Rahmens, Eingaben als Zahlen mi
 
 Weggelassen, weil es dazu in der 7.x noch nichts gibt: Zuordnen von Endungen,
 Erweiterungen (DLLs), Netzlaufwerke verbinden und freigeben, Komprimieren, Rechte,
-Diskette kopieren, Drucken, Hilfe, Versionsangaben. Änderungen anderer Programme
+Diskette kopieren, Drucken, Versionsangaben. Änderungen anderer Programme
 zeigt er erst nach `F5`.

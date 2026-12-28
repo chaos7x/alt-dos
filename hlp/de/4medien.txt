@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+@nur 6
 @thema MEDIA Medienwiedergabe
 @stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen
 Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
@@ -65,3 +66,4 @@ Manche Bänke bringen eigene Klänge mit, die ins RAM der Karte müssen. Reicht 
 
 == Bei jedem Start
 Die Bank bleibt bis zum Ausschalten in der Karte. Soll sie immer geladen sein, tragen Sie AWELOAD in die AUTOEXEC.CMD ein, bei einer anderen Bank als SYNTHGM.SBK mit deren Namen dahinter.
+@alle

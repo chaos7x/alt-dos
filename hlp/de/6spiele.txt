@@ -17,6 +17,7 @@ F2 :: neues Spiel
 == Optionen
 Sie geben eine oder drei Karten auf einmal und zählen nach Standard, nach Vegas oder gar nicht. Bei Vegas kostet jedes Spiel 52 Dollar, jede abgelegte Karte bringt 5, und der Stapel lässt sich nicht beliebig oft durchsehen.
 
+@nur 6
 @thema WINMINE Minesweeper
 @stichwort Minen
 Decken Sie alle Felder auf, unter denen keine Mine liegt. Eine Zahl sagt, wie viele Minen in den acht Feldern rundherum liegen.
@@ -40,3 +41,4 @@ Strg+H :: Vorschlag
 Strg+N :: neues Spiel
 
 Das Menü „Options“ stellt die Spielstärke ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen. Das Spiel ist nur auf Englisch da.
+@alle

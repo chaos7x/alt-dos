@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+@nur 6
 @thema MEDIA Media Player
 @stichwort Video; AVI files; MIDI files; Playing music
 Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
@@ -65,3 +66,4 @@ Some banks bring their own sounds, which need RAM on the card. If there is too l
 
 == At every start
 The bank stays in the card until you switch off. To have it loaded every time, add AWELOAD to AUTOEXEC.CMD, followed by the name of the bank if it is not SYNTHGM.SBK.
+@alle
