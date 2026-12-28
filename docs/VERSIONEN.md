@@ -356,6 +356,18 @@ gibt er selbst):
   hinterlassen, die das nächste Programm auf seinem Platz anhält; dazu
   kleine Speicherlecks in `win32/gdi/`. Win32-Reihe und
   Win16-Testreihe 0 ungeklärt.
+  Letzter Testlauf (28.12.2026, Stand 72327537, ab hier nur noch
+  Fehlerbehebungen): Win16-Testreihe, Win32-Reihe und
+  OS/2-Prüfprogramme ohne Abweichung; Windows 3.1 in der DOS-Box
+  eingerichtet und bedient (QEMU, 86Box 386DX/40 mit 4 MB); Setup-CD auf
+  dem P3B-F mit HPFS und allen Zusatz-Programmen, FM, PIF-Editor, MSD
+  (86Box); 386SX mit 2 MB samt DOS-Box und Oberfläche (86Box); Visual
+  Basic 4.0 und Delphi 1.0 eingerichtet (QEMU) und auf dem 386DX/40 mit
+  8 MB je ein Programm darin gestartet (86Box); SSH im Terminal (QEMU). Das
+  Setup von Westwood Monopoly lief zehnmal durch (QEMU 4 bis 64 MB,
+  einmal 86Box P3B-F), der einmalige Absturz kam nicht wieder. Einziger
+  Fund: MSD schnitt bei serieller Maus und Busmaus die Tastenzahl ab
+  (serielle Maus in QEMU geprüft, Busmaus nur gelesen).
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

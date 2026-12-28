@@ -978,8 +978,9 @@ einer Zeile), `timer.lang` in W32UTEST (65.535 ms), Sollwerte aus Wine 9.0.
 Geprüft in QEMU (16 MB, Cirrus) und in 86Box (486DX 33 MHz, 32 MB,
 Millennium II, AHA-2940U, AWE32). Der Klang ist in QEMU als Aufnahme
 geprüft, in 86Box nicht abgehört. Im allerersten Lauf stürzte das Setup
-einmal ab (IS20INST, #GP bei 027F:0003); fünf weitere Läufe gingen durch,
-die Ursache ist offen.
+einmal ab (IS20INST, #GP bei 027F:0003); fünf weitere Läufe und zehn am
+28.12.2026 (QEMU 4 bis 64 MB, 86Box P3B-F) gingen durch, die Ursache ist
+offen.
 
 ## Pipes und Textprogramme (28.12.2026)
 

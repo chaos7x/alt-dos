@@ -613,6 +613,9 @@ msgstr " run"
 msgid " geladen"
 msgstr " loaded"
 
+msgid "Busmaus\000\000"
+msgstr "Bus mouse"
+
 msgid " Tasten\000"
 msgstr " buttons"
 
