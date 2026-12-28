@@ -384,7 +384,7 @@ def fits(p):
     return ((dl + data + 4095) & ~4095) - dl + 4096 <= 65536
 # Das Auffuellen darf das Kernelende nicht ueber PRE_HI schieben (Pruefung
 # unten): dann lieber die halbe Seite nicht freigeben
-if pad and fits(0) and ((e + pad + 15) & ~15) + data + 8192 > 0x7D000:
+if pad and fits(0) and ((e + pad + 15) & ~15) + data + 8192 > 0x79000:
     pad = 0
 if not fits(pad) and r and fits(4096 - r):
     pad = 4096 - r
@@ -399,21 +399,21 @@ unset KSTK_SOFT
 klink || exit 1
 # der Diskettenbootsektor laedt 160 Sektoren; BSS dahinter nullt der Kernel selbst
 # der Diskettenbootsektor laedt nach Dateigroesse ab 1000:0000; Platz bis
-# 7D000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
+# 79000h (darueber Real-Mode-Reste, ab 9FC00h das EBDA)
 # Startcode (ITEXT): nur aus Startcode gerufen, fern ueber Segmentgrenzen
 python3 tools/initcheck.py -q --roots kmain_,gdt_build_,preload_ --seg ITEXT $B/start.o \
     $(for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs procsys cdra cfgboot biosdisk klog werr neload apm modfs audio boxld progkind vddbox joy nbq vmem boxcode k2thunk; do echo $B/$m.o; done) || exit 1
 # Uebersetzte Kerneltexte (nls/*/kernel_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py kernel $B $(ls nls | paste -sd,) || exit 1
-[ $(stat -c %s $B/kernel.bin) -le 442368 ] || { echo "FEHLER: ATDOS.SYS groesser als 432 KB"; exit 1; }
-# ab 7D000h liegen die vorgeladenen Treiber (PRE_HI in kernel/kern.h): Kernel
+[ $(stat -c %s $B/kernel.bin) -le 425984 ] || { echo "FEHLER: ATDOS.SYS groesser als 416 KB"; exit 1; }
+# ab 79000h liegen die vorgeladenen Treiber (PRE_HI in kernel/kern.h): Kernel
 # samt BSS, Auffuellung und Stapelfenster (2 Seiten) muessen darunter enden
 # (Segmente von CGROUP3 bis CGROUP4: Box-Code, nicht im Abbild)
 awk 'NF == 3 && $1 ~ /^(CGROUP3|CGROUP4|DGROUP)$/ { split($2, a, ":"); s = s " " a[1]; if ($1 == "DGROUP") g = $3 } END { print s, g }' $B/kernel.map | {
     read s3 s4 seg gr
     e=$((0x10000 + (0x$seg - 0x$s4 + 0x$s3) * 16 + 0x$gr + 8192))
-    [ $e -le $((0x7D000)) ] || { echo "FEHLER: Kernel endet bei $e, ab 7D000h (PRE_HI) liegen die vorgeladenen Treiber"; exit 1; }
-    echo "  Kernel bis $((e / 1024)) KB, Vorladebereich ab 496 KB"
+    [ $e -le $((0x79000)) ] || { echo "FEHLER: Kernel endet bei $e, ab 79000h (PRE_HI) liegen die vorgeladenen Treiber"; exit 1; }
+    echo "  Kernel bis $((e / 1024)) KB, Vorladebereich ab 484 KB"
 } || exit 1
 
 echo "Anwendungen"

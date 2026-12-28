@@ -39,7 +39,7 @@ Schnittstellen zwischen den Teilen: `rmagic/rmagic.h`, `rmagic/rmdec.h`.
   Sicht der CPU).
 
 Der Kernel wuchs damit über 7C000h; der Vorladebereich beginnt jetzt bei
-7D000h (`PRE_HI`).
+79000h (`PRE_HI`).
 
 **Dekoder:** auf Grundlage von PL_MPEG (Dominic Szablewski, MIT), gekürzt und
 rund doppelt so schnell gemacht. Bild Bit für Bit wie das Original, Ton in

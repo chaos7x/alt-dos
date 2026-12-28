@@ -162,6 +162,8 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
         return SCSI_NODEV;
     if (st[3] == 2)
         return SCSI_CHECK;
+    if (st[3] && !st[2])
+        return SCSI_RC(st[3]);
     return st[2] == 0 && st[3] == 0 && done <= 0x50 ? SCSI_OK : SCSI_FAIL;
 hang:                                   /* setzt auch den Bus zurueck     */
     card_reset();

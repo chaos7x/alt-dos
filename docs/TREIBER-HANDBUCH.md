@@ -958,6 +958,7 @@ usb_call`.
 | `HC_CANCEL` (2) | an den Host-Treiber: Dauerauftrag beenden |
 | `HC_PORT` (3) | an den Host-Treiber: Anschluss abfragen, zurücksetzen (`PO_*`, `UP_*`) |
 | `HC_POLL` (4) | an den Host-Treiber: ohne Interrupt nachsehen |
+| `UD_RESET` (10) | Anschluss zurücksetzen, Adresse und Konfiguration neu setzen; die Kennung bleibt (6.9) |
 
 `UT_CTRL` und `UT_BULK` sind synchron: der Aufruf kehrt zurück, wenn die
 Daten da sind. Er schläft; aus dem Nachlauf deshalb `UF_NOSLEEP` setzen

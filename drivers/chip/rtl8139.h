@@ -59,6 +59,9 @@ struct rtl {
 #define RT_MSR      0x58
 #define RT_BMCR     0x62
 
+#define RTT_VAL     0x03000600UL
+#define RTT_CLRABT  0x00000001UL
+
 #define RTC_RST     0x10
 #define RTC_RE      0x08
 #define RTC_TE      0x04
@@ -132,7 +135,7 @@ static void rtl_start(struct rtl *c)    /* Interrupts bleiben aus         */
         hw_wr32(c->io, RT_TSAD0 + 4 * i, c->phys + rtl_txoff(c, i));
     c->busy = c->cur = 0;
     rtl_rxstart(c);
-    hw_wr32(c->io, RT_TCR, 0x03000600UL);   /* Lueckenzeit Norm, DMA 1 KB */
+    hw_wr32(c->io, RT_TCR, RTT_VAL);    /* Lueckenzeit Norm, DMA 1 KB */
     hw_wr32(c->io, RT_MPC, 0);
     hw_wr16(c->io, RT_ISR, 0xFFFF);
 }
@@ -216,6 +219,9 @@ static void rtl_reap(struct rtl *c, uint8_t i)  /* Puffer i fertig?       */
         c->tx_ok++;
     else
         c->tx_err++;
+    if (s & 0x40000000UL)               /* abgebrochen: der Sender steht,
+                                           bis CLRABT ihn weiterlaesst    */
+        hw_wr32(c->io, RT_TCR, RTT_VAL | RTT_CLRABT);
     c->tx_coll += (uint8_t)(s >> 24) & 15;
 }
 

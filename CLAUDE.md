@@ -169,7 +169,7 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 - Version: nur aus der Datei `VERSION` (siehe oben), nie fest schreiben.
 - Diskettenbootsektor liest so viele Sektoren, wie `ATDOS.SYS` groß ist
   (Dateigröße aus dem Verzeichniseintrag; vorher fest 160 = 80 KB) –
-  `ATDOS.SYS` wird nicht mehr aufgefüllt, Grenze in build.sh 432 KB
+  `ATDOS.SYS` wird nicht mehr aufgefüllt, Grenze in build.sh 416 KB
   (Laden ab 10000h, darüber Real-Mode-Reste/EBDA).
 - **Präemptiv seit Phase 2 Schritt 1** (nur aus Ring 3, siehe unten), **FAPI einziger Weg zur
   Hardware**, **IFS** wie bisher.
@@ -908,8 +908,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Korrekturen dort auf alle drei Zweige übernehmen.
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
-  Der Vorladebereich beginnt seitdem bei 7D000h (`PRE_HI`), `ATDOS.SYS`
-  höchstens 432 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
+  Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
+  höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
   (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,

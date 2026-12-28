@@ -20,6 +20,7 @@
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
 #include "drvlib.h"
+#define NET_WATCH "DP83815"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -47,6 +48,14 @@ void outl(unsigned port, unsigned lo, unsigned hi);
 #define CLKRUN  0x3C
 #define RFCR    0x48
 #define RFDR    0x4C
+#define SRR     0x58
+#define PGSEL   0xCC                    /* 1 = die vier folgenden (PHY)   */
+#define PMDCSR  0xE4
+#define DSPCFG  0xF4
+#define SDCFG   0xF8
+#define TSTDAT  0xFC
+#define DSP_COEF 0x1000                 /* Koeffizient in TSTDAT zeigen   */
+#define DSP_LOCK 0x0020                 /* ihn festhalten                 */
 
 #define CR_TXE  0x0001
 #define CR_RXE  0x0004
@@ -93,6 +102,9 @@ static unsigned long bphys;
 static unsigned rxcur, txhead, txtail, txn;
 static int ifc = -1;
 static unsigned irq_on, rfcr;
+static unsigned txd = 2;                /* Sendeschwelle in 32 Byte        */
+static unsigned srr, dsp;               /* Chipstand; erwartetes DSPCFG    */
+static unsigned char intphy, linked;
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
@@ -158,7 +170,138 @@ static void n_irq(unsigned n)
             rx();
         if (s & I_TXANY)
             reap();
+        if (s & I_TXURN) {              /* Unterlauf: der Bus kam nicht   */
+            if (txd < 1472 / 32) {      /* nach, spaeter anfangen         */
+                txd += 2;
+                wr32(TXCFG, 0x10D01000UL | txd);
+            }
+            outl(io + CR, CR_TXE, 0);
+        }
     }
+}
+
+/* Ringe leeren, Register setzen (nach dem Reset) */
+static void setup(void)
+{
+    struct desc __far *d;
+    unsigned i;
+
+    for (i = 0; i < NRX; i++) {
+        d = RD(i);
+        d->link = bphys + O_RD + (unsigned)(((i + 1) % NRX) * 16);
+        d->buf = bphys + O_RB + (unsigned)(i * BSZ);
+        d->cs_lo = BSZ;
+        d->cs_hi = 0;
+    }
+    for (i = 0; i < NTX; i++) {
+        d = TD(i);
+        d->link = bphys + O_TD + (unsigned)(((i + 1) % NTX) * 16);
+        d->buf = bphys + O_TB + (unsigned)(i * BSZ);
+        d->cs_lo = d->cs_hi = 0;
+    }
+    rxcur = txhead = txtail = txn = 0;
+    wr32(RXDP, bphys + O_RD);
+    wr32(TXDP, bphys + O_TD);
+    wr32(TXCFG, 0x10D01000UL | txd);    /* Auffuellen, DMA 256, Schwellen  */
+    wr32(RXCFG, 0x00500020UL);          /* DMA 256, Schwelle               */
+    outl(io + RFCR, 0, rfcr);
+}
+
+static void go(void)
+{
+    (void)inl(io + ISR);
+    outl(io + IMR, irq_on ? I_ALL : 0, 0);
+    outl(io + IER, irq_on ? 1 : 0, 0);
+    outl(io + CR, CR_RXE, 0);
+}
+
+/* PHY im Chip so einstellen, wie es das Datenblatt fuer 100 Mbit empfiehlt;
+   DSPCFG dient danach als Merker: aendert es sich von selbst, hat sich das
+   PHY zurueckgesetzt */
+static void phy_init(void)
+{
+    unsigned k;
+    intphy = !((unsigned)inl(io + CFG) & 0x1000);
+    linked = 0;
+    if (!intphy)
+        return;
+    for (k = 0; k < 500; k++) {         /* nimmt es erst nach einer Weile */
+        outw(io + PGSEL, 1);
+        outw(io + PMDCSR, 0x189C);
+        outw(io + TSTDAT, 0);
+        dsp = srr <= 0x0302 ? 0x5040 : inw(io + DSPCFG) | DSP_COEF;
+        outw(io + DSPCFG, dsp);
+        outw(io + SDCFG, 0x008C);
+        outw(io + PGSEL, 0);
+        (void)inl(io + CFG);
+        outw(io + PGSEL, 1);
+        dsp = inw(io + DSPCFG) == dsp ? dsp : 0;
+        outw(io + PGSEL, 0);
+        if (dsp)
+            return;
+    }
+    intphy = 0;                         /* antwortet nicht: lassen        */
+}
+
+/* 100 Mbit an kurzem Kabel: der Entzerrer (bis Stand DP83816 A4) kann sich
+   falsch einstellen, dann hagelt es Pruefsummenfehler. Wert aus dem Bereich,
+   den National nennt, ersetzen und festhalten, bis das Kabel abgezogen wird */
+static void cable(unsigned on)
+{
+    unsigned c;
+    if (srr >= 0x0505)
+        return;
+    outw(io + PGSEL, 1);
+    if (!on) {
+        dsp = inw(io + DSPCFG) & ~DSP_LOCK;
+        outw(io + DSPCFG, dsp);
+    } else if ((unsigned)(inl(io + CFG) >> 16) & 0x4000) {
+        c = inw(io + TSTDAT) & 0xFF;
+        if (c < 0x80 || c >= 0xD8) {
+            outw(io + TSTDAT, 0xE8);
+            dsp = inw(io + DSPCFG) | DSP_LOCK;
+            outw(io + DSPCFG, dsp);
+        }
+    }
+    outw(io + PGSEL, 0);
+}
+
+static void restart(void)
+{
+    unsigned i, k;
+    outl(io + IER, 0, 0);
+    outl(io + CR, CR_RST, 0);
+    for (k = 0; k < 30000 && (inl(io + CR) & CR_RST); k++)
+        ;
+    outl(io + CLKRUN, 0, 0);
+    for (i = 0; i < 3; i++) {           /* die MAC ist damit weg          */
+        outl(io + RFCR, i * 2, 0);
+        outl(io + RFDR, reg.mac[2 * i] | (unsigned)reg.mac[2 * i + 1] << 8, 0);
+    }
+    phy_init();
+    setup();
+    go();
+}
+
+static unsigned poll(void __far *v)     /* Nachlauf, jede Sekunde         */
+{
+    unsigned k, f;
+    (void)v;
+    if (!intphy)
+        return 0;
+    f = irq_save();
+    outw(io + PGSEL, 1);
+    k = inw(io + DSPCFG);
+    outw(io + PGSEL, 0);
+    if (k != dsp)
+        restart();
+    k = (unsigned)(inl(io + CFG) >> 16) & 0x8000 ? 1 : 0;
+    if (k != linked) {
+        linked = (unsigned char)k;
+        cable(k);
+    }
+    irq_rest(f);
+    return 0;
 }
 
 static unsigned n_send(void __far *v)
@@ -175,8 +318,11 @@ static unsigned n_send(void __far *v)
         reap();
     if (txn >= NTX) {
         irq_rest(f);
+        if (tx_stuck(1))
+            restart();
         return NS_FULL;
     }
+    (void)tx_stuck(0);
     i = txtail;
     b = MK_FP(bsel, O_TB + i * BSZ);
     fmove(b, MK_FP(p->sel, p->off), len);
@@ -226,7 +372,6 @@ static unsigned n_ctl(void __far *v)
 static void init(void)
 {
     struct drv_req __far *r = REQ;
-    struct desc __far *d;
     unsigned long v;
     unsigned i, k;
     char *p;
@@ -280,33 +425,14 @@ static void init(void)
         return;
     }
 
-    for (i = 0; i < NRX; i++) {
-        d = RD(i);
-        d->link = bphys + O_RD + (unsigned)(((i + 1) % NRX) * 16);
-        d->buf = bphys + O_RB + (unsigned)(i * BSZ);
-        d->cs_lo = BSZ;
-        d->cs_hi = 0;
-    }
-    for (i = 0; i < NTX; i++) {
-        d = TD(i);
-        d->link = bphys + O_TD + (unsigned)(((i + 1) % NTX) * 16);
-        d->buf = bphys + O_TB + (unsigned)(i * BSZ);
-        d->cs_lo = d->cs_hi = 0;
-    }
-    rxcur = txhead = txtail = txn = 0;
-    wr32(RXDP, bphys + O_RD);
-    wr32(TXDP, bphys + O_TD);
-    wr32(TXCFG, 0x10D01002UL);          /* Auffuellen, DMA 256, Schwellen  */
-    wr32(RXCFG, 0x00500020UL);          /* DMA 256, Schwelle               */
     rfcr = has_opt(r->args, "/PROMISC") ? RF_VAL | RF_AAU : RF_VAL;
-    outl(io + RFCR, 0, rfcr);
+    srr = (unsigned)inl(io + SRR);
+    phy_init();
+    setup();
 
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, n_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
-    (void)inl(io + ISR);
-    outl(io + IMR, irq_on ? I_ALL : 0, 0);
-    outl(io + IER, irq_on ? 1 : 0, 0);
-    outl(io + CR, CR_RXE, 0);
+    go();
 
     reg.version = 1;
     reg.size = sizeof(reg);
@@ -327,6 +453,8 @@ static void init(void)
         return;
     }
 
+    if (intphy)
+        devhlp(DH_POLL, 0, fent(2, poll), 100);
     p = scat(line, "  NS DP83815 (");
     p = hex(p, ploc >> 8, 2);
     p = scat(p, ":");
@@ -365,6 +493,7 @@ void strategy(void)
         init();
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Karte anhalten      */
+        devhlp(DH_POLL, 0, 0, 0);
         outl(io + IER, 0, 0);
         outl(io + CR, 0x000A, 0);
         r->status = DRV_OK;

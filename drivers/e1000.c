@@ -20,6 +20,7 @@
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
 #include "drvlib.h"
+#define NET_WATCH "E1000"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -178,6 +179,21 @@ static void e_irq(unsigned n)
     }
 }
 
+/* Sender anhalten, Ring leeren, neu anfangen; der Empfang laeuft weiter */
+static void restart(void)
+{
+    unsigned i;
+    cli();
+    wr(TCTL, 0);
+    for (i = 0; i < NTX; i++)
+        TXD(i)->status = 1;
+    txi = txd = txn = 0;
+    wr(TDH, 0);
+    wr(TDT, 0);
+    wr(TCTL, 0x0004010AUL);
+    sti();
+}
+
 static unsigned e_send(void __far *v)
 {
     struct net_pkt __far *p = v;
@@ -191,8 +207,11 @@ static unsigned e_send(void __far *v)
     tx_reap();
     if (txn >= NTX - 1) {               /* ein Platz bleibt frei (TDT != TDH) */
         sti();
+        if (tx_stuck(1))
+            restart();
         return NS_FULL;
     }
+    (void)tx_stuck(0);
     t = MK_FP(bsel, O_TBUF + txi * TBSZ);
     fmove(t, MK_FP(p->sel, p->off), len);
     while (len < 60)

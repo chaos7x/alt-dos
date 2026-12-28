@@ -481,7 +481,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Vorladen beim Plattenstart dafür vergrößert: preload.c nimmt bei
   >= 600 KB konventionell 8000:0000 (60 KB, 16 Dateien) statt 0060:0000
   (30 KB, 8); kmain gibt der Speicherverwaltung erst nach CONFIG.SYS den
-  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, seit 27.12.2026 ab 7D000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
+  Bereich ab 80000h (seit 24.12.2026 ab 7C000h, seit 27.12.2026 ab 7D000h, seit 28.12.2026 ab 79000h, `PRE_HI`; `mem_init(..., 512, ...)`, dann `mem_free`).
   Seit AHCI.SYS (17.11.2026) reichten 60 KB nicht mehr (ISO9660.IFS
   „nicht gefunden“, 66,8 KB vorgeladen): Stellen in `pre[]` sind jetzt
   Paragraphen (`off`, `pre_used`, `pre_max`), Bereich bei >= 600 KB
@@ -2013,6 +2013,66 @@ fünf Zeichen. Jetzt: 28.000 Zeichen am Stück bei laufender Anzeige, 9.600
 Baud: 2 verloren, 19.200: 9. Ohne Warteschlange hält irgendein Abschnitt mit
 gesperrten Interrupts also länger als 1 ms an; Übertragungen mit Prüfsumme
 (XMODEM) gleichen das aus. Ein 16550 war in 86Box nicht dabei.
+
+## Wenn ein Laufwerk hängt oder Fehler meldet (6.9, 28.12.2026)
+
+Abgleich mit der Fehlerbehandlung von Linux 6.12 (nur gelesen, nichts
+übernommen; Auftrag des Nutzers: „Besonders wichtig, wo es auf Daten
+ankommt“). Grundsatz: lange genug warten, dann zurücksetzen und
+wiederholen, und jeden Rest als Fehler melden. Was verzögert Geschriebenes
+verliert, meldet der Kernel (`docs/KERNEL.md` „Schreibfehler“).
+
+**IDE.SYS**: Lesen und Schreiben warten 30 s (vorher 3 s: eine Platte, die
+Sektoren umlagert oder anläuft, galt als kaputt), das Leeren des Caches
+60 s. Danach setzt der Treiber den Kanal zurück (SRST), wartet bis 31 s,
+stellt alle Geräte daran neu ein und wiederholt. Hilft das nicht, gelten
+für den Kanal kurze Fristen. DF (Gerätefehler) zählt als Fehler.
+Prüfsummenfehler auf dem Kabel senken das UDMA-Tempo stufenweise (PIIX4 und
+Promise ab Ultra100 TX2). Die DMA wird nur noch abgeschaltet, wenn derselbe Auftrag mit
+PIO gelingt. **Behoben:** Der Treiber hielt den Busmaster an, bevor er
+dessen Status las; das löscht das Bit „läuft noch“, und eine zu kurz
+geratene Übertragung galt als gelungen.
+
+**SCSI** (`drivers/scsierr.h`): Fristen wie oben, 30 s je Befehl. BUSY und
+voller Befehlspuffer werden bis zu 30 s lang wiederholt. Sense Key 1
+(Laufwerk hat selbst berichtigt) ist kein Fehler mehr und steht im DMESG:
+häuft es sich, stirbt die Platte. Übertragungen mit weniger Daten als
+verlangt gelten bei READ/WRITE als Fehler. NCR8XX.SYS setzt nach einer
+Frist den Bus zurück.
+
+- Parität am SCSI-Bus prüfen jetzt auch `NCR8XX`, `AIC7XXX`, `NCR5380` und
+  `AIC6360`. `/NOPAR` schaltet das ab (sehr alte Laufwerke ohne Parität).
+- `AHA154X.SYS` lehnt eine AHA-1740 im Standardmodus ab, `BUSLOGIC.SYS` die
+  BT-445S mit Firmware vor 3.37 und eingeschaltetem BIOS (verfälscht Daten
+  über 16 MB).
+
+**AHCI.SYS**: alle Fehlerbits des Anschlusses zählen (vorher nur einer von
+acht), DF auch; nach einer Frist COMRESET. Beim Lesen wird die übertragene
+Menge geprüft.
+
+**Chipsätze** (IDE.SYS): RZ1000/RZ1001 ohne Vorauslesen (verfälscht sonst
+Daten), VIA 686A/B und 8231 mit berichtigter Busvergabe der Nordbrücke.
+
+**USB-Sticks** (`USBSTOR.SYS`): übertragene Menge und Rest werden geprüft,
+Frist 30 s, vier Versuche; nach dem zweiten Übertragungsfehler setzt
+`UD_RESET` den Anschluss zurück. Geräte, die den Rest falsch melden,
+erkennt der Treiber und wertet ihn dann nicht.
+
+**Disketten** (`kernel/floppy.c`): Bleibt der Controller beim Suchen,
+Rückstellen oder Formatieren stehen, wird er zurückgesetzt (vorher ging bis
+zum Neustart nichts mehr). 5,25-Zoll-Laufwerke bekommen 500 ms Anlauf, vor
+dem Schreiben ruht der Kopf nach einem Spurwechsel.
+
+Geprüft in QEMU: ohne Fehler, mit dauernden und einmaligen Schreibfehlern
+(IDE, AHCI, NCR, AM53C974, VIOSCSI, USB), mit 10 s Stillstand (IDE) und mit
+einem Testbau von IDE.SYS, der jeden 60. Befehl verschluckt. In 86Box ohne
+Fehlerfälle: P3B-F mit IDE, AHA-2944UW, NCR 53C875, BT-958D und AM53C974,
+386DX/40 mit AHA-154xC, je 384 Dateien verglichen. Auf dem P3B-F lief dort
+auch der Testbau mit verschluckten Befehlen und das Schreiben auf Diskette.
+Nicht prüfbar mit
+Emulatoren und nur nach Datenblatt bzw. Linux: Parität, RZ1000, VIA,
+BT-445S, AHA-1740 im Standardmodus, Reset nach Hänger außer bei IDE, zu
+kurze USB-Übertragungen und das Senken des UDMA-Tempos.
 
 ## ECC-Speicher (6.8, 26.12.2026)
 

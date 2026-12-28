@@ -16,6 +16,7 @@
  * Schalter: /NOIRQ (Abfrage aus dem Nachlauf von TCPIP.SYS), /PROMISC.
  */
 #include "drvlib.h"
+#define NET_WATCH "RHINE"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -40,6 +41,7 @@ void outl(unsigned port, unsigned lo, unsigned hi);
 #define CUR_TD  0x1C
 #define MIISR   0x6D
 #define EECSR   0x74
+#define MISC1   0x81                    /* Bit 6 erzwingt den Reset (ab VT6102) */
 
 #define CR0_STRT 0x02
 #define CR0_RXON 0x08
@@ -88,7 +90,7 @@ static unsigned long bphys;
 static unsigned rxcur, txhead, txtail, txn;
 static int ifc = -1;
 static unsigned irq_on;
-static unsigned char rcr;
+static unsigned char rcr, tcr = 0x20;
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
@@ -133,9 +135,14 @@ static void reap(void)
         d = TD(txhead);
         if (d->st_hi & OWN_HI)
             break;
-        if (d->st_lo & 0x8000)          /* TXERR                           */
+        if (d->st_lo & 0x8000) {        /* TXERR                           */
             st.tx_err++;
-        else
+            /* Unterlauf: der Bus kam nicht nach, spaeter anfangen */
+            if ((d->st_lo & 0x1800 || dev == 0x3043 && d->st_lo & 2) && tcr < 0xE0) {
+                tcr += 0x20;
+                outp(io + TCR, tcr);
+            }
+        } else
             st.tx_ok++;
         txhead = (txhead + 1) % NTX;
         txn--;
@@ -158,6 +165,65 @@ static void r_irq(unsigned n)
     }
 }
 
+/* Ringe leeren, Register setzen (nach dem Reset) */
+static void setup(void)
+{
+    struct desc __far *d;
+    unsigned i;
+
+    for (i = 0; i < NRX; i++) {
+        d = RD(i);
+        d->buf = bphys + O_RB + (unsigned)(i * BSZ);
+        d->next = bphys + O_RD + (unsigned)(((i + 1) % NRX) * 16);
+        d->ctl = BSZ;
+        d->st_lo = 0;
+        d->st_hi = OWN_HI;
+    }
+    for (i = 0; i < NTX; i++) {
+        d = TD(i);
+        d->buf = bphys + O_TB + (unsigned)(i * BSZ);
+        d->next = bphys + O_TD + (unsigned)(((i + 1) % NTX) * 16);
+        d->ctl = 0;
+        d->st_lo = d->st_hi = 0;
+    }
+    rxcur = txhead = txtail = txn = 0;
+    wr32(CUR_RD, bphys + O_RD);
+    wr32(CUR_TD, bphys + O_TD);
+    for (i = 0; i < 8; i++)
+        outp(io + MAR + i, 0xFF);       /* alle Mehrfachen                 */
+    outp(io + RCR, rcr);
+    outp(io + TCR, tcr);                /* Sendeschwelle, kein Loopback    */
+}
+
+static int chip_reset(void)             /* -> 0 ok, MAC neu geladen        */
+{
+    unsigned k;
+    outw(io + IMR, 0);
+    outp(io + CR1, CR1_SFRST);          /* Software-Reset                  */
+    for (k = ticks(); inp(io + CR1) & CR1_SFRST; ) {
+        if (dev != 0x3043 && (unsigned)(ticks() - k) > 2)
+            outp(io + MISC1, 0x40);     /* haengt: erzwingen               */
+        if ((unsigned)(ticks() - k) > 50)
+            return -1;
+    }
+    if (dev == 0x3043)                  /* VT86C100A: 5 ms Ruhe, bevor er
+                                           das EEPROM lesen kann           */
+        for (k = ticks(); (unsigned)(ticks() - k) < 2; )
+            ;
+    outp(io + EECSR, inp(io + EECSR) | 0x20);   /* MAC aus dem EEPROM     */
+    for (k = ticks(); inp(io + EECSR) & 0x20; )
+        if ((unsigned)(ticks() - k) > 50)
+            break;
+    return 0;
+}
+
+static void go(void)
+{
+    outw(io + ISR, 0xFFFF);
+    outw(io + IMR, irq_on ? I_ALL : 0);
+    outp(io + CR0, CR0_RUN);
+}
+
 static unsigned r_send(void __far *v)
 {
     struct net_pkt __far *p = v;
@@ -172,8 +238,14 @@ static unsigned r_send(void __far *v)
         reap();
     if (txn >= NTX) {
         irq_rest(f);
+        if (tx_stuck(1)) {
+            chip_reset();
+            setup();
+            go();
+        }
         return NS_FULL;
     }
+    (void)tx_stuck(0);
     i = txtail;
     b = MK_FP(bsel, O_TB + i * BSZ);
     fmove(b, MK_FP(p->sel, p->off), len);
@@ -222,7 +294,6 @@ static const unsigned ids[] = { 0x3043, 0x3065, 0x3106, 0x3053, 0 };
 static void init(void)
 {
     struct drv_req __far *r = REQ;
-    struct desc __far *d;
     unsigned long v;
     unsigned i, k, m;
     char *p;
@@ -256,17 +327,10 @@ static void init(void)
         return;
     }
 
-    outw(io + IMR, 0);
-    outp(io + CR1, CR1_SFRST);          /* Software-Reset                  */
-    for (k = ticks(); inp(io + CR1) & CR1_SFRST; )
-        if ((unsigned)(ticks() - k) > 50) {
-            dputs("  RHINE.SYS: Karte reagiert nicht auf Reset\n");
-            return;
-        }
-    outp(io + EECSR, inp(io + EECSR) | 0x20);   /* MAC aus dem EEPROM     */
-    for (k = ticks(); inp(io + EECSR) & 0x20; )
-        if ((unsigned)(ticks() - k) > 50)
-            break;
+    if (chip_reset()) {
+        dputs("  RHINE.SYS: Karte reagiert nicht auf Reset\n");
+        return;
+    }
     for (i = 0; i < 6; i++)
         reg.mac[i] = inp(io + PAR + i);
     if ((reg.mac[0] & 1) || !(reg.mac[0] | reg.mac[1] | reg.mac[2] |
@@ -275,35 +339,12 @@ static void init(void)
         return;
     }
 
-    for (i = 0; i < NRX; i++) {
-        d = RD(i);
-        d->buf = bphys + O_RB + (unsigned)(i * BSZ);
-        d->next = bphys + O_RD + (unsigned)(((i + 1) % NRX) * 16);
-        d->ctl = BSZ;
-        d->st_lo = 0;
-        d->st_hi = OWN_HI;
-    }
-    for (i = 0; i < NTX; i++) {
-        d = TD(i);
-        d->buf = bphys + O_TB + (unsigned)(i * BSZ);
-        d->next = bphys + O_TD + (unsigned)(((i + 1) % NTX) * 16);
-        d->ctl = 0;
-        d->st_lo = d->st_hi = 0;
-    }
-    rxcur = txhead = txtail = txn = 0;
-    wr32(CUR_RD, bphys + O_RD);
-    wr32(CUR_TD, bphys + O_TD);
-    for (i = 0; i < 8; i++)
-        outp(io + MAR + i, 0xFF);       /* alle Mehrfachen                 */
     rcr = (unsigned char)(has_opt(r->args, "/PROMISC") ? RCR_VAL | RCR_PROM : RCR_VAL);
-    outp(io + RCR, rcr);
-    outp(io + TCR, 0x20);               /* Sendeschwelle, kein Loopback    */
+    setup();
 
     k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | IRQ_SHARE, r_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
-    outw(io + ISR, 0xFFFF);
-    outw(io + IMR, irq_on ? I_ALL : 0);
-    outp(io + CR0, CR0_RUN);
+    go();
 
     reg.version = 1;
     reg.size = sizeof(reg);

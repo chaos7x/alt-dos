@@ -53,6 +53,7 @@ struct bl {
     uint8_t  pci;                       /* 1 = PCI: ISA-Port abschalten   */
     /* von bl_info */
     uint8_t  wide;                      /* 1 = 16 IDs                     */
+    uint8_t  bios;                      /* Karten-BIOS an (Adresse >> 12) */
 };
 
 #define BLB_XMBOX   0x81                /* Mailboxen mit 32-Bit-Adresse   */
@@ -68,10 +69,14 @@ static uint8_t bl_info(struct bl *c)    /* 0 = kein BusLogic              */
 {
     uint8_t v, n;
     x5_info(&c->p);
+    c->bios = 0;
     c->wide = 0;                        /* Byte 13 Bit 0                  */
     if (c->p.bl && x5_out(&c->p, BLB_XSETUP) && x5_out(&c->p, 14)) {
-        for (n = v = 0; n < 14; n++)
+        for (n = v = 0; n < 14; n++) {
             v = x5_in(&c->p);
+            if (n == 1)
+                c->bios = v;
+        }
         c->wide = v & 1;
         (void)x5_end(&c->p);
     }
@@ -80,6 +85,17 @@ static uint8_t bl_info(struct bl *c)    /* 0 = kein BusLogic              */
 #ifdef HW_ITEXT
 #pragma code_seg("_TEXT", "CODE")
 #endif
+
+/* BT-445S (VL-Bus) mit Firmware vor 3.37 und eingeschaltetem Karten-BIOS:
+   die Karte trifft Adressen ueber 16 MB falsch, wenn sie dort liegen, wo
+   ihr BIOS gespiegelt ist (bekannt aus Linux BusLogic.c). 1 = so eine */
+static uint8_t bl_bad445(struct bl *c)
+{
+    return c->bios && c->p.model[0] == '4' && c->p.model[1] == '4' &&
+           c->p.model[2] == '5' && c->p.model[3] == 'S' &&
+           (c->p.fw[0] < '3' || (c->p.fw[0] == '3' && (c->p.fw[1] < '3' ||
+            (c->p.fw[1] == '3' && c->p.fw[2] < '7'))));
+}
 
 /* Mailboxen anmelden, bei PCI den ISA-Port abschalten; 0 = die Karte
    kennt keine 32-Bit-Mailboxen */
@@ -150,9 +166,11 @@ static uint8_t bl_done(struct bl *c, struct scsi_req *q)
         q->rc = SCSI_NODEV;
     else if (m->ccb.tstat == 2)
         q->rc = SCSI_CHECK;
+    else if (m->ccb.tstat && !m->ccb.hstat)
+        q->rc = SCSI_RC(m->ccb.tstat);
     else                                /* 0Ch: Ziel lieferte weniger     */
-        q->rc = (code == 1 || code == 4) && !m->ccb.tstat &&
-                (m->ccb.hstat == 0 || m->ccb.hstat == 0x0C) ? SCSI_OK : SCSI_FAIL;
+        q->rc = (code == 1 || code == 4) && !m->ccb.tstat && (m->ccb.hstat == 0 ||
+                (m->ccb.hstat == 0x0C && !SCSI_FULL(q->cdb[0]))) ? SCSI_OK : SCSI_FAIL;
     return 1;
 }
 

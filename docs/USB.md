@@ -58,7 +58,7 @@ hinten, nur 16-Bit-Felder und `unsigned long` (286-tauglich, Regeln aus
   `HC_POLL` (ohne IRQ: fertige Dauerauftraege melden).
 - Klassentreiber -> USBD: `UD_CLREG` (Klasse/Unterklasse/Protokoll bzw.
   Hersteller/Produkt, FFh = jede), `UD_XFER`, `UD_CANCEL`, `UD_SCAN`
-  (Anschlüsse jetzt prüfen), `UD_PORTOFF` (EJECT), `UD_RELEASE`,
+  (Anschlüsse jetzt prüfen), `UD_PORTOFF` (EJECT), `UD_RELEASE`, `UD_RESET`,
   `UD_INFO`.
 - USBD -> Klassentreiber: `CL_ATTACH` (`struct usb_dev`, 0 = genommen),
   `CL_DETACH`.

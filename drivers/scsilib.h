@@ -17,11 +17,16 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#include "scsierr.h"
 
 #define SCSI_OK     0                   /* wie chip/scsi.h                */
 #define SCSI_NODEV  1                   /* Auswahl-Zeitueberschreitung    */
 #define SCSI_CHECK  2                   /* Check Condition                */
 #define SCSI_FAIL   3
+#define SCSI_BUSY   4                   /* gleich noch einmal versuchen   */
+#define SCSI_RC(s)  ((s) == 0 ? SCSI_OK : (s) == 2 ? SCSI_CHECK : \
+                     (s) == 8 || (s) == 0x28 ? SCSI_BUSY : SCSI_FAIL)
+#define SCSI_FULL(op) ((op) == 0x28 || (op) == 0x2A)    /* wie chip/scsi.h */
 
 #define SL_BLOCKS   16                  /* Bloecke je READ/WRITE(10)      */
 
@@ -227,7 +232,7 @@ static void sl_scan(struct drv_req __far *r)
 
 static void sl_xfer(struct drv_req __far *r, int write)
 {
-    unsigned u = r->unit, n = r->count == 0 ? 1 : r->count, sk, spin = 0;
+    unsigned u = r->unit, n = r->count == 0 ? 1 : r->count, sk, spin = 0, busy = 0;
     unsigned long l = r->lba;
     int tries, rc;
 
@@ -245,14 +250,24 @@ static void sl_xfer(struct drv_req __far *r, int write)
         cdb[4] = (unsigned char)(l >> 8);
         cdb[5] = (unsigned char)l;
         cdb[8] = (unsigned char)n;
-        rc = run(target[u], 10, n << (bsz[u] == 512 ? 9 : 11), 1000);
+        rc = run(target[u], 10, n << (bsz[u] == 512 ? 9 : 11), SE_TMO(u));
+        if (rc == SCSI_BUSY && se_busy(busy++)) {
+            tries--;
+            continue;
+        }
         if (rc == SCSI_OK) {
+            se_slow[u] = 0;
             r->status = DRV_OK;
             return;
         }
         if (rc != SCSI_CHECK)
             continue;
         sk = req_sense(target[u]);
+        if ((sk >> 8) == 1) {
+            se_recov(u, sk, l);
+            r->status = DRV_OK;
+            return;
+        }
         if (rem[u] && (sk >> 8) == 6) {     /* gewechselt: neu einhaengen */
             chg[u] = 1;
             r->status = DRV_ERR_CHANGED;
@@ -271,6 +286,8 @@ static void sl_xfer(struct drv_req __far *r, int write)
             spin_wait();
         }
     }
+    if (rc == SCSI_FAIL)
+        se_slow[u] = 1;
 }
 
 /* Wechselplatte: Medium da? gewechselt? (TEST UNIT READY; ein
@@ -346,7 +363,7 @@ static void sl_eject(struct drv_req __far *r)
     chg[u] = 1;
 }
 
-#define SYNC_RUN(u)   run(target[u], 10, 0, 3000)
+#define SYNC_RUN(u)   run(target[u], 10, 0, SE_FLUSH)
 #define SYNC_CHECK    SCSI_CHECK
 #define SYNC_SENSE(u) req_sense(target[u])
 #include "scsisync.h"

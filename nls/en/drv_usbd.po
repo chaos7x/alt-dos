@@ -63,3 +63,6 @@ msgstr "  USB core (USBD.SYS, USB DDI 1.0)\n"
 
 msgid "USB-Kern"
 msgstr "USB core"
+
+msgid "  USB: Gerät antwortet nicht, Reset an "
+msgstr "  USB: device not responding, reset at "

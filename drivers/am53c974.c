@@ -261,7 +261,7 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
             if (step(C_MSGACC))
                 goto hang;
             if (m == 0 && (g_in & IN_DC))
-                return st == 0 ? SCSI_OK : st == 2 ? SCSI_CHECK : SCSI_FAIL;
+                return st == 0 && left && SCSI_FULL(cdb[0]) ? SCSI_FAIL : SCSI_RC(st);
             break;
         case PH_MI:                     /* andere Meldung: uebergehen     */
             wr8(CMD, C_FLUSH);
@@ -271,7 +271,7 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
             if (step(C_MSGACC))
                 goto hang;
             if (m == 0 && st != 0xFF && (g_in & IN_DC))
-                return st == 0 ? SCSI_OK : st == 2 ? SCSI_CHECK : SCSI_FAIL;
+                return st == 0 && left && SCSI_FULL(cdb[0]) ? SCSI_FAIL : SCSI_RC(st);
             break;
         case PH_MO:
             wr8(CMD, C_FLUSH);

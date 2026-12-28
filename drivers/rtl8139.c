@@ -18,6 +18,7 @@
  * /PROMISC (alle Rahmen annehmen).
  */
 #include "drvlib.h"
+#define NET_WATCH "RTL8139"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -55,6 +56,25 @@ static void card_irq(unsigned n)
         rtl_unmask(&card, 0);
 }
 
+static int card_reset(void)             /* Start, DRV_RESUME -> 0 ok      */
+{
+    unsigned k;
+    rtl_reset(&card);
+    for (k = ticks(); !rtl_ready(&card); )
+        if ((unsigned)(ticks() - k) > 100)
+            return -1;
+    return 0;
+}
+
+static int restart(void)
+{
+    int e = card_reset();
+    rtl_start(&card);
+    if (irq_on)
+        rtl_unmask(&card, 0);
+    return e;
+}
+
 static unsigned card_send(void __far *v)
 {
     struct net_pkt __far *p = v;
@@ -62,6 +82,10 @@ static unsigned card_send(void __far *v)
     if (p->len > 1514)
         return NS_ERR;
     t = rtl_txbuf(&card);
+    if (tx_stuck(!t)) {
+        rtl_stop(&card);
+        restart();
+    }
     if (!t)
         return NS_FULL;
     fmove(t, MK_FP(p->sel, p->off), p->len);
@@ -99,16 +123,6 @@ static unsigned card_ctl(void __far *v)
         return 0;
     }
     return 1;
-}
-
-static int card_reset(void)             /* Start, DRV_RESUME -> 0 ok      */
-{
-    unsigned k;
-    rtl_reset(&card);
-    for (k = ticks(); !rtl_ready(&card); )
-        if ((unsigned)(ticks() - k) > 100)
-            return -1;
-    return 0;
 }
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
@@ -221,10 +235,7 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_RESUME:                    /* wie beim Start                  */
-        r->status = card_reset() ? DRV_ERR_IO : DRV_OK;
-        rtl_start(&card);
-        if (irq_on)
-            rtl_unmask(&card, 0);
+        r->status = restart() ? DRV_ERR_IO : DRV_OK;
         break;
     default:
         r->status = DRV_ERR_CMD;

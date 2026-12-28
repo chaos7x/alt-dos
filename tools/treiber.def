@@ -56,19 +56,22 @@ BASEDEV=IDE.SYS
 @treiber NCR5380.SYS PLATTE AN
 REM NCR 5380/53C400 (ISA): Trantor T128/T130/T130B, Longshine LCS-6821N,
 REM Rancho RT1000B, Corel LS2000. /P:350|340|250|240 nur dieser Port,
-REM /M:C800-DC00 nur dieses Speicherfenster, /PIO ohne Block
+REM /M:C800-DC00 nur dieses Speicherfenster, /PIO ohne Block,
+REM /NOPAR = Datenfehler am SCSI-Bus nicht pruefen (sehr alte Laufwerke)
 BASEDEV=NCR5380.SYS
 @treiber AIC6360.SYS PLATTE AN
 REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).
-REM /P:340|140 Port, /I:9-12 IRQ, /ID:n eigene ID, /NOIRQ = Abfragebetrieb
+REM /P:340|140 Port, /I:9-12 IRQ, /ID:n eigene ID, /NOIRQ = Abfragebetrieb,
+REM /NOPAR = ohne Paritaet
 BASEDEV=AIC6360.SYS
 @treiber NCR8XX.SYS PLATTE AN 1000:0001,1000:0004,1000:0002,1000:0003,1000:0006,1000:000F,1000:008F,1000:000C,1000:0012,1000:000B
-REM PCI-SCSI NCR/LSI 53C8xx. /NOIRQ = Abfragebetrieb, /ID:n eigene ID
+REM PCI-SCSI NCR/LSI 53C8xx. /NOIRQ = Abfragebetrieb, /ID:n eigene ID,
+REM /NOPAR = ohne Paritaet
 BASEDEV=NCR8XX.SYS
 @treiber AIC7XXX.SYS PLATTE AN 9004:7178,9004:7078,9004:7278,9004:7478,9004:8178,9004:8078,9004:8278,9004:8478,9005:0010,9005:0011,9005:001F,9005:0050,9005:0051,9005:005F
 REM Adaptec AHA-2940/2940U(W)/2940U2W/3950U2 (PCI). /ID:n eigene ID, /NOWIDE,
 REM AHA-274x (EISA, /I:11 = IRQ, wenn keiner eingerichtet ist). /NOIRQ,
-REM /NODISC (nicht trennen). Zweiter Kanal/zweite Karte: Zeile doppelt
+REM /NODISC (nicht trennen), /NOPAR (ohne Paritaet). Zweiter Kanal/zweite Karte: Zeile doppelt
 BASEDEV=AIC7XXX.SYS
 @treiber AHA1740.SYS PLATTE ISA
 REM Adaptec AHA-1740/1742/1744 (EISA, erweiterter Modus), von SETUP

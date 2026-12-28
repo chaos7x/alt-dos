@@ -82,6 +82,7 @@ struct e100 {
 #define E1_GOOD     0x2000
 #define E1C_IA      1
 #define E1C_CFG     2
+#define E1C_MC      3
 #define E1C_TX      4
 
 #define E1W(p, o)   (*(volatile uint16_t HWPTR)((p) + (o)))
@@ -206,6 +207,17 @@ static uint8_t e100_config(struct e100 *c)
     b[8 + 15] = v[15] | (c->promisc ? 1 : 0);
     e1_go(c, E1C_CFG);
     return 1;
+}
+
+/* leere Liste der Mehrfachadressen: loest beim 82557 (Revision bis 3) den
+   Empfaenger, der sich sonst festfahren kann; alle paar Sekunden rufen */
+static void e100_mcast(struct e100 *c)
+{
+    HWMEM b = e1_get(c);
+    if (b && c->txn < E100_NTX - 1) {
+        b[8] = b[9] = 0;
+        e1_go(c, E1C_MC);
+    }
 }
 
 /* --- Einrichten --------------------------------------------------------- */

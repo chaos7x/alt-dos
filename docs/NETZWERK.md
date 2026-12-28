@@ -489,6 +489,42 @@ Geprüft in 86Box (P3B-F, Pentium II 233, 8 MB, AHA-154xC, SLiRP):
 DHCP, PING 10.0.2.2, WGET 400 KB mit gleicher SHA-256. Nicht geprüft:
 echte Karten, 83C175.
 
+### Wenn eine Karte nicht mehr sendet (6.9, 28.12.2026)
+
+Abgleich mit der Fehlerbehandlung der Linux-Treiber (6.12, nur gelesen).
+Vorher blieb eine Karte, deren Sender einmal stand, bis zum Neustart des
+Rechners tot.
+
+- `tx_stuck()` in `drivers/netlib.h` (vor dem Einbinden `NET_WATCH`
+  definieren): Sind die Sendepuffer 3 Sekunden lang voll, obwohl gesendet
+  werden soll, richtet der Treiber die Karte neu ein. Der 1., 2., 4. …
+  Neustart steht im DMESG. Was in den Puffern lag, geht verloren; TCP holt
+  es nach. Gilt für RTL8139, E100, NE2000, PCNET/PCNETISA, E1000, TULIP,
+  EPIC, RHINE, DP83815, WD8003/3C503 und 3C509, nicht für VIONET. Der Neustart wartet auf den Takt, daher
+  nur bei einem Senden mit offenen Interrupts, sonst beim nächsten.
+- RTL8139: Nach einem abgebrochenen Rahmen (16 Kollisionen) steht der
+  Sender, bis CLRABT in TCR gesetzt wird. Das fehlte.
+- Kommt der PCI-Bus beim Senden nicht nach (Unterlauf), beginnen DP83815
+  und RHINE künftig später; EPIC holt dann erst den ganzen Rahmen. TULIP
+  arbeitet ohnehin so.
+- DP83815 (bis DP83816 A4): Bei 100 Mbit an kurzem Kabel kann sich der
+  Entzerrer falsch einstellen, erkennbar an vielen Prüfsummenfehlern. Der
+  Treiber sieht jede Sekunde nach und setzt dann den Wert, den National
+  dafür nennt. Hat sich das PHY von selbst zurückgesetzt, richtet er die
+  Karte neu ein. Antwortet das PHY auf die Einstellung nicht, bleibt alles
+  wie vorher.
+- 82557 (Revision bis 3): alle zwei Sekunden ein leerer Multicast-Befehl,
+  der Empfänger kann sich sonst festfahren.
+- RHINE: Reset wird ab VT6102 erzwungen, wenn er hängt; der VT86C100A
+  bekommt danach zwei Takte Ruhe vor dem Lesen des EEPROM.
+
+Geprüft in QEMU mit einem Testbau, der die Karte bei jedem 40. Senden neu
+einrichtet (RTL8139, i82557B, Tulip, NE2000-PCI, PCnet, E1000): WGET von
+3 MB, Datei jedes Mal gleich. In
+86Box (P3B-F) ebenso DP83815, EPIC und VT6102 mit je zwei Neustarts.
+Nur nach Datenblatt bzw. Linux und nicht geprüft: Unterlauf, Entzerrer und
+Neustart nach einem echten Hänger, WD8003, 3C503 und 3C509.
+
 ### DP83815.SYS (09.12.2026)
 
 National Semiconductor DP83815/DP83816 „MacPhyter“ (PCI 100Bh:0020h) –
@@ -504,7 +540,8 @@ Netgear FA311/FA312 und viele Boards. `drivers/dp83815.c`, Diskette 4
   4; der Chip lädt sie aus dem EEPROM), RFCR mit RFEN/AAB/AAM/APM (alle
   Mehrfachen, `NF_ALLMULTI`), AAU für Promiscuous. Verbindung, Tempo und
   Duplex aus CFG. PCI-Energiezustand D0 und CLKRUN (PME) beim Start.
-- Die PHY-Nacharbeiten aus den Errata echter DP83815 (Revision C) fehlen.
+- PHY nach Datenblatt eingestellt und, seit 6.9, bei 100 Mbit an kurzem
+  Kabel nachgebessert (siehe „Wenn eine Karte nicht mehr sendet“).
 - Schalter `/NOIRQ`, `/PROMISC`; `DEVLOAD /U` schaltet Senden/Empfang ab.
 - Nachschlagewerk: National-Datenblatt DP83815; Nachbildung in 86Box nur
   gelesen. QEMU kennt die Karte nicht.

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/scsierr.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "SCSI: Einheit "
+msgstr "SCSI: unit "
+
+msgid " hat Sektor "
+msgstr " fixed sect "
+
+msgid "h selbst berichtigt (ASC "
+msgstr "h by itself (ASC "

@@ -39,6 +39,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#include "scsierr.h"
 
 /* 5380-Register (ab Basis+8 beim T130B) */
 #define R_CSD   0                       /* lesen: Daten auf dem Bus     */
@@ -59,6 +60,7 @@
 #define ICR_ATN   0x02
 #define ICR_DBUS  0x01                  /* Daten auf den Bus legen      */
 #define MR_ARB    0x01
+#define MR_PAR    0x20                  /* Paritaet pruefen             */
 #define MR_DMA    0x02
 #define MR_MBSY   0x04                  /* BSY ueberwachen              */
 #define R_SDS     5                     /* schreiben: DMA senden starten */
@@ -80,6 +82,7 @@
 #define CS_BSY    0x40
 #define CS_REQ    0x20
 #define CS_SEL    0x02
+#define BSR_PERR  0x20                  /* Paritaetsfehler, bis R_RPI   */
 #define BSR_PHSM  0x08                  /* Phase passt                  */
 
 /* Phasen (MSG C/D I/O, wie TCR Bit 2..0) */
@@ -100,6 +103,8 @@ static unsigned rbuf;                   /* Puffer (Port bzw. Stelle)    */
 static unsigned char rsh;               /* Registerabstand (T128: 5)    */
 static unsigned bsize;                  /* Block: 128, T128 512 Byte    */
 static unsigned mseg;                   /* Fenster (Segment)            */
+static unsigned char mr = MR_PAR;       /* Grundwert, /NOPAR: 0         */
+static unsigned char perr;              /* Paritaetsfehler im Befehl    */
 static unsigned char blockmode;         /* 53C400-Puffer benutzen       */
 static unsigned char target[DRV_MAXUNITS];
 static unsigned bsz[DRV_MAXUNITS];
@@ -282,7 +287,7 @@ static int block_xfer(int out, unsigned sel, unsigned off, unsigned len)
        DMA-Betrieb und starten, dann Richtung und Blockzaehler - der 53C400
        beginnt beim Laden des Zaehlers. Busueberwachung: faellt BSY weg,
        endet der Blockbetrieb von selbst (sonst bleibt der Chip haengen) */
-    OUT(R_MR, MR_DMA | MR_MBSY);
+    OUT(R_MR, mr | MR_DMA | MR_MBSY);
     if (out) {
         OUT(R_ICR, ICR_DBUS);
         OUT(R_SDS, 0);
@@ -307,12 +312,14 @@ static int block_xfer(int out, unsigned sel, unsigned off, unsigned len)
     if (c4_wait(C4_5380, C4_5380, 300))
         goto fail;
 done:
-    OUT(R_MR, 0);
+    if (IN(R_BSR) & BSR_PERR)
+        perr = 1;
+    OUT(R_MR, mr);
     OUT(R_ICR, 0);
     IN(R_RPI);
     return 0;
 fail:
-    OUT(R_MR, 0);
+    OUT(R_MR, mr);
     wr(base + C4_CTL, T128 ? T1_CLR : 0);
     if (T128)
         wr(base + C4_CTL, 0);
@@ -360,17 +367,17 @@ static int select(unsigned id)
         return -1;                      /* Bus bleibt belegt            */
     OUT(R_TCR, 0);
     OUT(R_ODR, 1 << HOST_ID);
-    OUT(R_MR, MR_ARB);
+    OUT(R_MR, mr | MR_ARB);
     for (i = 0; i < 10000 && !(IN(R_ICR) & ICR_AIP); i++)
         ;
     if (!(IN(R_ICR) & ICR_AIP) || (IN(R_ICR) & ICR_LA)) {
-        OUT(R_MR, 0);
+        OUT(R_MR, mr);
         return -1;
     }
     OUT(R_ICR, ICR_SEL);                /* gewonnen                     */
     OUT(R_ODR, (1 << HOST_ID) | (1 << id));
     OUT(R_ICR, ICR_SEL | ICR_BSY | ICR_DBUS);
-    OUT(R_MR, 0);
+    OUT(R_MR, mr);
     OUT(R_ICR, ICR_SEL | ICR_DBUS);     /* BSY los: Ziel waehlen        */
     if (wait_bus(CS_BSY, CS_BSY, 25)) { /* 250 ms                       */
         OUT(R_ICR, 0);
@@ -384,12 +391,18 @@ static int select(unsigned id)
 #define SCSI_NODEV  1
 #define SCSI_CHECK  2
 #define SCSI_FAIL   3
+#define SCSI_BUSY   4                   /* gleich noch einmal versuchen   */
+#define SCSI_RC(s)  ((s) == 0 ? SCSI_OK : (s) == 2 ? SCSI_CHECK : \
+                     (s) == 8 || (s) == 0x28 ? SCSI_BUSY : SCSI_FAIL)
+#define SCSI_FULL(op) ((op) == 0x28 || (op) == 0x2A)    /* wie chip/scsi.h */
 
 /* Hoechstdauer der Datenphase von READ CD ohne Blockbetrieb (Takte, 0 =
    keine): 86Box laesst bei allen Befehlen ausser READ/WRITE jedes Byte so
    lange dauern wie den ganzen Befehl - Minuten je Aufruf */
 static unsigned dlimit;
 static unsigned char dlate;             /* 1 = daran gescheitert          */
+
+static unsigned scsi_tmo = 1000;        /* Frist je Phase               */
 
 /* SCSI-Befehl cdb[0..cdblen) mit len Bytes Daten bei sel:off */
 static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
@@ -399,12 +412,14 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
     unsigned ci = 0, di = 0, ph, t0 = 0;
     int c, status = -1, rc;
 
+    perr = 0;
+    IN(R_RPI);
     rc = select(id);
     if (rc)
         return rc > 0 ? SCSI_NODEV : SCSI_FAIL;
     for (;;) {
         /* auf REQ warten (lange: Platte sucht); Bus frei = Ende */
-        if (wait_bus(CS_REQ | CS_BSY, CS_REQ | CS_BSY, 1000)) {
+        if (wait_bus(CS_REQ | CS_BSY, CS_REQ | CS_BSY, scsi_tmo)) {
             if (!(IN(R_CSBS) & CS_BSY))
                 break;
             OUT(R_ICR, ICR_RST);        /* haengt: Bus zuruecksetzen    */
@@ -462,7 +477,7 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
             if (c == 0) {
                 OUT(R_TCR, 0);
                 wait_bus(CS_BSY, 0, 25);
-                return status == 0 ? SCSI_OK : status == 2 ? SCSI_CHECK : SCSI_FAIL;
+                break;
             }
             break;
         case PH_MSGOUT:
@@ -471,12 +486,16 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
         default:
             c = -1;
         }
-        if (c < 0)
+        if (c < 0 || (ph == PH_MSGIN && c == 0))
             break;
     }
+    if (IN(R_BSR) & BSR_PERR)           /* Kabel, Abschluss: wiederholen */
+        perr = 1;
     OUT(R_TCR, 0);
     OUT(R_ICR, 0);
-    return status == 0 ? SCSI_OK : status == 2 ? SCSI_CHECK : SCSI_FAIL;
+    if (perr || (status == 0 && di < len && SCSI_FULL(cdb[0])))
+        return SCSI_FAIL;               /* oder es fehlen Daten         */
+    return SCSI_RC(status);
 }
 
 static void cdb6(unsigned char op, unsigned char alloc)
@@ -563,6 +582,8 @@ static void init(void)
     OUT(R_TCR, 0);
     IN(R_RPI);
     blockmode = !has_opt(r->args, "/PIO");
+    if (has_opt(r->args, "/NOPAR"))
+        mr = 0;
     wr(base + C4_CTL, 0);               /* 53C400: schreiben, kein IRQ  */
     if (IN(R_CSBS) & CS_BSY) {          /* BIOS liess ein Geraet haengen */
         OUT(R_ICR, ICR_RST);
@@ -661,7 +682,7 @@ static void xfer(int write)
     struct drv_req __far *r = REQ;
     unsigned long l = r->lba;
     unsigned n = write || r->count == 0 ? 1 : r->count;
-    int tries, rc, spin = 0;
+    int tries, rc = 0, spin = 0, busy = 0;
     unsigned sk;
 
     if (r->unit >= nunits) {
@@ -685,16 +706,27 @@ static void xfer(int write)
         cdb[7] = 0;
         cdb[8] = (unsigned char)n;
         cdb[9] = 0;
+        scsi_tmo = SE_TMO(r->unit);
         rc = scsi(target[r->unit], 10, r->buf_sel, r->buf_off, n * bsz[r->unit]);
+        scsi_tmo = 1000;
+        if (rc == SCSI_BUSY && se_busy(busy++)) {
+            tries--;
+            continue;
+        }
         if (rc == SCSI_OK) {
+            se_slow[r->unit] = 0;
             r->status = DRV_OK;
             return;
         }
         /* CD: keine drin (2/3Ah, beim zweiten Mal - nach einem Wechsel
            meldet manches Laufwerk das einmal); laeuft an (2/04h): warten */
-        sk = 0;
+        sk = rc == SCSI_CHECK ? req_sense(target[r->unit]) : 0;
+        if ((sk >> 8) == 1) {
+            se_recov(r->unit, sk, l);
+            r->status = DRV_OK;
+            return;
+        }
         if (rc == SCSI_CHECK && rem[r->unit]) {     /* Wechselplatte    */
-            sk = req_sense(target[r->unit]);
             chg[r->unit] = 1;
             if ((sk >> 8) == 6) {                   /* gewechselt       */
                 r->status = DRV_ERR_CHANGED;
@@ -706,7 +738,6 @@ static void xfer(int write)
             }
         }
         if (rc == SCSI_CHECK && bsz[r->unit] != 512) {
-            sk = req_sense(target[r->unit]);
             if ((sk >> 8) == 5)             /* Audiospur (5/64h): kein  */
                 break;                      /* Fehler des Laufwerks     */
             if (sk == 0x23A && tries > 0) {
@@ -724,6 +755,8 @@ static void xfer(int write)
         if (!(rc == SCSI_CHECK && bsz[r->unit] != 512 && (tries == 0 || sk == 0x23A)))
             report(write, r->unit, l, rc, tries);
     }
+    if (rc == SCSI_FAIL)
+        se_slow[r->unit] = 1;
     r->status = DRV_ERR_IO;
 }
 
@@ -824,7 +857,7 @@ static void media(void)
     r->status = DRV_OK;
 }
 
-#define SYNC_RUN(u)   scsi(target[u], 10, r->buf_sel, r->buf_off, 0)
+#define SYNC_RUN(u)   (scsi_tmo = SE_FLUSH, scsi(target[u], 10, r->buf_sel, r->buf_off, 0))
 #define SYNC_CHECK    SCSI_CHECK
 #define SYNC_SENSE(u) req_sense(target[u])
 #include "scsisync.h"
@@ -851,6 +884,7 @@ void strategy(void)
         break;
     case DRV_FLUSH:
         sync_units(r);
+        scsi_tmo = 1000;
         break;
     case DRV_MEDIA:
         media();

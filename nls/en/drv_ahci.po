@@ -42,3 +42,6 @@ msgstr "AHCI (SATA)"
 
 msgid ") an "
 msgstr ") at "
+
+msgid "AHCI.SYS: Laufwerk antwortet nicht, Verbindung neu aufgebaut\n"
+msgstr "AHCI.SYS: drive not responding, link re-established\n"

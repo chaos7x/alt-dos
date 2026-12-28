@@ -122,6 +122,11 @@ struct usb_req {
 #define UD_RELEASE      8           /* arg = Geraet: Klassentreiber gibt es
                                        ab (CL_DETACH kommt nicht mehr)    */
 #define UD_INFO         9           /* arg = Geraet, p = usb_dev -> AX = 0 */
+#define UD_RESET        10          /* arg = Geraet: Anschluss zuruecksetzen
+                                       und dasselbe Geraet neu einrichten
+                                       (Adresse, Konfiguration); die Kennung
+                                       bleibt -> AX = 0, sonst ist es weg
+                                       (Aufgabe, darf schlafen; seit 6.9) */
 
 struct usb_hcreg {                  /* UD_HCREG                           */
     unsigned short version, size;

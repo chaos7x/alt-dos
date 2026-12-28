@@ -22,3 +22,6 @@ msgstr "  BUSLOGIC.SYS: card has no 32-bit mailboxes (use AHA154X.SYS)\n"
 
 msgid " an "
 msgstr " at "
+
+msgid "  BUSLOGIC.SYS: BT-445S mit Firmware vor 3.37 verfälscht Daten über 16 MB:\n  Karten-BIOS abschalten oder AHA154X.SYS nehmen\n"
+msgstr "  BUSLOGIC.SYS: BT-445S firmware before 3.37 corrupts data over 16 MB:\n  disable card BIOS or use AHA154X.SYS\n"

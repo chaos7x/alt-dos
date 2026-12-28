@@ -823,6 +823,60 @@ static unsigned scan_wait(void)
     return n;
 }
 
+/* Haengt ein Geraet: Anschluss zuruecksetzen, Adresse und Konfiguration
+   wie vorher, die Kennung bleibt. Nur aus einer Aufgabe, nicht fuer Hubs.
+   Ist es danach nicht dasselbe, wird es abgemeldet und neu gesucht */
+static unsigned port_reset(unsigned s)
+{
+    struct dev *d = &dv[s];
+    unsigned char __far *b = D(O_DESC);
+    unsigned pi = d->pi, a = d->addr, st, t0, sp;
+    char *p;
+
+    if (busy || d->hubix != 0xFF)
+        return 1;
+    busy = 1;                           /* Nachlauf fasst nichts an       */
+    p = scat(line, "  USB: Ger\x84t antwortet nicht, Reset an ");
+    p = pname(p, pi);
+    scat(p, "\n");
+    say();
+    pop(pi, PO_RESET);
+    t0 = ticks();
+    do {
+        delay(2);
+        st = pstat(pi);
+    } while ((st == 0xFFFF || (st & UP_RESET)) && (unsigned)(ticks() - t0) < 50);
+    delay(2);                           /* Erholung 10 ms                 */
+    sp = (st & UP_HIGH) ? USB_HIGH : (st & UP_LOW) ? USB_LOW : USB_FULL;
+    if (st == 0xFFFF || (st & (UP_CONN | UP_ENABLE | UP_RESET | UP_OTHER)) != (UP_CONN | UP_ENABLE) ||
+        sp != d->speed)
+        goto gone;
+    if (st & UP_CHG)
+        pop(pi, PO_CLRCHG);
+    d->addr = 0;
+    st = ctrl(s, 0x00, 5, a, 0, 0, O_DESC);
+    d->addr = (unsigned char)a;
+    if ((int)st < 0)
+        goto gone;
+    delay(2);
+    if (ctrl(s, 0x80, 6, 0x0100, 0, 18, O_DESC) < 18 ||
+        (b[8] | (b[9] << 8)) != d->vid || (b[10] | (b[11] << 8)) != d->pid ||
+        (b[12] | (b[13] << 8)) != d->rel || ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
+        goto gone;
+    busy = 0;
+    return 0;
+gone:
+    if (dv[s].used)
+        detach(s);
+    pop(pi, PO_DISABLE);
+    pt[pi].st = P_EMPTY;
+    pt[pi].dev = 0;
+    pt[pi].tries = 0;
+    busy = 0;
+    scan_wait();
+    return 1;
+}
+
 /* Nachlauf (DH_POLL, jeder Takt, darf nicht schlafen) */
 static unsigned poll(void __far *p)
 {
@@ -942,6 +996,9 @@ static unsigned idc(void __far *p)
         pt[i].st = P_OFF;
         pt[i].dev = 0;
         return 0;
+    case UD_RESET:
+        s = slot_of(c->arg);
+        return s ? port_reset(s) : 1;
     case UD_RELEASE:
         s = slot_of(c->arg);
         if (!s)

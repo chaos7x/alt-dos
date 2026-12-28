@@ -23,6 +23,14 @@
 #define SCSI_NODEV  1                   /* niemand antwortet auf die Auswahl */
 #define SCSI_CHECK  2                   /* Check Condition                */
 #define SCSI_FAIL   3
+#define SCSI_BUSY   4                   /* gleich noch einmal versuchen   */
+
+/* SCSI-Status -> SCSI_*: 08h BUSY, 28h QUEUE FULL */
+#define SCSI_RC(s)  ((s) == 0 ? SCSI_OK : (s) == 2 ? SCSI_CHECK : \
+                     (s) == 8 || (s) == 0x28 ? SCSI_BUSY : SCSI_FAIL)
+/* READ(10)/WRITE(10): da muessen alle Daten kommen. Andere Befehle
+   (INQUIRY, MODE SENSE) duerfen kuerzer antworten */
+#define SCSI_FULL(op) ((op) == 0x28 || (op) == 0x2A)
 
 #define SCSI_NONE   0                   /* dir                            */
 #define SCSI_IN     1                   /* vom Geraet                     */
