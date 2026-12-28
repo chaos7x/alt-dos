@@ -1926,6 +1926,16 @@ verdrängt die anderen (`timer_due`), FD_READ erst aus der Hauptschleife
 (`TX_LOW`, net/tcp.h und sock.h), DIB-Abschnitte immer ganz abgeglichen
 (`ds_in`, gui/gdi.c), GetDriveType für CDs 3 statt 4 (gui/user2.c). Reiner
 C-Code ohne 386-Befehle, auf 5.x nicht gebaut. Der Win32s-Teil bleibt weg.
+(296) offen – weitere Funde mit Visual C++ 1.5 (main 2c8096fb, 7e0118c7,
+28552aeb, 35d14ed3). Am Quelltext geprüft, auf 5.x genauso enthalten: Endet
+ein Programm hart, bleiben die Plätze seiner MDI-Clients, Dialoge, Listen,
+Kombinations- und Textfelder belegt (`user_task_end` in gui/user.c, neu
+`mdi_gone`/`dlg_gone`/`cb_gone`/`ed_gone`); Programmpfade mit `/` gehen
+unverändert an das Programm (`WinExec` und `full_path` in gui/krnl.c,
+gui/main.c; aus 7e0118c7 nur dieser Teil, der Rest ist Win32s); eine mit
+`FAPI_DUP` kopierte Pipe schließt schon mit der ersten Kopie (kernel.c,
+`of_twin`); CMD ersetzt `%NAME%` an der Eingabezeile nicht (`expand` in
+apps/task_cmd.c). Reiner C-Code ohne 386-Befehle, auf 5.x nicht gebaut.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
