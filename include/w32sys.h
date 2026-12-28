@@ -89,6 +89,40 @@ struct w32obj { unsigned long type, sig, cnt, max; char name[128]; };
 #define W32O_REL        5               /* Mutex, Semaphore (b = Anzahl) ->
                                            voriger Stand, FFFFFFFFh Fehler */
 
+/* Pipes und Textprogramme (gui/w32pipe.c): SysPipe(Auftrag, a, b) */
+#define W32P_MAKE       0               /* -> Leseende | Schreibende << 16,
+                                           0 = Fehler                     */
+#define W32P_PEEK       1               /* a = Ende -> Bytes, | 10000h die
+                                           andere Seite ist offen,
+                                           FFFFFFFFh Fehler               */
+#define W32P_READ       2               /* a = Ende, b = hoechstens -> Bytes
+                                           bei P0; vorher PEEK            */
+#define W32P_WRITE      3               /* a = Ende, b = Bytes bei P0 (bis
+                                           800h) -> geschrieben, FFFFFFFFh
+                                           andere Seite zu                */
+#define W32P_CLOSE      4
+#define W32P_DUP        5               /* -> neues Ende, 0 = Fehler      */
+#define W32P_RUN        6               /* a = Eingabe | Ausgabe << 16, b =
+                                           Fehlerausgabe (Handles, 0 =
+                                           keines); Befehlszeile bei P0,
+                                           Umgebung bei P0 + 400h (ANSI)
+                                           -> 10000h | Nummer, 0 = kein
+                                           Textprogramm, sonst Fehler     */
+#define W32P_RC         7               /* a = Nummer -> Rueckgabewert,
+                                           FFFFFFFFh laeuft noch          */
+#define W32P_INH        8               /* beim Start zuerst a = 3: Umgebung
+                                           (ANSI) nach P0, dahinter vererbte
+                                           Griffe zu je 4 Worten -> Laenge,
+                                           0 = nichts geerbt; dann a = 0-2:
+                                           Handle | W32PH_* << 16, 0 keines */
+#define W32P_OLD        9               /* a = hInstance eines beendeten
+                                           Win32-Programms -> Rueckgabewert */
+#define W32P_KILL       10              /* a = Nummer (b = 1) oder hInstance
+                                           (b = 0) beenden -> 1 = ging    */
+#define W32PH_FILE      1
+#define W32PH_RD        2
+#define W32PH_WR        3
+
 struct w32find { unsigned long fn, nargs; };
 
 /* Universal Thunk (win32/k32ut.c, gui/w32ut.c): lib und fn vorn schreibt
@@ -151,6 +185,6 @@ struct w32info {                        /* SysInfo -> Puffer              */
                                          Dateinamen bei W32E_IO, 0 = Win32s
    SysUtReg(struct w32ut *)              16-Bit-DLL laden, 0 = Fehler
    SysUtCall(struct w32ut *), SysUtFree(DLL)
-   SysThr, SysObj                        oben
+   SysThr, SysObj, SysPipe               oben
    SysLog(Text)                          GUI.LOG                          */
 #endif

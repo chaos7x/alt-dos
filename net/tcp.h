@@ -786,7 +786,9 @@ static unsigned tcp_send(int k, unsigned usel, unsigned buf, unsigned len)
         if (s->finq || (s->flags & SF_NOWR))
             return done ? done : FAPI_ERR_RESET;
         n = BLK - s->tq;
-        if (!n) {
+        /* nicht blockierend: kurze Stuecke ganz oder gar nicht. Programme
+           fuer Windows rechnen nicht mit einem halben Satz (Monopoly) */
+        if (!n || ((s->flags & SF_NB) && !done && len <= TX_LOW && n < len)) {
             if (s->flags & SF_NB)
                 return done ? done : FAPI_ERR_AGAIN;
             cli();

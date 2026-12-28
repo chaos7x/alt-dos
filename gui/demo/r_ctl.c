@@ -452,6 +452,57 @@ static void od_run(LPCSTR nm, DWORD st)
     DestroyWindow(l);
     DestroyWindow(e);
 }
+/* Rand der Liste: Lage, Stil und Arbeitsbereich nach dem Anlegen und nach
+   dem Fuellen (Bildlaufleiste kommt und geht). Der Objektinspektor von
+   Delphi 1.0 richtet seine Spalten danach */
+static void lrand(HWND h, LPCSTR n)
+{
+    RECT r, c;
+    POINT p;
+    char t[80];
+    p.x = p.y = 0;
+    ClientToScreen(P, &p);
+    GetWindowRect(h, &r);
+    GetClientRect(h, &c);
+    wsprintf(t, "%08lX %d,%d %dx%d C%dx%d", GetWindowLong(h, GWL_STYLE), r.left - p.x,
+             r.top - p.y, r.right - r.left, r.bottom - r.top, c.right, c.bottom);
+    p.x = p.y = 0;
+    ClientToScreen(h, &p);
+    wsprintf(t + lstrlen(t), " +%d,%d", p.x - r.left, p.y - r.top);
+    lg_raw(n, t);
+}
+static void t_lrand(void)
+{
+    static const struct { LPCSTR n; DWORD st; } f[] = {
+        { "leer", 0 },
+        { "Rand", WS_BORDER },
+        { "Senk", WS_VSCROLL },
+        { "RandSenk", WS_BORDER | WS_VSCROLL },
+        { "RandWaag", WS_BORDER | WS_HSCROLL },
+        { "Fest", WS_BORDER | WS_VSCROLL | LBS_DISABLENOSCROLL },
+    };
+    static const int g[] = { 0, 60 };
+    char k[40];
+    HWND h;
+    int i, j, n;
+    lg_group("USER.Ctl.ListRand");
+    for (i = 0; i < sizeof(f) / sizeof(f[0]); i++)
+        for (j = 0; j < 2; j++) {
+            h = CreateWindow("LISTBOX", "", WS_CHILD | WS_VISIBLE | LBS_NOINTEGRALHEIGHT | f[i].st,
+                             20, 30, g[j], g[j], P, (HMENU)7, inst, NULL);
+            wsprintf(k, "%s.%d", f[i].n, g[j]);
+            lrand(h, k);
+            SetWindowPos(h, 0, 25, 35, 80, 70, SWP_NOZORDER);
+            wsprintf(k, "%s.%d.Pos", f[i].n, g[j]);
+            lrand(h, k);
+            for (n = 0; n < 12; n++)
+                SendMessage(h, LB_ADDSTRING, 0, (LPARAM)(LPSTR)"x");
+            wsprintf(k, "%s.%d.voll", f[i].n, g[j]);
+            lrand(h, k);
+            DestroyWindow(h);
+        }
+}
+
 static void t_odlist(void)
 {
     od_run("Einzel", 0);
@@ -834,6 +885,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_color();
     t_bar();
     t_odlist();
+    t_lrand();
     DestroyWindow(P);
     lg_close();
     return 0;

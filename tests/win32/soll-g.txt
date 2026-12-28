@@ -186,6 +186,7 @@ dib.gross = 84
 dib.kopf = 20 16 8 0 320
 dib.programm = 0 0 15 15 16 8D5AB562
 dib.gdi = 10 0
+dib.wechsel = 1101001010
 dib.farben = 2
 dib.farbe0 = 255 255 255
 dib.setzen = 1

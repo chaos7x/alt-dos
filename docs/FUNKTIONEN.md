@@ -245,7 +245,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `DIALOGEX`/`MENUEX` sein. Prüfprogramme `\DEMO\W32TEST.EXE`,
   `W32KTEST.EXE`, `W32UTEST.EXE`, `W32CTEST.EXE`, `W32VTEST.EXE`,
   `W32LTEST.EXE`, `W32OTEST.EXE`, `W32NTEST.EXE`, `W32RTEST.EXE`,
-  `W32ATEST.EXE`, `W32GTEST.EXE` und `W32TTEST.EXE` (`docs/WIN32S.md`)
+  `W32ATEST.EXE`, `W32GTEST.EXE`, `W32TTEST.EXE` und `W32PTEST.EXE`
+  (`docs/WIN32S.md`). Pipes, Textprogramme mit umgelenkter Ausgabe und
+  vererbte Handles gehen seit 28.12.2026; damit übersetzt Visual C++ 1.5
+  mit „Build“ direkt in der Oberfläche
 - Dateidialoge zeigen wie Windows 3.1 den Weg zum aktuellen Verzeichnis als
   Ordnerbaum mit Symbolen, auch Laufwerke haben Symbole (`docs/GUI-WIN16.md`
   „Ordnerbaum und Symbole“)

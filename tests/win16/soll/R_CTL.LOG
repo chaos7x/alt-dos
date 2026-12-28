@@ -554,4 +554,40 @@ USER.Ctl.Owner.Erweitert.Ende.rollt f2:1 f8:10 f8:0 a0:0 a1:0 a2:0 a3:0 g5:0 g6:
 USER.Ctl.Owner.Erweitert.Ende.rollt.nach -
 USER.Ctl.Owner.Erweitert.FokusWeg f8:1 310/5 311/256
 USER.Ctl.Owner.Erweitert.FokusWeg.nach -
+USER.Ctl.ListRand.leer.0 50000100 19,29 2x2 C2x2 +0,0
+USER.Ctl.ListRand.leer.0.Pos 50000100 25,35 80x70 C80x70 +0,0
+USER.Ctl.ListRand.leer.0.voll 50000100 25,35 80x70 C80x70 +0,0
+USER.Ctl.ListRand.leer.60 50000100 19,29 62x62 C62x62 +0,0
+USER.Ctl.ListRand.leer.60.Pos 50000100 25,35 80x70 C80x70 +0,0
+USER.Ctl.ListRand.leer.60.voll 50000100 25,35 80x70 C80x70 +0,0
+USER.Ctl.ListRand.Rand.0 50800100 19,29 2x2 C0x0 +1,1
+USER.Ctl.ListRand.Rand.0.Pos 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.Rand.0.voll 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.Rand.60 50800100 19,29 62x62 C60x60 +1,1
+USER.Ctl.ListRand.Rand.60.Pos 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.Rand.60.voll 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.Senk.0 50000100 19,29 2x2 C2x2 +0,0
+USER.Ctl.ListRand.Senk.0.Pos 50000100 25,35 80x70 C80x70 +0,0
+USER.Ctl.ListRand.Senk.0.voll 50200100 25,35 80x70 C63x70 +0,0
+USER.Ctl.ListRand.Senk.60 50000100 19,29 62x62 C62x62 +0,0
+USER.Ctl.ListRand.Senk.60.Pos 50000100 25,35 80x70 C80x70 +0,0
+USER.Ctl.ListRand.Senk.60.voll 50200100 25,35 80x70 C63x70 +0,0
+USER.Ctl.ListRand.RandSenk.0 50800100 19,29 2x2 C0x0 +1,1
+USER.Ctl.ListRand.RandSenk.0.Pos 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.RandSenk.0.voll 50A00100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.RandSenk.60 50800100 19,29 62x62 C60x60 +1,1
+USER.Ctl.ListRand.RandSenk.60.Pos 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.RandSenk.60.voll 50A00100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.RandWaag.0 50800100 19,29 2x2 C0x0 +1,1
+USER.Ctl.ListRand.RandWaag.0.Pos 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.RandWaag.0.voll 50A00100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.RandWaag.60 50800100 19,29 62x62 C60x60 +1,1
+USER.Ctl.ListRand.RandWaag.60.Pos 50800100 25,35 80x70 C78x68 +1,1
+USER.Ctl.ListRand.RandWaag.60.voll 50A00100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.Fest.0 50A01100 19,29 2x2 C0x0 +1,1
+USER.Ctl.ListRand.Fest.0.Pos 50A01100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.Fest.0.voll 50A01100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.Fest.60 50A01100 19,29 62x62 C44x60 +1,1
+USER.Ctl.ListRand.Fest.60.Pos 50A01100 25,35 80x70 C62x68 +1,1
+USER.Ctl.ListRand.Fest.60.voll 50A01100 25,35 80x70 C62x68 +1,1
 # Ende

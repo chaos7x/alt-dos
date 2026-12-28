@@ -1387,7 +1387,15 @@ WORD win_flags(void)
     return wf_val;
 }
 
-DWORD API GetWinFlags(void) { return win_flags(); }
+/* Die Visual Workbench (Visual C++ 1.x) uebersetzt unter Windows ueber einen
+   VxD (MMD.386), unter NT ueber WINTEE32.EXE mit Pipes. Den zweiten Weg gibt
+   es hier (docs/WIN32S.md), also sieht nur sie WF_WINNT */
+static int is_msvc(void)
+{
+    static const char __far n[] = "MSVC";
+    return cur_task >= 0 && !fstricmp(wt[cur_task].name, n);
+}
+DWORD API GetWinFlags(void) { return win_flags() | (is_msvc() ? 0x4000 : 0); }
 
 #pragma code_seg("krnl16_TEXT", "W16CODE")
 /* wie Windows (Wine LockSegment16): -1 = Datensegment des Aufrufers */
@@ -2194,7 +2202,7 @@ void f_mkdir(LPCSTR p)
 void full_path(LPCSTR n, LPSTR out, WORD max)
 {
     WORD k = 0;
-    if (n[0] && n[1] == ':' && n[2] == '\\') {
+    if (n[0] && n[1] == ':' && (n[2] == '\\' || n[2] == '/')) {
         fstrncpy(out, n, max);
     } else {
         cd_sync();
@@ -2205,18 +2213,18 @@ void full_path(LPCSTR n, LPSTR out, WORD max)
             n += 2;
         } else
             DosQCurDir(of_cur);
-        if (n[0] == '\\')
+        if (n[0] == '\\' || n[0] == '/')
             of_cur[2] = 0;
         fstrncpy(out, of_cur, max);
         k = fstrlen(out);
-        if (n[0] && n[0] != '\\' && k > 3 && k < max - 1) {
+        if (n[0] && of_cur[2] && k > 3 && k < max - 1) {
             out[k++] = '\\';
             out[k] = 0;
         }
         fstrncpy(out + k, n, max - k);
     }
     for (k = 0; out[k]; k++)
-        out[k] = up(out[k]);
+        out[k] = out[k] == '/' ? '\\' : up(out[k]);
 }
 
 static void mod_base(LPCSTR p, char *buf, short n);
@@ -3609,8 +3617,11 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         cmd++;
     for (a = cmd; *a && *a != ' ' && i < FAPI_PATHLEN - 5; a++) {
         if (*a == '.') dot = 1;
-        if (*a == '\\') dot = 0;
-        we_path[i++] = *a;
+        we_path[i] = *a;
+        if (*a == '/')                  /* GetModuleFileName meldet immer
+                                           \, Programme suchen es darin  */
+            we_path[i] = '\\';
+        if (we_path[i++] == '\\') dot = 0;
     }
     if (!dot) {
         we_path[i++] = '.'; we_path[i++] = 'E'; we_path[i++] = 'X'; we_path[i++] = 'E';

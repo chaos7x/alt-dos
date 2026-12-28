@@ -696,7 +696,8 @@ einem anderen gesperrt oder beim Freigeben nicht so gesperrt.
 
 `27h` · ab 5.0 / 6.0 (`DosDup2`: `26h`)
 
-- `n = DosDup(h)`: zweites Handle auf dieselbe Datei.
+- `n = DosDup(h)`: zweites Handle auf dieselbe Datei. Bei Pipes und
+  Sockeln gilt das Ende erst als geschlossen, wenn die letzte Kopie zu ist.
 - `r = DosDup2(h, std)`: Standard-Handle `std` (0 bis 2) auf `h` umlenken,
   `h` FFFFh = zurück auf die Konsole.
 - `e = DosDupHandle(h, pnew)`: wie OS/2 (`fapios2.h`), `*pnew` FFFFh = neues

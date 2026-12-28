@@ -761,6 +761,19 @@ static void dibs(void)
     for (i = 0; b[15 * 20 + 10 + i] && i < 10; i++)
         ;
     val("dib.gdi = %d %d", i, b[14 * 20 + 10]);
+    SetRect(&r, 0, 0, 4, 1);            /* beide abwechselnd in einer Zeile */
+    FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
+    GdiFlush();
+    b[15 * 20 + 2] = 0;
+    b[15 * 20 + 8] = 1;
+    SetRect(&r, 6, 0, 7, 1);
+    FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
+    GdiFlush();
+    for (i = 0; i < 10; i++)
+        b[14 * 20 + i] = b[15 * 20 + i] ? '1' : '0';
+    b[14 * 20 + 10] = 0;
+    val("dib.wechsel = %s", b + 14 * 20);
+    ZeroMemory(b + 14 * 20, 11);
     val("dib.farben = %d", GetDIBColorTable(dc, 0, 2, q));
     val("dib.farbe0 = %d %d %d", q[0].rgbRed, q[0].rgbGreen, q[0].rgbBlue);
     q[0].rgbRed = q[0].rgbGreen = q[0].rgbBlue = 0;

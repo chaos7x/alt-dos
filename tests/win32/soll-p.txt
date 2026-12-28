@@ -1,0 +1,87 @@
+CreatePipe 1
+Art 3 3
+Schreiben 1 5
+Peek 1 5
+Lesen 1 3 Hal
+Rest 1 2 lo
+falsches Ende 0 5
+Kopie 1
+ueber die Kopie 1 2
+nach dem Schliessen 1 2
+Ende 0 0 109
+niemand liest 0
+Thread schreibt 20000, gelesen 20000, falsch 0
+--- C:\W32PT.BAT eins: 1
+Text eins 50% gesetzt||
+Warten 0
+Rueckgabewert 3
+--- C:\W32PT.BAT zwei: 1
+Text zwei 50% gesetzt||
+Warten 0
+Rueckgabewert 3
+--- C:\CMD.EXE /C ECHO %W32PT%: 1
+%W32PT%|
+Warten 0
+Rueckgabewert 0
+--- C:\DOS\SORT.EXE: 1
+drei||eins||zwei||
+Warten 0
+Rueckgabewert 0
+--- C:\GIBTS\NICHT.EXE: 0
+Fehler 2
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\CMD.EXE /C ECHO nochmal: 1
+nochmal|
+Warten 0
+Rueckgabewert 0
+--- C:\DEMO\W32PCON.EXE 32: 1
+Kind: 50% gesetzt||Ereignis||Text Enkel 50% gesetzt||
+Warten 0
+Rueckgabewert 7
+Griff beim Warten zu: 0
+Abbruch 0: 1
+laeuft 258
+beenden 1
+Warten 0
+Rueckgabewert 255
+Abbruch 1: 1
+laeuft 258
+beenden 1
+Warten 0
+Rueckgabewert 255
+fertig

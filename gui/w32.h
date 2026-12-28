@@ -148,6 +148,8 @@ extern const struct w32imp __far w32_socktab[];
 /* w32thr.c: Threads, Warten, Objekte mit Namen */
 DWORD __far __cdecl w32_Thr(DWORD op, DWORD a, DWORD b);
 DWORD __far __cdecl w32_Obj(DWORD op, DWORD a, DWORD b);
+void w32_pipe_end(int t);                       /* w32pipe.c             */
+DWORD __far __cdecl w32_Pipe(DWORD op, DWORD a, DWORD b);
 void w32_obj_end(int t);                        /* Programm (oder Thread) */
 DWORD w32_wpost(HWND h, WORD m, DWORD w, DWORD l);      /* 32-Bit-wParam: */
 DWORD w32_wtake(HWND h, WORD m, WORD w, DWORD l, int del);      /* merken */
@@ -157,6 +159,7 @@ DWORD __far __cdecl w32_Ent(DWORD n0);
 DWORD __far __cdecl w32_CurDir(DWORD d);
 DWORD __far __cdecl w32_Vol(DWORD d);
 DWORD __far __cdecl w32_Exec(DWORD show);
+DWORD __far __cdecl w32_alive(DWORD h);        /* laeuft die Task mit hInstance h? */
 DWORD __far __cdecl w32_HInfo(DWORD h, DWORD set);
 
 /* w32ut.c: Universal Thunk */

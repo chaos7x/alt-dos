@@ -804,7 +804,10 @@ static unsigned long fx_pos;
    3 DOS (.COM, .BAT, MZ ohne NE/FX) - so bekommt der Win16-Lader nur
    NE-Dateien (vorher stand beim Start der DOS-Box "Laden abgebrochen:
    ...COMMAND.COM" im GUI.LOG) */
-BYTE fx_pe;                             /* fx_kind: Datei ist ein PE    */
+BYTE fx_pe;                             /* fx_kind: Datei ist ein PE; 2 = Text-
+                                           programm fuer Win32, dessen DOS-Teil
+                                           nur eine Meldung ist (dahinter waere
+                                           kein DOS-Extender Platz)      */
 int fx_kind(LPCSTR path)
 {
     WORD h, n;
@@ -829,9 +832,12 @@ int fx_kind(LPCSTR path)
                 k = DosRead(h, fx_buf, 48) == 48 &&
                     (fx_buf[0x26] == 1 || fx_buf[0x26] == 5) ? 3 : 0;
             else if (fx_buf[0] == 'P' && fx_buf[1] == 'E' && !fx_buf[2] &&
-                     DosRead(h, fx_buf, 64) == 64 && DosRead(h, fx_buf, 16) == 16 &&
-                     *(WORD *)(fx_buf + 12) == 2)
-                k = 0, fx_pe = 1;               /* Win32 (PE), Oberflaeche */
+                     DosRead(h, fx_buf, 64) == 64 && DosRead(h, fx_buf, 16) == 16) {
+                if (*(WORD *)(fx_buf + 12) == 2)
+                    k = 0, fx_pe = 1;           /* Win32 (PE), Oberflaeche */
+                else if (*(WORD *)(fx_buf + 12) == 3 && fx_pos <= 0x200)
+                    fx_pe = 2;
+            }
         }
     }
     DosClose(h);

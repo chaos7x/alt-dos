@@ -820,8 +820,40 @@ WORD API AnsiUpperBuff(LPSTR s, WORD n)
     return i;
 }
 
+/* ---- Zeitgeber (faellig: timer_due in user.c) ------------------------ */
+DWORD mm_ticks(void);                   /* 100 Hz, mmsystem.c             */
+WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc)
+{
+    short i, f = -1;
+    for (i = 0; i < NTIM; i++) {
+        if (utm[i].ms && utm[i].h == h && utm[i].id == id) { f = i; break; }
+        if (!utm[i].ms && f < 0) f = i;
+    }
+    if (f < 0) return 0;
+    if (ms < 10) ms = 10;
+    utm[f].h = h; utm[f].id = h ? id : (WORD)(f + 1); utm[f].ms = ms;
+    utm[f].task = cur_task; utm[f].proc = proc;
+    utm[f].due = mm_ticks() + TM_STEP(ms);
+    if (f >= tm_hi)
+        tm_hi = f + 1;
+    return utm[f].id ? utm[f].id : 1;
+}
+BOOL API KillTimer(HWND h, WORD id)
+{
+    short i;
+    for (i = 0; i < NTIM; i++)
+        if (utm[i].ms && utm[i].h == h && utm[i].id == id) {
+            utm[i].ms = 0;
+            while (tm_hi && !utm[tm_hi - 1].ms)
+                tm_hi--;
+            return 1;
+        }
+    return 0;
+}
+
 /* ---- KERNEL --------------------------------------------------------- */
-WORD API GetDriveType(WORD d)
+/* wie GetDriveType von Win32: 5 = CD-ROM (w32.c) */
+WORD drive_type(WORD d)
 {
     static struct fapi_fsinfo fi;
     WORD r;
@@ -835,9 +867,18 @@ WORD API GetDriveType(WORD d)
         return 0;
     if (fi.flags & FSI_REMOTE)
         return 4;                               /* DRIVE_REMOTE          */
+    if (fi.bsize == 2048)
+        return 5;                               /* DRIVE_CDROM           */
     if (d < 2 || (fi.flags & FSI_REMDISK))
         return 2;                               /* DRIVE_REMOVABLE       */
-    return 3;                                   /* DRIVE_FIXED (auch CD) */
+    return 3;                                   /* DRIVE_FIXED           */
+}
+/* Windows 3.1 kennt keine CDs: MSCDEX meldet sie als Netzlaufwerk, ob es
+   eine CD ist, sagt INT 2Fh AX=150Bh (krnl.c) */
+WORD API GetDriveType(WORD d)
+{
+    WORD r = drive_type(d);
+    return r == 5 ? 4 : r;
 }
 /* Task t in Sleep, WaitFor... (w32thr.c)? 0 schlaeft oder steht, 1 bereit,
    2 schlaeft nicht, 3 wartet auch auf Nachrichten */

@@ -201,7 +201,15 @@ gibt er selbst):
   auf dem Stapel, Menüname einer Klasse, Atomtabelle, Genauigkeit in
   `wsprintf`, Vorgabegröße von MDI-Kindern, Listen auf ganze Zeilen,
   Stilbits von Kind-Dialogen, eigener Rahmen, mehr als 8 Programmgruppen,
-  DPMI 000Dh.
+  DPMI 000Dh, dazu im Kernel: Schloss ein Programm eine von
+  mehreren `DosDup`-Kopien eines Pipe-Endes, galt das ganze Ende als zu.
+  Programmpfade mit `/` meldete `GetModuleFileName` ungewandelt.
+  **Kernel-Panik** durch ein DPMI-Programm, das mit einem freigegebenen
+  Selektor weiterläuft (CodeView 4, `docs/DOSBOX.md`). Plätze von MDI-
+  Clients, Dialogen, Listen und Textfeldern blieben nach einem harten
+  Programmende belegt.
+  Nur 6.8: „Build“ in der Oberfläche (`docs/WIN32S.md` „Pipes und
+  Textprogramme“).
 - WordStar 7.0D für DOS und WordStar für Windows 2.0 (27.12.2026,
   Disketten des Nutzers, nur `main`): Die DOS-Fassung lief ohne Änderung
   (`docs/DOSBOX.md`), in der Windows-Fassung ließ sich nichts tippen
@@ -214,7 +222,13 @@ gibt er selbst):
   „Delphi 1.0“). Behoben und am Quelltext auch in 6.7.1 enthalten, also
   Kandidaten für 6.7.2: Startcode von DLLs in der neuen Task, TOOLHELP
   (Moduldatenbank, Segmentnummer, Stapelablauf), PM_NOYIELD, ungerader
-  Stapelzeiger, Menü mit Alt allein und F10 aus Fenstern ohne Menü.
+  Stapelzeiger, Menü mit Alt allein und F10 aus Fenstern ohne Menü, höchstens
+  16 Listen und 12 Kombinationsfelder, Lage und Rand der Listenfelder.
+- Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
+  `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
+  Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für
+  6.7.2: Zeitgeber über 65.526 ms, Reihenfolge der Zeitgeber, FD_READ,
+  halbe Sätze bei `send`, GetDriveType für CDs, DIB-Abschnitte.
 - Visual Basic 4.0, 16 Bit (27.12.2026, CD des Nutzers, nur `main`):
   Setup, Entwicklungsumgebung, übersetzte Programme, alle 36 Beispiele,
   OLE-Automatisierung und Datenbank laufen (`docs/GUI-WIN16.md` „Visual

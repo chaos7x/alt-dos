@@ -823,7 +823,7 @@ nasm -f obj -DCPU386 -o $B/gui_gcrt.o gui/gcrt.asm
 nasm -f obj -DCPU386 -o $B/gui_w16gpa.o gui/w16gpa.asm
 # WIN32S.DLL (6.8, docs/WIN32S.md): ebenso mit W32CODE und W32_DATA, geladen
 # beim ersten 32-Bit-Programm
-W32FILES="w32 w32thr w32api w32res w32msg w32user w32gdi w32dlg w32tab w32mm w32ut w32dde w32ole w32sock w32file w32w95"
+W32FILES="w32 w32thr w32pipe w32api w32res w32msg w32user w32gdi w32dlg w32tab w32mm w32ut w32dde w32ole w32sock w32file w32w95"
 for f in $W32FILES; do
     wcc $GXFLAGS -nc=W32CODE -i=include -fo=$B/gui_$f.o gui/$f.c
 done
@@ -879,7 +879,7 @@ python3 tools/w16split.py split $B gui/win16.txt gui/win32s.txt || exit 1
 K32FLAGS="-q -bt=nt -mf -3s -s -zl -zls -zld -zp8 -os -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h"
 K32OBJ=$B/k32asm.o
 nasm -f obj -o $B/k32asm.o win32/k32asm.asm
-for f in str mem ldr file nls misc thr seh user ut lz w95 lazy; do
+for f in str mem ldr file nls misc pipe thr seh user ut lz w95 lazy; do
     wcc386 $K32FLAGS -fo=$B/k32$f.o win32/k32$f.c
     K32OBJ=$K32OBJ,$B/k32$f.o
 done
@@ -1026,6 +1026,16 @@ wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATC
     -fo=$B/w32ttest.o tests/win32/w32ttest.c
 wlink option quiet format windows nt runtime windows=3.10 name $B/w32ttest.exe \
       option stack=0x40000 file $B/w32ttest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib
+wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32ptest.o tests/win32/w32ptest.c
+wlink option quiet format windows nt runtime windows=3.10 name $B/w32ptest.exe \
+      option stack=0x40000 file $B/w32ptest.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
+      library clib3s.lib,math3s.lib,kernel32.lib,user32.lib
+wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -i=$WATCOM/h/nt -i=$WATCOM/h \
+    -fo=$B/w32pcon.o tests/win32/w32pcon.c
+wlink option quiet format windows nt runtime console=3.10 name $B/w32pcon.exe \
+      option stack=0x40000 file $B/w32pcon.o libpath $WATCOM/lib386 libpath $WATCOM/lib386/nt \
       library clib3s.lib,math3s.lib,kernel32.lib,user32.lib
 # W32GTEST.EXE: Menues, Regionen, Kurven, EMF (nur Platte, \DEMO)
 wcc386 -q -bt=nt -mf -3s -s -os -fpi87 -wx -we -wcd=303 -wcd=202 -i=$WATCOM/h/nt -i=$WATCOM/h \
@@ -1608,7 +1618,7 @@ TARGET="" TO="c:" copy_list "$HDSYS7" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
-TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
+TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE  $B/w32ptest.exe W32PTEST.EXE  $B/w32pcon.exe W32PCON.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS
 TARGET="" TO="c:" copy_list "$FONTFILES" "DOS/FONTS/"

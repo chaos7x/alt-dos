@@ -2812,9 +2812,11 @@ static int of_alloc(void)
 }
 
 int __far kf_of_alloc(void) { return of_alloc(); }     /* shrseg.c    */
+int __far of_twin(int k);               /* shrseg.c    */
 static void of_release(int k)
 {
     struct ofile __far *o = &files[k];
+    int t;
     if (k == CONS || !o->refs)
         return;
     if (o->refs > 1) {
@@ -2851,15 +2853,22 @@ static void of_release(int k)
             if (was)                    /* Sauber-Bit ist geloescht: beim */
                 vol[o->f.drive].in_use = 1; /* Herunterfahren wieder setzen */
         }
-    } else if (o->kind == OF_SOCK)
+    } else if (o->kind >= OF_PRD && o->kind <= OF_PWR) {
+        t = of_twin(k);                 /* Kopie des Endes, 0 = zu; der  */
+        if (o->kind == OF_PRD)          /* Eintrag k kann gleich danach  */
+            pipes[o->pipe].rd = (unsigned char)t;       /* eine andere   */
+        else                            /* Datei sein                    */
+            pipes[o->pipe].wr = (unsigned char)t;
+        if (!pipes[o->pipe].rd && !pipes[o->pipe].wr)
+            pipes[o->pipe].used = 0;
+    } else if ((o->kind == OF_SOCK || o->kind == OF_NPIPE) && of_twin(k))
+        ;
+    else if (o->kind == OF_SOCK)
         net_sclose((unsigned)o->f.first);   /* Socket im Stapel schliessen */
     else if (o->kind == OF_NPIPE)
         np_close((unsigned)o->f.first, o->pipe);
     else if (o->kind == OF_LPT && ufs_lpt(o->f.drive))
         ufs_lpt_close(o->f.drive, k + 1);   /* Netzdrucker: Auftrag zu   */
-    else if ((o->kind == OF_PRD && !files[pipes[o->pipe].wr].refs) ||
-             (o->kind == OF_PWR && !files[pipes[o->pipe].rd].refs))
-        pipes[o->pipe].used = 0;        /* beide Enden zu                */
     o->refs = 0;
 }
 
@@ -3203,7 +3212,7 @@ static int pipe_read(int k, unsigned sel, unsigned off, unsigned len)
     unsigned n, first;
 
     while (!p->count) {
-        if (!files[p->wr].refs || sig_waiting())
+        if (!p->wr || sig_waiting())
             return 0;                   /* kein Schreiber mehr: Ende     */
         yield();
     }
@@ -3225,7 +3234,7 @@ static int pipe_write(int k, unsigned sel, unsigned off, unsigned len)
     unsigned done = 0, n, tail, first;
 
     while (done < len) {
-        if (!files[p->rd].refs)
+        if (!p->rd)
             return done ? (int)done : -1;   /* niemand liest mehr       */
         if (p->count == PIPESZ) {
             if (sig_waiting())

@@ -104,8 +104,8 @@ Begründung in `tests/win16/abweich.txt`.
 |---|---|---:|---:|---:|
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 250 | 2 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 335 | 9 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 356 | 26 | 0 |
-| R_CTL | Standardsteuerelemente | 519 | 33 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 386 | 26 | 0 |
+| R_CTL | Standardsteuerelemente | 553 | 35 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 3.060 | 8 | 0 |
 | R_TXT | Text und Schriften | 596 | 12 | 0 |
@@ -116,7 +116,7 @@ Begründung in `tests/win16/abweich.txt`.
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
 | R_LIB | Startcode und Ende von DLLs (LibEntry, WEP) | 21 | 0 | 0 |
-| **Summe** | | **7.923** | **127** | **0** |
+| **Summe** | | **7.987** | **129** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -2108,3 +2108,10 @@ DLLs, auch wenn er scheitert. Neue Fälle: R_KRNL `TOOLHELP.HandleToSel.*`,
 liegen, anderes lehnt Windows ab); R_MSG `USER.Taste.*` (Alt+Zeichen, F10,
 Alt allein in Fenstern mit und ohne Menü und im Kindfenster). Ursachen in
 `docs/GUI-WIN16.md` „Delphi 1.0“.
+
+Zweiter Durchgang (28.12.2026): R_MSG `USER.Klein.*` (Fenster kleiner als
+ihr Rahmen: die Breite des Arbeitsbereichs wird negativ, die Höhe nicht;
+beim Anlegen fragt WM_NCCALCSIZE in Bildkoordinaten) und R_CTL
+`USER.Ctl.ListRand.*` (Listenfelder wachsen beim Anlegen ringsum um einen
+Punkt). Dabei half ein kleines Mithörprogramm mit WH_CALLWNDPROC, das unter
+Windows und AT-DOS dieselben Nachrichten eines fremden Fensters aufschreibt.

@@ -1732,7 +1732,8 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
    (WM_DRAWITEM), ohne LBS_HASSTRINGS ist lParam von LB_ADDSTRING nur ein
    Datenwert, sortiert wird dann ueber WM_COMPAREITEM. Mehrfachauswahl
    (LBS_MULTIPLESEL/EXTENDEDSEL) und mehrere Spalten (LBS_MULTICOLUMN). */
-#define NLB     16
+#define NLB     64              /* fuer alle Programme zusammen: Optionen > Umgebung
+                                   in Delphi 1.0 kam mit 16 nicht aus */
 #define LBMAX   500
 #ifndef WS_HSCROLL
 #define WS_HSCROLL 0x00100000UL
@@ -1747,14 +1748,15 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 #define LBS_HASSTR      0x0040
 #define LBS_MULTICOL    0x0200
 #define LBS_EXTSEL      0x0800
-static struct lb {
+struct lb {
     HWND h;
     WORD seg, n, used, cur, top, anchor;
     WORD ih, colw;                              /* Zeilenhoehe, Spaltenbreite */
     WORD hext, xoff;                            /* waagerecht: Breite, Versatz */
     DWORD last;
     HWND par;                                   /* Elternteil beim Anlegen */
-} lbt[NLB];
+};
+static struct lb __far lbt[NLB];
 #define LBO(l)  ((WORD FAR *)MKFP((l)->seg, 0))
 #define LBS(l, i) ((char FAR *)MKFP((l)->seg, LBO(l)[i]))
 #define LBD(l)  ((DWORD FAR *)MKFP((l)->seg, 1024))      /* Elementdaten  */
@@ -1774,7 +1776,7 @@ static struct lb {
 #define LB_NOSTR(w) (LB_OD(w) && !((w)->style & LBS_HASSTR))
 #define LB_MSEL(w) ((w)->style & (LBS_MULTISEL_ | LBS_EXTSEL))
 
-static struct lb *lbp(HWND h)
+static struct lb FAR *lbp(HWND h)
 {
     short i;
     for (i = 0; i < NLB; i++)
@@ -1782,12 +1784,12 @@ static struct lb *lbp(HWND h)
             return &lbt[i];
     return 0;
 }
-static short lb_rows(struct lb *l, struct wnd FAR *w)
+static short lb_rows(struct lb FAR *l, struct wnd FAR *w)
 {
     short r = (w->cr.bottom - w->cr.top) / l->ih;
     return r < 1 ? 1 : r;
 }
-static short lb_cols(struct lb *l, struct wnd FAR *w)
+static short lb_cols(struct lb FAR *l, struct wnd FAR *w)
 {
     short c;
     if (!(w->style & LBS_MULTICOL))
@@ -1797,7 +1799,7 @@ static short lb_cols(struct lb *l, struct wnd FAR *w)
 }
 /* LBS_OWNERDRAWVARIABLE: ganz sichtbare Eintraege ab `oben` (mindestens
    einer), teil = 1: auch der angeschnittene */
-static WORD lb_vpage(struct lb *l, struct wnd FAR *w, WORD oben, BYTE teil)
+static WORD lb_vpage(struct lb FAR *l, struct wnd FAR *w, WORD oben, BYTE teil)
 {
     short y = 0, h = w->cr.bottom - w->cr.top;
     WORD i;
@@ -1810,17 +1812,17 @@ static WORD lb_vpage(struct lb *l, struct wnd FAR *w, WORD oben, BYTE teil)
     }
     return i > oben ? i - oben : 1;
 }
-static WORD lb_page(struct lb *l, struct wnd FAR *w)
+static WORD lb_page(struct lb FAR *l, struct wnd FAR *w)
 {
     return LB_VAR(w) ? lb_vpage(l, w, l->top, 0) : lb_rows(l, w) * lb_cols(l, w);
 }
 /* so viele zeichnet und trifft die Liste */
-static WORD lb_seen(struct lb *l, struct wnd FAR *w)
+static WORD lb_seen(struct lb FAR *l, struct wnd FAR *w)
 {
     return LB_VAR(w) ? lb_vpage(l, w, l->top, 1) : lb_page(l, w);
 }
 /* groesster erster Eintrag, bei dem die letzte Seite voll ist (einspaltig) */
-static WORD lb_maxtop(struct lb *l, struct wnd FAR *w)
+static WORD lb_maxtop(struct lb FAR *l, struct wnd FAR *w)
 {
     short h = w->cr.bottom - w->cr.top;
     WORD i = l->n;
@@ -1831,7 +1833,7 @@ static WORD lb_maxtop(struct lb *l, struct wnd FAR *w)
     return i < l->n ? i : i ? i - 1 : 0;
 }
 /* Abstand der Oberkante von Eintrag i zur oberen Kante der Liste */
-static short lb_vtop(struct lb *l, WORD i)
+static short lb_vtop(struct lb FAR *l, WORD i)
 {
     short y = 0;
     WORD k;
@@ -1840,8 +1842,8 @@ static short lb_vtop(struct lb *l, WORD i)
     return y;
 }
 /* WM_MEASUREITEM: eine Hoehe fuer alle (i = FFFFh) oder je Eintrag */
-static HWND lb_own(struct lb *l, struct wnd FAR *w);
-static void lb_meas(struct lb *l, struct wnd FAR *w, WORD i)
+static HWND lb_own(struct lb FAR *l, struct wnd FAR *w);
+static void lb_meas(struct lb FAR *l, struct wnd FAR *w, WORD i)
 {
     WORD mi[7];
     HWND h = l->h;
@@ -1853,13 +1855,13 @@ static void lb_meas(struct lb *l, struct wnd FAR *w, WORD i)
     if (i == 0xFFFF) l->ih = mi[4];
     else if (i < l->n) LBIH(l)[i] = mi[4];
 }
-static BYTE lb_issel(struct lb *l, WORD i) { return (LBSEL(l)[i >> 3] >> (i & 7)) & 1; }
-static void lb_setsel(struct lb *l, WORD i, BYTE on)
+static BYTE lb_issel(struct lb FAR *l, WORD i) { return (LBSEL(l)[i >> 3] >> (i & 7)) & 1; }
+static void lb_setsel(struct lb FAR *l, WORD i, BYTE on)
 {
     if (on) LBSEL(l)[i >> 3] |= 1 << (i & 7);
     else LBSEL(l)[i >> 3] &= ~(1 << (i & 7));
 }
-static void lb_sb(struct lb *l, struct wnd FAR *w)
+static void lb_sb(struct lb FAR *l, struct wnd FAR *w)
 {
     short r = lb_rows(l, w), mx;
     if (w->style & LBS_MULTICOL) {
@@ -1889,7 +1891,7 @@ static void lb_sb(struct lb *l, struct wnd FAR *w)
 }
 /* Eintrag mit Tabulatoren (LBS_USETABSTOPS): Stuecke an die Tabstopps,
    0 = kein Tabulator im Text (normal zeichnen) */
-static int lb_tabs(struct lb *l, struct wnd FAR *w, HDC dc, short x0, short y, LPCSTR s, BYTE fg)
+static int lb_tabs(struct lb FAR *l, struct wnd FAR *w, HDC dc, short x0, short y, LPCSTR s, BYTE fg)
 {
     WORD FAR *tb = LBTAB(l);
     short x = x0, k = 0, n, mx;
@@ -1929,12 +1931,12 @@ static int lb_tabs(struct lb *l, struct wnd FAR *w, HDC dc, short x0, short y, L
     }
     return 1;
 }
-static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc);
+static int lb_rect(struct lb FAR *l, struct wnd FAR *w, WORD i, RECT FAR *rc);
 /* Nach Rollen bzw. Bewegen des Carets: nur was sich geaendert hat neu -
    Bits verschieben (win_scroll), dazu altes und neues Caret. Nur
    einspaltig, Einzelauswahl, nach einem gueltigen Bild ohne Ausstehendes;
    sonst alles neu. Stand des letzten Bildes in LBPS (DGROUP ist voll). */
-static void lb_upd(struct lb *l, struct wnd FAR *w)
+static void lb_upd(struct lb FAR *l, struct wnd FAR *w)
 {
     static RECT rc;                     /* -zu: nicht auf dem Stapel     */
     WORD FAR *ps = LBPS(l);
@@ -1957,7 +1959,7 @@ static void lb_upd(struct lb *l, struct wnd FAR *w)
     if (l->cur < l->n && lb_rect(l, w, l->cur, (RECT FAR *)&rc))
         InvalidateRect(l->h, (const RECT FAR *)&rc, 0);
 }
-static void lb_show(struct lb *l, struct wnd FAR *w)
+static void lb_show(struct lb FAR *l, struct wnd FAR *w)
 {
     WORD r = lb_rows(l, w), p = lb_page(l, w), st = (w->style & LBS_MULTICOL) ? r : 1;
     if (l->cur != 0xFFFF) {
@@ -1979,7 +1981,7 @@ static void lb_show(struct lb *l, struct wnd FAR *w)
     lb_upd(l, w);
 }
 /* Rechteck eines Eintrags (Client-Koordinaten), 0 = nicht sichtbar */
-static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
+static int lb_rect(struct lb FAR *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
 {
     WORD r = lb_rows(l, w), k;
     if (i < l->top || i >= l->top + lb_seen(l, w))
@@ -1997,7 +1999,7 @@ static int lb_rect(struct lb *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
     rc->bottom = rc->top + (LB_VAR(w) ? LBIH(l)[i] : l->ih);
     return 1;
 }
-static WORD lb_hit(struct lb *l, struct wnd FAR *w, short x, short y)
+static WORD lb_hit(struct lb FAR *l, struct wnd FAR *w, short x, short y)
 {
     WORD r = lb_rows(l, w), c = 0;
     if (y < 0) y = 0;
@@ -2017,12 +2019,12 @@ static WORD lb_hit(struct lb *l, struct wnd FAR *w, short x, short y)
    die Klappfelder seiner Symbolleisten aus Edit + ListBox, legt die Liste
    als Kind an und loest sie mit SetParent(NULL) heraus - WM_DRAWITEM ging
    sonst ins Leere, die Schriftliste blieb weiss */
-static HWND lb_own(struct lb *l, struct wnd FAR *w)
+static HWND lb_own(struct lb FAR *l, struct wnd FAR *w)
 {
     return w->parent ? w->parent : w->owner ? w->owner : l->par;
 }
 short API lstrcmpi(LPCSTR a, LPCSTR b);      /* user2.c */
-static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
+static short lb_cmp(struct lb FAR *l, struct wnd FAR *w, WORD i, LPCSTR s)
 {
     if (LB_NOSTR(w)) {                          /* WM_COMPAREITEM        */
         static WORD ci[9];
@@ -2037,7 +2039,7 @@ static short lb_cmp(struct lb *l, struct wnd FAR *w, WORD i, LPCSTR s)
    Eintrag, der verschwindet (loeschen, leeren, Fenster weg) - Programme
    geben damit frei, was hinter dem Datenwert steht. von bis bis-1, der
    letzte zuerst -> 0: Liste gibt es nicht mehr */
-static short lb_gone(struct lb *l, HWND h, WORD von, WORD bis)
+static short lb_gone(struct lb FAR *l, HWND h, WORD von, WORD bis)
 {
     struct wnd FAR *w;
     while (bis-- > von) {
@@ -2052,7 +2054,7 @@ static short lb_gone(struct lb *l, HWND h, WORD von, WORD bis)
     }
     return l->h == h;
 }
-static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
+static short lb_insert(struct lb FAR *l, struct wnd FAR *w, short at, LPCSTR s)
 {
     BYTE nostr = LB_NOSTR(w) ? 1 : 0;
     WORD n = nostr ? 1 : fstrlen(s) + 1, i;
@@ -2089,7 +2091,7 @@ static short lb_insert(struct lb *l, struct wnd FAR *w, short at, LPCSTR s)
     lb_show(l, w);                              /* Bild fehlte der Eintrag */
     return at;
 }
-static void lb_delete(struct lb *l, WORD at)
+static void lb_delete(struct lb FAR *l, WORD at)
 {
     WORD i;
     if (at >= l->n)
@@ -2105,15 +2107,15 @@ static void lb_delete(struct lb *l, WORD at)
     if (l->cur != 0xFFFF && l->cur >= l->n)
         l->cur = l->n ? l->n - 1 : 0xFFFF;
 }
-static void lb_selnone(struct lb *l) { fmemset(LBSEL(l), 0, 64); }
-static void lb_notify(struct wnd FAR *w, struct lb *l, WORD code)
+static void lb_selnone(struct lb FAR *l) { fmemset(LBSEL(l), 0, 64); }
+static void lb_notify(struct wnd FAR *w, struct lb FAR *l, WORD code)
 {
     if (w->style & 1)                           /* LBS_NOTIFY: wie Windows */
         send_msg(w->parent ? w->parent : l->par, WM_COMMAND, w->id, MAKELONG(l->h, code));
 }
 /* Owner-Draw: WM_DRAWITEM fuer Eintrag i. act 1 = ganz, 2 = Auswahl, 4 =
    Fokus gewechselt; st = ODS_SELECTED (1) | ODS_FOCUS (10h) */
-static void lb_draw(struct lb *l, struct wnd FAR *w, HDC dc, WORD i, WORD act, WORD st)
+static void lb_draw(struct lb FAR *l, struct wnd FAR *w, HDC dc, WORD i, WORD act, WORD st)
 {
     WORD di[13];
     static RECT rc;                             /* -zu: nicht am Stapel   */
@@ -2125,7 +2127,7 @@ static void lb_draw(struct lb *l, struct wnd FAR *w, HDC dc, WORD i, WORD act, W
     *(DWORD FAR *)&di[11] = LBD(l)[i];
     send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
 }
-static WORD lb_st(struct lb *l, struct wnd FAR *w, WORD i)
+static WORD lb_st(struct lb FAR *l, struct wnd FAR *w, WORD i)
 {
     return LB_MSEL(w) ? lb_issel(l, i) : i == l->cur;
 }
@@ -2134,7 +2136,7 @@ static WORD lb_st(struct lb *l, struct wnd FAR *w, WORD i)
    und Beschreibung seiner Optionsliste nur an ODA_FOCUS nach */
 HDC   API GetDC(HWND h);
 short API ReleaseDC(HWND w, HDC h);
-static void lb_item(struct lb *l, struct wnd FAR *w, WORD i, WORD act, WORD st)
+static void lb_item(struct lb FAR *l, struct wnd FAR *w, WORD i, WORD act, WORD st)
 {
     HDC dc;
     if (!LB_OD(w) || i >= l->n || !IsWindowVisible(l->h) || !(dc = GetDC(l->h)))
@@ -2145,13 +2147,13 @@ static void lb_item(struct lb *l, struct wnd FAR *w, WORD i, WORD act, WORD st)
     ReleaseDC(l->h, dc);
 }
 /* Fokusrahmen weg (0) bzw. hin (10h), nur solange die Liste den Fokus hat */
-static void lb_foc(struct lb *l, struct wnd FAR *w, WORD on)
+static void lb_foc(struct lb FAR *l, struct wnd FAR *w, WORD on)
 {
     if (GetFocus() == l->h && l->cur < l->n)
         lb_item(l, w, l->cur, 4, lb_st(l, w, l->cur) | on);
 }
 /* LB_SETCURSEL (c = FFFFh: keine Auswahl) bei Owner-Draw */
-static void lb_odcur(struct lb *l, struct wnd FAR *w, WORD c)
+static void lb_odcur(struct lb FAR *l, struct wnd FAR *w, WORD c)
 {
     lb_foc(l, w, 0);
     lb_item(l, w, l->cur, 2, 0);
@@ -2163,7 +2165,7 @@ static void lb_odcur(struct lb *l, struct wnd FAR *w, WORD c)
     lb_foc(l, w, 0x10);
 }
 /* lb_move bei Owner-Draw: Reihenfolge der Meldungen wie Windows 3.1 */
-static void lb_odmove(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
+static void lb_odmove(struct lb FAR *l, struct wnd FAR *w, WORD c, WORD keys)
 {
     WORD i, a = c, b = c;
     if (!(keys & 0x8000) && GetFocus() == l->h) {   /* Taste: erst der Rahmen */
@@ -2212,7 +2214,7 @@ static void lb_odmove(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
     lb_foc(l, w, 0x10);
 }
 /* Caret auf c setzen, Auswahl je nach Art nachfuehren */
-static void lb_move(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
+static void lb_move(struct lb FAR *l, struct wnd FAR *w, WORD c, WORD keys)
 {
     WORD i, a, b;
     if (c >= l->n)
@@ -2246,7 +2248,7 @@ static void lb_move(struct lb *l, struct wnd FAR *w, WORD c, WORD keys)
 LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
-    struct lb *l = lbp(h);
+    struct lb FAR *l = lbp(h);
     if (!w)
         return 0;
     if (m == 0x000B)                            /* WM_SETREDRAW wie Windows */
@@ -2278,10 +2280,20 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         lb_selnone(l);
         if (LB_OD(w) && !LB_VAR(w))             /* sonst je Eintrag      */
             lb_meas(l, w, 0xFFFF);
-        if (!(w->style & WS_BORDER))
-            w->style |= WS_BORDER;
         *LBVS(l) = (w->style & WS_VSCROLL) != 0;
         *LBHS(l) = (w->style & WS_HSCROLL) != 0 && !(w->style & LBS_MULTICOL);
+        /* wie Windows 3.1 (R_CTL USER.Ctl.ListRand): die Liste waechst beim
+           Anlegen ringsum um einen Punkt, behaelt ihren Stil und bekommt mit
+           WS_HSCROLL auch die senkrechte Leiste. Delphi 1.0 teilt danach die
+           Spalten im Objektinspektor. Eigene Programme: Rand wie bisher */
+        if (w->task < 0 || px_is(w->task))
+            w->style |= WS_BORDER;
+        else if ((w->style & WS_CHILD) && !cls_is(w->parent, "COMBOBOX")) {
+            struct wnd FAR *p = wptr(w->parent);
+            if (*LBHS(l)) *LBVS(l) = 1;
+            SetWindowPos(h, 0, w->wr.left - (p ? p->cr.left : 0) - 1, w->wr.top - (p ? p->cr.top : 0) - 1,
+                         w->wr.right - w->wr.left + 2, w->wr.bottom - w->wr.top + 2, 0x1C);
+        }
         lb_sb(l, w);
         return 0;
     }
@@ -2726,4 +2738,17 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     }
     return DefWindowProc(h, m, wp, lp);
+}
+/* Programm hart beendet: Platz als Dialog bzw. Liste frei */
+void dlg_gone(HWND h)
+{
+    struct dlg *d = dptr_(h);
+    struct lb FAR *l = lbp(h);
+    if (d)
+        dlg_sf[d - dt] = 0, d->h = 0;
+    if (l) {
+        if (l->seg)
+            seg_del(l->seg);
+        l->seg = 0, l->h = 0;
+    }
 }

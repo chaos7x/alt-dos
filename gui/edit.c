@@ -1270,3 +1270,19 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return DefWindowProc(h, m, wp, lp);
 }
+/* Programm hart beendet: Platz und eigene Segmente frei. Die Halde des
+   Programms bleibt unberuehrt (kann nach einem Absturz zerstoert sein) und
+   geht gleich mit ihm */
+void ed_gone(HWND h)
+{
+    struct ed FAR *e = eptr(h);
+    if (!e || !h)
+        return;
+    if (ed_ch == h)
+        ed_ch = 0;
+    if (e->own) seg_del(e->own);
+    if (e->lseg) seg_del(e->lseg);
+    if (e->useg) seg_del(e->useg);
+    e->own = e->lseg = e->useg = e->ht = 0;
+    e->h = 0;
+}

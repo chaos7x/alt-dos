@@ -87,6 +87,7 @@ int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);
 int  px_is(int t);
+int  cls_is(HWND h, LPCSTR s);
 WORD px_icon(int t);
 int  px_is_inst(WORD hinst);
 int  fx_kind(LPCSTR path);
@@ -521,6 +522,12 @@ void dc_cls_drop(WORD cc);
 int  dlg_w32far(HWND h, int t);     /* Dialog eines anderen Win32-Programms */
 int  w32_task(int t);               /* krnl.c                               */
 void dc_own_drop(HWND h);
+/* Plaetze der eingebauten Fensterarten freigeben, wenn das Programm ohne
+   WM_DESTROY endet (user_task_end) */
+void mdi_gone(HWND h);
+void dlg_gone(HWND h);
+void ed_gone(HWND h);
+void cb_gone(HWND h);
 
 /* ---- MDI (mdi.c) ---- */
 LONG WPROC mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);
@@ -748,6 +755,13 @@ void  mm_beep(WORD type);
 void  mm_sysnd(LPCSTR key, int sync);
 int   path_find(LPCSTR name, LPSTR out, WORD n);
 int   timer_due_peek(int t);
+#define NTIM 32                         /* wie Windows 3.1                */
+struct utimer { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; };
+extern struct utimer __far utm[NTIM];
+/* ms -> Takte zu 10 ms, aufgerundet. Nicht (ms + 9) / 10: das laeuft ab
+   65.527 ms ueber, der Zeitgeber war dann immer faellig (Monopoly, 65.535) */
+#define TM_STEP(ms) ((ms) / 10 + ((ms) % 10 != 0))
+extern short tm_hi;
 BOOL  API ShowWindow(HWND h, short cmd);
 BOOL  API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD n, short FAR *dx);
 short API SetROP2(HDC h, short r);

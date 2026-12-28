@@ -378,6 +378,36 @@ USER.Vb.SetMenuDa.an "46 83 47 03 05"
 USER.Vb.SetMenuDa.an.Kind 1E000A
 USER.Vb.SetMenuDa.ab "46 83 47 03 05"
 USER.Vb.SetMenuDa.ab.Kind 1E000A
+USER.Klein.leer.0 N19,19,h0 S0:0,0 C0,0,0,0
+USER.Klein.leer.Pos N5,65,h60 S0:60,60 N5,6,h1 S0:1,1
+USER.Klein.leer.1 N19,20,h1 S0:1,1 C0,0,1,1
+USER.Klein.leer.10 N19,29,h10 S0:10,10 C0,0,10,10
+USER.Klein.leer.18 N19,37,h18 S0:18,18 C0,0,18,18
+USER.Klein.leer.40 N19,59,h40 S0:40,40 C0,0,40,40
+USER.Klein.Rand.0 N20,18,h0 S0:-2,0 C0,0,-2,0
+USER.Klein.Rand.Pos N6,64,h58 S0:58,58 N6,5,h0 S0:-1,0
+USER.Klein.Rand.1 N20,19,h0 S0:-1,0 C0,0,-1,0
+USER.Klein.Rand.10 N20,28,h8 S0:8,8 C0,0,8,8
+USER.Klein.Rand.18 N20,36,h16 S0:16,16 C0,0,16,16
+USER.Klein.Rand.40 N20,58,h38 S0:38,38 C0,0,38,38
+USER.Klein.RandSenk.0 N20,18,h0 S0:-2,0 C0,0,-2,0
+USER.Klein.RandSenk.Pos N6,48,h58 S0:42,58 N6,5,h0 S0:-1,0
+USER.Klein.RandSenk.1 N20,19,h0 S0:-1,0 C0,0,-1,0
+USER.Klein.RandSenk.10 N20,12,h8 S0:-8,8 C0,0,-8,8
+USER.Klein.RandSenk.18 N20,20,h16 S0:0,16 C0,0,0,16
+USER.Klein.RandSenk.40 N20,42,h38 S0:22,38 C0,0,22,38
+USER.Klein.beide.0 N20,18,h0 S0:-2,0 C0,0,-2,0
+USER.Klein.beide.Pos N6,48,h42 S0:42,42 N6,5,h0 S0:-1,0
+USER.Klein.beide.1 N20,19,h0 S0:-1,0 C0,0,-1,0
+USER.Klein.beide.10 N20,12,h8 S0:-8,8 C0,0,-8,8
+USER.Klein.beide.18 N20,20,h16 S0:0,16 C0,0,0,16
+USER.Klein.beide.40 N20,42,h22 S0:22,22 C0,0,22,22
+USER.Klein.Dick.0 N23,23,h0 S0:0,0 C0,0,0,0
+USER.Klein.Dick.Pos N9,61,h52 S0:52,52 N9,9,h0 S0:0,0
+USER.Klein.Dick.1 N23,23,h0 S0:0,0 C0,0,0,0
+USER.Klein.Dick.10 N23,25,h2 S0:2,2 C0,0,2,2
+USER.Klein.Dick.18 N23,33,h10 S0:10,10 C0,0,10,10
+USER.Klein.Dick.40 N23,55,h32 S0:32,32 C0,0,32,32
 # Ende
 USER.Taste.O.Alt.x P:SYSCOMMAND(F100,78)
 USER.Taste.O.Alt.leer P:SYSCOMMAND(F100,20)

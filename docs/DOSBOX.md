@@ -2043,6 +2043,15 @@ CL samt übersetztem Programm; DOS/4GW beschreibt und vergleicht 4 MB ohne
 Fehler). Startet man CL aus dem CMD von AT-DOS, gehört
 `CALL C:\MSVC\BIN\MSVCVARS.BAT` in die Stapeldatei. Steckt auch in 6.7.1.
 
+**CodeView 4 (CV.EXE)** brachte den Kernel zu Fall (28.12.2026, `#GP bei
+0008:05A4`): INT 21h 2Fh liefert den Selektor der DTA, wie das Programm ihn
+gesetzt hat; CodeView hatte ihn inzwischen freigegeben, und das `POP ES` beim
+Rücksprung ins Programm lief in die Schutzverletzung. Ein solches #GP
+zwischen `.ps0` und `.ps1` (`exc_common`, `kernel/start.asm`) setzt jetzt 0
+ins Register und wiederholt den Befehl. Das greift für jeden Weg, auch wenn
+ein Programm einen geladenen Selektor unladbar macht. Geprüft in QEMU und in
+86Box (386DX/40, 8 MB).
+
 ## INS/OUTS im Protected Mode, FreeDOS-Programme (6.8, 27.12.2026)
 
 Beim Durchprobieren der Programme von FreeDOS 1.4 in der Box fielen drei

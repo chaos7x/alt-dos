@@ -442,8 +442,10 @@ void gui_main(void)
         glogs("Shell aus SYSTEM.INI: ", p);
     }
     q = prog;
-    while (*p && *p != ' ' && q < prog + sizeof(prog) - 5)
-        *q++ = *p++;
+    while (*p && *p != ' ' && q < prog + sizeof(prog) - 5) {
+        *q++ = *p == '/' ? '\\' : *p;         /* wie WinExec            */
+        p++;
+    }
     *q = 0;
     for (q = prog; *q && *q != '.'; q++)
         ;

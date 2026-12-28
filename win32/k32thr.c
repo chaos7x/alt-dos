@@ -15,6 +15,7 @@ struct obj {                            /* hinter Griffen H_EVENT..H_SEM  */
     u32  refs, cnt, max;                /* Mutex: wie oft genommen        */
     struct thr *own;
     u32  named;                         /* Nr + 1 in WIN32S.DLL (SysObj)  */
+    u32  inh;                           /* Kennung fuer Kinder (obj_list) */
 };
 #define STK_RESERVE 0x40000UL           /* je Thread vorgemerkt           */
 #define STK_MAX     0x100000UL
@@ -31,9 +32,8 @@ static void wake(struct thr *t) { SysThr(W32T_WAKE, t->id, 0); }
 /* wer auf p (Objekt oder Thread) wartet */
 static BOOL waits(const struct thr *t, const void *p, u32 *n)
 {
-    struct hnd *q;
     for (*n = 0; *n < t->wn; ++*n)
-        if ((q = h_get(t->wh[*n], 0)) != 0 && q->p == p)
+        if (t->wo[*n].p == p)
             return TRUE;
     return FALSE;
 }
@@ -149,10 +149,85 @@ static LPCSTR name8(LPCWSTR n, char *b)
     return b;
 }
 
+/* vererbbar: im Kind gilt derselbe Griff. Ohne Namen bekommt das Objekt dazu
+   einen in WIN32S.DLL, sobald ein Kind startet */
+static void inh_name(char *b, u32 id)
+{
+    u32 i;
+    b[0] = 1;
+    for (i = 8; i; i--, id >>= 4)
+        b[i] = 'A' + (id & 15);
+    b[9] = 0;
+}
+static u32 inh_nr;
+u32 obj_list(u16 *l, u32 max)
+{
+    u32 n = 0, h, id, r;
+    struct hnd *p;
+    struct obj *o;
+    struct w32obj w;
+    for (h = 16; h < 16 + 4 * 256 && n < max; h += 4) {
+        if (!(p = h_get((HANDLE)h, 0)) || p->type < H_EVENT || p->type > H_SEM || !(p->fl & FL_INH))
+            continue;
+        o = p->p;
+        if (o->type == H_MUTEX && o->own)
+            continue;                   /* wem er gehoert, geht nicht mit */
+        id = o->inh;
+        if (!id) {
+            if (o->named)
+                continue;               /* das Kind oeffnet ihn beim Namen */
+            id = GetCurrentProcessId() << 16 | (++inh_nr & 0xFFFF);
+            w.type = o->type;
+            w.sig = o->sig;
+            w.cnt = o->cnt;
+            w.max = o->type == H_EVENT ? o->man : o->max;
+            inh_name(w.name, id);
+            r = SysObj(W32O_OPEN, (u32)&w, TRUE);
+            if (!r || r == 0xFFFF)
+                continue;
+            o->named = r & 0xFF;
+            o->inh = id;
+        }
+        l[0] = (u16)h;
+        l[1] = o->type;
+        l[2] = LOWORD(id);
+        l[3] = HIWORD(id);
+        l += 4;
+        n++;
+    }
+    return n;
+}
+void obj_take(const u16 *l)
+{
+    struct w32obj w;
+    struct obj *o;
+    u32 r;
+    HANDLE h;
+    mset(&w, 0, sizeof(w));
+    w.type = l[1];
+    inh_name(w.name, l[2] | (u32)l[3] << 16);
+    r = SysObj(W32O_OPEN, (u32)&w, FALSE);
+    if (!r || r == 0xFFFF || !(o = zalloc(sizeof(*o))))
+        return;
+    if (!(h = h_put((HANDLE)(u32)l[0], l[1]))) {
+        HeapFree(heap0, 0, o);
+        return;
+    }
+    h_get(h, 0)->p = o;
+    o->type = (u8)l[1];
+    o->refs = 1;
+    o->named = r & 0xFF;
+}
+static HANDLE inh_set(HANDLE h, const SECURITY_ATTRIBUTES *sa)
+{
+    if (h && sa && sa->bInheritHandle)
+        h_get(h, 0)->fl |= FL_INH;
+    return h;
+}
+
 K32 HANDLE WINAPI CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL set, LPCSTR n)
 {
-    (void)sa;
-    return obj_new(H_EVENT, n, TRUE, set != 0, 0, man != 0);
+    return inh_set(obj_new(H_EVENT, n, TRUE, set != 0, 0, man != 0), sa);
 }
 K32 HANDLE WINAPI CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL set, LPCWSTR n)
 {
@@ -282,18 +357,14 @@ K32 BOOL WINAPI ReleaseSemaphore(HANDLE h, LONG n, LPLONG old)
 
 /* ---- Warten ---------------------------------------------------------------------- */
 /* -> 0 nicht frei, 1 frei (mit take genommen), 2 ebenso, Mutex eines beendeten
-   Threads, -1 falscher Griff */
-static int ready(HANDLE h, BOOL take)
+   Threads */
+static int ready(const struct hnd *p, BOOL take)
 {
-    struct hnd *p;
-    struct obj *o;
+    struct obj *o = p->p;
     int r;
-    if (h == GetCurrentProcess() || h == GetCurrentThread())
-        return 0;
-    if (!(p = h_get(h, 0)))
-        return -1;
-    o = p->p;
     switch (p->type) {
+    case H_FREE:                        /* man selbst (GetCurrent...)     */
+        return 0;
     case H_EVENT: case H_MUTEX: case H_SEM:
         if (o->named)
             return SysObj(W32O_TRY, o->named - 1, take);
@@ -326,27 +397,34 @@ static int ready(HANDLE h, BOOL take)
         if (p->p)
             return ((struct thr *)p->p)->ended;
     case H_PROC:
-        return !SysAlive(p->v);
+        return proc_rc(p->v) != STILL_ACTIVE;
     }
     return 1;
 }
-/* msg: auch Nachrichten beenden das Warten (WAIT_OBJECT_0 + n) */
-static DWORD wait(u32 n, const HANDLE *h, BOOL all, u32 ms, u32 msg)
+static void hold(const struct hnd *w, u32 n, BOOL on)
 {
-    struct thr *me = THR;
-    DWORD (WINAPI *qs)(UINT) = 0;
+    for (; n; n--, w++)
+        if (w->type >= H_EVENT && w->type <= H_SEM) {
+            if (on)
+                obj_ref(w->p);
+            else
+                obj_unref(w->p);
+        } else if (w->type == H_THREAD && w->p) {
+            if (on)
+                ((struct thr *)w->p)->refs++;
+            else
+                thr_unref(w->p);
+        }
+}
+static DWORD wait2(struct thr *me, const struct hnd *w, u32 n, BOOL all, u32 ms, u32 msg,
+                   DWORD (WINAPI *qs)(UINT))
+{
     u32 t0 = GetTickCount(), i, k, el, ab;
     int r;
-    if (n > MAXIMUM_WAIT_OBJECTS - (msg != 0) ||
-        (msg && !(qs = (DWORD (WINAPI *)(UINT))k32_user("GetQueueStatus")))) {
-        err(ERROR_INVALID_PARAMETER);
-        return WAIT_FAILED;
-    }
     me->pulse = -1;
     for (;;) {
         for (i = k = 0; i < n; i++) {
-            if ((r = ready(h[i], !all)) < 0)
-                return WAIT_FAILED;
+            r = ready(&w[i], !all);
             if (r && !all)
                 return (r == 2 ? WAIT_ABANDONED_0 : WAIT_OBJECT_0) + i;
             k += r != 0;
@@ -355,7 +433,7 @@ static DWORD wait(u32 n, const HANDLE *h, BOOL all, u32 ms, u32 msg)
             return WAIT_OBJECT_0 + me->pulse;
         if (all && n && k == n && (!msg || HIWORD(qs(msg)))) {
             for (i = ab = 0; i < n; i++)
-                if (ready(h[i], TRUE) == 2)
+                if (ready(&w[i], TRUE) == 2)
                     ab = 1;
             return ab ? WAIT_ABANDONED_0 : WAIT_OBJECT_0;
         }
@@ -367,12 +445,44 @@ static DWORD wait(u32 n, const HANDLE *h, BOOL all, u32 ms, u32 msg)
                 SysThr(W32T_WAIT, 0, 0);        /* anderen dranlassen     */
             return WAIT_TIMEOUT;
         }
-        me->wh = h;
+        me->wo = w;
         me->wn = n;
         me->wall = all != 0;
-        SysThr(W32T_WAIT, ms == INFINITE ? ms : ms - el, msg != 0);
+        k = ms == INFINITE ? ms : ms - el;
+        for (i = 0; i < n; i++)         /* Textprogramme wecken niemanden */
+            if (w[i].type == H_PROC && HIWORD(w[i].v) && k > PIPE_MS)
+                k = PIPE_MS;
+        SysThr(W32T_WAIT, k, msg != 0);
         me->wn = 0;
     }
+}
+/* msg: auch Nachrichten beenden das Warten (WAIT_OBJECT_0 + n). Gewartet wird
+   auf die Objekte, nicht auf die Griffe: die darf ein anderer Thread
+   inzwischen schliessen (WINTEE32 von Visual C++ 1.5) */
+static DWORD wait(u32 n, const HANDLE *h, BOOL all, u32 ms, u32 msg)
+{
+    struct thr *me = THR;
+    struct hnd w[MAXIMUM_WAIT_OBJECTS], *p;
+    DWORD (WINAPI *qs)(UINT) = 0;
+    u32 i;
+    if (n > MAXIMUM_WAIT_OBJECTS - (msg != 0) ||
+        (msg && !(qs = (DWORD (WINAPI *)(UINT))k32_user("GetQueueStatus")))) {
+        err(ERROR_INVALID_PARAMETER);
+        return WAIT_FAILED;
+    }
+    for (i = 0; i < n; i++) {
+        w[i].type = H_FREE;
+        w[i].p = 0;
+        if (h[i] == GetCurrentProcess() || h[i] == GetCurrentThread())
+            continue;
+        if (!(p = h_get(h[i], 0)))
+            return WAIT_FAILED;
+        w[i] = *p;
+    }
+    hold(w, n, TRUE);
+    i = wait2(me, w, n, all, ms, msg, qs);
+    hold(w, n, FALSE);
+    return i;
 }
 K32 DWORD WINAPI WaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms)
 {
@@ -557,7 +667,7 @@ static void ended(struct thr *t, u32 rc)
     t->ended = 1;
     t->rc = rc;
     t->wn = 0;                          /* TerminateThread mitten im Warten: */
-    t->wcs = 0;                         /* wh lag auf seinem Stapel          */
+    t->wcs = 0;                         /* wo lag auf seinem Stapel          */
     t->pulse = -1;
     nthr--;
     held_drop(t);
@@ -625,7 +735,7 @@ K32 BOOL WINAPI GetExitCodeThread(HANDLE h, LPDWORD rc)
     if (!t) {                           /* CreateProcess                  */
         if (GetLastError() != ERROR_ACCESS_DENIED)
             return FALSE;
-        *rc = SysAlive(h_get(h, 0)->v) ? STILL_ACTIVE : 0;
+        *rc = proc_rc(h_get(h, 0)->v);
         return TRUE;
     }
     *rc = t->ended ? t->rc : STILL_ACTIVE;

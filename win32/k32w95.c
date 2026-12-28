@@ -37,12 +37,7 @@ K32 COORD WINAPI GetLargestConsoleWindowSize(HANDLE h)
     return c;
 }
 
-/* ---- Rohre, asynchrone Dateien ----------------------------------------------- */
-K32 BOOL WINAPI PeekNamedPipe(HANDLE h, LPVOID b, DWORD n, LPDWORD k, LPDWORD all, LPDWORD left)
-{
-    (void)h; (void)b; (void)n; (void)k; (void)all; (void)left;
-    return fail(ERROR_INVALID_HANDLE);
-}
+/* ---- asynchrone Dateien ------------------------------------------------------ */
 K32 BOOL WINAPI ReadFileEx(HANDLE h, LPVOID b, DWORD n, LPOVERLAPPED o, LPOVERLAPPED_COMPLETION_ROUTINE f)
 {
     (void)h; (void)b; (void)n; (void)o; (void)f;

@@ -1398,6 +1398,66 @@ static void t_keym(HINSTANCE hi)
     hw[0] = hw[1] = hw[2] = 0;
 }
 
+/* Fenster, die kleiner sind als ihr Rahmen: Arbeitsbereich nach
+   WM_NCCALCSIZE, WM_SIZE und GetClientRect. Der Objektinspektor von
+   Delphi 1.0 legt seine Liste mit 0 x 0 an und merkt sich daraus die
+   Spaltenbreite. Ohne Rand ist die Bildlaufleiste in AT-DOS 16 statt 17
+   Punkte breit, die Raender mit Titel sind anders - nicht gemessen */
+static char nseqs[160];
+LRESULT CALLBACK __export NullProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_SIZE && lstrlen(nseqs) < 120)
+        wsprintf(nseqs + lstrlen(nseqs), " S%u:%d,%d", w, (int)LOWORD(l), (int)HIWORD(l));
+    if (m == WM_NCCALCSIZE) {
+        LRESULT r = DefWindowProc(h, m, w, l);
+        RECT FAR *q = (RECT FAR *)l;
+        if (lstrlen(nseqs) < 120)
+            wsprintf(nseqs + lstrlen(nseqs), " N%d,%d,h%d", q->left, q->right, q->bottom - q->top);
+        return r;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_null(HINSTANCE hi)
+{
+    static const struct { LPCSTR n; DWORD st; } f[] = {
+        { "leer",   0 },
+        { "Rand",   WS_BORDER },
+        { "RandSenk", WS_BORDER | WS_VSCROLL },
+        { "beide",  WS_BORDER | WS_VSCROLL | WS_HSCROLL },
+        { "Dick",   WS_THICKFRAME },
+    };
+    static const int g[] = { 0, 1, 10, 18, 40 };
+    static WNDCLASS c;
+    HWND p, x;
+    RECT r;
+    char k[40];
+    int i, j;
+    c.lpfnWndProc = NullProc;
+    c.hInstance = hi;
+    c.lpszClassName = "R_Null";
+    RegisterClass(&c);
+    lg_group("USER.Klein");
+    p = CreateWindow("R_Null", "P", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 10, 10, 300, 200, 0, 0, hi, NULL);
+    for (i = 0; i < sizeof(f) / sizeof(f[0]); i++)
+        for (j = 0; j < sizeof(g) / sizeof(g[0]); j++) {
+            nseqs[0] = 0;
+            x = CreateWindow("R_Null", "K", WS_CHILD | WS_VISIBLE | f[i].st, 5, 5, g[j], g[j], p, 0, hi, NULL);
+            GetClientRect(x, &r);
+            wsprintf(nseqs + lstrlen(nseqs), " C%d,%d,%d,%d", r.left, r.top, r.right, r.bottom);
+            wsprintf(k, "%s.%d", f[i].n, g[j]);
+            lg_raw(k, nseqs + 1);
+            nseqs[0] = 0;
+            if (!j) {                           /* wachsen und schrumpfen */
+                SetWindowPos(x, 0, 5, 5, 60, 60, SWP_NOZORDER);
+                SetWindowPos(x, 0, 5, 5, 1, 1, SWP_NOZORDER);
+                wsprintf(k, "%s.Pos", f[i].n);
+                lg_raw(k, nseqs + 1);
+            }
+            DestroyWindow(x);
+        }
+    DestroyWindow(p);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -1594,6 +1654,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_ncact(hi);
     t_vb(hi);
     t_keym(hi);
+    t_null(hi);
     lg_close();
     return 0;
 }

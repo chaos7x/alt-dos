@@ -391,7 +391,8 @@ static void to16(HWND h, WORD m, DWORD w, DWORD l, WORD FAR *wp, DWORD FAR *lp)
    hinein, G Text heraus (wParam = Platz), L Text heraus (Laenge fragt
    m16 + 1), N Zeile eines Eingabefelds (erstes Wort = Platz), A Zahlen
    hinein, I Zahlen heraus (wParam = Anzahl), C CREATESTRUCT, M
-   MDICREATESTRUCT */
+   MDICREATESTRUCT, D COPYDATASTRUCT (Zahl, Laenge, Zeiger - mit 16 Bit
+   ebenso, nur ist der Zeiger dort fern) */
 #define S_RECT  "cccc"
 #define S_WPOS  "wwccccw"
 struct mk { WORD m; char k; const char __far *d; };
@@ -408,6 +409,7 @@ static const struct mk __far mks[] = {      /* nach m aufsteigend (kind)  */
     { 0x0039,          'S', "wwwclcl" },        /* WM_COMPAREITEM         */
     { 0x0046,          'S', S_WPOS },           /* WM_WINDOWPOSCHANGING   */
     { 0x0047,          'S', S_WPOS },
+    { 0x004A,          'D', 0 },                /* WM_COPYDATA            */
     { WM_NCCREATE_,    'C', 0 },
     { WM_NCCALCSIZE_,  'S', S_RECT },
     { EM32 + 2,        'S', S_RECT },           /* EM_GETRECT, SETRECT... */
@@ -585,6 +587,15 @@ static void hin(struct xl FAR *x, BYTE FAR *b)
     case 'T':
         x->l32 = txt32((LPCSTR)x->l16);
         break;
+    case 'D': {
+        DWORD FAR *c = (DWORD FAR *)x->l16, FAR *z = (DWORD FAR *)b;
+        z[0] = c[0];
+        z[1] = c[1];
+        z[2] = c[2] && c[1] ? w32_xfer((void FAR *)c[2], c[1]) : 0;
+        if (c[2] && !z[2])              /* zu gross fuer das Fenster      */
+            z[1] = 0;
+        x->l32 = flat;
+        break; }
     case 'G':
         if (SELOF(x->l16) == SELOF(ENV))
             x->l32 = ENV->flat + OFFOF(x->l16);
@@ -820,6 +831,14 @@ static DWORD send32(BYTE how, DWORD extra, HWND h, DWORD m, DWORD w, DWORD l)
         n = LOWORD(k) + 1;
         break; }
     case 'A': case 'I': n = x.w16 > 0x4000 ? 0x8000U : x.w16 * 2; break;
+    case 'D': {
+        DWORD c[3];
+        GET(l, c, 12);
+        if (c[1] > 0xFFE0UL)            /* sieht nur ein eigenes Fenster  */
+            x.k = 0;
+        else
+            n = (WORD)c[1] + 12;
+        break; }
     }
     if (n > sizeof(t)) {
         if (!(seg = seg_new(n)))
@@ -828,6 +847,8 @@ static DWORD send32(BYTE how, DWORD extra, HWND h, DWORD m, DWORD w, DWORD l)
     }
     if (x.k)
         x.l16 = (DWORD)p;
+    else if ((WORD)m == 0x4A)
+        x.l16 = 0;                      /* zu lang fuer 16 Bit            */
     switch (x.k) {
     case 'S':
         w32_get(x.d, p, l);
@@ -838,6 +859,13 @@ static DWORD send32(BYTE how, DWORD extra, HWND h, DWORD m, DWORD w, DWORD l)
     case 'G':
         *(char FAR *)p = 0;
         break;
+    case 'D': {                         /* Daten gleich hinter der Struktur */
+        DWORD FAR *c = p;
+        GET(l, c, 12);
+        if (c[2] && n > 12)
+            GET(c[2], c + 3, n - 12);
+        c[2] = c[2] ? (DWORD)(void FAR *)(c + 3) : 0;
+        break; }
     case 'N':
         *(WORD FAR *)p = n;
         break;

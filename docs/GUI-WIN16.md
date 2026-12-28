@@ -2295,8 +2295,9 @@ In `gui/gdi.c`:
   seinem DIB-Wert passt – Farben, die die 16 Grundfarben nicht haben,
   bleiben bytegleich, Gezeichnetes bekommt die nächste Farbe der Tabelle.
   Grenze wie GdiFlush bei Win32: Gezeichnetes sieht das Programm erst nach
-  dem Abgleich; schreibt es zwischen zwei Zeichenaufrufen ohne
-  Nachrichtenabfrage in die Bits, gilt das bis zum Abgleich nicht.
+  dem Abgleich. Seit 27.12.2026 gilt, was das Programm zwischen zwei
+  Zeichenaufrufen selbst schreibt, und der Abgleich betrifft nur die
+  berührten Zeilen („Westwood Monopoly“ unten).
 
 W16TEST prüft Zustand kopieren/übertragen, DIB-Abschnitt (Bits -> Bitmap,
 Gezeichnetes in den Bits, Mischfarbe unverändert, BitBlt liest danach
@@ -6412,6 +6413,26 @@ erzeugtes MFC-Programm wird gebaut und läuft samt Seitenansicht. Behoben:
   zeichnet nicht mehr in den Arbeitsbereich (Werkzeugleiste von App
   Studio).
 
+**Build in der Oberfläche** (28.12.2026): „Build“, „Rebuild All“, „Stop
+Build“ und der Sprung zur Fehlerstelle mit F4 gehen, das Übersetzen läuft
+in der DOS-Box und meldet seine Ausgabe ins Fenster „Output“. Einzelheiten
+`docs/WIN32S.md` „Pipes und Textprogramme“. Dazu: Ein Programmpfad mit
+Schrägstrichen (`GUI C:/MSVC/BIN/MSVC.EXE`, WinExec) wird auf `\` umgesetzt.
+`GetModuleFileName` meldete ihn sonst mit `/`, und die Workbench fand ihr
+eigenes Verzeichnis nicht (Include-Dateien fehlten beim Übersetzen).
+
+**Debugger** (28.12.2026): Haltepunkte, Einzelschritt, Aufrufliste, lokale
+Variablen, Register und „Stop Debugging“ gehen. Behoben: Endete ein Programm
+hart (Stop Debugging, Task-Manager, Absturz), blieben die Plätze seiner
+MDI-Clients, Dialoge, Listen, Kombinations- und Textfelder belegt; weil
+Fenstergriffe wieder vergeben werden, meldete WM_MDIGETACTIVE dem nächsten
+Programm ein fremdes Kind (Assertion der MFC). `user_task_end` ruft jetzt
+`mdi_gone`, `dlg_gone`, `cb_gone` und `ed_gone`; neue eingebaute
+Fensterarten mit eigener Tabelle dort ergänzen. CodeView für DOS (CV.EXE)
+läuft in der Box (`docs/DOSBOX.md` „DOSXNT“). **CodeView für Windows
+(CVW.EXE) geht nicht**: Es verlangt den VxD CVW1.386, fremde VxDs lädt
+AT-DOS nicht.
+
 Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
 weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
 und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
@@ -6545,3 +6566,57 @@ dasselbe wie unter Windows 3.11. Ursachen, jeweils neben Windows gemessen:
 Bekannt: `ModuleFirst`/`ModuleNext` nennen die eingebauten Module (KERNEL,
 USER, GDI …) nicht. Mit eingeschalteter Spur (`GUITRACE`) schreibt F10 die
 Fensterliste, statt das Menü zu öffnen.
+
+Zweiter Durchgang (28.12.2026):
+
+- **Listenfelder** (`gui/dlg.c`): Windows vergrößert sie beim Anlegen ringsum
+  um einen Punkt, zwingt ihnen keinen Rand auf und gibt ihnen mit WS_HSCROLL
+  auch die senkrechte Leiste. Bei uns blieb die mit 0 x 0 angelegte Liste des
+  Objektinspektors leer, danach war die Namensspalte nur 33 Punkte breit. Gilt
+  für Win16-Programme; FX-Programme behalten den Rand. R_CTL
+  `USER.Ctl.ListRand.*`.
+- **Fenster kleiner als ihr Rahmen** (`nc_calc`): Breite wird wie unter
+  Windows negativ. R_MSG `USER.Klein.*`.
+- **Mehr Listen und Kombinationsfelder**: 64 und 48 statt 16 und 12 für alle
+  Programme zusammen, Tabellen fern. „Optionen, Umgebung“ meldete sonst
+  „Fehler beim Erzeugen eines Fensters“.
+- Das Beispiel MASTAPP hält mit „Ungültiger Wert der Eigenschaft“ an. Windows
+  3.11 meldet an derselben Stelle dasselbe, der Fehler steckt im Beispiel.
+
+## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
+
+Das Spiel ist ein Win32s-Programm mit WinG (`docs/WIN32S.md` „Westwood
+Monopoly“). Diese Fehler treffen auch Win16-Programme:
+
+- **Zeitgeber über 65.526 ms feuerten ununterbrochen** (`TM_STEP` in
+  `gui/gui.h`): `(ms + 9) / 10` lief über das 16-Bit-Wort und ergab 0. Das
+  Spiel verlangt 65.535 ms. Im Netzspiel öffnete jede dieser Nachrichten
+  eine weitere Nachrichtenschleife, nach rund 150 Stufen war der Stapel
+  voll (#GP mitten in USER). Ebenso `timeSetEvent` und
+  `SetDoubleClickTime`.
+- **Reihenfolge der Zeitgeber** (`timer_due`): geliefert wird der, der am
+  längsten fällig ist. Vorher gewann immer der niedrigste Platz, ein
+  schneller Zeitgeber ließ die anderen nie zum Zug kommen.
+- **FD_READ sofort** (`ws_one` in `gui/wsock.c`): Bleiben nach `recv` Daten
+  übrig, folgt die nächste Nachricht gleich, nicht erst aus der
+  Hauptschleife. Wer je Nachricht einen Satz liest, kommt sonst nicht nach.
+- **Kurze Sätze ganz oder gar nicht** (`tcp_send` in `net/tcp.h`): Ein
+  nicht blockierender Socket nimmt Stücke bis 1.024 Byte nur vollständig,
+  sonst WSAEWOULDBLOCK. Passend dazu meldet SEL_WRITE erst ab 1.024 Byte
+  Platz (`TX_LOW`). Vorher ging die halbe Nachricht hinaus und die
+  Gegenseite verlor den Takt.
+- **GetDriveType kennt CDs**: 4 (wie MSCDEX unter Windows 3.1), Win32 5.
+- **Port 3DAh/3BAh** (`gp_priv`): Das Statusbit wechselt, sonst wartet ein
+  Programm ewig auf den Bildrücklauf.
+- **DIB-Abschnitte zeilenweise** (`ds_inr`, `ds_outr`, `ds_sync` in
+  `gui/gdi.c`): Der Abgleich zwischen den Bits des Programms und unserer
+  Bitmap umfasst nur noch die Zeilen, die ein Aufruf berührt. Vorher lief
+  er je TextOut über das ganze Bild (640 × 432), auf dem 486 mit 33 MHz
+  rund 20 s Stillstand vor jedem Film, jetzt 2 bis 4 s. Was das Programm
+  seit dem letzten GDI-Aufruf selbst geschrieben hat, gilt und wird nicht
+  mehr überschrieben (verschwundene Spielernamen).
+- **Farbe mit oberstem Byte FFh** (`rp`): Nummer der Systempalette, so
+  malen WinG-Programme mit festen Plätzen.
+
+Geprüft in QEMU (Win16-Testreihe 0 ungeklärt, R_PAL8 0 ungeklärt) und in
+86Box (486DX 33 MHz, 32 MB, Millennium II).

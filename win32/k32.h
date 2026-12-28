@@ -66,6 +66,7 @@ u32  WINAPI SysExec(u32 show);
 u32  WINAPI SysHInfo(u32 h, u32 set);
 u32  WINAPI SysThr(u32 op, u32 a, u32 b);
 u32  WINAPI SysObj(u32 op, u32 a, u32 b);
+u32  WINAPI SysPipe(u32 op, u32 a, u32 b);
 u32  WINAPI SysUtReg(struct w32ut *u);
 u32  WINAPI SysUtCall(struct w32ut *u);
 u32  WINAPI SysUtFree(u32 lib);
@@ -133,7 +134,8 @@ struct thr {
     int  prio;
     u8   ended, main, wall;
     int  pulse;                         /* >= 0: PulseEvent traf diesen   */
-    const HANDLE *wh;                   /* wartet auf wn Griffe           */
+    const struct hnd *wo;               /* wartet auf wn Objekte (Kopien der
+                                           Griffe, wait in k32thr.c)      */
     u32  wn;
     CRITICAL_SECTION *wcs;
     u32  fn, arg;
@@ -146,6 +148,10 @@ void thr_init(void);
 void thr_unref(struct thr *t);
 void obj_unref(void *o);
 void obj_ref(void *o);
+#define FL_INH 0x80                     /* struct hnd.fl: Kinder erben ihn */
+u32  obj_list(u16 *o, u32 max);         /* vererbbare Ereignisse & Co.: je 4
+                                           Worte Griff, Art, Kennung -> n */
+void obj_take(const u16 *o);            /* einen davon im Kind anlegen    */
 void ldr_lock(BOOL on);                 /* wie der "loader lock"           */
 void ldr_free(void);
 FARPROC k32_user(LPCSTR n);             /* k32w95.c: USER32               */
@@ -178,10 +184,21 @@ char *path_in(const char *p, u32 ofs);  /* ANSI-Pfad nach IOBUF + ofs als
 void misc_init(void);
 HANDLE h_new(int type, u32 v);          /* Griff, 0 = voll                */
 struct hnd { u8 type, refs, fl; u8 sig; u32 v; void *p; };
+HANDLE h_put(HANDLE h, int type);       /* genau dieser Griff, 0 = belegt */
 struct hnd *h_get(HANDLE h, int type);  /* type 0: jeder; 0 = falsch      */
-enum { H_FREE, H_FILE, H_FIND, H_MAP, H_EVENT, H_MUTEX, H_SEM, H_PROC, H_THREAD };
+enum { H_FREE, H_FILE, H_FIND, H_MAP, H_EVENT, H_MUTEX, H_SEM, H_PROC, H_THREAD, H_PIPE };
 const char *env_get(const char *name);  /* 0 = nicht gesetzt              */
 extern char win_dir[80], sys_dir[80];
+
+/* k32pipe.c */
+#define PIPE_MS 20                      /* so oft nachsehen               */
+BOOL pipe_read(HANDLE h, void *b, u32 n, LPDWORD done);
+BOOL pipe_write(HANDLE h, const void *b, u32 n, LPDWORD done);
+HANDLE pipe_dup(const struct hnd *p);
+void pipe_close(const struct hnd *p);
+u32  pipe_run(const HANDLE *h, const char *ev, BOOL inh);
+u32  proc_rc(u32 v);
+HANDLE pipe_inh(int i);
 
 /* k32nls.c */
 void nls_init(void);

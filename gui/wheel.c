@@ -140,7 +140,7 @@ void wheel_init(void)
     whl_ln = n > 20 ? 20 : (BYTE)n;
 }
 
-static int cls_is(HWND h, LPCSTR s)
+int cls_is(HWND h, LPCSTR s)
 {
     char c[16];
     return GetClassName(h, c, sizeof(c)) && !fstricmp(c, s);
