@@ -1822,7 +1822,7 @@ PCI wirkt nur auf `main`, 5.x kennt kein PCI; „belegt“ nennt jetzt den
 IRQ, ISA-Karte in QEMU geprüft). Offen: `apps/task_calc.c` hängt auch hier bei
 „3 + ( =“ und teilt durch sehr große Zahlen falsch (`key`, `ndiv`);
 `gui/clipbrd` nur, falls das Zubehör übernommen wird (Text über 64 KB).
-(280) offen – SSH und Telnet im Fenster von TERMINAL (main 4a3d9b49), nur
+(280) offen – SSH und Telnet im Fenster von TERMINAL (main 4a3d9b49, 324de3e5), nur
 falls das Zubehör übernommen wird: `apps/wterm.c` (hier steht dafür
 `apps/wtstub.c`), `task_telnet.c`, `task_terminal.c`; `wterm.c` braucht
 DosQNmPipeState, das 5.x nicht hat. SSH selbst siehe (291).
