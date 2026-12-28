@@ -384,7 +384,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `X:\DOS\MDOS;X:\DOS` (build_env ersetzt PATH=, Laufwerksbuchstaben über
   die Tabelle `drvpos`), interaktiv `/K X:\AUTOEXEC.BAT` nur, wenn es sie
   gibt (4300h), Meldung von BOXSHELL; freedos/AUTOEXEC.BAT entfällt. MEM:
-  `v86_pages` (vp_alloc/vp_free in v86.c), `fapi_meminfo.box_kb` ab CX ≥
+  `v86_pg[]` je Box, seit 6.9 (vp_alloc/vp_free in v86.c), `fapi_meminfo.box_kb` ab CX ≥
   22 (`MEMINFO_V60` = 18 für total/free_kb32), Zeile „DOS-Boxen“.
   Strg+Alt+Ende (auch grau, E0-Zweig in kbd.c) bei einer Box im Vorder-
   grund -> kbd_break_req -> do_break beendet sie (in QEMU mit `jmp $`
@@ -431,7 +431,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   IRET“, `vec_def(67h)` kennt das, also ein Trap je Aufruf. Rahmen:
   `ems_pick_frame` nach umb_scan (erste 16 freie Seiten ab C8, auf 4
   Seiten ausgerichtet), `umb_run` lässt ihn aus. Logische Seite = 4
-  zusammenhängende Seiten (`mem_alloc(4)`, in v86_pages gezählt),
+  zusammenhängende Seiten (`mem_alloc(4)`, in `v86_pg[]` gezählt),
   Einblenden über die PTEs (`ems_show`, leer = Ersatzseite A0), Verwaltung
   je Box in einer Seite (`ems_tab`: Erstseiten, Besitzer, Namen,
   gesicherte Zuordnung), Handles/Zählung/Zuordnung in DGROUP. Funktionen

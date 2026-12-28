@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_addons.c, Englisch (docs/MEHRSPRACHIG.md)
 
-msgid "AT-DOS 6 Setup - Zusatz-Programme"
-msgstr "AT-DOS 6 Setup - Add-on programs"
+msgid "AT-DOS 6 Setup - Zusatz-Tools"
+msgstr "AT-DOS 6 Setup - Add-on tools"
 
 msgid "EINGABE=Weiter"
 msgstr "ENTER=Continue"
@@ -10,8 +10,8 @@ msgstr "ENTER=Continue"
 msgid "LEERTASTE=Auswählen  A=Alle  EINGABE=Weiter  ESC=Ohne  F3=Beenden"
 msgstr "SPACE=Select  A=All  ENTER=Continue  ESC=None  F3=Quit"
 
-msgid "Welche Zusatz-Programme sollen auf die Festplatte?"
-msgstr "Which add-on programs do you want to install?"
+msgid "Welche Zusatz-Tools sollen auf die Festplatte?"
+msgstr "Which add-on tools do you want to install?"
 
 msgid "Sie sind frei und laufen in der DOS-Box. √ = schon eingerichtet."
 msgstr "They are free and run in the DOS box. √ = already installed."
@@ -37,8 +37,8 @@ msgstr "Copying "
 msgid "F3=Beenden"
 msgstr "F3=Quit"
 
-msgid "Die Zusatz-Programme werden kopiert."
-msgstr "Copying the add-on programs."
+msgid "Die Zusatz-Tools werden kopiert."
+msgstr "Copying the add-on tools."
 
 msgid "EINGABE=Wiederholen  ESC=Überspringen  F3=Beenden"
 msgstr "ENTER=Retry  ESC=Skip  F3=Quit"
@@ -58,14 +58,14 @@ msgstr "VRMAGIC.SYS could not be added to CONFIG.SYS."
 msgid "EINGABE=Weiter  F3=Beenden"
 msgstr "ENTER=Continue  F3=Quit"
 
-msgid "Auf welches Laufwerk sollen die Zusatz-Programme?"
-msgstr "Which drive should the add-on programs go to?"
+msgid "Auf welches Laufwerk sollen die Zusatz-Tools?"
+msgstr "Which drive should the add-on tools go to?"
 
-msgid "Richtet Zusatz-Programme von der Setup-CD ein (Auswahlmenü).\r\n\r\nADDONS [Ziel:]\r\n\r\n  Ziel  Laufwerk mit AT-DOS (Vorgabe: wird gesucht)\r\n"
-msgstr "Installs add-on programs from the Setup CD (menu).\r\n\r\nADDONS [drive:]\r\n\r\n  drive  drive with AT-DOS (default: found by itself)\r\n"
+msgid "Richtet Zusatz-Tools von der Setup-CD ein (Auswahlmenü).\r\n\r\nADDONS [Ziel:]\r\n\r\n  Ziel  Laufwerk mit AT-DOS (Vorgabe: wird gesucht)\r\n"
+msgstr "Installs add-on tools from the Setup CD (menu).\r\n\r\nADDONS [drive:]\r\n\r\n  drive  drive with AT-DOS (default: found by itself)\r\n"
 
-msgid "Auf der CD sind keine Zusatz-Programme (\\ZUSATZ\\ADDONS.LST fehlt)."
-msgstr "No add-on programs on the CD (\\ZUSATZ\\ADDONS.LST is missing)."
+msgid "Auf der CD sind keine Zusatz-Tools (\\ZUSATZ\\ADDONS.LST fehlt)."
+msgstr "No add-on tools on the CD (\\ZUSATZ\\ADDONS.LST is missing)."
 
 msgid "Kein eingerichtetes AT-DOS gefunden - bitte erst AT-DOS einrichten."
 msgstr "No installed AT-DOS found - please install AT-DOS first."
@@ -76,8 +76,8 @@ msgstr "The selection could not be saved."
 msgid "Fertig, aber nicht alles ließ sich einrichten."
 msgstr "Done, but not everything was installed."
 
-msgid "Die Zusatz-Programme sind eingerichtet."
-msgstr "The add-on programs are installed."
+msgid "Die Zusatz-Tools sind eingerichtet."
+msgstr "The add-on tools are installed."
 
 msgid "Sie liegen in \\ZUSATZ; was wozu da ist, steht dort in LIESMICH.TXT."
 msgstr "They are in \\ZUSATZ; README.TXT there says what each one is for."

@@ -78,9 +78,9 @@ static const struct col colp[] = {
     { "Sitz.", 224, 40, 1 }, { "CPU", 270, 40, 1 }, { "Speicher", 316, 76, 1 },
     { 0, 0, 0, 0 } };
 #else
-    { "Name", 4, 92, 0 }, { "PID", 98, 32, 1 }, { "Art\0", 140, 48, 0 },
-    { "Sitz.", 190, 40, 1 }, { "CPU", 234, 36, 1 }, { "Speicher", 274, 72, 1 },
-    { "Priorit\xE4t", 352, 70, 0 }, { 0, 0, 0, 0 } };
+    { "Name", 4, 97, 0 }, { "PID", 104, 28, 1 }, { "Art\0", 140, 60, 0 },
+    { "Sitz.", 204, 42, 1 }, { "CPU", 250, 36, 1 }, { "Speicher", 290, 72, 1 },
+    { "Priorit\xE4t", 370, 74, 0 }, { 0, 0, 0, 0 } };
 #endif
 
 /* ---- Messwerte -------------------------------------------------------- */
@@ -236,7 +236,7 @@ static void build_proc(void)
         b[0] = 0; catnum(b, (BYTE)(p3.p2.p.session + 1)); set(r, 3, b[0] == '0' ? "-" : b);
         b[0] = 0; catnum(b, pct[t]); scat(b, " %", sizeof(b)); set(r, 4, b);
         b[0] = 0;
-        catnum(b, p3.p2.p.kind == 0 ? p3.code_kb + p3.data_kb + p3.alloc_kb : p3.p2.p.kb);
+        catnum(b, p3.code_kb + p3.data_kb + p3.alloc_kb);
         scat(b, " KB", sizeof(b));
         set(r, 5, b);
 #ifndef FAPI32
@@ -1294,7 +1294,7 @@ void main(void)
     GuiRegisterClass("TaskMgr", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     GuiRegisterClass("TmList", listproc, 0, GuiGetStockObject(WHITE_BRUSH), 0, 0);
     hmain = GuiCreateWindow(WS_EX_TOPMOST, "TaskMgr", "Task-Manager", WS_OVERLAPPEDWINDOW,
-                            90, 40, 460, 420, 0, make_menu(), 0);
+                            90, 40, 482, 420, 0, make_menu(), 0);
     hlist = GuiCreateWindow(0, "TmList", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
                             12, 34, 400, 200, hmain, (HMENU)ID_LIST, 0);
     for (i = 0; i < 3; i++)

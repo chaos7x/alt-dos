@@ -17,11 +17,11 @@ msgstr ""
 "  Name          Session      Code      Data  AllocSeg     Total\n"
 "  ------------  -------  --------  --------  --------  --------\n"
 
-msgid "    (DOS-Box)\n"
-msgstr "    (DOS box)\n"
+msgid "    (DOS-Box)"
+msgstr "    (DOS box)"
 
-msgid "    (DOS-Box, geparkt)\n"
-msgstr "    (DOS box, parked)\n"
+msgid "    (DOS-Box, geparkt)"
+msgstr "    (DOS box, parked)"
 
 msgid ""
 "  ------------  -------  --------  --------  --------  --------\n"
@@ -33,8 +33,8 @@ msgstr ""
 msgid "\n  * Code mit anderen Sitzungen geteilt (Summe: einmal).\n"
 msgstr "\n  * Code shared with other sessions (total: once).\n"
 
-msgid "  DLLs, gemeinsame Segmente und DOS-Boxen stehen in der Tabelle.\n"
-msgstr "  DLLs, shared segments and DOS boxes are in the table.\n"
+msgid "  DLLs und gemeinsame Segmente stehen in der Tabelle.\n"
+msgstr "  DLLs and shared segments are in the table.\n"
 
 msgid ""
 "Zeigt den Arbeitsspeicher von AT-DOS.\n"

@@ -30,8 +30,10 @@
  * und an den meisten 386/486 startet keine CD): Setup fragt, ob es von den
  * Disketten oder von der Setup-CD kopieren soll (ask_medium).
  * Zusatz-Programme (6.8, 27.12.2026, Wunsch des Nutzers: Auswahlmenue rund
- * um SETUP): liegt auf der CD \ZUSATZ\ADDONS.EXE, fragt es vor dem
- * Einrichten nach der Auswahl (/PICK) und kopiert am Ende (/COPY). Ist auf
+ * um SETUP): liegt auf der CD \ZUSATZ\ADDONS.EXE, steht auf der Seite
+ * "Setup ist bereit" der Punkt "Zusatz-Tools installieren ..." (6.9,
+ * Wunsch des Nutzers, 28.12.2026: Liste nur auf Wunsch, ready_menu); er
+ * ruft die Auswahl (/PICK), kopiert wird am Ende (/COPY). Ist auf
  * der Platte schon ein AT-DOS, kommt vorher ein Menue: einrichten, nur
  * Zusatz-Programme, neu starten (cd_menu).
  * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
@@ -160,7 +162,8 @@ static unsigned key(void)
 }
 
 /* Auswahl der Zusatz-Programme (task_addons.c) nach Abbruch weg */
-static int addons;                      /* 1 = etwas ausgewaehlt        */
+static int addons;                      /* 1 = ausgewaehlt, 2 = nur das
+                                           vorhandene ReelMagic auffrischen */
 static int part_done;                   /* 1 = Kopieren laeuft noch      */
 static void leave(void)
 {
@@ -335,6 +338,12 @@ static unsigned run(const char *name, const char *a)
     return 0;
 }
 
+static int has_addons(void)             /* nur die Setup-CD hat sie     */
+{
+    mk(path, src, "ZUSATZ\\ADDONS.EXE");
+    return on_cd && exists(path);
+}
+
 /* \ZUSATZ\ADDONS.EXE der CD mit Argumenten; -> ERRORLEVEL, 0xFFFF = fehlt */
 static unsigned run_addons(const char *a)
 {
@@ -374,12 +383,11 @@ static void cd_menu(void)
 {
     static const char *const m_txt[3] = {
         "AT-DOS einrichten oder aktualisieren",
-        "Nur Zusatz-Programme einrichten",
+        "Nur Zusatz-Tools installieren ...",
         "Computer neu starten"
     };
     unsigned d, i, k, sel = 0;
-    mk(path, src, "ZUSATZ\\ADDONS.EXE");
-    if (!on_cd || !exists(path))
+    if (!has_addons())
         return;
     for (d = 2; d < 26; d++) {
         mk(path, d, "ATDOS.SYS");
@@ -411,6 +419,38 @@ static void cd_menu(void)
         }
         sel = run_addons("") ? 1 : 2;   /* danach meist Neustart        */
     }
+}
+
+/* "Setup ist bereit": von der Setup-CD aus zwei Punkte, vorgewaehlt ist
+   das Einrichten - die Zusatz-Tools sieht nur, wer sie aufruft.
+   1 = einrichten, 0 = Auswahl war offen, Seite neu zeichnen */
+static int ready_menu(void)
+{
+    unsigned k, sel = 0;
+    if (!has_addons()) {
+        wait_enter();
+        return 1;
+    }
+    for (;;) {
+        VioWrtStrAtt(19, 6, "AT-DOS einrichten", sel ? A_BG : A_BAR);
+        VioWrtStrAtt(20, 6, "Zusatz-Tools installieren ...", sel ? A_BAR : A_BG);
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == K_UP)
+            sel = 0;
+        if (k == K_DOWN)
+            sel = 1;
+        if (k == 13)
+            break;
+    }
+    if (!sel)
+        return 1;
+    k = addons_for(" /PICK /NEED=", update ? 1024 : kb_all + 64);
+    if (k == 3)                         /* F3 dort                      */
+        leave();
+    addons = k == 0;
+    return 0;
 }
 
 /* MBR ohne Startcode (21.12.2026, Entscheidung des Nutzers: mit
@@ -961,6 +1001,9 @@ struct hwe {
     unsigned char  cls, erk, fl;
     char          *pci;                 /* Kennungen in hwb, 0 = keine  */
     unsigned       uoff;                /* eigene Zeile in buf          */
+    unsigned char  st;                  /* /NEU: Zeile bisher 2 an, 1 REM, 0 keine */
+    unsigned char  sw;                  /* /NEU: aktive Zeile mit Schaltern */
+    unsigned       roff;                /* /NEU: eigene REM-Zeile       */
 };
 static struct hwe hw[NHW];
 static unsigned nhw;
@@ -971,6 +1014,7 @@ static unsigned long pcl[NPCI];         /* Klasse << 16 | Unter << 8 | Schnittst
 static unsigned npci;
 static struct fapi_pcidev pd;
 static unsigned found_net, found_usb, isa_off, hw_mode;
+static unsigned neu_mode;               /* SETUP /HW /NEU (NEWHW.EXE)    */
 static struct hwe *net_pick;            /* erste gefundene Netzkarte    */
 static char hw_list[240];               /* gefundene Treiber, Anzeige   */
 static char bad_note[40];               /* hing beim letzten Lauf       */
@@ -1337,6 +1381,14 @@ static int hpfs_vol(void)
 static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
 {                                       /* 2 aktiv, 1 als REM, 0 weg   */
     int ld = drv_loaded(e->name);
+    if (neu_mode) {                     /* nur dazu, sonst wie bisher   */
+        if ((e->fl & H_HIT) || (found_usb && e->erk == E_USB) ||
+            (found_net && e->cls == C_PROTO))
+            return 2;
+        if (e->st == 2 && e->erk == E_PCI && !ld && !e->sw && !pci_hit(e->pci))
+            return 1;                   /* Karte ausgebaut: als REM     */
+        return e->st;
+    }
     if (e->cls == C_USB && !found_usb && e->erk == E_USB)
         ld = 0;                         /* Setup-CD laedt USBD/USBHID   */
     if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
@@ -1442,8 +1494,38 @@ static unsigned n_marks;                /* ersetzte Treiberteile        */
 static unsigned nb_line;                /* 1 = RUN=NETBIOS.EXE fehlt, 2 =
                                            VNETBIOS.SYS steht aktiv da  */
 static unsigned n_src;                  /* Laenge der Quelle in buf     */
+static unsigned n_mig;                  /* Quelle hat keine Marken      */
 /* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
 #define M_REST  "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
+
+/* eigene Zeile von x, dazu weitere aktive Zeilen desselben Treibers aus den
+   Treiberteilen (je Karte oder Kanal eine, z. B. AIC7XXX.SYS); ohne Marken
+   (n_mig) aus der ganzen Datei. Doppelte nur einmal */
+static int wr_own(unsigned h, struct hwe *x)
+{
+    static char nm[16];
+    const char *b = (char *)buf;
+    unsigned s, e, j, k, l, in = n_mig;
+    int r;
+    l = line_end(b, x->uoff, n_src) - x->uoff;
+    r = wr(h, b + x->uoff, l);
+    for (s = 0; s < n_src; s = e) {
+        e = line_end(b, s, n_src);
+        if (pre(b + s, "REM @TREIBER "))
+            in = 1;
+        else if (pre(b + s, "REM @ENDE@"))
+            in = n_mig;
+        for (j = s; b[j] == ' ' || b[j] == '\t'; j++)
+            ;
+        if (!in || j == x->uoff || pre(b + j, "REM ") || !cfg_drv(b + j, nm) || !same(nm, x->name))
+            continue;
+        for (k = 0; k < l && b[j + k] == b[x->uoff + k]; k++)
+            ;
+        if (k < l)
+            r |= wr(h, b + j, e - j);
+    }
+    return r;
+}
 
 /* Abschnitt sec aus CONFIG.TXT (tb, tn Byte): Bloecke bis zur Leerzeile;
    Textbloecke nur vor dem ersten geschriebenen Treiber dahinter */
@@ -1488,9 +1570,14 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
         ps = pe = 0;
         r |= wr(h, tb + bs, ls - bs);
         if (on == 2 && x && x->uoff != 0xFFFF) {    /* eigene Schalter  */
-            r |= wr(h, (char *)buf + x->uoff,
-                    line_end((char *)buf, x->uoff, n_src) - x->uoff);
+            r |= wr_own(h, x);
             x->uoff = 0xFFFF;           /* nur einmal                   */
+            continue;
+        }
+        if (on == 1 && x && x->roff != 0xFFFF) {
+            r |= wr(h, (char *)buf + x->roff,
+                    line_end((char *)buf, x->roff, n_src) - x->roff);
+            x->roff = 0xFFFF;
             continue;
         }
         st = pre(tb + ls, "REM ") ? ls + 4 : ls;
@@ -1709,11 +1796,12 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     n_src = n;
     for (i = 0; i < nhw; i++) {
         hw[i].fl &= ~H_USER;
-        hw[i].uoff = 0xFFFF;
+        hw[i].uoff = hw[i].roff = 0xFFFF;
+        hw[i].st = hw[i].sw = 0;
     }
     mig = tn != 0;                      /* ohne Marken: umstellen       */
     buf[n] = 0;
-    nb_line = user;
+    nb_line = user && !neu_mode;
     for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
         if (has_nb((char *)buf + s0))
             nb_line = 0;
@@ -1722,6 +1810,19 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
             for (j = s0; buf[j] == ' ' || buf[j] == '\t'; j++)
                 ;
+            if (pre((char *)buf + j, "REM ")) {
+                if (!x->st)
+                    x->st = 1;
+                if (neu_mode && x->roff == 0xFFFF &&
+                    !in_txt((char *)buf, j + 4, line_end((char *)buf, j, n), tn, 0) &&
+                    !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0))
+                    x->roff = j;
+            } else {
+                x->st = 2;
+                for (e = j; buf[e] && buf[e] != '\r' && buf[e] != '\n'; e++)
+                    if (buf[e] == '/')
+                        x->sw = 1;
+            }
             if (!pre((char *)buf + j, "REM ") && x->uoff == 0xFFFF &&
                 !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0)) {
                 /* aktiv und anders als die Vorgabe: eigene Wahl */
@@ -1734,6 +1835,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
             }
         }
     }
+    n_mig = mig;
     h = DosCreate(to2);
     if (FAPI_FAILED(h))
         return -1;
@@ -1780,6 +1882,11 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
                 n_marks++;
                 r |= wr(h, (char *)buf + s0, i - s0);
                 r |= emit_sec(h, sec, tn);
+                for (j = i; user && j < e; j = line_end((char *)buf, j, n))
+                    if (cfg_drv((char *)buf + j, nm) && !pre((char *)buf + j, "REM ") &&
+                        !hw_find(nm) &&     /* Treiber, den HW.LST nicht kennt */
+                        !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0))
+                        r |= wr(h, (char *)buf + j, line_end((char *)buf, j, n) - j);
                 if (nb_line == 2) {     /* erst hinter REM @ENDE@       */
                     i = line_end((char *)buf, e, n);
                     r |= wr(h, (char *)buf + e, i - e);
@@ -2348,6 +2455,41 @@ static void show_list(int r)            /* hw_list auf zwei Zeilen      */
     }
 }
 
+/* SETUP /HW /NEU Treiber ... (von NEWHW.EXE beim Start, ohne Dialog): nur
+   diese Treiber dazu, sonst bleibt die Datei, wie sie ist. 0 = ok */
+static int neu_main(void)
+{
+    static char bak[FAPI_PATHLEN];
+    struct hwe *x;
+    static char w[16];
+    char *a;
+    unsigned any = 0;
+    dst = src;
+    if (!hw_read(dst))
+        return 1;
+    pci_scan();
+    for (a = skip(args); *a; a = skip(next_word(a))) {
+        hw_word(a, w, sizeof(w));
+        if (a[0] == '/' || (x = hw_find(w)) == 0)
+            continue;
+        x->fl |= H_HIT;
+        any = 1;
+        if (x->cls == C_USB && !drv_loaded("USBD.SYS"))
+            found_usb = 1;
+        if (x->cls == C_NETZ && !drv_loaded("TCPIP.SYS"))
+            found_net = 1;
+    }
+    mk(to, dst, "CONFIG.SYS");
+    mk(bak, dst, "CONFIG.BAK");
+    if (!any || copy_file(to, bak))
+        return 1;
+    if (gen_cfg(bak, to, dst, 1) || !n_marks) {
+        copy_file(bak, to);             /* nie eine halbe Datei lassen  */
+        return 1;
+    }
+    return 0;
+}
+
 /* SETUP /HW: auf dem eingerichteten System neu suchen */
 static void hw_main(void)
 {
@@ -2533,6 +2675,8 @@ void main(void)
             start_mode = 1;
         else if (a[0] == '/' && pre(a, "/HW"))
             hw_mode = 1;
+        else if (a[0] == '/' && pre(a, "/NEU"))
+            neu_mode = 1;
         else if (a[1] == ':')
             src = (unsigned)(up(a[0]) - 'A');
     }
@@ -2541,6 +2685,8 @@ void main(void)
         if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
             src = (unsigned)(up(cs[0]) - 'A');
     }
+    if (neu_mode)
+        DosExit(neu_main());
     if (hw_mode) {
         hw_main();
         return;
@@ -2621,38 +2767,40 @@ void main(void)
             ;
         leave();
     }
-    k = addons_for(" /PICK /NEED=", update ? 1024 : kb_all + 64);
-    if (k == 3)                         /* F3 dort                      */
-        leave();
-    addons = k == 0;
-    screen("EINGABE=Einrichten  F3=Setup beenden");
-    at(5, 4, "Setup ist bereit:");
-    mk(path, dst, "");
-    path[2] = 0;
-    at(7, 6, "Ziellaufwerk:");
-    at(7, 21, path);
-    at(7, 24, "(");
-    at(7, 25, fi.fsname);
-    at(7, 25 + slen(fi.fsname), ",");
-    at(7, 27 + slen(fi.fsname), ns(fr >> 10));
-    at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
-    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
-                    : "AT-DOS wird neu eingerichtet.");
-    if (update)
-        at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
-    at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
-    at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
-    show_list(13);
-    if (bad_note[0]) {
-        at(21, 4, "Beim letzten Lauf hing");
-        at(21, 27, bad_note);
-        at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
-    }
-    if (want_hpfs)                      /* Auswahl: danach umwandeln    */
-        at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
-    if (addons)
-        at(18, 4, "Dazu kommen die ausgew\x84hlten Zusatz-Programme.");
-    wait_enter();
+    /* ReelMagic auf der Platte: der Treiber muss zum neuen Kernel passen */
+    if (update && has_addons())
+        addons = addons_for(" /KEEP", 0) ? 0 : 2;
+    do {
+        screen(has_addons() ? "EINGABE=Weiter  F3=Setup beenden"
+                            : "EINGABE=Einrichten  F3=Setup beenden");
+        at(5, 4, "Setup ist bereit:");
+        mk(path, dst, "");
+        path[2] = 0;
+        at(7, 6, "Ziellaufwerk:");
+        at(7, 21, path);
+        at(7, 24, "(");
+        at(7, 25, fi.fsname);
+        at(7, 25 + slen(fi.fsname), ",");
+        at(7, 27 + slen(fi.fsname), ns(fr >> 10));
+        at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
+        at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
+                        : "AT-DOS wird neu eingerichtet.");
+        if (update)
+            at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
+        at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
+        at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
+        show_list(13);
+        if (bad_note[0]) {
+            at(21, 4, "Beim letzten Lauf hing");
+            at(21, 27, bad_note);
+            at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
+        }
+        if (want_hpfs)                  /* Auswahl: danach umwandeln    */
+            at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
+        if (addons)
+            at(18, 4, addons == 2 ? "ReelMagic ist schon da und wird mit aktualisiert."
+                                  : "Dazu kommen die ausgew\x84hlten Zusatz-Tools.");
+    } while (!ready_menu());
     mbr_check();
 
     quit_rc = 1;
@@ -2699,7 +2847,7 @@ void main(void)
     if (addons) {                       /* nach der letzten CONFIG.SYS  */
         addons = 0;
         if (addons_for(" /COPY", 0))
-            msg("Nicht alle Zusatz-Programme lie\xE1" "en sich einrichten.");
+            msg("Nicht alle Zusatz-Tools lie\xE1" "en sich einrichten.");
     }
     if (want_hpfs) {                    /* CONVERT vom Ziel aus: Werkzeuge */
         static char cv[FAPI_ARGLEN];    /* und CONFIG.SYS des Ziels     */

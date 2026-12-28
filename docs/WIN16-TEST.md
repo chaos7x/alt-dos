@@ -1802,6 +1802,19 @@ Alles nur lokal unter /tmp, nichts davon im Repository. Daraus:
   `mdi_bar` in mdi.c, Bitmap-Einträge in menu.c; Befehle aus dem
   Menü reicht DefFrameProc als WM_SYSCOMMAND an das Kind). Betrifft
   MULTIPAD, Word, Excel, 1-2-3.
+- **USER.Seq.MDI5, MDI6** (R_MSG, 28.12.2026, vom Nutzer mit Word 6
+  gemeldet): Ein Doppelklick auf das Systemfeld schließt das MDI-Kind,
+  auch wenn es maximiert ist und das Feld in der Menüleiste sitzt; der
+  Rahmen bleibt. Bei uns klappte der zweite Klick dort nur das Menü zu.
+  Windows schließt das Menü und schickt dem Rahmen WM_NCLBUTTONDBLCLK mit
+  HTMENU. Word baut dieses Menü selbst (kein GetSystemMenu eines Kindes)
+  und wertet die Nachricht selbst aus, sonst geht WM_SYSCOMMAND SC_CLOSE
+  an das Kind (`bar_dbl`, `menu_ncdbl` in menu.c). Liegt der zweite Klick
+  schon in der Schlange, bevor das Menü offen ist (langsamer Rechner,
+  Fall „schnell“), zählt er ebenso (`menu_again`, auch für nicht
+  maximierte Fenster). Zwei langsame Klicks öffnen und schließen nur das
+  Menü. AT-DOS schickt die Nachricht nur bei Bild-Einträgen mit
+  Klappmenü, nicht bei Texteinträgen der Leiste.
 - **IPC.Hook.SetWindowsHook.MsgFilter** (R_IPC): Die alte
   Schnittstelle liefert bei WH_MSGFILTER die Kennung des neuen Hakens,
   nicht 0 (MAKEAPP prüft darauf und endete sofort); bei WH_GETMESSAGE

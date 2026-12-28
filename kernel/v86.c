@@ -161,33 +161,33 @@ static unsigned char idle_sens[NBOX];  /* IDLE_SENSITIVITY + 1, 0 = Vorgabe */
 static unsigned char idle_ms[NBOX];    /* Maus der letzten Abfrage (Summe) */
 static unsigned char idle_tk[NBOX];    /* Takt, zu dem idle_n zaehlt      */
 
-unsigned long v86_pages;                /* Seiten aller Boxen (MEM)      */
+unsigned long v86_pg[NBOX];             /* Seiten je Box (MEM, DosProc)  */
 /* reicht der Speicher nicht (auch nicht nach dem Cache), lagert box_page
    (swap.c) selten benutzte Seiten der Programme und Boxen aus */
-static pg_t vp_alloc(void)
+static pg_t vp_alloc(int t)
 {
     pg_t p = box_page(1);
     if (p)
-        v86_pages++;
+        v86_pg[t]++;
     return p;
 }
-static pg_t vp_alloc_hi(void)           /* Box-Speicher: auch ueber 2 GB */
+static pg_t vp_alloc_hi(int t)          /* Box-Speicher: auch ueber 2 GB */
 {
     pg_t p = box_page(0);
     if (p)
-        v86_pages++;
+        v86_pg[t]++;
     return p;
 }
-static void vp_free(pg_t p)
+static void vp_free(int t, pg_t p)
 {
     mem_free(p, 1);
-    v86_pages--;
+    v86_pg[t]--;
 }
 unsigned long lazy_pg;                  /* reservierte DPMI-Seiten        */
-static void pte_drop(unsigned long e)   /* Seite aus einem Eintrag frei,   */
+static void pte_drop(int t, unsigned long e)   /* Seite aus einem Eintrag frei,   */
 {                                       /* auch ausgelagert/reserviert    */
     if (e & PTE_P)
-        vp_free(e >> 12);
+        vp_free(t, e >> 12);
     else if (e & PTE_SWP)
         swap_slot_free(e);
     else if (e & PTE_LAZY)
@@ -264,7 +264,7 @@ static void spk_hw(int t, int on);
 static void spk_ports(int t, int on);
 static void vdd_bg(int t);
 static void vdd_tk(int t);
-static pg_t own_page(void);
+static pg_t own_page(int t);
 static unsigned char spk_open[NBOX];
 static unsigned char joy_open[NBOX];   /* Gameport 201h direkt          */
 static void vga_leave(int t);
@@ -528,9 +528,9 @@ void __far v86_destroy(int t)
                 scratch_map(e & ~0xFFFUL, 4095);
                 ee = get32(SCRATCH, j);
                 if (ee & PTE_OWN)
-                    pte_drop(ee);
+                    pte_drop(t, ee);
             }
-            vp_free(e >> 12);
+            vp_free(t, e >> 12);
         }
     }
     if (pt_box[t]) {
@@ -538,12 +538,12 @@ void __far v86_destroy(int t)
         for (i = 0; i < 0x400; i++) {           /* bis 4 MB, auch XMS     */
             e = get32(SCRATCH, i);
             if ((e & (PTE_P | PTE_SWP | PTE_LAZY)) && (i <= 0xA0 || i == 0xF0 || (e & PTE_OWN)))  /* nicht B8/B9! */
-                pte_drop(e);
+                pte_drop(t, e);
         }
-        vp_free(pt_box[t]);
+        vp_free(t, pt_box[t]);
         pt_box[t] = 0;
     }
-    vp_free(pd_box[t]);
+    vp_free(t, pd_box[t]);
     pd_box[t] = 0;
     xms_end(t);
 }
@@ -690,12 +690,12 @@ unsigned long __far v86_create(int t, unsigned kb)
        swap_out geht dabei alle Boxen durch - eine Tabelle mit altem Inhalt
        hielt es fuer Seiten dieser Box, schrieb darin herum und gab
        fremde Seiten frei (Schutzverletzungen in anderen Programmen) */
-    p = own_page();
-    if (!(pt_box[t] = own_page()) || !p) {
+    p = own_page(t);
+    if (!(pt_box[t] = own_page(t)) || !p) {
         if (p)
-            vp_free(p);
+            vp_free(t, p);
         if (pt_box[t])
-            vp_free(pt_box[t]);
+            vp_free(t, pt_box[t]);
         pt_box[t] = 0;
         return 0;
     }
@@ -727,7 +727,7 @@ unsigned long __far v86_create(int t, unsigned kb)
     for (i = 0; i < 1024; i++)
         put32(SCRATCH2, i, i >= 0xC0 && i < 0x100 && i != 0xF0 ? PG_LIN(i) | PTE_ROM : 0);
     for (i = 0; i <= n + 1; i++) {      /* n: Ersatzseite, n+1: BIOS-Seite */
-        p = vp_alloc_hi();
+        p = vp_alloc_hi(t);
         if (!p) {
             v86_destroy(t);
             return 0;
@@ -2240,7 +2240,9 @@ static void pci_svc(struct v86_frame *f)
     svc_cf = 1;
     switch (AL) {
     case 0x01:                                  /* da?                   */
-        if (pci_read(0, 0) == 0xFFFFFFFFUL) {
+        /* die Host-Bruecke steht nicht immer auf Platz 0 (SiS 85C496:
+           Platz 5) - dann entscheidet die Klasse 06h (Bruecken) */
+        if (pci_read(0, 0) == 0xFFFFFFFFUL && pci_findclass(0x06FF, 0) == 0xFFFF) {
             AH = 0x81;
             return;
         }
@@ -4137,15 +4139,15 @@ static pg_t zero_page(pg_t p)
     return p;
 }
 
-static pg_t own_page(void)              /* genullte eigene Seite (Tabellen,
+static pg_t own_page(int t)             /* genullte eigene Seite (Tabellen,
                                            Verwaltung: unter 2 GB)        */
 {
-    return zero_page(vp_alloc());
+    return zero_page(vp_alloc(t));
 }
 
-static pg_t own_page_hi(void)           /* genullte Seite fuer Box-Daten  */
+static pg_t own_page_hi(int t)          /* genullte Seite fuer Box-Daten  */
 {
-    return zero_page(vp_alloc_hi());
+    return zero_page(vp_alloc_hi(t));
 }
 
 static int a20_set(int t, int on)
@@ -4153,9 +4155,9 @@ static int a20_set(int t, int on)
     unsigned i;
     if (on && !hma_pg[t][0])
         for (i = 0; i < 16; i++)
-            if (!(hma_pg[t][i] = own_page_hi())) {
+            if (!(hma_pg[t][i] = own_page_hi(t))) {
                 while (i--) {
-                    vp_free(hma_pg[t][i]);
+                    vp_free(t, hma_pg[t][i]);
                     hma_pg[t][i] = 0;
                 }
                 return 0;
@@ -4173,7 +4175,7 @@ static void xms_end(int t)              /* aus v86_destroy               */
     unsigned i;
     for (i = 0; i < 16; i++)
         if (hma_pg[t][i]) {
-            vp_free(hma_pg[t][i]);
+            vp_free(t, hma_pg[t][i]);
             hma_pg[t][i] = 0;
         }
     for (i = 0; i < NXH; i++)
@@ -4285,7 +4287,7 @@ static void emb_unmap(int t, unsigned base, unsigned n)
     unsigned long e;
     while (n--) {
         e = lpte_get(t, base + n);
-        pte_drop(e);
+        pte_drop(t, e);
         lpte_set(t, base + n, 0);
     }
 }
@@ -4610,10 +4612,10 @@ static void xms(struct v86_frame *f, int t)
             XFAIL(0xB0);
         }
         for (p = 0; p < need; p++) {
-            pg_t q = own_page_hi();
+            pg_t q = own_page_hi(t);
             if (!q) {
                 while (p--) {
-                    pte_drop(pte_get(t, at + p));   /* auch ausgelagert  */
+                    pte_drop(t, pte_get(t, at + p));   /* auch ausgelagert  */
                     pte_set(t, at + p, PG_LIN(at + p) | PTE_ROM);
                     BCLR(umb_used[t], at + p);
                 }
@@ -4636,7 +4638,7 @@ static void xms(struct v86_frame *f, int t)
             XFAIL(0xB2);
         BCLR(umb_head[t], p);
         do {
-            pte_drop(pte_get(t, p));
+            pte_drop(t, pte_get(t, p));
             pte_set(t, p, PG_LIN(p) | PTE_ROM);
             BCLR(umb_used[t], p);
             p++;
@@ -4984,11 +4986,11 @@ static int ldt_grow(int t)
     while (!(p = mem_alloc(np)) && !(swap_make_run(np) && (p = mem_alloc(np))))
         if ((np >>= 1) < 4)
             return 0;
-    if (!(bm = own_page())) {
+    if (!(bm = own_page(t))) {
         mem_free(p, np);
         return 0;
     }
-    v86_pages += np;
+    v86_pg[t] += np;
     scratch_map(PG_LIN(p), 0xFFFF);
     for (i = 0; i < np * 1024; i++)
         put32(SCRATCH, i, 0);
@@ -4997,7 +4999,7 @@ static int ldt_grow(int t)
     scratch2_map(PG_LIN(bm), 4095);
     for (i = 0; i < LDT_N / 8; i++)
         *(unsigned char __far *)MK_FP(SCRATCH2, i) = dp_lmap[t][i];
-    vp_free(dp_ldt[t]);
+    vp_free(t, dp_ldt[t]);
     dp_ldt[t] = p;
     dp_lbm[t] = bm;
     ldt_n[t] = np * 512;
@@ -5242,7 +5244,7 @@ static int lpte_set(int t, unsigned long lp, unsigned long e)
     scratch2_map(PG_LIN(pd_box[t]), 4095);
     pde = get32(SCRATCH2, pdi);
     if (!(pde & PTE_P)) {
-        if (!e || !(pt = own_page()))
+        if (!e || !(pt = own_page(t)))
             return !e;
         scratch2_map(PG_LIN(pd_box[t]), 4095);
         put32(SCRATCH2, pdi, PG_LIN(pt) | PTE_BOX | PTE_OWN);
@@ -5270,7 +5272,7 @@ static void dmem_unmap(int t, unsigned long lp, unsigned long n)
     while (n--) {
         e = lpte_get(t, lp + n);
         if (e & (PTE_P | PTE_SWP | PTE_LAZY)) {
-            pte_drop(e);
+            pte_drop(t, e);
             lpte_set(t, lp + n, 0);
         }
     }
@@ -5281,9 +5283,9 @@ static int dmem_map(int t, unsigned long lp, unsigned long n)
     unsigned long i;
     pg_t p;
     for (i = 0; i < n; i++)
-        if (!(p = own_page_hi()) || !lpte_set(t, lp + i, PG_LIN(p) | PTE_BOX | PTE_OWN)) {
+        if (!(p = own_page_hi(t)) || !lpte_set(t, lp + i, PG_LIN(p) | PTE_BOX | PTE_OWN)) {
             if (p)
-                vp_free(p);
+                vp_free(t, p);
             dmem_unmap(t, lp, i);
             return 0;
         }
@@ -5399,7 +5401,7 @@ static int nst_push(int t)
     pg_t p, old = dp_nest[t];
     unsigned i;
     if (!dp_dep[t] || ldt_n[t] || dp_alias[t] || redir_psp(t) == dp_psp[t] ||
-        !(p = own_page()))
+        !(p = own_page(t)))
         return 0;
     dp_nest[t] = p;
     n = NST(t);
@@ -5444,13 +5446,13 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
         k2_lldt(LDT_SEL(t));
     if (ldt_n[t]) {                     /* grosse LDT (Windows)          */
         mem_free(dp_ldt[t], ldt_n[t] / 512);
-        v86_pages -= ldt_n[t] / 512;
-        vp_free(dp_lbm[t]);
+        v86_pg[t] -= ldt_n[t] / 512;
+        vp_free(t, dp_lbm[t]);
         dp_lbm[t] = 0;
         ldt_n[t] = 0;
     } else
-        vp_free(dp_ldt[t]);
-    vp_free(dp_st[t]);
+        vp_free(t, dp_ldt[t]);
+    vp_free(t, dp_st[t]);
     dp_ldt[t] = dp_st[t] = 0;
     sbc_t = -1;
     dp_on[t] = dp_dep[t] = 0;
@@ -5482,10 +5484,10 @@ static unsigned dp_switch(struct v86_frame *f, int t)
             dpm_tab = MK_FP(sel, 0);
         }
     }
-    if ((dp_on[t] && !nst_push(t)) || !dpm_tab || !(dp_ldt[t] = own_page()) ||
-        !(dp_st[t] = own_page())) {
+    if ((dp_on[t] && !nst_push(t)) || !dpm_tab || !(dp_ldt[t] = own_page(t)) ||
+        !(dp_st[t] = own_page(t))) {
         if (!dp_on[t] && dp_ldt[t]) {
-            vp_free(dp_ldt[t]);
+            vp_free(t, dp_ldt[t]);
             dp_ldt[t] = 0;
         }
         if (!dp_on[t] && dp_nest[t])
@@ -7196,7 +7198,7 @@ static int rom_cow(struct v86_frame *f, int t)
     e = get32(SCRATCH2, i);
     if ((e & (PTE_P | PTE_W)) != PTE_P || (e & PTE_OWN))
         return 0;
-    pg = vp_alloc_hi();
+    pg = vp_alloc_hi(t);
     if (!pg)
         return 0;
     scratch_map(e & 0xFFFFF000UL, 4095);
@@ -7226,7 +7228,7 @@ static void rom_uncow(int t)
         if (!(e & PTE_OWN))
             continue;
         put32(SCRATCH2, p, ((unsigned long)p << 12) | PTE_ROM);
-        pte_drop(e);                    /* auch ausgelagert: dann steht im
+        pte_drop(t, e);                 /* auch ausgelagert: dann steht im
                                            Eintrag der Platz der Datei. Als
                                            Seite freigegeben, traf er frem-
                                            den Speicher (Kernelstapel):
@@ -7786,7 +7788,7 @@ static void nst_pop(int t)
     dp_nest[t] = n->next;
     dp_ldt[t] = n->ldt;
     dp_st[t] = n->st;
-    vp_free(p);
+    vp_free(t, p);
     dp_setldt(t);
     TSS(t)->ldt = LDT_SEL(t);
     if (current == t)

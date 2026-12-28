@@ -7,10 +7,10 @@ Die allgemeinverständliche Einführung steht im [README](../README.md),
 der Verlauf der Versionen in [VERSIONEN.md](VERSIONEN.md).
 
 Zweige (Stand 28.12.2026): `main` = Weiterarbeit der 386-Linie an 6.9 (was
-davon nicht im Release `v6.8` steckt, nennt
+davon nicht im Release `v6.8.1` steckt, nennt
 [VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.8` = freigegebene Fassungen
-(neueste: `v6.8`; ein Push baut das jeweilige Release). `5.x` =
-Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
+(neueste: `v6.8.1`; ein Push baut das jeweilige Release). `5.x` =
+Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
 
 ## Was läuft
 
@@ -2656,7 +2656,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 118 | DosHardLink/DosSymLink/DosReadLink/DosLinkCaps (6.8) | `FAPI_LINK` 76h, Links auf ext2/ext3: BX = `LNK_HARD` 1 (CX = vorhandene Datei, DX = neuer Name) / `LNK_SYM` 2 (CX = Ziel, relativ zum Ort des Links oder absolut auf demselben Laufwerk, DX = neuer Name) / `LNK_READ` 3 (CX = Link, DX = Puffer `FAPI_PATHLEN` → Ziel) / `LNK_CAPS` 4 (CX = Pfad → Bits `LNKC_HARD` 1, `LNKC_SYM` 2: was sich dort anlegen lässt). DosFindEntry meldet Links mit `DIRA_LINK` (40h). Einzelheiten `docs/EXT-SCHREIBEN.md` „Links“ |
 | 119 | DosBufReset (6.8) | `FAPI_BUFRESET` 77h, Geschriebenes auf den Datenträger (wie OS/2): BX = Handle oder `BUFR_ALL` FFFFh (alle Dateien des Programms) → 0, FAPI_ERR_WRITE (FFF0h: seit dem Öffnen oder der letzten Meldung ging etwas verloren), FAPI_ERROR (kein Handle). BX = `BUFR_COUNT` FFFEh: alles schreiben → Zähler aller Schreibfehler, für Dateien, die schon geschlossen sind (vorher und nachher fragen, so macht es XCOPY). BX = `BUFR_LAST` FFFDh (Oberfläche): ohne zu schreiben → Laufwerk + 1 des letzten Schreibfehlers, 0 = keiner. DosWrite und DosClose melden FAPI_ERR_WRITE ebenso, `docs/KERNEL.md` „Schreibfehler“ |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe/DosQNmPipeState | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`), 7 (6.8) Betriebsart setzen und alles über die Instanz abfragen (DX = `struct fapi_npstate`: nicht warten, Nachrichten als Bytestrom lesen, Vorgabefrist, Seite, Instanzen, Zustand). Seit 6.8 bei 0 außerdem DX \| 2 nur zum Diener, \| 4 nur zum Kunden, Bits 8–15 Höchstzahl der Instanzen. Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
-| 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms; BX = 6 (`PROC_FILES`, 6.8, LSOF): CX = Prozess oder FFFFh (alle, zuletzt der Kernel), DX = `struct fapi_ofile`, `next` anfangs 0: je Aufruf ein offenes Handle oder aktuelles Verzeichnis, Fehler hinter dem letzten |
+| 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms, bei einer DOS-Box ihre Seiten im Speicher in `alloc_kb` und `kb` (6.9); BX = 6 (`PROC_FILES`, 6.8, LSOF): CX = Prozess oder FFFFh (alle, zuletzt der Kernel), DX = `struct fapi_ofile`, `next` anfangs 0: je Aufruf ein offenes Handle oder aktuelles Verzeichnis, Fehler hinter dem letzten |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |
 | 68 | DosOpenDisk (intern) | BX = Platte, CX = DRV_OPEN_* → Handle auf die ganze Platte ab Sektor 0 (für FDISK); mit Sperre nur, wenn darauf nichts offen ist; `DRV_OPEN_LBA \| DRV_OPEN_TABLE` (8, 6.7): ohne Sperre, schreibt nur Sektoren außerhalb der eingehängten Laufwerke (Partitionstabellen, freier Platz) oder in selbst gesperrten |
 | 66 | VioSetPlane     | VESA (VioVesa): BX = 64-KB-Abschnitt des Bildes, den das Fenster aus VioGetPhysBuf zeigt. Modus 12h: BX = Ebene 0–3 (Farbbit) zum Schreiben und Lesen; Mode X: Ebene x & 3, Punkt bei Seite + y·80 + x/4 (Seite 0 bei 0, Seite 1 bei 19200); im Hintergrund zeigt der Selektor auf die Ebene im Puffer. Ab 6.6: BX = 100h (`VIOPL_DIRECT`, `VioDirect`), CX = `struct fapi_gdir` – Direktzeichnen in 12h: vorn gehören dem Programm die Register 3C4h/3C5h/3CEh/3CFh und der ganze Bildspeicher, hinten wartet ein Portzugriff, bis die Sitzung vorn ist; `busy`/`lost`/`gen` wie in `fapi_abi.h` (die GUI zeichnet damit ohne Schattenbild) |
@@ -3341,6 +3341,43 @@ vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
 AHA154X, NE2000 und TCPIP, die übrigen ISA-Proben ohne Hänger; CONFIG.SYS
 8,1 -> 5,2 KB).
 
+Mehrere aktive Zeilen desselben Treibers (je Karte oder Kanal eine, z. B.
+`AIC7XXX.SYS`) und Treiber, die HW.LST nicht kennt, bleiben seit 6.9
+(28.12.2026) auch innerhalb der Marken stehen; vorher behielten `/HW` und
+das Aktualisieren nur die erste und warfen fremde Treiber dort weg.
+
+**Neue PCI-Karten beim Start** (6.9, Entscheidung des Nutzers, 28.12.2026:
+„Beim Start erkennen und anbieten“): `CMD /P` ruft vor der AUTOEXEC.CMD
+`\DOS\SYSTEM\NEWHW.EXE` auf (`apps/task_newhw.c`, 10 KB, Diskette 1), aber
+nur bei vorhandenem PCI-Bus. Es vergleicht die Karten mit
+`\DOS\SYSTEM\PCI.LST` (Zeilen `vvvv:dddd ccsspp`, vom letzten Start) und
+sucht zu einer neuen in HW.LST einen Treiber, der nicht geladen ist:
+
+    Neue Hardware gefunden:
+      VIA VT83C572/82C586 (USB-Controller), Treiber UHCI.SYS
+    Treiber in die CONFIG.SYS eintragen und neu starten (J/N)?
+
+- **J:** `SETUP /HW /NEU Treiber …` trägt ohne Dialog nur diese Treiber ein,
+  bei USB dazu `USBD.SYS` und die Klassentreiber, bei der ersten Netzkarte
+  `TCPIP.SYS`; alte Fassung `CONFIG.BAK`, danach Neustart. Sonst bleibt der
+  Zustand jeder Treiberzeile samt Schaltern; nur der PCI-Treiber einer
+  ausgebauten Karte wird zur REM-Zeile, wenn er keine Schalter hat.
+- **N** oder ESC: die Karte gilt als bekannt, die Frage kommt nicht wieder
+  (`SETUP /HW` geht weiter jederzeit).
+- 30 Sekunden keine Taste: der Start läuft weiter, die Frage kommt beim
+  nächsten Mal wieder.
+
+Ohne `PCI.LST` (erster Start) legt es die Liste nur an und fragt nicht.
+Karten ohne passenden Treiber und Treiber mit Erkennung `HAND` meldet es
+nicht. Es läuft nicht im Notstart (F5), bei Einzelschritt (F8) und beim Start
+von Diskette oder CD. Eine zweite gleiche Karte und ISA-Karten erkennt es
+nicht. Geprüft in QEMU (UHCI, OHCI, RTL8139: neu, J, N, keine Antwort,
+unverändert, ausgebaut, zwei auf einmal, Wechsel UHCI -> OHCI, englisch,
+eigene Schalter, zwei AIC7XXX-Zeilen und fremder Treiber bleiben) und in
+86Box (486SP3C, DX2-66, 16 MB, AHA-2940U: erster Start ohne USB-Karte still,
+dann VIA VT83C572 -> UHCI, danach getauscht gegen OPTi 82C861 -> OHCI,
+UHCI als REM; jedes Mal nach dem Neustart USB-Stick als D:).
+
 `CONFIG.SYS` auf der Diskette lädt beide Plattentreiber; was keine Hardware
 findet, wird wieder entladen.
 
@@ -3400,11 +3437,16 @@ dieselben 21 Programme und das ReelMagic-Paket (`docs/REELMAGIC.md`) auch auf
 Das Auswahlmenü ist `\ZUSATZ\ADDONS.EXE` (`apps/task_addons.c`), nur auf der
 CD; SETUP ruft es auf:
 
-- **Neu einrichten oder aktualisieren:** vor „Setup ist bereit“ kommt eine
-  Liste zum Ankreuzen (nach Gruppen, Größe je Programm, benötigter und freier
-  Platz; nichts vorgewählt). `ADDONS X: /PICK` legt die Auswahl als
-  `X:\ADDONS.SEL` ab, nach den Dateien von AT-DOS kopiert `ADDONS X: /COPY`
-  und löscht sie. Bis dahin ist keine weitere Eingabe nötig.
+- **Neu einrichten oder aktualisieren:** die Seite „Setup ist bereit“ hat
+  zwei Punkte, „AT-DOS einrichten“ (vorgewählt) und „Zusatz-Tools
+  installieren ...“ (6.9, Wunsch des Nutzers, 28.12.2026; in 6.8 kam die
+  Liste immer; `ready_menu` in `apps/task_setup.c`). Erst der zweite öffnet
+  die Liste zum Ankreuzen (nach Gruppen, Größe je Programm, benötigter und
+  freier Platz; nichts vorgewählt) und kehrt danach auf die Seite zurück.
+  `ADDONS X: /PICK` legt die Auswahl als `X:\ADDONS.SEL` ab (beim nächsten
+  Öffnen wieder angekreuzt), nach den Dateien von AT-DOS kopiert
+  `ADDONS X: /COPY` und löscht sie. Von den Setup-Disketten gibt es den Punkt
+  nicht, sie enthalten keine Zusatz-Tools.
 - **AT-DOS ist schon auf der Platte:** nach der Begrüßung fragt SETUP erst,
   was geschehen soll: AT-DOS einrichten oder aktualisieren, nur
   Zusatz-Programme, Computer neu starten (`cd_menu`).
@@ -3416,6 +3458,8 @@ Ziel ist `\ZUSATZ\NAME`, bei ReelMagic wie mit dessen `INSTALL` `\RMAGIC`,
 nehmen den Packet-Treiber NE2000 mit. Was schon da ist, hat einen Haken, wird
 aber nicht vorgewählt (Spielstände und Einstellungen würden überschrieben);
 nur ReelMagic ist dann vorgewählt, weil der Treiber zum Kernel passen muss.
+Beim Aktualisieren merkt SETUP es deshalb auch ohne Besuch der Liste vor
+(`ADDONS X: /KEEP`) und sagt das auf der Seite „Setup ist bereit“.
 
 Gebaut wird `\ZUSATZ` von `tools/mkzusatz.py --setup`: Programme, Quelltexte
 (`\ZUSATZ\QUELLEN`), `LIESMICH.TXT`/`README.TXT` und die Liste `ADDONS.LST`
@@ -3431,6 +3475,9 @@ Pakete), Inhalte gegen die CD verglichen, `fsck.fat` und `hpfsck.py` sauber,
 NetHack von der Platte; nachträglich über das Menü; Aktualisieren mit
 Umwandlung in HPFS; Diskette 1 mit CD; zu wenig Platz; CD ohne die
 FreeDOS-Programme. Reine Programmlogik, daher ohne 86Box.
+Der Punkt „Zusatz-Tools installieren ...“ (6.9) in QEMU: neu mit und ohne
+Auswahl, deutsch und englisch, Aktualisieren mit vorhandenem ReelMagic,
+Diskette 1 (Seite wie bisher, ohne den Punkt).
 
 ## Start von Festplatte
 

@@ -17,8 +17,8 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8
-(28.12.2026) und, für den 286, 5.7.1 (27.12.2026).
+`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.1
+(28.12.2026) und, für den 286, 5.8 (28.12.2026).
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
 (`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,
@@ -292,6 +292,8 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   und große Linux-Werkzeuge (SSH-KEYGEN, DD, TCPDUMP), nur 6.x.
 - Drucker an USB und im Netz (TCP/IP).
 - MSD zeigt auch in der DOS-Box USB-Geräte.
+- Neue PCI-Karten beim Start erkennen und den Treiber anbieten (`NEWHW.EXE`,
+  28.12.2026, `docs/FUNKTIONEN.md`).
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 

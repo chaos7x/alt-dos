@@ -35,8 +35,9 @@ Dazu Paket H: meldet der Chipsatz einen Speicherfehler, den ECC nicht
 berichtigen kann, hält das System an, bevor falsche Daten auf die Platte
 kommen (`docs/TREIBER.md` „ECC-Speicher“).
 
-AT-DOS 6.8.1 zur Prüfung (Auftrag des Nutzers, 28.12.2026: „mach auch eine
-6.8.1 daraus“): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
+AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
+6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
+mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
 neuen Funktionen: 14a5d404 Setup-CD am AHA-1542CF, 3f7d1c05 RTL8139 (ohne
 die Sendeüberwachung der 6.9); nur in Teilen 52866041 (`dma_xfer` liest den
 Busmaster-Status vor dem Anhalten, DF beim Schreiben ist ein Fehler),
@@ -44,11 +45,13 @@ Busmaster-Status vor dem Anhalten, DF beim Schreiben ist ein Fehler),
 Eingabe, Anführungszeichen) und 9bb6fbd3 (SFTP meldet Schreibfehler). Anlass
 war 9cd64cea: Der Klick auf ein Programm als Symbol traf die unsichtbaren
 Kindfenster darunter (Word 6), und das Systemmenü nach dem Rechtsklick
-schloss sich sofort wieder. Nicht enthalten: das Zurücksetzen hängender
-Laufwerke und Karten, die Mengenprüfung bei SCSI und USB-Sticks, SSHD, SCP,
-neue Werkzeuge und Treiber (6.9). Ein Push auf `6.8` baut per CI nur die
-Testfassung `test-6.8.1` (Vorabversion); `v6.8` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.1.md`.
+schloss sich sofort wieder. Dazu 360d36db: Doppelklick auf das Systemfeld
+eines maximierten Dokuments schließt es (Word 6, vom Nutzer gemeldet). Nicht
+enthalten: das Zurücksetzen hängender Laufwerke und Karten, die
+Mengenprüfung bei SCSI und USB-Sticks, SSHD, SCP, neue Werkzeuge und Treiber
+(6.9). Ein Push auf `6.8` baut per CI das Release `v6.8.1` (neueste, löscht
+`test-6.8.1`), `v6.8` bleibt daneben stehen. Quellen wie Testfassung Build
+2982 (4ac68506), danach nur CI und Doku. Text: `docs/releases/6.8.1.md`.
 Geprüft: QEMU neben der 6.8 (jede fünfte DMA absichtlich um einen Sektor
 verkürzt: 6.8 startet nicht einmal, 6.8.1 kopiert `\DOS` fehlerfrei; SSH,
 SFTP und Netzdrucker gegen OpenSSH und Samba, SFTP dazu mit einem
@@ -58,7 +61,15 @@ und PING). Am AHA-1542CF mit zwei Platten braucht der CD-Start in SCSISelect
 „BIOS Support for More Than 2 Drives“ = Enabled (vom Nutzer auf dem 286 mit
 der 5.8 bestätigt, `docs/FUNKTIONEN.md` „Setup-CD“). Symbole: Word 6 auf
 `main`, NOTEPAD mit Rechtsklick neben der 6.8 (QEMU), Win16-Testreihe 16 und
-256 Farben wie bei der 6.8. Nicht nachgestellt: Gerätefehler (DF).
+256 Farben wie bei der 6.8, die neuen Sätze MDI5/MDI6 wie Windows 3.11. Word
+6 hat der Nutzer mit Build 2970 (Symbol) und danach („word schließt jetzt“)
+bestätigt, in 86Box nicht geprüft. Nicht nachgestellt: Gerätefehler (DF).
+Drucken auf eine Netzwerkfreigabe ist nicht mit einem echten Drucker
+getestet, am Testserver (Samba) schlug es wie mit der 6.8 fehl.
+
+AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
+freigeben“): Zweig `5.8`, Release `v5.8` (`--latest=false`), Einzelheiten in
+`docs/VERSIONEN.md` auf `5.x`.
 
 AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI

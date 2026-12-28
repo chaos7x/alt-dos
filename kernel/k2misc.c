@@ -261,6 +261,8 @@ void __far proc_fill(int t, struct fapi_proc __far *pi, int info2,
     pi->flags = (unsigned char)(hdr >> 8);
     pi->rsv = task[t].proc;                     /* Thread: sein Prozess */
     pi->kb = (task[t].img_cnt + task[t].code_cnt) << 2;
+    if (task[t].v86)                            /* DOS-Box: ihre Seiten */
+        pi->kb = v86_pg[t] > 0x3FFF ? 0xFFFF : (unsigned)v86_pg[t] << 2;
     for (k = 0; k < 12 && task[t].name[k]; k++)
         pi->name[k] = task[t].name[k];
     pi->name[k] = 0;
@@ -341,13 +343,27 @@ void __far mem_detail(struct fapi_meminfo __far *p)
     p->conv_free_kb = n << 2;
 }
 
-/* MEM /C: Speicher eines Programms aus seiner LDT (PROC_INFO3) */
+/* Seiten aller DOS-Boxen (MEM, PROCFS) */
+unsigned long __far box_pages(void)
+{
+    unsigned long n = 0;
+    int t;
+    for (t = 0; t < NBOX; t++)
+        n += v86_pg[t];
+    return n;
+}
+
+/* MEM /C: Speicher eines Programms aus seiner LDT, einer DOS-Box aus ihren
+   Seiten - Tabellen, XMS, EMS und DPMI dabei, Ausgelagertes nicht
+   (PROC_INFO3) */
 void __far proc_mem(int t, struct fapi_proc3 __far *q)
 {
     unsigned long c = 0, d = 0, a = 0, sz;
     unsigned i, ns = 0, sh = 0;
     int k, pt = PR(t);
     const struct desc __far *e;
+    if (task[t].state != T_FREE && task[t].v86)
+        a = v86_pg[t] << 12;
     if (task[t].state == T_FREE || task[t].v86 || ISTHR(t))
         goto out;
     for (i = 0; i < LDTN(pt); i++) {

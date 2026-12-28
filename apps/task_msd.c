@@ -64,6 +64,7 @@ static struct fapi_netif ni;
 static struct fapi_proc pr;
 static char args[FAPI_ARGLEN];
 static char lines[NL][LW + 1], sum[NB][2][SW1 + 1], tmp[FAPI_PATHLEN + 40];
+static char drv3[SW2 + 1];              /* Laufwerke: dritte Zeile        */
 static unsigned nl, nbtn, R, ptr_on, mono, lvb, quit;
 
 /* \0 am Ende: Platz fuer die Uebersetzung (docs/MEHRSPRACHIG.md) */
@@ -400,11 +401,55 @@ static void rom_str(unsigned seg, unsigned len, char *out, unsigned max)
     out[i] = 0;
 }
 
+#ifdef CPU386
+/* 1 = ab 486: laesst sich AC (Bit 18) umschalten? Der Stub unterscheidet
+   nur bis zum 386. In der Box bildet der Monitor PUSHFD/POPFD dafuer nach */
+static short is486(void)
+{
+    short r = 0;
+    __asm {
+        .386
+        pushad
+        pushfd
+        pop     eax
+        mov     ecx, eax
+        xor     eax, 40000h
+        push    eax
+        popfd
+        pushfd
+        pop     eax
+        push    ecx
+        popfd
+        xor     eax, ecx
+        test    eax, 40000h
+        jz      alt
+        mov     r, 1
+    alt:
+        popad
+    }
+    return r;
+}
+#endif
+
+/* 1 = Koprozessor antwortet (FNINIT/FNSTSW wie die Programme der Zeit):
+   manches BIOS (AMI 386, 1991) traegt ihn nicht in INT 11h ein */
+static unsigned fpu_sw;
+short b_fpu(void);
+#pragma aux b_fpu = "mov word ptr fpu_sw,5A5Ah" "db 0DBh,0E3h" \
+    "db 0DDh,3Eh" "dw offset fpu_sw" "mov ax,fpu_sw" "or al,al" \
+    "mov ax,0" "jnz f1" "inc ax" "f1:" __value [__ax] __modify [];
+
 static unsigned sysinfo(void)
 {
     unsigned rc = DosSysInfo(&si);
     if (rc || si.kernel_kb)
         return rc;
+#ifdef CPU386
+    if (si.cpu == 3 && is486())
+        si.cpu = 4;
+    if (!si.fpu && b_fpu())
+        si.fpu = 2;
+#endif
     pci_ok = 0;
     rom_str(0xF000, 0xFFFF, si.bios_name, sizeof(si.bios_name));
     rom_str(0xC000, 0x0800, si.vbios_name, sizeof(si.vbios_name));
@@ -1120,13 +1165,19 @@ static void detail(unsigned k)
         break;
     case P_DRV:
         for (d = 0; d < 26; d++) {
-            if (DosQFSInfo(d, &fi))
+            i = DosQFSInfo(d, &fi);
+            if (i && DosQSubst(d, tmp))
                 continue;
             v[0] = (char)('A' + d);
             v[1] = ':';
             v[2] = 0;
             l = line(v, 0);
             ap(l, "  ");
+            if (i) {
+                ap(l, "SUBST ");
+                ap(l, tmp);
+                continue;
+            }
             if (d < 2 && (fi.flags & FSI_REMOVABLE))
                 ap(l, "Diskette ");
             else if (fi.flags & FSI_READONLY)
@@ -1461,15 +1512,23 @@ static void summary(void)
     if (!sum[P_DEV][0][0])
         sm(P_DEV, 0, "keine");
 
+    drv3[0] = 0;
     for (d = 0, n = 0; d < 26; d++)
-        n += DosQFSInfo(d, &fi) == 0;
+        n += DosQFSInfo(d, &fi) == 0 || DosQSubst(d, tmp) == 0;
     for (d = 0, i = 0; d < 26; d++)
-        if (DosQFSInfo(d, &fi) == 0) {  /* ab neun ohne Doppelpunkt       */
+        if (DosQFSInfo(d, &fi) == 0 || DosQSubst(d, tmp) == 0) {
+            /* bis 8 "A: B: C: D:" wie das Vorbild, darueber ohne Luecke
+               (6 je Zeile), ab 13 dritte Zeile, ab 19 nur die Buchstaben */
+            unsigned per = n <= 8 ? 4 : n <= 18 ? 6 : SW2;
             tmp[0] = (char)('A' + d);
-            tmp[1] = n > 8 ? 0 : ':';
+            tmp[1] = n > 18 ? 0 : ':';
             tmp[2] = n > 8 ? 0 : ' ';
             tmp[3] = 0;
-            sm(P_DRV, i++ >= (n > 8 ? SW2 : 4), tmp);
+            if (i < 2 * per)
+                sm(P_DRV, i >= per, tmp);
+            else
+                scat(drv3, tmp, sizeof(drv3));
+            i++;
         }
 
     for (i = 0, d = 0; i < 3; i++)
@@ -1527,7 +1586,8 @@ static void collect(void)
 #define A_OK    0x1F                    /* Knopf im Fenster               */
 #define A_SHAD  0x08                    /* Schatten eines Fensters        */
 #define A_MAP   0x07                    /* Speicherkarte                  */
-#define A_ROM   0x01                    /* ... ROM: gedaempft, nie weiss  */
+#define A_ROM   0x7F                    /* ... ROM: Raster, heller als das */
+#define C_ROM   '\xB0'                  /* Fenstergrau, nie ganz weiss    */
 
 /* F5: ohne Farben */
 static unsigned at(unsigned a)
@@ -1541,7 +1601,6 @@ static unsigned at(unsigned a)
     case A_KEY:  return 0x7F;
     case A_SEL:  return 0x70;
     case A_HOTS: return 0x0F;
-    case A_ROM:  return 0x08;
     }
     return a;
 }
@@ -1672,6 +1731,8 @@ static void button(unsigned i)
     n = i < NROW ? SW1 : SW2;
     put(r, c + BW + 2, sum[i][0], A_BG, n);
     put(r + 1, c + BW + 2, sum[i][1], A_BG, n);
+    if (i == P_DRV)
+        put(r + 2, c + BW + 2, drv3, A_BG, n);
 }
 
 /* ---- Menueleiste (Bedienung wie in FM und EDIT) ----------------------- */
@@ -1936,11 +1997,14 @@ static void push(unsigned r, unsigned c, const char *s, int on)
     fillc(r + 1, c + 1, '\xDF', A_BAR, 10);
 }
 
-/* Karte hellgrau auf schwarz, ROM in A_ROM; die Muster der Legende ebenso */
+/* Karte hellgrau auf schwarz, ROM hellgrau (C_ROM); die Muster der Legende ebenso */
 static void map_put(unsigned r, unsigned c, const char *s, unsigned w)
 {
     for (; w; w--, c++, s++)
-        put(r, c, s, *s == M_ROM ? A_ROM : A_MAP, 1);
+        if (*s == M_ROM)
+            fillc(r, c, C_ROM, A_ROM, 1);
+        else
+            put(r, c, s, A_MAP, 1);
 }
 
 static void map_color(unsigned r, unsigned c, unsigned n)

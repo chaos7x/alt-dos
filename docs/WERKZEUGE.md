@@ -690,7 +690,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `shr_pages`), freie Seiten unter 640 KB. Der Rest (QEMU 16 MB: 51 KB) ist
   der feste untere Bereich. `PROC_INFO3` (`struct fapi_proc3`, k2misc.c
   `proc_mem`): Code/Daten/AllocSeg aus der LDT, `shared` = Teilhaber am
-  Code. MEM ohne Schalter: kurze Übersicht (Gruppen zusammengefasst, eine
+  Code. DOS-Boxen (6.9, 29.12.2026, vom Nutzer gemeldet: Task-Manager
+  zeigte 0 KB): der Kernel zählt die Seiten je Box (`v86_pg[]`, v86.c,
+  swap.c, vmem.c; `box_pages()` = Summe für die Zeile „DOS-Boxen“) mit
+  Tabellen, XMS, EMS und DPMI, ohne Ausgelagertes; `alloc_kb` und `kb`
+  (PS, TOP, TASKMAN, MSD) nennen sie, `MEM /C` zählt sie in der Summe mit.
+  Eine geparkte Box heißt nach ihrem letzten Programm: das Startabbild
+  FREEDOS.IMG, das für COMMAND steht, erscheint als COMMAND.COM (vorher
+  FREEDOS.IMG, auch mit ATDOSCM.SYS). Geprüft in QEMU und 86Box (386DX/40,
+  4 MB: DPMI mit Auslagerung, drei Boxen gleichzeitig, danach wieder 0). MEM ohne Schalter: kurze Übersicht (Gruppen zusammengefasst, eine
   Zeile Konventionell/Auslagerung – vom Nutzer gemeldet: die volle Tabelle
   lief über den Bildschirm), `/F` alles einzeln. MEM: `/C` Programme wie MS-DOS (geteilter Code `*`, in der Summe
   anteilig = einmal), `/P` hält nach Seiten an (nur auf der Konsole,
@@ -861,7 +869,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Der Platz von MSD selbst zählt als frei. Geprüft in QEMU mit ATDOSCM:
   „Frei“ auf das Byte wie MEM, dazu XMS, UMB und EMS wie dort, Bericht.
   Ebenso ohne EMS-Rahmen, mit DOS=LOW ohne UMB und EMS, mit FreeDOS-Kern.
-  ROM blau statt weiß (vom Nutzer auf dem P3B-F gemeldet: zu grell),
+  ROM nie weiß (vom Nutzer auf dem P3B-F gemeldet: zu grell), erst blau,
+  seit 6.9 auf seinen Wunsch ein helleres Grau (Raster `C_ROM`, heller
+  als das Fenster);
   darunter XMS-Treiber, größter XMS-Block, A20 und DPMI. Werte dort wie
   MSD von Microsoft; dieses zeigt Shadow-RAM hinter Karten-BIOS als RAM –
   wir nennen ROM, was die ROM-Kennung trägt, und schreiben zum
@@ -877,6 +887,17 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   erscheinen dort ebenso als USB. QEMU: Hub, Tastatur, Maus, Stick; ohne
   USB-Treiber unverändert. 86Box P3B-F: USB-Maus, Stick und die Matrox
   Millennium II AGP (Bus 1).
+  Laufwerke auf der Übersicht (28.12.2026, 6.9, Wunsch des Nutzers) mit
+  Doppelpunkt wie im Vorbild, aber alle, auch SUBST: bis 8 mit Lücke, bis
+  18 ohne (6 je Zeile, ab 13 dritte Zeile), darüber nur die Buchstaben.
+  CPU und PCI in der Box auf dem 486 (28.12.2026, 6.9, vom Nutzer gemeldet:
+  „80386“ und keine Karte): `is486` fragt das AC-Bit selbst, weil der Stub
+  nur bis zum 386 unterscheidet; das PCI-BIOS der Box (`pci_svc`) meldete
+  „kein PCI“, wenn auf Platz 0 nichts steckt – beim SiS 85C496 sitzt die
+  Host-Brücke auf Platz 5. 86Box: `486sp3c` mit Matrox Millennium II,
+  `asus386` (bleibt 80386, kein PCI); QEMU: Pentium III. Den Koprozessor
+  sucht MSD dort mit FNINIT/FNSTSW, wenn INT 11h keinen nennt (AMI-BIOS
+  des `asus386`; geprüft dort mit und ohne 387).
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste

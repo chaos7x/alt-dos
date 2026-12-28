@@ -39,7 +39,7 @@ Ein Doppelklick auf ein Gerät öffnet die Eigenschaften mit Treiber, Port, IRQ 
 „Ansicht“ ordnet nach Typ, nach Verbindung oder zeigt die belegten Ressourcen. F5 liest neu ein.
 
 == Eine neue Karte einrichten
-Geben Sie in der Befehlszeile SETUP /HW ein. Es sucht die Karten und trägt die Treiber in die CONFIG.SYS ein. Von Hand geht das mit [[CFGEDIT|CONFIG.SYS bearbeiten]].
+Eine neue PCI-Karte erkennt AT-DOS beim Start und fragt, ob es den Treiber einträgt (J/N). Sonst geben Sie in der Befehlszeile SETUP /HW ein. Es sucht die Karten und trägt die Treiber in die CONFIG.SYS ein. Von Hand geht das mit [[CFGEDIT|CONFIG.SYS bearbeiten]].
 
 @thema DISKMAN Festplatten-Manager
 @stichwort Partition; Festplatte einteilen; Formatieren, Festplatte; Laufwerksbuchstabe; GPT

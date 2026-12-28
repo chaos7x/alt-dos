@@ -30,7 +30,6 @@
 #define PTE_OWN 0x200UL
 
 extern pg_t pd_box[NBOX];               /* v86.c                          */
-extern unsigned long v86_pages;
 extern unsigned sw_sel;                 /* swap.c: 0 = keine Datei        */
 unsigned long __far kf_mem_avail_kb(void);
 static unsigned long vm_cr3(void);
@@ -59,22 +58,22 @@ static void vm_tlb(int t)               /* Tabelle der laufenden Box geaendert *
 }
 
 /* genullte Seite: lo = unter 2 GB (Seitentabelle) -> 0 kein Speicher */
-static pg_t vm_page(int lo)
+static pg_t vm_page(int t, int lo)
 {
     pg_t p = box_page(lo);
     if (p) {
-        v86_pages++;
+        v86_pg[t]++;
         scratch_map(PG_LIN(p), 4095);
         zero_seg(SCRATCH, 2048);
     }
     return p;
 }
 
-static void vm_drop(unsigned long e)    /* wie pte_drop (v86.c)           */
+static void vm_drop(int t, unsigned long e) /* wie pte_drop (v86.c)           */
 {
     if (e & PTE_P) {
         mem_free((pg_t)(e >> 12), 1);
-        v86_pages--;
+        v86_pg[t]--;
     } else if (e & PTE_SWP)
         swap_slot_free(e);
     else if (e & PTE_LAZY)
@@ -95,7 +94,7 @@ static int vm_tab(int t, unsigned long lp, unsigned sel, int mk)
         pde = rd32(sel, i);
         if (pde & PTE_P)
             break;
-        if (!mk || !(pt = vm_page(1)))
+        if (!mk || !(pt = vm_page(t, 1)))
             return 0;
         scratch2_map(PG_LIN(pd_box[t]), 4095);
         wr32(SCRATCH2, i, PG_LIN(pt) | PTE_BOX | PTE_OWN);
@@ -136,7 +135,7 @@ unsigned long __far vm_room(void)
 static void vm_unres(int t, unsigned long lp, unsigned n)
 {
     while (n--) {
-        vm_drop(vm_get(t, lp + n));
+        vm_drop(t, vm_get(t, lp + n));
         vm_put(t, lp + n, 0);
     }
 }
@@ -155,10 +154,10 @@ int __far vm_res(int t, unsigned long lp, unsigned n, unsigned long fl)
             lazy_pg++;
             continue;
         }
-        if (!(p = vm_page(0)))
+        if (!(p = vm_page(t, 0)))
             break;
         if (!vm_put(t, lp + i, PG_LIN(p) | PTE_P | PTE_OWN | fl)) {
-            vm_drop(PG_LIN(p) | PTE_P);
+            vm_drop(t, PG_LIN(p) | PTE_P);
             break;
         }
     }
@@ -282,12 +281,12 @@ unsigned __far vm_svc(int t, struct vdd_svc *k, unsigned dsel)
     case VS_PGALLOC:
         if (!a1 || !(k->lin = mem_alloc_hi(a1)))
             return 0xFFFF;
-        v86_pages += a1;
+        v86_pg[t] += a1;
         return 0;
     case VS_PGFREE:
         if (k->lin && a1) {
             mem_free((pg_t)k->lin, a1);
-            v86_pages -= a1;
+            v86_pg[t] -= a1;
         }
         return 0;
     case VS_MAP:                        /* Seiten in den Oberen Speicher  */

@@ -40,7 +40,6 @@
 #define PTE_OWN 0x200UL                 /* wie v86.c                      */
 
 extern pg_t pd_box[NBOX], pt_box[NBOX];   /* v86.c                     */
-extern unsigned long v86_pages;
 extern int current;                     /* kernel.c                     */
 static void k2_cr3(unsigned lo, unsigned hi);
 #pragma aux k2_cr3 = "shl edx,16" "mov dx,ax" "mov cr3,edx" \
@@ -225,7 +224,7 @@ static int page_out(int t, unsigned long lp, unsigned long pt, unsigned long e)
         return 0;
     }
     mem_free((pg_t)(e >> 12), 1);
-    v86_pages--;
+    v86_pg[t]--;
     SH->outs++;
     return 1;
 }
@@ -433,7 +432,7 @@ static int lazy_in(int t, unsigned long lp)
     scratch_map(PG_LIN(p), 4095);
     zero_seg(SCRATCH, 2048);
     pte_put(pt, lp, PG_LIN(p) | PTE_P | PTE_A | (e & (PTE_W | PTE_U | PTE_OWN)));
-    v86_pages++;
+    v86_pg[t]++;
     lazy_pg--;
     return 1;
 }
@@ -464,7 +463,7 @@ static int page_in(int t, unsigned long lp)
     far_copy(SCRATCH, 0, sw_buf, 0, 4096);
     pte_put(pt, lp, PG_LIN(p) | PTE_P | PTE_A | (e & (PTE_W | PTE_U | PTE_OWN)));
     swap_slot_free(e);
-    v86_pages++;
+    v86_pg[t]++;
     SH->ins++;
     return 1;
 }
