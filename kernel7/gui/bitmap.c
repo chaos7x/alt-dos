@@ -213,6 +213,35 @@ HBITMAP GuiLoadDIB(const void *dib, const DWORD *map, unsigned n)
         }
     return bm;
 }
+/* Ein Bild mit mehr als 256 Farben: ins Fenster mit allen, sonst gerastert auf 6 x 6 x 6 */
+static int true_color(struct dc *t, int xd, int yd, struct bmp *b, const struct dib *d,
+                      const uint8_t *bits, const int *s)        /* s: xs, ys, ws, hs */
+{
+    static const uint8_t th[16] = { 8, 136, 40, 168, 200, 72, 232, 104, 56, 184, 24, 152, 248, 120, 216, 88 };
+    uint32_t *px = GuiAlloc((unsigned)(b->w * b->h) * 4), *o = px;
+    int x, y, k;
+    if (!px)
+        return 0;
+    for (y = 0; y < b->h; y++) {
+        const uint8_t *q = bits + (s[1] + s[3] - 1 - y * s[3] / b->h) * d->stride;
+        for (x = 0; x < b->w; x++)
+            *o++ = dib_at(d, q, s[0] + x * s[2] / b->w);
+    }
+    k = d_true(t, xd, yd, b->w, b->h, px);
+    if (!k) {
+        for (x = 0; x < 216; x++)
+            b->pal[x] = (uint32_t)(x / 36 * 51) << 16 | (uint32_t)(x / 6 % 6 * 51) << 8 | (uint32_t)(x % 6 * 51);
+        b->n = 216;
+        for (y = 0, o = px; y < b->h; y++)
+            for (x = 0; x < b->w; x++, o++) {
+                unsigned e = th[(y & 3) * 4 + (x & 3)];
+                b->px[y * b->w + x] = (uint8_t)(((*o >> 16) * 5 + e) / 256 * 36 +
+                                                ((*o >> 8 & 255) * 5 + e) / 256 * 6 + ((*o & 255) * 5 + e) / 256);
+            }
+    }
+    GuiFree(px);
+    return k;
+}
 /* Quelle ab der unteren Zeile wie bei Windows, auch in anderer Groesse */
 int GuiStretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int ws, int hs,
                      const void *bits, WORD nbits, const void *bi, WORD nbi, DWORD rop)
@@ -236,11 +265,22 @@ int GuiStretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int
         uint8_t v = 0;
         for (x = 0; x < wd; x++) {
             uint32_t c = dib_at(&d, q, xs + (ws == wd ? x : x * ws / wd));
-            if (!x || c != was)
+            if (!x || c != was) {
                 v = color(b, was = c);
+                if (b->pal[v] != c) {
+                    const int s[4] = { xs, ys, ws, hs };
+                    if (true_color(t, xd, yd, b, &d, bits, s)) {
+                        GuiFree(b);
+                        return hs;
+                    }
+                    if (b->n == 216)
+                        goto out;
+                }
+            }
             b->px[y * wd + x] = v;
         }
     }
+out:
     d_pic(t, xd, yd, wd, hd, b->px, wd, b->pal);
     GuiFree(b);
     return hs;

@@ -64,6 +64,7 @@ sym winfile fenster WINFILE
 sym calc fenster CALC
 sym sol fenster SOL
 sym charmap fenster CHARMAP
+sym write fenster WRITE
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
 sym mem text SYSINFO
@@ -96,7 +97,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in core draw bitmap menu ctl list mdi dlg misc filedlg; do
+for f in core draw bitmap menu ctl list mdi dlg misc filedlg font fontdlg; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -104,6 +105,9 @@ for f in dsp run; do
     ${P}gcc $FF -Ifapi -Iprog -c prog/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
+# Hinting der TrueType-Schriften: derselbe Text wie in der 6.x
+${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -funsigned-char -Wno-all -Wno-extra -c ../gui/ttint.c -o $B/fapi/gui_ttint.o
+L="$L $B/fapi/gui_ttint.o"
 rm -f $B/libgui32.a
 ${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
@@ -119,7 +123,7 @@ ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-e
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr"
+WINAPPS="calc sol charmap calendar taskmgr write"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
@@ -256,6 +260,8 @@ sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
 for t in $TOOLS display progman winfile notepad term clock $WINAPPS wintest ctltest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
+mmd c:DOS/FONTS                         # eigene Schriften (OFL)
+mcopy ../fonts/*.TTF ../fonts/OFL.TXT c:DOS/FONTS
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS
     mmd c:EFI c:EFI/BOOT
     mcopy $EFI c:EFI/BOOT/BOOTX64.EFI

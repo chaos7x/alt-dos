@@ -165,6 +165,7 @@ void d_mono(struct dc *d, int x, int y, int w, int h, const uint8_t *b, int stri
 void d_amp(struct dc *d, int x, int y, const char *s, unsigned font, uint32_t fg);
 void d_pic(struct dc *d, int x, int y, int w, int h, const uint8_t *px, int stride,
            const uint32_t *pal);
+int  d_true(struct dc *d, int x, int y, int w, int h, const uint32_t *px);  /* 0 = Bild im Speicher */
 void d_sb(struct dc *d, int x, int y, int len, int across, const struct sb *s);
 int  amp_w(const char *s, unsigned font);
 int  text_w(const char *s, int n, unsigned font);
@@ -175,6 +176,22 @@ int  pen_rgb(HPEN b, uint32_t *c);
 uint32_t sysrgb(int i);
 #define SWAPC(c) (((c) & 0xFF) << 16 | ((c) & 0xFF00) | ((c) >> 16 & 0xFF))
 #define UF      (look->bold ? DF_BOLD : DF_UI)
+
+/* Schriften aus \DOS\FONTS (font.c). Nur da, wenn das Programm GuiFontList oder
+ * GuiChooseFont ruft. Nummer wie DF_*, ab FT: Platz << 2, 1 = unterstrichen, 2 =
+ * durchgestrichen; sie gilt bis zum naechsten tt_use */
+#define FT      16
+struct ttspec { uint16_t face, ppem; uint8_t bold, ital, line; };
+#define WEAK    __attribute__((weak))
+int  tt_spec(const LOGFONT *lf, struct ttspec *s) WEAK;     /* 0 = Schrift des Dienstes */
+const char *tt_face(const struct ttspec *s) WEAK;   /* Name der Familie */
+unsigned tt_use(const struct ttspec *s) WEAK;
+int  tt_width(unsigned f, const char *s, int n) WEAK;
+int  tt_height(unsigned f) WEAK;
+int  tt_ascent(unsigned f) WEAK;
+void tt_metrics(unsigned f, TEXTMETRIC *tm) WEAK;
+void tt_text(struct dc *d, int x, int y, const char *s, int n, unsigned f, uint32_t fg,
+             uint32_t bg) WEAK;
 
 /* Bildlaufleiste bedienen: bis losgelassen. bar: SB_HORZ, SB_VERT, SB_CTL */
 void sb_track(struct wnd *w, struct sb *s, int bar, int x, int y, int len, int across,

@@ -22,8 +22,16 @@
 #include "../include/athelp.h"
 #include "acc.h"
 
+/* 16 Bit in der Datei und in den Ablagen: WORD hat in der 7.x 32 */
+typedef unsigned short W16;
+#ifdef FAPI32
+typedef int CW;                         /* Breiten: atgui.h hat dort int  */
+#define MK_FP(s, o) ((void *)((s) + (WORD)(o)))
+#else
+typedef short CW;
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
 #define SEG(p) ((WORD)((unsigned long)(void __far *)(p) >> 16))
+#endif
 
 #define ID_NEW   1
 #define ID_OPEN  2
@@ -93,7 +101,7 @@ struct pic { BYTE hd[40]; unsigned long off, len;       /* in der Arbeitsdatei *
              unsigned long doff;        /* Bilddaten                      */
              BYTE kind, planes, bpp;    /* 0 keine, 1 Bitmap, 2 DIB       */
              short bw, bh, wb; };
-#define PW(p, o) (*(WORD *)((p)->hd + (o)))
+#define PW(p, o) (*(W16 *)((p)->hd + (o)))
 
 static char __far *tx;
 static BYTE __far *at;
@@ -112,10 +120,10 @@ static unsigned long tpos;
 static char tname[80];
 
 /* Seite in Zwanzigstelpunkt */
-struct sep { WORD ymac, xmac, pgn, top, dya, left, dxa, x, head, foot; };
+struct sep { W16 ymac, xmac, pgn, top, dya, left, dxa, x, head, foot; };
 static struct sep sp;
 #define NSEP 10
-static const WORD sepdef[NSEP] = { 15840, 12240, 0xFFFF, 1440, 12960, 1800, 8640, 0x100, 1080, 14760 };
+static const W16 sepdef[NSEP] = { 15840, 12240, 0xFFFF, 1440, 12960, 1800, 8640, 0x100, 1080, 14760 };
 static WORD pg[NPG], npg;               /* Seitenanfaenge                 */
 
 static HWND hmain, hvb, hhb;
@@ -140,12 +148,14 @@ static void err(const char *t)
 }
 
 /* ---- Speicher ----------------------------------------------------------- */
+#ifndef FAPI32
 void mvup(WORD seg, WORD d, WORD s, WORD n);
 #pragma aux mvup = "push ds" "mov ds,ax" "mov es,ax" "cld" "shr cx,1" "rep movsw" \
     "adc cx,cx" "rep movsb" "pop ds" parm [ax] [di] [si] [cx] modify [si di cx es];
 void mvdn(WORD seg, WORD d, WORD s, WORD n);
 #pragma aux mvdn = "push ds" "mov ds,ax" "mov es,ax" "std" "rep movsb" "cld" "pop ds" \
     parm [ax] [di] [si] [cx] modify [si di cx es];
+#endif
 static void fcpy(void __far *d, const void __far *s, WORD n)
 {
     BYTE __far *a = d;
@@ -156,15 +166,19 @@ static void fcpy(void __far *d, const void __far *s, WORD n)
 static void shift(void __far *p, WORD a, WORD dn, WORD n)
 {
     WORD k = tn - a - dn;
+#ifdef FAPI32
+    if (n != dn) memmove((char *)p + a + n, (char *)p + a + dn, k);
+#else
     if (n < dn) mvup(SEG(p), a + n, a + dn, k);
     else if (n > dn && k) mvdn(SEG(p), a + n + k - 1, a + dn + k - 1, k);
+#endif
 }
 
 /* ---- Formattabellen ------------------------------------------------------ */
 static WORD useg, un, unew, ucp, ucap;  /* Rueckgaengig                   */
 static BYTE uon, utyp;
-#define UP ((WORD __far *)MK_FP(useg, 0))
-#define CP_ ((WORD __far *)MK_FP(clseg, 0))
+#define UP ((W16 __far *)MK_FP(useg, 0))
+#define CP_ ((W16 __far *)MK_FP(clseg, 0))
 
 static BOOL eqb(const void *a, const void *b, WORD n)
 {
@@ -255,7 +269,7 @@ static BYTE addfont(const char *name, BYTE fam)
 }
 
 /* ---- Geraet und Schriften -------------------------------------------------- */
-static struct fc { struct cf k; HFONT h; WORD use; short asc, desc; short w[256]; } fcs[NFC];
+static struct fc { struct cf k; HFONT h; WORD use; short asc, desc; CW w[256]; } fcs[NFC];
 static HDC dv;                          /* zum Messen                     */
 static short dpix, dpiy;
 static WORD fuse;
@@ -547,7 +561,7 @@ static void tmpclose(void)
 /* Kopf einer alten Bitmap (Typ, Breite, Hoehe, Byte je Zeile, Ebenen, Bit) */
 static void setddb(struct pic *p, const BYTE *b, unsigned long bits)
 {
-    const WORD *w = (const WORD *)b;
+    const W16 *w = (const W16 *)b;
     p->bw = w[1];
     p->bh = w[2];
     p->wb = w[3];
@@ -563,11 +577,11 @@ static void scanmf(struct pic *p, unsigned long o, unsigned long end)
     unsigned long n;
     WORD f, k, lim = 2000;
     if (!trd(o, r, 18)) return;
-    if (*(WORD *)r > 2) return;
+    if (*(W16 *)r > 2) return;
     o += 18;
     while (o + 6 <= end && lim-- && trd(o, r, 6)) {
         n = *(DWORD *)r;
-        f = *(WORD *)(r + 4);
+        f = *(W16 *)(r + 4);
         if (!f || n < 3) return;
         k = f == 0x0F43 ? 28 : f == 0x0B41 || f == 0x0B23 ? 26 : f == 0x0940 || f == 0x0922 ? 22 : f == 0x0D33 ? 24 : 0;
         if (k && n * 2 > k + 12) {
@@ -657,12 +671,12 @@ static BOOL drawdata(HDC dc, struct pic *p, short x, short y, short w, short h)
         if (!trd(p->doff, bi, 40)) return 0;
         o = p->doff + 40;
         if (*(DWORD *)bi == 12) {
-            WORD *q = (WORD *)bi;
+            W16 *q = (W16 *)bi;
             WORD a = q[2], c = q[3], d = q[5];
             for (i = 0; i < 40; i++) bi[i] = 0;
             *(DWORD *)(bi + 4) = a;
             *(DWORD *)(bi + 8) = c;
-            *(WORD *)(bi + 14) = d;
+            *(W16 *)(bi + 14) = d;
             pal = d <= 8 ? 1 << d : 0;
             if (!trd(p->doff + 12, rb, pal * 3)) return 0;
             for (i = 0; i < pal; i++)
@@ -679,8 +693,8 @@ static BOOL drawdata(HDC dc, struct pic *p, short x, short y, short w, short h)
             o += pal * 4;
         }
         bpp = bi[14];
-        bw = *(WORD *)(bi + 4);
-        bh = *(WORD *)(bi + 8);
+        bw = *(W16 *)(bi + 4);
+        bh = *(W16 *)(bi + 8);
         if (comp) return 0;
     } else {
         if (p->kind != 1) return 0;
@@ -697,8 +711,8 @@ static BOOL drawdata(HDC dc, struct pic *p, short x, short y, short w, short h)
     }
     if (!bw || !bh || bw > 4000) return 0;
     *(DWORD *)bi = 40;
-    *(WORD *)(bi + 12) = 1;
-    *(WORD *)(bi + 14) = bpp;
+    *(W16 *)(bi + 12) = 1;
+    *(W16 *)(bi + 14) = bpp;
     *(DWORD *)(bi + 16) = *(DWORD *)(bi + 20) = 0;
     rowb = (WORD)((((DWORD)bw * bpp + 31) >> 5) << 2);
     n = 12000 / rowb;
@@ -1172,7 +1186,7 @@ static void undo_clear(void)
     useg = 0;
     uon = 0;
 }
-static BOOL has_nl(const WORD __far *p, WORD n)
+static BOOL has_nl(const W16 __far *p, WORD n)
 {
     for (; n--; p++)
         if ((BYTE)*p == '\n') return 1;
@@ -1204,7 +1218,7 @@ static void snap(WORD a, WORD dn, WORD n, BYTE typ)
     uon = 1;
 }
 /* a, dn Zeichen durch n aus p (Zeichen | Format << 8) ersetzen */
-static BOOL edit(WORD a, WORD dn, const WORD __far *p, WORD n, BYTE typ)
+static BOOL edit(WORD a, WORD dn, const W16 __far *p, WORD n, BYTE typ)
 {
     WORD i, d = n - dn;
     BOOL soft;
@@ -1250,7 +1264,7 @@ static void undo(void)
     n = un;
     useg = 0;
     uon = 0;
-    edit(a, o, (WORD __far *)MK_FP(s, 0), n, 2);
+    edit(a, o, (W16 __far *)MK_FP(s, 0), n, 2);
     DosFreeSeg(s);
     take_cf();
     after();
@@ -1265,7 +1279,7 @@ static BOOL delsel(void)
 /* Getipptes einsetzen (ersetzt die Markierung) */
 static void type(BYTE c)
 {
-    static WORD b[2];
+    static W16 b[2];
     WORD n = 1;
     BYTE f = cfi;
     sel();
@@ -1311,39 +1325,40 @@ static void copy(void)
     DosFreeSeg(s);
 }
 
-static void addrec(BYTE *b, WORD *o, WORD fnr, WORD n, const WORD *v)
+static void addrec(BYTE *b, WORD *o, WORD fnr, WORD n, const W16 *v)
 {
     *(DWORD *)(b + *o) = 3UL + n;
-    *(WORD *)(b + *o + 4) = fnr;
+    *(W16 *)(b + *o + 4) = fnr;
     *o += 6;
-    while (n--) { *(WORD *)(b + *o) = *v++; *o += 2; }
+    while (n--) { *(W16 *)(b + *o) = *v++; *o += 2; }
 }
 /* DIB der Ablage als Metadatei wie Write ablegen */
 static BOOL paste_dib(void)
 {
     static BYTE b[120];
-    WORD i, o, n, w, h, v[13], pw;
+    WORD i, o, n, w, h, pw;
+    W16 v[13];
     DWORD len = GuiGetClipboardSize(CF_DIB), k, rec;
     struct pic *p;
     if (npic == NPIC) { err("Zu viele Bilder im Dokument."); return 0; }
     if (!tmpopen() || GuiGetClipboardData(CF_DIB, 0, rb, 40) != 40) return 0;
-    w = *(WORD *)(rb + 4);
-    h = *(WORD *)(rb + 8);
+    w = *(W16 *)(rb + 4);
+    h = *(W16 *)(rb + 8);
     if (!w || !h || w > 2100 || h > 2100) return 0;
     len = (len + 1) & ~1UL;
     for (i = 0; i < sizeof(b); i++) b[i] = 0;
     rec = 14 + len / 2;                 /* Worte des Satzes               */
-    *(WORD *)b = 0x88;                  /* MM_ANISOTROPIC, 80h = Kopf mit 40 Byte (sonst liest Write 30) */
-    *(WORD *)(b + 2) = (WORD)((DWORD)w * 2540 / 96);
-    *(WORD *)(b + 4) = (WORD)((DWORD)h * 2540 / 96);
-    *(WORD *)(b + 10) = w * 15;
-    *(WORD *)(b + 12) = h * 15;
-    *(WORD *)(b + 30) = 40;
-    *(WORD *)(b + 36) = *(WORD *)(b + 38) = 1000;
+    *(W16 *)b = 0x88;                  /* MM_ANISOTROPIC, 80h = Kopf mit 40 Byte (sonst liest Write 30) */
+    *(W16 *)(b + 2) = (WORD)((DWORD)w * 2540 / 96);
+    *(W16 *)(b + 4) = (WORD)((DWORD)h * 2540 / 96);
+    *(W16 *)(b + 10) = w * 15;
+    *(W16 *)(b + 12) = h * 15;
+    *(W16 *)(b + 30) = 40;
+    *(W16 *)(b + 36) = *(W16 *)(b + 38) = 1000;
     o = 40;
-    *(WORD *)(b + o) = 1;
-    *(WORD *)(b + o + 2) = 9;
-    *(WORD *)(b + o + 4) = 0x300;
+    *(W16 *)(b + o) = 1;
+    *(W16 *)(b + o + 2) = 9;
+    *(W16 *)(b + o + 4) = 0x300;
     *(DWORD *)(b + o + 6) = 9 + 5 + 5 + rec + 3;
     *(DWORD *)(b + o + 12) = rec;
     *(DWORD *)(b + 32) = *(DWORD *)(b + o + 6) * 2;
@@ -1380,10 +1395,10 @@ static BOOL paste_dib(void)
 static void paste(void)
 {
     static char b[512];
-    static WORD o3[3];
+    static W16 o3[3];
     DWORD len, o;
     WORD n, i, s, k, a, d;
-    WORD __far *w;
+    W16 __far *w;
     char last = 0;
     BYTE pfn, f = cfi, pic_ = 0;
     if (!GuiOpenClipboard(hmain)) return;
@@ -1418,7 +1433,7 @@ static void paste(void)
         GuiMessageBeep(0);
         return;
     }
-    w = (WORD __far *)MK_FP(s, 0);
+    w = (W16 __far *)MK_FP(s, 0);
     k = 0;
     for (o = 0; o < len; o += n) {
         n = GuiGetClipboardData(CF_TEXT, o, b, sizeof(b));
@@ -1859,7 +1874,7 @@ static BYTE fkp[128];
 static BYTE *fprop(WORD i, unsigned long *lim)
 {
     BYTE *e = fkp + 4 + i * 6;
-    WORD o = *(WORD *)(e + 4);
+    WORD o = *(W16 *)(e + 4);
     *lim = *(DWORD *)e;
     return o == 0xFFFF || o > 122 ? 0 : fkp + 4 + o;
 }
@@ -1876,7 +1891,7 @@ static BYTE rd_pap(const BYTE *f, BYTE *gfx)
     p.ri = *(short *)(b + 4);
     p.le = *(short *)(b + 6);
     p.le1 = *(short *)(b + 8);
-    p.line = *(WORD *)(b + 10);
+    p.line = *(W16 *)(b + 10);
     if (p.line < 300) p.line = 240;
     else if (p.line < 420) p.line = 360;
     else p.line = 480;
@@ -1884,7 +1899,7 @@ static BYTE rd_pap(const BYTE *f, BYTE *gfx)
     if (!(p.rhc & 6)) p.rhc = 0;
     *gfx = (b[16] & 0x10) != 0;
     for (i = 0; i < NTAB && 22 + i * 4 < n; i++) {
-        WORD x = *(WORD *)(b + 22 + i * 4);
+        WORD x = *(W16 *)(b + 22 + i * 4);
         if (!x || x > 31000) break;
         p.t[i].x = x;
         p.t[i].jc = (b[24 + i * 4] & 7) == 3;
@@ -1914,22 +1929,22 @@ static WORD rd_wri(WORD h)
     WORD pn, i, k, n, m, cp, cp2, z;
     BYTE g, p, *q, end = 0;
     if (!rd(h, 0, hd, 128)) return 2;
-    if ((*(WORD *)hd != 0xBE31 && *(WORD *)hd != 0xBE32) || *(WORD *)(hd + 4) != 0xAB00) return 2;
-    if (!*(WORD *)(hd + 96)) return 2;  /* von Word                       */
+    if ((*(W16 *)hd != 0xBE31 && *(W16 *)hd != 0xBE32) || *(W16 *)(hd + 4) != 0xAB00) return 2;
+    if (!*(W16 *)(hd + 96)) return 2;  /* von Word                       */
     mac = *(DWORD *)(hd + 14);
     if (mac < 128) return 4;
-    for (i = 0; i < NSEP; i++) ((WORD *)&sp)[i] = sepdef[i];
+    for (i = 0; i < NSEP; i++) ((W16 *)&sp)[i] = sepdef[i];
     nft = 0;
-    pn = *(WORD *)(hd + 28);            /* Schriften                      */
-    if (pn != *(WORD *)(hd + 96) && rd(h, (DWORD)pn << 7, fkp, 128)) {
-        n = *(WORD *)fkp;
+    pn = *(W16 *)(hd + 28);            /* Schriften                      */
+    if (pn != *(W16 *)(hd + 96) && rd(h, (DWORD)pn << 7, fkp, 128)) {
+        n = *(W16 *)fkp;
         for (i = 2, k = 0; k < n && k < NFT; k++) {
-            m = i > 126 ? 0xFFFF : *(WORD *)(fkp + i);
+            m = i > 126 ? 0xFFFF : *(W16 *)(fkp + i);
             if (m == 0xFFFF) {
                 pn++;
                 if (!rd(h, (DWORD)pn << 7, fkp, 128)) break;
                 i = 0;
-                m = *(WORD *)fkp;
+                m = *(W16 *)fkp;
             }
             if (!m || i + 2 + m > 128) break;
             fkp[i + 1 + m] = 0;
@@ -1945,16 +1960,16 @@ static WORD rd_wri(WORD h)
         }
     }
     if (!nft) addfont("Arial", 0x20);
-    if (*(WORD *)(hd + 22) != *(WORD *)(hd + 24) && rd(h, (DWORD)*(WORD *)(hd + 22) << 7, fkp, 128)) {
+    if (*(W16 *)(hd + 22) != *(W16 *)(hd + 24) && rd(h, (DWORD)*(W16 *)(hd + 22) << 7, fkp, 128)) {
         for (i = 0; i < NSEP; i++)
-            if (fkp[0] >= 4 + i * 2) ((WORD *)&sp)[i] = *(WORD *)(fkp + 3 + i * 2);
+            if (fkp[0] >= 4 + i * 2) ((W16 *)&sp)[i] = *(W16 *)(fkp + 3 + i * 2);
     }
     if (sp.dxa < 720 || sp.dxa > 31000) sp.dxa = 8640;
     if (sp.dya < 720) sp.dya = 12960;
     /* Absaetze: Text und Bilder */
     fc = 128;
     p = 0;
-    for (pn = *(WORD *)(hd + 18); !end; pn++) {
+    for (pn = *(W16 *)(hd + 18); !end; pn++) {
         if (!rd(h, (DWORD)pn << 7, fkp, 128) || !FODN || FODN > 20) {
             if (fc < mac) return 4;
             break;
@@ -1977,11 +1992,11 @@ static WORD rd_wri(WORD h)
                 if (lim - fc > 40 && rd(h, fc, rb, 40) && !(rb[0] & 0x80)) {
                     /* alter Kopf (Write 2.x/3.0, nur Metadateien): 30 Byte,
                        Laenge in cbOldSize -> neuer Kopf mit 40 Byte       */
-                    *(WORD *)(rb + 32) = *(WORD *)(rb + 14);
-                    *(WORD *)(rb + 34) = *(WORD *)(rb + 14) = 0;
+                    *(W16 *)(rb + 32) = *(W16 *)(rb + 14);
+                    *(W16 *)(rb + 34) = *(W16 *)(rb + 14) = 0;
                     rb[0] |= 0x80;
-                    *(WORD *)(rb + 30) = 40;
-                    *(WORD *)(rb + 36) = *(WORD *)(rb + 38) = 1000;
+                    *(W16 *)(rb + 30) = 40;
+                    *(W16 *)(rb + 36) = *(W16 *)(rb + 38) = 1000;
                     if (!tadd(rb, 40)) return 4;
                     pic[npic].len += 10;
                     o += 30;
@@ -2124,7 +2139,7 @@ static void fod(unsigned long lim, const BYTE *p, WORD n)
         }
         o = 0;
         for (i = 0; i < FODN && !o; i++) {      /* gleiche Eigenschaft teilen */
-            k = *(WORD *)(fkp + 4 + i * 6 + 4) + 4;
+            k = *(W16 *)(fkp + 4 + i * 6 + 4) + 4;
             if (fkp[k] == n && eqb(fkp + k + 1, p, n)) o = k;
         }
         k = 4 + (FODN + 1) * 6;
@@ -2138,7 +2153,7 @@ static void fod(unsigned long lim, const BYTE *p, WORD n)
         for (i = 0; i < n; i++) fkp[o + 1 + i] = p[i];
     }
     *(DWORD *)(fkp + 4 + FODN * 6) = lim;
-    *(WORD *)(fkp + 4 + FODN * 6 + 4) = o - 4;
+    *(W16 *)(fkp + 4 + FODN * 6 + 4) = o - 4;
     FODN++;
     wfc = lim;
 }
@@ -2172,10 +2187,10 @@ static void put_pap(unsigned long lim, BYTE pi, BYTE gfx)
     *(short *)(b + 4) = p->ri;
     *(short *)(b + 6) = p->le;
     *(short *)(b + 8) = p->le1;
-    *(WORD *)(b + 10) = p->line;
+    *(W16 *)(b + 10) = p->line;
     b[16] = p->rhc | (gfx ? 0x10 : 0);
     for (i = 0; i < p->nt; i++) {
-        *(WORD *)(b + 22 + i * 4) = p->t[i].x;
+        *(W16 *)(b + 22 + i * 4) = p->t[i].x;
         b[24 + i * 4] = p->t[i].jc ? 3 : 0;
     }
     n = 22 + p->nt * 4;
@@ -2250,7 +2265,7 @@ static BOOL wr_wri(WORD h)
     }
     put_chp(mac > 128 ? mac : 130, cur, spec);
     pg_flush();
-    *(WORD *)(hd + 18) = wpn;
+    *(W16 *)(hd + 18) = wpn;
     /* Absatzformate */
     wfc = fc = 128;
     for (cp = 0; cp < tn; cp = n) {
@@ -2259,15 +2274,15 @@ static BOOL wr_wri(WORD h)
         put_pap(fc, f.pf, f.pic);
     }
     pg_flush();
-    *(WORD *)(hd + 20) = *(WORD *)(hd + 22) = wpn;
+    *(W16 *)(hd + 20) = *(W16 *)(hd + 22) = wpn;
     if (!eqb(&sp, sepdef, sizeof(sepdef))) {
         for (i = 0; i < 128; i++) fkp[i] = 0;
         fkp[0] = 2 + NSEP * 2;
-        for (i = 0; i < NSEP; i++) *(WORD *)(fkp + 3 + i * 2) = ((WORD *)&sp)[i];
+        for (i = 0; i < NSEP; i++) *(W16 *)(fkp + 3 + i * 2) = ((W16 *)&sp)[i];
         fput(h, fkp, 128);
         o = (DWORD)wpn << 7;
         wpn++;
-        *(WORD *)(hd + 24) = wpn;
+        *(W16 *)(hd + 24) = wpn;
         for (i = 0; i < 128; i++) fkp[i] = 0;
         fkp[0] = fkp[2] = 2;
         *(DWORD *)(fkp + 4) = mac - 128;
@@ -2277,21 +2292,21 @@ static BOOL wr_wri(WORD h)
         fput(h, fkp, 128);
         wpn++;
     } else
-        *(WORD *)(hd + 24) = wpn;
-    *(WORD *)(hd + 26) = *(WORD *)(hd + 28) = wpn;
+        *(W16 *)(hd + 24) = wpn;
+    *(W16 *)(hd + 26) = *(W16 *)(hd + 28) = wpn;
     /* Schriften */
     for (i = 0; i < 128; i++) fkp[i] = 0;
-    *(WORD *)fkp = nft;
+    *(W16 *)fkp = nft;
     for (cp = 2, i = 0; i < nft; i++) {
         n = slen(ftab[i].name) + 2;
         if (cp + 2 + n + 2 > 128) {
-            *(WORD *)(fkp + cp) = 0xFFFF;
+            *(W16 *)(fkp + cp) = 0xFFFF;
             fput(h, fkp, 128);
             wpn++;
             for (k = 0; k < 128; k++) fkp[k] = 0;
             cp = 0;
         }
-        *(WORD *)(fkp + cp) = n;
+        *(W16 *)(fkp + cp) = n;
         fkp[cp + 2] = ftab[i].fam;
         scopy((char *)fkp + cp + 3, ftab[i].name, n);
         cp += 2 + n;
@@ -2300,10 +2315,10 @@ static BOOL wr_wri(WORD h)
     wpn++;
     FODN = 0;
     if (fbn && DosWrite(h, fb, fbn) != fbn) ferr = 1;
-    *(WORD *)hd = any ? 0xBE32 : 0xBE31;
-    *(WORD *)(hd + 4) = 0xAB00;
+    *(W16 *)hd = any ? 0xBE32 : 0xBE31;
+    *(W16 *)(hd + 4) = 0xAB00;
     *(DWORD *)(hd + 14) = mac;
-    *(WORD *)(hd + 96) = wpn;
+    *(W16 *)(hd + 96) = wpn;
     if (DosSeek(h, &zero) || DosWrite(h, hd, 128) != 128) ferr = 1;
     return !ferr;
 }
@@ -3036,7 +3051,7 @@ static BOOL find(BOOL quiet)            /* ab der Markierung, einmal herum */
 }
 static void put_rep(void)
 {
-    static WORD b[64];
+    static W16 b[64];
     WORD i, n = slen(f_rep);
     BYTE a;
     sel();
@@ -3050,7 +3065,7 @@ static void rep_all(HWND h)
 {
     WORD n = slen(f_txt), m = slen(f_rep), p, a = 0, z = 0, c = 0, o, s, i;
     DWORD l;
-    WORD __far *q;
+    W16 __far *q;
     static char t[40];
     if (!n) return;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
@@ -3063,7 +3078,7 @@ static void rep_all(HWND h)
     l = (DWORD)(z - a) + (DWORD)c * m - (DWORD)c * n;
     s = c && l && l < 32000 && z - a < 32000 ? DosAllocSeg((WORD)l * 2) : 0;
     if (s && !FAPI_FAILED(s)) {
-        q = (WORD __far *)MK_FP(s, 0);
+        q = (W16 __far *)MK_FP(s, 0);
         for (p = a, o = 0; p < z; )
             if (at_match(p, n)) {
                 for (i = 0; i < m; i++) q[o++] = (BYTE)f_rep[i] | at[p] << 8;

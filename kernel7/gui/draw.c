@@ -12,7 +12,10 @@ struct obj {
     uint8_t type, stock, none, df;      /* none: zeichnet nichts */
     uint32_t c;
     int w;
-    struct bmp *b;
+    union {
+        struct bmp *b;
+        struct ttspec *tt;              /* Schrift aus \DOS\FONTS */
+    };
 };
 #define OBASE   64                      /* darunter: Farbe des Systems + 1 */
 #define NOBJ    256
@@ -101,10 +104,14 @@ HPEN GuiCreatePen(int style, int w, DWORD c)
 HFONT GuiCreateFontIndirect(const LOGFONT *lf)
 {
     HGDIOBJ h = obj_new(O_FONT);
+    struct ttspec t;
     int fixed = (lf->lfPitchAndFamily & 3) == 1 || !s_icmp(lf->lfFaceName, "Terminal") ||
                 !s_icmp(lf->lfFaceName, "Courier") || !s_icmp(lf->lfFaceName, "Fixedsys");
-    if (h)
-        O(h)->df = fixed ? DF_FIXED + 4 : lf->lfWeight > 550 ? DF_BOLD : DF_UI;
+    if (!h)
+        return 0;
+    O(h)->df = fixed ? DF_FIXED + 4 : lf->lfWeight > 550 ? DF_BOLD : DF_UI;
+    if (tt_spec && tt_spec(lf, &t) && (O(h)->tt = GuiAlloc(sizeof t)) != 0)
+        *O(h)->tt = t;
     return h;
 }
 HBITMAP bmp_new(int w, int h)
@@ -148,6 +155,8 @@ void GuiDeleteObject(HGDIOBJ h)
         return;
     if (o->type == O_BMP)
         GuiFree(o->b);
+    if (o->type == O_FONT)
+        GuiFree(o->tt);
     o->type = O_FREE;
 }
 /* --- DC ----------------------------------------------------------------------------- */
@@ -291,10 +300,12 @@ int pen_rgb(HPEN h, uint32_t *c)
     *c = o->c;
     return 1;
 }
-int font_h(unsigned df) { return df == DF_FIXED ? 16 : DF_UI_H; }
+int font_h(unsigned df) { return df >= FT ? tt_height(df) : df == DF_FIXED ? 16 : DF_UI_H; }
 unsigned font_df(HFONT f)
 {
     struct obj *o = O(f);
+    if (o && o->type == O_FONT && o->tt)
+        return tt_use(o->tt);
     return !o || o->type != O_FONT ? UF : o->df == DF_FIXED + 4 ? DF_FIXED : o->df;
 }
 int text_w(const char *s, int n, unsigned font)
@@ -302,6 +313,8 @@ int text_w(const char *s, int n, unsigned font)
     int w = 0;
     if (n < 0)
         n = s_len(s);
+    if (font >= FT)
+        return tt_width(font, s, n);
     if (font == DF_FIXED)
         return n * 8;
     while (n--)
@@ -317,6 +330,10 @@ void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font, uin
     uint8_t id;
     if (n < 0)
         n = s_len(s);
+    if (font >= FT) {
+        tt_text(d, x, y, s, n, font, fg, bg);
+        return;
+    }
     while (n > 0) {
         int k = n < 256 ? n : 256;
         r = (struct rc){ x + d->ox, y + d->oy, 0, y + d->oy + font_h(font) };
@@ -379,7 +396,7 @@ void d_amp(struct dc *d, int x, int y, const char *s, unsigned font, uint32_t fg
     int at, n = amp_strip(b, s, sizeof b, &at);
     d_text(d, x, y, b, n, font, fg, DC_NONE);
     if (at >= 0 && at < n)
-        d_fill(d, x + text_w(b, at, font), y + (font == DF_FIXED ? 14 : 13),
+        d_fill(d, x + text_w(b, at, font), y + (font >= FT ? tt_ascent(font) + 1 : font == DF_FIXED ? 14 : 13),
                text_w(b + at, 1, font) - 1, 1, fg);
 }
 
@@ -496,6 +513,14 @@ void GuiGetTextMetrics(HDC dc, TEXTMETRIC *tm)
     unsigned f = DCP(dc) ? font_df(DCP(dc)->font) : UF;
     int i, w = 0, m = 0;
     memset(tm, 0, sizeof *tm);
+    tm->tmFirstChar = 32;
+    tm->tmLastChar = 255;
+    tm->tmBreakChar = 32;
+    tm->tmDigitizedAspectX = tm->tmDigitizedAspectY = 96;
+    if (f >= FT) {
+        tt_metrics(f, tm);
+        return;
+    }
     for (i = 32; i < 127; i++) {
         int k = f == DF_FIXED ? 8 : ui_width[f - 1][i];
         w += k;
@@ -507,15 +532,18 @@ void GuiGetTextMetrics(HDC dc, TEXTMETRIC *tm)
     tm->tmAveCharWidth = w / 95;
     tm->tmMaxCharWidth = m;
     tm->tmWeight = f == DF_BOLD ? FW_BOLD : FW_NORMAL;
-    tm->tmFirstChar = 32;
-    tm->tmLastChar = 255;
-    tm->tmBreakChar = 32;
     tm->tmPitchAndFamily = f == DF_FIXED ? 0 : 1;
-    tm->tmDigitizedAspectX = tm->tmDigitizedAspectY = 96;
 }
 void GuiGetCharWidth(HDC dc, WORD a, WORD b, int *p)
 {
     unsigned f = DCP(dc) ? font_df(DCP(dc)->font) : UF;
+    if (f >= FT) {
+        for (; a <= b; a++) {
+            char c = (char)a;
+            *p++ = tt_width(f, &c, 1);
+        }
+        return;
+    }
     for (; a <= b; a++)
         *p++ = f == DF_FIXED ? 8 : ui_width[f - 1][GLYPH(a)];
 }
@@ -682,6 +710,22 @@ void d_pic(struct dc *d, int x, int y, int w, int h, const uint8_t *px, int stri
                      px + (q.y0 - r.y0) * stride, (unsigned)stride, pal);
     }
 }
+/* mehr als 256 Farben: geht nur ins Fenster, im Speicher haben Bilder Nummern */
+int d_true(struct dc *d, int x, int y, int w, int h, const uint32_t *px)
+{
+    struct rc r = { x + d->ox, y + d->oy, x + d->ox + w, y + d->oy + h };
+    int i;
+    uint8_t id;
+    if (mem(d))
+        return 0;
+    for (i = 0; i < d->g.n; i++) {
+        struct rc q = d->g.r[i];
+        if (cut(&q, &r) && part(d, i, &r, &id))
+            dsp_image(id, r.x0, q.y0, (unsigned)w, (unsigned)(q.y1 - q.y0), px + (q.y0 - r.y0) * w,
+                      (unsigned)w);
+    }
+    return 1;
+}
 void GuiBitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     struct dc *d = DCP(dc), *s = DCP(src);
@@ -727,15 +771,6 @@ HICON GuiExtractIcon(const char *file, WORD i)
 {
     (void)file;
     return &dsp_about ? (HICON)(uintptr_t)&dsp_about.sym[i] : 0;
-}
-/* Arten der Schrift: es gibt eine mit fester Breite und die der Oberflaeche */
-WORD GuiFontList(char *b, WORD n)
-{
-    static const char t[] = "\x04" "Terminal\0\x40" "Helv\0";
-    if (n < sizeof t)
-        return 0;
-    memcpy(b, t, sizeof t);
-    return 2;
 }
 HICON GuiLoadIcon(WORD id) { (void)id; return 0; }
 void GuiDestroyIcon(HICON i) { (void)i; }

@@ -43,6 +43,15 @@ void *memcpy(void *d, const void *s, size_t n)
                      : "+D"(d), "+S"(s), "+c"(k) : "r"(n & 3) : "memory");
     return r;
 }
+void *memmove(void *d, const void *s, size_t n)
+{
+    char *a = (char *)d + n - 1;
+    const char *b = (const char *)s + n - 1;
+    if ((char *)d <= (const char *)s || (char *)d >= (const char *)s + n)
+        return memcpy(d, s, n);         /* aufwaerts ist dann sicher */
+    __asm__ volatile("std; rep movsb; cld" : "+D"(a), "+S"(b), "+c"(n) : : "memory", "cc");
+    return d;
+}
 unsigned lib_len(const char *s)
 {
     unsigned n = 0;

@@ -17,7 +17,11 @@
  * Puffer von ttf.c ausgefuehrt. Zwei Phantompunkte (Ursprung, Vorschub)
  * wie Windows 3.1.
  */
+#ifdef FAPI32
+#include "ttint32.h"                    /* 7.x: kernel7/gui/ (font.c)   */
+#else
 #include "gui.h"
+#endif
 #include "ttint.h"
 
 /* ---- Zustand ------------------------------------------------------------ */
@@ -167,7 +171,9 @@ static long odist(struct zs *a, WORD p, struct zs *b, WORD q)
 /* MUL/DIV mit 64-Bit-Zwischenwert in gcrt.asm, je eine Fassung fuer den
    386 (6.6) und den 286 (22.12.2026) - die fruehere C-Fassung kostete im
    Interpreter den Grossteil der Rechenzeit */
+#ifndef FAPI32
 DWORD umd(DWORD a, DWORD b, DWORD c);
+#endif
 #ifdef CPU386
 #pragma aux umd "umd386_" far parm [dx ax] [cx bx] [di si] value [dx ax] modify exact [ax dx]
 #else
@@ -190,8 +196,12 @@ static long muldiv(long a, long b, long c)
 /* a * b / 65536 gerundet, wie muldiv(a, b, 0x10000L). Fast immer passt a
    in 16 Bit (Schrifteinheiten): dann zwei Multiplikationen statt einer
    64-Bit-Division */
+#ifdef FAPI32
+#define mul16(a, b) ((DWORD)(WORD)(a) * (WORD)(b))
+#else
 static DWORD mul16(WORD a, WORD b);
 #pragma aux mul16 = "mul dx" parm [ax] [dx] value [dx ax] modify exact [ax dx];
+#endif
 static long mulfix(long a, long b)
 {
     BYTE neg = 0;

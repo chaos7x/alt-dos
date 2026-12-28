@@ -281,7 +281,33 @@ BOOL GuiWriteProfile(const char *file, const char *sec, const char *key, const c
 
 /* --- Zwischenablage: Text ------------------------------------------------------------------ */
 
-BOOL GuiOpenClipboard(HWND h) { (void)h; return 1; }
+/* Der Dienst merkt sich nicht, von wem der Text ist. Wer eigene Formate daneben haelt,
+ * erkennt seinen Text an der Pruefsumme wieder */
+static HWND clip_win, clip_own;
+static uint32_t clip_sum;
+static uint32_t sum(const char *p, unsigned n)
+{
+    uint32_t h = n;
+    while (n--)
+        h = (h << 5 | h >> 27) ^ (uint8_t)*p++;
+    return h;
+}
+static BOOL put(const char *p, unsigned n)
+{
+    int ok = dsp_put_text(p, n);
+    clip_own = ok ? clip_win : 0;
+    clip_sum = sum(p, n);
+    return ok;
+}
+HWND GuiGetClipboardOwner(void)
+{
+    uint32_t n = clip_own ? dsp_get_text(0, 0) : 0;
+    char *t = n ? GuiAlloc(n + 1) : 0;
+    HWND h = t && dsp_get_text(t, n) == n && sum(t, n) == clip_sum ? clip_own : 0;
+    GuiFree(t);
+    return h;
+}
+BOOL GuiOpenClipboard(HWND h) { clip_win = h; return 1; }
 BOOL GuiCloseClipboard(void) { return 1; }
 BOOL GuiEmptyClipboard(void) { return 1; }
 BOOL GuiSetClipboardData(WORD fmt, const void *p, WORD n)
@@ -300,11 +326,11 @@ BOOL GuiSetClipboardData(WORD fmt, const void *p, WORD n)
             return 0;
         for (i = 0; i < k; i++)
             t[i] = (char)GLYPH(s[i]);
-        r = dsp_put_text(t, k);
+        r = put(t, k);
         GuiFree(t);
         return r;
     }
-    return dsp_put_text(s, k);
+    return put(s, k);
 }
 DWORD GuiGetClipboardSize(WORD fmt)
 {
@@ -336,6 +362,10 @@ unsigned gui_clip_get(char *p, unsigned n)
     return k - 1;
 }
 BOOL GuiIsClipboardFormatAvailable(WORD fmt) { return GuiGetClipboardSize(fmt) != 0; }
+
+/* Dateien aus dem Datei-Manager hereinziehen: kann der Dienst noch nicht */
+void GuiDropAccept(HWND h, BOOL on) { (void)h, (void)on; }
+WORD GuiDropGet(WORD drop, char *buf, WORD n) { (void)drop, (void)buf, (void)n; return 0; }
 
 /* --- Programme ------------------------------------------------------------------------------- */
 
