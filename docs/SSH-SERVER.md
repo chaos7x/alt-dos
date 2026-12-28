@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # SSH-Server mit SFTP (6.9)
 
-Stand 27.12.2026, Zweig für die 6.9 (Wunsch des Nutzers: Dateien vom
+Stand 28.12.2026, auf `main` für die 6.9 (Wunsch des Nutzers: Dateien vom
 DOS-Rechner mit `sftp`/`scp` holen, dazu eine Kommandozeile). Nur 6.x: für den
 286 ist die Verschlüsselung zu langsam (Entscheidung des Nutzers). Eigener
 Code auf der Grundlage von `SSH.EXE`, kein fremder.
@@ -142,6 +142,14 @@ Oberfläche geprüft, auch dass Konsolenfenster und Vollbild unverändert laufen
 
 Zwei Terminals zugleich, eins davon in einer DOS-Box, laufen dort mit 4 MB.
 Wer viel überträgt, nimmt auf einem 386 `-c aes128-ctr`.
+
+Schreibfehler (28.12.2026, `docs/KERNEL.md` „Schreibfehler“): Beim Schließen
+einer geschriebenen Datei ruft der Server `DosBufReset` und meldet „ok“ erst,
+wenn alles auf der Platte ist; SFTP und SCP prüfen beim Holen ebenso. QEMU mit
+`blkdebug` (ein defekter Sektor): von fünf Dateien melden `scp` und `SCP` genau
+die beschädigte. Auf dem 386DX/40 kostet das bei 20 Dateien zu 5 KB nichts
+Merkliches (7,8 s samt Anmeldung). Ein leeres Disketten- oder CD-Laufwerk
+heißt „nicht gefunden“; vorher suchte der Server auf A: endlos.
 
 ## Offen
 

@@ -288,8 +288,8 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   Diskette, Reaktion auf ECC-Speicherfehler, bekannte Macken einzelner
   Chips. Der erste Teil, Schreibfehler bis zum Programm, ist schon in der
   6.8 (`docs/KERNEL.md` „Schreibfehler“).
-- SSH-Server mit SFTP und große Linux-Werkzeuge (SCP, SSH-KEYGEN, DD,
-  TCPDUMP), nur 6.x.
+- SSH-Server mit SFTP und SCP (28.12.2026 auf `main`, `docs/SSH-SERVER.md`)
+  und große Linux-Werkzeuge (SSH-KEYGEN, DD, TCPDUMP), nur 6.x.
 - Drucker an USB und im Netz (TCP/IP).
 - MSD zeigt auch in der DOS-Box USB-Geräte.
 
