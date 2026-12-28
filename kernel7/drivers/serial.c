@@ -84,8 +84,11 @@ static void state(struct uart *u)
 static void feed(struct uart *u)
 {
     unsigned n;
-    if (!(rd(u, LSR) & 0x20))
+    if (!(rd(u, LSR) & 0x20)) {         /* er sendet noch: melden, wenn er fertig ist */
+        if (u->tn)
+            set_ier(u, u->ier | 2);
         return;
+    }
     if (!u->xoff && (!(u->flow & NKL_CTS) || rd(u, MSR) & 0x10)) {
         for (n = u->fifo ? 16 : 1; n && u->tn; n--) {
             wr(u, DATA, (uint8_t)u->tx[u->tat]);

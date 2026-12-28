@@ -1068,7 +1068,7 @@ zusammen, 86Box, 1024×768 mit 16 Bit:
 
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 
-**Grenzen:** Zwei Schriften in je einer Größe, die Zwischenablage kennt nur Text
+**Grenzen:** Der Dienst selbst hat zwei Schriften in je einer Größe, die Zwischenablage kennt nur Text
 und `TERM` nutzt sie noch nicht; `include/display.h` ist nicht festgeschrieben.
 Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
 (ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
@@ -1212,6 +1212,52 @@ Task-Manager 5 % der Rechenzeit, wenn er jede Sekunde neu liest.
 melden es oder tun nichts). Die Uhr und der Editor bleiben die eigenen der 7.x, sie
 brauchen weniger Speicher. `SYSINFO` wartet auf Kernelabfragen für Treiber und Geräte.
 
+## Schreibprogramm, Terminal, Schriften
+
+28.12.2026: `WRITE.EXE` und `TERMINAL.EXE` der 6.x aus denselben Quellen
+(`apps/task_write.c`, `task_terminal.c`), dazu alles, was sie vom System brauchen.
+Der Programm-Manager führt beide in „Zubehör“; Datei/Ausführen und der Datei-Manager
+öffnen `.WRI`, `.TRM` und `.CAL` mit ihrem Programm, andere Texte mit dem Editor.
+
+- **Schriften in jeder Größe:** Ein Programm, das `GuiFontList` oder `GuiChooseFont`
+  ruft, bekommt `gui/font.c` dazu. Es liest `C:\DOS\FONTS\*.TTF` selbst und schickt dem
+  Dienst fertige Punkte; der kennt weiter keine Dateiformate. Mitgeliefert sind AT Sans,
+  AT Serif und AT Mono in vier Schnitten (`fonts/`, OFL), eigene TrueType-Schriften
+  einfach dazulegen. Das Hinten rechnet dieselbe Datei wie in der 6.x (`gui/ttint.c`).
+  Wer nichts davon ruft, behält die zwei Schriften des Dienstes und zahlt nichts.
+- **Schriftdialog** `GuiChooseFont` (`gui/fontdlg.c`), Aufteilung wie Windows 3.1.
+- **Lizenz:** `gui/font.c` und `gui/ttint.c` sind reine GPL ohne die Ausnahme des SDK.
+  Vor einem SDK der 7.x muss der Nutzer entscheiden, ob sie die Ausnahme bekommen oder
+  in eine eigene Bibliothek kommen.
+- **Serielle Anschlüsse** (`drivers/serial.c`): COM1 bis COM4 an den üblichen Adressen,
+  8250 bis 16550A, bis 115200 Baud. Gesucht wird erst beim Öffnen, zuerst nur lesend.
+  Beides läuft über Interrupts: Empfang 4 KB (nur solange offen), Senden 1 KB. RTS/CTS
+  und XON/XOFF hält der Kernel beim Senden ein.
+  Native API: `NK_CREATE` mit `NKO_SERIAL` und dem Anschluss 0 bis 3, dann `NK_READ`,
+  `NK_WRITE`, `NK_WAIT` und `NK_SERIAL` für Teiler, Format und Leitungen
+  (`struct nk_serial`). Unter der FAPI32 `DosOpen("COM1")` und `DosComCtl` wie in der 6.x.
+- **Named Pipes der FAPI32** (`fapi/npipe.c`): `DosMakeNmPipe`, `DosConnectNmPipe`,
+  `DosDisConnectNmPipe`, `DosQNmPipeState`, Kunden über `DosOpen("\\PIPE\\...")`. Sie
+  sitzen auf den Anschlüssen der nativen API (`NK_PORT`). Nur Byte-Pipes: Nachrichten,
+  `DosPeekNmPipe`, `DosWaitNmPipe` und `DosTransactNmPipe` fehlen.
+- **SSH und Telnet:** `SSH.EXE` und `TELNET.EXE` aus `apps/` laufen in der Konsole und
+  als unsichtbarer Helfer des Terminals über eine Pipe, wie in der 6.x.
+
+| Speicher (KB), Code und Daten | |
+|---|---|
+| Schreibprogramm | 228 |
+| Terminal (über COM) | 184 |
+
+`ATDOS.SYS` wächst um 4 KB auf 242 KB. In 86Box läuft XMODEM bei 115200 Baud auf dem
+486DX/33 und dem Pentium II mit 10 KB/s in beide Richtungen, das ist die Grenze der
+Leitung. Dabei fiel ein Hänger auf, den QEMU nicht zeigt: Wer nachlegte, während der
+Baustein noch sendete, wartete auf einen Interrupt, der nicht eingeschaltet war.
+
+**Grenzen:** kein Drucken und keine Hilfe; ein Dokument kann höchstens 240 Zeichen-
+und 100 Absatzformate haben (wie in der 6.x). Keine USB-Adapter für COM5 aufwärts und
+keine PCI-Karten mit seriellen Anschlüssen. Ob ein Anschluss mit einem Modem an echter
+Hardware geht, ist nicht geprüft.
+
 ## Fenster für Programme der FAPI32
 
 `kernel7/gui/` (27.12.2026) gibt Programmen der 7.x dieselben Aufrufe `Gui...` wie die
@@ -1238,8 +1284,9 @@ zu werden. Benutzt wird es über `gui/atgui.h` und `libgui32.a`.
 - **Öffnen und Speichern:** `GuiFileDialog` (`gui/filedlg.c`), Aufteilung wie Windows 3.1.
 - **Umkehren** (`GuiInvertRect`, `DM_INVERT`) wirkt nur in dem, was gerade ganz neu
   gezeichnet wurde: Der Dienst hat kein Bild, das er zurückholen könnte.
-- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil, mehr als drei
-  Schriften, Drucken, Hilfe.
+- **Schriften:** ohne weiteres Zutun die des Dienstes; TrueType in jeder Größe über
+  `GuiFontList` und `GuiChooseFont` (oben, „Schreibprogramm, Terminal, Schriften“).
+- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil, Drucken, Hilfe.
 - `CTLTEST` zeigt alle Bedienelemente und dient der Prüfung.
 
 ## Kosten
@@ -1724,8 +1771,17 @@ P3B-F mit UDMA 2 (vom BIOS eingestellt), 96 MB geschrieben, gelesen, verglichen,
 CHKDSK und `fsck.fat` ohne Fehler; 486SP3C ohne DMA dasselbe kleiner. Nicht geprüft:
 echte Hardware, Multiword-DMA, ein Controller, dessen BIOS keine DMA einstellt.
 
+**Schreibprogramm und Terminal** (28.12.2026): `apptest.py` tippt in Write mit Formaten
+und Schriftdialog, sichert, vergleicht die `.WRI` und das Bild nach dem Öffnen.
+`termtest.py` spielt die Gegenstelle an COM1 (Text, Farben, 60 Zeilen am Stück, XMODEM
+mit gestörten Blöcken in beide Richtungen, XOFF) und einen Telnet-Server;
+`-ssh=PORT -kennwort=DATEI` prüft dazu SSH gegen einen echten `sshd`. QEMU: 486 mit
+4 MB, 32 MB, UEFI. 86Box: 486SP3C mit 4 MB und P3B-F, Tippen, Schriften, Text und
+XMODEM über COM1. Ein Zufallslauf je Programm blieb ohne Absturz.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (Write, Terminal, Systemsteuerung), Hilfe.
+1. Weitere Programme der Oberfläche der 6.x (Systemsteuerung, Klang,
+   Bildschirmschoner), Hilfe, Drucken.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

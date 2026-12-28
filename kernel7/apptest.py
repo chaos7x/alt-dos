@@ -118,12 +118,9 @@ start('charmap', 'Zeichentabelle')
 b = bild('Tastenanschlag:')
 x, y = b.fenster('Zeichentabelle')
 v.keys('tab')
-for a in ('Ä', 'ß'):
-    p = [q for q in Bild(v).suche(a) if q[1] > y + 40]
-    ok(p, f'Zeichentabelle: {a} fehlt')
-    v.klick(p[0][0] + 3, p[0][1] + 8, 2)
-v.beiseite()
-bild('Äß')
+for spalte, code in (4, 196), (31, 223):        # Ä und ß, Felder von 17 x 19
+    v.klick(x + 17 + spalte * 17, y + 143, 2)
+    bild(f'Tastenanschlag: Alt+0{code}')
 neu_gleich('Zeichentabelle')
 ende('Zeichentabelle')
 
@@ -155,6 +152,47 @@ if not Bild(v).finde('Abbrechen'):
 bild('termine.cal')
 v.keys('esc')
 ende('Kalender - termine.cal')
+
+# Schreibprogramm: Formate, Schriftdialog, sichern, wieder oeffnen
+start('write', 'Schreibprogramm - Unbenannt')
+v.type('normal ')
+v.keys('ctrl-f')
+v.type('fett ')
+v.keys('ctrl-f', 'ctrl-k')
+v.type('schräg')
+v.keys('ret')
+knopf('Zeichen')
+v.keys('s')
+b = bild('Schriftart', 1)
+ok(b.finde('AT Sans') and b.finde('AT Mono'), 'Schriftdialog')
+v.type('AT Serif')
+v.keys('alt-g')
+v.type('24')
+v.keys('ret')
+weg('Schriftart', 1)
+v.type('Gross')
+v.keys('shift-left', 'shift-left', 'ctrl-c', 'end', 'ctrl-v', 'ctrl-v', 'ctrl-y')
+v.beiseite()
+time.sleep(.5)
+b = Bild(v)
+x, y = b.fenster('Schreibprogramm - Unbenannt')
+blatt = b.teil(x + 4, y + 60, 300, 120)
+v.keys('ctrl-s')
+bild('Dokument speichern', 1)
+v.type('c:\\brief.wri')
+v.keys('ret')
+bild('Schreibprogramm - brief.wri', 1)
+ende('Schreibprogramm - brief.wri')
+start('"write c:\\brief.wri"', 'Schreibprogramm - brief.wri')
+v.keys('ctrl-end')
+x, y = Bild(v).fenster('Schreibprogramm - brief.wri')
+for _ in range(20):                     # die Schreibmarke blinkt
+    time.sleep(.13)
+    if Bild(v).teil(x + 4, y + 60, 300, 120) == blatt:
+        break
+else:
+    ok(0, 'Schreibprogramm: geoeffnet sieht es anders aus')
+ende('Schreibprogramm - brief.wri')
 
 # Task-Manager: wechseln, schliessen, ein Programm, das haengt
 start('clock "wintest haengt" taskmgr', 'Task-Manager')
@@ -191,5 +229,8 @@ v.aus([v.hd], 'Ausschalten')
 os.environ['MTOOLS_SKIP_CHECK'] = '1'
 d = subprocess.run(['mtype', '-i', v.hd + '@@32256', '::TERMINE.CAL'],
                    capture_output=True).stdout
+w = subprocess.run(['mtype', '-i', v.hd + '@@32256', '::BRIEF.WRI'],
+                   capture_output=True).stdout
+ok(w[:2] == b'\x31\xbe' and b'normal fett schr\xe4g\r\nGrossss\0' in w, f'BRIEF.WRI: {w[128:200]}')
 ok(b'zahnarzt um' in d and b'b\xe4cker' in d, 'TERMINE.CAL')
 sys.exit(v.ende('Programme'))

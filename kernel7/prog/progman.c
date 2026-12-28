@@ -512,6 +512,8 @@ static void defaults(void)
     def_item(q, "Uhr", "CLOCK.EXE", "", 0);
     def_item(q, "Kalender", "CALENDAR.EXE", "", 0);
     def_item(q, "Rechner", "CALC.EXE", "", 0);
+    def_item(q, "Schreibprogramm", "WRITE.EXE", "", 0);
+    def_item(q, "Terminal", "TERMINAL.EXE", "", 0);
     def_item(q, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(q, "Speicher", "MEM.EXE", "", 0);
     q = def_group("Spiele", 190, 170, 420, 130, 1);
@@ -588,7 +590,7 @@ static void caption(int x, int y, int b, const char *s, int max, uint32_t fg, ui
         char t[44];
         unsigned n = 0, at = 0, i;
         int w = 0;
-        while (s[n] && n < 43 && w + ui_width[0][(uint8_t)s[n]] <= b - 4) {
+        while (s[n] && n < 43 && w + ui_width[0][(uint8_t)s[n]] <= b) {
             w += ui_width[0][(uint8_t)s[n]];
             n++;
             if (s[n] == ' ' || s[n - 1] == '-')
@@ -601,7 +603,8 @@ static void caption(int x, int y, int b, const char *s, int max, uint32_t fg, ui
         t[n] = 0;
         w = dsp_width(t, DF_UI);
         if (bg != DC_NONE)
-            dsp_fill(ME, x + (b - w) / 2 - 2, y + line * 13, (unsigned)w + 4, 15, bg);
+            dsp_fill(ME, w + 4 > b ? x : x + (b - w) / 2 - 2, y + line * 13,
+                     (unsigned)(w + 4 > b ? b : w + 4), 15, bg);
         s += n;
         while (*s == ' ')
             s++;

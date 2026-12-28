@@ -154,8 +154,16 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
     }
     if (ends(p, ".EXE") || ends(p, ".CMD"))
         ;
-    else {                              /* ein Text: im Editor ansehen */
-        ui_copy(line, "C:\\DOS\\NOTEPAD.EXE \"", sizeof line);
+    else {                              /* sein Programm, sonst im Editor ansehen */
+        static const char *const own[][2] = {
+            { ".WRI", "WRITE" }, { ".TRM", "TERMINAL" }, { ".CAL", "CALENDAR" }, { "", "NOTEPAD" }
+        };
+        unsigned i;
+        for (i = 0; *own[i][0] && !ends(p, own[i][0]); i++)
+            ;
+        ui_copy(line, "C:\\DOS\\", sizeof line);
+        ui_add(line, own[i][1], sizeof line);
+        ui_add(line, ".EXE \"", sizeof line);
         ui_add(line, p, sizeof line);
         ui_add(line, "\"", sizeof line);
         text = 1;
