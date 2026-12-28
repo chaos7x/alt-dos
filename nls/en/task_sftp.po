@@ -166,3 +166,6 @@ msgstr ". help shows commands.\r\n"
 
 msgid "sftp> "
 msgstr "sftp> "
+
+msgid ": Schreibfehler, die Datei ist unvollständig.\r\n"
+msgstr ": Write error, the file is incomplete.\r\n"

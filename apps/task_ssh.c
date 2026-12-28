@@ -216,7 +216,7 @@ static void batch(void)
                 break;
             if (ssh_write(obuf, r))
                 die(0, 255);
-            if (ssh_poll(0) < 0)
+            if (ssh_poll(1) < 0)
                 die(0, 255);
         }
     }
@@ -279,6 +279,17 @@ void main(void)
         usage();
     for (k = slen(cmd); k && cmd[k - 1] <= ' '; k--)
         cmd[k - 1] = 0;
+    /* "..." um den ganzen Befehl nimmt sonst die Shell weg; so kommen auch
+       > und | hinueber, die CMD ohne sie selbst ausfuehrte */
+    if (k > 1 && cmd[0] == '"' && cmd[k - 1] == '"') {
+        unsigned q;
+        for (q = 1; cmd[q] != '"'; q++)
+            ;
+        if (q == k - 1) {
+            scopy(cmd, cmd + 1, sizeof(cmd));
+            cmd[k - 2] = 0;
+        }
+    }
     if (!user[0] && (FAPI_FAILED(DosGetEnv("USER", user, sizeof(user))) || !user[0])) {
         ssh_out("Benutzer: ");
         k = 0;

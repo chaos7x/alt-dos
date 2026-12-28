@@ -1843,6 +1843,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   (`docs/GUI-NATIV.md` „Terminal“; `SSH -W` und `TELNET -W` sind nur für
   dieses Programm gedacht). Offen: Ed25519-Zeit auf dem 286, mehrere
   SFTP-Anfragen gleichzeitig.
+- **RTL8139, Umschalten des Empfangs** (28.12.2026, 6.8.1): `rtl_mode`
+  (`drivers/chip/rtl8139.h`) schrieb RCR bei laufendem Empfang. QEMU fängt
+  den Ring dann von vorn an, und der Treiber las Unsinn: nach jeder neuen
+  Mehrfachliste ging ein Rahmen verloren. Jetzt schreibt er RCR nur bei
+  einer Änderung und setzt den Empfang dabei neu auf.
+- **SSH mit umgeleiteter Eingabe** (28.12.2026, 6.8.1): `SSH Rechner Befehl
+  < Datei` hing nach kurzen Dateien, Anführungszeichen um den ganzen Befehl
+  gingen an den Server. SFTP meldet beim Holen einen Schreibfehler, der erst
+  beim Schließen auffällt (`DosBufReset`).
 
 - Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
   nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.

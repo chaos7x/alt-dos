@@ -465,9 +465,14 @@ static void do_get(const char *rem, const char *loc)
         off += n;
         tick();
     }
-    DosClose(h);
     fclose_r();
-    done(off);
+    n = FAPI_FAILED(DosBufReset(h));    /* der Kernel schreibt verzoegert */
+    if (DosClose(h) || n) {
+        out(loc);
+        out(": Schreibfehler, die Datei ist unvollst\x84ndig.\r\n");
+        failed = 1;
+    } else
+        done(off);
 }
 
 static void do_put(const char *loc, const char *rem)
