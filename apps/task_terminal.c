@@ -76,7 +76,7 @@ static struct {
 #define C_SSH   1
 #define C_TEL   2
 #define NET     (cf.type != C_COM)
-#define FLOW    (NET ? 0 : cf.flow)
+#define FLOW    (net ? 0 : cf.flow)
 
 static const WORD bauds[10] = { 11, 30, 60, 120, 240, 480, 960, 1920, 3840, 11520 };    /* / 10 */
 static const char *const baudt[10] = { "110", "300", "600", "1200", "2400", "4800", "9600",
@@ -338,8 +338,8 @@ rest:
     } else if (com && !NET) {
         if (msr & 0x80) scat(t, "  Tr\xE4ger", sizeof(t));
         if (msr & 0x20) scat(t, "  bereit", sizeof(t));
-        if (xoff) scat(t, "  angehalten (XOFF)", sizeof(t));
     }
+    if (com && xoff) scat(t, "  angehalten (XOFF)", sizeof(t));
     GuiSetBkMode(dc, TRANSPARENT);
     GuiSetTextColor(dc, 0);
     r.left += 6;
@@ -595,7 +595,7 @@ static BYTE pump_tx(void)
     if (FLOW == 2 && (FAPI_FAILED(DosComCtl(cf.port, &c, 0)) || !(c.msr & 0x10)))
         return 0;
     /* langsame Leitung: kleine Stuecke, damit das Fenster lebt */
-    r = NET ? sizeof(b) : cf.baud < 4 ? 4 : cf.baud < 6 ? 16 : sizeof(b);
+    r = net ? sizeof(b) : cf.baud < 4 ? 4 : cf.baud < 6 ? 16 : sizeof(b);
     for (n = 0; n < r && n < txn; n++)
         b[n] = tx[(txi + n) % sizeof(tx)];
     r = DosWrite(com, b, n);
@@ -901,11 +901,17 @@ static void show(const BYTE *b, WORD n)
     WORD i;
     for (i = 0; i < n; i++) {
         BYTE c = b[i], esc;
-        if (c == 0x11 && FLOW == 1) { xoff = 0; continue; }
-        if (c == 0x13 && FLOW == 1) { xoff = 1; continue; }
+        if ((c == 0x11 || c == 0x13) && FLOW == 1) {
+            esc = c == 0x13;
+            if (xoff != esc) {
+                xoff = esc;
+                status(0);
+            }
+            continue;
+        }
         if (!c || c == 0x7F)
             continue;
-        if (cf.bits == 7 && !NET)
+        if (cf.bits == 7 && !net)
             c &= 0x7F;
         esc = vt_st;                    /* Steuerfolgen und eigene Texte  */
         vt_byte(c);                     /* gehoeren nicht in die Datei    */
@@ -934,13 +940,15 @@ static BYTE pump(void)
     if (!com || busy)
         return 0;
     busy = 1;
-    if (NET && !net_wait()) {
+    /* net, nicht NET: solange der Dialog offen ist, steht in cf schon die
+       neue Art, und die Verbindung ist noch die alte */
+    if (net && !net_wait()) {
         busy = 0;
         return 0;
     }
     for (k = 0; k < 8; k++) {
         n = DosRead(com, b, sizeof(b));
-        if (NET && n != FAPI_ERR_AGAIN && (!n || FAPI_FAILED(n))) {
+        if (net && n != FAPI_ERR_AGAIN && (!n || FAPI_FAILED(n))) {
             net_end(1);
             busy = 0;
             return 1;
@@ -978,11 +986,11 @@ static void second(void)                /* Leitungen fuer die Statuszeile */
     static struct fapi_comcfg c;
     static WORD ot;
     BYTE m;
-    if (NET && tmode == T_TRECV && ot != (WORD)tbytes) {
+    if (net && tmode == T_TRECV && ot != (WORD)tbytes) {
         ot = (WORD)tbytes;
         status(0);
     }
-    if (!com || NET || FAPI_FAILED(DosComCtl(cf.port, &c, 0)))
+    if (!com || net || FAPI_FAILED(DosComCtl(cf.port, &c, 0)))
         return;
     m = c.msr & 0xA0;
     if (m != (msr & 0xA0) || (tmode == T_TRECV && ot != (WORD)tbytes)) {

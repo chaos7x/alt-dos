@@ -247,6 +247,10 @@ gibt er selbst):
   256 MB und vielen Treibern in QEMU nachgestellt; `NKSEG` 64, eigene
   Meldung dafür. Betrifft in 6.7.1 alles, was zur Laufzeit ein
   Kernelsegment braucht (Kandidat für 6.7.2).
+- Terminal (28.12.2026, Fund aus der 7.x, in QEMU nachgestellt): War COM
+  offen und man wählte im Verbindungsdialog SSH oder Telnet, wurde COM
+  sofort getrennt, auch bei „Abbrechen“. „angehalten (XOFF)“ steht jetzt
+  auch während einer Textübertragung in der Statuszeile.
 - `GUI` in einer zweiten Sitzung, während die Oberfläche schon läuft
   (vom Nutzer gemeldet, 27.12.2026): fiel auf 640x480 mit 16 Farben
   zurück, eigene Programme wie der Programm-Manager bekamen keine
