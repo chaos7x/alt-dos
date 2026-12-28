@@ -2023,6 +2023,8 @@ Funktionen) sind laut ihrem Autor 286-tauglich, SSHKEY braucht 386-Code.
 (311) erledigt 28.12.2026 (5.8) – Setup-CD startet am AHA-1542CF (main
 14a5d404): das BIOS der Karte übergibt in DL 06h statt 80h/81h, `cd_find` in
 cdboot.asm sucht die CD (86Box `gw286ct`, 4 MB, bis SETUP).
+(312) erledigt 28.12.2026 (5.8) – `ATTRIB /D` listet auch Verzeichnisse
+auf (main 2276df26, apps/task_attrib.c gleich).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

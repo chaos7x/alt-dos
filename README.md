@@ -321,7 +321,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   `PROMPT $E` für ANSI-Farben; `DIR` zeigt JOIN-Verzeichnisse als
   `<JUNCTION>`
 - Werkzeuge wie MS-DOS 5/6 (Schalter und Meldungen wie dort): `ATTRIB`
-  (`+R -A … /S`), `XCOPY` (`/S /E /A /M /P /K /Y`, Datum bleibt erhalten, Schreibschutz wird wie bei NT nur mit `/K` übernommen – Kopien von CD sind sonst schreibgeschützt),
+  (`+R -A … /S`, `/D` listet auch Verzeichnisse auf, 28.12.2026), `XCOPY` (`/S /E /A /M /P /K /Y`, Datum bleibt erhalten, Schreibschutz wird wie bei NT nur mit `/K` übernommen – Kopien von CD sind sonst schreibgeschützt),
   `MOVE`, `DELTREE`, `TREE` (`/F /A`), `LABEL`, `CHOICE` (`/C /N /S /T`,
   ERRORLEVEL), `SORT` (`/R /+n`), `FC` (Text mit Resynchronisation wie
   MS-DOS, `/B /C /N /nnnn`, Platzhalter und Verzeichnisse wie COMP); in COMMAND dazu `VOL`, `DATE`, `TIME`.
