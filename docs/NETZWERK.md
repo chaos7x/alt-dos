@@ -1944,12 +1944,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Baum, Anzeige immer mit Zahlen und absoluten Folgenummern (wie
   `tcpdump -n -S`), Zeit auf 10 ms genau, Uhr beim Start auf 2 s. Geprüft in
   QEMU: 90 Pakete Zeile für Zeile gleich dem tcpdump von Linux, 20 Filter
-  mit denselben Treffern. Nicht geprüft: 86Box, fremde Rahmen an einem Hub.
-  Offen: Mit der RTL8139 von QEMU geht beim Ein- und Ausschalten von
-  `SO_PROMISC` (und bei jeder neuen Mehrfachliste) der nächste Rahmen
-  verloren, weil `rtl_mode` RCR bei laufendem Empfang schreibt; `TCPDUMP -p`
-  schaltet nicht um. Die Korrektur im Kartenkern folgt nach der Prüfung in
-  86Box.
+  mit denselben Treffern. Nicht geprüft: fremde Rahmen an einem Hub.
+  Dabei gefunden und behoben: `rtl_mode` (`drivers/chip/rtl8139.h`)
+  schrieb RCR bei laufendem Empfang. QEMU fängt den Ring dann von vorn an,
+  und der Treiber las Unsinn: nach jedem Umschalten und jeder neuen
+  Mehrfachliste ging ein Rahmen verloren. Jetzt schreibt er RCR nur bei
+  einer Änderung und setzt den Empfang dabei neu auf (QEMU und 86Box
+  P3B-F mit RTL8139C+: kein Verlust mehr).
 
 - Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
   nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.

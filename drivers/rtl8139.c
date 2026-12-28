@@ -93,6 +93,18 @@ static unsigned card_send(void __far *v)
     return NS_OK;
 }
 
+static unsigned irq_off(void);
+#pragma aux irq_off = "pushf" "pop ax" "cli" __value [__ax];
+static void irq_restore(unsigned f);
+#pragma aux irq_restore = "push ax" "popf" __parm [__ax];
+
+static void set_mode(void)              /* card_irq liest denselben Ring  */
+{
+    unsigned f = irq_off();
+    rtl_mode(&card);
+    irq_restore(f);
+}
+
 static unsigned card_ctl(void __far *v)
 {
     struct net_ctl __far *c = v;
@@ -102,11 +114,11 @@ static unsigned card_ctl(void __far *v)
         return 0;
     case NC_MCAST:
         hw_mcfilter(card.mar, MK_FP(c->sel, c->off), c->len);
-        rtl_mode(&card);
+        set_mode();
         return 0;
     case NC_PROMISC:
         card.promisc = c->arg ? 1 : 0;
-        rtl_mode(&card);
+        set_mode();
         return 0;
     case NC_POLL:
         if (!irq_on)
