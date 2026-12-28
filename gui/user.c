@@ -2306,6 +2306,12 @@ static HWND child_at(HWND h, short x, short y)
 {
     short i, tr;
     struct wnd FAR *b = 0, FAR *t = 0;
+    /* Symbol: die Kinder liegen unsichtbar darunter (clip_win), der Klick
+       gilt dem Symbol. Sonst traf er in Word 6 die Symbolleiste: Menue der
+       rechten Taste, "Oeffnen", und der Doppelklick stellte nicht wieder
+       her (28.12.2026) */
+    if (wptr(h)->style & WS_MINIMIZE)
+        return h;
     for (i = 0; i < ww_top; i++) {
         struct wnd FAR *c = &ww[i];
         if (!c->used || !c->visible || !(c->style & WS_CHILD) || c->parent != h ||
@@ -4912,14 +4918,13 @@ static void sys_menu(HWND h, int mouse)
         box = w->wr;
         x = w->wr.left;
         y = w->wr.top - 8 * (FONT_H + 2) - 16;
+    } else if (mouse & 0x4000) {                /* rechte Taste im Titel  */
+        x = mpos.x;                             /* (menu.c MP_TRACK)      */
+        y = mpos.y;
     } else {
         rset(&box, w->wr.left + b, w->wr.top + b, w->wr.left + b + CAPH, w->wr.top + b + CAPH);
         x = box.left;
         y = box.bottom;
-    }
-    if (mouse & 0x4000) {                       /* rechte Taste im Titel  */
-        x = mpos.x;                             /* (menu.c MP_TRACK)      */
-        y = mpos.y;
     }
     c = menu_popup(h, m, x, y, mouse == 1 ? &box : 0, mouse);
     if (m != w->sysm)
@@ -5137,7 +5142,7 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
             if (ht == HTSYSMENU || ht == HTCAPTION)     /* Titel: rechte Taste */
-                sys_menu(h, ht == HTSYSMENU || (w->style & WS_MINIMIZE) ? 1 : 0x4002);
+                sys_menu(h, ht == HTSYSMENU ? 1 : 0x4002);
             else
                 menu_track(h, menu_bar_hit(w, LOWORD(lp), HIWORD(lp)), 0);
         } else if ((wp & 0xFFF0) == SC_KEYMENU && LOWORD(lp) == ' ')
