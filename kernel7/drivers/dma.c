@@ -238,7 +238,8 @@ void cd_add(struct cdrom *c, const char *what)
     setup(&c->m);
     c->m.go = cd_go;
     c->m.b.media = cd_media;
-    c->m.b.kind = BK_CD;
+    c->m.b.kind = BK_CD;                /* vor dev_disk: dort zaehlt es */
+    c->m.b.dev = dev_disk(&c->m.b, what);
     c->m.b.ro = 1;
     c->m.b.changed = 1;
     if (c->m.b.release)
@@ -253,6 +254,7 @@ void dma_add(struct dmadev *d, uint64_t sectors, const char *what)
 {
     setup(d);
     d->b.sectors = sectors;
+    d->b.dev = dev_disk(&d->b, what);
     if (d->b.release) {
         blk_plug(&d->b, what);
         return;

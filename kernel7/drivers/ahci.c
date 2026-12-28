@@ -330,6 +330,7 @@ void ahci_probe(uint32_t loc)
         hal_irq_attach(irq, &h->h);
         wr(r, GHC, rd(r, GHC) | 2);
     }
+    dev_use("AHCI");
     kprintf("AHCI %u.%u (PCI %02x:%02x)\n", (unsigned)(rd(r, VS) >> 16),
             (unsigned)(rd(r, VS) >> 8 & 255), (unsigned)(loc >> 8),
             (unsigned)(loc >> 3 & 31));

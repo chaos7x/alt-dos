@@ -125,6 +125,7 @@ void e100_probe(uint32_t loc)
         k->h.arg = k;
         hal_irq_attach(line, &k->h);
     }
+    dev_use("E100");
     if (netif_add(&k->n))
         e100_stop(&k->c);
 }

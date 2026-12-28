@@ -474,6 +474,8 @@ void blk_unplug(struct blkdev *b)
         mutex_unlock(&v->lock);
         lose(v);
     }
+    dev_drop(b->dev);
+    b->dev = 0;
     i = blk_nr(b);
     if (i < ndisk) {
         disk[i] = 0;
@@ -549,6 +551,17 @@ uint32_t blk_nr(const struct blkdev *b)
     while (i < ndisk && disk[i] != b)
         i++;
     return i < ndisk ? i : ~0UL;
+}
+
+uint32_t blk_vols(const struct dev *d)
+{
+    uint32_t i, m = 0;
+    mutex_lock(&disk_lock);
+    for (i = 0; i < 26; i++)
+        if (volumes[i] && volumes[i]->dev->dev == d)
+            m |= 1UL << i;
+    mutex_unlock(&disk_lock);
+    return m;
 }
 
 int blk_info(uint32_t nr, struct nk_diskinfo *d)
@@ -738,6 +751,7 @@ void blk_init(void)
         used |= PU_SCSI | PU_X54X;
     if (aic_eisa())
         used |= PU_SCSI | PU_AIC;
+    isa_ports();
     if (disp_init())
         used |= PU_DISP;
     if (!snd_there)                     /* keine gefunden oder keine, die geht */

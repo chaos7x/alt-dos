@@ -165,6 +165,7 @@ void vnet_probe(uint32_t loc)
     v->n.link = vnet_link;
     virtio_start(&v->d);
     virtio_kick(&v->rx);
+    dev_use("VIONET");
     if (netif_add(&v->n))
         virtio_stop(&v->d);
 }

@@ -119,6 +119,7 @@ static void begin(struct card *k, unsigned line, const char *where)
     k->h.run = run;
     shost_init(&k->h);
     irqwait_init(&k->w, line, irq, k);
+    dev_use(k->p.bl ? "BUSLOGIC" : "AHA154X");
     kprintf("%s%s (%s, Firmware %c.%s), Port %xh, IRQ %u\n",
             k->p.bl ? "BusLogic BT-" : "Adaptec AHA-154x",
             !k->p.bl ? "" : k->p.model[0] ? k->p.model : "54x", where, k->p.fw[0],
@@ -197,7 +198,11 @@ int aha_init(void)
             k->bounce = p;
         }
         used = 1;
+        current->dev = dev_isa(NKDC_DISK, 0, k->p.bl ? "BusLogic BT-54x" : "Adaptec AHA-154x",
+                               ports[i], 4, k->p.irq,
+                               k->p.dma ? (unsigned)__builtin_ctz(k->p.dma) : 0xFF);
         begin(k, k->p.irq, "ISA");
+        current->dev = 0;
         k = 0;
         m = 0;
     }

@@ -387,6 +387,7 @@ void nvme_probe(uint32_t loc)
     n->cached = b[525] & 1;
     maxsec = b[77] && b[77] < 4 ? 8U << b[77] : 128;    /* 64 KB, eher weniger */
     memcpy(&num, b + 516, sizeof num);
+    dev_use("NVME");
     kprintf("NVMe %u.%u (PCI %02x:%02x)\n", (unsigned)(rd(n, VS) >> 16),
             (unsigned)(rd(n, VS) >> 8 & 255), (unsigned)(loc >> 8),
             (unsigned)(loc >> 3 & 31));

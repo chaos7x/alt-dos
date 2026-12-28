@@ -49,8 +49,10 @@ struct usbif {                          /* eine bediente Schnittstelle */
 struct usbclass {
     uint8_t cls, sub, proto;            /* FFh = jede */
     uint8_t want, nep;                  /* braucht nep Endpunkte der Art want */
+    uint8_t dev;                        /* NKDC_* im Verzeichnis */
     uint32_t id;                        /* nur dieses Geraet, 0 = jedes */
     /* [T] 0 = uebernommen, 1 = nichts fuer uns, sonst Fehler. detach: d->gone steht schon; danach ist d weg */
+    const char *drv;                    /* Name im Verzeichnis */
     int (*attach)(struct usbdev *d, struct usbif *i);
     void (*detach)(struct usbdev *d, struct usbif *i);
 };
@@ -69,6 +71,7 @@ struct usbdev {
     uint8_t hubports, ttt;              /* ist selbst ein Hub */
     uint8_t nep, nif;
     uint32_t id;                        /* Hersteller | Produkt << 16 */
+    struct dev *dev;                    /* Eintrag im Verzeichnis, vielleicht 0 */
     struct usbep ep[USB_EPS];
     struct usbif iface[USB_IFS];
 };
@@ -110,6 +113,7 @@ struct usbhub {
 };
 
 struct usbhc {                          /* muss im Treiber vorn stehen */
+    struct dev *dev;                    /* dev.h */
     const struct hc_ops *ops;
     struct usbhc *next;
     struct mutex lock;                  /* ein Auftrag zur Zeit */

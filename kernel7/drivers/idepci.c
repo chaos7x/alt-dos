@@ -38,6 +38,8 @@ void ide_probe_pci(uint32_t loc)
     int io;
     uint16_t bm = (uint16_t)pci_bar(loc, 4, &io);
 
+    if ((pi & 5) != 5 && (ide_chan[0].h.fn || ide_chan[1].h.fn))
+        dev_use("IDE");                 /* an den ueblichen Ports, DMA oder nicht */
     if (!(pi & 0x80) || !(pci_read(loc, PCI_CMD) & 1) || !io || !bm)
         return;
     /* CMD 640 bis 646: DMA nur mit eigenen Zeitregistern (wie 6.x) */

@@ -42,6 +42,8 @@ static __attribute__((noinline)) int is_lpt(uint16_t b)
     return ok;
 }
 
+int parport_there(uint16_t b) { return is_lpt(b); }
+
 struct kobj *parport_open(uint32_t n, int32_t *err)
 {
     static const uint16_t base[] = { 0x3BC, 0x378, 0x278 };     /* wie das BIOS */

@@ -130,6 +130,7 @@ void rtl_probe(uint32_t loc)
         k->h.arg = k;
         hal_irq_attach(line, &k->h);
     }
+    dev_use("RTL8139");
     if (netif_add(&k->n))
         rtl_stop(&k->c);
 }

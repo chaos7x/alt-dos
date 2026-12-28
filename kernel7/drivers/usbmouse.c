@@ -77,5 +77,5 @@ static void detach(struct usbdev *d, struct usbif *f)
 
 /* nach usb_kbd: alles, was keine Tastatur im Boot-Protokoll ist */
 const struct usbclass usb_mouse = {
-    3, 0xFF, 0xFF, UT_INTR, 1, 0, attach, detach
+    3, 0xFF, 0xFF, UT_INTR, 1, NKDC_MOUSE, 0, "USBHID", attach, detach
 };

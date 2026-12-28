@@ -6,6 +6,7 @@
 #define PCI_H
 
 #include "fs.h"
+#include "dev.h"
 
 #define PCI_ID      0x00
 #define PCI_CMD     0x04                /* oben der Status */
@@ -49,6 +50,7 @@ void ac97_probe(uint32_t loc);
 void es_probe(uint32_t loc);
 void hda_probe(uint32_t loc);
 int  sb_init(int midi);                 /* [T] ISA, nach pci_init; 1 = etwas da */
+void isa_ports(void);                   /* [T] serielle und parallele eintragen */
 extern uint16_t pci_irqs;               /* Leitungen, die PCI-Karten haben */
 extern uint8_t snd_there;               /* sound.c: eine Karte hat sich gemeldet */
 void usb_start(void);                   /* [T] nach pci_init */

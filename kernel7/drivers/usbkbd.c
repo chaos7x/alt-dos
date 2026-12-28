@@ -167,4 +167,4 @@ void usb_leds(void)
     kfree(b);
 }
 
-const struct usbclass usb_kbd = { 3, 1, 1, UT_INTR, 1, 0, kbd_attach, kbd_detach };
+const struct usbclass usb_kbd = { 3, 1, 1, UT_INTR, 1, NKDC_KEYBOARD, 0, "USBHID", kbd_attach, kbd_detach };

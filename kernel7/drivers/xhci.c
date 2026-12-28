@@ -587,6 +587,7 @@ void xhci_probe(uint32_t loc)
         sl(x->op, PORT(i), (le(x->op, PORT(i)) & P_KEEP) | 0x200);
     x->h.ops = &ops;
     x->h.root.n = (uint8_t)(n < HUB_PORTS ? n : HUB_PORTS);
+    dev_use("XHCI");
     usb_add(&x->h, irq);
     sl(x->rt, IMAN, 2);
     sl(x->op, CMD, 5);

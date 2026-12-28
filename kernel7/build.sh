@@ -47,7 +47,7 @@ nat() {                                         # Name, Quellen
     local n=$1; shift
     ${P}gcc ${CF/-mgeneral-regs-only/} -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld "$@" -lgcc -o $B/$n.elf
-    python3 ../tools/cpucheck.py $B/$n.elf
+    python3 ../tools/cpucheck.py --allow cpucheck.erlaubt $B/$n.elf
     ${P}strip -s $B/$n.elf
 }
 nat display display/server.c display/setup.c display/wall.c utf.c display/cards.c display/uifont.c efi/font.c
@@ -76,6 +76,7 @@ sym atsaver fenster CPDESK
 sym cdplayer fenster CDPLAYER
 sym media fenster MEDIA
 sym mem text SYSINFO
+sym sysinfo fenster SYSINFO
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
 sym chkdsk text DISKMAN
@@ -87,7 +88,7 @@ for f in clock wintest; do nat $f prog/$f.c prog/dsp.c $B/sym_$f.c; done
 mkdir -p $B/fapi
 FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
 L=
-for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net fapi/ufs fapi/npipe fapi/sound utf; do
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/devinfo fapi/net fapi/ufs fapi/npipe fapi/sound utf; do
     ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
     L="$L $B/fapi/$(basename $f).o"
 done
@@ -99,7 +100,7 @@ fapi() {                                        # Name, Schalter, Quellen
     ${P}gcc $FF $opt -Ifapi -Iprog -nostdlib -static -Wl,--gc-sections \
         -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld "$@" \
         $B/libfapi32.a -lgcc -o $B/$n.elf
-    python3 ../tools/cpucheck.py $B/$n.elf
+    python3 ../tools/cpucheck.py --allow cpucheck.erlaubt $B/$n.elf
     cp $B/$n.elf $B/$n.sym                      # mit Namen, fuer den Debugger
     ${P}strip -s $B/$n.elf
 }
@@ -151,7 +152,7 @@ fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c 
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -178,7 +179,7 @@ with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
 PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
- sort sys taskman top tree xcopy"
+ lspci sort sys taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
     case $t in less|mem) u=;; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
@@ -219,7 +220,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
         R="$R $B/$(basename $f).o"
     done
 }
-cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
+cc7 main dev selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
     cache blk fat ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"

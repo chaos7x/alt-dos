@@ -320,6 +320,7 @@ void ohci_probe(uint32_t loc)
     thread_sleep((i >> 24) * 2);
     o->h.ops = &ops;
     o->h.root.n = (uint8_t)n;
+    dev_use("OHCI");
     usb_add(&o->h, irq);
     sl(o->r, IEN, I_MIE | I_WDH | I_RHSC);
     return;

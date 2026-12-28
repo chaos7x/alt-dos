@@ -31,6 +31,10 @@ static const struct { const char *cmd, *name, *info; BYTE fl; } sv_def[] = {
     { "REGSRV.EXE", "Registrierung",
       "Einstellungen von Programmen. Die Oberfl\xE4" "che braucht ihn, er startet bei Bedarf.",
       SVF_BLEIBT },
+#ifdef FAPI32
+    { "DHCP.EXE", "Netzwerk (DHCP)",
+      "Holt die Adresse vom Router und erneuert sie rechtzeitig.", 0 },
+#endif
 #ifdef CPU386
     { "QEMUGA.EXE", "QEMU-Gastagent",
       "Meldet dem Wirt (QEMU, Proxmox) die Adresse und f\xE4hrt auf Wunsch herunter.", 0 },

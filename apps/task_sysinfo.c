@@ -17,11 +17,13 @@
 #include "../include/athelp.h"
 #include "../include/guiproto.h"
 #include "../include/drv.h"
-#ifdef CPU386
+#if defined(CPU386) || defined(FAPI32)
 #include "../include/cpuname.h"
 #endif
+#ifndef FAPI32                          /* 7.x: kernel7/build.sh gibt sie mit */
 #include "../build/version.h"
 #include "../build/atver.h"
+#endif
 #define NET_NO_PTON
 #include "net.h"
 
@@ -79,7 +81,7 @@ static void fmtnum(char *d, DWORD v)    /* mit Punkten, ohne 32-Bit-Division */
     }
     d[k] = 0;
 }
-#ifdef CPU386
+#if defined(CPU386) || defined(FAPI32)
 static void catn(char *d, DWORD v)
 {
     fmtnum(d + slen(d), v);
@@ -96,18 +98,32 @@ static WORD pn, ro[NROW], rh[NROW];     /* Ende, Zeilenanfang, Pruefsumme */
 static BYTE rk[NROW];                   /* 1 = Ueberschrift               */
 static short nrow, pg, cur, top;
 
+#ifdef FAPI32                           /* 7.x: dazu die Seite "Geraete"  */
+#define DEVPAGE(...) __VA_ARGS__,
+#define WX(a, b) (b)                    /* das Fenster ist hier breiter   */
+enum { P_VER, P_SYS, P_DEV, P_DISP, P_DRV, P_MEM, P_DD, P_SVC, P_RES, P_ENV, P_NET, NPG };
+#else
+#define DEVPAGE(...)
+#define WX(a, b) (a)
 enum { P_VER, P_SYS, P_DISP, P_DRV, P_MEM, P_DD, P_SVC, P_RES, P_ENV, P_NET, NPG };
-static const char *const pname[NPG] = { "Version", "System", "Anzeige", "Laufwerke", "Speicher",
+#endif
+#define TROW ((NPG + 1) / 2)            /* Reiter je Reihe                */
+static const char *const pname[NPG] = { "Version", "System", DEVPAGE("Ger\xE4te") "Anzeige", "Laufwerke", "Speicher",
                                         "Treiber", "Dienste\0", "Ressourcen", "Umgebung\0\0\0", "Netzwerk" };
 /* Kopfzeile ("" = keine: Name und Wert) und Breiten in Punkten */
-static const char *const phead[NPG] = { "", "", "",
+static const char *const phead[NPG] = { "", "",
+    DEVPAGE("Ger\xE4t\tArt\tTreiber\tIRQ\tAnschluss\tDMA\tAdressen\tKennung\tBezeichnung") "",
     "Laufwerk\tArt\tDateisystem\tBezeichnung\tGr\xF6\xDF" "e\tFrei\tNummer\tTreiber\tZustand", "",
+#ifdef FAPI32
+    "Treiber\tArt\tBeschreibung\tRessourcen\tLaufwerke",
+#else
     "Datei\tArt\tBeschreibung\tRessourcen\tLaufwerke",
+#endif
     "Dienst\tZustand\tStart\tBefehl\tBeschreibung",
     "Ressource\tGer\xE4t\tTreiber", "Variable\tWert", "" };
 static const short pwid[NPG][NCOL] = {
-    { 150, 330 }, { 150, 330 }, { 150, 330 }, { 58, 96, 74, 92, 76, 76 }, { 190, 290 },
-    { 96, 90, 190, 110 }, { 140, 76, 80, 180 }, { 110, 230, 130 }, { 130, 350 }, { 150, 330 } };
+    { 150, 330 }, { 150, 330 }, DEVPAGE({ 216, 114, 70, 28, 122 }) { 150, 330 }, { 58, WX(96, 150), 74, 92, 76, 76 }, { 190, 290 },
+    { 96, 90, 190, WX(110, 174) }, { 140, 76, 80, 180 }, { 110, 230, 130 }, { 130, 350 }, { WX(150, 176), 330 } };
 
 static void ch(char c)
 {
@@ -221,7 +237,9 @@ static void p_ver(void)
     ch((char)('0' + (i & 0xFF) / 10));
     ch((char)('0' + (i & 0xFF) % 10));
     K("Betriebsart");
-#ifdef CPU386
+#ifdef FAPI32
+    S("32 Bit, Protected Mode mit Seitenverwaltung, pr\xE4" "emptiv");
+#elif defined(CPU386)
     S("16 Bit, Protected Mode mit Seitenverwaltung, pr\xE4" "emptiv");
 #else
     S("16 Bit, Protected Mode");
@@ -291,7 +309,7 @@ static void p_sys(void)
     int fe = 0;
     K("Prozessor");
     b[0] = 0;
-#ifdef CPU386
+#if defined(CPU386) || defined(FAPI32)
     if (si.cpu >= 4 && cpu_name(&cn, 0)) {
         cat(b, cn.s);
         if (!cn.marke) {
@@ -311,6 +329,11 @@ static void p_sys(void)
     S(fe ? "im Prozessor" : b[0] ? (si.fpu ? "vorhanden" : "keiner") :
       si.fpu == 0 ? "keiner" : si.cpu >= 4 ? "im Prozessor" : si.fpu == 1 ? "80287" :
       si.cpu < 3 ? "80287XL" : "80387");
+#ifdef FAPI32
+    if (!si.bios_date[0])               /* UEFI                          */
+        K("Firmware");
+    else
+#endif
     K("BIOS");
     si.bios_name[63] = 0;
     /* SeaBIOS (QEMU, Proxmox): die erste Kette mit "BIOS" im ROM ist dort
@@ -319,6 +342,10 @@ static void p_sys(void)
         O("SeaBIOS");
     else
         O(si.bios_name);
+#ifdef FAPI32
+    if (!si.bios_date[0])
+        goto pci;
+#endif
     K("BIOS-Datum");
     si.bios_date[8] = 0;
     S(si.bios_date);
@@ -336,6 +363,9 @@ static void p_sys(void)
     } else
         S("keine");
 #endif
+#ifdef FAPI32
+pci:
+#endif
     for (n = 0; !DosBusInfo(BUS_PCI, n, &pd); n++)
         ;
     K("PCI-Bus");
@@ -344,6 +374,9 @@ static void p_sys(void)
         N(n);
     } else
         S("keiner");
+#ifdef FAPI32
+    (void)np;
+#else
     for (n = 0; !DosBusInfo(BUS_PNP, n, &np); n++)
         ;
     K("ISA-PnP-Ger\xE4te");
@@ -351,6 +384,7 @@ static void p_sys(void)
         N(n);
     else
         S("keine");
+#endif
     for (i = 0; i < 4; i++)
         if (si.com[i]) {
             row();
@@ -427,19 +461,29 @@ static short is_gfx(WORD i)             /* Grafiktreiber?                 */
     return s_eq(di.name, "W32.SYS") || s_eq(di.name, "CIRRUS.SYS");
 #endif
 }
+#ifdef FAPI32
+static void drives(DWORD m);
+static void rline(BYTE ty, WORD a, WORD n, const char *s, short nr, const char *drv);
+#include "../kernel7/prog/sysdev.c"
+#endif
 static void p_disp(void)
 {
+#ifndef FAPI32
     static struct fapi_vesamode vm;
-    short bp = GuiGetDeviceCaps(0, 12), n;      /* BITSPIXEL              */
+    short bp = GuiGetDeviceCaps(0, 12);         /* BITSPIXEL              */
+#endif
+    short n;
     WORD i;
     K("Aufl\xF6sung\0");
     N(GuiGetSystemMetrics(SM_CXSCREEN));
     S(" x ");
     N(GuiGetSystemMetrics(SM_CYSCREEN));
     S(" Punkte");
+#ifndef FAPI32                          /* 7.x: weiss nur der Anzeigedienst */
     K("Farben");
     S(bp >= 32 ? "True Color (32 Bit)" : bp >= 24 ? "True Color (24 Bit)" :
       bp >= 16 ? "High Color (16 Bit)" : bp >= 8 ? "256 Farben" : "16 Farben");
+#endif
     K("Grafiktreiber");
     for (i = n = 0; !DosDrvInfo(i, &di); i++) {
         if (!di.kind || !is_gfx(i))
@@ -463,6 +507,7 @@ static void p_disp(void)
         O(si.vbios_name);
     else
         S("ohne Kennung");
+#ifndef FAPI32
     K("VESA-BIOS");
     if (!FAPI_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.version) {
         N(vm.version >> 8);
@@ -473,9 +518,13 @@ static void p_disp(void)
         S(" KB");
     } else
         S("keins");
+#endif
     for (i = 0; !DosBusInfo(BUS_PCI, i, &pd); i++)
         if (pd.cls == 3) {
             K("PCI-Grafikkarte");
+#ifdef FAPI32
+            dev_pci(pd.loc);
+#endif
             X(pd.vendor, 4);
             ch(':');
             X(pd.device, 4);
@@ -542,8 +591,10 @@ static void p_drv(void)
         for (i = 0; !DosDrvInfo(i, &di); i++)
             if (di.kind == 1 && ((di.drives >> d) & 1))
                 S(di.name);
+#ifndef FAPI32                          /* dort steht er unter den Treibern */
         if (flop)
             S("Kernel");
+#endif
         T();
         S(flop ? "nicht gepr\xFC" "ft" : !media ? "kein Datentr\xE4ger" :
           fi.flags & FSI_READONLY ? "nur lesen" :
@@ -554,7 +605,13 @@ static void p_drv(void)
         row();
         S("Platte ");
         N(i + 1);
+#ifdef FAPI32
+        T();
+        disk_model(dk.driver);
+        S("\t\t");
+#else
         S("\tFestplatte\t\t");
+#endif
         S(dk.driver);
         T();
         KB(dk.sectors >> (dk.bsize == 2048 ? 0 : 1));
@@ -667,7 +724,9 @@ static void p_mem(void)
         N(pct(av, mi.total_kb32));
         S(" %)");
     }
+#ifndef FAPI32
     kkb("Unter 640 KB frei", mi.conv_free_kb);
+#endif
 #ifdef CPU386
     p_ecc();
 #endif
@@ -904,12 +963,19 @@ static void rscan(void)
 {
     WORD i, k;
     for (i = 0; i < sizeof(at) / sizeof(at[0]); i++)
+#ifdef FAPI32
+        if (!s_eq(at[i].s, "Tastatur")) /* steht unter den Geraeten       */
+#endif
         if (at[i].a != 0x3C0 || si.vga)
             rline(at[i].ty, at[i].a, at[i].n, at[i].s, 0, "Kernel");
     if (si.fpu) {
         rline(3, 13, 1, "Koprozessor", 0, "Kernel");
         rline(1, 0xF0, 0x10, "Koprozessor", 0, "Kernel");
     }
+#ifdef FAPI32
+    (void)k;
+    dev_scan();
+#else
     if (si.fdtype[0] || si.fdtype[1]) {
         rline(3, 6, 1, "Diskettencontroller", 0, "Kernel");
         rline(2, 2, 1, "Diskettencontroller", 0, "Kernel");
@@ -944,6 +1010,7 @@ static void rscan(void)
         if (!DosDrvInfo(rx[k].d, &di))
             rline(rx[k].ty, rx[k].a, rx[k].n, dt[dt_find(di.name)].desc, 0, di.name);
 #endif
+#endif                                  /* FAPI32                         */
 }
 static void p_res(void)
 {
@@ -989,6 +1056,7 @@ static void p_res(void)
     rscan();
     if (nrow > f)
         sortrows(f);
+#ifndef FAPI32                          /* 7.x: Seite "Geraete"          */
     for (i = 0; !DosBusInfo(BUS_PCI, i, &pd); i++) {
         if (!i)
             sec("PCI-Ger\xE4te (Bus:Ger\xE4t.Funktion)");
@@ -1014,13 +1082,14 @@ static void p_res(void)
         ch(':');
         X(pd.device, 4);
     }
+#endif
 }
 
 static void p_env(void)
 {
     WORD i;
     char *p;
-    for (i = 0; DosEnvEntry(i, line, sizeof(line)) != FAPI_ERROR; i++) {
+    for (i = 0; !FAPI_FAILED(DosEnvEntry(i, line, sizeof(line))); i++) {
         for (p = line; *p && *p != '='; p++)
             ;
         row();
@@ -1130,7 +1199,11 @@ static void p_net(void)
     if (!on) {
         sec("Netzwerkkarte");
         K("Zustand");
+#ifdef FAPI32
+        S("keine");
+#else
         S("keine, oder TCPIP.SYS ist nicht geladen");
+#endif
         return;
     }
     fw.op = FW_GET;
@@ -1152,6 +1225,9 @@ static void build(short p, BOOL neu)
     switch (p) {
     case P_VER: p_ver(); break;
     case P_SYS: p_sys(); break;
+#ifdef FAPI32
+    case P_DEV: p_dev(); break;
+#endif
     case P_DISP: p_disp(); break;
     case P_DRV: p_drv(); break;
     case P_MEM: p_mem(); break;
@@ -1372,7 +1448,7 @@ static void go(short p)                 /* Seite aufschlagen              */
     RECT r;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
     pg = p;
-    front = p / 5;
+    front = p / TROW;
     top = 0;
     build(pg, 1);
     cur = nrow > 1 && rk[0];            /* nicht auf der Ueberschrift     */
@@ -1597,13 +1673,13 @@ static BOOL key(WORD k)
     return 1;
 }
 
-/* Reiter: zwei Reihen zu fuenf, die der offenen Seite liegt vorn */
+/* Reiter: zwei Reihen, die der offenen Seite liegt vorn */
 static void tab_rect(short i, short w, RECT *r)
 {
-    short tw = (w - 12) / 5;
-    r->left = 6 + i % 5 * tw;
+    short tw = (w - 12) / TROW;
+    r->left = 6 + i % TROW * tw;
     r->right = r->left + tw;
-    r->top = TABY + (i / 5 == front ? TABH : 0);
+    r->top = TABY + (i / TROW == front ? TABH : 0);
     r->bottom = r->top + TABH;
 }
 static void draw_tab(HDC dc, short i, short w)
@@ -1643,7 +1719,11 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     short i, x, y;
     switch (m) {
     case WM_TIMER:                      /* was sich von selbst aendert;   */
-        if (!GuiIsIconic(h) && (pg == P_VER || pg == P_MEM || pg == P_SVC || pg == P_NET))
+        if (!GuiIsIconic(h) && (pg == P_VER || pg == P_MEM || pg == P_SVC || pg == P_NET
+#ifdef FAPI32
+                              || pg == P_DEV            /* USB: an- und abstecken */
+#endif
+                              ))
             refresh(0);                 /* als Symbol sieht man nichts    */
         return 0;
     case WM_PAINT:
@@ -1668,7 +1748,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (ps.rcPaint.top < PAGEY + 2) {
             for (x = 0; x < 2; x++)     /* hintere Reihe zuerst           */
                 for (i = 0; i < NPG; i++)
-                    if (i != pg && (i / 5 == front) == x)
+                    if (i != pg && (i / TROW == front) == x)
                         draw_tab(dc, i, r.right);
             draw_tab(dc, pg, r.right);
         }
@@ -1718,7 +1798,7 @@ void main(void)
                                        "&Schlie\xDF" "en" };
     static LOGFONT lf;
     static MSG mg;
-    short i, w = 540, sw;
+    short i, w = WX(540, 604), sw;
     if (!GuiInit("SYSINFO")) {
         puts("SYSINFO l\x84uft nur in der Oberfl\x84" "che (GUI); in der Befehlszeile: MSD\r\n");
         DosExit(1);

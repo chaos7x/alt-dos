@@ -1,20 +1,35 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-@nur 6
 @thema SYSINFO Diagnostics
 @stichwort System information; Memory, viewing; IRQ; Report
 Diagnostics shows what is in the computer and how AT-DOS uses it. It changes nothing.
 
+@nur 6
 There are ten pages: version, system, display, drives, memory, drivers, services, resources, environment and network.
+@nur 7
+There are eleven pages: version, system, devices, display, drives, memory, drivers, services, resources, environment and network.
+@alle
 
 Ctrl+Tab :: next page
 Enter, double-click :: all details of the line
 F5 :: read again
 
+@nur 7
+== Devices
+Each line is a device with the driver that runs it. What is connected to a controller is indented below it: disks, CD drives, a USB keyboard or mouse. If the driver column says “keiner” (none), AT-DOS does not use the device. With two sound cards, only one plays.
+
+A USB device appears or disappears by itself shortly after you plug it in or remove it.
+
+At the command line, LSPCI lists the cards on the PCI bus.
+
+== Report
+@nur 6
 With ECC memory, the memory page shows how many memory errors were corrected and in which memory bank. If the same bank keeps producing new ones, replace the module. ECC must be enabled in the BIOS setup and ECC.SYS loaded (SETUP /HW adds it). This works with the Intel 440BX and 440GX chipsets.
+@alle
 
 The report button writes all pages to a text file. That helps when you describe a problem to somebody.
 
+@nur 6
 @thema DEVMGR Device Manager
 @stichwort Drivers; Yellow sign; Sound card, setup; Network card, setup
 Device Manager shows the devices in the computer and the driver for each. It changes nothing.

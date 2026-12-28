@@ -5,6 +5,7 @@
  * Handles nur ueber handle_get, Strukturen erst kopieren, dann pruefen. */
 #include "proc.h"
 #include "cd.h"
+#include "dev.h"
 #include "fs.h"
 #include "net/net.h"
 
@@ -862,6 +863,13 @@ static int32_t sys_volinfo(const uint32_t *a)
     return copy_out(a[1], &i, sizeof i);
 }
 
+static int32_t sys_dev_next(const uint32_t *a)
+{
+    struct nk_devinfo i;
+    int32_t r = dev_next(a[0], &i);
+    return r ? r : copy_out(a[1], &i, sizeof i);
+}
+
 static int32_t sys_diskinfo(const uint32_t *a)
 {
     struct nk_diskinfo d;
@@ -1312,7 +1320,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_PORT] = sys_port,               [NK_CONNECT] = sys_connect,
     [NK_ACCEPT] = sys_accept,           [NK_SERIAL] = sys_serial,
     [NK_KEYRATE] = sys_keyrate,         [NK_SOUND] = sys_sound,
-    [NK_CD] = sys_cd,
+    [NK_CD] = sys_cd,                   [NK_DEV_NEXT] = sys_dev_next,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

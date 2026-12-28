@@ -606,6 +606,7 @@ static void defaults(void)
     def_item(q, "Druck-Manager", "PRINTMAN.EXE", "", 0);
     def_item(q, "Task-Manager", "TASKMGR.EXE", "", 0);
     def_item(q, "Systemsteuerung", "CONTROL.EXE", "", 0);
+    def_item(q, "Diagnose", "SYSINFO.EXE", "", 0);
 }
 
 /* --- Gruppen von Windows 3.x -------------------------------------------------------- */

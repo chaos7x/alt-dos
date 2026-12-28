@@ -6,6 +6,7 @@
  * Tastatur; deren Interrupt sortiert die Bytes (kbd.c). */
 #include "proc.h"
 #include "fs.h"
+#include "dev.h"
 #include "hal_io.h"
 #include "mouse.h"
 
@@ -121,6 +122,7 @@ void mouse_start(void)
         send(0xF3);
         send(100);                      /* 100 Meldungen je Sekunde reichen */
         send(0xF4);
+        dev_isa(NKDC_MOUSE, "MOUSE", "", 0x60, 1, 12, 0xFF);
     }
     n = 0;
     state = 2;

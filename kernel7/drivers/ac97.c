@@ -79,5 +79,6 @@ void ac97_probe(uint32_t loc)
         h.fn = irq;
         hal_irq_attach(line, &h);
     }
+    dev_use("AC97");
     snd_card(&me);
 }

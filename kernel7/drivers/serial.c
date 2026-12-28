@@ -199,6 +199,8 @@ static struct uart *find(unsigned n)
     return u;
 }
 
+int serial_there(uint16_t b) { return is_uart(b); }
+
 struct kobj *serial_open(uint32_t n, int32_t *err)
 {
     struct uart *u;

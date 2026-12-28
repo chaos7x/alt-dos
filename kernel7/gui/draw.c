@@ -571,6 +571,26 @@ static int line_of(const char *s, int n, int w, unsigned f, int wrap, int *next)
     *next = n;
     return n;
 }
+#ifndef DT_NOCLIP
+#define DT_NOCLIP 0x100
+#endif
+/* Ausschnitt auf c verkleinern; 0 = es bleibt nichts */
+static int narrow(struct dc *d, const RECT *c)
+{
+    struct rc a = { c->left + d->ox, c->top + d->oy, c->right + d->ox, c->bottom + d->oy };
+    int i, n = 0;
+    if (mem(d) && !d->g.n) {
+        d->g.n = 1;
+        d->g.r[0] = a;
+        return a.x0 < a.x1;
+    }
+    for (i = 0; i < d->g.n; i++) {
+        struct rc b = d->g.r[i];
+        if (cut(&b, &a))
+            d->g.r[n++] = b;
+    }
+    return d->g.n = n;
+}
 int GuiDrawText(HDC dc, const char *s, int n, RECT *r, WORD fmt)
 {
     struct dc *d = DCP(dc);
@@ -597,13 +617,22 @@ int GuiDrawText(HDC dc, const char *s, int n, RECT *r, WORD fmt)
             x = r->right - tw;
         if (d && !(fmt & DT_CALCRECT)) {
             RECT c = { r->left, y, r->right, y + h };
+            struct rgn all;
+            int over = tw > w && !(fmt & DT_NOCLIP) && !d->prn;
+            if (over) {
+                all = d->g;
+                if (!narrow(d, &c))
+                    goto next;
+            }
             if (d->opaque)
                 d_fill(d, x, y, tw, h, d->bg);
             if (fmt & DT_NOPREFIX)
                 d_text(d, x, y, b, k, f, d->fg, DC_NONE);
             else
                 d_amp(d, x, y, b, f, d->fg);
-            (void)c;
+        next:
+            if (over)
+                d->g = all;
         }
         s += nx;
         n -= nx;
