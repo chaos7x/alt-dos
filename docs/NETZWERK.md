@@ -1914,6 +1914,43 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   mit Ed25519 5,4 s bei 25 MHz. Offen: mehrere SFTP-Anfragen
   gleichzeitig.
 
+- **Anmeldung mit Schlüsseldatei** (6.9, 28.12.2026): `apps/keyfile.c`
+  liest und schreibt das Format von OpenSSH (nur ssh-ed25519), `SSHKEY.EXE`
+  legt Schlüssel an, `ssh_login` in `apps/ssh.c` probiert erst die Datei,
+  dann Kennwort und keyboard-interactive. Bei einer Datei mit Passphrase
+  fragt es erst den Server, ob er den Schlüssel kennt, und dann den
+  Benutzer. Die Passphrase läuft durch bcrypt (`apps/blow386.asm`,
+  Anfangswerte aus `tools/mkblow.py`); die Rundenzahl misst SSHKEY aus
+  (4 bis 16). Umlaute in der Passphrase gelten als CP437, passen also
+  nicht zu Linux. Für den Platz in DGROUP sendet der Kunde in kleineren
+  Stücken, die Tabelle von ed25519 liegt im Codesegment. Geprüft in QEMU
+  gegen OpenSSH 9.6 und den eigenen SSHD: ohne und mit Passphrase
+  (aes256-ctr und -cbc), Dateien von `ssh-keygen` und umgekehrt, SFTP und
+  SCP (auch `-O`) mit 700 KB in beide Richtungen, Inhalt gleich. Dabei
+  behoben: `SSH Rechner Befehl < Datei` hing nach kurzen Eingaben, und
+  Anführungszeichen um den ganzen Befehl gingen an den Server. Nicht
+  gemessen: Dauer auf einem echten 386.
+- **Mitschnitt** (6.9, 28.12.2026): ein Socket `AF_PACKET`/`SOCK_RAW` wie bei
+  Linux (`net/sock.h` `cap_put`, `include/fapi_abi.h`), einer zur Zeit. Der
+  Stapel legt jeden empfangenen, gesendeten und an sich selbst gerichteten
+  Rahmen (Schleife) mit Takt in einen Ring von 32 KB; `NET_RECV` holt so
+  viele ganze Sätze, wie passen, `SO_PKTDROP` zählt Verlorene. Der Ring wird
+  beim ersten Mal geholt und bleibt; ohne Mitschnitt kostet er nur eine
+  Abfrage je Rahmen. `SO_PROMISC` schaltet die Karten über `NC_PROMISC` um;
+  der Kernel führt getrennt Buch über Stapel und Boxen (`prom[]`,
+  `kernel/net.c`), damit keiner dem anderen den Empfang abdreht, und gibt
+  dem Stapel dann auch die Rahmen der Boxen. `frame_in` verwirft seitdem
+  Rahmen an fremde Adressen. `TCPDUMP.EXE` (`apps/task_tcpdump.c`): Filter als
+  Baum, Anzeige immer mit Zahlen und absoluten Folgenummern (wie
+  `tcpdump -n -S`), Zeit auf 10 ms genau, Uhr beim Start auf 2 s. Geprüft in
+  QEMU: 90 Pakete Zeile für Zeile gleich dem tcpdump von Linux, 20 Filter
+  mit denselben Treffern. Nicht geprüft: 86Box, fremde Rahmen an einem Hub.
+  Offen: Mit der RTL8139 von QEMU geht beim Ein- und Ausschalten von
+  `SO_PROMISC` (und bei jeder neuen Mehrfachliste) der nächste Rahmen
+  verloren, weil `rtl_mode` RCR bei laufendem Empfang schreibt; `TCPDUMP -p`
+  schaltet nicht um. Die Korrektur im Kartenkern folgt nach der Prüfung in
+  86Box.
+
 - Netzwerk in 6.x (Wunsch des Nutzers, 15.11.2026; noch nicht begonnen,
   nach dem Release von 6.0): erst die Grundlage, die Domäne zuletzt.
   (1) Netzwerkkartentreiber mit IRQ (RTL8139 zuerst – läuft in

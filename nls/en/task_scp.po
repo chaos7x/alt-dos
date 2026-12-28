@@ -2,11 +2,11 @@
 # apps/task_scp.c, Englisch (docs/MEHRSPRACHIG.md)
 
 msgid ""
-"SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] Quelle... Ziel\r\n"
+"SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] [-i Datei] Quelle... Ziel\r\n"
 "  Ferne Seite: [Benutzer@]Rechner:Pfad   -r Verzeichnisse mit Inhalt\r\n"
 "  -O altes Verfahren ohne SFTP           -q ohne Zeile je Datei\r\n"
 msgstr ""
-"SCP [-r] [-O] [-q] [-v] [-4|-6] [-P port] source... target\r\n"
+"SCP [-r] [-O] [-q] [-v] [-4|-6] [-P port] [-i file] source... target\r\n"
 "  Remote side: [user@]host:path          -r directories with content\r\n"
 "  -O old protocol without SFTP           -q no line per file\r\n"
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* erzeugt von tools/mkedcomb.py - nicht von Hand aendern */
-static const u16 ed_comb[16][3][16] = {
+static const u16 ED_CS ed_comb[16][3][16] = {
   {
     { 0x0001, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
       0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 },

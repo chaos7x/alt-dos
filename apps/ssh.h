@@ -35,7 +35,10 @@ extern unsigned (*ssh_getc)(void);
 /* Verbinden, Schluesseltausch, Hostschluessel pruefen -> 0 ok (Fehler
    werden gemeldet) */
 int  ssh_connect(const char *host, unsigned port);
-/* Anmelden (Kennwort bzw. keyboard-interactive) -> 0 ok */
+/* Schluesseldatei (-i); 0 = Vorgabe (keyfile.h kf_path), falls vorhanden */
+extern const char *ssh_keyfile;
+/* Anmelden (Schluesseldatei, sonst Kennwort bzw. keyboard-interactive)
+   -> 0 ok */
 int  ssh_login(const char *user);
 /* Sitzungskanal oeffnen -> 0 ok */
 int  ssh_session(void);

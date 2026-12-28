@@ -63,6 +63,8 @@ Dateien daneben: `SSHD.USR` (Benutzer), `SSHD.AUT` (Schlüssel der Benutzer),
   über UTF-8, Umlaute passen also zu dem, was Mac und Linux schicken.
 - **Anmeldung mit Schlüsseldatei**: ed25519, ecdsa-sha2-nistp256/384,
   rsa-sha2-256/512; kein SHA-1. Mit `Password=0` geht nur noch sie.
+  Von AT-DOS aus: `SSHKEY` legt den Schlüssel an, `SSH -i Datei` nimmt ihn
+  (`docs/NETZWERK.md` „Anmeldung mit Schlüsseldatei“).
 - **Bremse**: jedes falsche Kennwort kostet 1, 2, 3 s, nach dreien trennt der
   Server. Der Dienst zählt je Adresse (Fehlversuch 3 Punkte, abgebrochene
   Anmeldung 1); ab 6 Punkten ist sie 5 Minuten gesperrt, bei Wiederholung

@@ -27,10 +27,17 @@
 #include "ssh.h"
 #ifdef SSH_SERVER
 #include "sshsrv.h"
+#else
+#include "keyfile.h"
 #endif
 
 #define RBN     (SSH_MAXDATA + 256)     /* Empfang: Paket mit Kopf/Tag   */
-#define TBN     (SSH_MAXDATA + 256)
+#ifdef SSH_SERVER
+#define TDATA   SSH_MAXDATA             /* groesstes Datenpaket hinaus    */
+#else
+#define TDATA   4096                    /* SFTP und SCP schicken weniger  */
+#endif
+#define TBN     (TDATA + 256)
 #define LWIN    0x8000UL                /* eigenes Kanalfenster          */
 
 /* Nachrichten */
@@ -1189,11 +1196,119 @@ static u8 *ua_head(const char *user, const char *meth)
     return putcs(p, meth);
 }
 
+/* ---- Schluesseldatei (6.9, RFC 4252 Abschnitt 7) */
+const char *ssh_keyfile;
+static struct keyf kf;
+static char pw[128];                    /* Kennwort, Passphrase           */
+
+static u8 meth[256];                    /* was der Server noch erlaubt    */
+static unsigned mn;
+
+static void ua_meth(void)               /* aus USERAUTH_FAILURE in rp     */
+{
+    const u8 *p = rp + 1, *s;
+    int ln = getstr(&p, rp + rn, &s);
+    if (ln > 0 && ln < (int)sizeof(meth)) {
+        cr_cpy(meth, s, ln);
+        mn = ln;
+    }
+}
+
+/* Anfrage "publickey" in tb; sig: mit Unterschrift -> Laenge fuer send_pk */
+static unsigned pk_req(const char *user, int sig)
+{
+    static u8 sg[64];
+    u8 *q = ua_head(user, "publickey"), *b, *m = rb;     /* rb ist frei */
+    unsigned n;
+    *q++ = (u8)sig;
+    q = putcs(q, "ssh-ed25519");
+    b = ssh_put32(q, KF_BLOB);
+    kf_blob(b, kf.pub);
+    q = b + KF_BLOB;
+    n = (unsigned)(q - tb - 5);
+    if (sig) {                          /* ueber Sitzung und Anfrage      */
+        b = ssh_putstr(m, sess_id, 32);
+        cr_cpy(b, tb + 5, n);
+        ed25519_sign(sg, m, 36 + n, kf.seed, kf.pub);
+        q = ssh_put32(q, 15 + 4 + 64);
+        q = putcs(q, "ssh-ed25519");
+        q = ssh_putstr(q, sg, 64);
+    }
+    return (unsigned)(q - tb - 5);
+}
+
+/* -> letzte Antwort (M_UA_OK, M_UA_FAIL), 0 = kein Schluessel, -1 Fehler */
+static int key_login(const char *user)
+{
+    static char path[130];
+    unsigned try;
+    int r;
+    if (ssh_keyfile)
+        scopy(path, ssh_keyfile, sizeof(path));
+    else
+        kf_path(path);
+    r = kf_load(path, &kf, rb);         /* rp ist ausgewertet, rb frei    */
+    if (r && (r != KF_NONE || ssh_keyfile || ssh_verbose)) {
+        ssh_out("ssh: ");
+        ssh_out(path);
+        ssh_out(": ");
+        ssh_out(kf_err(r));
+        ssh_out(".\r\n");
+    }
+    if (r || slen(user) > 128)
+        return 0;
+    if (kf.enc) {                       /* nimmt der Server ihn? Erst dann
+                                           nach der Passphrase fragen; bis
+                                           dahin liegt sie in rb, also neu
+                                           laden                          */
+        if (send_pk(pk_req(user, 0)))
+            return -1;
+        r = get(0xFFFF);
+        if (r == M_UA_INFO_REQ) {       /* 60 = USERAUTH_PK_OK            */
+            for (try = 0; kf.enc && try < 3; try++) {
+                ssh_out("Passphrase f\x81r ");
+                ssh_out(path);
+                ssh_out(": ");
+                if (read_line(pw, sizeof(pw), 0))
+                    return 0;           /* Esc: weiter mit dem Kennwort   */
+                if (!pw[0])
+                    return 0;
+                if (!try && kf_load(path, &kf, rb))
+                    return 0;
+                r = kf_open(&kf, pw, rb);
+                cr_zero(pw, sizeof(pw));
+                if (r) {
+                    ssh_out(kf_err(r));
+                    ssh_out(".\r\n");
+                }
+            }
+            if (kf.enc)
+                return 0;
+        } else
+            goto antwort;
+    }
+    if (ssh_verbose) {
+        ssh_out("Anmeldung mit ");
+        ssh_out(path);
+        ssh_out("\r\n");
+    }
+    r = send_pk(pk_req(user, 1)) ? -1 : get(0xFFFF);
+antwort:
+    cr_zero(kf.seed, 32);
+    if (r == M_UA_FAIL)
+        ua_meth();
+    if (r == M_UA_FAIL && (ssh_keyfile || ssh_verbose)) {
+        ssh_out("ssh: Der Server nimmt diesen Schl\x81ssel nicht: ");
+        ssh_out(path);
+        ssh_out("\r\n");
+    }
+    return r == M_UA_OK || r == M_UA_FAIL ? r : -1;
+}
+
 int ssh_login(const char *user)
 {
-    static char pw[128], pr[200];
-    static u8 meth[256];
-    unsigned mn = 0, try, k, np;
+    static char pr[200];
+    unsigned try, k, np;
     int r, ln;
     u8 *q;
     const u8 *p, *e, *s;
@@ -1209,11 +1324,14 @@ int ssh_login(const char *user)
         return 0;
     if (r != M_UA_FAIL)
         return -1;
-    p = rp + 1;
-    ln = getstr(&p, rp + rn, &s);
-    if (ln > 0 && ln < (int)sizeof(meth)) {
-        cr_cpy(meth, s, ln);
-        mn = ln;
+    mn = 0;
+    ua_meth();
+    if (nl_has(meth, mn, "publickey", 9)) {
+        r = key_login(user);
+        if (r == M_UA_OK)
+            return 0;
+        if (r < 0)
+            return -1;
     }
     for (try = 0; try < 3; try++) {
         if (nl_has(meth, mn, "password", 8)) {
@@ -1276,7 +1394,9 @@ int ssh_login(const char *user)
                 cr_zero(tb, TBN);
             }
         } else {
-            fail("Der Server erlaubt weder Kennwort noch keyboard-interactive.");
+            fail(nl_has(meth, mn, "publickey", 9) ?
+                 "Der Server verlangt einen Schl\x81ssel, den er kennt (SSHKEY legt einen an)." :
+                 "Der Server erlaubt weder Kennwort noch Schl\x81ssel.");
             return -1;
         }
         if (r == M_UA_OK)
@@ -1284,12 +1404,7 @@ int ssh_login(const char *user)
         if (r != M_UA_FAIL)
             return -1;
         ssh_out("Zugriff verweigert.\r\n");
-        p = rp + 1;
-        ln = getstr(&p, rp + rn, &s);
-        if (ln > 0 && ln < (int)sizeof(meth)) {
-            cr_cpy(meth, s, ln);
-            mn = ln;
-        }
+        ua_meth();
     }
     fail("Anmeldung fehlgeschlagen.");
     return -1;
@@ -1427,8 +1542,8 @@ int ssh_write(const u8 *d, unsigned n)
                 chan_msg(r);
         }
         k = n;
-        if (k > SSH_MAXDATA)
-            k = SSH_MAXDATA;
+        if (k > TDATA)
+            k = TDATA;
         if (k > rmax)
             k = (unsigned)rmax;
         if (k > rwin)

@@ -522,6 +522,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   LINUX.MAC ohne ps/kill-Makros (sie verdeckten die Programme). Setup-
   Diskette 3 (HDDOS3). Geprüft in QEMU.
 
+- Große Werkzeuge nach Linux (6.9, 28.12.2026): DD (`apps/task_dd.c`),
+  TCPDUMP (`docs/NETZWERK.md` „Mitschnitt“) und SSHKEY (ebenda „Anmeldung mit
+  Schlüsseldatei“), alles eigener Code.
+  - DD rechnet Stellen in 64 Bit und spricht Laufwerke über
+    `DosOpenDrive`/`DosOpenDisk` mit `DRV_OPEN_LBA` an, geht also auch über
+    4 GB; eine Datei endet bei 4 GB. Blöcke werden immer ganz gefüllt (wie
+    `iflag=fullblock`), gelesen wird in Stücken zu 16 KB, egal wie groß `bs`
+    ist. `skip` und `seek` müssen auf Laufwerken einen Sektoranfang treffen,
+    ein angebrochener letzter Sektor wird vorher gelesen und behält seinen
+    Rest. `conv=noerror` ersetzt nur die Sektoren durch Nullen, die sich
+    nicht lesen lassen. Zum Schreiben sperrt es Laufwerk oder Platte (offene
+    Dateien darauf: Abbruch) und liest danach die Partitionen neu ein.
+  - Geprüft in QEMU gegen das dd von Linux: Diskette lesen und schreiben,
+    zweite Platte, `skip`, `seek`, `count`, `notrunc`, `sync`, Pipe, volles
+    Ziel, Startlaufwerk und Startplatte abgelehnt. Nicht geprüft: echte
+    Lesefehler (`noerror`) und Platten über 4 GB.
 - Kleine Werkzeuge nach Linux (6.8, Auswahl des Nutzers, 27.12.2026: „Kleine
   jetzt, große danach“): SPLIT, CMP, PASTE, COMM, NL, FOLD, TAC, COLUMN,
   STAT, WATCH, FILE, ICONV, LSPCI (`apps/task_*.c`, `TXTAPPS` in build.sh).

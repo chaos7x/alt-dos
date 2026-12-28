@@ -1411,21 +1411,30 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (NAWS); ohne ECHO des Servers Zeilenbetrieb mit eigenem Echo (SMTP,
   POP3 …). Pfeil-, Bild-, Pos1/Ende- und F1–F4-Tasten als VT100-Folgen,
   `-b` sendet ^H statt DEL. Strg+] beendet
-- `SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner
-  [Befehl]` (6.3): Anmeldung über SSH-2 – curve25519-sha256 (strenger
+- `SSH [-p Port] [-l Benutzer] [-i Schlüsseldatei] [-4|-6] [-v] [-t]
+  [Benutzer@]Rechner [Befehl]` (6.3): Anmeldung über SSH-2 – curve25519-sha256 (strenger
   Schlüsseltausch gegen „Terrapin“), Hostschlüssel ssh-ed25519,
   ecdsa-sha2-nistp256/384, rsa-sha2-512/256, Verschlüsselung aes128/256-gcm
-  oder aes128/256-ctr mit hmac-sha2-256(-etm), Anmeldung mit Kennwort oder
-  keyboard-interactive. Ohne Befehl ein Terminal wie xterm im Vollbild
+  oder aes128/256-ctr mit hmac-sha2-256(-etm), Anmeldung mit Schlüsseldatei
+  (6.9, siehe `SSHKEY`), Kennwort oder keyboard-interactive. Ohne Befehl ein Terminal wie xterm im Vollbild
   (Farben, Rollbereiche, Liniengrafik, UTF-8 -> CP437), mit Befehl geht
   die Ausgabe auf STDOUT (umleitbar) und der Rückgabewert wird ERRORLEVEL.
   `~.` am Zeilenanfang trennt. Bekannte Rechner in
   `\DOS\SYSTEM\SSHHOSTS.TXT` (oder `%SSH_HOSTS%`, Fingerabdruck SHA256
   wie OpenSSH), beim ersten Mal wird nachgefragt
-- `SFTP [-P Port] [-l Benutzer] [-b Datei] [Benutzer@]Rechner` (6.3):
+- `SSHKEY` (6.9, wie `ssh-keygen`): legt einen Schlüssel ssh-ed25519 an,
+  auf Wunsch mit Passphrase, im Format von OpenSSH. Vorgabe
+  `\DOS\SYSTEM\SSHID.KEY` (oder `%SSH_KEY%`) und daneben `SSHID.PUB`; diese
+  Datei nehmen SSH, SFTP und SCP von selbst, eine andere mit `-i Datei`. Auf
+  den Server kommt sie mit
+  `SSH karl@rechner "cat >> .ssh/authorized_keys" < C:\DOS\SYSTEM\SSHID.PUB`.
+  `-l` Fingerabdruck, `-y` öffentlicher Schlüssel, `-p` Passphrase ändern,
+  `-R Rechner` vergisst einen bekannten Rechner. Schlüssel von `ssh-keygen`
+  gehen ebenso, aber nur ed25519. Setup-Diskette 2
+- `SFTP [-P Port] [-l Benutzer] [-i Datei] [-b Datei] [Benutzer@]Rechner` (6.3):
   Dateien über SSH (SFTP 3): ls/dir, cd, pwd, lcd, lpwd, get, put, mget,
   mput, rm, mkdir, rmdir, rename, chmod, `!Befehl`, bye
-- `SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] Quelle... Ziel` (6.9, seit
+- `SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] [-i Datei] Quelle... Ziel` (6.9, seit
   5.8 auch auf dem 286): Dateien über SSH kopieren, eine Seite ist
   `[Benutzer@]Rechner:Pfad` (IPv6 `[fe80::1]:Pfad`; ein einzelner Buchstabe
   vor dem Doppelpunkt ist ein Laufwerk). `*` und `?` auf beiden Seiten,
@@ -1437,6 +1446,12 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Name Datei`, dann `SSHD /ON`; `/LIST`, `/DEL`, `/NEWKEY`, `/OFF`,
   Einstellungen `SSHD.INI`. EDIT, FM und die DOS-Box laufen auch über das Netz
   (`docs/SSH-SERVER.md`). Setup-Diskette 7
+- `TCPDUMP [-i Karte] [-c n] [-w Datei | -r Datei] [Schalter] [Filter]`
+  (6.9): zeigt den Netzverkehr wie `tcpdump`, mit Filtern (`host`, `net`,
+  `port`, `src`, `dst`, `tcp`, `udp`, `icmp`, `arp`, `and`, `or`, `not` …).
+  Erklärt ARP, IPv4/IPv6, ICMP, TCP, UDP, DNS und DHCP; `-w` speichert
+  pcap-Dateien für Wireshark, `-r` liest sie. Eine Anzeige zur Zeit.
+  Setup-Diskette 5
 - `SNTP [Server] [/N] [/Q] [/W:s] [-4|-6]` stellt die Uhr aus dem Netz
   (SNTP, Server aus `%NTPSERVER%`, sonst pool.ntp.org; `/N` nur
   anzeigen). Zeitzone über `TZ` im POSIX-Format wie Unix/DJGPP, z. B.
@@ -1714,6 +1729,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   teilt es mit dem Geräte-Manager; liegt eine `PCI.IDS` (pci-ids.ucw.cz) in
   `\DOS` oder `\DOS\SYSTEM`, zeigt es alle. `docs/WERKZEUGE.md`
   „Kleine Werkzeuge nach Linux“
+- `DD [if=Quelle] [of=Ziel] [bs=n] [count=n] [skip=n] [seek=n] [conv=…]
+  [status=…] [-y]` (6.9): blockweise kopieren wie `dd`, auch ganze Laufwerke
+  (`A:`, `D:`) und Platten (`HD0`, `HD1` …, gezählt wie in FDISK, aber ab 0),
+  dazu `ZERO`, `RANDOM`, `NUL`. `DD if=A: of=DISK1.IMG` liest eine Diskette
+  ein, `DD if=DISK1.IMG of=A:` schreibt sie. Vor dem Überschreiben eines
+  Laufwerks fragt es nach (`-y` nicht); das Laufwerk, von dem AT-DOS läuft,
+  lehnt es ab. Setup-Diskette 4
 - Textwerkzeuge nach dem Vorbild von GNU, alle auch in Pipes:
   `HEAD [-n N] [-c N] [-q|-v] [Datei…]` (Anfang, Vorgabe 10 Zeilen),
   `TAIL [-n N|+N] [-c N] [-f] [Datei…]` (Ende; `-f` bleibt dran und zeigt,

@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * SSH.EXE - Anmeldung auf einem anderen Rechner ueber SSH-2 (apps/ssh.c):
- *   SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner [Befehl]
+ *   SSH [-p Port] [-l Benutzer] [-i Datei] [-4|-6] [-v] [-t] [Benutzer@]Rechner [Befehl]
  * Ohne Befehl: Terminal im Vollbild (xterm-Teilmenge, apps/vt.h); mit
  * Befehl: Ausgabe auf die Standardausgabe (umleitbar), eine umgeleitete
  * Standardeingabe geht an den Befehl, ERRORLEVEL = Rueckgabewert.
  * -t erzwingt das Terminal auch mit Befehl.
  * Am Zeilenanfang: ~. beendet die Verbindung, ~~ sendet ~ (wie OpenSSH).
+ * -i: Schluesseldatei (SSHKEY); ohne Angabe %SSH_KEY% bzw. SSHID.KEY.
  * Benutzer ohne Angabe: %USER%, sonst wird gefragt.
  * -W Pipe Zeilen (nur fuer TERMINAL.EXE): statt Tastatur und Bildschirm das
  * Fenster am anderen Ende der Named Pipe (wterm.h), auch fuer die Rueckfragen.
@@ -18,7 +19,7 @@
 #include "vt.h"
 #include "wterm.h"
 
-static char args[FAPI_ARGLEN], host[128], user[64], cmd[FAPI_ARGLEN];
+static char args[FAPI_ARGLEN], host[128], user[64], cmd[FAPI_ARGLEN], kfile[128];
 static unsigned char kq[64];            /* Antworten des Terminals         */
 static unsigned kqn, term;
 static unsigned char obuf[512];
@@ -74,7 +75,8 @@ static void win_text(const char *s, unsigned n, int own)
 
 static void usage(void)
 {
-    die("SSH [-p Port] [-l Benutzer] [-4|-6] [-v] [-t] [Benutzer@]Rechner [Befehl]\r\n"
+    die("SSH [-p Port] [-l Benutzer] [-i Schl\x81sseldatei] [-4|-6] [-v] [-t]\r\n"
+        "    [Benutzer@]Rechner [Befehl]\r\n"
         "  Am Zeilenanfang beendet ~. die Verbindung.", 255);
 }
 
@@ -216,7 +218,7 @@ static void batch(void)
                 break;
             if (ssh_write(obuf, r))
                 die(0, 255);
-            if (ssh_poll(0) < 0)
+            if (ssh_poll(1) < 0)
                 die(0, 255);
         }
     }
@@ -262,6 +264,10 @@ void main(void)
         } else if (*a == '-' && a[1] == 'l' && a[2] <= ' ') {
             a = next_word(a);
             word(a, user, sizeof(user));
+        } else if (*a == '-' && a[1] == 'i' && a[2] <= ' ') {
+            a = next_word(a);
+            word(a, kfile, sizeof(kfile));
+            ssh_keyfile = kfile;
         } else if (*a == '-' || (*a == '/' && a[1] == '?'))
             usage();
         else {
@@ -279,6 +285,17 @@ void main(void)
         usage();
     for (k = slen(cmd); k && cmd[k - 1] <= ' '; k--)
         cmd[k - 1] = 0;
+    /* "..." um den ganzen Befehl nimmt sonst die Shell weg; so kommen auch
+       > und | hinueber, die CMD ohne sie selbst ausfuehrte */
+    if (k > 1 && cmd[0] == '"' && cmd[k - 1] == '"') {
+        unsigned q;
+        for (q = 1; cmd[q] != '"'; q++)
+            ;
+        if (q == k - 1) {
+            scopy(cmd, cmd + 1, sizeof(cmd));
+            cmd[k - 2] = 0;
+        }
+    }
     if (!user[0] && (FAPI_FAILED(DosGetEnv("USER", user, sizeof(user))) || !user[0])) {
         ssh_out("Benutzer: ");
         k = 0;

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * SCP.EXE - Dateien ueber SSH kopieren (Transport apps/ssh.c):
- *   SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] Quelle... Ziel
+ *   SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] [-i Datei] Quelle... Ziel
  * Entweder die Quellen oder das Ziel liegen auf dem anderen Rechner:
  *   [Benutzer@]Rechner:Pfad    (IPv6: [fe80::1]:Pfad)
  * Ein einzelner Buchstabe vor dem Doppelpunkt ist ein Laufwerk. Pfade ohne
@@ -20,7 +20,7 @@
 #define RPL     512                     /* fernes Pfadstueck              */
 #define QMAX    0xFF00u
 
-static char args[FAPI_ARGLEN], host[128], user[64];
+static char args[FAPI_ARGLEN], host[128], user[64], kfile[128];
 static char dst[RPL], wrd[RPL], src[RPL], rp1[RPL], loc[FAPI_PATHLEN + 2];
 static char home[RPL];                  /* Heimatverzeichnis (SFTP)       */
 static int rec, old, up_;               /* -r, altes Verfahren, hinauf    */
@@ -45,7 +45,7 @@ static void quit(int rc)
 
 static void usage(void)
 {
-    out("SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] Quelle... Ziel\r\n"
+    out("SCP [-r] [-O] [-q] [-v] [-4|-6] [-P Port] [-i Datei] Quelle... Ziel\r\n"
         "  Ferne Seite: [Benutzer@]Rechner:Pfad   -r Verzeichnisse mit Inhalt\r\n"
         "  -O altes Verfahren ohne SFTP           -q ohne Zeile je Datei\r\n");
     DosExit(255);
@@ -88,7 +88,7 @@ static int arg_n(unsigned k)
     char *a;
     for (a = skip(args); *a; a = next_word(a)) {
         if (*a == '-') {
-            if (a[1] == 'P')
+            if ((a[1] == 'P' || a[1] == 'i') && a[2] <= ' ')
                 a = next_word(a);
             continue;
         }
@@ -719,6 +719,12 @@ void main(void)
                 port = port * 10 + (*p - '0');
             if (!port)
                 usage();
+            continue;
+        }
+        if (a[1] == 'i' && a[2] <= ' ') {
+            a = next_word(a);
+            word(a, kfile, sizeof(kfile));
+            ssh_keyfile = kfile;
             continue;
         }
         for (p = a + 1; *p > ' '; p++)

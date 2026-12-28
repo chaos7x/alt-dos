@@ -86,8 +86,8 @@ msgstr "chmod"
 msgid "Unbekannter Befehl oder Angabe fehlt (help zeigt die Befehle).\r\n"
 msgstr "Unknown command or argument missing (help shows commands).\r\n"
 
-msgid "SFTP [-P Port] [-l Benutzer] [-4|-6] [-v] [-b Datei] [Benutzer@]Rechner\r\n"
-msgstr "SFTP [-P port] [-l user] [-4|-6] [-v] [-b file] [user@]host\r\n"
+msgid "SFTP [-P Port] [-l Benutzer] [-i Schl.] [-b Datei] [-4|-6] [-v] [Benutzer@]Rechner\r\n"
+msgstr "SFTP [-P port] [-l user] [-i key] [-b file] [-4|-6] [-v] [user@]host\r\n"
 
 msgid "Befehlsdatei nicht gefunden.\r\n"
 msgstr "Command file not found.\r\n"

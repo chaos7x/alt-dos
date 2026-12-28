@@ -2,7 +2,7 @@
 /*
  * SFTP.EXE - Dateien ueber SSH uebertragen (SFTP Version 3,
  * draft-ietf-secsh-filexfer-02, eigene Umsetzung; Transport apps/ssh.c):
- *   SFTP [-P Port] [-l Benutzer] [-4|-6] [-v] [-b Datei] [Benutzer@]Rechner
+ *   SFTP [-P Port] [-l Benutzer] [-i Schl.] [-b Datei] [-4|-6] [-v] [Benutzer@]Rechner
  * Befehle (wie das sftp von OpenSSH): ls [-l] [Pfad], dir, cd, pwd, lcd,
  * lpwd, get Datei [lokal], put Datei [fern], mget Muster, mput Muster,
  * rm/del, mkdir/md, rmdir/rd, rename/ren Alt Neu, chmod Modus Datei,
@@ -16,7 +16,7 @@
 #include "ssh.h"
 #include "sftpc.h"
 
-static char args[FAPI_ARGLEN], host[128], user[64], line[300];
+static char args[FAPI_ARGLEN], host[128], user[64], kfile[128], line[300];
 static char rcwd[512], path[600], path2[600], lname[FAPI_PATHLEN + 2];
 static unsigned scr = 0xFFFF, ilen_in, ipos_in, ieof;
 static char inb[256];
@@ -345,7 +345,7 @@ static void command(void)
 
 static void usage(void)
 {
-    VioWrtTTY("SFTP [-P Port] [-l Benutzer] [-4|-6] [-v] [-b Datei] [Benutzer@]Rechner\r\n", 74);
+    VioWrtTTY("SFTP [-P Port] [-l Benutzer] [-i Schl.] [-b Datei] [-4|-6] [-v] [Benutzer@]Rechner\r\n", 86);
     DosExit(255);
 }
 
@@ -368,6 +368,10 @@ void main(void)
         } else if (*a == '-' && a[1] == 'l' && a[2] <= ' ') {
             a = next_word(a);
             word(a, user, sizeof(user));
+        } else if (*a == '-' && a[1] == 'i' && a[2] <= ' ') {
+            a = next_word(a);
+            word(a, kfile, sizeof(kfile));
+            ssh_keyfile = kfile;
         } else if (*a == '-' && a[1] == 'b' && a[2] <= ' ') {
             a = next_word(a);
             word(a, lname, sizeof(lname));

@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_sshkey.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ""
+"SSHKEY [-f Datei] [-C Text] [-N Passphrase] [-a Runden]   Schlüssel anlegen\r\n"
+"SSHKEY -l | -y [-f Datei]    Fingerabdruck / öffentlichen Schlüssel zeigen\r\n"
+"SSHKEY -p [-f Datei] [-P alt] [-N neu]    Passphrase ändern\r\n"
+"SSHKEY -R Rechner[:Port]     bekannten Rechner vergessen\r\n"
+"Ohne -f gilt %SSH_KEY%, sonst \\DOS\\SYSTEM\\SSHID.KEY.\r\n"
+msgstr ""
+"SSHKEY [-f file] [-C text] [-N passphrase] [-a rounds]    make a key\r\n"
+"SSHKEY -l | -y [-f file]     show fingerprint / public key\r\n"
+"SSHKEY -p [-f file] [-P old] [-N new]     change passphrase\r\n"
+"SSHKEY -R host[:port]        forget a known host\r\n"
+"Without -f: %SSH_KEY%, else \\DOS\\SYSTEM\\SSHID.KEY.\r\n"
+
+msgid "Abgebrochen."
+msgstr "Cancelled."
+
+msgid "Passphrase (leer = keine): "
+msgstr "Passphrase (empty: none): "
+
+msgid "Noch einmal: "
+msgstr "Once more: "
+
+msgid "Die Passphrasen sind verschieden."
+msgstr "The passphrases differ."
+
+msgid "\rFür den Schlüssel bitte beliebige Tasten drücken ... "
+msgstr "\rPlease press any keys to make the key random ... "
+
+msgid "ssh-ed25519 "
+msgstr "ssh-ed25519 "
+
+msgid "Kann nicht schreiben: "
+msgstr "Cannot write: "
+
+msgid "Passphrase wird verrechnet ...\r\n"
+msgstr "Processing passphrase ...\r\n"
+
+msgid "Noch kein Rechner bekannt."
+msgstr "No known hosts yet."
+
+msgid "Lesefehler: "
+msgstr "Read error: "
+
+msgid "Nicht in der Liste: "
+msgstr "Not in the list: "
+
+msgid " ist vergessen.\r\n"
+msgstr " is forgotten.\r\n"
+
+msgid "t:f:C:N:P:a:R:lyp"
+msgstr "t:f:C:N:P:a:R:lyp"
+
+msgid "nur ed25519 geht, nicht "
+msgstr "only ed25519, not "
+
+msgid "Runden: 1 bis 1000"
+msgstr "rounds: 1 to 1000"
+
+msgid "-f nennt die geheime Datei, nicht die .PUB: "
+msgstr "-f names the private file, not the .PUB: "
+
+msgid "Bisherige Passphrase: "
+msgstr "Old passphrase: "
+
+msgid "Passphrase geändert: "
+msgstr "Passphrase changed: "
+
+msgid " gibt es schon. Überschreiben (J/N)? "
+msgstr " exists. Overwrite (Y/N)? "
+
+msgid "atdos"
+msgstr "atdos"
+
+msgid "\rSchlüssel wird angelegt ...                                   \r\n"
+msgstr "\rMaking the key ...                                            \r\n"
+
+msgid "Geheim:      "
+msgstr "Private:     "
+
+msgid "\r\nÖffentlich:  "
+msgstr ""
+"\r\n"
+"Public:      "
+
+msgid "   (gehört auf den Server, authorized_keys)\r\n"
+msgstr "   (goes to the server, authorized_keys)\r\n"

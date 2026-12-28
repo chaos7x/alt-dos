@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/keyfile.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "openssh-key-v1"
+msgstr "openssh-key-v1"
+
+msgid "ssh-ed25519"
+msgstr "ssh-ed25519"
+
+msgid "-----BEGIN OPENSSH PRIVATE KEY-----"
+msgstr "-----BEGIN OPENSSH PRIVATE KEY-----"
+
+msgid "-----END OPENSSH PRIVATE KEY-----"
+msgstr "-----END OPENSSH PRIVATE KEY-----"
+
+msgid "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+msgstr "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+msgid "OxychromaticBlowfishSwatDynamite"
+msgstr "OxychromaticBlowfishSwatDynamite"
+
+msgid "PRIVATE KEY-----"
+msgstr "PRIVATE KEY-----"
+
+msgid "aes256-cbc"
+msgstr "aes256-cbc"
+
+msgid "none"
+msgstr "none"
+
+msgid "aes256-ctr"
+msgstr "aes256-ctr"
+
+msgid "bcrypt"
+msgstr "bcrypt"
+
+msgid "nicht gefunden"
+msgstr "not found"
+
+msgid "nur ssh-ed25519 geht (SSHKEY legt einen an)"
+msgstr "only ssh-ed25519 works (SSHKEY makes one)"
+
+msgid "Passphrase falsch"
+msgstr "wrong passphrase"
+
+msgid "kein Schlüssel im Format von OpenSSH"
+msgstr "not a key in OpenSSH format"

@@ -1838,7 +1838,7 @@ Sockets sind Handles: `DosRead`, `DosWrite` und `DosClose` gehen auch.
 
 | Aufruf | Block | Wirkung |
 |---|---|---|
-| `NET_SOCKET` | `fapi_socket` | Handle; `SOCK_STREAM` = TCP, `SOCK_DGRAM` = UDP |
+| `NET_SOCKET` | `fapi_socket` | Handle; `SOCK_STREAM` = TCP, `SOCK_DGRAM` = UDP; Mitschnitt siehe unten |
 | `NET_BIND` | `fapi_sockio` | eigene Adresse, Port 0 = irgendeiner |
 | `NET_CONNECT` | `fapi_sockio` | verbinden, `timeout` 0 = 30 s |
 | `NET_LISTEN` | `fapi_sockio` | auf Verbindungen lauschen, `len` = Warteplätze |
@@ -1872,6 +1872,14 @@ und FFFFh ohne Ende, das Ergebnis 0 ist eine abgelaufene Frist.
 | `FAPI_ERR_RESET` | abgelehnt, abgebrochen oder selbst schon beendet |
 | `FAPI_ERR_AGAIN` | `SO_NONBLOCK`: noch nichts da, `NET_CONNECT` läuft |
 | `FAPI_ERROR` | Block zu klein, falsche Adresse, UDP über 1472 Byte, Name unbekannt |
+
+**Mitschnitt** (ab 6.9): `family` = `AF_PACKET`, `type` = `SOCK_RAW`, einer
+zur Zeit (sonst `FAPI_ERR_INUSE`). `NET_RECV` liefert so viele ganze Sätze,
+wie in den Puffer passen: `struct fapi_pkt`, dahinter `caplen` Byte ab dem
+Ethernet-Kopf, aufgefüllt auf gerade Länge. Passt nicht einmal der erste,
+kommt `FAPI_ERROR`. `SO_SNAPLEN` kürzt die Rahmen (14 bis 1514),
+`SO_PROMISC` = 1 nimmt auch Rahmen an andere Rechner an, `SO_PKTDROP` (nur
+`NET_GETOPT`) zählt die verlorenen. Senden geht darüber nicht.
 
 Senden kann weniger Byte annehmen als verlangt, dann den Rest noch einmal
 senden. Ein UDP-Paket, das nicht in den Puffer passt, wird abgeschnitten.

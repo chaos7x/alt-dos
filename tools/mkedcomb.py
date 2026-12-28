@@ -26,7 +26,7 @@ for i in range(3):
     zahn.append(P)
 o = ['/* SPDX-License-Identifier: GPL-2.0-or-later */',
      '/* erzeugt von tools/mkedcomb.py - nicht von Hand aendern */',
-     'static const u16 ed_comb[16][3][16] = {']
+     'static const u16 ED_CS ed_comb[16][3][16] = {']
 for n in range(16):
     P = (0, 1)
     for i in range(4):

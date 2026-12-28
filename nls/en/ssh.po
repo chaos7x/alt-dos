@@ -193,9 +193,6 @@ msgstr "Password for "
 msgid "keyboard-interactive"
 msgstr "keyboard-interactive"
 
-msgid "Der Server erlaubt weder Kennwort noch keyboard-interactive."
-msgstr "The server allows neither password nor keyboard-interactive."
-
 msgid "Zugriff verweigert.\r\n"
 msgstr "Access denied.\r\n"
 
@@ -216,3 +213,21 @@ msgstr "exit-signal"
 
 msgid "Ende"
 msgstr "End"
+
+msgid "publickey"
+msgstr "publickey"
+
+msgid "Passphrase für "
+msgstr "Passphrase for "
+
+msgid "Anmeldung mit "
+msgstr "Login with "
+
+msgid "ssh: Der Server nimmt diesen Schlüssel nicht: "
+msgstr "ssh: The server rejects this key: "
+
+msgid "Der Server verlangt einen Schlüssel, den er kennt (SSHKEY legt einen an)."
+msgstr "The server wants a key it knows (SSHKEY makes one)."
+
+msgid "Der Server erlaubt weder Kennwort noch Schlüssel."
+msgstr "The server allows neither password nor key."

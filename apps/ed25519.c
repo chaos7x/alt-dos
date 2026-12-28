@@ -6,7 +6,7 @@
  * "add-2008-hwcd-3" (a = -1, auch zum Verdoppeln), Feldrechnung aus
  * crypto.c (16 Worte zu 16 Bit), Reduktion mod L bitweise. Pruefen kennt
  * keine Geheimnisse, braucht also keine konstante Laufzeit.
- * Mit ED_SIGN (SSH-Server, build.sh ed25519s.o) dazu Unterschreiben und
+ * Mit ED_SIGN (SSH, SSHKEY, SSH-Server; build.sh ed25519s.o) dazu Unterschreiben und
  * X25519 mit dem Basispunkt: Kamm mit 4 Zaehnen (apps/edcomb.h), je Schritt
  * eine Verdopplung und immer eine Addition; die Tabelle wird ganz gelesen,
  * damit weder Laufzeit noch Cache etwas ueber den Schluessel verraten.
@@ -224,6 +224,19 @@ int ed25519_verify(const u8 pk[32], const u8 *m, unsigned n, const u8 sig[64])
 }
 
 #ifdef ED_SIGN
+/* Tabelle im Codesegment: DGROUP von SFTP und SCP ist fast voll */
+#ifdef CRYPTO_HOST
+#define ED_CS
+#define ED_FAR
+#define COMB    (ed_comb[0][0])
+#else
+#define ED_CS __based(__segname("_CODE"))
+#define ED_FAR __far
+unsigned ed_cs(void);
+#pragma aux ed_cs = "mov ax,cs" __value [__ax];
+/* nur die Stelle nehmen: ein Zeiger auf ed_comb zoege eine Segment-Relokation */
+#define COMB    ((const u16 __far *)((unsigned long)ed_cs() << 16 | (unsigned)ed_comb))
+#endif
 #include "edcomb.h"
 
 #ifdef CRYPTO_HOST
@@ -240,7 +253,7 @@ static void ed_base(struct ep *Q, const u8 *n)
     static u16 t[48];
     int j;
     unsigned i, k, m, ix;
-    const u16 *w;
+    const u16 ED_FAR *w;
     for (i = 0; i < 16; i++)
         Q->x[i] = Q->y[i] = Q->z[i] = Q->t[i] = 0;
     Q->y[0] = Q->z[0] = 1;
@@ -265,7 +278,7 @@ static void ed_base(struct ep *Q, const u8 *n)
              ((n[k + 16] >> m) & 1) << 2 | ((n[k + 24] >> m) & 1) << 3;
         for (i = 0; i < 48; i++)
             t[i] = 0;
-        w = ed_comb[0][0];
+        w = COMB;
         for (k = 0; k < 16; k++) {
             m = (u16)(((k ^ ix) - 1) >> 8) & 0xFF;      /* FFh nur bei k == ix */
             m |= m << 8;

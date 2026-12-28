@@ -87,6 +87,9 @@ static void fcopy(void __far *d, const void __far *s, unsigned n)
 static struct net_tap tap;
 static unsigned char tap_drv;           /* Treiber + 1, 0 = keiner       */
 static struct net_pkt tp_pkt;           /* Weiterreichen im Kernel       */
+/* Wer alle Rahmen einer Karte will (NC_PROMISC): Bit 0 Stapel (TCPDUMP),
+   Bit 1 Netz der Boxen - die Karte schaltet erst mit dem letzten zurueck */
+static unsigned char prom[NNETIF];
 #define TCS()   DRVC_SEL(tap_drv - 1)
 #define TDS()   DRVD_SEL(tap_drv - 1)
 #define TO_HOST 1                       /* Zieladresse: AT-DOS           */
@@ -207,7 +210,7 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
             KST->net[p->ifc & (NNETIF - 1)].rx += p->len;
         if (tap_drv && p->sel == TDS() && p->ifc == tap.ifc) {
             n = tap_class(p->ifc, MK_FP(p->sel, p->off));
-            if (n & TO_HOST)            /* Kopie an AT-DOS               */
+            if ((n & TO_HOST) || (prom[p->ifc] & 1))    /* Kopie an AT-DOS */
                 tap_give(p->ifc, TO_HOST, p->sel, p->off, p->len);
             if (n & TO_BOX)
                 nf_call(TCS(), tap.done_off, TDS(), dsel, bx);
@@ -234,7 +237,8 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
                 tap_give(i, TO_HOST, p->sel, p->off, p->len);
                 if (n == TO_HOST)       /* nur fuer AT-DOS               */
                     return NS_OK;
-            }
+            } else if (prom[i] & 1)     /* Mitschnitt sieht die Boxen    */
+                tap_give(i, TO_HOST, p->sel, p->off, p->len);
         } else
             return NS_ERR;
         n = nf_call(CCS(i), nif[i].send_off, CDS(i), dsel, bx);
@@ -265,6 +269,14 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
         i = ((struct net_ctl __far *)p)->ifc;
         if (i >= NNETIF || !nif_drv[i] || !nif[i].ctl_off)
             return 1;
+        if (((struct net_ctl __far *)p)->cmd == NC_PROMISC) {
+            n = np_drv == d + 1 ? 1 : 2;
+            if (((struct net_ctl __far *)p)->arg)
+                prom[i] |= (unsigned char)n;
+            else
+                prom[i] &= (unsigned char)~n;
+            ((struct net_ctl __far *)p)->arg = prom[i] != 0;
+        }
         return nf_call(CCS(i), nif[i].ctl_off, CDS(i), dsel, bx);
     case DH_NETINFO:
         if (bx >= NNETIF || !nif_drv[bx])

@@ -1,0 +1,380 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_tcpdump.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", length "
+msgstr ", length "
+
+msgid "Filter zu lang"
+msgstr "filter: long"
+
+msgid "unbekannter Port: "
+msgstr "unknown port: "
+
+msgid "im Filter fehlt ein Wert"
+msgstr "value missing in filter"
+
+msgid "keine MAC-Adresse: "
+msgstr "no MAC address: "
+
+msgid "Rechner nicht gefunden: "
+msgstr "host not found: "
+
+msgid "ungültiges Netz: "
+msgstr "invalid net: "
+
+msgid "im Filter fehlt )"
+msgstr "missing ) here"
+
+msgid "[|domain]"
+msgstr "[|domain]"
+
+msgid "Type"
+msgstr "Type"
+
+msgid " FormErr"
+msgstr " FormErr"
+
+msgid " ServFail"
+msgstr " ServFail"
+
+msgid " NXDomain"
+msgstr " NXDomain"
+
+msgid " Refused"
+msgstr " Refused"
+
+msgid "Discover"
+msgstr "Discover"
+
+msgid "Offer"
+msgstr "Offer"
+
+msgid "Request"
+msgstr "Request"
+
+msgid "Decline"
+msgstr "Decline"
+
+msgid "Release"
+msgstr "Release"
+
+msgid "Inform"
+msgstr "Inform"
+
+msgid "Reply"
+msgstr "Reply"
+
+msgid "Request from "
+msgstr "Request from "
+
+msgid ", Your-IP "
+msgstr ", Your-IP "
+
+msgid ", DHCP-Message "
+msgstr ", DHCP-Message "
+
+msgid ", Subnet-Mask "
+msgstr ", Subnet-Mask "
+
+msgid ", Default-Gateway "
+msgstr ", Default-Gateway "
+
+msgid ", Domain-Name-Server "
+msgstr ", Domain-Name-Server "
+
+msgid ", Requested-IP "
+msgstr ", Requested-IP "
+
+msgid ", Server-ID "
+msgstr ", Server-ID "
+
+msgid ", Lease-Time "
+msgstr ", Lease-Time "
+
+msgid ", Hostname "
+msgstr ", Hostname "
+
+msgid ", Domain-Name "
+msgstr ", Domain-Name "
+
+msgid "[|tcp]"
+msgstr "[|tcp]"
+
+msgid "tcp "
+msgstr "tcp "
+
+msgid "Flags ["
+msgstr "Flags ["
+
+msgid "none"
+msgstr "none"
+
+msgid ", cksum 0x"
+msgstr ", cksum 0x"
+
+msgid ", seq "
+msgstr ", seq "
+
+msgid ", ack "
+msgstr ", ack "
+
+msgid ", win "
+msgstr ", win "
+
+msgid ", urg "
+msgstr ", urg "
+
+msgid ", options ["
+msgstr ", options ["
+
+msgid "eol"
+msgstr "eol"
+
+msgid "nop"
+msgstr "nop"
+
+msgid "mss "
+msgstr "mss "
+
+msgid "wscale "
+msgstr "wscale "
+
+msgid "sackOK"
+msgstr "sackOK"
+
+msgid "TS val "
+msgstr "TS val "
+
+msgid " ecr "
+msgstr " ecr "
+
+msgid "sack "
+msgstr "sack "
+
+msgid "unknown-"
+msgstr "unknown-"
+
+msgid "[|udp]"
+msgstr "[|udp]"
+
+msgid "UDP, length "
+msgstr "UDP, length "
+
+msgid "echo request, id "
+msgstr "echo request, id "
+
+msgid "echo reply, id "
+msgstr "echo reply, id "
+
+msgid "udp"
+msgstr "udp"
+
+msgid "tcp"
+msgstr "tcp"
+
+msgid " port "
+msgstr " port "
+
+msgid " unreachable"
+msgstr " unreachable"
+
+msgid " unreachable - need to frag (mtu "
+msgstr " unreachable - need to frag (mtu "
+
+msgid "host "
+msgstr "host "
+
+msgid "unreachable, code "
+msgstr "unreachable, code "
+
+msgid "redirect "
+msgstr "redirect "
+
+msgid " to host "
+msgstr " to host "
+
+msgid "ip reassembly time exceeded"
+msgstr "ip reassembly time exceeded"
+
+msgid "time exceeded in-transit"
+msgstr "time exceeded in-transit"
+
+msgid "type "
+msgstr "type "
+
+msgid "router solicitation"
+msgstr "router solicitation"
+
+msgid "router advertisement"
+msgstr "router advertisement"
+
+msgid "neighbor solicitation, who has "
+msgstr "neighbor solicitation, who has "
+
+msgid "neighbor advertisement, tgt is "
+msgstr "neighbor advertisement, tgt is "
+
+msgid "multicast listener report v2"
+msgstr "multicast listener report v2"
+
+msgid "multicast listener report"
+msgstr "multicast listener report"
+
+msgid "destination unreachable"
+msgstr "destination unreachable"
+
+msgid "packet too big, mtu "
+msgstr "packet too big, mtu "
+
+msgid "type-"
+msgstr "type-"
+
+msgid "Request who-has "
+msgstr "Request who-has "
+
+msgid " tell "
+msgstr " tell "
+
+msgid "Reply "
+msgstr "Reply "
+
+msgid "igmp"
+msgstr "igmp"
+
+msgid "unknown"
+msgstr "unknown"
+
+msgid "(tos "
+msgstr "(tos "
+
+msgid ", ttl "
+msgstr ", ttl "
+
+msgid ", offset "
+msgstr ", offset "
+
+msgid ", flags [DF], proto "
+msgstr ", flags [DF], proto "
+
+msgid ", flags [+], proto "
+msgstr ", flags [+], proto "
+
+msgid ", flags [none], proto "
+msgstr ", flags [none], proto "
+
+msgid "), length "
+msgstr "), length "
+
+msgid "(hlim "
+msgstr "(hlim "
+
+msgid ", next-header "
+msgstr ", next-header "
+
+msgid ") payload length: "
+msgstr ") payload length: "
+
+msgid "ip-proto-"
+msgstr "ip-proto-"
+
+msgid "Schreibfehler (Datenträger voll?)"
+msgstr "write error (disk full?)"
+
+msgid ", ethertype IPv4 (0x0800)"
+msgstr ", ethertype IPv4 (0x0800)"
+
+msgid ", ethertype ARP (0x0806)"
+msgstr ", ethertype ARP (0x0806)"
+
+msgid ", ethertype IPv6 (0x86dd)"
+msgstr ", ethertype IPv6 (0x86dd)"
+
+msgid ", ethertype "
+msgstr ", ethertype "
+
+msgid ", ethertype 0x"
+msgstr ", ethertype 0x"
+
+msgid "keine pcap-Datei"
+msgstr "not a pcap file"
+
+msgid "nur Ethernet-Mitschnitte"
+msgstr "Ethernet captures only"
+
+msgid "Datei endet mitten in einem Paket"
+msgstr "file ends within a packet"
+
+msgid "kein Netz (TCPIP.SYS fehlt)"
+msgstr "no net (TCPIP.SYS missing)"
+
+msgid "es läuft schon ein Mitschnitt"
+msgstr "a capture already runs"
+
+msgid "kein Mitschnitt möglich"
+msgstr "capture not possible"
+
+msgid "TCPDUMP: Mitschnitt läuft, Ende mit Strg+C\r\n"
+msgstr "TCPDUMP: capturing, stop with Ctrl+C\r\n"
+
+msgid "der Mitschnitt ist abgebrochen"
+msgstr "the capture was aborted"
+
+msgid " Pakete aufgezeichnet, "
+msgstr " packets captured, "
+
+msgid " gesehen, "
+msgstr " seen, "
+
+msgid " verloren\r\n"
+msgstr " dropped\r\n"
+
+msgid ""
+"Zeigt den Netzverkehr dieses Rechners (wie tcpdump).\r\n"
+"\r\n"
+"TCPDUMP [-i Karte] [-c n] [-w Datei | -r Datei] [Schalter] [Filter]\r\n"
+"\r\n"
+"  -D  Karten auflisten           -i  nur diese Karte (0, 1 ..., lo)\r\n"
+"  -c  nach n Paketen aufhören    -s  nur n Byte je Paket\r\n"
+"  -w  als pcap-Datei speichern   -r  pcap-Datei anzeigen\r\n"
+"  -v  ausführlicher              -q  kürzer         -e  MAC-Adressen\r\n"
+"  -x  Inhalt als Hex             -X  Hex und Text   -A  Text\r\n"
+"  -t  ohne Zeit, -tt Sekunden seit 1970, -ttt Abstand, -tttt mit Datum\r\n"
+"  -p  nur Pakete an diesen Rechner   -l  jede Zeile sofort ausgeben\r\n"
+"\r\n"
+"Filter: host, net, port, portrange, src, dst, ether host, ip, ip6, arp,\r\n"
+"  tcp, udp, icmp, icmp6, broadcast, multicast, less, greater,\r\n"
+"  verknüpft mit and, or, not und Klammern\r\n"
+"\r\n"
+"Beispiele: TCPDUMP -c 20 port 53\r\n"
+"           TCPDUMP -w NETZ.CAP host 192.168.1.5 and not port 22\r\n"
+msgstr ""
+"Shows the network traffic of this computer (tcpdump).\r\n"
+"\r\n"
+"TCPDUMP [-i card] [-c n] [-w file | -r file] [switches] [filter]\r\n"
+"\r\n"
+"  -D  list cards                 -i  only this card (0, 1 ..., lo)\r\n"
+"  -c  stop after n packets       -s  only n bytes per packet\r\n"
+"  -w  save as pcap file          -r  show pcap file\r\n"
+"  -v  more details               -q  shorter        -e  MAC addresses\r\n"
+"  -x  contents in hex            -X  hex and text   -A  text\r\n"
+"  -t  no time, -tt seconds since 1970, -ttt delta, -tttt with date\r\n"
+"  -p  only packets to this computer  -l  print each line at once\r\n"
+"\r\n"
+"Filter: host, net, port, portrange, src, dst, ether host, ip, ip6, arp,\r\n"
+"  tcp, udp, icmp, icmp6, broadcast, multicast, less, greater,\r\n"
+"  combined with and, or, not, parentheses\r\n"
+"\r\n"
+"Examples:  TCPDUMP -c 20 port 53\r\n"
+"           TCPDUMP -w NET.CAP host 192.168.1.5 and not port 22\r\n"
+
+msgid "i:nc:w:r:vexXAs:pqDtlSUN"
+msgstr "i:nc:w:r:vexXAs:pqDtlSUN"
+
+msgid "any"
+msgstr "any"
+
+msgid "im Filter nicht verstanden: "
+msgstr "bad word in filter: "
+
+msgid "kann nicht angelegt werden: "
+msgstr "cannot create: "
