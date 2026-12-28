@@ -1983,6 +1983,14 @@ Schreiben etwas verloren, erfährt es das Programm (`kernel/werr.c`,
 `DH_BLKSYNC` BX = 2, `drivers/scsisync.h`, COPY/XCOPY/MOVE/FM/WINFILE).
 Fehlerbehebung für Datenverlust; der Cache von 5.x verwirft ebenso
 (`bc_wb`). `docs/KERNEL.md` „Schreibfehler“ auf `main`.
+(304) offen – Nachprüfung dazu (main 824b1dd8), nur zusammen mit (303):
+Zähler mit Bit „gelesen“ und `wbad` 2 in `kernel/werr.c`, COPY mit
+Platzhaltern, CHKDSK trägt „sauber“ erst nach `all_written` ein
+(`U*.EXE`), VIOBLK 30 s, HPFS-Bezeichnung im CHKDSK.
+(305) offen – Word speichert nicht auf eine leere Diskette (main 824b1dd8,
+gui/krnl.c `no_dir`, nur GUI, ohne (303) übernehmbar): INT 21h 4300h/4Eh
+auf einen leeren Stamm melden 3 statt 2/18. Fehlerbehebung, steckt auch
+auf `5.x`.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
