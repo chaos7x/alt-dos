@@ -634,6 +634,9 @@ void  zl_back(struct wnd FAR *w);               /* Kind: hinten           */
 void  zl_after(struct wnd FAR *w, struct wnd FAR *a);   /* hinter a       */
 int   track_on(HWND h);                       /* Maus/Tasten als MT_* an h */
 int   track_busy(void);
+void  menu_again(HWND h, short bar);
+void  menu_ncdbl(HWND h, DWORD lp);
+extern BYTE ldbl;                       /* user.c: letzter Druck = Doppelklick */
 void  track_off(void);
 extern BYTE mbtn;                       /* user.c: gedrueckte Maustasten */
 WORD  menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mouse);

@@ -187,16 +187,37 @@ static WNDPROC sub(HWND h, FARPROC p)
 #pragma aux regcall "^" __parm [__ax] [__bx] [__cx] [__dx] __value [__ax] __modify []
 void __far mouse_event(UINT ax, UINT bx, UINT cx, UINT dx);
 #pragma aux (regcall) mouse_event
+void __far keybd_event(UINT ax, UINT bx);
+#pragma aux (regcall) keybd_event
 static HWND mdi_cl, mdi_k[2];
 static WNDPROC old_m;
 static int mdi_n, mdi_kid, mdi_task;
 static HTASK my_task;
+static int mdi_log;                     /* t_mdidbl: Befehle notieren    */
+static void mdi_note(char c, UINT m, WPARAM w)
+{
+    char b[24];
+    if (mdi_log == 2) {                 /* t_eigdbl                      */
+        if (m == 0x00A3 && w == HTMENU)
+            add(" NC");                 /* WM_NCLBUTTONDBLCLK            */
+        return;
+    }
+    if (!mdi_log || (m != WM_COMMAND && m != WM_SYSCOMMAND && m != WM_CLOSE))
+        return;
+    if (m == WM_SYSCOMMAND && (w & 0xFFF0) == 0xF090)   /* SC_MOUSEMENU  */
+        return;
+    wsprintf(b, " %c:%s(%X)", c, m == WM_COMMAND ? (LPSTR)"COMMAND" :
+             m == WM_CLOSE ? (LPSTR)"CLOSE" : (LPSTR)"SYSCOMMAND", w);
+    add(b);
+}
 LRESULT CALLBACK __export FrameProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
+    mdi_note('F', m, w);
     return DefFrameProc(h, mdi_cl, m, w, l);
 }
 LRESULT CALLBACK __export KidProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
+    mdi_note('K', m, w);
     return DefMDIChildProc(h, m, w, l);
 }
 LRESULT CALLBACK __export SubM(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -336,6 +357,114 @@ static void mmenu(LPCSTR key, HMENU mb)
     lg_hex(nm, GetMenuState(mb, n - 1, MF_BYPOSITION));
 }
 
+/* Doppelklick auf das Systemfeld eines MDI-Kindes schliesst das Kind,
+   auch wenn es maximiert ist und das Feld in der Menueleiste des Rahmens
+   sitzt (Word 6). ms = Pause zwischen den Klicks: 0 = der zweite liegt
+   schon in der Schlange, bevor das Menue offen ist */
+static UINT dbl_n;
+void CALLBACK __export DblTimer(HWND h, UINT m, UINT id, DWORD t)
+{
+    static const UINT ev[4] = { 0x0004, 0x0002, 0x0004, 0 };
+    if (dbl_n < 3)
+        mouse_event(ev[dbl_n], 0, 0, 0);
+    else if (dbl_n == 14 || dbl_n == 16) {   /* noch offen: Esc    */
+        keybd_event(0x1B, 0x01);
+        keybd_event(0x801B, 0x01);
+    }
+    dbl_n++;
+}
+static void t_mdidbl(HINSTANCE hi, LPCSTR key, HWND f, HWND c, int max, UINT ms)
+{
+    MDICREATESTRUCT mc;
+    HWND k;
+    RECT r;
+    DWORD t0;
+    UINT id;
+    char nm[40];
+    mc.szClass = "R_MdiK";
+    mc.szTitle = "KD";
+    mc.hOwner = hi;
+    mc.x = 10; mc.y = 10; mc.cx = 150; mc.cy = 100;
+    mc.style = max ? WS_MAXIMIZE : 0; mc.lParam = 0;
+    k = (HWND)SendMessage(c, WM_MDICREATE, 0, (LPARAM)(LPSTR)&mc);
+    SetActiveWindow(f);
+    pump();
+    GetWindowRect(max ? f : k, &r);
+    r.left += GetSystemMetrics(SM_CXFRAME) + 8;
+    r.top += GetSystemMetrics(SM_CYFRAME) + 8;
+    if (max)
+        r.top += GetSystemMetrics(SM_CYCAPTION);
+    nseq = 0; seq[0] = 0; mdi_log = 1;
+    SetCursorPos(r.left, r.top);
+    mouse_event(0x0002, 0, 0, 0);
+    if (!ms) {
+        mouse_event(0x0004, 0, 0, 0);
+        mouse_event(0x0002, 0, 0, 0);
+        mouse_event(0x0004, 0, 0, 0);
+    }
+    dbl_n = ms ? 0 : 4;
+    id = SetTimer(0, 0, ms ? ms : 60, (TIMERPROC)MakeProcInstance((FARPROC)DblTimer, hi));
+    t0 = GetTickCount();
+    while (dbl_n < 18 && GetTickCount() - t0 < 12000)
+        pump();
+    KillTimer(0, id);
+    mdi_log = 0;
+    wsprintf(nm, "MDI5.%s.Folge", key);
+    lg_raw(nm, seq[0] ? seq + 1 : "-");
+    wsprintf(nm, "MDI5.%s.Kind.weg", key);
+    lg_yes(nm, !IsWindow(k));
+    wsprintf(nm, "MDI5.%s.Rahmen.da", key);
+    lg_yes(nm, IsWindow(f));
+    if (IsWindow(k))
+        SendMessage(c, WM_MDIDESTROY, (WPARAM)k, 0);
+    pump();
+}
+
+/* Dasselbe mit eigenem Klappmenue als Bild in der Leiste, ohne MDI-Client
+   (so baut es Word 6): der zweite Klick kommt als WM_NCLBUTTONDBLCLK mit
+   HTMENU beim Fenster an, darauf schliesst Word sein Dokument */
+static void t_eigdbl(HINSTANCE hi, LPCSTR key, UINT ms)
+{
+    HMENU mb = CreateMenu(), p = CreatePopupMenu();
+    HWND f, sv = mdi_cl;
+    RECT r;
+    UINT id;
+    DWORD t0;
+    char nm[40];
+    AppendMenu(p, MF_STRING, 0xF120, "&Wiederherstellen");
+    AppendMenu(p, MF_STRING, 0xF060, "S&chlie\xDF" "en");
+    AppendMenu(mb, MF_POPUP | MF_BITMAP, (UINT)p, (LPCSTR)1L);
+    AppendMenu(mb, MF_STRING, 10, "&Datei");
+    mdi_cl = 0;
+    f = CreateWindow("R_MdiF", "EIG", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                     20, 20, 420, 300, 0, mb, hi, NULL);
+    SetActiveWindow(f);
+    pump();
+    GetWindowRect(f, &r);
+    nseq = 0; seq[0] = 0; mdi_log = 2;
+    SetCursorPos(r.left + GetSystemMetrics(SM_CXFRAME) + 8,
+                 r.top + GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CYCAPTION) + 8);
+    mouse_event(0x0002, 0, 0, 0);
+    dbl_n = 0;
+    id = SetTimer(0, 0, ms, (TIMERPROC)MakeProcInstance((FARPROC)DblTimer, hi));
+    t0 = GetTickCount();
+    while (dbl_n < 18 && GetTickCount() - t0 < 14000)
+        pump();
+    KillTimer(0, id);
+    mdi_log = 0;
+    wsprintf(nm, "MDI6.%s.Doppelklick", key);
+    {
+        int i, n = 0;
+        for (i = 0; seq[i]; i++)
+            if (seq[i] == 'N' && seq[i + 1] == 'C')
+                n++;
+        lg_num(nm, n);
+    }
+    DestroyWindow(f);
+    mdi_cl = sv;
+    pump();
+}
+
 static void t_mdimax(HINSTANCE hi)
 {
     CLIENTCREATESTRUCT cc;
@@ -441,6 +570,14 @@ static void t_mdimax(HINSTANCE hi)
     mmenu("zerstoert", mb);
     GetWindowText(f, tb, sizeof(tb));
     lg_str("MDI3.zerstoert.Rahmentitel", tb);
+    t_mdidbl(hi, "normal", f, c3, 0, 100);
+    t_mdidbl(hi, "max", f, c3, 1, 100);
+    t_mdidbl(hi, "normal.schnell", f, c3, 0, 0);
+    t_mdidbl(hi, "max.schnell", f, c3, 1, 0);
+    t_mdidbl(hi, "normal.langsam", f, c3, 0, 700);
+    t_mdidbl(hi, "max.langsam", f, c3, 1, 700);
+    t_eigdbl(hi, "eigenes", 100);
+    t_eigdbl(hi, "eigenes.langsam", 700);
     DestroyWindow(c3);
     /* MDIS_ALLCHILDSTYLES: Stil unveraendert, ohne WS_VISIBLE unsichtbar */
     c3 = CreateWindow("MDICLIENT", NULL, WS_CHILD | WS_CLIPCHILDREN | WS_VISIBLE |

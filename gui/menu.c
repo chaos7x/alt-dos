@@ -944,6 +944,51 @@ int menu_input_key(WORD k)
     return 1;
 }
 
+/* Der zweite Klick eines schnellen Doppelklicks lag schon in der Schlange,
+   bevor das Menue offen war (langsamer Rechner): gilt wie ein Klick auf
+   den offenen Titel (bar) bzw. aufs Systemfeld (-1) */
+static BYTE __far mt_again;
+void menu_again(HWND h, short bar)
+{
+    if (mt_on && h == mt_h && bar == mt_cur)
+        mt_again = 1;
+}
+
+/* Klick auf den offenen Eintrag k der Leiste: Ist er ein Bild mit Klapp-
+   menue (Systemfeld eines maximierten MDI-Kindes) und der Klick der zweite
+   eines Doppelklicks, bekommt das Fenster danach wie unter Windows 3.1
+   WM_NCLBUTTONDBLCLK mit HTMENU. Word 6 baut das Menue selbst und schliesst
+   sein Dokument darauf; sonst macht es menu_ncdbl (R_MSG MDI5, MDI6).
+   -> lParam (Punkt im Eintrag), 0 = nicht */
+static DWORD bar_dbl(struct wnd FAR *w, short k)
+{
+    struct menu FAR *m = mptr(w->menu);
+    RECT r;
+    short x0;
+    if (!ldbl || !m || k < 0 || k >= m->n ||
+        (m->it[k].flags & (MF_POPUP | MF_BITMAP)) != (MF_POPUP | MF_BITMAP))
+        return 0;
+    menu_bar_rect(w, &r);
+    bar_item(w, k, &x0);
+    return MAKELONG(x0 + 4, r.top + 4);
+}
+/* DefWindowProc dazu: gehoert das Klappmenue einem MDI-Kind, WM_SYSCOMMAND
+   SC_CLOSE geradewegs dorthin */
+void menu_ncdbl(HWND h, DWORD lp)
+{
+    struct wnd FAR *w = wptr(h);
+    struct menu FAR *m = w ? mptr(w->menu) : 0;
+    short k = m ? menu_bar_hit(w, LOWORD(lp), HIWORD(lp)) : -1;
+    WORD i;
+    if (k < 0 || k >= m->n || !(m->it[k].flags & MF_POPUP))
+        return;
+    for (i = 0; i < ww_top; i++)
+        if (ww[i].used && (ww[i].style & 0x40000000UL) && ww[i].sysm == m->it[k].id) {
+            send_msg(HW(i), 0x0112, 0xF060, 0);
+            return;
+        }
+}
+
 /* Verfolgen im Task des Fensters; bar = Eintrag zum Aufklappen, -1 nur
    die Leiste (F10/Alt); -> 0 */
 void menu_track(HWND h, short bar, int bykey)
@@ -954,6 +999,7 @@ void menu_track(HWND h, short bar, int bykey)
     WORD cmd = 0, gen;
     BYTE lbtn = bykey ? 0 : 1, moved = 0, idle = 0;
     int lk;
+    DWORD dbl = 0;                      /* Doppelklick aufs Systemfeld    */
     if (!w || !(m = mptr(w->menu)) || mt_on)
         return;
     send_msg(h, WM_INITMENU, w->menu, 0);
@@ -962,6 +1008,7 @@ void menu_track(HWND h, short bar, int bykey)
     mt_ms = !bykey;
     mt_sys = 0;
     mt_cur = bar < 0 ? 0 : bar;
+    mt_again = 0;
     gen = ++mt_gen;
     bar_told = 0;
     if (bar >= 0)
@@ -1006,7 +1053,8 @@ void menu_track(HWND h, short bar, int bykey)
                                                    offen: der erste Klick
                                                    laesst es offen */
                 } else if (dn & 1) {            /* Klick auf offenen     */
-                    if (!moved)
+                    dbl = bar_dbl(w, k);
+                    if (!moved || dbl)
                         break;
                     moved = 0;
                 }
@@ -1085,6 +1133,10 @@ void menu_track(HWND h, short bar, int bykey)
             continue;
         }
         DispatchMessage(&msg);
+        if (mt_again && gen == mt_gen && wptr(h)) {
+            dbl = bar_dbl(w, mt_cur);
+            break;
+        }
     }
     if (gen == mt_gen) {                /* sonst schon menu_abort         */
         pop_close();
@@ -1093,6 +1145,8 @@ void menu_track(HWND h, short bar, int bykey)
     }
     if (!mt_on)
         msel(h, 0, 0);
+    if (dbl)                            /* WM_NCLBUTTONDBLCLK, HTMENU     */
+        post_msg(h, 0x00A3, 5, dbl);
     if (wptr(h))
         wptr(h)->need_ncpaint = 1, wptr(h)->ncsub = 0, pend_any = 1;
     if (cmd && wptr(h)) {
@@ -1188,6 +1242,7 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
     mt_ms = mouse != 0;
     mt_sys = !(mouse & MP_TRACK);
     mt_cur = -1;
+    mt_again = 0;
     gen = ++mt_gen;
     if (!mouse)
         pop_move(1);
@@ -1239,6 +1294,10 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
             continue;
         }
         DispatchMessage(&msg);
+        if (mt_again && gen == mt_gen && box) {
+            cmd = 0xFFFF;
+            break;
+        }
     }
     if (gen == mt_gen) {                /* sonst schon menu_abort         */
         pop_close();

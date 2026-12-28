@@ -2033,6 +2033,10 @@ auf (main 2276df26, apps/task_attrib.c gleich).
 das Symbol, nicht die unsichtbaren Kinder darunter (Word 6: Doppelklick
 stellt wieder her); Rechtsklick aufs Symbol öffnet das Systemmenü
 (main 9cd64cea, gui/user.c `child_at`, `sys_menu` gleich).
+(314) erledigt 28.12.2026 (5.8) – Doppelklick auf das Systemfeld eines
+maximierten MDI-Kindes in der Menüleiste schließt es (Word 6): der Rahmen
+bekommt WM_NCLBUTTONDBLCLK mit HTMENU (main 360d36db, gui/menu.c `bar_dbl`,
+`menu_ncdbl`, `menu_again` gleich; R_MSG MDI5/MDI6 wie Windows 3.11).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

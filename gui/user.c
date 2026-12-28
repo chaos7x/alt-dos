@@ -2256,6 +2256,7 @@ static DWORD last_click;                /* Zeit des Klicks (Eintreffen)  */
 static HWND last_click_h;
 static POINT last_click_pt;
 static DWORD ldown_t;                   /* Zeit des letzten Druecks links */
+BYTE ldbl;                              /* er kam als Doppelklick (menu.c) */
 static WORD dbl_t = 50;                 /* Doppelklick in Takten (10 ms) */
 BYTE mswap;                             /* SwapMouseButton               */
 static BYTE keystate[256];
@@ -2729,8 +2730,11 @@ void mouse_event(short x, short y, BYTE btn)
         btn = (btn & ~3) | ((btn & 1) << 1) | ((btn & 2) >> 1);
     down = btn & ~mbtn; up = mbtn & ~btn;
     mpress |= down;
-    if (down & 1)                               /* Systemfeld: Doppelklick */
-        ldown_t = mev_t ? mev_t : ticks();      /* (sys_menu)             */
+    if (down & 1) {                             /* Systemfeld: Doppelklick */
+        DWORD now = mev_t ? mev_t : ticks();    /* (sys_menu, menu_track) */
+        ldbl = now - ldown_t < dbl_t;
+        ldown_t = now;
+    }
     if (down && moddn)                          /* Umschalt/Strg los?    */
         mod_sync(focus ? focus : active, kb_shift(0));
     mpos.x = x; mpos.y = y;
@@ -4721,7 +4725,6 @@ static void sys_menu(HWND h, int mouse)
     WORD c;
     short b, x, y, mdi;
     RECT box;
-    DWORD t0 = last_click;
     if (!w || !(w->style & WS_SYSMENU))
         return;
     b = wnd_border(w);
@@ -4751,7 +4754,7 @@ static void sys_menu(HWND h, int mouse)
     if (m != w->sysm)
         DestroyMenu(m);
     if (c == 0xFFFF)                            /* zweiter Klick aufs Feld */
-        c = (ldown_t - t0 < dbl_t && !(w->style & WS_MINIMIZE)) ? SC_CLOSE : 0;
+        c = (ldbl && !(w->style & WS_MINIMIZE)) ? SC_CLOSE : 0;
     if (c && wptr(h))
         send_msg(h, WM_SYSCOMMAND, c, 0);
 }
@@ -4940,6 +4943,10 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         if ((w->style & WS_CHILD) && w->parent && send_msg(w->parent, WM_SETCURSOR, wp, lp))
             return 1;
         return def_cursor(wp, (short)LOWORD(lp));
+    case 0x00A3:                                /* WM_NCLBUTTONDBLCLK    */
+        if (wp == HTMENU)
+            menu_ncdbl(h, lp);
+        return 0;
     case WM_SYSCOMMAND:
         if (w->style & WS_DISABLED)             /* gesperrt: nichts tun  */
             return 0;                           /* (win16test window.c)  */
@@ -4963,7 +4970,10 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             desk_saver();
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
-            if (ht == HTSYSMENU || ht == HTCAPTION)     /* Titel: rechte Taste */
+            if (track_busy())           /* zweiter Klick kam vor dem Menue */
+                menu_again(h, ht == HTSYSMENU ? -1 : ht != HTMENU ? -2 :
+                           menu_bar_hit(w, LOWORD(lp), HIWORD(lp)));
+            else if (ht == HTSYSMENU || ht == HTCAPTION)     /* Titel: rechte Taste */
                 sys_menu(h, ht == HTSYSMENU ? 1 : 0x4002);
             else
                 menu_track(h, menu_bar_hit(w, LOWORD(lp), HIWORD(lp)), 0);
