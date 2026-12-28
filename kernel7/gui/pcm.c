@@ -135,6 +135,50 @@ void pcm_stop(struct pcm *p)
     job_wait(&p->j);
 }
 
+/* --- Aufnahme ------------------------------------------------------------------ */
+
+static void take(void *who)
+{
+    struct pcmrec *p = who;
+    int32_t r;
+    while ((r = nk5(NK_READ, NK_U(p->in), NK_U(p->room), BUF, NK_POS, NK_POS)) > 0)
+        if (!p->sink(p->who, p->room, (uint32_t)r))
+            break;
+    p->bad = r < 0;
+    nk1(NK_CLOSE, p->in);
+    p->in = -1;
+    p->busy = 0;
+}
+int rec_start(struct pcmrec *p, const struct nk_sndfmt *f,
+              int (*sink)(void *, const uint8_t *, uint32_t), void *who)
+{
+    int32_t r, h;
+    job_wait(&p->j);
+    h = nk2(NK_CREATE, NKO_SOUND, NKSO_REC);
+    if (h < 0)
+        return h;
+    r = p->room || (p->room = GuiAlloc(BUF)) ? nk3(NK_SOUND, h, NKS_FORMAT, f) : NK_E_NOMEM;
+    if (!r) {
+        p->sink = sink;
+        p->who = who;
+        p->in = h;
+        p->bad = 0;
+        p->busy = 1;
+        if (job_start(&p->j, take, p))
+            return 0;
+        p->busy = 0;
+        r = NK_E_NOMEM;
+    }
+    nk1(NK_CLOSE, h);
+    return r;
+}
+void rec_stop(struct pcmrec *p)
+{
+    if (p->busy)
+        nk2(NK_SOUND, p->in, NKS_STOP); /* der Thread holt noch den Rest */
+    job_wait(&p->j);
+}
+
 /* --- WAV ----------------------------------------------------------------------- */
 
 int file_at(int32_t h, uint32_t at, void *p, uint32_t n)

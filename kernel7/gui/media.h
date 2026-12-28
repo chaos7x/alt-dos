@@ -3,37 +3,7 @@
 #ifndef MEDIA_H
 #define MEDIA_H
 #include "gi.h"
-#include "../prog/nk.h"
-
-/* Eine Arbeit nebenher, in einem eigenen Thread. fn haelt sich an die native API: es
- * kennt weder Fenster noch die Sperre der Bibliothek */
-struct job {
-    void (*fn)(void *who);
-    void *who;
-    uint8_t *stack;
-    int32_t wake, done;                 /* Ereignisse; done bleibt gesetzt */
-    uint8_t made;
-    volatile uint8_t stop;
-};
-int  job_start(struct job *j, void (*fn)(void *), void *who);
-void job_ask(struct job *j);            /* aufhoeren: stop, wake */
-void job_wait(struct job *j);
-
-/* Werte einer Datei (oder woher auch immer) spielen */
-struct pcm {
-    struct job j;
-    uint32_t (*fill)(void *who, uint8_t *b, uint32_t n);        /* 0 = zu Ende */
-    void *who;
-    uint8_t *room;
-    volatile int32_t out;               /* -1 = zu */
-    volatile uint32_t put;              /* Byte an den Kernel */
-    uint32_t bps, last;
-    volatile uint8_t busy;
-};
-int  pcm_open(struct pcm *p, const struct nk_sndfmt *f);        /* 0 oder NK_E_* */
-int  pcm_start(struct pcm *p, uint32_t (*fill)(void *, uint8_t *, uint32_t), void *who);
-uint32_t pcm_heard(struct pcm *p);      /* Byte, die zu hoeren waren */
-void pcm_stop(struct pcm *p);
+#include "pcm.h"
 
 struct wav { int32_t file; uint32_t from, len, at; struct nk_sndfmt f; uint8_t loop; };
 uint32_t wav_fill(void *w, uint8_t *b, uint32_t n);     /* fuer pcm_start */
@@ -76,13 +46,16 @@ HWND av_window(void);
 #define MCIERR_FILE_NOT_FOUND       0x113
 #define MCIERR_DEVICE_NOT_READY     0x114
 #define MCIERR_EXTENSION_NOT_FOUND  0x119
+#define MCIERR_FILE_NOT_SAVED       0x11E
 #define MCIERR_OUTOFRANGE           0x11A
 #define MCIERR_DUPLICATE_ALIAS      0x121
 #define MCIERR_MISSING_DEVICE_NAME  0x124
 #define MCIERR_BAD_TIME_FORMAT      0x125
 #define MCIERR_INVALID_FILE         0x128
 #define MCIERR_DEVICE_NOT_INSTALLED 0x132
+#define MCIERR_WAVE_INPUTSINUSE     0x142
 #define MCIERR_WAVE_OUTPUTSUNSUITABLE 0x146
+#define MCIERR_WAVE_INPUTSUNSUITABLE 0x148
 #define MCIERR_SEQ_PORT_INUSE       0x150
 #define MCIERR_SEQ_PORT_NONEXISTENT 0x152
 #define MCIERR_AVI_NOCODEC          0x201

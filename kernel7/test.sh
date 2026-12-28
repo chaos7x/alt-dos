@@ -214,6 +214,13 @@ py "Ton: ES1370"                        soundtest.py $T/b -karte=es1370
 py "Ton: HD Audio, UEFI"                soundtest.py $T/b -karte=ich9 -uefi -m 128
 py "Ton: AdLib, 486"                    soundtest.py $T/b -karte=adlib -cpu 486 -m 4
 py "Ton: keine Karte"                   soundtest.py $T/b -karte=keine
+if command -v pulseaudio pacat > /dev/null; then
+py "Aufnahme: AC'97, 486, 4 MB"         rectest.py $T/b -karte=ac97 -cpu 486 -m 4
+py "Aufnahme: ES1370"                   rectest.py $T/b -karte=es1370
+py "Aufnahme: HD Audio, UEFI"           rectest.py $T/b -karte=hda -uefi -m 128
+py "Klangrecorder, 486, 4 MB"           recui.py $T/b -maus=usb -cpu 486 -m 4
+py "Klangrecorder, UEFI"                recui.py $T/b -maus=tablett -uefi -m 128 -karte=AC97
+else echo "Aufnahme: uebersprungen, braucht pulseaudio und pulseaudio-utils"; fi
 py "Klaenge der Oberflaeche, 486, 4 MB" soundui.py $T/b -maus=usb -cpu 486 -m 4 -karte=sb16
 py "Klaenge der Oberflaeche, UEFI"     soundui.py $T/b -maus=tablett -uefi -m 128
 py "Medienwiedergabe, 486, 4 MB"        mediatest.py $T/b -maus=usb -cpu 486 -m 4

@@ -11,6 +11,8 @@
  *   nam, bm; ich_reset, dann bis zu einer Sekunde auf ich_ready warten; ich_init
  *   Start:     mem/lphys (256 Byte, auf 8), phys, seg, nseg, rate, ich_start
  *   Interrupt: ich_irq != 0: ein Abschnitt ist fertig
+ *   Aufnahme:  rphys, rseg, rrate, ich_recstart, ich_recpos; dieselbe Liste, zweite
+ *              Haelfte (mem hat dafuer 512 Byte)
  */
 #ifndef AC97_H
 #define AC97_H
@@ -24,15 +26,19 @@ struct ich {
     uint32_t phys;                      /* Ring aus nseg Stuecken (Zwei-  */
     uint16_t seg, nseg;                 /* erpotenz bis 32) zu seg Byte   */
     uint16_t rate;                      /* 16 Bit stereo                  */
+    uint32_t rphys;                     /* Aufnahme: ebenso, nseg gilt fuer beide */
+    uint16_t rseg, rrate;
+    uint8_t  full;
     /* Ergebnisse */
     uint8_t  vra;                       /* jede Rate, sonst nur 48000     */
 };
 
 /* Codec */
 enum { AC_RESET = 0, AC_MASTER = 2, AC_PCM = 0x18, AC_EXTID = 0x28, AC_EXT = 0x2A,
-       AC_RATE = 0x2C };
-/* Busmaster, Wiedergabe */
-enum { IC_LIST = 0x10, IC_CIV = 0x14, IC_LVI, IC_SR, IC_CR = 0x1B, IC_GC = 0x2C, IC_GS = 0x30 };
+       AC_RATE = 0x2C, AC_MIC = 0x0E, AC_RECSEL = 0x1A, AC_RECGAIN = 0x1C, AC_RECRATE = 0x32 };
+/* Busmaster: Kanal (Aufnahme, Wiedergabe) + Register; Gemeinsames */
+enum { IC_IN = 0, IC_OUT = 0x10, IC_LIST = 0, IC_CIV = 4, IC_LVI, IC_SR, IC_CR = 0x0B,
+       IC_GC = 0x2C, IC_GS = 0x30 };
 
 static void ich_reset(struct ich *c)
 {
@@ -50,54 +56,86 @@ static void ich_init(struct ich *c)
     hw_wr16(c->nam, AC_RESET, 0);
     hw_wr16(c->nam, AC_MASTER, 0);
     hw_wr16(c->nam, AC_PCM, 0x0808);    /* 0 dB                           */
+    hw_wr16(c->nam, AC_MIC, 0x8008);    /* nicht mithoeren                */
     c->vra = hw_rd16(c->nam, AC_EXTID) & 1;
     if (c->vra)
         hw_wr16(c->nam, AC_EXT, hw_rd16(c->nam, AC_EXT) | 1);
 }
 
-static void ich_stop(struct ich *c)
+static void ich_halt(struct ich *c, uint8_t ch)
 {
-    hw_wr8(c->bm, IC_CR, 0);
-    hw_wr8(c->bm, IC_CR, 2);            /* Register zuruecksetzen         */
-    hw_wr16(c->bm, IC_SR, 0x1C);
+    hw_wr8(c->bm, ch + IC_CR, 0);
+    hw_wr8(c->bm, ch + IC_CR, 2);       /* Register zuruecksetzen         */
+    hw_wr16(c->bm, ch + IC_SR, 0x1C);
 }
 
-static void ich_start(struct ich *c)
+static void ich_go(struct ich *c, uint8_t ch, uint32_t phys, uint16_t seg)
 {
     uint16_t i, k;
-    uint32_t a = c->phys;
-    ich_stop(c);
+    uint8_t at = ch == IC_IN ? 64 : 0;
+    uint32_t a = phys;
+    ich_halt(c, ch);
     for (i = k = 0; i < 32; i++) {
-        c->mem[i * 2] = a;
-        c->mem[i * 2 + 1] = 0x80000000UL | (c->seg >> 1);   /* Werte, Interrupt */
-        a += c->seg;
+        c->mem[at + i * 2] = a;
+        c->mem[at + i * 2 + 1] = 0x80000000UL | (seg >> 1);     /* Werte, Interrupt */
+        a += seg;
         if (++k == c->nseg) {
             k = 0;
-            a = c->phys;
+            a = phys;
         }
     }
+    hw_wr32(c->bm, ch + IC_LIST, c->lphys + at * 4);
+    hw_wr8(c->bm, ch + IC_LVI, 31);
+    hw_wr8(c->bm, ch + IC_CR, 0x19);    /* laufen, Interrupt je Stueck    */
+}
+
+static void ich_stop(struct ich *c) { ich_halt(c, IC_OUT); }
+static void ich_start(struct ich *c)
+{
     if (c->vra)
         hw_wr16(c->nam, AC_RATE, c->rate);
-    hw_wr32(c->bm, IC_LIST, c->lphys);
-    hw_wr8(c->bm, IC_LVI, 31);
-    hw_wr8(c->bm, IC_CR, 0x19);         /* laufen, Interrupt je Stueck    */
+    ich_go(c, IC_OUT, c->phys, c->seg);
 }
 
-/* Nummer des Abschnitts, der gerade zu hoeren ist */
+static void ich_recstop(struct ich *c) { ich_halt(c, IC_IN); }
+static void ich_recstart(struct ich *c)
+{
+    if (c->vra)
+        hw_wr16(c->nam, AC_RECRATE, c->rrate);
+    ich_go(c, IC_IN, c->rphys, c->rseg);
+}
+
+/* Quelle: 0 Mikrofon, 1 Line. full: auch Line ganz auf, fuer QEMU (dort ist 0 stumm) */
+static void ich_source(struct ich *c, uint8_t n)
+{
+    hw_wr16(c->nam, AC_RECSEL, n ? 0x0404 : 0);
+    hw_wr16(c->nam, AC_RECGAIN, n && !c->full ? 0 : 0x0F0F);    /* +22,5 dB */
+}
+
+/* Nummer des Abschnitts, an dem die Karte gerade ist */
 static uint16_t ich_pos(struct ich *c)
 {
-    return hw_rd8(c->bm, IC_CIV) & (c->nseg - 1);
+    return hw_rd8(c->bm, IC_OUT + IC_CIV) & (c->nseg - 1);
+}
+static uint16_t ich_recpos(struct ich *c)
+{
+    return hw_rd8(c->bm, IC_IN + IC_CIV) & (c->nseg - 1);
 }
 
-/* auch ohne Interrupt aufrufen: verlaengert die Liste */
+/* auch ohne Interrupt aufrufen: verlaengert die Listen */
 static uint8_t ich_irq(struct ich *c)
 {
-    uint16_t s = hw_rd16(c->bm, IC_SR);
-    hw_wr8(c->bm, IC_LVI, (hw_rd8(c->bm, IC_CIV) - 1) & 31);
-    if (!(s & 0x1C))
-        return 0;
-    hw_wr16(c->bm, IC_SR, s & 0x1C);
-    return 1;
+    uint8_t ch, r = 0;
+    uint16_t s;
+    for (ch = IC_IN; ch <= IC_OUT; ch += IC_OUT) {
+        s = hw_rd16(c->bm, ch + IC_SR) & 0x1C;
+        hw_wr8(c->bm, ch + IC_LVI, (hw_rd8(c->bm, ch + IC_CIV) - 1) & 31);
+        if (s) {
+            hw_wr16(c->bm, ch + IC_SR, s);
+            r = 1;
+        }
+    }
+    return r;
 }
 
 /* wie sb_mixer. Die Register zaehlen 1,5 dB Daempfung, Bit 15 ist stumm */

@@ -15,6 +15,8 @@
  *   Start:     mem/lphys (256 Byte, auf 128), phys, seg, nseg (hoechstens 16), fmt
  *              (hda_fmt), hda_start
  *   Interrupt: hda_irq != 0: ein Abschnitt ist fertig
+ *   Aufnahme:  nach allen hda_codec: hda_source (0 = gibt es nicht); rphys, rseg, rfmt,
+ *              hda_recstart. mem hat dafuer 512 Byte
  */
 #ifndef HDA_H
 #define HDA_H
@@ -30,13 +32,19 @@ struct hda {
     uint32_t lphys, phys, seg;
     uint8_t  nseg;
     uint16_t fmt;
+    uint32_t rphys, rseg;               /* Aufnahme, wie oben             */
+    uint16_t rfmt;
     /* Ergebnisse */
     uint16_t there;                     /* Codecs, nach hda_up            */
     uint32_t rates;                     /* Bit 5: 44100, Bit 6: 48000     */
     uint8_t  pins;                      /* gefundene Anschluesse          */
+    uint32_t rrates;                    /* der Aufnahme                   */
     /* intern */
     uint16_t sd;                        /* Register des Stroms            */
-    uint8_t  cad, off;
+    uint8_t  cad;
+    uint8_t  in;                        /* Stroeme fuer die Aufnahme      */
+    uint8_t  want;                      /* Ziel von hda_find              */
+    uint8_t  acad, anid;                /* Wandler der Aufnahme           */
     uint8_t  way[HDA_WAY], sel[HDA_WAY], len[HDA_WAY];
     struct { uint8_t cad, nid, max; } amp[HDA_AMPS];    /* Regler         */
     uint8_t  namp;
@@ -86,9 +94,11 @@ static void hda_init(struct hda *c)
 {
     uint8_t in = (uint8_t)(hda_rd16(c, HD_GCAP) >> 8) & 15;     /* erst die Eingaenge */
     c->sd = HD_SD + in * 0x20;
+    c->in = in;
+    c->want = c->anid = 0;
     c->pins = c->namp = 0;
     c->rates = 0x60;
-    hm_wr32(c->reg, HD_INTCTL, 0x80000000UL | 1UL << in);
+    hm_wr32(c->reg, HD_INTCTL, 0x80000000UL | 1UL << in | (in ? 1 : 0));
 }
 
 /* Eingang k von Knoten nid */
@@ -116,7 +126,21 @@ static uint8_t hda_input(struct hda *c, uint8_t nid, uint8_t k)
     return 0;
 }
 
-/* Tiefensuche von way[0] (Anschluss) zu einem Wandler; Laenge des Wegs oder 0 */
+/* Ist Knoten nid (Art t) das Ziel? want 0: ein Wandler; sonst ein Eingang dieser Art,
+   an dem etwas sein kann */
+static uint8_t hda_goal(struct hda *c, uint8_t nid, uint8_t t)
+{
+    uint32_t v;
+    if (!c->want)
+        return t == 0;
+    if (t != 4 || !(hda_par(c, nid, 0x0C) & 0x20))
+        return 0;
+    v = hda_cmd(c, nid, 0xF1C, 0);
+    return (v >> 30) != 1 && ((uint8_t)(v >> 20) & 15) == c->want;
+}
+
+/* Tiefensuche von way[0] (Anschluss, bei der Aufnahme Wandler) zum Ziel; Laenge des
+   Wegs oder 0 */
 static uint8_t hda_find(struct hda *c)
 {
     uint8_t d = 0, t, nid;
@@ -131,7 +155,7 @@ static uint8_t hda_find(struct hda *c)
         }
         nid = hda_input(c, c->way[d], c->sel[d]);
         t = (uint8_t)(hda_par(c, nid, 9) >> 20) & 15;
-        if (nid && t == 0) {                    /* Wandler                */
+        if (nid && hda_goal(c, nid, t)) {
             c->way[d + 1] = nid;
             return d + 2;
         }
@@ -240,39 +264,113 @@ static void hda_tell(struct hda *c, uint8_t cad)
             hda_cmd(c, nid, 0x200, c->fmt);
 }
 
-static void hda_stop(struct hda *c)
+static void hda_halt(struct hda *c, uint16_t sd)
 {
     uint16_t n;
-    hm_wr8(c->reg, c->sd + HS_CTL, 0);
-    for (n = 0; n < 10000 && hm_rd8(c->reg, c->sd + HS_CTL) & 2; n++)
+    hm_wr8(c->reg, sd + HS_CTL, 0);
+    for (n = 0; n < 10000 && hm_rd8(c->reg, sd + HS_CTL) & 2; n++)
         ;
-    hm_wr8(c->reg, c->sd + HS_CTL, 1);          /* zuruecksetzen          */
-    for (n = 0; n < 10000 && !(hm_rd8(c->reg, c->sd + HS_CTL) & 1); n++)
+    hm_wr8(c->reg, sd + HS_CTL, 1);             /* zuruecksetzen          */
+    for (n = 0; n < 10000 && !(hm_rd8(c->reg, sd + HS_CTL) & 1); n++)
         ;
-    hm_wr8(c->reg, c->sd + HS_CTL, 0);
-    for (n = 0; n < 10000 && hm_rd8(c->reg, c->sd + HS_CTL) & 1; n++)
+    hm_wr8(c->reg, sd + HS_CTL, 0);
+    for (n = 0; n < 10000 && hm_rd8(c->reg, sd + HS_CTL) & 1; n++)
         ;
-    hm_wr8(c->reg, c->sd + HS_STS, 0x1C);
+    hm_wr8(c->reg, sd + HS_STS, 0x1C);
+}
+static void hda_stop(struct hda *c) { hda_halt(c, c->sd); }
+static void hda_recstop(struct hda *c) { hda_halt(c, HD_SD); }
+
+/* Strom 1 spielt, Strom 2 nimmt auf */
+static void hda_go(struct hda *c, uint16_t sd, uint32_t a, uint32_t seg, uint16_t fmt)
+{
+    uint8_t i, at = sd == c->sd ? 0 : 64;
+    uint32_t n = 0;
+    hda_halt(c, sd);
+    for (i = 0; i < c->nseg; i++, a += seg, n += seg) {
+        c->mem[at + i * 4] = a;
+        c->mem[at + i * 4 + 1] = 0;
+        c->mem[at + i * 4 + 2] = seg;
+        c->mem[at + i * 4 + 3] = 1;
+    }
+    hm_wr32(c->reg, sd + HS_LIST, c->lphys + at * 4);
+    hm_wr32(c->reg, sd + HS_LISTHI, 0);
+    hm_wr32(c->reg, sd + HS_LEN, n);
+    hm_wr16(c->reg, sd + HS_LVI, c->nseg - 1);
+    hm_wr16(c->reg, sd + HS_FMT, fmt);
+    hm_wr8(c->reg, sd + HS_CTL + 2, at ? 0x20 : 0x10);
+    hm_wr8(c->reg, sd + HS_CTL, 6);             /* laufen, Interrupt je Stueck */
+}
+static void hda_start(struct hda *c) { hda_go(c, c->sd, c->phys, c->seg, c->fmt); }
+static void hda_recstart(struct hda *c)
+{
+    c->cad = c->acad;
+    hda_cmd(c, c->anid, 0x200, c->rfmt);
+    hda_go(c, HD_SD, c->rphys, c->rseg, c->rfmt);
 }
 
-static void hda_start(struct hda *c)
+/* Weg vom Eingang src (0 Mikrofon, 1 Line) zu einem Wandler schalten; 0 = kein solcher
+   Eingang, dann bleibt alles, wie es war */
+static uint8_t hda_source(struct hda *c, uint8_t src)
 {
-    uint8_t i;
-    uint32_t a = c->phys, n = 0;
-    hda_stop(c);
-    for (i = 0; i < c->nseg; i++, a += c->seg, n += c->seg) {
-        c->mem[i * 4] = a;
-        c->mem[i * 4 + 1] = 0;
-        c->mem[i * 4 + 2] = c->seg;
-        c->mem[i * 4 + 3] = 1;
+    uint32_t v, w;
+    uint8_t cad, fg, nid, end, n, i, g, k;
+    if (!c->in)
+        return 0;
+    for (cad = 0; cad < 15; cad++) {
+        if (!(c->there >> cad & 1))
+            continue;
+        c->cad = cad;
+        v = hda_par(c, 0, 4);
+        for (fg = (uint8_t)(v >> 16), end = (uint8_t)(fg + (uint8_t)v); fg < end; fg++)
+            if ((hda_par(c, fg, 5) & 0xFF) == 1)
+                break;
+        if (fg == end)
+            continue;
+        v = hda_par(c, fg, 4);
+        nid = (uint8_t)(v >> 16);
+        for (end = (uint8_t)(nid + (uint8_t)v); nid < end; nid++) {
+            w = hda_par(c, nid, 9);
+            if (((uint8_t)(w >> 20) & 15) != 1 || w & 0x200)    /* nicht digital */
+                continue;
+            c->way[0] = nid;
+            c->want = src ? 8 : 10;
+            n = hda_find(c);
+            c->want = 0;
+            if (!n)
+                continue;
+            for (i = 0; i < n; i++) {
+                if (i + 1 < n) {
+                    if (c->len[i] > 1)
+                        hda_cmd(c, c->way[i], 0x701, c->sel[i]);
+                    hda_amp(c, c->way[i], c->sel[i], 0);
+                }
+                if (i)
+                    hda_amp(c, c->way[i], 0x10, 0);
+            }
+            i = c->way[n - 1];
+            v = hda_par(c, i, 0x0C);            /* Spannung fuers Mikrofon */
+            hda_cmd(c, i, 0x707, 0x20 | (src ? 0 : v & 0x1000 ? 4 : v & 0x200 ? 1 : 0));
+            w = hda_par(c, i, 9);
+            if (w & 2) {                        /* Vorverstaerker: +20 dB  */
+                v = hda_par(c, w & 8 ? i : 1, 0x0D);
+                g = (uint8_t)v & 0x7F;
+                if (!src)
+                    for (k = 0; k < 80 && g < ((uint8_t)(v >> 8) & 0x7F);
+                         k = (uint8_t)(k + ((uint8_t)(v >> 16) & 0x7F) + 1))
+                        g++;
+                hda_cmd(c, i, 0x300, 0x7000 | g);
+            }
+            hda_cmd(c, nid, 0x706, 0x20);       /* Strom 2, ab Kanal 0    */
+            hda_cmd(c, nid, 0x200, c->rfmt);    /* falls sie gerade laeuft */
+            v = hda_par(c, nid, 0x0A);
+            c->rrates = v ? v : hda_par(c, fg, 0x0A);
+            c->acad = cad;
+            c->anid = nid;
+            return 1;
+        }
     }
-    hm_wr32(c->reg, c->sd + HS_LIST, c->lphys);
-    hm_wr32(c->reg, c->sd + HS_LISTHI, 0);
-    hm_wr32(c->reg, c->sd + HS_LEN, n);
-    hm_wr16(c->reg, c->sd + HS_LVI, c->nseg - 1);
-    hm_wr16(c->reg, c->sd + HS_FMT, c->fmt);
-    hm_wr8(c->reg, c->sd + HS_CTL + 2, 0x10);   /* Strom 1                */
-    hm_wr8(c->reg, c->sd + HS_CTL, 6);          /* laufen, Interrupt je Stueck */
+    return 0;
 }
 
 /* Stelle im Ring (Byte) */
@@ -280,12 +378,22 @@ static uint32_t hda_pos(struct hda *c)
 {
     return hm_rd32(c->reg, c->sd + HS_POS);
 }
+static uint32_t hda_recpos(struct hda *c)
+{
+    return hm_rd32(c->reg, HD_SD + HS_POS);
+}
 
 static uint8_t hda_irq(struct hda *c)
 {
-    uint8_t s = hm_rd8(c->reg, c->sd + HS_STS) & 0x1C;
+    uint8_t s = hm_rd8(c->reg, c->sd + HS_STS) & 0x1C, r;
     if (s)
         hm_wr8(c->reg, c->sd + HS_STS, s);
+    if (c->in) {
+        r = hm_rd8(c->reg, HD_SD + HS_STS) & 0x1C;
+        if (r)
+            hm_wr8(c->reg, HD_SD + HS_STS, r);
+        s |= r;
+    }
     return s;
 }
 

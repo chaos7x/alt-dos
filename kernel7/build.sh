@@ -75,6 +75,7 @@ sym ctldesk fenster CPDESK CPSCHR
 sym atsaver fenster CPDESK
 sym cdplayer fenster CDPLAYER
 sym media fenster MEDIA
+sym soundrec fenster SOUNDREC
 sym mem text SYSINFO
 sym sysinfo fenster SYSINFO
 sym ipconfig text CPNETZ
@@ -139,6 +140,7 @@ ${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
 fapi ctltest "-include fapi32.h -Igui" prog/ctltest.c -L$B -lgui32
 fapi prntest "-include fapi32.h -Igui" prog/prntest.c -L$B -lgui32
+fapi mcitest "-include fapi32.h -Igui" prog/mcitest.c -L$B -lgui32
 fapi progman "-include atver.h -I$B" prog/progman.c prog/grpfile.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC trotzdem
@@ -152,7 +154,7 @@ fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c 
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -186,6 +188,7 @@ for t in $TOOLS; do
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
 
+fapi rec "$ALT -I../apps" prog/rec.c ../apps/util.c
 for t in ping ipconfig tracert nslookup; do
     fapi $t "$ALT" ../apps/task_$t.c ../apps/util.c
 done
@@ -298,7 +301,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS display progman winfile notepad term clock print $WINAPPS wintest ctltest prntest; do
+for t in $TOOLS rec display progman winfile notepad term clock print $WINAPPS wintest ctltest prntest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 for l in de en; do                      # Hilfe: Texte der 6.x ohne das, was hier fehlt

@@ -31,10 +31,10 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
-| Sound Blaster 1.0 bis 16, OPL2/OPL3, MPU-401 | `chip/sb.h` | nur 7.x; 6.x behält `SB16.SYS` | QEMU (SB16, AdLib), 86Box 486SP3C (alle Sound Blaster) |
-| Intel AC'97 | `chip/ac97.h` | nur 7.x | QEMU |
-| Ensoniq ES1370 bis CT5880 | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
-| HD Audio | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
+| Sound Blaster 1.0 bis 16 (auch Aufnahme), OPL2/OPL3, MPU-401 (auch MIDI-Eingang) | `chip/sb.h` | nur 7.x; 6.x behält `SB16.SYS` | QEMU (SB16, AdLib), 86Box 486SP3C (alle Sound Blaster) |
+| Intel AC'97 (auch Aufnahme) | `chip/ac97.h` | nur 7.x | QEMU |
+| Ensoniq ES1370 bis CT5880 (auch Aufnahme) | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
+| HD Audio (auch Aufnahme) | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
 | Matrox Millennium, Mystique, Millennium II | `chip/mga.h` | nur 7.x (`kernel7/display/cards.c`, Ring 3); 6.x behält `MGA.SYS` | 86Box P3B-F (alle drei), 486SP3C (Millennium) |
 | S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
 | S3 Trio32, Trio64, Trio64V+, Trio64V2 | `chip/s3t.h`, dazu `chip/s3v.h` | nur 7.x (wie Matrox); 6.x zeichnet dort ohne 2D-Einheit | 28.12.2026: 86Box P3B-F (alle), 486SP3C (Trio64) |

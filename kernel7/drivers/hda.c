@@ -5,7 +5,7 @@
 
 static struct hda c;
 static struct sndcard me = { .name = "HD Audio", .caps = NKSC_PCM, .ch = 2, .bits = 16,
-                             .minrate = 44100, .maxrate = 48000 };
+                             .minrate = 44100, .maxrate = 48000, .rch = 2, .rbits = 16 };
 static struct irqh h;
 
 static void irq(void *arg)
@@ -16,10 +16,31 @@ static void irq(void *arg)
 }
 
 /* 48000 kann jeder Codec; 44100 nur, was genau dazu passt */
-static uint32_t rate(uint32_t want)
+static uint32_t pick(uint32_t rates, uint32_t want)
 {
-    return c.rates & 0x20 && (want == 44100 || want == 22050 || want == 11025) ? 44100 : 48000;
+    return rates & 0x20 && (want == 44100 || want == 22050 || want == 11025) ? 44100 : 48000;
 }
+static uint32_t rate(uint32_t want) { return pick(c.rates, want); }
+static uint32_t recfmt(uint32_t want, unsigned ch) { (void)ch; return pick(c.rrates, want); }
+
+static void recstart(uint32_t r, uint32_t seg)
+{
+    c.rphys = pmem_rec;
+    c.rseg = seg;
+    c.nseg = SND_SEGS;
+    c.rfmt = hda_fmt(r == 44100);
+    hda_recstart(&c);
+}
+
+static void recstop(void) { hda_recstop(&c); }
+
+static unsigned recpos(void)
+{
+    hda_irq(&c);
+    return hda_recpos(&c) % (c.rseg * SND_SEGS);
+}
+
+static int source(unsigned n) { return hda_source(&c, (uint8_t)n); }
 
 static void start(uint32_t r, uint32_t seg)
 {
@@ -88,7 +109,7 @@ void hda_probe(uint32_t loc)
             thread_sleep(10);
             hda_codec(&c, (uint8_t)i, 1);
         }
-    p = c.pins ? kmalloc(255) : 0;
+    p = c.pins ? kmalloc(512 + 127) : 0;
     if (!p) {
         kprintf("Ton: HD Audio ohne Ausgang\n");
         return;
@@ -100,6 +121,14 @@ void hda_probe(uint32_t loc)
     me.stop = stop;
     me.pos = pos;
     me.mixer = mixer;
+    if (pmem_rec && (hda_source(&c, 0) || hda_source(&c, 1))) {
+        me.caps |= NKSC_REC;
+        me.recfmt = recfmt;
+        me.recstart = recstart;
+        me.recstop = recstop;
+        me.recpos = recpos;
+        me.source = source;
+    }
     if (line) {
         h.fn = irq;
         hal_irq_attach(line, &h);

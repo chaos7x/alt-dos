@@ -6,7 +6,7 @@
 
 static struct es c;
 static struct sndcard me = { .caps = NKSC_PCM, .ch = 2, .bits = 16,
-                             .minrate = 5000, .maxrate = 48000 };
+                             .minrate = 5000, .maxrate = 48000, .rch = 2, .rbits = 16 };
 static struct irqh h;
 
 static void irq(void *arg)
@@ -51,6 +51,48 @@ static unsigned pos(void)
     return p;
 }
 
+/* Der ES1370 hat nur einen Takt: beide Richtungen mit 44100, das trifft er genau */
+static uint32_t recfmt(uint32_t want, unsigned ch)
+{
+    (void)ch;
+    return c.old ? 44100 : want < 6000 ? 6000 : want > 48000 ? 48000 : want;
+}
+
+static void recstart(uint32_t r, uint32_t seg)
+{
+    uint32_t f, n = r / 3000;
+    if (n > 7 && n & 1)
+        n--;
+    f = hal_irq_save();
+    c.rphys = pmem_rec;
+    c.rlen = seg * SND_SEGS;
+    c.rseg = (uint16_t)(seg / 4);
+    c.rn = (uint8_t)n;
+    c.rfreq = 1572864000UL / r * n;
+    if (c.old)
+        c.step = (1411200 + r / 2) / r - 2;
+    es_recstart(&c);
+    hal_irq_restore(f);
+}
+
+static void recstop(void)
+{
+    uint32_t f = hal_irq_save();
+    es_recstop(&c);
+    hal_irq_restore(f);
+}
+
+static unsigned recpos(void)
+{
+    uint32_t f = hal_irq_save();
+    unsigned p = es_recpos(&c);
+    es_irq(&c);
+    hal_irq_restore(f);
+    return p;
+}
+
+static int source(unsigned n) { es_source(&c, (uint8_t)n); return 1; }
+
 static int mixer(unsigned n, int v)
 {
     uint8_t r = es_mixer(&c, (uint8_t)n, v < 0 ? 0xFF : (uint8_t)v);
@@ -81,6 +123,15 @@ void es_probe(uint32_t loc)
     me.stop = stop;
     me.pos = pos;
     me.mixer = mixer;
+    if (pmem_rec) {
+        me.caps |= NKSC_REC;
+        me.same = c.old;
+        me.recfmt = recfmt;
+        me.recstart = recstart;
+        me.recstop = recstop;
+        me.recpos = recpos;
+        me.source = source;
+    }
     if (line) {
         h.fn = irq;
         hal_irq_attach(line, &h);

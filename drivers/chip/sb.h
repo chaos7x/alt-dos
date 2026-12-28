@@ -13,6 +13,9 @@
  *   Start:     phys, len, seg, rate, ch, b16, tc setzen (siehe dort), sb_start
  *   Interrupt: sb_irq != 0: ein Abschnitt ist fertig
  *   Ende:      sb_stop; liefert es 1, die Karte zuruecksetzen wie oben
+ *   Aufnahme:  ebenso mit rec = 1, vorher sb_source. Die Karte kann nur eins von
+ *              beiden zugleich
+ *   MIDI:      mpu_r vor jedem mpu_w: was hereinkommt, haelt den Interrupt fest
  */
 #ifndef SB_H
 #define SB_H
@@ -25,6 +28,7 @@ struct sb {
     uint16_t len, seg;                  /* Ring - 1, Abschnitt - 1 (Byte) */
     uint16_t rate;                      /* Rahmen je Sekunde              */
     uint8_t  ch, b16;
+    uint8_t  rec;                       /* 1 = aufnehmen                 */
     uint8_t  tc;                        /* vor dem SB16: 256 - 1000000 /
                                            (rate * ch), gerundet          */
     uint8_t  irq, dma8, dma16;          /* sb_ident: 0 = nicht bekannt    */
@@ -147,7 +151,7 @@ static void sb_dmastart(struct sb *c)
         n >>= 1;
         hw_wr8(0xD4, 0, 4 | k);
         hw_wr8(0xD8, 0, 0);
-        hw_wr8(0xD6, 0, 0x58 | k);      /* von selbst von vorn, lesen     */
+        hw_wr8(0xD6, 0, (c->rec ? 0x54 : 0x58) | k);    /* von selbst von vorn */
         hw_wr8(0xC0, k * 4, (uint8_t)a);
         hw_wr8(0xC0, k * 4, (uint8_t)(a >> 8));
         hw_wr8(0, sb_dmapage(ch), (uint8_t)(c->phys >> 16) & 0xFE);
@@ -157,7 +161,7 @@ static void sb_dmastart(struct sb *c)
     } else {
         hw_wr8(0x0A, 0, 4 | k);
         hw_wr8(0x0C, 0, 0);
-        hw_wr8(0x0B, 0, 0x58 | k);
+        hw_wr8(0x0B, 0, (c->rec ? 0x54 : 0x58) | k);
         hw_wr8(0, k * 2, (uint8_t)a);
         hw_wr8(0, k * 2, (uint8_t)(a >> 8));
         hw_wr8(0, sb_dmapage(ch), (uint8_t)(c->phys >> 16));
@@ -187,13 +191,15 @@ static uint16_t sb_pos(struct sb *c)
     return a > c->len ? 0 : a;
 }
 
-/* --- Wiedergabe ---------------------------------------------------------- */
+/* --- Wiedergabe und Aufnahme --------------------------------------------- */
 
-/* DSP 1.xx kennt nur einzelne Bloecke; der 8237 laeuft weiter, der Interrupt
-   startet den naechsten */
+/* DSP 1.xx (Aufnahme: bis 2.00) kennt nur einzelne Bloecke; der 8237 laeuft weiter,
+   der Interrupt startet den naechsten */
+static uint8_t sb_single(struct sb *c) { return c->ver < (c->rec ? 0x201 : 0x200); }
+
 static void sb_block(struct sb *c)
 {
-    sb_w(c, 0x14);
+    sb_w(c, c->rec ? 0x24 : 0x14);
     sb_w(c, (uint8_t)c->seg);
     sb_w(c, (uint8_t)(c->seg >> 8));
 }
@@ -204,39 +210,63 @@ static uint16_t sb_maxrate(struct sb *c, uint8_t ch)
     return c->ver >= 0x400 || (c->ver >= 0x201 && ch == 1) ? 44100U : 22050;
 }
 
+/* ebenso fuer die Aufnahme */
+static uint16_t sb_maxrec(struct sb *c, uint8_t ch)
+{
+    return c->ver >= 0x400 || (c->ver >= 0x300 && ch == 1) ? 44100U : c->ver >= 0x300 ? 22050
+           : c->ver >= 0x201 ? 15000 : 13000;
+}
+
+/* Quelle: 0 Mikrofon, 1 Line. Aeltere als der Pro haben nur das Mikrofon */
+static uint8_t sb_source(struct sb *c, uint8_t n)
+{
+    if (c->ver >= 0x400) {
+        sb_mixw(c, 0x3C, sb_mixr(c, 0x3C) & ~1);        /* Mikrofon nicht mithoeren */
+        sb_mixw(c, 0x3D, n ? 0x10 : 1);
+        sb_mixw(c, 0x3E, n ? 0x08 : 1);
+        return 1;
+    }
+    if (c->ver >= 0x300)
+        sb_mixw(c, 0x0C, (sb_mixr(c, 0x0C) & ~6) | (n ? 6 : 0));
+    return c->ver >= 0x300 || !n;
+}
+
 /* Interrupts aus */
 static void sb_start(struct sb *c)
 {
     uint16_t n;
     sb_dmastart(c);
-    sb_w(c, 0xD1);                      /* Lautsprecher an (aeltere)      */
+    sb_w(c, c->rec ? 0xD3 : 0xD1);      /* Lautsprecher aus, an (aeltere) */
     c->on = 1;
     if (c->ver >= 0x400) {
         n = c->b16 ? c->seg >> 1 : c->seg;
-        sb_w(c, 0x41);
+        sb_w(c, c->rec ? 0x42 : 0x41);
         sb_w(c, (uint8_t)(c->rate >> 8));
         sb_w(c, (uint8_t)c->rate);
-        sb_w(c, c->b16 ? 0xB6 : 0xC6);
+        sb_w(c, (c->b16 ? 0xB6 : 0xC6) | (c->rec ? 8 : 0));
         sb_w(c, (c->ch == 2 ? 0x20 : 0) | (c->b16 ? 0x10 : 0));
         sb_w(c, (uint8_t)n);
         sb_w(c, (uint8_t)(n >> 8));
         return;
     }
-    if (c->ver >= 0x300)                /* Pro: Stereo Bit 1, Bit 5: Tiefpass aus */
+    if (c->ver >= 0x300) {              /* Pro: Stereo Bit 1, Bit 5: Tiefpass aus */
         sb_mixw(c, 0x0E, (sb_mixr(c, 0x0E) & ~2) | (c->ch == 2 ? 0x22 : 0x20));
+        if (c->rec)
+            sb_w(c, c->ch == 2 ? 0xA8 : 0xA0);
+    }
     sb_w(c, 0x40);
     sb_w(c, c->tc);
-    if (c->ver < 0x200) {
+    if (sb_single(c)) {
         sb_block(c);
         return;
     }
     sb_w(c, 0x48);
     sb_w(c, (uint8_t)c->seg);
     sb_w(c, (uint8_t)(c->seg >> 8));
-    /* ueber 23 kHz nur im High-Speed-Betrieb: er nimmt ausser dem Zuruecksetzen
-       keine Befehle mehr an */
-    c->hs = c->tc > 256 - 1000000UL / 23000;
-    sb_w(c, c->hs ? 0x90 : 0x1C);
+    /* ueber 23 kHz (Aufnahme mit DSP 2: 13) nur im High-Speed-Betrieb: er nimmt
+       ausser dem Zuruecksetzen keine Befehle mehr an */
+    c->hs = c->tc > (c->rec && c->ver < 0x300 ? 256 - 1000000UL / 13000 : 256 - 1000000UL / 23000);
+    sb_w(c, c->rec ? c->hs ? 0x98 : 0x2C : c->hs ? 0x90 : 0x1C);
 }
 
 /* 1 = Karte danach zuruecksetzen: vor dem SB16 haelt nur das sicher an */
@@ -258,6 +288,7 @@ static uint8_t sb_stop(struct sb *c)
     return old;
 }
 
+/* Bit 0, 1: ein Abschnitt ist fertig; Bit 2 (SB16): die MPU-401 hat etwas */
 static uint8_t sb_irq(struct sb *c)
 {
     uint8_t st;
@@ -267,10 +298,10 @@ static uint8_t sb_irq(struct sb *c)
             hw_rd8(c->io, SB_ACK8);
         if (st & 2)
             hw_rd8(c->io, SB_ACK16);
-        return st & 3;
+        return st & 7;
     }
     hw_rd8(c->io, SB_ACK8);
-    if (c->on && c->ver < 0x200)
+    if (c->on && sb_single(c))
         sb_block(c);
     return c->on;
 }
@@ -384,13 +415,19 @@ static void opl_reset(uint8_t opl3)
 
 /* --- MIDI (MPU-401 im UART-Betrieb) -------------------------------------- */
 
-/* ein Byte; 0 = nimmt gerade keins. Was hereinkommt, faellt weg */
+/* ein Byte holen; 0 = keins da */
+static uint8_t mpu_r(hwreg_t io, uint8_t HWPTR v)
+{
+    if (hw_rd8(io, 1) & 0x80)
+        return 0;
+    *v = hw_rd8(io, 0);
+    return 1;
+}
+
+/* ein Byte senden; 0 = nimmt gerade keins */
 static uint8_t mpu_w(hwreg_t io, uint8_t v)
 {
-    uint8_t s = hw_rd8(io, 1);
-    if (!(s & 0x80))
-        hw_rd8(io, 0);
-    if (s & 0x40)
+    if (hw_rd8(io, 1) & 0x40)
         return 0;
     hw_wr8(io, 0, v);
     return 1;

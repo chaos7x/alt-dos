@@ -217,12 +217,21 @@ volatile void *hal_map_io(uint64_t phys, uint32_t len)
     return (volatile void *)(IO_BASE + ((used - n) << PAGE_SHIFT) + off);
 }
 
+/* Reste von Code muessen weg: QEMU (TCG) haelt eine Seite, in der einmal Code
+ * lief, sonst fuer immer fuer Code, und jedes Schreiben darin (Stapel!) wird um
+ * ein Vielfaches langsamer */
+static void drop_page(uint32_t v)
+{
+    memset((void *)v, 0, PAGE_SIZE);
+    page_free(V2P(v));
+}
+
 /* Selbst nicht __init: gaebe sonst den eigenen Code frei. */
 void hal_free_init(void)
 {
     uint32_t v;
     for (v = (uint32_t)__init_start; v < (uint32_t)__init_end; v += PAGE_SIZE)
-        page_free(V2P(v));
+        drop_page(v);
 }
 
 /* Seiten aus dem Abbild (.progs) freigeben: waren nur lesbar */
@@ -232,7 +241,7 @@ void hal_free_image(const void *lo, const void *hi)
     for (v = (uint32_t)lo; v < (uint32_t)hi; v += PAGE_SIZE) {
         boot_pt[V2P(v) >> PAGE_SHIFT] |= PTE_W;
         __asm__ volatile("invlpg (%0)" : : "r"(v) : "memory");
-        page_free(V2P(v));
+        drop_page(v);
     }
 }
 

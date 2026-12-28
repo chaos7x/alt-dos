@@ -240,7 +240,8 @@ unsigned DosSetSigHandler(sig_fn fn, unsigned mask);    /* nur SIG_BREAK */
 
 /* --- Ton (fapi/sound.c) ---
    Wie in der 6.x, ein Strom je Programm; zu hoeren sind aber alle, der Kernel mischt.
-   Es fehlen Aufnahme, MIDI-Eingang und die Wellentabelle der AWE. */
+   Es fehlt die Wellentabelle der AWE. */
+#define AUDMIX_SOURCE       6       /* AudMixer: Aufnahme von 0 Mikrofon, 1 Line */
 struct fapi_audfmt;
 struct fapi_fmreg;
 unsigned AudOpen(const struct fapi_audfmt *f);
@@ -250,6 +251,12 @@ unsigned AudClose(void);
 unsigned AudMixer(unsigned c, unsigned v);      /* v = 0xFFFF: nur fragen */
 unsigned AudInfo(char *b);                      /* 64 Byte */
 unsigned AudCaps(void);
+unsigned AudRecOpen(const struct fapi_audfmt *f);
+unsigned AudRead(void *b, unsigned n);          /* 0 = die Karte liefert nichts */
+unsigned AudRecClose(void);                     /* -> verlorene Byte */
+unsigned AudMidiInOpen(void);
+unsigned AudMidiRead(void *b, unsigned n);      /* wartet nie */
+unsigned AudMidiInClose(void);                  /* -> verlorene Byte */
 unsigned DosCdAudio(unsigned d, unsigned fn, struct fapi_cdaudio *q);
 unsigned DosEject(unsigned d);
 unsigned FmOpen(void);

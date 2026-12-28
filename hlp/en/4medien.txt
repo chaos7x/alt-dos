@@ -30,7 +30,7 @@ AT-DOS reads the music from the CD and plays it through the sound card, no audio
 
 [[WINFILE|File Manager]] shows the tracks as WAV files, and you can copy them to the hard disk.
 
-@nur 6
+@alle
 
 @thema SOUNDREC Sound Recorder
 @stichwort Recording; Microphone; WAV files
@@ -46,7 +46,15 @@ A recording starts at the position of the slider and replaces everything after i
 
 “Edit” deletes before or after the position. “Effects” makes the sound louder or softer or reverses it.
 
+@nur 6
 A sound may have up to 512 KB. For new recordings that is about 47 seconds.
+@nur 7
+The menu “Aufnahme” sets the quality of a new sound and whether it comes from the microphone or the line input. A sound may have up to 32 MB: 50 minutes of speech or 3 minutes in CD quality.
+
+Set the recording level at the command line, for example with MIXER MIC 60. REC records there too, and REC file.MID records what you play on a MIDI keyboard.
+
+A Sound Blaster can only record or play. While it records, you cannot hear other sounds.
+@nur 6
 
 @thema CTLMIDI MIDI Mapper
 @stichwort MIDI; Synthesizer; General MIDI; MT-32; Patch map

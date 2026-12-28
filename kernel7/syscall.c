@@ -626,6 +626,8 @@ static int32_t sys_read(const uint32_t *a)
         r = read_view(k, a[1], a[2]);
     else if (k->kind == KO_SERIAL)
         r = serial_read(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
+    else if (k->kind == KO_SOUND)
+        r = snd_read(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
     else if (k->kind == KO_SOCK)
         r = sock_recv((struct sock *)k, a[1], a[2], 0, WAIT_FOREVER);
     else if (k->kind == KO_NULL)

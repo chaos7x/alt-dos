@@ -26,8 +26,21 @@ struct sndcard {
     void (*fm)(unsigned reg, uint8_t v);
     void (*fm_reset)(void);
     int (*midi)(uint8_t b);             /* 0 = gerade nicht */
+    /* Aufnahme, nur mit NKSC_REC: Ring bei pmem_rec, sonst wie oben. recfmt waehlt die
+     * Rate (moeglichst nicht unter want) und stellt rch und rbits ein */
+    uint8_t rch, rbits;
+    uint8_t same;                       /* ein Takt fuer beide Richtungen */
+    uint32_t (*recfmt)(uint32_t want, unsigned ch);
+    void (*recstart)(uint32_t rate, uint32_t seg);
+    void (*recstop)(void);
+    unsigned (*recpos)(void);
+    int (*source)(unsigned n);          /* 0 Mikrofon, 1 Line; 0 = hat sie nicht */
+    /* MIDI-Eingang, nur mit NKSC_MIDIIN */
+    void (*midi_rx)(void);              /* [I] alles Wartende an snd_midi */
+    uint8_t midi_irq;                   /* meldet sich selbst; sonst wird gefragt */
 };
 void snd_card(const struct sndcard *c); /* melden; c bleibt */
 void snd_tick(void);                    /* [I] ein Abschnitt ist fertig */
+void snd_midi(uint8_t b);               /* [I] */
 
 #endif

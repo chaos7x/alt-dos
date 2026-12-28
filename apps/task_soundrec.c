@@ -15,16 +15,26 @@
  * also 512 KB: 47 s bei 11025 Hz, 8 Bit, mono - so nimmt SOUNDREC neu
  * auf, wie Windows 3.1). Neue Aufnahmen beginnen an der Stelle und
  * ersetzen, was dahinter lag.
+ *
+ * In der 7.x (FAPI32) macht den Thread die Fensterbibliothek (kernel7/gui/pcm.h);
+ * dort gehen 32 MB, und das Menue "Aufnahme" waehlt Format und Eingang.
  */
 #include <i86.h>
 #include "fapi.h"
 #include "atgui.h"
 #include "../include/athelp.h"
 #include "util.h"
+#ifdef FAPI32
+#include "pcm.h"
+#endif
 
 #define SEGSZ   32768U
 #define SEGSH   15
+#ifdef FAPI32
+#define MAXSEG  1024
+#else
 #define MAXSEG  16
+#endif
 #define MAXLEN  ((unsigned long)MAXSEG * SEGSZ)
 #define CHUNK   2048
 
@@ -39,6 +49,8 @@
 #define ID_LEISER   9
 #define ID_UMKEHR   10
 #define ID_INFO     11
+#define ID_FMT      12          /* bis 14: Format neuer Aufnahmen (FAPI32) */
+#define ID_SRC      15          /* und 16: Eingang */
 #define ID_REGLER   20
 #define ID_ANFANG   21
 #define ID_ENDEPOS  22
@@ -62,8 +74,10 @@ static unsigned caps;
 static char file[128], ofile[128];      /* ANSI, OEM                     */
 static char fbuf[CHUNK];                /* Dateien (Hauptthread)         */
 static char wbuf[CHUNK];                /* Arbeitsthread                 */
+#ifndef FAPI32
 #define STK 1024
 static unsigned stk[STK];
+#endif
 
 /* ---- Speicher ----------------------------------------------------------- */
 static unsigned char __far *at(unsigned long p)
@@ -149,6 +163,114 @@ static void set_fmt(unsigned rate, unsigned ch, unsigned bits)
     align = ch * (bits >> 3);
 }
 
+#ifdef FAPI32
+/* ---- Karte: Threads der Fensterbibliothek ---------------------------------- */
+static const struct { unsigned rate; unsigned char ch, bits; } kinds[3] = {
+    { 11025, 1, 8 }, { 22050, 1, 16 }, { 44100, 2, 16 } };
+static struct pcm out;
+static struct pcmrec in;
+static unsigned long first, given;      /* Wiedergabe: Beginn, naechstes  */
+static unsigned kind, source;
+static HMENU mrec;
+
+static uint32_t feed(void *who, uint8_t *b, uint32_t n)
+{
+    (void)who;
+    if (n > len - given)
+        n = len - given;
+    get(given, (char *)b, n);
+    given += n;
+    return n;
+}
+static int keep(void *who, const uint8_t *b, uint32_t n)
+{
+    (void)who;
+    if (!grow(pos + n)) {
+        full = 1;
+        return 0;
+    }
+    put(pos, (const char *)b, n);
+    len = pos + n;
+    pos = len;
+    return 1;
+}
+/* Stelle holen; von selbst zu Ende? */
+static void look(void)
+{
+    if (state == 1) {
+        pos = first + pcm_heard(&out);
+        if (pos > len)
+            pos = len;
+        if (!out.busy) {
+            pcm_stop(&out);
+            state = 0;
+        }
+    } else if (state == 2 && !in.busy) {
+        rec_stop(&in);
+        state = 0;
+    }
+}
+static void stop(void)
+{
+    if (state == 1) {
+        look();
+        pcm_stop(&out);
+    } else if (state == 2)
+        rec_stop(&in);
+    state = 0;
+}
+static void format(struct nk_sndfmt *f)
+{
+    f->rate = fmt.rate;
+    f->channels = fmt.channels;
+    f->bits = fmt.bits;
+    f->buffer = 0;
+}
+static void play(void)
+{
+    struct nk_sndfmt f;
+    if (state || !len || !(caps & AUDCAP_PCM))
+        return;
+    if (pos >= len)
+        pos = 0;
+    first = given = pos;
+    format(&f);
+    if (pcm_open(&out, &f) || !pcm_start(&out, feed, 0)) {
+        GuiMessageBox(hmain, "Der Klang l\xE4\xDFt sich nicht abspielen.", app,
+                      MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    state = 1;
+}
+static void record(void)
+{
+    struct nk_sndfmt f;
+    unsigned long was = len;
+    if (state || !(caps & AUDCAP_REC))
+        return;
+    if (!len)
+        set_fmt(kinds[kind].rate, kinds[kind].ch, kinds[kind].bits);
+    format(&f);
+    full = 0;
+    if (rec_start(&in, &f, keep, 0)) {
+        GuiMessageBox(hmain, "Die Aufnahme l\xE4\xDFt sich nicht starten. Vielleicht nimmt "
+                      "gerade ein anderes Programm auf.", app, MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    if (len == was)                     /* noch nichts da: ab hier neu    */
+        len = pos;
+    dirty = 1;
+    state = 2;
+}
+static void marks(void)
+{
+    int i;
+    for (i = 0; i < 3; i++)
+        GuiCheckMenuItem(mrec, ID_FMT + i, i == (int)kind ? MF_CHECKED : MF_UNCHECKED);
+    for (i = 0; i < 2; i++)
+        GuiCheckMenuItem(mrec, ID_SRC + i, i == (int)source ? MF_CHECKED : MF_UNCHECKED);
+}
+#else
 /* ---- Arbeitsthread: Karte lesen bzw. fuettern ---------------------------- */
 static void worker(void)
 {
@@ -240,6 +362,7 @@ static void record(void)
     dirty = 1;
     state = 2;
 }
+#endif
 
 /* ---- Anzeige ------------------------------------------------------------- */
 static void fmt_time(char *d, unsigned long c)  /* "12,34 s"           */
@@ -455,12 +578,12 @@ static int load(const char *ansi)
             break;
         sz = rd32(fbuf + 4);
         if (rd32(fbuf) == 0x20746D66UL) {               /* fmt           */
-            if (DosRead(h, fbuf + 8, 16) != 16 || *(unsigned *)(fbuf + 8) != 1)
+            if (DosRead(h, fbuf + 8, 16) != 16 || *(unsigned short *)(fbuf + 8) != 1)
                 goto bad_c;
-            if (*(unsigned *)(fbuf + 10) < 1 || *(unsigned *)(fbuf + 10) > 2 ||
-                (*(unsigned *)(fbuf + 22) != 8 && *(unsigned *)(fbuf + 22) != 16))
+            if (*(unsigned short *)(fbuf + 10) < 1 || *(unsigned short *)(fbuf + 10) > 2 ||
+                (*(unsigned short *)(fbuf + 22) != 8 && *(unsigned short *)(fbuf + 22) != 16))
                 goto bad_c;
-            set_fmt((unsigned)rd32(fbuf + 12), *(unsigned *)(fbuf + 10), *(unsigned *)(fbuf + 22));
+            set_fmt((unsigned)rd32(fbuf + 12), *(unsigned short *)(fbuf + 10), *(unsigned short *)(fbuf + 22));
             have = 1;
         } else if (rd32(fbuf) == 0x61746164UL) {        /* data          */
             ds = p + 8;
@@ -473,8 +596,13 @@ static int load(const char *ansi)
         goto bad_c;
     if (dl > MAXLEN) {
         DosClose(h);
+#ifdef FAPI32
+        GuiMessageBox(hmain, "Der Klang ist zu lang (h\xF6" "chstens 32 MB).", app,
+                      MB_OK | MB_ICONEXCLAMATION);
+#else
         GuiMessageBox(hmain, "Der Klang ist zu lang (h\xF6" "chstens 512 KB).", app,
                       MB_OK | MB_ICONEXCLAMATION);
+#endif
         return 0;
     }
     dl &= ~(unsigned long)(align - 1);
@@ -525,12 +653,12 @@ static int save_to(const char *ansi)
     *(unsigned long *)(b + 8) = 0x45564157UL;
     *(unsigned long *)(b + 12) = 0x20746D66UL;
     *(unsigned long *)(b + 16) = 16;
-    *(unsigned *)(b + 20) = 1;
-    *(unsigned *)(b + 22) = fmt.channels;
+    *(unsigned short *)(b + 20) = 1;
+    *(unsigned short *)(b + 22) = fmt.channels;
     *(unsigned long *)(b + 24) = fmt.rate;
     *(unsigned long *)(b + 28) = bps();
-    *(unsigned *)(b + 32) = align;
-    *(unsigned *)(b + 34) = fmt.bits & 0x3F;
+    *(unsigned short *)(b + 32) = align;
+    *(unsigned short *)(b + 34) = fmt.bits & 0x3F;
     *(unsigned long *)(b + 36) = 0x61746164UL;
     *(unsigned long *)(b + 40) = l;
     if (DosWrite(h, b, 44) != 44)
@@ -649,14 +777,26 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_TIMER: {
         static unsigned char last = 0xFF, n;
+#ifdef FAPI32
+        unsigned char was = state;
+        look();
+        if (was == 2 && !state && in.bad)
+            GuiMessageBox(h, "Vom Eingang der Soundkarte kommt nichts.", app,
+                          MB_OK | MB_ICONEXCLAMATION);
+#endif
         if ((state == 2 && ++n % 5 == 0) || (last == 2 && state != 2))
             wneed = 1;                  /* Aufnahme: alle 0,5 s neu      */
         if (state || last) {
             show();
             if (full) {
                 full = 0;
+#ifdef FAPI32
+                GuiMessageBox(h, "Der Speicher f\xFCr die Aufnahme ist voll.",
+                              app, MB_OK | MB_ICONINFORMATION);
+#else
                 GuiMessageBox(h, "Der Speicher f\xFCr die Aufnahme ist voll (512 KB).",
                               app, MB_OK | MB_ICONINFORMATION);
+#endif
             }
         }
         last = state;
@@ -714,7 +854,11 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             stop();
             if (ask_save()) {
                 len = pos = 0;
+#ifdef FAPI32
+                set_fmt(kinds[kind].rate, kinds[kind].ch, kinds[kind].bits);
+#else
                 set_fmt(11025, 1, 8);
+#endif
                 file[0] = 0;
                 dirty = 0;
                 wneed = 1;
@@ -741,7 +885,38 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_LAUTER: stop(); effect(0); show(); break;
         case ID_LEISER: stop(); effect(1); show(); break;
         case ID_UMKEHR: stop(); effect(2); show(); break;
+#ifdef FAPI32
+        case ID_FMT: case ID_FMT + 1: case ID_FMT + 2:
+            kind = wp - ID_FMT;
+            if (!len)
+                set_fmt(kinds[kind].rate, kinds[kind].ch, kinds[kind].bits);
+            else if (kinds[kind].rate != fmt.rate || kinds[kind].ch != fmt.channels ||
+                     kinds[kind].bits != fmt.bits)
+                GuiMessageBox(h, "Das Format gilt f\xFCr den n\xE4" "chsten neuen Klang "
+                              "(Datei, Neu).", app, MB_OK | MB_ICONINFORMATION);
+            marks();
+            GuiInvalidateRect(h, 0, 1);
+            break;
+        case ID_SRC: case ID_SRC + 1:
+            if (FAPI_FAILED(AudMixer(AUDMIX_SOURCE, wp - ID_SRC)))
+                GuiMessageBox(h, "Diesen Eingang hat die Soundkarte nicht.", app,
+                              MB_OK | MB_ICONINFORMATION);
+            else
+                source = wp - ID_SRC;
+            marks();
+            break;
+#endif
         case ID_INFO:
+#ifdef FAPI32
+            GuiMessageBox(h, "Klangrecorder der AT-DOS-Oberfl\xE4" "che\n\n"
+                          "Nimmt vom Mikrofon oder Line-Eingang auf und \xF6" "ffnet\n"
+                          "WAV-Dateien mit 8 oder 16 Bit bis 32 MB.\n"
+                          "Eine Aufnahme beginnt an der Stelle und ersetzt\n"
+                          "den Rest dahinter.\n\n"
+                          "Tasten: Leertaste Wiedergabe/Stopp, A Aufnahme,\n"
+                          "W Wiedergabe, S Stopp, Pos1/Ende, Pfeile \xB1 0,5 s.",
+                          app, MB_OK | MB_ICONINFORMATION);
+#else
             GuiMessageBox(h, "Klangrecorder der AT-DOS-Oberfl\xE4" "che\n\n"
                           "Nimmt mit 11025 Hz, 8 Bit, mono auf (wie Windows 3.1),\n"
                           "\xF6" "ffnet WAV-Dateien mit 8 oder 16 Bit bis 512 KB.\n"
@@ -750,6 +925,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
                           "Tasten: Leertaste Wiedergabe/Stopp, A Aufnahme,\n"
                           "W Wiedergabe, S Stopp, Pos1/Ende, Pfeile \xB1 0,5 s.",
                           app, MB_OK | MB_ICONINFORMATION);
+#endif
             break;
         }
         return 0;
@@ -775,7 +951,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 void main(void)
 {
     static char args[FAPI_ARGLEN];
+#ifndef FAPI32
     static struct fapi_thread t;
+#endif
     HMENU mb, m1, m2, m3, m4;
     char *a;
     if (!GuiInit("SOUNDREC")) {
@@ -786,6 +964,9 @@ void main(void)
     if (FAPI_FAILED(caps))
         caps = 0;
     set_fmt(11025, 1, 8);
+#ifdef FAPI32
+    source = AudMixer(AUDMIX_SOURCE, 0xFFFF);
+#else
     t.ip = (unsigned)worker;
     t.cs = 0;
     t.sp = (unsigned)&stk[STK];
@@ -802,6 +983,7 @@ void main(void)
         pr.id = (unsigned)a;
         fapi_call(FAPI_PRTY, PRTY_SET, (unsigned short)&pr, 0);
     }
+#endif
     GuiRegisterClass("SoundRec", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     mb = GuiCreateMenu();
     m1 = GuiCreatePopupMenu();
@@ -825,6 +1007,19 @@ void main(void)
     GuiAppendMenu(mb, MF_POPUP, m1, "&Datei");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Bearbeiten");
     GuiAppendMenu(mb, MF_POPUP, m3, "&Effekte");
+#ifdef FAPI32
+    mrec = GuiCreatePopupMenu();
+    GuiAppendMenu(mrec, MF_STRING, ID_FMT, "&Sprache (11025 Hz, 8 Bit, mono)");
+    GuiAppendMenu(mrec, MF_STRING, ID_FMT + 1, "&Gut (22050 Hz, 16 Bit, mono)");
+    GuiAppendMenu(mrec, MF_STRING, ID_FMT + 2, "&Wie CD (44100 Hz, 16 Bit, stereo)");
+    if (caps & AUDCAP_REC) {
+        GuiAppendMenu(mrec, MF_SEPARATOR, 0, 0);
+        GuiAppendMenu(mrec, MF_STRING, ID_SRC, "&Mikrofon");
+        GuiAppendMenu(mrec, MF_STRING, ID_SRC + 1, "&Line-Eingang");
+    }
+    marks();
+    GuiAppendMenu(mb, MF_POPUP, mrec, "&Aufnahme");
+#endif
     GuiAppendMenu(mb, MF_POPUP, m4, "&Hilfe");
     hmain = GuiCreateWindow(0, "SoundRec", app, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU |
                             WS_MINIMIZEBOX, 60, 60, WX + WW + 16, 240, 0, mb, 0);
@@ -840,8 +1035,12 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     if (!(caps & AUDCAP_PCM))
+#ifdef FAPI32
+        GuiMessageBox(hmain, "Keine Soundkarte gefunden.", app, MB_OK | MB_ICONINFORMATION);
+#else
         GuiMessageBox(hmain, "Keine Klangkarte gefunden (SETUP /HW sucht den Treiber).",
                       app, MB_OK | MB_ICONINFORMATION);
+#endif
     GuiRun();
     GuiTerm();
     DosExit(0);

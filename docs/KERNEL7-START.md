@@ -29,6 +29,8 @@ die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 `build.sh` nimmt eine Befehlszeile für den Kernel entgegen, z. B.
 `kernel7/build.sh TEST=MEM` (Prüfungen in `selftest.c`). Jeder Bau läuft
 durch `tools/cpucheck.py`: kein Befehl, den der 486 nicht kennt.
+Die Prüfungen der Aufnahme brauchen `pulseaudio` und `pulseaudio-utils`, sonst lässt
+`test.sh` sie aus.
 
 ## Entscheidungen dieses Versuchs
 
@@ -115,7 +117,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -1553,7 +1555,40 @@ Sekunde (4 bis 64 KB). Rechenzeit auf dem 486DX/33 in 86Box, samt Lesen von der 
 „Vorher“ ist die erste Fassung: Sie fragte je Wert nach Format und Adresse, jetzt hat jedes
 Format seine eigene Schleife.
 
-**Grenzen:** keine Aufnahme, kein MIDI-Eingang, keine Wellentabelle der AWE. Musik (`.MID`, `.IMF`) braucht FM oder MPU-401, die PCI-Karten haben hier
+**Aufnahme** (28.12.2026, Auftrag des Nutzers): `SOUNDREC`, der Klangrecorder der 6.x, steht im
+Programm-Manager unter „Zubehör“. Klänge gehen hier bis 32 MB (6.x: 512 KB), das Menü
+„Aufnahme“ wählt Güte und Eingang. In der Befehlszeile nimmt `REC` auf:
+
+- `REC datei.WAV [/T:Sekunden] [/R:Hz] [/S] [/8] [/LINE | /MIC]`, ohne `/T` bis zu einer Taste.
+- `REC datei.MID` schneidet mit, was am MIDI-Eingang ankommt, etwa von einem Keyboard: eine
+  Datei der Art 0, ein Schritt ist eine Millisekunde, die Zeit läuft ab dem ersten Ton.
+- `MIXER REC MIC|LINE` wählt den Eingang für alle Programme, `MIXER MIC 60` die Lautstärke. Hat
+  die Karte dafür keinen Regler, rechnet der Kernel.
+
+Aufnehmen können alle Karten der Tabelle außer AdLib. Eine Sound Blaster kann entweder
+aufnehmen oder spielen; solange aufgenommen wird, laufen die anderen Klänge stumm nach der Uhr
+weiter. Der ES1370 hat für beides einen Takt, deshalb setzt die Wiedergabe beim Umstellen
+einmal kurz aus. Das Mikrofon ist bei Sound Blaster und ES137x mono. MIDI-Eingang gibt es nur
+an der MPU-401 (Sound Blaster 16), über ihren Interrupt.
+
+- **Im Kernel** ist die Aufnahme ein weiterer Ring bei 78000h, auch unter 1 MB. Derselbe Thread
+  wie bei der Wiedergabe rechnet ins Format des Programms um; passt es schon, wird kopiert.
+  Beim Verringern der Rate ist jeder neue Wert der Durchschnitt über seine Zeit.
+- **Native API:** `NKO_SOUND` mit `NKSO_REC` und `NKSO_MIDIIN`, je nur für ein Programm zugleich.
+  `NK_READ` wartet auf die ersten Bytes, `NKS_LOST` zählt, was verloren ging. Liefert die Karte
+  3 s lang nichts, kommt ein Fehler statt endlosem Warten. FAPI32: `AudRecOpen`, `AudRead`,
+  `AudMidiInOpen` und so weiter wie in der 6.x, dazu `AUDMIX_SOURCE`.
+- **Kosten:** `ATDOS.SYS` wächst um 8 KB; ohne Soundkarte wird der Code nach dem Start frei.
+  Der Puffer für eine halbe Sekunde ist nur während der Aufnahme belegt.
+  Rechenzeit auf dem 486DX/33 in 86Box, samt Schreiben auf die Platte:
+
+| | erste Fassung | jetzt |
+|---|---|---|
+| SB16, 22050 Hz, 16 Bit, mono | 7 bis 10 % | 4 % |
+| SB16, 44100 Hz, 16 Bit, stereo | 8 bis 17 % | 2 bis 9 % |
+| SB 2.0, 22050 Hz, 16 Bit (umgerechnet) | 16 bis 18 % | ebenso |
+
+**Grenzen:** keine Wellentabelle der AWE. Musik (`.MID`, `.IMF`) braucht FM oder MPU-401, die PCI-Karten haben hier
 beides nicht. Es fehlen Windows Sound System, ESS, Gravis Ultrasound, VIA AC'97 und
 virtio-sound. Nach Esc spielt die Karte bis zu 160 ms weiter.
 
@@ -1597,7 +1632,11 @@ Die erste Fassung verglich das Bild bei jedem Takt des Zeitgebers, auch wenn kei
 und Byte für Byte; außerdem kam der Zeitgeber des Bedienfensters nicht mehr dran. Jetzt nimmt
 die Bibliothek immer den Zeitgeber, der am längsten wartet.
 
-**Grenzen:** keine Aufnahme, kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
+**Aufnahme über MCI:** `open new type waveaudio`, `set` (Rate, Bits, Kanäle), `record [to n] [wait]`,
+`save`. Aufgenommen wird in eine Zwischendatei unter `TEMP`, ein weiteres `record` hängt an;
+beim Schließen verschwindet sie. In eine vorhandene Datei hinein nimmt es nicht auf.
+
+**Grenzen:** kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
 Video-Datei höchstens 2 GB. MIDI braucht eine Sound Blaster, AdLib oder MPU-401.
 
 ## Diagnose: Geräte und Treiber
@@ -2234,6 +2273,31 @@ mit Klangerzeuger, echte Hardware. Ganze Reihe `test.sh`: 134 von 136 gut; in de
 anderen war im Programm-Manager der Titel „Zubehör“ verdeckt, danach beide wiederholt und gut.
 Die 6.x aus denselben Quellen: `PLAY` spielt in QEMU dieselben Töne wie vorher.
 
+Aufnahme (28.12.2026): `kernel7/rectest.py` gibt der Soundkarte über ein eigenes PulseAudio
+(`pulse.py`) links 440 und rechts 1000 Hz auf den Eingang, nimmt mit `REC` in fünf Formaten auf
+und rechnet nach: Dauer, Tonhöhe, keine Lücke, auch während `PLAY` spielt. AC'97, ES1370 und HD
+Audio in QEMU. `kernel7/recui.py` bedient den Klangrecorder (aufnehmen, abhören, CD-Güte,
+speichern) und schickt die MCI-Befehle. 86Box mit demselben Ton: Sound Blaster 1.0, 2.0, Pro 2
+und 16 (486DX/33), ES1371 (P3B-F); 20 s in CD-Güte auf dem 486 ohne Fehler. Laufen mehrere
+Maschinen zugleich, reißt dort der Ton des Emulators selbst ab und zu ab. Der Sound Blaster 1.0
+brauchte eine geänderte 86Box: Sie löscht sonst bei jedem Block, was schon aufgenommen ist.
+MIDI-Eingang: eine 86Box, die `tests/midi/midiin.txt` an die SB16 schickt; alle Bytes
+stimmen, die Zeiten auf wenige Millisekunden. Dabei gefunden: AC'97 in QEMU nahm nur Stille auf,
+dort heißt der Wert für „unverstärkt“ stumm. Nicht geprüft: echte Hardware, echtes
+Mikrofon und Keyboard, AC'97 und HD Audio außerhalb von QEMU.
+Die ganze Reihe (`test.sh`, jetzt 145 Prüfungen): 142 gut im ersten Lauf.
+Task-Manager mit UEFI und Systemsteuerung auf dem 486 liefen bei Wiederholungen
+durch (die Systemsteuerung scheiterte zweimal unter Last, Grund nicht geklärt).
+Die Sitzungen mit UEFI hatten einen echten Grund, der nicht am Ton lag: Gab der
+Kernel Startcode und Treiber frei, blieb deren Code in den Seiten stehen. QEMU
+hält so eine Seite weiter für Code, und lag ein Kernelstapel darin, dauerte jedes
+Schreiben ein Vielfaches (Sitzungsliste 1,7 statt 0,7 s). Die Seiten werden jetzt
+beim Freigeben genullt, damit ist die Prüfung gut; danach nur die betroffenen
+Prüfungen und die Aufnahme wiederholt. Echte Hardware betraf das nicht.
+Offen: HD Audio in QEMU lässt beim gleichzeitigen Aufnehmen und Abspielen in
+manchen Läufen einmal rund 42 ms der Wiedergabe aus (`rectest.py -karte=hda`
+meldet das). Vermutlich der kleine Puffer von QEMU (46 ms), nicht bewiesen.
+
 Fehlerbehandlung der Hardware (28.12.2026): Ein Testbau schickte jeden 97. Befehl nicht ab und
 ließ die Frist ablaufen, bei IDE dazu jedes 9. FLUSH, beim NCR auch BUSY und Unit Attention.
 `writetest.py` mit NCR, AHCI, IDE am PCI-Bus und am ISA-Bus: je 160 bis 212 Hänger, alle
@@ -2257,7 +2321,7 @@ Ganze Reihe `test.sh`: 138 von 138 gut.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (DEVMGR, SOUNDREC). Drucker an
+1. Weitere Programme der Oberfläche der 6.x (DEVMGR). Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

@@ -441,10 +441,19 @@ struct nk_serial {
  * den Rest. Ohne NKSC_PCM nennt NKS_FORMAT NK_E_NOTFOUND; INFO und MIXER gehen.
  *
  * NKSO_FM und NKSO_MIDI hat je nur einer (NK_E_BUSY). FM nimmt Registerpaare
- * (struct nk_fmreg), MIDI Bytes; Schliessen macht alles still. */
+ * (struct nk_fmreg), MIDI Bytes; Schliessen macht alles still.
+ *
+ * NKSO_REC nimmt auf, NKSO_MIDIIN empfaengt MIDI, auch je nur einer. Die Aufnahme
+ * laeuft ab NKS_FORMAT, der Kernel rechnet um. NK_READ wartet auf die ersten Bytes und
+ * liefert, was da ist (NK_TRY: wartet nie); auf das Handle kann man warten: gesetzt,
+ * solange etwas da ist. Wer zu langsam liest, verliert das Neueste (NKS_LOST). Nach
+ * NKS_STOP bleibt der Rest lesbar, dann kommt 0. NK_E_IO = die Karte liefert nichts.
+ * NKSC_HALF: solange aufgenommen wird, ist nichts zu hoeren, Stroeme laufen stumm. */
 #define NKSO_PCM         0
 #define NKSO_FM          1  /* OPL2/OPL3 */
 #define NKSO_MIDI        2  /* MPU-401 */
+#define NKSO_REC         3
+#define NKSO_MIDIIN      4
 #define NKS_INFO         0  /* struct nk_sndinfo * */
 #define NKS_FORMAT       1  /* struct nk_sndfmt *; NK_E_BUSY: es spielt noch */
 #define NKS_DRAIN        2  /* wartet, bis alles zu hoeren war */
@@ -454,12 +463,14 @@ struct nk_serial {
                              * NK_E_NOTFOUND: hat die Karte nicht */
 #define NKS_BEEP         6  /* Handle egal; Hz (0 = Pause), ms: Lautsprecher des
                              * Rechners, wartet */
+#define NKS_LOST         7  /* -> Byte, die verloren gingen (NKSO_REC, NKSO_MIDIIN) */
 #define NKSM_MASTER      0
 #define NKSM_WAVE        1
 #define NKSM_FM          2
 #define NKSM_CD          3
-#define NKSM_LINE        4
+#define NKSM_LINE        4  /* bei der Aufnahme: wie laut */
 #define NKSM_MIC         5
+#define NKSM_SOURCE      6  /* was aufgenommen wird: 0 Mikrofon, 1 Line */
 struct nk_sndfmt {
     uint32_t rate;          /* 4000 bis 192000 */
     uint8_t  channels;      /* 1, 2 */
@@ -477,6 +488,9 @@ struct nk_sndinfo {
 #define NKSC_OPL2        2
 #define NKSC_OPL3        4
 #define NKSC_MIDI        8
+#define NKSC_REC         0x20
+#define NKSC_MIDIIN      0x40
+#define NKSC_HALF        0x100  /* aufnehmen oder spielen, nicht beides */
 struct nk_fmreg {
     uint16_t reg;           /* OPL3 bis 1FFh */
     uint8_t  val, rsv;

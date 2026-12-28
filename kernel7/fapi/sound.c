@@ -2,7 +2,7 @@
  * AT-DOS 7.x - FAPI32: Ton (Aud..., Fm..., Midi..., DosBeep) und Ton-CDs */
 #include "lib.h"
 
-static int32_t h[3] = { -1, -1, -1 };   /* NKSO_* */
+static int32_t h[5] = { -1, -1, -1, -1, -1 };   /* NKSO_* */
 static uint8_t opened, nowait;
 
 static int32_t get(unsigned art)
@@ -70,6 +70,40 @@ unsigned AudClose(void)
     opened = 0;
     return drop(NKSO_PCM);
 }
+
+unsigned AudRecOpen(const struct fapi_audfmt *f)
+{
+    struct nk_sndfmt n = { f->rate, f->channels, f->bits & ~(AUD_SMALL | AUD_NOWAIT), 0 };
+    unsigned r = open(NKSO_REC);
+    if (r)
+        return r;
+    r = err(nk3(NK_SOUND, h[NKSO_REC], NKS_FORMAT, &n));
+    if (r)
+        drop(NKSO_REC);
+    return r;
+}
+
+static unsigned in(unsigned art, void *b, unsigned n, uint32_t at)
+{
+    int32_t r;
+    if (h[art] < 0)
+        return FAPI_ERROR;
+    r = nk5(NK_READ, NK_U(h[art]), NK_U(b), n, at, at);
+    return r == NK_E_IO ? 0 : err(r);
+}
+
+static unsigned shut(unsigned art)
+{
+    unsigned r = h[art] < 0 ? FAPI_ERROR : err(nk2(NK_SOUND, h[art], NKS_LOST));
+    drop(art);
+    return r;
+}
+
+unsigned AudRead(void *b, unsigned n) { return in(NKSO_REC, b, n, NK_POS); }
+unsigned AudRecClose(void) { return shut(NKSO_REC); }
+unsigned AudMidiInOpen(void) { return open(NKSO_MIDIIN); }
+unsigned AudMidiRead(void *b, unsigned n) { return in(NKSO_MIDIIN, b, n, NK_TRY); }
+unsigned AudMidiInClose(void) { return shut(NKSO_MIDIIN); }
 
 /* Handle nur fuer eine Frage */
 static unsigned ask(uint32_t op, uint32_t a, uint32_t b)

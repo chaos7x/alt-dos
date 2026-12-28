@@ -91,6 +91,7 @@ extern uint8_t snd_there;
 struct kobj *snd_open(uint32_t art, int32_t *err);
 void     snd_close(struct kobj *k);
 int32_t  snd_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
+int32_t  snd_read(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  snd_ctl(struct kobj *k, const uint32_t *a);
 /* fuer cdaudio.c: Strom mit 44100 Hz, 16 Bit, stereo. snd_feed wartet, bis alles aus den
  * Seiten untergebracht ist, snd_finish, bis alles zu hoeren war; beide enden bei *quit,

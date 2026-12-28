@@ -30,7 +30,7 @@ AT-DOS liest die Musik von der CD und gibt sie über die Soundkarte aus, ein Aud
 
 Im [[WINFILE|Datei-Manager]] stehen die Spuren als WAV-Dateien und lassen sich auf die Platte kopieren.
 
-@nur 6
+@alle
 
 @thema SOUNDREC Klangrecorder
 @stichwort Aufnahme; Mikrofon; WAV-Dateien; Systemklänge aufnehmen
@@ -46,7 +46,15 @@ Eine Aufnahme beginnt an der Stelle, die der Regler zeigt, und ersetzt alles dah
 
 „Bearbeiten“ löscht vor oder nach der Stelle. „Effekte“ macht lauter und leiser oder kehrt den Klang um.
 
+@nur 6
 Ein Klang darf bis 512 KB groß sein. Das sind bei neuen Aufnahmen etwa 47 Sekunden.
+@nur 7
+Unter „Aufnahme“ wählen Sie, wie gut ein neuer Klang wird und ob er vom Mikrofon oder vom Line-Eingang kommt. Ein Klang darf bis 32 MB groß sein: 50 Minuten Sprache oder 3 Minuten wie auf einer CD.
+
+Wie laut aufgenommen wird, stellen Sie in der Befehlszeile ein, zum Beispiel mit MIXER MIC 60. Dort nimmt auch REC auf, mit REC Datei.MID das Spiel auf einem MIDI-Keyboard.
+
+Eine Sound Blaster kann nur aufnehmen oder spielen. Während der Aufnahme sind andere Klänge dort nicht zu hören.
+@nur 6
 
 @thema CTLMIDI MIDI-Mapper
 @stichwort MIDI; Synthesizer; General MIDI; MT-32; Klangtabelle
