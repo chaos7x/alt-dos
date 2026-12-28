@@ -673,7 +673,10 @@ dem Rad an, sobald die letzte Zeile zu sehen ist (Marke 1 im Low-Wort von
 `WM_CONTEXTMENU`, aber nur in eigenen und Win32-Programmen; ein
 Win16-Programm sieht genau die Nachrichten von Windows 3.1 (Testreihe
 R_MSG 0 ungeklärt). Rechtsklick auf Titelleiste oder Symbol öffnet das
-Systemmenü. Eingabefelder haben ein Menü mit Rückgängig, Ausschneiden,
+Systemmenü. (Beim Symbol schloss es sich bis zum 28.12.2026 sofort
+wieder. Klicks auf ein Symbol gelten seitdem immer dem Symbol, nie den
+unsichtbaren Kindfenstern darunter: In Word 6 trafen sie die Symbolleiste,
+und der Doppelklick stellte das Fenster nicht wieder her.) Eingabefelder haben ein Menü mit Rückgängig, Ausschneiden,
 Kopieren, Einfügen, Löschen, Alles markieren. Eigene Programme rufen
 `GuiContextMenu(h, pos, lp)` und zeigen damit ein Untermenü ihrer
 Menüleiste (`docs/GUI-REFERENZ.md`), die Texte gibt es also nur einmal:
