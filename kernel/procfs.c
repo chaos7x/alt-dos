@@ -41,7 +41,7 @@ extern unsigned char dl_owner[NDRV + 2 + NXG], dl_depth[NDRV + 2 + NXG];
 extern signed char xg_drv[NXG];
 extern unsigned char xg_grp[NXG], kseg_own[NKSEG];
 unsigned __far kstk_unused(int t);      /* kernel.c: Fuellstand des Stapels */
-extern unsigned long v86_pages, bc_hits, bc_miss;
+extern unsigned long bc_hits, bc_miss;
 extern unsigned bc_n, bc_ndirty, bc_nch, bc_present, bc_minch;
 extern struct ifsmodent ifsmod[];
 extern int nifsmod;
@@ -265,7 +265,7 @@ static void g_meminfo(void)             /* Namen wie Linux, Eigenes hinten */
     MI("KernelStack:", (unsigned long)ntasks() << 2);
     MI("Installed:", mem_ram_kb());
     MI("Programs:", (unsigned long)image_units << 2);
-    MI("DosBoxes:", v86_pages << 2);
+    MI("DosBoxes:", box_pages() << 2);
     MI("LazyPages:", sa_lazy << 2);
 }
 
@@ -653,7 +653,7 @@ static void g_vmstat(void)
     PF("nr_free_pages %lu\nnr_file_pages %u\nnr_dirty_blocks %u\n",
        mem_free_kb() >> 2, bc_present, bc_ndirty);
     PF("nr_anon_pages %lu\nnr_lazy_pages %lu\nnr_box_pages %lu\n",
-       (unsigned long)alloc_units, sa_lazy, v86_pages);
+       (unsigned long)alloc_units, sa_lazy, box_pages());
     PF("nr_swapped_pages %lu\nnr_swapcached %u\n", sa_swp, sa_kept);
     PF("pswpin %lu\npswpin_readahead %lu\npswpout %lu\npswpout_clean %lu\n",
        sa_ins, sa_pre, sa_outs, sa_clean);
@@ -852,8 +852,10 @@ void pmem(int t, struct pmem *m)
     unsigned i, a, b;
     m->sz = m->in = m->out = m->shr = 0;
     m->n = 0;
-    if (task[t].v86)
+    if (task[t].v86) {                  /* DOS-Box: ihre Seiten im Speicher */
+        m->sz = m->in = v86_pg[t];
         return;
+    }
     for (i = 0; i < LDTN(t); i++) {
         struct desc __far *d = LDT(t, i);
         if (!d->access || (d->rsv & D_ALIAS))
@@ -887,11 +889,12 @@ static void p_status(int t)             /* Zeilen wie Linux, Eigenes hinten */
         if (task[i].state != T_FREE && PR(i) == PR(t))
             n++;
     PF("Tgid:\t%u\nPid:\t%d\nPPid:\t%d\nFDSize:\t%u\n", PR(t), t, p->parent, nfiles);
-    if (!p->v86) {
-        pmem(PR(t), &m);
+    pmem(PR(t), &m);
+    if (p->v86)
+        PF("VmRSS:\t%8lu kB\n", m.in << 2);
+    else
         PF("VmSize:\t%8lu kB\nVmRSS:\t%8lu kB\nRssShmem:\t%8lu kB\nVmSwap:\t%8lu kB\n",
            m.sz << 2, m.in << 2, m.shr << 2, m.out << 2);
-    }
     PF("Threads:\t%u\nSigPnd:\t%016x\nSigCgt:\t%016x\n", n, p->sig_pending, p->sig_mask);
     PF("Session:\t%d\nType:\t%S\nPriority:\t%u/%u\n", p->session,
        p->v86 ? W(24) : p->nemods & 0x8000u ? W(25) : W(26), p->prty >> 5, p->prty & 31);

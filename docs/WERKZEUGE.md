@@ -690,7 +690,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `shr_pages`), freie Seiten unter 640 KB. Der Rest (QEMU 16 MB: 51 KB) ist
   der feste untere Bereich. `PROC_INFO3` (`struct fapi_proc3`, k2misc.c
   `proc_mem`): Code/Daten/AllocSeg aus der LDT, `shared` = Teilhaber am
-  Code. MEM ohne Schalter: kurze Übersicht (Gruppen zusammengefasst, eine
+  Code. DOS-Boxen (6.9, 29.12.2026, vom Nutzer gemeldet: Task-Manager
+  zeigte 0 KB): der Kernel zählt die Seiten je Box (`v86_pg[]`, v86.c,
+  swap.c, vmem.c; `box_pages()` = Summe für die Zeile „DOS-Boxen“) mit
+  Tabellen, XMS, EMS und DPMI, ohne Ausgelagertes; `alloc_kb` und `kb`
+  (PS, TOP, TASKMAN, MSD) nennen sie, `MEM /C` zählt sie in der Summe mit.
+  Eine geparkte Box heißt nach ihrem letzten Programm: das Startabbild
+  FREEDOS.IMG, das für COMMAND steht, erscheint als COMMAND.COM (vorher
+  FREEDOS.IMG, auch mit ATDOSCM.SYS). Geprüft in QEMU und 86Box (386DX/40,
+  4 MB: DPMI mit Auslagerung, drei Boxen gleichzeitig, danach wieder 0). MEM ohne Schalter: kurze Übersicht (Gruppen zusammengefasst, eine
   Zeile Konventionell/Auslagerung – vom Nutzer gemeldet: die volle Tabelle
   lief über den Bildschirm), `/F` alles einzeln. MEM: `/C` Programme wie MS-DOS (geteilter Code `*`, in der Summe
   anteilig = einmal), `/P` hält nach Seiten an (nur auf der Konsole,

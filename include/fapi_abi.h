@@ -1529,7 +1529,8 @@ struct fapi_proc {
     unsigned char  parent;          /* Aufrufer, FFh = keiner           */
     unsigned char  flags;           /* PROC_SELF, PROC_PROT             */
     unsigned char  rsv;
-    unsigned short kb;              /* Programmabbild (Code + Daten) in KB */
+    unsigned short kb;              /* Programmabbild (Code + Daten) in KB,
+                                       DOS-Box: ihr Speicher (6.9)      */
     char           name[13];
     char           args[41];        /* Anfang der Befehlszeile          */
 };
@@ -1547,7 +1548,8 @@ struct fapi_proc3 {
     struct fapi_proc2 p2;
     unsigned long  code_kb;         /* Code (bei geteiltem Code: ganz)  */
     unsigned long  data_kb;         /* Daten und Stapel                 */
-    unsigned long  alloc_kb;        /* DosAllocSeg                      */
+    unsigned long  alloc_kb;        /* DosAllocSeg; DOS-Box: ihre Seiten im
+                                       Speicher (6.9)                   */
     unsigned short nseg;            /* Segmente in der LDT              */
     unsigned char  shared;          /* Code mit n anderen Tasks geteilt */
     unsigned char  rsv;

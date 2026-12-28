@@ -389,6 +389,7 @@ int __far load_mdos(int t)
     char keep[13];
     int err;
     scopy(keep, box_prog, sizeof(keep));
+    scopy(task[t].name, keep, sizeof(task[t].name));    /* nicht FREEDOS.IMG */
     ini_noframe();                      /* -> ini_img                    */
     scopy(box_prog, keep, sizeof(box_prog));
     scopy(lm_p, "\\DOS\\MDOS\\", sizeof(lm_p));

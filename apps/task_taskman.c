@@ -79,6 +79,7 @@ static void fmt(unsigned t)
     p = row + 47;
     if (pr[t].kb) {
         i = pr[t].kb;
+        if (i >= 10000) *p++ = (char)('0' + i / 10000);
         if (i >= 1000) *p++ = (char)('0' + i / 1000 % 10);
         if (i >= 100) *p++ = (char)('0' + i / 100 % 10);
         if (i >= 10) *p++ = (char)('0' + i / 10 % 10);

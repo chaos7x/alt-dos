@@ -146,7 +146,7 @@ static void col(const char *s, int w)
 static void classify(void)
 {
     static struct fapi_proc3 q;
-    static unsigned long sc, sd, sa, tot;
+    static unsigned long sc, sd, sa, sb, tot;
     unsigned i, mark = 0;
     put("\nProgramme im Speicher:\n\n"
         "  Name          Sitzung      Code     Daten  AllocSeg    Gesamt\n"
@@ -161,7 +161,10 @@ static void classify(void)
         col(q.p2.p.name, 14);
         put_num(q.p2.p.session + 1, 7);
         if (q.p2.p.kind == 1 || q.p2.p.kind == 2) {
-            put(q.p2.p.kind == 1 ? "    (DOS-Box)\n" : "    (DOS-Box, geparkt)\n");
+            col(q.p2.p.kind == 1 ? "    (DOS-Box)" : "    (DOS-Box, geparkt)", 30);
+            put_num(q.alloc_kb, 9);
+            put("K\n");
+            sb += q.alloc_kb;
             continue;
         }
         /* geteilter Code: jeder Teilhaber traegt seinen Anteil bei, in
@@ -181,7 +184,7 @@ static void classify(void)
         sd += q.data_kb;
         sa += q.alloc_kb;
     }
-    tot = sc + sd + sa;
+    tot = sc + sd + sa + sb;
     put("  ------------  -------  --------  --------  --------  --------\n"
         "  Summe                ");
     put_num(sc, 8);
@@ -194,7 +197,7 @@ static void classify(void)
     put("K\n");
     if (mark)
         put("\n  * Code mit anderen Sitzungen geteilt (Summe: einmal).\n");
-    put("  DLLs, gemeinsame Segmente und DOS-Boxen stehen in der Tabelle.\n");
+    put("  DLLs und gemeinsame Segmente stehen in der Tabelle.\n");
 }
 
 void main(void)

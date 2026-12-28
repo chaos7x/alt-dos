@@ -995,7 +995,8 @@ läuft (Vorbild Windows NT/XP). Eigener Entwurf, FX-Prozess
   verkleinert den Task-Manager (er liegt immer oben, WS_EX_TOPMOST).
 - **Prozesse**: DosProc(PROC_INFO3) je Platz, Threads zählen zum
   Prozess; CPU-Anteil aus der Rechenzeit zwischen zwei Messungen,
-  Speicher Code + Daten + DosAllocSeg; Priorität über FAPI_PRTY (rechte
+  Speicher Code + Daten + DosAllocSeg, bei DOS-Boxen ihre Seiten im
+  Speicher (6.9, vorher 0 KB); Priorität über FAPI_PRTY (rechte
   Maustaste: Leerlauf/Normal/Echtzeit); „Prozess beenden“ mit Rückfrage
   samt allem, was er gestartet hat (wie TASKMAN), geschützte Prozesse
   (PROC_PROT) nicht.

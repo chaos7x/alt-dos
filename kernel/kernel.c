@@ -1521,7 +1521,7 @@ static int box_reuse(const char *cmd, int s)
         dos_line(dc_d, dc_cn, dc_ar, TARGS(y));
     else
         fscopy(TARGS(y), dc_ar, FAPI_ARGLEN);       /* COMMAND: interaktiv */
-    scopy(task[y].name, dc_nm, sizeof(task[y].name));
+    scopy(task[y].name, d ? dc_nm : "COMMAND.COM", sizeof(task[y].name));
     task[y].drive = task[PR(current)].drive;
     fscopy(TCWD(y), TCWD(current), IFS_PATHLEN);
     dcwd_copy(y, current);
@@ -3679,7 +3679,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             p->free_kb32 = fk;
         }
         if (a2 >= MEMINFO_V60B)
-            p->box_kb = v86_pages << 2;
+            p->box_kb = box_pages() << 2;
         if (a2 >= MEMINFO_V61)
             swap_info(&p->swap_kb, &p->swapped_kb);
         if (a2 >= MEMINFO_V65)

@@ -233,7 +233,8 @@ void beide(const char *a, const char *b)
 - `r = DosProc(PROC_INFO2, i, p)`: dazu Rechenzeit und Laufzeit
   (`struct fapi_proc2`, ab 5.6 / 6.3).
 - `r = DosProc(PROC_INFO3, i, p)`: dazu der Speicher (`struct fapi_proc3`,
-  ab 5.6 / 6.5).
+  ab 5.6 / 6.5). Bei einer DOS-Box steht ab 6.9 ihr belegter Speicher in
+  `alloc_kb` und `p2.p.kb` (vorher 0).
 - `r = DosProc(PROC_KILL, i, 0)`: das Programm sofort beenden.
 - `r = DosProc(PROC_FILES, i, p)`: das nächste offene Handle oder aktuelle
   Verzeichnis des Programms `i` nach `struct fapi_ofile` (ab 6.8). `i` =
