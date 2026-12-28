@@ -954,9 +954,14 @@ DWORD API GetProcAddress(WORD hmod, LPCSTR name)
 }
 
 /* FindResource/LoadResource/FreeResource: HRSRC ist ein Platz in einer
-   kleinen Tabelle (w16_res_find liefert Modul + Stelle als DWORD) */
-#define NRSRC 8
-static DWORD rs_tab[NRSRC];
+   kleinen Tabelle (w16_res_find liefert Modul + Stelle als DWORD). Unter
+   Windows gilt er, solange das Modul da ist, und ist fuer dieselbe
+   Ressource derselbe (R_LIB "KERNEL.Resource.*"): die Datenbankoberflaeche
+   von Delphi 1.0 sucht zwischen FindResource und LoadResource andere -
+   mit acht Plaetzen lud sie dann eine davon. Hoechstens 64: darueber
+   beginnen die Stellen in der Moduldatenbank (rs_of) */
+#define NRSRC 64
+static DWORD __far rs_tab[NRSRC];
 static BYTE  rs_next;
 WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
 {
@@ -975,6 +980,9 @@ WORD API FindResource(WORD hinst, LPCSTR name, LPCSTR type)
         }
         return 0;
     }
+    for (m = 0; m < NRSRC; m++)
+        if (rs_tab[m] == r)
+            return m + 1;
     rs_next = (BYTE)((rs_next + 1) % NRSRC);
     rs_tab[rs_next] = r;
     return rs_next + 1;
@@ -1686,9 +1694,12 @@ static int f_ent(void)
     static char dir[260];
     char *b = fbuf, *ls = 0;
     WORD i, x;
-    for (; *b; b++)
+    for (; *b; b++) {
+        if (*b == '/')                  /* gilt DOS wie \: InterBase ISQL    */
+            *b = '\\';                  /* fragt "C:\TEMP/isql_AA.AAA"       */
         if (*b == '\\' || *b == ':')
             ls = b;
+    }
     if (ls) {
         i = (WORD)(ls - fbuf) + 1;
         fmemcpy(dir, fbuf, i);

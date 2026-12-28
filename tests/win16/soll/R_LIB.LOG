@@ -20,4 +20,10 @@ KERNEL.LibMain.0.WinExec 32
 KERNEL.LibMain.0.Programm.LibMain.lief ja
 KERNEL.LibMain.0.Programm.lief nein
 KERNEL.LibMain.0.Modul.danach nein
+KERNEL.GetProcAddress.Nummer.12 ja
+KERNEL.GetProcAddress.Nummer.7.Luecke 0
+KERNEL.GetProcAddress.Nummer.11.Luecke 0
+KERNEL.GetProcAddress.Nummer.40.dahinter 0
+KERNEL.Resource.Griff.bleibt ja
+KERNEL.Resource.Inhalt 101
 # Ende

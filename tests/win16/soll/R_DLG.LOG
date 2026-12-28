@@ -199,4 +199,6 @@ USER.Dlg.Seq.Kind.echt.Alt.e.1 P.INITMENU P.CMD(900)
 USER.Dlg.Seq.Kind.echt.Alt.e.Fokus 102
 USER.Dlg.Seq.Kind.echt.Alt.q.1 P.INITMENU
 USER.Dlg.Seq.Kind.echt.Alt.q.Fokus 102
+USER.Dlg.Haken.0.Klasse 8002
+USER.Dlg.Haken.0.Daten ja
 # Ende

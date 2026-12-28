@@ -38,6 +38,9 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     DWORD t0;
     HINSTANCE h;
     ATOM a;
+    HRSRC r;
+    HGLOBAL g;
+    WORD i;
     lg_open(hi, "R_LIB");
     one("KERNEL.LibMain.direkt", Lib1Get);
     one("KERNEL.LibMain.ueber.DLL", Lib2Get);
@@ -63,6 +66,22 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     lg_yes("Programm.lief", a != 0);
     weg(a);
     lg_yes("Modul.danach", GetModuleHandle("R_LIB3") != 0);
+    /* R_LIB1 vergibt Nummer 1 und 12: dazwischen und dahinter ist nichts */
+    lg_group("KERNEL.GetProcAddress");
+    h = GetModuleHandle("R_LIB1");
+    lg_yes("Nummer.12", GetProcAddress(h, MAKEINTRESOURCE(12)) == (FARPROC)Lib1Get);
+    lg_hex("Nummer.7.Luecke", (DWORD)GetProcAddress(h, MAKEINTRESOURCE(7)));
+    lg_hex("Nummer.11.Luecke", (DWORD)GetProcAddress(h, MAKEINTRESOURCE(11)));
+    lg_hex("Nummer.40.dahinter", (DWORD)GetProcAddress(h, MAKEINTRESOURCE(40)));
+    lg_group("KERNEL.Resource");
+    r = FindResource(hi, MAKEINTRESOURCE(1), RT_RCDATA);
+    for (i = 2; i <= 20; i++)
+        FindResource(hi, MAKEINTRESOURCE(i), RT_RCDATA);
+    lg_yes("Griff.bleibt", FindResource(hi, MAKEINTRESOURCE(1), RT_RCDATA) == r);
+    g = LoadResource(hi, r);
+    lg_num("Inhalt", *(WORD FAR *)LockResource(g));
+    UnlockResource(g);
+    FreeResource(g);
     lg_close();
     return 0;
 }

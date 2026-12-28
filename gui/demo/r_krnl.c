@@ -514,6 +514,7 @@ static void t_attr(void)
     lg_hex("Attr.C.DOS", dos_attr("C:\\DOS"));
     lg_hex("Attr.C.DOS.Strich", dos_attr("C:\\DOS\\"));
     lg_hex("Attr.A.Datei", dos_attr("A:\\R_KRNL.EXE"));
+    lg_hex("Attr.A.Schraeg", dos_attr("A:/R_KRNL.EXE"));
     lg_hex("Attr.A.fehlt", dos_attr("A:\\NIXDA.XYZ"));
     lg_hex("Attr.A.Pfadfehlt", dos_attr("A:\\NIXDA\\X.Y"));
 }

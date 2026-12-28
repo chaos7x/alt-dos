@@ -1217,6 +1217,7 @@ for t in 1 2 3; do
     wcc -q -bt=windows -zW -zu -ms -s -zl -zls -2 -os -wx -we -wcd=303 -dLIBNR=$t -i=$WATCOM/h/win \
         -fo=$B/r_lib$t.o gui/demo/r_libd.c
     python3 tools/w16imp.py $B/r_lib$t.o $B/w16dll.o > $B/r_lib$t.lnk
+    [ $t != 1 ] || echo "export WEP.1, LIB1GET.12" >> $B/r_lib$t.lnk
     [ $t = 2 ] || echo "import LIB2NEXT R_LIB2.LIB2NEXT" >> $B/r_lib$t.lnk
     wlink option quiet format windows dll name $B/r_lib$t.dll \
           option heapsize=1024 option nodefaultlibs \
@@ -1235,6 +1236,7 @@ for t in r_lib r_libx; do
           option stack=8192, heapsize=4096 option nodefaultlibs \
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
+wrc -q -bt=windows -i=$WATCOM/h/win -fo=$B/r_lib.res gui/demo/r_lib.rc $B/r_lib.exe
 # R_USER hat zwei Symbole als Ressource (USER.Icon)
 wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
 wrc -q -bt=windows $B/r_user.res $B/r_user.exe

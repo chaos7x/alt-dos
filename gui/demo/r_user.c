@@ -1088,6 +1088,8 @@ static void t_enum(void)
     en_buf[0] = 0; EnumWindows((WNDENUMPROC)f, 0); lg_str("Windows", en_buf);
     en_buf[0] = 0; EnumTaskWindows(GetCurrentTask(), (WNDENUMPROC)f, 0); lg_str("Task", en_buf);
     en_buf[0] = 0; EnumChildWindows(w[0], (WNDENUMPROC)f, 0); lg_str("Child", en_buf);
+    en_buf[0] = 0; EnumChildWindows(GetDesktopWindow(), (WNDENUMPROC)f, 0); lg_str("Desktop", en_buf);
+    en_buf[0] = 0; EnumChildWindows(NULL, (WNDENUMPROC)f, 0); lg_str("Null", en_buf);
     SetWindowPos(w[1], HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     SetWindowPos(k[2], HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     en_buf[0] = 0; EnumWindows((WNDENUMPROC)f, 0); lg_str("Windows.vorn", en_buf);

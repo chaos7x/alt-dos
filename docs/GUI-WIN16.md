@@ -6597,6 +6597,27 @@ Zweiter Durchgang (28.12.2026):
 - Das Beispiel MASTAPP hält mit „Ungültiger Wert der Eigenschaft“ an. Windows
   3.11 meldet an derselben Stelle dasselbe, der Fehler steckt im Beispiel.
 
+Dritter Durchgang, die mitgelieferten Werkzeuge (28.12.2026):
+
+- **Dialoge mit CTL3D blieben weiß** (`dlg_from` in `gui/dlg.c`): CTL3D
+  erkennt einen Dialog im CBT-Haken an der Klasse als Atom 8002h, wir
+  nannten dort eine interne Nummer. Trifft jedes Programm mit CTL3D, auch
+  das Setup. R_DLG `USER.Dlg.Haken.*`. Die Elemente des Dialogs meldet
+  Windows ebenfalls mit Atomen, wir mit Namen.
+- **Lücken in der Eintragstabelle** (`ent_lookup` in `gui/w16ldr.c`):
+  `GetProcAddress` und Importe bekamen für eine unbelegte Nummer in einer
+  Lücke eine zufällige Adresse statt 0. ODBC fragt den dBASE-Treiber nach
+  Nummer 44, die es nicht gibt, und rief sie auf: ReportSmith stürzte beim
+  Öffnen jedes Berichts ab. R_LIB `KERNEL.GetProcAddress.*`.
+- **Griff aus FindResource** (`rs_tab` in `gui/krnl.c`): 64 statt 8 Plätze,
+  dieselbe Ressource behält ihren Griff. Die Datenbankoberfläche lud sonst
+  statt der Dialogvorlage einen Sprachtreiber. R_LIB `KERNEL.Resource.*`.
+- **EnumChildWindows für den Desktop** zählt alle Fenster auf (WinSight
+  zeigte keines). R_USER `USER.Enum.Desktop`.
+- **INT 21h mit `/` im Pfad** (`f_ent`): 43h, 5Bh und 6Ch fanden solche
+  Dateien nicht, InterBase-SQL (WISQL) startete nicht. R_KRNL
+  `File.Attr.A.Schraeg`.
+
 ## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
 
 Das Spiel ist ein Win32s-Programm mit WinG (`docs/WIN32S.md` „Westwood

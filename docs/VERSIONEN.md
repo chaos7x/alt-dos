@@ -223,7 +223,10 @@ gibt er selbst):
   Kandidaten für 6.7.2: Startcode von DLLs in der neuen Task, TOOLHELP
   (Moduldatenbank, Segmentnummer, Stapelablauf), PM_NOYIELD, ungerader
   Stapelzeiger, Menü mit Alt allein und F10 aus Fenstern ohne Menü, höchstens
-  16 Listen und 12 Kombinationsfelder, Lage und Rand der Listenfelder.
+  16 Listen und 12 Kombinationsfelder, Lage und Rand der Listenfelder,
+  weiße Dialoge bei CTL3D, `GetProcAddress` mit unbelegter Nummer (Absturz
+  von ReportSmith/ODBC), Griffe aus `FindResource`, `EnumChildWindows` für
+  den Desktop, INT 21h mit `/` im Pfad.
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
   `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
   Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für

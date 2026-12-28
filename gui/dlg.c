@@ -670,7 +670,9 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
     if (!(st & WS_CHILD) && (SELOF(mn) ? *mn != 0 : OFFOF(mn) != 0))
         hm = LoadMenu(hinst, mn);
     if (SELOF(cls) ? !*cls : !OFFOF(cls))
-        cls = MKFP(0, 0xC000 + 5);
+        cls = MKFP(0, 0x8002);                  /* wie Windows (R_DLG Haken): */
+                                                /* daran erkennt CTL3D einen  */
+                                                /* Dialog, sonst blieb er weiss */
     if (st & DS_SETFONT) {
         /* wie Windows 3.1: Schrift der Vorlage (Punkte bei 96 dpi, fett -
            erst Windows 95 nimmt mit DS_3DLOOK die normale), Einheiten aus

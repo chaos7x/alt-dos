@@ -102,11 +102,11 @@ Begründung in `tests/win16/abweich.txt`.
 
 | Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
 |---|---|---:|---:|---:|
-| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 250 | 2 | 0 |
-| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 335 | 9 | 0 |
+| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 251 | 2 | 0 |
+| R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 337 | 9 | 0 |
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 386 | 26 | 0 |
 | R_CTL | Standardsteuerelemente | 553 | 35 | 0 |
-| R_DLG | Dialog-Manager | 190 | 1 | 0 |
+| R_DLG | Dialog-Manager | 192 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 3.060 | 8 | 0 |
 | R_TXT | Text und Schriften | 596 | 12 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
@@ -115,8 +115,8 @@ Begründung in `tests/win16/abweich.txt`.
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
-| R_LIB | Startcode und Ende von DLLs (LibEntry, WEP) | 21 | 0 | 0 |
-| **Summe** | | **7.987** | **129** | **0** |
+| R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen | 27 | 0 | 0 |
+| **Summe** | | **7.998** | **129** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
