@@ -297,9 +297,10 @@ static void mga_ramp(struct mga *k)     /* Helligkeit geradlinig          */
     hm_wr8(k->regs, 0x3C00, 0);
     for (i = 0; i < 256; i++) {
         uint16_t r = i, g = i;
-        if (!k->deep && k->tvp)         /* 5 bzw. 6 Bit stehen oben ...   */
-            r = g = i | (i >> 5);
-        else if (!k->deep) {            /* ... bei der Mystique unten     */
+        if (!k->deep && k->tvp) {       /* 5 bzw. 6 Bit stehen oben ...   */
+            r = i | (i >> 5);
+            g = i | (i >> 6);
+        } else if (!k->deep) {            /* ... bei der Mystique unten     */
             r = (i << 3) | (i >> 2 & 7);
             g = (i << 2) | (i >> 4 & 3);
         }

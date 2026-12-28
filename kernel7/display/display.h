@@ -33,7 +33,7 @@ struct card {
     void (*save)(const struct rect *r, uint32_t *px);
     void (*put)(const struct rect *r, const uint32_t *px);
 };
-extern const struct card card_mga, card_bochs, card_linear;
+extern const struct card card_mga, card_s3, card_bochs, card_linear;
 extern struct nk_display d;
 extern int W, H;
 extern int32_t dsp;                     /* Handle der Anzeige */

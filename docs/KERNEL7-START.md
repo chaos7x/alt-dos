@@ -1054,8 +1054,8 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 | Maus am PS/2-Anschluss und am USB, auch Tabletts | `drivers/mouse.c`, `drivers/usbmouse.c` |
 | Dienste unter einem Namen (`NK_PORT`, `NK_CONNECT`, `NK_ACCEPT`) | `port.c` |
 | Fenster, Rahmen, Zeiger | `display/server.c` |
-| Karten: Matrox, Standard-VGA von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
-| Kern der Matrox, auch für die 6.x übersetzbar | `drivers/chip/mga.h` |
+| Karten: Matrox, S3, Standard-VGA und VirtIO von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
+| Kerne der Matrox und der S3, auch für die 6.x übersetzbar | `drivers/chip/mga.h`, `s3v.h` |
 | Aufträge und Ereignisse zwischen Programm und Dienst | `include/display.h` |
 | Bibliothek und Programme: Textfenster, Uhr, Prüfbild | `prog/dsp.c`, `term.c`, `clock.c`, `wintest.c` |
 | Menüs, Dialoge, Knöpfe, Listen, Felder | `prog/ui.c`, Dateiauswahl `prog/uifile.c` |
@@ -1089,24 +1089,53 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 - **Absturz:** Endet der Dienst unerwartet oder hält der Kernel mit einer
   Meldung an, erscheint der Text im stehenden Grafikbild. Ein neuer Start von
   `GUI` und dessen Ende stellen auch den Textmodus wieder her. Der Zeiger der
-  Matrox bleibt bis dahin stehen, der Kernel kennt die Karte nicht.
+  Matrox oder S3 bleibt bis dahin stehen, der Kernel kennt die Karte nicht.
 - **Wechsel:** Der Dienst hat eine Sekunde, um die Karte fertig werden zu
   lassen, dann geht es ohne ihn weiter.
 
 **Karten.** Matrox Millennium, Millennium II und Mystique mit 16 Bit je Punkt
 (Vorgabe) oder 32: 640×480, 800×600, 1024×768 (Vorgabe) und 1280×1024. Wieviel Speicher
 die Karte hat, misst der Dienst. Die Standard-VGA von QEMU und Proxmox kann jede
-Größe. Bei UEFI gilt auf jeder Karte die Auflösung der Firmware. Auf anderen
+Größe, ebenso deren VirtIO-Karte („VirtIO-GPU“), die der Dienst wie die
+Standard-VGA bedient. Bei UEFI gilt auf jeder Karte die Auflösung der Firmware. Auf anderen
 Karten sagt `GUI`, dass es noch keinen Treiber gibt.
 
 Die Register der Matrox sind in den Datenblättern und im X.Org-Treiber
 `xf86-video-mga` (MIT) nachgelesen, kein Code übernommen.
 
+**S3** (Auftrag des Nutzers, 28.12.2026): ViRGE, ViRGE/DX und /GX, ViRGE/VX,
+ViRGE/GX2 und Trio3D/2X, alle mit 2D-Einheit und Mauszeiger der Karte.
+
+| Karte | 16 Bit je Punkt | 32 Bit je Punkt |
+|---|---|---|
+| ViRGE | bis 1024×768 | bis 800×600 |
+| ViRGE/DX, /GX, /VX | bis 1280×1024 | bis 800×600 |
+| ViRGE/GX2, Trio3D/2X | bis 1280×1024 | bis 1024×768 |
+
+- 1280×1024 und 1024×768 mit 32 Bit brauchen 4 MB auf der Karte. Was nicht geht,
+  lehnt der Dienst ab, der Textmodus bleibt.
+- Die 2D-Einheit kennt höchstens 16 brauchbare Bit je Punkt. Mit 32 Bit füllt und
+  verschiebt sie doppelt so viele Punkte, Text und Bilder schreibt dann der
+  Prozessor in den Bildspeicher.
+- Nach dem Start ist das Registerfenster der Karte meist aus. Eingeschaltet wird
+  es über die VGA-Ports; dafür gibt es `NKDI_VGA` (Index und Wert in einem Zug,
+  nur 3C4h, 3CEh, 3D4h, nur für den, dem die Anzeige gehört).
+- Nachgelesen im X.Org-Treiber `xf86-video-s3virge` (MIT) und in `S3VIRGE.SYS`
+  der 6.x, kein Code aus X.Org übernommen.
+- Geprüft in 86Box: auf dem P3B-F alle fünf Karten, jede in mehreren Auflösungen mit
+  16 und 32 Bit (Prüfbild Punkt für Punkt, Verschieben, Sitzungswechsel, zurück in
+  den Text), ViRGE und DX auch mit 2 MB, auf dem 486DX/33 die ViRGE. Nicht dabei: die ViRGE/GX (gilt als DX), echte Karten, die
+  Trio3D ohne 2X (füllt laut X.Org fehlerhaft, wird abgelehnt) und die älteren
+  Trio32/64, die eine andere Einheit haben.
+
 **Kosten.** Ohne Grafikkarte am PCI-Bus wird der Teil im Kernel (8 KB) nach dem
-Start wieder frei. Der Dienst braucht 72 KB, ein Textfenster 28 KB (dazu das
+Start wieder frei. Der Dienst braucht 72 KB (die S3 macht das Programm
+7 KB größer), ein Textfenster 28 KB (dazu das
 Programm darin), die Uhr 32. Im Leerlauf schläft alles; die Uhr sieht viermal in
 der Sekunde nach der Zeit. Rechenzeit der CPU für Programm, Dienst und Karte
-zusammen, 86Box, 1024×768 mit 16 Bit:
+zusammen, 86Box, 1024×768 mit 16 Bit (S3 ViRGE auf dem 486 und Trio3D/2X auf dem
+Pentium II ebenso schnell, nur Verschieben kostet 0,25 und 0,04 ms, weil es in
+Streifen läuft):
 
 | | 486DX/33, Millennium | Pentium II/233, Mystique |
 |---|---|---|

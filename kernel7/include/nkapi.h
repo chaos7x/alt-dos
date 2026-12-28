@@ -586,6 +586,10 @@ struct nk_devinfo {
 #define NKDI_TEXT        3  /* Karte ist zurueckgestellt: der Kernel macht den
                              * Textmodus fertig. Danach nur noch schliessen */
 #define NKDI_HIDDEN      4
+#define NKDI_VGA         5  /* Register der VGA: Port (3C4h, 3CEh, 3D4h) | Index << 16,
+                             * Wert oder NKDI_READ                Wert davor;
+                             * fuer Karten, die ihre Bereiche verstecken */
+#define NKDI_READ        0xFFFFFFFFUL
 #define NKDI_WC          0x100  /* Bildspeicher: Schreiben darf warten */
 #define NKDI_IMAGE       7      /* statt einer BAR: das Bild aus image */
 struct nk_image {               /* lineares Bild */

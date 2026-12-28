@@ -279,6 +279,19 @@ int32_t disp_ctl(struct kobj *k, const uint32_t *a)
     }
     if (!d->con || (!text && !(card.flags & NKDF_FIRMWARE)))
         return NK_E_HANDLE;
+    if (a[1] == NKDI_VGA) {
+        uint16_t port = (uint16_t)a[2];
+        uint32_t f;
+        if ((port != 0x3C4 && port != 0x3CE && port != 0x3D4) ||
+            a[2] >> 24 || (a[3] != NKDI_READ && a[3] > 255))
+            return NK_E_ARG;
+        if (card.flags & NKDF_FIRMWARE)
+            return NK_E_DENIED;
+        f = hal_irq_save();             /* Index und Wert gehoeren zusammen */
+        n = hal_vga_reg(port, (uint8_t)(a[2] >> 16), (int)a[3]);
+        hal_irq_restore(f);
+        return (int32_t)n;
+    }
     if (a[1] == NKDI_MODE)
         return set_mode(a[2]);
     if (a[1] == NKDI_TEXT)

@@ -36,9 +36,10 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Ensoniq ES1370 bis CT5880 | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
 | HD Audio | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
 | Matrox Millennium, Mystique, Millennium II | `chip/mga.h` | nur 7.x (`kernel7/display/cards.c`, Ring 3); 6.x behält `MGA.SYS` | 86Box P3B-F (alle drei), 486SP3C (Millennium) |
+| S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
 
-Der Matrox-Kern läuft in der 7.x in Ring 3 und übersetzt auch mit Watcom für
-286 und 386. Eine Hülle für die 6.x gibt es nicht; sie wäre der Weg, falls die
+Die Kerne für Matrox und S3 laufen in der 7.x in Ring 3 und übersetzen auch mit Watcom für
+286 und 386. Hüllen für die 6.x gibt es nicht; sie wären der Weg, falls die
 Grafikschnittstelle der 7.x einmal in eine 6.9 kommt (Idee des Nutzers,
 27.12.2026, nicht entschieden).
 

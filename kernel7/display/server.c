@@ -2304,7 +2304,7 @@ static void fail(const char *s)
 
 static int begin(int w, int h, int bits)
 {
-    static const struct card *const all[] = { &card_linear, &card_mga, &card_bochs };
+    static const struct card *const all[] = { &card_linear, &card_mga, &card_s3, &card_bochs };
     unsigned i;
     int r;
     for (i = 0; i < sizeof all / sizeof *all; i++) {

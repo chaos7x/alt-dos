@@ -190,6 +190,7 @@ py "USB, xHCI, Start vom Stick, UEFI"   usbtest.py $T/b xhci -start -uefi -m 128
 py "Fenster, PS/2-Maus"                 guitest.py $T/b -m 32
 py "Fenster, USB-Maus, 486"             guitest.py $T/b -maus=usb -cpu 486 -m 4
 py "Fenster, USB-Tablett, UEFI"         guitest.py $T/b -maus=tablett -uefi -m 128
+py "Fenster, VirtIO-Grafik"             guitest.py $T/b -m 32 -vga virtio
 py "Programm-Manager, 486, 4 MB"        pmtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Programm-Manager, UEFI"             pmtest.py $T/b -maus=tablett -uefi -m 128
 py "Gruppen und Textfenster, 486, 4 MB" grptest.py $T/b -maus=usb -cpu 486 -m 4

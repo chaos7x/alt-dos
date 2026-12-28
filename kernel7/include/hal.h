@@ -117,6 +117,7 @@ struct hal_vga {
 };
 void        hal_vga_save(struct hal_vga *v, uint8_t *font);     /* 8 KB, je */
 void        hal_vga_restore(const struct hal_vga *v, const uint8_t *font);
+uint32_t    hal_vga_reg(uint16_t port, uint8_t index, int v);
                                         /* Zeichen 32 Zeilen */
 /* Register eines Geraets einblenden, ungepuffert und fuer immer. [T]
  * 0 = kein Platz oder von diesem Prozessor aus nicht erreichbar */
