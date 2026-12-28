@@ -107,13 +107,14 @@ Befehlszeile. Neues nur hinten.
 | `../drivers/chip/` | Kartenkerne, gemeinsam mit 5.x und 6.x |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
 | `print/`, `drivers/parport.c`, `include/page.h` | Drucken: Einstellungen, Seitendatei, Bild daraus; LPT1 bis LPT3 (siehe „Drucken“) |
+| `sound.c`, `drivers/sb.c`, `ac97.c`, `es137x.c`, `hda.c`, `snd.h` | Mischer und Hüllen der Soundkarten (siehe „Klang“) |
 | `gui/`, `mkres.py` | Fenster für Programme der FAPI32 (`Gui...` wie in der 6.x), Bibliothek `libgui32.a` |
 | `winfile/` | Datei-Manager von Microsoft (MIT) |
 | `fmt/` | `FORMAT.EXE` mit dem Formatierkern für FAT (`mkfat.c`); `host.c` macht daraus ein Programm für den Baurechner |
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -535,7 +536,7 @@ FAPI32 nicht.
 
 **Grenzen:** Texte nur in CP437; ein Zeichen, das dort fehlt, wird in
 Dateinamen `_`, und die Datei lässt sich so nicht öffnen (die 6.x hilft mit
-dem kurzen Namen). Ohne Wirkung sind Ton, SUBST und JOIN; LABEL
+dem kurzen Namen). Ohne Wirkung sind SUBST und JOIN; LABEL
 kann nichts schreiben und liegt nicht bei. Richtlinien gelten
 ohne Registry-Dienst immer mit der Vorgabe.
 
@@ -1297,7 +1298,7 @@ Hardware geht, ist nicht geprüft.
 | Desktop, Schriftarten | 164 bis 176 |
 | Dienst (vorher 68 bis 72) | 80 bis 84 |
 
-**Grenzen:** Die Seiten Anzeige, Klang, Cursor, System, Netzwerk, Konsole, Dienste,
+**Grenzen:** Die Seiten Anzeige, Cursor, System, Netzwerk, Konsole, Dienste,
 Geräte und MIDI der 6.x fehlen, ebenso Module (`.CPL`); im Desktop der Abstand der Symbole
 und das Raster. Hintergrundbilder nur als ungepacktes BMP mit 1, 4, 8 oder 24 Bit. Das Kennwort
 des Schoners schützt nur die Oberfläche: Mit `Alt+Esc` kommt man in die Textsitzungen.
@@ -1352,7 +1353,7 @@ Programm. Das Anzeigeprogramm `WINHELP.EXE` und die Texte (`hlp/de`, `hlp/en`) s
 
 - **Ein Text für beide Linien:** Was nur in einer gilt, steht zwischen `@nur 6` oder `@nur 7`
   und `@alle`. `tools/mkhlp.py --linie 7` lässt weg, was es hier noch nicht gibt (Paintbrush,
-  Kartei, Klang, DOS-Programme und so weiter), und bricht ab, wenn ein Verweis dorthin
+  Kartei, DOS-Programme und so weiter), und bricht ab, wenn ein Verweis dorthin
   übrig bleibt. Kommt ein Programm dazu, fällt nur die Klammer weg.
 - **Der Weg zur Hilfe** (`gui/helpreq.c`): Läuft WINHELP schon, bekommt es den Auftrag über
   die Named Pipe `\PIPE\ATHELP`, sonst startet es damit. Es gibt also immer nur ein Fenster.
@@ -1376,6 +1377,58 @@ Pentium II/233, WINHELP eingeschlossen.
 **Grenzen:** Uhr und Textfenster haben kein Menü und kein `F1` (im Textfenster gehört es dem
 Programm darin, im Terminal der Gegenstelle); ihre Seiten stehen im Inhalt. Dialoge haben
 keine eigenen Seiten.
+
+## Klang
+
+28.12.2026: Die 7.x spielt Klänge und Musik. Die Soundkarte findet der Kernel beim Start
+selbst, einzutragen ist nichts. `PLAY`, `MIXER` und die Seite „Klang“ der Systemsteuerung
+sind die der 6.x; Meldungen, Start und Ende der Oberfläche klingen wie dort.
+
+| Karte | Kern (`drivers/chip/`) | kann |
+|---|---|---|
+| Sound Blaster 1.0 bis 16 | `sb.h` | Klang; Musik über OPL2/OPL3 und MPU-401 (330h) |
+| AdLib | `sb.h` | nur Musik (FM) |
+| Intel AC'97 (ICH) | `ac97.h` | Klang |
+| Ensoniq AudioPCI ES1370, ES1371, ES1373, CT5880 | `es137x.h` | Klang |
+| HD Audio | `hda.h` | Klang |
+
+- **Mischer im Kernel** (`kernel7/sound.c`): Beliebig viele Programme spielen zugleich, jedes
+  mit seiner Rate und Breite. Die Karte läuft mit der höchsten Rate, die gerade gebraucht
+  wird; spielt nur einer und passt sein Format, wird nur kopiert. Ohne Ton steht die Karte.
+  Ein eigener Thread rechnet 20 bis 40 ms große Stücke voraus, er entsteht erst mit dem
+  ersten Klang. Der Ring liegt fest bei 88000h im Speicher unter 1 MB, den die 7.x sonst nicht
+  benutzt (ISA-DMA kommt nur dort und bis 16 MB hin).
+- **Native API:** `NK_SOUND` und das Objekt `NKO_SOUND` (Klang, FM, MIDI), neutral und wie die
+  anderen Nummern noch nicht festgeschrieben. FAPI32: dieselben Aufrufe `Aud...`, `Fm...`,
+  `Midi...` wie in der 6.x, dazu `DosBeep` über den Lautsprecher.
+- **Suche:** erst PCI, dann Sound Blaster bei 220h bis 280h. Karten vor dem SB16 haben den
+  Interrupt gesteckt: Der DSP löst ihn einmal aus, der Kernel sieht nach, welche Leitung
+  kommt. Beim SB16 steht er im Mischer; sitzt dort schon eine PCI-Karte, weicht er aus.
+  330h wird nicht probiert, wenn ein SCSI-Controller der Art AHA-154x da ist.
+- **Lautstärke:** Jede Karte beginnt mit 100 % für Gesamt, Digital und FM. Der SB16 steht
+  sonst nach dem Einschalten auf −28 dB. Was eine Karte nicht regeln kann, rechnet der Mischer.
+- **Klänge der Oberfläche** (`gui/sound.c`): `GuiPlaySound` und `GuiMessageBeep` mit den
+  Regeln der 6.x (`WIN.INI`, `[sounds]` und `[windows] Beep=`). Steht dort nichts, gelten die
+  Vorgaben aus `include/sounds.h`. Den Klang spielt ein Thread des Programms: Endet es, ist
+  auch der Klang zu Ende.
+
+**Kosten:** Ohne Soundkarte nichts, der Code wird nach dem Start frei. Mit Karte 9 bis 12 KB
+im Kernel, ab dem ersten Klang 12 KB für den Thread und je Strom ein Puffer für eine halbe
+Sekunde (4 bis 64 KB). Rechenzeit auf dem 486DX/33 in 86Box, samt Lesen von der Platte:
+
+| | vorher | jetzt |
+|---|---|---|
+| SB16: ein Strom, 44100 Hz, 16 Bit, stereo | 4 bis 6 % | ebenso (nur kopiert) |
+| SB16: dazu ein zweiter mit 22050 Hz | 37 % | 6 % |
+| SB 2.0: ein Strom mit 22050 Hz, 16 Bit | 21 % | 8 % |
+
+„Vorher“ ist die erste Fassung: Sie fragte je Wert nach Format und Adresse, jetzt hat jedes
+Format seine eigene Schleife.
+
+**Grenzen:** keine Aufnahme, kein MIDI-Eingang, keine Wellentabelle der AWE, keine Ton-CDs,
+keine Videos. Musik (`.MID`, `.IMF`) braucht FM oder MPU-401, die PCI-Karten haben hier
+beides nicht. Es fehlen Windows Sound System, ESS, Gravis Ultrasound, VIA AC'97 und
+virtio-sound. Nach Esc spielt die Karte bis zu 160 ms weiter.
 
 ## Fenster für Programme der FAPI32
 
@@ -1937,9 +1990,26 @@ unter den Zeiger. Im Task-Manager, der es schon beim Drücken öffnet, wählte d
 gleich „Prozess beenden“. Das erste Loslassen am Aufrufpunkt wählt jetzt nichts
 (`gui/menu.c`); `apptest.py` prüft es und schlägt mit dem alten Stand an.
 
+Klang (28.12.2026): `kernel7/soundtest.py` spielt in QEMU bekannte Töne mit `PLAY`, nimmt auf,
+was die Karte ausgibt, und rechnet nach: richtige Tonhöhe auf jeder Seite, nichts anderes
+dabei, keine Lücke, zwei Programme zugleich, Abbruch mit Esc. SB16, AC'97, ES1370, HD Audio
+(auch mit UEFI), AdLib und ganz ohne Karte. `kernel7/soundui.py` erkennt in der Aufnahme die
+Klänge der Oberfläche und bedient die Seite „Klang“, auf einem 486 mit 4 MB und mit UEFI.
+86Box, Aufnahme ebenso ausgewertet: Sound Blaster 1.0, 1.5, 2.0, Pro, Pro 2 und 16 (486DX/33),
+ES1371 und CT5880 (P3B-F), Musik über OPL2 und OPL3. Dabei gefunden: Der SB16 war kaum zu
+hören, obwohl `MIXER` 100 % zeigte, und Karten vor dem SB16 spielten bis zu 1,4 % falsch, weil
+sie nur ganze Mikrosekunden zählen; der Mischer rechnet jetzt mit ihrer wirklichen Rate.
+HD Audio las QEMU bytweise falsch. Nur in QEMU geprüft: AC'97, ES1370, HD Audio (86Box hat
+keine HD Audio). Nicht geprüft: echte Hardware, MPU-401 mit angeschlossenem Klangerzeuger.
+Ganze Reihe `test.sh`: 132 Prüfungen, 131 gut. Die eine (Programme, 486 mit 2 MB) zeigte
+eine Kernel-Panik: Beliebige Aufrufe weckten den Sicherungs-Thread, bevor `file_init` sein
+Ereignis eingerichtet hatte. Es ist jetzt von Anfang an gültig; danach vier Läufe gut (486
+mit 2 und 32 MB), Datei-Manager, Klänge der Oberfläche und CMD auf dem 486 wiederholt. Die
+übrigen Prüfungen der Reihe liefen mit dem Stand davor.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (Klang, SYSINFO). Drucker an
+1. Weitere Programme der Oberfläche der 6.x (SYSINFO, Medienwiedergabe). Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

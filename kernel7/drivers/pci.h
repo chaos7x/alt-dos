@@ -43,6 +43,12 @@ void ehci_probe(uint32_t loc);
 void xhci_probe(uint32_t loc);
 void disp_probe(uint32_t loc);
 int  disp_init(void);                   /* nach pci_init; 1 = Karte da */
+void ac97_probe(uint32_t loc);
+void es_probe(uint32_t loc);
+void hda_probe(uint32_t loc);
+int  sb_init(int midi);                 /* [T] ISA, nach pci_init; 1 = etwas da */
+extern uint16_t pci_irqs;               /* Leitungen, die PCI-Karten haben */
+extern uint8_t snd_there;               /* sound.c: eine Karte hat sich gemeldet */
 void usb_start(void);                   /* [T] nach pci_init */
 
 /* pci_init: welche Treiber gebraucht werden, der Rest wird frei */
@@ -60,5 +66,10 @@ void usb_start(void);                   /* [T] nach pci_init */
 #define PU_XHCI     2048
 #define PU_DISP     4096
 #define PU_NVME     8192
+#define PU_SND      16384               /* sound.c, dazu je Karte: */
+#define PU_SB       32768
+#define PU_AC97     65536
+#define PU_ES       131072
+#define PU_HDA      262144
 
 #endif

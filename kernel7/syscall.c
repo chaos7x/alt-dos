@@ -94,6 +94,10 @@ static int32_t sys_write(const uint32_t *a)
         r = serial_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
         kobj_put(k);
         return r;
+    } else if (k->kind == KO_SOUND) {
+        r = snd_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
+        kobj_put(k);
+        return r;
     } else if (k->kind == KO_PARALLEL) {
         r = parport_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
         kobj_put(k);
@@ -164,6 +168,11 @@ static int32_t sys_create(const uint32_t *a)
     if (a[0] == NKO_SERIAL || a[0] == NKO_PARALLEL) {
         int32_t r;
         struct kobj *k = (a[0] == NKO_SERIAL ? serial_open : parport_open)(a[1], &r);
+        return k ? give(k) : r;
+    }
+    if (a[0] == NKO_SOUND) {
+        int32_t r = NK_E_NOTFOUND;
+        struct kobj *k = snd_there ? snd_open(a[1], &r) : 0;
         return k ? give(k) : r;
     }
     if (a[0] == NKO_BREAK) {
@@ -701,11 +710,12 @@ static int32_t sys_fileinfo(const uint32_t *a)
         i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
                         : kind == KO_SERIAL ? NKH_SERIAL
                         : kind == KO_PARALLEL ? NKH_PARALLEL
+                        : kind == KO_SOUND ? NKH_SOUND
                                                                    : NKH_PIPE;
     kobj_put(k);
     if (kind != KO_FILE && kind != KO_CONSOLE && kind != KO_NULL &&
         kind != KO_PIPER && kind != KO_PIPEW && kind != KO_SERIAL &&
-        kind != KO_PARALLEL)
+        kind != KO_PARALLEL && kind != KO_SOUND)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
@@ -955,6 +965,31 @@ static int32_t sys_serial(const uint32_t *a)
     struct kobj *k = obj(a[0], KO_SERIAL, &r);
     if (k) {
         r = serial_ctl(k, a[1], a[2]);
+        kobj_put(k);
+    }
+    return r;
+}
+
+static int32_t sys_sound(const uint32_t *a)
+{
+    static struct mutex one = MUTEX_INIT(one);
+    int32_t r = 0;
+    struct kobj *k;
+    struct waitobj never, *w = &never;
+    if (a[1] == NKS_BEEP) {
+        if (a[2] && (a[2] < 20 || a[2] > 20000))
+            return NK_E_ARG;
+        mutex_lock(&one);
+        event_init(&never, WO_MANUAL, 0);
+        hal_beep(a[2]);
+        wait_user(&w, 1, 0, a[3] < 10000 ? a[3] : 10000);
+        hal_beep(0);
+        mutex_unlock(&one);
+        return 0;
+    }
+    k = obj(a[0], KO_SOUND, &r);
+    if (k) {
+        r = snd_ctl(k, a);
         kobj_put(k);
     }
     return r;
@@ -1265,7 +1300,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_FS_CTL] = sys_fs_ctl,           [NK_DISPLAY] = sys_display,
     [NK_PORT] = sys_port,               [NK_CONNECT] = sys_connect,
     [NK_ACCEPT] = sys_accept,           [NK_SERIAL] = sys_serial,
-    [NK_KEYRATE] = sys_keyrate,
+    [NK_KEYRATE] = sys_keyrate,         [NK_SOUND] = sys_sound,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

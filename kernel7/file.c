@@ -11,7 +11,7 @@
 #define DELAY  1500                     /* ms bis zum Schreiben */
 #define QUIET  3000                     /* ms bis "sauber" */
 
-static struct waitobj wake;
+static struct waitobj wake = { .type = WO_AUTO, .waiters = { &wake.waiters, &wake.waiters } };
 static volatile uint8_t rebooting;
 static uint8_t halt_only;
 static uint32_t boot_time;              /* Uhrzeit beim Start der Zaehlung */
@@ -878,7 +878,6 @@ void file_init(void)
 {
     struct thread *t;
     boot_time = hal_rtc_time() - (uint32_t)(hal_clock() / HAL_CLOCK_HZ);
-    event_init(&wake, WO_AUTO, 0);
     t = thread_create(writer, 0, PRIO_NORMAL, "Schreiben");
     if (!t)
         panic("Kein Speicher für den Schreib-Thread");

@@ -32,7 +32,7 @@
 #include "country.h"
 
 #ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
-#define NAPP    9
+#define NAPP    10
 #elif defined(CPU386)
 #define NAPP    18
 #else
@@ -57,7 +57,7 @@ static BYTE tpl[2200];
 #ifdef FAPI32
 static const char *const app_name[NAPP] = {
     "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "L\xE4ndereinst.", "Schriftarten",
-    "Desktop", "Anschl\xFCsse", "Drucker" };
+    "Desktop", "Anschl\xFCsse", "Drucker", "Klang" };
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
     "Stellt Geschwindigkeit und Tasten der Maus ein.",
@@ -67,7 +67,8 @@ static const char *const app_info[NAPP] = {
     "Zeigt, l\xE4" "dt und entfernt Schriftarten.",
     "Hintergrundbild, Muster, Bildschirmschoner.",
     "Stellt die seriellen Anschl\xFCsse ein.",
-    "W\xE4hlt Standarddrucker, Anschluss und Papier." };
+    "W\xE4hlt Standarddrucker, Anschluss und Papier.",
+    "Kl\xE4nge f\xFCr Ereignisse und Lautst\xE4rke." };
 #else
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
@@ -422,7 +423,9 @@ static void edge3(HDC dc, short l, short t, short r, short b, DWORD hi, DWORD lo
     fill(dc, r - 1, t, r, b, lo);
 }
 
-#ifndef FAPI32                          /* 7.x: noch kein Ton              */
+#ifdef FAPI32
+#include "sounds.h"                     /* Vorgaben fuer [sounds]         */
+#endif
 /* ---- Klang -------------------------------------------------------------- */
 /* Wie der Klang der Systemsteuerung von Windows 3.1: links die Ereignisse
    aus WIN.INI [sounds] (Schluessel=Datei,Beschreibung), rechts die
@@ -621,8 +624,10 @@ static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
         k_show(h);
         if (!k_card)
             GuiEnableWindow(GuiGetDlgItem(h, 24), 0);
+#ifndef FAPI32                          /* 7.x: noch keine Wellentabelle  */
         i = AudCaps();
         GuiEnableWindow(GuiGetDlgItem(h, 25), !FAPI_FAILED((WORD)i) && (i & AUDCAP_AWE));
+#endif
         return 1;
     }
     if (m == WM_HSCROLL) {
@@ -687,6 +692,17 @@ static void k_load(void)
         scpy(k_file[k_n], tmp, sizeof(k_file[0]));
         k_n++;
     }
+#ifdef FAPI32                           /* was fehlt, gilt als Vorgabe    */
+    for (o = 0; o < NSNDDEF && k_n < K_NEV; o++) {
+        for (i = 0; i < k_n && !k_ieq(k_key[i], snd_def[o].key); i++)
+            ;
+        if (i < k_n)
+            continue;
+        scpy(k_key[k_n], snd_def[o].key, sizeof(k_key[0]));
+        scpy(k_file[k_n], snd_def[o].file, sizeof(k_file[0]));
+        scpy(k_desc[k_n++], snd_def[o].desc, sizeof(k_desc[0]));
+    }
+#endif
 }
 
 static void a_klang(void)
@@ -700,7 +716,11 @@ static void a_klang(void)
     beep = upc(tmp[0]) != 'N' && tmp[0] != '0';
     k_card = !FAPI_FAILED(AudInfo(info));
     if (!k_card)
+#ifdef FAPI32
+        scpy(info, "Keine Soundkarte gefunden", sizeof(info));
+#else
         scpy(info, "Keine Soundkarte (siehe SETUP /HW)", sizeof(info));
+#endif
     k_load();
     scpy(k_dir, windir, sizeof(k_dir));
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 16, 272, 214,
@@ -716,7 +736,9 @@ static void a_klang(void)
     DlgItem(&d, 8, 116, 124, 12, 15, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "&Systemkl\xE4nge aktivieren");
     DlgItem(&d, 214, 126, 50, 14, 24, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Test");
+#ifndef FAPI32
     DlgItem(&d, 150, 126, 60, 14, 25, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Klangbank...");
+#endif
     DlgItem(&d, 8, 146, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "&Gesamt:");
     DlgItem(&d, 70, 146, 194, 10, 11, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
     DlgItem(&d, 8, 160, 60, 10, 0xFFFF, SS_LEFT, "STATIC", "D&igital:");
@@ -741,7 +763,6 @@ static void a_klang(void)
     }
 }
 
-#endif
 #include "ctl_win.c"                     /* Farben, Land, Anschluesse */
 #ifndef FAPI32                          /* noch keine Modi                */
 
@@ -1434,7 +1455,7 @@ static const struct { char name[2], info[2]; HICON ico; } cx[1];
 static void open_app(short i)
 {
     static void (*const f[NAPP])(void) = { a_farben, a_maus, a_tast, a_zeit, a_land, 0, 0,
-                                           a_port, a_druck };
+                                           a_port, a_druck, a_klang };
     if (f[i])
         f[i]();
     else

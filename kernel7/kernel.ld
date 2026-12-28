@@ -93,7 +93,27 @@ SECTIONS
     .disp : AT(ADDR(.disp) - KBASE) { *grp_disp.o(.text .text.*) } :text
     .dispd : AT(ADDR(.dispd) - KBASE) { *grp_disp.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
-    __disp_end = .;
+    __snd_start = .;
+    .snd : AT(ADDR(.snd) - KBASE) { *grp_snd.o(.text .text.*) } :text
+    .sndd : AT(ADDR(.sndd) - KBASE) { *grp_snd.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __sb_start = .;
+    .sb : AT(ADDR(.sb) - KBASE) { *grp_sb.o(.text .text.*) } :text
+    .sbd : AT(ADDR(.sbd) - KBASE) { *grp_sb.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ac97_start = .;
+    .ac97 : AT(ADDR(.ac97) - KBASE) { *grp_ac97.o(.text .text.*) } :text
+    .ac97d : AT(ADDR(.ac97d) - KBASE) { *grp_ac97.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __es_start = .;
+    .es : AT(ADDR(.es) - KBASE) { *grp_es.o(.text .text.*) } :text
+    .esd : AT(ADDR(.esd) - KBASE) { *grp_es.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __hda_start = .;
+    .hda : AT(ADDR(.hda) - KBASE) { *grp_hda.o(.text .text.*) } :text
+    .hdad : AT(ADDR(.hdad) - KBASE) { *grp_hda.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __hda_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
     .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text

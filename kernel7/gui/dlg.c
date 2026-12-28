@@ -471,6 +471,7 @@ int GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type)
     W(d)->dlg->def = b[k][def < n ? def : 0].id;
     if (def)
         W(d)->focus = GuiGetDlgItem(d, b[k][def < n ? def : 0].id);
+    GuiMessageBeep(type & 0x70);
     return dlg_modal(d, owner, 0);
 }
 int GuiAbout(HWND owner, const char *app, const char *text, HICON i)

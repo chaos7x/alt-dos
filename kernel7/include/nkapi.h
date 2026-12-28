@@ -77,7 +77,8 @@
 #define NK_SERIAL       56  /* Handle, struct nk_serial *, NKL_*  0          */
 #define NK_KEYRATE      57  /* Tastenwiederholung wie Tastaturbefehl F3h (Bit 0-4
                              * Rate, 5-6 Verzoegerung), -1 = nur fragen  bisher */
-#define NK_NCALLS       58
+#define NK_SOUND        58  /* Handle, NKS_*, zwei Argumente    siehe unten */
+#define NK_NCALLS       59
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -103,6 +104,8 @@
                              * wartet, bis alles draussen ist; an der Stelle
                              * NK_TRY nimmt er, was der Drucker ohne Pause
                              * annimmt, auch 0. NK_E_BUSY = schon offen */
+
+#define NKO_SOUND       11  /* Soundkarte, Anfangswert NKSO_*, siehe NK_SOUND */
 
 /* NK_PIPE: Lesen wartet auf das erste Byte und liefert, was da ist; 0 =
  * niemand schreibt mehr. Schreiben wartet, bis alles untergebracht ist;
@@ -223,6 +226,7 @@ struct nk_fileinfo {
 #define NKH_VOLUME       4
 #define NKH_SERIAL       5
 #define NKH_PARALLEL     6
+#define NKH_SOUND        7
 struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     struct nk_fileinfo i;
     uint32_t name_len;
@@ -422,6 +426,57 @@ struct nk_serial {
 #define NKL_DTR          1
 #define NKL_RTS          2
 #define NKL_BREAK        4
+
+/* --- Ton -------------------------------------------------------------------
+ * NK_CREATE(NKO_SOUND, NKSO_PCM) oeffnet einen Strom, so viele man will: der
+ * Kernel mischt sie und rechnet die Abtastraten um. NK_E_NOTFOUND = keine Karte.
+ * Nach NKS_FORMAT nimmt NK_WRITE die Werte, wartet, bis alle im Puffer sind, und
+ * liefert ihre Zahl; an der Stelle NK_TRY nimmt es, was gleich passt. Zu hoeren ist
+ * er, sobald der Puffer halb voll ist oder NKS_DRAIN kommt. Auf das Handle kann man
+ * warten: gesetzt, solange ein Viertel des Puffers frei ist. Schliessen verwirft
+ * den Rest. Ohne NKSC_PCM nennt NKS_FORMAT NK_E_NOTFOUND; INFO und MIXER gehen.
+ *
+ * NKSO_FM und NKSO_MIDI hat je nur einer (NK_E_BUSY). FM nimmt Registerpaare
+ * (struct nk_fmreg), MIDI Bytes; Schliessen macht alles still. */
+#define NKSO_PCM         0
+#define NKSO_FM          1  /* OPL2/OPL3 */
+#define NKSO_MIDI        2  /* MPU-401 */
+#define NKS_INFO         0  /* struct nk_sndinfo * */
+#define NKS_FORMAT       1  /* struct nk_sndfmt *; NK_E_BUSY: es spielt noch */
+#define NKS_DRAIN        2  /* wartet, bis alles zu hoeren war */
+#define NKS_STOP         3  /* verwirft, was noch nicht zu hoeren war */
+#define NKS_LEFT         4  /* -> Byte, die noch nicht zu hoeren waren */
+#define NKS_MIXER        5  /* NKSM_*, 0-100 oder -1 = nur fragen -> Stand;
+                             * NK_E_NOTFOUND: hat die Karte nicht */
+#define NKS_BEEP         6  /* Handle egal; Hz (0 = Pause), ms: Lautsprecher des
+                             * Rechners, wartet */
+#define NKSM_MASTER      0
+#define NKSM_WAVE        1
+#define NKSM_FM          2
+#define NKSM_CD          3
+#define NKSM_LINE        4
+#define NKSM_MIC         5
+struct nk_sndfmt {
+    uint32_t rate;          /* 4000 bis 192000 */
+    uint8_t  channels;      /* 1, 2 */
+    uint8_t  bits;          /* 8 (ohne Vorzeichen), 16 (mit) */
+    uint16_t buffer;        /* ms, 0 = 500; unter 100 auch kurzer Vorlauf */
+};
+struct nk_sndinfo {
+    char     name[48];
+    uint32_t caps;          /* NKSC_* */
+    uint32_t rate;          /* laeuft gerade so, 0 = steht */
+    uint32_t streams;       /* offene Stroeme */
+    uint32_t gaps;          /* wie oft einem Strom die Werte ausgingen */
+};
+#define NKSC_PCM         1
+#define NKSC_OPL2        2
+#define NKSC_OPL3        4
+#define NKSC_MIDI        8
+struct nk_fmreg {
+    uint16_t reg;           /* OPL3 bis 1FFh */
+    uint8_t  val, rsv;
+};
 
 /* --- Anzeige ---------------------------------------------------------------
  * NK_CREATE(NKO_DISPLAY) gibt die Grafikkarte einem Programm, dem

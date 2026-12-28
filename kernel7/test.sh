@@ -204,6 +204,14 @@ py "Drucken, 486, 4 MB"                 printtest.py $T/b -maus=usb -cpu 486 -m 
 py "Drucken, UEFI"                      printtest.py $T/b -maus=tablett -uefi -m 128
 py "Hilfe, 486, 4 MB"                   helptest.py $T/b -maus=usb -cpu 486 -m 4
 py "Hilfe, UEFI"                        helptest.py $T/b -maus=tablett -uefi -m 128
+py "Ton: Sound Blaster 16, 486, 4 MB"   soundtest.py $T/b -karte=sb16 -cpu 486 -m 4
+py "Ton: AC'97"                         soundtest.py $T/b -karte=ac97
+py "Ton: ES1370"                        soundtest.py $T/b -karte=es1370
+py "Ton: HD Audio, UEFI"                soundtest.py $T/b -karte=ich9 -uefi -m 128
+py "Ton: AdLib, 486"                    soundtest.py $T/b -karte=adlib -cpu 486 -m 4
+py "Ton: keine Karte"                   soundtest.py $T/b -karte=keine
+py "Klaenge der Oberflaeche, 486, 4 MB" soundui.py $T/b -maus=usb -cpu 486 -m 4 -karte=sb16
+py "Klaenge der Oberflaeche, UEFI"     soundui.py $T/b -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

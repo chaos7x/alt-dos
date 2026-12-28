@@ -232,8 +232,8 @@ Printers :: default printer and port
 Printers :: default printer, port and paper
 @alle
 Ports :: serial ports COM1 to COM4
-@nur 6
 Sound :: volume and system sounds
+@nur 6
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
 [[CTLAWE|Sound Bank]] :: sounds for the AWE32/64, button in “Sound”
 [[DEVMGR|Devices]] :: list of devices and drivers
@@ -248,6 +248,8 @@ The country and entries in CONFIG.SYS take effect after a restart. Windows modul
 @nur 7
 
 The country takes effect after a restart.
+
+“Sound” assigns a WAV file to each event; “Test” plays it. AT-DOS finds the sound card by itself when it starts. At the command line PLAY plays sounds and music, MIXER sets the volume.
 
 The password of the screen saver protects only the desktop. Alt+Esc still leads to the text sessions.
 @alle

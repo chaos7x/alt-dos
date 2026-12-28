@@ -16,6 +16,7 @@
 #include "uifile.h"
 #include "run.h"
 #include "../gui/help.h"
+#include "sounds.h"
 
 int memcmp(const void *a, const void *b, size_t n);
 uint16_t cp437_uni(uint8_t c);          /* utf.c */
@@ -1390,6 +1391,7 @@ static void ended(void)
             return;
         }
     }
+    GuiPlaySound("SystemExit", SND_SYNC | SND_NODEFAULT);
     if (leaving > 1)
         DosShutdown(leaving == 3);
     DosExit(0);
@@ -1763,6 +1765,7 @@ void main(void)
                 continue;
             }
             first = 0;                  /* erst das Bild, dann der Autostart */
+            GuiPlaySound("SystemStart", SND_ASYNC | SND_NODEFAULT);
             for (i = 0; i < ng; i++)
                 if (equal(g[i].name, startup))
                     for (t = 0; t < g[i].n; t++)

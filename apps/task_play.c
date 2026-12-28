@@ -18,8 +18,18 @@
 #include "util.h"
 
 /* 32 / 16 Bit -> 16 Bit (Quotient muss passen), ohne Laufzeitbibliothek */
+#ifdef FAPI32
+#define div32(a, b)     ((unsigned)((a) / (b)))
+#else
 unsigned div32(unsigned long a, unsigned b);
 #pragma aux div32 = "div bx" __parm [__dx __ax] [__bx] __value [__ax] __modify [__dx];
+#endif
+
+#ifdef FAPI32
+#define SND_HINT        ""              /* der Kernel sucht sie selbst */
+#else
+#define SND_HINT        " (SETUP /HW sucht den Treiber)"
+#endif
 
 static char args[FAPI_ARGLEN], name[FAPI_PATHLEN], info[64];
 static unsigned char buf[4096];
@@ -226,7 +236,7 @@ void main(void)
         }
     }
     if (FAPI_FAILED(AudInfo(info))) {
-        err("keine Soundkarte (SETUP /HW sucht den Treiber)", "");
+        err("keine Soundkarte" SND_HINT, "");
         DosExit(1);
     }
     for (a = skip(args); *a && !stop; a = next_word(a)) {

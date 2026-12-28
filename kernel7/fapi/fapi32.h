@@ -188,6 +188,26 @@ unsigned DosUfs(unsigned fn, unsigned a, unsigned b);
 typedef void (*sig_fn)(unsigned sig);
 unsigned DosSetSigHandler(sig_fn fn, unsigned mask);    /* nur SIG_BREAK */
 
+/* --- Ton (fapi/sound.c) ---
+   Wie in der 6.x, ein Strom je Programm; zu hoeren sind aber alle, der Kernel mischt.
+   Es fehlen Aufnahme, MIDI-Eingang und die Wellentabelle der AWE. */
+struct fapi_audfmt;
+struct fapi_fmreg;
+unsigned AudOpen(const struct fapi_audfmt *f);
+unsigned AudWrite(const void *b, unsigned n);
+unsigned AudDrain(void);
+unsigned AudClose(void);
+unsigned AudMixer(unsigned c, unsigned v);      /* v = 0xFFFF: nur fragen */
+unsigned AudInfo(char *b);                      /* 64 Byte */
+unsigned AudCaps(void);
+unsigned FmOpen(void);
+unsigned FmWrite(const struct fapi_fmreg *r, unsigned n);
+unsigned FmClose(void);
+unsigned MidiOpen(void);
+unsigned MidiWrite(const void *b, unsigned n);
+unsigned MidiClose(void);
+unsigned DosBeep(unsigned hz, unsigned ms);
+
 /* --- Konsole --- */
 unsigned KbdCharIn(void);
 unsigned KbdPeek(void);
@@ -217,7 +237,6 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define DosLoop(w, a, b)    fapi32_no()
 #define DosQueue(o, q, n)   ((void)(q), fapi32_no())
 #define DosCallNmPipe(n, c) ((void)(c), fapi32_no())
-#define DosBeep(hz, ms)     ((void)(hz), (void)(ms), fapi32_no())
 #define DosClipPut(s, o, n) ((void)(s), fapi32_no())
 #define DosClipGet(s, o, n) fapi32_no()
 #define DosShutdownHold()   fapi32_no()

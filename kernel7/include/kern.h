@@ -44,6 +44,9 @@ uint32_t pmem_low_kb(void);             /* RAM im ersten MB, unbenutzt */
 #define DMA_AREA      0x80000UL
 #define DMA_AREA_SIZE 0x8000UL
 extern uint32_t pmem_dma;
+#define SND_AREA      0x88000UL         /* dahinter der Ring der Soundkarte */
+#define SND_AREA_SIZE 0x8000UL
+extern uint32_t pmem_snd;
 uint32_t pmem_map_bytes(void);
 
 /* kmem.c - kleine Objekte, auch aus Interrupts. 0 = kein Speicher. */

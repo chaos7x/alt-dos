@@ -171,6 +171,19 @@ static __init void pic_out(uint16_t port, uint8_t v)
     outb(0x80, 0);
 }
 
+void hal_beep(unsigned hz)
+{
+    uint32_t f = hal_irq_save(), d = hz ? 1193182 / hz : 0;
+    if (hz) {
+        d = d > 0xFFFF ? 0xFFFF : d;
+        outb(0x43, 0xB6);               /* Kanal 2, Rechteck */
+        outb(0x42, (uint8_t)d);
+        outb(0x42, (uint8_t)(d >> 8));
+    }
+    outb(0x61, (uint8_t)((inb(0x61) & ~3) | (hz ? 3 : 0)));
+    hal_irq_restore(f);
+}
+
 static __init uint32_t ch2_read(void)
 {
     uint32_t c;

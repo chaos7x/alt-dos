@@ -84,6 +84,13 @@ struct kobj *parport_open(uint32_t n, int32_t *err);    /* drivers/parport.c */
 void     parport_close(struct kobj *k);
 int32_t  parport_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 
+/* sound.c: nur aufrufen, solange es eine Karte gibt */
+extern uint8_t snd_there;
+struct kobj *snd_open(uint32_t art, int32_t *err);
+void     snd_close(struct kobj *k);
+int32_t  snd_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
+int32_t  snd_ctl(struct kobj *k, const uint32_t *a);
+
 /* pipe.c */
 int     pipe_new(struct kobj **r, struct kobj **w);
 void    pipe_close(struct kobj *k);     /* letzter Verweis auf ein Ende */

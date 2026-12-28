@@ -78,6 +78,7 @@ struct irqh {
     void *arg;
 };
 void        hal_irq_attach(unsigned irq, struct irqh *h);
+void        hal_beep(unsigned hz);      /* Lautsprecher, 0 = still */
 void        hal_reboot(void) __attribute__((noreturn));
 void        hal_acpi_init(uint32_t rsdp);       /* nach hal_map_ram, 0 = suchen */
 void        hal_poweroff(void);         /* kehrt zurueck, wenn es nicht geht */

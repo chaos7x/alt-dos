@@ -122,7 +122,6 @@ WORD GuiExecDir(const char *cmd, WORD show, const char *dir)
                      show == SW_SHOWMINIMIZED || show == SW_MINIMIZE || show == 7) ? 33 : 0;
 }
 WORD GuiWinExec(const char *cmd, WORD show) { return GuiExecDir(cmd, show, ""); }
-void GuiMessageBeep(WORD type) { (void)type; }
 /* --- Fenster aller Programme (Task-Manager) --------------------------------------------------- */
 
 /* Aufbau wie in der 6.x (include/guiproto.h); main ist nur die Nummer der Zeile + 1 */

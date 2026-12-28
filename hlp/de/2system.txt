@@ -232,8 +232,8 @@ Drucker :: Standarddrucker und Anschluss
 Drucker :: Standarddrucker, Anschluss und Papier
 @alle
 Anschlüsse :: serielle Anschlüsse COM1 bis COM4
-@nur 6
 Klang :: Lautstärke und Systemklänge
+@nur 6
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
 [[CTLAWE|Klangbank]] :: Klänge für die AWE32/64, Knopf im Bereich „Klang“
 [[DEVMGR|Geräte]] :: Liste der Geräte und Treiber
@@ -248,6 +248,8 @@ Das Land und Einträge der CONFIG.SYS gelten erst nach einem Neustart. Module vo
 @nur 7
 
 Das Land gilt erst nach einem Neustart.
+
+„Klang“ ordnet jedem Ereignis eine WAV-Datei zu; „Test“ spielt sie vor. Die Soundkarte findet AT-DOS beim Start selbst. In der Befehlszeile spielt PLAY Klänge und Musik, MIXER stellt die Lautstärke.
 
 Das Kennwort des Bildschirmschoners schützt nur die Oberfläche. Mit Alt+Esc kommt man in die Textsitzungen.
 @alle

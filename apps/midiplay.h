@@ -14,8 +14,12 @@
  * Multiplikation/Division aus der Laufzeitbibliothek (mul16/div32).
  */
 
+#ifdef FAPI32
+#define mul16(a, b)     ((unsigned long)(a) * (b))
+#else
 unsigned long mul16(unsigned a, unsigned b);
 #pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax];
+#endif
 
 /* a / b, auf 65535 begrenzt (div32 darf nicht ueberlaufen) */
 static unsigned sdiv(unsigned long a, unsigned b)

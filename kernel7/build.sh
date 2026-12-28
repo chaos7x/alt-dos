@@ -68,7 +68,7 @@ sym write fenster WRITE
 sym terminal fenster TERMINAL
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
-sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK
+sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK CPKLANG
 sym printman fenster CPDRUCK
 sym winhelp fenster WINHELP
 sym ctldesk fenster CPDESK CPSCHR
@@ -85,7 +85,7 @@ for f in clock wintest; do nat $f prog/$f.c prog/dsp.c $B/sym_$f.c; done
 mkdir -p $B/fapi
 FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
 L=
-for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net fapi/ufs fapi/npipe utf; do
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net fapi/ufs fapi/npipe fapi/sound utf; do
     ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
     L="$L $B/fapi/$(basename $f).o"
 done
@@ -103,7 +103,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core print draw bitmap menu ctl list mdi dlg misc setting filedlg font fontdlg help helpreq helpsrv; do
+for f in base core print draw bitmap menu ctl list mdi dlg misc sound setting filedlg font fontdlg help helpreq helpsrv; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -172,7 +172,7 @@ with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
         print(f"static const unsigned char {name}[{n}] = {{ {', '.join(map(str, d))} }};", file=g)
 PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
-TOOLS="attrib choice deltree edit fc find kill label less mem more move ps pstree sleep
+TOOLS="attrib choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
  sort sys taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
@@ -228,6 +228,11 @@ grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
 grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
+grp snd sound
+grp sb drivers/sb
+grp ac97 drivers/ac97
+grp es drivers/es137x
+grp hda drivers/hda
 grp disp display drivers/mouse x86/vga
 grp late config drivers/pci drivers/idepci
 ${P}gcc -nostdlib -static -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 \
@@ -293,6 +298,10 @@ for l in de en; do                      # Hilfe: Texte der 6.x ohne das, was hie
     python3 ../tools/mkhlp.py --linie 7 $B/atdos$l.hlp "$t" ../include/athelp.h ../hlp/$l/*.txt
     mcopy $B/atdos$l.hlp c:DOS/ATDOS$(echo $l | tr a-z A-Z).HLP
 done
+python3 ../tools/mkaudio.py $B                  # Systemklaenge und Hoerproben
+mmd c:DEMO
+mcopy $B/{BELL,NOTICE,STOP,QUESTION,STAR,ATSTART,ATEND}.WAV c:DOS
+mcopy $B/{SOUND.WAV,ODE.MID,ODE.IMF} c:DEMO
 mren c:DOS/ATSAVER.EXE c:DOS/ATSAVER.SCR
 mmd c:DOS/FONTS                         # eigene Schriften (OFL)
 mcopy ../fonts/*.TTF ../fonts/OFL.TXT c:DOS/FONTS

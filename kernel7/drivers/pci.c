@@ -8,6 +8,8 @@
 #include "pci.h"
 #include "hal_io.h"
 
+uint16_t pci_irqs;
+
 uint32_t pci_read(uint32_t loc, unsigned reg)
 {
     uint32_t f = hal_irq_save(), v;     /* Adresse und Daten gehoeren */
@@ -108,6 +110,29 @@ static int scsi(uint32_t loc, uint32_t id)
     return 0;
 }
 
+/* Soundkarten: AC'97 von Intel (ICH bis ICH7, 440MX), Ensoniq/Creative, HD Audio */
+static int sound(uint32_t loc, uint32_t id)
+{
+    static const uint16_t ich[] = {
+        0x2415, 0x2425, 0x2445, 0x2485, 0x24C5, 0x24D5, 0x266E, 0x27DE, 0x7195
+    };
+    unsigned i;
+    if (id == 0x50001274 || id == 0x13711274 || id == 0x58801274 || id == 0x89381102) {
+        es_probe(loc);
+        return PU_SND | PU_ES;
+    }
+    for (i = 0; i < sizeof ich / sizeof *ich; i++)
+        if (id == ((uint32_t)ich[i] << 16 | 0x8086)) {
+            ac97_probe(loc);
+            return PU_SND | PU_AC97;
+        }
+    if (pci_read(loc, PCI_CLASS) >> 16 == 0x0403) {
+        hda_probe(loc);
+        return PU_SND | PU_HDA;
+    }
+    return 0;
+}
+
 /* ein Geraet: gibt es einen Treiber dafuer? */
 static int offer(uint32_t loc, uint32_t id)
 {
@@ -131,6 +156,8 @@ static int offer(uint32_t loc, uint32_t id)
         return PU_NET;
     }
     used = scsi(loc, id);
+    if (!used)
+        used = sound(loc, id);
     if (used)
         return used;
     if (pci_read(loc, PCI_CLASS) >> 16 == 0x0101) {
@@ -197,8 +224,13 @@ int pci_init(void)
                     uint32_t b = pci_read(loc, 0x18) >> 8 & 0xFF;
                     if (b > bus)
                         todo[b >> 5] |= 1UL << (b & 31);
-                } else if (!(v & 0x7F))
+                } else if (!(v & 0x7F)) {
                     used |= offer(loc, id);
+                    v = v << 16 | (pci_read(loc, PCI_IRQ) & 0xFFFF);
+                    if (v & 0xFF00 && (v & 0xFF) < 16)
+                        pci_irqs |= (uint16_t)(1U << (v & 0xFF));
+                    v >>= 16;
+                }
                 if (!fn && !(v & 0x80))
                     break;
             }

@@ -50,7 +50,11 @@ void main(void)
         return;
     }
     if (FAPI_FAILED(AudInfo(info))) {
+#ifdef FAPI32
+        puts("MIXER: keine Soundkarte\r\n");
+#else
         puts("MIXER: keine Soundkarte (SETUP /HW sucht den Treiber)\r\n");
+#endif
         DosExit(1);
     }
     if (*a) {
