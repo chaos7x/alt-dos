@@ -261,6 +261,13 @@ static void senden(void)
         }
     out("kill", KillTimer(top, 7));
     KillTimer(0, i);
+    SetTimer(top, 9, 65535, 0);         /* lange Frist: jetzt noch nichts   */
+    t0 = GetTickCount();
+    for (i = 0; GetTickCount() - t0 < 100; )
+        if (PeekMessage(&m, 0, WM_TIMER, WM_TIMER, PM_REMOVE) && m.wParam == 9)
+            i++;
+    out("timer.lang", i);
+    KillTimer(top, 9);
     out("timer.top", strstr(spur, "TIMER(7)") != 0);
     out("timer.rueckruf", strstr(spur, "ZEIT(0,113,1,1)") != 0);
     spur[0] = 0;

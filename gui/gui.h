@@ -748,6 +748,13 @@ void  mm_beep(WORD type);
 void  mm_sysnd(LPCSTR key, int sync);
 int   path_find(LPCSTR name, LPSTR out, WORD n);
 int   timer_due_peek(int t);
+#define NTIM 32                         /* wie Windows 3.1                */
+struct utimer { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; };
+extern struct utimer __far utm[NTIM];
+/* ms -> Takte zu 10 ms, aufgerundet. Nicht (ms + 9) / 10: das laeuft ab
+   65.527 ms ueber, der Zeitgeber war dann immer faellig (Monopoly, 65.535) */
+#define TM_STEP(ms) ((ms) / 10 + ((ms) % 10 != 0))
+extern short tm_hi;
 BOOL  API ShowWindow(HWND h, short cmd);
 BOOL  API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD n, short FAR *dx);
 short API SetROP2(HDC h, short r);

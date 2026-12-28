@@ -2295,8 +2295,9 @@ In `gui/gdi.c`:
   seinem DIB-Wert passt – Farben, die die 16 Grundfarben nicht haben,
   bleiben bytegleich, Gezeichnetes bekommt die nächste Farbe der Tabelle.
   Grenze wie GdiFlush bei Win32: Gezeichnetes sieht das Programm erst nach
-  dem Abgleich; schreibt es zwischen zwei Zeichenaufrufen ohne
-  Nachrichtenabfrage in die Bits, gilt das bis zum Abgleich nicht.
+  dem Abgleich. Seit 27.12.2026 gilt, was das Programm zwischen zwei
+  Zeichenaufrufen selbst schreibt, und der Abgleich betrifft nur die
+  berührten Zeilen („Westwood Monopoly“ unten).
 
 W16TEST prüft Zustand kopieren/übertragen, DIB-Abschnitt (Bits -> Bitmap,
 Gezeichnetes in den Bits, Mischfarbe unverändert, BitBlt liest danach
@@ -6545,3 +6546,41 @@ dasselbe wie unter Windows 3.11. Ursachen, jeweils neben Windows gemessen:
 Bekannt: `ModuleFirst`/`ModuleNext` nennen die eingebauten Module (KERNEL,
 USER, GDI …) nicht. Mit eingeschalteter Spur (`GUITRACE`) schreibt F10 die
 Fensterliste, statt das Menü zu öffnen.
+
+## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
+
+Das Spiel ist ein Win32s-Programm mit WinG (`docs/WIN32S.md` „Westwood
+Monopoly“). Diese Fehler treffen auch Win16-Programme:
+
+- **Zeitgeber über 65.526 ms feuerten ununterbrochen** (`TM_STEP` in
+  `gui/gui.h`): `(ms + 9) / 10` lief über das 16-Bit-Wort und ergab 0. Das
+  Spiel verlangt 65.535 ms. Im Netzspiel öffnete jede dieser Nachrichten
+  eine weitere Nachrichtenschleife, nach rund 150 Stufen war der Stapel
+  voll (#GP mitten in USER). Ebenso `timeSetEvent` und
+  `SetDoubleClickTime`.
+- **Reihenfolge der Zeitgeber** (`timer_due`): geliefert wird der, der am
+  längsten fällig ist. Vorher gewann immer der niedrigste Platz, ein
+  schneller Zeitgeber ließ die anderen nie zum Zug kommen.
+- **FD_READ sofort** (`ws_one` in `gui/wsock.c`): Bleiben nach `recv` Daten
+  übrig, folgt die nächste Nachricht gleich, nicht erst aus der
+  Hauptschleife. Wer je Nachricht einen Satz liest, kommt sonst nicht nach.
+- **Kurze Sätze ganz oder gar nicht** (`tcp_send` in `net/tcp.h`): Ein
+  nicht blockierender Socket nimmt Stücke bis 1.024 Byte nur vollständig,
+  sonst WSAEWOULDBLOCK. Passend dazu meldet SEL_WRITE erst ab 1.024 Byte
+  Platz (`TX_LOW`). Vorher ging die halbe Nachricht hinaus und die
+  Gegenseite verlor den Takt.
+- **GetDriveType kennt CDs**: 4 (wie MSCDEX unter Windows 3.1), Win32 5.
+- **Port 3DAh/3BAh** (`gp_priv`): Das Statusbit wechselt, sonst wartet ein
+  Programm ewig auf den Bildrücklauf.
+- **DIB-Abschnitte zeilenweise** (`ds_inr`, `ds_outr`, `ds_sync` in
+  `gui/gdi.c`): Der Abgleich zwischen den Bits des Programms und unserer
+  Bitmap umfasst nur noch die Zeilen, die ein Aufruf berührt. Vorher lief
+  er je TextOut über das ganze Bild (640 × 432), auf dem 486 mit 33 MHz
+  rund 20 s Stillstand vor jedem Film, jetzt 2 bis 4 s. Was das Programm
+  seit dem letzten GDI-Aufruf selbst geschrieben hat, gilt und wird nicht
+  mehr überschrieben (verschwundene Spielernamen).
+- **Farbe mit oberstem Byte FFh** (`rp`): Nummer der Systempalette, so
+  malen WinG-Programme mit festen Plätzen.
+
+Geprüft in QEMU (Win16-Testreihe 0 ungeklärt, R_PAL8 0 ungeklärt) und in
+86Box (486DX 33 MHz, 32 MB, Millennium II).

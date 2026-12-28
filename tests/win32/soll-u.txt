@@ -59,6 +59,7 @@ quit.wert = -3
 timer = 7
 timer.proc = 1
 kill = 1
+timer.lang = 0
 timer.top = 1
 timer.rueckruf = 1
 copydata = 77

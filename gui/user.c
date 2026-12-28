@@ -1811,31 +1811,34 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* Zeitgeber */
-#define NTIM 32                         /* wie Windows 3.1                */
-static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } __far tm[NTIM];
-static short tm_hi;                     /* hoechster belegter Platz + 1    */
+struct utimer __far utm[NTIM];          /* Set-/KillTimer in user2.c      */
+short tm_hi;                            /* hoechster belegter Platz + 1    */
 
 static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg);
 /* nur ansehen (PM_NOREMOVE) laesst den Zeitgeber faellig: SPlot sieht erst
    nach und holt dann mit GetMessage - so ging jeder Kurzhinweis verloren */
 static int timer_due(int t, HWND filt, int remove, MSG FAR *out)
 {
-    short i;
+    short i, k = -1;
     DWORD now;
     if (!tm_hi)
         return 0;
     now = ticks();
+    /* wer am laengsten faellig ist: sonst verdraengt ein schneller
+       Zeitgeber die hinter ihm */
     for (i = 0; i < tm_hi; i++)
-        if (tm[i].ms && tm[i].task == t && (long)(now - tm[i].due) >= 0 &&
-            msg_ok(filt, 0, 0, tm[i].h, 0)) {
-            if (remove)
-                tm[i].due = now + (tm[i].ms + 9) / 10;
-            out->hwnd = tm[i].h; out->message = WM_TIMER;
-            out->wParam = tm[i].id; out->lParam = tm[i].proc;
-            out->time = now * 10; out->pt = mpos;
-            return 1;
-        }
-    return 0;
+        if (utm[i].ms && utm[i].task == t && (long)(now - utm[i].due) >= 0 &&
+            (k < 0 || (long)(utm[k].due - utm[i].due) > 0) &&
+            msg_ok(filt, 0, 0, utm[i].h, 0))
+            k = i;
+    if (k < 0)
+        return 0;
+    if (remove)
+        utm[k].due = now + TM_STEP(utm[k].ms);
+    out->hwnd = utm[k].h; out->message = WM_TIMER;
+    out->wParam = utm[k].id; out->lParam = utm[k].proc;
+    out->time = now * 10; out->pt = mpos;
+    return 1;
 }
 
 static struct wnd FAR *paint_win(int t)
@@ -1902,12 +1905,12 @@ int timer_due_peek(int t)
     DWORD now = 0;
     BYTE got = 0;
     for (i = 0; i < tm_hi; i++)
-        if (tm[i].ms && tm[i].task == t) {
+        if (utm[i].ms && utm[i].task == t) {
             if (!got) {                 /* Stand vom Anfang der Runde     */
                 now = mm_tick0();
                 got = 1;
             }
-            if ((long)(now - tm[i].due) >= 0)
+            if ((long)(now - utm[i].due) >= 0)
                 return 1;
         }
     return 0;
@@ -4804,7 +4807,7 @@ short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
     expose(&all);
     return r;
 }
-void API SetDoubleClickTime(WORD ms) { dbl_t = ms ? (ms + 9) / 10 : 50; }
+void API SetDoubleClickTime(WORD ms) { dbl_t = ms ? TM_STEP(ms) : 50; }
 WORD API GetDoubleClickTime(void) { return dbl_t * 10; }
 BOOL API SwapMouseButton(BOOL on) { BOOL o = mswap; mswap = on != 0; return o; }
 /* GetSystemMetrics: desk.c */
@@ -5762,34 +5765,6 @@ short API GetAsyncKeyState(short vk)
     return GetKeyState(vk);
 }
 
-WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc)
-{
-    short i, f = -1;
-    for (i = 0; i < NTIM; i++) {
-        if (tm[i].ms && tm[i].h == h && tm[i].id == id) { f = i; break; }
-        if (!tm[i].ms && f < 0) f = i;
-    }
-    if (f < 0) return 0;
-    if (ms < 10) ms = 10;
-    tm[f].h = h; tm[f].id = h ? id : (WORD)(f + 1); tm[f].ms = ms;
-    tm[f].task = cur_task; tm[f].proc = proc;
-    tm[f].due = ticks() + (ms + 9) / 10;
-    if (f >= tm_hi)
-        tm_hi = f + 1;
-    return tm[f].id ? tm[f].id : 1;
-}
-BOOL API KillTimer(HWND h, WORD id)
-{
-    short i;
-    for (i = 0; i < NTIM; i++)
-        if (tm[i].ms && tm[i].h == h && tm[i].id == id) {
-            tm[i].ms = 0;
-            while (tm_hi && !tm[tm_hi - 1].ms)
-                tm_hi--;
-            return 1;
-        }
-    return 0;
-}
 DWORD API GetTickCount(void) { return ticks() * 10; }
 DWORD API GetCurrentTime(void) { return ticks() * 10; }
 
