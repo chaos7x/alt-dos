@@ -1963,6 +1963,11 @@ Aktivierungsnachrichten bei gefiltertem Warten (`act_flush`,
 gui/user2.c). Nicht nötig: IsBadReadPtr mit 32-Bit-Grenze (auf dem 286
 endet jedes Segment bei 64 KB). OLE 1 im `PACKAGER.EXE` ist eine neue
 Funktion und kommt nur mit dem Programm selbst.
+(300) offen – Diskettenabfrage im SETUP (main 1e1b5f69): `apps/task_setup.c`,
+`walk_tree` in apps/util.c (Lesefehler im Verzeichnis galt als Ende, Dateien
+fehlten ohne Meldung), zweite Zeile in SETUP.ID (build.sh), Kernel: beim
+Start von Diskette `floppy_lazy |= 1` und `vol[0].present = 1`, `fd_ok`
+in gui/commdlg.c. Fehlerbehebung; auf 5.x weder gelesen noch gebaut.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
