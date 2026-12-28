@@ -292,6 +292,8 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   und große Linux-Werkzeuge (SSH-KEYGEN, DD, TCPDUMP), nur 6.x.
 - Drucker an USB und im Netz (TCP/IP).
 - MSD zeigt auch in der DOS-Box USB-Geräte.
+- Neue PCI-Karten beim Start erkennen und den Treiber anbieten (`NEWHW.EXE`,
+  28.12.2026, `docs/FUNKTIONEN.md`).
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 

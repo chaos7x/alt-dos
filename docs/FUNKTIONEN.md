@@ -3341,6 +3341,43 @@ vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
 AHA154X, NE2000 und TCPIP, die übrigen ISA-Proben ohne Hänger; CONFIG.SYS
 8,1 -> 5,2 KB).
 
+Mehrere aktive Zeilen desselben Treibers (je Karte oder Kanal eine, z. B.
+`AIC7XXX.SYS`) und Treiber, die HW.LST nicht kennt, bleiben seit 6.9
+(28.12.2026) auch innerhalb der Marken stehen; vorher behielten `/HW` und
+das Aktualisieren nur die erste und warfen fremde Treiber dort weg.
+
+**Neue PCI-Karten beim Start** (6.9, Entscheidung des Nutzers, 28.12.2026:
+„Beim Start erkennen und anbieten“): `CMD /P` ruft vor der AUTOEXEC.CMD
+`\DOS\SYSTEM\NEWHW.EXE` auf (`apps/task_newhw.c`, 10 KB, Diskette 1), aber
+nur bei vorhandenem PCI-Bus. Es vergleicht die Karten mit
+`\DOS\SYSTEM\PCI.LST` (Zeilen `vvvv:dddd ccsspp`, vom letzten Start) und
+sucht zu einer neuen in HW.LST einen Treiber, der nicht geladen ist:
+
+    Neue Hardware gefunden:
+      VIA VT83C572/82C586 (USB-Controller), Treiber UHCI.SYS
+    Treiber in die CONFIG.SYS eintragen und neu starten (J/N)?
+
+- **J:** `SETUP /HW /NEU Treiber …` trägt ohne Dialog nur diese Treiber ein,
+  bei USB dazu `USBD.SYS` und die Klassentreiber, bei der ersten Netzkarte
+  `TCPIP.SYS`; alte Fassung `CONFIG.BAK`, danach Neustart. Sonst bleibt der
+  Zustand jeder Treiberzeile samt Schaltern; nur der PCI-Treiber einer
+  ausgebauten Karte wird zur REM-Zeile, wenn er keine Schalter hat.
+- **N** oder ESC: die Karte gilt als bekannt, die Frage kommt nicht wieder
+  (`SETUP /HW` geht weiter jederzeit).
+- 30 Sekunden keine Taste: der Start läuft weiter, die Frage kommt beim
+  nächsten Mal wieder.
+
+Ohne `PCI.LST` (erster Start) legt es die Liste nur an und fragt nicht.
+Karten ohne passenden Treiber und Treiber mit Erkennung `HAND` meldet es
+nicht. Es läuft nicht im Notstart (F5), bei Einzelschritt (F8) und beim Start
+von Diskette oder CD. Eine zweite gleiche Karte und ISA-Karten erkennt es
+nicht. Geprüft in QEMU (UHCI, OHCI, RTL8139: neu, J, N, keine Antwort,
+unverändert, ausgebaut, zwei auf einmal, Wechsel UHCI -> OHCI, englisch,
+eigene Schalter, zwei AIC7XXX-Zeilen und fremder Treiber bleiben) und in
+86Box (486SP3C, DX2-66, 16 MB, AHA-2940U: erster Start ohne USB-Karte still,
+dann VIA VT83C572 -> UHCI, danach getauscht gegen OPTi 82C861 -> OHCI,
+UHCI als REM; jedes Mal nach dem Neustart USB-Stick als D:).
+
 `CONFIG.SYS` auf der Diskette lädt beide Plattentreiber; was keine Hardware
 findet, wird wieder entladen.
 

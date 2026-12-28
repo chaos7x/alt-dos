@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_newhw.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Netzwerkkarte"
+msgstr "Network card"
+
+msgid "USB-Controller"
+msgstr "USB controller"
+
+msgid "Grafikkarte"
+msgstr "Video card"
+
+msgid "Laufwerkscontroller"
+msgstr "Drive controller"
+
+msgid "Soundkarte"
+msgstr "Sound card"
+
+msgid "Karte"
+msgstr "Card"
+
+msgid "J\r\n"
+msgstr "Y\r\n"
+
+msgid "\r\nKeine Antwort - die Frage kommt beim nächsten Start wieder.\r\n\r\n"
+msgstr "\r\nNo answer - you will be asked again at the next start.\r\n\r\n"
+
+msgid "\r\nNeue Hardware gefunden:\r\n"
+msgstr "\r\nNew hardware found:\r\n"
+
+msgid "), Treiber "
+msgstr "), driver "
+
+msgid "Treiber in die CONFIG.SYS eintragen und neu starten (J/N)? "
+msgstr "Add driver to CONFIG.SYS and restart (Y/N)? "
+
+msgid "SETUP /HW holt das jederzeit nach.\r\n\r\n"
+msgstr "SETUP /HW does this at any time.\r\n\r\n"
+
+msgid "Die CONFIG.SYS konnte nicht geändert werden (SETUP /HW).\r\n\r\n"
+msgstr "CONFIG.SYS could not be changed (SETUP /HW).\r\n\r\n"
+
+msgid "Neustart ...\r\n"
+msgstr "Restart ...\r\n"

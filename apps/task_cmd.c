@@ -4497,6 +4497,15 @@ static void run_late(void)
     }
 }
 
+/* neue PCI-Karte seit dem letzten Start? NEWHW.EXE fragt, ob der Treiber in
+   die CONFIG.SYS soll; ohne PCI-Bus wird es gar nicht erst geladen */
+static void newhw(void)
+{
+    static struct fapi_pcidev pd;
+    if (DosBusInfo(BUS_PCI, 0, &pd) == 0 && exists("\\DOS\\SYSTEM\\NEWHW.EXE"))
+        run_program("\\DOS\\SYSTEM\\NEWHW.EXE", 1, 0);
+}
+
 static void autochk(void)
 {
     static char lst[256], cl[40], ac[32], todo[26], conv[4][56];
@@ -5505,8 +5514,11 @@ void main(void)
         pbuf[0] == '1') {               /* F5 beim Start (docs/NOTSTART.md) */
         notstart();
         permanent = 2;                  /* AUTOEXEC.CMD auslassen        */
-    } else if (permanent)
+    } else if (permanent) {
         autochk();
+        if (!step)                      /* F8: Treiber evtl. ausgelassen */
+            newhw();
+    }
     if (permanent) {
         if (DosGetEnv("TEMP", pbuf, sizeof(pbuf)) != FAPI_ERROR && pbuf[0])
             DosMkDir(pbuf);             /* fehlt %TEMP%: anlegen        */
