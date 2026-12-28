@@ -1588,6 +1588,12 @@ Text `docs/releases/5.8.md`. Die Freigabe als `v5.8` gibt nur der Nutzer.
 
 Neu in 5.8:
 
+- **MSD wie in der 6.8** (28.12.2026, Wunsch des Nutzers; Merkliste (290)):
+  14 Knöpfe mit Schatten, Menüleiste, Netzwerk, Geräte, Oberfläche und
+  Programme, in der DOS-Box Speicherkarte und Grafikkarte. Gleiche Quelle wie
+  6.8; Treibertexte (`dtx[]`) und Mausanschluss stehen auf 5.x im Programm,
+  PCI, USB und Mausrad entfallen. Geprüft in QEMU (alle Seiten neben der 6.8,
+  DOS-Box, Fenster der Oberfläche) und 86Box mr286 (16 MB).
 - **Schreibfehler erreichen das Programm** (28.12.2026, aus 6.8,
   `docs/KERNEL.md` „Schreibfehler“): Geht beim verzögerten Schreiben etwas
   verloren, melden es COPY, XCOPY, MOVE, FM, WINFILE, die OS/2-Schicht,

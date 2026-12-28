@@ -1885,7 +1885,7 @@ Ohne den zweiten Satz.
 (289) nichts zu tun – Umgebungsvariable `DOSBOX` heißt auf main `MDOS`
 (main ac6aa0ae, nur der Ordner `X:\DOS\MDOS`). 5.x setzt und liest `DOSBOX`
 nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
-(290) offen – MSD wie das Vorbild (main 16d7b392): `apps/task_msd.c` übersetzt mit
+(290) erledigt 28.12.2026 (5.8) – MSD wie das Vorbild (main 16d7b392): `apps/task_msd.c` übersetzt mit
 `-2` ohne Warnung (USB und Treibertexte hinter `#ifdef DRVL_DDI`); dazu
 `apps/pcinames.h`, `nls/en/task_msd.po`. Prüfen: PROC_INFO/NET_IFINFO auf
 5.x, `WIN16.DLL`-Zeile (dort steckt Win16 in GUI.EXE), Platz auf den
