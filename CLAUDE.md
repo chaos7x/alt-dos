@@ -45,15 +45,16 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8 fertig (Zweig `6.8`, Release `v6.8`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
+## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
-freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**. Seit
-28.12.2026 steht dort **6.8.1 zur Prüfung** (`docs/VERSIONEN.md`): ein Push
-baut nur die Testfassung `test-6.8.1`, `v6.8` bleibt unverändert die
-neueste, Freigabe erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
+freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
+**6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): ein Push
+auf `6.8` baut das Release `v6.8.1` (neueste) neu, `v6.8` bleibt stehen.
+Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers als
+6.8.2 mit Testfassung per
 `cherry-pick -x` auf `6.8`. Geprüft nur in 86Box und QEMU, das steht so im
-Release-Text (`docs/releases/6.8.md`).
+Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -75,7 +76,7 @@ seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
 auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
-in build.yml `--latest=false` eintragen, neueste ist `v6.8`.
+in build.yml `--latest=false` eintragen, neueste ist `v6.8.1`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
 als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
