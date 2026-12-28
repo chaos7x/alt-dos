@@ -1951,6 +1951,9 @@ Umbruch. Der Debugger braucht dazu `TaskSwitch` aus Borland C++ 4.52,
 auf 5.x noch nicht vorhanden (gleich die Fassung ohne `th_halt` nehmen). Mehr Listen (64 statt 16) kosten
 auf 5.x je Liste ein eigenes Segment, erst messen. C-Code ohne
 386-Befehle, auf 5.x nicht gebaut.
+(298) offen – MSD: Übersicht schneidet bei serieller Maus und Busmaus die
+Tastenzahl ab (main 141a3b8d, apps/task_msd.c; hier an der Stelle mit
+`sum[4]`). Nur gelesen.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
