@@ -2025,6 +2025,10 @@ Funktionen) sind laut ihrem Autor 286-tauglich, SSHKEY braucht 386-Code.
 cdboot.asm sucht die CD (86Box `gw286ct`, 4 MB, bis SETUP).
 (312) erledigt 28.12.2026 (5.8) – `ATTRIB /D` listet auch Verzeichnisse
 auf (main 2276df26, apps/task_attrib.c gleich).
+(313) erledigt 28.12.2026 (5.8) – Klick auf ein Programm als Symbol trifft
+das Symbol, nicht die unsichtbaren Kinder darunter (Word 6: Doppelklick
+stellt wieder her); Rechtsklick aufs Symbol öffnet das Systemmenü
+(main 9cd64cea, gui/user.c `child_at`, `sys_menu` gleich).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
