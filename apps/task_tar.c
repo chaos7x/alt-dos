@@ -154,6 +154,8 @@ static void add_file(const char *path, const char *name, struct fapi_dirent *d)
         say("tar: ", name, ": ist das Archiv selbst -- \x81" "bergangen\r\n");
         return;
     }
+    if (is_swapfile(d))
+        return;
     h = DosOpen(path);
     if (FAPI_FAILED(h)) {
         say("tar: ", path, ": kann nicht gelesen werden\r\n");

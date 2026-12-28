@@ -1599,6 +1599,7 @@ static struct desc __far *own_seg(int t, unsigned sel)
    neben Word und Excel). 0A5h = SW_MARK (kernel.c) */
 /* PUSH ES, MOV ES,AX, POP ES (einen Lesezugriff ohne Ziel streicht Watcom,
    auch mit volatile) */
+static unsigned char abs_no;            /* abs_drop: nichts mehr zu holen */
 static void seg_touch(unsigned sel);
 #pragma aux seg_touch = 0x06 0x8E 0xC0 0x07 __parm [__ax];
 static void seg_back(int t, unsigned sel)
@@ -1620,6 +1621,7 @@ static void seg_back(int t, unsigned sel)
         d->base_lo = (unsigned short)(u << 8);
         d->base_hi = (unsigned char)(u >> 8);
         alloc_units += n;
+        abs_no = 0;
     }
 }
 
@@ -1632,6 +1634,8 @@ int __far abs_drop(unsigned n)
     struct desc __far *d;
     unsigned i, k, got = 0;
     int t;
+    if (abs_no)
+        return 0;
     if (n < 256)
         n = 256;
     for (t = 0; t < NTASK; t++) {
@@ -1651,6 +1655,7 @@ int __far abs_drop(unsigned n)
                 return 1;
         }
     }
+    abs_no = 1;
     return got != 0;
 }
 
@@ -1898,6 +1903,7 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         if ((d->access & 0x18) != 0x18)
             return FAPI_ERROR;
         d->access &= 0x7F;
+        abs_no = 0;
         return 0;
     case SEG_DISCARD:                   /* verwerfbar (disc_drop)        */
         if ((d->access & 0x18) != 0x18 || !ne_nphnd[t])

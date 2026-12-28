@@ -569,16 +569,23 @@ unsigned __far rb_boot(unsigned kb)
    Nie Stueck 0: Bootsektor, FAT und Stamm braucht FreeDOS staendig, und
    RB_IMG an Position 0 legte den Bootsektor wieder nach 7C00h. Nur ganz
    geladene (HAVE); von hinten, dort liegt Seltenes. */
+static unsigned char rb_any;            /* Stuecke ab Nr. 1 vergeben?     */
 unsigned __far rb_reclaim(unsigned units)
 {
-    unsigned c, freed = 0;
-    for (c = RB_CHUNKS; --c > 0 && freed < units; )
+    unsigned c, freed = 0, any = 0;
+    if (!rb_any)                        /* ohne Box: kommt bei vollem     */
+        return 0;                       /* Speicher tausendfach           */
+    for (c = RB_CHUNKS; --c > 0 && freed < units; ) {
+        any |= rb_cu[c];
         if (rb_cu[c] && HAVE(c)) {
             mem_free(rb_cu[c], RB_CU);
             rb_cu[c] = 0;
             rb_have[c >> 3] &= (unsigned char)~(1 << (c & 7));
             freed += RB_CU;
         }
+    }
+    if (!any)
+        rb_any = 0;
     return freed;
 }
 
@@ -597,6 +604,7 @@ static unsigned long rb_chunk(unsigned c)
             return 0;
         }
         rb_cu[c] = u;
+        rb_any = 1;
     }
     return (unsigned long)u * MEM_UNIT;
 }

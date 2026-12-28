@@ -615,3 +615,51 @@ int __far cfg_dup(const char __far *v, int disk)
     }
     return 0;
 }
+
+/* ---- Auslagerungsdatei ohne SWAPPATH= (wie 6.x, 28.12.2026) -------------
+   Bis 8 MB RAM legt der Start sie von selbst auf dem Startlaufwerk an
+   (nur feste Platte). Bis dahin trug nur SETUP die Zeile ein: eine Platte
+   aus einem Rechner mit 16 MB lief mit 4 MB ohne Datei, und Programme
+   brachen mit "kein Speicher" ab. 8 MB gross, bei wenig Platz 4 oder 2 MB
+   (Word 6 mit Microsofts OLE 2 braucht bei 4 MB RAM mehr als 2 MB).
+   sp = Wert von SWAPPATH=, "" = keine Angabe; wird fuer swap_boot
+   ausgefuellt, bei OFF geleert. */
+extern unsigned short mem_conv_kb;
+extern int sys_drive, boot_session;
+void __far kf_vio_kputs(int s, const char *t);
+
+void __far swap_auto(char *sp)
+{
+    static struct ifs_file f;
+    static unsigned long fr[2];
+    static char v[] = "\\SWAP 8192", nm[] = "\\SWAP\\SWAPPER.DAT";
+    int b, d = sys_drive;
+    unsigned i;
+
+    if (sp[0]) {
+        if ((sp[0] | 32) == 'o' && (sp[1] | 32) == 'f' && (sp[2] | 32) == 'f' && !sp[3])
+            sp[0] = 0;
+        return;
+    }
+    if (mem_conv_kb + mem_ext_kb > 8192 || d < 2 || !vol[d].used)
+        return;
+    b = vol[d].blk;
+    if (IS_FLOPPY(b) || blk[b].rem || blk[b].bsize != 512 || ifs_space(d, fr))
+        return;
+    if (ifs_open(d, nm, &f) == 0) {     /* von letztem Mal: zaehlt mit   */
+        fr[1] += f.size >> 10;
+        ifs_close(&f);
+    }
+    /* 512 KB bleiben frei */
+    if (fr[1] < 2048 + 512)
+        return;
+    if (fr[1] < 8192 + 512) {
+        v[6] = fr[1] < 4096 + 512 ? '2' : '4';
+        v[7] = '0';
+        v[8] = fr[1] < 4096 + 512 ? '4' : '9';
+        v[9] = fr[1] < 4096 + 512 ? '8' : '6';
+    }
+    for (i = 0; (sp[i] = v[i]) != 0; i++)
+        ;
+    kf_vio_kputs(boot_session, "\xFE Wenig RAM: Auslagerungsdatei von selbst (aus: SWAPPATH=OFF)\n");
+}

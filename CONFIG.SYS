@@ -10,8 +10,9 @@ REM                mindestens 64, ab 8 MB 120)
 FILES=30
 REM MEMMAN=NOSWAP  Programmcode nie verwerfen (Vorgabe: bei Speichermangel
 REM                 wird Code ruhender Programme frei und aus der EXE nachgeladen)
-REM SWAPPATH=C:\SWAP 2048  Auslagerungsdatei SWAPPER.DAT (KB, 1024-8192) fuer
-REM                 Datensegmente ruhender Programme; ohne Angabe keine
+REM SWAPPATH=C:\SWAP 4096  Auslagerungsdatei SWAPPER.DAT (KB, 1024-8192) fuer
+REM                 Datensegmente ruhender Programme; ohne Angabe bis 8 MB RAM
+REM                 \SWAP des Startlaufwerks mit 8 MB, SWAPPATH=OFF: keine
 REM LOOP=E:,C:\DISK.IMG,/RO  Datei als Laufwerk beim Start (ISO, IMG, VHD,
 REM                 DoubleSpace/DriveSpace-Container; bis 4 Zeilen)
 REM RUN=Programm [Argumente]  losgeloest starten wie OS/2 (ohne Tastatur,

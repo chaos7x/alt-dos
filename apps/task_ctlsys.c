@@ -181,20 +181,15 @@ static void sys_load(void)
     if (DosCacheInfo(&ci))
         ci.kb = 0;
     /* Auslagerungsdatei: [X:]\Verzeichnis [KB] */
-    sw_mode = SW_NONE;
-#ifdef CPU386
     sw_mode = SW_AUTO;
-#endif
     scpy(sw_dir, "\\SWAP", sizeof(sw_dir));
     sw_old = cfg_path[0];
     sw_kb = 0xFFFF;
     if (cfg_get("SWAPPATH", line, sizeof(line))) {
         s = line;
         sw_mode = SW_OWN;
-#ifdef CPU386
         if (upc(s[0]) == 'O' && upc(s[1]) == 'F')
             sw_mode = SW_NONE;
-#endif
         if (sw_mode == SW_OWN) {
             if (*s && s[1] == ':') {
                 sw_old = (char)upc(*s);
@@ -210,7 +205,7 @@ static void sys_load(void)
 #ifdef CPU386
         sw_kb = mi.swap_kb ? (WORD)mi.swap_kb : mi.total_kb > 4096 ? 8192 : mi.total_kb * 2;
 #else
-        sw_kb = mi.swap_kb ? (WORD)mi.swap_kb : 2048;   /* wie SETUP       */
+        sw_kb = mi.swap_kb ? (WORD)mi.swap_kb : 8192;   /* swap_auto       */
 #endif
         if (sw_kb < SW_MIN)
             sw_kb = SW_MIN;
@@ -447,12 +442,8 @@ static void a_sys(void)
     GROUP(6, 20, 224, 70, "Auslagerungsdatei");
     DlgItem(&d, 14, 32, 210, 10, 25, SS_LEFT, "STATIC", "");
     y = 46;
-#ifdef CPU386
     RADIO1(14, y, 120, SW_AUTO, "&Automatisch");
     RADIO(140, y, 80, SW_NONE, "&Keine");
-#else
-    RADIO1(14, y, 120, SW_NONE, "&Keine");
-#endif
     RADIO(14, 62, 60, SW_OWN, "&Eigene auf");
     COMBO(76, 60, 32, 70, 23);
     LBL(116, 62, 30, "&Gr\xF6\xDF" "e:");
@@ -487,11 +478,7 @@ static void a_sys(void)
     if (sw_mode == SW_AUTO)
         cfg_put("SWAPPATH", 0);
     else if (sw_mode == SW_NONE)
-#ifdef CPU386
         cfg_put("SWAPPATH", "SWAPPATH=OFF");
-#else
-        cfg_put("SWAPPATH", 0);
-#endif
     else {
         scpy(sold, "SWAPPATH=C:", sizeof(sold));
         sold[9] = sw_drv[sw_cur];

@@ -47,3 +47,5 @@ unsigned __far kf_kseg_alloc(unsigned long bytes) { return kseg_alloc(bytes); }
 void __far kf_blk_flush(void) { blk_flush(); }
 void __far kf_set_desc(int i, unsigned long b, unsigned l, unsigned char a) { set_desc(i, b, l, a); }
 void __far kf_cp_hw(unsigned i) { cp_hw(i); }
+unsigned __far kf_mem_top(void) { return mem_top(); }
+void __far kf_mem_take(unsigned u) { mem_take(u); }

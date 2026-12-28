@@ -1619,6 +1619,49 @@ Neu in 5.8:
   Dateiattribute, Fenster tauschen. Links (ext2/ext3) entfallen, 5.x hat kein
   Dateisystem damit. Geprüft in QEMU (Menüs, Verzeichnis anlegen, Kopieren,
   Löschen, Attribute) und 86Box mr286 (16 MB, im Fenster der Oberfläche).
+- **Auslagerungsdatei von selbst** (28.12.2026, vom Nutzer auf dem SCAT mit
+  4 MB gemeldet, wie 6.x): Die Platte kam aus einem Rechner mit 16 MB, die
+  `CONFIG.SYS` hatte daher keine `SWAPPATH`-Zeile. Mit 4 MB endete der
+  Programm-Manager mit „Programmcode nicht nachladbar“, Word 6 mit „kein
+  Speicher fuer Segment“. Nur das volle SETUP trug die Zeile ein, `SETUP /HW`
+  nicht. Jetzt legt der Kernel die Datei bis 8 MB RAM beim Start selbst an
+  (`swap_auto` in `kernel/blkmnt.c`: `\SWAP` des Startlaufwerks, 8 MB, bei
+  wenig Platz 4 oder 2 MB, 512 KB bleiben frei; nur feste Platten);
+  `SWAPPATH=OFF` oder `MEMMAN=NOSWAP` schaltet sie ab, die Systemsteuerung
+  kennt dafür „Automatisch“ und „Keine“. SETUP trägt nichts mehr ein und
+  nimmt bis 8 MB RAM seine alte Zeile `SWAPPATH=C:\SWAP 2048` heraus, auch
+  mit `/HW`: 2 MB reichen für Word mit Microsofts OLE 2 bei 4 MB RAM nicht.
+  Geprüft: QEMU mit 4 MB, NE2000 und TCP/IP (vorher bricht Word ohne Datei
+  und mit 2 MB ab, jetzt startet es aus dem Programm-Manager und nimmt
+  Eingaben an), 8 MB, 16 MB (keine Datei), `OFF`, fast volle Platte (4 MB),
+  `SETUP /HW` mit Neustart, `fsck.fat` ohne Fehler.
+- **Weniger warten beim Auslagern** (28.12.2026, vom Nutzer gemeldet: „Word
+  startet mit 4 MB, macht aber keinen Spaß auf dem 286“). Die Platte war
+  nicht die Bremse: über die Hälfte der Rechenzeit suchte `seg_compact` nach
+  jedem ausgelagerten Segment ein Fenster zum Zusammenschieben, Einheit für
+  Einheit und über alle LDT-Einträge auch freier Tasks. Zusammenschieben und
+  Suchen stehen jetzt in `kernel/segmove.c` (KTEXT3, `segmove.h`): einmal
+  eine Karte der festen Einheiten, dann byteweise mit Zeichenkettenbefehlen
+  das Fenster, das am wenigsten zu verschieben hat. `mem_get` schiebt erst
+  zusammen, wenn genug frei ist, und nach einem Fehlschlag erst wieder, wenn
+  genug dazugekommen ist. `seg_out` überspringt freie Tasks und Einträge
+  ohne Speicher, `code_sum` ist Assembler, und `abs_drop`/`rb_reclaim`
+  (neload.c, rbox.c) suchen nicht
+  mehr, wenn es nichts abzugeben gibt. Auf Vorrat auslagern
+  brachte nichts und blieb draußen. Der Platten-Cache behält 64 KB
+  (`BC_FLOOR`) und wächst wieder: ganz abgegeben blieb er für immer leer,
+  weil die ruhende Oberfläche den Leerlauf nur anstieß, wenn Daten zu
+  schreiben waren (`bc_short`; vom Nutzer mit 8 MB gemeldet: 1,1 MB frei,
+  „Platten-Cache: keiner“). Geprüft: 86Box SCAT (286,
+  4 MB, AHA-1542CF, NE2000, TCP/IP): Word aus dem Programm-Manager steht nach
+  119 s, vorher nach rund 13 Minuten; Win16-Testreihe mit 4 MB (QEMU)
+  Zeile für Zeile gleich dem alten Stand mit 16 MB.
+- **`C:\SWAP` versteckt und System** (28.12.2026, Wunsch des Nutzers): nur,
+  wenn der Kernel das Verzeichnis selbst anlegt; ein vorhandenes bleibt, wie
+  es ist (`ATTRIB +S +H C:\SWAP`). BACKUP, ZIP, TAR, LHA und 7ZA lassen
+  die Auslagerungsdatei weg (`is_swapfile` in `apps/util.h`: Name
+  `SWAPPER.DAT` und Attribut System), andere versteckte Dateien nehmen sie
+  weiter mit. Geprüft: QEMU.
 - **MSD wie in der 6.8** (28.12.2026, Wunsch des Nutzers; Merkliste (290)):
   14 Knöpfe mit Schatten, Menüleiste, Netzwerk, Geräte, Oberfläche und
   Programme, in der DOS-Box Speicherkarte und Grafikkarte. Gleiche Quelle wie

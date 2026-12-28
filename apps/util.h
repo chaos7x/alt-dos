@@ -46,4 +46,8 @@ typedef int (*walk_fn)(char *path, struct fapi_dirent *e, int what, int depth);
 int      walk_tree(char *path, walk_fn fn);              /* WT_STOP -> 1 */
 int      abs_path(const char *in, char *out);            /* -> 0 = ok   */
 
+/* Auslagerungsdatei (SWAPPATH=)? Der Kernel haelt sie offen, ihr Inhalt ist
+   nach dem naechsten Start wertlos: Sicherungen und Archive lassen sie aus */
+#define is_swapfile(e)  (((e)->attr & 0x04) && same((e)->name, "SWAPPER.DAT"))
+
 #endif

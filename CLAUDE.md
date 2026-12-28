@@ -68,7 +68,10 @@ löschte D_ALIAS, der Bildspeicher-Selektor blieb auf der Sicherung
 zurückgehen, und das GUI-Symbol „DOS-Box“ schaltet zur laufenden Box
 (`RB_SHOW`). 86Box SCAT geprüft, `docs/VERSIONEN.md` „Box neben der GUI“.
 `_TEXT` hat seit 17.12.2026 6.613 Byte frei (vio.c nach KTEXT3, danach
-VioDirect; build.sh prüft 65.520).
+VioDirect; build.sh prüft 65.520), am 28.12.2026 noch 1.660: Zusammenschieben
+des Speichers steht seitdem in `kernel/segmove.c` (KTEXT3). Dort legte
+Watcom den Selektor einer lokalen `__far`-Zeigervariablen nie ab, die auch
+an Inline-Assembler ging (#GP in 86Box und QEMU) – die Karte daher immer über `MAP` ansprechen.
 
 Beim nächsten Rückport mitnehmen (Wunsch des Nutzers, 03.12.2026): (1) die
 Zeichenschicht von 6.6 Stufe 1 (main b315ef8 und folgende: VioDirect, Rollen
@@ -1254,8 +1257,9 @@ nicht entschieden; Quelltext übernehmen geht auch ohne die .po-Dateien.
 (152) erledigt 23.12.2026 – Systemsteuerung Stufe 2 (main 68c271eb und
 der Nachtrag /HOST:): `apps/task_ctlsys.c` (System, Netzwerk),
 `apps/ctl_cfg.c` (CONFIG.SYS zeilenweise), `apps/ctl_util.c`. Dieselbe
-Quelle wie main; ohne CPU386 keine Sprachwahl, „Keine“ statt
-„Automatisch“ bei der Auslagerungsdatei, Grenzen 1024–8192 KB.
+Quelle wie main; ohne CPU386 keine Sprachwahl, Grenzen der
+Auslagerungsdatei 1024–8192 KB („Automatisch“ seit 28.12.2026 wie main:
+`swap_auto` in blkmnt.c legt sie bis 8 MB RAM selbst an, `SWAPPATH=OFF`).
 (153) erledigt 25.12.2026 – Zwischenablage und `GuiUnregisterClass` (main eb167bfc);
 Nummern in `gui/native.txt` ab SystemParametersInfo wie auf main,
 `ScrollWindow` steht wie in 5.6 davor. CLIPTEST/CLIPW16 nur im Plattenabbild.
