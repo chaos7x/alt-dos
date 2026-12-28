@@ -823,3 +823,21 @@ msgstr "  Frame:"
 
 msgid "EMS nicht vorhanden"
 msgstr "EMS not present"
+
+msgid "XMS-Treiber"
+msgstr "XMS driver"
+
+msgid "  Version:"
+msgstr "  Version:"
+
+msgid "an"
+msgstr "on"
+
+msgid "aus"
+msgstr "off"
+
+msgid "DPMI nicht vorhanden"
+msgstr "DPMI not present"
+
+msgid "VESA-BIOS:"
+msgstr "VESA BIOS:"

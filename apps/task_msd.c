@@ -13,7 +13,8 @@
  * Angaben kommen nur ueber das FAPI: DosSysInfo (Prozessor, BIOS,
  * Anschluesse, IRQs), DosMemInfo, DosQFSInfo, DosDiskInfo, DosBusInfo,
  * DosDrvInfo, DosNet, DosProc, USBD.SYS (UQ_LIST), MouOpen. Ausnahme:
- * gebunden unter DOS (DOS-Box) fragt "Speicher" DOS, XMS und EMS selbst.
+ * gebunden unter DOS (DOS-Box) fragt "Speicher" DOS, XMS und EMS selbst,
+ * PCI-Geraete nennt das PCI-BIOS (INT 1Ah), Texte stehen im ROM, VESA INT 10h.
  */
 #include "../build/version.h"
 #include "fapi.h"
@@ -267,6 +268,155 @@ static const char *find_kw(const struct kw *t, const char *s)
     return 0;
 }
 
+/* ---- Unter DOS (DOS-Box): was der Stub nicht liefert ------------------- */
+#define NPCI    32
+static struct fapi_pcidev pcis[NPCI];
+static unsigned npci, pci_ok;           /* pci_ok: Liste ist gelesen      */
+
+unsigned b_pci(void);                   /* PCI-BIOS da? 1 = ja            */
+#pragma aux b_pci = "xor dx,dx" "mov ax,0B101h" "int 1Ah" "mov al,0" "jc q1" \
+    "or ah,ah" "jnz q1" "cmp dx,4350h" "jne q1" "mov al,1" "q1:" "mov ah,0" \
+    __value [__ax] __modify [__bx __cx __dx __si __di __es];
+unsigned b_cfg(unsigned loc, unsigned reg);     /* Wort lesen             */
+#pragma aux b_cfg = "mov ax,0B109h" "int 1Ah" "jnc r1" "mov cx,0FFFFh" "r1:" \
+    __parm [__bx] [__di] __value [__cx] __modify [__ax __dx __si __es];
+unsigned b_vesa(void __far *p);         /* 4Fh = ja                       */
+#pragma aux b_vesa = "mov ax,4F00h" "int 10h" \
+    __parm [__es __di] __value [__ax] __modify [__bx __cx __dx __si];
+
+/* Alle Busse absuchen: das PCI-BIOS der Box nennt nur Bus 0 als letzten,
+   die AGP-Karte sitzt hinter einer Bruecke - deren Bus dazunehmen */
+static void pci_scan(void)
+{
+    struct fapi_pcidev *p;
+    unsigned bus, last = 0, d, fn, loc, v, multi;
+
+    npci = 0;
+    pci_ok = 1;
+    if (!b_pci())
+        return;
+    for (bus = 0; bus <= last; bus++)
+        for (d = 0; d < 32; d++)
+            for (fn = multi = 0; fn < (multi ? 8 : 1); fn++) {
+                loc = bus << 8 | d << 3 | fn;
+                v = b_cfg(loc, 0);
+                if (!v || v == 0xFFFF)
+                    continue;
+                if (npci >= NPCI)
+                    return;
+                p = &pcis[npci++];
+                p->loc = loc;
+                p->vendor = v;
+                p->device = b_cfg(loc, 2);
+                p->progif = (unsigned char)(b_cfg(loc, 8) >> 8);
+                v = b_cfg(loc, 10);
+                p->sub = (unsigned char)v;
+                p->cls = (unsigned char)(v >> 8);
+                p->irq = (unsigned char)b_cfg(loc, 0x3C);
+                v = b_cfg(loc, 14);
+                if (!fn)
+                    multi = v & 0x80;
+                if ((v & 0x7F) == 1 && (v = b_cfg(loc, 0x18) >> 8) > last && v < 16)
+                    last = v;
+            }
+}
+
+/* i-tes PCI-Geraet nach pd, 0 = ok */
+static unsigned pci_dev(unsigned i)
+{
+    if (si.kernel_kb)
+        return DosBusInfo(BUS_PCI, i, &pd);
+    if (!pci_ok)
+        pci_scan();
+    if (i >= npci)
+        return 1;
+    pd.loc = pcis[i].loc;
+    pd.vendor = pcis[i].vendor;
+    pd.device = pcis[i].device;
+    pd.cls = pcis[i].cls;
+    pd.sub = pcis[i].sub;
+    pd.progif = pcis[i].progif;
+    pd.irq = pcis[i].irq;
+    return 0;
+}
+
+/* Text im ROM wie der Kernel (rom_str in kernel/k2misc.c): der laengste
+   mit "BIOS", "(C)" oder "Copyright", sonst ueberwiegend Buchstaben */
+static void rom_str(unsigned seg, unsigned len, char *out, unsigned max)
+{
+    unsigned char __far *p = MK_FP(seg, 0);
+    unsigned i, s = 0, n = 0, al = 0, best = 0, bs = 0, c, kw = 0, pc = 0, bkw = 0, sp = 0, ks = 0;
+    for (i = 0; i <= len - 1; i++) {
+        c = i < len - 1 ? p[i] : 0;
+        if (c >= 0x20 && c < 0x7F) {
+            if (!n)
+                s = i, al = 0, kw = 0, pc = 0, sp = 0;
+            n++;
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+                al++;
+            if (c == '%')
+                pc = 1;
+            if (c == ' ')
+                sp = 1, al++;
+            if (n >= 4 && p[i - 3] == 'B' && p[i - 2] == 'I' && p[i - 1] == 'O' && c == 'S' &&
+                kw < 1)
+                kw = 1;                     /* "BIOS" zaehlt weniger als  */
+            if (n >= 4 && ((p[i - 2] == '(' && (p[i - 1] | 0x20) == 'c' && c == ')') ||
+                           (p[i - 3] == 'r' && p[i - 2] == 'i' && p[i - 1] == 'g' && c == 'h'))) {
+                if (kw < 2)                 /* ab hier zeigen: davor steht */
+                    ks = c == ')' ? i - 2 : (i - 7 >= s ? i - 7 : s);  /* oft Muell */
+                kw = 2;                     /* "(C)" / "Copyright"        */
+            }
+            continue;
+        }
+        /* Zeichensalat aussortieren: mindestens 8 Zeichen, ein Leerzeichen,
+           zu drei Vierteln Buchstaben/Ziffern/Leerzeichen */
+        if (n >= 8 && sp && al * 4 >= n * 3 && !pc && (kw > bkw || (kw == bkw && n > best))) {
+            best = n, bs = s, bkw = kw;
+            if (kw == 2 && ks > s) {        /* "(C)"/"Copyright" voran   */
+                best -= ks - s;
+                bs = ks;
+            }
+        }
+        n = 0;
+    }
+    if (best >= max)
+        best = max - 1;
+    for (i = 0; i < best; i++)
+        out[i] = p[bs + i];
+    out[i] = 0;
+}
+
+static unsigned sysinfo(void)
+{
+    unsigned rc = DosSysInfo(&si);
+    if (rc || si.kernel_kb)
+        return rc;
+    pci_ok = 0;
+    rom_str(0xF000, 0xFFFF, si.bios_name, sizeof(si.bios_name));
+    rom_str(0xC000, 0x0800, si.vbios_name, sizeof(si.vbios_name));
+    return 0;
+}
+
+/* "2.0, 8192 KB" bzw. "nicht vorhanden" */
+static void vesa_line(void)
+{
+    static unsigned char b[512];        /* ohne "VBE2": 256 Byte          */
+    static char v[24];
+    v[0] = 0;
+    if (b_vesa((void __far *)b) == 0x004F && b[0] == 'V' && b[1] == 'E') {
+        apn(v, b[5]);
+        ap(v, ".");
+        apn(v, b[4]);
+        if (b[18] | b[19]) {
+            ap(v, ", ");
+            apn(v, (unsigned long)(b[18] | (unsigned)b[19] << 8) << 6);
+            ap(v, " KB");
+        }
+    }
+    line("VESA-BIOS:", v[0] ? v : "nicht vorhanden");
+}
+
 /* Name eines PCI-Geraets: Hersteller, Baustein, Art; ohne kind nur, wenn
    der Baustein bekannt ist, mit Art */
 static void pci_text(char *d, const struct fapi_pcidev *p, int kind)
@@ -303,7 +453,7 @@ static const char *card(const char **v)
     const char *c;
     n[0] = 0;
     *v = 0;
-    for (i = 0; DosBusInfo(BUS_PCI, i, &pd) == 0; i++)
+    for (i = 0; pci_dev(i) == 0; i++)
         if (pd.cls == 3 || (pd.cls == 0 && pd.sub == 1)) {
             *v = pci_vendor(pd.vendor);
             c = pci_chip(pd.vendor, pd.device, &cls);
@@ -520,7 +670,7 @@ static void net_page(void)
     if (i)
         return;
     line("Netzwerk:", "nicht eingerichtet");
-    for (i = 0; DosBusInfo(BUS_PCI, i, &pd) == 0; i++)
+    for (i = 0; pci_dev(i) == 0; i++)
         if (pd.cls == 2) {
             v[0] = 0;
             pci_text(v, &pd, 1);
@@ -566,6 +716,12 @@ void __far *x_entry(void);
 unsigned long x_call(unsigned fn);      /* DX:AX                          */
 #pragma aux x_call = "call dword ptr xmsfn" \
     __parm [__ax] __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned x_drv(void);                   /* Version des XMS-Treibers (BCD) */
+#pragma aux x_drv = "mov ah,0" "call dword ptr xmsfn" \
+    __value [__bx] __modify [__ax __cx __dx __si __di __es];
+unsigned dpmi_ver(void);                /* 0 = kein DPMI, sonst Haupt/Neben */
+#pragma aux dpmi_ver = "mov ax,1687h" "int 2Fh" "or ax,ax" "jz p1" "xor dx,dx" "p1:" \
+    __value [__dx] __modify [__ax __bx __cx __si __di __es];
 unsigned long e_call(unsigned fn);      /* DX = BX (Ergebnis), AX         */
 #pragma aux e_call = "int 67h" "xchg dx,bx" \
     __parm [__ax] __value [__dx __ax] __modify [__bx __cx __si __di __es];
@@ -635,6 +791,16 @@ static void mapv(unsigned r, const char *a, const char *b)
     }
 }
 
+/* "3.01": Haupt- und zweistellige Nebenversion */
+static char *ver2(char *s, unsigned h, unsigned n)
+{
+    s[0] = 0;
+    apn(s, h);
+    ap(s, n < 10 ? ".0" : ".");
+    apn(s, n);
+    return s;
+}
+
 static void dos_mem(void)
 {
     static char v[40];
@@ -663,7 +829,10 @@ static void dos_mem(void)
             if (run > conv)
                 conv = run;
         } else if (own != 8 || q[0] != ('S' | 'C' << 8)) {
-            mark(m, siz + 1, own ? 'U' : 'F');  /* "SC": ROM u. a. dazwischen */
+            if (own)                    /* "SC": ROM u. a. dazwischen     */
+                mark(m + 1, siz, 'U');  /* ohne Kopf, der sonst ein KB    */
+            else                        /* des freien Nachbarn faerbt     */
+                mark(m, siz + 1, 'F');
             umb += siz + 1;
             if (!own) {
                 ufree += siz;
@@ -717,6 +886,11 @@ static void dos_mem(void)
         d = x_call(0x0800);             /* AX groesster Block, DX Summe   */
         mapv(6, "  Frei:", mapkb(v, d >> 16));
         mapv(7, "  HMA:", d_high() ? "von DOS belegt" : "frei");
+        mapv(17, "XMS-Treiber", 0);
+        i = x_drv();
+        mapv(18, "  Version:", ver2(v, i >> 8, ((i >> 4) & 15) * 10 + (i & 15)));
+        mapv(19, "  Gr\x94\xE1ter:", mapkb(v, d & 0xFFFF));
+        mapv(20, "  A20:", (unsigned)x_call(0x0700) ? "an" : "aus");
     } else
         mapv(4, "Erweitert (kein XMS)", 0);
     mapv(5, "  Gesamt:", mapkb(v, ext_kb()));
@@ -752,6 +926,11 @@ static void dos_mem(void)
         mapv(15, "  Frei:", mapkb(v, (d & 0xFFFF) << 4));
     } else
         mapv(12, "EMS nicht vorhanden", 0);
+
+    i = dpmi_ver();
+    mapv(21, i ? "DPMI" : "DPMI nicht vorhanden", 0);
+    if (i)
+        mapv(22, "  Version:", ver2(v, i >> 8, i & 0xFF));
 
     for (i = 0; i < 24; i++) {          /* zuletzt: der Rahmen ist drin   */
         l = lines[1 + i];
@@ -817,7 +996,7 @@ static void detail(unsigned k)
         apn(v, si.uptime_s / 60);
         ap(v, " min");
         line("Laufzeit:", v);
-        line("Bus:", DosBusInfo(BUS_PCI, 0, &pd) ? "ISA (AT)" : "ISA und PCI");
+        line("Bus:", pci_dev(0) ? "ISA (AT)" : "ISA und PCI");
         break;
     case P_MEM:
         v[0] = 0;
@@ -869,6 +1048,10 @@ static void detail(unsigned k)
         v[0] = 0;
         apn(v, R);
         line("Textzeilen:", v);
+        if (!si.kernel_kb) {
+            vesa_line();
+            break;
+        }
         line("Modi (FAPI):", si.vga ? "Text 25/43/50, 13h, 12h, Mode X" : "Text 25");
         break;
     case P_OS:
@@ -978,7 +1161,7 @@ static void detail(unsigned k)
         break;
     case P_DEV:
         usb_lines();
-        for (i = 0; DosBusInfo(BUS_PCI, i, &pd) == 0 && nl < NL; i++) {
+        for (i = 0; pci_dev(i) == 0 && nl < NL; i++) {
             if (!i)
                 line("PCI/AGP:", 0);
             v[0] = 0;
@@ -1236,7 +1419,7 @@ static void summary(void)
     }
     sm(P_MOU, 1, usb_hid(1) ? "USB-Tastatur" : "AT-Tastatur");
 
-    for (n = 0; DosBusInfo(BUS_PCI, n, &pd) == 0; n++)
+    for (n = 0; pci_dev(n) == 0; n++)
         ;
     if (n) {
         smn(P_DEV, 0, n);
@@ -1309,7 +1492,7 @@ static void summary(void)
 
 static void collect(void)
 {
-    DosSysInfo(&si);
+    sysinfo();
     DosMemInfo(&mi);
     summary();
 }
@@ -1327,6 +1510,8 @@ static void collect(void)
 #define A_HOTS  0x0C
 #define A_OK    0x1F                    /* Knopf im Fenster               */
 #define A_SHAD  0x08                    /* Schatten eines Fensters        */
+#define A_MAP   0x07                    /* Speicherkarte                  */
+#define A_ROM   0x01                    /* ... ROM: gedaempft, nie weiss  */
 
 /* F5: ohne Farben */
 static unsigned at(unsigned a)
@@ -1340,6 +1525,7 @@ static unsigned at(unsigned a)
     case A_KEY:  return 0x7F;
     case A_SEL:  return 0x70;
     case A_HOTS: return 0x0F;
+    case A_ROM:  return 0x08;
     }
     return a;
 }
@@ -1734,17 +1920,23 @@ static void push(unsigned r, unsigned c, const char *s, int on)
     fillc(r + 1, c + 1, '\xDF', A_BAR, 10);
 }
 
-/* Karte weiss auf schwarz, die Muster der Legende ebenso */
+/* Karte hellgrau auf schwarz, ROM in A_ROM; die Muster der Legende ebenso */
+static void map_put(unsigned r, unsigned c, const char *s, unsigned w)
+{
+    for (; w; w--, c++, s++)
+        put(r, c, s, *s == M_ROM ? A_ROM : A_MAP, 1);
+}
+
 static void map_color(unsigned r, unsigned c, unsigned n)
 {
     const char *l = lines[n];
     unsigned i;
     if (n)
-        put(r, c + MAPC, l + MAPC, A_BARS, 16);
+        map_put(r, c + MAPC, l + MAPC, 16);
     else
         for (i = 1; l[i]; i++)
             if (l[i] == l[i + 1] && l[i - 1] == ' ' && l[i] != ' ')
-                put(r, c + i, l + i, A_BARS, 2);
+                map_put(r, c + i, l + i, 2);
 }
 
 /* zeigt lines[] in einem Fenster, rollt bei Bedarf -> 1 OK/Ja, 0 Nein/ESC */
@@ -2107,7 +2299,7 @@ void main(void)
              "  /S  Bericht auf die Standardausgabe bzw. in die Datei\r\n");
         return;
     }
-    if (DosSysInfo(&si)) {
+    if (sysinfo()) {
         puts("DosSysInfo fehlt im Kernel.\r\n");
         DosExit(1);
     }
