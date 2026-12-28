@@ -158,7 +158,7 @@ static int collect(const char *full, struct fapi_dirent *e)
 {
     if (same(full, arcfull) && slen(full) == slen(arcfull))
         return 0;                       /* das Archiv selbst             */
-    if (same(full, tname) && slen(full) == slen(tname))
+    if (is_swapfile(e) || (same(full, tname) && slen(full) == slen(tname)))
         return 0;
     make_aname(full);
     if (nf_find(aname) >= 0)

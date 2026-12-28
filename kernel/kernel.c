@@ -2650,6 +2650,7 @@ static int bc_due(void);
 static int bc_late(void);
 static void bc_flush(void);
 static void bc_regrow(void);
+static int bc_short(void);
 static void cache_info(struct fapi_cacheinfo __far *ci, unsigned size);
 /* will ausser dem laufenden Task jemand rechnen? */
 static int others_ready(void)
@@ -3512,8 +3513,9 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         r = fapi_inner(fn, usel, a1, a2, a3);
         /* die ruhende Oberflaeche wartet an ihrer Schlange, nicht in
            sleep_ticks (5.x: verzoegerte Daten blieben liegen, bis
-           wieder jemand auf eine Datei zugriff, 23.12.2026) */
-        if (fn == FAPI_QUEUE && r && (bc_due() || sa_due()))
+           wieder jemand auf eine Datei zugriff, 23.12.2026). Auch der
+           abgegebene Cache waechst nur hier wieder (28.12.2026) */
+        if (fn == FAPI_QUEUE && r && (bc_due() || sa_due() || bc_short()))
             idle_write();
     } else {
         klock_enter();
@@ -5674,6 +5676,12 @@ static pg_t bc_reclaim(unsigned units)
     return freed;
 }
 
+/* letzter Versuch 5 s her? */
+static int bc_short(void)
+{
+    return get_ticks() - bc_grow_t >= 91;
+}
+
 /* im Leerlauf (mit Kernelsperre, alle 5 s): fehlende Stuecke holen -
    bis zur Mindestgroesse, solange 256 KB frei bleiben, darueber nur,
    solange die Reserve (bc_rsv) frei bleibt; je Durchgang hoechstens
@@ -5681,7 +5689,7 @@ static pg_t bc_reclaim(unsigned units)
 static void bc_regrow(void)
 {
     unsigned c, n = 0;
-    if ((bc_present == bc_nch && bc_n == bc_nmax) || get_ticks() - bc_grow_t < 91)
+    if (!bc_short())
         return;
     bc_grow_t = get_ticks();
     if (bc_present == bc_nch) {         /* alles da: naechstes Segment,  */

@@ -820,7 +820,7 @@ static void backup_file(void)
 
 static int wanted(void)
 {
-    if (e.attr & 0x18)
+    if ((e.attr & 0x18) || is_swapfile(&e))
         return 0;
     if (!match(e.name, pat) && !(e.sname[0] && match(e.sname, pat)))
         return 0;

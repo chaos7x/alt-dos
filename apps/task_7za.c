@@ -156,7 +156,7 @@ static void make_aname(const char *path)
 
 static int collect(const char *fl, struct fapi_dirent *e)
 {
-    if (same(fl, arcfull) && slen(fl) == slen(arcfull))
+    if (is_swapfile(e) || (same(fl, arcfull) && slen(fl) == slen(arcfull)))
         return 0;
     make_aname(fl);
     if (nf_find(aname) >= 0)
