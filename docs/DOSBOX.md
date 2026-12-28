@@ -2013,10 +2013,9 @@ support“, also Adressen reservieren und Seiten einzeln zusagen.
   0503h wie bisher, neu 0504h (Block an Wunschadresse, zugesagt oder nur
   reserviert), 0505h (Größe ändern, auf Wunsch Selektoren nachziehen),
   0506h/0507h (Seitenattribute lesen/setzen), 050Ah, 050Bh und 0401h
-  (Fähigkeiten). Nicht umgesetzt aus 1.0: 0508h/0509h (Geräte- und
-  DOS-Speicher einblenden), gemeinsamer Speicher (0Dxxh), residente
-  Dienste (0Cxxh), der erweiterte Ausnahmerahmen (0210h–0213h) – sie melden
-  8001h.
+  (Fähigkeiten). 0508h/0509h und 0210h–0213h kamen mit 6.9 dazu
+  (nächster Abschnitt). Nicht umgesetzt aus 1.0: gemeinsamer Speicher
+  (0Dxxh) und residente Dienste (0Cxxh) – sie melden 8001h.
 - Nicht zugesagt heißt Seiteneintrag 0 (Zugriff gibt dem Programm Ausnahme
   14), zugesagt `PTE_LAZY`: Speicher kostet die Seite erst beim ersten
   Zugriff. Nur reservierte Seiten zählen nicht gegen `DPMI_MEMORY_LIMIT`
@@ -2031,6 +2030,38 @@ Standard-Modus. Konsolenprogramme für DPMI32 (`-WX`) brauchen
 `DPMI32.LIB` aus Borlands Power Pack, die 4.52 nicht mitbringt; normale
 Win32-Konsolenprogramme laufen in der Box nicht („must be run under
 Win32“), wie unter MS-DOS.
+
+### DPMI 1.0: Ausnahmerahmen und Speicher einblenden (6.9, 28.12.2026)
+
+- **Ausnahme-Handler 0210h–0213h** (`dpx_vec` in dosx.c, `dp_exc` in
+  v86.c): der Handler bekommt unter dem Rahmen von 0.9 den erweiterten mit
+  allen Segmentregistern, CR2 und Seiteneintrag und darf über einen der
+  beiden zurückkehren. 0213h fängt auch Ausnahmen im Real Mode (0–6; INT 3
+  und INTO kommen in V86 als #GP und werden umgesetzt), 0–5 und 7
+  lassen sich an den alten Handler weiterreichen. Wer nur 0202h/0203h
+  benutzt, sieht genau den Rahmen von vorher: der erweiterte entsteht erst
+  nach dem ersten 0212h/0213h.
+- **0509h** blendet DOS-Speicher der eigenen Box (unter A0000h) in einen
+  Block von 0504h ein. Diese Seiten werden bis zum Programmende nicht
+  ausgelagert.
+- **0508h** blendet Gerätespeicher ein, ab dem 486 ohne Cache. Erlaubt sind
+  nur Adressen über dem RAM und unter FEC00000h, die nach dem PCI-Bus keinem
+  Platten-, Netz-, Brücken-, System- oder USB-Gerät gehören (`dev_ok`), nie
+  Speicher des Systems oder anderer Boxen; sonst 8003h. Das VGA-Fenster
+  A0000h–BFFFFh lehnen wir ebenfalls ab, obwohl die Spezifikation es
+  zulässt: die Box bildet es nach, der direkte Weg dorthin bleibt offen.
+  Ist die Box mit SVGA-Grafik hinten, wartet ein Zugriff, bis sie wieder
+  vorn ist.
+- 0401h meldet die neuen Fähigkeiten, 0506h eingeblendete Seiten als Art 2,
+  0507h und 0502h lösen sie, ohne den fremden Speicher freizugeben.
+
+Prüfprogramm `tests/box/dpmi10.asm` (`DPMI10`, `DPMI10 3` für 32 Bit,
+`DPMI10 5` vergleicht den Bildspeicher im Grafikmodus und füllt ihn, bis
+eine Taste kommt). Geprüft in QEMU (Grafikkarten Standard und Cirrus, dazu DOS/4GW,
+DOS/32A, PMODE/W, Watcom, Setup von Windows 3.11, Borland Pascal) und in
+86Box: 386DX/40 mit 4 MB (`DPMI10`, DOS/4GW, Borland Pascal) und P3B-F mit
+S3 Trio3D/2X (`DPMI10 5` samt Sitzungswechsel). Manche Karten (S3) zeigen
+den linearen Bildspeicher nur im Grafikmodus.
 
 ### DOSXNT: bestimmte Deskriptoren (CL, NMAKE von Visual C++ 1.5)
 
@@ -2058,7 +2089,7 @@ ein Programm einen geladenen Selektor unladbar macht. Geprüft in QEMU und in
 6.8 und 6.8.1) einen falschen PSP-Selektor: `DP_PSPSEL` stand fest auf
 Platz 4, seit die ersten 16 Deskriptoren frei bleiben, liegt die PSP auf
 Platz 19. Borlands RTM (BPC, BP, BCC) brach damit ab. `DP_PSPSEL` rechnet
-jetzt mit `LDT_RES`.
+jetzt mit `LDT_RES`; `DPMI10` prüft es mit.
 
 ## INS/OUTS im Protected Mode, FreeDOS-Programme (6.8, 27.12.2026)
 
