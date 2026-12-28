@@ -44,21 +44,23 @@ Busmaster-Status vor dem Anhalten, DF beim Schreiben ist ein Fehler),
 Eingabe, Anführungszeichen) und 9bb6fbd3 (SFTP meldet Schreibfehler). Anlass
 war 9cd64cea: Der Klick auf ein Programm als Symbol traf die unsichtbaren
 Kindfenster darunter (Word 6), und das Systemmenü nach dem Rechtsklick
-schloss sich sofort wieder. Nicht enthalten: das Zurücksetzen hängender
-Laufwerke und Karten, die Mengenprüfung bei SCSI und USB-Sticks, SSHD, SCP,
-neue Werkzeuge und Treiber (6.9). Ein Push auf `6.8` baut per CI nur die
-Testfassung `test-6.8.1` (Vorabversion); `v6.8` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.1.md`.
-Geprüft: QEMU neben der 6.8 (jede fünfte DMA absichtlich um einen Sektor
-verkürzt: 6.8 startet nicht einmal, 6.8.1 kopiert `\DOS` fehlerfrei; SSH,
-SFTP und Netzdrucker gegen OpenSSH und Samba, SFTP dazu mit einem
-Schreibfehler auf der Zielplatte) und 86Box (386DX/40 mit AHA-1542CF:
-Setup-CD bis SETUP; P3B-F: UDMA 2, 371 Dateien gleich, RTL8139C+ mit DHCP
-und PING). Am AHA-1542CF mit zwei Platten braucht der CD-Start in SCSISelect
-„BIOS Support for More Than 2 Drives“ = Enabled (vom Nutzer auf dem 286 mit
-der 5.8 bestätigt, `docs/FUNKTIONEN.md` „Setup-CD“). Symbole: Word 6 auf
-`main`, NOTEPAD mit Rechtsklick neben der 6.8 (QEMU), Win16-Testreihe 16 und
-256 Farben wie bei der 6.8. Nicht nachgestellt: Gerätefehler (DF).
+schloss sich sofort wieder. Dazu 360d36db: Doppelklick auf das Systemfeld
+eines maximierten Dokuments schließt es (Word 6, vom Nutzer gemeldet). Nicht
+enthalten: das Zurücksetzen hängender Laufwerke und Karten, die
+Mengenprüfung bei SCSI und USB-Sticks, SSHD, SCP, neue Werkzeuge und Treiber
+(6.9). Ein Push auf `6.8` baut per CI nur die Testfassung `test-6.8.1`
+(Vorabversion); `v6.8` bleibt unverändert und die neueste. Freigabe erst auf
+Wort des Nutzers. Text: `docs/releases/6.8.1.md`. Geprüft: QEMU neben der
+6.8 (jede fünfte DMA absichtlich um einen Sektor verkürzt: 6.8 startet nicht
+einmal, 6.8.1 kopiert `\DOS` fehlerfrei; SSH, SFTP und Netzdrucker gegen
+OpenSSH und Samba, SFTP dazu mit einem Schreibfehler auf der Zielplatte) und
+86Box (386DX/40 mit AHA-1542CF: Setup-CD bis SETUP; P3B-F: UDMA 2, 371
+Dateien gleich, RTL8139C+ mit DHCP und PING). Am AHA-1542CF mit zwei Platten
+braucht der CD-Start in SCSISelect „BIOS Support for More Than 2 Drives“ =
+Enabled (vom Nutzer auf dem 286 mit der 5.8 bestätigt, `docs/FUNKTIONEN.md`
+„Setup-CD“). Symbole: Word 6 auf `main`, NOTEPAD mit Rechtsklick neben der
+6.8 (QEMU), Win16-Testreihe 16 und 256 Farben wie bei der 6.8, die neuen
+Sätze MDI5/MDI6 wie Windows 3.11. Nicht nachgestellt: Gerätefehler (DF).
 
 AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI
