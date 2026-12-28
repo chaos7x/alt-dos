@@ -399,6 +399,10 @@ gibt er selbst):
   der Oberfläche und vier DLLs für Win32s und OS/2 zurück und verkürzte
   `SHA256SUM.EXE`; in QEMU nachgestellt und behoben
   (`docs/FUNKTIONEN.md` „SYS“). Nur `main`.
+  Danach in 86Box neu eingerichtet: 386DX/40 von den sieben Disketten
+  (leeres Laufwerk und falsche Diskette gemeldet, A: danach wieder
+  lesbar), P3B-F von der Setup-CD. Beide starten von der Platte samt
+  Oberfläche, die kopierten Dateien sind bytegleich mit den Disketten.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei
