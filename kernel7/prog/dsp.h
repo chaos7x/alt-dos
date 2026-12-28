@@ -34,6 +34,11 @@ void dsp_icon(uint8_t win, int x, int y, const struct symbol *s);
 void dsp_state(uint8_t win, uint32_t ds);       /* DS_* */
 void dsp_end(uint8_t win, uint32_t force);      /* DM_END */
 void dsp_stay(uint8_t win);                     /* DM_STAY */
+extern unsigned dsp_click;              /* Doppelklick, ms */
+/* Einstellungen fuer alle Programme: erst holen (0 = ging nicht), dann aendern */
+int dsp_ask(struct dm_set *s);
+void dsp_set(const struct dm_set *s);
+const struct look *dsp_plain(void);             /* ohne die geaenderten Farben */
 void dsp_look(uint32_t n);                      /* DM_LOOK, fuer alle */
 /* Zwischenablage, CP437 mit CR LF; geht auch ohne dsp_start. put: 0 = nein. get:
  * Laenge, hoechstens max; mit d = 0 nur die Laenge */

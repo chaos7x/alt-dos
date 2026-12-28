@@ -288,6 +288,34 @@ static void f_show(HWND h)
     GuiEnableWindow(GuiGetDlgItem(h, 22), neu != 0);
 }
 
+#ifdef FAPI32
+/* ---- "Laden...": eine .TTF nach \DOS\FONTS kopieren ---- */
+static void f_load(HWND h)
+{
+    int r;
+    line[0] = 0;
+    if (!GuiFileDialog(h, 0, "Schriftart laden", "TrueType (*.TTF)|*.TTF", line, 200) ||
+        !line[0])
+        return;
+    GuiAnsiToOem(line, line);
+    scpy(tmp, f_dir, sizeof(tmp));
+    scat(tmp, "\\");
+    scat(tmp, f_base(line));
+    if (s_eq(line, tmp))
+        return;
+    if (f_ttname(line, tmp + 150, 100, 0)) {
+        GuiMessageBox(h, "Das ist keine TrueType-Schrift.", "Schriftarten",
+                      MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    r = copy_file(line, tmp);
+    GuiFontRescan();
+    if (r)
+        GuiMessageBox(h, "Die Schrift lie\xDF sich nicht kopieren.", "Schriftarten",
+                      MB_OK | MB_ICONEXCLAMATION);
+    f_fill(h);
+}
+#else
 /* ---- "TrueType..." ---- */
 static long d_tt(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -332,6 +360,8 @@ static void a_tt(HWND h)
     GuiDialogBox(tpl, d.n, h, d_tt, 0);
 }
 
+#endif
+
 static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short i;
@@ -347,6 +377,14 @@ static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
         f_show(h);
         return 1;
     }
+#ifdef FAPI32
+    if (m == WM_COMMAND && wp == 21) {
+        f_load(h);
+        GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, 0, 0);
+        f_show(h);
+        return 1;
+    }
+#else
     if (m == WM_COMMAND && wp == 23) {
         a_tt(h);
         return 1;
@@ -357,6 +395,7 @@ static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
                           MB_OK | MB_ICONEXCLAMATION);
         return 1;
     }
+#endif
     if (m == WM_COMMAND && wp == 22) {          /* entfernen              */
         if ((i = lb_cur(h, 11)) < 0)
             return 1;
@@ -384,6 +423,9 @@ static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
             scpy(line, f_dir, sizeof(line));
             scat(line, "\\");
             scat(line, F_NAME(d));
+#ifdef FAPI32                                   /* das Muster haelt sie offen */
+            GuiFontRescan();
+#endif
             if (FAPI_FAILED(DosDelete(line)))
                 GuiMessageBox(h, "Die Datei ist in Benutzung (Oberfl\xE4" "che neu starten).",
                               "Schriftarten", MB_OK | MB_ICONEXCLAMATION);
@@ -413,13 +455,19 @@ static void a_schr(void)
             "LISTBOX", "");
     DlgItem(&d, 188, 18, 54, 14, 21, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Laden...");
     DlgItem(&d, 188, 36, 54, 14, 22, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Entfernen");
+#ifndef FAPI32
     DlgItem(&d, 188, 54, 54, 14, 23, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&TrueType...");
+#endif
     DlgItem(&d, 188, 88, 54, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "Schlie\xDF" "en");
     DlgItem(&d, 4, 104, 242, 62, 0xFFFF, BS_GROUPBOX, "BUTTON", "Muster\0");
     DlgItem(&d, 12, 115, 226, 24, 12, SS_CENTER, "STATIC", "");
     DlgItem(&d, 12, 142, 226, 20, 13, SS_LEFT, "STATIC", "");
     DlgItem(&d, 8, 170, 234, 10, 14, SS_LEFT, "STATIC", "");
+#ifdef FAPI32
+    LBL(8, 184, 234, "Programme sehen neue Schriften, wenn sie danach starten.");
+#else
     LBL(8, 184, 234, "Neue Schriften gelten nach dem Neustart der Oberfl\xE4" "che.");
+#endif
     GuiDialogBox(tpl, d.n, 0, d_schr, 0);
 }
 

@@ -48,7 +48,6 @@ struct r { int x0, y0, x1, y1; };
 static struct group g[NGRP];
 static int ng, z[NGRP];                 /* z[0] = vorn */
 static struct ui_win me;
-static uint32_t ground;                 /* damit wurde das Fenster geoeffnet */
 static int want_look = -1;              /* Look= */
 static uint8_t active, save_end = 1, small_run;
 static char startup[32] = "Autostart";
@@ -523,6 +522,7 @@ static void defaults(void)
     def_item(q, "Datei-Manager", "WINFILE.EXE", "", 0);
     def_item(q, "Editor", "NOTEPAD.EXE", "", 0);
     def_item(q, "Task-Manager", "TASKMGR.EXE", "", 0);
+    def_item(q, "Systemsteuerung", "CONTROL.EXE", "", 0);
 }
 
 /* --- Zeichnen ------------------------------------------------------------------- */
@@ -616,8 +616,8 @@ static void draw_item(int i, int t, int c)
     struct r a = cell(i, t, c);
     int sel = g[i].sel == t, on = sel && z[0] == i && active;
     dsp_icon(ME, a.x0 + (CW - 32) / 2, a.y0 + 2, sym(&g[i].it[t]));
-    caption(a.x0, a.y0 + 35, CW, g[i].it[t].title, 3, on ? look->on_text : UC_BLACK,
-            on ? look->on : sel ? UC_FACE : DC_NONE);
+    caption(a.x0, a.y0 + 35, CW, g[i].it[t].title, 3, on ? look->pick_text : look->text,
+            on ? look->pick : sel ? look->face : DC_NONE);
 }
 
 #define NBTN    2
@@ -638,14 +638,14 @@ static void draw_group(int i, const struct r *p)
     if (q->st == 1) {
         dsp_fill(ME, a.x0, a.y0, CW, ICON_H, look->work);
         dsp_icon(ME, a.x0 + (CW - 32) / 2, a.y0 + 2, &dsp_about.sym[1]);
-        caption(a.x0, a.y0 + 37, CW, q->name, 2, on ? look->on_text : UC_BLACK,
-                on ? look->on : DC_NONE);
+        caption(a.x0, a.y0 + 37, CW, q->name, 2, on ? look->pick_text : look->text,
+                on ? look->pick : DC_NONE);
         return;
     }
     if (p->y0 < n.y0 || p->x0 < n.x0 || p->x1 > n.x1 || p->y1 > n.y1) {
         static const uint8_t pics[][8] = LOOK_PICS;
         int l = n.x0, r = n.x1 - NBTN * (TITLE - 1);
-        ui_edge(ME, a.x0, a.y0, w, h, UC_BLACK);
+        ui_edge(ME, a.x0, a.y0, w, h, look->frame);
         if (look->nt) {
             uint32_t v = on ? look->edge : look->edge_off;
             ui_edge(ME, a.x0 + 1, a.y0 + 1, w - 2, h - 2, v);
@@ -653,35 +653,35 @@ static void draw_group(int i, const struct r *p)
             for (t = 0; t < 2; t++) {   /* Ecken */
                 int k = EDGE + TITLE - 1, u = t ? a.x1 - k - 1 : a.x0 + k,
                     q1 = t ? a.y1 - k - 1 : a.y0 + k;
-                dsp_fill(ME, u, a.y0 + 1, 1, 2, UC_BLACK);
-                dsp_fill(ME, u, a.y1 - 3, 1, 2, UC_BLACK);
-                dsp_fill(ME, a.x0 + 1, q1, 2, 1, UC_BLACK);
-                dsp_fill(ME, a.x1 - 3, q1, 2, 1, UC_BLACK);
+                dsp_fill(ME, u, a.y0 + 1, 1, 2, look->frame);
+                dsp_fill(ME, u, a.y1 - 3, 1, 2, look->frame);
+                dsp_fill(ME, a.x0 + 1, q1, 2, 1, look->frame);
+                dsp_fill(ME, a.x1 - 3, q1, 2, 1, look->frame);
             }
         } else {
             ui_box(ME, a.x0 + 1, a.y0 + 1, w - 2, h - 2, 0);
-            ui_edge(ME, a.x0 + 2, a.y0 + 2, w - 4, h - 4, UC_FACE);
+            ui_edge(ME, a.x0 + 2, a.y0 + 2, w - 4, h - 4, look->face);
         }
-        ui_edge(ME, a.x0 + 3, a.y0 + 3, w - 6, h - 6, UC_BLACK);
+        ui_edge(ME, a.x0 + 3, a.y0 + 3, w - 6, h - 6, look->frame);
         dsp_fill(ME, n.x0, a.y0 + EDGE, (unsigned)(n.x1 - n.x0), TITLE - 1,
                  on ? look->on : look->off);
-        dsp_fill(ME, n.x0, n.y0 - 1, (unsigned)(n.x1 - n.x0), 1, UC_BLACK);
+        dsp_fill(ME, n.x0, n.y0 - 1, (unsigned)(n.x1 - n.x0), 1, look->frame);
         if (look->nt) {                 /* Systemmenue */
-            dsp_fill(ME, l, a.y0 + EDGE, TITLE - 2, TITLE - 1, UC_FACE);
-            dsp_fill(ME, l + 6, a.y0 + EDGE + 9, 7, 3, UC_DARK);
-            dsp_fill(ME, l + 5, a.y0 + EDGE + 8, 7, 3, UC_BLACK);
-            dsp_fill(ME, l + 6, a.y0 + EDGE + 9, 5, 1, UC_WHITE);
-            dsp_fill(ME, l + TITLE - 2, a.y0 + EDGE, 1, TITLE - 1, UC_BLACK);
+            dsp_fill(ME, l, a.y0 + EDGE, TITLE - 2, TITLE - 1, look->face);
+            dsp_fill(ME, l + 6, a.y0 + EDGE + 9, 7, 3, look->shadow);
+            dsp_fill(ME, l + 5, a.y0 + EDGE + 8, 7, 3, look->frame);
+            dsp_fill(ME, l + 6, a.y0 + EDGE + 9, 5, 1, look->light);
+            dsp_fill(ME, l + TITLE - 2, a.y0 + EDGE, 1, TITLE - 1, look->frame);
             l += TITLE - 1;
         }
         for (t = 0; t < NBTN; t++) {
             struct r k = button(i, t);
-            dsp_fill(ME, k.x0, k.y0, 1, TITLE - 1, UC_BLACK);
-            dsp_fill(ME, k.x0 + 1, k.y0, TITLE - 2, TITLE - 1, UC_FACE);
+            dsp_fill(ME, k.x0, k.y0, 1, TITLE - 1, look->frame);
+            dsp_fill(ME, k.x0 + 1, k.y0, TITLE - 2, TITLE - 1, look->face);
             ui_box(ME, k.x0 + 1, k.y0, TITLE - 2, TITLE - 1, 0);
             dsp_mono(ME, k.x0 + 6, k.y0 + 5, 8, 8,
                      pics[!look->nt ? t + LP_ZOOM : !t && q->st == 2 ? LP_BACK
-                          : LP_NT + t + LP_ZOOM], 1, UC_BLACK, DC_NONE);
+                          : LP_NT + t + LP_ZOOM], 1, look->face_text, DC_NONE);
         }
         ui_fit(b, q->name, r - l - 12, DF_BOLD);
         dsp_label(ME, l + 6 + (look->nt ? (r - l - 12 - dsp_width(b, DF_BOLD)) / 2 : 0),
@@ -694,7 +694,7 @@ static void draw_group(int i, const struct r *p)
     if (!cut(&n, p))
         return;
     dsp_clip(ME, n.x0, n.y0, (unsigned)(n.x1 - n.x0), (unsigned)(n.y1 - n.y0));
-    dsp_fill(ME, n.x0, n.y0, (unsigned)(n.x1 - n.x0), (unsigned)(n.y1 - n.y0), UC_WHITE);
+    dsp_fill(ME, n.x0, n.y0, (unsigned)(n.x1 - n.x0), (unsigned)(n.y1 - n.y0), look->window);
     for (t = 0; t < q->n; t++) {
         struct r k = cell(i, t, c);
         if (cut(&k, &n))
@@ -763,7 +763,7 @@ static void expose(struct ui_win *u, int x, int y, int w, int h)
 {
     struct r a = { x, y, x + w, y + h };
     (void)u;
-    paint(&a, look->work == ground);    /* der Grund ist schon da */
+    paint(&a, 1);    /* der Grund ist schon da */
 }
 static void all(void)
 {
@@ -1734,8 +1734,7 @@ void main(void)
     menus();
     if (want_look >= 0)
         dsp_look((uint32_t)want_look);
-    ground = look->work;
-    ui_open(&me, ground, DW_SIZEABLE | DW_PLACE | (frame_st == DS_BIG ? DW_BIG : 0),
+    ui_open(&me, DC_ROLE + 12, DW_SIZEABLE | DW_PLACE | (frame_st == DS_BIG ? DW_BIG : 0),
             ME_TITLE, frame_x, frame_y, 0);
     for (;;) {
         if (first) {

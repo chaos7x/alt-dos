@@ -61,6 +61,9 @@ struct mutex {
     struct list held;                   /* in owner->held */
 };
 
+/* fuer einen, den schon jemand nehmen kann, bevor sein Treiber laeuft */
+#define MUTEX_INIT(m) { .o = { .type = WO_MUTEX, .waiters = { &(m).o.waiters, &(m).o.waiters } } }
+
 /* ein wartender Thread an einem Objekt; liegt auf seinem Stapel */
 struct waitblk {
     struct list node;

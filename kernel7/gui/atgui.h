@@ -35,6 +35,12 @@
 #define GET_Y(l)        ((int)(int16_t)HIWORD(l))
 #define GUI_PTR(l)      ((void *)(uintptr_t)(l))
 
+/* nur 7.x: Farbe i, wie das Aussehen sie vorgibt; LOOK_COLOR an GuiSetSysColors: wieder die */
+#define LOOK_COLOR      0xFFFFFFFFUL
+DWORD GuiGetLookColor(int i);
+/* nur 7.x: \DOS\FONTS neu durchsehen; laesst auch die offene Schriftdatei los */
+void GuiFontRescan(void);
+
 /* --- was apps/atgui.h nicht nennt, Nummern wie Windows 3.1 --- */
 #define WM_SETREDRAW    0x000B
 #define WM_ACTIVATEAPP  0x001C

@@ -31,7 +31,9 @@
 #include "../include/athelp.h"
 #include "country.h"
 
-#ifdef CPU386
+#ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
+#define NAPP    8
+#elif defined(CPU386)
 #define NAPP    18
 #else
 #define NAPP    17                      /* ohne Geraete-Manager           */
@@ -52,6 +54,20 @@ static short sel, cols = 4;              /* Symbole je Zeile, 5 ab 17      */
 static char windir[80], line[300], tmp[300];
 static BYTE tpl[2200];
 
+#ifdef FAPI32
+static const char *const app_name[NAPP] = {
+    "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "L\xE4ndereinst.", "Schriftarten",
+    "Desktop", "Anschl\xFCsse" };
+static const char *const app_info[NAPP] = {
+    "\xC4ndert die Farben, speichert eigene Schemata.",
+    "Stellt Geschwindigkeit und Tasten der Maus ein.",
+    "Stellt die Tastenwiederholung ein.",
+    "Stellt Datum und Uhrzeit des Rechners.",
+    "L\xE4ndereinstellungen: Datum, Zeit, Zahlen, W\xE4hrung.",
+    "Zeigt, l\xE4" "dt und entfernt Schriftarten.",
+    "Hintergrundbild, Muster, Bildschirmschoner.",
+    "Stellt die seriellen Anschl\xFCsse ein." };
+#else
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
     "L\xE4ndereinst.", "Klang", "Schriftarten", "Drucker", "Desktop", "Anschl\xFCsse",
@@ -88,6 +104,7 @@ static const char *const app_info[NAPP] = {
 #endif
     "Verteilt MIDI-Kan\xE4le auf Ger\xE4te und Kl\xE4nge.",
 };
+#endif
 
 #include "ctl_util.c"                   /* Hilfen, auch fuer CTLSYS.EXE   */
 #include "ctl_cfg.c"                    /* CONFIG.SYS aendern             */
@@ -100,7 +117,12 @@ static const DWORD vga16[16] = {
 /* Schemata in der Reihenfolge der COLOR_-Nummern (COLORREF 00BBGGRR) */
 #define NSCH 6
 static const char *const sch_name[NSCH] = {
-    "AT-DOS (Vorgabe)", "Ozean", "Petrol", "W\xFCste", "Graustufen",
+#ifdef FAPI32                           /* das des Aussehens (look.h)     */
+    "Vorgabe",
+#else
+    "AT-DOS (Vorgabe)",
+#endif
+    "Ozean", "Petrol", "W\xFCste", "Graustufen",
     "Hoher Kontrast" };
 static const DWORD sch[NSCH][21] = {
     { 0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
@@ -127,6 +149,11 @@ static const DWORD sch[NSCH][21] = {
       0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL, 0x808080UL,
       0x000000UL, 0x008000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x00FF00UL,
       0x000000UL, 0xFFFFFFUL, 0xFFFFFFUL } };
+#ifdef FAPI32
+#define SCH(k, i) ((k) ? sch[k][i] : GuiGetLookColor(i))
+#else
+#define SCH(k, i) sch[k][i]
+#endif
 static const char *const col_key[21] = {
     "Scrollbar", "Background", "ActiveTitle", "InactiveTitle", "Menu", "Window",
     "WindowFrame", "MenuText", "WindowText", "TitleText", "ActiveBorder",
@@ -312,7 +339,7 @@ static long d_zeit(HWND h, WORD m, WORD wp, DWORD lp)
 static void a_zeit(void)
 {
     struct dlgb d;
-    static WORD dt[2];
+    static unsigned short dt[2];
     WORD v[3], y, mo, dd, hh, mi, ss;
     short n;
     DosGetDateTime(dt);
@@ -385,6 +412,16 @@ static short cfg_country(WORD code)
 
 static void run_app(const char *cmd);
 
+/* 3D-Kante: hell oben/links, dunkel unten/rechts */
+static void edge3(HDC dc, short l, short t, short r, short b, DWORD hi, DWORD lo)
+{
+    fill(dc, l, t, r, t + 1, hi);
+    fill(dc, l, t, l + 1, b, hi);
+    fill(dc, l, b - 1, r, b, lo);
+    fill(dc, r - 1, t, r, b, lo);
+}
+
+#ifndef FAPI32                          /* 7.x: noch kein Ton              */
 /* ---- Klang -------------------------------------------------------------- */
 /* Wie der Klang der Systemsteuerung von Windows 3.1: links die Ereignisse
    aus WIN.INI [sounds] (Schluessel=Datei,Beschreibung), rechts die
@@ -703,7 +740,9 @@ static void a_klang(void)
     }
 }
 
+#endif
 #include "ctl_win.c"                     /* Farben, Land, Anschluesse */
+#ifndef FAPI32                          /* noch keine Modi, keine Drucker */
 
 /* ---- Anzeige ------------------------------------------------------------ */
 /* Aufloesung und Farbtiefe wie "Eigenschaften von Anzeige" bei Windows 98:
@@ -847,15 +886,6 @@ static void res_scan(void)
 static short res_ok(short k, short c)
 {
     return c == 0 ? k == 0 : (r_f[k] & (c == 1 ? 2 : c == 2 ? 4 : 8)) != 0;
-}
-
-/* 3D-Kante: hell oben/links, dunkel unten/rechts */
-static void edge3(HDC dc, short l, short t, short r, short b, DWORD hi, DWORD lo)
-{
-    fill(dc, l, t, r, t + 1, hi);
-    fill(dc, l, t, l + 1, b, hi);
-    fill(dc, l, b - 1, r, b, lo);
-    fill(dc, r - 1, t, r, b, lo);
 }
 
 /* Bildschirm mit Fenster: Breite des Fensters ~ 400 Punkte der Aufloesung */
@@ -1300,14 +1330,33 @@ static void a_druck(void)
     GuiWriteProfile("WIN.INI", "windows", "Spooler", pr_spool ? "yes" : "no");
 }
 
+#endif
 /* ---- Hauptfenster ------------------------------------------------------- */
 static void run_app(const char *cmd)            /* Bereich als eigenes Programm */
 {
+#ifdef FAPI32                                   /* meldet sich selbst     */
+    GuiWinExec(cmd, SW_SHOWNORMAL);
+#else
     if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
         GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Disk. 6 oder 7).",
                       "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
+#endif
 }
 
+#ifdef FAPI32                           /* fremde Module sind 16-Bit-DLLs */
+#define ncx 0
+static const struct { char name[2], info[2]; HICON ico; } cx[1];
+#define cpl_scan(h) ((void)(h))
+static void open_app(short i)
+{
+    static void (*const f[NAPP])(void) = { a_farben, a_maus, a_tast, a_zeit, a_land, 0, 0,
+                                           a_port };
+    if (f[i])
+        f[i]();
+    else
+        run_app(i == 5 ? "CTLDESK.EXE SCHRIFTEN" : "CTLDESK.EXE DESKTOP");
+}
+#else
 #include "ctl_cpl.c"                    /* fremde Module (.CPL)           */
 
 static void open_app(short i)
@@ -1336,6 +1385,7 @@ static void open_app(short i)
     default: cpl_open(hmain, i - NAPP); break;
     }
 }
+#endif
 
 static void cell(short i, RECT *r)
 {
@@ -1499,6 +1549,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             GuiMessageBox(h, "Systemsteuerung f\xFCr AT-DOS\n\nEinstellungen der "
                           "Oberfl\xE4" "che und des Systems.", "Info", MB_OK);
         return 0;
+#ifndef FAPI32
     case WM_CPLRUN:
         if (wp == 1) {                          /* Modul gelesen          */
             cpl_busy = 0;
@@ -1507,6 +1558,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             GuiMessageBox(h, "Der Bereich l\xE4\xDF" "t sich nicht \xF6" "ffnen.",
                           "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
         return 0;
+#endif
     case WM_DESTROY:
         GuiPostQuitMessage(0);
         return 0;

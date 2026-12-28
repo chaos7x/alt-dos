@@ -49,27 +49,7 @@ static void stock(void)
                               .df = i == 10 ? DF_OEM : i == 11 || i == 16 ? DF_FIXED + 4
                                     : i == 12 ? DF_UI : DF_BOLD };
 }
-uint32_t sysrgb(int i)
-{
-    switch (i) {
-    case 1:  return look->desk;
-    case 2:  return look->on;
-    case 3:  return look->off;
-    case COLOR_WINDOW:
-    case COLOR_HIGHLIGHTTEXT: return C_WHITE;
-    case COLOR_MENU: return C_WHITE;
-    case 9:  return look->on_text;
-    case 19: return look->off_text;
-    case COLOR_APPWORKSPACE: return look->work;
-    case COLOR_HIGHLIGHT: return 0x000080;
-    case COLOR_BTNFACE:
-    case 0: case 10: case 11: return C_FACE;
-    case COLOR_BTNSHADOW:
-    case COLOR_GRAYTEXT: return C_DARK;
-    case 20: return C_WHITE;
-    default: return C_BLACK;
-    }
-}
+uint32_t sysrgb(int i) { return (unsigned)i < NCOLOR ? look->color[i] : 0; }
 DWORD GuiGetSysColor(int i) { return SWAPC(sysrgb(i)); }
 int brush_rgb(HBRUSH h, uint32_t *c)
 {
@@ -201,8 +181,8 @@ HDC dc_new(struct wnd *w, int client, const struct rc *lim)
         d->g.n = 1;
         d->g.r[0] = (struct rc){ -0x8000, -0x8000, 0x8000, 0x8000 };
     }
-    d->fg = C_BLACK;
-    d->bg = C_WHITE;
+    d->fg = 0;
+    d->bg = 0xFFFFFF;
     d->opaque = 1;
     d->cx = d->cy = 0;
     d->brush = STOCK(WHITE_BRUSH);
@@ -286,7 +266,7 @@ void d_edge(struct dc *d, int x, int y, int w, int h, uint32_t c)
 }
 void d_box(struct dc *d, int x, int y, int w, int h, int sunk)
 {
-    uint32_t a = sunk ? C_DARK : C_WHITE, b = sunk ? C_WHITE : C_DARK;
+    uint32_t a = sunk ? look->shadow : look->light, b = sunk ? look->light : look->shadow;
     d_fill(d, x, y, w, 1, a);
     d_fill(d, x, y, 1, h, a);
     d_fill(d, x, y + h - 1, w, 1, b);
@@ -682,7 +662,7 @@ void GuiPatBlt(HDC dc, int x, int y, int w, int h, DWORD rop)
     if (!d)
         return;
     if (rop == WHITENESS)
-        c = C_WHITE;
+        c = 0xFFFFFF;
     else if (rop == DSTINVERT || rop == PATINVERT) {
         RECT r = { x, y, x + w, y + h };
         GuiInvertRect(dc, &r);
@@ -795,10 +775,10 @@ static void arrow(struct dc *d, int x, int y, int k)
     static const uint8_t a[4][8] = {
         { 0x10, 0x38, 0x7C, 0xFE, 0x38, 0x38, 0x38, 0 }, { 0x38, 0x38, 0x38, 0xFE, 0x7C, 0x38, 0x10, 0 },
         { 0x10, 0x30, 0x7E, 0xFE, 0x7E, 0x30, 0x10, 0 }, { 0x10, 0x18, 0xFC, 0xFE, 0xFC, 0x18, 0x10, 0 } };
-    d_fill(d, x, y, SBW, SBW, C_FACE);
-    d_edge(d, x, y, SBW, SBW, C_BLACK);
+    d_fill(d, x, y, SBW, SBW, look->face);
+    d_edge(d, x, y, SBW, SBW, look->frame);
     d_box(d, x + 1, y + 1, SBW - 2, SBW - 2, 0);
-    d_mono(d, x + 5, y + 5, 8, 8, a[k], 1, C_BLACK);
+    d_mono(d, x + 5, y + 5, 8, 8, a[k], 1, look->face_text);
 }
 static int thumb_at(const struct sb *s, int len)
 {
@@ -809,21 +789,21 @@ void d_sb(struct dc *d, int x, int y, int len, int across, const struct sb *s)
 {
     int t = thumb_at(s, len), e = len - SBW;
     if (len < 2 * SBW) {
-        sfill(d, x, y, 0, len, 0, SBW, across, C_FACE);
+        sfill(d, x, y, 0, len, 0, SBW, across, look->face);
         return;
     }
     arrow(d, x, y, across ? 2 : 0);
     arrow(d, across ? x + e : x, across ? y : y + e, across ? 3 : 1);
-    sfill(d, x, y, SBW, e - SBW, 0, 1, across, C_BLACK);
-    sfill(d, x, y, SBW, e - SBW, SBW - 1, 1, across, C_BLACK);
+    sfill(d, x, y, SBW, e - SBW, 0, 1, across, look->frame);
+    sfill(d, x, y, SBW, e - SBW, SBW - 1, 1, across, look->frame);
     if (t < 0)
-        sfill(d, x, y, SBW, e - SBW, 1, SBW - 2, across, 0xE0E0E0);
+        sfill(d, x, y, SBW, e - SBW, 1, SBW - 2, across, look->scroll);
     else {
         int tx = across ? x + t : x, ty = across ? y : y + t;
-        sfill(d, x, y, SBW, t - SBW, 1, SBW - 2, across, 0xE0E0E0);
-        sfill(d, x, y, t + SBW, e - t - SBW, 1, SBW - 2, across, 0xE0E0E0);
-        d_fill(d, tx, ty, SBW, SBW, C_FACE);
-        d_edge(d, tx, ty, SBW, SBW, C_BLACK);
+        sfill(d, x, y, SBW, t - SBW, 1, SBW - 2, across, look->scroll);
+        sfill(d, x, y, t + SBW, e - t - SBW, 1, SBW - 2, across, look->scroll);
+        d_fill(d, tx, ty, SBW, SBW, look->face);
+        d_edge(d, tx, ty, SBW, SBW, look->frame);
         d_box(d, tx + 1, ty + 1, SBW - 2, SBW - 2, 0);
     }
 }
@@ -893,7 +873,7 @@ void sb_track(struct wnd *w, struct sb *s, int bar, int x, int y, int len, int a
 static void pic(struct dc *d, int x, int y, int n)
 {
     static const uint8_t p[][8] = LOOK_PICS;
-    d_mono(d, x, y, 8, 8, p[n], 1, C_BLACK);
+    d_mono(d, x, y, 8, 8, p[n], 1, look->face_text);
 }
 #define CB      18                      /* Kaestchen im Titel */
 void nc_paint(struct wnd *w)
@@ -912,23 +892,23 @@ void nc_paint(struct wnd *w)
         return;
     } else if (w->c.y0 >= CAPH) {       /* Fenster im Fenster */
         int on = w->parent->mdi_active == w->h && top_of(w)->active, y = FRW, tw;
-        uint32_t c = on ? look->on : look->off, f = look->nt ? C_WHITE : C_FACE;
+        uint32_t c = on ? look->on : look->off, f = on ? look->edge : look->edge_off;
         char b[256];
         int room = w->w - 2 * FRW - 3 * CB - 4;
-        d_edge(d, 0, 0, w->w, w->h_, C_BLACK);
+        d_edge(d, 0, 0, w->w, w->h_, look->frame);
         d_edge(d, 1, 1, w->w - 2, w->h_ - 2, f);
         d_edge(d, 2, 2, w->w - 4, w->h_ - 4, f);
-        d_edge(d, 3, 3, w->w - 6, w->h_ - 6, C_BLACK);
+        d_edge(d, 3, 3, w->w - 6, w->h_ - 6, look->frame);
         d_fill(d, FRW, y, w->w - 2 * FRW, CB, c);
-        d_fill(d, FRW, y + CB, w->w - 2 * FRW, 1, C_BLACK);
-        d_fill(d, FRW, y, CB, CB, C_FACE);
-        d_edge(d, FRW + 4, y + 7, 10, 4, C_BLACK);
-        d_fill(d, FRW + 5, y + 8, 8, 2, C_WHITE);
-        d_fill(d, FRW + CB, y, 1, CB, C_BLACK);
-        d_fill(d, w->w - FRW - 2 * CB - 1, y, 1, CB, C_BLACK);
-        d_fill(d, w->w - FRW - CB - 1, y, 1, CB, C_BLACK);
-        d_fill(d, w->w - FRW - 2 * CB, y, CB - 1, CB, C_FACE);
-        d_fill(d, w->w - FRW - CB, y, CB, CB, C_FACE);
+        d_fill(d, FRW, y + CB, w->w - 2 * FRW, 1, look->frame);
+        d_fill(d, FRW, y, CB, CB, look->face);
+        d_edge(d, FRW + 4, y + 7, 10, 4, look->frame);
+        d_fill(d, FRW + 5, y + 8, 8, 2, look->light);
+        d_fill(d, FRW + CB, y, 1, CB, look->frame);
+        d_fill(d, w->w - FRW - 2 * CB - 1, y, 1, CB, look->frame);
+        d_fill(d, w->w - FRW - CB - 1, y, 1, CB, look->frame);
+        d_fill(d, w->w - FRW - 2 * CB, y, CB - 1, CB, look->face);
+        d_fill(d, w->w - FRW - CB, y, CB, CB, look->face);
         d_box(d, w->w - FRW - 2 * CB, y, CB - 1, CB, 0);
         d_box(d, w->w - FRW - CB, y, CB, CB, 0);
         pic(d, w->w - FRW - 2 * CB + 5, y + 5, look->nt ? LP_NT + LP_MINI : LP_MINI);
@@ -943,7 +923,7 @@ void nc_paint(struct wnd *w)
         if (w->parent->dlg && !w->popup)
             d_box(d, 0, 0, w->w, w->h_, 1);
         else
-            d_edge(d, 0, 0, w->w, w->h_, C_BLACK);
+            d_edge(d, 0, 0, w->w, w->h_, look->frame);
     }
     if (w->style & WS_VSCROLL)
         d_sb(d, w->c.x1 - 1 + (w->c.x0 ? 1 : 0), w->c.y0 - (w->c.x0 == 1), ch + (w->c.x0 == 1 ? 2 : 0) +
@@ -952,7 +932,7 @@ void nc_paint(struct wnd *w)
         d_sb(d, w->c.x0 - (w->c.x0 == 1), w->c.y1 - 1 + (w->c.x0 ? 1 : 0), cw + (w->c.x0 == 1 ? 2 : 0) +
              (w->style & WS_VSCROLL ? -(w->c.x0 == 1) : 0), 1, &w->sb[SB_HORZ]);
     if ((w->style & (WS_VSCROLL | WS_HSCROLL)) == (WS_VSCROLL | WS_HSCROLL))
-        d_fill(d, w->c.x1, w->c.y1, SBW, SBW, C_FACE);
+        d_fill(d, w->c.x1, w->c.y1, SBW, SBW, look->face);
     dc_free(h);
 }
 

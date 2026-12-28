@@ -75,7 +75,9 @@
 #define NK_CONNECT      54  /* Name, Laenge, int32_t[2]         0           */
 #define NK_ACCEPT       55  /* Port, int32_t[2]                 Programm    */
 #define NK_SERIAL       56  /* Handle, struct nk_serial *, NKL_*  0          */
-#define NK_NCALLS       57
+#define NK_KEYRATE      57  /* Tastenwiederholung wie Tastaturbefehl F3h (Bit 0-4
+                             * Rate, 5-6 Verzoegerung), -1 = nur fragen  bisher */
+#define NK_NCALLS       58
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */

@@ -12,15 +12,15 @@ static HBRUSH ctl_colors(HDC h, unsigned type)
     struct dc *d = DCP(h);
     int white = type == CTLCOLOR_EDIT || type == CTLCOLOR_LISTBOX;
     if (d) {
-        d->fg = C_BLACK;
-        d->bg = white ? C_WHITE : C_FACE;
+        d->fg = white ? look->text : look->face_text;
+        d->bg = white ? look->window : look->face;
     }
     return (HBRUSH)((white ? COLOR_WINDOW : COLOR_BTNFACE) + 1);
 }
 /* Farben eines Bedienelements; das Elternfenster darf sie aendern */
 uint32_t ctl_ground(struct wnd *w, HDC h, unsigned type)
 {
-    uint32_t c = C_WHITE;
+    uint32_t c = look->window;
     HWND p = w->notify ? w->notify : GuiGetParent(w->h);
     HBRUSH b = (HBRUSH)send(p, WM_CTLCOLOR, h, MAKELONG(w->h, type));
     if (!b)
@@ -59,7 +59,7 @@ long GuiDefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         uint32_t c;
         if (!w->cls->bg && !w->dlg)
             return 0;
-        c = C_FACE;
+        c = look->face;
         if (w->dlg || brush_rgb(w->cls->bg, &c))
             d_fill(DCP(wp), 0, 0, w->c.x1 - w->c.x0, w->c.y1 - w->c.y0, c);
         return 1;
@@ -142,7 +142,7 @@ static void btn_paint(struct wnd *w, struct dc *d, HDC h)
     int cw = w->c.x1 - w->c.x0, ch = w->c.y1 - w->c.y0, k = w->style & 15, y, e, tw, i;
     unsigned f = w->font ? font_df(w->font) : UF;
     uint32_t bg = ctl_ground(w, h, CTLCOLOR_BTN);
-    uint32_t fg = w->style & WS_DISABLED ? C_DARK : d->fg;
+    uint32_t fg = w->style & WS_DISABLED ? look->gray : d->fg;
     const char *s = w->text ? w->text : "";
     tw = amp_w(s, f);
     if (k == BS_OWNERDRAW) {
@@ -153,8 +153,8 @@ static void btn_paint(struct wnd *w, struct dc *d, HDC h)
         return;
     }
     if (k == BS_GROUPBOX) {
-        d_edge(d, 1, 8, cw - 1, ch - 8, C_WHITE);
-        d_edge(d, 0, 7, cw - 1, ch - 8, C_DARK);
+        d_edge(d, 1, 8, cw - 1, ch - 8, look->light);
+        d_edge(d, 0, 7, cw - 1, ch - 8, look->shadow);
         if (tw)
             d_fill(d, 7, 0, tw + 6, 15, bg);
         d_amp(d, 10, 0, s, f, fg);
@@ -162,16 +162,16 @@ static void btn_paint(struct wnd *w, struct dc *d, HDC h)
     }
     if (k <= BS_DEFPUSHBUTTON) {
         e = k == BS_DEFPUSHBUTTON ? 2 : 1;
-        d_edge(d, 0, 0, cw, ch, C_BLACK);
+        d_edge(d, 0, 0, cw, ch, look->frame);
         if (look->nt)                   /* runde Ecken */
             for (i = 0; i < 4; i++)
                 d_fill(d, i & 1 ? cw - 1 : 0, i & 2 ? ch - 1 : 0, 1, 1, bg);
         if (e == 2)
-            d_edge(d, 1, 1, cw - 2, ch - 2, C_BLACK);
-        d_fill(d, e, e, cw - 2 * e, ch - 2 * e, C_FACE);
+            d_edge(d, 1, 1, cw - 2, ch - 2, look->frame);
+        d_fill(d, e, e, cw - 2 * e, ch - 2 * e, look->face);
         if (b->down) {
-            d_fill(d, e, e, cw - 2 * e, 1, C_DARK);
-            d_fill(d, e, e, 1, ch - 2 * e, C_DARK);
+            d_fill(d, e, e, cw - 2 * e, 1, look->shadow);
+            d_fill(d, e, e, 1, ch - 2 * e, look->shadow);
         } else
             d_box(d, e, e, cw - 2 * e, ch - 2 * e, 0);
         i = (cw - tw) / 2 + b->down;
@@ -186,22 +186,22 @@ static void btn_paint(struct wnd *w, struct dc *d, HDC h)
     d_fill(d, 0, 0, cw, ch, bg);
     y = (ch - 13) / 2;
     if (k == BS_RADIOBUTTON || k == BS_AUTORADIOBUTTON) {
-        d_mono(d, 0, y, 12, 12, disc, 2, b->down ? C_FACE : C_WHITE);
-        d_mono(d, 0, y, 12, 12, ring, 2, C_BLACK);
+        d_mono(d, 0, y, 12, 12, disc, 2, b->down ? look->face : look->window);
+        d_mono(d, 0, y, 12, 12, ring, 2, look->text);
         if (b->check)
             d_mono(d, 3, y + 3, 6, 6, dot, 1, fg);
     } else {
-        d_fill(d, 0, y, 13, 13, b->check == 2 || b->down ? C_FACE : C_WHITE);
-        d_edge(d, 0, y, 13, 13, C_BLACK);
+        d_fill(d, 0, y, 13, 13, b->check == 2 || b->down ? look->face : look->window);
+        d_edge(d, 0, y, 13, 13, look->text);
         if (b->check && look->nt)
-            d_mono(d, 1, y + 1, 11, 11, cross, 2, fg);
+            d_mono(d, 1, y + 1, 11, 11, cross, 2, look->text);
         else if (b->check)
-            d_mono(d, 3, y + 3, 8, 8, tick, 1, fg);
+            d_mono(d, 3, y + 3, 8, 8, tick, 1, look->text);
     }
     d_amp(d, 20, (ch - 15) / 2, s, f, fg);
     if (b->focus && *s) {
         RECT r = { 17, (ch - 15) / 2 - 1, 23 + tw, (ch - 15) / 2 + 16 };
-        d->fg = C_BLACK;
+        d->fg = look->face_text;
         GuiDrawFocusRect(h, &r);
     }
 }
@@ -384,7 +384,7 @@ static long static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         bg = ctl_ground(w, dc, CTLCOLOR_STATIC);
         if (k >= SS_BLACKRECT && k <= 9) {
-            static const uint32_t c[3] = { C_BLACK, C_DARK, C_WHITE };
+            const uint32_t c[3] = { look->frame, look->desk, look->window };
             if (k < 7)
                 d_fill(d, 0, 0, r.right, r.bottom, c[k - 4]);
             else
@@ -394,7 +394,7 @@ static long static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             d->opaque = 0;
             d->font = w->font ? w->font : GuiGetStockObject(look->bold ? SYSTEM_FONT : ANSI_VAR_FONT);
             if (w->style & WS_DISABLED)
-                d->fg = C_DARK;
+                d->fg = look->gray;
             if (k == SS_ICON)
                 GuiDrawIcon(dc, 0, 0, w->extra0);
             else
@@ -427,13 +427,13 @@ static void ed_paint(struct wnd *w, struct dc *d, HDC h)
 {
     struct ed *e = w->data;
     int cw = w->c.x1 - w->c.x0, ch = w->c.y1 - w->c.y0, f = (int)ed_font(w), y, at, lo, hi, x, c;
-    uint32_t bg = ctl_ground(w, h, CTLCOLOR_EDIT), fg = w->style & WS_DISABLED ? C_DARK : d->fg;
+    uint32_t bg = ctl_ground(w, h, CTLCOLOR_EDIT), fg = w->style & WS_DISABLED ? look->gray : d->fg;
     char star[64];
     const char *s = e->s;
     struct rc all = { d->ox + EPAD, 0, d->ox + cw - EPAD, 32767 };
     int i, k = 0;
     if (w->style & ES_READONLY && !(w->style & WS_BORDER))
-        bg = C_FACE;
+        bg = look->face;
     if (e->pass) {
         memset(star, '*', sizeof star);
         s = star;
@@ -458,9 +458,9 @@ static void ed_paint(struct wnd *w, struct dc *d, HDC h)
         d_text(d, x, y, s, c, (unsigned)f, fg, DC_NONE);
     else {
         int x1 = x + ed_w(w, e, lo), x2 = x + ed_w(w, e, hi);
-        d_fill(d, x1, 0, x2 - x1, ch, look->on);
+        d_fill(d, x1, 0, x2 - x1, ch, look->pick);
         d_text(d, x, y, s, lo, (unsigned)f, fg, DC_NONE);
-        d_text(d, x1, y, s + lo, hi - lo, (unsigned)f, look->on_text, DC_NONE);
+        d_text(d, x1, y, s + lo, hi - lo, (unsigned)f, look->pick_text, DC_NONE);
         d_text(d, x2, y, s + hi, c - hi, (unsigned)f, fg, DC_NONE);
     }
     if (e->focus)

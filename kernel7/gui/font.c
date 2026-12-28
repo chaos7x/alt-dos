@@ -24,7 +24,7 @@
 struct face {
     char fam[32];
     char path[80];
-    uint8_t style, sym, pitch;    /* style: 1 fett, 2 kursiv */
+    uint8_t style, sym, pitch, gone;/* style: 1 fett, 2 kursiv */
     uint16_t upem, nhm, ngl, locl;
     int16_t ya, yd, avg, mx;            /* oben, unten, Breiten in Schrifteinheiten */
     uint32_t loca, glyf, hmtx;
@@ -145,7 +145,12 @@ static void add(const char *dir, const char *name)
 {
     struct face *f;
     uint32_t h, hh, os, mx, po, cm;
-    unsigned i, n;
+    unsigned i, n = (unsigned)s_len(dir);
+    for (i = 0; i < nfc; i++)           /* beim zweiten Durchsehen */
+        if (!s_icmp(fc[i].path + n, name)) {
+            fc[i].gone = 0;
+            return;
+        }
     if (nfc == NFACE)
         return;
     if (nfc == cfc) {
@@ -158,7 +163,6 @@ static void add(const char *dir, const char *name)
     f = &fc[nfc];
     memset(f, 0, sizeof *f);
     s_cpy(f->path, dir, sizeof f->path);
-    n = (unsigned)s_len(f->path);
     s_cpy(f->path + n, name, (int)(sizeof f->path - n));
     if (!f_open(nfc))
         return;
@@ -220,7 +224,7 @@ static int best(const char *fam, unsigned style)        /* -1 = Familie fehlt */
 {
     int i, hit = -1, q, top = -1;
     for (i = 0; i < (int)nfc; i++)
-        if (!s_icmp(fc[i].fam, fam)) {
+        if (!fc[i].gone && !s_icmp(fc[i].fam, fam)) {
             q = fc[i].style == style ? 3 : fc[i].style & ~style ? 0 : fc[i].style ? 2 : 1;
             if (q > top) {
                 top = q;
@@ -262,6 +266,14 @@ static int find(const LOGFONT *lf, unsigned style)
     return best(i == 0x10 ? "AT Serif" : i == 0x30 || (lf->lfPitchAndFamily & 3) == 1 ? "AT Mono"
                 : "AT Sans", style);
 }
+void GuiFontRescan(void)
+{
+    unsigned i;
+    f_shut();
+    for (i = 0; i < nfc; i++)
+        fc[i].gone = 1;
+    scanned = 0;
+}
 const char *tt_face(const struct ttspec *s) { return fc[s->face].fam; }
 WORD GuiFontList(char *b, WORD n)
 {
@@ -272,7 +284,7 @@ WORD GuiFontList(char *b, WORD n)
         unsigned l = (unsigned)s_len(fc[i].fam);
         for (k = 0; k < i && s_icmp(fc[k].fam, fc[i].fam); k++)
             ;
-        if (k < i || at + l + 3 > n)
+        if (k < i || fc[i].gone || at + l + 3 > n)
             continue;
         b[at++] = (char)(GFL_TRUETYPE | (fc[i].sym ? GFL_SYMBOL : 0) | (fc[i].pitch ? GFL_FIXED : 0));
         memcpy(b + at, fc[i].fam, l + 1);

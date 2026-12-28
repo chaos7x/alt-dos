@@ -198,6 +198,8 @@ py "Programme der 6.x, 486, 4 MB"       apptest.py $T/b -maus=usb -cpu 486 -m 4
 py "Programme der 6.x, UEFI"            apptest.py $T/b -maus=tablett -uefi -m 128
 py "Terminal, 486, 4 MB"                termtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Terminal, UEFI"                     termtest.py $T/b -maus=tablett -uefi -m 128
+py "Systemsteuerung, 486, 4 MB"         ctltest.py $T/b -maus=usb -cpu 486 -m 4
+py "Systemsteuerung, UEFI"              ctltest.py $T/b -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

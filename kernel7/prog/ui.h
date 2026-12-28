@@ -12,11 +12,6 @@
 #define UI_H
 #include "dsp.h"
 
-#define UC_FACE     0xC0C0C0
-#define UC_WHITE    0xFFFFFF
-#define UC_BLACK    0x000000
-#define UC_DARK     0x808080
-#define UC_BLUE     0x000080
 
 /* Tasten: Zeichen (UI_CHAR) oder Taste (UI_CODE), das andere ist 0; der
  * Ziffernblock schickt je nach Num eins von beiden */

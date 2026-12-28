@@ -89,10 +89,10 @@ static void item_draw(struct wnd *w, HDC h, int i, int action)
         send(lb_parent(w), WM_DRAWITEM, (WORD)lb_id(w), (DWORD)(uintptr_t)&di);
         return;
     }
-    d_fill(d, r.left, r.top, r.right - r.left, l->itemh, sel ? look->on : d->bg);
+    d_fill(d, r.left, r.top, r.right - r.left, l->itemh, sel ? look->pick : d->bg);
     if (s) {
         int x = r.left + 4, k = 0, y = r.top + (l->itemh - font_h(f)) / 2;
-        uint32_t c = w->style & WS_DISABLED ? C_DARK : sel ? look->on_text : d->fg;
+        uint32_t c = w->style & WS_DISABLED ? look->gray : sel ? look->pick_text : d->fg;
         for (;;) {
             int n = 0;
             while (s[n] && s[n] != '\t')
@@ -108,9 +108,9 @@ static void item_draw(struct wnd *w, HDC h, int i, int action)
         }
     }
     if (foc) {
-        d->fg = sel ? C_WHITE : C_BLACK;
+        d->fg = sel ? look->pick_text : look->text;
         GuiDrawFocusRect(h, &r);
-        d->fg = C_BLACK;
+        d->fg = look->text;
     }
 }
 /* i neu zeichnen, sofort wenn es geht */
@@ -893,11 +893,11 @@ static void cb_paint(struct wnd *w, HDC h)
     int x = w->w - ARROWW, y = w->h_, sel = (int)send(c->list, LB_GETCURSEL, 0, 0);
     static const uint8_t down[4] = { 0xFE, 0x7C, 0x38, 0x10 };
     uint32_t bg = ctl_ground(w, h, CTLCOLOR_LISTBOX);
-    d_edge(d, 0, 0, w->w, y, C_BLACK);
-    d_edge(d, x, 0, ARROWW, y, C_BLACK);
-    d_fill(d, x + 1, 1, ARROWW - 2, y - 2, C_FACE);
+    d_edge(d, 0, 0, w->w, y, look->frame);
+    d_edge(d, x, 0, ARROWW, y, look->frame);
+    d_fill(d, x + 1, 1, ARROWW - 2, y - 2, look->face);
     d_box(d, x + 1, 1, ARROWW - 2, y - 2, c->dropped);
-    d_mono(d, x + 5, (y - 4) / 2, 8, 4, down, 1, w->style & WS_DISABLED ? C_DARK : C_BLACK);
+    d_mono(d, x + 5, (y - 4) / 2, 8, 4, down, 1, w->style & WS_DISABLED ? look->gray : look->face_text);
     d_fill(d, 1, 1, x - 1, y - 2, bg);
     if (CB_EDIT(w) || sel < 0)
         return;
@@ -916,11 +916,11 @@ static void cb_paint(struct wnd *w, HDC h)
             return;
         send(c->list, LB_GETTEXT, (WORD)sel, (DWORD)(uintptr_t)s);
         if (on)
-            d_fill(d, 2, 2, x - 3, y - 4, look->on);
+            d_fill(d, 2, 2, x - 3, y - 4, look->pick);
         while (n && text_w(s, n, f) > x - 8)
             n--;
-        d_text(d, 5, (y - font_h(f)) / 2, s, n, f, w->style & WS_DISABLED ? C_DARK : on ? C_WHITE
-                                                                          : C_BLACK, DC_NONE);
+        d_text(d, 5, (y - font_h(f)) / 2, s, n, f, w->style & WS_DISABLED ? look->gray : on ? look->pick_text
+                                                                          : look->text, DC_NONE);
         GuiFree(s);
     }
 }

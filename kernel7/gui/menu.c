@@ -257,30 +257,30 @@ static void slot(struct dc *d, const struct menu *m, int k, int on)
     const struct mitem *t = &m->it[k];
     int x = slot_x(m, k), w = slot_w(t);
     if (!t->text) {
-        d_fill(d, x, 0, w - 1, BARH - 1, on ? C_DARK : C_FACE);
-        d_edge(d, x + 4, 7, 11, 4, C_BLACK);
-        d_fill(d, x + 5, 8, 9, 2, C_WHITE);
-        d_fill(d, x + w - 1, 0, 1, BARH - 1, C_BLACK);
+        d_fill(d, x, 0, w - 1, BARH - 1, on ? look->shadow : look->face);
+        d_edge(d, x + 4, 7, 11, 4, look->frame);
+        d_fill(d, x + 5, 8, 9, 2, look->light);
+        d_fill(d, x + w - 1, 0, 1, BARH - 1, look->frame);
         return;
     }
-    d_fill(d, x, 0, w, BARH - 1, on ? look->on : C_WHITE);
-    d_amp(d, x + 8, 2, t->text, UF, on ? look->on_text : t->fl & MF_GRAYED ? C_DARK : C_BLACK);
+    d_fill(d, x, 0, w, BARH - 1, on ? look->pick : look->menu);
+    d_amp(d, x + 8, 2, t->text, UF, on ? look->pick_text : t->fl & MF_GRAYED ? look->gray : look->menu_text);
 }
 void menubar_paint(struct wnd *w, struct dc *d)
 {
     static const uint8_t p[][8] = LOOK_PICS;
     struct menu *m = M(w->id);
     int i;
-    d_fill(d, 0, 0, w->w, BARH - 1, C_WHITE);
-    d_fill(d, 0, BARH - 1, w->w, 1, C_BLACK);
+    d_fill(d, 0, 0, w->w, BARH - 1, look->menu);
+    d_fill(d, 0, BARH - 1, w->w, 1, look->frame);
     for (i = 0; m && i < m->n; i++)
         slot(d, m, i, pop_wid && r.w == w && r.bar == i);
     if (m && m->n && !m->it[0].text) {  /* wiederherstellen */
         i = w->w - 18;
-        d_fill(d, i, 0, 18, BARH - 1, C_FACE);
+        d_fill(d, i, 0, 18, BARH - 1, look->face);
         d_box(d, i, 0, 18, BARH - 1, 0);
-        d_fill(d, i - 1, 0, 1, BARH - 1, C_BLACK);
-        d_mono(d, i + 5, 5, 8, 8, p[look->nt ? LP_BACK : LP_ZOOM], 1, C_BLACK);
+        d_fill(d, i - 1, 0, 1, BARH - 1, look->frame);
+        d_mono(d, i + 5, 5, 8, 8, p[look->nt ? LP_BACK : LP_ZOOM], 1, look->face_text);
     }
 }
 static void bar_slot(int on)
@@ -325,7 +325,7 @@ static void item_paint(int i, int on)
     static const uint8_t more[8] = { 0x40, 0x60, 0x70, 0x78, 0x70, 0x60, 0x40, 0 };
     const struct mitem *t = &M(r.m)->it[i];
     int y = item_y(i);
-    uint32_t c = t->fl & MF_GRAYED ? C_DARK : on ? look->on_text : C_BLACK;
+    uint32_t c = t->fl & MF_GRAYED ? look->gray : on ? look->pick_text : look->menu_text;
     const char *b;
     char a[128];
     struct dc *d;
@@ -342,9 +342,9 @@ static void item_paint(int i, int on)
     if (!d)
         return;
     if (t->fl & MF_SEPARATOR)
-        d_fill(d, 1, y + LINE / 2, r.wd - 2, 1, C_BLACK);
+        d_fill(d, 1, y + LINE / 2, r.wd - 2, 1, look->menu_text);
     else {
-        d_fill(d, 1, y, r.wd - 2, ROW, on ? look->on : C_WHITE);
+        d_fill(d, 1, y, r.wd - 2, ROW, on ? look->pick : look->menu);
         b = split(t->text, a, sizeof a);
         d_amp(d, 22, y + 2, a, UF, c);
         if (*b)
@@ -417,7 +417,7 @@ static void show(HMENU m, int x, int y)
     r.x = x;
     r.y = y;
     pop_wid = new_wid();
-    dsp_open_at(pop_wid, (unsigned)r.wd, (unsigned)r.h, C_WHITE, DW_POPUP, "", x, y, r.w->wid);
+    dsp_open_at(pop_wid, (unsigned)r.wd, (unsigned)r.h, DC_ROLE + COLOR_MENU, DW_POPUP, "", x, y, r.w->wid);
     r.sel = r.key ? step(-1, 1) : -1;
     tell(r.sel);
 }
@@ -456,7 +456,7 @@ void menu_event(const struct de *e)
             f.h_ = r.h;
             h = dc_new(&f, 0, 0);
             if (h)
-                d_edge(DCP(h), 0, 0, r.wd, r.h, C_BLACK);
+                d_edge(DCP(h), 0, 0, r.wd, r.h, look->frame);
             dc_free(h);
             for (i = 0; m && i < m->n; i++)
                 if (item_y(i) < e->y + e->h && item_y(i + 1) > e->y)

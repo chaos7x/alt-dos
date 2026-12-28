@@ -290,6 +290,8 @@ void kbd_init(void);
 void kbd_locks(uint8_t bda);            /* Num und Feststell vom BIOS */
 uint32_t kbd_mods(void);                /* NKM_* */
 void kbd_event(uint8_t code, int up);   /* [I] Taste von USB */
+extern uint8_t kbd_rate;                /* NK_KEYRATE */
+void kbd_set_rate(uint8_t r);
 uint8_t kbd_leds(void);                 /* wie beim 8042 */
 extern void (*kbd_ledhook)(void);       /* [I] sie haben sich geaendert */
 

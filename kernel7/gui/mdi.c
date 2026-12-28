@@ -316,9 +316,9 @@ static void symbol(struct wnd *k, HDC h)
     if (k->cls->icon)
         GuiDrawIcon(h, (ICONW - 32) / 2, 0, k->cls->icon);
     else {
-        d_edge(d, (ICONW - 32) / 2, 2, 32, 28, C_BLACK);
+        d_edge(d, (ICONW - 32) / 2, 2, 32, 28, look->frame);
         d_fill(d, (ICONW - 32) / 2 + 1, 3, 30, 5, look->on);
-        d_fill(d, (ICONW - 32) / 2 + 1, 8, 30, 21, C_WHITE);
+        d_fill(d, (ICONW - 32) / 2 + 1, 8, 30, 21, look->window);
     }
     for (line = 0; line < 2 && *s; line++, y += 15) {
         for (n = 0; s[n] && n < 60 && text_w(s, n + 1, DF_UI) <= ICONW - 4; n++)
@@ -329,7 +329,7 @@ static void symbol(struct wnd *k, HDC h)
         w = text_w(b, -1, DF_UI);
         if (on)
             d_fill(d, (ICONW - w) / 2 - 2, y, w + 4, 15, look->on);
-        d_text(d, (ICONW - w) / 2, y, b, -1, DF_UI, on ? look->on_text : C_BLACK, DC_NONE);
+        d_text(d, (ICONW - w) / 2, y, b, -1, DF_UI, on ? look->on_text : look->text, DC_NONE);
     }
 }
 static long mdi_proc(HWND h, WORD m, WORD wp, DWORD lp)

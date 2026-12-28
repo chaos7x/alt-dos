@@ -32,7 +32,7 @@ static void sch_read(short i, const char *name)
     short k;
     if (i < NSCH) {
         for (k = 0; k < NCOL; k++)
-            cc[k] = sch[i][k];
+            cc[k] = SCH(i, k);
         return;
     }
     GuiGetProfile("CONTROL.INI", "color schemes", name, "", line, sizeof(line));
@@ -283,14 +283,18 @@ static long d_farben(HWND h, WORD m, WORD wp, DWORD lp)
 static void a_farben(void)
 {
     struct dlgb d;
+#ifdef FAPI32
+    static int idx[NCOL];
+#else
     static short idx[NCOL];
+#endif
     static BYTE reg;
     char *p;
     short i, k;
     for (i = 0; i < NCOL; i++)
         cc[i] = GuiGetSysColor(i);
     for (k = 0; k < NSCH; k++) {                /* welches gilt gerade?   */
-        for (i = 0; i < NCOL && cc[i] == sch[k][i]; i++)
+        for (i = 0; i < NCOL && cc[i] == SCH(k, i); i++)
             ;
         if (i == NCOL)
             break;
@@ -326,6 +330,17 @@ static void a_farben(void)
         return;
     for (i = 0; i < NCOL; i++)
         idx[i] = i;
+#ifdef FAPI32                                   /* die des Aussehens nicht festschreiben */
+    for (i = 0; i < NCOL && cc[i] == GuiGetLookColor(i); i++)
+        ;
+    if (i == NCOL) {
+        while (i--)
+            cc[i] = LOOK_COLOR;
+        GuiSetSysColors(NCOL, idx, cc);
+        GuiWriteProfile("WIN.INI", "colors", 0, 0);
+        return;
+    }
+#endif
     GuiSetSysColors(NCOL, idx, cc);
     for (i = 0; i < NCOL; i++) {
         p = num(tmp, (WORD)cc[i] & 255);
@@ -399,7 +414,7 @@ static void il_load(void)
 static void il_demo(HWND h)
 {
     char *p;
-    static WORD dt[2];
+    static unsigned short dt[2];
     WORD y, hh, v[3], i;
     short k;
     p = line;

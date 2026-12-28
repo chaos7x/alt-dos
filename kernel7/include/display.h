@@ -77,9 +77,15 @@ struct dm {
 #define DT_CLOSE    16          /* ... das Fenster bekommt DE_CLOSE */
 #define DM_PONG     24          /* Antwort auf DE_PING, macht dsp_event selbst */
 
+/* Einstellungen: struct dm_set gilt sofort und fuer alle, bis die Oberflaeche endet.
+ * Aufheben muss sie, wer sie aendert (WIN.INI). DM_ASK, Rumpf uint32_t Stelle:
+ * Antwort wie bei DM_GET */
+#define DM_SET      25
+#define DM_ASK      26
+
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
-    uint32_t ground;            /* Grundfarbe */
+    uint32_t ground;            /* Grundfarbe oder DC_ROLE + Nummer */
     uint32_t flags;             /* DW_* */
     int16_t x, y;               /* DW_PLACE, DW_POPUP */
     uint8_t owner;              /* DW_POPUP, DW_MODAL: Fenster desselben Programms */
@@ -95,12 +101,16 @@ struct dm_open {
 #define DW_MODAL    8           /* Dialog: owner bekommt so lange keine Eingaben */
 #define DW_SYMBOL   16          /* erscheint als Symbol ... */
 #define DW_BIG      32          /* ... oder als Vollbild */
+#define DW_SCREEN   64          /* ganzer Bildschirm ohne Rahmen und Mauszeiger, vor allen
+                                 * anderen (Bildschirmschoner) */
 struct dm_fill {
     int16_t x, y;
     uint16_t w, h;
     uint32_t color;
 };
 #define DC_NONE     0xFF000000UL        /* bg: durchsichtig */
+#define DC_ROLE     0x01000000UL        /* dm_open.ground: Farbe n aus look.h, auch wenn
+                                         * sie sich aendert */
 struct dm_text {
     int16_t x, y;
     uint32_t fg, bg;
@@ -158,6 +168,18 @@ struct dm_task {
     uint32_t state;             /* DS_NORMAL, DS_SYMBOL, DS_BIG, dazu DT_HUNG */
     char title[48];
 };
+struct dm_set {
+    uint32_t color[21];         /* wie look.h, DC_NONE: die des Aussehens */
+    uint16_t click_ms;          /* Doppelklick */
+    uint16_t near, far;         /* Maus: ab so vielen Punkten je Meldung doppelt */
+    uint8_t speed;              /* (speed 1 und 2) und vierfach (2) */
+    uint8_t swap;               /* rechte Taste ist die linke */
+    uint16_t saver_s;           /* so lange keine Eingabe: saver starten, 0 = nie */
+    uint8_t pattern[8];         /* 8 x 8 Punkte in der Textfarbe, 0 = keins  */
+    uint8_t wall;               /* Hintergrundbild: 0 = keins, 1 mittig, 2 gekachelt */
+    uint8_t rsv;
+    char saver[64], wallpaper[64];      /* Dateien (UTF-8), ohne Pfad aus C:\DOS */
+};
 #define DT_HUNG     0x100       /* antwortet seit 5 s nicht */
 /* DM_STATE, und so meldet es DE_PLACE */
 #define DS_NORMAL   0
@@ -187,6 +209,9 @@ struct de {
 #define DE_PLACE    8           /* x, y wie bei DM_OPEN, w: DS_*, h: 0 */
 #define DE_PING     11          /* bitte DM_PONG; sieht das Programm nicht */
 #define DE_LOOK     10          /* x: neues Aussehen, danach DE_EXPOSE */
+#define DE_COLOR    12          /* Farbe win ist jetzt w | h << 16 (DC_NONE: wie im
+                                 * Aussehen); vor DE_SCREEN und DE_LOOK */
+#define DE_CLICKS   13          /* w: Doppelklick in ms. Beide verarbeitet dsp_event */
 #define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben */
 
 #endif

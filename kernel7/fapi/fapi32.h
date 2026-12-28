@@ -203,6 +203,7 @@ unsigned VioSetMode(unsigned full);         /* -> Zeilen                */
 unsigned VioGetBuf(void);                   /* Adresse, 80 Zellen je Zeile */
 unsigned VioShowBuf(unsigned a, unsigned b);
 unsigned KbdShift(void);
+unsigned KbdRate(unsigned v);               /* wie die 6.x, 0xFFFF: lesen */
 void     puts(const char *s);
 #define  KEY_EXT(c, sc)     ((c) == 0 || ((c) == 0xE0 && (unsigned char)(sc) >= 0x47 && \
                                           (unsigned char)(sc) <= 0x53))

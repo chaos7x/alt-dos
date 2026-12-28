@@ -32,9 +32,7 @@ struct uart {
 };
 static const uint16_t base_of[NPORT] = { 0x3F8, 0x2F8, 0x3E8, 0x2E8 };
 static struct uart *uarts[NPORT];       /* bleibt nach dem ersten Oeffnen */
-static struct mutex opening = {
-    .o = { .type = WO_MUTEX, .waiters = { &opening.o.waiters, &opening.o.waiters } }
-};
+static struct mutex opening = MUTEX_INIT(opening);
 
 static uint8_t rd(const struct uart *u, unsigned r)
 {

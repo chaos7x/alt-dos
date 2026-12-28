@@ -50,7 +50,7 @@ nat() {                                         # Name, Quellen
     python3 ../tools/cpucheck.py $B/$n.elf
     ${P}strip -s $B/$n.elf
 }
-nat display display/server.c display/cards.c display/uifont.c efi/font.c
+nat display display/server.c display/setup.c display/wall.c utf.c display/cards.c display/uifont.c efi/font.c
 sym() { python3 mksym.py $B/sym_$1.c "${@:2}"; }     # Name, fenster|text, Symbole
 sym term fenster DOS
 sym clock fenster CLOCK
@@ -68,6 +68,9 @@ sym write fenster WRITE
 sym terminal fenster TERMINAL
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
+sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT
+sym ctldesk fenster CPDESK CPSCHR
+sym atsaver fenster CPDESK
 sym mem text SYSINFO
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
@@ -98,7 +101,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in core draw bitmap menu ctl list mdi dlg misc filedlg font fontdlg; do
+for f in core draw bitmap menu ctl list mdi dlg misc setting filedlg font fontdlg; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -124,10 +127,11 @@ ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-e
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control ctldesk atsaver"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
+    case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
@@ -264,6 +268,7 @@ sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
 for t in $TOOLS display progman winfile notepad term clock $WINAPPS wintest ctltest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
+mren c:DOS/ATSAVER.EXE c:DOS/ATSAVER.SCR
 mmd c:DOS/FONTS                         # eigene Schriften (OFL)
 mcopy ../fonts/*.TTF ../fonts/OFL.TXT c:DOS/FONTS
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS

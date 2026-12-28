@@ -58,13 +58,13 @@ void ui_edge(uint8_t win, int x, int y, int w, int h, uint32_t c)
 }
 void ui_box(uint8_t win, int x, int y, int w, int h, int sunk)
 {
-    uint32_t a = sunk ? UC_DARK : UC_WHITE, b = sunk ? UC_WHITE : UC_DARK;
+    uint32_t a = sunk ? look->shadow : look->light, b = sunk ? look->light : look->shadow;
     dsp_fill(win, x, y, (unsigned)w, 1, a);
     dsp_fill(win, x, y, 1, (unsigned)h, a);
     dsp_fill(win, x, y + h - 1, (unsigned)w, 1, b);
     dsp_fill(win, x + w - 1, y, 1, (unsigned)h, b);
     if (sunk)
-        ui_edge(win, x + 1, y + 1, w - 2, h - 2, UC_BLACK);
+        ui_edge(win, x + 1, y + 1, w - 2, h - 2, look->frame);
 }
 static int amp_width(const char *s)
 {
@@ -138,7 +138,7 @@ int ui_double(const struct de *e)
     uint64_t t;
     int d;
     nk1(NK_CLOCK, &t);
-    d = t - last < 400000 && e->x - lx < 4 && lx - e->x < 4 && e->y - ly < 4 &&
+    d = t - last < dsp_click * 1000U && e->x - lx < 4 && lx - e->x < 4 && e->y - ly < 4 &&
         ly - e->y < 4;
     last = d ? 0 : t;
     lx = e->x;
@@ -159,8 +159,8 @@ static unsigned bar_m;                  /* ... dieser Titel */
 static void bar_one(const struct ui_win *u, unsigned m, int on)
 {
     int x = bar_x(u, m), w = amp_width(u->menu[m].text) + 16;
-    dsp_fill(u->id, x, 0, (unsigned)w, UI_BAR - 1, on ? look->on : UC_WHITE);
-    ui_amp(u->id, x + 8, 2, u->menu[m].text, on ? look->on_text : UC_BLACK);
+    dsp_fill(u->id, x, 0, (unsigned)w, UI_BAR - 1, on ? look->pick : look->menu);
+    ui_amp(u->id, x + 8, 2, u->menu[m].text, on ? look->pick_text : look->menu_text);
 }
 static void bar_open(const struct ui_win *u, unsigned m, int on)
 {
@@ -207,15 +207,15 @@ static void item_paint(const struct popup *p, int i, int on)
 {
     const struct ui_item *t = &p->m->item[i];
     int y = item_y(p, (unsigned)i);
-    uint32_t c = t->flags & UI_GRAY ? UC_DARK : on ? look->on_text : UC_BLACK;
+    uint32_t c = t->flags & UI_GRAY ? look->gray : on ? look->pick_text : look->menu_text;
     char a[80];
     const char *b;
     static const uint8_t tick[8] = { 0x01, 0x03, 0x06, 0x8C, 0xD8, 0x70, 0x20, 0 };
     if (!t->text) {
-        dsp_fill(p->id, 1, y + LINE / 2, (unsigned)p->w - 2, 1, UC_BLACK);
+        dsp_fill(p->id, 1, y + LINE / 2, (unsigned)p->w - 2, 1, look->menu_text);
         return;
     }
-    dsp_fill(p->id, 1, y, (unsigned)p->w - 2, ROW, on ? look->on : UC_WHITE);
+    dsp_fill(p->id, 1, y, (unsigned)p->w - 2, ROW, on ? look->pick : look->menu);
     split(t->text, a, &b);
     ui_amp(p->id, 22, y + 2, a, c);
     dsp_label(p->id, p->keys, y + 2, b, c, DC_NONE, UF);
@@ -257,7 +257,7 @@ static void popup_open(struct popup *p, const struct ui_win *u, int m)
     p->x = m < 0 ? own_x : bar_x(u, (unsigned)m);
     p->y = m < 0 ? own_y : UI_BAR - 1;
     p->id = p->id == 254 ? 255 : 254;   /* spaete Ereignisse gehoeren dem alten */
-    dsp_open_at(p->id, (unsigned)p->w, (unsigned)p->h, UC_WHITE, DW_POPUP, "", p->x,
+    dsp_open_at(p->id, (unsigned)p->w, (unsigned)p->h, DC_ROLE + 4, DW_POPUP, "", p->x,
                 p->y, u->id);
 }
 
@@ -290,7 +290,7 @@ static unsigned menu_run(struct ui_win *u, int m, int key)
         on = sel;
         if (e.win == p.id && e.type == DE_EXPOSE) {
             unsigned i;
-            ui_edge(p.id, 0, 0, p.w, p.h, UC_BLACK);
+            ui_edge(p.id, 0, 0, p.w, p.h, look->frame);
             for (i = 0; i < p.m->n; i++)
                 if (item_y(&p, i) < e.y + e.h && item_y(&p, i + 1) > e.y)
                     item_paint(&p, (int)i, (int)i == sel);
@@ -414,8 +414,8 @@ void ui_dispatch(struct de *e)
         break;
     case DE_EXPOSE:
         if (u->nmenu && e->y < UI_BAR) {
-            dsp_fill(u->id, 0, 0, (unsigned)u->w, UI_BAR - 1, UC_WHITE);
-            dsp_fill(u->id, 0, UI_BAR - 1, (unsigned)u->w, 1, UC_BLACK);
+            dsp_fill(u->id, 0, 0, (unsigned)u->w, UI_BAR - 1, look->menu);
+            dsp_fill(u->id, 0, UI_BAR - 1, (unsigned)u->w, 1, look->frame);
             for (i = 0; i < u->nmenu; i++)
                 bar_one(u, i, u == bar_u && i == bar_m);
         }
@@ -507,24 +507,24 @@ static void arrow(uint8_t win, const struct ui_scroll *s, int at, int down)
                 turned[i] |= (uint8_t)((p[k] >> (7 - i) & 1) << (7 - k));
         p = turned;
     }
-    dsp_fill(win, x, y, UI_SB, UI_SB, UC_FACE);
-    ui_edge(win, x, y, UI_SB, UI_SB, UC_BLACK);
+    dsp_fill(win, x, y, UI_SB, UI_SB, look->face);
+    ui_edge(win, x, y, UI_SB, UI_SB, look->frame);
     ui_box(win, x + 1, y + 1, UI_SB - 2, UI_SB - 2, 0);
-    dsp_mono(win, x + 5, y + 5, 8, 8, p, 1, UC_BLACK, DC_NONE);
+    dsp_mono(win, x + 5, y + 5, 8, 8, p, 1, look->face_text, DC_NONE);
 }
 static void trough(uint8_t win, const struct ui_scroll *s)
 {
     int l, t = thumb(s, &l), y = UI_SB, e = s->h - UI_SB;
     if (e <= y)
         return;
-    sfill(win, s, y, 0, e - y, 1, UC_BLACK);
-    sfill(win, s, y, UI_SB - 1, e - y, 1, UC_BLACK);
+    sfill(win, s, y, 0, e - y, 1, look->frame);
+    sfill(win, s, y, UI_SB - 1, e - y, 1, look->frame);
     if (t > y)
         sfill(win, s, y, 1, t - y, UI_SB - 2, 0xE0E0E0);
     if (t + l < e)
         sfill(win, s, t + l, 1, e - t - l, UI_SB - 2, 0xE0E0E0);
     if (l) {
-        sfill(win, s, t, 1, l, UI_SB - 2, UC_FACE);
+        sfill(win, s, t, 1, l, UI_SB - 2, look->face);
         if (s->across)
             ui_box(win, s->x + t, s->y + 1, l, UI_SB - 2, 0);
         else
@@ -605,12 +605,12 @@ static void dots(uint8_t id, int x, int y, int w, int h)        /* Fokus */
     static const uint8_t a[40] = { [0 ... 39] = 0xAA };
     for (i = 0; w - i > 0; i += 320) {
         unsigned k = w - i > 320 ? 320 : (unsigned)(w - i);
-        dsp_mono(id, x + i, y, k, 1, a, 40, UC_BLACK, DC_NONE);
-        dsp_mono(id, x + i, y + h - 1, k, 1, a, 40, UC_BLACK, DC_NONE);
+        dsp_mono(id, x + i, y, k, 1, a, 40, look->text, DC_NONE);
+        dsp_mono(id, x + i, y + h - 1, k, 1, a, 40, look->text, DC_NONE);
     }
     for (i = 0; i < h; i += 2) {
-        dsp_fill(id, x, y + i, 1, 1, UC_BLACK);
-        dsp_fill(id, x + w - 1, y + i, 1, 1, UC_BLACK);
+        dsp_fill(id, x, y + i, 1, 1, look->text);
+        dsp_fill(id, x + w - 1, y + i, 1, 1, look->text);
     }
 }
 
@@ -624,7 +624,7 @@ static int part_width(const char *s, int n)
 static void edit_paint(struct dialog *d, struct ui_ctl *c, int on)
 {
     int x = c->x + 5, room = c->w - 10, at = part_width(c->text, c->caret), w;
-    uint32_t bg = c->flags & (UF_FIXED | UF_GRAY) ? UC_FACE : UC_WHITE;
+    uint32_t bg = c->flags & (UF_FIXED | UF_GRAY) ? look->face : look->window;
     if (at - c->top > room - 2)         /* Schreibmarke im Bild halten */
         c->top = at - room + 2;
     if (at < c->top)
@@ -633,13 +633,13 @@ static void edit_paint(struct dialog *d, struct ui_ctl *c, int on)
     dsp_clip(d->u.id, x, c->y + 2, (unsigned)room, (unsigned)c->h - 4);
     w = dsp_width(c->text, DF_UI);
     if (on && c->all && w) {
-        dsp_fill(d->u.id, x - c->top, c->y + 3, (unsigned)w, (unsigned)c->h - 6, look->on);
-        dsp_label(d->u.id, x - c->top, c->y + 4, c->text, UC_WHITE, DC_NONE, DF_UI);
+        dsp_fill(d->u.id, x - c->top, c->y + 3, (unsigned)w, (unsigned)c->h - 6, look->pick);
+        dsp_label(d->u.id, x - c->top, c->y + 4, c->text, look->pick_text, DC_NONE, DF_UI);
     } else
         dsp_label(d->u.id, x - c->top, c->y + 4, c->text,
-                  c->flags & UF_GRAY ? UC_DARK : UC_BLACK, DC_NONE, DF_UI);
+                  c->flags & UF_GRAY ? look->gray : look->text, DC_NONE, DF_UI);
     if (on && !c->all)
-        dsp_fill(d->u.id, x - c->top + at, c->y + 4, 1, (unsigned)c->h - 8, UC_BLACK);
+        dsp_fill(d->u.id, x - c->top + at, c->y + 4, 1, (unsigned)c->h - 8, look->text);
     dsp_clip(d->u.id, 0, 0, 0, 0);
 }
 static void list_rows(struct dialog *d, struct ui_ctl *c, int on)
@@ -652,11 +652,11 @@ static void list_rows(struct dialog *d, struct ui_ctl *c, int on)
         if (h <= 0)
             break;
         dsp_fill(d->u.id, c->x + 2, y, (unsigned)w, (unsigned)h,
-                 sel && i < r ? look->on : UC_WHITE);
+                 sel && i < r ? look->pick : look->window);
         if (i == r || k >= (int)c->n)
             continue;
         ui_fit(t, c->row((unsigned)k), w - 8, DF_UI);
-        dsp_label(d->u.id, c->x + 6, y, t, sel ? UC_WHITE : UC_BLACK, DC_NONE, DF_UI);
+        dsp_label(d->u.id, c->x + 6, y, t, sel ? look->pick_text : look->text, DC_NONE, DF_UI);
         if (sel && on)
             dots(d->u.id, c->x + 2, y, w, 16);
     }
@@ -665,7 +665,7 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
 {
     uint8_t id = d->u.id;
     int on = d->active && d->focus == (int)(c - d->c), x = c->x, y = c->y, w, down;
-    uint32_t fg = c->flags & UF_GRAY ? UC_DARK : UC_BLACK;
+    uint32_t fg = c->flags & UF_GRAY ? look->gray : look->face_text;
     static const uint8_t tick[8] = { 0x00, 0x02, 0x06, 0x8C, 0xD8, 0x70, 0x20, 0 },
         ring[24] = { 0x0F, 0x00, 0x30, 0xC0, 0x40, 0x20, 0x40, 0x20, 0x80, 0x10,
                      0x80, 0x10, 0x80, 0x10, 0x80, 0x10, 0x40, 0x20, 0x40, 0x20,
@@ -677,7 +677,7 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
     switch (c->type) {
     case UT_LABEL: {                    /* mehrzeilig mit \n */
         const char *s = c->text;
-        dsp_fill(id, x, y, (unsigned)c->w, (unsigned)c->h, UC_FACE);
+        dsp_fill(id, x, y, (unsigned)c->w, (unsigned)c->h, look->face);
         while (*s) {
             char b[128];
             unsigned n = 0;
@@ -692,19 +692,19 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
     }
     case UT_BUTTON:
         down = d->down == (int)(c - d->c);
-        ui_edge(id, x, y, c->w, c->h, UC_BLACK);
+        ui_edge(id, x, y, c->w, c->h, look->frame);
         if (look->nt)                   /* runde Ecken */
             for (w = 0; w < 4; w++)
                 dsp_fill(id, x + (w & 1 ? c->w - 1 : 0), y + (w & 2 ? c->h - 1 : 0), 1, 1,
-                         UC_FACE);
+                         look->face);
         if (c->flags & UF_DEFAULT)
-            ui_edge(id, x + 1, y + 1, c->w - 2, c->h - 2, UC_BLACK);
+            ui_edge(id, x + 1, y + 1, c->w - 2, c->h - 2, look->frame);
         w = c->flags & UF_DEFAULT ? 2 : 1;
         dsp_fill(id, x + w, y + w, (unsigned)(c->w - 2 * w), (unsigned)(c->h - 2 * w),
-                 UC_FACE);
+                 look->face);
         if (down) {
-            dsp_fill(id, x + w, y + w, (unsigned)(c->w - 2 * w), 1, UC_DARK);
-            dsp_fill(id, x + w, y + w, 1, (unsigned)(c->h - 2 * w), UC_DARK);
+            dsp_fill(id, x + w, y + w, (unsigned)(c->w - 2 * w), 1, look->shadow);
+            dsp_fill(id, x + w, y + w, 1, (unsigned)(c->h - 2 * w), look->shadow);
         } else
             ui_box(id, x + w, y + w, c->w - 2 * w, c->h - 2 * w, 0);
         w = amp_width(c->text);
@@ -715,16 +715,16 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
         break;
     case UT_CHECK:
     case UT_RADIO:                      /* der Fokus ragt eine Zeile hinaus */
-        dsp_fill(id, x, y - 1, (unsigned)c->w, (unsigned)c->h + 1, UC_FACE);
+        dsp_fill(id, x, y - 1, (unsigned)c->w, (unsigned)c->h + 1, look->face);
         if (c->type == UT_CHECK) {
-            dsp_fill(id, x, y + 1, 13, 13, UC_WHITE);
-            ui_edge(id, x, y + 1, 13, 13, UC_BLACK);
+            dsp_fill(id, x, y + 1, 13, 13, look->window);
+            ui_edge(id, x, y + 1, 13, 13, look->text);
             if (c->value && look->nt)
                 dsp_mono(id, x + 1, y + 2, 11, 11, cross, 2, fg, DC_NONE);
             else if (c->value)
                 dsp_mono(id, x + 3, y + 4, 8, 8, tick, 1, fg, DC_NONE);
         } else {
-            dsp_mono(id, x, y + 1, 12, 12, ring, 2, UC_BLACK, DC_NONE);
+            dsp_mono(id, x, y + 1, 12, 12, ring, 2, look->text, DC_NONE);
             if (c->value)
                 dsp_mono(id, x + 3, y + 4, 6, 6, dot, 1, fg, DC_NONE);
         }
@@ -744,14 +744,14 @@ static void ctl_paint(struct dialog *d, struct ui_ctl *c)
         break;
     }
     case UT_ICON:
-        dsp_fill(id, x, y, 32, 32, UC_FACE);
+        dsp_fill(id, x, y, 32, 32, look->face);
         if (c->sym)
             dsp_icon(id, x, y, c->sym);
         break;
     case UT_GROUP:
-        ui_edge(id, x + 1, y + 8, c->w - 1, c->h - 8, UC_WHITE);
-        ui_edge(id, x, y + 7, c->w - 1, c->h - 8, UC_DARK);
-        dsp_fill(id, x + 7, y, (unsigned)amp_width(c->text) + 6, 15, UC_FACE);
+        ui_edge(id, x + 1, y + 8, c->w - 1, c->h - 8, look->light);
+        ui_edge(id, x, y + 7, c->w - 1, c->h - 8, look->shadow);
+        dsp_fill(id, x + 7, y, (unsigned)amp_width(c->text) + 6, 15, look->face);
         ui_amp(id, x + 10, y, c->text, fg);
     }
 }
@@ -1098,7 +1098,7 @@ int ui_dialog(struct ui_win *owner, const char *title, int w, int h,
     d.outer = top;
     top = &d;
     held = 0;
-    ui_open(&d.u, UC_FACE, DW_MODAL, title, 0, 0, owner);
+    ui_open(&d.u, DC_ROLE + 15, DW_MODAL, title, 0, 0, owner);
     while (!d.result) {
         ui_next(&e, NK_FOREVER);
         if (e.type == DE_CLOSE && e.win != d.u.id)

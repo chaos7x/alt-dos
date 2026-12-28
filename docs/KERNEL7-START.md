@@ -1258,6 +1258,51 @@ und 100 Absatzformate haben (wie in der 6.x). Keine USB-Adapter für COM5 aufwä
 keine PCI-Karten mit seriellen Anschlüssen. Ob ein Anschluss mit einem Modem an echter
 Hardware geht, ist nicht geprüft.
 
+## Systemsteuerung und Bildschirmschoner
+
+28.12.2026: `CONTROL.EXE`, `CTLDESK.EXE` (Desktop und Schriftarten) und `ATSAVER.SCR` der
+6.x aus denselben Quellen (`apps/task_control.c`, `task_ctldesk.c`, `ctl_*.c`,
+`task_atsaver.c`). Aufruf über „Systemsteuerung“ in der Hauptgruppe.
+
+| Seite | |
+|---|---|
+| Farben | Schemata und eigene Farben, gelten sofort in allen offenen Programmen |
+| Maus | Doppelklick, Geschwindigkeit, Tasten tauschen |
+| Tastatur | Verzögerung und Wiederholrate, an PS/2 und USB |
+| Datum/Uhrzeit, Ländereinstellungen | Uhr des Rechners, `COUNTRY=` in der CONFIG.SYS |
+| Schriftarten | TrueType-Dateien ansehen, dazulegen, entfernen |
+| Desktop | Muster, Hintergrundbild, Bildschirmschoner mit Kennwort |
+| Anschlüsse | COM1 bis COM4 |
+
+- **Gemerkt** wird alles in `C:\DOS\WIN.INI` und `SYSTEM.INI` mit den Schlüsseln der 6.x
+  (`[colors]`, `[windows]`, `[desktop]`, `[boot] SCRNSAVE.EXE`). Der Dienst liest sie beim
+  Start (`display/setup.c`).
+- **Der Dienst bleibt neutral:** Er hat einen Satz Einstellungen (`struct dm_set`), den
+  jedes Programm fragen und setzen kann (`DM_ASK`, `DM_SET`). Geänderte Farben und die
+  Doppelklickzeit gehen an alle Programme (`DE_COLOR`, `DE_CLICKS`). Ein Fenster, dessen
+  Grund eine Farbe des Aussehens ist, nennt nur ihre Nummer (`DC_ROLE`).
+- **Bildschirmschoner** ist ein gewöhnliches Programm, das der Dienst nach der eingestellten
+  Zeit ohne Eingabe startet. Sein Fenster (`DW_SCREEN`) liegt vor allen anderen. Endung
+  `.SCR`, eigene lassen sich dazulegen.
+- **Hintergrundbild** (`display/wall.c`): Die Datei wird beim Zeichnen Zeile für Zeile
+  gelesen und steht nie als Ganzes im Speicher.
+- **Tastenwiederholung** stellt der Kernel ein (`NK_KEYRATE`, Zählung wie Tastaturbefehl
+  F3h). Eine USB-Tastatur wiederholt nicht selbst, das macht dort der Treiber.
+- **Zeitgeber:** `GuiGetMessage` sieht vor jedem fälligen Zeitgeber nach Eingaben. Vorher
+  bekam ein Programm, das länger zeichnet als sein Takt, keine Taste mehr; in 86Box ließ
+  sich der Schoner auf dem 486 so nicht beenden. QEMU zeigt das nicht.
+
+| Speicher (KB), Code und Daten | |
+|---|---|
+| Systemsteuerung | 156 |
+| Desktop, Schriftarten | 164 bis 176 |
+| Dienst (vorher 68 bis 72) | 80 bis 84 |
+
+**Grenzen:** Die Seiten Anzeige, Klang, Drucker, Cursor, System, Netzwerk, Konsole, Dienste,
+Geräte und MIDI der 6.x fehlen, ebenso Module (`.CPL`); im Desktop der Abstand der Symbole
+und das Raster. Hintergrundbilder nur als ungepacktes BMP mit 1, 4, 8 oder 24 Bit. Das Kennwort
+des Schoners schützt nur die Oberfläche: Mit `Alt+Esc` kommt man in die Textsitzungen.
+
 ## Fenster für Programme der FAPI32
 
 `kernel7/gui/` (27.12.2026) gibt Programmen der 7.x dieselben Aufrufe `Gui...` wie die
@@ -1779,9 +1824,18 @@ mit gestörten Blöcken in beide Richtungen, XOFF) und einen Telnet-Server;
 4 MB, 32 MB, UEFI. 86Box: 486SP3C mit 4 MB und P3B-F, Tippen, Schriften, Text und
 XMODEM über COM1. Ein Zufallslauf je Programm blieb ohne Absturz.
 
+**Systemsteuerung** (28.12.2026): `ctltest.py` startet mit einer fertigen WIN.INI (Farben,
+Muster, Bild, Schoner mit Kennwort) und sieht nach, ob alles gilt, öffnet dann alle acht
+Seiten, ändert Farben, Muster, Bild, Schriften, Maus, Tastatur, Uhr und Land und vergleicht
+Bildschirm und Dateien. QEMU: 486 mit 4 MB, 32 MB, UEFI, mit PS/2-,
+USB-Maus und Tablett. 86Box: 486SP3C mit Millennium und P3B-F mit Millennium II:
+Wiederholrate, Zeigergeschwindigkeit, Muster, Schoner. Nicht geprüft: echte Hardware.
+Dabei gefunden: Der Prüfkern ohne Plattentreiber (`TEST=PROC`) stürzte etwa einmal in
+40 Läufen ab, weil ein Zufallsaufruf eine nie angelegte Sperre traf (`MUTEX_INIT`); der
+ausgelieferte Kernel legt sie beim Start an. Danach 100 Läufe ohne Fehler.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (Systemsteuerung, Klang,
-   Bildschirmschoner), Hilfe, Drucken.
+1. Weitere Programme der Oberfläche der 6.x (Klang, SYSINFO), Hilfe, Drucken.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

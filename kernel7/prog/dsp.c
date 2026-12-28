@@ -6,7 +6,18 @@
 
 int32_t dsp_in;
 static const struct look looks[NLOOK] = LOOK_TABLE;
+static struct look mine;                /* mit den einzeln geaenderten Farben */
+static uint32_t own_color[NCOLOR], style;
 const struct look *look = looks;
+unsigned dsp_click = 400;
+static void mix(void)
+{
+    unsigned i;
+    memcpy(&mine, &looks[style], sizeof mine);
+    for (i = 0; i < NCOLOR; i++)
+        if (own_color[i] != DC_NONE)
+            mine.color[i] = own_color[i];
+}
 static int32_t out;
 static uint8_t buf[4096];
 static uint32_t used;
@@ -36,6 +47,11 @@ void dsp_start(void)
         nk_write(1, t, sizeof t - 1);
         nk_exit(1);
     }
+    for (style = 0; style < NCOLOR; style++)
+        own_color[style] = DC_NONE;
+    style = 0;
+    mix();
+    look = &mine;
     dsp_in = h[0];
     out = h[1];
 }
@@ -148,15 +164,16 @@ static int line_open(int32_t *h)
     struct de e;
     if (nk3(NK_CONNECT, DSP_PORT, sizeof DSP_PORT - 1, h))
         return 0;
-    if (all(h[0], &e, sizeof e))
-        return 1;
+    while (all(h[0], &e, sizeof e))     /* davor DE_COLOR und DE_CLICKS */
+        if (e.type == DE_SCREEN)
+            return 1;
     nk1(NK_CLOSE, h[0]);
     nk1(NK_CLOSE, h[1]);
     return 0;
 }
-static int ask(int32_t *h, uint32_t at, struct dm_data *d)
+static int ask(int32_t *h, uint8_t op, uint32_t at, struct dm_data *d)
 {
-    struct { struct dm m; uint32_t at; } q = { { sizeof q, DM_GET, 0 }, at };
+    struct { struct dm m; uint32_t at; } q = { { sizeof q, op, 0 }, at };
     return nk_write(h[1], &q, sizeof q) == sizeof q && all(h[0], d, sizeof *d);
 }
 int dsp_put_text(const char *s, uint32_t n)
@@ -178,7 +195,7 @@ int dsp_put_text(const char *s, uint32_t n)
         at += k;
     } while (at < n);
     /* die Antwort heisst: es ist angekommen */
-    if (at == n && ask(h, 0, &d) && all(h[0], c, d.n))
+    if (at == n && ask(h, DM_GET, 0, &d) && all(h[0], c, d.n))
         r = d.total == n;
     nk1(NK_CLOSE, h[0]);
     nk1(NK_CLOSE, h[1]);
@@ -192,7 +209,7 @@ uint32_t dsp_get_text(char *d, uint32_t max)
     char c[DM_PIECE];
     if (!line_open(h))
         return 0;
-    while (ask(h, at, &a) && a.n <= DM_PIECE && all(h[0], c, a.n)) {
+    while (ask(h, DM_GET, at, &a) && a.n <= DM_PIECE && all(h[0], c, a.n)) {
         if (at && a.count != count) {   /* gerade kam etwas Neues: von vorn */
             at = 0;
             continue;
@@ -297,6 +314,34 @@ void dsp_task(uint32_t key, uint32_t what)
     o[0] = key;
     o[1] = what;
 }
+int dsp_ask(struct dm_set *s)
+{
+    struct dm_data d;
+    int32_t h[2];
+    int ok;
+    if (!line_open(h))
+        return 0;
+    ok = ask(h, DM_ASK, 0, &d) && d.n == sizeof *s && all(h[0], s, sizeof *s);
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return ok;
+}
+/* Ueber eine eigene Leitung und mit Antwort: wer danach fragt, sieht es schon */
+void dsp_set(const struct dm_set *s)
+{
+    struct { struct dm m; struct dm_set s; } q = { { sizeof q, DM_SET, 0 }, *s };
+    struct dm_set now;
+    struct dm_data d;
+    int32_t h[2];
+    if (!line_open(h))
+        return;
+    if (nk_write(h[1], &q, sizeof q) == sizeof q && ask(h, DM_ASK, 0, &d) &&
+        d.n == sizeof now)
+        all(h[0], &now, sizeof now);
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+}
+const struct look *dsp_plain(void) { return &looks[style]; }
 void dsp_place(uint8_t win, int x, int y, unsigned w, unsigned h)
 {
     struct dm_clip *o = rec(DM_PLACE, win, sizeof *o);
@@ -426,7 +471,18 @@ again:
         dsp_flush();
         goto again;
     }
-    if ((e->type == DE_SCREEN || e->type == DE_LOOK) && (uint16_t)e->x < NLOOK)
-        look = &looks[e->x];
+    if (e->type == DE_COLOR) {          /* DE_LOOK folgt */
+        if (e->win < NCOLOR)
+            own_color[e->win] = e->w | (uint32_t)e->h << 16;
+        goto again;
+    }
+    if (e->type == DE_CLICKS) {
+        dsp_click = e->w;
+        goto again;
+    }
+    if ((e->type == DE_SCREEN || e->type == DE_LOOK) && (uint16_t)e->x < NLOOK) {
+        style = (uint16_t)e->x;
+        mix();
+    }
     return 1;
 }

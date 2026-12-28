@@ -187,4 +187,6 @@ unsigned KbdShift(void)                 /* Bits wie KBDSHIFT_* */
     return i.mods;
 }
 
+unsigned KbdRate(unsigned v) { return (unsigned)nk1(NK_KEYRATE, v > 0x7F ? -1 : (int)v); }
+
 void puts(const char *s) { DosWrite(STDOUT, s, lib_len(s)); }

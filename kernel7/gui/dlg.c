@@ -5,10 +5,10 @@
 int dlg_unit(void)
 {
     static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-    static const struct look *was;
+    static int was = -1;
     static int w;
-    if (was != look) {
-        was = look;
+    if (was != look->bold) {
+        was = look->bold;
         w = (text_w(abc, 52, UF) / 26 + 1) / 2;
     }
     return w;

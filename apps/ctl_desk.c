@@ -33,7 +33,10 @@ static BYTE scr_art[NSCR];              /* Art in ATSAVER + 1, 0 = fremd  */
 static const char *const at_name[4] = { "Laufzeile", "Polygone", "Schwarzer Schirm",
                                         "Sternenfeld" };
 static const BYTE at_art[4] = { 3, 2, 0, 1 };
-static short scr_n, scr_cur, bl_ms, bl_on;
+static short scr_n, scr_cur;
+#ifndef FAPI32
+static short bl_ms, bl_on;
+#endif
 static BYTE wp_neu;
 
 static void pat_str(char *o)
@@ -110,6 +113,7 @@ static long desk_must(HWND h, WORD m, WORD wp, DWORD lp)
     GuiEndPaint(h, &ps);
     return 0;
 }
+#ifndef FAPI32                          /* 7.x: sie blinkt nicht          */
 /* Schreibmarke im Takt der Blinkrate */
 static long desk_blink(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -126,12 +130,16 @@ static long desk_blink(HWND h, WORD m, WORD wp, DWORD lp)
     GuiEndPaint(h, &ps);
     return 0;
 }
+#endif
 
 /* Groesse des Bildes: was es im Speicher der Oberflaeche kostet */
 static void wall_info(HWND h)
 {
-    static BYTE b[30];
-    WORD f, w, ht, bp = (WORD)GuiGetDeviceCaps(0, 12) * (WORD)GuiGetDeviceCaps(0, 14);
+    static BYTE b[36];
+    WORD f, w, ht;
+#ifndef FAPI32
+    WORD bp = (WORD)GuiGetDeviceCaps(0, 12) * (WORD)GuiGetDeviceCaps(0, 14);
+#endif
     char *p;
     tmp[0] = 0;
     if (dp_wall[0]) {
@@ -150,15 +158,24 @@ static void wall_info(HWND h)
         else {
             if (DosRead(f, b, 26) != 26 || b[0] != 'B' || b[1] != 'M')
                 scpy(tmp, "Kein Windows-Bild (BMP).", 40);
+#ifdef FAPI32                           /* der Dienst packt nicht aus     */
+            else if (b[14] < 40 || DosRead(f, b + 26, 8) != 8 || b[30] || b[28] == 16 ||
+                     b[28] > 24)
+                scpy(tmp, "Diese Art von Bild geht nicht.", 40);
+#endif
             else {
-                w = *(WORD *)(b + 18);
-                ht = b[14] == 12 ? *(WORD *)(b + 20) : *(WORD *)(b + 22);
+                w = *(unsigned short *)(b + 18);
+                ht = b[14] == 12 ? *(unsigned short *)(b + 20) : *(unsigned short *)(b + 22);
                 p = num(tmp, w);
                 scpy(p, " x ", 4);
                 p = num(p + 3, ht);
+#ifdef FAPI32                           /* kostet nichts, bleibt auf der Platte */
+                scpy(p, " Punkte", 8);
+#else
                 scpy(p, ", belegt ", 12);
                 p = num(p + 9, (WORD)((mulw((w * bp + 7) >> 3, ht) + 1023) >> 10));
                 scpy(p, " KB", 4);
+#endif
             }
             DosClose(f);
         }
@@ -272,7 +289,7 @@ static long d_pw(HWND h, WORD m, WORD wp, DWORD lp)
 {
     static char p[PW_MAX + 1], q[PW_MAX + 1], hx[84];
     static BYTE salt[8], sum[32];
-    static WORD now[4];
+    static unsigned short now[4];
     short i;
     (void)lp;
     if (m == WM_INITDIALOG) {
@@ -308,7 +325,7 @@ static long d_pw(HWND h, WORD m, WORD wp, DWORD lp)
             GuiGetCursorPos(&c);
             DosGetDateTime(now);
             for (i = 0; i < 4; i++)
-                *(WORD *)(salt + i * 2) = now[i] ^ (WORD)(i & 1 ? c.x : c.y) << 5;
+                *(unsigned short *)(salt + i * 2) = now[i] ^ (WORD)(i & 1 ? c.x : c.y) << 5;
             pw_hash(salt, p, sum);
             pw_hex(hx, salt, 8);
             pw_hex(hx + 16, sum, 32);
@@ -356,18 +373,23 @@ static void feld(HWND h, short id, WORD v)
     num(tmp, v);
     GuiSetDlgItemText(h, id, tmp);
 }
+#ifndef FAPI32
 static short o_cool, o_full, o_wrap, o_grid, o_ic, o_bw;    /* vorher     */
 static void set_sp(WORD act, short v, short old)
 {
     if (v != old)
         GuiSysParam(act, v, 0, 0, 1);
 }
+#endif
 
 static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
 {
     static char keys[1024];
     WORD o;
-    short i, k, g, c;
+    short i, k, c;
+#ifndef FAPI32
+    short g;
+#endif
     switch (m) {
     case WM_INITDIALOG:
         center(h);
@@ -427,6 +449,7 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
         scr_en(h);
         GuiCheckDlgButton(h, 23, GuiGetProfileInt(pw_ini, pw_sec, "Schutz", 0) != 0);
         feld(h, 18, (GuiGetProfileInt("WIN.INI", "windows", "ScreenSaveTimeOut", 300) + 59) / 60);
+#ifndef FAPI32
         GuiCheckDlgButton(h, 30, o_cool);
         GuiCheckDlgButton(h, 31, o_full);
         GuiCheckDlgButton(h, 32, o_wrap);
@@ -435,10 +458,12 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
         feld(h, 35, o_ic);
         sb_init(h, 21, 0, 11, (1300 - bl_ms) / 100);
         GuiSetTimer(h, 1, bl_ms);
+#endif
         return 1;
     case WM_USER:                               /* Muster von Hand        */
         cb_set(h, 11, -1);
         return 1;
+#ifndef FAPI32
     case WM_TIMER:
         bl_on ^= 1;
         GuiInvalidateRect(GuiGetDlgItem(h, 22), 0, 0);
@@ -449,6 +474,7 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
             GuiSetTimer(h, 1, bl_ms);
         }
         return 1;
+#endif
     case WM_COMMAND:
         break;
     default:
@@ -497,6 +523,7 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
         k = 1;
         if (scr_cur > 0 && (k = zahl(h, 18, 1, 99, "Bitte 1 bis 99 Minuten angeben.")) < 0)
             return 1;
+#ifndef FAPI32
         i = zahl(h, 33, 1, 20, "Die Rahmenbreite geht von 1 bis 20 Punkten.");
         if (i < 0)
             return 1;
@@ -508,6 +535,7 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
         i = zahl(h, 35, 72, 512, "Der Abstand der Symbole geht von 72 bis 512 Punkten.");
         if (i < 0)
             return 1;
+#endif
         c = scr_cur > 0 && scr_art[scr_cur] && GuiIsDlgButtonChecked(h, 23);
         if (c && !pw_ok(0)) {                   /* Schutz ohne Kennwort   */
             a_pw(h);
@@ -523,6 +551,7 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
             }
         }
         wp_neu = GuiIsDlgButtonChecked(h, 14) != 0;
+#ifndef FAPI32
         set_sp(SPI_SETGRIDGRANULARITY, g, o_grid);
         set_sp(SPI_ICONHORIZONTALSPACING, i, o_ic);
         set_sp(SPI_SETFASTTASKSWITCH, GuiIsDlgButtonChecked(h, 30) != 0, o_cool);
@@ -533,6 +562,7 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
             GuiMessageBox(h, "Die Rahmenbreite gilt nach dem Neustart der Oberfl\xE4" "che.",
                           "Desktop", MB_OK | MB_ICONINFORMATION);
         }
+#endif
         /* weiter */
     case IDCANCEL:
         GuiKillTimer(h, 1);
@@ -542,29 +572,40 @@ static long d_desk(HWND h, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
+#ifdef FAPI32
+#define DESK_H  128
+#else
+#define DESK_H  218
+#endif
 static void a_desk(void)
 {
     struct dlgb d;
     static BYTE reg;
+#ifndef FAPI32
     WORD b = GuiGetProfileInt("WIN.INI", "windows", "CursorBlinkRate", 530);
     bl_ms = b < 200 ? 200 : b > 1300 ? 1300 : b;
+#endif
     GuiGetProfile("WIN.INI", "Desktop", "Pattern", "", tmp, 80);
     dp_on = (BYTE)pat_get(tmp);
     GuiGetProfile("WIN.INI", "Desktop", "Wallpaper", "", dp_wall, sizeof(dp_wall));
     if (dp_wall[0] == '(')
         dp_wall[0] = 0;
+#ifndef FAPI32
     o_cool = GuiGetProfileInt("WIN.INI", "windows", "CoolSwitch", 1) != 0;
     o_full = GuiGetProfileInt("WIN.INI", "Desktop", "DragFullWindows", 0) != 0;
     o_wrap = GuiGetProfileInt("WIN.INI", "Desktop", "IconTitleWrap", 1) != 0;
     o_grid = GuiGetProfileInt("WIN.INI", "Desktop", "GridGranularity", 0);
     o_ic = GuiGetSystemMetrics(SM_CXICONSPACING);
     o_bw = GuiGetProfileInt("WIN.INI", "windows", "BorderWidth", 3);
+#endif
     if (!reg) {
         GuiRegisterClass("CpMuster", desk_must, 0, 0, 0, 0);
+#ifndef FAPI32
         GuiRegisterClass("CpBlink", desk_blink, 0, 0, 0, 0);
+#endif
         reg = 1;
     }
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 4, 4, 308, 218,
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 4, 4, 308, DESK_H,
              "Desktop");
 #define BOX(x, y, w, h, t) DlgItem(&d, x, y, w, h, 0xFFFF, BS_GROUPBOX, "BUTTON", t)
 #define CHK(x, y, w, id, t) \
@@ -593,6 +634,7 @@ static void a_desk(void)
     LBL(74, 87, 34, "Minuten");
     CHK(112, 85, 118, 23, "Kennwort beim &Beenden");
     PSH(236, 84, 62, 24, "Kennw&ort...");
+#ifndef FAPI32
     BOX(4, 104, 146, 60, "Fenster");
     CHK(10, 114, 136, 30, "Schnelle &Alt+Tab-Umschaltung");
     CHK(10, 128, 136, 31, "Fenster aus&gef\xFCllt ziehen");
@@ -610,7 +652,8 @@ static void a_desk(void)
     DlgItem(&d, 46, 177, 176, 10, 21, SBS_HORZ | WS_TABSTOP, "SCROLLBAR", "");
     LBL(228, 177, 34, "Schnell");
     DlgItem(&d, 276, 176, 12, 12, 22, 0, "CpBlink", "");
-    okcancel(&d, 198, 308);
+#endif
+    okcancel(&d, DESK_H - 20, 308);
     if (GuiDialogBox(tpl, d.n, 0, d_desk, 0) != IDOK)
         return;
     pat_str(line);
@@ -621,7 +664,9 @@ static void a_desk(void)
     GuiSysParam(SPI_SETDESKWALLPAPER, 0, dp_wall, slen(dp_wall) + 1, 3);
     GuiWriteProfile("SYSTEM.INI", "boot", "SCRNSAVE.EXE", scr_cur > 0 ? scr_file[scr_cur] : 0);
     GuiSysParam(SPI_SETSCREENSAVEACTIVE, scr_cur > 0, 0, 0, 1);
+#ifndef FAPI32
     win_int("CursorBlinkRate", bl_ms);
     GuiSetCaretBlinkTime(bl_ms);
+#endif
 }
 

@@ -8,6 +8,8 @@
  *                        Kennwort, Fenster, Symbole, Blinkrate (ctl_desk.c)
  *   CTLDESK SCHRIFTEN    Schriftarten mit Muster, TrueType (ctl_font.c)
  *   CTLDESK CURSOR       Mauszeiger (ctl_cur.c)
+ * In der 7.x (FAPI32) ohne Cursor und ohne das, was der Anzeigedienst nicht
+ * kennt (Raster, Rahmenbreite, Symbolabstand, Alt+Tab, Blinkrate).
  */
 #include "fapi.h"
 #include "atgui.h"
@@ -19,10 +21,15 @@ static struct fapi_dirent fe;
 
 #define CTL_OWN
 #include "ctl_util.c"
+#ifdef FAPI32
+int copy_file(const char *from, const char *to);        /* util.c */
+#endif
 #include "savepw.c"
 #include "ctl_font.c"
 #include "ctl_desk.c"
+#ifndef FAPI32                          /* 7.x: Zeiger noch fest          */
 #include "ctl_cur.c"
+#endif
 
 void main(void)
 {
@@ -38,8 +45,10 @@ void main(void)
         a++;
     if (upc(*a) == 'S')
         a_schr();
+#ifndef FAPI32
     else if (upc(*a) == 'C')
         a_cur();
+#endif
     else
         a_desk();
     GuiTerm();

@@ -11,10 +11,6 @@
 #define CAPH    19              /* Titel eines Fensters im Fenster */
 #define FRW     4               /* dessen Rahmen */
 
-#define C_FACE  0xC0C0C0
-#define C_WHITE 0xFFFFFF
-#define C_BLACK 0x000000
-#define C_DARK  0x808080
 
 struct rc { int x0, y0, x1, y1; };      /* x1, y1 gehoeren nicht mehr dazu */
 #define EMPTY(r) ((r).x0 >= (r).x1 || (r).y0 >= (r).y1)
@@ -178,7 +174,7 @@ uint32_t sysrgb(int i);
 #define UF      (look->bold ? DF_BOLD : DF_UI)
 
 /* Schriften aus \DOS\FONTS (font.c). Nur da, wenn das Programm GuiFontList oder
- * GuiChooseFont ruft. Nummer wie DF_*, ab FT: Platz << 2, 1 = unterstrichen, 2 =
+ * GuiChooseFont ruft (oder build.sh tt_use verlangt). Nummer wie DF_*, ab FT: Platz << 2, 1 = unterstrichen, 2 =
  * durchgestrichen; sie gilt bis zum naechsten tt_use */
 #define FT      16
 #define DF_OEM  15              /* DF_FIXED, Text in CP437 (OEM_FIXED_FONT) */

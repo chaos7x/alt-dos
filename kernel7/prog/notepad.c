@@ -216,8 +216,8 @@ static void run(int r, int a, int b)    /* Zellen a bis b - 1 */
             n++;
         }
         t[n] = 0;
-        dsp_text(ME, 4 + a * 8, UI_BAR + r * 16, t, sel ? look->on_text : UC_BLACK,
-                 sel ? look->on : UC_WHITE);
+        dsp_text(ME, 4 + a * 8, UI_BAR + r * 16, t, sel ? look->pick_text : look->text,
+                 sel ? look->pick : look->window);
         a += n;
     }
     dsp_clip(ME, 0, 0, 0, 0);
@@ -228,7 +228,7 @@ static void mark_off(void)              /* sie steht auf der Grenze zweier Zelle
     if (cur_x == NONE)
         return;
     if (!c)
-        dsp_fill(ME, 3, cur_y, 1, 16, UC_WHITE);
+        dsp_fill(ME, 3, cur_y, 1, 16, look->window);
     run((cur_y - UI_BAR) / 16, c ? c - 1 : 0, c + 1);
     cur_x = NONE;
 }
@@ -250,7 +250,7 @@ static void bars(int force)
     if (force || wh.pos != sh.pos || wh.max != sh.max)
         ui_scroll_paint(ME, &sh);
     if (force)
-        dsp_fill(ME, sv.x, sh.y, UI_SB, UI_SB, UC_FACE);
+        dsp_fill(ME, sv.x, sh.y, UI_SB, UI_SB, look->face);
     wv = sv;
     wh = sh;
 }
@@ -300,7 +300,7 @@ static void update(int quiet)
     if (y != NONE && active && x >= 0 && x < n && a == b) {
         cur_x = 3 + x * 8;
         cur_y = UI_BAR + y * 16;
-        dsp_fill(ME, cur_x, cur_y, 2, 16, UC_BLACK);
+        dsp_fill(ME, cur_x, cur_y, 2, 16, look->text);
     }
 }
 
@@ -1103,7 +1103,7 @@ void main(void)
     layout();
     menus();
     update(1);
-    ui_open(&me, UC_WHITE, DW_SIZEABLE, TITLE, 0, 0, 0);
+    ui_open(&me, DC_ROLE + 5, DW_SIZEABLE, TITLE, 0, 0, 0);
     if (*a)
         load(a);
     titled();

@@ -85,10 +85,15 @@ static void win_int(const char *key, WORD v)
 }
 
 /* a * b / c ohne Bibliothek (Ergebnis < 65536) und a * b als DWORD */
+#ifdef FAPI32
+static WORD muldiv(WORD a, WORD b, WORD c) { return a * b / c; }
+static DWORD mulw(WORD a, WORD b) { return a * b; }
+#else
 WORD muldiv(WORD a, WORD b, WORD c);
 #pragma aux muldiv = "mul dx" "div cx" parm [ax] [dx] [cx] value [ax] modify [dx];
 DWORD mulw(WORD a, WORD b);
 #pragma aux mulw = "mul dx" parm [ax] [dx] value [dx ax];
+#endif
 
 static void fill(HDC dc, short l, short t, short r, short b, DWORD c)
 {

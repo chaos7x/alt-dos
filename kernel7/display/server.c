@@ -24,17 +24,13 @@
 #define NTITLE  48
 #define BUFSIZE (4096 + DM_MAX + 8)
 
-#define C_FACE  0xC0C0C0
-#define C_LIGHT 0xFFFFFF
-#define C_DARK  0x808080
-#define C_BLACK 0x000000
-
 struct client {
     int32_t rd, wr;                     /* wr < 0: frei */
     uint32_t have;
     uint8_t *buf;                       /* BUFSIZE, bleibt fuer den naechsten */
     uint8_t slow;                       /* Pipe war voll: es fehlt noch etwas */
     uint8_t small;                      /* erstes Fenster als Symbol (DS_NEXT) */
+    uint8_t due;                        /* DE_COLOR und DE_CLICKS stehen aus */
     uint8_t asked;                      /* DE_PING: 1 geschickt, 2 passte nicht */
     uint32_t proc;                      /* Nummer des Programms */
     uint64_t since;                     /* seit wann gefragt */
@@ -74,11 +70,16 @@ static uint8_t shown;                   /* der Bildschirm gehoert uns */
 static struct client cli[NCLI];
 static struct win wins[NWIN], desk;     /* desk: alles, was uebrig bleibt */
 static struct win *focus;               /* bekommt die Tasten */
-static const struct look looks[NLOOK] = LOOK_TABLE, *look = looks;
+static const struct look looks[NLOOK] = LOOK_TABLE;
+static struct look mine;                /* looks[style] mit den Farben aus set */
+static const struct look *const look = &mine;
+static uint8_t style;
+static struct dm_set set;
 static struct client self = { .wr = -1, .rd = -1 };     /* fuer das Systemmenue */
 static void sys_draw(struct win *w);
 static struct client *ending;           /* hat DM_END geschickt */
 static uint8_t small_next;              /* DS_NEXT */
+static int quiet(void);
 static struct win *order[NWIN];         /* 0 = oben */
 static unsigned nwin;
 static uint32_t last_key;
@@ -215,6 +216,7 @@ static void forget(void)
         order[i]->known = 0;
     desk.known = 0;
 }
+#define BARE (DW_POPUP | DW_SCREEN)      /* ohne Rahmen */
 static int edge_in(const struct look *l, uint32_t flags)        /* Dicke des Rahmens */
 {
     return l->nt && !(flags & (DW_SIZEABLE | DW_MODAL)) ? 1 : EDGE;
@@ -225,7 +227,7 @@ static struct rect content(const struct win *w)
     int e = edge(w->flags);
     if (w->mini)
         return (struct rect){ 0, 0, 0, 0 };
-    if (w->flags & DW_POPUP)
+    if (w->flags & BARE)
         return w->f;
     return (struct rect){ (int16_t)(w->f.x0 + e), (int16_t)(w->f.y0 + e + BAR),
                           (int16_t)(w->f.x1 - e), (int16_t)(w->f.y1 - e) };
@@ -259,7 +261,7 @@ static void pointer_on(void)
     struct rect s = screen();
     uint8_t dark[19 * 2 + 8], light[19 * 2 + 8];
     int x, y;
-    if (drawn || card->cursor || !shown)
+    if (drawn || card->cursor || !shown || quiet())
         return;
     under_r = (struct rect){ (int16_t)px, (int16_t)py, (int16_t)(px + 12),
                              (int16_t)(py + 19) };
@@ -273,8 +275,8 @@ static void pointer_on(void)
                 (arrow[y][x] == 'X' ? dark : light)[y * 2 + (x >> 3)] |=
                     (uint8_t)(0x80 >> (x & 7));
     card->save(&under_r, under);
-    card->mono(px, py, dark, 2, C_BLACK, DC_NONE, &under_r);
-    card->mono(px, py, light, 2, C_LIGHT, DC_NONE, &under_r);
+    card->mono(px, py, dark, 2, 0, DC_NONE, &under_r);
+    card->mono(px, py, light, 2, 0xFFFFFF, DC_NONE, &under_r);
     drawn = 1;
 }
 static void pointer_load(void)
@@ -293,14 +295,14 @@ static void pointer_load(void)
                     b[y * 4 + (x >> 3)] |= (uint8_t)(0x80 >> (x & 7));
             }
     card->cursor(a, b);
-    card->curpos(px, py, 1);
+    card->curpos(px, py, !quiet());
 }
 static void pointer_to(int x, int y)
 {
     px = x < 0 ? 0 : x >= W ? W - 1 : x;
     py = y < 0 ? 0 : y >= H ? H - 1 : y;
     if (card->cursor)
-        card->curpos(px, py, 1);
+        card->curpos(px, py, !quiet());
     else if (drawn && (under_r.x0 != px || under_r.y0 != py))
         pointer_off();
 }
@@ -551,6 +553,34 @@ static void box(int x, int y, int b, int h, uint32_t c)
 }
 static const uint8_t pics[][8] = LOOK_PICS;
 
+/* der Grund hinter allem, in dem, was gerade zu zeichnen ist */
+static void desktop(void)
+{
+    struct rect s = screen();
+    uint32_t p = 0;
+    int y, i;
+    if (!shown || !cut(&lim, &s))
+        return;
+    for (i = 0; i < 8; i++)
+        p |= set.pattern[i];
+    fill(lim.x0, lim.y0, lim.x1 - lim.x0, lim.y1 - lim.y0, look->desk);
+    if (p) {
+        static uint8_t row[8 * STRIP + 8];
+        for (i = 0; i < 8 * STRIP; i++)
+            row[i] = set.pattern[i / STRIP];
+        for (y = lim.y0 & ~7; y < lim.y1; y += 8)
+            for (i = lim.x0 & ~7; i < lim.x1; i += 8 * STRIP)
+                mono(i, y, 8 * STRIP, 8, row, STRIP, look->text, DC_NONE);
+    }
+    if (set.wall)
+        for (y = lim.y0; y < lim.y1; y++) {
+            int x0 = lim.x0, x1 = lim.x1;
+            const uint32_t *q = wall_row(y, &x0, &x1);
+            if (q)
+                image(x0, y, x1 - x0, 1, q);
+        }
+}
+
 /* Rahmen und Titel */
 static void frame(struct win *w)
 {
@@ -560,21 +590,21 @@ static void frame(struct win *w)
     char t[NTITLE];
     unsigned i;
 
-    if (w->flags & DW_POPUP)
+    if (w->flags & BARE)
         return;
     if (w->mini) {
-        fill(x, y, b, h, look->desk);
+        desktop();
         if (w->has_icon)
             icon(x + (ICW - 32) / 2, y + 2, &w->icon);
         else {                          /* kleines Fenster */
-            fill(x + (ICW - 32) / 2, y + 5, 32, 26, C_BLACK);
+            fill(x + (ICW - 32) / 2, y + 5, 32, 26, look->frame);
             fill(x + (ICW - 30) / 2, y + 6, 30, 5, look->on);
-            fill(x + (ICW - 30) / 2, y + 12, 30, 18, C_LIGHT);
+            fill(x + (ICW - 30) / 2, y + 12, 30, 18, look->window);
         }
         label(w);
         return;
     }
-    box(x, y, b, h, C_BLACK);           /* aussen immer schwarz */
+    box(x, y, b, h, look->frame);           /* aussen immer schwarz */
     if (look->nt && w->flags & DW_MODAL) {      /* Dialog: in der Farbe des Titels */
         for (i = 1; i < EDGE; i++)
             box(x + (int)i, y + (int)i, b - 2 * (int)i, h - 2 * (int)i, c);
@@ -583,43 +613,43 @@ static void frame(struct win *w)
         k = EDGE + BAR - 1;             /* so weit reichen die Ecken */
         box(x + 1, y + 1, b - 2, h - 2, v);
         box(x + 2, y + 2, b - 4, h - 4, v);
-        box(x + 3, y + 3, b - 6, h - 6, C_BLACK);
+        box(x + 3, y + 3, b - 6, h - 6, look->frame);
         for (i = 0; i < 2; i++) {
             int u = i ? x + b - k - 1 : x + k, q = i ? y + h - k - 1 : y + k;
-            fill(u, y + 1, 1, 2, C_BLACK);
-            fill(u, y + h - 3, 1, 2, C_BLACK);
-            fill(x + 1, q, 2, 1, C_BLACK);
-            fill(x + b - 3, q, 2, 1, C_BLACK);
+            fill(u, y + 1, 1, 2, look->frame);
+            fill(u, y + h - 3, 1, 2, look->frame);
+            fill(x + 1, q, 2, 1, look->frame);
+            fill(x + b - 3, q, 2, 1, look->frame);
         }
     } else if (!look->nt) {             /* erhaben */
-        fill(x + 1, y + 1, b - 2, 1, C_LIGHT);
-        fill(x + 1, y + 1, 1, h - 2, C_LIGHT);
-        fill(x + 1, y + h - 2, b - 2, 1, C_DARK);
-        fill(x + b - 2, y + 1, 1, h - 2, C_DARK);
-        box(x + 2, y + 2, b - 4, h - 4, C_FACE);
-        box(x + 3, y + 3, b - 6, h - 6, C_FACE);
+        fill(x + 1, y + 1, b - 2, 1, look->light);
+        fill(x + 1, y + 1, 1, h - 2, look->light);
+        fill(x + 1, y + h - 2, b - 2, 1, look->shadow);
+        fill(x + b - 2, y + 1, 1, h - 2, look->shadow);
+        box(x + 2, y + 2, b - 4, h - 4, look->face);
+        box(x + 3, y + 3, b - 6, h - 6, look->face);
     }
 
     l = x + e;
     r = x + b - e;                      /* rechts die Knoepfe */
     fill(l, y + e, b - 2 * e, BAR - 1, c);
-    fill(l, y + e + BAR - 1, b - 2 * e, 1, C_BLACK);
+    fill(l, y + e + BAR - 1, b - 2 * e, 1, look->frame);
     if (look->nt) {                     /* links das Systemmenue */
-        fill(l, y + e, BAR - 2, BAR - 1, C_FACE);
-        fill(l + 4, y + e + 9, 13, 3, C_DARK);
-        fill(l + 3, y + e + 8, 13, 3, C_BLACK);
-        fill(l + 4, y + e + 9, 11, 1, C_LIGHT);
-        fill(l + BAR - 2, y + e, 1, BAR - 1, C_BLACK);
+        fill(l, y + e, BAR - 2, BAR - 1, look->face);
+        fill(l + 4, y + e + 9, 13, 3, look->shadow);
+        fill(l + 3, y + e + 8, 13, 3, look->face_text);
+        fill(l + 4, y + e + 9, 11, 1, look->light);
+        fill(l + BAR - 2, y + e, 1, BAR - 1, look->frame);
         l += BAR - 1;
     }
     for (i = 0; (k = button(w, i)) != 0; i++) {
         r -= BAR - 1;
-        fill(r, y + e, BAR - 1, BAR - 1, C_BLACK);
-        fill(r + 1, y + e, BAR - 2, BAR - 1, C_DARK);
-        fill(r + 1, y + e, BAR - 3, BAR - 2, C_LIGHT);
-        fill(r + 2, y + e + 1, BAR - 4, BAR - 3, C_FACE);
+        fill(r, y + e, BAR - 1, BAR - 1, look->frame);
+        fill(r + 1, y + e, BAR - 2, BAR - 1, look->shadow);
+        fill(r + 1, y + e, BAR - 3, BAR - 2, look->light);
+        fill(r + 2, y + e + 1, BAR - 4, BAR - 3, look->face);
         k = look->nt ? k == H_ZOOM && w->big ? LP_BACK : LP_NT + k - H_CLOSE : k - H_CLOSE;
-        mono(r + 6, y + e + 5, 8, 8, pics[k], 1, C_BLACK, DC_NONE);
+        mono(r + 6, y + e + 5, 8, 8, pics[k], 1, look->face_text, DC_NONE);
     }
     room = r - l - 12;
     for (i = 0; w->title[i]; i++) {
@@ -653,16 +683,40 @@ static int tell(struct win *w, uint8_t type, int x, int y, unsigned b,
     return 1;
 }
 
+/* was von der Vorgabe abweicht, oder alles */
+static unsigned changes(struct de *e, int all)
+{
+    unsigned i, n = 0;
+    for (i = 0; i < NCOLOR; i++)
+        if (all || set.color[i] != DC_NONE)
+            e[n++] = (struct de){ .type = DE_COLOR, .win = (uint8_t)i,
+                                  .w = (uint16_t)set.color[i],
+                                  .h = (uint16_t)(set.color[i] >> 16) };
+    e[n++] = (struct de){ .type = DE_CLICKS, .w = set.click_ms };
+    return n;
+}
 /* gesammelte Meldungen: neue Groesse, dann was neu zu zeichnen ist */
 static void report(void)
 {
     unsigned i;
-    for (i = 0; i < NCLI; i++)
-        cli[i].slow = 0;
+    for (i = 0; i < NCLI; i++) {
+        struct client *c = &cli[i];
+        c->slow = 0;
+        if (c->wr >= 0 && c->due) {
+            struct de e[NCOLOR + 1];
+            if (nk5(NK_WRITE, NK_U(c->wr), NK_U(e), changes(e, 1) * sizeof *e, NK_TRY,
+                    NK_TRY) == NK_E_FULL)
+                c->slow = 1;
+            else
+                c->due = 0;
+        }
+    }
     for (i = 0; i < nwin; i++) {
         struct win *w = order[i];
         struct rect c = content(w);
-        if (w->relook && tell(w, DE_LOOK, (int)(look - looks), 0, 0, 0, 0, 0))
+        if (w->c->due)
+            continue;                   /* erst die Farben */
+        if (w->relook && tell(w, DE_LOOK, style, 0, 0, 0, 0, 0))
             w->relook = 0;
         if (w->resize && !w->sizing && !w->mini &&
             tell(w, DE_SIZE, 0, 0, (unsigned)(c.x1 - c.x0),
@@ -718,7 +772,8 @@ static void damage(const struct rect *r)
             continue;
         into(w, &a);
         frame(w);
-        fill(c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0, w->ground);
+        fill(c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0,
+             w->ground & DC_ROLE ? look->color[w->ground & 0xFF] : w->ground);
         if (w->c == &self)
             sys_draw(w);
         for (k = 0; k < w->nvis; k++) {
@@ -728,7 +783,7 @@ static void damage(const struct rect *r)
         }
     }
     into(&desk, r);
-    fill(r->x0, r->y0, r->x1 - r->x0, r->y1 - r->y0, look->desk);
+    desktop();
 }
 static void repaint(void)
 {
@@ -784,6 +839,18 @@ static struct win *root(struct win *w)
         w = w->owner;
     return w;
 }
+static struct win *cover(void)          /* liegt vor allen (DW_SCREEN) */
+{
+    unsigned i;
+    for (i = 0; i < nwin; i++)
+        if (order[i]->flags & DW_SCREEN)
+            return order[i];
+    return 0;
+}
+static int quiet(void)                  /* kein Mauszeiger */
+{
+    return nwin && order[0]->flags & DW_SCREEN;
+}
 static struct win *modal(const struct win *w)   /* wer w sperrt */
 {
     unsigned i;
@@ -819,8 +886,10 @@ static void lift(struct win *w)
 /* nach vorn, mit allem, was dazugehoert */
 static void raise(struct win *w)
 {
-    struct win *m;
+    struct win *m = cover();
     w = root(w);
+    if (m && m != w)
+        return;
     if (w->mini) {
         struct rect cell = w->f;
         w->mini = 0;
@@ -847,7 +916,7 @@ static void lower(struct win *w)
 {
     struct rect was = w->f;
     unsigned i, k;
-    if (w->mini || w->owner || modal(w))
+    if (w->mini || w->owner || modal(w) || w->flags & DW_SCREEN)
         return;
     for (k = 0; ; k++) {                /* von links, dann die Reihe darueber */
         int in_row = (W - 8) / (ICW + 4) > 0 ? (W - 8) / (ICW + 4) : 1;
@@ -926,7 +995,7 @@ static void put_win(struct win *w, const struct dm_clip *o)
 {
     struct rect *f = w->mini ? &w->was : w->big ? &w->old : &w->f, n = *f;
     int e = edge(w->flags), b = n.x1 - n.x0, h = n.y1 - n.y0, x = n.x0, y = n.y0;
-    if (w->flags & DW_POPUP)
+    if (w->flags & BARE)
         return;
     if (o->w && o->h && o->w <= 4096 && o->h <= 4096) {
         b = o->w + 2 * e;
@@ -1044,7 +1113,7 @@ static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
     static unsigned step;
     struct win *w, *own = 0;
     int pop = o->flags & DW_POPUP, b = o->w, h = o->h, x, y;
-    unsigned i;
+    unsigned i, k;
 
     if (nwin == NWIN || !o->w || !o->h || o->w > 4096 || o->h > 4096)
         return 0;
@@ -1053,7 +1122,7 @@ static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
         if (!own)
             return 0;
     }
-    if (!pop) {
+    if (!(o->flags & BARE)) {
         b += 2 * edge(o->flags);
         h += 2 * edge(o->flags) + BAR;
     }
@@ -1065,6 +1134,12 @@ static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
         struct rect r = content(own);
         x += r.x0;
         y += r.y0;
+    } else if (o->flags & DW_SCREEN) {
+        if (own)
+            return 0;
+        x = y = 0;
+        b = W;
+        h = H;
     } else if (own) {                   /* Dialog: mitten darueber */
         x = (own->f.x0 + own->f.x1 - b) / 2;
         y = (own->f.y0 + own->f.y1 - h) / 2;
@@ -1083,7 +1158,9 @@ static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
     w->id = id;
     w->flags = (uint8_t)o->flags;
     w->owner = own;
-    w->ground = o->ground & 0xFFFFFF;
+    w->ground = o->ground & (DC_ROLE | 0xFFFFFF);
+    if (w->ground & DC_ROLE && (w->ground & 0xFFFFFF) >= NCOLOR)
+        w->ground = DC_ROLE;
     w->key = ++last_key;
     w->moved = 1;
     w->relook = !own;                   /* kann sich seit DE_SCREEN geaendert haben */
@@ -1095,10 +1172,15 @@ static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
         w->big = 1;
         w->resize = 1;
     }
+    if (w->flags & DW_SCREEN)
+        w->resize = 1;
     set_title(w, title);
-    for (i = nwin++; i; i--)
+    for (k = 0, i = 0; cover() && root(w) != cover() && i < nwin; i++)
+        if (root(order[i]) == cover())
+            k = i + 1;                  /* dahinter */
+    for (i = nwin++; i > k; i--)
         order[i] = order[i - 1];
-    order[0] = w;
+    order[k] = w;
     forget();
     if ((o->flags & DW_SYMBOL || c->small) && !own) {
         c->small = 0;
@@ -1222,20 +1304,29 @@ static void grow(struct rect *r, int e)
     r->x1 = (int16_t)(r->x1 + e);
     r->y1 = (int16_t)(r->y1 + e);
 }
+static void mix(void)                   /* mine aus Aussehen und Einstellungen */
+{
+    unsigned i;
+    memcpy(&mine, &looks[style], sizeof mine);
+    for (i = 0; i < NCOLOR; i++)
+        if (set.color[i] != DC_NONE)
+            mine.color[i] = set.color[i] & 0xFFFFFF;
+}
 static void restyle(uint32_t n)         /* die Inhalte bleiben, wo sie sind */
 {
-    const struct look *was = look;
+    const struct look *was = &looks[style];
     unsigned i;
-    if (n >= NLOOK || &looks[n] == look)
+    if (n >= NLOOK || n == style)
         return;
     if (sys)
         shut(sys);
-    look = &looks[n];
+    style = (uint8_t)n;
+    mix();
     for (i = 0; i < nwin; i++) {
         struct win *w = order[i];
         int e = edge(w->flags) - edge_in(was, w->flags);
         w->relook = w->moved = 1;
-        if (w->flags & DW_POPUP)
+        if (w->flags & BARE)
             continue;
         if (w->big) {
             grow(&w->old, e);
@@ -1247,6 +1338,57 @@ static void restyle(uint32_t n)         /* die Inhalte bleiben, wo sie sind */
     forget();
     if (shown)
         repaint();
+}
+static void wall(void)
+{
+    if (!set.wall)
+        wall_off();
+    else if (!wall_load(set.wallpaper, set.wall == 2))
+        set.wall = 0;
+}
+static int differ(const void *a, const void *b, unsigned n)
+{
+    const uint8_t *p = a, *q = b;
+    while (n && *p == *q)
+        n--, p++, q++;
+    return n != 0;
+}
+static int set_all(const struct dm_set *n)
+{
+    static struct dm_set was;
+    unsigned i;
+    int colors, paper;
+    if (n->saver[sizeof n->saver - 1] || n->wallpaper[sizeof n->wallpaper - 1])
+        return 0;
+    memcpy(&was, &set, sizeof was);
+    memcpy(&set, n, sizeof set);
+    if (set.click_ms < 100)
+        set.click_ms = 100;
+    colors = differ(was.color, set.color, sizeof set.color);
+    paper = set.wall != was.wall || differ(was.wallpaper, set.wallpaper, sizeof set.wallpaper);
+    if (paper)
+        wall();
+    for (i = 0; i < NCLI; i++)
+        cli[i].due |= colors || set.click_ms != was.click_ms;
+    if (colors) {
+        if (sys)
+            shut(sys);
+        mix();
+        for (i = 0; i < nwin; i++)
+            order[i]->relook = 1;
+        if (shown)
+            repaint();
+    } else if (shown && (paper || differ(was.pattern, set.pattern, 8))) {
+        struct rect s = screen();
+        for (i = 0; i < nwin; i++)      /* Symbole haben den Grund hinter sich */
+            if (order[i]->mini) {
+                into(order[i], &order[i]->f);
+                frame(order[i]);
+            }
+        into(&desk, &s);
+        desktop();
+    }
+    return 1;
 }
 
 static uint8_t *clip, *fresh;           /* gilt; kommt gerade */
@@ -1380,6 +1522,10 @@ static int order_one(struct client *c, const struct dm *m)
         c->asked = 0;
         return 1;
     }
+    if (m->op == DM_SET)
+        return n >= sizeof(struct dm_set) && set_all(b);
+    if (m->op == DM_ASK)
+        return n >= 4 && answer(c, *(const uint32_t *)b, &set, sizeof set, 0);
     if (m->op == DM_LOOK) {
         if (n < 4)
             return 0;
@@ -1549,8 +1695,8 @@ static void welcome(void)
 {
     int32_t h[2], m, who;
     struct client *c;
-    struct de e = { .type = DE_SCREEN, .x = (int16_t)(look - looks), .w = (uint16_t)W,
-                    .h = (uint16_t)H };
+    struct de e[NCOLOR + 2];
+    unsigned n;
     who = nk2(NK_ACCEPT, port, h);
     if (who < 0)
         return;
@@ -1573,7 +1719,10 @@ static void welcome(void)
     c->small = small_next;
     small_next = 0;
     had = 1;
-    nk5(NK_WRITE, NK_U(c->wr), NK_U(&e), sizeof e, NK_TRY, NK_TRY);
+    c->due = 0;
+    n = changes(e, 0);
+    e[n++] = (struct de){ .type = DE_SCREEN, .x = style, .w = (uint16_t)W, .h = (uint16_t)H };
+    nk5(NK_WRITE, NK_U(c->wr), NK_U(e), n * sizeof *e, NK_TRY, NK_TRY);
 }
 
 /* --- Eingaben --------------------------------------------------------------- */
@@ -1581,6 +1730,7 @@ static void welcome(void)
 static uint8_t held, buttons, tabs;
 static uint8_t edges;                   /* H_SIZE: 1 links 2 oben 4 rechts 8 unten */
 static int gx, gy;                      /* wo die Maus es haelt */
+static uint64_t last_in;                /* letzte Eingabe */
 static uint64_t click;                  /* letzter Druck auf den Titel */
 
 static int part(struct win *w, int x, int y)
@@ -1639,13 +1789,13 @@ static int sys_y(int i) { return 2 + i * SROW - (i > S_LINE ? SROW - 8 : 0); }
 static void sys_row(struct win *w, int i)
 {
     int x = w->f.x0, y = w->f.y0 + sys_y(i), on = i == sys_sel, k, at = 22;
-    uint32_t c = !sys_can(w->owner, i) ? C_DARK : on ? look->on_text : C_BLACK;
+    uint32_t c = !sys_can(w->owner, i) ? look->gray : on ? look->on_text : look->menu_text;
     const char *s = sys_t[i];
     if (!s) {
-        fill(x, y + 4, SW, 1, C_BLACK);
+        fill(x, y + 4, SW, 1, look->frame);
         return;
     }
-    fill(x + 1, y, SW - 2, SROW, on ? look->on : C_LIGHT);
+    fill(x + 1, y, SW - 2, SROW, on ? look->on : look->menu);
     ui_text(x + at, y + 2, s, c, DC_NONE, look->bold);
     for (k = 0; k < sys_u[i]; k++)
         at += ui_width[look->bold][(uint8_t)s[k]];
@@ -1656,7 +1806,7 @@ static void sys_row(struct win *w, int i)
 static void sys_draw(struct win *w)
 {
     int i;
-    box(w->f.x0, w->f.y0, w->f.x1 - w->f.x0, w->f.y1 - w->f.y0, C_BLACK);
+    box(w->f.x0, w->f.y0, w->f.x1 - w->f.x0, w->f.y1 - w->f.y0, look->frame);
     for (i = 0; i < S_N; i++)
         sys_row(w, i);
 }
@@ -1701,7 +1851,7 @@ static void sys_open(struct win *w, int keys)
     m->c = &self;
     m->flags = DW_POPUP;
     m->owner = w;
-    m->ground = C_LIGHT;
+    m->ground = DC_ROLE + 4;
     m->f = (struct rect){ (int16_t)x, (int16_t)y, (int16_t)(x + SW), (int16_t)(y + h) };
     for (i = nwin++; i; i--)
         order[i] = order[i - 1];
@@ -1841,6 +1991,10 @@ static void press(int down, uint8_t which)
         held = H_INSIDE;
         return;
     }
+    if (w->flags & DW_SCREEN && !modal(w)) {
+        held = H_INSIDE;
+        return;
+    }
     if (modal(w)) {                     /* gesperrt: der Dialog kommt vor */
         raise(w);
         return;
@@ -1853,7 +2007,7 @@ static void press(int down, uint8_t which)
         t = now_us();
         gx = px - w->f.x0;
         gy = py - w->f.y0;
-        if (w == last && t - click < 400000) {
+        if (w == last && t - click < set.click_ms * 1000U) {
             if (held == H_MENU)         /* wie bei Windows: schliessen */
                 tell(w, DE_CLOSE, 0, 0, 0, 0, 0, 0);
             else if (w->mini)
@@ -1892,15 +2046,22 @@ static void pull(void)                  /* Rand folgt der Maus */
     size(drag, &f);
 }
 
+static int faster(int v)
+{
+    int n = v < 0 ? -v : v;
+    return !set.speed || n <= set.near ? v : set.speed == 2 && n > set.far ? 4 * v : 2 * v;
+}
 static void mouse(const struct nk_input *e)
 {
-    uint8_t now = e->m.buttons, diff = now ^ buttons;
+    uint8_t b = e->m.buttons,
+            now = set.swap ? (uint8_t)((b & 4) | (b & 1) << 1 | (b >> 1 & 1)) : b,
+            diff = now ^ buttons;
     struct win *w = 0;
 
     if (e->type == NKIN_AT)
         pointer_to((e->m.x * W) >> 15, (e->m.y * H) >> 15);
     else
-        pointer_to(px + e->m.x, py + e->m.y);
+        pointer_to(px + faster(e->m.x), py + faster(e->m.y));
     if (!buttons && now)
         press(1, now);
     if (sys && (now || inside(&sys->f, px, py)))
@@ -1952,6 +2113,14 @@ static void key(const struct nk_input *e)
     uint8_t code = e->k.code & 0x7F;
     if (!(e->mods & NKM_ALT))
         tabs = 0;
+    if (code == 0x01 && e->mods & (NKM_ALT | NKM_CTRL))
+        return;                         /* Sitzungen und Task-Manager: nahm der Kernel */
+    if (cover()) {                      /* nur er und seine Dialoge */
+        if (focus && !(e->mods & NKM_ALT && code == 0x0F))
+            tell(focus, DE_KEY, 0, 0, e->k.key, e->k.code | (e->k.up ? 0x100U : 0), e->mods,
+                 buttons);
+        return;
+    }
     if (e->mods & NKM_ALT && code == 0x0F) {
         if (sys)
             shut(sys);
@@ -1987,7 +2156,8 @@ static void input(void)
 {
     struct nk_input e[32];
     int32_t n, i;
-    while ((n = nk5(NK_READ, NK_U(dsp), NK_U(e), sizeof e, NK_POS, NK_POS)) > 0)
+    while ((n = nk5(NK_READ, NK_U(dsp), NK_U(e), sizeof e, NK_POS, NK_POS)) > 0) {
+        last_in = now_us();
         for (i = 0; i < n / (int32_t)sizeof *e; i++)
             switch (e[i].type) {
             case NKIN_SHOW:
@@ -2014,6 +2184,7 @@ static void input(void)
             default:
                 mouse(&e[i]);
             }
+    }
 }
 
 /* --- Start und Ende --------------------------------------------------------- */
@@ -2022,7 +2193,7 @@ static const char *env;
 static uint32_t env_len;
 
 /* Programm wie in der Befehlszeile: ohne Pfad aus C:\DOS */
-static void launch(const char *s, unsigned all)
+static int32_t launch(const char *s, unsigned all)
 {
     struct nk_start p;
     char b[128];
@@ -2054,11 +2225,12 @@ static void launch(const char *s, unsigned all)
     p.env_len = env_len;
     kid[nkid] = nk1(NK_PROC_START, &p);
     if (kid[nkid] >= 0)
-        nkid++;
+        return kid[nkid++];
     else {
         say(b);
         say(": startet nicht\n");
     }
+    return -1;
 }
 
 static unsigned number(const char **s)
@@ -2101,17 +2273,49 @@ static int begin(int w, int h, int bits)
     return 0;
 }
 
+/* Bildschirmschoner: wie lange noch, ms */
+static int32_t saver = -1;
+static uint32_t idle(void)
+{
+    char b[sizeof set.saver + 4];
+    uint64_t t;
+    unsigned n;
+    if (!set.saver_s || !*set.saver || !shown || saver >= 0 || nkid == NKID)
+        return NK_FOREVER;
+    t = now_us() - last_in;
+    if (t < set.saver_s * 1000000ULL)
+        return (uint32_t)((set.saver_s * 1000000ULL - t) / 1000) + 1;
+    n = len(set.saver);
+    memcpy(b, set.saver, n);
+    memcpy(b + n, " /s", 3);
+    pops();
+    if (sys)
+        shut(sys);
+    saver = launch(b, n + 3);
+    last_in = now_us();
+    return NK_FOREVER;
+}
+
 static void run(void)
 {
     int32_t h[2 + NKID + NCLI];
     struct client *who[2 + NKID + NCLI];
-    unsigned i, n, turn = 0, late;
+    unsigned i, n, turn = 0, late, was = 0;
+    uint32_t ms;
     int32_t r;
 
     for (;;) {
         if (ending)
             end_check();
+        ms = idle();
         report();
+        if (was != (unsigned)quiet()) {
+            was = !was;
+            if (card->cursor)
+                card->curpos(px, py, !was);
+            else
+                pointer_off();
+        }
         pointer_on();
         n = late = 0;
         h[n++] = dsp;
@@ -2128,13 +2332,17 @@ static void run(void)
         }
         if (n == 2 && (had || !nkid))
             return;
-        r = nk4(NK_WAIT, h, n, NKW_ANY, late ? 50 : NK_FOREVER);
+        r = nk4(NK_WAIT, h, n, NKW_ANY, late ? 50 : ms);
         if (r < 0 && r != NK_E_TIMEOUT)
             return;
         input();
         if (r == 1)
             welcome();
         else if (r > 1 && r < 2 + (int32_t)nkid) {
+            if (kid[r - 2] == saver) {
+                saver = -1;
+                last_in = now_us();
+            }
             nk1(NK_CLOSE, kid[r - 2]);
             kid[r - 2] = kid[--nkid];
         } else if (r > 1) {
@@ -2190,6 +2398,10 @@ void _start(const char *a, const char *e, uint32_t e_len)
     if (!(d.flags & NKDF_FIRMWARE))
         nk3(NK_DISPLAY, dsp, NKDI_MODE, &d);
     desk.f = screen();
+    setup_read(&set);
+    mix();
+    wall();
+    last_in = now_us();
     pointer_to(W / 2, H / 2);
     shown = 1;
     pointer_load();

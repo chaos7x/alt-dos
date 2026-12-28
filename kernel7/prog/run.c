@@ -152,7 +152,7 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
         complain(me, who, "Nicht gefunden: ", w);
         return 0;
     }
-    if (ends(p, ".EXE") || ends(p, ".CMD"))
+    if (ends(p, ".EXE") || ends(p, ".CMD") || ends(p, ".SCR"))
         ;
     else {                              /* sein Programm, sonst im Editor ansehen */
         static const char *const own[][2] = {
@@ -168,7 +168,7 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
         ui_add(line, "\"", sizeof line);
         text = 1;
     }
-    if (ends(p, ".EXE"))
+    if (!ends(p, ".CMD") && !text)
         run_about(p, 0, 0, &flags);
     if (!text)
         *line = 0;

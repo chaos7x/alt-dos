@@ -16,7 +16,11 @@
 static char cfg_path[20] = "C:\\CONFIG.SYS";
 static WORD cfg_seg, cfg_n, cfg_n0;
 static BYTE cfg_dirty, cfg_nobak;
+#ifdef FAPI32
+#define CFGB ((char *)cfg_seg)          /* dort die Adresse               */
+#else
 #define CFGB ((char __far *)((unsigned long)cfg_seg << 16))
+#endif
 
 static void cfg_free(void)
 {

@@ -21,7 +21,7 @@ static unsigned ndisk;
 static struct blkdev *rem[MAXREM];      /* Disketten- und CD-Laufwerke */
 static unsigned nrem;
 static struct volume *whole[MAXDISK];   /* blk_open */
-static struct mutex disk_lock;          /* Partitionen; vor volume.lock */
+static struct mutex disk_lock = MUTEX_INIT(disk_lock);  /* Partitionen; vor volume.lock */
 static struct volume *lost;             /* aus volumes[] entfernt */
 static volatile int pending;
 uint8_t quiet;
@@ -714,7 +714,6 @@ void blk_init(void)
     int log, k, n, used;
     uint64_t end;
 
-    mutex_init(&disk_lock);
     mutex_lock(&disk_lock);             /* USB meldet erst danach an */
     floppy_init();
     ide_init();

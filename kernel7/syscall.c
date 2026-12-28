@@ -1173,6 +1173,14 @@ static int32_t sys_random(const uint32_t *a)
     return r;
 }
 
+static int32_t sys_keyrate(const uint32_t *a)
+{
+    uint32_t was = kbd_rate;
+    if (a[0] < 0x80)
+        kbd_set_rate((uint8_t)a[0]);
+    return (int32_t)was;
+}
+
 static int32_t sys_fs_attach(const uint32_t *a)
 {
     struct nk_fsreg r;
@@ -1251,6 +1259,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_FS_CTL] = sys_fs_ctl,           [NK_DISPLAY] = sys_display,
     [NK_PORT] = sys_port,               [NK_CONNECT] = sys_connect,
     [NK_ACCEPT] = sys_accept,           [NK_SERIAL] = sys_serial,
+    [NK_KEYRATE] = sys_keyrate,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

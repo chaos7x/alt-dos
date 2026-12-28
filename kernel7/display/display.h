@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include "nk.h"
 #include "../include/display.h"
+#include "../include/look.h"
 
 struct rect { int16_t x0, y0, x1, y1; };        /* [x0, x1) x [y0, y1) */
 
@@ -41,5 +42,12 @@ void *memcpy(void *a, const void *b, size_t n);
 void *memset(void *a, int c, size_t n);
 void *memmove(void *a, const void *b, size_t n);
 uint64_t now_us(void);
+
+void setup_read(struct dm_set *s);      /* setup.c */
+uint16_t cp437_uni(uint8_t c);          /* utf.c */
+uint32_t utf8_put(char *d, uint16_t u);
+int wall_load(const char *name, int tile);      /* wall.c: 0 = geht nicht */
+void wall_off(void);
+const uint32_t *wall_row(int y, int *x0, int *x1);
 
 #endif

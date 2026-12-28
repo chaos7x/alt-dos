@@ -11,6 +11,7 @@
  * [Schoner.AT-DOS] Art=, Tempo= (1-10), Sterne=, Text=, Farbe=, Lage= (1 =
  * Mitte), Schutz= und Kennwort= (savepw.c). Je Takt wird nur wenig
  * gezeichnet, damit ein 286 oder 386SX nebenher weiterarbeiten kann.
+ * In der 7.x (FAPI32) derselbe Text; dort liegt das Fenster vor allen anderen.
  */
 #include "fapi.h"
 #include "atgui.h"
@@ -40,7 +41,7 @@ static HFONT font;
 static short slen(const char *s) { short n = 0; while (s[n]) n++; return n; }
 static WORD zufall(WORD n)              /* 0..n-1                         */
 {
-    rnd = rnd * 25173U + 13849U;
+    rnd = (rnd * 25173U + 13849U) & 0xFFFF;
     return (rnd ^ rnd >> 7) % n;
 }
 
@@ -295,7 +296,7 @@ static void laufen(void)
     static LOGFONT lf;
     WORD i, k;
     HWND h;
-    static WORD now[2];
+    static unsigned short now[2];
     DosGetDateTime(now);
     rnd = now[1] | 1;
     sw = GuiGetSystemMetrics(SM_CXSCREEN);

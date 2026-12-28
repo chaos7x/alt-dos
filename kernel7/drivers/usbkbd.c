@@ -7,8 +7,6 @@
  * der Rechner. */
 #include "usb.h"
 
-#define DELAY   500                     /* ms bis zur Wiederholung */
-#define RATE    33
 
 /* Usage 04h-65h -> Code Satz 1, Bit 7 = mit E0h davor; aus der 6.x
  * (drivers/usbhid.c) */
@@ -40,13 +38,17 @@ struct hid {
 static struct hid *all;
 static uint8_t sent = 0xFF;
 
+static uint32_t period(void)            /* ms, wie die Tastatur am 8042 */
+{
+    return ((8U + (kbd_rate & 7)) << (kbd_rate >> 3 & 3)) * 25 / 6;
+}
 static void repeat(struct timer *t)
 {
     struct hid *k = (struct hid *)t;
     if (!k->rep)
         return;
     kbd_event(k->rep, 0);
-    timer_set(t, hal_clock() + hal_ms(RATE));
+    timer_set(t, hal_clock() + hal_ms(period()));
 }
 
 static int has(const uint8_t *r, uint8_t c)
@@ -84,7 +86,7 @@ static void report(struct hid *k, const uint8_t *r)
         if ((c = to_code(r[i])) != 0 && !has(l, r[i])) {
             kbd_event(c, 0);
             k->rep = c;
-            timer_set(&k->t, hal_clock() + hal_ms(DELAY));
+            timer_set(&k->t, hal_clock() + hal_ms(250 + 250U * (kbd_rate >> 5)));
         }
     if (!k->rep)
         timer_cancel(&k->t);

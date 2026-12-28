@@ -15,7 +15,7 @@ enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
        CAPS = 64, NUM = 128 };
 
 static uint8_t mods = NUM, e0, skip, leds, alt_only;
-static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
+static uint8_t out[8], nout;            /* an die Tastatur, je ein ACK */
 static uint8_t waiting, tries;
 static void again(struct timer *t);
 static struct timer lost = { .fn = again };
@@ -37,11 +37,28 @@ static void set_leds(void)
     leds = (uint8_t)((mods & NUM ? 2 : 0) | (mods & CAPS ? 4 : 0));
     if (kbd_ledhook)
         kbd_ledhook();
-    if (nout > 2)
+    if (nout > sizeof out - 2)
         return;
     out[nout++] = 0xED;
     out[nout++] = leds;
     send();
+}
+
+uint8_t kbd_rate = 0x20;                /* 30 je Sekunde nach 500 ms */
+static void set_rate(void)
+{
+    if (nout > sizeof out - 2)
+        return;
+    out[nout++] = 0xF3;
+    out[nout++] = kbd_rate;
+    send();
+}
+void kbd_set_rate(uint8_t r)            /* gilt fuer USB gleich mit (usbkbd.c) */
+{
+    uint32_t f = hal_irq_save();
+    kbd_rate = r;
+    set_rate();
+    hal_irq_restore(f);
 }
 
 /* Keine Antwort: solange das BIOS eine USB-Tastatur oder -Maus am 8042
@@ -52,8 +69,10 @@ static void again(struct timer *t)
     (void)t;
     waiting = 0;
     nout = 0;
-    if (++tries < 20)
+    if (++tries < 20) {
         set_leds();
+        set_rate();
+    }
 }
 
 static void modifier(uint8_t bit, int up)
@@ -244,5 +263,6 @@ void kbd_init(void)
     hal_irq_attach(1, &h);
     i = hal_irq_save();
     set_leds();
+    set_rate();
     hal_irq_restore(i);
 }

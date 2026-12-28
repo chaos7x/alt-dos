@@ -456,6 +456,8 @@ BOOL GuiPeekMessage(MSG *m, HWND h, WORD lo, WORD hi, WORD remove)
 }
 BOOL GuiGetMessage(MSG *m, HWND h, WORD lo, WORD hi)
 {
+    if (timers && !me->qn)              /* sonst kaeme bei einem Zeitgeber, der */
+        pump(0);                        /* immer schon faellig ist, keine Taste an */
     while (!next_msg(m, h, lo, hi, 1))
         pump(timer_left());
     return m->message != WM_QUIT;
@@ -1059,15 +1061,17 @@ void GuiBringWindowToTop(HWND h)
 
 void top_open(struct wnd *w)
 {
-    uint32_t f = 0, c = C_WHITE;
+    uint32_t f = 0, c = DC_ROLE + COLOR_WINDOW;
     struct wnd *o = w->owner;
     if (w->wid)
         return;
     w->wid = new_wid();
-    if (w->cls->bg)
+    if (w->cls->bg && w->cls->bg <= NCOLOR)     /* Systemfarbe + 1 */
+        c = DC_ROLE + w->cls->bg - 1;
+    else if (w->cls->bg)
         brush_rgb(w->cls->bg, &c);
     if (w->dlg)
-        c = C_FACE;
+        c = DC_ROLE + COLOR_BTNFACE;
     if (w->popup && o && o->wid) {
         int ex, ey;
         edge_of(o, &ex, &ey);
@@ -1075,6 +1079,8 @@ void top_open(struct wnd *w)
                     w->y - ey, o->wid);
         return;
     }
+    if (!o && w->style & WS_POPUP && w->ex & WS_EX_TOPMOST && !(w->style & WS_CAPTION))
+        f |= DW_SCREEN;                 /* Bildschirmschoner */
     if (w->style & WS_THICKFRAME)
         f |= DW_SIZEABLE;
     if (w->x != CW_USEDEFAULT)
@@ -1602,7 +1608,7 @@ static void mouse(struct wnd *t, struct de *e)
                 }
             if (!W(w->h))
                 return;
-            if (lh == w->h && lb == (int)b && now - last < 400 && x - lx < 4 && lx - x < 4 &&
+            if (lh == w->h && lb == (int)b && now - last < dsp_click && x - lx < 4 && lx - x < 4 &&
                 y - ly < 4 && ly - y < 4) {
                 if (!in || w->cls->style & CS_DBLCLKS)
                     m = down[i] + 2;
@@ -1983,7 +1989,7 @@ int GuiGetSystemMetrics(int i)
     default:            return 0;
     }
 }
-WORD GuiGetDoubleClickTime(void) { return 400; }
+WORD GuiGetDoubleClickTime(void) { return dsp_click; }
 
 /* --- Rollbalken: Werte --------------------------------------------------------------------- */
 
