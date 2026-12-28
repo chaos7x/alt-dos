@@ -1598,6 +1598,16 @@ Neu in 5.8:
   4 MB (IDE ohne FLUSH CACHE): Kopieren und Verschieben ohne Fehlmeldung,
   Kopien gleich, CHKDSK sauber. Die SCSI-Treiber sind nur übersetzt. Kernel
   +1,5 KB.
+- **IDE und Netzdrucker** (28.12.2026, aus 6.9): IDE.SYS wertet einen vom
+  Laufwerk gemeldeten Gerätefehler (DF) beim Schreiben als Fehler (vorher galt
+  der Sektor als geschrieben). Die Korrektur für vorzeitig abgebrochene DMA ist
+  mit übernommen, betrifft 5.x aber nicht (kein PCI, also kein Busmaster).
+  Gemerkte Netzdrucker kommen mit `NET USE /RESTORE` wieder: NET schrieb sie
+  ohne Nummer in `NETUSE.LST`; einmal neu verbinden, alte Einträge fallen weg.
+  Geprüft: IDE in QEMU und 86Box mr286 (16 MB) – Kopieren ohne Fehlmeldung,
+  CHKDSK sauber; der Gerätefehler selbst ließ sich nicht nachstellen.
+  Netzdrucker in QEMU gegen Samba (NE2000): nach dem Neustart fand der alte
+  Stand keine Verbindung, der neue stellt `LPT1` mit `/RESTORE` wieder her.
 - **Weitere Fehlerbehebungen aus der 6.8** (28.12.2026, Merkliste 293–302
   und 306, ohne neue Funktionen):
   - *Setup:* erkennt fehlende und falsche Disketten, Disketten einer anderen

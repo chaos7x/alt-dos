@@ -2003,15 +2003,19 @@ ersetzen, wenn es leer ist und `is_shell` zutrifft.
 fd1a670, apps/task_cmd.c `line_eof`/`read_line`, 286-tauglich) und ebenso
 COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
 `freedos/patches/freecom-strg-d.patch`). Neue Funktion.
-(308) offen – Treiber setzen hängende Laufwerke und Karten zurück (main
+(308) teilweise (28.12.2026: `dma_xfer` in ide.c liest den Status vor dem
+  Anhalten, DF gilt als Fehler, auch beim Schreiben per PIO; 5.x kennt kein PCI,
+  der DMA-Weg läuft dort nie), Rest offen – Treiber setzen hängende Laufwerke und Karten zurück (main
   52866041, 6.9; `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
   meldet“, `docs/NETZWERK.md` „Wenn eine Karte nicht mehr sendet“): IDE.SYS,
   `drivers/scsierr.h` und alle SCSI-Treiber, USB (`UD_RESET`), `tx_stuck` in
   netlib.h, `kernel/floppy.c`, dazu die gemeinsamen Kerne `drivers/chip/`
   (scsi.h, ncr8xx.h, aic7xxx.h, aha154x.h, buslogic.h, rtl8139.h, e100.h).
   Am wichtigsten: `dma_xfer` in ide.c las den Busmaster-Status erst nach dem
-  Anhalten, eine zu kurze DMA galt als gelungen (Datenverlust möglich,
-  betrifft auf 5.x nur Rechner mit Busmaster).
+  Anhalten, eine zu kurze DMA galt als gelungen (Datenverlust möglich).
+(309) teilweise 28.12.2026 (main 458355eb): NET merkt Netzdrucker mit ihrer
+  Nummer (`LPT1:` statt `LPT:`), `NET USE /RESTORE` stellt sie wieder her; die
+  neuen Druckfunktionen (USBPRINT, LPR.EXE, Drucker-DDI) nicht übernommen.
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo

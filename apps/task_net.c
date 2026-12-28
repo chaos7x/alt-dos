@@ -258,7 +258,8 @@ static void lst_save(unsigned skip, const char *add)
     DosWrite(h, persist ? "PERSISTENT=YES\r\n" : "PERSISTENT=NO\r\n",
              persist ? 16 : 15);
     for (i = 0; (l = lst_line(i, &n)) != 0; i++)
-        if (n > 2 && ldrv(l) != skip) {
+        /* "LPT: ..." ohne Nummer schrieb NET bis 5.7, wertlos */
+        if (n > 2 && ldrv(l) != skip && ldrv(l) != 0xFFFF) {
             DosWrite(h, l, n);
             DosWrite(h, "\r\n", 2);
         }
@@ -305,9 +306,11 @@ static void list(void)
         drv_out(d);
         out(d >= UFS_LPT ? "     " : "       ");
         if (e) {
-            for (i = 3; i < k && e[i] != ' '; i++)
+            j = d >= UFS_LPT ? 6 : 3;   /* "LPT1: ", "X: "              */
+            for (i = j; i < k && e[i] != ' '; i++)
                 ;
-            DosWrite(STDOUT, e + 3, i - 3);
+            DosWrite(STDOUT, e + j, i - j);
+            j = d >= UFS_LPT ? d - UFS_LPT + 26 : d;
         } else
             out(rg.name);
         out("\r\n");
@@ -323,7 +326,7 @@ static void remember(unsigned drive)
     if (drive >= UFS_LPT) {
         ub[0] = 'L'; ub[1] = 'P'; ub[2] = 'T';
         ub[3] = (char)('1' + drive - UFS_LPT);
-        o = 2;
+        o = 3;
     } else
         ub[0] = (char)('A' + drive);
     ub[1 + o] = ':';

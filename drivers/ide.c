@@ -296,10 +296,12 @@ static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
     }
     for (k = 0; k < 1000 && (inp(bm + 2) & 1); k++)
         ;                                       /* letzte Bytes          */
+    st = inp(bm + 2);                           /* vor dem Anhalten: das
+                                                   loescht Bit 0. Laeuft er
+                                                   noch, kam zu wenig     */
     outp(bm, dir);
-    st = inp(bm + 2);
     outp(bm + 2, (unsigned char)(st | 6));
-    return (st & 3) || (inp(u->base + R_STATUS) & ST_ERR) ? -1 : 0;
+    return (st & 3) || (inp(u->base + R_STATUS) & (ST_ERR | ST_DF)) ? -1 : 0;
 }
 
 /* Modellname (Bytes vertauscht) an p anhaengen */
@@ -971,7 +973,8 @@ static void xfer(struct drv_req __far *r, int write)
                 report(u, write, l + i, 2, tries);
                 continue;
             }
-            if (wait_irq(u, 0, 0, 300)) {       /* Platte hat geschrieben */
+            if (wait_irq(u, 0, 0, 300) ||       /* Platte hat geschrieben */
+                (inp(b + R_STATUS) & ST_DF)) {  /* DF: Geraetefehler      */
                 report(u, write, l, 3, tries);
                 continue;
             }
