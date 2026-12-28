@@ -1917,6 +1917,15 @@ der TDB (`th_out`/`th_in`/`win_task`, gui/thelp.c, user2.c und alle Rufer),
 WM_SYSCHAR und `SetMenu`/`win_move` (gui/user.c), `CreateBitmap` mit vier
 Ebenen (gui/gdi.c), Startverzeichnis in PROGMAN und WINFILE. Reiner C-Code
 ohne 386-Befehle; Platz in den Codesegmenten prüfen, auf 5.x nicht gebaut.
+(295) offen – Funde mit Westwood Monopoly (main 31f07295 bis 849d219f;
+`docs/GUI-WIN16.md` dort „Westwood Monopoly“). Am Quelltext geprüft, auf
+5.x genauso enthalten: Zeitgeber über 65.526 ms feuern dauernd (`TM_STEP`
+in gui/user.c, mmsystem.c, `SetDoubleClickTime`), der niedrigste Zeitgeber
+verdrängt die anderen (`timer_due`), FD_READ erst aus der Hauptschleife
+(`ws_one`, gui/wsock.c), halbe Sätze bei nicht blockierendem `send`
+(`TX_LOW`, net/tcp.h und sock.h), DIB-Abschnitte immer ganz abgeglichen
+(`ds_in`, gui/gdi.c), GetDriveType für CDs 3 statt 4 (gui/user2.c). Reiner
+C-Code ohne 386-Befehle, auf 5.x nicht gebaut. Der Win32s-Teil bleibt weg.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
