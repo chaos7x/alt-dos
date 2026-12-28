@@ -267,6 +267,22 @@ unsigned __far of_dup(int k)
     return n + HBASE;
 }
 
+/* Pipe, benannte Pipe oder Socket k wird geschlossen: gibt es noch eine Kopie
+   (DosDup) desselben Endes? -> ihr Eintrag, 0 = nein. Ohne das war die Pipe
+   zu, sobald eines der beiden Handles schloss (27.12.2026) */
+int __far of_twin(int k)
+{
+    struct ofile __far *o = &files[k], __far *p;
+    unsigned n;
+    for (n = 1; n < nfiles; n++) {
+        p = &files[n];
+        if (n != (unsigned)k && p->refs && p->kind == o->kind && p->pipe == o->pipe &&
+            ((o->kind != OF_SOCK && o->kind != OF_NPIPE) || p->f.first == o->f.first))
+            return n;
+    }
+    return 0;
+}
+
 /* Kopien derselben Datei sehen Groesse und Belegung sofort. Sonst schrieb
    eine Kopie mit der alten Groesse weiter: DosNewSize fuellte vorhandene
    Daten mit Nullen, und beim Schliessen stand die alte Laenge im
