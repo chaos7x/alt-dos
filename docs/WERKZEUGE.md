@@ -835,6 +835,16 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   steht dort „USB“ statt „Anschluss unbekannt“. Auf Diskette 7 (vorher 5).
   Geprüft in QEMU: deutsch, englisch, 25 und 50 Zeilen, PS/2- und
   USB-Maus/-Tastatur, RTL8139 mit TCPIP, Bericht, DOS-Box.
+  Seit 28.12.2026 (6.8, Wunsch des Nutzers) zeigt „Speicher“ in der
+  DOS-Box und unter MS-DOS die Speicherkarte A000–FFFF (je Zeichen 1 KB:
+  RAM, ROM, EMS-Rahmen, UMB belegt/frei, unbelegt) und daneben
+  konventionell, XMS/HMA, UMB und EMS (`dos_mem` in task_msd.c, nur im
+  gebundenen Programm). Gefragt wird DOS selbst: Kette der Speicherblöcke
+  (INT 21h 52h, UMBs kurz über 5803h eingebunden), INT 2Fh 43xxh, INT 67h;
+  ROMs an 55AAh, lauter FFh gilt als unbelegt, geschrieben wird nichts.
+  Der Platz von MSD selbst zählt als frei. Geprüft in QEMU mit ATDOSCM:
+  „Frei“ auf das Byte wie MEM, dazu XMS, UMB und EMS wie dort, Bericht.
+  Ebenso ohne EMS-Rahmen, mit DOS=LOW ohne UMB und EMS, mit FreeDOS-Kern.
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste

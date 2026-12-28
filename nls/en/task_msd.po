@@ -205,9 +205,6 @@ msgstr "Managed:"
 msgid "Frei:"
 msgstr "Free:"
 
-msgid "vom DOS (HIMEM/EMM386, DOS-Box)"
-msgstr "by DOS (HIMEM/EMM386, DOS box)"
-
 msgid "Kernel:"
 msgstr "Kernel:"
 
@@ -787,3 +784,42 @@ msgstr "DOS box mod."
 
 msgid "installiert"
 msgstr "installed"
+
+msgid "RAM ▒▒  ROM ██  EMS PP  UMB belegt UU  UMB frei FF  unbelegt ··"
+msgstr "RAM ▒▒  ROM ██  EMS PP  UMB used UU  UMB free FF  unused ··"
+
+msgid "Konventionell"
+msgstr "Conventional"
+
+msgid "  Gesamt:"
+msgstr "  Total:"
+
+msgid "  Frei:"
+msgstr "  Free:"
+
+msgid "Erweitert (XMS "
+msgstr "Extended (XMS "
+
+msgid "von DOS belegt"
+msgstr "used by DOS"
+
+msgid "frei"
+msgstr "free"
+
+msgid "Erweitert (kein XMS)"
+msgstr "Extended (no XMS)"
+
+msgid "Oberer Speicher (UMB)"
+msgstr "Upper memory (UMB)"
+
+msgid "  Größter:"
+msgstr "  Largest:"
+
+msgid "EMS (LIM "
+msgstr "EMS (LIM "
+
+msgid "  Rahmen:"
+msgstr "  Frame:"
+
+msgid "EMS nicht vorhanden"
+msgstr "EMS not present"

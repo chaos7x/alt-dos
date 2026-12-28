@@ -12,7 +12,8 @@
  * ausgabe bzw. in die Datei.
  * Angaben kommen nur ueber das FAPI: DosSysInfo (Prozessor, BIOS,
  * Anschluesse, IRQs), DosMemInfo, DosQFSInfo, DosDiskInfo, DosBusInfo,
- * DosDrvInfo, DosNet, DosProc, USBD.SYS (UQ_LIST), MouOpen.
+ * DosDrvInfo, DosNet, DosProc, USBD.SYS (UQ_LIST), MouOpen. Ausnahme:
+ * gebunden unter DOS (DOS-Box) fragt "Speicher" DOS, XMS und EMS selbst.
  */
 #include "../build/version.h"
 #include "fapi.h"
@@ -529,6 +530,242 @@ static void net_page(void)
         line("Kartentreiber und TCPIP.SYS stehen in der CONFIG.SYS (SETUP /HW).", 0);
 }
 
+/* ---- Speicherkarte unter DOS (DOS-Box, MS-DOS) -------------------------
+   Nur im gebundenen Programm (Real Mode/V86, Stub): Kette der Speicher-
+   bloecke, XMS und EMS wie jedes DOS-Programm selbst fragen; gelesen wird
+   nur, geschrieben nichts. */
+#define MAPC    11                      /* Spalte der Karte in der Zeile  */
+#define MAPR    34                      /* ... der Werte                  */
+#define MAPV    12                      /* Wert in seiner Spalte          */
+#define M_RAM   '\xB1'
+#define M_ROM   '\xDB'
+#define M_NONE  '\xFA'
+static char mapc[384];                  /* A000-FFFF, je 1 KB             */
+static unsigned mapon;                  /* lines[] ist die Karte          */
+static void (__far *xmsfn)(void);
+
+unsigned d_psp(void);
+#pragma aux d_psp = "mov ah,62h" "int 21h" __value [__bx] __modify [__ax __cx __dx __es];
+unsigned d_mcb(void);                   /* erster Speicherblock           */
+#pragma aux d_mcb = "mov ah,52h" "int 21h" "mov ax,es:[bx-2]" \
+    __value [__ax] __modify [__bx __cx __dx __es];
+unsigned d_link(void);                  /* UMBs in der Kette? 0FFh = Fehler */
+#pragma aux d_link = "mov ax,5802h" "int 21h" "mov ah,0" "jnc d1" "mov al,0FFh" "d1:" \
+    __value [__ax] __modify [__bx __cx __dx __es];
+void d_setlink(unsigned on);
+#pragma aux d_setlink = "mov ax,5803h" "int 21h" __parm [__bx] __modify [__ax __bx __cx __dx __es];
+unsigned d_high(void);                  /* DOS in der HMA? (Bit 12)       */
+#pragma aux d_high = "xor dx,dx" "mov ax,3306h" "int 21h" "and dx,1000h" \
+    __value [__dx] __modify [__ax __bx __cx __es];
+unsigned x_there(void);
+#pragma aux x_there = "mov ax,4300h" "int 2Fh" "xor ah,ah" \
+    __value [__ax] __modify [__bx __cx __dx __si __di __es];
+void __far *x_entry(void);
+#pragma aux x_entry = "mov ax,4310h" "int 2Fh" "mov dx,es" "mov ax,bx" \
+    __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned long x_call(unsigned fn);      /* DX:AX                          */
+#pragma aux x_call = "call dword ptr xmsfn" \
+    __parm [__ax] __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned long e_call(unsigned fn);      /* DX = BX (Ergebnis), AX         */
+#pragma aux e_call = "int 67h" "xchg dx,bx" \
+    __parm [__ax] __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned long e_pages(void);            /* DX = insgesamt, AX = frei      */
+#pragma aux e_pages = "mov ah,42h" "int 67h" "mov ax,bx" \
+    __value [__dx __ax] __modify [__bx __cx __si __di __es];
+
+/* Bereich in Paragraphen eintragen (angefangene KB zaehlen mit) */
+static void mark(unsigned seg, unsigned n, char c)
+{
+    unsigned i, e = seg + n - 1;
+    if (!n)
+        return;
+    if (e < seg)
+        e = 0xFFFF;
+    for (i = seg < 0xA000 ? 0 : (seg - 0xA000) >> 6; e >= 0xA000 && i <= (e - 0xA000) >> 6; i++)
+        mapc[i] = c;
+}
+
+/* C000-EFFF: ROMs an 55AA erkennen, lauter FFh ist unbelegt */
+static void scan_rom(void)
+{
+    unsigned s, i, n;
+    unsigned __far *p;
+
+    mark(0xA000, 0x2000, M_RAM);        /* Bildspeicher                   */
+    mark(0xF000, 0x1000, M_ROM);
+    for (s = 0xC000; s < 0xF000; s += 0x40) {
+        p = MK_FP(s, 0);
+        for (i = 0; i < 512 && p[i] == 0xFFFF; i++)
+            ;
+        mark(s, 0x40, i < 512 ? M_RAM : M_NONE);
+    }
+    for (s = 0xC000; s < 0xF000; s += 0x80) {
+        p = MK_FP(s, 0);
+        n = *(unsigned char __far *)MK_FP(s, 2);
+        if (p[0] == 0xAA55 && n) {
+            mark(s, n << 5 > 0xF000 - s ? 0xF000 - s : n << 5, M_ROM);
+            while (n > 4)               /* hinter dem ROM weiter          */
+                n -= 4, s += 0x80;
+        }
+    }
+}
+
+static char *mapkb(char *s, unsigned long kb)
+{
+    s[0] = 0;
+    apn(s, kb);
+    ap(s, " KB");
+    return s;
+}
+
+/* Wert rechts neben die Karte, Zeile r ab 0 */
+static void mapv(unsigned r, const char *a, const char *b)
+{
+    char *l = lines[1 + r];
+    unsigned n = slen(l);
+    while (n < MAPR)
+        l[n++] = ' ';
+    l[n] = 0;
+    ap(l, a);
+    if (b) {
+        for (n = slen(l); n < MAPR + MAPV; n++)
+            l[n] = ' ';
+        l[n] = 0;
+        ap(l, b);
+    }
+}
+
+static void dos_mem(void)
+{
+    static char v[40];
+    unsigned m, psp, link, own, siz, i, s, run = 0, conv = 0, umb = 0, ufree = 0, ubig = 0;
+    unsigned long d;
+    unsigned char sig;
+    unsigned __far *q;
+    char *l;
+
+    scan_rom();
+    psp = d_psp();
+    link = d_link();
+    if (link == 0)
+        d_setlink(1);
+    m = d_mcb();
+    for (i = 0; i < 1000; i++) {
+        sig = *(unsigned char __far *)MK_FP(m, 0);
+        if (sig != 'M' && sig != 'Z')
+            break;
+        q = MK_FP(m, 1);
+        own = q[0];
+        siz = q[1];
+        q = MK_FP(m, 8);
+        if (m < 0x9FFF) {               /* eigener Platz zaehlt als frei  */
+            run = own == 0 || own == psp ? run ? run + siz + 1 : siz : 0;
+            if (run > conv)
+                conv = run;
+        } else if (own != 8 || q[0] != ('S' | 'C' << 8)) {
+            mark(m, siz + 1, own ? 'U' : 'F');  /* "SC": ROM u. a. dazwischen */
+            umb += siz + 1;
+            if (!own) {
+                ufree += siz;
+                if (siz > ubig)
+                    ubig = siz;
+            }
+        }
+        if (sig == 'Z' || m + siz + 1 <= m)
+            break;
+        m += siz + 1;
+    }
+    if (link == 0)
+        d_setlink(0);
+
+    line("RAM \xB1\xB1  ROM \xDB\xDB  EMS PP  UMB belegt UU  UMB frei FF  unbelegt \xFA\xFA", 0);
+    mapon = 1;
+    for (i = 0; i < 24; i++) {          /* oben FC00                      */
+        l = line("", 0);
+        s = 0xFC00 - (i << 10);
+        if (i == 0)
+            ap(l, "1024K");
+        else if ((i & 3) == 3) {
+            ap(l, " ");
+            apn(l, 1024 - 16 * (i + 1));
+            ap(l, "K");
+        } else
+            ap(l, "     ");
+        ap(l, " ");
+        v[0] = 0;
+        aphex(v, s);
+        ap(l, v + slen(v) - 4);
+    }
+
+    mapv(0, "Konventionell", 0);
+    mapv(1, "  Gesamt:", mapkb(v, si.conv_kb));
+    mapkb(v, conv >> 6);
+    ap(v, " (");
+    apn(v, (unsigned long)conv << 4);
+    ap(v, ")");
+    mapv(2, "  Frei:", v);
+
+    if (x_there() == 0x80) {
+        xmsfn = (void (__far *)(void))x_entry();
+        i = (unsigned)x_call(0);
+        scopy(v, "Erweitert (XMS ", sizeof(v));
+        apn(v, i >> 8);
+        ap(v, ".");
+        apn(v, (i >> 4) & 15);
+        ap(v, ")");
+        mapv(4, v, 0);
+        d = x_call(0x0800);             /* AX groesster Block, DX Summe   */
+        mapv(6, "  Frei:", mapkb(v, d >> 16));
+        mapv(7, "  HMA:", d_high() ? "von DOS belegt" : "frei");
+    } else
+        mapv(4, "Erweitert (kein XMS)", 0);
+    mapv(5, "  Gesamt:", mapkb(v, ext_kb()));
+
+    mapv(8, "Oberer Speicher (UMB)", 0);
+    mapv(9, "  Gesamt:", mapkb(v, umb >> 6));
+    mapv(10, "  Frei:", mapkb(v, ufree >> 6));
+    mapv(11, "  Gr\x94\xE1ter:", mapkb(v, ubig >> 6));
+
+    q = MK_FP(*(unsigned __far *)MK_FP(0, 0x67 * 4 + 2), 10);
+    if (q[0] == ('E' | 'M' << 8) && q[1] == ('M' | 'X' << 8) && q[2] == ('X' | 'X' << 8) &&
+        q[3] == ('X' | '0' << 8) && !((unsigned)e_call(0x4000) & 0xFF00)) {
+        i = (unsigned)e_call(0x4600);
+        scopy(v, "EMS (LIM ", sizeof(v));
+        apn(v, (i >> 4) & 15);
+        ap(v, ".");
+        apn(v, i & 15);
+        ap(v, ")");
+        mapv(12, v, 0);
+        d = e_call(0x4100);             /* Segment des Rahmens            */
+        if ((unsigned)d & 0xFF00)
+            mapv(13, "  Rahmen:", "keiner");
+        else {
+            i = (unsigned)(d >> 16);
+            mark(i, 0x1000, 'P');
+            v[0] = 0;
+            aphex(v, i);
+            ap(v, "h");
+            mapv(13, "  Rahmen:", v);
+        }
+        d = e_pages();
+        mapv(14, "  Gesamt:", mapkb(v, (d >> 16) << 4));
+        mapv(15, "  Frei:", mapkb(v, (d & 0xFFFF) << 4));
+    } else
+        mapv(12, "EMS nicht vorhanden", 0);
+
+    for (i = 0; i < 24; i++) {          /* zuletzt: der Rahmen ist drin   */
+        l = lines[1 + i];
+        mapv(i, "", 0);                 /* auffuellen                     */
+        s = 23 - i;
+        for (m = 0; m < 16; m++)
+            l[MAPC + m] = mapc[(s << 4) + m];
+        v[0] = 0;
+        aphex(v, 0xA3FF + (s << 10));
+        for (m = 0; m < 4; m++)
+            l[MAPC + 17 + m] = v[slen(v) - 4 + m];
+    }
+}
+
 static void detail(unsigned k)
 {
     static char v[264];                 /* auch fuer lange PATH-Werte  */
@@ -539,7 +776,11 @@ static void detail(unsigned k)
     struct drv_info *x;
 #endif
 
-    nl = 0;
+    nl = mapon = 0;
+    if (k == P_MEM && !si.kernel_kb) {  /* gebunden unter DOS (Stub)      */
+        dos_mem();
+        return;
+    }
     switch (k) {
     case P_CPU:
         l = line("Prozessor:", CPUN ? CPUN : si.cpu >= 4 ? "80486 oder neuer" :
@@ -595,10 +836,6 @@ static void detail(unsigned k)
         apn(v, mi.total_kb32 ? mi.free_kb32 : mi.free_kb);
         ap(v, " KB");
         line("Frei:", v);
-        if (!si.kernel_kb) {            /* gebunden unter DOS (Stub)     */
-            line("EMS/XMS:", "vom DOS (HIMEM/EMM386, DOS-Box)");
-            break;
-        }
         v[0] = 0;
         apn(v, si.kernel_kb);
         ap(v, " KB");
@@ -1497,6 +1734,19 @@ static void push(unsigned r, unsigned c, const char *s, int on)
     fillc(r + 1, c + 1, '\xDF', A_BAR, 10);
 }
 
+/* Karte weiss auf schwarz, die Muster der Legende ebenso */
+static void map_color(unsigned r, unsigned c, unsigned n)
+{
+    const char *l = lines[n];
+    unsigned i;
+    if (n)
+        put(r, c + MAPC, l + MAPC, A_BARS, 16);
+    else
+        for (i = 1; l[i]; i++)
+            if (l[i] == l[i + 1] && l[i - 1] == ' ' && l[i] != ' ')
+                put(r, c + i, l + i, A_BARS, 2);
+}
+
 /* zeigt lines[] in einem Fenster, rollt bei Bedarf -> 1 OK/Ja, 0 Nein/ESC */
 static int window(const char *title, int mode, char *fld, unsigned max)
 {
@@ -1505,12 +1755,16 @@ static int window(const char *title, int mode, char *fld, unsigned max)
         "Eingabe oder ESC schlie\xE1t das Fenster",
         "J oder N",
         "Namen eingeben, Eingabe best\x84tigt, ESC bricht ab" };
-    unsigned ns = nl, h, top, first = 0, i, k, sc, n, pos, view, btn = 0, b1, b2;
+    unsigned ns = nl, h, top, first = 0, i, k, sc, n, pos, view, btn = 0, b1, b2, t0;
     char c;
 
     h = mode == M_FLD ? 9 : 7;          /* Rahmen, Leerzeilen, Knopf      */
-    if (ns > R - 3 - h)
-        ns = R - 3 - h;
+    t0 = 2;
+    if (mapon)                          /* Karte: C000-FFFF auf einmal    */
+        h = 6, t0 = 1;
+    n = mapon ? R - 2 : R - 3;
+    if (ns > n - h)
+        ns = n - h;
     h += ns;
     top = (R - h) / 2;
     b1 = mode == M_YN ? 28 : 35;
@@ -1524,14 +1778,17 @@ static int window(const char *title, int mode, char *fld, unsigned max)
         n = slen(title);
         put(top, 39 - n / 2, "", A_BAR, n + 2);
         put(top, 40 - n / 2, title, A_BAR, n);
-        for (i = 0; i < ns; i++)
-            put(top + 2 + i, BX + 2, lines[first + i], A_BAR, LW);
+        for (i = 0; i < ns; i++) {
+            put(top + t0 + i, BX + 2, lines[first + i], A_BAR, LW);
+            if (mapon)
+                map_color(top + t0 + i, BX + 2, first + i);
+        }
         if (nl > ns) {                  /* Rollbalken im Rahmen           */
-            fillc(top + 2, BX + BB - 1, '\x1E', A_BAR, 1);
+            fillc(top + t0, BX + BB - 1, '\x1E', A_BAR, 1);
             for (i = 1; i + 1 < ns; i++)
-                fillc(top + 2 + i, BX + BB - 1, '\xB0', A_BAR, 1);
-            fillc(top + 1 + ns, BX + BB - 1, '\x1F', A_BAR, 1);
-            fillc(top + 3 + first * (ns - 3) / (nl - ns), BX + BB - 1, '\xDB', A_BAR, 1);
+                fillc(top + t0 + i, BX + BB - 1, '\xB0', A_BAR, 1);
+            fillc(top + t0 + ns - 1, BX + BB - 1, '\x1F', A_BAR, 1);
+            fillc(top + t0 + 1 + first * (ns - 3) / (nl - ns), BX + BB - 1, '\xDB', A_BAR, 1);
         }
         push(top + h - 3, b1, lab[mode == M_YN], btn == 0);
         if (mode == M_YN)
@@ -1545,6 +1802,8 @@ static int window(const char *title, int mode, char *fld, unsigned max)
         }
         if (first == 0)
             for (i = 0; i < h; i++) {   /* nur dunkler, geht mehrfach     */
+                if (top + 1 + i >= R - 1)
+                    break;              /* Statuszeile                    */
                 shade(top + 1 + i, BX + BB, 2);
                 if (i == h - 1)
                     shade(top + h, BX + 2, BB);
@@ -1557,8 +1816,8 @@ static int window(const char *title, int mode, char *fld, unsigned max)
                 k = 13, btn = 0;
             else if (mode == M_YN && mev.row == top + h - 3 && mev.col >= b2 && mev.col < b2 + 10)
                 k = 13, btn = 1;
-            else if (nl > ns && mev.col == BX + BB - 1 && mev.row >= top + 2 && mev.row < top + 2 + ns) {
-                i = mev.row - top - 2;  /* Pfeile zeilen-, sonst seitenweise */
+            else if (nl > ns && mev.col == BX + BB - 1 && mev.row >= top + t0 && mev.row < top + t0 + ns) {
+                i = mev.row - top - t0;  /* Pfeile zeilen-, sonst seitenweise */
                 k = (i == 0 ? K_UP : i == ns - 1 ? K_DOWN : i <= ns / 2 ? K_PGUP : K_PGDN) << 8;
             } else if (mode == M_OK && (mev.row < top || mev.row >= top + h ||
                        mev.col < BX || mev.col >= BX + BB))
@@ -1775,6 +2034,7 @@ static void open_page(unsigned k)
     draw_main();
     detail(k);
     window(bare(bname[k]), M_OK, 0, 0);
+    mapon = 0;
 }
 
 static void key(unsigned k)
