@@ -27,6 +27,11 @@ def neu_gleich(was):
     """alles neu zeichnen lassen (andere Sitzung und zurueck): kein Unterschied"""
     hin(W - 5, H - 5)
     a = Bild()
+    for _ in range(20):                 # die Programme zeichnen vielleicht noch
+        time.sleep(.25)
+        c, a = a, Bild()
+        if c.d == a.d:
+            break
     v.keys('alt-esc')
     time.sleep(.5)
     v.keys('alt-esc')
