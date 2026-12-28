@@ -162,7 +162,8 @@ REM DOS-Boxen). /NB nicht in DOS-Boxen, /F auch mit 387 (zum Pruefen)
 REM DEVICE=EMU387.SYS
 @treiber ECC.SYS CPU ISA
 REM Zaehlt Speicherfehler mit ECC-Speicher (Intel 440BX/GX), Anzeige in
-REM der Diagnose. Laedt nur, wenn ECC im BIOS-Setup an ist
+REM der Diagnose. Laedt nur, wenn ECC im BIOS-Setup an ist. Haelt an,
+REM wenn ein Fehler nicht zu berichtigen ist (/NOHALT = nur zaehlen)
 REM DEVICE=ECC.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest,

@@ -106,7 +106,8 @@ REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)
 @treiber ECC.SYS
 REM Counts memory errors with ECC memory (Intel 440BX/GX), shown in
-REM Diagnostics. Loads only if ECC is enabled in the BIOS setup
+REM Diagnostics. Loads only if ECC is enabled in the BIOS setup. Halts
+REM on an error that cannot be corrected (/NOHALT = count only)
 @treiber MOUSE.SYS
 REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one,
 REM /NOWHEEL = no mouse wheel

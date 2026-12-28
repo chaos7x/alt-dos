@@ -83,6 +83,7 @@ extern fdc_isr_, preempt_
 extern fpu_nm_
 extern fpu_emu_
 extern _gdtr, _idtr
+extern nmi_hit_, panic_
 extern v86_exc_, k3_tick_, _fault_vm, k3_trap_, swap_pf_
 extern _kpit_div, _kpit_acc
 extern _prof_sel, _prof_i, _kst_sel, pf_load_
@@ -643,7 +644,6 @@ exc%1:  push    word %1                 ; Fehlercode (4 Byte) liegt schon
 
 EXC 0
 EXC 1
-EXC 2
 EXC 3
 EXC 4
 EXC 5
@@ -657,6 +657,28 @@ EXC_ERR 13
 EXC_ERR 14                              ; #PF, Adresse in CR2
 EXC 15
 EXC 16
+
+; NMI: Speicher- oder Busfehler (panic.c nmi_hit). Ist die Meldung echt,
+; haelt panic() an, bevor falsche Daten auf die Platte kommen; sonst geht
+; es weiter, wo es war.
+exc2:   pushad
+        push    ds
+        push    es
+        push    fs
+        push    gs
+        mov     ax, KDATA
+        mov     ds, ax
+        mov     es, ax
+        cld
+        call    KCODE4:nmi_hit_         ; -> Meldung oder 0
+        test    ax, ax
+        jnz     panic_
+        pop     gs
+        pop     fs
+        pop     es
+        pop     ds
+        popad
+        iretd
 
 ; #NM (Ausnahme 7): 287-Befehl nach einem Taskwechsel (der 286 setzt bei
 ; jedem Hardware-Taskwechsel MSW.TS). fpu_nm tauscht den 287-Zustand aus

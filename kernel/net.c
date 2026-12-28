@@ -61,6 +61,12 @@ static unsigned long dp_last[NDPOLL];
 static unsigned char dp_drv[NDPOLL];
 static unsigned char dp_busy;
 
+/* 6.9: Treiber, der den Speicher ueberwacht (DH_MEMERR) */
+#define MSTK 256                        /* Worte                         */
+static unsigned short me_stk[MSTK], me_ip;
+static unsigned char me_drv;            /* + 1, 0 = keiner               */
+static char me_txt[80];
+
 static struct net_proto np;
 static unsigned char np_drv;            /* Stapel: Treiber + 1           */
 static volatile unsigned char net_pend; /* Nachlauf faellig              */
@@ -317,6 +323,14 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
         idc_drv[i] = (unsigned char)(d + 1);
         return 0;
     }
+    case DH_MEMERR:                     /* 6.9: Speicherfehler (nmi_hit) */
+        if (me_drv && me_drv != d + 1)
+            return 1;
+        me_drv = 0;
+        me_ip = bx;
+        if (bx)
+            me_drv = (unsigned char)(d + 1);
+        return 0;
     case DH_POLL:                       /* 6.7: Nachlauf fuer Treiber    */
         for (i = 0; i < NDPOLL && dp_drv[i] != d + 1; i++)
             ;
@@ -335,6 +349,32 @@ unsigned __far net_devhlp(unsigned fn, int d, unsigned dsel, unsigned bx, unsign
         return 0;
     }
     return 0xFFFF;
+}
+
+/* NMI (start.asm exc2): Meldung fuer panic() oder 0 = weiter. Zuerst wird
+   der Treiber gefragt, der den Speicher ueberwacht (DH_MEMERR), dann Port
+   61h: Bit 7 SERR#, Bit 6 IOCHK#. Kommt der NMI von keinem der beiden (Taster,
+   Verwaltungsprozessor, VM), laeuft alles weiter. Eigener Stapel, denn der
+   NMI trifft den Kernel ueberall */
+const char *__far nmi_hit(void)
+{
+    static const char head[] = "KERNEL PANIC: ";
+    static const char serr[] = "Speicher- oder PCI-Fehler (SERR)";
+    static const char ioch[] = "Fehler auf einer ISA-Karte (IOCHK)";
+    const char *s;
+    unsigned i, st = inb(0x61);
+
+    for (i = 0; head[i]; i++)
+        me_txt[i] = head[i];
+    if (me_drv && nf_call_stk(DRVC_SEL(me_drv - 1), me_ip, DRVD_SEL(me_drv - 1), KDATA,
+                              (unsigned)&me_txt[i], (unsigned)&me_stk[MSTK]))
+        return me_txt;
+    if (!(st & 0xC0))
+        return 0;
+    for (s = st & 0x80 ? serr : ioch; *s; s++)
+        me_txt[i++] = *s;
+    me_txt[i] = 0;
+    return me_txt;
 }
 
 /* Nachlauf der Treiber (DH_POLL) auf dem Stapel des Netz-Nachlaufs: beide
@@ -502,4 +542,6 @@ void __far net_drop(int d)
     for (i = 0; i < NDPOLL; i++)
         if (dp_drv[i] == d + 1)
             dp_drv[i] = 0;
+    if (me_drv == d + 1)
+        me_drv = 0;
 }

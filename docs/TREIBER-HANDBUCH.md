@@ -459,6 +459,21 @@ Nummer 51 · ab 6.8 · nicht auf 5.x · Auftrag
 Für die Suche nach einer Karte an mehreren Adressen: einblenden, prüfen,
 wieder ausblenden. Beim Entladen räumt der Kernel selbst auf.
 
+### DH_MEMERR
+
+Nummer 54 · ab 6.9 (`DRV_VERSION` 0109h) · nicht auf 5.x · Auftrag
+
+- `devhlp(DH_MEMERR, 0, einsprung, 0)`: der Treiber überwacht den Speicher
+  (`ECC.SYS`), Einsprung aus `fent()`, 0 meldet ab. Ergebnis 0, 1 = ein
+  anderer Treiber macht das schon.
+
+Bei einem NMI ruft der Kernel den Einsprung mit ES:BX auf Platz für 64
+Zeichen. Rückgabe 0: am Speicher liegt es nicht. Rückgabe 1: es wurden
+falsche Daten gelesen, der Grund steht als Text mit 0 am Ende dort. Der
+Kernel hält dann an und schreibt den Platten-Cache nicht mehr. Findet der
+Treiber den Fehler selbst, etwa im Nachlauf, löst er `INT 2` aus und
+antwortet auf die Rückfrage mit 1.
+
 ### DH_PCIFIND, DH_PCICLASS
 
 Nummern 14 und 15 · Auftrag

@@ -2089,7 +2089,7 @@ häufen sich berichtigte Fehler in einer Bank, stirbt der Riegel.
   Der Treiber sieht daher jede Sekunde nach (`DH_POLL`); mehrere Fehler
   in derselben Sekunde zählen als einer. Kosten: zwei PCI-Lesezugriffe je
   Sekunde und rund 2,3 KB.
-- Er stellt nichts um. Ist ECC aus oder fehlen ECC-Riegel, lädt er nicht.
+- Ist ECC aus oder fehlen ECC-Riegel, lädt er nicht.
   **Das BIOS des P3B-F hat ECC in der Vorgabe aus**: Advanced, Chip
   Configuration, ganz unten „Data Integrity Mode“ auf ECC.
 - Fehler aus dem Speichertest des BIOS werden beim Laden verworfen. Der
@@ -2102,7 +2102,32 @@ häufen sich berichtigte Fehler in einer Bank, stirbt der Riegel.
 - SETUP probiert den Treiber wie eine ISA-Karte und trägt ihn nur ein,
   wenn ECC an ist.
 
-Geprüft in 86Box (master vom 26.12.2026, P3B-F, 128 MB, `mem_ecc = 1`,
+**Nicht berichtigbare Fehler halten das System an** (6.9, 28.12.2026).
+Das Programm hat dann falsche Daten gelesen, und die sollen nicht auf die
+Platte gelangen. Der Chipsatz meldet den Fehler über SERR# sofort als NMI
+(ERRCMD 90h Bit 1, PCI-Befehlsregister Bit 8, Port 61h Bit 2). Der Kernel
+fragt den Treiber (`DH_MEMERR`, `nmi_hit` in `kernel/net.c`) und zeigt
+„KERNEL PANIC: Speicherfehler (ECC), Adresse …, Bank …“, ohne den
+Platten-Cache zu schreiben. Was noch im Cache stand, geht verloren, das
+Dateisystem prüft der nächste Start. Kommt der NMI nicht an, hält der
+Nachlauf spätestens nach einer Sekunde an. Arbeitet gerade
+der Plattentreiber, fehlt danach der Eintrag in `PANIC.LOG`. Bei der Betriebsart „nur
+erkennen“ gilt jeder Fehler als nicht berichtigt.
+
+- `/NOHALT` zählt nur, wie bisher (so auch die Vorgabe von Linux).
+- Eine Bank mit 10, 100, 1.000 … Fehlern steht als Warnung im Protokoll:
+  Riegel tauschen.
+- Ein NMI ohne Treiber: SERR# und IOCHK# (Port 61h Bit 7/6) halten mit
+  dieser Ursache an. Ein NMI ohne erkennbare Ursache (Taster, VM) beendet
+  seitdem kein Programm mehr, es läuft alles weiter.
+
+Geprüft in 86Box auf dem P3B-F mit einem dafür geänderten 86Box, das jeden
+40. Fehler als Mehrbitfehler meldet, einmal mit NMI und einmal ohne
+(Nachlauf), während XCOPY schrieb; dazu `/NOHALT`. NMI ohne Ursache mit
+QEMU (`nmi` im Monitor). Auf Maschinen ohne ECC-Chipsatz bleibt es bei
+der Meldung über Port 61h, die kein Emulator auslöst.
+
+Zählen und Anzeige (6.8) geprüft in 86Box (master vom 26.12.2026, P3B-F, 128 MB, `mem_ecc = 1`,
 `mem_ecc_rate = 1200` im Abschnitt `[Machine]`): Anzahl, Adresse und
 Verteilung auf die Bänke stimmen mit der nachgerechneten Zufallsfolge von
 86Box überein; Entladen, Laden, `SETUP /HW`, englische Fassung. QEMU (kein

@@ -31,6 +31,9 @@ Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
 meldet“, `docs/NETZWERK.md` „Wenn eine Karte nicht mehr sendet“).
+Dazu Paket H: meldet der Chipsatz einen Speicherfehler, den ECC nicht
+berichtigen kann, hält das System an, bevor falsche Daten auf die Platte
+kommen (`docs/TREIBER.md` „ECC-Speicher“).
 
 AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI

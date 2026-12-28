@@ -3,18 +3,24 @@
  * ECC.SYS - zaehlt Speicherfehler, die der Chipsatz mit ECC-Speicher
  * findet und berichtigt - AT-DOS 6.8, ab Intel 440BX/GX
  *
- * CONFIG.SYS:  DEVICE=ECC.SYS
+ * CONFIG.SYS:  DEVICE=ECC.SYS [/NOHALT]
  *
  * Der Chipsatz merkt sich nur den ersten Fehler je Art, bis ihn jemand
  * abholt. Der Treiber sieht deshalb jede Sekunde nach (DH_POLL), zaehlt
  * und loescht die Merker. Mehrere Fehler in derselben Sekunde zaehlen
- * daher als einer. Er stellt nichts um: ob ECC an ist, bestimmt das
- * BIOS-Setup; ohne ECC laedt er nicht.
+ * daher als einer. Ob ECC an ist, bestimmt das BIOS-Setup; ohne ECC
+ * laedt er nicht.
+ *
+ * Fehler, die der Chipsatz nicht berichtigen kann (6.9): das Programm hat
+ * dann falsche Daten gelesen. Der Chipsatz meldet sie ueber SERR# sofort
+ * als NMI, der Kernel fragt hook() und haelt an, bevor sie auf die Platte
+ * gelangen (DH_MEMERR); der Nachlauf ist der Rueckfall. /NOHALT zaehlt nur.
  *
  * Register nach dem Datenblatt Intel 82443BX (290633), Geraet 0:
  *   50h NBXCFG  Bit 8:7 Betriebsart (0 aus, 1 nur erkennen, 2 berichtigen,
  *               3 auch im Speicher berichtigen), Bit 31:24 Bank n ohne ECC
  *   60h-67h DRB Ende der Bank n in 8 MB
+ *   90h ERRCMD  Bit 0 SERR# bei einem Bit, Bit 1 bei mehreren
  *   80h EAP     Bit 0 ein Bit, Bit 1 mehrere Bit (1 schreiben loescht),
  *               Bit 31:12 Adresse
  *   91h ERRSTS  Bit 0 ein Bit, 3:1 Bank dazu, Bit 4 mehrere Bit, 7:5 Bank
@@ -38,6 +44,12 @@ static unsigned loc = 0xFFFF;           /* PCI-Ort der Host-Bruecke      */
 static struct fapi_ecc e;
 static unsigned long secs, last;        /* Nachlaeufe seit dem Laden     */
 static char line[80];
+static unsigned char halt;              /* Kernel haelt an               */
+static unsigned char bad;               /* Nachlauf fand den Fehler      */
+static unsigned char ecmd;              /* ERRCMD, wie das BIOS es liess */
+
+void int2(void);
+#pragma aux int2 = "int 2" __modify [];
 
 /* Merker holen und loeschen -> Bit 0 berichtigt, Bit 1 nicht berichtigbar;
    Adresse und Bank in e */
@@ -63,7 +75,7 @@ static unsigned fetch(void)
         pci_wr(loc, R_EAP, a, 1);
     if (st & 0x11)
         pci_wr(loc, R_ERRSTS + 1, st & 0x11, 1);
-    return k;
+    return e.mode == 1 ? 2 : k;         /* nur erkennen: nie berichtigt  */
 }
 
 /* ins Protokoll (DMESG): der 1., 2., 4., 8. ... Fehler - eine Bank, die
@@ -90,13 +102,27 @@ static void note(unsigned k)
     devhlp(DH_KLOG, 0, (unsigned)line, (unsigned)(p - line));
 }
 
-/* Nachlauf, jede Sekunde; darf nicht schlafen */
-static unsigned poll(void __far *v)
+/* eine Bank liefert dauernd Fehler: beim 10., 100., ... warnen          */
+static void warn(unsigned b)
+{
+    unsigned n = e.bank[b];
+    char *p;
+
+    if (n != 10 && n != 100 && n != 1000 && n != 10000)
+        return;
+    p = scat(line, "<3>ECC: Bank ");
+    p = udec(p, b);
+    p = scat(p, " hat schon ");
+    p = udec(p, n);
+    p = scat(p, " Fehler, Speicherriegel tauschen\n");
+    devhlp(DH_KLOG, 0, (unsigned)line, (unsigned)(p - line));
+}
+
+/* Merker holen und zaehlen -> Bit 1: nicht berichtigt */
+static unsigned count(void)
 {
     unsigned k;
 
-    (void)v;
-    secs++;
     if ((k = fetch()) == 0)
         return 0;
     last = secs;
@@ -104,13 +130,64 @@ static unsigned poll(void __far *v)
         e.corr++;
     if (k & 2)
         e.uncorr++;
-    if (e.last != 0xFF && e.bank[e.last] != 0xFFFF)
+    if (e.last != 0xFF && e.bank[e.last] != 0xFFFF) {
         e.bank[e.last]++;
+        warn(e.last);
+    }
     if (k & 1)
         note(1);
     if (k & 2)
         note(2);
+    return k & 2;
+}
+
+/* Nachlauf, jede Sekunde; darf nicht schlafen */
+static unsigned poll(void __far *v)
+{
+    (void)v;
+    secs++;
+    if (count() && halt) {
+        bad = 1;
+        int2();                         /* -> Kernel -> hook()           */
+    }
     return 0;
+}
+
+/* NMI (DH_MEMERR): Speicherfehler? -> 1, Text nach v */
+static unsigned hook(void __far *v)
+{
+    char __far *d = v;
+    char *p;
+
+    if (!bad && !count())
+        return 0;
+    p = scat(line, "Speicherfehler (ECC)");
+    if (e.addr != 0xFFFFFFFFUL) {
+        p = scat(p, ", Adresse ");
+        p = hex(p, e.addr, 8);
+        p = scat(p, "h");
+    }
+    if (e.last != 0xFF) {
+        p = scat(p, ", Bank ");
+        p = udec(p, e.last);
+    }
+    *p = 0;
+    for (p = line; (*d = *p) != 0; p++)
+        d++;
+    return 1;
+}
+
+/* Fehler, die nicht zu berichtigen sind, sofort als NMI melden: Chipsatz ->
+   SERR# -> Port 61h. Steht dort schon ein SERR# an, bleibt es beim Nachlauf */
+static void arm(void)
+{
+    if (!halt)                          /* das BIOS schaltet es oft ein  */
+        pci_wr(loc, R_ERRSTS, ecmd & ~3, 1);
+    if (!halt || (inp(0x61) & 0x80))
+        return;
+    pci_wr(loc, 0x04, (unsigned)(pci_rd(loc, 0x04) & 0xFFFF) | 0x100, 2);
+    pci_wr(loc, R_ERRSTS, ecmd | (e.mode == 1 ? 3 : 2), 1);
+    outp(0x61, inp(0x61) & 0x0B);       /* Bit 2 = 0: SERR# durchlassen  */
 }
 
 static void query(struct drv_ioc __far *q)
@@ -172,6 +249,10 @@ static void init(void)
     p = scat(line, "  ECC-Speicher (Intel 440BX/GX): ");
     scat(p, e.mode == 1 ? "Fehler werden nur erkannt\n" : "Fehler werden berichtigt\n");
     dputs(line);
+    ecmd = (unsigned char)pci_rd(loc, R_ERRSTS);
+    if (!has_opt(r->args, "/NOHALT") && !devhlp(DH_MEMERR, 0, fent(3, hook), 0))
+        halt = 1;
+    arm();
     r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -198,9 +279,13 @@ void strategy(void)
         break;
     case DRV_RESUME:                    /* das BIOS hat neu eingerichtet: */
         fetch();                        /* seine Reste zaehlen nicht      */
+        arm();
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:
+        pci_wr(loc, R_ERRSTS, ecmd, 1);
+        if (halt)
+            devhlp(DH_MEMERR, 0, 0, 0);
         devhlp(DH_POLL, 0, 0, 0);
         r->status = DRV_OK;
         break;

@@ -6664,7 +6664,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     if (fn == DH_LPTREG)                        /* 6.9: LPT1-3 (lptreg.c) */
         return lptx_reg(drv_of(dsel), dsel, bx, cx);
     if ((fn >= DH_NETREG && fn <= DH_NETKICK) ||    /* Netzwerk (net.c),    */
-        fn == DH_NETTAP || fn == DH_IDCREG || fn == DH_ATTACHDD || fn == DH_POLL)  /* IDC, Nachlauf */
+        fn == DH_NETTAP || fn == DH_IDCREG || fn == DH_ATTACHDD || fn == DH_POLL ||
+        fn == DH_MEMERR)  /* IDC, Nachlauf */
         return net_devhlp(fn, drv_of(dsel), dsel, bx, cx);
     return 0xFFFF;
 }
