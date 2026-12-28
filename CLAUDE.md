@@ -1996,6 +1996,10 @@ auf `5.x`.
 apps/task_progman.c `is_shell`/`start_dir`, 286-tauglich): `start_dir`
 fehlt hier noch, sonst nur `it->dir` durch den Stamm des Startlaufwerks
 ersetzen, wenn es leer ist und `is_shell` zutrifft.
+(307) offen – Strg+D in leerer Eingabezeile beendet CMD wie EXIT (main
+fd1a670, apps/task_cmd.c `line_eof`/`read_line`, 286-tauglich) und ebenso
+COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
+`freedos/patches/freecom-strg-d.patch`). Neue Funktion.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
