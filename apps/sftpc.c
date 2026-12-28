@@ -356,7 +356,8 @@ int sf_start(void)
 
 /* ---- Uebertragen -------------------------------------------------------- */
 /* "n Byte in s,z s (r KB/s)" - ohne 32-Bit-Division */
-static unsigned long t0;
+static unsigned long tsum;              /* 10 ms                          */
+static unsigned tlast;                  /* laeuft nach 655 s um           */
 static unsigned long udv(unsigned long n, unsigned long d)
 {
     unsigned long q = 0, r = 0;
@@ -373,14 +374,23 @@ static unsigned long udv(unsigned long n, unsigned long d)
     return q;
 }
 
+void sf_tick(void)
+{
+    unsigned t = DosQTicks();
+    tsum += (unsigned)(t - tlast);
+    tlast = t;
+}
+
 void sf_time(unsigned long n)
 {
     unsigned long t;
     if (!n) {
-        t0 = DosQTicks();
+        tlast = DosQTicks();
+        tsum = 0;
         return;
     }
-    t = (unsigned long)DosQTicks() - t0;     /* 10 ms      */
+    sf_tick();
+    t = tsum;
     sf_outn(n);
     out(" Byte in ");
     sf_outn(udv(t, 100));
@@ -450,6 +460,7 @@ void sf_get(const char *rem, const char *loc)
             break;
         }
         off += n;
+        sf_tick();
     }
     DosClose(h);
     fclose_r(0);
@@ -503,6 +514,7 @@ void sf_put(const char *loc, const char *rem)
         if (sf_xmit(hd + n) || sf_status(sf_reply(), rem))
             break;
         off += n;
+        sf_tick();
     }
     DosClose(h);
     fclose_r(rem);
