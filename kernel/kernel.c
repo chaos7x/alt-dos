@@ -4254,9 +4254,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return shr_fapi(usel, a1, a2, a3);
     case FAPI_NPIPE:
         return np_fapi(usel, a1, a2, a3);
-    case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:
     case FAPI_BUFRESET:                         /* werr.c                 */
         return buf_reset(a1);
+    case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:
     case FAPI_CWAIT:                            /* DosCWait (ipc7.c)      */
         return ipc7_fapi(fn, usel, a1, a2, a3);
     case FAPI_THREAD:                           /* 5.x: ein Thread je Task */
