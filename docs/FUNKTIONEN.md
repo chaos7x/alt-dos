@@ -1261,6 +1261,9 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `DosFreeSpaceKB`, SMBCLI meldet die KB des Servers
 - CMD: Strg+C an der Eingabezeile verwirft sie wie bei COMMAND.COM (`^C`,
   neue Eingabeaufforderung) – vorher geschah nichts (6.3)
+- CMD: Strg+D in leerer Eingabezeile beendet den Befehlsinterpreter wie
+  `EXIT` (wie die Shells unter Linux); steht schon etwas in der Zeile,
+  geschieht nichts, die erste Shell (`/P`) bleibt (6.8)
 - `KINIT [Name[@REALM]] [/KDC:Adresse]`, `KINIT /R`, `KLIST`, `KDESTROY` (6.3):
   Anmeldung an einer Domäne (Active Directory, Samba-AD, MIT) mit
   Kerberos v5, aes256-cts-hmac-sha1-96 (rc4-hmac als Rückfall für

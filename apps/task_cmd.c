@@ -428,8 +428,15 @@ static int complete(unsigned *n, unsigned *pos, int again)
     return 0;
 }
 
+/* Strg+D in leerer Zeile (wie unter Linux): EXIT zeigen und melden */
+static int line_eof(void)
+{
+    puts("EXIT\n");
+    return 0;
+}
+
 /* CTTY: Zeile ueber die Standardeingabe (z. B. COM1), mit Echo */
-static void read_line_tty(void)
+static int read_line_tty(void)
 {
     unsigned n = 0;
     char c;
@@ -441,6 +448,8 @@ static void read_line_tty(void)
         }
         if (c == '\r' || c == '\n')
             break;
+        if (c == 4 && !n)
+            return line_eof();
         if ((c == 8 || c == 127) && n) {
             n--;
             puts("\b \b");
@@ -451,22 +460,22 @@ static void read_line_tty(void)
     }
     line[n] = 0;
     puts("\r\n");
+    return 1;
 }
 
 static int bdepth, echo_on;
 static volatile int break_req;
 static void on_break(unsigned sig);
 
-static void read_line(void)
+/* Eingabezeile nach line[]; 0 = Strg+D in leerer Zeile */
+static int read_line(void)
 {
     unsigned n = 0, pos = 0, k, key, browse = 0;
     unsigned char c, sc;
     int tabbed = 0, top = !bdepth;
 
-    if (ctty) {
-        read_line_tty();
-        return;
-    }
+    if (ctty)
+        return read_line_tty();
     overwrite = 0;
     if (top) {                          /* Strg+C bricht die Zeile ab    */
         break_req = 0;                  /* (wie COMMAND.COM), statt dass */
@@ -496,6 +505,12 @@ static void read_line(void)
             tabbed = 0;
         if (c == 13) {
             break;
+        } else if (c == 4) {                /* Strg+D: nur leere Zeile */
+            if (n)
+                continue;
+            if (top)
+                F2(FAPI_SETSIGHANDLER, 0, 0);
+            return line_eof();
         } else if KEY_EXT(c, sc) {   /* Sondertasten         */
             switch (sc) {
             case 0x4B:                      /* links                */
@@ -603,6 +618,7 @@ static void read_line(void)
         F2(FAPI_SETSIGHANDLER, 0, 0);
     line[n] = 0;
     hist_add(line, n);
+    return 1;
 }
 
 /* ein Wort aus der Eingabe als eigene Zeichenkette */
@@ -5511,7 +5527,11 @@ void main(void)
         unsigned i;
         if (echo_on)
             show_prompt();
-        read_line();
+        if (!read_line()) {             /* Strg+D = EXIT (/P bleibt)     */
+            if (!execute("EXIT"))
+                break;
+            continue;
+        }
         expand(0, mac_expand(line, mx, sizeof(mx)) ? mx : line);
         for (i = 0; (mx[i] = ebuf[i]) != 0; i++)
             ;                           /* ebuf braucht run_chain selbst */
