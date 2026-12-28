@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
  * AT-DOS 7.x - FAPI32: Dateien, Verzeichnisse, Laufwerke */
 #include "lib.h"
+#include "handle.h"
 
 static uint8_t kind[64];                /* NKH_* + 1 je Handle, 0 = fragen */
 /* ganze Laufwerke: die Stelle fuehrt die Bibliothek */
@@ -19,7 +20,7 @@ static unsigned kind_of(unsigned h)
         kind[h] = (uint8_t)(i.kind + 1);
     return i.kind;
 }
-static unsigned made(int32_t h, unsigned k)
+unsigned lib_made(int32_t h, unsigned k)
 {
     if (h >= 0 && (uint32_t)h < sizeof kind)
         kind[h] = (uint8_t)(k + 1);
@@ -115,8 +116,10 @@ static unsigned open(const char *name, uint32_t fl)
     char *p;
     int32_t h;
 
+    if (lib_com_open && (lib_com_open(name, &n) || lib_npipe_open(name, &n)))
+        return n;
     if (dev >= 0)
-        return made(nk2(NK_CREATE, dev, 0),
+        return lib_made(nk2(NK_CREATE, dev, 0),
                     dev == NKO_NULL ? NKH_NULL : NKH_CONSOLE);
     p = lib_path(name, 0, &n);
     if (!p)
@@ -131,7 +134,7 @@ static unsigned open(const char *name, uint32_t fl)
             h = NK_E_DENIED;
         }
     }
-    return made(h, NKH_FILE);
+    return lib_made(h, NKH_FILE);
 }
 
 unsigned DosOpen(const char *n)   { return open(n, 0); }
@@ -151,6 +154,8 @@ unsigned DosClose(unsigned h)
     for (i = 0; i < 4; i++)
         if (h && drv[i].h == h)
             drv[i].h = 0;
+    if (lib_dev_close)
+        lib_dev_close(h);
     if (h < sizeof kind)
         kind[h] = 0;
     return lib_err(nk1(NK_CLOSE, h));
@@ -227,7 +232,7 @@ static unsigned open_raw(char a, char b, unsigned mode)
     drv[i].h = (unsigned)h;             /* nie 0: das ist die Eingabe */
     drv[i].lba = (mode & DRV_OPEN_LBA) != 0;
     drv[i].pos = 0;
-    return made(h, NKH_VOLUME);
+    return lib_made(h, NKH_VOLUME);
 }
 
 unsigned DosOpenDrive(unsigned d, unsigned mode)
@@ -288,6 +293,8 @@ unsigned DosRead(unsigned h, void *buf, unsigned n)
         return read_line(buf, n);
     if (kind_of(h) == NKH_VOLUME)
         return drive_io(NK_READ, h, buf, n);
+    if (kind_of(h) >= LIBH_COM && lib_dev_read)
+        return lib_dev_read(h, buf, n);
     return lib_err(nk5(NK_READ, h, NK_U(buf), n, NK_POS, NK_POS));
 }
 
@@ -296,6 +303,8 @@ unsigned DosWrite(unsigned h, const void *buf, unsigned n)
     lib_brk_poll();
     if (kind_of(h) == NKH_VOLUME)
         return drive_io(NK_WRITE, h, buf, n);
+    if (kind_of(h) >= LIBH_COM && lib_dev_write)
+        return lib_dev_write(h, buf, n);
     return lib_err(nk_write((int32_t)h, buf, n));
 }
 
@@ -349,8 +358,8 @@ unsigned DosPipe(unsigned *hh)
 {
     unsigned r = lib_err(nk1(NK_PIPE, hh));
     if (!r) {
-        made((int32_t)hh[0], NKH_PIPE);
-        made((int32_t)hh[1], NKH_PIPE);
+        lib_made((int32_t)hh[0], NKH_PIPE);
+        lib_made((int32_t)hh[1], NKH_PIPE);
     }
     return r;
 }
@@ -358,7 +367,8 @@ unsigned DosQHandType(unsigned h)
 {
     unsigned k = kind_of(h);
     return FAPI_FAILED(k) ? k : k == NKH_CONSOLE ? HT_CONSOLE :
-           k == NKH_PIPE ? HT_PIPE :
+           k == NKH_PIPE || k == LIBH_NMPIPE ? HT_PIPE :
+           k == LIBH_COM || k == NKH_SERIAL ? HT_DEVICE :
            k == NKH_VOLUME ? HT_DRIVE : k == NKH_NULL ? HT_DEVICE : HT_FILE;
 }
 

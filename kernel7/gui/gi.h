@@ -181,6 +181,7 @@ uint32_t sysrgb(int i);
  * GuiChooseFont ruft. Nummer wie DF_*, ab FT: Platz << 2, 1 = unterstrichen, 2 =
  * durchgestrichen; sie gilt bis zum naechsten tt_use */
 #define FT      16
+#define DF_OEM  15              /* DF_FIXED, Text in CP437 (OEM_FIXED_FONT) */
 struct ttspec { uint16_t face, ppem; uint8_t bold, ital, line; };
 #define WEAK    __attribute__((weak))
 int  tt_spec(const LOGFONT *lf, struct ttspec *s) WEAK;     /* 0 = Schrift des Dienstes */

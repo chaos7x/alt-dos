@@ -74,7 +74,8 @@
 #define NK_PORT         53  /* Name, Laenge                     Handle      */
 #define NK_CONNECT      54  /* Name, Laenge, int32_t[2]         0           */
 #define NK_ACCEPT       55  /* Port, int32_t[2]                 Programm    */
-#define NK_NCALLS       56
+#define NK_SERIAL       56  /* Handle, struct nk_serial *, NKL_*  0          */
+#define NK_NCALLS       57
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -95,6 +96,7 @@
 #define NKO_VIEW         8  /* Handle einer Konsole mit NKC_VIEW: ihr
                              * Bildschirm, siehe struct nk_view */
 #define NKC_VIEW         3  /* NKO_CONSOLE: eine fuer NKO_VIEW */
+#define NKO_SERIAL       9  /* serieller Anschluss ab 0, siehe NK_SERIAL */
 
 /* NK_PIPE: Lesen wartet auf das erste Byte und liefert, was da ist; 0 =
  * niemand schreibt mehr. Schreiben wartet, bis alles untergebracht ist;
@@ -210,6 +212,7 @@ struct nk_fileinfo {
 #define NKH_PIPE         2
 #define NKH_NULL         3
 #define NKH_VOLUME       4
+#define NKH_SERIAL       5
 struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     struct nk_fileinfo i;
     uint32_t name_len;
@@ -381,6 +384,34 @@ struct nk_session {
  * Ergebnis ist die Nummer des Programms (wie nk_procstat.id). */
 #define NK_PORTNAME      32
 #define NK_TRY           0xFFFFFFFEUL
+
+/* --- Serielle Anschluesse --------------------------------------------------
+ * NK_CREATE(NKO_SERIAL, 0-3) oeffnet COM1 bis COM4: NK_E_NOTFOUND = den gibt es
+ * nicht, NK_E_BUSY = ein anderes Handle hat ihn. Lesen wartet auf das erste
+ * Zeichen, Schreiben, bis alles im Puffer steht; an der Stelle NK_TRY wartet
+ * beides nicht und meldet, wie viel es war (auch 0). Auf das Handle kann man
+ * warten: es ist gesetzt, solange Zeichen da sind. Nach dem Schliessen geht der
+ * Rest noch hinaus, DTR faellt. NK_SERIAL stellt ein, was NKL_* nennt (0:
+ * nichts), und liefert den Stand; Fehler in lsr meldet es einmal. */
+struct nk_serial {
+    uint32_t baud;          /* bis 115200; zurueck kommt die wirkliche */
+    uint8_t  lcr;           /* Datenbits - 5 | 4 = 2 Stoppbits | Paritaet, wie
+                             * im Register des 8250 */
+    uint8_t  flow;          /* NKL_CTS, _XON */
+    uint8_t  wires;         /* NKL_DTR, _RTS, _BREAK */
+    uint8_t  fifo;          /* -> hat eine Warteschlange (16550) */
+    uint8_t  lsr, msr;      /* -> wie beim 8250; Bit 5, 6: alles gesendet */
+    uint16_t base;          /* -> Portadresse */
+    uint32_t in, out;       /* -> Zeichen in den Puffern */
+};
+#define NKL_LINE         1  /* baud, lcr, flow */
+#define NKL_WIRES        2  /* wires */
+#define NKL_CTS          1  /* RTS und CTS halten an, beide Richtungen */
+#define NKL_XON          2  /* XOFF haelt das Senden an, XON gibt es frei;
+                             * gelesen werden sie trotzdem */
+#define NKL_DTR          1
+#define NKL_RTS          2
+#define NKL_BREAK        4
 
 /* --- Anzeige ---------------------------------------------------------------
  * NK_CREATE(NKO_DISPLAY) gibt die Grafikkarte einem Programm, dem

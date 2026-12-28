@@ -4,6 +4,7 @@
 
 static uint16_t child_rc;               /* Bit 8: abgebrochen */
 static int32_t bg[8];                   /* EXEC_BG, 0 = frei */
+static int32_t kid[8];                  /* EXEC_PID: PID - 1 -> Handle */
 
 unsigned DosQChildRC(void)  { return child_rc & 0xFF; }
 unsigned DosQChildEnd(void) { return child_rc; }
@@ -128,6 +129,16 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
         nk1(NK_CLOSE, own);
     if (h < 0)
         return lib_err(h);
+    if (mode & EXEC_PID && (m == EXEC_BG || m == EXEC_DETACH)) {
+        for (i = 0; i < 8 && kid[i] && nk_wait1(kid[i], 0); i++)
+            ;                           /* frei oder zu Ende und vergessen */
+        if (i < 8) {
+            if (kid[i])
+                nk1(NK_CLOSE, kid[i]);
+            kid[i] = h;
+            return EXEC_PIDRET | (i + 1);
+        }
+    }
     if (m == EXEC_BG) {
         for (i = 0; i < 8 && bg[i]; i++)
             ;
@@ -140,5 +151,31 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
     nk1(NK_CLOSE, h);
     if (m == EXEC_REPLACE)
         DosExit(child_rc);
+    return 0;
+}
+
+/* Kinder von EXEC_PID. Die PID gilt nur hier, sie ist nicht die von DosProcId */
+unsigned DosCWait(struct fapi_cwait *w, unsigned flags)
+{
+    struct nk_procinfo p;
+    int32_t h[8], r;
+    unsigned nr[8], i, n = 0;
+
+    for (i = 0; i < 8; i++)
+        if (kid[i] && (!w->pid || w->pid == i + 1)) {
+            h[n] = kid[i];
+            nr[n++] = i;
+        }
+    if (!n)
+        return FAPI_ERR(128);           /* WAIT_NO_CHILDREN */
+    r = nk4(NK_WAIT, h, n, NKW_ANY, flags & CW_NOWAIT ? 0 : NK_FOREVER);
+    if (r < 0)
+        return r == NK_E_TIMEOUT ? FAPI_ERR_AGAIN : lib_err(r);
+    w->rcab = 0x1FF;
+    if (!nk2(NK_PROC_INFO, h[r], &p) && p.state == NKS_EXIT)
+        w->rcab = (uint16_t)(p.rc & 0xFF);
+    w->pid = (uint16_t)(nr[r] + 1);
+    nk1(NK_CLOSE, h[r]);
+    kid[nr[r]] = 0;
     return 0;
 }

@@ -113,6 +113,12 @@ unsigned DosDup(unsigned h);                /* gemeinsame Stelle (OS/2) */
 unsigned DosDup2(unsigned h, unsigned std); /* h FFFFh = Konsole        */
 unsigned DosPipe(unsigned *hh);
 unsigned DosQHandType(unsigned h);
+unsigned DosMakeNmPipe(const char *name, unsigned flags);
+unsigned DosConnectNmPipe(unsigned h);
+unsigned DosDisConnectNmPipe(unsigned h);
+unsigned DosQNmPipeState(unsigned h, struct fapi_npstate *s);
+long     DosWaitHandle(unsigned h);         /* fuer GuiWait (gui/atgui.h) */
+unsigned DosComCtl(unsigned n, struct fapi_comcfg *c, unsigned set);   /* retry Bit 3: XON/XOFF */
 unsigned DosDelete(const char *name);
 unsigned DosMkDir(const char *name);
 unsigned DosRmDir(const char *name);
@@ -138,6 +144,7 @@ unsigned DosLabel(unsigned d, struct fapi_label *out, const char *neu);
 /* --- Programme, Umgebung, Speicher, Zeit --- */
 void     DosExit(unsigned rc) __attribute__((noreturn));
 unsigned DosExecPgm(const char *cmd, unsigned mode);
+unsigned DosCWait(struct fapi_cwait *w, unsigned flags);
 unsigned DosQChildRC(void);
 unsigned DosQChildEnd(void);                /* dazu Bit 8: abgebrochen  */
 unsigned DosGetArgs(char *buf);             /* FAPI_ARGLEN              */
@@ -223,6 +230,7 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define fapi_call(fn, a, b, c)  FC_##fn(a, b, c)
 #define FC_FAPI_NET(fn, p, n)   DosNet(fn, (void *)(p), n)
 #define FC_FAPI_UFS(fn, a, b)   DosUfs(fn, (unsigned)(a), (unsigned)(b))
+#define FC_FAPI_CWAIT(w, f, x)  DosCWait((void *)(w), f)
 #define FC_FAPI_RANDOM(b, n, x) DosRandom((void *)(b), n)
 #define F2(fn, a, b)        F2_##fn(a, b)
 #define F2_FAPI_SETSIGHANDLER(a, b) DosSetSigHandler(0, 0)

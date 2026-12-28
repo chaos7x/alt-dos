@@ -76,7 +76,7 @@ static struct {
 #define C_SSH   1
 #define C_TEL   2
 #define NET     (cf.type != C_COM)
-#define FLOW    (NET ? 0 : cf.flow)
+#define FLOW    (net ? 0 : cf.flow)
 
 static const WORD bauds[10] = { 11, 30, 60, 120, 240, 480, 960, 1920, 3840, 11520 };    /* / 10 */
 static const char *const baudt[10] = { "110", "300", "600", "1200", "2400", "4800", "9600",
@@ -93,7 +93,7 @@ static const char *const typet[3] = { "COM", "SSH", "Telnet" };
 static WORD comerr;
 static BYTE msr, running = 1;
 static char file[128], ofile[128], line[256];
-static WORD shadow[25 * 80];
+static VTCELL shadow[25 * 80];
 static WORD hist, hist_n, hist_p;       /* Rueckblick: Segment, Zeilen, naechste */
 static WORD back;                       /* so viele Zeilen ueber dem Ende */
 static short ox, vw = 80, vh = 24;      /* Ausschnitt in Zellen           */
@@ -153,16 +153,16 @@ static WORD now(void)
 static WORD total(void) { return hist_n + vt_rows; }
 
 /* Zeile n (0 = aelteste im Rueckblick) */
-static unsigned __far *lineptr(WORD n)
+static VTCELL __far *lineptr(WORD n)
 {
     if (n < hist_n)
-        return (unsigned __far *)MK_FP(hist, ((hist_p + HIST - hist_n + n) % HIST) * 160);
+        return (VTCELL __far *)MK_FP(hist, ((hist_p + HIST - hist_n + n) % HIST) * 160);
     return vt_scr + (n - hist_n) * 80;
 }
 
 static void hist_add(void)
 {
-    unsigned __far *d = (unsigned __far *)MK_FP(hist, hist_p * 160);
+    VTCELL __far *d = (VTCELL __far *)MK_FP(hist, hist_p * 160);
     WORD i;
     for (i = 0; i < 80; i++)
         d[i] = vt_scr[i];
@@ -196,8 +196,8 @@ static void row(HDC dc, short r, BYTE all)
 {
     static char t[81];
     WORD y = first() + r, v, a;
-    unsigned __far *p = y < total() ? lineptr(y) : 0;
-    WORD *s = shadow + r * 80;
+    VTCELL __far *p = y < total() ? lineptr(y) : 0;
+    VTCELL *s = shadow + r * 80;
     short c, k, e;
     e = ox + vw < 80 ? ox + vw : 80;
     for (c = ox; c < e; ) {
@@ -338,8 +338,8 @@ rest:
     } else if (com && !NET) {
         if (msr & 0x80) scat(t, "  Tr\xE4ger", sizeof(t));
         if (msr & 0x20) scat(t, "  bereit", sizeof(t));
-        if (xoff) scat(t, "  angehalten (XOFF)", sizeof(t));
     }
+    if (com && xoff) scat(t, "  angehalten (XOFF)", sizeof(t));
     GuiSetBkMode(dc, TRANSPARENT);
     GuiSetTextColor(dc, 0);
     r.left += 6;
@@ -398,6 +398,9 @@ static BOOL com_set(void)
         c.lcr = (BYTE)((tmode >= T_XSEND ? 3 : cf.bits - 5) | (cf.stop2 ? 4 : 0) |
                        (tmode >= T_XSEND ? 0 : cf.par == 1 ? 0x18 : cf.par == 2 ? 0x08 : 0));
         c.retry = (BYTE)(2 | (cf.flow == 2 ? 4 : 0));
+#ifdef FAPI32                           /* der Kernel haelt selbst an        */
+        if (cf.flow == 1 && tmode < T_XSEND) c.retry |= 8;
+#endif
         r = DosComCtl(cf.port, &c, 1);
         msr = c.msr;
     }
@@ -675,7 +678,7 @@ static WORD crc(const BYTE *d, WORD n)
     while (n--) {
         c ^= (WORD)*d++ << 8;
         for (i = 0; i < 8; i++)
-            c = c & 0x8000 ? c << 1 ^ 0x1021 : c << 1;
+            c = (c & 0x8000 ? c << 1 ^ 0x1021 : c << 1) & 0xFFFF;
     }
     return c;
 }
@@ -901,8 +904,14 @@ static void show(const BYTE *b, WORD n)
     WORD i;
     for (i = 0; i < n; i++) {
         BYTE c = b[i], esc;
-        if (c == 0x11 && FLOW == 1) { xoff = 0; continue; }
-        if (c == 0x13 && FLOW == 1) { xoff = 1; continue; }
+        if ((c == 0x11 || c == 0x13) && FLOW == 1) {
+            esc = c == 0x13;
+            if (xoff != esc) {
+                xoff = esc;
+                status(0);
+            }
+            continue;
+        }
         if (!c || c == 0x7F)
             continue;
         if (cf.bits == 7 && !NET)
@@ -934,13 +943,15 @@ static BYTE pump(void)
     if (!com || busy)
         return 0;
     busy = 1;
-    if (NET && !net_wait()) {
+    /* net, nicht NET: solange der Dialog offen ist, steht in cf schon die
+       neue Art, und die Verbindung ist noch die alte */
+    if (net && !net_wait()) {
         busy = 0;
         return 0;
     }
     for (k = 0; k < 8; k++) {
         n = DosRead(com, b, sizeof(b));
-        if (NET && n != FAPI_ERR_AGAIN && (!n || FAPI_FAILED(n))) {
+        if (net && n != FAPI_ERR_AGAIN && (!n || FAPI_FAILED(n))) {
             net_end(1);
             busy = 0;
             return 1;
@@ -1597,7 +1608,7 @@ static void copy(void)
 {
     short ya = sy0, xa = sx0, yb = sy1, xb_ = sx1, y, x, n;
     WORD k = 0, seg;
-    unsigned __far *p;
+    VTCELL __far *p;
     char __far *d;
     if (!sel)
         return;
@@ -2046,7 +2057,7 @@ void main(void)
         err("Zu wenig Speicher.");
         DosExit(1);
     }
-    vt_scr = (unsigned __far *)MK_FP(vt_sel, 0);
+    vt_scr = (VTCELL __far *)MK_FP(vt_sel, 0);
     load("WIN.INI", "Terminal");
     DosGetArgs(args);
     word(skip(args), a1, sizeof(a1));
@@ -2123,7 +2134,14 @@ void main(void)
         else {
             if (idle < 200) idle++;             /* ruhig: seltener nachsehen */
             GuiFlush();
+#ifdef FAPI32                           /* aufwachen, wenn etwas kommt       */
+            {
+                long w = DosWaitHandle(com);
+                GuiWait(&w, 1, txn || tmode || pq ? 10 : net == 1 ? 100 : 60000, 1);
+            }
+#else
             DosSleep(tmode >= T_XSEND ? 10 : idle < 100 ? 20 : 50);
+#endif
         }
     }
     GuiTerm();

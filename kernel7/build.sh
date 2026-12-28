@@ -65,6 +65,7 @@ sym calc fenster CALC
 sym sol fenster SOL
 sym charmap fenster CHARMAP
 sym write fenster WRITE
+sym terminal fenster TERMINAL
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
 sym mem text SYSINFO
@@ -79,7 +80,7 @@ for f in clock wintest; do nat $f prog/$f.c prog/dsp.c $B/sym_$f.c; done
 mkdir -p $B/fapi
 FF="${CF/-mgeneral-regs-only/} -ffunction-sections -fdata-sections"
 L=
-for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net fapi/ufs utf; do
+for f in fapi/base fapi/env fapi/file fapi/exec fapi/con fapi/info fapi/net fapi/ufs fapi/npipe utf; do
     ${P}gcc $FF -c $f.c -o $B/fapi/$(basename $f).o
     L="$L $B/fapi/$(basename $f).o"
 done
@@ -123,13 +124,13 @@ ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-e
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write"
+WINAPPS="calc sol charmap calendar taskmgr write terminal"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done
-fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
+fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
 sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
 for f in boot hdboot fat32boot mbr gptmbr cdboot; do
@@ -164,7 +165,10 @@ fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ..
 fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
     $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
 fapi net "$ALT" $(printf '../apps/%s.c ' task_net util arcutil tz)
-TOOLS="$TOOLS ping ipconfig tracert nslookup wget smbcli net"
+fapi telnet "$ALT" $(printf '../apps/%s.c ' task_telnet wterm util)
+fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
+    $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519)
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net"
 
 fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
 fapi format "-include fapi32.h -Ifmt -funsigned-char" fmt/format.c fmt/mkfat.c ../apps/util.c
@@ -186,7 +190,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
     done
 }
 cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
-    cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma \
+    cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }

@@ -90,6 +90,10 @@ static int32_t sys_write(const uint32_t *a)
         r = sock_send((struct sock *)k, a[1], a[2], 0);
         kobj_put(k);
         return r;
+    } else if (k->kind == KO_SERIAL) {
+        r = serial_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
+        kobj_put(k);
+        return r;
     } else if (k->kind == KO_VIEW) {
         r = write_view(k, a[1], a[2]);
         kobj_put(k);
@@ -152,6 +156,11 @@ static int32_t sys_create(const uint32_t *a)
         int32_t r;
         struct kobj *k = disp_there ? disp_open(&r) : 0;
         return k ? give(k) : disp_there ? r : NK_E_NOTFOUND;
+    }
+    if (a[0] == NKO_SERIAL) {
+        int32_t r;
+        struct kobj *k = serial_open(a[1], &r);
+        return k ? give(k) : r;
     }
     if (a[0] == NKO_BREAK) {
         if (!ME->con)
@@ -598,6 +607,8 @@ static int32_t sys_read(const uint32_t *a)
         r = disp_read(k, a[1], a[2]);
     else if (k->kind == KO_VIEW)
         r = read_view(k, a[1], a[2]);
+    else if (k->kind == KO_SERIAL)
+        r = serial_read(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
     else if (k->kind == KO_SOCK)
         r = sock_recv((struct sock *)k, a[1], a[2], 0, WAIT_FOREVER);
     else if (k->kind == KO_NULL)
@@ -684,10 +695,11 @@ static int32_t sys_fileinfo(const uint32_t *a)
     }
     else
         i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
+                        : kind == KO_SERIAL ? NKH_SERIAL
                                                                    : NKH_PIPE;
     kobj_put(k);
     if (kind != KO_FILE && kind != KO_CONSOLE && kind != KO_NULL &&
-        kind != KO_PIPER && kind != KO_PIPEW)
+        kind != KO_PIPER && kind != KO_PIPEW && kind != KO_SERIAL)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }
@@ -927,6 +939,17 @@ static int32_t sys_accept(const uint32_t *a)
     if (r > 0) {
         int32_t g = give_two(e, a[1]);
         r = g ? g : r;
+    }
+    return r;
+}
+
+static int32_t sys_serial(const uint32_t *a)
+{
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_SERIAL, &r);
+    if (k) {
+        r = serial_ctl(k, a[1], a[2]);
+        kobj_put(k);
     }
     return r;
 }
@@ -1227,7 +1250,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_FS_GET] = sys_fs_get,           [NK_FS_PUT] = sys_fs_put,
     [NK_FS_CTL] = sys_fs_ctl,           [NK_DISPLAY] = sys_display,
     [NK_PORT] = sys_port,               [NK_CONNECT] = sys_connect,
-    [NK_ACCEPT] = sys_accept,
+    [NK_ACCEPT] = sys_accept,           [NK_SERIAL] = sys_serial,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

@@ -22,10 +22,19 @@
  * CP437, fuer die eigenen Texte von SSH und TELNET, wterm.h), VT_BELL() und VT_OFF() (die
  * oberste Zeile rollt gleich hinaus) liefert es als Makros.
  */
+#ifdef FAPI32                           /* 7.x: flach, eine Zelle bleibt 16 Bit */
+#ifndef __far
+#define __far
+#endif
+#define MK_FP(s, o) ((void *)((s) + (unsigned)(o)))
+typedef unsigned short VTCELL;
+#else
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
+typedef unsigned VTCELL;
+#endif
 
 static unsigned vt_rows = 25, vt_sel;
-static unsigned __far *vt_scr;
+static VTCELL __far *vt_scr;
 static unsigned vt_x, vt_y, vt_top, vt_bot, vt_wrapnx;
 static unsigned char vt_fg = 7, vt_bg, vt_bold, vt_rev, vt_ckm, vt_awm = 1,
     vt_irm, vt_curon = 1, vt_om, vt_g[2], vt_gl;
@@ -42,11 +51,11 @@ static unsigned vt_kn;
 #ifdef VT_GUI
 static unsigned char vt_cs;             /* 0 UTF-8, 1 CP437, 2 ISO 8859-1 */
 static unsigned char vt_own;            /* CSI ?437h                      */
-static unsigned vt_alt[25 * 80];
+static VTCELL vt_alt[25 * 80];
 #else
 #define VT_BELL()
 #define VT_OFF()
-static unsigned vt_alt[50 * 80];        /* Hauptbild beim Wechsel (?1049) */
+static VTCELL vt_alt[50 * 80];        /* Hauptbild beim Wechsel (?1049) */
 #endif
 static unsigned char vt_altd, vt_altx, vt_alty;
 
@@ -625,7 +634,7 @@ static int vt_open(void)
         VioSetMode(0);
         return -1;
     }
-    vt_scr = (unsigned __far *)MK_FP(vt_sel, 0);
+    vt_scr = (VTCELL __far *)MK_FP(vt_sel, 0);
     vt_reset();
     for (y = 0; y < vt_rows; y++)
         vt_clr(y, 0, 80);

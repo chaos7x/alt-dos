@@ -561,6 +561,7 @@ void DlgItem(struct dlgb *d, int x, int y, int cx, int cy, WORD id, DWORD style,
     b2(d, (unsigned)cx);
     b2(d, (unsigned)cy);
     b2(d, id);
+    style |= WS_CHILD | WS_VISIBLE;     /* wie in der 6.x */
     b2(d, (unsigned)style);
     b2(d, (unsigned)(style >> 16));
     bs(d, cls);

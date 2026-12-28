@@ -46,7 +46,7 @@ static void stock(void)
                               .c = i == 6 ? 0xFFFFFF : 0, .w = 1 };
     for (i = 10; i < 18; i++)
         ob[i] = (struct obj){ .type = O_FONT, .stock = 1,
-                              .df = i == 10 || i == 11 || i == 16 ? DF_FIXED + 4
+                              .df = i == 10 ? DF_OEM : i == 11 || i == 16 ? DF_FIXED + 4
                                     : i == 12 ? DF_UI : DF_BOLD };
 }
 uint32_t sysrgb(int i)
@@ -300,7 +300,8 @@ int pen_rgb(HPEN h, uint32_t *c)
     *c = o->c;
     return 1;
 }
-int font_h(unsigned df) { return df >= FT ? tt_height(df) : df == DF_FIXED ? 16 : DF_UI_H; }
+#define ISFIX(f) ((f) == DF_FIXED || (f) == DF_OEM)
+int font_h(unsigned df) { return df >= FT ? tt_height(df) : ISFIX(df) ? 16 : DF_UI_H; }
 unsigned font_df(HFONT f)
 {
     struct obj *o = O(f);
@@ -315,7 +316,7 @@ int text_w(const char *s, int n, unsigned font)
         n = s_len(s);
     if (font >= FT)
         return tt_width(font, s, n);
-    if (font == DF_FIXED)
+    if (ISFIX(font))
         return n * 8;
     while (n--)
         w += ui_width[font - 1][GLYPH(*s++)];
@@ -326,6 +327,7 @@ void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font, uin
 {
     char b[260];
     int i;
+    unsigned df = font == DF_OEM ? DF_FIXED : font;
     struct rc r;
     uint8_t id;
     if (n < 0)
@@ -339,15 +341,15 @@ void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font, uin
         r = (struct rc){ x + d->ox, y + d->oy, 0, y + d->oy + font_h(font) };
         r.x1 = r.x0 + text_w(s, k, font);
         for (i = 0; i < k; i++)
-            if (!(b[i] = (char)GLYPH(s[i])))
+            if (!(b[i] = font == DF_OEM ? s[i] : (char)GLYPH(s[i])))
                 b[i] = ' ';
         b[k] = 0;
         if (mem(d) && d->g.n)
-            b_text(mem(d), &r, &d->g.r[0], b, fg, bg, font);
+            b_text(mem(d), &r, &d->g.r[0], b, fg, bg, df);
         else
         for (i = 0; i < d->g.n; i++)
             if (part(d, i, &r, &id))
-                dsp_label(id, r.x0, r.y0, b, fg, bg, font);
+                dsp_label(id, r.x0, r.y0, b, fg, bg, df);
         x += r.x1 - r.x0;
         s += k;
         n -= k;
@@ -396,7 +398,7 @@ void d_amp(struct dc *d, int x, int y, const char *s, unsigned font, uint32_t fg
     int at, n = amp_strip(b, s, sizeof b, &at);
     d_text(d, x, y, b, n, font, fg, DC_NONE);
     if (at >= 0 && at < n)
-        d_fill(d, x + text_w(b, at, font), y + (font >= FT ? tt_ascent(font) + 1 : font == DF_FIXED ? 14 : 13),
+        d_fill(d, x + text_w(b, at, font), y + (font >= FT ? tt_ascent(font) + 1 : ISFIX(font) ? 14 : 13),
                text_w(b + at, 1, font) - 1, 1, fg);
 }
 
@@ -522,7 +524,7 @@ void GuiGetTextMetrics(HDC dc, TEXTMETRIC *tm)
         return;
     }
     for (i = 32; i < 127; i++) {
-        int k = f == DF_FIXED ? 8 : ui_width[f - 1][i];
+        int k = ISFIX(f) ? 8 : ui_width[f - 1][i];
         w += k;
         m = k > m ? k : m;
     }
@@ -532,7 +534,7 @@ void GuiGetTextMetrics(HDC dc, TEXTMETRIC *tm)
     tm->tmAveCharWidth = w / 95;
     tm->tmMaxCharWidth = m;
     tm->tmWeight = f == DF_BOLD ? FW_BOLD : FW_NORMAL;
-    tm->tmPitchAndFamily = f == DF_FIXED ? 0 : 1;
+    tm->tmPitchAndFamily = ISFIX(f) ? 0 : 1;
 }
 void GuiGetCharWidth(HDC dc, WORD a, WORD b, int *p)
 {
@@ -545,7 +547,7 @@ void GuiGetCharWidth(HDC dc, WORD a, WORD b, int *p)
         return;
     }
     for (; a <= b; a++)
-        *p++ = f == DF_FIXED ? 8 : ui_width[f - 1][GLYPH(a)];
+        *p++ = ISFIX(f) ? 8 : ui_width[f - 1][GLYPH(a)];
 }
 /* eine Zeile ab s: Zeichen darin, *next = Anfang der naechsten */
 static int line_of(const char *s, int n, int w, unsigned f, int wrap, int *next)
